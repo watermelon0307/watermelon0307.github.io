@@ -23,7 +23,11 @@
   - 信箱：真的慢信（讀、寫、燒）
   - 音樂：網易雲雲端播放器
   - 時鐘：計時器交給靈動島在背景倒數，回到時鐘時接上剩下的時間
-  - 設定：介面工作室、網易雲、動效與靈動島；備份到檔案／從備份還原／清除全部資料（按住兩秒）是真的；AI 與語音／外部服務／連線診斷 轉到舊 App 的對應頁
+  - 設定：介面工作室、網易雲、動效與靈動島；備份到檔案／從備份還原／清除全部資料（按住兩秒）是真的；AI 與語音 開新的 `AI.html`；外部服務／連線診斷 轉到舊 App 的對應頁
+- `AI.html`＋`ai.js`／`ai.css`：AI 與語音（取代舊 App 的 #/me/ai）。服務商清單、先測試連線再存（`/api/providers`）、預設／修改／刪除、
+  TA 傳的照片（`/api/settings/image`）、聲音克隆金鑰（`/api/settings/voice`）。DeepSeek 官方只剩 `deepseek-v4-pro`、`deepseek-flash`；
+  `deepseek-chat`／`deepseek-reasoner`（2026/7/24 停用）不再出現，存著的設定會提示一鍵換掉。R1、V3、VL2 是開源權重：選了會自動切到
+  Ollama 本機或自架端點，模型名稱換成 Ollama 標籤或 Hugging Face 名稱（VL2 只有自架）。
 - `icons.js`＋`IconStudio.html`：Icon 工坊（17 種畫法＋導入圖片）。設定存 `localStorage` 的 `warmth.icons`，圖片存 IndexedDB（`warmth-os`／`icons`）。
 - `Anima.html`＋`anima.js`／`anima.css`／`anima-cards.js`：ANIMA 次元小窩（個人小窩主頁、自介卡工坊 8 種模板＋「跟隨主題」可存成 PNG、谷子展示櫃、同好手帳、OC 圖鑑、JSON 備份）。
   資料存 IndexedDB `anima`（`kv`／`img`），只在這台裝置；同好的私人筆記不會出現在任何分享圖片；從 WARMTH 匯入的角色標成 NPC。

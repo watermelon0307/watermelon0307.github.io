@@ -624,7 +624,7 @@ class Component extends DCLogic {
     { k: 'neutral', n: '中性用語', d: '不帶地方口吻，清楚好懂', ex: '「今天辛苦了，記得早點休息。」' }
   ];
   TPL = { 'star-glass': '星夜玻璃', 'warmth-original': '餘溫原色', 'mint-diary': '薄荷手帳', 'strawberry-letter': '草莓信箋', 'midnight-dream': '午夜夢境', 'black-ribbon': '黑緞緞帶', 'liquid-aurora': '液態極光', 'neon-system': '霓虹系統', 'aether-grimoire': '以太魔典', 'clear-sky': '晴光', 'pink-fog': '粉霧', 'celadon': '青瓷', 'wisteria': '紫藤', 'apricot': '杏桃', 'ember': '炭火', 'moonlight': '月白' };
-  MODELS = [{ k: 'deepseek-chat', d: '日常聊天 · 回得快' }, { k: 'deepseek-reasoner', d: '想得更久 · 適合長信與劇情' }, { k: '自訂端點', d: 'OpenAI 相容的 API 位址' }];
+  MODELS = [{ k: 'deepseek-flash', d: '日常聊天 · 回得快' }, { k: 'deepseek-v4-pro', d: '想得更久 · 適合長信與劇情' }, { k: '自訂端點', d: 'OpenAI 相容的 API 位址' }];
   VOICES = [{ k: 'soft', n: '溫柔' }, { k: 'clear', n: '清亮' }, { k: 'deep', n: '低沉' }];
   RINGS = [{ k: 'rain', n: '雨聲' }, { k: 'piano', n: '鋼琴' }, { k: 'heart', n: '心跳' }];
   MCP = [
@@ -635,7 +635,7 @@ class Component extends DCLogic {
     { k: 'music', n: '一起聽', d: '本機 · 和 TA 同步播放', c: ['#FFB0D0', '#B98CFF'], icon: 'M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z' }
   ];
   DIAG = [
-    { n: '網路連線', ok: true, v: '28 ms' }, { n: 'AI 服務 · deepseek-chat', ok: true, v: '412 ms' }, { n: '語音合成', ok: true, v: '186 ms' },
+    { n: '網路連線', ok: true, v: '28 ms' }, { n: 'AI 服務 · deepseek-flash', ok: true, v: '412 ms' }, { n: '語音合成', ok: true, v: '186 ms' },
     { n: '推播通知', ok: false, v: '尚未加入主畫面' }, { n: '排程任務', ok: true, v: '3 個排程正常' }, { n: '本機儲存', ok: true, v: '18.4 MB' }
   ];
   PRIVACY = [
@@ -650,7 +650,7 @@ class Component extends DCLogic {
     { k: 'claude', n: 'Claude（Anthropic）', short: 'Claude', d: '長對話穩定，角色不容易走樣', vis: true, ini: 'C', c: ['#E8A07A', '#C46A4E'], host: 'https://api.anthropic.com', sug: ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5'], site: 'Anthropic 開發者後台' },
     { k: 'relay', n: '中轉站（API 代理）', short: '中轉站', d: '填代理商給的網址和金鑰，多家模型都能接', vis: true, ini: '轉', c: ['#8FA8FF', '#5E74FF'], host: '', needUrl: true, sug: [], site: '代理商的後台' },
     { k: 'openai', n: 'OpenAI', short: 'OpenAI', d: '工具和周邊最齊全', vis: true, ini: 'O', c: ['#7FD7B9', '#3B9F80'], host: 'https://api.openai.com/v1', sug: [], site: 'OpenAI 開發者平台' },
-    { k: 'deepseek', n: 'DeepSeek 深度求索', short: 'DeepSeek', d: '便宜，中文自然', vis: false, ini: 'D', c: ['#7FA2FF', '#4462E0'], host: 'https://api.deepseek.com', sug: ['deepseek-chat', 'deepseek-reasoner'], site: 'DeepSeek 開放平台' },
+    { k: 'deepseek', n: 'DeepSeek 深度求索', short: 'DeepSeek', d: '便宜，中文自然', vis: false, ini: 'D', c: ['#7FA2FF', '#4462E0'], host: 'https://api.deepseek.com', sug: ['deepseek-flash', 'deepseek-v4-pro'], site: 'DeepSeek 開放平台' },
     { k: 'qwen', n: '通義千問（阿里雲百煉）', short: '通義千問', d: '中文好，有免費額度', vis: true, ini: '通', c: ['#B9A2FF', '#7D6BFF'], host: 'https://dashscope.aliyuncs.com/compatible-mode/v1', sug: [], site: '阿里雲百煉控制台' },
     { k: 'kimi', n: 'Kimi（月之暗面）', short: 'Kimi', d: '擅長讀很長的內容', vis: false, ini: 'K', c: ['#9AA9C9', '#5E6C8F'], host: 'https://api.moonshot.cn/v1', sug: [], site: 'Moonshot 開放平台' },
     { k: 'glm', n: '智譜 GLM', short: '智譜 GLM', d: '有免費模型可以先試', vis: false, ini: '智', c: ['#7FC8FF', '#3A8DFF'], host: 'https://open.bigmodel.cn/api/paas/v4', sug: [], site: '智譜開放平台' },
@@ -664,7 +664,7 @@ class Component extends DCLogic {
   SYM = { USD: 'US$', TWD: 'NT$', CNY: 'CN¥', JPY: 'JP¥', HKD: 'HK$' };
   timers = [];
   STARS = (() => { let sd = 23; const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; }; let a = ''; for (let i = 0; i < 46; i++) { const x = rnd() * 390, y = rnd() * 844, r = +(0.4 + rnd() * 0.8).toFixed(2); a += 'M' + (x - r).toFixed(1) + ' ' + y.toFixed(1) + 'a' + r + ' ' + r + ' 0 1 0 ' + (2 * r).toFixed(2) + ' 0a' + r + ' ' + r + ' 0 1 0 ' + (-2 * r).toFixed(2) + ' 0Z'; } return a; })();
-  DEF = { low: false, notify: true, dnd: true, ring: 'rain', preview: 'full', priv: true, tone: 'mine', widgets: { status: true, mood: false, listen: true }, model: 'deepseek-chat', voiceOn: true, voice: 'soft', speed: 100, len: 1, vivid: 70, mcp: { map: true, coffee: false, weather: true, cal: false, music: true }, sync: true, prov: '', provModel: '', provUrl: '', keyTail: '', bud: null, dndFrom: '23:00', dndTo: '08:00', mcpx: [] };
+  DEF = { low: false, notify: true, dnd: true, ring: 'rain', preview: 'full', priv: true, tone: 'mine', widgets: { status: true, mood: false, listen: true }, model: 'deepseek-flash', voiceOn: true, voice: 'soft', speed: 100, len: 1, vivid: 70, mcp: { map: true, coffee: false, weather: true, cal: false, music: true }, sync: true, prov: '', provModel: '', provUrl: '', keyTail: '', bud: null, dndFrom: '23:00', dndTo: '08:00', mcpx: [] };
   state = Object.assign({}, this.DEF, {
     page: null, pdx: 0, pdrag: false, sheet: '', menu: false, menuY: 300, menuUp: false, themeId: 'midnight-dream',
     todos: [{ id: 1, n: '回覆顧醫師的晚餐提醒', done: false }, { id: 2, n: '買一把新雨傘', done: true }, { id: 3, n: '寫一封信給江逾白', done: false }], todoDraft: '', tseq: 4, day: null,

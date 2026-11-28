@@ -16,16 +16,19 @@
 
   const MODE_KEY = "wos_mode";          // 舊版留下的設定：舊介面已移除，讀到就清掉
   // 舊 App 只剩這幾個系統畫面還會借用（來電、AI 與語音、外部服務、清除資料）；其他路由一律回到 WARMTH OS
-  const LEGACY_OK = /^#\/(call\/[^/?#]+|me\/(ai|mcp|diagnostics)(\/[^?#]*)?)(\?[^#]*)?$/;
+  const LEGACY_OK = /^#\/(call\/[^/?#]+|me\/(mcp|diagnostics)(\/[^?#]*)?)(\?[^#]*)?$/;
+  // 已經搬進 WARMTH OS 的舊頁面：舊 App 或舊連結要去那裡時，改開新的畫面
+  const MOVED = [[/^#\/me\/ai(\/|\?|$)/, "AI"]];
+  const movedPage = (h) => { for (const [re, p] of MOVED) if (re.test(h || "")) return p; return ""; };
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
-  const PLAIN = new Set(["IconStudio", "Anima"]);   // 不是 .dc.html 的畫面
+  const PLAIN = new Set(["IconStudio", "Anima", "AI"]);   // 不是 .dc.html 的畫面
   const NAMES = {
     Home: "主畫面", Main: "聊天", Messages: "短信", Moments: "朋友圈", Forum: "ANGEL TALK", Closet: "衣櫃", Mood: "心情日曆",
     Me: "我的", Photos: "相簿", Music: "音樂", Cycle: "月汐", NeonCity: "新霓市", Notes: "備忘錄", Wallet: "虹幣錢包",
     Clock: "時鐘", Settings: "設定", Diary: "手帳", Keyboard: "鍵盤", Components: "組件", Studio: "介面工作室",
-    StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩",
+    StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 與語音",
   };
   const IOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>';
@@ -538,6 +541,8 @@
 
   /** 打開舊 App 的系統畫面（來電、AI 與語音…）；離開那個畫面就自動回到 WARMTH OS。其他路由不再開舊介面 */
   function openApp(route) {
+    const mv = movedPage(route);
+    if (mv) { if (!visible) show(); nav(urlOf(mv), {}); return true; }
     if (typeof route !== "string" || !LEGACY_OK.test(route)) { toast("這個功能已經搬進 WARMTH OS 了"); return false; }
     const prev = location.hash;
     backHash = LEGACY_OK.test(prev) ? "" : prev;
@@ -569,6 +574,8 @@
       if (booted && location.hash && !CALL_RE.test(location.hash)) legacyHome();
       return;
     }
+    const mv = movedPage(location.hash);
+    if (mv) { leaveLegacy(); nav(urlOf(mv), {}); return; }
     if (location.hash === backHash || !LEGACY_OK.test(location.hash)) leaveLegacy();
   }
   window.addEventListener("hashchange", onRoute);

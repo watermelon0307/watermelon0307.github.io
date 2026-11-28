@@ -327,11 +327,36 @@
       var t = (b.querySelector('.rt') || {}).textContent || '';
       if (/^備份到檔案/.test(t)) { e.preventDefault(); e.stopPropagation(); backup(); return; }
       if (/^從備份還原/.test(t)) { e.preventDefault(); e.stopPropagation(); restore(); return; }
-      var map = [[/^AI 與語音/, '#/me/ai'], [/^外部服務/, '#/me/mcp'], [/^連線診斷/, '#/me/diagnostics']];
+      if (/^AI 與語音/.test(t)) { e.preventDefault(); e.stopPropagation(); W.go('AI.html', b); return; }
+      var map = [[/^外部服務/, '#/me/mcp'], [/^連線診斷/, '#/me/diagnostics']];
       for (var i = 0; i < map.length; i++) {
         if (map[i][0].test(t)) { e.preventDefault(); e.stopPropagation(); W.openApp(map[i][1]); return; }
       }
     }, true);
+
+    // 「AI 與語音」那一列的說明：換成真的預設服務與聲音設定（原型顯示的是本機假資料）
+    if (W.live && inst && typeof inst.renderVals === 'function') {
+      var aiRow = null;
+      var origVals = inst.renderVals;
+      inst.renderVals = function () {
+        var v = origVals.apply(this, arguments);
+        if (aiRow) { v.prov = Object.assign({}, v.prov, { row: aiRow.row }); v.ai = Object.assign({}, v.ai, { voiceTxt: aiRow.voice }); }
+        return v;
+      };
+      var refreshAi = function () {
+        Promise.all([W.api('/api/providers'), W.api('/api/settings/voice').catch(function () { return null; })]).then(function (r) {
+          var list = (r[0] && r[0].providers) || [], d = null;
+          list.forEach(function (p) { if (p.id === r[0].defaultId) d = p; });
+          var vo = r[1], cloned = vo && ((vo.elevenlabsKey && vo.elevenlabsKey !== '') || (vo.fishKey && vo.fishKey !== '') || (vo.env && (vo.env.elevenlabs || vo.env.fish)));
+          aiRow = { row: d ? (d.name || 'AI') + ' · ' + (d.model || '') : '還沒有設定 AI', voice: cloned ? '：可克隆' : '：瀏覽器內建' };
+          inst.setState({});
+        }).catch(function () {});
+      };
+      refreshAi();
+      window.addEventListener('pageshow', refreshAi);
+      window.addEventListener('storage', function (e) { if (e.key === 'warmth.ai.rev') refreshAi(); });
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshAi(); });
+    }
 
     // 備份、還原、清除：原型是假的進度條，這裡改成真的資料
     function local() { try { return window.top.__yuwenLocal || null; } catch (er) { return null; } }

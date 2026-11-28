@@ -1,0 +1,507 @@
+/* AI 與語音（WARMTH OS）
+   對話模型：從服務商清單挑，先測試連線，成功才存進 App 後端（/api/providers）。
+   DeepSeek：官方 API 只剩 V4 Pro（deepseek-v4-pro）與 V4.1 Flash（deepseek-flash）；
+   舊的 deepseek-chat、deepseek-reasoner 已在 2026/7/24 停用，清單裡不再出現，存著的設定會提示換掉。
+   R1（671B、70B～1.5B 蒸餾）、V3、VL2 是開源權重：選了就自動切到 Ollama 本機或自架端點，
+   模型名稱也換成那邊的寫法（Ollama 標籤或 Hugging Face 名稱）。VL2 Ollama 沒有收錄，只能自架。
+   另外兩區：TA 傳的照片（OpenAI Images 相容服務）、聲音克隆的金鑰。 */
+(function () {
+  'use strict';
+  var W = window.WOS;
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var LOCAL = (function () { try { return !!window.top.__yuwenLocal; } catch (e) { return false; } })();
+
+  // ---------- 服務商清單 ----------
+  var G = {
+    spark: 'M12 3l1.9 5.6 5.6 1.9-5.6 1.9L12 18l-1.9-5.6-5.6-1.9 5.6-1.9z',
+    ring: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z',
+    star: 'M12 3c.6 4.7 4.3 8.4 9 9-4.7.6-8.4 4.3-9 9-.6-4.7-4.3-8.4-9-9 4.7-.6 8.4-4.3 9-9z',
+    wave: 'M3 8.5c2.5-3 5-3 7.5 0s5 3 7.5 0M3 13c2.5-3 5-3 7.5 0s5 3 7.5 0M3 17.5c2.5-3 5-3 7.5 0s5 3 7.5 0',
+    petal: 'M12 4c2.8 2.2 4 4.8 4 8s-1.2 5.8-4 8c-2.8-2.2-4-4.8-4-8s1.2-5.8 4-8zM4 12h16',
+    moon: 'M15.5 4.5A8 8 0 1 0 19.5 16a6.5 6.5 0 0 1-4-11.5z',
+    relay: 'M4 8h13l-3-3M20 16H7l3 3',
+    orbit: 'M12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3.5 12c0-2.5 3.8-4.5 8.5-4.5s8.5 2 8.5 4.5-3.8 4.5-8.5 4.5-8.5-2-8.5-4.5z'
+  };
+  var OLLAMA_NOTE = LOCAL
+    ? '在這台電腦上執行 Ollama，並用 OLLAMA_ORIGINS 允許這個網站連線（例如 OLLAMA_ORIGINS=' + location.origin + '）。手機與平板連不到電腦的 localhost，請改用自架的 https 端點。'
+    : 'WARMTH 後端會從伺服器那台機器連到 localhost:11434，所以 Ollama 要跑在同一台機器上；不是的話請改用自架端點。';
+  var CAT = [
+    { id: 'anthropic', name: 'Claude', sub: 'Anthropic', kind: 'anthropic', preset: 'anthropic', c: ['#E8A07A', '#C46A4E'], g: 'spark', key: 'sk-ant-…', base: '',
+      groups: [{ name: 'Claude', models: [
+        { label: 'Claude Fable 5.2', id: 'claude-fable-5-2', tag: 'Mythos 級', vision: true },
+        { label: 'Claude Opus 5.5', id: 'claude-opus-5-5', tag: '旗艦', vision: true },
+        { label: 'Claude Sonnet 5.5', id: 'claude-sonnet-5-5', tag: '均衡', vision: true },
+        { label: 'Claude Haiku 5.5', id: 'claude-haiku-5-5', tag: '快速', vision: true }] }] },
+    { id: 'openai', name: 'OpenAI', sub: 'GPT', preset: 'openai', c: ['#7FD7B9', '#3B9F80'], g: 'ring', key: 'sk-…', base: 'https://api.openai.com/v1',
+      groups: [
+        { name: 'GPT-6', models: [{ label: 'GPT-6 Astra', id: 'gpt-6-astra', tag: '旗艦', vision: true }, { label: 'GPT-6.1 Sol', id: 'gpt-6.1-sol', tag: '均衡', vision: true }, { label: 'GPT-6 Luna', id: 'gpt-6-luna', tag: '快速', vision: true }] },
+        { name: 'GPT-5.6', models: [{ label: 'GPT-5.6 Sol', id: 'gpt-5.6-sol', vision: true }, { label: 'GPT-5.6 Terra', id: 'gpt-5.6-terra', vision: true }, { label: 'GPT-5.6 Luna', id: 'gpt-5.6-luna', vision: true }] },
+        { name: '較早', models: [{ label: 'GPT-5', id: 'gpt-5', vision: true }, { label: 'GPT-4.1', id: 'gpt-4.1', vision: true }, { label: 'GPT-4o mini', id: 'gpt-4o-mini', vision: true }] }] },
+    { id: 'google', name: 'Gemini', sub: 'Google AI Studio', preset: 'gemini', c: ['#9FD0FF', '#7C8BFF'], g: 'star', key: 'AIza…', base: 'https://generativelanguage.googleapis.com/v1beta/openai',
+      groups: [
+        { name: 'Gemini 4', models: [{ label: 'Gemini 4 Argon', id: 'gemini-4-argon', tag: '旗艦', vision: true }, { label: 'Gemini 4 Carbon', id: 'gemini-4-carbon', vision: true }, { label: 'Gemini 4 Hydrogen', id: 'gemini-4-hydrogen', tag: '快速', vision: true }] },
+        { name: 'Gemini 3', models: [{ label: 'Gemini 3.8 Flash', id: 'gemini-3.8-flash', tag: '快速', vision: true }] }] },
+    { id: 'deepseek', name: 'DeepSeek', sub: '深度求索', preset: 'deepseek', c: ['#7FA2FF', '#4462E0'], g: 'wave', key: 'sk-…', base: 'https://api.deepseek.com',
+      endpoints: [
+        { id: 'official', label: '官方 API', base: 'https://api.deepseek.com' },
+        { id: 'ollama', label: 'Ollama 本機', base: 'http://localhost:11434/v1', keyless: true, local: true, note: OLLAMA_NOTE },
+        { id: 'self', label: '自架／其他平台', base: '', keyOptional: true, needBase: true, local: true, basePh: 'https://你的伺服器/v1', note: '任何 OpenAI 相容端點都可以（例如 vLLM、SGLang）；模型名稱會換成 Hugging Face 上的名稱。' }],
+      note: '官方 API 目前只有 V4 Pro 與 V4.1 Flash；舊的 deepseek-chat、deepseek-reasoner 已在 2026/7/24 停用。R1、V3、VL2 是開源權重，選了會自動切到 Ollama 或自架端點。',
+      groups: [
+        { name: 'V4 系列', via: ['official'], models: [
+          { short: 'V4 Pro', label: 'DeepSeek V4 Pro', id: 'deepseek-v4-pro', tag: '旗艦', note: '1M 上下文，支援思考模式（強度 low／high／max）' },
+          { short: 'V4.1 Flash', label: 'DeepSeek V4.1 Flash', id: 'deepseek-flash', tag: '快速', vision: true, note: '1M 上下文，看得懂圖片，長文便宜' }] },
+        { name: 'R1 推理', via: ['ollama', 'self'], models: [
+          { short: '671B 滿血版', label: 'DeepSeek R1 671B', id: 'deepseek-r1:671b', ids: { self: 'deepseek-ai/DeepSeek-R1-0528' }, note: '強化學習推理模型：數學、邏輯與程式碼' },
+          { short: '70B', label: 'DeepSeek R1 70B 蒸餾', id: 'deepseek-r1:70b', ids: { self: 'deepseek-ai/DeepSeek-R1-Distill-Llama-70B' }, tag: '蒸餾', note: '以 Llama 3.3 70B 為底座' },
+          { short: '32B', label: 'DeepSeek R1 32B 蒸餾', id: 'deepseek-r1:32b', ids: { self: 'deepseek-ai/DeepSeek-R1-Distill-Qwen-32B' }, tag: '蒸餾', note: '以 Qwen2.5 32B 為底座' },
+          { short: '14B', label: 'DeepSeek R1 14B 蒸餾', id: 'deepseek-r1:14b', ids: { self: 'deepseek-ai/DeepSeek-R1-Distill-Qwen-14B' }, tag: '蒸餾', note: '以 Qwen2.5 14B 為底座' },
+          { short: '8B', label: 'DeepSeek R1 8B 蒸餾', id: 'deepseek-r1:8b', ids: { self: 'deepseek-ai/DeepSeek-R1-Distill-Llama-8B' }, tag: '蒸餾', note: '輕量版（Ollama 的 8b 標籤是 R1-0528 Qwen3 8B）' },
+          { short: '7B', label: 'DeepSeek R1 7B 蒸餾', id: 'deepseek-r1:7b', ids: { self: 'deepseek-ai/DeepSeek-R1-Distill-Qwen-7B' }, tag: '蒸餾', note: '以 Qwen2.5-Math 7B 為底座' },
+          { short: '1.5B', label: 'DeepSeek R1 1.5B 蒸餾', id: 'deepseek-r1:1.5b', ids: { self: 'deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B' }, tag: '蒸餾', note: '最小的蒸餾版，一般筆電就跑得動' }] },
+        { name: 'V3 通用', via: ['ollama', 'self'], models: [
+          { short: 'V3 · 671B', label: 'DeepSeek V3', id: 'deepseek-v3', ids: { self: 'deepseek-ai/DeepSeek-V3-0324' }, tag: 'MoE', note: '混合專家通用模型，671B 總參數：對話、寫作與程式' }] },
+        { name: 'VL2 視覺', via: ['self'], models: [
+          { short: 'VL2', label: 'DeepSeek VL2', id: 'deepseek-ai/deepseek-vl2', tag: '圖表 · OCR', vision: true, note: '看圖、讀圖表與文字。Ollama 沒有收錄，要自架' },
+          { short: 'VL2 Small', label: 'DeepSeek VL2 Small', id: 'deepseek-ai/deepseek-vl2-small', vision: true, note: 'VL2 的較小版本，要自架' },
+          { short: 'VL2 Tiny', label: 'DeepSeek VL2 Tiny', id: 'deepseek-ai/deepseek-vl2-tiny', vision: true, note: 'VL2 的最小版本，要自架' }] }] },
+    { id: 'qwen', name: '通義千問', sub: 'Qwen · 阿里雲百煉', preset: 'qwen', c: ['#B9A2FF', '#7D6BFF'], g: 'petal', key: 'sk-…', base: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
+      endpoints: [{ id: 'intl', label: '國際站', base: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1' }, { id: 'cn', label: '中國大陸', base: 'https://dashscope.aliyuncs.com/compatible-mode/v1' }],
+      groups: [{ name: 'Qwen3', models: [{ label: 'Qwen3.7 Max', id: 'qwen3.7-max', tag: '旗艦' }, { label: 'Qwen3.6 Plus', id: 'qwen3.6-plus', tag: '均衡' }, { label: 'Qwen3.8 Flash', id: 'qwen3.8-flash', tag: '快速' }] }] },
+    { id: 'kimi', name: 'Kimi', sub: '月之暗面', preset: 'moonshot', c: ['#9AA9C9', '#5E6C8F'], g: 'moon', key: 'sk-…', base: 'https://api.moonshot.ai/v1',
+      endpoints: [{ id: 'intl', label: '國際站', base: 'https://api.moonshot.ai/v1' }, { id: 'cn', label: '中國大陸', base: 'https://api.moonshot.cn/v1' }],
+      groups: [{ name: 'Kimi K3', models: [{ label: 'Kimi K3.1 Pro', id: 'kimi-k3.1-pro', tag: '旗艦', vision: true }, { label: 'K3.1 Pro Highspeed', id: 'kimi-k3.1-pro-highspeed', tag: '快速', vision: true }, { label: 'Kimi K3', id: 'kimi-k3', vision: true }] }] },
+    { id: 'relay', name: '中轉站', sub: 'API 代理', preset: 'relay', relay: true, c: ['#8FA8FF', '#5E74FF'], g: 'relay', key: 'sk-…', base: '', needBase: true, basePh: '代理商給的網址（通常以 /v1 結尾）', freeModel: true, modelHint: '例如 claude-sonnet-5-5、gpt-6-luna、deepseek-v4-pro' },
+    { id: 'open', name: '開源與聚合', sub: '自訂端點', preset: 'custom', c: ['#FFC98A', '#E08E4E'], g: 'orbit', key: '選填', base: '', freeModel: true,
+      platforms: [
+        { id: 'openrouter', label: 'OpenRouter', base: 'https://openrouter.ai/api/v1', preset: 'openrouter', hint: '例如 moonshotai/kimi-k3、qwen/qwen3.7-max' },
+        { id: 'siliconflow', label: '硅基流動', base: 'https://api.siliconflow.cn/v1', hint: '例如 deepseek-ai/DeepSeek-V3' },
+        { id: 'together', label: 'Together AI', base: 'https://api.together.xyz/v1' },
+        { id: 'groq', label: 'Groq', base: 'https://api.groq.com/openai/v1' },
+        { id: 'zhipu', label: '智譜 GLM', base: 'https://open.bigmodel.cn/api/paas/v4', preset: 'zhipu' },
+        { id: 'ollama', label: 'Ollama 本機', base: 'http://localhost:11434/v1', keyless: true, local: true, note: OLLAMA_NOTE, hint: '例如 deepseek-r1:8b、qwen3:8b' },
+        { id: 'vcp', label: 'VCPToolBox', base: '', needBase: true, keyOptional: true, preset: 'vcp', local: true, basePh: 'https://你的 VCP 伺服器/v1', note: '自架的中介層，可以接你自己的插件和模型。' },
+        { id: 'custom', label: '其他 OpenAI 相容', base: '', needBase: true, keyOptional: true, local: true, basePh: 'https://…/v1' }] }
+  ];
+  var DEAD = { 'deepseek-chat': 1, 'deepseek-reasoner': 1 };
+  var NOT_CHAT = /embed|tts|whisper|dall-e|image|moderation|rerank|audio|realtime|search|transcribe/i;
+
+  function provOf(id) { for (var i = 0; i < CAT.length; i++) if (CAT[i].id === id) return CAT[i]; return null; }
+  function tile(p, sm) { return '<span class="tile' + (sm ? ' sm' : '') + '" style="background:linear-gradient(135deg,' + p.c[0] + ',' + p.c[1] + ')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (G[p.g] || G.orbit) + '"/></svg></span>'; }
+  function subsOf(p) { return p.endpoints || p.platforms || null; }
+  function epOf(p, id) { var l = subsOf(p) || []; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
+  function modelId(m, ep) { return (m.ids && ep && m.ids[ep]) || m.id; }
+  function findModel(p, id) {
+    var gs = p.groups || [];
+    for (var i = 0; i < gs.length; i++) for (var j = 0; j < gs[i].models.length; j++) {
+      var m = gs[i].models[j];
+      if (m.id === id) return { g: gs[i], m: m };
+      if (m.ids) for (var k in m.ids) if (m.ids[k] === id) return { g: gs[i], m: m };
+    }
+    return null;
+  }
+
+  // ---------- 小工具 ----------
+  var toastT = 0;
+  function toast(t) { var el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, 2600); }
+  function api(path, opts) { return W.api(path, opts); }
+  function hostOf(u) { try { return new URL(u).host; } catch (e) { return ''; } }
+  // 改了設定就留個記號：設定頁（另一個畫面）收到 storage 事件會更新「AI 與語音」那一列
+  function bump() { try { localStorage.setItem('warmth.ai.rev', String(Date.now())); } catch (e) {} }
+
+  // ---------- 讀取與主畫面 ----------
+  var data = { list: [], defaultId: null, active: null, image: null, voice: null, policy: '' };
+  function load() {
+    return Promise.all([
+      api('/api/providers'),
+      api('/api/settings/image').catch(function () { return null; }),
+      api('/api/settings/voice').catch(function () { return null; }),
+      api('/api/providers/presets').catch(function () { return null; })
+    ]).then(function (r) {
+      data.list = (r[0] && r[0].providers) || [];
+      data.defaultId = r[0] && r[0].defaultId;
+      data.active = r[0] && r[0].active;
+      data.image = r[1];
+      data.voice = r[2];
+      data.policy = (r[3] && r[3].note) || '';
+      renderMain();
+    });
+  }
+  function catOfSaved(sv) {
+    var pre = sv.preset || '', b = sv.baseUrl || '';
+    var byPreset = { anthropic: 'anthropic', openai: 'openai', gemini: 'google', deepseek: 'deepseek', qwen: 'qwen', moonshot: 'kimi', relay: 'relay' };
+    var p = provOf(byPreset[pre]);
+    if (!p && sv.kind === 'anthropic' && !b) p = provOf('anthropic');
+    if (!p && /api\.deepseek\.com/.test(b)) p = provOf('deepseek');
+    if (!p) p = provOf('open');
+    var ep = null;
+    if (p.id === 'deepseek') ep = /:11434/.test(b) ? 'ollama' : (/api\.deepseek\.com/.test(b) || !b ? 'official' : 'self');
+    else if (p.id === 'qwen') ep = /dashscope\.aliyuncs/.test(b) && !/intl/.test(b) ? 'cn' : 'intl';
+    else if (p.id === 'kimi') ep = /moonshot\.cn/.test(b) ? 'cn' : 'intl';
+    else if (p.id === 'open') {
+      var pl = p.platforms, hit = null;
+      for (var i = 0; i < pl.length; i++) if ((pl[i].preset && pl[i].preset === pre) || (pl[i].base && b && hostOf(pl[i].base) === hostOf(b))) { hit = pl[i]; break; }
+      if (!hit && /:11434/.test(b)) hit = epOf(p, 'ollama');
+      ep = (hit || epOf(p, 'custom')).id;
+    }
+    return { p: p, ep: ep };
+  }
+  function labelOf(sv) {
+    var c = catOfSaved(sv), f = c.p.groups ? findModel(c.p, sv.model) : null;
+    // 只有「連線方式」需要另外寫出來；平台名稱已經是服務的名字
+    return { p: c.p, ep: c.ep, model: f ? f.m.label : (sv.model || '（沒有填模型）'), epLabel: c.ep && c.p.endpoints ? (epOf(c.p, c.ep) || {}).label : '' };
+  }
+  function deadInfo(sv) {
+    if (!/deepseek/i.test((sv.baseUrl || '') + (sv.preset || ''))) return null;
+    if (DEAD[sv.model]) return { hard: true };
+    if (sv.model === 'deepseek-v4-flash') return { hard: false };
+    return null;
+  }
+
+  function renderMain() {
+    var m = $('#main');
+    if (!W || !W.live) { m.innerHTML = '<p class="note" style="margin-top:110px;text-align:center">請從 WARMTH OS 的「設定」打開這一頁。</p>'; return; }
+    var def = null;
+    for (var i = 0; i < data.list.length; i++) if (data.list[i].id === data.defaultId) def = data.list[i];
+    var h = '';
+    // 目前使用
+    if (def) {
+      var L = labelOf(def);
+      h += '<section class="hero" aria-labelledby="hero-t"><small id="hero-t">角色現在用這個回覆</small><div class="who">' + tile(L.p) +
+        '<span style="min-width:0"><b>' + esc(def.name || L.p.name) + '</b><span>' + esc(L.model) + (L.epLabel ? ' · ' + esc(L.epLabel) : '') + '</span></span></div>' +
+        '<div class="acts"><button type="button" class="btn" data-act="test-def" data-id="' + esc(def.id) + '">' + ico('pulse') + '測試連線</button>' +
+        (def.fromEnv ? '' : '<button type="button" class="btn" data-act="edit" data-id="' + esc(def.id) + '">修改</button>') + '</div>' +
+        '<div id="hero-res" aria-live="polite"></div></section>';
+    } else {
+      h += '<section class="hero"><small>還沒有設定 AI</small><div class="who"><span style="min-width:0"><b>角色現在用離線示範回覆</b><span>接上任何一家 AI，TA 們就會用真正的 AI 跟你聊天。</span></span></div>' +
+        '<div class="acts"><button type="button" class="btn p" data-act="add">' + ico('plus') + '新增 AI 服務</button></div></section>';
+    }
+    // 已設定的服務
+    h += sec('已設定的 AI 服務', 'MODELS');
+    if (data.list.length) {
+      h += '<div class="gc list">';
+      data.list.forEach(function (sv) {
+        var L2 = labelOf(sv), dead = deadInfo(sv), ep2 = L2.ep && epOf(L2.p, L2.ep);
+        var tags = (sv.id === data.defaultId ? '<span class="tag def">預設</span>' : '') + (dead && dead.hard ? '<span class="tag old">模型已停用</span>' : '') + (ep2 && ep2.local ? '<span class="tag loc">' + (ep2.id === 'ollama' ? 'Ollama 本機' : '自架') + '</span>' : '') + (sv.fromEnv ? '<span class="tag">伺服器設定</span>' : '');
+        h += '<button type="button" class="prow" data-act="row" data-id="' + esc(sv.id) + '">' + tile(L2.p, true) + '<span class="t"><b>' + esc(sv.name || L2.p.name) + '</b><span class="s">' + esc(L2.model) + (L2.epLabel ? ' · ' + esc(L2.epLabel) : '') + '</span>' + (tags ? '<span class="tags">' + tags + '</span>' : '') + '</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>';
+        if (dead) {
+          h += '<div class="fix">' + (dead.hard
+            ? '<b>' + esc(sv.model) + '</b> 已在 2026/7/24 停用，現在送出會失敗。換成官方的新模型：'
+            : '<b>deepseek-v4-flash</b> 是舊名稱，現在由 V4.1 Flash 回覆。可以直接換成新名稱：') +
+            '<div class="row"><button type="button" class="btn" data-act="mig" data-id="' + esc(sv.id) + '" data-model="deepseek-flash">V4.1 Flash（快速、便宜）</button>' +
+            (dead.hard ? '<button type="button" class="btn" data-act="mig" data-id="' + esc(sv.id) + '" data-model="deepseek-v4-pro">V4 Pro（旗艦）</button>' : '') + '</div></div>';
+        }
+      });
+      h += '</div>';
+    } else h += '<div class="gc empty">還沒有任何 AI 服務。</div>';
+    h += '<button type="button" class="btn p block" style="margin-top:12px" data-act="add">' + ico('plus') + '新增 AI 服務</button>';
+    h += '<p class="note">可以設定好幾家，每家各自測試；預設那一家負責所有角色的回覆。金鑰只存在' + (LOCAL ? '這個瀏覽器' : '你的 WARMTH 伺服器') + '。' + (data.policy ? '<br>' + esc(data.policy) : '') + '</p>';
+    // 照片
+    var im = data.image;
+    h += sec('TA 傳的照片（選填）', 'IMAGES');
+    if (im) {
+      h += '<div class="gc form"><p class="note" style="margin:0 2px 12px">不填的話，TA 傳的照片是一張有顏色和一句話的拍立得卡片。填了 OpenAI Images 相容的服務，才會真的生成照片（每天最多 ' + esc(im.dailyCap) + ' 張，今天用了 ' + esc(im.usedToday || 0) + ' 張）。不會生成人像。</p>' +
+        field('im-base', '服務網址', im.baseUrl, 'https://api.openai.com/v1', 'url') + field('im-key', 'API Key', im.apiKey, '', 'text', true) + field('im-model', '模型', im.model, 'gpt-image-1') +
+        '<div class="row2"><button type="button" class="btn" data-act="im-test">測試生成一張</button><button type="button" class="btn p" data-act="im-save">儲存</button></div><div id="im-res" aria-live="polite"></div></div>';
+    } else h += '<div class="gc empty">讀不到照片設定。</div>';
+    // 聲音
+    var vo = data.voice;
+    h += sec('聲音克隆（選填）', 'VOICE');
+    if (vo) {
+      h += '<div class="gc form">' + field('vo-el', 'ElevenLabs API Key' + (vo.env && vo.env.elevenlabs ? '<em>（伺服器已設定）</em>' : ''), vo.elevenlabsKey, '', 'text', true) +
+        field('vo-fish', 'Fish Audio API Key<em>中文聲音效果好</em>' + (vo.env && vo.env.fish ? '<em>（伺服器已設定）</em>' : ''), vo.fishKey, '', 'text', true) +
+        '<button type="button" class="btn p block" style="margin-top:14px" data-act="vo-save">儲存</button></div>';
+    } else h += '<div class="gc empty">讀不到聲音設定。</div>';
+    m.innerHTML = h;
+  }
+  function sec(t, en) { return '<h2 class="sec"><i></i>' + esc(t) + '<em>' + en + '</em><b></b></h2>'; }
+  function ico(n) {
+    var d = { plus: 'M12 5v14M5 12h14', pulse: 'M3 12h4l2.5-6 4 12 2.5-6H21', trash: 'M5 7h14M10 11v6M14 11v6M7 7l1 12h8l1-12M9 7V4h6v3', star: 'M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z', edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', eye: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z' }[n] || '';
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>';
+  }
+  function field(id, label, val, ph, type, secret) {
+    return '<label class="fld"><span>' + label + '</span><span class="inp' + (secret ? ' has-eye' : '') + '"><input id="' + id + '" type="' + (secret ? 'password' : (type === 'url' ? 'url' : 'text')) + '" value="' + esc(val || '') + '" placeholder="' + esc(ph || '') + '" autocomplete="off" autocapitalize="off" spellcheck="false"' + (type === 'url' ? ' inputmode="url"' : '') + '>' +
+      (secret ? '<button type="button" class="eye" data-act="eye" data-for="' + id + '" aria-label="顯示金鑰">' + ico('eye') + '</button>' : '') + '</span></label>';
+  }
+  function resultHtml(r) {
+    if (r === 'wait') return '<div class="result wait">測試中…</div>';
+    if (!r) return '';
+    if (r.ok) {
+      var n = (r.models || []).filter(function (x) { return !NOT_CHAT.test(x); }).length;
+      return '<div class="result ok">連線成功（' + ((r.latencyMs || 0) / 1000).toFixed(1) + ' 秒）' + (r.reply ? '：「' + esc(String(r.reply).slice(0, 40)) + '」' : '') + (n ? '<small>這把金鑰可以用 ' + n + ' 個模型</small>' : '') + '</div>';
+    }
+    var e = r.error || {};
+    return '<div class="result bad">連線失敗' + (e.code ? '（' + esc(e.code) + '）' : '') + (e.hint ? '<small>' + esc(e.hint) + '</small>' : '') + (e.message ? '<small class="mono">' + esc(String(e.message).slice(0, 220)) + '</small>' : '') + '</div>';
+  }
+
+  // ---------- 動作選單（點已設定的服務） ----------
+  function openSheet(sv) {
+    var el = $('#sheet'), L = labelOf(sv), isDef = sv.id === data.defaultId;
+    el.innerHTML = '<div class="card"><h3 id="sh-title">' + esc(sv.name || L.p.name) + '</h3><p>' + esc(L.model) + (L.epLabel ? ' · ' + esc(L.epLabel) : '') + '<br><span class="mono">' + esc(sv.model) + ' · ' + esc(sv.baseUrl || (sv.kind === 'anthropic' ? 'Anthropic 官方' : '')) + '</span></p>' +
+      (isDef ? '' : '<button type="button" class="btn" data-act="def" data-id="' + esc(sv.id) + '">' + ico('star') + '設為預設</button>') +
+      '<button type="button" class="btn" data-act="test-row" data-id="' + esc(sv.id) + '">' + ico('pulse') + '測試連線</button>' +
+      (sv.fromEnv ? '' : '<button type="button" class="btn" data-act="edit" data-id="' + esc(sv.id) + '">' + ico('edit') + '修改</button><button type="button" class="btn bad" data-act="del" data-id="' + esc(sv.id) + '">' + ico('trash') + '刪除</button>') +
+      '<div id="sh-res" aria-live="polite"></div><button type="button" class="btn c" data-act="sheet-close">關閉</button></div>';
+    el.hidden = false; el.classList.add('in'); void el.offsetWidth; el.classList.remove('in');
+    var f = el.querySelector('button'); if (f) f.focus();
+  }
+  function closeSheet() { var el = $('#sheet'); if (el.hidden) return; el.classList.add('in'); setTimeout(function () { el.hidden = true; el.classList.remove('in'); el.innerHTML = ''; }, 260); }
+  function savedById(id) { for (var i = 0; i < data.list.length; i++) if (data.list[i].id === id) return data.list[i]; return null; }
+
+  // ---------- 編輯器 ----------
+  var ed = null;
+  function openEditor(sv) {
+    ed = { step: sv ? 2 : 1, editId: sv ? sv.id : null, p: null, ep: null, model: '', mobj: null, base: '', key: '', kind: 'openai', makeDef: !data.list.length || (sv && sv.id === data.defaultId) || !sv, test: null, live: [], auto: '', tested: '' };
+    if (sv) {
+      var c = catOfSaved(sv);
+      ed.p = c.p; ed.ep = c.ep; ed.kind = sv.kind || c.p.kind || 'openai';
+      ed.model = sv.model || '';
+      var f = c.p.groups ? findModel(c.p, sv.model) : null;
+      ed.mobj = f ? f.m : null;
+      var e = c.ep && epOf(c.p, c.ep), dflt = (e && e.base) || c.p.base || '';
+      ed.base = sv.baseUrl && sv.baseUrl.replace(/\/+$/, '') !== dflt.replace(/\/+$/, '') ? sv.baseUrl : '';
+      if (DEAD[ed.model]) { ed.model = 'deepseek-flash'; ed.mobj = findModel(c.p, 'deepseek-flash').m; ed.auto = '原本的 ' + sv.model + ' 已停用，先幫你換成 V4.1 Flash；儲存後才會生效。'; }
+    }
+    var el = $('#editor');
+    el.hidden = false; el.classList.add('in'); void el.offsetWidth; el.classList.remove('in');
+    renderEditor();
+  }
+  function closeEditor() { var el = $('#editor'); if (el.hidden) return; el.classList.add('in'); setTimeout(function () { el.hidden = true; el.classList.remove('in'); el.innerHTML = ''; el.removeAttribute('data-step'); ed = null; }, 300); }
+  function choose(p) {
+    ed.p = p; ed.kind = p.kind || 'openai'; ed.base = ''; ed.key = ''; ed.test = null; ed.live = []; ed.auto = ''; ed.tested = '';
+    var subs = subsOf(p);
+    ed.ep = subs ? subs[0].id : null;
+    if (p.groups) { var g = p.groups[0]; ed.mobj = g.models[0]; ed.model = modelId(ed.mobj, ed.ep); } else { ed.mobj = null; ed.model = ''; }
+    ed.step = 2;
+    renderEditor();
+  }
+  function groupOk(g) { return !g.via || !ed.ep || g.via.indexOf(ed.ep) >= 0; }
+  function pickModel(gi, mi) {
+    var g = ed.p.groups[gi], m = g.models[mi], subs = subsOf(ed.p), before = ed.ep;
+    ed.auto = '';
+    if (subs && g.via && g.via.indexOf(ed.ep) < 0) {
+      var from = epOf(ed.p, ed.ep);
+      ed.ep = g.via[0]; ed.base = '';
+      var e = epOf(ed.p, ed.ep), nm = m.short || m.label, id2 = modelId(m, ed.ep);
+      if (!e.local) ed.auto = nm + ' 只在「' + e.label + '」提供，已切回去；模型名稱是 ' + id2 + '。';
+      else if (from && from.local) ed.auto = nm + ' 在「' + from.label + '」沒有，已切到「' + e.label + '」；模型名稱換成 ' + id2 + '。';
+      else ed.auto = nm + ' 是開源權重，官方 API 沒有提供，已切到「' + e.label + '」；模型名稱換成 ' + id2 + '。';
+    }
+    ed.mobj = m; ed.model = modelId(m, ed.ep); ed.test = null;
+    renderEditor(before !== ed.ep);
+  }
+  function pickEp(id) {
+    if (id === ed.ep) return;
+    var old = ed.mobj, e = epOf(ed.p, id);
+    ed.ep = id; ed.base = ''; ed.test = null; ed.auto = '';
+    if (ed.p.groups) {
+      var f = old && findModel(ed.p, old.id);
+      if (f && groupOk(f.g)) ed.model = modelId(f.m, id);
+      else {
+        var g2 = null;
+        for (var i = 0; i < ed.p.groups.length; i++) if (groupOk(ed.p.groups[i])) { g2 = ed.p.groups[i]; break; }
+        if (g2) { ed.mobj = g2.models[0]; ed.model = modelId(ed.mobj, id); if (old) ed.auto = '「' + e.label + '」沒有 ' + (old.short || old.label) + '，改成 ' + (ed.mobj.short || ed.mobj.label) + '（' + ed.model + '）。'; }
+      }
+    }
+    renderEditor();
+  }
+  function curEp() { return ed.ep ? epOf(ed.p, ed.ep) : null; }
+  function baseNow() { var e = curEp(); return (ed.base || '').trim() || (e && e.base) || ed.p.base || ''; }
+  function needBase() { var e = curEp(); return !!((e && e.needBase) || ed.p.needBase); }
+  function keyNow() {
+    var k = (ed.key || '').trim(), e = curEp();
+    if (k) return k;
+    if (ed.editId) return '';                       // 修改時留空＝沿用已存的金鑰
+    if (e && e.keyless) return 'ollama';             // Ollama 不看金鑰，後端要求要有一組
+    if (e && e.keyOptional) return 'sk-none';        // 自架端點沒設金鑰時用佔位值
+    return '';
+  }
+  function presetNow() { var e = curEp(); return (e && e.preset) || ed.p.preset; }
+  function nameNow() {
+    var e = curEp();
+    if (ed.p.relay) return '中轉站（' + (ed.kind === 'anthropic' ? 'Claude 格式' : 'OpenAI 格式') + '）';
+    if (ed.p.id === 'open') return e ? e.label : '自訂端點';
+    return ed.p.name + (e && ed.p.endpoints && e.id !== ed.p.endpoints[0].id ? ' · ' + e.label : '');
+  }
+  function sig() { return [ed.p && ed.p.id, ed.ep, baseNow(), ed.model, keyNow(), ed.kind].join('|'); }
+
+  function renderEditor(flash) {
+    var el = $('#editor');
+    if (!ed) return;
+    var oldBody = el.querySelector('.ed-body'), keepTop = oldBody ? oldBody.scrollTop : 0, keepStep = el.getAttribute('data-step');
+    var fa = document.activeElement, keepFocus = fa && el.contains(fa) && fa.getAttribute('data-act') ? ['data-act', 'data-g', 'data-m', 'data-ep', 'data-v', 'data-p'].map(function (k) { var v = fa.getAttribute(k); return v === null ? '' : '[' + k + '="' + String(v).replace(/"/g, '\\"') + '"]'; }).join('') : (fa && fa.id && el.contains(fa) ? '#' + fa.id : '');
+    var h = '<div class="ed-bar"><button type="button" class="pill" data-act="ed-back" aria-label="' + (ed.step === 2 && !ed.editId ? '回到選服務商' : '取消') + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>' + (ed.step === 2 && !ed.editId ? '返回' : '取消') + '</button><h2 id="ed-title" tabindex="-1">' + (ed.editId ? '修改 AI 服務' : (ed.step === 1 ? '選一家 AI' : '設定 ' + esc(ed.p.name))) + '</h2><span class="bar-gap" aria-hidden="true"></span></div><div class="ed-body">';
+    if (ed.step === 1) {
+      h += '<p class="lead">每家的價格、中文表現和內容規範都不一樣；之後隨時可以再加一家或換掉。</p><div class="pgrid">';
+      CAT.forEach(function (p) { h += '<button type="button" class="pcard" data-act="choose" data-p="' + p.id + '">' + tile(p, true) + '<span><b>' + esc(p.name) + '</b><span>' + esc(p.sub) + '</span></span></button>'; });
+      h += '</div>';
+    } else {
+      var p = ed.p, subs = subsOf(p), e = curEp();
+      h += '<div class="gc phead">' + tile(p) + '<span class="t"><b>' + esc(p.name) + '</b><span>' + esc(p.sub) + '</span></span>' + (ed.editId ? '' : '<button type="button" class="btn" data-act="ed-back">換一家</button>') + '</div>';
+      if (p.note) h += '<p class="note">' + esc(p.note) + '</p>';
+      if (subs) {
+        h += '<h3 class="sec" style="margin-top:18px"><i></i>' + (p.platforms ? '平台' : '連線方式') + '<em>' + (p.platforms ? 'PLATFORM' : 'ENDPOINT') + '</em><b></b></h3>';
+        if (p.platforms) {
+          h += '<div class="chips" role="group" aria-label="平台">';
+          subs.forEach(function (s) { h += '<button type="button" class="chip" data-act="ep" data-ep="' + s.id + '" aria-pressed="' + (s.id === ed.ep) + '">' + esc(s.label) + '</button>'; });
+          h += '</div>';
+        } else {
+          var idx = 0;
+          subs.forEach(function (s, i) { if (s.id === ed.ep) idx = i; });
+          h += '<div class="seg' + (flash ? ' flash' : '') + '" role="group" aria-label="連線方式"><span class="thumb" aria-hidden="true" style="width:calc((100% - 8px) / ' + subs.length + ');transform:translateX(' + (idx * 100) + '%)"></span>';
+          subs.forEach(function (s) { h += '<button type="button" data-act="ep" data-ep="' + s.id + '" aria-pressed="' + (s.id === ed.ep) + '">' + esc(s.label) + '</button>'; });
+          h += '</div>';
+        }
+        if (e && e.note) h += '<p class="epnote">' + esc(e.note) + '</p>';
+      }
+      if (p.groups) {
+        h += '<h3 class="sec" style="margin-top:18px"><i></i>模型<em>MODEL</em><b></b></h3>';
+        p.groups.forEach(function (g, gi) {
+          var via = g.via ? g.via.map(function (v) { var x = epOf(p, v); return x ? x.label : v; }).join('、') : '';
+          h += '<div class="grp"><h4>' + esc(g.name) + (via ? '<span class="via' + (groupOk(g) ? ' off' : '') + '">' + esc(via) + '</span>' : '') + '</h4><div class="chips">';
+          g.models.forEach(function (m, mi) {
+            var on = ed.mobj === m;
+            h += '<button type="button" class="chip' + (groupOk(g) ? '' : ' dim') + '" data-act="model" data-g="' + gi + '" data-m="' + mi + '" aria-pressed="' + on + '">' + esc(m.short || m.label) + (m.tag ? '<i>' + esc(m.tag) + '</i>' : '') + '</button>';
+          });
+          h += '</div></div>';
+        });
+        if (ed.mobj) h += '<div class="pick"><b>' + esc(ed.mobj.label) + '</b><span class="mono">model = ' + esc(ed.model) + '</span>' + (ed.mobj.note ? '<p>' + esc(ed.mobj.note) + '</p>' : '') + '<div class="auto" role="status"' + (ed.auto ? '' : ' hidden') + '>' + esc(ed.auto) + '</div></div>';
+        else h += '<div class="pick"><b>' + esc(ed.model || '請選一個模型') + '</b><div class="auto" role="status"' + (ed.auto ? '' : ' hidden') + '>' + esc(ed.auto) + '</div></div>';
+      }
+      h += '<h3 class="sec" style="margin-top:20px"><i></i>連線資料<em>KEY</em><b></b></h3><div class="gc form">';
+      if (!p.groups) h += '<label class="fld"><span>模型名稱</span><span class="inp"><input id="ed-model" type="text" value="' + esc(ed.model) + '" placeholder="' + esc((e && e.hint) || p.modelHint || '照服務商的寫法填') + '" autocomplete="off" autocapitalize="off" spellcheck="false"></span></label>' + liveModels();
+      var keyPh = ed.editId ? '已儲存（不改就留空）' : (e && e.keyless ? '免填' : (e && e.keyOptional ? '選填' : (p.id === 'open' ? 'sk-…' : p.key)));
+      h += field('ed-key', 'API Key' + (e && e.keyless ? '<em>Ollama 不需要</em>' : ''), ed.key, keyPh, 'text', true);
+      if (needBase()) h += field('ed-base', '服務網址<em>必填</em>', ed.base, (e && e.basePh) || p.basePh || 'https://…/v1', 'url');
+      else h += '<details class="adv"' + (ed.base ? ' open' : '') + '><summary>進階：自訂服務網址</summary>' + field('ed-base', '服務網址', ed.base, baseNow() || '用預設', 'url') + '</details>';
+      h += '<label class="switch"><span>設為預設<small>所有角色都用這一家回覆</small></span><input class="sw" id="ed-def" type="checkbox" role="switch"' + (ed.makeDef ? ' checked' : '') + '></label>';
+      h += '<div class="row2"><button type="button" class="btn" data-act="ed-test">' + ico('pulse') + '只測試</button><button type="button" class="btn p" data-act="ed-save">測試並儲存</button></div><div id="ed-res" aria-live="polite">' + resultHtml(ed.test) + '</div></div>';
+      if (e && e.local) h += '<p class="note">本機和自架的模型不會使用「外部服務（MCP）」的工具，避免模型不支援時整段回覆失敗。</p>';
+    }
+    h += '</div>';
+    el.innerHTML = h;
+    var sameStep = keepStep === String(ed.step);
+    el.setAttribute('data-step', String(ed.step));
+    var nb = el.querySelector('.ed-body');
+    if (nb && sameStep) nb.scrollTop = keepTop;
+    var back = sameStep && keepFocus ? el.querySelector(keepFocus) : null;
+    if (back) back.focus({ preventScroll: true });
+    else if (!sameStep) { var t = $('#ed-title'); if (t) t.focus({ preventScroll: true }); }
+  }
+  function liveModels() {
+    if (!ed.live || !ed.live.length) return '';
+    var list = ed.live.filter(function (x) { return !NOT_CHAT.test(x); }).slice(0, 24);
+    if (!list.length) return '';
+    return '<div class="live-models" role="group" aria-label="這把金鑰可以用的模型">' + list.map(function (x) { return '<button type="button" class="chip" data-act="live" data-v="' + esc(x) + '" aria-pressed="' + (x === ed.model) + '">' + esc(x) + '</button>'; }).join('') + '</div>';
+  }
+  function readInputs() {
+    if (!ed || ed.step !== 2) return;
+    var k = $('#ed-key'), b = $('#ed-base'), m = $('#ed-model'), d = $('#ed-def');
+    if (k) ed.key = k.value; if (b) ed.base = b.value; if (m) ed.model = m.value.trim(); if (d) ed.makeDef = d.checked;
+  }
+  function body() {
+    return { id: ed.editId || undefined, kind: ed.kind, preset: presetNow(), baseUrl: baseNow(), model: ed.model, apiKey: keyNow() };
+  }
+  function validate() {
+    if (!ed.model) return '請先選或填一個模型';
+    if (needBase() && !/^https?:\/\//i.test(baseNow())) return '請填 http(s) 開頭的服務網址';
+    if (!ed.editId && !keyNow()) return '請貼上 API Key';
+    return '';
+  }
+  function runTest() {
+    readInputs();
+    var bad = validate();
+    if (bad) { toast(bad); return Promise.resolve(null); }
+    ed.test = 'wait'; $('#ed-res').innerHTML = resultHtml('wait');
+    var s = sig();
+    return api('/api/providers/test', { body: body() }).then(function (r) {
+      if (!ed) return null;
+      if (r && r.ok && r.kind && ed.p.relay && r.kind !== ed.kind) { ed.kind = r.kind; toast('這個中轉站用的是' + (r.kind === 'anthropic' ? ' Claude' : ' OpenAI') + ' 格式，已自動切換'); }
+      ed.test = r; ed.live = (r && r.models) || []; ed.tested = r && r.ok ? sig() : '';
+      if (s !== sig()) ed.tested = '';
+      renderEditor(true);
+      return r;
+    }).catch(function (er) { if (ed) { ed.test = { ok: false, error: { message: er.message } }; renderEditor(true); } return null; });
+  }
+  function save() {
+    readInputs();
+    var bad = validate();
+    if (bad) { toast(bad); return; }
+    var go = ed.tested === sig() ? Promise.resolve(ed.test) : runTest();
+    go.then(function (r) {
+      if (!ed || !r || !r.ok) { if (ed && r && !r.ok) toast('連線沒有成功，先修正再儲存'); return; }
+      var e = curEp(), m = ed.mobj, b = body();
+      b.name = nameNow();
+      b.vision = !!(m && m.vision);
+      b.tools = !(e && e.local);
+      b.makeDefault = ed.makeDef;
+      return api('/api/providers', { body: b }).then(function (res) {
+        if (ed.makeDef && res && res.id && res.defaultId !== res.id) return api('/api/providers/' + encodeURIComponent(res.id) + '/default', { body: {} });
+        return res;
+      }).then(function () {
+        toast(ed.editId ? '已更新' : '已加入，角色現在由真正的 AI 回覆');
+        closeEditor();
+        bump();
+        return load();
+      });
+    }).catch(function (er) { toast('沒有存成功：' + (er && er.message || '請再試一次')); });
+  }
+
+  // ---------- 事件 ----------
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-act]');
+    if (!b) return;
+    var a = b.getAttribute('data-act'), id = b.getAttribute('data-id');
+    if (a === 'back') { if (!$('#editor').hidden) closeEditor(); else W.back(); }
+    else if (a === 'add') openEditor(null);
+    else if (a === 'row') { var sv = savedById(id); if (sv) openSheet(sv); }
+    else if (a === 'sheet-close') closeSheet();
+    else if (a === 'edit') { var sv2 = savedById(id); closeSheet(); if (sv2) openEditor(sv2); }
+    else if (a === 'def') api('/api/providers/' + encodeURIComponent(id) + '/default', { body: {} }).then(function () { closeSheet(); toast('已設為預設'); bump(); return load(); }).catch(function (er) { toast(er.message); });
+    else if (a === 'del') {
+      if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.lastChild.textContent = '再按一次確定刪除'; return; }
+      api('/api/providers/' + encodeURIComponent(id), { method: 'DELETE' }).then(function () { closeSheet(); toast('已刪除'); bump(); return load(); }).catch(function (er) { toast(er.message); });
+    }
+    else if (a === 'test-row' || a === 'test-def') {
+      var box = a === 'test-row' ? $('#sh-res') : $('#hero-res');
+      box.innerHTML = resultHtml('wait');
+      api('/api/providers/test', { body: { id: id } }).then(function (r) { box.innerHTML = resultHtml(r); }).catch(function (er) { box.innerHTML = resultHtml({ ok: false, error: { message: er.message } }); });
+    }
+    else if (a === 'mig') {
+      var sv3 = savedById(id), to = b.getAttribute('data-model');
+      if (!sv3) return;
+      b.disabled = true;
+      api('/api/providers', { body: { id: sv3.id, kind: sv3.kind, preset: sv3.preset, name: sv3.name, baseUrl: sv3.baseUrl, model: to } }).then(function () { toast('已換成 ' + to); bump(); return load(); }).catch(function (er) { b.disabled = false; toast(er.message); });
+    }
+    else if (a === 'eye') { var inp = $('#' + b.getAttribute('data-for')); if (inp) { inp.type = inp.type === 'password' ? 'text' : 'password'; b.setAttribute('aria-label', inp.type === 'password' ? '顯示金鑰' : '隱藏金鑰'); } }
+    else if (a === 'ed-back') { readInputs(); if (ed && ed.step === 2 && !ed.editId) { ed.step = 1; renderEditor(); } else closeEditor(); }
+    else if (a === 'choose') choose(provOf(b.getAttribute('data-p')));
+    else if (a === 'ep') { readInputs(); pickEp(b.getAttribute('data-ep')); }
+    else if (a === 'model') { readInputs(); pickModel(+b.getAttribute('data-g'), +b.getAttribute('data-m')); }
+    else if (a === 'live') { readInputs(); ed.model = b.getAttribute('data-v'); ed.test = null; renderEditor(true); }
+    else if (a === 'ed-test') runTest();
+    else if (a === 'ed-save') save();
+    else if (a === 'im-save' || a === 'im-test') {
+      var bodyI = { baseUrl: $('#im-base').value, apiKey: $('#im-key').value, model: $('#im-model').value };
+      var res = $('#im-res');
+      res.innerHTML = resultHtml('wait');
+      api('/api/settings/image', { method: 'PUT', body: bodyI }).then(function (d) {
+        data.image = d;
+        if (a === 'im-save') { res.innerHTML = '<div class="result ok">已儲存</div>'; return; }
+        return api('/api/settings/image/test', { body: {} }).then(function (t) { res.innerHTML = '<div class="result ' + (t && t.ok ? 'ok' : 'bad') + '">' + esc((t && t.message) || '沒有回應') + '</div>'; });
+      }).catch(function (er) { res.innerHTML = '<div class="result bad">' + esc(er.message) + '</div>'; });
+    }
+    else if (a === 'vo-save') {
+      api('/api/settings/voice', { method: 'PUT', body: { elevenlabsKey: $('#vo-el').value, fishKey: $('#vo-fish').value } }).then(function () { toast('已儲存聲音克隆的金鑰'); bump(); return load(); }).catch(function (er) { toast(er.message); });
+    }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (!$('#sheet').hidden) closeSheet(); else if (!$('#editor').hidden) closeEditor();
+  });
+  $('#sheet').addEventListener('click', function (e) { if (e.target === this) closeSheet(); });
+
+  if (!W || !W.live) { renderMain(); return; }
+  load().catch(function (er) { $('#main').innerHTML = '<p class="note" style="margin-top:110px;text-align:center">讀不到 AI 設定：' + esc(er && er.message || '') + '</p>'; });
+})();
