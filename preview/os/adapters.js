@@ -1,0 +1,551 @@
+/* WARMTH OS 資料轉接器
+   把設計稿畫面（os/*.dc.html）接上 App 本體的真資料。只在 /preview/ 的完整 App 裡（WOS.live）生效；
+   單獨打開畫面時一律維持原型行為。每個轉接器：WOS.adapt('畫面名', function (inst, WOS) { ... })
+   inst 是畫面的 Component（設計稿的邏輯類別），可以改它的常數表、呼叫 setState、覆寫方法。 */
+(function () {
+  'use strict';
+  var W = window.WOS;
+  if (!W) return;
+  var LIVE = !!W.live;
+
+  // ---------- 共用 ----------
+  function debounce(fn, ms) {
+    var t = 0;
+    return function () { clearTimeout(t); t = setTimeout(fn, ms); };
+  }
+  function lastChar(name) { var a = Array.from(String(name || '？')); return a[a.length - 1] || '？'; }
+  function hashHue(str) { var h = 0; for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0; return h % 360; }
+  function hsl(h, s, l) { return 'hsl(' + h + ' ' + s + '% ' + l + '%)'; }
+  /** 設計稿內建的三位角色，用名字對到 App 裡的角色 */
+  var SLOT = { '沈硯': 'yan', '江逾白': 'bai', '顧聞舟': 'zhou' };
+  function slotKey(ch) { return SLOT[ch.name] || ('c' + String(ch.id).replace(/[^\w]/g, '').slice(-12)); }
+
+  /** 把後端訊息轉成設計稿聊天室用的格式；不該顯示的回傳 null */
+  function mapMsg(m) {
+    var from = m.sender === 'user' ? 'me' : (m.sender === 'system' ? 'sys' : 'npc');
+    var meta = m.meta || {}, text = String(m.content || '');
+    switch (m.kind) {
+      case 'text': break;
+      case 'voice': text = '🎙 ' + (meta.transcript || text); break;
+      case 'image': text = '［圖片］' + (meta.caption ? ' ' + meta.caption : ''); break;
+      case 'sticker': text = '［貼圖］' + (meta.name || ''); break;
+      case 'action': case 'call': case 'system': from = 'sys'; break;
+      default: return null; // thinking／tool 之類的內部訊息
+    }
+    if (!text.trim()) return null;
+    var out = { sid: m.id, from: from, text: text, ts: Number(m.createdAt) || Date.now() };
+    if (meta.quote && meta.quote.text) out.quote = String(meta.quote.text);
+    return out;
+  }
+
+  // ============================================================
+  // 主畫面：聊天未讀、信箱未讀、信箱小組件
+  // ============================================================
+  W.adapt('Home', function (inst) {
+    if (!LIVE) return;
+    function letters(chars) {
+      return Promise.all(chars.map(function (c) {
+        return W.api('/api/characters/' + encodeURIComponent(c.id) + '/letters?peek=1').then(function (v) { return { c: c, v: v }; }, function () { return null; });
+      })).then(function (rows) {
+        var unread = 0, latest = null, sent = null;
+        rows.forEach(function (r) {
+          if (!r || !r.v) return;
+          unread += Number(r.v.unread) || 0;
+          (r.v.letters || []).forEach(function (l) {
+            if (l.from !== 'character') { if (!sent || l.createdAt > sent.l.createdAt) sent = { l: l, c: r.c }; return; }
+            if (!latest || l.createdAt > latest.l.createdAt) latest = { l: l, c: r.c };
+          });
+        });
+        var widget = null;
+        if (latest) {
+          var d = new Date(latest.l.createdAt), today = new Date();
+          var when = d.toDateString() === today.toDateString() ? '今天' : (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日';
+          widget = { t: latest.c.name + ' 寄來一封信', s: (latest.l.readAt ? '已經讀過' : '還沒拆開') + ' · ' + when };
+        } else if (sent) {
+          widget = { t: '寫給 ' + sent.c.name + ' 的信', s: '已寄出 · 等 TA 回信' };
+        } else {
+          widget = { t: '信箱還是空的', s: '寫一封信給 TA 吧' };
+        }
+        return { unread: unread, widget: widget };
+      });
+    }
+    var refresh = debounce(function () {
+      Promise.all([W.api('/api/conversations'), W.api('/api/characters')]).then(function (r) {
+        var convs = Array.isArray(r[0]) ? r[0] : [], chars = (Array.isArray(r[1]) ? r[1] : []).filter(function (c) { return c.kind !== 'npc'; });
+        var unread = convs.reduce(function (n, c) { return n + (Number(c.unread) || 0); }, 0);
+        if (inst.A && inst.A.chat) inst.A.chat.badge = unread;
+        return letters(chars).then(function (ml) {
+          if (inst.A && inst.A.mail) inst.A.mail.badge = ml.unread;
+          inst.wosMail = ml.widget;
+          W.refresh();
+        });
+      }).catch(function (e) { console.warn('[WOS] home live data', e); });
+    }, 250);
+    refresh();
+    W.on(function (ev) {
+      if (!ev) return;
+      if (ev.type === 'message' || ev.type === 'messages_removed' || ev.type === 'refresh') refresh();
+    });
+
+    // 電話 App：打給沈硯／江逾白／顧聞舟時改用 App 本體的真通話（AI 語音）；其他號碼維持原型
+    var realChar = {};
+    W.api('/api/characters').then(function (list) {
+      (Array.isArray(list) ? list : []).forEach(function (c) { var k = SLOT[c.name]; if (k) realChar[k] = c; });
+    }).catch(function () {});
+    var origDial = inst.dialOut;
+    if (typeof origDial === 'function') {
+      inst.dialOut = function (k, num, video) {
+        var ch = k && realChar[k];
+        if (!ch) return origDial.call(inst, k, num, video);
+        inst.setState({ contact: null });
+        W.api('/api/calls', { body: { characterId: ch.id } }).then(function (call) {
+          if (call && call.id) W.openApp('#/call/' + encodeURIComponent(call.id));
+          else W.toast('對方沒有接通');
+        }).catch(function (e) { W.toast(e && e.message ? e.message : '撥不出去'); });
+      };
+    }
+  });
+
+  // ============================================================
+  // 主畫面：套用 Icon 工坊的圖示風格與導入圖片（原型模式也有效）
+  // ============================================================
+  W.adapt('Home', function (inst) {
+    var I = window.WarmthIcons;
+    if (!I) return;
+    var cfg = I.load(), imgs = {}, root = W.root();
+    if (!root) return;
+    var css = document.createElement('style');
+    css.textContent =
+      '.tile.wos-cu-on{background:none!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;overflow:visible!important}' +
+      '.tile.wos-cu-on>svg{visibility:hidden!important}' +
+      '.tile>img.wos-cu{position:absolute;left:-7%;top:-7%;width:114%;height:114%;pointer-events:none;-webkit-user-drag:none;user-select:none;z-index:0}' +
+      '.tile>.bdg{z-index:2}' +
+      '.wos-nolabel .app>span:last-child{visibility:hidden!important}';
+    document.head.appendChild(css);
+    var names = Object.keys(I.NAME2ID).sort(function (a, b) { return b.length - a.length; });
+    function appOf(tile) {
+      var box = tile.closest('[data-app]');
+      if (box && I.APPS[box.getAttribute('data-app')]) return box.getAttribute('data-app');
+      var host = tile.closest('.app'), label = host ? (host.getAttribute('aria-label') || '') : '';
+      label = label.replace(/^把\s*/, '');
+      for (var i = 0; i < names.length; i++) if (label.indexOf(names[i]) === 0) return I.NAME2ID[names[i]];
+      return '';
+    }
+    var cache = {};
+    function urlFor(id) {
+      var key = id + '|' + (imgs[id] ? imgs[id].length : 0);
+      if (!(key in cache)) cache[key] = I.url(id, cfg, imgs);
+      return cache[key];
+    }
+    var busy = false;
+    function apply() {
+      if (busy) return;
+      busy = true;
+      try {
+        document.documentElement.classList.toggle('wos-nolabel', !cfg.label);
+        root.querySelectorAll('.tile').forEach(function (tile) {
+          var id = appOf(tile);
+          var img = tile.querySelector(':scope > img.wos-cu');
+          var u = id ? urlFor(id) : '';
+          if (!u) {
+            if (img) img.remove();
+            tile.classList.remove('wos-cu-on');
+            return;
+          }
+          if (!img) {
+            img = document.createElement('img');
+            img.className = 'wos-cu'; img.alt = ''; img.draggable = false;
+            tile.insertBefore(img, tile.firstChild);
+          }
+          if (img.getAttribute('data-k') !== u.length + ':' + id) { img.setAttribute('src', u); img.setAttribute('data-k', u.length + ':' + id); }
+          tile.classList.add('wos-cu-on');
+        });
+      } finally { busy = false; }
+    }
+    var later = debounce(apply, 40);
+    function reload() {
+      cfg = I.load(); cache = {};
+      I.images.all().then(function (m) { imgs = m || {}; cache = {}; apply(); });
+    }
+    reload();
+    new MutationObserver(later).observe(root, { childList: true, subtree: true });
+    I.onChange(reload);
+    window.addEventListener('pageshow', reload);
+  });
+
+  // ============================================================
+  // 信箱：真的慢信（讀信、寫信、燒信都寫回 App 本體；TA 的回信由後端安排）
+  // ============================================================
+  W.adapt('Letters', function (inst) {
+    if (!LIVE) return;
+    var keyOf = {}, charOf = {}, sidOf = {}, seq = 5000, firstLoad = true, known = {};
+    function md(ts) { var d = new Date(ts); return (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日'; }
+    function ensureWho(key, ch, i) {
+      if (inst.WHO[key]) { inst.WHO[key].name = ch.name; return; }
+      var tpl = inst.WHO[['yan', 'bai', 'zhou'][i % 3]], h = hashHue(ch.name);
+      inst.WHO[key] = Object.assign({}, tpl, { name: ch.name, mark: lastChar(ch.name), color: hsl(h, 32, 58), ink: hsl(h, 40, 14), set: i % (inst.SETS ? inst.SETS.length : 4), place: '新霓市' });
+      if (inst.REPLY && !inst.REPLY[key]) inst.REPLY[key] = inst.REPLY.yan;
+    }
+    function toLetter(l, key) {
+      var w = inst.WHO[key] || {}, inbound = l.from === 'character';
+      var o = { id: ++seq, sid: l.id, dir: inbound ? 'in' : 'out', who: key, set: w.set || 0, title: l.title || '一封信', body: String(l.body || ''), date: md(l.createdAt), ts: l.createdAt };
+      if (inbound) { o.read = l.readAt != null; if (l.locked && !l.readAt) { o.locked = true; o.when = l.anniversary || '指定的日子'; o.asks = 0; } }
+      else { o.sent = l.createdAt; o.eta = l.createdAt; o.state = 'delivered'; }
+      sidOf[o.id] = l.id;
+      return o;
+    }
+    function load() {
+      return W.api('/api/characters').then(function (list) {
+        var chars = (Array.isArray(list) ? list : []).filter(function (c) { return c.kind !== 'npc'; });
+        chars.forEach(function (c, i) { var k = slotKey(c); keyOf[c.id] = k; charOf[k] = c; ensureWho(k, c, i); });
+        return Promise.all(chars.map(function (c) {
+          return W.api('/api/characters/' + encodeURIComponent(c.id) + '/letters?peek=1').then(function (v) { return (v && v.letters || []).map(function (l) { return toLetter(l, keyOf[c.id]); }); }, function () { return []; });
+        }));
+      }).then(function (groups) {
+        var all = [].concat.apply([], groups).sort(function (a, b) { return b.ts - a.ts; });
+        // 新寄到的信：跳出原本的「寄來一封信」提示
+        if (!firstLoad) all.forEach(function (l) { if (l.dir === 'in' && !known[l.sid] && !l.read) { var w = inst.WHO[l.who]; inst.notify(w.name + ' 寄來一封信', l.who, { label: '拆開', run: function () { inst.openLetter(l.id); } }); } });
+        all.forEach(function (l) { known[l.sid] = true; });
+        // 第一次載入把原稿的示範信全部換掉；之後只保留這次剛寄出、還在路上的信
+        var pending = firstLoad ? [] : (inst.state.letters || []).filter(function (l) { return l.dir === 'out' && !l.sid && l.state === 'transit'; });
+        firstLoad = false;
+        inst.setState({ letters: pending.concat(all), seq: Math.max(inst.state.seq || 0, seq + 1) });
+      });
+    }
+    // 寫信：動畫照原稿，同時真的寄給 TA
+    var origSend = inst.sendIt;
+    inst.sendIt = function () {
+      var s = inst.state, ch = charOf[s.to], body = String(s.draft || '').trim();
+      origSend.apply(inst, arguments);
+      if (!ch || !body) return;
+      W.api('/api/characters/' + encodeURIComponent(ch.id) + '/letters', { body: { title: inst.titleOf(body), body: body } }).then(function (l) {
+        if (l && l.id) known[l.id] = true;
+      }).catch(function (e) { inst.notify('信沒有寄出：' + (e && e.message ? e.message : '連線失敗'), null, null); });
+    };
+    // 寄達之後不再播原稿的假回信；真的回信由後端寫好後會出現在信箱
+    inst.deliver = function (l) {
+      var w = inst.WHO[l.who] || {};
+      inst.notify((w.name || 'TA') + ' 收到了你的信', l.who, null);
+    };
+    var origOpen = inst.openLetter;
+    inst.openLetter = function (id) {
+      var l = inst.get(id);
+      origOpen.call(inst, id);
+      if (l && l.dir === 'in' && !l.read && sidOf[id]) W.api('/api/letters/' + encodeURIComponent(sidOf[id]) + '/read', { body: {} }).catch(function () {});
+    };
+    var origBurn = inst.doBurn;
+    inst.doBurn = function () {
+      var s = inst.state, id = s.view === 'read' ? s.readId : s.editId;
+      origBurn.apply(inst, arguments);
+      if (id && sidOf[id]) W.api('/api/letters/' + encodeURIComponent(sidOf[id]), { method: 'DELETE' }).catch(function () {});
+    };
+    var reload = debounce(function () { load().catch(function () {}); }, 400);
+    load().catch(function (e) { console.warn('[WOS] letters', e); });
+    W.on(function (ev) { if (ev && ev.type === 'refresh' && (ev.scope === 'all' || /^letters:/.test(String(ev.scope || '')))) reload(); });
+  });
+
+  // ============================================================
+  // 音樂：網易雲雲端播放器（外層的全域面板，換畫面不會斷）
+  // ============================================================
+  W.adapt('Music', function () {
+    var host = W.host;
+    if (!host || !host.music) return;
+    var root = W.root(), scroller = root && root.querySelector(':scope > .ns');
+    if (!scroller) return;
+    var css = document.createElement('style');
+    css.textContent =
+      '.wos-ncm{position:relative;margin:12px 0 4px;padding:14px;border-radius:22px;display:flex;flex-direction:column;gap:10px}' +
+      '.wos-ncm .h{display:flex;align-items:center;gap:12px}' +
+      '.wos-ncm .lg{width:44px;height:44px;flex:none;border-radius:22px;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 120% at 30% 20%,#FF9AA8,#E5474F 55%,#9E1F33);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 18px -8px rgba(229,71,79,.8)}' +
+      '.wos-ncm .lg.pl{animation:wosspin 6s linear infinite}@keyframes wosspin{to{transform:rotate(360deg)}}' +
+      '.wos-ncm b{display:block;font-size:15px;letter-spacing:.02em}.wos-ncm small{display:block;margin-top:2px;font-size:12px;color:#AEBCDC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.wos-ncm .t{flex:1;min-width:0}.wos-ncm .r{display:flex;gap:8px}' +
+      '.wos-ncm button{height:36px;padding:0 14px;border-radius:18px;font-size:13px;font-weight:800;color:#EAF1FF;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(200,215,255,.18)}' +
+      '.wos-ncm button.p{color:#0B0A24;background:linear-gradient(rgba(255,255,255,.3),rgba(255,255,255,0) 55%),linear-gradient(110deg,#8FB8FF,#B49CFF 55%,#FF9FCF)}';
+    document.head.appendChild(css);
+    var card = document.createElement('div');
+    card.className = 'gls wos-ncm';
+    var search = scroller.querySelector('input'), anchor = search;
+    while (anchor && anchor.parentElement !== scroller) anchor = anchor.parentElement;
+    scroller.insertBefore(card, anchor ? anchor.nextSibling : scroller.firstChild);
+    function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function render() {
+      var st = host.music.state, ok = host.music.configured, s = st.song;
+      var sub = !ok ? '還沒連接 · 一鍵部署你自己的播放器' : s ? (st.playing ? '正在播放：' : '暫停中：') + s.name + (s.artist ? ' — ' + s.artist : '') : '已連接 · 搜歌、歌單、每日推薦、歌詞都在裡面';
+      if (st.together) sub += ' · 和 ' + st.together + ' 一起聽';
+      card.innerHTML = '<div class="h"><span class="lg' + (st.playing ? ' pl' : '') + '" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"/></svg></span>' +
+        '<div class="t"><b>網易雲 · 雲端播放器</b><small>' + esc(sub) + '</small></div></div>' +
+        '<div class="r">' + (ok ? '<button class="p" data-n="open">打開播放器</button><button data-n="share">♡ 一起聽</button><button data-n="setup">設定</button>' : '<button class="p" data-n="setup">連接播放器</button>') + '</div>';
+    }
+    card.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-n]');
+      if (!b) return;
+      var n = b.getAttribute('data-n');
+      if (n === 'open') host.music.open();
+      else if (n === 'setup') host.music.setup();
+      else if (n === 'share') host.music.share();
+    });
+    render();
+    var off = host.music.on(render);
+    window.addEventListener('pagehide', function () { off && off(); });
+  });
+
+  // ============================================================
+  // 設定：WARMTH OS 區塊（Icon 工坊、網易雲、切回舊介面）＋把系統項目接到 App 本體
+  // ============================================================
+  var CHEV = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7889B0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>';
+  function row(id, title, sub, grad, d) {
+    return '<button class="row" data-wos="' + id + '"><span class="tile" style="background:linear-gradient(135deg,' + grad[0] + ',' + grad[1] + ')"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"></path></svg></span><span style="flex:1;min-width:0"><span class="rt">' + title + '</span><span class="rs">' + sub + '</span></span>' + CHEV + '</button>';
+  }
+  W.adapt('Settings', function () {
+    var root = W.root(), sc = root && root.querySelector(':scope > .ns');
+    if (!sc) return;
+    var host = W.host;
+    var secs = Array.prototype.filter.call(sc.children, function (e) { return e.classList.contains('sec'); });
+    var before = secs.filter(function (e) { return /系統/.test(e.textContent); })[0] || null;
+    var head = document.createElement('div');
+    head.className = 'sec';
+    head.innerHTML = '<i></i>WARMTH OS<em>INTERFACE</em><b></b>';
+    var box = document.createElement('div');
+    box.className = 'gc';
+    box.style.cssText = 'border-radius:24px;overflow:hidden';
+    box.innerHTML =
+      row('icons', 'Icon 工坊', '17 種圖示畫法、導入自己的圖片', ['#FFB3D9', '#B49CFF'], 'M5.5 5.5h8a5 5 0 0 1 5 5v8h-8a5 5 0 0 1-5-5zM17.5 2.8l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z') + '<div class="dv"></div>' +
+      row('music', '網易雲播放器', host && host.music && host.music.configured ? '已連接 · 一起聽' : '雲端一鍵部署、和 TA 一起聽', ['#FF9AA8', '#E5474F'], 'M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z') + '<div class="dv"></div>' +
+      row('classic', '切回舊介面', '原本的 App 介面，功能都還在；右下角可再回來', ['#9FB0D6', '#5B6C99'], 'M4 5h16v11H4zM8 20h8M12 16v4');
+    sc.insertBefore(head, before);
+    sc.insertBefore(box, before);
+    sc.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('button.row');
+      if (!b || !sc.contains(b)) return;
+      var id = b.getAttribute('data-wos');
+      if (id === 'icons') { location.href = 'IconStudio.html'; return; }
+      if (id === 'music') { if (host && host.music) host.music.setup(); else W.toast('請從 /preview/ 打開完整 App'); return; }
+      if (id === 'classic') { W.classic(); return; }
+      if (!W.live) return;
+      var t = (b.querySelector('.rt') || {}).textContent || '';
+      var map = [[/^AI 與語音/, '#/me/ai'], [/^外部服務/, '#/me/mcp'], [/清除全部資料/, '#/me']];
+      for (var i = 0; i < map.length; i++) {
+        if (map[i][0].test(t)) { e.preventDefault(); e.stopPropagation(); W.openApp(map[i][1]); return; }
+      }
+    }, true);
+  });
+
+  // 介面工作室的「圖示」分頁：放一張通往 Icon 工坊的卡片
+  W.adapt('Studio', function () {
+    var root = W.root();
+    if (!root) return;
+    var add = debounce(function () {
+      if (root.querySelector('.wos-iconlink')) return;
+      var hd = Array.prototype.filter.call(root.querySelectorAll('div'), function (e) { return e.children.length <= 3 && /^圖示風格/.test((e.textContent || '').trim()); })[0];
+      if (!hd || !hd.parentElement) return;
+      var a = document.createElement('a');
+      a.className = 'gls wos-iconlink';
+      a.href = 'IconStudio.html';
+      a.style.cssText = 'display:flex;align-items:center;gap:12px;margin:4px 0 14px;padding:12px 14px;border-radius:20px;color:#EAF1FF;text-decoration:none';
+      a.innerHTML = '<span style="width:40px;height:40px;border-radius:14px;flex:none;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#FFB3D9,#B49CFF);color:#1B1035"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 5.5h8a5 5 0 0 1 5 5v8h-8a5 5 0 0 1-5-5zM17.5 2.8l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z"/></svg></span><span style="flex:1;min-width:0"><b style="display:block;font-size:14px">Icon 工坊</b><small style="display:block;font-size:11.5px;color:#AEBCDC">17 種圖示畫法・每個 App 可導入自己的圖片</small></span>' + CHEV;
+      hd.parentElement.insertBefore(a, hd);
+    }, 80);
+    new MutationObserver(add).observe(root, { childList: true, subtree: true });
+    add();
+  });
+
+  // ============================================================
+  // 聊天（消息列表＋聊天室）：真角色、真對話、送出給 AI、即時回覆
+  // ============================================================
+  W.adapt('Main', function (inst) {
+    if (!LIVE) return;
+    var TPL = ['yan', 'bai', 'zhou'];
+    var convOf = {}, charOf = {}, keyOfConv = {}, seenSid = {};
+    var seq = 100000;
+
+    function palette(name) {
+      var h = hashHue(name);
+      return { bg: hsl(h, 32, 58), ink: hsl(h, 40, 14), av: [hsl(h, 32, 58), hsl((h + 24) % 360, 30, 52), hsl((h + 340) % 360, 28, 62), hsl((h + 12) % 360, 24, 48)] };
+    }
+
+    /** 為設計稿沒有的角色開一個新位置：複製範本角色的所有表格，再換上名字與顏色 */
+    function ensureSlot(key, ch, i) {
+      var tpl = TPL[i % TPL.length];
+      if (!inst.CH[key]) {
+        Object.keys(inst).forEach(function (prop) {
+          if (prop === 'state' || prop === 'props') return;
+          var v = inst[prop];
+          if (v && typeof v === 'object' && !Array.isArray(v) && v.yan !== undefined && v.bai !== undefined && v.zhou !== undefined && v[key] === undefined) {
+            try { v[key] = JSON.parse(JSON.stringify(v[tpl])); } catch (e) { v[key] = v[tpl]; }
+          }
+        });
+        var C = inst.CH[key], p = palette(ch.name);
+        C.name = ch.name; C.mark = lastChar(ch.name); C.bg = p.bg; C.ink = p.ink; C.av = p.av;
+        C.nicks = [ch.name]; C.status = '在線'; C.chip = ''; C.deco = ''; C.dot = '#5FE0B0';
+        var sig = ch.data && (ch.data.signature || ch.data.tagline || ch.data.occupation);
+        C.sigs = [sig ? String(sig).slice(0, 24) : '在新霓市'];
+      } else if (inst.CH[key].name !== ch.name) {
+        inst.CH[key].name = ch.name;
+      }
+    }
+
+    function stateWith(keys) {
+      var s = inst.state, add = function (obj, k, v) { var o = Object.assign({}, obj); if (o[k] === undefined) o[k] = v; return o; };
+      var patch = { npc: s.npc, threads: s.threads, unread: s.unread, aff: s.aff, alog: s.alog, listens: s.listens, today: s.today };
+      keys.forEach(function (k) {
+        patch.npc = add(patch.npc, k, { av: 0, hist: [0], nick: 0, sig: 0 });
+        patch.aff = add(patch.aff, k, 0);
+        patch.alog = add(patch.alog, k, []);
+        patch.listens = add(patch.listens, k, 0);
+        patch.today = add(patch.today, k, 0);
+      });
+      return patch;
+    }
+
+    function orderKeys() {
+      var ks = Object.keys(convOf);
+      ks.sort(function (a, b) {
+        var ta = lastTs(a), tb = lastTs(b);
+        return tb - ta;
+      });
+      inst.ORDER = ks;
+    }
+    function lastTs(k) {
+      var th = (inst.state.threads || {})[k] || [];
+      var last = th[th.length - 1];
+      return last ? last.ts : (convOf[k] && convOf[k].lastMessageAt) || 0;
+    }
+
+    function withIds(list) {
+      return list.map(function (m) { seenSid[m.sid] = true; return Object.assign({ id: ++seq }, m); });
+    }
+
+    function loadThread(key) {
+      var conv = convOf[key];
+      if (!conv) return Promise.resolve();
+      return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=60').then(function (rows) {
+        var list = withIds((Array.isArray(rows) ? rows : []).map(mapMsg).filter(Boolean));
+        var th = Object.assign({}, inst.state.threads); th[key] = list;
+        inst.setState({ threads: th, seq: Math.max(inst.state.seq || 0, seq + 1) });
+      });
+    }
+
+    function load() {
+      return Promise.all([W.api('/api/characters'), W.api('/api/conversations')]).then(function (r) {
+        var chars = Array.isArray(r[0]) ? r[0] : [], convs = Array.isArray(r[1]) ? r[1] : [];
+        var byId = {}; chars.forEach(function (c) { byId[c.id] = c; });
+        var keys = [], unread = {}, i = 0;
+        convs.forEach(function (c) {
+          if (c.type !== 'direct' || !c.members || c.members.length !== 1) return;
+          var ch = byId[c.members[0]];
+          if (!ch) return;
+          var key = slotKey(ch);
+          if (convOf[key] && convOf[key].id !== c.id) return;
+          ensureSlot(key, ch, i++);
+          convOf[key] = c; charOf[key] = ch; keyOfConv[c.id] = key;
+          keys.push(key);
+          unread[key] = Number(c.unread) || 0;
+        });
+        var patch = stateWith(keys);
+        patch.unread = Object.assign({}, patch.unread, unread);
+        // 原型裡的假對話先清掉，等真的訊息載入
+        var th = {}; keys.forEach(function (k) { th[k] = []; }); patch.threads = th;
+        if (keys.indexOf(inst.state.who) < 0 && keys.length) patch.who = keys[0];
+        inst.setState(patch);
+        return Promise.all(keys.map(loadThread)).then(function () { orderKeys(); W.refresh(); });
+      });
+    }
+
+    // 送出：寫進真對話，回覆交給後端的 AI（不再用原型的劇本）
+    var origSend = inst.send;
+    inst.send = function (override, cmd) {
+      var s0 = inst.state, who = s0.who, conv = convOf[who];
+      if (cmd || !conv) return origSend(override, cmd);
+      var text = typeof override === 'string' ? override : String(s0.draft || '').trim();
+      if (!text) return;
+      var r = s0.replyTo;
+      var today = Object.assign({}, s0.today); today[who] = (today[who] || 0) + 1;
+      inst.setState({ draft: '', replyTo: null, stkOn: false, today: today });
+      var added = inst.push(who, [{ from: 'me', text: text, quote: r ? r.text : '' }]);
+      var local = added && added[0];
+      W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: { text: text } }).then(function (msg) {
+        if (msg && msg.id) {
+          seenSid[msg.id] = true;
+          if (local) patchMsg(who, function (m) { return m.id === local.id; }, { sid: msg.id });
+        }
+      }).catch(function (e) {
+        inst.push(who, [{ from: 'sys', text: '這則沒有送出：' + (e && e.message ? e.message : '連線失敗') }]);
+      });
+    };
+    // 表情包：畫面照樣顯示圖片，同時把「傳了什麼表情」告訴後端，TA 會用自己的方式回應
+    var origStk = inst.stkSend;
+    inst.stkSend = function (id) {
+      var who = inst.state.who, conv = convOf[who], st = inst.stkGet && inst.stkGet(id);
+      origStk.call(inst, id);
+      if (!conv || !st) return;
+      var label = st.n + (st.tags ? '（' + String(st.tags).split(/\s+/).slice(0, 3).join('、') + '）' : '');
+      W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/action', { body: { type: 'sticker', sticker: label } }).catch(function () {});
+    };
+    // 原型的自動回覆、送紅包劇本都關掉：真的回覆會從後端事件進來
+    inst.npcAfter = function () { return { text: '', it: null, src: '', sid: null, crisis: false }; };
+    inst.npcGift = function () {};
+
+    // 打開聊天室：標成已讀
+    var origOpen = inst.openChat;
+    inst.openChat = function (who) {
+      origOpen.call(inst, who);
+      var conv = convOf[who];
+      if (conv) W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/read', { body: {} }).catch(function () {});
+    };
+
+    // 撥電話：交給 App 本體的真通話（AI 語音），不播原型的假來電
+    inst.callOut = function () {
+      var who = inst.state.who, ch = charOf[who];
+      if (!ch) { W.toast('這位角色還不能通話'); return; }
+      W.api('/api/calls', { body: { characterId: ch.id } }).then(function (call) {
+        if (call && call.id) W.openApp('#/call/' + encodeURIComponent(call.id));
+        else W.toast('對方沒有接通');
+      }).catch(function (e) { W.toast(e && e.message ? e.message : '撥不出去'); });
+    };
+
+    function patchMsg(key, test, fields) {
+      var th = Object.assign({}, inst.state.threads), list = th[key] || [];
+      var changed = false;
+      th[key] = list.map(function (m) { if (test(m)) { changed = true; return Object.assign({}, m, fields); } return m; });
+      if (changed) inst.setState({ threads: th });
+    }
+
+    W.on(function (ev) {
+      if (!ev || !ev.type) return;
+      if (ev.type === 'message' && ev.message) {
+        var m = ev.message, key = keyOfConv[m.conversationId];
+        if (!key || seenSid[m.id]) return;
+        var mm = mapMsg(m);
+        seenSid[m.id] = true;
+        if (!mm) return;
+        // 自己剛送的那則（事件比 API 回應先到）：補上 sid 就好
+        if (mm.from === 'me') {
+          var th = (inst.state.threads[key] || []), dup = null;
+          for (var i = th.length - 1; i >= 0 && i >= th.length - 6; i--) if (th[i].from === 'me' && !th[i].sid && th[i].text === mm.text) { dup = th[i]; break; }
+          if (dup) { patchMsg(key, function (x) { return x.id === dup.id; }, { sid: m.id }); return; }
+        }
+        inst.push(key, [mm]);
+        if (mm.from === 'npc' && inst.state.typing === key) inst.setState({ typing: null });
+        orderKeys(); W.refresh();
+        if (inst.state.view === 'chat' && inst.state.who === key) W.api('/api/conversations/' + encodeURIComponent(m.conversationId) + '/read', { body: {} }).catch(function () {});
+      } else if (ev.type === 'message_update' && ev.message) {
+        var key2 = keyOfConv[ev.message.conversationId];
+        var mm2 = key2 && mapMsg(ev.message);
+        if (mm2) patchMsg(key2, function (x) { return x.sid === ev.message.id; }, { text: mm2.text });
+      } else if (ev.type === 'typing') {
+        var key3 = keyOfConv[ev.conversationId];
+        if (!key3) return;
+        if (ev.on) inst.setState({ typing: key3 });
+        else if (inst.state.typing === key3) inst.setState({ typing: null });
+      } else if (ev.type === 'messages_removed') {
+        var key4 = keyOfConv[ev.conversationId];
+        if (key4) loadThread(key4);
+      } else if (ev.type === 'refresh' && (ev.scope === 'all' || ev.scope === 'conversations')) {
+        load();
+      }
+    });
+
+    load().catch(function (e) { console.warn('[WOS] chat live data', e); W.toast('聊天資料載入失敗：' + (e && e.message ? e.message : '')); });
+  });
+})();

@@ -1,0 +1,38 @@
+/* WARMTH OS 外殼：設計稿畫面（os/*.dc.html）蓋在原本的 App 上面 */
+#wos-layer {
+  position: fixed; inset: 0; z-index: 10000;
+  background: #070A1A;
+  contain: strict;
+}
+#wos-layer[hidden] { display: none; }
+#wos-frame {
+  position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block;
+  background: #070A1A; opacity: 1; transition: opacity .18s ease;
+}
+#wos-layer.wos-busy #wos-frame { opacity: 0; transition-duration: .08s; }
+html.wos-on, html.wos-on body { overflow: hidden !important; overscroll-behavior: none; }
+
+/* 舊介面模式時，右下角回到 WARMTH OS 的小鈕 */
+.wos-pill {
+  position: fixed; z-index: 10010; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 164px);
+  width: 48px; height: 48px; border: 0; border-radius: 16px; padding: 0; cursor: pointer;
+  display: grid; place-items: center; color: #0B0A24;
+  background: linear-gradient(rgba(255,255,255,.35), rgba(255,255,255,0) 55%), linear-gradient(135deg, #8FB8FF, #B49CFF 55%, #FF9FCF);
+  box-shadow: 0 10px 26px -8px rgba(150, 140, 255, .8), inset 0 1px 0 rgba(255, 255, 255, .7), 0 0 0 1px rgba(255, 255, 255, .25);
+  -webkit-tap-highlight-color: transparent; touch-action: none;
+}
+.wos-pill[hidden] { display: none; }
+.wos-pill:active { transform: scale(.94); }
+.wos-pill svg { width: 22px; height: 22px; }
+.wos-pill:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+/* 第一次開啟時的說明卡 */
+.wos-note {
+  position: fixed; z-index: 10011; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 222px);
+  max-width: 420px; margin: 0 auto; padding: 14px 16px; border-radius: 18px;
+  background: rgba(14, 18, 44, .94); color: #EAF1FF; font: 500 13px/1.55 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .5), inset 0 0 0 1px rgba(200, 215, 255, .18);
+}
+.wos-note[hidden] { display: none; }
+.wos-note b { color: #CFE0FF; }
+.wos-note button { margin-top: 10px; border: 0; border-radius: 12px; padding: 8px 14px; font: inherit; font-weight: 700; color: #0B0A24; background: linear-gradient(110deg, #8FB8FF, #B49CFF 55%, #FF9FCF); cursor: pointer; }
