@@ -118,6 +118,7 @@
     css.textContent =
       '.tile.wos-cu-on{background:none!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;overflow:visible!important}' +
       '.tile.wos-cu-on>svg{visibility:hidden!important}' +
+      '.tile.wos-cu-on::before,.tile.wos-cu-on::after{display:none!important}' +
       '.tile>img.wos-cu{position:absolute;left:-7%;top:-7%;width:114%;height:114%;pointer-events:none;-webkit-user-drag:none;user-select:none;z-index:0}' +
       '.tile>.bdg{z-index:2}' +
       '.wos-nolabel .app>span:last-child{visibility:hidden!important}';
@@ -298,7 +299,7 @@
     return '<button class="row" data-wos="' + id + '"><span class="tile" style="background:linear-gradient(135deg,' + grad[0] + ',' + grad[1] + ')"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"></path></svg></span><span style="flex:1;min-width:0"><span class="rt">' + title + '</span><span class="rs">' + sub + '</span></span>' + CHEV + '</button>';
   }
   W.adapt('Settings', function () {
-    var root = W.root(), sc = root && root.querySelector(':scope > .ns');
+    var root = W.root(), sc = root && (root.querySelector('#stmain') || root.querySelector('.ns'));
     if (!sc) return;
     var host = W.host;
     var secs = Array.prototype.filter.call(sc.children, function (e) { return e.classList.contains('sec'); });
@@ -319,7 +320,7 @@
       var b = e.target.closest && e.target.closest('button.row');
       if (!b || !sc.contains(b)) return;
       var id = b.getAttribute('data-wos');
-      if (id === 'icons') { location.href = 'IconStudio.html'; return; }
+      if (id === 'icons') { W.go('IconStudio.html', b); return; }
       if (id === 'music') { if (host && host.music) host.music.setup(); else W.toast('請從 /preview/ 打開完整 App'); return; }
       if (id === 'classic') { W.classic(); return; }
       if (!W.live) return;

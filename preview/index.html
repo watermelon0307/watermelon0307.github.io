@@ -4,6 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#070d1f" />
 <meta name="yw-build" content="1126-1240-voice-vad" />
+    <style id="wos-boot-css">html.wos-boot body::after{content:"";position:fixed;inset:0;z-index:10050;background:radial-gradient(55% 40% at 50% 42%,rgba(126,146,255,.2),rgba(126,146,255,0) 70%),radial-gradient(50% 35% at 50% 100%,rgba(255,140,205,.12),rgba(255,140,205,0) 70%),#070A1A}</style>
+    <script>/* WARMTH OS：桌面模式先蓋開機遮罩，舊介面不會先閃出來（warmth-os.js 載好主畫面後拿掉；10 秒保險） */(function(){var d=document.documentElement;try{if(localStorage.getItem("wos_mode")==="classic")return}catch(e){}d.classList.add("wos-boot");setTimeout(function(){if(!window.WarmthOS)d.classList.remove("wos-boot")},10000)})();</script>
     <script>
       // 程式還沒載入前先套這台裝置上次的介面風格與動態效果（讀 yw_ui／yw_fx；沒有、不認得或讀不到就用深夜藍、完整），第一格才不會先露出錯的底色。
       // 顏色表和 src/web/lib/uiColors.ts 的 UI_META 一致；src/web/index.html 與 src/html/index.html 各有一份、內容一模一樣（tests/unit/web-boot-ui.test.ts 會比對）。

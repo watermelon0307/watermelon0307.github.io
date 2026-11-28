@@ -283,8 +283,8 @@ input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } input[type=color
       html += '<div class="crop" id="crop" style="' + cropBg() + '">' + (ed.img ? maskSvg() : '<div class="empty"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#9FB0D6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16v11H4zM4 15l4.5-4.5 4 4 2.5-2.5L20 17M15.5 9.5h.01"/></svg>' + (imgs[ed.id] ? '已經有一張圖片<br>可以換一張新的' : '選一張圖片當作這個 App 的圖示') + '</div>') + '</div>' +
         '<button class="pbtn bigbtn" id="pick">' + (ed.img || imgs[ed.id] ? '換一張圖片' : '選擇圖片') + '</button>' +
         (ed.img ? range('zoom', '縮放', 100, 400, 1, Math.round(ed.zoom * 100), function (v) { return v + '%'; }) + '<p class="note" style="margin-top:-2px">拖曳上面的圖片調整位置。</p>' +
-          '<div class="tog gc"><span>去背<small style="display:block;font-size:11px;color:#93A3C9;font-weight:600">把和四周相近的顏色變透明，適合單色背景</small></span><button class="sw2" role="switch" id="rbg" aria-checked="' + ed.removeBg + '" aria-label="去背"></button></div>' +
-          (ed.removeBg ? range('tol', '去背範圍', 4, 120, 1, ed.tol, function (v) { return v; }) : '') : '') +
+          '<div class="tog gc"><span>去背<small style="display:block;font-size:11px;color:#93A3C9;font-weight:600">自動去掉四周的背景，主體會放大置中</small></span><button class="sw2" role="switch" id="rbg" aria-checked="' + ed.removeBg + '" aria-label="去背"></button></div>' +
+          (ed.removeBg ? range('tol', '去背範圍', 4, 120, 1, ed.tol, function (v) { return v; }) + '<p class="note" style="margin-top:-2px">還有背景沒去乾淨？在上面的圖片<b style="color:#fff">點一下那個顏色</b>（已點 <b id="seedn" style="color:#fff">' + ((ed.seeds || []).length) + '</b> 處）<button class="chip gbtn" id="seedclr" style="margin-left:6px;height:26px;padding:0 10px"' + ((ed.seeds || []).length ? '' : ' hidden') + '>清除點選</button></p>' : '') : '') +
         '<div class="sec">外框</div><div class="chips">' + I.FRAMES.map(function (s) { return '<button class="chip gbtn" data-frame="' + s.id + '" aria-pressed="' + (ed.frame === s.id) + '">' + esc(s.n) + '</button>'; }).join('') + '</div>' +
         '<div class="sec">邊框</div><div class="chips">' + I.BORDERS.map(function (s) { return '<button class="chip gbtn" data-border="' + s.id + '" aria-pressed="' + (ed.border === s.id) + '">' + esc(s.n) + '</button>'; }).join('') + '</div>' +
         '<p class="note">「保留輪廓」配合去背，可以做出不規則的公仔或貼紙圖示；「裁成形狀」會依整套的形狀（' + esc((I.SHAPES.filter(function (s) { return s.id === cfg.shape; })[0] || {}).n || '') + '）裁切。</p>';
@@ -299,7 +299,7 @@ input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } input[type=color
     clearTimeout(outT);
     outT = setTimeout(function () {
       if (!ed) return;
-      if (ed.mode === 'image' && ed.img) ed.out = I.crop(ed.img, { zoom: ed.zoom, x: ed.x, y: ed.y, removeBg: ed.removeBg, tolerance: ed.tol, size: 320 });
+      if (ed.mode === 'image' && ed.img) ed.out = I.crop(ed.img, { zoom: ed.zoom, x: ed.x, y: ed.y, removeBg: ed.removeBg, tolerance: ed.tol, seeds: ed.seeds || [], size: 320 });
       var u = edPreviewUrl(); ['#outIcon', '#shIcon'].forEach(function (s) { var el = $(s); if (el && u) el.src = u; });
       if (ed.mode === 'image' && !$('#outIcon') && u) renderSheet();
     }, 120);
@@ -307,9 +307,11 @@ input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } input[type=color
   function bindCrop() {
     var box = $('#crop'); if (!box || !ed || !ed.img) return;
     var drag = null;
-    box.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, y: e.clientY, ox: ed.x, oy: ed.y }; box.setPointerCapture(e.pointerId); box.style.cursor = 'grabbing'; });
+    box.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, y: e.clientY, ox: ed.x, oy: ed.y, moved: false }; box.setPointerCapture(e.pointerId); box.style.cursor = 'grabbing'; });
     box.addEventListener('pointermove', function (e) {
       if (!drag) return;
+      if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 6) { if (!drag.moved && ed.seeds && ed.seeds.length) { ed.seeds = []; } drag.moved = true; }
+      if (!drag.moved) return;
       var w = ed.img.naturalWidth, h = ed.img.naturalHeight, side = Math.min(w, h) / ed.zoom, k = 220 / side;
       var s = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--wos-s')) || 1;
       var spanX = (w - side) / 2 * k, spanY = (h - side) / 2 * k;
@@ -317,14 +319,26 @@ input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } input[type=color
       if (spanY > 0) ed.y = Math.max(-1, Math.min(1, drag.oy - (e.clientY - drag.y) / s / spanY));
       box.setAttribute('style', cropBg());
     });
-    var end = function () { if (drag) { drag = null; box.style.cursor = ''; refreshOut(); } };
+    var end = function (e) {
+      if (!drag) return;
+      var tap = !drag.moved && e && e.type === 'pointerup';
+      drag = null; box.style.cursor = '';
+      if (tap && ed.removeBg) {   // 點一下＝把這個顏色的區塊也去掉
+        var r = box.getBoundingClientRect();
+        ed.seeds = (ed.seeds || []).concat([[Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))]]).slice(-12);
+        var c = $('#seedn'); if (c) c.textContent = ed.seeds.length;
+        var cl = $('#seedclr'); if (cl) cl.hidden = false;
+      }
+      refreshOut();
+    };
     box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
   }
 
   // ---------- 事件 ----------
   document.addEventListener('click', function (e) {
     var t = e.target.closest('button'); if (!t) return;
-    if (t.id === 'back') { if (history.length > 1) history.back(); else location.href = 'Home.dc.html'; return; }
+    if (t.id === 'back') { if (window.WOS) WOS.back(); else location.href = 'Home.dc.html'; return; }
+    if (t.id === 'seedclr') { if (ed) { ed.seeds = []; t.hidden = true; var c = $('#seedn'); if (c) c.textContent = '0'; refreshOut(); } return; }
     if (t.id === 'undo') { if (!hist.length) { toast('沒有可以復原的步驟'); return; } cfg = I.clean(JSON.parse(hist.pop())); render(); return; }
     if (t.id === 'apply') {
       if (!I.save(cfg)) { toast('裝置空間不足，沒有存到'); return; }
@@ -367,7 +381,7 @@ input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } input[type=color
     if (t.id === 'cpick') { set({ color: t.value }); return; }
     if (t.dataset.range) {
       var k = t.dataset.range, v = +t.value;
-      if (k === 'zoom' && ed) { ed.zoom = v / 100; $('#v-zoom').textContent = v + '%'; var b = $('#crop'); if (b) b.setAttribute('style', cropBg()); refreshOut(); return; }
+      if (k === 'zoom' && ed) { ed.zoom = v / 100; ed.seeds = []; $('#v-zoom').textContent = v + '%'; var b = $('#crop'); if (b) b.setAttribute('style', cropBg()); refreshOut(); return; }
       if (k === 'tol' && ed) { ed.tol = v; $('#v-tol').textContent = v; refreshOut(); return; }
       var val = k === 'scale' ? v / 100 : v / 100;
       $('#v-' + k).textContent = k === 'scale' ? v + '%' : v;
@@ -380,7 +394,7 @@ input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } input[type=color
     if (!f || !ed) return;
     if (!/^image\//.test(f.type)) { toast('請選擇圖片檔'); return; }
     if (f.size > 15 * 1024 * 1024) { toast('圖片太大了（上限 15MB）'); return; }
-    I.fileToDataURL(f).then(function (src) { return I.loadImage(src).then(function (img) { ed.src = src; ed.img = img; ed.zoom = 1; ed.x = 0; ed.y = 0; ed.mode = 'image'; renderSheet(); refreshOut(); }); }).catch(function (err) { toast(err.message || '讀不到這張圖片'); });
+    I.fileToDataURL(f).then(function (src) { return I.loadImage(src).then(function (img) { ed.src = src; ed.img = img; ed.zoom = 1; ed.x = 0; ed.y = 0; ed.seeds = []; ed.mode = 'image'; renderSheet(); refreshOut(); }); }).catch(function (err) { toast(err.message || '讀不到這張圖片'); });
   });
   window.addEventListener('beforeunload', function (e) { if (JSON.stringify(cfg) !== saved) { e.preventDefault(); e.returnValue = ''; } });
 

@@ -522,35 +522,110 @@
   function fileToDataURL(file) {
     return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; r.readAsDataURL(file); });
   }
-  /** 從四周往內把接近邊緣顏色的像素變透明（適合單色或乾淨背景的插畫、去背公仔照片） */
-  function removeBackground(canvas, tolerance) {
-    var w = canvas.width, h = canvas.height, g = canvas.getContext('2d'), im = g.getImageData(0, 0, w, h), d = im.data;
-    var tol = clamp(tolerance, 4, 120), seen = new Uint8Array(w * h), q = [];
-    function px(i) { return [d[i * 4], d[i * 4 + 1], d[i * 4 + 2], d[i * 4 + 3]]; }
-    var refs = [px(0), px(w - 1), px((h - 1) * w), px(h * w - 1)];
-    function near(i) {
-      if (d[i * 4 + 3] < 12) return true;
-      for (var k = 0; k < refs.length; k++) { var r = refs[k], dr = d[i * 4] - r[0], dg = d[i * 4 + 1] - r[1], db = d[i * 4 + 2] - r[2]; if (Math.sqrt(dr * dr + dg * dg + db * db) <= tol) return true; }
-      return false;
+  /** 去背：從四周（以及使用者點的位置）往內，把背景色連成一片的區域變透明。
+      背景色取自四周像素的幾個主要顏色（漸層、陰影也跟得上），邊緣做半透明並把背景色從邊緣像素裡扣掉，最後清掉零碎小點。
+      opt.seeds＝[[u,v]…]（0–1，使用者點的位置）；opt.fit＝把主體放大置中 */
+  function removeBackground(canvas, tolerance, opt) {
+    opt = opt || {};
+    var w = canvas.width, h = canvas.height, N = w * h, g = canvas.getContext('2d'), im = g.getImageData(0, 0, w, h), d = im.data;
+    var tol = clamp(tolerance, 4, 120) * 1.15;
+    function cd(r1, g1, b1, r2, g2, b2) {   // 「紅均」加權色差，接近人眼
+      var rm = (r1 + r2) / 2, dr = r1 - r2, dg = g1 - g2, db = b1 - b2;
+      return Math.sqrt((2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db) / 3;
     }
-    for (var x = 0; x < w; x++) { q.push(x); q.push((h - 1) * w + x); }
-    for (var y = 0; y < h; y++) { q.push(y * w); q.push(y * w + w - 1); }
-    while (q.length) {
-      var i = q.pop(); if (seen[i]) continue; seen[i] = 1;
-      if (!near(i)) continue;
-      d[i * 4 + 3] = 0;
-      var cx = i % w, cy = (i - cx) / w;
-      if (cx > 0) q.push(i - 1); if (cx < w - 1) q.push(i + 1); if (cy > 0) q.push(i - w); if (cy < h - 1) q.push(i + w);
+    // 1) 背景色盤：四周像素 + 使用者點的位置，做小型 k-means
+    var pts = [], seeds = [];
+    function addPt(i) { if (d[i * 4 + 3] > 16) pts.push([d[i * 4], d[i * 4 + 1], d[i * 4 + 2]]); }
+    for (var x = 0; x < w; x += 2) { addPt(x); addPt((h - 1) * w + x); }
+    for (var y = 0; y < h; y += 2) { addPt(y * w); addPt(y * w + w - 1); }
+    (opt.seeds || []).forEach(function (sd) {
+      var sx = clamp(Math.round(sd[0] * (w - 1)), 0, w - 1), sy = clamp(Math.round(sd[1] * (h - 1)), 0, h - 1), si = sy * w + sx;
+      seeds.push(si);
+      for (var k = 0; k < 12; k++) addPt(si);   // 使用者指定的顏色權重大一點
+    });
+    var cents = [];
+    if (pts.length) {
+      cents.push(pts[0].slice());
+      while (cents.length < 4) {   // 最遠點初始化
+        var far = -1, fi = -1;
+        for (var p = 0; p < pts.length; p++) { var m = 1e9; for (var c = 0; c < cents.length; c++) m = Math.min(m, cd(pts[p][0], pts[p][1], pts[p][2], cents[c][0], cents[c][1], cents[c][2])); if (m > far) { far = m; fi = p; } }
+        if (far < tol * 0.5) break;
+        cents.push(pts[fi].slice());
+      }
+      for (var it = 0; it < 6; it++) {
+        var acc = cents.map(function () { return [0, 0, 0, 0]; });
+        for (var q = 0; q < pts.length; q++) {
+          var bi = 0, bd = 1e9;
+          for (var c2 = 0; c2 < cents.length; c2++) { var dd = cd(pts[q][0], pts[q][1], pts[q][2], cents[c2][0], cents[c2][1], cents[c2][2]); if (dd < bd) { bd = dd; bi = c2; } }
+          acc[bi][0] += pts[q][0]; acc[bi][1] += pts[q][1]; acc[bi][2] += pts[q][2]; acc[bi][3]++;
+        }
+        cents = acc.filter(function (a) { return a[3] > pts.length * 0.04; }).map(function (a) { return [a[0] / a[3], a[1] / a[3], a[2] / a[3]]; });
+        if (!cents.length) break;
+      }
     }
-    // 邊緣羽化一點，避免鋸齒
-    for (var j = 0; j < w * h; j++) {
-      if (d[j * 4 + 3] === 0) continue;
-      var jx = j % w, jy = (j - jx) / w, n = 0;
-      if (jx > 0 && d[(j - 1) * 4 + 3] === 0) n++; if (jx < w - 1 && d[(j + 1) * 4 + 3] === 0) n++;
-      if (jy > 0 && d[(j - w) * 4 + 3] === 0) n++; if (jy < h - 1 && d[(j + w) * 4 + 3] === 0) n++;
-      if (n) d[j * 4 + 3] = Math.round(d[j * 4 + 3] * (1 - n * 0.18));
+    var pal = new Float32Array(N), near = new Uint8Array(N);
+    for (var i = 0; i < N; i++) {
+      if (d[i * 4 + 3] < 16) { pal[i] = 0; continue; }
+      var best = 1e9, bk = 0;
+      for (var k2 = 0; k2 < cents.length; k2++) { var e = cd(d[i * 4], d[i * 4 + 1], d[i * 4 + 2], cents[k2][0], cents[k2][1], cents[k2][2]); if (e < best) { best = e; bk = k2; } }
+      pal[i] = cents.length ? best : 1e9; near[i] = bk;
     }
+    // 2) 從四周與點選位置往內長：顏色接近背景色，或和相鄰的背景很像（跟得上漸層）
+    var st = new Uint8Array(N), qu = new Int32Array(N), qh = 0, qt = 0;
+    function seed(j) { if (!st[j] && pal[j] <= tol * 1.3) { st[j] = 2; qu[qt++] = j; } }
+    for (var x2 = 0; x2 < w; x2++) { seed(x2); seed((h - 1) * w + x2); }
+    for (var y2 = 0; y2 < h; y2++) { seed(y2 * w); seed(y2 * w + w - 1); }
+    seeds.forEach(function (j) { if (!st[j]) { st[j] = 2; qu[qt++] = j; } });
+    while (qh < qt) {
+      var j = qu[qh++], jx = j % w;
+      st[j] = 1;
+      var nb = [jx > 0 ? j - 1 : -1, jx < w - 1 ? j + 1 : -1, j >= w ? j - w : -1, j < N - w ? j + w : -1];
+      for (var t = 0; t < 4; t++) {
+        var n = nb[t];
+        if (n < 0 || st[n]) continue;
+        var ok = pal[n] <= tol || (pal[n] <= tol * 1.9 && cd(d[j * 4], d[j * 4 + 1], d[j * 4 + 2], d[n * 4], d[n * 4 + 1], d[n * 4 + 2]) <= tol * 0.32);
+        if (ok) { st[n] = 2; qu[qt++] = n; }
+      }
+    }
+    for (var z = 0; z < N; z++) if (st[z] === 1) d[z * 4 + 3] = 0;
+    // 3) 邊緣：靠近背景的像素依色差變半透明，並把背景色從顏色裡扣掉（不會有一圈白邊或黑邊）
+    for (var v = 0; v < N; v++) {
+      if (st[v] === 1 || d[v * 4 + 3] === 0) continue;
+      var vx = v % w, edge = (vx > 0 && st[v - 1] === 1) || (vx < w - 1 && st[v + 1] === 1) || (v >= w && st[v - w] === 1) || (v < N - w && st[v + w] === 1);
+      if (!edge || !cents.length) continue;
+      var a = clamp((pal[v] - tol * 0.45) / (tol * 1.2), 0.12, 1);
+      if (a >= 1) continue;
+      var cb = cents[near[v]];
+      for (var ch = 0; ch < 3; ch++) d[v * 4 + ch] = clamp(Math.round((d[v * 4 + ch] - (1 - a) * cb[ch]) / a), 0, 255);
+      d[v * 4 + 3] = Math.round(d[v * 4 + 3] * a);
+    }
+    // 4) 清掉零碎的小點（連在一起不到 0.15% 面積的不透明區塊）
+    var lab = new Int32Array(N), sizes = [0], minArea = Math.max(10, N * 0.0015);
+    for (var u = 0; u < N; u++) {
+      if (lab[u] || d[u * 4 + 3] < 24) continue;
+      var id = sizes.length, cnt = 0; qh = 0; qt = 0; qu[qt++] = u; lab[u] = id;
+      while (qh < qt) {
+        var o = qu[qh++], ox = o % w; cnt++;
+        var nn = [ox > 0 ? o - 1 : -1, ox < w - 1 ? o + 1 : -1, o >= w ? o - w : -1, o < N - w ? o + w : -1];
+        for (var r = 0; r < 4; r++) { var m2 = nn[r]; if (m2 >= 0 && !lab[m2] && d[m2 * 4 + 3] >= 24) { lab[m2] = id; qu[qt++] = m2; } }
+      }
+      sizes.push(cnt);
+    }
+    for (var y3 = 0; y3 < N; y3++) if (lab[y3] && sizes[lab[y3]] < minArea) d[y3 * 4 + 3] = 0;
     g.putImageData(im, 0, 0);
+    // 5) 主體放大置中（留一點邊）
+    if (opt.fit) {
+      var x0 = w, y0 = h, x1 = -1, y1 = -1;
+      for (var f2 = 0; f2 < N; f2++) if (d[f2 * 4 + 3] > 24) { var fx = f2 % w, fy = (f2 - fx) / w; if (fx < x0) x0 = fx; if (fx > x1) x1 = fx; if (fy < y0) y0 = fy; if (fy > y1) y1 = fy; }
+      if (x1 > x0 && y1 > y0) {
+        var bw = x1 - x0 + 1, bh = y1 - y0 + 1, room = w * 0.86, sc = Math.min(room / bw, room / bh, 3);
+        if (sc > 1.04 || Math.abs((x0 + x1) / 2 - w / 2) > w * 0.04 || Math.abs((y0 + y1) / 2 - h / 2) > h * 0.04) {
+          var tmp = document.createElement('canvas'); tmp.width = w; tmp.height = h; tmp.getContext('2d').putImageData(im, 0, 0);
+          g.clearRect(0, 0, w, h); g.imageSmoothingQuality = 'high';
+          g.drawImage(tmp, x0, y0, bw, bh, (w - bw * sc) / 2, (h - bh * sc) / 2, bw * sc, bh * sc);
+        }
+      }
+    }
     return canvas;
   }
   /** 依縮放與位移裁成正方形（size×size），可選去背，回傳 PNG data 網址 */
@@ -561,7 +636,7 @@
     var sx = (img.naturalWidth - side) / 2 + ox * (img.naturalWidth - side) / 2, sy = (img.naturalHeight - side) / 2 + oy * (img.naturalHeight - side) / 2;
     g.imageSmoothingQuality = 'high';
     g.drawImage(img, sx, sy, side, side, 0, 0, size, size);
-    if (opt.removeBg) removeBackground(cv, opt.tolerance || 38);
+    if (opt.removeBg) removeBackground(cv, opt.tolerance || 38, { seeds: opt.seeds, fit: opt.fit !== false });
     return cv.toDataURL('image/png');
   }
 

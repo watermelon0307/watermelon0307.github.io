@@ -1,12 +1,14 @@
 /* WARMTH OS 外殼（只在 /preview/ 版載入）
    ------------------------------------------------------------
-   新介面＝設計稿的 23 個畫面（os/*.dc.html），放在一個全螢幕 iframe 裡蓋在原本的 React App 上面；
-   畫面之間用一般連結切換（Android 返回鍵＝上一頁）。原本的 App 照常在底下跑：資料庫、AI、排程、來電都在。
+   新介面＝設計稿畫面（os/*.html）。每個畫面是一張「視窗卡」（同源 iframe），疊在原本的 React App 上面，
+   原本的 App 照常在底下跑：資料庫、AI、排程、來電都在。
+   視窗管理：
+     - 主畫面常駐不重載；從圖示打開會從圖示放大，回主畫面時縮回圖示
+     - 畫面裡的連結由 bridge.js 交給外殼：新畫面載好才滑進來，不會閃黑
+     - 每個非主畫面都有：左緣往右滑＝上一頁、底部 Home 條＝回主畫面；自己沒有返回鍵的畫面左上角補「‹ 上一頁」
+     - 頂層 history 跟著堆疊走，Safari 左滑、Android 返回鍵也會回上一頁
    iframe 與 App 同源，畫面透過 window.parent.WarmthOS 取得：
-     fetch(path, init)  直接打到 App 內建的 /api 後端（資料存在這個瀏覽器）
-     subscribe(fn)      後端即時事件（新訊息、正在輸入、刷新…）
-     openApp(route)     收起桌面、跳到舊介面的某個路由（例：'#/chat/c_xxx'）
-     classic() / show() 切換舊介面／WARMTH OS
+     fetch(path, init) / subscribe(fn) / nav(url, opts) / back() / home() / openApp(route) / classic() / show()
    ------------------------------------------------------------ */
 (() => {
   "use strict";
@@ -15,93 +17,545 @@
   const MODE_KEY = "wos_mode";          // "os"（預設）｜"classic"
   const NOTE_KEY = "wos_note_seen";
   const OS_BASE = new URL("os/", document.baseURI).href;
+  const OS_PATH = new URL(OS_BASE).pathname;
+  const PLAIN = new Set(["IconStudio", "Anima"]);   // 不是 .dc.html 的畫面
+  const NAMES = {
+    Home: "主畫面", Main: "聊天", Messages: "短信", Moments: "朋友圈", Forum: "ANGEL TALK", Closet: "衣櫃", Mood: "心情日曆",
+    Me: "我的", Photos: "相簿", Music: "音樂", Cycle: "月汐", NeonCity: "新霓市", Notes: "備忘錄", Wallet: "虹幣錢包",
+    Clock: "時鐘", Settings: "設定", Diary: "手帳", Keyboard: "鍵盤", Components: "組件", Studio: "介面工作室",
+    StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩",
+  };
+  const IOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>';
+  const CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+  const html = document.documentElement;
 
-  let layer = null, frame = null, pill = null, note = null;
-  let visible = false, booted = false, current = "Home";
+  let layer = null, splash = null, pill = null, note = null;
+  let visible = false, booted = false, busy = 0, ignorePop = 0, queued = null, layerTok = 0, backHash = null;
+  const wins = [];                      // 視窗堆疊：wins[0] 永遠是主畫面
   const subs = new Set();
   let es = null, esTimer = 0, esRetry = 0;
 
   const readMode = () => { try { return localStorage.getItem(MODE_KEY) === "classic" ? "classic" : "os"; } catch { return "os"; } };
   const writeMode = (m) => { try { localStorage.setItem(MODE_KEY, m); } catch { /* 無法保存就只影響這次 */ } };
+  const reduced = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const topW = () => wins[wins.length - 1] || null;
+  const topWin = () => { try { return topW()?.frame.contentWindow || null; } catch { return null; } };
+  function pageOf(url) {
+    try {
+      const u = new URL(url, OS_BASE);
+      if (u.origin !== location.origin || !u.pathname.startsWith(OS_PATH)) return "";
+      const f = decodeURIComponent(u.pathname.slice(OS_PATH.length));
+      if (!/^[A-Za-z0-9_-]+(\.dc)?\.html$/.test(f)) return "";
+      return f.replace(/\.dc\.html$|\.html$/, "");
+    } catch { return ""; }
+  }
+  const urlOf = (page) => OS_BASE + page + (PLAIN.has(page) ? ".html" : ".dc.html");
+
+  // ---------- 開機遮罩：index.html 開頭的小腳本先加上 html.wos-boot，主畫面畫好才拿掉，不會先露出舊介面 ----------
+  function cover() {
+    if (splash || !html.classList.contains("wos-boot") || !document.body) return;
+    splash = document.createElement("div");
+    splash.id = "wos-splash";
+    splash.setAttribute("aria-hidden", "true");
+    splash.innerHTML = "<i></i>";
+    document.body.appendChild(splash);
+  }
+  function uncover() {
+    html.classList.remove("wos-boot");
+    if (!splash) return;
+    const el = splash;
+    splash = null;
+    el.classList.add("out");
+    setTimeout(() => el.remove(), 520);
+  }
+
+  // ---------- 版面：手機＝滿版；平板／電腦＝置中的手機比例卡片 ----------
+  function geom() {
+    const W = window.innerWidth || 390, H = window.innerHeight || 844;
+    if (W < 600) return { x: 0, y: 0, w: W, h: H, s: W / 390, r: 0, tablet: false };
+    const m = Math.round(clamp(H * 0.022, 10, 22)), h = H - m * 2, w = Math.min(W - m * 2, h * 390 / 844);
+    return { x: (W - w) / 2, y: m, w, h, s: w / 390, r: Math.round(30 * w / 390), tablet: true };
+  }
+  function layout() {
+    if (!layer) return;
+    const g = geom(), st = layer.style;
+    st.setProperty("--wx", g.x + "px"); st.setProperty("--wy", g.y + "px");
+    st.setProperty("--ww", g.w + "px"); st.setProperty("--wh", g.h + "px");
+    st.setProperty("--wr", g.r + "px"); st.setProperty("--ds", String(g.s));
+    layer.classList.toggle("wos-tab", g.tablet);
+  }
 
   function build() {
     if (layer) return;
     layer = document.createElement("div");
     layer.id = "wos-layer";
     layer.hidden = true;
-    frame = document.createElement("iframe");
-    frame.id = "wos-frame";
-    frame.title = "WARMTH OS";
-    frame.allow = "autoplay; clipboard-read; clipboard-write; fullscreen; picture-in-picture";
-    frame.addEventListener("load", () => {
-      try {
-        const p = frame.contentWindow.location.pathname.split("/").pop() || "";
-        current = p.replace(/\.dc\.html$/, "") || current;
-      } catch { /* 不同源（不該發生）就略過 */ }
-      // bridge 掛好畫面會呼叫 screenReady；保險起見 1.2 秒後一定顯示
-      setTimeout(() => layer.classList.remove("wos-busy"), 1200);
-    });
-    layer.appendChild(frame);
 
     pill = document.createElement("button");
     pill.type = "button";
     pill.className = "wos-pill";
     pill.hidden = true;
-    pill.title = "回到 WARMTH OS";
-    pill.setAttribute("aria-label", "回到 WARMTH OS 主畫面");
-    pill.innerHTML = ICON;
+    pill.setAttribute("aria-label", "回到 WARMTH OS 桌面");
+    pill.innerHTML = ICON + "<span>回桌面</span>";
     pill.addEventListener("click", () => show());
 
     note = document.createElement("div");
     note.className = "wos-note";
     note.hidden = true;
     note.setAttribute("role", "status");
-    note.innerHTML = "這是<b>舊版介面</b>，功能都還在。右下角的按鈕可以隨時回到 <b>WARMTH OS</b> 新桌面。<br><button type=\"button\">知道了</button>";
+    note.innerHTML = "這是<b>舊版介面</b>，功能都還在。右下角的「回桌面」可以隨時回到 <b>WARMTH OS</b>。<br><button type=\"button\">知道了</button>";
     note.querySelector("button").addEventListener("click", () => {
       note.hidden = true;
       try { localStorage.setItem(NOTE_KEY, "1"); } catch { /* 略過 */ }
     });
 
     document.body.append(layer, pill, note);
+    layout();
+    window.addEventListener("resize", layout);
+    // iPad 上兩指縮放會把整個桌面縮掉；桌面開著時擋掉
+    for (const t of ["gesturestart", "gesturechange"]) document.addEventListener(t, (e) => { if (visible) e.preventDefault(); }, { passive: false });
   }
 
-  /** 顯示 WARMTH OS；page 給了就跳到那個畫面（例："Main"） */
+  // ---------- 動畫小工具：先寫好最終樣式，再用 Web Animations 從起點補過去 ----------
+  function frames(el, kf, dur, easing, final) {
+    for (const k in final || {}) el.style[k] = final[k];
+    if (reduced() || !el.animate) return Promise.resolve();
+    try {
+      const a = el.animate(kf, { duration: dur, easing, fill: "backwards" });
+      return a.finished.then(() => {}, () => {});
+    } catch { return Promise.resolve(); }
+  }
+  const stopAnims = (el) => { try { el.getAnimations && el.getAnimations().forEach((a) => a.cancel()); } catch { /* 略過 */ } };
+  function moving(on) { layer && layer.classList.toggle("wos-moving", on); }
+  function begin() { busy++; moving(true); }
+  function end() { busy = Math.max(0, busy - 1); if (!busy) { moving(false); const f = queued; queued = null; if (f) f(); } }
+
+  // ---------- 視窗 ----------
+  function makeWin(page, url) {
+    const el = document.createElement("div");
+    el.className = "wos-win";
+    el.setAttribute("data-page", page);
+    const fr = document.createElement("iframe");
+    fr.className = "wos-frame";
+    fr.title = NAMES[page] || page;
+    fr.allow = "autoplay; clipboard-read; clipboard-write; fullscreen; picture-in-picture";
+    const shade = document.createElement("i");
+    shade.className = "wos-shade";
+    const w = { el, frame: fr, shade, page, url, ready: false, waiters: [], crumb: null, needCrumb: false, loadT: 0, unloaded: false };
+    el.append(fr, shade);
+    if (page !== "Home") chrome(w);
+    fr.addEventListener("load", () => {
+      if (w.unloaded) return;
+      let p = "";
+      try { p = pageOf(fr.contentWindow.location.href); } catch { p = ""; }
+      if (p && p !== w.page) { w.page = p; w.url = urlOf(p); el.setAttribute("data-page", p); fr.title = NAMES[p] || p; relabel(); }
+      clearTimeout(w.loadT);
+      w.loadT = setTimeout(() => ready(w), 1500);   // bridge 沒回報也一定顯示
+    });
+    fr.src = url;
+    return w;
+  }
+  function ready(w) {
+    if (w.ready) return;
+    w.ready = true;
+    w.el.classList.add("ready");
+    w.waiters.splice(0).forEach((f) => f());
+    checkCrumb(w);
+    if (w === wins[0]) uncover();   // 主畫面好了才拿掉開機遮罩
+  }
+  function waitReady(w, ms) {
+    return new Promise((res) => {
+      if (w.ready) { res(true); return; }
+      const t = setTimeout(() => res(false), ms);
+      w.waiters.push(() => { clearTimeout(t); res(true); });
+    });
+  }
+  function showWin(w) { w.el.classList.remove("hid", "pre"); }
+  function hideWin(w) { w.el.classList.add("hid"); w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.shade.style.opacity = ""; }
+  function resetWin(w) { stopAnims(w.el); stopAnims(w.shade); w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.el.style.borderRadius = ""; w.shade.style.opacity = ""; }
+  function removeWin(w) { clearTimeout(w.loadT); w.unloaded = true; try { w.frame.src = "about:blank"; } catch { /* 略過 */ } w.el.remove(); }
+  function markTop() { wins.forEach((w, i) => w.el.classList.toggle("top", i === wins.length - 1)); }
+  function wake(w) {   // 被卸載的中間視窗要露出來前重新載入
+    if (!w.unloaded) return;
+    w.unloaded = false; w.ready = false; w.el.classList.remove("ready");
+    w.frame.src = w.url;
+  }
+  function trimDeep() {   // 疊太深就先卸載中間的視窗省記憶體，回來時再重新載入
+    for (let i = 1; i < wins.length - 2; i++) {
+      const w = wins[i];
+      if (w.unloaded) continue;
+      w.unloaded = true; w.ready = false; w.el.classList.remove("ready");
+      clearTimeout(w.loadT);
+      try { w.frame.src = "about:blank"; } catch { /* 略過 */ }
+    }
+  }
+
+  // 「‹ 上一頁」、底部 Home 條、左緣滑回
+  function chrome(w) {
+    const crumb = document.createElement("button");
+    crumb.type = "button";
+    crumb.className = "wos-crumb";
+    crumb.hidden = true;
+    crumb.innerHTML = CHEV + "<span></span>";
+    crumb.addEventListener("click", () => back());
+    const bar = document.createElement("div");
+    bar.className = "wos-homebar";
+    bar.setAttribute("role", "button");
+    bar.tabIndex = 0;
+    bar.setAttribute("aria-label", "回主畫面（點一下或往上滑）");
+    bar.innerHTML = "<i></i>";
+    const edge = document.createElement("div");
+    edge.className = "wos-edge";
+    edge.setAttribute("aria-hidden", "true");
+    w.el.append(crumb, bar, edge);
+    w.crumb = crumb;
+    gestures(w, edge, bar);
+  }
+  function lookCrumb(w) {
+    if (!w.crumb || !w.ready || w.unloaded) return;
+    let has = true;
+    try { const W = w.frame.contentWindow.WOS; has = W && W.hasBack ? !!W.hasBack() : true; } catch { has = true; }
+    if (w.needCrumb !== !has) { w.needCrumb = !has; relabel(); }
+  }
+  function checkCrumb(w) {
+    if (!w.crumb) return;
+    lookCrumb(w);
+    setTimeout(() => lookCrumb(w), 900);
+  }
+  // 畫面內切換（開場動畫結束、打開子頁）之後返回鍵可能出現或消失：定時看一下最上面那張
+  setInterval(() => { if (visible && !busy && !document.hidden) { const w = topW(); if (w && w !== wins[0]) lookCrumb(w); } }, 1600);
+  function relabel() {
+    wins.forEach((w, i) => {
+      if (!w.crumb) return;
+      const below = wins[i - 1];
+      w.crumb.lastChild.textContent = below ? (NAMES[below.page] || "上一頁") : "主畫面";
+      w.crumb.setAttribute("aria-label", "回到" + w.crumb.lastChild.textContent);
+      w.crumb.hidden = !w.needCrumb;
+    });
+  }
+
+  // ---------- 轉場 ----------
+  const fullClip = () => `inset(0px 0px 0px 0px round ${geom().r}px)`;
+  function zoomFrom(rect) {   // 視窗縮到某個矩形（App 圖示）的樣子
+    const G = geom(), s0 = clamp(rect.w / G.w, 0.06, 0.92);
+    const tx = rect.x + rect.w / 2 - (G.x + G.w / 2), ty = rect.y + rect.h / 2 - (G.y + G.h / 2);
+    const iy = Math.max(0, (G.h - Math.max(rect.h / s0, G.w)) / 2);
+    const r0 = (Math.min(rect.w, rect.h) * 0.27) / s0;
+    return { t: `translate3d(${tx.toFixed(1)}px,${ty.toFixed(1)}px,0) scale(${s0.toFixed(4)})`, c: `inset(${iy.toFixed(1)}px 0px ${iy.toFixed(1)}px 0px round ${r0.toFixed(1)}px)` };
+  }
+  function iconRect(page) {   // 主畫面上這個 App 的圖示位置（不在畫面上就回 null）
+    try {
+      const h = wins[0], doc = h.frame.contentDocument, G = geom();
+      if (!doc) return null;
+      const file = page + (PLAIN.has(page) ? ".html" : ".dc.html");
+      for (const a of doc.querySelectorAll(`a[href="${file}"]`)) {
+        const t = a.querySelector(".tile") || a, r = t.getBoundingClientRect();
+        if (r.width < 12 || r.left < 0 || r.top < 0 || r.right > G.w || r.bottom > G.h) continue;
+        return { x: G.x + r.left, y: G.y + r.top, w: r.width, h: r.height };
+      }
+    } catch { /* 略過 */ }
+    return null;
+  }
+  async function openZoom(w, rect) {
+    const home0 = wins[0], z = zoomFrom(rect), D = 470, E = "cubic-bezier(.2,.9,.2,1)";
+    showWin(w);
+    await Promise.all([
+      frames(w.el, [{ transform: z.t, clipPath: z.c, opacity: 0 }, { opacity: 1, offset: 0.14 }, { transform: "translate3d(0,0,0) scale(1)", clipPath: fullClip(), opacity: 1 }], D, E, { transform: "", clipPath: "", opacity: "" }),
+      frames(home0.el, [{ transform: "scale(1)" }, { transform: "scale(1.07)" }], D, E, { transform: "scale(1.07)" }),
+      frames(home0.shade, [{ opacity: 0 }, { opacity: 0.5 }], D, E, { opacity: "0.5" }),
+    ]);
+  }
+  async function closeZoom(w, rect) {
+    const home0 = wins[0], D = 430, E = "cubic-bezier(.32,.72,.18,1)";
+    showWin(home0);
+    const z = rect ? zoomFrom(rect) : { t: "translate3d(0,0,0) scale(.72)", c: fullClip() };
+    const t0 = w.el.style.transform || "translate3d(0,0,0) scale(1)", c0 = w.el.style.clipPath || fullClip();
+    const h0 = home0.el.style.transform || "scale(1.07)", s0 = home0.shade.style.opacity || "0.5";
+    await Promise.all([
+      frames(w.el, [{ transform: t0, clipPath: c0, opacity: 1 }, { opacity: 1, offset: rect ? 0.72 : 0.4 }, { transform: z.t, clipPath: z.c, opacity: 0 }], D, E, { transform: z.t, clipPath: z.c, opacity: "0" }),
+      frames(home0.el, [{ transform: h0 }, { transform: "scale(1)" }], D, E, { transform: "" }),
+      frames(home0.shade, [{ opacity: s0 }, { opacity: 0 }], D, E, { opacity: "" }),
+    ]);
+  }
+  async function openSlide(w, from) {
+    const D = 420, E = "cubic-bezier(.22,.88,.24,1)", W = geom().w;
+    showWin(w);
+    w.el.classList.add("lift");
+    await Promise.all([
+      frames(w.el, [{ transform: `translate3d(${W}px,0,0)` }, { transform: "translate3d(0,0,0)" }], D, E, { transform: "" }),
+      frames(from.el, [{ transform: "translate3d(0,0,0)" }, { transform: `translate3d(${-0.3 * W}px,0,0)` }], D, E, { transform: `translate3d(${-0.3 * W}px,0,0)` }),
+      frames(from.shade, [{ opacity: 0 }, { opacity: 0.42 }], D, E, { opacity: "0.42" }),
+    ]);
+    w.el.classList.remove("lift");
+  }
+  async function closeSlide(w, below) {
+    const D = 380, E = "cubic-bezier(.3,.75,.25,1)", W = geom().w;
+    showWin(below);
+    w.el.classList.add("lift");
+    const t0 = w.el.style.transform || "translate3d(0,0,0)", b0 = below.el.style.transform || `translate3d(${-0.3 * W}px,0,0)`, s0 = below.shade.style.opacity || "0.42";
+    await Promise.all([
+      frames(w.el, [{ transform: t0 }, { transform: `translate3d(${W}px,0,0)` }], D, E, { transform: `translate3d(${W}px,0,0)` }),
+      frames(below.el, [{ transform: b0 }, { transform: "translate3d(0,0,0)" }], D, E, { transform: "" }),
+      frames(below.shade, [{ opacity: s0 }, { opacity: 0 }], D, E, { opacity: "" }),
+    ]);
+  }
+
+  // ---------- 導覽 ----------
+  function pushHistory() { try { history.pushState(Object.assign({}, history.state, { wos: wins.length - 1 }), "", location.href); } catch { /* 略過 */ } }
+  function syncHistory() {
+    let d = 0;
+    try { d = history.state && typeof history.state.wos === "number" ? history.state.wos : 0; } catch { d = 0; }
+    const want = wins.length - 1;
+    if (d > want) { ignorePop++; history.go(want - d); }
+  }
+  async function push(page, url, rect) {
+    begin();
+    const from = topW(), w = makeWin(page, url);
+    w.el.classList.add("pre");
+    layer.appendChild(w.el);
+    wins.push(w);
+    markTop(); relabel(); pushHistory();
+    try {
+      if (rect && from === wins[0]) await openZoom(w, rect);
+      else { await waitReady(w, 420); await openSlide(w, from); }
+      resetWin(from); hideWin(from);
+    } finally { end(); }
+    trimDeep();
+  }
+  async function popTo(i, opt = {}) {
+    if (i < 0 || i >= wins.length - 1) return;
+    begin();
+    const cur = topW(), target = wins[i];
+    wins.splice(i + 1, wins.length - i - 2).forEach(removeWin);   // 中間的視窗直接收掉
+    wake(target);
+    try {
+      if (opt.instant || reduced()) { resetWin(target); showWin(target); }
+      else if (i === 0) await closeZoom(cur, iconRect(cur.page));
+      else await closeSlide(cur, target);
+    } finally {
+      wins.pop(); removeWin(cur);
+      resetWin(target); showWin(target);
+      markTop(); relabel();
+      if (!opt.noHistory) syncHistory();
+      end();
+    }
+  }
+  async function swapTop(page, url) {   // 分頁列互換：原地淡入，不加深堆疊
+    begin();
+    const old = topW(), w = makeWin(page, url);
+    w.el.classList.add("pre");
+    layer.appendChild(w.el);
+    try {
+      await waitReady(w, 900);
+      showWin(w);
+      wins[wins.length - 1] = w;
+      markTop(); relabel();
+      await frames(w.el, [{ opacity: 0, transform: "scale(.985)" }, { opacity: 1, transform: "scale(1)" }], 220, "cubic-bezier(.2,.8,.2,1)", { opacity: "", transform: "" });
+    } finally { removeWin(old); end(); }
+  }
+  /** 從畫面打開另一個畫面。opts.from＝點到的元素位置（從主畫面打開時用來放大）；opts.mode＝"tab" 時原地切換 */
+  function nav(url, opts = {}) {
+    const page = pageOf(url);
+    if (!page) return false;
+    if (busy) { queued = () => nav(url, opts); return true; }
+    if (!visible) show();
+    if (!wins.length) return false;
+    if (page === "Home") { home(); return true; }
+    const idx = wins.findIndex((w) => w.page === page);
+    if (idx >= 0 && idx < wins.length - 1) { popTo(idx); return true; }
+    if (idx === wins.length - 1) return true;
+    if (opts.mode === "tab" && wins.length > 1) { swapTop(page, new URL(url, OS_BASE).href); return true; }
+    push(page, new URL(url, OS_BASE).href, opts.from || null);
+    return true;
+  }
+  function back() { if (busy) { queued = back; return; } if (wins.length > 1) popTo(wins.length - 2); }
+  function home() { if (busy) { queued = home; return; } if (wins.length > 1) popTo(0); }
+
+  window.addEventListener("popstate", (e) => {
+    if (ignorePop > 0) { ignorePop--; return; }
+    if (!visible || !booted || wins.length < 2) return;
+    const d = e.state && typeof e.state.wos === "number" ? e.state.wos : 0;
+    // iOS 的左滑返回自己會播一段動畫，這裡就直接切；其他平台（Android 返回鍵）播正常的返回動畫
+    if (d < wins.length - 1) { if (busy) { queued = () => popTo(Math.min(d, wins.length - 2), { instant: IOS, noHistory: true }); return; } popTo(d, { instant: IOS, noHistory: true }); }
+  });
+
+  // ---------- 手勢：左緣往右拖＝上一頁；底部 Home 條往上推＝回主畫面 ----------
+  let drag = null, lift = null;
+  function gestures(w, edge, bar) {
+    let g = null;
+    edge.addEventListener("pointerdown", (e) => {
+      if (busy || w !== topW() || wins.length < 2) return;
+      g = { id: e.pointerId, x0: e.clientX, x: e.clientX, t: e.timeStamp, v: 0, on: false };
+      try { edge.setPointerCapture(e.pointerId); } catch { /* 略過 */ }
+    });
+    edge.addEventListener("pointermove", (e) => {
+      if (!g || e.pointerId !== g.id) return;
+      const dt = Math.max(8, e.timeStamp - g.t);
+      g.v = g.v * 0.5 + ((e.clientX - g.x) / dt) * 0.5; g.x = e.clientX; g.t = e.timeStamp;
+      const dx = Math.max(0, e.clientX - g.x0);
+      if (!g.on) { if (dx < 6) return; g.on = dragStart(w); if (!g.on) { g = null; return; } }
+      dragMove(dx);
+    });
+    const up = (e) => { if (!g || e.pointerId !== g.id) return; const s = g; g = null; if (s.on) dragEnd(Math.max(0, e.clientX - s.x0), s.v); };
+    edge.addEventListener("pointerup", up);
+    edge.addEventListener("pointercancel", up);
+
+    let h = null;
+    bar.addEventListener("pointerdown", (e) => {
+      if (busy || w !== topW()) return;
+      h = { id: e.pointerId, y0: e.clientY, y: e.clientY, t: e.timeStamp, v: 0, on: false };
+      try { bar.setPointerCapture(e.pointerId); } catch { /* 略過 */ }
+    });
+    bar.addEventListener("pointermove", (e) => {
+      if (!h || e.pointerId !== h.id) return;
+      const dt = Math.max(8, e.timeStamp - h.t);
+      h.v = h.v * 0.5 + ((h.y - e.clientY) / dt) * 0.5; h.y = e.clientY; h.t = e.timeStamp;
+      const dy = Math.max(0, h.y0 - e.clientY);
+      if (!h.on) { if (dy < 6) return; h.on = liftStart(w); if (!h.on) { h = null; return; } }
+      liftMove(dy);
+    });
+    bar.addEventListener("pointerup", (e) => { if (!h || e.pointerId !== h.id) return; const s = h; h = null; if (s.on) liftEnd(Math.max(0, s.y0 - e.clientY), s.v); else home(); });
+    bar.addEventListener("pointercancel", (e) => { if (!h || e.pointerId !== h.id) return; const s = h; h = null; if (s.on) liftEnd(0, 0); });
+    bar.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); home(); } });
+  }
+  function dragStart(w) {
+    const i = wins.indexOf(w), below = wins[i - 1];
+    if (!below) return false;
+    begin();
+    wake(below);
+    resetWin(w); resetWin(below); showWin(below);
+    w.el.classList.add("lift");
+    drag = { w, below, width: geom().w };
+    dragMove(0);
+    return true;
+  }
+  function dragMove(dx) {
+    if (!drag) return;
+    const { w, below, width } = drag, p = clamp(dx / width, 0, 1);
+    w.el.style.transform = `translate3d(${dx.toFixed(1)}px,0,0)`;
+    below.el.style.transform = `translate3d(${(-0.3 * width * (1 - p)).toFixed(1)}px,0,0)`;
+    below.shade.style.opacity = (0.42 * (1 - p)).toFixed(3);
+  }
+  async function dragEnd(dx, v) {
+    const d = drag;
+    drag = null;
+    if (!d) return;
+    const { w, below, width } = d, go = dx > width * 0.33 || v > 0.35;
+    const T = go ? clamp((width - dx) / Math.max(0.8, v), 150, 340) : 300, E = "cubic-bezier(.2,.8,.25,1)";
+    const t0 = w.el.style.transform, b0 = below.el.style.transform, s0 = below.shade.style.opacity || "0";
+    try {
+      if (go) {
+        await Promise.all([
+          frames(w.el, [{ transform: t0 }, { transform: `translate3d(${width}px,0,0)` }], T, E, { transform: `translate3d(${width}px,0,0)` }),
+          frames(below.el, [{ transform: b0 }, { transform: "translate3d(0,0,0)" }], T, E, { transform: "" }),
+          frames(below.shade, [{ opacity: s0 }, { opacity: 0 }], T, E, { opacity: "" }),
+        ]);
+        const i = wins.indexOf(below);
+        wins.splice(i + 1).forEach(removeWin);
+        resetWin(below); showWin(below); markTop(); relabel(); syncHistory();
+      } else {
+        await Promise.all([
+          frames(w.el, [{ transform: t0 }, { transform: "translate3d(0,0,0)" }], T, E, { transform: "" }),
+          frames(below.el, [{ transform: b0 }, { transform: `translate3d(${-0.3 * width}px,0,0)` }], T, E, {}),
+          frames(below.shade, [{ opacity: s0 }, { opacity: 0.42 }], T, E, {}),
+        ]);
+        w.el.classList.remove("lift");
+        hideWin(below);
+      }
+    } finally { end(); }
+  }
+  function liftStart(w) {
+    if (wins.length < 2) return false;
+    begin();
+    const home0 = wins[0];
+    wins.slice(1, -1).forEach(hideWin);
+    resetWin(w); resetWin(home0); showWin(home0);
+    lift = { w, home0, h: geom().h };
+    liftMove(0);
+    return true;
+  }
+  function liftMove(dy) {
+    if (!lift) return;
+    const { w, home0, h } = lift, p = clamp(dy / (h * 0.55), 0, 1), r = geom().r;
+    w.el.style.transform = `translate3d(0,${(-dy * 0.6).toFixed(1)}px,0) scale(${(1 - 0.42 * p).toFixed(4)})`;
+    w.el.style.clipPath = `inset(0px 0px 0px 0px round ${(r + (44 - r) * p).toFixed(1)}px)`;
+    home0.el.style.transform = `scale(${(1.07 - 0.07 * p).toFixed(4)})`;
+    home0.shade.style.opacity = (0.5 * (1 - p)).toFixed(3);
+  }
+  async function liftEnd(dy, v) {
+    const L = lift;
+    lift = null;
+    if (!L) return;
+    const go = dy > 70 || v > 0.35;
+    if (go) { end(); popTo(0); return; }
+    const E = "cubic-bezier(.2,.8,.25,1)";
+    try {
+      await Promise.all([
+        frames(L.w.el, [{ transform: L.w.el.style.transform, clipPath: L.w.el.style.clipPath }, { transform: "translate3d(0,0,0) scale(1)", clipPath: fullClip() }], 300, E, { transform: "", clipPath: "" }),
+        frames(L.home0.el, [{ transform: L.home0.el.style.transform }, { transform: "scale(1.07)" }], 300, E, {}),
+        frames(L.home0.shade, [{ opacity: L.home0.shade.style.opacity }, { opacity: 0.5 }], 300, E, {}),
+      ]);
+      hideWin(L.home0);
+    } finally { end(); }
+  }
+
+  /** 顯示 WARMTH OS；page 給了就打開那個畫面（例："Main"、"IconStudio.html"） */
   function show(page) {
     build();
     writeMode("os");
-    const target = page ? OS_BASE + page + ".dc.html" : (frame.getAttribute("src") ? null : OS_BASE + "Home.dc.html");
-    if (target) { layer.classList.add("wos-busy"); frame.src = target; }
+    if (!wins.length) {
+      const h = makeWin("Home", urlOf("Home"));
+      wins.push(h);
+      layer.appendChild(h.el);
+      markTop();
+    }
+    const was = visible;
+    layerTok++;
+    stopAnims(layer);
+    layer.style.opacity = ""; layer.style.transform = "";
     layer.hidden = false;
     pill.hidden = true;
     note.hidden = true;
     visible = true;
-    document.documentElement.classList.add("wos-on");
+    html.classList.add("wos-on");
+    if (!was && booted && !splash) frames(layer, [{ opacity: 0, transform: "scale(.96)" }, { opacity: 1, transform: "scale(1)" }], 340, "cubic-bezier(.2,.85,.2,1)", {});
+    if (page) nav(/\.html/.test(page) ? new URL(page, OS_BASE).href : urlOf(page), {});
   }
 
   /** 收起 WARMTH OS（不改偏好），顯示舊介面與回桌面按鈕 */
   function hide() {
     build();
-    layer.hidden = true;
-    pill.hidden = false;
+    const tok = ++layerTok, wasVisible = visible;
     visible = false;
-    document.documentElement.classList.remove("wos-on");
+    html.classList.remove("wos-on");
+    const done = () => { if (tok !== layerTok) return; layer.hidden = true; layer.style.opacity = ""; layer.style.transform = ""; };
+    if (wasVisible && !reduced()) frames(layer, [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(1.04)" }], 260, "cubic-bezier(.4,0,.8,.4)", { opacity: "0" }).then(done);
+    else done();
+    pill.hidden = false;
     let seen = false;
     try { seen = localStorage.getItem(NOTE_KEY) === "1"; } catch { seen = true; }
     note.hidden = seen;
   }
 
-  /** 從新介面跳去舊介面的某個路由 */
+  /** 從新介面跳去舊介面的某個路由；在舊介面按返回回到原本的位置時，自動回到 WARMTH OS */
   function openApp(route) {
+    const prev = location.hash;
     hide();
     if (typeof route === "string" && route.startsWith("#")) {
+      backHash = prev;
       if (location.hash === route) window.dispatchEvent(new HashChangeEvent("hashchange"));
       else location.hash = route;
     }
   }
+  window.addEventListener("hashchange", () => {
+    if (visible || backHash === null || readMode() !== "os") return;
+    if (location.hash === backHash) { backHash = null; show(); }
+  });
 
   /** 使用者選擇長期使用舊介面 */
-  function classic() { writeMode("classic"); hide(); }
+  function classic() { writeMode("classic"); backHash = null; hide(); }
 
   // ---------- 後端即時事件（整個外殼只開一條，分給每個畫面） ----------
   function openEvents() {
@@ -154,22 +608,29 @@
 
   async function boot() {
     if (booted) return;
-    if (!appReady()) { setTimeout(boot, 400); return; }
+    cover();
+    if (readMode() === "classic") { booted = true; build(); uncover(); hide(); return; }
+    if (document.querySelector(".yid-gate")) { uncover(); setTimeout(boot, 700); return; }   // 先登入
+    // 舊介面的開場動畫在遮罩底下看不到，直接跳過
+    const intro = document.querySelector(".cy-boot, .ui-boot");
+    if (intro) { try { intro.click(); } catch { /* 略過 */ } }
+    if (!appReady()) { setTimeout(boot, 250); return; }
     booted = true;
     build();
-    if (readMode() === "classic") { hide(); return; }
     if (!(await onboarded())) {
       // 還在開場教學：先讓舊介面帶完，完成後再進桌面
+      uncover();
       hide();
       note.hidden = true;
       pill.hidden = true;
       const wait = setInterval(async () => {
         if (document.querySelector(".yid-gate")) return;
         if (await onboarded()) { clearInterval(wait); if (readMode() === "os") show(); }
-      }, 5000);
+      }, 4000);
       return;
     }
     show();
+    setTimeout(uncover, 9000);   // 保險：主畫面一直沒回報也不會卡在遮罩
   }
 
   // ---------- 網易雲雲端播放器（music-mcp-netease）：全域面板，換畫面也不會停 ----------
@@ -366,7 +827,7 @@
         clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
         return;
       }
-      try { frame?.contentWindow?.WOS?.toast(t); } catch { /* 略過 */ }
+      try { topWin()?.WOS?.toast(t); } catch { /* 略過 */ }
     }
     window.addEventListener("message", (ev) => {
       if (!frame2 || ev.source !== frame2.contentWindow || ev.origin !== origin) return;
@@ -405,22 +866,39 @@
   })();
 
   window.WarmthOS = Object.freeze({
-    version: "1.0.0",
+    version: "1.1.0",
     music,
     fetch: (input, init) => window.fetch(input, init),
     subscribe,
+    nav,
+    back,
+    home,
     openApp,
     show,
     hide,
     classic,
     get visible() { return visible; },
-    get current() { return current; },
+    get current() { return topW()?.page || "Home"; },
+    get depth() { return Math.max(0, wins.length - 1); },
     mode: readMode,
-    screenReady(page) { current = page || current; layer?.classList.remove("wos-busy"); },
-    navStart() { layer?.classList.add("wos-busy"); },
-    toast(msg) { try { frame?.contentWindow?.WOS?.toast(msg); } catch { /* 略過 */ } },
+    /** 畫面畫好了（bridge 呼叫；win＝畫面自己的 window） */
+    screenReady(page, title, win) {
+      const w = wins.find((x) => { try { return x.frame.contentWindow === win; } catch { return false; } }) || (win ? null : topW());
+      if (!w) return;
+      clearTimeout(w.loadT);
+      ready(w);
+    },
+    /** 畫面自己換頁（沒經過外殼的少數情況）：先淡出，等新頁回報 */
+    navStart(win) {
+      const w = wins.find((x) => { try { return x.frame.contentWindow === win; } catch { return false; } });
+      if (!w) return;
+      w.ready = false;
+      w.el.classList.remove("ready");
+    },
+    toast(msg) { try { topWin()?.WOS?.toast(msg); } catch { /* 略過 */ } },
   });
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 300), { once: true });
-  else setTimeout(boot, 300);
+  cover();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 60), { once: true });
+  else setTimeout(boot, 60);
 })();

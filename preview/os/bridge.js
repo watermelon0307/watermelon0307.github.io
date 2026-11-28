@@ -1,12 +1,14 @@
 /* WARMTH OS bridge（每個 .dc.html 畫面最先載入）
    1. 把 390×844 的設計稿畫面等比縮放填滿任何手機（寬度對齊、高度延伸，底部列仍貼底）
    2. 提供 window.WOS：透過外層 App（同源 parent）呼叫真正的 /api 後端、事件、跳回舊介面
-   3. 頁面自己的資料仍存在 localStorage 的 warmth.* 鍵；接上真資料的畫面由 adapters 負責
-   單獨打開 os/Xxx.dc.html（沒有外層 App）時，WOS.live 為 false，畫面照原型模式運作。 */
+   3. 換畫面交給外殼（WarmthOS.nav／back／home）：新畫面載好才滑進來，主畫面常駐
+   4. 按壓手感：可點的東西按下去微縮、放開彈回
+   頁面自己的資料仍存在 localStorage 的 warmth.* 鍵；接上真資料的畫面由 adapters 負責
+   單獨打開 os/Xxx.dc.html（沒有外層 App）時，WOS.live 為 false，畫面照原型模式運作，連結照常跳頁。 */
 (function () {
   'use strict';
   var script = document.currentScript;
-  var PAGE = (script && script.getAttribute('data-page')) || (location.pathname.split('/').pop() || '').replace(/\.dc\.html$/, '');
+  var PAGE = (script && script.getAttribute('data-page')) || (location.pathname.split('/').pop() || '').replace(/\.dc\.html$|\.html$/, '');
   var DESIGN_W = 390, DESIGN_H = 844, MIN_H = 640;
 
   // ---------- 外層 App ----------
@@ -17,7 +19,7 @@
   var root = null;
   function fit() {
     var W = window.innerWidth || DESIGN_W, H = window.innerHeight || DESIGN_H, s, h, x = 0;
-    if (W >= 600) { // 平板／電腦：維持手機比例置中
+    if (W >= 600) { // 平板／電腦（單獨打開時）：維持手機比例置中
       s = Math.min(W / DESIGN_W, H / DESIGN_H); h = DESIGN_H; x = (W - DESIGN_W * s) / 2;
     } else {
       s = W / DESIGN_W; h = H / s;
@@ -56,7 +58,7 @@
       } catch (e) {}
       fit();
       document.dispatchEvent(new CustomEvent('wos:mounted', { detail: { root: root } }));
-      if (host && host.screenReady) try { host.screenReady(PAGE, document.title); } catch (e) {}
+      if (host && host.screenReady) try { host.screenReady(PAGE, document.title, window); } catch (e) {}
     }
     return root;
   }
@@ -73,7 +75,7 @@
   var toastEl = null, toastT = 0;
   function toast(msg) {
     if (!document.body) return;
-    if (!toastEl) { toastEl = document.createElement('div'); toastEl.className = 'wos-toast'; document.body.appendChild(toastEl); }
+    if (!toastEl) { toastEl = document.createElement('div'); toastEl.className = 'wos-toast'; toastEl.setAttribute('role', 'status'); document.body.appendChild(toastEl); }
     toastEl.textContent = msg; toastEl.classList.add('on');
     clearTimeout(toastT); toastT = setTimeout(function () { toastEl.classList.remove('on'); }, 2600);
   }
@@ -93,8 +95,135 @@
     });
   }
 
-  // 換頁時讓外殼淡出，避免看到半畫好的畫面
-  window.addEventListener('pagehide', function () { if (host && host.navStart) try { host.navStart(); } catch (e) {} });
+  // 畫面自己換頁時（少數沒經過外殼的情況）讓外殼先淡出，避免看到半畫好的畫面
+  window.addEventListener('pagehide', function () { if (host && host.navStart) try { host.navStart(window); } catch (e) {} });
+
+  // ---------- 換畫面：交給外殼做轉場 ----------
+  var DIR = location.pathname.replace(/[^/]*$/, '');
+  function topRect(el) {
+    var r = el.getBoundingClientRect(), f = { left: 0, top: 0 };
+    try { if (window.frameElement) f = window.frameElement.getBoundingClientRect(); } catch (e) {}
+    return { x: f.left + r.left, y: f.top + r.top, w: r.width, h: r.height };
+  }
+  function pageURL(href) {
+    var u; try { u = new URL(href, location.href); } catch (e) { return ''; }
+    if (u.origin !== location.origin || u.pathname.replace(/[^/]*$/, '') !== DIR || !/\.html$/.test(u.pathname)) return '';
+    return u.href;
+  }
+  function isTabbar(a) {   // 底部分頁列（同一排 3 個以上的畫面連結）：原地切換，不要一直疊上去
+    var p = a.parentElement, r = findRoot();
+    if (!p || !r) return false;
+    var n = 0;
+    for (var c = p.firstElementChild; c; c = c.nextElementSibling) if (c.tagName === 'A' && /\.dc\.html$/.test(c.getAttribute('href') || '')) n++;
+    if (n < 3) return false;
+    var rr = r.getBoundingClientRect(), b = a.getBoundingClientRect();
+    return b.bottom > rr.bottom - (rr.height * 0.16);
+  }
+  function go(target, from) {
+    var href = /\.html(\?|#|$)/.test(target) ? target : target + '.dc.html';
+    var url = pageURL(href);
+    if (host && host.nav && url) {
+      host.nav(url, { from: from ? topRect(from) : null });
+      return;
+    }
+    location.href = href;
+  }
+  window.addEventListener('click', function (e) {
+    if (!host || !host.nav || e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
+    var href = a.getAttribute('href') || '';
+    if (!href || href.charAt(0) === '#' || /^(javascript|mailto|tel|sms):/i.test(href)) return;
+    var url = pageURL(href);
+    if (!url) return;
+    e.preventDefault();
+    var tile = a.querySelector('.tile') || a;
+    host.nav(url, { from: topRect(tile), mode: isTabbar(a) ? 'tab' : '' });
+  }, false);
+
+  /** 左上角有沒有看得見的返回鍵（沒有的話外殼會補「‹ 上一頁」） */
+  function hasBack() {
+    var r = findRoot();
+    if (!r) return true;
+    var rr = r.getBoundingClientRect(), s = rr.width / DESIGN_W || 1;
+    var els = r.querySelectorAll('a[href], button, [role="button"]');
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i], lb = (el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('title') || '');
+      var href = el.getAttribute('href') || '';
+      if (!/返回|回主畫面|回到|上一頁|back/i.test(lb) && !/Home\.dc\.html$/.test(href)) continue;
+      var b = el.getBoundingClientRect();
+      if (!b.width || !b.height) continue;
+      var x = (b.left - rr.left) / s, y = (b.top - rr.top) / s, w = b.width / s;
+      var tab = /Home\.dc\.html$/.test(href) && y > (rr.height / s) * 0.82;   // 底部分頁列上的「主畫面」也算
+      if (!tab && (x > 110 || y > 150 || w < 22 || w > 130)) continue;
+      var cs = getComputedStyle(el);
+      if (cs.visibility === 'hidden' || Number(cs.opacity) < 0.2) continue;
+      // 被開場畫面或彈窗蓋住的不算
+      var hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+      if (!hit || !(hit === el || el.contains(hit))) continue;
+      return true;
+    }
+    return false;
+  }
+
+  // ---------- 按壓手感：按下去微縮、放開帶一點回彈（用 scale 屬性，不會蓋掉元素原本的 transform） ----------
+  var CAN_PRESS = !!(Element.prototype.animate && window.CSS && CSS.supports && CSS.supports('scale', '1'));
+  var PRESS = 'a[href],button,[role="button"],[role="tab"],[role="switch"],[role="checkbox"],label,summary,.tap,.app';
+  if (CAN_PRESS) document.documentElement.classList.add('wos-press');
+  function pressTarget(t) {
+    if (!t || t.nodeType !== 1 || /^(INPUT|TEXTAREA|SELECT|OPTION)$/.test(t.tagName) || t.isContentEditable) return null;
+    var r0 = findRoot();
+    if (!r0) return null;
+    var el = t.closest(PRESS);
+    if (!el || !r0.contains(el) || el === r0) {
+      el = null;
+      for (var n = t, i = 0; n && n !== r0 && i < 6; n = n.parentElement, i++) {
+        if (getComputedStyle(n).cursor === 'pointer') { el = n; break; }
+      }
+      if (!el) return null;
+    }
+    if (el.closest('[data-no-press]') || el.querySelector('input[type="range"]')) return null;
+    var r = el.getBoundingClientRect(), rr = r0.getBoundingClientRect();
+    if (r.width > rr.width * 0.94 && r.height > 150) return null;   // 整片容器不縮
+    return el;
+  }
+  function depth(r) { var a = r.width * r.height; return a < 3200 ? 0.88 : a < 12000 ? 0.93 : a < 40000 ? 0.96 : 0.978; }
+  var pressed = null, pt = null, pressT = 0;
+  function pressIn(el) {
+    var k = depth(el.getBoundingClientRect());
+    if (el.__wosA) try { el.__wosA.cancel(); } catch (e) {}
+    el.__wosK = k;
+    el.__wosA = el.animate([{ scale: '1' }, { scale: String(k) }], { duration: 150, easing: 'cubic-bezier(.25,.8,.3,1)', fill: 'forwards' });
+  }
+  function pressOut(el) {
+    var k = el.__wosK || 0.95;
+    if (el.__wosA) try { el.__wosA.cancel(); } catch (e) {}
+    el.__wosA = el.animate([{ scale: String(k) }, { scale: String(1 + (1 - k) * 0.32), offset: 0.45 }, { scale: '1' }], { duration: 480, easing: 'cubic-bezier(.2,.9,.3,1)' });
+  }
+  function release() { clearTimeout(pressT); if (pressed) { if (pressed.__wosK) pressOut(pressed); pressed = null; } pt = null; }
+  if (CAN_PRESS) {
+    document.addEventListener('pointerdown', function (e) {
+      if (e.button > 0) return;
+      release();
+      var el = pressTarget(e.target);
+      if (!el) return;
+      pressed = el; pt = [e.clientX, e.clientY]; el.__wosK = 0;
+      // 觸控先等一下：是要捲動就不縮
+      clearTimeout(pressT);
+      if (e.pointerType === 'touch') pressT = setTimeout(function () { if (pressed === el) pressIn(el); }, 45);
+      else pressIn(el);
+    }, true);
+    document.addEventListener('pointermove', function (e) {
+      if (pressed && pt && Math.abs(e.clientX - pt[0]) + Math.abs(e.clientY - pt[1]) > 10) release();
+    }, true);
+    document.addEventListener('pointerup', release, true);
+    document.addEventListener('pointercancel', release, true);
+    document.addEventListener('dragstart', release, true);
+    window.addEventListener('blur', release);
+  }
+
+  // iPad 上兩指縮放會把整個畫面縮掉：畫面裡擋掉（需要縮放的元件自己用 touch-action:none 處理）
+  ['gesturestart', 'gesturechange'].forEach(function (t) { document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false }); });
 
   // ---------- 畫面元件與資料轉接器 ----------
   // 每個 .dc.html 的 Component 建構時會呼叫 WOS.attach(this)；畫面第一次畫好後執行 adapters.js 裡登記的轉接器
@@ -123,13 +252,19 @@
     toast: toast,
     fit: fit,
     root: function () { return findRoot(); },
+    hasBack: hasBack,
     /** 訂閱後端即時事件（message／typing／refresh…），回傳取消函式 */
     on: function (fn) { return host && host.subscribe ? host.subscribe(fn) : function () {}; },
     /** 跳到舊版 App 的某個路由（例：'#/chat/xxx'），外層會收起桌面 */
     openApp: function (route) { if (host && host.openApp) host.openApp(route); else toast('請從 /preview/ 打開完整 App'); },
     /** 改用舊介面（之後開 App 直接是舊介面，右下角可再回來） */
     classic: function () { if (host && host.classic) host.classic(); else toast('請從 /preview/ 打開完整 App'); },
-    go: function (name) { location.href = name + '.dc.html'; }
+    /** 打開另一個畫面：WOS.go('Settings')、WOS.go('IconStudio.html')；from＝點到的元素（從那裡放大） */
+    go: go,
+    /** 回上一個畫面 */
+    back: function () { if (host && host.back && host.depth > 0) host.back(); else if (history.length > 1) history.back(); else location.href = 'Home.dc.html'; },
+    /** 回主畫面 */
+    home: function () { if (host && host.home) host.home(); else location.href = 'Home.dc.html'; }
   };
   document.dispatchEvent(new CustomEvent('wos:ready'));
 })();
