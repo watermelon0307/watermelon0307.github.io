@@ -80,6 +80,23 @@
     clearTimeout(toastT); toastT = setTimeout(function () { toastEl.classList.remove('on'); }, 2600);
   }
 
+  // ---------- 介面工作室「套用」的介面字體（聊天室、工作室、Icon 工坊與自帶主題的 ANIMA 自己處理） ----------
+  var FONT_SKIP = { Main: 1, Studio: 1, StudioPro: 1, IconStudio: 1, Anima: 1 };
+  function uiFont() {
+    if (FONT_SKIP[PAGE] || !document.head) return;
+    var k = null;
+    try { k = JSON.parse(localStorage.getItem('warmth.os.skin') || 'null'); } catch (e) { k = null; }
+    var el = document.getElementById('wos-uifont'), f = k && k.ui && k.ui.font;
+    if (!f) { if (el) el.textContent = ''; return; }
+    if (k.ui.href && !document.querySelector('link[data-wos-font="' + k.ui.href + '"]')) {
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = k.ui.href; l.setAttribute('data-wos-font', k.ui.href); document.head.appendChild(l);
+    }
+    if (!el) { el = document.createElement('style'); el.id = 'wos-uifont'; document.head.appendChild(el); }
+    el.textContent = '.wos-fit{font-family:' + f + ' !important}';
+  }
+  uiFont();
+  window.addEventListener('storage', function (e) { if (e.key === 'warmth.os.skin') uiFont(); });
+
   // ---------- 呼叫真後端 ----------
   function api(path, opts) {
     if (!host) return Promise.reject(new Error('offline'));

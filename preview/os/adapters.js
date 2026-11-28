@@ -311,7 +311,7 @@
     box.className = 'gc';
     box.style.cssText = 'border-radius:24px;overflow:hidden';
     box.innerHTML =
-      row('icons', 'Icon 工坊', '17 種圖示畫法、導入自己的圖片', ['#FFB3D9', '#B49CFF'], 'M5.5 5.5h8a5 5 0 0 1 5 5v8h-8a5 5 0 0 1-5-5zM17.5 2.8l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z') + '<div class="dv"></div>' +
+      row('studio', '鍵盤・組件・Icon', '都在上面的介面工作室：快速美化最後幾個分頁', ['#FFB3D9', '#B49CFF'], 'M3.5 7h17v10.5h-17zM7 10.4h.01M10.3 10.4h.01M13.7 10.4h.01M17 10.4h.01M7 14h10') + '<div class="dv"></div>' +
       row('music', '網易雲播放器', host && host.music && host.music.configured ? '已連接 · 一起聽' : '雲端一鍵部署、和 TA 一起聽', ['#FF9AA8', '#E5474F'], 'M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z') + '<div class="dv"></div>' +
       row('classic', '切回舊介面', '原本的 App 介面，功能都還在；右下角可再回來', ['#9FB0D6', '#5B6C99'], 'M4 5h16v11H4zM8 20h8M12 16v4');
     sc.insertBefore(head, before);
@@ -320,7 +320,7 @@
       var b = e.target.closest && e.target.closest('button.row');
       if (!b || !sc.contains(b)) return;
       var id = b.getAttribute('data-wos');
-      if (id === 'icons') { W.go('IconStudio.html', b); return; }
+      if (id === 'studio') { try { sessionStorage.setItem('wos.studio.reveal', '1'); } catch (er) {} W.go('Studio', b); return; }
       if (id === 'music') { if (host && host.music) host.music.setup(); else W.toast('請從 /preview/ 打開完整 App'); return; }
       if (id === 'classic') { W.classic(); return; }
       if (!W.live) return;
@@ -333,22 +333,318 @@
   });
 
   // 介面工作室的「圖示」分頁：放一張通往 Icon 工坊的卡片
-  W.adapt('Studio', function () {
+  // 淺色桌布（例如介面工作室的「餘溫原色」）：主畫面小組件的玻璃字改成深色，才看得清楚
+  W.adapt('Home', function (inst) {
+    var st = document.createElement('style');
+    st.textContent = 'html.wos-lightwall .wos-fit .wgt.sk-glass{--wi:#2B2A33!important;--ws:rgba(43,42,51,.64)!important;--wl:rgba(43,42,51,.14)!important;--wa:#6D5BD0!important}';
+    document.head.appendChild(st);
+    function sync() { var w = inst.state && inst.state.wall; document.documentElement.classList.toggle('wos-lightwall', !!(w && w.light)); }
+    sync();
+    setInterval(sync, 700);
+  });
+
+  // ============================================================
+  // 介面工作室：套用時把主題真的送到主畫面桌布、聊天室與全部畫面的字體；
+  // 鍵盤、組件、Icon 工坊都從這裡進去（主畫面不再各放一個）
+  // ============================================================
+  var SKIN_KEY = 'warmth.os.skin';
+  function fontHref(f) { return f && f.g ? 'https://fonts.googleapis.com/css2?family=' + encodeURIComponent(f.g).replace(/%20/g, '+') + '&display=swap' : ''; }
+  W.adapt('Studio', function (inst) {
     var root = W.root();
     if (!root) return;
+    function saveSkin() {
+      var t = inst.state.tok, T = inst.T(), g = { chat: t.chat, bubble: t.bubble, own: false };
+      var base = inst.chatBase(g, T), bc = inst.bubbleCss(g.bubble, base);
+      var fUI = inst.fontById ? inst.fontById(t.font) : null, fCh = inst.fontById ? inst.fontById(t.chatFont || t.font) : null;
+      var cr = t.bubble.tail === 'corner' ? 5 : t.bubble.tail === 'sharp' ? Math.min(bc.bR, 6) : Math.max(4, Math.round(bc.bR * 0.38));
+      var wall = String(T.wall || '');
+      if (wall.length > 150000) wall = T.bg;   // 太大的照片桌布不重複存
+      var skin = {
+        v: 1, at: Date.now(), tpl: t.tpl, name: (inst.tplOf(t.tpl) || {}).n || '',
+        ui: { font: fUI && fUI.id !== 'sys' ? inst.fontOf(t.font).ff : '', href: fontHref(fUI), fscale: t.fscale || 1 },
+        chat: {
+          active: true, wall: String(base.wall || '').length > 150000 ? base.b0 : base.wall, dark: !!base.dark,
+          surf: base.surf, bf: base.bf, tx: base.tx, muted: base.muted, ac: base.ac,
+          send: 'linear-gradient(135deg, ' + base.ac + ', ' + inst.mix(base.ac, '#FFFFFF', 0.2) + ')', sendInk: inst.inkOn(base.ac),
+          font: fCh && fCh.id !== 'sys' ? base.font : '', href: fontHref(fCh), fscale: t.fscale || 1,
+          r: bc.bR, cr: cr, thBg: bc.thBg, thInk: bc.thInk, thSh: bc.thSh, thOl: bc.thOl, miBg: bc.miBg, miInk: bc.miInk, miSh: bc.miSh, miOl: bc.miOl, bBf: bc.bBf
+        }
+      };
+      try { localStorage.setItem(SKIN_KEY, JSON.stringify(skin)); } catch (e) {}
+      // 主畫面桌布
+      if (wall) { try { localStorage.setItem('warmth.wallpaper', JSON.stringify({ v: 2, id: 'studio:' + t.tpl, bg: wall, light: !T.wallDark && (t.wDim || 0) < 30, blur: t.wBlur || 0, dim: t.wDim || 0, orb: false })); } catch (e) {} }
+    }
+    var origApply = inst.apply;
+    inst.apply = function () {
+      var r = origApply.apply(inst, arguments);
+      try { saveSkin(); } catch (e) { console.warn('[WOS] 套用到聊天室失敗', e); }
+      return r;
+    };
+    W.refresh();
+
+    // 快速美化的分頁列後面加上：鍵盤、組件、Icon 工坊（各自是完整的編輯器，打開後按返回回到這裡）
+    var GO = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 16L16 8M9 8h7v7"/></svg>';
+    var EXTRA = [['Keyboard', '鍵盤', 'M3.5 7h17v10.5h-17zM7 10.4h.01M10.3 10.4h.01M13.7 10.4h.01M17 10.4h.01M7 14h10'],
+                 ['Components', '組件', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13.5v6M13.5 16.5h6'],
+                 ['IconStudio.html', 'Icon 工坊', 'M5.5 5.5h8a5 5 0 0 1 5 5v8h-8a5 5 0 0 1-5-5zM17.5 2.8l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z']];
+    function tabRow() {
+      var b = Array.prototype.filter.call(root.querySelectorAll('button'), function (x) { return (x.textContent || '').trim() === '配色'; })[0];
+      return b ? b.parentElement : null;
+    }
     var add = debounce(function () {
-      if (root.querySelector('.wos-iconlink')) return;
-      var hd = Array.prototype.filter.call(root.querySelectorAll('div'), function (e) { return e.children.length <= 3 && /^圖示風格/.test((e.textContent || '').trim()); })[0];
-      if (!hd || !hd.parentElement) return;
-      var a = document.createElement('a');
-      a.className = 'gls wos-iconlink';
-      a.href = 'IconStudio.html';
-      a.style.cssText = 'display:flex;align-items:center;gap:12px;margin:4px 0 14px;padding:12px 14px;border-radius:20px;color:#EAF1FF;text-decoration:none';
-      a.innerHTML = '<span style="width:40px;height:40px;border-radius:14px;flex:none;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#FFB3D9,#B49CFF);color:#1B1035"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 5.5h8a5 5 0 0 1 5 5v8h-8a5 5 0 0 1-5-5zM17.5 2.8l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z"/></svg></span><span style="flex:1;min-width:0"><b style="display:block;font-size:14px">Icon 工坊</b><small style="display:block;font-size:11.5px;color:#AEBCDC">17 種圖示畫法・每個 App 可導入自己的圖片</small></span>' + CHEV;
-      hd.parentElement.insertBefore(a, hd);
-    }, 80);
+      var row = tabRow();
+      var quick = !!row && Array.prototype.some.call(row.children, function (x) { return (x.textContent || '').trim() === '聊天室'; });
+      if (row && quick && !row.querySelector('.wos-xtab')) {
+        var ref = row.querySelector('button:not(.wos-xtab)');
+        EXTRA.forEach(function (x) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = (ref ? ref.className + ' ' : '') + 'wos-xtab';
+          btn.setAttribute('aria-label', '打開' + x[1] + '編輯器');
+          btn.style.cssText = (ref ? ref.getAttribute('style') || '' : '') + ';display:inline-flex;align-items:center;gap:5px;white-space:nowrap;flex:none;color:#DCE6FF;background:linear-gradient(110deg,rgba(255,159,207,.16),rgba(157,140,255,.16));box-shadow:inset 0 0 0 1px rgba(220,210,255,.22)';
+          btn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + x[2] + '"/></svg><span>' + x[1] + '</span>' + GO;
+          btn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); W.go(x[0], btn); });
+          row.appendChild(btn);
+        });
+        // 從設定的「鍵盤・組件・Icon」進來：把分頁列捲到最後，讓這三個看得到
+        var rv = false;
+        try { rv = sessionStorage.getItem('wos.studio.reveal') === '1'; sessionStorage.removeItem('wos.studio.reveal'); } catch (er) { rv = false; }
+        if (rv) setTimeout(function () {
+          try { row.scrollTo({ left: row.scrollWidth, behavior: 'smooth' }); } catch (er) { row.scrollLeft = row.scrollWidth; }
+          Array.prototype.forEach.call(row.querySelectorAll('.wos-xtab'), function (x, i) {
+            if (x.animate) x.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.08)' }, { transform: 'scale(1)' }], { duration: 520, delay: 380 + i * 90, easing: 'cubic-bezier(.3,1.5,.5,1)' });
+          });
+        }, 450);
+      }
+      // 「圖示」分頁裡的 Icon 工坊入口卡
+      if (!root.querySelector('.wos-iconlink')) {
+        var hd = Array.prototype.filter.call(root.querySelectorAll('div'), function (e) { return e.children.length <= 3 && /^圖示風格/.test((e.textContent || '').trim()); })[0];
+        if (hd && hd.parentElement) {
+          var a = document.createElement('a');
+          a.className = 'gls wos-iconlink';
+          a.href = 'IconStudio.html';
+          a.style.cssText = 'display:flex;align-items:center;gap:12px;margin:4px 0 14px;padding:12px 14px;border-radius:20px;color:#EAF1FF;text-decoration:none';
+          a.innerHTML = '<span style="width:40px;height:40px;border-radius:14px;flex:none;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#FFB3D9,#B49CFF);color:#1B1035"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 5.5h8a5 5 0 0 1 5 5v8h-8a5 5 0 0 1-5-5zM17.5 2.8l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z"/></svg></span><span style="flex:1;min-width:0"><b style="display:block;font-size:14px">Icon 工坊</b><small style="display:block;font-size:11.5px;color:#AEBCDC">主畫面真正用的圖示：17 種畫法、每個 App 可導入自己的圖片</small></span>' + CHEV;
+          hd.parentElement.insertBefore(a, hd);
+        }
+      }
+    }, 60);
     new MutationObserver(add).observe(root, { childList: true, subtree: true });
     add();
+  });
+
+  // ============================================================
+  // 聊天室外觀：跟著介面工作室「套用」的主題（氣泡、背景、字體、字級）
+  // 在聊天室自己的「外觀」裡改了任何東西，就改用聊天室自己的設定（最後動手的為準）
+  // ============================================================
+  function readSkin() { try { var o = JSON.parse(localStorage.getItem(SKIN_KEY) || 'null'); return o && o.v === 1 ? o : null; } catch (e) { return null; } }
+  function loadFont(href) {
+    if (!href || document.querySelector('link[data-wos-font="' + href + '"]')) return;
+    var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; l.setAttribute('data-wos-font', href); document.head.appendChild(l);
+  }
+  function rgbaOf(hex, a) {
+    var m = /#([0-9a-f]{6})/i.exec(String(hex || ''));
+    if (!m) return 'rgba(255,255,255,' + a + ')';
+    var n = parseInt(m[1], 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+  W.adapt('Main', function (inst) {
+    var t0 = Date.now(), style = null;
+    var oTheme = inst.lookTheme, oShape = inst.shapeOf, oWall = inst.wallVals, oSet = inst.lookSet;
+    function cur() { var k = readSkin(); return k && k.chat && k.chat.active ? k.chat : null; }
+    // 消息列表本身是設計稿寫死的星夜配色：主題啟用時，用 CSS 變數把背景、玻璃卡片和文字顏色換掉
+    var RULES = [
+      'html.wos-skin .wos-fit{background:var(--sk-wall)!important;color:var(--sk-tx)!important}',
+      'html.wos-skin .wos-fit .gls,html.wos-skin .wos-fit .gc,html.wos-skin .wos-fit .gbtn{background:var(--sk-surf)!important;box-shadow:var(--sk-surfsh)!important;-webkit-backdrop-filter:var(--sk-bf)!important;backdrop-filter:var(--sk-bf)!important;color:var(--sk-tx)!important}',
+      'html.wos-skin .wos-fit .gt{background:linear-gradient(120deg,var(--sk-tx) 20%,var(--sk-ac))!important;-webkit-background-clip:text!important;background-clip:text!important}',
+      'html.wos-skin .wos-fit .kick{color:var(--sk-muted)!important}',
+      'html.wos-skin .wos-fit [style*="color: rgb(140, 155, 194)"],html.wos-skin .wos-fit [style*="color: rgb(174, 188, 220)"],html.wos-skin .wos-fit [style*="color: rgb(120, 137, 176)"]{color:var(--sk-muted)!important}',
+      'html.wos-skin .wos-fit [style*="color: rgb(220, 228, 255)"],html.wos-skin .wos-fit [style*="color: rgb(234, 241, 255)"]{color:var(--sk-tx)!important}',
+      'html.wos-skin .wos-fit [style*="color: rgb(159, 202, 255)"]{color:var(--sk-ac)!important}',
+      'html.wos-skin .wos-fit [style*="box-shadow: rgb(11, 20, 51) 0px 0px 0px 2.5px"]{box-shadow:0 0 0 2.5px var(--sk-b0)!important}',
+      'html.wos-skin .wos-fit .tw,html.wos-skin .wos-fit svg[width="390"][height="844"]{display:none!important}'
+    ].join('\n');
+    function paintFont() {
+      var c = cur(), H = document.documentElement;
+      if (!style) { style = document.createElement('style'); style.id = 'wos-chatskin'; document.head.appendChild(style); }
+      if (!c) { style.textContent = ''; H.classList.remove('wos-skin'); return; }
+      if (c.font) loadFont(c.href);
+      var v = { '--sk-wall': c.wall, '--sk-tx': c.tx, '--sk-muted': c.muted, '--sk-ac': c.ac, '--sk-surf': c.surf, '--sk-surfsh': c.dark ? 'inset 0 0 0 1px rgba(255,255,255,.1), 0 12px 26px -14px rgba(0,0,0,.6)' : '0 1px 2px rgba(0,0,0,.05), 0 10px 22px -12px rgba(0,0,0,.18)', '--sk-bf': c.bf || 'none', '--sk-b0': c.dark ? '#0B1433' : '#FFFFFF' };
+      Object.keys(v).forEach(function (k) { H.style.setProperty(k, v[k]); });
+      H.classList.add('wos-skin');
+      style.textContent = RULES + (c.font ? '\n.wos-fit{font-family:' + c.font + ' !important}' : '');
+    }
+    inst.lookTheme = function (base, who, shapeK, cx) {
+      var t = oTheme.apply(inst, arguments), c = cx ? null : cur();
+      if (!c) return t;
+      t.text = c.tx; t.muted = c.muted;
+      t.theirs = c.thBg; t.theirsText = c.thInk; t.theirsSh = c.thSh || 'none'; t.theirsBd = c.thOl && c.thOl !== 'none' ? c.thOl : '0';
+      t.mine = c.miBg; t.mineText = c.miInk; t.mineSh = c.miSh || 'none'; t.mineBd = c.miOl && c.miOl !== 'none' ? c.miOl : '0';
+      t.mineTail = inst.colorTok(c.miBg); t.theirsTail = inst.colorTok(c.thBg);
+      t.sendBg = c.send; t.sendInk = c.sendInk; t.sendSh = '0 8px 18px -10px ' + rgbaOf(c.ac, 0.8);
+      t.bar = c.surf; t.bf = c.bBf || 'none'; t.starOp = 0;
+      t.line = rgbaOf(c.tx, 0.16); t.chip = rgbaOf(c.tx, 0.08);
+      var fs = Math.round(15 * (c.fscale || 1)); t.fs = fs; t.lh = Math.round(fs * 1.5);
+      return t;
+    };
+    inst.shapeOf = function (k) {
+      var sh = oShape.apply(inst, arguments), c = k ? null : cur();
+      return c ? [sh[0], sh[1], c.r, c.cr, ''] : sh;
+    };
+    inst.wallVals = function (who, cx) {
+      var v = oWall.apply(inst, arguments), c = cx ? null : cur();
+      if (!c || !c.wall) return v;
+      return { on: true, bg: c.wall, blur: 0, sc: 1, op: 1, dim: 0, dimC: c.dark ? '#050916' : '#FFFFFF', tone: c.dark ? 'dark' : 'light' };
+    };
+    inst.lookSet = function () {
+      // 使用者在聊天室裡自己改外觀：之後以聊天室的設定為準
+      if (Date.now() - t0 > 1500) {
+        var k = readSkin();
+        if (k && k.chat && k.chat.active) { k.chat.active = false; try { localStorage.setItem(SKIN_KEY, JSON.stringify(k)); } catch (e) {} paintFont(); }
+      }
+      return oSet.apply(inst, arguments);
+    };
+    paintFont();
+    W.refresh();
+    window.addEventListener('storage', function (e) { if (e.key === SKIN_KEY) { paintFont(); W.refresh(); } });
+  });
+
+  // ============================================================
+  // 聊天底部：消息／發現／我。發現＝朋友圈與其他入口；我＝個人頁（頭像、ID、錢包、表情、外觀、設定）
+  // ============================================================
+  W.adapt('Main', function (inst) {
+    var root = W.root(), nav = root && root.querySelector('.wos-chatnav');
+    if (!nav) return;
+    var layer = nav.parentElement;
+    layer.classList.add('wos-iblayer');
+    var st = document.createElement('style');
+    st.textContent = [
+      '.wos-chatnav [data-wos-tab]{color:#8C9BC2;background:transparent;box-shadow:none;transition:background .3s,color .3s,box-shadow .3s}',
+      '.wos-chatnav [data-wos-tab].on{color:#8FC0FF;background:rgba(111,180,255,.16);box-shadow:inset 0 0 0 1px rgba(111,180,255,.22)}',
+      'html.wos-skin .wos-chatnav [data-wos-tab]{color:var(--sk-muted)}',
+      'html.wos-skin .wos-chatnav [data-wos-tab].on{color:var(--sk-ac);background:color-mix(in srgb,var(--sk-ac) 15%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--sk-ac) 30%,transparent)}',
+      '.wos-iblayer{isolation:isolate}',
+      '.wos-iblayer > .wos-chatnav{z-index:4}',
+      '.wos-iblayer > .wos-chatnav + div[aria-hidden]{z-index:5}',
+      '.wos-pane{position:absolute;inset:0;z-index:3;opacity:0;visibility:hidden;transform:translateY(10px);transition:opacity .26s ease,transform .38s cubic-bezier(.2,.9,.2,1),visibility 0s .26s}',
+      '.wos-pane.on{opacity:1;visibility:visible;transform:none;transition:opacity .26s ease,transform .38s cubic-bezier(.2,.9,.2,1),visibility 0s}',
+      'html.wos-skin .wos-pane{background:var(--sk-wall)!important}',
+      '.wos-paneon > button.pbtn[aria-label="新增"]{opacity:0;pointer-events:none;transform:scale(.8);transition:opacity .2s,transform .2s}',
+      '.wos-rows{margin-top:14px;border-radius:24px;overflow:hidden;padding:4px 0}',
+      '.wos-row{display:flex;align-items:center;gap:13px;width:100%;padding:11px 16px;box-sizing:border-box;text-align:left;color:inherit;text-decoration:none;background:none;border:0;font:inherit;cursor:pointer}',
+      '.wos-row + .wos-row{box-shadow:inset 0 1px 0 rgba(190,215,255,.1)}',
+      'html.wos-skin .wos-row + .wos-row{box-shadow:inset 0 1px 0 color-mix(in srgb,var(--sk-tx) 10%,transparent)}',
+      '.wos-row .ic{width:38px;height:38px;flex:none;border-radius:13px;display:flex;align-items:center;justify-content:center;color:#fff}',
+      '.wos-row .tx{flex:1;min-width:0}',
+      '.wos-row b{display:block;font-size:15.5px;font-weight:700}',
+      '.wos-row small{display:block;margin-top:2px;font-size:12px;opacity:.62;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '.wos-row .ch{flex:none;opacity:.45}',
+      '.wos-mecard{display:flex;align-items:center;gap:16px;margin-top:18px;padding:18px;border-radius:26px;color:inherit;text-decoration:none}',
+      '.wos-mecard .av{width:72px;height:72px;flex:none;border-radius:22px;background:linear-gradient(135deg,#FFB3D9,#B49CFF);background-size:cover;background-position:center;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;color:#2A1446;box-shadow:0 10px 24px -12px rgba(0,0,0,.6)}',
+      '.wos-mecard b{display:block;font-size:21px;font-weight:800;line-height:1.3}',
+      '.wos-mecard small{display:block;margin-top:4px;font-size:13px;opacity:.65}'
+    ].join('\n');
+    document.head.appendChild(st);
+
+    var CH = '<svg class="ch" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+    var BACK = '<a href="Home.dc.html" aria-label="回主畫面" class="gls tap" style="width:42px;height:42px;border-radius:21px;display:flex;align-items:center;justify-content:center;color:inherit"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>';
+    function ic(bg, d) { return '<span class="ic" style="background:' + bg + '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg></span>'; }
+    function row(o) {
+      var inner = ic(o.bg, o.d) + '<span class="tx"><b>' + o.n + '</b>' + (o.s ? '<small>' + o.s + '</small>' : '') + '</span>' + CH;
+      return o.href ? '<a class="wos-row" href="' + o.href + '">' + inner + '</a>' : '<button type="button" class="wos-row" data-act="' + o.act + '">' + inner + '</button>';
+    }
+    function head(t, k) { return '<div style="display:flex;align-items:center;justify-content:space-between">' + BACK + '</div><h1 class="gt" style="margin:16px 0 0;font-size:32px;line-height:38px;letter-spacing:.1em">' + t + '</h1><div class="kick" style="margin-top:8px;letter-spacing:.34em">' + k + '</div>'; }
+    var AP = 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 3l4.5 7.8M21 12h-9M16.5 19.8L12 12M7.5 19.8L12 12M3 12h9M7.5 4.2L12 12';
+    function discoverHtml() {
+      return head('發現', 'FIND // DISCOVER') +
+        '<div class="gc wos-rows">' + row({ n: '朋友圈', s: '看看大家今天在做什麼', href: 'Moments.dc.html', bg: 'conic-gradient(from 20deg,#FF8FA3,#FFC36B,#7ED957,#4FC3F7,#B49CFF,#FF8FA3)', d: AP }) + '</div>' +
+        '<div class="gc wos-rows">' +
+          row({ n: 'ANGEL TALK', s: '論壇與匿名樹洞', href: 'Forum.dc.html', bg: 'linear-gradient(135deg,#FF9FCF,#9D8CFF)', d: 'M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z' }) +
+          row({ n: '心情日曆', s: '每天的心情與日常', href: 'Mood.dc.html', bg: 'linear-gradient(135deg,#FFD36B,#FF9F68)', d: 'M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5' }) +
+        '</div>' +
+        '<div class="gc wos-rows">' +
+          row({ n: '一起聽', s: '網易雲播放器', act: 'music', bg: 'linear-gradient(135deg,#FF9AA8,#E5474F)', d: 'M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z' }) +
+          row({ n: '新霓市', s: '城市、工作與居民', href: 'NeonCity.dc.html', bg: 'linear-gradient(135deg,#7CF5FF,#FF6FD8)', d: 'M3 20h18M5 20V10h4v10M9 20V5h5v15M14 20v-8h5v8' }) +
+          row({ n: '次元小窩', s: '自介卡、谷子、同好、OC', href: 'Anima.html', bg: 'linear-gradient(135deg,#8FD6B0,#F5B8C8)', d: 'M4 11.2 12 4.8l8 6.4V20H4zM12 17.4l-2.5-2.4a1.6 1.6 0 0 1 2.5-2 1.6 1.6 0 0 1 2.5 2z' }) +
+        '</div>';
+    }
+    function meHtml(u) {
+      var av = u.av ? ' style="background-image:url(\'' + u.av.replace(/'/g, '%27') + '\')"' : '';
+      return head('我', 'ME // PROFILE') +
+        '<a class="gc wos-mecard" href="Me.dc.html"><span class="av"' + av + '>' + (u.av ? '' : esc(u.ini)) + '</span><span style="flex:1;min-width:0"><b>' + esc(u.name) + '</b><small>WARMTH ID：' + esc(u.id) + '</small><small>' + (u.about ? esc(u.about) : '點這裡編輯個人資料') + '</small></span>' + CH + '</a>' +
+        '<div class="gc wos-rows">' + row({ n: '虹幣錢包', s: u.coins != null ? u.coins.toLocaleString('zh-TW') + ' 虹幣' : '紅包、轉帳與紀錄', href: 'Wallet.dc.html', bg: 'linear-gradient(135deg,#7ED957,#2FBF71)', d: 'M4 7h16v12H4zM4 7l2-3h12l2 3M16 13h.01' }) + '</div>' +
+        '<div class="gc wos-rows">' +
+          row({ n: '朋友圈', s: '我的動態', href: 'Moments.dc.html', bg: 'conic-gradient(from 20deg,#FF8FA3,#FFC36B,#7ED957,#4FC3F7,#B49CFF,#FF8FA3)', d: AP }) +
+          row({ n: '相簿', href: 'Photos.dc.html', bg: 'linear-gradient(135deg,#6FB4FF,#9D8CFF)', d: 'M4.5 5.5h15v13h-15zM8.5 10a1.5 1.5 0 1 0 0-.01M19.5 15l-4.5-4.5-7.5 8' }) +
+          row({ n: '表情', s: '收藏、上傳與管理', act: 'stickers', bg: 'linear-gradient(135deg,#FFD36B,#FFB13F)', d: 'M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM9 10h.01M15 10h.01M8.5 14a4 4 0 0 0 7 0' }) +
+          row({ n: '信箱', s: '慢信', href: 'Letters.dc.html', bg: 'linear-gradient(135deg,#9FC7FF,#5B7CFA)', d: 'M3 5.5h18v13H3zM3 6l9 7 9-7' }) +
+        '</div>' +
+        '<div class="gc wos-rows">' +
+          row({ n: '聊天室外觀', s: '氣泡、背景、字級', act: 'look', bg: 'linear-gradient(135deg,#B49CFF,#FF9FCF)', d: 'M4 12a8 7 0 1 1 3.5 5.8L4 19l1-3.6A6.8 6.8 0 0 1 4 12z' }) +
+          row({ n: '介面工作室', s: '主題、字體、鍵盤、組件、Icon', href: 'Studio.dc.html', bg: 'linear-gradient(135deg,#8FB8FF,#B49CFF)', d: 'M12 3.5a8.5 8.5 0 0 0 0 17c1.4 0 2-1 1.5-2-.6-1.2.2-2.5 1.6-2.5H17a3.5 3.5 0 0 0 3.5-3.5c0-5-3.8-9-8.5-9z' }) +
+          row({ n: '設定', href: 'Settings.dc.html', bg: 'linear-gradient(135deg,#9FB0D6,#5B6C99)', d: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7.6 7.6 0 0 1-2 1.2L14.8 21h-4l-.3-2a7.6 7.6 0 0 1-2-1.2l-1.9.7-2-3.4 1.6-1.2a7.4 7.4 0 0 1 0-2.4L4.6 10.3l2-3.4 1.9.7a7.6 7.6 0 0 1 2-1.2l.3-2h4l.3 2a7.6 7.6 0 0 1 2 1.2l1.9-.7 2 3.4-1.6 1.2a7.4 7.4 0 0 1 0 2.4z' }) +
+        '</div>';
+    }
+    function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function pane(k) {
+      var el = document.createElement('div');
+      el.className = 'wos-pane';
+      el.setAttribute('data-pane', k);
+      el.setAttribute('role', 'region');
+      el.setAttribute('aria-label', k === 'me' ? '我' : '發現');
+      try { var cs = getComputedStyle(root); el.style.background = cs.backgroundImage !== 'none' ? cs.backgroundImage : cs.backgroundColor; } catch (e) {}
+      el.innerHTML = '<div class="ns" style="position:absolute;inset:0;overflow-y:auto;padding:14px 18px 120px;box-sizing:border-box"></div>';
+      layer.insertBefore(el, nav);
+      return el;
+    }
+    var panes = { discover: pane('discover'), me: pane('me') };
+    panes.discover.firstChild.innerHTML = discoverHtml();
+    function user() {
+      var u = { name: '我', id: '—', ini: '我', av: (inst.imgs && inst.imgs.meav) || '', about: '', coins: null };
+      try { var se = JSON.parse(localStorage.getItem('yowen_session') || 'null'); if (se) { u.name = se.nick || u.name; u.id = se.id || se.login || u.id; } } catch (e) {}
+      try { var c = localStorage.getItem('warmth.coins'); if (c != null) u.coins = Math.max(0, Math.round(+c || 0)); } catch (e) {}
+      u.ini = Array.from(u.name)[0] || '我';
+      return u;
+    }
+    function paintMe() {
+      var u = user();
+      panes.me.firstChild.innerHTML = meHtml(u);
+      if (W.live) W.api('/api/bootstrap').then(function (d) {
+        var x = d && d.user; if (!x) return;
+        var nm = x.nickname || x.name;
+        if (nm) u.name = nm, u.ini = Array.from(nm)[0];
+        if (x.about) u.about = x.about;
+        if (!u.av && typeof x.avatar === 'string' && /^(https?:|data:image|\/)/.test(x.avatar)) u.av = x.avatar;
+        panes.me.firstChild.innerHTML = meHtml(u);
+      }, function () {});
+    }
+    var cur = 'inbox';
+    function setTab(k) {
+      cur = k;
+      Array.prototype.forEach.call(nav.querySelectorAll('[data-wos-tab]'), function (b) {
+        var on = b.getAttribute('data-wos-tab') === k;
+        b.classList.toggle('on', on);
+        if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      });
+      if (k === 'me') paintMe();
+      Object.keys(panes).forEach(function (p) { panes[p].classList.toggle('on', p === k); });
+      layer.classList.toggle('wos-paneon', k !== 'inbox');
+    }
+    nav.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-wos-tab]');
+      if (!b) return;
+      e.preventDefault();
+      setTab(b.getAttribute('data-wos-tab'));
+    });
+    layer.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('.wos-pane [data-act]');
+      if (!b) return;
+      var a = b.getAttribute('data-act');
+      if (a === 'music') { var h = W.host; if (h && h.music) { if (h.music.configured) h.music.open(); else h.music.setup(); } else W.toast('從 WARMTH OS 打開才能使用播放器'); }
+      else if (a === 'stickers') inst.setState({ sheet: '', stkMgr: true });
+      else if (a === 'look') inst.setState({ sheet: '', lkOn: true, lkScope: 'all' });
+    });
+    setTab('inbox');
   });
 
   // ============================================================

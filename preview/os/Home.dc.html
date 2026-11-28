@@ -1369,14 +1369,11 @@ class Component extends DCLogic {
     cycle: { n: '月汐', href: 'Cycle.dc.html', g: 'gCycle', glow: 'rgba(255,150,190,.3)', d: 'M15.5 3.5A8.5 8.5 0 1 0 20.5 15a7 7 0 0 1-5-11.5zM3.5 20q2.4-1.8 4.8 0t4.8 0 4.8 0' },
     sms: { n: '短信', href: 'Messages.dc.html', g: 'gPhone', glow: 'rgba(80,230,170,.26)', d: 'M4 6.5h16v10H9.5L5.5 20v-3.5H4zM8 10.5h8M8 13.5h5' },
     diary: { n: '手帳', href: 'Diary.dc.html', g: 'gCycle', glow: 'rgba(255,170,210,.3)', d: 'M6 3.5h11.5A1.5 1.5 0 0 1 19 5v14.5a1 1 0 0 1-1 1H6a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 6 3.5zM8 3.5v17M13.5 3.5v6.5l1.75-1.3L17 10V3.5' },
-    cs: { n: '組件', href: 'Components.dc.html', g: 'gMe', glow: 'rgba(196,181,253,.32)', d: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13.5v6M13.5 16.5h6' },
-    kb: { n: '鍵盤', href: 'Keyboard.dc.html', g: 'gMe', glow: 'rgba(140,200,255,.26)', d: 'M3.5 7h17v10.5h-17zM7 10.4h.01M10.3 10.4h.01M13.7 10.4h.01M17 10.4h.01M7 14h10' },
     neon: { n: '新霓市', href: 'NeonCity.dc.html', g: 'gNeon', glow: 'rgba(120,230,255,.3)', d: 'M3 20h18M5 20V10h4v10M9 20V5h5v15M14 20v-8h5v8M11 8h1M11 11h1M16.5 15h.01' },
-    istudio: { n: 'Icon 工坊', href: 'IconStudio.html', g: 'gForum', glow: 'rgba(255,160,220,.3)', d: 'M5.5 5.5h8a5 5 0 0 1 5 5v8h-8a5 5 0 0 1-5-5zM17.5 2.8l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z' },
     anima: { n: '次元小窩', href: 'Anima.html', g: 'gForum', glow: 'rgba(180,235,200,.3)', d: 'M4 11.2 12 4.8l8 6.4V20H4zM12 17.4l-2.5-2.4a1.6 1.6 0 0 1 2.5-2 1.6 1.6 0 0 1 2.5 2z' },
     settings: { n: '設定', href: 'Settings.dc.html', g: 'gMe', glow: 'rgba(140,220,220,.24)', d: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7.6 7.6 0 0 1-2 1.2L14.8 21h-4l-.3-2a7.6 7.6 0 0 1-2-1.2l-1.9.7-2-3.4 1.6-1.2a7.4 7.4 0 0 1 0-2.4L4.6 10.3l2-3.4 1.9.7a7.6 7.6 0 0 1 2-1.2l.3-2h4l.3 2a7.6 7.6 0 0 1 2 1.2l1.9-.7 2 3.4-1.6 1.2a7.4 7.4 0 0 1 0 2.4z' }
   };
-  DEF = { pages: [['forum', 'closet', 'mood', 'me'], ['photos', 'music', 'cycle', 'neon', 'camera', 'map', 'notes', 'wallet', 'clock', 'settings', 'sms', 'diary', 'kb', 'cs', 'istudio', 'anima']], dock: ['chat', 'moments', 'phone', 'mail'] };
+  DEF = { pages: [['forum', 'closet', 'mood', 'me'], ['photos', 'music', 'cycle', 'neon', 'camera', 'map', 'notes', 'wallet', 'clock', 'settings', 'sms', 'diary', 'anima']], dock: ['chat', 'moments', 'phone', 'mail'] };
   WPS = [
     { n: '夜藍', bg: 'linear-gradient(180deg, #0A1330 0%, #070D1F 55%, #050916 100%)', o1: 'rgba(92,140,255,.55)', o2: 'rgba(140,110,255,.42)', o3: 'rgba(255,130,200,.22)' },
     { n: '極光', bg: 'linear-gradient(180deg, #081B2A 0%, #06121D 55%, #040A11 100%)', o1: 'rgba(60,220,190,.42)', o2: 'rgba(90,140,255,.42)', o3: 'rgba(170,120,255,.3)' },
@@ -1605,7 +1602,7 @@ class Component extends DCLogic {
     if (lib) return Object.assign(d, { id: o.id, bg: 'url("' + lib[1] + '") center / cover no-repeat', src: 'lib', light: !lib[3], blur: this.cl(+o.blur || 0, 0, 20), dim: this.cl(+o.dim || 0, 0, 70), orb: o.orb === true });
     if (typeof o.bg !== 'string' || !o.bg || o.bg.length > 1200000) return d;
     const own = o.id === 'upload';
-    return Object.assign(d, { id: own ? 'upload' : 'photo', bg: o.bg, src: own ? 'upload' : 'photos', blur: this.cl(+o.blur || 0, 0, 20), dim: this.cl(+o.dim || 0, 0, 70), orb: o.orb === true });
+    return Object.assign(d, { id: own ? 'upload' : 'photo', bg: o.bg, src: own ? 'upload' : 'photos', light: o.light === true, blur: this.cl(+o.blur || 0, 0, 20), dim: this.cl(+o.dim || 0, 0, 70), orb: o.orb === true });
   }
   cl(v, a, b) { return Math.max(a, Math.min(b, isNaN(v) ? a : v)); }
   wallSet(w) {
