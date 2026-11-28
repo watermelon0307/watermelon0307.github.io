@@ -1,0 +1,22 @@
+{
+	admin off
+	auto_https off
+}
+
+:{$PORT} {
+	encode gzip
+
+	# 點歌 MCP：網址本身就是鑰匙 → https://你的網址/mcp-<MUSIC_SECRET>/mcp
+	handle_path /mcp-{$MUSIC_SECRET}/* {
+		reverse_proxy 127.0.0.1:18012
+	}
+
+	# 播放器與 API：由播放器自己的 token 鑑權（?token= 或 X-Auth-Token）。
+	# 外面送進來的 X-Music-Gateway 一律丟掉，只有容器內的 MCP 能用免 token 的內部通道。
+	handle {
+		request_header -X-Music-Gateway
+		reverse_proxy 127.0.0.1:9090 {
+			header_up -X-Music-Gateway
+		}
+	}
+}

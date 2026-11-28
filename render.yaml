@@ -1,0 +1,28 @@
+# Render 一鍵部署（Blueprint）：只部署 music-server/ 這個資料夾，網站本身仍由 GitHub Pages 提供。
+# 一鍵部署：https://render.com/deploy?repo=https://github.com/watermelon0307/watermelon0307.github.io
+services:
+  - type: web
+    name: warmth-music
+    runtime: docker
+    rootDir: music-server
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      # 網易雲登入憑證（瀏覽器 music.163.com 的 Cookie「MUSIC_U」），在 Render 後台填，不會進 git
+      - key: MUSIC_U
+        sync: false
+      # 播放器的鑰匙，也是 MCP 網址的一部分：16 字以上，只用英文字母、數字、- 或 _
+      - key: MUSIC_SECRET
+        sync: false
+      # 允許哪些網站把播放器嵌進去（逗號分隔）
+      - key: MUSIC_EMBED_ORIGINS
+        value: https://watermelon0307.github.io
+      # 批注、收歌的署名（寫你家 AI 的名字）
+      - key: MCP_SIGN_AS
+        value: ai
+      - key: MUSIC_TZ_OFFSET
+        value: "8"
