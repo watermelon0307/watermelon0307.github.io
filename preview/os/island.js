@@ -771,6 +771,13 @@
   }
 
   // ---------- 設定面板 ----------
+  // 介面效果（各畫面自己讀 localStorage 的 warmth.fx；改了會收到 storage 事件）
+  const FX_TOGGLES = [
+    ["wxui", "聊天：微信風格", "消息、通訊錄、發現、我換成單色玻璃（參考 LiquidUI），跟著聊天室主題切換深淺"],
+    ["moments", "朋友圈動效", "滑動時漸進模糊與多層景深、上下緣慢慢糊掉、按住卡片會立體傾斜、點擊光效"],
+    ["musicfx", "音樂動效", "Cover Flow 封面牆、專輯取色背景、迷你播放器顯示當下歌詞、液態玻璃分頁、點擊光效"],
+  ];
+  const fxOn = (k) => readObj(FX_KEY)[k] !== false;
   let panel = null;
   function settings() {
     if (!document.body) return;
@@ -794,7 +801,7 @@
         if (c && c.name === "wos-home") { const O = OS(); if (O && O.setHome) { closeSettings(); setTimeout(() => O.setHome(c.value), 320); } return; }
         if (!c || !c.matches || !c.matches("input[data-k]")) return;
         const k = c.getAttribute("data-k");
-        if (k === "island") { const o = readObj(FX_KEY); o.island = c.checked; writeObj(FX_KEY, o); }
+        if (FX_TOGGLES.some((t) => t[0] === k) || k === "island") { const o = readObj(FX_KEY); o[k] = c.checked; writeObj(FX_KEY, o); }
         else { const o = readObj(SRC_KEY); o[k] = c.checked; writeObj(SRC_KEY, o); }
         paintSettings();
         const again = panel.querySelector(`input[data-k="${k}"]`);
@@ -823,6 +830,7 @@
     panel.innerHTML = `<div class="fxp-card"><div class="fxp-head"><h2 id="wos-fxp-t">動效、靈動島與主畫面</h2><button type="button" data-x="close">完成</button></div><div class="fxp-body">` +
       `<h3>靈動島</h3><div class="fxp-group"><label class="fxp-row"><span><b>顯示靈動島</b><small>在頂端顯示來電、正在播放、計時器與提醒</small></span><input class="fxp-sw" type="checkbox" role="switch" data-k="island"${on ? " checked" : ""} aria-label="顯示靈動島"></label></div>` +
       `<h3>要顯示的內容</h3><div class="fxp-group">${rows}</div>` +
+      `<h3>介面效果</h3><div class="fxp-group">` + FX_TOGGLES.map(([k, t, d]) => `<label class="fxp-row"><span><b>${t}</b><small>${d}</small></span><input class="fxp-sw" type="checkbox" role="switch" data-k="${k}"${fxOn(k) ? " checked" : ""} aria-label="${t}"></label>`).join("") + `</div>` +
       homeRows() +
       `<p class="fxp-note"><b>點一下</b>打開對應的 App；有好幾個活動時，<b>點旁邊的小圓</b>切換；<b>長按</b>展開細節與控制；<b>往上滑</b>收合。最多同時顯示 3 個活動。</p>` +
       `<p class="fxp-note">AirDrop、地圖導航、外送進度、航班與比分需要手機系統或原生 App 提供資料，網頁版拿不到，所以不會出現。</p>` +

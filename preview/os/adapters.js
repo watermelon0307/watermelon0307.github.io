@@ -913,6 +913,8 @@
     // 靈動島用：正在看哪段聊天（不重複跳提示）、點提示直接打開那段聊天
     inst.__viewingConv = function () { var c = inst.state.view === 'chat' && convOf[inst.state.who]; return c ? c.id : null; };
     inst.__openConv = function (id) { var k = keyOfConv[id]; if (!k) return false; inst.openChat(k); return true; };
+    // 微信風格（wx.js）用：真的對話、角色與對應表
+    inst.__live = { convOf: convOf, charOf: charOf, keyOfConv: keyOfConv, reload: function () { return load(); } };
     function openPending() {
       var id = null;
       try { id = sessionStorage.getItem('wos.openConv'); sessionStorage.removeItem('wos.openConv'); } catch (e) { id = null; }
@@ -920,6 +922,159 @@
     }
 
     load().then(openPending).catch(function (e) { console.warn('[WOS] chat live data', e); W.toast('聊天資料載入失敗：' + (e && e.message ? e.message : '')); });
+  });
+
+  // ============================================================
+  // 聊天：微信風格（參考 LiquidUI 的單色玻璃）。設定 → 動效、靈動島與主畫面 可以關
+  // ============================================================
+  W.adapt('Main', function () {
+    if (!LIVE) return;
+    var on = true;
+    try { on = (JSON.parse(localStorage.getItem('warmth.fx') || '{}') || {}).wxui !== false; } catch (e) { on = true; }
+    window.addEventListener('storage', function (e) {
+      if (e.key !== 'warmth.fx') return;
+      var now = true;
+      try { now = (JSON.parse(e.newValue || '{}') || {}).wxui !== false; } catch (er) { now = true; }
+      if (now !== on) location.reload();
+    });
+    if (!on || document.getElementById('wx-css')) return;
+    var l = document.createElement('link'); l.id = 'wx-css'; l.rel = 'stylesheet'; l.href = 'wx.css'; document.head.appendChild(l);
+    var sc = document.createElement('script'); sc.src = 'wx.js'; document.head.appendChild(sc);
+  });
+
+  // ============================================================
+  // 動效庫（fx.js／fx.css）：需要的畫面才載入；總開關在 設定 → 動效、靈動島與主畫面
+  // ============================================================
+  var fxReady = null;
+  function loadFx() {
+    if (window.FX) return Promise.resolve(window.FX);
+    if (fxReady) return fxReady;
+    fxReady = new Promise(function (res) {
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'fx.css'; document.head.appendChild(l);
+      var sc = document.createElement('script'); sc.src = 'fx.js';
+      sc.onload = function () { res(window.FX || null); }; sc.onerror = function () { res(null); };
+      document.head.appendChild(sc);
+    });
+    return fxReady;
+  }
+  function fxFlag(k) { try { return (JSON.parse(localStorage.getItem('warmth.fx') || '{}') || {})[k] !== false; } catch (e) { return true; } }
+  function reloadOnFlag(k) {
+    var was = fxFlag(k);
+    window.addEventListener('storage', function (e) { if (e.key === 'warmth.fx' && fxFlag(k) !== was) location.reload(); });
+  }
+
+  // 朋友圈：滑動時漸進模糊＋多層景深、上下緣漸進模糊、按住卡片立體傾斜、點擊光效
+  W.adapt('Moments', function () {
+    reloadOnFlag('moments');
+    if (!fxFlag('moments')) return;
+    loadFx().then(function (FX) {
+      var feed = document.getElementById('mfeed');
+      if (!FX || !feed) return;
+      var host = feed.parentElement;
+      host.style.setProperty('--fx-edge-tint', 'color-mix(in srgb, var(--base, #0B1030) 45%, transparent)');
+      FX.depth(feed, 'article, .gbox', { blur: 5, focus: 0.4 });
+      FX.edge(feed, { host: host, size: 64 });
+      // 模糊帶要壓在底部 Dock（z-index 30）下面，Dock 本身才不會被糊掉
+      Array.prototype.forEach.call(host.querySelectorAll(':scope > .fx-edge'), function (e) { e.style.zIndex = '29'; });
+      FX.tilt(feed, 'article', { max: 5 });
+      FX.light(W.root() || document.body);
+      // 換好友分組時：舊內容糊掉、新內容由遠而近一層層清晰（漸進虛化＋多層卡片透視）
+      var gbar = document.getElementById('mgbar');
+      if (gbar) gbar.addEventListener('click', function (e) {
+        if (!e.target.closest('.chip') || !FX.on('depth') || !feed.animate) return;
+        requestAnimationFrame(function () { requestAnimationFrame(function () {
+          var top = feed.getBoundingClientRect().top, n = 0;
+          Array.prototype.forEach.call(feed.querySelectorAll('article, .gbox, .fold'), function (a) {
+            var r = a.getBoundingClientRect();
+            if (r.bottom < top || r.top > top + feed.clientHeight || n > 6) return;
+            a.animate([
+              { filter: 'blur(10px)', transform: 'translateY(' + (16 + n * 6) + 'px) scale(' + (0.95 - n * 0.01).toFixed(3) + ')', opacity: 0.3 },
+              { filter: 'blur(0px)', transform: 'none', opacity: 1 }
+            ], { duration: 520, delay: n * 60, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+            n++;
+          });
+        }); });
+      }, true);
+    });
+  });
+
+  // 音樂：Cover Flow 封面牆、專輯取色背景、迷你播放器顯示當下歌詞、液態玻璃分頁、點擊光效
+  W.adapt('Music', function (inst) {
+    reloadOnFlag('musicfx');
+    if (!fxFlag('musicfx') || !inst || typeof inst.song !== 'function') return;
+    var root = document.getElementById('mroot'), main = document.getElementById('mmain');
+    if (!root || !main) return;
+    // 迷你播放器的第二行：播放中改成正在唱的那一句（一起聽時維持同步狀態）
+    var origVals = inst.renderVals;
+    inst.renderVals = function () {
+      var v = origVals.apply(this, arguments);
+      try {
+        var s = inst.state, so = inst.song(s.cur);
+        if (fxFlag('lyric') && v.mini && so && s.playing && !s.together && so.lr) {
+          var i = inst.lyIdx(), line = i >= 0 ? String(so.lr[i][1] || '') : '';
+          if (line && line !== '♪') v.mini = Object.assign({}, v.mini, { sub: '♪ ' + line, subC: '#DCE4FF' });
+        }
+      } catch (e) {}
+      return v;
+    };
+    loadFx().then(function (FX) {
+      if (!FX) return;
+      // 專輯取色背景
+      var tb = document.createElement('div');
+      tb.className = 'fx-tintbg'; tb.setAttribute('aria-hidden', 'true');
+      root.insertBefore(tb, root.firstChild);
+      var lastCur = null;
+      function tintNow() {
+        var so = inst.song(inst.state.cur) || (inst.SONGS && inst.SONGS[0]);
+        if (!so || !so.c || so.id === lastCur) return;
+        lastCur = so.id;
+        if (fxFlag('tint')) FX.tint(tb, so.c[0], so.c[1]);
+      }
+      tintNow();
+      setInterval(tintNow, 600);
+      // Cover Flow：搜尋框下面，搜尋時先收起來
+      var songs = (inst.SONGS || []).filter(function (x) { return !x.nc; });
+      if (fxFlag('coverflow') && songs.length > 2) {
+        var anchor = main.children[1] || null;
+        var box = document.createElement('section');
+        box.setAttribute('aria-label', '封面牆');
+        box.innerHTML = '<div style="display:flex;align-items:baseline;gap:8px;margin:20px 2px 4px"><b style="font-size:15px">封面牆</b><span style="font-size:12px;color:#7889B0">左右滑，點中間那張就播放</span></div><div class="cfhost"></div>';
+        main.insertBefore(box, anchor ? anchor.nextSibling : null);
+        var idx0 = Math.max(0, songs.findIndex(function (x) { return x.id === inst.state.cur; }));
+        var cf = FX.coverflow(box.querySelector('.cfhost'), songs.map(function (x) {
+          return { title: x.t, sub: x.a.join(' / ') + ' · ' + x.al, style: 'background:' + inst.cover(x), html: '<span style="position:absolute;left:10px;bottom:9px;right:10px;font-size:11px;font-weight:800;letter-spacing:.06em;color:rgba(255,255,255,.88);text-shadow:0 1px 4px rgba(0,0,0,.5)">' + FX.esc(x.al) + '</span>' };
+        }), { index: idx0, size: 150, label: '專輯封面牆', onOpen: function (i, rect) {
+          var x = songs[i], r = root.getBoundingClientRect(), k = r.width / 390;
+          inst.play(x.id, songs.map(function (y) { return y.id; }));
+          inst.setState({ open: true });
+          FX.fly(rect, { left: r.left + 70 * k, top: r.top + 150 * k, width: 250 * k, height: 250 * k }, 'background:' + inst.cover(x), { radius: '16px' });
+        } });
+        setInterval(function () {
+          var q = String(inst.state.q || '').trim();
+          box.style.display = q ? 'none' : '';
+          var ci = songs.findIndex(function (x) { return x.id === inst.state.cur; });
+          if (ci >= 0 && ci !== box.__ci) { box.__ci = ci; if (cf.index !== ci) cf.go(ci); }
+        }, 700);
+      }
+      FX.light(root, null, {});
+      FX.edge(main, { host: root, size: 56 });
+      // 迷你播放器是 z-index 20：模糊帶放在它下面
+      Array.prototype.forEach.call(root.querySelectorAll(':scope > .fx-edge'), function (e) { e.style.zIndex = '15'; });
+      // 一起聽房間的四格分頁：液態玻璃泡，可以拖著換頁
+      function initLiquid(bar) {
+        var thumb = bar.querySelector(':scope > span[aria-hidden]');
+        if (thumb) thumb.style.visibility = 'hidden';
+        // 只有「音樂／互動」兩格是分頁；「點歌」「收起」是動作，泡泡不會停在那裡
+        var TABS = ':scope > button[aria-pressed]';
+        var L = FX.liquid(bar, { tabs: TABS, pad: 0 });
+        var sync = function (instant) { var bs = bar.querySelectorAll(TABS), i = 0; for (var j = 0; j < bs.length; j++) if (bs[j].getAttribute('aria-pressed') === 'true') i = j; L.set(i, instant); };
+        sync(true);
+        new MutationObserver(function () { sync(false); }).observe(bar, { subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
+      }
+      var scan = function () { var bar = root.querySelector('div.gls[style*="var(--rbar)"]'); if (bar && !bar.__fxl && fxFlag('liquid')) { bar.__fxl = 1; initLiquid(bar); } };
+      new MutationObserver(scan).observe(root, { childList: true, subtree: true });
+      scan();
+    });
   });
 
   // ============================================================

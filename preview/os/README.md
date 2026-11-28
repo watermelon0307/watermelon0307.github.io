@@ -32,6 +32,12 @@
   儲存鍵改成 `abyss.*`、跳過它的示範登入與「連結 AI」步驟、Dock 的設定改開 WARMTH 設定、光暈與光粒亮度壓低）。
   `abyss-bridge.js` 把它接上 WARMTH：暱稱、真的預設模型與角色、圖示／Dock 打開真的畫面（電話＝主畫面的電話）、被蓋住時暫停繪製與聲音。
   可以在 設定 → 動效、靈動島與主畫面 設成主畫面（localStorage `warmth.os.home` = `abyss`）；第一次播完整開場，之後只播短版。
+- `wx.js`／`wx.css`：聊天的微信風格（單色玻璃，參考 LiquidUI）。另外疊一層消息／通訊錄／發現／我與自己的底欄，原本 React 的底欄只是藏起來；
+  資料全是真的（對話、角色、未讀、網易雲播放狀態），跟著聊天室主題切深淺。開關：`warmth.fx` 的 `wxui`，切換時聊天會自己重新載入。
+- `fx.js`／`fx.css`：動效庫（漸進模糊景深、邊緣模糊帶、卡片傾斜、點擊光效、液態玻璃分頁、Cover Flow、取色背景、共享元素飛行），由 `adapters.js` 按需載入：
+  - 朋友圈（`moments`）：滑動時卡片依遠近模糊與縮放、上下緣漸進模糊（壓在 Dock 下面）、按住卡片傾斜、換好友分組時新內容由糊到清晰一層層浮上來
+  - 音樂（`musicfx`）：搜尋框下的封面牆（點中間那張播放並飛進播放器）、專輯取色背景、迷你播放器第二行顯示正在唱的那句、一起聽房間的分頁泡泡可以拖
+  - 細項旗標 `depth`／`edge`／`tilt`／`light`／`liquid`／`coverflow`／`tint`／`lyric` 預設都開；系統「減少動態」或 `warmth.lowpower` 時，會動的效果自動停
 - `icons.js`＋`IconStudio.html`：Icon 工坊（17 種畫法＋導入圖片）。設定存 `localStorage` 的 `warmth.icons`，圖片存 IndexedDB（`warmth-os`／`icons`）。
 - `Anima.html`＋`anima.js`／`anima.css`／`anima-cards.js`：ANIMA 次元小窩（個人小窩主頁、自介卡工坊 8 種模板＋「跟隨主題」可存成 PNG、谷子展示櫃、同好手帳、OC 圖鑑、JSON 備份）。
   資料存 IndexedDB `anima`（`kv`／`img`），只在這台裝置；同好的私人筆記不會出現在任何分享圖片；從 WARMTH 匯入的角色標成 NPC。
