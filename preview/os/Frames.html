@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>頭像框工坊</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Frames"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=DotGothic16&family=Huninn&family=Iansui&family=LXGW+WenKai+TC:wght@700&family=Noto+Serif+TC:wght@700&display=swap">
+<link rel="stylesheet" href="frames.css">
+</head>
+<body>
+<div id="fsroot" data-wos-root>
+  <header class="fbar">
+    <button type="button" class="ib" data-act="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button type="button" class="ttl" data-act="rename" aria-label="改作品名稱"><b id="ttl">頭像框工坊</b><small id="sub">正在讀取</small></button>
+    <button type="button" class="ib" data-act="undo" aria-label="復原" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+    <button type="button" class="ib" data-act="redo" aria-label="重做" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+    <button type="button" class="ib" data-act="save" aria-label="儲存"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg></button>
+    <button type="button" class="ib hi" data-act="export" aria-label="匯出與裝備"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 14v6h14v-6"/></svg></button>
+  </header>
+  <section class="stage" id="stage" aria-label="頭像框預覽">
+    <div class="tray" id="tray"><div class="mount" id="mount"></div><svg class="ovl" id="ovl" viewBox="-256 -256 512 512" aria-hidden="true"></svg></div>
+    <div class="tools" role="toolbar" aria-label="預覽工具">
+      <button type="button" class="tb" data-act="play" aria-pressed="true" aria-label="暫停動畫"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+      <button type="button" class="tb" data-act="pick" aria-pressed="false" aria-label="吸管取色"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4.5l5 5M17 7l-9.5 9.5L5 19l2.5-2.5M12 9l3 3"/></svg></button>
+      <button type="button" class="tb" data-act="avatar" aria-label="預覽頭像"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button>
+      <button type="button" class="tb" data-act="bg" aria-label="換背景"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 13h7v7h-7z"/><path d="M13 4h7v7h-7zM4 13h7v7H4z" opacity=".35"/></svg></button>
+      <span class="hint" id="hint" role="status" aria-live="polite"></span>
+    </div>
+  </section>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="編輯分類"></nav>
+  <main class="panel" id="panel" role="tabpanel" tabindex="-1"></main>
+  <section id="sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sh-t"></section>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</div>
+<script src="frame-core.js"></script>
+<script src="frame-art.js"></script>
+<script src="frame-lib.js"></script>
+<script src="frame-export.js"></script>
+<script src="frames.js"></script>
+</body>
+</html>

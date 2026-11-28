@@ -312,6 +312,7 @@
     box.style.cssText = 'border-radius:24px;overflow:hidden';
     box.innerHTML =
       row('studio', '鍵盤・組件・Icon', '都在上面的介面工作室：快速美化最後幾個分頁', ['#FFB3D9', '#B49CFF'], 'M3.5 7h17v10.5h-17zM7 10.4h.01M10.3 10.4h.01M13.7 10.4h.01M17 10.4h.01M7 14h10') + '<div class="dv"></div>' +
+      row('frames', '頭像框工坊', '500 款頭像框、材質與動態特效，做好可以戴在聊天和朋友圈', ['#F6E2B8', '#C99A5B'], 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 1.5v2M4.6 4.6l1.4 1.4M19.4 4.6L18 6') + '<div class="dv"></div>' +
       row('music', '網易雲播放器', host && host.music && host.music.configured ? '已連接 · 一起聽' : '雲端一鍵部署、和 TA 一起聽', ['#FF9AA8', '#E5474F'], 'M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z') + '<div class="dv"></div>' +
       row('fx', '動效、靈動島與主畫面', '靈動島要顯示什麼、主畫面換成深藍或蒸汽夢境（只影響這台裝置）', ['#8FE3FF', '#4F7BFF'], 'M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z');
     sc.insertBefore(head, before);
@@ -321,6 +322,7 @@
       if (!b || !sc.contains(b)) return;
       var id = b.getAttribute('data-wos');
       if (id === 'studio') { try { sessionStorage.setItem('wos.studio.reveal', '1'); } catch (er) {} W.go('Studio', b); return; }
+      if (id === 'frames') { W.go('Frames.html', b); return; }
       if (id === 'music') { if (host && host.music) host.music.setup(); else W.toast('請從 /preview/ 打開完整 App'); return; }
       if (id === 'fx') { var isl = null; try { isl = window.top.WarmthIsland; } catch (er) { isl = null; } if (isl) isl.settings(); else W.toast('請從 /preview/ 打開完整 App'); return; }
       if (!W.live) return;
@@ -945,6 +947,17 @@
   // ============================================================
   // 動效庫（fx.js／fx.css）：需要的畫面才載入；總開關在 設定 → 動效、靈動島與主畫面
   // ============================================================
+  // 頭像框：有人戴了頭像框才載入畫框程式（frame-core、frame-art、frame-wear）
+  var framesReady = null;
+  W.loadFrames = function (force) {
+    var has = false; try { var o = JSON.parse(localStorage.getItem('warmth.frames.equip') || '{}') || {}; has = !!(o.me || (o.chars && Object.keys(o.chars).length)); } catch (e) { has = false; }
+    if (!has && !window.FrameWear) return Promise.resolve(false);
+    if (framesReady) return framesReady;
+    framesReady = ['frame-core.js', 'frame-art.js', 'frame-wear.js'].reduce(function (p, src) {
+      return p.then(function (ok) { if (!ok) return false; return new Promise(function (res) { var sc = document.createElement('script'); sc.src = src; sc.onload = function () { res(true); }; sc.onerror = function () { res(false); }; document.head.appendChild(sc); }); });
+    }, Promise.resolve(true)).then(function (ok) { return ok && !!window.FrameWear; });
+    return framesReady;
+  };
   function dreamVapor() { try { return (JSON.parse(localStorage.getItem('abyss.settings') || '{}') || {}).theme === 'vapor'; } catch (e) { return false; } }
   var fxReady = null;
   function loadFx() {
@@ -964,6 +977,31 @@
     window.addEventListener('storage', function (e) { if (e.key === 'warmth.fx' && fxFlag(k) !== was) location.reload(); });
   }
 
+  // 朋友圈的頭像戴上頭像框：按鈕的 aria-label 是「查看 名字」，用名字對回角色
+  function wearMoments(feed) {
+    if (!feed || feed.__fw) return; feed.__fw = 1;
+    W.loadFrames().then(function (ok) {
+      if (!ok) return;
+      var ids = {}, me = '';
+      try { me = ((JSON.parse(localStorage.getItem('yowen_session') || 'null') || {}).nick) || ''; } catch (e) { me = ''; }
+      function whoOf(n) { return n === '我' || (me && n === me) ? 'me' : ids[n] || null; }
+      function each(sel, fn) { Array.prototype.forEach.call(root.querySelectorAll(sel), fn); }
+      var root = feed.closest('[data-wos-root]') || document.body;
+      function scan() {
+        // 動態卡片上的頭像
+        each('button.av[aria-label^="查看 "]', function (b) { window.FrameWear.apply(b, whoOf(b.getAttribute('aria-label').slice(3)), {}); });
+        each('button.ch > span.av', function (a) { var c = a.parentNode.querySelector('.cn'); window.FrameWear.apply(a, c ? whoOf(c.textContent.trim()) : null, {}); });
+        // 封面上的大頭像（自己的、點進朋友的朋友圈時朋友的）會動
+        each('button.pav[aria-label="編輯頭像與名字"]', function (b) { window.FrameWear.apply(b, 'me', { live: true }); });
+        each('section.pc[aria-label$=" 的朋友圈"] > .pav', function (d) { window.FrameWear.apply(d, whoOf(d.parentNode.getAttribute('aria-label').slice(0, -5)), { live: true }); });
+      }
+      if (W.live) W.api('/api/characters').then(function (l) { (Array.isArray(l) ? l : []).forEach(function (c) { if (c && c.name) ids[c.name] = c.id; }); scan(); }).catch(scan); else scan();
+      var t = 0; new MutationObserver(function () { clearTimeout(t); t = setTimeout(scan, 120); }).observe(root, { childList: true, subtree: true });
+      window.addEventListener('storage', function (e) { if (e.key === 'warmth.frames.equip') scan(); });
+    });
+  }
+  W.adapt('Moments', function () { var f = document.getElementById('mfeed'); if (f) wearMoments(f); });
+
   // 朋友圈：滑動時漸進模糊＋多層景深、上下緣漸進模糊、按住卡片立體傾斜、點擊光效
   W.adapt('Moments', function () {
     reloadOnFlag('moments');
@@ -974,6 +1012,7 @@
       var host = feed.parentElement;
       host.style.setProperty('--fx-edge-tint', 'color-mix(in srgb, var(--base, #0B1030) 45%, transparent)');
       FX.depth(feed, 'article, .gbox', { blur: 5, focus: 0.4 });
+      wearMoments(feed);
       FX.edge(feed, { host: host, size: 64 });
       // 模糊帶要壓在底部 Dock（z-index 30）下面，Dock 本身才不會被糊掉
       Array.prototype.forEach.call(host.querySelectorAll(':scope > .fx-edge'), function (e) { e.style.zIndex = '29'; });

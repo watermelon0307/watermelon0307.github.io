@@ -23,7 +23,7 @@
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
-  const PLAIN = new Set(["IconStudio", "Anima", "AI", "Abyss"]);   // 不是 .dc.html 的畫面
+  const PLAIN = new Set(["IconStudio", "Anima", "AI", "Abyss", "Frames"]);   // 不是 .dc.html 的畫面
   // 主畫面：餘溫原色（Home）或夢境（Abyss：深藍夢境／蒸汽夢境，同一個檔案，主題存在 abyss.settings.theme）；在 設定 → 動效與靈動島 切換
   const HOME_KEY = "warmth.os.home", DREAM_KEY = "abyss.settings";
   const homeName = () => { try { return localStorage.getItem(HOME_KEY) === "abyss" ? "Abyss" : "Home"; } catch { return "Home"; } };
@@ -32,7 +32,7 @@
     Home: "主畫面", Main: "聊天", Messages: "短信", Moments: "朋友圈", Forum: "ANGEL TALK", Closet: "衣櫃", Mood: "心情日曆",
     Me: "我的", Photos: "相簿", Music: "音樂", Cycle: "月汐", NeonCity: "新霓市", Notes: "備忘錄", Wallet: "虹幣錢包",
     Clock: "時鐘", Settings: "設定", Diary: "手帳", Keyboard: "鍵盤", Components: "組件", Studio: "介面工作室",
-    StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 與語音",
+    StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 與語音", Frames: "頭像框工坊",
     get Abyss() { return dreamTheme() === "vapor" ? "蒸汽夢境" : "深藍夢境"; },
   };
   const IOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);

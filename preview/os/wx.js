@@ -32,8 +32,28 @@
     var PREV = 'M21 6.2v11.6a.8.8 0 0 1-1.24.66L12 13v4.8a.8.8 0 0 1-1.24.66l-8.3-5.8a.8.8 0 0 1 0-1.32l8.3-5.8A.8.8 0 0 1 12 6.2V11l7.76-5.46A.8.8 0 0 1 21 6.2z';
     function avatar(name, src, cls) {
       var s = okImg(src);
-      return '<span class="av ' + (cls || 'sm') + '">' + (s ? '<img alt="" src="' + esc(s) + '">' : esc(Array.from(name || '?').slice(-1)[0] || '?')) + '</span>';
+      return '<span class="av ' + (cls || 'sm') + '" data-fwn="' + esc(name || '') + '"' + (s ? ' data-fws="' + esc(s) + '"' : '') + '>' + (s ? '<img alt="" src="' + esc(s) + '">' : esc(Array.from(name || '?').slice(-1)[0] || '?')) + '</span>';
     }
+    // 頭像框：有裝備才載入畫框的程式；角色用名字對回 id
+    var wearIds = null;
+    function wear(el) {
+      if (!window.FrameWear || !el) return;
+      Array.prototype.forEach.call(el.querySelectorAll('.av[data-fwn]'), function (a) {
+        var n = a.getAttribute('data-fwn'), who = n && n === me.name ? 'me' : (wearIds && wearIds[n]) || null;
+        window.FrameWear.apply(a, who, { src: a.getAttribute('data-fws') || '', live: a.classList.contains('md') && !!a.closest('.wx-prof') });
+      });
+    }
+    function wearAll() { Object.keys(panes).forEach(function (k) { wear(panes[k].firstChild); }); wear(sheet); }
+    function initWear() {
+      if (!W.loadFrames) return;
+      W.loadFrames().then(function (ok) {
+        if (!ok) return;
+        if (wearIds || !W.live) { wearAll(); return; }
+        W.api('/api/characters').then(function (l) { wearIds = {}; (Array.isArray(l) ? l : []).forEach(function (c) { if (c && c.name) wearIds[c.name] = c.id; }); wearAll(); }).catch(function () { wearAll(); });
+      });
+    }
+    initWear();
+    window.addEventListener('storage', function (e) { if (e.key === 'warmth.frames.equip') initWear(); });
     function ago(ts) {
       if (!ts) return '';
       var d = Date.now() - ts;
@@ -211,7 +231,7 @@
           : '<button type="button" class="wx-stat" data-wx="st-edit">' + (me.status ? esc(me.status) : '＋ 狀態') + '</button>') +
         '<div class="wx-seg"><button type="button" data-wx="go" data-p="Wallet">錢包</button><button type="button" data-wx="go" data-p="Photos">相簿</button><button type="button" data-wx="go" data-p="Moments">朋友圈</button></div>' +
         '<div class="wx-more"><h3>MORE</h3><div class="list">' +
-          li('表情', 'Stickers', 'stickers', '') + li('聊天室外觀', 'Theme', 'look', '') + li('個人資料', 'Profile', 'go', 'Me') + li('介面工作室', 'Studio', 'go', 'Studio') + li('設定', 'Settings', 'go', 'Settings') +
+          li('表情', 'Stickers', 'stickers', '') + li('聊天室外觀', 'Theme', 'look', '') + li('個人資料', 'Profile', 'go', 'Me') + li('介面工作室', 'Studio', 'go', 'Studio') + li('頭像框工坊', 'Frames', 'go', 'Frames.html') + li('設定', 'Settings', 'go', 'Settings') +
         '</div></div></div>';
       return h;
     }
@@ -286,6 +306,7 @@
       el.scrollTop = top;
       if (fsel) { var again = el.querySelector(fsel); if (again) again.focus({ preventScroll: true }); }
       if (k === 'me' && statusEdit) { var inp = el.querySelector('#wx-st'); if (inp && document.activeElement !== inp) inp.focus(); }
+      wear(el);
     }
     function paint(force) { render(tab, force); badge(); }
     function badge() {
@@ -302,7 +323,7 @@
     nav.addEventListener('click', function (e) { var b = e.target.closest('[data-wx-tab]'); if (b) setTab(b.getAttribute('data-wx-tab')); });
 
     // 動作
-    function openSheet(on) { sheet.innerHTML = on ? sheetHtml() : sheet.innerHTML; sheet.classList.toggle('on', on); if (on) { var f = sheet.querySelector('button'); if (f) f.focus(); } }
+    function openSheet(on) { sheet.innerHTML = on ? sheetHtml() : sheet.innerHTML; sheet.classList.toggle('on', on); if (on) { wear(sheet); var f = sheet.querySelector('button'); if (f) f.focus(); } }
     sheet.addEventListener('click', function (e) { if (e.target === sheet) openSheet(false); });
     layer.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('[data-wx]');
