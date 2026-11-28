@@ -313,6 +313,7 @@
     box.innerHTML =
       row('studio', '鍵盤・組件・Icon', '都在上面的介面工作室：快速美化最後幾個分頁', ['#FFB3D9', '#B49CFF'], 'M3.5 7h17v10.5h-17zM7 10.4h.01M10.3 10.4h.01M13.7 10.4h.01M17 10.4h.01M7 14h10') + '<div class="dv"></div>' +
       row('frames', '頭像框工坊', '530 多款頭像框、貼紙、材質與動態特效，做好可以戴在聊天和朋友圈', ['#F6E2B8', '#C99A5B'], 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 1.5v2M4.6 4.6l1.4 1.4M19.4 4.6L18 6') + '<div class="dv"></div>' +
+      row('pet', '桌寵小屋', '孵出棉花兔、夜影貓、水晶龍，用陪伴值養大、分支進化，牠們會跟著你在做的事換動作', ['#FFD1E5', '#B49CFF'], 'M12 3.5c-3.6 0-6.5 5-6.5 9.2A6.5 6.5 0 0 0 12 19.5a6.5 6.5 0 0 0 6.5-6.8c0-4.2-2.9-9.2-6.5-9.2zM9.5 12.5h.01M14.5 12.5h.01M10.5 15.2c.8.6 2.2.6 3 0') + '<div class="dv"></div>' +
       row('music', '網易雲播放器', host && host.music && host.music.configured ? '已連接 · 一起聽' : '雲端一鍵部署、和 TA 一起聽', ['#FF9AA8', '#E5474F'], 'M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z') + '<div class="dv"></div>' +
       row('fx', '動效、靈動島與主畫面', '靈動島要顯示什麼、主畫面換成深藍或蒸汽夢境（只影響這台裝置）', ['#8FE3FF', '#4F7BFF'], 'M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z');
     sc.insertBefore(head, before);
@@ -323,6 +324,7 @@
       var id = b.getAttribute('data-wos');
       if (id === 'studio') { try { sessionStorage.setItem('wos.studio.reveal', '1'); } catch (er) {} W.go('Studio', b); return; }
       if (id === 'frames') { W.go('Frames.html', b); return; }
+      if (id === 'pet') { W.go('Pet.html', b); return; }
       if (id === 'music') { if (host && host.music) host.music.setup(); else W.toast('請從 /preview/ 打開完整 App'); return; }
       if (id === 'fx') { var isl = null; try { isl = window.top.WarmthIsland; } catch (er) { isl = null; } if (isl) isl.settings(); else W.toast('請從 /preview/ 打開完整 App'); return; }
       if (!W.live) return;
@@ -1131,6 +1133,24 @@
     var last = null;
     var iv = setInterval(function () { var run = !!(inst.state.sw && inst.state.sw.run); if (run !== last) { last = run; pet.signal('stopwatch', run); } }, 500);
     window.addEventListener('pagehide', function () { clearInterval(iv); if (last) pet.signal('stopwatch', false); });
+  });
+  // 桌寵陪伴值：備忘錄完成待辦（同一項只算一次）、寫手帳（有真的改到內容才算；每天的上限在 pet-store.js）
+  W.adapt('Notes', function (inst) {
+    var pet = null; try { pet = window.top.WarmthPet; } catch (e) { pet = null; }
+    if (!pet || !pet.earn || !inst || typeof inst.todoTog !== 'function') return;
+    var orig = inst.todoTog, done = {};
+    inst.todoTog = function (bid) {
+      var n = typeof inst.note === 'function' ? inst.note() : null, b = n && n.blocks ? n.blocks.filter(function (x) { return x.id === bid; })[0] : null, was = !!(b && b.d);
+      var r = orig.apply(inst, arguments);
+      if (b && !was && !done[bid]) { done[bid] = 1; pet.earn('todo', '完成待辦'); }
+      return r;
+    };
+  });
+  W.adapt('Diary', function (inst) {
+    var pet = null; try { pet = window.top.WarmthPet; } catch (e) { pet = null; }
+    if (!pet || !pet.earn || !inst || typeof inst.setData !== 'function') return;
+    var orig = inst.setData, edits = 0, t = 0, given = false;
+    inst.setData = function () { var r = orig.apply(inst, arguments); if (!given && ++edits >= 3) { clearTimeout(t); t = setTimeout(function () { given = true; pet.earn('diary', '寫手帳'); }, 2500); } return r; };
   });
   W.adapt('Clock', function (inst) {
     var isl = null;
