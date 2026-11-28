@@ -941,7 +941,10 @@
     });
     if (!on || document.getElementById('wx-css')) return;
     var l = document.createElement('link'); l.id = 'wx-css'; l.rel = 'stylesheet'; l.href = 'wx.css'; document.head.appendChild(l);
-    var sc = document.createElement('script'); sc.src = 'wx.js'; document.head.appendChild(sc);
+    var sc = document.createElement('script'); sc.src = 'wx.js';
+    // 等微信風格蓋好畫面再顯示，原本的列表不會先閃一下
+    if (W.hold) W.hold(new Promise(function (res) { sc.onload = function () { setTimeout(res, 0); }; sc.onerror = res; }));
+    document.head.appendChild(sc);
   });
 
   // ============================================================
@@ -972,6 +975,7 @@
     return fxReady;
   }
   function fxFlag(k) { try { return (JSON.parse(localStorage.getItem('warmth.fx') || '{}') || {})[k] !== false; } catch (e) { return true; } }
+  W.loadFx = loadFx; W.fxFlag = fxFlag;
   function reloadOnFlag(k) {
     var was = fxFlag(k);
     window.addEventListener('storage', function (e) { if (e.key === 'warmth.fx' && fxFlag(k) !== was) location.reload(); });
@@ -1120,6 +1124,14 @@
   // ============================================================
   // 時鐘：計時器交給靈動島在背景倒數，關掉時鐘也會響；回到時鐘時接上剩下的時間
   // ============================================================
+  // 時鐘的碼錶在跑：桌寵去拉單槓（關掉時鐘就停）
+  W.adapt('Clock', function (inst) {
+    var pet = null; try { pet = window.top.WarmthPet; } catch (e) { pet = null; }
+    if (!pet || !inst || !inst.state) return;
+    var last = null;
+    var iv = setInterval(function () { var run = !!(inst.state.sw && inst.state.sw.run); if (run !== last) { last = run; pet.signal('stopwatch', run); } }, 500);
+    window.addEventListener('pagehide', function () { clearInterval(iv); if (last) pet.signal('stopwatch', false); });
+  });
   W.adapt('Clock', function (inst) {
     var isl = null;
     try { isl = window.top.WarmthIsland; } catch (e) { isl = null; }

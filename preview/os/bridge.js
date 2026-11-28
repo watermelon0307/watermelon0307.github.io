@@ -60,7 +60,13 @@
       } catch (e) {}
       fit();
       document.dispatchEvent(new CustomEvent('wos:mounted', { detail: { root: root } }));
-      if (host && host.screenReady) try { host.screenReady(PAGE, document.title, window); } catch (e) {}
+      // 轉接器（例如聊天的微信風格、開場動畫）先跑完、蓋好自己的畫面，才告訴外殼可以顯示，舊畫面就不會閃一下。
+      // 轉接器還在載別的檔案時可以用 WOS.hold(promise) 請外殼多等一下（最多 1.5 秒）
+      setTimeout(function () {
+        var done = false, go = function () { if (done) return; done = true; if (host && host.screenReady) try { host.screenReady(PAGE, document.title, window); } catch (e) {} };
+        if (!holds.length) { go(); return; }
+        Promise.all(holds).then(go, go); setTimeout(go, 1500);
+      }, 0);
     }
     return root;
   }
@@ -247,6 +253,7 @@
   // ---------- 畫面元件與資料轉接器 ----------
   // 每個 .dc.html 的 Component 建構時會呼叫 WOS.attach(this)；畫面第一次畫好後執行 adapters.js 裡登記的轉接器
   var inst = null, adapters = [], ranAdapters = false;
+  var holds = [];
   function runAdapters() {
     if (ranAdapters || !inst) return;
     ranAdapters = true;
@@ -259,6 +266,8 @@
   window.WOS = {
     /** 由各畫面的 Component 建構子呼叫 */
     attach: function (i) { if (!inst) inst = i; return true; },
+    /** 轉接器還要載入其他檔案時：外殼等這個 promise 完成才顯示畫面（最多 1.5 秒） */
+    hold: function (p) { if (p && typeof p.then === 'function') holds.push(p); },
     /** 登記轉接器：WOS.adapt('Home', function (inst, WOS) {...}) */
     adapt: function (page, fn) { if (page === PAGE && typeof fn === 'function') { adapters.push(fn); if (ranAdapters && inst) try { fn(inst, window.WOS); } catch (e) { console.warn(e); } } },
     instance: function () { return inst; },

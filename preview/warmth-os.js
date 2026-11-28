@@ -23,7 +23,7 @@
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
-  const PLAIN = new Set(["IconStudio", "Anima", "AI", "Abyss", "Frames"]);   // 不是 .dc.html 的畫面
+  const PLAIN = new Set(["IconStudio", "Anima", "AI", "Abyss", "Frames", "Pet"]);   // 不是 .dc.html 的畫面
   // 主畫面：餘溫原色（Home）或夢境（Abyss：深藍夢境／蒸汽夢境，同一個檔案，主題存在 abyss.settings.theme）；在 設定 → 動效與靈動島 切換
   const HOME_KEY = "warmth.os.home", DREAM_KEY = "abyss.settings";
   const homeName = () => { try { return localStorage.getItem(HOME_KEY) === "abyss" ? "Abyss" : "Home"; } catch { return "Home"; } };
@@ -32,7 +32,7 @@
     Home: "主畫面", Main: "聊天", Messages: "短信", Moments: "朋友圈", Forum: "ANGEL TALK", Closet: "衣櫃", Mood: "心情日曆",
     Me: "我的", Photos: "相簿", Music: "音樂", Cycle: "月汐", NeonCity: "新霓市", Notes: "備忘錄", Wallet: "虹幣錢包",
     Clock: "時鐘", Settings: "設定", Diary: "手帳", Keyboard: "鍵盤", Components: "組件", Studio: "介面工作室",
-    StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 與語音", Frames: "頭像框工坊",
+    StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 與語音", Frames: "頭像框工坊", Pet: "桌寵小屋",
     get Abyss() { return dreamTheme() === "vapor" ? "蒸汽夢境" : "深藍夢境"; },
   };
   const IOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -135,6 +135,37 @@
   function begin() { busy++; moving(true); }
   function end() { busy = Math.max(0, busy - 1); if (!busy) { moving(false); const f = queued; queued = null; if (f) f(); } }
 
+  // ---------- 開啟畫面：視窗放大、內容還沒載好之前，先看到這個 App 的圖示和名字（不是空白卡片） ----------
+  const LAUNCH = {
+    Main: { g: "chat" },
+    Moments: { a: "#FFB36B", b: "#C0577F", d: "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 3l4.5 7.8M21 12h-9M16.5 19.8L12 12M7.5 19.8L12 12M3 12h9M7.5 4.2L12 12" },
+    Music: { a: "#FF9AA8", b: "#C9374B", d: "M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z" },
+    Letters: { a: "#A9BDFF", b: "#5B6CE0", d: "M3.5 6.5h17v11h-17zM3.5 7l8.5 6.2L20.5 7" },
+    Clock: { a: "#3C4A86", b: "#141B3D", d: "M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM12 7.5V12l3.2 2" },
+    Settings: { a: "#98A2C4", b: "#4A5375", d: "M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8" },
+    Frames: { a: "#F6E2B8", b: "#B98848", d: "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z" },
+    Pet: { a: "#FFC7DE", b: "#9C7BEA", d: "M8 9.5a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zM16 9.5a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zM5 13.5a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zM19 13.5a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zM12 12c3 0 5 3.4 5 5.4S15 20 12 20s-5-.6-5-2.6S9 12 12 12z" },
+  };
+  const CHAT_LOGO = '<svg viewBox="0 0 96 96" aria-hidden="true"><path class="b1" d="M14 22h40a12 12 0 0 1 12 12v16a12 12 0 0 1-12 12H36l-13 10v-10.6A12 12 0 0 1 14 50V34a12 12 0 0 1 12-12z"/><path class="b2" d="M46 42h30a10 10 0 0 1 10 10v13a10 10 0 0 1-10 10h-1v9l-11-9H46a10 10 0 0 1-10-10V52a10 10 0 0 1 10-10z"/><circle class="d" cx="50.5" cy="58.5" r="3.2"/><circle class="d" cx="61" cy="58.5" r="3.2"/><circle class="d" cx="71.5" cy="58.5" r="3.2"/></svg>';
+  function launchEl(page) {
+    const L = LAUNCH[page] || {}, name = NAMES[page] || page, d = document.createElement("div");
+    let fx = {};
+    try { fx = JSON.parse(localStorage.getItem("warmth.fx") || "{}") || {}; } catch { fx = {}; }
+    d.className = "wos-launch";
+    d.setAttribute("aria-hidden", "true");
+    if (L.g === "chat") {
+      // 聊天：微信風格開著時，跟聊天自己的開場用同一個圖示與底色，接得起來
+      if (fx.wxui !== false) { d.classList.add("wx"); try { if (localStorage.getItem("warmth.wx.tone") === "lt") d.classList.add("lt"); } catch { /* 略過 */ } }
+      d.innerHTML = `<div class="lt"><div class="lg">${CHAT_LOGO}</div><b>聊天</b><small>WARMTH CHAT</small></div>`;
+      return d;
+    }
+    const ch = Array.from(name)[0] || "·";
+    d.style.setProperty("--a", L.a || "#7E8BD0");
+    d.style.setProperty("--b", L.b || "#343E7A");
+    d.innerHTML = `<div class="lt"><span class="tile">${L.d ? `<svg viewBox="0 0 24 24"><path d="${L.d}"/></svg>` : `<b>${ch.replace(/[<>&"]/g, "")}</b>`}</span><span class="nm">${name.replace(/[<>&"]/g, "")}</span></div>`;
+    return d;
+  }
+
   // ---------- 視窗 ----------
   function makeWin(page, url, isHome) {
     const el = document.createElement("div");
@@ -148,6 +179,7 @@
     shade.className = "wos-shade";
     const w = { el, frame: fr, shade, page, url, ready: false, waiters: [], crumb: null, needCrumb: false, loadT: 0, unloaded: false };
     el.append(fr, shade);
+    if (!isHome) el.appendChild(launchEl(page));
     if (!isHome) chrome(w);
     fr.addEventListener("load", () => {
       if (w.unloaded) return;

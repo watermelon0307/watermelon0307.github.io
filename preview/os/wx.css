@@ -141,10 +141,11 @@ html body .wos-pane.wx-pane { background: var(--wx-bg) !important; }
 .wx-seg > * + * { box-shadow: inset 1px 0 0 rgba(0, 0, 0, .08); }
 .wx-more { margin-top: 18px; text-align: left; }
 .wx-more h3 { margin: 0 8px 8px; font-size: 11px; font-weight: 600; letter-spacing: .3em; color: var(--wx-sub); }
-.wx-more .list { border-radius: 20px; overflow: hidden; background: rgba(255, 255, 255, .92); color: #151515; }
-.wx-li { width: 100%; min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 16px; font-size: 15px; font-weight: 600; text-decoration: none; color: #151515 !important; text-align: left; }
-.wx-li + .wx-li { box-shadow: inset 0 1px 0 rgba(0, 0, 0, .07); }
-.wx-li small { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; letter-spacing: .16em; color: rgba(0, 0, 0, .5); }
+.wx-more .list { border-radius: 20px; overflow: hidden; background: var(--wx-glass); color: var(--wx-tx); box-shadow: var(--wx-sh); -webkit-backdrop-filter: blur(18px) saturate(1.15); backdrop-filter: blur(18px) saturate(1.15); }
+.wx-pane.lt .wx-more .list { background: rgba(255, 255, 255, .92); }
+.wx-li { width: 100%; min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 16px; font-size: 15px; font-weight: 600; text-decoration: none; color: var(--wx-tx) !important; text-align: left; }
+.wx-li + .wx-li { box-shadow: inset 0 1px 0 var(--wx-line); }
+.wx-li small { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; letter-spacing: .16em; color: var(--wx-sub); }
 .wx-li small svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* 快捷面板（底部抽屜） */
@@ -185,3 +186,47 @@ html body .wos-pane.wx-pane { background: var(--wx-bg) !important; }
 .wos-chatnav.wx.lt [data-wx-tab] .bd { color: #fff; background: #151515; }
 .wx-hero .in, .wx-today .in { color: #fff; }
 .wx-tile { color: #fff; }
+
+/* ---------- 動效（設定：聊天動效與開場） ---------- */
+.wx-fx > .wx-pane { transform: translate3d(var(--wx-from, 0px), 0, 0) !important; transition: opacity .24s ease, transform .46s cubic-bezier(.2, .9, .2, 1), visibility 0s .24s !important; }
+.wx-fx > .wx-pane.on { transform: none !important; transition: opacity .26s ease .03s, transform .46s cubic-bezier(.2, .9, .2, 1), visibility 0s !important; }
+.wx-fx .wx-enter > * { animation: wxIn .52s cubic-bezier(.2, .9, .2, 1) both; animation-delay: calc(var(--i, 0) * 45ms); }
+@keyframes wxIn { from { opacity: 0; transform: translateY(16px) scale(.985); } }
+.wx-fx .wx-pane :is(.wx-row, .wx-grp, .wx-hero, .wx-li, .wx-tile, .wx-ib, .wx-me, .wx-stat, .wx-seg button, .wx-quick button, .wx-music button) { transition: transform .34s cubic-bezier(.2, 1.4, .4, 1), background-color .2s; }
+.wx-fx .wx-pane :is(.wx-row, .wx-grp, .wx-hero, .wx-li, .wx-tile, .wx-ib, .wx-me, .wx-stat, .wx-seg button, .wx-quick button, .wx-music button):active { transform: scale(.97); transition-duration: .1s; }
+/* 進聊天室時底欄往下收，回來時升起 */
+.wos-chatnav.wx-nav { transition: opacity .3s ease, transform .44s cubic-bezier(.2, .9, .2, 1) !important; }
+.wx-chatting > .wx-nav { opacity: 0 !important; transform: translateY(26px) scale(.96) !important; pointer-events: none; }
+/* 液態玻璃底欄：選中的那格由會拉長、會回彈的玻璃泡標出來 */
+.wx-nav.wx-liq [data-wx-tab].on { background: transparent !important; box-shadow: none !important; }
+.wos-chatnav.wx.lt .fx-drop { background: radial-gradient(120% 140% at var(--hx, 50%) 0%, rgba(255, 255, 255, .98), rgba(255, 255, 255, .72)); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .06), 0 8px 18px -10px rgba(0, 0, 0, .4); }
+/* 開場：跟外殼打開時同一個圖示 → 打字的三個點跳一下 → 往前穿過去 */
+/* 開場不擋點擊（外殼判斷「左上角有沒有返回鍵」時也不會被它蓋住而多冒出一個返回鍵） */
+.wx-intro { pointer-events: none; }
+.wx-intro { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #F3F3F3;
+  background: radial-gradient(120% 60% at 50% -10%, #3a3a3a 0%, #1b1b1b 45%, #070707 100%); font-family: "Avenir Next", "Jost", "Helvetica Neue", -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; }
+.wx-intro.lt { color: #161616; background: radial-gradient(120% 60% at 50% -10%, #ffffff 0%, #ededed 45%, #d6d6d6 100%); }
+.wx-intro .lg { position: relative; width: 112px; height: 112px; margin-bottom: 8px; }
+.wx-intro .lg::before { content: ""; position: absolute; inset: -40%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, .16), rgba(255, 255, 255, 0)); opacity: 0; transition: opacity .5s; }
+.wx-intro.lt .lg::before { background: radial-gradient(closest-side, rgba(255, 255, 255, .9), rgba(255, 255, 255, 0)); }
+.wx-intro.go .lg::before { opacity: 1; }
+.wx-intro svg { position: relative; width: 100%; height: 100%; overflow: visible; }
+.wx-intro .b1 { fill: rgba(255, 255, 255, .08); stroke: currentColor; stroke-width: 3; stroke-linejoin: round; }
+.wx-intro.lt .b1 { fill: rgba(0, 0, 0, .04); }
+.wx-intro .b2 { fill: currentColor; transform-box: fill-box; transform-origin: 30% 100%; }
+.wx-intro .d { fill: #111; transform-box: fill-box; transform-origin: 50% 50%; }
+.wx-intro.lt .d { fill: #fff; }
+.wx-intro.go .b2 { animation: wxNod .5s cubic-bezier(.2, 1.5, .4, 1); }
+.wx-intro.go .d { animation: wxDot .7s cubic-bezier(.4, 0, .2, 1) infinite; }
+.wx-intro.go .d2 { animation-delay: .1s; }
+.wx-intro.go .d3 { animation-delay: .2s; }
+.wx-intro b { font-size: 15px; font-weight: 600; letter-spacing: .6em; margin-right: -.6em; }
+.wx-intro small { font-size: 9.5px; font-weight: 600; letter-spacing: .5em; margin-right: -.5em; opacity: .45; }
+.wx-intro.out { animation: wxFade .5s cubic-bezier(.4, 0, .2, 1) forwards; pointer-events: none; }
+.wx-intro.out .lg { animation: wxThrough .5s cubic-bezier(.5, 0, .2, 1) forwards; }
+.wx-intro.out b, .wx-intro.out small { animation: wxFade .25s ease forwards; }
+@keyframes wxNod { 0% { transform: scale(1); } 40% { transform: scale(1.08) rotate(-4deg); } 100% { transform: none; } }
+@keyframes wxDot { 0%, 60%, 100% { transform: translateY(0); } 28% { transform: translateY(-5px); } }
+@keyframes wxFade { to { opacity: 0; } }
+@keyframes wxThrough { to { transform: scale(2.4); opacity: 0; filter: blur(10px); } }
+@media (prefers-reduced-motion: reduce) { .wx-intro { display: none; } .wx-fx .wx-enter > * { animation: none; } }

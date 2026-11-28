@@ -440,18 +440,20 @@
     h += '<button type="button" class="btn p block" style="margin-top:10px" data-act="doexp">匯出 ' + F.n + '</button><div class="prog" id="eprog" hidden><i></i></div><div id="eres"></div><button type="button" class="btn block" style="margin-top:10px" data-act="shclose">關閉</button>';
     sheet(h);
   }
+  // 桌寵：工坊在忙（匯出、AI 生成）時，桌寵會切到「工作」
+  function petBusy(on, label) { try { var P = window.top.WarmthPet; if (P) P.busy('frames', on, label); } catch (e) { /* 沒有桌寵 */ } }
   function doExport() {
-    if (S.busy) return; S.busy = true;
+    if (S.busy) return; S.busy = true; petBusy(true, '在幫你匯出頭像框');
     var e = S.exp, pr = $('#eprog'), bar = pr && pr.firstChild, res = $('#eres');
     if (pr) pr.hidden = false;
     FK.exportFrame(S.cfg, { fmt: e.fmt, size: e.size, withAvatar: e.withAvatar, avatar: S.avSrc, fps: e.fps, onProgress: function (p) { if (bar) bar.style.width = Math.round(p * 100) + '%'; } }).then(function (r) {
-      S.busy = false; if (bar) bar.style.width = '100%';
+      S.busy = false; petBusy(false); if (bar) bar.style.width = '100%';
       var url = URL.createObjectURL(r.blob), a = document.createElement('a'); a.href = url; a.download = r.name; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
       var share = navigator.canShare && navigator.canShare({ files: [new File([r.blob], r.name, { type: r.blob.type })] });
       if (res) res.innerHTML = '<p class="note">已下載「' + esc(r.name) + '」（' + (r.blob.size > 1048576 ? (r.blob.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(r.blob.size / 1024)) + ' KB') + '）。</p>' + (share ? '<button type="button" class="btn block" data-act="share">分享或存到相簿</button>' : '');
       S._lastExp = r;
-    }).catch(function (er) { S.busy = false; if (pr) pr.hidden = true; toast(er.message || '匯出失敗'); });
+    }).catch(function (er) { S.busy = false; petBusy(false); if (pr) pr.hidden = true; toast(er.message || '匯出失敗'); });
   }
 
   // ---------------------------------------------------------------- 生成
@@ -479,7 +481,7 @@
   function runAi() {
     var q = ($('#aiq') || {}).value || ''; q = q.trim(); S.aiq = q;
     if (!q) { toast('先寫一句想要的樣子'); return; }
-    if (S.busy) return; S.busy = true; renderPanel(true);
+    if (S.busy) return; S.busy = true; renderPanel(true); petBusy(true, 'AI 在幫你畫頭像框');
     var st = function (t) { var el = $('#aist'); if (el) el.textContent = t; };
     W.api('/api/ai/design', { body: { system: aiSystem(), prompt: '描述：' + q.slice(0, 300), maxTokens: 1400 } }).then(function (r) {
       var o = parseAi(r && r.text);
@@ -491,9 +493,9 @@
       base.name = String(o.name || q).slice(0, 24); base.series = 'diy';
       var n = FK.normalize(base);
       if (!n.decos.length && !n.orn.length && !n.fx.length) throw new Error('AI 給的裝飾都不在素材裡');
-      S.busy = false; load(n, { ai: q }); S.dirty = true; title(); toast('AI 生成好了，可以接著改'); st('完成：' + n.name);
+      S.busy = false; petBusy(false); load(n, { ai: q }); S.dirty = true; title(); toast('AI 生成好了，可以接著改'); st('完成：' + n.name);
     }).catch(function (er) {
-      var c = localMatch(q); S.busy = false;
+      var c = localMatch(q); S.busy = false; petBusy(false);
       if (c) { load(c, { lib: c.src }); toast('沒有可用的 AI（' + (er.message || '連不上') + '），改用關鍵字配對到「' + c.name + '」'); }
       else { renderPanel(true); toast('沒有可用的 AI，素材庫裡也找不到相近的'); }
     });

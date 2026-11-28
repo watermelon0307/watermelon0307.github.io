@@ -774,6 +774,7 @@
   // 介面效果（各畫面自己讀 localStorage 的 warmth.fx；改了會收到 storage 事件）
   const FX_TOGGLES = [
     ["wxui", "聊天：微信風格", "消息、通訊錄、發現、我換成單色玻璃（參考 LiquidUI），跟著聊天室主題切換深淺"],
+    ["chatfx", "聊天動效與開場", "打開聊天的開場動畫、分頁滑動與液態玻璃底欄、列表依序浮現、點擊光效、進出聊天室的轉場"],
     ["moments", "朋友圈動效", "滑動時漸進模糊與多層景深、上下緣慢慢糊掉、按住卡片會立體傾斜、點擊光效"],
     ["musicfx", "音樂動效", "Cover Flow 封面牆、專輯取色背景、迷你播放器顯示當下歌詞、液態玻璃分頁、點擊光效"],
   ];
@@ -801,7 +802,7 @@
         if (c && c.name === "wos-home") { const O = OS(); if (O && O.setHome) { closeSettings(); setTimeout(() => O.setHome(c.value), 320); } return; }
         if (!c || !c.matches || !c.matches("input[data-k]")) return;
         const k = c.getAttribute("data-k");
-        if (FX_TOGGLES.some((t) => t[0] === k) || k === "island") { const o = readObj(FX_KEY); o[k] = c.checked; writeObj(FX_KEY, o); }
+        if (FX_TOGGLES.some((t) => t[0] === k) || k === "island") { const o = readObj(FX_KEY); o[k] = c.checked; writeObj(FX_KEY, o); if (k === "pet") { try { window.WarmthPet && window.WarmthPet.reload(); } catch { /* 略過 */ } } }
         else { const o = readObj(SRC_KEY); o[k] = c.checked; writeObj(SRC_KEY, o); }
         paintSettings();
         const again = panel.querySelector(`input[data-k="${k}"]`);
