@@ -28,10 +28,12 @@
   TA 傳的照片（`/api/settings/image`）、聲音克隆金鑰（`/api/settings/voice`）。DeepSeek 官方只剩 `deepseek-v4-pro`、`deepseek-flash`；
   `deepseek-chat`／`deepseek-reasoner`（2026/7/24 停用）不再出現，存著的設定會提示一鍵換掉。R1、V3、VL2 是開源權重：選了會自動切到
   Ollama 本機或自架端點，模型名稱換成 Ollama 標籤或 Hugging Face 名稱（VL2 只有自架）。
-- `Abyss.html`＋`abyss-bridge.js`／`abyss-music.mp3`：深藍夢境（使用者提供的湖面開場與動態桌面，從原檔改了這幾處：
+- `Abyss.html`＋`abyss-bridge.js`／`abyss-music.mp3`／`abyss-vapor.mp3`：夢境主畫面（使用者提供的開場與動態桌面，有兩種主題：深藍夢境＝月光湖面、
+  蒸汽夢境＝薰衣草蒸汽波、復古視窗與自己的開場音樂；主題存在 `abyss.settings.theme`，用 `/home/claude/tools/build_dream.py` 從原檔產生，從原檔改了這幾處：
   儲存鍵改成 `abyss.*`、跳過它的示範登入與「連結 AI」步驟、Dock 的設定改開 WARMTH 設定、光暈與光粒亮度壓低）。
   `abyss-bridge.js` 把它接上 WARMTH：暱稱、真的預設模型與角色、圖示／Dock 打開真的畫面（電話＝主畫面的電話）、被蓋住時暫停繪製與聲音。
-  可以在 設定 → 動效、靈動島與主畫面 設成主畫面（localStorage `warmth.os.home` = `abyss`）；第一次播完整開場，之後只播短版。
+  可以在 設定 → 動效、靈動島與主畫面 設成主畫面（localStorage `warmth.os.home` = `abyss`，再加上主題）；第一次播完整開場，之後只播短版。
+  以前選過深藍夢境、沒有主題設定的人維持深藍夢境（新版原檔預設是蒸汽夢境）。
 - `wx.js`／`wx.css`：聊天的微信風格（單色玻璃，參考 LiquidUI）。另外疊一層消息／通訊錄／發現／我與自己的底欄，原本 React 的底欄只是藏起來；
   資料全是真的（對話、角色、未讀、網易雲播放狀態），跟著聊天室主題切深淺。開關：`warmth.fx` 的 `wxui`，切換時聊天會自己重新載入。
 - `fx.js`／`fx.css`：動效庫（漸進模糊景深、邊緣模糊帶、卡片傾斜、點擊光效、液態玻璃分頁、Cover Flow、取色背景、共享元素飛行），由 `adapters.js` 按需載入：

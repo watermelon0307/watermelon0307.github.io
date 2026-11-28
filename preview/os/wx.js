@@ -195,7 +195,7 @@
       h += '<div class="wx-cur wx-glass"><button type="button" class="wx-hero" data-wx="go" data-p="Moments" style="height:128px"><span class="bg none"></span><span class="in"><span class="chip">朋友圈</span><span><h2>' + svg(I.moments) + 'Moments</h2><p>看看 TA 們今天在做什麼</p></span></span></button>' +
         '<div class="wx-rows">' +
         drow('ANGEL TALK', '論壇與匿名樹洞', 'go', 'Forum', I.star) + drow('心情日曆', '每天的心情與日常', 'go', 'Mood', I.sun) + drow('一起聽', '網易雲播放器', 'm-open', '', I.music) +
-        drow('新霓市', '城市、工作與居民', 'go', 'NeonCity', I.city) + drow('次元小窩', '自介卡、谷子、同好、OC', 'go', 'Anima.html', I.home) + drow('深藍夢境', '月光湖面開場與動態桌面', 'go', 'Abyss.html', I.moon) +
+        drow('新霓市', '城市、工作與居民', 'go', 'NeonCity', I.city) + drow('次元小窩', '自介卡、谷子、同好、OC', 'go', 'Anima.html', I.home) + (function () { var v = false; try { v = (JSON.parse(localStorage.getItem('abyss.settings') || '{}') || {}).theme === 'vapor'; } catch (e) { v = false; } return v ? drow('蒸汽夢境', '薰衣草蒸汽波開場與動態桌面', 'go', 'Abyss.html', I.moon) : drow('深藍夢境', '月光湖面開場與動態桌面', 'go', 'Abyss.html', I.moon); })() +
         '</div></div>';
       if (stack) h += '<div class="wx-sec">' + svg(I.people) + '最近聊過<em></em></div><div class="wx-groups wx-glass"><button type="button" class="wx-grp" data-wx="tab" data-t="contacts"><span class="gi">' + svg(I.people) + '</span><b>通訊錄</b><span class="stack">' + stack + '</span></button></div>';
       return h;

@@ -1,5 +1,6 @@
-/* 深藍夢境 × WARMTH OS
-   Abyss.html 是「深藍夢境」湖面開場與動態桌面（使用者提供的設計，three.js 湖面、月亮、蝴蝶）。
+/* 深藍夢境／蒸汽夢境 × WARMTH OS
+   Abyss.html 是使用者提供的夢境開場與動態桌面（three.js）：深藍夢境（湖面、月亮、蝴蝶）與蒸汽夢境（薰衣草、珍珠、復古視窗）兩種主題，
+   主題存在 abyss.settings.theme（WARMTH 設定或夢境裡的「主題工作室」都能切換）。
    這支在它的程式之前載入，把它接到真的 WARMTH：
    - 已經用 WARMTH 帳號登入：跳過它的登入與「連結 AI」步驟（那兩步在這裡沒有真的後端），名字沿用 WARMTH 的暱稱
    - 桌面的圖示與 Dock 打開真的 WARMTH OS 畫面；模型膠囊打開「AI 與語音」；AI 小工具顯示真的預設模型與角色
@@ -21,11 +22,14 @@
   var prof = get('abyss.profile') || {};
   if (!prof.name) { prof.name = nick || '旅人'; if (!prof.preset && !prof.avatar) prof.preset = 'moon'; set('abyss.profile', prof); }
   if (!get('abyss.session')) set('abyss.session', { via: 'warmth', at: Date.now() });
+  // 舊版只有深藍夢境：沒有選過主題的人維持深藍夢境（新版預設會變成蒸汽夢境）
   var st = get('abyss.settings');
-  if (!st) set('abyss.settings', { intro: 'short', quality: 'auto', reduce: false, sound: true });
+  if (!st) set('abyss.settings', { intro: 'short', quality: 'auto', reduce: false, sound: true, theme: 'abyss' });
+  else if (st.theme !== 'vapor' && st.theme !== 'abyss') { st.theme = 'abyss'; set('abyss.settings', st); }
 
-  // 開場音樂（它原本用 fetch 讀同資料夾的 music.mp3）
+  // 開場音樂（它原本用 fetch 讀同資料夾的 music.mp3／vapor.mp3）
   window.__WARMTH_MUSIC__ = new URL('abyss-music.mp3', location.href).href;
+  window.__WARMTH_MUSIC_VAPOR__ = new URL('abyss-vapor.mp3', location.href).href;
 
   // ---------- 2. 被蓋住時暫停（繪製、音樂、音效） ----------
   var raf = window.requestAnimationFrame.bind(window), parked = [], covered = false;

@@ -837,12 +837,13 @@
       `<button type="button" class="fxp-test" data-x="test"${on ? "" : " disabled"}>顯示測試提示</button></div></div>`;
   }
   function homeRows() {
-    const O = OS(), cur3 = O && O.homePage === "Abyss" ? "Abyss" : "Home";
+    const O = OS(), cur3 = O ? (O.homeStyle || (O.homePage === "Abyss" ? "Abyss" : "Home")) : "Home";
     const opt = (v, t, d) => `<label class="fxp-row"><span><b>${t}</b><small>${d}</small></span><input class="fxp-sw fxp-radio" type="radio" name="wos-home" value="${v}"${cur3 === v ? " checked" : ""} aria-label="${t}"></label>`;
     return `<h3>主畫面</h3><div class="fxp-group">` +
       opt("Home", "餘溫原色", "原本的主畫面：小組件、圖示和 Dock") +
       opt("Abyss", "深藍夢境", "月光湖面開場，蝴蝶散成光粒，依序組成時間、小工具、圖示和 Dock；點水面會起漣漪") +
-      `</div><p class="fxp-note">換主畫面會重新載入一次。深藍夢境第一次會播完整開場（可以選有聲或安靜），之後開機只播短版。</p>`;
+      opt("Vapor", "蒸汽夢境", "薰衣草與珍珠粉的蒸汽波開場：WARMTH 字標縮成一扇復古視窗，桌面像霧面玻璃；有自己的開場音樂") +
+      `</div><p class="fxp-note">換主畫面會重新載入一次。夢境第一次會播完整開場（可以選有聲或安靜），之後開機只播短版；兩種夢境也能在夢境桌面的「主題工作室」互換。</p>`;
   }
   function closeSettings() {
     if (!panel || panel.hidden) return;

@@ -24,14 +24,16 @@
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
   const PLAIN = new Set(["IconStudio", "Anima", "AI", "Abyss"]);   // 不是 .dc.html 的畫面
-  // 主畫面：餘溫原色（Home）或深藍夢境（Abyss：湖面開場與動態桌面）；在 設定 → 動效與靈動島 切換
-  const HOME_KEY = "warmth.os.home";
+  // 主畫面：餘溫原色（Home）或夢境（Abyss：深藍夢境／蒸汽夢境，同一個檔案，主題存在 abyss.settings.theme）；在 設定 → 動效與靈動島 切換
+  const HOME_KEY = "warmth.os.home", DREAM_KEY = "abyss.settings";
   const homeName = () => { try { return localStorage.getItem(HOME_KEY) === "abyss" ? "Abyss" : "Home"; } catch { return "Home"; } };
+  const dreamTheme = () => { try { return (JSON.parse(localStorage.getItem(DREAM_KEY) || "{}") || {}).theme === "vapor" ? "vapor" : "abyss"; } catch { return "abyss"; } };
   const NAMES = {
     Home: "主畫面", Main: "聊天", Messages: "短信", Moments: "朋友圈", Forum: "ANGEL TALK", Closet: "衣櫃", Mood: "心情日曆",
     Me: "我的", Photos: "相簿", Music: "音樂", Cycle: "月汐", NeonCity: "新霓市", Notes: "備忘錄", Wallet: "虹幣錢包",
     Clock: "時鐘", Settings: "設定", Diary: "手帳", Keyboard: "鍵盤", Components: "組件", Studio: "介面工作室",
-    StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 與語音", Abyss: "深藍夢境",
+    StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 與語音",
+    get Abyss() { return dreamTheme() === "vapor" ? "蒸汽夢境" : "深藍夢境"; },
   };
   const IOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>';
@@ -939,10 +941,21 @@
     get visible() { return visible; },
     get current() { return topW()?.page || homeName(); },
     get homePage() { return homeName(); },
-    /** 換主畫面風格（"Home"｜"Abyss"）：存起來後重新整理，從開機遮罩直接進新的主畫面 */
+    get homeStyle() { return homeName() === "Abyss" ? (dreamTheme() === "vapor" ? "Vapor" : "Abyss") : "Home"; },
+    /** 換主畫面風格（"Home"｜"Abyss" 深藍夢境｜"Vapor" 蒸汽夢境）：存起來後重新整理，從開機遮罩直接進新的主畫面 */
     setHome(name) {
-      try { localStorage.setItem(HOME_KEY, name === "Abyss" ? "abyss" : "home"); } catch { /* 略過 */ }
-      if ((wins[0] && wins[0].page) !== (name === "Abyss" ? "Abyss" : "Home")) location.reload();
+      const dream = name === "Abyss" || name === "Vapor";
+      let themeChanged = false;
+      try {
+        localStorage.setItem(HOME_KEY, dream ? "abyss" : "home");
+        if (dream) {
+          let st = {}; try { st = JSON.parse(localStorage.getItem(DREAM_KEY) || "{}") || {}; } catch { st = {}; }
+          const th = name === "Vapor" ? "vapor" : "abyss";
+          themeChanged = st.theme !== th;
+          localStorage.setItem(DREAM_KEY, JSON.stringify(Object.assign({ intro: "short", quality: "auto", reduce: false, sound: true }, st, { theme: th })));
+        }
+      } catch { /* 略過 */ }
+      if ((wins[0] && wins[0].page) !== (dream ? "Abyss" : "Home") || (dream && themeChanged)) location.reload();
     },
     get depth() { return Math.max(0, wins.length - 1); },
     mode: readMode,
