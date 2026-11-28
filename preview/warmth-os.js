@@ -213,16 +213,18 @@
     w.crumb = crumb;
     gestures(w, edge, bar);
   }
-  function lookCrumb(w) {
+  function lookCrumb(w, initial) {
     if (!w.crumb || !w.ready || w.unloaded) return;
     let has = true;
     try { const W = w.frame.contentWindow.WOS; has = W && W.hasBack ? !!W.hasBack() : true; } catch { has = true; }
-    if (w.needCrumb !== !has) { w.needCrumb = !has; relabel(); }
+    if (initial) { if (w.needCrumb !== !has) { w.needCrumb = !has; relabel(); } return; }
+    // 之後只會收起（例如開場動畫結束、露出畫面自己的返回鍵），不會在打開彈窗時突然冒出來
+    if (w.needCrumb && has) { w.needCrumb = false; relabel(); }
   }
   function checkCrumb(w) {
     if (!w.crumb) return;
-    lookCrumb(w);
-    setTimeout(() => lookCrumb(w), 900);
+    lookCrumb(w, true);
+    setTimeout(() => lookCrumb(w, true), 900);
   }
   // 畫面內切換（開場動畫結束、打開子頁）之後返回鍵可能出現或消失：定時看一下最上面那張
   setInterval(() => { if (visible && !busy && !document.hidden) { const w = topW(); if (w && w !== wins[0]) lookCrumb(w); } }, 1600);
