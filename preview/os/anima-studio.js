@@ -205,7 +205,8 @@
 
   function paneBrowse() {
     var L = look(), a = AL.active(L), t = a.t, mm = AT.BYID[a.base], s = SERIES_BY[mm.series], h = '';
-    var autoN = { daynight: '日夜自動切換中', season: '依季節自動切換中', festival: '節日自動切換中', random: '每日隨機中', schedule: '依時段自動切換中' }[L.auto.mode];
+    var fest = L.auto.mode === 'festival' ? AT.festivalInfo(new Date()) : null;
+    var autoN = { daynight: '日夜自動切換中', season: '依季節自動切換中', festival: fest ? '今天是' + fest.name + '・節日自動切換中' : '節日自動切換中', random: '每日隨機中', schedule: '依時段自動切換中' }[L.auto.mode];
     h += '<div class="tshero">' + AL.mock(t, { w: 92 }) +
       '<div class="tx"><small>正在使用</small><b style="font-family:' + esc(fontOf(t.display)) + '">' + esc(a.name) + '</b><small>' + esc(a.custom ? '我的主題・以「' + mm.name + '」混搭' : s.n) + '</small>' +
       (autoN ? '<span class="tsauto">' + svg(P.clock, ' style="width:13px;height:13px"') + esc(autoN) + '</span>' : '') + pal(t) +

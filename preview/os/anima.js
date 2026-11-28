@@ -237,7 +237,8 @@
     if (id === curId) return;
     applyLook();
     if (!(window.AnimaStudio && AnimaStudio.isOpen())) render();
-    toast('換成「' + AL.byId(S.look, id).name + '」了');
+    var fest = S.look.auto.mode === 'festival' && AT.festivalInfo(new Date());
+    toast((fest ? '今天是' + fest.name + '，' : '') + '換成「' + AL.byId(S.look, id).name + '」了');
   }
   setInterval(autoCheck, 60000);
   document.addEventListener('visibilitychange', autoCheck);

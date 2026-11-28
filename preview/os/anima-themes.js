@@ -141,7 +141,7 @@
    '票根:#F6C177,粉絲:#FF8FB8,團體:#A0C4FF,小卡:#FFC8DD,回歸:#CDB4DB,花牆:#FFAFCC,燈光:#FFE066,冰霜:#DDF3FF,白銀:#D9DEE7,磨砂:#EEF1F5,白霧:#F4F6F8,琉璃:#5FB8E8,露珠:#CFF3FF,薄膜:#E0D7FF,深色:#1C1F2B,香檳:#EAD7B0,' +
    '雨滴:#AFCFE6,水光:#BDEBFF,虹彩:#D6B8FF,貝母:#F1E6EE,粉晶:#F6C1D0,海藍:#6EC6E8,翡翠:#2E8B57,玉石:#8FBC8F,紅寶石:#C41E3A,鑽石:#EAF6FF,琥珀:#E69B2F,牛仔布:#3B5B8C,毛絨:#E8C9A8,針織:#D9A0A0,亞麻:#D8CFC0,棉布:#F2E8DA,' +
    '織錦:#9B2335,縫線:#C9B8A8,布料:#E2C9B5,荷葉:#F7DDE6,薄紗:#F5EEF8,毛毯:#F3E5CC,織物:#E9E1D6,初春:#BFE3A8,春雨:#B7D3E0,青芽:#8FD18B,初夏:#9EE6E0,盛夏:#2FA7E8,蟬鳴:#7CB518,夏夜:#1F2A5C,清涼:#9FE5F5,栗子:#8B5A2B,' +
-   '銀杏:#F2C230,秋雨:#8C9A9E,南瓜:#F28C28,初雪:#EEF6FB,圍巾:#C8553D,雪夜:#1E2A44,冰晶:#CFEFFF,暖冬:#E9C9A8,新年:#E63946,煙火:#FF4D6D,春節:#D62828,紅金:#D62828,元宵:#F77F00,燈籠:#E63946,復活節:#F7D6E0,兒童節:#FFB703,' +
+   '銀杏:#F2C230,秋雨:#8C9A9E,南瓜:#F28C28,初雪:#EEF6FB,圍巾:#C8553D,雪夜:#1E2A44,冰晶:#CFEFFF,暖冬:#E9C9A8,新年:#E63946,煙火:#FF4D6D,春節:#D62828,紅金:#D4A537,元宵:#F77F00,燈籠:#E63946,復活節:#F7D6E0,兒童節:#FFB703,' +
    '愚人節:#8ECAE6,端午:#4F7942,香囊:#C1121F,七夕:#6C63FF,星河:#3D348B,中秋:#F4C95D,月兔:#F3EFE0,萬聖:#F28C28,幽靈:#E9E4F2,聖誕:#C1272D,薑餅:#B7773D,燭光:#FFB547,生日:#FF8FAB,派對:#FFB703,入坑:#FF7EB6,周年:#D4AF37,' +
    '跨年:#5A4FCF,倒數:#FFD166,純白:#FFFFFF,純黑:#0E0E10,灰階:#9E9E9E,無印:#E8E1D7,線條:#333333,留白:#FAFAF7,排版:#EDEDED,文字:#222222,現代:#DADADA,石墨:#3F4247,畫布:#FBFAF7,熊:#C8956A,貓:#E8B37A,兔:#FFC8D8,雲:#DCEBFF,' +
    '夜:#1A1C3A,月:#FFE38A,星:#FFD23F,花:#F7A8C8,櫻:#FFC2D1,雪:#F2F8FF,雨:#9DB4C0,森:#4E8A5A,海:#2F7FC1,茶:#C9A27E,金:#D4AF37,銀:#C3C8D4,紅:#D7263D,藍:#3D6BFF,綠:#4CAF50,粉:#FFB6D2,紫:#8B5CF6,灰:#9CA3AF').split(',').forEach(function (p) {
@@ -534,34 +534,36 @@
   }
 
   // ---------- 自動切換 ----------
-  var FEST = [ // [月, 日起, 日止, 主題]
-    [1, 1, 3, 'festival-01'], [2, 14, 14, 'festival-04'], [3, 14, 14, 'festival-05'], [4, 1, 1, 'festival-08'], [4, 4, 4, 'festival-07'], [10, 31, 31, 'festival-12'],
-    [12, 24, 24, 'festival-16'], [12, 25, 25, 'festival-14'], [12, 31, 31, 'festival-20']];
+  // 節日表：國慶 10/1、兒童節 6/1。[月, 日起, 日止, 主題, 名稱]
+  var FEST = [
+    [1, 1, 3, 'festival-01', '新年'], [2, 14, 14, 'festival-04', '情人節'], [3, 14, 14, 'festival-05', '白色情人節'], [4, 1, 1, 'festival-08', '愚人節'],
+    [6, 1, 1, 'festival-07', '兒童節'], [10, 1, 1, 'festival-02', '國慶'], [10, 31, 31, 'festival-12', '萬聖節'],
+    [12, 24, 24, 'festival-16', '平安夜'], [12, 25, 25, 'festival-14', '聖誕節'], [12, 31, 31, 'festival-20', '跨年']];
+  // 農曆節日：[鍵, 主題, 名稱, 前後幾天也算]
+  var LUNAR_K = [['cny', 'festival-02', '春節', 3], ['lantern', 'festival-03', '元宵', 1], ['duanwu', 'festival-09', '端午', 1], ['qixi', 'festival-10', '七夕', 1], ['mid', 'festival-11', '中秋', 2]];
   var LUNAR = { 2026: { cny: [2, 17], lantern: [3, 3], duanwu: [6, 19], qixi: [8, 19], mid: [9, 25] }, 2027: { cny: [2, 6], lantern: [2, 20], duanwu: [6, 9], qixi: [8, 8], mid: [9, 15] }, 2028: { cny: [1, 26], lantern: [2, 9], duanwu: [5, 28], qixi: [8, 26], mid: [10, 3] } };
-  function festivalOn(d) {
-    var m = d.getMonth() + 1, day = d.getDate(), L = LUNAR[d.getFullYear()];
-    if (L) {
-      var near = function (md, span) { var t = new Date(d.getFullYear(), md[0] - 1, md[1]); return Math.abs(d - t) < span * 86400000; };
-      if (near(L.cny, 3)) return 'festival-02';
-      if (near(L.lantern, 1)) return 'festival-03';
-      if (near(L.duanwu, 1)) return 'festival-09';
-      if (near(L.qixi, 1)) return 'festival-10';
-      if (near(L.mid, 2)) return 'festival-11';
+  /** 這一天是什麼節日 → { theme, name }。農曆節日當天最優先，其次是固定日期的節日（國慶當天就是國慶），最後才是農曆節日的前後幾天 */
+  function festivalInfo(d) {
+    var m = d.getMonth() + 1, day = d.getDate(), L = LUNAR[d.getFullYear()], i;
+    if (L) for (i = 0; i < LUNAR_K.length; i++) { var x = L[LUNAR_K[i][0]]; if (x[0] === m && x[1] === day) return { theme: LUNAR_K[i][1], name: LUNAR_K[i][2] }; }
+    for (i = 0; i < FEST.length; i++) if (FEST[i][0] === m && day >= FEST[i][1] && day <= FEST[i][2]) return { theme: FEST[i][3], name: FEST[i][4] };
+    if (L) for (i = 0; i < LUNAR_K.length; i++) {
+      var md = L[LUNAR_K[i][0]], t = new Date(d.getFullYear(), md[0] - 1, md[1]);
+      if (Math.abs(d - t) < LUNAR_K[i][3] * 86400000) return { theme: LUNAR_K[i][1], name: LUNAR_K[i][2] };
     }
-    for (var i = 0; i < FEST.length; i++) if (FEST[i][0] === m && day >= FEST[i][1] && day <= FEST[i][2]) return FEST[i][3];
-    return '';
+    return null;
   }
+  function festivalOn(d) { var f = festivalInfo(d); return f ? f.theme : ''; }
   function seasonOf(d) {
     var m = d.getMonth() + 1;
     var pool = m >= 3 && m <= 5 ? [1, 2, 3, 4, 5] : m >= 6 && m <= 8 ? [6, 7, 8, 9, 10] : m >= 9 && m <= 11 ? [11, 12, 13, 14, 15] : [16, 17, 18, 19, 20];
     return 'seasons-' + ('0' + pool[d.getDate() % pool.length]).slice(-2);
   }
-  var FEST_N = { 'festival-01': '新年', 'festival-02': '春節', 'festival-03': '元宵', 'festival-04': '情人節', 'festival-05': '白色情人節', 'festival-07': '兒童節', 'festival-08': '愚人節', 'festival-09': '端午', 'festival-10': '七夕', 'festival-11': '中秋', 'festival-12': '萬聖節', 'festival-14': '聖誕節', 'festival-16': '平安夜', 'festival-20': '跨年' };
   /** 這一年的節日表：[{ m, d, name, theme }]（農曆節日只收錄到 2028 年） */
   function festivals(year) {
-    var out = FEST.map(function (f) { return { m: f[0], d: f[1], name: FEST_N[f[3]] || '', theme: f[3] }; });
+    var out = FEST.map(function (f) { return { m: f[0], d: f[1], name: f[4], theme: f[3] }; });
     var L = LUNAR[year];
-    if (L) [['cny', 'festival-02'], ['lantern', 'festival-03'], ['duanwu', 'festival-09'], ['qixi', 'festival-10'], ['mid', 'festival-11']].forEach(function (x) { out.push({ m: L[x[0]][0], d: L[x[0]][1], name: FEST_N[x[1]], theme: x[1] }); });
+    if (L) LUNAR_K.forEach(function (x) { out.push({ m: L[x[0]][0], d: L[x[0]][1], name: x[2], theme: x[1] }); });
     return out.sort(function (a, b) { return a.m - b.m || a.d - b.d; });
   }
   /** 依自動切換設定算出現在該用哪一款（沒有自動規則就回傳 manual） */
@@ -589,7 +591,7 @@
   window.AnimaThemes = {
     GROUPS: GROUPS, SERIES: SERIES, ALL: ALL, BYID: BYID, FONTS: FONTS, MATERIALS: MATERIALS, FRAMES: FRAMES, FX: FX, NAVS: NAVS, BTNS: BTNS, MUSIC: MUSIC,
     PATTERNS: Object.keys(PATTERNS).map(function (k) { return { id: k, n: PATTERNS[k].n }; }), MOTIFS: Object.keys(MOTIF).map(function (k) { return { id: k, n: MOTIF_N[k] || k }; }),
-    compile: compile, vars: vars, motifSvg: motifSvg, motifMask: motifMask, cardPal: cardPal, cleanOv: cleanOv, fontHref: fontHref, resolve: resolve, festivalOn: festivalOn, festivals: festivals, seasonOf: seasonOf,
+    compile: compile, vars: vars, motifSvg: motifSvg, motifMask: motifMask, cardPal: cardPal, cleanOv: cleanOv, fontHref: fontHref, resolve: resolve, festivalOn: festivalOn, festivalInfo: festivalInfo, festivals: festivals, seasonOf: seasonOf,
     mix: mix, rgba: rgba, lum: lum, contrast: contrast, hueOf: hueOf, hsl2hex: hsl2hex,
     pattern: function (id, c, a) { return (PATTERNS[id] || PATTERNS.none).f(c, a); },
     LEGACY: { mint: 'forest-02', berry: 'cute-01', jirai: 'jirai-01', moon: 'space-03', kraft: 'journal-18', y2k: 'y2k-01' }
