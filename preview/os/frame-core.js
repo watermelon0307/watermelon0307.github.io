@@ -7,6 +7,8 @@
   var S = 512;
   var FK = window.FrameKit = window.FrameKit || {};
   FK.S = S;
+  // 素材包圖片的位置：跟這個檔案同一層的 frame-pack/（工坊、聊天、朋友圈都從 os/ 載入）
+  var PACK_BASE = (function () { try { return new URL('frame-pack/', (document.currentScript && document.currentScript.src) || location.href).href; } catch (e) { return 'frame-pack/'; } })();
 
   // ---------------------------------------------------------------- 小工具
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -407,7 +409,7 @@
     o.mat = { id: mid, rough: num(m.rough, mp.rough, 0, 1), op: num(m.op, mp.op, 0.1, 1), refl: num(m.refl, mp.refl, 0, 1), refr: num(m.refr, mp.refr, 0, 1), glow: num(m.glow, mp.glow, 0, 1), tex: num(m.tex, mp.tex, 0, 1), thick: num(m.thick, mp.thick, 0, 1) };
     var pt = c.pat || {};
     o.pat = { id: FK.PAT && FK.PAT[pt.id] ? pt.id : 'none', col: role(pt.col, 'b'), scale: num(pt.scale, 1, 0.4, 2.5), op: num(pt.op, 0.45, 0, 1) };
-    o.orn = (Array.isArray(c.orn) ? c.orn : []).slice(0, 4).filter(function (x) { return x && FK.ORN && FK.ORN[x.id]; }).map(function (x) { return { id: x.id, col: role(x.col, 'b'), col2: role(x.col2, 'c'), n: num(x.n, 1, 0.3, 3), size: num(x.size, 1, 0.4, 2.5), side: ['out', 'on', 'in'].indexOf(x.side) >= 0 ? x.side : 'out', arc: ['full', 'top', 'bottom', 'sides'].indexOf(x.arc) >= 0 ? x.arc : 'full', mat: x.mat && MATS[x.mat] ? x.mat : 'inherit' }; });
+    o.orn = (Array.isArray(c.orn) ? c.orn : []).slice(0, 4).filter(function (x) { return x && FK.ORN && FK.ORN[x.id]; }).map(function (x) { return { id: x.id, col: role(x.col, 'b'), col2: role(x.col2, 'c'), n: num(x.n, 1, 0.3, 3), size: num(x.size, 1, 0.4, 4), side: ['out', 'on', 'in'].indexOf(x.side) >= 0 ? x.side : 'out', arc: ['full', 'top', 'bottom', 'sides'].indexOf(x.arc) >= 0 ? x.arc : 'full', mat: x.mat && MATS[x.mat] ? x.mat : 'inherit' }; });
     var g = c.glow || {}; o.glow = { col: role(g.col, 'a'), str: num(g.str, 0.45, 0, 1), size: num(g.size, 0.5, 0, 1) };
     var h = c.hl || {}; o.hl = { str: num(h.str, 0.5, 0, 1), ang: num(h.ang, -135, -360, 360) };
     o.decos = (Array.isArray(c.decos) ? c.decos : []).slice(0, 24).filter(function (x) { return x && (x.asset || (FK.MOT && FK.MOT[x.m])); }).map(function (x, i) {
@@ -1114,7 +1116,19 @@
     delAsset: function (id) { return tx('assets', 'readwrite', function (s) { s.delete(id); }); },
     assets: function () { return tx('assets', 'readonly', function (s) { return s.getAll(); }); }
   };
-  FK.assetImage = function (id) { return FK.db.asset(id).then(function (a) { return a && a.data ? FK.loadImage(a.data) : null; }).catch(function () { return null; }); };
+  // 素材包的圖（pk:xxx）放在 frame-pack/；其他是使用者上傳、存在 IndexedDB 的圖
+  FK.packUrl = function (id) { return PACK_BASE + String(id).replace(/^pk:/, '').replace(/[^a-z0-9_-]/gi, '') + '.webp'; };
+  FK.assetImage = function (id) {
+    if (/^pk:/.test(id)) return FK.loadImage(FK.packUrl(id));
+    return FK.db.asset(id).then(function (a) { return a && a.data ? FK.loadImage(a.data) : null; }).catch(function () { return null; });
+  };
+  // 圖片的 data URL（匯出 SVG 要把圖包進檔案裡）
+  FK.assetData = function (id) {
+    if (!/^pk:/.test(id)) return FK.db.asset(id).then(function (a) { return a && a.data || null; }).catch(function () { return null; });
+    return fetch(FK.packUrl(id)).then(function (r) { return r.ok ? r.blob() : null; }).then(function (b) {
+      return b ? new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = function () { res(null); }; fr.readAsDataURL(b); }) : null;
+    }).catch(function () { return null; });
+  };
 
   // 裝備：其他畫面讀 localStorage，不用開 IndexedDB 就能畫
   var EQK = 'warmth.frames.equip';

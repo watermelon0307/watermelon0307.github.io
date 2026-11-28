@@ -167,7 +167,7 @@
     });
   };
   EXP.json = function (cfg) {
-    var c = FK.normalize(cfg), ids = c.decos.filter(function (d) { return d.asset; }).map(function (d) { return d.asset; });
+    var c = FK.normalize(cfg), ids = c.decos.filter(function (d) { return d.asset && !/^pk:/.test(d.asset); }).map(function (d) { return d.asset; });   // 素材包的圖 App 裡本來就有，不用包進去
     return Promise.all(ids.map(function (id) { return FK.db.asset(id).catch(function () { return null; }); })).then(function (as) {
       var assets = {}; as.forEach(function (a, i) { if (a) assets[ids[i]] = a; });
       return new Blob([JSON.stringify({ app: 'WARMTH Avatar Frame', v: 1, cfg: c, assets: assets }, null, 1)], { type: 'application/json' });
@@ -263,7 +263,7 @@
     window.Path2D = function (d) { var p = new P2(d); p._d = typeof d === 'string' ? d : ''; return p; };
     try {
       var assets = {};
-      return Promise.all(c.decos.filter(function (d) { return d.asset; }).map(function (d) { return FK.db.asset(d.asset).then(function (a) { if (a) assets[d.asset] = a.data; }).catch(function () {}); })).then(function () {
+      return Promise.all(c.decos.filter(function (d) { return d.asset; }).map(function (d) { return FK.assetData(d.asset).then(function (u) { if (u) assets[d.asset] = u; }); })).then(function () {
         return (opt.withAvatar && opt.avatar ? toDataUrl(opt.avatar) : Promise.resolve(null)).then(function (av) {
           window.Path2D = function (d) { var p = new P2(d); p._d = typeof d === 'string' ? d : ''; return p; };
           try { return build(av); } finally { window.Path2D = P2; }

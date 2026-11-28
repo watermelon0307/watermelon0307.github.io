@@ -174,3 +174,5 @@ textarea.inp { min-height: 70px; resize: vertical; font-family: ui-monospace, Me
 
 .btn:disabled{opacity:.6;cursor:default}
 .chip:disabled{cursor:default}
+
+.it .th.stk { padding: 10px; box-sizing: border-box; border-radius: 14px; background: rgba(255, 255, 255, .06); }

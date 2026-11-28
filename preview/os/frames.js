@@ -19,7 +19,7 @@
   };
   var TABS = [['lib', '素材庫'], ['shape', '形狀'], ['mat', '材質'], ['color', '配色'], ['deco', '裝飾'], ['fx', '特效'], ['text', '文字'], ['layer', '圖層'], ['anim', '動畫'], ['gen', '生成'], ['scene', '場景']];
   var ROLE_N = { a: '主色', b: '輔色', c: '點綴' };
-  var MOTCATS = [['sweet', '甜美'], ['gothic', '哥德'], ['angel', '天使'], ['cyber', '賽博'], ['luxury', '奢華'], ['magic', '星空'], ['wa', '和風'], ['xianxia', '仙俠'], ['pixel', '像素'], ['liquid', '液態'], ['common', '共用']];
+  var MOTCATS = [['pk', '貼紙包'], ['sweet', '甜美'], ['gothic', '哥德'], ['angel', '天使'], ['cyber', '賽博'], ['luxury', '奢華'], ['magic', '星空'], ['wa', '和風'], ['xianxia', '仙俠'], ['pixel', '像素'], ['liquid', '液態'], ['common', '共用']];
   var ROLES = [['a', '主色'], ['b', '輔色'], ['c', '點綴'], ['w', '白'], ['k', '黑'], ['g', '金'], ['s', '銀']];
 
   function toast(t) { var el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(function () { el.classList.remove('on'); }, 2400); }
@@ -171,7 +171,7 @@
 
   // ===== 素材庫
   PANELS.lib = function () {
-    var L = FK.library(), st = S.lib, h = '<div class="seg" role="group">' + [['all', '全部 500'], ['fav', '收藏'], ['recent', '最近用過'], ['mine', '我的作品']].map(function (o) { return '<button type="button" data-act="lib" data-f="seg" data-v="' + o[0] + '" aria-pressed="' + (st.seg === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>';
+    var L = FK.library(), st = S.lib, h = '<div class="seg" role="group">' + [['all', '全部 ' + L.length], ['fav', '收藏'], ['recent', '最近用過'], ['mine', '我的作品']].map(function (o) { return '<button type="button" data-act="lib" data-f="seg" data-v="' + o[0] + '" aria-pressed="' + (st.seg === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>';
     if (st.seg === 'mine') return h + mineList();
     if (st.seg === 'all') {
       h += '<input class="inp" style="margin-top:10px" type="search" data-lib="q" value="' + esc(st.q) + '" placeholder="搜尋：蝴蝶結、星空、像素…" aria-label="搜尋頭像框">';
@@ -252,7 +252,9 @@
     return out.map(function (o, i) { var c = clone(S.cfg); c.pal.a = o[1][0]; c.pal.b = o[1][1]; c.pal.c = o[1][2]; c.fx = []; S.tmp['var' + i] = c; return { n: o[0], c: c }; });
   }
   // ===== 裝飾、框飾、花紋
-  function decoName(d) { return d.asset ? (d.name || '匯入的圖片') : (FK.MOT[d.m] ? FK.MOT[d.m].n : d.m); }
+  function decoName(d) { return d.asset ? ((FK.packName && FK.packName(d.asset)) || d.name || '匯入的圖片') : (FK.MOT[d.m] ? FK.MOT[d.m].n : d.m); }
+  // 素材包的圖片框（頭像對齊圖中間的洞）：不能換配色、材質、形狀
+  function isPackFrame(c) { return (c || S.cfg).decos.some(function (d) { return d.asset && /^pk:f/.test(d.asset); }); }
   PANELS.deco = function () {
     var h = '', dc = S.cfg.decos[S.sel];
     if (dc) {
@@ -272,7 +274,8 @@
       return h;
     }
     h += '<div class="sec">加裝飾<small>點一下加到框上，接著可以拖曳</small></div><div class="chips scroll">' + MOTCATS.map(function (c) { return '<button type="button" class="chip" data-act="motcat" data-v="' + c[0] + '" aria-pressed="' + (S.motCat === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>';
-    h += '<div class="grid g4" style="margin-top:8px">' + Object.keys(FK.MOT).filter(function (id) { return FK.MOT[id].cat === S.motCat; }).map(function (id) { return '<button type="button" class="it" data-act="adddeco" data-v="' + id + '">' + th('mot', id) + '<b>' + FK.MOT[id].n + '</b></button>'; }).join('') + '</div>';
+    if (S.motCat === 'pk') h += '<div class="grid g4" style="margin-top:8px">' + (FK.PACK ? FK.PACK.stickers : []).map(function (x) { return '<button type="button" class="it" data-act="addsticker" data-v="' + x.id + '"><img class="th stk" alt="" loading="lazy" src="' + esc(FK.packUrl(x.id)) + '"><b>' + esc(x.n) + '</b></button>'; }).join('') + '</div><p class="note">對話泡泡貼紙，會加在頭像右上角，可以拖到別的位置。</p>';
+    else h += '<div class="grid g4" style="margin-top:8px">' + Object.keys(FK.MOT).filter(function (id) { return FK.MOT[id].cat === S.motCat; }).map(function (id) { return '<button type="button" class="it" data-act="adddeco" data-v="' + id + '">' + th('mot', id) + '<b>' + FK.MOT[id].n + '</b></button>'; }).join('') + '</div>';
     h += '<button type="button" class="btn block" style="margin-top:10px" data-act="upload">匯入自己的素材（PNG、WebP、SVG）</button>';
     if (S.cfg.decos.length) h += '<div class="sec">框上的裝飾<small>點一下選取</small></div><div class="chips">' + S.cfg.decos.map(function (d, i) { return '<button type="button" class="chip" data-act="seldeco" data-i="' + i + '">' + esc(decoName(d)) + '<i>' + (d.layer === 'back' ? '後' : '前') + '</i></button>'; }).join('') + '</div>';
     // 框飾
@@ -281,7 +284,7 @@
       var k2 = 'orn.' + i + '.';
       h += '<div class="card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><b style="flex:1;font-size:13px">' + esc(FK.ORN[o.id].n) + '</b><button type="button" class="chip" data-act="rmorn" data-i="' + i + '">移除</button></div>' +
         seg(k2 + 'side', [['out', '框外'], ['on', '框上'], ['in', '框內']]) + '<div style="height:6px"></div>' + seg(k2 + 'arc', [['full', '整圈'], ['top', '上半'], ['bottom', '下半'], ['sides', '左右']]) +
-        rng('密度', k2 + 'n', 0.3, 3, 0.05, FMT.n1) + rng('大小', k2 + 'size', 0.4, 2.5, 0.05, FMT.n1) + '<div class="sec" style="margin:8px 0 6px">顏色</div>' + roleChips(k2 + 'col') + '</div>';
+        rng('密度', k2 + 'n', 0.3, 3, 0.05, FMT.n1) + rng('大小', k2 + 'size', 0.4, 4, 0.05, FMT.n1) + '<div class="sec" style="margin:8px 0 6px">顏色</div>' + roleChips(k2 + 'col') + '</div>';
     });
     if (S.cfg.orn.length < 4) h += '<div class="chips scroll" style="margin-top:8px">' + Object.keys(FK.ORN).map(function (id) { return '<button type="button" class="chip" data-act="addorn" data-v="' + id + '">＋ ' + FK.ORN[id].n + '</button>'; }).join('') + '</div>';
     // 花紋
@@ -358,8 +361,9 @@
   PANELS.gen = function () {
     var h = '<div class="sec">用文字描述<small>需要已設定的 AI</small></div><div class="card"><textarea class="inp" id="aiq" placeholder="例如：粉紫色的夢幻雲朵框，上面有兔耳和星星，會飄雪" style="font-family:inherit;font-size:14px">' + esc(S.aiq || '') + '</textarea><button type="button" class="btn p block" style="margin-top:8px" data-act="ai">' + (S.busy ? '生成中…' : '生成頭像框') + '</button><p class="note" id="aist">AI 只會挑形狀、材質、配色、裝飾的位置與特效，結果一樣可以拆開修改。沒有 AI 時會改用關鍵字配對素材庫。</p></div>';
     h += '<div class="sec">參考圖配色<small>圖片只在這台裝置分析</small></div><div class="row2"><button type="button" class="btn" data-act="ref" data-v="pal">只換配色</button><button type="button" class="btn" data-act="ref" data-v="pick">挑最像的一款再換色</button></div>';
-    h += '<div class="sec">局部重抽<small>其他部分保持不變</small></div><div class="row2"><button type="button" class="btn" data-act="reroll" data-v="pal">配色</button><button type="button" class="btn" data-act="reroll" data-v="mat">材質</button><button type="button" class="btn" data-act="reroll" data-v="shape">形狀</button><button type="button" class="btn" data-act="reroll" data-v="deco">裝飾</button><button type="button" class="btn" data-act="reroll" data-v="fx">特效</button></div>';
-    h += '<div class="sec">主題變換<small>保留形狀和裝飾，換成另一個系列的質感</small></div><div class="chips">' + FK.SERIES.map(function (s) { return '<button type="button" class="chip" data-act="theme" data-v="' + s.id + '" aria-pressed="' + (S.cfg.series === s.id) + '">' + s.n + '</button>'; }).join('') + '</div>';
+    h += '<div class="sec">局部重抽<small>其他部分保持不變</small></div><div class="row2"><button type="button" class="btn" data-act="reroll" data-v="pal"' + (isPackFrame() ? ' disabled' : '') + '>配色</button><button type="button" class="btn" data-act="reroll" data-v="mat"' + (isPackFrame() ? ' disabled' : '') + '>材質</button><button type="button" class="btn" data-act="reroll" data-v="shape"' + (isPackFrame() ? ' disabled' : '') + '>形狀</button><button type="button" class="btn" data-act="reroll" data-v="deco">裝飾</button><button type="button" class="btn" data-act="reroll" data-v="fx">特效</button></div>';
+    if (isPackFrame()) h += '<p class="note">這是素材包的圖片框：配色、材質、形狀和主題變換不能用，裝飾和特效可以重抽。</p>';
+    h += '<div class="sec">主題變換<small>保留形狀和裝飾，換成另一個系列的質感</small></div><div class="chips">' + FK.SERIES.filter(function (s) { return FK.seriesData(s.id) && !isPackFrame(); }).map(function (s) { return '<button type="button" class="chip" data-act="theme" data-v="' + s.id + '" aria-pressed="' + (S.cfg.series === s.id) + '">' + s.n + '</button>'; }).join('') + '</div>';
     h += '<div class="sec">配色變體</div><div class="grid">' + variants().map(function (v, i) { return '<button type="button" class="it" data-act="var" data-i="' + i + '">' + th('tmp', 'var' + i) + '<b>' + v.n + '</b></button>'; }).join('') + '</div>';
     return h;
   };
@@ -527,16 +531,18 @@
     inp.click();
   }
   function reroll(part) {
-    var sd = FK.seriesData(S.cfg.series) || FK.seriesData(FK.SERIES[Math.floor(Math.random() * FK.SERIES.length)].id), rnd = function (a) { return a[Math.floor(Math.random() * a.length)]; }, c = S.cfg;
+    var withData = FK.SERIES.filter(function (x) { return FK.seriesData(x.id); }), rnd = function (a) { return a[Math.floor(Math.random() * a.length)]; }, c = S.cfg;
+    var sd = FK.seriesData(S.cfg.series) || FK.seriesData(rnd(withData).id);
+    if (isPackFrame() && (part === 'pal' || part === 'mat' || part === 'shape')) { toast('素材包的框是圖片，不能換這個'); return; }
     if (part === 'pal') { var p = rnd(sd.pals); c.pal = { a: p[0], b: p[1], c: p[2], grad: p[3], ang: c.pal.ang }; }
     if (part === 'mat') { var m = rnd(sd.mats.filter(function (x) { return x !== c.mat.id; }).concat(['pearl'])); c.mat = Object.assign({ id: m }, FK.MATS[m].p); }
     if (part === 'shape') { c.shape.id = rnd(sd.shapes.filter(function (x) { return x !== c.shape.id; }).concat(['circle'])); c.shape.seed = 1 + Math.floor(Math.random() * 900); }
-    if (part === 'deco') { var kw = rnd(sd.kw), L = FK.library().filter(function (x) { return x.series === sd.id && x.kw === kw.n && x.decos.length; }), src = rnd(L.length ? L : FK.library()); c.decos = clone(src.decos); S.sel = -1; }
+    if (part === 'deco') { var kw = rnd(sd.kw), L = FK.library().filter(function (x) { return x.series === sd.id && x.kw === kw.n && x.decos.length; }), src = rnd(L.length ? L : FK.library()); c.decos = c.decos.filter(function (d) { return d.asset && /^pk:f/.test(d.asset); }).concat(clone(src.decos).filter(function (d) { return !(d.asset && /^pk:f/.test(d.asset)); })).slice(0, 24); S.sel = -1; }
     if (part === 'fx') { var n = Math.max(1, c.fx.length), ids = sd.fx.slice().sort(function () { return Math.random() - 0.5; }).slice(0, n); c.fx = ids.map(function (id) { return { id: id, spd: 1, n: 0.5, amp: 0.5, dir: 1, delay: 0, dur: null, loop: 'loop', when: 'always', col: 'c' }; }); }
     apply({ panel: true });
   }
   function themeTo(id) {
-    var sd = FK.seriesData(id); if (!sd) return; var p = sd.pals[Math.floor(Math.random() * sd.pals.length)], m = sd.mats[0];
+    var sd = FK.seriesData(id); if (!sd || isPackFrame()) return; var p = sd.pals[Math.floor(Math.random() * sd.pals.length)], m = sd.mats[0];
     S.cfg.series = id; S.cfg.pal = { a: p[0], b: p[1], c: p[2], grad: p[3], ang: S.cfg.pal.ang }; S.cfg.mat = Object.assign({ id: m }, FK.MATS[m].p);
     if (S.cfg.fx.length) S.cfg.fx = S.cfg.fx.map(function (f, i) { return Object.assign({}, f, { id: sd.fx[i % sd.fx.length] }); });
     apply({ panel: true }); toast('換成「' + sd.n + '」的質感');
@@ -620,6 +626,7 @@
       case 'seldeco': S.sel = +b.getAttribute('data-i'); if (S.tab !== 'anim' && S.tab !== 'layer') S.tab = 'deco'; renderTabs(); renderPanel(); break;
       case 'motcat': S.motCat = v; renderPanel(true); break;
       case 'adddeco': addDeco(v); break;
+      case 'addsticker': addSticker(v); break;
       case 'decocol': var dc0 = S.cfg.decos[S.sel]; if (dc0) { dc0.col = dc0.col ? null : { a: S.cfg.pal.a, b: S.cfg.pal.b, c: S.cfg.pal.c }; apply({ panel: true }); } break;
       case 'dup': case 'mirror': var src2 = S.cfg.decos[S.sel]; if (src2 && S.cfg.decos.length < 24) { var cp = clone(src2); cp.id = 'd' + Date.now().toString(36); if (a === 'mirror') { cp.x = -cp.x; cp.flip = !cp.flip; cp.r = -cp.r; cp.kf.forEach(function (k) { k.x = -k.x; k.r = -k.r; }); } else { cp.x += 0.12; cp.y += 0.12; } S.cfg.decos.push(cp); S.sel = S.cfg.decos.length - 1; apply({ panel: true }); } else if (src2) toast('最多 24 個裝飾'); break;
       case 'order': var j = S.sel + (+v); if (j >= 0 && j < S.cfg.decos.length) { var arr = S.cfg.decos, t = arr[S.sel]; arr[S.sel] = arr[j]; arr[j] = t; S.sel = j; apply({ panel: true }); } break;
@@ -662,6 +669,13 @@
     add.forEach(function (d, i) { d.id = 'd' + Date.now().toString(36) + i; S.cfg.decos.push(d); });
     S.sel = S.cfg.decos.length - add.length; apply({ panel: true });
     hint('加了「' + m.n + '」' + (add.length > 1 ? '（一對）' : '') + '：在預覽上拖曳調整');
+  }
+  function addSticker(id) {
+    if (S.cfg.decos.length >= 24) { toast('最多 24 個裝飾'); return; }
+    var x = FK.PACK && FK.PACK.byId[id]; if (!x) return;
+    var d = FK.packSticker(x); d.id = 'd' + Date.now().toString(36);
+    S.cfg.decos.push(d); S.sel = S.cfg.decos.length - 1; apply({ panel: true });
+    hint('加了「' + x.n + '」：在預覽上拖曳調整');
   }
   function addFx(id) {
     if (S.cfg.fx.length >= 3) { toast('最多 3 個特效'); return; }
