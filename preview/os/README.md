@@ -20,8 +20,13 @@
   - 音樂：網易雲雲端播放器
   - 設定：Icon 工坊、網易雲、切回舊介面；AI 與語音／外部服務／清除資料 轉到舊介面的對應頁
 - `icons.js`＋`IconStudio.html`：Icon 工坊（17 種畫法＋導入圖片）。設定存 `localStorage` 的 `warmth.icons`，圖片存 IndexedDB（`warmth-os`／`icons`）。
-- `Anima.html`＋`anima.js`／`anima.css`／`anima-cards.js`：ANIMA 次元小窩（個人小窩主頁、自介卡工坊 8 種模板可存成 PNG、谷子展示櫃、同好手帳、OC 圖鑑、6 種主題、JSON 備份）。
+- `Anima.html`＋`anima.js`／`anima.css`／`anima-cards.js`：ANIMA 次元小窩（個人小窩主頁、自介卡工坊 8 種模板＋「跟隨主題」可存成 PNG、谷子展示櫃、同好手帳、OC 圖鑑、JSON 備份）。
   資料存 IndexedDB `anima`（`kv`／`img`），只在這台裝置；同好的私人筆記不會出現在任何分享圖片；從 WARMTH 匯入的角色標成 NPC。
+- ANIMA 主題（右上角調色盤＝主題工作室）：
+  - `anima-themes.js`：39 個系列 × 20 款＝780 款。每款由名字裡的關鍵字決定配色、圖案、紋樣、卡片材質、頭像框、動態特效，再疊上系列的字體、導覽列、按鈕、播放器與分享卡模板；所有主題的文字對比都 ≥ 4.5。
+  - `anima-look.js`：把主題套到畫面（CSS 變數、材質／頭像框／導覽列／按鈕的產生式 CSS、canvas 背景特效、按鍵音效）以及預覽縮圖。
+  - `anima-studio.js`／`anima-studio.css`：瀏覽、搜尋、整頁試穿、收藏、混搭（配色、紋樣、裝飾、材質、不透明度、圓角、頭像框、特效、字體、版式，可復原／重做、草稿自動保存）、我的主題（存成 base＋覆寫，不改官方主題；可匯出／匯入 JSON）、日夜／四季／節日／每日隨機／自訂時段自動切換、畫質／省電／減少動態。
+  - 設定存在 `kv` 的 `look`；上一次套用的變數另外快取在 localStorage `anima.lookc`，開啟時不會閃預設色。
 
 其他畫面目前照設計稿的原型邏輯運作（資料存在 `localStorage` 的 `warmth.*`），之後逐頁接上 App 的資料。
 

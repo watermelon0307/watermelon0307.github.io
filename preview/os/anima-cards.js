@@ -314,10 +314,13 @@
   /** card: { tpl, ratio, title, sub, avatar(dataURL), fields:[{label,value,on}] } */
   function render(card) {
     var t = T[card.tpl] || T.mint, R = RATIOS[card.ratio] || RATIOS.tall, w = R[0];
+    // pal：主題配色（「跟隨主題」的卡片用），只接受 #RRGGBB
+    var C = t.c;
+    if (card.pal && typeof card.pal === 'object') { C = Object.assign({}, t.c); Object.keys(t.c).forEach(function (k) { if (/^#[0-9a-fA-F]{6}$/.test(card.pal[k] || '')) C[k] = card.pal[k]; }); }
     var fields = (card.fields || []).filter(function (x) { return x && x.on !== false && String(x.value || '').trim(); });
     var avatarHref = card.avatar || '';
     function build(size, fixedH) {
-      var x = { w: w, pad: t.pad, top: t.top, c: t.c, title: card.title || '我的自介', sub: card.sub || '' };
+      var x = { w: w, pad: t.pad, top: t.top, c: C, title: card.title || '我的自介', sub: card.sub || '' };
       var clipN = 0, defs = '';
       x.avatar = function (cx, cy, r, shape) {
         var id = 'av' + (clipN++), clip;
@@ -325,7 +328,7 @@
         else if (shape === 'arch') clip = '<path d="M' + (cx - r) + ' ' + (cy + r * 1.15) + 'V' + cy + 'A' + r + ' ' + r + ' 0 0 1 ' + (cx + r) + ' ' + cy + 'V' + (cy + r * 1.15) + 'Z"/>';
         else clip = '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '"/>';
         defs += '<clipPath id="' + id + '">' + clip + '</clipPath>';
-        if (!avatarHref) return '<g clip-path="url(#' + id + ')"><rect x="' + (cx - r) + '" y="' + (cy - r * 1.2) + '" width="' + (2 * r) + '" height="' + (2.4 * r) + '" fill="' + t.c.chip + '"/>' + '<circle cx="' + cx + '" cy="' + (cy - r * 0.18) + '" r="' + (r * 0.34) + '" fill="#fff" opacity=".8"/><path d="M' + (cx - r * 0.62) + ' ' + (cy + r * 0.78) + 'a' + (r * 0.62) + ' ' + (r * 0.5) + ' 0 0 1 ' + (r * 1.24) + ' 0" fill="#fff" opacity=".8"/></g>';
+        if (!avatarHref) return '<g clip-path="url(#' + id + ')"><rect x="' + (cx - r) + '" y="' + (cy - r * 1.2) + '" width="' + (2 * r) + '" height="' + (2.4 * r) + '" fill="' + C.chip + '"/>' + '<circle cx="' + cx + '" cy="' + (cy - r * 0.18) + '" r="' + (r * 0.34) + '" fill="#fff" opacity=".8"/><path d="M' + (cx - r * 0.62) + ' ' + (cy + r * 0.78) + 'a' + (r * 0.62) + ' ' + (r * 0.5) + ' 0 0 1 ' + (r * 1.24) + ' 0" fill="#fff" opacity=".8"/></g>';
         return '<image href="' + avatarHref + '" x="' + (cx - r) + '" y="' + (cy - r * (shape === 'arch' ? 1 : 1)) + '" width="' + (2 * r) + '" height="' + (2 * r * (shape === 'arch' ? 1.15 : 1)) + '" preserveAspectRatio="xMidYMid slice" clip-path="url(#' + id + ')"/>';
       };
       var head = t.head(x), y = head.y + size, body = '';
@@ -335,7 +338,7 @@
         body += r.svg; y += r.h;
       });
       var h = fixedH || Math.max(y + t.pad + 60, 900);
-      return { h: h, end: y, svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '">' + t.bg(w, h, t.c) + '<defs>' + defs + '</defs>' + head.svg + body + t.deco(w, h, t.c) + '</svg>' };
+      return { h: h, end: y, svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '">' + t.bg(w, h, C) + '<defs>' + defs + '</defs>' + head.svg + body + t.deco(w, h, C) + '</svg>' };
     }
     if (!R[1]) { var lg = build(40); return { svg: lg.svg, w: w, h: lg.h, fit: true }; }
     // 固定尺寸：字太多就縮小字級，最小 26px；還是放不下就提示改用長圖

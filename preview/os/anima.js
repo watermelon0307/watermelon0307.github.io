@@ -7,6 +7,17 @@
   var FILE = document.getElementById('file'), JSONF = document.getElementById('jsonFile');
   var AC = window.AnimaCards;
   var W = window.WOS || null;
+  var AT = window.AnimaThemes, AL = window.AnimaLook;
+  // 上次用的主題先套上（資料庫讀完之前就不會閃一下預設色）
+  (function () {
+    try {
+      var c = JSON.parse(localStorage.getItem('anima.lookc') || 'null');
+      if (!c || !c.v) return;
+      Object.keys(c.v).forEach(function (k) { if (/^--[\w-]+$/.test(k)) R.style.setProperty(k, String(c.v[k])); });
+      Object.keys(c.a || {}).forEach(function (k) { if (/^[a-z]+$/.test(k)) R.setAttribute('data-' + k, String(c.a[k])); });
+      if (/^#[0-9a-fA-F]{6}$/.test(c.p || '')) document.body.style.background = c.p;
+    } catch (e) {}
+  })();
 
   // ---------- 小工具 ----------
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -79,14 +90,6 @@
   function ensure(ids) { return Promise.all(ids.filter(Boolean).map(img.get)); }
 
   // ---------- 資料 ----------
-  var THEMES = [
-    { id: 'mint', n: '薄荷森系', c: ['#EDF3EC', '#4F8F72', '#F0B6C4'] },
-    { id: 'berry', n: '草莓牛奶', c: ['#FFF1F4', '#D9577A', '#8CC7A1'] },
-    { id: 'jirai', n: '地雷黑粉', c: ['#16111A', '#FF8FBF', '#FFFFFF'] },
-    { id: 'moon', n: '月光星語', c: ['#0F1533', '#FFE19A', '#C9B8FF'] },
-    { id: 'kraft', n: '牛皮紙手帳', c: ['#EAD9C0', '#6F8248', '#D98B6B'] },
-    { id: 'y2k', n: 'Y2K 電子銀', c: ['#E3E7F0', '#3D6BFF', '#FF6FD8'] }
-  ];
   var SECTIONS = [['card', '我的自介卡'], ['oshi', '推し'], ['music', '正在聽'], ['items', '收藏精選'], ['ocs', '我的 OC'], ['notice', '公告欄']];
   var CATS = ['吧唧', '立牌', '小卡', '色紙', '掛件', '玩偶', '海報', '其他'];
   var STATUS = ['已收藏', '願望清單', '預購中', '待到貨', '已交換', '已轉讓'];
@@ -94,6 +97,7 @@
   var S = {
     profile: { name: '', handle: '', bio: '', mbti: '', birthday: '', avatar: '', cover: '', tags: [], oshi: [], music: { title: '', artist: '' }, notice: '', homeCard: '', sections: SECTIONS.map(function (s) { return { id: s[0], on: true }; }) },
     cards: [], items: [], friends: [], ocs: [],
+    look: AL.norm(null),
     prefs: { theme: 'mint', tab: 'home', view: 'grid', itemStatus: '', itemCat: '', friendFilter: 'all', q: '' }
   };
   var timers = {};
@@ -101,14 +105,17 @@
     clearTimeout(timers[key]);
     timers[key] = setTimeout(function () { kv.set(key, S[key]).catch(function () { if (dbOK) { dbOK = false; toast('沒有存到：這個瀏覽器不能使用本機儲存'); } }); }, 200);
   }
+  var lookLoaded = false;
   function load() {
-    return Promise.all(['profile', 'cards', 'items', 'friends', 'ocs', 'prefs'].map(function (k) {
+    return Promise.all(['profile', 'cards', 'items', 'friends', 'ocs', 'prefs', 'look'].map(function (k) {
       return kv.get(k).then(function (v) {
         if (v === undefined || v === null) return;
+        if (k === 'look') { S.look = AL.norm(v); lookLoaded = true; return; }
         if (k === 'profile' || k === 'prefs') S[k] = Object.assign(S[k], v);
         else if (Array.isArray(v)) S[k] = v;
       });
     })).catch(function () { dbOK = false; toast('這個瀏覽器不能使用本機儲存，資料只會留在這次'); }).then(function () {
+      if (!lookLoaded) S.look = AL.norm(null, S.prefs.theme);
       var have = S.profile.sections.map(function (s) { return s.id; });
       SECTIONS.forEach(function (s) { if (have.indexOf(s[0]) < 0) S.profile.sections.push({ id: s[0], on: true }); });
     });
@@ -212,15 +219,48 @@
   var confirmFn = null;
   function val(name) { var e = $('[name="' + name + '"]', SH); return e ? e.value.trim() : ''; }
 
-  // ---------- 分頁 ----------
-  function setTab(t) {
-    S.prefs.tab = t; persist('prefs');
-    $$('.tabs button').forEach(function (b) { if (b.getAttribute('data-tab') === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-    render();
-    V.scrollTop = 0;
+  // ---------- 主題 ----------
+  var curTheme = null, curId = '';
+  function applyLook() {
+    var a = AL.active(S.look);
+    curTheme = a.t; curId = a.id;
+    AL.apply(R, a.t, S.look);
+    if (window.AnimaStudio && AnimaStudio.isOpen()) AL.pauseApp(true);
+    try {
+      localStorage.setItem('anima.lookc', JSON.stringify({ id: a.id, p: a.t.paper, v: AT.vars(a.t), a: { mat: a.t.mat, nav: a.t.nav, btn: a.t.btn, frame: a.t.frame, music: a.t.music, deco: a.t.motifs.length ? 'on' : 'none', dark: a.t.dark ? '1' : '0' } }));
+    } catch (e) {}
   }
-  function render() {
-    R.setAttribute('data-theme', S.prefs.theme || 'mint');
+  // 自動切換：每分鐘看一次現在該用哪一款
+  function autoCheck() {
+    if (S.look.auto.mode === 'manual' || document.hidden) return;
+    var id = AL.activeId(S.look);
+    if (id === curId) return;
+    applyLook();
+    if (!(window.AnimaStudio && AnimaStudio.isOpen())) render();
+    toast('換成「' + AL.byId(S.look, id).name + '」了');
+  }
+  setInterval(autoCheck, 60000);
+  document.addEventListener('visibilitychange', autoCheck);
+
+  // ---------- 分頁 ----------
+  var TABS = ['home', 'cards', 'items', 'friends', 'ocs'];
+  var TIND = document.createElement('i');
+  TIND.className = 'tind'; TIND.setAttribute('aria-hidden', 'true');
+  $('.tabs').insertBefore(TIND, $('.tabs').firstChild);
+  function paintTabs(t) {
+    $$('.tabs button').forEach(function (b) { if (b.getAttribute('data-tab') === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    TIND.style.setProperty('--ti', Math.max(0, TABS.indexOf(t)));
+  }
+  function setTab(t) {
+    var from = TABS.indexOf(S.prefs.tab), to = TABS.indexOf(t);
+    S.prefs.tab = t; persist('prefs');
+    paintTabs(t);
+    render(from !== to);
+    V.scrollTop = 0;
+    if (from !== to && !AL.reduced(S.look) && V.animate) V.animate([{ opacity: 0, transform: 'translateX(' + (to > from ? 22 : -22) + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.2,.9,.15,1)' });
+    if (from !== to && S.look.sound && curTheme) AL.sound(curTheme.sound);
+  }
+  function render(tabChanged) {
     var t = S.prefs.tab, h = '';
     if (t === 'cards') h = viewCards();
     else if (t === 'items') h = viewItems();
@@ -231,7 +271,7 @@
     var old = $('.fab'); if (old) old.remove();
     if (t === 'items' || t === 'friends' || t === 'ocs' || t === 'cards') {
       var fab = document.createElement('button');
-      fab.className = 'fab'; fab.setAttribute('data-act', 'new-' + t); fab.setAttribute('aria-label', { items: '新增收藏', friends: '新增同好', ocs: '新增 OC', cards: '新增自介卡' }[t]);
+      fab.className = 'fab' + (tabChanged ? ' in' : ''); fab.setAttribute('data-act', 'new-' + t); fab.setAttribute('aria-label', { items: '新增收藏', friends: '新增同好', ocs: '新增 OC', cards: '新增自介卡' }[t]);
       fab.innerHTML = I.plus; R.appendChild(fab);
     }
     hydrate(V);
@@ -242,8 +282,8 @@
   // ---------- 小窩主頁 ----------
   function viewHome() {
     var p = S.profile, h = '';
-    h += '<div class="cover"' + (p.cover ? ' data-bg="' + esc(p.cover) + '" style="background-size:cover;background-position:center"' : '') + '></div>';
-    h += '<div class="who"><div class="ava">' + (p.avatar ? imgTag(p.avatar, '頭像') : I.person) + '</div><div class="nm"><b>' + (p.name ? esc(p.name) : '還沒有名字') + '</b><span>' + (p.handle ? '@' + esc(p.handle.replace(/^@/, '')) : '點「布置小窩」放上你的名字') + '</span></div></div>';
+    h += '<div class="cover"' + (p.cover ? ' data-bg="' + esc(p.cover) + '" style="background-size:cover;background-position:center"' : '') + '>' + AL.decoHtml('dk') + '</div>';
+    h += '<div class="who"><div class="avf"><div class="ava">' + (p.avatar ? imgTag(p.avatar, '頭像') : I.person) + '</div></div><div class="nm"><b>' + (p.name ? esc(p.name) : '還沒有名字') + '</b><span>' + (p.handle ? '@' + esc(p.handle.replace(/^@/, '')) : '點「布置小窩」放上你的名字') + '</span></div></div>';
     if (p.bio) h += '<p class="bio hand">' + esc(p.bio) + '</p>';
     var chips = [];
     if (p.mbti) chips.push(esc(p.mbti));
@@ -298,8 +338,11 @@
     return '';
   }
   function cardData(c) {
-    return { tpl: c.tpl, ratio: c.ratio, title: c.title, sub: c.sub, avatar: c.avatar ? imgCache[c.avatar] || '' : '', fields: c.fields };
+    var d = { tpl: c.tpl, ratio: c.ratio, title: c.title, sub: c.sub, avatar: c.avatar ? imgCache[c.avatar] || '' : '', fields: c.fields };
+    if (c.tpl === 'auto' && curTheme) { d.tpl = curTheme.cardTpl; d.pal = AT.cardPal(curTheme); }
+    return d;
   }
+  function tplName(id) { if (id === 'auto') return '跟隨主題'; var t = AC.TEMPLATES.filter(function (x) { return x.id === id; })[0]; return t ? t.n : ''; }
   function renderHomeCard() {
     var el = $('#homeCardImg');
     if (!el) return;
@@ -362,8 +405,7 @@
     var h = '<div class="sec" style="margin-top:8px">' + secHead('自介卡工坊') + '<p class="muted" style="margin:-4px 2px 0;font-size:13px">選模板、勾要放的欄位，存成圖片分享；私人筆記不會出現在卡片上。</p></div>';
     if (!S.cards.length) return h + '<div class="sec paper empty"><b>還沒有自介卡</b>右下角的「＋」開始做第一張，會先帶入你在小窩填的資料。</div>';
     h += '<div class="cgrid">' + S.cards.map(function (c) {
-      var t = AC.TEMPLATES.filter(function (x) { return x.id === c.tpl; })[0] || {};
-      return '<button data-act="open-card" data-id="' + esc(c.id) + '"><div class="th" data-card="' + esc(c.id) + '">' + (c.id === S.profile.homeCard ? '<em>小窩首頁</em>' : '') + '</div><b>' + esc(c.title || '未命名') + '</b><small>' + esc(t.n || '') + (c.kind === 'oc' ? '・OC 名片' : '') + '</small></button>';
+      return '<button data-act="open-card" data-id="' + esc(c.id) + '"><div class="th" data-card="' + esc(c.id) + '">' + (c.id === S.profile.homeCard ? '<em>小窩首頁</em>' : '') + '</div><b>' + esc(c.title || '未命名') + '</b><small>' + esc(tplName(c.tpl)) + (c.kind === 'oc' ? '・OC 名片' : '') + '</small></button>';
     }).join('') + '</div><div class="foot"></div>';
     return h;
   }
@@ -377,14 +419,14 @@
   var ed = null;
   function newCard(src) {
     var p = S.profile;
-    var c = { id: uid('c'), kind: src && src.kind === 'oc' ? 'oc' : 'self', ocId: src && src.oc ? src.oc.id : '', tpl: src && src.kind === 'oc' ? 'moon' : 'mint', ratio: 'tall',
+    var c = { id: uid('c'), kind: src && src.kind === 'oc' ? 'oc' : 'self', ocId: src && src.oc ? src.oc.id : '', tpl: 'auto', ratio: 'tall',
       title: src && src.oc ? src.oc.name : (p.name || '我的自介'), sub: src && src.oc ? [src.oc.species, src.oc.world].filter(Boolean).join('・') : (p.handle ? '@' + p.handle : ''),
       avatar: src && src.oc ? src.oc.img : p.avatar, fields: defaultFields(src), updated: Date.now() };
     openCardEditor(c, true);
   }
   function openCardEditor(c, isNew) {
     ed = clone(c); ed.__new = !!isNew;
-    var tpls = AC.TEMPLATES.map(function (t) { return '<button class="tpl" data-act="tpl" data-id="' + t.id + '" aria-pressed="' + (ed.tpl === t.id) + '"><i data-tplpv="' + t.id + '"></i>' + esc(t.n) + '</button>'; }).join('');
+    var tpls = [{ id: 'auto', n: '跟隨主題' }].concat(AC.TEMPLATES).map(function (t) { return '<button class="tpl" data-act="tpl" data-id="' + t.id + '" aria-pressed="' + (ed.tpl === t.id) + '"><i data-tplpv="' + t.id + '"></i>' + esc(t.n) + '</button>'; }).join('');
     var ratios = Object.keys(AC.RATIOS).map(function (k) { return '<button class="chip" data-act="ratio" data-id="' + k + '" aria-pressed="' + (ed.ratio === k) + '">' + esc(AC.RATIOS[k][2]) + '</button>'; }).join('');
     var body = '<div class="editor"><div class="pv"><img id="cardPv" alt="卡片預覽"></div><p id="fitNote" class="muted" style="margin:6px 18px 0;font-size:12px" hidden>內容比較多，字會自動縮小；放不下時建議改用「長圖」。</p>' +
       '<div class="sec" style="margin-top:12px"><div class="sec-h"><h2>模板</h2></div></div><div class="tpls">' + tpls + '</div>' +
@@ -424,7 +466,7 @@
   function paintTplThumbs() {
     if (!ed) return;
     $$('[data-tplpv]', SH).forEach(function (el) {
-      var d = cardData(ed); d.tpl = el.getAttribute('data-tplpv'); d.ratio = 'tall';
+      var d = cardData(Object.assign({}, ed, { tpl: el.getAttribute('data-tplpv') })); d.ratio = 'tall';
       el.style.backgroundImage = 'url("' + AC.svgUrl(AC.render(d).svg) + '")';
     });
   }
@@ -658,9 +700,9 @@
 
   // ---------- 設定（主題、備份） ----------
   function openSettings() {
-    var body = '<div class="sec" style="margin-top:4px"><div class="sec-h"><h2>主題</h2></div></div><div class="themes">' + THEMES.map(function (t) {
-      return '<button data-act="theme" data-id="' + t.id + '" aria-pressed="' + (S.prefs.theme === t.id) + '"><i style="background:linear-gradient(135deg,' + t.c[0] + ' 0 55%,' + t.c[1] + ' 55% 80%,' + t.c[2] + ' 80%)"></i><span>' + esc(t.n) + '</span></button>';
-    }).join('') + '</div>' +
+    var a = AL.active(S.look), mm = AT.BYID[a.base], sr = AT.SERIES.filter(function (x) { return x.id === mm.series; })[0];
+    var body = '<div class="sec" style="margin-top:4px"><div class="sec-h"><h2>主題</h2></div></div>' +
+      '<button class="tsentry" data-act="studio">' + AL.mock(a.t, { w: 78 }) + '<span><small>目前主題</small><b>' + esc(a.name) + '</b><small>' + esc(a.custom ? '我的主題・以「' + mm.name + '」混搭' : sr.n) + '</small><span class="btn p">打開主題工作室</span></span></button>' +
       '<div class="sec"><div class="sec-h"><h2>備份</h2></div><p class="muted" style="margin:0 2px 10px;font-size:13px;line-height:1.6">所有資料只存在這台裝置。換手機或清除瀏覽器資料前，先匯出備份檔（含圖片和私人筆記，請自己保管）。</p>' +
       '<div class="row wrap"><button class="btn p" data-act="export-json">匯出備份</button><button class="btn" data-act="import-json">從備份還原</button></div></div>' +
       '<div class="sec"><div class="sec-h"><h2>隱私</h2></div><p class="muted" style="margin:0 2px;font-size:13px;line-height:1.6">分享出去的自介卡、小窩圖片只會有你勾選的欄位；同好的私人筆記永遠不會被放進任何圖片。</p></div>' +
@@ -677,7 +719,7 @@
     ids = ids.filter(function (v, i, a) { return v && a.indexOf(v) === i; });
     Promise.all(ids.map(function (id) { return img.get(id).then(function (u) { return [id, u]; }); })).then(function (pairs) {
       var images = {}; pairs.forEach(function (p) { if (p[1]) images[p[0]] = p[1]; });
-      var data = { app: 'ANIMA', version: 1, exported: new Date().toISOString(), profile: S.profile, cards: S.cards, items: S.items, friends: S.friends, ocs: S.ocs, prefs: { theme: S.prefs.theme }, images: images };
+      var data = { app: 'ANIMA', version: 1, exported: new Date().toISOString(), profile: S.profile, cards: S.cards, items: S.items, friends: S.friends, ocs: S.ocs, prefs: { theme: S.prefs.theme }, look: S.look, images: images };
       var blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
       var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'anima-備份-' + today() + '.json';
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
@@ -697,8 +739,9 @@
           Promise.all(Object.keys(imgs).map(function (id) { return /^data:image\//.test(imgs[id]) ? img.put(id, imgs[id]) : null; })).then(function () {
             S.profile = Object.assign(S.profile, d.profile || {}); S.cards = d.cards || []; S.items = d.items || []; S.friends = d.friends || []; S.ocs = d.ocs || [];
             if (d.prefs && d.prefs.theme) S.prefs.theme = d.prefs.theme;
-            ['profile', 'cards', 'items', 'friends', 'ocs', 'prefs'].forEach(persist);
-            closeSheet(); render(); toast('已從備份還原');
+            S.look = d.look ? AL.norm(d.look) : AL.norm(null, d.prefs && d.prefs.theme);
+            ['profile', 'cards', 'items', 'friends', 'ocs', 'prefs', 'look'].forEach(persist);
+            applyLook(); closeSheet(); render(); toast('已從備份還原');
           }, function () { toast('還原失敗：裝置空間不足？'); });
         });
       };
@@ -710,9 +753,9 @@
     confirmSheet('清除所有資料', '會刪掉 ANIMA 裡的小窩、自介卡、收藏、同好、OC 和所有圖片，無法復原。建議先匯出備份。', '全部清除', function () {
       img.all().then(function (keys) { return Promise.all((keys || []).map(img.del)); }).catch(function () {}).then(function () {
         S.profile = { name: '', handle: '', bio: '', mbti: '', birthday: '', avatar: '', cover: '', tags: [], oshi: [], music: { title: '', artist: '' }, notice: '', homeCard: '', sections: SECTIONS.map(function (s) { return { id: s[0], on: true }; }) };
-        S.cards = []; S.items = []; S.friends = []; S.ocs = [];
-        ['profile', 'cards', 'items', 'friends', 'ocs'].forEach(persist);
-        closeSheet(); setTab('home'); toast('已清除');
+        S.cards = []; S.items = []; S.friends = []; S.ocs = []; S.look = AL.norm(null);
+        ['profile', 'cards', 'items', 'friends', 'ocs', 'look'].forEach(persist);
+        applyLook(); closeSheet(); setTab('home'); toast('已清除');
       });
     });
   }
@@ -724,7 +767,7 @@
     var fields = [['生日', p.birthday ? fmtMD(p.birthday) : ''], ['MBTI', p.mbti], ['坑位', (p.tags || []).join('、')], ['推し', p.oshi.map(function (o) { return o.name; }).join('、')], ['正在聽', p.music.title ? p.music.title + (p.music.artist ? '／' + p.music.artist : '') : ''], ['收藏', S.items.length ? S.items.filter(function (x) { return x.status === '已收藏'; }).length + ' 件谷子' : ''], ['OC', S.ocs.map(function (o) { return o.name; }).join('、')], ['公告', p.notice]]
       .filter(function (f) { return f[1]; }).map(function (f) { return { label: f[0], value: f[1], on: true }; });
     ensure([p.avatar]).then(function () {
-      var r = AC.render({ tpl: ({ mint: 'mint', berry: 'berry', jirai: 'jirai', moon: 'moon', kraft: 'mint', y2k: 'y2k' })[S.prefs.theme] || 'mint', ratio: 'long', title: p.name, sub: p.handle ? '@' + p.handle : (p.bio || ''), avatar: p.avatar ? imgCache[p.avatar] : '', fields: fields });
+      var r = AC.render({ tpl: curTheme ? curTheme.cardTpl : 'mint', pal: curTheme ? AT.cardPal(curTheme) : null, ratio: 'long', title: p.name, sub: p.handle ? '@' + p.handle : (p.bio || ''), avatar: p.avatar ? imgCache[p.avatar] : '', fields: fields });
       return AC.toPng(r.svg, r.w, r.h);
     }).then(function (png) { shareImage(png, 'anima-小窩.png'); }, function () { toast('圖片做不出來，稍後再試'); });
   }
@@ -741,7 +784,7 @@
       case 'close': closeSheet(); break;
       case 'confirm-ok': { var f = confirmFn; confirmFn = null; if (f) f(); break; }
       case 'settings': openSettings(); break;
-      case 'theme': S.prefs.theme = id; persist('prefs'); R.setAttribute('data-theme', id); $$('[data-act="theme"]', SH).forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-id') === id); }); render(); break;
+      case 'studio': if (window.AnimaStudio) { if (SH.classList.contains('on')) { closeSheet(); setTimeout(function () { AnimaStudio.open(); }, 160); } else AnimaStudio.open(); } break;
       case 'export-json': exportJSON(); break;
       case 'import-json': importJSON(); break;
       case 'wipe': wipe(); break;
@@ -850,14 +893,42 @@
   });
   SC.addEventListener('click', closeSheet);
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && SH.classList.contains('on')) closeSheet();
+    if (e.key === 'Escape') { if (SH.classList.contains('on')) closeSheet(); else if (window.AnimaStudio && AnimaStudio.isOpen()) AnimaStudio.back(); }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('homecard')) { e.preventDefault(); e.target.click(); }
   });
 
   // ---------- 開始 ----------
+  // 給主題工作室用的介面
+  window.AnimaApp = {
+    R: R, esc: esc, today: today, toast: toast,
+    look: function () { return S.look; },
+    setLook: function (L) { S.look = L; persist('look'); },
+    saveLook: function () { persist('look'); },
+    applyLook: applyLook,
+    refreshView: function () { render(); },
+    openSheet: openSheet, closeSheet: closeSheet, sheetOpen: function () { return SH.classList.contains('on'); },
+    confirmSheet: function (title, msg, ok, fn) { confirmSheet(title, msg, ok, fn); },
+    download: function (name, text) {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000); toast('已匯出');
+    },
+    pickJson: function (cb) {
+      JSONF.value = '';
+      JSONF.onchange = function () {
+        var f = JSONF.files && JSONF.files[0]; if (!f) return;
+        if (f.size > 2000000) { toast('檔案太大，不像是主題檔'); return; }
+        var rd = new FileReader();
+        rd.onload = function () { var d = null; try { d = JSON.parse(rd.result); } catch (e) { d = null; } if (!d) toast('讀不懂這個檔案'); cb(d); };
+        rd.readAsText(f);
+      };
+      JSONF.click();
+    }
+  };
+
   load().then(function () {
     var t = S.prefs.tab || 'home';
-    $$('.tabs button').forEach(function (b) { if (b.getAttribute('data-tab') === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-    render();
+    applyLook();
+    paintTabs(t);
+    render(true);
   });
 })();
