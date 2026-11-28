@@ -12,7 +12,7 @@
     #05060F;
 }
 /* 桌面開著時舊介面不用畫（省電、省記憶體） */
-html.wos-on #root { visibility: hidden !important; }
+html:not(.wos-legacy) #root { visibility: hidden !important; }
 html.wos-on, html.wos-on body { overflow: hidden !important; overscroll-behavior: none; touch-action: pan-x pan-y; }
 
 /* 一個畫面一張卡；手機滿版、平板置中 */
@@ -104,15 +104,6 @@ html.wos-on, html.wos-on body { overflow: hidden !important; overscroll-behavior
 .wos-pill:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 
 /* 第一次切到舊介面時的說明卡 */
-.wos-note {
-  position: fixed; z-index: 10011; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 222px);
-  max-width: 420px; margin: 0 auto; padding: 14px 16px; border-radius: 18px;
-  background: rgba(14, 18, 44, .94); color: #EAF1FF; font: 500 13px/1.55 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, .5), inset 0 0 0 1px rgba(200, 215, 255, .18);
-}
-.wos-note[hidden] { display: none; }
-.wos-note b { color: #CFE0FF; }
-.wos-note button { margin-top: 10px; border: 0; border-radius: 12px; padding: 8px 14px; font: inherit; font-weight: 700; color: #0B0A24; background: linear-gradient(110deg, #8FB8FF, #B49CFF 55%, #FF9FCF); cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
   .wos-frame, #wos-splash, .wos-crumb, .wos-homebar i, .wos-pill { transition: none !important; }

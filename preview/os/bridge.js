@@ -14,6 +14,8 @@
   // ---------- 外層 App ----------
   var host = null;
   try { if (window.parent !== window && window.parent.WarmthOS && window.parent.location.origin === location.origin) host = window.parent.WarmthOS; } catch (e) { host = null; }
+  // 靈動島：這個畫面用到麥克風／相機時亮燈（只看「使用中」，不碰聲音與畫面內容）
+  try { if (host && window.parent.WarmthIsland) window.parent.WarmthIsland.wrapMedia(window, PAGE); } catch (e) {}
 
   // ---------- 等比縮放 ----------
   var root = null;

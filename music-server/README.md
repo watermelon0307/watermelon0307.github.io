@@ -55,6 +55,7 @@ claude.ai → Settings → Connectors → Add custom connector，Remote MCP serv
 - 播放器所有 `/music/*` 接口都要鑰匙（`?token=` 或 `X-Auth-Token`），只有 `/health` 和歌曲卡圖片 `/music/card` 不用。
 - 對外只開 Caddy 一個埠；上游的「反代免 token 通道」（`X-Music-Gateway`）只給容器內的 MCP 用：外面送進來的同名標頭一律被丟掉，暗號每次啟動隨機產生。
 - `embed_patch.py` 讓 `MUSIC_EMBED_ORIGINS` 白名單裡的網站（預設只有 `https://watermelon0307.github.io`）可以把播放器嵌成面板並互傳播放狀態；其他網站收不到也送不進訊息。
+  也加上 WARMTH 靈動島用的遙控（暫停／播放、上一首、下一首，只收白名單網站的指令）；要用這個功能，雲端服務需要重新部署一次。
 - 憑證只在容器啟動時寫進容器內的檔案（權限 600），不會進映像檔，也不會出現在日誌裡。
 
 ## 環境變數

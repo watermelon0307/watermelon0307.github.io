@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#070d1f" />
 <meta name="yw-build" content="1126-1240-voice-vad" />
-    <style id="wos-boot-css">html.wos-boot body::after{content:"";position:fixed;inset:0;z-index:10050;background:radial-gradient(55% 40% at 50% 42%,rgba(126,146,255,.2),rgba(126,146,255,0) 70%),radial-gradient(50% 35% at 50% 100%,rgba(255,140,205,.12),rgba(255,140,205,0) 70%),#070A1A}</style>
-    <script>/* WARMTH OS：桌面模式先蓋開機遮罩，舊介面不會先閃出來（warmth-os.js 載好主畫面後拿掉；10 秒保險） */(function(){var d=document.documentElement;try{if(localStorage.getItem("wos_mode")==="classic")return}catch(e){}d.classList.add("wos-boot");setTimeout(function(){if(!window.WarmthOS)d.classList.remove("wos-boot")},10000)})();</script>
+    <style id="wos-boot-css">html:not(.wos-legacy) #root{visibility:hidden!important}#wos-reload{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 56px);z-index:10051;transform:translateX(-50%);min-height:46px;padding:0 22px;border:0;border-radius:23px;font:700 14px/1 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;color:#0B0A24;background:linear-gradient(110deg,#8FB8FF,#B49CFF 55%,#FF9FCF);box-shadow:0 12px 30px -10px rgba(150,140,255,.8);cursor:pointer}html.wos-boot body::after{content:"";position:fixed;inset:0;z-index:10050;background:radial-gradient(55% 40% at 50% 42%,rgba(126,146,255,.2),rgba(126,146,255,0) 70%),radial-gradient(50% 35% at 50% 100%,rgba(255,140,205,.12),rgba(255,140,205,0) 70%),#070A1A}</style>
+    <script>/* WARMTH OS：先蓋開機遮罩；舊介面（#root）一律藏起來，只在來電、AI 設定等系統畫面借用。載入太久就給一顆重新整理，不再露出舊介面 */(function(){var d=document.documentElement;try{localStorage.removeItem("wos_mode")}catch(e){}d.classList.add("wos-boot");setTimeout(function(){if(window.WarmthOS||document.getElementById("wos-reload"))return;var b=document.createElement("button");b.id="wos-reload";b.type="button";b.textContent="載入比較久，點這裡重新整理";b.onclick=function(){location.reload()};(document.body||d).appendChild(b)},12000)})();</script>
     <script>
       // 程式還沒載入前先套這台裝置上次的介面風格與動態效果（讀 yw_ui／yw_fx；沒有、不認得或讀不到就用深夜藍、完整），第一格才不會先露出錯的底色。
       // 顏色表和 src/web/lib/uiColors.ts 的 UI_META 一致；src/web/index.html 與 src/html/index.html 各有一份、內容一模一樣（tests/unit/web-boot-ui.test.ts 會比對）。
@@ -5576,6 +5576,8 @@ void main() {
       <script type="module" src="./theme-studio/bootstrap.mjs"></script>
     <link rel="stylesheet" href="./warmth-os.css" />
     <script src="./warmth-os.js" defer></script>
+    <link rel="stylesheet" href="./os/island.css" />
+    <script src="./os/island.js" defer></script>
       
   </body>
 </html>

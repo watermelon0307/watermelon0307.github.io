@@ -292,13 +292,13 @@
   });
 
   // ============================================================
-  // 設定：WARMTH OS 區塊（Icon 工坊、網易雲、切回舊介面）＋把系統項目接到 App 本體
+  // 設定：WARMTH OS 區塊（介面工作室、網易雲、動效）＋把系統項目接到 App 本體
   // ============================================================
   var CHEV = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7889B0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>';
   function row(id, title, sub, grad, d) {
     return '<button class="row" data-wos="' + id + '"><span class="tile" style="background:linear-gradient(135deg,' + grad[0] + ',' + grad[1] + ')"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"></path></svg></span><span style="flex:1;min-width:0"><span class="rt">' + title + '</span><span class="rs">' + sub + '</span></span>' + CHEV + '</button>';
   }
-  W.adapt('Settings', function () {
+  W.adapt('Settings', function (inst) {
     var root = W.root(), sc = root && (root.querySelector('#stmain') || root.querySelector('.ns'));
     if (!sc) return;
     var host = W.host;
@@ -313,7 +313,7 @@
     box.innerHTML =
       row('studio', '鍵盤・組件・Icon', '都在上面的介面工作室：快速美化最後幾個分頁', ['#FFB3D9', '#B49CFF'], 'M3.5 7h17v10.5h-17zM7 10.4h.01M10.3 10.4h.01M13.7 10.4h.01M17 10.4h.01M7 14h10') + '<div class="dv"></div>' +
       row('music', '網易雲播放器', host && host.music && host.music.configured ? '已連接 · 一起聽' : '雲端一鍵部署、和 TA 一起聽', ['#FF9AA8', '#E5474F'], 'M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z') + '<div class="dv"></div>' +
-      row('classic', '切回舊介面', '原本的 App 介面，功能都還在；右下角可再回來', ['#9FB0D6', '#5B6C99'], 'M4 5h16v11H4zM8 20h8M12 16v4');
+      row('fx', '動效與靈動島', '靈動島、介面動效的開關（只影響這台裝置）', ['#8FE3FF', '#4F7BFF'], 'M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z');
     sc.insertBefore(head, before);
     sc.insertBefore(box, before);
     sc.addEventListener('click', function (e) {
@@ -322,14 +322,49 @@
       var id = b.getAttribute('data-wos');
       if (id === 'studio') { try { sessionStorage.setItem('wos.studio.reveal', '1'); } catch (er) {} W.go('Studio', b); return; }
       if (id === 'music') { if (host && host.music) host.music.setup(); else W.toast('請從 /preview/ 打開完整 App'); return; }
-      if (id === 'classic') { W.classic(); return; }
+      if (id === 'fx') { var isl = null; try { isl = window.top.WarmthIsland; } catch (er) { isl = null; } if (isl) isl.settings(); else W.toast('請從 /preview/ 打開完整 App'); return; }
       if (!W.live) return;
       var t = (b.querySelector('.rt') || {}).textContent || '';
-      var map = [[/^AI 與語音/, '#/me/ai'], [/^外部服務/, '#/me/mcp'], [/清除全部資料/, '#/me']];
+      if (/^備份到檔案/.test(t)) { e.preventDefault(); e.stopPropagation(); backup(); return; }
+      if (/^從備份還原/.test(t)) { e.preventDefault(); e.stopPropagation(); restore(); return; }
+      var map = [[/^AI 與語音/, '#/me/ai'], [/^外部服務/, '#/me/mcp'], [/^連線診斷/, '#/me/diagnostics']];
       for (var i = 0; i < map.length; i++) {
         if (map[i][0].test(t)) { e.preventDefault(); e.stopPropagation(); W.openApp(map[i][1]); return; }
       }
     }, true);
+
+    // 備份、還原、清除：原型是假的進度條，這裡改成真的資料
+    function local() { try { return window.top.__yuwenLocal || null; } catch (er) { return null; } }
+    function backup() {
+      var L = local();
+      if (L && L.backup) { try { L.backup(); } catch (er) { W.toast('備份沒有成功：' + (er && er.message || '請再試一次')); } return; }
+      var win = null;
+      try { win = window.top.open('/api/export', '_blank'); } catch (er) { win = null; }
+      if (!win) W.toast('瀏覽器擋住了新分頁：請允許彈出視窗後再試一次');
+    }
+    function restore() {
+      var L = local();
+      if (L && L.restore) { try { L.restore(); } catch (er) { W.toast('還原沒有成功：' + (er && er.message || '請再試一次')); } return; }
+      W.toast('伺服器版的資料存在伺服器上，不需要從檔案還原');
+    }
+    if (inst && typeof inst.clearAll === 'function' && W.live) {
+      inst.clearAll = function () {
+        inst.setState({ hold: false });
+        W.toast('正在清除全部資料…');
+        var L = local();
+        var go = L && L.reset ? Promise.resolve().then(function () { return L.reset(); }) : W.api('/api/data?confirm=' + encodeURIComponent('清除'), { method: 'DELETE' });
+        go.then(function () {
+          var top = window.top;
+          try {
+            var ks = [];
+            for (var i = 0; i < top.localStorage.length; i++) { var k = top.localStorage.key(i); if (k && /^(warmth\.|wos[._]|anima\.|yuwen\.onboarding)/.test(k)) ks.push(k); }
+            ks.forEach(function (k) { top.localStorage.removeItem(k); });
+          } catch (er) {}
+          try { top.indexedDB.deleteDatabase('anima'); } catch (er) {}
+          setTimeout(function () { top.location.reload(); }, 300);
+        }).catch(function (er) { W.toast('沒有清除成功：' + (er && er.message || '請再試一次')); });
+      };
+    }
   });
 
   // 介面工作室的「圖示」分頁：放一張通往 Icon 工坊的卡片
@@ -843,6 +878,49 @@
       }
     });
 
-    load().catch(function (e) { console.warn('[WOS] chat live data', e); W.toast('聊天資料載入失敗：' + (e && e.message ? e.message : '')); });
+    // 靈動島用：正在看哪段聊天（不重複跳提示）、點提示直接打開那段聊天
+    inst.__viewingConv = function () { var c = inst.state.view === 'chat' && convOf[inst.state.who]; return c ? c.id : null; };
+    inst.__openConv = function (id) { var k = keyOfConv[id]; if (!k) return false; inst.openChat(k); return true; };
+    function openPending() {
+      var id = null;
+      try { id = sessionStorage.getItem('wos.openConv'); sessionStorage.removeItem('wos.openConv'); } catch (e) { id = null; }
+      if (id) inst.__openConv(id);
+    }
+
+    load().then(openPending).catch(function (e) { console.warn('[WOS] chat live data', e); W.toast('聊天資料載入失敗：' + (e && e.message ? e.message : '')); });
+  });
+
+  // ============================================================
+  // 時鐘：計時器交給靈動島在背景倒數，關掉時鐘也會響；回到時鐘時接上剩下的時間
+  // ============================================================
+  W.adapt('Clock', function (inst) {
+    var isl = null;
+    try { isl = window.top.WarmthIsland; } catch (e) { isl = null; }
+    if (!W.live || !isl || !isl.timer || !inst || !inst.state || !inst.state.tm || typeof inst.tmTick !== 'function') return;
+    var T = isl.timer;
+    function restart() { clearInterval(inst.tmI); inst.tmI = setInterval(function () { inst.tmTick(); }, 250); }
+    var hooks = {
+      pause: function () { var x = inst.state.tm; if (!x.run || x.paused) return; clearInterval(inst.tmI); inst.setState({ tm: Object.assign({}, x, { paused: true, left: Math.max(0, x.endAt - Date.now()) }) }); },
+      resume: function () { var x = inst.state.tm; if (!x.paused) return; inst.setState({ tm: Object.assign({}, x, { paused: false, run: true, endAt: Date.now() + x.left }) }); restart(); },
+      cancel: function () { clearInterval(inst.tmI); inst.setState({ tm: Object.assign({}, inst.state.tm, { run: false, paused: false, left: 0 }) }); },
+      silence: function () { setTimeout(function () { var r = inst.state.ring; if (r && r.kind === 'timer') inst.setState({ ring: null, kx: 0, kdrag: false }); }, 300); }
+    };
+    var g = T.get();
+    if (g && !(inst.state.tm.run || inst.state.tm.paused)) {
+      inst.setState({ tm: Object.assign({}, inst.state.tm, { run: !g.paused, paused: g.paused, total: g.total, endAt: g.paused ? Date.now() + g.left : g.endAt, left: g.left }) });
+      if (!g.paused) restart();
+    }
+    var last = '', rang = false;
+    var iv = setInterval(function () {
+      var x = inst.state.tm, r = inst.state.ring, ringing = !!(r && r.kind === 'timer');
+      if (ringing && !rang) { rang = true; T.ended(); }
+      else if (!ringing && rang) { rang = false; T.quiet(); }
+      if (ringing) return;
+      var sig = [x.run, x.paused, x.total, x.endAt, x.left].join(',');
+      if (sig === last) return;
+      last = sig;
+      T.sync(x, hooks);
+    }, 400);
+    window.addEventListener('pagehide', function () { clearInterval(iv); T.detach(); });
   });
 })();

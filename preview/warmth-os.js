@@ -14,8 +14,10 @@
   "use strict";
   if (window.WarmthOS) return;
 
-  const MODE_KEY = "wos_mode";          // "os"（預設）｜"classic"
-  const NOTE_KEY = "wos_note_seen";
+  const MODE_KEY = "wos_mode";          // 舊版留下的設定：舊介面已移除，讀到就清掉
+  // 舊 App 只剩這幾個系統畫面還會借用（來電、AI 與語音、外部服務、清除資料）；其他路由一律回到 WARMTH OS
+  const LEGACY_OK = /^#\/(call\/[^/?#]+|me\/(ai|mcp|diagnostics)(\/[^?#]*)?)(\?[^#]*)?$/;
+  const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
   const PLAIN = new Set(["IconStudio", "Anima"]);   // 不是 .dc.html 的畫面
@@ -30,14 +32,14 @@
   const CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
   const html = document.documentElement;
 
-  let layer = null, splash = null, pill = null, note = null;
+  let layer = null, splash = null, pill = null;
   let visible = false, booted = false, busy = 0, ignorePop = 0, queued = null, layerTok = 0, backHash = null;
   const wins = [];                      // 視窗堆疊：wins[0] 永遠是主畫面
   const subs = new Set();
   let es = null, esTimer = 0, esRetry = 0;
 
-  const readMode = () => { try { return localStorage.getItem(MODE_KEY) === "classic" ? "classic" : "os"; } catch { return "os"; } };
-  const writeMode = (m) => { try { localStorage.setItem(MODE_KEY, m); } catch { /* 無法保存就只影響這次 */ } };
+  const readMode = () => "os";
+  const writeMode = () => { try { localStorage.removeItem(MODE_KEY); } catch { /* 略過 */ } };
   const reduced = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const topW = () => wins[wins.length - 1] || null;
@@ -85,6 +87,9 @@
     st.setProperty("--ww", g.w + "px"); st.setProperty("--wh", g.h + "px");
     st.setProperty("--wr", g.r + "px"); st.setProperty("--ds", String(g.s));
     layer.classList.toggle("wos-tab", g.tablet);
+    const hs = html.style;
+    hs.setProperty("--wos-x", g.x + "px"); hs.setProperty("--wos-y", g.y + "px");
+    hs.setProperty("--wos-w", g.w + "px"); hs.setProperty("--wos-s", String(g.s));
   }
 
   function build() {
@@ -99,19 +104,9 @@
     pill.hidden = true;
     pill.setAttribute("aria-label", "回到 WARMTH OS 桌面");
     pill.innerHTML = ICON + "<span>回桌面</span>";
-    pill.addEventListener("click", () => show());
+    pill.addEventListener("click", () => leaveLegacy());
 
-    note = document.createElement("div");
-    note.className = "wos-note";
-    note.hidden = true;
-    note.setAttribute("role", "status");
-    note.innerHTML = "這是<b>舊版介面</b>，功能都還在。右下角的「回桌面」可以隨時回到 <b>WARMTH OS</b>。<br><button type=\"button\">知道了</button>";
-    note.querySelector("button").addEventListener("click", () => {
-      note.hidden = true;
-      try { localStorage.setItem(NOTE_KEY, "1"); } catch { /* 略過 */ }
-    });
-
-    document.body.append(layer, pill, note);
+    document.body.append(layer, pill);
     layout();
     window.addEventListener("resize", layout);
     // iPad 上兩指縮放會把整個桌面縮掉；桌面開著時擋掉
@@ -176,7 +171,10 @@
   function hideWin(w) { w.el.classList.add("hid"); w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.shade.style.opacity = ""; }
   function resetWin(w) { stopAnims(w.el); stopAnims(w.shade); w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.el.style.borderRadius = ""; w.shade.style.opacity = ""; }
   function removeWin(w) { clearTimeout(w.loadT); w.unloaded = true; try { w.frame.src = "about:blank"; } catch { /* 略過 */ } w.el.remove(); }
-  function markTop() { wins.forEach((w, i) => w.el.classList.toggle("top", i === wins.length - 1)); }
+  function markTop() {
+    wins.forEach((w, i) => w.el.classList.toggle("top", i === wins.length - 1));
+    try { window.WarmthIsland && window.WarmthIsland.refresh(); } catch { /* 略過 */ }   // 換畫面：靈動島重新判斷要不要顯示（例如回到時鐘時藏起計時器）
+  }
   function wake(w) {   // 被卸載的中間視窗要露出來前重新載入
     if (!w.unloaded) return;
     w.unloaded = false; w.ready = false; w.el.classList.remove("ready");
@@ -519,14 +517,14 @@
     layer.style.opacity = ""; layer.style.transform = "";
     layer.hidden = false;
     pill.hidden = true;
-    note.hidden = true;
     visible = true;
     html.classList.add("wos-on");
+    html.classList.remove("wos-legacy");
     if (!was && booted && !splash) frames(layer, [{ opacity: 0, transform: "scale(.96)" }, { opacity: 1, transform: "scale(1)" }], 340, "cubic-bezier(.2,.85,.2,1)", {});
     if (page) nav(/\.html/.test(page) ? new URL(page, OS_BASE).href : urlOf(page), {});
   }
 
-  /** 收起 WARMTH OS（不改偏好），顯示舊介面與回桌面按鈕 */
+  /** 收起桌面，借舊 App 的系統畫面用一下（只在 openApp 允許的路由） */
   function hide() {
     build();
     const tok = ++layerTok, wasVisible = visible;
@@ -535,29 +533,60 @@
     const done = () => { if (tok !== layerTok) return; layer.hidden = true; layer.style.opacity = ""; layer.style.transform = ""; };
     if (wasVisible && !reduced()) frames(layer, [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(1.04)" }], 260, "cubic-bezier(.4,0,.8,.4)", { opacity: "0" }).then(done);
     else done();
-    pill.hidden = false;
-    let seen = false;
-    try { seen = localStorage.getItem(NOTE_KEY) === "1"; } catch { seen = true; }
-    note.hidden = seen;
+    pill.hidden = !html.classList.contains("wos-legacy");
   }
 
-  /** 從新介面跳去舊介面的某個路由；在舊介面按返回回到原本的位置時，自動回到 WARMTH OS */
+  /** 打開舊 App 的系統畫面（來電、AI 與語音…）；離開那個畫面就自動回到 WARMTH OS。其他路由不再開舊介面 */
   function openApp(route) {
+    if (typeof route !== "string" || !LEGACY_OK.test(route)) { toast("這個功能已經搬進 WARMTH OS 了"); return false; }
     const prev = location.hash;
+    backHash = LEGACY_OK.test(prev) ? "" : prev;
+    html.classList.add("wos-legacy");
     hide();
-    if (typeof route === "string" && route.startsWith("#")) {
-      backHash = prev;
-      if (location.hash === route) window.dispatchEvent(new HashChangeEvent("hashchange"));
-      else location.hash = route;
-    }
+    if (location.hash === route) window.dispatchEvent(new HashChangeEvent("hashchange"));
+    else location.hash = route;
+    return true;
   }
-  window.addEventListener("hashchange", () => {
-    if (visible || backHash === null || readMode() !== "os") return;
-    if (location.hash === backHash) { backHash = null; show(); }
-  });
+  function leaveLegacy() {
+    backHash = null;
+    html.classList.remove("wos-legacy");
+    if (!CALL_RE.test(location.hash)) legacyHome();   // 通話還在進行就留著，靈動島可以點回去
+    show();
+  }
+  /** 把藏在後面的舊 App 帶回它的首頁：停在舊聊天室會自動把訊息標成已讀、播語音 */
+  function legacyHome() {
+    const h = location.hash;
+    if (!h || h === "#" || h === "#/") return;
+    try { history.replaceState(history.state, "", location.pathname + location.search); } catch { return; }
+    const before = ignorePop;
+    ignorePop++;
+    try { window.dispatchEvent(new PopStateEvent("popstate", { state: history.state })); } catch { /* 略過 */ }
+    if (ignorePop > before) ignorePop = before;
+  }
+  function onRoute() {
+    if (!html.classList.contains("wos-legacy")) {
+      // 舊 App 自己換路由（來電以外，例如掛斷後跳去的 #/chat/…）：不顯示，並讓它回到首頁
+      if (booted && location.hash && !CALL_RE.test(location.hash)) legacyHome();
+      return;
+    }
+    if (location.hash === backHash || !LEGACY_OK.test(location.hash)) leaveLegacy();
+  }
+  window.addEventListener("hashchange", onRoute);
+  // 舊 App 的路由用 pushState／replaceState 換頁（例如掛斷後 replace 到聊天室），不會觸發 hashchange；
+  // 以前就是這樣停在舊聊天室、要重新整理才回來。這裡把兩個方法包起來，換完一樣檢查一次。
+  for (const k of ["pushState", "replaceState"]) {
+    const orig = history[k];
+    if (typeof orig !== "function") continue;
+    history[k] = function (...args) {
+      const r = orig.apply(this, args);
+      Promise.resolve().then(onRoute);
+      return r;
+    };
+  }
 
-  /** 使用者選擇長期使用舊介面 */
-  function classic() { writeMode("classic"); backHash = null; hide(); }
+  /** 舊介面已移除：保留這個名稱給舊的呼叫，直接回到桌面 */
+  function classic() { leaveLegacy(); }
+  function toast(msg) { try { topWin()?.WOS?.toast(msg); } catch { /* 略過 */ } }
 
   // ---------- 後端即時事件（整個外殼只開一條，分給每個畫面） ----------
   function openEvents() {
@@ -589,11 +618,11 @@
     };
   }
 
-  // 有人打電話來：舊介面負責接聽畫面，先把桌面收起來讓來電畫面露出
+  // 有人打電話來：靈動島負責「接聽／拒絕」；靈動島沒載入時才直接打開來電畫面
   function maybeSurfaceCall(ev) {
-    if (!visible || !ev || ev.type !== "call") return;
-    const st = ev.call && (ev.call.state || ev.call.status);
-    if (!st || /ring|incoming|invit/i.test(String(st))) openApp();
+    if (!ev || ev.type !== "call" || !ev.callId) return;
+    if (window.WarmthIsland && window.WarmthIsland.handlesCalls()) return;
+    if (visible) openApp("#/call/" + encodeURIComponent(ev.callId));
   }
 
   // ---------- 開機：等原本的 App 起好、登入完成、走完開場 ----------
@@ -611,7 +640,7 @@
   async function boot() {
     if (booted) return;
     cover();
-    if (readMode() === "classic") { booted = true; build(); uncover(); hide(); return; }
+    writeMode();
     if (document.querySelector(".yid-gate")) { uncover(); setTimeout(boot, 700); return; }   // 先登入
     // 舊介面的開場動畫在遮罩底下看不到，直接跳過
     const intro = document.querySelector(".cy-boot, .ui-boot");
@@ -620,25 +649,30 @@
     booted = true;
     build();
     if (!(await onboarded())) {
-      // 還在開場教學：先讓舊介面帶完，完成後再進桌面
-      uncover();
-      hide();
-      note.hidden = true;
-      pill.hidden = true;
-      const wait = setInterval(async () => {
-        if (document.querySelector(".yid-gate")) return;
-        if (await onboarded()) { clearInterval(wait); if (readMode() === "os") show(); }
-      }, 4000);
-      return;
+      // 舊介面的開場教學不再出現：按它自己的「跳過教學」（同時更新舊 App 的狀態），找不到才直接寫入
+      const skip = [...document.querySelectorAll("#root .welcome .acts button")].find((b) => /跳過/.test(b.textContent || ""));
+      if (skip) { try { skip.click(); } catch { /* 略過 */ } }
+      else { try { await window.fetch("/api/user", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ onboarded: true }) }); } catch { /* 下次再試 */ } }
     }
+    const callHash = CALL_RE.test(location.hash) ? location.hash : "";
+    if (!callHash) legacyHome();
     show();
+    if (callHash) {
+      // 網址帶著通話：還在通話中才打開通話畫面；響鈴中交給靈動島；已經結束就回桌面
+      const id = decodeURIComponent(callHash.slice(7).split(/[/?#]/)[0] || "");
+      window.fetch("/api/calls/" + encodeURIComponent(id), { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((c) => {
+        const st = c && String(c.status || "");
+        if (st === "active" || (st === "ringing" && !(window.WarmthIsland && window.WarmthIsland.handlesCalls()))) openApp(callHash);
+        else if (st !== "ringing") legacyHome();
+      }).catch(() => legacyHome());
+    }
     setTimeout(uncover, 9000);   // 保險：主畫面一直沒回報也不會卡在遮罩
   }
 
   // ---------- 網易雲雲端播放器（music-mcp-netease）：全域面板，換畫面也不會停 ----------
   const MUSIC_KEY = "warmth.ncm.cloud";
   const music = (() => {
-    let panel = null, frame2 = null, mpill = null, open = false, origin = "";
+    let panel = null, frame2 = null, mpill = null, open = false, origin = "", caps = [];
     let state = { song: null, at: 0, duration: 0, playing: false };
     const listeners = new Set();
     let shareTo = null, lastShared = "";
@@ -707,7 +741,8 @@
     function renderPill() {
       if (!mpill) return;
       const s = state.song;
-      mpill.hidden = open || !s || !frame2;
+      // 靈動島開著時由它顯示正在播放，這顆膠囊就不重複出現
+      mpill.hidden = open || !s || !frame2 || !!(window.WarmthIsland && window.WarmthIsland.showsMusic());
       if (!s) return;
       mpill.classList.toggle("pl", !!state.playing);
       mpill.setAttribute("aria-label", `打開播放器：${s.name || ""}`);
@@ -756,7 +791,11 @@
       }
     }
     function minimize() { if (!panel) return; open = false; panel.hidden = true; emit(); }
-    function quit() { if (frame2) { frame2.remove(); frame2 = null; } state = { song: null, at: 0, duration: 0, playing: false }; minimize(); emit(); }
+    function quit() { if (frame2) { frame2.remove(); frame2 = null; } caps = []; state = { song: null, at: 0, duration: 0, playing: false }; minimize(); emit(); }
+    function control(cmd) {
+      if (!frame2 || !origin || caps.indexOf(cmd) < 0) return false;
+      try { frame2.contentWindow.postMessage({ type: "music:cmd", cmd }, origin); return true; } catch { return false; }
+    }
     async function save() {
       const base = (document.getElementById("wosm-base")?.value || "").trim().replace(/\/+$/, "");
       const token = (document.getElementById("wosm-token")?.value || "").trim();
@@ -845,6 +884,10 @@
       } else if (d.type === "music:tick") {
         state = { ...state, at: Number(d.at) || 0, duration: Number(d.duration) || 0, playing: !!d.playing };
         emit();
+      } else if (d.type === "music:caps" && Array.isArray(d.cmds)) {
+        // 雲端播放器較新的版本才支援遙控（music-server/embed_patch.py）；舊版本不會回報，就不顯示控制鍵
+        caps = d.cmds.filter((c) => c === "toggle" || c === "next" || c === "prev");
+        emit();
       }
     });
     document.addEventListener("click", (e) => {
@@ -862,7 +905,8 @@
     return {
       get configured() { return !!readCfg(); },
       get state() { return { ...state, open, together: shareTo ? shareTo.name : "" }; },
-      open: show, setup: () => show("setup"), minimize, quit, share: shareFlow,
+      get caps() { return caps.slice(); },
+      open: show, setup: () => show("setup"), minimize, quit, share: shareFlow, control,
       on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     };
   })();
@@ -879,6 +923,9 @@
     show,
     hide,
     classic,
+    leaveLegacy,
+    legacyHome,
+    get legacy() { return html.classList.contains("wos-legacy"); },
     get visible() { return visible; },
     get current() { return topW()?.page || "Home"; },
     get depth() { return Math.max(0, wins.length - 1); },
