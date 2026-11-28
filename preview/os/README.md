@@ -28,6 +28,8 @@
   TA 傳的照片（`/api/settings/image`）、聲音克隆金鑰（`/api/settings/voice`）。DeepSeek 官方只剩 `deepseek-v4-pro`、`deepseek-flash`；
   `deepseek-chat`／`deepseek-reasoner`（2026/7/24 停用）不再出現，存著的設定會提示一鍵換掉。R1、V3、VL2 是開源權重：選了會自動切到
   Ollama 本機或自架端點，模型名稱換成 Ollama 標籤或 Hugging Face 名稱（VL2 只有自架）。
+  豆包：BytePlus 國際站（ark.ap-southeast.bytepluses.com）或火山方舟（ark.cn-beijing.volces.com），Seed 2.1 Turbo／Pro、Seed 2.0，也能填接入點 ID（ep-…）。
+  服務商圖示是原創的玻璃磚圖形（不是官方 logo），每一家都能換成自己的圖片（localStorage `warmth.ai.icons`）。
 - `Abyss.html`＋`abyss-bridge.js`／`abyss-music.mp3`／`abyss-vapor.mp3`：夢境主畫面（使用者提供的開場與動態桌面，有兩種主題：深藍夢境＝月光湖面、
   蒸汽夢境＝薰衣草蒸汽波、復古視窗與自己的開場音樂；主題存在 `abyss.settings.theme`，用 `/home/claude/tools/build_dream.py` 從原檔產生，從原檔改了這幾處：
   儲存鍵改成 `abyss.*`、跳過它的示範登入與「連結 AI」步驟、Dock 的設定改開 WARMTH 設定、光暈與光粒亮度壓低）。

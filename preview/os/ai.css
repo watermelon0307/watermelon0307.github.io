@@ -42,10 +42,18 @@
 .hero .who b { display: block; font-size: 19px; font-weight: 800; line-height: 1.3; }
 .hero .who span { display: block; font-size: 12.5px; color: var(--sub); overflow-wrap: anywhere; }
 .hero .acts { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
-.tile { width: 42px; height: 42px; border-radius: 14px; flex: none; display: grid; place-items: center; color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 8px 18px -10px rgba(0, 0, 0, .7); }
-.tile svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.tile.sm { width: 36px; height: 36px; border-radius: 12px; }
-.tile.sm svg { width: 19px; height: 19px; }
+/* 服務商圖示：玻璃磚底（上緣高光、底部陰影）＋原創的白色圖形 */
+.tile { --ta: #9FB4FF; --tb: #5A6BD8; position: relative; width: 44px; height: 44px; border-radius: 30%; flex: none; display: grid; place-items: center; overflow: hidden;
+  background: radial-gradient(120% 90% at 28% 12%, rgba(255, 255, 255, .5), rgba(255, 255, 255, 0) 52%), radial-gradient(90% 70% at 80% 110%, rgba(0, 0, 0, .28), rgba(0, 0, 0, 0) 60%), linear-gradient(155deg, var(--ta), var(--tb));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), inset 0 0 0 1px rgba(255, 255, 255, .14), inset 0 -3px 8px rgba(0, 0, 0, .18), 0 10px 22px -12px var(--tb); }
+.tile::after { content: ""; position: absolute; left: 14%; right: 14%; top: 3%; height: 30%; border-radius: 50%; background: linear-gradient(rgba(255, 255, 255, .24), rgba(255, 255, 255, 0)); pointer-events: none; }
+.tile svg { position: relative; z-index: 1; width: 27px; height: 27px; overflow: visible; filter: drop-shadow(0 1.5px 1.5px rgba(0, 0, 0, .22)); }
+.tile.sm { width: 38px; height: 38px; }
+.tile.sm svg { width: 23px; height: 23px; }
+.tile.own { background: rgba(255, 255, 255, .08); }
+.tile.own img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.iconrow { display: flex; gap: 16px; justify-content: flex-end; margin: 8px 4px 0; }
+.lnk { min-height: 32px; padding: 0 2px; font-size: 12.5px; font-weight: 700; color: #B9CCFF; text-decoration: underline; text-underline-offset: 3px; }
 
 .btn { min-height: 42px; padding: 0 16px; border-radius: 21px; font-size: 14px; font-weight: 750; display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .18); transition: transform .15s, filter .15s; }
 .btn:active { transform: scale(.97); }

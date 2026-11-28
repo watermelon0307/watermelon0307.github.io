@@ -4,6 +4,8 @@
    舊的 deepseek-chat、deepseek-reasoner 已在 2026/7/24 停用，清單裡不再出現，存著的設定會提示換掉。
    R1（671B、70B～1.5B 蒸餾）、V3、VL2 是開源權重：選了就自動切到 Ollama 本機或自架端點，
    模型名稱也換成那邊的寫法（Ollama 標籤或 Hugging Face 名稱）。VL2 Ollama 沒有收錄，只能自架。
+   豆包：火山方舟（中國大陸）與 BytePlus ModelArk（國際站，台灣可以註冊），也可以填自己建立的接入點 ID（ep-…）。
+   圖示是原創的（不是各家的官方 logo）；每一家都可以換成自己的圖片，存在這台裝置的 localStorage warmth.ai.icons。
    另外兩區：TA 傳的照片（OpenAI Images 相容服務）、聲音克隆的金鑰。 */
 (function () {
   'use strict';
@@ -13,36 +15,39 @@
   var LOCAL = (function () { try { return !!window.top.__yuwenLocal; } catch (e) { return false; } })();
 
   // ---------- 服務商清單 ----------
-  var G = {
-    spark: 'M12 3l1.9 5.6 5.6 1.9-5.6 1.9L12 18l-1.9-5.6-5.6-1.9 5.6-1.9z',
-    ring: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z',
-    star: 'M12 3c.6 4.7 4.3 8.4 9 9-4.7.6-8.4 4.3-9 9-.6-4.7-4.3-8.4-9-9 4.7-.6 8.4-4.3 9-9z',
-    wave: 'M3 8.5c2.5-3 5-3 7.5 0s5 3 7.5 0M3 13c2.5-3 5-3 7.5 0s5 3 7.5 0M3 17.5c2.5-3 5-3 7.5 0s5 3 7.5 0',
-    petal: 'M12 4c2.8 2.2 4 4.8 4 8s-1.2 5.8-4 8c-2.8-2.2-4-4.8-4-8s1.2-5.8 4-8zM4 12h16',
-    moon: 'M15.5 4.5A8 8 0 1 0 19.5 16a6.5 6.5 0 0 1-4-11.5z',
-    relay: 'M4 8h13l-3-3M20 16H7l3 3',
-    orbit: 'M12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3.5 12c0-2.5 3.8-4.5 8.5-4.5s8.5 2 8.5 4.5-3.8 4.5-8.5 4.5-8.5-2-8.5-4.5z'
+  var EMB = {
+    quill: '<g transform="translate(-2.4 -1.6) scale(1.15)"><path d="M26.5 4.5c-8.2.6-14 5.6-16.4 14.2l-1.3 4.6 3.1-1.1c7.7-2.6 12.6-8.6 14.6-17.7z" fill="#fff"/><path d="M26.5 4.5 7.2 25.6" stroke="rgba(0,0,0,.22)" stroke-width="1.3" stroke-linecap="round"/><path d="M14.6 13.4l3.4 1.2M12.6 17l3.2 1M18.2 9.8l3.2 1.2" stroke="rgba(0,0,0,.16)" stroke-width="1.1" stroke-linecap="round"/><circle cx="6.4" cy="26.4" r="1.9" fill="rgba(255,255,255,.75)"/></g>',
+    aperture: '<path d="M24.6 9.4A10.5 10.5 0 1 0 25 22.2" fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round"/><circle cx="25.4" cy="15.8" r="2.6" fill="rgba(255,255,255,.8)"/><circle cx="16" cy="16" r="3.2" fill="rgba(255,255,255,.35)"/>',
+    twins: '<ellipse cx="16" cy="16" rx="12.5" ry="4.6" transform="rotate(-28 16 16)" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="1.5"/><circle cx="12" cy="13.6" r="5.4" fill="#fff"/><circle cx="20.6" cy="18.8" r="4.2" fill="rgba(255,255,255,.82)"/><circle cx="10.4" cy="12" r="1.6" fill="rgba(255,255,255,.95)" opacity=".6"/>',
+    deep: '<path d="M4 19.5c3.2-5.2 7.4-7.6 12-7.6 4.2 0 6.6 2.2 6.6 4.8 0 2-1.6 3.4-3.6 3.4-1.6 0-2.6-1-2.6-2.4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M4 25c4-2.6 8-2.6 12 0s8 2.6 12 0" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2.2" stroke-linecap="round"/><circle cx="23.5" cy="8.5" r="2.4" fill="rgba(255,255,255,.85)"/><circle cx="27" cy="12.6" r="1.3" fill="rgba(255,255,255,.6)"/>',
+    bun: '<path d="M5 21.2c0-6.6 4.9-11.4 11-11.4s11 4.8 11 11.4c0 1.8-1.4 3.2-3.2 3.2H8.2C6.4 24.4 5 23 5 21.2z" fill="#fff"/><path d="M16 9.8c-.8 2.2-.6 4.2.6 5.8M12.4 11c.2 2 .9 3.6 2.2 4.8M19.6 11c-.2 2-.9 3.6-2.2 4.8" fill="none" stroke="rgba(120,60,20,.28)" stroke-width="1.2" stroke-linecap="round"/><circle cx="12.6" cy="19.4" r="1.05" fill="#5A3A2A"/><circle cx="19.4" cy="19.4" r="1.05" fill="#5A3A2A"/><path d="M14.9 20.6q1.1 1 2.2 0" fill="none" stroke="#5A3A2A" stroke-width=".9" stroke-linecap="round"/><ellipse cx="10.6" cy="21.2" rx="1.5" ry=".9" fill="rgba(255,140,140,.45)"/><ellipse cx="21.4" cy="21.2" rx="1.5" ry=".9" fill="rgba(255,140,140,.45)"/><ellipse cx="16" cy="9.6" rx="1.9" ry="1.4" fill="#E0574F"/><path d="M8.4 26.6h15.2" stroke="rgba(255,255,255,.55)" stroke-width="1.6" stroke-linecap="round"/>',
+    petal: '<g fill="#fff"><path d="M16 5.5c3 2.4 4.2 5.3 3.4 8.6-2.6.4-5.4-.6-6.8-3-.8-2 .8-4.3 3.4-5.6z"/><path d="M16 5.5c3 2.4 4.2 5.3 3.4 8.6-2.6.4-5.4-.6-6.8-3-.8-2 .8-4.3 3.4-5.6z" transform="rotate(120 16 16)" opacity=".82"/><path d="M16 5.5c3 2.4 4.2 5.3 3.4 8.6-2.6.4-5.4-.6-6.8-3-.8-2 .8-4.3 3.4-5.6z" transform="rotate(240 16 16)" opacity=".64"/></g><circle cx="16" cy="16" r="2" fill="rgba(255,255,255,.9)"/>',
+    moon: '<path d="M19.8 5.2A11 11 0 1 0 26.6 21a8.8 8.8 0 0 1-6.8-15.8z" fill="#fff"/><path d="M24.5 6.5l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z" fill="rgba(255,255,255,.85)"/>',
+    relay: '<path d="M6 11.5h17l-4-4M26 20.5H9l4 4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="20.5" r="1.8" fill="rgba(255,255,255,.6)"/><circle cx="26" cy="11.5" r="1.8" fill="rgba(255,255,255,.6)"/>',
+    orbit: '<ellipse cx="16" cy="16" rx="12" ry="5" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.8"/><ellipse cx="16" cy="16" rx="12" ry="5" transform="rotate(60 16 16)" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="1.6"/><circle cx="16" cy="16" r="3.6" fill="#fff"/><circle cx="26.4" cy="13.6" r="1.6" fill="#fff"/>'
   };
+  var ICON_KEY = 'warmth.ai.icons';
+  function icons() { try { return JSON.parse(localStorage.getItem(ICON_KEY) || '{}') || {}; } catch (e) { return {}; } }
   var OLLAMA_NOTE = LOCAL
     ? '在這台電腦上執行 Ollama，並用 OLLAMA_ORIGINS 允許這個網站連線（例如 OLLAMA_ORIGINS=' + location.origin + '）。手機與平板連不到電腦的 localhost，請改用自架的 https 端點。'
     : 'WARMTH 後端會從伺服器那台機器連到 localhost:11434，所以 Ollama 要跑在同一台機器上；不是的話請改用自架端點。';
   var CAT = [
-    { id: 'anthropic', name: 'Claude', sub: 'Anthropic', kind: 'anthropic', preset: 'anthropic', c: ['#E8A07A', '#C46A4E'], g: 'spark', key: 'sk-ant-…', base: '',
+    { id: 'anthropic', name: 'Claude', sub: 'Anthropic', kind: 'anthropic', preset: 'anthropic', c: ['#F3B99A', '#B8705A'], g: 'quill', key: 'sk-ant-…', base: '',
       groups: [{ name: 'Claude', models: [
         { label: 'Claude Fable 5.2', id: 'claude-fable-5-2', tag: 'Mythos 級', vision: true },
         { label: 'Claude Opus 5.5', id: 'claude-opus-5-5', tag: '旗艦', vision: true },
         { label: 'Claude Sonnet 5.5', id: 'claude-sonnet-5-5', tag: '均衡', vision: true },
         { label: 'Claude Haiku 5.5', id: 'claude-haiku-5-5', tag: '快速', vision: true }] }] },
-    { id: 'openai', name: 'OpenAI', sub: 'GPT', preset: 'openai', c: ['#7FD7B9', '#3B9F80'], g: 'ring', key: 'sk-…', base: 'https://api.openai.com/v1',
+    { id: 'openai', name: 'OpenAI', sub: 'GPT', preset: 'openai', c: ['#8FE3C6', '#2E8C74'], g: 'aperture', key: 'sk-…', base: 'https://api.openai.com/v1',
       groups: [
         { name: 'GPT-6', models: [{ label: 'GPT-6 Astra', id: 'gpt-6-astra', tag: '旗艦', vision: true }, { label: 'GPT-6.1 Sol', id: 'gpt-6.1-sol', tag: '均衡', vision: true }, { label: 'GPT-6 Luna', id: 'gpt-6-luna', tag: '快速', vision: true }] },
         { name: 'GPT-5.6', models: [{ label: 'GPT-5.6 Sol', id: 'gpt-5.6-sol', vision: true }, { label: 'GPT-5.6 Terra', id: 'gpt-5.6-terra', vision: true }, { label: 'GPT-5.6 Luna', id: 'gpt-5.6-luna', vision: true }] },
         { name: '較早', models: [{ label: 'GPT-5', id: 'gpt-5', vision: true }, { label: 'GPT-4.1', id: 'gpt-4.1', vision: true }, { label: 'GPT-4o mini', id: 'gpt-4o-mini', vision: true }] }] },
-    { id: 'google', name: 'Gemini', sub: 'Google AI Studio', preset: 'gemini', c: ['#9FD0FF', '#7C8BFF'], g: 'star', key: 'AIza…', base: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    { id: 'google', name: 'Gemini', sub: 'Google AI Studio', preset: 'gemini', c: ['#A8E0FF', '#5B7CF0'], g: 'twins', key: 'AIza…', base: 'https://generativelanguage.googleapis.com/v1beta/openai',
       groups: [
         { name: 'Gemini 4', models: [{ label: 'Gemini 4 Argon', id: 'gemini-4-argon', tag: '旗艦', vision: true }, { label: 'Gemini 4 Carbon', id: 'gemini-4-carbon', vision: true }, { label: 'Gemini 4 Hydrogen', id: 'gemini-4-hydrogen', tag: '快速', vision: true }] },
         { name: 'Gemini 3', models: [{ label: 'Gemini 3.8 Flash', id: 'gemini-3.8-flash', tag: '快速', vision: true }] }] },
-    { id: 'deepseek', name: 'DeepSeek', sub: '深度求索', preset: 'deepseek', c: ['#7FA2FF', '#4462E0'], g: 'wave', key: 'sk-…', base: 'https://api.deepseek.com',
+    { id: 'deepseek', name: 'DeepSeek', sub: '深度求索', preset: 'deepseek', c: ['#86B4FF', '#3550C8'], g: 'deep', key: 'sk-…', base: 'https://api.deepseek.com',
       endpoints: [
         { id: 'official', label: '官方 API', base: 'https://api.deepseek.com' },
         { id: 'ollama', label: 'Ollama 本機', base: 'http://localhost:11434/v1', keyless: true, local: true, note: OLLAMA_NOTE },
@@ -66,10 +71,24 @@
           { short: 'VL2', label: 'DeepSeek VL2', id: 'deepseek-ai/deepseek-vl2', tag: '圖表 · OCR', vision: true, note: '看圖、讀圖表與文字。Ollama 沒有收錄，要自架' },
           { short: 'VL2 Small', label: 'DeepSeek VL2 Small', id: 'deepseek-ai/deepseek-vl2-small', vision: true, note: 'VL2 的較小版本，要自架' },
           { short: 'VL2 Tiny', label: 'DeepSeek VL2 Tiny', id: 'deepseek-ai/deepseek-vl2-tiny', vision: true, note: 'VL2 的最小版本，要自架' }] }] },
-    { id: 'qwen', name: '通義千問', sub: 'Qwen · 阿里雲百煉', preset: 'qwen', c: ['#B9A2FF', '#7D6BFF'], g: 'petal', key: 'sk-…', base: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
+    { id: 'doubao', name: '豆包', sub: 'ByteDance Seed · 火山方舟', preset: 'doubao', c: ['#FFD9A8', '#E8894A'], g: 'bun', key: 'Ark API Key', base: 'https://ark.ap-southeast.bytepluses.com/api/v3', epInput: true,
+      endpoints: [
+        { id: 'intl', label: 'BytePlus 國際站', base: 'https://ark.ap-southeast.bytepluses.com/api/v3', note: '台灣可以直接註冊；金鑰在 BytePlus 控制台的 ModelArk → API Key。' },
+        { id: 'cn', label: '火山方舟（中國大陸）', base: 'https://ark.cn-beijing.volces.com/api/v3', note: '要用火山引擎帳號（中國大陸手機實名）；金鑰在火山方舟控制台的 API Key 管理。' }],
+      note: '國際站和大陸站的金鑰不能混用，模型清單也不太一樣。也可以填自己在方舟建立的接入點 ID（ep- 開頭）。',
+      groups: [
+        { name: 'Seed 2.1 Turbo', models: [{ short: '2.1 Turbo', label: 'Doubao Seed 2.1 Turbo', id: 'doubao-seed-2-1-turbo-260628', ids: { intl: 'dola-seed-2-1-turbo-260628' }, tag: '均衡', vision: true, note: '256K 上下文，速度快、便宜，會深度思考，看得懂圖片' }] },
+        { name: 'Seed 2.1 Pro', via: ['cn'], models: [
+          { short: '2.1 Pro（0915）', label: 'Doubao Seed 2.1 Pro 0915', id: 'doubao-seed-2-1-pro-260915', tag: '旗艦', vision: true, note: '1M 上下文，方舟目前推薦的旗艦版本' },
+          { short: '2.1 Pro（0628）', label: 'Doubao Seed 2.1 Pro 0628', id: 'doubao-seed-2-1-pro-260628', vision: true, note: '256K 上下文的上一版' }] },
+        { name: 'Seed 2.0', via: ['intl'], models: [
+          { short: '2.0 Pro', label: 'Seed 2.0 Pro', id: 'seed-2-0-pro-260328', vision: true, note: '國際站的 2.0 旗艦' },
+          { short: '2.0 Lite', label: 'Seed 2.0 Lite', id: 'seed-2-0-lite-260428', tag: '便宜', vision: true },
+          { short: '2.0 Mini', label: 'Seed 2.0 Mini', id: 'seed-2-0-mini-260428', tag: '快速', vision: true }] }] },
+    { id: 'qwen', name: '通義千問', sub: 'Qwen · 阿里雲百煉', preset: 'qwen', c: ['#C9B6FF', '#6E58E8'], g: 'petal', key: 'sk-…', base: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
       endpoints: [{ id: 'intl', label: '國際站', base: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1' }, { id: 'cn', label: '中國大陸', base: 'https://dashscope.aliyuncs.com/compatible-mode/v1' }],
       groups: [{ name: 'Qwen3', models: [{ label: 'Qwen3.7 Max', id: 'qwen3.7-max', tag: '旗艦' }, { label: 'Qwen3.6 Plus', id: 'qwen3.6-plus', tag: '均衡' }, { label: 'Qwen3.8 Flash', id: 'qwen3.8-flash', tag: '快速' }] }] },
-    { id: 'kimi', name: 'Kimi', sub: '月之暗面', preset: 'moonshot', c: ['#9AA9C9', '#5E6C8F'], g: 'moon', key: 'sk-…', base: 'https://api.moonshot.ai/v1',
+    { id: 'kimi', name: 'Kimi', sub: '月之暗面', preset: 'moonshot', c: ['#B2BEDA', '#4E5B80'], g: 'moon', key: 'sk-…', base: 'https://api.moonshot.ai/v1',
       endpoints: [{ id: 'intl', label: '國際站', base: 'https://api.moonshot.ai/v1' }, { id: 'cn', label: '中國大陸', base: 'https://api.moonshot.cn/v1' }],
       groups: [{ name: 'Kimi K3', models: [{ label: 'Kimi K3.1 Pro', id: 'kimi-k3.1-pro', tag: '旗艦', vision: true }, { label: 'K3.1 Pro Highspeed', id: 'kimi-k3.1-pro-highspeed', tag: '快速', vision: true }, { label: 'Kimi K3', id: 'kimi-k3', vision: true }] }] },
     { id: 'relay', name: '中轉站', sub: 'API 代理', preset: 'relay', relay: true, c: ['#8FA8FF', '#5E74FF'], g: 'relay', key: 'sk-…', base: '', needBase: true, basePh: '代理商給的網址（通常以 /v1 結尾）', freeModel: true, modelHint: '例如 claude-sonnet-5-5、gpt-6-luna、deepseek-v4-pro' },
@@ -88,7 +107,30 @@
   var NOT_CHAT = /embed|tts|whisper|dall-e|image|moderation|rerank|audio|realtime|search|transcribe/i;
 
   function provOf(id) { for (var i = 0; i < CAT.length; i++) if (CAT[i].id === id) return CAT[i]; return null; }
-  function tile(p, sm) { return '<span class="tile' + (sm ? ' sm' : '') + '" style="background:linear-gradient(135deg,' + p.c[0] + ',' + p.c[1] + ')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (G[p.g] || G.orbit) + '"/></svg></span>'; }
+  function tile(p, sm) {
+    var own = icons()[p.id];
+    if (own && /^data:image\//.test(own)) return '<span class="tile own' + (sm ? ' sm' : '') + '"><img src="' + esc(own) + '" alt=""></span>';
+    return '<span class="tile' + (sm ? ' sm' : '') + '" style="--ta:' + p.c[0] + ';--tb:' + p.c[1] + '"><svg viewBox="0 0 32 32" aria-hidden="true">' + (EMB[p.g] || EMB.orbit) + '</svg></span>';
+  }
+  // 換成自己的圖示：裁成 96×96 存在這台裝置
+  function pickIcon(pid) {
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+    inp.onchange = function () {
+      var f = inp.files && inp.files[0]; if (!f) return;
+      if (f.size > 8 * 1024 * 1024) { toast('圖片太大了（上限 8 MB）'); return; }
+      var url = URL.createObjectURL(f), im = new Image();
+      im.onload = function () {
+        var c = document.createElement('canvas'); c.width = c.height = 96; var x = c.getContext('2d'), s = Math.min(im.width, im.height);
+        x.drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, 96, 96); URL.revokeObjectURL(url);
+        var o = icons(); o[pid] = c.toDataURL('image/png');
+        try { localStorage.setItem(ICON_KEY, JSON.stringify(o)); toast('圖示換好了'); } catch (e) { toast('存不下這張圖片'); }
+        renderEditor(); renderMain();
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); toast('讀不到這張圖片'); };
+      im.src = url;
+    };
+    inp.click();
+  }
   function subsOf(p) { return p.endpoints || p.platforms || null; }
   function epOf(p, id) { var l = subsOf(p) || []; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
   function modelId(m, ep) { return (m.ids && ep && m.ids[ep]) || m.id; }
@@ -130,15 +172,17 @@
   }
   function catOfSaved(sv) {
     var pre = sv.preset || '', b = sv.baseUrl || '';
-    var byPreset = { anthropic: 'anthropic', openai: 'openai', gemini: 'google', deepseek: 'deepseek', qwen: 'qwen', moonshot: 'kimi', relay: 'relay' };
+    var byPreset = { anthropic: 'anthropic', openai: 'openai', gemini: 'google', deepseek: 'deepseek', doubao: 'doubao', qwen: 'qwen', moonshot: 'kimi', relay: 'relay' };
     var p = provOf(byPreset[pre]);
     if (!p && sv.kind === 'anthropic' && !b) p = provOf('anthropic');
     if (!p && /api\.deepseek\.com/.test(b)) p = provOf('deepseek');
+    if (!p && /volces\.com|bytepluses\.com/.test(b)) p = provOf('doubao');
     if (!p) p = provOf('open');
     var ep = null;
     if (p.id === 'deepseek') ep = /:11434/.test(b) ? 'ollama' : (/api\.deepseek\.com/.test(b) || !b ? 'official' : 'self');
     else if (p.id === 'qwen') ep = /dashscope\.aliyuncs/.test(b) && !/intl/.test(b) ? 'cn' : 'intl';
     else if (p.id === 'kimi') ep = /moonshot\.cn/.test(b) ? 'cn' : 'intl';
+    else if (p.id === 'doubao') ep = /volces\.com/.test(b) ? 'cn' : 'intl';
     else if (p.id === 'open') {
       var pl = p.platforms, hit = null;
       for (var i = 0; i < pl.length; i++) if ((pl[i].preset && pl[i].preset === pre) || (pl[i].base && b && hostOf(pl[i].base) === hostOf(b))) { hit = pl[i]; break; }
@@ -257,6 +301,7 @@
       var c = catOfSaved(sv);
       ed.p = c.p; ed.ep = c.ep; ed.kind = sv.kind || c.p.kind || 'openai';
       ed.model = sv.model || '';
+      if (c.p.epInput && /^ep-/.test(ed.model)) { ed.epid = ed.model; }
       var f = c.p.groups ? findModel(c.p, sv.model) : null;
       ed.mobj = f ? f.m : null;
       var e = c.ep && epOf(c.p, c.ep), dflt = (e && e.base) || c.p.base || '';
@@ -284,7 +329,7 @@
       var from = epOf(ed.p, ed.ep);
       ed.ep = g.via[0]; ed.base = '';
       var e = epOf(ed.p, ed.ep), nm = m.short || m.label, id2 = modelId(m, ed.ep);
-      if (!e.local) ed.auto = nm + ' 只在「' + e.label + '」提供，已切回去；模型名稱是 ' + id2 + '。';
+      if (!e.local) ed.auto = nm + ' 只在「' + e.label + '」提供，已切到那裡；模型名稱是 ' + id2 + '。';
       else if (from && from.local) ed.auto = nm + ' 在「' + from.label + '」沒有，已切到「' + e.label + '」；模型名稱換成 ' + id2 + '。';
       else ed.auto = nm + ' 是開源權重，官方 API 沒有提供，已切到「' + e.label + '」；模型名稱換成 ' + id2 + '。';
     }
@@ -339,6 +384,7 @@
     } else {
       var p = ed.p, subs = subsOf(p), e = curEp();
       h += '<div class="gc phead">' + tile(p) + '<span class="t"><b>' + esc(p.name) + '</b><span>' + esc(p.sub) + '</span></span>' + (ed.editId ? '' : '<button type="button" class="btn" data-act="ed-back">換一家</button>') + '</div>';
+      h += '<div class="iconrow"><button type="button" class="lnk" data-act="icon-pick" data-p="' + p.id + '">換成自己的圖示</button>' + (icons()[p.id] ? '<button type="button" class="lnk" data-act="icon-reset" data-p="' + p.id + '">用回原本的</button>' : '') + '</div>';
       if (p.note) h += '<p class="note">' + esc(p.note) + '</p>';
       if (subs) {
         h += '<h3 class="sec" style="margin-top:18px"><i></i>' + (p.platforms ? '平台' : '連線方式') + '<em>' + (p.platforms ? 'PLATFORM' : 'ENDPOINT') + '</em><b></b></h3>';
@@ -366,10 +412,12 @@
           });
           h += '</div></div>';
         });
-        if (ed.mobj) h += '<div class="pick"><b>' + esc(ed.mobj.label) + '</b><span class="mono">model = ' + esc(ed.model) + '</span>' + (ed.mobj.note ? '<p>' + esc(ed.mobj.note) + '</p>' : '') + '<div class="auto" role="status"' + (ed.auto ? '' : ' hidden') + '>' + esc(ed.auto) + '</div></div>';
+        if (ed.epid) h += '<div class="pick"><b>自己的接入點</b><span class="mono">model = ' + esc(ed.epid) + '</span><p>填了接入點 ID，上面選的模型就不會用到。</p></div>';
+        else if (ed.mobj) h += '<div class="pick"><b>' + esc(ed.mobj.label) + '</b><span class="mono">model = ' + esc(ed.model) + '</span>' + (ed.mobj.note ? '<p>' + esc(ed.mobj.note) + '</p>' : '') + '<div class="auto" role="status"' + (ed.auto ? '' : ' hidden') + '>' + esc(ed.auto) + '</div></div>';
         else h += '<div class="pick"><b>' + esc(ed.model || '請選一個模型') + '</b><div class="auto" role="status"' + (ed.auto ? '' : ' hidden') + '>' + esc(ed.auto) + '</div></div>';
       }
       h += '<h3 class="sec" style="margin-top:20px"><i></i>連線資料<em>KEY</em><b></b></h3><div class="gc form">';
+      if (p.epInput) h += '<label class="fld"><span>接入點 ID<em>選填</em></span><span class="inp"><input id="ed-epid" type="text" value="' + esc(ed.epid || '') + '" placeholder="ep-2026…（填了就用這個）" autocomplete="off" autocapitalize="off" spellcheck="false"></span></label>';
       if (!p.groups) h += '<label class="fld"><span>模型名稱</span><span class="inp"><input id="ed-model" type="text" value="' + esc(ed.model) + '" placeholder="' + esc((e && e.hint) || p.modelHint || '照服務商的寫法填') + '" autocomplete="off" autocapitalize="off" spellcheck="false"></span></label>' + liveModels();
       var keyPh = ed.editId ? '已儲存（不改就留空）' : (e && e.keyless ? '免填' : (e && e.keyOptional ? '選填' : (p.id === 'open' ? 'sk-…' : p.key)));
       h += field('ed-key', 'API Key' + (e && e.keyless ? '<em>Ollama 不需要</em>' : ''), ed.key, keyPh, 'text', true);
@@ -399,12 +447,14 @@
     if (!ed || ed.step !== 2) return;
     var k = $('#ed-key'), b = $('#ed-base'), m = $('#ed-model'), d = $('#ed-def');
     if (k) ed.key = k.value; if (b) ed.base = b.value; if (m) ed.model = m.value.trim(); if (d) ed.makeDef = d.checked;
+    var ep2 = $('#ed-epid'); if (ep2) ed.epid = ep2.value.trim();
   }
   function body() {
-    return { id: ed.editId || undefined, kind: ed.kind, preset: presetNow(), baseUrl: baseNow(), model: ed.model, apiKey: keyNow() };
+    return { id: ed.editId || undefined, kind: ed.kind, preset: presetNow(), baseUrl: baseNow(), model: ed.epid || ed.model, apiKey: keyNow() };
   }
   function validate() {
-    if (!ed.model) return '請先選或填一個模型';
+    if (!ed.model && !ed.epid) return '請先選或填一個模型';
+    if (ed.epid && !/^[A-Za-z0-9._:\/-]{2,120}$/.test(ed.epid)) return '接入點 ID 只會有英文、數字和 - 這類符號';
     if (needBase() && !/^https?:\/\//i.test(baseNow())) return '請填 http(s) 開頭的服務網址';
     if (!ed.editId && !keyNow()) return '請貼上 API Key';
     return '';
@@ -478,7 +528,9 @@
     else if (a === 'ed-back') { readInputs(); if (ed && ed.step === 2 && !ed.editId) { ed.step = 1; renderEditor(); } else closeEditor(); }
     else if (a === 'choose') choose(provOf(b.getAttribute('data-p')));
     else if (a === 'ep') { readInputs(); pickEp(b.getAttribute('data-ep')); }
-    else if (a === 'model') { readInputs(); pickModel(+b.getAttribute('data-g'), +b.getAttribute('data-m')); }
+    else if (a === 'model') { readInputs(); ed.epid = ''; pickModel(+b.getAttribute('data-g'), +b.getAttribute('data-m')); }
+    else if (a === 'icon-pick') { readInputs(); pickIcon(b.getAttribute('data-p')); }
+    else if (a === 'icon-reset') { readInputs(); var o2 = icons(); delete o2[b.getAttribute('data-p')]; try { localStorage.setItem(ICON_KEY, JSON.stringify(o2)); } catch (er) {} renderEditor(); renderMain(); }
     else if (a === 'live') { readInputs(); ed.model = b.getAttribute('data-v'); ed.test = null; renderEditor(true); }
     else if (a === 'ed-test') runTest();
     else if (a === 'ed-save') save();
