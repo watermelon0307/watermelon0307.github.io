@@ -23,12 +23,15 @@
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
-  const PLAIN = new Set(["IconStudio", "Anima", "AI"]);   // 不是 .dc.html 的畫面
+  const PLAIN = new Set(["IconStudio", "Anima", "AI", "Abyss"]);   // 不是 .dc.html 的畫面
+  // 主畫面：餘溫原色（Home）或深藍夢境（Abyss：湖面開場與動態桌面）；在 設定 → 動效與靈動島 切換
+  const HOME_KEY = "warmth.os.home";
+  const homeName = () => { try { return localStorage.getItem(HOME_KEY) === "abyss" ? "Abyss" : "Home"; } catch { return "Home"; } };
   const NAMES = {
     Home: "主畫面", Main: "聊天", Messages: "短信", Moments: "朋友圈", Forum: "ANGEL TALK", Closet: "衣櫃", Mood: "心情日曆",
     Me: "我的", Photos: "相簿", Music: "音樂", Cycle: "月汐", NeonCity: "新霓市", Notes: "備忘錄", Wallet: "虹幣錢包",
     Clock: "時鐘", Settings: "設定", Diary: "手帳", Keyboard: "鍵盤", Components: "組件", Studio: "介面工作室",
-    StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 與語音",
+    StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 與語音", Abyss: "深藍夢境",
   };
   const IOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>';
@@ -131,7 +134,7 @@
   function end() { busy = Math.max(0, busy - 1); if (!busy) { moving(false); const f = queued; queued = null; if (f) f(); } }
 
   // ---------- 視窗 ----------
-  function makeWin(page, url) {
+  function makeWin(page, url, isHome) {
     const el = document.createElement("div");
     el.className = "wos-win";
     el.setAttribute("data-page", page);
@@ -143,7 +146,7 @@
     shade.className = "wos-shade";
     const w = { el, frame: fr, shade, page, url, ready: false, waiters: [], crumb: null, needCrumb: false, loadT: 0, unloaded: false };
     el.append(fr, shade);
-    if (page !== "Home") chrome(w);
+    if (!isHome) chrome(w);
     fr.addEventListener("load", () => {
       if (w.unloaded) return;
       let p = "";
@@ -365,7 +368,7 @@
     if (busy) { queued = () => nav(url, opts); return true; }
     if (!visible) show();
     if (!wins.length) return false;
-    if (page === "Home") { home(); return true; }
+    if (page === wins[0].page) { home(); return true; }
     const idx = wins.findIndex((w) => w.page === page);
     if (idx >= 0 && idx < wins.length - 1) { popTo(idx); return true; }
     if (idx === wins.length - 1) return true;
@@ -509,7 +512,7 @@
     build();
     writeMode("os");
     if (!wins.length) {
-      const h = makeWin("Home", urlOf("Home"));
+      const hp = homeName(), h = makeWin(hp, urlOf(hp), true);
       wins.push(h);
       layer.appendChild(h.el);
       markTop();
@@ -934,7 +937,13 @@
     legacyHome,
     get legacy() { return html.classList.contains("wos-legacy"); },
     get visible() { return visible; },
-    get current() { return topW()?.page || "Home"; },
+    get current() { return topW()?.page || homeName(); },
+    get homePage() { return homeName(); },
+    /** 換主畫面風格（"Home"｜"Abyss"）：存起來後重新整理，從開機遮罩直接進新的主畫面 */
+    setHome(name) {
+      try { localStorage.setItem(HOME_KEY, name === "Abyss" ? "abyss" : "home"); } catch { /* 略過 */ }
+      if ((wins[0] && wins[0].page) !== (name === "Abyss" ? "Abyss" : "Home")) location.reload();
+    },
     get depth() { return Math.max(0, wins.length - 1); },
     mode: readMode,
     /** 畫面畫好了（bridge 呼叫；win＝畫面自己的 window） */

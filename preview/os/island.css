@@ -179,3 +179,8 @@
 .isl-nm small { flex: none; }
 .isl-e .isl-top .isl-pill { flex: none; }
 .isl-txt small.isl-green { color: var(--isl-green); }
+/* 主畫面選擇：圓形單選 */
+.fxp-radio { width: 26px; height: 26px; border-radius: 50%; }
+.fxp-radio::after { top: 5px; left: 5px; width: 16px; height: 16px; transform: scale(0); background: #fff; }
+.fxp-radio:checked { background: #34C759; }
+.fxp-radio:checked::after { transform: scale(1); }

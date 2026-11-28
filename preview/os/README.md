@@ -28,6 +28,10 @@
   TA 傳的照片（`/api/settings/image`）、聲音克隆金鑰（`/api/settings/voice`）。DeepSeek 官方只剩 `deepseek-v4-pro`、`deepseek-flash`；
   `deepseek-chat`／`deepseek-reasoner`（2026/7/24 停用）不再出現，存著的設定會提示一鍵換掉。R1、V3、VL2 是開源權重：選了會自動切到
   Ollama 本機或自架端點，模型名稱換成 Ollama 標籤或 Hugging Face 名稱（VL2 只有自架）。
+- `Abyss.html`＋`abyss-bridge.js`／`abyss-music.mp3`：深藍夢境（使用者提供的湖面開場與動態桌面，從原檔改了這幾處：
+  儲存鍵改成 `abyss.*`、跳過它的示範登入與「連結 AI」步驟、Dock 的設定改開 WARMTH 設定、光暈與光粒亮度壓低）。
+  `abyss-bridge.js` 把它接上 WARMTH：暱稱、真的預設模型與角色、圖示／Dock 打開真的畫面（電話＝主畫面的電話）、被蓋住時暫停繪製與聲音。
+  可以在 設定 → 動效、靈動島與主畫面 設成主畫面（localStorage `warmth.os.home` = `abyss`）；第一次播完整開場，之後只播短版。
 - `icons.js`＋`IconStudio.html`：Icon 工坊（17 種畫法＋導入圖片）。設定存 `localStorage` 的 `warmth.icons`，圖片存 IndexedDB（`warmth-os`／`icons`）。
 - `Anima.html`＋`anima.js`／`anima.css`／`anima-cards.js`：ANIMA 次元小窩（個人小窩主頁、自介卡工坊 8 種模板＋「跟隨主題」可存成 PNG、谷子展示櫃、同好手帳、OC 圖鑑、JSON 備份）。
   資料存 IndexedDB `anima`（`kv`／`img`），只在這台裝置；同好的私人筆記不會出現在任何分享圖片；從 WARMTH 匯入的角色標成 NPC。

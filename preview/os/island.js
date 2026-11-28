@@ -791,6 +791,7 @@
       });
       panel.addEventListener("change", (e) => {
         const c = e.target;
+        if (c && c.name === "wos-home") { const O = OS(); if (O && O.setHome) { closeSettings(); setTimeout(() => O.setHome(c.value), 320); } return; }
         if (!c || !c.matches || !c.matches("input[data-k]")) return;
         const k = c.getAttribute("data-k");
         if (k === "island") { const o = readObj(FX_KEY); o.island = c.checked; writeObj(FX_KEY, o); }
@@ -819,12 +820,21 @@
       const unsupported = k === "power" && !navigator.getBattery;
       return `<label class="fxp-row${on && !unsupported ? "" : " off"}"><span><b>${t}</b><small>${unsupported ? "這個瀏覽器沒有提供電池資訊，所以不會顯示" : d}</small></span><input class="fxp-sw" type="checkbox" role="switch" data-k="${k}"${srcOn(k) && !unsupported ? " checked" : ""}${on && !unsupported ? "" : " disabled"} aria-label="${t}"></label>`;
     }).join("");
-    panel.innerHTML = `<div class="fxp-card"><div class="fxp-head"><h2 id="wos-fxp-t">動效與靈動島</h2><button type="button" data-x="close">完成</button></div><div class="fxp-body">` +
+    panel.innerHTML = `<div class="fxp-card"><div class="fxp-head"><h2 id="wos-fxp-t">動效、靈動島與主畫面</h2><button type="button" data-x="close">完成</button></div><div class="fxp-body">` +
       `<h3>靈動島</h3><div class="fxp-group"><label class="fxp-row"><span><b>顯示靈動島</b><small>在頂端顯示來電、正在播放、計時器與提醒</small></span><input class="fxp-sw" type="checkbox" role="switch" data-k="island"${on ? " checked" : ""} aria-label="顯示靈動島"></label></div>` +
       `<h3>要顯示的內容</h3><div class="fxp-group">${rows}</div>` +
+      homeRows() +
       `<p class="fxp-note"><b>點一下</b>打開對應的 App；有好幾個活動時，<b>點旁邊的小圓</b>切換；<b>長按</b>展開細節與控制；<b>往上滑</b>收合。最多同時顯示 3 個活動。</p>` +
       `<p class="fxp-note">AirDrop、地圖導航、外送進度、航班與比分需要手機系統或原生 App 提供資料，網頁版拿不到，所以不會出現。</p>` +
       `<button type="button" class="fxp-test" data-x="test"${on ? "" : " disabled"}>顯示測試提示</button></div></div>`;
+  }
+  function homeRows() {
+    const O = OS(), cur3 = O && O.homePage === "Abyss" ? "Abyss" : "Home";
+    const opt = (v, t, d) => `<label class="fxp-row"><span><b>${t}</b><small>${d}</small></span><input class="fxp-sw fxp-radio" type="radio" name="wos-home" value="${v}"${cur3 === v ? " checked" : ""} aria-label="${t}"></label>`;
+    return `<h3>主畫面</h3><div class="fxp-group">` +
+      opt("Home", "餘溫原色", "原本的主畫面：小組件、圖示和 Dock") +
+      opt("Abyss", "深藍夢境", "月光湖面開場，蝴蝶散成光粒，依序組成時間、小工具、圖示和 Dock；點水面會起漣漪") +
+      `</div><p class="fxp-note">換主畫面會重新載入一次。深藍夢境第一次會播完整開場（可以選有聲或安靜），之後開機只播短版。</p>`;
   }
   function closeSettings() {
     if (!panel || panel.hidden) return;
