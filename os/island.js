@@ -751,6 +751,7 @@
   const mediaLabel = (k) => (k.cam && k.mic ? "相機與麥克風使用中" : k.cam ? "相機使用中" : "麥克風使用中");
   function syncMedia() {
     const k = mediaKinds();
+    try { if (window.WarmthOST) window.WarmthOST.duck("rec", k.mic, 0); } catch { /* 略過 */ }   // 麥克風開著：App 配樂先停
     if (k.mic || k.cam) { if (!acts.has("media")) acts.set("media", { id: "media", kind: "media", pri: 10, since: Date.now() }); }
     else if (acts.delete("media") && expandedId === "media") expandedId = null;
     render();

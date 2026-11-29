@@ -22119,8 +22119,11 @@ window.NC3D = new NC();
   const GM = (() => {
     /* ---------- 設定 ---------- */
     const CFG_KEY = 'nnc.cfg.v1', CNO_KEY = 'nnc.cno.v1';
+    // 手機的 App 配樂（設定 → App 配樂）負責這個畫面的背景音樂時，自己的配樂關掉、音效照常
+    function ostOwns() { try { const O = window.parent !== window && window.parent.WarmthOST; return !!(O && O.owns('NeonEntry')); } catch (e) { return false; } }
+    window.addEventListener('wos-ost', () => { try { NAUDIO.setMusic(CFG.music && !ostOwns()); } catch (e) { /* 略過 */ } });
     const CFG = Object.assign({ vol: 0.7, music: true, sfx: true, subs: true, motion: 'auto' }, (() => { try { return JSON.parse(localStorage.getItem(CFG_KEY) || '{}') || {}; } catch (e) { return {}; } })());
-    function cfgApply() { window.__nncMotion = CFG.motion === 'auto' ? '' : CFG.motion; NAUDIO.setVol(CFG.vol); NAUDIO.setMusic(CFG.music); NAUDIO.setSfx(CFG.sfx); document.body.classList.toggle('no-subs', !CFG.subs); document.body.classList.toggle('rm', reduced()); }
+    function cfgApply() { window.__nncMotion = CFG.motion === 'auto' ? '' : CFG.motion; NAUDIO.setVol(CFG.vol); NAUDIO.setMusic(CFG.music && !ostOwns()); NAUDIO.setSfx(CFG.sfx); document.body.classList.toggle('no-subs', !CFG.subs); document.body.classList.toggle('rm', reduced()); }
     function cfgSave() { try { localStorage.setItem(CFG_KEY, JSON.stringify(CFG)); } catch (e) { /* 沒有儲存空間 */ } cfgApply(); }
     const SFX = k => NAUDIO.sfx(k);
     const clamp = PX.clamp, lerp = PX.lerp, pad2 = v => String(v).padStart(2, '0');
