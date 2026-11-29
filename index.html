@@ -3,21 +3,27 @@
   <head>
     <meta charset="UTF-8" />
     <script>
-      // 開場動畫（intro/）：在同一個瀏覽分頁裡第一次打開正式網址時先播，播完或跳過再回到這裡（?from=intro），並略過舊的開機動畫（yw_boot）。
-      // 只在一般開啟時轉過去：網址帶參數（登入回呼、分享）或 hash 路由時不轉；開場設定選「關閉」、或裝置開了減少動態效果（且沒在開場設定裡改過）也不轉。
+      // 餘溫的登入與開場（/intro/）：沒登入時，開場畫面就是登入頁（取代舊的 YOWEN ID 登入卡）；
+      // 已登入時，同一個分頁第一次打開先播開場（看過完整版之後是 2 秒精簡版），按「進入餘溫」再銜接 WARMTH OS。
+      // 網址帶參數（登入回呼、分享）或 hash 路由時不轉；開場設定選「關閉」或裝置減少動態效果時，已登入就直接進 OS。
       (function () {
         try {
           if (window.top !== window) return;
+          var base = location.pathname.replace(/[^/]*$/, "") || "/";
+          window.YOWEN_GATE_URL = "/intro/?next=" + encodeURIComponent(base);
           var ss = sessionStorage, q = location.search;
           if (/[?&]from=intro(&|$)/.test(q)) { ss.setItem("yw_boot", "1"); ss.setItem("warmth.intro.session", "1"); history.replaceState(null, "", location.pathname + location.hash); return; }
           if (q || (location.hash && location.hash !== "#" && location.hash !== "#/")) return;
+          var signedIn = false;
+          try { var v = JSON.parse(localStorage.getItem("yowen_supabase_auth_v1") || "null"); signedIn = !!(v && (v.refresh_token || (v.currentSession && v.currentSession.refresh_token))); } catch (e) {}
+          if (!signedIn) { location.replace(window.YOWEN_GATE_URL); return; }
           if (ss.getItem("warmth.intro.session")) return;
           var st = null; try { st = JSON.parse(localStorage.getItem("warmth.intro.settings") || "null"); } catch (e) {}
           if (st && st.intro === "off") return;
           var calm = st && st.reduce != null ? st.reduce === true : !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
           if (calm) return;
           ss.setItem("warmth.intro.session", "1");
-          location.replace("intro/");
+          location.replace(window.YOWEN_GATE_URL);
         } catch (e) {}
       })();
     </script>

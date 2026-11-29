@@ -50,6 +50,17 @@ SOFTWARE.
 
 僅依上傳 Skill 的設計方法摘要建立 WARMTH 原創 registry、recipe 與雙階段驗證；未自動 clone、install、execute 或引入上游。上傳 Skill 記錄其為 AGPL-3.0，實際引用任何程式前仍需另核指定 commit 與義務。
 
+## mrdoob/three.js（WARMTH EATS 的 3D 料理、外賣袋與 Drink Lab）
+
+- 版本：r187，自行用 esbuild 打包成 ES module：`vendor/three/three.min.js`（/preview/ 裡也有一份相同的）（含 `RoomEnvironment`、`mergeGeometries`、`mergeVertices`）。
+- 這是 runtime dependency：`os/eats-3d.js` 以 `import * as T from '../vendor/three/three.min.js'` 使用。
+- 授權：MIT，Copyright © 2010-2026 three.js authors。授權全文與著作權聲明放在 `vendor/three/LICENSE`，隨檔案一起散佈。
+- 料理模型、貼圖、包裝圖案、餐廳標誌都是 WARMTH 自己用程式生成的原創內容，沒有使用 three.js 範例素材。
+
+## 開場動畫 intro/index.html
+
+開場動畫的單檔程式內含 three.js 的程式碼（MIT License，Copyright © 2010–2025 three.js authors），授權條款同上方 three.js 一節。
+
 ## 頭像框素材包（`os/frame-pack/`）
 
 - 內容：16 個圓形頭像框（`f01`～`f16`）與 12 張對話泡泡貼紙（`s01`～`s12`）。

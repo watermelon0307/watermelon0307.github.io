@@ -258,6 +258,15 @@
     mount();
   }
 
+  // 新版登入在開場動畫（window.YOWEN_GATE_URL，由 index.html 設定）：Supabase 恢復完、確定沒有登入才轉過去；
+  // 恢復中只留一層暗色遮罩，不顯示舊的登入卡，避免已登入的人被轉走。
+  let gateRedirected = false;
+  function goNewGate() {
+    if (!window.YOWEN_GATE_URL || !supabase) return false;
+    if (cloudReady && !session() && !gateRedirected) { gateRedirected = true; window.location.replace(window.YOWEN_GATE_URL); }
+    return true;
+  }
+
   function mount() {
     if (G.el || session()) return;
     const element = document.createElement("div");
@@ -265,6 +274,7 @@
     element.innerHTML = '<div class="yid-card" role="dialog" aria-modal="true" aria-labelledby="yidTitle"></div>';
     document.body.appendChild(element);
     G.el = element;
+    if (goNewGate()) { element.querySelector(".yid-card").hidden = true; return; }
     render();
     ticker = window.setInterval(updateCountdown, 1000);
   }
@@ -286,6 +296,7 @@
   }
 
   function render() {
+    if (goNewGate()) { const card = G.el?.querySelector(".yid-card"); if (card) card.hidden = true; return; }
     const card = $(".yid-card", G.el);
     if (!card) return;
     const keep = {};

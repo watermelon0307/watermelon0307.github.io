@@ -52,11 +52,19 @@ SOFTWARE.
 
 ## mrdoob/three.js（WARMTH EATS 的 3D 料理、外賣袋與 Drink Lab）
 
-- 版本：r187，自行用 esbuild 打包成 ES module：`preview/vendor/three/three.min.js`（含 `RoomEnvironment`、`mergeGeometries`、`mergeVertices`）。
-- 這是 runtime dependency：`preview/os/eats-3d.js` 以 `import * as T from '../vendor/three/three.min.js'` 使用。
-- 授權：MIT，Copyright © 2010-2026 three.js authors。授權全文與著作權聲明放在 `preview/vendor/three/LICENSE`，隨檔案一起散佈。
+- 版本：r187，自行用 esbuild 打包成 ES module：`vendor/three/three.min.js`（/preview/ 裡也有一份相同的）（含 `RoomEnvironment`、`mergeGeometries`、`mergeVertices`）。
+- 這是 runtime dependency：`os/eats-3d.js` 以 `import * as T from '../vendor/three/three.min.js'` 使用。
+- 授權：MIT，Copyright © 2010-2026 three.js authors。授權全文與著作權聲明放在 `vendor/three/LICENSE`，隨檔案一起散佈。
 - 料理模型、貼圖、包裝圖案、餐廳標誌都是 WARMTH 自己用程式生成的原創內容，沒有使用 three.js 範例素材。
 
 ## 開場動畫 intro/index.html
 
 開場動畫的單檔程式內含 three.js 的程式碼（MIT License，Copyright © 2010–2025 three.js authors），授權條款同上方 three.js 一節。
+
+## 頭像框素材包（`os/frame-pack/`）
+
+- 內容：16 個圓形頭像框（`f01`～`f16`）與 12 張對話泡泡貼紙（`s01`～`s12`）。
+- 來源：網站擁有者提供的素材壓縮檔（「圓形遮罩 16 個」與 12 張貼紙），原本是在小紅書上分享的頭像框素材；著作權屬原創作者。
+- 處理：裁掉透明邊、縮到最長邊 1024／512 像素、轉成 WebP；沒有改動圖案。
+- 「粉色少女心」系列（`frame-pack.js` 裡的 `girly`）是參考同一份風格圖後，用頭像框工坊自己的形狀、材質與向量裝飾重新組合的原創款，沒有使用參考圖的像素。
+- 如果原作者不同意在這裡使用，刪掉 `os/frame-pack/` 與 `frame-pack.js` 裡的 `PACK` 清單即可，其他頭像框不受影響。
