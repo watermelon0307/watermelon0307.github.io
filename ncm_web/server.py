@@ -68,6 +68,7 @@ STATIC_FILES = {
     "/": "index.html",
     "/index.html": "index.html",
     "/remote.html": "remote.html",
+    "/public-config.js": "public-config.js",
 }
 MIME = {
     ".html": "text/html; charset=utf-8",

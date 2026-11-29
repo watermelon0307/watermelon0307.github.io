@@ -577,6 +577,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
 })(typeof self !== 'undefined' ? self : this);
 
 </script>
+<script src="./public-config.js"></script>
 <script>
 /* WARMTH 一起聽 — 前端互動邏輯（搜尋 / 播放 / 歌詞 / 進度 / 掃碼登入 / 同步目前播放） */
 (function () {
@@ -584,6 +585,24 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
 
   var $ = function (id) { return document.getElementById(id); };
   var audio = $('audio');
+  var publicConfig = window.WARMTH_NCM_PUBLIC_CONFIG || {};
+  var apiBase = '';
+  try {
+    var configuredUrl = new URL(publicConfig.apiBase || '');
+    if (configuredUrl.protocol === 'https:' && !configuredUrl.username && !configuredUrl.password) {
+      apiBase = configuredUrl.href.replace(/\/+$/, '');
+    }
+  } catch (_) { /* 未設定公開 API 時維持本機模式 */ }
+  var publicMode = !!apiBase && (
+    location.hostname === 'watermelon0307.github.io' ||
+    location.hash === '#public' ||
+    new URLSearchParams(location.search).get('public') === '1'
+  );
+  var PUBLIC_GET_PATHS = { '/api/health': true, '/api/status': true, '/api/search': true, '/api/playurl': true, '/api/lyric': true };
+  if (publicMode) {
+    $('loginBtn').hidden = true;
+    document.querySelector('.tag').textContent = '雲端音樂・搜尋、播放與歌詞';
+  }
 
   var state = {
     songs: [],        // 搜尋結果，同時是播放佇列
@@ -611,8 +630,11 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
   // ───────────── 小工具 ─────────────
 
   function request(method, path, payload) {
-    var url = path;
-    var opts = { method: method, headers: {} };
+    if (publicMode && (method !== 'GET' || !PUBLIC_GET_PATHS[path])) {
+      return Promise.reject(new Error('公開模式不支援登入、Cookie 或遙控功能'));
+    }
+    var url = apiBase + path;
+    var opts = { method: method, headers: {}, credentials: 'omit', cache: 'no-store' };
     if (method === 'GET' && payload) {
       var qs = Object.keys(payload).map(function (k) {
         return encodeURIComponent(k) + '=' + encodeURIComponent(payload[k]);
@@ -628,7 +650,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
         return data;
       });
     }, function () {
-      throw new Error('連不上本機伺服器，請確認 server.py 還在執行');
+      throw new Error(publicMode ? '連不上雲端音樂服務，請稍後再試' : '連不上本機伺服器，請確認 server.py 還在執行');
     });
   }
   var api = {
@@ -925,7 +947,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
       playing: !audio.paused && !audio.ended,
       lyric: line ? line.text : ''
     } : { playing: false };
-    api.post('/api/nowplaying', body).catch(function () {});
+    if (!publicMode) api.post('/api/nowplaying', body).catch(function () {});
     tellParent(body);
   }
 
@@ -940,11 +962,19 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
     window.parent.postMessage({ source: 'ncm_web', type: 'state', playing: !!body.playing, id: body.id || null, name: body.name || '', artists: body.artists || [] }, parentOrigin);
   }
   window.addEventListener('message', function (e) {
-    if (!parentOrigin || e.source !== window.parent || e.origin !== parentOrigin) return;
+    if (e.source !== window.parent) return;
+    // WKWebView 可能沒有 location.ancestorOrigins；由外層以白名單 origin 完成握手。
+    if (!parentOrigin && PARENTS.test(e.origin) && e.data && e.data.target === 'ncm_web' && e.data.cmd === 'hello') {
+      parentOrigin = e.origin;
+      syncNow(true);
+      return;
+    }
+    if (!parentOrigin || e.origin !== parentOrigin) return;
     if (e.data && e.data.target === 'ncm_web' && e.data.cmd === 'pause') audio.pause();
   });
 
   function pollRemote() {
+    if (publicMode) return;
     api.get('/api/remote', { since: state.remoteSeq }).then(function (data) {
       state.remoteSeq = data.seq;
       (data.cmds || []).forEach(function (c) {
@@ -1030,6 +1060,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
   }
 
   function openLogin() {
+    if (publicMode) return;
     $('login').hidden = false;
     renderLoginState();
     if (!state.loggedIn) startQr();

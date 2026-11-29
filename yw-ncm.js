@@ -1,16 +1,29 @@
 /* 餘溫 × WARMTH 一起聽（網易雲）。
-   介面就是手機上 ncm_web/server.py 提供的那一頁（預設 http://127.0.0.1:8787），這裡把它嵌成全螢幕面板：
-   搜尋、播放、歌詞、掃碼登入都在那一頁裡完成，帳號 Cookie 只留在本機伺服器，App 不經手。
-   App 這邊只做三件事：確認伺服器在不在、收合時讓音樂繼續播、和 App 自己的播放器互相讓聲。 */
+   優先嵌入本機 ncm_web/server.py（預設 http://127.0.0.1:8787）；本機服務離線時，
+   改用 App 自帶的 /ncm_web/#public 公開播放器與唯讀雲端 API。
+   私人 Cookie、掃碼登入與全域遙控只存在於本機模式，公開模式不會呼叫。 */
 (() => {
   "use strict";
   if (window.YWNcm) return;
   const KEY = "yw_ncm_base";
   const DEFAULT_BASE = "http://127.0.0.1:8787";
+  const PUBLIC_PATH = "./ncm_web/index.html#public";
+
+  function normalizeLocalBase(value) {
+    try {
+      const url = new URL(value || DEFAULT_BASE);
+      if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) return DEFAULT_BASE;
+      if (!["127.0.0.1", "localhost", "::1"].includes(url.hostname)) return DEFAULT_BASE;
+      url.search = "";
+      url.hash = "";
+      return url.href.replace(/\/+$/, "");
+    } catch { return DEFAULT_BASE; }
+  }
+
   let base = DEFAULT_BASE;
-  try { base = (localStorage.getItem(KEY) || DEFAULT_BASE).replace(/\/+$/, ""); } catch { /* 儲存不可用就用預設 */ }
-  const origin = new URL(base).origin;
+  try { base = normalizeLocalBase(localStorage.getItem(KEY)); } catch { /* 儲存不可用就用預設 */ }
   let root = null, frame = null, pill = null, isOpen = false;
+  let frameOrigin = "", mode = "local";
   let now = { playing: false, id: null, name: "", artist: "" };
 
   async function ping() {
@@ -18,7 +31,9 @@
     const timer = setTimeout(() => ctrl.abort(), 6000);
     try {
       const res = await fetch(base + "/api/status", { signal: ctrl.signal, credentials: "omit", cache: "no-store" });
-      return res.ok;
+      if (!res.ok) return false;
+      const data = await res.json();
+      return !!data && typeof data.loggedIn === "boolean";
     } catch { return false; }
     finally { clearTimeout(timer); }
   }
@@ -39,21 +54,32 @@
     document.head.appendChild(style);
   }
 
-  function build() {
+  function publicUrl() {
+    return new URL(PUBLIC_PATH, document.baseURI).href;
+  }
+
+  function build(url) {
     if (root) return;
+    const target = new URL(url, document.baseURI);
+    frameOrigin = target.origin;
+    mode = target.hash === "#public" ? "public" : "local";
     css();
     root = document.createElement("div");
     root.className = "ywn";
     root.hidden = true;
     root.setAttribute("role", "dialog");
     root.setAttribute("aria-label", "WARMTH 一起聽");
+    root.dataset.mode = mode;
     root.innerHTML = `<div class="ywn-bar"><button type="button" data-ywn-min aria-label="收合，音樂繼續播放">⌄ 收合</button><button type="button" data-ywn-quit aria-label="關閉並停止播放">✕ 關閉</button></div>`;
     frame = document.createElement("iframe");
     frame.className = "ywn-frame";
     frame.title = "WARMTH 一起聽";
     frame.allow = "autoplay";
     frame.referrerPolicy = "no-referrer";
-    frame.src = base + "/";
+    frame.addEventListener("load", () => {
+      if (frame && frame.contentWindow) frame.contentWindow.postMessage({ target: "ncm_web", cmd: "hello" }, frameOrigin);
+    });
+    frame.src = target.href;
     root.appendChild(frame);
     root.querySelector("[data-ywn-min]").onclick = () => close();
     root.querySelector("[data-ywn-quit]").onclick = () => quit();
@@ -72,29 +98,35 @@
     pill.querySelector("span").textContent = now.name ? `${now.name}${now.artist ? " — " + now.artist : ""}` : "";
     pill.setAttribute("aria-label", `開啟一起聽：${now.name || ""}`);
   }
-  function show() { build(); isOpen = true; root.hidden = false; renderPill(); }
+  function show(url) {
+    if (!root) build(url || publicUrl());
+    isOpen = true;
+    root.hidden = false;
+    renderPill();
+  }
   function close() { if (!root) return; isOpen = false; root.hidden = true; renderPill(); }
   function quit() {
     if (!root) return;
     root.remove(); pill.remove();
     root = frame = pill = null; isOpen = false;
+    frameOrigin = ""; mode = "local";
     now = { playing: false, id: null, name: "", artist: "" };
   }
 
-  /* 伺服器沒開就回 false，呼叫端可以退回原本的做法 */
+  /* 本機服務不可用時改開公開播放器；公開 API 狀態會在播放器內顯示。 */
   async function open() {
     if (root) { show(); return true; }
-    if (!(await ping())) return false;
-    show();
+    if (await ping()) show(base + "/");
+    else show(publicUrl());
     return true;
   }
 
   function send(cmd) {
-    if (frame && frame.contentWindow) frame.contentWindow.postMessage({ target: "ncm_web", cmd }, origin);
+    if (frame && frame.contentWindow && frameOrigin) frame.contentWindow.postMessage({ target: "ncm_web", cmd }, frameOrigin);
   }
 
   window.addEventListener("message", event => {
-    if (!frame || event.source !== frame.contentWindow || event.origin !== origin) return;
+    if (!frame || event.source !== frame.contentWindow || event.origin !== frameOrigin) return;
     const d = event.data;
     if (!d || d.source !== "ncm_web" || d.type !== "state") return;
     const changed = d.id && d.id !== now.id;
@@ -117,6 +149,7 @@
   window.YWNcm = Object.freeze({
     get base() { return base; },
     get isOpen() { return isOpen; },
+    get mode() { return mode; },
     get now() { return { ...now }; },
     open, close, quit, ping,
   });
