@@ -381,6 +381,16 @@
       row('fx', '動效、靈動島與開場', '靈動島要顯示什麼、開場主題（手機桌布與圖示跟著換）、開場長度（只影響這台裝置）', ['#8FE3FF', '#4F7BFF'], 'M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z');
     sc.insertBefore(head, before);
     sc.insertBefore(box, before);
+    // 帳號：退出登入
+    var ahead = document.createElement('div');
+    ahead.className = 'sec';
+    ahead.innerHTML = '<i></i>帳號<em>ACCOUNT</em><b></b>';
+    var abox = document.createElement('div');
+    abox.className = 'gc';
+    abox.style.cssText = 'border-radius:24px;overflow:hidden';
+    abox.innerHTML = row('logout', '退出登入', '登出這個帳號，回到登入畫面', ['#C0C7D6', '#7E8AA6'], 'M15 4.5H6.5v15H15M10 12h9M16 8.5 19.5 12 16 15.5');
+    sc.insertBefore(ahead, before);
+    sc.insertBefore(abox, before);
     sc.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('button.row');
       if (!b || !sc.contains(b)) return;
@@ -391,6 +401,15 @@
       if (id === 'pet') { W.go('Pet.html', b); return; }
       if (id === 'music') { if (host && host.music) host.music.setup(); else W.toast('請從 WARMTH OS 主畫面打開完整 App'); return; }
       if (id === 'fx') { var isl = null; try { isl = window.top.WarmthIsland; } catch (er) { isl = null; } if (isl) isl.settings(); else W.toast('請從 WARMTH OS 主畫面打開完整 App'); return; }
+      if (id === 'logout') {
+        e.preventDefault(); e.stopPropagation();
+        if (!window.confirm('要退出登入嗎？\n下次要再用這個帳號登入，才看得到你的角色和聊天。')) return;
+        var Y = null; try { Y = window.top.YowenID; } catch (er) { Y = null; }
+        var done = function () { try { window.top.location.reload(); } catch (er) { location.reload(); } };
+        if (Y && typeof Y.logout === 'function') { Promise.resolve(Y.logout()).then(done, done); }
+        else { try { localStorage.removeItem('yowen_session'); localStorage.removeItem('yowen_supabase_auth_v1'); } catch (er) {} done(); }
+        return;
+      }
       if (!W.live) return;
       var t = (b.querySelector('.rt') || {}).textContent || '';
       if (/^備份到檔案/.test(t)) { e.preventDefault(); e.stopPropagation(); backup(); return; }
