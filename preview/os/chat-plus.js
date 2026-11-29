@@ -375,12 +375,12 @@
       var text = mode === 'ocr' ? (caption ? caption + '\n' : '') + OCR_ASK : caption;
       var add = inst.push(who, [{ from: 'me', pic: blobURL, text: caption || (mode === 'ocr' ? '（請 TA 讀出圖片文字）' : ''), upl: true }]);
       var local = add && add[0];
-      // 讀圖上的字（OCR）：設定了 Google 金鑰就每張都讀（看不到圖的模型也知道圖上寫什麼）；選「讀出圖片文字」時沒有金鑰也用瀏覽器內建的讀
+      // 讀圖上的字（OCR）：有後端或 Google 金鑰就每張都讀（看不到圖的模型也知道圖上寫什麼）；選「讀出圖片文字」時都沒有也用瀏覽器內建的讀
       var O = window.WarmthOCR, wantOcr = !!O && (mode === 'ocr' || O.ready());
       if (wantOcr && mode === 'ocr' && !O.ready()) flash('第一次讀字要下載辨識資料，請稍等一下');
       shrink(file, mode === 'ocr' ? 2200 : 1600, mode === 'ocr' ? 0.9 : 0.85).then(function (blob) {
         var oc = wantOcr ? Promise.race([
-          O.read(blob).then(function (r) { return r && r.text || ''; }, function () { return ''; }),
+          O.read(blob, { noLocal: mode !== 'ocr' }).then(function (r) { return r && r.text || ''; }, function () { return ''; }),   // 自動讀字不偷偷下載離線辨識資料
           new Promise(function (res) { setTimeout(function () { res(''); }, mode === 'ocr' ? 45000 : 9000); })
         ]) : Promise.resolve('');
         return Promise.all([upload(blob), oc]);

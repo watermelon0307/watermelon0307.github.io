@@ -166,7 +166,13 @@
 
     async function logout() { unwrap(await (await client()).auth.signOut({ scope: "local" })); }
 
-    return Object.freeze({ requestCode, register, loginPassword, loginCode, loginGoogle, restore, subscribe, logout });
+    // 給後端（例如圖片文字辨識）用的登入憑證；快過期時 Supabase 會自己換新的
+    async function accessToken() {
+      const data = unwrap(await (await client()).auth.getSession());
+      return clean(data.session?.access_token);
+    }
+
+    return Object.freeze({ requestCode, register, loginPassword, loginCode, loginGoogle, restore, subscribe, logout, accessToken });
   }
 
   window.YowenSupabaseAuth = Object.freeze({ create });

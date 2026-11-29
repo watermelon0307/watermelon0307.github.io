@@ -184,3 +184,15 @@ details.adv[open] summary::before { content: "－ "; }
 @media (prefers-reduced-motion: reduce) {
   #airoot * { transition-duration: .01s !important; animation: none !important; }
 }
+
+/* 圖片文字辨識：後端狀態 */
+.oc-srv { display: flex; align-items: flex-start; gap: 10px; padding: 11px 13px; border-radius: 14px; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .12); }
+.oc-srv .d { width: 9px; height: 9px; flex: none; margin-top: 6px; border-radius: 50%; background: #8FA0C8; }
+.oc-srv span { min-width: 0; }
+.oc-srv b { display: block; font-size: 13.5px; }
+.oc-srv small { display: block; margin-top: 1px; font-size: 12.5px; line-height: 1.5; color: var(--sub); }
+.oc-srv.ok { background: rgba(127, 227, 189, .08); box-shadow: inset 0 0 0 1px rgba(127, 227, 189, .3); }
+.oc-srv.ok .d { background: #7FE3BD; box-shadow: 0 0 10px rgba(127, 227, 189, .8); }
+.oc-srv.warn .d { background: #FFC98A; }
+.oc-srv.bad .d { background: #FF8EA2; }
+.lnk { margin-left: 4px; font-weight: 800; color: #A9C8FF; text-decoration: underline; text-underline-offset: 3px; }

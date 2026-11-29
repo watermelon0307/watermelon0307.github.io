@@ -43,8 +43,21 @@
     { k: 'mate', n: '同學／同事', s: '每天都會碰面的那種熟', start: 'acquaintance', text: '同學／同事' },
     { k: 'partner', n: '冒險搭檔', s: '一起做事、互相信任', start: 'acquaintance', text: '一起冒險的搭檔' },
     { k: 'childhood', n: '青梅竹馬', s: '從小一起長大', start: 'childhood', text: '從小一起長大的青梅竹馬' },
-    { k: 'crush', n: '戀人未滿', s: '有點曖昧，走戀愛路線（角色要滿 18 歲）', start: 'acquaintance', text: '有點曖昧、戀人未滿', romance: true },
+    // start 留空：後端照「關係」那句話判斷起點（死黨、知己算摯友，兄弟姐妹算家人，戀人算交往中）
+    { k: 'bestie', n: '死黨', s: '什麼都能聊、互損也互挺', start: '', text: '死黨，什麼都能聊、互損也互挺的摯友' },
+    { k: 'soulmate', n: '知己', s: '最懂彼此、不用解釋', start: '', text: '知己，最懂彼此的摯友' },
+    { k: 'sibling', n: '兄弟姐妹', s: '家人，一起長大', start: '', text: '兄弟姐妹（家人）' },
+    { k: 'crush', n: '戀人未滿', s: '有點曖昧（角色要滿 18 歲）', start: 'acquaintance', text: '有點曖昧、戀人未滿', romance: true },
+    { k: 'lover', n: '戀人', s: '正在交往（角色要滿 18 歲）', start: '', text: '戀人，正在交往', romance: true },
     { k: 'custom', n: '自訂故事關係', s: '自己寫你們是什麼關係', start: 'acquaintance', text: '' }
+  ];
+  // 依戀類型：TA 怎麼靠近人、怎麼面對不安（寫進角色設定，影響相處方式；只是創作參數，不是心理診斷）
+  var ATTACH = [
+    { k: 'secure', n: '安全型', s: '情緒比較穩定，能自在地靠近人，也保有自己的空間' },
+    { k: 'anxious', n: '焦慮型', s: '容易沒有安全感，渴望被高度關注、一再確認' },
+    { k: 'avoidant', n: '逃避型', s: '傾向保持距離、把情緒收起來，比較少依賴別人' },
+    { k: 'disorganized', n: '混亂型', s: '既渴望靠近又容易不安，相處起來比較反覆' },
+    { k: '', n: '不設定', s: '讓 AI 照角色的性格自己發揮' }
   ];
   var REL = {}; RELS.forEach(function (r) { REL[r.k] = r; });
   var STYLES = ['自然日常', '溫柔細膩', '冷淡簡短', '活潑多話', '毒舌吐槽', '文藝詩意', '古風雅致', '元氣中二', '撒嬌黏人', '沉穩可靠'];
@@ -114,7 +127,7 @@
       world: 'modern', worldNote: '',
       style: '自然日常', firstPerson: '我', callUser: '', catchphrases: [], tone: '', length: 'short', msgForm: '自動判斷', emoji: '自然', kaomoji: '', honorific: '隨意', action: '少量', literary: '日常口語', banned: [], examples: [],
       voice: 'auto', voicePreset: '', voiceLang: 'zh-TW', rate: 1, pitch: 1,
-      rel: 'friend', relText: '', growth: true, circle: [],
+      rel: 'friend', relText: '', growth: true, circle: [], attach: '',
       routine: { wake: '07:30', work: '09:00', lunch: '12:30', off: '18:00', sleep: '23:30' }, income: '', spending: '', homeStyle: '',
       mood: { joy: 65, calm: 70, curious: 55, tired: 30, stress: 20, sad: 12, angry: 5 }, showMood: true,
       memories: [''],
@@ -255,9 +268,12 @@
       (lo || hi ? '<div class="lo"><span>' + (lo || '') + '</span><span>' + (hi || '') + '</span></div>' : '') + '</div>';
   }
   function sec(t, en) { return '<h3 class="cr-sec"><i></i>' + esc(t) + '<em>' + en + '</em><b></b></h3>'; }
-  function radios(path, list, act) {
+  function radios(path, list, act, cls) {
     var cur = get(path);
-    return '<div class="cr-radios" role="radiogroup">' + list.map(function (o) { return '<button type="button" role="radio" class="cr-radio" data-act="' + (act || 'one') + '" data-f="' + path + '" data-v="' + esc(o.k) + '" aria-checked="' + (cur === o.k) + '"><i aria-hidden="true"></i><span><b>' + esc(o.n) + '</b>' + (o.s ? '<small>' + esc(o.s) + '</small>' : '') + '</span></button>'; }).join('') + '</div>';
+    return '<div class="cr-radios' + (cls ? ' ' + cls : '') + '" role="radiogroup">' + list.map(function (o) { return '<button type="button" role="radio" class="cr-radio" data-act="' + (act || 'one') + '" data-f="' + path + '" data-v="' + esc(o.k) + '" aria-checked="' + (cur === o.k) + '"><i aria-hidden="true"></i><span><b>' + esc(o.n) + '</b>' + (o.s ? '<small>' + esc(o.s) + '</small>' : '') + '</span></button>'; }).join('') + '</div>';
+  }
+  function attachBlock() {
+    return sec('依戀類型', 'ATTACHMENT') + '<p class="cr-hint" style="margin-top:-4px">TA 怎麼靠近人、不安的時候會怎麼做。</p>' + radios('attach', ATTACH, 'one');
   }
   function mono(name) { var c = chars(String(name || '').trim()); return c.length ? esc(c[c.length - 1]) : '✦'; }
   function avatarBlock() {
@@ -381,7 +397,7 @@
         '<div class="cr-2"><div class="cr-f"><span>性別</span>' + sel('gender', GENDERS) + '</div>' + F('年齡', inp('age', '角色年齡', { max: 10, mode: 'numeric' })) + '</div>' +
         F('身份／職業', inp('occupation', '例如：學生、畫家、仿生人', { max: 60 })) +
         F('人格標籤・可複選', chipsMulti('tags', TAGS, 5), { div: true, em: '最多 5 個' }) + '</div>' +
-        '<div class="cr-card">' + F('初始關係', radios('rel', RELS, 'rel'), { div: true }) +
+        '<div class="cr-card">' + F('初始關係', radios('rel', RELS, 'rel', 'two'), { div: true }) +
         (d.rel === 'custom' ? F('你們是什麼關係', inp('relText', '例如：在同一間咖啡店打工的夜班同事', { max: 60 })) : '') + '<div data-relwarn>' + relWarn() + '</div>' +
         sw('growth', '養成模式', d.growth ? '開著：親密度慢慢累積，關係一階一階往前走，通話、紅包等功能跟著解鎖' : '關了：通話、視訊、紅包、看手機都直接全開，不計親密度') + '</div>';
     } else if (st === 1) {
@@ -390,6 +406,7 @@
         F('說話風格', sel('style', STYLES)) +
         F('口頭禪', tagIn('catchphrases', '例如：真拿你沒辦法', 3, R.phrases), { div: true, em: '最多 3 個' }) +
         F('TA 怎麼叫你', inp('callUser', '例如：你、小笨蛋、學妹、你的名字', { max: 20 })) + '</div>' +
+        '<div class="cr-card">' + attachBlock() + '</div>' +
         '<div class="cr-card">' + F('角色音色', radios('voice', [{ k: 'auto', n: 'AI 自動匹配', s: '照性別、年齡和說話風格挑一個聲音' }, { k: 'lib', n: '從音色庫選擇', s: '先聽聽看再決定' }, { k: 'later', n: '稍後設定', s: '之後在聊天室的角色設定裡換（也可以用 ElevenLabs 的聲音）' }], 'voice'), { div: true }) +
         (d.voice === 'lib' ? '<div class="cr-chips" style="margin-top:10px">' + VOICES.map(function (v) { return '<button type="button" role="radio" class="cr-chip" data-act="vpre" data-v="' + v.k + '" aria-checked="' + (d.voicePreset === v.k) + '">' + v.n + '</button>'; }).join('') + '</div><button type="button" class="cr-btn sm" style="margin-top:10px;width:100%" data-act="vplay">' + svg(IC.play) + '試聽</button>' : '') + '</div>';
     } else if (st === 2) {
@@ -495,7 +512,8 @@
         '<div class="cr-2">' + '<div class="cr-f"><span>MBTI</span>' + sel('mbti', MBTI) + '</div>' + F('反差', inp('contrast', '例：看起來冷，其實很怕寂寞', { max: 40 })) + '</div></div>' +
         '<div class="cr-card">' + sec('多維人格', 'RADAR') + radar(d.dims) + DIMS.map(function (x) { return slider('dims.' + x[0], x[1], x[2], x[3], 0, 100, 1); }).join('') + '</div>' +
         '<div class="cr-card">' + sec('深層人格', 'DEPTH') + F('優點', inp('strengths', '擅長的事、正面特質', { max: 80 })) + F('缺點', inp('flaws', '固執、健忘、容易緊張…', { max: 80 })) +
-        F('恐懼', inp('fears', '孤獨、失敗、失去重要的人…', { max: 80 })) + F('願望', inp('wishes', '短期目標和長期夢想', { max: 80 })) +
+        F('恐懼', inp('fears', '孤獨、失敗、失去重要的人…', { max: 80 })) + F('願望', inp('wishes', '短期目標和長期夢想', { max: 80 })) + '</div>' +
+        '<div class="cr-card">' + attachBlock() +
         '<p class="cr-hint">這些人格分類只是虛構角色的創作參數，不是心理診斷。</p></div>';
     } else if (k === 'life') {
       h += '<div class="cr-card">' + F('背景故事', area('background', '在哪裡長大、做過什麼、現在的處境…', { rows: 4, max: 1200 })) + '</div>' +
@@ -523,7 +541,7 @@
         '<button type="button" class="cr-btn sm" style="width:100%;margin-top:12px" data-act="vplay">' + svg(IC.play) + '試聽（瀏覽器的聲音）</button>' +
         '<p class="cr-hint">這裡是瀏覽器朗讀的聲音。想要更像真人：建好之後在聊天室的角色設定換成 ElevenLabs 的聲音或克隆聲音（要在「AI 與語音」填金鑰）。</p></div>';
     } else if (k === 'rel') {
-      h += '<div class="cr-card">' + F('你們的關係', radios('rel', RELS, 'rel'), { div: true }) +
+      h += '<div class="cr-card">' + F('你們的關係', radios('rel', RELS, 'rel', 'two'), { div: true }) +
         (d.rel === 'custom' ? F('你們是什麼關係', inp('relText', '例如：在同一間咖啡店打工的夜班同事', { max: 60 })) : '') + '<div data-relwarn>' + relWarn() + '</div>' +
         sw('growth', '養成模式', d.growth ? '開著：親密度慢慢累積，關係一階一階往前走，通話、紅包等功能跟著解鎖' : '關了：通話、視訊、紅包、看手機都直接全開，不計親密度') + '</div>' +
         '<div class="cr-card">' + sec('身邊的人', 'CIRCLE') + listEd('circle', [['name', '名字'], ['role', '和 TA 的關係（媽媽、好友、同事…）'], ['line', '一句話：這個人怎樣、怎麼相處']], '新增一個人', 6) + '</div>';
@@ -879,13 +897,13 @@
       age: String(d.age || '').trim() || undefined,
       occupation: d.occupation.trim() || undefined,
       appearance: appearance, persona: persona, background: background,
-      personality: { rational: dm.rat, humor: dm.hum, candor: dm.emo, clingy: clamp(Math.round(dm.soc * 0.75 + (hasTag('黏人') ? 25 : 0)), 0, 100), empathy: clamp(Math.round(55 + (hasTag('溫柔') ? 15 : 0) - (hasTag('毒舌') ? 10 : 0) + (dm.stab - 50) * 0.3), 5, 95) },
+      personality: { rational: dm.rat, humor: dm.hum, candor: dm.emo, clingy: clamp(Math.round(dm.soc * 0.75 + (hasTag('黏人') ? 25 : 0) + (d.attach === 'anxious' ? 20 : d.attach === 'avoidant' ? -20 : 0)), 0, 100), empathy: clamp(Math.round(55 + (hasTag('溫柔') ? 15 : 0) - (hasTag('毒舌') ? 10 : 0) + (dm.stab - 50) * 0.3), 5, 95) },
       speech: { catchphrases: d.catchphrases.slice(0, 3), emojis: [], length: d.length, callUser: d.callUser.trim(), notes: clip(notes, 200) },
       voice: { provider: 'browser', rate: +d.rate || 1, pitch: +d.pitch || 1 },
       opening: d.opening.trim(),
       proactiveOff: d.proactive === 'off', proactiveDailyCap: cap,
       activeness: d.proactive === 'off' ? 0 : d.proactive === 'low' ? 30 : d.proactive === 'custom' ? 65 : 55,
-      growth: { enabled: !!d.growth, startRelation: rel.start, track: rel.romance || (rel.k === 'custom' && /男友|女友|男朋友|女朋友|戀人|情人|愛人|伴侶|交往|曖昧|暗戀|老公|老婆|夫妻/.test(d.relText)) ? 'romance' : 'bond' },
+      growth: { enabled: !!d.growth, startRelation: rel.start || undefined, track: rel.romance || (rel.k === 'custom' && /男友|女友|男朋友|女朋友|戀人|情人|愛人|伴侶|交往|曖昧|暗戀|老公|老婆|夫妻/.test(d.relText)) ? 'romance' : 'bond' },
       neverDo: d.neverDo.map(function (x) { return String(x || '').trim(); }).filter(Boolean).slice(0, 3),
       birthday: mmdd(d.birthday), district: d.city.trim() || undefined,
       tags: tags.length ? { core: tags.slice(0, 3), contrast: clip(d.contrast.trim(), 40) } : undefined,
@@ -897,6 +915,7 @@
       homeStyle: d.homeStyle || undefined,
       tagline: d.social.sig.trim() || undefined,
       emotion: { showMood: !!d.showMood },
+      attachment: d.attach || undefined,
       systemExtra: extra(d) || undefined
     };
     Object.keys(data).forEach(function (k) { if (data[k] === undefined) delete data[k]; });
@@ -1000,6 +1019,7 @@
       else if (/討厭|不喜歡/.test(k)) d.dislikes = v.split(/[、，,／/]/).map(function (x) { return clip(x.trim(), 20); }).filter(Boolean).slice(0, 12);
       else if (/MBTI/i.test(k)) d.mbti = (v.toUpperCase().match(/[EI][NS][TF][JP]/) || [''])[0];
       else if (/國籍/.test(k)) d.nationality = clip(v, 30);
+      else if (/依戀|依附/.test(k)) { var at = /安全/.test(v) ? 'secure' : /焦慮|焦虑/.test(v) ? 'anxious' : /逃避|迴避|回避/.test(v) ? 'avoidant' : /混亂|混乱|紊亂/.test(v) ? 'disorganized' : ''; if (at) d.attach = at; }
       else if (/關係/.test(k)) { d.rel = 'custom'; d.relText = clip(v, 60); }
       else if (/開場|第一句/.test(k)) d.opening = clip(v, 300);
       else rest.push(k + '：' + v);

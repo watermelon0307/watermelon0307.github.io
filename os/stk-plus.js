@@ -235,20 +235,23 @@
         busy = false;
         return load(true);
       }).then(function () {
-        var unnamed = added.filter(function (s) { return /^表情\d+$/.test(s.name); });
         inst.setState({ stkTab: 'mine', stkQ: '' });
-        if (added.length && ocrReady()) {   // 有 Google 金鑰：直接讀圖上的字
-          close(ov.el, function () { ocrMany(added.slice()); });
+        if (added.length && ocrReady()) {   // 有後端或 Google 金鑰：直接讀圖上的字（後端剛好不能用就照平常顯示「加入了幾張」）
+          close(ov.el, function () { ocrMany(added.slice(), function (res) { if (res && res.soft) addedSheet(progress('加入表情包', '')); }, true); });
           return;
         }
+        addedSheet(ov);
+      }, function () { busy = false; });
+      function addedSheet(ov) {
+        var unnamed = added.filter(function (s) { return /^表情\d+$/.test(s.name); });
         ov.finish(
           '加入了 ' + added.length + ' 張' + (fail.length ? '，' + fail.length + ' 張沒成功' : ''),
           (fail.length ? '<p class="sp-fail">' + fail.slice(0, 4).map(esc).join('<br>') + (fail.length > 4 ? '<br>…' : '') + '</p>' : '') +
-          '<p class="xp-note">已經存在這台裝置，角色聊天時也會挑來用。' + (unnamed.length ? '有 ' + unnamed.length + ' 張還沒有名字：可以讀圖上的字當名字（在「AI 與語音」填 Google 金鑰最準），或讓 AI 看圖幫忙取名（會用到一點 AI 額度）。' : '') + '</p>',
+          '<p class="xp-note">已經存在這台裝置，角色聊天時也會挑來用。' + (unnamed.length ? '有 ' + unnamed.length + ' 張還沒有名字：可以讀圖上的字當名字（「AI 與語音 → 圖片文字辨識」架好後端最準），或讓 AI 看圖幫忙取名（會用到一點 AI 額度）。' : '') + '</p>',
           unnamed.length ? [['ocr', '讀圖上的字', function () { ocrMany(unnamed); }], ['命名', '讓 AI 幫忙命名', function () { autoName(unnamed); }], ['ok', '好']] : [['ok', '好']]
         );
         inst.setState({ stkTab: 'mine', stkQ: '' });
-      }, function () { busy = false; });
+      }
     }
 
     // ---------- 讀圖上的字（OCR） ----------
@@ -259,8 +262,8 @@
     function ocrLib() { return window.WarmthOCR ? Promise.resolve(window.WarmthOCR) : (W.loadScript ? W.loadScript('ocr.js') : Promise.resolve(false)).then(function () { return window.WarmthOCR || null; }); }
     function clip(t, n) { return Array.from(String(t || '')).slice(0, n).join(''); }
     // 讀一張：讀到字就拿來當名字（原本是「表情N」的話），用途空著就寫「圖上寫著…」
-    function ocrOne(st, O) {
-      return O.read(st.url, { sticker: true }).then(function (r) {
+    function ocrOne(st, O, auto) {
+      return O.read(st.url, { sticker: true, noLocal: !!auto }).then(function (r) {
         var t = String(r && r.text || '').replace(/\s+/g, ' ').trim();
         var m = ocrMap(); m[st.id] = t; lsSet(OCR_MAP, m);
         if (!t) return { st: st, text: '' };
@@ -280,18 +283,20 @@
         return tryName(1);
       });
     }
-    function ocrMany(list, then) {
+    function ocrMany(list, then, auto) {
       if (!list.length) { if (then) then({ read: 0, none: 0, err: '' }); return; }
       ocrLib().then(function (O) {
         if (!O) { flash('文字辨識沒有載入'); return; }
         var local = !O.ready();
-        var ov = progress(local ? '讀圖上的字（第一次要下載辨識資料）' : '讀圖上的字', '0 / ' + list.length), got = 0, none = 0, ren = 0, err = '';
+        var ov = progress(local ? '讀圖上的字（第一次要下載辨識資料）' : '讀圖上的字', '0 / ' + list.length), got = 0, none = 0, ren = 0, err = '', code = '';
         var step = function (i) {
           if (i >= list.length || err) return Promise.resolve();
-          return ocrOne(list[i], O).then(function (x) { if (x.text) got++; else none++; if (x.renamed) ren++; }, function (e) { err = e && e.message ? e.message : '讀不出來'; })
+          return ocrOne(list[i], O, auto).then(function (x) { if (x.text) got++; else none++; if (x.renamed) ren++; }, function (e) { err = e && e.message ? e.message : '讀不出來'; code = (e && e.code) || ''; })
             .then(function () { ov.set((i + 1) + ' / ' + list.length, (i + 1) / list.length); return step(i + 1); });
         };
         step(0).then(function () { return load(true); }).then(function () {
+          // 自動讀字時後端剛好不能用（還沒部署、連不到、沒登入）：不跳錯誤，照平常的流程走
+          if (auto && err && !got && !none && (/^(missing|down|auth|nokey|off)$/.test(code) || /還沒有設定文字辨識/.test(err))) { close(ov.el, function () { if (then) then({ soft: true, err: err }); }); return; }
           var res = { read: got, none: none, err: err };
           var noText = list.filter(function (st) { return /^表情\d+$/.test(st.name); });
           var msg = err ? esc(err) : '讀到 ' + got + ' 張圖上的字' + (ren ? '，其中 ' + ren + ' 張沒名字的直接拿來當名字' : '') + (none ? '；' + none + ' 張沒有字' : '') + '。角色會知道每張在說什麼，照圖上的話挑來用。';

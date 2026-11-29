@@ -257,13 +257,40 @@
         field('vo-fish', 'Fish Audio API Key<em>中文聲音效果好</em>' + (vo.env && vo.env.fish ? '<em>（伺服器已設定）</em>' : ''), vo.fishKey, '', 'text', true) +
         '<button type="button" class="btn p block" style="margin-top:14px" data-act="vo-save">儲存</button></div>';
     } else h += '<div class="gc empty">讀不到聲音設定。</div>';
-    // 圖片文字辨識（OCR）：金鑰只存在這個瀏覽器
-    var OC = window.WarmthOCR, oc = OC ? OC.config() : { key: '' };
-    h += sec('圖片文字辨識（選填）', 'OCR');
-    h += '<div class="gc form"><p class="note" style="margin:0 2px 12px">讀表情包和照片上的字：TA 看得懂你傳的梗圖、截圖，你上傳的表情包也會自動用圖上的字取名。填 Google Cloud 的 API Key（開了 Cloud Vision API 的金鑰最準；只有 Gemini 的金鑰也可以）。不填的話用瀏覽器內建的辨識，第一次要下載約 10MB，比較慢。金鑰只存在這個瀏覽器。</p>' +
-      field('oc-key', 'Google API Key' + (oc.key ? '<em>（已設定' + (oc.engine ? '・' + esc(OC.engineName(oc.engine)) : '') + '）</em>' : ''), oc.key, 'AIza…', 'text', true) +
-      '<div class="row2"><button type="button" class="btn" data-act="oc-test">測試辨識</button><button type="button" class="btn p" data-act="oc-save">儲存</button></div><div id="oc-res" aria-live="polite"></div></div>';
+    // 圖片文字辨識（OCR）：先用後端（金鑰在 Supabase，瀏覽器拿不到）；後端不能用時才用這台裝置的金鑰或內建辨識
+    var OC = window.WarmthOCR, oc = OC ? OC.config() : { key: '', mode: 'auto' };
+    var OCM = [['auto', '自動', '建議'], ['server', '只用後端', ''], ['key', '這台裝置的金鑰', ''], ['local', '離線辨識', '較慢']];
+    h += sec('圖片文字辨識', 'OCR');
+    h += '<div class="gc form"><p class="note" style="margin:0 2px 12px">讀表情包和照片上的字：TA 看得懂你傳的梗圖、截圖，你上傳的表情包也會自動用圖上的字取名。</p>' +
+      '<div class="oc-srv" id="oc-srv" aria-live="polite"><i class="d"></i><span><b>後端辨識</b><small>檢查中…</small></span></div>' +
+      '<div class="chips" role="radiogroup" aria-label="用哪一種辨識" style="margin:12px 0 4px">' + OCM.map(function (x) {
+        return '<button type="button" class="chip" role="radio" data-act="oc-mode" data-v="' + x[0] + '" aria-pressed="' + (oc.mode === x[0]) + '" aria-checked="' + (oc.mode === x[0]) + '">' + esc(x[1]) + (x[2] ? '<i>' + esc(x[2]) + '</i>' : '') + '</button>';
+      }).join('') + '</div>' +
+      '<p class="note" id="oc-mode-note" style="margin:6px 2px 12px">' + esc(ocModeNote(oc.mode)) + '</p>' +
+      field('oc-key', 'Google API Key<em>' + (oc.key ? '（已設定' + (oc.engine ? '・' + esc(OC.engineName(oc.engine)) : '') + '）' : '（選填，備用）') + '</em>', oc.key, 'AIza…', 'text', true) +
+      '<div class="row2"><button type="button" class="btn" data-act="oc-test">測試辨識</button><button type="button" class="btn p" data-act="oc-save">儲存</button></div><div id="oc-res" aria-live="polite"></div>' +
+      '<p class="note" style="margin:12px 2px 0">後端的 Google 金鑰放在 Supabase，不會出現在網頁裡，換手機、加到主畫面都不用再貼。<a class="lnk" href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/supabase/functions/ocr/README.md" target="_blank" rel="noopener">怎麼架後端</a></p></div>';
     m.innerHTML = h;
+    paintOcrServer();
+  }
+  function ocModeNote(m) {
+    return m === 'server' ? '只用後端：後端不能用時會直接告訴你原因。'
+      : m === 'key' ? '用這台裝置貼的 Google 金鑰讀字（金鑰只存在這個瀏覽器）。沒貼金鑰就改用離線辨識。'
+      : m === 'local' ? '在這台裝置上讀字，不用網路以外的服務；第一次要下載約 10MB 的辨識資料，中文準確度普通。'
+      : '先用後端；後端還沒架好或連不到時，改用這台裝置的金鑰，再不行就用離線辨識。';
+  }
+  function paintOcrServer() {
+    var box = $('#oc-srv'), OC = window.WarmthOCR;
+    if (!box || !OC || !OC.serverStatus) return;
+    var put = function (cls, t) { box.className = 'oc-srv ' + cls; box.querySelector('small').textContent = t; };
+    OC.serverStatus().then(function (r) {
+      var st = r && r.state;
+      if (st === 'ok') put('ok', '已連上（' + (r.engine === 'gemini' ? 'Gemini' : r.engine === 'vision' ? 'Google Vision' : 'Google Vision，不能用時改用 Gemini') + '）');
+      else if (st === 'nokey') put('warn', '後端已經架好，但還沒設定 GOOGLE_API_KEY（Supabase → Edge Functions → Secrets）');
+      else if (st === 'auth') put('warn', '要先登入餘溫才能用後端');
+      else if (st === 'off') put('bad', '這個網站沒有設定後端');
+      else put('bad', '還沒架好或暫時連不到：先用這台裝置的金鑰或離線辨識');
+    }, function () { put('bad', '暫時連不到後端'); });
   }
   function sec(t, en) { return '<h2 class="sec"><i></i>' + esc(t) + '<em>' + en + '</em><b></b></h2>'; }
   function ico(n) {
@@ -550,17 +577,25 @@
         return api('/api/settings/image/test', { body: {} }).then(function (t) { res.innerHTML = '<div class="result ' + (t && t.ok ? 'ok' : 'bad') + '">' + esc((t && t.message) || '沒有回應') + '</div>'; });
       }).catch(function (er) { res.innerHTML = '<div class="result bad">' + esc(er.message) + '</div>'; });
     }
+    else if (a === 'oc-mode') {
+      var OCm = window.WarmthOCR, v = b.getAttribute('data-v');
+      if (!OCm) return;
+      OCm.setConfig({ mode: v });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-act=oc-mode]'), function (x) { var on = x.getAttribute('data-v') === v; x.setAttribute('aria-pressed', String(on)); x.setAttribute('aria-checked', String(on)); });
+      var nt = $('#oc-mode-note'); if (nt) nt.textContent = ocModeNote(v);
+    }
     else if (a === 'oc-save' || a === 'oc-test') {
       var OCR = window.WarmthOCR, resO = $('#oc-res');
       if (!OCR) { resO.innerHTML = '<div class="result bad">文字辨識還沒載入，重新打開這頁再試</div>'; return; }
       var kv = String(($('#oc-key') || {}).value || '').trim();
       if (kv && !/^AIza[0-9A-Za-z_\-]{20,}$/.test(kv)) { resO.innerHTML = '<div class="result bad">這看起來不像 Google 的 API Key（應該是 AIza 開頭）</div>'; return; }
       OCR.setConfig({ key: kv });
-      if (a === 'oc-save') { resO.innerHTML = '<div class="result ok">' + (kv ? '已儲存：表情包和照片會用 Google 讀字' : '已清除金鑰：改用瀏覽器內建的辨識') + '</div>'; return; }
+      if (a === 'oc-save') { resO.innerHTML = '<div class="result ok">' + (kv ? '已儲存：後端不能用時，這台裝置會用這把金鑰讀字' : '已儲存（沒有這台裝置的金鑰：後端不能用時改用離線辨識）') + '</div>'; return; }
       resO.innerHTML = resultHtml('wait');
       OCR.test().then(function (r) {
-        resO.innerHTML = '<div class="result ' + (r.ok ? 'ok' : 'bad') + '">' + (r.ok ? '讀到了（' + esc(OCR.engineName(r.engine)) + '，' + (r.ms / 1000).toFixed(1) + ' 秒）：「' + esc(String(r.text).replace(/\n/g, ' ').slice(0, 40)) + '」' : '沒有讀到字') + '</div>';
-      }).catch(function (er) { resO.innerHTML = '<div class="result bad">' + esc(er && er.message || '辨識失敗') + '</div>'; });
+        resO.innerHTML = '<div class="result ' + (r.ok ? 'ok' : 'bad') + '">' + (r.ok ? '讀到了（' + esc(OCR.engineName(r.engine, r.via)) + '，' + (r.ms / 1000).toFixed(1) + ' 秒）：「' + esc(String(r.text).replace(/\n/g, ' ').slice(0, 40)) + '」' : '沒有讀到字') + '</div>';
+        paintOcrServer();
+      }).catch(function (er) { resO.innerHTML = '<div class="result bad">' + esc(er && er.message || '辨識失敗') + '</div>'; paintOcrServer(); });
     }
     else if (a === 'vo-save') {
       api('/api/settings/voice', { method: 'PUT', body: { elevenlabsKey: $('#vo-el').value, fishKey: $('#vo-fish').value } }).then(function () { toast('已儲存聲音克隆的金鑰'); bump(); return load(); }).catch(function (er) { toast(er.message); });

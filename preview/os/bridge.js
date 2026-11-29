@@ -34,6 +34,8 @@
       }
     }
   } catch (e) { host = host || null; }
+  // App 配樂：一載入就請外殼聽這個畫面的點擊（不用等圖片、字型都載完），第一下點擊就能放音樂
+  try { var OSTW = window.top.WarmthOST; if (OSTW && OSTW.hookFrame) OSTW.hookFrame(window); } catch (e) {}
   // 靈動島：這個畫面用到麥克風／相機時亮燈（只看「使用中」，不碰聲音與畫面內容）
   try { var IW = NEST ? window.top : window.parent; if (host && IW.WarmthIsland) IW.WarmthIsland.wrapMedia(window, PAGE); } catch (e) {}
 

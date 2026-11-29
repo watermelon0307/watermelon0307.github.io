@@ -676,6 +676,11 @@
   window.YowenID = Object.freeze({
     logout,
     session: () => ({ ...session() }),
+    /** 呼叫自己的後端（Supabase Edge Function）時帶的登入憑證；沒登入回空字串 */
+    accessToken: async () => {
+      if (!supabase) return "";
+      try { const p = await cloudProvider(); return p.accessToken ? await p.accessToken() : ""; } catch { return ""; }
+    },
     normalizeTarget,
     ready: () => readyPromise ?? Promise.resolve(),
     mode: authMode,

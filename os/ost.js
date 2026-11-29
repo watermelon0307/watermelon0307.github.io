@@ -249,10 +249,11 @@
   // ---------- 現在該放什麼 ----------
   let subPage = null, subFor = null;   // 畫面裡疊開的那一層（聊天裡的朋友圈）：用那一層的配樂
   function topPage() { let p = 'Home'; try { p = OS.current || 'Home'; } catch { p = 'Home'; } return subPage && subFor === p ? subPage : p; }
-  function dreamAudible() {   // 開場在前面，或平板上當背景的開場場景（它會播自己的音樂）
+  function introSound() { try { const o = JSON.parse(localStorage.getItem('warmth.intro.settings') || 'null'); return !o || o.sound !== false; } catch { return true; } }
+  function dreamAudible() {   // 開場在前面，或平板上當背景的開場場景（它會播自己的音樂；開場音效關掉時就由配樂接手）
     if (html.classList.contains('wos-dreaming')) return true;
     const dz = document.querySelector('.wos-opening');
-    return !!dz && (dz.classList.contains('front') || (!dz.classList.contains('wall') && !dz.classList.contains('covered')));
+    return !!dz && (dz.classList.contains('front') || (!dz.classList.contains('wall') && !dz.classList.contains('covered') && introSound()));
   }
   function blockReason() {
     if (!html.classList.contains('wos-on') || html.classList.contains('wos-legacy')) return 'away';
@@ -502,8 +503,10 @@
   } catch { /* 沒有音樂面板 */ }
   hook(window);
   document.addEventListener('load', (e) => { const t = e.target; if (t && t.tagName === 'IFRAME') { try { hook(t.contentWindow); } catch { /* 跨網域 */ } } }, true);
-  const hookAll = () => { for (const f of document.querySelectorAll('iframe')) { try { const w = f.contentWindow; if (w && w.document && w.document.readyState !== 'loading' && w.location.href !== 'about:blank') hook(w); } catch { /* 跨網域 */ } } };
+  // 畫面還在載入（字型、圖片慢）時就先聽它的點擊：不等 load，不然第一個畫面（例如剛進來的角色創建）點了也解不開聲音
+  const hookAll = () => { for (const f of document.querySelectorAll('iframe')) { try { const w = f.contentWindow; if (w && w.document && w.location.href !== 'about:blank') hook(w); } catch { /* 跨網域 */ } } };
   hookAll();
+  setInterval(hookAll, 1000);
   new MutationObserver(() => sync()).observe(html, { attributes: true, attributeFilter: ['class'] });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) decks.forEach((d) => { remember(d); if (d.lv > 0 || !d.el.paused) { d.lv = 0; d.to = 0; apply(d); try { d.el.pause(); } catch { /* 略過 */ } } });
@@ -561,6 +564,8 @@
     /** 畫面裡疊開了另一個畫面（null＝收起來了） */
     sub(page) { subPage = page && typeof page === 'string' ? page : null; try { subFor = subPage ? OS.current || 'Home' : null; } catch { subFor = null; } lastSig = ''; sync(); },
     unlock: poke,
+    /** 畫面一載入就來登記（bridge.js 呼叫），點這個畫面也算解開聲音 */
+    hookFrame(win) { try { if (win && win !== window && win.location.href !== 'about:blank') hook(win); } catch { /* 略過 */ } },
     on(fn) { if (typeof fn !== 'function') return () => {}; listeners.add(fn); return () => listeners.delete(fn); },
   });
 })();

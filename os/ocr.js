@@ -1,7 +1,8 @@
 /* 圖片文字辨識（OCR）· WARMTH OS
-   - 有 Google API Key（設定 → AI 與語音 → 圖片文字辨識）：用 Google Cloud Vision 讀字；這把金鑰沒開 Vision 的話改用 Gemini 讀字
-   - 沒有金鑰：用瀏覽器裡的 Tesseract.js（第一次要從 jsDelivr 下載辨識資料，之後瀏覽器會留著）
-   - 金鑰只存在這個瀏覽器（localStorage「warmth.ocr」），不會放進網站的程式碼
+   - 後端（預設先用）：Supabase Edge Function「ocr」（supabase/functions/ocr），Google 金鑰放在後端，瀏覽器拿不到；要登入餘溫
+   - 這台裝置的 Google API Key（設定 → AI 與語音 → 圖片文字辨識）：後端還沒架好時用；Vision 沒開就改用 Gemini
+   - 都沒有：用瀏覽器裡的 Tesseract.js（第一次要從 jsDelivr 下載辨識資料，之後瀏覽器會留著）
+   - 這台裝置的金鑰只存在這個瀏覽器（localStorage「warmth.ocr」），不會放進網站的程式碼
    用法：WarmthOCR.read(圖) → Promise<{ text, engine }>；圖可以是 Blob、canvas、data:／blob:／http 網址、/uploads/ 網址
          WarmthOCR.ready() → 有沒有設定金鑰；WarmthOCR.config()／setConfig({ key })；WarmthOCR.test() → 讀一張測試圖 */
 (function () {
@@ -15,7 +16,8 @@
     var o = null;
     try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
     o = o && typeof o === 'object' ? o : {};
-    return { key: String(o.key || '').trim(), engine: o.engine === 'gemini' || o.engine === 'vision' ? o.engine : '', model: String(o.model || ''), local: o.local !== false };
+    var mode = ['auto', 'server', 'key', 'local'].indexOf(o.mode) >= 0 ? o.mode : 'auto';
+    return { mode: mode, key: String(o.key || '').trim(), engine: o.engine === 'gemini' || o.engine === 'vision' ? o.engine : '', model: String(o.model || ''), local: o.local !== false, server: String(o.server || '').trim() };
   }
   function setConfig(p) {
     var c = config();
@@ -24,6 +26,8 @@
       if ('engine' in p) c.engine = p.engine || '';
       if ('model' in p) c.model = p.model || '';
       if ('local' in p) c.local = p.local !== false;
+      if ('mode' in p && ['auto', 'server', 'key', 'local'].indexOf(p.mode) >= 0) c.mode = p.mode;
+      if ('server' in p) c.server = String(p.server || '').trim();
     }
     try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) { /* 存不了就只在這次有效 */ }
     return c;
@@ -91,6 +95,91 @@
   function base64Of(canvas) {
     var d = canvas.toDataURL('image/jpeg', 0.92);
     return { mime: 'image/jpeg', data: d.slice(d.indexOf(',') + 1) };
+  }
+
+  // ---------- 後端（Supabase Edge Function「ocr」）----------
+  var SRV = 'warmth.ocr.srv', srv = null;   // 後端最近一次的狀況：missing（還沒部署）｜nokey（沒設定金鑰）｜down（連不到）
+  function authCfg() { var c = null; try { c = window.top.YOWEN_AUTH_CONFIG; } catch (e) { c = null; } return c || window.YOWEN_AUTH_CONFIG || null; }
+  function serverURL() {
+    var c = config();
+    if (c.server) return c.server;
+    var a = authCfg();
+    return a && a.supabaseUrl ? String(a.supabaseUrl).replace(/\/+$/, '') + '/functions/v1/ocr' : '';
+  }
+  function apikey() { var a = authCfg(); return a ? String(a.supabasePublishableKey || a.supabaseAnonKey || '') : ''; }
+  function storedToken() {
+    try {
+      var s = JSON.parse(localStorage.getItem('yowen_supabase_auth_v1') || 'null');
+      var t = s && (s.access_token || (s.currentSession && s.currentSession.access_token));
+      return t ? String(t) : '';
+    } catch (e) { return ''; }
+  }
+  function token() {
+    // 外殼的登入元件會在快過期時換新的；拿不到就用存著的
+    try {
+      var Y = window.top.YowenID;
+      if (Y && typeof Y.accessToken === 'function') return Promise.resolve(Y.accessToken()).then(function (t) { return t || storedToken(); }, storedToken);
+    } catch (e) { /* 略過 */ }
+    return Promise.resolve(storedToken());
+  }
+  function mark(state) {
+    srv = state ? { state: state, at: Date.now() } : null;
+    try { if (srv) sessionStorage.setItem(SRV, JSON.stringify(srv)); else sessionStorage.removeItem(SRV); } catch (e) { /* 略過 */ }
+  }
+  function lastState() {
+    if (srv) return srv;
+    try { srv = JSON.parse(sessionStorage.getItem(SRV) || 'null'); } catch (e) { srv = null; }
+    return srv;
+  }
+  function blocked() {   // 剛剛試過不能用：先別一直試（還沒部署十分鐘、連不到兩分鐘）
+    var s = lastState();
+    if (!s) return false;
+    return Date.now() - s.at < (s.state === 'down' ? 120000 : 600000);
+  }
+  function mkErr(code, msg, final) { var e = new Error(msg); e.code = code; e.final = !!final; return e; }
+  function server(img, kind) {
+    var url = serverURL();
+    if (!url) return Promise.reject(mkErr('off', '沒有設定後端'));
+    return token().then(function (t) {
+      if (!t) throw mkErr('auth', '要先登入餘溫才能用後端讀字');
+      var ctl = window.AbortController ? new AbortController() : null, to = ctl ? setTimeout(function () { ctl.abort(); }, 30000) : 0;
+      return fetch(url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t, apikey: apikey() },
+        body: JSON.stringify({ image: img.data, mime: img.mime, kind: kind || 'photo' }), signal: ctl ? ctl.signal : undefined
+      }).then(function (r) {
+        clearTimeout(to);
+        return r.json().catch(function () { return null; }).then(function (j) {
+          if (r.ok && j && typeof j.text === 'string') { mark(null); return { text: j.text, via: j.engine || '' }; }
+          var code = (j && j.code) || '';
+          if (r.status === 404) { mark('missing'); throw mkErr('missing', '後端還沒部署讀字功能'); }
+          if (code === 'no_key') { mark('nokey'); throw mkErr('nokey', j.error || '後端還沒設定 Google 金鑰'); }
+          if (r.status === 401) throw mkErr('auth', (j && j.error) || '要先登入餘溫才能用後端讀字');
+          if (r.status === 429) throw mkErr('rate', (j && j.error) || '讀太多張了，等一下再試', true);
+          throw mkErr('upstream', (j && j.error) || ('後端回應錯誤（' + r.status + '）'));
+        });
+      }, function (e) {
+        clearTimeout(to);
+        mark('down');
+        throw mkErr('down', e && e.name === 'AbortError' ? '後端太久沒回應' : '連不到後端（可能還沒部署）');
+      });
+    });
+  }
+  /** 後端現在能不能用（設定頁顯示）：ok｜nokey｜missing｜down｜auth｜off */
+  function serverStatus() {
+    var url = serverURL();
+    if (!url) return Promise.resolve({ state: 'off' });
+    return token().then(function (t) {
+      var h = { apikey: apikey() };
+      if (t) h.Authorization = 'Bearer ' + t;
+      return fetch(url, { headers: h }).then(function (r) {
+        return r.json().catch(function () { return null; }).then(function (j) {
+          if (r.status === 404) { mark('missing'); return { state: 'missing' }; }
+          if (r.ok && j && j.ok) { if (!j.ready) { mark('nokey'); return { state: 'nokey' }; } return { state: t ? 'ok' : 'auth', engine: j.engine || '' }; }
+          if (r.status === 401) return { state: 'auth' };
+          return { state: 'down' };
+        });
+      }, function () { return { state: 'down' }; });
+    });
   }
 
   // ---------- Google Cloud Vision ----------
@@ -188,29 +277,45 @@
     if (ck && cache[ck] && !opt.fresh) return Promise.resolve(cache[ck]);
     if (ck && inflight[ck]) return inflight[ck];
     var c = config();
-    var useLocal = !c.key;
-    if (useLocal && (opt.noLocal || c.local === false)) return Promise.reject(new Error('還沒有設定文字辨識的金鑰'));
+    var mode = c.mode;
+    var trySrv = (mode === 'auto' || mode === 'server') && !!serverURL() && (mode === 'server' || !blocked());
+    var localOK = !opt.noLocal && c.local !== false;
+    var useLocal = mode === 'local' || (!trySrv && !c.key);
+    if (useLocal && mode !== 'local' && !localOK) return Promise.reject(new Error('還沒有設定文字辨識'));
     var p = toBlob(src).then(function (blob) {
       return canvasOf(blob, useLocal ? 1800 : 1600, opt.sticker ? 360 : 0);
     }).then(function (cv) {
-      if (useLocal) return local(cv, opt.onProgress).then(function (t) { return { text: tidy(t), engine: 'local' }; });
+      var viaLocal = function () { return local(cv, opt.onProgress).then(function (t) { return { text: tidy(t), engine: 'local' }; }); };
+      if (useLocal) return viaLocal();
       var img = base64Of(cv);
-      var viaGemini = function () { return gemini(c.key, img, c.model).then(function (t) { if (c.engine !== 'gemini') setConfig({ engine: 'gemini' }); return { text: tidy(t), engine: 'gemini' }; }); };
-      if (c.engine === 'gemini') return viaGemini();
-      return vision(c.key, img).then(function (t) {
-        if (c.engine !== 'vision') setConfig({ engine: 'vision' });
-        return { text: tidy(t), engine: 'vision' };
-      }, function (e) {
-        if (e.badKey) throw new Error('Google API Key 不對：請到「AI 與語音 → 圖片文字辨識」重新貼一次');
-        if (e.disabled || e.http === 403 || e.status === 'PERMISSION_DENIED') {
-          return viaGemini().catch(function (e2) {
-            throw new Error(e.billing
-              ? '這把 Google 金鑰的專案還沒綁定帳單，Cloud Vision 不能用（每月前 1000 張免費，但要先綁定帳單），也不能用 Gemini。到 Google Cloud 主控台為這個專案綁定帳單就可以了。（' + String(e2.message || '').slice(0, 120) + '）'
-              : '這把 Google 金鑰還不能用 Cloud Vision，也不能用 Gemini。到 Google Cloud 主控台為這個專案啟用「Cloud Vision API」就可以了。（' + String(e2.message || '').slice(0, 120) + '）');
-          });
-        }
-        throw e;
-      });
+      if (trySrv) {
+        return server(img, opt.sticker ? 'sticker' : 'photo').then(function (r) { return { text: tidy(r.text), engine: 'server', via: r.via }; }, function (e) {
+          // 後端不能用：照設定改用這台裝置的金鑰或瀏覽器內建辨識；「只用後端」就直接告訴你為什麼
+          if (mode === 'server' || e.final) throw e;
+          if (c.key) return viaKey();
+          if (localOK) return viaLocal();
+          throw e;
+        });
+      }
+      return viaKey();
+      function viaKey() {
+        var viaGemini = function () { return gemini(c.key, img, c.model).then(function (t) { if (c.engine !== 'gemini') setConfig({ engine: 'gemini' }); return { text: tidy(t), engine: 'gemini' }; }); };
+        if (c.engine === 'gemini') return viaGemini();
+        return vision(c.key, img).then(function (t) {
+          if (c.engine !== 'vision') setConfig({ engine: 'vision' });
+          return { text: tidy(t), engine: 'vision' };
+        }, function (e) {
+          if (e.badKey) throw new Error('Google API Key 不對：請到「AI 與語音 → 圖片文字辨識」重新貼一次');
+          if (e.disabled || e.http === 403 || e.status === 'PERMISSION_DENIED') {
+            return viaGemini().catch(function (e2) {
+              throw new Error(e.billing
+                ? '這把 Google 金鑰的專案還沒綁定帳單，Cloud Vision 不能用（每月前 1000 張免費，但要先綁定帳單），也不能用 Gemini。到 Google Cloud 主控台為這個專案綁定帳單就可以了。（' + String(e2.message || '').slice(0, 120) + '）'
+                : '這把 Google 金鑰還不能用 Cloud Vision，也不能用 Gemini。到 Google Cloud 主控台為這個專案啟用「Cloud Vision API」就可以了。（' + String(e2.message || '').slice(0, 120) + '）');
+            });
+          }
+          throw e;
+        });
+      }
     }).then(function (r) {
       if (ck) cache[ck] = r;
       return r;
@@ -229,7 +334,7 @@
     g.fillText('餘溫 OCR 測試', 24, 58);
     g.font = '700 38px sans-serif'; g.fillText('Hello 123', 24, 116);
     var t0 = performance.now();
-    return read(c, { fresh: true }).then(function (r) { return { ok: !!r.text, text: r.text, engine: r.engine, ms: Math.round(performance.now() - t0) }; });
+    return read(c, { fresh: true }).then(function (r) { return { ok: !!r.text, text: r.text, engine: r.engine, via: r.via || '', ms: Math.round(performance.now() - t0) }; });
   }
 
   window.WarmthOCR = {
@@ -237,8 +342,21 @@
     test: test,
     config: config,
     setConfig: setConfig,
-    ready: function () { return !!config().key; },
-    /** 引擎的名字（給畫面顯示） */
-    engineName: function (e) { return e === 'vision' ? 'Google Vision' : e === 'gemini' ? 'Gemini' : e === 'local' ? '瀏覽器內建辨識' : ''; }
+    /** 有沒有不用下載、馬上能用的辨識（後端或這台裝置的金鑰）：自動讀字（表情包上傳、傳照片）只在這時候做 */
+    ready: function () {
+      var c = config();
+      if (c.mode === 'local') return false;
+      if (c.key && c.mode !== 'server') return true;
+      return (c.mode === 'auto' || c.mode === 'server') && !!serverURL() && !!storedToken() && !blocked();
+    },
+    /** 後端現在能不能用：Promise<{ state: ok｜nokey｜missing｜down｜auth｜off, engine }> */
+    serverStatus: serverStatus,
+    serverURL: serverURL,
+    /** 引擎的名字（給畫面顯示）；後端會附上它用的是 Vision 還是 Gemini */
+    engineName: function (e, via) {
+      var n = function (x) { return x === 'vision' ? 'Google Vision' : x === 'gemini' ? 'Gemini' : x === 'local' ? '瀏覽器內建辨識' : ''; };
+      if (e === 'server') return '後端' + (n(via) ? ' · ' + n(via) : '');
+      return n(e);
+    }
   };
 })();
