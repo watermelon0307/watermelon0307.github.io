@@ -50,7 +50,16 @@
     'fav.char':           { 'zh-Hant': 'TA', 'zh-Hans': 'TA', ja: '相手', ko: '상대', en: 'Them' },
     'fav.remove':         { 'zh-Hant': '移除', 'zh-Hans': '移除', ja: '削除', ko: '삭제', en: 'Remove' },
     'fav.unavailable':    { 'zh-Hant': '收藏夾還沒載入', 'zh-Hans': '收藏夹还没载入', ja: 'お気に入りを読み込めません', ko: '즐겨찾기를 불러오지 못했어요', en: 'Favorites not loaded' },
-    'fav.reopen':         { 'zh-Hant': '請從主畫面重新打開。', 'zh-Hans': '请从主画面重新打开。', ja: 'ホームから開き直してください。', ko: '홈에서 다시 열어 주세요.', en: 'Please reopen from the home screen.' }
+    'fav.reopen':         { 'zh-Hant': '請從主畫面重新打開。', 'zh-Hans': '请从主画面重新打开。', ja: 'ホームから開き直してください。', ko: '홈에서 다시 열어 주세요.', en: 'Please reopen from the home screen.' },
+    'read.title':         { 'zh-Hant': '一起看書', 'zh-Hans': '一起看书', ja: '一緒に読む', ko: '함께 읽기', en: 'Read Together' },
+    'read.shelf':         { 'zh-Hant': '書架', 'zh-Hans': '书架', ja: '本棚', ko: '책장', en: 'Shelf' },
+    'read.add':           { 'zh-Hant': '貼上一本新的書', 'zh-Hans': '贴上一本新的书', ja: '新しい本を貼り付け', ko: '새 책 붙여넣기', en: 'Paste a new book' },
+    'read.booktitle':     { 'zh-Hant': '書名', 'zh-Hans': '书名', ja: 'タイトル', ko: '제목', en: 'Title' },
+    'read.paste':         { 'zh-Hant': '把內文貼進來…', 'zh-Hans': '把正文贴进来…', ja: '本文を貼り付け…', ko: '본문을 붙여넣기…', en: 'Paste the text…' },
+    'read.untitled':      { 'zh-Hant': '沒有書名', 'zh-Hans': '没有书名', ja: '無題', ko: '제목 없음', en: 'Untitled' },
+    'read.mine':          { 'zh-Hant': '我貼的', 'zh-Hans': '我贴的', ja: '自分の本', ko: '내 책', en: 'Mine' },
+    'read.empty':         { 'zh-Hant': '還沒有內文', 'zh-Hans': '还没有正文', ja: '本文がありません', ko: '본문이 없어요', en: 'No text yet' },
+    'read.share.toast':   { 'zh-Hant': '已記下這段，去聊天找 TA 說', 'zh-Hans': '已记下这段，去聊天找 TA 说', ja: 'この一節を控えました。チャットで話しかけてみて', ko: '이 부분을 저장했어요. 채팅에서 이야기해 보세요', en: 'Saved this passage — bring it up in chat' }
   };
 
   function normalize(c) {

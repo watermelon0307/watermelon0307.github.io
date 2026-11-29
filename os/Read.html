@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>一起看書</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Read"></script>
+<script src="i18n.js"></script>
+<style>
+  :root{ box-sizing:border-box; --paper:#F4EFE6; --paper-ink:#2A2620; --paper-mut:#8A7F6E;
+    --night:#0E1420; --night-ink:#E6DFD2; --night-mut:#8C93A6; --ac:#C7A86B;
+    padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px); }
+  *{ box-sizing:inherit; }
+  html,body{ height:100%; margin:0; }
+  body{ background:var(--paper); color:var(--paper-ink);
+    font-family:"Noto Serif TC","Songti TC",Georgia,serif; -webkit-font-smoothing:antialiased;
+    transition:background .4s ease, color .4s ease; }
+  body.night{ background:var(--night); color:var(--night-ink); }
+  #rd{ min-height:100%; display:flex; flex-direction:column; }
+  .rd-prog{ position:sticky; top:env(safe-area-inset-top,0px); height:2px; background:transparent; z-index:6; }
+  .rd-prog i{ display:block; height:100%; width:0; background:var(--ac); transition:width .1s linear; }
+  .rd-top{ position:sticky; top:calc(env(safe-area-inset-top,0px) + 2px); z-index:5; display:flex; align-items:center; gap:8px;
+    padding:10px 12px; background:linear-gradient(180deg,var(--paper) 60%,transparent); font-family:-apple-system,"Noto Sans TC",system-ui,sans-serif; }
+  body.night .rd-top{ background:linear-gradient(180deg,var(--night) 60%,transparent); }
+  .rd-ib{ width:36px; height:36px; flex:none; display:flex; align-items:center; justify-content:center; border:0; cursor:pointer;
+    border-radius:18px; background:rgba(0,0,0,.05); color:inherit; }
+  body.night .rd-ib{ background:rgba(255,255,255,.07); }
+  .rd-ib svg{ width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  .rd-tt{ flex:1; min-width:0; font-weight:700; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-family:"Noto Serif TC",serif; }
+  .rd-body{ flex:1; padding:6px 22px 40px; }
+  .rd-title{ font-size:24px; font-weight:800; letter-spacing:.02em; margin:12px 0 4px; }
+  .rd-by{ color:var(--paper-mut); font-size:13px; margin-bottom:20px; }
+  body.night .rd-by{ color:var(--night-mut); }
+  .rd-text{ font-size:18px; line-height:2.05; letter-spacing:.01em; white-space:pre-wrap; word-break:break-word; }
+  .rd-text p{ margin:0 0 1.1em; text-indent:2em; }
+  .rd-strip{ position:sticky; bottom:0; z-index:5; display:flex; align-items:center; gap:10px; margin:0 12px;
+    margin-bottom:calc(10px + env(safe-area-inset-bottom,0px)); padding:10px 12px; border-radius:18px;
+    background:rgba(0,0,0,.05); backdrop-filter:blur(8px); font-family:-apple-system,"Noto Sans TC",system-ui,sans-serif; }
+  body.night .rd-strip{ background:rgba(255,255,255,.06); }
+  .rd-av{ width:34px; height:34px; flex:none; border-radius:17px; background:radial-gradient(circle at 36% 30%, var(--ac), #8A6B3A); color:#fff;
+    display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:800; }
+  .rd-strip .t{ flex:1; min-width:0; font-size:13px; line-height:1.4; }
+  .rd-strip .t b{ display:block; font-size:13.5px; }
+  .rd-strip .t small{ color:var(--paper-mut); }
+  body.night .rd-strip .t small{ color:var(--night-mut); }
+  .rd-ask{ border:0; cursor:pointer; background:var(--ac); color:#231a0c; font-weight:800; font-size:13px; padding:9px 14px; border-radius:15px; flex:none; }
+  .rd-sheet{ position:fixed; inset:0; z-index:40; display:none; align-items:flex-end; justify-content:center; background:rgba(10,12,20,.46); }
+  .rd-sheet.on{ display:flex; }
+  .rd-card{ width:100%; max-width:440px; margin:0 10px calc(10px + env(safe-area-inset-bottom,0px)); background:#141B2E; color:#E8EDF6;
+    border-radius:22px; overflow:hidden; font-family:-apple-system,"Noto Sans TC",system-ui,sans-serif; box-shadow:0 20px 60px -20px rgba(0,0,0,.6); }
+  .rd-card h4{ margin:0; padding:15px 18px 8px; font-size:15px; }
+  .rd-card .bk{ width:100%; text-align:left; padding:13px 18px; background:none; border:0; color:inherit; font-size:15px; cursor:pointer; display:flex; justify-content:space-between; }
+  .rd-card .bk.on{ color:#8FC0FF; }
+  .rd-card textarea{ width:calc(100% - 28px); margin:6px 14px; min-height:120px; border-radius:12px; border:0; padding:10px; font:15px/1.5 inherit;
+    background:rgba(255,255,255,.08); color:#E8EDF6; resize:vertical; }
+  .rd-card .row{ display:flex; gap:8px; padding:4px 14px 16px; }
+  .rd-card .row input{ flex:1; min-width:0; border:0; border-radius:12px; padding:10px; background:rgba(255,255,255,.08); color:#E8EDF6; font-size:15px; }
+  .rd-card .row button{ border:0; border-radius:12px; padding:10px 16px; background:var(--ac); color:#231a0c; font-weight:800; cursor:pointer; }
+</style>
+</head>
+<body>
+<div id="rd" data-wos-root>
+  <div class="rd-prog"><i id="rd-bar"></i></div>
+  <header class="rd-top">
+    <button type="button" class="rd-ib" id="rd-back" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <span class="rd-tt" id="rd-head">一起看書</span>
+    <button type="button" class="rd-ib" id="rd-books" aria-label="書架"><svg viewBox="0 0 24 24"><path d="M5 4h4v16H5zM10 4h4v16h-4zM16 5l3 .8-3.5 14.5-3-.8z"/></svg></button>
+    <button type="button" class="rd-ib" id="rd-theme" aria-label="日夜"><svg viewBox="0 0 24 24"><path d="M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg></button>
+  </header>
+  <main class="rd-body">
+    <h1 class="rd-title" id="rd-title"></h1>
+    <div class="rd-by" id="rd-byline"></div>
+    <div class="rd-text" id="rd-text"></div>
+  </main>
+  <div class="rd-strip">
+    <span class="rd-av" id="rd-av">TA</span>
+    <span class="t"><b id="rd-co">有人陪你一起看</b><small id="rd-conote">TA 也停在這一頁</small></span>
+    <button type="button" class="rd-ask" id="rd-ask">聊這段</button>
+  </div>
+</div>
+<div class="rd-sheet" id="rd-sheet"><div class="rd-card" id="rd-cardbody"></div></div>
+<script>
+(function () {
+  'use strict';
+  var W = window.WOS || null, I = window.WarmthI18n;
+  function T(k, zh) { return I && I.t ? I.t(k, zh) : zh; }
+  function $(s) { return document.querySelector(s); }
+  function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var LS = 'warmth.books.v1', POS = 'warmth.books.pos.v1';
+
+  // 自備的原創範例文（公有/自寫，不涉他人著作）
+  var SAMPLE = {
+    id: 'sample', title: '燈塔與貓', by: '餘溫・範例',
+    text: '週末天晴，海面藍得發亮。\n他做了一籃三明治，雞蛋、黃瓜、火腿，每樣各四個，用蠟紙包好，又在籃子裡塞了兩個蘋果和一小瓶熱茶。\n去燈塔的路要走四十分鐘，沿著海堤一直往東。風很軟，堤下的礁石上有人在釣魚，一動不動，像也是石頭的一部分。\n燈塔是白色的，比遠遠看著要高。門口的台階上，那只尾巴尖有白毛的貓正趴著曬太陽，聽見腳步聲，懶洋洋地抬了一下頭。\n「我只帶了水，」他有點不好意思，「沒想到你會帶這麼多。」\n「出門在外，總不能空著手。」\n他們坐在台階上，一人一個三明治，看海鷗在浪尖上起起落落。遠處有一條漁船慢慢開回港口，船尾拖著一道白色的水線。\n「下次換我請你，」他說，「我會煮咖啡，雖然只會一種。」\n「一種就夠了，」她說，「我每天也只會先烤牛角。」\n貓不知什麼時候挪了過來，在兩人中間躺下，把半塊三明治的影子蓋在身上，睡著了。'
+  };
+
+  function books() { try { var a = JSON.parse(localStorage.getItem(LS) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function saveBooks(a) { try { localStorage.setItem(LS, JSON.stringify(a.slice(0, 50))); } catch (e) {} }
+  function all() { var a = books(); return a.some(function (b) { return b.id === 'sample'; }) ? a : [SAMPLE].concat(a); }
+  function posMap() { try { return JSON.parse(localStorage.getItem(POS) || '{}') || {}; } catch (e) { return {}; } }
+  function savePos(id, r) { var m = posMap(); m[id] = r; try { localStorage.setItem(POS, JSON.stringify(m)); } catch (e) {} }
+
+  var curId = null;
+  function paras(t) { return String(t || '').split(/\n+/).map(function (p) { return p.trim(); }).filter(Boolean); }
+  function openBook(id, restore) {
+    var list = all(), b = null;
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) b = list[i];
+    if (!b) b = list[0];
+    curId = b.id;
+    $('#rd-title').textContent = b.title || '';
+    $('#rd-byline').textContent = b.by || '';
+    $('#rd-head').textContent = b.title || T('read.title', '一起看書');
+    $('#rd-text').innerHTML = paras(b.text).map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
+    window.scrollTo(0, 0);
+    if (restore !== false) {
+      var r = posMap()[b.id];
+      if (r && r > 0) setTimeout(function () { var h = document.documentElement.scrollHeight - window.innerHeight; window.scrollTo(0, Math.max(0, r * h)); }, 30);
+    }
+    updateBar();
+  }
+
+  function updateBar() {
+    var h = document.documentElement.scrollHeight - window.innerHeight;
+    var r = h > 0 ? Math.min(1, Math.max(0, window.scrollY / h)) : 0;
+    $('#rd-bar').style.width = (r * 100).toFixed(1) + '%';
+    if (curId) savePos(curId, r);
+  }
+  var tick = null;
+  window.addEventListener('scroll', function () { if (tick) return; tick = requestAnimationFrame(function () { tick = null; updateBar(); }); }, { passive: true });
+
+  // 日夜主題
+  function applyTheme() { var night = false; try { night = localStorage.getItem('warmth.read.night') === '1'; } catch (e) {} document.body.classList.toggle('night', night); }
+  $('#rd-theme').addEventListener('click', function () { try { localStorage.setItem('warmth.read.night', document.body.classList.contains('night') ? '0' : '1'); } catch (e) {} applyTheme(); });
+
+  $('#rd-back').addEventListener('click', function () { if (W && W.back) W.back(); else if (W && W.go) W.go('Home'); else history.back(); });
+
+  // 「找 TA 聊這段」：帶著目前段落回聊天（聊天層接 warmth.read.share 後可引用）
+  $('#rd-ask').addEventListener('click', function () {
+    var seg = '';
+    try {
+      var ps = Array.prototype.slice.call(document.querySelectorAll('.rd-text p'));
+      for (var i = 0; i < ps.length; i++) { var r = ps[i].getBoundingClientRect(); if (r.top > 60 && r.top < window.innerHeight * 0.6) { seg = ps[i].textContent; break; } }
+      if (!seg && ps.length) seg = ps[0].textContent;
+      sessionStorage.setItem('warmth.read.share', JSON.stringify({ title: $('#rd-title').textContent, seg: seg.slice(0, 200) }));
+    } catch (e) {}
+    if (W && W.go) W.go('Main'); else W && W.toast && W.toast(T('read.share.toast', '已記下這段，去聊天找 TA 說'));
+  });
+
+  // 書架 / 加書
+  function sheet(html) { $('#rd-cardbody').innerHTML = html; $('#rd-sheet').classList.add('on'); }
+  function closeSheet() { $('#rd-sheet').classList.remove('on'); }
+  $('#rd-sheet').addEventListener('click', function (e) { if (e.target === $('#rd-sheet')) closeSheet(); });
+  $('#rd-books').addEventListener('click', function () {
+    var list = all();
+    var h = '<h4>' + esc(T('read.shelf', '書架')) + '</h4>';
+    h += list.map(function (b) { return '<button class="bk ' + (b.id === curId ? 'on' : '') + '" data-open="' + esc(b.id) + '"><span>' + esc(b.title) + '</span><span>' + (b.id === curId ? '✓' : '') + '</span></button>'; }).join('');
+    h += '<button class="bk" data-add="1"><span>＋ ' + esc(T('read.add', '貼上一本新的書')) + '</span><span></span></button>';
+    sheet(h);
+  });
+  $('#rd-cardbody').addEventListener('click', function (e) {
+    var o = e.target.closest && e.target.closest('[data-open]');
+    if (o) { openBook(o.getAttribute('data-open')); closeSheet(); return; }
+    var a = e.target.closest && e.target.closest('[data-add]');
+    if (a) {
+      sheet('<h4>' + esc(T('read.add', '貼上一本新的書')) + '</h4>' +
+        '<div class="row"><input id="rd-nt" placeholder="' + esc(T('read.booktitle', '書名')) + '"></div>' +
+        '<textarea id="rd-nx" placeholder="' + esc(T('read.paste', '把內文貼進來…')) + '"></textarea>' +
+        '<div class="row"><button id="rd-save">' + esc(T('common.save', '儲存')) + '</button></div>');
+      return;
+    }
+    if (e.target && e.target.id === 'rd-save') {
+      var tt = ($('#rd-nt') || {}).value || '', tx = ($('#rd-nx') || {}).value || '';
+      if (!String(tx).trim()) { W && W.toast && W.toast(T('read.empty', '還沒有內文')); return; }
+      var b = { id: 'b' + Date.now().toString(36), title: String(tt).trim() || T('read.untitled', '沒有書名'), by: T('read.mine', '我貼的'), text: String(tx) };
+      var arr = books(); arr.unshift(b); saveBooks(arr);
+      closeSheet(); openBook(b.id, false);
+    }
+  });
+
+  applyTheme();
+  var startPos = null; try { startPos = sessionStorage.getItem('warmth.read.open'); } catch (e) {}
+  openBook(startPos || 'sample');
+  document.addEventListener('warmth:lang', function () { $('#rd-head').textContent = $('#rd-title').textContent || T('read.title', '一起看書'); });
+})();
+</script>
+</body>
+</html>
