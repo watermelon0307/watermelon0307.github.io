@@ -97,23 +97,33 @@ html.wos-on, html.wos-on body { overflow: hidden !important; overscroll-behavior
 /* 左緣滑回的感應區（看不見） */
 .wos-edge { position: absolute; z-index: 3; left: 0; top: 13%; bottom: 9%; width: calc(var(--ds, 1) * 16px); touch-action: none; }
 
-/* 開機遮罩（html.wos-boot 由 index.html 開頭的小腳本加上；這個元素接手後淡出） */
+/* 開機遮罩（html.wos-boot 由 index.html 開頭的小腳本加上；這個元素接手後淡出）
+   主畫面是夢境桌面時，顏色就是開場主題的夜色（--wos-boot-bg）：開場頁淡到這個顏色、OS 開機、夢境桌面淡進來，中間沒有別的畫面。
+   載入超過 1.6 秒才在下方出現一條很淡的細線，表示還在載入。 */
 #wos-splash {
-  position: fixed; inset: 0; z-index: 10060; display: grid; place-items: center; pointer-events: auto;
-  background:
+  position: fixed; inset: 0; z-index: 10060; pointer-events: auto;
+  background: var(--wos-boot-bg,
     radial-gradient(55% 40% at 50% 42%, rgba(126, 146, 255, .20), rgba(126, 146, 255, 0) 70%),
     radial-gradient(50% 35% at 50% 100%, rgba(255, 140, 205, .12), rgba(255, 140, 205, 0) 70%),
-    #070A1A;
-  transition: opacity .45s ease, transform .55s cubic-bezier(.2, .8, .2, 1);
+    #070A1A);
+  transition: opacity .5s ease;
 }
 #wos-splash i {
-  width: 58px; height: 58px; border-radius: 50%;
-  background: radial-gradient(circle at 38% 34%, #FFFFFF 0, #DCE6FF 18%, #A9B8FF 45%, rgba(169, 150, 255, 0) 72%);
-  box-shadow: 0 0 60px 10px rgba(150, 160, 255, .35);
-  animation: wos-breathe 1.8s ease-in-out infinite alternate;
+  position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 16%); width: 64px; height: 2px; margin-left: -32px; border-radius: 2px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(220, 228, 255, .5), rgba(255, 255, 255, 0));
+  opacity: 0; animation: wos-wait 1.8s ease-in-out 1.6s infinite;
 }
-#wos-splash.out { opacity: 0; transform: scale(1.05); pointer-events: none; }
-@keyframes wos-breathe { from { transform: scale(.86); opacity: .7; } to { transform: scale(1.04); opacity: 1; } }
+#wos-splash.out { opacity: 0; pointer-events: none; }
+@keyframes wos-wait { 0%, 100% { opacity: 0; transform: scaleX(.4); } 50% { opacity: .8; transform: scaleX(1); } }
+
+/* 夢境桌面：滿版；平板上打開的 App 浮在它前面，桌面留在後面當背景 */
+.wos-win.wos-full { left: 0; top: 0; width: 100%; height: 100%; border-radius: 0; background: var(--wos-boot-bg, #010208); }
+.wos-tab .wos-win.wos-full { box-shadow: none; }
+/* 開場還在播（還沒到桌面）：先藏起靈動島、音樂膠囊、桌寵與外賣鈴，桌面組好才出現 */
+html.wos-dreaming #wos-island, html.wos-dreaming #wos-isl-scrim, html.wos-dreaming #wos-mpill,
+html.wos-dreaming #wos-pets, html.wos-dreaming #wos-pet-menu, html.wos-dreaming #wos-pet-scrim, html.wos-dreaming #wos-eats-bell {
+  visibility: hidden !important; opacity: 0 !important; pointer-events: none !important;
+}
 
 /* 舊介面模式時，右下角回到 WARMTH OS 的按鈕 */
 .wos-pill {
@@ -134,5 +144,5 @@ html.wos-on, html.wos-on body { overflow: hidden !important; overscroll-behavior
 
 @media (prefers-reduced-motion: reduce) {
   .wos-frame, #wos-splash, .wos-crumb, .wos-homebar i, .wos-pill { transition: none !important; }
-  #wos-splash i { animation: none; }
+  #wos-splash i { animation: none; opacity: 0; }
 }

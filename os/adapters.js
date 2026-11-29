@@ -315,7 +315,7 @@
       row('frames', '頭像框工坊', '530 多款頭像框、貼紙、材質與動態特效，做好可以戴在聊天和朋友圈', ['#F6E2B8', '#C99A5B'], 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 1.5v2M4.6 4.6l1.4 1.4M19.4 4.6L18 6') + '<div class="dv"></div>' +
       row('pet', '桌寵小屋', '孵出棉花兔、夜影貓、水晶龍，用陪伴值養大、分支進化，牠們會跟著你在做的事換動作', ['#FFD1E5', '#B49CFF'], 'M12 3.5c-3.6 0-6.5 5-6.5 9.2A6.5 6.5 0 0 0 12 19.5a6.5 6.5 0 0 0 6.5-6.8c0-4.2-2.9-9.2-6.5-9.2zM9.5 12.5h.01M14.5 12.5h.01M10.5 15.2c.8.6 2.2.6 3 0') + '<div class="dv"></div>' +
       row('music', '網易雲播放器', host && host.music && host.music.configured ? '已連接 · 一起聽' : '雲端一鍵部署、和 TA 一起聽', ['#FF9AA8', '#E5474F'], 'M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z') + '<div class="dv"></div>' +
-      row('fx', '動效、靈動島與主畫面', '靈動島要顯示什麼、主畫面換成深藍或蒸汽夢境（只影響這台裝置）', ['#8FE3FF', '#4F7BFF'], 'M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z');
+      row('fx', '動效、靈動島與主畫面', '靈動島要顯示什麼、主畫面用夢境桌面或餘溫原色（只影響這台裝置）', ['#8FE3FF', '#4F7BFF'], 'M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z');
     sc.insertBefore(head, before);
     sc.insertBefore(box, before);
     sc.addEventListener('click', function (e) {
@@ -396,7 +396,7 @@
     }
   });
 
-  // 從深藍夢境的 Dock 打開「電話」：主畫面以一般視窗開啟，直接進電話
+  // 主畫面以一般視窗開啟、網址帶 ?app=phone 時直接進電話（舊版夢境 Dock 的「電話」；現在的「手機」直接開主畫面）
   W.adapt('Home', function (inst) {
     if (!/[?&]app=phone\b/.test(location.search) || !inst || typeof inst.setState !== 'function') return;
     setTimeout(function () { inst.setState({ phone: true, missed: 0 }); }, 150);

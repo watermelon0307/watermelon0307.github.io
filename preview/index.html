@@ -3,22 +3,36 @@
   <head>
     <meta charset="UTF-8" />
     <script>
-      // 餘溫的登入與開場（/intro/）：沒登入時，開場畫面就是登入頁（取代舊的 YOWEN ID 登入卡）；
-      // 已登入時，同一個分頁第一次打開先播開場（看過完整版之後是 2 秒精簡版），按「進入餘溫」再銜接 WARMTH OS。
+      // 餘溫的登入與開場（/intro/）：沒登入時，開場畫面就是登入頁（取代舊的 YOWEN ID 登入卡）。
+      // 主畫面是夢境桌面（預設）時，已登入就直接進 WARMTH OS：開場由夢境桌面自己播（同一個分頁第一次打開才播），播完接歡迎卡、穿越、桌面，不用換頁。
+      // 主畫面是餘溫原色時：同一個分頁第一次打開先到 /intro/ 播開場，按「進入餘溫」再銜接 WARMTH OS。
+      // 開機遮罩的顏色＝開場主題的夜色（--wos-boot-bg），和開場頁最後淡到的顏色一樣，中間不會閃別的畫面。
       // 網址帶參數（登入回呼、分享）或 hash 路由時不轉；開場設定選「關閉」或裝置減少動態效果時，已登入就直接進 OS。
       (function () {
         try {
           if (window.top !== window) return;
           var base = location.pathname.replace(/[^/]*$/, "") || "/";
           window.YOWEN_GATE_URL = "/intro/?next=" + encodeURIComponent(base);
-          var ss = sessionStorage, q = location.search;
+          var ls = localStorage, ss = sessionStorage, q = location.search, d = document.documentElement;
+          // 這一版第一次打開：完整播一次藍色開場（深藍夢境）；舊版存下的「自動・節日」改回深藍一次（之後自己選的會留著）
+          if (!ls.getItem("warmth.intro.v2")) { ls.removeItem("warmth.intro.seen"); ls.setItem("warmth.intro.v2", "1"); }
+          var st = null; try { st = JSON.parse(ls.getItem("warmth.intro.settings") || "null"); } catch (e) {}
+          if (st && !st.v) { if (st.theme === "auto") st.theme = "abyss"; st.v = 2; try { ls.setItem("warmth.intro.settings", JSON.stringify(st)); } catch (e) {} }
+          var dream = ls.getItem("warmth.os.home") !== "home";
+          if (dream) {
+            var th = (st && st.theme) || "abyss", now = new Date(), m = now.getMonth() + 1, dd = now.getDate();
+            if (th === "auto") th = (m === 11 && dd >= 25) || m === 12 || (m === 1 && dd <= 6) ? "christmas" : m === 2 && dd <= 15 ? "valentine" : m === 10 && dd >= 18 ? "gothic" : "vapor";
+            var NIGHT = { abyss: "#010208", vapor: "#180E26", christmas: "#05070B", valentine: "#120908", gothic: "#060407" };
+            d.style.setProperty("--wos-boot-bg", NIGHT[th] || NIGHT.abyss);
+            d.classList.add("wos-dream");
+          }
           if (/[?&]from=intro(&|$)/.test(q)) { ss.setItem("yw_boot", "1"); ss.setItem("warmth.intro.session", "1"); history.replaceState(null, "", location.pathname + location.hash); return; }
           if (q || (location.hash && location.hash !== "#" && location.hash !== "#/")) return;
           var signedIn = false;
-          try { var v = JSON.parse(localStorage.getItem("yowen_supabase_auth_v1") || "null"); signedIn = !!(v && (v.refresh_token || (v.currentSession && v.currentSession.refresh_token))); } catch (e) {}
+          try { var v = JSON.parse(ls.getItem("yowen_supabase_auth_v1") || "null"); signedIn = !!(v && (v.refresh_token || (v.currentSession && v.currentSession.refresh_token))); } catch (e) {}
           if (!signedIn) { location.replace(window.YOWEN_GATE_URL); return; }
+          if (dream) { ss.setItem("yw_boot", "1"); return; }
           if (ss.getItem("warmth.intro.session")) return;
-          var st = null; try { st = JSON.parse(localStorage.getItem("warmth.intro.settings") || "null"); } catch (e) {}
           if (st && st.intro === "off") return;
           var calm = st && st.reduce != null ? st.reduce === true : !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
           if (calm) return;
@@ -29,7 +43,7 @@
     </script>
     <meta name="theme-color" content="#070d1f" />
 <meta name="yw-build" content="1126-1240-voice-vad" />
-    <style id="wos-boot-css">html:not(.wos-legacy) #root{visibility:hidden!important}#wos-reload{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 56px);z-index:10051;transform:translateX(-50%);min-height:46px;padding:0 22px;border:0;border-radius:23px;font:700 14px/1 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;color:#0B0A24;background:linear-gradient(110deg,#8FB8FF,#B49CFF 55%,#FF9FCF);box-shadow:0 12px 30px -10px rgba(150,140,255,.8);cursor:pointer}html.wos-boot body::after{content:"";position:fixed;inset:0;z-index:10050;background:radial-gradient(55% 40% at 50% 42%,rgba(126,146,255,.2),rgba(126,146,255,0) 70%),radial-gradient(50% 35% at 50% 100%,rgba(255,140,205,.12),rgba(255,140,205,0) 70%),#070A1A}</style>
+    <style id="wos-boot-css">html:not(.wos-legacy) #root{visibility:hidden!important}#wos-reload{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 56px);z-index:10051;transform:translateX(-50%);min-height:46px;padding:0 22px;border:0;border-radius:23px;font:700 14px/1 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;color:#0B0A24;background:linear-gradient(110deg,#8FB8FF,#B49CFF 55%,#FF9FCF);box-shadow:0 12px 30px -10px rgba(150,140,255,.8);cursor:pointer}html.wos-dream{background:var(--wos-boot-bg)}html.wos-boot body::after{content:"";position:fixed;inset:0;z-index:10050;background:var(--wos-boot-bg,radial-gradient(55% 40% at 50% 42%,rgba(126,146,255,.2),rgba(126,146,255,0) 70%),radial-gradient(50% 35% at 50% 100%,rgba(255,140,205,.12),rgba(255,140,205,0) 70%),#070A1A)}</style>
     <script>/* WARMTH OS：先蓋開機遮罩；舊介面（#root）一律藏起來，只在來電、AI 設定等系統畫面借用。載入太久就給一顆重新整理，不再露出舊介面 */(function(){var d=document.documentElement;try{localStorage.removeItem("wos_mode")}catch(e){}d.classList.add("wos-boot");setTimeout(function(){if(window.WarmthOS||document.getElementById("wos-reload"))return;var b=document.createElement("button");b.id="wos-reload";b.type="button";b.textContent="載入比較久，點這裡重新整理";b.onclick=function(){location.reload()};(document.body||d).appendChild(b)},12000)})();</script>
     <script>
       // 程式還沒載入前先套這台裝置上次的介面風格與動態效果（讀 yw_ui／yw_fx；沒有、不認得或讀不到就用深夜藍、完整），第一格才不會先露出錯的底色。

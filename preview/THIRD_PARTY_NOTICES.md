@@ -57,9 +57,10 @@ SOFTWARE.
 - 授權：MIT，Copyright © 2010-2026 three.js authors。授權全文與著作權聲明放在 `vendor/three/LICENSE`，隨檔案一起散佈。
 - 料理模型、貼圖、包裝圖案、餐廳標誌都是 WARMTH 自己用程式生成的原創內容，沒有使用 three.js 範例素材。
 
-## 開場動畫 intro/index.html
+## 開場動畫 intro/index.html 與夢境桌面 os/Abyss.html
 
-開場動畫的單檔程式內含 three.js 的程式碼（MIT License，Copyright © 2010–2025 three.js authors），授權條款同上方 three.js 一節。
+兩個檔案都是網站擁有者提供的同一個開場程式（五個主題與各自的音樂），`os/Abyss.html` 是它當 WARMTH OS 主畫面的版本。
+這個單檔程式內含 three.js 的程式碼（MIT License，Copyright © 2010–2025 three.js authors），授權條款同上方 three.js 一節。
 
 ## 頭像框素材包（`os/frame-pack/`）
 

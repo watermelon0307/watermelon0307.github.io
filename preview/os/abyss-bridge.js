@@ -1,37 +1,66 @@
-/* 深藍夢境／蒸汽夢境 × WARMTH OS
-   Abyss.html 是使用者提供的夢境開場與動態桌面（three.js）：深藍夢境（湖面、月亮、蝴蝶）與蒸汽夢境（薰衣草、珍珠、復古視窗）兩種主題，
-   主題存在 abyss.settings.theme（WARMTH 設定或夢境裡的「主題工作室」都能切換）。
+/* 夢境桌面 × WARMTH OS
+   Abyss.html 是使用者提供的 WARMTH 開場與動態桌面（three.js），和登入頁（/intro/）是同一套：
+   深藍夢境、蒸汽夢境、冬日奇蹟之樹、巧克力情書、薔薇夜宴五個主題，設定存在 warmth.intro.settings（兩邊共用）。
    這支在它的程式之前載入，把它接到真的 WARMTH：
-   - 已經用 WARMTH 帳號登入：跳過它的登入與「連結 AI」步驟（那兩步在這裡沒有真的後端），名字沿用 WARMTH 的暱稱
-   - 桌面的圖示與 Dock 打開真的 WARMTH OS 畫面；模型膠囊打開「AI 與語音」；AI 小工具顯示真的預設模型與角色
-   - 被其他畫面蓋住時暫停湖面繪製與聲音，回來再繼續（省電）
-   資料存在 localStorage 的 abyss.*（不和其他 warmth.* 設定混在一起）。 */
+   - 已經用 WARMTH 帳號登入：跳過它的登入與「連結 AI」步驟，名字沿用開場填的名字或 WARMTH 的暱稱
+   - 同一個分頁第一次打開：播開場（第一次完整版、之後短版）→ 歡迎卡 →「進入餘溫」→ 穿越 → 桌面；
+     剛從登入頁銜接過來：直接接歡迎卡；之後重新整理：直接到桌面
+   - 開場播放時告訴外殼先藏起靈動島、桌寵等浮層，桌面組好才出現
+   - 桌面的圖示與 Dock 打開真的 WARMTH OS 畫面；「手機」打開 WARMTH 的手機主畫面（全部 App）
+   - 被其他畫面蓋住時暫停繪製與聲音，回來再繼續（省電） */
 (function () {
   'use strict';
   var host = null;
   try { if (window.parent !== window && window.parent.WarmthOS && window.parent.location.origin === location.origin) host = window.parent.WarmthOS; } catch (e) { host = null; }
   window.__ABYSS_HOST__ = host;
-  var LS = null;
+  var LS = null, SS = null;
   try { LS = window.localStorage; } catch (e) { LS = null; }
+  try { SS = window.sessionStorage; } catch (e) { SS = null; }
   var get = function (k) { try { return JSON.parse((LS && LS.getItem(k)) || 'null'); } catch (e) { return null; } };
   var set = function (k, v) { try { LS && LS.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  var raw = function (k) { try { return LS && LS.getItem(k); } catch (e) { return null; } };
 
-  // ---------- 1. 名字與登入（在它的程式讀取之前先寫好） ----------
+  // ---------- 1. 舊版夢境（abyss.*）的資料搬過來一次；這一版第一次打開完整播一次藍色開場 ----------
+  try { if (LS && !LS.getItem('warmth.intro.v2')) { LS.removeItem('warmth.intro.seen'); LS.setItem('warmth.intro.v2', '1'); } } catch (e) {}
+  if (!raw('warmth.intro.settings')) {
+    var old = get('abyss.settings');
+    set('warmth.intro.settings', { intro: 'short', quality: (old && old.quality) || 'auto', reduce: null, sound: !old || old.sound !== false, theme: old && old.theme === 'vapor' ? 'vapor' : 'abyss', v: 2 });
+  } else {
+    var st0 = get('warmth.intro.settings');
+    if (st0 && !st0.v) { if (st0.theme === 'auto') st0.theme = 'abyss'; st0.v = 2; set('warmth.intro.settings', st0); }
+  }
+  if (!raw('warmth.profile') && get('abyss.profile')) set('warmth.profile', get('abyss.profile'));
+  if (!raw('warmth.water') && get('abyss.water')) set('warmth.water', get('abyss.water'));
+
+  // ---------- 2. 名字與登入（在它的程式讀取之前先寫好） ----------
   var nick = '';
-  try { nick = ((JSON.parse((LS && LS.getItem('yowen_session')) || 'null') || {}).nick) || ''; } catch (e) { nick = ''; }
-  var prof = get('abyss.profile') || {};
-  if (!prof.name) { prof.name = nick || '旅人'; if (!prof.preset && !prof.avatar) prof.preset = 'moon'; set('abyss.profile', prof); }
-  if (!get('abyss.session')) set('abyss.session', { via: 'warmth', at: Date.now() });
-  // 舊版只有深藍夢境：沒有選過主題的人維持深藍夢境（新版預設會變成蒸汽夢境）
-  var st = get('abyss.settings');
-  if (!st) set('abyss.settings', { intro: 'short', quality: 'auto', reduce: false, sound: true, theme: 'abyss' });
-  else if (st.theme !== 'vapor' && st.theme !== 'abyss') { st.theme = 'abyss'; set('abyss.settings', st); }
+  try {
+    var sb = JSON.parse(raw('yowen_supabase_auth_v1') || 'null');
+    sb = sb && sb.currentSession ? sb.currentSession : sb;
+    var md = (sb && sb.user && sb.user.user_metadata) || {};
+    nick = md.nick || md.name || ((JSON.parse(raw('yowen_session') || 'null') || {}).nick) || '';
+  } catch (e) { nick = ''; }
+  var prof = get('warmth.profile') || {};
+  if (!prof.name && nick) { prof.name = String(nick).slice(0, 24); if (!prof.preset && !prof.avatar) prof.preset = 'moon'; set('warmth.profile', prof); }
+  if (!get('warmth.session')) set('warmth.session', { method: 'warmth', email: '', token: 'warmth', isNew: false, user: null, at: Date.now() });
 
-  // 開場音樂（它原本用 fetch 讀同資料夾的 music.mp3／vapor.mp3）
-  window.__WARMTH_MUSIC__ = new URL('abyss-music.mp3', location.href).href;
-  window.__WARMTH_MUSIC_VAPOR__ = new URL('abyss-vapor.mp3', location.href).href;
+  // ---------- 3. 這次要播什麼 ----------
+  var settings = get('warmth.intro.settings') || {}, view = null;
+  var handoff = SS && SS.getItem('warmth.intro.handoff');
+  if (handoff) { try { SS.removeItem('warmth.intro.handoff'); } catch (e) {} view = handoff === 'welcome' ? 'welcome' : 'desktop'; }
+  else if (!SS || SS.getItem('warmth.intro.session') || settings.intro === 'off') view = 'desktop';
+  else { try { SS.setItem('warmth.intro.session', '1'); } catch (e) {} }
+  window.__osView = view;
 
-  // ---------- 2. 被蓋住時暫停（繪製、音樂、音效） ----------
+  // 主題音樂（它原本用 fetch 讀同資料夾的 music.mp3 等）
+  var mus = function (f) { return new URL(f, location.href).href; };
+  window.__WARMTH_MUSIC__ = mus('abyss-music.mp3');
+  window.__WARMTH_MUSIC_VAPOR__ = mus('abyss-vapor.mp3');
+  window.__WARMTH_MUSIC_CHRISTMAS__ = mus('abyss-christmas.mp3');
+  window.__WARMTH_MUSIC_VALENTINE__ = mus('abyss-valentine.mp3');
+  window.__WARMTH_MUSIC_GOTHIC__ = mus('abyss-gothic.mp3');
+
+  // ---------- 4. 被蓋住時暫停（繪製、音樂、音效） ----------
   var raf = window.requestAnimationFrame.bind(window), parked = [], covered = false;
   window.requestAnimationFrame = function (cb) { if (covered) { parked.push(cb); return 0; } return raf(cb); };
   var medias = new Set(), ctxs = new Set(), resumeMedia = [];
@@ -64,12 +93,13 @@
     try { fe = window.frameElement; } catch (e) { fe = null; }
     var win = fe && fe.parentElement;
     if (!win) return;
-    var check = function () { setCovered(win.classList.contains('hid')); };
+    // 手機上被蓋住的主畫面會藏起來（hid）；平板上夢境桌面留在 App 視窗後面當背景（covered），一樣停止繪製
+    var check = function () { setCovered(win.classList.contains('hid') || win.classList.contains('covered')); };
     new MutationObserver(check).observe(win, { attributes: true, attributeFilter: ['class'] });
     check();
   }
 
-  // ---------- 3. 打開真的畫面 ----------
+  // ---------- 5. 打開真的畫面 ----------
   var PAGES = { letters: 'Letters', moments: 'Moments', mood: 'Mood', memories: 'Photos', closet: 'Closet', city: 'NeonCity', clock: 'Clock', companion: 'Main', phone: 'Home', music: 'Music', settings: 'Settings' };
   var lastRect = null;
   function rectOf(el) {
@@ -88,7 +118,6 @@
   }, true);
   window.addEventListener('warmth:open', function (e) {
     var id = e.detail && e.detail.app;
-    if (id === 'phone') { open('Home', '?app=phone'); return; }
     if (PAGES[id]) open(PAGES[id]);
   });
   window.addEventListener('warmth:theme-studio', function () { open('Studio'); });
@@ -99,7 +128,7 @@
     open('AI');
   }, true);
 
-  // ---------- 4. 真的 AI 與角色 ----------
+  // ---------- 6. 真的 AI 與角色 ----------
   var real = { pill: '', name: '', sub: '', avatar: '' };
   function apply() {
     var pairs = [['#modelPill', real.pill], ['#wAiName', real.name], ['#wAiSub', real.sub]];
@@ -131,7 +160,13 @@
     });
   }
 
-  // ---------- 5. 開好了就告訴外殼 ----------
+  // ---------- 7. 告訴外殼：畫面好了、現在在開場還是桌面、這個主題的夜色 ----------
+  var NIGHT = { abyss: '#010208', vapor: '#180E26', christmas: '#05070B', valentine: '#120908', gothic: '#060407' };
+  function report() {
+    if (!host || !host.dream) return;
+    var app = document.getElementById('app'), th = document.documentElement.dataset.theme || 'abyss';
+    try { host.dream(app ? app.dataset.state : 'boot', NIGHT[th] || NIGHT.abyss); } catch (e) {}
+  }
   function ready() {
     if (host && host.screenReady) { try { host.screenReady('Abyss', document.title, window); } catch (e) {} }
   }
@@ -139,9 +174,11 @@
     watchCover();
     loadReal();
     new MutationObserver(apply).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['src', 'hidden'] });
+    var app = document.getElementById('app');
+    if (app) new MutationObserver(report).observe(app, { attributes: true, attributeFilter: ['data-state'] });
+    report();
     setTimeout(ready, 60);
   });
-  // 第一次完整播開場（可選有聲），之後開機只播短版
-  window.addEventListener('warmth:enter', function () { try { LS && LS.setItem('abyss.seen', '1'); } catch (e) {} loadReal(); });
+  window.addEventListener('warmth:enter', function () { try { LS && LS.setItem('warmth.intro.seen', String(Date.now())); } catch (e) {} loadReal(); report(); });
   window.addEventListener('storage', function (e) { if (e.key === 'warmth.ai.rev') loadReal(); });
 })();
