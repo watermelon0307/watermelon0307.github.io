@@ -72,7 +72,7 @@
         var c = L.convOf[k], ch = L.charOf[k] || {}, th = (s.threads && s.threads[k]) || [], last = null;
         for (var i = th.length - 1; i >= 0; i--) if (th[i].from !== 'sys') { last = th[i]; break; }
         var sig = inst.CH && inst.CH[k] && inst.CH[k].sigs ? inst.CH[k].sigs[0] : '';
-        return { key: k, id: c.id, name: ch.name || (inst.CH && inst.CH[k] && inst.CH[k].name) || 'TA', avatar: ch.avatar, sig: sig, last: last, ts: last ? last.ts : (Number(c.lastMessageAt) || 0), unread: (s.unread && s.unread[k]) || 0, typing: s.typing === k, count: th.length, threads: th };
+        return { isGroup: c.type === 'group', key: k, id: c.id, name: ch.name || (inst.CH && inst.CH[k] && inst.CH[k].name) || 'TA', avatar: ch.avatar, sig: sig, last: last, ts: last ? last.ts : (Number(c.lastMessageAt) || 0), unread: (s.unread && s.unread[k]) || 0, typing: s.typing === k, count: th.length, threads: th };
       }).sort(function (a, b) { return b.ts - a.ts; });
     }
     // 一則訊息的摘要文字（列表預覽、搜尋結果）：圖片、語音、貼圖、紅包、轉帳、卡片各有自己的寫法
@@ -103,7 +103,7 @@
     function musicState() { var M = host && host.music; return M ? { st: M.state, caps: M.caps || [], configured: M.configured } : null; }
 
     // ---------- 主題（wx-themes.js）：消息、通訊錄、發現、我、聊天室、朋友圈一起換 ----------
-    var X = window.WXT || null;
+    var X = window.WXT || null, LQ = null;   // LQ：Liquid UI（wx-liquid.js），在最後面接上
     function skinOn() { return document.documentElement.classList.contains('wos-skin'); }
     // 聊天室外觀是預設的、或是這些主題之一：才會自動跟著開場主題換；自己改過就不動
     function lookPlain() {
@@ -118,6 +118,10 @@
       var CE = X.chatEntries();
       CE.wall.forEach(function (w) { if (Array.isArray(inst.CTWALL)) inst.CTWALL.push(w); if (Array.isArray(inst.WALLS)) inst.WALLS.push(w); });
       CE.cth.forEach(function (r) { inst.CTH.push(r); });
+      // Liquid UI 的聊天室：同一張夜色桌布（CSS 變數 --lq-wall）、玻璃氣泡
+      var LW = ['wxw_lq', '液態夜色', 'var(--lq-wall, none) center / cover no-repeat, linear-gradient(180deg, #05070C, #0B1322)', 'dark'];
+      if (Array.isArray(inst.CTWALL)) inst.CTWALL.push(LW); if (Array.isArray(inst.WALLS)) inst.WALLS.push(LW);
+      inst.CTH.push(['wxt_lq', 'Liquid', 'Night glass · 液態玻璃', 'night', 'pill', ['rgba(255,255,255,.2)', '#FFFFFF'], ['rgba(14,18,28,.42)', '#F3F5FA'], 'wxw_lq', 'circle', '液態']);
       try {
         var raw = JSON.parse(localStorage.getItem('warmth.chat.look') || 'null');
         if (raw && /^wxt_/.test(raw.pk || '') && inst.state.look && !inst.state.look.pk) inst.setState(function (st) { return { look: Object.assign({}, st.look, { pk: raw.pk }) }; });
@@ -134,6 +138,7 @@
     // 聊天室跟著主題：明確選了（force）就套；跟著開場主題時，只在外觀還是預設、或主題換了才套（自己微調過的保留）
     function syncChatTheme(force) {
       if (!X) return;
+      if (LQ && LQ.on() && window.WXL.get().chat) return;   // Liquid UI 的聊天室外觀優先
       var c = X.current(), id = themeId(), L = (inst.state || {}).look || {};
       if (!c.chat || !id) return;
       var cur = /^wxt_/.test(L.pk || '') ? L.pk.slice(4) : '';
@@ -268,6 +273,7 @@
         '<button type="button" data-wx="m-open" style="display:block;width:100%" aria-label="打開播放器">' + waveHtml(String(s.songId || s.name), frac, m.st.playing) + '</button></div>';
     }
     function headHtml() {
+      if (LQ && LQ.on()) return LQ.head();
       return '<div class="wx-top"><button type="button" class="wx-ib wx-glass" data-wx="home" aria-label="回主畫面">' + svg(I.back) + '</button>' +
         '<button type="button" class="wx-me" data-wx="tab" data-t="me">' + avatar(me.name, me.av) + '<span style="min-width:0"><b>' + esc(me.name) + '</b><small>' + esc(me.status || shortId()) + '</small></span></button>' +
         '<button type="button" class="wx-ib wx-glass" data-wx="themes" aria-label="聊天主題（消息、聊天室、朋友圈）">' + svg(I.brush) + '</button></div>';
@@ -281,6 +287,7 @@
     }
     function inboxHtml() {
       if (qRes) return resultsHtml();
+      if (LQ && LQ.on()) return LQ.inbox();
       if (themeId()) return themedHtml();
       var list = convs(), unread = list.filter(function (c) { return c.unread; });
       var h = '';
@@ -355,7 +362,7 @@
         tile(' follow', 'th-follow', '', follow, X.art(fid), '跟著開場主題', '現在是' + ft.n, ft) +
         X.list.map(function (t) { return tile('', 'th-pick', t.id, c.id === t.id, X.art(t.id), t.n, t.en + ' · ' + t.tag, t); }).join('');
       return '<div class="card wxt-gal" role="dialog" aria-modal="true" aria-label="聊天主題"><div class="hd"><span style="flex:1;min-width:0"><b>聊天主題</b><small>消息列表、聊天室、朋友圈一起換 · ' + X.list.length + ' 套</small></span><button type="button" class="x" data-wx="th-close" aria-label="關閉">' + svg('M6 6l12 12M18 6L6 18') + '</button></div>' +
-        '<div class="wxt-grid ns">' + tiles + '</div><div class="wxt-opts">' +
+        (LQ ? LQ.gallery() : '') + '<div class="wxt-grid ns">' + tiles + '</div><div class="wxt-opts">' +
         toggleRow('th-chat', '聊天室也換', '氣泡、聊天背景跟著主題', c.chat) + toggleRow('th-mom', '朋友圈也換', '朋友圈的配色跟著主題', c.moments) +
         '<div class="wxt-hdr"><span><b>頭圖</b><small>' + (c.hdr ? '正在用自己的照片' : '主題插畫，也可以換成自己的照片') + '</small></span><button type="button" data-wx="th-hdr">' + (c.hdr ? '換一張' : '選照片') + '</button>' + (c.hdr ? '<button type="button" data-wx="th-hdr0">還原</button>' : '') + '</div>' +
         '<button type="button" class="wxt-link" data-wx="look">聊天室細節：氣泡形狀、字級、桌布' + svg(I.chev) + '</button></div></div>';
@@ -483,6 +490,7 @@
     if (MOVE) layer.classList.add('wx-fx');
     // 一頁的內容由上往下依序浮現
     function enter(k) {
+      if (LQ && LQ.on()) { LQ.fold(panes[k]); return; }
       if (!MOVE) return;
       var sc = panes[k].firstChild, kids = sc.querySelector('.wx-ibody') ? [sc.children[0], sc.children[1]].concat(Array.prototype.slice.call(sc.children[2].children)) : sc.children, n = Math.min(kids.length, 12);
       for (var i = 0; i < n; i++) kids[i].style.setProperty('--i', i);
@@ -579,6 +587,17 @@
         '--wx-navbg': t.dark ? hexRGBA(P.bg0, 0.66) : 'rgba(255,255,255,.66)' };
     }
     function tone() {
+      if (LQ && LQ.on()) {
+        var lk2 = 'lq:' + LQ.key();
+        LQ.tone();
+        if (lk2 === lookKey) return;
+        lookKey = lk2;
+        Object.keys(panes).map(function (k) { return panes[k]; }).concat([nav, floor, sheet]).forEach(function (el) { el.classList.remove('wx-themed', 'wx-wxt'); WXV.forEach(function (v) { el.style.removeProperty(v); }); });
+        if (intro) intro.classList.remove('lt');
+        try { localStorage.setItem('warmth.wx.tone', 'dk'); } catch (e) { /* 略過 */ }
+        return;
+      }
+      if (LQ) LQ.off();
       var tid = themeId(), tt = tid && X ? X.get(tid) : null;
       if (tt) {
         var tk = 'wxt:' + tid + ':' + (X.current().hdr ? 1 : 0);
@@ -642,6 +661,7 @@
         body.innerHTML = bh;
         if (fs0) { var ag = body.querySelector(fs0); if (ag) ag.focus({ preventScroll: true }); }
         wear(body);
+        if (LQ) LQ.after(k, el);
         return;
       }
       if (k === 'contacts') {
@@ -664,6 +684,7 @@
       if (fsel) { var again = el.querySelector(fsel); if (again) again.focus({ preventScroll: true }); }
       if (k === 'me' && statusEdit) { var inp = el.querySelector('#wx-st'); if (inp && document.activeElement !== inp) inp.focus(); }
       wear(el);
+      if (LQ) LQ.after(k, el);
     }
     function paint(force) { render(tab, force); badge(); }
     function badge() {
@@ -697,6 +718,8 @@
       if (!b || !layer.contains(b)) return;
       var a = b.getAttribute('data-wx');
       if (a !== 'quick' && !/^(th-|q-more|wt-tab)/.test(a) || a === 'th-close') openSheet(false);
+      if (LQ && /^th-lq/.test(a)) { if (LQ.act(a, b)) { lookKey = ''; tone(); paint(true); openGallery(); } return; }
+      if (LQ && /^lq-/.test(a) && LQ.inAct(a, b)) return;
       if (a === 'open') inst.openChat(b.getAttribute('data-k'));
       else if (a === 'q-open') { inst.openChat(b.getAttribute('data-k')); jumpTo(b.getAttribute('data-t')); }
       else if (a === 'q-more') { qMore[b.getAttribute('data-k')] = true; paint(true); }
@@ -809,9 +832,18 @@
     var css2 = document.createElement('style');
     css2.textContent = '.wx-chat > .wx-nav, .wx-chat > .wx-pane, .wx-chat > .wx-floor{visibility:hidden!important}';
     document.head.appendChild(css2);
+    if (window.WXL) LQ = window.WXL.attach({
+      inst: inst, W: W, host: host, layer: layer, panes: panes, nav: nav, floor: floor, sheet: sheet, me: me, I: I,
+      convs: convs, preview: preview, ago: ago, avatar: avatar, esc: esc, svg: svg, musicState: musicState, PLAY: PLAY, PAUSE: PAUSE, NEXT: NEXT, PREV: PREV,
+      paint: paint, getTab: function () { return tab; },
+      refresh: function () { lookKey = ''; tone(); paint(true); if (sheet.querySelector('.wxt-gal')) openGallery(); },
+      chatTheme: function (onq) { if (onq) chatApply('lq', true); else { chatClear(); syncChatTheme(false); } },
+      closeSheet: function () { openSheet(false); }
+    });
+    if (LQ && LQ.on() && window.WXL.get().chat) { var Lk0 = (inst.state || {}).look || {}; if (Lk0.pk !== 'wxt_lq') chatApply('lq', false); }
     tone();
     syncChatTheme(false);
-    window.addEventListener('storage', function (e) { if (e.key === (X && X.KEY) || e.key === 'warmth.intro.settings') { lookKey = ''; syncChatTheme(false); setTimeout(function () { tone(); paint(true); }, 60); } else setTimeout(tone, 80); });
+    window.addEventListener('storage', function (e) { if (e.key === 'warmth.wx.lq') { lookKey = ''; tone(); paint(true); return; } if (e.key === (X && X.KEY) || e.key === 'warmth.intro.settings') { lookKey = ''; syncChatTheme(false); setTimeout(function () { tone(); paint(true); }, 60); } else setTimeout(tone, 80); });
     setTab('inbox');
     playIntro();
   });
