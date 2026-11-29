@@ -213,7 +213,7 @@
     if (!dream && booted && wins.length && (tab || (wall && !homeHidden))) makeDream(false);
     if (!dream) { paintLive(); return; }
     dream.classList.toggle("wall", wall);
-    const cov = wall ? homeHidden : wins.length > 1;
+    const cov = (wall ? homeHidden : wins.length > 1) || (busy > 0 && wins.length > 1);   // 開關 App 的動畫期間，動態桌布先停在這一格
     dream.classList.toggle("covered", cov);
     if (wall && cov) { if (!idleT) idleT = setTimeout(() => { idleT = 0; if (dream && dream.classList.contains("wall") && dream.classList.contains("covered")) dropDream(); }, 90000); }
     else { clearTimeout(idleT); idleT = 0; }
@@ -292,8 +292,8 @@
   }
   const stopAnims = (el) => { try { el.getAnimations && el.getAnimations().forEach((a) => a.cancel()); } catch { /* 略過 */ } };
   function moving(on) { layer && layer.classList.toggle("wos-moving", on); }
-  function begin() { busy++; moving(true); }
-  function end() { busy = Math.max(0, busy - 1); if (!busy) { moving(false); const f = queued; queued = null; if (f) f(); } }
+  function begin() { busy++; moving(true); if (busy === 1) syncDream(); }
+  function end() { busy = Math.max(0, busy - 1); if (!busy) { moving(false); syncDream(); const f = queued; queued = null; if (f) f(); } }
 
   // ---------- 開啟畫面：視窗放大、內容還沒載好之前，先看到這個 App 的圖示和名字（不是空白卡片） ----------
   const LAUNCH = {
@@ -340,9 +340,12 @@
     fr.allow = "autoplay; clipboard-read; clipboard-write; fullscreen; picture-in-picture";
     const shade = document.createElement("i");
     shade.className = "wos-shade";
-    const w = { el, frame: fr, shade, page, url, ready: false, waiters: [], crumb: null, needCrumb: false, loadT: 0, unloaded: false };
-    el.append(fr, shade);
-    if (!isHome) el.appendChild(launchEl(page));
+    const body = document.createElement("div");   // 內容（畫面＋開啟畫面）：放大縮小時反向縮放，只用 transform 就能裁出圖示的形狀
+    body.className = "wos-body";
+    const w = { el, body, frame: fr, shade, page, url, ready: false, waiters: [], crumb: null, needCrumb: false, loadT: 0, unloaded: false };
+    body.appendChild(fr);
+    if (!isHome) body.appendChild(launchEl(page));
+    el.append(body, shade);
     if (!isHome) chrome(w);
     fr.addEventListener("load", () => {
       if (w.unloaded) return;
@@ -373,10 +376,36 @@
   // 主畫面露出來或藏起來時，手機的動態桌布跟著繼續或暫停（開關 App 的轉場中主畫面看得到，桌布還在動）
   function showWin(w) { w.el.classList.remove("hid", "pre"); if (w === wins[0]) syncDream(); }
   function hideWin(w) { w.el.classList.add("hid"); w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.shade.style.opacity = ""; if (w === wins[0]) syncDream(); }
-  function resetWin(w) { stopAnims(w.el); stopAnims(w.shade); w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.el.style.borderRadius = ""; w.shade.style.opacity = ""; }
-  function removeWin(w) { clearTimeout(w.loadT); w.unloaded = true; try { w.frame.src = "about:blank"; } catch { /* 略過 */ } w.el.remove(); }
+  function resetWin(w) { stopAnims(w.el); stopAnims(w.shade); if (w.body) { stopAnims(w.body); w.body.style.transform = ""; } w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.el.style.borderRadius = ""; w.shade.style.opacity = ""; }
+  function removeWin(w) { clearTimeout(w.loadT); clearTimeout(w.warmT); w.unloaded = true; try { w.frame.src = "about:blank"; } catch { /* 略過 */ } w.el.remove(); }
+  // 最近關掉的 App 先留著（藏起來、不畫），再打開就直接接著用，不用重新載入；最多兩個、四分鐘沒用就收掉
+  const warm = new Map();
+  const NO_WARM = new Set(["NeonEntry", "Gashapon", "NeonCity", "Arrival", "Abyss"]);   // 遊戲、3D、有自己背景音的不留
+  function park(w) {
+    if (!w || w === wins[0]) return;
+    if (NO_WARM.has(w.page) || !w.ready || w.unloaded) { removeWin(w); return; }
+    const old = warm.get(w.page);
+    if (old && old !== w) { warm.delete(w.page); removeWin(old); }
+    resetWin(w);
+    w.el.classList.remove("top", "lift"); w.el.classList.add("hid", "warm"); w.el.style.visibility = "";
+    try { w.frame.contentWindow.dispatchEvent(new CustomEvent("wos:park")); } catch { /* 略過 */ }   // 讓畫面停掉還在播的聲音
+    warm.delete(w.page); warm.set(w.page, w);
+    clearTimeout(w.warmT);
+    w.warmT = setTimeout(() => { if (warm.get(w.page) === w) { warm.delete(w.page); removeWin(w); } }, 240000);
+    while (warm.size > 2) { const k = warm.keys().next().value, v = warm.get(k); warm.delete(k); removeWin(v); }
+  }
+  function unpark(page, url) {
+    const w = warm.get(page);
+    if (!w) return null;
+    warm.delete(page);
+    clearTimeout(w.warmT);
+    if (w.unloaded || (url && w.url !== url)) { removeWin(w); return null; }
+    w.el.classList.remove("warm");
+    try { w.frame.contentWindow.dispatchEvent(new CustomEvent("wos:unpark")); } catch { /* 略過 */ }
+    return w;
+  }
   function markTop() {
-    wins.forEach((w, i) => w.el.classList.toggle("top", i === wins.length - 1));
+    wins.forEach((w, i) => { w.el.classList.toggle("top", i === wins.length - 1); w.el.style.zIndex = String(i + 1); });
     syncDream();
     try { window.WarmthIsland && window.WarmthIsland.refresh(); } catch { /* 略過 */ }   // 換畫面：靈動島重新判斷要不要顯示（例如回到時鐘時藏起計時器）
     try { window.WarmthOST && window.WarmthOST.sync(); } catch { /* 略過 */ }   // 換畫面：App 配樂換成這個畫面的那首
@@ -443,14 +472,6 @@
   }
 
   // ---------- 轉場 ----------
-  const fullClip = () => `inset(0px 0px 0px 0px round ${geom().r}px)`;
-  function zoomFrom(rect) {   // 視窗縮到某個矩形（App 圖示）的樣子
-    const G = geom(), s0 = clamp(rect.w / G.w, 0.06, 0.92);
-    const tx = rect.x + rect.w / 2 - (G.x + G.w / 2), ty = rect.y + rect.h / 2 - (G.y + G.h / 2);
-    const iy = Math.max(0, (G.h - Math.max(rect.h / s0, G.w)) / 2);
-    const r0 = (Math.min(rect.w, rect.h) * 0.27) / s0;
-    return { t: `translate3d(${tx.toFixed(1)}px,${ty.toFixed(1)}px,0) scale(${s0.toFixed(4)})`, c: `inset(${iy.toFixed(1)}px 0px ${iy.toFixed(1)}px 0px round ${r0.toFixed(1)}px)` };
-  }
   function iconRect(page) {   // 主畫面上這個 App 的圖示位置（不在畫面上就回 null）
     try {
       const h = wins[0], doc = h.frame.contentDocument, G = geom();
@@ -464,11 +485,39 @@
     } catch { /* 略過 */ }
     return null;
   }
+  // ---------- 從圖示放大／縮回圖示：只動 transform 和 opacity（交給 GPU 算，App 正在載入時動畫也不會卡） ----------
+  // 外框非等比縮放成圖示的大小，內容反向縮放回等比 → 看起來像從圖示長出來；每一格都先算好，兩層用同一條時間軸
+  function bez(x1, y1, x2, y2) {
+    const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+    const X = (t) => ((ax * t + bx) * t + cx) * t, dX = (t) => (3 * ax * t + 2 * bx) * t + cx, Y = (t) => ((ay * t + by) * t + cy) * t;
+    return (x) => { let t = x; for (let i = 0; i < 8; i++) { const e = X(t) - x, d = dX(t); if (Math.abs(e) < 1e-5 || !d) break; t -= e / d; } return Y(clamp(t, 0, 1)); };
+  }
+  const EZ_OPEN = bez(0.2, 0.9, 0.2, 1), EZ_CLOSE = bez(0.32, 0.72, 0.18, 1);
+  function boxOf(rect) {   // 外框要縮成這個矩形（App 圖示）時的 transform 參數
+    const G = geom();
+    return { tx: rect.x + rect.w / 2 - (G.x + G.w / 2), ty: rect.y + rect.h / 2 - (G.y + G.h / 2), sx: clamp(rect.w / G.w, 0.04, 1), sy: clamp(rect.h / G.h, 0.02, 1) };
+  }
+  function morphFrames(a, b, ez, op) {
+    const N = 18, outer = [], inner = [];
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, p = ez(t), L = (u, v) => u + (v - u) * p;
+      const sx = L(a.sx, b.sx), sy = L(a.sy, b.sy);
+      outer.push({ offset: t, transform: `translate3d(${L(a.tx, b.tx).toFixed(2)}px,${L(a.ty, b.ty).toFixed(2)}px,0) scale(${sx.toFixed(5)},${sy.toFixed(5)})`, opacity: op(t) });
+      inner.push({ offset: t, transform: `scale(1,${(sx / sy).toFixed(5)})` });
+    }
+    return { outer, inner };
+  }
+  function nowBox(el) {   // 視窗現在的樣子（例如往上滑到一半）
+    try { const m = new DOMMatrixReadOnly(getComputedStyle(el).transform); if (m && m.a > 0) return { tx: m.e, ty: m.f, sx: m.a, sy: m.d }; } catch { /* 略過 */ }
+    return { tx: 0, ty: 0, sx: 1, sy: 1 };
+  }
   async function openZoom(w, rect) {
-    const home0 = wins[0], z = zoomFrom(rect), D = 470, E = "cubic-bezier(.2,.9,.2,1)";
+    const home0 = wins[0], D = 470, E = "cubic-bezier(.2,.9,.2,1)";
+    const f = morphFrames(boxOf(rect), { tx: 0, ty: 0, sx: 1, sy: 1 }, EZ_OPEN, (t) => Math.min(1, t / 0.14));
     showWin(w);
     await Promise.all([
-      frames(w.el, [{ transform: z.t, clipPath: z.c, opacity: 0 }, { opacity: 1, offset: 0.14 }, { transform: "translate3d(0,0,0) scale(1)", clipPath: fullClip(), opacity: 1 }], D, E, { transform: "", clipPath: "", opacity: "" }),
+      frames(w.el, f.outer, D, "linear", { transform: "", opacity: "" }),
+      frames(w.body, f.inner, D, "linear", { transform: "" }),
       frames(home0.el, [{ transform: "scale(1)" }, { transform: "scale(1.07)" }], D, E, { transform: "scale(1.07)" }),
       frames(home0.shade, [{ opacity: 0 }, { opacity: 0.5 }], D, E, { opacity: "0.5" }),
     ]);
@@ -476,11 +525,12 @@
   async function closeZoom(w, rect) {
     const home0 = wins[0], D = 430, E = "cubic-bezier(.32,.72,.18,1)";
     showWin(home0);
-    const z = rect ? zoomFrom(rect) : { t: "translate3d(0,0,0) scale(.72)", c: fullClip() };
-    const t0 = w.el.style.transform || "translate3d(0,0,0) scale(1)", c0 = w.el.style.clipPath || fullClip();
+    const a = nowBox(w.el), b = rect ? boxOf(rect) : { tx: 0, ty: 0, sx: 0.72, sy: 0.72 }, fadeAt = rect ? 0.72 : 0.4;
+    const f = morphFrames(a, b, EZ_CLOSE, (t) => (t <= fadeAt ? 1 : Math.max(0, 1 - (t - fadeAt) / (1 - fadeAt))));
     const h0 = home0.el.style.transform || "scale(1.07)", s0 = home0.shade.style.opacity || "0.5";
     await Promise.all([
-      frames(w.el, [{ transform: t0, clipPath: c0, opacity: 1 }, { opacity: 1, offset: rect ? 0.72 : 0.4 }, { transform: z.t, clipPath: z.c, opacity: 0 }], D, E, { transform: z.t, clipPath: z.c, opacity: "0" }),
+      frames(w.el, f.outer, D, "linear", { transform: f.outer[f.outer.length - 1].transform, opacity: "0" }),
+      frames(w.body, f.inner, D, "linear", { transform: f.inner[f.inner.length - 1].transform }),
       frames(home0.el, [{ transform: h0 }, { transform: "scale(1)" }], D, E, { transform: "" }),
       frames(home0.shade, [{ opacity: s0 }, { opacity: 0 }], D, E, { opacity: "" }),
     ]);
@@ -518,9 +568,10 @@
   }
   async function push(page, url, rect) {
     begin();
-    const from = topW(), w = makeWin(page, url);
-    w.el.classList.add("pre");
-    layer.appendChild(w.el);
+    const from = topW();
+    let w = unpark(page, url);
+    if (w) { w.el.classList.remove("hid"); w.el.classList.add("pre"); }
+    else { w = makeWin(page, url); w.el.classList.add("pre"); layer.appendChild(w.el); }
     wins.push(w);
     markTop(); relabel(); pushHistory();
     try {
@@ -534,14 +585,16 @@
     if (i < 0 || i >= wins.length - 1) return;
     begin();
     const cur = topW(), target = wins[i];
-    wins.splice(i + 1, wins.length - i - 2).forEach(removeWin);   // 中間的視窗直接收掉
+    wins.splice(i + 1, wins.length - i - 2).forEach(park);   // 中間的視窗先收起來（留著的再打開會很快）
     wake(target);
     try {
       if (opt.instant || reduced()) { resetWin(target); showWin(target); }
       else if (i === 0) await closeZoom(cur, iconRect(cur.page));
       else await closeSlide(cur, target);
     } finally {
-      wins.pop(); removeWin(cur);
+      wins.pop();
+      cur.el.style.visibility = "hidden";
+      setTimeout(() => { if (!wins.includes(cur)) park(cur); }, 260);   // 動畫結束後的第一幀先畫主畫面，關掉的 App 晚一點再收起來
       resetWin(target); showWin(target);
       markTop(); relabel();
       if (!opt.noHistory) syncHistory();
@@ -559,7 +612,7 @@
       wins[wins.length - 1] = w;
       markTop(); relabel();
       await frames(w.el, [{ opacity: 0, transform: "scale(.985)" }, { opacity: 1, transform: "scale(1)" }], 220, "cubic-bezier(.2,.8,.2,1)", { opacity: "", transform: "" });
-    } finally { removeWin(old); end(); }
+    } finally { park(old); end(); }
   }
   /** 從畫面打開另一個畫面。opts.from＝點到的元素位置（從主畫面打開時用來放大）；opts.mode＝"tab" 時原地切換 */
   function nav(url, opts = {}) {
@@ -576,7 +629,11 @@
     push(page, new URL(url, OS_BASE).href, opts.from || null);
     return true;
   }
-  function back() { if (busy) { queued = back; return; } if (wins.length > 1) popTo(wins.length - 2); }
+  function back() {
+    if (busy) { queued = back; return; }
+    try { const tw = topWin(); if (tw && tw.WOS && tw.WOS.handleBack && tw.WOS.handleBack()) return; } catch { /* 略過 */ }   // 畫面裡疊開的那一層（聊天裡的朋友圈）先收起來
+    if (wins.length > 1) popTo(wins.length - 2);
+  }
   function home() { if (busy) { queued = home; return; } if (wins.length > 1) popTo(0); }
 
   window.addEventListener("popstate", (e) => {
@@ -601,10 +658,21 @@
       const dt = Math.max(8, e.timeStamp - g.t);
       g.v = g.v * 0.5 + ((e.clientX - g.x) / dt) * 0.5; g.x = e.clientX; g.t = e.timeStamp;
       const dx = Math.max(0, e.clientX - g.x0);
-      if (!g.on) { if (dx < 6) return; g.on = dragStart(w); if (!g.on) { g = null; return; } }
-      dragMove(dx);
+      if (!g.on) {
+        if (dx < 6) return;
+        // 畫面裡疊開了一層（聊天裡的朋友圈）：先拉那一層，不是整個 App
+        try { const W2 = w.frame.contentWindow && w.frame.contentWindow.WOS; g.nest = W2 && W2.nestDrag ? W2.nestDrag() : null; } catch { g.nest = null; }
+        g.on = g.nest ? true : dragStart(w);
+        if (!g.on) { g = null; return; }
+      }
+      if (g.nest) g.nest.move(dx / Math.max(1, geom().w)); else dragMove(dx);
     });
-    const up = (e) => { if (!g || e.pointerId !== g.id) return; const s = g; g = null; if (s.on) dragEnd(Math.max(0, e.clientX - s.x0), s.v); };
+    const up = (e) => {
+      if (!g || e.pointerId !== g.id) return;
+      const s = g; g = null;
+      if (s.nest) { s.nest.end(Math.max(0, e.clientX - s.x0) / Math.max(1, geom().w), s.v / Math.max(1, geom().w)); return; }
+      if (s.on) dragEnd(Math.max(0, e.clientX - s.x0), s.v);
+    };
     edge.addEventListener("pointerup", up);
     edge.addEventListener("pointercancel", up);
 
@@ -659,7 +727,7 @@
           frames(below.shade, [{ opacity: s0 }, { opacity: 0 }], T, E, { opacity: "" }),
         ]);
         const i = wins.indexOf(below);
-        wins.splice(i + 1).forEach(removeWin);
+        wins.splice(i + 1).forEach(park);
         resetWin(below); showWin(below); markTop(); relabel(); syncHistory();
       } else {
         await Promise.all([
@@ -699,7 +767,7 @@
     const E = "cubic-bezier(.2,.8,.25,1)";
     try {
       await Promise.all([
-        frames(L.w.el, [{ transform: L.w.el.style.transform, clipPath: L.w.el.style.clipPath }, { transform: "translate3d(0,0,0) scale(1)", clipPath: fullClip() }], 300, E, { transform: "", clipPath: "" }),
+        frames(L.w.el, [{ transform: L.w.el.style.transform }, { transform: "translate3d(0,0,0) scale(1)" }], 300, E, { transform: "", clipPath: "" }),
         frames(L.home0.el, [{ transform: L.home0.el.style.transform }, { transform: "scale(1.07)" }], 300, E, {}),
         frames(L.home0.shade, [{ opacity: L.home0.shade.style.opacity }, { opacity: 0.5 }], 300, E, {}),
       ]);

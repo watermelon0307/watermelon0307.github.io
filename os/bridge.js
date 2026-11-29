@@ -12,10 +12,45 @@
   var DESIGN_W = 390, DESIGN_H = 844, MIN_H = 640;
 
   // ---------- 外層 App ----------
-  var host = null;
+  var host = null, NEST = null;
   try { if (window.parent !== window && window.parent.WarmthOS && window.parent.location.origin === location.origin) host = window.parent.WarmthOS; } catch (e) { host = null; }
+  // 疊在別的畫面裡面打開（例：聊天裡的朋友圈）：用最外層的外殼；返回、回主畫面、回到原本那個畫面都只是收起這一層
+  if (!host) try {
+    var PW = window.parent, T = window.top;
+    if (PW !== window && PW.WOS && PW.WOS.nestHost && T.WarmthOS && T.location.origin === location.origin) {
+      NEST = PW.WOS.nestHost(window);
+      if (NEST) {
+        var nestNav = function (url, opts) {
+          var u = null; try { u = new URL(url, location.href); } catch (e) { u = null; }
+          var pg = u ? (u.pathname.split('/').pop() || '').replace(/\.dc\.html$|\.html$/, '') : '';
+          if (pg === NEST.parentPage || pg === 'Home' || pg === PAGE) { NEST.close(); return true; }
+          return T.WarmthOS.nav(url, opts);
+        };
+        host = Object.create(T.WarmthOS, {
+          nav: { value: nestNav }, back: { value: function () { NEST.close(); } }, home: { value: function () { NEST.close(); } },
+          depth: { get: function () { return 1; } }, navStart: { value: function () {} }, nested: { value: true },
+          screenReady: { value: function () { try { if (NEST.ready) NEST.ready(); } catch (e) {} } }
+        });
+      }
+    }
+  } catch (e) { host = host || null; }
   // 靈動島：這個畫面用到麥克風／相機時亮燈（只看「使用中」，不碰聲音與畫面內容）
-  try { if (host && window.parent.WarmthIsland) window.parent.WarmthIsland.wrapMedia(window, PAGE); } catch (e) {}
+  try { var IW = NEST ? window.top : window.parent; if (host && IW.WarmthIsland) IW.WarmthIsland.wrapMedia(window, PAGE); } catch (e) {}
+
+  // ---------- 被外殼收起來（最近用過的 App 先留著，再打開直接接著用）：停掉還在播的聲音 ----------
+  var playing = new Set();
+  try {
+    var MP = HTMLMediaElement.prototype, op = MP.play;
+    if (!MP.__wosBridge) { MP.play = function () { playing.add(this); return op.apply(this, arguments); }; Object.defineProperty(MP, '__wosBridge', { value: true }); }
+  } catch (e) { /* 略過 */ }
+  window.addEventListener('wos:park', function () {
+    playing.forEach(function (m) { try { if (!m.paused) m.pause(); } catch (e) {} });
+    playing.clear();
+    try { Array.prototype.forEach.call(document.querySelectorAll('audio,video'), function (m) { if (!m.paused) m.pause(); }); } catch (e) {}
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+    try { document.dispatchEvent(new CustomEvent('wos:hidden')); } catch (e) {}
+  });
+  window.addEventListener('wos:unpark', function () { try { document.dispatchEvent(new CustomEvent('wos:shown')); } catch (e) {} });
 
   // ---------- 等比縮放 ----------
   var root = null;
@@ -184,9 +219,93 @@
     var url = pageURL(href);
     if (!url) return;
     e.preventDefault();
+    var np = (href.split('/').pop() || '').replace(/\.dc\.html$|\.html$/, '');
+    if (canNest(np)) { openNested(np); return; }
     var tile = a.querySelector('.tile') || a;
     host.nav(url, { from: topRect(tile), mode: isTabbar(a) ? 'tab' : '' });
   }, false);
+
+  // ---------- 疊一層：在這個畫面裡面打開另一個畫面（聊天裡的朋友圈），不用跳出 App；返回就收起來 ----------
+  var NESTABLE = { Main: ['Moments'] }, nest = null;
+  function canNest(pg) { return !!(host && !NEST && NESTABLE[PAGE] && NESTABLE[PAGE].indexOf(pg) >= 0); }
+  function nestCSS() {
+    if (document.getElementById('wos-nest-css')) return;
+    var st = document.createElement('style');
+    st.id = 'wos-nest-css';
+    st.textContent = '.wos-nest{position:fixed;inset:0;z-index:2147483000;transform:translate3d(102%,0,0);will-change:transform;background:#0A0F1E;box-shadow:-22px 0 44px rgba(0,0,0,.38);contain:strict}' +
+      '.wos-nest.on{transform:none;transition:transform .46s cubic-bezier(.2,.9,.2,1)}.wos-nest.off{transform:translate3d(102%,0,0);transition:transform .34s cubic-bezier(.4,0,.7,.2)}.wos-nest.drag{transition:none}' +
+      '.wos-nest iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:transparent;opacity:0;transition:opacity .28s}.wos-nest.ready iframe{opacity:1}' +
+      '.wos-nest i.wos-nest-wait{position:absolute;left:50%;top:46%;width:26px;height:26px;margin:-13px;border-radius:50%;border:2.5px solid rgba(255,255,255,.16);border-top-color:rgba(255,255,255,.7);animation:wosNestSpin .8s linear infinite}.wos-nest.ready i.wos-nest-wait{display:none}' +
+      '@keyframes wosNestSpin{to{transform:rotate(360deg)}}' +
+      '.wos-nest-edge{position:absolute;left:0;top:0;bottom:0;width:20px;z-index:2;touch-action:none}' +
+      '.wos-nest-shade{position:fixed;inset:0;z-index:2147482999;background:#000;opacity:0;pointer-events:none;transition:opacity .46s cubic-bezier(.2,.9,.2,1)}.wos-nest-shade.on{opacity:.3}' +
+      '@media (prefers-reduced-motion:reduce){.wos-nest.on,.wos-nest.off{transition-duration:.01s}}';
+    document.head.appendChild(st);
+  }
+  function nestFrame(pg) {
+    if (nest && nest.page === pg) return nest;
+    if (nest) dropNest();
+    nestCSS();
+    var layer = document.createElement('div'), fr = document.createElement('iframe'), edge = document.createElement('div'), shade = document.createElement('div'), wait = document.createElement('i');
+    layer.className = 'wos-nest'; layer.setAttribute('aria-hidden', 'true'); layer.style.visibility = 'hidden';
+    shade.className = 'wos-nest-shade'; edge.className = 'wos-nest-edge'; wait.className = 'wos-nest-wait';
+    fr.title = pg; fr.setAttribute('allow', 'autoplay; clipboard-read; clipboard-write; fullscreen');
+    layer.appendChild(fr); layer.appendChild(wait); layer.appendChild(edge);
+    document.body.appendChild(shade); document.body.appendChild(layer);
+    nest = { page: pg, layer: layer, fr: fr, shade: shade, open: false, ready: false, idleT: 0 };
+    var me = nest;
+    me.markReady = function () { if (nest === me && !me.ready) { me.ready = true; layer.classList.add('ready'); } };
+    fr.addEventListener('load', function () { setTimeout(me.markReady, 1500); });   // 畫面沒回報也一定顯示
+    fr.src = pg + '.dc.html';
+    // 從左邊緣往右滑：收起來
+    var sx = 0, sw = 1, st0 = 0, pid = null, dx = 0;
+    edge.addEventListener('pointerdown', function (e) { if (!me.open) return; pid = e.pointerId; sx = e.clientX; dx = 0; st0 = performance.now(); sw = layer.getBoundingClientRect().width || 1; layer.classList.add('drag'); try { edge.setPointerCapture(pid); } catch (er) {} });
+    edge.addEventListener('pointermove', function (e) { if (pid !== e.pointerId) return; dx = Math.max(0, e.clientX - sx); layer.style.transform = 'translate3d(' + dx + 'px,0,0)'; shade.style.opacity = String(0.3 * (1 - dx / sw)); });
+    var end = function (e) {
+      if (pid !== e.pointerId) return; pid = null;
+      layer.classList.remove('drag'); layer.style.transform = ''; shade.style.opacity = '';
+      var v = dx / Math.max(1, performance.now() - st0);
+      if (dx > sw * 0.33 || v > 0.6) closeNested(); else { layer.classList.add('on'); }
+    };
+    edge.addEventListener('pointerup', end); edge.addEventListener('pointercancel', end);
+    return nest;
+  }
+  function dropNest() { if (!nest) return; try { nest.fr.src = 'about:blank'; } catch (e) {} nest.layer.remove(); nest.shade.remove(); nest = null; }
+  function openNested(pg) {
+    if (!canNest(pg)) { go(pg); return; }
+    var n = nestFrame(pg);
+    if (n.open) return;
+    clearTimeout(n.idleT);
+    n.open = true;
+    n.layer.style.visibility = ''; n.layer.removeAttribute('aria-hidden');
+    n.layer.classList.remove('off');
+    void n.layer.offsetWidth;   // 先停在右邊，再滑進來
+    n.layer.classList.add('on'); n.shade.classList.add('on');
+    try { var O = window.top.WarmthOST; if (O && O.sub) O.sub(pg); } catch (e) {}
+    setTimeout(function () { try { if (n.fr.contentWindow) n.fr.contentWindow.focus(); } catch (e) {} }, 480);
+  }
+  function closeNested() {
+    var n = nest;
+    if (!n || !n.open) return false;
+    n.open = false;
+    n.layer.classList.remove('on'); n.layer.classList.add('off'); n.shade.classList.remove('on');
+    try { var O = window.top.WarmthOST; if (O && O.sub) O.sub(null); } catch (e) {}
+    setTimeout(function () { if (nest === n && !n.open) { n.layer.style.visibility = 'hidden'; n.layer.setAttribute('aria-hidden', 'true'); } }, 380);
+    n.idleT = setTimeout(function () { if (nest === n && !n.open) dropNest(); }, 180000);   // 三分鐘沒再打開就收掉，省記憶體
+    try { window.focus(); } catch (e) {}
+    return true;
+  }
+  // 聊天打開一陣子之後，先在背景把朋友圈載好，點下去就直接滑進來
+  function prewarm() {
+    if (!host || NEST || !NESTABLE[PAGE] || nest) return;
+    var lowMem = false; try { lowMem = navigator.deviceMemory && navigator.deviceMemory < 3; } catch (e) { lowMem = false; }
+    if (lowMem) return;
+    nestFrame(NESTABLE[PAGE][0]);
+  }
+  if (host && !NEST && NESTABLE[PAGE]) {
+    var pw = function () { if (window.requestIdleCallback) requestIdleCallback(prewarm, { timeout: 4000 }); else prewarm(); };
+    window.addEventListener('load', function () { setTimeout(pw, 3500); });
+  }
 
   /** 左上角有沒有看得見的返回鍵（沒有的話外殼會補「‹ 上一頁」） */
   function hasBack() {
@@ -313,6 +432,28 @@
     classic: function () { if (host && host.classic) host.classic(); else toast('請從 /preview/ 打開完整 App'); },
     /** 打開另一個畫面：WOS.go('Settings')、WOS.go('IconStudio.html')；from＝點到的元素（從那裡放大） */
     go: go,
+    /** 在這個畫面裡疊開另一個畫面（聊天裡的朋友圈）；不能疊的就照常打開 */
+    openNested: function (pg) { openNested(pg); },
+    closeNested: function () { return closeNested(); },
+    /** 給疊在裡面的畫面用：拿到「收起這一層」的控制 */
+    nestHost: function (child) { return nest && nest.fr.contentWindow === child ? { parentPage: PAGE, close: closeNested, ready: nest.markReady } : null; },
+    /** 外殼按返回時先問這裡：有疊開的畫面就先收起來 */
+    handleBack: function () { return closeNested(); },
+    /** 外殼的邊緣右滑：有疊開的畫面時拉的是那一層（p＝拉了畫面寬度的幾成，v＝每毫秒幾成） */
+    nestDrag: function () {
+      var n = nest;
+      if (!n || !n.open) return null;
+      var wd = n.layer.getBoundingClientRect().width || 1;
+      n.layer.classList.add('drag');
+      return {
+        move: function (p) { p = Math.max(0, Math.min(1, p)); n.layer.style.transform = 'translate3d(' + (p * wd).toFixed(1) + 'px,0,0)'; n.shade.style.opacity = String(0.3 * (1 - p)); },
+        end: function (p, v) {
+          n.layer.classList.remove('drag'); n.layer.style.transform = ''; n.shade.style.opacity = '';
+          if (p > 0.33 || v > 0.0009) closeNested(); else n.layer.classList.add('on');
+        }
+      };
+    },
+    nested: !!NEST,
     /** 回上一個畫面 */
     back: function () { if (host && host.back && host.depth > 0) host.back(); else if (history.length > 1) history.back(); else location.href = 'Home.dc.html'; },
     /** 回主畫面 */

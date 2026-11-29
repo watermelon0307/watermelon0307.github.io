@@ -452,6 +452,8 @@
       if (p && p.catch) p.catch(function () { song = { id: null }; refresh(); flash('這首歌沒辦法試聽'); });
       refresh();
     }
+    // App 被收起來（外殼先留著，再打開接著用）：停掉語音、試聽和錄音
+    document.addEventListener('wos:hidden', function () { stopVoice(); stopSong(); if (ses) micEnd('cancel'); });
     // 離開聊天室、換人：停止播放
     var lastWho = null, lastView = null;
     setInterval(function () {
@@ -506,10 +508,12 @@
       if (ses) { ses.lang = nx; commit(); restart(); }
       flash('辨識語言：' + langName(nx));
     }
+    // 雲端語音辨識（外殼的 yw-stt.js）：iPhone 上瀏覽器辨識常常收不到時，有 ElevenLabs／OpenAI 金鑰就改用它
+    function cloudSTT() { try { var Y = (window.top && window.top.YWSTT) || (window.parent && window.parent.YWSTT); return Y && Y.use() ? Y : null; } catch (e) { return null; } }
     function paintMic() {
       if (!ses || !ses.el) return;
       var t = ses.el.querySelector('.xp-mic-tx'), all = tidy(ses.segs.concat([ses.cur]), ses.lang);
-      t.innerHTML = all || ses.live ? esc(all) + (ses.live ? '<i>' + esc((all ? ' ' : '') + ses.live) + '</i>' : '') : '<span class="ph">' + (ses.err ? esc(ses.err) : '正在聽…') + '</span>';
+      t.innerHTML = all || ses.live ? esc(all) + (ses.live ? '<i>' + esc((all ? ' ' : '') + ses.live) + '</i>' : '') : '<span class="ph">' + (ses.err ? esc(ses.err) : ses.cloud ? (ses.talk ? '錄音中…說完放開就會轉成文字' : '正在聽…（雲端辨識）') : '正在聽…') + '</span>';
       t.scrollTop = t.scrollHeight;
       ses.el.classList.toggle('xp-zc', ses.zone === 'cancel');
       ses.el.classList.toggle('xp-zt', ses.zone === 'text');
@@ -551,12 +555,21 @@
     }
     function micStart(e) {
       if (ses) return;
-      if (!SR) { flash('這個瀏覽器不支援語音辨識，可以用鍵盤上的麥克風輸入'); return; }
+      var Y = cloudSTT();
+      if (!SR && !Y) { flash('這個瀏覽器不支援語音辨識：到「AI 與語音」填 ElevenLabs 或 OpenAI 金鑰就能用雲端辨識'); return; }
       var who = inst.state.who;
       if (!convOf(who)) { flash('這段聊天還沒有接上'); return; }
       stopVoice(); stopSong();
       ses = { who: who, t0: Date.now(), x0: e.clientX, y0: e.clientY, pid: e.pointerId, mode: 'hold', zone: '', segs: [], cur: '', live: '', err: '', lang: asrLang() };
       ses.el = micUI();
+      if (Y) {
+        var me = ses;
+        me.cloud = Y.record();
+        me.cloud.ready.catch(function (er) { if (ses !== me) return; me.err = er && er.name === 'NotAllowedError' ? '麥克風沒有開放：請在瀏覽器的網站設定允許麥克風' : '沒辦法打開麥克風'; me.fatal = true; paintMic(); });
+        me.lvT = setInterval(function () { if (ses !== me) { clearInterval(me.lvT); return; } var on = me.cloud.level() > 0.02; if (on !== !!me.talk) { me.talk = on; paintMic(); } }, 120);
+        paintMic();
+        return;
+      }
       paintMic();
       listen();
     }
@@ -564,6 +577,25 @@
       if (!ses) return;
       var s = ses; ses = null;
       s.stop = true;
+      if (s.cloud) {
+        clearInterval(s.lvT);
+        var dur0 = Math.max(1, Math.min(60, Math.round((Date.now() - s.t0) / 1000)));
+        closeOv(s.el);
+        if (how === 'cancel' || s.fatal) { s.cloud.cancel(); if (s.fatal && s.err) flash(s.err); return; }
+        flash('辨識中…');
+        s.cloud.stop().then(function (raw) {
+          var text = finish(tidy([raw], s.lang), s.lang);
+          if (!text) { flash('沒有聽到聲音，再說一次'); return; }
+          if (how === 'text') {
+            var d1 = String(inst.state.draft || '');
+            inst.setState({ draft: (d1 ? d1 + ' ' : '') + text });
+            setTimeout(function () { var inp = document.getElementById('draft'); if (inp) { inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (er) { /* 略過 */ } } }, 60);
+            return;
+          }
+          sendVoice(s.who, text, dur0);
+        }, function (er) { flash('語音沒有辨識成功：' + (er && er.message ? er.message : '連線失敗')); });
+        return;
+      }
       if (s.cur) s.segs.push(s.cur);
       clearTimeout(s.talkT);
       try { if (s.rec) { s.rec.onend = null; s.rec.stop(); } } catch (e) { /* 略過 */ }

@@ -24,8 +24,10 @@ html.wos-on, html.wos-on body { overflow: hidden !important; overscroll-behavior
 }
 .wos-tab .wos-win { box-shadow: 0 34px 90px -24px rgba(0, 0, 0, .8), 0 0 0 1px rgba(200, 215, 255, .07); }
 .wos-win.hid { visibility: hidden; }
+.wos-win.warm { display: none; }   /* 最近關掉、先留著的 App：不畫、不排版，再打開直接接著用 */
 .wos-win.pre { opacity: 0; pointer-events: none; }
 .wos-win.lift { box-shadow: -14px 0 38px rgba(0, 0, 0, .45), 0 0 0 1px rgba(200, 215, 255, .06); }
+.wos-body { position: absolute; inset: 0; transform-origin: 50% 50%; }
 .wos-frame {
   position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block;
   background: transparent; opacity: 0; transition: opacity .24s ease;

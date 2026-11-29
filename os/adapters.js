@@ -1127,7 +1127,7 @@
   W.adapt('Main', function () {
     if (!LIVE || document.getElementById('xp-css')) return;
     var l = document.createElement('link'); l.id = 'xp-css'; l.rel = 'stylesheet'; l.href = 'chat-plus.css'; document.head.appendChild(l);
-    loadScript('wx-themes.js').then(function () { return loadScript('chat-plus.js'); });
+    loadScript('wx-themes.js').then(function () { return loadScript('chat-plus.js'); }).then(function () { return loadScript('stk-plus.js'); });
   });
 
   // 朋友圈：聊天主題也有朋友圈的版本，跟著消息列表的主題一起換

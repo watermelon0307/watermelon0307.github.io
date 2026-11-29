@@ -28,10 +28,14 @@
   async function ensureMic(){
     if(stream||starting||micError||!$(".call"))return;
     if(!navigator.mediaDevices?.getUserMedia){micError="這個瀏覽器無法讀取麥克風音量；ASR 與打字仍可使用。";renderStatus(true);return;}
+    // 雲端辨識（yw-stt.js）開著：用它已經打開的麥克風；iPhone 用瀏覽器辨識時不另外開麥克風（兩個會互搶，辨識就收不到聲音）
+    const Y=window.YWSTT,cloud=!!(Y&&Y.use&&Y.use());
+    if(!cloud&&Y&&Y.ios){micError="iPhone 上先不開音量監測，免得跟語音辨識搶麥克風";renderStatus(true);return;}
     starting=true;const token=++attempt;let pendingStream=null;
     try{
-      const nextStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});pendingStream=nextStream;
-      if(token!==attempt||!$(".call")||!["listening","speaking"].includes(asr?.state)){nextStream.getTracks().forEach(t=>t.stop());return;}
+      let shared=null;if(cloud){for(let i=0;i<40&&!(shared=Y.stream);i++)await new Promise(r=>setTimeout(r,100));if(!shared)throw new Error("stt-mic");}
+      const nextStream=shared||await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});pendingStream=shared?null:nextStream;
+      if(token!==attempt||!$(".call")||!["listening","speaking"].includes(asr?.state)){if(!nextStream.__ywstt)nextStream.getTracks().forEach(t=>t.stop());return;}
       const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw new Error("audio-context");
       ctx=new AC();micAnalyser=ctx.createAnalyser();micAnalyser.fftSize=1024;micAnalyser.smoothingTimeConstant=0;
       pcm=new Float32Array(micAnalyser.fftSize);sourceNode=ctx.createMediaStreamSource(nextStream);sourceNode.connect(micAnalyser); // 不接 destination，避免麥克風回放
@@ -42,14 +46,14 @@
     }catch(error){
       if(token!==attempt)return;
       micError=error?.name==="NotAllowedError"?"麥克風權限被擋下了；請允許權限後重新開麥。":error?.name==="NotFoundError"?"找不到麥克風裝置；請檢查耳機或輸入裝置。":"麥克風音量監測啟動失敗；可改用打字。";
-      micState="error";pendingStream?.getTracks().forEach(t=>t.stop());stream?.getTracks().forEach(t=>t.stop());pendingStream=null;stream=null;
+      micState="error";pendingStream?.getTracks().forEach(t=>t.stop());if(!stream?.__ywstt)stream?.getTracks().forEach(t=>t.stop());pendingStream=null;stream=null;
       try{await ctx?.close?.();}catch{}ctx=null;renderStatus(true);
     }finally{if(token===attempt)starting=false;}
   }
 
   function stopMic(){
     ++attempt;starting=false;const oldStream=stream;stream=null;
-    oldStream?.getTracks().forEach(track=>{try{track.stop();}catch{}});
+    if(!oldStream?.__ywstt)oldStream?.getTracks().forEach(track=>{try{track.stop();}catch{}});   // 雲端辨識的麥克風由它自己關
     try{sourceNode?.disconnect();}catch{}try{micAnalyser?.disconnect();}catch{}
     sourceNode=null;micAnalyser=null;pcm=null;const oldCtx=ctx;ctx=null;try{const closing=oldCtx?.close?.();closing?.catch?.(()=>{});}catch{}
     micState="idle";vadSpeaking=false;above=below=0;rawRms=level=0;bars.fill(0);maxRms=0;lastInputAt=0;

@@ -226,7 +226,8 @@
   }
 
   // ---------- 現在該放什麼 ----------
-  function topPage() { try { return OS.current || 'Home'; } catch { return 'Home'; } }
+  let subPage = null, subFor = null;   // 畫面裡疊開的那一層（聊天裡的朋友圈）：用那一層的配樂
+  function topPage() { let p = 'Home'; try { p = OS.current || 'Home'; } catch { p = 'Home'; } return subPage && subFor === p ? subPage : p; }
   function dreamAudible() {   // 開場在前面，或平板上當背景的開場場景（它會播自己的音樂）
     if (html.classList.contains('wos-dreaming')) return true;
     const dz = document.querySelector('.wos-opening');
@@ -524,6 +525,8 @@
     owns: (page) => !!(C.on && !QUIET.has(page) && trackFor(page) !== 'none'),
     duck,
     sync,
+    /** 畫面裡疊開了另一個畫面（null＝收起來了） */
+    sub(page) { subPage = page && typeof page === 'string' ? page : null; try { subFor = subPage ? OS.current || 'Home' : null; } catch { subFor = null; } lastSig = ''; sync(); },
     unlock: poke,
     on(fn) { if (typeof fn !== 'function') return () => {}; listeners.add(fn); return () => listeners.delete(fn); },
   });

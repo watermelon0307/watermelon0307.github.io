@@ -388,7 +388,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
         </div>
         <div class="stkt ns" role="tablist" aria-label="表情分類"><sc-for list="{{stkp.tabs}}" as="sq" hint-placeholder-count="6"><button role="tab" aria-selected="{{sq.on}}" sc-camel-on-click="{{sq.go}}">{{sq.n}}</button></sc-for></div>
         <div class="stkg ns">
-          <sc-for list="{{stkp.items}}" as="sk" hint-placeholder-count="10"><button class="stkc" sc-camel-on-click="{{sk.go}}" sc-camel-on-pointer-down="{{sk.down}}" sc-camel-on-pointer-up="{{sk.up}}" sc-camel-on-pointer-leave="{{sk.up}}" sc-camel-on-pointer-cancel="{{sk.up}}" aria-label="{{sk.aria}}"><i style="background-position: {{sk.bp}}"></i></button></sc-for>
+          <sc-for list="{{stkp.items}}" as="sk" hint-placeholder-count="10"><button class="stkc" sc-camel-on-click="{{sk.go}}" sc-camel-on-pointer-down="{{sk.down}}" sc-camel-on-pointer-up="{{sk.up}}" sc-camel-on-pointer-leave="{{sk.up}}" sc-camel-on-pointer-cancel="{{sk.up}}" aria-label="{{sk.aria}}"><i style="background-position: {{sk.bp}}; background-image: {{sk.bi}}; background-size: {{sk.bs}}"></i></button></sc-for>
           <sc-if value="{{stkp.empty}}" hint-placeholder-val="{{false}}"><div class="stke">{{stkp.emptyT}}</div></sc-if>
         </div>
       </div></sc-if>
