@@ -226,7 +226,8 @@
   }, false);
 
   // ---------- 疊一層：在這個畫面裡面打開另一個畫面（聊天裡的朋友圈），不用跳出 App；返回就收起來 ----------
-  var NESTABLE = { Main: ['Moments'] }, nest = null;
+  var NESTABLE = { Main: ['Moments'], Studio: ['IconStudio', 'Keyboard'] }, PREWARM = { Main: 1 }, nest = null;
+  var PLAIN_PG = { IconStudio: 1, Anima: 1, AI: 1, Abyss: 1, Frames: 1, Pet: 1, NeonEntry: 1, Gashapon: 1, Eats: 1, OST: 1, Create: 1 };   // 不是 .dc.html 的畫面
   function canNest(pg) { return !!(host && !NEST && NESTABLE[PAGE] && NESTABLE[PAGE].indexOf(pg) >= 0); }
   function nestCSS() {
     if (document.getElementById('wos-nest-css')) return;
@@ -254,9 +255,9 @@
     document.body.appendChild(shade); document.body.appendChild(layer);
     nest = { page: pg, layer: layer, fr: fr, shade: shade, open: false, ready: false, idleT: 0 };
     var me = nest;
-    me.markReady = function () { if (nest === me && !me.ready) { me.ready = true; layer.classList.add('ready'); } };
+    me.markReady = function () { if (nest === me && !me.ready) { me.ready = true; layer.classList.add('ready'); nestCrumb(); setTimeout(nestCrumb, 900); } };
     fr.addEventListener('load', function () { setTimeout(me.markReady, 1500); });   // 畫面沒回報也一定顯示
-    fr.src = pg + '.dc.html';
+    fr.src = pg + (PLAIN_PG[pg] ? '.html' : '.dc.html');
     // 從左邊緣往右滑：收起來
     var sx = 0, sw = 1, st0 = 0, pid = null, dx = 0;
     edge.addEventListener('pointerdown', function (e) { if (!me.open) return; pid = e.pointerId; sx = e.clientX; dx = 0; st0 = performance.now(); sw = layer.getBoundingClientRect().width || 1; layer.classList.add('drag'); try { edge.setPointerCapture(pid); } catch (er) {} });
@@ -270,7 +271,16 @@
     edge.addEventListener('pointerup', end); edge.addEventListener('pointercancel', end);
     return nest;
   }
-  function dropNest() { if (!nest) return; try { nest.fr.src = 'about:blank'; } catch (e) {} nest.layer.remove(); nest.shade.remove(); nest = null; }
+  function dropNest() { if (!nest) return; try { nest.fr.src = 'about:blank'; } catch (e) {} nest.layer.remove(); nest.shade.remove(); nest = null; nestCrumb(); }
+  // 疊開的那一層自己沒有返回鍵（例：鍵盤工作室）：請外殼在左上角補「‹ 介面工作室」，按了收起這一層
+  function nestCrumb() {
+    if (!host || NEST || !host.subCrumb) return;
+    var on = false, n = nest;
+    if (n && n.open && n.ready) {
+      try { var CW = n.fr.contentWindow.WOS; on = !(CW && CW.hasBack ? CW.hasBack() : true); } catch (e) { on = false; }
+    }
+    try { host.subCrumb(window, on); } catch (e) {}
+  }
   function openNested(pg) {
     if (!canNest(pg)) { go(pg); return; }
     var n = nestFrame(pg);
@@ -281,6 +291,7 @@
     n.layer.classList.remove('off');
     void n.layer.offsetWidth;   // 先停在右邊，再滑進來
     n.layer.classList.add('on'); n.shade.classList.add('on');
+    if (n.ready) nestCrumb();
     try { var O = window.top.WarmthOST; if (O && O.sub) O.sub(pg); } catch (e) {}
     setTimeout(function () { try { if (n.fr.contentWindow) n.fr.contentWindow.focus(); } catch (e) {} }, 480);
   }
@@ -289,6 +300,7 @@
     if (!n || !n.open) return false;
     n.open = false;
     n.layer.classList.remove('on'); n.layer.classList.add('off'); n.shade.classList.remove('on');
+    nestCrumb();
     try { var O = window.top.WarmthOST; if (O && O.sub) O.sub(null); } catch (e) {}
     setTimeout(function () { if (nest === n && !n.open) { n.layer.style.visibility = 'hidden'; n.layer.setAttribute('aria-hidden', 'true'); } }, 380);
     n.idleT = setTimeout(function () { if (nest === n && !n.open) dropNest(); }, 180000);   // 三分鐘沒再打開就收掉，省記憶體
@@ -297,12 +309,12 @@
   }
   // 聊天打開一陣子之後，先在背景把朋友圈載好，點下去就直接滑進來
   function prewarm() {
-    if (!host || NEST || !NESTABLE[PAGE] || nest) return;
+    if (!host || NEST || !NESTABLE[PAGE] || !PREWARM[PAGE] || nest) return;
     var lowMem = false; try { lowMem = navigator.deviceMemory && navigator.deviceMemory < 3; } catch (e) { lowMem = false; }
     if (lowMem) return;
     nestFrame(NESTABLE[PAGE][0]);
   }
-  if (host && !NEST && NESTABLE[PAGE]) {
+  if (host && !NEST && NESTABLE[PAGE] && PREWARM[PAGE]) {
     var pw = function () { if (window.requestIdleCallback) requestIdleCallback(prewarm, { timeout: 4000 }); else prewarm(); };
     window.addEventListener('load', function () { setTimeout(pw, 3500); });
   }

@@ -331,7 +331,7 @@
       if (starred.length) stacks.push(['星標', starred.slice(0, 4), 'data-wx="lq-tab" data-f="star"']);
       if (groups.length) stacks.push(['群組', groups.slice(0, 4), 'data-wx="lq-tab" data-f="group"']);
       h += '<div class="lq-stacks ns lq-d">' + stacks.map(function (g) { return '<button type="button" class="lq-stack lq-glass" ' + g[2] + ' aria-label="' + g[0] + '：' + g[1].length + ' 位"><span class="stk">' + g[1].map(function (v) { return x.avatar(v.name, v.avatar, 'xs'); }).join('') + '</span></button>'; }).join('') +
-        '<button type="button" class="lq-stack lq-add lq-glass" data-wx="tab" data-t="contacts" aria-label="通訊錄">' + svg(IC.plus) + '</button></div>';
+        '<button type="button" class="lq-stack lq-add lq-glass" data-wx="go" data-p="Create.html" aria-label="新增角色">' + svg(IC.plus) + '</button></div>';
       var shown = ltab === 'group' ? groups : ltab === 'star' ? starred : ltab === 'friend' ? friends : ltab === 'unread' ? unread : list;
       var empty = { group: '還沒有群組', star: '按住一段聊天就能加星標', friend: '還沒有好友', unread: '都看過了', chat: '還沒有對話。角色傳訊息來就會出現在這裡。' }[ltab];
       h += '<div class="lq-list">' + (shown.length ? shown.map(rowL).join('') : '<div class="lq-empty lq-glass lq-d">' + empty + '</div>') + '</div>';

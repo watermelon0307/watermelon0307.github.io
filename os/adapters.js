@@ -146,7 +146,8 @@
         var ch = k && realChar[k];
         if (!ch) return origDial.call(inst, k, num, video);
         inst.setState({ contact: null });
-        W.api('/api/calls', { body: { characterId: ch.id } }).then(function (call) {
+        W.api('/api/calls', { body: { characterId: ch.id } }).then(function (r) {
+          var call = r && r.call ? r.call : r;   // 後端回 { call, line }
           if (call && call.id) W.openApp('#/call/' + encodeURIComponent(call.id));
           else W.toast('對方沒有接通');
         }).catch(function (e) { W.toast(e && e.message ? e.message : '撥不出去'); });
@@ -1009,14 +1010,20 @@
       if (conv) W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/read', { body: {} }).catch(function () {});
     };
 
-    // 撥電話：交給 App 本體的真通話（AI 語音），不播原型的假來電
-    inst.callOut = function () {
+    // 撥電話：交給 App 本體的真通話（AI 語音），不播原型的假來電；按「視訊」的話接通後自動打開你的鏡頭
+    inst.callOut = function (video) {
       var who = inst.state.who, ch = charOf[who];
       if (!ch) { W.toast('這位角色還不能通話'); return; }
-      W.api('/api/calls', { body: { characterId: ch.id } }).then(function (call) {
-        if (call && call.id) W.openApp('#/call/' + encodeURIComponent(call.id));
-        else W.toast('對方沒有接通');
-      }).catch(function (e) { W.toast(e && e.message ? e.message : '撥不出去'); });
+      W.api('/api/calls', { body: { characterId: ch.id } }).then(function (r) {
+        var call = r && r.call ? r.call : r;   // 後端回 { call, line }
+        if (call && call.id) {
+          try { if (video === true) sessionStorage.setItem('yw.call.video', String(call.id)); else sessionStorage.removeItem('yw.call.video'); } catch (e) { /* 略過 */ }
+          W.openApp('#/call/' + encodeURIComponent(call.id));
+        } else W.toast('對方沒有接通');
+      }).catch(function (e) {
+        var m = e && e.message ? e.message : '撥不出去';
+        W.toast(/就能/.test(m) ? m + '（不想等的話：點 TA 的頭像，關掉「養成模式」）' : m);
+      });
     };
 
     function patchMsg(key, test, fields) {
@@ -1128,7 +1135,7 @@
   W.adapt('Main', function () {
     if (!LIVE || document.getElementById('xp-css')) return;
     var l = document.createElement('link'); l.id = 'xp-css'; l.rel = 'stylesheet'; l.href = 'chat-plus.css'; document.head.appendChild(l);
-    loadScript('wx-themes.js').then(function () { return loadScript('chat-plus.js'); }).then(function () { return loadScript('stk-plus.js'); });
+    loadScript('wx-themes.js').then(function () { return loadScript('ocr.js'); }).then(function () { return loadScript('chat-plus.js'); }).then(function () { return loadScript('stk-plus.js'); }).then(function () { return loadScript('char-plus.js'); });
   });
 
   // 朋友圈：聊天主題也有朋友圈的版本，跟著消息列表的主題一起換

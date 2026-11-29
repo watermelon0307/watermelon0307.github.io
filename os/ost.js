@@ -3,6 +3,9 @@
    - 設定 → App 配樂（OST.html）：總開關、音量、一直循環或播一次、回到 App 時接著播或從頭、每個 App 用哪一首（可以試聽）、恢復預設
    - 會自己讓開：開場動畫、來電與系統畫面、音樂 App 在放歌、TA 的語音訊息（壓低）、按住說話與麥克風（停下）、分頁切到背景
    - iPhone：瀏覽器規定第一次碰畫面才開始播；音量走 Web Audio，淡入淡出和音量滑桿在 iPhone 上也有效
+     iPhone 的 Web Audio 預設會被「靜音模式」消音：把頁面的音訊類型設成 playback（跟音樂 App 一樣，靜音模式也會出聲）；
+     太舊、沒有 audioSession 的 iPhone 就不走 Web Audio（換歌改成直接切換）
+     兩台播放器都要在「真的點擊」裡被啟動過，之後換 App 才能自己播：哪一台還沒成功，每次點畫面就再試一次
    - 有自己背景音樂的畫面（新霓市入境）收到 wos-ost 事件後，配樂接手時會把自己的音樂關掉
    設定存在 localStorage「warmth.ost」，每首播到哪裡存在 sessionStorage「warmth.ost.pos」。 */
 (function () {
@@ -14,8 +17,12 @@
   const KEY = 'warmth.ost', POS_KEY = 'warmth.ost.pos';
   const me = document.currentScript;
   const BASE = new URL('ost/', (me && me.src) || location.href).href;
-  const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=';
+  const SILENT = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';   // 0.1 秒的無聲音檔（真的有聲音資料，播得起來）
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const IOS = /iP(hone|ad|od)/.test(navigator.platform || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || /iPhone|iPad|iPod/.test(navigator.userAgent || '');
+  const AS = (() => { try { return navigator.audioSession || null; } catch { return null; } })();
+  const USE_WA = !IOS || !!AS;   // 舊 iPhone 沒有 audioSession：Web Audio 會被靜音模式消音，就直接用播放器
+  const HARD = IOS && !USE_WA;   // 不能調音量：換歌直接切
 
   // ---------- 曲庫：id、名稱、副標、長度（秒）、封面兩個顏色 ----------
   const TRACKS = [
@@ -84,6 +91,7 @@
     ['Forum', 'ANGEL TALK', 'chat', I.forum, '#C9B8FF', '#FF9AD5', 'cool-blue'],
     ['Letters', '信箱', 'chat', I.mail, '#E4EEFF', '#8FBEFF', 'dusty-memory'],
     ['Me', '我的', 'chat', I.me, '#A8F0DC', '#6FB4FF', 'pastel-whimsy'],
+    ['Create', '角色創建', 'chat', I.me, '#C9B8FF', '#FF9FCF', 'iridescent-glass'],
     ['Diary', '手帳', 'life', I.diary, '#FFC2D4', '#B59CFF', 'dusty-memory'],
     ['Mood', '心情日曆', 'life', I.mood, '#FFEC9E', '#FFB46B', 'pastel-whimsy'],
     ['Cycle', '月汐', 'life', I.cycle, '#FFC2D4', '#B59CFF', 'weightless-blue'],
@@ -140,7 +148,7 @@
     el.preload = 'none';
     el.loop = C.mode === 'loop';
     try { el.setAttribute('playsinline', ''); el.playsInline = true; } catch { /* 略過 */ }
-    const d = { el, g: null, id: null, lv: 0, to: 0, dur: FADE_IN, seek: null, primed: false, idleT: 0 };
+    const d = { el, g: null, id: null, lv: 0, to: 0, dur: FADE_IN, seek: null, ok: false, priming: false, idleT: 0 };
     el.addEventListener('loadedmetadata', () => {
       if (d.seek == null) return;
       const t = d.seek; d.seek = null;
@@ -153,6 +161,7 @@
     el.addEventListener('pause', () => { if (d === cur && d.to > 0 && !el.ended) { external = true; emit(); } });   // 系統暫停（控制中心、來電）：下一次點畫面接著播
     el.addEventListener('playing', () => { if (d === cur) { external = false; emit(); } });
     el.addEventListener('error', () => { if (d === cur && d.id && el.src !== SILENT) emit(); });
+    el.addEventListener('playing', () => { if (!d.priming && !el.muted) d.ok = true; });   // 真的出聲播起來了：這台已經被啟動過
     return d;
   }
   function route(d) {
@@ -220,9 +229,19 @@
     apply(d);
   }
   function start(d) {
+    if (C.on) audioSess(true);
     let p = null;
     try { p = d.el.play(); } catch (e) { p = Promise.reject(e); }
-    if (p && p.catch) p.catch((e) => { if (e && e.name === 'NotAllowedError') unlocked = false; emit(); });
+    if (p && p.then) p.then(() => { d.ok = true; }, (e) => { if (e && e.name === 'NotAllowedError') { d.ok = false; unlocked = false; } emit(); });
+  }
+  // 頁面的音訊類型（iPhone）：playback＝像音樂 App，靜音模式也出聲；關掉配樂時還原成 auto。麥克風在用時不動（錄音會自己切成 play-and-record）
+  let sessType = '';
+  function audioSess(on) {
+    if (!AS) return;
+    if (ducks.has('mic') || ducks.has('rec')) return;
+    const want = on ? 'playback' : 'auto';
+    if (sessType === want && AS.type === want) return;
+    try { AS.type = want; sessType = want; } catch { /* 不支援 */ }
   }
 
   // ---------- 現在該放什麼 ----------
@@ -268,7 +287,7 @@
       for (const x of decks) {
         if (x !== d && x.id && x.el.paused) park(x);
         const to = x === d && !block && unlocked ? softLevel() : 0;
-        if (to !== x.to) { x.dur = to > x.lv ? (x === cur && x.lv > 0 ? UNDUCK : FADE_IN) : (x === d ? DUCK : FADE_OUT); x.to = to; }
+        if (to !== x.to) { x.dur = HARD ? 0.05 : to > x.lv ? (x === cur && x.lv > 0 ? UNDUCK : FADE_IN) : (x === d ? DUCK : FADE_OUT); x.to = to; }
       }
       cur = d;
       if (d && d.to > 0 && d.el.paused) start(d);
@@ -278,31 +297,43 @@
     if (again) { again = false; sync(); }
   }
 
-  // ---------- 第一次碰畫面：建立 Web Audio、讓兩台播放器都「被使用者啟動過」 ----------
+  // ---------- 碰畫面：建立 Web Audio、讓兩台播放器都「被使用者啟動過」（沒成功的下一次點擊再試） ----------
+  const STRONG = { touchend: 1, click: 1, keydown: 1, mouseup: 1 };   // 每個瀏覽器都算「使用者操作」的事件
+  function prime(d, strong) {
+    if (d.ok || d.priming) return;
+    if (d === cur && d.to > 0) return;   // 要播的那台：同一次點擊裡就直接播
+    const el = d.el, mute = !d.g;   // 沒走 Web Audio 的（舊 iPhone）：先靜音再播，才不會聽到一小段
+    if (!d.id && el.src !== SILENT) { try { el.src = SILENT; } catch { /* 略過 */ } }
+    if (mute) el.muted = true;
+    d.priming = true;
+    let p = null;
+    try { p = el.play(); } catch { p = null; }
+    const done = (good) => {
+      d.priming = false;
+      if (good && (!mute || strong)) d.ok = true;   // 靜音播放不需要點擊也會成功：只有在確定算數的點擊裡才當作啟動過
+      if (!(d === cur && d.to > 0)) { try { el.pause(); } catch { /* 略過 */ } }
+      if (mute) el.muted = false;
+    };
+    if (p && p.then) p.then(() => done(true), () => done(false)); else done(false);
+  }
   function poke(e) {
     if (e && e.isTrusted === false) return;   // 程式自己發的點擊不算（也解不了瀏覽器的自動播放限制）
-    const need = !unlocked || !ctx || ctx.state !== 'running' || (cur && cur.to > 0 && cur.el.paused) || external;
+    const strong = !e || !e.type || !!STRONG[e.type];
+    const need = !unlocked || (USE_WA && (!ctx || ctx.state !== 'running')) || decks.some((d) => !d.ok && !d.priming) || (cur && cur.to > 0 && cur.el.paused) || external;
     if (!need) return;
-    if (!ctx) {
-      try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { ctx = new AC(); decks.forEach(route); } } catch { ctx = null; }
+    if (C.on) audioSess(true);
+    if (!ctx && USE_WA) {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) { ctx = new AC(); decks.forEach(route); ctx.onstatechange = () => { lastSig = ''; emit(); }; }
+      } catch { ctx = null; }
     }
     if (ctx && ctx.state !== 'running') { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch { /* 略過 */ } }
-    if (!unlocked) {
-      unlocked = true;
-      for (const d of decks) {
-        if (d.primed) continue;
-        d.primed = true;
-        if (d.id) continue;   // 有歌的那台等一下 sync 會直接播
-        d.el.src = SILENT;
-        let p = null;
-        try { p = d.el.play(); } catch { p = null; }
-        if (p && p.then) p.then(() => { if (!d.id) try { d.el.pause(); } catch { /* 略過 */ } }, () => {});
-      }
-      decks.forEach((d) => { if (d.id) d.el.preload = 'auto'; });
-    }
+    if (!unlocked) { unlocked = true; decks.forEach((d) => { if (d.id) d.el.preload = 'auto'; }); }
     external = false;
     sync();
     if (cur && cur.to > 0 && cur.el.paused) start(cur);
+    decks.forEach((d) => prime(d, strong));
   }
   const GEST = ['pointerup', 'touchend', 'click', 'keydown'];
   function hook(win) {
@@ -394,7 +425,7 @@
     clearTimeout(releaseT.get(r)); releaseT.delete(r);
     if (on) { if (ducks.get(r) === lv) return; ducks.set(r, lv); sync(); return; }
     if (!ducks.has(r)) return;
-    releaseT.set(r, setTimeout(() => { releaseT.delete(r); ducks.delete(r); sync(); }, 500));
+    releaseT.set(r, setTimeout(() => { releaseT.delete(r); ducks.delete(r); if ((r === 'mic' || r === 'rec') && C.on) audioSess(true); sync(); }, 500));
   }
 
   // ---------- 通知：設定頁、鎖定畫面的「正在播放」、有自己音樂的畫面 ----------
@@ -404,7 +435,7 @@
     try { if (d && d.el.src !== SILENT) { at = d.el.currentTime || 0; if (Number.isFinite(d.el.duration) && d.el.duration > 0) dur = d.el.duration; } } catch { /* 略過 */ }
     return {
       on: C.on, page: lastPage, pageName: APP[lastPage] ? APP[lastPage].name : lastPage === 'OST' ? 'App 配樂' : '',
-      id: t ? t.id : null, track: t, playing: !!(d && t && d.to > 0 && !d.el.paused), level: d ? d.lv : 0,
+      id: t ? t.id : null, track: t, playing: !!(d && t && d.to > 0 && !d.el.paused && (!d.g || (ctx && ctx.state === 'running'))), level: d ? d.lv : 0,
       block: blockReason(), soft: softLevel() < 1, waiting: !unlocked, preview: override, hold, finished, at, dur,
     };
   }
@@ -473,7 +504,7 @@
   hookAll();
   new MutationObserver(() => sync()).observe(html, { attributes: true, attributeFilter: ['class'] });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) decks.forEach(remember);
+    if (document.hidden) decks.forEach((d) => { remember(d); if (d.lv > 0 || !d.el.paused) { d.lv = 0; d.to = 0; apply(d); try { d.el.pause(); } catch { /* 略過 */ } } });
     else if (ctx && ctx.state !== 'running') { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch { /* 略過 */ } }
     sync();
   });
@@ -483,7 +514,7 @@
 
   function setConfig(patch) {
     if (!patch || typeof patch !== 'object') return;
-    if ('on' in patch) C.on = !!patch.on;
+    if ('on' in patch) { C.on = !!patch.on; audioSess(C.on); }
     if ('vol' in patch && Number.isFinite(+patch.vol)) C.vol = clamp(+patch.vol, 0, 1);
     if ('mode' in patch) { C.mode = patch.mode === 'once' ? 'once' : 'loop'; finished = null; decks.forEach((d) => { d.el.loop = C.mode === 'loop'; }); }
     if ('resume' in patch) { C.resume = !!patch.resume; if (!C.resume) for (const k of Object.keys(pos)) delete pos[k]; savePos(); }
@@ -513,7 +544,7 @@
       else if (id === 'none' || TR[id]) C.map[page] = id;
       writeCfg(); lastSig = ''; sync();
     },
-    resetAll() { C = Object.assign({}, DEF, { map: {} }); writeCfg(); decks.forEach((d) => { d.el.loop = true; apply(d); }); finished = null; lastSig = ''; sync(); },
+    resetAll() { C = Object.assign({}, DEF, { map: {} }); writeCfg(); audioSess(true); decks.forEach((d) => { d.el.loop = true; apply(d); }); finished = null; lastSig = ''; sync(); },
     setConfig,
     /** 試聽（只在配樂設定頁有效，離開就停） */
     preview(id) { if (!TR[id]) return; override = override === id ? null : id; finished = null; hold = false; poke(); lastSig = ''; sync(); },

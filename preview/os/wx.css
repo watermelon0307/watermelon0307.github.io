@@ -355,3 +355,6 @@ html body .wos-pane.wx-pane.wx-themed, .wx-floor.wx-themed { background-size: co
 .wxt-link { justify-content: space-between; font-size: 13.5px; font-weight: 600; color: rgba(0, 0, 0, .62); }
 .wxt-link svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 @media (prefers-reduced-motion: reduce) { .wxt-tabs button, .wxt-tile .pv, .wxt-sw i, .wxt-sw i::after { transition: none; } .wx-hitflash { animation: none; } }
+
+/* 通訊錄：新增角色 */
+.wx-newc { margin-top: 12px; }

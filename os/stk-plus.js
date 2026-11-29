@@ -3,6 +3,8 @@
      上傳時縮成 320px（GIF 1.5MB 以內保留動畫）
    - 角色會用：上傳的表情包＋內建表情包都放進角色的表情包庫（共用給所有角色），TA 聊天時看語意挑一張丟給你
    - 整理：改名字、寫「什麼時候用」、讓某張 TA 不用、刪除；沒名字的可以讓 AI 看圖幫忙取名
+   - 讀圖上的字（OCR，ocr.js）：設定了 Google 金鑰的話，上傳完自動讀；讀到的字當名字，角色就知道每張在說什麼
+   - 角色多常主動丟表情包：不丟／很少／剛好／常常（後端 stickers_freq）
    需要 adapters.js 的真資料（inst.__live）。 */
 (function () {
   'use strict';
@@ -113,7 +115,9 @@
       rec.unshift(st.id); lsSet('warmth.stk.mine.rec', rec.slice(0, 60));
       var conv = convOf(who);
       if (!conv) return;
-      W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/action', { body: { type: 'sticker', sticker: st.name + (st.meaning ? '（' + st.meaning + '）' : ''), url: st.url, name: st.name, meaning: st.meaning || '' } }).catch(function () {});
+      var ot = ocrOf(st.id), body = { type: 'sticker', sticker: st.name + (st.meaning ? '（' + st.meaning + '）' : ''), url: st.url, name: st.name, meaning: st.meaning || '' };
+      if (ot && (st.name + (st.meaning || '')).indexOf(ot.slice(0, 12)) < 0) body.ocr = ot;
+      W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/action', { body: body }).catch(function () {});
     }
 
     // ---------- 表情包面板：多一個「我的」分頁（第一格上傳、第二格整理） ----------
@@ -232,14 +236,70 @@
         return load(true);
       }).then(function () {
         var unnamed = added.filter(function (s) { return /^表情\d+$/.test(s.name); });
+        inst.setState({ stkTab: 'mine', stkQ: '' });
+        if (added.length && ocrReady()) {   // 有 Google 金鑰：直接讀圖上的字
+          close(ov.el, function () { ocrMany(added.slice()); });
+          return;
+        }
         ov.finish(
           '加入了 ' + added.length + ' 張' + (fail.length ? '，' + fail.length + ' 張沒成功' : ''),
           (fail.length ? '<p class="sp-fail">' + fail.slice(0, 4).map(esc).join('<br>') + (fail.length > 4 ? '<br>…' : '') + '</p>' : '') +
-          '<p class="xp-note">已經存在這台裝置，角色聊天時也會挑來用。' + (unnamed.length ? '有 ' + unnamed.length + ' 張還沒有名字，可以讓 AI 看圖幫忙取名（會用到一點 AI 額度）。' : '') + '</p>',
-          unnamed.length ? [['命名', '讓 AI 幫忙命名', function () { autoName(unnamed); }], ['ok', '好']] : [['ok', '好']]
+          '<p class="xp-note">已經存在這台裝置，角色聊天時也會挑來用。' + (unnamed.length ? '有 ' + unnamed.length + ' 張還沒有名字：可以讀圖上的字當名字（在「AI 與語音」填 Google 金鑰最準），或讓 AI 看圖幫忙取名（會用到一點 AI 額度）。' : '') + '</p>',
+          unnamed.length ? [['ocr', '讀圖上的字', function () { ocrMany(unnamed); }], ['命名', '讓 AI 幫忙命名', function () { autoName(unnamed); }], ['ok', '好']] : [['ok', '好']]
         );
         inst.setState({ stkTab: 'mine', stkQ: '' });
       }, function () { busy = false; });
+    }
+
+    // ---------- 讀圖上的字（OCR） ----------
+    var OCR_MAP = 'warmth.stk.ocr';
+    function ocrMap() { return lsGet(OCR_MAP, {}) || {}; }
+    function ocrOf(id) { var m = ocrMap(), v = m[id]; return typeof v === 'string' ? v : ''; }
+    function ocrReady() { return !!(window.WarmthOCR && window.WarmthOCR.ready()); }
+    function ocrLib() { return window.WarmthOCR ? Promise.resolve(window.WarmthOCR) : (W.loadScript ? W.loadScript('ocr.js') : Promise.resolve(false)).then(function () { return window.WarmthOCR || null; }); }
+    function clip(t, n) { return Array.from(String(t || '')).slice(0, n).join(''); }
+    // 讀一張：讀到字就拿來當名字（原本是「表情N」的話），用途空著就寫「圖上寫著…」
+    function ocrOne(st, O) {
+      return O.read(st.url, { sticker: true }).then(function (r) {
+        var t = String(r && r.text || '').replace(/\s+/g, ' ').trim();
+        var m = ocrMap(); m[st.id] = t; lsSet(OCR_MAP, m);
+        if (!t) return { st: st, text: '' };
+        var generic = /^表情\d+$/.test(st.name), base = clip(t, 16);
+        var mn = st.meaning || clip('圖上寫著「' + clip(t, 30) + '」', 40);
+        var tryName = function (k) {
+          var nm = generic ? (k > 1 ? clip(base, 14) + k : base) : st.name;
+          if (nm === st.name && mn === (st.meaning || '')) return Promise.resolve({ st: st, text: t });
+          return W.api('/api/stickers/' + encodeURIComponent(st.id) + '/edit', { method: 'PUT', body: { name: nm, meaning: mn } }).then(function () {
+            var ren = nm !== st.name;
+            st.name = nm; st.meaning = mn; return { st: st, text: t, renamed: ren };
+          }, function (e) {
+            if (generic && k < 9 && /已經有一張/.test(e && e.message || '')) return tryName(k + 1);
+            return { st: st, text: t };
+          });
+        };
+        return tryName(1);
+      });
+    }
+    function ocrMany(list, then) {
+      if (!list.length) { if (then) then({ read: 0, none: 0, err: '' }); return; }
+      ocrLib().then(function (O) {
+        if (!O) { flash('文字辨識沒有載入'); return; }
+        var local = !O.ready();
+        var ov = progress(local ? '讀圖上的字（第一次要下載辨識資料）' : '讀圖上的字', '0 / ' + list.length), got = 0, none = 0, ren = 0, err = '';
+        var step = function (i) {
+          if (i >= list.length || err) return Promise.resolve();
+          return ocrOne(list[i], O).then(function (x) { if (x.text) got++; else none++; if (x.renamed) ren++; }, function (e) { err = e && e.message ? e.message : '讀不出來'; })
+            .then(function () { ov.set((i + 1) + ' / ' + list.length, (i + 1) / list.length); return step(i + 1); });
+        };
+        step(0).then(function () { return load(true); }).then(function () {
+          var res = { read: got, none: none, err: err };
+          var noText = list.filter(function (st) { return /^表情\d+$/.test(st.name); });
+          var msg = err ? esc(err) : '讀到 ' + got + ' 張圖上的字' + (ren ? '，其中 ' + ren + ' 張沒名字的直接拿來當名字' : '') + (none ? '；' + none + ' 張沒有字' : '') + '。角色會知道每張在說什麼，照圖上的話挑來用。';
+          var btns = noText.length && !err ? [['命名', '沒字的讓 AI 看圖取名', function () { autoName(noText); }], ['ok', '好']] : [['ok', '好']];
+          ov.finish(err ? '沒辦法讀字' : '讀好了', '<p class="xp-note">' + msg + (err ? '' : '<br>不滿意可以在「整理」裡改。') + '</p>', btns);
+          if (then) then(res);
+        });
+      });
     }
 
     // ---------- AI 看圖取名 ----------
@@ -254,7 +314,9 @@
         }).then(function () { ov.set((i + 1) + ' / ' + list.length, (i + 1) / list.length); return step(i + 1); });
       };
       step(0).then(function () { return load(true); }).then(function () {
-        ov.finish(err ? '沒辦法自動取名' : '取好名字了', '<p class="xp-note">' + (err ? esc(err) + '。也可以在「整理」裡自己改。' : '幫 ' + ok + ' 張取了名字和用途；不滿意可以在「整理」裡改。') + '</p>', [['ok', '好']]);
+        var blind = /看不到|設定/.test(err);
+        ov.finish(err ? '沒辦法自動取名' : '取好名字了', '<p class="xp-note">' + (err ? esc(err) + '。' + (blind ? '可以改用「讀圖上的字」：用文字辨識讀出圖上的字當名字。' : '也可以在「整理」裡自己改。') : '幫 ' + ok + ' 張取了名字和用途；不滿意可以在「整理」裡改。') + '</p>',
+          blind ? [['ocr', '讀圖上的字', function () { ocrMany(list.filter(function (st) { return !(st.id in ocrMap()); })); }], ['ok', '好']] : [['ok', '好']]);
       });
     }
 
@@ -279,6 +341,7 @@
       var el = overlay('xp-sheet sp-prog', '<div class="xp-scrim"></div><div class="xp-panel" role="document"><div class="xp-grab" aria-hidden="true"></div><h3>' + esc(title) + '</h3>' +
         '<div class="sp-bar" aria-hidden="true"><i></i></div><p class="sp-sub" role="status" aria-live="polite">' + esc(sub) + '</p><div class="sp-more"></div></div>', title);
       return {
+        el: el,
         set: function (t, k) { el.querySelector('.sp-sub').textContent = t; el.querySelector('.sp-bar i').style.width = Math.round(Math.min(1, k || 0) * 100) + '%'; },
         finish: function (t, html, btns) {
           el.querySelector('h3').textContent = t;
@@ -300,7 +363,9 @@
       mgr = overlay('xp-sheet sp-mgr', '<div class="xp-scrim" data-x="close"></div><div class="xp-panel" role="document"><div class="xp-grab" aria-hidden="true"></div>' +
         '<div class="sp-hd"><h3>我的表情包</h3><button type="button" class="sp-x" data-x="close" aria-label="關閉">完成</button></div>' +
         '<p class="sp-cnt" data-cnt></p>' +
-        '<div class="xp-row sp-acts"><button type="button" class="xp-go" data-x="up">＋ 上傳（可以多選）</button><button type="button" class="xp-b2" data-x="ai">AI 幫忙命名</button></div>' +
+        '<div class="xp-row sp-acts"><button type="button" class="xp-go" data-x="up" aria-label="上傳表情包（可以一次選很多張）">＋ 上傳多張</button><button type="button" class="xp-b2" data-x="ocr">讀圖上的字</button><button type="button" class="xp-b2" data-x="ai">AI 命名</button></div>' +
+        '<div class="sp-freq"><span class="sp-lb">角色多常主動丟表情包</span><div class="sp-chips" role="radiogroup" aria-label="角色多常主動丟表情包" data-freq>' +
+          [['off', '不丟'], ['rare', '很少'], ['normal', '剛好'], ['often', '常常']].map(function (x) { return '<button type="button" role="radio" aria-checked="false" data-x="freq" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
         '<label class="xp-field"><span class="sr">搜尋</span><input data-q placeholder="搜尋名字或用途" autocomplete="off"></label>' +
         '<div class="sp-grid" data-grid></div>' +
         '<p class="xp-note">存在這台裝置的聊天資料庫（瀏覽器），會跟聊天記錄一起寫進「設定 → 備份到檔案」，換手機時用備份還原。<span data-keep></span></p></div>', '我的表情包');
@@ -311,6 +376,8 @@
         if (x === 'close') { close(mgr); mgr = null; return; }
         if (x === 'up') { pick(); return; }
         if (x === 'ai') { var L = lib.mine.filter(function (s) { return /^表情\d+$/.test(s.name) || !s.meaning; }); if (!L.length) flash('每一張都有名字和用途了'); else autoName(L); return; }
+        if (x === 'ocr') { var M = ocrMap(), L2 = lib.mine.filter(function (s) { return !(s.id in M); }); if (!L2.length) flash('每一張都讀過了（單張重讀：點那張）'); else ocrMany(L2); return; }
+        if (x === 'freq') { setFreq(b.getAttribute('data-v')); return; }
         if (x === 'keep') { askKeep(); return; }
         var id = b.getAttribute('data-id'), st = lib.mine.find(function (s) { return s.id === id; });
         if (st) editSheet(st);
@@ -319,6 +386,17 @@
       load(true);
       paintMgr();
       keepNote();
+      W.api('/api/sticker-freq').then(function (r) { paintFreq(r && r.freq); }, function () { paintFreq('normal'); });
+    }
+    var FREQ_TXT = { off: '角色不會自己丟表情包（你傳的 TA 還是看得懂）', rare: '心情很明顯時才丟一張', normal: '情緒到了就丟一張，大約三、四則一次', often: '開心、撒嬌、吐槽、晚安都會丟，大約兩、三則一次' };
+    function paintFreq(f) {
+      if (!mgr) return;
+      Array.prototype.forEach.call(mgr.querySelectorAll('[data-x="freq"]'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-v') === f)); });
+      var lb = mgr.querySelector('.sp-freq .sp-lb'); if (lb) lb.setAttribute('data-sub', FREQ_TXT[f] || '');
+    }
+    function setFreq(f) {
+      paintFreq(f);
+      W.api('/api/sticker-freq', { method: 'PUT', body: { freq: f } }).then(function () { flash('好了：' + (FREQ_TXT[f] || '')); }, function (e) { flash(e && e.message ? e.message : '沒有存到'); });
     }
     function paintMgr() {
       if (!mgr) return;
@@ -353,7 +431,7 @@
         '<label class="xp-field"><span class="sp-lb">名字</span><input data-n maxlength="16" value="' + esc(st.name) + '" autocomplete="off"></label>' +
         '<label class="xp-field"><span class="sp-lb">什麼時候用（角色看這個挑）</span><input data-m maxlength="40" value="' + esc(st.meaning || '') + '" placeholder="例如：開心到轉圈、想撒嬌的時候" autocomplete="off"></label>' +
         '<label class="sp-sw"><span><b>角色也會用這張</b><small>關掉的話只有你自己傳</small></span><input type="checkbox" role="switch" data-on' + (on ? ' checked' : '') + '></label>' +
-        '<div class="xp-row"><button type="button" class="xp-b2" data-x="ai">AI 看圖取名</button><button type="button" class="xp-b2 sp-del" data-x="del">刪除</button></div>' +
+        '<div class="xp-row"><button type="button" class="xp-b2" data-x="ocr">讀圖上的字</button><button type="button" class="xp-b2" data-x="ai">AI 看圖取名</button><button type="button" class="xp-b2 sp-del" data-x="del">刪除</button></div>' +
         '<div class="xp-row"><button type="button" class="xp-b2" data-x="send">傳這張</button><button type="button" class="xp-go" data-x="save">儲存</button></div></div>', '整理表情包：' + st.name);
       var nIn = el.querySelector('[data-n]'), mIn = el.querySelector('[data-m]'), sw = el.querySelector('[data-on]'), armed = 0;
       el.addEventListener('click', function (e) {
@@ -367,6 +445,20 @@
           W.api('/api/stickers/' + encodeURIComponent(st.id) + '/describe', { method: 'POST', body: {} }).then(function (r) {
             nIn.value = r.name || nIn.value; mIn.value = r.meaning || mIn.value; st.name = r.name; st.meaning = r.meaning; load(true);
           }, function (er) { flash(er && er.message ? er.message : '沒有成功'); }).then(function () { b.disabled = false; b.textContent = 'AI 看圖取名'; });
+          return;
+        }
+        if (x === 'ocr') {
+          b.disabled = true; b.textContent = '讀字中…';
+          ocrLib().then(function (O) {
+            if (!O) throw new Error('文字辨識沒有載入');
+            var was = st.name;
+            st.name = /^表情\d+$/.test(nIn.value) ? nIn.value : st.name;
+            return ocrOne(st, O).then(function (r) {
+              if (!r.text) { st.name = was; flash('這張圖上沒有讀到字'); return; }
+              nIn.value = st.name; mIn.value = st.meaning || mIn.value;
+              flash('圖上寫著：' + clip(r.text, 24)); load(true);
+            });
+          }).catch(function (er) { flash(er && er.message ? er.message : '讀不出來'); }).then(function () { b.disabled = false; b.textContent = '讀圖上的字'; });
           return;
         }
         if (x === 'del') {
@@ -405,7 +497,11 @@
         '.sp-sw{display:flex;align-items:center;gap:12px;margin-top:12px;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.06)}.sp-sw span{flex:1}.sp-sw b{display:block;font-size:14px}.sp-sw small{display:block;font-size:12px;color:#A9B6D6}' +
         '.sp-sw input{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:50px;height:30px;margin:0;border-radius:15px;background:rgba(255,255,255,.18);transition:background .25s;cursor:pointer}' +
         '.sp-sw input::after{content:"";position:absolute;top:2px;left:2px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35);transition:transform .3s cubic-bezier(.3,1.3,.5,1)}' +
-        '.sp-sw input:checked{background:#34C759}.sp-sw input:checked::after{transform:translateX(20px)}.sp-del{color:#FFB3C1}';
+        '.sp-sw input:checked{background:#34C759}.sp-sw input:checked::after{transform:translateX(20px)}.sp-del{color:#FFB3C1}' +
+        '.sp-freq{margin-top:12px;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.05)}.sp-freq .sp-lb{margin:0 2px 8px}.sp-freq .sp-lb::after{content:attr(data-sub);display:block;margin-top:2px;font-weight:600;color:#7F8DB2}' +
+        '.sp-chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.sp-chips button{height:34px;border:0;border-radius:17px;background:rgba(255,255,255,.08);color:#C9D6F5;font-weight:800;font-size:13px}' +
+        '.sp-chips button[aria-checked="true"]{background:linear-gradient(110deg,rgba(143,184,255,.5),rgba(255,159,207,.45));color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}' +
+        '.sp-acts{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.sp-acts button{min-width:0;padding:0 8px;white-space:nowrap}';
       document.head.appendChild(css);
     }
   });

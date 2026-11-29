@@ -18,7 +18,7 @@
     var okImg = function (u) { return typeof u === 'string' && /^(https?:|data:image\/|blob:|\/)/i.test(u.trim()) ? u.trim() : ''; };
     var svg = function (d, fill) { return '<svg class="' + (fill ? 'f' : 's') + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; };
     var I = {
-      back: 'M15 6l-6 6 6 6', chat: 'M4 12a8 7 0 1 1 3.5 5.8L4 19l1-3.6A6.8 6.8 0 0 1 4 12z', people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.5a3.3 3.3 0 0 1 0 6.4M18 14.6c2 .7 3.2 2.4 3.5 5.4',
+      back: 'M15 6l-6 6 6 6', addc: 'M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3.5 20c.6-3.4 3.2-5.5 6.5-5.5 1.3 0 2.5.3 3.5.9M18 14v6M15 17h6', chat: 'M4 12a8 7 0 1 1 3.5 5.8L4 19l1-3.6A6.8 6.8 0 0 1 4 12z', people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.5a3.3 3.3 0 0 1 0 6.4M18 14.6c2 .7 3.2 2.4 3.5 5.4',
       compass: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM15.5 8.5l-2 5-5 2 2-5z', me: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6',
       plane: 'M21.5 3L2.5 10.8l7 2.7 2.7 7L21.5 3zM9.5 13.5L21.5 3', all: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', dot: 'M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z',
       moments: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 3l4.5 7.8M21 12h-9M16.5 19.8L12 12M7.5 19.8L12 12M3 12h9M7.5 4.2L12 12',
@@ -431,6 +431,7 @@
         tile('朋友圈', '', 'linear-gradient(160deg,#bbb,#333 70%)', 'go', 'Moments') +
         tile('信箱', '', 'radial-gradient(90% 90% at 70% 10%,#e6e6e6,#444 65%)', 'go', 'Letters') +
         tile('相簿', '', 'linear-gradient(200deg,#cfcfcf,#2b2b2b)', 'go', 'Photos') + '</div>';
+      h += '<div class="wx-cur wx-glass wx-newc"><div class="wx-rows">' + drow('新增角色', '快速創建・詳細創建・匯入角色卡', 'go', 'Create.html', I.addc) + '</div></div>';
       LETTERS.forEach(function (L) {
         if (!groups[L]) return;
         h += '<div class="wx-cgrp" data-letter="' + L + '"><h3>' + L + '</h3><div class="list wx-glass">' + groups[L].map(function (c) {
@@ -466,7 +467,7 @@
           : '<button type="button" class="wx-stat" data-wx="st-edit">' + (me.status ? esc(me.status) : '＋ 狀態') + '</button>') +
         '<div class="wx-seg"><button type="button" data-wx="go" data-p="Wallet">錢包</button><button type="button" data-wx="go" data-p="Photos">相簿</button><button type="button" data-wx="go" data-p="Moments">朋友圈</button></div>' +
         '<div class="wx-more"><h3>MORE</h3><div class="list">' +
-          li('表情', 'Stickers', 'stickers', '') + li('聊天室外觀', 'Theme', 'look', '') + li('個人資料', 'Profile', 'go', 'Me') + li('介面工作室', 'Studio', 'go', 'Studio') + li('頭像框工坊', 'Frames', 'go', 'Frames.html') + li('設定', 'Settings', 'go', 'Settings') +
+          li('新增角色', 'Create', 'go', 'Create.html') + li('表情', 'Stickers', 'stickers', '') + li('聊天室外觀', 'Theme', 'look', '') + li('個人資料', 'Profile', 'go', 'Me') + li('介面工作室', 'Studio', 'go', 'Studio') + li('頭像框工坊', 'Frames', 'go', 'Frames.html') + li('設定', 'Settings', 'go', 'Settings') +
         '</div></div></div>';
       return h;
     }
@@ -476,8 +477,8 @@
     function sheetHtml() {
       var g = function (act, p, d, label) { return '<button type="button" data-wx="' + act + '"' + (p ? ' data-p="' + p + '"' : '') + '>' + svg(d) + label + '</button>'; };
       return '<div class="card" role="dialog" aria-modal="true" aria-label="快捷面板"><div class="hd">' + avatar(me.name, me.av, 'md') + '<span><b>' + esc(me.name) + '</b><small>' + esc(me.status || shortId()) + '</small></span></div><div class="wx-grid">' +
-        g('go', 'Moments', I.moments, '朋友圈') + g('readall', '', I.check, '一鍵已讀') + g('stickers', '', I.smile, '表情') + g('look', '', I.brush, '聊天室外觀') +
-        g('go', 'Wallet', I.wallet, '錢包') + g('go', 'Letters', I.mail, '信箱') + g('go', 'Photos', I.photo, '相簿') + g('go', 'Settings', I.gear, '設定') + '</div></div>';
+        g('go', 'Create.html', I.addc, '新增角色') + g('go', 'Moments', I.moments, '朋友圈') + g('readall', '', I.check, '一鍵已讀') + g('stickers', '', I.smile, '表情') + g('look', '', I.brush, '聊天室外觀') +
+        g('go', 'Wallet', I.wallet, '錢包') + g('go', 'Letters', I.mail, '信箱') + g('go', 'Settings', I.gear, '設定') + '</div></div>';
     }
 
     // ---------- 掛上去 ----------

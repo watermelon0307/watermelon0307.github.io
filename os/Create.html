@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>角色創建</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Create"></script>
+<link rel="stylesheet" href="create.css">
+</head>
+<body>
+<div id="crroot" data-wos-root>
+  <div class="cr-sky" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i></div>
+  <header class="cr-bar" id="bar"></header>
+  <main id="main" class="cr-scroll" tabindex="-1"><p class="cr-loading" role="status">準備中…</p></main>
+  <footer class="cr-foot" id="foot"></footer>
+  <section id="sheet" class="cr-sheet" hidden aria-modal="true" role="dialog" aria-labelledby="sh-title"></section>
+  <div id="toast" class="cr-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="create.js"></script>
+</body>
+</html>
