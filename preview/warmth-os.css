@@ -30,9 +30,10 @@ html.wos-on, html.wos-on body { overflow: hidden !important; overscroll-behavior
 .wos-body { position: absolute; inset: 0; transform-origin: 50% 50%; }
 .wos-frame {
   position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block;
-  background: transparent; opacity: 0; transition: opacity .24s ease;
+  background: transparent; opacity: 0; transform: translateY(8px) scale(.994); transform-origin: 50% 46%;
+  transition: opacity .26s ease, transform .44s cubic-bezier(.22, 1, .32, 1);
 }
-.wos-win.ready .wos-frame { opacity: 1; }
+.wos-win.ready .wos-frame { opacity: 1; transform: none; }
 /* 開啟畫面：內容載好前看到 App 圖示與名字，載好就淡掉 */
 .wos-launch { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; pointer-events: none; transition: opacity .32s ease .04s, visibility 0s .4s;
   background: radial-gradient(60% 38% at 50% 44%, rgba(140, 160, 255, .14), rgba(140, 160, 255, 0) 70%); }
