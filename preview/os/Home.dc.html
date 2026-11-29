@@ -1375,10 +1375,11 @@ class Component extends DCLogic {
     sms: { n: '短信', href: 'Messages.dc.html', g: 'gPhone', glow: 'rgba(80,230,170,.26)', d: 'M4 6.5h16v10H9.5L5.5 20v-3.5H4zM8 10.5h8M8 13.5h5' },
     diary: { n: '手帳', href: 'Diary.dc.html', g: 'gCycle', glow: 'rgba(255,170,210,.3)', d: 'M6 3.5h11.5A1.5 1.5 0 0 1 19 5v14.5a1 1 0 0 1-1 1H6a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 6 3.5zM8 3.5v17M13.5 3.5v6.5l1.75-1.3L17 10V3.5' },
     neon: { n: '新霓市', href: 'NeonCity.dc.html', g: 'gNeon', glow: 'rgba(120,230,255,.3)', d: 'M3 20h18M5 20V10h4v10M9 20V5h5v15M14 20v-8h5v8M11 8h1M11 11h1M16.5 15h.01' },
+    eats: { n: '外賣', href: 'Eats.html', g: 'gCloset', glow: 'rgba(255,150,120,.3)', d: 'M5 9h14l-1.2 11H6.2zM9 9V7.5a3 3 0 0 1 6 0V9M9.5 13.5h5M10.5 3.5c-.6.8.6 1.4 0 2.2M13.5 3.5c-.6.8.6 1.4 0 2.2' },
     anima: { n: '次元小窩', href: 'Anima.html', g: 'gForum', glow: 'rgba(180,235,200,.3)', d: 'M4 11.2 12 4.8l8 6.4V20H4zM12 17.4l-2.5-2.4a1.6 1.6 0 0 1 2.5-2 1.6 1.6 0 0 1 2.5 2z' },
     settings: { n: '設定', href: 'Settings.dc.html', g: 'gMe', glow: 'rgba(140,220,220,.24)', d: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7.6 7.6 0 0 1-2 1.2L14.8 21h-4l-.3-2a7.6 7.6 0 0 1-2-1.2l-1.9.7-2-3.4 1.6-1.2a7.4 7.4 0 0 1 0-2.4L4.6 10.3l2-3.4 1.9.7a7.6 7.6 0 0 1 2-1.2l.3-2h4l.3 2a7.6 7.6 0 0 1 2 1.2l1.9-.7 2 3.4-1.6 1.2a7.4 7.4 0 0 1 0 2.4z' }
   };
-  DEF = { pages: [['forum', 'closet', 'mood', 'me'], ['photos', 'music', 'cycle', 'neon', 'camera', 'map', 'notes', 'wallet', 'clock', 'settings', 'sms', 'diary', 'anima']], dock: ['chat', 'moments', 'phone', 'mail'] };
+  DEF = { pages: [['forum', 'closet', 'mood', 'me'], ['photos', 'music', 'cycle', 'neon', 'eats', 'camera', 'map', 'notes', 'wallet', 'clock', 'settings', 'sms', 'diary', 'anima']], dock: ['chat', 'moments', 'phone', 'mail'] };
   WPS = [
     { n: '夜藍', bg: 'linear-gradient(180deg, #0A1330 0%, #070D1F 55%, #050916 100%)', o1: 'rgba(92,140,255,.55)', o2: 'rgba(140,110,255,.42)', o3: 'rgba(255,130,200,.22)' },
     { n: '極光', bg: 'linear-gradient(180deg, #081B2A 0%, #06121D 55%, #040A11 100%)', o1: 'rgba(60,220,190,.42)', o2: 'rgba(90,140,255,.42)', o3: 'rgba(170,120,255,.3)' },
@@ -2155,7 +2156,7 @@ class Component extends DCLogic {
     this.edgeT = setTimeout(() => this.flipEdge(dir), 950);
   }
 
-  CATS = { forum: 's', chat: 's', moments: 's', phone: 's', mail: 's', me: 's', photos: 'm', music: 'm', camera: 'm', closet: 'l', mood: 'l', cycle: 'l', notes: 't', clock: 't', settings: 't', map: 't', wallet: 't', neon: 'p' };
+  CATS = { forum: 's', chat: 's', moments: 's', phone: 's', mail: 's', me: 's', photos: 'm', music: 'm', camera: 'm', closet: 'l', mood: 'l', cycle: 'l', notes: 't', clock: 't', settings: 't', map: 't', wallet: 't', neon: 'p', eats: 'l' };
   FN = { s: '社交', m: '影音', l: '生活', t: '工具', p: '娛樂' };
   loadLay() {
     const W = this.wLoad(), fit = (L0) => { const mp = W.wl.reduce((m, w) => Math.max(m, w.p), 0); while (L0.pages.length <= mp) L0.pages.push([]); return this.trimW(this.norm(L0, W.wl), W.wl); };

@@ -49,3 +49,11 @@ SOFTWARE.
 ## isjiamu/gzh-design-skill
 
 僅依上傳 Skill 的設計方法摘要建立 WARMTH 原創 registry、recipe 與雙階段驗證；未自動 clone、install、execute 或引入上游。上傳 Skill 記錄其為 AGPL-3.0，實際引用任何程式前仍需另核指定 commit 與義務。
+
+## mrdoob/three.js（WARMTH EATS 的 3D 料理、外賣袋與 Drink Lab）
+
+- 版本：r187，自行用 esbuild 打包成 ES module：`preview/vendor/three/three.min.js`（含 `RoomEnvironment`、`mergeGeometries`、`mergeVertices`）。
+- 這是 runtime dependency：`preview/os/eats-3d.js` 以 `import * as T from '../vendor/three/three.min.js'` 使用。
+- 授權：MIT，Copyright © 2010-2026 three.js authors。授權全文與著作權聲明放在 `preview/vendor/three/LICENSE`，隨檔案一起散佈。
+- 料理模型、貼圖、包裝圖案、餐廳標誌都是 WARMTH 自己用程式生成的原創內容，沒有使用 three.js 範例素材。
+
