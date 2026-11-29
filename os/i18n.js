@@ -39,7 +39,18 @@
     'nav.home':           { 'zh-Hant': '首頁', 'zh-Hans': '首页', ja: 'ホーム', ko: '홈', en: 'Home' },
     'nav.chat':           { 'zh-Hant': '聊天', 'zh-Hans': '聊天', ja: 'チャット', ko: '채팅', en: 'Chat' },
     'nav.settings':       { 'zh-Hant': '設定', 'zh-Hans': '设置', ja: '設定', ko: '설정', en: 'Settings' },
-    'nav.me':             { 'zh-Hant': '我的', 'zh-Hans': '我的', ja: 'マイ', ko: '나', en: 'Me' }
+    'nav.me':             { 'zh-Hant': '我的', 'zh-Hans': '我的', ja: 'マイ', ko: '나', en: 'Me' },
+    'fav.title':          { 'zh-Hant': '收藏夾', 'zh-Hans': '收藏夹', ja: 'お気に入り', ko: '즐겨찾기', en: 'Favorites' },
+    'fav.count.unit':     { 'zh-Hant': '則', 'zh-Hans': '条', ja: '件', ko: '개', en: 'saved' },
+    'fav.clear':          { 'zh-Hant': '清空', 'zh-Hans': '清空', ja: 'すべて削除', ko: '모두 지우기', en: 'Clear' },
+    'fav.clear.confirm':  { 'zh-Hant': '清空收藏夾？這個動作無法復原。', 'zh-Hans': '清空收藏夹？这个动作无法撤销。', ja: 'お気に入りをすべて削除しますか？元に戻せません。', ko: '즐겨찾기를 모두 지울까요? 되돌릴 수 없어요.', en: 'Clear all favorites? This can’t be undone.' },
+    'fav.empty.title':    { 'zh-Hant': '還沒有收藏', 'zh-Hans': '还没有收藏', ja: 'まだお気に入りがありません', ko: '아직 즐겨찾기가 없어요', en: 'Nothing saved yet' },
+    'fav.empty.body':     { 'zh-Hant': '在聊天裡長按一則訊息，選「收藏」，它就會被收進這裡，之後可以慢慢回味。', 'zh-Hans': '在聊天里长按一条消息，选「收藏」，它就会被收进这里，之后可以慢慢回味。', ja: 'チャットでメッセージを長押しして「お気に入り」を選ぶと、ここに保存されます。', ko: '채팅에서 메시지를 길게 눌러 ‘즐겨찾기’를 선택하면 여기에 저장돼요.', en: 'Long-press a message in chat and choose “Save” to keep it here.' },
+    'fav.me':             { 'zh-Hant': '我', 'zh-Hans': '我', ja: '自分', ko: '나', en: 'Me' },
+    'fav.char':           { 'zh-Hant': 'TA', 'zh-Hans': 'TA', ja: '相手', ko: '상대', en: 'Them' },
+    'fav.remove':         { 'zh-Hant': '移除', 'zh-Hans': '移除', ja: '削除', ko: '삭제', en: 'Remove' },
+    'fav.unavailable':    { 'zh-Hant': '收藏夾還沒載入', 'zh-Hans': '收藏夹还没载入', ja: 'お気に入りを読み込めません', ko: '즐겨찾기를 불러오지 못했어요', en: 'Favorites not loaded' },
+    'fav.reopen':         { 'zh-Hant': '請從主畫面重新打開。', 'zh-Hans': '请从主画面重新打开。', ja: 'ホームから開き直してください。', ko: '홈에서 다시 열어 주세요.', en: 'Please reopen from the home screen.' }
   };
 
   function normalize(c) {

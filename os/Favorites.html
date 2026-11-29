@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>收藏夾</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Favorites"></script>
+<script src="i18n.js"></script>
+<script src="favorites.js"></script>
+<style>
+  :root{ box-sizing:border-box; --bg:#090E19; --bg2:#131B2B; --ink:#E8EDF6; --mut:#9AAAC3; --ac:#AEC8F5; --me:#CDB58A;
+    padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px); }
+  *{ box-sizing:inherit; }
+  html,body{ height:100%; margin:0; }
+  body{ background:radial-gradient(130% 100% at 50% -10%, #16203A 0%, var(--bg) 60%); color:var(--ink);
+    font-family:"Noto Sans TC","PingFang TC",-apple-system,system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
+  #fav{ min-height:100%; display:flex; flex-direction:column; }
+  .fv-top{ position:sticky; top:env(safe-area-inset-top,0px); z-index:5; display:flex; align-items:center; gap:10px;
+    padding:14px 14px 12px; background:linear-gradient(180deg, rgba(9,14,25,.92), rgba(9,14,25,.0)); }
+  .fv-ib{ width:38px; height:38px; flex:none; display:flex; align-items:center; justify-content:center; border:0; cursor:pointer;
+    border-radius:19px; background:rgba(255,255,255,.06); color:var(--ink); }
+  .fv-ib svg{ width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  .fv-ttl{ flex:1; min-width:0; }
+  .fv-ttl b{ font-size:18px; font-weight:800; letter-spacing:.01em; }
+  .fv-ttl small{ display:block; color:var(--mut); font-size:12px; margin-top:1px; }
+  .fv-clr{ border:0; background:rgba(255,255,255,.06); color:var(--mut); font-size:13px; padding:8px 12px; border-radius:16px; cursor:pointer; }
+  .fv-list{ flex:1; padding:4px 14px 28px; display:flex; flex-direction:column; gap:12px; }
+  .fv-card{ position:relative; border-radius:18px; padding:14px 14px 12px 16px; background:linear-gradient(180deg, rgba(174,200,245,.06), rgba(19,27,43,.72));
+    box-shadow:inset 0 0 0 1px rgba(174,200,245,.12), 0 14px 30px -20px rgba(0,0,0,.7); overflow:hidden; }
+  .fv-card::before{ content:""; position:absolute; left:0; top:12px; bottom:12px; width:3px; border-radius:3px; background:var(--ac); opacity:.8; }
+  .fv-card.me::before{ background:var(--me); }
+  .fv-tx{ white-space:pre-wrap; word-break:break-word; font-size:15.5px; line-height:1.6; }
+  .fv-ft{ display:flex; align-items:center; gap:8px; margin-top:9px; color:var(--mut); font-size:12px; }
+  .fv-ft .who{ color:var(--ink); font-weight:700; }
+  .fv-ft .sp{ flex:1; }
+  .fv-x{ border:0; background:none; color:var(--mut); cursor:pointer; font-size:12px; padding:4px 6px; border-radius:10px; }
+  .fv-x:hover{ color:#FF9AA8; }
+  .fv-note{ margin-top:7px; color:var(--mut); font-size:13px; font-style:italic; }
+  .fv-empty{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:40px 28px; color:var(--mut); gap:14px; }
+  .fv-empty .orb{ width:84px; height:84px; border-radius:50%; background:radial-gradient(circle at 36% 30%, rgba(174,200,245,.5), rgba(174,200,245,.05) 60%, transparent 70%);
+    box-shadow:inset 0 0 24px rgba(174,200,245,.3), 0 0 50px -8px rgba(174,200,245,.35); }
+  .fv-empty h3{ color:var(--ink); font-size:16px; font-weight:800; margin:0; }
+  .fv-empty p{ margin:0; font-size:13.5px; line-height:1.7; max-width:260px; }
+</style>
+</head>
+<body>
+<div id="fav" data-wos-root>
+  <header class="fv-top">
+    <button type="button" class="fv-ib" id="fv-back" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <span class="fv-ttl"><b id="fv-h">收藏夾</b><small id="fv-sub"></small></span>
+    <button type="button" class="fv-clr" id="fv-clear" hidden>清空</button>
+  </header>
+  <main class="fv-list" id="fv-body"></main>
+</div>
+<script>
+(function () {
+  'use strict';
+  var W = window.WOS || null, F = window.WarmthFavorites, I = window.WarmthI18n;
+  function T(k, zh) { return I && I.t ? I.t(k, zh) : zh; }
+  function $(s) { return document.querySelector(s); }
+  function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function when(ts) {
+    var d = new Date(+ts || Date.now()), p = function (n) { return (n < 10 ? '0' : '') + n; };
+    var today = new Date(), sameY = d.getFullYear() === today.getFullYear();
+    return (sameY ? '' : d.getFullYear() + '/') + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  $('#fv-back').addEventListener('click', function () { if (W && W.back) W.back(); else if (W && W.go) W.go('Home'); else history.back(); });
+  $('#fv-clear').addEventListener('click', function () {
+    if (!F) return;
+    if (window.confirm(T('fav.clear.confirm', '清空收藏夾？這個動作無法復原。'))) { F.clear(); render(); }
+  });
+
+  function render() {
+    var h = $('#fv-h'), sub = $('#fv-sub'), body = $('#fv-body'), clr = $('#fv-clear');
+    h.textContent = T('fav.title', '收藏夾');
+    if (!F) { body.innerHTML = '<div class="fv-empty"><div class="orb"></div><h3>' + esc(T('fav.unavailable', '收藏夾還沒載入')) + '</h3><p>' + esc(T('fav.reopen', '請從主畫面重新打開。')) + '</p></div>'; clr.hidden = true; sub.textContent = ''; return; }
+    var items = F.list();
+    sub.textContent = items.length ? items.length + ' ' + T('fav.count.unit', '則') : '';
+    clr.hidden = !items.length;
+    clr.textContent = T('fav.clear', '清空');
+    if (!items.length) {
+      body.innerHTML = '<div class="fv-empty"><div class="orb"></div><h3>' + esc(T('fav.empty.title', '還沒有收藏')) + '</h3><p>' + esc(T('fav.empty.body', '在聊天裡長按一則訊息，選「收藏」，它就會被收進這裡，之後可以慢慢回味。')) + '</p></div>';
+      return;
+    }
+    body.innerHTML = items.map(function (it) {
+      var who = it.from === 'me' ? T('fav.me', '我') : (it.charName || T('fav.char', 'TA'));
+      return '<div class="fv-card ' + (it.from === 'me' ? 'me' : '') + '" data-id="' + esc(it.id) + '">' +
+        '<div class="fv-tx">' + esc(it.text) + '</div>' +
+        (it.note ? '<div class="fv-note">' + esc(it.note) + '</div>' : '') +
+        '<div class="fv-ft"><span class="who">' + esc(who) + '</span><span>' + esc(when(it.at)) + '</span><span class="sp"></span>' +
+        '<button type="button" class="fv-x" data-del="' + esc(it.id) + '">' + esc(T('fav.remove', '移除')) + '</button></div>' +
+        '</div>';
+    }).join('');
+  }
+
+  $('#fv-body').addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('button[data-del]');
+    if (b && F) { F.remove(b.getAttribute('data-del')); render(); }
+  });
+  document.addEventListener('warmth:favorites', render);
+  document.addEventListener('warmth:lang', render);
+  render();
+})();
+</script>
+</body>
+</html>
