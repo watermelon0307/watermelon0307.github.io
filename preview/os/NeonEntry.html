@@ -1097,6 +1097,9 @@ body.nc-bg .neo-bg, body.nc-bg .city { display: none; }
 body.nc-bg :is(#s-model, #s-preset) { background: linear-gradient(rgba(5, 3, 20, .38), rgba(5, 3, 20, .62)); }
 
 </style>
+<link rel="stylesheet" href="starlight.css">
+<script src="starlight-data.js" defer></script>
+<script src="starlight.js" defer></script>
 </head>
 <body data-screen="login">
 <div id="ncHost" aria-label="3D 新霓市"></div>
@@ -24281,7 +24284,7 @@ window.NC3D = new NC();
           b('follow', '跟隨', () => { follow = !follow; syncTools(); toast(follow ? '鏡頭跟著角色' : '鏡頭固定：拖曳空白處移動'); }),
           b('face', '特寫', portraitUI), b('light', '燈光', lightsUI), b('walls', '牆：' + WALLM[H().wallMode || 'cut'][0], cycleWalls), b('photo', '拍照', photoMode), h('i', { class: 'iso-sep', 'aria-hidden': 'true' }),
           b('edit', '家具', () => editMode(!ED.on)), b('decor', '裝修', decorUI), b('theme', '主題', themeUI), b('wear', '衣櫥', () => go('editor', { step: 'wear' })), b('shop', '商城', shopUI), h('i', { class: 'iso-sep', 'aria-hidden': 'true' }),
-          b('food', '食材', foodUI), b('guest', '訪客', guestUI), b('pet', '寵物', petUI), b('estate', '房產', estateUI), b('phone', '手機', () => openPhone()), b('help', '說明', helpUI), b('side', '側視', () => { L().homeView = 'side'; save(); leave(); renderLoc(); toast('切回舊版側視房間（工具列「等距」可再切回來）'); }));
+          b('food', '食材', foodUI), b('guest', '訪客', guestUI), b('pet', '寵物', petUI), b('star', '星途', () => window.STARLIGHT && window.STARLIGHT.open()), b('estate', '房產', estateUI), b('phone', '手機', () => openPhone()), b('help', '說明', helpUI), b('side', '側視', () => { L().homeView = 'side'; save(); leave(); renderLoc(); toast('切回舊版側視房間（工具列「等距」可再切回來）'); }));
         syncTools(); themeUi();
       }
       function syncTools() { const f = $('[data-k="follow"]', $('#isoTools')); if (f) f.setAttribute('aria-pressed', String(follow)); const e = $('[data-k="edit"]', $('#isoTools')); if (e) e.setAttribute('aria-pressed', String(ED.on)); }
@@ -24687,6 +24690,15 @@ window.NC3D = new NC();
       return { enter, leave, draw, active, estate: estateUI, actorPt, itemPt, stop: () => { actor.path = []; closePop(); } };
     })();
     window.__nncHome = { actorPt: () => HOME.actorPt(), itemPt: (t, n, fs, ft) => HOME.itemPt(t, n, fs, ft) };
+    /* 給 STARLIGHT 星途（starlight.js）用的小橋：共用錢包、外觀、像素立繪、手機訊息與人生紀錄 */
+    window.NNC = {
+      life: () => L(), save: () => save(), look: () => S.a, fmtMin, district: () => dName(L().district),
+      doll(a, view, expr) { const c = document.createElement('canvas'); try { put(c, D.render(a || S.a, { view, expr: expr || 'smile', face: {} })); } catch (e) { c.width = view.w; c.height = view.h; } return c; },
+      randLook() { return DATA.clean(DATA.randomize(Object.assign({}, DATA.DEF), 'all')); },
+      npcLook: id => (NPC[id] ? npcA(id) : null),
+      toast: t => toast(t), sfx: k => SFX(k), hud: () => hudSync(), log: t => logLife(t), reduced: () => reduced(),
+      msg(f, t) { const l = L(); l.msgs.push({ f, t, d: l.day, r: 0 }); save(); hudSync(); }
+    };
 
     function openMirror() {
       const cv = h('canvas', { width: FW, height: FH, role: 'img', 'aria-label': '鏡子裡的你' }); cv.style.width = (FW / 2) + 'px'; cv.style.height = (FH / 2) + 'px';
@@ -24751,8 +24763,8 @@ window.NC3D = new NC();
       box.append(top);
       if (!phoneApp) {
         const g = h('div', { class: 'pn-apps' });
-        const APPS = [['map', '地圖', 'map'], ['msg', '訊息', 'msg'], ['cal', '行事曆', 'cal'], ['feed', '霓圈', 'news'], ['card', '市民證', 'card'], ['note', '人生手帳', 'book'], ['bag', '背包', 'bag'], ['works', '我的作品', 'star'], ['estate', '房產', 'home'], ['cfg', '設定', 'gear']];
-        for (const [k, n, ic] of APPS) g.append(h('button', { class: 'pn-app' + (k === 'msg' && l.msgs.some(m => !m.r) ? ' badge' : ''), onclick: () => { if (k === 'cfg') { openCfg(); return; } if (k === 'estate') { $('#phone').hidden = true; HOME.estate(); return; } phoneApp = k; phoneDraw(); SFX('click'); } }, [icon(ic), h('span', { text: n })]));
+        const APPS = [['map', '地圖', 'map'], ['msg', '訊息', 'msg'], ['cal', '行事曆', 'cal'], ['feed', '霓圈', 'news'], ['card', '市民證', 'card'], ['note', '人生手帳', 'book'], ['bag', '背包', 'bag'], ['works', '我的作品', 'star'], ['starlight', 'STARLIGHT', 'star'], ['estate', '房產', 'home'], ['cfg', '設定', 'gear']];
+        for (const [k, n, ic] of APPS) g.append(h('button', { class: 'pn-app' + (k === 'msg' && l.msgs.some(m => !m.r) ? ' badge' : ''), onclick: () => { if (k === 'cfg') { openCfg(); return; } if (k === 'starlight') { $('#phone').hidden = true; if (window.STARLIGHT) window.STARLIGHT.open(); return; } if (k === 'estate') { $('#phone').hidden = true; HOME.estate(); return; } phoneApp = k; phoneDraw(); SFX('click'); } }, [icon(ic), h('span', { text: n })]));
         box.append(h('p', { class: 'pn-hello', text: '第 ' + l.day + ' 天・' + dName(l.district) }), g); return;
       }
       const back = h('button', { class: 'link pn-back', onclick: () => { phoneApp = ''; phoneDraw(); } }, ['‹ 返回']), body = h('div', { class: 'pn-body' });
