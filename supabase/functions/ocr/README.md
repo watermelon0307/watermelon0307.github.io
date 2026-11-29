@@ -7,6 +7,11 @@
 - 先用 Google Cloud Vision 讀字；這把金鑰沒開 Vision（或專案沒綁帳單）就自動改用 Gemini。
 - 後端還沒架好時，餘溫會改用「這台裝置的金鑰」或「離線辨識」，不會壞掉。
 
+## 目前狀態
+
+已經部署到餘溫的 Supabase 專案（函式名稱 `ocr`，JWT 驗證關閉、登入在函式裡檢查）。只差在 Secrets 加上 `GOOGLE_API_KEY`：
+<https://supabase.com/dashboard/project/lsgxrixqabdtlabjqyuz/functions/secrets>（Key 填 `GOOGLE_API_KEY`，Value 貼金鑰，Save；不用重新部署）。
+
 ## 部署（二選一）
 
 ### A. 在 Supabase 後台貼上（不用安裝任何東西）

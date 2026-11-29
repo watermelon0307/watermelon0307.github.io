@@ -46,6 +46,14 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   const json = (req: Request, status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...cors(req), "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
   const fail = (req: Request, status: number, code: string, error: string, extra: Record<string, unknown> = {}) => json(req, status, { error, code, ...extra });
 
+  // 新版金鑰：SUPABASE_PUBLISHABLE_KEYS 是 {"default":"sb_publishable_…"}；舊專案只有 SUPABASE_ANON_KEY
+  function publishable(): string {
+    try {
+      const m = JSON.parse(get("SUPABASE_PUBLISHABLE_KEYS") || "{}");
+      const k = m && (m.default || Object.values(m)[0]);
+      return typeof k === "string" ? k : "";
+    } catch { return ""; }
+  }
   async function userOf(req: Request): Promise<string | null> {
     const m = /^Bearer\s+(.+)$/i.exec(req.headers.get("authorization") || "");
     if (!m) return null;
@@ -53,7 +61,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const hit = tokens.get(token);
     if (hit && hit.exp > Date.now()) return hit.uid;
     const base = get("SUPABASE_URL").replace(/\/+$/, "");
-    const apikey = get("SUPABASE_ANON_KEY") || req.headers.get("apikey") || "";
+    const apikey = publishable() || get("SUPABASE_ANON_KEY") || req.headers.get("apikey") || "";
     if (!base || !apikey) return null;
     let r: Response;
     try { r = await fx(base + "/auth/v1/user", { headers: { Authorization: "Bearer " + token, apikey } }); } catch { return null; }
