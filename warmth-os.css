@@ -125,6 +125,10 @@ html.wos-on, html.wos-on body { overflow: hidden !important; overscroll-behavior
 .wos-opening.covered .wos-opening-frame { pointer-events: none; }
 /* 開場播完之前，手機主畫面先藏著（已經在後面載好了） */
 .wos-win.wos-held { opacity: 0 !important; pointer-events: none !important; }
+/* 手機的動態桌布：開場層（.wall）留在主畫面後面繼續動，主畫面的卡片與畫面本身都變透明（畫面裡的靜態桌布淡掉，見 os/adapters.js） */
+html.wos-livewall .wos-win[data-page="Home"] { background: transparent; }
+/* iframe 和裡面的畫面 color-scheme 不一樣時，瀏覽器會在畫面底下墊一層不透明的底色：兩邊都固定成 light（主畫面那邊見 adapters.js） */
+html.wos-livewall .wos-win[data-page="Home"] .wos-frame { color-scheme: light; }
 /* 開場還在播：先藏起靈動島、音樂膠囊、桌寵與外賣鈴，手機浮上來才出現 */
 html.wos-dreaming #wos-island, html.wos-dreaming #wos-isl-scrim, html.wos-dreaming #wos-mpill,
 html.wos-dreaming #wos-pets, html.wos-dreaming #wos-pet-menu, html.wos-dreaming #wos-pet-scrim, html.wos-dreaming #wos-eats-bell {

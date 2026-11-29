@@ -2,7 +2,8 @@
    Abyss.html 是使用者提供的 WARMTH 開場（three.js），和登入頁（/intro/）是同一套：
    深藍夢境、蒸汽夢境、冬日奇蹟之樹、巧克力情書、薔薇夜宴五個主題，設定存在 warmth.intro.settings（兩邊共用）。
    在 WARMTH OS 裡它是手機主畫面上面的一層：播開場 → 歡迎卡 →「進入餘溫」→ 穿越，穿越結束告訴外殼（arrive），
-   外殼把手機主畫面浮上來；它自己的桌面不顯示。平板上它留在手機後面當背景。
+   外殼把手機主畫面浮上來；它自己的桌面不顯示。平板上它留在手機後面當背景；
+   手機上它留在主畫面後面當動態桌布（外殼加上 .wall：開場的視角、不出聲、點桌布空白處有反應）。
    這支在它的程式之前載入，把它接到真的 WARMTH：
    - 已經用 WARMTH 帳號登入：跳過它的登入與「連結 AI」步驟，名字沿用開場填的名字或 WARMTH 的暱稱
    - 同一個分頁第一次打開：播開場（第一次完整版、之後短版）；剛從登入頁銜接過來：直接接歡迎卡；之後重新整理：只留場景
@@ -59,48 +60,125 @@
   window.__WARMTH_MUSIC_VALENTINE__ = mus('abyss-valentine.mp3');
   window.__WARMTH_MUSIC_GOTHIC__ = mus('abyss-gothic.mp3');
 
-  // ---------- 4. 被蓋住時暫停（繪製、音樂、音效） ----------
-  // 開場播完、退到手機後面當背景時（平板）每秒畫 30 格就好，省電；被 App 蓋住時整個停下來
-  var raf = window.requestAnimationFrame.bind(window), parked = [], covered = false, slow = false, lastT = 0;
+  // ---------- 4. 被蓋住時暫停（繪製、音樂、音效）；手機的動態桌布 ----------
+  // 開場播完、退到手機後面當背景時（平板）每秒畫 30 格就好，省電；被 App 蓋住時整個停下來。
+  // 手機的動態桌布：外殼在開場層加上 .wall，開場就留在手機主畫面後面繼續動——
+  //   不轉到它原本的桌面視角（停在開場時那個可以點的湖面／場景）、不出聲（音樂在手機浮上來後停掉）、平常每秒 30 格，
+  //   點桌布空白處時外殼把觸控轉給 #touch（__wosPoke），接下來幾秒畫滿格，漣漪比較順
+  var WALL = { desk: 0, dim: 0 };
+  var box = null;
+  try { box = window.frameElement && window.frameElement.parentElement; } catch (e) { box = null; }
+  var quiet = false, quietT = 0, boostT = 0;
+  if (host && box && box.classList.contains('wall')) { window.__wosWall = WALL; quiet = true; }   // 重新整理後直接當桌布：一開始就是這個視角、不出聲
+  var raf = window.requestAnimationFrame.bind(window), parked = [], covered = false, slow = false, lastT = 0, drawn = 0;
   window.requestAnimationFrame = function (cb) {
     if (covered) { parked.push(cb); return 0; }
-    if (!slow) return raf(cb);
-    return raf(function step(t) { if (t - lastT < 31) { raf(step); return; } lastT = t; cb(t); });
+    var run = function (t) { drawn++; cb(t); };
+    if (!slow || performance.now() < boostT) return raf(run);
+    return raf(function step(t) { if (t - lastT < 31) { raf(step); return; } lastT = t; run(t); });
   };
-  var medias = new Set(), ctxs = new Set(), resumeMedia = [];
+  var medias = new Set(), ctxs = new Set(), resumeMedia = [], muted = false;
   var origPlay = HTMLMediaElement.prototype.play;
-  HTMLMediaElement.prototype.play = function () { medias.add(this); if (covered) return Promise.resolve(); return origPlay.apply(this, arguments); };
+  HTMLMediaElement.prototype.play = function () { medias.add(this); if (muted) return Promise.resolve(); return origPlay.apply(this, arguments); };
   ['AudioContext', 'webkitAudioContext'].forEach(function (n) {
     var AC = window[n];
     if (typeof AC !== 'function') return;
-    var Wrapped = function () { var c = new (Function.prototype.bind.apply(AC, [null].concat([].slice.call(arguments))))(); ctxs.add(c); return c; };
+    var proto = AC.prototype;
+    // 靜音時它自己的 resume（例如點一下解鎖音效）也不要把聲音打開
+    if (proto && proto.resume && !proto.__wosResume) {
+      proto.__wosResume = proto.resume;
+      proto.resume = function () { if (muted) return Promise.resolve(); return proto.__wosResume.apply(this, arguments); };
+    }
+    var Wrapped = function () {
+      var c = new (Function.prototype.bind.apply(AC, [null].concat([].slice.call(arguments))))();
+      ctxs.add(c);
+      if (muted) { try { c.suspend(); } catch (e) {} }
+      return c;
+    };
     Wrapped.prototype = AC.prototype;
     try { window[n] = Wrapped; } catch (e) {}
   });
-  function setCovered(v) {
-    if (v === covered) return;
-    covered = v;
+  function setMuted(v) {
+    if (v === muted) return;
+    muted = v;
     if (v) {
       resumeMedia = [];
       medias.forEach(function (m) { if (!m.paused) { resumeMedia.push(m); try { m.pause(); } catch (e) {} } });
       ctxs.forEach(function (c) { try { c.state === 'running' && c.suspend(); } catch (e) {} });
     } else {
-      ctxs.forEach(function (c) { try { c.state === 'suspended' && c.resume(); } catch (e) {} });
+      ctxs.forEach(function (c) { try { if (c.state === 'suspended') (c.__wosResume || c.resume).call(c); } catch (e) {} });
       resumeMedia.forEach(function (m) { try { origPlay.call(m).catch(function () {}); } catch (e) {} });
       resumeMedia = [];
-      var q = parked; parked = [];
-      q.forEach(function (cb) { raf(cb); });
     }
   }
+  function setCovered(v) {
+    if (v === covered) return;
+    covered = v;
+    setMuted(covered || quiet);
+    if (!v) {
+      var q = parked; parked = [];
+      q.forEach(function (cb) { window.requestAnimationFrame(cb); });
+    }
+  }
+  // 開場剛變成桌布時，等手機浮上來（約 1 秒）再停掉音樂，跟以前開場層收掉的時間一樣
+  function setQuiet(v) {
+    if (!v) { clearTimeout(quietT); quietT = 0; if (quiet) { quiet = false; setMuted(covered); } return; }
+    if (quiet || quietT) return;
+    quietT = setTimeout(function () { quietT = 0; quiet = true; setMuted(true); }, 900);
+  }
   function watchCover() {
-    var fe = null;
-    try { fe = window.frameElement; } catch (e) { fe = null; }
-    var win = fe && fe.parentElement;
+    var win = box;
     if (!win) return;
     // 手機上被蓋住的主畫面會藏起來（hid）；平板上夢境桌面留在 App 視窗後面當背景（covered），一樣停止繪製
-    var check = function () { slow = !!host && !win.classList.contains('front'); setCovered(win.classList.contains('hid') || win.classList.contains('covered')); };
+    var check = function () {
+      var wall = !!host && win.classList.contains('wall');
+      window.__wosWall = wall ? WALL : null;
+      setQuiet(wall);
+      slow = !!host && !win.classList.contains('front');
+      setCovered(win.classList.contains('hid') || win.classList.contains('covered'));
+    };
     new MutationObserver(check).observe(win, { attributes: true, attributeFilter: ['class'] });
     check();
+  }
+  if (quiet) setMuted(true);
+
+  // 手機動態桌布：主畫面空白處的觸控（外殼換算好這個畫面的座標）交給開場自己的 #touch——
+  // 點一下＝漣漪、拖曳＝一路細波、按住＝一圈圈擴散，跟開場時摸湖面一樣
+  var POKE = { down: 'pointerdown', move: 'pointermove', up: 'pointerup', cancel: 'pointercancel' };
+  window.__wosPoke = function (type, x, y, id) {
+    var el = document.getElementById('touch'), t = POKE[type];
+    if (!el || !t || covered || typeof PointerEvent !== 'function') return false;
+    boostT = performance.now() + 2600;
+    var on = t === 'pointerdown' || t === 'pointermove';
+    try {
+      el.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: +x || 0, clientY: +y || 0, pointerId: 7000 + ((id | 0) % 1000), pointerType: 'touch', isPrimary: true, button: t === 'pointermove' ? -1 : 0, buttons: on ? 1 : 0 }));
+    } catch (e) { return false; }
+    return true;
+  };
+
+  // 真的畫出來了（WebGL 有起來、畫了幾格）才告訴外殼 live：手機主畫面這時才把靜態桌布淡掉，不會先露出一片黑；
+  // iOS 偶爾會收回背景分頁的 WebGL，收回時告訴外殼 lost，外殼改回靜態桌布並重新載入
+  var glOK = false, liveSent = false;
+  var origGet = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type) {
+    var c = origGet.apply(this, arguments);
+    if (c && !glOK && this.id === 'gl' && /webgl/i.test(String(type))) {
+      glOK = true;
+      this.addEventListener('webglcontextlost', function () { glOK = false; try { host && host.dream && host.dream('lost', null, window); } catch (e) {} });
+    }
+    return c;
+  };
+  function watchLive() {
+    if (!host || !host.dream) return;
+    var d0 = -1;
+    (function wait() {
+      if (liveSent) return;
+      if (!(window.__ready && glOK)) { setTimeout(wait, 120); return; }
+      if (d0 < 0) d0 = drawn;
+      if (drawn - d0 < 3) { setTimeout(wait, 60); return; }   // 它自己的繪製真的跑了幾格（被蓋住時不算）
+      liveSent = true;
+      try { host.dream('live', null, window); } catch (e) {}
+    })();
   }
 
   // ---------- 5. 打開真的畫面 ----------
@@ -176,6 +254,7 @@
   }
   document.addEventListener('DOMContentLoaded', function () {
     watchCover();
+    watchLive();
     loadReal();
     new MutationObserver(apply).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['src', 'hidden'] });
     var app = document.getElementById('app');

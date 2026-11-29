@@ -434,6 +434,67 @@
     if (W.refresh) W.refresh();
   });
 
+  // 手機的動態桌布（外殼的 <html> 有 wos-livewall）：開場的場景留在主畫面後面繼續動——
+  // 主畫面的底與靜態桌布淡掉（亮度、暗度設定照用），點桌布空白處（不是圖示、小組件、Dock、按鈕）的觸控同時轉給場景：
+  // 點一下起漣漪、拖曳一路細波、按住一圈圈擴散；主畫面原本的滑動換頁、長按編輯照常
+  W.adapt('Home', function () {
+    var O = W.host, PH = null;
+    try { PH = O && window.parent.document.documentElement; } catch (e) { PH = null; }
+    if (!PH) return;
+    var H = document.documentElement;
+    var IMG = '.wos-fit.hroot > div[aria-hidden="true"][style*="inset: -30px"]';
+    var css = document.createElement('style');
+    css.id = 'wos-livewall';
+    css.textContent = [
+      IMG + '{transition:opacity .9s ease}',
+      'html.wos-livewall{color-scheme:light}',
+      'html.wos-livewall,html.wos-livewall body{background:transparent!important}',
+      'html.wos-livewall .wos-fit.hroot{background:transparent!important}',
+      'html.wos-livewall ' + IMG + '{opacity:0!important}',
+      'html.wos-livewall-wait.wos-live-poster ' + IMG + '{background-image:var(--wos-live-poster)!important}'
+    ].join('\n');
+    document.head.appendChild(css);
+    function sync() {
+      ['wos-livewall', 'wos-livewall-wait'].forEach(function (k) { var on = PH.classList.contains(k); if (H.classList.contains(k) !== on) H.classList.toggle(k, on); });
+    }
+    sync();
+    new MutationObserver(sync).observe(PH, { attributes: true, attributeFilter: ['class'] });
+    // 這幾個主題的靜態桌布是開場穿越結束的那一格（信、薔薇、聖誕樹特寫），和場景平常的樣子不一樣：
+    // 場景載入中先放平常那一格（dream-wall/主題-live.webp，先載好才換），淡進動態時才接得起來
+    var LIVE_POSTER = { christmas: 1, valentine: 1, gothic: 1 }, posterTh = null;
+    function poster() {
+      var th = W.dream && W.dream.theme ? W.dream.theme() : '';
+      if (th === posterTh) return;
+      posterTh = th;
+      H.classList.remove('wos-live-poster');
+      if (!LIVE_POSTER[th]) return;
+      var url = 'dream-wall/' + th + '-live.webp', im = new Image();
+      im.onload = function () { if (posterTh !== th) return; H.style.setProperty('--wos-live-poster', 'url("' + url + '")'); H.classList.add('wos-live-poster'); };
+      im.src = url;
+    }
+    poster();
+    window.addEventListener('storage', function (e) { if (e.key === 'warmth.intro.settings') poster(); });
+
+    var SKIP = 'a,button,input,textarea,select,label,[role="button"],[contenteditable],.app,.tile,.wgt,.wid,.gw,.gls';
+    var mine = new Set();
+    function send(type, e) {
+      var f = null;
+      try { f = window.frameElement && window.frameElement.getBoundingClientRect(); } catch (er) { f = null; }
+      try { if (O.wallTouch) O.wallTouch(type, e.clientX + (f ? f.left : 0), e.clientY + (f ? f.top : 0), e.pointerId); } catch (er) {}
+    }
+    document.addEventListener('pointerdown', function (e) {
+      if (!H.classList.contains('wos-livewall') || e.button > 0) return;
+      var t = e.target, hm = document.getElementById('hmroot');
+      if (!t || !t.closest || !hm || !hm.contains(t) || t.closest(SKIP)) return;
+      mine.add(e.pointerId);
+      send('down', e);
+    }, true);
+    document.addEventListener('pointermove', function (e) { if (mine.has(e.pointerId)) send('move', e); }, true);
+    ['pointerup', 'pointercancel'].forEach(function (n) {
+      document.addEventListener(n, function (e) { if (!mine.has(e.pointerId)) return; mine.delete(e.pointerId); send(n === 'pointerup' ? 'up' : 'cancel', e); }, true);
+    });
+  });
+
   // 主畫面以一般視窗開啟、網址帶 ?app=phone 時直接進電話（舊版夢境 Dock 的「電話」；現在的「手機」直接開主畫面）
   W.adapt('Home', function (inst) {
     if (!/[?&]app=phone\b/.test(location.search) || !inst || typeof inst.setState !== 'function') return;

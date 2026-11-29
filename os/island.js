@@ -803,6 +803,7 @@
         if (c && c.name === "wos-theme") { const O = OS(); if (O && O.setTheme) O.setTheme(c.value); setTimeout(paintSettings, 60); return; }
         if (c && c.name === "wos-intro") { const O = OS(); if (O && O.setIntro) O.setIntro(c.value); return; }
         if (c && c.name === "wos-dreamui") { const O = OS(); if (O && O.setDreamUI) O.setDreamUI(c.checked); setTimeout(paintSettings, 60); return; }
+        if (c && c.name === "wos-livewall") { const O = OS(); if (O && O.setLiveWall) O.setLiveWall(c.checked); setTimeout(paintSettings, 60); return; }
         if (!c || !c.matches || !c.matches("input[data-k]")) return;
         const k = c.getAttribute("data-k");
         if (FX_TOGGLES.some((t) => t[0] === k) || k === "island") { const o = readObj(FX_KEY); o[k] = c.checked; writeObj(FX_KEY, o); if (k === "pet") { try { window.WarmthPet && window.WarmthPet.reload(); } catch { /* 略過 */ } } }
@@ -842,6 +843,8 @@
   }
   function homeRows() {
     const O = OS(), cur = (O && O.themeSetting) || "abyss", len = (O && O.introSetting) || "short", ui = !O || O.dreamUI !== false;
+    const live = !!(O && O.liveWall), hasLive = !!(O && "liveWall" in O);
+    let low = false; try { low = localStorage.getItem("warmth.lowpower") === "1"; } catch { low = false; }
     const opt = (name, v, t, d, on) => `<label class="fxp-row"><span><b>${t}</b><small>${d}</small></span><input class="fxp-sw fxp-radio" type="radio" name="${name}" value="${v}"${on ? " checked" : ""} aria-label="${t}"></label>`;
     const TH = [
       ["abyss", "深藍夢境", "月光湖面、蝴蝶與漣漪"],
@@ -852,7 +855,8 @@
       ["auto", "自動・節日", "聖誕、情人節、萬聖節前後自動換，其他時候是蒸汽夢境"]
     ];
     return `<h3>開場與主題</h3><div class="fxp-group">` +
-      `<label class="fxp-row"><span><b>手機跟著開場主題</b><small>桌布、App 圖示、時間與文字、小組件、靈動島與通知，都換成開場的風格</small></span><input class="fxp-sw" type="checkbox" role="switch" name="wos-dreamui"${ui ? " checked" : ""} aria-label="手機跟著開場主題"></label></div>` +
+      `<label class="fxp-row"><span><b>手機跟著開場主題</b><small>桌布、App 圖示、時間與文字、小組件、靈動島與通知，都換成開場的風格</small></span><input class="fxp-sw" type="checkbox" role="switch" name="wos-dreamui"${ui ? " checked" : ""} aria-label="手機跟著開場主題"></label>` +
+      (hasLive ? `<label class="fxp-row${low ? " off" : ""}"><span><b>動態桌布</b><small>${low ? "省電模式開著，桌布先用靜態的；關掉省電模式就會動" : "開場的場景留在手機主畫面繼續動，點桌布空白處跟開場一樣會有反應；打開 App 時暫停。桌布要是開場主題的那張，會比較耗電"}</small></span><input class="fxp-sw" type="checkbox" role="switch" name="wos-livewall"${live ? " checked" : ""}${low ? " disabled" : ""} aria-label="動態桌布"></label>` : "") + `</div>` +
       `<div class="fxp-group" style="margin-top:10px">` + TH.map((t) => opt("wos-theme", t[0], t[1], t[2], cur === t[0])).join("") + `</div>` +
       `<p class="fxp-note">換了主題，手機的桌布和 App 圖示會跟著換成那個主題（在主畫面的桌布或 Icon 工坊另外選了，就以你選的為準）。平板上手機後面的背景也是這個主題。</p>` +
       `<h3>開場動畫</h3><div class="fxp-group">` +

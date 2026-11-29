@@ -25,7 +25,8 @@
   const OS_PATH = new URL(OS_BASE).pathname;
   const PLAIN = new Set(["IconStudio", "Anima", "AI", "Abyss", "Frames", "Pet", "NeonEntry", "Gashapon", "Eats"]);   // 不是 .dc.html 的畫面
   // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html，五個主題，設定存在 warmth.intro.settings）在主畫面上面一層播，
-  // 播完淡出、露出手機；平板上它留在手機後面當背景。手機的桌布與圖示跟著開場主題（在桌布或 Icon 工坊另外選了就以使用者的為準）
+  // 播完淡出、露出手機；平板上它留在手機後面當背景，手機上它留在主畫面後面當動態桌布（可以在設定關掉）。
+  // 手機的桌布與圖示跟著開場主題（在桌布或 Icon 工坊另外選了就以使用者的為準）
   const INTRO_KEY = "warmth.intro.settings";
   const homeName = () => "Home";
   const DREAMS = { abyss: "深藍夢境", vapor: "蒸汽夢境", christmas: "冬日奇蹟之樹", valentine: "巧克力情書", gothic: "薔薇夜宴" };
@@ -127,8 +128,22 @@
   }
 
   // ---------- 開場層：開場動畫在手機主畫面上面播，播完淡出、手機浮上來；平板上留在手機後面當背景 ----------
-  let dream = null, dreamFrame = null, dreamFront = false;
+  // 手機的動態桌布：桌布是開場主題的那張時，開場層不收掉，留在主畫面後面繼續動（.wall），主畫面的底變透明（html.wos-livewall）；
+  // 點桌布空白處的觸控轉給場景（wallTouch）。App 蓋滿主畫面時暫停，蓋超過 90 秒就先收掉，回主畫面再接上（中間看到的是靜態桌布）
+  let dream = null, dreamFrame = null, dreamFront = false, dreamLive = false, idleT = 0, holdLive = false;
   const DREAM_NIGHT = { abyss: "#010208", vapor: "#180E26", christmas: "#05070B", valentine: "#120908", gothic: "#060407" };
+  const LIVE_KEY = "warmth.livewall";
+  // 動態桌布開著：沒有自己關掉、沒開省電模式；裝置要求減少動態效果時預設關（開場設定裡關掉「減少動態效果」或自己打開就照開）
+  function liveOn() {
+    let v = null, low = false;
+    try { v = localStorage.getItem(LIVE_KEY); low = localStorage.getItem("warmth.lowpower") === "1"; } catch { /* 略過 */ }
+    if (v === "off" || low) return false;
+    return v === "on" || !reduced() || introSettings().reduce === false;
+  }
+  function wallIsDream() {   // 主畫面的桌布還是開場主題的那張（自己選了別的桌布就不用動態的）
+    try { const w = JSON.parse(localStorage.getItem("warmth.wallpaper") || "null"); return !!(w && w.id === "dream:" + dreamTheme()); } catch { return false; }
+  }
+  const liveWall = () => !!layer && !geom().tablet && liveOn() && wallIsDream();
   function introDue() {   // 這個分頁還沒播過開場（或剛從登入頁銜接過來）
     try {
       const ss = sessionStorage;
@@ -137,41 +152,82 @@
       return introSettings().intro !== "off";
     } catch { return false; }
   }
-  function makeDream(front) {
-    if (dream || !layer) return;
-    dream = document.createElement("div");
-    dream.className = "wos-opening" + (front ? " front" : "");
-    dream.setAttribute("aria-label", "開場");
+  function dreamFrameEl() {
     const fr = document.createElement("iframe");
     fr.className = "wos-opening-frame";
     fr.title = "開場";
     fr.allow = "autoplay; fullscreen";
     fr.src = urlOf("Abyss");
+    return fr;
+  }
+  function makeDream(front) {
+    if (dream || !layer) return;
+    dream = document.createElement("div");
+    // .wall 要在 iframe 載入前就加上：開場層一開始就用桌布的視角、不出聲
+    dream.className = "wos-opening" + (front ? " front" : liveWall() ? " wall" : "");
+    dream.setAttribute("aria-label", "開場");
+    const fr = dreamFrameEl();
     dream.appendChild(fr);
     layer.insertBefore(dream, layer.firstChild);
     dreamFrame = fr;
     dreamFront = !!front;
+    dreamLive = false;
     if (front) html.classList.add("wos-dreaming");
   }
   function dropDream() {
     if (!dream) return;
+    clearTimeout(idleT); idleT = 0;
     try { dreamFrame.src = "about:blank"; } catch { /* 略過 */ }
     dream.remove();
-    dream = null; dreamFrame = null; dreamFront = false;
+    dream = null; dreamFrame = null; dreamFront = false; dreamLive = false;
+    paintLive();
   }
-  // 平板：手機上面開著 App 時背景暫停繪製；手機：主畫面蓋滿整個螢幕，開場層收掉省電
+  // 換主題、WebGL 被收回：換一個新的 iframe 重新載入場景（載好之前主畫面先顯示靜態桌布；舊的那頁收掉前回報的 live 不算）
+  function reloadDream() {
+    if (!dream || !dreamFrame || dreamFront) return;
+    dreamLive = false;
+    paintLive();
+    try { sessionStorage.setItem("warmth.intro.session", "1"); } catch { /* 略過 */ }
+    const old = dreamFrame, fr = dreamFrameEl();
+    try { old.src = "about:blank"; } catch { /* 略過 */ }
+    old.replaceWith(fr);
+    dreamFrame = fr;
+  }
+  // 主畫面要不要變透明、露出後面的場景：開場層是手機桌布，而且場景真的畫出來了（wos-livewall）；
+  // 場景還在載入時是 wos-livewall-wait（主畫面先放和場景平常樣子一樣的靜態圖，載好再淡掉）
+  function paintLive() {
+    const wall = !!(dream && !dreamFront && !holdLive && dream.classList.contains("wall"));
+    const on = wall && dreamLive, wait = wall && !dreamLive;
+    if (html.classList.contains("wos-livewall") !== on) html.classList.toggle("wos-livewall", on);
+    if (html.classList.contains("wos-livewall-wait") !== wait) html.classList.toggle("wos-livewall-wait", wait);
+  }
+  // 平板：手機上面開著 App 時背景暫停繪製；手機：桌布是開場主題的就留著當動態桌布（App 蓋滿主畫面時暫停），否則收掉省電
   function syncDream() {
     if (!layer || dreamFront) return;
-    const tab = geom().tablet;
-    if (dream && !tab) { dropDream(); return; }
-    if (!dream && tab && booted && wins.length) makeDream(false);
-    if (dream) dream.classList.toggle("covered", wins.length > 1);
+    const tab = geom().tablet, wall = !tab && liveWall();
+    const h = wins[0], homeHidden = !h || h.el.classList.contains("hid");
+    if (dream && !tab && !wall) { dropDream(); return; }
+    if (!dream && booted && wins.length && (tab || (wall && !homeHidden))) makeDream(false);
+    if (!dream) { paintLive(); return; }
+    dream.classList.toggle("wall", wall);
+    const cov = wall ? homeHidden : wins.length > 1;
+    dream.classList.toggle("covered", cov);
+    if (wall && cov) { if (!idleT) idleT = setTimeout(() => { idleT = 0; if (dream && dream.classList.contains("wall") && dream.classList.contains("covered")) dropDream(); }, 90000); }
+    else { clearTimeout(idleT); idleT = 0; }
+    paintLive();
   }
-  // 開場播到穿越結束：開場層退到後面，手機主畫面從下方浮上來
+  // 開場播到穿越結束：開場層退到後面，手機主畫面從下方浮上來（手機的動態桌布：開場層就留下來當桌布）
   function reveal() {
     if (!dream || !dreamFront) return;
     dreamFront = false;
     dream.classList.remove("front");
+    if (liveWall()) {
+      // 穿越結束那一刻，場景會直接切回平常的樣子（例如薔薇特寫切回宴會廳）：主畫面先帶著靜態桌布（就是穿越結束那一格）浮上來，
+      // 切完之後靜態桌布再淡掉，露出一直在動的場景
+      dream.classList.add("wall");
+      holdLive = true;
+      setTimeout(() => { holdLive = false; paintLive(); }, reduced() ? 400 : 1100);
+    }
     const h = wins[0];
     uncover();
     if (h) {
@@ -209,12 +265,18 @@
   }
   rootSkin();
   window.addEventListener("storage", (e) => {
-    if (e.key === "warmth.dream.ui") { rootSkin(); if (dreamOn()) applySkin(); return; }
+    // 主畫面換了桌布、動態桌布或省電模式開關：手機的動態桌布跟著開或關
+    if (e.key === "warmth.wallpaper" || e.key === LIVE_KEY || e.key === "warmth.lowpower") { if (booted) syncDream(); return; }
+    if (e.key === "warmth.dream.ui") { rootSkin(); if (dreamOn()) applySkin(); if (booted) syncDream(); return; }
     if (e.key !== INTRO_KEY) return;
+    const th0 = shownTheme;
     applySkin();
     rootSkin();
     html.style.setProperty("--wos-boot-bg", DREAM_NIGHT[dreamTheme()]);
+    shownTheme = dreamTheme();
+    if (booted) { const had = !!dream; syncDream(); if (had && th0 !== shownTheme) reloadDream(); }   // 別的分頁換了主題：場景也換
   });
+  let shownTheme = dreamTheme();
 
   // ---------- 動畫小工具：先寫好最終樣式，再用 Web Animations 從起點補過去 ----------
   function frames(el, kf, dur, easing, final) {
@@ -305,8 +367,9 @@
       w.waiters.push(() => { clearTimeout(t); res(true); });
     });
   }
-  function showWin(w) { w.el.classList.remove("hid", "pre"); }
-  function hideWin(w) { w.el.classList.add("hid"); w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.shade.style.opacity = ""; }
+  // 主畫面露出來或藏起來時，手機的動態桌布跟著繼續或暫停（開關 App 的轉場中主畫面看得到，桌布還在動）
+  function showWin(w) { w.el.classList.remove("hid", "pre"); if (w === wins[0]) syncDream(); }
+  function hideWin(w) { w.el.classList.add("hid"); w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.shade.style.opacity = ""; if (w === wins[0]) syncDream(); }
   function resetWin(w) { stopAnims(w.el); stopAnims(w.shade); w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.el.style.borderRadius = ""; w.shade.style.opacity = ""; }
   function removeWin(w) { clearTimeout(w.loadT); w.unloaded = true; try { w.frame.src = "about:blank"; } catch { /* 略過 */ } w.el.remove(); }
   function markTop() {
@@ -652,7 +715,7 @@
       if (due) h.el.classList.add("wos-held");
       wins.push(h);
       layer.appendChild(h.el);
-      if (due) makeDream(true); else if (geom().tablet) makeDream(false);
+      if (due) makeDream(true); else if (geom().tablet || liveWall()) makeDream(false);
       markTop();
     }
     const was = visible;
@@ -1089,7 +1152,10 @@
       applySkin();
       rootSkin();
       html.style.setProperty("--wos-boot-bg", DREAM_NIGHT[dreamTheme()]);
-      if (dream && dreamFrame && !dreamFront) { try { sessionStorage.setItem("warmth.intro.session", "1"); dreamFrame.contentWindow.location.reload(); } catch { /* 略過 */ } }
+      shownTheme = dreamTheme();
+      const had = !!dream;
+      syncDream();
+      if (had) reloadDream();
     },
     /** 手機跟著開場主題（桌布、圖示、時間與文字、通知）：true／false */
     get dreamUI() { return dreamOn(); },
@@ -1099,6 +1165,21 @@
       if (on) applySkin();
       // 其他畫面靠 storage 事件更新；主畫面另外重畫一次
       try { wins.forEach((w) => { const W2 = w.frame.contentWindow; if (W2 && W2.WOS && W2.WOS.refresh) W2.WOS.refresh(); }); } catch { /* 略過 */ }
+    },
+    /** 手機的動態桌布：開場的場景留在主畫面後面繼續動、點桌布空白處有反應（桌布要是開場主題的那張；省電模式時不動） */
+    get liveWall() { return liveOn(); },
+    get liveWallActive() { return html.classList.contains("wos-livewall"); },
+    setLiveWall(on) {
+      try { localStorage.setItem(LIVE_KEY, on ? "on" : "off"); } catch { /* 略過 */ }
+      if (booted) syncDream();
+    },
+    /** 主畫面桌布空白處的觸控（type：down｜move｜up｜cancel；x、y 是整個畫面的座標）轉給後面的場景；有轉過去回傳 true */
+    wallTouch(type, x, y, id) {
+      if (!dream || !dreamFrame || dreamFront || !html.classList.contains("wos-livewall") || dream.classList.contains("covered")) return false;
+      try {
+        const W2 = dreamFrame.contentWindow, r = dreamFrame.getBoundingClientRect();
+        return !!(W2 && typeof W2.__wosPoke === "function" && W2.__wosPoke(type, x - r.left, y - r.top, id));
+      } catch { return false; }
     },
     /** 開場長度："full"｜"short"｜"off" */
     setIntro(mode) {
@@ -1110,9 +1191,17 @@
       const th = { Abyss: "abyss", Vapor: "vapor", Christmas: "christmas", Valentine: "valentine", Gothic: "gothic", Auto: "auto" }[name];
       if (th) this.setTheme(th);
     },
-    /** 開場層回報狀態：gate、intro、welcome、passage…；arrive＝穿越結束要露出手機；night＝這個主題的夜色 */
-    dream(state, night) {
+    /** 開場層回報狀態：gate、intro、welcome、passage…；arrive＝穿越結束要露出手機；night＝這個主題的夜色；
+        live＝場景真的畫出來了（手機的動態桌布這時才把主畫面變透明）；lost＝WebGL 被收回（先回靜態桌布，重新載入） */
+    dream(state, night, win) {
+      if ((state === "live" || state === "lost") && win && (!dreamFrame || dreamFrame.contentWindow !== win)) return;   // 已經換掉的舊場景
       if (night && /^#[0-9a-f]{3,8}$/i.test(night)) html.style.setProperty("--wos-boot-bg", night);
+      if (state === "live") { dreamLive = true; paintLive(); return; }
+      if (state === "lost") {
+        dreamLive = false; paintLive();
+        if (dream && !dreamFront && dream.classList.contains("wall")) setTimeout(() => { if (!document.hidden) reloadDream(); else document.addEventListener("visibilitychange", reloadDream, { once: true }); }, 400);
+        return;
+      }
       if (state === "arrive" || state === "desktop") reveal();
       else if (dreamFront) html.classList.add("wos-dreaming");
     },
