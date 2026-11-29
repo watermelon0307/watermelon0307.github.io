@@ -16,7 +16,7 @@
     var o = null;
     try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
     o = o && typeof o === 'object' ? o : {};
-    var mode = ['auto', 'server', 'key', 'local'].indexOf(o.mode) >= 0 ? o.mode : 'auto';
+    var mode = ['auto', 'server', 'key', 'local'].indexOf(o.mode) >= 0 ? o.mode : 'local';
     return { mode: mode, key: String(o.key || '').trim(), engine: o.engine === 'gemini' || o.engine === 'vision' ? o.engine : '', model: String(o.model || ''), local: o.local !== false, server: String(o.server || '').trim() };
   }
   function setConfig(p) {
@@ -280,8 +280,9 @@
     var mode = c.mode;
     var trySrv = (mode === 'auto' || mode === 'server') && !!serverURL() && (mode === 'server' || !blocked());
     var localOK = !opt.noLocal && c.local !== false;
-    var useLocal = mode === 'local' || (!trySrv && !c.key);
-    if (useLocal && mode !== 'local' && !localOK) return Promise.reject(new Error('還沒有設定文字辨識'));
+    var wantLocal = mode === 'local' || (!trySrv && !c.key);   // 這次本來要用瀏覽器內建辨識
+    var useLocal = wantLocal && localOK;                        // 但自動辨識（noLocal）不硬跑 Tesseract，交給上層軟性略過
+    if (wantLocal && !useLocal) return Promise.reject(new Error('還沒有設定文字辨識'));
     var p = toBlob(src).then(function (blob) {
       return canvasOf(blob, useLocal ? 1800 : 1600, opt.sticker ? 360 : 0);
     }).then(function (cv) {
