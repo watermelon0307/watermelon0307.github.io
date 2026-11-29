@@ -75,6 +75,7 @@
     frames: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 8a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM7.6 18a5 5 0 0 1 8.8 0',
     widgets: 'M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z',
     keys: 'M3 7h18v10H3zM6.5 10h.01M9.5 10h.01M12.5 10h.01M15.5 10h.01M18 10h.01M7 14h10',
+    camera: 'M4 8h3.5L9 5.5h6L16.5 8H20v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
   };
   const APPS = [
     ['Home', '主畫面', 'sys', I.home, '#C9B8FF', '#8FBEFF', 'pastel-desktop'],
@@ -85,6 +86,7 @@
     ['Photos', '相簿', 'sys', I.photos, '#FFE9A8', '#FF9FCF', 'dusty-memory'],
     ['Music', '音樂', 'sys', I.music, '#C9B8FF', '#FF9AD5', 'none'],
     ['AI', 'AI 與語音', 'sys', I.ai, '#9FB4FF', '#5A6BD8', 'none'],
+    ['Camera', '相機', 'sys', I.camera, '#E4EEFF', '#8FBEFF', 'none'],
     ['Main', '聊天', 'chat', I.chat, '#8FD3FF', '#A68FFF', 'weightless-blue'],
     ['Messages', '短信', 'chat', I.sms, '#9BFFD6', '#2FD39A', 'cool-blue'],
     ['Moments', '朋友圈', 'chat', I.moments, '#FFE9A8', '#FF9FCF', 'iridescent-glass'],

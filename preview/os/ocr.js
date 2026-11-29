@@ -102,6 +102,7 @@
     x.http = r.status;
     x.disabled = /has not been used|is disabled|SERVICE_DISABLED|API_KEY_SERVICE_BLOCKED|are blocked|not enabled/i.test(msg) || /SERVICE_DISABLED/.test(JSON.stringify(e.details || ''));
     x.badKey = /API key not valid|API_KEY_INVALID|invalid api key/i.test(msg);
+    x.billing = /billing/i.test(msg) || /BILLING_DISABLED/.test(JSON.stringify(e.details || ''));
     return x;
   }
   function vision(key, img) {
@@ -203,7 +204,9 @@
         if (e.badKey) throw new Error('Google API Key 不對：請到「AI 與語音 → 圖片文字辨識」重新貼一次');
         if (e.disabled || e.http === 403 || e.status === 'PERMISSION_DENIED') {
           return viaGemini().catch(function (e2) {
-            throw new Error('這把 Google 金鑰還不能用 Cloud Vision，也不能用 Gemini。到 Google Cloud 主控台為這個專案啟用「Cloud Vision API」就可以了。（' + String(e2.message || '').slice(0, 120) + '）');
+            throw new Error(e.billing
+              ? '這把 Google 金鑰的專案還沒綁定帳單，Cloud Vision 不能用（每月前 1000 張免費，但要先綁定帳單），也不能用 Gemini。到 Google Cloud 主控台為這個專案綁定帳單就可以了。（' + String(e2.message || '').slice(0, 120) + '）'
+              : '這把 Google 金鑰還不能用 Cloud Vision，也不能用 Gemini。到 Google Cloud 主控台為這個專案啟用「Cloud Vision API」就可以了。（' + String(e2.message || '').slice(0, 120) + '）');
           });
         }
         throw e;

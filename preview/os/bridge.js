@@ -227,7 +227,7 @@
 
   // ---------- 疊一層：在這個畫面裡面打開另一個畫面（聊天裡的朋友圈），不用跳出 App；返回就收起來 ----------
   var NESTABLE = { Main: ['Moments'], Studio: ['IconStudio', 'Keyboard'] }, PREWARM = { Main: 1 }, nest = null;
-  var PLAIN_PG = { IconStudio: 1, Anima: 1, AI: 1, Abyss: 1, Frames: 1, Pet: 1, NeonEntry: 1, Gashapon: 1, Eats: 1, OST: 1, Create: 1 };   // 不是 .dc.html 的畫面
+  var PLAIN_PG = { IconStudio: 1, Anima: 1, AI: 1, Abyss: 1, Frames: 1, Pet: 1, NeonEntry: 1, Gashapon: 1, Eats: 1, OST: 1, Create: 1, Camera: 1 };   // 不是 .dc.html 的畫面
   function canNest(pg) { return !!(host && !NEST && NESTABLE[PAGE] && NESTABLE[PAGE].indexOf(pg) >= 0); }
   function nestCSS() {
     if (document.getElementById('wos-nest-css')) return;

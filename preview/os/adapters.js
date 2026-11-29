@@ -89,6 +89,18 @@
   // ============================================================
   // 主畫面：聊天未讀、信箱未讀、信箱小組件
   // ============================================================
+  // 主畫面的「新霓地圖」：打開新霓市就直接進城市地圖（網址帶 #map）
+  W.adapt('NeonCity', function (inst) {
+    if (!/#map\b/.test(location.hash) || !inst || typeof inst.dockGo !== 'function') return;
+    var n = 0;
+    (function tryMap() {
+      var s = inst.state || {};
+      if (s.mapOn) return;
+      if ((s.tr || s.nt || !s.dist) && n++ < 20) { setTimeout(tryMap, 250); return; }
+      try { inst.dockGo('map'); } catch (e) { /* 略過 */ }
+    })();
+  });
+
   W.adapt('Home', function (inst) {
     if (!LIVE) return;
     function letters(chars) {
@@ -359,7 +371,9 @@
     var box = document.createElement('div');
     box.className = 'gc';
     box.style.cssText = 'border-radius:24px;overflow:hidden';
+    var inst0 = false; try { inst0 = !!(host && host.installed); } catch (er) { inst0 = false; }
     box.innerHTML =
+      row('install', '加入主畫面', inst0 ? '已經從主畫面打開 · 全螢幕，也收得到通知' : '從主畫面打開是全螢幕、沒有網址列，TA 的通知也收得到', ['#C9B8FF', '#6F8BFF'], 'M5 3.5h14v17H5zM12 8.5v7M8.5 12h7') + '<div class="dv"></div>' +
       row('studio', '鍵盤・組件・Icon', '都在上面的介面工作室：快速美化最後幾個分頁', ['#FFB3D9', '#B49CFF'], 'M3.5 7h17v10.5h-17zM7 10.4h.01M10.3 10.4h.01M13.7 10.4h.01M17 10.4h.01M7 14h10') + '<div class="dv"></div>' +
       row('frames', '頭像框工坊', '530 多款頭像框、貼紙、材質與動態特效，做好可以戴在聊天和朋友圈', ['#F6E2B8', '#C99A5B'], 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 1.5v2M4.6 4.6l1.4 1.4M19.4 4.6L18 6') + '<div class="dv"></div>' +
       row('pet', '桌寵小屋', '孵出棉花兔、夜影貓、水晶龍，用陪伴值養大、分支進化，牠們會跟著你在做的事換動作', ['#FFD1E5', '#B49CFF'], 'M12 3.5c-3.6 0-6.5 5-6.5 9.2A6.5 6.5 0 0 0 12 19.5a6.5 6.5 0 0 0 6.5-6.8c0-4.2-2.9-9.2-6.5-9.2zM9.5 12.5h.01M14.5 12.5h.01M10.5 15.2c.8.6 2.2.6 3 0') + '<div class="dv"></div>' +
@@ -373,6 +387,7 @@
       var id = b.getAttribute('data-wos');
       if (id === 'studio') { try { sessionStorage.setItem('wos.studio.reveal', '1'); } catch (er) {} W.go('Studio', b); return; }
       if (id === 'frames') { W.go('Frames.html', b); return; }
+      if (id === 'install') { if (host && host.installGuide) host.installGuide(); else W.toast('請從 WARMTH OS 主畫面打開完整 App'); return; }
       if (id === 'pet') { W.go('Pet.html', b); return; }
       if (id === 'music') { if (host && host.music) host.music.setup(); else W.toast('請從 WARMTH OS 主畫面打開完整 App'); return; }
       if (id === 'fx') { var isl = null; try { isl = window.top.WarmthIsland; } catch (er) { isl = null; } if (isl) isl.settings(); else W.toast('請從 WARMTH OS 主畫面打開完整 App'); return; }
@@ -1202,6 +1217,20 @@
     });
   }
   W.adapt('Moments', function () { var f = document.getElementById('mfeed'); if (f) wearMoments(f); });
+  // 相機的「發朋友圈」：打開發文框，照片已經放好
+  W.adapt('Moments', function (inst) {
+    if (!inst || typeof inst.openComp !== 'function') return;
+    function take() {
+      var v = null;
+      try { v = JSON.parse(sessionStorage.getItem('warmth.moments.compose') || 'null'); } catch (e) { v = null; }
+      if (!v || !Array.isArray(v.imgs) || !v.imgs.length || Date.now() - (v.t || 0) > 120000) return;
+      try { sessionStorage.removeItem('warmth.moments.compose'); } catch (e) { /* 略過 */ }
+      setTimeout(function () { try { inst.openComp({ imgs: v.imgs.slice(0, 9).map(function (d) { return { d: d }; }) }); } catch (e) { /* 略過 */ } }, 380);
+    }
+    take();
+    document.addEventListener('wos:shown', function () { setTimeout(take, 80); });
+    window.addEventListener('focus', take);
+  });
 
   // 朋友圈：滑動時漸進模糊＋多層景深、上下緣漸進模糊、按住卡片立體傾斜、點擊光效
   W.adapt('Moments', function () {

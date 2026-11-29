@@ -23,7 +23,7 @@
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
-  const PLAIN = new Set(["IconStudio", "Anima", "AI", "Abyss", "Frames", "Pet", "NeonEntry", "Gashapon", "Eats", "OST", "Create"]);   // 不是 .dc.html 的畫面
+  const PLAIN = new Set(["IconStudio", "Anima", "AI", "Abyss", "Frames", "Pet", "NeonEntry", "Gashapon", "Eats", "OST", "Create", "Camera"]);   // 不是 .dc.html 的畫面
   // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html，五個主題，設定存在 warmth.intro.settings）在主畫面上面一層播，
   // 播完淡出、露出手機；平板上它留在手機後面當背景，手機上它留在主畫面後面當動態桌布（可以在設定關掉）。
   // 手機的桌布與圖示跟著開場主題（在桌布或 Icon 工坊另外選了就以使用者的為準）
@@ -40,7 +40,7 @@
     Home: "主畫面", Main: "聊天", Messages: "短信", Moments: "朋友圈", Forum: "ANGEL TALK", Closet: "衣櫃", Mood: "心情日曆",
     Me: "我的", Photos: "相簿", Music: "音樂", Cycle: "月汐", NeonCity: "新霓市", Notes: "備忘錄", Wallet: "虹幣錢包",
     Clock: "時鐘", Settings: "設定", Diary: "手帳", Keyboard: "鍵盤", Components: "組件", Studio: "介面工作室",
-    StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 與語音", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市入境", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Create: "角色創建",
+    StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 與語音", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市入境", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建",
     Abyss: "開場",
   };
   const IOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -83,6 +83,7 @@
   function uncover() {
     html.classList.remove("wos-boot");
     maybeCreate();
+    maybeInstallHint();
     if (!splash) return;
     const el = splash;
     splash = null;
@@ -104,6 +105,156 @@
       try { sessionStorage.setItem("warmth.create.session", "1"); } catch { /* 略過 */ }
       nav(urlOf("Create") + "?first=1", {});
     }, 900);
+  }
+
+  // ---------- 加入主畫面：從主畫面打開是全螢幕（沒有網址列），也收得到通知 ----------
+  // 第一次在瀏覽器裡打開時，主畫面下方出現一張小卡（只出現一次，不擋畫面）；設定裡隨時可以再看「加入主畫面」說明
+  const INSTALL_KEY = "warmth.install.hint";
+  let installEvt = null, instCard = null, instSheet = null, instT = 0;
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; });
+  window.addEventListener("appinstalled", () => { installEvt = null; try { localStorage.setItem(INSTALL_KEY, "done"); } catch { /* 略過 */ } closeInstall(); });
+  function installEnv() {
+    const ua = navigator.userAgent || "";
+    let standalone = false;
+    try { standalone = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches; } catch { standalone = false; }
+    const APPS = [[/\bGSA\//, "Google"], [/Instagram/i, "Instagram"], [/FBAN|FBAV|FB_IAB|FBIOS/, "Facebook"], [/\bLine\//i, "LINE"], [/Barcelona|Threads/i, "Threads"],
+      [/MicroMessenger/i, "微信"], [/KAKAOTALK/i, "KakaoTalk"], [/Snapchat/i, "Snapchat"], [/Pinterest/i, "Pinterest"], [/TikTok|musical_ly|BytedanceWebview|aweme/i, "TikTok"],
+      [/Twitter/i, "X"], [/Discord/i, "Discord"], [/WhatsApp/i, "WhatsApp"], [/Telegram/i, "Telegram"], [/Messenger/i, "Messenger"]];
+    const hit = APPS.find((a) => a[0].test(ua));
+    const android = /Android/i.test(ua);
+    return {
+      standalone, android, ios: IOS, inApp: !!hit, app: hit ? hit[1] : "",
+      iosOther: IOS && /CriOS|FxiOS|EdgiOS|OPiOS/.test(ua),
+      chromeIOS: IOS && /CriOS/.test(ua),
+      ipad: IOS && (/iPad/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)),
+      prompt: !!installEvt,
+    };
+  }
+  const SHARE_I = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M8 7.5l4-4 4 4M6.5 11H5.5v9h13v-9h-1"/></svg>';
+  const ADD_I = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM12 8.5v7M8.5 12h7"/></svg>';
+  const DOTS_I = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h.01M12 12h.01M18 12h.01"/></svg>';
+  const HOME_I = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.2 12 4.8l8 6.4V20H4z"/></svg>';
+  const pageURL = () => location.origin + location.pathname.replace(/index\.html$/, "");
+  function copyURL() {
+    const u = pageURL(), ok = () => toastI("已複製網址：打開 Safari，貼到網址列"), bad = () => toastI("複製不了，請手動記下：" + u);
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(u).then(ok, () => (legacyCopy(u) ? ok() : bad())); return; } } catch { /* 略過 */ }
+    if (legacyCopy(u)) ok(); else bad();
+  }
+  function legacyCopy(u) {
+    try { const t = document.createElement("textarea"); t.value = u; t.setAttribute("readonly", ""); t.style.cssText = "position:fixed;left:-9999px;top:0"; document.body.append(t); t.select(); t.setSelectionRange(0, u.length); const r = document.execCommand("copy"); t.remove(); return r; } catch { return false; }
+  }
+  function toastI(msg) {
+    const box = instSheet || instCard;
+    if (!box) { toast(msg); return; }
+    let t = box.querySelector(".wos-inst-toast");
+    if (!t) { t = document.createElement("div"); t.className = "wos-inst-toast"; t.setAttribute("role", "status"); box.append(t); }
+    t.textContent = msg; t.classList.add("on");
+    clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("on"), 2600);
+  }
+  function stepsHTML(env) {
+    const st = (n, html) => `<li><b>${n}</b><span>${html}</span></li>`;
+    const where = env.ipad ? "在右上角" : "在畫面下方";
+    if (env.standalone) {
+      return `<p class="wos-inst-ok">${HOME_I}<span>已經是從主畫面打開的全螢幕版本了。</span></p>`;
+    }
+    if (env.inApp) {
+      return `<p class="wos-inst-warn">你現在在「${env.app}」App 裡面的瀏覽器，這種瀏覽器沒有「加入主畫面」。</p><ol class="wos-inst-steps">` +
+        st(1, `點右上角的 <i>${DOTS_I}</i> 或分享鍵，選「在 Safari 中打開」${env.android ? "（Android：選「在瀏覽器中開啟」）" : ""}。沒有這個選項就按下面「複製網址」，打開 Safari 貼上`) +
+        st(2, env.android ? "在 Chrome 按右上角「⋮」→「加到主畫面」或「安裝應用程式」" : `在 Safari 按「分享」<i>${SHARE_I}</i> →「加入主畫面」<i>${ADD_I}</i> →「加入」`) +
+        st(3, "之後從主畫面的「餘溫」圖示打開") + `</ol><button type="button" class="wos-inst-btn" data-i="copy">複製網址</button>`;
+    }
+    if (env.android) {
+      if (env.prompt) return `<p class="wos-inst-lead">裝好之後從主畫面打開，就是全螢幕、沒有網址列。</p><button type="button" class="wos-inst-btn p" data-i="prompt">安裝到主畫面</button>`;
+      return `<ol class="wos-inst-steps">` + st(1, "點瀏覽器右上角的「⋮」") + st(2, "選「安裝應用程式」或「加到主畫面」") + st(3, "之後從主畫面的「餘溫」圖示打開") + `</ol>`;
+    }
+    if (env.ios) {
+      return `<ol class="wos-inst-steps">` +
+        st(1, `按${env.iosOther ? "網址列旁邊" : " Safari "}的「分享」<i>${SHARE_I}</i>（${env.iosOther ? "在網址列附近" : where}）`) +
+        st(2, `往下滑，選「加入主畫面」<i>${ADD_I}</i>`) +
+        st(3, "按「加入」，之後從主畫面的「餘溫」圖示打開") + `</ol>` +
+        `<p class="wos-inst-tip">分享選單裡沒有「加入主畫面」？可能是從 LINE、IG、Google 這類 App 點開的：點右上角 <i>${DOTS_I}</i> 選「在 Safari 中打開」，再照上面做。<button type="button" class="wos-inst-link" data-i="copy">複製網址</button></p>`;
+    }
+    if (env.prompt) return `<p class="wos-inst-lead">裝好之後會像一般 App 一樣，在自己的視窗打開。</p><button type="button" class="wos-inst-btn p" data-i="prompt">安裝</button>`;
+    return `<ol class="wos-inst-steps">` + st(1, "用手機的 Safari（iPhone、iPad）或 Chrome（Android）打開這個網址") + st(2, "分享 →「加入主畫面」，或瀏覽器選單 →「安裝應用程式」") + `</ol><button type="button" class="wos-inst-btn" data-i="copy">複製網址</button>`;
+  }
+  function installGuide() {
+    closeInstall(true);
+    if (!layer) return;
+    const env = installEnv();
+    const el = document.createElement("div");
+    el.className = "wos-inst-wrap";
+    el.innerHTML = `<button type="button" class="wos-inst-scrim" data-i="close" aria-label="關閉"></button>` +
+      `<section class="wos-inst-sheet" role="dialog" aria-modal="true" aria-labelledby="wos-inst-h"><i class="wos-inst-grab" aria-hidden="true"></i>` +
+      `<header><img src="icons/apple-touch-icon.png" alt="" width="52" height="52"><div><h2 id="wos-inst-h">加入主畫面</h2><p>${env.standalone ? "你已經在用主畫面版本" : "從主畫面打開是全螢幕、沒有網址列，TA 的通知也收得到"}</p></div>` +
+      `<button type="button" class="wos-inst-x" data-i="close" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>` +
+      stepsHTML(env) +
+      (env.ios || env.standalone ? `<div class="wos-inst-data"><b>資料怎麼帶過去</b><span>${env.standalone ? "原本在瀏覽器裡玩的進度不會自動過來：在瀏覽器版到「設定 → 備份到檔案」，再到這裡「設定 → 從備份還原」。" : "iPhone、iPad 的主畫面版會從新的空間開始。想帶著現在的角色和聊天：先到「設定 → 備份到檔案」，從主畫面打開後再「設定 → 從備份還原」。"}</span><button type="button" class="wos-inst-link" data-i="settings">打開設定</button></div>` : "") +
+      `<button type="button" class="wos-inst-done" data-i="close">知道了</button></section>`;
+    el.addEventListener("click", onInstClick);
+    el.addEventListener("keydown", (e) => { if (e.key === "Escape") closeInstall(); });
+    layer.append(el);
+    instSheet = el;
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
+    setTimeout(() => { try { const sh = el.querySelector(".wos-inst-sheet"); sh.setAttribute("tabindex", "-1"); sh.focus({ preventScroll: true }); } catch { /* 略過 */ } }, 380);
+  }
+  function onInstClick(e) {
+    const b = e.target.closest("[data-i]");
+    if (!b) return;
+    const k = b.getAttribute("data-i");
+    if (k === "close") closeInstall();
+    else if (k === "copy") copyURL();
+    else if (k === "more") { closeInstall(true); installGuide(); }
+    else if (k === "never") { try { localStorage.setItem(INSTALL_KEY, "off"); } catch { /* 略過 */ } closeInstall(); }
+    else if (k === "settings") { closeInstall(); nav(urlOf("Settings"), {}); }
+    else if (k === "prompt") doPrompt();
+  }
+  function doPrompt() {
+    const ev = installEvt;
+    if (!ev) { toastI("瀏覽器選單 →「安裝應用程式」也可以"); return; }
+    installEvt = null;
+    try { ev.prompt(); ev.userChoice.then((c) => { if (c && c.outcome === "accepted") { try { localStorage.setItem(INSTALL_KEY, "done"); } catch { /* 略過 */ } closeInstall(); } }, () => {}); } catch { toastI("瀏覽器選單 →「安裝應用程式」也可以"); }
+  }
+  function closeInstall(now) {
+    for (const el of [instSheet, instCard]) {
+      if (!el) continue;
+      if (now) { el.remove(); continue; }
+      el.classList.remove("on"); el.classList.add("off");
+      setTimeout(() => el.remove(), 380);
+    }
+    instSheet = null; instCard = null;
+  }
+  // 小卡：只在瀏覽器裡（不是主畫面版）、手機或平板、第一次進到主畫面時出現一次
+  function maybeInstallHint() {
+    if (instT) return;
+    const env = installEnv();
+    if (env.standalone) { try { if (!localStorage.getItem(INSTALL_KEY)) localStorage.setItem(INSTALL_KEY, "done"); } catch { /* 略過 */ } return; }
+    if (!env.ios && !env.android && !env.inApp) return;
+    try { if (localStorage.getItem(INSTALL_KEY)) return; } catch { return; }
+    if (CALL_RE.test(location.hash)) return;
+    let tries = 0;
+    instT = setTimeout(function tryHint() {
+      if (++tries > 240) return;
+      if (!visible || html.classList.contains("wos-legacy") || dreamFront || html.classList.contains("wos-dreaming") || wins.length !== 1 || busy > 0 || instSheet) { instT = setTimeout(tryHint, 2500); return; }
+      try { localStorage.setItem(INSTALL_KEY, "shown"); } catch { /* 略過 */ }
+      const e2 = installEnv();
+      const el = document.createElement("div");
+      el.className = "wos-inst-card";
+      el.setAttribute("role", "dialog");
+      el.setAttribute("aria-label", "加入主畫面");
+      const msg = e2.inApp ? `在「${e2.app}」App 裡沒辦法加入主畫面，改用 ${e2.android ? "Chrome" : "Safari"} 打開就可以` : e2.android ? "裝到主畫面，像 App 一樣全螢幕玩" : "加入主畫面，像 App 一樣全螢幕玩、沒有網址列";
+      el.innerHTML = `<img src="icons/apple-touch-icon.png" alt="" width="40" height="40"><p><b>${e2.inApp ? "想加到主畫面？" : "加入主畫面"}</b><span>${msg}</span></p>` +
+        `<button type="button" class="wos-inst-go" data-i="more">${e2.android && e2.prompt && !e2.inApp ? "安裝" : "怎麼做"}</button>` +
+        `<button type="button" class="wos-inst-cx" data-i="close" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>`;
+      el.addEventListener("click", (ev) => {
+        const b = ev.target.closest("[data-i]");
+        if (b && b.getAttribute("data-i") === "more" && e2.android && installEvt && !e2.inApp) { doPrompt(); return; }
+        onInstClick(ev);
+      });
+      layer.append(el);
+      instCard = el;
+      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
+      clearTimeout(el._t); el._t = setTimeout(() => { if (instCard === el) closeInstall(); }, 16000);   // 不理它就自己收起來
+    }, 4200);
   }
 
   // ---------- 版面：手機＝滿版；平板／電腦＝置中的手機比例卡片 ----------
@@ -354,7 +505,7 @@
     const fr = document.createElement("iframe");
     fr.className = "wos-frame";
     fr.title = NAMES[page] || page;
-    fr.allow = "autoplay; clipboard-read; clipboard-write; fullscreen; picture-in-picture";
+    fr.allow = "autoplay; camera; microphone; clipboard-read; clipboard-write; fullscreen; picture-in-picture; web-share";
     const shade = document.createElement("i");
     shade.className = "wos-shade";
     const body = document.createElement("div");   // 內容（畫面＋開啟畫面）：放大縮小時反向縮放，只用 transform 就能裁出圖示的形狀
@@ -478,6 +629,22 @@
   }
   // 畫面內切換（開場動畫結束、打開子頁）之後返回鍵可能出現或消失：定時看一下最上面那張
   setInterval(() => { if (visible && !busy && !document.hidden) { const w = topW(); if (w && w !== wins[0]) lookCrumb(w); } }, 1600);
+  // 「‹ 上一頁」底下剛好是畫面自己的按鈕（例如朋友圈發文框左上角的「取消」）：先讓開，那個按鈕收起來再出現
+  function crumbClash(w) {
+    const c = w.crumb;
+    if (!c || !(w.needCrumb || w.sub) || w.sub || !w.ready) { if (w.clash) { w.clash = false; relabel(); } return; }
+    let hit = false;
+    try {
+      const doc = w.frame.contentDocument, ds = parseFloat(getComputedStyle(layer).getPropertyValue("--ds")) || 1;
+      const top = parseFloat(getComputedStyle(c).top) || 8 * ds, y = top + 15 * ds;
+      for (const x of [22 * ds, 52 * ds, 80 * ds]) {
+        const el = doc && doc.elementFromPoint(x, y);
+        if (el && el.closest && el.closest("button, a[href], [role=button], input, textarea, select, label")) { hit = true; break; }
+      }
+    } catch { hit = false; }
+    if (hit !== !!w.clash) { w.clash = hit; relabel(); }
+  }
+  setInterval(() => { if (visible && !busy && !document.hidden) { const w = topW(); if (w && w !== wins[0] && (w.needCrumb || w.clash)) crumbClash(w); } }, 450);
   function relabel() {
     wins.forEach((w, i) => {
       if (!w.crumb) return;
@@ -485,7 +652,7 @@
       // 畫面裡疊開的那一層（工作室裡的鍵盤）自己沒有返回鍵：按了只收起那一層，回到這個畫面
       w.crumb.lastChild.textContent = w.sub ? (NAMES[w.page] || "上一頁") : below ? (NAMES[below.page] || "上一頁") : "主畫面";
       w.crumb.setAttribute("aria-label", "回到" + w.crumb.lastChild.textContent);
-      w.crumb.hidden = !(w.needCrumb || w.sub);
+      w.crumb.hidden = !(w.needCrumb || w.sub) || !!w.clash;
     });
   }
 
@@ -1320,6 +1487,9 @@
       w.el.classList.remove("ready");
     },
     toast(msg) { try { topWin()?.WOS?.toast(msg); } catch { /* 略過 */ } },
+    /** 「加入主畫面」說明（設定裡的按鈕呼叫）；installed＝現在是不是從主畫面打開的 */
+    installGuide() { installGuide(); },
+    get installed() { return installEnv().standalone; },
   });
 
   cover();
