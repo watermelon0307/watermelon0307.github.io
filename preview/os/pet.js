@@ -20,7 +20,7 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const fmt = (sec) => { const t = Math.max(0, Math.ceil(sec)), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : String(m)) + ':' + String(s).padStart(2, '0'); };
   const sysReduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
-  const C = () => (ST() ? ST().cfg() : { size: 96, opacity: 1 });
+  const C = () => (ST() ? ST().cfg() : { size: 64, opacity: 1 });
   const lowPower = () => C().low || localStorage.getItem('warmth.lowpower') === '1';
   const reduced = () => C().reduced || sysReduced();
   // 畫布只畫設計座標（512）裡這一塊：角色腳底在 (256, 448)
@@ -179,7 +179,7 @@
   function dims(s) { const R = RG().resolve(ST().spec(s.p)); return { W: 292 * R.scale, H: 250 * R.scale, float: !!R.parts.float, P: R.P }; }
   let sizeOverride = 0;
   function size(s) {
-    const c = C(), k = clamp(sizeOverride || Number(c.size) || 96, 32, 512) / 250, dpr = clamp(window.devicePixelRatio || 1, 1, 3), cw = CW * k, ch = CH * k;
+    const c = C(), k = clamp(sizeOverride || Number(c.size) || 64, 32, 512) / 250, dpr = clamp(window.devicePixelRatio || 1, 1, 3), cw = CW * k, ch = CH * k;
     const de = Math.min(dpr, 2048 / Math.max(cw, ch));
     s.k = k; s.de = de; s.cw = cw; s.ch = ch;
     const bw = Math.round(cw * de), bh = Math.round(ch * de);
@@ -311,16 +311,23 @@
     if (k >= 1) { s.walk = null; s.until = 0; savePos(s); }
   }
   // 身體底下是不是有按鈕、連結、輸入框（含 App 頁面裡面的）
-  const CLICKY = 'button,a[href],input,select,textarea,label,[role="button"],[role="tab"],[role="switch"],[role="link"],[onclick],[tabindex]:not([tabindex="-1"])';
+  const CLICKY = 'button,a[href],input,select,textarea,label,[role="button"],[role="tab"],[role="switch"],[role="link"],[role="checkbox"],[onclick],[tabindex]:not([tabindex="-1"]),.app,.tap,[data-a],[data-go]';
+  // 有些畫面把介面放在 shadow root 裡（例如新霓市入境）：一路往裡找到真正被點到的元素
+  function deepAt(doc, x, y) {
+    let el = doc.elementFromPoint(x, y), guard = 0;
+    while (el && el.shadowRoot && guard++ < 4) { const inner = el.shadowRoot.elementFromPoint(x, y); if (!inner || inner === el) break; el = inner; }
+    return el;
+  }
   function blocked(s, cx, by) {
     const d = s.d || { W: 260, H: 230 }, k = s.k, pts = [];
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) pts.push([cx + (i - 1) * d.W * k * 0.42, by - d.H * k * (0.25 + j * 0.5)]);
+    // 身體、腳底和名牌都算：名牌蓋住勾選框一樣點不到
+    for (let i = 0; i < 3; i++) { const x = cx + (i - 1) * d.W * k * 0.4; [0.78, 0.45, 0.12].forEach((f) => pts.push([x, by - d.H * k * f])); pts.push([x, by + 12]); }
     layer.style.visibility = 'hidden';
     let hit = false;
     try {
       for (const [x, y] of pts) {
-        let el = document.elementFromPoint(x, y);
-        if (el && el.tagName === 'IFRAME') { try { const r = el.getBoundingClientRect(), dd = el.contentDocument; el = dd && dd.elementFromPoint(x - r.left, y - r.top); } catch { el = null; } }
+        let el = deepAt(document, x, y);
+        if (el && el.tagName === 'IFRAME') { try { const r = el.getBoundingClientRect(), dd = el.contentDocument; el = dd && deepAt(dd, x - r.left, y - r.top); } catch { el = null; } }
         if (el && el.closest && el.closest(CLICKY)) { hit = true; break; }
       }
     } finally { layer.style.visibility = ''; }
@@ -352,7 +359,7 @@
     return true;
   }
 
-  let lastStats = 0, lastSettle = 0, lastDay = '', lastPage = '', relocT = 0;
+  let lastStats = 0, lastSettle = 0, lastDay = '', lastPage = '', relocT = 0, lastBlk = 0;
   // 換畫面之後站在按鈕上：找最近的空位走過去（找不到就留在原地，可以拖走或在設定改成只在主畫面出現）
   function relocate(s) {
     const b = bounds(s), cand = [];
@@ -381,6 +388,8 @@
     const cx = context(now);
     trackGrowth(cx, now);
     const page = (OS() && OS().current) || '';
+    // 畫面自己換頁、開場動畫結束後才出現的按鈕：每幾秒看一次，站在按鈕上就走開
+    if (now - lastBlk > 3200 && C().avoidBtn) { lastBlk = now; sprites.forEach((s) => { if (!s.drag && !s.walk && !s.more && blocked(s, s.cx, s.by)) relocate(s); }); }
     if (page !== lastPage) { const first = !lastPage; lastPage = page; clearTimeout(relocT); if (!first) relocT = setTimeout(() => sprites.forEach((s) => { if (C().avoidBtn && !s.drag && blocked(s, s.cx, s.by)) relocate(s); }), 1100); }
     let first = true;
     for (const s of sprites.values()) {
@@ -476,7 +485,7 @@
     const down = (e) => {
       if (pts.has(e.pointerId)) return;
       pts.set(e.pointerId, [e.clientX, e.clientY]);
-      if (pts.size === 2 && !pinch) { pinch = { s, d0: dist([...pts.values()]) || 1, z0: Number(C().size) || 96, z: 0 }; if (s.drag) { clearTimeout(s.drag.t); s.drag.on = false; } say(s, ''); }
+      if (pts.size === 2 && !pinch) { pinch = { s, d0: dist([...pts.values()]) || 1, z0: Number(C().size) || 64, z: 0 }; if (s.drag) { clearTimeout(s.drag.t); s.drag.on = false; } say(s, ''); }
     };
     const move = (e) => {
       if (!pts.has(e.pointerId)) return;

@@ -83,7 +83,9 @@
   function mutate(fn, why) { var d = load(), r = fn(d); save(d, why); return r; }
   window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === CFG_KEY) subs.forEach(function (f) { try { f(load(), 'storage'); } catch (er) { /* 略過 */ } }); });
 
-  var CFG0 = { size: 96, opacity: 1, plate: true, bubbles: true, stats: false, move: 'free', speed: 1, shadow: true, glow: true, fx: 1, avoidKb: true, avoidBtn: true, homeOnly: false, low: false, reduced: false, pos: {} };
+  var CFG0 = { size: 64, opacity: 1, plate: true, bubbles: true, stats: false, move: 'free', speed: 1, shadow: true, glow: true, fx: 1, avoidKb: true, avoidBtn: true, homeOnly: false, low: false, reduced: false, pos: {} };
+  // 桌寵整體縮小（標準 96 → 64 px）：已經自己調過大小的，也一次縮成原本的三分之二
+  (function shrinkOnce() { var c = read(CFG_KEY); if (!c || c.sz2) return; if (typeof c.size === 'number') c.size = Math.max(32, Math.round(c.size * 2 / 3)); c.sz2 = 1; write(CFG_KEY, c); })();
   function cfg() { return Object.assign({}, CFG0, read(CFG_KEY) || {}); }
   function setCfg(patch) { var c = Object.assign(read(CFG_KEY) || {}, patch); write(CFG_KEY, c); subs.forEach(function (f) { try { f(load(), 'cfg'); } catch (e) { /* 略過 */ } }); return c; }
 

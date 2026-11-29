@@ -594,7 +594,7 @@
   }
 
   // ---------------------------------------------------------------- 桌寵（桌面顯示設定）
-  var SIZES = [[32, '微型'], [48, '迷你'], [64, '小型'], [96, '標準'], [120, '中型'], [180, '大型'], [256, '特大型'], [384, '展示型'], [512, '沉浸型']];
+  var SIZES = [[32, '微型'], [48, '迷你'], [64, '標準'], [96, '中型'], [128, '大型'], [180, '特大型'], [256, '巨大'], [384, '展示型'], [512, '沉浸型']];
   function deskHTML() {
     var c = S.cfg(), on = (function () { try { return (JSON.parse(localStorage.getItem('warmth.fx') || '{}') || {}).pet !== false; } catch (e) { return true; } })();
     var sw = function (k, v, t, sub, dis) { return '<label class="opt"><span class="t"><b>' + t + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span><input type="checkbox" class="sw" role="switch" data-cfg="' + k + '"' + (v ? ' checked' : '') + (dis ? ' disabled' : '') + '></label>'; };
@@ -602,7 +602,7 @@
     return '<section class="sec" style="margin-top:8px"><h3>桌面上的精靈<small>最多三隻同時出現，各自行動</small></h3>' + sw('master', on, '顯示桌面桌寵', '關掉之後所有精靈都會回小屋') + pets + '</section>' +
       '<section class="sec"><h3>大小<small>精靈的身高，在桌面上兩指捏合也能調</small></h3><div class="size-demo"><canvas id="sizeCv" aria-hidden="true"></canvas></div>' +
       '<div class="rng"><input type="range" min="32" max="512" step="1" value="' + c.size + '" data-cfgn="size" aria-label="大小"><output>' + c.size + ' px</output></div>' +
-      '<div class="chipset" style="margin-top:8px">' + SIZES.map(function (s) { return '<button type="button" data-a="sizeSet" data-v="' + s[0] + '" aria-pressed="' + (+c.size === s[0]) + '">' + s[1] + ' ' + s[0] + '</button>'; }).join('') + '</div><p class="hint">預設 96 px。初生期的精靈比較小，越進化會越大。</p></section>' +
+      '<div class="chipset" style="margin-top:8px">' + SIZES.map(function (s) { return '<button type="button" data-a="sizeSet" data-v="' + s[0] + '" aria-pressed="' + (+c.size === s[0]) + '">' + s[1] + ' ' + s[0] + '</button>'; }).join('') + '</div><p class="hint">預設 64 px。初生期的精靈比較小，越進化會越大。</p></section>' +
       '<section class="sec"><h3>顯示</h3><div class="opt"><span class="t"><b>透明度</b></span><div class="rng" style="width:56%"><input type="range" min="20" max="100" value="' + Math.round(c.opacity * 100) + '" data-cfgn="opacity" aria-label="透明度"><output>' + Math.round(c.opacity * 100) + '%</output></div></div>' +
       sw('plate', c.plate, '名牌', '名字和等級') + sw('bubbles', c.bubbles, '對話泡泡', '跟著 App 換動作時說的話（收到訊息、計時完成一定會說）') + sw('stats', c.stats, '狀態條', '名牌下面的飽食、心情、活力、清潔') + sw('shadow', c.shadow, '影子') + sw('glow', c.glow, '光暈') +
       '<div class="opt"><span class="t"><b>粒子大小</b><small>星星、花瓣、音符這些特效</small></span><div class="seg" style="width:56%">' + [[0, '關'], [0.6, '小'], [1, '中'], [1.4, '大']].map(function (o) { return '<button type="button" data-a="fxSet" data-v="' + o[0] + '" aria-pressed="' + (+c.fx === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div></div></section>' +
