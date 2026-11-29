@@ -381,14 +381,41 @@
       row('fx', '動效、靈動島與開場', '靈動島要顯示什麼、開場主題（手機桌布與圖示跟著換）、開場長度（只影響這台裝置）', ['#8FE3FF', '#4F7BFF'], 'M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z');
     sc.insertBefore(head, before);
     sc.insertBefore(box, before);
-    // 帳號：退出登入
+    // i18n：有載到就用，沒有就退回中文
+    var I18 = (function () { try { return window.WarmthI18n || null; } catch (e) { return null; } })();
+    function T(key, zh) { return I18 && I18.t ? I18.t(key, zh) : zh; }
+    function pickLang() {
+      if (!I18) { W.toast('語言切換尚未載入'); return; }
+      var ov = document.createElement('div');
+      ov.setAttribute('style', 'position:fixed;inset:0;z-index:99999;display:flex;align-items:flex-end;justify-content:center;background:rgba(6,10,22,.46)');
+      var card = document.createElement('div');
+      card.setAttribute('style', 'width:100%;max-width:420px;margin:0 10px calc(10px + env(safe-area-inset-bottom,0px));background:#141B2E;color:#E8EDF6;border-radius:22px;overflow:hidden;box-shadow:0 20px 60px -20px rgba(0,0,0,.6)');
+      var cur = I18.lang();
+      var html = '<div style="padding:16px 18px 6px;font-weight:800;font-size:15px">' + T('lang.name', '語言') + '</div>';
+      I18.langs().forEach(function (l) {
+        html += '<button data-lc="' + l.code + '" style="width:100%;text-align:left;padding:14px 18px;background:none;border:0;color:inherit;font-size:16px;display:flex;align-items:center;justify-content:space-between;cursor:pointer">' + l.label + '<span style="color:#8FC0FF;width:18px">' + (l.code === cur ? '✓' : '') + '</span></button>';
+      });
+      html += '<button data-lc="" style="width:100%;padding:14px 18px;background:rgba(255,255,255,.05);border:0;color:#9AAAC3;font-size:15px;cursor:pointer">' + T('common.cancel', '取消') + '</button>';
+      card.innerHTML = html;
+      ov.appendChild(card); document.body.appendChild(ov);
+      var close = function () { try { document.body.removeChild(ov); } catch (e) { /* 略過 */ } };
+      ov.addEventListener('click', function (e) {
+        if (e.target === ov) { close(); return; }
+        var b = e.target.closest && e.target.closest('button[data-lc]'); if (!b) return;
+        var lc = b.getAttribute('data-lc');
+        if (lc) { I18.setLang(lc); close(); try { window.location.reload(); } catch (er) { /* 略過 */ } } else close();
+      });
+    }
+    // 語言 + 帳號
     var ahead = document.createElement('div');
     ahead.className = 'sec';
-    ahead.innerHTML = '<i></i>帳號<em>ACCOUNT</em><b></b>';
+    ahead.innerHTML = '<i></i>' + T('account', '帳號') + '<em>ACCOUNT</em><b></b>';
     var abox = document.createElement('div');
     abox.className = 'gc';
     abox.style.cssText = 'border-radius:24px;overflow:hidden';
-    abox.innerHTML = row('logout', '退出登入', '登出這個帳號，回到登入畫面', ['#C0C7D6', '#7E8AA6'], 'M15 4.5H6.5v15H15M10 12h9M16 8.5 19.5 12 16 15.5');
+    abox.innerHTML =
+      row('lang', T('lang.name', '語言'), (I18 ? I18.labelOf(I18.lang()) + ' · ' : '') + T('lang.sub', '介面語言（接進多語的畫面會跟著切換）'), ['#8FD3FF', '#6F8BFF'], 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.5 12h17M12 3.5c2.5 2.3 3.8 5.3 3.8 8.5S14.5 18.2 12 20.5M12 3.5C9.5 5.8 8.2 8.8 8.2 12s1.3 6.2 3.8 8.5') + '<div class="dv"></div>' +
+      row('logout', T('settings.logout', '退出登入'), T('settings.logout.sub', '登出這個帳號，回到登入畫面'), ['#C0C7D6', '#7E8AA6'], 'M15 4.5H6.5v15H15M10 12h9M16 8.5 19.5 12 16 15.5');
     sc.insertBefore(ahead, before);
     sc.insertBefore(abox, before);
     sc.addEventListener('click', function (e) {
@@ -401,9 +428,10 @@
       if (id === 'pet') { W.go('Pet.html', b); return; }
       if (id === 'music') { if (host && host.music) host.music.setup(); else W.toast('請從 WARMTH OS 主畫面打開完整 App'); return; }
       if (id === 'fx') { var isl = null; try { isl = window.top.WarmthIsland; } catch (er) { isl = null; } if (isl) isl.settings(); else W.toast('請從 WARMTH OS 主畫面打開完整 App'); return; }
+      if (id === 'lang') { e.preventDefault(); e.stopPropagation(); pickLang(); return; }
       if (id === 'logout') {
         e.preventDefault(); e.stopPropagation();
-        if (!window.confirm('要退出登入嗎？\n下次要再用這個帳號登入，才看得到你的角色和聊天。')) return;
+        if (!window.confirm(T('logout.confirm', '要退出登入嗎？\n下次要再用這個帳號登入，才看得到你的角色和聊天。'))) return;
         var Y = null; try { Y = window.top.YowenID; } catch (er) { Y = null; }
         var done = function () { try { window.top.location.reload(); } catch (er) { location.reload(); } };
         if (Y && typeof Y.logout === 'function') { Promise.resolve(Y.logout()).then(done, done); }
