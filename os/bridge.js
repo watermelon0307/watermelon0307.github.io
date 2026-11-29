@@ -252,7 +252,7 @@
     var layer = document.createElement('div'), fr = document.createElement('iframe'), edge = document.createElement('div'), shade = document.createElement('div'), wait = document.createElement('i');
     layer.className = 'wos-nest'; layer.setAttribute('aria-hidden', 'true'); layer.style.visibility = 'hidden';
     shade.className = 'wos-nest-shade'; edge.className = 'wos-nest-edge'; wait.className = 'wos-nest-wait';
-    fr.title = pg; fr.setAttribute('allow', 'autoplay; clipboard-read; clipboard-write; fullscreen');
+    fr.title = pg; fr.setAttribute('allow', 'microphone; camera; display-capture; autoplay; clipboard-read; clipboard-write; fullscreen');
     layer.appendChild(fr); layer.appendChild(wait); layer.appendChild(edge);
     document.body.appendChild(shade); document.body.appendChild(layer);
     nest = { page: pg, layer: layer, fr: fr, shade: shade, open: false, ready: false, idleT: 0 };
