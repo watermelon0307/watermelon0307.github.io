@@ -7,7 +7,7 @@
 .dense { --pad: 12px; --r: 14px; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: var(--bg); }
-body { display: flex; align-items: center; justify-content: center; overflow: hidden; font-family: var(--body); color: var(--ink); }
+body { overflow: hidden; font-family: var(--body); color: var(--ink); }   /* 不要用 flex 置中：bridge.js 會把 #eats 從左上角等比縮放並自己置中，兩個疊在一起畫面會往右下偏 */
 #eats { position: relative; width: 390px; height: 844px; overflow: hidden; background: var(--bg); font-size: 14px; line-height: 1.5; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; padding: 0; }

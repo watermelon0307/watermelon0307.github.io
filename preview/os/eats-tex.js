@@ -106,6 +106,33 @@ export const TEX = {
     }, { wrapS: true });
   },
   slice(kind = 'lemon') { return tex('slc' + kind, 256, 256, (g, w, h) => { const col = { lemon: ['#FFE36A', '#FFF7C9'], orange: ['#FF9F3D', '#FFD9A0'], lime: ['#8FD45A', '#E5F7C9'], peach: ['#FFB38A', '#FFE2CF'], kiwi: ['#7DBA3C', '#D8F0A8'], grapefruit: ['#FF7A6B', '#FFD0C4'], apple: ['#E84A4A', '#FFF6DC'], tomato: ['#E53A2E', '#FF8A6A'], cucumber: ['#4F8F3A', '#DDF0C8'], radish: ['#F2D6A0', '#FBEFD2'] }[kind] || ['#FFE36A', '#FFF7C9']; const cx = w / 2, cy = h / 2; g.fillStyle = col[0]; g.fillRect(0, 0, w, h); ell(g, cx, cy, w * 0.44, h * 0.44); g.fillStyle = col[1]; g.fill(); if (kind === 'kiwi') { ell(g, cx, cy, 26, 26); g.fillStyle = '#F6F9E0'; g.fill(); for (let i = 0; i < 18; i++) { const a = i / 18 * TAU; ell(g, cx + Math.cos(a) * 44, cy + Math.sin(a) * 44, 3, 6, a); g.fillStyle = '#2A2A1A'; g.fill(); } return; } if (kind === 'tomato') { for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + 0.5; ell(g, cx + Math.cos(a) * 40, cy + Math.sin(a) * 40, 30, 20, a); g.fillStyle = '#C42A20'; g.fill(); } return; } if (kind === 'cucumber' || kind === 'radish' || kind === 'apple') return; g.strokeStyle = rgba(col[0], 0.85); g.lineWidth = 4; for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * w * 0.42, cy + Math.sin(a) * h * 0.42); g.stroke(); } }); },
+  // 掛壁水果片（透明底，給杯壁上的水果片用 alphaTest 裁形）：圓片類有果皮、果瓣；蜜桃是月牙；草莓是縱切的心形
+  wallFruit(kind = 'lemon') { return tex('wf' + kind, 256, 256, (g, w, h) => {
+    const cx = w / 2, cy = h / 2, r = w * 0.47;
+    const W = { lemon: ['#F2C81F', '#FFF3A8', '#FFFBE0'], orange: ['#F28A1E', '#FFC46B', '#FFE7C2'], lime: ['#5FA83A', '#CDEBA0', '#F1FAE0'], grapefruit: ['#F2795E', '#FF9C8A', '#FFE0D8'], kiwi: ['#8A6A3A', '#8DC63F', '#F4F7D6'] }[kind];
+    if (W) {
+      ell(g, cx, cy, r, r); g.fillStyle = W[0]; g.fill();                       // 果皮
+      ell(g, cx, cy, r * 0.9, r * 0.9); g.fillStyle = '#FFFDF2'; g.fill();      // 白色內皮
+      if (kind === 'kiwi') { ell(g, cx, cy, r * 0.86, r * 0.86); g.fillStyle = W[1]; g.fill(); ell(g, cx, cy, r * 0.3, r * 0.26); g.fillStyle = W[2]; g.fill(); for (let i = 0; i < 26; i++) { const a = i / 26 * TAU; ell(g, cx + Math.cos(a) * r * 0.42, cy + Math.sin(a) * r * 0.42, 3, 6.5, a); g.fillStyle = '#1E1A10'; g.fill(); } return; }
+      const n = kind === 'grapefruit' ? 12 : 10;
+      for (let i = 0; i < n; i++) { const a0 = i / n * TAU + 0.05, a1 = (i + 1) / n * TAU - 0.05; g.beginPath(); g.moveTo(cx + Math.cos((a0 + a1) / 2) * r * 0.1, cy + Math.sin((a0 + a1) / 2) * r * 0.1); g.arc(cx, cy, r * 0.84, a0, a1); g.closePath(); const gr = g.createRadialGradient(cx, cy, r * 0.1, cx, cy, r * 0.84); gr.addColorStop(0, W[2]); gr.addColorStop(1, W[1]); g.fillStyle = gr; g.fill(); }
+      const rr = rng(hash(kind)); for (let i = 0; i < 90; i++) { const a = rr() * TAU, d = r * (0.2 + rr() * 0.6); ell(g, cx + Math.cos(a) * d, cy + Math.sin(a) * d, 1.2 + rr() * 2.2, 0.8, a); g.fillStyle = 'rgba(255,255,255,.55)'; g.fill(); }   // 果肉的反光顆粒
+      ell(g, cx, cy, r * 0.08, r * 0.08); g.fillStyle = W[2]; g.fill();
+      return;
+    }
+    if (kind === 'peach') {   // 月牙形的蜜桃片：外緣一圈粉紅果皮，往內是杏色果肉
+      const ox = cx + r * 0.3, ix = cx + r * 0.95;
+      g.beginPath(); g.arc(ox, cy, r * 0.98, Math.PI * 0.58, Math.PI * 1.42); g.arc(ix, cy, r * 0.86, Math.PI * 1.3, Math.PI * 0.7, true); g.closePath();
+      const gr = g.createLinearGradient(ox - r * 0.98, 0, ix - r * 0.86, 0); gr.addColorStop(0, '#D93A4E'); gr.addColorStop(0.1, '#F2645A'); gr.addColorStop(0.3, '#FF9A66'); gr.addColorStop(0.7, '#FFC27E'); gr.addColorStop(1, '#FFE0A8'); g.fillStyle = gr; g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 3; g.beginPath(); g.arc(ox, cy, r * 0.8, Math.PI * 0.68, Math.PI * 1.32); g.stroke(); return;
+    }
+    if (kind === 'strawberry') {   // 縱切草莓：紅色外圈、白色中心放射紋、蒂頭那邊平
+      g.beginPath(); g.moveTo(cx, cy + r * 0.95); g.bezierCurveTo(cx - r * 1.05, cy + r * 0.2, cx - r * 0.85, cy - r * 0.9, cx, cy - r * 0.78); g.bezierCurveTo(cx + r * 0.85, cy - r * 0.9, cx + r * 1.05, cy + r * 0.2, cx, cy + r * 0.95); g.closePath(); g.fillStyle = '#E0243E'; g.fill();
+      g.save(); g.clip(); const gr = g.createRadialGradient(cx, cy - r * 0.05, r * 0.05, cx, cy, r * 0.8); gr.addColorStop(0, '#FFF2F0'); gr.addColorStop(0.55, '#FF9AA6'); gr.addColorStop(0.85, '#F04A5E'); gr.addColorStop(1, '#E0243E'); ell(g, cx, cy + r * 0.02, r * 0.72, r * 0.78); g.fillStyle = gr; g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 2; for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (i - 4) * 0.28; g.beginPath(); g.moveTo(cx, cy - r * 0.55); g.quadraticCurveTo(cx + Math.cos(a) * r * 0.2, cy, cx + Math.cos(a + Math.PI) * r * 0.05 + (i - 4) * r * 0.08, cy + r * 0.6); g.stroke(); } g.restore(); return;
+    }
+    ell(g, cx, cy, r, r); g.fillStyle = '#FFE36A'; g.fill();
+  }); },
   kimbap() { return tex('kimbap', 256, 256, (g, w, h) => { const cx = w / 2, cy = h / 2; g.fillStyle = '#1C2A1E'; g.fillRect(0, 0, w, h); ell(g, cx, cy, w * 0.46, h * 0.46); g.fillStyle = '#FFFDF4'; g.fill(); const r = rng(2); for (let i = 0; i < 260; i++) { ell(g, cx + (r() - 0.5) * w * 0.86, cy + (r() - 0.5) * h * 0.86, 4, 2, r() * 3); g.fillStyle = 'rgba(210,200,180,.5)'; g.fill(); } [['#F5C33B', -26, -18], ['#E86A2C', 18, -22], ['#3E8E3A', 26, 14], ['#C94A6A', -20, 22], ['#8A5A3A', 0, 0]].forEach((f) => { g.fillStyle = f[0]; g.fillRect(cx + f[1] - 14, cy + f[2] - 9, 28, 18); }); }); },
   daifuku() { return tex('daifuku', 256, 256, (g, w, h) => { const cx = w / 2, cy = h / 2; g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, w, h); ell(g, cx, cy, w * 0.37, h * 0.37); g.fillStyle = '#5B2E35'; g.fill(); ell(g, cx, cy, w * 0.33, h * 0.33); g.fillStyle = '#FFF5EF'; g.fill(); g.beginPath(); g.moveTo(cx, cy + 66); g.bezierCurveTo(cx - 80, cy + 10, cx - 50, cy - 70, cx, cy - 56); g.bezierCurveTo(cx + 50, cy - 70, cx + 80, cy + 10, cx, cy + 66); g.fillStyle = '#E8324A'; g.fill(); g.beginPath(); g.moveTo(cx, cy + 40); g.bezierCurveTo(cx - 40, cy + 6, cx - 26, cy - 40, cx, cy - 32); g.bezierCurveTo(cx + 26, cy - 40, cx + 40, cy + 6, cx, cy + 40); g.fillStyle = '#FFD1D7'; g.fill(); }); },
   speckle(c, d, key) { return tex('spk' + c + d + (key || ''), 256, 256, (g, w, h) => { noiseFill(g, w, h, lt(c, 0.1), dk(c, 0.08), 14, 3, 2); const r = rng(8); for (let i = 0; i < 160; i++) { ell(g, r() * w, r() * h, 1 + r() * 2.5, 1 + r() * 1.5); g.fillStyle = rgba(d, 0.6); g.fill(); } }); },

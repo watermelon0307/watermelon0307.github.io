@@ -240,9 +240,10 @@ CONT.cup = (p, ctx) => {
   if (p.sleeve) { const sl = mesh(lathe([[cupR(k, 1.0) + 0.02, 1.0], [cupR(k, 2.1) + 0.02, 2.1]], 64), MAT.paper(p.sleeve, p.sleevePrint ? TEX.print(p.sleevePrint) : null)); g.add(sl); }
   if (p.label) { const y0 = p.label.y || 0.9, y1 = p.label.y1 || 2.2; const lb = mesh(lathe([[cupR(k, y0) + 0.01, y0 + base], [cupR(k, y1) + 0.01, y1 + base]], 64), MAT.paper('#fff', TEX.print(p.label.print))); lb.material.side = T.DoubleSide; g.add(lb); }
   if (k === 'bottle') { const cp = mesh(new T.CylinderGeometry(0.46, 0.46, 0.42, 32), MAT.shiny(p.capc || '#3A9B5C')); cp.position.y = 3.72; g.add(cp); }
-  const capY = C.cap + base;
-  ctx.cup = { k, base, capY, r: (y) => cupR(k, y - base) - 0.06, top: C.pts[C.pts.length - 1][1] + base };
-  ctx.surf = { y: capY * 0.9, r: cupR(k, C.cap * 0.9) - 0.1, top: capY };
+  const capY = C.cap + base, kIn = Math.cos(Math.PI / seg), rot = C.facet ? Math.PI / seg : 0;
+  // wall(y)：杯子內壁離中心最近的距離（方形牛奶盒、多面杯的平面比頂點近）；r(y)：放東西用，再往內 1 公分；rv(y)：和杯子同樣分段的液體用的頂點半徑
+  ctx.cup = { k, base, capY, seg, rot, wall: (y) => (cupR(k, y - base) - 0.05) * kIn, r: (y) => (cupR(k, y - base) - 0.05) * kIn - 0.012, rv: (y) => cupR(k, y - base) - 0.062, top: C.pts[C.pts.length - 1][1] + base };
+  ctx.surf = { y: capY * 0.9, r: (cupR(k, C.cap * 0.9) - 0.05) * kIn - 0.06, top: capY };
   return g;
 };
 
@@ -254,13 +255,14 @@ export function drink(p, ctx, state = {}) {
   const level = state.level == null ? (p.level == null ? 0.9 : p.level) : state.level;
   const y0 = cu.base + 0.07, yMax = cu.capY - (p.lid === 'film' ? 0.08 : 0.25), yTop = y0 + (yMax - y0) * Math.max(0, Math.min(1, level));
   const layers = state.layers || p.layers || [{ c: '#C98F5A', h: 1 }], mixK = state.mix == null ? (p.mix || 0.15) : state.mix;
+  const LS = cu.seg <= 16 ? cu.seg : 48, LR = LS === cu.seg ? cu.rv : cu.r, LROT = LS === cu.seg ? cu.rot : 0;
   if (level > 0.01) {
-    const n = 14, pts = [[0, y0]]; for (let i = 0; i <= n; i++) { const y = y0 + (yTop - y0) * i / n; pts.push([cu.r(y), y]); } pts.push([0, yTop]);
-    const geo = lathe(pts, 48), uvs = geo.attributes.uv, pos = geo.attributes.position;
+    const n = 14, pts = [[0, y0]]; for (let i = 0; i <= n; i++) { const y = y0 + (yTop - y0) * i / n; pts.push([LR(y), y]); } pts.push([0, yTop]);
+    const geo = lathe(pts, LS), uvs = geo.attributes.uv, pos = geo.attributes.position;
     for (let i = 0; i < uvs.count; i++) uvs.setY(i, (pos.getY(i) - y0) / Math.max(0.01, yTop - y0));
     const inside = !p.clearLiquid && ((p.balls && p.balls.length) || p.pearls);
     const lm = new T.MeshPhysicalMaterial({ map: TEX.liquid(layers, mixK, p.tiger, p.cloud), roughness: 0.15, clearcoat: 0.6, transparent: !!p.clearLiquid || !!inside, opacity: p.clearLiquid ? 0.78 : 1, alphaMap: inside ? TEX.alphaRamp(0.5, 0.97, 0.34) : null, envMapIntensity: 0.8 });
-    const lq = mesh(geo, lm); lq.name = 'liquid'; lq.renderOrder = 1; lq.castShadow = false; g.add(lq);
+    const lq = mesh(geo, lm); lq.name = 'liquid'; lq.renderOrder = 1; lq.castShadow = false; lq.rotation.y = LROT; g.add(lq);
   }
   ctx.liq = { y0, yTop, level };
   if (CUP[cu.k] && CUP[cu.k].bear && level > 0.01) {   // 飲料也裝滿手腳
@@ -277,7 +279,8 @@ export function drink(p, ctx, state = {}) {
     let placed = 0, row = 0;
     while (placed < nn && row < 14) {
       const y = y0 + r + row * r * 1.7 + bi * 0.02, R = cu.r(y) - r - 0.04, per = Math.max(1, Math.floor(TAU * R / (r * 2.2)));
-      for (let i = 0; i < per && placed < nn; i++) { const a = i / per * TAU + row * 0.4 + rr() * 0.3, rad = i % 3 !== 2 ? cu.r(y) - r - 0.025 : R * (0.3 + rr() * 0.5); /* 大部分靠著杯壁（仍在飲料裡），透過下半部半透明的茶看得到 */ list.push([Math.cos(a) * rad, Math.min(y + rr() * r * 0.4, yTop - r), Math.sin(a) * rad, rr() * 3, rr() * 3, 0, 0.88 + rr() * 0.24]); placed++; }
+      const wallR = Math.min(cu.r(y), cu.r(y - r * 0.7), cu.r(y + r * 0.7));
+      for (let i = 0; i < per && placed < nn; i++) { const a = i / per * TAU + row * 0.4 + rr() * 0.3, rad = i % 3 !== 2 ? wallR - r - 0.025 : R * (0.3 + rr() * 0.5); /* 大部分靠著杯壁（仍在飲料裡），透過下半部半透明的茶看得到 */ list.push([Math.cos(a) * rad, Math.min(y + rr() * r * 0.4, yTop - r), Math.sin(a) * rad, rr() * 3, rr() * 3, 0, 0.88 + rr() * 0.24]); placed++; }
       row++;
     }
     if (!list.length) return;
@@ -289,24 +292,25 @@ export function drink(p, ctx, state = {}) {
   const nIce = state.ice == null ? (p.ice ? p.ice.n : 0) : state.ice;
   if (nIce > 0 && level > 0.05) {
     const s = (p.ice && p.ice.s) || 0.36, list = [], rr = rng(77);
-    for (let i = 0; i < nIce; i++) { const y = Math.min(yTop - s * 0.25, yTop - 0.05 - (i % 2) * s * 0.7), R = cu.r(y) - s * 0.75, a = i / nIce * TAU + rr(); list.push([Math.cos(a) * R * 0.55, y, Math.sin(a) * R * 0.55, rr() * 0.8, rr() * 3, rr() * 0.8, 0.9 + rr() * 0.2]); }
+    const iceTop = p.lid === 'film' ? s * 0.6 : s * 0.25;
+    for (let i = 0; i < nIce; i++) { const y = Math.min(yTop - iceTop, yTop - 0.05 - (i % 2) * s * 0.7), R = cu.r(y) - s * 0.75, a = i / nIce * TAU + rr(); list.push([Math.cos(a) * R * 0.55, y, Math.sin(a) * R * 0.55, rr() * 0.8, rr() * 3, rr() * 0.8, 0.9 + rr() * 0.2]); }
     const sh = (p.ice && p.ice.shape) || 'cube';
     const geo = sh === 'ball' ? new T.SphereGeometry(s * 0.62, 20, 14) : sh === 'heart' ? heartGeo(s * 0.8, s * 0.7) : sh === 'star' || sh === 'gem' ? new T.OctahedronGeometry(s * 0.66, 0) : sh === 'bear' ? bearGeo(s * 0.55) : sh === 'petal' ? superBox(s, s, s, 0.3, 14) : superBox(s, s, s, 0.28, 14);
     const im = scatter(geo, MAT.clear((p.ice && p.ice.c) || '#F0FAFF', 0.42, { flatShading: sh === 'gem' }), list); im.name = 'ice'; im.renderOrder = 3; im.castShadow = false; g.add(im);
     if (sh === 'petal' || (p.ice && p.ice.inside)) { const inner = scatter(new T.CircleGeometry(s * 0.22, 10), new T.MeshStandardMaterial({ color: (p.ice && p.ice.inside) || '#E86A9A', side: T.DoubleSide, roughness: 0.6 }), list.map((q) => [q[0], q[1], q[2], q[3] + 1, q[4], q[5], 1])); inner.renderOrder = 2; g.add(inner); }
   }
   // 水果片（貼在杯壁）
-  if (p.fruit && level > 0.1) { const n = p.fruit.n || 3, list = []; for (let i = 0; i < n; i++) { const y = y0 + (yTop - y0) * (0.25 + 0.6 * i / Math.max(1, n - 1)), R = cu.r(y) - 0.08, a = 0.6 + i * 1.9; list.push([Math.sin(a) * R, y, Math.cos(a) * R, 0, a, 0, 1]); } const im = scatter(new T.CylinderGeometry(0.42, 0.42, 0.05, 28).rotateX(Math.PI / 2), new T.MeshStandardMaterial({ map: TEX.slice(p.fruit.kind || 'lemon'), roughness: 0.4, transparent: true, opacity: 0.95 }), list); im.renderOrder = 2; g.add(im); }
+  if (p.fruit && level > 0.1) { const fr = fruitSlices(p.fruit, cu, y0, yTop); if (fr) g.add(fr); }
   // 氣泡
   if (p.bubbles && level > 0.05) { const list = [], rr = rng(5); for (let i = 0; i < 40; i++) { const y = y0 + rr() * (yTop - y0), R = cu.r(y) * 0.8 * Math.sqrt(rr()), a = rr() * TAU; list.push([Math.cos(a) * R, y, Math.sin(a) * R, 0, 0, 0, 0.4 + rr() * 0.8]); } const im = scatter(new T.SphereGeometry(0.035, 8, 6), MAT.clear('#FFFFFF', 0.7), list); im.name = 'bubbles'; im.renderOrder = 2; g.add(im); }
   // 奶蓋、奶泡、拉花
   const foam = state.foam === undefined ? p.foam : state.foam;
   if (foam && level > 0.05) {
     const h = foam.h || 0.35, fy0 = yTop, fy1 = Math.min(yTop + h, cu.capY - 0.02), pts = [[0, fy0]];
-    for (let i = 0; i <= 6; i++) { const y = fy0 + (fy1 - fy0) * i / 6; pts.push([cu.r(y) - 0.01, y]); }
-    pts.push([cu.r(fy1) * 0.7, fy1 + 0.03], [0, fy1 + 0.04]);
+    for (let i = 0; i <= 6; i++) { const y = fy0 + (fy1 - fy0) * i / 6; pts.push([LR(y) - 0.01, y]); }
+    pts.push([LR(fy1) * 0.7, fy1 + 0.03], [0, fy1 + 0.04]);
     const fm = new T.MeshPhysicalMaterial({ color: foam.art ? '#FFFFFF' : (foam.c || '#FFF6E6'), roughness: 0.62, sheen: 0.6, sheenColor: new T.Color('#FFFFFF') });
-    const fo = mesh(lathe(pts, 48), fm); fo.name = 'foam'; g.add(fo);
+    const fo = mesh(lathe(pts, LS), fm); fo.name = 'foam'; fo.rotation.y = LROT; g.add(fo);
     if (foam.art) { const top = mesh(new T.CircleGeometry(cu.r(fy1) * 0.98, 48), new T.MeshPhysicalMaterial({ map: foam.art.isTexture ? foam.art : TEX.latte(foam.art, foam.base || '#B7804E', foam.c || '#FFF4E4'), roughness: 0.5, sheen: 0.4 })); top.rotation.x = -Math.PI / 2; top.position.y = fy1 + 0.045; top.name = 'art'; g.add(top); }
     if (foam.dust) { const list = [], rr = rng(3); for (let i = 0; i < 160; i++) { const a = rr() * TAU, R = Math.sqrt(rr()) * cu.r(fy1) * 0.9; list.push([Math.cos(a) * R, fy1 + 0.05, Math.sin(a) * R, 0, 0, 0, 0.6 + rr()]); } g.add(scatter(new T.SphereGeometry(0.02, 5, 4), MAT.matte(foam.dust), list)); }
     ctx.liq.yTop = fy1;
@@ -342,9 +346,31 @@ export function drink(p, ctx, state = {}) {
   if (p.straw && (lid !== 'film' || state.pierced)) {
     const len = (cu.capY - cu.base) + 1.4, w = p.strawW || 0.13;
     const sm = new T.MeshPhysicalMaterial({ color: p.strawStripe ? '#FFFFFF' : p.straw, map: p.strawStripe ? TEX.stripe(p.straw) : null, transparent: true, opacity: 0.88, roughness: 0.2, clearcoat: 0.8, side: T.DoubleSide });
-    const st = mesh(new T.CylinderGeometry(w, w, len, 18, 1, true), sm); st.position.set(0.18, cu.base + len / 2 + 0.1, 0.1); st.rotation.z = -0.14; st.name = 'straw'; st.renderOrder = 4; g.add(st);
+    const cy = cu.base + len / 2 + 0.1, lean = Math.tan(0.14) * (cu.capY - cy), neck = Math.min(cu.r(cu.capY), cu.r(cu.capY - 0.25)), sz = neck < 0.7 ? 0.05 : 0.1, sx = Math.min(0.18, Math.sqrt(Math.max(0, Math.pow(neck - w - 0.05, 2) - sz * sz)) - lean);
+    const st = mesh(new T.CylinderGeometry(w, w, len, 18, 1, true), sm); st.position.set(sx, cy, sz); st.rotation.z = -0.14; st.name = 'straw'; st.renderOrder = 4; g.add(st);
     if (p.topper === 'berry') { const tp = new T.Group(), bb = mesh(lathe([[0, 0], [0.12, 0.03], [0.2, 0.12], [0.22, 0.24], [0.19, 0.34], [0.1, 0.4], [0, 0.41]], 24), new T.MeshPhysicalMaterial({ map: TEX.strawberry(), roughness: 0.3, clearcoat: 0.8 })); bb.rotation.x = Math.PI; bb.position.y = 0.42; const cal = mesh(starGeo(0.15, 0.42, 0.03), MAT.food('#3F8A3A')); cal.rotation.x = -Math.PI / 2; cal.position.y = 0.44; tp.add(bb, cal); tp.position.set(0, len / 2 - 0.05, 0); st.add(tp); }
   }
+  return g;
+}
+// 掛壁水果片：每片照著杯子內壁彎（方形、多面杯貼平在某一面上），外側離玻璃 4 公釐、在液體表面前面，不會穿出杯壁
+const RIND = { lemon: '#F2C81F', orange: '#F28A1E', lime: '#5FA83A', grapefruit: '#F2795E', kiwi: '#8A6A3A' };
+function fruitSlices(f, cu, y0, yTop) {
+  const kind = f.kind || 'lemon', round = !!RIND[kind], n = f.n || 3, rs = f.r || (kind === 'strawberry' ? 0.32 : 0.4), th = round ? 0.045 : 0.03, geos = [], rims = [], flat = cu.seg <= 8;
+  for (let i = 0; i < n; i++) {
+    const a = flat ? cu.rot + Math.PI / cu.seg + (i % cu.seg) * TAU / cu.seg : CUP[cu.k] && CUP[cu.k].bear ? 1.45 + i * 3.4 / Math.max(1, n - 1) : 0.6 + i * 1.9;   // 小熊杯：避開正面的臉和手
+    let yc = y0 + (yTop - y0) * (0.25 + 0.6 * i / Math.max(1, n - 1)); yc = Math.max(y0 + rs + 0.03, Math.min(yTop - rs * 0.55, yc));
+    if (yc - rs < y0) continue;
+    // 正面用分圈的圓盤（扇形大三角形彎在圓柱上會切進液體裡，只剩上下兩塊看得到），側邊是很薄的一圈果皮
+    const spin = (i * 1.3) % TAU, face = new T.RingGeometry(0, rs, 32, 6).rotateZ(spin).translate(0, 0, th / 2), sa = Math.sin(a), ca = Math.cos(a);
+    const bend = (geo) => { const P = geo.attributes.position; for (let k = 0; k < P.count; k++) { const lx = P.getX(k), ly = P.getY(k), lz = P.getZ(k), Y = yc + ly, wall = cu.wall(Y) - 0.004, rho = wall - (th / 2 - lz); if (flat) P.setXYZ(k, sa * rho + ca * lx, Y, ca * rho - sa * lx); else { const t = a + lx / Math.max(0.3, wall); P.setXYZ(k, Math.sin(t) * rho, Y, Math.cos(t) * rho); } } geo.computeVertexNormals(); return geo; };
+    geos.push(bend(face.toNonIndexed()));
+    if (round) rims.push(bend(new T.CylinderGeometry(rs * 0.985, rs * 0.985, th, 40, 1, true).rotateX(Math.PI / 2).toNonIndexed()));
+  }
+  if (!geos.length) return null;
+  // 不透明＋alphaTest 裁形：不會和液體、玻璃排序打架；兩面都畫，從杯口往下看也看得到背面
+  const g = new T.Group(); g.name = 'fruit';
+  const m = mesh(T.mergeGeometries(geos, false), new T.MeshStandardMaterial({ map: TEX.wallFruit(kind), alphaTest: 0.45, roughness: 0.35, side: T.DoubleSide })); m.castShadow = false; m.renderOrder = 2; g.add(m);
+  if (rims.length) { const rm = mesh(T.mergeGeometries(rims, false), new T.MeshStandardMaterial({ color: RIND[kind], roughness: 0.5, side: T.DoubleSide })); rm.castShadow = false; g.add(rm); }
   return g;
 }
 export function creamSwirl(r, h, c) {
@@ -398,7 +424,7 @@ let thumbStage = null, thumbQ = [], thumbBusy = false;
 const thumbMem = new Map();
 const IDB = (() => { let dbp = null; const open = () => dbp || (dbp = new Promise((res) => { try { const r = indexedDB.open('warmth-eats', 1); r.onupgradeneeded = () => { r.result.createObjectStore('thumbs'); r.result.createObjectStore('photos'); }; r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } })); return { get: (s, k) => open().then((db) => db ? new Promise((res) => { const q = db.transaction(s).objectStore(s).get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }) : null), put: (s, k, v) => open().then((db) => db ? new Promise((res) => { const tx = db.transaction(s, 'readwrite'); tx.objectStore(s).put(v, k); tx.oncomplete = () => res(true); tx.onerror = () => res(false); }) : false), del: (s, k) => open().then((db) => db && db.transaction(s, 'readwrite').objectStore(s).delete(k)) }; })();
 export { IDB };
-export const ART_VER = 'v1';
+export const ART_VER = 'v2';
 export function thumb(item, size = 320, o = {}) {
   const key = (item.id || 'x') + '@' + ART_VER + (o.key || '') + size;
   if (thumbMem.has(key)) return Promise.resolve(thumbMem.get(key));

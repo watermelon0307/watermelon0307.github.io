@@ -119,14 +119,27 @@ DISH.gyoza = (p, ctx) => {
   if (p.wing !== false && p.fried !== false) { const wt = ctex('gyozaWing', 256, 256, (cg, w, h) => { const r2 = rng(31); cg.fillStyle = 'rgba(0,0,0,0)'; cg.clearRect(0, 0, w, h); for (let k = 0; k < 900; k++) { const x = r2() * w, y = r2() * h, d = Math.hypot(x - w / 2, (y - h / 2) * 1.6) / (w / 2); if (d > 0.98 || r2() < d * 0.5) continue; cg.fillStyle = r2() < 0.5 ? '#C27A2E' : '#E3A955'; ell(cg, x, y, 4 + r2() * 9, 3 + r2() * 6, r2() * 3); cg.fill(); } }); const wing = mesh(new T.PlaneGeometry(n * 0.52 + 0.7, 1.5), food('#ffffff', { map: wt, alphaTest: 0.4, roughness: 0.45, clearcoat: 0.4, side: T.DoubleSide })); wing.rotation.x = -PI / 2; wing.position.set(0, 0.012, 0.2); wing.castShadow = false; g.add(wing); }
   return g;
 };
+// 包在食物下半部的一圈（海苔、紙套）：從中心線往外打射線找到表面，再往外推一點點，所以會完全貼著飯糰的形狀，不會變成浮在前面的方塊
+function wrapBand(geo, hw, cy, topY, off) {
+  const tmp = new T.Mesh(geo, new T.MeshBasicMaterial({ side: T.DoubleSide })); tmp.updateMatrixWorld(true);
+  const rc = new T.Raycaster(), o = new T.Vector3(), d = new T.Vector3(), nx = 14, nu = 44, pos = [], uv = [], idx = [];
+  const fz = geo.boundingBox ? geo.boundingBox.max.z : 0.3, phiMax = Math.PI / 2 + Math.atan2(topY - cy, fz);
+  for (let i = 0; i <= nx; i++) for (let j = 0; j <= nu; j++) {
+    const x = -hw + 2 * hw * i / nx, ph = -phiMax + 2 * phiMax * j / nu; o.set(x, cy, 0); d.set(0, -Math.cos(ph), Math.sin(ph));
+    const hit = (rc.set(o, d), rc.intersectObject(tmp, false)[0]); const pt = hit ? hit.point.clone().addScaledVector(d, off) : o.clone().addScaledVector(d, 0.3);
+    pos.push(pt.x, pt.y, pt.z); uv.push(i / nx, j / nu);
+  }
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nu; j++) { const a = i * (nu + 1) + j, b = a + nu + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
 DISH.onigiri = (p) => {
   const s = new T.Shape(); const r = 0.72; s.moveTo(0, r); s.bezierCurveTo(r * 0.5, r * 0.8, r * 1.05, -r * 0.35, r * 0.85, -r * 0.62); s.bezierCurveTo(r * 0.6, -r * 0.82, -r * 0.6, -r * 0.82, -r * 0.85, -r * 0.62); s.bezierCurveTo(-r * 1.05, -r * 0.35, -r * 0.5, r * 0.8, 0, r);
   const geo = new T.ExtrudeGeometry(s, { depth: 0.36, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.12, bevelSegments: 6, curveSegments: 24 }); geo.center();
   const m = mesh(geo, new T.MeshPhysicalMaterial({ color: '#FFFFFF', map: TEX.rice(), bumpMap: TEX.riceBump(), bumpScale: 2.5, roughness: 0.5 })); m.position.y = 0.72;
   const g = group(m);
-  if (p.nori !== false) { const ns = new T.Shape(); ns.moveTo(-0.4, -0.88); ns.lineTo(0.4, -0.88); ns.lineTo(0.4, -0.18); ns.lineTo(-0.4, -0.18); ns.closePath(); const ng = new T.ExtrudeGeometry(ns, { depth: 0.68, bevelEnabled: false }); ng.translate(0, 0, -0.34); const nm = mesh(ng, new T.MeshStandardMaterial({ map: TEX.noise('#16231A', '#2C3B27', 5, 3, 4), roughness: 0.7 })); nm.position.y = 0.72; g.add(nm); }
+  if (p.nori !== false) { const nm = mesh(wrapBand(geo, 0.4, -0.42, -0.2, 0.012), new T.MeshStandardMaterial({ map: TEX.noise('#16231A', '#2C3B27', 5, 3, 4), roughness: 0.7, side: T.DoubleSide })); nm.position.y = 0.72; nm.name = 'nori'; g.add(nm); }
   if (p.fill) { const f = mesh(new T.SphereGeometry(0.16, 16, 10), shiny(p.fill)); f.position.set(0, 1.3, 0.05); f.scale.set(1.4, 0.6, 1); g.add(f); }
-  if (p.wrap) { const lb = mesh(new T.PlaneGeometry(0.62, 0.3), MAT.paper('#fff', TEX.print({ bg: p.wrap, mark: p.label || '', size: 120, ink: '#FFFFFF', my: 0.5 }))); lb.position.set(0, 0.34, 0.345); g.add(lb); }
+  if (p.wrap) { const lb = mesh(new T.PlaneGeometry(0.62, 0.3), MAT.paper('#fff', TEX.print({ bg: p.wrap, mark: p.label || '', size: 120, ink: '#FFFFFF', my: 0.5 }))); lb.position.set(0, 0.36, 0.322); g.add(lb); }
   g.rotation.y = 0.35; return inside(g, p.fill || '#FFFFFF');
 };
 DISH.kimbap = (p, ctx) => { const g = pieces(new T.Group()), n = p.n || 6; for (let i = 0; i < n; i++) { const side = new T.MeshStandardMaterial({ map: TEX.noise('#16231A', '#2C3B27', 5, 3, 4), roughness: 0.7 }), top = new T.MeshPhysicalMaterial({ map: TEX.kimbap(), roughness: 0.45, clearcoat: 0.3 }); const m = mesh(new T.CylinderGeometry(0.4, 0.4, 0.34, 40), [side, top, top]); const a = (i - (n - 1) / 2) * 0.32; m.position.set(Math.sin(a) * 1.4 - 0.1, 0.38, Math.cos(a) * 0.5 - 0.6); m.rotation.set(PI / 2 - 0.35, a, 0); g.add(inside(m, '#FFFDF4')); } return g; };

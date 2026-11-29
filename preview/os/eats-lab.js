@@ -37,7 +37,7 @@ export const ICE = [['cube', '方冰', 18], ['ball', '球冰', 22], ['heart', '�
 export const CUPS = [['tall', '透明杯', 700], ['glass', '玻璃杯', 500], ['bear', '小熊杯', 550], ['heart', '愛心杯', 480], ['goblet', '高腳杯', 400], ['mug', '馬克杯', 350], ['teacup', '茶杯', 240], ['milkbox', '牛奶盒', 450], ['jar', '玻璃罐', 600], ['rose', '玫瑰杯', 300]];
 const CAP = Object.fromEntries(CUPS.map((c) => [c[0], c[2]]));
 const FOAMS = [['none', '不要'], ['milk', '奶泡'], ['cheese', '芝士奶蓋'], ['cloud', '雲朵奶霜'], ['cream', '鮮奶油']];
-const FRUITS = [['', '不要'], ['lemon', '檸檬'], ['orange', '柳橙'], ['lime', '萊姆'], ['peach', '白桃'], ['kiwi', '奇異果'], ['grapefruit', '葡萄柚']];
+const FRUITS = [['', '不要'], ['lemon', '檸檬'], ['orange', '柳橙'], ['lime', '萊姆'], ['peach', '白桃'], ['strawberry', '草莓'], ['kiwi', '奇異果'], ['grapefruit', '葡萄柚']];
 const LIDS = [['', '不封'], ['film', '封膜'], ['dome', '圓頂蓋'], ['flat', '平蓋'], ['bear', '奶油圓帽'], ['cap', '棒球帽']];
 const LEAVES = [['black', '紅茶葉'], ['green', '綠茶葉'], ['oolong', '烏龍茶葉'], ['tgy', '鐵觀音'], ['jasmine', '茉莉花茶']];
 const EVT = new Set(['cup', 'add', 'brew', 'ml', 'del', 'top', 'ice', 'icecol', 'foam', 'art', 'mix', 'sugar', 'fruit', 'lid', 'straw', 'film', 'name', 'temp']);
