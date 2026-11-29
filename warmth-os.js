@@ -1,0 +1,1017 @@
+/* WARMTH OS 外殼（正式網址根目錄與 /preview/ 都會載入，兩邊內容相同）
+   ------------------------------------------------------------
+   新介面＝設計稿畫面（os/*.html）。每個畫面是一張「視窗卡」（同源 iframe），疊在原本的 React App 上面，
+   原本的 App 照常在底下跑：資料庫、AI、排程、來電都在。
+   視窗管理：
+     - 主畫面常駐不重載；從圖示打開會從圖示放大，回主畫面時縮回圖示
+     - 畫面裡的連結由 bridge.js 交給外殼：新畫面載好才滑進來，不會閃黑
+     - 每個非主畫面都有：左緣往右滑＝上一頁、底部 Home 條＝回主畫面；自己沒有返回鍵的畫面左上角補「‹ 上一頁」
+     - 頂層 history 跟著堆疊走，Safari 左滑、Android 返回鍵也會回上一頁
+   iframe 與 App 同源，畫面透過 window.parent.WarmthOS 取得：
+     fetch(path, init) / subscribe(fn) / nav(url, opts) / back() / home() / openApp(route) / classic() / show()
+   ------------------------------------------------------------ */
+(() => {
+  "use strict";
+  if (window.WarmthOS) return;
+
+  const MODE_KEY = "wos_mode";          // 舊版留下的設定：舊介面已移除，讀到就清掉
+  // 舊 App 只剩這幾個系統畫面還會借用（來電、AI 與語音、外部服務、清除資料）；其他路由一律回到 WARMTH OS
+  const LEGACY_OK = /^#\/(call\/[^/?#]+|me\/(mcp|diagnostics)(\/[^?#]*)?)(\?[^#]*)?$/;
+  // 已經搬進 WARMTH OS 的舊頁面：舊 App 或舊連結要去那裡時，改開新的畫面
+  const MOVED = [[/^#\/me\/ai(\/|\?|$)/, "AI"]];
+  const movedPage = (h) => { for (const [re, p] of MOVED) if (re.test(h || "")) return p; return ""; };
+  const CALL_RE = /^#\/call\/[^/?#]+/;
+  const OS_BASE = new URL("os/", document.baseURI).href;
+  const OS_PATH = new URL(OS_BASE).pathname;
+  const PLAIN = new Set(["IconStudio", "Anima", "AI", "Abyss", "Frames", "Pet", "NeonEntry", "Gashapon", "Eats"]);   // 不是 .dc.html 的畫面
+  // 主畫面：餘溫原色（Home）或夢境（Abyss：深藍夢境／蒸汽夢境，同一個檔案，主題存在 abyss.settings.theme）；在 設定 → 動效與靈動島 切換
+  const HOME_KEY = "warmth.os.home", DREAM_KEY = "abyss.settings";
+  const homeName = () => { try { return localStorage.getItem(HOME_KEY) === "abyss" ? "Abyss" : "Home"; } catch { return "Home"; } };
+  const dreamTheme = () => { try { return (JSON.parse(localStorage.getItem(DREAM_KEY) || "{}") || {}).theme === "vapor" ? "vapor" : "abyss"; } catch { return "abyss"; } };
+  const NAMES = {
+    Home: "主畫面", Main: "聊天", Messages: "短信", Moments: "朋友圈", Forum: "ANGEL TALK", Closet: "衣櫃", Mood: "心情日曆",
+    Me: "我的", Photos: "相簿", Music: "音樂", Cycle: "月汐", NeonCity: "新霓市", Notes: "備忘錄", Wallet: "虹幣錢包",
+    Clock: "時鐘", Settings: "設定", Diary: "手帳", Keyboard: "鍵盤", Components: "組件", Studio: "介面工作室",
+    StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 與語音", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市入境", Gashapon: "扭蛋機", Eats: "外賣",
+    get Abyss() { return dreamTheme() === "vapor" ? "蒸汽夢境" : "深藍夢境"; },
+  };
+  const IOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>';
+  const CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+  const html = document.documentElement;
+
+  let layer = null, splash = null, pill = null;
+  let visible = false, booted = false, busy = 0, ignorePop = 0, queued = null, layerTok = 0, backHash = null;
+  const wins = [];                      // 視窗堆疊：wins[0] 永遠是主畫面
+  const subs = new Set();
+  let es = null, esTimer = 0, esRetry = 0;
+
+  const readMode = () => "os";
+  const writeMode = () => { try { localStorage.removeItem(MODE_KEY); } catch { /* 略過 */ } };
+  const reduced = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const topW = () => wins[wins.length - 1] || null;
+  const topWin = () => { try { return topW()?.frame.contentWindow || null; } catch { return null; } };
+  function pageOf(url) {
+    try {
+      const u = new URL(url, OS_BASE);
+      if (u.origin !== location.origin || !u.pathname.startsWith(OS_PATH)) return "";
+      const f = decodeURIComponent(u.pathname.slice(OS_PATH.length));
+      if (!/^[A-Za-z0-9_-]+(\.dc)?\.html$/.test(f)) return "";
+      return f.replace(/\.dc\.html$|\.html$/, "");
+    } catch { return ""; }
+  }
+  const urlOf = (page) => OS_BASE + page + (PLAIN.has(page) ? ".html" : ".dc.html");
+
+  // ---------- 開機遮罩：index.html 開頭的小腳本先加上 html.wos-boot，主畫面畫好才拿掉，不會先露出舊介面 ----------
+  function cover() {
+    if (splash || !html.classList.contains("wos-boot") || !document.body) return;
+    splash = document.createElement("div");
+    splash.id = "wos-splash";
+    splash.setAttribute("aria-hidden", "true");
+    splash.innerHTML = "<i></i>";
+    document.body.appendChild(splash);
+  }
+  function uncover() {
+    html.classList.remove("wos-boot");
+    if (!splash) return;
+    const el = splash;
+    splash = null;
+    el.classList.add("out");
+    setTimeout(() => el.remove(), 520);
+  }
+
+  // ---------- 版面：手機＝滿版；平板／電腦＝置中的手機比例卡片 ----------
+  function geom() {
+    const W = window.innerWidth || 390, H = window.innerHeight || 844;
+    if (W < 600) return { x: 0, y: 0, w: W, h: H, s: W / 390, r: 0, tablet: false };
+    const m = Math.round(clamp(H * 0.022, 10, 22)), h = H - m * 2, w = Math.min(W - m * 2, h * 390 / 844);
+    return { x: (W - w) / 2, y: m, w, h, s: w / 390, r: Math.round(30 * w / 390), tablet: true };
+  }
+  function layout() {
+    if (!layer) return;
+    const g = geom(), st = layer.style;
+    st.setProperty("--wx", g.x + "px"); st.setProperty("--wy", g.y + "px");
+    st.setProperty("--ww", g.w + "px"); st.setProperty("--wh", g.h + "px");
+    st.setProperty("--wr", g.r + "px"); st.setProperty("--ds", String(g.s));
+    layer.classList.toggle("wos-tab", g.tablet);
+    const hs = html.style;
+    hs.setProperty("--wos-x", g.x + "px"); hs.setProperty("--wos-y", g.y + "px");
+    hs.setProperty("--wos-w", g.w + "px"); hs.setProperty("--wos-s", String(g.s));
+  }
+
+  function build() {
+    if (layer) return;
+    layer = document.createElement("div");
+    layer.id = "wos-layer";
+    layer.hidden = true;
+
+    pill = document.createElement("button");
+    pill.type = "button";
+    pill.className = "wos-pill";
+    pill.hidden = true;
+    pill.setAttribute("aria-label", "回到 WARMTH OS 桌面");
+    pill.innerHTML = ICON + "<span>回桌面</span>";
+    pill.addEventListener("click", () => leaveLegacy());
+
+    document.body.append(layer, pill);
+    layout();
+    window.addEventListener("resize", layout);
+    // iPad 上兩指縮放會把整個桌面縮掉；桌面開著時擋掉
+    for (const t of ["gesturestart", "gesturechange"]) document.addEventListener(t, (e) => { if (visible) e.preventDefault(); }, { passive: false });
+  }
+
+  // ---------- 動畫小工具：先寫好最終樣式，再用 Web Animations 從起點補過去 ----------
+  function frames(el, kf, dur, easing, final) {
+    for (const k in final || {}) el.style[k] = final[k];
+    if (reduced() || !el.animate) return Promise.resolve();
+    try {
+      const a = el.animate(kf, { duration: dur, easing, fill: "backwards" });
+      return a.finished.then(() => {}, () => {});
+    } catch { return Promise.resolve(); }
+  }
+  const stopAnims = (el) => { try { el.getAnimations && el.getAnimations().forEach((a) => a.cancel()); } catch { /* 略過 */ } };
+  function moving(on) { layer && layer.classList.toggle("wos-moving", on); }
+  function begin() { busy++; moving(true); }
+  function end() { busy = Math.max(0, busy - 1); if (!busy) { moving(false); const f = queued; queued = null; if (f) f(); } }
+
+  // ---------- 開啟畫面：視窗放大、內容還沒載好之前，先看到這個 App 的圖示和名字（不是空白卡片） ----------
+  const LAUNCH = {
+    Main: { g: "chat" },
+    Moments: { a: "#FFB36B", b: "#C0577F", d: "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 3l4.5 7.8M21 12h-9M16.5 19.8L12 12M7.5 19.8L12 12M3 12h9M7.5 4.2L12 12" },
+    Music: { a: "#FF9AA8", b: "#C9374B", d: "M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z" },
+    Letters: { a: "#A9BDFF", b: "#5B6CE0", d: "M3.5 6.5h17v11h-17zM3.5 7l8.5 6.2L20.5 7" },
+    Clock: { a: "#3C4A86", b: "#141B3D", d: "M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM12 7.5V12l3.2 2" },
+    Settings: { a: "#98A2C4", b: "#4A5375", d: "M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8" },
+    Frames: { a: "#F6E2B8", b: "#B98848", d: "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z" },
+    Eats: { a: "#FFB38A", b: "#E5484D", d: "M5 9h14l-1.2 11H6.2zM9 9V7.5a3 3 0 0 1 6 0V9M9.5 13.5h5" },
+    Gashapon: { a: "#9FCAFF", b: "#1E3570", d: "M6 10.5a6 6 0 0 1 12 0M5 10.5h14v8.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zM12 13.5a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2" },
+    NeonEntry: { a: "#7CF5FF", b: "#5B3FD6", d: "M3 20h18M5 20V10h4v10M9 20V5h5v15M14 20v-8h5v8M11 8h1M11 11h1M16.5 15h.01" },
+    Pet: { a: "#FFC7DE", b: "#9C7BEA", d: "M8 9.5a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zM16 9.5a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zM5 13.5a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zM19 13.5a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zM12 12c3 0 5 3.4 5 5.4S15 20 12 20s-5-.6-5-2.6S9 12 12 12z" },
+  };
+  const CHAT_LOGO = '<svg viewBox="0 0 96 96" aria-hidden="true"><path class="b1" d="M14 22h40a12 12 0 0 1 12 12v16a12 12 0 0 1-12 12H36l-13 10v-10.6A12 12 0 0 1 14 50V34a12 12 0 0 1 12-12z"/><path class="b2" d="M46 42h30a10 10 0 0 1 10 10v13a10 10 0 0 1-10 10h-1v9l-11-9H46a10 10 0 0 1-10-10V52a10 10 0 0 1 10-10z"/><circle class="d" cx="50.5" cy="58.5" r="3.2"/><circle class="d" cx="61" cy="58.5" r="3.2"/><circle class="d" cx="71.5" cy="58.5" r="3.2"/></svg>';
+  function launchEl(page) {
+    const L = LAUNCH[page] || {}, name = NAMES[page] || page, d = document.createElement("div");
+    let fx = {};
+    try { fx = JSON.parse(localStorage.getItem("warmth.fx") || "{}") || {}; } catch { fx = {}; }
+    d.className = "wos-launch";
+    d.setAttribute("aria-hidden", "true");
+    if (L.g === "chat") {
+      // 聊天：微信風格開著時，跟聊天自己的開場用同一個圖示與底色，接得起來
+      if (fx.wxui !== false) { d.classList.add("wx"); try { if (localStorage.getItem("warmth.wx.tone") === "lt") d.classList.add("lt"); } catch { /* 略過 */ } }
+      d.innerHTML = `<div class="lt"><div class="lg">${CHAT_LOGO}</div><b>聊天</b><small>WARMTH CHAT</small></div>`;
+      return d;
+    }
+    const ch = Array.from(name)[0] || "·";
+    d.style.setProperty("--a", L.a || "#7E8BD0");
+    d.style.setProperty("--b", L.b || "#343E7A");
+    d.innerHTML = `<div class="lt"><span class="tile">${L.d ? `<svg viewBox="0 0 24 24"><path d="${L.d}"/></svg>` : `<b>${ch.replace(/[<>&"]/g, "")}</b>`}</span><span class="nm">${name.replace(/[<>&"]/g, "")}</span></div>`;
+    return d;
+  }
+
+  // ---------- 視窗 ----------
+  function makeWin(page, url, isHome) {
+    const el = document.createElement("div");
+    el.className = "wos-win";
+    el.setAttribute("data-page", page);
+    const fr = document.createElement("iframe");
+    fr.className = "wos-frame";
+    fr.title = NAMES[page] || page;
+    fr.allow = "autoplay; clipboard-read; clipboard-write; fullscreen; picture-in-picture";
+    const shade = document.createElement("i");
+    shade.className = "wos-shade";
+    const w = { el, frame: fr, shade, page, url, ready: false, waiters: [], crumb: null, needCrumb: false, loadT: 0, unloaded: false };
+    el.append(fr, shade);
+    if (!isHome) el.appendChild(launchEl(page));
+    if (!isHome) chrome(w);
+    fr.addEventListener("load", () => {
+      if (w.unloaded) return;
+      let p = "";
+      try { p = pageOf(fr.contentWindow.location.href); } catch { p = ""; }
+      if (p && p !== w.page) { w.page = p; w.url = urlOf(p); el.setAttribute("data-page", p); fr.title = NAMES[p] || p; relabel(); }
+      clearTimeout(w.loadT);
+      w.loadT = setTimeout(() => ready(w), 1500);   // bridge 沒回報也一定顯示
+    });
+    fr.src = url;
+    return w;
+  }
+  function ready(w) {
+    if (w.ready) return;
+    w.ready = true;
+    w.el.classList.add("ready");
+    w.waiters.splice(0).forEach((f) => f());
+    checkCrumb(w);
+    if (w === wins[0]) uncover();   // 主畫面好了才拿掉開機遮罩
+  }
+  function waitReady(w, ms) {
+    return new Promise((res) => {
+      if (w.ready) { res(true); return; }
+      const t = setTimeout(() => res(false), ms);
+      w.waiters.push(() => { clearTimeout(t); res(true); });
+    });
+  }
+  function showWin(w) { w.el.classList.remove("hid", "pre"); }
+  function hideWin(w) { w.el.classList.add("hid"); w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.shade.style.opacity = ""; }
+  function resetWin(w) { stopAnims(w.el); stopAnims(w.shade); w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.el.style.borderRadius = ""; w.shade.style.opacity = ""; }
+  function removeWin(w) { clearTimeout(w.loadT); w.unloaded = true; try { w.frame.src = "about:blank"; } catch { /* 略過 */ } w.el.remove(); }
+  function markTop() {
+    wins.forEach((w, i) => w.el.classList.toggle("top", i === wins.length - 1));
+    try { window.WarmthIsland && window.WarmthIsland.refresh(); } catch { /* 略過 */ }   // 換畫面：靈動島重新判斷要不要顯示（例如回到時鐘時藏起計時器）
+  }
+  function wake(w) {   // 被卸載的中間視窗要露出來前重新載入
+    if (!w.unloaded) return;
+    w.unloaded = false; w.ready = false; w.el.classList.remove("ready");
+    w.frame.src = w.url;
+  }
+  function trimDeep() {   // 疊太深就先卸載中間的視窗省記憶體，回來時再重新載入
+    for (let i = 1; i < wins.length - 2; i++) {
+      const w = wins[i];
+      if (w.unloaded) continue;
+      w.unloaded = true; w.ready = false; w.el.classList.remove("ready");
+      clearTimeout(w.loadT);
+      try { w.frame.src = "about:blank"; } catch { /* 略過 */ }
+    }
+  }
+
+  // 「‹ 上一頁」、底部 Home 條、左緣滑回
+  function chrome(w) {
+    const crumb = document.createElement("button");
+    crumb.type = "button";
+    crumb.className = "wos-crumb";
+    crumb.hidden = true;
+    crumb.innerHTML = CHEV + "<span></span>";
+    crumb.addEventListener("click", () => back());
+    const bar = document.createElement("div");
+    bar.className = "wos-homebar";
+    bar.setAttribute("role", "button");
+    bar.tabIndex = 0;
+    bar.setAttribute("aria-label", "回主畫面（點一下或往上滑）");
+    bar.innerHTML = "<i></i>";
+    const edge = document.createElement("div");
+    edge.className = "wos-edge";
+    edge.setAttribute("aria-hidden", "true");
+    w.el.append(crumb, bar, edge);
+    w.crumb = crumb;
+    gestures(w, edge, bar);
+  }
+  function lookCrumb(w, initial) {
+    if (!w.crumb || !w.ready || w.unloaded) return;
+    let has = true;
+    try { const W = w.frame.contentWindow.WOS; has = W && W.hasBack ? !!W.hasBack() : true; } catch { has = true; }
+    if (initial) { if (w.needCrumb !== !has) { w.needCrumb = !has; relabel(); } return; }
+    // 之後只會收起（例如開場動畫結束、露出畫面自己的返回鍵），不會在打開彈窗時突然冒出來
+    if (w.needCrumb && has) { w.needCrumb = false; relabel(); }
+  }
+  function checkCrumb(w) {
+    if (!w.crumb) return;
+    lookCrumb(w, true);
+    setTimeout(() => lookCrumb(w, true), 900);
+  }
+  // 畫面內切換（開場動畫結束、打開子頁）之後返回鍵可能出現或消失：定時看一下最上面那張
+  setInterval(() => { if (visible && !busy && !document.hidden) { const w = topW(); if (w && w !== wins[0]) lookCrumb(w); } }, 1600);
+  function relabel() {
+    wins.forEach((w, i) => {
+      if (!w.crumb) return;
+      const below = wins[i - 1];
+      w.crumb.lastChild.textContent = below ? (NAMES[below.page] || "上一頁") : "主畫面";
+      w.crumb.setAttribute("aria-label", "回到" + w.crumb.lastChild.textContent);
+      w.crumb.hidden = !w.needCrumb;
+    });
+  }
+
+  // ---------- 轉場 ----------
+  const fullClip = () => `inset(0px 0px 0px 0px round ${geom().r}px)`;
+  function zoomFrom(rect) {   // 視窗縮到某個矩形（App 圖示）的樣子
+    const G = geom(), s0 = clamp(rect.w / G.w, 0.06, 0.92);
+    const tx = rect.x + rect.w / 2 - (G.x + G.w / 2), ty = rect.y + rect.h / 2 - (G.y + G.h / 2);
+    const iy = Math.max(0, (G.h - Math.max(rect.h / s0, G.w)) / 2);
+    const r0 = (Math.min(rect.w, rect.h) * 0.27) / s0;
+    return { t: `translate3d(${tx.toFixed(1)}px,${ty.toFixed(1)}px,0) scale(${s0.toFixed(4)})`, c: `inset(${iy.toFixed(1)}px 0px ${iy.toFixed(1)}px 0px round ${r0.toFixed(1)}px)` };
+  }
+  function iconRect(page) {   // 主畫面上這個 App 的圖示位置（不在畫面上就回 null）
+    try {
+      const h = wins[0], doc = h.frame.contentDocument, G = geom();
+      if (!doc) return null;
+      const file = page + (PLAIN.has(page) ? ".html" : ".dc.html");
+      for (const a of doc.querySelectorAll(`a[href="${file}"]`)) {
+        const t = a.querySelector(".tile") || a, r = t.getBoundingClientRect();
+        if (r.width < 12 || r.left < 0 || r.top < 0 || r.right > G.w || r.bottom > G.h) continue;
+        return { x: G.x + r.left, y: G.y + r.top, w: r.width, h: r.height };
+      }
+    } catch { /* 略過 */ }
+    return null;
+  }
+  async function openZoom(w, rect) {
+    const home0 = wins[0], z = zoomFrom(rect), D = 470, E = "cubic-bezier(.2,.9,.2,1)";
+    showWin(w);
+    await Promise.all([
+      frames(w.el, [{ transform: z.t, clipPath: z.c, opacity: 0 }, { opacity: 1, offset: 0.14 }, { transform: "translate3d(0,0,0) scale(1)", clipPath: fullClip(), opacity: 1 }], D, E, { transform: "", clipPath: "", opacity: "" }),
+      frames(home0.el, [{ transform: "scale(1)" }, { transform: "scale(1.07)" }], D, E, { transform: "scale(1.07)" }),
+      frames(home0.shade, [{ opacity: 0 }, { opacity: 0.5 }], D, E, { opacity: "0.5" }),
+    ]);
+  }
+  async function closeZoom(w, rect) {
+    const home0 = wins[0], D = 430, E = "cubic-bezier(.32,.72,.18,1)";
+    showWin(home0);
+    const z = rect ? zoomFrom(rect) : { t: "translate3d(0,0,0) scale(.72)", c: fullClip() };
+    const t0 = w.el.style.transform || "translate3d(0,0,0) scale(1)", c0 = w.el.style.clipPath || fullClip();
+    const h0 = home0.el.style.transform || "scale(1.07)", s0 = home0.shade.style.opacity || "0.5";
+    await Promise.all([
+      frames(w.el, [{ transform: t0, clipPath: c0, opacity: 1 }, { opacity: 1, offset: rect ? 0.72 : 0.4 }, { transform: z.t, clipPath: z.c, opacity: 0 }], D, E, { transform: z.t, clipPath: z.c, opacity: "0" }),
+      frames(home0.el, [{ transform: h0 }, { transform: "scale(1)" }], D, E, { transform: "" }),
+      frames(home0.shade, [{ opacity: s0 }, { opacity: 0 }], D, E, { opacity: "" }),
+    ]);
+  }
+  async function openSlide(w, from) {
+    const D = 420, E = "cubic-bezier(.22,.88,.24,1)", W = geom().w;
+    showWin(w);
+    w.el.classList.add("lift");
+    await Promise.all([
+      frames(w.el, [{ transform: `translate3d(${W}px,0,0)` }, { transform: "translate3d(0,0,0)" }], D, E, { transform: "" }),
+      frames(from.el, [{ transform: "translate3d(0,0,0)" }, { transform: `translate3d(${-0.3 * W}px,0,0)` }], D, E, { transform: `translate3d(${-0.3 * W}px,0,0)` }),
+      frames(from.shade, [{ opacity: 0 }, { opacity: 0.42 }], D, E, { opacity: "0.42" }),
+    ]);
+    w.el.classList.remove("lift");
+  }
+  async function closeSlide(w, below) {
+    const D = 380, E = "cubic-bezier(.3,.75,.25,1)", W = geom().w;
+    showWin(below);
+    w.el.classList.add("lift");
+    const t0 = w.el.style.transform || "translate3d(0,0,0)", b0 = below.el.style.transform || `translate3d(${-0.3 * W}px,0,0)`, s0 = below.shade.style.opacity || "0.42";
+    await Promise.all([
+      frames(w.el, [{ transform: t0 }, { transform: `translate3d(${W}px,0,0)` }], D, E, { transform: `translate3d(${W}px,0,0)` }),
+      frames(below.el, [{ transform: b0 }, { transform: "translate3d(0,0,0)" }], D, E, { transform: "" }),
+      frames(below.shade, [{ opacity: s0 }, { opacity: 0 }], D, E, { opacity: "" }),
+    ]);
+  }
+
+  // ---------- 導覽 ----------
+  function pushHistory() { try { history.pushState(Object.assign({}, history.state, { wos: wins.length - 1 }), "", location.href); } catch { /* 略過 */ } }
+  function syncHistory() {
+    let d = 0;
+    try { d = history.state && typeof history.state.wos === "number" ? history.state.wos : 0; } catch { d = 0; }
+    const want = wins.length - 1;
+    if (d > want) { ignorePop++; history.go(want - d); }
+  }
+  async function push(page, url, rect) {
+    begin();
+    const from = topW(), w = makeWin(page, url);
+    w.el.classList.add("pre");
+    layer.appendChild(w.el);
+    wins.push(w);
+    markTop(); relabel(); pushHistory();
+    try {
+      if (rect && from === wins[0]) await openZoom(w, rect);
+      else { await waitReady(w, 420); await openSlide(w, from); }
+      resetWin(from); hideWin(from);
+    } finally { end(); }
+    trimDeep();
+  }
+  async function popTo(i, opt = {}) {
+    if (i < 0 || i >= wins.length - 1) return;
+    begin();
+    const cur = topW(), target = wins[i];
+    wins.splice(i + 1, wins.length - i - 2).forEach(removeWin);   // 中間的視窗直接收掉
+    wake(target);
+    try {
+      if (opt.instant || reduced()) { resetWin(target); showWin(target); }
+      else if (i === 0) await closeZoom(cur, iconRect(cur.page));
+      else await closeSlide(cur, target);
+    } finally {
+      wins.pop(); removeWin(cur);
+      resetWin(target); showWin(target);
+      markTop(); relabel();
+      if (!opt.noHistory) syncHistory();
+      end();
+    }
+  }
+  async function swapTop(page, url) {   // 分頁列互換：原地淡入，不加深堆疊
+    begin();
+    const old = topW(), w = makeWin(page, url);
+    w.el.classList.add("pre");
+    layer.appendChild(w.el);
+    try {
+      await waitReady(w, 900);
+      showWin(w);
+      wins[wins.length - 1] = w;
+      markTop(); relabel();
+      await frames(w.el, [{ opacity: 0, transform: "scale(.985)" }, { opacity: 1, transform: "scale(1)" }], 220, "cubic-bezier(.2,.8,.2,1)", { opacity: "", transform: "" });
+    } finally { removeWin(old); end(); }
+  }
+  /** 從畫面打開另一個畫面。opts.from＝點到的元素位置（從主畫面打開時用來放大）；opts.mode＝"tab" 時原地切換 */
+  function nav(url, opts = {}) {
+    const page = pageOf(url);
+    if (!page) return false;
+    if (busy) { queued = () => nav(url, opts); return true; }
+    if (!visible) show();
+    if (!wins.length) return false;
+    if (page === wins[0].page) { home(); return true; }
+    const idx = wins.findIndex((w) => w.page === page);
+    if (idx >= 0 && idx < wins.length - 1) { popTo(idx); return true; }
+    if (idx === wins.length - 1) return true;
+    if (opts.mode === "tab" && wins.length > 1) { swapTop(page, new URL(url, OS_BASE).href); return true; }
+    push(page, new URL(url, OS_BASE).href, opts.from || null);
+    return true;
+  }
+  function back() { if (busy) { queued = back; return; } if (wins.length > 1) popTo(wins.length - 2); }
+  function home() { if (busy) { queued = home; return; } if (wins.length > 1) popTo(0); }
+
+  window.addEventListener("popstate", (e) => {
+    if (ignorePop > 0) { ignorePop--; return; }
+    if (!visible || !booted || wins.length < 2) return;
+    const d = e.state && typeof e.state.wos === "number" ? e.state.wos : 0;
+    // iOS 的左滑返回自己會播一段動畫，這裡就直接切；其他平台（Android 返回鍵）播正常的返回動畫
+    if (d < wins.length - 1) { if (busy) { queued = () => popTo(Math.min(d, wins.length - 2), { instant: IOS, noHistory: true }); return; } popTo(d, { instant: IOS, noHistory: true }); }
+  });
+
+  // ---------- 手勢：左緣往右拖＝上一頁；底部 Home 條往上推＝回主畫面 ----------
+  let drag = null, lift = null;
+  function gestures(w, edge, bar) {
+    let g = null;
+    edge.addEventListener("pointerdown", (e) => {
+      if (busy || w !== topW() || wins.length < 2) return;
+      g = { id: e.pointerId, x0: e.clientX, x: e.clientX, t: e.timeStamp, v: 0, on: false };
+      try { edge.setPointerCapture(e.pointerId); } catch { /* 略過 */ }
+    });
+    edge.addEventListener("pointermove", (e) => {
+      if (!g || e.pointerId !== g.id) return;
+      const dt = Math.max(8, e.timeStamp - g.t);
+      g.v = g.v * 0.5 + ((e.clientX - g.x) / dt) * 0.5; g.x = e.clientX; g.t = e.timeStamp;
+      const dx = Math.max(0, e.clientX - g.x0);
+      if (!g.on) { if (dx < 6) return; g.on = dragStart(w); if (!g.on) { g = null; return; } }
+      dragMove(dx);
+    });
+    const up = (e) => { if (!g || e.pointerId !== g.id) return; const s = g; g = null; if (s.on) dragEnd(Math.max(0, e.clientX - s.x0), s.v); };
+    edge.addEventListener("pointerup", up);
+    edge.addEventListener("pointercancel", up);
+
+    let h = null;
+    bar.addEventListener("pointerdown", (e) => {
+      if (busy || w !== topW()) return;
+      h = { id: e.pointerId, y0: e.clientY, y: e.clientY, t: e.timeStamp, v: 0, on: false };
+      try { bar.setPointerCapture(e.pointerId); } catch { /* 略過 */ }
+    });
+    bar.addEventListener("pointermove", (e) => {
+      if (!h || e.pointerId !== h.id) return;
+      const dt = Math.max(8, e.timeStamp - h.t);
+      h.v = h.v * 0.5 + ((h.y - e.clientY) / dt) * 0.5; h.y = e.clientY; h.t = e.timeStamp;
+      const dy = Math.max(0, h.y0 - e.clientY);
+      if (!h.on) { if (dy < 6) return; h.on = liftStart(w); if (!h.on) { h = null; return; } }
+      liftMove(dy);
+    });
+    bar.addEventListener("pointerup", (e) => { if (!h || e.pointerId !== h.id) return; const s = h; h = null; if (s.on) liftEnd(Math.max(0, s.y0 - e.clientY), s.v); else home(); });
+    bar.addEventListener("pointercancel", (e) => { if (!h || e.pointerId !== h.id) return; const s = h; h = null; if (s.on) liftEnd(0, 0); });
+    bar.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); home(); } });
+  }
+  function dragStart(w) {
+    const i = wins.indexOf(w), below = wins[i - 1];
+    if (!below) return false;
+    begin();
+    wake(below);
+    resetWin(w); resetWin(below); showWin(below);
+    w.el.classList.add("lift");
+    drag = { w, below, width: geom().w };
+    dragMove(0);
+    return true;
+  }
+  function dragMove(dx) {
+    if (!drag) return;
+    const { w, below, width } = drag, p = clamp(dx / width, 0, 1);
+    w.el.style.transform = `translate3d(${dx.toFixed(1)}px,0,0)`;
+    below.el.style.transform = `translate3d(${(-0.3 * width * (1 - p)).toFixed(1)}px,0,0)`;
+    below.shade.style.opacity = (0.42 * (1 - p)).toFixed(3);
+  }
+  async function dragEnd(dx, v) {
+    const d = drag;
+    drag = null;
+    if (!d) return;
+    const { w, below, width } = d, go = dx > width * 0.33 || v > 0.35;
+    const T = go ? clamp((width - dx) / Math.max(0.8, v), 150, 340) : 300, E = "cubic-bezier(.2,.8,.25,1)";
+    const t0 = w.el.style.transform, b0 = below.el.style.transform, s0 = below.shade.style.opacity || "0";
+    try {
+      if (go) {
+        await Promise.all([
+          frames(w.el, [{ transform: t0 }, { transform: `translate3d(${width}px,0,0)` }], T, E, { transform: `translate3d(${width}px,0,0)` }),
+          frames(below.el, [{ transform: b0 }, { transform: "translate3d(0,0,0)" }], T, E, { transform: "" }),
+          frames(below.shade, [{ opacity: s0 }, { opacity: 0 }], T, E, { opacity: "" }),
+        ]);
+        const i = wins.indexOf(below);
+        wins.splice(i + 1).forEach(removeWin);
+        resetWin(below); showWin(below); markTop(); relabel(); syncHistory();
+      } else {
+        await Promise.all([
+          frames(w.el, [{ transform: t0 }, { transform: "translate3d(0,0,0)" }], T, E, { transform: "" }),
+          frames(below.el, [{ transform: b0 }, { transform: `translate3d(${-0.3 * width}px,0,0)` }], T, E, {}),
+          frames(below.shade, [{ opacity: s0 }, { opacity: 0.42 }], T, E, {}),
+        ]);
+        w.el.classList.remove("lift");
+        hideWin(below);
+      }
+    } finally { end(); }
+  }
+  function liftStart(w) {
+    if (wins.length < 2) return false;
+    begin();
+    const home0 = wins[0];
+    wins.slice(1, -1).forEach(hideWin);
+    resetWin(w); resetWin(home0); showWin(home0);
+    lift = { w, home0, h: geom().h };
+    liftMove(0);
+    return true;
+  }
+  function liftMove(dy) {
+    if (!lift) return;
+    const { w, home0, h } = lift, p = clamp(dy / (h * 0.55), 0, 1), r = geom().r;
+    w.el.style.transform = `translate3d(0,${(-dy * 0.6).toFixed(1)}px,0) scale(${(1 - 0.42 * p).toFixed(4)})`;
+    w.el.style.clipPath = `inset(0px 0px 0px 0px round ${(r + (44 - r) * p).toFixed(1)}px)`;
+    home0.el.style.transform = `scale(${(1.07 - 0.07 * p).toFixed(4)})`;
+    home0.shade.style.opacity = (0.5 * (1 - p)).toFixed(3);
+  }
+  async function liftEnd(dy, v) {
+    const L = lift;
+    lift = null;
+    if (!L) return;
+    const go = dy > 70 || v > 0.35;
+    if (go) { end(); popTo(0); return; }
+    const E = "cubic-bezier(.2,.8,.25,1)";
+    try {
+      await Promise.all([
+        frames(L.w.el, [{ transform: L.w.el.style.transform, clipPath: L.w.el.style.clipPath }, { transform: "translate3d(0,0,0) scale(1)", clipPath: fullClip() }], 300, E, { transform: "", clipPath: "" }),
+        frames(L.home0.el, [{ transform: L.home0.el.style.transform }, { transform: "scale(1.07)" }], 300, E, {}),
+        frames(L.home0.shade, [{ opacity: L.home0.shade.style.opacity }, { opacity: 0.5 }], 300, E, {}),
+      ]);
+      hideWin(L.home0);
+    } finally { end(); }
+  }
+
+  /** 顯示 WARMTH OS；page 給了就打開那個畫面（例："Main"、"IconStudio.html"） */
+  function show(page) {
+    build();
+    writeMode("os");
+    if (!wins.length) {
+      const hp = homeName(), h = makeWin(hp, urlOf(hp), true);
+      wins.push(h);
+      layer.appendChild(h.el);
+      markTop();
+    }
+    const was = visible;
+    layerTok++;
+    stopAnims(layer);
+    layer.style.opacity = ""; layer.style.transform = "";
+    layer.hidden = false;
+    pill.hidden = true;
+    visible = true;
+    html.classList.add("wos-on");
+    html.classList.remove("wos-legacy");
+    if (!was && booted && !splash) frames(layer, [{ opacity: 0, transform: "scale(.96)" }, { opacity: 1, transform: "scale(1)" }], 340, "cubic-bezier(.2,.85,.2,1)", {});
+    if (page) nav(/\.html/.test(page) ? new URL(page, OS_BASE).href : urlOf(page), {});
+  }
+
+  /** 收起桌面，借舊 App 的系統畫面用一下（只在 openApp 允許的路由） */
+  function hide() {
+    build();
+    const tok = ++layerTok, wasVisible = visible;
+    visible = false;
+    html.classList.remove("wos-on");
+    const done = () => { if (tok !== layerTok) return; layer.hidden = true; layer.style.opacity = ""; layer.style.transform = ""; };
+    if (wasVisible && !reduced()) frames(layer, [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(1.04)" }], 260, "cubic-bezier(.4,0,.8,.4)", { opacity: "0" }).then(done);
+    else done();
+    pill.hidden = !html.classList.contains("wos-legacy");
+  }
+
+  /** 打開舊 App 的系統畫面（來電、AI 與語音…）；離開那個畫面就自動回到 WARMTH OS。其他路由不再開舊介面 */
+  function openApp(route) {
+    const mv = movedPage(route);
+    if (mv) { if (!visible) show(); nav(urlOf(mv), {}); return true; }
+    if (typeof route !== "string" || !LEGACY_OK.test(route)) { toast("這個功能已經搬進 WARMTH OS 了"); return false; }
+    const prev = location.hash;
+    backHash = LEGACY_OK.test(prev) ? "" : prev;
+    html.classList.add("wos-legacy");
+    hide();
+    if (location.hash === route) window.dispatchEvent(new HashChangeEvent("hashchange"));
+    else location.hash = route;
+    return true;
+  }
+  function leaveLegacy() {
+    backHash = null;
+    html.classList.remove("wos-legacy");
+    if (!CALL_RE.test(location.hash)) legacyHome();   // 通話還在進行就留著，靈動島可以點回去
+    show();
+  }
+  /** 把藏在後面的舊 App 帶回它的首頁：停在舊聊天室會自動把訊息標成已讀、播語音 */
+  function legacyHome() {
+    const h = location.hash;
+    if (!h || h === "#" || h === "#/") return;
+    try { history.replaceState(history.state, "", location.pathname + location.search); } catch { return; }
+    const before = ignorePop;
+    ignorePop++;
+    try { window.dispatchEvent(new PopStateEvent("popstate", { state: history.state })); } catch { /* 略過 */ }
+    if (ignorePop > before) ignorePop = before;
+  }
+  function onRoute() {
+    if (!html.classList.contains("wos-legacy")) {
+      // 舊 App 自己換路由（來電以外，例如掛斷後跳去的 #/chat/…）：不顯示，並讓它回到首頁
+      if (booted && location.hash && !CALL_RE.test(location.hash)) legacyHome();
+      return;
+    }
+    const mv = movedPage(location.hash);
+    if (mv) { leaveLegacy(); nav(urlOf(mv), {}); return; }
+    if (location.hash === backHash || !LEGACY_OK.test(location.hash)) leaveLegacy();
+  }
+  window.addEventListener("hashchange", onRoute);
+  // 舊 App 的路由用 pushState／replaceState 換頁（例如掛斷後 replace 到聊天室），不會觸發 hashchange；
+  // 以前就是這樣停在舊聊天室、要重新整理才回來。這裡把兩個方法包起來，換完一樣檢查一次。
+  for (const k of ["pushState", "replaceState"]) {
+    const orig = history[k];
+    if (typeof orig !== "function") continue;
+    history[k] = function (...args) {
+      const r = orig.apply(this, args);
+      Promise.resolve().then(onRoute);
+      return r;
+    };
+  }
+
+  /** 舊介面已移除：保留這個名稱給舊的呼叫，直接回到桌面 */
+  function classic() { leaveLegacy(); }
+  function toast(msg) { try { topWin()?.WOS?.toast(msg); } catch { /* 略過 */ } }
+
+  // ---------- 後端即時事件（整個外殼只開一條，分給每個畫面） ----------
+  function openEvents() {
+    if (es || !subs.size) return;
+    try {
+      es = new EventSource("/api/events");
+    } catch { es = null; return; }
+    es.addEventListener("ev", (e) => {
+      let ev = null;
+      try { ev = JSON.parse(e.data); } catch { return; }
+      esRetry = 0;
+      for (const fn of [...subs]) { try { fn(ev); } catch (err) { console.warn("[WarmthOS] subscriber", err); } }
+      maybeSurfaceCall(ev);
+    });
+    es.addEventListener("error", () => {
+      try { es.close(); } catch { /* 已關 */ }
+      es = null;
+      clearTimeout(esTimer);
+      esTimer = setTimeout(openEvents, Math.min(30000, 1500 * 2 ** esRetry++));
+    });
+  }
+  function subscribe(fn) {
+    if (typeof fn !== "function") return () => {};
+    subs.add(fn);
+    openEvents();
+    return () => {
+      subs.delete(fn);
+      if (!subs.size && es) { try { es.close(); } catch { /* 已關 */ } es = null; }
+    };
+  }
+
+  // 有人打電話來：靈動島負責「接聽／拒絕」；靈動島沒載入時才直接打開來電畫面
+  function maybeSurfaceCall(ev) {
+    if (!ev || ev.type !== "call" || !ev.callId) return;
+    if (window.WarmthIsland && window.WarmthIsland.handlesCalls()) return;
+    if (visible) openApp("#/call/" + encodeURIComponent(ev.callId));
+  }
+
+  // ---------- 開機：等原本的 App 起好、登入完成、走完開場 ----------
+  async function onboarded() {
+    try {
+      const res = await window.fetch("/api/bootstrap", { cache: "no-store" });
+      if (!res.ok) return true;
+      const data = await res.json();
+      // onboarded 在資料庫是 0／1；讀不到使用者資料就不擋
+      return !data || !data.user || !!data.user.onboarded;
+    } catch { return true; }
+  }
+  const appReady = () => !document.querySelector(".cy-boot, .ui-boot, .yid-gate") && !!document.getElementById("root")?.children.length && !!window.EventSource;
+
+  async function boot() {
+    if (booted) return;
+    cover();
+    writeMode();
+    if (document.querySelector(".yid-gate")) { uncover(); setTimeout(boot, 700); return; }   // 先登入
+    // 舊介面的開場動畫在遮罩底下看不到，直接跳過
+    const intro = document.querySelector(".cy-boot, .ui-boot");
+    if (intro) { try { intro.click(); } catch { /* 略過 */ } }
+    if (!appReady()) { setTimeout(boot, 250); return; }
+    booted = true;
+    build();
+    if (!(await onboarded())) {
+      // 舊介面的開場教學不再出現：按它自己的「跳過教學」（同時更新舊 App 的狀態），找不到才直接寫入
+      const skip = [...document.querySelectorAll("#root .welcome .acts button")].find((b) => /跳過/.test(b.textContent || ""));
+      if (skip) { try { skip.click(); } catch { /* 略過 */ } }
+      else { try { await window.fetch("/api/user", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ onboarded: true }) }); } catch { /* 下次再試 */ } }
+    }
+    const callHash = CALL_RE.test(location.hash) ? location.hash : "";
+    if (!callHash) legacyHome();
+    show();
+    if (callHash) {
+      // 網址帶著通話：還在通話中才打開通話畫面；響鈴中交給靈動島；已經結束就回桌面
+      const id = decodeURIComponent(callHash.slice(7).split(/[/?#]/)[0] || "");
+      window.fetch("/api/calls/" + encodeURIComponent(id), { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((c) => {
+        const st = c && String(c.status || "");
+        if (st === "active" || (st === "ringing" && !(window.WarmthIsland && window.WarmthIsland.handlesCalls()))) openApp(callHash);
+        else if (st !== "ringing") legacyHome();
+      }).catch(() => legacyHome());
+    }
+    setTimeout(uncover, 9000);   // 保險：主畫面一直沒回報也不會卡在遮罩
+  }
+
+  // ---------- 網易雲雲端播放器（music-mcp-netease）：全域面板，換畫面也不會停 ----------
+  const MUSIC_KEY = "warmth.ncm.cloud";
+  const music = (() => {
+    let panel = null, frame2 = null, mpill = null, open = false, origin = "", caps = [];
+    let state = { song: null, at: 0, duration: 0, playing: false };
+    const listeners = new Set();
+    let shareTo = null, lastShared = "";
+    // 雲端用 https；自己電腦／手機（Termux）上跑的可以用 http://127.0.0.1 或 localhost
+    const okBase = (b) => /^https:\/\/[^\s/]+(\/[^\s]*)?$/.test(b) || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/[^\s]*)?$/.test(b);
+    const readCfg = () => {
+      try {
+        const o = JSON.parse(localStorage.getItem(MUSIC_KEY) || "null");
+        if (o && typeof o.base === "string" && okBase(o.base) && typeof o.token === "string") return { base: o.base.replace(/\/+$/, ""), token: o.token };
+      } catch { /* 讀不到就當沒設定 */ }
+      return null;
+    };
+    const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    const emit = () => { for (const fn of [...listeners]) { try { fn(state); } catch { /* 略過 */ } } renderPill(); };
+
+    function css() {
+      if (document.getElementById("wosMusicCss")) return;
+      const st = document.createElement("style");
+      st.id = "wosMusicCss";
+      st.textContent = `
+#wos-music{position:fixed;inset:0;z-index:10012;display:flex;flex-direction:column;background:#0B0E22;color:#EAF1FF;font:500 14px/1.45 -apple-system,"PingFang TC","Noto Sans TC",sans-serif}
+#wos-music[hidden]{display:none}
+.wosm-bar{flex:none;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 8px;background:linear-gradient(180deg,#141a3a,#0B0E22)}
+.wosm-bar b{flex:1;min-width:0;font-size:15px;letter-spacing:.04em}
+.wosm-bar button,.wosm-btn{min-height:40px;padding:0 14px;border:0;border-radius:20px;font:inherit;font-weight:700;color:#EAF1FF;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(200,215,255,.18);cursor:pointer}
+.wosm-btn.p{color:#0B0A24;background:linear-gradient(110deg,#8FB8FF,#B49CFF 55%,#FF9FCF);box-shadow:0 10px 24px -10px rgba(170,150,255,.8)}
+.wosm-frame{flex:1;min-height:0;width:100%;border:0;background:#0B0E22}
+.wosm-setup{flex:1;overflow:auto;padding:18px 18px calc(env(safe-area-inset-bottom,0px) + 30px)}
+.wosm-card{max-width:440px;margin:0 auto 14px;padding:16px;border-radius:20px;background:rgba(24,30,66,.6);box-shadow:inset 0 0 0 1px rgba(200,215,255,.14)}
+.wosm-card h3{margin:0 0 6px;font-size:16px}
+.wosm-card p,.wosm-card li{color:#AEBCDC;font-size:13px}
+.wosm-card label{display:block;margin:12px 0 6px;font-size:12px;font-weight:700;color:#AEBCDC}
+.wosm-card input{width:100%;box-sizing:border-box;height:44px;padding:0 14px;border:0;border-radius:14px;font:inherit;color:#EAF1FF;background:rgba(0,0,0,.3);box-shadow:inset 0 0 0 1px rgba(200,215,255,.18)}
+.wosm-row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.wosm-msg{margin-top:10px;font-size:12.5px;min-height:18px}
+.wosm-card a{color:#BFD3FF}
+#wos-mpill{position:fixed;z-index:10011;left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 132px);max-width:min(70vw,280px);height:52px;padding:0 8px 0 6px;border:0;border-radius:26px;display:flex;align-items:center;gap:8px;color:#EAF1FF;background:rgba(16,20,48,.86);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 12px 30px -10px rgba(0,0,0,.7),inset 0 0 0 1px rgba(200,215,255,.2);font:600 12.5px/1.3 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;cursor:pointer}
+#wos-mpill[hidden]{display:none}
+#wos-mpill img,#wos-mpill .cv{width:40px;height:40px;border-radius:20px;object-fit:cover;flex:none;background:linear-gradient(135deg,#8FB8FF,#FF9FCF)}
+#wos-mpill.pl img{animation:wosspin 9s linear infinite}
+@keyframes wosspin{to{transform:rotate(360deg)}}
+#wos-mpill span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left}
+#wos-mpill small{display:block;color:#9FB0D6;font-weight:500}
+.wosm-pick{flex:none;padding:12px 14px 14px;background:#141a3a;box-shadow:inset 0 -1px 0 rgba(200,215,255,.14)}
+.wosm-pick p{margin:0;color:#AEBCDC;font-size:13px}
+.wosm-toast{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 64px);transform:translateX(-50%);max-width:80vw;padding:9px 16px;border-radius:16px;background:rgba(14,18,44,.95);box-shadow:0 10px 30px rgba(0,0,0,.5),inset 0 0 0 1px rgba(200,215,255,.2);font-size:13px;pointer-events:none}
+.wosm-toast[hidden]{display:none}`;
+      document.head.appendChild(st);
+    }
+    function build() {
+      if (panel) return;
+      css();
+      panel = document.createElement("section");
+      panel.id = "wos-music";
+      panel.hidden = true;
+      panel.setAttribute("role", "dialog");
+      panel.setAttribute("aria-label", "網易雲 · 一起聽");
+      document.body.appendChild(panel);
+      mpill = document.createElement("button");
+      mpill.id = "wos-mpill";
+      mpill.type = "button";
+      mpill.hidden = true;
+      mpill.addEventListener("click", () => show());
+      document.body.appendChild(mpill);
+    }
+    function renderPill() {
+      if (!mpill) return;
+      const s = state.song;
+      // 靈動島開著時由它顯示正在播放，這顆膠囊就不重複出現
+      mpill.hidden = open || !s || !frame2 || !!(window.WarmthIsland && window.WarmthIsland.showsMusic());
+      if (!s) return;
+      mpill.classList.toggle("pl", !!state.playing);
+      mpill.setAttribute("aria-label", `打開播放器：${s.name || ""}`);
+      mpill.innerHTML = (s.cover ? `<img alt="" src="${esc(s.cover)}">` : '<span class="cv"></span>') + `<span>${esc(s.name || "")}<small>${esc(s.artist || "")}${shareTo ? " · 和 " + esc(shareTo.name) + " 一起聽" : ""}</small></span>`;
+    }
+    function setupHtml(cfg, msg) {
+      return `<div class="wosm-bar"><b>網易雲 · 雲端播放器</b><button type="button" data-m="close">關閉</button></div>
+<div class="wosm-setup"><div class="wosm-card"><h3>連接你的播放器</h3>
+<p>播放器跑在你自己的雲端主機（Render、Zeabur…），網易雲帳號只存在那台主機上，WARMTH 只記得網址和鑰匙。</p>
+<label for="wosm-base">播放器網址</label><input id="wosm-base" inputmode="url" autocomplete="off" placeholder="https://warmth-music.onrender.com" value="${esc(cfg ? cfg.base : "")}">
+<label for="wosm-token">鑰匙（部署時設定的 MUSIC_SECRET）</label><input id="wosm-token" type="password" autocomplete="off" placeholder="16 字以上的英數字" value="${esc(cfg ? cfg.token : "")}">
+<div class="wosm-row"><button type="button" class="wosm-btn p" data-m="save">連線並儲存</button>${cfg ? '<button type="button" class="wosm-btn" data-m="forget">刪除設定</button>' : ""}</div>
+<div class="wosm-msg" role="status">${esc(msg || "")}</div></div>
+<div class="wosm-card"><h3>還沒有播放器？</h3><p>用 Render 免費方案一鍵部署：按下面的連結 → 用 GitHub 登入 → 填 <b>MUSIC_U</b>（網易雲 Cookie）和 <b>MUSIC_SECRET</b>（自己設一組鑰匙）→ 部署完成後把網址貼回來。</p>
+<div class="wosm-row"><a class="wosm-btn p" style="display:inline-flex;align-items:center;text-decoration:none" href="https://render.com/deploy?repo=https://github.com/watermelon0307/watermelon0307.github.io" target="_blank" rel="noopener">部署到 Render</a><a class="wosm-btn" style="display:inline-flex;align-items:center;text-decoration:none" href="https://github.com/watermelon0307/watermelon0307.github.io/tree/main/music-server" target="_blank" rel="noopener">看部署說明</a></div>
+<p style="margin-top:10px">免費方案閒置 15 分鐘會休眠，第一次打開要等 30–60 秒；重啟後播放器裡的歌單與批注會清空（網易雲帳號裡的歌單不受影響）。</p></div></div>`;
+    }
+    function playerHtml() {
+      return `<div class="wosm-bar"><b>網易雲 · 一起聽</b><button type="button" data-m="share" title="把正在聽的歌傳給 TA">♡ 傳給 TA</button><button type="button" data-m="min">⌄ 收合</button><button type="button" data-m="setup" aria-label="播放器設定">⚙</button></div>`;
+    }
+    function show(page) {
+      build();
+      const cfg = readCfg();
+      open = true;
+      panel.hidden = false;
+      renderPill();
+      if (!cfg || page === "setup") {
+        if (frame2 && page === "setup") { frame2.remove(); frame2 = null; }
+        panel.innerHTML = setupHtml(cfg);
+        return;
+      }
+      if (!frame2) {
+        origin = new URL(cfg.base).origin;
+        panel.innerHTML = playerHtml();
+        frame2 = document.createElement("iframe");
+        frame2.className = "wosm-frame";
+        frame2.title = "網易雲播放器";
+        frame2.allow = "autoplay; picture-in-picture; fullscreen; clipboard-write";
+        frame2.referrerPolicy = "origin";
+        frame2.src = cfg.base + "/?token=" + encodeURIComponent(cfg.token);
+        frame2.addEventListener("load", () => { try { frame2.contentWindow.postMessage({ type: "music:ask" }, origin); } catch { /* 略過 */ } });
+        panel.appendChild(frame2);
+        emit();
+      } else {
+        try { frame2.contentWindow.postMessage({ type: "music:ask" }, origin); } catch { /* 略過 */ }
+      }
+    }
+    function minimize() { if (!panel) return; open = false; panel.hidden = true; emit(); }
+    function quit() { if (frame2) { frame2.remove(); frame2 = null; } caps = []; state = { song: null, at: 0, duration: 0, playing: false }; minimize(); emit(); }
+    function control(cmd) {
+      if (!frame2 || !origin || caps.indexOf(cmd) < 0) return false;
+      try { frame2.contentWindow.postMessage({ type: "music:cmd", cmd }, origin); return true; } catch { return false; }
+    }
+    async function save() {
+      const base = (document.getElementById("wosm-base")?.value || "").trim().replace(/\/+$/, "");
+      const token = (document.getElementById("wosm-token")?.value || "").trim();
+      const msg = panel.querySelector(".wosm-msg");
+      if (!okBase(base)) { msg.textContent = "網址要以 https:// 開頭（自己電腦上跑的可用 http://127.0.0.1:埠號）"; return; }
+      if (!/^[A-Za-z0-9_-]{16,128}$/.test(token)) { msg.textContent = "鑰匙是 16 字以上的英數字（可含 - 或 _）"; return; }
+      msg.textContent = "連線中…（免費主機剛醒來可能要等一分鐘）";
+      try {
+        const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 75000);
+        const h = await window.fetch(base + "/health", { signal: ctl.signal, cache: "no-store" }); clearTimeout(t);
+        if (!h.ok) throw new Error("health " + h.status);
+        const a = await window.fetch(base + "/music/playlists", { headers: { "X-Auth-Token": token }, cache: "no-store" });
+        if (a.status === 403) { msg.textContent = "連得到主機，但鑰匙不對"; return; }
+      } catch (e) {
+        msg.textContent = "連不到這個網址：" + (e && e.name === "AbortError" ? "等太久了，稍後再試" : "請確認部署已完成");
+        return;
+      }
+      try { localStorage.setItem(MUSIC_KEY, JSON.stringify({ base, token })); } catch { msg.textContent = "這台裝置沒辦法儲存設定"; return; }
+      if (frame2) { frame2.remove(); frame2 = null; }
+      show();
+      emit();
+    }
+    async function pickCompanion() {
+      try {
+        const [chars, convs] = await Promise.all([window.fetch("/api/characters").then((r) => r.json()), window.fetch("/api/conversations").then((r) => r.json())]);
+        const byId = Object.fromEntries(chars.map((c) => [c.id, c]));
+        return convs.filter((c) => c.type === "direct" && byId[c.members?.[0]]).map((c) => ({ conv: c.id, name: byId[c.members[0]].name }));
+      } catch { return []; }
+    }
+    async function share(to) {
+      const s = state.song;
+      if (!s || !s.name) { toast("播放器還沒在放歌"); return false; }
+      const target = to || shareTo;
+      if (!target) return false;
+      const res = await window.fetch(`/api/conversations/${encodeURIComponent(target.conv)}/action`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "music", title: s.name, artist: s.artist || "" }) }).catch(() => null);
+      if (!res || !res.ok) { toast("沒有傳出去，稍後再試"); return false; }
+      lastShared = String(s.songId || s.name);
+      toast(`已把《${s.name}》傳給 ${target.name}`);
+      return true;
+    }
+    let pickList = [];
+    async function shareFlow() {
+      if (!panel || panel.hidden) show();
+      pickList = await pickCompanion();
+      if (!pickList.length) { toast("還沒有可以一起聽的角色"); return; }
+      panel.querySelector(".wosm-pick")?.remove();
+      const box = document.createElement("div");
+      box.className = "wosm-pick";
+      box.innerHTML = `<p>和誰一起聽？換歌時也會自動告訴 TA（TA 會用自己的個性回你）。</p><div class="wosm-row">${pickList.map((x, i) => `<button type="button" class="wosm-btn${shareTo && shareTo.conv === x.conv ? " p" : ""}" data-m="pick:${i}">${esc(x.name)}</button>`).join("")}${shareTo ? '<button type="button" class="wosm-btn" data-m="pick:stop">停止一起聽</button>' : ""}<button type="button" class="wosm-btn" data-m="pick:x">取消</button></div>`;
+      panel.insertBefore(box, panel.children[1] || null);
+    }
+    async function pick(v) {
+      panel.querySelector(".wosm-pick")?.remove();
+      if (v === "x") return;
+      if (v === "stop") { shareTo = null; renderPill(); toast("已停止一起聽"); return; }
+      const p = pickList[Number(v)];
+      if (!p) return;
+      shareTo = p;
+      renderPill();
+      await share(p);
+    }
+    let toastTimer = 0;
+    function toast(t) {
+      if (panel && !panel.hidden) {
+        const m = panel.querySelector(".wosm-msg");
+        if (m) { m.textContent = t; return; }
+        let el = panel.querySelector(".wosm-toast");
+        if (!el) { el = document.createElement("div"); el.className = "wosm-toast"; el.setAttribute("role", "status"); panel.appendChild(el); }
+        el.textContent = t; el.hidden = false;
+        clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
+        return;
+      }
+      try { topWin()?.WOS?.toast(t); } catch { /* 略過 */ }
+    }
+    window.addEventListener("message", (ev) => {
+      if (!frame2 || ev.source !== frame2.contentWindow || ev.origin !== origin) return;
+      const d = ev.data;
+      if (!d || typeof d !== "object") return;
+      if (d.type === "music:song" && d.song) {
+        const prevId = state.song && (state.song.songId || state.song.name);
+        state = { ...state, song: { songId: d.song.songId, name: String(d.song.name || ""), artist: String(d.song.artist || ""), album: String(d.song.album || ""), cover: /^https?:\/\//.test(String(d.song.cover || "")) ? String(d.song.cover) : "" }, playing: !!d.song.playing };
+        const id = state.song.songId || state.song.name;
+        if (shareTo && id && id !== prevId && id !== lastShared && state.playing) share();
+        if (state.playing) { const a = window.__ywAudio && window.__ywAudio.audioEl; if (a && !a.paused) a.pause(); }
+        emit();
+      } else if (d.type === "music:tick") {
+        state = { ...state, at: Number(d.at) || 0, duration: Number(d.duration) || 0, playing: !!d.playing };
+        emit();
+      } else if (d.type === "music:caps" && Array.isArray(d.cmds)) {
+        // 雲端播放器較新的版本才支援遙控（music-server/embed_patch.py）；舊版本不會回報，就不顯示控制鍵
+        caps = d.cmds.filter((c) => c === "toggle" || c === "next" || c === "prev");
+        emit();
+      }
+    });
+    document.addEventListener("click", (e) => {
+      const b = e.target.closest && e.target.closest("#wos-music [data-m]");
+      if (!b) return;
+      const m = b.getAttribute("data-m");
+      if (m === "close") { if (frame2) minimize(); else { open = false; panel.hidden = true; renderPill(); } }
+      else if (m === "min") minimize();
+      else if (m === "setup") show("setup");
+      else if (m === "save") save();
+      else if (m === "forget") { try { localStorage.removeItem(MUSIC_KEY); } catch { /* 略過 */ } quit(); show("setup"); }
+      else if (m === "share") shareFlow();
+      else if (m.startsWith("pick:")) pick(m.slice(5));
+    });
+    return {
+      get configured() { return !!readCfg(); },
+      get state() { return { ...state, open, together: shareTo ? shareTo.name : "" }; },
+      get caps() { return caps.slice(); },
+      open: show, setup: () => show("setup"), minimize, quit, share: shareFlow, control,
+      on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    };
+  })();
+
+  window.WarmthOS = Object.freeze({
+    version: "1.1.0",
+    music,
+    fetch: (input, init) => window.fetch(input, init),
+    subscribe,
+    nav,
+    back,
+    home,
+    openApp,
+    show,
+    hide,
+    classic,
+    leaveLegacy,
+    legacyHome,
+    get legacy() { return html.classList.contains("wos-legacy"); },
+    get visible() { return visible; },
+    get current() { return topW()?.page || homeName(); },
+    get homePage() { return homeName(); },
+    get homeStyle() { return homeName() === "Abyss" ? (dreamTheme() === "vapor" ? "Vapor" : "Abyss") : "Home"; },
+    /** 換主畫面風格（"Home"｜"Abyss" 深藍夢境｜"Vapor" 蒸汽夢境）：存起來後重新整理，從開機遮罩直接進新的主畫面 */
+    setHome(name) {
+      const dream = name === "Abyss" || name === "Vapor";
+      let themeChanged = false;
+      try {
+        localStorage.setItem(HOME_KEY, dream ? "abyss" : "home");
+        if (dream) {
+          let st = {}; try { st = JSON.parse(localStorage.getItem(DREAM_KEY) || "{}") || {}; } catch { st = {}; }
+          const th = name === "Vapor" ? "vapor" : "abyss";
+          themeChanged = st.theme !== th;
+          localStorage.setItem(DREAM_KEY, JSON.stringify(Object.assign({ intro: "short", quality: "auto", reduce: false, sound: true }, st, { theme: th })));
+        }
+      } catch { /* 略過 */ }
+      if ((wins[0] && wins[0].page) !== (dream ? "Abyss" : "Home") || (dream && themeChanged)) location.reload();
+    },
+    get depth() { return Math.max(0, wins.length - 1); },
+    mode: readMode,
+    /** 畫面畫好了（bridge 呼叫；win＝畫面自己的 window） */
+    screenReady(page, title, win) {
+      const w = wins.find((x) => { try { return x.frame.contentWindow === win; } catch { return false; } }) || (win ? null : topW());
+      if (!w) return;
+      clearTimeout(w.loadT);
+      ready(w);
+    },
+    /** 畫面自己換頁（沒經過外殼的少數情況）：先淡出，等新頁回報 */
+    navStart(win) {
+      const w = wins.find((x) => { try { return x.frame.contentWindow === win; } catch { return false; } });
+      if (!w) return;
+      w.ready = false;
+      w.el.classList.remove("ready");
+    },
+    toast(msg) { try { topWin()?.WOS?.toast(msg); } catch { /* 略過 */ } },
+  });
+
+  cover();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 60), { once: true });
+  else setTimeout(boot, 60);
+})();

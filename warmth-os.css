@@ -1,0 +1,138 @@
+/* WARMTH OS 外殼：視窗卡（os/*.html）疊在原本的 App 上面 */
+#wos-layer {
+  position: fixed; inset: 0; z-index: 10000; overflow: hidden;
+  background: #070A1A; contain: strict; touch-action: pan-x pan-y;
+  transform-origin: 50% 50%;
+}
+#wos-layer[hidden] { display: none; }
+#wos-layer.wos-tab {
+  background:
+    radial-gradient(60% 50% at 50% -10%, rgba(120, 140, 255, .18), rgba(120, 140, 255, 0) 70%),
+    radial-gradient(50% 40% at 50% 110%, rgba(255, 140, 205, .10), rgba(255, 140, 205, 0) 70%),
+    #05060F;
+}
+/* 桌面開著時舊介面不用畫（省電、省記憶體） */
+html:not(.wos-legacy) #root { visibility: hidden !important; }
+html.wos-on, html.wos-on body { overflow: hidden !important; overscroll-behavior: none; touch-action: pan-x pan-y; }
+
+/* 一個畫面一張卡；手機滿版、平板置中 */
+.wos-win {
+  position: absolute; left: var(--wx, 0px); top: var(--wy, 0px); width: var(--ww, 100%); height: var(--wh, 100%);
+  border-radius: var(--wr, 0px); overflow: hidden; isolation: isolate; transform-origin: 50% 50%;
+  background: radial-gradient(70% 45% at 50% 32%, rgba(126, 146, 255, .14), rgba(126, 146, 255, 0) 70%), #070A1A;
+  -webkit-tap-highlight-color: transparent;
+}
+.wos-tab .wos-win { box-shadow: 0 34px 90px -24px rgba(0, 0, 0, .8), 0 0 0 1px rgba(200, 215, 255, .07); }
+.wos-win.hid { visibility: hidden; }
+.wos-win.pre { opacity: 0; pointer-events: none; }
+.wos-win.lift { box-shadow: -14px 0 38px rgba(0, 0, 0, .45), 0 0 0 1px rgba(200, 215, 255, .06); }
+.wos-frame {
+  position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block;
+  background: transparent; opacity: 0; transition: opacity .24s ease;
+}
+.wos-win.ready .wos-frame { opacity: 1; }
+/* 開啟畫面：內容載好前看到 App 圖示與名字，載好就淡掉 */
+.wos-launch { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; pointer-events: none; transition: opacity .32s ease .04s, visibility 0s .4s;
+  background: radial-gradient(60% 38% at 50% 44%, rgba(140, 160, 255, .14), rgba(140, 160, 255, 0) 70%); }
+.wos-win.ready .wos-launch { opacity: 0; visibility: hidden; }
+.wos-launch .lt { display: flex; flex-direction: column; align-items: center; gap: 12px; animation: wosLaunch .46s cubic-bezier(.2, 1.25, .4, 1) both; }
+.wos-launch .tile { width: 76px; height: 76px; border-radius: 23px; display: grid; place-items: center; color: #fff;
+  background: linear-gradient(rgba(255, 255, 255, .28), rgba(255, 255, 255, 0) 50%), linear-gradient(145deg, var(--a), var(--b));
+  box-shadow: 0 20px 44px -18px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 0 0 1px rgba(255, 255, 255, .14); }
+.wos-launch .tile svg { width: 36px; height: 36px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.wos-launch .tile b { font: 700 30px/1 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; }
+.wos-launch .nm { font: 600 12.5px/1 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; letter-spacing: .32em; margin-right: -.32em; color: rgba(225, 232, 255, .7); }
+/* 聊天（微信風格）：跟聊天自己的開場一樣 */
+.wos-launch.wx { background: radial-gradient(120% 60% at 50% -10%, #3a3a3a 0%, #1b1b1b 45%, #070707 100%); color: #F3F3F3; }
+.wos-launch.wx.lt { background: radial-gradient(120% 60% at 50% -10%, #ffffff 0%, #ededed 45%, #d6d6d6 100%); color: #161616; }
+.wos-launch.wx.lt .lg .b1 { fill: rgba(0, 0, 0, .04); }
+.wos-launch.wx.lt .lg .d { fill: #fff; }
+.wos-launch .lg { width: 112px; height: 112px; margin-bottom: 8px; }
+.wos-launch .lg svg { width: 100%; height: 100%; overflow: visible; }
+.wos-launch .lg .b1 { fill: rgba(255, 255, 255, .08); stroke: currentColor; stroke-width: 3; stroke-linejoin: round; }
+.wos-launch .lg .b2 { fill: currentColor; }
+.wos-launch .lg .d { fill: #111; }
+.wos-launch:not(.wx) .lg { color: #E9EEFF; }
+.wos-launch b { font: 600 15px/1 "Avenir Next", -apple-system, "PingFang TC", sans-serif; letter-spacing: .6em; margin-right: -.6em; color: inherit; }
+.wos-launch small { font: 600 9.5px/1 "Avenir Next", -apple-system, sans-serif; letter-spacing: .5em; margin-right: -.5em; opacity: .45; }
+.wos-launch .lt b + small { margin-top: -2px; }
+@keyframes wosLaunch { from { opacity: 0; transform: scale(.9); } }
+@media (prefers-reduced-motion: reduce) { .wos-launch .lt { animation: none; } }
+.wos-win:not(.top) .wos-frame, .wos-moving .wos-frame, .wos-moving .wos-crumb, .wos-moving .wos-homebar { pointer-events: none; }
+.wos-shade { position: absolute; inset: 0; z-index: 5; background: #02030A; opacity: 0; pointer-events: none; }
+
+/* 左上「‹ 上一頁」：畫面自己沒有返回鍵時才出現，蓋在設計稿的假狀態列上 */
+.wos-crumb {
+  position: absolute; z-index: 4; left: calc(var(--ds, 1) * 10px); top: calc(env(safe-area-inset-top, 0px) + var(--ds, 1) * 8px);
+  height: calc(var(--ds, 1) * 30px); padding: 0 calc(var(--ds, 1) * 12px) 0 calc(var(--ds, 1) * 5px);
+  display: flex; align-items: center; gap: calc(var(--ds, 1) * 1px); border: 0; border-radius: 999px; cursor: pointer;
+  font: 600 calc(var(--ds, 1) * 13px)/1 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; letter-spacing: .01em;
+  color: #EEF3FF; background: rgba(14, 18, 42, .74);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5);
+  box-shadow: inset 0 0 0 1px rgba(200, 215, 255, .2), inset 0 1px 0 rgba(255, 255, 255, .12), 0 8px 18px -10px rgba(0, 0, 0, .7);
+  -webkit-tap-highlight-color: transparent; transition: scale .3s cubic-bezier(.3, 1.4, .5, 1), background .2s;
+}
+.wos-tab .wos-crumb { top: calc(var(--ds, 1) * 8px); }
+.wos-crumb[hidden] { display: none; }
+.wos-crumb svg { width: calc(var(--ds, 1) * 19px); height: calc(var(--ds, 1) * 19px); fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.wos-crumb:active { scale: .92; background: rgba(30, 36, 76, .86); transition-duration: .08s; }
+.wos-crumb:focus-visible { outline: 2px solid #CFE0FF; outline-offset: 2px; }
+
+/* 底部 Home 條：點一下或往上推回主畫面 */
+.wos-homebar {
+  position: absolute; z-index: 4; left: 50%; bottom: 0; transform: translateX(-50%);
+  width: calc(var(--ds, 1) * 180px); height: calc(var(--ds, 1) * 24px + env(safe-area-inset-bottom, 0px) * .4);
+  display: flex; align-items: flex-end; justify-content: center; padding-bottom: calc(var(--ds, 1) * 7px + env(safe-area-inset-bottom, 0px) * .4);
+  box-sizing: border-box; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; outline: none;
+}
+.wos-tab .wos-homebar { height: calc(var(--ds, 1) * 24px); padding-bottom: calc(var(--ds, 1) * 7px); }
+.wos-homebar i {
+  display: block; width: calc(var(--ds, 1) * 126px); height: calc(var(--ds, 1) * 5px); border-radius: 99px;
+  background: rgba(255, 255, 255, .62); box-shadow: 0 0 0 .5px rgba(0, 0, 0, .3), 0 1px 8px rgba(0, 0, 0, .35);
+  transition: width .3s cubic-bezier(.3, 1.4, .5, 1), background .2s, scale .2s;
+}
+.wos-homebar:hover i, .wos-homebar:focus-visible i { width: calc(var(--ds, 1) * 142px); background: rgba(255, 255, 255, .9); }
+.wos-homebar:active i { scale: 1.06 1.3; background: #fff; }
+
+/* 左緣滑回的感應區（看不見） */
+.wos-edge { position: absolute; z-index: 3; left: 0; top: 13%; bottom: 9%; width: calc(var(--ds, 1) * 16px); touch-action: none; }
+
+/* 開機遮罩（html.wos-boot 由 index.html 開頭的小腳本加上；這個元素接手後淡出） */
+#wos-splash {
+  position: fixed; inset: 0; z-index: 10060; display: grid; place-items: center; pointer-events: auto;
+  background:
+    radial-gradient(55% 40% at 50% 42%, rgba(126, 146, 255, .20), rgba(126, 146, 255, 0) 70%),
+    radial-gradient(50% 35% at 50% 100%, rgba(255, 140, 205, .12), rgba(255, 140, 205, 0) 70%),
+    #070A1A;
+  transition: opacity .45s ease, transform .55s cubic-bezier(.2, .8, .2, 1);
+}
+#wos-splash i {
+  width: 58px; height: 58px; border-radius: 50%;
+  background: radial-gradient(circle at 38% 34%, #FFFFFF 0, #DCE6FF 18%, #A9B8FF 45%, rgba(169, 150, 255, 0) 72%);
+  box-shadow: 0 0 60px 10px rgba(150, 160, 255, .35);
+  animation: wos-breathe 1.8s ease-in-out infinite alternate;
+}
+#wos-splash.out { opacity: 0; transform: scale(1.05); pointer-events: none; }
+@keyframes wos-breathe { from { transform: scale(.86); opacity: .7; } to { transform: scale(1.04); opacity: 1; } }
+
+/* 舊介面模式時，右下角回到 WARMTH OS 的按鈕 */
+.wos-pill {
+  position: fixed; z-index: 10010; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 164px);
+  height: 46px; padding: 0 16px 0 12px; border: 0; border-radius: 23px; cursor: pointer;
+  display: flex; align-items: center; gap: 7px; color: #0B0A24;
+  font: 700 13.5px/1 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif;
+  background: linear-gradient(rgba(255,255,255,.35), rgba(255,255,255,0) 55%), linear-gradient(135deg, #8FB8FF, #B49CFF 55%, #FF9FCF);
+  box-shadow: 0 10px 26px -8px rgba(150, 140, 255, .8), inset 0 1px 0 rgba(255, 255, 255, .7), 0 0 0 1px rgba(255, 255, 255, .25);
+  -webkit-tap-highlight-color: transparent; transition: scale .3s cubic-bezier(.3, 1.4, .5, 1);
+}
+.wos-pill[hidden] { display: none; }
+.wos-pill:active { scale: .93; transition-duration: .08s; }
+.wos-pill svg { width: 20px; height: 20px; }
+.wos-pill:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+/* 第一次切到舊介面時的說明卡 */
+
+@media (prefers-reduced-motion: reduce) {
+  .wos-frame, #wos-splash, .wos-crumb, .wos-homebar i, .wos-pill { transition: none !important; }
+  #wos-splash i { animation: none; }
+}

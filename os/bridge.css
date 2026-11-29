@@ -1,0 +1,16 @@
+/* WARMTH OS · 讓 390×844 設計稿畫面填滿任何手機螢幕（bridge.js 會算比例） */
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--wos-bg, #070A1A); }
+html, body { overscroll-behavior: none; touch-action: pan-x pan-y; -webkit-tap-highlight-color: transparent; }
+body { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* 捲動到底不要把整個畫面拖走；按壓由 bridge.js 統一處理（scale 回彈），設計稿原本的 :active 縮放就不疊上去 */
+.wos-fit * { overscroll-behavior: contain; -webkit-tap-highlight-color: transparent; }
+html.wos-press .tap:active, html.wos-press label.tap:active { transform: none; }
+.wos-fit {
+  transform-origin: 0 0 !important;
+  transform: translateX(var(--wos-x, 0px)) scale(var(--wos-s, 1)) !important;
+  height: var(--wos-h, 844px) !important;
+  min-height: 0 !important;
+}
+.wos-loading { position: fixed; inset: 0; display: grid; place-items: center; color: rgba(220, 230, 255, .55); font: 500 12px/1.4 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; letter-spacing: .3em; pointer-events: none; }
+.wos-toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); transform: translateX(-50%); z-index: 2147483000; max-width: 80vw; padding: 10px 16px; border-radius: 14px; background: rgba(14, 18, 40, .92); color: #EAF1FF; font: 500 13px/1.45 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; box-shadow: 0 10px 30px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(200, 215, 255, .16); pointer-events: none; opacity: 0; transition: opacity .25s; }
+.wos-toast.on { opacity: 1; }

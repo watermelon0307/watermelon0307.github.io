@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ANIMA 次元小窩</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Anima"></script>
+<script src="anima-cards.js"></script>
+<script src="anima-themes.js"></script>
+<script src="anima-look.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Huninn&family=Iansui&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="anima.css">
+<link rel="stylesheet" href="anima-studio.css">
+</head>
+<body>
+<div id="anroot" data-wos-root>
+  <div class="bgl" aria-hidden="true"></div>
+  <header class="top">
+    <button class="ib" id="toHome" aria-label="回主畫面"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <b class="mark">anima<i>.</i></b>
+    <span class="grow"></span>
+    <button class="ib" data-act="studio" aria-label="主題工作室"><svg viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.4 0 2-1 1.5-2-.6-1.2.2-2.5 1.6-2.5H17a3.5 3.5 0 0 0 3.5-3.5c0-5-3.8-9-8.5-9zM7.5 11h.01M10 7.5h.01M14.5 7.5h.01"/></svg></button>
+    <button class="ib" data-act="settings" aria-label="主題與備份"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7.6 7.6 0 0 1-2 1.2L14.8 21h-4l-.3-2a7.6 7.6 0 0 1-2-1.2l-1.9.7-2-3.4 1.6-1.2a7.4 7.4 0 0 1 0-2.4L4.6 10.3l2-3.4 1.9.7a7.6 7.6 0 0 1 2-1.2l.3-2h4l.3 2a7.6 7.6 0 0 1 2 1.2l1.9-.7 2 3.4-1.6 1.2a7.4 7.4 0 0 1 0 2.4z"/></svg></button>
+  </header>
+  <main class="view" id="view"></main>
+  <nav class="tabs" aria-label="ANIMA 分頁">
+    <button data-tab="home" aria-current="page"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5V20h-5v-5H9v5H4z"/></svg><span>小窩</span></button>
+    <button data-tab="cards"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg><span>自介</span></button>
+    <button data-tab="items"><svg viewBox="0 0 24 24"><path d="M4 8h16v12H4zM4 8l2-4h12l2 4M9 12h6"/></svg><span>收藏</span></button>
+    <button data-tab="friends"><svg viewBox="0 0 24 24"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14a6.5 6.5 0 0 1 3.5 6"/></svg><span>同好</span></button>
+    <button data-tab="ocs"><svg viewBox="0 0 24 24"><path d="M12 3l2.4 5.2 5.6.6-4.2 3.8 1.2 5.6L12 15.4 7 18.2l1.2-5.6L4 8.8l5.6-.6z"/></svg><span>OC</span></button>
+  </nav>
+  <div class="scrim" id="scrim"></div>
+  <section class="sheet" id="sheet" role="dialog" aria-modal="true"></section>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <input type="file" id="file" accept="image/*" hidden>
+  <input type="file" id="jsonFile" accept="application/json,.json" hidden>
+</div>
+<script src="anima.js"></script>
+<script src="anima-studio.js"></script>
+</body>
+</html>

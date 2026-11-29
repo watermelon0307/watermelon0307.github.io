@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8">
+<title>相簿</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="bridge.css">
+<script src="lib/react.production.min.js"></script>
+<script src="lib/react-dom.production.min.js"></script>
+<script src="bridge.js" data-page="Photos"></script>
+<script src="adapters.js"></script>
+<script src="lib/dc-runtime.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800&amp;family=Noto+Serif+TC:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .2s cubic-bezier(.2,.8,.2,1),opacity .25s,background .3s,color .3s,box-shadow .3s}
+button:active,a.tap:active{transform:scale(.96)}
+.ns{scrollbar-width:none}.ns::-webkit-scrollbar{display:none}
+.gls{background:linear-gradient(rgba(255,255,255,.07),rgba(255,255,255,0) 60px),rgba(20,32,68,.62);backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);box-shadow:0 1px 2px rgba(0,0,0,.3),0 18px 40px -14px rgba(0,0,0,.75),inset 0 0 0 1px rgba(190,215,255,.16),inset 0 1px 0 rgba(255,255,255,.12)}
+.gc{background:linear-gradient(rgba(255,255,255,.06),rgba(255,255,255,0) 90px),rgba(22,34,72,.55);box-shadow:0 14px 30px -16px rgba(0,0,0,.6),inset 0 0 0 1px rgba(190,215,255,.12),inset 0 1px 0 rgba(255,255,255,.09)}
+.gbtn{background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(190,215,255,.16),inset 0 1px 0 rgba(255,255,255,.1);color:#EAF1FF}
+.pbtn{background:linear-gradient(rgba(255,255,255,.28),rgba(255,255,255,0) 55%),linear-gradient(110deg,#6FB4FF,#9D8CFF);color:#06102A;box-shadow:0 10px 24px -10px rgba(111,180,255,.75)}
+.kick{font-size:11px;line-height:14px;font-weight:700;letter-spacing:.32em;color:#6FB4FF}
+.gt{background:linear-gradient(120deg,#FFFFFF 20%,#9FCAFF);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800;letter-spacing:.06em}
+.tile{position:relative;overflow:hidden;aspect-ratio:1/1}
+.art{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes kb{from{transform:scale(1) translate(0,0)}to{transform:scale(1.12) translate(-3%,-2%)}}
+@keyframes heart{0%{transform:scale(.4);opacity:0}30%{transform:scale(1.25);opacity:1}60%{transform:scale(.95)}100%{transform:scale(1.1);opacity:0}}
+@keyframes bar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.in{animation:pop .34s cubic-bezier(.2,.8,.2,1) both}
+</style>
+</helmet>
+<div id="phroot" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; color: #EAF1FF; background: radial-gradient(80% 45% at 20% 0%, rgba(74,112,255,.26), transparent 70%), linear-gradient(180deg, #0A1330 0%, #070D1F 55%, #050916 100%)">
+
+  <div style="position: absolute; inset: 0; transform: translateX({{pn.lib}}%); opacity: {{pn.libOp}}; transition: transform .5s cubic-bezier(.2,.9,.2,1), opacity .4s; pointer-events: {{pn.libPe}}">
+    <div id="phlib" class="ns" style="position: absolute; inset: 0; overflow-y: auto; padding: 0 0 120px">
+      <div style="padding: 14px 16px 0">
+        <div style="display: flex; align-items: center; justify-content: space-between">
+          <sc-if value="{{al.none}}" hint-placeholder-val="{{true}}"><a href="Home.dc.html" aria-label="回主畫面" class="gls tap" style="width: 42px; height: 42px; border-radius: 21px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></a></sc-if>
+          <sc-if value="{{al.some}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{al.back}}" class="gls" style="height: 42px; padding: 0 14px 0 10px; border-radius: 21px; display: flex; align-items: center; gap: 2px; font-size: 14px; font-weight: 700"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg>相簿</button></sc-if>
+          <span style="display: flex; gap: 8px">
+            <button sc-camel-on-click="{{zoomT}}" aria-label="{{zm.label}}" class="gls" style="width: 42px; height: 42px; border-radius: 21px; display: flex; align-items: center; justify-content: center; opacity: {{zm.op}}"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{zm.icon}}"></path></svg></button>
+            <button sc-camel-on-click="{{selT}}" class="gls" style="height: 42px; padding: 0 16px; border-radius: 21px; font-size: 14px; font-weight: 800; color: {{sl.c}}">{{sl.btn}}</button>
+          </span>
+        </div>
+        <h1 class="gt" style="margin: 16px 0 0 4px; font-size: 32px; line-height: 38px">{{al.title}}</h1>
+        <div class="kick" style="margin: 8px 0 14px 4px">{{al.kick}}</div>
+      </div>
+      <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; padding: 12px 18px 8px"><b style="font-size: 15px">{{g.title}}</b><span style="font-size: 12px; color: #7889B0">{{g.sub}}</span></div>
+        <div style="display: grid; grid-template-columns: repeat({{cols}}, minmax(0, 1fr)); gap: 2px">
+          <sc-for list="{{g.items}}" as="p" hint-placeholder-count="6">
+            <button id="{{p.dom}}" sc-camel-on-click="{{p.tap}}" aria-label="{{p.aria}}" class="tile" style="background: {{p.bg}}">
+              <span class="art" aria-hidden="true"><svg sc-camel-view-box="0 0 24 24" width="{{p.sz}}" height="{{p.sz}}" style="transform: translate({{p.ox}}%, {{p.oy}}%) rotate({{p.rot}}deg); filter: drop-shadow(0 4px 8px rgba(0,0,0,.25))"><path d="{{p.m}}" fill="{{p.mc}}"></path><path d="{{p.ms}}" fill="none" stroke="{{p.mc}}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></span>
+              <sc-if value="{{p.fav}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="#FFFFFF" style="position: absolute; left: 6px; bottom: 6px; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5))"><path d="M12 20.3s-7.4-4.6-7.4-10.1A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.4 2.6c0 5.5-7.4 10.1-7.4 10.1z"></path></svg></sc-if>
+              <span aria-hidden="true" style="position: absolute; inset: 0; background: rgba(5,9,22,.35); opacity: {{p.dim}}; transition: opacity .2s"></span>
+              <span aria-hidden="true" style="position: absolute; right: 6px; bottom: 6px; width: 22px; height: 22px; border-radius: 11px; box-sizing: border-box; border: 1.5px solid #FFFFFF; background: {{p.ckBg}}; display: flex; align-items: center; justify-content: center; opacity: {{p.ckOp}}; transform: scale({{p.ckS}}); transition: transform .25s cubic-bezier(.3,1.6,.5,1), opacity .2s, background .2s"><svg width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
+            </button>
+          </sc-for>
+        </div>
+      </sc-for>
+      <sc-if value="{{noPhotos}}" hint-placeholder-val="{{false}}"><div style="padding: 60px 0; text-align: center; color: #7889B0; font-size: 14px">這裡還沒有照片</div></sc-if>
+      <div style="padding: 18px 0; text-align: center; font-size: 12px; color: #4E5F86">{{count}}</div>
+    </div>
+  </div>
+
+  <div style="position: absolute; inset: 0; transform: translateX({{pn.mem}}%); opacity: {{pn.memOp}}; transition: transform .5s cubic-bezier(.2,.9,.2,1), opacity .4s; pointer-events: {{pn.memPe}}">
+    <div class="ns" style="position: absolute; inset: 0; overflow-y: auto; padding: 14px 16px 120px; box-sizing: border-box">
+      <a href="Home.dc.html" aria-label="回主畫面" class="gls tap" style="width: 42px; height: 42px; border-radius: 21px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></a>
+      <h1 class="gt" style="margin: 16px 0 0 4px; font-size: 32px; line-height: 38px">回憶</h1>
+      <div class="kick" style="margin: 8px 0 14px 4px">MEMORIES // 自動整理</div>
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <sc-for list="{{mems}}" as="m" hint-placeholder-count="3">
+          <button sc-camel-on-click="{{m.play}}" aria-label="播放回憶 {{m.t}}" style="position: relative; height: {{m.h}}px; border-radius: 28px; overflow: hidden; text-align: left; box-shadow: 0 20px 40px -18px rgba(0,0,0,.7), inset 0 0 0 1px rgba(255,255,255,.12)">
+            <span aria-hidden="true" style="position: absolute; inset: -6%; background: {{m.bg}}; animation: kb 14s ease-in-out infinite alternate"></span>
+            <span class="art" aria-hidden="true"><svg sc-camel-view-box="0 0 24 24" width="120" height="120" style="opacity: .85; transform: translate(18%, -8%) rotate(-8deg)"><path d="{{m.m}}" fill="{{m.mc}}"></path><path d="{{m.ms}}" fill="none" stroke="{{m.mc}}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></span>
+            <span aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5,9,22,0) 40%, rgba(5,9,22,.75))"></span>
+            <span style="position: absolute; left: 20px; right: 20px; bottom: 18px; display: flex; align-items: flex-end; gap: 12px">
+              <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 11px; font-weight: 800; letter-spacing: .24em; color: rgba(255,255,255,.8)">{{m.k}}</span><b style="display: block; margin-top: 4px; font-family: 'Noto Serif TC', serif; font-size: 24px; line-height: 31px">{{m.t}}</b><span style="display: block; margin-top: 3px; font-size: 12.5px; color: rgba(255,255,255,.75)">{{m.sub}}</span></span>
+              <span style="width: 46px; height: 46px; flex: none; border-radius: 23px; background: rgba(255,255,255,.2); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="#FFFFFF"><path d="M8 5.5v13l10.5-6.5z"></path></svg></span>
+            </span>
+          </button>
+        </sc-for>
+      </div>
+    </div>
+  </div>
+
+  <div style="position: absolute; inset: 0; transform: translateX({{pn.alb}}%); opacity: {{pn.albOp}}; transition: transform .5s cubic-bezier(.2,.9,.2,1), opacity .4s; pointer-events: {{pn.albPe}}">
+    <div class="ns" style="position: absolute; inset: 0; overflow-y: auto; padding: 14px 16px 120px; box-sizing: border-box">
+      <a href="Home.dc.html" aria-label="回主畫面" class="gls tap" style="width: 42px; height: 42px; border-radius: 21px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></a>
+      <h1 class="gt" style="margin: 16px 0 0 4px; font-size: 32px; line-height: 38px">相簿</h1>
+      <div class="kick" style="margin: 8px 0 14px 4px">ALBUMS // {{albN}} 本</div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px">
+        <sc-for list="{{albums}}" as="a" hint-placeholder-count="6">
+          <button sc-camel-on-click="{{a.open}}" aria-label="打開相簿 {{a.n}}" style="display: flex; flex-direction: column; gap: 8px; text-align: left">
+            <span style="position: relative; display: block; height: 160px">
+              <span aria-hidden="true" style="position: absolute; left: 12px; right: 12px; top: 0; bottom: 14px; border-radius: 18px; background: {{a.bg3}}; opacity: .5; transform: rotate(-4deg)"></span>
+              <span aria-hidden="true" style="position: absolute; left: 6px; right: 6px; top: 4px; bottom: 8px; border-radius: 18px; background: {{a.bg2}}; opacity: .75; transform: rotate(3deg)"></span>
+              <span style="position: absolute; inset: 8px 0 0 0; border-radius: 20px; overflow: hidden; background: {{a.bg}}; box-shadow: 0 14px 26px -12px rgba(0,0,0,.65), inset 0 0 0 1px rgba(255,255,255,.14)">
+                <span class="art" aria-hidden="true"><svg sc-camel-view-box="0 0 24 24" width="62" height="62"><path d="{{a.m}}" fill="{{a.mc}}"></path><path d="{{a.ms}}" fill="none" stroke="{{a.mc}}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></span>
+              </span>
+            </span>
+            <span style="padding: 0 4px"><b style="display: block; font-size: 14.5px">{{a.n}}</b><span style="display: block; margin-top: 2px; font-size: 12px; color: #8C9BC2">{{a.c}} 張</span></span>
+          </button>
+        </sc-for>
+      </div>
+    </div>
+  </div>
+
+  <div class="gls" style="position: absolute; left: 16px; right: 16px; bottom: 20px; height: 64px; padding: 6px; box-sizing: border-box; border-radius: 28px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); transform: translateY({{nv.y}}px); opacity: {{nv.op}}; transition: transform .45s cubic-bezier(.2,.9,.2,1), opacity .3s">
+    <span aria-hidden="true" style="position: absolute; left: 6px; top: 6px; bottom: 6px; width: calc((100% - 12px) / 3); border-radius: 22px; background: rgba(111,180,255,.18); box-shadow: inset 0 0 0 1px rgba(111,180,255,.26); transform: translateX({{nv.x}}%); transition: transform .45s cubic-bezier(.3,1.25,.5,1)"></span>
+    <sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button sc-camel-on-click="{{t.go}}" aria-current="{{t.cur}}" style="position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13.5px; font-weight: 800; color: {{t.c}}"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{t.icon}}"></path></svg>{{t.n}}</button></sc-for>
+  </div>
+  <div class="gls" style="position: absolute; left: 16px; right: 16px; bottom: 20px; height: 64px; padding: 0 8px 0 18px; box-sizing: border-box; border-radius: 28px; display: flex; align-items: center; gap: 4px; transform: translateY({{sb.y}}px); opacity: {{sb.op}}; pointer-events: {{sb.pe}}; transition: transform .45s cubic-bezier(.2,.9,.2,1), opacity .3s">
+    <b style="flex: 1; font-size: 14px">{{sb.txt}}</b>
+    <button sc-camel-on-click="{{selShare}}" aria-label="傳給 TA" style="width: 46px; height: 46px; border-radius: 23px; display: flex; align-items: center; justify-content: center; opacity: {{sb.act}}"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4L9.5 14.5M20 4l-6.5 16-4-5.5L4 10.5z"></path></svg></button>
+    <button sc-camel-on-click="{{selFav}}" aria-label="加到收藏" style="width: 46px; height: 46px; border-radius: 23px; display: flex; align-items: center; justify-content: center; opacity: {{sb.act}}"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 20.3s-7.4-4.6-7.4-10.1A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.4 2.6c0 5.5-7.4 10.1-7.4 10.1z"></path></svg></button>
+    <button sc-camel-on-click="{{selDel}}" aria-label="刪除" style="width: 46px; height: 46px; border-radius: 23px; display: flex; align-items: center; justify-content: center; color: #FF9AAE; opacity: {{sb.act}}"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"></path></svg></button>
+  </div>
+
+  <div role="dialog" aria-label="照片檢視" sc-camel-on-pointer-down="{{vpd}}" sc-camel-on-pointer-move="{{vpm}}" sc-camel-on-pointer-up="{{vpu}}" sc-camel-on-pointer-cancel="{{vpu}}" style="position: absolute; inset: 0; overflow: hidden; visibility: {{vw.vis}}; pointer-events: {{vw.pe}}; touch-action: none">
+    <div aria-hidden="true" style="position: absolute; inset: 0; background: #03050D; opacity: {{vw.bgOp}}; transition: {{vw.bgTr}}"></div>
+    <sc-for list="{{vw.side}}" as="p" hint-placeholder-count="2">
+      <div aria-hidden="true" style="position: absolute; left: {{p.x}}px; top: 178px; width: 390px; height: 488px; overflow: hidden; background: {{p.bg}}; transition: {{vw.sideTr}}; opacity: {{vw.sideOp}}">
+        <span class="art"><svg sc-camel-view-box="0 0 24 24" width="190" height="190" style="transform: translate({{p.ox}}%, {{p.oy}}%) rotate({{p.rot}}deg)"><path d="{{p.m}}" fill="{{p.mc}}"></path><path d="{{p.ms}}" fill="none" stroke="{{p.mc}}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></span>
+      </div>
+    </sc-for>
+    <div role="img" aria-label="{{vw.aria}}" style="position: absolute; left: {{vw.l}}px; top: {{vw.t}}px; width: {{vw.w}}px; height: {{vw.h}}px; border-radius: {{vw.r}}px; overflow: hidden; background: {{vw.bg}}; transform: translate({{vw.tx}}px, {{vw.ty}}px) scale({{vw.s}}); transform-origin: {{vw.org}}; transition: {{vw.tr}}">
+      <span class="art" style="animation: {{vw.kb}}"><svg sc-camel-view-box="0 0 24 24" width="{{vw.msz}}" height="{{vw.msz}}" style="transform: translate({{vw.ox}}%, {{vw.oy}}%) rotate({{vw.rot}}deg); filter: drop-shadow(0 8px 16px rgba(0,0,0,.3)); transition: width .42s cubic-bezier(.2,.9,.2,1), height .42s cubic-bezier(.2,.9,.2,1)"><path d="{{vw.m}}" fill="{{vw.mc}}"></path><path d="{{vw.ms}}" fill="none" stroke="{{vw.mc}}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></span>
+      <sc-if value="{{vw.heart}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="110" height="110" sc-camel-view-box="0 0 24 24" fill="#FFFFFF" style="position: absolute; left: 50%; top: 50%; margin: -55px; animation: heart .9s ease forwards; filter: drop-shadow(0 6px 18px rgba(255,120,170,.7))"><path d="M12 20.3s-7.4-4.6-7.4-10.1A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.4 2.6c0 5.5-7.4 10.1-7.4 10.1z"></path></svg></sc-if>
+    </div>
+    <div style="position: absolute; left: 0; right: 0; top: 0; padding: 14px 14px 30px; display: flex; flex-direction: column; gap: 10px; background: linear-gradient(180deg, rgba(3,5,13,.75), rgba(3,5,13,0)); opacity: {{vw.ui}}; transition: opacity .3s; pointer-events: {{vw.uiPe}}">
+      <sc-if value="{{vw.show}}" hint-placeholder-val="{{false}}"><div style="display: flex; gap: 4px; padding: 0 4px"><sc-for list="{{vw.bars}}" as="b" hint-placeholder-count="5"><span style="flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.25); overflow: hidden"><span style="display: block; height: 100%; background: #FFFFFF; transform-origin: 0 50%; transform: scaleX({{b.s}}); animation: {{b.anim}}"></span></span></sc-for></div></sc-if>
+      <div style="display: flex; align-items: center; gap: 10px">
+        <button sc-camel-on-click="{{vClose}}" aria-label="關閉" class="gls" style="width: 42px; height: 42px; flex: none; border-radius: 21px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+        <span style="flex: 1; min-width: 0; text-align: center"><b style="display: block; font-size: 15px">{{vw.date}}</b><span style="display: block; margin-top: 2px; font-size: 12px; color: #AEBCDC">{{vw.place}}</span></span>
+        <span style="width: 42px; flex: none; text-align: right; font-size: 12px; color: #AEBCDC">{{vw.idx}}</span>
+      </div>
+    </div>
+    <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 30px 16px 26px; background: linear-gradient(0deg, rgba(3,5,13,.8), rgba(3,5,13,0)); opacity: {{vw.ui}}; transition: opacity .3s; pointer-events: {{vw.uiPe}}">
+      <div style="overflow: hidden; max-height: {{vw.infoH}}px; transition: max-height .45s cubic-bezier(.2,.9,.2,1)">
+        <div class="gls" style="margin-bottom: 12px; padding: 12px 14px; border-radius: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 13px">
+          <div style="display: flex; justify-content: space-between"><span style="color: #8C9BC2">拍攝時間</span><span>{{vw.full}}</span></div>
+          <div style="display: flex; justify-content: space-between"><span style="color: #8C9BC2">地點</span><span>{{vw.place}}</span></div>
+          <div style="display: flex; justify-content: space-between"><span style="color: #8C9BC2">一起出現</span><span>{{vw.who}}</span></div>
+          <div style="display: flex; justify-content: space-between"><span style="color: #8C9BC2">檔案</span><span>{{vw.file}}</span></div>
+        </div>
+      </div>
+      <div style="display: flex; justify-content: space-around">
+        <button sc-camel-on-click="{{vShare}}" aria-label="傳給 TA" style="width: 52px; height: 52px; border-radius: 26px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4L9.5 14.5M20 4l-6.5 16-4-5.5L4 10.5z"></path></svg></button>
+        <button sc-camel-on-click="{{vFav}}" aria-label="{{vw.favLabel}}" aria-pressed="{{vw.favOn}}" style="width: 52px; height: 52px; border-radius: 26px; display: flex; align-items: center; justify-content: center; color: {{vw.favC}}"><svg aria-hidden="true" width="23" height="23" sc-camel-view-box="0 0 24 24" fill="{{vw.favFill}}" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" style="transform: scale({{vw.favS}}); transition: transform .3s cubic-bezier(.3,1.8,.5,1)"><path d="M12 20.3s-7.4-4.6-7.4-10.1A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.4 2.6c0 5.5-7.4 10.1-7.4 10.1z"></path></svg></button>
+        <button sc-camel-on-click="{{vInfo}}" aria-label="資訊" aria-pressed="{{vw.infoOn}}" style="width: 52px; height: 52px; border-radius: 26px; display: flex; align-items: center; justify-content: center; color: {{vw.infoC}}"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 11v5.5M12 7.8h.01"></path></svg></button>
+        <button sc-camel-on-click="{{vWall}}" aria-label="設為桌布" style="width: 52px; height: 52px; border-radius: 26px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 17 21H7a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 7 3zM5.5 15l4-4 3.5 3.5 2-2 3.5 3.5"></path></svg></button>
+        <button sc-camel-on-click="{{vDel}}" aria-label="刪除" style="width: 52px; height: 52px; border-radius: 26px; display: flex; align-items: center; justify-content: center; color: #FF9AAE"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"></path></svg></button>
+      </div>
+    </div>
+  </div>
+
+  <button aria-label="關閉" sc-camel-on-click="{{shClose}}" style="position: absolute; inset: 0; background: rgba(3,6,16,.55); opacity: {{sh.scrim}}; visibility: {{sh.vis}}; transition: opacity .35s, visibility .35s"></button>
+  <div role="dialog" aria-label="傳給 TA" class="gls" style="position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 18px 28px; box-sizing: border-box; border-radius: 30px 30px 0 0; transform: {{sh.t}}; visibility: {{sh.vis}}; transition: transform .48s cubic-bezier(.2,1,.3,1), visibility .48s; background: linear-gradient(rgba(255,255,255,.08), rgba(255,255,255,0) 90px), rgba(16,26,58,.94)">
+    <div style="width: 40px; height: 4px; margin: 0 auto 12px; border-radius: 2px; background: rgba(255,255,255,.22)"></div>
+    <b style="font-size: 17px">傳給 TA · {{sh.n}} 張</b>
+    <div style="display: flex; gap: 18px; justify-content: center; margin-top: 18px">
+      <sc-for list="{{sh.whos}}" as="w" hint-placeholder-count="3"><button sc-camel-on-click="{{w.send}}" style="display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; font-weight: 700"><span style="width: 62px; height: 62px; border-radius: 31px; background: {{w.bg}}; color: {{w.ink}}; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif TC', serif; font-size: 24px; font-weight: 700; box-shadow: 0 12px 24px -10px rgba(0,0,0,.6)">{{w.mark}}</span>{{w.n}}</button></sc-for>
+    </div>
+  </div>
+
+  <div class="gls" style="position: absolute; left: 50%; top: 14px; max-width: 350px; padding: 10px 18px; box-sizing: border-box; border-radius: 20px; font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transform: translateX(-50%) {{toast.t}}; opacity: {{toast.op}}; transition: transform .45s cubic-bezier(.2,1.2,.3,1), opacity .3s; pointer-events: none">{{toast.text}}</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:390,&quot;height&quot;:844}}">
+class Component extends DCLogic {
+  __wos = (window.WOS && window.WOS.attach) ? window.WOS.attach(this) : null;
+  MOT = {
+    umbrella: ['M2.5 11.5C3.3 6.6 7.2 3.5 12 3.5s8.7 3.1 9.5 8c-1.1-.9-2.4-1.3-3.6-1.3-1.5 0-2.8.6-3.6 1.6-.6-.9-1.4-1.4-2.3-1.4s-1.7.5-2.3 1.4c-.8-1-2.1-1.6-3.6-1.6-1.2 0-2.5.4-3.6 1.3z', 'M12 11v7a2 2 0 0 1-4 0'],
+    cone: ['M12 3a4.5 4.5 0 0 1 4.5 4.5c0 1.4-.6 2.6-1.6 3.5H9.1A4.5 4.5 0 0 1 12 3zM8.3 12h7.4L12 21.5z', ''],
+    cup: ['M5 9.5h11v4.5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z', 'M16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M8.5 3.5c-.8 1 .8 2 0 3M12 3c-.8 1 .8 2 0 3'],
+    moon: ['M19.5 14.8A8 8 0 1 1 9.2 4.5a6.2 6.2 0 0 0 10.3 10.3z', ''],
+    city: ['M2 21v-8h3V9h3v5h2V5.5h4V14h2v-4h3v4h3v7z', ''],
+    star: ['M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z', ''],
+    letter: ['M3.5 6h17v12h-17z', 'M3.5 6.5l8.5 6.5 8.5-6.5'],
+    note: ['M8.5 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z', 'M8.5 18V6.5l10.5-2V16'],
+    flower: ['M12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM12 2.8a3 3 0 0 1 2.4 4.9A3 3 0 0 1 12 9 3 3 0 0 1 9.6 7.7 3 3 0 0 1 12 2.8zM12 15a3 3 0 0 1 2.4 1.3 3 3 0 0 1-4.8 0A3 3 0 0 1 12 15zM5.2 9.6A3 3 0 0 1 9 11a3 3 0 0 1-.5 3.2 3 3 0 0 1-3.3-4.6zM18.8 9.6a3 3 0 0 1-3.3 4.6A3 3 0 0 1 15 11a3 3 0 0 1 3.8-1.4z', 'M12 15v6.5'],
+    cat: ['M5 20v-9.5L3.8 4.5 8 7.5h8l4.2-3-1.2 6V20z', '']
+  };
+  PAL = [['#1E3A5F', '#4F7DB8', '#9FCBFF'], ['#E89A5C', '#F6C08F', '#FFE9CF'], ['#2E5578', '#5E9C93', '#BFE8D5'], ['#3B2B6E', '#7A5BC2', '#E3B8FF'], ['#5C587A', '#A88AAE', '#FFD3DC'], ['#12305A', '#2F6F8F', '#7FC9BD'], ['#3A1E3F', '#A0507A', '#FFB0C8'], ['#2B3B70', '#6C7FC9', '#D9B86A'], ['#173A3A', '#3E8A7A', '#D8F0C8'], ['#43204A', '#C2587A', '#FFC98A']];
+  PLACES = ['第七區 · 雨', '轉角冰室', '新霓市立醫院', '港口', '樓頂天台', '舊鐘錶行', '回家的路上', '書店二樓'];
+  WHO = { yan: { n: '沈硯', mark: '硯', bg: '#6E6A8A', ink: '#F4F1FA', reply: '……拍得很好。存起來了。' }, bai: { n: '江逾白', mark: '白', bg: '#F0A868', ink: '#3A2410', reply: '哇這張好好看！我要拿來當頭貼！' }, zhou: { n: '顧聞舟', mark: '舟', bg: '#7FA59B', ink: '#0E2420', reply: '看到了。那天的天空很漂亮。' } };
+  timers = [];
+  PHOTOS = (() => {
+    let sd = 77; const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
+    const D = 86400000, now = Date.now(), days = [0, 0, 0, 1, 1, 2, 2, 2, 2, 7, 7, 7, 13, 13, 13, 25, 25, 25, 30, 30, 46, 46, 46, 46];
+    const mk = ['umbrella', 'cup', 'moon', 'cone', 'cone', 'umbrella', 'city', 'letter', 'star', 'cup', 'note', 'flower', 'moon', 'cat', 'city', 'umbrella', 'note', 'star', 'letter', 'flower', 'cone', 'moon', 'cup', 'city'];
+    const who = ['yan', 'zhou', 'yan', 'bai', 'bai', 'yan', null, 'yan', null, 'zhou', 'yan', 'bai', null, null, 'zhou', 'yan', 'bai', null, 'zhou', 'bai', 'bai', 'yan', 'zhou', null];
+    return days.map((d, i) => ({ id: i + 1, m: mk[i], pal: (i * 3 + 1) % 10, at: now - d * D - Math.floor(rnd() * 10) * 3600000, place: mk[i] === 'umbrella' ? '第七區 · 雨' : (mk[i] === 'cone' ? '轉角冰室' : this.PLACES[Math.floor(rnd() * 8)]), who: who[i], fav: i % 5 === 0, shot: i === 8 || i === 17, ox: Math.round((rnd() - 0.5) * 30), oy: Math.round((rnd() - 0.5) * 24), rot: Math.round((rnd() - 0.5) * 24), bx: Math.round(15 + rnd() * 70), by: Math.round(10 + rnd() * 60) }));
+  })();
+  state = { photos: this.PHOTOS, tab: 0, album: null, cols: 3, sel: false, picked: {}, vw: null, hdx: 0, vdy: 0, drag: '', ui: true, info: false, heart: 0, share: null, toast: { text: '', on: false } };
+  later(ms, fn) { const t = setTimeout(fn, ms); this.timers.push(t); return t; }
+  flash(text) { this.setState({ toast: { text, on: true } }); clearTimeout(this.toastT); this.toastT = this.later(2400, () => this.setState({ toast: { text: this.state.toast.text, on: false } })); }
+  componentDidMount() { let f = null; try { f = JSON.parse(window.localStorage.getItem('warmth.photofav') || 'null'); } catch (x) { f = null; } if (f && typeof f === 'object') this.setState({ photos: this.state.photos.map((p) => (p.id in f ? Object.assign({}, p, { fav: !!f[p.id] }) : p)) }); }
+  componentWillUnmount() { this.timers.forEach(clearTimeout); clearInterval(this.showI); }
+  saveFav(photos) { const f = {}; photos.forEach((p) => { f[p.id] = p.fav; }); try { window.localStorage.setItem('warmth.photofav', JSON.stringify(f)); } catch (x) {} }
+  bg(p) { const c = this.PAL[p.pal]; return 'radial-gradient(28% 22% at ' + p.bx + '% ' + p.by + '%, rgba(255,255,255,.42), rgba(255,255,255,0) 70%), radial-gradient(18% 14% at ' + (100 - p.bx) + '% ' + (p.by + 25) + '%, rgba(255,240,220,.3), rgba(255,255,255,0) 70%), linear-gradient(160deg, ' + c[0] + ' 0%, ' + c[1] + ' 58%, ' + c[2] + ' 100%)'; }
+  art(p) { const m = this.MOT[p.m] || this.MOT.star, c = this.PAL[p.pal]; return { bg: this.bg(p), m: m[0], ms: m[1], mc: p.m === 'moon' || p.m === 'star' ? '#FFF4D6' : 'rgba(255,255,255,.9)', ox: p.ox, oy: p.oy, rot: p.rot, c }; }
+  list() { const s = this.state, a = s.album; return s.photos.filter((p) => !a || (a === 'fav' ? p.fav : (a === 'shot' ? p.shot : (a === 'rain' ? p.m === 'umbrella' || p.place.indexOf('雨') >= 0 : p.who === a)))).sort((x, y) => y.at - x.at); }
+  rel(el) { const root = document.getElementById('phroot'); if (!el || !root || !el.getBoundingClientRect) return null; const r = el.getBoundingClientRect(), o = root.getBoundingClientRect(), k = o.width / 390 || 1; if (!r.width) return null; return { x: (r.left - o.left) / k, y: (r.top - o.top) / k, w: r.width / k, h: r.height / k }; }
+  openViewer(id, show) {
+    const ids = show ? show.ids : this.list().map((p) => p.id), i = Math.max(0, ids.indexOf(id));
+    const from = show ? { x: 0, y: 178, w: 390, h: 488 } : (this.rel(document.getElementById('ph' + id)) || { x: 165, y: 380, w: 60, h: 60 });
+    this.setState({ vw: { ids, i, from, ph: 'from', show: show ? show.title : null, t0: Date.now() }, hdx: 0, vdy: 0, drag: '', ui: true, info: false, z: 1, px: 0, py: 0 });
+    this.later(30, () => { const v = this.state.vw; if (v) this.setState({ vw: Object.assign({}, v, { ph: 'open' }) }); });
+    clearInterval(this.showI);
+    if (show) this.showI = setInterval(() => { const v = this.state.vw; if (!v || !v.show) { clearInterval(this.showI); return; } if (v.i >= v.ids.length - 1) { clearInterval(this.showI); this.closeViewer(); return; } this.setState({ vw: Object.assign({}, v, { i: v.i + 1, t0: Date.now() }) }); }, 2800);
+  }
+  closeViewer() {
+    const v = this.state.vw; if (!v || v.ph === 'closing') return;
+    clearInterval(this.showI);
+    const id = v.ids[v.i], to = v.show ? null : this.rel(document.getElementById('ph' + id));
+    this.setState({ vw: Object.assign({}, v, { ph: 'closing', from: to || v.from, fade: !to }), hdx: 0, vdy: 0, drag: '', z: 1, px: 0, py: 0, info: false });
+    this.later(430, () => this.setState({ vw: null }));
+  }
+  vpd = (e) => {
+    const v = this.state.vw; if (!v || v.ph !== 'open') return;
+    const root = document.getElementById('phroot'), o = root && root.getBoundingClientRect ? root.getBoundingClientRect() : { left: 0, top: 0, width: 390 }, k = o.width / 390 || 1;
+    const x = (e.clientX - o.left) / k, y = (e.clientY - o.top) / k, now = Date.now();
+    const dbl = this.lastTap && now - this.lastTap.t < 300 && Math.abs(x - this.lastTap.x) < 30 && Math.abs(y - this.lastTap.y) < 30;
+    this.g = { pid: e.pointerId, sx: e.clientX, sy: e.clientY, k, x, y, t: now, mode: 'p', bpx: this.state.px || 0, bpy: this.state.py || 0, dbl };
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x2) {}
+  };
+  vpm = (e) => {
+    const g = this.g; if (!g || g.pid !== e.pointerId) return;
+    const dx = (e.clientX - g.sx) / g.k, dy = (e.clientY - g.sy) / g.k, z = this.state.z || 1;
+    if (g.mode === 'p') { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; g.mode = z > 1 ? 'pan' : (Math.abs(dx) > Math.abs(dy) ? 'h' : (dy > 0 ? 'v' : 'x')); }
+    if (g.mode === 'pan') { const lim = 195 * (z - 1); this.setState({ px: Math.max(-lim, Math.min(lim, g.bpx + dx)), py: Math.max(-244 * (z - 1), Math.min(244 * (z - 1), g.bpy + dy)), drag: 'pan' }); }
+    else if (g.mode === 'h') { const v = this.state.vw, edge = (dx > 0 && v.i === 0) || (dx < 0 && v.i === v.ids.length - 1); this.setState({ hdx: edge ? dx * 0.3 : dx, drag: 'h' }); }
+    else if (g.mode === 'v') this.setState({ vdy: Math.max(0, dy), hdx: dx * 0.5, drag: 'v' });
+  };
+  vpu = (e) => {
+    const g = this.g; if (!g || g.pid !== e.pointerId) return; this.g = null;
+    const v = this.state.vw; if (!v) return;
+    if (g.mode === 'p') {
+      if (g.dbl) { this.lastTap = null; clearTimeout(this.tapT); const z = this.state.z || 1; this.setState({ z: z > 1 ? 1 : 2.4, ox: g.x, oy: g.y, px: 0, py: 0 }); return; }
+      this.lastTap = { t: g.t, x: g.x, y: g.y };
+      clearTimeout(this.tapT);
+      this.tapT = this.later(300, () => {
+        const vv = this.state.vw; if (!vv) return;
+        if (vv.show) { if (g.x < 130) this.setState({ vw: Object.assign({}, vv, { i: Math.max(0, vv.i - 1), t0: Date.now() }) }); else if (g.x > 260) { if (vv.i >= vv.ids.length - 1) this.closeViewer(); else this.setState({ vw: Object.assign({}, vv, { i: vv.i + 1, t0: Date.now() }) }); } else this.setState({ ui: !this.state.ui }); return; }
+        this.setState({ ui: !this.state.ui });
+      });
+      return;
+    }
+    if (g.mode === 'h') { const d = this.state.hdx; let i = v.i; if (d < -80 && i < v.ids.length - 1) i++; else if (d > 80 && i > 0) i--; this.setState({ vw: Object.assign({}, v, { i, t0: Date.now() }), hdx: 0, drag: '' }); return; }
+    if (g.mode === 'v') { if (this.state.vdy > 120) { this.closeViewer(); return; } this.setState({ vdy: 0, hdx: 0, drag: '' }); return; }
+    this.setState({ drag: '' });
+  };
+  renderVals() {
+    const s = this.state, D = 86400000, today = new Date(); today.setHours(0, 0, 0, 0);
+    const list = this.list();
+    const dayKey = (at) => { const d = new Date(at); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+    const groups = [];
+    list.forEach((p) => { const k = dayKey(p.at); let g = groups[groups.length - 1]; if (!g || g.k !== k) { g = { k, items: [] }; groups.push(g); } g.items.push(p); });
+    const wd = '日一二三四五六';
+    const gTitle = (k) => { const dd = Math.round((k - today.getTime()) / D), d = new Date(k); return dd === 0 ? '今天' : (dd === -1 ? '昨天' : (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日'); };
+    const tileSz = s.cols === 3 ? 60 : 36;
+    const ALB = { fav: '收藏', yan: '和沈硯', bai: '和江逾白', zhou: '和顧聞舟', rain: '雨天', shot: '截圖' };
+    const v = s.vw;
+    const cur = v ? s.photos.find((p) => p.id === v.ids[v.i]) : null;
+    const ca = cur ? this.art(cur) : null;
+    const open = v && v.ph === 'open';
+    const rect = v ? (open ? { x: 0, y: 178, w: 390, h: 488 } : v.from) : { x: 0, y: 0, w: 0, h: 0 };
+    const z = s.z || 1;
+    const nPick = Object.keys(s.picked).filter((k) => s.picked[k]).length;
+    const memDefs = [
+      { k: '101 DAYS', t: '和沈硯的第 101 天', who: 'yan', pal: 0, m: 'umbrella', h: 260 },
+      { k: 'SUMMER', t: '冰室的那些下午', who: 'bai', pal: 1, m: 'cone', h: 200 },
+      { k: 'NIGHT SHIFT', t: '值班夜裡的天空', who: 'zhou', pal: 5, m: 'moon', h: 200 },
+      { k: 'RAINY', t: '雨季', who: 'rain', pal: 7, m: 'letter', h: 180 }
+    ];
+    const albumKeys = Object.keys(ALB);
+    const albPhotos = (k) => s.photos.filter((p) => (k === 'fav' ? p.fav : (k === 'shot' ? p.shot : (k === 'rain' ? p.m === 'umbrella' || p.place.indexOf('雨') >= 0 : p.who === k))));
+    const fmt = (at) => { const d = new Date(at); return d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日 ' + (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(); };
+    const sideOf = (off) => { if (!v) return null; const j = v.i + off; if (j < 0 || j >= v.ids.length) return null; const p = s.photos.find((x) => x.id === v.ids[j]); if (!p) return null; const a = this.art(p); return Object.assign(a, { x: (off * 400 + s.hdx).toFixed(1) }); };
+    return {
+      pn: { lib: ((0 - s.tab) * 100).toFixed(0), libOp: s.tab === 0 ? 1 : 0, libPe: s.tab === 0 ? 'auto' : 'none', mem: ((1 - s.tab) * 100).toFixed(0), memOp: s.tab === 1 ? 1 : 0, memPe: s.tab === 1 ? 'auto' : 'none', alb: ((2 - s.tab) * 100).toFixed(0), albOp: s.tab === 2 ? 1 : 0, albPe: s.tab === 2 ? 'auto' : 'none' },
+      al: { none: !s.album, some: !!s.album, title: s.album ? ALB[s.album] : '圖庫', kick: s.album ? 'ALBUM // ' + list.length + ' 張' : 'LIBRARY // ' + list.length + ' 張照片', back: () => this.setState({ album: null, tab: 2, sel: false, picked: {} }) },
+      zm: { label: s.cols === 3 ? '縮小' : '放大', icon: s.cols === 3 ? 'M4.5 4.5h4v4h-4zM10 4.5h4v4h-4zM15.5 4.5h4v4h-4zM4.5 10h4v4h-4zM10 10h4v4h-4zM15.5 10h4v4h-4zM4.5 15.5h4v4h-4zM10 15.5h4v4h-4zM15.5 15.5h4v4h-4z' : 'M4.5 4.5h6.5v6.5H4.5zM13 4.5h6.5v6.5H13zM4.5 13h6.5v6.5H4.5zM13 13h6.5v6.5H13z', op: s.sel ? 0.4 : 1 },
+      zoomT: () => this.setState({ cols: s.cols === 3 ? 5 : 3 }),
+      sl: { btn: s.sel ? '完成' : '選取', c: s.sel ? '#8FC0FF' : '#EAF1FF' },
+      selT: () => this.setState({ sel: !s.sel, picked: {} }),
+      cols: s.cols,
+      groups: groups.map((g) => ({ title: gTitle(g.k), sub: g.items.length + ' 張 · ' + (g.items[0].place || ''), items: g.items.map((p) => { const a = this.art(p), pk = !!s.picked[p.id]; return Object.assign(a, { dom: 'ph' + p.id, sz: tileSz, fav: p.fav, aria: gTitle(g.k) + ' 的照片 · ' + p.place, dim: s.sel && pk ? 1 : 0, ckOp: s.sel ? 1 : 0, ckS: s.sel ? (pk ? 1 : 0.85) : 0.5, ckBg: pk ? '#6FB4FF' : 'rgba(0,0,0,.25)',
+        tap: () => { if (this.state.sel) { this.setState({ picked: Object.assign({}, this.state.picked, { [p.id]: !this.state.picked[p.id] }) }); return; } this.openViewer(p.id); } }); }) })),
+      noPhotos: list.length === 0, count: list.length + ' 張照片 · ' + (list.filter((p) => p.fav).length) + ' 張收藏',
+      mems: memDefs.map((m) => { const ph = albPhotos(m.who); return { k: m.k, t: m.t, h: m.h, sub: ph.length + ' 張 · 點一下播放', bg: this.bg({ pal: m.pal, bx: 30, by: 30 }), m: this.MOT[m.m][0], ms: this.MOT[m.m][1], mc: 'rgba(255,255,255,.85)', play: () => { const ids = ph.slice().sort((a, b) => a.at - b.at).map((p) => p.id); if (!ids.length) return; this.openViewer(ids[0], { ids, title: m.t }); } }; }),
+      albN: albumKeys.length,
+      albums: albumKeys.map((k) => { const ph = albPhotos(k).sort((a, b) => b.at - a.at), p0 = ph[0] || this.PHOTOS[0], a0 = this.art(p0); return { n: ALB[k], c: ph.length, bg: a0.bg, bg2: this.bg(ph[1] || p0), bg3: this.bg(ph[2] || p0), m: a0.m, ms: a0.ms, mc: a0.mc, open: () => this.setState({ album: k, tab: 0, sel: false, picked: {} }) }; }),
+      tabs: [['圖庫', 'M4 6.5h16v11H4zM4 15l4.5-4.5 4 4 2.5-2.5L20 17'], ['回憶', 'M12 3l2.4 5 5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.6-.8z'], ['相簿', 'M4 7.5h16v12H4zM6.5 4.5h11']].map((t, i) => ({ n: t[0], icon: t[1], c: s.tab === i ? '#8FC0FF' : '#8C9BC2', cur: s.tab === i ? 'page' : 'false', go: () => this.setState({ tab: i, sel: false, picked: {}, album: i === 0 ? s.album : (i === 2 ? null : s.album) }) })),
+      nv: { x: (s.tab * 100).toFixed(0), y: s.sel ? 100 : 0, op: s.sel ? 0 : 1 },
+      sb: { y: s.sel ? 0 : 100, op: s.sel ? 1 : 0, pe: s.sel ? 'auto' : 'none', txt: nPick ? '已選 ' + nPick + ' 張' : '點照片來選取', act: nPick ? 1 : 0.35 },
+      selShare: () => { if (nPick) this.setState({ share: Object.keys(s.picked).filter((k) => s.picked[k]).length }); },
+      selFav: () => { if (!nPick) return; const photos = s.photos.map((p) => (s.picked[p.id] ? Object.assign({}, p, { fav: true }) : p)); this.setState({ photos, sel: false, picked: {} }); this.saveFav(photos); this.flash('已加到收藏 · ' + nPick + ' 張'); },
+      selDel: () => { if (!nPick) return; this.setState({ photos: s.photos.filter((p) => !s.picked[p.id]), sel: false, picked: {} }); this.flash('已刪除 ' + nPick + ' 張'); },
+      vw: (() => {
+        if (!v || !cur) return { vis: 'hidden', pe: 'none', bgOp: 0, bgTr: 'opacity .3s', side: [], sideTr: '', sideOp: 0, l: 0, t: 0, w: 0, h: 0, r: 0, bg: 'transparent', tx: 0, ty: 0, s: 1, org: '50% 50%', tr: 'none', kb: 'none', msz: 0, ox: 0, oy: 0, rot: 0, m: '', ms: '', mc: '#FFFFFF', heart: false, ui: 0, uiPe: 'none', show: false, bars: [], date: '', place: '', idx: '', infoH: 0, full: '', who: '', file: '', favLabel: '', favOn: 'false', favC: '#FFFFFF', favFill: 'none', favS: 1, infoOn: 'false', infoC: '#FFFFFF', aria: '' };
+        const dragging = !!s.drag, closing = v.ph === 'closing';
+        const sc = s.drag === 'v' ? Math.max(0.6, 1 - s.vdy / 900) : 1;
+        const d0 = new Date(cur.at);
+        return {
+          vis: 'visible', pe: closing ? 'none' : 'auto',
+          bgOp: open ? (s.drag === 'v' ? Math.max(0, 1 - s.vdy / 420).toFixed(2) : 1) : 0, bgTr: dragging ? 'none' : 'opacity .42s ease',
+          side: s.drag === 'h' ? [sideOf(-1), sideOf(1)].filter(Boolean) : [], sideTr: 'none', sideOp: 1,
+          l: rect.x.toFixed(1), t: rect.y.toFixed(1), w: rect.w.toFixed(1), h: rect.h.toFixed(1), r: open ? (s.drag === 'v' ? 18 : 0) : 6, bg: ca.bg,
+          tx: (z > 1 ? s.px : s.hdx).toFixed(1), ty: (z > 1 ? s.py : s.vdy).toFixed(1), s: (z > 1 ? z : sc).toFixed(3), org: z > 1 ? ((s.ox || 195) - rect.x).toFixed(0) + 'px ' + ((s.oy || 422) - rect.y).toFixed(0) + 'px' : '50% 50%',
+          tr: dragging ? 'none' : 'left .42s cubic-bezier(.2,.9,.2,1), top .42s cubic-bezier(.2,.9,.2,1), width .42s cubic-bezier(.2,.9,.2,1), height .42s cubic-bezier(.2,.9,.2,1), border-radius .42s, transform .42s cubic-bezier(.2,.9,.2,1), opacity .3s',
+          kb: v.show && open ? 'kb 3s ease-out both' : 'none',
+          msz: open ? 190 : Math.max(20, rect.w * 0.5).toFixed(0), ox: cur.ox, oy: cur.oy, rot: cur.rot, m: ca.m, ms: ca.ms, mc: ca.mc,
+          heart: s.heart > 0 && s.heart === cur.id, ui: open && s.ui && !dragging ? 1 : 0, uiPe: open && s.ui ? 'auto' : 'none',
+          show: !!v.show, bars: v.show ? v.ids.map((x, j) => ({ s: j < v.i ? 1 : 0, anim: j === v.i ? 'bar 2.8s linear both' : 'none' })) : [],
+          date: v.show ? v.show : ((d0.getMonth() + 1) + ' 月 ' + d0.getDate() + ' 日 星期' + wd[d0.getDay()]), place: cur.place, idx: (v.i + 1) + '/' + v.ids.length,
+          infoH: s.info ? 180 : 0, full: fmt(cur.at), who: cur.who ? this.WHO[cur.who].n : '只有你', file: 'IMG_' + (2000 + cur.id) + '.HEIC · 2.' + (cur.id % 9) + ' MB',
+          favLabel: cur.fav ? '取消收藏' : '收藏', favOn: cur.fav ? 'true' : 'false', favC: cur.fav ? '#FF9FBA' : '#FFFFFF', favFill: cur.fav ? '#FF9FBA' : 'none', favS: cur.fav ? 1.12 : 1,
+          infoOn: s.info ? 'true' : 'false', infoC: s.info ? '#8FC0FF' : '#FFFFFF', aria: '照片 · ' + cur.place
+        };
+      })(),
+      vpd: this.vpd, vpm: this.vpm, vpu: this.vpu,
+      vClose: () => this.closeViewer(),
+      vFav: () => { if (!cur) return; const on = !cur.fav, photos = s.photos.map((p) => (p.id === cur.id ? Object.assign({}, p, { fav: on }) : p)); this.setState({ photos, heart: on ? cur.id : 0 }); this.saveFav(photos); if (on) this.later(950, () => this.setState({ heart: 0 })); },
+      vInfo: () => this.setState({ info: !s.info }),
+      vWall: () => { if (!cur) return; try { window.localStorage.setItem('warmth.wallpaper', JSON.stringify({ id: cur.id, bg: this.bg(cur) })); } catch (x) {} this.flash('已設為主畫面桌布'); },
+      vDel: () => { if (!cur || !v) return; const ids = v.ids.filter((x) => x !== cur.id); const photos = s.photos.filter((p) => p.id !== cur.id); if (!ids.length) { this.setState({ photos, vw: null }); this.flash('已刪除'); return; } this.setState({ photos, vw: Object.assign({}, v, { ids, i: Math.min(v.i, ids.length - 1) }) }); this.flash('已刪除'); },
+      vShare: () => this.setState({ share: 1 }),
+      sh: { scrim: s.share ? 1 : 0, vis: s.share ? 'visible' : 'hidden', t: s.share ? 'none' : 'translateY(105%)', n: s.share || 0, whos: Object.keys(this.WHO).map((k) => { const w = this.WHO[k]; return { n: w.n, mark: w.mark, bg: w.bg, ink: w.ink, send: () => { this.setState({ share: null, sel: false, picked: {} }); this.later(800, () => this.flash(w.n + '：「' + w.reply + '」')); } }; }) },
+      shClose: () => this.setState({ share: null }),
+      toast: { t: s.toast.on ? 'translateY(0)' : 'translateY(-80px)', op: s.toast.on ? 1 : 0, text: s.toast.text }
+    };
+  }
+}
+</script>
+
+
+</body></html>
