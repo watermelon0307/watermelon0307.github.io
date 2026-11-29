@@ -1,0 +1,36 @@
+.home { display: flex; flex-direction: column; padding: 8px 20px 0; }
+.home-head { text-align: center; color: #fff; margin: 8px 0 6px; text-shadow: 0 1px 6px rgba(0,0,0,.3); }
+.home-clock { font-size: 30px; font-weight: 700; }
+.home-sub { font-size: 13px; opacity: .9; margin-top: 2px; }
+
+.activity-chip {
+  display: flex; align-items: center; gap: 6px; margin: 10px 0 4px;
+  background: rgba(255,255,255,.78); border-radius: 14px; padding: 8px 12px;
+  font-size: 13px; backdrop-filter: blur(8px);
+}
+.activity-chip input { flex: 1; border: none; outline: none; background: transparent; font-size: 13px; }
+.activity-chip button { color: #888; font-size: 14px; }
+
+.app-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px 8px;
+  margin-top: 18px;
+}
+.app-icon { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.icon-tile {
+  width: 60px; height: 60px; border-radius: 16px; display: flex;
+  align-items: center; justify-content: center; font-size: 28px; color: #fff;
+  position: relative; box-shadow: 0 4px 12px rgba(0,0,0,.18);
+}
+.icon-label { font-size: 12px; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.badge {
+  position: absolute; top: -5px; right: -5px; min-width: 20px; height: 20px;
+  background: #ff3b30; color: #fff; border-radius: 10px; font-size: 12px;
+  display: flex; align-items: center; justify-content: center; padding: 0 5px;
+  border: 2px solid var(--bg-app);
+}
+.dock {
+  margin-top: auto; margin-bottom: 14px;
+  background: rgba(255,255,255,.35); backdrop-filter: blur(14px);
+  border-radius: 26px; padding: 12px; display: flex; justify-content: space-around;
+}
+.dock .icon-tile { box-shadow: none; }

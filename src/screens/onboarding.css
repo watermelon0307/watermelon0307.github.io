@@ -1,0 +1,51 @@
+.onboard {
+  display: flex; flex-direction: column; padding: 30px 26px 24px;
+  background: var(--phone-bg); color: #fff;
+}
+.ob-progress { display: flex; gap: 6px; margin-bottom: 26px; }
+.ob-progress span { flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,.35); }
+.ob-progress span.on { background: #fff; }
+
+.ob-section { flex: 1; }
+.ob-section h2 { font-size: 26px; margin-bottom: 6px; text-shadow: 0 1px 6px rgba(0,0,0,.2); }
+.ob-subtitle { opacity: .85; margin-bottom: 22px; font-size: 14px; }
+
+.ob-input {
+  width: 100%; padding: 14px 16px; border-radius: 14px; border: none;
+  font-size: 17px; background: rgba(255,255,255,.92); color: #222; outline: none;
+}
+.avatar-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.av { width: 48px; height: 48px; border-radius: 50%; background: rgba(255,255,255,.3); font-size: 24px; }
+.av.on { background: #fff; box-shadow: 0 0 0 3px rgba(255,255,255,.6); }
+
+.opt-col { display: flex; flex-direction: column; gap: 12px; }
+.opt {
+  padding: 16px; border-radius: 14px; background: rgba(255,255,255,.25);
+  color: #fff; font-size: 17px; font-weight: 600; text-align: left;
+}
+.opt.on { background: #fff; color: var(--accent); }
+
+.ob-label { display: block; margin: 6px 0 8px; font-weight: 600; }
+.ob-range { width: 100%; accent-color: #fff; }
+.chip-wrap { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.chip { padding: 10px 16px; border-radius: 20px; background: rgba(255,255,255,.25); color: #fff; font-weight: 600; }
+.chip.on { background: #fff; color: var(--accent); }
+
+.mbti-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.mb { padding: 12px 0; border-radius: 12px; background: rgba(255,255,255,.22); color: #fff; font-weight: 700; font-size: 13px; }
+.mb.on { background: #fff; color: var(--accent); }
+
+.preset-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+.preset {
+  display: flex; align-items: center; gap: 12px; padding: 12px;
+  border-radius: 16px; background: rgba(255,255,255,.22); text-align: left;
+}
+.preset.on { background: #fff; }
+.preset.on .preset-info b, .preset.on .preset-info small { color: #333; }
+.preset-av { font-size: 34px; width: 50px; text-align: center; }
+.preset-info { display: flex; flex-direction: column; color: #fff; }
+.preset-info b { font-size: 16px; }
+.preset-info small { font-size: 12px; opacity: .9; }
+
+.ob-foot { display: flex; align-items: center; gap: 12px; padding-top: 16px; }
+.ob-next { width: auto; padding: 12px 30px; }

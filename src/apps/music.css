@@ -1,0 +1,32 @@
+.mu-screen { background: linear-gradient(180deg, #2a1830, #120a1a); color: #fff; }
+.mu-bar { background: transparent; border: none; color: #fff; }
+.mu-bar .back { color: #fff; }
+.mu-video { width: 100%; aspect-ratio: 16/9; background: #000; }
+.mu-video iframe { width: 100%; height: 100%; }
+.mu-now { text-align: center; padding: 26px 20px; }
+.mu-disc {
+  width: 180px; height: 180px; border-radius: 50%; margin: 0 auto 18px;
+  background: radial-gradient(circle at 50% 50%, #444 0%, #111 70%); display: flex;
+  align-items: center; justify-content: center; font-size: 60px;
+  box-shadow: 0 0 0 10px rgba(255,255,255,.06), 0 10px 40px rgba(0,0,0,.5);
+}
+.mu-disc.spin { animation: spin 8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.mu-now h3 { font-size: 20px; margin-bottom: 4px; }
+.mu-now p { opacity: .7; margin-bottom: 18px; }
+.mu-bar-prog { height: 4px; background: rgba(255,255,255,.2); border-radius: 2px; overflow: hidden; margin-bottom: 18px; }
+.mu-bar-prog span { display: block; height: 100%; background: var(--accent); }
+.mu-controls { display: flex; justify-content: center; align-items: center; gap: 40px; font-size: 26px; }
+.mu-controls .play { font-size: 40px; }
+.mu-list { padding: 14px 18px 30px; }
+.mu-list-title { opacity: .6; font-size: 13px; margin-bottom: 8px; }
+.mu-item { display: flex; align-items: center; gap: 12px; padding: 12px 8px; border-radius: 12px; }
+.mu-item.on { background: rgba(255,255,255,.08); }
+.mu-ic { font-size: 26px; }
+.mu-meta { flex: 1; display: flex; flex-direction: column; }
+.mu-meta b { font-size: 15px; }
+.mu-meta small { opacity: .6; font-size: 12px; }
+.mu-del { opacity: .5; font-size: 16px; }
+.mu-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+.mu-tabs button { flex: 1; padding: 10px; border-radius: 10px; background: rgba(127,127,127,.15); color: var(--text-main); font-weight: 600; }
+.mu-tabs button.on { background: var(--accent); color: #fff; }

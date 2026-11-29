@@ -1,0 +1,28 @@
+.mo-screen { background: var(--bg-card); }
+.mo-bar-float {
+  position: absolute; top: 44px; left: 0; right: 0; z-index: 20;
+  background: transparent; border: none; color: #fff;
+}
+.mo-bar-float .back { color: #fff; }
+.mo-bar-float .actions button { color: #fff; font-size: 18px; }
+.mo-cover {
+  height: 240px; background: var(--phone-bg); position: relative;
+  display: flex; align-items: flex-end; justify-content: flex-end; padding: 16px;
+}
+.mo-cover-name { color: #fff; font-size: 18px; font-weight: 700; text-shadow: 0 1px 6px rgba(0,0,0,.4); display: flex; align-items: center; gap: 8px; }
+.mo-list { padding: 0 0 20px; }
+.mo-item { display: flex; gap: 10px; padding: 16px; border-bottom: 1px solid var(--line); }
+.mo-av { width: 42px; height: 42px; border-radius: 8px; background: var(--bg-app); display: flex; align-items: center; justify-content: center; font-size: 24px; flex: 0 0 42px; }
+.mo-body { flex: 1; }
+.mo-name { color: var(--accent); font-size: 15px; }
+.mo-text { margin: 4px 0 8px; font-size: 15px; line-height: 1.5; }
+.mo-img { max-width: 100%; border-radius: 8px; margin-bottom: 8px; }
+.mo-foot { display: flex; justify-content: space-between; align-items: center; color: var(--text-sub); font-size: 12px; }
+.mo-ops { display: flex; gap: 16px; }
+.mo-likes { margin-top: 8px; background: var(--bg-app); border-radius: 8px; padding: 6px 10px; font-size: 13px; color: var(--accent); }
+.mo-comments { margin-top: 6px; background: var(--bg-app); border-radius: 8px; padding: 6px 10px; font-size: 14px; }
+.mo-comments b { color: var(--accent); }
+.mo-comment-box { display: flex; gap: 8px; margin-top: 8px; }
+.mo-comment-box input { flex: 1; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; outline: none; background: var(--bg-app); color: var(--text-main); }
+.mo-comment-box button { color: var(--accent); font-weight: 600; }
+.mo-compose { width: 100%; min-height: 100px; border: none; outline: none; resize: none; font-size: 16px; background: rgba(127,127,127,.1); border-radius: 10px; padding: 12px; margin-bottom: 16px; color: var(--text-main); }
