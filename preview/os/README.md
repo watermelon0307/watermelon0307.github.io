@@ -77,6 +77,11 @@
   以及第一個畫面畫好時呼叫 `WarmthOS.screenReady`；它自己有上方列，所以 `WOS.hasBack()` 回 true、外殼不補返回鍵，用左緣滑動或 Home 條離開。
   舊的入境登記（`Arrival.dc.html`，會建立 2049 的市民資料）留在標題畫面下方的「2049 入境登記（舊版）」。
 
+- 扭蛋機（`Gashapon.html`，使用者提供的 Random Gashapon）：主畫面小組件「扭蛋機」有兩種大小。大的直接嵌入扭蛋機的小卡模式
+  （`Gashapon.html?embed=home#widget`），可以在主畫面上轉；右上角「放大」用 `WOS.go` 從小組件放大成完整版。小的是輕量卡片，
+  讀扭蛋機自己的 IndexedDB（`warmth-gashapon` → `prefs` → `daily`，資料庫不存在時不會建立），還沒打開的扭蛋不會先顯示數字。
+  主畫面被別的 App 蓋住時，嵌入的扭蛋機設 `__gachaPause` 停止 3D；完整版離開時寫 `warmth.gacha.sync`，回到主畫面時小組件重新載入。
+
 其他畫面目前照設計稿的原型邏輯運作（資料存在 `localStorage` 的 `warmth.*`），之後逐頁接上 App 的資料。
 
 ## 改畫面

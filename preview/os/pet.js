@@ -365,7 +365,7 @@
     const b = bounds(s), cand = [];
     for (let x = b[0]; x <= b[1]; x += 36) for (let y = b[2]; y <= b[3]; y += 44) cand.push([x, y, Math.hypot(x - s.cx, y - s.by)]);
     cand.sort((a, c) => a[2] - c[2]);
-    for (let i = 0; i < Math.min(cand.length, 60); i++) {
+    for (let i = 0; i < Math.min(cand.length, 160); i++) {
       const [x, y] = cand[i];
       if (crowded(s, x, y) || blocked(s, x, y)) continue;
       if (reduced()) { s.cx = x; s.by = y; place(s); savePos(s); return true; }
