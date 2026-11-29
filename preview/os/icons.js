@@ -61,7 +61,8 @@
     { id: 'stitch', n: '布面刺繡', g: '插畫圖層', desc: '布紋底、虛線縫邊、緞面繡線' },
     { id: 'crayon', n: '蠟筆手繪', g: '插畫圖層', desc: '粗糙筆觸、手繪抖動、紙紋' },
     { id: 'jirai', n: '黑粉地雷', g: '插畫圖層', desc: '黑絲絨、粉蕾絲、蝴蝶結與十字' },
-    { id: 'pixel', n: '像素', g: '像素藝術', desc: '線稿重新點陣化、描黑邊' }
+    { id: 'pixel', n: '像素', g: '像素藝術', desc: '線稿重新點陣化、描黑邊' },
+    { id: 'dream', n: '開場主題', g: '開場主題', desc: '跟著開場動畫的主題：深藍夢境、蒸汽夢境、冬日奇蹟之樹、巧克力情書、薔薇夜宴的玻璃底座與細線圖示' }
   ];
   var SHAPES = [
     { id: 'squircle', n: '圓角方' }, { id: 'circle', n: '圓形' }, { id: 'square', n: '方形' }, { id: 'drop', n: '水滴' },
@@ -179,9 +180,42 @@
   var COMMON_DEFS = '<radialGradient id="pearlG" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#F3ECF4"/><stop offset="1" stop-color="#C9BFD6"/></radialGradient>' +
     '<linearGradient id="goldG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF0B3"/><stop offset=".5" stop-color="#E8B94B"/><stop offset="1" stop-color="#B07A22"/></linearGradient>';
 
+  // ---------- 開場主題（和開場動畫同一套配色；主題存在 warmth.intro.settings，自動＝依節日） ----------
+  var DREAM_PAL = {
+    abyss: { silver: '214,230,250', sapphire: '40,121,223', azdeep: '8,27,82', abyss: '4,9,26', crystal: '240,246,255', azglow: '198,229,255', night: '1,2,8', azure: '115,184,255' },
+    vapor: { silver: '243,226,240', sapphire: '196,128,190', azdeep: '66,44,100', abyss: '32,22,49', crystal: '255,244,250', azglow: '249,222,235', night: '24,14,38', azure: '240,184,218' },
+    christmas: { silver: '241,234,222', sapphire: '168,138,82', azdeep: '64,52,34', abyss: '14,23,20', crystal: '252,248,240', azglow: '245,232,205', night: '5,7,11', azure: '214,190,140' },
+    valentine: { silver: '246,237,224', sapphire: '128,43,64', azdeep: '98,40,56', abyss: '36,19,16', crystal: '255,250,244', azglow: '246,232,226', night: '18,9,8', azure: '233,200,197' },
+    gothic: { silver: '231,223,218', sapphire: '128,28,53', azdeep: '72,16,31', abyss: '16,7,12', crystal: '246,240,236', azglow: '231,223,218', night: '6,4,7', azure: '180,76,99' }
+  };
+  function dreamTheme() {
+    var th = 'abyss';
+    try { th = (JSON.parse(localStorage.getItem('warmth.intro.settings') || '{}') || {}).theme || 'abyss'; } catch (e) { th = 'abyss'; }
+    if (th === 'auto') { var d = new Date(), m = d.getMonth() + 1, t = d.getDate(); th = (m === 11 && t >= 25) || m === 12 || (m === 1 && t <= 6) ? 'christmas' : m === 2 && t <= 15 ? 'valentine' : m === 10 && t >= 18 ? 'gothic' : 'vapor'; }
+    return DREAM_PAL[th] ? th : 'abyss';
+  }
+  var rgba = function (c, a) { return 'rgba(' + c + ',' + a + ')'; };
+
   // ---------- 各風格的繪製 ----------
   /** 每個函式回傳 { defs, body }；P = 參數；H = [色相, 飽和, 亮度] */
   var DRAW = {
+    // 開場主題：和開場動畫桌面上的圖示同一個做法——深色玻璃底座、左上角的柔光、內側亮邊、外圈微光，主體是細線
+    dream: function (app, P, H, shape) {
+      var C = DREAM_PAL[dreamTheme()], sd = shape || shapeD('squircle', 12);
+      var defs = '<linearGradient id="b" x1=".3" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="' + rgba(C.sapphire, 0.5) + '"/><stop offset=".55" stop-color="' + rgba(C.azdeep, 0.8) + '"/><stop offset="1" stop-color="' + rgba(C.abyss, 0.92) + '"/></linearGradient>' +
+        '<radialGradient id="hl" cx=".3" cy="0" r=".9"><stop offset="0" stop-color="' + rgba(C.silver, 0.24) + '"/><stop offset=".55" stop-color="' + rgba(C.silver, 0) + '"/></radialGradient>' +
+        '<filter id="gw" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7"/></filter>' +
+        '<filter id="ds" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="' + rgba(C.night, 1) + '" flood-opacity="' + (0.45 + 0.4 * P.shadow) + '"/></filter>' +
+        '<filter id="lg" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6"/></filter>' +
+        '<clipPath id="tp"><rect x="0" y="0" width="128" height="40"/></clipPath>';
+      var body = '<path d="' + sd + '" fill="' + rgba(C.azure, 0.5) + '" filter="url(#gw)" opacity="' + (0.35 + 0.35 * P.gloss) + '"/>' +
+        '<path d="' + sd + '" fill="url(#b)" filter="url(#ds)"/><path d="' + sd + '" fill="url(#hl)"/>' +
+        '<path d="' + sd + '" fill="none" stroke="' + rgba(C.azglow, 0.24) + '" stroke-width="1.6"/>' +
+        '<path d="' + sd + '" fill="none" stroke="' + rgba(C.crystal, 0.42) + '" stroke-width="1.6" clip-path="url(#tp)" transform="translate(0 1.2)"/>' +
+        glyph(app, P.scale * 0.9, 'fill="none" stroke="' + rgba(C.azure, 0.7) + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" filter="url(#lg)" opacity=".55"') +
+        glyph(app, P.scale * 0.9, 'fill="none" stroke="' + rgba(C.crystal, 1) + '" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round"');
+      return { defs: defs, body: body };
+    },
     clay: function (app, P, H, shape) {
       var h = H[0], base = hsl(h, 62, 80), dark = hsl(h, 45, 58), light = hsl(h, 80, 93), ink = hsl(h, 50, 98);
       var dp = P.depth;
@@ -646,7 +680,7 @@
   function onChange(fn) { listeners.push(fn); }
   function emit() { listeners.forEach(function (fn) { try { fn(); } catch (e) { console.warn(e); } }); }
   if (bc) bc.onmessage = function (ev) { if (ev.data && ev.data.t === 'img') images.reset(); emit(); };
-  window.addEventListener('storage', function (e) { if (e.key === 'warmth.icons') emit(); });
+  window.addEventListener('storage', function (e) { if (e.key === 'warmth.icons' || (e.key === 'warmth.intro.settings' && readCfg().style === 'dream')) emit(); });
 
   window.WarmthIcons = {
     APPS: APPS, NAME2ID: NAME2ID, STYLES: STYLES, SHAPES: SHAPES, DECOS: DECOS, FRAMES: FRAMES, BORDERS: BORDERS, DEFAULTS: DEF,

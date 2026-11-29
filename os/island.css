@@ -184,3 +184,25 @@
 .fxp-radio::after { top: 5px; left: 5px; width: 16px; height: 16px; transform: scale(0); background: #fff; }
 .fxp-radio:checked { background: #34C759; }
 .fxp-radio:checked::after { transform: scale(1); }
+
+/* ---------- 開場主題風格（html.wos-dskin；--d-* 是這個主題的 r,g,b，由 warmth-os.js 寫入）----------
+   靈動島和通知從純黑換成開場的深色玻璃：主題的深海色、亮邊與一圈微光，字換成開場的 Jost（WarmthSans，SIL OFL 1.1） */
+@font-face { font-family: 'WarmthSans'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/jost-400.woff2) format('woff2'); }
+@font-face { font-family: 'WarmthSans'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/jost-500.woff2) format('woff2'); }
+html.wos-dskin #wos-island {
+  --isl-dim: rgba(var(--d-silver), .66); --isl-pink: rgb(var(--d-azure));
+  font-family: 'WarmthSans', -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; letter-spacing: .02em; color: rgb(var(--d-crystal));
+}
+html.wos-dskin .isl {
+  background: radial-gradient(120% 90% at 30% 0%, rgba(var(--d-silver), .12), transparent 55%), linear-gradient(160deg, rgb(var(--d-sea)), rgb(var(--d-abyss)) 60%, rgb(var(--d-night)));
+  box-shadow: inset 0 1px 0 rgba(var(--d-crystal), .16), inset 0 0 0 1px rgba(var(--d-azglow), .16), 0 0 22px -8px rgba(var(--d-azure), .55), 0 12px 32px -14px rgba(var(--d-night), .8);
+}
+html.wos-dskin .isl.big {
+  box-shadow: inset 0 1px 0 rgba(var(--d-crystal), .2), inset 0 0 0 1px rgba(var(--d-azglow), .18), 0 0 36px -10px rgba(var(--d-azure), .55), 0 22px 48px -18px rgba(var(--d-night), .9);
+}
+html.wos-dskin .isl-c .isl-mid { color: rgba(var(--d-crystal), .92); font-weight: 500; }
+html.wos-dskin .isl-txt b { color: rgb(var(--d-crystal)); font-weight: 500; letter-spacing: .04em; }
+html.wos-dskin .isl-txt p { color: rgba(var(--d-silver), .86); }
+html.wos-dskin .isl-txt small { color: rgba(var(--d-glow), .85); letter-spacing: .1em; }
+html.wos-dskin .isl-pill, html.wos-dskin .isl-btn.gray { background: rgba(var(--d-azglow), .14); color: rgb(var(--d-crystal)); }
+html.wos-dskin .isl-av { background: linear-gradient(135deg, rgb(var(--d-sapphire)), rgb(var(--d-azdeep))); }

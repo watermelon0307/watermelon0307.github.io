@@ -1,13 +1,12 @@
-/* 夢境桌面 × WARMTH OS
-   Abyss.html 是使用者提供的 WARMTH 開場與動態桌面（three.js），和登入頁（/intro/）是同一套：
+/* 開場層 × WARMTH OS
+   Abyss.html 是使用者提供的 WARMTH 開場（three.js），和登入頁（/intro/）是同一套：
    深藍夢境、蒸汽夢境、冬日奇蹟之樹、巧克力情書、薔薇夜宴五個主題，設定存在 warmth.intro.settings（兩邊共用）。
+   在 WARMTH OS 裡它是手機主畫面上面的一層：播開場 → 歡迎卡 →「進入餘溫」→ 穿越，穿越結束告訴外殼（arrive），
+   外殼把手機主畫面浮上來；它自己的桌面不顯示。平板上它留在手機後面當背景。
    這支在它的程式之前載入，把它接到真的 WARMTH：
    - 已經用 WARMTH 帳號登入：跳過它的登入與「連結 AI」步驟，名字沿用開場填的名字或 WARMTH 的暱稱
-   - 同一個分頁第一次打開：播開場（第一次完整版、之後短版）→ 歡迎卡 →「進入餘溫」→ 穿越 → 桌面；
-     剛從登入頁銜接過來：直接接歡迎卡；之後重新整理：直接到桌面
-   - 開場播放時告訴外殼先藏起靈動島、桌寵等浮層，桌面組好才出現
-   - 桌面的圖示與 Dock 打開真的 WARMTH OS 畫面；「手機」打開 WARMTH 的手機主畫面（全部 App）
-   - 被其他畫面蓋住時暫停繪製與聲音，回來再繼續（省電） */
+   - 同一個分頁第一次打開：播開場（第一次完整版、之後短版）；剛從登入頁銜接過來：直接接歡迎卡；之後重新整理：只留場景
+   - 被蓋住時暫停繪製與聲音，回來再繼續（省電） */
 (function () {
   'use strict';
   var host = null;
@@ -49,7 +48,7 @@
   var handoff = SS && SS.getItem('warmth.intro.handoff');
   if (handoff) { try { SS.removeItem('warmth.intro.handoff'); } catch (e) {} view = handoff === 'welcome' ? 'welcome' : 'desktop'; }
   else if (!SS || SS.getItem('warmth.intro.session') || settings.intro === 'off') view = 'desktop';
-  else { try { SS.setItem('warmth.intro.session', '1'); } catch (e) {} }
+  // 要播開場：播完（穿越結束）才記下「這個分頁播過了」；播到一半換主題重新載入時會用新主題重播
   window.__osView = view;
 
   // 主題音樂（它原本用 fetch 讀同資料夾的 music.mp3 等）
@@ -61,8 +60,13 @@
   window.__WARMTH_MUSIC_GOTHIC__ = mus('abyss-gothic.mp3');
 
   // ---------- 4. 被蓋住時暫停（繪製、音樂、音效） ----------
-  var raf = window.requestAnimationFrame.bind(window), parked = [], covered = false;
-  window.requestAnimationFrame = function (cb) { if (covered) { parked.push(cb); return 0; } return raf(cb); };
+  // 開場播完、退到手機後面當背景時（平板）每秒畫 30 格就好，省電；被 App 蓋住時整個停下來
+  var raf = window.requestAnimationFrame.bind(window), parked = [], covered = false, slow = false, lastT = 0;
+  window.requestAnimationFrame = function (cb) {
+    if (covered) { parked.push(cb); return 0; }
+    if (!slow) return raf(cb);
+    return raf(function step(t) { if (t - lastT < 31) { raf(step); return; } lastT = t; cb(t); });
+  };
   var medias = new Set(), ctxs = new Set(), resumeMedia = [];
   var origPlay = HTMLMediaElement.prototype.play;
   HTMLMediaElement.prototype.play = function () { medias.add(this); if (covered) return Promise.resolve(); return origPlay.apply(this, arguments); };
@@ -94,7 +98,7 @@
     var win = fe && fe.parentElement;
     if (!win) return;
     // 手機上被蓋住的主畫面會藏起來（hid）；平板上夢境桌面留在 App 視窗後面當背景（covered），一樣停止繪製
-    var check = function () { setCovered(win.classList.contains('hid') || win.classList.contains('covered')); };
+    var check = function () { slow = !!host && !win.classList.contains('front'); setCovered(win.classList.contains('hid') || win.classList.contains('covered')); };
     new MutationObserver(check).observe(win, { attributes: true, attributeFilter: ['class'] });
     check();
   }
@@ -176,6 +180,15 @@
     new MutationObserver(apply).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['src', 'hidden'] });
     var app = document.getElementById('app');
     if (app) new MutationObserver(report).observe(app, { attributes: true, attributeFilter: ['data-state'] });
+    // 穿越動畫到了原本要組出桌面的那一刻（桌面加上 .on）：告訴外殼露出手機主畫面
+    var desk = document.getElementById('desktop'), arrived = false;
+    if (desk) new MutationObserver(function () {
+      if (arrived || !desk.classList.contains('on') || !host || !host.dream) return;
+      arrived = true;
+      try { SS && SS.setItem('warmth.intro.session', '1'); } catch (e) {}
+      var th = document.documentElement.dataset.theme || 'abyss';
+      try { host.dream('arrive', NIGHT[th] || NIGHT.abyss); } catch (e) {}
+    }).observe(desk, { attributes: true, attributeFilter: ['class'] });
     report();
     setTimeout(ready, 60);
   });

@@ -4,10 +4,9 @@
     <meta charset="UTF-8" />
     <script>
       // 餘溫的登入與開場（/intro/）：沒登入時，開場畫面就是登入頁（取代舊的 YOWEN ID 登入卡）。
-      // 主畫面是夢境桌面（預設）時，已登入就直接進 WARMTH OS：開場由夢境桌面自己播（同一個分頁第一次打開才播），播完接歡迎卡、穿越、桌面，不用換頁。
-      // 主畫面是餘溫原色時：同一個分頁第一次打開先到 /intro/ 播開場，按「進入餘溫」再銜接 WARMTH OS。
+      // 已登入就直接進 WARMTH OS：開場在手機主畫面上面一層播（同一個分頁第一次打開才播），穿越結束手機主畫面浮上來，不用換頁。
       // 開機遮罩的顏色＝開場主題的夜色（--wos-boot-bg），和開場頁最後淡到的顏色一樣，中間不會閃別的畫面。
-      // 網址帶參數（登入回呼、分享）或 hash 路由時不轉；開場設定選「關閉」或裝置減少動態效果時，已登入就直接進 OS。
+      // 網址帶參數（登入回呼、分享）或 hash 路由時不轉。
       (function () {
         try {
           if (window.top !== window) return;
@@ -18,7 +17,7 @@
           if (!ls.getItem("warmth.intro.v2")) { ls.removeItem("warmth.intro.seen"); ls.setItem("warmth.intro.v2", "1"); }
           var st = null; try { st = JSON.parse(ls.getItem("warmth.intro.settings") || "null"); } catch (e) {}
           if (st && !st.v) { if (st.theme === "auto") st.theme = "abyss"; st.v = 2; try { ls.setItem("warmth.intro.settings", JSON.stringify(st)); } catch (e) {} }
-          var dream = ls.getItem("warmth.os.home") !== "home";
+          var dream = true;
           if (dream) {
             var th = (st && st.theme) || "abyss", now = new Date(), m = now.getMonth() + 1, dd = now.getDate();
             if (th === "auto") th = (m === 11 && dd >= 25) || m === 12 || (m === 1 && dd <= 6) ? "christmas" : m === 2 && dd <= 15 ? "valentine" : m === 10 && dd >= 18 ? "gothic" : "vapor";
@@ -31,13 +30,7 @@
           var signedIn = false;
           try { var v = JSON.parse(ls.getItem("yowen_supabase_auth_v1") || "null"); signedIn = !!(v && (v.refresh_token || (v.currentSession && v.currentSession.refresh_token))); } catch (e) {}
           if (!signedIn) { location.replace(window.YOWEN_GATE_URL); return; }
-          if (dream) { ss.setItem("yw_boot", "1"); return; }
-          if (ss.getItem("warmth.intro.session")) return;
-          if (st && st.intro === "off") return;
-          var calm = st && st.reduce != null ? st.reduce === true : !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
-          if (calm) return;
-          ss.setItem("warmth.intro.session", "1");
-          location.replace(window.YOWEN_GATE_URL);
+          ss.setItem("yw_boot", "1");
         } catch (e) {}
       })();
     </script>

@@ -57,10 +57,15 @@ SOFTWARE.
 - 授權：MIT，Copyright © 2010-2026 three.js authors。授權全文與著作權聲明放在 `vendor/three/LICENSE`，隨檔案一起散佈。
 - 料理模型、貼圖、包裝圖案、餐廳標誌都是 WARMTH 自己用程式生成的原創內容，沒有使用 three.js 範例素材。
 
-## 開場動畫 intro/index.html 與夢境桌面 os/Abyss.html
+## 開場動畫 intro/index.html 與 os/Abyss.html
 
-兩個檔案都是網站擁有者提供的同一個開場程式（五個主題與各自的音樂），`os/Abyss.html` 是它當 WARMTH OS 主畫面的版本。
+兩個檔案都是網站擁有者提供的同一個開場程式（五個主題與各自的音樂），`os/Abyss.html` 是它在 WARMTH OS 裡當開場層的版本。
 這個單檔程式內含 three.js 的程式碼（MIT License，Copyright © 2010–2025 three.js authors），授權條款同上方 three.js 一節。
+
+- `os/dream-wall/*.webp`：用這個開場程式畫出來的五張手機桌布（各主題的場景截圖），是網站擁有者自己的內容。
+- `os/fonts/`：從開場程式內嵌的字體取出的子集，給手機主畫面、靈動島與提示訊息用：
+  - Jost（`jost-*.woff2`）：Copyright 2020 The Jost Project Authors，SIL Open Font License 1.1，全文在 `os/fonts/OFL-Jost.txt`。
+  - Cormorant Garamond（`cormorant-garamond-*.woff2`）：Copyright 2015 The Cormorant Project Authors，SIL Open Font License 1.1，全文在 `os/fonts/OFL-CormorantGaramond.txt`。
 
 ## 頭像框素材包（`os/frame-pack/`）
 

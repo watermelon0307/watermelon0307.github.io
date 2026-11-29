@@ -24,9 +24,10 @@
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
   const PLAIN = new Set(["IconStudio", "Anima", "AI", "Abyss", "Frames", "Pet", "NeonEntry", "Gashapon", "Eats"]);   // 不是 .dc.html 的畫面
-  // 主畫面：夢境桌面（Abyss，預設；和開場同一套，五個主題，設定存在 warmth.intro.settings）或餘溫原色（Home）；在 設定 → 動效與靈動島 切換
-  const HOME_KEY = "warmth.os.home", INTRO_KEY = "warmth.intro.settings";
-  const homeName = () => { try { return localStorage.getItem(HOME_KEY) === "home" ? "Home" : "Abyss"; } catch { return "Abyss"; } };
+  // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html，五個主題，設定存在 warmth.intro.settings）在主畫面上面一層播，
+  // 播完淡出、露出手機；平板上它留在手機後面當背景。手機的桌布與圖示跟著開場主題（在桌布或 Icon 工坊另外選了就以使用者的為準）
+  const INTRO_KEY = "warmth.intro.settings";
+  const homeName = () => "Home";
   const DREAMS = { abyss: "深藍夢境", vapor: "蒸汽夢境", christmas: "冬日奇蹟之樹", valentine: "巧克力情書", gothic: "薔薇夜宴" };
   const seasonal = (d = new Date()) => { const m = d.getMonth() + 1, t = d.getDate(); return (m === 11 && t >= 25) || m === 12 || (m === 1 && t <= 6) ? "christmas" : m === 2 && t <= 15 ? "valentine" : m === 10 && t >= 18 ? "gothic" : "vapor"; };
   const introSettings = () => { try { return JSON.parse(localStorage.getItem(INTRO_KEY) || "{}") || {}; } catch { return {}; } };
@@ -36,7 +37,7 @@
     Me: "我的", Photos: "相簿", Music: "音樂", Cycle: "月汐", NeonCity: "新霓市", Notes: "備忘錄", Wallet: "虹幣錢包",
     Clock: "時鐘", Settings: "設定", Diary: "手帳", Keyboard: "鍵盤", Components: "組件", Studio: "介面工作室",
     StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 與語音", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市入境", Gashapon: "扭蛋機", Eats: "外賣",
-    Abyss: "夢境桌面",
+    Abyss: "開場",
   };
   const IOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>';
@@ -44,7 +45,7 @@
   const html = document.documentElement;
 
   let layer = null, splash = null, pill = null;
-  let visible = false, booted = false, busy = 0, ignorePop = 0, queued = null, layerTok = 0, backHash = null, dreamT = 0;
+  let visible = false, booted = false, busy = 0, ignorePop = 0, queued = null, layerTok = 0, backHash = null;
   const wins = [];                      // 視窗堆疊：wins[0] 永遠是主畫面
   const subs = new Set();
   let es = null, esTimer = 0, esRetry = 0;
@@ -98,6 +99,7 @@
     st.setProperty("--ww", g.w + "px"); st.setProperty("--wh", g.h + "px");
     st.setProperty("--wr", g.r + "px"); st.setProperty("--ds", String(g.s));
     layer.classList.toggle("wos-tab", g.tablet);
+    if (booted) syncDream();
     const hs = html.style;
     hs.setProperty("--wos-x", g.x + "px"); hs.setProperty("--wos-y", g.y + "px");
     hs.setProperty("--wos-w", g.w + "px"); hs.setProperty("--wos-s", String(g.s));
@@ -123,6 +125,96 @@
     // iPad 上兩指縮放會把整個桌面縮掉；桌面開著時擋掉
     for (const t of ["gesturestart", "gesturechange"]) document.addEventListener(t, (e) => { if (visible) e.preventDefault(); }, { passive: false });
   }
+
+  // ---------- 開場層：開場動畫在手機主畫面上面播，播完淡出、手機浮上來；平板上留在手機後面當背景 ----------
+  let dream = null, dreamFrame = null, dreamFront = false;
+  const DREAM_NIGHT = { abyss: "#010208", vapor: "#180E26", christmas: "#05070B", valentine: "#120908", gothic: "#060407" };
+  function introDue() {   // 這個分頁還沒播過開場（或剛從登入頁銜接過來）
+    try {
+      const ss = sessionStorage;
+      if (ss.getItem("warmth.intro.handoff")) return true;
+      if (ss.getItem("warmth.intro.session")) return false;
+      return introSettings().intro !== "off";
+    } catch { return false; }
+  }
+  function makeDream(front) {
+    if (dream || !layer) return;
+    dream = document.createElement("div");
+    dream.className = "wos-opening" + (front ? " front" : "");
+    dream.setAttribute("aria-label", "開場");
+    const fr = document.createElement("iframe");
+    fr.className = "wos-opening-frame";
+    fr.title = "開場";
+    fr.allow = "autoplay; fullscreen";
+    fr.src = urlOf("Abyss");
+    dream.appendChild(fr);
+    layer.insertBefore(dream, layer.firstChild);
+    dreamFrame = fr;
+    dreamFront = !!front;
+    if (front) html.classList.add("wos-dreaming");
+  }
+  function dropDream() {
+    if (!dream) return;
+    try { dreamFrame.src = "about:blank"; } catch { /* 略過 */ }
+    dream.remove();
+    dream = null; dreamFrame = null; dreamFront = false;
+  }
+  // 平板：手機上面開著 App 時背景暫停繪製；手機：主畫面蓋滿整個螢幕，開場層收掉省電
+  function syncDream() {
+    if (!layer || dreamFront) return;
+    const tab = geom().tablet;
+    if (dream && !tab) { dropDream(); return; }
+    if (!dream && tab && booted && wins.length) makeDream(false);
+    if (dream) dream.classList.toggle("covered", wins.length > 1);
+  }
+  // 開場播到穿越結束：開場層退到後面，手機主畫面從下方浮上來
+  function reveal() {
+    if (!dream || !dreamFront) return;
+    dreamFront = false;
+    dream.classList.remove("front");
+    const h = wins[0];
+    uncover();
+    if (h) {
+      h.el.classList.remove("wos-held");
+      if (!reduced()) frames(h.el, [{ opacity: 0, transform: "translate3d(0,26px,0) scale(.93)", filter: "blur(6px)" }, { opacity: 1, transform: "none", filter: "none" }], 950, "cubic-bezier(.2,.8,.2,1)", {});
+    }
+    setTimeout(() => { html.classList.remove("wos-dreaming"); syncDream(); }, reduced() ? 0 : 1000);
+  }
+  // 手機的桌布和圖示換成開場主題：第一次一定換；之後桌布還是開場主題的才跟著換（自己另外選的不動）
+  function applySkin() {
+    if (!dreamOn()) return;
+    try {
+      const th = dreamTheme(), first = !localStorage.getItem("warmth.dream.skin");
+      let w = null; try { w = JSON.parse(localStorage.getItem("warmth.wallpaper") || "null"); } catch { w = null; }
+      const mine = w && typeof w.id === "string" && w.id.indexOf("dream:") === 0;
+      if ((first || mine) && !(w && w.id === "dream:" + th)) {
+        localStorage.setItem("warmth.wallpaper", JSON.stringify({ v: 2, id: "dream:" + th, bg: 'url("dream-wall/' + th + '.webp") center / cover no-repeat', blur: mine ? +w.blur || 0 : 0, dim: mine ? +w.dim || 0 : 8, orb: false }));
+      }
+      if (first) {
+        let ic = null; try { ic = JSON.parse(localStorage.getItem("warmth.icons") || "null"); } catch { ic = null; }
+        localStorage.setItem("warmth.icons", JSON.stringify(Object.assign({ v: 1, shape: "squircle", color: "", scale: 1, gloss: 0.65, depth: 0.55, shadow: 0.5, deco: "none", label: true, apps: {} }, ic || {}, { style: "dream" })));
+        localStorage.setItem("warmth.dream.skin", "1");
+      }
+    } catch { /* 略過 */ }
+  }
+  // 手機跟著開場主題（warmth.dream.ui 不是 off）：靈動島與通知也換成這個主題的玻璃、字體與顏色（island.css 用 --d-* 變數）
+  const DREAM_PAL = {'abyss':{'silver':'214,230,250','sapphire':'40,121,223','azdeep':'8,27,82','abyss':'4,9,26','crystal':'240,246,255','azglow':'198,229,255','night':'1,2,8','azure':'115,184,255','glow':'142,175,229','silk':'66,92,150','sea':'11,23,56'},'vapor':{'silver':'243,226,240','sapphire':'196,128,190','azdeep':'66,44,100','abyss':'32,22,49','crystal':'255,244,250','azglow':'249,222,235','night':'24,14,38','azure':'240,184,218','glow':'183,162,225','silk':'137,114,181','sea':'48,33,74'},'christmas':{'silver':'241,234,222','sapphire':'168,138,82','azdeep':'64,52,34','abyss':'14,23,20','crystal':'252,248,240','azglow':'245,232,205','night':'5,7,11','azure':'214,190,140','glow':'196,178,136','silk':'114,44,61','sea':'19,36,30'},'valentine':{'silver':'246,237,224','sapphire':'128,43,64','azdeep':'98,40,56','abyss':'36,19,16','crystal':'255,250,244','azglow':'246,232,226','night':'18,9,8','azure':'233,200,197','glow':'197,139,152','silk':'150,96,92','sea':'46,26,22'},'gothic':{'silver':'231,223,218','sapphire':'128,28,53','azdeep':'72,16,31','abyss':'16,7,12','crystal':'246,240,236','azglow':'231,223,218','night':'6,4,7','azure':'180,76,99','glow':'185,179,186','silk':'128,28,53','sea':'26,10,18'}};
+  const dreamOn = () => { try { return localStorage.getItem("warmth.dream.ui") !== "off"; } catch { return true; } };
+  function rootSkin() {
+    const on = dreamOn();
+    html.classList.toggle("wos-dskin", on);
+    if (!on) return;
+    const C = DREAM_PAL[dreamTheme()];
+    Object.keys(C).forEach((k) => html.style.setProperty("--d-" + k, C[k]));
+  }
+  rootSkin();
+  window.addEventListener("storage", (e) => {
+    if (e.key === "warmth.dream.ui") { rootSkin(); if (dreamOn()) applySkin(); return; }
+    if (e.key !== INTRO_KEY) return;
+    applySkin();
+    rootSkin();
+    html.style.setProperty("--wos-boot-bg", DREAM_NIGHT[dreamTheme()]);
+  });
 
   // ---------- 動畫小工具：先寫好最終樣式，再用 Web Animations 從起點補過去 ----------
   function frames(el, kf, dur, easing, final) {
@@ -204,7 +296,7 @@
     w.el.classList.add("ready");
     w.waiters.splice(0).forEach((f) => f());
     checkCrumb(w);
-    if (w === wins[0]) uncover();   // 主畫面好了才拿掉開機遮罩
+    if (w === wins[0] && !dreamFront) uncover();   // 主畫面好了才拿掉開機遮罩（開場在前面時等開場）
   }
   function waitReady(w, ms) {
     return new Promise((res) => {
@@ -213,16 +305,13 @@
       w.waiters.push(() => { clearTimeout(t); res(true); });
     });
   }
-  function showWin(w) { w.el.classList.remove("hid", "pre", "covered"); }
-  // 平板：滿版的夢境桌面留在 App 視窗後面當背景（暗一點、停止繪製），不整片消失
-  const keepBehind = (w) => w === wins[0] && w.el.classList.contains("wos-full") && !!layer && layer.classList.contains("wos-tab");
-  function hideWin(w) {
-    if (keepBehind(w)) { w.el.classList.add("covered"); w.el.style.transform = "scale(1.07)"; w.shade.style.opacity = "0.5"; return; }
-    w.el.classList.add("hid"); w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.shade.style.opacity = ""; }
+  function showWin(w) { w.el.classList.remove("hid", "pre"); }
+  function hideWin(w) { w.el.classList.add("hid"); w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.shade.style.opacity = ""; }
   function resetWin(w) { stopAnims(w.el); stopAnims(w.shade); w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.el.style.borderRadius = ""; w.shade.style.opacity = ""; }
   function removeWin(w) { clearTimeout(w.loadT); w.unloaded = true; try { w.frame.src = "about:blank"; } catch { /* 略過 */ } w.el.remove(); }
   function markTop() {
     wins.forEach((w, i) => w.el.classList.toggle("top", i === wins.length - 1));
+    syncDream();
     try { window.WarmthIsland && window.WarmthIsland.refresh(); } catch { /* 略過 */ }   // 換畫面：靈動島重新判斷要不要顯示（例如回到時鐘時藏起計時器）
   }
   function wake(w) {   // 被卸載的中間視窗要露出來前重新載入
@@ -557,10 +646,13 @@
     writeMode("os");
     if (!wins.length) {
       const hp = homeName(), h = makeWin(hp, urlOf(hp), true);
-      // 夢境桌面滿版（平板也是）；開場播完、桌面組好之前先藏起靈動島、桌寵等浮層
-      if (hp === "Abyss") { h.el.classList.add("wos-full"); html.classList.add("wos-dreaming"); }
+      applySkin();
+      // 這個分頁第一次打開：開場在最上面播（手機主畫面先藏著），平板之後留著當背景
+      const due = introDue();
+      if (due) h.el.classList.add("wos-held");
       wins.push(h);
       layer.appendChild(h.el);
+      if (due) makeDream(true); else if (geom().tablet) makeDream(false);
       markTop();
     }
     const was = visible;
@@ -985,36 +1077,50 @@
     get visible() { return visible; },
     get current() { return topW()?.page || homeName(); },
     get homePage() { return homeName(); },
-    get homeStyle() { return homeName() === "Abyss" ? "Dream" : "Home"; },
-    /** 夢境桌面現在的主題（abyss｜vapor｜christmas｜valentine｜gothic）與名字 */
+    /** 開場主題：abyss｜vapor｜christmas｜valentine｜gothic（auto＝依節日，這裡回傳實際套用的）與名字；設定值另見 themeSetting */
     get dreamTheme() { return dreamTheme(); },
     get dreamName() { return DREAMS[dreamTheme()]; },
-    /** 換主畫面：「Home」餘溫原色；「Dream」夢境桌面；或直接指定夢境主題（"Abyss"｜"Vapor"｜"Christmas"｜"Valentine"｜"Gothic"｜"Auto"）。
-        存起來後重新整理，直接進新的主畫面（不重播開場） */
-    setHome(name) {
-      const dream = name !== "Home";
-      const th = { Abyss: "abyss", Vapor: "vapor", Christmas: "christmas", Valentine: "valentine", Gothic: "gothic", Auto: "auto" }[name];
-      let reload = (wins[0] && wins[0].page) !== (dream ? "Abyss" : "Home");
-      try {
-        localStorage.setItem(HOME_KEY, dream ? "abyss" : "home");
-        if (dream && th) {
-          const st = introSettings();
-          if (st.theme !== th) { st.theme = th; st.v = 2; localStorage.setItem(INTRO_KEY, JSON.stringify(st)); reload = true; }
-        }
-      } catch { /* 略過 */ }
-      if (reload) { try { sessionStorage.setItem("warmth.intro.session", "1"); } catch { /* 略過 */ } location.reload(); }
+    get themeSetting() { return introSettings().theme || "abyss"; },
+    get introSetting() { return introSettings().intro || "short"; },
+    /** 換開場主題（"auto"｜"abyss"｜"vapor"｜"christmas"｜"valentine"｜"gothic"）：手機桌布與圖示跟著換，平板的背景重新載入 */
+    setTheme(th) {
+      if (!["auto", "abyss", "vapor", "christmas", "valentine", "gothic"].includes(th)) return;
+      try { const st = introSettings(); st.theme = th; st.v = 2; localStorage.setItem(INTRO_KEY, JSON.stringify(st)); } catch { return; }
+      applySkin();
+      rootSkin();
+      html.style.setProperty("--wos-boot-bg", DREAM_NIGHT[dreamTheme()]);
+      if (dream && dreamFrame && !dreamFront) { try { sessionStorage.setItem("warmth.intro.session", "1"); dreamFrame.contentWindow.location.reload(); } catch { /* 略過 */ } }
     },
-    /** 夢境桌面回報：開場進行中（gate、intro、welcome、passage…）或已經在桌面（desktop）；night＝這個主題的夜色 */
+    /** 手機跟著開場主題（桌布、圖示、時間與文字、通知）：true／false */
+    get dreamUI() { return dreamOn(); },
+    setDreamUI(on) {
+      try { localStorage.setItem("warmth.dream.ui", on ? "on" : "off"); } catch { /* 略過 */ }
+      rootSkin();
+      if (on) applySkin();
+      // 其他畫面靠 storage 事件更新；主畫面另外重畫一次
+      try { wins.forEach((w) => { const W2 = w.frame.contentWindow; if (W2 && W2.WOS && W2.WOS.refresh) W2.WOS.refresh(); }); } catch { /* 略過 */ }
+    },
+    /** 開場長度："full"｜"short"｜"off" */
+    setIntro(mode) {
+      if (!["full", "short", "off"].includes(mode)) return;
+      try { const st = introSettings(); st.intro = mode; st.v = 2; localStorage.setItem(INTRO_KEY, JSON.stringify(st)); } catch { /* 略過 */ }
+    },
+    /** 舊版的「換主畫面」：現在主畫面一律是手機，給主題名稱就換開場主題 */
+    setHome(name) {
+      const th = { Abyss: "abyss", Vapor: "vapor", Christmas: "christmas", Valentine: "valentine", Gothic: "gothic", Auto: "auto" }[name];
+      if (th) this.setTheme(th);
+    },
+    /** 開場層回報狀態：gate、intro、welcome、passage…；arrive＝穿越結束要露出手機；night＝這個主題的夜色 */
     dream(state, night) {
       if (night && /^#[0-9a-f]{3,8}$/i.test(night)) html.style.setProperty("--wos-boot-bg", night);
-      clearTimeout(dreamT);
-      if (state === "desktop") dreamT = setTimeout(() => html.classList.remove("wos-dreaming"), 450);   // 桌面組好再讓浮層出現
-      else if (wins[0] && wins[0].page === "Abyss") html.classList.add("wos-dreaming");
+      if (state === "arrive" || state === "desktop") reveal();
+      else if (dreamFront) html.classList.add("wos-dreaming");
     },
     get depth() { return Math.max(0, wins.length - 1); },
     mode: readMode,
     /** 畫面畫好了（bridge 呼叫；win＝畫面自己的 window） */
     screenReady(page, title, win) {
+      try { if (dreamFrame && win && dreamFrame.contentWindow === win) { if (dreamFront) uncover(); return; } } catch { /* 略過 */ }
       const w = wins.find((x) => { try { return x.frame.contentWindow === win; } catch { return false; } }) || (win ? null : topW());
       if (!w) return;
       clearTimeout(w.loadT);

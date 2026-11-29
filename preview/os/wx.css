@@ -16,6 +16,13 @@
   --wx-pill: #151515; --wx-pill-ink: #fff; --wx-sel: rgba(0, 0, 0, .06); --wx-scrub: rgba(255, 255, 255, .6); --wx-scrub-ink: rgba(0, 0, 0, .8);
 }
 html body .wos-pane.wx-pane { background: var(--wx-bg) !important; }
+/* 分頁底下的不透明底（和頁面同一個背景），切分頁的交叉淡入時不會透出原本的列表 */
+.wx-floor { position: absolute; inset: 0; z-index: 2; pointer-events: none; background: var(--wx-bg, radial-gradient(120% 60% at 50% -10%, #3a3a3a 0%, #1b1b1b 45%, #070707 100%)); }
+.wx-floor.lt { --wx-bg: radial-gradient(120% 60% at 50% -10%, #ffffff 0%, #ededed 45%, #d6d6d6 100%); }
+/* 跟著聊天室主題：重點色用在選中的分頁、徽章、按鈕；背景用主題或聊天室桌布 */
+html body .wos-pane.wx-pane.wx-themed, .wx-floor.wx-themed { background-size: cover !important; background-position: center !important; }
+.wos-chatnav.wx.wx-themed [data-wx-tab].on { color: var(--wx-ac) !important; background: color-mix(in srgb, var(--wx-ac) 18%, transparent) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wx-ac) 32%, transparent) !important; }
+.wos-chatnav.wx.wx-themed [data-wx-tab] .bd { color: var(--wx-pill-ink); background: var(--wx-pill); }
 .wx-pane svg { width: 20px; height: 20px; }
 .wx-pane svg.s, .wx-sheet svg.s, .wx-nav svg.s { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .wx-pane svg.f, .wx-sheet svg.f { fill: currentColor; stroke: none; }

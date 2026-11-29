@@ -88,6 +88,28 @@
     clearTimeout(toastT); toastT = setTimeout(function () { toastEl.classList.remove('on'); }, 2600);
   }
 
+  // ---------- 開場主題風格：手機跟著開場主題時（warmth.dream.ui 不是 off），在 <html> 標上 wos-dskin 與這個主題的顏色變數；
+  //            提示訊息（toast）、主畫面的時間與文字等用這些變數（bridge.css、主畫面的轉接器） ----------
+  var DREAM_PAL = {'abyss':{'silver':'214,230,250','sapphire':'40,121,223','azdeep':'8,27,82','abyss':'4,9,26','crystal':'240,246,255','azglow':'198,229,255','night':'1,2,8','azure':'115,184,255','glow':'142,175,229','silk':'66,92,150','sea':'11,23,56'},'vapor':{'silver':'243,226,240','sapphire':'196,128,190','azdeep':'66,44,100','abyss':'32,22,49','crystal':'255,244,250','azglow':'249,222,235','night':'24,14,38','azure':'240,184,218','glow':'183,162,225','silk':'137,114,181','sea':'48,33,74'},'christmas':{'silver':'241,234,222','sapphire':'168,138,82','azdeep':'64,52,34','abyss':'14,23,20','crystal':'252,248,240','azglow':'245,232,205','night':'5,7,11','azure':'214,190,140','glow':'196,178,136','silk':'114,44,61','sea':'19,36,30'},'valentine':{'silver':'246,237,224','sapphire':'128,43,64','azdeep':'98,40,56','abyss':'36,19,16','crystal':'255,250,244','azglow':'246,232,226','night':'18,9,8','azure':'233,200,197','glow':'197,139,152','silk':'150,96,92','sea':'46,26,22'},'gothic':{'silver':'231,223,218','sapphire':'128,28,53','azdeep':'72,16,31','abyss':'16,7,12','crystal':'246,240,236','azglow':'231,223,218','night':'6,4,7','azure':'180,76,99','glow':'185,179,186','silk':'128,28,53','sea':'26,10,18'}};
+  function dreamTheme() {
+    var th = 'abyss';
+    try { th = (JSON.parse(localStorage.getItem('warmth.intro.settings') || '{}') || {}).theme || 'abyss'; } catch (e) { th = 'abyss'; }
+    if (th === 'auto') { var d = new Date(), m = d.getMonth() + 1, t = d.getDate(); th = (m === 11 && t >= 25) || m === 12 || (m === 1 && t <= 6) ? 'christmas' : m === 2 && t <= 15 ? 'valentine' : m === 10 && t >= 18 ? 'gothic' : 'vapor'; }
+    return DREAM_PAL[th] ? th : 'abyss';
+  }
+  function dreamOn() { try { return localStorage.getItem('warmth.dream.ui') !== 'off'; } catch (e) { return true; } }
+  function dreamSkin() {
+    var H = document.documentElement, on = dreamOn();
+    H.classList.toggle('wos-dskin', on);
+    if (!on) return;
+    var th = dreamTheme(), C = DREAM_PAL[th];
+    H.setAttribute('data-dream', th);
+    Object.keys(C).forEach(function (k) { H.style.setProperty('--d-' + k, C[k]); });
+  }
+  dreamSkin();
+  window.addEventListener('storage', function (e) { if (e.key === 'warmth.intro.settings' || e.key === 'warmth.dream.ui') dreamSkin(); });
+  var DREAM = { theme: dreamTheme, on: dreamOn, pal: function () { return DREAM_PAL[dreamTheme()]; } };
+
   // ---------- 介面工作室「套用」的介面字體（聊天室、工作室、Icon 工坊與自帶主題的 ANIMA 自己處理） ----------
   var FONT_SKIP = { Main: 1, Studio: 1, StudioPro: 1, IconStudio: 1, Anima: 1 };
   function uiFont() {
@@ -264,6 +286,8 @@
   document.addEventListener('wos:mounted', function () { setTimeout(runAdapters, 0); });
 
   window.WOS = {
+    /** 開場主題風格：theme()、on()、pal()（顏色是 'r,g,b' 字串） */
+    dream: DREAM,
     /** 由各畫面的 Component 建構子呼叫 */
     attach: function (i) { if (!inst) inst = i; return true; },
     /** 轉接器還要載入其他檔案時：外殼等這個 promise 完成才顯示畫面（最多 1.5 秒） */

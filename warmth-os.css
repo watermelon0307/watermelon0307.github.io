@@ -116,10 +116,16 @@ html.wos-on, html.wos-on body { overflow: hidden !important; overscroll-behavior
 #wos-splash.out { opacity: 0; pointer-events: none; }
 @keyframes wos-wait { 0%, 100% { opacity: 0; transform: scaleX(.4); } 50% { opacity: .8; transform: scaleX(1); } }
 
-/* 夢境桌面：滿版；平板上打開的 App 浮在它前面，桌面留在後面當背景 */
-.wos-win.wos-full { left: 0; top: 0; width: 100%; height: 100%; border-radius: 0; background: var(--wos-boot-bg, #010208); }
-.wos-tab .wos-win.wos-full { box-shadow: none; }
-/* 開場還在播（還沒到桌面）：先藏起靈動島、音樂膠囊、桌寵與外賣鈴，桌面組好才出現 */
+/* 開場層：開場動畫在手機主畫面上面播（.front），播完退到後面；平板上當手機後面的背景（開著 App 時暫停繪製） */
+.wos-opening { position: absolute; inset: 0; z-index: 0; overflow: hidden; background: var(--wos-boot-bg, #010208); }
+.wos-opening.front { z-index: 30; }
+.wos-opening-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: transparent; }
+.wos-opening:not(.front) .wos-opening-frame { pointer-events: none; }
+.wos-tab .wos-opening:not(.front) .wos-opening-frame { pointer-events: auto; }
+.wos-opening.covered .wos-opening-frame { pointer-events: none; }
+/* 開場播完之前，手機主畫面先藏著（已經在後面載好了） */
+.wos-win.wos-held { opacity: 0 !important; pointer-events: none !important; }
+/* 開場還在播：先藏起靈動島、音樂膠囊、桌寵與外賣鈴，手機浮上來才出現 */
 html.wos-dreaming #wos-island, html.wos-dreaming #wos-isl-scrim, html.wos-dreaming #wos-mpill,
 html.wos-dreaming #wos-pets, html.wos-dreaming #wos-pet-menu, html.wos-dreaming #wos-pet-scrim, html.wos-dreaming #wos-eats-bell {
   visibility: hidden !important; opacity: 0 !important; pointer-events: none !important;

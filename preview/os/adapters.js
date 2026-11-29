@@ -315,7 +315,7 @@
       row('frames', '頭像框工坊', '530 多款頭像框、貼紙、材質與動態特效，做好可以戴在聊天和朋友圈', ['#F6E2B8', '#C99A5B'], 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 1.5v2M4.6 4.6l1.4 1.4M19.4 4.6L18 6') + '<div class="dv"></div>' +
       row('pet', '桌寵小屋', '孵出棉花兔、夜影貓、水晶龍，用陪伴值養大、分支進化，牠們會跟著你在做的事換動作', ['#FFD1E5', '#B49CFF'], 'M12 3.5c-3.6 0-6.5 5-6.5 9.2A6.5 6.5 0 0 0 12 19.5a6.5 6.5 0 0 0 6.5-6.8c0-4.2-2.9-9.2-6.5-9.2zM9.5 12.5h.01M14.5 12.5h.01M10.5 15.2c.8.6 2.2.6 3 0') + '<div class="dv"></div>' +
       row('music', '網易雲播放器', host && host.music && host.music.configured ? '已連接 · 一起聽' : '雲端一鍵部署、和 TA 一起聽', ['#FF9AA8', '#E5474F'], 'M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z') + '<div class="dv"></div>' +
-      row('fx', '動效、靈動島與主畫面', '靈動島要顯示什麼、主畫面用夢境桌面或餘溫原色（只影響這台裝置）', ['#8FE3FF', '#4F7BFF'], 'M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z');
+      row('fx', '動效、靈動島與開場', '靈動島要顯示什麼、開場主題（手機桌布與圖示跟著換）、開場長度（只影響這台裝置）', ['#8FE3FF', '#4F7BFF'], 'M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z');
     sc.insertBefore(head, before);
     sc.insertBefore(box, before);
     sc.addEventListener('click', function (e) {
@@ -394,6 +394,44 @@
         }).catch(function (er) { W.toast('沒有清除成功：' + (er && er.message || '請再試一次')); });
       };
     }
+  });
+
+  // 主畫面：開場主題的桌布（warmth.wallpaper 的 id 是 dream:主題）上不疊星星和光暈，看起來就是開場的那個畫面
+  // 手機跟著開場主題時（html.wos-dskin）：時間、日期、App 名稱、Dock、預設樣式的小組件都換成開場的字體與玻璃
+  W.adapt('Home', function (inst) {
+    if (!inst || typeof inst.wallVals !== 'function') return;
+    var orig = inst.wallVals;
+    function dreamWall() { try { var w = JSON.parse(localStorage.getItem('warmth.wallpaper') || 'null'); return !!(w && typeof w.id === 'string' && w.id.indexOf('dream:') === 0); } catch (e) { return false; } }
+    inst.wallVals = function () { var o = orig.apply(inst, arguments); if (o && dreamWall()) { o.starOp = 0; o.orbOp = 0; } return o; };
+    var css = document.createElement('style');
+    css.id = 'wos-dream-home';
+    css.textContent = [
+      // 時間：細的襯線數字、由白漸到主題的銀與微光（開場桌面的時鐘）；日期：寬字距的細字
+      'html.wos-dskin .wos-fit .tm{font-family:var(--d-latin)!important;font-weight:300!important;font-size:92px!important;letter-spacing:.01em!important;background:linear-gradient(180deg,#FFFFFF 0%,rgb(var(--d-silver)) 52%,rgb(var(--d-glow)) 100%)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;filter:drop-shadow(0 6px 26px rgba(var(--d-night),.6))}',
+      'html.wos-dskin .wos-fit .dl{font:400 13px/18px var(--d-sans)!important;letter-spacing:.3em!important;color:rgba(var(--d-silver),.84)!important;text-shadow:0 1px 12px rgba(var(--d-night),.9)}',
+      // App 名稱與 Dock
+      'html.wos-dskin .wos-fit .app{font-family:var(--d-sans);font-weight:400;letter-spacing:.08em;color:rgb(var(--d-crystal));text-shadow:0 1px 10px rgba(var(--d-night),.95),0 0 2px rgba(var(--d-night),.6)}',
+      'html.wos-dskin .wos-fit .gw{background:linear-gradient(160deg,rgba(var(--d-silk),.26),rgba(var(--d-abyss),.52))!important;-webkit-backdrop-filter:blur(22px) saturate(160%)!important;backdrop-filter:blur(22px) saturate(160%)!important;box-shadow:inset 0 1px 0 rgba(var(--d-crystal),.24),inset 0 0 0 1px rgba(var(--d-glow),.14),0 26px 50px -22px rgba(var(--d-night),.95),0 0 60px -30px rgba(var(--d-azure),.6)!important}',
+      // 編輯、資料庫等按鈕的玻璃
+      'html.wos-dskin .wos-fit .gls{background:linear-gradient(160deg,rgba(var(--d-silk),.3),rgba(var(--d-abyss),.6))!important;box-shadow:inset 0 1px 0 rgba(var(--d-crystal),.2),inset 0 0 0 1px rgba(var(--d-glow),.14),0 14px 34px -14px rgba(var(--d-night),.8)!important;color:rgb(var(--d-crystal))}'
+    ].join('\n');
+    document.head.appendChild(css);
+    // 小組件：沒有自己換過樣式的（預設玻璃），換成開場桌面小組件的玻璃、字體與顏色
+    if (typeof inst.wBox === 'function') {
+      var oBox = inst.wBox;
+      inst.wBox = function (st) {
+        var D = W.dream;
+        if (!D || !D.on() || !st || (st.sk && st.sk !== 'glass')) return oBox.apply(inst, arguments);
+        var C = D.pal(), A = function (k, a) { return 'rgba(' + C[k] + ',' + a + ')'; };
+        var f = "'WarmthSans', -apple-system, 'PingFang TC', 'Noto Sans TC', sans-serif";
+        return { dark: true, box: '--wr: ' + st.r + 'px; --wi: rgb(' + C.crystal + '); --ws: ' + A('silver', 0.72) + '; --wa: rgb(' + C.azure + '); --wl: ' + A('azglow', 0.16) + '; --wf: ' + f + '; --wts: 0 1px 10px ' + A('night', 0.6) +
+          '; background: radial-gradient(120% 100% at 20% 0%, ' + A('silver', 0.12) + ', transparent 60%), linear-gradient(160deg, ' + A('sapphire', 0.24) + ', ' + A('azdeep', 0.48) + ' 55%, ' + A('abyss', 0.66) + ')' +
+          '; box-shadow: inset 0 1px 0 ' + A('crystal', 0.22) + ', inset 0 0 0 1px ' + A('azglow', 0.14) + ', 0 20px 40px -24px ' + A('night', 0.95) +
+          '; backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%); outline: none; outline-offset: -7px' };
+      };
+    }
+    window.addEventListener('storage', function (e) { if (e.key === 'warmth.intro.settings' || e.key === 'warmth.dream.ui') { if (W.refresh) W.refresh(); } });
+    if (W.refresh) W.refresh();
   });
 
   // 主畫面以一般視窗開啟、網址帶 ?app=phone 時直接進電話（舊版夢境 Dock 的「電話」；現在的「手機」直接開主畫面）

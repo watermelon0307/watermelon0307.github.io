@@ -800,7 +800,9 @@
       });
       panel.addEventListener("change", (e) => {
         const c = e.target;
-        if (c && c.name === "wos-home") { const O = OS(); if (O && O.setHome) { closeSettings(); setTimeout(() => O.setHome(c.value), 320); } return; }
+        if (c && c.name === "wos-theme") { const O = OS(); if (O && O.setTheme) O.setTheme(c.value); setTimeout(paintSettings, 60); return; }
+        if (c && c.name === "wos-intro") { const O = OS(); if (O && O.setIntro) O.setIntro(c.value); return; }
+        if (c && c.name === "wos-dreamui") { const O = OS(); if (O && O.setDreamUI) O.setDreamUI(c.checked); setTimeout(paintSettings, 60); return; }
         if (!c || !c.matches || !c.matches("input[data-k]")) return;
         const k = c.getAttribute("data-k");
         if (FX_TOGGLES.some((t) => t[0] === k) || k === "island") { const o = readObj(FX_KEY); o[k] = c.checked; writeObj(FX_KEY, o); if (k === "pet") { try { window.WarmthPet && window.WarmthPet.reload(); } catch { /* 略過 */ } } }
@@ -829,7 +831,7 @@
       const unsupported = k === "power" && !navigator.getBattery;
       return `<label class="fxp-row${on && !unsupported ? "" : " off"}"><span><b>${t}</b><small>${unsupported ? "這個瀏覽器沒有提供電池資訊，所以不會顯示" : d}</small></span><input class="fxp-sw" type="checkbox" role="switch" data-k="${k}"${srcOn(k) && !unsupported ? " checked" : ""}${on && !unsupported ? "" : " disabled"} aria-label="${t}"></label>`;
     }).join("");
-    panel.innerHTML = `<div class="fxp-card"><div class="fxp-head"><h2 id="wos-fxp-t">動效、靈動島與主畫面</h2><button type="button" data-x="close">完成</button></div><div class="fxp-body">` +
+    panel.innerHTML = `<div class="fxp-card"><div class="fxp-head"><h2 id="wos-fxp-t">動效、靈動島與開場</h2><button type="button" data-x="close">完成</button></div><div class="fxp-body">` +
       `<h3>靈動島</h3><div class="fxp-group"><label class="fxp-row"><span><b>顯示靈動島</b><small>在頂端顯示來電、正在播放、計時器與提醒</small></span><input class="fxp-sw" type="checkbox" role="switch" data-k="island"${on ? " checked" : ""} aria-label="顯示靈動島"></label></div>` +
       `<h3>要顯示的內容</h3><div class="fxp-group">${rows}</div>` +
       `<h3>介面效果</h3><div class="fxp-group">` + FX_TOGGLES.map(([k, t, d]) => `<label class="fxp-row"><span><b>${t}</b><small>${d}</small></span><input class="fxp-sw" type="checkbox" role="switch" data-k="${k}"${fxOn(k) ? " checked" : ""} aria-label="${t}"></label>`).join("") + `</div>` +
@@ -839,12 +841,24 @@
       `<button type="button" class="fxp-test" data-x="test"${on ? "" : " disabled"}>顯示測試提示</button></div></div>`;
   }
   function homeRows() {
-    const O = OS(), cur = O && O.homeStyle === "Home" ? "Home" : "Dream", nm = (O && O.dreamName) || "深藍夢境";
-    const opt = (v, t, d) => `<label class="fxp-row"><span><b>${t}</b><small>${d}</small></span><input class="fxp-sw fxp-radio" type="radio" name="wos-home" value="${v}"${cur === v ? " checked" : ""} aria-label="${t}"></label>`;
-    return `<h3>主畫面</h3><div class="fxp-group">` +
-      opt("Dream", "夢境桌面", `和開場同一個主題（現在是「${nm}」）：時鐘、月相、正在播放、AI 陪伴、App 與 Dock，點畫面會有漣漪或落下光點`) +
-      opt("Home", "餘溫原色", "原本的手機主畫面：小組件、圖示和 Dock") +
-      `</div><p class="fxp-note">換主畫面會重新載入一次。夢境的主題在夢境桌面的「主題工作室」切換：深藍夢境、蒸汽夢境、冬日奇蹟之樹、巧克力情書、薔薇夜宴，或自動跟著節日。夢境桌面 Dock 的「手機」會打開餘溫原色的主畫面，所有 App 都在那裡。</p>`;
+    const O = OS(), cur = (O && O.themeSetting) || "abyss", len = (O && O.introSetting) || "short", ui = !O || O.dreamUI !== false;
+    const opt = (name, v, t, d, on) => `<label class="fxp-row"><span><b>${t}</b><small>${d}</small></span><input class="fxp-sw fxp-radio" type="radio" name="${name}" value="${v}"${on ? " checked" : ""} aria-label="${t}"></label>`;
+    const TH = [
+      ["abyss", "深藍夢境", "月光湖面、蝴蝶與漣漪"],
+      ["vapor", "蒸汽夢境", "薰衣草與珍珠粉的蒸汽波長廊"],
+      ["christmas", "冬日奇蹟之樹", "雪夜玻璃溫室裡點亮的聖誕樹"],
+      ["valentine", "巧克力情書", "封存在巧克力裡的一封信"],
+      ["gothic", "薔薇夜宴", "午夜之後才綻放的薔薇花園"],
+      ["auto", "自動・節日", "聖誕、情人節、萬聖節前後自動換，其他時候是蒸汽夢境"]
+    ];
+    return `<h3>開場與主題</h3><div class="fxp-group">` +
+      `<label class="fxp-row"><span><b>手機跟著開場主題</b><small>桌布、App 圖示、時間與文字、小組件、靈動島與通知，都換成開場的風格</small></span><input class="fxp-sw" type="checkbox" role="switch" name="wos-dreamui"${ui ? " checked" : ""} aria-label="手機跟著開場主題"></label></div>` +
+      `<div class="fxp-group" style="margin-top:10px">` + TH.map((t) => opt("wos-theme", t[0], t[1], t[2], cur === t[0])).join("") + `</div>` +
+      `<p class="fxp-note">換了主題，手機的桌布和 App 圖示會跟著換成那個主題（在主畫面的桌布或 Icon 工坊另外選了，就以你選的為準）。平板上手機後面的背景也是這個主題。</p>` +
+      `<h3>開場動畫</h3><div class="fxp-group">` +
+      opt("wos-intro", "full", "完整版", "每次打開都播完整的開場", len === "full") +
+      opt("wos-intro", "short", "精簡版", "第一次播完整版，之後只播 2 秒", len === "short") +
+      opt("wos-intro", "off", "關閉", "打開直接到手機主畫面", len === "off") + `</div>`;
   }
   function closeSettings() {
     if (!panel || panel.hidden) return;

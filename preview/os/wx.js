@@ -295,6 +295,11 @@
       layer.insertBefore(el, onav);
       return el;
     }
+    // 不透明的底：切分頁時兩頁交叉淡入淡出，底下原本的列表不會透出來閃一下
+    var floor = document.createElement('div');
+    floor.className = 'wx-floor';
+    floor.setAttribute('aria-hidden', 'true');
+    layer.insertBefore(floor, onav);
     var panes = { inbox: mkPane('inbox', '消息'), contacts: mkPane('contacts', '通訊錄'), discover: mkPane('discover', '發現'), me: mkPane('me', '我') };
     var sheet = document.createElement('div');
     sheet.className = 'wx-sheet';
@@ -319,7 +324,41 @@
         return l < 0.5;   // 字是深色＝淺色主題
       } catch (e) { return false; }
     }
-    function tone() { var lt = isLight(); Object.keys(panes).forEach(function (k) { panes[k].classList.toggle('lt', lt); }); nav.classList.toggle('lt', lt); if (intro) intro.classList.toggle('lt', lt); try { localStorage.setItem('warmth.wx.tone', lt ? 'lt' : 'dk'); } catch (e) { /* 略過 */ } }
+    // 聊天室外觀選了主題、氣泡顏色或桌布：消息、通訊錄、發現、我也換成那個主題（背景、深淺、重點色）；預設「星夜」維持單色玻璃
+    function hexOf(v) { var m = /#[0-9a-f]{6}/i.exec(String(v || '')); return m ? m[0] : ''; }
+    function lum(hex) { var n = parseInt(hex.slice(1), 16); return (0.2126 * (n >> 16 & 255) + 0.7152 * (n >> 8 & 255) + 0.0722 * (n & 255)) / 255; }
+    function chatLook() {
+      try {
+        var s = inst.state || {}, L = s.look || {}, TH = inst.THEMES || {}, base = TH[s.theme] || TH.night;
+        if (!base || typeof inst.lookTheme !== 'function') return null;
+        var T = inst.lookTheme(base), wv = typeof inst.wallVals === 'function' ? inst.wallVals() : { on: false };
+        var skin = document.documentElement.classList.contains('wos-skin');
+        if (s.theme === 'night' && !L.pk && !(wv && wv.on) && L.mine !== 'pk' && (!L.mine || L.mine === 'theme') && !skin) return null;
+        var tx = hexOf(T.text) || '#F3F3F3', ac = hexOf(T.mine) || hexOf(T.sendBg) || '#8EA2FF', ink = hexOf(T.mineText) || '#FFFFFF';
+        var bg = wv && wv.on ? wv.bg : (base.bg || '');
+        if (wv && wv.on && wv.dim) { var dc = hexOf(wv.dimC) || '#050916', n = parseInt(dc.slice(1), 16); bg = 'linear-gradient(rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + wv.dim + '),rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + wv.dim + ')),' + bg; }
+        var lt = lum(tx) < 0.5, sel = lt ? (lum(ac) > 0.55 ? (lum(ink) < 0.5 ? ink : tx) : ac) : (lum(ac) < 0.25 ? (lum(ink) > 0.5 ? ink : tx) : ac);   // 選中的分頁字色要看得清楚
+        return { lt: lt, bg: bg, ac: ac, ink: ink, sel: sel };
+      } catch (e) { return null; }
+    }
+    var lookKey = '';
+    function tone() {
+      var lk = chatLook(), lt = lk ? lk.lt : isLight(), key = JSON.stringify(lk) + lt;
+      if (key === lookKey) return;
+      lookKey = key;
+      var els = Object.keys(panes).map(function (k) { return panes[k]; }).concat([nav, floor]);
+      els.forEach(function (el) {
+        el.classList.toggle('lt', lt);
+        el.classList.toggle('wx-themed', !!lk);
+        ['--wx-bg', '--wx-pill', '--wx-pill-ink', '--wx-ac'].forEach(function (v) { el.style.removeProperty(v); });
+        if (lk) {
+          if (lk.bg) el.style.setProperty('--wx-bg', lk.bg);
+          el.style.setProperty('--wx-pill', lk.ac); el.style.setProperty('--wx-pill-ink', lk.ink); el.style.setProperty('--wx-ac', lk.sel);
+        }
+      });
+      if (intro) intro.classList.toggle('lt', lt);
+      try { localStorage.setItem('warmth.wx.tone', lt ? 'lt' : 'dk'); } catch (e) { /* 略過 */ }
+    }
     var lastSig = {};
     function render(k, force) {
       var el = panes[k].firstChild, html;
@@ -463,10 +502,10 @@
       if (c) { layer.classList.add('wx-chatting'); chatT = setTimeout(function () { if (chatOn) layer.classList.add('wx-chat'); }, 560); }
       else { layer.classList.remove('wx-chat', 'wx-chatting'); if (MOVE) { panes[tab].firstChild.classList.add('wx-back'); setTimeout(function () { panes[tab].firstChild.classList.remove('wx-back'); }, 620); } }
     }
-    var origSet = inst.setState;
+    var origSet = inst.setState, toneT = 0;
     if (typeof origSet === 'function' && !inst.__wxSet) {
       inst.__wxSet = 1;
-      inst.setState = function () { var r = origSet.apply(inst, arguments); Promise.resolve().then(syncChat); requestAnimationFrame(syncChat); return r; };
+      inst.setState = function () { var r = origSet.apply(inst, arguments); Promise.resolve().then(syncChat); requestAnimationFrame(syncChat); clearTimeout(toneT); toneT = setTimeout(tone, 120); return r; };
     }
     if (MOVE && W.loadFx) W.loadFx().then(function (FX) {
       if (!FX) return;
@@ -475,7 +514,7 @@
     });
     if (host && host.music && host.music.on) host.music.on(function () { if (tab === 'inbox') paint(false); });
     var css2 = document.createElement('style');
-    css2.textContent = '.wx-chat > .wx-nav, .wx-chat > .wx-pane{visibility:hidden!important}';
+    css2.textContent = '.wx-chat > .wx-nav, .wx-chat > .wx-pane, .wx-chat > .wx-floor{visibility:hidden!important}';
     document.head.appendChild(css2);
     tone();
     window.addEventListener('storage', function () { setTimeout(tone, 80); });

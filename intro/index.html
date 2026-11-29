@@ -941,8 +941,7 @@ html.calm .tbrand .tb-line, html.calm .tbrand .tb-tag span { filter: none !impor
 </style>
 <!-- 正式網站整合：這個開場就是餘溫的登入頁。
      沒登入：播完開場顯示登入（郵箱驗證碼，和主程式同一個 Supabase 帳號，登入後主程式直接認得）→ 名字與頭像 → WARMTH OS。
-     主畫面是夢境桌面（預設）：名字與頭像填好（按「完成」）就淡進 WARMTH OS，歡迎卡、「進入餘溫」與穿越動畫在 OS 的夢境桌面裡接著播，一路連到桌面。
-     主畫面是餘溫原色：在這裡按「進入餘溫」，穿越動畫播完再淡進 WARMTH OS。
+     名字與頭像填好（按「完成」）就淡進 WARMTH OS：歡迎卡、「進入餘溫」與穿越動畫在 OS 的開場層接著播，穿越結束手機主畫面浮上來。
      AI 在 WARMTH OS 的「設定 › AI 與語音」設定，這裡不重複問。
      ?demo＝看原型完整的流程（本機示範登入、AI 連結與桌面）；?settings＝打開開場設定；?next＝進入後回到哪一頁（只接受站內路徑）。 -->
 <script src="../yowen-auth-config.js"></script>
@@ -970,7 +969,7 @@ html.official.handing #welcome { visibility: hidden !important; }
   if (q.has('demo')) return;
   document.documentElement.classList.add('official');
   var NEXT = (function () { var n = q.get('next') || '/'; return /^\/(?!\/)[\w\-./]*$/.test(n) && n.indexOf('..') < 0 ? n : '/'; })();
-  var dream = true; try { dream = !ls || ls.getItem('warmth.os.home') !== 'home'; } catch (e) {}
+  var dream = true;   // 開場一律在 WARMTH OS 裡接著播完（手機主畫面在開場層下面）
   var NIGHT = { abyss: '#010208', vapor: '#180E26', christmas: '#05070B', valentine: '#120908', gothic: '#060407' };
 
   // ---- 正式帳號（Supabase，和主程式同一個專案與儲存鍵）
