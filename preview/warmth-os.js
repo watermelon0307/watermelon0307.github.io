@@ -30,8 +30,11 @@
   const INTRO_KEY = "warmth.intro.settings";
   const homeName = () => "Home";
   const DREAMS = { abyss: "深藍夢境", vapor: "蒸汽夢境", christmas: "冬日奇蹟之樹", valentine: "巧克力情書", gothic: "薔薇夜宴" };
-  const seasonal = (d = new Date()) => { const m = d.getMonth() + 1, t = d.getDate(); return (m === 11 && t >= 25) || m === 12 || (m === 1 && t <= 6) ? "christmas" : m === 2 && t <= 15 ? "valentine" : m === 10 && t >= 18 ? "gothic" : "vapor"; };
+  // 「自動・節日」：聖誕、情人節、萬聖節前後換成節日主題，其他時候是預設的深藍夢境
+  const seasonal = (d = new Date()) => { const m = d.getMonth() + 1, t = d.getDate(); return (m === 11 && t >= 25) || m === 12 || (m === 1 && t <= 6) ? "christmas" : m === 2 && t <= 15 ? "valentine" : m === 10 && t >= 18 ? "gothic" : "abyss"; };
   const introSettings = () => { try { return JSON.parse(localStorage.getItem(INTRO_KEY) || "{}") || {}; } catch { return {}; } };
+  // 預設主題是深藍夢境（其他主題的 App 介面還在陸續做）：這一版第一次打開時，開場主題換回深藍一次，之後照使用者自己選的
+  try { if (!localStorage.getItem("warmth.intro.v3")) { const st = introSettings(); st.theme = "abyss"; st.v = 3; localStorage.setItem(INTRO_KEY, JSON.stringify(st)); localStorage.setItem("warmth.intro.v3", "1"); } } catch { /* 略過 */ }
   const dreamTheme = () => { let th = introSettings().theme || "abyss"; if (th === "auto") th = seasonal(); return DREAMS[th] ? th : "abyss"; };
   const NAMES = {
     Home: "主畫面", Main: "聊天", Messages: "短信", Moments: "朋友圈", Forum: "ANGEL TALK", Closet: "衣櫃", Mood: "心情日曆",

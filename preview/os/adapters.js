@@ -20,20 +20,68 @@
   var SLOT = { '沈硯': 'yan', '江逾白': 'bai', '顧聞舟': 'zhou' };
   function slotKey(ch) { return SLOT[ch.name] || ('c' + String(ch.id).replace(/[^\w]/g, '').slice(-12)); }
 
-  /** 把後端訊息轉成設計稿聊天室用的格式；不該顯示的回傳 null */
+  /** 把後端訊息轉成設計稿聊天室用的格式；不該顯示的回傳 null。
+      圖片、語音、貼圖、紅包、轉帳、照片、分享歌曲、位置、外賣、提醒、戳一戳都保留成自己的類型（chat-plus.js 畫成卡片），
+      其他動作與通話、系統訊息照舊是置中的一行字 */
+  var PIC_RE = /^(\/uploads\/[\w.-]+|https?:\/\/\S+|data:image\/[\w.+-]+;base64,\S+)$/i;
+  // 自己傳過的表情包、紅包封面：後端只記名字和金額，這台裝置記下「哪則訊息是哪張表情、用哪個封面」，重新整理後照樣顯示
+  var LOCALMAP = { stk: 'warmth.chat.stkmsg', skin: 'warmth.chat.mskinmsg' };
+  function localMap(k) { try { var o = JSON.parse(localStorage.getItem(LOCALMAP[k]) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+  function localMapPut(k, id, v) {
+    var o = localMap(k), keys = Object.keys(o);
+    o[id] = v;
+    if (keys.length > 400) keys.slice(0, keys.length - 400).forEach(function (x) { delete o[x]; });
+    try { localStorage.setItem(LOCALMAP[k], JSON.stringify(o)); } catch (e) { /* 空間不夠就算了 */ }
+  }
+  W.localMap = localMap; W.localMapPut = localMapPut;
   function mapMsg(m) {
     var from = m.sender === 'user' ? 'me' : (m.sender === 'system' ? 'sys' : 'npc');
-    var meta = m.meta || {}, text = String(m.content || '');
+    var meta = m.meta || {}, text = String(m.content || ''), act = meta.action || null, out = null;
+    var base = function (o) { return Object.assign({ sid: m.id, srv: true, from: from, text: '', ts: Number(m.createdAt) || Date.now() }, o); };
     switch (m.kind) {
-      case 'text': break;
-      case 'voice': text = '🎙 ' + (meta.transcript || text); break;
-      case 'image': text = '［圖片］' + (meta.caption ? ' ' + meta.caption : ''); break;
-      case 'sticker': text = '［貼圖］' + (meta.name || ''); break;
-      case 'action': case 'call': case 'system': from = 'sys'; break;
+      case 'text': out = base({ text: text }); break;
+      case 'voice': {
+        var vt = String(meta.transcript || text);
+        out = base({ voice: { tx: vt, dur: Math.max(1, Math.min(60, Math.round(+meta.durationSec || Array.from(vt).length / 4) || 1)) } });
+        break;
+      }
+      case 'image': {
+        var pic = PIC_RE.test(text.trim()) ? text.trim() : String(meta.url || meta.image || '');
+        out = pic ? base({ pic: pic, text: String(meta.caption || '') }) : base({ text: '［圖片］' + (meta.caption ? ' ' + meta.caption : '') });
+        break;
+      }
+      case 'sticker': {
+        var st = meta.sticker || {}, nm = String(st.name || meta.name || text).trim();
+        if (st.url) { out = base({ type: 'stk', stkUrl: String(st.url), stkName: nm, stkMean: String(st.meaning || '') }); break; }
+        // 自己傳的表情（這台裝置記得是哪一張）；內建表情用名字對；都對不到就顯示名字
+        var mine = from === 'me' ? localMap('stk')[m.id] : '';
+        out = base({ type: 'stk', stkId: mine || '', stkName: nm.replace(/（[^）]*）$/, ''), text: '［貼圖］' + nm.replace(/（[^）]*）$/, '') });
+        break;
+      }
+      case 'action': {
+        var ty = act && act.type;
+        if (ty === 'redpacket' || ty === 'transfer') {
+          var stt = String(act.status || '');
+          if (from === 'npc' && stt === 'returned') { out = base({ from: 'sys', text: text, icon: ty === 'redpacket' ? 'rp' : 'tf' }); break; }
+          // 轉帳一送出錢就到 TA 的錢包了（後端不會再改狀態），所以直接是「已收款」；紅包要等 TA 決定收下或退回
+          out = base({ type: ty === 'redpacket' ? 'rp' : 'tf', amt: Math.max(0, Math.round(+act.amount || 0)), note: String(act.note || '') || (ty === 'redpacket' ? '恭喜發財，大吉大利' : ''),
+            st: from === 'me' ? (stt === 'returned' ? 'back' : stt === 'received' || stt === 'accepted' || ty === 'transfer' ? 'got' : 'sent') : 'new' });
+          var sk0 = from === 'me' ? localMap('skin')[m.id] : null;
+          if (sk0 && sk0.skin) { out.skin = sk0.skin; if (sk0.mimg) out.mimg = sk0.mimg; }
+        } else if (ty === 'photo') {
+          out = base({ pic: String(act.url || ''), picCap: String(act.caption || ''), picGrad: Array.isArray(act.gradient) ? act.gradient.slice(0, 3) : null, text: '' });
+        } else if (ty === 'poke') {
+          out = base({ from: 'sys', text: text, icon: 'care' });
+        } else if (ty === 'music' || ty === 'location' || ty === 'order' || ty === 'remind') {
+          out = base({ card: Object.assign({}, act, { kind: ty, content: text, song: meta.song || null }) });
+        } else out = base({ from: 'sys', text: text });
+        break;
+      }
+      case 'call': case 'system': out = base({ from: 'sys', text: text }); break;
       default: return null; // thinking／tool 之類的內部訊息
     }
-    if (!text.trim()) return null;
-    var out = { sid: m.id, from: from, text: text, ts: Number(m.createdAt) || Date.now() };
+    if (!out) return null;
+    if (!String(out.text || '').trim() && !out.pic && !out.picGrad && !out.picCap && !out.voice && !out.type && !out.card) return null;
     if (meta.quote && meta.quote.text) out.quote = String(meta.quote.text);
     return out;
   }
@@ -974,7 +1022,7 @@
     function patchMsg(key, test, fields) {
       var th = Object.assign({}, inst.state.threads), list = th[key] || [];
       var changed = false;
-      th[key] = list.map(function (m) { if (test(m)) { changed = true; return Object.assign({}, m, fields); } return m; });
+      th[key] = list.map(function (m) { if (test(m)) { changed = true; return Object.assign({}, m, typeof fields === 'function' ? fields(m) : fields); } return m; });
       if (changed) inst.setState({ threads: th });
     }
 
@@ -986,11 +1034,22 @@
         var mm = mapMsg(m);
         seenSid[m.id] = true;
         if (!mm) return;
-        // 自己剛送的那則（事件比 API 回應先到）：補上 sid 就好
+        // 自己剛送的那則（事件比 API 回應先到）：對到畫面上那則，補上 sid 就好
         if (mm.from === 'me') {
-          var th = (inst.state.threads[key] || []), dup = null;
-          for (var i = th.length - 1; i >= 0 && i >= th.length - 6; i--) if (th[i].from === 'me' && !th[i].sid && th[i].text === mm.text) { dup = th[i]; break; }
-          if (dup) { patchMsg(key, function (x) { return x.id === dup.id; }, { sid: m.id }); return; }
+          var th = (inst.state.threads[key] || []), dup = null, kind = m.kind;
+          for (var i = th.length - 1; i >= 0 && i >= th.length - 8; i--) {
+            var x = th[i];
+            if (x.from !== 'me' || x.srv || x.sidLock) continue;
+            if (kind === 'sticker' ? x.type === 'stk' : mm.type === 'rp' || mm.type === 'tf' ? x.type === mm.type && +x.amt === +mm.amt : kind === 'image' ? !!x.upl : kind === 'voice' ? !!x.voice : (!x.sid && x.text === mm.text && !x.type)) { dup = x; break; }
+          }
+          if (dup) {
+            var patch = { sid: m.id, srv: true };
+            if (kind === 'sticker') { patch.stkId = dup.stkId || dup.sid; if (patch.stkId) localMapPut('stk', m.id, patch.stkId); }
+            if (mm.type === 'rp' || mm.type === 'tf') { if (dup.skin) localMapPut('skin', m.id, { skin: dup.skin, mimg: dup.mimg || '' }); patch.st = mm.st === 'got' || mm.st === 'back' ? mm.st : dup.st; }
+            if (kind === 'image') patch.picSrv = mm.pic;
+            patchMsg(key, function (y) { return y.id === dup.id; }, patch);
+            return;
+          }
         }
         inst.push(key, [mm]);
         if (mm.from === 'npc' && inst.state.typing === key) inst.setState({ typing: null });
@@ -999,7 +1058,13 @@
       } else if (ev.type === 'message_update' && ev.message) {
         var key2 = keyOfConv[ev.message.conversationId];
         var mm2 = key2 && mapMsg(ev.message);
-        if (mm2) patchMsg(key2, function (x) { return x.sid === ev.message.id; }, { text: mm2.text });
+        // 內容或類型改了（例如文字變成語音、照片生好了、紅包被領取或退回）：整則換成新的樣子；自己點開過的紅包維持已領取
+        if (mm2) patchMsg(key2, function (x) { return x.sid === ev.message.id; }, function (old) {
+          var p = Object.assign({}, mm2); delete p.ts;
+          ['voice', 'pic', 'picCap', 'picGrad', 'type', 'stkUrl', 'card'].forEach(function (k) { if (!(k in p)) p[k] = undefined; });
+          if (old.from === 'npc' && old.st === 'got' && p.st === 'new') p.st = 'got';
+          return p;
+        });
       } else if (ev.type === 'typing') {
         var key3 = keyOfConv[ev.conversationId];
         if (!key3) return;
@@ -1042,10 +1107,33 @@
     });
     if (!on || document.getElementById('wx-css')) return;
     var l = document.createElement('link'); l.id = 'wx-css'; l.rel = 'stylesheet'; l.href = 'wx.css'; document.head.appendChild(l);
-    var sc = document.createElement('script'); sc.src = 'wx.js';
-    // 等微信風格蓋好畫面再顯示，原本的列表不會先閃一下
-    if (W.hold) W.hold(new Promise(function (res) { sc.onload = function () { setTimeout(res, 0); }; sc.onerror = res; }));
+    // 主題庫先到（消息列表一開始就是選好的主題），再蓋微信風格；等它蓋好畫面再顯示，原本的列表不會先閃一下
+    var ready = loadScript('wx-themes.js').then(function () { return loadScript('wx.js'); }).then(function () { return new Promise(function (res) { setTimeout(res, 0); }); });
+    if (W.hold) W.hold(ready);
+  });
+
+  // ============================================================
+  // 聊天室加強（chat-plus.js）：照片（看圖、讀字）、語音訊息播放、按住說話、紅包打開動畫與封面、轉帳、AI 的卡片
+  // ============================================================
+  function loadScript(src) {
+    var have = document.querySelector('script[data-wos-src="' + src + '"]');
+    if (have) return have.__p || Promise.resolve(true);
+    var sc = document.createElement('script'); sc.src = src; sc.setAttribute('data-wos-src', src);
+    sc.__p = new Promise(function (res) { sc.onload = function () { res(true); }; sc.onerror = function () { res(false); }; });
     document.head.appendChild(sc);
+    return sc.__p;
+  }
+  W.loadScript = loadScript;
+  W.adapt('Main', function () {
+    if (!LIVE || document.getElementById('xp-css')) return;
+    var l = document.createElement('link'); l.id = 'xp-css'; l.rel = 'stylesheet'; l.href = 'chat-plus.css'; document.head.appendChild(l);
+    loadScript('wx-themes.js').then(function () { return loadScript('chat-plus.js'); });
+  });
+
+  // 朋友圈：聊天主題也有朋友圈的版本，跟著消息列表的主題一起換
+  W.adapt('Moments', function () {
+    if (!LIVE) return;
+    loadScript('wx-themes.js').then(function (ok) { if (ok && window.WXT) window.WXT.moments(W); });
   });
 
   // ============================================================

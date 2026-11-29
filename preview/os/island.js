@@ -852,7 +852,7 @@
       ["christmas", "冬日奇蹟之樹", "雪夜玻璃溫室裡點亮的聖誕樹"],
       ["valentine", "巧克力情書", "封存在巧克力裡的一封信"],
       ["gothic", "薔薇夜宴", "午夜之後才綻放的薔薇花園"],
-      ["auto", "自動・節日", "聖誕、情人節、萬聖節前後自動換，其他時候是蒸汽夢境"]
+      ["auto", "自動・節日", "聖誕、情人節、萬聖節前後自動換，其他時候是深藍夢境"]
     ];
     return `<h3>開場與主題</h3><div class="fxp-group">` +
       `<label class="fxp-row"><span><b>手機跟著開場主題</b><small>桌布、App 圖示、時間與文字、小組件、靈動島與通知，都換成開場的風格</small></span><input class="fxp-sw" type="checkbox" role="switch" name="wos-dreamui"${ui ? " checked" : ""} aria-label="手機跟著開場主題"></label>` +

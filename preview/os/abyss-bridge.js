@@ -29,6 +29,8 @@
     var st0 = get('warmth.intro.settings');
     if (st0 && !st0.v) { if (st0.theme === 'auto') st0.theme = 'abyss'; st0.v = 2; set('warmth.intro.settings', st0); }
   }
+  // 預設主題是深藍夢境：這一版第一次打開時換回深藍一次（外殼通常已經換過了），之後照使用者自己選的
+  if (!raw('warmth.intro.v3')) { var st3 = get('warmth.intro.settings') || {}; st3.theme = 'abyss'; st3.v = 3; set('warmth.intro.settings', st3); try { LS && LS.setItem('warmth.intro.v3', '1'); } catch (e) {} }
   if (!raw('warmth.profile') && get('abyss.profile')) set('warmth.profile', get('abyss.profile'));
   if (!raw('warmth.water') && get('abyss.water')) set('warmth.water', get('abyss.water'));
 
