@@ -1,0 +1,7 @@
+# 餘溫自建 TTS（Chatterbox 的 HTTP 包裝）
+# 需要 Python 3.11。GPU 版的 torch 請照 https://pytorch.org 的指示另裝對應 CUDA 版本，
+# 再裝下面這些；chatterbox-tts 會帶進它自己 pin 的相依套件。
+chatterbox-tts
+fastapi
+uvicorn[standard]
+python-multipart
