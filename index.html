@@ -2,6 +2,25 @@
 <html lang="zh-Hant-TW">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // 開場動畫（intro/）：在同一個瀏覽分頁裡第一次打開正式網址時先播，播完或跳過再回到這裡（?from=intro），並略過舊的開機動畫（yw_boot）。
+      // 只在一般開啟時轉過去：網址帶參數（登入回呼、分享）或 hash 路由時不轉；開場設定選「關閉」、或裝置開了減少動態效果（且沒在開場設定裡改過）也不轉。
+      (function () {
+        try {
+          if (window.top !== window) return;
+          var ss = sessionStorage, q = location.search;
+          if (/[?&]from=intro(&|$)/.test(q)) { ss.setItem("yw_boot", "1"); ss.setItem("warmth.intro.session", "1"); history.replaceState(null, "", location.pathname + location.hash); return; }
+          if (q || (location.hash && location.hash !== "#" && location.hash !== "#/")) return;
+          if (ss.getItem("warmth.intro.session")) return;
+          var st = null; try { st = JSON.parse(localStorage.getItem("warmth.intro.settings") || "null"); } catch (e) {}
+          if (st && st.intro === "off") return;
+          var calm = st && st.reduce != null ? st.reduce === true : !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+          if (calm) return;
+          ss.setItem("warmth.intro.session", "1");
+          location.replace("intro/");
+        } catch (e) {}
+      })();
+    </script>
     <meta name="theme-color" content="#070d1f" />
 <meta name="yw-build" content="1126-1240-voice-vad" />
     <script>
