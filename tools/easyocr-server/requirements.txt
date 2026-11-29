@@ -1,0 +1,8 @@
+# 餘溫自建 OCR 後端（EasyOCR 的 HTTP 包裝）
+# GPU 版 torch 請先照 https://pytorch.org 裝對應 CUDA 的版本，再裝下面這些。
+# easyocr 會帶進 torch、opencv、Pillow 等相依套件。
+easyocr
+fastapi
+uvicorn[standard]
+pillow
+numpy

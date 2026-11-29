@@ -268,6 +268,7 @@
       }).join('') + '</div>' +
       '<p class="note" id="oc-mode-note" style="margin:6px 2px 12px">' + esc(ocModeNote(oc.mode)) + '</p>' +
       field('oc-key', 'Google API Key<em>' + (oc.key ? '（已設定' + (oc.engine ? '・' + esc(OC.engineName(oc.engine)) : '') + '）' : '（選填，備用）') + '</em>', oc.key, 'AIza…', 'text', true) +
+      field('oc-url', '自建後端網址<em>（選填，例如 EasyOCR）</em>', oc.server || '', 'https://你的機器:8000/ocr', 'text') +
       '<div class="row2"><button type="button" class="btn" data-act="oc-test">測試辨識</button><button type="button" class="btn p" data-act="oc-save">儲存</button></div><div id="oc-res" aria-live="polite"></div>' +
       '<p class="note" style="margin:12px 2px 0">後端的 Google 金鑰放在 Supabase，不會出現在網頁裡，換手機、加到主畫面都不用再貼。<a class="lnk" href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/supabase/functions/ocr/README.md" target="_blank" rel="noopener">怎麼架後端</a></p></div>';
     m.innerHTML = h;
@@ -589,7 +590,9 @@
       if (!OCR) { resO.innerHTML = '<div class="result bad">文字辨識還沒載入，重新打開這頁再試</div>'; return; }
       var kv = String(($('#oc-key') || {}).value || '').trim();
       if (kv && !/^AIza[0-9A-Za-z_\-]{20,}$/.test(kv)) { resO.innerHTML = '<div class="result bad">這看起來不像 Google 的 API Key（應該是 AIza 開頭）</div>'; return; }
-      OCR.setConfig({ key: kv });
+      var uv = String(($('#oc-url') || {}).value || '').trim().replace(/\/$/, '');
+      if (uv && !/^https?:\/\//i.test(uv)) { resO.innerHTML = '<div class="result bad">自建後端網址要以 http(s):// 開頭</div>'; return; }
+      OCR.setConfig({ key: kv, server: uv });
       if (a === 'oc-save') { resO.innerHTML = '<div class="result ok">' + (kv ? '已儲存：後端不能用時，這台裝置會用這把金鑰讀字' : '已儲存（沒有這台裝置的金鑰：後端不能用時改用離線辨識）') + '</div>'; return; }
       resO.innerHTML = resultHtml('wait');
       OCR.test().then(function (r) {
