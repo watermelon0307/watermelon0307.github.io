@@ -993,6 +993,40 @@ body.rm .hc-stage.printing .hc, body.rm .hc-stage.printing .hc-scan { animation:
 .iso-tools[hidden], .iso-edit[hidden] { display: none; }
 .iso-edit { flex-direction: column; align-items: stretch; width: min(560px, calc(100% - 16px)); }
 .iso-er { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
+/* 公寓擴充：主題、料理、飲料、狀態、貼紙 */
+.iso-thg { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 6px; margin: 8px 0; }
+.iso-tht { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; background: rgba(34, 27, 66, .8); box-shadow: inset 0 0 0 1px var(--line); text-align: center; }
+.iso-tht[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--lamp); background: rgba(255, 196, 107, .12); }
+.iso-tht b { font-size: 12px; } .iso-tht small { font-size: 10px; color: var(--mist); font-family: var(--f-tech); letter-spacing: .02em; }
+.iso-sw2 { width: 72px; height: 48px; image-rendering: pixelated; box-shadow: 0 0 0 1px rgba(0, 0, 0, .4); }
+.iso-vsw { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .35); }
+.iso-steps { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; padding: 0; margin: 0 0 10px; }
+.iso-steps li { font-size: 11px; padding: 2px 6px; box-shadow: inset 0 0 0 1px var(--line); color: var(--mist); }
+.iso-steps li.on { color: var(--lamp-ink); background: var(--lamp); box-shadow: none; font-weight: 700; }
+.iso-steps li.done { color: var(--paper); box-shadow: inset 0 0 0 1px rgba(255, 196, 107, .5); }
+.iso-rg { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 6px; margin: 8px 0; }
+.iso-rc { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px; background: rgba(34, 27, 66, .8); box-shadow: inset 0 0 0 1px var(--line); text-align: center; }
+.iso-rc canvas { width: 84px; height: auto; image-rendering: pixelated; }
+.iso-rc b { font-size: 13px; } .iso-rc small { font-size: 11px; color: var(--mist); }
+.iso-dish { display: block; margin: 4px auto 8px; width: min(62vw, 224px); height: auto; image-rendering: pixelated; }
+.iso-drink { width: min(46vw, 168px); }
+.iso-big { display: block; width: 100%; min-height: 52px; font-size: 16px; margin: 8px 0; }
+.iso-prog { height: 10px; margin: 10px 0; background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px var(--line); }
+.iso-prog i { display: block; height: 100%; width: var(--v); background: var(--pink); transition: width .12s; }
+.iso-bar { position: relative; height: 24px; margin: 14px 0; background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px var(--line); }
+.iso-bar .z { position: absolute; top: 0; bottom: 0; background: rgba(122, 240, 200, .35); box-shadow: inset 0 0 0 1px #7AF0C8; }
+.iso-bar .n { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1px; background: var(--lamp); }
+.iso-stl { display: grid; gap: 6px; margin: 8px 0; }
+.iso-st { display: grid; grid-template-columns: 3em 1fr 2.4em; align-items: center; gap: 8px; font-size: 13px; }
+.iso-st i { height: 8px; background: linear-gradient(90deg, var(--c) var(--v), rgba(255, 255, 255, .08) var(--v)); box-shadow: inset 0 0 0 1px var(--line); }
+.iso-st b { text-align: right; font-family: var(--f-tech); font-size: 16px; }
+.iso-view { display: block; width: min(86vw, 384px); height: auto; margin: 0 auto 8px; image-rendering: pixelated; box-shadow: 0 0 0 2px var(--line); }
+.iso-stk { display: block; width: min(78vw, 280px); height: auto; margin: 0 auto 8px; image-rendering: pixelated; touch-action: none; cursor: crosshair; box-shadow: 0 0 0 2px var(--line); }
+.iso-bp { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 10px; background: rgba(34, 27, 66, .8); box-shadow: inset 0 0 0 1px var(--line); }
+.iso-bp b { font-size: 14px; } .iso-bp small { font-size: 11px; color: var(--mist); display: block; }
+.iso-bp .grow2 { margin-left: auto; }
+.iso-rb canvas { width: 56px; height: auto; image-rendering: pixelated; }
+
 .iso-b { flex: 0 0 auto; min-width: 44px; min-height: 38px; padding: 4px 10px; font-size: 12px; font-weight: 700; color: var(--paper); background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .12); }
 .iso-b:focus-visible { outline: 2px solid var(--lamp); outline-offset: 1px; }
 @media (hover: hover) { .iso-b:hover { background: rgba(255, 255, 255, .12); } }
@@ -22129,13 +22163,13 @@ window.NC3D = new NC();
     const dZone = id => CITY3D.ZONES.find(z => z.id === id) || CITY3D.ZONES[0];
     const LIFE0 = () => ({ v: 1, nick: '', gender: '', genderCustom: '', birthplace: 'local', lang: 'zh', voice: 'clear', bg: 'newcomer', career: 'free', randomLife: false, model: '', preset: '', photo: '', cno: 0, level: 1,
       district: '', residence: '', entered: false, money: 20000, day: 1, min: 540, weather: 'clear', st: { energy: 82, hunger: 68, mood: 72, hygiene: 80 }, flags: {}, log: [], npc: {}, inv: { snack: 2 },
-      talent: '', attrs: {}, origin: '', upbring: '', sur: '', given: '', lamp: 1, lampTone: 'warm', curtain: false, plant: { water: 60, grow: 0 }, pet: { fed: 60, joy: 60 }, msgs: [], loc: 'home', px: 640, music: false, playlist: 0, pcfg: null, skill: {}, home: null, homeView: '' });
+      talent: '', attrs: {}, origin: '', upbring: '', sur: '', given: '', lamp: 1, lampTone: 'warm', curtain: false, plant: { water: 60, grow: 0 }, pet: { fed: 60, joy: 60 }, msgs: [], loc: 'home', px: 640, music: false, playlist: 0, pcfg: null, skill: {}, home: null, homeView: '', recipes: [], album: [] });
     function cleanLifeImpl(o) {
       const d = LIFE0(); if (!o || typeof o !== 'object') return d;
       for (const k of Object.keys(d)) if (o[k] !== undefined && o[k] !== null && typeof o[k] === typeof d[k]) d[k] = o[k];
       for (const k of Object.keys(LIFE0().st)) d.st[k] = clamp(Number(d.st[k]) || 0, 0, 100);
       d.day = Math.max(1, Math.round(d.day) || 1); d.min = clamp(Math.round(d.min) || 0, 0, 1439); d.money = Math.max(0, Math.round(d.money) || 0);
-      if (!Array.isArray(d.log)) d.log = []; d.log = d.log.slice(-60); if (!Array.isArray(d.msgs)) d.msgs = [];
+      if (!Array.isArray(d.log)) d.log = []; d.log = d.log.slice(-60); if (!Array.isArray(d.msgs)) d.msgs = []; if (!Array.isArray(d.recipes)) d.recipes = []; if (!Array.isArray(d.album)) d.album = [];
       if (typeof d.photo !== 'string' || !/^data:image\//.test(d.photo)) d.photo = '';
       if (!DIDS.includes(d.district)) d.district = ''; if (!/^(home|district:[a-z]+)$/.test(d.loc)) d.loc = 'home';
       return d;
@@ -22573,7 +22607,7 @@ window.NC3D = new NC();
       lamp: [{ t: '開關', m: 0, run: l => { l.lamp = l.lamp ? 0 : 2; return l.lamp ? '開燈。' : '關燈。'; } }, { t: '亮度', m: 0, run: l => { l.lamp = (l.lamp % 3) + 1; return '亮度 ' + l.lamp + '／3'; } }, { t: '環境色調', m: 0, run: l => { l.lampTone = { warm: 'cool', cool: 'neon', neon: 'warm' }[l.lampTone] || 'warm'; return '色調：' + { warm: '暖黃', cool: '冷白', neon: '霓虹粉紫' }[l.lampTone]; } }],
       wardrobe: [{ t: '換裝', m: 15, run: () => { go('editor', { step: 'wear' }); return ''; } }, { t: '整理衣物', m: 20, fx: { mood: 4 }, run: () => '把衣服依顏色排好了。' }, { t: '建立穿搭', m: 5, run: () => { go('editor', { step: 'wear' }); return ''; } }],
       mirror: [{ t: '查看外觀', m: 2, run: () => { openMirror(); return ''; } }, { t: '整理妝容', m: 15, run: () => { go('editor', { step: 'face' }); return ''; } }, { t: '拍證件照', m: 10, run: () => { go('photo', { from: 'city' }); return ''; } }],
-      bed: [{ t: '睡覺', m: -1, need: l => (l.min >= 1260 || l.min < 300 || l.st.energy < 35 ? true : '還不睏（晚上 9 點後或體力低於 35）'), run: l => { const until = 7 * 60, m = ((until - l.min) + 1440) % 1440 || 480; passTime(m, { sleep: true }); l.st.energy = 100; return '睡到早上 7 點，精神飽滿。'; }, ex: 'asleep', sleep: 1 },
+      bed: [{ t: '睡覺', m: -1, need: l => (l.min >= 1260 || l.min < 300 || l.st.energy < 35 ? true : '還不睏（晚上 9 點後或體力低於 35）'), run: l => { const al = l.home && l.home.alarm != null ? l.home.alarm : null, until = al != null ? al : 7 * 60, m = ((until - l.min) + 1440) % 1440 || 480; passTime(m, { sleep: true }); l.st.energy = al != null && al < 420 ? Math.round(clamp(100 - (420 - al) / 60 * 8, 40, 100)) : 100; if (al != null) l.flags.ring = 1; return al != null ? '鬧鐘在 ' + fmtMin(al) + ' 響了，起床！' : '睡到早上 7 點，精神飽滿。'; }, ex: 'asleep', sleep: 1 },
         { t: '小睡', m: 60, fx: { energy: 22 }, run: () => '睡了一個短短的午覺。', ex: 'asleep', sleep: 1 }, { t: '閱讀', m: 30, fx: { mood: 7, energy: -2 }, run: () => '窩在床上看漫畫。', ex: 'x01i' }, { t: '整理床鋪', m: 10, fx: { mood: 3 }, run: l => { l.flags.bedMade = l.day; return '床鋪得平平整整。'; } }]
     };
     const ITEM = { snack: '零食', ingredient: '食材', ticket: '咖啡館招待券', drink: '飲料' };
@@ -22821,6 +22855,7 @@ window.NC3D = new NC();
       };
       return P;
     }
+    const STK_PAL0 = ['', '#2A2140', '#F4F1F8', '#FF5CA8', '#FF8FB8', '#E8304A', '#FF9A3A', '#FFE14D', '#7AD08A', '#3A9A4A', '#3FF6FF', '#5AC8F0', '#5A7FC0', '#B48CFF', '#C8704A', '#D9B884'], STK_DEF0 = '0000000000000000000000000000000000011110011110000014444114444100014224444444431001424444444433100144444444443310014444444444331000144444443331000001444444331000000014444331000000000144331000000000001331000000000000011000000000000000000000000000000000000000';
     /* 布料材質：絨布（柔光）、皮革（亮面反光）、亞麻（顆粒） */
     const FABRIC = { velvet: '絲絨', leather: '皮革', linen: '亞麻' };
     function fabricTex(P, Q, m, ft, mt) {
@@ -22985,6 +23020,99 @@ window.NC3D = new NC();
       deck: { n: '陽台躺椅', cat: '戶外家具', f: [1, 2], h: 30, price: 1500, c: ['#B88A5E', '#7AD0C8'], acts: 'deck', an: [[1, 1], [-1, 1]], seat: { k: 'sit', a: 0.5, b: 1.0, z: 16 }, desc: '躺著看城市夜景、休息。',
         draw(P, it) { const W = P.M(it.c[0]), A = P.M(it.c[1]); P.box(0.1, 0.1, 0, 0.9, 1.9, 12, W); P.box(0.15, 0.4, 12, 0.85, 1.85, 15, A, { tt: 6 }); P.poly([[0.12, 0.1, 12], [0.88, 0.1, 12], [0.88, 0.45, 32], [0.12, 0.45, 32]], A, 4); } },
       /* ---------- 牆面家具（畫在後牆上，不佔地板） ---------- */
+      alarm: { n: '鬧鐘小桌', cat: '家電', f: [1, 1], h: 54, price: 900, c: ['#F4E3C8', '#FF8FB8'], acts: 'alarm', an: [[0, 1], [1, 0]], desc: '小圓桌上的雙鈴鬧鐘：設定起床時間、貪睡、關掉。睡覺時會在設定的時間叫你起床。',
+        draw(P, it, st) { const W = P.M(it.c[0]), A = P.M(it.c[1]), K = P.M('#2A2140'), Wh = P.M('#F8F6FA');
+          P.box(0.3, 0.3, 0, 0.7, 0.7, 3, W, { flat: 1 }); P.box(0.46, 0.46, 3, 0.54, 0.54, 30, W, { flat: 1 }); P.box(0.16, 0.16, 30, 0.84, 0.84, 34, W, { tt: 6 });
+          P.box(0.32, 0.42, 34, 0.68, 0.6, 50, A); P.face(0.32, 0.42, 34, 0.68, 0.6, 50, '+b', Q => { P.qcirc(Q, 0.5, 0.5, 0.36, 0.32, Wh, 6); P.qline(Q, [[0.5, 0.5], [0.5, 0.76]], K, 2); P.qline(Q, [[0.5, 0.5], [0.68, 0.5]], K, 2); });
+          P.ell(0.36, 0.5, 52, 2, 1.5, A, 6); P.ell(0.64, 0.5, 52, 2, 1.5, A, 6); P.line([[0.4, 0.5, 34], [0.34, 0.5, 31]], K, 3); P.line([[0.6, 0.5, 34], [0.66, 0.5, 31]], K, 3);
+          if (st.set) P.dot(0.5, 0.42, 51, P.M('#7AF0C8'), 7);
+          if (st.ring) { P.line([[0.22, 0.5, 50], [0.16, 0.5, 56]], A, 7); P.line([[0.78, 0.5, 50], [0.84, 0.5, 56]], A, 7); } } },
+      diffuser: { n: '香氛機', cat: '香氛', f: [1, 1], h: 46, price: 1200, c: ['#EDE6DA', '#B48CFF'], acts: 'aroma', an: [[0, 1], [1, 0]], light: { z: 30, r: 46 }, desc: '小木几上的超音波香氛機：薰衣草、柑橘、櫻花、雪松、海洋；開著會冒出水霧，心情慢慢變好。',
+        draw(P, it, st) { const W = P.M('#B88A5E'), C = P.M(it.c[0]), A = P.M(it.c[1]);
+          for (const [a, b] of [[0.22, 0.22], [0.7, 0.22], [0.22, 0.7], [0.7, 0.7]]) P.box(a, b, 0, a + 0.08, b + 0.08, 20, W, { flat: 1 }); P.box(0.16, 0.16, 20, 0.84, 0.84, 24, W, { tt: 6 });
+          P.ell(0.5, 0.5, 25, 8, 4, C, 4); P.poly([[0.3, 0.5, 25], [0.7, 0.5, 25], [0.62, 0.5, 40], [0.38, 0.5, 40]], C, 5); P.ell(0.5, 0.5, 40, 5, 2, C, 6); P.dot(0.5, 0.5, 41, P.M('#2A2140'), 3);
+          P.poly([[0.32, 0.5, 27], [0.68, 0.5, 27], [0.67, 0.5, 30], [0.33, 0.5, 30]], A, st.on ? 7 : 4); } },
+      starlamp: { n: '星空投影燈', cat: '燈具', f: [1, 1], h: 34, price: 1800, c: ['#2A2140', '#B48CFF'], acts: 'star', an: [[0, 1], [1, 0]], light: { z: 26, r: 120, col: '170,150,255' }, desc: '圓頂上鑿滿小孔的投影燈：天黑後把星空、海洋、極光或櫻花投到牆上。',
+        draw(P, it, st) { const K = P.M(it.c[0]), A = P.M(it.c[1]), Y = P.M('#FFE9A8');
+          P.box(0.26, 0.26, 0, 0.74, 0.74, 10, K); P.ell(0.5, 0.5, 10, 9, 4, K, 4);
+          for (let k = 0; k < 6; k++) { const z = 10 + k * 3.4, r = Math.cos(k / 6 * Math.PI / 2) * 9; P.ell(0.5, 0.5, z, Math.max(1.5, r), Math.max(1, r * 0.45), A, k % 2 ? 5 : 4); }
+          for (let k = 0; k < 7; k++) { const an = k * 0.9, z = 12 + (k % 3) * 5; P.dot(0.5 + Math.cos(an) * 0.16, 0.5 + Math.sin(an) * 0.16, z, Y, st.on ? 7 : 3); } } },
+      plush: { back: [0, 0.2, 0, 2, 0.32, 92], wb: 1, n: '娃娃架', cat: '收藏', f: [2, 1], h: 92, price: 2600, c: ['#F4E3C8', '#FF8FB8'], acts: 'plush', an: [[1, 1], [0, 1]], desc: '三層開放式層架，排滿抱枕和絨毛娃娃：抱一抱、整理、換位置。',
+        draw(P, it, st) { const W = P.M(it.c[0]), cols = ['#FF8FB8', '#9FD8F0', '#F2C46B', '#C9B6F0', '#7AD08A', '#F4F1F8', it.c[1]], sd = st.seed || 0, E = P.M('#2A2140');
+          P.box(0, 0.2, 0, 2, 0.32, 92, W); P.box(0, 0.2, 0, 0.08, 0.96, 92, W);
+          for (const z of [0, 30, 60]) P.box(0.08, 0.3, z, 1.92, 0.96, z + 4, W, { tt: 6 });
+          for (let row = 0; row < 3; row++) for (let k = 0; k < 3; k++) { const a = 0.4 + k * 0.6, z = row * 30 + 4, m = P.M(cols[(row * 3 + k + sd) % cols.length]), ear = (row + k + sd) % 3;
+            P.ell(a, 0.66, z + 7, 7, 5, m, 4); P.ell(a, 0.66, z + 17, 6, 5, m, 5);
+            if (ear === 0) { P.dot(a - 0.12, 0.66, z + 23, m, 5); P.dot(a + 0.12, 0.66, z + 23, m, 5); } else if (ear === 1) { P.line([[a - 0.1, 0.66, z + 21], [a - 0.12, 0.66, z + 27]], m, 5, 2); P.line([[a + 0.1, 0.66, z + 21], [a + 0.12, 0.66, z + 27]], m, 5, 2); }
+            P.dot(a - 0.05, 0.72, z + 17, E, 2); P.dot(a + 0.05, 0.72, z + 17, E, 2); }
+          P.box(1.92, 0.2, 0, 2, 0.96, 92, W); P.box(0, 0.2, 88, 2, 0.96, 92, W, { tt: 6 }); } },
+      projector: { n: '投影機', cat: '家電', f: [1, 1], h: 44, price: 3800, c: ['#F4F1F8', '#5AC8F0'], acts: 'projector', an: [[0, 1], [1, 0]], desc: '腳架上的小投影機：把電影、動畫或遊戲投到後牆上，關燈後像私人影院。',
+        draw(P, it, st) { const C = P.M(it.c[0]), A = P.M(it.c[1]), K = P.M('#3A3446');
+          P.line([[0.5, 0.5, 30], [0.24, 0.3, 0]], K, 4); P.line([[0.5, 0.5, 30], [0.76, 0.3, 0]], K, 4); P.line([[0.5, 0.5, 30], [0.5, 0.82, 0]], K, 4);
+          P.box(0.3, 0.3, 30, 0.7, 0.72, 42, C); P.face(0.3, 0.3, 30, 0.7, 0.72, 42, '+b', Q => { P.qcirc(Q, 0.3, 0.5, 0.16, 0.3, K, 2); P.qcirc(Q, 0.3, 0.5, 0.08, 0.16, P.M('glass'), st.on ? 7 : 4); P.qdot(Q, 0.82, 0.7, A, st.on ? 7 : 3); }); } },
+      gamebox: { n: '遊戲主機', cat: '家電', f: [1, 1], h: 22, price: 3200, c: ['#2A2636', '#FF5CA8'], acts: 'game', an: [[0, 1], [1, 0]], desc: '矮櫃上的遊戲主機和兩支手把：單人遊戲、和朋友連線、整理遊戲片。',
+        draw(P, it, st) { const W = P.M('#B88A5E'), K = P.M(it.c[0]), A = P.M(it.c[1]), B = P.M('#5AC8F0');
+          P.box(0.08, 0.2, 0, 0.92, 0.9, 12, W); P.face(0.08, 0.2, 0, 0.92, 0.9, 12, '+b', (Q, ft) => { P.drawer(Q, 0.06, 0.15, 0.48, 0.85, W, ft); P.drawer(Q, 0.52, 0.15, 0.94, 0.85, W, ft); });
+          P.box(0.2, 0.28, 12, 0.7, 0.6, 19, K); P.dot(0.66, 0.6, 16, A, st.on ? 7 : 4);
+          P.box(0.2, 0.66, 12, 0.42, 0.82, 14, A); P.box(0.52, 0.66, 12, 0.74, 0.82, 14, B); } },
+      beanbag: { n: '懶骨頭', cat: '座椅', f: [1, 1], h: 30, price: 1300, c: ['#F2C46B', '#E85C8F'], mt: 'velvet', acts: 'beanbag', an: [[0, 1], [1, 0]], seat: { k: 'sit', a: 0.5, b: 0.55, z: 12 }, desc: '軟軟的懶骨頭：窩著滑手機、小睡、看書。',
+        draw(P, it, st) { const C = P.M(it.c[0]), A = P.M(it.c[1]);
+          P.ell(0.5, 0.5, 4, 14, 7, C, 3); P.ell(0.5, 0.5, 10, 13, 7, C, 4); P.ell(0.5, 0.38, 18, 10, 6, C, 5); if (!st.sit) P.ell(0.46, 0.42, 22, 6, 3, C, 6);
+          P.line([[0.28, 0.78, 8], [0.72, 0.78, 8]], A, 5); } },
+      robovac: { wb: 1, n: '掃地機器人', cat: '家電', f: [1, 1], h: 14, price: 2800, c: ['#F4F1F8', '#7AF0C8'], acts: 'robot', an: [[0, 1], [1, 0]], desc: '貼牆的充電座和掃地機器人：開始打掃時會在房間裡繞來繞去，地板會變乾淨。',
+        draw(P, it, st) { const C = P.M(it.c[0]), A = P.M(it.c[1]), K = P.M('#3A3446');
+          if (!st.bot) { P.box(0.3, 0.06, 0, 0.7, 0.2, 14, K); P.dot(0.5, 0.2, 10, A, st.out ? 4 : 7); if (st.out) return; }
+          P.ell(0.5, 0.55, 2, 10, 5, K, 3); P.ell(0.5, 0.55, 5, 10, 5, C, 5); P.ell(0.5, 0.5, 6, 4, 2, K, 4); P.dot(0.64, 0.66, 6, A, 7); } },
+      oven: { back: [0, 0.12, 0, 1, 1, 86], wb: 1, n: '嵌入式烤箱', cat: '廚具', f: [1, 1], h: 88, price: 4600, c: ['#EDE6DA', '#3A3446'], acts: 'oven', an: [[0, 1], [1, 0]], desc: '流理台下的嵌入式烤箱和四口爐：烘焙甜點（選食譜、裝飾、擺盤）、烤吐司。',
+        draw(P, it, st) { const C = P.M(it.c[0]), K = P.M(it.c[1]), O = P.M(st.on ? '#FF9A3A' : '#2A2140'), Wt = P.M('#F4F1F8');
+          P.box(0, 0.12, 0, 1, 1, 80, C); P.box(0, 0.08, 80, 1, 1, 86, P.M('#C9CEDC'), { tt: 6 });
+          P.face(0, 0.12, 0, 1, 1, 80, '+b', Q => { P.qrect(Q, 0.08, 0.18, 0.92, 0.7, K, 3); P.qrect(Q, 0.16, 0.26, 0.84, 0.6, O, st.on ? 6 : 2); P.qline(Q, [[0.16, 0.66], [0.84, 0.66]], Wt, 6); for (let k = 0; k < 4; k++) P.qdot(Q, 0.2 + k * 0.2, 0.84, K, 5); P.qrect(Q, 0.08, 0.04, 0.92, 0.12, K, 2); });
+          P.box(0.1, 0.18, 86, 0.9, 0.9, 87, P.M('#2A2636'), { flat: 1 }); for (const [a, b] of [[0.3, 0.36], [0.7, 0.36], [0.3, 0.7], [0.7, 0.7]]) P.ell(a, b, 87, 3, 1.5, P.M('#5A5468'), 4); } },
+      coffee: { back: [0, 0.12, 0, 1, 1, 40], wb: 1, n: '咖啡吧', cat: '廚具', f: [1, 1], h: 96, price: 5200, c: ['#B88A5E', '#C9CEDC'], acts: 'coffee', an: [[0, 1], [1, 0]], desc: '小吧台上的義式咖啡機：美式、拿鐵、摩卡；杯型、冰塊、甜度和拉花都可以自訂。',
+        draw(P, it, st) { const W = P.M(it.c[0]), S1 = P.M(it.c[1]), K = P.M('#2A2636'), Cu = P.M('#F4F1F8');
+          P.box(0, 0.12, 0, 1, 1, 54, W); P.face(0, 0.12, 0, 1, 1, 54, '+b', (Q, ft) => { P.drawer(Q, 0.06, 0.55, 0.94, 0.92, W, ft); P.drawer(Q, 0.06, 0.1, 0.94, 0.5, W, ft); }); P.box(0, 0.08, 54, 1, 1, 58, W, { tt: 6 });
+          P.box(0.14, 0.16, 58, 0.86, 0.6, 94, S1); P.face(0.14, 0.16, 58, 0.86, 0.6, 94, '+b', Q => { P.qrect(Q, 0.2, 0.3, 0.8, 0.5, K, 3); P.qdot(Q, 0.3, 0.84, P.M('#FF5CA8'), st.on ? 7 : 4); P.qdot(Q, 0.5, 0.84, P.M('#7AF0C8'), 5); });
+          P.box(0.3, 0.6, 72, 0.7, 0.74, 78, K); P.box(0.4, 0.62, 58, 0.6, 0.78, 66, Cu); P.box(0.66, 0.62, 58, 0.84, 0.82, 64, P.M('#E85C8F')); } },
+      drinkbar: { back: [0, 0.12, 0, 2, 1, 40], wb: 1, n: '手搖飲吧台', cat: '廚具', f: [2, 1], h: 92, price: 6800, c: ['#F4F1F8', '#7AD0C8'], acts: 'drink', an: [[1, 1], [0, 1]], desc: '三桶茶底、配料盒和封口機：自訂杯型、冰塊、茶底、甜度、配料和裝飾，存成自己的配方。',
+        draw(P, it, st) { const C = P.M(it.c[0]), A = P.M(it.c[1]), G = P.M('glass'), K = P.M('#3A3446');
+          P.box(0, 0.12, 0, 2, 1, 54, C); P.face(0, 0.12, 0, 2, 1, 54, '+b', (Q, ft) => { P.qrect(Q, 0, 0.84, 1, 1, A, 5); for (let k = 0; k < 3; k++) P.drawer(Q, 0.04 + k * 0.32, 0.1, 0.32 + k * 0.32, 0.74, C, ft); });
+          P.box(0, 0.08, 54, 2, 1, 58, A, { tt: 6 });
+          const tc = ['#C8783A', '#9AC85A', '#E8C8A0']; for (let k = 0; k < 3; k++) { const a = 0.2 + k * 0.42; P.box(a, 0.2, 58, a + 0.3, 0.46, 86, P.M(tc[k])); P.box(a, 0.2, 86, a + 0.3, 0.46, 90, K, { tt: 5 }); P.box(a + 0.1, 0.46, 64, a + 0.2, 0.52, 68, K); }
+          for (let k = 0; k < 4; k++) P.box(1.42 + (k % 2) * 0.24, 0.56 + Math.floor(k / 2) * 0.2, 58, 1.62 + (k % 2) * 0.24, 0.72 + Math.floor(k / 2) * 0.2, 62, P.M(['#2A2140', '#F2C46B', '#FF8FB8', '#7AF0C8'][k]));
+          P.box(0.3, 0.62, 58, 0.48, 0.8, 72, G); P.box(0.3, 0.62, 58, 0.48, 0.8, st.on ? 70 : 64, P.M('#C8925A')); } },
+      blender: { back: [0, 0.12, 0, 1, 1, 40], wb: 1, n: '果汁機檯', cat: '廚具', f: [1, 1], h: 92, price: 2400, c: ['#EDE6DA', '#FF8FB8'], acts: 'blender', an: [[0, 1], [1, 0]], desc: '矮櫃上的果汁機和水果籃：打果昔、做冰沙。',
+        draw(P, it, st) { const C = P.M(it.c[0]), A = P.M(it.c[1]), G = P.M('glass'), K = P.M('#3A3446');
+          P.box(0, 0.12, 0, 1, 1, 54, C); P.face(0, 0.12, 0, 1, 1, 54, '+b', (Q, ft) => P.drawer(Q, 0.08, 0.1, 0.92, 0.9, C, ft)); P.box(0, 0.08, 54, 1, 1, 58, C, { tt: 6 });
+          P.box(0.18, 0.24, 58, 0.5, 0.56, 66, A); P.box(0.22, 0.28, 66, 0.46, 0.52, 88, G); if (st.on) P.box(0.24, 0.3, 66, 0.44, 0.5, 80, P.M('#FF8FB8')); P.box(0.2, 0.26, 88, 0.48, 0.54, 91, K);
+          P.ell(0.72, 0.66, 59, 7, 3, P.M('#C8A878'), 4); P.dot(0.68, 0.62, 62, P.M('#F2C46B'), 6); P.dot(0.76, 0.68, 62, P.M('#E85C8F'), 6); P.dot(0.72, 0.6, 63, P.M('#7AD08A'), 6); } },
+      dishcab: { back: [0, 0.14, 0, 1, 1, 116], wb: 1, n: '碗盤櫃', cat: '收納', f: [1, 1], h: 118, price: 3600, c: ['#B88A5E', '#F4F1F8'], acts: 'dishcab', an: [[0, 1], [1, 0]], desc: '玻璃門碗盤櫃：選擇擺盤用的盤子、整理碗盤。',
+        draw(P, it) { const W = P.M(it.c[0]), Pl = P.M(it.c[1]), G = P.M('glass'), B = P.M('#7AA8D8');
+          P.box(0, 0.14, 0, 1, 1, 116, W); P.face(0, 0.14, 0, 1, 1, 116, '+b', (Q, ft) => { P.drawer(Q, 0.06, 0.04, 0.94, 0.3, W, ft); P.qrect(Q, 0.06, 0.34, 0.94, 0.96, W, ft - 1); P.qrect(Q, 0.1, 0.37, 0.9, 0.93, G, 4);
+            for (let r = 0; r < 3; r++) { const t0 = 0.42 + r * 0.17; P.qline(Q, [[0.1, t0], [0.9, t0]], W, ft); for (let k = 0; k < 4; k++) P.qcirc(Q, 0.2 + k * 0.2, t0 + 0.07, 0.07, 0.06, r === 1 ? B : Pl, 6, 8); } P.qline(Q, [[0.5, 0.37], [0.5, 0.93]], W, ft); }); } },
+      dishwash: { back: [0, 0.12, 0, 1, 1, 86], wb: 1, n: '洗碗機', cat: '廚具', f: [1, 1], h: 86, price: 4200, c: ['#C9CEDC', '#7AF0C8'], acts: 'dishwash', an: [[0, 1], [1, 0]], desc: '嵌入式洗碗機：用完餐把碗盤放進去，一鍵洗乾淨。',
+        draw(P, it, st) { const C = P.M(it.c[0]), A = P.M(it.c[1]), K = P.M('#3A3446');
+          P.box(0, 0.12, 0, 1, 1, 80, C); P.box(0, 0.08, 80, 1, 1, 86, P.M('#EDE6DA'), { tt: 6 });
+          P.face(0, 0.12, 0, 1, 1, 80, '+b', Q => { P.qrect(Q, 0.06, 0.06, 0.94, 0.86, C, 4); P.qline(Q, [[0.2, 0.8], [0.8, 0.8]], K, 6, 2); P.qrect(Q, 0.06, 0.9, 0.94, 0.97, K, 2); P.qdot(Q, 0.86, 0.935, A, st.on ? 7 : 4); P.qdot(Q, 0.76, 0.935, A, st.on ? 6 : 3); }); } },
+      pantry: { back: [0, 0.16, 0, 1, 1, 122], wb: 1, n: '食材櫃', cat: '收納', f: [1, 1], h: 122, price: 3200, c: ['#E8DCC8', '#C8704A'], acts: 'pantry', an: [[0, 1], [1, 0]], desc: '開放式食材櫃：罐子、米、麵條、香料；查看庫存、補貨（罐子會隨庫存變少）。',
+        draw(P, it, st) { const W = P.M(it.c[0]), A = P.M(it.c[1]), G = P.M('glass'), jar = ['#F2C46B', '#E85C8F', '#7AD08A', '#F4F1F8', '#C8925A', '#9FB4E0'];
+          P.box(0, 0.16, 0, 1, 0.26, 122, W); P.box(0, 0.16, 0, 0.08, 0.96, 122, W);
+          for (const z of [0, 32, 62, 92]) P.box(0.08, 0.26, z, 0.92, 0.96, z + 4, W, { tt: 6 });
+          const n = st.stock == null ? 9 : Math.min(9, st.stock); for (let k = 0; k < n; k++) { const row = Math.floor(k / 3), a = 0.24 + (k % 3) * 0.26, z = 4 + row * 30 + (row === 2 ? -2 : 0); P.box(a - 0.09, 0.5, z, a + 0.09, 0.68, z + 16, G); P.box(a - 0.08, 0.51, z, a + 0.08, 0.67, z + 11, P.M(jar[(k + row) % jar.length])); P.box(a - 0.09, 0.5, z + 16, a + 0.09, 0.68, z + 18, A); }
+          P.box(0.14, 0.4, 96, 0.86, 0.9, 112, P.M('#D9B884')); P.box(0.92, 0.16, 0, 1, 0.96, 122, W); P.box(0, 0.16, 118, 1, 0.96, 122, W, { tt: 6 }); } },
+      dryer: { back: [0.08, 0.12, 0, 0.92, 0.94, 70, 'vent'], wb: 1, n: '烘衣機', cat: '衛浴', f: [1, 1], h: 70, price: 4400, c: ['#E8EEF8', '#FF8FB8'], acts: 'dryer', an: [[0, 1], [1, 0]], desc: '烘衣機：洗好的衣服烘乾、收好（滾筒會轉）。',
+        draw(P, it, st) { const C = P.M(it.c[0]), A = P.M(it.c[1]), K = P.M('#4A4458'), G = P.M('glass');
+          P.box(0.08, 0.12, 0, 0.92, 0.94, 70, C); P.face(0.08, 0.12, 0, 0.92, 0.94, 70, '+b', Q => { P.qrect(Q, 0.04, 0.82, 0.96, 0.96, A, 4); P.qdot(Q, 0.78, 0.89, K, 2); P.qdot(Q, 0.86, 0.89, K, 2);
+            P.qcirc(Q, 0.5, 0.42, 0.34, 0.3, C, 6, 18); P.qcirc(Q, 0.5, 0.42, 0.26, 0.23, G, st.on ? 5 : 3, 18); for (let k = 0; k < 5; k++) P.qdot(Q, 0.36 + k * 0.07, 0.42, K, 3); }); } },
+      towel: { back: [0, 0.16, 0, 1, 1, 104], wb: 1, n: '毛巾櫃', cat: '衛浴', f: [1, 1], h: 104, price: 2200, c: ['#F4F1F8', '#9FD8F0'], acts: 'towel', an: [[0, 1], [1, 0]], desc: '開放層架放著摺好的毛巾和沐浴用品：換毛巾、補用品。',
+        draw(P, it) { const W = P.M(it.c[0]), cols = [it.c[1], '#FF8FB8', '#F8F6FA', '#F2C46B'];
+          P.box(0, 0.16, 0, 1, 0.26, 104, W); P.box(0, 0.16, 0, 0.08, 0.96, 104, W);
+          for (const z of [0, 34, 68]) P.box(0.08, 0.26, z, 0.92, 0.96, z + 4, W, { tt: 6 });
+          for (let r = 0; r < 2; r++) for (let k = 0; k < 3; k++) { const z = 4 + r * 34 + k * 7, m = P.M(cols[(r + k) % cols.length]); P.box(0.16, 0.36, z, 0.84, 0.88, z + 6, m, { tt: 6 }); P.line([[0.16, 0.88, z + 3], [0.84, 0.88, z + 3]], m, 3); }
+          P.box(0.2, 0.42, 72, 0.36, 0.56, 92, P.M('#7AD0C8')); P.box(0.44, 0.42, 72, 0.58, 0.56, 86, P.M('#E85C8F')); P.box(0.66, 0.42, 72, 0.8, 0.56, 89, P.M('#F2C46B'));
+          P.box(0.92, 0.16, 0, 1, 0.96, 104, W); P.box(0, 0.16, 100, 1, 0.96, 104, W, { tt: 6 }); } },
+      bathmat: { n: '浴室踏墊', cat: '布藝', f: [1, 1], h: 1, rug: 1, price: 300, c: ['#9FD8F0', '#F4F1F8'], acts: '', an: [], desc: '軟綿綿的踏墊：可以走在上面。',
+        draw(P, it) { const C = P.M(it.c[0]), A = P.M(it.c[1]); P.poly([[0.12, 0.18, 0], [0.88, 0.18, 0], [0.88, 0.82, 0], [0.12, 0.82, 0]], C, 5); P.line([[0.12, 0.18, 0], [0.88, 0.18, 0], [0.88, 0.82, 0], [0.12, 0.82, 0], [0.12, 0.18, 0]], C, 3); for (let k = 0; k < 4; k++) P.line([[0.2, 0.3 + k * 0.13, 0], [0.8, 0.3 + k * 0.13, 0]], A, 6); } },
+      sticker: { n: '像素貼紙', cat: '裝飾', wall: 1, w: 1, z0: 70, z1: 110, price: 200, c: ['#F4F1F8', '#FF8FB8'], acts: 'sticker', desc: '貼在牆上的 16×16 像素貼紙：用畫筆、橡皮擦、填色自己畫，或從預設圖案開始。' },
       window: { n: '窗戶', cat: '建築部件', wall: 1, w: 2, z0: 44, z1: 118, price: 3000, c: ['#F4F1F8', '#D88CA8'], acts: 'window', desc: '看窗外的城市與天氣；窗簾可以全開、半開、關閉。' },
       door: { n: '大門', cat: '建築部件', wall: 1, w: 1, z0: 0, z1: 112, price: 0, c: ['#7A5A8A', '#F2C46B'], acts: 'door', fixed: 1, desc: '出門前往城市；快遞和訪客會從這裡來。' },
       poster: { n: '海報', cat: '裝飾', wall: 1, w: 1, z0: 62, z1: 112, price: 400, c: ['#2A1F52', '#FF5CA8'], acts: '', desc: '換一張喜歡的海報。' },
@@ -23006,6 +23134,7 @@ window.NC3D = new NC();
     function isoWallArt(P, Q, it, st) {
       const M = P.M, C = M(it.c[0]), A = M(it.c[1]), K = M('#2A2140'), rect = (s0, t0, s1, t1, m, t) => P.L.poly([Q(s0, t0), Q(s1, t0), Q(s1, t1), Q(s0, t1)], m, t), ln = (pts, m, t, wd) => P.L.stroke(pts.map(p => Q(p[0], p[1])), m, t, 0, wd);
       switch (it.t) {
+        case 'sticker': { const px = it.px || STK_DEF0; for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const ci = parseInt(px[y * 16 + x], 16); if (ci) rect(x / 16, 1 - (y + 1) / 16, (x + 1) / 16, 1 - y / 16, M(STK_PAL0[ci]), 4); } } break;
         case 'window': rect(-0.04, -0.06, 1.04, 1.04, C, 5); rect(0.04, 0.04, 0.96, 0.96, M('#1A1430'), 2); rect(-0.08, -0.12, 1.08, -0.02, C, 6); ln([[0.5, 0.04], [0.5, 0.96]], C, 5, 2); ln([[0.04, 0.5], [0.96, 0.5]], C, 5);
           ln([[-0.1, 1.1], [1.1, 1.1]], M('#B48A3A'), 4, 2); { const cv = st.curtain === 2 ? 0.5 : st.curtain === 1 ? 0.3 : 0.12; for (const [s0, s1] of [[-0.08, cv], [1 - cv, 1.08]]) { rect(s0, -0.02, s1, 1.1, A, 4); for (let k = 1; k < 4; k++) ln([[s0 + (s1 - s0) * k / 4, 0], [s0 + (s1 - s0) * k / 4, 1.08]], A, 3); } } break;
         case 'door': rect(-0.06, 0, 1.06, 1.04, M('#F4F1F8'), 5); rect(0.06, 0, 0.94, 0.97, C, 4); rect(0.14, 0.52, 0.86, 0.9, C, 5); rect(0.14, 0.08, 0.86, 0.46, C, 3); rect(0.32, 0.64, 0.68, 0.84, M('glass'), 4); P.L.dot(...Q(0.8, 0.48), A, 6); rect(0.4, 0.92, 0.6, 0.95, A, 5); break;
@@ -23022,8 +23151,8 @@ window.NC3D = new NC();
     }
 
     /* ---------- 地板、牆面、房間 ---------- */
-    const FLOORS = { wood: ['木地板', '#B07A4E'], herring: ['人字拼', '#C29062'], tile: ['磁磚', '#DCE3EA'], carpet: ['地毯', '#9A8AC4'], concrete: ['水泥', '#9A9AA6'], tatami: ['榻榻米', '#C9C08A'], marble: ['大理石', '#E8E4EE'], deck: ['木棧板', '#9A6A44'], grass: ['草地', '#6FA25A'] };
-    const WALLS = { plain: ['素色', '#E9DCCB'], stripe: ['條紋', '#E8D6E0'], brick: ['磚牆', '#B8604A'], panel: ['木牆板', '#C79A6A'], grid: ['霓虹格線', '#2A2350'], floral: ['花紋', '#F2E2E8'], concrete: ['清水模', '#A8A8B2'], glass: ['全景玻璃', '#9FC4E8'] };
+    const FLOORS = { wood: ['木地板', '#B07A4E'], herring: ['人字拼', '#C29062'], tile: ['磁磚', '#DCE3EA'], carpet: ['地毯', '#9A8AC4'], concrete: ['水泥', '#9A9AA6'], tatami: ['榻榻米', '#C9C08A'], marble: ['大理石', '#E8E4EE'], deck: ['木棧板', '#9A6A44'], grass: ['草地', '#6FA25A'], checker: ['棋盤格', '#F4C8D6'], terrazzo: ['水磨石', '#E6E0D6'], cloud: ['雲朵絨毯', '#EEF0FF'], water: ['海洋磁磚', '#7CC6E6'], neon: ['霓虹地板', '#221C44'], parquet: ['方塊拼花', '#B98A5A'], velvet: ['絲絨地毯', '#7A2A4A'] };
+    const WALLS = { plain: ['素色', '#E9DCCB'], stripe: ['條紋', '#E8D6E0'], brick: ['磚牆', '#B8604A'], panel: ['木牆板', '#C79A6A'], grid: ['霓虹格線', '#2A2350'], floral: ['花紋', '#F2E2E8'], concrete: ['清水模', '#A8A8B2'], glass: ['全景玻璃', '#9FC4E8'], gingham: ['格紋', '#F8D2DC'], lace: ['蕾絲', '#F6E2EA'], damask: ['錦緞', '#4A1A2E'], cloud: ['雲朵', '#E6ECFF'], wave: ['波浪', '#BDE4F2'], holo: ['鐳射漸層', '#D6C8FF'], shoji: ['障子', '#EEE6D2'], gold: ['黑金牆板', '#262030'], canvas: ['畫布牆', '#ECE6DA'], heart: ['愛心', '#FBDDE8'], star: ['星星', '#DCD4FF'] };
     const ROOMS = { b: '臥室', l: '客廳', k: '廚房', w: '浴室', s: '工作室', d: '衣帽間', e: '玄關', p: '陽台', g: '花園', c: '走廊' };
     const ROOM_FLOOR = { b: 'carpet', l: 'wood', k: 'tile', w: 'tile', s: 'herring', d: 'carpet', e: 'concrete', p: 'deck', g: 'grass', c: 'wood' };
     const ROOM_WALL = { b: 'stripe', l: 'plain', k: 'plain', w: 'plain', s: 'panel', d: 'floral', e: 'plain', p: 'brick', g: 'brick', c: 'plain' };
@@ -23086,7 +23215,7 @@ window.NC3D = new NC();
       let guest = null;
       const ED = { on: false, sel: null, hist: [], fut: [], snap: null };
       const H = () => homeOf(L());
-      const TONE_N = { warm: '暖黃', cool: '冷白', neon: '霓虹粉' }, TONE_C = { warm: '255,206,140', cool: '210,230,255', neon: '255,110,220' };
+      const TONE_N = { warm: '暖黃', cool: '冷白', neon: '霓虹粉', pink: '櫻花粉', sunset: '夕陽橘', violet: '夢幻紫', aqua: '海洋藍', candle: '燭光' }, TONE_C = { warm: '255,206,140', cool: '210,230,255', neon: '255,110,220', pink: '255,170,200', sunset: '255,150,90', violet: '190,150,255', aqua: '110,210,255', candle: '255,180,90' };
       const now0 = () => performance.now();
 
       /* ---------- 家的資料 ---------- */
@@ -23228,10 +23357,12 @@ window.NC3D = new NC();
           if (kind === 'vent' || kind === 'dark') for (let k = 0; k < 6; k++) P.qline(Q, [[0.3, 0.3 + k * 0.07], [0.7, 0.3 + k * 0.07]], m, Math.max(1, ft - 1)); else P.grain(Q, m, Math.max(1, ft - 1), 3, kind !== 'fabric'); });
       }
       function segSprite(sg, h) {
-        const rc = sg.a, ws = (h.wall[rc] && h.wall[rc].s) || geo.T.walls && geo.T.walls[rc] || ROOM_WALL[rc], col = (h.wall[rc] && h.wall[rc].c) || WALLS[ws][1], k = 'seg|' + sg.dir + '|' + col; if (spr.has(k)) return spr.get(k);
-        const Tf = { f: sg.dir === 'u' ? [0.16, 1] : [1, 0.16], h: CUT }, pad = 8, W = (Tf.f[0] + Tf.f[1]) * HW + pad * 2, Hh = (Tf.f[0] + Tf.f[1]) * HH + CUT + pad * 2, OX = Tf.f[1] * HW + pad, OY = CUT + pad;
+        const rc = sg.a, ws = (h.wall[rc] && h.wall[rc].s) || geo.T.walls && geo.T.walls[rc] || ROOM_WALL[rc], col = (h.wall[rc] && h.wall[rc].c) || (WALLS[ws] || WALLS.plain)[1], HT = (h.wallMode || 'cut') === 'cut' ? CUT : WALL, k = 'seg|' + sg.dir + '|' + col + '|' + HT; if (spr.has(k)) return spr.get(k);
+        const Tf = { f: sg.dir === 'u' ? [0.16, 1] : [1, 0.16], h: HT }, pad = 8, W = (Tf.f[0] + Tf.f[1]) * HW + pad * 2, Hh = (Tf.f[0] + Tf.f[1]) * HH + HT + pad * 2, OX = Tf.f[1] * HW + pad, OY = HT + pad;
         const ctx = new PX.Ctx(Math.ceil(W), Math.ceil(Hh), { s: 1, cx: 0, cy: 0, ox: 0, oy: 0 }), Ly = ctx.layer(), P = isoPainter(ctx, Ly, { r: 0 }, Tf, OX, OY), m = P.M(col);
-        P.box(0, 0, 0, Tf.f[0], Tf.f[1], CUT, m, { tt: 6 }); P.box(0, 0, 0, Tf.f[0], Tf.f[1], 6, P.M('#5A4A5A'), { flat: 1 }); P.box(0, 0, CUT - 3, Tf.f[0], Tf.f[1], CUT, P.M('#3A3050'), { tt: 4 }); Ly.outline(); ctx.stamp(Ly);
+        P.box(0, 0, 0, Tf.f[0], Tf.f[1], HT, m, { tt: 6 }); P.box(0, 0, 0, Tf.f[0], Tf.f[1], 6, P.M('#5A4A5A'), { flat: 1 }); P.box(0, 0, HT - 3, Tf.f[0], Tf.f[1], HT, P.M('#3A3050'), { tt: 4 });
+        if (HT > CUT) { const rgb = PX.hexToRgb(col), tm = P.M((rgb[0] * 0.3 + rgb[1] * 0.59 + rgb[2] * 0.11) / 255 < 0.42 ? '#4A3E66' : '#F3EEE6'); P.box(0, 0, 6, Tf.f[0], Tf.f[1], 12, tm, { flat: 1, tt: 6 }); P.box(0, 0, HT - 10, Tf.f[0], Tf.f[1], HT - 3, tm, { flat: 1, tt: 6 }); }
+        Ly.outline(); ctx.stamp(Ly);
         const c = document.createElement('canvas'); put(c, { w: ctx.w, h: ctx.h, rgba: ctx.toRGBA() }); const s = { c, ox: OX, oy: OY, w: ctx.w, h: ctx.h }; spr.set(k, s); return s;
       }
       /* 人物（捏臉角色，0.5 倍）、訪客 */
@@ -23332,7 +23463,7 @@ window.NC3D = new NC();
         for (let u = 0; u < W; u++) if (geo.room(u, D - 1)) Ly.poly([S(u, D, 0), S(u + 1, D, 0), S(u + 1, D, -14), S(u, D, -14)], slab, 4);
         for (let v = 0; v < D; v++) if (geo.room(W - 1, v)) Ly.poly([S(W, v, 0), S(W, v + 1, 0), S(W, v + 1, -14), S(W, v, -14)], slab, 3);
         Ly.stroke([S(0, D, -2), S(W, D, -2), S(W, 0, -2)], M('#7AF0FF'), 4);
-        for (let v = 0; v < D; v++) for (let u = 0; u < W; u++) { const rc = geo.room(u, v); if (!rc) continue; const fsd = h.floor[rc] || {}, fs = FLOORS[fsd.s] ? fsd.s : ROOM_FLOOR[rc]; floorTile(Ly, M(fsd.c || FLOORS[fs][1]), fs, u, v, S); }
+        for (let v = 0; v < D; v++) for (let u = 0; u < W; u++) { const rc = geo.room(u, v); if (!rc) continue; const fsd = h.floor[rc] || {}, fs = FLOORS[fsd.s] ? fsd.s : ROOM_FLOOR[rc]; floorTile(Ly, M(fsd.c || FLOORS[fs][1]), fs, u, v, S, M); }
         winQ = []; wallHits = [];
         const wallStyle = rc => { const wd = h.wall[rc] || {}, ws = WALLS[wd.s] ? wd.s : (geo.T.walls && geo.T.walls[rc]) || ROOM_WALL[rc]; return [ws, wd.c || WALLS[ws][1]]; };
         for (let u = 0; u < W; u++) { const rc = geo.room(u, 0); if (rc) wallSeg(Ly, M, wallStyle(rc), (s, t) => S(u + s, 0, t * WALL), 5, S, 'R', u); }
@@ -23373,7 +23504,7 @@ window.NC3D = new NC();
         if (l.flags.parcel) { const p = S(e[0] + 1.3, e[1] + 0.5, 0); bg.fillStyle = '#C89A5A'; bg.fillRect(p[0] - 7, p[1] - 12, 14, 10); bg.fillStyle = '#A8784A'; bg.fillRect(p[0] - 7, p[1] - 12, 14, 2); bg.fillStyle = '#F4F1F8'; bg.fillRect(p[0] - 2, p[1] - 9, 5, 3); }
         return c;
       }
-      function floorTile(Ly, m, fs, u, v, S) {
+      function floorTile(Ly, m, fs, u, v, S, M) {
         const P4 = (a0, b0, a1, b1, t) => Ly.poly([S(u + a0, v + b0), S(u + a1, v + b0), S(u + a1, v + b1), S(u + a0, v + b1)], m, t), ln = (a0, b0, a1, b1, t, z) => Ly.stroke([S(u + a0, v + b0, z || 0), S(u + a1, v + b1, z || 0)], m, t);
         P4(0, 0, 1, 1, 4);
         switch (fs) {
@@ -23385,6 +23516,13 @@ window.NC3D = new NC();
           case 'tatami': P4(0.05, 0.05, 0.95, 0.95, 5); ln(0, 0, 1, 0, 2); ln(0, 0, 0, 1, 2); for (let k = 1; k < 6; k++) ln(0.08, k / 6, 0.92, k / 6, 4); break;
           case 'marble': { const a = isoHash(u, v * 3); ln(a, 0, a * 0.5 + 0.3, 1, 5); ln(0, a, 1, a * 0.7, 3); if ((u + v) % 2) P4(0, 0, 1, 1, 5); ln(a, 0, a * 0.5 + 0.3, 1, 3); } break;
           case 'grass': for (let k = 0; k < 9; k++) { const a = isoHash(u * 5 + k, v), b = isoHash(v * 3 + k, u); Ly.stroke([S(u + a, v + b), S(u + a + 0.02, v + b, 4)], m, isoHash(k, u) > 0.5 ? 5 : 3); } break;
+          case 'checker': { const W2 = M ? M('#FFF6F8') : m; for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) if (!((i + j) % 2)) Ly.poly([S(u + i / 2, v + j / 2), S(u + i / 2 + 0.5, v + j / 2), S(u + i / 2 + 0.5, v + j / 2 + 0.5), S(u + i / 2, v + j / 2 + 0.5)], W2, 5); } break;
+          case 'terrazzo': { const cs = M ? [M('#E8A0A0'), M('#8AB8C8'), M('#D8C080'), M('#6A6A7A')] : [m]; for (let k = 0; k < 11; k++) { const a = isoHash(u * 9 + k, v * 5 + 1), b = isoHash(v * 7 + k, u * 3 + 2), mm = cs[k % cs.length]; Ly.dot(...S(u + a, v + b), mm, k % 2 ? 4 : 5); if (k % 3 === 0) Ly.dot(...S(u + Math.min(0.98, a + 0.03), v + b), mm, 4); } } break;
+          case 'cloud': P4(0, 0, 1, 1, 5); for (let k = 0; k < 6; k++) { const a = isoHash(u * 3 + k, v * 11), b = isoHash(v * 13 + k, u * 7); ln(a, b, Math.min(1, a + 0.12), b, 6); ln(a + 0.02, Math.min(1, b + 0.04), Math.min(1, a + 0.1), Math.min(1, b + 0.04), 6); } for (let k = 0; k < 5; k++) Ly.dot(...S(u + isoHash(k * 5, u + v * 9), v + isoHash(v + k, u * 2 + 3)), m, 3); break;
+          case 'water': { ln(0, 0, 1, 0, 3); ln(0, 0, 0, 1, 3); const ph = isoHash(u, v) * 6.28; for (let k = 0; k < 3; k++) { const b = 0.2 + k * 0.3, pts = []; for (let q = 0; q <= 6; q++) pts.push(S(u + q / 6, v + b + Math.sin(q * 1.4 + ph + k) * 0.05)); Ly.stroke(pts, m, 6); } } break;
+          case 'neon': { P4(0, 0, 1, 1, 3); const nm = M ? M('#3FF6FF') : m, pm = M ? M('#FF5FD2') : m; Ly.stroke([S(u, v), S(u + 1, v)], nm, 3); Ly.stroke([S(u, v), S(u, v + 1)], nm, 3); if ((u * 7 + v * 3) % 5 === 0) Ly.dot(...S(u + 0.5, v + 0.5), pm, 5); } break;
+          case 'parquet': { const vt = (u + v) % 2; for (let k = 1; k < 4; k++) { if (vt) ln(k / 4, 0, k / 4, 1, 3); else ln(0, k / 4, 1, k / 4, 3); } ln(0, 0, 1, 0, 2); ln(0, 0, 0, 1, 2); if (vt) P4(0.25, 0, 0.5, 1, 5); else P4(0, 0.5, 1, 0.75, 5); } break;
+          case 'velvet': P4(0.04, 0.04, 0.96, 0.96, 5); for (let k = 0; k < 3; k++) { const a = isoHash(u * 2 + k, v * 5); ln(a * 0.6, 0.1 + k * 0.3, a * 0.6 + 0.35, 0.18 + k * 0.3, 6); } ln(0, 0, 1, 0, 3); ln(0, 0, 0, 1, 3); break;
         }
       }
       function wallSeg(Ly, M, sty, Q, tone, S, wall, idx) {
@@ -23399,6 +23537,17 @@ window.NC3D = new NC();
           case 'floral': for (let k = 0; k < 6; k++) { const p = Q(0.15 + (k % 3) * 0.33, 0.2 + Math.floor(k / 3) * 0.4 + (k % 2) * 0.1); Ly.dot(p[0], p[1], M('#E8A0B8'), 5); Ly.dot(p[0] + 1, p[1], M('#7AB86A'), 4); } break;
           case 'concrete': for (let k = 0; k < 4; k++) { const p = Q(0.25 + (k % 2) * 0.5, 0.3 + Math.floor(k / 2) * 0.4); Ly.dot(p[0], p[1], m, tone - 2); } ln([[0, 0.5], [1, 0.5]], tone - 1); break;
           case 'glass': { const gm = M('glass'); Ly.poly([Q(0.05, 0.06), Q(0.95, 0.06), Q(0.95, 0.96), Q(0.05, 0.96)], gm, 4); Ly.poly([Q(0.05, 0.06), Q(0.95, 0.06), Q(0.95, 0.96), Q(0.05, 0.96)], 0, 0, PX.ERASE); winQ.push({ Q: (s, t) => Q(ilerp(0.05, 0.95, s), ilerp(0.06, 0.96, t)), it: null, glassWall: 1 }); } break;
+          case 'gingham': { const t2 = Math.max(1, tone - 1), t3 = Math.max(1, tone - 2); for (let k = 0; k < 6; k++) if (k % 2) q(k / 6, 0, (k + 1) / 6, 1, t2); for (let r = 0; r < 14; r++) if (r % 2) q(0, r / 14, 1, (r + 1) / 14, t2); for (let k = 1; k < 6; k += 2) for (let r = 1; r < 14; r += 2) q(k / 6, r / 14, (k + 1) / 6, (r + 1) / 14, t3); } break;
+          case 'lace': { const t2 = Math.min(7, tone + 2); for (let r = 0; r < 5; r++) { const t0 = 0.18 + r * 0.15; for (let k = 0; k < 4; k++) { const s0 = (k + (r % 2) * 0.5) / 4; for (let a = 0; a < 5; a++) { const an = a / 4 * Math.PI; Ly.dot(...Q(s0 + 0.1 + Math.cos(an) * 0.08, t0 + Math.sin(an) * 0.035), m, t2); } } } for (let k = 0; k < 10; k++) Ly.dot(...Q((k + 0.5) / 10, 0.88), m, t2); ln([[0, 0.85], [1, 0.85]], Math.max(1, tone - 1)); } break;
+          case 'damask': { const gm = M('#B48A3A'); for (let r = 0; r < 3; r++) for (let k = 0; k < 2; k++) { const cs = 0.25 + k * 0.5, ct = 0.22 + r * 0.26 + (k % 2) * 0.13; Ly.poly([Q(cs, ct + 0.07), Q(cs + 0.16, ct), Q(cs, ct - 0.07), Q(cs - 0.16, ct)], m, Math.min(7, tone + 1)); Ly.dot(...Q(cs, ct), gm, 5); Ly.dot(...Q(cs, ct + 0.09), gm, 4); Ly.dot(...Q(cs, ct - 0.09), gm, 4); } } break;
+          case 'cloud': { const wm = M('#FFFFFF'); for (let k = 0; k < 3; k++) { const p = Q(0.2 + isoHash(idx * 3 + k, 5) * 0.6, 0.25 + k * 0.25 + isoHash(k, idx) * 0.08); Ly.ell(p[0], p[1], 6, 2, wm, 5); Ly.ell(p[0] - 4, p[1] + 1, 4, 2, wm, 5); Ly.ell(p[0] + 4, p[1] + 1, 4, 1.5, wm, 4); } } break;
+          case 'wave': { q(0, 0, 1, 0.3, Math.max(1, tone - 1)); for (let r = 0; r < 6; r++) { const t0 = 0.36 + r * 0.1, pts = []; for (let k = 0; k <= 8; k++) pts.push([k / 8, t0 + Math.sin((k + idx * 8) * 0.8 + r) * 0.02]); ln(pts, r % 2 ? Math.min(7, tone + 1) : Math.max(1, tone - 1)); } } break;
+          case 'holo': { const hc = ['#FFD6F2', '#D6DEFF', '#C8FFF0', '#FFF0C4', '#E2D0FF']; for (let r = 0; r < 10; r++) { const t0 = r / 10; Ly.poly([Q(0, t0), Q(1, t0), Q(1, t0 + 0.1), Q(0, t0 + 0.1)], M(hc[(r + idx) % hc.length]), tone); } for (let k = 0; k < 5; k++) Ly.dot(...Q(isoHash(idx * 5 + k, 9), 0.15 + isoHash(k, idx * 3) * 0.75), M('#FFFFFF'), 7); } break;
+          case 'shoji': { const wd = M('#8A6A4A'); Ly.poly([Q(0, 0), Q(1, 0), Q(1, 0.24), Q(0, 0.24)], wd, Math.max(2, tone - 1)); for (const s0 of [0, 1 / 3, 2 / 3]) Ly.stroke([Q(s0, 0.24), Q(s0, 1)], wd, 3); for (let r = 0; r < 6; r++) Ly.stroke([Q(0, 0.24 + r * 0.13), Q(1, 0.24 + r * 0.13)], wd, 3); } break;
+          case 'gold': { const gm = M('#D9B36C'); Ly.stroke([Q(0, 0.36), Q(1, 0.36)], gm, 5); Ly.stroke([Q(0, 0.38), Q(1, 0.38)], gm, 3); for (const s0 of [0.08, 0.92]) { Ly.stroke([Q(s0, 0.44), Q(s0, 0.9)], gm, 4); Ly.stroke([Q(s0, 0.08), Q(s0, 0.3)], gm, 3); } Ly.stroke([Q(0.08, 0.9), Q(0.92, 0.9)], gm, 4); Ly.stroke([Q(0.08, 0.44), Q(0.92, 0.44)], gm, 4); Ly.dot(...Q(0.5, 0.67), gm, 6); } break;
+          case 'canvas': { const cs = ['#E85C8F', '#5A7FC0', '#F2C46B', '#7AD08A', '#B48CFF']; for (let k = 0; k < 6; k++) { const mm = M(cs[(k + idx) % cs.length]), p = Q(isoHash(idx * 7 + k, wall === 'R' ? 2 : 4), 0.2 + isoHash(k * 3, idx + 1) * 0.65); Ly.dot(p[0], p[1], mm, 4); Ly.dot(p[0] + 1, p[1], mm, 5); Ly.dot(p[0], p[1] + 1, mm, 3); if (k % 2) for (let d = 1; d < 4; d++) Ly.dot(p[0], p[1] + 1 + d, mm, 4); } } break;
+          case 'heart': { const hm2 = M('#FF8FB8'); for (let r = 0; r < 4; r++) for (let k = 0; k < 2; k++) { const p = Q(0.25 + k * 0.5, 0.18 + r * 0.2 + (k % 2) * 0.1), x = Math.round(p[0]), y = Math.round(p[1]); for (const [dx, dy] of [[-1, 0], [1, 0], [-2, 1], [-1, 1], [0, 1], [1, 1], [2, 1], [-1, 2], [0, 2], [1, 2], [0, 3]]) Ly.dot(x + dx, y + dy, hm2, dy === 0 ? 6 : 5); } } break;
+          case 'star': { const sm = M('#FFFFFF'), ym = M('#FFE14D'); for (let k = 0; k < 5; k++) { const p = Q(isoHash(idx * 3 + k, 21) * 0.9 + 0.05, 0.16 + isoHash(k, idx * 7 + 2) * 0.74), x = Math.round(p[0]), y = Math.round(p[1]), mm = k % 2 ? ym : sm; Ly.dot(x, y, mm, 6); Ly.dot(x - 1, y, mm, 5); Ly.dot(x + 1, y, mm, 5); Ly.dot(x, y - 1, mm, 5); Ly.dot(x, y + 1, mm, 5); } } break;
         }
         if (ws !== 'glass') {
           /* 靠地板那一段、兩面牆的牆角暗一點（抖色）；踢腳板與天花線用跟牆色搭的飾條色 */
@@ -23435,6 +23584,11 @@ window.NC3D = new NC();
           case 'speaker': if (l.music) st.on = 1; break; case 'lamp': case 'night': if (it.on) st.on = 1; break;
           case 'plant': st.grow = Math.min(4, Math.floor((l.plant.grow || 0) / 2)); break; case 'shelf': st.books = Math.min(16, (l.skill.read || 0) * 2); break;
           case 'table': if (h.dish) st.dish = 1; break; case 'trash': if (h.chores && h.trash > 2) st.full = 1; break; case 'basket': if (h.chores && h.laundry > 2) st.full = 1; break; case 'catbed': if (l.pet.fed > 40) st.fed = 1; break;
+          case 'alarm': if (h.alarm != null) st.set = 1; if (l.flags.ring) { FX.ring = now + 5000; l.flags.ring = 0; SFX('ring'); } if ((FX.ring || 0) > now) st.ring = 1; break;
+          case 'diffuser': case 'starlamp': case 'projector': if (it.on) st.on = 1; break;
+          case 'gamebox': if ((FX.game || 0) > now) st.on = 1; break; case 'oven': if ((FX.oven || 0) > now) st.on = 1; break; case 'coffee': if ((FX.coffee || 0) > now) st.on = 1; break;
+          case 'blender': if ((FX.blend || 0) > now) st.on = 1; break; case 'drinkbar': if ((FX.drink || 0) > now) st.on = 1; break; case 'dishwash': if ((FX.dw || 0) > now) st.on = 1; break; case 'dryer': if ((FX.dry || 0) > now) st.on = 1; break;
+          case 'pantry': st.stock = Math.min(9, (l.inv.ingredient || 0) * 2 + (l.inv.snack || 0)); break; case 'plush': if (it.seed) st.seed = it.seed; break; case 'robovac': if (it.on === false) st.out = 1; break;
         }
         return st;
       }
@@ -23453,6 +23607,7 @@ window.NC3D = new NC();
           const sp = ws || idleSprite(a, tag === 'me' ? (roomExpr || S.expr) : 'smile', tag, now), bob = !ws && o.path.length ? (Math.floor(now / 140) % 2) : 0; list.push({ kind: tag, o, sp, u0: o.u - 0.22, v0: o.v - 0.22, u1: o.u + 0.22, v1: o.v + 0.22, x: Math.round(SX(o.u, o.v) - DV.T.ox), y: Math.round(SY(o.u, o.v) - FOOT - bob), w: DV.w, h: DV.h }); };
         who(actor, 'me', S.a); if (guest && !guest.gone) who(guest, 'npc:' + guest.id, guest.a || (guest.a = npcA(guest.id)));
         if (!cat.seat) { const cs = catSpr(cat.path.length ? (Math.floor(now / 160) % 2 ? 'walk1' : 'walk0') : cat.pose); list.push({ kind: 'cat', cs, u0: cat.u - 0.2, v0: cat.v - 0.2, u1: cat.u + 0.2, v1: cat.v + 0.2, x: Math.round(SX(cat.u, cat.v) - 15), y: Math.round(SY(cat.u, cat.v) - 24), w: 30, h: 26 }); }
+        if (RBOT.on && RBOT.it) { const s = itemSprite({ t: 'robovac', r: 0, c: RBOT.it.c, id: -9 }, { bot: 1 }); if (s) { const u0 = RBOT.u - 0.5, v0 = RBOT.v - 0.55; list.push({ kind: 'bot', s, x: SX(u0, v0) - s.ox, y: SY(u0, v0) - s.oy, w: s.w, h: s.h, u0: RBOT.u - 0.25, v0: RBOT.v - 0.25, u1: RBOT.u + 0.25, v1: RBOT.v + 0.25 }); } }
         return sortObjs(list);
       }
       const catC = {};
@@ -23469,7 +23624,13 @@ window.NC3D = new NC();
         if (it.t === 'tv' && o.st.on && (it.r === 0 || it.r === 3)) { const k = Math.floor(now / 220); for (let i = 0; i < 6; i++) { const p = P(0.4 + i * 0.2, 0.56, 30 + ((k + i * 3) % 5) * 5); ag.fillStyle = ['#FF5CA8', '#FFE14D', '#7AF0FF', '#FFFFFF'][(k + i) % 4]; ag.fillRect(p[0], p[1], 3, 2); } }
         if (it.t === 'aquarium') { for (let i = 0; i < 4; i++) { const ph = (now / 2600 + i * 0.27) % 1, a = 0.2 + (i % 2 ? ph : 1 - ph) * 1.6, p = P(a, 0.94, 44 + i * 6 + Math.sin(now / 500 + i) * 2); ag.fillStyle = ['#FF9A3A', '#FF5CA8', '#FFE14D', '#7AF0FF'][i]; ag.fillRect(p[0], p[1], 4, 2); ag.fillRect(p[0] + (i % 2 ? -1 : 4), p[1], 1, 2); }
           if (Math.floor(now / 400) % 3 === 0) { const p = P(1.3, 0.94, 50 + (now / 40) % 24); ag.fillStyle = 'rgba(255,255,255,.8)'; ag.fillRect(p[0], p[1], 1, 1); } }
-        if (it.t === 'washer' && o.st.on && (it.r === 0 || it.r === 3)) { const c = P(0.5, 0.94, 29); for (let i = 0; i < 3; i++) { const an = now / 160 + i * 2.1; ag.fillStyle = ['#E85C8F', '#5A7FC0', '#F4F1F8'][i]; ag.fillRect(Math.round(c[0] + Math.cos(an) * 6), Math.round(c[1] + Math.sin(an) * 5), 3, 3); } }
+        if ((it.t === 'washer' || it.t === 'dryer') && o.st.on && (it.r === 0 || it.r === 3)) { const c = P(0.5, 0.94, 29); for (let i = 0; i < 3; i++) { const an = now / 160 + i * 2.1; ag.fillStyle = ['#E85C8F', '#5A7FC0', '#F4F1F8'][i]; ag.fillRect(Math.round(c[0] + Math.cos(an) * 6), Math.round(c[1] + Math.sin(an) * 5), 3, 3); } }
+        if (it.t === 'diffuser' && o.st.on && !reduced() && Math.random() < 0.07) { const p = P(0.5, 0.5, 42); puff('steam', p[0], p[1]); }
+        if (it.t === 'coffee' && o.st.on && Math.random() < 0.1) { const p = P(0.5, 0.7, 68); puff('steam', p[0], p[1]); }
+        if (it.t === 'oven' && o.st.on && Math.random() < 0.05) { const p = P(0.5, 0.6, 88); puff('steam', p[0], p[1]); }
+        if (it.t === 'blender' && o.st.on) { const p = P(0.34, 0.4, 76); ag.fillStyle = Math.floor(now / 80) % 2 ? '#FFFFFF' : '#FF8FB8'; ag.fillRect(p[0] - 1, p[1], 3, 1); }
+        if (it.t === 'alarm' && o.st.ring && Math.floor(now / 120) % 2) { const p = P(0.5, 0.5, 58); ag.fillStyle = '#FFE14D'; ag.fillRect(p[0] - 7, p[1] - 3, 2, 1); ag.fillRect(p[0] + 6, p[1] - 3, 2, 1); ag.fillRect(p[0] - 1, p[1] - 7, 2, 2); }
+        if (it.t === 'gamebox' && o.st.on) { const p = P(0.66, 0.6, 16); ag.fillStyle = Math.floor(now / 300) % 2 ? '#FF5CA8' : '#7AF0FF'; ag.fillRect(p[0], p[1], 1, 1); }
         void l;
       }
       function wallAnim(now, l) {
@@ -23479,11 +23640,16 @@ window.NC3D = new NC();
       }
       /* ---------- 窗外：讀新霓市的時間與天氣（逐欄貼進斜的窗框） ---------- */
       function drawWindows(now, l, h) {
-        if (!winQ.length) return; const wv = windowView(l), rain = l.weather === 'rain';
-        for (const wq of winQ) { const Q = wq.Q, x0 = Math.round(Math.min(Q(0, 0)[0], Q(0, 1)[0])), x1 = Math.round(Math.max(Q(1, 0)[0], Q(1, 1)[0])); if (x1 <= x0) continue;
-          for (let x = x0; x < x1; x++) { const s = (x - x0 + 0.5) / (x1 - x0), top = Q(s, 1)[1], bot = Q(s, 0)[1], sx = Math.floor(s * wv.width * 0.98); ag.drawImage(wv, sx, Math.floor(wv.height * 0.15), 1, Math.floor(wv.height * 0.7), x, Math.round(top), 1, Math.round(bot - top) + 1);
-            if (rain && ((x * 7 + Math.floor(now / 60)) % 11) === 0) { ag.fillStyle = 'rgba(200,225,255,.55)'; const yy = top + ((x * 13 + now / 9) % Math.max(1, bot - top)); ag.fillRect(x, Math.round(yy), 1, 4); } } }
-        void h;
+        if (!winQ.length) return; const wv = windowView(l), wc = winComp(wv, now, l, h), rain = l.weather === 'rain';
+        winQ.forEach((wq, wi) => { const Q = wq.Q, x0 = Math.round(Math.min(Q(0, 0)[0], Q(0, 1)[0])), x1 = Math.round(Math.max(Q(1, 0)[0], Q(1, 1)[0])); if (x1 <= x0) return;
+          for (let x = x0; x < x1; x++) { const s = (x - x0 + 0.5) / (x1 - x0), top = Q(s, 1)[1], bot = Q(s, 0)[1], sx = Math.floor(s * wc.width * 0.98); ag.drawImage(wc, sx, 0, 1, wc.height, x, Math.round(top), 1, Math.round(bot - top) + 1); }
+          const open = wq.it && wq.it.open;
+          ag.fillStyle = 'rgba(255,255,255,.10)'; for (const s0 of open ? [0.12] : [0.12, 0.6]) for (let k = 0; k < 10; k++) { const p = Q(s0 + k * 0.012, 0.15 + k * 0.07); ag.fillRect(Math.round(p[0]), Math.round(p[1]), 2, 1); }
+          if (open) { ag.fillStyle = 'rgba(255,255,255,.35)'; for (let t = 0.04; t < 0.96; t += 0.02) { const p = Q(0.5, t); ag.fillRect(Math.round(p[0]), Math.round(p[1]), 1, 1); } }
+          if (rain && !open) { const D = WFX.drops[wi] || (WFX.drops[wi] = Array.from({ length: 9 }, (_, k) => ({ s: isoHash(k, wi + 3) * 0.9 + 0.05, t: isoHash(wi, k * 5), v: 0.04 + isoHash(k * 3, wi) * 0.08 })));
+            for (const d of D) { d.t += d.v * 0.033; if (d.t > 1) { d.t = 0; d.s = Math.random() * 0.9 + 0.05; d.v = 0.04 + Math.random() * 0.08; } const p = Q(d.s, 1 - d.t); ag.fillStyle = 'rgba(220,236,255,.75)'; ag.fillRect(Math.round(p[0]), Math.round(p[1]), 1, 2); ag.fillStyle = 'rgba(220,236,255,.25)'; for (let k = 1; k < 5; k++) { const q = Q(d.s, Math.min(1, 1 - d.t + k * 0.03)); ag.fillRect(Math.round(q[0]), Math.round(q[1]), 1, 1); } }
+            ag.fillStyle = 'rgba(230,240,255,.18)'; for (let k = 0; k < 14; k++) { const p = Q(isoHash(k, wi * 7 + 1), isoHash(wi + 2, k * 3)); ag.fillRect(Math.round(p[0]), Math.round(p[1]), 1, 1); } }
+        });
       }
       /* ---------- 光照 ---------- */
       function lights(l, h, objs) {
@@ -23498,12 +23664,13 @@ window.NC3D = new NC();
           if (on2) { const T2 = TPL[it.t], c = [it.u + (it.r % 2 ? T2.f[1] : T2.f[0]) / 2, it.v + (it.r % 2 ? T2.f[0] : T2.f[1]) / 2]; src.push([SX(c[0], c[1]), SY(c[0], c[1], z), R * k0, col]); } }
         if (day < 0.6) for (const [x, y, c2] of fairy) { const q = PX.hexToRgb(c2); src.push([x, y, 26 * k0, q[0] + ',' + q[1] + ',' + q[2]]); }
         for (const wh of wallHits) { const it = wh.it; if (it.t === 'neon' && it.on !== false) { const p = wh.poly; src.push([(p[0][0] + p[2][0]) / 2, (p[0][1] + p[2][1]) / 2, 150 * k0, it.c[0] === '#7AF0FF' ? '120,240,255' : '255,95,210']); } }
+        for (const x of XLT) src.push([x[0], x[1], x[2] * k0, x[3]]);
         if (dark > 0.02) {
           lg.globalCompositeOperation = 'source-over'; lg.clearRect(0, 0, lc.width, lc.height); lg.fillStyle = 'rgba(12,8,36,' + dark.toFixed(3) + ')'; lg.fillRect(0, 0, lc.width, lc.height);
           lg.globalCompositeOperation = 'destination-out';
           for (const [x, y, R] of src) { const gr = lg.createRadialGradient(x, y, 2, x, y, R); gr.addColorStop(0, 'rgba(0,0,0,.95)'); gr.addColorStop(0.55, 'rgba(0,0,0,.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); lg.fillStyle = gr; lg.fillRect(x - R, y - R, R * 2, R * 2); }
           for (const wq of winQ) { const p = wq.Q(0.5, 0.5); if (day > 0.2 || dark < 0.5) continue; const gr = lg.createRadialGradient(p[0], p[1], 2, p[0], p[1], 40); gr.addColorStop(0, 'rgba(0,0,0,.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); lg.fillStyle = gr; lg.fillRect(p[0] - 40, p[1] - 40, 80, 80); }
-          ag.drawImage(lc, 0, 0);
+          lg.globalCompositeOperation = 'destination-in'; lg.drawImage(art, 0, 0); lg.globalCompositeOperation = 'source-over'; ag.drawImage(lc, 0, 0);
         }
         ag.globalCompositeOperation = 'lighter';
         for (const [x, y, R, col] of src) { const gr = ag.createRadialGradient(x, y, 1, x, y, R * 0.8); gr.addColorStop(0, 'rgba(' + col + ',' + (0.2 * Math.max(0.3, 1 - day * 0.7)).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(' + col + ',0)'); ag.fillStyle = gr; ag.fillRect(x - R, y - R, R * 2, R * 2); }
@@ -23558,6 +23725,552 @@ window.NC3D = new NC();
         const edit = h('div', { class: 'iso-edit', id: 'isoEdit', hidden: true, role: 'toolbar', 'aria-label': '裝修模式' });
         wrap.append(cv, info, tools, edit); sc.append(wrap); bindInput(); buildTools();
       }
+      /* =========================================================
+         公寓擴充：主題套裝、牆面顯示、窗外特效、新家具互動、料理與飲料、藍圖、像素貼紙、手勢
+         ========================================================= */
+      const xbtn = (text, fn, cls) => h('button', { class: 'btn-s px' + (cls ? ' ' + cls : ''), text, onclick: fn });
+      const xsec = (title, node) => h('div', { class: 'sec' }, [h('h3', { text: title }), node]);
+      function xchips(label, opts, get, set, multi, max) {
+        const wrap = h('div', { class: 'chips', role: 'group', 'aria-label': label });
+        const sync = () => { for (const b of wrap.children) { const k = b.getAttribute('data-k'), v = get(); b.setAttribute('aria-pressed', String(multi ? v.includes(k) : v === k)); } };
+        for (const o of opts) wrap.append(h('button', { 'data-k': o[0], 'aria-pressed': 'false', onclick: () => {
+          if (multi) { const a = get().slice(), i = a.indexOf(o[0]); if (i >= 0) a.splice(i, 1); else { if (max && a.length >= max) { SFX('error'); toast('最多選 ' + max + ' 種'); return; } a.push(o[0]); } set(a); } else set(o[0]);
+          SFX('click'); sync(); } }, [o[2] ? h('i', { class: 'iso-vsw', style: 'background:' + o[2] }) : null, o[1]]));
+        sync(); return wrap;
+      }
+      const mixC = (a, b, k) => { const x = PX.hexToRgb(a), y = PX.hexToRgb(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join('').toUpperCase(); };
+
+      /* ---------- 主題套裝：12 套 × 9 種配色 ---------- */
+      const THEMES = [
+        { id: 'strawberry', n: '草莓奶油', en: 'Strawberry Cream', tag: '粉白格紋牆、棋盤格地板、奶油色家具、草莓色點綴，空氣裡飄著花瓣。', wall: ['gingham', '#F8D2DC'], rw: { b: ['heart', '#FBDDE8'] }, floor: ['checker', '#F4C8D6'], rf: { b: ['cloud', '#FFF0F4'] }, wet: ['#FFF2F4', '#FBE8EE'], furn: ['#FFF6EE', '#F27A96'], light: 'pink', curtain: '#FFC2D0', amb: 'petal', ambC: '#FFB3C6', ui: ['#FFB3C6', '#6A3A4E'], bg: '#2A1622', kit: ['plush', 'diffuser'] },
+        { id: 'jirai', n: '地雷系娃娃屋', en: 'Jirai Dollhouse', tag: '黑粉蕾絲、愛心壁紙、黑白棋盤地板，像住進娃娃屋。', wall: ['lace', '#F4D8E6'], rw: { b: ['heart', '#F6D6E4'] }, floor: ['checker', '#2A2026'], rf: { b: ['velvet', '#3A2030'] }, wet: ['#F8E4EE', '#F0DCE6'], furn: ['#2A2026', '#FF8FB8'], light: 'pink', curtain: '#1E1418', amb: 'heart', ui: ['#FF8FB8', '#5A2A44'], bg: '#1A0E16', kit: ['plush', 'mirror'] },
+        { id: 'midnight', n: '午夜賽博', en: 'Midnight Cyber', tag: '霓虹格線牆、發光地板、深色家具，窗外是不睡的城市。', wall: ['grid', '#1E1A3A'], floor: ['neon', '#221C44'], rf: { b: ['concrete', '#2A2A3A'] }, wet: ['#2A2A44', '#3A3A52'], furn: ['#22202C', '#3FF6FF'], light: 'neon', curtain: '#2A2350', amb: 'neon', ui: ['#3FF6FF', '#2A3A6A'], bg: '#07061A', kit: ['gamebox', 'neon'] },
+        { id: 'seoul', n: '首爾柔光', en: 'Soft Seoul', tag: '奶茶色、米白、淺橡木地板和暖光，安靜又乾淨。', wall: ['plain', '#F2ECE4'], rw: { b: ['panel', '#EAE0D4'] }, floor: ['wood', '#D8BE9C'], rf: { b: ['carpet', '#EEE6DC'] }, wet: ['#F6F2EC', '#EEE8E0'], furn: ['#F4EFE8', '#C8B8A6'], light: 'warm', curtain: '#F4F1EA', amb: 'dust', ui: ['#E8D8C4', '#5A4A3A'], bg: '#1E1A18', kit: ['diffuser', 'coffee'] },
+        { id: 'y2k', n: 'Y2K 千禧泡泡', en: 'Y2K Pop Room', tag: '星星壁紙、鐳射漸層、紫色棋盤地板，配色像千禧年的貼紙本。', wall: ['star', '#DCD4FF'], rw: { b: ['holo', '#D6C8FF'] }, floor: ['checker', '#B6A4FF'], wet: ['#EEE8FF', '#E6E0FF'], furn: ['#C9B6F0', '#7AF0C8'], light: 'violet', curtain: '#FFB8E8', amb: 'sparkle', ui: ['#C9B6F0', '#3A2A6A'], bg: '#140E2E', kit: ['beanbag', 'gamebox'] },
+        { id: 'rose', n: '夜之玫瑰', en: 'Rose Nocturne', tag: '酒紅錦緞、絲絨地毯、燭光色調，玫瑰花瓣慢慢落下。', wall: ['damask', '#4A1A2E'], floor: ['herring', '#5A2A2A'], rf: { b: ['velvet', '#6A1E3A'] }, wet: ['#3A2228', '#4A2A30'], furn: ['#3A1A26', '#C8506E'], light: 'candle', curtain: '#7A1E3A', amb: 'petal', ambC: '#C8406A', ui: ['#E86A8A', '#5A2A3A'], bg: '#120810', kit: ['dresser', 'diffuser'] },
+        { id: 'angel', n: '天使聖所', en: 'Angel Sanctuary', tag: '雲朵牆、白色大理石、金色點綴，白色羽毛在光裡飄。', wall: ['cloud', '#E6ECFF'], rw: { b: ['lace', '#F4F2FF'] }, floor: ['marble', '#F0F0F8'], rf: { b: ['cloud', '#F4F2FF'] }, wet: ['#F4F6FF', '#ECEEF8'], furn: ['#F8F6FF', '#E8C88A'], light: 'cool', curtain: '#FFFFFF', amb: 'feather', ui: ['#F2E2B0', '#4A4A6A'], bg: '#1A1A2E', kit: ['starlamp', 'mirror'] },
+        { id: 'japanese', n: '日式慢生活', en: 'Japanese Slow Life', tag: '障子牆、榻榻米、原木家具，陽光裡有細細的微塵。', wall: ['shoji', '#EEE6D2'], floor: ['tatami', '#C9C08A'], rf: { l: ['wood', '#B48A5E'], k: ['wood', '#B48A5E'] }, wet: ['#EEE6D8', '#E0D6C4'], furn: ['#C8A47A', '#F4EAD8'], light: 'warm', curtain: '#E8DCC0', amb: 'dust', ui: ['#E8C88A', '#4A3A2A'], bg: '#16120E', kit: ['plant', 'diffuser'] },
+        { id: 'ocean', n: '海洋之夢', en: 'Ocean Dream', tag: '波浪壁紙、海洋磁磚、白藍家具，泡泡從地板冒上來。', wall: ['wave', '#BDE4F2'], floor: ['water', '#7CC6E6'], rf: { b: ['carpet', '#A8D8EC'] }, wet: ['#E4F4FA', '#D4ECF4'], furn: ['#F4F8FF', '#3A8AC8'], light: 'aqua', curtain: '#9FD8F0', amb: 'bubble', ui: ['#7AD8F0', '#1E3A5A'], bg: '#06142A', kit: ['aquarium', 'starlamp'] },
+        { id: 'vapor', n: '蒸氣波之夢', en: 'Vapor Dream', tag: '鐳射漸層、青綠棋盤地板、粉紫燈光，星屑在空中閃。', wall: ['holo', '#D6C8FF'], rw: { b: ['grid', '#3A1E5A'] }, floor: ['checker', '#5AE0E0'], rf: { b: ['neon', '#2A1A4A'] }, wet: ['#F0E8FF', '#E4F8F8'], furn: ['#FF9AD8', '#5AE0E0'], light: 'violet', curtain: '#FF9AD8', amb: 'star', ui: ['#FF9AD8', '#3A2A6A'], bg: '#160A2A', kit: ['starlamp', 'neon'] },
+        { id: 'celebrity', n: '明星套房', en: 'Celebrity Suite', tag: '黑金牆板、大理石、絲絨地毯，像頒獎典禮後台的休息室。', wall: ['gold', '#262030'], floor: ['marble', '#E8E4EE'], rf: { b: ['velvet', '#3A2A4A'] }, wet: ['#2A2632', '#E8E4EE'], furn: ['#1E1A26', '#D9B36C'], light: 'warm', curtain: '#3A2A4A', amb: 'sparkle', ambC: '#F2D58A', ui: ['#D9B36C', '#4A3A2A'], bg: '#0E0A12', kit: ['projector', 'dresser'] },
+        { id: 'artist', n: '藝術家檔案室', en: 'Artist Archive', tag: '濺滿顏料的畫布牆、水磨石地板、紅磚工作室，到處是作品。', wall: ['canvas', '#ECE6DA'], rw: { s: ['brick', '#A8584A'] }, floor: ['terrazzo', '#E6E0D6'], rf: { b: ['parquet', '#B98A5A'] }, wet: ['#EEEAE2', '#E2DCD2'], furn: ['#8A6A52', '#E85C8F'], light: 'warm', curtain: '#D8CCB8', amb: 'dust', ui: ['#F2C46B', '#4A3A2A'], bg: '#14120E', kit: ['easel', 'cabinet'] }
+      ];
+      const TVAR = [['原色', null, 0], ['奶油', '#FFF2DC', 0.32], ['薄荷', '#BFF0DC', 0.32], ['薰衣草', '#D8C8FF', 0.32], ['蜜桃', '#FFC4AE', 0.32], ['冰藍', '#C4E6FF', 0.32], ['夜色', '#1E1A3A', 0.42], ['墨黑', '#141418', 0.5], ['香檳金', '#E8C88A', 0.32]];
+      const tintC = (hex, v) => (v && v[1] ? mixC(hex, v[1], v[2]) : hex);
+      const AMB_N = { none: '無', petal: '花瓣', heart: '愛心', neon: '霓虹微光', dust: '暖光微塵', sparkle: '閃光', feather: '羽毛', bubble: '泡泡', star: '星屑', snow: '細雪' };
+      const AMB_C = { petal: '#FFB3C6', heart: '#FF8FB8', neon: '#3FF6FF', dust: '#FFE2A8', sparkle: '#FFFFFF', feather: '#FFFFFF', bubble: '#BFEFFF', star: '#FFF4B0', snow: '#FFFFFF' };
+      const KIT_ROOM = { plush: 'b', diffuser: 'b', starlamp: 'b', mirror: 'b', dresser: 'b', beanbag: 'l', projector: 'l', gamebox: 'l', neon: 'l', aquarium: 'l', plant: 'l', cabinet: 'l', coffee: 'k', drinkbar: 'k', easel: 's' };
+      let BGF = '#120E26', themeSel = '';
+      function themeUi() {
+        const w = $('#isoWrap'), hm = H(), t = THEMES.find(x => x.id === hm.theme); if (!w) return;
+        if (t) { w.style.setProperty('--lamp', t.ui[0]); w.style.setProperty('--line', t.ui[1]); BGF = t.bg; } else { w.style.removeProperty('--lamp'); w.style.removeProperty('--line'); BGF = '#120E26'; }
+      }
+      function themeSwatch(t, vi) {
+        const v = TVAR[vi || 0], c = h('canvas', { width: 48, height: 32, class: 'iso-sw2', 'aria-hidden': 'true' }), g2 = c.getContext('2d'), T2 = x => tintC(x, v);
+        g2.fillStyle = T2(t.wall[1]); g2.fillRect(0, 0, 48, 20); g2.fillStyle = T2(t.floor[1]); g2.fillRect(0, 20, 48, 12); g2.fillStyle = 'rgba(0,0,0,.14)'; g2.fillRect(0, 19, 48, 1);
+        g2.fillStyle = T2(t.furn[0]); g2.fillRect(5, 11, 17, 13); g2.fillStyle = T2(t.furn[1]); g2.fillRect(7, 8, 13, 4);
+        g2.fillStyle = '#9FC4E8'; g2.fillRect(31, 3, 12, 11); g2.fillStyle = T2(t.curtain); g2.fillRect(29, 2, 4, 14); g2.fillRect(41, 2, 4, 14);
+        g2.fillStyle = 'rgb(' + TONE_C[t.light] + ')'; g2.fillRect(25, 23, 3, 3); return c;
+      }
+      function applyTheme(t, vi) {
+        const hm = H(), v = TVAR[vi || 0], T2 = c => tintC(c, v);
+        for (const r of Object.keys(geo.rooms)) {
+          const wet = r === 'w' || r === 'k', out = r === 'p' || r === 'g';
+          const w = wet ? ['plain', t.wet[0]] : (t.rw && t.rw[r]) || t.wall, f = out ? [ROOM_FLOOR[r], FLOORS[ROOM_FLOOR[r]][1]] : wet && !(t.rf && t.rf[r]) ? ['tile', t.wet[1]] : (t.rf && t.rf[r]) || t.floor;
+          hm.wall[r] = { s: w[0], c: T2(w[1]) }; hm.floor[r] = { s: f[0], c: out ? f[1] : T2(f[1]) };
+        }
+        for (const it of hm.items) { const T = TPL[it.t]; if (T.fixed) continue;
+          if (it.t === 'window') { it.c = [it.c[0], T2(t.curtain)]; continue; }
+          if (T.light && it.t !== 'neon') it.tone = t.light;
+          if (T.cat === '植物') continue; it.c = [T2(t.furn[0]), T2(t.furn[1])]; }
+        hm.style = t.n + (vi ? '・' + v[0] : ''); hm.theme = t.id; hm.tv = vi || 0; hm.amb = t.amb; AMBP.length = 0;
+        base = null; spr.clear(); themeUi(); save(); draw(); SFX('confirm'); toast('套用「' + hm.style + '」：地板、牆面、家具、燈光、窗簾、氛圍一起換了');
+        if ($('#sheetWrap') && !$('#sheetWrap').hidden) themeUI();
+      }
+      const kitPrice = t => (t.kit || []).reduce((a, k) => a + (TPL[k] ? TPL[k].price : 0), 0);
+      function buyKit(t) {
+        const l = L(), hm = H(), cost = kitPrice(t); if (l.money < cost) { SFX('error'); toast('錢不夠（需要 ' + money(cost) + '）'); return; }
+        const v = TVAR[hm.theme === t.id ? hm.tv || 0 : 0]; let n = 0, inv = 0;
+        for (const k of t.kit) { const pref = KIT_ROOM[k], rm = pref && geo.rooms[pref] ? pref : ['l', 'b', 's'].find(r => geo.rooms[r]) || Object.keys(geo.rooms)[0], it = tryPlace(hm, k, rm);
+          if (it) { if (k !== 'plant' && k !== 'neon') it.c = [tintC(t.furn[0], v), tintC(t.furn[1], v)]; if (TPL[k].light && k !== 'neon') it.tone = t.light; n++; } else { hm.inv[k] = (hm.inv[k] || 0) + 1; inv++; } }
+        l.money -= cost; SFX('coin'); base = null; spr.clear(); save(); hudSync(); draw(); toast('主題家具到貨：擺好 ' + n + ' 件' + (inv ? '、' + inv + ' 件放進倉庫' : '')); themeUI();
+      }
+      function themeUI() {
+        const hm = H(), sel = themeSel || hm.theme || THEMES[0].id, t = THEMES.find(x => x.id === sel) || THEMES[0];
+        const grid = h('div', { class: 'iso-thg' }, THEMES.map(x => h('button', { class: 'iso-tht px', 'aria-pressed': String(x.id === t.id), onclick: () => { themeSel = x.id; themeUI(); } }, [themeSwatch(x, hm.theme === x.id ? hm.tv : 0), h('b', { text: x.n }), h('small', { text: x.en })])));
+        const vars = h('div', { class: 'chips', role: 'group', 'aria-label': '配色變體' }, TVAR.map((v, i) => h('button', { 'aria-pressed': String(hm.theme === t.id && (hm.tv || 0) === i), onclick: () => applyTheme(t, i) }, [h('i', { class: 'iso-vsw', style: 'background:' + tintC(t.furn[1], v) }), v[0]])));
+        const kit = (t.kit || []).map(k => TPL[k] ? TPL[k].n : k).join('、');
+        openSheet('主題套裝', [h('p', { class: 'lead', text: '12 套主題 × 9 種配色＝108 種組合。套用後地板、牆面、家具、燈光色調、窗簾、氛圍粒子和介面顏色一起換；之後仍可在「裝修」逐房間混搭。' }), grid,
+          h('div', { class: 'sec' }, [h('h3', { text: t.n + '・' + t.en }), h('p', { class: 'note', text: t.tag }),
+            h('div', { class: 'grow2 wrap' }, [xbtn('套用「' + t.n + '」', () => applyTheme(t, 0), 'primary'), t.kit ? xbtn('加購主題家具：' + kit + '（' + money(kitPrice(t)) + '）', () => buyKit(t)) : null]),
+            h('h3', { text: '配色變體' }), vars]),
+          xsec('氛圍粒子', xchips('氛圍粒子', Object.entries(AMB_N), () => hm.amb || 'none', k => { hm.amb = k; AMBP.length = 0; save(); draw(); })),
+          h('p', { class: 'note', text: '目前：' + (hm.style || '預設') + '。氛圍粒子在「減少動態效果」時不會出現。' })]);
+      }
+
+      /* ---------- 牆面顯示：矮牆、自動隱藏、半透明、完整 ---------- */
+      const WALLM = { cut: ['矮牆', '隔間牆切到腰部，看得到每個房間（預設）'], auto: ['自動隱藏', '完整高度的牆；擋到角色時自動淡出'], ghost: ['半透明', '完整高度的半透明牆'], full: ['完整', '完整高度、不透明的牆'] };
+      function cycleWalls() {
+        const hm = H(), ks = Object.keys(WALLM); hm.wallMode = ks[(ks.indexOf(hm.wallMode || 'cut') + 1) % ks.length]; save();
+        const s = $('[data-k="walls"] span', $('#isoTools')); if (s) s.textContent = '牆：' + WALLM[hm.wallMode][0];
+        SFX('click'); toast('牆面：' + WALLM[hm.wallMode][0] + '・' + WALLM[hm.wallMode][1]); draw();
+      }
+
+      /* ---------- 窗外：樓層高度、城市燈火、全息廣告、高架列車、玻璃上的雨滴 ---------- */
+      const WFX = { next: 0, t0: 0, dir: 1, on: false, drops: [] };
+      let wcv = null;
+      function winFloor(l, hm) { if (hm.type === 'A06') return 42; const rn = parseInt((l.residence.match(/(\d+)\s*室/) || [0, '302'])[1], 10) || 302; return clamp(rn >= 100 ? Math.floor(rn / 100) : 3, 1, 60); }
+      function winComp(wv, now, l, hm) {
+        const hr = l.min / 60, night = hr < 5.8 || hr >= 18.6, dusk = !night && hr >= 16.8, fl = winFloor(l, hm), W = wv.width, sy0 = Math.round(wv.height * clamp(0.25 - fl * 0.005, 0.05, 0.25)), sh = Math.round(wv.height * 0.7);
+        if (!wcv) wcv = document.createElement('canvas'); if (wcv.width !== W || wcv.height !== sh) { wcv.width = W; wcv.height = sh; }
+        const c = wcv.getContext('2d'); c.imageSmoothingEnabled = false; c.clearRect(0, 0, W, sh); c.drawImage(wv, 0, sy0, W, sh, 0, 0, W, sh);
+        const hz = Math.round(wv.height * 0.805) - sy0;
+        if (night || dusk) { for (let k = 0; k < 30; k++) { const x = Math.floor(isoHash(k, 3) * W), y = hz - 6 - Math.floor(isoHash(k, 11) * 72); if (y < 0 || ((k * 7 + Math.floor(now / 650)) % 6) === 0) continue; c.fillStyle = ['#FFE9A8', '#FFC46B', '#FF8FD8', '#9FF0FF'][k % 4]; c.globalAlpha = 0.5 + 0.5 * Math.abs(Math.sin(now / 900 + k)); c.fillRect(x, y, 1, 1); } c.globalAlpha = 1; }
+        if (night || dusk || l.district === 'center' || l.district === 'harbor') for (let k = 0; k < 2; k++) {
+          if (Math.floor(now / 90 + k * 7) % 23 === 0) continue;                  // 偶爾閃一下訊號
+          const x = Math.floor(16 + k * 100 + isoHash(k, 5) * 30), y = Math.max(4, hz - 66 - k * 14), w = 22, hh = 14, col = k ? '255,95,210' : '63,246,255';
+          c.fillStyle = 'rgba(' + col + ',.22)'; c.fillRect(x, y, w, hh); c.fillStyle = 'rgba(' + col + ',.85)'; c.fillRect(x, y, w, 1); c.fillRect(x, y + hh - 1, w, 1);
+          for (let j = 0; j < 3; j++) { const off = Math.floor(now / 110 + j * 5) % (w - 6); c.fillRect(x + 2 + off, y + 3 + j * 3, 4, 1); }
+          if (k === 0) { c.fillStyle = 'rgba(' + col + ',.75)'; c.fillRect(x + w - 6, y + 3, 3, 3); c.fillRect(x + w - 7, y + 7, 5, 5); }
+          c.fillStyle = 'rgba(255,255,255,.07)'; for (let j = 0; j < hh; j += 2) c.fillRect(x, y + j, w, 1);
+        }
+        const ty = hz - 24; c.fillStyle = night ? 'rgba(20,16,40,.9)' : 'rgba(70,74,96,.85)'; c.fillRect(0, ty + 1, W, 1); for (let x = 5; x < W; x += 24) c.fillRect(x, ty + 1, 1, 26);
+        if (!WFX.next) WFX.next = now + 3000 + Math.random() * 5000;
+        if (!WFX.t0 && now > WFX.next) { WFX.t0 = now; WFX.dir = Math.random() < 0.5 ? 1 : -1; }
+        WFX.on = false;
+        if (WFX.t0) { const len = 74, sp = 52, dx = (now - WFX.t0) / 1000 * sp, x = WFX.dir > 0 ? -len + dx : W - dx;
+          if (x > W + 2 || x < -len - 2) { WFX.t0 = 0; WFX.next = now + 16000 + Math.random() * 16000; }
+          else { WFX.on = true; const bx = Math.round(x); c.fillStyle = night ? '#2A2E48' : '#D8DCE6'; c.fillRect(bx, ty - 7, len, 7); c.fillStyle = '#FF5CA8'; c.fillRect(bx, ty - 1, len, 1);
+            c.fillStyle = night ? '#FFE9A8' : '#7A8AA8'; for (let k = 3; k < len - 3; k += 5) if ((k % 25) !== 23) c.fillRect(bx + k, ty - 5, 3, 2); c.fillStyle = '#FFFFFF'; c.fillRect(WFX.dir > 0 ? bx + len - 1 : bx, ty - 3, 1, 1); } }
+        return wcv;
+      }
+      function viewUI(it) {
+        const l = L(), hm = H(), fl = winFloor(l, hm), c = h('canvas', { class: 'iso-view', width: 192, height: 180, role: 'img', 'aria-label': '窗外景色' }), g2 = c.getContext('2d');
+        const paint = () => { if (!document.body.contains(c)) { clearInterval(tm); return; } const wc = winComp(windowView(L()), now0(), L(), H()); g2.imageSmoothingEnabled = false; g2.clearRect(0, 0, 192, 180); g2.drawImage(wc, 0, 0, wc.width, wc.height, 0, 0, 192, 180);
+          if (L().weather === 'rain' && !it.open) { g2.fillStyle = 'rgba(220,236,255,.55)'; const t = now0(); for (let k = 0; k < 36; k++) { const x = (k * 37) % 192, y = Math.floor(k * 53 + t / (14 + (k % 5) * 6)) % 180; g2.fillRect(x, y, 1, 3); } } };
+        const tm = setInterval(paint, 90);
+        const setC = cv0 => { hm.curtain = cv0; l.curtain = cv0 === 2; base = null; save(); draw(); toast(['拉開窗簾。', '窗簾拉到一半。', '拉上窗簾。'][cv0]); };
+        const desc = viewText(l) + (fl >= 20 ? '從 ' + fl + ' 樓看出去，整座城市的燈都在腳下。' : fl >= 8 ? fl + ' 樓的高度剛好平視高架列車。' : '低樓層看得到街上的招牌和高架橋的橋墩。');
+        openSheet('窗外・' + dName(l.district) + ' ' + fl + ' 樓', [c, h('p', { class: 'lead', text: desc }),
+          h('div', { class: 'grow2 wrap' }, [xbtn(it.open ? '關窗' : '開窗', () => { it.open = !it.open; save(); draw(); viewUI(it); }), xbtn('窗簾全開', () => setC(0)), xbtn('半開', () => setC(1)), xbtn('關閉', () => setC(2)), xbtn('拍下窗景', () => photoOf(c, '窗景', () => viewUI(it)))]),
+          h('p', { class: 'note', text: '樓層越高看到的天空越多；高架列車大約每半分鐘經過一次，晚上會亮起全息廣告和城市燈火；下雨時玻璃上會有雨滴（開窗就沒有）。' })]);
+        paint();
+      }
+      function photoOf(src, name, back) {
+        const k = src.width < 300 ? 2 : 1, c = document.createElement('canvas'); c.width = src.width * k; c.height = src.height * k; const cg = c.getContext('2d'); cg.imageSmoothingEnabled = false; cg.fillStyle = BGF; cg.fillRect(0, 0, c.width, c.height); cg.drawImage(src, 0, 0, c.width, c.height);
+        SFX('shutter'); c.toBlob(b => { if (!b) return; const url = URL.createObjectURL(b), l = L(); l.album = (l.album || []).slice(-29).concat([{ n: name, d: l.day, m: l.min }]); save();
+          openSheet('照片・' + name, [h('img', { src: url, alt: name, class: 'iso-shot' }), h('a', { class: 'btn primary px', href: url, download: 'neon-' + name + '-day' + l.day + '.png', text: '下載 PNG' }), back ? xbtn('返回', back) : null, h('p', { class: 'note', text: '像素整數倍放大（最近鄰），不會糊。' })]); }, 'image/png');
+      }
+      /* ---------- 新家具的互動 ---------- */
+      const SCENT = { lavender: ['薰衣草', 'violet'], citrus: ['柑橘', 'sunset'], sakura: ['櫻花', 'pink'], cedar: ['雪松', 'warm'], ocean: ['海洋', 'aqua'] };
+      const STARM = { sky: '星空', sea: '海洋', aurora: '極光', sakura: '櫻花' };
+      const openLater = fn => { setTimeout(fn, 30); return ''; };
+      const ITEM_ACTS = {
+        alarm: it => [{ t: '設定鬧鐘' + (H().alarm != null ? '（' + fmtMin(H().alarm) + '）' : ''), m: 0, run: () => openLater(alarmUI) },
+          { t: '關閉鬧鐘', m: 0, need: () => (H().alarm != null ? true : '還沒設定鬧鐘'), run: () => { H().alarm = null; save(); return '鬧鐘關掉了，明天自然醒。'; } },
+          { t: '貪睡 10 分鐘', m: 10, fx: { energy: 3 }, run: () => '再瞇十分鐘…', ex: 'sleepy' }],
+        diffuser: it => [{ t: it.on ? '關掉香氛機' : '打開香氛機', m: 0, run: () => { it.on = !it.on; save(); return it.on ? SCENT[it.scent || 'lavender'][0] + '的味道慢慢散開。' : '水霧停了。'; } },
+          { t: '換香味：' + SCENT[it.scent || 'lavender'][0], m: 1, run: () => { const ks = Object.keys(SCENT); it.scent = ks[(ks.indexOf(it.scent || 'lavender') + 1) % ks.length]; it.tone = SCENT[it.scent][1]; it.on = true; save(); return '換成' + SCENT[it.scent][0] + '精油，燈色也跟著換了。'; } },
+          { t: '放鬆冥想', m: 15, fx: { mood: 8, energy: 4 }, need: () => (it.on ? true : '先打開香氛機'), run: () => '閉上眼睛深呼吸，' + SCENT[it.scent || 'lavender'][0] + '的香味讓肩膀放鬆了。', ex: 'x01g' }],
+        starlamp: it => [{ t: it.on ? '關掉投影燈' : '打開投影燈', m: 0, run: () => { it.on = !it.on; save(); return it.on ? '牆上亮起一片' + STARM[it.mode || 'sky'] + '（天黑或拉上窗簾時最明顯）。' : '星星收起來了。'; } },
+          { t: '換投影：' + STARM[it.mode || 'sky'], m: 0, run: () => { const ks = Object.keys(STARM); it.mode = ks[(ks.indexOf(it.mode || 'sky') + 1) % ks.length]; it.on = true; save(); return '換成' + STARM[it.mode] + '投影。'; } },
+          { t: '看著星星發呆', m: 20, fx: { mood: 8, energy: 2 }, need: () => (it.on ? true : '先打開投影燈'), run: () => '躺著看牆上的' + STARM[it.mode || 'sky'] + '，腦袋慢慢放空。', ex: 'x01i' }],
+        plush: it => [{ t: '抱抱娃娃', m: 5, fx: { mood: 5 }, run: () => '把最軟的那隻抱在懷裡。', ex: 'happy' }, { t: '整理娃娃', m: 10, fx: { mood: 2 }, run: () => '把娃娃排整齊，順便拍掉灰塵。' },
+          { t: '換個擺法', m: 2, run: () => { it.seed = ((it.seed || 0) + 1) % 7; save(); return '娃娃換了位置。'; } }],
+        projector: it => [{ t: '看電影', m: 120, fx: { mood: 14, energy: -4 }, run: () => { it.on = true; save(); return '關燈、投影、爆米花：看完了《' + ['雨落於零號都市', '星港戀曲', '霓虹料理王 劇場版', '午夜列車'][(Math.random() * 4) | 0] + '》。'; }, ex: 'laugh' },
+          { t: '投影動畫', m: 30, fx: { mood: 8 }, run: () => { it.on = true; save(); return '在牆上看了一集動畫。'; }, ex: 'smile' },
+          { t: '關閉投影', m: 0, need: () => (it.on ? true : '投影機沒開'), run: () => { it.on = false; save(); return '投影關掉了。'; } }],
+        gamebox: it => [{ t: '玩遊戲', m: 60, fx: { mood: 12, energy: -6 }, run: () => { FX.game = now0() + 6000; return '破了一關「' + ['NEON BEAT', '星港賽車', '魔法少女大亂鬥', '像素農場'][(Math.random() * 4) | 0] + '」。'; }, ex: 'laugh' },
+          { t: '和朋友連線', m: 45, fx: { mood: 9, energy: -4 }, run: () => { FX.game = now0() + 6000; return '和朋友連線打了幾場，笑到肚子痛。'; }, ex: 'happy' }, { t: '整理遊戲片', m: 10, fx: { mood: 2 }, run: () => '遊戲片按顏色排好了。' }],
+        beanbag: () => [{ t: '窩著滑手機', m: 20, fx: { mood: 4 }, run: () => '窩在懶骨頭裡滑霓圈。', ex: 'smile' }, { t: '小睡一下', m: 30, fx: { energy: 12 }, run: () => '整個人陷進懶骨頭睡著了。', ex: 'asleep' }, { t: '看書', m: 30, fx: { mood: 6 }, run: () => '抱著抱枕看完一本小說。', ex: 'think' }],
+        robovac: it => [{ t: RBOT.on ? '叫它回充電座' : '開始打掃', m: 0, run: () => { if (RBOT.on) { RBOT.until = 0; return '掃地機器人掉頭回家。'; } return startBot(it); } },
+          { t: '清理集塵盒', m: 5, fx: { mood: 1 }, run: () => { H().clean = Math.min(100, (H().clean || 0) + 3); return '倒掉一整盒灰塵，舒暢。'; } }],
+        oven: () => [{ t: '烘焙甜點', m: 0, run: () => openLater(() => cookUI('bake')) }, { t: '烤吐司', m: 5, fx: { hunger: 10, mood: 2 }, run: () => { FX.oven = now0() + 4000; return '吐司烤得金黃，抹上奶油。'; }, ex: 'smile' }, { t: '清理烤箱', m: 15, fx: { mood: 2, energy: -2 }, run: () => '把烤盤刷得亮晶晶。' }],
+        coffee: () => [{ t: '做一杯咖啡', m: 0, run: () => openLater(() => drinkUI('coffee')) }, { t: '快速美式', m: 3, fx: { energy: 10, hunger: 2 }, run: () => { FX.coffee = now0() + 4000; return '一杯熱美式，醒了。'; } }, { t: '清洗咖啡機', m: 5, run: () => '沖洗沖煮頭、倒掉咖啡渣。' }],
+        drinkbar: () => [{ t: '調一杯手搖飲', m: 0, run: () => openLater(() => drinkUI('tea')) }, { t: '我的配方', m: 0, run: () => openLater(() => recipeBook('drink')) }, { t: '清洗吧台', m: 10, fx: { mood: 1 }, run: () => '把茶桶和量杯都洗乾淨了。' }],
+        blender: () => [{ t: '打果昔', m: 0, run: () => openLater(() => drinkUI('smoothie')) }, { t: '清洗果汁機', m: 5, run: () => '刀片和杯子都沖乾淨了。' }],
+        dishcab: () => [{ t: '選擇餐具', m: 0, run: () => openLater(plateUI) }, { t: '整理碗盤', m: 10, fx: { mood: 2 }, run: () => '盤子按大小疊好了。' }],
+        dishwash: () => [{ t: '洗碗', m: 5, need: () => (H().dish ? true : '沒有待洗的碗盤'), run: () => { H().dish = 0; FX.dw = now0() + 6000; return '碗盤放進洗碗機，按下開始。'; } }, { t: '保養清潔', m: 10, run: () => '清了濾網，洗碗機聞起來很乾淨。' }],
+        pantry: () => [{ t: '查看庫存', m: 1, run: l => '食材櫃裡有：' + (Object.entries(l.inv).filter(([, n]) => n > 0).map(([k, n]) => (ITEM[k] || k) + ' ×' + n).join('、') || '空空的') },
+          { t: '補貨（N¥ 240）', m: 5, sfx: 'coin', need: l => (l.money >= 240 ? true : '錢不夠'), run: l => { l.money -= 240; l.inv.ingredient = (l.inv.ingredient || 0) + 4; return '補了 4 份食材，罐子又滿了。'; } }],
+        dryer: () => [{ t: '烘衣服', m: 60, run: () => { FX.dry = now0() + 7000; H().laundry = 0; return '衣服烘得暖暖的，帶著柔軟精的香味。'; } }, { t: '收衣服', m: 10, fx: { mood: 2 }, run: () => '把烘好的衣服摺好。' }],
+        towel: () => [{ t: '換新毛巾', m: 3, fx: { hygiene: 4, mood: 1 }, run: () => '換上一條剛烘好的毛巾。' }, { t: '補沐浴用品（N¥ 80）', m: 5, sfx: 'coin', need: l => (l.money >= 80 ? true : '錢不夠'), fx: { mood: 2 }, run: l => { l.money -= 80; return '補了洗髮精和沐浴乳。'; } }],
+        sticker: it => [{ t: '畫貼紙', m: 0, run: () => openLater(() => stickerUI(it)) }, { t: '還原預設圖案', m: 0, run: () => { it.px = null; base = null; save(); return '貼紙換回愛心。'; } }]
+      };
+      const KITCHEN_ACTS = () => [{ t: '料理（選食譜）', m: 0, run: () => openLater(() => cookUI('cook')) }, { t: '烘焙甜點', m: 0, run: () => openLater(() => cookUI('bake')) },
+        { t: '調一杯飲料', m: 0, run: () => openLater(() => drinkUI('tea')) }, { t: '我的食譜', m: 0, run: () => openLater(() => recipeBook()) }].concat([Object.assign({}, ACTS.kitchen[0], { t: '烹飪（快煮一餐）' })], ACTS.kitchen.slice(2));
+      function useAt(types, name, fn) { const it = H().items.find(q => types.includes(q.t)); closeSheet(); if (it) goAct(it, { t: name, m: 0, run: () => openLater(fn) }); else fn(); }
+      function alarmUI() {
+        const hm = H(), opts = [330, 360, 390, 420, 450, 480, 540, 600];
+        openSheet('鬧鐘', [h('p', { class: 'lead', text: hm.alarm == null ? '還沒設定：睡覺會睡到早上 7 點。' : '目前：' + fmtMin(hm.alarm) + ' 起床' }),
+          xchips('起床時間', opts.map(m => [String(m), fmtMin(m)]), () => String(hm.alarm), v => { hm.alarm = +v; save(); toast('鬧鐘設在 ' + fmtMin(hm.alarm)); draw(); }),
+          h('div', { class: 'grow2' }, [xbtn('關閉鬧鐘', () => { hm.alarm = null; save(); draw(); alarmUI(); })]),
+          h('p', { class: 'note', text: '睡覺時會在設定的時間被鬧鐘叫醒；早於 7 點起床時體力不會回滿（每早 1 小時 −8）。' })]);
+      }
+      function plateUI() {
+        const hm = H();
+        openSheet('餐具', [h('p', { class: 'lead', text: '擺盤預設用哪一種盤子（料理時也可以再換）。' }), xchips('盤子', PLATES.map(p => [p[0], p[1], p[2]]), () => hm.plate || 'round', v => { hm.plate = v; save(); }),
+          h('div', { class: 'iso-rg' }, PLATES.map(p => h('div', { class: 'iso-rc' }, [dishArt({ art: 'omurice', plate: p[0] }, 2), h('small', { text: p[1] })])))]);
+      }
+      function statusUI() {
+        const l = L(), hm = H(), here = geo.room(Math.floor(actor.u), Math.floor(actor.v)), seat = actor.seat ? hm.items.find(q => q.id === actor.seat) : null;
+        const doing = seat ? (actor.pose === 'lie' ? '躺在' : '坐在') + TPL[seat.t].n + '上' : actor.path.length ? '走路中' : '站著';
+        const md = l.st.mood > 75 ? '心情很好' : l.st.mood > 45 ? '心情還不錯' : l.st.mood > 25 ? '有點悶' : '需要休息', cs = { energy: '#F2C46B', hunger: '#FF9A3A', mood: '#FF5CA8', hygiene: '#5AC8F0' };
+        const bar = (k, n) => h('div', { class: 'iso-st' }, [h('span', { text: n }), h('i', { style: '--v:' + Math.round(l.st[k]) + '%;--c:' + cs[k] }), h('b', { text: String(Math.round(l.st[k])) })]);
+        const low = STAT.filter(([k]) => l.st[k] < 30).map(([, n]) => n), tip = low.length ? '建議：' + low.map(n => ({ 體力: '睡覺或小睡', 飽足: '做點吃的', 心情: '抱娃娃、看電影或泡澡', 清潔: '洗個澡' }[n])).join('、') : '狀態不錯，去城市逛逛吧。';
+        openSheet('角色狀態', [h('p', { class: 'lead', text: (here ? ROOMS[here] : '家裡') + '・' + doing + '・' + md }), h('div', { class: 'iso-stl' }, STAT.map(([k, n]) => bar(k, n))), h('p', { class: 'note', text: tip }),
+          h('p', { class: 'note', text: '第 ' + l.day + ' 天 ' + fmtMin(l.min) + '・' + ({ clear: '晴', rain: '雨', fog: '霧' }[l.weather] || '') + '・錢包 ' + money(l.money) + (hm.alarm != null ? '・鬧鐘 ' + fmtMin(hm.alarm) : '') + '・地板清潔 ' + Math.round(hm.clean || 0) + '%' }),
+          xsec('最近做了什麼', h('div', {}, l.log.length ? l.log.slice(-4).reverse().map(e => h('p', { class: 'note', text: '第 ' + e.d + ' 天 ' + fmtMin(e.m) + '・' + e.t })) : [h('p', { class: 'note', text: '還沒有紀錄。' })])),
+          h('div', { class: 'grow2 wrap' }, [xbtn('臉部特寫', () => { closeSheet(); portraitUI(); }), xbtn('換衣服', () => { closeSheet(); go('editor', { step: 'wear' }); }), xbtn('我的食譜', () => recipeBook())])]);
+      }
+
+      /* ---------- 掃地機器人：在房間裡繞，地板變乾淨，最後回充電座 ---------- */
+      const RBOT = { on: false, u: 0, v: 0, path: [], until: 0, it: null, home: false };
+      function startBot(it) {
+        const an = anchorsOf(it, occGrid(H()))[0]; if (!an) return '充電座前面被擋住了，機器人出不來。';
+        Object.assign(RBOT, { on: true, it, u: an[0] + 0.5, v: an[1] + 0.5, path: [], until: now0() + 24000, home: false }); it.on = false; kick(); return '掃地機器人「嗶」一聲出發了。';
+      }
+      function botTick(dt, now) {
+        if (!RBOT.on) return false; const hm = H(); if (!hm.items.includes(RBOT.it)) { RBOT.on = false; return false; }
+        if (!RBOT.path.length) {
+          const o = occGrid(hm), cur = [Math.floor(RBOT.u), Math.floor(RBOT.v)];
+          if (now > RBOT.until) { const an = anchorsOf(RBOT.it, o)[0];
+            if (RBOT.home || !an || (cur[0] === an[0] && cur[1] === an[1])) { RBOT.on = false; RBOT.it.on = true; save(); toast('掃地機器人回到充電座：地板清潔度 ' + Math.round(hm.clean || 0) + '%'); draw(); return true; }
+            const p = astar(o, cur, an); RBOT.home = true; RBOT.path = p ? p.slice(1) : []; if (!p) { RBOT.u = an[0] + 0.5; RBOT.v = an[1] + 0.5; } return true; }
+          const R = geo.rooms[geo.room(cur[0], cur[1])];
+          for (let k = 0; k < 10 && R; k++) { const t = [R.u0 + Math.floor(Math.random() * (R.u1 - R.u0 + 1)), R.v0 + Math.floor(Math.random() * (R.v1 - R.v0 + 1))]; if (!free(o, t[0], t[1])) continue; const p = astar(o, cur, t); if (p && p.length > 1) { RBOT.path = p.slice(1, 9); break; } }
+          if (!RBOT.path.length) RBOT.until = 0; return true;
+        }
+        const [tu, tv] = RBOT.path[0], du = tu + 0.5 - RBOT.u, dv = tv + 0.5 - RBOT.v, d = Math.hypot(du, dv), st = 1.4 * dt;
+        if (d <= st) { RBOT.u = tu + 0.5; RBOT.v = tv + 0.5; RBOT.path.shift(); hm.clean = Math.min(100, (hm.clean || 0) + 0.6); } else { RBOT.u += du / d * st; RBOT.v += dv / d * st; }
+        return true;
+      }
+
+      /* ---------- 牆上的投影（電影畫面）、星空投影、額外光源 ---------- */
+      let XLT = [];
+      const fillQ = (a, b, c, d) => { ag.beginPath(); ag.moveTo(a[0], a[1]); ag.lineTo(b[0], b[1]); ag.lineTo(c[0], c[1]); ag.lineTo(d[0], d[1]); ag.closePath(); ag.fill(); };
+      function wallFx(now, l, hm) {
+        XLT = [];
+        for (const it of hm.items) { if (it.t !== 'projector' || !it.on) continue;
+          const w = Math.min(2.4, geo.W - 0.4), u0 = clamp(it.u - 0.7, 0.2, geo.W - w - 0.2), z0 = 56, z1 = 120, Q = (s, t) => [SX(u0 + s * w, 0), SY(u0 + s * w, 0, z0 + (z1 - z0) * t)];
+          if (!geo.room(Math.floor(u0 + w / 2), 0)) continue;
+          const k = Math.floor(now / 900) % 4, cols = [['#2A3A6A', '#FF8FB8'], ['#1E2A44', '#F2C46B'], ['#3A1E4A', '#7AF0FF'], ['#1E3A3A', '#FFFFFF']][k], bx = (now / 2400) % 1;
+          ag.fillStyle = 'rgba(235,240,255,.9)'; fillQ(Q(0, 0), Q(1, 0), Q(1, 1), Q(0, 1)); ag.fillStyle = cols[0]; fillQ(Q(0.04, 0.06), Q(0.96, 0.06), Q(0.96, 0.94), Q(0.04, 0.94));
+          ag.fillStyle = cols[1]; fillQ(Q(0.12 + bx * 0.5, 0.22), Q(0.3 + bx * 0.5, 0.22), Q(0.3 + bx * 0.5, 0.6), Q(0.12 + bx * 0.5, 0.6)); ag.fillStyle = 'rgba(255,255,255,.55)'; fillQ(Q(0.1, 0.12), Q(0.62, 0.12), Q(0.62, 0.16), Q(0.1, 0.16));
+          const c = Q(0.5, 0.5); XLT.push([c[0], c[1], 130, '190,210,255']); }
+      }
+      function starFx(now, l, hm) {
+        const hr = l.min / 60, dark = hr < 6 || hr >= 18.4 || hm.curtain === 2; if (!dark) return;
+        const sl = hm.items.find(q => q.t === 'starlamp' && q.on); if (!sl) return;
+        const md = sl.mode || 'sky', cols = { sky: ['#FFFFFF', '#FFE9A8', '#BFC6FF'], sea: ['#7AF0FF', '#5AC8F0', '#C8F8FF'], aurora: ['#7AF0C8', '#B48CFF', '#FF8FD8'], sakura: ['#FFC2D8', '#FF8FB8', '#FFFFFF'] }[md];
+        for (let k = 0; k < 80; k++) { const onR = k % 2, a = isoHash(k, 31), b = isoHash(k * 7, 13), u = onR ? a * geo.W : 0, v = onR ? 0 : a * geo.D; if (!geo.room(Math.floor(u), Math.floor(v))) continue;
+          const tw = Math.sin(now / 600 + k * 1.7); if (tw < -0.6) continue; const x = Math.round(SX(u, v)), y = Math.round(SY(u, v, 34 + b * (WALL - 40)));
+          ag.fillStyle = cols[k % cols.length]; ag.globalAlpha = 0.4 + 0.45 * (tw + 1) / 2; ag.fillRect(x, y, 1, 1); if (k % 9 === 0) { ag.fillRect(x - 1, y, 3, 1); ag.fillRect(x, y - 1, 1, 3); } }
+        if (md === 'aurora' || md === 'sea') for (let s = 0; s < geo.W; s += 0.06) { if (!geo.room(Math.floor(s), 0)) continue; const z = WALL * 0.74 + Math.sin(s * 2.2 + now / 1400) * 12, x = SX(s, 0), y = SY(s, 0, z);
+          ag.fillStyle = md === 'aurora' ? (Math.sin(s * 1.3 + now / 2000) > 0 ? '#7AF0C8' : '#B48CFF') : '#7AF0FF'; ag.globalAlpha = 0.2; ag.fillRect(Math.round(x), Math.round(y), 2, md === 'aurora' ? 10 : 2); }
+        ag.globalAlpha = 1;
+      }
+
+      /* ---------- 主題氛圍粒子（花瓣、羽毛、泡泡、星屑…） ---------- */
+      const AMBP = []; let ambT = 0;
+      function ambFX(now, dt, hm) {
+        const k = hm.amb; if (!k || k === 'none' || reduced() || ED.on || !geo) { AMBP.length = 0; return; }
+        const t = THEMES.find(x => x.id === hm.theme), col = (t && t.amb === k && t.ambC) || AMB_C[k] || '#FFFFFF', fall = k === 'petal' || k === 'feather' || k === 'snow', rise = k === 'bubble' || k === 'heart';
+        ambT += Math.min(dt, 0.1);
+        while (ambT > 0.22) { ambT -= 0.22; if (AMBP.length >= 26) break;
+          const u = Math.random() * geo.W, v = Math.random() * geo.D; if (!geo.room(Math.floor(u), Math.floor(v))) continue;
+          const z = fall ? 110 + Math.random() * 40 : rise ? 4 + Math.random() * 20 : 20 + Math.random() * 100;
+          AMBP.push({ x: SX(u, v), y: SY(u, v, z), fy: SY(u, v, 0), vx: (Math.random() - 0.5) * 5, vy: fall ? 9 + Math.random() * 6 : rise ? -(7 + Math.random() * 6) : (Math.random() - 0.5) * 3, t: 0, life: fall ? 12 : 2.5 + Math.random() * 2.5, ph: Math.random() * 6 }); }
+        for (let i = AMBP.length - 1; i >= 0; i--) { const p = AMBP[i]; p.t += dt; p.x += (p.vx + (fall ? Math.sin(p.t * 2 + p.ph) * 6 : 0)) * dt; p.y += p.vy * dt;
+          if (p.t > p.life || (fall && p.y >= p.fy)) { AMBP.splice(i, 1); continue; }
+          const a = fall ? Math.min(1, (p.fy - p.y) / 12) : Math.sin(Math.PI * p.t / p.life), x = Math.round(p.x), y = Math.round(p.y); ag.globalAlpha = Math.max(0, Math.min(1, a)) * 0.85; ag.fillStyle = col;
+          if (k === 'petal') { if (Math.floor(p.t * 4 + p.ph) % 2) ag.fillRect(x, y, 2, 1); else ag.fillRect(x, y, 1, 2); }
+          else if (k === 'feather') { ag.fillRect(x, y, 3, 1); ag.fillRect(x + 1, y - 1, 1, 1); }
+          else if (k === 'bubble') { ag.fillRect(x, y - 1, 1, 1); ag.fillRect(x - 1, y, 1, 1); ag.fillRect(x + 1, y, 1, 1); ag.fillRect(x, y + 1, 1, 1); }
+          else if (k === 'heart') { ag.fillRect(x - 1, y, 1, 1); ag.fillRect(x + 1, y, 1, 1); ag.fillRect(x - 1, y + 1, 3, 1); ag.fillRect(x, y + 2, 1, 1); }
+          else if (k === 'neon') { ag.fillStyle = Math.floor(p.ph) % 2 ? '#3FF6FF' : '#FF5FD2'; ag.fillRect(x, y, 1, 3); }
+          else if (k === 'sparkle' || k === 'star') { ag.fillRect(x, y, 1, 1); if (Math.sin(p.t * 9 + p.ph) > 0.6) { ag.fillRect(x - 1, y, 3, 1); ag.fillRect(x, y - 1, 1, 3); } }
+          else ag.fillRect(x, y, 1, 1); }
+        ag.globalAlpha = 1;
+      }
+      const slowFx = hm => !reduced() && ((hm.amb && hm.amb !== 'none') || hm.items.some(q => (q.t === 'diffuser' || q.t === 'starlamp' || q.t === 'projector') && q.on));
+
+      /* ---------- 手勢：雙指縮放、滾輪、雙擊角色、長按地板 ---------- */
+      const PT = new Map(); let pinch = null, wheelT = 0, meTap = 0;
+      const ptDist = () => { const p = [...PT.values()]; return p.length < 2 ? 0 : Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]); };
+      function zoomBy(d) { const z0 = curZ(), s0 = zoomStep; for (let k = 0; k < 3; k++) { zoomStep = (zoomStep + 1) % 3; if (curZ() === z0 + d) { draw(); return true; } } zoomStep = s0; return false; }
+
+      /* ---------- 家具模式：複製、佈置藍圖 ---------- */
+      function copySel() {
+        const it = ED.sel; if (!it) return; const T = TPL[it.t], l = L(), hm = H(), fromInv = (hm.inv[it.t] || 0) > 0;
+        if (!fromInv && l.money < T.price) { SFX('error'); toast('錢不夠（' + money(T.price) + '）'); return; }
+        pushHist(); const cp = mkItem(it.t, { c: it.c.slice(), r: it.r || 0, wall: it.wall, p: it.p, u: it.u, v: it.v }); ['mt', 'on', 'b', 'tone', 'scent', 'mode', 'seed', 'px'].forEach(k => { if (it[k] != null) cp[k] = it[k]; }); hm.items.push(cp);
+        let ok = false;
+        if (T.wall) { for (let d = 1; d < 14 && !ok; d++) for (const s of [d, -d]) { cp.p = it.p + s; if (valid(hm, cp) === true) { ok = true; break; } } }
+        else { outer: for (let d = 1; d < 7; d++) for (let du = -d; du <= d; du++) for (let dv = -d; dv <= d; dv++) { if (Math.max(Math.abs(du), Math.abs(dv)) !== d) continue; cp.u = it.u + du; cp.v = it.v + dv; if (valid(hm, cp) === true) { ok = true; break outer; } } }
+        if (!ok) { hm.items.pop(); ED.hist.pop(); SFX('error'); toast('附近沒有空位可以放複製品'); return; }
+        if (fromInv) hm.inv[it.t]--; else { l.money -= T.price; hudSync(); }
+        ED.sel = cp; base = null; save(); syncEdit(); draw(); SFX('confirm'); toast('複製了「' + T.n + '」' + (fromInv ? '（用倉庫裡的）' : '（' + money(T.price) + '）'));
+      }
+      function blueprintUI() {
+        const hm = H(), bps = hm.bps || (hm.bps = []), nameIn = h('input', { type: 'text', maxlength: 16, placeholder: '藍圖名稱（例如：聖誕佈置）', 'aria-label': '藍圖名稱' });
+        const rows = bps.map((b, i) => h('div', { class: 'iso-bp' }, [h('b', { text: b.n }), h('small', { text: '第 ' + b.d + ' 天・' + b.items.length + ' 件・' + (b.style || '自訂') }), h('div', { class: 'grow2' }, [xbtn('套用', () => applyBp(b)), xbtn('刪除', () => { bps.splice(i, 1); save(); blueprintUI(); }, 'ghost')])]));
+        openSheet('佈置藍圖', [h('p', { class: 'lead', text: '把目前的家具位置、配色、地板、牆面存成藍圖，之後一鍵換回來（最多 6 份）。套用時只會移動你擁有的家具，不會憑空多出家具。' }),
+          h('div', { class: 'grow2' }, [nameIn, xbtn('存成藍圖', () => { if (bps.length >= 6) { SFX('error'); toast('最多 6 份藍圖，先刪掉一份'); return; }
+            bps.push({ n: nameIn.value.trim() || '藍圖 ' + (bps.length + 1), d: L().day, type: hm.type, items: hm.items.map(q => ({ id: q.id, t: q.t, u: q.u, v: q.v, r: q.r, p: q.p, wall: q.wall, c: q.c.slice() })), floor: JSON.parse(JSON.stringify(hm.floor)), wall: JSON.parse(JSON.stringify(hm.wall)), style: hm.style || '', theme: hm.theme || '', tv: hm.tv || 0, amb: hm.amb || '' });
+            save(); SFX('confirm'); toast('藍圖存好了'); blueprintUI(); }, 'primary')]),
+          h('div', { class: 'iso-list' }, rows.length ? rows : [h('p', { class: 'note', text: '還沒有藍圖。' })])]);
+      }
+      function applyBp(b) {
+        const hm = H(); if (b.type !== hm.type) { SFX('error'); toast('這份藍圖是別的房型，套不上'); return; }
+        if (ED.on) pushHist(); const by = new Map(b.items.map(q => [q.id, q])); let moved = 0, stored = 0;
+        for (const it of hm.items) { const s = by.get(it.id); if (!s || s.t !== it.t) continue; Object.assign(it, { u: s.u, v: s.v, r: s.r, p: s.p, wall: s.wall }); it.c = s.c.slice(); moved++; }
+        for (let i = hm.items.length - 1; i >= 0; i--) { const it = hm.items[i]; if (by.has(it.id) || TPL[it.t].fixed) continue; if (valid(hm, it) !== true) { hm.items.splice(i, 1); hm.inv[it.t] = (hm.inv[it.t] || 0) + 1; stored++; } }
+        hm.floor = JSON.parse(JSON.stringify(b.floor)); hm.wall = JSON.parse(JSON.stringify(b.wall)); hm.style = b.style; hm.theme = b.theme; hm.tv = b.tv; hm.amb = b.amb;
+        if (ED.on) ED.sel = null; base = null; spr.clear(); themeUi(); save(); if (ED.on) syncEdit(); draw(); closeSheet(); SFX('confirm'); toast('套用藍圖「' + b.n + '」：移動 ' + moved + ' 件' + (stored ? '，' + stored + ' 件新家具和藍圖衝突，先收進倉庫' : ''));
+      }
+
+      /* ---------- 像素貼紙：16×16 自己畫 ---------- */
+      const STK_PAL = ['', '#2A2140', '#F4F1F8', '#FF5CA8', '#FF8FB8', '#E8304A', '#FF9A3A', '#FFE14D', '#7AD08A', '#3A9A4A', '#3FF6FF', '#5AC8F0', '#5A7FC0', '#B48CFF', '#C8704A', '#D9B884'];
+      const STK_PRE = {"heart": "0000000000000000000000000000000000011110011110000014444114444100014224444444431001424444444433100144444444443310014444444444331000144444443331000001444444331000000014444331000000000144331000000000001331000000000000011000000000000000000000000000000000000000", "star": "0000000000000000000000011000000000000017710000000000001771000000000001772710000011111172777111111777777777777771017777777777771000177777777771000001777777771000000177777777100000177771177771000017771101177100017711000011771001110000000011100000000000000000", "cat": "0000000000000000001000000000010001f1000000001f1001f4100000014f1001fff111111fff1001ffffffffffff101ffffffffffffff11ff11ffffff11ff11ff12ffffff12ff11ffffff11ffffff11f4ffffffffff4f101ffff1ff1ffff10001ffff11ffff10000011ffffff1100000000111111000000000000000000000", "berry": "0000000000000000000000898000000000008998998000000001888988810000001555888555100001552555552551000155555755555100015575555575510001555555555551000015557555551000001555555751000000015555551000000000155551000000000001111000000000000000000000000000000000000000", "ghost": "0000000000000000000000111100000000001122221100000001222222221000001222222222210000122122221221000012212222122100001242222224210000122221122221000012222222222100001222222222210000122222222221000012212221222100001210121012100000110001000110000000000000000000", "note": "00000000000000000000000011111100000000001cccc100000000001c111100000000001c100000000000001c100000000000001c100000000000001c100000000000001c100000000001111c10000000001bbbbc1000000001bb2bbc1000000001bbbbbb10000000001bbbb100000000000111100000000000000000000000"};
+      const STK_DEF = STK_PRE.heart;
+      function stickerUI(it) {
+        const px = (it.px || STK_DEF).split(''); let col = 4, tool = 'pen', down = false;
+        const cv2 = h('canvas', { width: 224, height: 224, class: 'iso-stk', role: 'img', 'aria-label': '16×16 像素畫布' }), g2 = cv2.getContext('2d');
+        const paint = () => { g2.clearRect(0, 0, 224, 224); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const ci = parseInt(px[y * 16 + x], 16); g2.fillStyle = ci ? STK_PAL[ci] : ((x + y) % 2 ? '#2A2350' : '#221C44'); g2.fillRect(x * 14, y * 14, 14, 14); } g2.fillStyle = 'rgba(255,255,255,.06)'; for (let k = 1; k < 16; k++) { g2.fillRect(k * 14, 0, 1, 224); g2.fillRect(0, k * 14, 224, 1); } };
+        const at = e => { const r = cv2.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / r.width * 16), Math.floor((e.clientY - r.top) / r.height * 16)]; };
+        const fill = (x, y, to) => { const from = px[y * 16 + x]; if (from === to) return; const st = [[x, y]]; while (st.length) { const [a, b] = st.pop(); if (a < 0 || b < 0 || a > 15 || b > 15 || px[b * 16 + a] !== from) continue; px[b * 16 + a] = to; st.push([a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]); } };
+        const put2 = (x, y) => { if (x < 0 || y < 0 || x > 15 || y > 15) return; const v = tool === 'erase' ? '0' : col.toString(16); if (tool === 'fill') fill(x, y, v); else px[y * 16 + x] = v; paint(); };
+        cv2.addEventListener('pointerdown', e => { e.preventDefault(); down = true; try { cv2.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ } put2(...at(e)); });
+        cv2.addEventListener('pointermove', e => { if (down && tool !== 'fill') put2(...at(e)); });
+        cv2.addEventListener('pointerup', () => { down = false; }); cv2.addEventListener('pointercancel', () => { down = false; });
+        const pal = h('div', { class: 'iso-pal', role: 'group', 'aria-label': '顏色' }, STK_PAL.slice(1).map((c, i) => { const b = h('button', { class: 'chip-c', title: c, 'aria-label': '顏色 ' + c, 'aria-pressed': String(i + 1 === col), onclick: () => { col = i + 1; if (tool === 'erase') tool = 'pen'; for (const q of pal.children) q.setAttribute('aria-pressed', String(q === b)); tools.sync(); } }); b.style.background = c; return b; }));
+        const tools = xchips('工具', [['pen', '畫筆'], ['erase', '橡皮擦'], ['fill', '填色']], () => tool, v => { tool = v; });
+        tools.sync = () => { for (const b of tools.children) b.setAttribute('aria-pressed', String(b.getAttribute('data-k') === tool)); };
+        const pre = h('div', { class: 'chips', role: 'group', 'aria-label': '預設圖案' }, [['heart', '愛心'], ['star', '星星'], ['cat', '貓咪'], ['berry', '草莓'], ['ghost', '小幽靈'], ['note', '音符'], ['clear', '清空']].map(([k, n]) => h('button', { text: n, onclick: () => { const src = k === 'clear' ? '0'.repeat(256) : STK_PRE[k]; for (let i = 0; i < 256; i++) px[i] = src[i]; paint(); } })));
+        openSheet('像素貼紙', [cv2, tools, pal, pre, h('div', { class: 'grow2' }, [xbtn('貼到牆上', () => { it.px = px.join(''); base = null; save(); draw(); closeSheet(); SFX('confirm'); toast('貼紙貼好了'); }, 'primary')]), h('p', { class: 'note', text: '在格子上點或拖曳畫畫；用 15 色調色盤，透明的格子會露出牆面。' })]);
+        paint();
+      }
+      /* ---------- 小型像素畫布（料理、飲料預覽；1px 深色描邊） ---------- */
+      function PXB(w, hh) {
+        const d = new Uint8ClampedArray(w * hh * 4), rgb = {}, C = x => rgb[x] || (rgb[x] = PX.hexToRgb(x));
+        const B = {
+          w, h: hh,
+          set(x, y, hex, a) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= w || y >= hh) return; const c = C(hex), i = (y * w + x) * 4, k = a == null ? 1 : a, da = d[i + 3] / 255, oa = k + da * (1 - k); if (oa <= 0) return; for (let j = 0; j < 3; j++) d[i + j] = (c[j] * k + d[i + j] * da * (1 - k)) / oa; d[i + 3] = oa * 255; },
+          rect(x, y, rw, rh, hex, a) { for (let j = 0; j < rh; j++) for (let i = 0; i < rw; i++) B.set(x + i, y + j, hex, a); },
+          ell(cx, cy, rx, ry, hex, a) { for (let j = Math.floor(cy - ry); j <= Math.ceil(cy + ry); j++) for (let i = Math.floor(cx - rx); i <= Math.ceil(cx + rx); i++) { const dx = (i + 0.5 - cx) / rx, dy = (j + 0.5 - cy) / ry; if (dx * dx + dy * dy <= 1) B.set(i, j, hex, a); } },
+          line(x0, y0, x1, y1, hex, a) { const n = Math.max(1, Math.round(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))); for (let i = 0; i <= n; i++) B.set(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, hex, a); },
+          poly(pts, hex, a) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p of pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+            for (let y = Math.floor(y0); y <= Math.ceil(y1); y++) for (let x = Math.floor(x0); x <= Math.ceil(x1); x++) { const px0 = x + 0.5, py = y + 0.5; let ins = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) if ((pts[i][1] > py) !== (pts[j][1] > py) && px0 < (pts[j][0] - pts[i][0]) * (py - pts[i][1]) / (pts[j][1] - pts[i][1]) + pts[i][0]) ins = !ins; if (ins) B.set(x, y, hex, a); } },
+          outline(hex) { const m = new Uint8Array(w * hh); for (let i = 0; i < w * hh; i++) m[i] = d[i * 4 + 3] > 110 ? 1 : 0; for (let y = 0; y < hh; y++) for (let x = 0; x < w; x++) { if (m[y * w + x]) continue; if ((x > 0 && m[y * w + x - 1]) || (x < w - 1 && m[y * w + x + 1]) || (y > 0 && m[(y - 1) * w + x]) || (y < hh - 1 && m[(y + 1) * w + x])) B.set(x, y, hex); } },
+          canvas(sc) { const t = document.createElement('canvas'); t.width = w; t.height = hh; t.getContext('2d').putImageData(new ImageData(d, w, hh), 0, 0); if ((sc || 1) === 1) return t; const c = document.createElement('canvas'); c.width = w * sc; c.height = hh * sc; const g2 = c.getContext('2d'); g2.imageSmoothingEnabled = false; g2.drawImage(t, 0, 0, c.width, c.height); return c; }
+        };
+        return B;
+      }
+
+      /* ---------- 料理資料 ---------- */
+      const REC = {
+        cook: [
+          { id: 'omurice', n: '蛋包飯', m: 35, need: 2, fx: { hunger: 50, mood: 6 }, ing: ['雞蛋 ×3', '白飯', '雞肉丁', '番茄醬'], prep: '打蛋', cook: '煎', best: ['鹽', '番茄醬'], art: 'omurice' },
+          { id: 'beefnoodle', n: '番茄牛肉麵', m: 50, need: 2, fx: { hunger: 55, mood: 7 }, ing: ['牛腱', '番茄', '麵條', '青蔥'], prep: '切塊', cook: '燉', best: ['醬油', '辣油'], art: 'noodle' },
+          { id: 'teishoku', n: '味噌鮭魚定食', m: 40, need: 2, fx: { hunger: 48, mood: 8, energy: 4 }, ing: ['鮭魚', '味噌', '豆腐', '白飯'], prep: '切片', cook: '烤', best: ['鹽', '味噌'], art: 'teishoku' },
+          { id: 'curry', n: '日式咖哩飯', m: 45, need: 2, fx: { hunger: 55, mood: 6 }, ing: ['馬鈴薯', '紅蘿蔔', '洋蔥', '咖哩塊'], prep: '切塊', cook: '燉', best: ['蜂蜜', '奶油'], art: 'curry' },
+          { id: 'carbonara', n: '奶油培根義大利麵', m: 25, need: 1, fx: { hunger: 42, mood: 7 }, ing: ['義大利麵', '培根', '蛋黃', '起司'], prep: '切丁', cook: '炒', best: ['胡椒', '起司'], art: 'pasta' },
+          { id: 'bibimbap', n: '石鍋拌飯', m: 35, need: 2, fx: { hunger: 50, mood: 6 }, ing: ['白飯', '菠菜', '豆芽', '雞蛋'], prep: '切絲', cook: '煎', best: ['辣醬', '麻油'], art: 'bibimbap' },
+          { id: 'neonramen', n: '霓虹豚骨拉麵', m: 60, need: 3, fx: { hunger: 60, mood: 10 }, ing: ['豚骨湯', '拉麵', '叉燒', '溏心蛋', '鳴門卷'], prep: '切片', cook: '煮', best: ['醬油', '麻油'], art: 'ramen' },
+          { id: 'gyoza', n: '煎餃', m: 30, need: 1, fx: { hunger: 38, mood: 5 }, ing: ['餃子皮', '豬絞肉', '高麗菜'], prep: '包餡', cook: '煎', best: ['醬油', '辣油'], art: 'gyoza' }],
+        bake: [
+          { id: 'pancake', n: '草莓鬆餅塔', m: 30, need: 1, fx: { hunger: 22, mood: 12 }, ing: ['麵粉', '雞蛋', '牛奶', '草莓'], prep: '攪拌', cook: '煎', best: ['糖', '蜂蜜'], art: 'pancake' },
+          { id: 'souffle', n: '舒芙蕾', m: 40, need: 1, fx: { hunger: 18, mood: 14 }, ing: ['蛋白', '細砂糖', '牛奶', '奶油'], prep: '打發', cook: '烤', best: ['糖', '香草'], art: 'souffle' },
+          { id: 'pudding', n: '焦糖布丁', m: 50, need: 1, fx: { hunger: 16, mood: 12 }, ing: ['雞蛋', '牛奶', '砂糖'], prep: '攪拌', cook: '蒸', best: ['糖', '香草'], art: 'pudding' },
+          { id: 'chiffon', n: '抹茶戚風', m: 60, need: 1, fx: { hunger: 20, mood: 12 }, ing: ['抹茶粉', '麵粉', '雞蛋', '鮮奶油'], prep: '打發', cook: '烤', best: ['糖', '抹茶'], art: 'chiffon' },
+          { id: 'macaron', n: '馬卡龍', m: 70, need: 1, fx: { hunger: 12, mood: 15 }, ing: ['杏仁粉', '糖粉', '蛋白', '果醬'], prep: '攪拌', cook: '烤', best: ['糖', '香草'], art: 'macaron' },
+          { id: 'croissant', n: '可頌', m: 80, need: 1, fx: { hunger: 24, mood: 10 }, ing: ['高筋麵粉', '奶油', '酵母'], prep: '揉麵', cook: '烤', best: ['奶油', '鹽'], art: 'croissant' }]
+      };
+      for (const k of ['cook', 'bake']) for (const r of REC[k]) r.kind = k;
+      const findRec = id => REC.cook.concat(REC.bake).find(r => r.id === id) || null;
+      const SEASON = { cook: ['鹽', '糖', '醬油', '胡椒', '味噌', '辣油', '麻油', '番茄醬', '辣醬', '蜂蜜', '奶油', '起司'], bake: ['糖', '蜂蜜', '香草', '奶油', '鹽', '抹茶', '肉桂', '可可'] };
+      const GARNISH = { cook: ['蔥花', '香菜', '芝麻', '海苔絲', '溏心蛋', '辣椒絲', '檸檬片'], bake: ['鮮奶油', '草莓', '藍莓', '巧克力醬', '焦糖醬', '糖粉', '金箔', '薄荷葉', '可食用花'] };
+      const GC = { 蔥花: '#5AB84A', 香菜: '#3A9A3A', 芝麻: '#F4EAD8', 海苔絲: '#1E2A1E', 溏心蛋: '#FFB83A', 辣椒絲: '#E8402A', 檸檬片: '#FFE14D', 鮮奶油: '#FFFFFF', 草莓: '#E8304A', 藍莓: '#3A4AA8', 巧克力醬: '#5A3020', 焦糖醬: '#C8782A', 糖粉: '#F8F8FF', 金箔: '#F2C84A', 薄荷葉: '#4AC870', 可食用花: '#FF8FD8' };
+      const PLATES = [['round', '白瓷圓盤', '#F8F6FA', '#C9CEDC'], ['wood', '木托盤', '#C8925A', '#8A5A3A'], ['sakura', '櫻花碟', '#FFD6E2', '#F27A96'], ['stone', '黑岩盤', '#3A3446', '#1E1A26'], ['glass', '玻璃碗', '#D6F0FF', '#9FD8F0'], ['gold', '金邊盤', '#FFF8EC', '#D9B36C']];
+      function bowl(B, cx, c0, c1) { B.poly([[cx - 17, 24], [cx + 17, 24], [cx + 12, 37], [cx - 12, 37]], c0); B.ell(cx, 24, 17, 5, c1); B.line(cx - 12, 33, cx + 12, 33, mixC(c0, '#FFFFFF', 0.25)); }
+      const FOOD = {
+        omurice(B, x) { B.ell(x, 31, 15, 7, '#E8B83A'); B.ell(x, 29, 14, 6, '#FFD24A'); B.ell(x - 4, 27, 6, 2, '#FFE88A'); for (let k = 0; k < 6; k++) B.line(x - 10 + k * 4, 28 + (k % 2) * 2, x - 8 + k * 4, 30 - (k % 2) * 2, '#D8302A'); },
+        noodle(B, x) { bowl(B, x, '#7A2A2A', '#A83A3A'); B.ell(x, 25, 15, 4, '#C8582A'); for (let k = 0; k < 4; k++) B.line(x - 12, 24 + k, x + 12, 25 + (k % 2), '#F2D26A'); B.rect(x - 9, 22, 5, 3, '#6A3A24'); B.rect(x + 2, 23, 6, 3, '#7A4428'); B.rect(x + 5, 21, 3, 2, '#D83A2A'); for (let k = 0; k < 5; k++) B.set(x - 6 + k * 3, 21 + (k % 2), '#5AB84A'); },
+        teishoku(B, x) { B.rect(x - 21, 27, 42, 10, '#6A4A3A'); B.rect(x - 21, 27, 42, 1, '#8A6A52'); B.poly([[x - 19, 23], [x - 6, 23], [x - 8, 32], [x - 17, 32]], '#F4F1F8'); B.ell(x - 12.5, 22, 6, 3, '#FFFFFF');
+          B.ell(x + 4, 25, 9, 3, '#F08A5A'); B.poly([[x + 12, 25], [x + 17, 21], [x + 17, 29]], '#F08A5A'); for (let k = 0; k < 3; k++) B.line(x + k * 3, 23, x + 2 + k * 3, 27, '#8A3A2A'); B.ell(x + 13, 32, 5, 3, '#5A2A2A'); B.ell(x + 13, 31, 4, 2, '#C8925A'); B.set(x + 12, 31, '#F4F1F8'); B.set(x + 14, 30, '#5AB84A'); },
+        curry(B, x) { B.ell(x - 6, 28, 10, 6, '#F4F1F8'); B.ell(x - 7, 26, 7, 3, '#FFFFFF'); B.ell(x + 6, 31, 12, 5, '#8A4A1A'); B.ell(x + 6, 30, 10, 4, '#A85A24'); for (const [a, y, c] of [[2, 29, '#F2A03A'], [8, 31, '#E8783A'], [12, 29, '#F4E0A0'], [5, 32, '#F2A03A']]) B.rect(x + a, y, 2, 2, c); },
+        pasta(B, x) { B.ell(x, 29, 14, 6, '#E8D08A'); for (let r = 0; r < 4; r++) for (let k = 0; k < 18; k++) { const an = k / 18 * Math.PI * 2 + r; B.set(x + Math.cos(an) * (3 + r * 3), 28 + Math.sin(an) * (1.2 + r), '#F8E8B0'); } for (const [a, y] of [[-6, 27], [4, 30], [7, 26], [-2, 31]]) B.rect(x + a, y, 2, 1, '#E8706A'); for (let k = 0; k < 6; k++) B.set(x - 8 + k * 3, 26 + (k % 3), '#2A2140'); },
+        bibimbap(B, x) { bowl(B, x, '#2A2636', '#3A3446'); const cs = ['#5AB84A', '#F2A03A', '#8A5A3A', '#F4F1F8', '#D8402A']; for (let k = 0; k < 5; k++) { const an = k / 5 * Math.PI * 2; B.ell(x + Math.cos(an) * 8, 24 + Math.sin(an) * 2.4, 5, 2, cs[k]); } B.ell(x, 24, 4, 2, '#FFFFFF'); B.ell(x, 24, 2, 1, '#FFB83A'); },
+        ramen(B, x) { bowl(B, x, '#1E1A26', '#2A2636'); B.ell(x, 25, 15, 4, '#E8C88A'); for (let k = 0; k < 3; k++) B.line(x - 11, 25 + k, x + 11, 24 + k, '#F8E08A'); B.ell(x - 7, 24, 4, 2, '#B86A4A'); B.ell(x - 7, 24, 2, 1, '#E8A08A'); B.ell(x + 2, 23, 3, 2, '#FFFFFF'); B.ell(x + 2, 23, 1.5, 1, '#FFA83A'); B.ell(x + 8, 25, 3, 2, '#FFFFFF'); B.set(x + 8, 25, '#FF5CA8'); B.set(x + 9, 24, '#FF5CA8'); B.rect(x + 11, 17, 3, 8, '#1E3A2A'); B.line(x - 16, 24, x + 16, 24, '#3FF6FF'); },
+        gyoza(B, x) { for (let k = 0; k < 5; k++) { const a = x - 14 + k * 7; B.ell(a, 30, 4, 4, '#F4E6C8'); B.ell(a, 32, 4, 2, '#C8883A'); for (let j = 0; j < 3; j++) B.set(a - 2 + j * 2, 27, '#E8D6B0'); } },
+        pancake(B, x) { for (let k = 0; k < 3; k++) { const y = 33 - k * 4; B.ell(x, y, 13, 3.5, '#C8883A'); B.ell(x, y - 1, 12, 3, '#E8B86A'); } B.ell(x, 22, 11, 3, '#F2CC8A'); B.rect(x - 3, 19, 6, 3, '#FFF6D8'); },
+        souffle(B, x) { B.poly([[x - 12, 26], [x + 12, 26], [x + 11, 37], [x - 11, 37]], '#F8F6FA'); for (let k = 0; k < 6; k++) B.line(x - 10 + k * 4, 27, x - 10 + k * 4, 36, '#E4E0EC'); B.ell(x, 25, 12, 4, '#E8B86A'); B.ell(x, 21, 11, 5, '#F2CC8A'); B.ell(x - 3, 19, 5, 2, '#FFE6B0'); },
+        pudding(B, x) { B.poly([[x - 9, 20], [x + 9, 20], [x + 13, 35], [x - 13, 35]], '#F8D26A'); B.poly([[x - 9, 20], [x + 9, 20], [x + 10, 24], [x - 10, 24]], '#B8682E'); B.ell(x, 20, 9, 2.5, '#A8582A'); B.line(x - 7, 28, x - 8, 33, '#FFE69A'); },
+        chiffon(B, x) { B.poly([[x - 14, 34], [x + 12, 34], [x + 12, 17]], '#9AC86A'); B.poly([[x + 12, 17], [x + 15, 18], [x + 15, 35], [x + 12, 34]], '#7AA84A'); for (let k = 0; k < 6; k++) B.set(x + 2 + k, 30 - k * 2, '#B8E08A'); },
+        macaron(B, x) { const cs = ['#FF8FB8', '#7AD8B8', '#C9B6F0']; for (let k = 0; k < 3; k++) { const a = x - 12 + k * 12, c = cs[k]; B.ell(a, 31, 5, 2.5, c); B.rect(a - 5, 28, 10, 2, '#FFF6EC'); B.ell(a, 27, 5, 2.5, c); B.ell(a - 1, 26, 2, 1, mixC(c, '#FFFFFF', 0.5)); } },
+        croissant(B, x) { for (let k = 0; k < 7; k++) { const an = Math.PI * (0.12 + k * 0.76 / 6), a = x - Math.cos(an) * 13, y = 33 - Math.sin(an) * 9; B.ell(a, y, k === 3 ? 6 : 4, 3, '#D8883A'); B.ell(a, y - 1, k === 3 ? 4 : 3, 2, '#F2B85A'); } }
+      };
+      function dishArt(cfg, sc) {
+        const W = 56, B = PXB(W, 48), pl = PLATES.find(p => p[0] === cfg.plate) || PLATES[0], x = 28;
+        if (pl[0] === 'wood') { B.rect(5, 32, 46, 10, '#C8925A'); B.rect(5, 41, 46, 2, '#8A5A3A'); for (let k = 0; k < 3; k++) B.rect(8 + k * 14, 35 + (k % 2) * 3, 9, 1, '#A87442'); }
+        else if (pl[0] === 'stone') { B.poly([[6, 36], [12, 31], [46, 30], [51, 36], [46, 43], [10, 43]], '#3A3446'); B.line(12, 31, 46, 30, '#5A5468'); }
+        else if (pl[0] === 'glass') { B.ell(x, 36, 22, 8, '#D6F0FF', 0.8); B.ell(x, 34, 20, 6, '#EAF8FF', 0.6); B.line(10, 33, 16, 30, '#FFFFFF'); }
+        else { B.ell(x, 37, 24, 8, pl[3]); B.ell(x, 36, 22, 7, pl[2]); B.ell(x, 36, 14, 4, mixC(pl[2], '#000000', 0.06));
+          if (pl[0] === 'gold') for (let k = 0; k < 36; k++) { const an = k / 36 * Math.PI * 2; B.set(x + Math.cos(an) * 23, 37 + Math.sin(an) * 7.5, '#D9B36C'); }
+          if (pl[0] === 'sakura') for (let k = 0; k < 5; k++) { const an = k / 5 * Math.PI * 2 + 0.3; B.rect(x + Math.cos(an) * 20, 37 + Math.sin(an) * 6, 2, 1, '#F27A96'); } }
+        if (FOOD[cfg.art]) FOOD[cfg.art](B, x);
+        (cfg.gar || []).forEach((g, gi) => { const c = GC[g] || '#FFFFFF';
+          if (g === '鮮奶油') { B.ell(x + 5, 20, 4, 3, '#FFFFFF'); B.ell(x + 5, 17, 2.5, 2, '#FFFFFF'); B.set(x + 5, 14, '#FFFFFF'); return; }
+          if (g === '巧克力醬' || g === '焦糖醬') { for (let k = 0; k < 6; k++) B.line(x - 9 + k * 3, 21 + (k % 2) * 3, x - 7 + k * 3, 24 - (k % 2) * 3, c); return; }
+          for (let k = 0; k < 7; k++) { const a = x - 10 + ((k * 37 + gi * 13) % 21), y = 21 + ((k * 23 + gi * 7) % 8); B.set(a, y, c); if (g === '草莓' || g === '藍莓' || g === '溏心蛋' || g === '檸檬片' || g === '可食用花') { B.set(a + 1, y, c); B.set(a, y - 1, c); } } });
+        B.outline('#2A2140'); return B.canvas(sc || 2);
+      }
+
+      /* ---------- 飲料資料與像素預覽 ---------- */
+      const CUPS = [['glass', '玻璃杯'], ['mug', '馬克杯'], ['mason', '梅森罐'], ['togo', '手搖杯'], ['coupe', '高腳杯']];
+      const ICE = [['none', '去冰'], ['less', '少冰'], ['norm', '正常冰'], ['more', '多冰'], ['hot', '熱飲']];
+      const BASES = { tea: [['milk', '奶茶', '#D8A878'], ['black', '紅茶', '#A8582A'], ['green', '綠茶', '#B8C86A'], ['oolong', '烏龍', '#C8883A'], ['jasmine', '茉莉花茶', '#E8D888'], ['taro', '芋頭鮮奶', '#C8A8E0']],
+        coffee: [['ame', '美式', '#3A2014'], ['latte', '拿鐵', '#C89A6A'], ['matcha', '抹茶拿鐵', '#8AB858'], ['mocha', '摩卡', '#7A4A2A'], ['caramel', '焦糖瑪奇朵', '#D89A5A']],
+        smoothie: [['mango', '芒果果昔', '#FFB83A'], ['berry', '莓果果昔', '#D84A8A'], ['avocado', '酪梨牛奶', '#B8D870'], ['strawmilk', '草莓牛奶', '#FFB8C8'], ['soda', '蘇打氣泡', '#9FE8F0']] };
+      const SUGAR = [['0', '無糖'], ['3', '微糖'], ['5', '半糖'], ['7', '少糖'], ['10', '全糖']];
+      const TOPS = [['pearl', '珍珠', '#2A1A14'], ['coco', '椰果', '#F4F1E0'], ['pudding', '布丁', '#F2C46B'], ['taro', '芋圓', '#B48CE0'], ['grass', '仙草', '#2A2A1E'], ['cheese', '奶蓋', '#FFF8EC'], ['straw', '草莓果粒', '#E8304A'], ['agar', '寒天', '#E8F8FF']];
+      const DECO = [['cream', '鮮奶油'], ['fruit', '水果片'], ['mint', '薄荷葉'], ['umb', '小紙傘'], ['rim', '糖霜杯緣'], ['cin', '肉桂粉'], ['art', '拉花'], ['strawP', '粉色吸管'], ['strawB', '藍色吸管'], ['strawG', '金色吸管']];
+      const baseOf = d => (BASES[d.kind] || []).concat(BASES.tea, BASES.coffee, BASES.smoothie).find(b => b[0] === d.base) || BASES.tea[0];
+      const nameOf = (list, k) => (list.find(x => x[0] === k) || [k, k])[1];
+      function drinkArt(d, sc) {
+        const W = 48, Hh = 56, B = PXB(W, Hh), liq = baseOf(d)[2], cup = d.cup || 'glass', ice = d.ice || 'norm', hot = ice === 'hot', tops = d.tops || [], deco = d.deco || [];
+        const G = { glass: [12, 36, 15, 33, 13, 50], mason: [13, 35, 13, 35, 13, 50], togo: [12, 36, 16, 32, 15, 50], mug: [12, 32, 12, 32, 18, 50], coupe: [10, 38, 18, 30, 16, 28] }[cup];
+        const [tx0, tx1, bx0, bx1, top, bot] = G, clear = cup !== 'mug', fill = top + (tops.includes('cheese') ? 3 : 4) + (cup === 'coupe' ? 0 : 1);
+        const xs = y => { const f = (y - top) / Math.max(1, bot - top); return [tx0 + (bx0 - tx0) * f, tx1 + (bx1 - tx1) * f]; };
+        if (cup === 'coupe') { B.rect(23, 28, 2, 16, '#E8F4FF', 0.9); B.ell(24, 45, 8, 2, '#E8F4FF', 0.9); }
+        for (let y = top; y <= bot; y++) { const [a, b] = xs(y), r = cup === 'coupe' ? Math.sqrt(Math.max(0, 1 - ((y - top) / (bot - top)) ** 2)) : 1, cx = (a + b) / 2, hw = (b - a) / 2 * (cup === 'coupe' ? r : 1);
+          for (let x = Math.round(cx - hw); x <= Math.round(cx + hw); x++) { const edge = x <= Math.round(cx - hw) || x >= Math.round(cx + hw);
+            if (!clear) B.set(x, y, edge ? '#D9D4E2' : '#F4F1F8'); else if (y >= fill) B.set(x, y, mixC(liq, '#000000', (y - fill) / (bot - fill + 1) * 0.22), edge ? 0.75 : 0.95); else B.set(x, y, '#EAF6FF', edge ? 0.7 : 0.22); } }
+        if (!clear) { B.ell(22, top + 1, 10, 2, liq); if (tops.includes('cheese') || deco.includes('art') || d.base === 'latte') { B.ell(22, top + 1, 8, 1.5, '#F4E6D0'); if (deco.includes('art')) { B.set(21, top + 1, '#C89A6A'); B.set(23, top + 1, '#C89A6A'); B.set(22, top + 2, '#C89A6A'); } }
+          for (let y = top + 8; y < top + 20; y++) { B.set(33, y, '#F4F1F8'); B.set(38, y, '#F4F1F8'); } B.rect(33, top + 7, 6, 1, '#F4F1F8'); B.rect(33, top + 20, 6, 1, '#F4F1F8'); }
+        if (clear) {
+          if (tops.includes('cheese')) for (let y = top + 1; y < fill + 3; y++) { const [a, b] = xs(y); for (let x = Math.round(a) + 1; x < Math.round(b); x++) B.set(x, y, (x + y) % 2 ? '#FFF8EC' : '#FFFFFF', 0.95); }
+          const nIce = hot ? 0 : { none: 0, less: 2, norm: 4, more: 6 }[ice] || 0;
+          for (let k = 0; k < nIce; k++) { const y = fill + 2 + (k >> 1) * 6, [a, b] = xs(y), x = Math.round(a + 3 + (k % 2) * (b - a - 10) * 0.8); B.rect(x, y, 5, 5, '#F4FBFF', 0.55); B.rect(x, y, 5, 1, '#FFFFFF', 0.8); B.rect(x, y, 1, 5, '#FFFFFF', 0.6); }
+          tops.forEach((tp, ti) => { const c = (TOPS.find(x => x[0] === tp) || [0, 0, '#FFFFFF'])[2]; if (tp === 'cheese') return;
+            if (tp === 'pudding') { for (let y = bot - 5; y < bot - 1; y++) { const [a, b] = xs(y); for (let x = Math.round(a) + 1; x < Math.round(b); x++) B.set(x, y, c); } return; }
+            for (let k = 0; k < 9; k++) { const y = bot - 2 - (ti * 3) - ((k * 5) % 4), [a, b] = xs(y), x = a + 2 + ((k * 7 + ti * 3) % Math.max(1, Math.round(b - a - 4))); if (tp === 'pearl' || tp === 'taro') { B.ell(x, y, 1.6, 1.6, c); B.set(x - 0.5, y - 0.5, mixC(c, '#FFFFFF', 0.4)); } else B.rect(x, y, 2, 2, c, tp === 'agar' ? 0.6 : 1); } });
+          if (cup !== 'coupe') for (let y = top + 3; y < bot - 3; y++) { const [a] = xs(y); B.set(a + 2, y, '#FFFFFF', 0.45); }
+        }
+        if (cup === 'mason') { B.rect(12, top - 4, 24, 4, '#C9CEDC'); for (let x = 13; x < 35; x += 2) B.set(x, top - 3, '#A8AEC0'); }
+        if (cup === 'togo' && !deco.includes('cream')) { B.ell(24, top, 13, 3, '#F4FBFF', 0.6); B.rect(11, top, 26, 1, '#E8F4FF', 0.9); }
+        if (deco.includes('rim')) for (let x = tx0; x <= tx1; x += 2) B.set(x, top, '#FFFFFF');
+        if (deco.includes('cream')) { B.ell(24, top - 1, 10, 3, '#FFFFFF'); B.ell(24, top - 4, 7, 3, '#FFFFFF'); B.ell(24, top - 7, 4, 2, '#FFFFFF'); B.set(24, top - 9, '#FFFFFF'); if (deco.includes('cin')) for (let k = 0; k < 5; k++) B.set(20 + k * 2, top - 3 - (k % 2) * 3, '#A8582A'); }
+        else if (deco.includes('cin')) for (let k = 0; k < 6; k++) B.set(16 + k * 3, top + 1, '#A8582A');
+        if (deco.includes('fruit')) { B.ell(tx1 - 1, top - 1, 5, 5, '#FFB83A'); B.ell(tx1 - 1, top - 1, 4, 4, '#FFE14D'); for (let k = 0; k < 4; k++) B.line(tx1 - 1, top - 1, tx1 - 1 + Math.cos(k * 0.8) * 3, top - 1 - Math.sin(k * 0.8) * 3, '#FFB83A'); }
+        if (deco.includes('mint')) { B.ell(tx0 + 5, top - 2, 3, 1.5, '#4AC870'); B.ell(tx0 + 9, top - 3, 3, 1.5, '#3A9A4A'); }
+        if (deco.includes('umb')) { B.poly([[8, 12], [20, 12], [14, 5]], '#FF8FB8'); B.line(14, 5, 14, 12, '#E85C8F'); B.line(14, 12, 18, top + 6, '#C8925A'); }
+        const st = deco.find(x => x.indexOf('straw') === 0); if (st) { const sc2 = { strawP: '#FF5CA8', strawB: '#5AC8F0', strawG: '#F2C84A' }[st]; B.line(27, bot - 6, 32, top - 12, sc2); B.line(28, bot - 6, 33, top - 12, sc2); }
+        if (hot) for (const sx of [19, 26]) for (let y = top - 12; y < top - 2; y++) B.set(sx + Math.sin(y * 0.7 + sx) * 1.5, y, '#FFFFFF', 0.55);
+        B.outline('#2A2140'); return B.canvas(sc || 2);
+      }
+      /* ---------- 料理流程：選食譜 → 備料 → 處理 → 烹調 → 調味 → 擺盤 → 完成（拍照・享用・分享・存食譜） ---------- */
+      const CSTEPS = ['選食譜', '備料', '處理', '烹調', '調味', '擺盤', '完成'];
+      let CK = null, DK = null;
+      const stepHead = (names, cur) => h('ol', { class: 'iso-steps', 'aria-label': '步驟' }, names.map((n, i) => h('li', { class: i === cur ? 'on' : i < cur ? 'done' : '', 'aria-current': i === cur ? 'step' : null, text: (i + 1) + ' ' + n })));
+      const putArt = (cv0, src) => { const g2 = cv0.getContext('2d'); g2.imageSmoothingEnabled = false; g2.clearRect(0, 0, cv0.width, cv0.height); g2.drawImage(src, 0, 0, cv0.width, cv0.height); };
+      function cookUI(kind, rid, pre) {
+        const r = rid ? findRec(rid) : null;
+        CK = { kind: r ? r.kind : kind || 'cook', r, step: r ? 1 : 0, q: 0, heat: 1, season: pre ? pre.season.slice() : [], plate: pre ? pre.plate : H().plate || 'round', gar: pre ? pre.gar.slice() : [], name: pre ? pre.n : '', notes: [], eaten: false };
+        cookStep();
+      }
+      function shareFood(name, stars, what) {
+        const l = L(), likes = 8 + Math.round(Math.random() * 30) + stars * 22, cm = ['看起來好好吃！', '求食譜！', '這個擺盤也太可愛', '下次做給我吃', '是在新霓市開店了嗎', '配色好美'];
+        l.msgs.push({ f: '霓圈', t: '你分享的' + (what || '料理') + '「' + name + '」收到 ' + likes + ' 個讚：「' + cm[(Math.random() * cm.length) | 0] + '」', d: l.day, r: 0 });
+        logLife('在霓圈分享了「' + name + '」。'); save(); hudSync(); SFX('confirm'); toast('已分享到霓圈：' + likes + ' 個讚');
+      }
+      function saveRecipe(e) { const l = L(), list = l.recipes || (l.recipes = []); const old = list.find(x => x.n === e.n && x.type === e.type); if (old) { Object.assign(old, e, { made: (old.made || 1) + 1 }); } else { if (list.length >= 40) list.shift(); list.push(Object.assign({ id: 'r' + Date.now().toString(36), made: 1, d: l.day }, e)); } save(); SFX('confirm'); toast('存進「我的食譜」：' + e.n); }
+      function cookStep() {
+        const c = CK, l = L(); if (!c) return; const head = stepHead(CSTEPS, c.step), title = c.kind === 'bake' ? '烘焙' : '料理', r = c.r;
+        if (c.step === 0) {
+          const tabs = h('div', { class: 'chips', role: 'group', 'aria-label': '分類' }, [['cook', '料理'], ['bake', '甜點']].map(([k, n]) => h('button', { 'aria-pressed': String(c.kind === k), text: n, onclick: () => { c.kind = k; cookStep(); } })).concat([h('button', { text: '我的食譜', onclick: () => recipeBook() })]));
+          const grid = h('div', { class: 'iso-rg' }, REC[c.kind].map(x => h('button', { class: 'iso-rc px', onclick: () => { c.r = x; c.step = 1; cookStep(); } }, [dishArt({ art: x.art, plate: c.plate }, 2), h('b', { text: x.n }), h('small', { text: x.m + ' 分鐘・食材 ×' + x.need })])));
+          openSheet(title + '・選食譜', [head, tabs, grid, h('p', { class: 'note', text: '家裡食材 ×' + (l.inv.ingredient || 0) + '；不夠的話下一步可以叫外送。' })]); return;
+        }
+        if (c.step === 1) {
+          const have = l.inv.ingredient || 0, miss = Math.max(0, r.need - have), cost = miss * 60, pv = h('canvas', { class: 'iso-dish', width: 224, height: 192, role: 'img', 'aria-label': r.n });
+          openSheet(title + '・' + r.n, [head, pv, h('p', { class: 'lead', text: '需要：' + r.ing.join('、') }), h('p', { class: 'note', text: '家裡食材 ×' + have + '（這道用 ' + r.need + ' 份）・大約 ' + r.m + ' 分鐘' }),
+            h('div', { class: 'grow2 wrap' }, [miss ? xbtn('叫外送補齊（' + money(cost) + '）', () => { if (l.money < cost) { SFX('error'); toast('錢不夠'); return; } l.money -= cost; l.inv.ingredient = have + miss; save(); hudSync(); SFX('coin'); toast('外送食材送到了，直接放進冰箱。'); cookStep(); }, 'primary')
+              : xbtn('開始備料', () => { l.inv.ingredient = have - r.need; save(); hudSync(); c.step = 2; cookStep(); }, 'primary'), xbtn('換一道', () => { c.step = 0; cookStep(); }, 'ghost')])]);
+          putArt(pv, dishArt({ art: r.art, plate: c.plate, gar: c.gar }, 4)); return;
+        }
+        if (c.step === 2) {
+          let n = 0, t0 = 0; const N = 6, bar = h('div', { class: 'iso-prog' }, [h('i', { style: '--v:0%' })]), big = h('button', { class: 'btn primary px iso-big', text: r.prep + '！（0／' + N + '）' });
+          big.addEventListener('click', () => { if (n >= N) return; if (!t0) t0 = now0(); n++; SFX('type'); bar.firstChild.style.setProperty('--v', (n / N * 100) + '%'); big.textContent = r.prep + '！（' + n + '／' + N + '）';
+            if (n >= N) { if (now0() - t0 < 3200) { c.q += 1; c.notes.push('刀工俐落'); } c.step = 3; setTimeout(cookStep, 260); } });
+          openSheet(title + '・處理食材', [head, h('p', { class: 'lead', text: '連續點 ' + N + ' 下來' + r.prep + '（3 秒內完成會更好吃）。' }), bar, big]); return;
+        }
+        if (c.step === 3) {
+          const HEAT = [['0', '小火'], ['1', '中火'], ['2', '大火']], zw = [0.26, 0.18, 0.12], sp = [0.42, 0.62, 0.9], zc = 0.3 + Math.random() * 0.4;
+          const bar = h('div', { class: 'iso-bar', role: 'img', 'aria-label': '火候條：指針停在綠色區域時起鍋' }), zone = h('i', { class: 'z' }), needle = h('i', { class: 'n' }); bar.append(zone, needle);
+          let t0 = now0(), done = false, raf2 = 0, p = 0;
+          const place = () => { const w = zw[c.heat]; zone.style.left = ((zc - w / 2) * 100) + '%'; zone.style.width = (w * 100) + '%'; };
+          const loop = () => { if (done || !document.body.contains(needle)) return; const t = (now0() - t0) / 1000; p = reduced() ? zc : 0.5 - 0.5 * Math.cos(t * Math.PI * 2 * sp[c.heat]); needle.style.left = (p * 100) + '%'; raf2 = requestAnimationFrame(loop); };
+          const res = h('p', { class: 'lead', 'aria-live': 'polite', text: '指針停在綠色區域時按「起鍋」。火越大越難，但做得好更香。' });
+          const nx = h('button', { class: 'btn-s px', text: '下一步：調味', hidden: true, onclick: () => { c.step = 4; cookStep(); } });
+          const go2 = h('button', { class: 'btn primary px iso-big', text: r.cook + '好了，起鍋！' });
+          go2.addEventListener('click', () => { if (done) return; done = true; cancelAnimationFrame(raf2); const w = zw[c.heat], d = Math.abs(p - zc); let msg;
+            if (d <= w / 2) { c.q += 2 + (c.heat === 2 ? 1 : 0); msg = '完美！火候剛好。'; c.notes.push('火候完美'); } else if (d <= w) { c.q += 1; msg = '還不錯，稍微' + (p < zc ? '生' : '過頭') + '了一點。'; } else { msg = p < zc ? '太早起鍋，有點沒熟…' : '有點焦了…'; c.notes.push(p < zc ? '偏生' : '微焦'); }
+            SFX(d <= w ? 'confirm' : 'error'); res.textContent = msg; go2.hidden = true; nx.hidden = false; passTime(r.m); FX.cook = now0() + 6000; if (c.kind === 'bake') FX.oven = now0() + 6000; logLife(title + '：' + r.n + '（' + msg + '）'); save(); hudSync(); draw(); nx.focus(); });
+          openSheet(title + '・' + r.cook, [head, xchips('火力', HEAT, () => String(c.heat), v => { c.heat = +v; place(); t0 = now0(); }), bar, res, go2, nx]); place(); loop(); return;
+        }
+        if (c.step === 4) {
+          openSheet(title + '・調味', [head, h('p', { class: 'lead', text: '選 1～3 種調味。' + r.n + '常見的搭配：' + r.best.join('、') + '。' }), xchips('調味', SEASON[c.kind].map(s => [s, s]), () => c.season, v => { c.season = v; }, true, 3),
+            h('div', { class: 'grow2' }, [xbtn('下一步：擺盤', () => { if (!c.season.length) { SFX('error'); toast('至少加一點調味'); return; } const hit = c.season.filter(s => r.best.includes(s)).length, extra = c.season.length - hit; c.q += hit; if (extra >= 2) { c.q -= 1; c.notes.push('味道有點雜'); } else if (hit === r.best.length) c.notes.push('調味絕妙'); c.step = 5; cookStep(); }, 'primary')])]);
+          return;
+        }
+        if (c.step === 5) {
+          const pv = h('canvas', { class: 'iso-dish', width: 224, height: 192, role: 'img', 'aria-label': '擺盤預覽' }), redraw = () => putArt(pv, dishArt({ art: r.art, plate: c.plate, gar: c.gar }, 4));
+          openSheet(title + '・擺盤', [head, pv, xsec('盤子', xchips('盤子', PLATES.map(p => [p[0], p[1], p[2]]), () => c.plate, v => { c.plate = v; redraw(); })),
+            xsec(c.kind === 'bake' ? '裝飾（最多 4 種）' : '點綴（最多 4 種）', xchips('裝飾', GARNISH[c.kind].map(g => [g, g, GC[g]]), () => c.gar, v => { c.gar = v; redraw(); }, true, 4)),
+            h('div', { class: 'grow2' }, [xbtn('完成！', () => { if (c.gar.length) c.q += 1; c.step = 6; cookStep(); }, 'primary')])]); redraw(); return;
+        }
+        const stars = c.q >= 6 ? 3 : c.q >= 3 ? 2 : 1, nm = h('input', { type: 'text', maxlength: 14, value: c.name || r.n, 'aria-label': '料理名稱' }), pv = h('canvas', { class: 'iso-dish', width: 224, height: 192, role: 'img', 'aria-label': r.n }); c.stars = stars;
+        const cfg = () => ({ art: r.art, plate: c.plate, gar: c.gar }), nmv = () => nm.value.trim() || r.n;
+        const eat = xbtn(c.eaten ? '已經吃完了' : '享用', () => { if (c.eaten) return; c.eaten = true; c.name = nmv(); for (const [k, v] of Object.entries(r.fx)) l.st[k] = clamp(l.st[k] + Math.round(v * (0.75 + stars * 0.15)), 0, 100); l.st.mood = clamp(l.st.mood + stars * 2, 0, 100); passTime(15); H().dish = 1;
+          logLife('吃了自己做的「' + c.name + '」' + '★'.repeat(stars)); save(); hudSync(); closeSheet(); setRoomExpr('happy'); bubble(stars === 3 ? '好吃到想哭！' : stars === 2 ? '好吃～' : '…還可以啦'); SFX('confirm'); toast('吃完「' + c.name + '」：飽足和心情回復了（★' + stars + '）'); draw(); }, 'primary');
+        if (c.eaten) eat.setAttribute('aria-disabled', 'true');
+        openSheet(title + '・完成', [head, pv, h('p', { class: 'lead', text: '★★★'.slice(0, stars) + '☆☆☆'.slice(stars) + '　' + (c.notes.join('・') || '家常的味道') }), h('div', { class: 'grow2' }, [nm]),
+          h('div', { class: 'grow2 wrap' }, [eat, xbtn('拍照', () => { c.name = nmv(); photoOf(dishArt(cfg(), 4), c.name, () => cookStep()); }), xbtn('分享到霓圈', () => shareFood(nmv(), stars)), xbtn('存入我的食譜', () => saveRecipe({ type: 'dish', n: nmv(), kind: c.kind, rid: r.id, season: c.season.slice(), plate: c.plate, gar: c.gar.slice(), stars }))])]);
+        putArt(pv, dishArt(cfg(), 4));
+      }
+
+      /* ---------- 飲料：杯型、冰塊、茶底、甜度、配料、裝飾 ---------- */
+      function autoName(d) { const b = baseOf(d)[1], tp = (d.tops || []).map(k => nameOf(TOPS, k)); return (d.ice === 'hot' ? '熱' : d.ice === 'none' ? '' : '冰') + (tp[0] || '') + b; }
+      function drinkFx(d) { const s = +d.sugar || 0, fx = d.kind === 'coffee' ? { energy: 12, mood: 4 } : d.kind === 'smoothie' ? { hunger: 10, mood: 6 } : { mood: 8, hunger: 5, energy: 3 }; fx.mood = (fx.mood || 0) + Math.round(s / 3); fx.hunger = (fx.hunger || 0) + (d.tops || []).length * 3; return fx; }
+      const fxText = fx => Object.entries(fx).filter(([, v]) => v).map(([k, v]) => (STAT.find(s => s[0] === k) || [0, k])[1] + ' +' + v).join('、');
+      function drinkUI(kind, pre) {
+        kind = (pre && pre.kind) || kind || 'tea';
+        DK = Object.assign({ kind, cup: kind === 'coffee' ? 'mug' : kind === 'smoothie' ? 'mason' : 'togo', ice: kind === 'coffee' ? 'hot' : 'norm', base: BASES[kind][kind === 'coffee' ? 1 : 0][0], sugar: kind === 'coffee' ? '0' : '5', tops: kind === 'tea' ? ['pearl'] : [], deco: kind === 'coffee' ? ['art'] : ['strawP'], n: '' }, pre ? JSON.parse(JSON.stringify(pre)) : {});
+        const d = DK, pv = h('canvas', { class: 'iso-dish iso-drink', width: 192, height: 224, role: 'img', 'aria-label': '飲料預覽' }), nm = h('input', { type: 'text', maxlength: 14, value: d.n || '', 'aria-label': '飲料名稱' }), info = h('p', { class: 'note', 'aria-live': 'polite' });
+        const redraw = () => { putArt(pv, drinkArt(d, 4)); nm.placeholder = autoName(d); info.textContent = nameOf(CUPS, d.cup) + '・' + nameOf(ICE, d.ice) + '・' + nameOf(SUGAR, d.sugar) + '・預計 ' + fxText(drinkFx(d)); };
+        const set = k => v => { d[k] = v; redraw(); }, nmv = () => nm.value.trim() || autoName(d);
+        const title = kind === 'coffee' ? '咖啡吧' : kind === 'smoothie' ? '果汁機' : '手搖飲吧台';
+        openSheet(title, [pv, h('div', { class: 'grow2' }, [nm]), info,
+          xsec('杯型', xchips('杯型', CUPS, () => d.cup, set('cup'))), xsec('冰塊', xchips('冰塊', ICE, () => d.ice, set('ice'))),
+          xsec(kind === 'coffee' ? '咖啡' : kind === 'smoothie' ? '基底' : '茶底', xchips('基底', BASES[kind], () => d.base, set('base'))), xsec('甜度', xchips('甜度', SUGAR, () => d.sugar, set('sugar'))),
+          xsec('配料（最多 3 種）', xchips('配料', TOPS, () => d.tops, set('tops'), true, 3)), xsec('裝飾（最多 3 種）', xchips('裝飾', DECO, () => d.deco, set('deco'), true, 3)),
+          h('div', { class: 'grow2 wrap' }, [xbtn('做好了，喝掉', () => { const l = L(), fx = drinkFx(d), n = nmv(); passTime(kind === 'coffee' ? 6 : 8); for (const [k, v] of Object.entries(fx)) l.st[k] = clamp(l.st[k] + v, 0, 100);
+              FX[kind === 'coffee' ? 'coffee' : kind === 'smoothie' ? 'blend' : 'drink'] = now0() + 5000; logLife('做了一杯「' + n + '」。'); save(); hudSync(); closeSheet(); setRoomExpr('smile'); bubble('好喝～'); SFX('confirm'); toast('喝掉「' + n + '」：' + fxText(fx)); draw(); }, 'primary'),
+            xbtn('存成我的配方', () => saveRecipe({ type: 'drink', n: nmv(), kind, cup: d.cup, ice: d.ice, base: d.base, sugar: d.sugar, tops: d.tops.slice(), deco: d.deco.slice() })),
+            xbtn('拍照', () => { d.n = nm.value.trim(); photoOf(drinkArt(d, 4), nmv(), () => drinkUI(kind, d)); }), xbtn('分享到霓圈', () => shareFood(nmv(), 2, '飲料'))])]);
+        redraw();
+      }
+      function recipeBook(only) {
+        const l = L(), list = (l.recipes || []).filter(e => !only || (only === 'drink' ? e.type === 'drink' : e.type === 'dish'));
+        const rows = list.slice().reverse().map(e => { const R0 = e.type === 'dish' ? findRec(e.rid) : null, art = e.type === 'dish' ? (R0 ? dishArt({ art: R0.art, plate: e.plate, gar: e.gar }, 1) : null) : drinkArt(e, 1);
+          return h('div', { class: 'iso-bp iso-rb' }, [art, h('div', {}, [h('b', { text: e.n }), h('small', { text: (e.type === 'dish' ? (R0 ? R0.n : '') + '・' + '★'.repeat(e.stars || 1) : nameOf(CUPS, e.cup) + '・' + nameOf(SUGAR, e.sugar)) + '・做過 ' + (e.made || 1) + ' 次' })]),
+            h('div', { class: 'grow2' }, [xbtn('再做一次', () => { if (e.type === 'dish') { if (R0) cookUI(R0.kind, R0.id, e); } else drinkUI(e.kind, Object.assign({}, e, { n: e.n })); }), xbtn('刪除', () => { const a = l.recipes, i = a.indexOf(e); if (i >= 0) a.splice(i, 1); save(); recipeBook(only); }, 'ghost')])]); });
+        openSheet('我的食譜', [h('div', { class: 'chips', role: 'group', 'aria-label': '分類' }, [['', '全部'], ['dish', '料理與甜點'], ['drink', '飲料配方']].map(([k, n]) => h('button', { 'aria-pressed': String((only || '') === k), text: n, onclick: () => recipeBook(k) }))),
+          h('div', { class: 'iso-list' }, rows.length ? rows : [h('p', { class: 'note', text: '還沒有存過食譜：做完料理或調好飲料後按「存入我的食譜」。' })]),
+          h('div', { class: 'grow2 wrap' }, [xbtn('去料理', () => useAt(['counter'], '料理（選食譜）', () => cookUI('cook'))), xbtn('去調飲料', () => useAt(['drinkbar', 'counter'], '調一杯飲料', () => drinkUI('tea')))])]);
+      }
       function buildTools() {
         const T = $('#isoTools'); T.textContent = '';
         const b = (k, n, fn, cls) => h('button', { class: 'iso-b px' + (cls ? ' ' + cls : ''), 'data-k': k, onclick: fn }, [h('span', { text: n })]);
@@ -23566,17 +24279,17 @@ window.NC3D = new NC();
           h('button', { class: 'iso-b px planned', disabled: true, title: floors ? '樓梯與上層房間建設中' : '這間只有一層', text: floors ? '樓層・建設中' : '樓層・只有一層' }),
           b('zoom', '縮放', () => { zoomStep = (zoomStep + 1) % 3; toast('縮放 ' + curZ() + ' 倍（像素整數倍，不會糊）'); draw(); }),
           b('follow', '跟隨', () => { follow = !follow; syncTools(); toast(follow ? '鏡頭跟著角色' : '鏡頭固定：拖曳空白處移動'); }),
-          b('face', '特寫', portraitUI), b('light', '燈光', lightsUI), b('photo', '拍照', photoMode), h('i', { class: 'iso-sep', 'aria-hidden': 'true' }),
-          b('edit', '家具', () => editMode(!ED.on)), b('decor', '裝修', decorUI), b('wear', '衣櫥', () => go('editor', { step: 'wear' })), b('shop', '商城', shopUI), h('i', { class: 'iso-sep', 'aria-hidden': 'true' }),
+          b('face', '特寫', portraitUI), b('light', '燈光', lightsUI), b('walls', '牆：' + WALLM[H().wallMode || 'cut'][0], cycleWalls), b('photo', '拍照', photoMode), h('i', { class: 'iso-sep', 'aria-hidden': 'true' }),
+          b('edit', '家具', () => editMode(!ED.on)), b('decor', '裝修', decorUI), b('theme', '主題', themeUI), b('wear', '衣櫥', () => go('editor', { step: 'wear' })), b('shop', '商城', shopUI), h('i', { class: 'iso-sep', 'aria-hidden': 'true' }),
           b('food', '食材', foodUI), b('guest', '訪客', guestUI), b('pet', '寵物', petUI), b('estate', '房產', estateUI), b('phone', '手機', () => openPhone()), b('help', '說明', helpUI), b('side', '側視', () => { L().homeView = 'side'; save(); leave(); renderLoc(); toast('切回舊版側視房間（工具列「等距」可再切回來）'); }));
-        syncTools();
+        syncTools(); themeUi();
       }
       function syncTools() { const f = $('[data-k="follow"]', $('#isoTools')); if (f) f.setAttribute('aria-pressed', String(follow)); const e = $('[data-k="edit"]', $('#isoTools')); if (e) e.setAttribute('aria-pressed', String(ED.on)); }
       function topCss() { return Math.max(74, hudB + 34); }
       function measureHud() { const hd = $('#s-city .hud'); if (!hd || !cv) return; const a = hd.getBoundingClientRect(), r = cv.getBoundingClientRect(); if (a.height) hudB = Math.max(40, Math.round(a.bottom - r.top) + 4); }
       function curZ() { const r = cv.getBoundingClientRect(), d = DPR(), fit = Math.max(1, Math.floor(Math.min(r.width * d / geo.artW, (r.height - topCss() - 150) * d / geo.artH))), big = fit === 1 && r.width * d >= 900 ? 1 : 0; return fit + (zoomStep + big) % 3; }
       function info(l, h) {
-        const T = HTYPES[h.type], rn = (l.residence.match(/(\d+)\s*室/) || [0, '302'])[1], fl = String(rn).length >= 3 ? String(rn)[0] : '3', hr = l.min / 60;
+        const T = HTYPES[h.type], rn = (l.residence.match(/(\d+)\s*室/) || [0, '302'])[1], fl = winFloor(l, h), hr = l.min / 60;
         const out = Math.round((hr < 6 ? 14 : hr < 12 ? 17 : hr < 17 ? 21 : hr < 20 ? 18 : 15) - (l.weather === 'rain' ? 3 : 0) - (l.weather === 'fog' ? 1 : 0)), inn = h.acOn ? h.ac : out + 5;
         const here = geo.room(Math.floor(actor.u), Math.floor(actor.v));
         const el = $('#isoInfo'), tx = 'NEON HOME / ' + String(rn).padStart(4, '0') + '・' + (l.residence.replace(/\s*\d+\s*室$/, '') || '我的公寓') + '・' + T.n + '・' + dName(l.district) + ' 第 ' + fl + ' 樓・室外 ' + out + '°C ' + ({ clear: '晴', rain: '小雨', fog: '霧' }[l.weather] || '') + '・室內 ' + inn + '°C' + (here ? '・目前在' + ROOMS[here] : '');
@@ -23588,7 +24301,7 @@ window.NC3D = new NC();
         if (art.width !== geo.artW || art.height !== geo.artH) { art.width = lc.width = geo.artW; art.height = lc.height = geo.artH; }
         const bk = [h.type, h.items.filter(it => TPL[it.t].wall || TPL[it.t].rug).map(it => it.t + it.u + it.v + it.p + it.wall + it.r + it.c.join() + it.on).join(';'), h.items.filter(it => !TPL[it.t].wall && !TPL[it.t].rug).map(it => it.t + it.u + ',' + it.v + it.r).join(';'), JSON.stringify(h.floor), JSON.stringify(h.wall), h.curtain, h.chores && h.clean < 60 ? Math.floor(h.clean / 10) : 9, l.flags.parcel ? 1 : 0, l.day].join('|');
         if (!base || bk !== baseKey) { base = buildBase(h, l); baseKey = bk; }
-        ag.clearRect(0, 0, geo.artW, geo.artH); drawWindows(now, l, h); ag.drawImage(base, 0, 0); wallAnim(now, l);
+        ag.clearRect(0, 0, geo.artW, geo.artH); drawWindows(now, l, h); ag.drawImage(base, 0, 0); wallAnim(now, l); wallFx(now, l, h);
         const objs = buildObjs(l, h, now); drawn = [];
         const meVis = objs.find(o => o.kind === 'me');
         for (const o of objs) {
@@ -23599,11 +24312,12 @@ window.NC3D = new NC();
             if (cat.seat === o.it.id) { const cs = catSpr('sleep'), cu = o.it.u + 0.42, cvv = o.it.v + 0.45; ag.drawImage(cs.c, Math.round(SX(cu, cvv) - 15), Math.round(SY(cu, cvv, 6) - 22)); drawn.push({ kind: 'cat', x: Math.round(SX(cu, cvv) - 15), y: Math.round(SY(cu, cvv, 6) - 22), w: 30, h: 26, data: cs.a }); }
             const T = TPL[o.it.t]; if (T.fg) { const fs = itemSprite(o.it, o.st, 'fg'); if (fs) ag.drawImage(fs.c, Math.round(SX(o.u0, o.v0) - fs.ox), Math.round(SY(o.u0, o.v0) - fs.oy)); }
             drawn.push({ kind: 'item', it: o.it, x: o.x, y: o.y, w: o.w, h: o.h, data: o.s && o.s.a }); }
-          else if (o.kind === 'seg') { const fade = meVis && meVis.x < o.x + o.w && o.x < meVis.x + meVis.w && meVis.y < o.y + o.h && o.y < meVis.y + meVis.h && objs.indexOf(meVis) < objs.indexOf(o); if (fade) ag.globalAlpha = 0.35; ag.drawImage(o.s.c, Math.round(o.x), Math.round(o.y)); ag.globalAlpha = 1; }
+          else if (o.kind === 'seg') { const md = h.wallMode || 'cut', fade = meVis && meVis.x < o.x + o.w && o.x < meVis.x + meVis.w && meVis.y < o.y + o.h && o.y < meVis.y + meVis.h && objs.indexOf(meVis) < objs.indexOf(o); ag.globalAlpha = ED.on && md !== 'cut' ? 0.3 : md === 'ghost' ? 0.4 : md === 'full' ? 1 : fade ? (md === 'auto' ? 0.12 : 0.35) : 1; ag.drawImage(o.s.c, Math.round(o.x), Math.round(o.y)); ag.globalAlpha = 1; }
+          else if (o.kind === 'bot') { if (o.s) ag.drawImage(o.s.c, Math.round(o.x), Math.round(o.y)); }
           else if (o.kind === 'cat') { ag.drawImage(o.cs.c, o.x, o.y); drawn.push({ kind: 'cat', x: o.x, y: o.y, w: o.w, h: o.h, data: o.cs.a }); }
           else { ag.fillStyle = 'rgba(20,12,40,.28)'; const fx = SX(o.o.u, o.o.v), fy = SY(o.o.u, o.o.v); ag.beginPath(); ag.ellipse(fx, fy, 13, 4, 0, 0, Math.PI * 2); ag.fill(); ag.drawImage(o.sp.c, o.x, o.y); drawn.push({ kind: o.kind, x: o.x, y: o.y, w: o.w, h: o.h, data: o.sp.a }); }
         }
-        drawParts(dt); lights(l, h, objs);
+        drawParts(dt); lights(l, h, objs); starFx(now, l, h); ambFX(now, dt, h);
         if (ED.on) drawEdit(h);
         blit(); drawBubbles(now); info(l, h); portraitCard(now);
       }
@@ -23618,7 +24332,7 @@ window.NC3D = new NC();
         if (follow && !ED.on) { const tx = SX(actor.u, actor.v), ty = SY(actor.u, actor.v) - 50; cam.x += (tx - cam.x) * 0.18; cam.y += (ty - cam.y) * 0.18; }
         const avail = ch - topI - botI; let ox = Math.round(cw / 2 - cam.x * Z), oy = Math.round(topI + avail / 2 - cam.y * Z);
         ox = A <= cw ? Math.round((cw - A) / 2) : clamp(ox, cw - A, 0); oy = B <= avail ? Math.round(topI + (avail - B) / 2) : clamp(oy, ch - botI - B, topI);
-        view = { ox, oy, Z }; g.fillStyle = '#120E26'; g.fillRect(0, 0, cw, ch); g.imageSmoothingEnabled = false; g.drawImage(art, ox, oy, A, B);
+        view = { ox, oy, Z }; g.fillStyle = BGF; g.fillRect(0, 0, cw, ch); g.imageSmoothingEnabled = false; g.drawImage(art, ox, oy, A, B);
       }
       function drawBubbles(now) {
         const d = DPR(); for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; if (now > b.until) { bubbles.splice(i, 1); continue; } const o = b.who === 'guest' && guest ? guest : actor;
@@ -23628,9 +24342,9 @@ window.NC3D = new NC();
       function bubble(t, who) { bubbles.push({ t, who: who || 'me', until: now0() + 2400 }); kick(); }
       function frame(now) {
         raf = 0; if (!on || !shown(cv)) return; const dt = Math.min(0.06, (now - (last || now)) / 1000); last = now;
-        const l = L(), h = H(), moving = tick(dt, now, l, h), anim2 = moving || parts.length || bubbles.length || h.tvOn || l.music || l.weather === 'rain' || (FX.wash || 0) > now || h.items.some(q => q.t === 'aquarium') || Math.abs(camBT - camB) > 0.5 || camBT !== overlayB();
+        const l = L(), h = H(), moving = (tick(dt, now, l, h) | botTick(dt, now)) > 0, anim2 = moving || WFX.on || parts.length || bubbles.length || h.tvOn || l.music || l.weather === 'rain' || (FX.wash || 0) > now || h.items.some(q => q.t === 'aquarium') || Math.abs(camBT - camB) > 0.5 || camBT !== overlayB();
         const idleOn = D.WALK && !reduced() && !ED.on;                          // 待機動畫：每 120ms 換一格
-        if (moving || now - lastDraw > (anim2 ? 33 : idleOn ? D.WALK.IDLE_MS - 5 : 400)) { render(now, dt); lastDraw = now; }
+        if (moving || now - lastDraw > (anim2 ? 33 : slowFx(h) ? 66 : idleOn ? D.WALK.IDLE_MS - 5 : 400)) { render(now, dt); lastDraw = now; }
         raf = requestAnimationFrame(frame);
       }
       function kick() { if (on && !raf) { last = 0; raf = requestAnimationFrame(frame); } }
@@ -23655,20 +24369,21 @@ window.NC3D = new NC();
       }
       const inPoly = (x, y, P) => { let r = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) r = !r; return r; };
       function bindInput() {
-        cv.addEventListener('pointerdown', e => { const a = toArt(e); pd = { x: e.clientX, y: e.clientY, a, cam: { x: cam.x, y: cam.y }, moved: false, hit: pick(a[0], a[1]), id: e.pointerId };
+        cv.addEventListener('pointerdown', e => { PT.set(e.pointerId, [e.clientX, e.clientY]); if (PT.size >= 2) { pinch = { d0: ptDist() || 1 }; pd = null; clearTimeout(lp); return; } const a = toArt(e); pd = { x: e.clientX, y: e.clientY, a, cam: { x: cam.x, y: cam.y }, moved: false, hit: pick(a[0], a[1]), id: e.pointerId };
           if (ED.on && pd.hit && pd.hit.it && ED.sel === pd.hit.it) { pd.drag = true; const t = toTile(a[0], a[1]); pd.off = [Math.floor(t[0]) - (ED.sel.u || 0), Math.floor(t[1]) - (ED.sel.v || 0)]; }
-          clearTimeout(lp); if (!ED.on && pd.hit && pd.hit.it) lp = setTimeout(() => { if (pd && !pd.moved) { const it = pd.hit.it; pd = null; itemInfo(it); } }, 600);
+          clearTimeout(lp); if (!ED.on && pd.hit && pd.hit.it) lp = setTimeout(() => { if (pd && !pd.moved) { const it = pd.hit.it; pd = null; itemInfo(it); } }, 600); else if (!ED.on && !pd.hit) lp = setTimeout(() => { if (pd && !pd.moved) { pd = null; SFX('click'); editMode(true, true); toast('長按地板：進入家具模式（點家具選取、拖曳移動、雙指縮放；「藍圖」可存整套佈置）'); } }, 700);
           try { cv.setPointerCapture(e.pointerId); } catch (er) { /* 不支援時略過 */ } });
-        cv.addEventListener('pointermove', e => { if (!pd) return; const dx = e.clientX - pd.x, dy = e.clientY - pd.y; if (Math.hypot(dx, dy) > 6) { pd.moved = true; clearTimeout(lp); }
+        cv.addEventListener('pointermove', e => { if (PT.has(e.pointerId)) PT.set(e.pointerId, [e.clientX, e.clientY]); if (pinch) { const r = ptDist() / pinch.d0; if (r > 1.28) { if (zoomBy(1)) toast('放大到 ' + curZ() + ' 倍'); pinch.d0 = ptDist() || 1; } else if (r < 0.78) { if (zoomBy(-1)) toast('縮小到 ' + curZ() + ' 倍'); pinch.d0 = ptDist() || 1; } return; } if (!pd) return; const dx = e.clientX - pd.x, dy = e.clientY - pd.y; if (Math.hypot(dx, dy) > 6) { pd.moved = true; clearTimeout(lp); }
           if (!pd.moved) return;
           if (pd.drag && ED.sel) { const a = toArt(e), it = ED.sel, T = TPL[it.t];
             if (T.wall) { const t = toTile(a[0], a[1]); const wall = t[0] < t[1] ? 'L' : 'R', p = Math.max(0, Math.floor(wall === 'L' ? t[1] : t[0]) - Math.floor((wallW(it) - 1) / 2)); if (wall !== it.wall || p !== it.p) { const o = { wall: it.wall, p: it.p }; it.wall = wall; it.p = p; if (valid(H(), it) !== true) Object.assign(it, o); draw(); } }
             else { const t = toTile(a[0], a[1]), u = Math.floor(t[0]) - pd.off[0], v = Math.floor(t[1]) - pd.off[1]; if (u !== it.u || v !== it.v) { const o = [it.u, it.v]; it.u = u; it.v = v; if (valid(H(), it) !== true && !ED.free) { it.u = o[0]; it.v = o[1]; } draw(); } } return; }
           const d = DPR(); follow = false; syncTools(); cam.x = pd.cam.x - dx * d / view.Z; cam.y = pd.cam.y - dy * d / view.Z; draw(); });
-        const up = e => { clearTimeout(lp); if (!pd) return; const p = pd; pd = null; try { cv.releasePointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
+        const up = e => { PT.delete(e.pointerId); if (pinch) { if (PT.size < 2) pinch = null; clearTimeout(lp); pd = null; return; } clearTimeout(lp); if (!pd) return; const p = pd; pd = null; try { cv.releasePointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
           if (p.drag) { pushHist(); syncEdit(); save(); return; }
           if (p.moved) return; tap(p.a, p.hit, e); };
-        cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', () => { pd = null; clearTimeout(lp); });
+        cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { PT.delete(e.pointerId); if (PT.size < 2) pinch = null; pd = null; clearTimeout(lp); });
+        cv.addEventListener('wheel', e => { e.preventDefault(); const t = now0(); if (t - wheelT < 180) return; wheelT = t; zoomBy(e.deltaY < 0 ? 1 : -1); }, { passive: false });
         cv.addEventListener('keydown', e => { if (ED.on) return; const k = e.key, mv = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[k];
           if (mv) { e.preventDefault(); const o = occGrid(H()), u = Math.floor(actor.u) + mv[0], v = Math.floor(actor.v) + mv[1]; if (canStep(o, Math.floor(actor.u), Math.floor(actor.v), u, v)) { standUp(); actor.path = [[u, v]]; follow = true; kick(); } }
           else if (k === 'e' || k === 'E' || k === 'Enter') { const it = nearest(); if (it) { e.preventDefault(); const r = cv.getBoundingClientRect(); itemPop(it, r.left + r.width / 2, r.top + r.height / 2); } } });
@@ -23678,6 +24393,7 @@ window.NC3D = new NC();
       function tap(a, hit, e) {
         const h = H();
         if (ED.on) { if (hit && hit.it) { ED.sel = hit.it; syncEdit(); draw(); } else { ED.sel = null; syncEdit(); draw(); } return; }
+        if (hit && hit.kind === 'me') { const t = now0(); if (t - meTap < 420) { meTap = 0; statusUI(); } else { meTap = t; bubble(['嗯？', '在這裡～', '要做什麼呢？', '雙擊我看狀態'][(Math.random() * 4) | 0]); } return; }
         if (hit && hit.kind === 'cat') { petUI(); return; }
         if (hit && hit.kind && hit.kind.indexOf('npc:') === 0) { guestPop(e.clientX, e.clientY); return; }
         if (hit && hit.it) { itemPop(hit.it, e.clientX, e.clientY); return; }
@@ -23692,12 +24408,12 @@ window.NC3D = new NC();
         actor.path = p.slice(1); actor.done = done || null; follow = true; syncTools(); if (!actor.path.length && done) { actor.done = null; done(); } kick(); return true;
       }
       /* ---------- 家具互動 ---------- */
-      const LIGHT_ACTS = it => [{ t: it.on ? '關燈' : '開燈', m: 0, run: () => { it.on = !it.on; save(); return it.on ? '開燈。' : '關燈。'; } }, { t: '亮度 ' + (it.b || 2) + '／3', m: 0, run: () => { it.b = ((it.b || 2) % 3) + 1; it.on = true; save(); return '亮度 ' + it.b + '／3'; } }, { t: '色調：' + TONE_N[it.tone || 'warm'], m: 0, run: () => { it.tone = { warm: 'cool', cool: 'neon', neon: 'warm' }[it.tone || 'warm']; it.on = true; save(); return '色調換成' + TONE_N[it.tone]; } }];
+      const LIGHT_ACTS = it => [{ t: it.on ? '關燈' : '開燈', m: 0, run: () => { it.on = !it.on; save(); return it.on ? '開燈。' : '關燈。'; } }, { t: '亮度 ' + (it.b || 2) + '／3', m: 0, run: () => { it.b = ((it.b || 2) % 3) + 1; it.on = true; save(); return '亮度 ' + it.b + '／3'; } }, { t: '色調：' + TONE_N[it.tone || 'warm'], m: 0, run: () => { it.tone = Object.keys(TONE_N)[(Object.keys(TONE_N).indexOf(it.tone || 'warm') + 1) % Object.keys(TONE_N).length]; it.on = true; save(); return '色調換成' + TONE_N[it.tone]; } }];
       function actsOf(it) {
-        const T = TPL[it.t];
+        const T = TPL[it.t]; if (ITEM_ACTS[it.t]) return ITEM_ACTS[it.t](it); if (T.acts === 'kitchen') return KITCHEN_ACTS();
         if (it.t === 'lamp' || it.t === 'night') return LIGHT_ACTS(it).concat(it.t === 'night' ? [{ t: '睡眠模式', m: 0, run: () => { sleepMode(); return '只留床頭小燈。'; } }] : []);
         if (it.t === 'neon') return [{ t: it.on === false ? '開燈' : '關燈', m: 0, run: () => { it.on = it.on === false; base = null; save(); return it.on ? '霓虹燈牌亮了。' : '關掉霓虹燈牌。'; } }, { t: '換顏色', m: 0, run: () => { it.c = it.c[0] === '#FF5FD2' ? ['#7AF0FF', '#FF5FD2'] : ['#FF5FD2', '#7AF0FF']; base = null; save(); return '換成' + (it.c[0] === '#7AF0FF' ? '青色' : '粉紅色') + '。'; } }];
-        if (it.t === 'window') return (ACTS.window || []).slice(0, 1).concat([0, 1, 2].map(c => ({ t: ['窗簾全開', '窗簾半開', '窗簾關閉'][c], m: 1, run: () => { H().curtain = c; L().curtain = c === 2; base = null; save(); return ['拉開窗簾。', '窗簾拉到一半。', '拉上窗簾。'][c]; } })));
+        if (it.t === 'window') return [{ t: '細看窗外', m: 0, run: () => openLater(() => viewUI(it)) }, { t: it.open ? '關窗' : '開窗', m: 1, run: () => { it.open = !it.open; save(); return it.open ? (L().weather === 'rain' ? '打開窗戶，雨聲和濕濕的空氣一起進來。' : '打開窗戶，風吹進來了。') : '關上窗戶。'; } }].concat((ACTS.window || []).slice(0, 1)).concat([0, 1, 2].map(c => ({ t: ['窗簾全開', '窗簾半開', '窗簾關閉'][c], m: 1, run: () => { H().curtain = c; L().curtain = c === 2; base = null; save(); return ['拉開窗簾。', '窗簾拉到一半。', '拉上窗簾。'][c]; } })));
         return ACTS[T.acts] || [];
       }
       function itemPop(it, x, y) {
@@ -23822,7 +24538,7 @@ window.NC3D = new NC();
         openSheet('食材與點心', [h('p', { class: 'lead', text: it.length ? '家裡有：' + it.map(([k, n]) => (ITEM[k] || k) + ' ×' + n).join('、') : '冰箱空空的。' }),
           h('div', { class: 'grow2 wrap' }, [h('button', { class: 'btn-s px', text: '叫外送食材（N¥ 150）', onclick: () => { if (l.money < 150) { toast('錢不夠'); return; } l.money -= 150; l.inv.ingredient = (l.inv.ingredient || 0) + 2; l.flags.parcel = 1; logLife('叫了外送食材。'); save(); hudSync(); closeSheet(); toast('外送放在門口了：點大門「接收快遞」。'); draw(); } }),
             h('button', { class: 'btn-s px', text: '去冰箱看看', onclick: () => { closeSheet(); const f = H().items.find(q => q.t === 'fridge'); if (f) goAct(f, ACTS.fridge[0]); else toast('家裡沒有冰箱'); } })]),
-          h('p', { class: 'note', text: '料理小遊戲、保存期限：建設中；目前烹飪會用掉食材並回復飽足與心情。' })]);
+          h('div', { class: 'grow2 wrap' }, [xbtn('料理', () => useAt(['counter'], '料理（選食譜）', () => cookUI('cook'))), xbtn('烘焙', () => useAt(['oven', 'counter'], '烘焙甜點', () => cookUI('bake'))), xbtn('手搖飲', () => useAt(['drinkbar', 'counter'], '調一杯飲料', () => drinkUI('tea'))), xbtn('咖啡', () => useAt(['coffee', 'counter'], '做一杯咖啡', () => drinkUI('coffee'))), xbtn('果昔', () => useAt(['blender', 'counter'], '打果昔', () => drinkUI('smoothie'))), xbtn('我的食譜', () => recipeBook())]), h('p', { class: 'note', text: '料理流程：選食譜 → 備料 → 處理 → 烹調（火候小遊戲）→ 調味 → 擺盤 → 拍照・享用・分享・存食譜；做得越好回復越多。' })]);
       }
       function photoMode() {
         const wrap = $('#isoWrap'); wrap.classList.add('iso-photo'); render(now0(), 0);
@@ -23879,12 +24595,12 @@ window.NC3D = new NC();
         const E = $('#isoEdit'); if (!E || !ED.on) return; E.textContent = ''; const it = ED.sel, hm = H(), invN = Object.values(hm.inv).reduce((a, b) => a + b, 0);
         const b = (n, fn, o) => h('button', Object.assign({ class: 'iso-b px', onclick: fn }, o || {}), [h('span', { text: n })]);
         const row1 = h('div', { class: 'iso-er' }, [b('完成', () => { editMode(false); toast('佈置已儲存'); }, { class: 'iso-b px primary' }), b('取消', () => { restore(ED.snap); editMode(false); toast('已還原到進入家具模式前'); }), b('復原', () => { if (!ED.hist.length) return; ED.fut.push(snap()); restore(ED.hist.pop()); }, { disabled: ED.hist.length ? null : true }),
-          b('重做', () => { if (!ED.fut.length) return; ED.hist.push(snap()); restore(ED.fut.pop()); }, { disabled: ED.fut.length ? null : true }), b('倉庫 ' + invN, invUI), b('商城', shopUI)]);
+          b('重做', () => { if (!ED.fut.length) return; ED.hist.push(snap()); restore(ED.fut.pop()); }, { disabled: ED.fut.length ? null : true }), b('倉庫 ' + invN, invUI), b('商城', shopUI), b('藍圖', blueprintUI)]);
         E.append(row1);
         if (!it) { E.append(h('p', { class: 'iso-hint', text: '點一件家具來選取。拖曳會自動對齊格子；放不下的位置會被擋下並說明原因。' })); return; }
         const T = TPL[it.t], r = valid(hm, it), nm = h('p', { class: 'iso-hint' + (r === true ? '' : ' bad'), text: T.n + (r === true ? '・位置 OK' : '・' + r) });
         const row2 = h('div', { class: 'iso-er' }, [b('↖', () => moveSel(-1, 0), { 'aria-label': '往左上移' }), b('↗', () => moveSel(0, -1), { 'aria-label': '往右上移' }), b('↙', () => moveSel(0, 1), { 'aria-label': '往左下移' }), b('↘', () => moveSel(1, 0), { 'aria-label': '往右下移' }),
-          b(T.wall ? '換牆' : '旋轉', rotSel), b('染色', dyeUI), T.mt ? b('材質', () => { pushHist(); const ks = Object.keys(FABRIC); it.mt = ks[(ks.indexOf(it.mt) + 1) % ks.length]; save(); syncEdit(); draw(); toast('材質：' + FABRIC[it.mt]); }) : null,
+          b(T.wall ? '換牆' : '旋轉', rotSel), b('染色', dyeUI), T.fixed || it.t === 'window' ? null : b('複製', copySel), it.t === 'sticker' ? b('畫圖', () => stickerUI(it)) : null, T.mt ? b('材質', () => { pushHist(); const ks = Object.keys(FABRIC); it.mt = ks[(ks.indexOf(it.mt) + 1) % ks.length]; save(); syncEdit(); draw(); toast('材質：' + FABRIC[it.mt]); }) : null,
           T.fixed ? null : b('收起', () => { pushHist(); hm.items.splice(hm.items.indexOf(it), 1); hm.inv[it.t] = (hm.inv[it.t] || 0) + 1; ED.sel = null; base = null; save(); syncEdit(); draw(); toast('「' + T.n + '」收進倉庫'); }), b('資訊', () => itemInfo(it))]);
         E.append(nm, row2);
       }
@@ -23919,7 +24635,7 @@ window.NC3D = new NC();
           h('div', { class: 'sec' }, [h('h3', { text: '裝修風格套裝（全屋地板、牆面、家具配色一起換；之後仍可混搭）' }), h('div', { class: 'chips' }, STYLESETS.map(st => h('button', { 'aria-pressed': String(hm.style === st[0]), text: st[0], onclick: () => { for (const r of rs) { hm.wall[r] = { s: r === 'w' || r === 'k' ? 'plain' : st[1], c: st[2] }; hm.floor[r] = { s: r === 'w' || r === 'k' ? 'tile' : r === 'p' || r === 'g' ? ROOM_FLOOR[r] : st[3], c: r === 'w' || r === 'k' ? FLOORS.tile[1] : r === 'p' || r === 'g' ? FLOORS[ROOM_FLOOR[r]][1] : st[4] }; }
             for (const it of hm.items) { const T = TPL[it.t]; if (T.fixed || it.t === 'window' || T.cat === '植物') continue; it.c = [st[5][0], st[5][1]]; } hm.style = st[0]; base = null; spr.clear(); save(); draw(); decorUI(); toast('套用「' + st[0] + '」風格'); } })))]),
           h('div', { class: 'sec' }, [h('button', { class: 'tg px', role: 'switch', 'aria-checked': String(!!hm.chores), text: '家務模擬（灰塵、待洗衣物、垃圾、未整理的床）', onclick: () => { hm.chores = !hm.chores; base = null; save(); draw(); decorUI(); } })]),
-          h('p', { class: 'note', text: '建築模式（改隔間、加門窗）、照明範圍編輯、陽台植物成長階段：建設中。' })]);
+          h('div', { class: 'grow2 wrap' }, [xbtn('主題套裝（12 套 × 9 色）', themeUI), xbtn('佈置藍圖', blueprintUI), xbtn('牆面顯示：' + WALLM[hm.wallMode || 'cut'][0], () => { cycleWalls(); decorUI(); })]), h('p', { class: 'note', text: '建築模式（改隔間、加門窗）：建設中。' })]);
       }
       /* ---------- 房產：看房、租屋、買房、搬家 ---------- */
       const ESTATE = { center: [['A06', '星環天際・頂層豪宅'], ['A03', '金融區商務公寓']], alley: [['A01', '燈籠巷平價套房'], ['A02', '老街復古公寓']], academy: [['A02', '鐘樓研發宿舍'], ['A04', '學院科技 Loft']],
@@ -23962,8 +24678,15 @@ window.NC3D = new NC();
         tile(u, v) { if (!cv || !geo) return null; const r = cv.getBoundingClientRect(), d = DPR(); return [r.left + (view.ox + SX(u + 0.5, v + 0.5) * view.Z) / d, r.top + (view.oy + SY(u + 0.5, v + 0.5) * view.Z) / d]; },
         info: () => ({ type: H().type, n: H().items.length, items: H().items.map(q => q.t + '@' + (q.wall ? q.wall + q.p : q.u + ',' + q.v + 'r' + q.r)).join(' '), actor: [+actor.u.toFixed(2), +actor.v.toFixed(2)], seat: actor.seat, pose: actor.pose, guest: guest && { id: guest.id, seat: guest.seat }, cat: [+cat.u.toFixed(1), +cat.v.toFixed(1), cat.pose], ed: ED.on, sel: ED.sel && ED.sel.t, W: geo && geo.W, D: geo && geo.D })
       };
-      return { enter, leave, draw, active, estate: estateUI, stop: () => { actor.path = []; closePop(); } };
+      /* 角色在畫面上的位置（CSS px）：給無障礙與自動測試用 */
+      const actorPt = () => { if (!cv || !geo) return null; const r = cv.getBoundingClientRect(), d = DPR(); return { x: r.left + (view.ox + SX(actor.u, actor.v) * view.Z) / d, y: r.top + (view.oy + (SY(actor.u, actor.v) - 60) * view.Z) / d }; };
+      const itemPt = (t, n, fs, ft) => { const it = cv && geo && H().items.filter(q => q.t === t)[n || 0]; if (!it) return null; const T = TPL[it.t], r = cv.getBoundingClientRect(), d = DPR(); let ax, ay;
+        if (T.wall) { const w = wallW(it), z = wallZ(it), m = it.p + w * (fs == null ? 0.5 : fs), zz = z[0] + (z[1] - z[0]) * (ft == null ? 0.5 : ft); ax = it.wall === 'L' ? SX(0, m) : SX(m, 0); ay = it.wall === 'L' ? SY(0, m, zz) : SY(m, 0, zz); }
+        else { const f = footprint(it), cu = (f.u0 + f.u1) / 2, cv0 = (f.v0 + f.v1) / 2; ax = SX(cu, cv0); ay = SY(cu, cv0, Math.min(40, T.h / 2)); }
+        return { x: r.left + (view.ox + ax * view.Z) / d, y: r.top + (view.oy + ay * view.Z) / d }; };
+      return { enter, leave, draw, active, estate: estateUI, actorPt, itemPt, stop: () => { actor.path = []; closePop(); } };
     })();
+    window.__nncHome = { actorPt: () => HOME.actorPt(), itemPt: (t, n, fs, ft) => HOME.itemPt(t, n, fs, ft) };
 
     function openMirror() {
       const cv = h('canvas', { width: FW, height: FH, role: 'img', 'aria-label': '鏡子裡的你' }); cv.style.width = (FW / 2) + 'px'; cv.style.height = (FH / 2) + 'px';
