@@ -281,12 +281,21 @@
     return '<div class="cr-av"><button type="button" data-act="avatar" data-img="' + esc(d.avatar) + '" aria-label="' + (d.avatar ? '換一張頭像' : '選角色頭像') + '">' + svg(IC.img) + '</button><b>角色頭像</b><small>' + (S.busy === 'avatar' ? '上傳中…' : d.avatar ? '點一下換一張' : '從相簿選一張，會裁成正方形') + '</small></div>';
   }
   function ageNum(a) { var m = String(a || '').match(/\d{1,3}/); return m ? Number(m[0]) : null; }
+  // 分級與互動閘門（單一判斷來源，見 rating.js）；沒載到就用等效的內嵌版，確保前後一致
+  var RT = window.WarmthRating || (function () {
+    var RE = /男友|女友|男朋友|女朋友|戀人|情人|愛人|伴侶|交往|曖昧|暗戀|喜歡的人|老公|老婆|夫妻|結婚/;
+    function adult(a) { var n = ageNum(a); return n !== null && n >= 18; }
+    function wants(o) { o = o || {}; return o.track === 'romance' || !!o.romance || RE.test(String(o.relText || '')); }
+    function resolveTrack(o) { return wants(o) && adult((o || {}).age) ? 'romance' : 'bond'; }
+    function blockReason(o) { if (!wants(o)) return ''; var n = ageNum((o || {}).age); return n === null ? 'need_age' : n < 18 ? 'minor' : ''; }
+    function stamp(o) { return { v: 1, charBand: ageNum((o || {}).age) === null ? 'unknown' : adult(o.age) ? 'adult' : 'minor', track: resolveTrack(o), romance: adult((o || {}).age) }; }
+    return { adult: adult, resolveTrack: resolveTrack, blockReason: blockReason, stamp: stamp };
+  })();
   function relWarn() {
-    var d = S.d, r = REL[d.rel] || REL.friend, n = ageNum(d.age);
-    var romance = r.romance || (d.rel === 'custom' && /男友|女友|男朋友|女朋友|戀人|情人|愛人|伴侶|交往|曖昧|暗戀|喜歡的人|老公|老婆|夫妻|結婚/.test(d.relText));
-    if (!romance) return '';
-    if (n === null) return '<p class="cr-warn">走戀愛路線的角色要填年齡，而且要滿 18 歲。</p>';
-    if (n < 18) return '<p class="cr-warn">走戀愛路線的角色必須年滿 18 歲。請把年齡改成 18 以上，或換一種關係。</p>';
+    var d = S.d, r = REL[d.rel] || REL.friend;
+    var why = RT.blockReason({ romance: r.romance, relText: d.rel === 'custom' ? d.relText : '', age: d.age });
+    if (why === 'need_age') return '<p class="cr-warn">走戀愛路線的角色要填年齡，而且要滿 18 歲。</p>';
+    if (why === 'minor') return '<p class="cr-warn">走戀愛路線的角色必須年滿 18 歲。請把年齡改成 18 以上，或換一種關係。</p>';
     return '';
   }
 
@@ -903,7 +912,8 @@
       opening: d.opening.trim(),
       proactiveOff: d.proactive === 'off', proactiveDailyCap: cap,
       activeness: d.proactive === 'off' ? 0 : d.proactive === 'low' ? 30 : d.proactive === 'custom' ? 65 : 55,
-      growth: { enabled: !!d.growth, startRelation: rel.start || undefined, track: rel.romance || (rel.k === 'custom' && /男友|女友|男朋友|女朋友|戀人|情人|愛人|伴侶|交往|曖昧|暗戀|老公|老婆|夫妻/.test(d.relText)) ? 'romance' : 'bond' },
+      growth: { enabled: !!d.growth, startRelation: rel.start || undefined, track: RT.resolveTrack({ romance: rel.romance, relText: rel.k === 'custom' ? d.relText : '', age: d.age }) },
+      rating: RT.stamp({ romance: rel.romance, relText: rel.k === 'custom' ? d.relText : '', age: d.age }),
       neverDo: d.neverDo.map(function (x) { return String(x || '').trim(); }).filter(Boolean).slice(0, 3),
       birthday: mmdd(d.birthday), district: d.city.trim() || undefined,
       tags: tags.length ? { core: tags.slice(0, 3), contrast: clip(d.contrast.trim(), 40) } : undefined,
@@ -923,11 +933,9 @@
   }
   function validate(d) {
     if (!d.name.trim()) return '先幫角色取個名字（第一步或「基本資料」）';
-    var rel = REL[d.rel] || REL.friend, p = toPayload(d);
-    if (p.data.growth.track === 'romance' || rel.romance) {
-      var n = ageNum(d.age);
-      if (n === null || n < 18) return '走戀愛路線的角色要滿 18 歲：請填 18 以上的年齡，或換一種關係';
-    }
+    var rel = REL[d.rel] || REL.friend;
+    var why = RT.blockReason({ romance: rel.romance, relText: rel.k === 'custom' ? d.relText : '', age: d.age });
+    if (why) return '走戀愛路線的角色要滿 18 歲：請填 18 以上的年齡，或換一種關係';
     return '';
   }
 
