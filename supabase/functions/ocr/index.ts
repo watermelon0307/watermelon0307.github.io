@@ -172,6 +172,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
           const t = await vision(K.vision, b64);
           return json(req, 200, { text: tidy(t), engine: "vision", ms: Date.now() - t0, v: VERSION });
         } catch (e: any) {
+          console.error("[ocr] vision failed:", e && e.message, "http=" + (e && e.http), "off=" + (e && e.off), "billing=" + (e && e.billing), "badKey=" + (e && e.badKey), "referrer=" + (e && e.referrer));
           if (e.badKey) return fail(req, 502, "bad_key", "後端的 Google 金鑰不對，請到 Supabase Secrets 重新設定 GOOGLE_API_KEY");
           if (e.referrer) return fail(req, 502, "key_restricted", KEY_RESTRICTED);
           if (!(e.off && K.engine === "auto" && K.gemini)) throw e;
@@ -183,6 +184,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       const t = await gemini(K.gemini, b64, mime);
       return json(req, 200, { text: tidy(t), engine: "gemini", ms: Date.now() - t0, v: VERSION });
     } catch (e: any) {
+      console.error("[ocr] failed:", e && e.message, "http=" + (e && e.http), "engine=" + K.engine, "visionKey=" + !!K.vision, "geminiKey=" + !!K.gemini);
       if (e && e.referrer) return fail(req, 502, "key_restricted", KEY_RESTRICTED);
       const msg = e && e.message ? String(e.message) : "讀字失敗";
       return fail(req, 502, e && e.badKey ? "bad_key" : "upstream", msg.slice(0, 300));
