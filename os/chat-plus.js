@@ -244,6 +244,32 @@
       return out;
     }
 
+    // ---------- 請 TA 唱歌（外殼的 yw-sing.js） ----------
+    function singFor(who) {
+      var c = chOf(who), Y = null;
+      try { Y = window.top.YWSing; } catch (e) { Y = null; }
+      if (!Y) { flash('請從 WARMTH OS 主畫面打開完整 App'); return; }
+      stopVoice(); stopSong();
+      Y.open({ characterId: c && c.id });
+    }
+
+    // 在聊天裡請 TA 唱歌（「唱首歌給我聽」「sing me a song」）：訊息照常送出，接著打開唱歌，直接開始寫歌
+    var SING_ASK = /(唱|哼).{0,6}(歌|曲|一段)|sing (me )?(a )?song/i;
+    if (typeof inst.send === 'function') {
+      var prevSend = inst.send;
+      inst.send = function (override, cmd) {
+        var s0 = inst.state || {}, who0 = s0.who, text = typeof override === 'string' ? override : String(s0.draft || '').trim();
+        var r = prevSend.apply(this, arguments);
+        if (W.live && !cmd && text && SING_ASK.test(text) && chOf(who0)) {
+          setTimeout(function () {
+            var Y = null; try { Y = window.top.YWSing; } catch (e) { Y = null; }
+            if (Y && inst.state.who === who0) { stopVoice(); stopSong(); Y.open({ characterId: chOf(who0).id, autoTheme: 5 }); }
+          }, 1400);
+        }
+        return r;
+      };
+    }
+
     // ---------- 畫面資料 ----------
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
     var origVals = inst.renderVals;
@@ -255,6 +281,12 @@
         if (v && Array.isArray(v.tools)) v.tools = tools(v.tools, who);
         var micOn = !!SR && !String(s.draft || '').trim();
         v.xmic = { on: micOn, sendD: micOn ? 'none' : '' };
+        // 快捷鈕最前面加「請 TA 唱歌」（真的角色才有）
+        var chS = chOf(who);
+        if (W.live && chS && v && Array.isArray(v.chips) && v.chips.length && !v.chips.some(function (c) { return c && c.__sing; })) {
+          var hl = v.chips[0];
+          v.chips = [{ __sing: true, name: '🎤 請 TA 唱歌', run: function () { singFor(who); }, bg: hl.bg, ring: hl.ring, ink: hl.ink }].concat(v.chips);
+        }
       } catch (e) { console.warn('[chat-plus]', e); }
       return v;
     };

@@ -71,7 +71,7 @@
 
   function chatId() { const m=location.hash.match(/#\/chat\/([^/?&#]+)/); return m?decodeURIComponent(m[1]):settings.lastChatId||""; }
   function currentTrack() { return S.tracks.find(t=>t.id===settings.currentId)||null; }
-  function sourceName(t) { return ({local:"本機音檔",netease:"網易雲分享",qq:"QQ 音樂分享",itunes:"iTunes 試聽",recommend:"TA 推薦",elevenmusic:"Eleven Music 創作"})[t?.source]||"音樂"; }
+  function sourceName(t) { return ({local:"本機音檔",netease:"網易雲分享",qq:"QQ 音樂分享",itunes:"iTunes 試聽",recommend:"TA 推薦",elevenmusic:"Eleven Music 創作",sing:"TA 唱的歌"})[t?.source]||"音樂"; }
   function parseLrc(text) {
     const out=[]; String(text||"").split(/\r?\n/).forEach(line=>{const ms=[...line.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];if(!ms.length)return;const txt=line.replace(/\[[^\]]+\]/g,"").trim();ms.forEach(m=>out.push({time:+m[1]*60 + +m[2],text:txt||"♪"}));});
     return out.sort((a,b)=>a.time-b.time);
@@ -228,7 +228,7 @@
       <label class="ywm-field ywm-check"><input id="ywaCallMem" type="checkbox" ${callMemOn()?"checked":""}><span>通話結束後，把你說過的話摘要記進 TA 的記憶（可隨時關掉）</span></label>
       <p class="ywm-note">麥克風權限由瀏覽器在第一次辨識時詢問；通話中麥克風開啟時會顯示「聆聽中」。語音辨識由瀏覽器提供，若你的瀏覽器連不上辨識服務，通話畫面會顯示提示，可以改用「打字」。</p></div>`}
     <div class="ywm-section-title">讓 TA 唱歌給你聽<span>原創短歌</span></div>
-    ${S.singing?singStageHtml():`<div class="ywm-sing-grid">${SONGS.map((s,i)=>`<button class="ywm-songcard" data-sing="${i}"><b>🎤 ${esc(s.title)}</b><small>${esc(s.desc)}</small></button>`).join("")}</div><p class="ywm-note">歌聲實驗使用角色音色逐句念唱，搭配即時合成旋律；不是專業歌聲克隆，也不會假冒真人演唱。</p>`}</div>`;}
+    <div class="ywm-sing-grid"><button class="ywm-songcard" data-sing-new><b>🎤 請 TA 唱一首新歌</b><small>TA 依你選的主題寫歌詞與旋律，用自己的聲音唱（沒有雲端聲音時是哼唱版）</small></button></div><p class="ywm-note">歌詞與旋律由 AI 原創，聲音是 TA 設定的語音逐字變調合成，不是真人演唱，也不會翻唱現有的歌。</p></div>`;}
   function slider(id,name,val,min=0,max=1,step=.05){return `<label class="ywm-field"><span>${name}<b id="yw_${id}_val">${Number(val).toFixed(2)}</b></span><input id="yw_${id}" data-slider="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${val}"></label>`;}
   function singStageHtml(){return `<div class="ywm-card ywm-sing-stage"><div>🎤 ${esc(S.singSong?.title)}</div><div class="ywm-sing-bars">${"<i></i>".repeat(12)}</div><div class="ywm-sing-lyric">${esc(S.singLine||"前奏…")}</div><button class="ywm-btn" data-stop-sing>停止演唱</button></div>`;}
 
@@ -324,7 +324,7 @@
     render();await refreshTracks();
   }
   async function resolveCloud(t){if(t.url)return t.url;if(cloudResolving)throw new Error("正在尋找試聽，請稍候");cloudResolving=true;toast("正在尋找這首歌的公開試聽…");try{const q=encodeURIComponent(`${t.name} ${t.artist||""}`);const r=await fetch(`https://itunes.apple.com/search?term=${q}&media=music&entity=song&country=TW&lang=zh_tw&limit=1`);const j=await r.json();const hit=j.results?.[0];if(!hit?.previewUrl)throw new Error("找不到公開試聽；請匯入本機音檔");t.url=hit.previewUrl;t.preview=true;t.previewName=hit.trackName||"";t.previewArtist=hit.artistName||"";t.duration=30;t.cover=hit.artworkUrl100?.replace("100x100","500x500");await idbPut(t);return t.url;}finally{cloudResolving=false;}}
-  async function playTrack(id){const t=S.tracks.find(x=>x.id===id);if(!t)return;try{stopSing();settings.currentId=id;settings.lastChatId=chatId();S.current=t;S.lyrics=parseLrc(t.lyricsText);S.lyricIndex=-1;persist();const hasBlob=t.source==="local"||t.source==="elevenmusic";const src=hasBlob?URL.createObjectURL(t.blob):await resolveCloud(t);if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null;}if(hasBlob)objectUrl=src;audio.src=src;audio.volume=settings.volume;await audio.play();S.playing=true;S.tab="now";document.dispatchEvent(new CustomEvent("yw-music-play",{detail:{id:t.id,name:t.name,artist:t.artist||"",source:t.source,at:Date.now()}}));render();}catch(e){S.playing=false;render();toast(e.message||"播放失敗",true);}}
+  async function playTrack(id){const t=S.tracks.find(x=>x.id===id);if(!t)return;try{stopSing();settings.currentId=id;settings.lastChatId=chatId();S.current=t;S.lyrics=parseLrc(t.lyricsText);S.lyricIndex=-1;persist();const hasBlob=t.source==="local"||t.source==="elevenmusic"||t.source==="sing";const src=hasBlob?URL.createObjectURL(t.blob):await resolveCloud(t);if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null;}if(hasBlob)objectUrl=src;audio.src=src;audio.volume=settings.volume;await audio.play();S.playing=true;S.tab="now";document.dispatchEvent(new CustomEvent("yw-music-play",{detail:{id:t.id,name:t.name,artist:t.artist||"",source:t.source,at:Date.now()}}));render();}catch(e){S.playing=false;render();toast(e.message||"播放失敗",true);}}
   async function toggle(){const t=currentTrack();if(!t){if(S.tracks[0])return playTrack(S.tracks[0].id);return open("list");}if(!audio.src)return playTrack(t.id);if(audio.paused){try{await audio.play();}catch(e){return toast(e.message,true);}}else audio.pause();}
   function step(dir){if(!S.tracks.length)return;let i=S.tracks.findIndex(t=>t.id===settings.currentId);i=(i+dir+S.tracks.length)%S.tracks.length;playTrack(S.tracks[i].id);}
   audio.addEventListener("play",()=>{S.playing=true;render();});audio.addEventListener("pause",()=>{S.playing=false;render();});audio.addEventListener("ended",()=>{if(settings.repeat==="one"){audio.currentTime=0;audio.play();}else step(1);});
@@ -373,7 +373,7 @@
     if(b.dataset.preset){const inp=$("#ywaVoiceName");if(inp)inp.value=b.dataset.preset;$$(".ywm-chip",root).forEach(c=>c.classList.toggle("on",c===b));return;}
     if(b.dataset.musicExample!=null){syncComposeForm();const x=MUSIC_EXAMPLES[+b.dataset.musicExample];S.compose={...S.compose,title:x.title,prompt:x.prompt,instrumental:x.instrumental};S.composeStatus=null;render();return;}
     if(b.hasAttribute("data-compose-music"))return composeMusic();if(b.dataset.playGenerated)return playTrack(b.dataset.playGenerated);
-    if(b.dataset.sing!=null)return startSing(+b.dataset.sing);if(b.hasAttribute("data-stop-sing"))return stopSing();
+    if(b.hasAttribute("data-sing-new")){if(window.YWSing){window.YWSing.open({characterId:S.voiceChar?.id});}else toast("唱歌功能還沒載入",true);return;}if(b.dataset.sing!=null)return startSing(+b.dataset.sing);if(b.hasAttribute("data-stop-sing"))return stopSing();
     if(b.hasAttribute("data-mini-open")){S.open=true;S.mini=false;settings.mini=false;persist();render();return;}if(b.hasAttribute("data-mini-close")){S.mini=false;settings.mini=false;persist();render();return;}
   };
     root.oninput=e=>{if(e.target.dataset.slider){const out=$(`#yw_${e.target.dataset.slider}_val`);if(out)out.textContent=(+e.target.value).toFixed(2);}if(e.target.id==="ywmSeek"){audio.currentTime=+e.target.value;}
@@ -401,6 +401,8 @@
     get ducked(){return duckCount>0},get volume(){return audio.volume},get asrState(){return lastAsr},
     get open(){return S.open},get playing(){return S.playing},get current(){return currentTrack()},get ownerId(){return ownerId},
     get tracks(){return S.tracks.map(track=>({...track}))},
+    // TA 唱的歌存進私人歌單（yw-sing.js 呼叫）
+    saveSongTrack:async(o)=>{const now=Date.now();const t={id:"tr_sg_"+now.toString(36)+Math.random().toString(36).slice(2,6),name:String(o.name||"TA 唱的歌").slice(0,40),artist:String(o.artist||"TA"),source:"sing",blob:o.blob,lyricsText:o.lyricsText||"",duration:o.duration||0,characterId:o.characterId||"",favorite:true,createdAt:now};await idbPut(t);await refreshTracks();return t;},
     audioEl:audio,playTrack,refreshTracks,toggleFavorite,currentChatId:()=>chatId(),back:backToChat,openPanel:(tab)=>open(tab),
     readOutputSpectrum:()=>{if(!analyser||!freqData)return null;analyser.getByteFrequencyData(freqData);return new Uint8Array(freqData);}
   };

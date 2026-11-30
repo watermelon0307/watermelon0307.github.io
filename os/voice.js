@@ -336,7 +336,7 @@
     $('#sheet').innerHTML = '<div class="card" role="document"><div class="vhead">' + avatar(ed.c) + '<h3 id="vs-title">' + esc(ed.c.name) + ' 的聲音</h3>' +
       '<button type="button" class="x" data-act="close" aria-label="關閉"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
       '<div class="vbody">' + body + '</div>' +
-      '<div class="vfoot"><button type="button" class="btn" data-act="try" id="tryBtn">試聽</button><button type="button" class="btn p" data-act="save">儲存</button></div></div>';
+      '<div class="vfoot"><button type="button" class="btn" data-act="try" id="tryBtn">試聽</button><button type="button" class="btn" data-act="sing">唱一段</button><button type="button" class="btn p" data-act="save">儲存</button></div></div>';
   }
   function saveEditor() {
     if (!ed) return;
@@ -378,6 +378,16 @@
     if (a === 'close') { closeEditor(); return; }
     if (a === 'try' && ed) { hear(ed.c, ed.v, ed.sample, t); return; }
     if (a === 'save') { saveEditor(); return; }
+    if (a === 'sing' && ed) {
+      // 唱歌用的是「已儲存」的聲音：有改動就先存再唱
+      var Ys = null; try { Ys = TOP.YWSing; } catch (er) { Ys = null; }
+      if (!Ys) { toast('唱歌功能要在 WARMTH OS 裡使用'); return; }
+      var cid = ed.c.id; stopPlay();
+      var cur = JSON.stringify(ed.v), was = JSON.stringify(Object.assign({ provider: 'browser', rate: 1, pitch: 1 }, (ed.c.data && ed.c.data.voice) || {}));
+      if (cur !== was) { saveEditor(); setTimeout(function () { Ys.open({ characterId: cid }); }, 500); }
+      else { closeEditor(); Ys.open({ characterId: cid }); }
+      return;
+    }
   });
   document.addEventListener('change', function (e) {
     var s = e.target;
