@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10151F">
+<title>圓桌會議</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="RoundTable"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 字型不擋畫面：先用備用字型（本機的 Cormorant／系統宋體與黑體），載到了再換上 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Noto+Sans+TC:wght@300;400;500&family=Noto+Serif+TC:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="roundtable.css">
+</head>
+<body>
+<div id="rt" data-wos-root>
+  <div id="rtview" class="rt-view"></div>
+  <div id="rtsheet" class="rt-sheet" hidden></div>
+  <div id="rttoast" class="rt-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="roundtable-data.js"></script>
+<script src="roundtable-sound.js"></script>
+<script src="roundtable-atlas.js"></script>
+<script src="roundtable.js"></script>
+<script src="roundtable-room.js"></script>
+</body>
+</html>
