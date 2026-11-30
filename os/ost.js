@@ -116,6 +116,7 @@
     ['Memory', '記憶館', 'chat', I.photos, '#AEC8F5', '#1C2B4A', 'dusty-memory'],
     ['Gallery', '心象美術館', 'life', I.mood, '#E8D1A4', '#192D4E', 'weightless-blue'],
     ['Debate', '辯論社', 'play', I.forum, '#D9C7A6', '#526F92', 'none'],
+    ['RoundTable', '圓桌會議', 'play', I.forum, '#CBD6E4', '#344456', 'none'],
     ['Library', '角色庫', 'chat', I.me, '#DCE6FF', '#9FB4F0', 'pastel-whimsy'],
     ['Watch', '一起看', 'play', I.camera, '#F2C47E', '#E59B5B', 'none'],
     ['Tycoon', '餘溫大富翁', 'play', I.gacha, '#FFE7A8', '#F2A65A', 'none'],
