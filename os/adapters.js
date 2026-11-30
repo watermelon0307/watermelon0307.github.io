@@ -1467,6 +1467,9 @@
       '@keyframes caBub{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:.8}100%{transform:translateY(-190px) scale(1.5);opacity:0}}' +
       '.th-liquid .ca-rip,.th-ocean .ca-rip{opacity:1}.wos-dial .ca-rip ellipse{fill:none;stroke:var(--c-line,#A7B8D0);stroke-width:.7;transform-box:fill-box;transform-origin:center;animation:caRip 4.8s ease-out infinite}' +
       '@keyframes caRip{0%{transform:scale(.3);opacity:0}20%{opacity:.5}100%{transform:scale(1.5);opacity:0}}' +
+      /* 立體時鐘開著：平面的刻度環、指針、主畫面、數字都收起來，只留下面的日期、提示和事件卡 */
+      'svg.wos-astro.c3on .ca-rings,svg.wos-astro.c3on .ca-ptr,svg.wos-astro.c3on .ca-cp,svg.wos-astro.c3on .ca-say,svg.wos-astro.c3on .ca-dig,svg.wos-astro.c3on .ca-rip,svg.wos-astro.c3on .ca-scan,svg.wos-astro.c3on .ca-bub,svg.wos-astro.c3on .ca-paper,svg.wos-astro.c3on .ca-gears{display:none!important}' +
+      'svg.wos-astro.c3on .ca-date{transform:none!important;font-family:inherit!important;font-size:12.5px!important}' +
       /* 各主題的主畫面：只有自己的主題顯示；懷錶打開時讓開 */
       '.wos-dial .ca-cp{display:none;pointer-events:none;transition:opacity .3s ease}.wos-dial.locket .ca-cp{opacity:0}' +
       '.th-liquid .ca-cp-liquid,.th-clockwork .ca-cp-clockwork,.th-yesterday .ca-cp-yesterday,.th-neon .ca-cp-neon,.th-ocean .ca-cp-ocean,.th-rose .ca-cp-rose{display:inline}' +
@@ -1627,7 +1630,7 @@
         for (var k = 0; k < 3; k++) { var an = k * Math.PI / 3, x = q[2] * 0.62 * Math.cos(an), y = q[2] * 0.62 * Math.sin(an); E('line', { x1: (-x).toFixed(1), y1: (-y).toFixed(1), x2: x.toFixed(1), y2: y.toFixed(1), stroke: q[6], 'stroke-width': .6 }, gg); }
         GS.push({ el: gg, k: q[4], o: q[5] });
       });
-      var rings = E('g', { mask: 'url(#caFade)' }, g);
+      var rings = E('g', { mask: 'url(#caFade)', 'class': 'ca-rings' }, g);
       // 固定的細環
       [[R0, .9, .7], [R0 + 5, .5, .3], [R1, .6, .4], [R2, .6, .4], [R3, .8, .55]].forEach(function (c) { E('circle', { cx: CX, cy: CY, r: c[0], fill: 'none', stroke: '#A7B8D0', 'stroke-width': c[1], 'stroke-opacity': c[2] }, rings); });
       // 小時環（24 小時一圈）
@@ -1825,12 +1828,15 @@
       { id: 'ocean', zh: '深海時鐘', en: 'OCEAN TIME', sw: ['#74C9CB', '#A8F0E0', '#0A2530'] },
       { id: 'rose', zh: '薔薇夜宴', en: 'ROSE NOCTURNE', sw: ['#BE8D92', '#CBA56E', '#1A0E12'] }
     ];
-    var LOOK = { theme: 'liquid', scene: true }, LKEY = 'warmth.clock.look.v1';
-    try { var lv = JSON.parse(localStorage.getItem(LKEY) || 'null'); if (lv && typeof lv === 'object') { if (THEMES.some(function (t) { return t.id === lv.theme; })) LOOK.theme = lv.theme; LOOK.scene = lv.scene !== false; } } catch (e) { /* 略過 */ }
+    var LOOK = { theme: 'liquid', scene: true, d3: true }, LKEY = 'warmth.clock.look.v1', C3 = window.WarmthClock3D || null, C3T = { tx: 0, ty: 0, cx: 0, cy: 0 };
+    try { var lv = JSON.parse(localStorage.getItem(LKEY) || 'null'); if (lv && typeof lv === 'object') { if (THEMES.some(function (t) { return t.id === lv.theme; })) LOOK.theme = lv.theme; LOOK.scene = lv.scene !== false; LOOK.d3 = lv.d3 !== false; } } catch (e) { /* 略過 */ }
     function saveLook() { try { localStorage.setItem(LKEY, JSON.stringify(LOOK)); } catch (e) { /* 略過 */ } }
     function applyLook() {
       if (!D) return;
       THEMES.forEach(function (t) { D.svg.classList.toggle('th-' + t.id, t.id === LOOK.theme); });
+      var on3 = !!(C3 && LOOK.d3);   // 立體：每款主題是一只不同的鐘；關掉就用平面版（省電、舊手機）
+      D.svg.classList.toggle('c3on', on3);
+      if (C3) { if (on3) { C3.mount(D.svg.parentElement); C3.theme(LOOK.theme); } C3.show(on3 && !LK.open); }
       lastSky = -1; lastKey = ''; kick();
     }
     var TOK = { '#ECF1F8': 'ink', '#A7B8D0': 'line', '#D1B991': 'gold', '#9694B5': 'lav', '#202936': 'board', '#F4F7FF': 'hi' };
@@ -1866,6 +1872,7 @@
         return '<div class="sh"><i class="grip"></i><h3>' + T('clock.shop', '時鐘設計工坊') + '<small>CLOCK ATELIER</small></h3><div class="gr">' +
           THEMES.map(function (t) { return '<button type="button" data-th="' + t.id + '" class="' + (t.id === LOOK.theme ? 'on' : '') + '"><span class="sw" style="background:radial-gradient(circle at 34% 30%,' + t.sw[1] + ',' + t.sw[0] + ' 46%,' + t.sw[2] + ' 100%)"></span><b>' + T('clock.th.' + t.id, t.zh) + '</b><small>' + t.en + '</small></button>'; }).join('') +
           '</div><button type="button" class="tg' + (LOOK.scene ? ' on' : '') + '" data-scene="1"><span><b>' + T('clock.scene', '時段光影') + '</b><small>' + T('clock.scene.sub', '清晨、午後、黃昏、夜色——鐘盤的光跟著時間變') + '</small></span><i></i></button>' +
+          (C3 ? '<button type="button" class="tg' + (LOOK.d3 ? ' on' : '') + '" data-d3="1"><span><b>' + T('clock.d3', '立體時鐘') + '</b><small>' + T('clock.d3.sub', '每款主題是一只不同的立體鐘；關掉改用平面版，比較省電') + '</small></span><i></i></button>' : '') +
           '<button type="button" class="ok" data-close="1">' + T('common.done', '完成') + '</button></div>';
       }
       v.innerHTML = html();
@@ -1875,6 +1882,7 @@
         if (!t) return;
         if (t.getAttribute('data-th')) { LOOK.theme = t.getAttribute('data-th'); saveLook(); applyLook(); v.innerHTML = html(); try { navigator.vibrate && navigator.vibrate(5); } catch (er) { /* 略過 */ } }
         else if (t.getAttribute('data-scene')) { LOOK.scene = !LOOK.scene; saveLook(); applyLook(); v.innerHTML = html(); }
+        else if (t.getAttribute('data-d3')) { LOOK.d3 = !LOOK.d3; saveLook(); applyLook(); v.innerHTML = html(); }
       });
       doc.body.appendChild(v);
     }
@@ -1911,6 +1919,7 @@
       if (!D || LK.open === on) return;
       LK.open = on; D.g.classList.toggle('locket', on);
       D.pw.classList.toggle('closing', !on); D.pw.classList.toggle('open', on); if (!on) D.pw.classList.remove('spin');
+      if (C3) C3.show(!on && LOOK.d3 && D.svg.classList.contains('c3on'));
       if (on && !still()) { D.pw.classList.remove('spin'); void D.pw.offsetWidth; D.pw.classList.add('spin'); }   // 放大時整只錶轉一圈
       if (on) { LK.phi = still() ? 0 : -150; LK.target = 0; LK.v = 0; LK.mode = 'spring'; }   // 掀蓋後相片轉著落定
       LK.tx = 0; LK.ty = 0;
@@ -2063,6 +2072,7 @@
       var p = P(), d = disp(p), tod = todOf(d), away = Math.abs(off) > .5;
       rot(D.gH, -tod / 4); rot(D.gEv, -tod / 4); rot(D.gM, -(tod % 60) * 6);
       for (var i = 0; i < D.gears.length; i++) D.gears[i].el.setAttribute('transform', 'rotate(' + ((tod * 3 * D.gears[i].k + D.gears[i].o) % 360).toFixed(2) + ')');
+      if (C3 && D.svg.classList.contains('c3on')) C3.time(d, tod, mode !== 'idle');
       var hr = Math.floor(tod / 60);
       if (hr !== lastHour) { if (lastHour >= 0 && mode !== 'idle') { try { navigator.vibrate && navigator.vibrate(3); } catch (e) { /* 略過 */ } } lastHour = hr; }
       if (!away) { var s = d.getSeconds(); if (D.dSec.textContent !== pad(s)) D.dSec.textContent = pad(s); }
@@ -2082,7 +2092,8 @@
       for (i = 0; i < 3; i++) D.ne[i].textContent = hm;
       var four = hm.replace(':', '');
       for (i = 0; i < 4; i++) flipTo(D.yd[i], four.charAt(i));
-      D.date.textContent = dateText(d) + (dateTail ? ' · ' + dateTail : '');
+      var on3 = D.svg.classList.contains('c3on'), needHM = on3 && (LOOK.theme === 'liquid' || LOOK.theme === 'clockwork' || LOOK.theme === 'rose');
+      D.date.textContent = (needHM ? pad(d.getHours()) + ':' + pad(d.getMinutes()) + '　' : '') + dateText(d) + (dateTail && !needHM ? ' · ' + dateTail : '');
       D.sub.textContent = away ? offText(off) + '　' + cityLine(p) : '';
       var showTip = !away && !LK.open;
       D.tip.textContent = showTip ? T('clock.hint.l', '拖曳刻度撥動時間') : ''; D.tip2.textContent = showTip ? T('clock.hint.r', '點懷錶打開') : '';
@@ -2147,6 +2158,9 @@
       var tgx = scrub && scrub.wheel ? LK.tx : 0, tgy = scrub && scrub.wheel ? LK.ty : 0, tilting = false;
       if (Math.abs(tgx - LK.cx) > .05 || Math.abs(tgy - LK.cy) > .05) { var kk = 1 - Math.exp(-dt / 110); LK.cx += (tgx - LK.cx) * kk; LK.cy += (tgy - LK.cy) * kk; tilting = true; } else { LK.cx = tgx; LK.cy = tgy; }
       if (D.tilt) D.tilt.style.transform = 'rotateX(' + LK.cy.toFixed(2) + 'deg) rotateY(' + LK.cx.toFixed(2) + 'deg)';
+      var hold = scrub && !scrub.wheel && !scrub.lid && !scrub.shop, gx = hold ? C3T.tx : 0, gy = hold ? C3T.ty : 0;
+      if (Math.abs(gx - C3T.cx) > .05 || Math.abs(gy - C3T.cy) > .05) { var k3 = 1 - Math.exp(-dt / 120); C3T.cx += (gx - C3T.cx) * k3; C3T.cy += (gy - C3T.cy) * k3; tilting = true; } else { C3T.cx = gx; C3T.cy = gy; }
+      if (C3) C3.tilt(C3T.cx, C3T.cy);
       render();
       if (mode === 'idle' && !scrub && LK.mode === 'idle' && !tilting) tid = setTimeout(function () { tid = 0; kick(); }, off === 0 ? 500 : 250); else raf = requestAnimationFrame(step);
     }
@@ -2168,7 +2182,9 @@
           LK.tx = (l.x - LX) / LR * 13; LK.ty = -(l.y - LY) / LR * 13;
           LK.mode = 'drag'; LK.v = 0; kick(); return;
         }
-        scrub = { id: e.pointerId, a: l.a, gear: (l.r < R2 && l.r > R3 - 14) ? 1 / 6 : 4, moved: 0, hist: [[performance.now(), off]], tapA: l.a, tapR: l.r, lr: l.lr };
+        C3T.tx = Math.max(-16, Math.min(16, -(l.y - 150) / 150 * 14)); C3T.ty = Math.max(-20, Math.min(20, (l.x - 195) / 195 * 18));
+        var flat = !d.svg.classList.contains('c3on');
+        scrub = { id: e.pointerId, a: l.a, gear: (flat && l.r < R2 && l.r > R3 - 14) ? 1 / 6 : 4, flat: flat, moved: 0, hist: [[performance.now(), off]], tapA: l.a, tapR: l.r, lr: l.lr };
         mode = 'drag'; vel = 0; d.g.classList.add('grab'); kick();
       });
       d.hit.addEventListener('pointermove', function (e) {
@@ -2185,6 +2201,7 @@
         }
         dd = l.a - scrub.a; if (dd > 180) dd -= 360; if (dd < -180) dd += 360;
         scrub.a = l.a; scrub.moved += Math.abs(dd);
+        C3T.tx = Math.max(-16, Math.min(16, -(l.y - 150) / 150 * 14)); C3T.ty = Math.max(-20, Math.min(20, (l.x - 195) / 195 * 18));
         if (scrub.moved < .45) return;
         var nx = off - dd * scrub.gear;   // 刻度跟著手指走：往右拖＝時間往回
         if (nx > LIM) nx = LIM + (nx - LIM) * .25; if (nx < -LIM) nx = -LIM + (nx + LIM) * .25;
@@ -2207,7 +2224,7 @@
         if (s.moved < .45 && e.type === 'pointerup') {
           if (now - lastTap < 330) { lastTap = 0; vel = 0; mode = 'spring'; kick(); return; }   // 點兩下：彈回現在
           lastTap = now;
-          if (s.tapR > R3 - 14 && s.tapR < R0 + 14 && Math.abs(s.tapA) > 1.2) { target = off + s.tapA * 4; snapNext = true; mode = 'glide'; kick(); return; }   // 點刻度：那個時間滑到指針下，附近有事件就吸上去
+          if (s.flat && s.tapR > R3 - 14 && s.tapR < R0 + 14 && Math.abs(s.tapA) > 1.2) { target = off + s.tapA * 4; snapNext = true; mode = 'glide'; kick(); return; }   // 點刻度：那個時間滑到指針下，附近有事件就吸上去
           mode = 'idle'; idleAt = now;
           if (!LK.open && s.lr < 84 && Math.abs(off) < .5) setLocket(true);   // 點鐘盤中間：打開相片盤
           kick(); return;

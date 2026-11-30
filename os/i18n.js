@@ -48,6 +48,8 @@
     'clock.photo.full':   { 'zh-Hant': '這台裝置的空間不夠存這張照片', 'zh-Hans': '这台设备的空间不够存这张照片', ja: 'この端末の空き容量が足りず保存できません', ko: '기기 저장 공간이 부족해 저장할 수 없어요', en: 'Not enough space on this device to keep that photo' },
     'clock.photo.bad':    { 'zh-Hant': '這張照片打不開', 'zh-Hans': '这张照片打不开', ja: 'この写真を開けません', ko: '이 사진을 열 수 없어요', en: 'That photo could not be opened' },
     'clock.shop':         { 'zh-Hant': '時鐘設計工坊', 'zh-Hans': '时钟设计工坊', ja: '時計デザイン工房', ko: '시계 디자인 공방', en: 'Clock Atelier' },
+    'clock.d3':           { 'zh-Hant': '立體時鐘', 'zh-Hans': '立体时钟', ja: '立体時計', ko: '입체 시계', en: '3D Clocks' },
+    'clock.d3.sub':       { 'zh-Hant': '每款主題是一只不同的立體鐘；關掉改用平面版，比較省電', 'zh-Hans': '每款主题是一只不同的立体钟；关掉改用平面版，比较省电', ja: 'テーマごとに違う立体時計。オフにすると省電力の平面版になります', ko: '테마마다 다른 입체 시계예요. 끄면 전력을 덜 쓰는 평면 버전으로 바뀌어요', en: 'Each theme is its own 3D clock; turn off for a flat, lighter version' },
     'clock.scene':        { 'zh-Hant': '時段光影', 'zh-Hans': '时段光影', ja: '時間帯の光', ko: '시간대의 빛', en: 'Light of the Hour' },
     'clock.scene.sub':    { 'zh-Hant': '清晨、午後、黃昏、夜色——鐘盤的光跟著時間變', 'zh-Hans': '清晨、午后、黄昏、夜色——钟盘的光跟着时间变', ja: '朝・午後・夕暮れ・夜——文字盤の光が時間とともに変わります', ko: '아침, 오후, 황혼, 밤—시간에 따라 다이얼의 빛이 달라져요', en: 'Dawn, afternoon, dusk, night: the dial’s light follows the time' },
     'clock.th.liquid':    { 'zh-Hant': '液態時序', 'zh-Hans': '液态时序', ja: 'リキッドタイム', ko: '리퀴드 타임', en: 'Liquid Time' },

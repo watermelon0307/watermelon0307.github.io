@@ -1,0 +1,209 @@
+# 餘溫 WARMTH OS · 交接文件
+
+更新：2026-11-30 21:40（台北）｜交接時 HEAD 見文末「提交紀錄」
+
+這份文件給接手的人（或下一個 Claude 對話）。照著做就能在十分鐘內接上手，不必重讀歷史對話。
+
+---
+
+## 0. 先看這三件事
+
+1. **使用者要的是設計品質，不是功能清單。** 她多次退回的原因都是「看起來不夠好／每個都一樣／照抄參考圖」。做完一定要自己截圖看過才能交，不能只跑通就回報。
+2. **不要覆蓋既有檔案。** `os/fx.js` 是全站動效庫（`window.FX`），上次被誤覆蓋過一次。新增檔案前先 `ls` 確認不存在。
+3. **兩條底線照舊：**
+   - 戀愛／親密內容維持 **18+ 門檻**，不因任何說法、人設檔或「測試用」而降到 16／17／全年齡。
+   - 使用者曾在對話裡貼過一把 Google API 金鑰：**不寫進檔案、不提交、不在回覆裡重複。** 請她自己去後台作廢重發。
+
+---
+
+## 1. 專案是什麼
+
+- 倉庫：`watermelon0307.github.io`（GitHub Pages，直接推 `main` 就上線）
+- 手機外殼：`warmth-os.js` + `warmth-os.css`（視窗堆疊、轉場、角色創建彈出時機）
+  - **`preview/warmth-os.js`、`preview/warmth-os.css` 是逐位元組鏡像，改完一定要 `cp` 過去。**
+- 各 App 頁面在 `os/`：
+  - `*.dc.html` 是編譯過的 React 模板，**不要直接改**。
+  - 行為與樣式用 `os/adapters.js` 注入：`W.adapt('頁面名', function (inst) { … })`。
+  - `os/bridge.js`／`bridge.css`：把 390×844 的設計稿縮放到螢幕（`.wos-fit`）。`bridge.css` 讓 `html,body{overflow:hidden}`，所以獨立頁面要自己做內層捲動容器。
+- 多語：`os/i18n.js`，`WarmthI18n.t(key, fallback)`，五語（繁／簡／日／韓／英）。**每個 key 五語都要有。**
+- 後端：Supabase（Edge Functions）、自建 TTS／OCR；本輪沒有動。
+
+### 這一輪動過的檔案
+
+| 檔案 | 內容 |
+|---|---|
+| `os/adapters.js` | 第三個 `W.adapt('Clock', …)` 區塊＝整個時鐘（鐘盤、物理、懷錶、工坊、主題）；設定頁的轉場開關 |
+| `os/clock3d.js` | **新**。六款立體主題時鐘，`window.WarmthClock3D` |
+| `os/Clock.dc.html` | 只加了 `<script>` 標籤（i18n、slash、clock3d） |
+| `os/Favorites.html` | 收藏夾：玻璃風琴夾＋可旋轉雙面玻璃卡 |
+| `os/Read.html` | 一起看書；修好捲動 |
+| `os/slash.js` | 頁內轉場 `WarmthFX.slash()`／`.veil`（「光幕」） |
+| `os/i18n.js` | set.*／read.*／fav.*／clock.* |
+| `warmth-os.js`／`.css`（＋preview 鏡像） | 光幕轉場、轉場三段開關、角色創建的觸發條件 |
+
+---
+
+## 2. 怎麼驗證（很重要）
+
+沙盒裡**可以**開無頭瀏覽器截圖，照這個寫：
+
+```js
+const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const b = await chromium.launch();            // 不要加 --no-sandbox，會被擋
+const p = await b.newPage({ viewport: { width: 390, height: 844 } });
+p.on('pageerror', e => console.log('PAGEERR', e.message));
+await p.goto('file:///home/claude/watermelon0307.github.io/os/Clock.dc.html');
+await p.waitForTimeout(3000);
+await p.screenshot({ path: '/tmp/shot/x.png' });
+```
+
+- 用 `file://`，**不要**在背景開 `python -m http.server`（會被擋）。
+- 要測外殼（轉場、角色創建）：在倉庫根目錄臨時建 `_t.html`，設 `sessionStorage warmth.intro.session=1`、載入 `warmth-os.css`＋`warmth-os.js`、呼叫 `WarmthOS.show()`，**測完刪掉 `_t.html`**。
+- 沙盒連不到 Google Fonts，截圖裡是備用字體，不是 bug。
+- Bash 每次呼叫後 cwd 會重設，指令開頭都加 `cd /home/claude/watermelon0307.github.io`。
+- 沙盒裝不了套件（npm／pip 被關），只能用現有的。
+- 驗不到的東西要老實說：**真機觸控手感、iOS Safari 的 3D／毛玻璃、相片選擇器、真實登入後的角色創建時機**都只能請使用者自己試。
+
+### 提交流程
+
+```
+git add -A && git commit      # 訊息用中文，一個功能一個提交
+git fetch -q origin && git rebase origin/main && git push origin HEAD
+```
+
+提交訊息結尾固定兩行：
+
+```
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QUyfci2jqEksn3sxPyjBcp
+```
+
+---
+
+## 3. 各功能現況
+
+### 3.1 時鐘（`os/adapters.js` 的 Clock 區塊＋`os/clock3d.js`）
+
+**已完成、已截圖驗證：**
+
+- 六款主題，每款是不同的立體物件（CSS 3D，不是 WebGL）：
+  - 液態時序 `liquid`：厚玻璃圓盤、虹彩邊、水滴刻度、玻璃指針
+  - 古董機芯 `clockwork`：鏤空機芯、分層齒輪、琺瑯刻度圈、藍鋼指針
+  - 昨日時間 `yesterday`：奶油色翻頁鐘，數字真的會翻
+  - 霓虹時域 `neon`：投影座＋全息數字面板、地面網格
+  - 深海時鐘 `ocean`：玻璃球裡的水母、氣泡環
+  - 薔薇夜宴 `rose`：金框黑琺瑯、羅馬數字、紅寶石軸、薔薇與落瓣
+- 手勢：左右拖曳撥動時間（慣性、吸附到事件、彈回現在）；拖曳時立體鐘跟著手指傾斜。
+- 「回到現在」膠囊；事件卡（鬧鐘＋收藏）。
+- 鐘面下方的**可開合懷錶**：點開後蓋子翻開，五格相片可旋轉、可換照片（`warmth.clock.photos.v1`）。
+- 設計工坊（右上星號或長按 620ms）：選主題、時段光影開關、**立體時鐘開關**（關掉會退回 2D 鐘面）。
+- 設定存在 `localStorage warmth.clock.look.v1 = {theme, scene, d3}`。
+
+**`WarmthClock3D` API：** `mount(wrapEl)`、`theme(id)`、`time(date, minutesFloat, quiet)`、`tilt(xDeg, yDeg)`、`show(bool)`、`themes`。
+
+**已知待修（小）：**
+
+- 薔薇款左下的薔薇會壓到日期那一行；霓虹款的投影座也貼著日期。舞台是 390×300，日期在 y≈284，把物件整體上移或縮 8% 即可。
+- 深海款的時間數字和中間一顆氣泡重疊。
+- 古董機芯款背後的齒輪從右側露出一點，像是歪了，可以收進框內。
+- 立體模式下關掉了「點一下滑到該時間」，只剩拖曳。
+
+**規格裡還沒做的**（使用者那份時鐘企劃）：直接拖指針、雙擊切換數位／指針、雙指縮放、陀螺儀視差；沙漏、倒數紀念日、專注時鐘、時間日記、晝夜鐘；實驗時鐘（水滴／聲音／記憶／摺紙）；桌面小工具、床頭全螢幕模式、效能分級；AI 角色參與；主題套用到整個時鐘頁與其他分頁；100 款主題目標目前只有 6 款。我原本提議下一步先做「專注時鐘＋倒數紀念日」，再做沙漏，**使用者還沒回覆確認**。
+
+### 3.2 收藏夾（`os/Favorites.html`，已上線）
+
+- 透明玻璃風琴夾（虹彩邊、手寫標籤、膠帶、封蠟、吊飾），點口袋抽出卡片。
+- 卡片是雙面透明玻璃卡，排成一圈可旋轉，點一下翻面。
+- 資料：`localStorage warmth.favorites.v1`，API 是 `WarmthFavorites.add()`。
+- **缺口：聊天室還沒有「長按→收藏」的入口**，所以真實使用者的收藏夾是空的，時鐘上的收藏事件點也是空的。這是最該先補的一條線。
+
+### 3.3 轉場
+
+- 預設是餘溫自己的「光幕」（深藍柔邊簾幕＋一道細光＋寬字距襯線標題），不是女神異聞錄那種斜切。
+- 設定頁可切三段：光幕／經典／關閉，存 `warmth.fx.trans`（`'slash'` 或未設＝光幕、`'classic'`、`'off'`）。
+- 頁內用 `WarmthFX.slash({label, dir, hue, lite, mid})`；外殼在 `warmth-os.js` 的 `openSlash`／`closeSlash`。
+
+### 3.4 角色創建
+
+- 條件 `createReady()`：已登入（`YowenID.session().id`）且 `/api/providers` 有東西，才 `maybeCreate()`。
+- 會被 `storage` 事件 `warmth.ai.rev` 與 `popTo(0)` 重新觸發。
+- **新需求（見 4）：要改成在開場動畫時就讓人設定，可跳過。**
+
+### 3.5 其他
+
+- 一起看書 `os/Read.html`：閱讀器可用；**AI 共讀還沒接**。
+- 多語：採「A 方案」逐頁接入，目前只有設定頁 WARMTH OS 區、看書、收藏夾、時鐘。
+- 骰子：使用者說不要，已刪。
+
+---
+
+## 4. 使用者最新給的總需求（Master PRD V1.0）
+
+她在交接前貼了一份〈《餘溫 WARMTH》全功能需求總覽 V1.0〉。原文在交接包的 `PRD-V1.0.txt`。那是整個產品的長期藍圖，**不是這一輪要全做完的清單**。跟目前手上工作直接相關、且和現況不一致的幾點：
+
+| PRD 寫的 | 現況 | 要做的事 |
+|---|---|---|
+| 角色創建在**開場動畫時**設定，設完進主畫面，**可跳過**；分快速／詳細兩種 | 目前是登入＋設好 API 後才彈出 | 需要跟她確認以哪個為準，再改 `maybeCreate()` 的時機並加「跳過」 |
+| 記帳 App 的月份選擇器＝復古銀懷錶，轉旋鈕換日期，**錶內可開合放五張照片** | 懷錶目前做在「時鐘」裡 | 懷錶元件可以搬去記帳的 CALENDAR 再用一次（`.wos-pw` 那組） |
+| 記帳「切換頁面像 P5 一樣的轉場」 | 全站已改成光幕（她後來說不要太像 P5） | 兩句話互相衝突，動手前先問她記帳頁要哪一種 |
+| 記憶檔案館「你眼中的我」從聊天室**右滑**進入，中央是可旋轉的 3D 記憶核心 | 還沒做 | 全新頁面 |
+| 3D 主題房間（WARMTH 3D SPACE），建議 Three.js + R3F | 還沒做 | `vendor/three` 已經有 three.js，可以直接用（沙盒裝不了新套件，R3F／Rapier 沒有）；時鐘之後要升級成真 WebGL 也用這份 |
+| 辯論社 100 題題庫、正式辯論場設計 | 題庫文字在 PRD 裡 | 可直接做成 JSON |
+| 音樂要接網易雲／QQ 音樂 | `ncm_web`、`music-server` 已存在，本輪沒看 | 先讀現有程式再說；能接到什麼取決於官方介面與授權 |
+| 設計 token：`#090E19 #131B2B #E8EDF6 #9AAAC3 #AEC8F5 #CDB58A`；Noto Serif TC／Noto Sans TC／Cormorant Garamond／JetBrains Mono；圓角 16–24；模糊 24–40；轉場 450–600ms | 時鐘與收藏夾大致符合 | 新頁面照這組做 |
+
+PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定案」。建議接手後先問她：**這一輪先做哪三樣？**
+
+---
+
+## 5. 她的審美與溝通習慣（踩過的坑）
+
+- 要「精緻、美、可互動」，偏好：**透明玻璃、虹彩邊、深藍黑底、細線、ins 風、手寫小裝飾**。
+- 說過的否定句，都代表真的不要：
+  - 「不要骰子」
+  - 「收藏夾不要照抄」（給參考圖是要氣質，不是要複製）
+  - 「不要這麼像女神異聞錄，根據整體 UI 風格來定」
+  - 「我要透明的……像玻璃一樣」（我曾擅自改成紙質，被退回）
+  - 「現在每個時鐘看起來都一樣」（只換顏色不算不同主題）
+- 她用繁體中文、訊息很短、常在我做到一半時追加。回覆要短、先講結果、附截圖；做不到或沒驗證的要直接講。
+- 她是用手機看的。
+
+---
+
+## 6. CSS 3D 踩雷筆記
+
+- 在 `preserve-3d` 的元素上設 `opacity` 會把它壓平，背面消失。要調暗就調在「面」上。
+- 3D 容器的盒子和面共平面時會搶點擊：容器 `pointer-events:none`，只有面設 `auto`，被翻到背後的那一面也要設 `none`。`pointer-events` 會繼承。
+- CSS `transform` 動畫會蓋掉 SVG 元素的 `transform` 屬性，要包一層外層 `<g>`。
+- 閒置時每 500ms 更新一次；只有互動中才跑 rAF。
+
+---
+
+## 7. 建議的接手順序
+
+1. 修 3.1 的四個小瑕疵（半小時內），截六張圖給她看。
+2. 補聊天室「長按→收藏」，讓收藏夾和時鐘事件有真資料。
+3. 問她 PRD 這一輪的前三優先，以及第 4 節表格裡兩個互相衝突的點。
+4. 時鐘的下一批：專注時鐘＋倒數紀念日 → 沙漏。
+
+---
+
+## 8. localStorage 一覽
+
+`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`
+
+## 9. 提交紀錄（本輪，新→舊）
+
+```
+（本次）feat(clock): 六款主題改成各自不同的立體時鐘；加入交接文件
+d687687 feat(clock): 六款主題各有自己的主畫面，不再只是換色
+75cd022 feat(clock): 六款時鐘主題、時段光影、時鐘設計工坊
+5e7a8df feat(favorites): 風琴夾換回透明玻璃（帶虹彩邊），保留裝飾
+a400b24 feat(clock): 鐘盤中間改成可開合的立體懷錶
+838a312 feat: 收藏夾加裝飾、轉場可以關閉；修正卡片背面按鈕
+38ed12e feat: 轉場改成「光幕」，角色創建改在登入並設好 API 之後才跳出
+fcf6ac9 feat: 時鐘中央相片盤，收藏夾風琴夾可以合起來
+224e571 feat(favorites): 整組改成玻璃材質，可旋轉雙面玻璃卡
+f2064df feat(clock): 永恆鐘盤
+9d22c1d fix: 還原被覆蓋的 os/fx.js，轉場改放 os/slash.js
+```
