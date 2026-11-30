@@ -239,39 +239,35 @@ html.wos-dreaming #wos-pets, html.wos-dreaming #wos-pet-menu, html.wos-dreaming 
 .wos-inst-cx svg { width: calc(var(--u) * 16px); height: calc(var(--u) * 16px); }
 @media (prefers-reduced-motion: reduce) { .wos-inst-sheet, .wos-inst-scrim, .wos-inst-card { transition-duration: .01s !important; } }
 
-/* ── 斜切轉場：三道斜切色帶掃過，蓋住的瞬間換畫面（warmth-os.js 的 slashFx） ── */
-.wos-slash { position: absolute; left: var(--wx, 0px); top: var(--wy, 0px); width: var(--ww, 100%); height: var(--wh, 100%); border-radius: var(--wr, 0px);
-  overflow: hidden; z-index: 60; pointer-events: none; contain: strict; }
+/* ── 光幕轉場：一片深空藍的柔邊幕從側邊掠過，前緣帶一道細光和一顆星，蓋住的瞬間換畫面（warmth-os.js 的 slashFx）── */
+.wos-slash { position: absolute; left: var(--wx, 0px); top: var(--wy, 0px); width: var(--ww, 100%); height: var(--wh, 100%); border-radius: var(--wr, 0px); z-index: 60; overflow: hidden; pointer-events: none; contain: strict; }
 .wos-slash.rev { transform: scaleX(-1); }
-.wos-slash i { position: absolute; top: -12%; bottom: -12%; left: 0; will-change: transform; transform: translate3d(115%, 0, 0) skewX(-17deg); }
-.wos-slash .a { width: 200%; background: linear-gradient(100deg, #101A3C 0%, #0A1026 38%, #070B1C 100%); box-shadow: -3px 0 0 #AEC8F5, -9px 0 0 rgba(174, 200, 245, .28);
-  animation: wosSlashA .66s cubic-bezier(.7, 0, .2, 1) forwards; }
-.wos-slash .b { width: 44%; background: linear-gradient(180deg, #C9D8FA, #8FA8E6); animation: wosSlashB .5s cubic-bezier(.6, 0, .3, 1) .05s forwards; }
-.wos-slash .c { width: 7%; background: #E8D6B0; animation: wosSlashB .46s cubic-bezier(.6, 0, .3, 1) .13s forwards; }
-.wos-slash b { position: absolute; left: 0; right: 0; top: 40%; text-align: center; white-space: nowrap; color: #fff;
-  font: italic 900 calc(56px * var(--ds, 1)) / 1 "Noto Sans TC", "PingFang TC", -apple-system, system-ui, sans-serif; letter-spacing: .04em;
-  text-shadow: calc(4px * var(--ds, 1)) calc(4px * var(--ds, 1)) 0 #5B78D6, calc(-2px * var(--ds, 1)) calc(-2px * var(--ds, 1)) 0 rgba(232, 214, 176, .85);
-  opacity: 0; transform: translate3d(46%, 0, 0) skewX(-12deg); animation: wosSlashT .66s cubic-bezier(.2, .9, .2, 1) forwards; }
-.wos-slash.rev b { transform: none; animation-name: wosSlashTr; }
-.wos-slash.lite .a { display: none; }
-.wos-slash.lite .b { width: 26%; opacity: .9; }
-.wos-slash.lite b { font-size: calc(30px * var(--ds, 1)); top: 44%; animation-duration: .46s; }
-@keyframes wosSlashA {
-  0% { transform: translate3d(115%, 0, 0) skewX(-17deg); }
-  38%, 52% { transform: translate3d(-25%, 0, 0) skewX(-17deg); }
-  100% { transform: translate3d(-165%, 0, 0) skewX(-17deg); }
-}
-@keyframes wosSlashB { 0% { transform: translate3d(330%, 0, 0) skewX(-17deg); } 100% { transform: translate3d(-520%, 0, 0) skewX(-17deg); } }
-@keyframes wosSlashT {
-  0% { opacity: 0; transform: translate3d(46%, 0, 0) skewX(-12deg); }
-  30% { opacity: 1; transform: translate3d(3%, 0, 0) skewX(-12deg); }
-  58% { opacity: 1; transform: translate3d(-3%, 0, 0) skewX(-12deg); }
-  100% { opacity: 0; transform: translate3d(-60%, 0, 0) skewX(-12deg); }
-}
-@keyframes wosSlashTr {   /* 返回：整個反向，字要轉回正的 */
-  0% { opacity: 0; transform: scaleX(-1) translate3d(-46%, 0, 0) skewX(-12deg); }
-  30% { opacity: 1; transform: scaleX(-1) translate3d(-3%, 0, 0) skewX(-12deg); }
-  58% { opacity: 1; transform: scaleX(-1) translate3d(3%, 0, 0) skewX(-12deg); }
-  100% { opacity: 0; transform: scaleX(-1) translate3d(60%, 0, 0) skewX(-12deg); }
-}
+.wos-slash i { position: absolute; display: block; will-change: transform; }
+/* 幕：深空藍，兩側是羽化的柔邊，不是硬切 */
+.wos-slash .a { top: 0; bottom: 0; left: 0; width: 240%;
+  background:
+    radial-gradient(34% 30% at 50% 42%, rgba(126, 146, 230, .2), rgba(126, 146, 230, 0) 70%),
+    linear-gradient(90deg, rgba(8, 13, 30, 0) 0%, rgba(8, 13, 30, .55) 9%, rgba(9, 14, 32, .93) 17%, #0A1024 22%, #0A1024 78%, rgba(9, 14, 32, .93) 83%, rgba(8, 13, 30, .55) 91%, rgba(8, 13, 30, 0) 100%);
+  transform: translate3d(42%, 0, 0); animation: wosVeilA .66s cubic-bezier(.45, 0, .2, 1) forwards; }
+/* 光：走在幕前緣的一道細光，上面帶一顆四角星 */
+.wos-slash .b, .wos-slash .c { inset: 0; transform: translate3d(104%, 0, 0); }
+.wos-slash .b { animation: wosVeilB .3s cubic-bezier(.4, 0, .3, 1) forwards; }
+.wos-slash .c { animation: wosVeilB .34s cubic-bezier(.5, 0, .2, 1) .33s forwards; opacity: .75; }
+.wos-slash .b::before, .wos-slash .c::before { content: ""; position: absolute; top: 5%; bottom: 5%; left: 0; width: 1.5px; border-radius: 2px;
+  background: linear-gradient(180deg, rgba(236, 241, 248, 0), #D1B991 18%, #F4F7FF 46%, #A7B8D0 78%, rgba(236, 241, 248, 0));
+  box-shadow: 0 0 10px rgba(236, 241, 248, .75), 0 0 28px rgba(167, 184, 208, .5); }
+.wos-slash .b::after { content: ""; position: absolute; left: -5.5px; top: 41%; width: 12px; height: 12px; background: #fff;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); filter: drop-shadow(0 0 5px rgba(255, 255, 255, .95)); }
+/* 字：目的地的名字，襯線、寬字距，淡淡浮上來 */
+.wos-slash b { position: absolute; left: 0; right: 0; top: 43%; text-align: center; white-space: nowrap; color: #ECF1F8;
+  font: 600 calc(23px * var(--ds, 1)) / 1.2 "Cormorant Garamond", "Noto Serif TC", "Songti TC", "PingFang TC", serif; letter-spacing: .36em; text-indent: .36em;
+  opacity: 0; transform: translate3d(0, 9px, 0); animation: wosVeilT .66s ease forwards; }
+.wos-slash b::after { content: ""; display: block; width: 34px; height: 1px; margin: 14px auto 0; background: linear-gradient(90deg, rgba(209, 185, 145, 0), #D1B991, rgba(209, 185, 145, 0)); }
+.wos-slash.rev b { animation-name: wosVeilTr; }
+.wos-slash.lite .a, .wos-slash.lite .c, .wos-slash.lite b { display: none; }
+.wos-slash.lite .b { animation-duration: .44s; }
+@keyframes wosVeilA { 0% { transform: translate3d(42%, 0, 0); } 38%, 52% { transform: translate3d(-29.2%, 0, 0); } 100% { transform: translate3d(-100%, 0, 0); } }
+@keyframes wosVeilB { 0% { transform: translate3d(104%, 0, 0); } 100% { transform: translate3d(-6%, 0, 0); } }
+@keyframes wosVeilT { 0%, 22% { opacity: 0; transform: translate3d(0, 9px, 0); } 40%, 56% { opacity: 1; transform: translate3d(0, 0, 0); } 82%, 100% { opacity: 0; transform: translate3d(0, -5px, 0); } }
+@keyframes wosVeilTr { 0%, 22% { opacity: 0; transform: scaleX(-1) translate3d(0, 9px, 0); } 40%, 56% { opacity: 1; transform: scaleX(-1) translate3d(0, 0, 0); } 82%, 100% { opacity: 0; transform: scaleX(-1) translate3d(0, -5px, 0); } }
 @media (prefers-reduced-motion: reduce) { .wos-slash { display: none; } }

@@ -374,7 +374,7 @@
     var inst0 = false; try { inst0 = !!(host && host.installed); } catch (er) { inst0 = false; }
     var I18 = (function () { try { return window.WarmthI18n || null; } catch (e) { return null; } })();
     function transOn() { try { return localStorage.getItem('warmth.fx.trans') !== 'classic'; } catch (er) { return true; } }
-    function transSub() { return transOn() ? T('set.trans.slash', '斜切色帶 · 換 App 時三道色帶掃過（點一下換成經典）') : T('set.trans.classic', '經典 · 從圖示放大、左右滑動（點一下換成斜切色帶）'); }
+    function transSub() { return transOn() ? T('set.trans.slash', '光幕 · 換 App 時一道柔光掠過（點一下換成經典）') : T('set.trans.classic', '經典 · 從圖示放大、左右滑動（點一下換成光幕）'); }
     box.innerHTML =
       row('install', T('set.install', '加入主畫面'), inst0 ? T('set.install.on', '已經從主畫面打開 · 全螢幕，也收得到通知') : T('set.install.off', '從主畫面打開是全螢幕、沒有網址列，TA 的通知也收得到'), ['#C9B8FF', '#6F8BFF'], 'M5 3.5h14v17H5zM12 8.5v7M8.5 12h7') + '<div class="dv"></div>' +
       row('studio', T('set.studio', '鍵盤・組件・Icon'), T('set.studio.sub', '都在上面的介面工作室：快速美化最後幾個分頁'), ['#FFB3D9', '#B49CFF'], 'M3.5 7h17v10.5h-17zM7 10.4h.01M10.3 10.4h.01M13.7 10.4h.01M17 10.4h.01M7 14h10') + '<div class="dv"></div>' +
@@ -435,7 +435,7 @@
         try { localStorage.setItem('warmth.fx.trans', transOn() ? 'classic' : 'slash'); } catch (er) { /* 存不了就不換 */ }
         var subEl = b.querySelector('.rs');
         if (subEl) subEl.textContent = transSub();
-        W.toast(transOn() ? T('set.trans.on', '已換成斜切色帶轉場') : T('set.trans.off', '已換回經典轉場'));
+        W.toast(transOn() ? T('set.trans.on', '已換成光幕轉場') : T('set.trans.off', '已換回經典轉場'));
         return;
       }
       if (id === 'fav') { W.go('Favorites.html', b); return; }
@@ -1946,7 +1946,7 @@
     document.addEventListener('visibilitychange', function () { if (doc.hidden) { cancelAnimationFrame(raf); raf = 0; clearTimeout(tid); tid = 0; } else kick(); });
     window.addEventListener('pagehide', function () { if (mo) mo.disconnect(); cancelAnimationFrame(raf); clearTimeout(tid); });
 
-    // 底部分頁切換：斜切色帶掠過（跟整支手機換 App 同一套語言）
+    // 底部分頁切換：一道細光掠過（跟整支手機換 App 同一套語言）
     var TABS = ['世界時鐘', '鬧鐘', '計時器', '碼錶'], curTab = TABS[0];
     doc.addEventListener('click', function (e) {
       var n = e.target, hops = 0, name = null;

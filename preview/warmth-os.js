@@ -91,18 +91,28 @@
     setTimeout(() => el.remove(), 520);
   }
 
-  // ---------- 進到手機時先跳出「角色創建」入口（還沒用它建過角色、沒選「不再自動顯示」；每次打開 App 一次） ----------
+  // ---------- 第一次用：登入、把 AI 的 API 設好之後，回到主畫面時跳出「角色創建」入口 ----------
+  // 還沒登入或還沒設 API 時不跳（那時建了角色也聊不起來）；建過角色、選了「不再自動顯示」就不跳；一次打開 App 只跳一次
   let createT = 0;
+  async function createReady() {
+    try {
+      const id = window.YowenID;
+      if (id) { if (id.ready) await id.ready(); const s = id.session ? id.session() : null; if (!s || !s.id) return false; }
+    } catch { return false; }
+    try { const r = await window.fetch("/api/providers").then((x) => x.json()); return !!(r && Array.isArray(r.providers) && r.providers.length); } catch { return false; }
+  }
   function maybeCreate() {
     if (createT) return;
     try {
       if (sessionStorage.getItem("warmth.create.session") || localStorage.getItem("warmth.create.auto") === "off" || localStorage.getItem("warmth.create.done") === "1") return;
     } catch { return; }
     if (CALL_RE.test(location.hash)) return;
-    createT = setTimeout(function tryOpen() {
+    createT = setTimeout(async function tryOpen() {
       if (!visible || html.classList.contains("wos-legacy") || dreamFront || html.classList.contains("wos-dreaming")) { createT = setTimeout(tryOpen, 1200); return; }
       if (wins.length !== 1 || busy > 0) { createT = setTimeout(tryOpen, 1500); return; }   // 已經在用別的 App：等回到主畫面
-      try { sessionStorage.setItem("warmth.create.session", "1"); } catch { /* 略過 */ }
+      if (!(await createReady())) { createT = 0; return; }   // 還沒登入或還沒設好 API：先不跳，設好或回到主畫面時再看一次
+      if (wins.length !== 1 || busy > 0) { createT = setTimeout(tryOpen, 1500); return; }
+      try { if (sessionStorage.getItem("warmth.create.session")) { createT = 0; return; } sessionStorage.setItem("warmth.create.session", "1"); } catch { /* 略過 */ }
       nav(urlOf("Create") + "?first=1", {});
     }, 900);
   }
@@ -743,7 +753,7 @@
     ]);
   }
 
-  // ---------- 斜切轉場：三道斜切色帶掃過螢幕，蓋住的那一瞬間換畫面，帶著目的地的名字（銳利、有節奏的切換） ----------
+  // ---------- 光幕轉場：一片深空藍的柔邊幕從側邊掠過，前緣帶一道細光，蓋住的那一瞬間換畫面，中間淡淡浮出目的地的名字 ----------
   // 設定裡可以換回「經典」（從圖示放大、左右滑動）：localStorage warmth.fx.trans = "classic"
   const TRANS_KEY = "warmth.fx.trans";
   const slashOn = () => { try { return localStorage.getItem(TRANS_KEY) !== "classic"; } catch { return true; } };
@@ -815,6 +825,7 @@
       markTop(); relabel();
       if (!opt.noHistory) syncHistory();
       end();
+      if (i === 0 && booted) maybeCreate();
     }
   }
   async function swapTop(page, url) {   // 分頁列互換：原地淡入，不加深堆疊
@@ -853,6 +864,7 @@
   }
   function home() { if (busy) { queued = home; return; } if (wins.length > 1) popTo(0); }
 
+  window.addEventListener("storage", (e) => { if (e.key === "warmth.ai.rev" && booted) maybeCreate(); });   // 剛把 API 設好：回到主畫面就跳出角色創建
   window.addEventListener("popstate", (e) => {
     if (ignorePop > 0) { ignorePop--; return; }
     if (!visible || !booted || wins.length < 2) return;
