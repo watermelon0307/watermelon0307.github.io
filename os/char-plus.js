@@ -47,9 +47,11 @@
         var who = inst.state.who, ch = charOf(who), on = growOn(ch);
         v.grow = {
           has: !!ch, on: String(on),
-          sub: on ? '開著：關係慢慢累積，通話要到第 3 階才解鎖' : '關了：通話、視訊、紅包、看手機都直接全開',
+          sub: on ? '開著：關係慢慢累積，功能一階一階解鎖（打電話不受限制）' : '關了：視訊、紅包、看手機都直接全開',
           bg: on ? '#34C759' : 'rgba(255,255,255,.18)', kx: on ? 'translateX(20px)' : 'none',
-          toggle: function () { setGrow(who); }
+          toggle: function () { setGrow(who); },
+          chatSet: function () { if (inst.__chatSettings) inst.__chatSettings(who); },
+          chatSub: inst.__chatSub ? inst.__chatSub(who) : 'TA 用哪個模型、回覆風格、記得多少對話'
         };
         v.newChar = openCreate;
       } catch (e) { /* 原型模式沒有真資料 */ }

@@ -315,6 +315,9 @@ html body .wos-pane.wx-pane.wx-themed, .wx-floor.wx-themed { background-size: co
 .wxt-add { width: 46px; height: 46px; border-radius: 23px; display: grid; place-items: center; color: var(--wx-sub); }
 .wxt-add svg { width: 20px; height: 20px; }
 .wxt-grp .n { font-size: 12px; color: var(--wx-sub); }
+.wxt-groups { margin-left: auto; height: 40px; padding: 0 14px 0 11px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; color: var(--wx-ink, #EAF1FF); font-size: 13px; font-weight: 800; }
+.wxt-groups svg { width: 19px; height: 19px; }
+.wxt-groups b { font-weight: 800; }
 .wxt-list { display: flex; flex-direction: column; gap: 8px; }
 .wxt-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px 10px 10px; border-radius: 22px; text-align: left; }
 .wxt-row .av { width: 44px; height: 44px; border-radius: 14px; }

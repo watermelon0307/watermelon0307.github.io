@@ -44,7 +44,9 @@
   function mapMsg(m) {
     var from = m.sender === 'user' ? 'me' : (m.sender === 'system' ? 'sys' : 'npc');
     var meta = m.meta || {}, text = String(m.content || ''), act = meta.action || null, out = null;
-    var base = function (o) { return Object.assign({ sid: m.id, srv: true, from: from, text: '', ts: Number(m.createdAt) || Date.now() }, o); };
+    var base = function (o) { return Object.assign({ sid: m.id, srv: true, from: from, text: '', ts: Number(m.createdAt) || Date.now(), turn: m.turnId || null, srvKind: m.kind, reacts: meta.reactions || null, edited: !!meta.edited }, o); };
+    // 撤回的訊息只顯示一行提示，不顯示原文（以前角色撤回的內容會照樣出現）
+    if (meta.recalled && from !== 'sys') return base({ from: 'sys', text: (from === 'me' ? '你' : '對方') + '撤回了一則訊息', recalled: true });
     switch (m.kind) {
       case 'text': out = base({ text: text }); break;
       case 'voice': {
@@ -1031,6 +1033,7 @@
         inst.setState({ threads: th, seq: Math.max(inst.state.seq || 0, seq + 1) });
       });
     }
+    inst.__loadThread = loadThread;   // 長按選單（chat-menu.js）切換版本、回溯之後重新載入
 
     function load() {
       return Promise.all([W.api('/api/characters'), W.api('/api/conversations')]).then(function (r) {
@@ -1070,13 +1073,26 @@
       inst.setState({ draft: '', replyTo: null, stkOn: false, today: today });
       var added = inst.push(who, [{ from: 'me', text: text, quote: r ? r.text : '' }]);
       var local = added && added[0];
-      W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: { text: text } }).then(function (msg) {
+      // 引用：把被引用那則的伺服器 id 一起送出，TA 才知道你回的是哪一句（重新整理後引用也還在）
+      var body = { text: text };
+      if (r && r.sid && /^m_[\w-]+$/.test(String(r.sid))) body.quoteId = String(r.sid);
+      W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: body }).then(function (msg) {
         if (msg && msg.id) {
           seenSid[msg.id] = true;
           if (local) patchMsg(who, function (m) { return m.id === local.id; }, { sid: msg.id });
         }
       }).catch(function (e) {
-        inst.push(who, [{ from: 'sys', text: '這則沒有送出：' + (e && e.message ? e.message : '連線失敗') }]);
+        inst.push(who, [{ from: 'sys', text: '這則沒有送出：' + (e && e.message ? e.message : '連線失敗') + '（長按你的訊息可以重送）', failed: true }]);
+        if (local) patchMsg(who, function (m) { return m.id === local.id; }, { failed: true, failBody: body });
+      });
+    };
+    // 長按選單的「重送」用
+    inst.__resend = function (who, localId) {
+      var conv = convOf[who], list = (inst.state.threads && inst.state.threads[who]) || [], m = null;
+      list.forEach(function (x) { if (x.id === localId) m = x; });
+      if (!conv || !m || !m.failBody) return Promise.reject(new Error('找不到要重送的訊息'));
+      return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: m.failBody }).then(function (msg) {
+        if (msg && msg.id) { seenSid[msg.id] = true; patchMsg(who, function (x) { return x.id === localId; }, { sid: msg.id, failed: false, failBody: null }); }
       });
     };
     // 表情包：畫面照樣顯示圖片，同時把「傳了什麼表情」告訴後端，TA 會用自己的方式回應
@@ -1227,7 +1243,8 @@
   W.adapt('Main', function () {
     if (!LIVE || document.getElementById('xp-css')) return;
     var l = document.createElement('link'); l.id = 'xp-css'; l.rel = 'stylesheet'; l.href = 'chat-plus.css'; document.head.appendChild(l);
-    loadScript('wx-themes.js').then(function () { return loadScript('ocr.js'); }).then(function () { return loadScript('chat-plus.js'); }).then(function () { return loadScript('stk-plus.js'); }).then(function () { return loadScript('char-plus.js'); });
+    var l2 = document.createElement('link'); l2.rel = 'stylesheet'; l2.href = 'chat-menu.css'; document.head.appendChild(l2);
+    loadScript('wx-themes.js').then(function () { return loadScript('ocr.js'); }).then(function () { return loadScript('chat-plus.js'); }).then(function () { return loadScript('stk-plus.js'); }).then(function () { return loadScript('char-plus.js'); }).then(function () { return loadScript('favorites.js'); }).then(function () { return loadScript('chat-menu.js'); });
   });
 
   // 朋友圈：聊天主題也有朋友圈的版本，跟著消息列表的主題一起換

@@ -105,3 +105,18 @@
 
 直接改 `Xxx.dc.html`：模板在 `<x-dc>` 裡，邏輯在 `<script type="text/x-dc">` 的 `class Component`。
 接資料請寫在 `adapters.js`（`WOS.adapt('畫面名', function (inst, WOS) { ... })`），避免改動設計稿本身。
+
+## 2026-12 新增（語音、唱歌、聊天補完）
+
+- `Voice.html`＋`voice.js`／`voice.css`：設定 → 語音。麥克風權限與辨識狀態、測試麥克風（音量條＋實際辨識一句）、辨識方式（`yw_asr_mode`／`yw_asr_provider`／`yw_asr_lang`）、
+  每個角色的聲音（來源、Voice ID、瀏覽器聲音、語言、語速、音高、試聽、唱一段），存在角色的 `data.voice`。
+- 外殼的 `yw-stt.js` 多了 `YWSTT.hint(code)`／`errCode`／`permission`：依 iPhone／Android／電腦給中文的麥克風說明；`window.YWVoiceHint` 給舊 App 的通話畫面用。
+- `yw-audio.js`：`window.YWAudioUnlock()`（點擊時解鎖 iOS 音訊），音訊只有在 AudioContext 已啟動時才接進頻譜分析；`__ywAudio.saveSongTrack()` 把 TA 唱的歌存進「一起聽」。
+- `yw-sing.js`／`yw-sing.css`（外殼層）：TA 為你唱。`top.YWSing.open({ characterId })`。AI 寫歌詞＋旋律 JSON → 驗證修正 →
+  角色雲端聲音逐字 TD-PSOLA 變調（或哼唱版共振峰合成）→ 伴奏與殘響 → 卡拉 OK 播放。歌本存在 IndexedDB `warmth-sing`。
+- `chat-menu.js`／`chat-menu.css`：聊天長按選單（表情回應、引用、複製、朗讀、翻譯、收藏、摘句本、重說、切換版本、不像 TA、編輯、撤回、重送、回溯、刪除）、
+  泡泡下方的小字（回應、已編輯、沒送出）、訊息列表的搜尋（關鍵字＋日期）、沒有 AI 時的提示列、資料卡的「聊天設定」（回覆風格、TA 用哪個模型、記得多少對話、主動找你）。
+- `Group.html`＋`group.js`／`group.css`：群聊（訊息列表的「群聊」按鈕）。群組公告與圖示存在對話 `settings.announcement`／`settings.avatar`。
+- 後端（`index.html` 打包檔，`preview/index.html` 要同步）新增：`PUT /api/messages/:id`（編輯自己的文字訊息）、`POST /api/messages/:id/recall`（2 分鐘內撤回）、
+  `POST /api/generation/stop`、`GET /api/generation`；`/api/tts` 可帶 `voice` 試聽、失敗回 502；服務商可存 `extra`（採樣參數、`thinking: auto|true|false`）；
+  對話 `settings.contextSize`（6–120）決定帶多少則歷史；自己撥出的電話不受關係階段限制。
