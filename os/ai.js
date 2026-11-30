@@ -100,6 +100,8 @@
         { id: 'groq', label: 'Groq', base: 'https://api.groq.com/openai/v1' },
         { id: 'zhipu', label: '智譜 GLM', base: 'https://open.bigmodel.cn/api/paas/v4', preset: 'zhipu' },
         { id: 'ollama', label: 'Ollama 本機', base: 'http://localhost:11434/v1', keyless: true, local: true, note: OLLAMA_NOTE, hint: '例如 deepseek-r1:8b、qwen3:8b' },
+        { id: 'ling', label: 'Ling 本機（vLLM／SGLang）', base: 'http://localhost:8787/v1', keyOptional: true, local: true, hint: 'inclusionAI/Ling-3.0-tiny',
+          note: '在自己的電腦上用 vLLM 或 SGLang 跑 Ling-3.0-tiny，再啟動倉庫 tools/ling-local/proxy.py 轉接器（處理網頁連線、套用官方建議採樣參數、可關閉思考模式）。步驟見 tools/ling-local/README.md。手機連不到電腦的 localhost，要改用區網 IP 或 https 通道。' },
         { id: 'vcp', label: 'VCPToolBox', base: '', needBase: true, keyOptional: true, preset: 'vcp', local: true, basePh: 'https://你的 VCP 伺服器/v1', note: '自架的中介層，可以接你自己的插件和模型。' },
         { id: 'custom', label: '其他 OpenAI 相容', base: '', needBase: true, keyOptional: true, local: true, basePh: 'https://…/v1' }] }
   ];
