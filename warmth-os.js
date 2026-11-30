@@ -743,6 +743,35 @@
     ]);
   }
 
+  // ---------- 斜切轉場：三道斜切色帶掃過螢幕，蓋住的那一瞬間換畫面，帶著目的地的名字（銳利、有節奏的切換） ----------
+  // 設定裡可以換回「經典」（從圖示放大、左右滑動）：localStorage warmth.fx.trans = "classic"
+  const TRANS_KEY = "warmth.fx.trans";
+  const slashOn = () => { try { return localStorage.getItem(TRANS_KEY) !== "classic"; } catch { return true; } };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  function slashFx(label, dir, lite) {   // cover：畫面完全被蓋住的時刻；done：整段掃完
+    const el = document.createElement("div");
+    el.className = "wos-slash" + (dir < 0 ? " rev" : "") + (lite ? " lite" : "");
+    el.setAttribute("aria-hidden", "true");
+    el.innerHTML = '<i class="a"></i><i class="b"></i><i class="c"></i><b></b>';
+    el.lastChild.textContent = String(label || "");
+    layer.appendChild(el);
+    const total = lite ? 460 : 660;
+    return { cover: sleep(lite ? 120 : 250), done: sleep(total).then(() => { try { el.remove(); } catch { /* 略過 */ } }) };
+  }
+  async function openSlash(w) {
+    const fx = slashFx(NAMES[w.page] || w.page, 1);
+    await fx.cover;
+    showWin(w);
+    await fx.done;
+  }
+  async function closeSlash(cur, target) {
+    const fx = slashFx(NAMES[target.page] || target.page, -1);
+    await fx.cover;
+    resetWin(target); showWin(target);
+    cur.el.style.visibility = "hidden";
+    await fx.done;
+  }
+
   // ---------- 導覽 ----------
   function pushHistory() { try { history.pushState(Object.assign({}, history.state, { wos: wins.length - 1 }), "", location.href); } catch { /* 略過 */ } }
   function syncHistory() {
@@ -760,7 +789,8 @@
     wins.push(w);
     markTop(); relabel(); pushHistory();
     try {
-      if (rect && from === wins[0]) await openZoom(w, rect);
+      if (slashOn() && !reduced()) await openSlash(w);
+      else if (rect && from === wins[0]) await openZoom(w, rect);
       else { await waitReady(w, 420); await openSlide(w, from); }
       resetWin(from); hideWin(from);
     } finally { end(); }
@@ -774,6 +804,7 @@
     wake(target);
     try {
       if (opt.instant || reduced()) { resetWin(target); showWin(target); }
+      else if (slashOn() && !cur.el.style.transform) await closeSlash(cur, target);   // 手勢拖到一半放開的，照原本的動畫收尾
       else if (i === 0) await closeZoom(cur, iconRect(cur.page));
       else await closeSlide(cur, target);
     } finally {
@@ -793,6 +824,7 @@
     layer.appendChild(w.el);
     try {
       await waitReady(w, 900);
+      if (slashOn() && !reduced()) slashFx(NAMES[page] || page, 1, true);
       showWin(w);
       wins[wins.length - 1] = w;
       markTop(); relabel();

@@ -373,12 +373,15 @@
     box.style.cssText = 'border-radius:24px;overflow:hidden';
     var inst0 = false; try { inst0 = !!(host && host.installed); } catch (er) { inst0 = false; }
     var I18 = (function () { try { return window.WarmthI18n || null; } catch (e) { return null; } })();
+    function transOn() { try { return localStorage.getItem('warmth.fx.trans') !== 'classic'; } catch (er) { return true; } }
+    function transSub() { return transOn() ? T('set.trans.slash', '斜切色帶 · 換 App 時三道色帶掃過（點一下換成經典）') : T('set.trans.classic', '經典 · 從圖示放大、左右滑動（點一下換成斜切色帶）'); }
     box.innerHTML =
       row('install', T('set.install', '加入主畫面'), inst0 ? T('set.install.on', '已經從主畫面打開 · 全螢幕，也收得到通知') : T('set.install.off', '從主畫面打開是全螢幕、沒有網址列，TA 的通知也收得到'), ['#C9B8FF', '#6F8BFF'], 'M5 3.5h14v17H5zM12 8.5v7M8.5 12h7') + '<div class="dv"></div>' +
       row('studio', T('set.studio', '鍵盤・組件・Icon'), T('set.studio.sub', '都在上面的介面工作室：快速美化最後幾個分頁'), ['#FFB3D9', '#B49CFF'], 'M3.5 7h17v10.5h-17zM7 10.4h.01M10.3 10.4h.01M13.7 10.4h.01M17 10.4h.01M7 14h10') + '<div class="dv"></div>' +
       row('frames', T('set.frames', '頭像框工坊'), T('set.frames.sub', '530 多款頭像框、貼紙、材質與動態特效，做好可以戴在聊天和朋友圈'), ['#F6E2B8', '#C99A5B'], 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 1.5v2M4.6 4.6l1.4 1.4M19.4 4.6L18 6') + '<div class="dv"></div>' +
       row('pet', T('set.pet', '桌寵小屋'), T('set.pet.sub', '孵出棉花兔、夜影貓、水晶龍，用陪伴值養大、分支進化，牠們會跟著你在做的事換動作'), ['#FFD1E5', '#B49CFF'], 'M12 3.5c-3.6 0-6.5 5-6.5 9.2A6.5 6.5 0 0 0 12 19.5a6.5 6.5 0 0 0 6.5-6.8c0-4.2-2.9-9.2-6.5-9.2zM9.5 12.5h.01M14.5 12.5h.01M10.5 15.2c.8.6 2.2.6 3 0') + '<div class="dv"></div>' +
       row('music', T('set.music', '網易雲播放器'), host && host.music && host.music.configured ? T('set.music.on', '已連接 · 一起聽') : T('set.music.off', '雲端一鍵部署、和 TA 一起聽'), ['#FF9AA8', '#E5474F'], 'M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z') + '<div class="dv"></div>' +
+      row('trans', T('set.trans', '轉場風格'), transSub(), ['#C9D8FA', '#5B78D6'], 'M4 19 10 5M11 19 17 5M18 19 21 12') + '<div class="dv"></div>' +
       row('fx', T('set.fx', '動效、靈動島與開場'), T('set.fx.sub', '靈動島要顯示什麼、開場主題（手機桌布與圖示跟著換）、開場長度（只影響這台裝置）'), ['#8FE3FF', '#4F7BFF'], 'M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z') + '<div class="dv"></div>' +
       row('fav', T('fav.title', '收藏夾'), T('set.fav.sub', '收藏喜歡的聊天記錄，之後慢慢回味'), ['#CDB58A', '#9A7B4A'], 'M6 3.5h12v17l-6-4-6 4z') + '<div class="dv"></div>' +
       row('read', T('read.title', '一起看書'), T('set.read.sub', '和 TA 一起看書，讀到哪都記得，還能就那一段聊聊'), ['#C7A86B', '#8A6B3A'], 'M5 4.5h6a2 2 0 0 1 2 2v12.5a2 2 0 0 0-2-1.8H5zM19 4.5h-6a2 2 0 0 0-2 2v10.7a2 2 0 0 1 2-1.8h6z');
@@ -428,6 +431,13 @@
       if (id === 'frames') { W.go('Frames.html', b); return; }
       if (id === 'install') { if (host && host.installGuide) host.installGuide(); else W.toast('請從 WARMTH OS 主畫面打開完整 App'); return; }
       if (id === 'pet') { W.go('Pet.html', b); return; }
+      if (id === 'trans') {
+        try { localStorage.setItem('warmth.fx.trans', transOn() ? 'classic' : 'slash'); } catch (er) { /* 存不了就不換 */ }
+        var subEl = b.querySelector('.rs');
+        if (subEl) subEl.textContent = transSub();
+        W.toast(transOn() ? T('set.trans.on', '已換成斜切色帶轉場') : T('set.trans.off', '已換回經典轉場'));
+        return;
+      }
       if (id === 'fav') { W.go('Favorites.html', b); return; }
       if (id === 'read') { W.go('Read.html', b); return; }
       if (id === 'music') { if (host && host.music) host.music.setup(); else W.toast('請從 WARMTH OS 主畫面打開完整 App'); return; }
@@ -1409,8 +1419,9 @@
     var iv = setInterval(function () { var run = !!(inst.state.sw && inst.state.sw.run); if (run !== last) { last = run; pet.signal('stopwatch', run); } }, 500);
     window.addEventListener('pagehide', function () { clearInterval(iv); if (last) pet.signal('stopwatch', false); });
   });
-  // 時鐘美化：襯線數字＋銀藍光暈、羅馬數字錶盤、錶盤裡慢慢轉的齒輪、明體大字報時（「上午十點八分。」）
-  // 全部是注入的樣式和節點，不改模板；拿掉這段就還原。
+  // 時鐘美化：自己畫的互動錶盤（羅馬數字、日月窗、跟著時間轉的齒輪、流星秒針），可以用手指撥動指針看前後的時間，
+  // 放開會自己滑回現在；點一下錶盤切換「透視機芯」。另有明體大字報時、襯線數字、分頁切換的斜切色帶。
+  // 全部是注入的樣式和節點，不改模板；拿掉這段就還原成原本的錶盤。
   W.adapt('Clock', function () {
     var doc = document;
     if (doc.getElementById('wos-clock-type')) return;
@@ -1426,94 +1437,207 @@
       '.num.wos-bignum{font-family:' + SERIF + ';font-weight:500;letter-spacing:.02em;font-variant-numeric:lining-nums tabular-nums;' +
         'text-shadow:0 0 22px rgba(167,184,208,.26),0 1px 0 rgba(0,0,0,.28)}' +
       '.num.wos-hero{font-weight:400;letter-spacing:.03em;background:linear-gradient(180deg,#FFFFFF 20%,#C9D3F0 78%,#9AA9CF);' +
-        '-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;filter:drop-shadow(0 0 16px rgba(154,169,207,.32))}' +
+        '-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;filter:drop-shadow(0 0 16px rgba(154,169,207,.32));transition:opacity .3s ease}' +
       '.num.wos-hero *{-webkit-text-fill-color:currentColor}' +
-      'svg[role="img"] text.wos-roman{font-family:' + SERIF + ';font-weight:600;letter-spacing:.04em}' +
+      'html.wos-scrub .num.wos-hero{opacity:.28}' +
       '.kick{font-family:' + SERIF + ';font-style:italic;font-weight:500;letter-spacing:.34em!important;font-size:12.5px!important}' +
-      '.wos-gears{pointer-events:none}' +
-      '.wos-gears g{transform-box:fill-box;transform-origin:center;animation:wosGear 60s linear infinite}' +
-      '.wos-gears path{fill:rgba(201,211,240,.07);stroke:rgba(201,211,240,.42);stroke-width:.85;stroke-linejoin:round}' +
-      '.wos-gears circle{fill:none;stroke:rgba(201,211,240,.26);stroke-width:.7}' +
-      '.wos-gears line{stroke:rgba(201,211,240,.22);stroke-width:.9}' +
-      '.wos-gears .gold path{stroke:rgba(232,214,176,.42);fill:rgba(232,214,176,.06)}.wos-gears .gold circle,.wos-gears .gold line{stroke:rgba(232,214,176,.3)}' +
-      '@keyframes wosGear{to{transform:rotate(360deg)}}' +
       '#wos-clock-say{font-family:' + MIN + ';font-weight:900;font-size:33px;line-height:1.15;letter-spacing:.06em;color:#F4EBD9;text-align:center;' +
-        'margin:-4px 0 -8px;text-shadow:0 2px 0 rgba(6,10,26,.55),0 0 26px rgba(244,235,217,.18);white-space:nowrap}' +
+        'margin:8px 0 -8px;text-shadow:0 2px 0 rgba(6,10,26,.55),0 0 26px rgba(244,235,217,.18);white-space:nowrap;transition:color .3s ease}' +
       '#wos-clock-say i{font-style:normal;color:#E8D6B0}' +
-      '@media (prefers-reduced-motion:reduce){.wos-gears g{animation:none}}';
+      'html.wos-scrub #wos-clock-say{color:#E8D6B0}' +
+      /* 錶盤 */
+      '.wos-dial{cursor:grab}.wos-dial text{font-family:' + SERIF + ';text-anchor:middle;dominant-baseline:central;pointer-events:none;user-select:none;-webkit-user-select:none}' +
+      '.wos-dial .wd-rm{font-weight:600;font-size:9.5px;fill:rgba(201,211,240,.6);letter-spacing:.03em}.wos-dial .wd-rm.k{font-size:13.5px;fill:#EEF2FF}' +
+      '.wos-dial .wd-city{font-size:7.6px;letter-spacing:.3em;fill:rgba(201,211,240,.62);font-family:inherit;transition:fill .25s}' +
+      'html.wos-scrub .wos-dial .wd-city{fill:#E8D6B0;letter-spacing:.14em;font-family:' + SERIF + ';font-size:10px;font-weight:600}' +
+      '.wos-dial .wd-gears{opacity:.6;transition:opacity .5s ease}.wos-dial .wd-vault{opacity:0;transition:opacity .5s ease}' +
+      '.wos-dial.wd-open .wd-gears{opacity:1}.wos-dial.wd-open .wd-vault{opacity:.82}.wos-dial.wd-open .wd-rm:not(.k){fill:rgba(201,211,240,.34)}' +
+      '.wos-dial .wd-gears path{fill:rgba(201,211,240,.08);stroke:rgba(201,211,240,.5);stroke-width:.8;stroke-linejoin:round}' +
+      '.wos-dial .wd-gears circle{fill:none;stroke:rgba(201,211,240,.34);stroke-width:.7}.wos-dial .wd-gears line{stroke:rgba(201,211,240,.3);stroke-width:.9}' +
+      '.wos-dial .wd-gears .gold path{stroke:rgba(232,214,176,.62);fill:rgba(232,214,176,.09)}.wos-dial .wd-gears .gold circle,.wos-dial .wd-gears .gold line{stroke:rgba(232,214,176,.42)}' +
+      '.wos-dial .wd-rider{filter:drop-shadow(0 0 2.5px rgba(255,255,255,.95))}' +
+      '.wos-dial .wd-hands{filter:drop-shadow(0 1.5px 2px rgba(0,0,0,.5))}';
     doc.head.appendChild(st);
 
     var NS = 'http://www.w3.org/2000/svg';
+    function E(tag, at, parent) { var e = doc.createElementNS(NS, tag); for (var k in at || {}) e.setAttribute(k, at[k]); if (parent) parent.appendChild(e); return e; }
     function gearPath(r, teeth) {
-      var d = '', n = teeth * 4, ro = r, ri = r * 0.8;
+      var d = '', n = teeth * 4, ri = r * 0.8;
       for (var i = 0; i < n; i++) {
-        var k = i % 4, rad = (k === 1 || k === 2) ? ro : ri;
+        var k = i % 4, rad = (k === 1 || k === 2) ? r : ri;
         var ang = (i + (k === 1 ? 0.22 : k === 3 ? 0.22 : -0.22 + (k === 0 ? 0.44 : 0))) / n * Math.PI * 2;
         d += (i ? 'L' : 'M') + (rad * Math.cos(ang)).toFixed(2) + ' ' + (rad * Math.sin(ang)).toFixed(2);
       }
       return d + 'Z';
     }
-    function gear(cx, cy, r, teeth, secs, rev, gold) {
-      var wrap = doc.createElementNS(NS, 'g'); wrap.setAttribute('transform', 'translate(' + cx + ' ' + cy + ')');
-      var g = doc.createElementNS(NS, 'g'); if (gold) g.setAttribute('class', 'gold');
-      g.style.animationDuration = secs + 's'; if (rev) g.style.animationDirection = 'reverse';
-      var p = doc.createElementNS(NS, 'path'); p.setAttribute('d', gearPath(r, teeth)); g.appendChild(p);
-      [r * 0.58, r * 0.2].forEach(function (rr) { var c = doc.createElementNS(NS, 'circle'); c.setAttribute('r', rr.toFixed(2)); g.appendChild(c); });
-      for (var i = 0; i < 3; i++) {
-        var a = i * Math.PI / 3, l = doc.createElementNS(NS, 'line'), x = r * 0.58 * Math.cos(a), y = r * 0.58 * Math.sin(a);
-        l.setAttribute('x1', (-x).toFixed(2)); l.setAttribute('y1', (-y).toFixed(2)); l.setAttribute('x2', x.toFixed(2)); l.setAttribute('y2', y.toFixed(2)); g.appendChild(l);
-      }
-      wrap.appendChild(g); return wrap;
-    }
-    function gears(svg) {
-      if (svg.querySelector('.wos-gears')) return;
-      var cs = svg.querySelectorAll('circle'); if (cs.length < 2) return;
-      var g = doc.createElementNS(NS, 'g'); g.setAttribute('class', 'wos-gears');
-      g.appendChild(gear(96, 134, 31, 18, 72, false, false));
-      g.appendChild(gear(147, 108, 21, 12, 48, true, true));
-      g.appendChild(gear(139, 161, 14, 8, 32, true, false));
-      g.appendChild(gear(74, 84, 12, 8, 32, true, false));
-      cs[1].parentNode.insertBefore(g, cs[1].nextSibling);
+    var D = null;   // 錶盤的各個零件
+    function buildDial(svg) {
+      var old = svg.querySelector('.wos-dial');
+      if (old) return;
+      var city = ''; Array.prototype.forEach.call(svg.querySelectorAll('text'), function (t) { var s = (t.textContent || '').trim(); if (s && !/^(\d+|[XVI]+)$/.test(s)) city = s; });
+      var g = E('g', { 'class': 'wos-dial' }, svg), defs = E('defs', {}, g), i, a;
+      var f = E('radialGradient', { id: 'wdFace', cx: '.38', cy: '.28', r: '.95' }, defs);
+      E('stop', { offset: '0', 'stop-color': '#2B3D7C' }, f); E('stop', { offset: '.58', 'stop-color': '#121C45' }, f); E('stop', { offset: '1', 'stop-color': '#070C24' }, f);
+      var rim = E('linearGradient', { id: 'wdRim', x1: '0', y1: '0', x2: '1', y2: '1' }, defs);
+      E('stop', { offset: '0', 'stop-color': '#F4F6FF' }, rim); E('stop', { offset: '.35', 'stop-color': '#7888B8' }, rim); E('stop', { offset: '.62', 'stop-color': '#E8D6B0' }, rim); E('stop', { offset: '1', 'stop-color': '#4E5C92' }, rim);
+      var hg = E('linearGradient', { id: 'wdHand', x1: '0', y1: '0', x2: '0', y2: '1' }, defs);
+      E('stop', { offset: '0', 'stop-color': '#FFFFFF' }, hg); E('stop', { offset: '1', 'stop-color': '#B9C6EA' }, hg);
+      var dg = E('linearGradient', { id: 'wdDay', x1: '0', y1: '0', x2: '0', y2: '1' }, defs);
+      E('stop', { offset: '0', 'stop-color': '#6FA8EE' }, dg); E('stop', { offset: '1', 'stop-color': '#CFE4FF' }, dg);
+      var AP = 'M94,84 A26,26 0 0 1 146,84 A9,9 0 0 0 128,84 L112,84 A9,9 0 0 0 94,84Z';
+      E('path', { d: AP }, E('clipPath', { id: 'wdAp' }, defs));
+      // 錶殼與面盤
+      E('circle', { cx: 120, cy: 120, r: 119, fill: '#050818' }, g);
+      E('circle', { cx: 120, cy: 120, r: 116.6, fill: 'url(#wdFace)', stroke: 'url(#wdRim)', 'stroke-width': 2.4 }, g);
+      E('circle', { cx: 120, cy: 120, r: 110.5, fill: 'none', stroke: 'rgba(201,211,240,.16)', 'stroke-width': .6 }, g);
+      E('circle', { cx: 120, cy: 120, r: 78, fill: 'none', stroke: 'rgba(201,211,240,.1)', 'stroke-width': .5 }, g);
+      // 分刻度
+      var t1 = '', t5 = '';
+      for (i = 0; i < 60; i++) { a = i * 6 * Math.PI / 180; var sx = Math.sin(a), cx = -Math.cos(a), r0 = i % 5 ? 105.5 : 102.5;
+        var seg = 'M' + (120 + r0 * sx).toFixed(2) + ' ' + (120 + r0 * cx).toFixed(2) + 'L' + (120 + 108.5 * sx).toFixed(2) + ' ' + (120 + 108.5 * cx).toFixed(2);
+        if (i % 5) t1 += seg; else t5 += seg; }
+      E('path', { d: t1, stroke: 'rgba(201,211,240,.38)', 'stroke-width': .7, fill: 'none' }, g);
+      E('path', { d: t5, stroke: '#EEF2FF', 'stroke-width': 1.5, 'stroke-linecap': 'round', fill: 'none' }, g);
+      // 羅馬數字
+      var RM = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+      for (i = 0; i < 12; i++) { a = i * 30 * Math.PI / 180; var tx = E('text', { x: (120 + 91 * Math.sin(a)).toFixed(2), y: (120 - 91 * Math.cos(a)).toFixed(2), 'class': 'wd-rm' + (i % 3 ? '' : ' k') }, g); tx.textContent = RM[i]; }
+      // 透視機芯的底、齒輪
+      E('circle', { cx: 120, cy: 120, r: 77, fill: '#040716', 'class': 'wd-vault' }, g);
+      var gears = E('g', { 'class': 'wd-gears' }, g), GS = [];
+      [[98, 148, 24, 16, 1, 0, 0], [141, 141, 17, 11, -16 / 11, 8, 1], [132, 171, 11, 8, 16 / 8, 0, 0], [75, 119, 9, 7, -16 / 7, 12, 1]].forEach(function (q) {
+        var wr = E('g', { transform: 'translate(' + q[0] + ' ' + q[1] + ')' }, gears), gg = E('g', q[6] ? { 'class': 'gold' } : {}, wr);
+        E('path', { d: gearPath(q[2], q[3]) }, gg); E('circle', { r: (q[2] * 0.58).toFixed(2) }, gg); E('circle', { r: (q[2] * 0.2).toFixed(2) }, gg);
+        for (var k = 0; k < 3; k++) { var an = k * Math.PI / 3, x = q[2] * 0.58 * Math.cos(an), y = q[2] * 0.58 * Math.sin(an); E('line', { x1: (-x).toFixed(2), y1: (-y).toFixed(2), x2: x.toFixed(2), y2: y.toFixed(2) }, gg); }
+        GS.push({ el: gg, k: q[4], o: q[5] });
+      });
+      // 日月窗：一天轉一圈，白天看到太陽、晚上看到月亮
+      var ap = E('g', { 'clip-path': 'url(#wdAp)' }, g), disk = E('g', {}, ap);
+      E('circle', { cx: 120, cy: 84, r: 27, fill: '#0A1030' }, disk);
+      E('path', { d: 'M93,84 A27,27 0 0 1 147,84Z', fill: 'url(#wdDay)' }, disk);
+      E('circle', { cx: 120, cy: 68, r: 5.2, fill: '#FFE9A8', stroke: '#F3C96A', 'stroke-width': .8 }, disk);
+      for (i = 0; i < 8; i++) { a = i * Math.PI / 4; E('line', { x1: (120 + 7 * Math.cos(a)).toFixed(2), y1: (68 + 7 * Math.sin(a)).toFixed(2), x2: (120 + 9 * Math.cos(a)).toFixed(2), y2: (68 + 9 * Math.sin(a)).toFixed(2), stroke: '#F3C96A', 'stroke-width': .8, 'stroke-linecap': 'round' }, disk); }
+      E('circle', { cx: 120, cy: 100, r: 5.6, fill: '#F1F4FF' }, disk); E('circle', { cx: 122.6, cy: 101.2, r: 4.6, fill: '#0A1030' }, disk);
+      [[108, 96, .8], [131, 94, .7], [112, 104, .6], [127, 105, .8], [103, 90, .5], [137, 89, .6]].forEach(function (s) { E('circle', { cx: s[0], cy: s[1], r: s[2], fill: '#DCE4FA' }, disk); });
+      E('path', { d: AP, fill: 'none', stroke: 'rgba(0,0,0,.55)', 'stroke-width': 3 }, ap);
+      E('path', { d: AP, fill: 'none', stroke: 'url(#wdRim)', 'stroke-width': .9 }, g);
+      var ct = E('text', { x: 120, y: 197, 'class': 'wd-city' }, g); ct.textContent = city;
+      // 指針
+      var hands = E('g', { 'class': 'wd-hands' }, g);
+      var hh = E('path', { d: 'M120,132 L115.4,120 L120,60 L124.6,120Z', fill: 'url(#wdHand)', stroke: 'rgba(8,13,36,.5)', 'stroke-width': .5 }, hands);
+      var mh = E('path', { d: 'M120,135 L116.9,120 L120,28 L123.1,120Z', fill: 'url(#wdHand)', stroke: 'rgba(8,13,36,.5)', 'stroke-width': .5 }, hands);
+      var sh = E('g', {}, hands);
+      E('line', { x1: 120, y1: 146, x2: 120, y2: 24, stroke: '#E8D6B0', 'stroke-width': .9, 'stroke-linecap': 'round' }, sh);
+      E('circle', { cx: 120, cy: 139, r: 2.8, fill: 'none', stroke: '#E8D6B0', 'stroke-width': .9 }, sh);
+      E('circle', { cx: 120, cy: 120, r: 4.8, fill: '#E8D6B0', stroke: '#8E6E3C', 'stroke-width': .6 }, hands);
+      E('circle', { cx: 120, cy: 120, r: 1.7, fill: '#0B1230' }, hands);
+      // 流星：沿著錶圈一分鐘繞一圈
+      var rider = E('g', { 'class': 'wd-rider' }, g);
+      E('path', { d: 'M120,2.6 L121,5.6 L124,6.6 L121,7.6 L120,10.6 L119,7.6 L116,6.6 L119,5.6Z', fill: '#FFFFFF' }, rider);
+      E('path', { d: 'M38,76 A93,93 0 0 1 148,31', fill: 'none', stroke: 'rgba(255,255,255,.1)', 'stroke-width': 5, 'stroke-linecap': 'round' }, g);
+      var hit = E('circle', { cx: 120, cy: 120, r: 119, fill: 'transparent' }, g);
+      try { svg.style.touchAction = 'none'; svg.style.overflow = 'visible'; } catch (e) { /* 略過 */ }
+      D = { svg: svg, g: g, hh: hh, mh: mh, sh: sh, disk: disk, rider: rider, gears: GS, city: ct, cityName: city, hit: hit };
+      wire(D);
     }
 
-    // 明體大字報時：讀畫面上的時間（跟新霓市時間同步），不自己算
+    // ── 時間：讀畫面上的時間當基準（跟新霓市時間同步），中間用自己的時鐘補得平順 ──
+    var base = null, t0 = 0, off = 0, back = null, scrub = null, lastKey = '';
+    function nowSec() { return base == null ? null : base + (performance.now() - t0) / 1000; }
+    function setScrub(on) { doc.documentElement.classList.toggle('wos-scrub', !!on); }
+    function ease(k) { return k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; }
+    function rot(el, deg, cx, cy) { el.setAttribute('transform', 'rotate(' + deg.toFixed(3) + ' ' + cx + ' ' + cy + ')'); }
+    function wire(d) {
+      function ang(e) { var r = d.svg.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI; }
+      d.hit.addEventListener('pointerdown', function (e) {
+        if (base == null) return;
+        e.preventDefault();
+        try { d.hit.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
+        scrub = { id: e.pointerId, last: ang(e), moved: 0 }; back = null;
+      });
+      d.hit.addEventListener('pointermove', function (e) {
+        if (!scrub || e.pointerId !== scrub.id) return;
+        var a = ang(e), dd = a - scrub.last; if (dd > 180) dd -= 360; if (dd < -180) dd += 360;
+        scrub.last = a; scrub.moved += Math.abs(dd);
+        if (scrub.moved < 4) return;
+        var m0 = Math.floor((nowSec() / 60 + off) / 5);
+        off = Math.max(-720, Math.min(720, off + dd / 6));   // 分針一圈 60 分鐘 → 6° 一分鐘；最多前後 12 小時
+        setScrub(true);
+        if (Math.floor((nowSec() / 60 + off) / 5) !== m0) { try { navigator.vibrate && navigator.vibrate(4); } catch (er) { /* 略過 */ } }
+      });
+      function up(e) {
+        if (!scrub || e.pointerId !== scrub.id) return;
+        var s = scrub; scrub = null;
+        if (s.moved < 4 && e.type === 'pointerup') { d.g.classList.toggle('wd-open'); if (Math.abs(off) > .01) back = { from: off, t: performance.now(), d: 700 }; return; }
+        back = { from: off, t: performance.now() + 900, d: Math.max(700, Math.min(1900, 600 + Math.abs(off) * 2.2)) };   // 停一下讓人看清楚，再滑回現在
+      }
+      d.hit.addEventListener('pointerup', up);
+      d.hit.addEventListener('pointercancel', up);
+    }
     var CN = ['〇', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
     function han(n) { if (n < 10) return CN[n]; var t = Math.floor(n / 10), o = n % 10; return (t > 1 ? CN[t] : '') + '十' + (o ? CN[o] : ''); }
+    function lang() { var l = 'zh-Hant'; try { l = window.WarmthI18n ? window.WarmthI18n.lang() : (localStorage.getItem('warmth.lang') || 'zh-Hant'); } catch (e) { /* 略過 */ } return l; }
     function say(h, m) {
-      var lang = 'zh-Hant'; try { if (window.WarmthI18n) lang = window.WarmthI18n.lang(); else lang = (localStorage.getItem('warmth.lang') || 'zh-Hant'); } catch (e) { /* 略過 */ }
-      var am = h < 12, h12 = h % 12 || 12;
-      if (lang === 'en') return '';
-      if (lang === 'ko') return '<i>' + (am ? '오전' : '오후') + '</i> ' + h12 + '시' + (m ? ' ' + m + '분' : '') + '.';
-      if (lang === 'ja') return '<i>' + (am ? '午前' : '午後') + '</i>' + han(h12) + '時' + (m ? han(m) + '分' : '') + '。';
-      var hans = lang === 'zh-Hans';
-      return '<i>' + (am ? '上午' : '下午') + '</i>' + han(h12) + (hans ? '点' : '點') + (m ? han(m) + '分' : '整') + '。';
+      var l = lang(), am = h < 12, h12 = h % 12 || 12;
+      if (l === 'en') return '';
+      if (l === 'ko') return '<i>' + (am ? '오전' : '오후') + '</i> ' + h12 + '시' + (m ? ' ' + m + '분' : '') + '.';
+      if (l === 'ja') return '<i>' + (am ? '午前' : '午後') + '</i>' + han(h12) + '時' + (m ? han(m) + '分' : '') + '。';
+      return '<i>' + (am ? '上午' : '下午') + '</i>' + han(h12) + (l === 'zh-Hans' ? '点' : '點') + (m ? han(m) + '分' : '整') + '。';
     }
-    var ROMAN = { '12': 'XII', '3': 'III', '6': 'VI', '9': 'IX' };
+    function offText(o) {
+      var a = Math.round(Math.abs(o)), h = Math.floor(a / 60), m = a % 60, l = lang(), sign = o < 0 ? '−' : '+';
+      if (l === 'en') return sign + (h ? h + ' h ' : '') + m + ' min';
+      if (l === 'ja') return sign + (h ? h + ' 時間 ' : '') + m + ' 分';
+      if (l === 'ko') return sign + (h ? h + '시간 ' : '') + m + '분';
+      return sign + (h ? h + (l === 'zh-Hans' ? ' 小时 ' : ' 小時 ') : '') + m + ' 分';
+    }
+    var hero = null, raf = 0;
+    function frame() {
+      raf = requestAnimationFrame(frame);
+      if (!D || !D.g.isConnected) { D = null; return; }
+      var s = nowSec(); if (s == null) return;
+      var now = performance.now();
+      if (back && !scrub) {
+        if (now >= back.t) { var k = Math.min(1, (now - back.t) / back.d); off = back.from * (1 - ease(k)); if (k >= 1) { back = null; off = 0; setScrub(false); } }
+      }
+      var ts = s + off * 60, day = 86400; ts = ((ts % day) + day) % day;
+      var mins = ts / 60;
+      rot(D.sh, (s % 60) * 6, 120, 120);
+      rot(D.rider, (s % 60) * 6, 120, 120);
+      rot(D.mh, (mins % 60) * 6, 120, 120);
+      rot(D.hh, (mins / 60 % 12) * 30, 120, 120);
+      rot(D.disk, (mins / 60 - 12) * 15, 120, 84);
+      var ga = mins * 36;   // 大齒輪十分鐘一圈；其他照齒數比反向帶動
+      for (var i = 0; i < D.gears.length; i++) D.gears[i].el.setAttribute('transform', 'rotate(' + ((ga * D.gears[i].k + D.gears[i].o) % 360).toFixed(2) + ')');
+      var hN = Math.floor(mins / 60), mN = Math.floor(mins % 60), away = Math.abs(off) > .5, key = hN + ':' + mN + ':' + (away ? Math.round(off) : '') + ':' + lang();
+      if (key === lastKey) return;
+      lastKey = key;
+      D.city.textContent = away ? offText(off) : D.cityName;
+      var el = doc.getElementById('wos-clock-say'), html = say(hN, mN);
+      if (!hero || !hero.isConnected || !html) { if (el) el.remove(); return; }
+      if (!el) { el = doc.createElement('div'); el.id = 'wos-clock-say'; }
+      if (el.nextSibling !== hero || el.parentNode !== hero.parentNode) hero.parentNode.insertBefore(el, hero);
+      if (el.innerHTML !== html) el.innerHTML = html;
+    }
     function tag() {
-      var ns = doc.querySelectorAll('.num'), i, hero = null;
+      var ns = doc.querySelectorAll('.num'), i, h = null;
       for (i = 0; i < ns.length; i++) {
         var fs = parseFloat(getComputedStyle(ns[i]).fontSize);
         ns[i].classList.toggle('wos-bignum', fs >= 28);
         ns[i].classList.toggle('wos-hero', fs >= 50);
-        if (fs >= 50 && !hero && ns[i].offsetParent && /^\s*\d\d:\d\d\s*\d\d\s*$/.test(ns[i].textContent || '')) hero = ns[i];
+        if (fs >= 50 && !h && ns[i].offsetParent && /^\s*\d\d:\d\d\s*\d\d\s*$/.test(ns[i].textContent || '')) h = ns[i];
+      }
+      hero = h;
+      if (h) {
+        var m = /(\d\d):(\d\d)\s*(\d\d)/.exec(h.textContent);
+        if (m) { var shown = +m[1] * 3600 + +m[2] * 60 + +m[3], cur = nowSec(), df = cur == null ? 99 : Math.abs(((shown - cur) % 86400 + 86400 + 43200) % 86400 - 43200); if (df > 1.5) { base = shown; t0 = performance.now(); lastKey = ''; } }
       }
       var svgs = doc.querySelectorAll('svg[role="img"]');
       for (i = 0; i < svgs.length; i++) {
-        var ts = svgs[i].querySelectorAll('text'), had = false;
-        for (var j = 0; j < ts.length; j++) {
-          var tx = (ts[j].textContent || '').trim(), r = ROMAN[tx];
-          if (r) { ts[j].textContent = r; ts[j].classList.add('wos-roman'); had = true; }
-          else if (/^(XII|III|VI|IX)$/.test(tx)) had = true;
-        }
-        if (had) gears(svgs[i]);
+        if (svgs[i].querySelector('.wos-dial')) continue;
+        var isDial = /現在時間/.test(svgs[i].getAttribute('aria-label') || '') || Array.prototype.some.call(svgs[i].querySelectorAll('text'), function (t) { return (t.textContent || '').trim() === '12'; });
+        if (isDial && !D) buildDial(svgs[i]);
       }
-      var el = doc.getElementById('wos-clock-say');
-      if (!hero) { if (el) el.remove(); return; }
-      var m = /(\d\d):(\d\d)/.exec(hero.textContent), html = m ? say(+m[1], +m[2]) : '';
-      if (!html) { if (el) el.remove(); return; }
-      if (!el) { el = doc.createElement('div'); el.id = 'wos-clock-say'; }
-      if (el.nextSibling !== hero || el.parentNode !== hero.parentNode) hero.parentNode.insertBefore(el, hero);
-      if (el.innerHTML !== html) el.innerHTML = html;
+      if (D && !raf) raf = requestAnimationFrame(frame);
     }
     tag();
     var deb = null, mo = null;
@@ -1521,8 +1645,20 @@
       mo = new MutationObserver(function () { if (deb) return; deb = setTimeout(function () { deb = null; tag(); }, 120); });
       mo.observe(doc.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style'] });
     } catch (e) { setInterval(tag, 1000); }
-    document.addEventListener('warmth:lang', tag);
-    window.addEventListener('pagehide', function () { if (mo) mo.disconnect(); });
+    document.addEventListener('warmth:lang', function () { lastKey = ''; });
+    document.addEventListener('visibilitychange', function () { if (doc.hidden) { cancelAnimationFrame(raf); raf = 0; } else if (D && !raf) raf = requestAnimationFrame(frame); });
+    window.addEventListener('pagehide', function () { if (mo) mo.disconnect(); cancelAnimationFrame(raf); raf = 0; });
+
+    // 底部分頁切換：斜切色帶掠過（跟整支手機換 App 同一套語言）
+    var TABS = ['世界時鐘', '鬧鐘', '計時器', '碼錶'], curTab = TABS[0];
+    doc.addEventListener('click', function (e) {
+      var n = e.target, hops = 0, name = null;
+      while (n && n.nodeType === 1 && n !== doc.body && hops < 5) { var tx = (n.textContent || '').trim(); if (TABS.indexOf(tx) >= 0) { name = tx; break; } n = n.parentNode; hops++; }
+      if (!name || name === curTab) return;
+      var r = n.getBoundingClientRect(); if (r.top < window.innerHeight * 0.7) return;   // 只認底部那一列
+      var dir = TABS.indexOf(name) > TABS.indexOf(curTab) ? 1 : -1; curTab = name;
+      try { if (window.WarmthFX) window.WarmthFX.slash({ label: name, dir: dir, lite: true }); } catch (er) { /* 略過 */ }
+    }, true);
   });
   // 桌寵陪伴值：備忘錄完成待辦（同一項只算一次）、寫手帳（有真的改到內容才算；每天的上限在 pet-store.js）
   W.adapt('Notes', function (inst) {
