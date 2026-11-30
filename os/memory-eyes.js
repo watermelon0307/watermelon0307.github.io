@@ -225,7 +225,7 @@
       var WS = window.WarmthState, vals = stateSnap.values, idx = vals.map(function (v, i) { return i; }).filter(function (i) { return WS.DEFS[i].g !== 'axis'; }).sort(function (a, b) { return vals[b] - vals[a]; }).slice(0, 3);
       h += '<section class="mm-paper"><div class="k">NOW · 此刻的 TA（模擬）</div><h3>' + esc(stateSnap.moodEmoji || '') + ' ' + esc(stateSnap.mood || '平靜') + (stateSnap.doing ? ' · 正在' + esc(stateSnap.doing.label || '') : '') + '</h3><ul>' +
         idx.map(function (i) { var d = WS.DEFS[i]; return '<li><span style="color:' + d.c + '">●</span><span>' + esc(d.zh) + '　<span class="mm-mono" style="font-size:12px;color:var(--sub)">' + (vals[i] / 100).toFixed(2) + '</span>　<small style="color:var(--dim)">' + esc(WS.band(vals[i])) + '</small></span></li>'; }).join('') +
-        '</ul><p class="mm-note" style="margin:8px 0 0">' + esc(WS.NOTICE) + '</p></section>';
+        '</ul><p class="mm-note" style="margin:8px 0 0">' + esc(WS.NOTICE) + '</p><div style="margin-top:10px"><button class="mm-btn sm" data-m="gallery">走進心象美術館 ›</button></div></section>';
     }
     if (S.thread) h += '<section class="mm-paper"><div class="k">LATELY · 最近聊到</div><p class="hand">' + esc(S.thread) + '</p></section>';
     var whys = S.active.filter(function (m) { return m.why; }).slice(0, 8);
@@ -249,6 +249,7 @@
     act: function (a, b) {
       var v = b.getAttribute('data-v'), id = b.getAttribute('data-id'), c;
       switch (a) {
+        case 'gallery': try { sessionStorage.setItem('warmth.gallery.char', S.cid); } catch (e) { /* 略過 */ } window.WOS.go('Gallery.html'); return true;
         case 'eyes-gen': generate(true); return true;
         case 'eyes-ver': c = cache(); c.sel = +v; saveCache(c); MM.render(); return true;
         case 'eyes-why': whySheet(v); return true;

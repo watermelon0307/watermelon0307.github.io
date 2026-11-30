@@ -1,0 +1,331 @@
+/* 心象美術館 INNER GALLERY — 3D 展館（three.js）
+ * 把 21 項角色模擬數值做成藝術品，後 3 項（愉悅度／喚醒度／穩定度）控制全局：色溫、動態速度、對稱與規律。
+ *   midnight 午夜序曲：光學玻璃水晶星芒結晶，21 晶簇依數值分 5 段（<20 短而透明 … 80–100 大型＋次級晶體）。
+ *   sculpture 黑色雕塑：黑曜石錯位切層，21 層；完整／解構（銘牌）／重組（沙盒，只改排列、不改數值）。
+ * 只改呈現，不改數值。
+ *   window.IG3D.mount(el, hall, snap, opts, cb) / update(snap) / set(key, val) / pick / capture(w, h) / unmount()
+ */
+import * as T from '../vendor/three/three.min.js';
+
+const TAU = Math.PI * 2;
+const REDUCE = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const C = (h) => new T.Color(h);
+let R = null, ctx = null;
+
+function renderer() {
+  if (R) return R;
+  try {
+    R = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    R.setClearColor(0x000000, 0);
+    R.outputColorSpace = T.SRGBColorSpace;
+    R.toneMapping = T.ACESFilmicToneMapping;
+    R.toneMappingExposure = 1.05;
+    R.shadowMap.enabled = true;
+    R.shadowMap.type = T.PCFSoftShadowMap;
+  } catch (e) { R = null; }
+  return R;
+}
+
+// 用一個小場景烘出環境光（水晶與黑曜石的反光都靠它）
+function envMap(r, top, bottom, warm) {
+  const pm = new T.PMREMGenerator(r), sc = new T.Scene();
+  sc.add(new T.Mesh(new T.SphereGeometry(10, 32, 16), new T.ShaderMaterial({
+    side: T.BackSide, uniforms: { a: { value: C(top) }, b: { value: C(bottom) } },
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader: 'uniform vec3 a; uniform vec3 b; varying vec3 vP; void main(){ float h = normalize(vP).y*0.5+0.5; gl_FragColor = vec4(mix(b, a, pow(h, 1.4)), 1.0); }'
+  })));
+  const panel = (col, x, y, z, w, h) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: C(col), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); sc.add(m); };
+  panel('#FFFFFF', 0, 7, -3, 5, 2.4); panel(warm, -7, 2, 3, 3, 4); panel('#9DB8E8', 6, 1, 4, 2, 5);
+  const tex = pm.fromScene(sc, 0.03).texture; pm.dispose();
+  sc.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+  return tex;
+}
+function rng(seed) { let s = seed >>> 0 || 7; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; }; }
+function fib(n, i) { const y = 1 - (i + 0.5) / n * 2, r = Math.sqrt(1 - y * y), th = i * 2.399963; return new T.Vector3(Math.cos(th) * r, y, Math.sin(th) * r); }
+const tier = (v) => v < 20 ? 0 : v < 40 ? 1 : v < 60 ? 2 : v < 80 ? 3 : 4;
+
+// 六角水晶（車床幾何，平面著色才有切面）
+function crystalGeo(len, rad) {
+  const pts = [new T.Vector2(0, -0.04), new T.Vector2(rad * 0.85, 0.02), new T.Vector2(rad, len * 0.72), new T.Vector2(0, len)];
+  return new T.LatheGeometry(pts, 6);
+}
+function dustGeo(count, rMin, rMax, seed) {
+  const r = rng(seed), P = new Float32Array(count * 3), S = new Float32Array(count);
+  for (let i = 0; i < count; i++) { const d = fib(count, i).multiplyScalar(rMin + (rMax - rMin) * Math.pow(r(), 0.6)); d.x += (r() - .5) * .6; d.y += (r() - .5) * .6; P.set([d.x, d.y, d.z], i * 3); S[i] = 0.4 + r(); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('aS', new T.BufferAttribute(S, 1)); return g;
+}
+const DUST = {
+  vertexShader: 'attribute float aS; uniform float uT; uniform float uSize; uniform float uSpeed; varying float vA; void main(){ vec3 p = position; float a = uT*uSpeed*0.25 + aS*6.0; p.y += sin(a)*0.08; vec4 mv = modelViewMatrix*vec4(p,1.0); vA = 0.35 + 0.65*(0.5+0.5*sin(uT*uSpeed + aS*12.0)); gl_PointSize = uSize*aS/ -mv.z; gl_Position = projectionMatrix*mv; }',
+  fragmentShader: 'uniform vec3 uC; varying float vA; void main(){ vec2 p = gl_PointCoord*2.0-1.0; float d = length(p); if(d>1.0) discard; gl_FragColor = vec4(uC, smoothstep(1.0,0.0,d)*vA*0.9); }'
+};
+
+const HALLS = {
+  midnight: { bg: ['#080E1C', '#192D4E'], day: ['#192D4E', '#42699D'], glass: '#95B9E7', hi: '#E2EFFF', gold: '#E8D1A4', deep: '#42699D' },
+  sculpture: { bg: ['#101012', '#292B31'], day: ['#484951', '#737781'], stone: '#101012', edge: '#D0C9BD', hi: '#E4E5E8' }
+};
+
+function mount(el, hall, snap, opts, cb) {
+  unmount();
+  const r = renderer(); if (!r) return false;
+  opts = Object.assign({ day: false, material: 0 }, opts || {});
+  cb = cb || {};
+  const H = HALLS[hall] || HALLS.midnight;
+  const w = el.clientWidth || 390, h = el.clientHeight || 460;
+  r.setSize(w, h, false);
+  el.appendChild(r.domElement);
+  const scene = new T.Scene();
+  const cam = new T.PerspectiveCamera(34, w / h, 0.1, 100);
+  const world = new T.Group(); scene.add(world);
+  const env = hall === 'sculpture' ? envMap(r, '#737781', '#101012', '#E4D4B9') : envMap(r, '#95B9E7', '#080E1C', '#E8D1A4');
+  scene.environment = env;
+  const vals = () => (ctx && ctx.snap ? ctx.snap.values : snap.values);
+  const ax = () => { const v = vals(); return { val: v[21] / 100, aro: v[22] / 100, stab: v[23] / 100 }; };
+  const defs = (window.WarmthState && window.WarmthState.DEFS) || [];
+
+  // 燈光：主光的色溫跟著愉悅度
+  const key = new T.DirectionalLight(0xffffff, 2.2); key.position.set(3, 5, 4); scene.add(key);
+  const rim = new T.DirectionalLight(C('#95B9E7'), 1.2); rim.position.set(-4, 1, -3); scene.add(rim);
+  const amb = new T.AmbientLight(0xffffff, 0.25); scene.add(amb);
+  let spot = null;
+  const items = [];   // { idx, obj, mats, base, dir, sec }
+  let dust = null, core = null, base = null, floor = null;
+
+  if (hall === 'midnight') {
+    cam.position.set(0, 0.2, 9.2);
+    core = new T.Mesh(new T.IcosahedronGeometry(0.34, 2), new T.MeshPhysicalMaterial({ color: C(H.hi), emissive: C(H.gold), emissiveIntensity: 0.6, roughness: 0.05, metalness: 0, clearcoat: 1, transparent: true, opacity: 0.9, envMapIntensity: 2 }));
+    world.add(core);
+    for (let i = 0; i < 21; i++) {
+      const g = new T.Group(); world.add(g);
+      const mat = new T.MeshPhysicalMaterial({ color: C(H.glass), emissive: C(defs[i] ? defs[i].c : H.glass), emissiveIntensity: 0.1, roughness: 0.04, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, iridescence: 0.6, iridescenceIOR: 1.3, transparent: true, opacity: 0.7, envMapIntensity: 2.4, flatShading: true, side: T.DoubleSide, depthWrite: false });
+      const mesh = new T.Mesh(crystalGeo(1, 0.1), mat); mesh.userData.idx = i; g.add(mesh);
+      const edges = new T.LineSegments(new T.EdgesGeometry(mesh.geometry), new T.LineBasicMaterial({ color: C(H.hi), transparent: true, opacity: 0.0, depthWrite: false })); g.add(edges);
+      const sec = [];
+      for (let k = 0; k < 2; k++) { const m2 = new T.Mesh(crystalGeo(1, 0.07), mat); m2.userData.idx = i; m2.visible = false; g.add(m2); sec.push(m2); }
+      items.push({ idx: i, obj: g, mesh, edges, mats: [mat], sec, dir: fib(21, i), wob: rng(i * 97 + 3)() * TAU, off: 0 });
+    }
+    dust = new T.Points(dustGeo(380, 1.6, 4.6, 11), new T.ShaderMaterial({ uniforms: { uT: { value: 0 }, uSize: { value: 26 * r.getPixelRatio() }, uSpeed: { value: 1 }, uC: { value: C(H.hi) } }, ...DUST, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+    scene.add(dust);
+  } else {
+    cam.position.set(0, 0.9, 10.2); cam.lookAt(0, 0.1, 0); world.position.y = -0.15;
+    spot = new T.SpotLight(0xffffff, 60, 30, 0.5, 0.6, 1.4); spot.position.set(1.5, 7.5, 3); spot.castShadow = true; spot.shadow.mapSize.set(1024, 1024); spot.shadow.bias = -0.0005; scene.add(spot); scene.add(spot.target);
+    key.intensity = 0.5;
+    const fc = document.createElement('canvas'); fc.width = fc.height = 256;
+    const fx = fc.getContext('2d'), fg = fx.createRadialGradient(128, 128, 8, 128, 128, 128);
+    fg.addColorStop(0, '#fff'); fg.addColorStop(0.45, 'rgba(255,255,255,.75)'); fg.addColorStop(1, 'rgba(255,255,255,0)'); fx.fillStyle = fg; fx.fillRect(0, 0, 256, 256);
+    floor = new T.Mesh(new T.CircleGeometry(6, 64), new T.MeshStandardMaterial({ color: C('#1C1D22'), roughness: 0.92, metalness: 0, alphaMap: new T.CanvasTexture(fc), transparent: true, depthWrite: false })); floor.rotation.x = -Math.PI / 2; floor.position.y = -2.05; floor.receiveShadow = true; scene.add(floor);
+    base = new T.Mesh(new T.CylinderGeometry(1.2, 1.3, 0.34, 64), new T.MeshPhysicalMaterial({ color: C('#1C1D22'), roughness: 0.35, metalness: 0.2, clearcoat: 0.6 })); base.position.y = -1.88; base.castShadow = true; base.receiveShadow = true; world.add(base);
+    for (let i = 0; i < 21; i++) {
+      const mat = new T.MeshPhysicalMaterial({ color: C(H.stone), roughness: 0.16, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.3, transparent: true, opacity: 1 });
+      const mesh = new T.Mesh(new T.BoxGeometry(1, 0.13, 1, 1, 1, 1), mat); mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.idx = i;
+      const edges = new T.LineSegments(new T.EdgesGeometry(mesh.geometry), new T.LineBasicMaterial({ color: C(defs[i] ? defs[i].c : H.edge), transparent: true, opacity: 0.35, depthWrite: false }));
+      const g = new T.Group(); g.add(mesh); g.add(edges); world.add(g);
+      items.push({ idx: i, obj: g, mesh, edges, mats: [mat], order: i, cur: new T.Vector3(), rot: 0 });
+    }
+    dust = new T.Points(dustGeo(160, 2.4, 6, 5), new T.ShaderMaterial({ uniforms: { uT: { value: 0 }, uSize: { value: 18 * r.getPixelRatio() }, uSpeed: { value: 0.6 }, uC: { value: C('#D0C9BD') } }, ...DUST, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+    scene.add(dust);
+  }
+
+  // ---------- 依數值算出每件作品的目標形狀 ----------
+  const state = { mode: 'whole', auto: true, xray: false, light: false, iso: -1, freeze: false, rx: hall === 'sculpture' ? 0.05 : 0.2, ry: 0.4, vy: 0, dist: cam.position.z, pulse: new Array(21).fill(0), shuffle: null, matIdx: opts.material || 0 };
+  const STONES = [
+    { name: '黑曜石', color: '#101012', rough: 0.16, metal: 0.15 },
+    { name: '玄武岩', color: '#1A1B1F', rough: 0.85, metal: 0.0 },
+    { name: '鏡面黑', color: '#0A0A0C', rough: 0.04, metal: 0.65 }
+  ];
+  function layout() {
+    const v = vals(), A = ax();
+    const warm = C('#E8D1A4'), cool = C('#7FA3DA'), tint = cool.clone().lerp(warm, A.val);
+    key.color.copy(C('#FFFFFF').lerp(tint, 0.55));
+    if (spot) spot.color.copy(C('#FFFFFF').lerp(A.val > 0.5 ? C('#F2DFC0') : C('#B9CBEA'), Math.abs(A.val - 0.5) * 1.6));
+    if (hall === 'midnight') {
+      const jit = rng(42);
+      items.forEach((it, i) => {
+        const x = v[i] || 0, t = tier(x), len = Math.min(2.2, 0.42 + x / 100 * 1.65), rad = 0.07 + x / 100 * 0.09;
+        it.mesh.geometry.dispose(); it.mesh.geometry = crystalGeo(len, rad);
+        it.edges.geometry.dispose(); it.edges.geometry = new T.EdgesGeometry(it.mesh.geometry);
+        // 穩定度低：方向偏離、不對稱
+        const n = (1 - A.stab) * 0.55;
+        const d = it.dir.clone(); d.x += (jit() - .5) * n; d.y += (jit() - .5) * n; d.z += (jit() - .5) * n; d.normalize();
+        it.target = d; it.len = len;
+        it.obj.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d);
+        it.mats[0].opacity = t === 0 ? 0.28 : 0.5 + t * 0.09;
+        it.mats[0].emissiveIntensity = 0.05 + x / 100 * 0.35;
+        it.mats[0].color.copy(C(HALLS.midnight.glass).lerp(C(defs[i] ? defs[i].c : '#ffffff'), 0.28));
+        it.sec.forEach((s, k) => {
+          s.visible = t >= 4 || (t >= 3 && k === 0);
+          s.geometry.dispose(); s.geometry = crystalGeo(len * (0.45 - k * 0.08), rad * 0.7);
+          s.position.set((k ? -1 : 1) * rad * 1.6, len * 0.12, (k ? 1 : -1) * rad * 0.8); s.rotation.set((k ? -1 : 1) * 0.42, 0, (k ? 1 : -1) * 0.38);
+        });
+      });
+    } else {
+      const S = STONES[state.matIdx % STONES.length];
+      const order = state.shuffle || items.map((_, i) => i);
+      const jit = rng(9);
+      items.forEach((it, i) => {
+        const x = v[i] || 0, wd = 0.55 + x / 100 * 1.75, dp = 0.5 + x / 100 * 1.0;
+        it.mesh.scale.set(wd, 1, dp); it.edges.scale.set(wd, 1, dp);
+        it.mats[0].color.copy(C(S.color)); it.mats[0].roughness = S.rough; it.mats[0].metalness = S.metal;
+        it.edges.material.opacity = 0.12 + x / 100 * 0.6;
+        const slot = order.indexOf(i);
+        const asym = (1 - A.stab);
+        it.home = new T.Vector3((jit() - .5) * asym * 0.9, -1.58 + slot * 0.158, (jit() - .5) * asym * 0.7);
+        it.homeRot = (jit() - .5) * asym * 1.1 + slot * 0.03;
+      });
+    }
+    if (dust) dust.material.uniforms.uSpeed.value = 0.3 + A.aro * 2.4;
+  }
+  layout();
+
+  // ---------- 互動 ----------
+  const ray = new T.Raycaster(), ndc = new T.Vector2();
+  function hit(cx, cy) {
+    const rect = r.domElement.getBoundingClientRect();
+    ndc.set(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1);
+    ray.setFromCamera(ndc, cam);
+    const list = []; items.forEach(it => { list.push(it.mesh); if (it.sec) it.sec.forEach(s => s.visible && list.push(s)); });
+    const h0 = ray.intersectObjects(list, false)[0];
+    return h0 ? h0.object.userData.idx : -1;
+  }
+  const dom = r.domElement; dom.style.touchAction = 'none';
+  const ptrs = new Map(); let drag = null, pinch0 = 0, longT = null;
+  dom.addEventListener('pointerdown', (e) => {
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { dom.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
+    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); drag = null; clearTimeout(longT); return; }
+    drag = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false };
+    const i = hit(e.clientX, e.clientY);
+    if (i >= 0) longT = setTimeout(() => { if (drag && !drag.moved) { drag.long = true; state.iso = state.iso === i ? -1 : i; cb.iso && cb.iso(state.iso); } }, 520);
+  });
+  dom.addEventListener('pointermove', (e) => {
+    if (!ptrs.has(e.pointerId)) return;
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ptrs.size === 2 && pinch0) {
+      const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y), k = d / pinch0; pinch0 = d;
+      if (hall === 'midnight' && state.mode === 'whole' && k > 1.08) setMode('explode');
+      else if (hall === 'midnight' && state.mode === 'explode' && k < 0.92) setMode('whole');
+      state.dist = Math.max(5.5, Math.min(14, state.dist / Math.pow(k, 0.8))); return;
+    }
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
+    if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 6) { drag.moved = true; clearTimeout(longT); }
+    if (state.light) { const p = (spot || key).position; p.x = Math.max(-7, Math.min(7, p.x + dx * 0.03)); p.z = Math.max(-6, Math.min(7, p.z + dy * 0.03)); return; }
+    state.ry += dx * 0.009; state.rx = Math.max(-0.9, Math.min(1.0, state.rx + dy * 0.005)); state.vy = dx * 0.0015;
+  });
+  const up = (e) => {
+    if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId); clearTimeout(longT);
+    if (ptrs.size) return; pinch0 = 0;
+    const d = drag; drag = null; if (!d || d.long) return;
+    if (!d.moved) { const i = hit(e.clientX, e.clientY); if (i >= 0) { state.pulse[i] = 1; cb.pick && cb.pick(i); } else if (state.iso >= 0) { state.iso = -1; cb.iso && cb.iso(-1); } }
+  };
+  dom.addEventListener('pointerup', up); dom.addEventListener('pointercancel', up);
+  dom.addEventListener('wheel', (e) => { e.preventDefault(); state.dist = Math.max(5.5, Math.min(14, state.dist * (1 + e.deltaY * 0.001))); }, { passive: false });
+  const ro = new ResizeObserver(() => { const W2 = el.clientWidth, H2 = el.clientHeight; if (!W2 || !H2) return; r.setSize(W2, H2, false); cam.aspect = W2 / H2; cam.updateProjectionMatrix(); });
+  ro.observe(el);
+
+  function setMode(m) {
+    state.mode = m;
+    if (hall === 'sculpture' && m === 'shuffle') { const o = items.map((_, i) => i); const rr = rng(Date.now() & 0xffff); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(rr() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } state.shuffle = o; layout(); }
+    if (hall === 'sculpture' && m === 'whole') { state.shuffle = null; layout(); }
+    cb.mode && cb.mode(m);
+  }
+
+  // ---------- 動畫 ----------
+  const clock = new T.Clock(); let raf = 0, alive = true;
+  const tmp = new T.Vector3(), proj = new T.Vector3();
+  function frame() {
+    if (!alive) return;
+    const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime, A = ax();
+    const speed = state.freeze ? 0 : (0.25 + A.aro * 1.4) * (REDUCE ? 0.2 : 1);
+    if (!drag && state.auto) { state.ry += (0.0016 + state.vy) * speed; state.vy *= 0.95; }
+    world.rotation.set(state.rx, state.ry, 0);
+    cam.position.z += (state.dist - cam.position.z) * 0.1;
+    if (hall === 'midnight') {
+      const ex = state.mode === 'explode' ? 1.25 : 0;
+      items.forEach((it, i) => {
+        const wob = (1 - A.stab) * 0.08 * Math.sin(t * speed * 1.3 + it.wob);
+        it.off += ((ex + wob) - it.off) * 0.08;
+        it.obj.position.copy(it.target).multiplyScalar(0.32 + it.off);
+        state.pulse[i] *= 0.93;
+        const s = 1 + state.pulse[i] * 0.25; it.obj.scale.setScalar(s);
+        const fade = state.iso >= 0 && state.iso !== i ? 0.08 : 1;
+        const x = vals()[i] || 0, base0 = tier(x) === 0 ? 0.28 : 0.5 + tier(x) * 0.09;
+        it.mats[0].opacity += ((state.xray ? 0.16 : base0) * fade - it.mats[0].opacity) * 0.12;
+        it.edges.material.opacity += ((state.xray ? 0.75 * fade : 0) - it.edges.material.opacity) * 0.12;
+        it.mats[0].emissiveIntensity = 0.05 + x / 100 * 0.35 + state.pulse[i] * 1.2;
+      });
+      core.scale.setScalar(1 + 0.06 * Math.sin(t * (0.8 + A.aro * 2)));
+      core.material.emissive.copy(C('#7FA3DA').lerp(C('#E8D1A4'), A.val));
+    } else {
+      const ex = state.mode === 'explode';
+      items.forEach((it, i) => {
+        const breath = Math.sin(t * speed * 0.9 + i * 0.4) * 0.012 * (0.4 + A.aro);
+        tmp.copy(it.home);
+        if (ex) { tmp.y = -1.62 + (state.shuffle ? state.shuffle.indexOf(i) : i) * 0.205; tmp.x *= 1.6; }
+        tmp.y += breath * (i + 1);
+        it.obj.position.lerp(tmp, 0.08);
+        it.obj.rotation.y += ((it.homeRot + (ex ? i * 0.05 : 0)) - it.obj.rotation.y) * 0.08;
+        state.pulse[i] *= 0.93;
+        const fade = state.iso >= 0 && state.iso !== i;
+        it.mats[0].opacity += ((fade ? 0.12 : state.xray ? 0.35 : 1) - it.mats[0].opacity) * 0.12;
+        it.mats[0].emissive = it.mats[0].emissive || C('#000000');
+        it.mats[0].emissive.copy(C(defs[i] ? defs[i].c : '#ffffff')).multiplyScalar(state.pulse[i] * 0.5);
+      });
+      if (spot) spot.target.position.set(0, -0.4, 0);
+    }
+    if (dust) { dust.material.uniforms.uT.value = t; dust.rotation.y = t * 0.02 * (0.3 + A.aro); }
+    r.render(scene, cam);
+    // 銘牌位置（解構模式顯示）
+    if (cb.labels) {
+      const out = [];
+      world.updateMatrixWorld();
+      items.forEach((it, i) => {
+        if (hall === 'midnight') { tmp.copy(it.target).multiplyScalar(0.32 + it.off + (it.len || 1) * 0.9); proj.copy(tmp).applyMatrix4(world.matrixWorld); }
+        else { proj.set(0, 0, 0).applyMatrix4(it.obj.matrixWorld); proj.x += (it.mesh.scale.x * 0.5); }
+        proj.project(cam);
+        out.push({ i, x: (proj.x * 0.5 + 0.5), y: (-proj.y * 0.5 + 0.5), z: proj.z });
+      });
+      cb.labels(out);
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  frame();
+
+  ctx = {
+    hall, snap, state, r, scene, cam,
+    update(s) { ctx.snap = s; layout(); },
+    set(k, v) {
+      if (k === 'mode') return setMode(v);
+      if (k === 'material') { state.matIdx = v; layout(); return STONES[v % STONES.length].name; }
+      state[k] = v;
+      if (k === 'day') { amb.intensity = v ? 0.7 : 0.25; key.intensity = hall === 'sculpture' ? (v ? 1.2 : 0.5) : (v ? 3 : 2.2); r.toneMappingExposure = v ? 1.25 : 1.05; }
+    },
+    stoneName() { return STONES[state.matIdx % STONES.length].name; },
+    capture(W2, H2) {
+      const ow = el.clientWidth, oh = el.clientHeight;
+      r.setSize(W2, H2, false); cam.aspect = W2 / H2; cam.updateProjectionMatrix();
+      r.render(scene, cam);
+      const url = r.domElement.toDataURL('image/png');
+      r.setSize(ow, oh, false); cam.aspect = ow / oh; cam.updateProjectionMatrix();
+      return url;
+    },
+    stop() {
+      alive = false; cancelAnimationFrame(raf); ro.disconnect(); clearTimeout(longT);
+      scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+      env.dispose();
+      if (dom.parentNode) dom.parentNode.removeChild(dom);
+    }
+  };
+  return true;
+}
+function unmount() { if (ctx) { ctx.stop(); ctx = null; } }
+
+window.IG3D = {
+  mount, unmount,
+  update: (s) => ctx && ctx.update(s),
+  set: (k, v) => ctx && ctx.set(k, v),
+  stoneName: () => ctx && ctx.stoneName(),
+  capture: (w, h) => ctx ? ctx.capture(w, h) : null,
+  get mode() { return ctx ? ctx.state.mode : 'whole'; }
+};
+window.dispatchEvent(new Event('ig3d-ready'));

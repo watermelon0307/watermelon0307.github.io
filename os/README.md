@@ -132,3 +132,6 @@
 - 後端新增：角色 `data.memoryPrefs`（`longTerm`／`prefs`／`share`／`sensitive`／`trace`）；`longTerm:false` 時自動來源的記憶不寫入，
   `sensitive` 開著時敏感內容寫成「待你同意」並先封存；`POST /api/memories/:id/restore`（取回封存／同意保存）；`DELETE /api/memories/:id?hard=1`（連舊版本永久刪除）；
   記憶多回傳 `supersededBy`。
+- `Gallery.html`＋`gallery.js`（介面：展館、分類橫滑、數值抽屜與曲線、時間軸、心象日曆、收藏、匯出、設定）、`gallery-3d.js`（ES module：`window.IG3D.mount(el, hall, snap, opts, cb)`，
+  `hall` 是 `midnight` 或 `sculpture`；`set('mode'|'auto'|'light'|'xray'|'material'|'day', v)`、`capture(w, h)` 回傳 PNG dataURL）、`gallery.css`。
+  本機：`warmth.gallery`（展館、顯示方式、日夜、隱藏名字）、`warmth.gallery.coll`（收藏，最多 30 件）、`warmth.gallery.intro`。角色由 `sessionStorage['warmth.gallery.char']` 指定。
