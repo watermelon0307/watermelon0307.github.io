@@ -754,9 +754,11 @@
   }
 
   // ---------- 光幕轉場：一片深空藍的柔邊幕從側邊掠過，前緣帶一道細光，蓋住的那一瞬間換畫面，中間淡淡浮出目的地的名字 ----------
-  // 設定裡可以換回「經典」（從圖示放大、左右滑動）：localStorage warmth.fx.trans = "classic"
+  // 設定裡可以換成「經典」（從圖示放大、左右滑動）或「關閉」（直接換畫面）：localStorage warmth.fx.trans = "classic" / "off"
   const TRANS_KEY = "warmth.fx.trans";
-  const slashOn = () => { try { return localStorage.getItem(TRANS_KEY) !== "classic"; } catch { return true; } };
+  const transMode = () => { try { const v = localStorage.getItem(TRANS_KEY); return v === "classic" || v === "off" ? v : "veil"; } catch { return "veil"; } };   // 光幕／經典／關閉
+  const slashOn = () => transMode() === "veil";
+  const transOff = () => transMode() === "off";
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   function slashFx(label, dir, lite) {   // cover：畫面完全被蓋住的時刻；done：整段掃完
     const el = document.createElement("div");
@@ -799,7 +801,8 @@
     wins.push(w);
     markTop(); relabel(); pushHistory();
     try {
-      if (slashOn() && !reduced()) await openSlash(w);
+      if (transOff()) showWin(w);
+      else if (slashOn() && !reduced()) await openSlash(w);
       else if (rect && from === wins[0]) await openZoom(w, rect);
       else { await waitReady(w, 420); await openSlide(w, from); }
       resetWin(from); hideWin(from);
@@ -813,7 +816,7 @@
     wins.splice(i + 1, wins.length - i - 2).forEach(park);   // 中間的視窗先收起來（留著的再打開會很快）
     wake(target);
     try {
-      if (opt.instant || reduced()) { resetWin(target); showWin(target); }
+      if (opt.instant || reduced() || transOff()) { resetWin(target); showWin(target); }
       else if (slashOn() && !cur.el.style.transform) await closeSlash(cur, target);   // 手勢拖到一半放開的，照原本的動畫收尾
       else if (i === 0) await closeZoom(cur, iconRect(cur.page));
       else await closeSlide(cur, target);
@@ -839,7 +842,7 @@
       showWin(w);
       wins[wins.length - 1] = w;
       markTop(); relabel();
-      await frames(w.el, [{ opacity: 0, transform: "scale(.985)" }, { opacity: 1, transform: "scale(1)" }], 220, "cubic-bezier(.2,.8,.2,1)", { opacity: "", transform: "" });
+      if (!transOff()) await frames(w.el, [{ opacity: 0, transform: "scale(.985)" }, { opacity: 1, transform: "scale(1)" }], 220, "cubic-bezier(.2,.8,.2,1)", { opacity: "", transform: "" });
     } finally { park(old); end(); }
   }
   /** 從畫面打開另一個畫面。opts.from＝點到的元素位置（從主畫面打開時用來放大）；opts.mode＝"tab" 時原地切換 */
