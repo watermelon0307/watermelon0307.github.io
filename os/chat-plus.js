@@ -285,7 +285,8 @@
         var chS = chOf(who);
         if (W.live && chS && v && Array.isArray(v.chips) && v.chips.length && !v.chips.some(function (c) { return c && c.__sing; })) {
           var hl = v.chips[0];
-          v.chips = [{ __sing: true, name: '🎤 請 TA 唱歌', run: function () { singFor(who); }, bg: hl.bg, ring: hl.ring, ink: hl.ink }].concat(v.chips);
+          v.chips = [{ __sing: true, name: '🎤 請 TA 唱歌', run: function () { singFor(who); }, bg: hl.bg, ring: hl.ring, ink: hl.ink },
+            { __watch: true, name: '🎬 一起看影片', run: function () { try { sessionStorage.setItem('warmth.watch.char', chS.id); } catch (er) { /* 略過 */ } W.go('Watch.html'); }, bg: hl.bg, ring: hl.ring, ink: hl.ink }].concat(v.chips);
         }
       } catch (e) { console.warn('[chat-plus]', e); }
       return v;

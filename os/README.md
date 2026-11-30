@@ -142,4 +142,8 @@
   `claude-shim.js`：在 WARMTH OS 裡打開時，把頁面原本呼叫的 `window.claude.use('sample').json()` 接到 `/api/ai/design`（沒設定 AI 時不提供，遊戲用自己的離線模板），
   `use('downloads').save()` 改成瀏覽器下載。各自的存檔鍵：`tycoon-save`／`dice-prefs`、`embroidery-atelier-profile-v1`＋IndexedDB `embroidery-atelier`、`wgc_*`。
   Mochi Lab 的 `index.html` 需要同資料夾的 `app.js`（壓縮檔裡沒有），所以還沒接上。
+- `Watch.html`＋`watch.js`／`watch.css`：一起看。YouTube（嵌入播放器，用 postMessage 讀播放時間）、bilibili（嵌入，手動「播放中」計時）、直接的影片網址與手機裡的影片（`<video>`，可截圖給 TA 看）；
+  其他網站用「外部播放」只負責聊。聊天走真的對話：後端新增動作 `watch_start`／`watch_tick`（播放中安靜一陣子讓 TA 自然開口，不新增使用者訊息）／`watch_end`。
+  TA 的回覆會念出來（瀏覽器語音，依角色 `data.voice`），念的時候影片音量自動壓低。入口：聊天室快捷鈕「🎬 一起看影片」。
+  其他畫面可以定義 `window.__wosViewingConv()` 告訴靈動島「我正在看這段聊天」，就不會再跳那段聊天的通知。
 

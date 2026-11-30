@@ -117,6 +117,7 @@
     ['Gallery', '心象美術館', 'life', I.mood, '#E8D1A4', '#192D4E', 'weightless-blue'],
     ['Debate', '辯論社', 'play', I.forum, '#D9C7A6', '#526F92', 'none'],
     ['Library', '角色庫', 'chat', I.me, '#DCE6FF', '#9FB4F0', 'pastel-whimsy'],
+    ['Watch', '一起看', 'play', I.camera, '#F2C47E', '#E59B5B', 'none'],
     ['Tycoon', '餘溫大富翁', 'play', I.gacha, '#FFE7A8', '#F2A65A', 'none'],
     ['Embroidery', '刺繡物語', 'play', I.gacha, '#FFD3E2', '#C98FB8', 'none'],
     ['GameCreator', '遊戲工坊', 'play', I.gacha, '#D9CCFF', '#8F7BFF', 'none'],

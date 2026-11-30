@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>一起看</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Watch"></script>
+<link rel="stylesheet" href="watch.css">
+</head>
+<body>
+<div id="wtroot" data-wos-root>
+  <div class="wt-glow" aria-hidden="true"></div>
+  <header class="wt-top">
+    <button class="wt-ic" data-w="back" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="wt-tt"><small>WATCH TOGETHER</small><b id="wtwho">一起看</b></div>
+    <button class="wt-ic wt-av" data-w="who" aria-label="換一位一起看的人"><img id="wtav" alt=""></button>
+  </header>
+  <main id="wtview" class="wt-view"></main>
+  <div id="wtsheet" class="wt-sheetwrap" hidden></div>
+  <div id="wttoast" class="wt-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="watch.js"></script>
+</body>
+</html>

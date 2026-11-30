@@ -602,7 +602,10 @@
   function topFrameWin() { try { const f = document.querySelector(".wos-win.top iframe"); return f ? f.contentWindow : null; } catch { return null; } }
   function viewingConv() {
     const O = OS();
-    if (!O || O.current !== "Main") return null;
+    if (!O) return null;
+    // 其他畫面（例如「一起看」）也可以說自己正在看哪段聊天：window.__wosViewingConv()
+    try { const w0 = topFrameWin(); if (w0 && typeof w0.__wosViewingConv === "function") { const v0 = w0.__wosViewingConv(); if (v0) return v0; } } catch { /* 略過 */ }
+    if (O.current !== "Main") return null;
     try { const w = topFrameWin(), inst = w && w.WOS && w.WOS.instance(); return inst && inst.__viewingConv ? inst.__viewingConv() : null; } catch { return null; }
   }
   function openConv(convId) {
