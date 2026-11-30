@@ -1462,6 +1462,7 @@
       '.wos-dial .ca-date{font-size:12.5px;fill:#9AA9CF;letter-spacing:.06em;font-family:inherit}' +
       '.wos-dial .ca-sub{font-size:11.5px;fill:rgba(167,184,208,.5);letter-spacing:.14em;font-family:inherit;transition:fill .3s}' +
       '.wos-dial.away .ca-sub{fill:#D1B991;letter-spacing:.05em}' +
+      '.wos-dial .ca-tip{font-size:10.5px;fill:rgba(167,184,208,.5);letter-spacing:.14em;font-family:inherit}' +
       '.wos-dial .ca-fadeable{transition:opacity .24s ease}.wos-dial.carded .ca-fadeable{opacity:0}' +
       '.wos-dial .ca-card{opacity:0;transform:translateY(6px);transition:opacity .24s ease,transform .24s ease;pointer-events:none}' +
       '.wos-dial.carded .ca-card{opacity:1;transform:none;pointer-events:auto;cursor:pointer}' +
@@ -1473,10 +1474,34 @@
       '.wos-dial .ca-now{opacity:0;transition:opacity .3s}.wos-dial.away .ca-now{opacity:1}' +
       '.wos-dial .ca-say,.wos-dial .ca-dig{transition:opacity .3s ease,fill .3s}' +
       '.wos-dial.locket .ca-say,.wos-dial.locket .ca-dig,.wos-dial.locket .ca-date,.wos-dial.locket .ca-sub{opacity:0}' +
-      '.wos-dial .ca-lk{transform-box:fill-box;transform-origin:center;transform:scale(.16);opacity:0;transition:transform .5s cubic-bezier(.2,1.15,.3,1),opacity .26s ease;filter:drop-shadow(0 10px 22px rgba(4,8,22,.6))}' +
-      '.wos-dial.locket .ca-lk{transform:scale(1);opacity:1}' +
-      '.wos-dial .ca-blade{transform-box:fill-box;transform-origin:50% 100%;transition:transform .66s cubic-bezier(.3,.9,.2,1),opacity .5s ease}' +
-      '.wos-dial.locket .ca-blade{transform:translateY(-58px) rotate(46deg) scale(.7);opacity:0}' +
+      /* 懷錶：外殼、錶冠、可掀的錶蓋（真的 3D 鉸鏈） */
+      '.wos-pw{position:absolute;left:50%;top:' + (244 / 352 * 100).toFixed(3) + '%;width:0;height:0;pointer-events:none;perspective:820px;z-index:3;' +
+        'transform:translateY(80px) scale(.185);transition:transform .62s cubic-bezier(.2,1.1,.3,1),opacity .3s ease}' +
+      '.wos-pw.open{transform:translateX(12px)}.wos-pw.hide{opacity:0}' +
+      '.wos-pw *{pointer-events:none}' +
+      '.pw-spin,.pw-tilt{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d}' +
+      '.wos-pw:not(.open) .pw-spin{animation:wosPwSwing 3.2s ease-in-out infinite alternate;transform-origin:0 -150px}' +
+      '.wos-pw.spin .pw-spin{animation:wosPwSpin .9s cubic-bezier(.2,.9,.3,1) both}' +
+      '@keyframes wosPwSwing{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}' +
+      '@keyframes wosPwSpin{from{transform:rotateY(-360deg)}to{transform:rotateY(0deg)}}' +
+      '.pw-case{position:absolute;left:-110px;top:-110px;width:220px;height:220px;border-radius:50%;padding:6px;' +
+        'background:conic-gradient(from 215deg,#F6E8C9,#B78F56,#FBF1DA,#A57E48,#F0DCB4,#C39B63,#FAEFD6,#B08650,#F6E8C9);' +
+        'box-shadow:0 16px 34px -12px rgba(4,8,22,.8),inset 0 0 0 1px rgba(255,255,255,.55),inset 0 -2px 4px rgba(90,60,20,.4)}' +
+      '.pw-face{display:block;width:208px;height:208px;border-radius:50%;box-shadow:inset 0 2px 6px rgba(90,70,40,.35)}' +
+      '.pw-bow{position:absolute;left:-9px;top:-128px;width:18px;height:20px;border-radius:5px 5px 3px 3px;background:linear-gradient(90deg,#B78F56,#F6E8C9 45%,#C39B63);box-shadow:inset 0 0 0 .6px rgba(90,60,20,.5)}' +
+      '.pw-bow::before{content:"";position:absolute;left:-10px;top:-30px;width:32px;height:32px;border-radius:50%;border:4px solid #D8B77C;box-shadow:inset 0 0 0 .8px #8E6E3C,0 0 0 .8px #8E6E3C}' +
+      '.pw-hinge{position:absolute;left:-117px;top:-12px;width:9px;height:24px;border-radius:4px;background:linear-gradient(90deg,#A57E48,#F0DCB4,#B78F56);box-shadow:0 0 0 .6px rgba(90,60,20,.5)}' +
+      '.pw-lid{position:absolute;left:-110px;top:-110px;width:220px;height:220px;transform-style:preserve-3d;transform-origin:0 50%;transform:translateZ(2px) rotateY(0deg);transition:transform .9s cubic-bezier(.3,.9,.25,1.05) .28s}' +
+      '.wos-pw.open .pw-lid{transform:translateZ(2px) rotateY(-107deg)}' +
+      '.wos-pw.closing .pw-lid{transition-delay:0s;transition-duration:.55s}' +
+      '.wos-pw.closing{transition-delay:.42s}' +
+      '.pw-out,.pw-in{position:absolute;inset:0;border-radius:50%;-webkit-backface-visibility:hidden;backface-visibility:hidden}' +
+      '.pw-out{background:repeating-conic-gradient(from 0deg,rgba(120,84,30,.16) 0deg 1.5deg,rgba(255,250,235,.14) 1.5deg 3deg),radial-gradient(circle at 36% 28%,#FBF1DA,#D9BC86 46%,#A9824C 100%);' +
+        'box-shadow:inset 0 0 0 1px rgba(255,255,255,.6),inset 0 0 0 7px rgba(170,130,70,.35),inset 0 0 0 8px rgba(255,250,235,.5),inset 0 -8px 18px rgba(90,60,20,.4);display:flex;align-items:center;justify-content:center}' +
+      '.pw-out::before{content:"";position:absolute;inset:26px;border-radius:50%;box-shadow:0 0 0 1px rgba(120,84,30,.45),0 0 0 2.5px rgba(255,250,235,.35),inset 0 0 0 1px rgba(120,84,30,.3)}' +
+      '.pw-out b{position:relative;width:70px;height:70px;background:radial-gradient(circle at 40% 34%,#FFF8E6,#C9A066);clip-path:polygon(50% 0,58% 40%,100% 50%,58% 60%,50% 100%,42% 60%,0 50%,42% 40%);filter:drop-shadow(0 1px 1px rgba(90,60,20,.6))}' +
+      '.pw-in{transform:rotateY(180deg);background:radial-gradient(circle at 60% 30%,#FFFDF6,#EBDDBE 55%,#C9AE7A);box-shadow:inset 0 0 0 7px rgba(170,130,70,.4),inset 0 0 0 8px rgba(255,250,235,.6),inset 0 6px 16px rgba(90,60,20,.3);display:flex;align-items:center;justify-content:center}' +
+      '.pw-in span{font-family:' + SERIF + ';font-style:italic;font-size:17px;line-height:1.35;letter-spacing:.08em;color:rgba(110,80,36,.75);text-align:center}' +
       '.wos-dial .ca-pol{filter:drop-shadow(0 1.6px 2.4px rgba(70,56,30,.3))}' +
       '.wos-dial .ca-hubt{font-family:' + SERIF + ';font-weight:600;font-size:13px;fill:#2A2F45;dominant-baseline:central;font-variant-numeric:lining-nums}' +
       '.wos-dial .ca-cap{font-family:"Iansui","Noto Sans TC",sans-serif;font-size:6.4px;fill:#8A7C66;dominant-baseline:central}' +
@@ -1507,6 +1532,7 @@
       return d + 'Z';
     }
     function rot(el, deg) { el.setAttribute('transform', 'rotate(' + deg.toFixed(3) + ' ' + CX + ' ' + CY + ')'); }
+    function rot2(el, deg) { el.setAttribute('transform', 'rotate(' + deg.toFixed(2) + ' 195 244)'); }
 
     var D = null, hero = null, dateEl = null, dateTail = '';
     function buildDial(svg) {
@@ -1570,25 +1596,32 @@
       var say = E('text', { x: CX, y: 190, 'class': 'ca-say' }, g);
       var dig = E('text', { x: CX, y: 252, 'class': 'ca-dig' }, g), dMain = E('tspan', {}, dig), dSec = E('tspan', { 'class': 'ca-sec', dx: 6 }, dig);
       var date = E('text', { x: CX, y: 284, 'class': 'ca-date ca-fadeable' }, g);
-      var sub = E('text', { x: CX, y: 310, 'class': 'ca-sub ca-fadeable' }, g);
-      // ── 中間的相片盤：像相機光圈一樣打開，五格拍立得繞著轉（點中間開合）──
+      var sub = E('text', { x: CX, y: 310, 'class': 'ca-sub ca-fadeable' }, g), tip = E('text', { x: CX - 32, y: 328, 'class': 'ca-tip ca-fadeable', style: 'text-anchor:end' }, g), tip2 = E('text', { x: CX + 32, y: 328, 'class': 'ca-tip ca-fadeable', style: 'text-anchor:start' }, g);
+      // ── 懷錶：掛在鐘盤中間的小懷錶，點一下放大、掀蓋；裡面是五格相片繞著一只會走的小錶 ──
       var cg = E('radialGradient', { id: 'caCream', cx: LX, cy: LY - 30, r: LR * 1.25, gradientUnits: 'userSpaceOnUse' }, defs);
       E('stop', { offset: '0', 'stop-color': '#FFFDF8' }, cg); E('stop', { offset: '.6', 'stop-color': '#F5EEE1' }, cg); E('stop', { offset: '1', 'stop-color': '#E4D8C4' }, cg);
       E('rect', { x: -17, y: -21, width: 34, height: 34, rx: 1.6 }, E('clipPath', { id: 'caPol' }, defs));
-      var lk = E('g', { 'class': 'ca-lk' }, g);
-      E('circle', { cx: LX, cy: LY, r: LR, fill: 'url(#caCream)', stroke: '#D1B991', 'stroke-width': 1.3 }, lk);
+      var pw = doc.createElement('div'); pw.className = 'wos-pw';
+      pw.innerHTML = '<div class="pw-spin"><div class="pw-tilt"><i class="pw-bow"></i><i class="pw-hinge"></i><div class="pw-case"></div>' +
+        '<div class="pw-lid"><div class="pw-out"><b></b></div><div class="pw-in"><span>time,<br>kept warm</span></div></div></div></div>';
+      svg.parentElement.appendChild(pw);
+      var fsvg = E('svg', { viewBox: (LX - LR) + ' ' + (LY - LR) + ' ' + LR * 2 + ' ' + LR * 2, 'class': 'pw-face' });
+      pw.querySelector('.pw-case').appendChild(fsvg);
+      var lk = E('g', { 'class': 'wos-dial' }, fsvg);   // 沿用鐘盤的字體樣式
+      E('circle', { cx: LX, cy: LY, r: LR, fill: 'url(#caCream)' }, lk);
       E('circle', { cx: LX, cy: LY, r: LR - 5.5, fill: 'none', stroke: '#BFA87C', 'stroke-opacity': .7, 'stroke-width': .7, 'stroke-dasharray': '1.2 4.2', 'stroke-linecap': 'round' }, lk);
       E('circle', { cx: LX, cy: LY, r: ORB, fill: 'none', stroke: '#CDBB98', 'stroke-opacity': .5, 'stroke-width': .5 }, lk);
       var wheel = E('g', {}, lk), slots = [];
       for (i = 0; i < 5; i++) slots.push(E('g', { 'class': 'ca-pol' }, wheel));
-      E('circle', { cx: LX, cy: LY, r: 23, fill: '#FFFDF8', stroke: '#D1B991', 'stroke-width': 1 }, lk);
-      E('circle', { cx: LX, cy: LY, r: 19.5, fill: 'none', stroke: '#D9C9A6', 'stroke-width': .5 }, lk);
-      var hubT = E('text', { x: LX, y: LY + 1.5, 'class': 'ca-hubt' }, lk);
-      E('path', { d: 'M' + (LX - 4) + ' ' + (LY + 12) + 'h8', stroke: '#BFA87C', 'stroke-width': .8, 'stroke-linecap': 'round' }, lk);
-      for (i = 0; i < 5; i++) {   // 五片光圈葉片：蓋著的時候是一整面奶油色，打開時往外旋開
-        var bg = E('g', { transform: 'rotate(' + (i * 72) + ' ' + LX + ' ' + LY + ')' }, lk), a0 = -36 * RAD, a1 = 36 * RAD, rr = LR - 1.2;
-        E('path', { 'class': 'ca-blade', style: 'transition-delay:' + (0.16 + i * 0.035) + 's', d: 'M' + LX + ' ' + LY + 'L' + (LX + rr * Math.sin(a0)).toFixed(2) + ' ' + (LY - rr * Math.cos(a0)).toFixed(2) + 'A' + rr + ' ' + rr + ' 0 0 1 ' + (LX + rr * Math.sin(a1)).toFixed(2) + ' ' + (LY - rr * Math.cos(a1)).toFixed(2) + 'Z', fill: i % 2 ? '#F3EBDC' : '#FAF5EA', stroke: '#D1B991', 'stroke-width': .7, 'stroke-linejoin': 'round' }, bg);
-      }
+      // 中心的小錶：十二個刻點＋時針分針，跟著外圈撥到的時間走
+      E('circle', { cx: LX, cy: LY, r: 24, fill: '#FFFDF8', stroke: '#C9A66B', 'stroke-width': 1.4 }, lk);
+      E('circle', { cx: LX, cy: LY, r: 20.6, fill: 'none', stroke: '#E2D3B2', 'stroke-width': .5 }, lk);
+      var hk = '';
+      for (i = 0; i < 12; i++) { a = i * 30 * RAD; var q0 = i % 3 ? 18.2 : 16.4; hk += 'M' + (LX + q0 * Math.sin(a)).toFixed(2) + ' ' + (LY - q0 * Math.cos(a)).toFixed(2) + 'L' + (LX + 19.6 * Math.sin(a)).toFixed(2) + ' ' + (LY - 19.6 * Math.cos(a)).toFixed(2); }
+      E('path', { d: hk, stroke: '#8E7B5A', 'stroke-width': .8, 'stroke-linecap': 'round', fill: 'none' }, lk);
+      var hubH = E('path', { d: 'M' + LX + ' ' + (LY + 3) + 'L' + (LX - 1.3) + ' ' + LY + 'L' + LX + ' ' + (LY - 10.5) + 'L' + (LX + 1.3) + ' ' + LY + 'Z', fill: '#2A2F45' }, lk);
+      var hubM = E('path', { d: 'M' + LX + ' ' + (LY + 4) + 'L' + (LX - .9) + ' ' + LY + 'L' + LX + ' ' + (LY - 16) + 'L' + (LX + .9) + ' ' + LY + 'Z', fill: '#2A2F45' }, lk);
+      E('circle', { cx: LX, cy: LY, r: 1.7, fill: '#C9A66B' }, lk);
       var hit = E('rect', { x: 0, y: 0, width: 390, height: 352, fill: 'transparent' }, g);
       // 事件卡片
       var card = E('g', { 'class': 'ca-card' }, g);
@@ -1602,15 +1635,15 @@
       E('rect', { x: 14, y: 6, width: 92, height: 26, rx: 13, fill: '#202936', 'fill-opacity': .9, stroke: '#D1B991', 'stroke-opacity': .55, 'stroke-width': .8 }, pill);
       E('path', { d: 'M27 19a5 5 0 1 0 1.6-3.7M27 12.6v3h3', fill: 'none', stroke: '#D1B991', 'stroke-width': 1.1, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, pill);
       var pillT = E('text', { x: 68, y: 23 }, pill);
-      D = { svg: svg, g: g, gH: gH, gEv: gEv, gM: gM, gears: GS, say: say, dMain: dMain, dSec: dSec, date: date, sub: sub, hit: hit, card: card, cIcon: cIcon, c1: c1, c2: c2, c3: c3, pill: pill, pillT: pillT, marks: [], nowMark: null, slots: slots, hubT: hubT };
+      D = { svg: svg, g: g, gH: gH, gEv: gEv, gM: gM, gears: GS, say: say, dMain: dMain, dSec: dSec, date: date, sub: sub, hit: hit, card: card, cIcon: cIcon, c1: c1, c2: c2, c3: c3, pill: pill, pillT: pillT, tip: tip, tip2: tip2, marks: [], nowMark: null, slots: slots, hubH: hubH, hubM: hubM, pw: pw, tilt: pw.querySelector('.pw-tilt') };
       for (i = 0; i < 5; i++) drawSlot(i);
-      placeWheel(); if (LK.open) g.classList.add('locket');
+      placeWheel(); if (LK.open) { g.classList.add('locket'); pw.classList.add('open'); }
       wire(D); lastKey = ''; evSig = '';
     }
 
     // ── 相片盤：五格相片存在這台裝置；左右拖＝轉盤，點空格＝放照片，點最上面那張＝放大看 ──
     var LX = 195, LY = 244, LR = 104, ORB = 62, PKEY = 'warmth.clock.photos.v1', TILT = [-5, 3.5, -2.5, 6, -4];
-    var LK = { open: false, phi: 0, v: 0, mode: 'idle', target: 0, photos: [null, null, null, null, null], top: -1 };
+    var LK = { open: false, phi: 0, v: 0, mode: 'idle', target: 0, photos: [null, null, null, null, null], top: -1, tx: 0, ty: 0, cx: 0, cy: 0 };   // tx/ty：手指按著時錶身傾斜的目標角度
     try { var pv = JSON.parse(localStorage.getItem(PKEY) || 'null'); if (Array.isArray(pv)) for (var pi = 0; pi < 5; pi++) LK.photos[pi] = pv[pi] && pv[pi].src ? pv[pi] : null; } catch (e) { /* 略過 */ }
     function savePhotos() { try { localStorage.setItem(PKEY, JSON.stringify(LK.photos)); return true; } catch (e) { try { W.toast(T('clock.photo.full', '這台裝置的空間不夠存這張照片')); } catch (er) { /* 略過 */ } return false; } }
     function drawSlot(i) {
@@ -1639,7 +1672,10 @@
     function setLocket(on) {
       if (!D || LK.open === on) return;
       LK.open = on; D.g.classList.toggle('locket', on);
-      if (on) { LK.phi = still() ? 0 : -150; LK.target = 0; LK.v = 0; LK.mode = 'spring'; }   // 打開時轉著落定
+      D.pw.classList.toggle('closing', !on); D.pw.classList.toggle('open', on); if (!on) D.pw.classList.remove('spin');
+      if (on && !still()) { D.pw.classList.remove('spin'); void D.pw.offsetWidth; D.pw.classList.add('spin'); }   // 放大時整只錶轉一圈
+      if (on) { LK.phi = still() ? 0 : -150; LK.target = 0; LK.v = 0; LK.mode = 'spring'; }   // 掀蓋後相片轉著落定
+      LK.tx = 0; LK.ty = 0;
       try { navigator.vibrate && navigator.vibrate(6); } catch (e) { /* 略過 */ }
       lastKey = ''; kick();
     }
@@ -1686,7 +1722,7 @@
     }
     function tapLocket(x, y) {
       var dx = x - LX, dy = y - LY;
-      if (dx * dx + dy * dy < 25 * 25) { setLocket(false); return; }   // 點中心：合起來
+      if (dx * dx + dy * dy < 25 * 25) { setLocket(false); return; }   // 點中心的小錶：合起來
       var order = [LK.top, 0, 1, 2, 3, 4];
       for (var k = 0; k < order.length; k++) {
         var i = order[k]; if (i < 0) continue;
@@ -1795,9 +1831,12 @@
       if (sp[1]) { var t1 = E('tspan', { 'class': 'ap' }, D.say); t1.textContent = sp[0]; var t2 = E('tspan', {}, D.say); t2.textContent = sp[1]; }
       D.dMain.textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
       D.date.textContent = dateText(d) + (dateTail ? ' · ' + dateTail : '');
-      D.sub.textContent = away ? offText(off) + '　' + cityLine(p) : T('clock.hint', '拖曳刻度撥動時間 · 點中間打開相片盤');
+      D.sub.textContent = away ? offText(off) + '　' + cityLine(p) : '';
+      var showTip = !away && !LK.open;
+      D.tip.textContent = showTip ? T('clock.hint.l', '拖曳刻度撥動時間') : ''; D.tip2.textContent = showTip ? T('clock.hint.r', '點懷錶打開') : '';
       D.pillT.textContent = T('clock.back', '回到現在');
-      D.hubT.textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
+      rot2(D.hubM, (tod % 60) * 6); rot2(D.hubH, (tod / 60 % 12) * 30);
+      D.pw.classList.toggle('hide', away && !LK.open);
       for (i = 0; i < evs.length; i++) if (evs[i].el && evs[i].type === 'fav') evs[i].el.style.display = Math.abs(evs[i].at - p) < 43200000 ? '' : 'none';
       if (D.nowMark) rot(D.nowMark, todOf(disp(Date.now())) / 4);
       active = near ? near.ev : null;
@@ -1852,8 +1891,11 @@
         if (Math.abs(LK.phi - LK.target) < .1 && Math.abs(LK.v) < 0.002) { LK.phi = LK.target; LK.v = 0; LK.mode = 'idle'; try { navigator.vibrate && navigator.vibrate(3); } catch (er) { /* 略過 */ } }
       }
       if (LK.mode !== 'idle') placeWheel();
+      var tgx = scrub && scrub.wheel ? LK.tx : 0, tgy = scrub && scrub.wheel ? LK.ty : 0, tilting = false;
+      if (Math.abs(tgx - LK.cx) > .05 || Math.abs(tgy - LK.cy) > .05) { var kk = 1 - Math.exp(-dt / 110); LK.cx += (tgx - LK.cx) * kk; LK.cy += (tgy - LK.cy) * kk; tilting = true; } else { LK.cx = tgx; LK.cy = tgy; }
+      if (D.tilt) D.tilt.style.transform = 'rotateX(' + LK.cy.toFixed(2) + 'deg) rotateY(' + LK.cx.toFixed(2) + 'deg)';
       render();
-      if (mode === 'idle' && !scrub && LK.mode === 'idle') tid = setTimeout(function () { tid = 0; kick(); }, off === 0 ? 500 : 250); else raf = requestAnimationFrame(step);
+      if (mode === 'idle' && !scrub && LK.mode === 'idle' && !tilting) tid = setTimeout(function () { tid = 0; kick(); }, off === 0 ? 500 : 250); else raf = requestAnimationFrame(step);
     }
     var scrub = null, lastTap = 0;
     function wire(d) {
@@ -1863,8 +1905,10 @@
       d.hit.addEventListener('pointerdown', function (e) {
         var l = loc(e);
         try { d.hit.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
-        if (LK.open && l.lr <= LR + 2) {   // 相片盤開著：在盤面上拖是轉相片
+        if (LK.open && l.x < LX - LR - 4 && l.y > LY - LR && l.r < R3 - 14) { scrub = { id: e.pointerId, lid: true, moved: 0, hist: [[0, 0]], x: l.x, y: l.y }; return; }   // 按在掀開的錶蓋上：放開時合上
+        if (LK.open && l.lr <= LR + 2) {   // 懷錶開著：在錶面上拖是轉相片
           scrub = { id: e.pointerId, wheel: true, a: l.la, moved: 0, x: l.x, y: l.y, hist: [[performance.now(), LK.phi]] };
+          LK.tx = (l.x - LX) / LR * 13; LK.ty = -(l.y - LY) / LR * 13;
           LK.mode = 'drag'; LK.v = 0; kick(); return;
         }
         scrub = { id: e.pointerId, a: l.a, gear: (l.r < R2 && l.r > R3 - 14) ? 1 / 6 : 4, moved: 0, hist: [[performance.now(), off]], tapA: l.a, tapR: l.r, lr: l.lr };
@@ -1873,9 +1917,11 @@
       d.hit.addEventListener('pointermove', function (e) {
         if (!scrub || e.pointerId !== scrub.id) return;
         var l = loc(e), now = performance.now(), dd;
+        if (scrub.lid) { scrub.moved += Math.abs(l.x - scrub.x) + Math.abs(l.y - scrub.y); scrub.x = l.x; scrub.y = l.y; return; }
         if (scrub.wheel) {
           dd = l.la - scrub.a; if (dd > 180) dd -= 360; if (dd < -180) dd += 360;
           scrub.a = l.la; scrub.moved += Math.abs(l.x - scrub.x) + Math.abs(l.y - scrub.y); scrub.x = l.x; scrub.y = l.y;
+          LK.tx = Math.max(-15, Math.min(15, (l.x - LX) / LR * 13)); LK.ty = Math.max(-15, Math.min(15, -(l.y - LY) / LR * 13));
           if (scrub.moved < 5 || l.lr < 12) return;
           LK.phi += dd; scrub.hist.push([now, LK.phi]); while (scrub.hist.length > 2 && now - scrub.hist[0][0] > 90) scrub.hist.shift();
           return;
@@ -1892,6 +1938,7 @@
         if (!scrub || e.pointerId !== scrub.id) return;
         var s = scrub, now = performance.now(), h0 = s.hist[0], h1 = s.hist[s.hist.length - 1], v = h1[0] - h0[0] > 12 ? (h1[1] - h0[1]) / (h1[0] - h0[0]) : 0;
         scrub = null; d.g.classList.remove('grab');
+        if (s.lid) { if (s.moved < 8 && e.type === 'pointerup') setLocket(false); kick(); return; }
         if (s.wheel) {
           if (s.moved < 5 && e.type === 'pointerup') { LK.mode = 'idle'; tapLocket(s.x, s.y); kick(); return; }
           if (Math.abs(v) > 0.05 && e.type === 'pointerup') { LK.v = Math.max(-1.5, Math.min(1.5, v)); LK.mode = 'coast'; } else { LK.v = 0; LK.target = Math.round(LK.phi / 72) * 72; LK.mode = 'spring'; }
