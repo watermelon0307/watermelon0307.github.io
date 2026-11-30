@@ -1,0 +1,347 @@
+/* WARMTH OS · 群聊資訊頁與子頁（共用 group.js 的 window.GR）
+   群組資料（成員、頭像與封面、名稱、簡介與標籤、公告、群規、群號與邀請）、群組空間（相冊、文件、活動、群組記憶、搜尋）、
+   個人化（我的群暱稱、聊天主題、免打擾、置頂、提示音）、進階管理（AI 成員設定、群組權限、入群審核）、清空與解散。 */
+(function () {
+  'use strict';
+  var G = window.GR; if (!G) return;
+  var $ = G.$, esc = G.esc, ico = G.ico, S = G.S, st = G.st, I = G.I;
+  var MEMK = [['history', '群組歷史'], ['shared', '共同經歷'], ['slang', '群內用語'], ['consensus', '群組共識'], ['relation', '成員關係'], ['knowledge', '共享知識'], ['milestone', '群組大事記']];
+  var TONES = [['', '預設（無聲）'], ['crystal', '水晶'], ['bell', '小鈴'], ['soft', '柔和'], ['wood', '木琴'], ['none', '關閉']];
+  var LV = ['初識', '熟絡', '熱鬧', '默契', '老友', '家人', '傳說'];
+  function g() { return S.conv; }
+  function level() { var n = S.msgs.filter(function (m) { return m.kind !== 'system'; }).length; var lv = Math.min(10, 1 + Math.floor(n / 12)); return { lv: lv, name: LV[Math.min(LV.length - 1, Math.floor((lv - 1) / 1.5))] }; }
+  function row(act, title, sub, right) { return '<button type="button" class="g-irow" data-g="' + act + '"><span class="t"><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>' + (right || '') + ico(I.chev, 'ch') + '</button>'; }
+  function swRow(act, title, sub, on) { return '<button type="button" class="g-irow sw" data-g="' + act + '" role="switch" aria-checked="' + !!on + '"><span class="t"><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span><i class="g-swi" aria-hidden="true"></i></button>'; }
+  function sec(t, en) { return '<h3 class="g-isec"><span>' + t + '</span><em>' + en + '</em></h3>'; }
+
+  G.infoHtml = function () {
+    var c = g(), s = st(c), t = G.theme(c), ty = G.typeOf(c), lv = level();
+    var cover = s.cover && s.cover.image ? 'url("' + String(s.cover.image).replace(/"/g, '') + '") center/cover' : 'radial-gradient(120% 90% at 20% 0%, rgba(255,255,255,.35), transparent 60%), linear-gradient(150deg,' + t.a + ',' + t.b + ')';
+    var anns = (s.announcements || []).length || (s.announcement ? 1 : 0);
+    var h = G.bar('群聊資訊', '<button type="button" class="g-pill" data-g="i-back" aria-label="返回聊天室">' + ico(I.back) + '聊天</button>');
+    h += '<main class="g-scroll g-info">';
+    h += '<section class="g-ihero"><div class="g-icover" style="background:' + cover + '"></div><div class="g-iid">' + G.gIcon(c, 78) +
+      '<h2>' + esc(c.title || '群組') + '</h2><p class="meta"><span class="ty">' + esc(ty.zh) + '</span><span class="mono">群號 ' + esc(G.groupNo(c)) + '</span><span class="lv">Lv.' + lv.lv + ' ' + lv.name + '</span></p>' +
+      (s.intro ? '<p class="intro">' + esc(s.intro) + '</p>' : '') + ((s.tags || []).length ? '<p class="tags">' + s.tags.map(function (x) { return '<span>#' + esc(x) + '</span>'; }).join('') + '</p>' : '') + '</div></section>';
+    h += '<div class="g-iquick">' + [['search', '搜尋紀錄', I.search], ['i-album', '群相冊', I.photo], ['i-files', '群文件', 'M6 3.5h8l4 4V20H6zM14 3.5V8h4M9 13h6M9 16.5h6'], ['i-acts', '群活動', I.act]].map(function (x) { return '<button type="button" data-g="' + x[0] + '"><span>' + ico(x[2]) + '</span>' + x[1] + '</button>'; }).join('') + '</div>';
+    // 成員
+    var mem = c.members.slice(0, 7);
+    h += sec('群聊成員', (c.members.length + 1) + ' 位');
+    h += '<div class="g-icard"><div class="g-imembers"><button type="button" class="g-im me" data-g="i-me">' + G.av({ name: s.myNick || '我' }, 46) + '<b>' + esc(s.myNick || '我') + '</b><i class="g-role own">群主</i></button>' +
+      mem.map(function (id) { var ch = S.byId[id], ro = (s.roles || {})[id] === 'admin', mu = (s.muted || []).indexOf(id) >= 0; return '<button type="button" class="g-im" data-g="who" data-id="' + esc(id) + '">' + G.av(ch, 46) + '<b>' + esc(G.nameOf(id)) + '</b>' + (ro ? '<i class="g-role">管理員</i>' : mu ? '<i class="g-role mu">禁言</i>' : '') + '</button>'; }).join('') +
+      '<button type="button" class="g-im add" data-g="i-add" aria-label="邀請成員"><span class="g-addc">' + ico(I.plus) + '</span><b>邀請</b></button></div>' +
+      (c.members.length > 7 ? '<button type="button" class="g-imore" data-g="i-members">查看全部 ' + (c.members.length + 1) + ' 位成員' + ico(I.chev) + '</button>' : '<button type="button" class="g-imore" data-g="i-members">管理成員、群暱稱與頭銜' + ico(I.chev) + '</button>') + '</div>';
+    h += sec('群組資料', 'PROFILE');
+    h += '<div class="g-icard">' + row('i-name', '群聊名稱', esc(c.title || '')) + row('i-look', '群頭像與封面', s.cover && s.cover.image ? '自訂封面' : '主題漸層') + row('i-intro', '群簡介與標籤', esc(s.intro || '還沒有簡介')) +
+      row('ann', '群公告', anns ? anns + ' 篇' : '還沒有公告') + row('i-rules', '群規', esc(s.rules ? String(s.rules).slice(0, 26) : '還沒有群規')) + row('i-invite', '群號與邀請', 'No. ' + esc(G.groupNo(c))) + '</div>';
+    h += sec('群組空間', 'SPACE');
+    h += '<div class="g-icard">' + row('i-album', '群相冊', albumItems().length + ' 張') + row('i-files', '群文件', '存在這台裝置') + row('i-acts', '群活動', (s.activities || []).length + ' 個') +
+      row('mem', '群組記憶', (s.sharedMemory === false ? '已關閉 · ' : '') + (s.groupMemory || []).filter(function (x) { return !x.archived; }).length + ' 條') + row('pins', '置頂訊息', (s.pins || []).length + ' 則') + row('search', '搜尋聊天紀錄', '關鍵字與日期') + '</div>';
+    h += sec('個人化設定', 'PERSONAL');
+    h += '<div class="g-icard">' + row('i-mynick', '我的群暱稱', esc(s.myNick || '還沒設定')) +
+      '<div class="g-irow static"><span class="t"><b>聊天主題</b><small>' + esc(t.n) + '</small></span><span class="g-ithemes">' + G.THEMES.map(function (x) { return '<button type="button" data-g="i-theme" data-v="' + x.id + '" aria-pressed="' + (t.id === x.id) + '" aria-label="' + x.n + '" style="background:linear-gradient(150deg,' + x.a + ',' + x.b + ')"></button>'; }).join('') + '</span></div>' +
+      swRow('i-dnd', '訊息免打擾', '不響提示音、不顯示未讀數字', s.dnd) + swRow('i-top', '置頂聊天', '在群聊列表的最上面', c.pinned) +
+      row('i-tone', '專屬提示音', (TONES.filter(function (x) { return x[0] === (s.tone || ''); })[0] || TONES[0])[1]) + '</div>';
+    h += sec('進階管理', 'ADVANCED');
+    var md = G.MODES.filter(function (x) { return x.id === (s.speakMode || 'natural'); })[0] || G.MODES[1];
+    h += '<div class="g-icard">' + row('i-ai', 'AI 成員設定', esc(md.zh) + (s.activity && s.activity.enabled ? ' · 定時活動 ' + esc(s.activity.time) : '')) + row('i-perm', '群組權限', '群主、管理員、普通成員') +
+      row('i-priv', '入群審核', esc((G.PRIVACY.filter(function (x) { return x[0] === (s.privacy || 'private'); })[0] || G.PRIVACY[0])[1])) + '</div>';
+    h += '<div class="g-idanger"><button type="button" class="g-btn" data-g="i-clear">清空聊天紀錄</button><button type="button" class="g-btn bad" data-g="i-del">解散群組</button></div>';
+    return h + '</main>';
+  };
+
+  // ---------- 子頁 ----------
+  function save(patch, msg, extra) { return G.saveSettings(patch, extra).then(function () { if (msg) G.toast(msg); if (S.view === 'info') keepRender(); }, function (e) { G.toast('沒有存成功：' + e.message); }); }
+  function keepRender() { var sc = $('.g-scroll'), y = sc ? sc.scrollTop : 0; G.render(); var sc2 = $('.g-scroll'); if (sc2) sc2.scrollTop = y; }
+  function textSheet(title, sub, val, max, rows, cb) {
+    G.sheet(G.sheetHead(title, sub) + '<div class="g-sbody">' + (rows > 1 ? '<textarea class="g-ta" data-in="v" rows="' + rows + '" maxlength="' + max + '" data-first>' + esc(val || '') + '</textarea>' : '<input class="g-inp" type="text" data-in="v" maxlength="' + max + '" value="' + esc(val || '') + '" data-first>') +
+      '<div class="g-row2"><button type="button" class="g-btn" data-sx="close">取消</button><button type="button" class="g-btn p" data-sx="ok">儲存</button></div></div>', title, function (k) { if (k !== 'ok') return; var v = ($('[data-in="v"]') || {}).value || ''; G.closeSheet(); cb(v.trim()); });
+  }
+  function albumItems() {
+    var s = st(g()), out = (s.album || []).map(function (a) { return { url: a.url, at: a.at, by: a.by }; });
+    S.msgs.forEach(function (m) { if (m.kind === 'image') { var u = /^\/uploads\//.test(String(m.content).trim()) ? String(m.content).trim() : (m.meta && (m.meta.url || m.meta.image)) || ''; if (u && !out.some(function (x) { return x.url === u; })) out.push({ url: u, at: m.createdAt, by: m.sender }); } });
+    return out.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+  }
+  function album() {
+    var items = albumItems();
+    G.sheet(G.sheetHead('群相冊', items.length + ' 張 · 群裡傳過的照片也會收進來') + '<div class="g-sbody"><label class="g-upl"><input type="file" accept="image/*" data-in="al-file" hidden><span>' + ico(I.plus) + ' 上傳照片到相冊</span></label><div class="g-album">' +
+      (items.length ? items.map(function (a) { return '<button type="button" class="g-ph" data-sx="view" data-u="' + esc(a.url) + '" style="background-image:url(&quot;' + esc(a.url) + '&quot;)" aria-label="看大圖"></button>'; }).join('') : '<p class="g-hint">還沒有照片</p>') + '</div></div>', '群相冊', function (k, b) {
+      if (k === 'view') { var u = b.getAttribute('data-u'); G.sheet(G.sheetHead('照片') + '<div class="g-sbody"><img class="g-big" src="' + esc(u) + '" alt=""><div class="g-row2"><button type="button" class="g-btn" data-sx="back">返回相冊</button><button type="button" class="g-btn p" data-sx="share">傳到群裡</button></div></div>', '照片', function (kk) { if (kk === 'back') album(); if (kk === 'share') { G.closeSheet(); G.api('/api/conversations/' + encodeURIComponent(g().id) + '/messages', { body: { text: '', image: u } }).then(function () { G.toast('已傳到群裡'); G.loadMsgs(); }); } }); }
+    });
+  }
+  // 群文件：存在這台裝置的 IndexedDB（後端只收圖片與音訊）
+  function fdb() { return new Promise(function (res, rej) { var r = indexedDB.open('warmth-group-files', 1); r.onupgradeneeded = function () { r.result.createObjectStore('files', { keyPath: 'id' }); }; r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); }
+  function fAll(gid) { return fdb().then(function (d) { return new Promise(function (res) { var q = d.transaction('files').objectStore('files').getAll(); q.onsuccess = function () { res((q.result || []).filter(function (f) { return f.gid === gid; }).sort(function (a, b) { return b.at - a.at; })); }; q.onerror = function () { res([]); }; }); }).catch(function () { return []; }); }
+  function fPut(o) { return fdb().then(function (d) { return new Promise(function (res, rej) { var q = d.transaction('files', 'readwrite').objectStore('files').put(o); q.onsuccess = function () { res(o); }; q.onerror = function () { rej(q.error); }; }); }); }
+  function fDel(id) { return fdb().then(function (d) { return new Promise(function (res) { var q = d.transaction('files', 'readwrite').objectStore('files').delete(id); q.onsuccess = q.onerror = function () { res(); }; }); }); }
+  function kb(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+  function files() {
+    fAll(g().id).then(function (list) {
+      G.sheet(G.sheetHead('群文件', '存在這台裝置；文字檔可以分享給 TA 們讀') + '<div class="g-sbody"><label class="g-upl"><input type="file" data-in="fi-file" hidden><span>' + ico(I.plus) + ' 上傳文件（10MB 以內）</span></label><div class="g-files">' +
+        (list.length ? list.map(function (f) { return '<div class="g-file"><span class="fic">' + esc((f.name.split('.').pop() || 'FILE').slice(0, 4).toUpperCase()) + '</span><span class="t"><b>' + esc(f.name) + '</b><small>' + kb(f.size) + ' · ' + G.dayLabel(f.at) + '</small></span><button type="button" data-sx="dl" data-id="' + esc(f.id) + '" aria-label="下載">' + ico('M12 4v11M7 10l5 5 5-5M5 20h14') + '</button><button type="button" data-sx="share" data-id="' + esc(f.id) + '" aria-label="分享到群">' + ico('M15 5l5 5-5 5M20 10H9a5 5 0 0 0-5 5v4') + '</button><button type="button" data-sx="rm" data-id="' + esc(f.id) + '" aria-label="刪除">' + ico('M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13') + '</button></div>'; }).join('') : '<p class="g-hint">還沒有文件</p>') + '</div></div>', '群文件', function (k, b) {
+        var id = b.getAttribute('data-id'), f = list.filter(function (x) { return x.id === id; })[0]; if (!f) return;
+        if (k === 'dl') { var u = URL.createObjectURL(f.blob), a = document.createElement('a'); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000); }
+        if (k === 'rm') { fDel(id).then(files); }
+        if (k === 'share') {
+          var isText = /^text\/|json|xml|markdown/.test(f.type) || /\.(txt|md|csv|json)$/i.test(f.name);
+          (isText ? f.blob.text() : Promise.resolve('')).then(function (t) {
+            G.closeSheet();
+            G.send('分享了文件《' + f.name + '》（' + kb(f.size) + '）' + (t ? '：\n' + t.slice(0, 1500) + (t.length > 1500 ? '\n……（後面省略）' : '') : ''));
+          });
+        }
+      });
+    });
+  }
+  function acts() {
+    var list = st(g()).activities || [];
+    G.sheet(G.sheetHead('群活動', '發起後 TA 們會一起討論、表態') + '<div class="g-sbody"><button type="button" class="g-btn p g-wide" data-sx="new">' + ico(I.plus) + ' 發起新活動</button><div class="g-acts-list">' +
+      (list.length ? list.map(function (a) { return '<div class="g-actc"><b>' + esc(a.title) + '</b><small>' + esc(G.dayLabel(a.at)) + (a.desc ? ' · ' + esc(a.desc) : '') + '</small></div>'; }).join('') : '<p class="g-hint">還沒有活動</p>') + '</div></div>', '群活動', function (k) {
+      if (k === 'new') { G.closeSheet(true); var b = document.querySelector('[data-g="t-act"]'); if (b) b.click(); else { G.S.view = 'room'; G.render(); setTimeout(function () { var bb = document.querySelector('[data-g="t-act"]'); if (bb) bb.click(); }, 50); } }
+    });
+  }
+  // 公告：多篇、置頂、請大家確認（成員之後的回覆有「收到／好／確認…」就算確認）
+  function acks(a) {
+    var c = g(); if (!a || !a.at) return [];
+    return c.members.filter(function (id) { return S.msgs.some(function (m) { return m.sender === id && m.createdAt > a.at && /收到|確認|知道|了解|好的|OK|ok|沒問題|👌|👍|看到了/.test(String(m.content)); }); });
+  }
+  function announcements() {
+    var s = st(g()), list = (s.announcements || []).slice();
+    if (!list.length && s.announcement) list = [{ id: 'legacy', text: s.announcement, pinned: true, at: 0 }];
+    list.sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.at || 0) - (a.at || 0); });
+    var n = g().members.length;
+    G.sheet(G.sheetHead('群公告', '可以有多篇，置頂的會顯示在聊天室上方') + '<div class="g-sbody"><div class="g-anns">' +
+      (list.length ? list.map(function (a) { var ak = acks(a); return '<article class="g-anni' + (a.pinned ? ' pin' : '') + '"><p>' + esc(a.text) + '</p><footer><span>' + (a.at ? esc(G.dayLabel(a.at) + ' ' + G.hm(a.at)) : '') + (a.pinned ? ' · 置頂' : '') + '</span><span class="ack">' + (a.at ? '已確認 ' + ak.length + '/' + n + ' ' + ak.map(function (id) { return G.av(S.byId[id], 18); }).join('') : '') + '</span></footer><div class="g-annbtns"><button type="button" data-sx="pin" data-id="' + esc(a.id) + '">' + (a.pinned ? '取消置頂' : '置頂') + '</button><button type="button" data-sx="ask" data-id="' + esc(a.id) + '">請大家確認</button><button type="button" data-sx="rm" data-id="' + esc(a.id) + '">刪除</button></div></article>'; }).join('') : '<p class="g-hint">還沒有公告</p>') + '</div>' +
+      '<label class="g-fld"><span>發布新公告</span><textarea class="g-ta" data-in="an" rows="3" maxlength="300" placeholder="例如：星期五舉辦電影鑑賞會 🎬"></textarea></label><button type="button" class="g-btn p g-wide" data-sx="post">發布並置頂</button></div>', '群公告', function (k, b) {
+      var all = (st(g()).announcements || []).slice(); if (!all.length && st(g()).announcement) all = [{ id: 'legacy', text: st(g()).announcement, pinned: true, at: Date.now() }];
+      var id = b.getAttribute('data-id'), i = all.findIndex(function (x) { return x.id === id; });
+      if (k === 'post') {
+        var t = (($('[data-in="an"]') || {}).value || '').trim(); if (!t) { G.toast('寫一下公告內容'); return; }
+        var a = { id: 'an' + Date.now().toString(36), text: t, pinned: true, at: Date.now() };
+        all = [a].concat(all.map(function (x) { return Object.assign({}, x, { pinned: false }); })).slice(0, 30);
+        G.closeSheet();
+        G.saveSettings({ announcements: all, announcement: '' }).then(function () {
+          G.render(); return G.groupEvent('群主發布了新的群公告：「' + t + '」。成員們看到後各自簡短回應（例如收到、好、有問題就問），符合自己的個性。', '你發布了群公告');
+        }).then(function () { G.toast('公告已發布'); }, function (e) { G.toast(e.message); });
+        return;
+      }
+      if (i < 0) return;
+      if (k === 'pin') { all[i] = Object.assign({}, all[i], { pinned: !all[i].pinned }); G.saveSettings({ announcements: all, announcement: '' }).then(function () { announcements(); }); }
+      if (k === 'rm') { all.splice(i, 1); G.saveSettings({ announcements: all, announcement: '' }).then(function () { announcements(); }); }
+      if (k === 'ask') { G.closeSheet(); G.groupEvent('群主請大家確認公告：「' + all[i].text + '」。還沒回應的成員各自簡短回覆表示收到。', '你請大家確認公告').then(function () { G.toast('已提醒大家'); }); }
+    });
+  }
+  function pins() {
+    var list = st(g()).pins || [];
+    G.sheet(G.sheetHead('置頂訊息', '長按訊息可以置頂') + '<div class="g-sbody">' + (list.length ? list.map(function (p) { return '<div class="g-pinr"><button type="button" class="t" data-sx="go" data-id="' + esc(p.id) + '"><b>' + esc(p.sender === 'user' ? '你' : G.nameOf(p.sender)) + '</b><p>' + esc(p.text) + '</p></button><button type="button" class="x" data-sx="un" data-id="' + esc(p.id) + '">取消置頂</button></div>'; }).join('') : '<p class="g-hint">還沒有置頂訊息</p>') + '</div>', '置頂訊息', function (k, b) {
+      var id = b.getAttribute('data-id');
+      if (k === 'un') { G.saveSettings({ pins: (st(g()).pins || []).filter(function (p) { return p.id !== id; }) }).then(function () { pins(); if (S.view === 'room') G.render(); }); }
+      if (k === 'go') { G.closeSheet(); if (S.view !== 'room') { S.view = 'room'; G.render(); } setTimeout(function () { var el = document.querySelector('.g-msg[data-mid="' + id + '"]'); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); setTimeout(function () { el.classList.remove('flash'); }, 1600); } else G.toast('這則在比較早的紀錄裡'); }, 80); }
+    });
+  }
+  // 群組記憶：和角色個人記憶分開，打開共享時後端會寫進群裡每個人都知道的「共同記憶」
+  function memory(kindFilter) {
+    var s = st(g()), list = (s.groupMemory || []).slice().reverse(), kf = kindFilter || '';
+    var shown = list.filter(function (x) { return !kf || x.kind === kf; });
+    G.sheet(G.sheetHead('群組記憶', '屬於這個群的共同歷史，和角色的個人記憶分開') + '<div class="g-sbody">' +
+      '<button type="button" class="g-irow sw" data-sx="share" role="switch" aria-checked="' + (s.sharedMemory !== false) + '"><span class="t"><b>啟用群組共享記憶</b><small>開著時，群裡每位成員都會記得這些事</small></span><i class="g-swi"></i></button>' +
+      '<div class="g-chips g-mk">' + [['', '全部']].concat(MEMK).map(function (k) { var n = k[0] ? list.filter(function (x) { return x.kind === k[0]; }).length : list.length; return '<button type="button" class="g-chip" data-sx="kf" data-v="' + k[0] + '" aria-pressed="' + (kf === k[0]) + '">' + k[1] + (n ? ' ' + n : '') + '</button>'; }).join('') + '</div>' +
+      '<div class="g-mems">' + (shown.length ? shown.map(function (m) { var kn = (MEMK.filter(function (x) { return x[0] === m.kind; })[0] || ['', '記憶'])[1]; return '<div class="g-memr' + (m.archived ? ' arc' : '') + '"><span class="k k-' + esc(m.kind) + '">' + kn + '</span><p>' + esc(m.text) + '</p><footer><span>' + esc(G.dayLabel(m.at)) + (m.src === 'ai' ? ' · AI 整理' : m.src === 'message' ? ' · 來自訊息' : m.src === 'system' ? ' · 系統' : ' · 你加的') + (m.archived ? ' · 已封存' : '') + '</span><span><button type="button" data-sx="arc" data-id="' + esc(m.id) + '">' + (m.archived ? '取消封存' : '封存') + '</button><button type="button" data-sx="rm" data-id="' + esc(m.id) + '">刪除</button></span></footer></div>'; }).join('') : '<p class="g-hint">還沒有這類記憶</p>') + '</div>' +
+      '<div class="g-sec">新增一條</div><div class="g-chips">' + MEMK.slice(1).map(function (k, i) { return '<button type="button" class="g-chip" data-sx="nk" data-v="' + k[0] + '" aria-pressed="' + (i === 0) + '">' + k[1] + '</button>'; }).join('') + '</div>' +
+      '<textarea class="g-ta" data-in="mt" rows="2" maxlength="160" placeholder="例如：大家都叫顧聞舟「隊長」"></textarea>' +
+      '<div class="g-row2"><button type="button" class="g-btn" data-sx="ai">從最近聊天整理</button><button type="button" class="g-btn p" data-sx="add">加入</button></div></div>', '群組記憶', function (k, b) {
+      var all = (st(g()).groupMemory || []).slice(), id = b.getAttribute('data-id'), i = all.findIndex(function (x) { return x.id === id; });
+      if (k === 'kf') { memory(b.getAttribute('data-v')); return; }
+      if (k === 'share') { G.saveSettings({ sharedMemory: st(g()).sharedMemory === false }).then(function () { memory(kf); }); return; }
+      if (k === 'nk') { G.$$('[data-sx="nk"]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); return; }
+      if (k === 'add') { var t = (($('[data-in="mt"]') || {}).value || '').trim(); if (!t) { G.toast('寫一下內容'); return; } var nk = (document.querySelector('[data-sx="nk"][aria-pressed="true"]') || {}).getAttribute ? document.querySelector('[data-sx="nk"][aria-pressed="true"]').getAttribute('data-v') : 'shared'; all.push({ id: 'gm' + Date.now().toString(36), kind: nk, text: t, at: Date.now(), src: 'user' }); G.saveSettings({ groupMemory: all.slice(-200) }).then(function () { memory(kf); }); return; }
+      if (k === 'rm' && i >= 0) { all.splice(i, 1); G.saveSettings({ groupMemory: all }).then(function () { memory(kf); }); return; }
+      if (k === 'arc' && i >= 0) { all[i] = Object.assign({}, all[i], { archived: !all[i].archived }); G.saveSettings({ groupMemory: all }).then(function () { memory(kf); }); return; }
+      if (k === 'ai') { distill(); }
+    });
+  }
+  function distill() {
+    if (S.mock) { G.toast('整理群組記憶要用 AI，先到「設定 → AI 與語音」設定'); return; }
+    var c = g(), lines = S.msgs.filter(function (m) { return m.kind === 'text' || m.kind === 'voice'; }).slice(-70).map(function (m) { return (m.sender === 'user' ? '群主' : G.realName(m.sender)) + '：' + String(m.content).slice(0, 160); }).join('\n');
+    if (!lines) { G.toast('還沒有可以整理的聊天'); return; }
+    G.toast('整理中…');
+    var have = (st(c).groupMemory || []).map(function (x) { return x.text; }).slice(-40).join('\n');
+    G.api('/api/ai/design', { body: { system: '你是群組記憶整理員。從群組聊天紀錄找出值得這個群長期記住的事，分類：shared（共同經歷）、slang（群內用語、梗、暱稱）、consensus（群組共識、共同決定）、relation（成員之間的關係變化）、knowledge（成員分享的資訊）、milestone（群組大事）。只記確實發生、被說出來的事，不要推測心理或貼標籤；一條一句、繁體中文、40 字內；最多 6 條；已經記過的不要重複。只輸出 JSON 陣列：[{"kind":"shared","text":"..."}]', prompt: '群組：「' + (c.title || '') + '」\n已經記住的：\n' + (have || '（無）') + '\n\n最近的聊天：\n' + lines.slice(-3600), maxTokens: 900 } }).then(function (r) {
+      var t = String(r && r.text || ''), a = t.indexOf('['), b2 = t.lastIndexOf(']'), arr = [];
+      try { arr = JSON.parse(t.slice(a, b2 + 1)); } catch (e) { arr = []; }
+      var all = (st(g()).groupMemory || []).slice(), added = 0, kinds = MEMK.map(function (x) { return x[0]; });
+      (Array.isArray(arr) ? arr : []).slice(0, 6).forEach(function (x) { if (!x || !x.text || kinds.indexOf(x.kind) < 1) return; if (all.some(function (y) { return y.text === x.text; })) return; all.push({ id: 'gm' + Date.now().toString(36) + added, kind: x.kind, text: String(x.text).slice(0, 160), at: Date.now(), src: 'ai' }); added++; });
+      if (!added) { G.toast('這次沒有新的群組記憶'); return; }
+      return G.saveSettings({ groupMemory: all.slice(-200) }).then(function () { G.toast('記住了 ' + added + ' 件事'); memory(); });
+    }, function (e) { G.toast('整理失敗：' + e.message); });
+  }
+  // 成員
+  function members() {
+    var c = g(), s = st(c);
+    G.sheet(G.sheetHead('群聊成員', (c.members.length + 1) + ' 位 · 點一下設定群暱稱、頭銜、管理員') + '<div class="g-sbody"><div class="g-mlist">' +
+      '<button type="button" class="g-mrow" data-sx="me">' + G.av({ name: s.myNick || '我' }, 42) + '<span class="t"><b>' + esc(s.myNick || '我') + '</b><small>群主 · 你</small></span><i class="g-role own">群主</i></button>' +
+      c.members.map(function (id) { var ch = S.byId[id], ro = (s.roles || {})[id] === 'admin', mu = (s.muted || []).indexOf(id) >= 0, tt = (s.titles || {})[id]; return '<button type="button" class="g-mrow" data-sx="m" data-id="' + esc(id) + '">' + G.av(ch, 42) + '<span class="t"><b>' + esc(G.nameOf(id)) + '</b><small>' + esc((ch ? ch.name : '') + (tt ? ' · 頭銜「' + tt + '」' : '')) + '</small></span>' + (ro ? '<i class="g-role">管理員</i>' : '') + (mu ? '<i class="g-role mu">禁言</i>' : '') + '</button>'; }).join('') +
+      '</div><button type="button" class="g-btn p g-wide" data-sx="add">' + ico(I.plus) + ' 邀請更多角色</button></div>', '成員', function (k, b) {
+      if (k === 'm') G.memberSheet(b.getAttribute('data-id'));
+      if (k === 'me') myNick();
+      if (k === 'add') addMembers();
+    });
+  }
+  G.memberSheet = function (id) {
+    var c = g(), s = st(c), ch = S.byId[id]; if (!ch) return;
+    var ro = (s.roles || {})[id] === 'admin', mu = (s.muted || []).indexOf(id) >= 0;
+    G.sheet('<div class="g-mhero">' + G.av(ch, 72) + '<b>' + esc(ch.name) + '</b><small>' + esc((ch.data && (ch.data.occupation || '')) || 'AI 角色') + '</small></div>' + G.sheetHead('成員設定') +
+      '<div class="g-sbody"><label class="g-fld"><span>群暱稱<em>在這個群裡的名字</em></span><input class="g-inp" type="text" data-in="nk" maxlength="12" value="' + esc((s.nicknames || {})[id] || '') + '" placeholder="' + esc(ch.name) + '"></label>' +
+      '<label class="g-fld"><span>頭銜<em>顯示在名字旁邊</em></span><input class="g-inp" type="text" data-in="tt" maxlength="8" value="' + esc((s.titles || {})[id] || '') + '" placeholder="例如：氣氛組、隊長"></label>' +
+      '<button type="button" class="g-irow sw" data-sx="admin" role="switch" aria-checked="' + ro + '"><span class="t"><b>設為管理員</b><small>TA 會知道自己是管理員，說話時會照顧群裡秩序</small></span><i class="g-swi"></i></button>' +
+      '<button type="button" class="g-irow sw" data-sx="mute" role="switch" aria-checked="' + mu + '"><span class="t"><b>禁言</b><small>暫時不讓 TA 在群裡發言</small></span><i class="g-swi"></i></button>' +
+      '<div class="g-row2"><button type="button" class="g-btn bad" data-sx="kick">移出群組</button><button type="button" class="g-btn p" data-sx="save">儲存</button></div></div>', '成員設定', function (k, b) {
+      var s2 = st(g());
+      if (k === 'admin' || k === 'mute') { b.setAttribute('aria-checked', String(b.getAttribute('aria-checked') !== 'true')); return; }
+      if (k === 'save') {
+        var nks = Object.assign({}, s2.nicknames || {}), tts = Object.assign({}, s2.titles || {}), roles = Object.assign({}, s2.roles || {}), muted = (s2.muted || []).filter(function (x) { return x !== id; });
+        var nk = (($('[data-in="nk"]') || {}).value || '').trim(), tt = (($('[data-in="tt"]') || {}).value || '').trim();
+        if (nk) nks[id] = nk; else delete nks[id];
+        if (tt) tts[id] = tt; else delete tts[id];
+        if (document.querySelector('[data-sx="admin"]').getAttribute('aria-checked') === 'true') roles[id] = 'admin'; else delete roles[id];
+        if (document.querySelector('[data-sx="mute"]').getAttribute('aria-checked') === 'true') muted.push(id);
+        G.closeSheet();
+        save({ nicknames: nks, titles: tts, roles: roles, muted: muted }, '已更新 ' + ch.name).then(function () { if (S.view === 'room') G.repaintMsgs(); });
+      }
+      if (k === 'kick') {
+        if (g().members.length <= 2) { G.toast('群組至少要 2 位角色'); return; }
+        G.closeSheet();
+        var left = g().members.filter(function (x) { return x !== id; });
+        G.saveSettings({}, { members: left }).then(function () { G.addHistory(ch.name + ' 離開了群組'); G.toast(ch.name + ' 已移出群組'); keepRender(); });
+      }
+    });
+  };
+  function addMembers() {
+    var c = g(), rest = S.chars.filter(function (x) { return c.members.indexOf(x.id) < 0; }), pick = [];
+    G.sheet(G.sheetHead('邀請角色', rest.length ? '選幾位加進來' : '所有角色都已經在群裡了') + '<div class="g-sbody"><div class="g-plist">' + rest.map(function (x) { return '<button type="button" class="g-prow" data-sx="p" data-id="' + esc(x.id) + '" aria-pressed="false"><i class="ck">' + ico('M5 12.5l4.5 4.5L19 7.5') + '</i>' + G.av(x, 40) + '<span><b>' + esc(x.name) + '</b></span></button>'; }).join('') + '</div><button type="button" class="g-btn p g-wide" data-sx="ok"' + (rest.length ? '' : ' disabled') + '>邀請</button></div>', '邀請角色', function (k, b) {
+      if (k === 'p') { var id = b.getAttribute('data-id'), i = pick.indexOf(id); if (i >= 0) pick.splice(i, 1); else pick.push(id); b.setAttribute('aria-pressed', String(i < 0)); return; }
+      if (k === 'ok') {
+        if (!pick.length) { G.toast('選一位以上'); return; }
+        if (c.members.length + pick.length > 12) { G.toast('群組最多 12 位角色'); return; }
+        G.closeSheet();
+        G.saveSettings({}, { members: c.members.concat(pick) }).then(function () {
+          var names = pick.map(G.realName).join('、');
+          G.addHistory(names + ' 加入了群組');
+          G.groupEvent(names + ' 剛被拉進群組。新成員打個招呼，其他人歡迎一下。', '你邀請了 ' + names + ' 加入群組');
+          G.toast('已邀請 ' + names); keepRender();
+        });
+      }
+    });
+  }
+  function myNick() { textSheet('我的群暱稱', 'TA 們在這個群裡會這樣叫你', st(g()).myNick || '', 12, 1, function (v) { save({ myNick: v }, '已更新群暱稱'); }); }
+  function look() {
+    var s = st(g()), a = s.avatar || null, mode = a && a.image ? 'image' : a && a.emoji ? 'emoji' : 'mosaic';
+    G.sheet(G.sheetHead('群頭像與封面') + '<div class="g-sbody"><div class="g-sec">群頭像</div><div class="g-seg3">' + [['mosaic', '成員拼圖'], ['emoji', '圖示'], ['image', '上傳圖片']].map(function (x) { return '<button type="button" data-sx="am" data-v="' + x[0] + '" aria-pressed="' + (mode === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="g-emos" data-box="emo"' + (mode === 'emoji' ? '' : ' hidden') + '>' + G.EMO.map(function (e) { return '<button type="button" data-sx="em" data-v="' + e + '" aria-pressed="' + (a && a.emoji === e) + '">' + e + '</button>'; }).join('') + '</div>' +
+      '<label class="g-upl"' + (mode === 'image' ? '' : ' hidden') + ' data-box="img"><input type="file" accept="image/*" data-in="av-file" hidden><span>選擇頭像圖片</span></label>' +
+      '<div class="g-sec">群封面</div><div class="g-seg3">' + [['grad', '主題漸層'], ['image', '上傳圖片']].map(function (x) { return '<button type="button" data-sx="cv" data-v="' + x[0] + '" aria-pressed="' + ((s.cover && s.cover.image ? 'image' : 'grad') === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div><label class="g-upl" data-box="cimg"' + (s.cover && s.cover.image ? '' : ' hidden') + '><input type="file" accept="image/*" data-in="cv-file" hidden><span>選擇封面圖片</span></label></div>', '群頭像與封面', function (k, b) {
+      var v = b.getAttribute('data-v');
+      if (k === 'am') { G.$$('[data-sx="am"]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); $('[data-box="emo"]').hidden = v !== 'emoji'; $('[data-box="img"]').hidden = v !== 'image'; if (v === 'mosaic') save({ avatar: null }, '改成成員拼圖'); return; }
+      if (k === 'em') { save({ avatar: { emoji: v } }, '已更新群頭像').then(look); return; }
+      if (k === 'cv') { G.$$('[data-sx="cv"]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); $('[data-box="cimg"]').hidden = v !== 'image'; if (v === 'grad') save({ cover: null }, '改成主題漸層'); }
+    });
+  }
+  function introTags() {
+    var s = st(g());
+    G.sheet(G.sheetHead('群簡介與標籤') + '<div class="g-sbody"><label class="g-fld"><span>群簡介</span><textarea class="g-ta" data-in="in" rows="3" maxlength="160" data-first>' + esc(s.intro || '') + '</textarea></label><label class="g-fld"><span>標籤<em>用空格分開，最多 8 個</em></span><input class="g-inp" type="text" data-in="tg" maxlength="80" value="' + esc((s.tags || []).join(' ')) + '" placeholder="例如：音樂 深夜 電影"></label><div class="g-row2"><button type="button" class="g-btn" data-sx="close">取消</button><button type="button" class="g-btn p" data-sx="ok">儲存</button></div></div>', '群簡介', function (k) {
+      if (k !== 'ok') return; var it = (($('[data-in="in"]') || {}).value || '').trim(), tg = (($('[data-in="tg"]') || {}).value || '').split(/[\s,，#]+/).map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 8);
+      G.closeSheet(); save({ intro: it, tags: tg }, '已更新');
+    });
+  }
+  function invite() {
+    var c = g(), t = G.theme(c);
+    G.sheet(G.sheetHead('群號與邀請') + '<div class="g-sbody"><div class="g-invite" style="--ga:' + t.a + ';--gb:' + t.b + '">' + G.gIcon(c, 64) + '<b>' + esc(c.title || '群組') + '</b><span class="mono">No. ' + esc(G.groupNo(c)) + '</span><small>' + esc(G.typeOf(c).zh) + ' · ' + (c.members.length + 1) + ' 位成員</small></div>' +
+      '<p class="g-note">邀請真人好友（二維碼、邀請連結）需要雲端多人功能，目前還沒有開放；群號是這個群的唯一編號。要加 AI 角色，請用「邀請成員」。</p><div class="g-row2"><button type="button" class="g-btn" data-sx="cp">複製群號</button><button type="button" class="g-btn p" data-sx="add">邀請角色</button></div></div>', '群號', function (k) {
+      if (k === 'cp') G.copy(G.groupNo(c)); if (k === 'add') addMembers();
+    });
+  }
+  function tones() {
+    var cur = st(g()).tone || '';
+    G.sheet(G.sheetHead('專屬提示音', '群裡有新訊息時（開著群聊、沒有免打擾）') + '<div class="g-sbody"><div class="g-radios">' + TONES.map(function (x) { return '<button type="button" class="g-radio" data-sx="t" data-v="' + x[0] + '" aria-pressed="' + (cur === x[0]) + '"><i></i><b>' + x[1] + '</b></button>'; }).join('') + '</div></div>', '提示音', function (k, b) {
+      if (k !== 't') return; var v = b.getAttribute('data-v'); G.$$('[data-sx="t"]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); G.tone(v); save({ tone: v }, '');
+    });
+  }
+  function aiSet() {
+    var s = st(g()), act = s.activity || { enabled: false, time: '20:30' }, md = s.speakMode || 'natural', ctx = Number(s.contextSize) || 40, style = s.mode || 'chat';
+    G.sheet(G.sheetHead('AI 成員設定', '決定 TA 們在群裡怎麼說話') + '<div class="g-sbody"><div class="g-sec">發言模式</div><div class="g-radios">' + G.MODES.map(function (x) { return '<button type="button" class="g-radio" data-sx="md" data-v="' + x.id + '" aria-pressed="' + (md === x.id) + '"><i></i><b>' + x.zh + '</b><small>' + x.d + '</small></button>'; }).join('') + '</div>' +
+      '<div class="g-sec">回覆長短</div><div class="g-chips">' + [['chat', '閒聊'], ['face', '面對面'], ['novel', '小說'], ['long', '長篇']].map(function (x) { return '<button type="button" class="g-chip" data-sx="sty" data-v="' + x[0] + '" aria-pressed="' + (style === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="g-sec">記得多少對話</div><div class="g-chips">' + [20, 40, 60, 80].map(function (n) { return '<button type="button" class="g-chip" data-sx="ctx" data-v="' + n + '" aria-pressed="' + (ctx === n) + '">' + n + ' 則</button>'; }).join('') + '</div>' +
+      '<label class="g-fld"><span>世界觀與場景<em>劇情模式會照這個演出</em></span><textarea class="g-ta" data-in="wd" rows="3" maxlength="600">' + esc(s.world || '') + '</textarea></label>' +
+      '<button type="button" class="g-irow sw" data-sx="act" role="switch" aria-checked="' + !!act.enabled + '"><span class="t"><b>定時群組活動</b><small>每天到了時間，打開群聊時大家會開啟一個話題</small></span><i class="g-swi"></i></button>' +
+      '<label class="g-fld"><span>活動時間</span><input class="g-inp" type="time" data-in="at" value="' + esc(act.time || '20:30') + '"></label>' +
+      '<div class="g-row2"><button type="button" class="g-btn" data-sx="close">取消</button><button type="button" class="g-btn p" data-sx="ok">儲存</button></div></div>', 'AI 成員設定', function (k, b) {
+      if (k === 'md' || k === 'sty' || k === 'ctx') { G.$$('[data-sx="' + k + '"]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); return; }
+      if (k === 'act') { b.setAttribute('aria-checked', String(b.getAttribute('aria-checked') !== 'true')); return; }
+      if (k === 'ok') {
+        var pick = function (n) { var el = document.querySelector('[data-sx="' + n + '"][aria-pressed="true"]'); return el ? el.getAttribute('data-v') : null; };
+        var on = document.querySelector('[data-sx="act"]').getAttribute('aria-checked') === 'true', tm = ($('[data-in="at"]') || {}).value || '20:30';
+        var patch = { speakMode: pick('md') || md, mode: pick('sty') || style, contextSize: +(pick('ctx') || ctx), world: (($('[data-in="wd"]') || {}).value || '').trim(), activity: Object.assign({}, act, { enabled: on, time: tm }) };
+        G.closeSheet(); save(patch, '已更新 AI 成員設定');
+      }
+    });
+  }
+  var PERMS = [
+    ['send', '傳送訊息', '✓', '✓', '✓'], ['invite', '邀請成員', '✓', '✓', 'cfg'], ['announce', '發布群公告', '✓', '✓', '—'], ['editInfo', '修改群資料', '✓', 'cfg', '—'],
+    ['files', '管理群文件', '✓', '✓', 'cfg'], ['mute', '禁言與移除成員', '✓', '✓', '—'], ['aiRules', '修改 AI 發言規則', '✓', 'cfg', '—'], ['transfer', '轉讓及解散群組', '✓', '—', '—']
+  ];
+  function perms() {
+    var p = st(g()).perms || {};
+    var cell = function (v, key, who) { if (v !== 'cfg') return '<td>' + (v === '✓' ? '<i class="ok">✓</i>' : '<i class="no">—</i>') + '</td>'; var on = !!p[key + '_' + who]; return '<td><button type="button" class="g-cfg" data-sx="cfg" data-k="' + key + '_' + who + '" aria-pressed="' + on + '">' + (on ? '允許' : '不允許') + '</button></td>'; };
+    G.sheet(G.sheetHead('群組權限', '「可設定」的項目可以自己決定') + '<div class="g-sbody"><table class="g-perm"><thead><tr><th>權限</th><th>群主</th><th>管理員</th><th>成員</th></tr></thead><tbody>' +
+      PERMS.map(function (r) { return '<tr><th>' + r[1] + '</th>' + cell(r[2], r[0], 'owner') + cell(r[3], r[0], 'admin') + cell(r[4], r[0], 'member') + '</tr>'; }).join('') + '</tbody></table>' +
+      '<p class="g-note">目前群裡只有你一位真人，你是群主。管理員身分會讓那位角色在群裡更照顧秩序；真人成員的權限要等雲端多人功能開放後才會用到。</p></div>', '群組權限', function (k, b) {
+      if (k !== 'cfg') return; var key = b.getAttribute('data-k'), np = Object.assign({}, st(g()).perms || {}); np[key] = !np[key];
+      G.saveSettings({ perms: np }).then(perms);
+    });
+  }
+  function privacy() {
+    var cur = st(g()).privacy || 'private';
+    G.sheet(G.sheetHead('入群審核') + '<div class="g-sbody"><div class="g-radios">' + G.PRIVACY.map(function (x) { return '<button type="button" class="g-radio" data-sx="p" data-v="' + x[0] + '" aria-pressed="' + (cur === x[0]) + '"><i></i><b>' + x[1] + '</b><small>' + x[2] + '</small></button>'; }).join('') + '</div><p class="g-note">真人加入（申請、搜尋）需要雲端多人功能，目前還沒開放；設定會先保存。</p></div>', '入群審核', function (k, b) {
+      if (k !== 'p') return; G.$$('[data-sx="p"]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); save({ privacy: b.getAttribute('data-v') }, '已更新');
+    });
+  }
+  function confirmSheet(title, sub, label, cb) { G.sheet(G.sheetHead(title, sub) + '<div class="g-sbody"><div class="g-row2"><button type="button" class="g-btn" data-sx="close" data-first>取消</button><button type="button" class="g-btn bad" data-sx="ok">' + label + '</button></div></div>', title, function (k) { if (k === 'ok') { G.closeSheet(); cb(); } }); }
+
+  G.onClick = function (a, b) {
+    if (a === 'info') { S.view = 'info'; G.render(); var sc = $('.g-scroll'); if (sc) sc.scrollTop = 0; return true; }
+    if (a === 'i-back') { S.view = 'room'; G.render(); return true; }
+    if (a === 'ann') { var t = $('#gtools'); if (t) t.hidden = true; announcements(); return true; }
+    if (a === 'pins') { pins(); return true; }
+    if (a === 'mem') { var t2 = $('#gtools'); if (t2) t2.hidden = true; memory(); return true; }
+    if (a === 'who') { G.memberSheet(b.getAttribute('data-id')); return true; }
+    if (!/^i-/.test(a)) return false;
+    var c = g();
+    if (a === 'i-name') textSheet('群聊名稱', '可以用 Emoji 和特殊符號', c.title, 24, 1, function (v) { if (!v) return; var old = c.title; save({}, '已改名', { title: v }).then(function () { G.addHistory('群名從「' + old + '」改成「' + v + '」'); }); });
+    else if (a === 'i-look') look();
+    else if (a === 'i-intro') introTags();
+    else if (a === 'i-rules') textSheet('群規', '所有成員都會遵守', st(c).rules, 300, 4, function (v) { save({ rules: v }, '已更新群規'); });
+    else if (a === 'i-invite') invite();
+    else if (a === 'i-album') album();
+    else if (a === 'i-files') files();
+    else if (a === 'i-acts') acts();
+    else if (a === 'i-mynick' || a === 'i-me') myNick();
+    else if (a === 'i-theme') save({ theme: b.getAttribute('data-v') }, '');
+    else if (a === 'i-dnd') save({ dnd: !st(c).dnd }, st(c).dnd ? '已取消免打擾' : '已開啟免打擾');
+    else if (a === 'i-top') save({}, c.pinned ? '已取消置頂' : '已置頂', { pinned: !c.pinned });
+    else if (a === 'i-tone') tones();
+    else if (a === 'i-ai') aiSet();
+    else if (a === 'i-perm') perms();
+    else if (a === 'i-priv') privacy();
+    else if (a === 'i-members') members();
+    else if (a === 'i-add') addMembers();
+    else if (a === 'i-clear') confirmSheet('清空聊天紀錄？', '群組設定、公告與群組記憶會保留', '清空', function () { G.api('/api/conversations/' + encodeURIComponent(c.id) + '/clear', { body: {} }).then(function () { S.msgs = []; G.toast('已清空'); }, function (e) { G.toast(e.message); }); });
+    else if (a === 'i-del') confirmSheet('解散「' + (c.title || '群組') + '」？', '聊天紀錄會一起刪掉，不能復原', '解散', function () { G.api('/api/conversations/' + encodeURIComponent(c.id), { method: 'DELETE' }).then(function () { S.conv = null; S.view = 'list'; return G.loadAll().then(G.render); }, function (e) { G.toast(e.message); }); });
+    return true;
+  };
+  document.addEventListener('change', function (e) {
+    var t = e.target, f = t.files && t.files[0]; if (!f) return;
+    if (t.matches('[data-in="al-file"]')) { G.toast('上傳中…'); G.uploadImage(f).then(function (u) { var al = (st(g()).album || []).slice(); al.push({ url: u, at: Date.now(), by: 'user' }); return G.saveSettings({ album: al.slice(-300) }); }).then(function () { G.toast('已加入相冊'); album(); }, function (er) { G.toast(er.message); }); }
+    if (t.matches('[data-in="fi-file"]')) { if (f.size > 10 * 1024 * 1024) { G.toast('請選 10MB 以內的文件'); return; } fPut({ id: 'f' + Date.now().toString(36), gid: g().id, name: f.name, size: f.size, type: f.type, at: Date.now(), blob: f }).then(function () { G.toast('已加入群文件'); files(); }, function () { G.toast('存不了，這台裝置的空間可能不夠'); }); }
+    if (t.matches('[data-in="av-file"]')) { G.toast('上傳中…'); G.uploadImage(f).then(function (u) { return save({ avatar: { image: u } }, '已更新群頭像'); }, function (er) { G.toast(er.message); }); }
+    if (t.matches('[data-in="cv-file"]')) { G.toast('上傳中…'); G.uploadImage(f).then(function (u) { return save({ cover: { image: u } }, '已更新群封面'); }, function (er) { G.toast(er.message); }); }
+  });
+})();

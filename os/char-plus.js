@@ -51,6 +51,7 @@
           bg: on ? '#34C759' : 'rgba(255,255,255,.18)', kx: on ? 'translateX(20px)' : 'none',
           toggle: function () { setGrow(who); },
           chatSet: function () { if (inst.__chatSettings) inst.__chatSettings(who); },
+          toGroup: function () { if (!ch) return; try { sessionStorage.setItem('warmth.group.new', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Group.html'); },
           chatSub: inst.__chatSub ? inst.__chatSub(who) : 'TA 用哪個模型、回覆風格、記得多少對話'
         };
         v.newChar = openCreate;

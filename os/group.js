@@ -1,270 +1,674 @@
-/* WARMTH OS · 群聊
-   多位角色一起聊天。後端的群組對話（type: group）本來就有：每位角色各自決定要不要開口、回什麼。
-   這一頁補上 WARMTH OS 的介面：群組列表、建立群組（名稱、成員、圖示、公告）、聊天室（成員名牌與顏色、
-   誰正在輸入、@ 提到某人、停止回覆）、群組資訊（改名、公告、圖示、成員、回覆風格、記得多少對話、刪除）。
-   公告與圖示存在對話的 settings（announcement、avatar）。 */
+/* WARMTH OS · 群聊（核心：列表、建立、聊天室、長按選單）
+   群組資訊頁與各子頁在 group-info.js（共用 window.GR）。
+   資料都存在後端的群組對話（type: group）裡：settings 的 type、intro、tags、theme、cover、avatar、privacy、number、
+   speakMode（natural／mention／turns／story）、sharedMemory、groupMemory、announcements、rules、world、nicknames、titles、
+   roles、muted、myNick、perms、album、pins、chains、activities、activity（定時活動）、dnd、tone。
+   後端會把群資訊、群規、公告、群暱稱、頭銜、群組記憶寫進 AI 看到的設定，依發言模式決定誰開口（index.html 的 ywGI／ywPick），
+   群活動、接龍、公告確認用 POST /api/conversations/:id/event 觸發。 */
 (function () {
   'use strict';
   var W = window.WOS;
   var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var REDUCE = (function () { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
-  var EMO = ['🌙', '✨', '🎧', '📚', '☕', '🎲', '🌧️', '🌸', '🎮', '🍰', '🌊', '🕯️'];
-  var HUES = [[222, '#8FB8FF', '#4B5FC8'], [262, '#C7B2FF', '#6A4FD0'], [330, '#FFB3D1', '#C24B86'], [190, '#9FE3F0', '#2C8CA8'], [150, '#A8E6C4', '#2E8E64'], [36, '#FFD9A0', '#C9822F']];
-  var NAMEC = ['#9FC6FF', '#FFB3D1', '#B8E3B5', '#FFD9A0', '#C9B6FF', '#8FE0E8', '#FFC1A8', '#D7E39A'];
-  var MODES = [['chat', '閒聊'], ['face', '面對面'], ['novel', '小說'], ['long', '長篇']];
-  var CTX = [20, 40, 60, 80];
 
-  var S = { view: 'list', chars: [], byId: {}, groups: [], conv: null, msgs: [], typing: {}, draft: '', loading: true, mock: false };
+  // ---------- 常數 ----------
+  var TYPES = [
+    { id: 'private', zh: '普通群聊', en: 'PRIVATE GROUP', d: '好友日常交流、分享生活。', ic: 'M8.5 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3.5 19c.6-3 2.6-4.6 5-4.6s4.4 1.6 5 4.6M16 11.2a2.6 2.6 0 1 0-.9-5M17 14.6c2 .3 3.3 1.8 3.7 4.4', tags: ['日常', '閒聊', '分享'] },
+    { id: 'community', zh: '興趣交流群', en: 'COMMUNITY', d: '動漫、音樂、遊戲與共同興趣。', ic: 'M12 3.5l2.4 5 5.4.6-4 3.7 1.1 5.3L12 15.4l-4.9 2.7 1.1-5.3-4-3.7 5.4-.6z', tags: ['動漫', '音樂', '遊戲', '閱讀'] },
+    { id: 'classroom', zh: '班級群聊', en: 'CLASSROOM', d: '班級成員、課程、作業與通知。', ic: 'M3 9l9-4.5L21 9l-9 4.5zM7 11v4.5c1.5 1.6 3.2 2.4 5 2.4s3.5-.8 5-2.4V11', tags: ['課程', '作業', '考試'] },
+    { id: 'family', zh: '家庭群聊', en: 'FAMILY', d: '家庭日常、相冊與共享日程。', ic: 'M4 11 12 4l8 7M6 9.5V20h12V9.5M10 20v-5h4v5', tags: ['家人', '相冊', '日程'] },
+    { id: 'game', zh: '遊戲群聊', en: 'GAME ROOM', d: '組隊、桌遊、遊戲邀請與戰績。', ic: 'M7 9h10a4 4 0 0 1 4 4.5l-.6 3a2.4 2.4 0 0 1-4.2 1L15 16H9l-1.2 1.5a2.4 2.4 0 0 1-4.2-1l-.6-3A4 4 0 0 1 7 9zM8 12v2.4M6.8 13.2h2.4M15.5 12.6h.01M17.2 14h.01', tags: ['組隊', '桌遊', '狼人殺'] },
+    { id: 'story', zh: '劇情群聊', en: 'STORY ROOM', d: '自訂世界觀、場景與群像故事。', ic: 'M5 4.5h10a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h10M9 8h5', tags: ['世界觀', '群像', '冒險'] },
+    { id: 'work', zh: '工作群聊', en: 'WORKSPACE', d: '文件、任務、會議與協作。', ic: 'M4 8h16v11H4zM9 8V5.5h6V8M4 13h16', tags: ['任務', '會議', '專案'] },
+    { id: 'secret', zh: '秘密小屋', en: 'SECRET ROOM', d: '私人邀請制的小型交流空間。', ic: 'M7 11V8a5 5 0 0 1 10 0v3M5.5 11h13v9h-13zM12 14.5v2.5', tags: ['私密', '小圈子', '深夜'] }
+  ];
+  var THEMES = [
+    { id: 'sage', n: '鼠尾草', a: '#AFC8B4', b: '#5E8A6E', ink: '#0E1A13' },
+    { id: 'rose', n: '乾燥玫瑰', a: '#E6BACB', b: '#A8607E', ink: '#22101A' },
+    { id: 'mist', n: '霧藍', a: '#B6C8EA', b: '#5A72B0', ink: '#0D1630' },
+    { id: 'night', n: '夜幕', a: '#7C88B0', b: '#2C3352', ink: '#F1F3FA' },
+    { id: 'sand', n: '奶茶', a: '#EAD8B8', b: '#A8875A', ink: '#21170B' }
+  ];
+  var MODES = [
+    { id: 'mention', zh: '點名回覆', d: '只有被 @ 或叫到名字的人回答，最安靜' },
+    { id: 'natural', zh: '自然多人交流', d: '大家各自接話、吐槽、起鬨，像真的群組' },
+    { id: 'turns', zh: '依序輪流發言', d: '每次只有一位成員回應，按順序輪流' },
+    { id: 'story', zh: '劇情事件模式', d: '以群像劇情推進，寫出場景、動作與小事件' }
+  ];
+  var PRIVACY = [['private', '私人群組', '僅受邀成員'], ['apply', '申請制', '管理員審核'], ['public', '公開社群', '可被搜尋']];
+  var EMO = ['🌙', '✨', '🎧', '📚', '☕', '🎲', '🌧️', '🌸', '🎮', '🍰', '🌊', '🕯️', '🎬', '🏠', '🎓', '💼'];
+  var NAMEC = ['#9FC6FF', '#FFB3D1', '#B8E3B5', '#FFD9A0', '#C9B6FF', '#8FE0E8', '#FFC1A8', '#D7E39A', '#F0B8FF', '#A9E8D0', '#FFCFA0', '#B9C7FF'];
+  var REACTS = ['❤️', '😆', '👍', '😮', '🥺', '‼️'];
+
+  // ---------- 狀態 ----------
+  var S = { view: 'list', chars: [], byId: {}, groups: [], directs: [], conv: null, msgs: [], typing: {}, mock: false, loading: true, q: '' };
   var toastT = 0;
   function toast(t) { var el = $('#gtoast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, 2600); }
   function api(p, o) { return W.api(p, o); }
+  function hash(s) { var h = 2166136261; s = String(s); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function groupNo(g) { return (g.settings && g.settings.number) || String(10000000 + hash(g.id) % 89999999); }
+  function theme(g) { var t = g && g.settings && g.settings.theme; return THEMES.filter(function (x) { return x.id === t; })[0] || THEMES[2]; }
+  function typeOf(g) { var t = g && g.settings && g.settings.type; return TYPES.filter(function (x) { return x.id === t; })[0] || TYPES[0]; }
+  function st(g) { return (g && g.settings) || {}; }
 
   // ---------- 資料 ----------
   function loadAll() {
     return Promise.all([api('/api/characters'), api('/api/conversations'), api('/api/providers').catch(function () { return null; })]).then(function (r) {
       S.chars = (Array.isArray(r[0]) ? r[0] : []).filter(function (c) { return c && c.id; });
       S.byId = {}; S.chars.forEach(function (c) { S.byId[c.id] = c; });
-      S.groups = (Array.isArray(r[1]) ? r[1] : []).filter(function (c) { return c.type === 'group'; });
+      var convs = Array.isArray(r[1]) ? r[1] : [];
+      S.groups = convs.filter(function (c) { return c.type === 'group'; });
+      S.directs = convs.filter(function (c) { return c.type === 'direct'; });
       S.mock = !!(r[2] && r[2].active && r[2].active.provider === 'mock');
       S.loading = false;
+      if (S.conv) { var fresh = S.groups.filter(function (g) { return g.id === S.conv.id; })[0]; if (fresh) S.conv = fresh; }
     });
   }
   function loadMsgs() {
     if (!S.conv) return Promise.resolve();
     var id = S.conv.id;
-    return api('/api/conversations/' + encodeURIComponent(id) + '/messages?limit=80').then(function (rows) {
+    return api('/api/conversations/' + encodeURIComponent(id) + '/messages?limit=100').then(function (rows) {
       if (!S.conv || S.conv.id !== id) return;
       S.msgs = (Array.isArray(rows) ? rows : []).filter(function (m) { return m.kind !== 'tool' && m.kind !== 'thinking'; });
       api('/api/conversations/' + encodeURIComponent(id) + '/read', { body: {} }).catch(function () {});
     });
   }
-  function memberIndex(id) { return S.conv ? Math.max(0, S.conv.members.indexOf(id)) : 0; }
-  function nameOf(id) { if (id === 'user') return '你'; var c = S.byId[id]; return c ? c.name : '角色'; }
-  function av(c, size) {
+  function saveSettings(patch, extra) {
+    var g = S.conv; if (!g) return Promise.reject(new Error('沒有群組'));
+    var body = Object.assign({ settings: patch }, extra || {});
+    return api('/api/conversations/' + encodeURIComponent(g.id), { method: 'PUT', body: body }).then(function (c) {
+      if (c && c.id) { S.conv = c; S.groups = S.groups.map(function (x) { return x.id === c.id ? c : x; }); }
+      return c;
+    });
+  }
+  function addHistory(text) {
+    var g = S.conv; if (!g) return Promise.resolve();
+    var gm = (st(g).groupMemory || []).slice();
+    gm.push({ id: 'gm' + Date.now().toString(36), kind: 'history', text: text, at: Date.now(), src: 'system' });
+    return saveSettings({ groupMemory: gm.slice(-200) }).catch(function () {});
+  }
+  function groupEvent(note, system) {
+    var g = S.conv; if (!g) return Promise.reject(new Error('沒有群組'));
+    return api('/api/conversations/' + encodeURIComponent(g.id) + '/event', { body: { note: note, system: system || '' } });
+  }
+
+  // ---------- 小元件 ----------
+  function nameOf(id, g) { g = g || S.conv; if (id === 'user') return (st(g).myNick) || '你'; var c = S.byId[id]; var nk = st(g).nicknames || {}; return nk[id] || (c ? c.name : '角色'); }
+  function realName(id) { var c = S.byId[id]; return c ? c.name : id === 'user' ? '你' : '角色'; }
+  function av(c, size, cls) {
     var n = String(c && c.name || '?').slice(0, 1);
-    return '<span class="g-av" style="width:' + size + 'px;height:' + size + 'px;font-size:' + Math.round(size * 0.42) + 'px">' + (c && c.avatar ? '<img src="' + esc(c.avatar) + '" alt="">' : esc(n)) + '</span>';
+    return '<span class="g-av ' + (cls || '') + '" style="width:' + size + 'px;height:' + size + 'px;font-size:' + Math.round(size * 0.42) + 'px">' + (c && c.avatar ? '<img src="' + esc(c.avatar) + '" alt="">' : esc(n)) + '</span>';
   }
   function gIcon(g, size) {
-    var a = (g.settings && g.settings.avatar) || null;
-    if (a && a.emoji) { var h = HUES[a.hue % HUES.length] || HUES[0]; return '<span class="g-gico" style="width:' + size + 'px;height:' + size + 'px;font-size:' + Math.round(size * 0.46) + 'px;background:radial-gradient(120% 90% at 28% 12%,rgba(255,255,255,.45),rgba(255,255,255,0) 55%),linear-gradient(150deg,' + h[1] + ',' + h[2] + ')">' + esc(a.emoji) + '</span>'; }
+    var s = st(g), a = s.avatar || null, t = theme(g);
+    if (a && a.image) return '<span class="g-gico img" style="width:' + size + 'px;height:' + size + 'px"><img src="' + esc(a.image) + '" alt=""></span>';
+    if (a && a.emoji) return '<span class="g-gico" style="width:' + size + 'px;height:' + size + 'px;font-size:' + Math.round(size * 0.46) + 'px;background:radial-gradient(120% 90% at 28% 12%,rgba(255,255,255,.5),rgba(255,255,255,0) 55%),linear-gradient(150deg,' + t.a + ',' + t.b + ')">' + esc(a.emoji) + '</span>';
     var ms = (g.members || []).slice(0, 4).map(function (id) { return S.byId[id]; }).filter(Boolean);
-    return '<span class="g-mosaic n' + ms.length + '" style="width:' + size + 'px;height:' + size + 'px">' + ms.map(function (c) { return c.avatar ? '<img src="' + esc(c.avatar) + '" alt="">' : '<i>' + esc(String(c.name).slice(0, 1)) + '</i>'; }).join('') + '</span>';
+    return '<span class="g-mosaic n' + ms.length + '" style="width:' + size + 'px;height:' + size + 'px;--ga:' + t.a + ';--gb:' + t.b + '">' + ms.map(function (c) { return c.avatar ? '<img src="' + esc(c.avatar) + '" alt="">' : '<i>' + esc(String(c.name).slice(0, 1)) + '</i>'; }).join('') + '</span>';
   }
-  function preview(g) {
-    if (g.preview) return g.preview;   // 後端已經整理好的最後一則（含撤回、語音、表情）
-    var m = g.lastMessage || g.last || null;
-    if (!m) return '還沒有訊息';
-    var who = m.sender === 'user' ? '你' : m.sender === 'system' ? '' : nameOf(m.sender);
-    var t = m.kind === 'image' ? '［圖片］' : m.kind === 'sticker' ? '［表情］' : String(m.content || '').replace(/\s+/g, ' ');
-    return (who ? who + '：' : '') + t;
-  }
-  function hm(ts) { var d = new Date(ts); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function ico(d, cls) { return '<svg class="' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; }
+  var I = {
+    back: 'M15 6l-6 6 6 6', plus: 'M12 5v14M5 12h14', more: 'M5 12h.01M12 12h.01M19 12h.01', search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM20 20l-4.6-4.6',
+    send: 'M4 12 20 4l-6 16-3-7z', at: 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM16 12v1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.6 7.2', chev: 'M9 6l6 6-6 6', x: 'M6 6l12 12M18 6 6 18',
+    pin: 'M9 4h6l-1 5 3 3H7l3-3zM12 12v8', bell: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0', mute: 'M6 16V11a6 6 0 0 1 9.4-4.9M18 11v5l1.5 2H8M10 20a2 2 0 0 0 4 0M4 4l16 16',
+    photo: 'M4 6h16v13H4zM8.5 11a1.6 1.6 0 1 0 0-3.2 1.6 1.6 0 0 0 0 3.2zM20 16l-5-5-8 8', chain: 'M10 14a4 4 0 0 1 0-5.6l2.3-2.3a4 4 0 0 1 5.6 5.6L16.5 13M14 10a4 4 0 0 1 0 5.6l-2.3 2.3a4 4 0 0 1-5.6-5.6L7.5 11',
+    act: 'M4 9h16v11H4zM8 4v4M16 4v4M4 13h16', ann: 'M4 10v4h3l7 4V6l-7 4zM18 9a3.5 3.5 0 0 1 0 6', story: 'M5 4.5h10a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h10', mem: 'M12 3l2.2 4.6 5 .7-3.6 3.5.9 5L12 14.4 7.5 16.8l.9-5L4.8 8.3l5-.7z'
+  };
 
-  // ---------- 畫面 ----------
+  // ---------- 畫面路由 ----------
   function render() {
     var v = $('#gview');
     if (S.view === 'list') v.innerHTML = listHtml();
     else if (S.view === 'create') v.innerHTML = createHtml();
     else if (S.view === 'room') { v.innerHTML = roomHtml(); scrollEnd(true); }
+    else if (S.view === 'info' && window.GR && GR.infoHtml) { v.innerHTML = GR.infoHtml(); }
     v.setAttribute('data-view', S.view);
+    applyTheme();
   }
-  function bar(title, left, right) {
-    return '<header class="g-bar">' + left + '<h1>' + title + '</h1>' + (right || '<span class="g-gap"></span>') + '</header>';
+  function applyTheme() {
+    var t = S.conv && (S.view === 'room' || S.view === 'info') ? theme(S.conv) : THEMES[2];
+    var r = $('#groot'); r.style.setProperty('--ga', t.a); r.style.setProperty('--gb', t.b); r.style.setProperty('--gink', t.ink);
   }
-  function backBtn(label, act) { return '<button type="button" class="g-pill" data-g="' + act + '" aria-label="返回' + esc(label) + '"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>' + esc(label) + '</button>'; }
+  function bar(title, left, right, cls) { return '<header class="g-bar ' + (cls || '') + '">' + left + '<h1>' + title + '</h1>' + (right || '<span class="g-gap"></span>') + '</header>'; }
+  function backBtn(label, act) { return '<button type="button" class="g-pill" data-g="' + act + '" aria-label="返回' + esc(label) + '">' + ico(I.back) + esc(label) + '</button>'; }
+
+  // ---------- 列表 ----------
+  function preview(g) { return g.preview || '還沒有訊息'; }
+  function when(ts) {
+    if (!ts) return '';
+    var d = new Date(ts), n = new Date();
+    if (d.toDateString() === n.toDateString()) return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
+    return (d.getMonth() + 1) + '/' + d.getDate();
+  }
   function listHtml() {
-    var h = bar('群聊', backBtn('聊天', 'exit'), '<button type="button" class="g-pill g-new" data-g="new" aria-label="建立群組"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>建立</button>');
+    var h = bar('群聊', backBtn('聊天', 'exit'), '<button type="button" class="g-pill g-new" data-g="new" aria-label="發起群聊">' + ico(I.plus) + '發起</button>');
     h += '<main class="g-scroll">';
     if (S.loading) return h + '<p class="g-empty">讀取中…</p></main>';
-    h += '<section class="g-hero"><small>GROUP CHAT</small><h2>讓 TA 們聚在一起</h2><p>拉幾位角色進同一個群，每個人會用自己的個性說話、彼此接話。想點名某人，就 @ TA。</p></section>';
-    if (!S.groups.length) h += '<div class="g-card g-empty"><p>還沒有群組</p><button type="button" class="g-btn p" data-g="new">建立第一個群組</button></div>';
-    else h += '<div class="g-card g-list">' + S.groups.map(function (g) {
-      return '<button type="button" class="g-row" data-g="open" data-id="' + esc(g.id) + '">' + gIcon(g, 50) + '<span class="t"><b>' + esc(g.title || '群組') + '<em>' + (g.members || []).length + '</em></b><span>' + esc(preview(g)) + '</span></span>' + (g.unread ? '<i class="g-badge">' + g.unread + '</i>' : '') + '</button>';
+    h += '<section class="g-hero"><small>ANGEL.NET · GROUPS</small><h2>讓 TA 們聚在一起</h2><p>拉幾位角色進同一個群，每個人用自己的個性說話、彼此接話。群組有自己的公告、群規和共同記憶。</p></section>';
+    if (S.groups.length > 3) h += '<label class="g-search">' + ico(I.search) + '<input type="search" data-in="lq" placeholder="搜尋群組" value="' + esc(S.q) + '"></label>';
+    var list = S.groups.filter(function (g) { return !S.q || String(g.title).indexOf(S.q) >= 0; });
+    if (!S.groups.length) h += '<div class="g-card g-empty"><p>還沒有群組</p><button type="button" class="g-btn p" data-g="new">發起第一個群聊</button></div>';
+    else h += '<div class="g-list">' + list.map(function (g) {
+      var s = st(g), ty = typeOf(g), ai = (g.members || []).length;
+      return '<button type="button" class="g-row" data-g="open" data-id="' + esc(g.id) + '">' + gIcon(g, 52) +
+        '<span class="t"><span class="l1"><b>' + esc(g.title || '群組') + '</b>' + (g.pinned ? '<i class="g-pinmk" aria-label="置頂">' + ico(I.pin) + '</i>' : '') + '<em>' + esc(when(g.lastMessageAt)) + '</em></span>' +
+        '<span class="l2"><span class="ty">' + esc(ty.zh) + '</span>' + esc(preview(g)) + '</span></span>' +
+        (s.dnd ? '<i class="g-dndmk" aria-label="免打擾">' + ico(I.mute) + '</i>' : g.unread ? '<i class="g-badge">' + g.unread + '</i>' : '') + '<span class="sr">' + ai + ' 位 AI 成員</span></button>';
     }).join('') + '</div>';
     return h + '</main>';
   }
-  var cdraft = null;
+
+  // ---------- 建立（四步） ----------
+  var cd = null;
+  function newDraft() { return { step: 1, q: '', members: [], type: 'private', title: '', intro: '', theme: 'mist', tags: [], privacy: 'private', avatar: 'mosaic', emoji: '🌙', image: '', mode: 'natural', shared: true, act: false, actTime: '20:30', rules: '', world: '' }; }
+  function stepper(n) { return '<div class="g-steps" aria-label="第 ' + n + ' 步，共 4 步">' + [1, 2, 3, 4].map(function (i) { return '<i class="' + (i < n ? 'done' : i === n ? 'on' : '') + '"></i>'; }).join('') + '<span>0' + n + ' / 04</span></div>'; }
+  function draftGroup() { return { id: 'draft', members: cd.members, settings: { theme: cd.theme, avatar: cd.avatar === 'emoji' ? { emoji: cd.emoji } : cd.avatar === 'image' && cd.image ? { image: cd.image } : null } }; }
   function createHtml() {
-    var d = cdraft;
-    var h = bar('建立群組', backBtn('取消', 'cancel-new'));
-    h += '<main class="g-scroll"><div class="g-card g-form">';
-    h += '<div class="g-iconpick">' + gIcon({ settings: { avatar: { emoji: d.emoji, hue: d.hue } } }, 64) + '<div><div class="g-emos" role="group" aria-label="群組圖示">' + EMO.map(function (e) { return '<button type="button" data-g="emo" data-v="' + e + '" aria-pressed="' + (d.emoji === e) + '">' + e + '</button>'; }).join('') + '</div>' +
-      '<div class="g-hues" role="group" aria-label="顏色">' + HUES.map(function (x, i) { return '<button type="button" data-g="hue" data-v="' + i + '" aria-pressed="' + (d.hue === i) + '" aria-label="顏色 ' + (i + 1) + '" style="background:linear-gradient(150deg,' + x[1] + ',' + x[2] + ')"></button>'; }).join('') + '</div></div></div>';
-    h += '<label class="g-fld"><span>群組名稱</span><input type="text" maxlength="24" data-in="title" value="' + esc(d.title) + '" placeholder="例如：深夜讀書會"></label>';
-    h += '<label class="g-fld"><span>群公告<em>選填，所有人都看得到</em></span><textarea rows="2" maxlength="200" data-in="ann" placeholder="例如：每週五晚上一起聊這週讀的書">' + esc(d.ann) + '</textarea></label>';
-    h += '<div class="g-sec">邀請成員<em>至少 2 位 · 已選 ' + d.members.length + '</em></div><div class="g-pick">' + S.chars.map(function (c) {
-      var on = d.members.indexOf(c.id) >= 0;
-      return '<button type="button" class="g-who" data-g="pick" data-id="' + esc(c.id) + '" aria-pressed="' + on + '">' + av(c, 48) + '<b>' + esc(c.name) + '</b><i aria-hidden="true">✓</i></button>';
-    }).join('') + '</div>';
-    h += '<button type="button" class="g-btn p g-wide" data-g="create"' + (d.members.length < 2 ? ' disabled' : '') + '>建立群組</button></div></main>';
+    var d = cd, h = '';
+    if (d.step === 1) {
+      h += bar('發起群聊', backBtn('取消', 'cancel-new'), '<button type="button" class="g-pill g-next" data-g="c-next"' + (d.members.length < 2 ? ' disabled' : '') + '>下一步（' + d.members.length + '）</button>');
+      h += '<main class="g-scroll">' + stepper(1);
+      h += '<label class="g-search">' + ico(I.search) + '<input type="search" data-in="cq" placeholder="搜尋角色名字" value="' + esc(d.q) + '"></label>';
+      h += '<div class="g-chosen" aria-label="已選成員">' + (d.members.length ? d.members.map(function (id) { var c = S.byId[id]; return '<button type="button" class="g-chosen-i" data-g="c-pick" data-id="' + esc(id) + '" aria-label="移除 ' + esc(c ? c.name : '') + '">' + av(c, 52) + '<b>' + esc(c ? c.name : '') + '</b><i>' + ico(I.x) + '</i></button>'; }).join('') : '<p class="g-hint">至少選 2 位角色，最多 12 位</p>') + '</div>';
+      var list = S.chars.filter(function (c) { return !d.q || c.name.indexOf(d.q) >= 0; });
+      h += '<div class="g-secrow"><b>角色</b><button type="button" data-g="c-all">' + (d.members.length === Math.min(12, S.chars.length) && S.chars.length ? '取消全選' : '全選') + '</button></div>';
+      h += '<div class="g-card g-plist">' + (list.length ? list.map(function (c) {
+        var on = d.members.indexOf(c.id) >= 0, sub = (c.data && (c.data.occupation || c.data.relation)) || '';
+        return '<button type="button" class="g-prow" data-g="c-pick" data-id="' + esc(c.id) + '" aria-pressed="' + on + '"><i class="ck" aria-hidden="true">' + ico('M5 12.5l4.5 4.5L19 7.5') + '</i>' + av(c, 44) + '<span><b>' + esc(c.name) + '</b><small>' + esc(String(sub).slice(0, 24) || 'AI 角色') + '</small></span></button>';
+      }).join('') : '<p class="g-empty">找不到「' + esc(d.q) + '」</p>') + '</div>';
+      h += '<p class="g-note">真人好友加入需要雲端多人功能，目前群組成員是你和 AI 角色。</p>';
+      h += '</main><footer class="g-cfoot"><button type="button" class="g-btn" data-g="c-quick"' + (d.members.length < 2 ? ' disabled' : '') + '>直接開始聊天</button><button type="button" class="g-btn p" data-g="c-next"' + (d.members.length < 2 ? ' disabled' : '') + '>設定群組</button></footer>';
+    } else if (d.step === 2) {
+      h += bar('群聊類型', backBtn('上一步', 'c-prev'), '<button type="button" class="g-pill g-next" data-g="c-next">下一步</button>');
+      h += '<main class="g-scroll">' + stepper(2) + '<div class="g-types">' + TYPES.map(function (t) {
+        return '<button type="button" class="g-type" data-g="c-type" data-v="' + t.id + '" aria-pressed="' + (d.type === t.id) + '"><span class="tic">' + ico(t.ic) + '</span><b>' + esc(t.zh) + '</b><em>' + esc(t.en) + '</em><small>' + esc(t.d) + '</small></button>';
+      }).join('') + '</div></main>';
+    } else if (d.step === 3) {
+      h += bar('群組資料', backBtn('上一步', 'c-prev'), '<button type="button" class="g-pill g-next" data-g="c-next">下一步</button>');
+      var t = THEMES.filter(function (x) { return x.id === d.theme; })[0] || THEMES[2];
+      h += '<main class="g-scroll">' + stepper(3);
+      h += '<div class="g-cover" style="--ga:' + t.a + ';--gb:' + t.b + '"><div class="g-cover-in">' + gIcon(draftGroup(), 76) + '<span>' + esc(d.title || '群組封面') + '</span></div></div>';
+      h += '<div class="g-card g-form">';
+      h += '<div class="g-sec">群頭像</div><div class="g-seg3">' + [['mosaic', '成員拼圖'], ['emoji', '圖示'], ['image', '上傳圖片']].map(function (x) { return '<button type="button" data-g="c-av" data-v="' + x[0] + '" aria-pressed="' + (d.avatar === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>';
+      if (d.avatar === 'emoji') h += '<div class="g-emos">' + EMO.map(function (e) { return '<button type="button" data-g="c-emo" data-v="' + e + '" aria-pressed="' + (d.emoji === e) + '">' + e + '</button>'; }).join('') + '</div>';
+      if (d.avatar === 'image') h += '<label class="g-upl"><input type="file" accept="image/*" data-in="c-file" hidden><span>' + (d.image ? '換一張圖片' : '選擇圖片（5MB 以內）') + '</span></label>';
+      h += '<label class="g-fld"><span>群聊名稱</span><input type="text" maxlength="24" data-in="c-title" value="' + esc(d.title) + '" placeholder="例如：放學後的秘密基地"></label>';
+      h += '<label class="g-fld"><span>群組簡介</span><textarea rows="2" maxlength="160" data-in="c-intro" placeholder="例如：分享日常、音樂和一些有趣的事情。">' + esc(d.intro) + '</textarea></label>';
+      h += '<div class="g-sec">群聊主題色</div><div class="g-themes">' + THEMES.map(function (x) { return '<button type="button" data-g="c-theme" data-v="' + x.id + '" aria-pressed="' + (d.theme === x.id) + '" aria-label="' + x.n + '" style="background:linear-gradient(150deg,' + x.a + ',' + x.b + ')">' + ico('M5 12.5l4.5 4.5L19 7.5') + '</button>'; }).join('') + '</div>';
+      var ty = TYPES.filter(function (x) { return x.id === d.type; })[0] || TYPES[0];
+      h += '<div class="g-sec">群標籤</div><div class="g-chips">' + ty.tags.concat(d.tags.filter(function (x) { return ty.tags.indexOf(x) < 0; })).map(function (x) { return '<button type="button" class="g-chip" data-g="c-tag" data-v="' + esc(x) + '" aria-pressed="' + (d.tags.indexOf(x) >= 0) + '">#' + esc(x) + '</button>'; }).join('') + '<input class="g-taginp" data-in="c-tagnew" maxlength="8" placeholder="＋自訂（Enter）"></div>';
+      h += '<div class="g-sec">群組隱私</div><div class="g-radios">' + PRIVACY.map(function (x) { return '<button type="button" class="g-radio" data-g="c-priv" data-v="' + x[0] + '" aria-pressed="' + (d.privacy === x[0]) + '"><i></i><b>' + x[1] + '</b><small>' + x[2] + '</small></button>'; }).join('') + '</div>';
+      h += '</div></main>';
+    } else {
+      h += bar('AI 互動規則', backBtn('上一步', 'c-prev'));
+      h += '<main class="g-scroll">' + stepper(4) + '<div class="g-card g-form">';
+      h += '<div class="g-sec">AI 成員發言模式</div><div class="g-radios">' + MODES.map(function (x) { return '<button type="button" class="g-radio" data-g="c-mode" data-v="' + x.id + '" aria-pressed="' + (d.mode === x.id) + '"><i></i><b>' + x.zh + '</b><small>' + x.d + '</small></button>'; }).join('') + '</div>';
+      if (d.type === 'story' || d.mode === 'story') h += '<label class="g-fld"><span>世界觀與場景<em>劇情群聊用，AI 會照這個設定演出</em></span><textarea rows="3" maxlength="600" data-in="c-world" placeholder="例如：海底城市的燈塔學院，夜裡會有奇怪的潮聲…">' + esc(d.world) + '</textarea></label>';
+      h += '<label class="g-fld"><span>群規<em>選填，所有成員都會遵守</em></span><textarea rows="2" maxlength="300" data-in="c-rules" placeholder="例如：不要劇透、深夜小聲一點">' + esc(d.rules) + '</textarea></label>';
+      h += '<div class="g-sws">' + sw('c-shared', '啟用群組共享記憶', '群組有自己的共同歷史、群內用語與共識，和角色的個人記憶分開', d.shared) +
+        sw('c-act', '啟用定時群組活動', '每天到了設定時間，打開群聊時大家會一起開啟一個話題', d.act) + '</div>';
+      if (d.act) h += '<label class="g-fld"><span>活動時間</span><input type="time" data-in="c-acttime" value="' + esc(d.actTime) + '"></label>';
+      h += '<button type="button" class="g-btn p g-wide" data-g="c-create">建立群聊（' + (d.members.length + 1) + ' 人）</button></div></main>';
+    }
     return h;
   }
+  function sw(act, title, sub, on) { return '<button type="button" class="g-sw" data-g="' + act + '" role="switch" aria-checked="' + !!on + '"><span><b>' + esc(title) + '</b><small>' + esc(sub) + '</small></span><i aria-hidden="true"></i></button>'; }
+  function readDraft() {
+    if (!cd) return;
+    var m = { 'c-title': 'title', 'c-intro': 'intro', 'c-world': 'world', 'c-rules': 'rules', 'c-acttime': 'actTime', cq: 'q' };
+    Object.keys(m).forEach(function (k) { var el = $('[data-in="' + k + '"]'); if (el) cd[m[k]] = el.value; });
+  }
+  function rerenderKeep() { var sc = $('.g-scroll'), y = sc ? sc.scrollTop : 0; render(); var sc2 = $('.g-scroll'); if (sc2) sc2.scrollTop = y; }
+  function create(quick) {
+    var d = cd;
+    if (d.members.length < 2) { toast('至少要選 2 位角色'); return; }
+    $$('[data-g="c-create"],[data-g="c-quick"]').forEach(function (b) { b.disabled = true; });
+    var title = d.title.trim() || (quick ? d.members.slice(0, 3).map(function (id) { return realName(id); }).join('、') + (d.members.length > 3 ? '…' : '') : '新群組');
+    api('/api/conversations', { body: { title: title, members: d.members } }).then(function (conv) {
+      var now = Date.now(), ty = TYPES.filter(function (x) { return x.id === d.type; })[0] || TYPES[0];
+      var hist = [{ id: 'gm' + now.toString(36), kind: 'history', text: '群組建立（' + (quick ? '普通群聊' : ty.zh) + '），成員：' + d.members.map(realName).join('、'), at: now, src: 'system' }];
+      var settings = quick ? { type: 'private', theme: d.theme, speakMode: 'natural', sharedMemory: true, number: String(10000000 + hash(conv.id) % 89999999), groupMemory: hist } : {
+        type: d.type, intro: d.intro.trim(), tags: d.tags.slice(0, 8), theme: d.theme, privacy: d.privacy, speakMode: d.mode, sharedMemory: d.shared,
+        avatar: d.avatar === 'emoji' ? { emoji: d.emoji } : d.avatar === 'image' && d.image ? { image: d.image } : null,
+        rules: d.rules.trim(), world: d.world.trim(), number: String(10000000 + hash(conv.id) % 89999999),
+        activity: d.act ? { enabled: true, time: d.actTime || '20:30', lastDay: '' } : { enabled: false }, groupMemory: hist
+      };
+      return api('/api/conversations/' + encodeURIComponent(conv.id), { method: 'PUT', body: { settings: settings } }).catch(function () { return conv; });
+    }).then(function (conv) {
+      cd = null;
+      return loadAll().then(function () { openGroup(conv.id); });
+    }).catch(function (e) { $$('[data-g="c-create"],[data-g="c-quick"]').forEach(function (b) { b.disabled = false; }); toast('建立失敗：' + (e && e.message || '')); });
+  }
+  function uploadImage(file) {
+    if (!file) return Promise.reject(new Error('沒有選檔案'));
+    if (file.size > 5 * 1024 * 1024) return Promise.reject(new Error('請選 5MB 以內的圖片'));
+    var fd = new FormData(); fd.append('file', file);
+    var host = W.host, f = host && host.fetch ? host.fetch.bind(host) : window.fetch.bind(window);
+    return f('/api/upload', { method: 'POST', body: fd }).then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.url) throw new Error(j.error || '上傳沒有成功'); return j.url; }); });
+  }
+
+  // ---------- 聊天室 ----------
+  function dayLabel(ts) { var d = new Date(ts), n = new Date(); if (d.toDateString() === n.toDateString()) return '今天'; var y = new Date(n.getTime() - 864e5); if (d.toDateString() === y.toDateString()) return '昨天'; return (d.getMonth() + 1) + '月' + d.getDate() + '日'; }
+  function hm(ts) { var d = new Date(ts); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); }
   function msgHtml(m, prev) {
-    if (m.kind === 'system' || m.sender === 'system') return '<div class="g-sys">' + esc(m.content) + '</div>';
-    var mine = m.sender === 'user', meta = m.meta || {};
-    if (meta.recalled) return '<div class="g-sys">' + esc(mine ? '你' : nameOf(m.sender)) + '撤回了一則訊息</div>';
-    var c = S.byId[m.sender], same = prev && prev.sender === m.sender && prev.kind !== 'system' && m.createdAt - prev.createdAt < 300000;
+    var g = S.conv, s = st(g), meta = m.meta || {};
+    var head = '';
+    if (!prev || new Date(prev.createdAt).toDateString() !== new Date(m.createdAt).toDateString()) head = '<div class="g-day"><span>' + esc(dayLabel(m.createdAt)) + ' ' + hm(m.createdAt) + '</span></div>';
+    if (m.kind === 'system' || m.sender === 'system') return head + '<div class="g-sys"><span>' + esc(m.content) + '</span></div>';
+    var mine = m.sender === 'user';
+    if (meta.recalled) return head + '<div class="g-sys"><span>' + esc(mine ? '你' : nameOf(m.sender)) + '撤回了一則訊息</span></div>';
+    var c = S.byId[m.sender], same = !head && prev && prev.sender === m.sender && prev.kind !== 'system' && !(prev.meta && prev.meta.recalled) && m.createdAt - prev.createdAt < 300000;
     var body;
-    if (m.kind === 'image') { var u = /^\/uploads\//.test(String(m.content).trim()) ? String(m.content).trim() : (meta.url || ''); body = u ? '<img class="g-img" src="' + esc(u) + '" alt="圖片">' : '［圖片］'; }
+    if (m.kind === 'image') { var u = /^\/uploads\//.test(String(m.content).trim()) ? String(m.content).trim() : (meta.url || meta.image || ''); body = u ? '<img class="g-img" src="' + esc(u) + '" alt="圖片" loading="lazy">' + (meta.caption ? '<span class="g-cap">' + esc(meta.caption) + '</span>' : '') : '［圖片］'; }
     else if (m.kind === 'sticker' && meta.sticker && meta.sticker.url) body = '<img class="g-stk" src="' + esc(meta.sticker.url) + '" alt="' + esc(meta.sticker.name || '表情') + '">';
-    else body = esc(m.content).replace(/@([^\s@，。！？,.!?]{1,12})/g, '<span class="g-at">@$1</span>');
+    else if (m.kind === 'voice') body = '<span class="g-voice">' + ico('M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2') + esc(meta.transcript || m.content) + '</span>';
+    else body = esc(m.content).replace(/@([^\s@，。！？,.!?]{1,12})/g, '<span class="g-at">@$1</span>').replace(/^［轉發自「([^」]+)」］/, '<span class="g-fw">轉發自「$1」</span>');
     var q = meta.quote && meta.quote.text ? '<span class="g-q">' + esc(meta.quote.text) + '</span>' : '';
-    if (mine) return '<div class="g-msg me' + (same ? ' cont' : '') + '"><div class="g-bub">' + q + body + '</div></div>';
-    var col = NAMEC[memberIndex(m.sender) % NAMEC.length];
-    return '<div class="g-msg' + (same ? ' cont' : '') + '" style="--nc:' + col + '">' + (same ? '<span class="g-avsp"></span>' : av(c, 34)) + '<div class="g-col">' + (same ? '' : '<b class="g-name">' + esc(nameOf(m.sender)) + '</b>') + '<div class="g-bub">' + q + body + '</div></div></div>';
+    var reacts = meta.reactions ? Object.keys(meta.reactions).map(function (k) { return meta.reactions[k]; }).filter(Boolean) : [];
+    var foot = (reacts.length || meta.edited) ? '<span class="g-mfoot">' + esc(reacts.join(' ')) + (meta.edited ? (reacts.length ? ' · ' : '') + '已編輯' : '') + '</span>' : '';
+    if (mine) return head + '<div class="g-msg me' + (same ? ' cont' : '') + '" data-mid="' + esc(m.id) + '"><div class="g-col"><div class="g-bub" data-mid="' + esc(m.id) + '">' + q + body + '</div>' + foot + '</div></div>';
+    var col = NAMEC[Math.max(0, g.members.indexOf(m.sender)) % NAMEC.length], title = (s.titles || {})[m.sender], role = (s.roles || {})[m.sender] === 'admin';
+    return head + '<div class="g-msg' + (same ? ' cont' : '') + '" style="--nc:' + col + '" data-mid="' + esc(m.id) + '">' + (same ? '<span class="g-avsp"></span>' : '<button type="button" class="g-avbtn" data-g="who" data-id="' + esc(m.sender) + '" aria-label="' + esc(nameOf(m.sender)) + ' 的資料">' + av(c, 36) + '</button>') +
+      '<div class="g-col">' + (same ? '' : '<span class="g-nameline"><b class="g-name">' + esc(nameOf(m.sender)) + '</b>' + (role ? '<i class="g-role">管理員</i>' : '') + (title ? '<i class="g-title-b">' + esc(title) + '</i>' : '') + '</span>') + '<div class="g-bub" data-mid="' + esc(m.id) + '">' + q + body + '</div>' + foot + '</div></div>';
   }
   function typingLine() {
     var ids = Object.keys(S.typing).filter(function (k) { return S.typing[k]; });
     if (!ids.length) return '';
-    return '<div class="g-typing"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>' + esc(ids.map(nameOf).join('、')) + ' 正在輸入…</div>';
+    return '<div class="g-typing"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>' + esc(ids.map(function (i) { return nameOf(i); }).join('、')) + ' 正在輸入…</div>';
+  }
+  function annTop(g) {
+    var s = st(g), list = Array.isArray(s.announcements) ? s.announcements.slice() : [];
+    if (!list.length && s.announcement) list = [{ id: 'legacy', text: s.announcement, pinned: true, at: 0 }];
+    list.sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.at || 0) - (a.at || 0); });
+    return list[0] || null;
   }
   function roomHtml() {
-    var g = S.conv, st = g.settings || {};
-    var h = '<header class="g-bar g-roombar">' + backBtn('群聊', 'list') + '<button type="button" class="g-title" data-g="info" aria-label="群組資訊">' + gIcon(g, 34) + '<span><b>' + esc(g.title || '群組') + '</b><small>' + g.members.length + ' 位成員 · ' + esc(g.members.map(nameOf).join('、')).slice(0, 40) + '</small></span></button>' +
-      '<button type="button" class="g-ic" data-g="info" aria-label="群組設定"><svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button></header>';
-    if (S.mock) h += '<div class="g-warn"><span>目前是<b>示範回覆</b>：還沒設定 AI，群裡的回覆是固定的。</span><button type="button" data-g="ai">去設定</button></div>';
-    if (st.announcement) h += '<button type="button" class="g-ann" data-g="info"><i aria-hidden="true">📌</i><span><b>群公告</b>' + esc(st.announcement) + '</span></button>';
-    h += '<main class="g-msgs" id="gmsgs" aria-live="polite">';
-    if (!S.msgs.length) h += '<p class="g-empty">說點什麼，讓 TA 們開始聊吧</p>';
-    for (var i = 0; i < S.msgs.length; i++) h += msgHtml(S.msgs[i], S.msgs[i - 1]);
-    h += '<div id="gtyping">' + typingLine() + '</div></main>';
+    var g = S.conv, s = st(g), aiN = g.members.length;
+    var h = '<header class="g-bar g-roombar">' + '<button type="button" class="g-ic" data-g="list" aria-label="返回群聊列表">' + ico(I.back) + '</button>' +
+      '<button type="button" class="g-title" data-g="info" aria-label="群組資訊">' + gIcon(g, 38) + '<span><b>' + esc(g.title || '群組') + (s.dnd ? ico(I.mute, 'g-dndi') : '') + '</b><small>' + (aiN + 1) + ' 位成員 · ' + aiN + ' 位 AI 角色</small></span></button>' +
+      '<button type="button" class="g-ic" data-g="search" aria-label="搜尋聊天紀錄">' + ico(I.search) + '</button><button type="button" class="g-ic" data-g="info" aria-label="群組設定">' + ico(I.more) + '</button></header>';
+    var a = annTop(g), chainOpen = (s.chains || []).filter(function (c) { return !c.closed; })[0], pin = (s.pins || [])[0];
+    var strip = '';
+    if (S.mock) strip += '<div class="g-warn"><span>目前是<b>示範回覆</b>：還沒設定 AI，群裡的回覆是固定的。</span><button type="button" data-g="ai">去設定</button></div>';
+    if (a) strip += '<button type="button" class="g-ann" data-g="ann">' + ico(I.ann) + '<span><b>群公告</b>' + esc(a.text) + '</span>' + ico(I.chev, 'ch') + '</button>';
+    if (pin) strip += '<button type="button" class="g-pinbar" data-g="pins">' + ico(I.pin) + '<span><b>' + esc(pin.sender === 'user' ? '你' : nameOf(pin.sender)) + '</b>' + esc(pin.text) + '</span>' + ((s.pins || []).length > 1 ? '<em>' + s.pins.length + '</em>' : '') + '</button>';
+    if (chainOpen) strip += '<button type="button" class="g-chainbar" data-g="chain" data-id="' + esc(chainOpen.id) + '">' + ico(I.chain) + '<span><b>接龍</b>' + esc(chainOpen.title) + ' · ' + chainOpen.items.length + ' 人</span>' + ico(I.chev, 'ch') + '</button>';
+    if (strip) h += '<div class="g-strip">' + strip + '</div>';
+    h += '<main class="g-msgs" id="gmsgs" aria-live="polite">' + msgsInner() + '</main>';
     h += '<button type="button" class="g-stop" data-g="stop" hidden><i aria-hidden="true"></i>停止回覆</button>';
     h += '<div class="g-mention" id="gment" hidden>' + g.members.map(function (id) { return '<button type="button" data-g="at" data-id="' + esc(id) + '">' + av(S.byId[id], 26) + esc(nameOf(id)) + '</button>'; }).join('') + '<button type="button" data-g="at" data-id="*">所有人</button></div>';
-    h += '<footer class="g-composer"><button type="button" class="g-atbtn" data-g="atmenu" aria-label="提到某人">@</button><textarea id="gdraft" rows="1" maxlength="2000" placeholder="傳訊息到 ' + esc(g.title || '群組') + '…">' + esc(S.draft) + '</textarea><button type="button" class="g-send" data-g="send" aria-label="送出"><svg viewBox="0 0 24 24"><path d="M4 12 20 4l-6 16-3-7z"/></svg></button></footer>';
+    h += '<div class="g-tools" id="gtools" hidden>' + [['t-photo', '照片', I.photo], ['t-chain', '接龍', I.chain], ['t-act', '群活動', I.act], ['ann', '公告', I.ann], ['t-story', '推進劇情', I.story], ['mem', '群組記憶', I.mem], ['search', '搜尋', I.search], ['t-sing', '一起唱歌', 'M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z']].map(function (x) { return '<button type="button" data-g="' + x[0] + '"><span>' + ico(x[2]) + '</span>' + x[1] + '</button>'; }).join('') + '<input type="file" accept="image/*" data-in="t-file" hidden></div>';
+    h += '<div class="g-replying" id="greply" hidden></div>';
+    h += '<footer class="g-composer"><button type="button" class="g-cbtn" data-g="tools" aria-label="更多功能">' + ico(I.plus) + '</button><textarea id="gdraft" rows="1" maxlength="2000" placeholder="傳訊息到 ' + esc(g.title || '群組') + '…">' + esc(S.draft || '') + '</textarea><button type="button" class="g-cbtn" data-g="atmenu" aria-label="提到某人">' + ico(I.at) + '</button><button type="button" class="g-send" data-g="send" aria-label="送出">' + ico(I.send) + '</button></footer>';
     return h;
+  }
+  function msgsInner() {
+    var h = S.msgs.length ? '' : '<p class="g-empty">說點什麼，讓 TA 們開始聊吧</p>';
+    for (var i = 0; i < S.msgs.length; i++) h += msgHtml(S.msgs[i], S.msgs[i - 1]);
+    return h + '<div id="gtyping">' + typingLine() + '</div>';
   }
   function scrollEnd(instant) { var box = $('#gmsgs'); if (!box) return; if (instant || REDUCE) box.scrollTop = box.scrollHeight; else box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' }); }
   function repaintMsgs() {
     var box = $('#gmsgs'); if (!box) return;
-    var near = box.scrollHeight - box.scrollTop - box.clientHeight < 140;
-    var h = S.msgs.length ? '' : '<p class="g-empty">說點什麼，讓 TA 們開始聊吧</p>';
-    for (var i = 0; i < S.msgs.length; i++) h += msgHtml(S.msgs[i], S.msgs[i - 1]);
-    box.innerHTML = h + '<div id="gtyping">' + typingLine() + '</div>';
+    var near = box.scrollHeight - box.scrollTop - box.clientHeight < 160;
+    box.innerHTML = msgsInner();
     if (near) scrollEnd(false);
     var stop = $('.g-stop'); if (stop) stop.hidden = !Object.keys(S.typing).some(function (k) { return S.typing[k]; });
   }
-
-  // ---------- 動作 ----------
+  function refreshStrip() { if (S.view !== 'room') return; var d = $('#gdraft'); S.draft = d ? d.value : S.draft; render(); }
   function openGroup(id) {
     var g = S.groups.filter(function (x) { return x.id === id; })[0];
     if (!g) return;
-    S.conv = g; S.msgs = []; S.typing = {}; S.draft = ''; S.view = 'room'; render();
-    loadMsgs().then(repaintMsgs);
+    S.conv = g; S.msgs = []; S.typing = {}; S.draft = ''; S.reply = null; S.view = 'room'; render();
+    loadMsgs().then(function () { repaintMsgs(); scrollEnd(true); scheduledActivity(); });
   }
-  function send() {
-    var ta = $('#gdraft'); if (!ta || !S.conv) return;
-    var t = ta.value.trim(); if (!t) return;
-    ta.value = ''; S.draft = ''; autosize(ta);
-    var local = { id: 'local_' + Date.now(), sender: 'user', kind: 'text', content: t, meta: {}, createdAt: Date.now(), local: true };
+  function send(textOverride) {
+    var ta = $('#gdraft'); if (!S.conv) return;
+    var t = typeof textOverride === 'string' ? textOverride : (ta ? ta.value.trim() : '');
+    if (!t) return;
+    if (ta && typeof textOverride !== 'string') { ta.value = ''; S.draft = ''; autosize(ta); }
+    var body = { text: t };
+    if (S.reply && S.reply.id && /^m_/.test(S.reply.id)) body.quoteId = S.reply.id;
+    var local = { id: 'local_' + Date.now(), sender: 'user', kind: 'text', content: t, meta: S.reply ? { quote: { text: S.reply.text } } : {}, createdAt: Date.now(), local: true };
+    S.reply = null; var rp = $('#greply'); if (rp) rp.hidden = true;
     S.msgs.push(local); repaintMsgs(); scrollEnd(false);
     try { var T = window.top; if (T && T.YWAudioUnlock) T.YWAudioUnlock(); } catch (e) { /* 略過 */ }
-    api('/api/conversations/' + encodeURIComponent(S.conv.id) + '/messages', { body: { text: t } }).then(function (msg) {
-      // 即時事件可能比回應先到，已經把本機那則換成正式訊息了：這時 indexOf 是 -1，不能 splice（會刪到最後一則）
+    return api('/api/conversations/' + encodeURIComponent(S.conv.id) + '/messages', { body: body }).then(function (msg) {
+      // 即時事件可能比回應先到，已經換成正式訊息：indexOf 是 -1 時不能 splice（會刪到最後一則）
       var i = S.msgs.indexOf(local);
       if (i >= 0 && msg && msg.id) { if (S.msgs.some(function (x) { return x.id === msg.id; })) S.msgs.splice(i, 1); else S.msgs[i] = msg; }
       repaintMsgs();
-    }, function (e) { local.content = t; local.meta = { failed: true }; S.msgs.push({ id: 'err' + Date.now(), sender: 'system', kind: 'system', content: '沒有送出：' + (e && e.message || '連線失敗'), meta: {}, createdAt: Date.now() }); repaintMsgs(); });
+    }, function (e) { S.msgs.push({ id: 'err' + Date.now(), sender: 'system', kind: 'system', content: '沒有送出：' + (e && e.message || '連線失敗'), meta: {}, createdAt: Date.now() }); repaintMsgs(); });
   }
-  function autosize(ta) { ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; }
-  function create() {
-    var d = cdraft;
-    if (d.members.length < 2) { toast('至少要選 2 位角色'); return; }
-    var btn = $('[data-g="create"]'); if (btn) btn.disabled = true;
-    api('/api/conversations', { body: { title: d.title.trim() || '新群組', members: d.members } }).then(function (conv) {
-      return api('/api/conversations/' + encodeURIComponent(conv.id), { method: 'PUT', body: { settings: { announcement: d.ann.trim(), avatar: { emoji: d.emoji, hue: d.hue } } } }).catch(function () { return conv; });
-    }).then(function (conv) {
-      cdraft = null;
-      return loadAll().then(function () { openGroup(conv.id); });
-    }).catch(function (e) { if (btn) btn.disabled = false; toast('建立失敗：' + (e && e.message || '')); });
+  function sendImage(file) {
+    return uploadImage(file).then(function (url) {
+      var album = (st(S.conv).album || []).slice(); album.push({ url: url, at: Date.now(), by: 'user' });
+      saveSettings({ album: album.slice(-300) }).catch(function () {});
+      return api('/api/conversations/' + encodeURIComponent(S.conv.id) + '/messages', { body: { text: '', image: url } });
+    }).then(function () { loadMsgs().then(repaintMsgs); }, function (e) { toast(e.message); });
+  }
+  function autosize(ta) { if (!ta) return; ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; }
+  // 定時群組活動：打開群聊時，如果今天已經過了設定時間、今天還沒辦過，就開始
+  function scheduledActivity() {
+    var g = S.conv, a = st(g).activity;
+    if (!a || !a.enabled || !a.time) return;
+    var now = new Date(), parts = String(a.time).split(':'), at = new Date(now.getFullYear(), now.getMonth(), now.getDate(), +parts[0] || 0, +parts[1] || 0);
+    var day = now.toDateString();
+    if (now < at || a.lastDay === day) return;
+    saveSettings({ activity: Object.assign({}, a, { lastDay: day }) }).then(function () {
+      var ty = typeOf(g), topic = { classroom: '今天的課和作業', family: '今天大家過得怎麼樣', game: '今晚要不要一起玩一局', story: '故事今晚的新發展', work: '今天的進度回報', community: '最近在追的作品' }[ty.id] || '今天發生的小事';
+      return groupEvent('現在是群組的固定活動時間（' + a.time + '）。由一位成員自然地開個頭，邀大家聊「' + topic + '」，其他人接話。', '定時群組活動開始了 · ' + a.time);
+    }).catch(function () {});
   }
 
-  // ---------- 群組資訊（抽屜） ----------
-  var info = null;
-  function closeSheet() { var sh = $('#gsheet'); sh.classList.remove('in'); setTimeout(function () { sh.hidden = true; sh.innerHTML = ''; info = null; }, REDUCE ? 10 : 260); }
-  function openInfo() {
-    var g = S.conv, st = g.settings || {};
-    info = { title: g.title || '', ann: st.announcement || '', emoji: (st.avatar && st.avatar.emoji) || '🌙', hue: (st.avatar && st.avatar.hue) || 0, members: g.members.slice(), mode: st.mode || 'chat', ctx: Number(st.contextSize) || 40 };
-    paintInfo();
-    var sh = $('#gsheet'); sh.hidden = false;
+  // ---------- 長按選單（群聊） ----------
+  var press = null, suppress = 0;
+  document.addEventListener('pointerdown', function (e) {
+    if (S.view !== 'room' || (e.button && e.button !== 0)) return;
+    var b = e.target.closest && e.target.closest('.g-bub[data-mid]'); if (!b) return;
+    var id = b.getAttribute('data-mid');
+    press = { x: e.clientX, y: e.clientY, el: b, t: setTimeout(function () { press = null; suppress = Date.now() + 600; b.classList.remove('pressing'); try { if (navigator.vibrate) navigator.vibrate(10); } catch (er) { /* 略過 */ } openMsgMenu(id); }, 460) };
+    b.classList.add('pressing');
+  }, true);
+  function endPress() { if (press) { clearTimeout(press.t); press.el.classList.remove('pressing'); press = null; } }
+  document.addEventListener('pointermove', function (e) { if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) endPress(); }, true);
+  document.addEventListener('pointerup', endPress, true);
+  document.addEventListener('pointercancel', endPress, true);
+  document.addEventListener('contextmenu', function (e) { var b = e.target.closest && e.target.closest('.g-bub[data-mid]'); if (!b || S.view !== 'room') return; e.preventDefault(); openMsgMenu(b.getAttribute('data-mid')); });
+
+  var sheetOn = null;
+  function sheet(html, label, onAct, cls) {
+    closeSheet(true);
+    var sh = $('#gsheet');
+    sh.innerHTML = '<div class="g-dim" data-sx="close"></div><div class="g-scard ' + (cls || '') + '" role="dialog" aria-modal="true" aria-label="' + esc(label) + '">' + html + '</div>';
+    sh.hidden = false; sheetOn = onAct;
     requestAnimationFrame(function () { requestAnimationFrame(function () { sh.classList.add('in'); }); });
+    setTimeout(function () { var f = sh.querySelector('[data-first]'); if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 90);
+    return sh;
   }
-  function paintInfo() {
-    var d = info;
-    var h = '<div class="g-dim" data-g="close"></div><div class="g-scard" role="dialog" aria-modal="true" aria-label="群組資訊"><div class="g-shead"><b>群組資訊</b><button type="button" class="g-x" data-g="close" aria-label="關閉"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="g-sbody">';
-    h += '<div class="g-iconpick">' + gIcon({ settings: { avatar: { emoji: d.emoji, hue: d.hue } } }, 56) + '<div><div class="g-emos">' + EMO.map(function (e) { return '<button type="button" data-g="iemo" data-v="' + e + '" aria-pressed="' + (d.emoji === e) + '">' + e + '</button>'; }).join('') + '</div>' +
-      '<div class="g-hues">' + HUES.map(function (x, i) { return '<button type="button" data-g="ihue" data-v="' + i + '" aria-pressed="' + (d.hue === i) + '" aria-label="顏色 ' + (i + 1) + '" style="background:linear-gradient(150deg,' + x[1] + ',' + x[2] + ')"></button>'; }).join('') + '</div></div></div>';
-    h += '<label class="g-fld"><span>名稱</span><input type="text" maxlength="24" data-in="ititle" value="' + esc(d.title) + '"></label>';
-    h += '<label class="g-fld"><span>群公告</span><textarea rows="2" maxlength="200" data-in="iann">' + esc(d.ann) + '</textarea></label>';
-    h += '<div class="g-sec">成員<em>' + d.members.length + ' 位 · 至少 2 位</em></div><div class="g-pick sm">' + S.chars.map(function (c) { var on = d.members.indexOf(c.id) >= 0; return '<button type="button" class="g-who" data-g="ipick" data-id="' + esc(c.id) + '" aria-pressed="' + on + '">' + av(c, 40) + '<b>' + esc(c.name) + '</b><i aria-hidden="true">✓</i></button>'; }).join('') + '</div>';
-    h += '<div class="g-sec">回覆風格</div><div class="g-chips">' + MODES.map(function (m) { return '<button type="button" class="g-chip" data-g="imode" data-v="' + m[0] + '" aria-pressed="' + (d.mode === m[0]) + '">' + m[1] + '</button>'; }).join('') + '</div>';
-    h += '<div class="g-sec">記得多少對話</div><div class="g-chips">' + CTX.map(function (n) { return '<button type="button" class="g-chip" data-g="ictx" data-v="' + n + '" aria-pressed="' + (d.ctx === n) + '">' + n + ' 則</button>'; }).join('') + '</div>';
-    h += '<div class="g-row2"><button type="button" class="g-btn bad" data-g="idel">刪除群組</button><button type="button" class="g-btn p" data-g="isave">儲存</button></div></div></div>';
-    $('#gsheet').innerHTML = h;
+  function closeSheet(now) {
+    var sh = $('#gsheet'); if (sh.hidden) return;
+    sheetOn = null; sh.classList.remove('in');
+    if (now) { sh.hidden = true; sh.innerHTML = ''; return; }
+    setTimeout(function () { if (!sheetOn) { sh.hidden = true; sh.innerHTML = ''; } }, REDUCE ? 10 : 260);
   }
-  function readInfo() { if (!info) return; var t = $('[data-in="ititle"]'), a = $('[data-in="iann"]'); if (t) info.title = t.value; if (a) info.ann = a.value; }
-  function saveInfo() {
-    readInfo();
-    if (info.members.length < 2) { toast('群組至少要 2 位角色'); return; }
+  function sheetHead(title, sub) { return '<div class="g-shead"><span><b>' + esc(title) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span><button type="button" class="g-x" data-sx="close" aria-label="關閉">' + ico(I.x) + '</button></div>'; }
+  function msgById(id) { for (var i = 0; i < S.msgs.length; i++) if (S.msgs[i].id === id) return S.msgs[i]; return null; }
+  function textOf(m) { return m ? String(m.kind === 'voice' ? (m.meta && m.meta.transcript) || m.content : m.content || '') : ''; }
+  function openMsgMenu(id) {
+    var m = msgById(id); if (!m || m.kind === 'system') return;
+    var real = /^m_/.test(m.id), mine = m.sender === 'user', txt = textOf(m), isText = m.kind === 'text';
+    var acts = [];
+    function a(k, l, icon, c) { acts.push('<button type="button" class="g-act ' + (c || '') + '" data-sx="' + k + '">' + ico(icon) + '<span>' + l + '</span></button>'); }
+    if (real) a('reply', '回覆', 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 6 6v4');
+    if (txt) a('copy', '複製', 'M8 8h11v12H8zM5 16V4h11');
+    if (txt) a('fwd', '轉發', 'M15 5l5 5-5 5M20 10H9a5 5 0 0 0-5 5v4');
+    if (txt) a('fav', '收藏', 'M12 20.3s-7.4-4.6-7.4-10.1A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.4 2.6c0 5.5-7.4 10.1-7.4 10.1z');
+    if (txt) a('tr', '翻譯', 'M4 5h9M8.5 3v2c0 4.5-2.5 8-5 9.5M6 9.5c1.5 2 4 3.8 6.5 4.5M13 21l4.5-10 4.5 10M14.5 18h6');
+    if (real && txt) a('pin', isPinned(m.id) ? '取消置頂' : '置頂', I.pin);
+    if (txt) a('mem', '記進群記憶', I.mem);
+    if (txt) a('rel', '搜尋相關', I.search);
+    if (real && mine && isText && !(m.meta && m.meta.recalled)) a('edit', '編輯', 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4');
+    if (real && mine && Date.now() - m.createdAt < 120000) a('recall', '撤回', 'M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3');
+    if (real) a('del', '刪除', 'M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13', 'bad');
+    var cur = m.meta && m.meta.reactions && m.meta.reactions.user;
+    var html = '<div class="g-peek"><b>' + esc(mine ? '你' : nameOf(m.sender)) + '</b><p>' + esc(String(txt || (m.kind === 'image' ? '［圖片］' : '［訊息］')).slice(0, 160)) + '</p></div>' +
+      (real ? '<div class="g-reacts">' + REACTS.map(function (r, i) { return '<button type="button" data-sx="react" data-r="' + r + '" aria-pressed="' + (cur === r) + '"' + (i ? '' : ' data-first') + '>' + r + '</button>'; }).join('') + '</div>' : '') +
+      '<div class="g-acts">' + acts.join('') + '</div>';
+    sheet(html, '訊息選單', function (k, b) { msgAction(k, b, m, txt); }, 'g-menu');
+  }
+  function isPinned(id) { return (st(S.conv).pins || []).some(function (p) { return p.id === id; }); }
+  function msgAction(k, b, m, txt) {
+    var mid = encodeURIComponent(m.id);
+    if (k === 'react') { var r = b.getAttribute('data-r'), cur = m.meta && m.meta.reactions && m.meta.reactions.user; closeSheet(); api('/api/messages/' + mid + '/react', { body: { emoji: cur === r ? null : r } }).catch(function (e) { toast(e.message); }); return; }
+    if (k === 'reply') { closeSheet(); S.reply = { id: m.id, text: txt.slice(0, 60), who: m.sender === 'user' ? '你' : nameOf(m.sender) }; var rp = $('#greply'); if (rp) { rp.hidden = false; rp.innerHTML = '<span>回覆 <b>' + esc(S.reply.who) + '</b>：' + esc(S.reply.text) + '</span><button type="button" data-g="unreply" aria-label="取消回覆">' + ico(I.x) + '</button>'; } var d = $('#gdraft'); if (d) d.focus(); return; }
+    if (k === 'copy') { closeSheet(); copy(txt); return; }
+    if (k === 'fav') {
+      closeSheet();
+      loadFav().then(function (F) { var ok = F && F.add({ text: txt, from: m.sender === 'user' ? 'me' : 'char', charId: m.sender === 'user' ? '' : m.sender, charName: m.sender === 'user' ? '' : realName(m.sender) + '（' + (S.conv.title || '群組') + '）', at: m.createdAt }); toast(ok ? '已收藏，在「收藏夾」可以看到' : F ? '這則已經收藏過了' : '收藏夾還沒載入'); });
+      return;
+    }
+    if (k === 'pin') {
+      var pins = (st(S.conv).pins || []).slice(), on = pins.some(function (p) { return p.id === m.id; });
+      pins = on ? pins.filter(function (p) { return p.id !== m.id; }) : [{ id: m.id, text: txt.slice(0, 120), sender: m.sender, at: m.createdAt }].concat(pins).slice(0, 10);
+      closeSheet(); saveSettings({ pins: pins }).then(function () { toast(on ? '已取消置頂' : '已置頂到群組上方'); refreshStrip(); }, function (e) { toast(e.message); });
+      return;
+    }
+    if (k === 'mem') {
+      var gm = (st(S.conv).groupMemory || []).slice();
+      gm.push({ id: 'gm' + Date.now().toString(36), kind: 'shared', text: (m.sender === 'user' ? '群主' : realName(m.sender)) + '：' + txt.slice(0, 140), at: Date.now(), src: 'message', mid: m.id });
+      closeSheet(); saveSettings({ groupMemory: gm.slice(-200) }).then(function () { toast('記進群組記憶了，群裡每個人之後都會記得'); }, function (e) { toast(e.message); });
+      return;
+    }
+    if (k === 'rel') { closeSheet(true); openSearch(keyPhrase(txt)); return; }
+    if (k === 'fwd') { forward(txt, m); return; }
+    if (k === 'tr') { translate(txt); return; }
+    if (k === 'edit') {
+      sheet(sheetHead('編輯訊息', '改完 TA 們會看到新的內容') + '<div class="g-sbody"><textarea class="g-ta" data-in="edit" rows="4" maxlength="2000" data-first>' + esc(m.content) + '</textarea><div class="g-row2"><button type="button" class="g-btn" data-sx="close">取消</button><button type="button" class="g-btn p" data-sx="save">儲存</button></div></div>', '編輯訊息', function (kk) {
+        if (kk !== 'save') return; var t = ($('[data-in="edit"]') || {}).value || ''; if (!t.trim()) { toast('內容不能是空的'); return; }
+        closeSheet(); api('/api/messages/' + mid, { method: 'PUT', body: { text: t.trim() } }).then(function () { toast('已編輯'); }, function (e) { toast(e.message); });
+      });
+      return;
+    }
+    if (k === 'recall') { closeSheet(); api('/api/messages/' + mid + '/recall', { body: {} }).then(function () { toast('已撤回'); }, function (e) { toast(e.message); }); return; }
+    if (k === 'del') {
+      sheet(sheetHead('刪除這則訊息？', '刪了就找不回來') + '<div class="g-sbody"><div class="g-row2"><button type="button" class="g-btn" data-sx="close" data-first>取消</button><button type="button" class="g-btn bad" data-sx="ok">刪除</button></div></div>', '刪除', function (kk) {
+        if (kk !== 'ok') return; closeSheet(); api('/api/messages/' + mid, { method: 'DELETE' }).then(function () { toast('已刪除'); }, function (e) { toast(e.message); });
+      });
+    }
+  }
+  function keyPhrase(t) { var runs = String(t).match(/[一-鿿A-Za-z0-9]{2,}/g) || []; runs.sort(function (a, b) { return b.length - a.length; }); var k = runs[0] || String(t).slice(0, 6); return k.slice(0, 8); }
+  function copy(t) {
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).then(function () { toast('已複製'); }, fb); return; } } catch (e) { /* 略過 */ }
+    fb();
+    function fb() { var ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('已複製'); } catch (e) { toast('沒辦法複製'); } ta.remove(); }
+  }
+  var favP = null;
+  function loadFav() {
+    if (window.WarmthFavorites) return Promise.resolve(window.WarmthFavorites);
+    if (!favP) favP = new Promise(function (res) { var sc = document.createElement('script'); sc.src = 'favorites.js'; sc.onload = function () { res(window.WarmthFavorites || null); }; sc.onerror = function () { res(null); }; document.head.appendChild(sc); });
+    return favP;
+  }
+  function forward(txt, m) {
+    var targets = S.directs.map(function (c) { var ch = S.byId[c.members[0]]; return { id: c.id, name: ch ? ch.name : c.title, ic: av(ch, 36) }; }).concat(S.groups.filter(function (g) { return !S.conv || g.id !== S.conv.id; }).map(function (g) { return { id: g.id, name: g.title, ic: gIcon(g, 36), grp: true }; }));
+    var from = S.conv ? S.conv.title || '群組' : '聊天';
+    sheet(sheetHead('轉發給…', '「' + txt.slice(0, 24) + (txt.length > 24 ? '…' : '') + '」') + '<div class="g-sbody"><div class="g-fwlist">' + (targets.length ? targets.map(function (t) { return '<button type="button" class="g-fwi" data-sx="to" data-id="' + esc(t.id) + '">' + t.ic + '<b>' + esc(t.name) + '</b>' + (t.grp ? '<em>群組</em>' : '') + '</button>'; }).join('') : '<p class="g-empty">沒有其他聊天可以轉發</p>') + '</div></div>', '轉發', function (k, b) {
+      if (k !== 'to') return;
+      var id = b.getAttribute('data-id'), who = m.sender === 'user' ? '我' : realName(m.sender);
+      closeSheet();
+      api('/api/conversations/' + encodeURIComponent(id) + '/messages', { body: { text: '［轉發自「' + from + '」］' + who + '：' + txt } }).then(function () { toast('已轉發'); }, function (e) { toast('轉發失敗：' + e.message); });
+    });
+  }
+  var TL = [['zh-Hant', '繁體中文'], ['en', 'English'], ['ja', '日本語'], ['ko', '한국어'], ['zh-Hans', '简体中文']];
+  function translate(txt) {
+    var src = /[぀-ヿ]/.test(txt) ? 'ja' : /[가-힯]/.test(txt) ? 'ko' : /[一-鿿]/.test(txt) ? 'zh' : 'en', def = src === 'zh' ? 'en' : 'zh-Hant', result = '';
+    var go = function (to) {
+      var box = $('.g-trres'); if (!box) return;
+      $$('[data-sx="to"]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === to)); });
+      if (S.mock) { box.innerHTML = '<span class="g-hint">翻譯要用 AI。到「設定 → AI 與語音」設好就能翻譯。</span>'; return; }
+      box.innerHTML = '<span class="g-hint">翻譯中…</span>';
+      var name = (TL.filter(function (l) { return l[0] === to; })[0] || TL[0])[1];
+      api('/api/ai/design', { body: { system: '你是專業翻譯。把使用者給的聊天訊息翻譯成' + name + '，保留語氣與表情符號。只輸出譯文。', prompt: txt.slice(0, 2000), maxTokens: 900 } }).then(function (r) { result = String(r && r.text || '').trim(); var bx = $('.g-trres'); if (bx) bx.textContent = result || '（沒有翻出來）'; }, function (e) { var bx = $('.g-trres'); if (bx) bx.textContent = '翻譯失敗：' + e.message; });
+    };
+    sheet(sheetHead('翻譯') + '<div class="g-sbody"><p class="g-src">' + esc(txt.slice(0, 300)) + '</p><div class="g-chips">' + TL.map(function (l) { return '<button type="button" class="g-chip" data-sx="to" data-v="' + l[0] + '">' + l[1] + '</button>'; }).join('') + '</div><div class="g-trres"></div><div class="g-row2"><button type="button" class="g-btn" data-sx="close">關閉</button><button type="button" class="g-btn p" data-sx="cp">複製譯文</button></div></div>', '翻譯', function (k, b) {
+      if (k === 'to') go(b.getAttribute('data-v')); else if (k === 'cp') { if (result) copy(result); else toast('還沒有譯文'); }
+    });
+    go(def);
+  }
+  // 搜尋（這個群）
+  function openSearch(q0) {
     var g = S.conv;
-    api('/api/conversations/' + encodeURIComponent(g.id), { method: 'PUT', body: { title: info.title.trim() || '群組', members: info.members, settings: { announcement: info.ann.trim(), avatar: { emoji: info.emoji, hue: info.hue }, mode: info.mode, contextSize: info.ctx } } }).then(function (c) {
-      if (c && c.id) { S.conv = c; S.groups = S.groups.map(function (x) { return x.id === c.id ? c : x; }); }
-      closeSheet(); render(); loadMsgs().then(repaintMsgs); toast('已儲存');
-    }, function (e) { toast('沒有存成功：' + (e && e.message || '')); });
+    sheet(sheetHead('搜尋聊天紀錄', g ? '「' + (g.title || '群組') + '」' : '') + '<div class="g-sbody"><label class="g-search in">' + ico(I.search) + '<input type="search" data-in="sq" value="' + esc(q0 || '') + '" placeholder="關鍵字" enterkeyhint="search" data-first></label><label class="g-fld"><span>或選日期</span><input type="date" data-in="sd"></label><button type="button" class="g-btn p g-wide" data-sx="go">搜尋</button><div class="g-results"></div></div>', '搜尋', function (k, b) {
+      if (k === 'go') doSearch();
+      else if (k === 'hit') { closeSheet(); var id = b.getAttribute('data-id'), el = document.querySelector('.g-msg[data-mid="' + id + '"]'); if (el) { el.scrollIntoView({ block: 'center', behavior: REDUCE ? 'auto' : 'smooth' }); el.classList.add('flash'); setTimeout(function () { el.classList.remove('flash'); }, 1600); } else toast('這則在比較早的紀錄裡'); }
+    });
+    var inp = $('[data-in="sq"]'); if (inp) inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); doSearch(); } });
+    if (q0) doSearch();
   }
-  function delGroup() {
-    if (!window.confirm('刪除「' + (S.conv.title || '群組') + '」？聊天紀錄會一起刪掉，不能復原。')) return;
-    api('/api/conversations/' + encodeURIComponent(S.conv.id), { method: 'DELETE' }).then(function () {
-      closeSheet(); S.conv = null; S.view = 'list'; return loadAll().then(render);
-    }, function (e) { toast('刪不掉：' + (e && e.message || '')); });
+  function doSearch() {
+    var g = S.conv, q = (($('[data-in="sq"]') || {}).value || '').trim(), d = ($('[data-in="sd"]') || {}).value, box = $('.g-results');
+    if (!g || !box) return;
+    if (!q && !d) { box.innerHTML = '<p class="g-hint">輸入關鍵字或選日期</p>'; return; }
+    box.innerHTML = '<p class="g-hint">搜尋中…</p>';
+    var p = d ? api('/api/conversations/' + encodeURIComponent(g.id) + '/messages?limit=100&before=' + (new Date(d + 'T00:00:00').getTime() + 864e5)).then(function (rows) { var s0 = new Date(d + 'T00:00:00').getTime(); return (rows || []).filter(function (m) { return m.createdAt >= s0 && (m.kind === 'text' || m.kind === 'voice') && (!q || String(m.content).indexOf(q) >= 0); }).map(function (m) { return { id: m.id, sender: m.sender, text: m.content, createdAt: m.createdAt }; }); })
+      : api('/api/conversations/' + encodeURIComponent(g.id) + '/search?q=' + encodeURIComponent(q));
+    p.then(function (r) {
+      var arr = (Array.isArray(r) ? r : []).slice(0, 60);
+      if (!arr.length) { box.innerHTML = '<p class="g-hint">沒有找到' + (q ? '「' + esc(q) + '」' : '') + '</p>'; return; }
+      box.innerHTML = '<p class="g-hint">找到 ' + arr.length + ' 則</p>' + arr.map(function (m) {
+        var t = esc(m.text || m.content || ''); if (q) t = t.split(esc(q)).join('<mark>' + esc(q) + '</mark>');
+        return '<button type="button" class="g-hit" data-sx="hit" data-id="' + esc(m.id) + '"><span><b>' + esc(m.sender === 'user' ? '你' : nameOf(m.sender)) + '</b><em>' + esc(dayLabel(m.createdAt) + ' ' + hm(m.createdAt)) + '</em></span><p>' + t + '</p></button>';
+      }).join('');
+    }, function (e) { box.innerHTML = '<p class="g-hint">搜尋失敗：' + esc(e.message) + '</p>'; });
+  }
+
+  // ---------- 工具列：接龍、群活動、劇情 ----------
+  function startChain() {
+    sheet(sheetHead('發起接龍', '大家一人一行接下去') + '<div class="g-sbody"><label class="g-fld"><span>接龍主題</span><input type="text" data-in="ch-t" maxlength="40" placeholder="例如：週五電影鑑賞會想看什麼" data-first></label><label class="g-fld"><span>你的第一筆</span><input type="text" data-in="ch-1" maxlength="60" placeholder="例如：《神隱少女》"></label><button type="button" class="g-btn p g-wide" data-sx="go">發起接龍</button></div>', '接龍', function (k) {
+      if (k !== 'go') return;
+      var t = (($('[data-in="ch-t"]') || {}).value || '').trim(), first = (($('[data-in="ch-1"]') || {}).value || '').trim();
+      if (!t) { toast('寫一下接龍主題'); return; }
+      var chains = (st(S.conv).chains || []).map(function (c) { return Object.assign({}, c, { closed: true }); });
+      var ch = { id: 'ch' + Date.now().toString(36), title: t, at: Date.now(), items: first ? [{ who: 'user', text: first }] : [], closed: false };
+      chains.unshift(ch);
+      closeSheet();
+      saveSettings({ chains: chains.slice(0, 20) }).then(function () {
+        refreshStrip();
+        return groupEvent('群主發起了接龍「' + t + '」' + (first ? '，自己先寫了「' + first + '」' : '') + '。想參加的成員各自回覆一行，格式「接龍：你的內容」，內容要符合自己的個性。', '你發起了接龍「' + t + '」');
+      }).catch(function (e) { toast(e.message); });
+    });
+  }
+  function chainSheet(id) {
+    var ch = (st(S.conv).chains || []).filter(function (c) { return c.id === id; })[0]; if (!ch) return;
+    sheet(sheetHead('接龍', ch.title) + '<div class="g-sbody"><ol class="g-chain">' + (ch.items.length ? ch.items.map(function (it, i) { return '<li><i>' + (i + 1) + '</i><b>' + esc(it.who === 'user' ? '你' : nameOf(it.who)) + '</b><span>' + esc(it.text) + '</span></li>'; }).join('') : '<li class="g-hint">還沒有人接</li>') + '</ol>' +
+      (ch.closed ? '<p class="g-hint">這個接龍已經結束</p>' : '<label class="g-fld"><span>加一筆</span><input type="text" data-in="ch-add" maxlength="60"></label><div class="g-row2"><button type="button" class="g-btn" data-sx="end">結束接龍</button><button type="button" class="g-btn p" data-sx="add">接上</button></div>') + '</div>', '接龍', function (k) {
+      var chains = (st(S.conv).chains || []).slice(), i = chains.findIndex(function (c) { return c.id === id; }); if (i < 0) return;
+      if (k === 'add') { var t = (($('[data-in="ch-add"]') || {}).value || '').trim(); if (!t) return; chains[i] = Object.assign({}, chains[i], { items: chains[i].items.concat([{ who: 'user', text: t }]) }); closeSheet(); saveSettings({ chains: chains }).then(function () { refreshStrip(); send('接龍：' + t); }); }
+      if (k === 'end') { chains[i] = Object.assign({}, chains[i], { closed: true }); closeSheet(); saveSettings({ chains: chains }).then(function () { refreshStrip(); toast('接龍結束了'); }); }
+    });
+  }
+  // AI 回的「接龍：…」自動接到進行中的接龍
+  function captureChain(m) {
+    if (!S.conv || m.sender === 'user' || m.sender === 'system') return;
+    var mm = String(m.content || '').match(/^接龍[:：]\s*(.{1,60})/); if (!mm) return;
+    var chains = (st(S.conv).chains || []).slice(), i = chains.findIndex(function (c) { return !c.closed; }); if (i < 0) return;
+    if (chains[i].items.some(function (x) { return x.who === m.sender; })) return;
+    chains[i] = Object.assign({}, chains[i], { items: chains[i].items.concat([{ who: m.sender, text: mm[1].trim() }]) });
+    saveSettings({ chains: chains }).then(refreshStrip).catch(function () {});
+  }
+  function startActivity() {
+    var kinds = ['一起看電影', '讀書會', '深夜聊天', '桌遊之夜', '散步拍照', '自訂'];
+    sheet(sheetHead('發起群活動', '大家會一起討論怎麼安排') + '<div class="g-sbody"><div class="g-chips">' + kinds.map(function (k, i) { return '<button type="button" class="g-chip" data-sx="kind" data-v="' + k + '" aria-pressed="' + (i === 0) + '">' + k + '</button>'; }).join('') + '</div><label class="g-fld"><span>活動名稱</span><input type="text" data-in="ac-t" maxlength="30" value="一起看電影"></label><label class="g-fld"><span>時間與說明（選填）</span><input type="text" data-in="ac-d" maxlength="80" placeholder="例如：星期五晚上八點，片單大家投票"></label><button type="button" class="g-btn p g-wide" data-sx="go">發起</button></div>', '群活動', function (k, b) {
+      if (k === 'kind') { $$('[data-sx="kind"]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); var v = b.getAttribute('data-v'); $('[data-in="ac-t"]').value = v === '自訂' ? '' : v; return; }
+      if (k !== 'go') return;
+      var t = (($('[data-in="ac-t"]') || {}).value || '').trim(), dsc = (($('[data-in="ac-d"]') || {}).value || '').trim(); if (!t) { toast('寫一下活動名稱'); return; }
+      var acts = (st(S.conv).activities || []).slice(); acts.unshift({ id: 'ac' + Date.now().toString(36), title: t, desc: dsc, at: Date.now() });
+      closeSheet();
+      saveSettings({ activities: acts.slice(0, 50) }).then(function () {
+        return groupEvent('群主發起了群活動「' + t + '」' + (dsc ? '：' + dsc : '') + '。成員們各自表態要不要參加、提出想法，像真的在約一樣。', '你發起了群活動「' + t + '」');
+      }).then(function () { toast('活動已發起'); }, function (e) { toast(e.message); });
+    });
+  }
+  function storyBeat() {
+    sheet(sheetHead('推進劇情', '寫一句接下來發生的事，TA 們會照自己的個性反應') + '<div class="g-sbody"><textarea class="g-ta" data-in="sb" rows="3" maxlength="300" placeholder="例如：燈塔的燈忽然熄了，遠處傳來潮聲" data-first></textarea><div class="g-chips">' + ['忽然停電了', '有人敲門', '下起大雨', '收到一封匿名信', '找到一張舊地圖'].map(function (x) { return '<button type="button" class="g-chip" data-sx="pick" data-v="' + x + '">' + x + '</button>'; }).join('') + '</div><button type="button" class="g-btn p g-wide" data-sx="go">讓事情發生</button></div>', '推進劇情', function (k, b) {
+      if (k === 'pick') { $('[data-in="sb"]').value = b.getAttribute('data-v'); return; }
+      if (k !== 'go') return;
+      var t = (($('[data-in="sb"]') || {}).value || '').trim(); if (!t) { toast('寫一句會發生的事'); return; }
+      closeSheet();
+      groupEvent('劇情事件：' + t + '。用群像劇情的方式演出：場景與動作寫在（括號）裡，每個人照自己的個性反應，不要替使用者決定行動。', '✦ ' + t).catch(function (e) { toast(e.message); });
+    });
   }
 
   // ---------- 事件 ----------
   document.addEventListener('click', function (e) {
+    if (suppress > Date.now() && e.target.closest && e.target.closest('.g-bub')) { e.preventDefault(); e.stopPropagation(); return; }
+    var sx = e.target.closest && e.target.closest('[data-sx]');
+    if (sx && $('#gsheet').contains(sx)) { var k = sx.getAttribute('data-sx'); if (k === 'close') { closeSheet(); return; } if (sheetOn) sheetOn(k, sx, e); return; }
     var b = e.target.closest && e.target.closest('[data-g]'); if (!b) return;
     var a = b.getAttribute('data-g');
+    if (window.GR && GR.onClick && GR.onClick(a, b, e)) return;
     if (a === 'exit') { W.back(); return; }
-    if (a === 'new') { cdraft = { title: '', ann: '', emoji: '🌙', hue: 0, members: [] }; S.view = 'create'; render(); return; }
-    if (a === 'cancel-new') { S.view = 'list'; render(); return; }
-    if (a === 'emo' || a === 'hue' || a === 'pick') {
-      var t = $('[data-in="title"]'), an = $('[data-in="ann"]'); if (t) cdraft.title = t.value; if (an) cdraft.ann = an.value;
-      if (a === 'emo') cdraft.emoji = b.getAttribute('data-v');
-      else if (a === 'hue') cdraft.hue = +b.getAttribute('data-v');
-      else { var id = b.getAttribute('data-id'), k = cdraft.members.indexOf(id); if (k >= 0) cdraft.members.splice(k, 1); else cdraft.members.push(id); }
-      var sc = $('.g-scroll'), y = sc ? sc.scrollTop : 0; render(); var sc2 = $('.g-scroll'); if (sc2) sc2.scrollTop = y; return;
+    if (a === 'new') { cd = newDraft(); S.view = 'create'; render(); return; }
+    if (a === 'cancel-new') { cd = null; S.view = 'list'; render(); return; }
+    if (cd && /^c-/.test(a)) {
+      readDraft();
+      if (a === 'c-pick') { var id = b.getAttribute('data-id'), ix = cd.members.indexOf(id); if (ix >= 0) cd.members.splice(ix, 1); else if (cd.members.length < 12) cd.members.push(id); else toast('最多 12 位'); }
+      else if (a === 'c-all') { var all = S.chars.slice(0, 12).map(function (c) { return c.id; }); cd.members = cd.members.length === all.length ? [] : all; }
+      else if (a === 'c-next') { if (cd.step === 1 && cd.members.length < 2) { toast('至少選 2 位角色'); return; } cd.step = Math.min(4, cd.step + 1); if (cd.step === 3 && !cd.tags.length) cd.tags = (TYPES.filter(function (x) { return x.id === cd.type; })[0] || TYPES[0]).tags.slice(0, 2); render(); $('.g-scroll') && ($('.g-scroll').scrollTop = 0); return; }
+      else if (a === 'c-prev') { cd.step = Math.max(1, cd.step - 1); render(); return; }
+      else if (a === 'c-quick') { create(true); return; }
+      else if (a === 'c-create') { create(false); return; }
+      else if (a === 'c-type') { cd.type = b.getAttribute('data-v'); cd.tags = []; if (cd.type === 'story') cd.mode = 'story'; }
+      else if (a === 'c-av') cd.avatar = b.getAttribute('data-v');
+      else if (a === 'c-emo') cd.emoji = b.getAttribute('data-v');
+      else if (a === 'c-theme') cd.theme = b.getAttribute('data-v');
+      else if (a === 'c-tag') { var tg = b.getAttribute('data-v'), ti = cd.tags.indexOf(tg); if (ti >= 0) cd.tags.splice(ti, 1); else cd.tags.push(tg); }
+      else if (a === 'c-priv') cd.privacy = b.getAttribute('data-v');
+      else if (a === 'c-mode') cd.mode = b.getAttribute('data-v');
+      else if (a === 'c-shared') cd.shared = !cd.shared;
+      else if (a === 'c-act') cd.act = !cd.act;
+      rerenderKeep(); return;
     }
-    if (a === 'create') { create(); return; }
     if (a === 'open') { openGroup(b.getAttribute('data-id')); return; }
-    if (a === 'list') { S.view = 'list'; S.conv = null; loadAll().then(render); render(); return; }
+    if (a === 'list') { S.view = 'list'; S.conv = null; render(); loadAll().then(render); return; }
     if (a === 'send') { send(); return; }
+    if (a === 'unreply') { S.reply = null; $('#greply').hidden = true; return; }
     if (a === 'ai') { W.go('AI.html', b); return; }
     if (a === 'stop') { api('/api/generation/stop', { body: {} }).then(function (r) { toast(r && r.stopped ? '已停止這次回覆' : 'TA 們已經說完了'); }); return; }
-    if (a === 'atmenu') { var m = $('#gment'); if (m) m.hidden = !m.hidden; return; }
+    if (a === 'atmenu') { var m = $('#gment'); $('#gtools').hidden = true; if (m) m.hidden = !m.hidden; return; }
+    if (a === 'tools') { var tl = $('#gtools'); $('#gment').hidden = true; if (tl) tl.hidden = !tl.hidden; b.classList.toggle('on', !tl.hidden); return; }
     if (a === 'at') {
       var ta = $('#gdraft'), nm = b.getAttribute('data-id') === '*' ? '所有人' : nameOf(b.getAttribute('data-id'));
       if (ta) { var pos = ta.selectionStart || ta.value.length; ta.value = ta.value.slice(0, pos) + '@' + nm + ' ' + ta.value.slice(pos); ta.focus(); var np = pos + nm.length + 2; ta.setSelectionRange(np, np); autosize(ta); }
       $('#gment').hidden = true; return;
     }
-    if (a === 'info') { openInfo(); return; }
-    if (a === 'close') { closeSheet(); return; }
-    if (info) {
-      if (a === 'iemo' || a === 'ihue' || a === 'ipick' || a === 'imode' || a === 'ictx') {
-        readInfo();
-        if (a === 'iemo') info.emoji = b.getAttribute('data-v');
-        else if (a === 'ihue') info.hue = +b.getAttribute('data-v');
-        else if (a === 'imode') info.mode = b.getAttribute('data-v');
-        else if (a === 'ictx') info.ctx = +b.getAttribute('data-v');
-        else { var iid = b.getAttribute('data-id'), ik = info.members.indexOf(iid); if (ik >= 0) info.members.splice(ik, 1); else info.members.push(iid); }
-        var sb = $('.g-sbody'), sy = sb ? sb.scrollTop : 0; paintInfo(); var sb2 = $('.g-sbody'); if (sb2) sb2.scrollTop = sy; return;
-      }
-      if (a === 'isave') { saveInfo(); return; }
-      if (a === 'idel') { delGroup(); return; }
-    }
+    if (a === 'search') { if ($('#gtools')) $('#gtools').hidden = true; openSearch(''); return; }
+    if (a === 't-photo') { var fi = $('[data-in="t-file"]'); if (fi) fi.click(); return; }
+    if (a === 't-chain') { $('#gtools').hidden = true; startChain(); return; }
+    if (a === 'chain') { chainSheet(b.getAttribute('data-id')); return; }
+    if (a === 't-act') { $('#gtools').hidden = true; startActivity(); return; }
+    if (a === 't-story') { $('#gtools').hidden = true; storyBeat(); return; }
+    if (a === 't-sing') { $('#gtools').hidden = true; try { var Y = window.top.YWSing; if (Y) Y.open({ characterId: S.conv.members[0] }); else toast('唱歌功能還沒載入'); } catch (er) { toast('唱歌功能還沒載入'); } return; }
   });
-  document.addEventListener('input', function (e) { if (e.target.id === 'gdraft') { S.draft = e.target.value; autosize(e.target); } });
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.matches('[data-in="c-file"]') && t.files && t.files[0]) { readDraft(); toast('上傳中…'); uploadImage(t.files[0]).then(function (u) { cd.image = u; cd.avatar = 'image'; rerenderKeep(); toast('圖片已上傳'); }, function (er) { toast(er.message); }); return; }
+    if (t.matches('[data-in="t-file"]') && t.files && t.files[0]) { $('#gtools').hidden = true; toast('傳送照片中…'); sendImage(t.files[0]); t.value = ''; return; }
+  });
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.id === 'gdraft') { S.draft = t.value; autosize(t); return; }
+    if (t.matches('[data-in="lq"]')) { S.q = t.value.trim(); var pos = t.selectionStart; render(); var ni = $('[data-in="lq"]'); if (ni) { ni.focus(); try { ni.setSelectionRange(pos, pos); } catch (er) { /* 略過 */ } } return; }
+    if (t.matches('[data-in="cq"]') && cd) { cd.q = t.value.trim(); var pos2 = t.selectionStart; rerenderKeep(); var ni2 = $('[data-in="cq"]'); if (ni2) { ni2.focus(); try { ni2.setSelectionRange(pos2, pos2); } catch (er) { /* 略過 */ } } }
+  });
   document.addEventListener('keydown', function (e) {
-    if (e.target.id === 'gdraft' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
-    if (e.key === 'Escape' && info) closeSheet();
+    var t = e.target;
+    if (t.id === 'gdraft' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); return; }
+    if (t.matches && t.matches('[data-in="c-tagnew"]') && e.key === 'Enter' && cd) { e.preventDefault(); var v = t.value.trim().replace(/^#/, ''); if (v && cd.tags.indexOf(v) < 0 && cd.tags.length < 8) { readDraft(); cd.tags.push(v); rerenderKeep(); } return; }
+    if (e.key === 'Escape' && !$('#gsheet').hidden) closeSheet();
+  });
+
+  // ---------- 提示音 ----------
+  function tone(kind) {
+    if (!kind || kind === 'none') return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      var c = tone.c || (tone.c = new AC()); if (c.state !== 'running') c.resume().catch(function () {});
+      var notes = { crystal: [1568, 2093], bell: [880, 1320], soft: [660, 990], wood: [523, 784] }[kind] || [880, 1320];
+      notes.forEach(function (f, i) { var o = c.createOscillator(), g = c.createGain(), t0 = c.currentTime + i * 0.09; o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.12, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0005, t0 + 0.5); o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0 + 0.55); });
+    } catch (e) { /* 略過 */ }
+  }
+
+  // ---------- 共用給 group-info.js ----------
+  window.GR = window.GR || {};
+  Object.assign(window.GR, {
+    S: S, TYPES: TYPES, THEMES: THEMES, MODES: MODES, PRIVACY: PRIVACY, EMO: EMO, I: I,
+    $: $, $$: $$, esc: esc, api: api, toast: toast, ico: ico, av: av, gIcon: gIcon, st: st, theme: theme, typeOf: typeOf, groupNo: groupNo,
+    nameOf: nameOf, realName: realName, render: render, bar: bar, backBtn: backBtn, sw: sw, sheet: sheet, closeSheet: closeSheet, sheetHead: sheetHead,
+    saveSettings: saveSettings, addHistory: addHistory, groupEvent: groupEvent, loadAll: loadAll, loadMsgs: loadMsgs, repaintMsgs: repaintMsgs,
+    uploadImage: uploadImage, openSearch: openSearch, openGroup: openGroup, send: send, tone: tone, annTop: annTop, dayLabel: dayLabel, hm: hm, copy: copy
   });
 
   if (!W || !W.api) { $('#gview').innerHTML = '<p class="g-empty" style="margin-top:120px">請從 WARMTH OS 打開群聊</p>'; return; }
@@ -276,14 +680,20 @@
     if (ev.type === 'message' && ev.message) {
       var m = ev.message; if (m.kind === 'tool' || m.kind === 'thinking') return;
       if (S.msgs.some(function (x) { return x.id === m.id; })) return;
-      if (m.sender === 'user') { var li = -1; S.msgs.forEach(function (x, i) { if (x.local && x.content === m.content) li = i; }); if (li >= 0) { S.msgs[li] = m; repaintMsgs(); return; } }
-      if (m.sender !== 'user') S.typing[m.sender] = false;
-      S.msgs.push(m); repaintMsgs();
+      if (m.sender === 'user') { var li = -1; S.msgs.forEach(function (x, i) { if (x.local && x.content === m.content) li = i; }); if (li >= 0) { S.msgs[li] = m; if (S.view === 'room') repaintMsgs(); return; } }
+      if (m.sender !== 'user') { S.typing[m.sender] = false; if (m.sender !== 'system' && !st(S.conv).dnd) tone(st(S.conv).tone || ''); captureChain(m); }
+      S.msgs.push(m); if (S.view === 'room') repaintMsgs();
     } else if (ev.type === 'message_update' && ev.message) {
-      S.msgs = S.msgs.map(function (x) { return x.id === ev.message.id ? ev.message : x; }); repaintMsgs();
+      S.msgs = S.msgs.map(function (x) { return x.id === ev.message.id ? ev.message : x; }); if (S.view === 'room') repaintMsgs();
     } else if (ev.type === 'typing') {
-      S.typing[ev.sender] = !!ev.on; repaintMsgs();
-    } else if (ev.type === 'messages_removed') loadMsgs().then(repaintMsgs);
+      S.typing[ev.sender] = !!ev.on; if (S.view === 'room') repaintMsgs();
+    } else if (ev.type === 'messages_removed') loadMsgs().then(function () { if (S.view === 'room') repaintMsgs(); });
   });
-  loadAll().then(render, function () { $('#gview').innerHTML = '<p class="g-empty" style="margin-top:120px">讀不到群組資料</p>'; });
+  loadAll().then(function () {
+    var want = null; try { want = sessionStorage.getItem('warmth.group.open'); sessionStorage.removeItem('warmth.group.open'); } catch (e) { want = null; }
+    var pre = null; try { pre = sessionStorage.getItem('warmth.group.new'); sessionStorage.removeItem('warmth.group.new'); } catch (e) { pre = null; }
+    if (want && S.groups.some(function (g) { return g.id === want; })) openGroup(want);
+    else if (pre && S.byId[pre]) { cd = newDraft(); cd.members = [pre]; S.view = 'create'; render(); }
+    else render();
+  }, function () { $('#gview').innerHTML = '<p class="g-empty" style="margin-top:120px">讀不到群組資料</p>'; });
 })();

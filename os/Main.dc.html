@@ -559,6 +559,10 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
       <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><b style="font-size: 14px">聊天設定</b><span style="font-size: 12px; line-height: 17px; color: #8C9BC2; margin-top: 2px">{{grow.chatSub}}</span></span>
       <svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="#8C9BC2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 6l6 6-6 6"></path></svg>
     </button>
+    <button sc-camel-on-click="{{grow.toGroup}}" aria-label="拉 TA 進群聊" style="width: 100%; margin-top: 8px; padding: 11px 14px; border-radius: 20px; background: rgba(255,255,255,.05); box-shadow: inset 0 0 0 1px rgba(190,215,255,.12); display: flex; align-items: center; gap: 12px; text-align: left; color: #EAF1FF">
+      <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><b style="font-size: 14px">拉 TA 進群聊</b><span style="font-size: 12px; line-height: 17px; color: #8C9BC2; margin-top: 2px">和其他角色一起聊天、開會、玩遊戲</span></span>
+      <svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="#8C9BC2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 6l6 6-6 6"></path></svg>
+    </button>
     </sc-if>
     <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px">
       <button sc-camel-on-click="{{profCall}}" class="gbtn" style="height: 60px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 12px; font-weight: 600; color: #5FE0B0"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg>語音</button>

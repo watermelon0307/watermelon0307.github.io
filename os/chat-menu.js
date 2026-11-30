@@ -128,7 +128,7 @@
       tr: 'M4 5h9M8.5 3v2c0 4.5-2.5 8-5 9.5M6 9.5c1.5 2 4 3.8 6.5 4.5M13 21l4.5-10 4.5 10M14.5 18h6', fav: 'M12 20.3s-7.4-4.6-7.4-10.1A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.4 2.6c0 5.5-7.4 10.1-7.4 10.1z',
       book: 'M5 4.5h10a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h10', redo: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7', ooc: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9 9.5h.01M15 9.5h.01M8.5 15.5c2-1.6 5-1.6 7 0',
       edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', recall: 'M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3', back: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5', del: 'M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13',
-      send: 'M4 12 20 4l-6 16-3-7z'
+      send: 'M4 12 20 4l-6 16-3-7z', fwd: 'M15 5l5 5-5 5M20 10H9a5 5 0 0 0-5 5v4', pin: 'M9 4h6l-1 5 3 3H7l3-3zM12 12v8', search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM20 20l-4.6-4.6'
     };
     function act(k, label, icon, cls) { return '<button type="button" class="xm-act ' + (cls || '') + '" data-xm="' + k + '">' + ico(icon) + '<span>' + esc(label) + '</span></button>'; }
 
@@ -142,7 +142,10 @@
       if (txt) acts.push(act('copy', '複製', IC.copy));
       if (txt && !mine) acts.push(act('speak', '朗讀', IC.speak));
       if (txt) acts.push(act('tr', '翻譯', IC.tr));
+      if (txt) acts.push(act('fwd', '轉發', IC.fwd));
       if (txt) acts.push(act('fav', '收藏', IC.fav));
+      if (sid && txt) acts.push(act('pin', isPinned(who, sid) ? '取消置頂' : '置頂', IC.pin));
+      if (txt) acts.push(act('rel', '搜尋相關', IC.search));
       if (sid && txt) acts.push(act('book', '摘句本', IC.book));
       if (!mine && sid && m.turn) { acts.push(act('redo', '重說', IC.redo)); acts.push(act('ooc', '不像 TA', IC.ooc)); }
       var plainText = (m.srvKind ? m.srvKind === 'text' : true) && !m.voice && !m.pic && !m.type && !m.card && !!String(m.text || '').trim();
@@ -222,6 +225,9 @@
         return;
       }
       if (k === 'copy') { closeSheet(); copyText(txt); return; }
+      if (k === 'fwd') { forward(who, m, txt, ch); return; }
+      if (k === 'pin') { togglePin(who, m, sid, txt); return; }
+      if (k === 'rel') { closeSheet(); openSearch(keyPhrase(txt)); return; }
       if (k === 'speak') { closeSheet(); speak(ch, txt); return; }
       if (k === 'tr') { translate(txt); return; }
       if (k === 'fav') {
@@ -279,6 +285,53 @@
         });
       setTimeout(function () { var ta = el.querySelector('textarea'); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }, 120);
     }
+
+    // ---------- 轉發、置頂、搜尋相關 ----------
+    function keyPhrase(t) { var runs = String(t).match(/[\u4e00-\u9fffA-Za-z0-9]{2,}/g) || []; runs.sort(function (a, b) { return b.length - a.length; }); return (runs[0] || String(t).slice(0, 6)).slice(0, 8); }
+    function forward(who, m, txt, ch) {
+      api('/api/conversations').then(function (convs) {
+        var cur = convOf(who), list = (Array.isArray(convs) ? convs : []).filter(function (c) { return (c.type === 'direct' || c.type === 'group') && (!cur || c.id !== cur.id); });
+        var L = live(), nm = function (c) { if (c.type === 'group') return c.title || '群組'; var k = null; if (L && L.convOf) Object.keys(L.convOf).forEach(function (x) { if (L.convOf[x] && L.convOf[x].id === c.id) k = x; }); var cc = k ? chOf(k) : null; return (cc && cc.name) || c.title || '聊天'; };
+        openSheet('<div class="xm-peek"><b>轉發給…</b><p>' + esc(txt.slice(0, 80)) + '</p></div><div class="xm-results">' + (list.length ? list.map(function (c) { return '<button type="button" class="xm-hit" data-xm="to" data-id="' + esc(c.id) + '"><span><b>' + esc(nm(c)) + '</b><em>' + (c.type === 'group' ? '群組' : '私聊') + '</em></span></button>'; }).join('') : '<p class="xm-wait">沒有其他聊天可以轉發</p>') + '</div>', '轉發', function (k, b) {
+          if (k !== 'to') return;
+          var from = (ch && ch.name) || 'TA', whoS = m.from === 'me' ? '我' : from;
+          closeSheet();
+          api('/api/conversations/' + encodeURIComponent(b.getAttribute('data-id')) + '/messages', { body: { text: '［轉發自和' + from + '的聊天］' + whoS + '：' + txt } }).then(function () { flash('已轉發'); }, function (e) { flash('轉發失敗：' + e.message); });
+        });
+      });
+    }
+    function pinsOf(who) { var c = convOf(who); return (c && c.settings && c.settings.pins) || []; }
+    function isPinned(who, sid) { return pinsOf(who).some(function (p) { return p.id === sid; }); }
+    function togglePin(who, m, sid, txt) {
+      var c = convOf(who); if (!c) return;
+      var pins = pinsOf(who).slice(), on = pins.some(function (p) { return p.id === sid; });
+      pins = on ? pins.filter(function (p) { return p.id !== sid; }) : [{ id: sid, text: txt.slice(0, 120), from: m.from, at: m.ts }].concat(pins).slice(0, 10);
+      closeSheet();
+      api('/api/conversations/' + encodeURIComponent(c.id), { method: 'PUT', body: { settings: { pins: pins } } }).then(function (r) {
+        c.settings = (r && r.settings) || Object.assign({}, c.settings, { pins: pins });
+        flash(on ? '已取消置頂' : '已置頂到聊天上方'); paintPin();
+      }, function (e) { flash(e.message); });
+    }
+    var pinBar = document.createElement('button');
+    pinBar.type = 'button'; pinBar.className = 'xm-pinbar'; pinBar.hidden = true;
+    root.appendChild(pinBar);
+    function paintPin() {
+      var s = inst.state || {}, pins = s.view === 'chat' ? pinsOf(s.who) : [];
+      if (!pins.length) { pinBar.hidden = true; return; }
+      var p = pins[0], ch = chOf(s.who);
+      pinBar.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + IC.pin + '"/></svg><span><b>' + esc(p.from === 'me' ? '你' : (ch && ch.name) || 'TA') + '</b>' + esc(p.text) + '</span>' + (pins.length > 1 ? '<em>' + pins.length + '</em>' : '');
+      pinBar.setAttribute('aria-label', '置頂訊息：' + p.text);
+      pinBar.hidden = false;
+      pinBar.classList.toggle('below', !banner.hidden);
+    }
+    pinBar.addEventListener('click', function () {
+      var s = inst.state || {}, pins = pinsOf(s.who), ch = chOf(s.who);
+      openSheet('<div class="xm-peek"><b>置頂訊息</b><p>長按訊息可以置頂或取消</p></div><div class="xm-results">' + pins.map(function (p) { return '<div class="xm-hit"><span><b>' + esc(p.from === 'me' ? '你' : (ch && ch.name) || 'TA') + '</b><em><button type="button" class="xm-unpin" data-xm="un" data-id="' + esc(p.id) + '">取消置頂</button></em></span><p>' + esc(p.text) + '</p></div>'; }).join('') + '</div>', '置頂訊息', function (k, b) {
+        if (k !== 'un') return; var c = convOf(s.who), id = b.getAttribute('data-id'), np = pins.filter(function (x) { return x.id !== id; });
+        api('/api/conversations/' + encodeURIComponent(c.id), { method: 'PUT', body: { settings: { pins: np } } }).then(function (r) { c.settings = (r && r.settings) || Object.assign({}, c.settings, { pins: np }); closeSheet(); paintPin(); });
+      });
+    });
+    setInterval(paintPin, 1200);
 
     // ---------- 翻譯（用預設的 AI；沒有 AI 時說明） ----------
     var TL = [['zh-Hant', '繁體中文'], ['en', 'English'], ['ja', '日本語'], ['ko', '한국어'], ['zh-Hans', '简体中文']];
@@ -395,10 +448,10 @@
 
     // ---------- 搜尋：關鍵字（全部聊天）＋日期 ----------
     function keys() { var L = live(); return L && L.convOf ? Object.keys(L.convOf) : []; }
-    function openSearch() {
+    function openSearch(q0) {
       var today = new Date(), iso = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
       var el = openSheet('<div class="xm-peek"><b>搜尋聊天紀錄</b><p>用關鍵字找全部聊天，或選一天看那天聊了什麼。</p></div>' +
-        '<label class="xm-fld"><span>關鍵字</span><input type="search" data-in="q" placeholder="例如：生日、那家咖啡店" enterkeyhint="search"></label>' +
+        '<label class="xm-fld"><span>關鍵字</span><input type="search" data-in="q" placeholder="例如：生日、那家咖啡店" enterkeyhint="search" value="' + esc(typeof q0 === 'string' ? q0 : '') + '"></label>' +
         '<label class="xm-fld"><span>或選日期</span><input type="date" data-in="d" max="' + iso + '"></label>' +
         '<div class="xm-row"><button type="button" class="xm-btn p" data-xm="go">搜尋</button></div><div class="xm-results" aria-live="polite"></div>', '搜尋聊天紀錄', function (k, b) {
           if (k === 'go') doSearch();
@@ -409,7 +462,7 @@
           }
         });
       el.querySelector('[data-in="q"]').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); doSearch(); } });
-      setTimeout(function () { var q = el.querySelector('[data-in="q"]'); if (q) q.focus(); }, 120);
+      setTimeout(function () { var q = el.querySelector('[data-in="q"]'); if (q) q.focus(); if (typeof q0 === 'string' && q0) doSearch(); }, 120);
     }
     function nameOfKey(k) { var c = chOf(k); return (c && c.name) || 'TA'; }
     function doSearch() {
