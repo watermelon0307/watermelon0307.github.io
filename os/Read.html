@@ -181,7 +181,17 @@
   applyTheme();
   var startPos = null; try { startPos = sessionStorage.getItem('warmth.read.open'); } catch (e) {}
   openBook(startPos || 'sample');
-  document.addEventListener('warmth:lang', function () { $('#rd-head').textContent = $('#rd-title').textContent || T('read.title', '一起看書'); });
+  function applyLang() {
+    $('#rd-co').textContent = T('read.co', '有人陪你一起看');
+    $('#rd-conote').textContent = T('read.conote', 'TA 也停在這一頁');
+    $('#rd-ask').textContent = T('read.ask', '聊這段');
+    $('#rd-back').setAttribute('aria-label', T('common.back', '返回'));
+    $('#rd-books').setAttribute('aria-label', T('read.shelf', '書架'));
+    $('#rd-theme').setAttribute('aria-label', T('read.theme', '日夜'));
+    document.title = T('read.title', '一起看書');
+  }
+  applyLang();
+  document.addEventListener('warmth:lang', function () { applyLang(); $('#rd-head').textContent = $('#rd-title').textContent || T('read.title', '一起看書'); });
 })();
 </script>
 </body>

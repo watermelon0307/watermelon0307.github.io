@@ -372,22 +372,22 @@
     box.className = 'gc';
     box.style.cssText = 'border-radius:24px;overflow:hidden';
     var inst0 = false; try { inst0 = !!(host && host.installed); } catch (er) { inst0 = false; }
+    var I18 = (function () { try { return window.WarmthI18n || null; } catch (e) { return null; } })();
     box.innerHTML =
-      row('install', '加入主畫面', inst0 ? '已經從主畫面打開 · 全螢幕，也收得到通知' : '從主畫面打開是全螢幕、沒有網址列，TA 的通知也收得到', ['#C9B8FF', '#6F8BFF'], 'M5 3.5h14v17H5zM12 8.5v7M8.5 12h7') + '<div class="dv"></div>' +
-      row('studio', '鍵盤・組件・Icon', '都在上面的介面工作室：快速美化最後幾個分頁', ['#FFB3D9', '#B49CFF'], 'M3.5 7h17v10.5h-17zM7 10.4h.01M10.3 10.4h.01M13.7 10.4h.01M17 10.4h.01M7 14h10') + '<div class="dv"></div>' +
-      row('frames', '頭像框工坊', '530 多款頭像框、貼紙、材質與動態特效，做好可以戴在聊天和朋友圈', ['#F6E2B8', '#C99A5B'], 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 1.5v2M4.6 4.6l1.4 1.4M19.4 4.6L18 6') + '<div class="dv"></div>' +
-      row('pet', '桌寵小屋', '孵出棉花兔、夜影貓、水晶龍，用陪伴值養大、分支進化，牠們會跟著你在做的事換動作', ['#FFD1E5', '#B49CFF'], 'M12 3.5c-3.6 0-6.5 5-6.5 9.2A6.5 6.5 0 0 0 12 19.5a6.5 6.5 0 0 0 6.5-6.8c0-4.2-2.9-9.2-6.5-9.2zM9.5 12.5h.01M14.5 12.5h.01M10.5 15.2c.8.6 2.2.6 3 0') + '<div class="dv"></div>' +
-      row('music', '網易雲播放器', host && host.music && host.music.configured ? '已連接 · 一起聽' : '雲端一鍵部署、和 TA 一起聽', ['#FF9AA8', '#E5474F'], 'M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z') + '<div class="dv"></div>' +
-      row('fx', '動效、靈動島與開場', '靈動島要顯示什麼、開場主題（手機桌布與圖示跟著換）、開場長度（只影響這台裝置）', ['#8FE3FF', '#4F7BFF'], 'M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z') + '<div class="dv"></div>' +
-      row('fav', '收藏夾', '收藏喜歡的聊天記錄，之後慢慢回味', ['#CDB58A', '#9A7B4A'], 'M6 3.5h12v17l-6-4-6 4z') + '<div class="dv"></div>' +
-      row('read', '一起看書', '和 TA 一起看書，讀到哪都記得，還能就那一段聊聊', ['#C7A86B', '#8A6B3A'], 'M5 4.5h6a2 2 0 0 1 2 2v12.5a2 2 0 0 0-2-1.8H5zM19 4.5h-6a2 2 0 0 0-2 2v10.7a2 2 0 0 1 2-1.8h6z');
+      row('install', T('set.install', '加入主畫面'), inst0 ? T('set.install.on', '已經從主畫面打開 · 全螢幕，也收得到通知') : T('set.install.off', '從主畫面打開是全螢幕、沒有網址列，TA 的通知也收得到'), ['#C9B8FF', '#6F8BFF'], 'M5 3.5h14v17H5zM12 8.5v7M8.5 12h7') + '<div class="dv"></div>' +
+      row('studio', T('set.studio', '鍵盤・組件・Icon'), T('set.studio.sub', '都在上面的介面工作室：快速美化最後幾個分頁'), ['#FFB3D9', '#B49CFF'], 'M3.5 7h17v10.5h-17zM7 10.4h.01M10.3 10.4h.01M13.7 10.4h.01M17 10.4h.01M7 14h10') + '<div class="dv"></div>' +
+      row('frames', T('set.frames', '頭像框工坊'), T('set.frames.sub', '530 多款頭像框、貼紙、材質與動態特效，做好可以戴在聊天和朋友圈'), ['#F6E2B8', '#C99A5B'], 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 1.5v2M4.6 4.6l1.4 1.4M19.4 4.6L18 6') + '<div class="dv"></div>' +
+      row('pet', T('set.pet', '桌寵小屋'), T('set.pet.sub', '孵出棉花兔、夜影貓、水晶龍，用陪伴值養大、分支進化，牠們會跟著你在做的事換動作'), ['#FFD1E5', '#B49CFF'], 'M12 3.5c-3.6 0-6.5 5-6.5 9.2A6.5 6.5 0 0 0 12 19.5a6.5 6.5 0 0 0 6.5-6.8c0-4.2-2.9-9.2-6.5-9.2zM9.5 12.5h.01M14.5 12.5h.01M10.5 15.2c.8.6 2.2.6 3 0') + '<div class="dv"></div>' +
+      row('music', T('set.music', '網易雲播放器'), host && host.music && host.music.configured ? T('set.music.on', '已連接 · 一起聽') : T('set.music.off', '雲端一鍵部署、和 TA 一起聽'), ['#FF9AA8', '#E5474F'], 'M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z') + '<div class="dv"></div>' +
+      row('fx', T('set.fx', '動效、靈動島與開場'), T('set.fx.sub', '靈動島要顯示什麼、開場主題（手機桌布與圖示跟著換）、開場長度（只影響這台裝置）'), ['#8FE3FF', '#4F7BFF'], 'M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z') + '<div class="dv"></div>' +
+      row('fav', T('fav.title', '收藏夾'), T('set.fav.sub', '收藏喜歡的聊天記錄，之後慢慢回味'), ['#CDB58A', '#9A7B4A'], 'M6 3.5h12v17l-6-4-6 4z') + '<div class="dv"></div>' +
+      row('read', T('read.title', '一起看書'), T('set.read.sub', '和 TA 一起看書，讀到哪都記得，還能就那一段聊聊'), ['#C7A86B', '#8A6B3A'], 'M5 4.5h6a2 2 0 0 1 2 2v12.5a2 2 0 0 0-2-1.8H5zM19 4.5h-6a2 2 0 0 0-2 2v10.7a2 2 0 0 1 2-1.8h6z');
     sc.insertBefore(head, before);
     sc.insertBefore(box, before);
     // i18n：有載到就用，沒有就退回中文
-    var I18 = (function () { try { return window.WarmthI18n || null; } catch (e) { return null; } })();
     function T(key, zh) { return I18 && I18.t ? I18.t(key, zh) : zh; }
     function pickLang() {
-      if (!I18) { W.toast('語言切換尚未載入'); return; }
+      if (!I18) { W.toast(T('lang.unloaded', '語言切換尚未載入')); return; }
       var ov = document.createElement('div');
       ov.setAttribute('style', 'position:fixed;inset:0;z-index:99999;display:flex;align-items:flex-end;justify-content:center;background:rgba(6,10,22,.46)');
       var card = document.createElement('div');
