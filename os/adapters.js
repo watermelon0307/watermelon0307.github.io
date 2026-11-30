@@ -1409,6 +1409,33 @@
     var iv = setInterval(function () { var run = !!(inst.state.sw && inst.state.sw.run); if (run !== last) { last = run; pet.signal('stopwatch', run); } }, 500);
     window.addEventListener('pagehide', function () { clearInterval(iv); if (last) pet.signal('stopwatch', false); });
   });
+  // 時鐘美化：大時間數字換優雅襯線＋銀藍光暈（只動 ≥36px 的大數字，小數字維持清楚）；注入樣式、不改模板、可逆
+  W.adapt('Clock', function () {
+    var doc = document;
+    if (doc.getElementById('wos-clock-type')) return;
+    var link = doc.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&display=swap';
+    doc.head.appendChild(link);
+    var st = doc.createElement('style');
+    st.id = 'wos-clock-type';
+    st.textContent = '.num.wos-bignum{font-family:"Cormorant Garamond","Noto Serif TC",Georgia,serif;font-weight:400;letter-spacing:.015em;font-variant-numeric:tabular-nums;text-shadow:0 0 18px rgba(167,184,208,.22),0 1px 0 rgba(0,0,0,.25)}';
+    doc.head.appendChild(st);
+    function tag() {
+      var ns = doc.querySelectorAll('.num');
+      for (var i = 0; i < ns.length; i++) {
+        var big = parseFloat(getComputedStyle(ns[i]).fontSize) >= 36;
+        ns[i].classList.toggle('wos-bignum', big);
+      }
+    }
+    tag();
+    var deb = null, mo = null;
+    try {
+      mo = new MutationObserver(function () { if (deb) return; deb = setTimeout(function () { deb = null; tag(); }, 120); });
+      mo.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
+    } catch (e) { setInterval(tag, 1000); }
+    window.addEventListener('pagehide', function () { if (mo) mo.disconnect(); });
+  });
   // 桌寵陪伴值：備忘錄完成待辦（同一項只算一次）、寫手帳（有真的改到內容才算；每天的上限在 pet-store.js）
   W.adapt('Notes', function (inst) {
     var pet = null; try { pet = window.top.WarmthPet; } catch (e) { pet = null; }
