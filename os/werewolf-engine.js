@@ -720,7 +720,7 @@
       if (e.type === 'guard_act' && e.target) { stats[e.actor].skillUses++; }
       if (e.type === 'night_result') {
         var gd = g.players.filter(function (p) { return p.role === 'guard'; })[0];
-        if (gd && e.guard && e.guard === e.kill && e.save !== e.kill) { stats[gd.id].skillGood++; stats[gd.id].skillScore += 1.5; stats[gd.id].notes.push('第 ' + e.day + ' 夜守住刀口'); }
+        if (gd && e.guard && e.guard === e.kill && e.save !== e.kill) { stats[gd.id].skillGood++; stats[gd.id].skillScore += 1.5; stats[gd.id].notes.push('第' + (['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'][e.day] || e.day) + '夜守住刀口'); }
         var wi = g.players.filter(function (p) { return p.role === 'witch'; })[0];
         if (wi && e.save) { stats[wi.id].skillUses++; if (byId[e.save].faction === 'good') { stats[wi.id].skillGood++; stats[wi.id].skillScore += 1; } }
         if (wi && e.poison) { stats[wi.id].skillUses++; if (byId[e.poison].faction === 'wolf') { stats[wi.id].skillGood++; stats[wi.id].skillScore += 1.8; stats[wi.id].notes.push('毒中狼人'); } else stats[wi.id].skillScore -= 1; }
@@ -783,7 +783,7 @@
     var S = function (id) { return seatName(view, id); };
     switch (e.type) {
       case 'game_start': return '對局開始。';
-      case 'night': return '第 ' + e.day + ' 夜，天黑請閉眼。';
+      case 'night': return '第' + (['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八', '十九', '二十'][e.day] || e.day) + '夜，天黑請閉眼。';
       case 'dawn': return e.deaths.length ? '天亮了，昨晚出局的是 ' + e.deaths.map(S).join('、') + '。' : '天亮了，昨晚是平安夜。';
       case 'sheriff_start': return '開始警長競選。';
       case 'sheriff_run': return e.ids.length ? '上警：' + e.ids.map(S).join('、') + '。' : '沒有人上警。';

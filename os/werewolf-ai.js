@@ -333,15 +333,20 @@
   // ======================================================================
   var JUMP_RE = /我(?:來|會|要|去)?(?:悍)?跳(?:預言家)?|我當預言家|我(?:來)?(?:假)?裝預言家/;
   var NOJUMP_RE = /(不跳|先潛水|都潛水|不悍跳)/;
+  var KILL_RE = /(?:刀|殺|咬|襲擊)\s*(\d{1,2})\s*號?/;
   function wolfPlan(view) {
-    var plan = { jumper: null, kill: {} };
+    // kill：每晚第一個提議；said：今晚每位狼人「最後一次」說要刀的人（自己說過的話要算數）
+    var plan = { jumper: null, kill: {}, said: {} };
     view.events.forEach(function (e) {
       if (e.type !== 'wolf_chat') return;
       if (e.day === 1 && !plan.jumper && JUMP_RE.test(e.text) && !NOJUMP_RE.test(e.text)) plan.jumper = e.actor;
-      var m = e.text.match(/(?:刀|殺|咬|襲擊)\s*(\d{1,2})\s*號?/);
+      var m = e.text.match(KILL_RE);
       if (m) {
         var seat = +m[1], t = view.players.filter(function (p) { return p.seat === seat; })[0];
-        if (t) plan.kill[e.day] = plan.kill[e.day] || { by: e.actor, target: t.id };
+        if (t) {
+          plan.kill[e.day] = plan.kill[e.day] || { by: e.actor, target: t.id };
+          if (e.day === view.day && t.alive) plan.said[e.actor] = t.id;
+        }
       }
     });
     // 也看公開紀錄：誰已經跳了預言家
@@ -390,6 +395,9 @@
         var plan = wolfPlan(view), Ap = assess(view, prof, { publicOnly: true }), T = threat(view, Ap);
         var cands = opts.filter(function (id) { return by[id] && !by[id].teammate && id !== me.id; });
         if (!cands.length) cands = opts;
+        // 在狼人頻道說過要刀誰，就照說的投（改主意會先在頻道說「改刀」）
+        var said0 = plan.said[me.id];
+        if (said0 && cands.indexOf(said0) >= 0) return { action: said0, note: noteOf(view, A, '照頻道裡的提議，襲擊 ' + S(view, said0)) };
         var sugg = plan.kill[view.day];
         if (sugg && sugg.by !== me.id && cands.indexOf(sugg.target) >= 0 && r() < 0.45 + 0.55 * prof.ab.team / 100)
           return { action: sugg.target, note: noteOf(view, A, '跟隨隊友的提議，襲擊 ' + S(view, sugg.target)) };
@@ -540,14 +548,33 @@
     var tg = d.action, plan = wolfPlan(view), diff = DIFFICULTY[prof.diff] || DIFFICULTY.normal;
     var parts = [];
     var sugg = plan.kill[view.day];
-    if (sugg && sugg.by !== view.me.id && sugg.target === tg) parts.push(oneOf(['同意，刀 ' + by[tg].seat + ' 號。', '跟你，' + by[tg].seat + ' 號。', '可以，就 ' + by[tg].seat + ' 號。'], r));
-    else if (tg) parts.push(oneOf(['我想刀 ' + by[tg].seat + ' 號，', '今晚刀 ' + by[tg].seat + ' 號吧，', '我提議 ' + by[tg].seat + ' 號，'], r) + (view.day === 1 ? oneOf(['發言看起來就不好對付。', '先把有威脅的人拿掉。', '他像神職。'], r) : oneOf(['他白天站邊太準了。', '他像神職。', '留著他我們會很難打。'], r)));
+    // 每一句都帶「刀 N 號」，隊友（和自己之後的投票）才讀得懂
+    if (sugg && sugg.by !== view.me.id && sugg.target === tg) parts.push(oneOf(['同意，刀 ' + by[tg].seat + ' 號。', '跟你，刀 ' + by[tg].seat + ' 號。', '可以，就刀 ' + by[tg].seat + ' 號。'], r));
+    else if (tg) parts.push(oneOf(['我想刀 ' + by[tg].seat + ' 號，', '今晚刀 ' + by[tg].seat + ' 號吧，', '我提議刀 ' + by[tg].seat + ' 號，'], r) + (view.day === 1 ? oneOf(['發言看起來就不好對付。', '先把有威脅的人拿掉。', '他像神職。'], r) : oneOf(['他白天站邊太準了。', '他像神職。', '留著他我們會很難打。'], r)));
     if (view.day === 1 && !plan.jumper) {
       var p = diff.jump * (0.55 + (prof.ab.risk + prof.ab.expression) / 260);
       if (r() < p) parts.push(oneOf(['明天我來悍跳預言家。', '明天我跳預言家，你們幫我站邊。', '我來悍跳，警上見。'], r));
       else if (r() < 0.4) parts.push(oneOf(['我這局先潛水。', '白天我先低調跟票。'], r));
     } else if (view.day === 1 && plan.jumper && plan.jumper !== view.me.id) parts.push(oneOf(['明天我幫你站邊。', '收到，我會挺你。'], r));
     return { text: parts.join(''), target: tg };
+  }
+  // 頻道裡票分散時，看隊友的提議決定要不要改刀；改了就在頻道說清楚（之後的投票照最後說的）
+  function wolfRevise(view, prof) {
+    var plan = wolfPlan(view), me = view.me, by = byIdOf(view);
+    var mine = plan.said[me.id];
+    if (!mine) return null;
+    var cnt = {}, first = plan.kill[view.day] && plan.kill[view.day].target;
+    Object.keys(plan.said).forEach(function (a) { var t = plan.said[a]; if (by[t] && by[t].alive && !by[t].teammate) cnt[t] = (cnt[t] || 0) + 1; });
+    var ids = Object.keys(cnt);
+    if (ids.length < 2) return null;
+    ids.sort(function (a, b) { return cnt[b] - cnt[a] || (a === first ? -1 : b === first ? 1 : 0) || by[a].seat - by[b].seat; });
+    var lead = ids[0];
+    if (lead === mine) return null;
+    if (cnt[lead] < (cnt[mine] || 0)) return null;
+    var r = rngFor(prof, view, 'wrev');
+    if (r() > 0.55 + 0.45 * prof.ab.team / 100) return null;
+    var x = by[lead].seat;
+    return { text: oneOf(['那我改刀 ' + x + ' 號，票別分散。', '好，改刀 ' + x + ' 號，跟大家一起。', '我跟，改刀 ' + x + ' 號。'], r), target: lead };
   }
 
   // ======================================================================
@@ -809,10 +836,14 @@
     var style = plan.style || 'logic';
     var out = [], must = [], usedR = {};
     var X = function (id) { return S(view, id); };
+    // 同一個人前兩段用過的開場白、報驗句與口頭禪不再用，聽起來才不像同一句錄音
+    var prev = view.events.filter(function (e) { return e.type === 'speech' && e.actor === view.me.id && !e.pass && e.text; }).slice(-2).map(function (e) { return e.text; });
+    var fresh = function (s) { return s && !prev.some(function (t) { return t.indexOf(s) >= 0; }); };
+    var pickFresh = function (arr) { var f = arr.filter(fresh); return oneOf(f.length ? f : arr, r); };
     plan.points.forEach(function (pt) {
       switch (pt.k) {
         case 'seer_claim': {
-          var head = pt.first || pt.all ? oneOf(['我是預言家。', '我跳預言家。', '我是真預言家。'], r) : oneOf(['預言家繼續報查驗。', '我是預言家，報一下昨晚的查驗。', '預言家報驗。'], r);
+          var head = pt.first || pt.all ? pickFresh(['我是預言家。', '我跳預言家。', '我是真預言家。']) : pickFresh(['預言家繼續報查驗。', '我是預言家，報一下昨晚的查驗。', '預言家報驗。', '預言家繼續報驗。']);
           var body;
           if (pt.checks.length > 2) body = '我的查驗：' + pt.checks.map(function (c) { return X(c.target) + (c.wolf ? '查殺' : '金水'); }).join('、') + '。';
           else body = pt.checks.map(function (c) {
@@ -837,7 +868,8 @@
           var k = (usedR[pt.reason] || 0) + Math.floor(r() * fs.length);
           usedR[pt.reason] = (usedR[pt.reason] || 0) + 1;
           var line = fs[k % fs.length](X(pt.who), pt, view);
-          if (pt.reason !== 'checked_wolf' && pt.reason !== 'fake_seer_bluff' && pt.reason !== 'role_flip' && !/感覺|直覺|我認|我站|我比較/.test(line)) line = oneOf(HEDGE, r) + (/^\d/.test(line) ? ' ' : '') + line;
+          // 子句本身已經有「我」（「這張牌我不太認」）就不再加「我覺得」，避免兩個主詞打架
+          if (pt.reason !== 'checked_wolf' && pt.reason !== 'fake_seer_bluff' && pt.reason !== 'role_flip' && !/感覺|直覺|我/.test(line)) line = oneOf(HEDGE, r) + (/^\d/.test(line) ? ' ' : '') + line;
           out.push(line + '。');
           break;
         }
@@ -860,8 +892,9 @@
     // 開場白（風格）＋口頭禪
     var opener = '';
     if (plan.ctx === 'last') opener = oneOf(['最後說幾句。', '留個遺言。', ''], r);
-    else if (r() < 0.7) opener = oneOf(OPEN[style] || OPEN.logic, r);
-    if (prof.catch.length && r() < 0.35) { var cp = prof.catch[Math.floor(r() * prof.catch.length)]; opener = cp + (/[。！？…~～!?，,]$/.test(cp) ? '' : '，') + opener; }
+    else if (r() < 0.7) { var op = (OPEN[style] || OPEN.logic).filter(fresh); opener = op.length ? oneOf(op, r) : ''; }
+    var cps = prof.catch.filter(fresh);
+    if (cps.length && r() < 0.35) { var cp = cps[Math.floor(r() * cps.length)]; opener = cp + (/[。！？…~～!?，,]$/.test(cp) ? '' : '，') + opener; }
     if (has(prof, 'quiet')) max = Math.min(max, 52);
     // 身份聲稱（must）一定完整說出；其他要點照長度預算取捨
     var core = must.join('');
@@ -1106,7 +1139,7 @@
 
   var API = {
     STYLES: STYLES, ABILITIES: ABILITIES, DIFFICULTY: DIFFICULTY, REASON_ZH: REASON_ZH,
-    profile: profile, assess: assess, decide: decide, wolfChat: wolfChat, planSpeech: planSpeech, templateSpeech: templateSpeech,
+    profile: profile, assess: assess, decide: decide, wolfChat: wolfChat, wolfRevise: wolfRevise, planSpeech: planSpeech, templateSpeech: templateSpeech,
     buildPrompt: buildPrompt, validateSpeech: validateSpeech, speak: speak, finalizeStance: finalizeStance, parseHuman: parseHuman, suspicionTable: suspicionTable, wolfPlan: wolfPlan
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;

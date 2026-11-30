@@ -12,6 +12,7 @@ global.WWEngine = E;
 const AI = require(path.join(__dirname, '../../os/werewolf-ai.js'));
 
 let pass = 0, fail = 0;
+const wolfCons = { n: 0, ok: 0 };
 const failures = [];
 function ok(cond, msg) { if (cond) pass++; else { fail++; if (failures.length < 40) failures.push(msg); } }
 function eq(a, b, msg) { ok(JSON.stringify(a) === JSON.stringify(b), msg + ' (got ' + JSON.stringify(a) + ', want ' + JSON.stringify(b) + ')'); }
@@ -97,6 +98,7 @@ function playGame(seed, boardId, diff, opts) {
     const req = game.pending;
     if (req.type === 'wolf') {
       for (const a of req.actors) { const c = AI.wolfChat(game.viewFor(a), profs[a]); if (c.text) ok(game.chat(a, c.text), 'wolf chat rejected'); }
+      for (const a of req.actors) { const rv = AI.wolfRevise(game.viewFor(a), profs[a]); if (rv && rv.text) ok(game.chat(a, rv.text), 'wolf revise rejected'); }
     }
     const resp = {}, notes = {};
     for (const a of req.actors) {
@@ -107,10 +109,14 @@ function playGame(seed, boardId, diff, opts) {
         const val = AI.validateSpeech(text, v, plan, opts.len || 'normal');
         speeches++;
         if (!val.ok || val.softened) badTpl.push([val.why || 'softened', text]);
+        // 開頭詞「我覺得」不接已經帶「我」的子句
+        ok(!/(我覺得|我目前傾向認為|我的推測是|我感覺) ?\d+ 號[^。]*我(?:不太認|看不懂)/.test(text), 'hedge + 我 clause: ' + text);
         resp[a] = { text, claim: plan.claim, stance: AI.finalizeStance(plan.stance, text, v), src: 'template' };
       } else {
         const d = AI.decide(v, req, profs[a]);
         resp[a] = d.action; notes[a] = d.note;
+        // 狼人在頻道最後說要刀誰，實際就投誰
+        if (req.type === 'wolf') { const said = AI.wolfPlan(v).said[a]; if (said && req.options.includes(said)) { wolfCons.n++; if (d.action === said) wolfCons.ok++; } }
       }
     }
     game.submit(resp, { notes });
@@ -171,6 +177,8 @@ for (const b of E.BOARDS) {
   }
 }
 ok(tplBad.length === 0, 'template speeches failed own validation: ' + JSON.stringify(tplBad.slice(0, 4)));
+ok(wolfCons.n > 100 && wolfCons.ok === wolfCons.n, 'AI wolves vote for the target they last proposed in the wolf channel (' + wolfCons.ok + '/' + wolfCons.n + ')');
+console.log('狼人頻道言行一致：' + wolfCons.ok + '/' + wolfCons.n);
 console.log('模擬 ' + totalGames + ' 局（' + totalSpeeches + ' 段發言），' + ((Date.now() - t0) / 1000).toFixed(1) + ' 秒');
 console.log('板子 難度      好人勝  狼人勝  平局  平均天數  有人跳預言家  狼人悍跳');
 Object.keys(table).forEach(k => {
