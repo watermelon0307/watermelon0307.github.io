@@ -33,16 +33,30 @@
     return out.map((x) => x.trim()).filter(Boolean);
   }
   Object.assign(DC, { $, $$, esc, clamp, pad, mmss, uid, sleep, clone, dateStr, WEEK, sentences });
+  // 所有按鈕動作（data-a）都登記在這裡；同一個名字被定義兩次會在 console 提醒（曾經讓設定的「減少動態」失效）
+  DC.act = DC.act || (typeof Proxy === 'function' ? new Proxy({}, { set(t, k, v) { if (Object.prototype.hasOwnProperty.call(t, k)) console.warn('[debate] 動作「' + String(k) + '」被定義了兩次'); t[k] = v; return true; } }) : {});
 
+  // 提示訊息：有底部操作列就浮在它上方 12px；有抽屜打開時改成頂部的玻璃膠囊；顯示時間依字數
   let toastT = 0;
   DC.toast = function (msg) {
-    const el = $('#dc-toast');
-    if (!el) return;
+    const el = $('#dc-toast'), root = $('#dc');
+    if (!el || !root) return;
+    msg = String(msg || '');
     el.textContent = msg;
+    const sheet = $('#dc-sheet'), sheetOpen = !!(sheet && !sheet.hidden && sheet.classList.contains('in'));
+    const foot = $('#dc-view .dc-page > footer');
+    el.classList.toggle('top', !!sheetOpen);
+    if (sheetOpen) { el.style.bottom = ''; }
+    else {
+      const rr = root.getBoundingClientRect(), sc = rr.height / 844 || 1;
+      const fh = foot ? (rr.bottom - foot.getBoundingClientRect().top) / sc : 0;
+      el.style.bottom = Math.round((fh || 24) + 12) + 'px';
+    }
     el.classList.add('on');
     clearTimeout(toastT);
-    toastT = setTimeout(() => el.classList.remove('on'), 2800);
+    toastT = setTimeout(() => el.classList.remove('on'), clamp(1600 + msg.length * 60, 2000, 6000));
   };
+  DC.toast.clear = function () { const el = $('#dc-toast'); clearTimeout(toastT); if (el) el.classList.remove('on'); };
 
   // ---------- 儲存 ----------
   const KEY = {
@@ -84,7 +98,7 @@
   };
 
   // ---------- 偏好 ----------
-  const PREF_DEF = { music: true, vol: 0.42, track: 'auto', chime: true, tts: false, subs: true, motion: 'auto', textOnly: false, mute: false };
+  const PREF_DEF = { music: true, vol: 0.42, track: 'auto', chime: true, tts: false, subs: true, motion: 'auto', textOnly: false, mute: false, speed: 1 };
   DC.prefs = Object.assign({}, PREF_DEF, read(KEY.prefs, {}) || {});
   DC.setPref = function (k, v) { DC.prefs[k] = v; write(KEY.prefs, DC.prefs); DC.applyPrefs(); };
   const SYS_REDUCE = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)'); } catch (e) { return null; } })();
@@ -102,18 +116,45 @@
 
   // ---------- 辯題 ----------
   const TP = () => window.DebateTopics || { categories: [], all: () => [], byCategory: () => [], get: () => null, daily: () => null, search: () => [] };
+  // 把問句改成直述句：去掉句尾的嗎／呢／吧、「是否」「到底」，「應不應該」改成「應該」
+  function statement(title) {
+    let q = String(title || '').trim().replace(/[？?]\s*$/, '').replace(/[嗎呢吧]$/, '');
+    q = q.replace(/是否/g, '').replace(/到底/g, '')
+      .replace(/(應|該|要|能|會|是|可|好)不\1/g, '$1').replace(/有沒有/g, '有').replace(/可不可以/g, '可以').replace(/應不應該/g, '應該');
+    return q.trim();
+  }
   function sidesOf(t) {
     const strip = (s) => String(s || '').replace(/^(正方|反方)\s*·\s*/, '').trim();
     const a = strip(t.affirmative && t.affirmative.label), n = strip(t.negative && t.negative.label);
     const split = !(a === '支持' && n === '反對') && !!a && !!n;
-    const q = String(t.title || '').replace(/[？?]\s*$/, '');
-    let aShort = split ? a : '支持', nShort = split ? n : '反對';
-    if (split) {
-      const k = n.slice(0, 2), i = a.lastIndexOf(k);
-      if (k.length === 2 && i > 0) aShort = a.slice(i);
-    }
+    const title = String(t.title || '').replace(/[？?]\s*$/, '');
     const cut = (s) => (s.length > 16 ? s.slice(0, 15) + '…' : s);
-    return { aff: split ? a : '支持「' + q + '」', neg: split ? n : '反對「' + q + '」', affShort: cut(aShort), negShort: cut(nShort), split };
+    const k = title.indexOf('還是');
+    if (split) {
+      // 正反方的短標籤要對稱：「泡麵應該先放調味料／先放熱水」→「先放調味料／先放熱水」，完整句也補成同一個句型
+      let aShort = a, same = false;   // same：兩方共用前半句（可以把前半句接到反方後面）
+      const fits = (x) => x.length >= 2 && x.length <= n.length + 4;
+      for (const key of [n.slice(0, 2), n.slice(0, 1)]) { const i = a.lastIndexOf(key); if (key && i > 0 && fits(a.slice(i))) { aShort = a.slice(i); same = true; break; } }
+      if (!same) { const p = a.lastIndexOf('是'); if (p >= 0 && a.length - p - 1 >= 1 && a.length - p - 1 <= 10) { aShort = a.slice(p + 1); same = true; } }
+      if (!same) { const p = a.lastIndexOf('應該'); if (p >= 0 && a.length - p - 2 >= 2 && a.length - p - 2 <= 12) aShort = a.slice(p + 2); }
+      const left = k > 0 ? title.slice(0, k).replace(/[，,]\s*$/, '') : a;
+      const aFull = left.length > a.length && left.slice(-a.length) === a ? left : a;
+      const nFull = same && aFull.slice(-aShort.length) === aShort && aFull.length > aShort.length ? aFull.slice(0, aFull.length - aShort.length) + n : n;
+      return { aff: aFull, neg: nFull, affShort: cut(aShort), negShort: cut(n), split: true };
+    }
+    // 「天空、陸地還是海底」這種多選一：正方站第一個選項，反方站其餘選項
+    if (k > 0 && title.indexOf('還是', k + 2) < 0) {
+      const before = title.slice(0, k).replace(/[，,]\s*$/, ''), last = title.slice(k + 2).replace(/^[，,]\s*/, '').split(/[，,]/)[0];
+      const parts = before.split('、');
+      if (parts.length >= 2 && last && last.length <= 12) {
+        const L = Math.max(1, parts[1].length);
+        const first = parts[0].slice(-L), prefix = parts[0].slice(0, parts[0].length - L);
+        const rest = parts.slice(1).concat([last]);
+        if (first && prefix) return { aff: prefix + first, neg: prefix + rest.join('或'), affShort: cut(first), negShort: cut(rest.join('或')), split: true, multi: true };
+      }
+    }
+    const q = statement(title);
+    return { aff: '支持「' + q + '」', neg: '反對「' + q + '」', affShort: '支持', negShort: '反對', split: false };
   }
   // 統一成畫面用的辯題物件
   function norm(t) {
@@ -133,7 +174,7 @@
     cats: () => TP().categories || [],
     raw: (id) => TP().get(id) || DC.store.custom().filter((x) => x.id === id)[0] || null,
     get: (id) => norm(TP().get(id) || DC.store.custom().filter((x) => x.id === id)[0] || null),
-    norm,
+    norm, statement,
     byCat: (id) => (TP().byCategory(id) || []).map(norm),
     daily: (d) => norm(TP().daily(d)),
     search(q) {
@@ -224,22 +265,40 @@
   };
 
   // ---------- 聲音：Web Audio 合成配樂 ----------
+  // 12 首原創配樂（企劃第 20 節的曲名與場景）；prompt 是給音樂生成工具用的英文提示詞，設定裡可以一鍵複製
+  const P0 = 'Elegant modern classical instrumental music for a sophisticated academic debate application. ';
+  const P1 = ' Restrained dynamics, seamless loop, no vocals, no aggressive percussion, suitable for extended listening and reading.';
   const TRACKS = [
-    { id: 'art', name: 'The Art of Thought', zh: '思想的技藝', root: 62, sc: 'maj', bpm: 62, prog: [0, 5, 3, 4], feel: 'arp', pad: 0.5 },
-    { id: 'opening', name: 'Opening Statement', zh: '開場陳詞', root: 60, sc: 'maj', bpm: 70, prog: [0, 3, 5, 4], feel: 'chords', pad: 0.55 },
-    { id: 'library', name: 'Quiet Library', zh: '安靜的圖書館', root: 65, sc: 'maj', bpm: 56, prog: [0, 2, 3, 4], feel: 'sparse', pad: 0.45 },
-    { id: 'ink', name: 'Paper & Ink', zh: '紙與墨', root: 64, sc: 'dor', bpm: 66, prog: [0, 3, 0, 4], feel: 'arp', pad: 0.4 },
-    { id: 'cross', name: 'Cross Examination', zh: '交叉質詢', root: 57, sc: 'min', bpm: 72, prog: [0, 5, 2, 6], feel: 'pulse', pad: 0.5 },
-    { id: 'burden', name: 'The Burden of Proof', zh: '舉證之責', root: 59, sc: 'min', bpm: 60, prog: [0, 3, 6, 4], feel: 'chords', pad: 0.6 },
-    { id: 'counter', name: 'Counterpoint', zh: '對位', root: 62, sc: 'dor', bpm: 76, prog: [0, 4, 3, 6], feel: 'pulse', pad: 0.4 },
-    { id: 'deliberation', name: 'Deliberation', zh: '合議', root: 55, sc: 'min', bpm: 54, prog: [0, 5, 3, 4], feel: 'sparse', pad: 0.65 },
-    { id: 'closing', name: 'Closing Argument', zh: '結辯', root: 60, sc: 'maj', bpm: 64, prog: [5, 3, 0, 4], feel: 'chords', pad: 0.6 },
-    { id: 'verdict', name: 'The Verdict', zh: '裁決', root: 58, sc: 'maj', bpm: 58, prog: [0, 4, 5, 3], feel: 'chords', pad: 0.7 },
-    { id: 'after', name: 'After the Bell', zh: '鐘聲之後', root: 67, sc: 'maj', bpm: 60, prog: [0, 3, 1, 4], feel: 'arp', pad: 0.45 },
-    { id: 'midnight', name: 'Midnight Philosophy', zh: '深夜哲學', root: 56, sc: 'min', bpm: 52, prog: [0, 5, 3, 6], feel: 'sparse', pad: 0.55 },
+    { id: 'art', name: 'The Art of Thought', zh: '辯論社首頁', style: '柔和鋼琴、弦樂', root: 62, sc: 'maj', bpm: 62, prog: [0, 5, 3, 4], feel: 'arp', pad: 0.5,
+      prompt: P0 + 'Main theme. Delicate felt piano, warm cello, subtle chamber strings, spacious ambient textures, slow and thoughtful pacing, refined intellectual atmosphere, soft cinematic depth.' + P1 },
+    { id: 'motion', name: 'Before the Motion', zh: '建立房間', style: '極簡室內樂', root: 60, sc: 'maj', bpm: 70, prog: [0, 3, 5, 4], feel: 'chords', pad: 0.55,
+      prompt: P0 + 'Minimal chamber music for setting up a debate: string quartet pizzicato and soft piano chords, light anticipation, orderly and calm, like arranging chairs in an old lecture hall.' + P1 },
+    { id: 'silence', name: 'Notes in Silence', zh: '準備室', style: '輕柔鋼琴、環境音', root: 64, sc: 'dor', bpm: 66, prog: [0, 3, 0, 4], feel: 'arp', pad: 0.4,
+      prompt: P0 + 'Preparation room. Gentle felt piano with faint room tone, pencil-on-paper ambience, quiet focus, sparse dorian melody, intimate and studious.' + P1 },
+    { id: 'assembly', name: 'The Assembly', zh: '正式入場', style: '沉穩大提琴', root: 57, sc: 'min', bpm: 60, prog: [0, 5, 3, 4], feel: 'chords', pad: 0.65,
+      prompt: P0 + 'Formal entrance. Steady solo cello over low strings, dignified and grounded, a sense of a chamber coming to order, measured tempo, warm wooden resonance.' + P1 },
+    { id: 'prop', name: 'First Proposition', zh: '立論階段', style: '低調古典氛圍', root: 59, sc: 'min', bpm: 60, prog: [0, 3, 6, 4], feel: 'chords', pad: 0.6,
+      prompt: P0 + 'Constructive speeches. Understated classical underscore that stays beneath a spoken voice: soft sustained strings, occasional piano notes, no melody competing with speech.' + P1 },
+    { id: 'lines', name: 'Between the Lines', zh: '交叉質詢', style: '細微節奏與撥弦', root: 57, sc: 'min', bpm: 72, prog: [0, 5, 2, 6], feel: 'pulse', pad: 0.5,
+      prompt: P0 + 'Cross-examination. Subtle pulsing rhythm, plucked strings and muted piano ostinato, gentle tension without drama, alert and precise.' + P1 },
+    { id: 'divergent', name: 'Divergent Thoughts', zh: '自由辯論', style: '流動弦樂', root: 62, sc: 'dor', bpm: 76, prog: [0, 4, 3, 6], feel: 'pulse', pad: 0.4,
+      prompt: P0 + 'Open floor. Flowing strings in counterpoint, two melodic lines answering each other, lively but civil, light forward motion.' + P1 },
+    { id: 'final', name: 'The Final Word', zh: '結辯', style: '舒緩鋼琴', root: 60, sc: 'maj', bpm: 64, prog: [5, 3, 0, 4], feel: 'chords', pad: 0.6,
+      prompt: P0 + 'Closing statements. Soothing piano with soft string pad, resolving harmonies, reflective and composed, a sense of summing up.' + P1 },
+    { id: 'reflection', name: 'A Moment of Reflection', zh: '評審等待', style: '空間氛圍音', root: 55, sc: 'min', bpm: 54, prog: [0, 5, 3, 4], feel: 'sparse', pad: 0.65,
+      prompt: P0 + 'Judges deliberating. Spacious ambient textures, distant piano, long reverb tails, suspended harmonies, quiet waiting.' + P1 },
+    { id: 'beyond', name: 'Beyond the Argument', zh: '結果公布', style: '溫暖室內樂', root: 58, sc: 'maj', bpm: 58, prog: [0, 4, 5, 3], feel: 'chords', pad: 0.7,
+      prompt: P0 + 'Verdict. Warm chamber ensemble, gentle uplift, gracious and respectful to both sides, no triumphal brass.' + P1 },
+    { id: 'voices', name: 'Library of Voices', zh: '歷史檔案', style: '復古鋼琴、紙張聲', root: 67, sc: 'maj', bpm: 60, prog: [0, 3, 1, 4], feel: 'arp', pad: 0.45,
+      prompt: P0 + 'Archives. Slightly vintage upright piano, faint paper rustle and page turns, nostalgic and tender, like reading old minutes in a quiet library.' + P1 },
+    { id: 'midnight', name: 'Midnight Philosophy', zh: '深夜模式', style: 'Ambient、低頻鋼琴', root: 56, sc: 'min', bpm: 52, prog: [0, 5, 3, 6], feel: 'sparse', pad: 0.55,
+      prompt: P0 + 'Late night mode. Ambient, low-register piano, deep soft pads, very slow, contemplative and nocturnal.' + P1 },
   ];
   const SCALES = { maj: [0, 2, 4, 5, 7, 9, 11], min: [0, 2, 3, 5, 7, 8, 10], dor: [0, 2, 3, 5, 7, 9, 10] };
-  const SCENE = { lobby: 'art', library: 'library', create: 'opening', prep: 'ink', open: 'opening', speech: 'burden', cx: 'cross', free: 'counter', close: 'closing', judge: 'deliberation', verdict: 'verdict', archives: 'after', profile: 'midnight' };
+  const SCENE = { lobby: 'art', library: 'voices', create: 'motion', prep: 'silence', open: 'assembly', speech: 'prop', cx: 'lines', free: 'divergent', close: 'final', judge: 'reflection', verdict: 'beyond', archives: 'voices', profile: 'art' };
+  // 深夜（22:00–05:00）在大廳、題庫、檔案館、能力中心改放 Midnight Philosophy
+  const NIGHTLY = { lobby: 1, library: 1, archives: 1, profile: 1 };
+  const isNight = () => { const h = new Date().getHours(); return h >= 22 || h < 5; };
   const Snd = (DC.snd = { TRACKS, cur: null, scene: 'lobby' });
   let ctx = null, master = null, musicGain = null, sfxGain = null, verbIn = null, schedT = 0, nextBar = 0, bar = 0, track = null, playing = false, duck = 1, seed = 7, hidden = false;
   function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
@@ -317,7 +376,7 @@
   function level() { return want() ? DC.prefs.vol * 0.9 * duck : 0; }
   function ramp(g, v, s) { if (!g || !ctx) return; const t = ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t); g.gain.linearRampToValueAtTime(Math.max(0.0001, v), t + s); }
   function pickTrack() {
-    const id = DC.prefs.track !== 'auto' && TRACKS.some((x) => x.id === DC.prefs.track) ? DC.prefs.track : (SCENE[Snd.scene] || 'art');
+    const id = DC.prefs.track !== 'auto' && TRACKS.some((x) => x.id === DC.prefs.track) ? DC.prefs.track : NIGHTLY[Snd.scene] && isNight() ? 'midnight' : (SCENE[Snd.scene] || 'art');
     return TRACKS.filter((x) => x.id === id)[0] || TRACKS[0];
   }
   Snd.apply = function () {

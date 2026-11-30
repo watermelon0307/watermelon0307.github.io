@@ -102,18 +102,37 @@
       let target = s.ckey[tk] || tk.toUpperCase();
       let type = ['claim', 'rebuttal', 'support'].indexOf(c.type) >= 0 ? c.type : 'claim';
       if (target && !claimById(s, target)) target = '';
+      // 示範稿的反駁對象是寫給示範台詞的；使用者自己寫了別的話，就找對方用字最接近的那個主張
+      if (!target && tk && /_/.test(tk) && type !== 'claim') {
+        let best = null, bs = 0;
+        const chars = Array.from(new Set(text.replace(/[，。、「」？！\s]/g, '')));
+        R.claims(s).filter((x) => x.side === other(e.side)).forEach((x) => { const sc = chars.filter((ch) => x.text.indexOf(ch) >= 0).length; if (sc > bs) { bs = sc; best = x; } });
+        if (best && bs >= 2) target = best.id;
+      }
       if (!target && type !== 'claim') type = 'claim';
       if (c.k) s.ckey[c.k] = id;
       e.claims.push({ id, text, type, target });
     });
   }
+  // 從一段話裡抽主張：跳過客套句，優先挑有「第一／因為／所以／我方主張」的句子，長的發言抽 2–3 句
+  const POLITE = /^(謝謝|感謝|各位|大家好|主席|主持人|評審|我方立場很簡單|我的發言到此|以上|好的|嗯|那個|請問)/;
+  const KEYW = /第一|第二|第三|首先|其次|最後|因為|所以|因此|我方主張|我方認為|我認為|關鍵|重點|事實上|換句話說|也就是說/;
   function heurClaims(s, side, text) {
-    const ss = DC.sentences(text).filter((x) => x.length >= 6 && x !== '\n');
-    if (!ss.length || (side !== 'aff' && side !== 'neg')) return [];
+    if (side !== 'aff' && side !== 'neg') return [];
+    const ss = DC.sentences(text).filter((x) => x !== '\n').map((x) => x.trim())
+      .filter((x) => x.length >= 6 && !POLITE.test(x) && !/^[（(][^）)]*[）)]$/.test(x));
+    if (!ss.length) return [];
+    const max = text.length > 140 ? 3 : text.length > 60 ? 2 : 1;
+    const pick = ss.map((x, i) => ({ x, i, v: (KEYW.test(x) ? 3 : 0) + (x.length >= 10 && x.length <= 42 ? 1 : 0) - (/[？?]/.test(x) ? 3 : 0) }))
+      .sort((a, b) => b.v - a.v || a.i - b.i).slice(0, max).sort((a, b) => a.i - b.i);
     const opp = R.claims(s).filter((c) => c.side === other(side)).pop();
     const reb = opp && /對方|你方|剛才|但是|可是|並不|不是|未必/.test(text);
-    return [{ text: ss[0].replace(/[。！？!?；;]+$/, '').slice(0, 30), type: reb ? 'rebuttal' : 'claim', target: reb ? opp.id : '' }];
+    return pick.map((o, n) => {
+      const t = o.x.replace(/^(第[一二三四五]|首先|其次|最後|另外|所以|因此)[，、,:：]?\s*/, '').replace(/[。！？!?；;…]+$/, '').slice(0, 30);
+      return { text: t, type: reb && n === 0 ? 'rebuttal' : 'claim', target: reb && n === 0 ? opp.id : '' };
+    }).filter((c) => c.text.length >= 4);
   }
+  R.heurClaims = heurClaims;
 
   // ---------- 提示詞 ----------
   function transcript(s, budget, entries) {
@@ -135,7 +154,8 @@
     const f = (side) => cs.filter((c) => c.side === side).slice(-8).map((c) => c.id + ' ' + c.text).join('；') || '（還沒有）';
     return '正方：' + f('aff') + '\n反方：' + f('neg');
   }
-  const prepText = (p) => (p && p.stance ? '核心立場：' + p.stance + '\n' + (p.args || []).map((a, i) => (i + 1) + '. ' + a.title + '：' + a.reason + (a.evidence ? '（例證：' + a.evidence + '）' : '')).join('\n') + ((p.anticipate || []).length ? '\n預想攻防：' + p.anticipate.join('；') : '') : '');
+  const prepText = (p) => (p && p.stance ? '核心立場：' + p.stance + '\n' + (p.args || []).map((a, i) => (i + 1) + '. ' + a.title + '：' + a.reason + (a.evidence ? '（例證：' + a.evidence + '）' : '')).join('\n') + ((p.anticipate || []).length ? '\n預想攻防：' + p.anticipate.join('；') : '') +
+    ((p.memo || []).length ? '\n隊內留言（隊友在準備室寫給你們的）：' + p.memo.map((m) => m.line).join('；') : '') : '');
   function speakerSys(s, seat, segIx) {
     const p = R.who(s, seat) || DC.USER, team = seat.slice(0, 3), stance = R.stanceOf(s, team, segIx);
     const role = R.roleOf(s, seat);
@@ -243,6 +263,8 @@
         };
       }
       if (s.prep[side] !== P) return;
+      // 使用者自己坐的席位不替他說話：隊內討論裡拿掉那一席的台詞
+      out.huddle = (out.huddle || []).filter((h) => s.seats[h.seat] !== 'user');
       Object.assign(P, out, { status: 'ready', error: '' });
       if (!R.userSide(s) || R.userSide(s) !== side) P.ready = true;
     } catch (e) {
@@ -257,7 +279,7 @@
     a.busy = true; DC.views.prep.paint();
     try {
       let t;
-      if (s.demo) { await sleep(700); t = DC.Demo.more(side, i); }
+      if (s.demo) { await sleep(700); t = DC.Demo.more(side, i, s); }
       else {
         const z = SIDES[side].zh;
         t = await DC.ai.call('你是' + z + '隊的備賽教練，只為' + z + '準備，看不到對方的資料。辯題：' + s.motion.title + '。' + z + '立場：' + (side === 'aff' ? s.motion.aff : s.motion.neg) + '。繁體中文，不捏造研究數據或出處。',
@@ -265,6 +287,7 @@
         t = cleanSpeech(t).split('\n')[0].slice(0, 120);
       }
       a.evidence = (a.evidence ? a.evidence + ' ' : '') + t;
+      a.more = true;
       P.edited = true;
     } catch (e) { DC.toast('沒有補成功：' + ((e && e.message) || '')); }
     a.busy = false;
@@ -273,8 +296,9 @@
 
   // ---------- 正式辯論：引擎 ----------
   const RATE = 7.5;   // 每秒顯示幾個字（1×）
-  const E = (R.E = { raf: 0, last: 0, speed: 1, paused: false, cur: null, sents: [], cum: [], shown: 0, target: -1, hold: 0, pending: null, genTok: '', replay: null, introT: 0, betweenT: 0, ttsOn: false, ttsTok: 0, sIdx: -1, lastPaint: 0 });
+  const E = (R.E = { raf: 0, last: 0, speed: +DC.prefs.speed || 1, paused: false, cur: null, sents: [], cum: [], shown: 0, target: -1, hold: 0, pending: null, genTok: '', replay: null, introT: 0, betweenT: 0, ttsOn: false, ttsTok: 0, sIdx: -1, lastPaint: 0 });
   window.__dcTest = { speed(n) { E.speed = n || 1; }, engine: E };
+  R.setSpeed = function (n) { E.speed = n || 1; DC.setPref('speed', E.speed); };
   const S = () => DC.S;
   const vis = () => DC.ui.view === 'chamber';
   R.seg = (s) => s.plan[s.cursor] || null;
@@ -434,20 +458,89 @@
     if (s.phase === 'error') { s.si++; runQueue(s); if (s.si < s.steps.length) startStep(s); else segmentDone(s); }
   };
   R.retry = function (s) { if (s.phase === 'error') { E.pending = null; startStep(s); } };
+  const ghostKey = (s) => s.cursor + ':' + s.si;
   R.submitUser = function (s, text, timeUp) {
     const st = R.step(s);
     if (!st || s.phase !== 'user') return;
-    text = String(text || '').trim() || (timeUp ? '（時間到，沒有發言）' : '');
-    if (!text) return;
-    beginDeliver(s, Object.assign({}, st, { seat: st.seat, side: st.seat.slice(0, 3) }), { text, claims: heurClaims(s, st.seat.slice(0, 3), text) });
+    text = String(text || '').trim();
+    if (!text) { if (timeUp) R.passUser(s, true); return; }
+    const side = st.seat.slice(0, 3), g = s.ghost;
+    // 代筆稿沒改過：沿用代筆時一起產生的主張（示範稿的主張是寫好的，論證地圖才連得起來）
+    const claims = g && g.key === ghostKey(s) && g.claims && g.text.trim() === text ? g.claims : heurClaims(s, side, text);
+    const fromGhost = !!(g && claims === g.claims);
+    s.ghost = null;
+    beginDeliver(s, Object.assign({}, st, { seat: st.seat, side }), { text, claims });
+    const e = s.entries[s.entries.length - 1];
+    if (fromGhost && e) e.ghost = true;
     E.shown = 1e9;
   };
-  R.ghostUser = async function (s) {   // 請 AI 代我說
+  // 放棄或時間到沒寫：記一筆「放棄」，不進字幕、不抽主張、不給評審
+  R.passUser = function (s, timeUp) {
+    const st = R.step(s);
+    if (!st || s.phase !== 'user') return;
+    const e = makeEntry(s, Object.assign({}, st, { side: st.seat.slice(0, 3) }), { text: '', claims: [] });
+    e.skipped = true; e.pass = timeUp ? 'timeout' : 'pass'; e.dur = 0;
+    s.entries.push(e);
+    s.ghost = null;
+    E.cur = null;
+    finishStep(s, false);
+  };
+  R.ghostUser = async function (s) {   // 請 AI 代我說（示範模式：帶入示範稿）
     const st = R.step(s);
     if (!st || s.phase !== 'user') return null;
-    if (s.demo) return DC.Demo.line(s, st, st.fi || 0).text;
-    const raw = await DC.ai.call(speakerSys(s, st.seat, s.cursor), speechPrompt(s, st, s.cursor), 900);
-    return speechFrom(raw, '你').text;
+    const key = ghostKey(s);
+    let r;
+    if (s.demo) r = DC.Demo.line(s, Object.assign({}, st, { side: st.seat.slice(0, 3) }), st.fi || 0);
+    else r = speechFrom(await DC.ai.call(speakerSys(s, st.seat, s.cursor), speechPrompt(s, st, s.cursor), 900), '你');
+    if (R.step(s) !== st) return null;
+    s.ghost = { key, text: r.text, claims: r.claims || null };
+    return r.text;
+  };
+  // 主持人：延長時間、提醒時間
+  R.extend = function (s, sec) {
+    const seg = R.seg(s), st = R.step(s);
+    if (!seg || seg.kind === 'host') return false;
+    if (seg.kind === 'free') { const side = (E.cur ? E.cur.side : st && st.seat.slice(0, 3)) === 'neg' ? 'neg' : 'aff'; s.fclock[side] += sec; }
+    else s.clock += sec;
+    s.warned = false;
+    DC.saveS();
+    return true;
+  };
+  R.remind = function (s) {
+    const seg = R.seg(s);
+    if (!seg || seg.kind === 'host') return '';
+    const st = R.step(s), side = (E.cur ? E.cur.side : st && st.seat.slice(0, 3)) === 'neg' ? 'neg' : 'aff';
+    const left = seg.kind === 'free' ? s.fclock[side] : s.clock;
+    DC.snd.chime(1);
+    s.reminded = (s.reminded || 0) + 1;
+    return mmss(left);
+  };
+  // 記錄員：標記重點、把一句話整理成論點節點
+  R.toggleHl = function (s, eid) { const e = s.entries.filter((x) => x.id === eid)[0]; if (!e) return false; e.hl = !e.hl; DC.saveS(); return e.hl; };
+  R.addClaim = function (s, eid, text, target) {
+    const e = s.entries.filter((x) => x.id === eid)[0];
+    text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!e || !text || (e.side !== 'aff' && e.side !== 'neg')) return null;
+    s.cid[e.side] = (s.cid[e.side] || 0) + 1;
+    const c = { id: (e.side === 'aff' ? 'A' : 'N') + s.cid[e.side], text, type: target ? 'rebuttal' : 'claim', target: target || '', by: 'recorder' };
+    e.claims = (e.claims || []).concat([c]);
+    DC.saveS();
+    return c;
+  };
+  // 模擬質詢（準備室）：對方 AI 只知道辯題與雙方立場，看不到你方的稿
+  R.drillQ = async function (s, side, i) {
+    if (s.demo) { await sleep(500); return DC.Demo.drill(side, i, s); }
+    const o = other(side), oz = SIDES[o].zh, z = SIDES[side].zh;
+    const t = await DC.ai.call('你是「餘溫辯論社」' + oz + '隊的辯手，正在做賽前的模擬質詢。你只知道辯題與雙方立場，看不到' + z + '的準備稿。繁體中文。',
+      '辯題：' + s.motion.title + '\n' + z + '立場：' + (side === 'aff' ? s.motion.aff : s.motion.neg) + '\n請向' + z + '提出一個尖銳但有禮的質詢問題（35 字內），只輸出問題本身。' + (i ? '這是第 ' + (i + 1) + ' 題，換一個角度。' : ''), 300);
+    return cleanSpeech(t).split('\n')[0].slice(0, 80);
+  };
+  R.drillFb = async function (s, side, q, a) {
+    if (s.demo) { await sleep(400); return DC.Demo.drillFeedback(a); }
+    const z = SIDES[side].zh;
+    const t = await DC.ai.call('你是' + z + '隊的備賽教練，只為' + z + '準備。繁體中文，語氣溫和、具體。',
+      '辯題：' + s.motion.title + '\n對方的質詢：' + q + '\n我方辯手的回答：' + a + '\n用一句話（50 字內）評這個回答：哪裡好、下一次怎麼更穩。只輸出那一句。', 300);
+    return cleanSpeech(t).split('\n')[0].slice(0, 120);
   };
 
   // 每一格
@@ -473,7 +566,11 @@
         if (left <= 0) {
           DC.snd.chime(2);
           if (seg.kind === 'free') s.fclock[st.side === 'neg' ? 'neg' : 'aff'] = 0; else s.clock = 0;
-          if (s.phase === 'user') { const ta = DC.$('#ch-compose'); R.submitUser(s, ta ? ta.value : '', true); finishStep(s, false); return; }
+          if (s.phase === 'user') {
+            const ta = DC.$('#ch-compose'), t = String((ta ? ta.value : s.draft) || '').trim();
+            if (t) { R.submitUser(s, t, true); s.draft = ''; finishStep(s, false); } else R.passUser(s, true);
+            return;
+          }
           finishStep(s, true); return;
         }
       }
@@ -514,11 +611,15 @@
   };
 
   // ---------- 重看（檔案館） ----------
-  R.replay = function (vol) {
+  R.replay = function (vol, fromSeg) {
     const s = clone(vol);
     s.stage = 'chamber'; s.replay = true;
-    E.replay = { s, i: -1, entries: s.entries.slice(), hold: 0, intro: 0 };
-    s.entries = [];
+    const all = s.entries.filter((e) => !e.skipped && e.text);
+    let start = 0;
+    if (fromSeg != null) { const k = all.findIndex((e) => e.segIx >= fromSeg); start = k < 0 ? 0 : k; }
+    E.replay = { s, i: start - 1, entries: all, hold: 0, intro: 0 };
+    s.entries = all.slice(0, start);
+    s.cursor = -1;
     DC.S_replay = s;
     E.cur = null; E.paused = false;
     replayNext();
@@ -619,7 +720,7 @@
     if (DC.ui.view === 'judge') DC.views.judge.paint();
     try {
       let r;
-      if (s.demo || ruleOnly) { await sleep(900 + i * 900); r = DC.Demo.judge(s, J.id); }
+      if (s.demo || ruleOnly) { await sleep(ruleOnly ? 1400 : 1500 + i * 1300); r = DC.Demo.judge(s, J.id); }
       else {
         const q = R.judgePrompt(s, J);
         const raw = await DC.ai.call(q.system, q.prompt, 1400);
@@ -641,14 +742,36 @@
     DIMS.forEach(([d]) => ['aff', 'neg'].forEach((side) => { avg[side][d] = rs.length ? Math.round((rs.reduce((a, r) => a + r.scores[side][d], 0) / rs.length) * 10) / 10 : 0; }));
     const tot = (side) => Math.round(DIMS.reduce((a, [d]) => a + avg[side][d], 0) * 10) / 10;
     const ta = tot('aff'), tn = tot('neg');
-    const winner = votes.aff > votes.neg ? 'aff' : votes.neg > votes.aff ? 'neg' : Math.abs(ta - tn) < 0.5 ? 'draw' : ta > tn ? 'aff' : 'neg';
+    // 先看票數；票數相同才看六項總分，總分差不到 1 分就是平手
+    let winner, method;
+    if (votes.aff !== votes.neg) { winner = votes.aff > votes.neg ? 'aff' : 'neg'; method = 'votes'; }
+    else if (Math.abs(ta - tn) < 1) { winner = 'draw'; method = 'draw'; }
+    else { winner = ta > tn ? 'aff' : 'neg'; method = 'total'; }
     const bc = {};
     rs.forEach((r) => { if (r.best) bc[r.best] = (bc[r.best] || 0) + 1; });
     const best = Object.keys(bc).sort((a, b) => bc[b] - bc[a])[0] || '';
-    return { winner, votes, avg, totals: { aff: ta, neg: tn }, best, at: Date.now(), rule: rs.some((r) => r.rule) };
+    return { winner, method, votes, avg, totals: { aff: ta, neg: tn }, best, at: Date.now(), rule: rs.some((r) => r.rule) };
+  };
+  // 使用者以評審身分寫的紀錄：每段 1–5 分與一行評語
+  R.jrecSum = function (s) {
+    const J = s.jrec;
+    if (!J || s.role !== 'judge') return null;
+    const rows = (s.plan || []).map((p, i) => ({ i, label: p.label, aff: (J.segs[i] || {}).aff || 0, neg: (J.segs[i] || {}).neg || 0, note: (J.segs[i] || {}).note || '' })).filter((r) => r.aff || r.neg || r.note);
+    const aff = rows.reduce((a, r) => a + r.aff, 0), neg = rows.reduce((a, r) => a + r.neg, 0);
+    if (!rows.length && !J.pick) return null;
+    return { rows, aff, neg, pick: J.pick || (aff === neg ? (rows.length ? 'draw' : null) : aff > neg ? 'aff' : 'neg'), picked: !!J.pick, note: J.note || '' };
+  };
+  // 裁決怎麼判的，一句話說清楚
+  R.methodLine = function (v, n) {
+    const f = (x) => (+x || 0).toFixed(1);
+    const m = v.method || (v.votes.aff !== v.votes.neg ? 'votes' : v.winner === 'draw' ? 'draw' : 'total');
+    if (m === 'votes') return (n > 1 ? '依評審票數判定（' + v.votes.aff + ' : ' + v.votes.neg + (v.votes.draw ? '，另 ' + v.votes.draw + ' 位判平手' : '') + '）' : '依評審的判決') + '；下面的分數是' + (n > 1 ? ' ' + n + ' 位評審的平均' : '評審給的分數') + '，用來看強弱項。';
+    if (m === 'total') return '評審票數相同，改依六項總分 ' + f(v.totals.aff) + ' : ' + f(v.totals.neg) + ' 判定。';
+    return '票數相同，六項總分 ' + f(v.totals.aff) + ' : ' + f(v.totals.neg) + ' 也相差不到 1 分，判為平手。';
   };
   R.reveal = function (s) {
     s.verdict = R.verdictOf(s);
+    DC._revealFresh = true;
     s.revealed = true; s.stage = 'verdict';
     DC.store.saveVolume(s);
     DC.saveS();
@@ -678,7 +801,8 @@
     s.entries.forEach((e) => {
       if (e.segIx !== seg) { seg = e.segIx; L.push(''); L.push('### ' + (s.plan[seg] ? s.plan[seg].label : '')); }
       L.push('');
-      L.push('**' + R.label(s, e) + '**（' + R.kindZh(e) + (e.overtime ? '，超時' : '') + '）');
+      if (e.skipped) { L.push('*（' + (e.pass === 'timeout' ? '時間到，' + (e.seat === 'user' ? '你' : e.name) + '沒有發言' : (e.seat === 'user' ? '你' : e.name) + '放棄了這次發言') + '）*'); return; }
+      L.push((e.hl ? '★ ' : '') + '**' + R.label(s, e) + '**（' + R.kindZh(e) + (e.overtime ? '，超時' : '') + (e.hl ? '，記錄員標記重點' : '') + '）');
       L.push('');
       L.push(e.text);
     });
@@ -693,9 +817,13 @@
       L.push('');
       L.push('結果：' + (v.winner === 'draw' ? '平手' : SIDES[v.winner].zh + '勝') + '（評審 ' + v.votes.aff + '：' + v.votes.neg + (v.votes.draw ? '：平 ' + v.votes.draw : '') + '）' + (v.best ? '｜最佳辯手：' + v.best : ''));
       L.push('');
+      L.push(R.methodLine(v, s.judges.length));
+      L.push('');
+      const f1 = (x) => (+x || 0).toFixed(1);
       L.push('| 面向 | 正方 | 反方 |');
       L.push('|---|---|---|');
-      DIMS.forEach(([d, z]) => L.push('| ' + z + ' | ' + v.avg.aff[d] + ' | ' + v.avg.neg[d] + ' |'));
+      DIMS.forEach(([d, z]) => L.push('| ' + z + ' | ' + f1(v.avg.aff[d]) + ' | ' + f1(v.avg.neg[d]) + ' |'));
+      L.push('| 總分 | ' + f1(v.totals.aff) + ' | ' + f1(v.totals.neg) + ' |');
       s.judges.forEach((j) => {
         const J = JUDGES.filter((x) => x.id === j.id)[0];
         if (!j.result) return;
@@ -703,6 +831,12 @@
         L.push(''); L.push(j.result.comment);
         (j.result.quotes || []).forEach((q) => L.push('> ' + SIDES[q.side].mk + ' 「' + q.text + '」' + (q.note ? '— ' + q.note : '')));
       });
+    }
+    const jr = R.jrecSum(s);
+    if (jr) {
+      L.push(''); L.push('## 列席評審紀錄（你）');
+      L.push(''); L.push('你的判斷：' + (jr.pick ? (jr.pick === 'draw' ? '平手' : SIDES[jr.pick].zh) : '沒有判') + '（各段合計 正方 ' + jr.aff + '：反方 ' + jr.neg + '）');
+      jr.rows.forEach((r) => L.push('- ' + r.label + '：正方 ' + (r.aff || '—') + '／反方 ' + (r.neg || '—') + (r.note ? '——' + r.note : '')));
     }
     L.push(''); L.push('## 觀眾投票（與評審分開）');
     const vz = (v) => (v === 'aff' ? '正方' : v === 'neg' ? '反方' : v === 'undecided' ? '未決定' : '沒有投票');

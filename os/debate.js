@@ -28,9 +28,15 @@
     export: 'M12 4v11M8 11.5l4 4 4-4M5 20h14', replay: 'M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v4h4', dice: 'M5 5h14v14H5zM9 9h.01M15 15h.01M12 12h.01',
     moon: 'M18.5 14.5A7 7 0 0 1 9.5 5.5a7 7 0 1 0 9 9z', flip: 'M12 3v18M8 7 4 12l4 5M16 7l4 5-4 5', edit: 'M4.5 19.5l1-4L15 6l3 3-9.5 9.5zM13 8l3 3',
     gavel: 'M13.5 5.5l5 5M11 8l5 5M12.2 6.8 9 10l5 5 3.2-3.2M10.5 13.5 4 20M4 20h7',
+    bell: 'M6.5 16.5h11l-1.4-2.2V10.5a4.1 4.1 0 0 0-8.2 0v3.8zM10.4 19a1.7 1.7 0 0 0 3.2 0', copy: 'M8.5 8.5h10v11h-10zM5.5 15.5v-11h10',
+    info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5.5M12 7.6h.01', clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.2 2',
+    users: 'M9 11a3.2 3.2 0 1 0 0-6.4A3.2 3.2 0 0 0 9 11zM3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M16 11.2a2.8 2.8 0 1 0-.6-5.5M17 14.2c2 .5 3.2 2.1 3.6 4.6',
+    target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12 12h.01',
   };
   DC.I = (n, cls) => '<svg class="dc-i' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + (IC[n] || '') + '"/></svg>';
   const I = DC.I;
+  // 標題斷行：在「還是」前、逗號後留斷點，搭配 CSS 的 keep-all，不會把「調味料」拆成兩行
+  DC.tw = (t) => esc(t).replace(/，/g, '，<wbr>').replace(/還是/g, '<wbr>還是').replace(/、/g, '、<wbr>');
   DC.mark = (side) => '<span class="dc-mk ' + side + '" aria-hidden="true"></span>';
   DC.sideTag = (side, short) => '<span class="dc-sidetag ' + side + '">' + DC.mark(side) + (side === 'aff' ? '正方' : '反方') + (short ? '<b>' + esc(short) + '</b>' : '') + '</span>';
 
@@ -58,6 +64,8 @@
   DC.go = function (view, params) {
     if (curView && V[curView] && V[curView].leave) try { V[curView].leave(view); } catch (e) { console.warn(e); }
     DC.closeSheet(true);
+    DC.toast.clear();
+    DC.atlFocus = null;
     if (params) Object.assign(DC.ui, params);
     DC.ui.view = V[view] ? view : 'lobby';
     DC.store.write(KEY.ui, DC.ui);
@@ -71,6 +79,20 @@
     if (v.mount) try { v.mount(); } catch (e) { console.warn(e); }
     DC.snd.setScene(v.scene ? v.scene() : 'lobby');
     $('#dc').setAttribute('data-view', curView);
+    heroWatch();
+  }
+  // 上方列：頁面頂端只顯示 kicker；頁面裡的大標題捲出畫面後，中文標題才淡入（不要同一個標題講兩次）
+  let heroIO = null;
+  function heroWatch() {
+    if (heroIO) { heroIO.disconnect(); heroIO = null; }
+    const top = $('#dc-view .dc-page > .dc-top'), hero = $('#dc-view .dc-hero');
+    if (!top) return;
+    if (!hero) { top.classList.remove('t-hide'); return; }
+    top.classList.add('t-hide');
+    const root = hero.closest('.dc-scroll');
+    if (!root || typeof IntersectionObserver !== 'function') return;
+    heroIO = new IntersectionObserver((es) => es.forEach((e) => top.classList.toggle('t-hide', e.isIntersecting)), { root, threshold: 0, rootMargin: '-6px 0px 0px 0px' });
+    heroIO.observe(hero);
   }
   DC.render = () => render(false);
   DC.keepScroll = function (fn) {
@@ -104,12 +126,13 @@
     const tg = (k, label, sub) => '<button type="button" class="dc-switch" role="switch" aria-checked="' + !!P[k] + '" data-a="pref" data-k="' + k + '"><span><b>' + label + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span><i aria-hidden="true"></i></button>';
     let h = sheetHead('SOUND & DISPLAY', '聲音與顯示') + '<div class="dc-sbody dc-scroll">';
     h += '<div class="dc-sec">配樂 SCORE</div>' + tg('music', '配樂', 'Web Audio 合成的鋼琴與弦樂；有人發言時自動降低') +
-      '<label class="dc-range"><span>音量</span><input type="range" min="0" max="100" value="' + Math.round(P.vol * 100) + '" data-in="vol" aria-label="配樂音量"><em class="mono">' + Math.round(P.vol * 100) + '</em></label>' +
-      '<div class="dc-tracks" role="radiogroup" aria-label="曲目"><button type="button" role="radio" aria-checked="' + (P.track === 'auto') + '" data-a="track" data-v="auto"><span class="mono">··</span><b>跟隨場景</b><em>現在：' + esc(now.name) + '</em></button>' +
-      DC.snd.TRACKS.map((t, i) => '<button type="button" role="radio" aria-checked="' + (P.track === t.id) + '" data-a="track" data-v="' + t.id + '"><span class="mono">' + DC.pad(i + 1) + '</span><b>' + esc(t.name) + '</b><em>' + esc(t.zh) + '</em></button>').join('') + '</div>';
+      '<label class="dc-range"><span>音量</span><span class="dc-range-in"><input type="range" min="0" max="100" value="' + Math.round(P.vol * 100) + '" data-in="vol" aria-label="配樂音量"></span><em class="mono">' + Math.round(P.vol * 100) + '</em></label>' +
+      '<div class="dc-tracks" role="radiogroup" aria-label="曲目"><div class="trk"><button type="button" role="radio" aria-checked="' + (P.track === 'auto') + '" data-a="track" data-v="auto"><span class="mono">··</span><span class="trk-t"><b>跟隨場景</b><em>現在：' + esc(now.name) + '</em></span></button></div>' +
+      DC.snd.TRACKS.map((t, i) => '<div class="trk"><button type="button" role="radio" aria-checked="' + (P.track === t.id) + '" data-a="track" data-v="' + t.id + '"><span class="mono">' + DC.pad(i + 1) + '</span><span class="trk-t"><b>' + esc(t.name) + '</b><em>' + esc(t.zh) + ' · ' + esc(t.style) + '</em></span></button><button type="button" class="trk-cp" data-a="track-copy" data-v="' + t.id + '" aria-label="複製「' + esc(t.name) + '」的生成提示詞">' + I('copy') + '</button></div>').join('') + '</div>' +
+      '<p class="dc-hint">' + I('info') + '右邊的按鈕會複製這首曲子的英文生成提示詞，可以貼到音樂生成工具做出正式版配樂。</p>';
     h += tg('chime', '計時鐘聲', '剩 30 秒與時間到時，柔和的鐘聲') + tg('mute', '全部靜音', '配樂、鐘聲、朗讀都不出聲');
     h += '<div class="dc-sec">朗讀與字幕 VOICE</div>' + tg('tts', '朗讀發言', '角色有自己的聲音就用，沒有就用瀏覽器的聲音') + tg('subs', '舞台字幕', '在舞台下方顯示正在說的那一句');
-    h += '<div class="dc-sec">畫面 DISPLAY</div><div class="dc-seg3" role="radiogroup" aria-label="減少動態">' + [['auto', '跟隨系統'], ['reduce', '減少動態'], ['full', '完整動態']].map((x) => '<button type="button" role="radio" aria-checked="' + (P.motion === x[0]) + '" data-a="motion" data-v="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>' +
+    h += '<div class="dc-sec">畫面 DISPLAY</div><div class="dc-seg3" role="radiogroup" aria-label="減少動態">' + [['auto', '跟隨系統'], ['reduce', '減少動態'], ['full', '完整動態']].map((x) => '<button type="button" role="radio" aria-checked="' + (P.motion === x[0]) + '" data-a="pmotion" data-v="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>' +
       tg('textOnly', '純文字模式', '關掉舞台與動畫，只留文字與計時');
     h += '<div class="dc-sec">速度 PACE</div><div class="dc-seg3" role="radiogroup" aria-label="播放速度">' + [[1, '1×'], [1.5, '1.5×'], [2, '2×']].map((x) => '<button type="button" role="radio" aria-checked="' + (R.E.speed === x[0]) + '" data-a="pace" data-v="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>';
     h += '<div class="dc-sec">AI</div><div class="dc-ailine">' + (DC.ai.mode === 'ai' ? '<span><b>已連上 AI</b><small>' + esc(DC.ai.model || DC.ai.provider) + '・每段發言、準備稿、評審都由 AI 生成</small></span>' : '<span><b>示範模式</b><small>' + (DC.ai.offline ? '沒有連上 WARMTH，' : '還沒設定 AI，') + '用示範辯論與規則評分走完整流程</small></span>') + '<button type="button" class="dc-btn sm" data-a="goai">' + (DC.ai.mode === 'ai' ? '管理' : '去設定') + '</button></div>';
@@ -119,8 +142,19 @@
   function repaintSettings() { const b = $('.dc-settings .dc-sbody'); const y = b ? b.scrollTop : 0; const c = $('.dc-settings'); if (!c) return; c.innerHTML = settingsHtml(); const b2 = $('.dc-settings .dc-sbody'); if (b2) b2.scrollTop = y; }
   A.pref = (el) => { const k = el.dataset.k; DC.setPref(k, !DC.prefs[k]); if (k === 'tts' && DC.S) { DC.S.rules.tts = DC.prefs.tts; DC.saveS(); } repaintSettings(); if (k === 'textOnly' || k === 'subs') DC.render(); };
   A.track = (el) => { DC.setPref('track', el.dataset.v); repaintSettings(); };
-  A.motion = (el) => { DC.setPref('motion', el.dataset.v); repaintSettings(); };
-  A.pace = (el) => { R.E.speed = +el.dataset.v; repaintSettings(); };
+  A.pmotion = (el) => { DC.setPref('motion', el.dataset.v); repaintSettings(); DC.toast(el.dataset.v === 'reduce' ? '已減少動態：人物、字幕與轉場都不再動' : el.dataset.v === 'full' ? '已開啟完整動態' : '跟隨系統的「減少動態」設定'); };
+  A.pace = (el) => { R.setSpeed(+el.dataset.v); repaintSettings(); };
+  A['track-copy'] = (el) => {
+    const t = DC.snd.TRACKS.filter((x) => x.id === el.dataset.v)[0];
+    if (!t) return;
+    DC.copyText(t.name + ' — ' + t.zh + '\n' + t.prompt, () => DC.toast('已複製「' + t.name + '」的生成提示詞'));
+  };
+  // 複製文字：先用剪貼簿 API，不行就用隱藏的 textarea
+  DC.copyText = function (text, done) {
+    const fb = () => { const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0;top:0'; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } ta.remove(); if (ok) done(); else DC.toast('這個瀏覽器不能直接複製'); };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(done, fb); return; } } catch (e) { /* 改用備援 */ }
+    fb();
+  };
   A.goai = () => { DC.closeSheet(true); if (DC.live) DC.W.go('AI.html'); else DC.toast('請從 WARMTH 裡打開，才能設定 AI'); };
   A.home = () => DC.go('lobby');
   A.exit = () => { DC.saveNow(); if (DC.W && DC.W.back) DC.W.back(); };
@@ -129,7 +163,7 @@
   // ---------- 示範模式提示 ----------
   DC.demoNote = function (compact) {
     if (DC.ai.mode === 'ai') return '';
-    return '<div class="dc-demo' + (compact ? ' sm' : '') + '" role="note"><span class="dc-demo-dot" aria-hidden="true"></span><span><b>示範模式：還沒設定 AI</b>' + (compact ? '' : '<small>' + (DC.ai.offline ? '沒有連上 WARMTH。' : '') + '會用一場示範辯論（泡麵先放調味料還是先放熱水）與規則評分，把入座、準備、計時、評審、存檔完整走一遍。</small>') + '</span><button type="button" data-a="goai">去設定</button></div>';
+    return '<div class="dc-demo' + (compact ? ' sm' : '') + '" role="note"><span class="dc-demo-dot" aria-hidden="true"></span><span><b>示範模式：還沒設定 AI</b>' + (compact ? '' : '<small>' + (DC.ai.offline ? '沒有連上 WARMTH。' : '') + '上面兩場示範辯題都可以完整走一遍：入座、準備、計時、質詢、評審與存檔都是真的；評審用規則評分。設定 AI 後，題庫 500 題都能開辯。</small>') + '</span><button type="button" data-a="goai">去設定</button></div>';
   };
 
   // ---------- 大廳 ----------
@@ -143,13 +177,17 @@
       h += '<div class="lob-arch" aria-hidden="true"><svg viewBox="0 0 200 260"><path d="M20 260V100a80 80 0 0 1 160 0v160"/><path d="M44 260V104a56 56 0 0 1 112 0v156"/><path d="M100 48v212M44 150h112M44 200h112"/><circle cx="100" cy="100" r="9"/></svg></div>';
       h += '<div class="lob-mast"><small>THE WARMTH SOCIETY · EST. MMXXVI</small><h1><span>Debate</span><span>Club.</span></h1><p><b>辯論社</b>讓不同的觀點，在規則裡相遇。</p></div>';
       h += '<div class="dc-rule" aria-hidden="true"><i></i><em>◆</em><i></i></div>';
-      if (daily) {
-        h += '<section class="lob-today"><div class="lob-tdh"><span class="mono">TODAY’S MOTION · No.' + DC.pad(daily.no, 3) + '</span><span class="mono">' + DC.pad(d.getMonth() + 1) + '.' + DC.pad(d.getDate()) + ' ' + DC.WEEK[d.getDay()] + '</span></div>' +
-          '<article class="dc-paper slip"><small class="slip-k">MOTION · ' + esc(daily.catZh) + '</small><h2>' + esc(daily.title) + '</h2>' +
-          '<div class="slip-sides">' + DC.sideTag('aff', daily.affShort) + DC.sideTag('neg', daily.negShort) + '</div>' +
-          '<div class="slip-foot"><span>' + DC.diffDots(daily.difficulty) + '約 ' + daily.mins + ' 分 · 建議 ' + daily.players[0] + '–' + daily.players[daily.players.length - 1] + ' 人</span>' +
-          '<button type="button" class="dc-star" data-a="fav" data-id="' + daily.id + '" aria-pressed="' + DC.store.isFav(daily.id) + '" aria-label="收藏這題">' + I('star') + '</button></div>' +
-          '<button type="button" class="slip-go" data-a="start-motion" data-id="' + daily.id + '">以此開辯' + I('next') + '</button></article></section>';
+      // 示範模式：主卡直接放能完整辯一場的示範辯題，今日辯題縮成下方一行
+      const demo = DC.ai.mode !== 'ai', main = demo ? DC.topics.get(DC.Demo.MOTION) : daily;
+      if (main) {
+        h += '<section class="lob-today"><div class="lob-tdh"><span class="mono">' + (demo ? 'DEMO MOTION · 示範辯題' : 'TODAY’S MOTION · No.' + DC.pad(main.no, 3)) + '</span><span class="mono">' + DC.pad(d.getMonth() + 1) + '.' + DC.pad(d.getDate()) + ' ' + DC.WEEK[d.getDay()] + '</span></div>' +
+          '<article class="dc-paper slip"><small class="slip-k">MOTION No.' + DC.pad(main.no, 3) + ' · ' + esc(main.catZh) + '</small><h2>' + DC.tw(main.title) + '</h2>' +
+          '<div class="slip-sides">' + DC.sideTag('aff', main.affShort) + DC.sideTag('neg', main.negShort) + '</div>' +
+          '<div class="slip-foot"><span>' + DC.diffDots(main.difficulty) + '約 ' + main.mins + ' 分 · 建議 ' + main.players[0] + '–' + main.players[main.players.length - 1] + ' 人</span>' +
+          '<button type="button" class="dc-star" data-a="fav" data-id="' + main.id + '" aria-pressed="' + DC.store.isFav(main.id) + '" aria-label="收藏這題">' + I('star') + '</button></div>' +
+          '<button type="button" class="slip-go" data-a="start-motion" data-id="' + main.id + '">' + (demo ? '開始示範辯論' : '以此開辯') + I('next') + '</button></article>' +
+          (demo ? DC.Demo.MOTIONS.filter((id) => id !== main.id).map((id) => { const m2 = DC.topics.get(id); return m2 ? '<button type="button" class="lob-daily alt" data-a="start-motion" data-id="' + id + '"><span class="mono">DEMO</span><span class="lob-daily-t"><b>另一場示範：' + esc(m2.title) + '</b><small>寫好的示範辯論，可以直接開辯</small></span>' + I('next') + '</button>' : ''; }).join('') : '') +
+          (demo && daily && daily.id !== main.id ? '<button type="button" class="lob-daily" data-a="motion" data-id="' + daily.id + '"><span class="mono">TODAY</span><span class="lob-daily-t"><b>今日辯題：' + esc(daily.title) + '</b><small>設定 AI 後就能開辯</small></span>' + I('lock') + '</button>' : '') + '</section>';
       }
       if (S && S.stage !== 'archived') {
         const st = { setup: '建立中', prep: '準備室', chamber: '辯論進行中', judge: '評審合議中', verdict: '裁決已公布' }[S.stage] || '';
@@ -202,16 +240,16 @@
   A['start-motion'] = (el) => {
     const m = DC.topics.get(el.dataset.id);
     if (!m) return;
-    if (DC.ai.mode !== 'ai' && m.id !== DC.Demo.MOTION) { demoSheet(m); return; }
+    if (DC.ai.mode !== 'ai' && !DC.Demo.has(m.id)) { demoSheet(m); return; }
     if (DC.S && DC.S.stage === 'setup') { DC.S.motion = m; DC.S.cstep = 1; DC.saveNow(); DC.go('create'); return; }
     beginWith(m);
   };
   function demoSheet(m) {
-    const d = DC.topics.get(DC.Demo.MOTION);
-    DC.sheet(sheetHead('DEMO MODE', '示範模式只有一場示範辯論') + '<div class="dc-sbody"><p class="dc-p">你選的是「' + esc(m.title) + '」。還沒設定 AI 時，議事廳只能演出一場寫好的示範辯論：</p>' +
-      '<div class="dc-paper slip mini"><small class="slip-k">MOTION No.' + DC.pad(d.no, 3) + '</small><h2>' + esc(d.title) + '</h2></div>' +
+    const ds = DC.Demo.MOTIONS.map((id) => DC.topics.get(id)).filter(Boolean);
+    DC.sheet(sheetHead('DEMO MODE', '這一題需要 AI') + '<div class="dc-sbody"><p class="dc-p">你選的是「' + esc(m.title) + '」。這一題的每段發言都要由角色即時生成，所以要先設定 AI。現在可以先用寫好的示範辯題，完整走一場：</p>' +
+      ds.map((d) => '<div class="dc-paper slip mini"><small class="slip-k">DEMO MOTION · No.' + DC.pad(d.no, 3) + ' · ' + esc(DC.Demo.nick(d.id)) + '</small><h2>' + DC.tw(d.title) + '</h2><button type="button" class="slip-go" data-a="start-motion" data-id="' + d.id + '">用這題開始' + I('next') + '</button></div>').join('') +
       '<p class="dc-p">設定 AI 之後，題庫裡的 500 題（還有你自訂的辯題）都能開辯，每段發言都會由角色即時生成。</p>' +
-      '<div class="dc-row2"><button type="button" class="dc-btn" data-a="goai">去設定 AI</button><button type="button" class="dc-btn p" data-a="start-motion" data-id="' + d.id + '">用示範辯題開始</button></div></div>');
+      '<div class="dc-row2"><button type="button" class="dc-btn" data-a="goai">去設定 AI</button></div></div>');
   }
   DC.demoSheet = demoSheet;
   DC.beginWith = beginWith;
@@ -224,7 +262,7 @@
   }
   function slipHtml(m, opts) {
     opts = opts || {};
-    return '<article class="dc-paper slip' + (opts.cls ? ' ' + opts.cls : '') + '"><small class="slip-k">' + (opts.k || 'MOTION No.' + (m.custom ? '自訂' : DC.pad(m.no, 3)) + ' · ' + esc(m.catZh)) + '</small><h2>' + esc(m.title) + '</h2>' +
+    return '<article class="dc-paper slip' + (opts.cls ? ' ' + opts.cls : '') + '"><small class="slip-k">' + (opts.k || (m.custom ? 'CUSTOM MOTION · 自訂辯題' : 'MOTION No.' + DC.pad(m.no, 3) + ' · ' + esc(m.catZh))) + '</small><h2>' + DC.tw(m.title) + '</h2>' +
       '<div class="slip-sides">' + DC.sideTag('aff', m.affShort) + DC.sideTag('neg', m.negShort) + '</div>' + (opts.foot || '') + '</article>';
   }
   DC.slipHtml = slipHtml;
@@ -233,7 +271,7 @@
     html() {
       const U = DC.ui, tab = U.libTab || 'cats';
       let h = DC.top({ back: '大廳', kicker: 'MOTION LIBRARY', title: '題庫' });
-      h += '<div class="lib-head"><h1 class="dc-display">Motion <i>Library</i></h1><p><span class="mono">' + DC.topics.count() + '</span> 道辯題 · 20 個分類 · 數位圖書館</p>' +
+      h += '<div class="lib-head"><h1 class="dc-display dc-hero">Motion <i>Library</i></h1><p><span class="mono">' + DC.topics.count() + '</span> 道辯題 · 20 個分類 · 數位圖書館</p>' +
         '<label class="lib-search">' + I('search') + '<input type="search" data-in="q" value="' + esc(U.q || '') + '" placeholder="搜尋辯題、編號或劇本名" aria-label="搜尋辯題" enterkeyhint="search"></label>' +
         '<div class="dc-tabs" role="tablist">' + LTABS.map((t) => '<button type="button" role="tab" aria-selected="' + (tab === t[0] && !U.q) + '" data-a="libtab" data-v="' + t[0] + '">' + t[1] + '</button>').join('') + '</div></div>';
       h += '<main class="dc-scroll lib-body" id="lib-body">' + libBody() + '</main>';
@@ -300,12 +338,12 @@
   A.motion = (el) => {
     const m = DC.topics.get(el.dataset.id);
     if (!m) return;
-    DC.sheet('<div class="msheet">' + sheetHead('MOTION No.' + (m.custom ? '自訂' : DC.pad(m.no, 3)) + ' · ' + esc(m.catEn), esc(m.catZh)) +
-      '<div class="dc-sbody"><h2 class="ms-title">' + esc(m.title) + '</h2>' +
+    DC.sheet('<div class="msheet">' + sheetHead(m.custom ? 'CUSTOM MOTION' : 'MOTION No.' + DC.pad(m.no, 3) + ' · ' + esc(m.catEn), esc(m.catZh)) +
+      '<div class="dc-sbody"><h2 class="ms-title">' + DC.tw(m.title) + '</h2>' +
       '<dl class="ms-sides"><div class="aff"><dt>' + DC.mark('aff') + '正方 AFFIRMATIVE</dt><dd>' + esc(m.aff) + '</dd></div><div class="neg"><dt>' + DC.mark('neg') + '反方 NEGATIVE</dt><dd>' + esc(m.neg) + '</dd></div></dl>' +
       '<p class="ms-meta">' + DC.diffDots(m.difficulty) + '約 ' + m.mins + ' 分 · 建議 ' + m.players[0] + '–' + m.players[m.players.length - 1] + ' 人' + (m.scenario ? ' · 劇本《' + esc(m.scenario) + '》' : '') + '</p>' +
       (m.roles && m.roles.length ? '<p class="ms-meta">推薦身份：' + esc(m.roles.join('、')) + '</p>' : '') +
-      '<div class="dc-row2"><button type="button" class="dc-btn" data-a="fav-s" data-id="' + m.id + '" aria-pressed="' + DC.store.isFav(m.id) + '">' + I('star') + (DC.store.isFav(m.id) ? '已收藏' : '收藏') + '</button><button type="button" class="dc-btn p" data-a="start-motion" data-id="' + m.id + '">以此開辯' + I('next') + '</button></div></div></div>', 'paper');
+      '<div class="dc-row2"><button type="button" class="dc-btn" data-a="fav-s" data-id="' + m.id + '" aria-pressed="' + DC.store.isFav(m.id) + '">' + I('star') + (DC.store.isFav(m.id) ? '已收藏' : '收藏') + '</button><button type="button" class="dc-btn p" data-a="start-motion" data-id="' + m.id + '">' + (DC.ai.mode !== 'ai' && !DC.Demo.has(m.id) ? I('lock') + '以此開辯' : '以此開辯' + I('next')) + '</button></div>' + (DC.ai.mode !== 'ai' && !DC.Demo.has(m.id) ? '<p class="ms-lock">示範模式：這一題要設定 AI 後才能開辯</p>' : '') + '</div></div>', 'paper');
   };
   A['fav-s'] = (el) => { const on = DC.store.toggleFav(el.dataset.id); el.setAttribute('aria-pressed', on); el.innerHTML = I('star') + (on ? '已收藏' : '收藏'); const row = $('#lib-body [data-a="fav"][data-id="' + el.dataset.id + '"]'); if (row) row.setAttribute('aria-pressed', on); };
 
@@ -315,7 +353,7 @@
       const c = DC.topics.cats().filter((x) => x.id === DC.ui.cat)[0] || DC.topics.cats()[0];
       const list = DC.topics.byCat(c.id);
       let h = DC.top({ back: '題庫', act: 'tolib', kicker: 'No.' + c.no + ' · ' + esc(c.en), title: esc(c.zh) });
-      h += '<main class="dc-scroll"><header class="cat-head"><span class="cat-no mono">' + c.no + '</span><div><small>' + esc(c.en) + '</small><h1>' + esc(c.zh) + '</h1><p>' + esc(c.note) + '</p><p class="cat-meta">' + DC.diffDots(c.diff) + '<span>建議 ' + c.players[0] + '–' + c.players[c.players.length - 1] + ' 人 · 約 ' + c.mins + ' 分 · <span class="mono">' + list.length + '</span> 題</span></p></div></header>';
+      h += '<main class="dc-scroll"><header class="cat-head"><span class="cat-no mono">' + c.no + '</span><div><small>' + esc(c.en) + '</small><h1 class="dc-hero">' + esc(c.zh) + '</h1><p>' + esc(c.note) + '</p><p class="cat-meta">' + DC.diffDots(c.diff) + '<span>建議 ' + c.players[0] + '–' + c.players[c.players.length - 1] + ' 人 · 約 ' + c.mins + ' 分 · <span class="mono">' + list.length + '</span> 題</span></p></div></header>';
       h += '<ul class="mlist">' + list.map((m) => motionRow(m, true)).join('') + '</ul></main>';
       return h;
     },
@@ -324,7 +362,16 @@
 
   // ---------- 建立辯論 ----------
   const CSTEPS = [['01', '議題'], ['02', '賽制'], ['03', '入座'], ['04', '規則']];
-  const VENUES = [['oak', '橡木議事廳', 'OAK CHAMBER'], ['crimson', '緋紅書院', 'CRIMSON LIBRARY'], ['moon', '月光講堂', 'MOONLIT HALL']];
+  // 小節標題：同一套編號（02.1、02.2…）
+  const crH = (no, title, en) => '<div class="cr-h"><span class="mono">' + no + '</span><div><b>' + title + '</b><small>' + en + '</small></div></div>';
+  const ROLES = [
+    ['audience', '觀眾', 'AUDIENCE', '旁聽、收藏論點、申請質詢'],
+    ['host', '主持人', 'MODERATOR', '控制議程、提醒時間、延長發言'],
+    ['judge', '評審', 'ADJUDICATOR', '每段打分、寫評語，賽後並列報告'],
+    ['recorder', '記錄員', 'RECORDER', '標記重點、把一句話整理成論點'],
+    ['coach_aff', '正方教練', 'AFF. COACH', '修改正方準備稿、模擬質詢'],
+    ['coach_neg', '反方教練', 'NEG. COACH', '修改反方準備稿、模擬質詢'],
+  ];
   V.create = {
     scene: () => 'create',
     html() {
@@ -343,46 +390,48 @@
   function crBody(s) {
     if (s.cstep === 1) {
       const demo = DC.ai.mode !== 'ai';
-      let h = '<section class="cr-sec"><div class="cr-h"><span class="mono">01</span><div><b>這一場要辯什麼？</b><small>THE MOTION</small></div></div>' + slipHtml(s.motion, { k: 'MOTION ' + (s.motion.custom ? '· 自訂' : 'No.' + DC.pad(s.motion.no, 3) + ' · ' + esc(s.motion.catZh)) });
-      h += demo ? '<p class="dc-hint">' + I('lock') + '示範模式只有這一題；設定 AI 後，題庫 500 題與自訂辯題都能開辯。</p>' : '<div class="dc-row2"><button type="button" class="dc-btn" data-a="pick-lib">' + I('book') + '從題庫換一題</button><button type="button" class="dc-btn" data-a="pick-rand">' + I('dice') + '隨機一題</button></div>';
+      let h = '<section class="cr-sec">' + crH('01.1', '這一場要辯什麼？', 'THE MOTION') + slipHtml(s.motion, { k: s.motion.custom ? 'CUSTOM MOTION · 自訂辯題' : 'MOTION No.' + DC.pad(s.motion.no, 3) + ' · ' + esc(s.motion.catZh) });
+      h += demo ? '<div class="dc-seg3 demo-pick" role="radiogroup" aria-label="示範辯題">' + DC.Demo.MOTIONS.map((id) => '<button type="button" role="radio" aria-checked="' + (s.motion.id === id) + '" data-a="demo-pick" data-id="' + id + '">' + esc(DC.Demo.nick(id)) + '</button>').join('') + '</div><p class="dc-hint">' + I('lock') + '示範模式有 ' + DC.Demo.MOTIONS.length + ' 場寫好的示範辯論；設定 AI 後，題庫 500 題與自訂辯題都能開辯。</p>' : '<div class="dc-row2"><button type="button" class="dc-btn" data-a="pick-lib">' + I('book') + '從題庫換一題</button><button type="button" class="dc-btn" data-a="pick-rand">' + I('dice') + '隨機一題</button></div>';
       h += '</section><section class="cr-sec"><button type="button" class="dc-switch" role="switch" aria-checked="' + !!s.reverse + '" data-a="reverse"' + (demo ? ' disabled' : '') + '><span><b>反轉辯論</b><small>' + (demo ? '需要 AI：示範腳本沒有反轉版本' : '中場後雙方交換立場，考驗臨場應變') + '</small></span><i aria-hidden="true"></i></button></section>';
-      h += '<section class="cr-sec"><div class="cr-h"><span class="mono cr-orn" aria-hidden="true">◇</span><div><b>開場前，你傾向哪一方？</b><small>PRE-DEBATE STANCE · 只給你自己看</small></div></div><div class="dc-chips" role="radiogroup" aria-label="賽前立場">' +
+      h += '<section class="cr-sec">' + crH('01.2', '開場前，你傾向哪一方？', 'PRE-DEBATE STANCE · 只給你自己看') + '<div class="dc-chips" role="radiogroup" aria-label="賽前立場">' +
         [['aff', '正方'], ['neg', '反方'], ['undecided', '還沒想好']].map((x) => '<button type="button" role="radio" class="dc-chip ' + x[0] + '" aria-checked="' + (s.preVote === x[0]) + '" data-a="prevote" data-v="' + x[0] + '">' + (x[0] !== 'undecided' ? DC.mark(x[0]) : '') + x[1] + '</button>').join('') + '</div><p class="dc-hint">賽後會再問一次，看看這場辯論有沒有改變你的想法。</p></section>';
       return h;
     }
     if (s.cstep === 2) {
       const F = [['1v1', '一對一', 'ONE ON ONE', [1]], ['2v2', '二對二', 'TWO A SIDE', [1, 2]], ['3v3', '三對三', 'THREE A SIDE', [1, 2, 3]]];
-      let h = '<section class="cr-sec"><div class="cr-h"><span class="mono">02</span><div><b>人數</b><small>FORMAT</small></div></div><div class="fmt" role="radiogroup" aria-label="人數">' + F.map((f) =>
+      let h = '<section class="cr-sec">' + crH('02.1', '人數', 'FORMAT') + '<div class="fmt" role="radiogroup" aria-label="人數">' + F.map((f) =>
         '<button type="button" role="radio" class="fmt-o" aria-checked="' + (s.format === f[0]) + '" data-a="format" data-v="' + f[0] + '"><svg viewBox="0 0 96 54" aria-hidden="true"><circle cx="48" cy="9" r="4" class="h"/>' + f[3].map((n, i) => '<rect x="10" y="' + (18 + i * 11) + '" width="16" height="7" rx="2" class="a"/><rect x="70" y="' + (18 + i * 11) + '" width="16" height="7" rx="2" class="n"/>').join('') + '<path d="M40 44h16l-3 8h-10z" class="p"/></svg><b class="mono">' + f[0] + '</b><span>' + f[1] + '</span></button>').join('') + '</div></section>';
       const plan = R.buildPlan(s);
-      h += '<section class="cr-sec"><div class="cr-h"><span class="mono cr-orn" aria-hidden="true">◇</span><div><b>賽制</b><small>ORDER OF PROCEEDINGS</small></div></div><div class="dc-seg3" role="radiogroup" aria-label="賽制">' + [['formal', '正式賽制'], ['brief', '精簡賽制']].map((x) => '<button type="button" role="radio" aria-checked="' + (s.style === x[0]) + '" data-a="style" data-v="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>' +
+      h += '<section class="cr-sec">' + crH('02.2', '賽制', 'ORDER OF PROCEEDINGS') + '<div class="dc-seg3" role="radiogroup" aria-label="賽制">' + [['formal', '正式賽制'], ['brief', '精簡賽制']].map((x) => '<button type="button" role="radio" aria-checked="' + (s.style === x[0]) + '" data-a="style" data-v="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>' +
         '<ol class="order">' + plan.map((p, i) => '<li class="' + (p.side || 'host') + '"><span class="mono">' + DC.pad(i + 1) + '</span><b>' + p.label + '</b><em class="mono">' + mmss(p.t) + '</em></li>').join('') + '</ol></section>';
-      h += '<section class="cr-sec"><div class="cr-h"><span class="mono cr-orn" aria-hidden="true">◇</span><div><b>場地</b><small>VENUE</small></div></div><div class="venues" role="radiogroup" aria-label="場地">' + VENUES.map((v) => '<button type="button" role="radio" class="venue v-' + v[0] + '" aria-checked="' + (s.venue === v[0]) + '" data-a="venue" data-v="' + v[0] + '"><i aria-hidden="true"></i><b>' + v[1] + '</b><small>' + v[2] + '</small></button>').join('') + '</div></section>';
+      const cv = DC.venueOf(s.venue);
+      h += '<section class="cr-sec">' + crH('02.3', '場地', 'VENUE · ' + cv.en) + '<div class="venues" role="radiogroup" aria-label="場地">' + DC.VENUES.map((v) => '<button type="button" role="radio" class="venue v-' + v.id + '" aria-checked="' + (s.venue === v.id) + '" data-a="venue" data-v="' + v.id + '" aria-label="' + v.zh + '：' + v.note + '"><span class="venue-art" aria-hidden="true">' + DC.venueSvg(v.id, { h: 230, pod: true }) + '</span><span class="venue-t"><b>' + v.zh + '</b><small>' + v.note + '</small></span></button>').join('') + '</div></section>';
       return h;
     }
     if (s.cstep === 3) return seatHtml(s);
     // 規則
     const T = s.rules.t, us = R.userSeat(s);
     const row = (k, label, sub) => '<div class="rule"><span><b>' + label + '</b><small>' + sub + '</small></span><div class="stepper"><button type="button" data-a="tstep" data-k="' + k + '" data-d="-30" aria-label="' + label + '減少 30 秒">−</button><em class="mono">' + mmss(T[k]) + '</em><button type="button" data-a="tstep" data-k="' + k + '" data-d="30" aria-label="' + label + '增加 30 秒">+</button></div></div>';
-    let h = '<section class="cr-sec"><div class="cr-h"><span class="mono">04</span><div><b>時間</b><small>TIMING</small></div></div>' + row('prep', '準備', 'PREPARATION') + row('const', '立論', 'CONSTRUCTIVE') + (s.style === 'formal' ? row('cx', '質詢', 'CROSS-EXAMINATION') : '') + row('free', '自由辯論（雙方合計）', 'OPEN FLOOR') + row('close', '結辯', 'CLOSING') + '</section>';
-    h += '<section class="cr-sec"><div class="cr-h"><span class="mono cr-orn" aria-hidden="true">◇</span><div><b>進行方式</b><small>PROCEDURE</small></div></div>' +
+    let h = '<section class="cr-sec">' + crH('04.1', '時間', 'TIMING') + row('prep', '準備', 'PREPARATION') + row('const', '立論', 'CONSTRUCTIVE') + (s.style === 'formal' ? row('cx', '質詢', 'CROSS-EXAMINATION') : '') + row('free', '自由辯論（雙方合計）', 'OPEN FLOOR') + row('close', '結辯', 'CLOSING') + '</section>';
+    h += '<section class="cr-sec">' + crH('04.2', '進行方式', 'PROCEDURE') +
       '<button type="button" class="dc-switch" role="switch" aria-checked="' + !!s.rules.tts + '" data-a="rtts"><span><b>朗讀發言</b><small>用角色的聲音唸出來；朗讀時配樂自動降低</small></span><i aria-hidden="true"></i></button>' +
-      '<button type="button" class="dc-switch" role="switch" aria-checked="' + !!s.rules.auto + '" data-a="rauto"><span><b>自動進入下一段</b><small>關掉的話，每段結束都等你按「下一段」</small></span><i aria-hidden="true"></i></button>' +
+      '<button type="button" class="dc-switch" role="switch" aria-checked="' + (!!s.rules.auto && s.role !== 'host') + '" data-a="rauto"' + (s.role === 'host' && !us ? ' disabled' : '') + '><span><b>自動進入下一段</b><small>' + (s.role === 'host' && !us ? '你是主持人：每段結束由你決定何時進下一段' : '關掉的話，每段結束都等你按「下一段」') + '</small></span><i aria-hidden="true"></i></button>' +
       '<div class="rule"><span><b>評審人數</b><small>JUDGES</small></span><div class="dc-seg3 sm" role="radiogroup" aria-label="評審人數">' + [1, 3].map((n) => '<button type="button" role="radio" aria-checked="' + (s.rules.judges === n) + '" data-a="judges" data-v="' + n + '">' + n + ' 位</button>').join('') + '</div></div></section>';
-    h += '<section class="cr-sec"><div class="cr-h"><span class="mono cr-orn" aria-hidden="true">◇</span><div><b>你的身分</b><small>YOUR ROLE</small></div></div>';
+    h += '<section class="cr-sec">' + crH('04.3', '你的身分', 'YOUR ROLE');
     if (us) h += '<p class="dc-p">你坐在' + DC.sideTag(us.slice(0, 3)) + R.roleOf(s, us).zh + '的席位：輪到你時會出現發言框與計時，你也可以編輯己方的準備稿。</p>';
-    else h += '<div class="dc-chips" role="radiogroup" aria-label="你的身分">' + [['audience', '觀眾'], ['coach_aff', '正方教練'], ['coach_neg', '反方教練'], ['recorder', '記錄員']].map((x) => '<button type="button" role="radio" class="dc-chip" aria-checked="' + (s.role === x[0]) + '" data-a="role" data-v="' + x[0] + '">' + x[1] + '</button>').join('') + '</div><p class="dc-hint">教練可以修改自己那一方的準備稿，但看不到對方的稿；觀眾和記錄員兩邊都能看，但不能改。</p>';
+    else h += '<div class="roles" role="radiogroup" aria-label="你的身分">' + ROLES.map((x) => '<button type="button" role="radio" class="role-o' + (x[0] === 'coach_aff' ? ' aff' : x[0] === 'coach_neg' ? ' neg' : '') + '" aria-checked="' + (s.role === x[0]) + '" data-a="role" data-v="' + x[0] + '"><b>' + (x[0] === 'coach_aff' ? DC.mark('aff') : x[0] === 'coach_neg' ? DC.mark('neg') : '') + x[1] + '</b><small class="mono">' + x[2] + '</small><span>' + x[3] + '</span></button>').join('') + '</div><p class="dc-hint">' + I('lock') + '教練只能改自己那一方的準備稿，看不到對方的稿；其他身分兩邊都能看，但不能改。</p>';
     h += '</section>';
     return h;
   }
   function paintCr() { const s = DC.S; DC.keepScroll(() => { $('#cr-body').innerHTML = crBody(s); }); $$('.cr-steps [data-a="cstep"]').forEach((b) => { b.setAttribute('aria-current', +b.dataset.v === s.cstep ? 'step' : 'false'); b.disabled = +b.dataset.v > maxStep(s); }); }
-  A.cstep = (el) => { const s = DC.S; s.cstep = +el.dataset.v; DC.saveS(); DC.render(); };
+  A.cstep = (el) => { const s = DC.S; s.cstep = +el.dataset.v; DC.saveS(); DC.toast.clear(); DC.render(); };
   A.cnext = () => {
     const s = DC.S;
     if (s.cstep === 3 && !seatsFull(s)) { DC.toast('還有空的辯手席位：拖曳或點選角色入座，或按「自動入座」'); flashEmpty(); return; }
-    s.cstep = Math.min(4, s.cstep + 1); s.cstepMax = Math.max(s.cstepMax || 1, s.cstep); DC.saveS(); DC.render();
+    s.cstep = Math.min(4, s.cstep + 1); s.cstepMax = Math.max(s.cstepMax || 1, s.cstep); DC.saveS(); DC.toast.clear(); DC.render();
   };
-  A['pick-lib'] = () => { DC.go('library', { libTab: 'cats' }); DC.toast('選好辯題後按「以此開辯」就會回到這裡'); };
+  A['pick-lib'] = () => { DC.go('library', { libTab: 'cats' }); setTimeout(() => DC.toast('選好辯題後按「以此開辯」就會回到這裡'), 60); };
+  A['demo-pick'] = (el) => { const m = DC.topics.get(el.dataset.id); if (!m || !DC.S) return; DC.S.motion = m; DC.saveS(); paintCr(); };
   A['pick-rand'] = () => { DC.S.motion = DC.topics.random(); DC.saveS(); paintCr(); };
   A.reverse = () => { if (DC.ai.mode !== 'ai') return; DC.S.reverse = !DC.S.reverse; DC.saveS(); paintCr(); };
   A.prevote = (el) => { DC.S.preVote = el.dataset.v; DC.saveS(); paintCr(); };
@@ -396,14 +445,16 @@
   A.venue = (el) => { DC.S.venue = el.dataset.v; DC.saveS(); paintCr(); };
   A.tstep = (el) => { const T = DC.S.rules.t, k = el.dataset.k; T[k] = clamp(T[k] + (+el.dataset.d), k === 'free' ? 60 : 30, k === 'prep' ? 600 : 480); DC.saveS(); paintCr(); };
   A.rtts = () => { DC.S.rules.tts = !DC.S.rules.tts; DC.setPref('tts', DC.S.rules.tts); DC.saveS(); paintCr(); };
-  A.rauto = () => { DC.S.rules.auto = !DC.S.rules.auto; DC.saveS(); paintCr(); };
   A.judges = (el) => { DC.S.rules.judges = +el.dataset.v; DC.saveS(); paintCr(); };
   A.role = (el) => { DC.S.role = el.dataset.v; DC.saveS(); paintCr(); };
+  A.rauto = () => { if (DC.S.role === 'host' && !R.userSeat(DC.S)) return; DC.S.rules.auto = !DC.S.rules.auto; DC.saveS(); paintCr(); };
   A['to-prep'] = () => {
     const s = DC.S;
     if (!seatsFull(s)) { s.cstep = 3; DC.render(); DC.toast('還有空的辯手席位'); return; }
     if (R.userSeat(s)) s.role = 'debater';
     else if (s.role === 'debater') s.role = 'audience';
+    if (s.role === 'host') s.rules.auto = false;
+    if (s.role === 'judge') s.jrec = { segs: {}, pick: null, note: '' };
     if (!s.seats.host) s.seats.host = 'clerk';
     s.no = DC.store.nextNo();
     s.demo = DC.ai.mode !== 'ai';
@@ -442,7 +493,7 @@
       const at = seatedOf(p.id), on = SEL && SEL.pid === p.id;
       const st = at ? (at === 'host' ? '主持' : (at[0] === 'a' ? '正方' : '反方') + R.roleOf(s, at).short) : p.sys ? '只能主持' : p.user ? '親自上場' : '可邀請';
       return '<button type="button" class="ros' + (at ? ' seated ' + (at === 'host' ? 'host' : at.slice(0, 3)) : '') + '" role="option" aria-selected="' + !!on + '" data-a="ros" data-drag="1" data-pid="' + esc(p.id) + '">' + DC.face(p, 46) + '<b>' + esc(p.name) + '</b><small>' + st + '</small></button>';
-    }).join('') + '</div>' + (SEL ? '<p class="roster-tip">' + (SEL.pid ? '已選「' + esc((DC.person(SEL.pid) || {}).name || '') + '」，點一個席位讓 TA 入座' : '已選「' + seatName(SEL.seat) + '」，點另一個席位交換') + '<button type="button" data-a="sel-x">取消</button></p>' : '<p class="roster-tip dim">往上拖曳角色到席位；左右滑動看更多角色</p>') + '</div>';
+    }).join('') + '</div>' + (SEL ? '<p class="roster-tip">' + (SEL.pid ? '已選「' + esc((DC.person(SEL.pid) || {}).name || '') + '」，點一個席位讓 TA 入座' : '已選「' + seatName(SEL.seat) + '」，點另一個席位交換') + '<span>' + (SEL.pid ? '<button type="button" data-a="ccard" data-pid="' + esc(SEL.pid) + '">' + I('info') + '介紹</button>' : '') + '<button type="button" data-a="sel-x">取消</button></span></p>' : '<p class="roster-tip dim">往上拖曳入座 · 長按角色看介紹 · 左右滑看更多</p>') + '</div>';
     h += '<p class="tys-rule">' + DC.I('lock', 'sm') + '同一位角色只能坐一個席位，不會同時代表正反兩方；把已入座的角色拖到別的席位就是交換，拖回角色庫就是離席。</p>';
     return h;
   }
@@ -469,7 +520,7 @@
   function paintSeats() { SEL = SEL || null; DC.keepScroll(() => { const b = $('#cr-body'); if (b) b.innerHTML = crBody(DC.S); }); $$('.cr-steps [data-a="cstep"]').forEach((b) => { b.disabled = +b.dataset.v > maxStep(DC.S); }); }
   function flashEmpty() { $$('.seat.empty').forEach((el) => { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }); }
   A.ros = (el) => {
-    if (Date.now() - dragEnd < 350) return;
+    if (Date.now() - dragEnd < 350 || Date.now() - lpFired < 700) return;
     const pid = el.dataset.pid;
     if (SEL && SEL.seat) { seatAssign(SEL.seat, pid); SEL = null; }
     else SEL = SEL && SEL.pid === pid ? null : { pid };
@@ -500,6 +551,54 @@
   };
   A['seat-swap'] = () => { const s = DC.S; [1, 2, 3].forEach((n) => { const a = s.seats['aff' + n]; s.seats['aff' + n] = s.seats['neg' + n]; s.seats['neg' + n] = a; }); SEL = null; DC.saveS(); paintSeats(); DC.toast('正反方整隊交換'); };
   A['seat-reset'] = () => { const s = DC.S; ['aff1', 'aff2', 'aff3', 'neg1', 'neg2', 'neg3'].forEach((k) => { s.seats[k] = null; }); s.seats.host = 'clerk'; SEL = null; DC.saveS(); paintSeats(); };
+
+  // ---------- 角色卡（長按角色庫裡的角色，或選取後按「介紹」） ----------
+  const STY = [[/毒舌|機智|反應快|犀利/, '犀利反詰'], [/冷|精準|話少|句號/, '精準短句'], [/溫柔|沉穩|慢條斯理|完整/, '穩健說理'], [/陽光|直球|熱情|！！/, '熱情直球'], [/古風|威嚴|淡然|清冷/, '古典修辭'], [/禮貌|好奇|精準|冷靜/, '邏輯拆解'], [/幽默|冷幽默|生活化/, '幽默化解']];
+  const FIELD = [[/建築|設計/, '空間與設計'], [/醫/, '醫療與生命倫理'], [/創意|廣告|行銷/, '傳播與說服'], [/學生|樂團|主唱|音樂/, '青春與流行文化'], [/神社|守護|神/, '傳統與哲思'], [/仿生|機器|維修|AI/, '科技與人性']];
+  function charStats(pid) {
+    let n = 0, w = 0;
+    DC.store.index().forEach((x) => {
+      const v = DC.store.volume(x.id);
+      if (!v || !v.verdict) return;
+      const k = R.debaterKeys(v).filter((key) => v.seats[key] === pid)[0];
+      if (!k) return;
+      n++; if (v.verdict.winner === k.slice(0, 3)) w++;
+    });
+    return { n, w };
+  }
+  let lpFired = 0;
+  function charCard(pid) {
+    const p = DC.person(pid), s = DC.S;
+    if (!p || !s) return;
+    const txt = [p.persona, p.notes, p.occupation].join(' ');
+    const tags = STY.filter((x) => x[0].test(txt)).map((x) => x[1]).filter((x, i, a) => a.indexOf(x) === i).slice(0, 3);
+    const field = (FIELD.filter((x) => x[0].test(p.occupation || ''))[0] || [0, p.occupation || '日常生活'])[1];
+    const st = charStats(pid);
+    const seats = p.sys ? ['host'] : p.user ? R.debaterKeys(s) : ['host'].concat(R.debaterKeys(s));
+    let h = sheetHead(p.user ? 'YOU · 親自上場' : p.sys ? 'CLERK · 系統主持' : 'CHARACTER · 角色卡', esc(p.name)) + '<div class="dc-sbody cc">';
+    h += '<div class="cc-top">' + DC.face(p, 76) + '<div><b>' + esc(p.name) + '</b><small>' + esc(p.user ? '你自己' : p.occupation || '') + '</small>' + (p.persona || p.user ? '<p>' + esc(p.user ? '坐進辯手席，輪到你時會出現發言框與計時；可以自己寫，也可以帶入代筆稿再修改。' : p.persona) + '</p>' : '') + '</div></div>';
+    if (!p.user && !p.sys) {
+      h += '<dl class="cc-dl"><div><dt>擅長領域</dt><dd>' + esc(field) + '</dd></div><div><dt>論證風格</dt><dd>' + (tags.length ? tags : ['見招拆招']).map((t) => '<span class="cc-tag">' + t + '</span>').join('') + '</dd></div>' +
+        (p.notes ? '<div><dt>說話方式</dt><dd>' + esc(p.notes) + '</dd></div>' : '') + ((p.catch || []).length ? '<div><dt>口頭禪</dt><dd>' + p.catch.map((c) => '<span class="cc-q">「' + esc(c) + '」</span>').join('') + '</dd></div>' : '') +
+        '<div><dt>語言</dt><dd>繁體中文' + (p.voice && Object.keys(p.voice).length ? '・有自己的聲音' : '・朗讀用瀏覽器的聲音') + '</dd></div>' +
+        '<div><dt>辯論經驗</dt><dd>' + (st.n ? '<span class="mono">' + st.n + '</span> 場 · 勝 <span class="mono">' + st.w + '</span> 場（' + Math.round(st.w / st.n * 100) + '%）' : '還沒在檔案館留下紀錄') + '</dd></div></dl>';
+    }
+    h += '<div class="cc-seat"><small>入座到…</small><div class="dc-chips">' + seats.map((k) => '<button type="button" class="dc-chip ' + (k === 'host' ? '' : k.slice(0, 3)) + '" aria-checked="' + (s.seats[k] === pid) + '" data-a="cc-seat" data-pid="' + esc(pid) + '" data-seat="' + k + '">' + (k === 'host' ? '' : DC.mark(k.slice(0, 3))) + seatName(k) + '</button>').join('') + '</div></div></div>';
+    DC.sheet(h, 'paper');
+  }
+  A.ccard = (el) => charCard(el.dataset.pid);
+  A['cc-seat'] = (el) => { if (seatAssign(el.dataset.seat, el.dataset.pid)) { SEL = null; DC.closeSheet(); paintSeats(); } };
+  let lpT = 0;
+  document.addEventListener('pointerdown', (e) => {
+    const r = e.target.closest && e.target.closest('.ros');
+    if (!r || DC.ui.view !== 'create') return;
+    clearTimeout(lpT);
+    const x0 = e.clientX, y0 = e.clientY;
+    const off = (ev) => { if (ev.type === 'pointermove' && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 8) return; clearTimeout(lpT); document.removeEventListener('pointermove', off, true); document.removeEventListener('pointerup', off, true); document.removeEventListener('pointercancel', off, true); };
+    document.addEventListener('pointermove', off, true); document.addEventListener('pointerup', off, true); document.addEventListener('pointercancel', off, true);
+    lpT = setTimeout(() => { off({ type: 'x' }); if (drag && drag.on) return; drag = null; lpFired = Date.now(); charCard(r.dataset.pid); }, 520);
+  }, true);
+  document.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('.ros')) e.preventDefault(); });
 
   // 拖曳（滑鼠與觸控都用 pointer 事件；角色庫裡左右滑是捲動，往上拖才是拖曳）
   let drag = null, dragEnd = 0;
@@ -580,7 +679,8 @@
     if (!title) return;
     const aff = f.aff.value.trim() || '支持', neg = f.neg.value.trim() || '反對';
     const list = DC.store.custom();
-    list.unshift({ id: 'CUSTOM_' + Date.now().toString(36).toUpperCase(), custom: true, title: /[？?]$/.test(title) ? title : title + '？', aff: aff === '支持' ? '支持「' + title.replace(/[？?]$/, '') + '」' : aff, neg: neg === '反對' ? '反對「' + title.replace(/[？?]$/, '') + '」' : neg, affShort: aff, negShort: neg, category: 'custom', difficulty: 2, estimatedMinutes: 15, recommendedPlayers: [2, 4, 6], at: Date.now() });
+    const q = DC.topics.statement(title);
+    list.unshift({ id: 'CUSTOM_' + Date.now().toString(36).toUpperCase(), custom: true, title: /[？?]$/.test(title) ? title : title + '？', aff: aff === '支持' ? '支持「' + q + '」' : aff, neg: neg === '反對' ? '反對「' + q + '」' : neg, affShort: aff, negShort: neg, category: 'custom', difficulty: 2, estimatedMinutes: 15, recommendedPlayers: [2, 4, 6], at: Date.now() });
     DC.store.saveCustom(list.slice(0, 200));
     DC.toast('已加入自訂辯題');
     paintLib();
