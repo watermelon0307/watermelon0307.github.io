@@ -1450,27 +1450,63 @@
       '.wos-astro-wrap>span{display:none!important}' +
       'svg.wos-astro{display:block;overflow:hidden!important;touch-action:pan-y;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}' +
       'svg.wos-astro>:not(.wos-dial){display:none}' +
+      /* 六款主題：色票 */
+      'svg.wos-astro{--c-ink:#ECF1F8;--c-line:#A7B8D0;--c-gold:#D1B991;--c-lav:#9694B5;--c-board:#202936;--c-hi:#F4F7FF;--c-d1:#FFFFFF;--c-d2:#C9D3F0;--c-d3:#9AA9CF;--c-say:#F4EBD9;--c-date:#9AA9CF;--c-away:#E9DCC0;--c-glow:#A7B8D0;--c-paper:transparent}' +
+      'svg.wos-astro.th-clockwork{--c-ink:#F6E9CC;--c-line:#C9A26A;--c-gold:#EDBE6A;--c-lav:#8C6A3F;--c-board:#2A2118;--c-hi:#FFF6DC;--c-d1:#FFF6DC;--c-d2:#E6C88E;--c-d3:#B88A45;--c-say:#F6E9CC;--c-date:#C9A26A;--c-away:#FFD98A;--c-glow:#E0A850}' +
+      'svg.wos-astro.th-yesterday{--c-ink:#3A3832;--c-line:#8C8577;--c-gold:#B5654A;--c-lav:#B9AE98;--c-board:#FFFDF8;--c-hi:#2A2925;--c-d1:#2A2925;--c-d2:#3A3832;--c-d3:#5A554B;--c-say:#3A3832;--c-date:#8C8577;--c-away:#B5654A;--c-glow:#FFF6E2;--c-paper:#F4EEE1}' +
+      'svg.wos-astro.th-neon{--c-ink:#DDF8FF;--c-line:#56D6FF;--c-gold:#B48CFF;--c-lav:#6E7BFF;--c-board:#070B1A;--c-hi:#FFFFFF;--c-d1:#F2FDFF;--c-d2:#8DEBFF;--c-d3:#52A9FF;--c-say:#DDF8FF;--c-date:#56D6FF;--c-away:#B48CFF;--c-glow:#3D7BFF}' +
+      'svg.wos-astro.th-ocean{--c-ink:#DDF5F2;--c-line:#74C9CB;--c-gold:#A8F0E0;--c-lav:#5F8FB5;--c-board:#0A2530;--c-hi:#F2FFFD;--c-d1:#F2FFFD;--c-d2:#9DE3DF;--c-d3:#5BB7C4;--c-say:#DDF5F2;--c-date:#74C9CB;--c-away:#A8F0E0;--c-glow:#2FA7B8}' +
+      'svg.wos-astro.th-rose{--c-ink:#F5E4E1;--c-line:#BE8D92;--c-gold:#CBA56E;--c-lav:#8A3345;--c-board:#1A0E12;--c-hi:#FFF2EF;--c-d1:#FFF2EF;--c-d2:#EABBBE;--c-d3:#B8566A;--c-say:#F5E4E1;--c-date:#BE8D92;--c-away:#E7A6AE;--c-glow:#A63A52}' +
+      /* 各主題自己的小裝飾 */
+      '.wos-dial .ca-paper{fill:var(--c-paper,transparent)}' +
+      '.wos-dial .ca-gears{opacity:.3;transition:opacity .5s}.th-clockwork .ca-gears{opacity:.85}.th-yesterday .ca-gears{opacity:.22}' +
+      '.wos-dial .ca-scan,.wos-dial .ca-bub,.wos-dial .ca-rose,.wos-dial .ca-rip,.wos-dial .ca-flap{opacity:0;transition:opacity .5s;pointer-events:none}' +
+      '.th-neon .ca-scan{opacity:1;animation:caScan 1.2s linear infinite}@keyframes caScan{to{transform:translateY(4px)}}' +
+      '.th-neon .ca-dig{filter:drop-shadow(0 0 7px rgba(86,214,255,.7))}.th-neon .ca-hr{filter:drop-shadow(0 0 3px rgba(86,214,255,.6))}' +
+      '.th-ocean .ca-bub{opacity:1}.wos-dial .ca-bub circle{fill:none;stroke:var(--c-gold,#A8F0E0);stroke-width:.8;transform-box:fill-box;animation:caBub 7s ease-in infinite}' +
+      '@keyframes caBub{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:.8}100%{transform:translateY(-190px) scale(1.5);opacity:0}}' +
+      '.th-rose .ca-rose{opacity:.5}.wos-dial .ca-rose path{fill:none;stroke:var(--c-lav,#8A3345);stroke-width:1.2;stroke-linecap:round}.th-rose .ca-rose path{stroke:#C8556C}' +
+      '.th-liquid .ca-rip,.th-ocean .ca-rip{opacity:1}.wos-dial .ca-rip ellipse{fill:none;stroke:var(--c-line,#A7B8D0);stroke-width:.7;transform-box:fill-box;transform-origin:center;animation:caRip 4.8s ease-out infinite}' +
+      '@keyframes caRip{0%{transform:scale(.3);opacity:0}20%{opacity:.5}100%{transform:scale(1.5);opacity:0}}' +
+      '.th-yesterday .ca-flap{opacity:1}.wos-dial .ca-flap{stroke:var(--c-paper,#F4EEE1);stroke-width:1.6}.th-yesterday .ca-dig{font-weight:600}' +
+      '.wos-dial .ca-shopb{cursor:pointer}' +
+      /* 工坊 */
+      '#wos-ck-shop{position:fixed;inset:0;z-index:2147482000;display:flex;align-items:flex-end;background:rgba(6,9,20,.5);animation:wosLkIn .25s ease both}' +
+      '#wos-ck-shop .sh{width:100%;padding:10px 18px calc(env(safe-area-inset-bottom,0px) + 18px);border-radius:28px 28px 0 0;background:linear-gradient(180deg,rgba(32,41,54,.97),rgba(16,21,30,.98));box-shadow:inset 0 1px 0 rgba(236,241,248,.22),0 -20px 60px rgba(0,0,0,.5);animation:wosCkUp .38s cubic-bezier(.2,1,.3,1) both;color:#ECF1F8}' +
+      '@keyframes wosCkUp{from{transform:translateY(40%);opacity:0}to{transform:none;opacity:1}}' +
+      '#wos-ck-shop .grip{display:block;width:38px;height:4px;border-radius:2px;background:rgba(236,241,248,.25);margin:0 auto 14px}' +
+      '#wos-ck-shop h3{margin:0 4px 14px;font-family:' + SERIF + ';font-weight:600;font-size:20px;letter-spacing:.12em}#wos-ck-shop h3 small{display:block;margin-top:3px;font-style:italic;font-weight:500;font-size:12px;letter-spacing:.3em;color:#A7B8D0}' +
+      '#wos-ck-shop .gr{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}' +
+      '#wos-ck-shop .gr button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 4px 12px;border:0;border-radius:18px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px rgba(167,184,208,.16);color:#ECF1F8;cursor:pointer}' +
+      '#wos-ck-shop .gr button.on{background:rgba(209,185,145,.1);box-shadow:inset 0 0 0 1.4px #D1B991}' +
+      '#wos-ck-shop .sw{width:44px;height:44px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),0 6px 14px -6px rgba(0,0,0,.6)}' +
+      '#wos-ck-shop .gr b{font-size:13px;font-weight:600;letter-spacing:.06em}#wos-ck-shop .gr small{font-family:' + SERIF + ';font-size:9.5px;letter-spacing:.14em;color:#A7B8D0}' +
+      '#wos-ck-shop .tg{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:13px 14px;border:0;border-radius:18px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px rgba(167,184,208,.16);color:#ECF1F8;text-align:left;cursor:pointer}' +
+      '#wos-ck-shop .tg span{flex:1}#wos-ck-shop .tg b{display:block;font-size:14px;font-weight:600}#wos-ck-shop .tg small{display:block;margin-top:3px;font-size:11.5px;color:#A7B8D0;line-height:1.5}' +
+      '#wos-ck-shop .tg i{flex:none;width:44px;height:26px;border-radius:13px;background:rgba(167,184,208,.25);position:relative;transition:background .2s}#wos-ck-shop .tg i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#ECF1F8;transition:transform .2s}' +
+      '#wos-ck-shop .tg.on i{background:#D1B991}#wos-ck-shop .tg.on i::after{transform:translateX(18px)}' +
+      '#wos-ck-shop .ok{display:block;width:100%;height:46px;margin-top:12px;border:0;border-radius:23px;background:#ECF1F8;color:#10151E;font-size:14px;font-weight:700;letter-spacing:.2em;cursor:pointer}' +
       '.wos-dial text{pointer-events:none;text-anchor:middle}' +
-      '.wos-dial .ca-hr{font-family:' + SERIF + ';font-weight:600;font-size:19px;fill:#ECF1F8;font-variant-numeric:lining-nums;letter-spacing:.02em}' +
-      '.wos-dial .ca-hr.n{fill:#A7B8D0}' +
-      '.wos-dial .ca-mn{font-family:' + SERIF + ';font-weight:500;font-size:11px;fill:rgba(167,184,208,.85);font-variant-numeric:lining-nums}' +
-      '.wos-dial .ca-say{font-family:' + MIN + ';font-weight:900;font-size:22px;fill:#F4EBD9;letter-spacing:.08em}' +
-      '.wos-dial .ca-say .ap{fill:#D1B991}' +
+      '.wos-dial .ca-hr{font-family:' + SERIF + ';font-weight:600;font-size:19px;fill:var(--c-ink,#ECF1F8);font-variant-numeric:lining-nums;letter-spacing:.02em}' +
+      '.wos-dial .ca-hr.n{fill:var(--c-line,#A7B8D0)}' +
+      '.wos-dial .ca-mn{font-family:' + SERIF + ';font-weight:500;font-size:11px;fill:var(--c-line,#A7B8D0);fill-opacity:.85;font-variant-numeric:lining-nums}' +
+      '.wos-dial .ca-say{font-family:' + MIN + ';font-weight:900;font-size:22px;fill:var(--c-say,#F4EBD9);letter-spacing:.08em}' +
+      '.wos-dial .ca-say .ap{fill:var(--c-gold,#D1B991)}' +
       '.wos-dial .ca-dig{font-family:' + SERIF + ';font-weight:500;font-size:66px;fill:url(#caDigits);letter-spacing:.02em;font-variant-numeric:lining-nums tabular-nums;transition:fill .3s}' +
-      '.wos-dial .ca-sec{font-size:21px;fill:#A7B8D0;font-weight:500}' +
-      '.wos-dial.away .ca-dig{fill:#E9DCC0}.wos-dial.away .ca-sec{display:none}' +
-      '.wos-dial .ca-date{font-size:12.5px;fill:#9AA9CF;letter-spacing:.06em;font-family:inherit}' +
-      '.wos-dial .ca-sub{font-size:11.5px;fill:rgba(167,184,208,.5);letter-spacing:.14em;font-family:inherit;transition:fill .3s}' +
-      '.wos-dial.away .ca-sub{fill:#D1B991;letter-spacing:.05em}' +
-      '.wos-dial .ca-tip{font-size:10.5px;fill:rgba(167,184,208,.5);letter-spacing:.14em;font-family:inherit}' +
+      '.wos-dial .ca-sec{font-size:21px;fill:var(--c-line,#A7B8D0);font-weight:500}' +
+      '.wos-dial.away .ca-dig{fill:var(--c-away,#E9DCC0)}.wos-dial.away .ca-sec{display:none}' +
+      '.wos-dial .ca-date{font-size:12.5px;fill:var(--c-date,#9AA9CF);letter-spacing:.06em;font-family:inherit}' +
+      '.wos-dial .ca-sub{font-size:11.5px;fill:var(--c-line,#A7B8D0);fill-opacity:.5;letter-spacing:.14em;font-family:inherit;transition:fill .3s}' +
+      '.wos-dial.away .ca-sub{fill:var(--c-gold,#D1B991);fill-opacity:1;letter-spacing:.05em}' +
+      '.wos-dial .ca-tip{font-size:10.5px;fill:var(--c-line,#A7B8D0);fill-opacity:.5;letter-spacing:.14em;font-family:inherit}' +
       '.wos-dial .ca-fadeable{transition:opacity .24s ease}.wos-dial.carded .ca-fadeable{opacity:0}' +
       '.wos-dial .ca-card{opacity:0;transform:translateY(6px);transition:opacity .24s ease,transform .24s ease;pointer-events:none}' +
       '.wos-dial.carded .ca-card{opacity:1;transform:none;pointer-events:auto;cursor:pointer}' +
-      '.wos-dial .ca-card .t1{font-size:10.5px;fill:#A7B8D0;letter-spacing:.16em;text-anchor:start;font-family:inherit}' +
-      '.wos-dial .ca-card .t2{font-family:' + SERIF + ';font-size:14.5px;fill:#ECF1F8;text-anchor:start;letter-spacing:.02em}' +
-      '.wos-dial .ca-card .t3{font-family:' + SERIF + ';font-size:13px;fill:#D1B991;text-anchor:end;font-variant-numeric:lining-nums}' +
+      '.wos-dial .ca-card .t1{font-size:10.5px;fill:var(--c-line,#A7B8D0);letter-spacing:.16em;text-anchor:start;font-family:inherit}' +
+      '.wos-dial .ca-card .t2{font-family:' + SERIF + ';font-size:14.5px;fill:var(--c-ink,#ECF1F8);text-anchor:start;letter-spacing:.02em}' +
+      '.wos-dial .ca-card .t3{font-family:' + SERIF + ';font-size:13px;fill:var(--c-gold,#D1B991);text-anchor:end;font-variant-numeric:lining-nums}' +
       '.wos-dial .ca-pill{opacity:0;pointer-events:none;transition:opacity .25s ease;cursor:pointer}.wos-dial.away .ca-pill{opacity:1;pointer-events:auto}' +
-      '.wos-dial .ca-pill text{font-size:11px;fill:#ECF1F8;letter-spacing:.1em;font-family:inherit}' +
+      '.wos-dial .ca-pill text{font-size:11px;fill:var(--c-ink,#ECF1F8);letter-spacing:.1em;font-family:inherit}' +
       '.wos-dial .ca-now{opacity:0;transition:opacity .3s}.wos-dial.away .ca-now{opacity:1}' +
       '.wos-dial .ca-say,.wos-dial .ca-dig{transition:opacity .3s ease,fill .3s}' +
       '.wos-dial.locket .ca-say,.wos-dial.locket .ca-dig,.wos-dial.locket .ca-date,.wos-dial.locket .ca-sub{opacity:0}' +
@@ -1550,9 +1586,24 @@
       E('stop', { offset: '0', 'stop-color': '#ECF1F8', 'stop-opacity': .26 }, gl); E('stop', { offset: '.55', 'stop-color': '#A7B8D0', 'stop-opacity': .1 }, gl); E('stop', { offset: '1', 'stop-color': '#ECF1F8', 'stop-opacity': .04 }, gl);
       var gw = E('radialGradient', { id: 'caGlow', cx: CX, cy: 150, r: 200, gradientUnits: 'userSpaceOnUse' }, defs);
       E('stop', { offset: '0', 'stop-color': '#A7B8D0', 'stop-opacity': .13 }, gw); E('stop', { offset: '1', 'stop-color': '#A7B8D0', 'stop-opacity': 0 }, gw);
+      // 主題底：昨日時間的紙卡、時段光影、霓虹的掃描線、深海的氣泡、薔薇、液態的水波（各主題用 CSS 開關）
+      E('rect', { x: 10, y: 4, width: 370, height: 344, rx: 28, 'class': 'ca-paper' }, g);
+      var sg = E('linearGradient', { id: 'caSky', x1: 0, y1: 0, x2: 0, y2: 1 }, defs), sk0 = E('stop', { offset: '0', 'stop-color': '#121846', 'stop-opacity': 0 }, sg), sk1 = E('stop', { offset: '1', 'stop-color': '#121846', 'stop-opacity': 0 }, sg);
+      var sm = E('radialGradient', { id: 'caSkyG', cx: CX, cy: 176, r: 200, gradientUnits: 'userSpaceOnUse' }, defs);   // 光只染中間，到鐘盤邊界前就淡掉，不露出方形的邊
+      E('stop', { offset: '0', 'stop-color': '#fff', 'stop-opacity': 1 }, sm); E('stop', { offset: '.5', 'stop-color': '#fff', 'stop-opacity': .85 }, sm); E('stop', { offset: '.86', 'stop-color': '#fff', 'stop-opacity': 0 }, sm);
+      E('rect', { x: 0, y: 0, width: 390, height: 352, fill: 'url(#caSkyG)' }, E('mask', { id: 'caSkyM', maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: 390, height: 352 }, defs));
+      E('rect', { x: 0, y: 0, width: 390, height: 352, fill: 'url(#caSky)', mask: 'url(#caSkyM)' }, g);
+      var sp = E('pattern', { id: 'caScan', width: 4, height: 4, patternUnits: 'userSpaceOnUse' }, defs); E('rect', { width: 4, height: 1, fill: '#56D6FF', 'fill-opacity': .13 }, sp);
+      E('rect', { x: 0, y: -8, width: 390, height: 368, fill: 'url(#caScan)', 'class': 'ca-scan' }, g);
+      var bub = E('g', { 'class': 'ca-bub' }, g);
+      [[60, 330, 3, 0], [118, 344, 2, 2.2], [286, 336, 3.4, 1.1], [336, 346, 2.2, 3.4], [214, 348, 1.8, 4.3], [170, 340, 2.6, 5.2]].forEach(function (q) { E('circle', { cx: q[0], cy: q[1], r: q[2], style: 'animation-delay:' + q[3] + 's' }, bub); });
+      var rose = E('g', { 'class': 'ca-rose', transform: 'translate(326 236)' }, g), rp = '';
+      for (i = 0; i < 7; i++) { var rr0 = 4 + i * 3.6, t0 = (i * 137) * RAD, t1 = t0 + 3.6; rp += 'M' + (rr0 * Math.cos(t0)).toFixed(1) + ' ' + (rr0 * Math.sin(t0)).toFixed(1) + 'A' + rr0 + ' ' + rr0 + ' 0 1 1 ' + (rr0 * Math.cos(t1)).toFixed(1) + ' ' + (rr0 * Math.sin(t1)).toFixed(1); }
+      E('path', { d: rp }, rose); E('path', { d: 'M-6 26q-16 4-22 18q16 0 22-18M8 27q14 6 16 20q-14-2-16-20M1 27v34' }, rose);
+      var rip = E('g', { 'class': 'ca-rip' }, g); E('ellipse', { cx: CX, cy: 268, rx: 96, ry: 9 }, rip); E('ellipse', { cx: CX, cy: 268, rx: 96, ry: 9, style: 'animation-delay:2.4s' }, rip);
       E('rect', { x: 0, y: 0, width: 390, height: 352, fill: 'url(#caGlow)' }, g);
       // 底角的齒輪（跟著時間慢慢咬合）
-      var gears = E('g', { opacity: .3 }, g), GS = [];
+      var gears = E('g', { 'class': 'ca-gears' }, g), GS = [];
       [[26, 356, 50, 22, 1, 0, '#A7B8D0'], [92, 372, 22, 10, -2.2, 9, '#D1B991'], [366, 354, 40, 18, -1.22, 4, '#A7B8D0'], [318, 378, 18, 8, 2.75, 0, '#9694B5']].forEach(function (q) {
         var wr = E('g', { transform: 'translate(' + q[0] + ' ' + q[1] + ')' }, gears), gg = E('g', {}, wr);
         E('path', { d: gearPath(q[2], q[3]), fill: 'none', stroke: q[6], 'stroke-width': .9, 'stroke-linejoin': 'round' }, gg);
@@ -1594,6 +1645,7 @@
       E('circle', { cx: CX, cy: 158, r: 2.2, fill: 'none', stroke: '#D1B991', 'stroke-width': .9 }, ptr);
       // 中央讀數
       var say = E('text', { x: CX, y: 190, 'class': 'ca-say' }, g);
+      var flap = E('line', { x1: CX - 96, y1: 231, x2: CX + 96, y2: 231, 'class': 'ca-flap' }, null);
       var dig = E('text', { x: CX, y: 252, 'class': 'ca-dig' }, g), dMain = E('tspan', {}, dig), dSec = E('tspan', { 'class': 'ca-sec', dx: 6 }, dig);
       var date = E('text', { x: CX, y: 284, 'class': 'ca-date ca-fadeable' }, g);
       var sub = E('text', { x: CX, y: 310, 'class': 'ca-sub ca-fadeable' }, g), tip = E('text', { x: CX - 32, y: 328, 'class': 'ca-tip ca-fadeable', style: 'text-anchor:end' }, g), tip2 = E('text', { x: CX + 32, y: 328, 'class': 'ca-tip ca-fadeable', style: 'text-anchor:start' }, g);
@@ -1622,6 +1674,10 @@
       var hubH = E('path', { d: 'M' + LX + ' ' + (LY + 3) + 'L' + (LX - 1.3) + ' ' + LY + 'L' + LX + ' ' + (LY - 10.5) + 'L' + (LX + 1.3) + ' ' + LY + 'Z', fill: '#2A2F45' }, lk);
       var hubM = E('path', { d: 'M' + LX + ' ' + (LY + 4) + 'L' + (LX - .9) + ' ' + LY + 'L' + LX + ' ' + (LY - 16) + 'L' + (LX + .9) + ' ' + LY + 'Z', fill: '#2A2F45' }, lk);
       E('circle', { cx: LX, cy: LY, r: 1.7, fill: '#C9A66B' }, lk);
+      g.appendChild(flap);
+      var shopb = E('g', { 'class': 'ca-shopb', transform: 'translate(364 20)' }, g);   // 右上角：進時鐘設計工坊
+      E('circle', { r: 13, fill: '#202936', 'fill-opacity': .7, stroke: '#A7B8D0', 'stroke-opacity': .4, 'stroke-width': .8 }, shopb);
+      E('path', { d: 'M0-6.5l1.6 4.2 4.4.3-3.4 2.8 1.1 4.3L0 2.7l-3.7 2.4 1.1-4.3-3.4-2.8 4.4-.3z', fill: 'none', stroke: '#D1B991', 'stroke-width': 1, 'stroke-linejoin': 'round' }, shopb);
       var hit = E('rect', { x: 0, y: 0, width: 390, height: 352, fill: 'transparent' }, g);
       // 事件卡片
       var card = E('g', { 'class': 'ca-card' }, g);
@@ -1635,10 +1691,77 @@
       E('rect', { x: 14, y: 6, width: 92, height: 26, rx: 13, fill: '#202936', 'fill-opacity': .9, stroke: '#D1B991', 'stroke-opacity': .55, 'stroke-width': .8 }, pill);
       E('path', { d: 'M27 19a5 5 0 1 0 1.6-3.7M27 12.6v3h3', fill: 'none', stroke: '#D1B991', 'stroke-width': 1.1, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, pill);
       var pillT = E('text', { x: 68, y: 23 }, pill);
-      D = { svg: svg, g: g, gH: gH, gEv: gEv, gM: gM, gears: GS, say: say, dMain: dMain, dSec: dSec, date: date, sub: sub, hit: hit, card: card, cIcon: cIcon, c1: c1, c2: c2, c3: c3, pill: pill, pillT: pillT, tip: tip, tip2: tip2, marks: [], nowMark: null, slots: slots, hubH: hubH, hubM: hubM, pw: pw, tilt: pw.querySelector('.pw-tilt') };
+      D = { svg: svg, g: g, gH: gH, gEv: gEv, gM: gM, gears: GS, say: say, dMain: dMain, dSec: dSec, date: date, sub: sub, hit: hit, card: card, cIcon: cIcon, c1: c1, c2: c2, c3: c3, pill: pill, pillT: pillT, tip: tip, tip2: tip2, marks: [], nowMark: null, slots: slots, hubH: hubH, hubM: hubM, pw: pw, tilt: pw.querySelector('.pw-tilt'), sky: [sk0, sk1] };
+      tokens(g);
+      Array.prototype.forEach.call(gw.childNodes, function (x) { x.style.setProperty('stop-color', 'var(--c-glow,#A7B8D0)'); });
+      Array.prototype.forEach.call(dgr.childNodes, function (x, n) { x.style.setProperty('stop-color', 'var(--c-d' + (n + 1) + ')'); });
+      applyLook();
       for (i = 0; i < 5; i++) drawSlot(i);
       placeWheel(); if (LK.open) { g.classList.add('locket'); pw.classList.add('open'); }
       wire(D); lastKey = ''; evSig = '';
+    }
+
+    // ── 主題與時段光影：六款時鐘主題（色票＋各自的小裝飾），長按鐘盤或點右上角進工坊切換 ──
+    var THEMES = [
+      { id: 'liquid', zh: '液態時序', en: 'LIQUID TIME', sw: ['#A7B8D0', '#ECF1F8', '#10151E'] },
+      { id: 'clockwork', zh: '古董機芯', en: 'CLOCKWORK', sw: ['#C9A26A', '#F6E9CC', '#2A2118'] },
+      { id: 'yesterday', zh: '昨日時間', en: 'YESTERDAY', sw: ['#B5654A', '#3A3832', '#F4EEE1'] },
+      { id: 'neon', zh: '霓虹時域', en: 'NEON TIME', sw: ['#56D6FF', '#B48CFF', '#070B1A'] },
+      { id: 'ocean', zh: '深海時鐘', en: 'OCEAN TIME', sw: ['#74C9CB', '#A8F0E0', '#0A2530'] },
+      { id: 'rose', zh: '薔薇夜宴', en: 'ROSE NOCTURNE', sw: ['#BE8D92', '#CBA56E', '#1A0E12'] }
+    ];
+    var LOOK = { theme: 'liquid', scene: true }, LKEY = 'warmth.clock.look.v1';
+    try { var lv = JSON.parse(localStorage.getItem(LKEY) || 'null'); if (lv && typeof lv === 'object') { if (THEMES.some(function (t) { return t.id === lv.theme; })) LOOK.theme = lv.theme; LOOK.scene = lv.scene !== false; } } catch (e) { /* 略過 */ }
+    function saveLook() { try { localStorage.setItem(LKEY, JSON.stringify(LOOK)); } catch (e) { /* 略過 */ } }
+    function applyLook() {
+      if (!D) return;
+      THEMES.forEach(function (t) { D.svg.classList.toggle('th-' + t.id, t.id === LOOK.theme); });
+      lastSky = -1; lastKey = ''; kick();
+    }
+    var TOK = { '#ECF1F8': 'ink', '#A7B8D0': 'line', '#D1B991': 'gold', '#9694B5': 'lav', '#202936': 'board', '#F4F7FF': 'hi' };
+    function tokens(rootEl) {   // 把畫的時候寫死的顏色換成主題變數，主題一換整個鐘盤跟著換
+      var all = rootEl.querySelectorAll('*');
+      for (var i = 0; i < all.length; i++) {
+        var el = all[i]; if (el.closest('mask')) continue;
+        for (var j = 0; j < 3; j++) { var at = ['fill', 'stroke', 'stop-color'][j], v = el.getAttribute(at), k = v && TOK[v.toUpperCase()]; if (k) el.style.setProperty(at, 'var(--c-' + k + ',' + v + ')'); }
+      }
+    }
+    // 一天的光：清晨的粉橘、白天的清藍、午後的暖光、黃昏的橘紫、夜裡的深藍（上、下兩個顏色，照時間補間）
+    var SKY = [[0, [18, 24, 70, 0], [18, 24, 70, 0]], [4.5, [44, 44, 116, .1], [96, 64, 124, .1]], [6, [255, 170, 160, .26], [255, 214, 160, .22]], [8, [150, 200, 255, .2], [255, 236, 200, .12]],
+      [12, [140, 200, 255, .2], [200, 230, 255, .1]], [15, [255, 220, 160, .2], [255, 236, 190, .1]], [17.5, [255, 140, 90, .3], [150, 100, 200, .26]], [19.5, [70, 70, 170, .18], [40, 50, 130, .12]], [22, [24, 30, 90, .06], [18, 24, 70, .03]], [24, [18, 24, 70, 0], [18, 24, 70, 0]]];
+    var lastSky = -1;
+    function sky(hours) {
+      if (!D || !D.sky) return;
+      var on = LOOK.scene && LOOK.theme !== 'yesterday' && LOOK.theme !== 'neon', key = on ? Math.round(hours * 30) : -2;
+      if (key === lastSky) return;
+      lastSky = key;
+      if (!on) { D.sky[0].setAttribute('stop-opacity', 0); D.sky[1].setAttribute('stop-opacity', 0); return; }
+      var i = 0; while (i < SKY.length - 2 && hours >= SKY[i + 1][0]) i++;
+      var a = SKY[i], b = SKY[i + 1], u = (hours - a[0]) / (b[0] - a[0]);
+      for (var s = 0; s < 2; s++) {
+        var c0 = a[s + 1], c1 = b[s + 1], m = function (n) { return c0[n] + (c1[n] - c0[n]) * u; };
+        D.sky[s].setAttribute('stop-color', 'rgb(' + Math.round(m(0)) + ',' + Math.round(m(1)) + ',' + Math.round(m(2)) + ')');
+        D.sky[s].setAttribute('stop-opacity', m(3).toFixed(3));
+      }
+    }
+    function openShop() {   // 時鐘設計工坊：選主題、開關時段光影
+      var old = doc.getElementById('wos-ck-shop'); if (old) { old.remove(); return; }
+      var v = doc.createElement('div'); v.id = 'wos-ck-shop';
+      function html() {
+        return '<div class="sh"><i class="grip"></i><h3>' + T('clock.shop', '時鐘設計工坊') + '<small>CLOCK ATELIER</small></h3><div class="gr">' +
+          THEMES.map(function (t) { return '<button type="button" data-th="' + t.id + '" class="' + (t.id === LOOK.theme ? 'on' : '') + '"><span class="sw" style="background:radial-gradient(circle at 34% 30%,' + t.sw[1] + ',' + t.sw[0] + ' 46%,' + t.sw[2] + ' 100%)"></span><b>' + T('clock.th.' + t.id, t.zh) + '</b><small>' + t.en + '</small></button>'; }).join('') +
+          '</div><button type="button" class="tg' + (LOOK.scene ? ' on' : '') + '" data-scene="1"><span><b>' + T('clock.scene', '時段光影') + '</b><small>' + T('clock.scene.sub', '清晨、午後、黃昏、夜色——鐘盤的光跟著時間變') + '</small></span><i></i></button>' +
+          '<button type="button" class="ok" data-close="1">' + T('common.done', '完成') + '</button></div>';
+      }
+      v.innerHTML = html();
+      v.addEventListener('click', function (e) {
+        var t = e.target.closest ? e.target.closest('button') : null;
+        if (e.target === v || (t && t.getAttribute('data-close'))) { v.remove(); return; }
+        if (!t) return;
+        if (t.getAttribute('data-th')) { LOOK.theme = t.getAttribute('data-th'); saveLook(); applyLook(); v.innerHTML = html(); try { navigator.vibrate && navigator.vibrate(5); } catch (er) { /* 略過 */ } }
+        else if (t.getAttribute('data-scene')) { LOOK.scene = !LOOK.scene; saveLook(); applyLook(); v.innerHTML = html(); }
+      });
+      doc.body.appendChild(v);
     }
 
     // ── 相片盤：五格相片存在這台裝置；左右拖＝轉盤，點空格＝放照片，點最上面那張＝放大看 ──
@@ -1767,7 +1890,7 @@
         E('line', { x1: CX, y1: CY - R1, x2: CX, y2: y - 5.5, stroke: ev.type === 'fav' ? '#D1B991' : '#A7B8D0', 'stroke-width': .7, 'stroke-opacity': .7 }, m);
         if (ev.type === 'fav') E('path', { d: 'M' + CX + ' ' + (y - 5) + 'l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z', fill: '#D1B991' }, m);
         else { E('path', { d: 'M' + (CX - 3.6) + ' ' + (y + 2.6) + 'q0-6.4 3.6-6.4t3.6 6.4z', fill: 'none', stroke: '#ECF1F8', 'stroke-width': .9, 'stroke-linejoin': 'round' }, m); E('circle', { cx: CX, cy: y + 4.2, r: .9, fill: '#ECF1F8' }, m); }
-        ev.el = m;
+        ev.el = m; tokens(m);
       });
       D.nowMark = E('g', { 'class': 'ca-now' }, D.gEv);
       E('circle', { cx: CX, cy: CY - 264, r: 3.2, fill: 'none', stroke: '#ECF1F8', 'stroke-width': 1 }, D.nowMark); E('circle', { cx: CX, cy: CY - 264, r: 1, fill: '#ECF1F8' }, D.nowMark);
@@ -1837,6 +1960,7 @@
       D.pillT.textContent = T('clock.back', '回到現在');
       rot2(D.hubM, (tod % 60) * 6); rot2(D.hubH, (tod / 60 % 12) * 30);
       D.pw.classList.toggle('hide', away && !LK.open);
+      sky(tod / 60);
       for (i = 0; i < evs.length; i++) if (evs[i].el && evs[i].type === 'fav') evs[i].el.style.display = Math.abs(evs[i].at - p) < 43200000 ? '' : 'none';
       if (D.nowMark) rot(D.nowMark, todOf(disp(Date.now())) / 4);
       active = near ? near.ev : null;
@@ -1854,7 +1978,7 @@
           D.c2.textContent = clip(active.who ? T('clock.alarm.by', '{who} 會在這時候叫你').replace('{who}', active.who) : (active.label || T('clock.alarm', '鬧鐘')), 15.5);
           D.c3.textContent = pad(Math.floor(active.tod / 60)) + ':' + pad(active.tod % 60);
         }
-        D.card.querySelector('.ca-go').style.display = active.type === 'fav' ? '' : 'none';
+        D.card.querySelector('.ca-go').style.display = active.type === 'fav' ? '' : 'none'; tokens(D.cIcon);
       }
     }
 
@@ -1902,9 +2026,13 @@
       function loc(e) { var r = d.svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 390, y = (e.clientY - r.top) / r.height * 352; return { x: x, y: y, a: Math.atan2(x - CX, CY - y) / RAD, r: Math.sqrt((x - CX) * (x - CX) + (CY - y) * (CY - y)), la: Math.atan2(x - LX, LY - y) / RAD, lr: Math.sqrt((x - LX) * (x - LX) + (y - LY) * (y - LY)) }; }
       var stop = function (e) { e.stopPropagation(); };
       ['touchstart', 'touchmove', 'touchend', 'mousedown', 'pointerdown', 'pointermove'].forEach(function (t) { d.svg.addEventListener(t, stop, { passive: true }); });   // 別讓模板把它當成左右換分頁的手勢
+      var holdT = 0;
       d.hit.addEventListener('pointerdown', function (e) {
         var l = loc(e);
         try { d.hit.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
+        clearTimeout(holdT);
+        holdT = setTimeout(function () { if (scrub && scrub.moved < (scrub.wheel || scrub.lid ? 6 : .45)) { scrub.held = true; try { navigator.vibrate && navigator.vibrate(8); } catch (er) { /* 略過 */ } openShop(); } }, 620);   // 長按：進時鐘設計工坊
+        if (Math.abs(l.x - 364) < 18 && Math.abs(l.y - 20) < 18) { scrub = { id: e.pointerId, shop: true, moved: 0, hist: [[0, 0]], x: l.x, y: l.y }; return; }
         if (LK.open && l.x < LX - LR - 4 && l.y > LY - LR && l.r < R3 - 14) { scrub = { id: e.pointerId, lid: true, moved: 0, hist: [[0, 0]], x: l.x, y: l.y }; return; }   // 按在掀開的錶蓋上：放開時合上
         if (LK.open && l.lr <= LR + 2) {   // 懷錶開著：在錶面上拖是轉相片
           scrub = { id: e.pointerId, wheel: true, a: l.la, moved: 0, x: l.x, y: l.y, hist: [[performance.now(), LK.phi]] };
@@ -1917,7 +2045,7 @@
       d.hit.addEventListener('pointermove', function (e) {
         if (!scrub || e.pointerId !== scrub.id) return;
         var l = loc(e), now = performance.now(), dd;
-        if (scrub.lid) { scrub.moved += Math.abs(l.x - scrub.x) + Math.abs(l.y - scrub.y); scrub.x = l.x; scrub.y = l.y; return; }
+        if (scrub.lid || scrub.shop) { scrub.moved += Math.abs(l.x - scrub.x) + Math.abs(l.y - scrub.y); scrub.x = l.x; scrub.y = l.y; return; }
         if (scrub.wheel) {
           dd = l.la - scrub.a; if (dd > 180) dd -= 360; if (dd < -180) dd += 360;
           scrub.a = l.la; scrub.moved += Math.abs(l.x - scrub.x) + Math.abs(l.y - scrub.y); scrub.x = l.x; scrub.y = l.y;
@@ -1937,7 +2065,9 @@
       function up(e) {
         if (!scrub || e.pointerId !== scrub.id) return;
         var s = scrub, now = performance.now(), h0 = s.hist[0], h1 = s.hist[s.hist.length - 1], v = h1[0] - h0[0] > 12 ? (h1[1] - h0[1]) / (h1[0] - h0[0]) : 0;
-        scrub = null; d.g.classList.remove('grab');
+        scrub = null; d.g.classList.remove('grab'); clearTimeout(holdT);
+        if (s.held) { if (!s.wheel && !s.lid && !s.shop) { mode = 'idle'; idleAt = now; } else if (s.wheel) LK.mode = 'idle'; kick(); return; }
+        if (s.shop) { if (e.type === 'pointerup') openShop(); kick(); return; }
         if (s.lid) { if (s.moved < 8 && e.type === 'pointerup') setLocket(false); kick(); return; }
         if (s.wheel) {
           if (s.moved < 5 && e.type === 'pointerup') { LK.mode = 'idle'; tapLocket(s.x, s.y); kick(); return; }
