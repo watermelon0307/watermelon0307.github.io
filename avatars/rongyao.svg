@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6b1a2a"/><stop offset="1" stop-color="#e0a957"/></linearGradient>
+    <radialGradient id="l" cx="30%" cy="25%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity="0.3"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="240" height="240" fill="url(#g)"/>
+  <rect width="240" height="240" fill="url(#l)"/>
+  <g opacity="0.6" fill="none" stroke="#fff1d6" stroke-linecap="round">
+    <path d="M93 181.8A42 42 0 0 0 39 181.8" stroke-width="3"/><path d="M76.3 201.7A16 16 0 0 0 55.7 201.7" stroke-width="2"/>
+    <path d="M76.3 201.7L93 181.8M71.5 199L80.4 174.5M66 198V172M60.5 199L51.6 174.5M55.7 201.7L39 181.8" stroke-width="1.6"/>
+    <path d="M66 214c-1 6-3 10-6 14" stroke-width="1.4"/>
+  </g>
+  <circle cx="66" cy="214" r="3" fill="#fff1d6" opacity="0.7"/>
+  <g opacity="0.6" fill="#fff1d6"><path d="M190 38l3 9 9 3-9 3-3 9-3-9-9-3 9-3z"/><path d="M212 68l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></g>
+  <g opacity="0.5" fill="none" stroke="#6b1a2a" stroke-linecap="round"><path d="M186 163v6" stroke-width="2.5"/><circle cx="186" cy="184" r="15" stroke-width="3"/><circle cx="186" cy="184" r="5" stroke-width="2"/><path d="M186 199v18M182 203v12M190 203v12" stroke-width="1.6"/></g>
+  <text x="120" y="152" text-anchor="middle" font-family="Noto Serif TC, Songti TC, PMingLiU, serif" font-size="104" font-weight="600" fill="#fff4e2">曜</text>
+</svg>

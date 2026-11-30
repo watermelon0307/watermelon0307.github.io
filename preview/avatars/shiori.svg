@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5a3c63"/><stop offset="1" stop-color="#e2a575"/></linearGradient>
+    <radialGradient id="l" cx="30%" cy="25%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity="0.3"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="240" height="240" fill="url(#g)"/>
+  <rect width="240" height="240" fill="url(#l)"/>
+  <g opacity="0.5" fill="none" stroke="#fff1e2" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="rotate(-16 58 52)"><path d="M28 38h44l14 14-14 14H28z" stroke-width="2.4"/><circle cx="74" cy="52" r="3.5" stroke-width="1.8"/></g>
+    <path d="M86 40c12-8 22-2 28-14" stroke-width="1.4"/>
+    <path d="M196 0v44l9-9 9 9V0" stroke-width="2"/>
+    <circle cx="176" cy="190" r="14" stroke-width="3.5"/><circle cx="176" cy="190" r="5" stroke-width="2"/>
+    <path d="M190 190h36M212 190v10M221 190v8" stroke-width="3.5"/>
+  </g>
+  <text x="120" y="152" text-anchor="middle" font-family="Noto Serif TC, Songti TC, PMingLiU, serif" font-size="104" font-weight="600" fill="#fff3e8">栞</text>
+</svg>
