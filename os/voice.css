@@ -1,0 +1,71 @@
+/* 語音設定：沿用 ai.css 的深夜藍玻璃，只補這一頁特有的元件 */
+
+/* 麥克風狀態 */
+.vhero { position: relative; overflow: hidden; padding: 18px 18px 16px; border-radius: 26px;
+  background: radial-gradient(120% 90% at 100% 0%, rgba(143, 184, 255, .2), transparent 62%), var(--glass); box-shadow: var(--glass-sh); }
+.vhero small { display: block; font-size: 11px; font-weight: 750; letter-spacing: .22em; color: #6F82AE; }
+.vhero h2 { margin: 6px 0 2px; font-size: 19px; font-weight: 800; line-height: 1.35; }
+.vhero p { margin: 0; font-size: 12.5px; line-height: 1.65; color: var(--sub); }
+.vstat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.vstat div { padding: 9px 10px; border-radius: 14px; background: rgba(0, 0, 0, .22); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .1); min-width: 0; }
+.vstat em { display: block; font-style: normal; font-size: 10.5px; font-weight: 700; color: var(--dim); letter-spacing: .04em; }
+.vstat b { display: flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 12.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vstat b::before { content: ""; width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--dim); }
+.vstat b.ok::before { background: var(--mint); box-shadow: 0 0 8px var(--mint); }
+.vstat b.warn::before { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+.vstat b.bad::before { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
+
+/* 測試麥克風：音量條＋辨識結果 */
+.vtest { padding: 16px; }
+.vmeter { position: relative; display: flex; align-items: flex-end; gap: 3px; height: 46px; padding: 0 2px; }
+.vmeter i { flex: 1; min-width: 2px; height: 4px; border-radius: 2px; background: rgba(190, 215, 255, .18); transition: height .08s linear, background .2s; }
+.vmeter.on i { background: linear-gradient(180deg, #B49CFF, #8FB8FF); }
+.vheard { min-height: 52px; margin-top: 12px; padding: 12px 14px; border-radius: 16px; background: rgba(0, 0, 0, .26); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .12); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.vheard .ph { color: var(--dim); font-size: 13px; }
+.vheard i { font-style: normal; color: var(--sub); }
+
+/* 分段選擇（不需要 JS 計算滑塊位置的版本） */
+.vseg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 4px; border-radius: 18px; background: rgba(0, 0, 0, .28); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .12); }
+.vseg button { min-height: 44px; padding: 4px 6px; border-radius: 14px; font-size: 12.5px; font-weight: 750; line-height: 1.25; color: var(--sub); transition: background .25s, color .25s; }
+.vseg button small { display: block; font-size: 10.5px; font-weight: 650; opacity: .75; }
+.vseg button[aria-pressed="true"] { color: #0B0A24; background: linear-gradient(110deg, #8FB8FF, #B49CFF); box-shadow: 0 6px 16px -8px rgba(150, 140, 255, .9); }
+.vseg button[disabled] { opacity: .4; cursor: default; }
+
+/* 下拉與滑桿 */
+.vsel { position: relative; }
+.vsel select { width: 100%; height: 46px; padding: 0 38px 0 14px; border: 0; border-radius: 14px; appearance: none; -webkit-appearance: none; background: rgba(0, 0, 0, .3); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .16); color: var(--ink); font: inherit; font-size: 14px; outline: none; }
+.vsel select:focus-visible { box-shadow: inset 0 0 0 1.5px rgba(143, 184, 255, .7); }
+.vsel::after { content: ""; position: absolute; right: 16px; top: 50%; width: 7px; height: 7px; margin-top: -6px; border-right: 2px solid var(--sub); border-bottom: 2px solid var(--sub); transform: rotate(45deg); pointer-events: none; }
+.vsel option { background: #0E1636; color: #EAF1FF; }
+.vrange { display: flex; align-items: center; gap: 12px; }
+.vrange input[type="range"] { flex: 1; height: 30px; accent-color: #A9B6FF; }
+.vrange output { width: 44px; text-align: right; font-size: 13px; font-weight: 750; color: #CFE0FF; font-variant-numeric: tabular-nums; }
+
+/* 角色列表 */
+.vchar { width: 100%; min-height: 68px; display: flex; align-items: center; gap: 12px; padding: 11px 14px; text-align: left; }
+.vchar + .vchar { box-shadow: inset 0 1px 0 var(--line); }
+.vav { width: 44px; height: 44px; border-radius: 50%; flex: none; overflow: hidden; display: grid; place-items: center; font-size: 17px; font-weight: 800; color: #fff;
+  background: linear-gradient(150deg, #7E8EE0, #3D4A8E); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .22), 0 6px 16px -8px rgba(0, 0, 0, .7); }
+.vav img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vchar .t { flex: 1; min-width: 0; }
+.vchar .t b { display: block; font-size: 15px; font-weight: 750; line-height: 1.35; }
+.vchar .t span { display: block; font-size: 12px; color: var(--sub); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vplay { width: 40px; height: 40px; border-radius: 50%; flex: none; display: grid; place-items: center; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .18); }
+.vplay svg { width: 16px; height: 16px; fill: currentColor; }
+.vplay.on { background: rgba(143, 184, 255, .25); box-shadow: inset 0 0 0 1.5px rgba(143, 184, 255, .8); }
+
+/* 角色聲音編輯（底部抽屜，內容可捲動） */
+.vsheet .card { max-height: 88%; display: flex; flex-direction: column; padding-bottom: 0; }
+.vsheet .vhead { display: flex; align-items: center; gap: 12px; padding: 0 4px 12px; }
+.vsheet .vhead h3 { flex: 1; margin: 0; }
+.vsheet .vbody { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 2px 14px; overscroll-behavior: contain; }
+.vsheet .vfoot { display: flex; gap: 8px; padding: 12px 2px calc(env(safe-area-inset-bottom, 0px) + 16px); box-shadow: 0 -1px 0 var(--line); }
+.vsheet .vfoot .btn { flex: 1; width: auto; margin: 0; justify-content: center; min-height: 48px; }
+.vsheet .x { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .07); }
+.vsheet .x svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.vsample { width: 100%; min-height: 64px; padding: 10px 14px; border: 0; border-radius: 14px; resize: none; background: rgba(0, 0, 0, .3); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .16); color: var(--ink); font: inherit; font-size: 14px; line-height: 1.55; outline: none; }
+.vsample:focus { box-shadow: inset 0 0 0 1.5px rgba(143, 184, 255, .7); }
+
+@media (prefers-reduced-motion: reduce) {
+  .vmeter i, .vseg button { transition: none; }
+}

@@ -28,6 +28,8 @@
     'lang.name':          { 'zh-Hant': '語言', 'zh-Hans': '语言', ja: '言語', ko: '언어', en: 'Language' },
     'lang.sub':           { 'zh-Hant': '介面語言（接進多語的畫面會跟著切換）', 'zh-Hans': '界面语言（接入多语的画面会跟着切换）', ja: '表示言語（対応画面のみ切り替わります）', ko: '표시 언어 (지원 화면만 전환됩니다)', en: 'Interface language (localized screens follow)' },
     'account':            { 'zh-Hant': '帳號', 'zh-Hans': '账号', ja: 'アカウント', ko: '계정', en: 'Account' },
+    'set.voice':          { 'zh-Hant': '語音', 'zh-Hans': '语音', ja: '音声', ko: '음성', en: 'Voice' },
+    'set.voice.sub':      { 'zh-Hant': '語音辨識、麥克風測試、每個角色的聲音', 'zh-Hans': '语音识别、麦克风测试、每个角色的声音', ja: '音声認識・マイクテスト・キャラクターの声', ko: '음성 인식, 마이크 테스트, 캐릭터별 목소리', en: 'Speech recognition, mic test, character voices' },
     'settings.logout':    { 'zh-Hant': '退出登入', 'zh-Hans': '退出登录', ja: 'ログアウト', ko: '로그아웃', en: 'Log out' },
     'settings.logout.sub':{ 'zh-Hant': '登出這個帳號，回到登入畫面', 'zh-Hans': '登出这个账号，回到登录画面', ja: 'このアカウントからログアウトします', ko: '이 계정에서 로그아웃합니다', en: 'Sign out and return to login' },
     'logout.confirm':     { 'zh-Hant': '要退出登入嗎？\n下次要再用這個帳號登入，才看得到你的角色和聊天。', 'zh-Hans': '要退出登录吗？\n下次要再用这个账号登录，才看得到你的角色和聊天。', ja: 'ログアウトしますか？\n次回またこのアカウントでログインするとキャラクターとチャットが表示されます。', ko: '로그아웃하시겠어요?\n다음에 이 계정으로 다시 로그인하면 캐릭터와 대화를 볼 수 있어요.', en: 'Log out?\nYou’ll need to sign in again to see your characters and chats.' },

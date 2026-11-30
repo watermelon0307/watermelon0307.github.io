@@ -4,6 +4,13 @@
    inst 是畫面的 Component（設計稿的邏輯類別），可以改它的常數表、呼叫 setState、覆寫方法。 */
 (function () {
   'use strict';
+  // 撥出電話時，後端會回 TA 接起來的第一句（line）。通話畫面是舊 App 的路由，拿不到這個值，
+  // 所以先放進 sessionStorage（同一個分頁的 iframe 共用），通話畫面讀到就顯示並念出來。
+  function keepLine(callId, line) {
+    if (!callId || !line) return;
+    try { sessionStorage.setItem('yw.call.line.' + callId, String(line)); } catch (e) { /* 略過 */ }
+  }
+
   var W = window.WOS;
   if (!W) return;
   var LIVE = !!W.live;
@@ -158,9 +165,10 @@
         var ch = k && realChar[k];
         if (!ch) return origDial.call(inst, k, num, video);
         inst.setState({ contact: null });
+        try { top.YWAudioUnlock && top.YWAudioUnlock(); } catch (e) { /* 略過 */ }
         W.api('/api/calls', { body: { characterId: ch.id } }).then(function (r) {
           var call = r && r.call ? r.call : r;   // 後端回 { call, line }
-          if (call && call.id) W.openApp('#/call/' + encodeURIComponent(call.id));
+          if (call && call.id) { keepLine(call.id, r && r.line); W.openApp('#/call/' + encodeURIComponent(call.id)); }
           else W.toast('對方沒有接通');
         }).catch(function (e) { W.toast(e && e.message ? e.message : '撥不出去'); });
       };
@@ -422,6 +430,7 @@
     abox.className = 'gc';
     abox.style.cssText = 'border-radius:24px;overflow:hidden';
     abox.innerHTML =
+      row('voice', T('set.voice', '語音'), T('set.voice.sub', '語音辨識、麥克風測試、每個角色的聲音'), ['#B6C7F2', '#7C8FD0'], 'M12 3.5a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v3.5') + '<div class="dv"></div>' +
       row('lang', T('lang.name', '語言'), (I18 ? I18.labelOf(I18.lang()) + ' · ' : '') + T('lang.sub', '介面語言（接進多語的畫面會跟著切換）'), ['#8FD3FF', '#6F8BFF'], 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.5 12h17M12 3.5c2.5 2.3 3.8 5.3 3.8 8.5S14.5 18.2 12 20.5M12 3.5C9.5 5.8 8.2 8.8 8.2 12s1.3 6.2 3.8 8.5') + '<div class="dv"></div>' +
       row('logout', T('settings.logout', '退出登入'), T('settings.logout.sub', '登出這個帳號，回到登入畫面'), ['#C0C7D6', '#7E8AA6'], 'M15 4.5H6.5v15H15M10 12h9M16 8.5 19.5 12 16 15.5');
     sc.insertBefore(ahead, before);
@@ -442,6 +451,7 @@
         W.toast(nx === 'veil' ? T('set.trans.on', '已換成光幕轉場') : nx === 'classic' ? T('set.trans.off', '已換成經典轉場') : T('set.trans.noned', '已關閉轉場動畫'));
         return;
       }
+      if (id === 'voice') { W.go('Voice.html', b); return; }
       if (id === 'fav') { W.go('Favorites.html', b); return; }
       if (id === 'read') { W.go('Read.html', b); return; }
       if (id === 'music') { if (host && host.music) host.music.setup(); else W.toast('請從 WARMTH OS 主畫面打開完整 App'); return; }
@@ -1094,9 +1104,11 @@
     inst.callOut = function (video) {
       var who = inst.state.who, ch = charOf[who];
       if (!ch) { W.toast('這位角色還不能通話'); return; }
+      try { top.YWAudioUnlock && top.YWAudioUnlock(); } catch (e) { /* 略過 */ }
       W.api('/api/calls', { body: { characterId: ch.id } }).then(function (r) {
         var call = r && r.call ? r.call : r;   // 後端回 { call, line }
         if (call && call.id) {
+          keepLine(call.id, r && r.line);
           try { if (video === true) sessionStorage.setItem('yw.call.video', String(call.id)); else sessionStorage.removeItem('yw.call.video'); } catch (e) { /* 略過 */ }
           W.openApp('#/call/' + encodeURIComponent(call.id));
         } else W.toast('對方沒有接通');

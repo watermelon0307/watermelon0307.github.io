@@ -40,8 +40,10 @@
     return h.startsWith("#/character/new") || /^#\/character\/[^/]+\/edit/.test(h);
   }
 
+  function resetDirty() { Object.keys(dirty).forEach((k) => { delete dirty[k]; }); }
   async function prefill() {
     const m = location.hash.match(/^#\/character\/([^/]+)\/edit/);
+    resetDirty();   // 換了角色（或從編輯改成新建）就不要帶上一個角色改過的值
     routeId = m ? m[1] : null;
     if (!routeId) return;
     try {
@@ -105,7 +107,7 @@
         const method = (init?.method || "GET").toUpperCase();
         const isCreate = /\/api\/characters\/?(\?|$)/.test(url) && method === "POST";
         const isUpdate = /\/api\/characters\/[^/?]+$/.test(url) && method === "PUT";
-        if ((isCreate || isUpdate) && typeof init?.body === "string" && Object.keys(dirty).length) {
+        if ((isCreate || isUpdate) && isEditorPage() && typeof init?.body === "string" && Object.keys(dirty).length) {
           const body = JSON.parse(init.body);
           if (body && typeof body === "object") {
             body.data = { ...(body.data || {}), voice: { ...(body.data?.voice || {}), ...dirty } };

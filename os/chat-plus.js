@@ -410,8 +410,14 @@
       var vo = ch && ch.data && ch.data.voice;
       if (!ch || !host || !host.fetch || (vo && vo.provider === 'browser')) return Promise.resolve(null);
       return host.fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text, characterId: ch.id }) })
-        .then(function (r) { return r && r.status === 200 ? r.blob() : null; }).catch(function () { return null; });
+        .then(function (r) {
+          if (r && r.status === 200) return r.blob();
+          // 雲端語音失敗（金鑰錯、額度用完）：照樣改用瀏覽器朗讀，但這次開啟後只提醒一次，不要默默換掉
+          if (r && r.status >= 500 && !ttsWarned) { ttsWarned = true; r.json().then(function (j) { flash('雲端語音沒有成功，先用瀏覽器朗讀' + (j && j.error ? '（' + String(j.error).slice(0, 60) + '）' : '')); }, function () { flash('雲端語音沒有成功，先用瀏覽器朗讀'); }); }
+          return null;
+        }).catch(function () { return null; });
     }
+    var ttsWarned = false;
     function browserSpeak(ch, text, onStart, onEnd) {
       var S = window.speechSynthesis;
       if (!S || !window.SpeechSynthesisUtterance) { flash('這個瀏覽器不能朗讀，先看文字吧'); onEnd(); return; }
@@ -474,6 +480,28 @@
     }, 500);
 
     // ============================================================
+    // 停止生成：TA 正在回覆（輸入中）時，聊天室底部浮出「停止」；按下就中斷這次生成，已經說出來的部分會留下
+    // ============================================================
+    var stopBtn = document.createElement('button');
+    stopBtn.type = 'button';
+    stopBtn.className = 'xp-stopgen';
+    stopBtn.hidden = true;
+    stopBtn.setAttribute('aria-label', '停止 TA 這次的回覆');
+    stopBtn.innerHTML = '<i aria-hidden="true"></i><span>停止回覆</span>';
+    root.appendChild(stopBtn);
+    stopBtn.addEventListener('click', function () {
+      stopBtn.disabled = true;
+      W.api('/api/generation/stop', { body: {} }).then(function (r) {
+        flash(r && r.stopped ? '已停止，這次回覆到這裡為止' : 'TA 已經回完了');
+      }).catch(function () { flash('停不下來，請再試一次'); }).then(function () { stopBtn.disabled = false; });
+    });
+    setInterval(function () {
+      var s = inst.state || {};
+      var on = !!(W.live && s.view === 'chat' && s.typing && s.typing === s.who);
+      if (stopBtn.hidden === on) stopBtn.hidden = !on;
+    }, 250);
+
+    // ============================================================
     // 按住說話：語音辨識（支援中文、粵語、英日韓），說完送出語音訊息或轉成文字
     // ============================================================
     var LANGS = [['zh-TW', '中文（台灣）'], ['cmn-Hans-CN', '普通話（簡體）'], ['yue-Hant-HK', '粵語'], ['en-US', 'English'], ['ja-JP', '日本語'], ['ko-KR', '한국어']];
@@ -521,6 +549,12 @@
     }
     // 雲端語音辨識（外殼的 yw-stt.js）：iPhone 上瀏覽器辨識常常收不到時，有 ElevenLabs／OpenAI 金鑰就改用它
     function cloudSTT() { try { var Y = (window.top && window.top.YWSTT) || (window.parent && window.parent.YWSTT); return Y && Y.use() ? Y : null; } catch (e) { return null; } }
+    // 中文錯誤說明（外殼 yw-stt.js 的 YWSTT.hint，依 iPhone／Android／電腦給不同的開啟方式）
+    function hintText(code) {
+      var h = null;
+      try { var T = window.top || window.parent; h = T && T.YWVoiceHint ? T.YWVoiceHint(code) : null; } catch (e) { h = null; }
+      return h ? h.title + '：' + h.body : '語音辨識發生問題（' + code + '）';
+    }
     function paintMic() {
       if (!ses || !ses.el) return;
       var t = ses.el.querySelector('.xp-mic-tx'), all = tidy(ses.segs.concat([ses.cur]), ses.lang);
@@ -539,8 +573,22 @@
       try { rec = new SR(); } catch (e) { ses.err = '沒辦法開始語音辨識'; paintMic(); return; }
       ses.rec = rec;
       rec.lang = ses.lang; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+      // 有些瀏覽器（Firefox 以外的 Chromium 分支、部分 Android WebView）有辨識物件卻不會真的開始：
+      // 4.5 秒內沒有 onstart／onaudiostart 就當成失敗，不讓畫面永遠停在「正在聽…」
+      var me = ses;
+      if (!me.started) {
+        clearTimeout(me.wd);
+        me.wd = setTimeout(function () {
+          if (ses !== me || me.started) return;
+          me.fatal = true; me.err = hintText('no-start');
+          try { rec.onend = null; rec.abort(); } catch (e) { /* 略過 */ }
+          paintMic();
+        }, 4500);
+      }
+      rec.onstart = rec.onaudiostart = function () { if (ses === me) { me.started = true; clearTimeout(me.wd); } };
       rec.onresult = function (ev) {
         if (!ses || ses.rec !== rec) return;
+        ses.netTries = 0;
         var fin = '', mid = '';
         for (var i = 0; i < ev.results.length; i++) { var r = ev.results[i]; if (r.isFinal) fin += (fin && !isZh(r[0].transcript) ? ' ' : '') + r[0].transcript; else mid += r[0].transcript; }
         ses.cur = fin.trim(); ses.live = mid.trim(); ses.err = ''; ses.talk = true;
@@ -553,21 +601,26 @@
         var code = ev && ev.error;
         if (code === 'no-speech' || code === 'aborted') return;
         ses.fatal = ['not-allowed', 'service-not-allowed', 'audio-capture', 'language-not-supported'].indexOf(code) >= 0;
-        ses.err = ({ 'not-allowed': '麥克風沒有開放：請在瀏覽器的網站設定允許麥克風', 'service-not-allowed': '這個瀏覽器不能用語音辨識', 'audio-capture': '找不到麥克風', network: '語音辨識需要網路，請檢查連線', 'language-not-supported': '這個瀏覽器不支援「' + langName(ses.lang) + '」，點下面換一個語言' })[code] || '辨識失敗（' + code + '），再試一次';
+        if (!ses.fatal) { ses.netTries = (ses.netTries || 0) + 1; if (ses.netTries >= 3) { ses.fatal = true; code = 'network-repeat'; } }
+        ses.err = code === 'language-not-supported' ? '這個瀏覽器不支援「' + langName(ses.lang) + '」，點下面換一個語言' : hintText(code);
         paintMic();
       };
       // 停頓太久時瀏覽器會自己結束：還在按著就接著聽，前面的字留著
       rec.onend = function () {
         if (!ses || ses.rec !== rec) return;
         commit(); paintMic();
-        if (!ses.stop && !ses.fatal) setTimeout(function () { if (ses && !ses.stop && ses.rec === rec) listen(); }, 120);
+        // 連續出錯時退避（0.5 → 1 → 2 秒），三次就停下來並說明原因
+        var n = ses.netTries || 0;
+        if (!ses.stop && !ses.fatal) setTimeout(function () { if (ses && !ses.stop && ses.rec === rec) listen(); }, n ? Math.min(2000, 500 * Math.pow(2, n - 1)) : 120);
       };
       try { rec.start(); } catch (e) { ses.err = '沒辦法開始語音辨識'; paintMic(); }
     }
     function micStart(e) {
       if (ses) return;
       var Y = cloudSTT();
-      if (!SR && !Y) { flash('這個瀏覽器不支援語音辨識：到「AI 與語音」填 ElevenLabs 或 OpenAI 金鑰就能用雲端辨識'); return; }
+      if (!window.isSecureContext) { flash(hintText('insecure')); return; }
+      if (!SR && !Y) { flash(hintText('unsupported') + ' 也可以到「設定 → 語音」改用雲端辨識。'); return; }
+      try { var TT = window.top; if (TT && TT.YWAudioUnlock) TT.YWAudioUnlock(); } catch (er) { /* 略過 */ }
       var who = inst.state.who;
       if (!convOf(who)) { flash('這段聊天還沒有接上'); return; }
       stopVoice(); stopSong();
@@ -576,7 +629,7 @@
       if (Y) {
         var me = ses;
         me.cloud = Y.record();
-        me.cloud.ready.catch(function (er) { if (ses !== me) return; me.err = er && er.name === 'NotAllowedError' ? '麥克風沒有開放：請在瀏覽器的網站設定允許麥克風' : '沒辦法打開麥克風'; me.fatal = true; paintMic(); });
+        me.cloud.ready.catch(function (er) { if (ses !== me) return; me.err = hintText(Y.errCode ? Y.errCode(er) : 'unknown'); me.fatal = true; paintMic(); });
         me.lvT = setInterval(function () { if (ses !== me) { clearInterval(me.lvT); return; } var on = me.cloud.level() > 0.02; if (on !== !!me.talk) { me.talk = on; paintMic(); } }, 120);
         paintMic();
         return;
@@ -608,7 +661,7 @@
         return;
       }
       if (s.cur) s.segs.push(s.cur);
-      clearTimeout(s.talkT);
+      clearTimeout(s.talkT); clearTimeout(s.wd);
       try { if (s.rec) { s.rec.onend = null; s.rec.stop(); } } catch (e) { /* 略過 */ }
       var text = finish(tidy(s.segs.concat(s.live ? [s.live] : []), s.lang), s.lang), dur = Math.max(1, Math.min(60, Math.round((Date.now() - s.t0) / 1000)));
       closeOv(s.el);

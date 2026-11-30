@@ -1045,6 +1045,7 @@
     if (wasVisible && !reduced()) frames(layer, [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(1.04)" }], 260, "cubic-bezier(.4,0,.8,.4)", { opacity: "0" }).then(done);
     else done();
     pill.hidden = !html.classList.contains("wos-legacy");
+    html.classList.toggle("wos-oncall", /^#\/call\//.test(location.hash));
   }
 
   /** 打開舊 App 的系統畫面（來電、AI 與語音…）；離開那個畫面就自動回到 WARMTH OS。其他路由不再開舊介面 */
@@ -1077,6 +1078,7 @@
     if (ignorePop > before) ignorePop = before;
   }
   function onRoute() {
+    html.classList.toggle("wos-oncall", /^#\/call\//.test(location.hash));
     if (!html.classList.contains("wos-legacy")) {
       // 舊 App 自己換路由（來電以外，例如掛斷後跳去的 #/chat/…）：不顯示，並讓它回到首頁
       if (booted && location.hash && !CALL_RE.test(location.hash)) legacyHome();

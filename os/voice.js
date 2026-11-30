@@ -1,0 +1,409 @@
+/* 語音設定（WARMTH OS）
+   - 麥克風狀態：權限、安全連線、目前會用哪一種辨識
+   - 測試麥克風：音量條＋實際辨識一句話（走跟聊天、通話一樣的路徑）
+   - 辨識方式：自動／瀏覽器／雲端（localStorage yw_asr_mode）、雲端服務（yw_asr_provider）、辨識語言（yw_asr_lang）
+   - 角色的聲音：每個角色的 data.voice（provider、voiceId、browserVoice、language、rate、pitch），可試聽再存（PUT /api/characters/:id）
+   雲端金鑰（ElevenLabs、Fish、OpenAI）仍在「AI 與語音」設定，這裡只顯示狀態並提供捷徑。 */
+(function () {
+  'use strict';
+  var W = window.WOS;
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var TOP = (function () { try { return window.top; } catch (e) { return window; } })();
+  var Y = function () { try { return TOP.YWSTT || null; } catch (e) { return null; } };
+  var LS = (function () { try { return window.localStorage; } catch (e) { return null; } })();
+  function lsGet(k) { try { return LS.getItem(k) || ''; } catch (e) { return ''; } }
+  function lsSet(k, v) { try { if (v) LS.setItem(k, v); else LS.removeItem(k); } catch (e) { /* 略過 */ } }
+  function hint(code) { try { if (TOP.YWVoiceHint) return TOP.YWVoiceHint(code); } catch (e) { /* 略過 */ } return { title: '語音辨識發生問題', body: String(code) }; }
+
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var LANGS = [['zh-TW', '中文（台灣）'], ['cmn-Hans-CN', '普通話（簡體）'], ['yue-Hant-HK', '粵語'], ['en-US', 'English'], ['ja-JP', '日本語'], ['ko-KR', '한국어']];
+  var VLANGS = [['zh-TW', '中文（台灣）'], ['zh-CN', '中文（中國大陸）'], ['zh-HK', '粵語（香港）'], ['en-US', 'English'], ['ja-JP', '日本語'], ['ko-KR', '한국어']];
+  var PROVIDERS = [
+    { id: 'browser', label: '瀏覽器內建', sub: '免費・不用金鑰' },
+    { id: 'elevenlabs', label: 'ElevenLabs', sub: '最自然', key: 'elevenlabs' },
+    { id: 'fish', label: 'Fish Audio', sub: '中文好', key: 'fish' },
+    { id: 'openai', label: 'OpenAI', sub: 'TTS', key: 'openai' }
+  ];
+  var SAMPLE = { zh: '今天過得怎麼樣？我一直在等你回來。', en: 'How was your day? I was waiting for you.', ja: '今日はどうだった？ずっと待ってたよ。', ko: '오늘 하루 어땠어? 계속 기다리고 있었어.', yue: '今日過成點呀？我一直等緊你返嚟。' };
+  function sampleFor(lang) { lang = String(lang || 'zh-TW'); return /^ja/.test(lang) ? SAMPLE.ja : /^ko/.test(lang) ? SAMPLE.ko : /^en/.test(lang) ? SAMPLE.en : /HK|yue/.test(lang) ? SAMPLE.yue : SAMPLE.zh; }
+
+  var state = { perm: 'unknown', stt: null, keys: null, chars: [], loading: true, heard: '' };
+  var toastT = 0;
+  function toast(t) { var el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, 3200); }
+
+  // ---------- 讀資料 ----------
+  function load() {
+    var y = Y();
+    var pPerm = y && y.permission ? y.permission() : Promise.resolve('unknown');
+    var pStt = y && y.check ? y.check(true).catch(function () { return null; }) : Promise.resolve(null);
+    var pKeys = W.api('/api/settings/voice').catch(function () { return null; });
+    var pProv = W.api('/api/providers').catch(function () { return null; });
+    var pChars = W.api('/api/characters').catch(function () { return []; });
+    return Promise.all([pPerm, pStt, pKeys, pProv, pChars]).then(function (r) {
+      state.perm = r[0] || 'unknown';
+      state.stt = r[1];
+      var k = r[2] || {}, env = k.env || {};
+      var openai = !!(r[1] && r[1].openai);
+      state.keys = { elevenlabs: !!(k.elevenlabsKey || env.elevenlabs), fish: !!(k.fishKey || env.fish), openai: openai };
+      state.chars = (Array.isArray(r[4]) ? r[4] : []).filter(function (c) { return c && c.id; });
+      state.loading = false;
+      render();
+    });
+  }
+
+  // ---------- 畫面 ----------
+  function sttRoute() {
+    var y = Y(), mode = (y && y.mode) || 'auto';
+    if (y && y.use && y.use()) return { label: '雲端辨識', cls: 'ok' };
+    if (mode === 'cloud') return { label: '雲端（沒有金鑰）', cls: 'bad' };
+    if (SR) return { label: '瀏覽器辨識', cls: 'ok' };
+    return { label: '不支援', cls: 'bad' };
+  }
+  function permLabel() {
+    if (!window.isSecureContext) return { label: '不是 https', cls: 'bad' };
+    return { granted: { label: '已允許', cls: 'ok' }, denied: { label: '被擋住', cls: 'bad' }, prompt: { label: '用時會詢問', cls: 'warn' } }[state.perm] || { label: '用時會詢問', cls: 'warn' };
+  }
+  function seg(name, items, cur) {
+    return '<div class="vseg" role="group" data-seg="' + name + '">' + items.map(function (it) {
+      return '<button type="button" data-v="' + esc(it[0]) + '" aria-pressed="' + (it[0] === cur) + '"' + (it[3] ? ' disabled' : '') + '>' + esc(it[1]) + (it[2] ? '<small>' + esc(it[2]) + '</small>' : '') + '</button>';
+    }).join('') + '</div>';
+  }
+  function select(name, items, cur) {
+    return '<div class="vsel"><select data-sel="' + name + '">' + items.map(function (it) {
+      return '<option value="' + esc(it[0]) + '"' + (it[0] === cur ? ' selected' : '') + '>' + esc(it[1]) + '</option>';
+    }).join('') + '</select></div>';
+  }
+  function sec(t, en) { return '<h3 class="sec"><i></i>' + esc(t) + '<em>' + esc(en) + '</em><b></b></h3>'; }
+  function avatar(c) {
+    var n = String(c.name || '?').trim().slice(0, 1);
+    return '<span class="vav">' + (c.avatar ? '<img src="' + esc(c.avatar) + '" alt="">' : esc(n)) + '</span>';
+  }
+  function voiceSummary(v) {
+    v = v || {};
+    var p = PROVIDERS.filter(function (x) { return x.id === (v.provider || 'browser'); })[0] || PROVIDERS[0];
+    var bits = [p.label];
+    if (p.id === 'browser' && v.browserVoice) bits.push(v.browserVoice);
+    if (p.id !== 'browser' && v.voiceId) bits.push(String(v.voiceId).slice(0, 14));
+    if (v.language) bits.push(v.language);
+    if (v.rate && Math.abs(v.rate - 1) > .01) bits.push('語速 ' + Number(v.rate).toFixed(2));
+    var warn = p.key && !state.keys[p.key] ? '（還沒填 ' + p.label + ' 金鑰，會改用瀏覽器朗讀）' : '';
+    return bits.join(' · ') + warn;
+  }
+
+  function render() {
+    var m = $('#main');
+    if (state.loading) return;
+    var y = Y(), mode = (y && y.mode) || 'auto', route = sttRoute(), perm = permLabel();
+    var cloudOk = !!(state.stt && (state.stt.elevenlabs || state.stt.openai));
+    var prov = lsGet('yw_asr_provider') || '';
+    var h = '';
+    h += '<section class="vhero">' +
+      '<small>MICROPHONE · SPEECH</small>' +
+      '<h2>' + (perm.cls === 'bad' ? '麥克風還不能用' : route.cls === 'bad' ? '辨識還沒準備好' : '可以用聲音說話') + '</h2>' +
+      '<p>' + (perm.cls === 'bad' && state.perm === 'denied' ? esc(hint('not-allowed').body) : !window.isSecureContext ? esc(hint('insecure').body) : '聊天的「按住說話」、語音通話都會用這裡的設定。先按「測試麥克風」確認聽得到你。') + '</p>' +
+      '<div class="vstat">' +
+        '<div><em>麥克風權限</em><b class="' + perm.cls + '">' + esc(perm.label) + '</b></div>' +
+        '<div><em>辨識方式</em><b class="' + route.cls + '">' + esc(route.label) + '</b></div>' +
+        '<div><em>雲端金鑰</em><b class="' + (cloudOk ? 'ok' : 'warn') + '">' + (cloudOk ? (state.stt.elevenlabs ? 'ElevenLabs' : 'OpenAI') : '未設定') + '</b></div>' +
+      '</div></section>';
+
+    h += sec('測試麥克風', 'MIC TEST');
+    h += '<div class="gc vtest">' +
+      '<div class="vmeter" id="meter" aria-hidden="true">' + new Array(33).join('<i></i>') + '</div>' +
+      '<div class="vheard" id="heard" aria-live="polite">' + (state.heard || '<span class="ph">按下面的按鈕，說一句話。</span>') + '</div>' +
+      '<div class="row2"><button type="button" class="btn p" data-act="test" id="testBtn">測試麥克風</button></div>' +
+    '</div>';
+
+    h += sec('辨識方式', 'RECOGNITION');
+    h += '<div class="gc form">' +
+      '<label class="fld"><span>用哪一種辨識</span>' + seg('mode', [['auto', '自動', '建議'], ['browser', '瀏覽器', SR ? '免費' : '不支援', !SR], ['cloud', '雲端', cloudOk ? '已設定' : '需要金鑰']], mode) + '</label>' +
+      '<label class="fld"><span>雲端服務<em>兩個金鑰都有時優先用哪個</em></span>' + seg('prov', [['', '自動'], ['elevenlabs', 'ElevenLabs', state.stt && state.stt.elevenlabs ? '' : '未設定'], ['openai', 'OpenAI', state.stt && state.stt.openai ? '' : '未設定']], prov) + '</label>' +
+      '<label class="fld"><span>辨識語言</span>' + select('asrlang', LANGS, lsGet('yw_asr_lang') || 'zh-TW') + '</label>' +
+      '<p class="note">自動：iPhone、加到主畫面的 App、或瀏覽器沒有內建辨識時，若有金鑰就用雲端，其他情況用瀏覽器內建（Chrome 會送到 Google 辨識，Safari 用 Siri 聽寫）。</p>' +
+      '<div class="row2"><button type="button" class="btn" data-act="keys">到「AI 與語音」填金鑰</button></div>' +
+    '</div>';
+
+    h += sec('角色的聲音', 'CHARACTER VOICES');
+    if (!state.chars.length) h += '<div class="gc empty">還沒有角色。建立角色後就能在這裡設定 TA 的聲音。</div>';
+    else h += '<div class="gc list">' + state.chars.map(function (c) {
+      return '<div class="vchar" data-char="' + esc(c.id) + '">' + avatar(c) +
+        '<button type="button" class="t" data-act="edit" data-id="' + esc(c.id) + '" style="text-align:left"><b>' + esc(c.name) + '</b><span>' + esc(voiceSummary(c.data && c.data.voice)) + '</span></button>' +
+        '<button type="button" class="vplay" data-act="hear" data-id="' + esc(c.id) + '" aria-label="試聽 ' + esc(c.name) + ' 的聲音"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></button></div>';
+    }).join('') + '</div>';
+    h += '<p class="note">沒有雲端金鑰時一律用這台裝置的瀏覽器朗讀；iPhone、Android、電腦內建的中文聲音不一樣。</p>';
+    m.innerHTML = h;
+  }
+
+  // ---------- 測試麥克風 ----------
+  var test = null;
+  function meterLoop() {
+    if (!test) return;
+    var bars = document.querySelectorAll('#meter i'), lv = 0;
+    if (test.an) { test.an.getByteTimeDomainData(test.buf); var s = 0; for (var i = 0; i < test.buf.length; i++) { var v = (test.buf[i] - 128) / 128; s += v * v; } lv = Math.sqrt(s / test.buf.length); }
+    else if (test.cloud && test.cloud.level) lv = test.cloud.level();
+    test.hist.push(lv); if (test.hist.length > bars.length) test.hist.shift();
+    for (var j = 0; j < bars.length; j++) { var x = test.hist[j] || 0; bars[j].style.height = Math.max(4, Math.min(46, 4 + x * 260)) + 'px'; }
+    test.raf = requestAnimationFrame(meterLoop);
+  }
+  function heard(html) { state.heard = html; var el = $('#heard'); if (el) el.innerHTML = html; }
+  function stopTest(msg) {
+    if (!test) return;
+    var t = test; test = null;
+    cancelAnimationFrame(t.raf); clearTimeout(t.timer); clearTimeout(t.wd);
+    try { if (t.rec) { t.rec.onend = null; t.rec.stop(); } } catch (e) { /* 略過 */ }
+    try { if (t.stream) t.stream.getTracks().forEach(function (k) { k.stop(); }); } catch (e) { /* 略過 */ }
+    try { if (t.ctx) t.ctx.close(); } catch (e) { /* 略過 */ }
+    var m = $('#meter'); if (m) m.classList.remove('on');
+    var b = $('#testBtn'); if (b) b.textContent = '測試麥克風';
+    if (msg) heard(msg);
+  }
+  function failTest(code) {
+    var hh = hint(code);
+    stopTest('<b>' + esc(hh.title) + '</b><br><span class="ph">' + esc(hh.body) + '</span>');
+    load();
+  }
+  function startTest() {
+    if (test) { stopTest(); return; }
+    if (!window.isSecureContext) { failTest('insecure'); return; }
+    try { if (TOP.YWAudioUnlock) TOP.YWAudioUnlock(); } catch (e) { /* 略過 */ }
+    var y = Y();
+    test = { hist: [], text: '' };
+    $('#testBtn').textContent = '停止';
+    $('#meter').classList.add('on');
+    heard('<span class="ph">正在聽…說一句話（最多 8 秒）</span>');
+    if (y && y.use && y.use()) {
+      // 雲端：錄 5 秒送去辨識
+      var me = test;
+      me.cloud = y.record();
+      me.cloud.ready.then(function () { if (test === me) meterLoop(); }, function (er) { if (test === me) failTest(y.errCode ? y.errCode(er) : 'unknown'); });
+      me.timer = setTimeout(function () {
+        if (test !== me) return;
+        heard('<span class="ph">辨識中…</span>');
+        var c = me.cloud; me.cloud = null;
+        stopTest();
+        c.stop().then(function (t) { heard(t ? esc(t) + '<br><span class="ph">✓ 雲端辨識正常</span>' : '<span class="ph">沒有聽到聲音。請靠近麥克風再試一次。</span>'); }, function (er) { heard('<b>雲端辨識失敗</b><br><span class="ph">' + esc(er && er.message || '連線失敗') + '</span>'); });
+      }, 5000);
+      return;
+    }
+    if (!SR) { failTest('unsupported'); return; }
+    var me2 = test;
+    // 先開麥克風拿音量（同時觸發權限詢問），再開瀏覽器辨識
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function (stream) {
+      if (test !== me2) { stream.getTracks().forEach(function (k) { k.stop(); }); return; }
+      me2.stream = stream;
+      try {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        me2.ctx = new AC(); var src = me2.ctx.createMediaStreamSource(stream);
+        me2.an = me2.ctx.createAnalyser(); me2.an.fftSize = 512; me2.buf = new Uint8Array(me2.an.fftSize); src.connect(me2.an);
+        if (me2.ctx.state !== 'running') me2.ctx.resume().catch(function () {});
+      } catch (e) { me2.an = null; }
+      meterLoop();
+      var rec = new SR();
+      me2.rec = rec;
+      rec.lang = lsGet('yw_asr_lang') || 'zh-TW'; rec.interimResults = true; rec.continuous = false;
+      me2.wd = setTimeout(function () { if (test === me2 && !me2.started) failTest('no-start'); }, 4500);
+      rec.onstart = rec.onaudiostart = function () { me2.started = true; clearTimeout(me2.wd); };
+      rec.onresult = function (ev) {
+        if (test !== me2) return;
+        var fin = '', mid = '';
+        for (var i = 0; i < ev.results.length; i++) { var r = ev.results[i]; if (r.isFinal) fin += r[0].transcript; else mid += r[0].transcript; }
+        me2.text = fin.trim();
+        heard(esc(me2.text) + (mid ? '<i>' + esc(mid) + '</i>' : '') || '<span class="ph">正在聽…</span>');
+      };
+      rec.onerror = function (ev) {
+        if (test !== me2) return;
+        var code = ev && ev.error;
+        if (code === 'no-speech') { stopTest('<span class="ph">沒有聽到聲音。請靠近麥克風再試一次。</span>'); return; }
+        if (code === 'aborted') return;
+        failTest(code || 'unknown');
+      };
+      rec.onend = function () {
+        if (test !== me2) return;
+        var t = me2.text;
+        stopTest(t ? esc(t) + '<br><span class="ph">✓ 瀏覽器辨識正常</span>' : '<span class="ph">沒有聽到聲音。請靠近麥克風再試一次。</span>');
+        load();
+      };
+      try { rec.start(); } catch (e) { failTest('no-start'); }
+      me2.timer = setTimeout(function () { if (test === me2) { try { rec.stop(); } catch (e) { stopTest(); } } }, 8000);
+    }, function (er) {
+      if (test !== me2) return;
+      var y2 = Y();
+      failTest(y2 && y2.errCode ? y2.errCode(er) : 'not-allowed');
+    });
+  }
+
+  // ---------- 試聽 ----------
+  var playing = null;
+  function stopPlay() {
+    if (!playing) return;
+    try { if (playing.audio) playing.audio.pause(); } catch (e) { /* 略過 */ }
+    try { if (playing.url) URL.revokeObjectURL(playing.url); } catch (e) { /* 略過 */ }
+    try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) { /* 略過 */ }
+    if (playing.btn) playing.btn.classList.remove('on');
+    playing = null;
+  }
+  function voicesFor(lang) {
+    if (!window.speechSynthesis) return [];
+    var all = window.speechSynthesis.getVoices() || [], pre = String(lang || 'zh').slice(0, 2).toLowerCase();
+    var list = all.filter(function (v) { return String(v.lang || '').toLowerCase().indexOf(pre) === 0; });
+    return list.length ? list : all;
+  }
+  function browserSay(text, v, btn) {
+    if (!window.speechSynthesis) { toast('這個瀏覽器不能朗讀'); return; }
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = v.language || 'zh-TW'; u.rate = v.rate || 1; u.pitch = v.pitch || 1;
+    var vv = (window.speechSynthesis.getVoices() || []).filter(function (x) { return x.name === v.browserVoice; })[0];
+    if (vv) u.voice = vv;
+    else if (!voicesFor(u.lang).some(function (x) { return String(x.lang).toLowerCase().indexOf(String(u.lang).slice(0, 2).toLowerCase()) === 0; })) toast('這台裝置沒有「' + u.lang + '」的朗讀聲音，會用預設聲音');
+    var me = { btn: btn };
+    stopPlay(); playing = me;
+    if (btn) btn.classList.add('on');
+    u.onend = u.onerror = function () { if (playing === me) stopPlay(); };
+    window.speechSynthesis.speak(u);
+  }
+  function hear(c, v, text, btn) {
+    v = v || (c.data && c.data.voice) || { provider: 'browser' };
+    text = text || sampleFor(v.language);
+    try { if (TOP.YWAudioUnlock) TOP.YWAudioUnlock(); } catch (e) { /* 略過 */ }
+    if (playing && playing.btn === btn) { stopPlay(); return; }
+    var p = v.provider || 'browser';
+    if (p === 'browser') { browserSay(text, v, btn); return; }
+    var pk = PROVIDERS.filter(function (x) { return x.id === p; })[0];
+    if (pk && pk.key && !state.keys[pk.key]) { toast('還沒有填 ' + pk.label + ' 的金鑰，先用瀏覽器朗讀'); browserSay(text, v, btn); return; }
+    if (p !== 'openai' && !v.voiceId) { toast('請先填 Voice ID'); return; }
+    var me = { btn: btn };
+    stopPlay(); playing = me;
+    if (btn) btn.classList.add('on');
+    TOP.fetch('/api/tts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: text, characterId: c.id, voice: v }) }).then(function (res) {
+      if (playing !== me) return null;
+      if (res.status === 200) return res.blob();
+      if (res.status === 204) throw new Error('雲端語音沒有回應（可能是金鑰或 Voice ID 不對）');
+      return res.json().then(function (j) { throw new Error(j && j.error || ('HTTP ' + res.status)); }, function () { throw new Error('HTTP ' + res.status); });
+    }).then(function (blob) {
+      if (!blob || playing !== me) return;
+      me.url = URL.createObjectURL(blob);
+      me.audio = new Audio(me.url);
+      me.audio.onended = me.audio.onerror = function () { if (playing === me) stopPlay(); };
+      return me.audio.play().catch(function () { if (playing === me) { stopPlay(); toast('瀏覽器擋住了播放，再按一次試聽'); } });
+    }).catch(function (e) {
+      if (playing === me) stopPlay();
+      toast('試聽失敗：' + (e && e.message ? e.message : '連線失敗'));
+    });
+  }
+
+  // ---------- 角色聲音編輯 ----------
+  var ed = null;
+  function charOf(id) { return state.chars.filter(function (c) { return c.id === id; })[0] || null; }
+  function openEditor(id) {
+    var c = charOf(id); if (!c) return;
+    var v = Object.assign({ provider: 'browser', rate: 1, pitch: 1 }, (c.data && c.data.voice) || {});
+    ed = { c: c, v: v, sample: sampleFor(v.language) };
+    renderEditor();
+    var sh = $('#sheet');
+    sh.hidden = false; sh.classList.add('in');
+    requestAnimationFrame(function () { requestAnimationFrame(function () { sh.classList.remove('in'); }); });
+  }
+  function closeEditor() {
+    stopPlay();
+    var sh = $('#sheet');
+    sh.classList.add('in');
+    setTimeout(function () { sh.hidden = true; sh.innerHTML = ''; ed = null; }, 260);
+  }
+  function renderEditor() {
+    if (!ed) return;
+    var v = ed.v, p = v.provider || 'browser';
+    var provItems = PROVIDERS.map(function (x) { return [x.id, x.label, x.key && !state.keys[x.key] ? '未設金鑰' : x.sub]; });
+    var body = '';
+    body += '<label class="fld"><span>聲音來源</span>' + '<div class="vseg" role="group" data-seg="prov2" style="grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row">' + provItems.map(function (it) {
+      return '<button type="button" data-v="' + it[0] + '" aria-pressed="' + (it[0] === p) + '">' + esc(it[1]) + '<small>' + esc(it[2]) + '</small></button>';
+    }).join('') + '</div></label>';
+    body += '<label class="fld"><span>語言</span>' + select('vlang', VLANGS, v.language || 'zh-TW') + '</label>';
+    if (p === 'browser') {
+      var vs = voicesFor(v.language || 'zh-TW');
+      var items = [['', '自動（這台裝置的預設）']].concat(vs.map(function (x) { return [x.name, x.name + (x.localService ? '' : '（線上）')]; }));
+      body += '<label class="fld"><span>瀏覽器聲音<em>' + (vs.length ? '這台裝置有 ' + vs.length + ' 個' : '讀取中…') + '</em></span>' + select('bvoice', items, v.browserVoice || '') + '</label>';
+      body += '<label class="fld"><span>音高</span><div class="vrange"><input type="range" min="0.5" max="1.6" step="0.05" data-rng="pitch" value="' + (v.pitch || 1) + '"><output>' + Number(v.pitch || 1).toFixed(2) + '</output></div></label>';
+    } else {
+      var ph = p === 'openai' ? '例如 alloy、nova、shimmer' : p === 'fish' ? 'Fish Audio 的 reference_id' : 'ElevenLabs 的 Voice ID';
+      body += '<label class="fld"><span>' + (p === 'openai' ? '聲音名稱' : 'Voice ID') + '</span><div class="inp"><input type="text" data-in="voiceId" value="' + esc(v.voiceId || '') + '" placeholder="' + esc(ph) + '" autocomplete="off" spellcheck="false"></div></label>';
+      if (p === 'elevenlabs') body += '<label class="fld"><span>日文用的 Voice ID<em>選填：句子有假名時改用這個</em></span><div class="inp"><input type="text" data-in="voiceIdJa" value="' + esc(v.voiceIdJa || '') + '" autocomplete="off" spellcheck="false"></div></label>';
+      var pk = PROVIDERS.filter(function (x) { return x.id === p; })[0];
+      if (pk && pk.key && !state.keys[pk.key]) body += '<p class="note"><b>還沒有填 ' + esc(pk.label) + ' 的金鑰。</b>沒有金鑰時，TA 會改用瀏覽器朗讀。</p>';
+    }
+    body += '<label class="fld"><span>語速</span><div class="vrange"><input type="range" min="0.7" max="1.3" step="0.05" data-rng="rate" value="' + (v.rate || 1) + '"><output>' + Number(v.rate || 1).toFixed(2) + '</output></div></label>';
+    body += '<label class="fld"><span>試聽句子</span><textarea class="vsample" data-in="sample" rows="2">' + esc(ed.sample) + '</textarea></label>';
+    $('#sheet').innerHTML = '<div class="card" role="document"><div class="vhead">' + avatar(ed.c) + '<h3 id="vs-title">' + esc(ed.c.name) + ' 的聲音</h3>' +
+      '<button type="button" class="x" data-act="close" aria-label="關閉"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
+      '<div class="vbody">' + body + '</div>' +
+      '<div class="vfoot"><button type="button" class="btn" data-act="try" id="tryBtn">試聽</button><button type="button" class="btn p" data-act="save">儲存</button></div></div>';
+  }
+  function saveEditor() {
+    if (!ed) return;
+    var c = ed.c, v = {};
+    Object.keys(ed.v).forEach(function (k) { if (ed.v[k] !== '' && ed.v[k] != null) v[k] = ed.v[k]; });
+    var btn = $('[data-act="save"]'); if (btn) btn.disabled = true;
+    W.api('/api/characters/' + encodeURIComponent(c.id), { method: 'PUT', body: { data: { voice: v } } }).then(function (res) {
+      var nc = res && res.id ? res : null;
+      c.data = Object.assign({}, c.data || {}, { voice: nc && nc.data && nc.data.voice ? nc.data.voice : v });
+      toast('已儲存 ' + c.name + ' 的聲音');
+      closeEditor(); render();
+    }).catch(function (e) { if (btn) btn.disabled = false; toast('沒有存成功：' + (e && e.message || '請再試一次')); });
+  }
+
+  // ---------- 事件 ----------
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-act],[data-seg] button');
+    if (!t) return;
+    var seg = t.closest('[data-seg]');
+    if (seg && !t.hasAttribute('data-act')) {
+      if (t.disabled) return;
+      var name = seg.getAttribute('data-seg'), val = t.getAttribute('data-v');
+      if (name === 'mode') {
+        var y = Y();
+        if (y && y.setMode) y.setMode(val); else lsSet('yw_asr_mode', val === 'auto' ? '' : val);
+        if (val === 'cloud' && !(state.stt && (state.stt.elevenlabs || state.stt.openai))) toast('雲端辨識需要 ElevenLabs 或 OpenAI 金鑰，沒填的話會沒辦法辨識');
+        render(); return;
+      }
+      if (name === 'prov') { lsSet('yw_asr_provider', val); render(); return; }
+      if (name === 'prov2' && ed) { ed.v.provider = val; renderEditor(); return; }
+      return;
+    }
+    var a = t.getAttribute('data-act');
+    if (a === 'back') { if (ed) closeEditor(); else { stopTest(); stopPlay(); W.back(); } return; }
+    if (a === 'test') { startTest(); return; }
+    if (a === 'keys') { W.go('AI.html', t); return; }
+    if (a === 'edit') { openEditor(t.getAttribute('data-id')); return; }
+    if (a === 'hear') { var c = charOf(t.getAttribute('data-id')); if (c) hear(c, null, null, t); return; }
+    if (a === 'close') { closeEditor(); return; }
+    if (a === 'try' && ed) { hear(ed.c, ed.v, ed.sample, t); return; }
+    if (a === 'save') { saveEditor(); return; }
+  });
+  document.addEventListener('change', function (e) {
+    var s = e.target;
+    if (s.matches('[data-sel="asrlang"]')) { lsSet('yw_asr_lang', s.value); toast('辨識語言：' + s.options[s.selectedIndex].text); return; }
+    if (!ed) return;
+    if (s.matches('[data-sel="vlang"]')) {
+      var old = ed.v.language; ed.v.language = s.value;
+      if (ed.sample === sampleFor(old)) ed.sample = sampleFor(s.value);
+      ed.v.browserVoice = '';
+      renderEditor(); return;
+    }
+    if (s.matches('[data-sel="bvoice"]')) { ed.v.browserVoice = s.value; return; }
+  });
+  document.addEventListener('input', function (e) {
+    var s = e.target;
+    if (!ed) return;
+    if (s.matches('[data-rng]')) { var k = s.getAttribute('data-rng'); ed.v[k] = Number(s.value); var o = s.parentNode.querySelector('output'); if (o) o.textContent = Number(s.value).toFixed(2); return; }
+    if (s.matches('[data-in="sample"]')) { ed.sample = s.value; return; }
+    if (s.matches('[data-in]')) { ed.v[s.getAttribute('data-in')] = s.value.trim(); }
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && ed) closeEditor(); });
+  // Chrome 第一次讀取時聲音清單是空的，要等 voiceschanged
+  if (window.speechSynthesis && window.speechSynthesis.addEventListener) window.speechSynthesis.addEventListener('voiceschanged', function () { if (ed && (ed.v.provider || 'browser') === 'browser') renderEditor(); });
+  window.addEventListener('pagehide', function () { stopTest(); stopPlay(); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { stopTest(); stopPlay(); } else if (!state.loading) load(); });
+
+  if (!W || !W.api) { $('#main').innerHTML = '<p class="loading">請從 WARMTH OS 的設定打開這一頁</p>'; return; }
+  load().catch(function () { $('#main').innerHTML = '<div class="gc empty" style="margin-top:90px">讀不到設定。請從 WARMTH OS 的設定打開這一頁。</div>'; });
+})();

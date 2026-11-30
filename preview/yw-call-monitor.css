@@ -16,3 +16,9 @@
 .ywa-rec{flex:0 0 8px;background:#d41d1f}
 @media(max-width:480px){.ywa-callviz{margin-top:10px}.ywa-callviz canvas{height:48px}.ywa-asr-status{font-size:11.5px;min-height:30px}}
 @media(prefers-reduced-motion:reduce){.call .top>div:first-child,.call .top>div:first-child:after{transition:none}.call .top>div:first-child{filter:none}.ywa-rec{animation:none}}
+/* 通話控制列：聊天輸入列的 .cbtn（40×40 圓鈕）也會套到通話按鈕上，把圖示和文字擠到下一排。只在通話畫面還原。 */
+.call .ctrls .cbtn{width:auto;height:auto;border-radius:0;display:flex;flex-direction:column;align-items:center;gap:8px;place-items:normal}
+.call .typebox .cbtn{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;gap:0}
+.call .typebox input{min-width:0;flex:1}
+/* 系統提示：說明可能有兩三行（例如麥克風權限怎麼開），不要截成一行 */
+.toast .b.ellipsis{white-space:normal;overflow:visible;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;line-height:1.5}

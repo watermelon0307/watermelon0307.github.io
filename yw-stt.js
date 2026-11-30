@@ -97,7 +97,48 @@
   // ---------- 麥克風與音量 ----------
   var stream = null, actx = null, srcNode = null, an = null, buf = null, users = 0;
   function status(st, err) { try { document.dispatchEvent(new CustomEvent('yw-asr-status', { detail: err ? { state: st, error: err } : { state: st } })); } catch (e) { /* 略過 */ } }
-  function errCode(e) { var n = e && e.name; return n === 'NotAllowedError' || n === 'SecurityError' ? 'not-allowed' : n === 'NotFoundError' || n === 'NotReadableError' ? 'audio-capture' : 'unknown'; }
+  function errCode(e) {
+    var n = e && e.name;
+    if (!window.isSecureContext) return 'insecure';
+    if (n === 'NotAllowedError' || n === 'SecurityError' || n === 'PermissionDeniedError') return 'not-allowed';
+    if (n === 'NotFoundError' || n === 'DevicesNotFoundError' || n === 'OverconstrainedError') return 'no-device';
+    if (n === 'NotReadableError' || n === 'TrackStartError' || n === 'AbortError') return 'audio-capture';
+    return 'unknown';
+  }
+  // 麥克風權限狀態：granted／denied／prompt／unknown（Safari 舊版沒有 permissions API）
+  function permission() {
+    try {
+      if (!navigator.permissions || !navigator.permissions.query) return Promise.resolve('unknown');
+      return navigator.permissions.query({ name: 'microphone' }).then(function (r) { return r.state || 'unknown'; }, function () { return 'unknown'; });
+    } catch (e) { return Promise.resolve('unknown'); }
+  }
+  // 依錯誤碼與平台給出中文說明（通話、聊天、設定頁共用）
+  var ANDROID = /Android/i.test(navigator.userAgent);
+  function hint(code) {
+    var how = IOS ? '到 iPhone「設定 → Safari → 麥克風」選「允許」，或點網址列左邊的「大小」→ 網站設定 → 麥克風。'
+      : ANDROID ? '點網址列左邊的鎖頭 → 權限 → 麥克風 → 允許，然後重新整理。'
+      : '點網址列左邊的鎖頭（或設定圖示）→ 麥克風 → 允許，然後重新整理。';
+    switch (code) {
+      case 'not-allowed': case 'service-not-allowed':
+        return { title: '麥克風被擋住了', body: '這個網站還沒有使用麥克風的權限。' + how };
+      case 'insecure':
+        return { title: '這個網址不能開麥克風', body: '瀏覽器只允許 https 網址使用麥克風。請用 https 開啟餘溫（例如 GitHub Pages 的網址）。' };
+      case 'no-device':
+        return { title: '找不到麥克風', body: '這台裝置沒有偵測到麥克風。請接上耳機或麥克風再試一次。' };
+      case 'audio-capture':
+        return { title: '麥克風被占用', body: '麥克風可能正被其他 App 或分頁使用（例如視訊會議）。關掉它們再試一次。' };
+      case 'no-start':
+        return { title: '瀏覽器的語音辨識沒有回應', body: (IOS ? '請確認 iPhone「設定 → 一般 → 鍵盤 → 啟用聽寫」已開啟。' : '這個瀏覽器可能沒有提供語音辨識（例如 Firefox、Brave）。') + '可以改用打字，或在「設定 → 語音」改用雲端辨識（需要 ElevenLabs 或 OpenAI 金鑰）。' };
+      case 'network': case 'network-repeat':
+        return { title: '語音辨識連不上', body: '瀏覽器內建的辨識需要網路（Chrome 會送到 Google）。請檢查網路，或在「設定 → 語音」改用雲端辨識。' };
+      case 'language-not-supported':
+        return { title: '不支援這個辨識語言', body: '請在「設定 → 語音」換一個辨識語言。' };
+      case 'unsupported':
+        return { title: '這個瀏覽器不能語音辨識', body: '可以改用打字；Chrome、Edge、Safari 都支援語音辨識。' };
+      default:
+        return { title: '語音辨識發生問題', body: '請再試一次。如果一直失敗，可以到「設定 → 語音 → 測試麥克風」檢查。' };
+    }
+  }
   function openMic() {
     users++;
     if (stream && stream.active) return Promise.resolve(stream);
@@ -239,6 +280,13 @@
     listen: listen,
     record: record,
     transcribe: transcribe,
-    toTW: toTW
+    toTW: toTW,
+    hint: hint,
+    errCode: errCode,
+    permission: permission,
+    get secure() { return !!window.isSecureContext; },
+    get browserSR() { return HAS_SR; }
   };
+  // 給打包過的舊 App（通話畫面）用的捷徑
+  window.YWVoiceHint = hint;
 })();

@@ -138,6 +138,9 @@ html.wos-dreaming #wos-pets, html.wos-dreaming #wos-pet-menu, html.wos-dreaming 
   visibility: hidden !important; opacity: 0 !important; pointer-events: none !important;
 }
 
+/* 通話畫面：底部全是通話按鈕與打字列，回桌面的膠囊改到右上角 */
+html.wos-oncall .wos-pill { top: calc(env(safe-area-inset-top, 0px) + 118px); bottom: auto; height: 40px; }
+
 /* 舊介面模式時，右下角回到 WARMTH OS 的按鈕 */
 .wos-pill {
   position: fixed; z-index: 10010; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 164px);

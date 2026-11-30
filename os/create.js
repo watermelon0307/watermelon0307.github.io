@@ -908,7 +908,7 @@
       appearance: appearance, persona: persona, background: background,
       personality: { rational: dm.rat, humor: dm.hum, candor: dm.emo, clingy: clamp(Math.round(dm.soc * 0.75 + (hasTag('黏人') ? 25 : 0) + (d.attach === 'anxious' ? 20 : d.attach === 'avoidant' ? -20 : 0)), 0, 100), empathy: clamp(Math.round(55 + (hasTag('溫柔') ? 15 : 0) - (hasTag('毒舌') ? 10 : 0) + (dm.stab - 50) * 0.3), 5, 95) },
       speech: { catchphrases: d.catchphrases.slice(0, 3), emojis: [], length: d.length, callUser: d.callUser.trim(), notes: clip(notes, 200) },
-      voice: { provider: 'browser', rate: +d.rate || 1, pitch: +d.pitch || 1 },
+      voice: { provider: 'browser', rate: +d.rate || 1, pitch: +d.pitch || 1, language: ({ 'yue-HK': 'zh-HK' })[d.voiceLang] || d.voiceLang || 'zh-TW' },
       opening: d.opening.trim(),
       proactiveOff: d.proactive === 'off', proactiveDailyCap: cap,
       activeness: d.proactive === 'off' ? 0 : d.proactive === 'low' ? 30 : d.proactive === 'custom' ? 65 : 55,

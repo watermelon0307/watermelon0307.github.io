@@ -83,11 +83,28 @@
   function graphFor(media) {
     if (mediaGraphs.has(media)) return mediaGraphs.get(media);
     try {
-      const AC=window.AudioContext||window.webkitAudioContext; if(!AC)return null;
-      if(!actx){actx=new AC();analyser=actx.createAnalyser();analyser.fftSize=128;analyser.smoothingTimeConstant=.78;analyser.connect(actx.destination);freqData=new Uint8Array(analyser.frequencyBinCount);}
+      // iOS：AudioContext 只能在使用者點擊時啟動。還沒啟動就把 <audio> 接進來，聲音會整個消失，
+      // 所以只有在 context 已經是 running 時才接（之前沒接到的元素照常直接播放，只是沒有音波）。
+      if(!actx||actx.state!=="running")return null;
       const src=actx.createMediaElementSource(media); src.connect(analyser); mediaGraphs.set(media,src); return src;
     } catch { return null; }
   }
+  function ensureCtx(){
+    const AC=window.AudioContext||window.webkitAudioContext; if(!AC)return null;
+    if(!actx){actx=new AC();analyser=actx.createAnalyser();analyser.fftSize=128;analyser.smoothingTimeConstant=.78;analyser.connect(actx.destination);freqData=new Uint8Array(analyser.frequencyBinCount);}
+    return actx;
+  }
+  // 在使用者點擊當下解鎖音訊（iOS Safari 需要）：啟動 AudioContext、播一段靜音、預熱瀏覽器朗讀
+  let spokeWarm=false;
+  function unlock(){
+    try{
+      const c=ensureCtx(); if(c&&c.state!=="running"){c.resume().catch(()=>{});const b=c.createBuffer(1,1,22050),n=c.createBufferSource();n.buffer=b;n.connect(c.destination);n.start(0);}
+      if(!spokeWarm&&window.speechSynthesis&&IOS_DEV){spokeWarm=true;const u=new SpeechSynthesisUtterance(" ");u.volume=0;window.speechSynthesis.speak(u);}
+    }catch{}
+  }
+  const IOS_DEV=/iP(hone|ad|od)/.test(navigator.platform)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  window.YWAudioUnlock=unlock;
+  ["pointerdown","touchend","keydown"].forEach(t=>document.addEventListener(t,unlock,{capture:true,passive:true}));
   function hookMedia(media){ media.addEventListener("play",()=>{graphFor(media);actx?.resume().catch(()=>{});});
     if(media!==audio){media.addEventListener("play",()=>duck(true));media.addEventListener("ended",()=>duck(false));media.addEventListener("pause",()=>duck(false));}
   }
@@ -236,7 +253,7 @@
   let singCancel=null;
   async function startSing(i){if(S.singing)return;stopSing();audio.pause();const song=SONGS[i];S.singing=true;S.singSong=song;S.singLine="前奏…";render();
     const cfg=S.voiceCfg||S.voiceChar?.data?.voice||{provider:"browser"};let cancelled=false;let lineAudio=null;let oscillators=[];
-    const ctx=actx||new (window.AudioContext||window.webkitAudioContext)();actx=ctx;await ctx.resume().catch(()=>{});
+    const ctx=ensureCtx();if(!ctx)return;await ctx.resume().catch(()=>{});
     const stop=()=>{cancelled=true;window.speechSynthesis?.cancel();lineAudio?.pause();oscillators.forEach(o=>{try{o.stop()}catch{}});};singCancel=stop;
     try{
       for(const line of song.lines){if(cancelled)return;S.singLine=line.text;const lyric=$(".ywm-sing-lyric");if(lyric)lyric.textContent=line.text;
@@ -262,7 +279,9 @@
   function callMemOn(){try{return localStorage.getItem("yw_call_memory")!=="off";}catch{return true;}}
 
   /* ---------- 音色 ---------- */
-  async function currentCharacter(){const cid=chatId();if(!cid)return null;try{const b=await fetch("/api/bootstrap").then(r=>r.json());const conv=(b.conversations||[]).find(c=>c.id===cid);const charId=conv?.members?.[0];const c=(b.characters||[]).find(c=>c.id===charId);if(c){settings.lastChatId=cid;persist();return c;}}catch{}return null;}
+  // 通話中（#/call/:id）：從通話紀錄找角色。WARMTH OS 的聊天不會寫 #/chat/ 路由，以前在這裡會顯示「尚未選擇角色」。
+  async function callCharacter(){const m=location.hash.match(/#\/call\/([^/?&#]+)/);if(!m)return null;try{const call=await fetch(`/api/calls/${m[1]}`).then(r=>r.ok?r.json():null);const id=call&&(call.characterId||call.call?.characterId);if(!id)return null;const c=await fetch(`/api/characters/${encodeURIComponent(id)}`).then(r=>r.ok?r.json():null);if(c&&c.id){const b=await fetch("/api/bootstrap").then(r=>r.json()).catch(()=>null);const conv=(b?.conversations||[]).find(x=>x.type==="direct"&&x.members?.[0]===c.id);if(conv){settings.lastChatId=conv.id;persist();}return c;}}catch{}return null;}
+  async function currentCharacter(){const byCall=await callCharacter();if(byCall)return byCall;const cid=chatId();if(!cid)return null;try{const b=await fetch("/api/bootstrap").then(r=>r.json());const conv=(b.conversations||[]).find(c=>c.id===cid);const charId=conv?.members?.[0];const c=(b.characters||[]).find(c=>c.id===charId);if(c){settings.lastChatId=cid;persist();return c;}}catch{}return null;}
   async function loadVoice(){S.voiceStatus=null;render();S.voiceChar=await currentCharacter();S.voiceCfg=Object.assign({provider:"browser",rate:1,pitch:1,stability:.4,similarity:.85,style:.35},S.voiceChar?.data?.voice||{});try{const k=await fetch("/api/settings/voice").then(r=>r.json());S.hasKey=!!(k.elevenlabsKey||k.env?.elevenlabs);}catch{S.hasKey=false;}render();}
   function voiceForm(){return {provider:$("#ywaProvider")?.value||"browser",voiceId:$("#ywaVoiceId")?.value.trim()||"",stability:+$("#yw_stability")?.value||.4,similarity:+$("#yw_similarity")?.value||.85,style:+$("#yw_style")?.value||.35,rate:+$("#yw_rate")?.value||1,pitch:+$("#yw_pitch")?.value||1,browserVoice:$("#ywaBrowserVoice")?.value||S.voiceCfg?.browserVoice,voiceName:$("#ywaVoiceName")?.value.trim()||"",language:$("#ywaLang")?.value||"zh-TW",previewText:$("#ywaPreview")?.value.trim()||""};}
   async function saveVoice(){if(!S.voiceChar)return toast("找不到目前角色",true);const v=Object.assign({},S.voiceCfg,voiceForm());try{const r=await fetch(`/api/characters/${encodeURIComponent(S.voiceChar.id)}`,{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({data:{voice:v}})});if(!r.ok)throw new Error((await r.json()).error||"保存失敗");S.voiceCfg=v;S.voiceStatus={kind:"ok",text:"音色已保存到角色，以後通話與語音都會沿用。"};render();}catch(e){S.voiceStatus={kind:"bad",text:e.message};render();}}

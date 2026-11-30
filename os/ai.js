@@ -337,6 +337,7 @@
       var c = catOfSaved(sv);
       ed.p = c.p; ed.ep = c.ep; ed.kind = sv.kind || c.p.kind || 'openai';
       ed.model = sv.model || '';
+      ed.think = sv.extra && (sv.extra.thinking === true || sv.extra.thinking === false || sv.extra.thinking === 'auto') ? sv.extra.thinking : (c.ep === 'ling' ? 'auto' : null);
       if (c.p.epInput && /^ep-/.test(ed.model)) { ed.epid = ed.model; }
       var f = c.p.groups ? findModel(c.p, sv.model) : null;
       ed.mobj = f ? f.m : null;
@@ -375,7 +376,8 @@
   function pickEp(id) {
     if (id === ed.ep) return;
     var old = ed.mobj, e = epOf(ed.p, id);
-    ed.ep = id; ed.base = ''; ed.test = null; ed.auto = '';
+    ed.ep = id; ed.base = ''; ed.test = null; ed.auto = ''; ed.think = null;
+    if (id === 'ling' && !ed.model) ed.model = 'inclusionAI/Ling-3.0-tiny';
     if (ed.p.groups) {
       var f = old && findModel(ed.p, old.id);
       if (f && groupOk(f.g)) ed.model = modelId(f.m, id);
@@ -459,6 +461,11 @@
       h += field('ed-key', 'API Key' + (e && e.keyless ? '<em>Ollama 不需要</em>' : ''), ed.key, keyPh, 'text', true);
       if (needBase()) h += field('ed-base', '服務網址<em>必填</em>', ed.base, (e && e.basePh) || p.basePh || 'https://…/v1', 'url');
       else h += '<details class="adv"' + (ed.base ? ' open' : '') + '><summary>進階：自訂服務網址</summary>' + field('ed-base', '服務網址', ed.base, baseNow() || '用預設', 'url') + '</details>';
+      if (e && e.local && e.id !== 'ollama') {
+        var tk = ed.think == null ? (e.id === 'ling' ? 'auto' : 'none') : String(ed.think);
+        h += '<label class="fld"><span>思考模式<em>模型支援 enable_thinking 時才有作用</em></span><div class="chips" role="group" aria-label="思考模式">' +
+          [['auto', '自動：聊天關、辯論與圓桌開'], ['true', '一律開'], ['false', '一律關'], ['none', '不送這個參數']].map(function (x) { return '<button type="button" class="chip" data-act="think" data-v="' + x[0] + '" aria-pressed="' + (tk === x[0]) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div></label>';
+      }
       h += '<label class="switch"><span>設為預設<small>所有角色都用這一家回覆</small></span><input class="sw" id="ed-def" type="checkbox" role="switch"' + (ed.makeDef ? ' checked' : '') + '></label>';
       h += '<div class="row2"><button type="button" class="btn" data-act="ed-test">' + ico('pulse') + '只測試</button><button type="button" class="btn p" data-act="ed-save">測試並儲存</button></div><div id="ed-res" aria-live="polite">' + resultHtml(ed.test) + '</div></div>';
       if (e && e.local) h += '<p class="note">本機和自架的模型不會使用「外部服務（MCP）」的工具，避免模型不支援時整段回覆失敗。</p>';
@@ -486,7 +493,16 @@
     var ep2 = $('#ed-epid'); if (ep2) ed.epid = ep2.value.trim();
   }
   function body() {
-    return { id: ed.editId || undefined, kind: ed.kind, preset: presetNow(), baseUrl: baseNow(), model: ed.epid || ed.model, apiKey: keyNow() };
+    var b = { id: ed.editId || undefined, kind: ed.kind, preset: presetNow(), baseUrl: baseNow(), model: ed.epid || ed.model, apiKey: keyNow() };
+    var e = curEp(), tk = ed.think == null ? (e && e.id === 'ling' ? 'auto' : null) : ed.think;
+    // 本機模型的額外參數：思考模式（Ling 等支援 chat_template_kwargs.enable_thinking 的模型）；Ling 另帶官方建議採樣參數
+    if (e && e.local && e.id !== 'ollama') {
+      var x = {};
+      if (tk === 'auto' || tk === true || tk === false) x.thinking = tk;
+      if (e.id === 'ling') { x.temperature = 1; x.top_p = 0.95; x.top_k = 20; }
+      b.extra = x;
+    }
+    return b;
   }
   function validate() {
     if (!ed.model && !ed.epid) return '請先選或填一個模型';
@@ -567,6 +583,7 @@
     else if (a === 'model') { readInputs(); ed.epid = ''; pickModel(+b.getAttribute('data-g'), +b.getAttribute('data-m')); }
     else if (a === 'icon-pick') { readInputs(); pickIcon(b.getAttribute('data-p')); }
     else if (a === 'icon-reset') { readInputs(); var o2 = icons(); delete o2[b.getAttribute('data-p')]; try { localStorage.setItem(ICON_KEY, JSON.stringify(o2)); } catch (er) {} renderEditor(); renderMain(); }
+    else if (a === 'think') { readInputs(); var tv = b.getAttribute('data-v'); ed.think = tv === 'true' ? true : tv === 'false' ? false : tv === 'auto' ? 'auto' : 'none'; renderEditor(); }
     else if (a === 'live') { readInputs(); ed.model = b.getAttribute('data-v'); ed.test = null; renderEditor(true); }
     else if (a === 'ed-test') runTest();
     else if (a === 'ed-save') save();

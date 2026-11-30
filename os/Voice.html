@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>語音</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Voice"></script>
+<link rel="stylesheet" href="ai.css">
+<link rel="stylesheet" href="voice.css">
+</head>
+<body>
+<div id="airoot" class="vroot" data-wos-root>
+  <div class="sky" aria-hidden="true"></div>
+  <header class="bar">
+    <button type="button" class="pill back" data-act="back" aria-label="回到設定"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>設定</button>
+    <h1>語音</h1>
+    <span class="bar-gap" aria-hidden="true"></span>
+  </header>
+  <main id="main" class="scroll" tabindex="-1">
+    <p class="loading" role="status">讀取中…</p>
+  </main>
+  <section id="sheet" class="sheet vsheet" hidden aria-modal="true" role="dialog" aria-labelledby="vs-title"></section>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</div>
+<script src="i18n.js"></script>
+<script src="voice.js"></script>
+</body>
+</html>
