@@ -395,7 +395,7 @@
     if (s2 !== sig) { sig = s2; buildRig(g); if (opened) rig.classList.add('open'); if (open) { var pp = rig.querySelector('[data-open="' + String(open).replace(/["\\]/g, '\\$&') + '"]'); if (pp) pp.classList.add('pull'); } }
     emp.hidden = !!all.length;
     if (!all.length) emp.innerHTML = '<h3>' + esc(F ? T('fav.empty.title', '還沒有收藏') : T('fav.unavailable', '收藏夾還沒載入')) + '</h3><p>' + esc(F ? T('fav.empty.body', '在聊天裡長按一則訊息，選「收藏」，它就會被收進這裡，之後可以慢慢回味。') : T('fav.reopen', '請從主畫面重新打開。')) + '</p>';
-    hint.textContent = all.length ? T('fav.hint', '點一個夾層，把卡片抽出來　·　拖曳可以轉動') : '';
+    hint.textContent = all.length ? T('fav.hint', '點夾層抽出卡片　·　拖曳轉動　·　點背板開合') : '';
     stage.classList.toggle('away', !!open);
     $('.fv-aura').style.opacity = open ? '0' : '1';
     deck.hidden = !open;
@@ -464,6 +464,7 @@
     if (d.moved || e.type === 'pointercancel') return;
     if (!opened) { setOpen(true); return; }
     var p = d.target.closest && d.target.closest('[data-open]');
+    if (!p && d.target.closest && (d.target.closest('.fx-back') || d.target.closest('.fx-lid'))) { setOpen(false); rig.style.removeProperty('--rx'); rig.style.removeProperty('--ry'); return; }   // 點背板或底托：合起來
     if (!p || !F) return;
     var key = p.getAttribute('data-open');
     busy = true; p.classList.add('pull');

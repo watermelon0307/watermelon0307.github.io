@@ -1467,6 +1467,22 @@
       '.wos-dial .ca-pill{opacity:0;pointer-events:none;transition:opacity .25s ease;cursor:pointer}.wos-dial.away .ca-pill{opacity:1;pointer-events:auto}' +
       '.wos-dial .ca-pill text{font-size:11px;fill:#ECF1F8;letter-spacing:.1em;font-family:inherit}' +
       '.wos-dial .ca-now{opacity:0;transition:opacity .3s}.wos-dial.away .ca-now{opacity:1}' +
+      '.wos-dial .ca-say,.wos-dial .ca-dig{transition:opacity .3s ease,fill .3s}' +
+      '.wos-dial.locket .ca-say,.wos-dial.locket .ca-dig,.wos-dial.locket .ca-date,.wos-dial.locket .ca-sub{opacity:0}' +
+      '.wos-dial .ca-lk{transform-box:fill-box;transform-origin:center;transform:scale(.16);opacity:0;transition:transform .5s cubic-bezier(.2,1.15,.3,1),opacity .26s ease;filter:drop-shadow(0 10px 22px rgba(4,8,22,.6))}' +
+      '.wos-dial.locket .ca-lk{transform:scale(1);opacity:1}' +
+      '.wos-dial .ca-blade{transform-box:fill-box;transform-origin:50% 100%;transition:transform .66s cubic-bezier(.3,.9,.2,1),opacity .5s ease}' +
+      '.wos-dial.locket .ca-blade{transform:translateY(-58px) rotate(46deg) scale(.7);opacity:0}' +
+      '.wos-dial .ca-pol{filter:drop-shadow(0 1.6px 2.4px rgba(70,56,30,.3))}' +
+      '.wos-dial .ca-hubt{font-family:' + SERIF + ';font-weight:600;font-size:13px;fill:#2A2F45;dominant-baseline:central;font-variant-numeric:lining-nums}' +
+      '.wos-dial .ca-cap{font-family:"Iansui","Noto Sans TC",sans-serif;font-size:6.4px;fill:#8A7C66;dominant-baseline:central}' +
+      '#wos-lk-view{position:fixed;inset:0;z-index:2147482000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;background:rgba(6,9,20,.78);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);animation:wosLkIn .3s ease both}' +
+      '#wos-lk-view .pol{background:#fff;padding:14px 14px 0;border-radius:6px;box-shadow:0 30px 70px -20px rgba(0,0,0,.8);transform:rotate(-2.2deg);animation:wosLkPol .5s cubic-bezier(.2,1.2,.3,1) both}' +
+      '#wos-lk-view img{display:block;width:260px;height:260px;object-fit:cover;border-radius:2px;background:#F3ECDF}' +
+      '#wos-lk-view .cap{height:54px;display:flex;align-items:center;justify-content:center;font-family:"Iansui","Noto Sans TC",sans-serif;font-size:19px;color:#6E6558;letter-spacing:.08em}' +
+      '#wos-lk-view .bt{display:flex;gap:10px}' +
+      '#wos-lk-view button{height:40px;padding:0 18px;border:0;border-radius:20px;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(236,241,248,.3);color:#ECF1F8;font-size:13px;letter-spacing:.12em;cursor:pointer}' +
+      '@keyframes wosLkIn{from{opacity:0}to{opacity:1}}@keyframes wosLkPol{from{opacity:0;transform:translateY(30px) rotate(6deg) scale(.86)}to{opacity:1;transform:rotate(-2.2deg)}}' +
       '.wos-dial .ca-ptr{transition:transform .14s ease;transform-box:fill-box;transform-origin:50% 0}.wos-dial.grab .ca-ptr{transform:scale(1.04)}' +
       '.wos-dial .ca-glass{transition:fill-opacity .18s}.wos-dial.grab .ca-glass{fill-opacity:1.6}';
     doc.head.appendChild(st);
@@ -1551,6 +1567,24 @@
       var dig = E('text', { x: CX, y: 252, 'class': 'ca-dig' }, g), dMain = E('tspan', {}, dig), dSec = E('tspan', { 'class': 'ca-sec', dx: 6 }, dig);
       var date = E('text', { x: CX, y: 284, 'class': 'ca-date ca-fadeable' }, g);
       var sub = E('text', { x: CX, y: 310, 'class': 'ca-sub ca-fadeable' }, g);
+      // ── 中間的相片盤：像相機光圈一樣打開，五格拍立得繞著轉（點中間開合）──
+      var cg = E('radialGradient', { id: 'caCream', cx: LX, cy: LY - 30, r: LR * 1.25, gradientUnits: 'userSpaceOnUse' }, defs);
+      E('stop', { offset: '0', 'stop-color': '#FFFDF8' }, cg); E('stop', { offset: '.6', 'stop-color': '#F5EEE1' }, cg); E('stop', { offset: '1', 'stop-color': '#E4D8C4' }, cg);
+      E('rect', { x: -17, y: -21, width: 34, height: 34, rx: 1.6 }, E('clipPath', { id: 'caPol' }, defs));
+      var lk = E('g', { 'class': 'ca-lk' }, g);
+      E('circle', { cx: LX, cy: LY, r: LR, fill: 'url(#caCream)', stroke: '#D1B991', 'stroke-width': 1.3 }, lk);
+      E('circle', { cx: LX, cy: LY, r: LR - 5.5, fill: 'none', stroke: '#BFA87C', 'stroke-opacity': .7, 'stroke-width': .7, 'stroke-dasharray': '1.2 4.2', 'stroke-linecap': 'round' }, lk);
+      E('circle', { cx: LX, cy: LY, r: ORB, fill: 'none', stroke: '#CDBB98', 'stroke-opacity': .5, 'stroke-width': .5 }, lk);
+      var wheel = E('g', {}, lk), slots = [];
+      for (i = 0; i < 5; i++) slots.push(E('g', { 'class': 'ca-pol' }, wheel));
+      E('circle', { cx: LX, cy: LY, r: 23, fill: '#FFFDF8', stroke: '#D1B991', 'stroke-width': 1 }, lk);
+      E('circle', { cx: LX, cy: LY, r: 19.5, fill: 'none', stroke: '#D9C9A6', 'stroke-width': .5 }, lk);
+      var hubT = E('text', { x: LX, y: LY + 1.5, 'class': 'ca-hubt' }, lk);
+      E('path', { d: 'M' + (LX - 4) + ' ' + (LY + 12) + 'h8', stroke: '#BFA87C', 'stroke-width': .8, 'stroke-linecap': 'round' }, lk);
+      for (i = 0; i < 5; i++) {   // 五片光圈葉片：蓋著的時候是一整面奶油色，打開時往外旋開
+        var bg = E('g', { transform: 'rotate(' + (i * 72) + ' ' + LX + ' ' + LY + ')' }, lk), a0 = -36 * RAD, a1 = 36 * RAD, rr = LR - 1.2;
+        E('path', { 'class': 'ca-blade', style: 'transition-delay:' + (0.16 + i * 0.035) + 's', d: 'M' + LX + ' ' + LY + 'L' + (LX + rr * Math.sin(a0)).toFixed(2) + ' ' + (LY - rr * Math.cos(a0)).toFixed(2) + 'A' + rr + ' ' + rr + ' 0 0 1 ' + (LX + rr * Math.sin(a1)).toFixed(2) + ' ' + (LY - rr * Math.cos(a1)).toFixed(2) + 'Z', fill: i % 2 ? '#F3EBDC' : '#FAF5EA', stroke: '#D1B991', 'stroke-width': .7, 'stroke-linejoin': 'round' }, bg);
+      }
       var hit = E('rect', { x: 0, y: 0, width: 390, height: 352, fill: 'transparent' }, g);
       // 事件卡片
       var card = E('g', { 'class': 'ca-card' }, g);
@@ -1564,8 +1598,101 @@
       E('rect', { x: 14, y: 6, width: 92, height: 26, rx: 13, fill: '#202936', 'fill-opacity': .9, stroke: '#D1B991', 'stroke-opacity': .55, 'stroke-width': .8 }, pill);
       E('path', { d: 'M27 19a5 5 0 1 0 1.6-3.7M27 12.6v3h3', fill: 'none', stroke: '#D1B991', 'stroke-width': 1.1, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, pill);
       var pillT = E('text', { x: 68, y: 23 }, pill);
-      D = { svg: svg, g: g, gH: gH, gEv: gEv, gM: gM, gears: GS, say: say, dMain: dMain, dSec: dSec, date: date, sub: sub, hit: hit, card: card, cIcon: cIcon, c1: c1, c2: c2, c3: c3, pill: pill, pillT: pillT, marks: [], nowMark: null };
+      D = { svg: svg, g: g, gH: gH, gEv: gEv, gM: gM, gears: GS, say: say, dMain: dMain, dSec: dSec, date: date, sub: sub, hit: hit, card: card, cIcon: cIcon, c1: c1, c2: c2, c3: c3, pill: pill, pillT: pillT, marks: [], nowMark: null, slots: slots, hubT: hubT };
+      for (i = 0; i < 5; i++) drawSlot(i);
+      placeWheel(); if (LK.open) g.classList.add('locket');
       wire(D); lastKey = ''; evSig = '';
+    }
+
+    // ── 相片盤：五格相片存在這台裝置；左右拖＝轉盤，點空格＝放照片，點最上面那張＝放大看 ──
+    var LX = 195, LY = 244, LR = 104, ORB = 62, PKEY = 'warmth.clock.photos.v1', TILT = [-5, 3.5, -2.5, 6, -4];
+    var LK = { open: false, phi: 0, v: 0, mode: 'idle', target: 0, photos: [null, null, null, null, null], top: -1 };
+    try { var pv = JSON.parse(localStorage.getItem(PKEY) || 'null'); if (Array.isArray(pv)) for (var pi = 0; pi < 5; pi++) LK.photos[pi] = pv[pi] && pv[pi].src ? pv[pi] : null; } catch (e) { /* 略過 */ }
+    function savePhotos() { try { localStorage.setItem(PKEY, JSON.stringify(LK.photos)); return true; } catch (e) { try { W.toast(T('clock.photo.full', '這台裝置的空間不夠存這張照片')); } catch (er) { /* 略過 */ } return false; } }
+    function drawSlot(i) {
+      var s = D.slots[i], p = LK.photos[i];
+      while (s.firstChild) s.removeChild(s.firstChild);
+      E('rect', { x: -21, y: -25, width: 42, height: 52, rx: 2.6, fill: '#FFFFFF', stroke: '#E9E1D2', 'stroke-width': .5 }, s);
+      if (p) {
+        E('image', { x: -17, y: -21, width: 34, height: 34, href: p.src, preserveAspectRatio: 'xMidYMid slice', 'clip-path': 'url(#caPol)' }, s);
+        var dt = new Date(p.t || Date.now()), cap = E('text', { x: 0, y: 21, 'class': 'ca-cap' }, s); cap.textContent = (dt.getMonth() + 1) + '.' + pad(dt.getDate());
+      } else {
+        E('rect', { x: -17, y: -21, width: 34, height: 34, rx: 1.6, fill: '#F3ECDF', stroke: '#D9CCB2', 'stroke-width': .6, 'stroke-dasharray': '2 2' }, s);
+        E('path', { d: 'M0-9.5v11M-5.5-4h11', stroke: '#B9A57E', 'stroke-width': 1.1, 'stroke-linecap': 'round' }, s);
+        var ad = E('text', { x: 0, y: 21, 'class': 'ca-cap' }, s); ad.textContent = 'add';
+      }
+    }
+    function placeWheel() {
+      if (!D) return;
+      var top = 0, best = -2;
+      for (var i = 0; i < 5; i++) {
+        var A = (i * 72 + LK.phi) * RAD, c = Math.max(0, Math.cos(A)), k = c * c * c, sc = 1 + .36 * k;
+        D.slots[i].setAttribute('transform', 'translate(' + (LX + ORB * Math.sin(A)).toFixed(2) + ' ' + (LY - ORB * Math.cos(A)).toFixed(2) + ') rotate(' + (TILT[i] * (1 - k)).toFixed(2) + ') scale(' + sc.toFixed(3) + ')');
+        if (Math.cos(A) > best) { best = Math.cos(A); top = i; }
+      }
+      if (top !== LK.top) { LK.top = top; D.slots[top].parentNode.appendChild(D.slots[top]); }   // 最上面那張疊在最前
+    }
+    function setLocket(on) {
+      if (!D || LK.open === on) return;
+      LK.open = on; D.g.classList.toggle('locket', on);
+      if (on) { LK.phi = still() ? 0 : -150; LK.target = 0; LK.v = 0; LK.mode = 'spring'; }   // 打開時轉著落定
+      try { navigator.vibrate && navigator.vibrate(6); } catch (e) { /* 略過 */ }
+      lastKey = ''; kick();
+    }
+    function still() { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
+    function turnTo(i) { var d = -(i * 72 + LK.phi); d = ((d + 180) % 360 + 360) % 360 - 180; LK.target = LK.phi + d; LK.mode = 'spring'; kick(); }
+    var picker = null;
+    function pick(i) {
+      if (!picker) { picker = doc.createElement('input'); picker.type = 'file'; picker.accept = 'image/*'; picker.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0'; doc.body.appendChild(picker); }
+      picker.value = '';
+      picker.onchange = function () {
+        var f = picker.files && picker.files[0]; if (!f) return;
+        var rd = new FileReader();
+        rd.onload = function () {
+          var im = new Image();
+          im.onload = function () {   // 裁成正方形、縮到 360px 再存，五張加起來也不佔空間
+            var S = 360, cv = doc.createElement('canvas'), m = Math.min(im.naturalWidth, im.naturalHeight); cv.width = S; cv.height = S;
+            cv.getContext('2d').drawImage(im, (im.naturalWidth - m) / 2, (im.naturalHeight - m) / 2, m, m, 0, 0, S, S);
+            var old = LK.photos[i]; LK.photos[i] = { src: cv.toDataURL('image/jpeg', .84), t: Date.now() };
+            if (!savePhotos()) LK.photos[i] = old;
+            drawSlot(i); placeWheel(); turnTo(i);
+          };
+          im.onerror = function () { try { W.toast(T('clock.photo.bad', '這張照片打不開')); } catch (er) { /* 略過 */ } };
+          im.src = rd.result;
+        };
+        rd.readAsDataURL(f);
+      };
+      picker.click();
+    }
+    function view(i) {   // 放大看：一張拍立得，可以換或拿掉
+      var p = LK.photos[i]; if (!p) return;
+      var old = doc.getElementById('wos-lk-view'); if (old) old.remove();
+      var v = doc.createElement('div'), dt = new Date(p.t || Date.now()); v.id = 'wos-lk-view';
+      v.innerHTML = '<div class="pol"><img alt=""><div class="cap"></div></div><div class="bt"><button data-a="change"></button><button data-a="remove"></button><button data-a="close"></button></div>';
+      v.querySelector('img').src = p.src;
+      v.querySelector('.cap').textContent = dt.getFullYear() + '.' + pad(dt.getMonth() + 1) + '.' + pad(dt.getDate());
+      var bs = v.querySelectorAll('button'); bs[0].textContent = T('clock.photo.change', '換一張'); bs[1].textContent = T('clock.photo.remove', '拿掉'); bs[2].textContent = T('clock.photo.close', '收起來');
+      v.addEventListener('click', function (e) {
+        var a = e.target.getAttribute && e.target.getAttribute('data-a');
+        if (a === 'change') { v.remove(); pick(i); return; }
+        if (a === 'remove') { LK.photos[i] = null; savePhotos(); drawSlot(i); placeWheel(); v.remove(); return; }
+        if (a === 'close' || e.target === v) v.remove();
+      });
+      doc.body.appendChild(v);
+    }
+    function tapLocket(x, y) {
+      var dx = x - LX, dy = y - LY;
+      if (dx * dx + dy * dy < 25 * 25) { setLocket(false); return; }   // 點中心：合起來
+      var order = [LK.top, 0, 1, 2, 3, 4];
+      for (var k = 0; k < order.length; k++) {
+        var i = order[k]; if (i < 0) continue;
+        var A = (i * 72 + LK.phi) * RAD, sx = LX + ORB * Math.sin(A), sy = LY - ORB * Math.cos(A), near = i === LK.top ? 34 : 26;
+        if (Math.abs(x - sx) < near && Math.abs(y - sy) < near + 5) {
+          if (!LK.photos[i]) { pick(i); return; }
+          if (i === LK.top && Math.cos(A) > .93) view(i); else turnTo(i);
+          return;
+        }
+      }
     }
 
     // ── 時間 ──
@@ -1664,8 +1791,9 @@
       if (sp[1]) { var t1 = E('tspan', { 'class': 'ap' }, D.say); t1.textContent = sp[0]; var t2 = E('tspan', {}, D.say); t2.textContent = sp[1]; }
       D.dMain.textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
       D.date.textContent = dateText(d) + (dateTail ? ' · ' + dateTail : '');
-      D.sub.textContent = away ? offText(off) + '　' + cityLine(p) : T('clock.hint', '左右拖曳刻度 · 撥動時間');
+      D.sub.textContent = away ? offText(off) + '　' + cityLine(p) : T('clock.hint', '拖曳刻度撥動時間 · 點中間打開相片盤');
       D.pillT.textContent = T('clock.back', '回到現在');
+      D.hubT.textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
       for (i = 0; i < evs.length; i++) if (evs[i].el && evs[i].type === 'fav') evs[i].el.style.display = Math.abs(evs[i].at - p) < 43200000 ? '' : 'none';
       if (D.nowMark) rot(D.nowMark, todOf(disp(Date.now())) / 4);
       active = near ? near.ev : null;
@@ -1711,41 +1839,69 @@
         for (var i = 0; i < n; i++) { vel += (-w * w * off - 2 * z * w * vel) * h; off += vel * h; }
         if (Math.abs(off) < .03 && Math.abs(vel) < 0.0004) { off = 0; vel = 0; mode = 'idle'; }
       } else if (mode === 'idle' && off !== 0 && !active && now - idleAt > 10000) { vel = 0; mode = 'spring'; }   // 放著不管十秒，自己彈回現在
+      if (LK.mode === 'coast') {
+        LK.phi += LK.v * dt; LK.v *= Math.exp(-dt / 340);
+        if (Math.abs(LK.v) < 0.02) { LK.target = Math.round(LK.phi / 72) * 72; LK.mode = 'spring'; }
+      } else if (LK.mode === 'spring') {
+        var n2 = Math.max(1, Math.ceil(dt / 8)), h2 = dt / n2, w2 = 0.0125, z2 = 0.5;
+        for (var j = 0; j < n2; j++) { LK.v += (-w2 * w2 * (LK.phi - LK.target) - 2 * z2 * w2 * LK.v) * h2; LK.phi += LK.v * h2; }
+        if (Math.abs(LK.phi - LK.target) < .1 && Math.abs(LK.v) < 0.002) { LK.phi = LK.target; LK.v = 0; LK.mode = 'idle'; try { navigator.vibrate && navigator.vibrate(3); } catch (er) { /* 略過 */ } }
+      }
+      if (LK.mode !== 'idle') placeWheel();
       render();
-      if (mode === 'idle' && !scrub) tid = setTimeout(function () { tid = 0; kick(); }, off === 0 ? 500 : 250); else raf = requestAnimationFrame(step);
+      if (mode === 'idle' && !scrub && LK.mode === 'idle') tid = setTimeout(function () { tid = 0; kick(); }, off === 0 ? 500 : 250); else raf = requestAnimationFrame(step);
     }
     var scrub = null, lastTap = 0;
     function wire(d) {
-      function loc(e) { var r = d.svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 390, y = (e.clientY - r.top) / r.height * 352; return { a: Math.atan2(x - CX, CY - y) / RAD, r: Math.sqrt((x - CX) * (x - CX) + (CY - y) * (CY - y)) }; }
+      function loc(e) { var r = d.svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 390, y = (e.clientY - r.top) / r.height * 352; return { x: x, y: y, a: Math.atan2(x - CX, CY - y) / RAD, r: Math.sqrt((x - CX) * (x - CX) + (CY - y) * (CY - y)), la: Math.atan2(x - LX, LY - y) / RAD, lr: Math.sqrt((x - LX) * (x - LX) + (y - LY) * (y - LY)) }; }
       var stop = function (e) { e.stopPropagation(); };
       ['touchstart', 'touchmove', 'touchend', 'mousedown', 'pointerdown', 'pointermove'].forEach(function (t) { d.svg.addEventListener(t, stop, { passive: true }); });   // 別讓模板把它當成左右換分頁的手勢
       d.hit.addEventListener('pointerdown', function (e) {
         var l = loc(e);
         try { d.hit.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
-        scrub = { id: e.pointerId, a: l.a, gear: (l.r < R2 && l.r > R3 - 14) ? 1 / 6 : 4, moved: 0, hist: [[performance.now(), off]], tapA: l.a, tapR: l.r };
+        if (LK.open && l.lr <= LR + 2) {   // 相片盤開著：在盤面上拖是轉相片
+          scrub = { id: e.pointerId, wheel: true, a: l.la, moved: 0, x: l.x, y: l.y, hist: [[performance.now(), LK.phi]] };
+          LK.mode = 'drag'; LK.v = 0; kick(); return;
+        }
+        scrub = { id: e.pointerId, a: l.a, gear: (l.r < R2 && l.r > R3 - 14) ? 1 / 6 : 4, moved: 0, hist: [[performance.now(), off]], tapA: l.a, tapR: l.r, lr: l.lr };
         mode = 'drag'; vel = 0; d.g.classList.add('grab'); kick();
       });
       d.hit.addEventListener('pointermove', function (e) {
         if (!scrub || e.pointerId !== scrub.id) return;
-        var l = loc(e), dd = l.a - scrub.a; if (dd > 180) dd -= 360; if (dd < -180) dd += 360;
+        var l = loc(e), now = performance.now(), dd;
+        if (scrub.wheel) {
+          dd = l.la - scrub.a; if (dd > 180) dd -= 360; if (dd < -180) dd += 360;
+          scrub.a = l.la; scrub.moved += Math.abs(l.x - scrub.x) + Math.abs(l.y - scrub.y); scrub.x = l.x; scrub.y = l.y;
+          if (scrub.moved < 5 || l.lr < 12) return;
+          LK.phi += dd; scrub.hist.push([now, LK.phi]); while (scrub.hist.length > 2 && now - scrub.hist[0][0] > 90) scrub.hist.shift();
+          return;
+        }
+        dd = l.a - scrub.a; if (dd > 180) dd -= 360; if (dd < -180) dd += 360;
         scrub.a = l.a; scrub.moved += Math.abs(dd);
         if (scrub.moved < .45) return;
         var nx = off - dd * scrub.gear;   // 刻度跟著手指走：往右拖＝時間往回
         if (nx > LIM) nx = LIM + (nx - LIM) * .25; if (nx < -LIM) nx = -LIM + (nx + LIM) * .25;
         off = nx;
-        var now = performance.now(); scrub.hist.push([now, off]); while (scrub.hist.length > 2 && now - scrub.hist[0][0] > 90) scrub.hist.shift();
+        scrub.hist.push([now, off]); while (scrub.hist.length > 2 && now - scrub.hist[0][0] > 90) scrub.hist.shift();
       });
       function up(e) {
         if (!scrub || e.pointerId !== scrub.id) return;
-        var s = scrub, now = performance.now(); scrub = null; d.g.classList.remove('grab');
+        var s = scrub, now = performance.now(), h0 = s.hist[0], h1 = s.hist[s.hist.length - 1], v = h1[0] - h0[0] > 12 ? (h1[1] - h0[1]) / (h1[0] - h0[0]) : 0;
+        scrub = null; d.g.classList.remove('grab');
+        if (s.wheel) {
+          if (s.moved < 5 && e.type === 'pointerup') { LK.mode = 'idle'; tapLocket(s.x, s.y); kick(); return; }
+          if (Math.abs(v) > 0.05 && e.type === 'pointerup') { LK.v = Math.max(-1.5, Math.min(1.5, v)); LK.mode = 'coast'; } else { LK.v = 0; LK.target = Math.round(LK.phi / 72) * 72; LK.mode = 'spring'; }
+          kick(); return;
+        }
         off = Math.max(-LIM, Math.min(LIM, off));
         if (s.moved < .45 && e.type === 'pointerup') {
           if (now - lastTap < 330) { lastTap = 0; vel = 0; mode = 'spring'; kick(); return; }   // 點兩下：彈回現在
           lastTap = now;
           if (s.tapR > R3 - 14 && s.tapR < R0 + 14 && Math.abs(s.tapA) > 1.2) { target = off + s.tapA * 4; snapNext = true; mode = 'glide'; kick(); return; }   // 點刻度：那個時間滑到指針下，附近有事件就吸上去
-          mode = 'idle'; idleAt = now; kick(); return;
+          mode = 'idle'; idleAt = now;
+          if (!LK.open && s.lr < 84 && Math.abs(off) < .5) setLocket(true);   // 點鐘盤中間：打開相片盤
+          kick(); return;
         }
-        var h0 = s.hist[0], h1 = s.hist[s.hist.length - 1], v = h1[0] - h0[0] > 12 ? (h1[1] - h0[1]) / (h1[0] - h0[0]) : 0;
         if (Math.abs(v) > 0.004 && e.type === 'pointerup') { vel = Math.max(-2.4, Math.min(2.4, v)); mode = 'coast'; } else settle();
         kick();
       }
