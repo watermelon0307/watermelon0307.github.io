@@ -138,4 +138,8 @@
 - `Debate.html`＋`debate.js`（外殼、大廳、題庫、建立辯論）、`debate-core.js`（狀態、存檔、音效）、`debate-room.js`（流程）、`debate-stage.js`（準備室、辯論場、評審）、
   `debate-books.js`（檔案館、能力中心）、`debate-demo.js`（沒有 AI 時的示範辯論）、`debate.css`；題庫在 `collective/debate-topics.js`。進度與筆記存在 `localStorage` 的 `warmth.debate.*`。
 - 主畫面新圖示（`Home.dc.html` 的 APPS＋`icons.js`）：記憶館 `memory`、心象美術館 `gallery`、辯論社 `debate`；`ost.js` 的 App 配樂清單也加了群聊、語音、記憶館、心象美術館、辯論社（辯論社自己有配樂，設成 none）。
+- 附帶專案（妳的原始檔，只在 `<head>` 加了一行 `claude-shim.js`）：`Tycoon.html`（餘溫大富翁）、`Embroidery.html`（刺繡物語）、`GameCreator.html`（遊戲工坊）。
+  `claude-shim.js`：在 WARMTH OS 裡打開時，把頁面原本呼叫的 `window.claude.use('sample').json()` 接到 `/api/ai/design`（沒設定 AI 時不提供，遊戲用自己的離線模板），
+  `use('downloads').save()` 改成瀏覽器下載。各自的存檔鍵：`tycoon-save`／`dice-prefs`、`embroidery-atelier-profile-v1`＋IndexedDB `embroidery-atelier`、`wgc_*`。
+  Mochi Lab 的 `index.html` 需要同資料夾的 `app.js`（壓縮檔裡沒有），所以還沒接上。
 
