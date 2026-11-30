@@ -328,12 +328,29 @@
       case 'cap-vals': capOpt.vals = !capOpt.vals; b.classList.toggle('on', capOpt.vals); break;
       case 'cap-go': doCapture(); break;
       case 'settings': openSettings(); break;
+      case 'more': openMore(); break;
+      case 'mod': closeSheet(); var md = MODS.filter(function (x) { return x.key === v; })[0]; if (md && md.open) setTimeout(function () { md.open(); }, 320); break;
       case 'style': S.style = v; persist(); paintVals(); openSettings(); break;
       case 'hidename': S.hideName = !S.hideName; persist(); paintHead(); openSettings(); break;
       case 'enter': var intro = root.querySelector('.ig-intro'); if (intro) intro.remove(); try { localStorage.setItem('warmth.gallery.intro', '1'); } catch (er) { /* 略過 */ } break;
     }
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheet(); });
+
+  // ---------- 外掛模組（美化工坊、光影實驗室、平行展館、情緒圖鑑……各自在自己的檔案裡註冊） ----------
+  var MODS = [];
+  function openMore() {
+    var h = '<div class="ig-k">MODULES · 更多展廳</div><div class="ig-h">心象美術館</div>' + (MODS.length ? MODS.map(function (m) {
+      return '<button class="ig-hall" data-g="mod" data-v="' + esc(m.key) + '"><div class="en">' + esc(m.en || '') + '</div><div class="zh">' + esc(m.zh || '') + '</div><p>' + esc(m.desc || '') + '</p></button>';
+    }).join('') : '<p class="ig-note">還沒有其他展廳。</p>');
+    openSheet(h, '更多展廳');
+  }
+  window.IGX = {
+    register: function (m) { if (m && m.key && !MODS.some(function (x) { return x.key === m.key; })) MODS.push(m); },
+    S: S, DEFS: DEFS, GROUPS: GROUPS, HALLS: HALLS, HBY: HBY, esc: esc, fmt: fmt, toast: toast,
+    openSheet: openSheet, closeSheet: closeSheet, show: show, mount: mount, paint: paintHead, setChar: setChar,
+    chars: function () { return S.chars; }, snap: function () { return S.snap; }
+  };
 
   function pickChar() {
     var h = '<div class="ig-k">GALLERIES · 誰的展館</div><div class="ig-h">要看誰的心象？</div>' + S.chars.map(function (c) {
