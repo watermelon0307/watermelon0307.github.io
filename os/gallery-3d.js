@@ -292,7 +292,7 @@ function mount(el, hall, snap, opts, cb) {
   frame();
 
   ctx = {
-    hall, snap, state, r, scene, cam,
+    hall, snap, state, r, scene, cam, world, items, lights: { key, rim, amb, spot }, dust, env, el,
     update(s) { ctx.snap = s; layout(); },
     set(k, v) {
       if (k === 'mode') return setMode(v);
@@ -326,6 +326,9 @@ window.IG3D = {
   set: (k, v) => ctx && ctx.set(k, v),
   stoneName: () => ctx && ctx.stoneName(),
   capture: (w, h) => ctx ? ctx.capture(w, h) : null,
-  get mode() { return ctx ? ctx.state.mode : 'whole'; }
+  get mode() { return ctx ? ctx.state.mode : 'whole'; },
+  // 給美化工坊、平行展館等外掛用：目前展出中的場景（沒有展出時是 null）與 three.js 本身
+  ctx: () => ctx,
+  T
 };
 window.dispatchEvent(new Event('ig3d-ready'));
