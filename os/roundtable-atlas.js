@@ -1,7 +1,8 @@
 /* ROUND TABLE · Thought Atlas 思想關聯圖
    把觀點畫成可拖曳、可縮放的節點圖（SVG）。中心是會議主題；每個觀點連到它「相關」的觀點（沒有就連到主題）。
    ● 支持 support　● 延伸 extend　┄ 待討論 open
-   RTAtlas.create(el, { topic, onSelect(point|null), onMove() }) → { set(points), select(id), fit(), zoom(f), destroy() }
+   RTAtlas.create(el, { topic, onSelect(point|null), onMove(), embedded, minK }) → { set(points), select(id), fit(), zoom(f), destroy() }
+   embedded：嵌在可捲動的頁面裡（上下劃過讓頁面捲動、⌘／Ctrl＋滾輪才縮放、圖例由呼叫端放在地圖外）
    位置寫回 point.x／point.y（呼叫端負責存檔），新觀點用 500ms 浮現。 */
 (function () {
   'use strict';
@@ -17,19 +18,22 @@
     return out;
   }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function legendHtml() { return '<div class="rt-atlas-legend" aria-hidden="true"><span><i class="lg-s"></i>支持</span><span><i class="lg-e"></i>延伸</span><span><i class="lg-o"></i>待討論</span></div>'; }
 
   function create(host, opts) {
     opts = opts || {};
     var REDUCE = false; try { REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches || !!opts.calm; } catch (e) { REDUCE = !!opts.calm; }
+    var EMB = !!opts.embedded;   // 嵌在可捲動的頁面裡（會議成果檔案）：不搶頁面捲動，圖例由呼叫端放在地圖外
+    var MIN_K = opts.minK || 0.72, RES_B = EMB ? 6 : 40;   // RES_B：底部留給圖例的高度，節點不會被圖例壓到
     var wrap = document.createElement('div');
-    wrap.className = 'rt-atlas';
+    wrap.className = 'rt-atlas' + (EMB ? ' embedded' : '');
     wrap.setAttribute('data-no-press', '');
     wrap.innerHTML =
       '<svg class="rt-atlas-svg" xmlns="' + NS + '" role="img" aria-label="思想關聯圖">' +
         '<defs><radialGradient id="rtaGlow"><stop offset="0" stop-color="#CBD6E4" stop-opacity=".32"/><stop offset=".45" stop-color="#A9BDD8" stop-opacity=".1"/><stop offset="1" stop-color="#A9BDD8" stop-opacity="0"/></radialGradient></defs>' +
         '<g class="rta-cam"><g class="rta-rings"></g><g class="rta-edges"></g><g class="rta-nodes"></g></g>' +
       '</svg>' +
-      '<div class="rt-atlas-legend" aria-hidden="true"><span><i class="lg-s"></i>支持</span><span><i class="lg-e"></i>延伸</span><span><i class="lg-o"></i>待討論</span></div>' +
+      (EMB ? '' : legendHtml()) +
       '<div class="rt-atlas-zoom"><button type="button" data-z="in" aria-label="放大"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button><button type="button" data-z="out" aria-label="縮小"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button><button type="button" data-z="fit" aria-label="全部顯示"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>' +
       '<p class="rt-atlas-empty" hidden>觀點會在討論中慢慢浮現。</p>';
     host.appendChild(wrap);
@@ -41,7 +45,8 @@
       W = wrap.offsetWidth || 390; H = wrap.offsetHeight || 400;
       svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
     }
-    function apply() { cam.setAttribute('transform', 'translate(' + tx.toFixed(1) + ',' + ty.toFixed(1) + ') scale(' + k.toFixed(3) + ')'); }
+    // 標籤反向補償縮放：拉遠看全圖時（k＜1）字不跟著縮到看不清，最多補到 0.8 倍；放大時維持原本字級
+    function apply() { cam.setAttribute('transform', 'translate(' + tx.toFixed(1) + ',' + ty.toFixed(1) + ') scale(' + k.toFixed(3) + ')'); wrap.style.setProperty('--lk', Math.max(0.8, Math.min(1, k)).toFixed(3)); }
     function rings() {
       gR.innerHTML = [90, 180, 270].map(function (r, i) { return '<circle r="' + r + '" class="rta-ring" style="opacity:' + (0.5 - i * 0.13) + '"/>'; }).join('');
     }
@@ -54,7 +59,7 @@
       else { var ga = i * 2.39996; p.x = Math.cos(ga) * (140 + (i % 3) * 18); p.y = Math.sin(ga) * (120 + (i % 3) * 16); }
     }
     // 每個節點連同標籤大約佔 LW×LH（點在上、兩行字在下），互相推開到不重疊為止
-    var LW = 112, LH = 50;
+    var LW = 124, LH = 54;   // 標籤拉遠時會補償放大，間距也預留得寬一點
     function layout(fresh) {
       var nodes = pts.slice(), n = nodes.length;
       if (!n) return;
@@ -120,13 +125,14 @@
         });
       });
       gE.innerHTML = eh;
+      // 行距用 em：標籤字級跟著縮放補償時，行與行之間也一起撐開，不會疊在一起
       var nh = '<g class="rta-n rta-root" transform="translate(0,0)"><circle r="64" fill="url(#rtaGlow)"/><circle class="rta-orbit" r="24"/><circle class="rta-core" r="9"/>' +
-        lines(opts.topic || '', 9, 3).map(function (l, i, arr) { return '<text class="rta-root-lb" y="' + (44 + i * 15) + '">' + esc(l) + '</text>'; }).join('') + '</g>';
+        lines(opts.topic || '', 9, 3).map(function (l, i) { return '<text class="rta-root-lb" y="28" dy="' + (1.25 + i * 1.22).toFixed(2) + 'em">' + esc(l) + '</text>'; }).join('') + '</g>';
       pts.forEach(function (p) {
         var r = 5.5 + Math.min(4, deg[p.id] || 0) * 0.9, ls = lines(p.text, 9, 2);
         nh += '<g class="rta-n t-' + esc(p.type) + (sel === p.id ? ' sel' : '') + '" data-id="' + esc(p.id) + '" transform="translate(' + p.x + ',' + p.y + ')" role="button" aria-label="' + esc((TYPE_ZH[p.type] || '') + '：' + p.text) + '">' +
           '<g class="rta-in' + (fresh[p.id] && !REDUCE ? ' is-new' : '') + '"><circle class="rta-hit" r="26"/><circle class="rta-halo" r="' + (r + 9) + '"/><circle class="rta-dot" r="' + r.toFixed(1) + '"/>' +
-          ls.map(function (l, i) { return '<text class="rta-lb" y="' + (r + 15 + i * 14) + '">' + esc(l) + '</text>'; }).join('') + '</g></g>';
+          ls.map(function (l, i) { return '<text class="rta-lb" y="' + (r + 4).toFixed(1) + '" dy="' + (1.05 + i * 1.27).toFixed(2) + 'em">' + esc(l) + '</text>'; }).join('') + '</g></g>';
       });
       gN.innerHTML = nh;
       svg.classList.toggle('has-sel', !!sel);
@@ -137,9 +143,9 @@
       size();
       var xs = [0], ys = [0];
       pts.forEach(function (p) { xs.push(p.x); ys.push(p.y); });
-      var x0 = Math.min.apply(null, xs) - 70, x1 = Math.max.apply(null, xs) + 70, y0 = Math.min.apply(null, ys) - 50, y1 = Math.max.apply(null, ys) + 80;
-      k = clamp(Math.min(W / (x1 - x0), H / (y1 - y0)), 0.42, 1.25);
-      tx = W / 2 - (x0 + x1) / 2 * k; ty = H / 2 - (y0 + y1) / 2 * k;
+      var x0 = Math.min.apply(null, xs) - 72, x1 = Math.max.apply(null, xs) + 72, y0 = Math.min.apply(null, ys) - 46, y1 = Math.max.apply(null, ys) + 64, HH = H - RES_B;
+      k = clamp(Math.min(W / (x1 - x0), HH / (y1 - y0)), MIN_K, 1.25);
+      tx = W / 2 - (x0 + x1) / 2 * k; ty = HH / 2 - (y0 + y1) / 2 * k;
       if (animate && !REDUCE) { cam.style.transition = 'transform .45s cubic-bezier(.22,1,.36,1)'; setTimeout(function () { cam.style.transition = ''; }, 480); }
       apply();
     }
@@ -184,12 +190,14 @@
       if (!ptr.has(e.pointerId)) return;
       ptr.delete(e.pointerId);
       if (mode === 'pinch') { if (ptr.size === 0) mode = null; else { mode = 'pan'; last = Array.from(ptr.values())[0]; moved = 99; } return; }
+      if (e.type === 'pointercancel') { mode = null; dragId = null; last = null; return; }   // 瀏覽器接手捲動頁面：不當成點擊
       if (mode === 'node') { if (moved <= 5) select(dragId, true); else if (opts.onMove) opts.onMove(); }
       else if (mode === 'pan' && moved <= 5) select(null, true);
       mode = null; dragId = null; last = null;
     }
     svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
-    svg.addEventListener('wheel', function (e) { e.preventDefault(); var p = local(e); userCam = true; zoomAt(e.deltaY < 0 ? 1.12 : 1 / 1.12, p.x, p.y); }, { passive: false });
+    // 滾輪：獨立的地圖畫面直接縮放；嵌在頁面裡時只有按住 ⌘／Ctrl（或觸控板雙指縮放）才縮放，其他時候讓頁面照常捲動
+    svg.addEventListener('wheel', function (e) { if (EMB && !e.ctrlKey && !e.metaKey) return; e.preventDefault(); var p = local(e); userCam = true; zoomAt(e.deltaY < 0 ? 1.12 : 1 / 1.12, p.x, p.y); }, { passive: false });
     wrap.querySelector('.rt-atlas-zoom').addEventListener('click', function (e) {
       var b = e.target.closest('[data-z]'); if (!b) return;
       var z = b.getAttribute('data-z');

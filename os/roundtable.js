@@ -29,7 +29,7 @@
     end: '<circle cx="12" cy="12" r="7.5"/><path d="M10 10h4v4h-4z"/>',
     plus: '<path d="M12 5.5v13M5.5 12h13"/>',
     x: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
-    more: '<path d="M6 12h.01M12 12h.01M18 12h.01"/>',
+    more: '<circle cx="5.5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
     arrow: '<path d="M4.5 12h15M14 6.5l5.5 5.5-5.5 5.5"/>',
     check: '<path d="M5.5 12.5 10 17l8.5-9.5"/>',
     star: '<path d="m12 4 2.4 5 5.4.7-4 3.7 1 5.4L12 16.2l-4.8 2.6 1-5.4-4-3.7 5.4-.7z"/>',
@@ -81,6 +81,7 @@
   // ---------- 小工具 ----------
   var toastT = 0;
   function toast(t) { var el = $('#rttoast'); if (!el) return; el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, 2600); }
+  function toastHide() { var el = $('#rttoast'); if (el) el.classList.remove('on'); clearTimeout(toastT); }
   function charOf(id) { return S.byId[id] || null; }
   function avatarSrc(mem) { var c = mem && charOf(mem.id); return (c && c.avatar) || (mem && mem.avatar) || ''; }
   function av(mem, cls) {
@@ -132,19 +133,22 @@
   }
 
   // ---------- 桌子（SVG）：給大廳主視覺、會議室、建立流程的小圓桌共用 ----------
+  /** o.layer：'floor'＝只畫地面的環與陰影、'table'＝只畫桌子本體（會議室把兩層分開，後排座位就能坐在桌子後面）；o.z＝這層的 z-index */
   function tableSVG(o) {
-    o = o || {}; var w = o.w || 390, h = o.h || 280, cx = o.cx || w / 2, cy = o.cy || h / 2, rx = o.rx || 118, ry = o.ry || 42, id = o.id || 't';
-    return '<svg class="rt-table-svg" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true">' +
+    o = o || {}; var w = o.w || 390, h = o.h || 280, cx = o.cx || w / 2, cy = o.cy || h / 2, rx = o.rx || 118, ry = o.ry || 42, id = o.id || 't', L = o.layer || 'all';
+    var floor = L !== 'table', top = L !== 'floor';
+    return '<svg class="rt-table-svg' + (L !== 'all' ? ' l-' + L : '') + '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true"' + (o.z != null ? ' style="z-index:' + o.z + '"' : '') + '>' +
       '<defs>' +
-        '<linearGradient id="' + id + 'Top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2B3A51"/><stop offset=".55" stop-color="#1E2A3B"/><stop offset="1" stop-color="#151E2B"/></linearGradient>' +
+        (top ? '<linearGradient id="' + id + 'Top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2B3A51"/><stop offset=".55" stop-color="#1E2A3B"/><stop offset="1" stop-color="#151E2B"/></linearGradient>' +
         '<linearGradient id="' + id + 'Edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#121A26"/><stop offset="1" stop-color="#0B1018"/></linearGradient>' +
         '<radialGradient id="' + id + 'Pool" cx=".5" cy=".45" r=".6"><stop offset="0" stop-color="#CBD6E4" stop-opacity=".26"/><stop offset=".6" stop-color="#A9BDD8" stop-opacity=".06"/><stop offset="1" stop-color="#A9BDD8" stop-opacity="0"/></radialGradient>' +
-        '<radialGradient id="' + id + 'Shadow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#03060B" stop-opacity=".85"/><stop offset="1" stop-color="#03060B" stop-opacity="0"/></radialGradient>' +
-        '<radialGradient id="' + id + 'Orb" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#F1F0ED" stop-opacity=".95"/><stop offset=".25" stop-color="#CBD6E4" stop-opacity=".45"/><stop offset="1" stop-color="#A9BDD8" stop-opacity="0"/></radialGradient>' +
+        '<radialGradient id="' + id + 'Orb" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#F1F0ED" stop-opacity=".95"/><stop offset=".25" stop-color="#CBD6E4" stop-opacity=".45"/><stop offset="1" stop-color="#A9BDD8" stop-opacity="0"/></radialGradient>' : '') +
+        (floor ? '<radialGradient id="' + id + 'Shadow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#03060B" stop-opacity=".85"/><stop offset="1" stop-color="#03060B" stop-opacity="0"/></radialGradient>' : '') +
       '</defs>' +
-      '<g class="rt-floor">' + [1.55, 1.3, 1.08].map(function (f, i) { return '<ellipse cx="' + cx + '" cy="' + (cy + ry * 0.35) + '" rx="' + (rx * f).toFixed(1) + '" ry="' + (ry * f * 1.05).toFixed(1) + '" class="rt-fring r' + i + '"/>'; }).join('') + '</g>' +
-      '<ellipse cx="' + cx + '" cy="' + (cy + ry * 0.62) + '" rx="' + (rx * 1.05).toFixed(1) + '" ry="' + (ry * 0.72).toFixed(1) + '" fill="url(#' + id + 'Shadow)"/>' +
-      '<ellipse cx="' + cx + '" cy="' + (cy + 7) + '" rx="' + rx + '" ry="' + ry + '" fill="url(#' + id + 'Edge)"/>' +
+      (floor ? '<g class="rt-floor">' + [1.55, 1.3, 1.08].map(function (f, i) { return '<ellipse cx="' + cx + '" cy="' + (cy + ry * 0.35) + '" rx="' + (rx * f).toFixed(1) + '" ry="' + (ry * f * 1.05).toFixed(1) + '" class="rt-fring r' + i + '"/>'; }).join('') + '</g>' +
+      '<ellipse cx="' + cx + '" cy="' + (cy + ry * 0.62) + '" rx="' + (rx * 1.05).toFixed(1) + '" ry="' + (ry * 0.72).toFixed(1) + '" fill="url(#' + id + 'Shadow)"/>' : '') +
+      (!top ? '</svg>' : '') +
+      (top ? '<ellipse cx="' + cx + '" cy="' + (cy + 7) + '" rx="' + rx + '" ry="' + ry + '" fill="url(#' + id + 'Edge)"/>' +
       '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '" fill="url(#' + id + 'Top)" class="rt-ttop"/>' +
       '<ellipse cx="' + cx + '" cy="' + (cy - 2) + '" rx="' + (rx * 0.8).toFixed(1) + '" ry="' + (ry * 0.62).toFixed(1) + '" fill="url(#' + id + 'Pool)" class="rt-tpool"/>' +
       '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + (rx * 0.66).toFixed(1) + '" ry="' + (ry * 0.66).toFixed(1) + '" class="rt-tinlay"/>' +
@@ -152,7 +156,7 @@
       '<path d="M' + (cx - rx) + ' ' + cy + 'A' + rx + ' ' + ry + ' 0 0 0 ' + (cx + rx) + ' ' + cy + '" class="rt-trim"/>' +
       '<path d="M' + (cx - rx) + ' ' + cy + 'A' + rx + ' ' + ry + ' 0 0 1 ' + (cx + rx) + ' ' + cy + '" class="rt-trim back"/>' +
       '<g class="rt-orb"><circle cx="' + cx + '" cy="' + (cy - 3) + '" r="' + (ry * 0.62).toFixed(1) + '" fill="url(#' + id + 'Orb)" class="rt-orb-glow"/><circle cx="' + cx + '" cy="' + (cy - 3) + '" r="2.6" fill="#F1F0ED" class="rt-orb-core"/></g>' +
-      '</svg>';
+      '</svg>' : '');
   }
 
   // ---------- 大廳主視覺：有空間感的圓桌（光從上方落下、八張玻璃座椅） ----------
@@ -285,8 +289,15 @@
     return '<header class="rt-top"><button type="button" class="rt-back" data-a="' + backAct + '" aria-label="' + esc(backLabel) + '">' + ic('back') + '</button>' + (mid || '<span class="rt-top-sp"></span>') + (right || '<span class="rt-top-gap"></span>') + '</header>';
   }
   function demoNote(cls) {
-    return '<div class="rt-demo ' + (cls || '') + '" role="note"><i aria-hidden="true"></i><span><b>示範模式：還沒設定 AI</b>會議會照一段原創示範腳本進行，角色用你邀請的真名字入座。</span>' + (S.live ? '<button type="button" data-a="go-ai">去設定</button>' : '') + '</div>';
+    return '<div class="rt-demo ' + (cls || '') + '" role="note"><i aria-hidden="true"></i><span><b>示範模式：還沒設定 AI</b>會議會照一段原創示範腳本（哲學沙龍）進行，角色用你邀請的真名字入座。</span>' + (S.live ? '<button type="button" data-a="go-ai">去設定</button>' : '') + '</div>';
   }
+  /** 大廳用的一行小膠囊：不搶主視覺，點了看說明 */
+  function demoPill() { return '<button type="button" class="rt-demo-pill" data-a="demo-info"><i aria-hidden="true"></i>示範模式<span>' + (S.live ? '設定 AI' : '了解更多') + '</span>' + ic('arrow') + '</button>'; }
+  function demoSheet() {
+    openSheet(sheetHead('示範模式', 'DEMO MODE') + '<div class="rt-sh-b"><p class="rt-sh-p">還沒有設定 AI，所以會議照一段原創的示範腳本進行：主題固定為「' + esc(D.DEMO.topic) + '」，形式是哲學沙龍；發言者是你邀請的角色，觀點圖與會議成果也都會完整生成。</p><p class="rt-sh-p sm">到「設定 → AI 與語音」接上自己的模型之後，就能自由出題、選擇形式，每位角色也會用自己的人設即時發言。</p>' +
+      '<div class="rt-sh-row"><button type="button" class="rt-btn" data-a="sheet-close">知道了</button>' + (S.live ? '<button type="button" class="rt-btn p" data-a="go-ai">去設定 AI</button>' : '') + '</div></div>');
+  }
+  function emptyTranscript(msg) { return '<div class="rt-txempty"><small>TRANSCRIPT</small><p>' + esc(msg || '發言會一則一則記在這裡。') + '</p><i aria-hidden="true"></i></div>'; }
 
   // ---------- 大廳 ----------
   function lobbyHtml() {
@@ -297,18 +308,22 @@
       '<div class="rt-mast"><span>THE COLLECTIVE</span><span>VOL. 01 — CONVERSATIONS</span></div>' +
       '<div class="rt-hero-art">' + heroSVG() + '</div>' +
       '<h1 class="rt-title"><span>Round</span><span>Table.</span></h1>' +
-      '<p class="rt-tag">讓不同的思想，<br>在同一張桌上相遇。</p>' +
-      '<button type="button" class="rt-cta" data-a="new"><span>開啟一場新的會議</span>' + ic('arrow') + '</button>' +
-      '</section>';
+      '<p class="rt-tag">讓不同的思想，<br>在同一張桌上相遇。</p>';
     if (act) {
-      var st = act.status === 'live' ? '討論中' : act.status === 'done' ? '待封存' : '暫停中';
-      h += '<button type="button" class="rt-resume" data-a="resume" data-id="' + esc(act.id) + '"><small>CONTINUE</small><b>ROOM ' + pad(act.no, 3) + ' · ' + esc(act.short) + '</b><span><i class="st-' + act.status + '"></i>' + st + ' · 第 ' + Math.max(1, act.plan.round || 1) + ' / ' + act.rules.rounds + ' 輪 · ' + mmss(act.elapsed) + '</span>' + ic('arrow') + '</button>';
+      // 有進行中的會議：「回到會議」就是這一頁最重要的事，取代主按鈕的位置
+      var st = act.status === 'done' ? '待封存' : '暫停中';
+      h += '<button type="button" class="rt-resume" data-a="resume" data-id="' + esc(act.id) + '"><small>CONTINUE · 回到會議</small><b>ROOM ' + pad(act.no, 3) + ' · ' + esc(act.short) + '</b><span><i class="st-' + act.status + '"></i>' + st + ' · ' + (act.status === 'done' ? '討論完成' : '第 ' + Math.max(1, act.plan.round || 1) + ' / ' + act.rules.rounds + ' 輪') + ' · ' + mmss(act.elapsed) + '</span>' + ic('arrow') + '</button>' +
+        '<div class="rt-hero-sub"><button type="button" class="rt-newlink" data-a="new">開啟一場新的會議' + ic('arrow') + '</button>' + (S.mock ? demoPill() : '') + '</div>';
+    } else {
+      h += '<button type="button" class="rt-cta" data-a="new"><span>開啟一場新的會議</span>' + ic('arrow') + '</button>' + (S.mock ? '<div class="rt-hero-sub">' + demoPill() + '</div>' : '');
     }
-    if (S.mock) h += demoNote('lobby');
+    h += '</section>';
     h += '<section class="rt-daily">' +
       '<div class="rt-daily-k"><span class="zh">今日靈感</span><span class="en">DAILY TOPIC · ' + t.c + '</span><b>' + pad(d.i + 1, 3) + '</b></div>' +
       '<blockquote>「' + esc(t.q) + '」</blockquote>' +
-      '<div class="rt-daily-m"><span>' + esc(fmtOf(t.f).zh) + ' · 建議 ' + t.n + ' 人</span><button type="button" data-a="daily">以此開會' + ic('arrow') + '</button></div>' +
+      '<div class="rt-daily-m"><span>' + esc(fmtOf(t.f).zh) + ' · 建議 ' + t.n + ' 人</span>' +
+        (S.mock && t.q !== D.DEMO.topic ? '<button type="button" data-a="new" aria-label="示範模式下先聽一場固定主題的示範會議">先聽一場示範' + ic('arrow') + '</button>' : '<button type="button" data-a="daily">以此開會' + ic('arrow') + '</button>') + '</div>' +
+      (S.mock && t.q !== D.DEMO.topic ? '<p class="rt-daily-note">設定 AI 之後，就能用今天的題目開會。</p>' : '') +
       '</section>';
     if (recent.length) {
       h += '<section class="rt-recent"><div class="rt-sec-k"><span>近期檔案</span><small>RECENT ARCHIVES</small></div><ol>' + recent.map(function (m) {
@@ -325,7 +340,9 @@
     var d = { topic: '', short: '', en: '', format: 'salon', members: [], hostId: null, scene: 'ocean', light: 'auto', weather: 'clear', amb: P.amb !== false,
       rules: { rounds: 3, length: 'medium', order: 'seat', pace: 'auto', speak: false }, parent: null };
     if (prefill) Object.keys(prefill).forEach(function (k) { if (k === 'rules') Object.assign(d.rules, prefill.rules); else d[k] = prefill[k]; });
-    if (S.mock) { d.topic = D.DEMO.topic; d.short = D.DEMO.short; d.en = D.DEMO.en; if (!prefill || !prefill.format) d.format = D.DEMO.format; d.rules.rounds = Math.min(3, d.rules.rounds); }
+    // 示範模式：主題與形式都跟著示範腳本（哲學沙龍），檔案才不會標錯形式
+    if (S.mock) { d.topic = D.DEMO.topic; d.short = D.DEMO.short; d.en = D.DEMO.en; d.format = D.DEMO.format; d.rules.rounds = Math.min(3, d.rules.rounds); }
+    d.userWeather = d.scene === 'ocean' ? d.weather : null;
     return d;
   }
   function shuffleInsp() {
@@ -354,14 +371,15 @@
       if (d.parent) h += '<p class="rt-branch-note">' + ic('branch') + '分支自 NO.' + pad(d.parent.no, 3) + '「' + esc(clip(d.parent.point, 24)) + '」</p>';
     }
     else {
-      h += '<label class="rt-topic"><span class="lbl">主題 TOPIC</span><textarea id="rt-topic" rows="3" maxlength="80" placeholder="寫下一個問題，或一件想一起想清楚的事">' + esc(d.topic) + '</textarea><span class="cnt"><b id="rt-topic-n">' + d.topic.length + '</b> / 80</span></label>';
+      h += '<label class="rt-topic"><span class="lbl">主題 TOPIC</span><textarea id="rt-topic" rows="2" maxlength="80" placeholder="寫下一個想一起想清楚的問題">' + esc(d.topic) + '</textarea><span class="cnt"><b id="rt-topic-n">' + d.topic.length + '</b> / 80</span></label>';
       if (d.parent) h += '<p class="rt-branch-note">' + ic('branch') + '分支自 NO.' + pad(d.parent.no, 3) + '「' + esc(clip(d.parent.point, 24)) + '」</p>';
       if (!S.insp.length) shuffleInsp();
       h += '<div class="rt-insp"><div class="rt-insp-h"><span>靈感</span><button type="button" data-a="c-shuffle">換一組</button></div>' + S.insp.map(function (i) { var t = D.TOPICS[i]; return '<button type="button" class="rt-insp-q" data-a="c-insp" data-i="' + i + '"><small>' + t.c + '</small>' + esc(t.q) + '</button>'; }).join('') + '</div>';
     }
-    h += '<div class="rt-sec-k"><span>形式</span><small>FORMAT</small></div><ol class="rt-formats">' + D.FORMATS.map(function (f) {
-      return '<li><button type="button" data-a="c-format" data-v="' + f.id + '" aria-pressed="' + (d.format === f.id) + '"><span class="no">' + f.no + '</span><span class="nm"><b>' + f.zh + '</b><em>' + f.en + '</em></span><span class="ds">' + f.desc + '</span><span class="pp">' + f.people + ' 人</span></button></li>';
-    }).join('') + '</ol>';
+    h += '<div class="rt-sec-k"><span>形式</span><small>FORMAT' + (S.mock ? ' · 示範腳本是哲學沙龍' : '') + '</small></div><ol class="rt-formats' + (S.mock ? ' locked' : '') + '">' + D.FORMATS.map(function (f) {
+      var off = S.mock && f.id !== D.DEMO.format;
+      return '<li><button type="button" data-a="c-format" data-v="' + f.id + '" aria-pressed="' + (d.format === f.id) + '"' + (off ? ' disabled aria-disabled="true"' : '') + '><span class="no">' + f.no + '</span><span class="nm"><b>' + f.zh + '</b><em>' + f.en + '</em></span><span class="ds">' + f.desc + '</span><span class="pp">' + f.people + ' 人</span></button></li>';
+    }).join('') + '</ol>' + (S.mock ? '<p class="rt-soft sm rt-fmt-note">設定 AI 之後，其他七種形式都能選。</p>' : '');
     return h;
   }
   var MINI = { cx: 195, cy: 92, rx: 132, ry: 54, smin: 0.72 };
@@ -380,7 +398,7 @@
   function step2(d) {
     var h = miniTable(d);
     h += '<p class="rt-count"><b>' + d.members.length + '</b> / 12 位已入座<span>建議 ' + fmtOf(d.format).people + ' 人</span></p>';
-    if (!S.chars.length) h += '<p class="rt-empty">還沒有角色。先到「角色」建立幾位，再回來開會。</p>';
+    if (!S.chars.length) h += '<div class="rt-blank sm"><p>桌邊還沒有人可以邀請</p><small>先建立幾位角色，再回來開會。</small>' + (S.live ? '<button type="button" class="rt-cta sm" data-a="go-create"><span>去建立角色</span>' + ic('arrow') + '</button>' : '') + '</div>';
     h += '<div class="rt-guests">' + S.chars.map(function (c) {
       var i = d.members.indexOf(c.id), on = i >= 0, dd = c.data || {};
       return '<button type="button" class="rt-guest" data-a="c-pick" data-id="' + esc(c.id) + '" aria-pressed="' + on + '">' + av(c, 'lg') + '<b>' + esc(c.name) + '</b><span>' + esc(clip(dd.occupation || dd.tagline || dd.relation || '', 14)) + '</span>' + (on ? '<i class="seatno">' + pad(i + 1) + '</i>' : '') + (c.id === d.hostId ? '<em class="hosttag">主持</em>' : '') + '</button>';
@@ -416,7 +434,7 @@
       '<p class="q">「' + esc(d.topic) + '」</p>' +
       '<p class="m">' + esc(f.zh) + ' · ' + esc(sceneOf(d.scene).zh) + ' · ' + R.rounds + ' 輪</p>' +
       '<div class="rt-invite-av">' + ids.map(function (id) { var c = charOf(id) || { name: '?' }; return av(c, 'sm' + (id === d.hostId ? ' host' : '')); }).join('') + '</div>' +
-      '<p class="h">由 <b>' + esc(host.name) + '</b> 主持 · ' + ids.length + ' 位入座</p></section>';
+      '<p class="h">由<b>' + esc(host.name) + '</b>主持 · ' + ids.length + ' 位入座</p></section>';
     return h;
   }
 
@@ -438,7 +456,10 @@
     h += topbar('返回大廳', 'tab-lobby', '<div class="rt-ptitle"><small>RECORDS</small><b>會議紀錄</b></div>');
     h += '<div class="rt-lede"><span class="big">' + pad(all.length, 2) + '</span><span>場會議<br><small>存在這台裝置</small></span></div>';
     h += '<div class="rt-filter" role="tablist">' + [['all', '全部'], ['live', '進行中'], ['archived', '已封存']].map(function (x) { var n = all.filter(function (m) { return x[0] === 'all' ? true : x[0] === 'live' ? m.status !== 'archived' : m.status === 'archived'; }).length; return '<button type="button" role="tab" data-a="rec-filter" data-v="' + x[0] + '" aria-selected="' + (f === x[0]) + '">' + x[1] + '<small>' + n + '</small></button>'; }).join('') + '</div>';
-    if (!list.length) h += '<div class="rt-blank"><p>' + (all.length ? '這裡還沒有會議' : '還沒有任何會議紀錄') + '</p><small>每一場圓桌結束後，都會封存成一份檔案。</small><button type="button" class="rt-cta sm" data-a="new"><span>開啟一場新的會議</span>' + ic('arrow') + '</button></div>';
+    if (!list.length) {
+      var bl = !all.length ? ['還沒有任何會議紀錄', '每一場圓桌結束後，都會封存成一份檔案。'] : f === 'live' ? ['目前沒有進行中的會議', '開一場新的，或從「已封存」回顧過去的討論。'] : ['還沒有封存的會議', '會議結束後按「封存」，就會出現在這裡。'];
+      h += '<div class="rt-blank"><p>' + bl[0] + '</p><small>' + bl[1] + '</small><button type="button" class="rt-cta sm" data-a="new"><span>開啟一場新的會議</span>' + ic('arrow') + '</button></div>';
+    }
     else h += '<ol class="rt-index">' + list.map(recRow).join('') + '</ol>';
     h += '</div>' + tabbar('records') + '</div>';
     return h;
@@ -484,7 +505,7 @@
       h += listBlock('共識', 'CONSENSUS', sm.consensus) + listBlock('仍待討論', 'OPEN QUESTIONS', sm.open) + listBlock('下一步', 'NEXT STEPS', sm.todos);
       if (!((sm.consensus || []).length || (sm.open || []).length || (sm.todos || []).length)) h += '<p class="rt-soft">這場會議沒有整理出條列重點。</p>';
     } else if (tab === 'transcript') h += transcriptHtml(m, talks, true);
-    else if (tab === 'atlas') h += '<div class="rt-atlas-host arch" id="rtatlas"></div>';
+    else if (tab === 'atlas') h += '<div class="rt-atlas-host arch" id="rtatlas"></div><div class="rt-atlas-foot"><div class="rt-atlas-legend" aria-hidden="true"><span><i class="lg-s"></i>支持</span><span><i class="lg-e"></i>延伸</span><span><i class="lg-o"></i>待討論</span></div><span>左右拖曳・點節點看原話</span></div>';
     else h += m.notes.length ? '<ul class="rt-notelist">' + m.notes.map(function (n) { return '<li><small>第 ' + n.round + ' 輪 · ' + mmss(n.at) + '</small><p>' + esc(n.text) + '</p></li>'; }).join('') + '</ul>' : '<p class="rt-soft">這場會議沒有留下筆記。</p>';
     h += '</div>';
     h += '<div class="rt-actions">' +
@@ -504,13 +525,13 @@
   }
   function kindZh(e) { return { open: '開場', guide: '引導', close: '總結', ack: '回應', user: '舉手發言' }[e.kind] || ''; }
   function transcriptHtml(m, list, archived) {
-    if (!list.length) return '<p class="rt-soft">還沒有人發言。</p>';
+    if (!list.length) return emptyTranscript();
     var h = '<ol class="rt-tx">', lastR = -1;
     list.forEach(function (e) {
       if (e.round !== lastR) { lastR = e.round; h += '<li class="rt-tx-r"><span>ROUND ' + pad(e.round) + '</span><i></i></li>'; }
       var mem = memOf(m, e.sp) || { name: '?' }, isHost = e.sp === m.hostId;
-      h += '<li class="rt-tx-e' + (e.sp === 'user' ? ' me' : '') + (isHost ? ' host' : '') + '" data-eid="' + esc(e.id) + '">' + av(mem, 'sm') + '<div class="bd"><div class="hd"><b>' + esc(mem.name) + '</b>' + (isHost ? '<em>主持</em>' : '') + (kindZh(e) && e.sp !== 'user' ? '<em class="k">' + kindZh(e) + '</em>' : '') + '<time>' + mmss(e.at) + '</time></div><p>' + esc(e.text) + '</p>' +
-        (archived ? '' : '<button type="button" class="rt-tx-note" data-a="tx-note" data-eid="' + esc(e.id) + '">' + ic('note') + '摘入筆記</button>') + '</div></li>';
+      h += '<li class="rt-tx-e' + (e.sp === 'user' ? ' me' : '') + (isHost ? ' host' : '') + '" data-eid="' + esc(e.id) + '">' + av(mem, 'sm') + '<div class="bd"><div class="hd"><b>' + esc(mem.name) + '</b>' + (isHost ? '<em>主持</em>' : '') + (kindZh(e) && e.sp !== 'user' ? '<em class="k">' + kindZh(e) + '</em>' : '') + '<time>' + mmss(e.at) + '</time>' +
+        (archived ? '' : '<button type="button" class="rt-tx-note" data-a="tx-note" data-eid="' + esc(e.id) + '" aria-label="把這段摘入筆記" title="摘入筆記">' + ic('note') + '</button>') + '</div><p>' + esc(e.text) + '</p></div></li>';
     });
     return h + '</ol>';
   }
@@ -578,7 +599,7 @@
     h += '<div class="rt-srow"><div><b>環境音</b><small>' + (m ? sceneOf(m.scene).zh + '的聲音' : '會議室的雨聲與低頻氛圍') + '</small></div>' + sw('p-amb', P.amb, '環境音') + '</div>';
     h += '<label class="rt-range"><span>環境音音量</span><input type="range" min="0" max="100" value="' + Math.round(P.ambVol * 100) + '" data-in="ambVol"' + (P.amb ? '' : ' disabled') + '></label>';
     h += '<div class="rt-srow"><div><b>朗讀發言</b><small>' + (m ? '這場會議' : '新會議的預設在「規則」設定') + '</small></div>' + sw('p-speak', m ? m.rules.speak : false, '朗讀發言') + '</div>';
-    h += '<label class="rt-range"><span>朗讀音量</span><input type="range" min="0" max="100" value="' + Math.round(P.voiceVol * 100) + '" data-in="voiceVol"></label>';
+    h += '<label class="rt-range"><span>朗讀音量</span><input type="range" min="0" max="100" value="' + Math.round(P.voiceVol * 100) + '" data-in="voiceVol"' + (m && m.rules.speak ? '' : ' disabled') + '></label>';
     h += '<div class="rt-srow"><div><b>發言時降低 App 配樂</b><small>角色說話時，配樂與環境音自動壓低</small></div>' + sw('p-duck', P.duckOst, '發言時降低配樂') + '</div>';
     h += '<div class="rt-srow"><div><b>減少動態</b><small>關掉背景動畫、呼吸與入座動畫' + (MQ_REDUCE.matches ? '（系統已開啟）' : '') + '</small></div>' + sw('p-calm', calm(), '減少動態') + '</div>';
     if (m && m.status !== 'archived') {
@@ -619,8 +640,10 @@
     v.innerHTML = html;
     if (keepScroll) { var s2 = $('#rtscroll'); if (s2) s2.scrollTop = y; $$('.rt-enter', v).forEach(function (e) { e.classList.remove('rt-enter'); }); }
     if (S.view === 'archive' && S.archiveTab === 'atlas') mountArchiveAtlas();
-    if (S.view === 'create' && S.step === 1) { var ta = $('#rt-topic'); if (ta && !keepScroll && !S.draft.topic) setTimeout(function () { try { ta.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 500); }
+    if (S.view === 'create' && S.step === 1) { var ta = $('#rt-topic'); if (ta) { autosize(ta); if (!keepScroll && !S.draft.topic) setTimeout(function () { try { ta.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 500); } }
   }
+  /** 主題欄位跟著內容長高（長主題不會被捲出框外） */
+  function autosize(ta) { ta.style.height = 'auto'; ta.style.height = Math.max(ta.scrollHeight, 40) + 'px'; }
   function go(view, opts) {
     S.view = view;
     render(opts && opts.keep);
@@ -638,7 +661,7 @@
   function mountArchiveAtlas() {
     var m = store.get(S.archiveId), host = $('#rtatlas');
     if (!m || !host || !window.RTAtlas) return;
-    atlasCtl = RTAtlas.create(host, { topic: m.short || m.topic, calm: calm(), onSelect: function (p) { if (p) pointSheet(m, p, true); }, onMove: function () { saveNow(m); } });
+    atlasCtl = RTAtlas.create(host, { topic: m.short || m.topic, calm: calm(), embedded: true, onSelect: function (p) { if (p) pointSheet(m, p, true); }, onMove: function () { saveNow(m); } });
     if (atlasCtl.set(m.points)) saveNow(m);
   }
   function openMeeting(id) {
@@ -656,7 +679,7 @@
     var back = m.points.filter(function (x) { return (x.rel || []).indexOf(p.id) >= 0; });
     var saved = store.saved().some(function (s) { return s.pid === p.id; });
     var mem = memOf(m, p.by) || { name: p.byName || '與會者' };
-    var h = sheetHead('觀點', 'THOUGHT · ' + (TZ[p.type] || '') ) + '<div class="rt-sh-b rt-pt">';
+    var h = sheetHead('觀點', 'THOUGHT') + '<div class="rt-sh-b rt-pt">';
     h += '<span class="tp t-' + esc(p.type) + '">' + (TZ[p.type] || '') + '</span><p class="rt-pt-text">' + esc(p.text) + '</p>';
     h += '<div class="rt-pt-by">' + av(mem, 'sm') + '<span><b>' + esc(mem.name) + '</b><small>第 ' + (p.round || 1) + ' 輪提出' + (p.by === m.hostId ? ' · 主持人' : '') + '</small></span></div>';
     if (p.quote || e) h += '<div class="rt-sec-k"><span>原話</span><small>IN THEIR WORDS</small></div><blockquote class="rt-pt-q">' + (e ? markQuote(e.text, p.quote) : esc(p.quote)) + '</blockquote>';
@@ -730,7 +753,11 @@
       case 'exit': if (W) W.back(); return;
       case 'sound': openSheet(soundSheet(), 'sound'); return;
       case 'sheet-close': closeSheet(); return;
-      case 'go-ai': if (W && W.go) W.go('AI.html', b); return;
+      case 'go-ai': case 'go-create':
+        // 打開別的 App 時這一頁還留在堆疊裡：先把會議停下來、朗讀與環境音關掉，才不會在別的畫面繼續說話
+        closeSheet(); if (RT.Room && RT.Room.hidden) RT.Room.hidden(true);
+        if (W && W.go) W.go(a === 'go-ai' ? 'AI.html' : 'Create.html', b); return;
+      case 'demo-info': demoSheet(); return;
       case 'tab': closeSheet(); if (v === 'room') { var act = activeMeeting(); if (act) { unlockAudio(); RT.Room.open(act); } else go('roomEmpty'); } else go(v); return;
       case 'tab-lobby': go('lobby'); return;
       case 'tab-records': go('records'); return;
@@ -746,9 +773,10 @@
       case 'c-format': readTopic(); S.draft.format = v; go('create', { keep: true }); return;
       case 'c-pick': pickMember(id); return;
       case 'c-host': S.draft.hostId = id; go('create', { keep: true }); return;
-      case 'c-scene': S.draft.scene = v; if (v === 'rain') S.draft.weather = 'rain'; else if (v === 'abyss') S.draft.weather = 'clear'; go('create', { keep: true }); return;
+      // 雨日溫室一直在下雨、深海沒有天氣；切回靜海議事廳時還原使用者自己選的天氣（沒選過就是晴）
+      case 'c-scene': S.draft.scene = v; S.draft.weather = v === 'rain' ? 'rain' : v === 'abyss' ? 'clear' : (S.draft.userWeather || 'clear'); go('create', { keep: true }); return;
       case 'c-light': S.draft.light = v; go('create', { keep: true }); return;
-      case 'c-weather': S.draft.weather = v; go('create', { keep: true }); return;
+      case 'c-weather': S.draft.weather = v; S.draft.userWeather = v; go('create', { keep: true }); return;
       case 'c-amb': S.draft.amb = !S.draft.amb; go('create', { keep: true }); return;
       case 'c-rounds': S.draft.rules.rounds = +v; go('create', { keep: true }); return;
       case 'c-len': S.draft.rules.length = v; go('create', { keep: true }); return;
@@ -798,18 +826,22 @@
   });
   document.addEventListener('input', function (e) {
     var t = e.target;
-    if (t.id === 'rt-topic') { readTopic(); var n = $('#rt-topic-n'); if (n) n.textContent = S.draft.topic.length; var nx = $('[data-a="c-next"]'); if (nx) nx.disabled = !stepOk(1); var nt = $('.rt-cfoot-note'); if (nt) nt.textContent = S.draft.topic ? clip(S.draft.topic, 16) : '寫下主題，或選一則靈感'; S.draft.short = ''; S.draft.en = ''; return; }
+    if (t.id === 'rt-topic') { readTopic(); autosize(t); var n = $('#rt-topic-n'); if (n) n.textContent = S.draft.topic.length; var nx = $('[data-a="c-next"]'); if (nx) nx.disabled = !stepOk(1); var nt = $('.rt-cfoot-note'); if (nt) nt.textContent = S.draft.topic ? clip(S.draft.topic, 16) : '寫下主題，或選一則靈感'; S.draft.short = ''; S.draft.en = ''; return; }
     var k = t.getAttribute && t.getAttribute('data-in');
     if (k === 'ambVol' || k === 'voiceVol') { P[k] = clamp(+t.value / 100, 0, 1); savePrefs(); if (k === 'ambVol' && SND) SND.volume(P.ambVol); if (k === 'voiceVol' && RT.Room.voiceVolume) RT.Room.voiceVolume(P.voiceVol); }
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheet(); });
   document.addEventListener('wos:hidden', function () { if (RT.Room && RT.Room.hidden) RT.Room.hidden(); });
   document.addEventListener('wos:shown', function () { if (RT.Room && RT.Room.shown) RT.Room.shown(); });
+  // 整個分頁被切到背景（換 App、鎖螢幕）也先暫停，回來時由使用者按「繼續」
+  document.addEventListener('visibilitychange', function () { if (!RT.Room) return; if (document.hidden) { if (RT.Room.hidden) RT.Room.hidden(); } else if (RT.Room.shown) RT.Room.shown(); });
   try { MQ_REDUCE.addEventListener('change', applyCalm); } catch (e) { /* 略過 */ }
 
   // ---------- 啟動 ----------
   function boot() {
     applyCalm();
+    // 剛打開頁面時沒有任何會議在跑：存檔裡還寫著「討論中」的，改成暫停（大廳才不會顯示亮著的「討論中」）
+    try { var ms = lsGet(K.M, []); if (Array.isArray(ms) && ms.some(function (m) { return m && m.status === 'live'; })) { ms.forEach(function (m) { if (m && m.status === 'live') m.status = 'paused'; }); lsSet(K.M, ms); } } catch (e) { /* 略過 */ }
     render();
     var api = function (p, o) { return W && W.api ? W.api(p, o) : Promise.reject(new Error('offline')); };
     Promise.all([api('/api/characters').catch(function () { return null; }), api('/api/providers').catch(function () { return null; })]).then(function (r) {
@@ -825,7 +857,7 @@
 
   var RT = window.RT = {
     S: S, P: P, D: D, store: store, saveSoon: saveSoon, saveNow: saveNow, esc: esc, clip: clip, pad: pad, uid: uid, mmss: mmss, dstr: dstr, clamp: clamp,
-    ic: ic, av: av, toast: toast, render: render, go: go, openSheet: openSheet, closeSheet: closeSheet, sheetHead: sheetHead, calm: calm, nick: nick,
+    ic: ic, av: av, toast: toast, toastHide: toastHide, render: render, go: go, openSheet: openSheet, closeSheet: closeSheet, sheetHead: sheetHead, calm: calm, nick: nick, demoSheet: demoSheet, emptyTranscript: emptyTranscript,
     fmtOf: fmtOf, sceneOf: sceneOf, memOf: memOf, nameOf: nameOf, charOf: charOf, lightOf: lightOf, seatAngles: seatAngles, seatXY: seatXY, seatOrder: seatOrder, arcFrames: arcFrames,
     tableSVG: tableSVG, sceneArt: sceneArt, transcriptHtml: transcriptHtml, pointSheet: pointSheet, fallbackSummary: fallbackSummary, demoNote: demoNote, unlockAudio: unlockAudio,
     activeMeeting: activeMeeting, openMeeting: openMeeting, shortTitle: shortTitle, statusZh: statusZh, sw: sw, seg: seg,

@@ -10,13 +10,15 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
-  var STAGE_H = 268, G0 = { cx: 195, cy: 136, rx: 150, ry: 82, smin: 0.74 }, GM = { cx: 195, cy: 138, rx: 166, ry: 90, smin: 0.72 }, G = G0;
+  /* 圓桌的透視：桌面與座位環用同一個扁度（約 0.39），座位環比桌緣大一圈；後排的椅背會被桌子擋住 */
+  var STAGE_H = 268, TBL = { cx: 195, cy: 138, rx: 114, ry: 44 },
+    G0 = { cx: 195, cy: 138, rx: 152, ry: 66, smin: 0.74 }, GM = { cx: 195, cy: 138, rx: 164, ry: 72, smin: 0.72 }, G = G0;
   var VIEWS = [['table', '圓桌', 'TABLE'], ['focus', '聚焦', 'FOCUS'], ['transcript', '逐字', 'TRANSCRIPT'], ['atlas', '關聯', 'ATLAS'], ['listen', '旁聽', 'LISTEN']];
   var M = null, mounted = false;
   var E = null;
   function resetE() {
     if (E) { clearTimeout(E.gapT); clearInterval(E.clockT); if (E.rev) clearTimeout(E.rev.t); }
-    E = { mode: 'live', busy: false, phase: 'idle', step: null, entry: null, tok: (E ? E.tok : 0) + 1, gapT: 0, rev: null, ttsStop: null, pendingUser: null, hand: false, err: null,
+    E = { mode: 'live', busy: false, phase: 'idle', step: null, entry: null, tok: (E ? E.tok : 0) + 1, gapT: 0, rev: null, ttsStop: null, pendingUser: null, hand: false, err: null, held: null,
       since: 0, clockT: 0, extracting: false, exFail: false, atlas: null, view: ['table', 'focus', 'transcript', 'atlas', 'listen'].indexOf(P.view) >= 0 ? P.view : 'table', fresh: false, ack: null, skipGap: false, archiving: false, ri: 0, rpPaused: false, usedTTS: false };
   }
   resetE();
@@ -27,7 +29,9 @@
   function talkEntries() { return M.transcript.filter(function (e) { return e.kind === 'talk' || e.kind === 'user'; }); }
   function elapsedNow() { return (M ? M.elapsed : 0) + (E.since ? Date.now() - E.since : 0); }
   function seeded(seed) { var h = 2166136261; for (var i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619); } return function () { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; }; }
-  function speakers() { var ids = RT.seatOrder(M).slice(1); return ids.length >= 2 ? ids : RT.seatOrder(M); }
+  /** 發言名單：主持人以外的每一位（只有一位來賓時就是一對一的訪談，主持人不點名自己） */
+  function speakers() { var ids = RT.seatOrder(M).slice(1); return ids.length ? ids : RT.seatOrder(M); }
+  function solo() { return RT.seatOrder(M).length <= 2; }
   function orderFor(r) {
     var ids = speakers().slice();
     if (M.rules.order === 'random') { var rn = seeded(M.id + ':' + r); for (var i = ids.length - 1; i > 0; i--) { var j = Math.floor(rn() * (i + 1)), t = ids[i]; ids[i] = ids[j]; ids[j] = t; } return ids; }
@@ -75,25 +79,55 @@
     if (step.kind === 'open') { Pl.stage = 'talk'; Pl.round = 1; Pl.order = Pl.order.length ? Pl.order : orderFor(1); Pl.idx = 0; }
     else if (step.kind === 'guide') { Pl.round = step.round; Pl.order = orderFor(step.round); Pl.idx = 0; }
     else if (step.kind === 'talk') {
-      if (step.designated) M.nextId = null;
+      if (step.designated && M.nextId === step.id) M.nextId = null;
       if (!step.extra) { if (step.j != null && step.j > Pl.idx) { Pl.order.splice(step.j, 1); Pl.order.splice(Pl.idx, 0, step.id); } Pl.idx++; }
     } else if (step.kind === 'close') { Pl.stage = 'done'; if (step.early) M.earlyEnd = true; }
     else if (step.kind === 'ack') E.ack = null;
   }
+  /** 正在準備（或已備好）的這一步之後，輪到誰：先假裝這一步說完了，看完再還原 */
+  function planAfter(step) {
+    var keep = { plan: JSON.stringify(M.plan), nextId: M.nextId, early: M.earlyEnd, ack: E.ack };
+    commitPlan(step);
+    var n = planNext();
+    M.plan = JSON.parse(keep.plan); M.nextId = keep.nextId; M.earlyEnd = keep.early; E.ack = keep.ack;
+    return n;
+  }
+  /** 正在準備或已備好、還沒開口的那一步 */
+  function pendingStep() { return E.held ? E.held.step : E.phase === 'thinking' && E.step ? E.step : null; }
 
   // ---------- 示範腳本 ----------
   function voiceIdx(id) { var others = RT.seatOrder(M).slice(1), i = others.indexOf(id); return (i >= 0 ? i : others.length) % DM.voices.length; }
-  function prevSpeaker(self) { for (var i = M.transcript.length - 1; i >= 0; i--) { var e = M.transcript[i]; if (e.sp !== self && e.sp !== 'user') return nm(e.sp); } return nm(M.hostId); }
+  /** 依「示範聲線」反查是誰：聲線 v 屬於座位上的第 v 位來賓 */
+  function voiceOwner(v) { var others = RT.seatOrder(M).slice(1); return others[v] || null; }
+  /** 台詞裡的 {prev}：優先找「這句話回應的那個觀點」是誰說的，找不到才用最近一位發言的來賓 */
+  function prevFor(line, self) {
+    M.demoKeys = M.demoKeys || {};
+    var rk = line && line.p && line.p[2] !== 'root' ? M.demoKeys[line.p[2]] : null, pt = rk ? M.points.filter(function (q) { return q.id === rk; })[0] : null;
+    if (pt && pt.by && pt.by !== self && pt.by !== 'user' && pt.by !== M.hostId) return nm(pt.by);
+    for (var i = M.transcript.length - 1; i >= 0; i--) { var e = M.transcript[i]; if (e.sp !== self && e.sp !== 'user' && e.sp !== M.hostId) return nm(e.sp); }
+    return nm(M.hostId);
+  }
+  function userName() { return RT.nick() === '你' ? '你' : RT.nick(); }
   function demoLine(step) {
-    var H = DM.host, first = step.first ? nm(step.first) : '';
+    var H = DM.host, first = step.first ? nm(step.first) : '', one = solo();
     if (step.kind === 'open') return { text: fill(H.open, { first: first }) };
-    if (step.kind === 'guide') return { text: fill(H.guide[Math.min(step.round, 3) - 1] || H.guide[2], { first: first }) };
-    if (step.kind === 'close') { var sp = speakers().filter(function (x) { return x !== M.hostId; }); if (!sp.length) sp = speakers(); return { text: fill(step.early ? H.closeEarly : H.close, { a: nm(sp[0]), b: nm(sp[1] || sp[0]) }) }; }
-    if (step.kind === 'ack') { var nx = planAfterAck(), q = clip(step.user.text, 18); return { text: fill(H.ack[M.transcript.length % H.ack.length], { user: step.user.sp === 'user' ? (RT.nick() === '你' ? '你' : RT.nick()) : '', q: q, next: nx ? nm(nx) : '大家' }) }; }
+    if (step.kind === 'guide') { var G2 = one ? H.guideSolo : H.guide; return { text: fill(G2[Math.min(step.round, 3) - 1] || G2[2], { first: first }) }; }
+    if (step.kind === 'close') {
+      var a = voiceOwner(0) || speakers()[0], b = voiceOwner(1);
+      var tpl = step.early ? (one || !b ? H.closeEarlySolo : H.closeEarly) : (one || !b ? H.closeSolo : H.close);
+      return { text: fill(tpl, { a: nm(a), b: b ? nm(b) : '' }) };
+    }
+    if (step.kind === 'ack') { var nx = planAfterAck(), q = clip(step.user.text, 18); return { text: fill(H.ack[M.transcript.length % H.ack.length], { user: step.user.sp === 'user' ? userName() : '', q: q, next: nx ? nm(nx) : '大家' }) }; }
     var v = voiceIdx(step.id), line;
     if (step.extra) line = DM.extra[M.transcript.filter(function (e) { return e.extra; }).length % DM.extra.length];
     else line = DM.voices[v][Math.min(step.round, 3) - 1];
-    var text = fill(line.x, { prev: prevSpeaker(step.id) });
+    var text = fill(line.x, { prev: prevFor(line, step.id) });
+    // 使用者剛舉手說過話、主持人也接住了：這一位先回應使用者，再接回自己的話
+    var L = M.transcript, last = L[L.length - 1], before = L[L.length - 2], said = last && last.sp === 'user' ? last : last && last.kind === 'ack' && before && before.sp === 'user' ? before : null;
+    if (said && step.id !== M.hostId) {
+      var cut = text.indexOf('。'), lead = cut > 0 && cut <= 8;   // 「我先說直覺吧。」這類開場白，接在回應後面會很突兀，先拿掉
+      text = fill(DM.reply[L.filter(function (e) { return e.sp === 'user'; }).length % DM.reply.length], { user: userName(), q: clip(said.text, 16) }) + (lead ? text.slice(cut + 1) : text);
+    }
     var key = v + '-' + (Math.min(step.round, 3) - 1), p = line.p;
     M.demoKeys = M.demoKeys || {};
     var relId = p[2] === 'root' ? null : M.demoKeys[p[2]] || null;
@@ -310,7 +344,7 @@
 
   // ---------- 引擎 ----------
   function runStep(step) {
-    E.busy = true; E.step = step; E.phase = 'thinking'; E.err = null; E.entry = null;
+    E.busy = true; E.step = step; E.phase = 'thinking'; E.err = null; E.entry = null; E.held = null;
     var tok = ++E.tok, t0 = Date.now(), m = M;
     paintAll();
     produce(step).then(function (res) {
@@ -318,14 +352,9 @@
       var hold = M.demo ? Math.max(0, (RT.calm() ? 400 : 1100 + Math.random() * 900) - (Date.now() - t0)) : 0;
       setTimeout(function () {
         if (tok !== E.tok || m !== M) return;
-        var entry = { id: RT.uid('t'), sp: step.id, kind: step.kind, round: step.round, text: res.text, at: elapsedNow() };
-        if (step.extra) entry.extra = true;
-        M.transcript.push(entry); commitPlan(step);
-        if (res.point) { var np = addPoint(res.point, entry); np.by = step.id; }
-        RT.saveSoon(M);
-        if (!M.demo && (step.kind === 'talk' || step.kind === 'guide')) extract(false);
-        paintAtlas();
-        present(entry).then(function () { if (tok === E.tok && m === M) afterTurn(); });
+        // 準備的時候被按了暫停：這一則先收著，畫面停在「已準備好」，按繼續才開口
+        if (E.mode === 'live' && M.status !== 'live') { E.held = { step: step, res: res }; E.busy = false; E.phase = 'held'; paintAll(); return; }
+        deliver(step, res);
       }, hold);
     }, function (err) {
       if (tok !== E.tok || m !== M) return;
@@ -333,6 +362,20 @@
       paintAll();
     });
   }
+  /** 把準備好的一則發言放上桌：寫進逐字稿、推進議程、逐句浮現 */
+  function deliver(step, res) {
+    var tok = E.tok, m = M;
+    E.held = null; E.busy = true; E.step = step;
+    var entry = { id: RT.uid('t'), sp: step.id, kind: step.kind, round: step.round, text: res.text, at: elapsedNow() };
+    if (step.extra) entry.extra = true;
+    M.transcript.push(entry); commitPlan(step);
+    if (res.point) { var np = addPoint(res.point, entry); np.by = step.id; }
+    RT.saveSoon(M);
+    if (!M.demo && (step.kind === 'talk' || step.kind === 'guide')) extract(false);
+    paintAtlas();
+    present(entry).then(function () { if (tok === E.tok && m === M) afterTurn(); });
+  }
+  function releaseHeld() { if (!E.held) return false; var h = E.held; clearTimeout(E.gapT); deliver(h.step, h.res); return true; }
   function afterTurn() {
     E.busy = false; E.rev && (E.rev.fin = true);
     if (!M) return;
@@ -357,6 +400,7 @@
       return;
     }
     if (M.status !== 'live') return;
+    if (releaseHeld()) return;
     if (E.pendingUser) { insertUser(); return; }
     var step = planNext();
     if (!step) { if (M.ending) archive(); else discussionDone(); return; }
@@ -365,6 +409,7 @@
   function insertUser() {
     var text = E.pendingUser; E.pendingUser = null; E.hand = false;
     if (!text) return;
+    clearTimeout(E.queueT); RT.toastHide();
     var r = Math.max(1, M.plan.round || 1), entry = { id: RT.uid('t'), sp: 'user', kind: 'user', round: r, text: text, at: elapsedNow() };
     M.transcript.push(entry);
     if (M.demo) { addPoint({ text: clip(text, 26), type: 'open', rel: [], by: 'user' }, entry); if (M.plan.stage === 'talk' && !M.ending) E.ack = entry; }
@@ -389,22 +434,25 @@
     if (!M || E.mode !== 'live' || M.status !== 'live') return;
     M.status = 'paused'; stopClock(); clearTimeout(E.gapT); stopVoice(); finishRev();
     RT.saveNow(M); paintAll();
-    if (!silent) RT.toast('已暫停。按「繼續」接著討論');
+    if (!silent) RT.toast('已暫停，按「繼續」接著討論');
   }
   function resumeMeeting() {
     if (!M || E.mode !== 'live') return;
     if (M.status === 'done') return;
     M.status = 'live'; startClock(); RT.saveSoon(M); paintAll(); ambient();
-    if (!E.busy && E.phase !== 'error') E.gapT = setTimeout(tick, 500);
+    if (!E.busy && E.phase !== 'error') E.gapT = setTimeout(tick, E.held ? 240 : 500);
   }
   function endFlow() {
     if (E.mode === 'replay') { leaveRoom(); return; }
     if (M.plan.stage === 'done' || M.status === 'done') { archive(); return; }
     if (!talkEntries().length) {
-      RT.openSheet(RT.sheetHead('還沒有人發言', 'END SESSION') + '<div class="rt-sh-b"><p class="rt-sh-p">這場會議還沒有任何發言，沒有東西可以封存。要直接捨棄嗎？</p><div class="rt-sh-row"><button type="button" class="rt-btn" data-a="sheet-close">繼續開會</button><button type="button" class="rt-btn bad" data-a="r-discard">捨棄這場會議</button></div></div>');
+      var opened = M.transcript.length > 0;
+      RT.openSheet(RT.sheetHead(opened ? '只有主持人開了場' : '還沒有人發言', 'END SESSION') + '<div class="rt-sh-b"><p class="rt-sh-p">' +
+        (opened ? '除了' + esc(nm(M.hostId)) + '的開場，還沒有其他人發言，沒有足夠的內容可以封存。要直接結束、捨棄這場會議嗎？' : '這場會議還沒有任何發言，沒有東西可以封存。要直接捨棄嗎？') +
+        '</p><div class="rt-sh-row"><button type="button" class="rt-btn" data-a="sheet-close">繼續開會</button><button type="button" class="rt-btn bad" data-a="r-discard">捨棄這場會議</button></div></div>');
       return;
     }
-    RT.openSheet(RT.sheetHead('結束這場會議？', 'END SESSION') + '<div class="rt-sh-b"><p class="rt-sh-p">' + esc(nm(M.hostId)) + ' 會做最後的總結，然後整場會議會封存成一份 WARMTH ARCHIVE：結論、完整紀錄與觀點地圖。</p><div class="rt-sh-row"><button type="button" class="rt-btn" data-a="sheet-close">繼續討論</button><button type="button" class="rt-btn p" data-a="r-end-yes">結束並封存</button></div></div>');
+    RT.openSheet(RT.sheetHead('結束這場會議？', 'END SESSION') + '<div class="rt-sh-b"><p class="rt-sh-p">' + esc(nm(M.hostId)) + '會做最後的總結，然後整場會議會封存成一份 WARMTH ARCHIVE：結論、完整紀錄與觀點地圖。</p><div class="rt-sh-row"><button type="button" class="rt-btn" data-a="sheet-close">繼續討論</button><button type="button" class="rt-btn p" data-a="r-end-yes">結束並封存</button></div></div>');
   }
   function endYes() {
     RT.closeSheet();
@@ -475,48 +523,79 @@
   // ---------- 畫面 ----------
   function roomCls() {
     var w = M.scene === 'rain' || (M.scene === 'ocean' && M.weather === 'rain');
-    return 'rt-room rt-sc scene-' + M.scene + ' light-' + RT.lightOf(M) + (w ? ' weather-rain' : '') + ' v-' + E.view + (E.mode === 'replay' ? ' replay' : '') + (RT.seatOrder(M).length > 8 ? ' many' : '');
+    return 'rt-room rt-sc scene-' + M.scene + ' light-' + RT.lightOf(M) + (w ? ' weather-rain' : '') + ' v-' + E.view + (E.mode === 'replay' ? ' replay' : '') + (RT.seatOrder(M).length > 8 ? ' many' : '') +
+      ((E.mode === 'replay' ? E.rpPaused : M.status === 'paused') ? ' is-paused' : '');
   }
   function roomHtml() {
+    var vi = Math.max(0, VIEWS.map(function (v) { return v[0]; }).indexOf(E.view));
     var h = '<div class="' + roomCls() + '" id="rtroom">';
     h += '<div class="rt-room-bg">' + RT.sceneArt(M.scene) + '</div>';
     h += '<header class="rt-rhead"><button type="button" class="rt-back" data-a="r-leave" aria-label="' + (E.mode === 'replay' ? '返回檔案' : '返回大廳') + '">' + ic('back') + '</button>' +
       '<div class="rt-rtitle"><small>ROUND TABLE' + (E.mode === 'replay' ? ' · REPLAY' : '') + '</small><b>ROOM ' + pad(M.no, 3) + ' · ' + esc(M.short) + '</b></div>' +
       '<button type="button" class="rt-ic" data-a="sound" aria-label="聲音與動態">' + ic(P.amb ? 'sound' : 'mute') + '</button></header>';
     h += '<div class="rt-rstat" id="rtstat"></div>';
-    h += '<nav class="rt-vtabs" role="tablist" aria-label="視圖">' + VIEWS.map(function (v) { return '<button type="button" role="tab" data-a="r-view" data-v="' + v[0] + '" aria-selected="' + (E.view === v[0]) + '"><b>' + v[1] + '</b><small>' + v[2] + '</small></button>'; }).join('') + '</nav>';
-    h += '<div class="rt-stage" id="rtstage">' + RT.tableSVG({ w: 390, h: STAGE_H, cx: 195, cy: G.cy, rx: 112, ry: 37, id: 'room' }) + '<div class="rt-seats" id="rtseats">' + seatsHtml() + '</div></div>';
+    h += '<nav class="rt-vtabs" role="tablist" aria-label="視圖" style="--vi:' + vi + '">' + VIEWS.map(function (v) { return '<button type="button" role="tab" data-a="r-view" data-v="' + v[0] + '" aria-selected="' + (E.view === v[0]) + '" aria-label="' + v[1] + ' ' + v[2] + '"><b>' + v[1] + '</b></button>'; }).join('') + '</nav>';
+    G = RT.seatOrder(M).length > 8 ? GM : G0;
+    var tb = { w: 390, h: STAGE_H, cx: TBL.cx, cy: TBL.cy, rx: TBL.rx, ry: TBL.ry, id: 'room' };
+    var sh = seatsHtml();
+    h += '<div class="rt-stage" id="rtstage">' + RT.tableSVG(Object.assign({ layer: 'floor' }, tb)) + RT.tableSVG(Object.assign({ layer: 'table', z: TBL.cy - 4 }, tb)) +
+      '<div class="rt-seats" id="rtseats"><div class="rt-glintwrap" aria-hidden="true" style="z-index:' + (TBL.cy - 3) + ';clip-path:ellipse(' + TBL.rx + 'px ' + TBL.ry + 'px at ' + TBL.cx + 'px ' + TBL.cy + 'px)"><i class="rt-glint" id="rtglint"></i></div>' +
+      sh.seats + '<div class="rt-snames" aria-hidden="true">' + sh.names + '</div></div></div>';
     h += '<div class="rt-pane" id="rtpane"></div>';
     h += '<div class="rt-dock" id="rtdock"></div>';
     return h + '</div>';
   }
-  function seatsHtml() {
-    var ids = RT.seatOrder(M), ang = RT.seatAngles(ids.length, true), h = '';
-    G = ids.length > 8 ? GM : G0;
-    ids.forEach(function (id, i) { h += seatHtml(mem(id), RT.seatXY(ang[i], G), id === M.hostId, false, i); });
-    var you = { id: 'user', name: '你' };
-    h += seatHtml(you, RT.seatXY(90, G), false, true, ids.length);
-    return h;
+  /** 座位沿著和桌面同扁度的橢圓排：主持人在後方正中、你在最前面；其他人依「視覺上的間距」平均分在兩側（前排頭像比較大，間距也跟著拉開） */
+  function ringAngles(n, g) {
+    if (n <= 1) return [-90];
+    if (n === 2) return [-140, -40];   // 一對一：主持人和來賓在後方左右，和你排成三角形
+    var rest = n - 1, right = Math.ceil(rest / 2), left = rest - right, N = 180, th = [], cum = [0], i;
+    for (i = 0; i <= N; i++) th.push(-90 + 180 * i / N);
+    for (i = 1; i <= N; i++) { var a = RT.seatXY(th[i - 1], g), b = RT.seatXY(th[i], g); cum.push(cum[i - 1] + Math.hypot(b.x - a.x, b.y - a.y) / ((a.s + b.s) / 2)); }
+    var U = cum[N];
+    function at(u) { for (var j = 1; j <= N; j++) if (cum[j] >= u) { var t = (u - cum[j - 1]) / ((cum[j] - cum[j - 1]) || 1); return th[j - 1] + (th[j] - th[j - 1]) * t; } return 90; }
+    var out = [-90];
+    for (i = 1; i <= right; i++) out.push(at(U * i / (right + 1)));
+    for (i = left; i >= 1; i--) out.push(180 - at(U * i / (left + 1)));
+    return out;
   }
+  function seatsHtml() {
+    var ids = RT.seatOrder(M), ang = ringAngles(ids.length, G), seats = '', names = '';
+    ids.forEach(function (id, i) { var s = seatHtml(mem(id), RT.seatXY(ang[i], G), id === M.hostId, false, i); seats += s[0]; names += s[1]; });
+    var u = seatHtml({ id: 'user', name: '你' }, RT.seatXY(90, G), false, true, ids.length); seats += u[0]; names += u[1];
+    return { seats: seats, names: names };
+  }
+  /** 一個座位＝按鈕（頭像、椅子、光圈）＋名牌；名牌放在桌子上面的另一層，坐在桌子後面的人名字也不會被桌面蓋住 */
   function seatHtml(x, p, host, you, i) {
-    return '<button type="button" class="rt-seat' + (host ? ' host' : '') + (you ? ' you' : '') + '" data-a="r-seat" data-id="' + esc(x.id) + '" data-deg="' + p.deg.toFixed(1) + '" data-x="' + p.x.toFixed(1) + '" ' +
-      'style="--x:' + p.x.toFixed(1) + ';--y:' + p.y.toFixed(1) + ';--s:' + p.s.toFixed(3) + ';--bd:' + (-((i * 1.37) % 5)).toFixed(2) + 's;--kd:' + (-((i * 2.9) % 11) - 2).toFixed(2) + 's;z-index:' + Math.round(p.y) + '" aria-label="' + esc(x.name) + (host ? '，主持人' : '') + (you ? '（你的座位）' : '，點一下指定為下一位') + '">' +
-      '<span class="rt-seat-in"><span class="halo"></span><span class="ring"></span>' + (you ? '<span class="rt-av seat youav"><i>' + esc(Array.from ? Array.from(x.name)[0] : x.name.charAt(0)) + '</i></span><span class="hand">' + ic('hand') + '</span>' : av(x, 'seat')) + '<span class="pin" aria-hidden="true">NEXT</span></span>' +
-      '<span class="nm">' + esc(x.name) + (host ? '<em>主持</em>' : '') + '</span></button>';
+    var front = Math.sin(p.deg * Math.PI / 180) > 0.42;   // 人多時只有前排固定顯示名字
+    var cls = (host ? ' host' : '') + (you ? ' you' : '') + (front ? ' front' : ''), pos = '--x:' + p.x.toFixed(1) + ';--y:' + p.y.toFixed(1) + ';--s:' + p.s.toFixed(3) + ';';
+    return ['<button type="button" class="rt-seat' + cls + '" data-a="r-seat" data-id="' + esc(x.id) + '" data-deg="' + p.deg.toFixed(1) + '" data-x="' + p.x.toFixed(1) + '" ' +
+      'style="' + pos + '--bd:' + (-((i * 1.37) % 5)).toFixed(2) + 's;--kd:' + (-((i * 2.9) % 11) - 2).toFixed(2) + 's;z-index:' + (Math.round(p.y) + 1) + '" aria-label="' + esc(x.name) + (host ? '，主持人' : '') + (you ? '（你的座位，點一下舉手）' : '，點一下指定為下一位') + '">' +
+      '<span class="rt-seat-in"><span class="chair" aria-hidden="true"></span><span class="floor" aria-hidden="true"></span><span class="halo"></span><span class="ring"></span>' +
+      (you ? '<span class="rt-av seat youav"><i>' + esc(Array.from ? Array.from(x.name)[0] : x.name.charAt(0)) + '</i></span><span class="hand">' + ic('hand') + '</span>' : av(x, 'seat')) + '</span>' +
+      '<span class="pin" aria-hidden="true">NEXT</span></button>',
+      '<span class="rt-sname' + cls + '" data-id="' + esc(x.id) + '" style="' + pos + '"><span class="nm"><span class="t">' + esc(x.name) + '</span>' + (host ? '<em>主持</em>' : '') + '</span></span>'];
+  }
+  function arcFrames(fromDeg, toDeg, n) {
+    var d = toDeg - fromDeg; while (d > 180) d -= 360; while (d < -180) d += 360;
+    var fr = [];
+    for (var i = 0; i <= n; i++) { var t = i / n, p = RT.seatXY(fromDeg + d * t, { cx: G.cx, cy: G.cy, rx: G.rx * (1.12 - 0.12 * t), ry: G.ry * (1.12 - 0.12 * t), smin: G.smin }); fr.push({ transform: 'translate3d(' + p.x.toFixed(1) + 'px,' + p.y.toFixed(1) + 'px,0)', opacity: t < 0.35 ? t / 0.35 : 1 }); }
+    return fr;
   }
   function seatIn(fresh) {
-    var seats = $$('.rt-seat', $('#rtseats')), n = seats.length;
+    var seats = $$('.rt-seat', $('#rtseats')), names = $$('.rt-sname', $('#rtseats')), n = seats.length;
     if (RT.calm()) return Promise.resolve();
-    if (!fresh) { seats.forEach(function (el, i) { if (el.animate) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, delay: i * 35, easing: 'ease-out', fill: 'backwards' }); }); return Promise.resolve(); }
+    if (!fresh) { seats.concat(names).forEach(function (el, i) { if (el.animate) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, delay: (i % n) * 35, easing: 'ease-out', fill: 'backwards' }); }); return Promise.resolve(); }
     seats.forEach(function (el, i) {
-      var to = +el.getAttribute('data-deg');
-      if (el.animate) el.animate(RT.arcFrames(90, to, G, 10), { duration: 450, delay: 260 + i * 170, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' });
+      var to = +el.getAttribute('data-deg'), fr = arcFrames(90, to, 10), o = { duration: 450, delay: 260 + i * 170, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' };
+      if (el.animate) { el.animate(fr, o); if (names[i]) names[i].animate(fr, o); }
     });
     return new Promise(function (res) { setTimeout(res, 260 + n * 170 + 520); });
   }
   function current() {
-    if (E.phase === 'thinking' && E.step) return { id: E.step.id, kind: E.step.kind, thinking: true };
+    if ((E.phase === 'thinking' || E.phase === 'held') && pendingStep()) { var ps = pendingStep(); return { id: ps.id, kind: ps.kind, thinking: true }; }
     if (E.entry) return { id: E.entry.sp, kind: E.entry.kind, entry: E.entry };
+    if (E.mode === 'replay') return null;   // 回放還沒開始：不要先露出最後一則（總結）
     var last = M.transcript[M.transcript.length - 1];
     return last ? { id: last.sp, kind: last.kind, entry: last } : null;
   }
@@ -524,11 +603,11 @@
     if (E.mode === 'replay') { var e = M.transcript[E.ri]; return e ? e.sp : null; }
     if (E.pendingUser) return 'user';
     if (M.plan.stage === 'done' || E.archiving) return null;
-    var s = planNext(); return s ? s.id : null;
+    var ps = pendingStep(), s = ps ? planAfter(ps) : planNext(); return s ? s.id : null;
   }
   function paintSeats() {
     var box = $('#rtseats'); if (!box) return;
-    var cur = current(), speaking = cur && (E.phase === 'speaking') ? cur.id : null, thinking = E.phase === 'thinking' && E.step ? E.step.id : null, nx = upcoming();
+    var cur = current(), speaking = cur && (E.phase === 'speaking') ? cur.id : null, ps = pendingStep(), thinking = ps ? ps.id : null, nx = upcoming();
     var focusId = speaking || thinking, fx = null;
     $$('.rt-seat', box).forEach(function (el) { if (el.getAttribute('data-id') === focusId) fx = +el.getAttribute('data-x'); });
     $$('.rt-seat', box).forEach(function (el) {
@@ -536,24 +615,38 @@
       el.classList.toggle('speaking', id === speaking);
       el.classList.toggle('thinking', id === thinking);
       el.classList.toggle('next', !!nx && id === nx && id !== focusId && E.phase !== 'seating');
-      el.classList.toggle('pinned', M.nextId === id);
+      el.classList.toggle('pinned', M.nextId === id && id !== focusId);
       el.classList.toggle('listen', !!focusId && id !== focusId);
       el.classList.toggle('raised', id === 'user' && (E.hand || !!E.pendingUser));
       el.style.setProperty('--look', fx == null || id === focusId ? 0 : RT.clamp((fx - x) / 140, -1, 1).toFixed(2));
     });
+    $$('.rt-sname', box).forEach(function (el) {
+      var id = el.getAttribute('data-id');
+      el.classList.toggle('speaking', id === speaking);
+      el.classList.toggle('thinking', id === thinking);
+      el.classList.toggle('pinned', M.nextId === id && id !== focusId);
+    });
     var st = $('#rtstage'); if (st) st.classList.toggle('lit', !!speaking);
+    // 說話的人在桌面上投下一小塊反光（往桌心收一點，只畫在桌面範圍內）
+    var gl = $('#rtglint'), se = speaking ? $('.rt-seat[data-id="' + String(speaking).replace(/"/g, '') + '"]', box) : null;
+    if (gl) {
+      if (se) { var sx = parseFloat(se.style.getPropertyValue('--x')), sy = parseFloat(se.style.getPropertyValue('--y')); gl.style.transform = 'translate3d(' + (TBL.cx + (sx - TBL.cx) * 0.6).toFixed(1) + 'px,' + (TBL.cy + (sy - TBL.cy) * 0.55).toFixed(1) + 'px,0)'; }
+      gl.classList.toggle('on', !!se);
+    }
   }
   function statusInfo() {
     if (E.mode === 'replay') return ['replay', E.rpPaused ? '回放暫停' : '回放中'];
     if (E.archiving) return ['ending', '封存中'];
     if (M.ending) return ['ending', '收尾中'];
     if (M.plan.stage === 'seating') return ['seating', '入座中'];
+    if (M.plan.stage === 'done' && E.phase === 'speaking' && E.entry && E.entry.kind === 'close') return [M.status === 'paused' ? 'paused' : 'live', '總結中'];
     if (M.status === 'done' || M.plan.stage === 'done') return ['done', '討論完成'];
     if (M.status === 'paused') return ['paused', '暫停中'];
     return ['live', '討論中'];
   }
+  function replayAt() { return E.ri ? M.transcript[E.ri - 1] || null : null; }
   function roundLabel() {
-    if (E.mode === 'replay') { var e = M.transcript[Math.max(0, E.ri - 1)]; return '第 ' + ((e && e.round) || 1) + ' / ' + (M.plan.round || M.rules.rounds) + ' 輪'; }
+    if (E.mode === 'replay') { var e = replayAt(); return '第 ' + ((e && e.round) || 1) + ' / ' + (M.plan.round || M.rules.rounds) + ' 輪'; }
     var Pl = M.plan;
     if (Pl.stage === 'seating' || Pl.stage === 'open') return '開場';
     if (Pl.stage === 'done') return '總結';
@@ -562,46 +655,60 @@
   function paintStatus() {
     var el = $('#rtstat'); if (!el) return;
     var si = statusInfo();
-    el.innerHTML = '<span class="rt-live st-' + si[0] + '"><i></i><b>' + si[1] + '</b></span><span class="sep"></span><span>' + roundLabel() + '</span><span class="sep"></span><time id="rtclock">' + mmss(E.mode === 'replay' ? ((M.transcript[Math.max(0, E.ri - 1)] || {}).at || 0) : elapsedNow()) + '</time>' +
-      (M.demo ? '<button type="button" class="rt-demo-chip" data-a="r-demo">示範模式</button>' : '');
+    el.innerHTML = '<span class="rt-live st-' + si[0] + '"><i></i><b>' + si[1] + '</b></span><span class="sep"></span><span>' + roundLabel() + '</span><span class="sep"></span><time id="rtclock">' + mmss(E.mode === 'replay' ? ((replayAt() || {}).at || 0) : elapsedNow()) + '</time>' +
+      (M.demo ? '<button type="button" class="rt-demo-chip" data-a="r-demo" aria-label="示範模式說明"><span>示範模式</span></button>' : '');
   }
   function paintClock() { var c = $('#rtclock'); if (c && E.mode !== 'replay') c.textContent = mmss(elapsedNow()); }
   function kindLabel(k, id) { if (id === 'user') return '舉手發言'; if (id === M.hostId) return { open: '主持人 · 開場', guide: '主持人 · 引導', close: '主持人 · 總結', ack: '主持人' }[k] || '主持人'; return '與會者'; }
   function thinkText(step) { return { open: '正在準備開場', guide: '正在整理這一輪', close: '正在做最後的總結', ack: '正在回應你' }[step.kind] || '正在整理思緒'; }
+  /** 準備中／已備好的狀態：暫停時改成靜止的說明，點點不再跳 */
+  function waitState() {
+    var s = pendingStep(); if (!s) return null;
+    var paused = E.mode === 'live' && M.status !== 'live', held = !!E.held;
+    if (held) return { st: '已準備好', text: '暫停中。' + nm(s.id) + '已經準備好了，按「繼續」就會開口。', still: true };
+    if (paused) return { st: '暫停中', text: nm(s.id) + '還在準備；按「繼續」之後，準備好就會開口。', still: true };
+    return { st: '準備中', text: thinkText(s), still: false };
+  }
+  function thinkHtml(cls) { var w = waitState(); return '<p class="rt-think' + (cls ? ' ' + cls : '') + (w.still ? ' still' : '') + '"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>' + esc(w.text) + '</p>'; }
   function sayHtml(entry) {
     var R = E.rev && E.rev.id === entry.id ? E.rev : null, parts = R ? R.parts : splitSentences(entry.text), n = R ? R.n : parts.length;
     return '<p class="rt-say" data-eid="' + esc(entry.id) + '">' + parts.map(function (s, i) { return '<span class="' + (i < n ? 'on' : '') + '">' + esc(s) + '</span>'; }).join('') + '</p>';
   }
   function speechCard() {
     if (E.phase === 'seating' || M.plan.stage === 'seating') {
-      return '<div class="rt-speech seat-card"><small class="k">ENTERING THE ROOM</small><p class="rt-quiet">' + M.members.length + ' 位正沿著桌緣入座。<br>由 <b>' + esc(nm(M.hostId)) + '</b> 主持。</p></div>';
+      return '<div class="rt-speech seat-card"><small class="k">ENTERING THE ROOM</small><p class="rt-quiet">' + M.members.length + ' 位正沿著桌緣入座。<br>由<b>' + esc(nm(M.hostId)) + '</b>主持。</p></div>';
     }
     if (E.phase === 'replay-end') return '<div class="rt-speech done"><small class="k">END OF REPLAY</small><p class="rt-quiet">回放結束了。</p><div class="rt-sh-row"><button type="button" class="rt-btn" data-a="r-replay-again">從頭再放</button><button type="button" class="rt-btn p" data-a="r-leave">回到檔案</button></div></div>';
     if (E.phase === 'done' || (M.plan.stage === 'done' && !E.busy && E.mode === 'live')) {
-      return '<div class="rt-speech done"><small class="k">DISCUSSION COMPLETE</small><p class="rt-quiet">' + (M.plan.round || M.rules.rounds) + ' 輪討論結束了，' + esc(nm(M.hostId)) + ' 也做了總結。<br>把這場會議封存成一份檔案吧。</p><button type="button" class="rt-cta sm" data-a="r-archive"><span>封存會議成果</span>' + ic('arrow') + '</button></div>';
+      return '<div class="rt-speech done"><small class="k">DISCUSSION COMPLETE</small><p class="rt-quiet">' + (M.plan.round || M.rules.rounds) + ' 輪討論結束了，' + esc(nm(M.hostId)) + '也做了總結。<br>把這場會議封存成一份檔案吧。</p><button type="button" class="rt-cta sm" data-a="r-archive"><span>封存會議成果</span>' + ic('arrow') + '</button></div>';
     }
     if (E.phase === 'error' && E.err) {
       var es = E.err.step;
       return '<div class="rt-speech err"><div class="rt-sp-h">' + av(mem(es.id), 'sm') + '<b>' + esc(nm(es.id)) + '</b><span class="st">沒有說出口</span></div><p class="rt-quiet">這次發言沒有成功：' + esc(clip(E.err.msg, 60)) + '</p><div class="rt-sh-row"><button type="button" class="rt-btn" data-a="r-skip">跳過這位</button><button type="button" class="rt-btn p" data-a="r-retry">重試</button></div></div>';
     }
-    if (E.phase === 'thinking' && E.step) {
-      var s = E.step;
-      return '<div class="rt-speech think"><div class="rt-sp-h">' + av(mem(s.id), 'sm') + '<b>' + esc(nm(s.id)) + '</b><em>' + kindLabel(s.kind, s.id) + '</em><span class="st">準備中</span></div><p class="rt-think"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>' + thinkText(s) + '</p></div>';
+    if ((E.phase === 'thinking' || E.phase === 'held') && pendingStep()) {
+      var s = pendingStep(), w = waitState();
+      return '<div class="rt-speech think' + (w.still ? ' still' : '') + '"><div class="rt-sp-h">' + av(mem(s.id), 'sm') + '<b>' + esc(nm(s.id)) + '</b><em>' + kindLabel(s.kind, s.id) + '</em><span class="st">' + w.st + '</span></div>' + thinkHtml() + '</div>';
     }
     var cur = current();
     if (!cur || !cur.entry) {
       var nx = upcoming();
-      return '<div class="rt-speech idle"><small class="k">THE ROOM IS QUIET</small><p class="rt-quiet">' + (M.status === 'paused' ? '會議暫停中。按「繼續」，' + esc(nm(nx || M.hostId)) + ' 就會開場。' : '桌邊很安靜。' + esc(nm(nx || M.hostId)) + ' 準備開場。') + '</p></div>';
+      if (E.mode === 'replay') return '<div class="rt-speech idle"><small class="k">REPLAY</small><p class="rt-quiet">回放即將開始。' + esc(nm(nx || M.hostId)) + '會先開場。</p></div>';
+      return '<div class="rt-speech idle"><small class="k">THE ROOM IS QUIET</small><p class="rt-quiet">' + (M.status === 'paused' ? '會議暫停中。按「繼續」，' + esc(nm(nx || M.hostId)) + '就會開場。' : '桌邊很安靜。' + esc(nm(nx || M.hostId)) + '準備開場。') + '</p></div>';
     }
-    var e = cur.entry, sp = E.phase === 'speaking';
-    return '<div class="rt-speech say' + (sp ? ' live' : '') + (e.sp === 'user' ? ' me' : '') + '"><div class="rt-sp-h">' + (e.sp === 'user' ? '<span class="rt-av sm youav"><i>你</i></span>' : av(mem(e.sp), 'sm')) + '<b>' + esc(e.sp === 'user' ? '你' : nm(e.sp)) + '</b><em>' + kindLabel(e.kind, e.sp) + '</em><span class="st">' + (sp ? '<i class="eq" aria-hidden="true"><i></i><i></i><i></i></i>發言中' : M.status === 'paused' ? '已暫停' : E.phase === 'wait' ? '等你按下一位' : '剛說完') + '</span></div>' +
+    var e = cur.entry, sp = E.phase === 'speaking', who = e.sp === 'user' ? '你' : nm(e.sp);
+    return '<div class="rt-speech say' + (sp ? ' live' : '') + (e.sp === 'user' ? ' me' : '') + '"><div class="rt-sp-h">' + (e.sp === 'user' ? '<span class="rt-av sm youav"><i>你</i></span>' : av(mem(e.sp), 'sm')) + '<b title="' + esc(who) + '">' + esc(who) + '</b><em>' + kindLabel(e.kind, e.sp) + '</em><span class="st">' + (sp ? '<i class="eq" aria-hidden="true"><i></i><i></i><i></i></i>發言中' : M.status === 'paused' ? '已暫停' : E.phase === 'wait' ? '等你按下一位' : '剛說完') + '</span></div>' +
       sayHtml(e) + '<div class="rt-sp-f"><span>ROUND ' + pad(e.round) + '</span><time>' + mmss(e.at) + '</time></div></div>';
   }
   function nextRow() {
     if (E.mode === 'replay' || M.plan.stage === 'done' || E.archiving) return '';
-    var nx = upcoming(), ids = RT.seatOrder(M);
-    return '<div class="rt-upnext"><div class="rt-next-h"><span>指定下一位發言者</span><small>' + (M.nextId ? '已指定 ' + esc(nm(M.nextId)) : nx ? '下一位：' + esc(nx === 'user' ? '你' : nm(nx)) : '') + '</small></div><div class="rt-next-row">' + ids.map(function (id) {
-      return '<button type="button" class="rt-nchip' + (id === nx ? ' up' : '') + '" data-a="r-designate" data-id="' + esc(id) + '" aria-pressed="' + (M.nextId === id) + '">' + av(mem(id), 'xs') + '<span>' + esc(nm(id)) + '</span></button>';
+    var nx = upcoming(), ids = RT.seatOrder(M), ps = pendingStep(), pin = M.nextId && (!ps || ps.id !== M.nextId) ? M.nextId : null;
+    var who = function (id) { return id === 'user' ? '你' : nm(id); }, info;
+    if (ps) info = (E.held ? '已備好：' : '準備中：') + esc(who(ps.id)) + (nx ? ' · 之後：' + esc(who(nx)) : '');
+    else if (pin) info = '已指定：' + esc(who(pin));
+    else info = nx ? '下一位：' + esc(who(nx)) : '';
+    return '<div class="rt-upnext"><div class="rt-next-h"><span>指定下一位發言者</span><small>' + info + '</small></div><div class="rt-next-row">' + ids.map(function (id) {
+      return '<button type="button" class="rt-nchip' + (id === nx ? ' up' : '') + (ps && id === ps.id ? ' now' : '') + '" data-a="r-designate" data-id="' + esc(id) + '" aria-pressed="' + (pin === id) + '">' + av(mem(id), 'xs') + '<span>' + esc(nm(id)) + '</span></button>';
     }).join('') + '</div></div>';
   }
   function earlierList() {
@@ -614,27 +721,28 @@
     }).join('') + '</ol></div>';
   }
   function focusHtml() {
-    var cur = current(), id = cur ? cur.id : M.hostId, x = id === 'user' ? { id: 'user', name: '你' } : mem(id), ids = RT.seatOrder(M);
+    var cur = current(), id = cur ? cur.id : (upcoming() || M.hostId), x = id === 'user' ? { id: 'user', name: '你' } : mem(id), ids = RT.seatOrder(M), w = waitState();
     var body = '';
-    if (E.phase === 'thinking' && E.step) body = '<p class="rt-think"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>' + thinkText(E.step) + '</p>';
+    if (w) body = thinkHtml();
     else if (cur && cur.entry) body = sayHtml(cur.entry);
-    else body = '<p class="rt-quiet">還沒有人發言。</p>';
-    return '<div class="rt-focus' + (E.phase === 'speaking' ? ' live' : '') + (E.phase === 'thinking' ? ' thinking' : '') + '"><div class="rt-focus-av">' + (id === 'user' ? '<span class="rt-av xl youav"><i>你</i></span>' : av(x, 'xl')) + '<span class="halo"></span></div>' +
-      '<div class="rt-focus-nm"><b>' + esc(x.name) + '</b><small>' + (cur ? kindLabel(cur.kind, id) : '主持人') + ' · ' + (E.phase === 'speaking' ? '發言中' : E.phase === 'thinking' ? '準備中' : '安靜') + '</small></div>' +
+    else body = '<p class="rt-quiet">' + (E.mode === 'replay' ? '回放即將開始。' : '還沒有人發言。') + '</p>';
+    return '<div class="rt-focus' + (E.phase === 'speaking' ? ' live' : '') + (w && !w.still ? ' thinking' : '') + '"><div class="rt-focus-av">' + (id === 'user' ? '<span class="rt-av xl youav"><i>你</i></span>' : av(x, 'xl')) + '<span class="halo"></span></div>' +
+      '<div class="rt-focus-nm"><b>' + esc(x.name) + '</b><small>' + (cur ? kindLabel(cur.kind, id) : id === M.hostId ? '主持人' : '與會者') + ' · ' + (E.phase === 'speaking' ? '發言中' : w ? w.st : M.status === 'paused' && E.mode === 'live' ? '暫停中' : '安靜') + '</small></div>' +
       '<div class="rt-focus-tx">' + body + '</div>' +
       '<div class="rt-focus-row">' + ids.map(function (i) { return '<span class="' + (i === id ? 'on' : '') + '">' + av(mem(i), 'xs') + '</span>'; }).join('') + '</div>' +
       (E.phase === 'error' || E.phase === 'done' || E.phase === 'replay-end' ? speechCard() : '') + '</div>';
   }
   function listenHtml() {
-    var cur = current(), line = '', who = '';
-    if (E.phase === 'thinking' && E.step) { who = nm(E.step.id); line = thinkText(E.step) + '…'; }
+    var cur = current(), line = '', who = '', w = waitState();
+    if (w) { who = nm(pendingStep().id); line = w.still ? w.text : thinkText(pendingStep()) + '…'; }
     else if (cur && cur.entry) {
       who = cur.id === 'user' ? '你' : nm(cur.id);
       var R = E.rev && E.rev.id === cur.entry.id ? E.rev : null, parts = R ? R.parts : splitSentences(cur.entry.text);
       line = parts[(R ? R.n : parts.length) - 1] || '';
-    } else line = '安靜地聽。';
+    } else line = E.mode === 'replay' ? '回放即將開始。' : '安靜地聽。';
     var rounds = M.rules.rounds, r = M.plan.round || 0;
-    return '<div class="rt-listen' + (E.phase === 'speaking' ? ' live' : '') + '"><div class="rt-breath" aria-hidden="true"><i></i><i></i><i></i></div>' +
+    if (E.mode === 'replay') { var ra = replayAt(); r = ra ? ra.round : 0; rounds = M.plan.round || rounds; }
+    return '<div class="rt-listen' + (E.phase === 'speaking' ? ' live' : '') + (w && w.still ? ' still' : '') + '"><div class="rt-breath" aria-hidden="true"><i></i><i></i><i></i></div>' +
       '<small class="who">' + esc(who || ' ') + '</small><p class="line" id="rtline">' + esc(line) + '</p>' +
       '<div class="rt-rounds" aria-label="輪次">' + Array.apply(null, Array(rounds)).map(function (_, i) { return '<i class="' + (i + 1 < r ? 'done' : i + 1 === r ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
       (E.phase === 'error' || E.phase === 'done' || E.phase === 'replay-end' ? speechCard() : '') + '</div>';
@@ -658,8 +766,9 @@
     else if (v === 'focus') h = '<div class="rt-pscroll">' + focusHtml() + '</div>';
     else if (v === 'listen') h = listenHtml();
     else {
-      var list = E.mode === 'replay' ? M.transcript.slice(0, E.ri) : M.transcript;
-      h = '<div class="rt-pscroll tx">' + RT.transcriptHtml(M, list, false) + (E.phase === 'thinking' && E.step ? '<p class="rt-think tx"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>' + esc(nm(E.step.id)) + ' ' + thinkText(E.step) + '</p>' : '') + '</div>';
+      var list = E.mode === 'replay' ? M.transcript.slice(0, E.ri) : M.transcript, ws = waitState();
+      h = '<div class="rt-pscroll tx">' + (list.length ? RT.transcriptHtml(M, list, false) : ws ? '' : RT.emptyTranscript(E.mode === 'replay' ? '回放開始後，發言會一則一則記在這裡。' : '')) +
+        (ws ? '<p class="rt-think tx' + (ws.still ? ' still' : '') + '"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>' + esc(ws.still ? ws.text : nm(pendingStep().id) + thinkText(pendingStep())) + '</p>' : '') + '</div>';
     }
     pane.innerHTML = h;
     var s2 = pane.querySelector('.rt-pscroll');
@@ -708,8 +817,8 @@
   // ---------- 抽屜：舉手、筆記、示範說明 ----------
   function handSheet() {
     E.hand = true; paintSeats(); paintDock();
-    var cur = E.busy ? current() : null;
-    RT.openSheet(RT.sheetHead('舉手發言', 'RAISE YOUR HAND') + '<div class="rt-sh-b"><p class="rt-sh-p sm">你的話會成為桌上的一則發言' + (M.demo ? '，主持人會接住它' : '，下一位會先回應你') + '。' + (cur && cur.id ? '等 ' + esc(cur.id === 'user' ? '你' : nm(cur.id)) + ' 說完就輪到你。' : '') + '</p>' +
+    var cur = E.busy || E.held ? current() : null;
+    RT.openSheet(RT.sheetHead('舉手發言', 'RAISE YOUR HAND') + '<div class="rt-sh-b"><p class="rt-sh-p sm">你的話會成為桌上的一則發言' + (M.demo ? '，主持人會接住它' : '，下一位會先回應你') + '。' + (cur && cur.id && cur.id !== 'user' ? '等' + esc(nm(cur.id)) + '說完，就輪到你。' : '') + '</p>' +
       '<textarea id="rt-say" class="rt-ta" rows="4" maxlength="300" placeholder="想說什麼？可以同意、反駁，或丟一個新的問題。">' + esc(E.draft || '') + '</textarea>' +
       '<div class="rt-sh-row"><button type="button" class="rt-btn" data-a="r-hand-down">放下手</button><button type="button" class="rt-btn p" data-a="r-say">' + ic('hand') + '發言</button></div></div>', 'compose', function () { var ta = $('#rt-say'); if (ta) E.draft = ta.value; if (!E.pendingUser) { E.hand = false; paintSeats(); paintDock(); } });
     setTimeout(function () { var ta = $('#rt-say'); if (ta) try { ta.focus(); } catch (e) { /* 略過 */ } }, 320);
@@ -719,8 +828,16 @@
     if (!t) { RT.toast('先寫下想說的話'); return; }
     E.draft = ''; E.pendingUser = t.slice(0, 300); E.hand = true;
     RT.closeSheet();
-    if (!E.busy && E.phase !== 'thinking') { clearTimeout(E.gapT); if (E.phase === 'error') E.phase = 'idle'; insertUser(); }
-    else { var c = current(); RT.toast('等 ' + (c ? nm(c.id) : '這一位') + ' 說完，就輪到你'); paintSeats(); paintDock(); }
+    if (!E.busy && E.phase !== 'thinking' && !E.held) { clearTimeout(E.gapT); if (E.phase === 'error') E.phase = 'idle'; insertUser(); return; }
+    paintSeats(); paintDock(); if (E.view === 'table') paintPane();
+    // 只有真的還要等一陣子才提示（這一段快說完時，你的話馬上就會上桌，不必再跳一句「等一下」）
+    clearTimeout(E.queueT);
+    E.queueT = setTimeout(function () {
+      if (!E.pendingUser || !M) return;
+      var c = current(), paused = M.status !== 'live';
+      if (E.phase === 'speaking' && E.rev && E.rev.fin && !paused) return;
+      RT.toast(paused ? '已排進發言，按「繼續」就會輪到你' : '已排進發言，等' + (c && c.id !== 'user' ? nm(c.id) : '這一位') + '說完就輪到你');
+    }, 450);
   }
   function notesHtml() {
     return RT.sheetHead('筆記', 'NOTES · ' + M.notes.length) + '<div class="rt-sh-b"><textarea id="rt-note" class="rt-ta" rows="3" maxlength="500" placeholder="記下此刻的想法…">' + esc(E.noteDraft || '') + '</textarea>' +
@@ -755,8 +872,9 @@
       seatIn(true).then(function () {
         if (!M || !mounted) return;
         if (M.plan.stage === 'seating') { M.plan.stage = 'open'; M.plan.order = orderFor(1); RT.saveSoon(M); }
-        E.phase = 'idle'; paintAll();
-        if (M.status === 'live') E.gapT = setTimeout(tick, 500);
+        // 入座完直接交給主持人準備開場，不閃過「桌邊很安靜」的中間畫面
+        if (M.status === 'live' && E.phase === 'seating') { E.phase = 'idle'; tick(); }
+        else { if (E.phase === 'seating') E.phase = 'idle'; paintAll(); }
       });
     } else {
       seatIn(false);
@@ -810,13 +928,15 @@
       case 'r-view':
         E.view = b.getAttribute('data-v'); P.view = E.view; try { localStorage.setItem('warmth.roundtable.prefs', JSON.stringify(P)); } catch (e) { /* 略過 */ }
         var root = $('#rtroom'); if (root) { root.className = roomCls(); }
-        $$('.rt-vtabs [role="tab"]').forEach(function (t) { t.setAttribute('aria-selected', String(t.getAttribute('data-v') === E.view)); });
+        $$('.rt-vtabs [role="tab"]').forEach(function (t, k) { var on = t.getAttribute('data-v') === E.view; t.setAttribute('aria-selected', String(on)); if (on) t.parentNode.style.setProperty('--vi', k); });
         var pane = $('#rtpane'); if (pane && !RT.calm()) { pane.classList.remove('swap'); void pane.offsetWidth; pane.classList.add('swap'); }
         paintPane(true); break;
       case 'r-seat': case 'r-designate':
         if (E.mode === 'replay') break;
         if (id === 'user') { handSheet(); break; }
         if (M.plan.stage === 'done') break;
+        var ps0 = pendingStep();
+        if (ps0 && ps0.id === id && M.nextId !== id) { RT.toast(nm(id) + (E.held ? '已經準備好了，按「繼續」就會開口' : '正在準備，馬上就會開口')); break; }
         M.nextId = M.nextId === id ? null : id; RT.saveSoon(M);
         RT.toast(M.nextId ? '下一位：' + nm(id) : '取消指定，照順序發言');
         paintSeats(); if (E.view === 'table') paintPane(); break;
@@ -825,7 +945,7 @@
         if (M.status === 'live') pauseMeeting(); else { RT.unlockAudio(); resumeMeeting(); }
         break;
       case 'r-next':
-        if (E.phase === 'thinking') { RT.toast(nm(E.step.id) + ' 正在整理思緒'); break; }
+        if (E.phase === 'thinking') { if (M.status !== 'live' && E.mode === 'live') resumeMeeting(); else RT.toast(nm(E.step.id) + '正在整理思緒'); break; }
         if (E.mode === 'replay') { E.rpPaused = false; if (E.phase === 'speaking') { E.skipGap = true; stopVoice(); finishRev(); } else { clearTimeout(E.gapT); if (!E.busy) tick(); } break; }
         if (E.phase === 'speaking') { E.skipGap = true; stopVoice(); finishRev(); if (M.status !== 'live') resumeMeeting(); break; }
         if (E.phase === 'error') { var st = E.err && E.err.step; E.phase = 'idle'; E.err = null; if (st) { if (M.status !== 'live') { M.status = 'live'; startClock(); } runStep(st); } break; }
@@ -846,7 +966,7 @@
       case 'r-skip': var sk = E.err && E.err.step; E.err = null; E.phase = 'idle'; if (sk) { commitPlan(sk); RT.saveSoon(M); } paintAll(); if (M.status === 'live') E.gapT = setTimeout(tick, 400); break;
       case 'r-extract': extract(true); break;
       case 'r-replay-again': E.ri = 0; E.rpPaused = false; E.entry = null; E.phase = 'idle'; paintAll(); E.gapT = setTimeout(tick, 400); break;
-      case 'r-demo': RT.openSheet(RT.sheetHead('示範模式', 'DEMO MODE') + '<div class="rt-sh-b"><p class="rt-sh-p">還沒有設定 AI，所以這場會議照一段原創的示範腳本進行：主題固定為「' + esc(DM.topic) + '」，發言者是你邀請的角色，觀點圖與會議成果也都會完整生成。</p><p class="rt-sh-p sm">到「設定 → AI 與語音」接上自己的模型之後，每位角色就會用自己的人設即時發言。</p>' + (S.live ? '<div class="rt-sh-row"><button type="button" class="rt-btn" data-a="sheet-close">知道了</button><button type="button" class="rt-btn p" data-a="go-ai">去設定 AI</button></div>' : '') + '</div>'); break;
+      case 'r-demo': RT.demoSheet(); break;
       default: return false;
     }
     return true;
