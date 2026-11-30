@@ -5,53 +5,117 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>收藏夾</title>
 <link rel="stylesheet" href="bridge.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=Noto+Serif+TC:wght@400;600&display=swap">
 <script src="bridge.js" data-page="Favorites"></script>
 <script src="i18n.js"></script>
 <script src="favorites.js"></script>
 <style>
-  :root{ box-sizing:border-box; --bg:#090E19; --bg2:#131B2B; --ink:#E8EDF6; --mut:#9AAAC3; --ac:#AEC8F5; --me:#CDB58A;
+  :root{ box-sizing:border-box; --bg:#070B15; --ink:#E9EDF6; --mut:#8D9AB4; --dim:#56627C; --ac:#AEC8F5; --me:#D8C29A; --line:rgba(174,200,245,.13);
+    --serif:"Cormorant Garamond","Noto Serif TC","Songti TC","PingFang TC",Georgia,serif;
     padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px); }
-  *{ box-sizing:inherit; }
+  *{ box-sizing:inherit; -webkit-tap-highlight-color:transparent; }
   html,body{ height:100%; margin:0; }
-  body{ background:radial-gradient(130% 100% at 50% -10%, #16203A 0%, var(--bg) 60%); color:var(--ink);
+  body{ background:radial-gradient(120% 70% at 50% -8%, #18233F 0%, #0B1122 46%, var(--bg) 78%) fixed; color:var(--ink);
     font-family:"Noto Sans TC","PingFang TC",-apple-system,system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
-  #fav{ min-height:100%; display:flex; flex-direction:column; }
-  .fv-top{ position:sticky; top:env(safe-area-inset-top,0px); z-index:5; display:flex; align-items:center; gap:10px;
-    padding:14px 14px 12px; background:linear-gradient(180deg, rgba(9,14,25,.92), rgba(9,14,25,.0)); }
-  .fv-ib{ width:38px; height:38px; flex:none; display:flex; align-items:center; justify-content:center; border:0; cursor:pointer;
-    border-radius:19px; background:rgba(255,255,255,.06); color:var(--ink); }
-  .fv-ib svg{ width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
-  .fv-ttl{ flex:1; min-width:0; }
-  .fv-ttl b{ font-size:18px; font-weight:800; letter-spacing:.01em; }
-  .fv-ttl small{ display:block; color:var(--mut); font-size:12px; margin-top:1px; }
-  .fv-clr{ border:0; background:rgba(255,255,255,.06); color:var(--mut); font-size:13px; padding:8px 12px; border-radius:16px; cursor:pointer; }
-  .fv-list{ flex:1; padding:4px 14px 28px; display:flex; flex-direction:column; gap:12px; }
-  .fv-card{ position:relative; border-radius:18px; padding:14px 14px 12px 16px; background:linear-gradient(180deg, rgba(174,200,245,.06), rgba(19,27,43,.72));
-    box-shadow:inset 0 0 0 1px rgba(174,200,245,.12), 0 14px 30px -20px rgba(0,0,0,.7); overflow:hidden; }
-  .fv-card::before{ content:""; position:absolute; left:0; top:12px; bottom:12px; width:3px; border-radius:3px; background:var(--ac); opacity:.8; }
-  .fv-card.me::before{ background:var(--me); }
-  .fv-tx{ white-space:pre-wrap; word-break:break-word; font-size:15.5px; line-height:1.6; }
-  .fv-ft{ display:flex; align-items:center; gap:8px; margin-top:9px; color:var(--mut); font-size:12px; }
-  .fv-ft .who{ color:var(--ink); font-weight:700; }
+  /* 星點：兩層很淡的點陣，慢慢呼吸 */
+  body::before, body::after{ content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+    background-image:radial-gradient(1px 1px at 12% 18%, rgba(233,237,246,.7) 50%, transparent 51%),radial-gradient(1px 1px at 78% 9%, rgba(233,237,246,.5) 50%, transparent 51%),
+      radial-gradient(1.2px 1.2px at 64% 31%, rgba(174,200,245,.65) 50%, transparent 51%),radial-gradient(1px 1px at 31% 52%, rgba(233,237,246,.4) 50%, transparent 51%),
+      radial-gradient(1px 1px at 88% 61%, rgba(233,237,246,.45) 50%, transparent 51%),radial-gradient(1.2px 1.2px at 9% 77%, rgba(216,194,154,.5) 50%, transparent 51%),
+      radial-gradient(1px 1px at 52% 88%, rgba(233,237,246,.35) 50%, transparent 51%),radial-gradient(1px 1px at 93% 92%, rgba(233,237,246,.4) 50%, transparent 51%);
+    animation:fvTw 7s ease-in-out infinite alternate; }
+  body::after{ transform:rotate(180deg) scale(1.15); opacity:.6; animation-duration:11s; }
+  @keyframes fvTw{ from{ opacity:.35 } to{ opacity:.95 } }
+  #fav{ position:relative; z-index:1; height:100%; display:flex; flex-direction:column; max-width:560px; margin:0 auto; }
+  .fv-scroll{ flex:1 1 0; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; display:flex; flex-direction:column; }
+  .fv-top{ flex:none; z-index:5; display:flex; align-items:center; justify-content:space-between;
+    padding:12px 14px 4px; }
+  .fv-ib{ width:38px; height:38px; display:flex; align-items:center; justify-content:center; border:0; cursor:pointer;
+    border-radius:19px; background:rgba(255,255,255,.05); box-shadow:inset 0 0 0 1px var(--line); color:var(--ink); }
+  .fv-ib svg{ width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+  .fv-clr{ border:0; background:none; color:var(--dim); font-family:var(--serif); font-style:italic; font-size:15px; letter-spacing:.06em; padding:8px 6px; cursor:pointer; }
+  .fv-clr:active{ color:#FF9AA8; }
+
+  .fv-hero{ flex:none; padding:6px 26px 22px; }
+  .fv-kick{ font-family:var(--serif); font-style:italic; font-size:15px; letter-spacing:.3em; color:var(--mut); }
+  .fv-h{ margin:6px 0 0; font-family:var(--serif); font-weight:600; font-size:30px; letter-spacing:.1em; }
+  .fv-stat{ display:flex; align-items:flex-end; gap:10px; margin-top:20px; }
+  .fv-n{ font-family:var(--serif); font-weight:400; font-size:72px; line-height:.86; letter-spacing:.01em; font-variant-numeric:lining-nums;
+    background:linear-gradient(180deg,#FFFFFF 15%,#C9D3F0 75%,#93A3CB); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+  .fv-u{ color:var(--mut); font-size:12px; letter-spacing:.2em; padding-bottom:6px; }
+  .fv-sky{ flex:1; height:64px; min-width:0; overflow:visible; }
+  .fv-sky polyline{ fill:none; stroke:rgba(174,200,245,.28); stroke-width:.7; stroke-dasharray:400; stroke-dashoffset:400; animation:fvDraw 1.6s .2s ease-out forwards; }
+  .fv-sky circle{ fill:#E9EDF6; opacity:0; animation:fvStar .5s ease-out forwards; }
+  .fv-sky circle.last{ fill:var(--me); filter:drop-shadow(0 0 4px rgba(216,194,154,.9)); }
+  @keyframes fvDraw{ to{ stroke-dashoffset:0 } }
+  @keyframes fvStar{ to{ opacity:.95 } }
+  .fv-rule{ height:1px; margin:18px 0 0; background:linear-gradient(90deg, var(--me) 0, var(--me) 34px, var(--line) 34px, transparent); }
+
+  /* 資料夾書架：一個角色一個磨砂玻璃資料夾，花枝從裡面探出來 */
+  .fv-shelf{ flex:1 0 auto; display:grid; grid-template-columns:repeat(auto-fill, 156px); justify-content:space-evenly; align-content:start; gap:64px 12px; padding:58px 18px 48px; }
+  .fd{ position:relative; width:156px; height:132px; border:0; padding:0; background:none; cursor:pointer; color:#fff; text-align:left; perspective:520px;
+    opacity:0; transform:translateY(14px); animation:fvIn .6s cubic-bezier(.22,1,.32,1) forwards; }
+  .fd-back{ position:absolute; inset:0 0 8px 0; clip-path:path("M0,14 Q0,0 14,0 H58 Q66,0 71,7 L75,12 Q79,18 88,18 H142 Q156,18 156,32 V110 Q156,124 142,124 H14 Q0,124 0,110Z");
+    background:linear-gradient(180deg, hsla(var(--h),var(--s),72%,.5), hsla(var(--h),var(--s),38%,.6)); }
+  .fd-sprig{ position:absolute; left:0; top:-52px; width:156px; height:110px; overflow:visible; pointer-events:none;
+    transform-origin:50% 100%; animation:fvSway 6s ease-in-out infinite alternate; }
+  @keyframes fvSway{ from{ transform:rotate(-1.6deg) } to{ transform:rotate(1.6deg) } }
+  .fd-sheet{ position:absolute; left:13px; width:130px; height:92px; top:20px; border-radius:7px; transition:transform .42s cubic-bezier(.22,1,.32,1);
+    background:repeating-linear-gradient(180deg, transparent 0 11px, hsla(var(--h),30%,55%,.2) 11px 12px) 0 14px/100% 100% no-repeat, linear-gradient(180deg,#F5F7FD,#D9DFEF);
+    box-shadow:0 2px 8px rgba(0,0,0,.25); }
+  .fd-sheet.s1{ transform:rotate(-3deg); } .fd-sheet.s2{ top:24px; transform:rotate(2.2deg) translateX(3px); } .fd-sheet.s3{ top:29px; transform:rotate(-.6deg); }
+  .fd-front{ position:absolute; left:0; right:0; bottom:0; height:104px; transform-origin:50% 100%; transition:transform .42s cubic-bezier(.22,1,.32,1);
+    clip-path:path("M0,14 Q0,0 14,0 H52 Q62,0 68,8 L72,13 Q77,20 88,20 H142 Q156,20 156,34 V90 Q156,104 142,104 H14 Q0,104 0,90Z");
+    background:linear-gradient(180deg, hsla(var(--h),var(--s),86%,.46) 0%, hsla(var(--h),var(--s),62%,.5) 45%, hsla(var(--h),var(--s),40%,.62) 100%);
+    -webkit-backdrop-filter:blur(7px) saturate(1.2); backdrop-filter:blur(7px) saturate(1.2); }
+  .fd-front svg.ol{ position:absolute; inset:0; width:156px; height:104px; }
+  .fd-front svg.ol path{ fill:none; stroke:rgba(255,255,255,.5); stroke-width:1.2; }
+  .fd-lb{ position:absolute; left:14px; right:44px; bottom:12px; }
+  .fd-lb b{ display:block; font-size:15px; font-weight:700; letter-spacing:.04em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-shadow:0 1px 6px rgba(10,16,40,.35); }
+  .fd-lb small{ display:block; margin-top:1px; font-size:11px; letter-spacing:.08em; opacity:.85; }
+  .fd-gl{ position:absolute; right:13px; bottom:12px; width:22px; height:30px; fill:none; stroke:rgba(255,255,255,.85); stroke-width:1; stroke-linecap:round; }
+  .fd::after{ content:""; position:absolute; left:10px; right:10px; bottom:-10px; height:14px; border-radius:50%; background:hsla(var(--h),60%,60%,.28); filter:blur(10px); z-index:-1; }
+  .fd.opening .fd-front{ transform:rotateX(-38deg); }
+  .fd.opening .fd-sheet.s1{ transform:rotate(-5deg) translateY(-26px); } .fd.opening .fd-sheet.s2{ transform:rotate(3deg) translate(4px,-19px); } .fd.opening .fd-sheet.s3{ transform:translateY(-12px); }
+  .fd.empty .fd-back, .fd.empty .fd-front{ opacity:.6; }
+  .fv-in{ animation:fvIn .5s cubic-bezier(.22,1,.32,1) both; }
+  .fv-list{ flex:1 0 auto; display:flex; flex-direction:column; padding:4px 26px 40px; }
+  .fv-it{ display:grid; grid-template-columns:34px 1fr; column-gap:8px; padding:22px 0 18px; border-bottom:1px solid var(--line);
+    opacity:0; transform:translateY(10px); animation:fvIn .5s cubic-bezier(.22,1,.32,1) forwards; }
+  @keyframes fvIn{ to{ opacity:1; transform:none } }
+  .fv-ro{ font-family:var(--serif); font-style:italic; font-size:15px; color:var(--dim); padding-top:5px; letter-spacing:.04em; }
+  .fv-it.me .fv-ro{ color:var(--me); opacity:.75; }
+  .fv-tx{ white-space:pre-wrap; word-break:break-word; font-family:var(--serif); font-size:17px; line-height:1.85; letter-spacing:.03em; }
+  .fv-note{ margin-top:10px; padding-left:12px; border-left:1px solid var(--me); color:var(--mut); font-family:var(--serif); font-style:italic; font-size:14.5px; line-height:1.7; cursor:pointer; }
+  .fv-ne{ display:block; width:100%; margin-top:10px; padding:9px 12px; border:0; border-radius:10px; background:rgba(255,255,255,.05); box-shadow:inset 0 0 0 1px var(--line);
+    color:var(--ink); font:inherit; font-size:14px; outline:none; }
+  .fv-ft{ display:flex; align-items:center; gap:10px; margin-top:12px; color:var(--dim); font-size:11.5px; letter-spacing:.1em; }
+  .fv-ft .who{ color:var(--mut); }
   .fv-ft .sp{ flex:1; }
-  .fv-x{ border:0; background:none; color:var(--mut); cursor:pointer; font-size:12px; padding:4px 6px; border-radius:10px; }
-  .fv-x:hover{ color:#FF9AA8; }
-  .fv-note{ margin-top:7px; color:var(--mut); font-size:13px; font-style:italic; }
-  .fv-empty{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:40px 28px; color:var(--mut); gap:14px; }
-  .fv-empty .orb{ width:84px; height:84px; border-radius:50%; background:radial-gradient(circle at 36% 30%, rgba(174,200,245,.5), rgba(174,200,245,.05) 60%, transparent 70%);
-    box-shadow:inset 0 0 24px rgba(174,200,245,.3), 0 0 50px -8px rgba(174,200,245,.35); }
-  .fv-empty h3{ color:var(--ink); font-size:16px; font-weight:800; margin:0; }
-  .fv-empty p{ margin:0; font-size:13.5px; line-height:1.7; max-width:260px; }
+  .fv-b{ border:0; background:none; color:var(--dim); cursor:pointer; font-size:11.5px; letter-spacing:.1em; padding:4px 0 4px 10px; }
+  .fv-b:active{ color:var(--ink); }
+  .fv-b.del:active{ color:#FF9AA8; }
+  .fv-empty{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:30px 34px 80px; color:var(--mut); gap:14px; }
+    .fv-empty h3{ color:var(--ink); font-family:var(--serif); font-size:19px; font-weight:600; letter-spacing:.14em; margin:6px 0 0; }
+  .fv-empty p{ margin:0; font-size:13.5px; line-height:1.9; max-width:270px; }
+  @media (prefers-reduced-motion: reduce){ *{ animation-duration:.01s!important; animation-delay:0s!important; } }
 </style>
 </head>
 <body>
 <div id="fav" data-wos-root>
   <header class="fv-top">
     <button type="button" class="fv-ib" id="fv-back" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <span class="fv-ttl"><b id="fv-h">收藏夾</b><small id="fv-sub"></small></span>
     <button type="button" class="fv-clr" id="fv-clear" hidden>清空</button>
   </header>
+  <div class="fv-scroll">
+  <section class="fv-hero">
+    <div class="fv-kick" id="fv-kick">Keepsakes</div>
+    <h1 class="fv-h" id="fv-h">收藏夾</h1>
+    <div class="fv-stat" id="fv-stat"></div>
+    <div class="fv-rule" id="fv-rule"></div>
+  </section>
   <main class="fv-list" id="fv-body"></main>
+  </div>
 </div>
 <script>
 (function () {
@@ -62,44 +126,159 @@
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function when(ts) {
     var d = new Date(+ts || Date.now()), p = function (n) { return (n < 10 ? '0' : '') + n; };
-    var today = new Date(), sameY = d.getFullYear() === today.getFullYear();
-    return (sameY ? '' : d.getFullYear() + '/') + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    return d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate()) + ' · ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function roman(n) {
+    var m = [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']], s = '';
+    for (var i = 0; i < m.length; i++) while (n >= m[i][0]) { s += m[i][1]; n -= m[i][0]; }
+    return s;
+  }
+  // 星座：收藏幾則就亮幾顆星（最多 9 顆），最新的一顆是香檳色
+  function sky(n) {
+    var P = [[8, 46], [34, 30], [58, 40], [84, 16], [108, 28], [132, 10], [150, 34], [172, 22], [192, 44]];
+    var k = Math.max(0, Math.min(P.length, n)), pts = P.slice(0, k), h = '';
+    if (k > 1) h += '<polyline points="' + pts.map(function (p) { return p.join(','); }).join(' ') + '"/>';
+    pts.forEach(function (p, i) { h += '<circle class="' + (i === k - 1 ? 'last' : '') + '" cx="' + p[0] + '" cy="' + p[1] + '" r="' + (i === k - 1 ? 2.2 : 1.3) + '" style="animation-delay:' + (0.25 + i * 0.14) + 's"/>'; });
+    return '<svg class="fv-sky" viewBox="0 0 200 56" preserveAspectRatio="xMaxYMid meet" aria-hidden="true">' + h + '</svg>';
+  }
+  // 花枝：依種類程序畫出來的線稿（每個資料夾一種，顏色跟著資料夾的色相）
+  function sprig(kind, h, sat) {
+    var stem = 'hsla(' + h + ',' + Math.max(18, sat - 14) + '%,72%,.85)', bl = 'hsl(' + h + ',' + Math.min(70, sat + 22) + '%,86%)', bl2 = 'hsl(' + h + ',' + Math.min(70, sat + 14) + '%,74%)';
+    var o = '', j, t;
+    function q(x0, y0, cx, cy, x1, y1, u) { var v = 1 - u; return [v * v * x0 + 2 * v * u * cx + u * u * x1, v * v * y0 + 2 * v * u * cy + u * u * y1]; }
+    if (kind === 0) {            // 穗狀：三枝細長花穗
+      [[78, 108, 60, 60, 52, 6], [78, 108, 82, 56, 80, 0], [78, 108, 98, 64, 110, 12]].forEach(function (s) {
+        o += '<path d="M' + s[0] + ' ' + s[1] + ' Q' + s[2] + ' ' + s[3] + ' ' + s[4] + ' ' + s[5] + '" fill="none" stroke="' + stem + '" stroke-width="1"/>';
+        for (j = 0; j < 11; j++) { t = 0.42 + j * 0.055; var p = q(s[0], s[1], s[2], s[3], s[4], s[5], t), side = j % 2 ? 1 : -1, r = 3.4 - j * 0.2;
+          o += '<circle cx="' + (p[0] + side * (4.2 - j * 0.28)).toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="' + r.toFixed(1) + '" fill="' + (j % 3 ? bl : bl2) + '" opacity=".92"/>'; }
+      });
+    } else if (kind === 1) {     // 垂串：往下垂的花串
+      o += '<path d="M70 108 Q62 40 96 22 Q124 10 140 30" fill="none" stroke="' + stem + '" stroke-width="1"/>';
+      [[96, 22], [112, 17], [127, 20], [138, 28]].forEach(function (b, k) {
+        var len = 7 - k;
+        for (j = 0; j < len; j++) { var w = 4.6 - j * 0.5; o += '<ellipse cx="' + (b[0] + (j % 2 ? 2.4 : -2.4)).toFixed(1) + '" cy="' + (b[1] + 5 + j * 6.4).toFixed(1) + '" rx="' + w.toFixed(1) + '" ry="' + (w * 0.82).toFixed(1) + '" fill="' + (j % 2 ? bl : bl2) + '" opacity=".9"/>'; }
+      });
+    } else if (kind === 2) {     // 小菊：三朵單瓣花
+      [[74, 108, 60, 60, 50, 24, 12], [78, 108, 86, 54, 88, 8, 14], [82, 108, 104, 70, 120, 34, 10]].forEach(function (s) {
+        o += '<path d="M' + s[0] + ' ' + s[1] + ' Q' + s[2] + ' ' + s[3] + ' ' + s[4] + ' ' + s[5] + '" fill="none" stroke="' + stem + '" stroke-width="1"/>';
+        for (j = 0; j < 8; j++) o += '<ellipse cx="' + s[4] + '" cy="' + (s[5] - s[6] * 0.55) + '" rx="' + (s[6] * 0.24).toFixed(1) + '" ry="' + (s[6] * 0.5).toFixed(1) + '" transform="rotate(' + j * 45 + ' ' + s[4] + ' ' + s[5] + ')" fill="' + bl + '" opacity=".88"/>';
+        o += '<circle cx="' + s[4] + '" cy="' + s[5] + '" r="' + (s[6] * 0.2).toFixed(1) + '" fill="' + bl2 + '"/>';
+      });
+    } else if (kind === 3) {     // 鈴串：弓形枝上掛一排小鈴
+      o += '<path d="M72 108 Q70 30 128 20" fill="none" stroke="' + stem + '" stroke-width="1.1"/><path d="M74 108 Q52 70 40 30 Q62 62 78 100Z" fill="hsla(' + h + ',' + sat + '%,62%,.55)"/>';
+      for (j = 0; j < 6; j++) { var pb = q(72, 108, 70, 30, 128, 20, 0.5 + j * 0.095), bx = pb[0] + 2, by = pb[1] + 5 + (j % 2) * 3;
+        o += '<path d="M' + pb[0].toFixed(1) + ' ' + pb[1].toFixed(1) + ' L' + bx.toFixed(1) + ' ' + by.toFixed(1) + '" stroke="' + stem + '" stroke-width=".8"/>' +
+          '<path d="M' + (bx - 4.5).toFixed(1) + ' ' + (by + 8).toFixed(1) + ' Q' + (bx - 5).toFixed(1) + ' ' + by.toFixed(1) + ' ' + bx.toFixed(1) + ' ' + by.toFixed(1) + ' Q' + (bx + 5).toFixed(1) + ' ' + by.toFixed(1) + ' ' + (bx + 4.5).toFixed(1) + ' ' + (by + 8).toFixed(1) + ' Q' + bx.toFixed(1) + ' ' + (by + 10.5).toFixed(1) + ' ' + (bx - 4.5).toFixed(1) + ' ' + (by + 8).toFixed(1) + 'Z" fill="' + bl + '" opacity=".95"/>'; }
+    } else {                     // 滿天星：細枝上很多小點
+      [[40, 30], [56, 12], [74, 24], [90, 6], [106, 20], [122, 10], [134, 34], [64, 40], [100, 38]].forEach(function (tp, k) {
+        o += '<path d="M78 108 Q' + (78 + (tp[0] - 78) * 0.3).toFixed(0) + ' ' + (60 + k % 3 * 6) + ' ' + tp[0] + ' ' + tp[1] + '" fill="none" stroke="' + stem + '" stroke-width=".7"/>';
+        for (j = 0; j < 5; j++) o += '<circle cx="' + (tp[0] + Math.cos(k * 2.1 + j * 1.3) * 6).toFixed(1) + '" cy="' + (tp[1] + Math.sin(k * 1.7 + j * 1.3) * 6).toFixed(1) + '" r="' + (1.5 + (j + k) % 3 * 0.6).toFixed(1) + '" fill="' + (j % 2 ? '#F4F6FC' : bl) + '" opacity=".92"/>';
+      });
+    }
+    return '<svg class="fd-sprig" viewBox="0 0 156 110" aria-hidden="true">' + o + '</svg>';
+  }
+  var GLYPH = '<svg class="fd-gl" viewBox="0 0 22 30" aria-hidden="true"><path d="M11 29V9M11 20q-5-1-6-6M11 16q5-1 6-6M11 12q-4-1-5-5M11 9q3-2 3-6M11 9q-1-3 0-7"/></svg>';
+  var OL = '<svg class="ol" viewBox="0 0 156 104" aria-hidden="true"><path d="M.6,14 Q.6,.6 14,.6 H52 Q62,.6 68,8 L72,13 Q77,20 88,20 H142 Q155.4,20 155.4,34 V90 Q155.4,103.4 142,103.4 H14 Q.6,103.4 .6,90Z"/></svg>';
+  var TINT = [[222, 42], [262, 34], [345, 26], [135, 20], [212, 12], [28, 30]];   // 靛藍、紫藤、灰粉、霧綠、月白、茶金
+  function folder(key, name, count, idx) {
+    var t = TINT[idx % TINT.length], sheets = '';
+    for (var i = Math.min(3, count); i >= 1; i--) sheets += '<span class="fd-sheet s' + i + '"></span>';
+    return '<button type="button" class="fd' + (count ? '' : ' empty') + '" data-open="' + esc(key) + '" style="--h:' + t[0] + ';--s:' + t[1] + '%;animation-delay:' + idx * 0.07 + 's">' +
+      '<span class="fd-back"></span>' + (count ? sprig(idx % 5, t[0], t[1]) : '') + sheets +
+      '<span class="fd-front">' + OL + '<span class="fd-lb"><b>' + esc(name) + '</b><small>' + count + ' ' + esc(T('fav.count.unit', '則')) + '</small></span>' + GLYPH + '</span></button>';
   }
 
-  $('#fv-back').addEventListener('click', function () { if (W && W.back) W.back(); else if (W && W.go) W.go('Home'); else history.back(); });
+  var open = '', editing = '', busy = false;   // open：'' 書架、'*' 全部、其餘是角色
+
+  $('#fv-back').addEventListener('click', function () {
+    if (open) { open = ''; editing = ''; render(); return; }
+    if (W && W.back) W.back(); else if (W && W.go) W.go('Home'); else history.back();
+  });
   $('#fv-clear').addEventListener('click', function () {
     if (!F) return;
-    if (window.confirm(T('fav.clear.confirm', '清空收藏夾？這個動作無法復原。'))) { F.clear(); render(); }
+    if (window.confirm(T('fav.clear.confirm', '清空收藏夾？這個動作無法復原。'))) { F.clear(); open = ''; render(); }
   });
 
+  function note(title, body) { return '<h3>' + esc(title) + '</h3><p>' + esc(body) + '</p>'; }
+  function groups(all) {
+    var names = {}, counts = {}, order = [];
+    all.forEach(function (x) { var k = x.charId || x.charName || '?'; if (!names[k]) { names[k] = x.charName || T('fav.char', 'TA'); counts[k] = 0; order.push(k); } counts[k]++; });
+    return { names: names, counts: counts, order: order };
+  }
+
   function render() {
-    var h = $('#fv-h'), sub = $('#fv-sub'), body = $('#fv-body'), clr = $('#fv-clear');
-    h.textContent = T('fav.title', '收藏夾');
-    if (!F) { body.innerHTML = '<div class="fv-empty"><div class="orb"></div><h3>' + esc(T('fav.unavailable', '收藏夾還沒載入')) + '</h3><p>' + esc(T('fav.reopen', '請從主畫面重新打開。')) + '</p></div>'; clr.hidden = true; sub.textContent = ''; return; }
-    var items = F.list();
-    sub.textContent = items.length ? items.length + ' ' + T('fav.count.unit', '則') : '';
-    clr.hidden = !items.length;
+    var stat = $('#fv-stat'), body = $('#fv-body'), clr = $('#fv-clear'), rule = $('#fv-rule');
+    $('#fv-back').setAttribute('aria-label', T('common.back', '返回'));
+    document.title = T('fav.title', '收藏夾');
     clr.textContent = T('fav.clear', '清空');
-    if (!items.length) {
-      body.innerHTML = '<div class="fv-empty"><div class="orb"></div><h3>' + esc(T('fav.empty.title', '還沒有收藏')) + '</h3><p>' + esc(T('fav.empty.body', '在聊天裡長按一則訊息，選「收藏」，它就會被收進這裡，之後可以慢慢回味。')) + '</p></div>';
+    rule.style.background = '';
+    if (!F) { $('#fv-h').textContent = T('fav.title', '收藏夾'); stat.innerHTML = ''; clr.hidden = true; body.className = 'fv-list'; body.innerHTML = '<div class="fv-empty">' + note(T('fav.unavailable', '收藏夾還沒載入'), T('fav.reopen', '請從主畫面重新打開。')) + '</div>'; return; }
+    var all = F.list(), g = groups(all);
+    if (open && open !== '*' && !g.names[open]) open = '';
+    if (!open) {                                   // ── 書架 ──
+      $('#fv-kick').textContent = 'Keepsakes';
+      $('#fv-h').textContent = T('fav.title', '收藏夾');
+      clr.hidden = !all.length;
+      stat.innerHTML = '<span class="fv-n">' + all.length + '</span><span class="fv-u">' + esc(T('fav.count.unit', '則')) + '</span>' + sky(all.length);
+      if (!all.length) {
+        body.className = 'fv-list';
+        body.innerHTML = '<div class="fv-empty"><div style="pointer-events:none;margin-bottom:10px">' + folder('', '—', 0, 0) + '</div>' + note(T('fav.empty.title', '還沒有收藏'), T('fav.empty.body', '在聊天裡長按一則訊息，選「收藏」，它就會被收進這裡，之後可以慢慢回味。')) + '</div>';
+        return;
+      }
+      body.className = 'fv-shelf';
+      var h = '', idx = 0;
+      if (g.order.length > 1) h += folder('*', T('fav.all', '全部'), all.length, idx++);
+      g.order.forEach(function (k) { h += folder(k, g.names[k], g.counts[k], idx++); });
+      body.innerHTML = h;
       return;
     }
-    body.innerHTML = items.map(function (it) {
+    // ── 打開的資料夾 ──
+    var keys = (g.order.length > 1 ? ['*'] : []).concat(g.order), tint = TINT[Math.max(0, keys.indexOf(open)) % TINT.length];
+    var items = open === '*' ? all : all.filter(function (x) { return (x.charId || x.charName || '?') === open; });
+    $('#fv-kick').textContent = 'Folder';
+    $('#fv-h').textContent = open === '*' ? T('fav.all', '全部') : g.names[open];
+    clr.hidden = true;
+    stat.innerHTML = '<span class="fv-n">' + items.length + '</span><span class="fv-u">' + esc(T('fav.count.unit', '則')) + '</span>' + sky(items.length);
+    rule.style.background = 'linear-gradient(90deg, hsl(' + tint[0] + ',' + (tint[1] + 20) + '%,78%) 0, hsl(' + tint[0] + ',' + (tint[1] + 20) + '%,78%) 34px, var(--line) 34px, transparent)';
+    body.className = 'fv-list fv-in';
+    body.innerHTML = items.map(function (it, i) {
       var who = it.from === 'me' ? T('fav.me', '我') : (it.charName || T('fav.char', 'TA'));
-      return '<div class="fv-card ' + (it.from === 'me' ? 'me' : '') + '" data-id="' + esc(it.id) + '">' +
-        '<div class="fv-tx">' + esc(it.text) + '</div>' +
-        (it.note ? '<div class="fv-note">' + esc(it.note) + '</div>' : '') +
+      var nt = editing === it.id
+        ? '<input class="fv-ne" data-ne="' + esc(it.id) + '" maxlength="300" value="' + esc(it.note || '') + '" placeholder="' + esc(T('fav.note.ph', '為這句話留一行備註…')) + '">'
+        : (it.note ? '<div class="fv-note" data-note="' + esc(it.id) + '">' + esc(it.note) + '</div>' : '');
+      return '<article class="fv-it ' + (it.from === 'me' ? 'me' : '') + '" style="animation-delay:' + Math.min(i, 8) * 0.05 + 's">' +
+        '<span class="fv-ro">' + roman(items.length - i) + '.</span>' +
+        '<div><div class="fv-tx">' + esc(it.text) + '</div>' + nt +
         '<div class="fv-ft"><span class="who">' + esc(who) + '</span><span>' + esc(when(it.at)) + '</span><span class="sp"></span>' +
-        '<button type="button" class="fv-x" data-del="' + esc(it.id) + '">' + esc(T('fav.remove', '移除')) + '</button></div>' +
-        '</div>';
+        (it.note || editing === it.id ? '' : '<button type="button" class="fv-b" data-note="' + esc(it.id) + '">' + esc(T('fav.note.add', '備註')) + '</button>') +
+        '<button type="button" class="fv-b del" data-del="' + esc(it.id) + '">' + esc(T('fav.remove', '移除')) + '</button></div></div>' +
+        '</article>';
     }).join('');
+    var inp = body.querySelector('.fv-ne');
+    if (inp) {
+      inp.focus();
+      var done = false, commit = function () { if (done) return; done = true; F.setNote(inp.getAttribute('data-ne'), inp.value.trim()); editing = ''; render(); };
+      inp.addEventListener('blur', commit);
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); commit(); } });
+    }
   }
 
   $('#fv-body').addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('button[data-del]');
-    if (b && F) { F.remove(b.getAttribute('data-del')); render(); }
+    if (!F || !e.target.closest || busy) return;
+    var f = e.target.closest('[data-open]');
+    if (f && f.getAttribute('data-open')) {         // 資料夾先掀開、紙抽出來，再進去
+      var key = f.getAttribute('data-open'), still = false;
+      try { still = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (er) { still = false; }
+      busy = true; f.classList.add('opening');
+      setTimeout(function () { busy = false; open = key; render(); var sc = $('.fv-scroll'); if (sc) sc.scrollTop = 0; }, still ? 0 : 430);
+      return;
+    }
+    var d = e.target.closest('[data-del]');
+    if (d) { F.remove(d.getAttribute('data-del')); render(); return; }
+    var n = e.target.closest('[data-note]');
+    if (n) { editing = n.getAttribute('data-note'); render(); }
   });
-  document.addEventListener('warmth:favorites', render);
+  document.addEventListener('warmth:favorites', function () { if (!editing && !busy) render(); });
   document.addEventListener('warmth:lang', render);
   render();
 })();

@@ -1409,31 +1409,119 @@
     var iv = setInterval(function () { var run = !!(inst.state.sw && inst.state.sw.run); if (run !== last) { last = run; pet.signal('stopwatch', run); } }, 500);
     window.addEventListener('pagehide', function () { clearInterval(iv); if (last) pet.signal('stopwatch', false); });
   });
-  // 時鐘美化：大時間數字換優雅襯線＋銀藍光暈（只動 ≥36px 的大數字，小數字維持清楚）；注入樣式、不改模板、可逆
+  // 時鐘美化：襯線數字＋銀藍光暈、羅馬數字錶盤、錶盤裡慢慢轉的齒輪、明體大字報時（「上午十點八分。」）
+  // 全部是注入的樣式和節點，不改模板；拿掉這段就還原。
   W.adapt('Clock', function () {
     var doc = document;
     if (doc.getElementById('wos-clock-type')) return;
     var link = doc.createElement('link');
     link.rel = 'stylesheet';
-    link.href = 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&display=swap';
+    link.href = 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,500&family=Noto+Serif+TC:wght@900&family=Noto+Serif+JP:wght@900&display=swap';
     doc.head.appendChild(link);
+    var SERIF = '"Cormorant Garamond","Noto Serif TC","Songti TC",Georgia,serif';
+    var MIN = '"Noto Serif TC","Noto Serif JP","Songti TC","Hiragino Mincho ProN","PMingLiU",serif';
     var st = doc.createElement('style');
     st.id = 'wos-clock-type';
-    st.textContent = '.num.wos-bignum{font-family:"Cormorant Garamond","Noto Serif TC",Georgia,serif;font-weight:400;letter-spacing:.015em;font-variant-numeric:tabular-nums;text-shadow:0 0 18px rgba(167,184,208,.22),0 1px 0 rgba(0,0,0,.25)}';
+    st.textContent =
+      '.num.wos-bignum{font-family:' + SERIF + ';font-weight:500;letter-spacing:.02em;font-variant-numeric:lining-nums tabular-nums;' +
+        'text-shadow:0 0 22px rgba(167,184,208,.26),0 1px 0 rgba(0,0,0,.28)}' +
+      '.num.wos-hero{font-weight:400;letter-spacing:.03em;background:linear-gradient(180deg,#FFFFFF 20%,#C9D3F0 78%,#9AA9CF);' +
+        '-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;filter:drop-shadow(0 0 16px rgba(154,169,207,.32))}' +
+      '.num.wos-hero *{-webkit-text-fill-color:currentColor}' +
+      'svg[role="img"] text.wos-roman{font-family:' + SERIF + ';font-weight:600;letter-spacing:.04em}' +
+      '.kick{font-family:' + SERIF + ';font-style:italic;font-weight:500;letter-spacing:.34em!important;font-size:12.5px!important}' +
+      '.wos-gears{pointer-events:none}' +
+      '.wos-gears g{transform-box:fill-box;transform-origin:center;animation:wosGear 60s linear infinite}' +
+      '.wos-gears path{fill:rgba(201,211,240,.07);stroke:rgba(201,211,240,.42);stroke-width:.85;stroke-linejoin:round}' +
+      '.wos-gears circle{fill:none;stroke:rgba(201,211,240,.26);stroke-width:.7}' +
+      '.wos-gears line{stroke:rgba(201,211,240,.22);stroke-width:.9}' +
+      '.wos-gears .gold path{stroke:rgba(232,214,176,.42);fill:rgba(232,214,176,.06)}.wos-gears .gold circle,.wos-gears .gold line{stroke:rgba(232,214,176,.3)}' +
+      '@keyframes wosGear{to{transform:rotate(360deg)}}' +
+      '#wos-clock-say{font-family:' + MIN + ';font-weight:900;font-size:33px;line-height:1.15;letter-spacing:.06em;color:#F4EBD9;text-align:center;' +
+        'margin:-4px 0 -8px;text-shadow:0 2px 0 rgba(6,10,26,.55),0 0 26px rgba(244,235,217,.18);white-space:nowrap}' +
+      '#wos-clock-say i{font-style:normal;color:#E8D6B0}' +
+      '@media (prefers-reduced-motion:reduce){.wos-gears g{animation:none}}';
     doc.head.appendChild(st);
-    function tag() {
-      var ns = doc.querySelectorAll('.num');
-      for (var i = 0; i < ns.length; i++) {
-        var big = parseFloat(getComputedStyle(ns[i]).fontSize) >= 36;
-        ns[i].classList.toggle('wos-bignum', big);
+
+    var NS = 'http://www.w3.org/2000/svg';
+    function gearPath(r, teeth) {
+      var d = '', n = teeth * 4, ro = r, ri = r * 0.8;
+      for (var i = 0; i < n; i++) {
+        var k = i % 4, rad = (k === 1 || k === 2) ? ro : ri;
+        var ang = (i + (k === 1 ? 0.22 : k === 3 ? 0.22 : -0.22 + (k === 0 ? 0.44 : 0))) / n * Math.PI * 2;
+        d += (i ? 'L' : 'M') + (rad * Math.cos(ang)).toFixed(2) + ' ' + (rad * Math.sin(ang)).toFixed(2);
       }
+      return d + 'Z';
+    }
+    function gear(cx, cy, r, teeth, secs, rev, gold) {
+      var wrap = doc.createElementNS(NS, 'g'); wrap.setAttribute('transform', 'translate(' + cx + ' ' + cy + ')');
+      var g = doc.createElementNS(NS, 'g'); if (gold) g.setAttribute('class', 'gold');
+      g.style.animationDuration = secs + 's'; if (rev) g.style.animationDirection = 'reverse';
+      var p = doc.createElementNS(NS, 'path'); p.setAttribute('d', gearPath(r, teeth)); g.appendChild(p);
+      [r * 0.58, r * 0.2].forEach(function (rr) { var c = doc.createElementNS(NS, 'circle'); c.setAttribute('r', rr.toFixed(2)); g.appendChild(c); });
+      for (var i = 0; i < 3; i++) {
+        var a = i * Math.PI / 3, l = doc.createElementNS(NS, 'line'), x = r * 0.58 * Math.cos(a), y = r * 0.58 * Math.sin(a);
+        l.setAttribute('x1', (-x).toFixed(2)); l.setAttribute('y1', (-y).toFixed(2)); l.setAttribute('x2', x.toFixed(2)); l.setAttribute('y2', y.toFixed(2)); g.appendChild(l);
+      }
+      wrap.appendChild(g); return wrap;
+    }
+    function gears(svg) {
+      if (svg.querySelector('.wos-gears')) return;
+      var cs = svg.querySelectorAll('circle'); if (cs.length < 2) return;
+      var g = doc.createElementNS(NS, 'g'); g.setAttribute('class', 'wos-gears');
+      g.appendChild(gear(96, 134, 31, 18, 72, false, false));
+      g.appendChild(gear(147, 108, 21, 12, 48, true, true));
+      g.appendChild(gear(139, 161, 14, 8, 32, true, false));
+      g.appendChild(gear(74, 84, 12, 8, 32, true, false));
+      cs[1].parentNode.insertBefore(g, cs[1].nextSibling);
+    }
+
+    // 明體大字報時：讀畫面上的時間（跟新霓市時間同步），不自己算
+    var CN = ['〇', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+    function han(n) { if (n < 10) return CN[n]; var t = Math.floor(n / 10), o = n % 10; return (t > 1 ? CN[t] : '') + '十' + (o ? CN[o] : ''); }
+    function say(h, m) {
+      var lang = 'zh-Hant'; try { if (window.WarmthI18n) lang = window.WarmthI18n.lang(); else lang = (localStorage.getItem('warmth.lang') || 'zh-Hant'); } catch (e) { /* 略過 */ }
+      var am = h < 12, h12 = h % 12 || 12;
+      if (lang === 'en') return '';
+      if (lang === 'ko') return '<i>' + (am ? '오전' : '오후') + '</i> ' + h12 + '시' + (m ? ' ' + m + '분' : '') + '.';
+      if (lang === 'ja') return '<i>' + (am ? '午前' : '午後') + '</i>' + han(h12) + '時' + (m ? han(m) + '分' : '') + '。';
+      var hans = lang === 'zh-Hans';
+      return '<i>' + (am ? '上午' : '下午') + '</i>' + han(h12) + (hans ? '点' : '點') + (m ? han(m) + '分' : '整') + '。';
+    }
+    var ROMAN = { '12': 'XII', '3': 'III', '6': 'VI', '9': 'IX' };
+    function tag() {
+      var ns = doc.querySelectorAll('.num'), i, hero = null;
+      for (i = 0; i < ns.length; i++) {
+        var fs = parseFloat(getComputedStyle(ns[i]).fontSize);
+        ns[i].classList.toggle('wos-bignum', fs >= 28);
+        ns[i].classList.toggle('wos-hero', fs >= 50);
+        if (fs >= 50 && !hero && ns[i].offsetParent && /^\s*\d\d:\d\d\s*\d\d\s*$/.test(ns[i].textContent || '')) hero = ns[i];
+      }
+      var svgs = doc.querySelectorAll('svg[role="img"]');
+      for (i = 0; i < svgs.length; i++) {
+        var ts = svgs[i].querySelectorAll('text'), had = false;
+        for (var j = 0; j < ts.length; j++) {
+          var tx = (ts[j].textContent || '').trim(), r = ROMAN[tx];
+          if (r) { ts[j].textContent = r; ts[j].classList.add('wos-roman'); had = true; }
+          else if (/^(XII|III|VI|IX)$/.test(tx)) had = true;
+        }
+        if (had) gears(svgs[i]);
+      }
+      var el = doc.getElementById('wos-clock-say');
+      if (!hero) { if (el) el.remove(); return; }
+      var m = /(\d\d):(\d\d)/.exec(hero.textContent), html = m ? say(+m[1], +m[2]) : '';
+      if (!html) { if (el) el.remove(); return; }
+      if (!el) { el = doc.createElement('div'); el.id = 'wos-clock-say'; }
+      if (el.nextSibling !== hero || el.parentNode !== hero.parentNode) hero.parentNode.insertBefore(el, hero);
+      if (el.innerHTML !== html) el.innerHTML = html;
     }
     tag();
     var deb = null, mo = null;
     try {
       mo = new MutationObserver(function () { if (deb) return; deb = setTimeout(function () { deb = null; tag(); }, 120); });
-      mo.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
+      mo.observe(doc.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style'] });
     } catch (e) { setInterval(tag, 1000); }
+    document.addEventListener('warmth:lang', tag);
     window.addEventListener('pagehide', function () { if (mo) mo.disconnect(); });
   });
   // 桌寵陪伴值：備忘錄完成待辦（同一項只算一次）、寫手帳（有真的改到內容才算；每天的上限在 pet-store.js）

@@ -17,7 +17,8 @@
     font-family:"Noto Serif TC","Songti TC",Georgia,serif; -webkit-font-smoothing:antialiased;
     transition:background .4s ease, color .4s ease; }
   body.night{ background:var(--night); color:var(--night-ink); }
-  #rd{ min-height:100%; display:flex; flex-direction:column; }
+  #rd{ height:100%; display:flex; flex-direction:column; }
+  .rd-body{ flex:1 1 0; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; }
   .rd-prog{ position:sticky; top:env(safe-area-inset-top,0px); height:2px; background:transparent; z-index:6; }
   .rd-prog i{ display:block; height:100%; width:0; background:var(--ac); transition:width .1s linear; }
   .rd-top{ position:sticky; top:calc(env(safe-area-inset-top,0px) + 2px); z-index:5; display:flex; align-items:center; gap:8px;
@@ -112,22 +113,22 @@
     $('#rd-byline').textContent = b.by || '';
     $('#rd-head').textContent = b.title || T('read.title', '一起看書');
     $('#rd-text').innerHTML = paras(b.text).map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
-    window.scrollTo(0, 0);
+    var sc = $('.rd-body'); sc.scrollTop = 0;
     if (restore !== false) {
       var r = posMap()[b.id];
-      if (r && r > 0) setTimeout(function () { var h = document.documentElement.scrollHeight - window.innerHeight; window.scrollTo(0, Math.max(0, r * h)); }, 30);
+      if (r && r > 0) setTimeout(function () { var h = sc.scrollHeight - sc.clientHeight; sc.scrollTop = Math.max(0, r * h); }, 30);
     }
     updateBar();
   }
 
   function updateBar() {
-    var h = document.documentElement.scrollHeight - window.innerHeight;
-    var r = h > 0 ? Math.min(1, Math.max(0, window.scrollY / h)) : 0;
+    var sc = $('.rd-body'), h = sc.scrollHeight - sc.clientHeight;
+    var r = h > 0 ? Math.min(1, Math.max(0, sc.scrollTop / h)) : 0;
     $('#rd-bar').style.width = (r * 100).toFixed(1) + '%';
     if (curId) savePos(curId, r);
   }
   var tick = null;
-  window.addEventListener('scroll', function () { if (tick) return; tick = requestAnimationFrame(function () { tick = null; updateBar(); }); }, { passive: true });
+  $('.rd-body').addEventListener('scroll', function () { if (tick) return; tick = requestAnimationFrame(function () { tick = null; updateBar(); }); }, { passive: true });
 
   // 日夜主題
   function applyTheme() { var night = false; try { night = localStorage.getItem('warmth.read.night') === '1'; } catch (e) {} document.body.classList.toggle('night', night); }
