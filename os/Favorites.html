@@ -11,13 +11,12 @@
 <script src="favorites.js"></script>
 <script src="slash.js"></script>
 <style>
-  :root{ box-sizing:border-box; --bg:#070B15; --ink:#E9EDF6; --mut:#8D9AB4; --dim:#56627C; --ac:#AEC8F5; --me:#D8C29A; --line:rgba(174,200,245,.13);
-    --paper:#FAF6EC; --paper2:#ECE5D4; --pink:#2A2F45;
+  :root{ box-sizing:border-box; --bg:#060912; --ink:#ECF1F8; --mut:#8D9AB4; --dim:#56627C; --ac:#A7B8D0; --me:#D1B991; --line:rgba(167,184,208,.14);
     --serif:"Cormorant Garamond","Noto Serif TC","Songti TC","PingFang TC",Georgia,serif;
     padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px); }
   *{ box-sizing:inherit; -webkit-tap-highlight-color:transparent; }
   html,body{ height:100%; margin:0; }
-  body{ background:radial-gradient(120% 70% at 50% -8%, #18233F 0%, #0B1122 46%, var(--bg) 78%) fixed; color:var(--ink);
+  body{ background:radial-gradient(120% 64% at 50% -6%, #1A2748 0%, #0C1326 44%, var(--bg) 76%) fixed; color:var(--ink);
     font-family:"Noto Sans TC","PingFang TC",-apple-system,system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
   body::before, body::after{ content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
     background-image:radial-gradient(1px 1px at 12% 18%, rgba(233,237,246,.7) 50%, transparent 51%),radial-gradient(1px 1px at 78% 9%, rgba(233,237,246,.5) 50%, transparent 51%),
@@ -30,12 +29,12 @@
   #fav{ position:relative; z-index:1; height:100%; display:flex; flex-direction:column; max-width:560px; margin:0 auto; overflow:hidden; }
   .fv-top{ flex:none; z-index:6; display:flex; align-items:center; justify-content:space-between; padding:12px 14px 4px; }
   .fv-ib{ width:38px; height:38px; display:flex; align-items:center; justify-content:center; border:0; cursor:pointer;
-    border-radius:19px; background:rgba(255,255,255,.05); box-shadow:inset 0 0 0 1px var(--line); color:var(--ink); }
+    border-radius:19px; background:rgba(255,255,255,.06); box-shadow:inset 0 0 0 1px rgba(236,241,248,.16), inset 0 1px 0 rgba(255,255,255,.22); color:var(--ink); }
   .fv-ib svg{ width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
   .fv-clr{ border:0; background:none; color:var(--dim); font-family:var(--serif); font-style:italic; font-size:15px; letter-spacing:.06em; padding:8px 6px; cursor:pointer; }
   .fv-clr:active{ color:#FF9AA8; }
 
-  .fv-hero{ flex:none; z-index:5; display:flex; align-items:flex-end; gap:14px; padding:4px 26px 0; }
+  .fv-hero{ flex:none; z-index:5; display:flex; align-items:flex-end; gap:14px; padding:2px 26px 0; }
   .fv-hl{ flex:1; min-width:0; }
   .fv-kick{ font-family:var(--serif); font-style:italic; font-size:15px; letter-spacing:.3em; color:var(--mut); }
   .fv-h{ margin:4px 0 0; font-family:var(--serif); font-weight:600; font-size:30px; letter-spacing:.1em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -45,111 +44,147 @@
   .fv-u{ color:var(--mut); font-size:12px; letter-spacing:.2em; padding-bottom:5px; }
   .fv-rule{ flex:none; height:1px; margin:16px 26px 0; background:linear-gradient(90deg, var(--me) 0, var(--me) 34px, var(--line) 34px, transparent); }
 
-  /* ── 舞台：立體風琴夾 ── */
+  /* ── 舞台：立體風琴夾（整組是玻璃做的，看得到裡面的卡片）── */
   .fv-stage{ position:relative; flex:1 1 0; min-height:0; perspective:1050px; perspective-origin:50% 28%; touch-action:none; user-select:none; -webkit-user-select:none; }
+  .fv-aura{ position:absolute; left:50%; top:46%; width:420px; height:420px; margin:-210px 0 0 -210px; border-radius:50%; pointer-events:none;
+    background:radial-gradient(closest-side, rgba(120,150,235,.22), rgba(120,150,235,.06) 55%, transparent); transition:opacity .6s ease; }
   .fx-pos, .fx-float, .fx-rig{ pointer-events:none; }
   .fx-back, .fx-p, .fx-lid{ pointer-events:auto; }
   .fx-pos{ position:absolute; left:50%; top:50%; width:236px; height:236px; margin:-128px 0 0 -118px; transform-style:preserve-3d;
     transition:transform .7s cubic-bezier(.22,1,.32,1), opacity .5s ease; }
-  .fv-stage.away .fx-pos{ transform:translateY(262px) scale(.4); opacity:.55; pointer-events:none; }
+  .fv-stage.away .fx-pos{ transform:translateY(276px) scale(.34); opacity:.5; pointer-events:none; }
+  .fv-stage.away .fx-pos *{ pointer-events:none; }
   .fx-float{ position:absolute; inset:0; transform-style:preserve-3d; animation:fxFloat 7s ease-in-out infinite alternate; }
   @keyframes fxFloat{ from{ transform:translateY(-5px) } to{ transform:translateY(6px) } }
   .fx-rig{ position:absolute; inset:0; transform-style:preserve-3d; --rx:-6deg; --ry:0deg; --cy:0px; --cz:0px; --sc:1;
     transform:scale(var(--sc)) rotateX(var(--rx)) rotateY(var(--ry)) translate3d(0, var(--cy), var(--cz)); transition:transform .95s cubic-bezier(.22,1,.32,1); }
   .fx-rig.open{ --rx:-26deg; --ry:-30deg; --cy:var(--ocy); --cz:var(--ocz); --sc:.95; }
   .fx-rig.drag{ transition:none; }
-  .fx-shadow{ position:absolute; left:-30px; right:-30px; bottom:-34px; height:60px; border-radius:50%; background:radial-gradient(closest-side, rgba(120,150,230,.35), transparent); filter:blur(8px);
-    transform:rotateX(90deg) translateZ(-30px); opacity:.0; transition:opacity .9s ease; }
-  .fx-rig.open .fx-shadow{ opacity:1; }
 
-  .fx-back{ position:absolute; left:0; right:0; bottom:0; height:236px; border-radius:16px 16px 12px 12px; padding:16px 18px; overflow:hidden;
-    background:linear-gradient(180deg, #2A3558 0%, #1A2240 55%, #131A33 100%); box-shadow:inset 0 0 0 1px rgba(201,211,240,.26), inset 0 1px 0 rgba(255,255,255,.35); }
-  .fx-back::before{ content:""; position:absolute; left:50%; top:-9px; width:44px; height:18px; margin-left:-22px; border-radius:9px; background:#1F2848; box-shadow:inset 0 0 0 1px rgba(201,211,240,.3); }
-  .fx-ix{ font-family:var(--serif); font-size:10px; letter-spacing:.34em; color:var(--me); opacity:.9; }
+  .fx-back{ position:absolute; left:0; right:0; bottom:0; height:236px; border-radius:18px 18px 12px 12px; padding:16px 18px; overflow:hidden;
+    background:linear-gradient(180deg, rgba(170,188,240,.22) 0%, rgba(84,100,170,.14) 50%, rgba(28,38,84,.34) 100%);
+    box-shadow:inset 0 0 0 1px rgba(214,224,250,.42), inset 0 1.5px 0 rgba(255,255,255,.75), inset 0 0 44px rgba(140,165,240,.12); }
+  .fx-back::after{ content:""; position:absolute; inset:0; background:linear-gradient(115deg, rgba(255,255,255,.2) 0%, transparent 30%, transparent 72%, rgba(255,255,255,.07)); pointer-events:none; }
+  .fx-ix{ font-family:var(--serif); font-size:10px; letter-spacing:.34em; color:var(--me); }
   .fx-ixl{ margin-top:7px; display:flex; flex-direction:column; gap:3px; }
-  .fx-ixl div{ display:flex; align-items:baseline; gap:6px; font-size:11px; color:#C9D3F0; letter-spacing:.06em; }
-  .fx-ixl i{ font-family:var(--serif); font-style:italic; color:var(--dim); width:16px; }
-  .fx-ixl u{ flex:1; border-bottom:1px dotted rgba(201,211,240,.25); text-decoration:none; transform:translateY(-3px); }
+  .fx-ixl div{ display:flex; align-items:baseline; gap:6px; font-size:11px; color:#DCE4F8; letter-spacing:.06em; }
+  .fx-ixl i{ font-family:var(--serif); font-style:italic; color:var(--mut); width:16px; }
+  .fx-ixl u{ flex:1; border-bottom:1px dotted rgba(214,224,250,.3); text-decoration:none; transform:translateY(-3px); }
   .fx-ixl b{ font-family:var(--serif); font-weight:500; font-size:13px; }
 
   .fx-p{ position:absolute; left:0; right:0; bottom:0; height:150px; transform-style:preserve-3d; cursor:pointer;
     transform:translateZ(calc(var(--i) * 2px)) translateY(0px); transition:transform .95s cubic-bezier(.22,1,.32,1); transition-delay:calc(var(--i) * 28ms); }
   .fx-rig.open .fx-p{ transform:translateZ(var(--z)) translateY(var(--y)); }
-  .fx-face{ position:absolute; inset:0; border-radius:10px 10px 12px 12px; overflow:hidden;
-    background:linear-gradient(180deg, hsl(var(--h),var(--s),40%) 0%, hsl(var(--h),var(--s),27%) 40%, hsl(var(--h),var(--s),17%) 100%);
-    box-shadow:inset 0 0 0 1px hsla(var(--h),60%,86%,.34), inset 0 1.5px 0 hsla(var(--h),80%,94%,.6); }
-  .fx-face::after{ content:""; position:absolute; inset:0; background:linear-gradient(115deg, rgba(255,255,255,.16) 0%, transparent 28%, transparent 70%, rgba(255,255,255,.05)); }
-  .fx-face em{ position:absolute; left:14px; bottom:10px; font-family:var(--serif); font-style:italic; font-size:14px; color:hsla(var(--h),50%,88%,.7); }
-  .fx-tab{ position:absolute; top:-21px; height:26px; min-width:64px; max-width:104px; padding:0 9px; display:flex; align-items:center; gap:6px; border-radius:9px 9px 0 0; white-space:nowrap;
-    background:linear-gradient(180deg, hsl(var(--h),calc(var(--s) + 26%),90%), hsl(var(--h),calc(var(--s) + 20%),76%)); color:#1A2040; font-size:11.5px; font-weight:700; letter-spacing:.06em;
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.8); }
+  .fx-face{ position:absolute; inset:0; border-radius:12px 12px 13px 13px; overflow:hidden;
+    background:linear-gradient(180deg, hsla(var(--h),calc(var(--s) + 34%),82%,.36) 0%, hsla(var(--h),calc(var(--s) + 14%),58%,.18) 44%, hsla(var(--h),var(--s),30%,.42) 100%);
+    box-shadow:inset 0 0 0 1px hsla(var(--h),85%,92%,.6), inset 0 1.5px 0 hsla(var(--h),100%,98%,.95), inset 0 -22px 30px -20px hsla(var(--h),95%,78%,.42); }
+  .fx-face::after{ content:""; position:absolute; inset:0; background:linear-gradient(112deg, rgba(255,255,255,.34) 0%, rgba(255,255,255,.05) 24%, transparent 58%, rgba(255,255,255,.1) 100%); }
+  .fx-face em{ position:absolute; left:14px; bottom:10px; font-family:var(--serif); font-style:italic; font-size:14px; color:hsla(var(--h),70%,92%,.85); z-index:1; }
+  .fx-tab{ position:absolute; top:-21px; height:26px; min-width:64px; max-width:104px; padding:0 10px; display:flex; align-items:center; gap:6px; border-radius:10px 10px 0 0; white-space:nowrap;
+    background:linear-gradient(180deg, hsla(var(--h),calc(var(--s) + 40%),96%,.97), hsla(var(--h),calc(var(--s) + 30%),84%,.92)); color:#182042; font-size:11.5px; font-weight:700; letter-spacing:.06em;
+    box-shadow:inset 0 1px 0 #fff, 0 -4px 12px -4px hsla(var(--h),90%,80%,.6); }
   .fx-tab span{ overflow:hidden; text-overflow:ellipsis; }
-  .fx-tab b{ font-family:var(--serif); font-weight:600; font-size:13px; opacity:.62; }
-  .fx-w{ position:absolute; top:10px; bottom:0; left:0; width:var(--st); transform-origin:0 50%; opacity:0;
-    background:linear-gradient(90deg, hsl(var(--h),var(--s),12%), hsl(var(--h),var(--s),24%) 48%, hsl(var(--h),var(--s),9%) 52%, hsl(var(--h),var(--s),20%));
+  .fx-tab b{ font-family:var(--serif); font-weight:600; font-size:13px; opacity:.6; }
+  .fx-w{ position:absolute; top:12px; bottom:0; left:0; width:var(--st); transform-origin:0 50%; opacity:0;
+    background:linear-gradient(90deg, hsla(var(--h),var(--s),80%,.1), hsla(var(--h),calc(var(--s) + 20%),84%,.3) 47%, hsla(var(--h),var(--s),20%,.4) 53%, hsla(var(--h),var(--s),80%,.14));
+    box-shadow:inset 0 1px 0 hsla(var(--h),90%,94%,.5);
     transform:rotateY(90deg) skewY(var(--sk)) scaleX(.04); transition:transform .95s cubic-bezier(.22,1,.32,1), opacity .5s ease; transition-delay:calc(var(--i) * 28ms); }
   .fx-w.r{ left:100%; }
   .fx-rig.open .fx-w{ transform:rotateY(90deg) skewY(var(--sk)) scaleX(1); opacity:1; }
-  .fx-c{ position:absolute; left:15px; right:27px; top:-9px; height:120px; border-radius:7px 7px 3px 3px;
-    background:repeating-linear-gradient(180deg, transparent 0 9px, rgba(60,70,110,.13) 9px 10px) 12px 18px/52% 36px no-repeat, linear-gradient(180deg, var(--paper), var(--paper2));
-    box-shadow:0 0 0 .5px rgba(0,0,0,.25); transform:translateZ(calc(var(--st) * -.45)); transition:transform .5s cubic-bezier(.3,1.3,.5,1); }
+  /* 夾層裡的小玻璃卡 */
+  .fx-c{ position:absolute; left:15px; right:27px; top:-9px; height:120px; border-radius:9px 9px 4px 4px;
+    background:linear-gradient(180deg, rgba(255,255,255,.78) 0%, rgba(236,241,248,.34) 34%, rgba(236,241,248,.12) 100%);
+    box-shadow:inset 0 0 0 .7px rgba(255,255,255,.95), inset 0 1px 0 #fff, 0 0 14px rgba(190,210,255,.35);
+    transform:translateZ(calc(var(--st) * -.45)); transition:transform .5s cubic-bezier(.3,1.3,.5,1); }
   .fx-c.c2{ left:21px; right:19px; top:-14px; transform:translateZ(calc(var(--st) * -.6)) rotate(1.4deg); }
   .fx-c.c3{ left:27px; right:13px; top:-18px; transform:translateZ(calc(var(--st) * -.75)) rotate(-1.2deg); }
   .fx-rig:not(.open) .fx-c{ transform:translateZ(-1px) translateY(14px); }
   .fx-p.pull .fx-c{ transform:translateZ(calc(var(--st) * -.45)) translateY(-78px); }
   .fx-p.pull .fx-c.c2{ transform:translateZ(calc(var(--st) * -.6)) translateY(-64px) rotate(3deg); }
   .fx-p.pull .fx-c.c3{ transform:translateZ(calc(var(--st) * -.75)) translateY(-52px) rotate(-3deg); }
-  .fx-p:active .fx-face{ filter:brightness(1.15); }
-  /* 前蓋：關著時蓋住全部，打開後往前倒下變成底板 */
+  .fx-p:active .fx-face{ filter:brightness(1.25); }
+  /* 前蓋：關著時蓋住全部，打開後往前倒下變成玻璃底托 */
   .fx-lid{ position:absolute; left:0; right:0; bottom:0; height:236px; transform-style:preserve-3d; transform-origin:50% 100%; cursor:pointer;
     transform:translateZ(calc(var(--i) * 2px + 2px)) rotateX(0deg); transition:transform 1.05s cubic-bezier(.22,1,.32,1); }
   .fx-rig.open .fx-lid{ transform:translateZ(var(--z)) translateY(var(--y)) rotateX(-88deg) scaleY(.42); }
-  .fx-lid .fx-face > *{ transition:opacity .35s ease; }
+  .fx-lid .fx-face{ border-radius:18px 18px 12px 12px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; --h:226; --s:30%;
+    background:linear-gradient(180deg, rgba(176,194,246,.34) 0%, rgba(96,112,186,.22) 46%, rgba(34,44,96,.5) 100%); }
+  .fx-lid .fx-face > *{ transition:opacity .35s ease; z-index:1; }
   .fx-rig.open .fx-lid .fx-face > *{ opacity:0; }
-  .fx-lid .fx-face{ border-radius:16px 16px 12px 12px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; --h:226; --s:36%; }
   .fx-seal{ width:58px; height:58px; border-radius:50%; display:flex; align-items:center; justify-content:center;
     background:radial-gradient(circle at 35% 30%, #F6EBCF, #C9A66B 70%, #8E6E3C); box-shadow:0 0 0 5px rgba(232,214,176,.14), 0 0 26px rgba(232,214,176,.4), inset 0 -3px 6px rgba(0,0,0,.25); }
   .fx-seal svg{ width:26px; height:26px; fill:none; stroke:#3A2C12; stroke-width:1.3; stroke-linejoin:round; }
-  .fx-lid small{ font-family:var(--serif); font-style:italic; font-size:17px; letter-spacing:.26em; color:#DCE4F8; }
-  .fx-lid s{ text-decoration:none; font-size:10px; letter-spacing:.4em; color:var(--mut); }
+  .fx-lid small{ font-family:var(--serif); font-style:italic; font-size:17px; letter-spacing:.26em; color:#ECF1F8; }
+  .fx-lid s{ text-decoration:none; font-size:10px; letter-spacing:.4em; color:#C9D3F0; }
   .fx-hint{ position:absolute; left:0; right:0; bottom:calc(env(safe-area-inset-bottom,0px) + 22px); text-align:center; color:var(--dim); font-size:12px; letter-spacing:.18em; pointer-events:none; transition:opacity .4s ease; }
   .fv-stage.away .fx-hint{ opacity:0; }
   .fv-empty{ position:absolute; left:0; right:0; bottom:calc(env(safe-area-inset-bottom,0px) + 34px); text-align:center; padding:0 40px; color:var(--mut); pointer-events:none; }
   .fv-empty h3{ color:var(--ink); font-family:var(--serif); font-size:18px; font-weight:600; letter-spacing:.14em; margin:0 0 8px; }
   .fv-empty p{ margin:0; font-size:13px; line-height:1.85; }
 
-  /* ── 卡片：抽出來的收藏聊天 ── */
-  .fv-deck{ position:absolute; inset:0; z-index:4; display:flex; flex-direction:column; justify-content:flex-start; padding-top:14px; }
+  /* ── 卡片：透明玻璃做的雙面卡，排成一圈，可以用手指轉 ── */
+  .fv-deck{ position:absolute; inset:0; z-index:4; animation:dkFade .45s ease both; }
   .fv-deck[hidden]{ display:none; }
-  .dk-rail{ display:flex; gap:16px; padding:8px calc(50% - 142px) 30px; overflow-x:auto; overflow-y:hidden; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch; scrollbar-width:none; perspective:1200px; touch-action:pan-x; }
-  .dk-rail::-webkit-scrollbar{ display:none; }
-  .dk-card{ position:relative; flex:none; width:284px; height:414px; scroll-snap-align:center; display:flex; flex-direction:column; border-radius:22px; overflow:hidden; color:var(--pink);
-    background:linear-gradient(180deg, var(--paper) 0%, #F3EDE0 60%, var(--paper2) 100%);
-    box-shadow:0 26px 50px -22px rgba(0,0,0,.85), 0 0 0 1px rgba(255,255,255,.5) inset, 0 0 40px -10px hsla(var(--h),70%,70%,.35);
-    opacity:0; animation:dkIn .62s cubic-bezier(.2,1.1,.3,1) forwards; will-change:transform; }
-  @keyframes dkIn{ from{ opacity:0; translate:0 120px; rotate:6deg } to{ opacity:1; translate:0 0; rotate:0deg } }
-  .dk-card::before{ content:""; position:absolute; left:0; right:0; top:0; height:5px; background:linear-gradient(90deg, hsl(var(--h),calc(var(--s) + 24%),72%), hsl(var(--h),calc(var(--s) + 10%),50%)); }
-  .dk-hd{ flex:none; display:flex; align-items:baseline; justify-content:space-between; padding:20px 20px 0; }
-  .dk-ro{ font-family:var(--serif); font-style:italic; font-size:22px; color:hsl(var(--h),calc(var(--s) + 6%),42%); }
-  .dk-date{ font-size:10.5px; letter-spacing:.14em; color:#8B8FA3; }
-  .dk-chat{ flex:1 1 0; min-height:0; overflow-y:auto; padding:16px 18px 6px; display:flex; flex-direction:column; justify-content:center; touch-action:pan-y; }
-  .dk-row{ display:flex; gap:9px; align-items:flex-start; }
-  .dk-row.me{ flex-direction:row-reverse; }
-  .dk-av{ flex:none; width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; font-size:14px; font-weight:700;
-    background:linear-gradient(140deg, hsl(var(--h),calc(var(--s) + 22%),70%), hsl(var(--h),calc(var(--s) + 10%),42%)); box-shadow:0 3px 8px -3px rgba(40,50,90,.5); }
-  .dk-row.me .dk-av{ background:linear-gradient(140deg, #E8D6B0, #B48E52); }
-  .dk-msg{ min-width:0; max-width:calc(100% - 44px); }
-  .dk-msg small{ display:block; font-size:11px; letter-spacing:.1em; color:#8B8FA3; margin:1px 4px 5px; }
-  .dk-row.me .dk-msg small{ text-align:right; }
-  .dk-bub{ margin:0; padding:12px 14px; border-radius:5px 17px 17px 17px; white-space:pre-wrap; word-break:break-word; font-family:var(--serif); font-size:16.5px; line-height:1.75; letter-spacing:.02em;
-    background:#fff; box-shadow:0 1px 0 rgba(42,47,69,.06), 0 8px 18px -12px rgba(42,47,69,.35); }
-  .dk-row.me .dk-bub{ border-radius:17px 5px 17px 17px; background:linear-gradient(180deg,#F3E6C6,#EAD8AE); }
-  .dk-note{ flex:none; margin:4px 20px 0; padding-left:11px; border-left:1.5px solid hsl(var(--h),calc(var(--s) + 14%),60%); color:#6E7389; font-family:var(--serif); font-style:italic; font-size:14px; line-height:1.6; cursor:pointer; }
-  .dk-ne{ flex:none; margin:4px 18px 0; padding:9px 12px; border:0; border-radius:10px; background:rgba(42,47,69,.07); color:var(--pink); font:inherit; font-size:14px; outline:none; }
-  .dk-ft{ flex:none; display:flex; justify-content:flex-end; gap:4px; padding:8px 12px 12px; }
-  .dk-b{ border:0; background:none; cursor:pointer; color:#9A9EB2; font-size:11.5px; letter-spacing:.12em; padding:6px 8px; }
-  .dk-b:active{ color:var(--pink); } .dk-b.del:active{ color:#D0566A; }
-  .dk-pos{ text-align:center; font-family:var(--serif); font-style:italic; font-size:15px; letter-spacing:.2em; color:var(--mut); margin-top:-8px; }
+  @keyframes dkFade{ from{ opacity:0 } to{ opacity:1 } }
+  .dk-stage{ position:absolute; left:0; right:0; top:0; height:470px; perspective:1150px; perspective-origin:50% 46%; touch-action:none; cursor:grab; }
+  .dk-glow{ position:absolute; left:50%; top:228px; width:360px; height:360px; margin:-180px 0 0 -180px; border-radius:50%; pointer-events:none;
+    background:radial-gradient(closest-side, hsla(var(--h,224),80%,70%,.3), hsla(var(--h,224),80%,70%,.07) 58%, transparent); }
+  .dk-float, .dk-tilt, .dk-ring, .dk-glow{ pointer-events:none; }   /* 外層的 3D 平面不能擋住點擊 */
+  .dk-card{ pointer-events:auto; }
+  .dk-float{ position:absolute; inset:0; transform-style:preserve-3d; animation:dkFloat 6.5s ease-in-out infinite alternate; }
+  @keyframes dkFloat{ from{ transform:translateY(-4px) rotateY(-2.4deg) } to{ transform:translateY(5px) rotateY(2.4deg) } }
+  .dk-tilt{ position:absolute; inset:0; transform-style:preserve-3d; }
+  .dk-ring{ position:absolute; left:50%; top:228px; width:0; height:0; transform-style:preserve-3d; }
+  .dk-card{ position:absolute; left:-135px; top:-190px; width:270px; height:380px; transform-style:preserve-3d; color:var(--ink); }
+  .dk-flip{ position:absolute; inset:0; transform-style:preserve-3d; transition:transform .75s cubic-bezier(.2,.9,.25,1.12); }
+  .dk-card.flipped .dk-flip{ transform:rotateY(180deg); }
+  .dk-slab{ position:absolute; inset:0; border-radius:28px; transform:translateZ(-7px); pointer-events:none;
+    opacity:var(--op, 1); box-shadow:inset 0 0 0 1px rgba(236,241,248,.2), inset 0 0 30px hsla(var(--h),90%,75%,.14); }
+  .dk-face{ position:absolute; inset:0; border-radius:28px; overflow:hidden; display:flex; flex-direction:column; -webkit-backface-visibility:hidden; backface-visibility:hidden;
+    opacity:var(--op, 1);   /* 遠近的明暗放在卡面上：放在 3D 外層會把整張卡壓扁，背面就不見了 */
+    background:
+      linear-gradient(128deg, rgba(255,255,255,.26) 0%, rgba(255,255,255,.08) 28%, rgba(255,255,255,0) 54%, hsla(var(--h),85%,76%,.2) 100%),
+      radial-gradient(120% 80% at 100% 100%, hsla(var(--h),90%,70%,.18), transparent 60%),
+      linear-gradient(180deg, rgba(16,24,56,.30), rgba(10,16,40,.46));
+    box-shadow:inset 0 0 0 1px rgba(236,241,248,.34), inset 0 1.5px 0 rgba(255,255,255,.85), inset 1.5px 0 0 rgba(255,255,255,.3), inset 0 -26px 44px -26px hsla(var(--h),95%,76%,.34),
+      0 34px 70px -34px rgba(0,0,0,.95), 0 0 46px -14px hsla(var(--h),85%,72%,.4); }
+  .dk-face.back{ transform:rotateY(180deg); }
+  .dk-face::before{ content:""; position:absolute; top:-30%; bottom:-30%; left:-70%; width:240%; pointer-events:none; mix-blend-mode:screen;
+    background:linear-gradient(104deg, transparent 44%, rgba(255,255,255,.05) 47.5%, rgba(255,255,255,.2) 50%, rgba(255,255,255,.05) 52.5%, transparent 56%);
+    transform:translateX(calc(var(--gx, 0%) - 16%)); }
+  .dk-face > *{ position:relative; opacity:var(--tx, 1); }   /* 轉到後半圈的卡只剩玻璃，字不透過來干擾 */
+  .dk-top{ flex:none; display:flex; align-items:baseline; justify-content:space-between; padding:22px 22px 0; }
+  .dk-ro{ font-family:var(--serif); font-style:italic; font-size:23px; color:hsl(var(--h),85%,88%); text-shadow:0 0 14px hsla(var(--h),90%,75%,.6); }
+  .dk-date{ font-size:10.5px; letter-spacing:.16em; color:rgba(236,241,248,.62); font-variant-numeric:tabular-nums; }
+  .dk-q{ flex:1 1 0; min-height:0; display:flex; flex-direction:column; justify-content:center; padding:4px 24px 0; }
+  .dk-mark{ font-family:var(--serif); font-size:64px; line-height:.5; height:26px; color:hsla(var(--h),90%,84%,.5); }
+  .dk-row.me .dk-mark, .dk-card.me .dk-mark{ color:rgba(209,185,145,.62); }
+  .dk-tx{ margin:0; white-space:pre-wrap; word-break:break-word; font-family:var(--serif); font-size:19px; line-height:1.78; letter-spacing:.03em; color:#F6F8FC;
+    text-shadow:0 1px 10px rgba(6,10,24,.55); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:8; overflow:hidden; }
+  .dk-tx.s1{ font-size:22px; line-height:1.7; } .dk-tx.s3{ font-size:16.5px; -webkit-line-clamp:10; } .dk-tx.s4{ font-size:14.5px; line-height:1.7; -webkit-line-clamp:12; }
+  .dk-who{ flex:none; display:flex; align-items:center; gap:10px; padding:10px 20px 20px; }
+  .dk-av{ flex:none; width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; font-size:14px; font-weight:700;
+    background:linear-gradient(140deg, hsla(var(--h),85%,80%,.75), hsla(var(--h),60%,46%,.6)); box-shadow:inset 0 0 0 1px rgba(255,255,255,.5), inset 0 1px 0 rgba(255,255,255,.8); }
+  .dk-card.me .dk-av{ background:linear-gradient(140deg, rgba(240,224,188,.85), rgba(180,142,82,.7)); color:#2B2010; }
+  .dk-nm{ flex:1; min-width:0; }
+  .dk-nm b{ display:block; font-size:13.5px; font-weight:700; letter-spacing:.08em; }
+  .dk-nm small{ display:block; margin-top:2px; font-size:11px; color:rgba(236,241,248,.6); letter-spacing:.06em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-family:var(--serif); font-style:italic; }
+  .dk-turn{ flex:none; width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,.08); box-shadow:inset 0 0 0 1px rgba(236,241,248,.28); }
+  .dk-turn svg{ width:15px; height:15px; fill:none; stroke:rgba(236,241,248,.85); stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+  /* 背面：這句話的細節 */
+  .dk-bd{ flex:1 1 0; min-height:0; padding:14px 24px 0; display:flex; flex-direction:column; gap:14px; }
+  .dk-f small{ display:block; font-size:10px; letter-spacing:.3em; color:hsl(var(--h),70%,84%); margin-bottom:5px; }
+  .dk-f div{ font-family:var(--serif); font-size:16px; line-height:1.6; letter-spacing:.03em; color:#F6F8FC; font-variant-numeric:lining-nums; }
+  .dk-f .nt{ font-style:italic; color:rgba(236,241,248,.86); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:5; overflow:hidden; }
+  .dk-f .nt.none{ color:rgba(236,241,248,.45); }
+  .dk-ne{ display:block; width:100%; padding:10px 12px; border:0; border-radius:12px; background:rgba(255,255,255,.1); box-shadow:inset 0 0 0 1px rgba(236,241,248,.3); color:#fff; font:inherit; font-size:14px; outline:none; }
+  .dk-ne::placeholder{ color:rgba(236,241,248,.45); }
+  .dk-ft{ flex:none; display:flex; gap:10px; padding:10px 20px 20px; }
+  .dk-b{ flex:1; height:40px; border:0; border-radius:20px; cursor:pointer; color:var(--ink); font-size:12.5px; letter-spacing:.16em; background:rgba(255,255,255,.08); box-shadow:inset 0 0 0 1px rgba(236,241,248,.28), inset 0 1px 0 rgba(255,255,255,.4); }
+  .dk-b.del{ color:#FFC2CC; box-shadow:inset 0 0 0 1px rgba(255,170,185,.4); }
+  .dk-card:not(.front) .dk-b, .dk-card:not(.front) .dk-ne{ pointer-events:none; }
+  .dk-pos{ position:absolute; left:0; right:0; top:478px; text-align:center; font-family:var(--serif); font-style:italic; font-size:15px; letter-spacing:.2em; color:var(--mut); pointer-events:none; }
+  .dk-pos small{ display:block; margin-top:6px; font-family:"Noto Sans TC",sans-serif; font-style:normal; font-size:11px; letter-spacing:.2em; color:var(--dim); }
   @media (prefers-reduced-motion: reduce){ *{ animation-duration:.01s!important; animation-delay:0s!important; transition-duration:.01s!important; } }
 </style>
 </head>
@@ -165,10 +200,14 @@
   </section>
   <div class="fv-rule" id="fv-rule"></div>
   <main class="fv-stage" id="fv-stage">
+    <div class="fv-aura"></div>
     <div class="fx-pos"><div class="fx-float"><div class="fx-rig" id="fx-rig"></div></div></div>
     <div class="fx-hint" id="fx-hint"></div>
     <div class="fv-empty" id="fv-empty" hidden></div>
-    <div class="fv-deck" id="fv-deck" hidden><div class="dk-rail" id="dk-rail"></div><div class="dk-pos" id="dk-pos"></div></div>
+    <div class="fv-deck" id="fv-deck" hidden>
+      <div class="dk-stage" id="dk-stage"><div class="dk-glow"></div><div class="dk-float"><div class="dk-tilt" id="dk-tilt"><div class="dk-ring" id="dk-ring"></div></div></div></div>
+      <div class="dk-pos" id="dk-pos"></div>
+    </div>
   </main>
 </div>
 <script>
@@ -189,7 +228,7 @@
   }
   var TINT = [[224, 40], [262, 30], [342, 26], [168, 24], [205, 30], [28, 30], [292, 24]];   // 靛、紫、灰粉、青瓷、霧藍、茶金、藕
   var still = false; try { still = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { still = false; }
-  var stage = $('#fv-stage'), rig = $('#fx-rig'), deck = $('#fv-deck'), rail = $('#dk-rail');
+  var stage = $('#fv-stage'), rig = $('#fx-rig'), deck = $('#fv-deck'), ring = $('#dk-ring'), tilt = $('#dk-tilt'), dstage = $('#dk-stage');
   var open = '', editing = '', busy = false, opened = false, sig = '';
 
   function groups(all) {
@@ -203,7 +242,7 @@
   function buildRig(g) {
     var n = Math.max(1, g.order.length), step = Math.max(22, Math.min(46, Math.round(250 / (n + 1)))), drop = Math.round(step * 0.4);
     var sk = (-Math.atan(drop / step) * 180 / Math.PI).toFixed(2) + 'deg';
-    var h = '<div class="fx-shadow"></div><div class="fx-back"><div class="fx-ix">INDEX</div><div class="fx-ixl">';
+    var h = '<div class="fx-back"><div class="fx-ix">INDEX</div><div class="fx-ixl">';
     g.order.slice(0, 5).forEach(function (k, i) { h += '<div><i>' + roman(i + 1) + '.</i><span>' + esc(g.names[k]) + '</span><u></u><b>' + g.counts[k] + '</b></div>'; });
     h += '</div></div>';
     var keys = g.order.length ? g.order : [''];
@@ -225,32 +264,127 @@
   }
   function setOpen(on) { opened = on; rig.classList.toggle('open', on); }
 
-  // ── 卡片 ──
+  // ── 玻璃卡：排成一圈，手指左右拖＝轉圈、上下拖＝傾斜、點一下＝翻面 ──
+  var DK = { n: 0, step: 360, snap: 360, R: 0, th: 0, v: 0, rx: 0, mode: 'idle', target: 0, items: [], els: [], front: 0 }, flips = {}, draf = 0, dlast = 0, dg2 = null, RADN = Math.PI / 180;
   function cardHTML(it, n, i, t) {
-    var who = it.from === 'me' ? T('fav.me', '我') : (it.charName || T('fav.char', 'TA'));
+    var me = it.from === 'me', who = me ? T('fav.me', '我') : (it.charName || T('fav.char', 'TA')), len = Array.from(String(it.text)).length;
+    var sz = len <= 26 ? 's1' : (len <= 64 ? '' : (len <= 120 ? 's3' : 's4'));
     var nt = editing === it.id
       ? '<input class="dk-ne" data-ne="' + esc(it.id) + '" maxlength="300" value="' + esc(it.note || '') + '" placeholder="' + esc(T('fav.note.ph', '為這句話留一行備註…')) + '">'
-      : (it.note ? '<div class="dk-note" data-note="' + esc(it.id) + '">' + esc(it.note) + '</div>' : '');
-    return '<article class="dk-card" data-id="' + esc(it.id) + '" style="--h:' + t[0] + ';--s:' + t[1] + '%;animation-delay:' + Math.min(i, 4) * 0.08 + 's">' +
-      '<div class="dk-hd"><span class="dk-ro">' + roman(n - i) + '.</span><span class="dk-date">' + esc(when(it.at)) + '</span></div>' +
-      '<div class="dk-chat"><div class="dk-row ' + (it.from === 'me' ? 'me' : '') + '"><span class="dk-av">' + esc(Array.from(who)[0] || '·') + '</span>' +
-      '<div class="dk-msg"><small>' + esc(who) + '</small><p class="dk-bub">' + esc(it.text) + '</p></div></div></div>' + nt +
-      '<div class="dk-ft">' + (it.note || editing === it.id ? '' : '<button type="button" class="dk-b" data-note="' + esc(it.id) + '">' + esc(T('fav.note.add', '備註')) + '</button>') +
-      '<button type="button" class="dk-b del" data-del="' + esc(it.id) + '">' + esc(T('fav.remove', '移除')) + '</button></div></article>';
+      : '<div class="nt' + (it.note ? '' : ' none') + '">' + esc(it.note || T('fav.note.none', '還沒有備註')) + '</div>';
+    return '<article class="dk-card' + (me ? ' me' : '') + (flips[it.id] ? ' flipped' : '') + '" data-id="' + esc(it.id) + '" style="--h:' + t[0] + '"><div class="dk-flip"><div class="dk-slab"></div>' +
+      '<div class="dk-face front">' +
+        '<div class="dk-top"><span class="dk-ro">' + roman(n - i) + '.</span><span class="dk-date">' + esc(when(it.at)) + '</span></div>' +
+        '<div class="dk-q"><span class="dk-mark">“</span><p class="dk-tx ' + sz + '">' + esc(it.text) + '</p></div>' +
+        '<div class="dk-who"><span class="dk-av">' + esc(Array.from(who)[0] || '·') + '</span><span class="dk-nm"><b>' + esc(who) + '</b><small>' + esc(it.note || T('fav.kept', '留下來的一句話')) + '</small></span>' +
+        '<span class="dk-turn"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5"/></svg></span></div>' +
+      '</div>' +
+      '<div class="dk-face back">' +
+        '<div class="dk-top"><span class="dk-ro">Details</span><span class="dk-date">' + roman(n - i) + ' / ' + roman(n) + '</span></div>' +
+        '<div class="dk-bd"><div class="dk-f"><small>' + esc(T('fav.time', '時間')) + '</small><div>' + esc(when(it.at)) + '</div></div>' +
+        '<div class="dk-f"><small>' + esc(T('fav.from', '說這句話的人')) + '</small><div>' + esc(who) + '</div></div>' +
+        '<div class="dk-f"><small>' + esc(T('fav.note.add', '備註')) + '</small>' + nt + '</div></div>' +
+        '<div class="dk-ft"><button type="button" class="dk-b" data-note="' + esc(it.id) + '">' + esc(T('fav.note.add', '備註')) + '</button><button type="button" class="dk-b del" data-del="' + esc(it.id) + '">' + esc(T('fav.remove', '移除')) + '</button></div>' +
+      '</div></div></article>';
   }
-  function tilt() {
-    var mid = rail.scrollLeft + rail.clientWidth / 2, cs = rail.children, best = 0, bd = 1e9;
-    for (var i = 0; i < cs.length; i++) {
-      var c = cs[i], d = (c.offsetLeft + c.offsetWidth / 2 - mid) / c.offsetWidth, a = Math.max(-1.2, Math.min(1.2, d));
-      c.style.transform = 'rotateY(' + (-a * 16).toFixed(2) + 'deg) scale(' + (1 - Math.abs(a) * 0.07).toFixed(3) + ')';
-      if (Math.abs(d) < bd) { bd = Math.abs(d); best = i; }
+  function norm(a) { a = ((a + 180) % 360 + 360) % 360 - 180; return a; }
+  function place() {
+    ring.style.transform = 'translateZ(' + (-DK.R) + 'px) rotateY(' + DK.th.toFixed(2) + 'deg)';
+    tilt.style.transform = 'rotateX(' + DK.rx.toFixed(2) + 'deg)';
+    var best = 0, bd = 999, i, phi;
+    for (i = 0; i < DK.n; i++) { phi = Math.abs(norm(i * DK.step + DK.th)); if (phi < bd) { bd = phi; best = i; } }
+    if (DK.n === 1) best = 0;
+    DK.front = best;
+    for (i = 0; i < DK.n; i++) {
+      phi = norm(i * DK.step + DK.th);
+      var el = DK.els[i], dep = (Math.cos(phi * RADN) + 1) / 2;
+      var cs = Math.cos(phi * RADN);
+      el.style.setProperty('--op', DK.n === 1 ? '1' : (0.16 + 0.84 * Math.pow(dep, 1.6)).toFixed(3));
+      el.style.setProperty('--tx', DK.n === 1 ? '1' : (cs <= 0.05 ? 0 : Math.min(1, Math.pow(cs, 1.2) * 1.15)).toFixed(3));
+      el.style.setProperty('--gx', (phi * 0.9 + (flips[DK.items[i].id] ? 14 : 0)).toFixed(1) + '%');
+      if ((i === best) !== el.classList.contains('front')) el.classList.toggle('front', i === best);
     }
-    $('#dk-pos').textContent = cs.length ? roman(best + 1) + ' / ' + roman(cs.length) : '';
+    var pos = $('#dk-pos'), txt = DK.n ? roman(DK.n - best) + ' / ' + roman(DK.n) : '';
+    if (pos.getAttribute('data-t') !== txt) { pos.setAttribute('data-t', txt); pos.innerHTML = esc(txt) + '<small>' + esc(T('fav.deck.hint', '左右拖曳旋轉 · 點一下翻面')) + '</small>'; }
   }
-  var tk = null;
-  rail.addEventListener('scroll', function () { if (tk) return; tk = requestAnimationFrame(function () { tk = null; tilt(); }); }, { passive: true });
+  function buildDeck(items, t, keep) {
+    var n = items.length, front = keep && DK.items[DK.front] ? DK.items[DK.front].id : null;
+    DK.items = items; DK.n = n;
+    DK.step = n > 1 ? 360 / n : 360; DK.snap = n > 1 ? DK.step : 180;
+    DK.R = n <= 1 ? 0 : (n === 2 ? 84 : Math.max(150, Math.round(135 / Math.tan(Math.PI / n)) + 34));
+    ring.innerHTML = items.map(function (it, i) { return cardHTML(it, n, i, t); }).join('');
+    DK.els = Array.prototype.slice.call(ring.children);
+    DK.els.forEach(function (el, i) { el.style.transform = 'rotateY(' + (i * DK.step).toFixed(3) + 'deg) translateZ(' + DK.R + 'px)'; });
+    $('.dk-glow').style.setProperty('--h', t[0]);
+    if (keep) {
+      var fi = 0; items.forEach(function (it, i) { if (it.id === front) fi = i; });
+      var base = n === 1 ? Math.round(DK.th / 180) * 180 : -fi * DK.step;
+      DK.th = base; DK.target = base; DK.v = 0; DK.mode = 'idle';
+    } else { DK.th = still ? 0 : (n === 1 ? -150 : 96); DK.target = 0; DK.v = 0; DK.rx = still ? 0 : 10; DK.mode = 'spring'; }   // 進場：轉著落定
+    place(); kickDeck();
+  }
+  function kickDeck() { if (draf) return; dlast = performance.now(); draf = requestAnimationFrame(dstep); }
+  function dstep(now) {
+    draf = 0;
+    if (deck.hidden) return;
+    var dt = Math.min(48, now - dlast), moving = true; dlast = now;
+    if (DK.mode === 'coast') {
+      DK.th += DK.v * dt; DK.v *= Math.exp(-dt / 360);
+      if (Math.abs(DK.v) < 0.02) { DK.target = Math.round(DK.th / DK.snap) * DK.snap; DK.mode = 'spring'; }
+    } else if (DK.mode === 'spring') {
+      var k = Math.max(1, Math.ceil(dt / 8)), h = dt / k, w = 0.0125, z = 0.58;
+      for (var i = 0; i < k; i++) { DK.v += (-w * w * (DK.th - DK.target) - 2 * z * w * DK.v) * h; DK.th += DK.v * h; }
+      if (Math.abs(DK.th - DK.target) < .08 && Math.abs(DK.v) < 0.002) { DK.th = DK.target; DK.v = 0; DK.mode = 'idle'; }
+    } else if (DK.mode === 'idle') moving = false;
+    if (!dg2 && Math.abs(DK.rx) > .05) { DK.rx *= Math.exp(-dt / 150); moving = true; } else if (!dg2) DK.rx = 0;
+    place();
+    if (moving || dg2) draf = requestAnimationFrame(dstep);
+  }
+  function rotateTo(i) {
+    var want = -i * DK.step, d = norm(want - DK.th);
+    DK.target = DK.th + d; DK.mode = 'spring'; kickDeck();
+  }
+  dstage.addEventListener('pointerdown', function (e) {
+    if (busy || (e.target.closest && e.target.closest('input'))) return;
+    dg2 = { id: e.pointerId, x: e.clientX, y: e.clientY, th0: DK.th, moved: false, t: e.target, hist: [[performance.now(), DK.th]] };
+    try { dstage.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
+    DK.mode = 'drag'; DK.v = 0; kickDeck();
+  });
+  dstage.addEventListener('pointermove', function (e) {
+    if (!dg2 || e.pointerId !== dg2.id) return;
+    var dx = e.clientX - dg2.x, dy = e.clientY - dg2.y;
+    if (!dg2.moved && Math.abs(dx) + Math.abs(dy) < 7) return;
+    dg2.moved = true;
+    var sens = 180 / (Math.PI * Math.max(DK.R, 96)) / (dstage.getBoundingClientRect().width / 390 || 1);
+    DK.th = dg2.th0 + dx * sens;
+    DK.rx = Math.max(-18, Math.min(18, -dy * 0.11));
+    var now = performance.now(); dg2.hist.push([now, DK.th]); while (dg2.hist.length > 2 && now - dg2.hist[0][0] > 90) dg2.hist.shift();
+  });
+  function dup(e) {
+    if (!dg2 || e.pointerId !== dg2.id) return;
+    var s = dg2; dg2 = null;
+    if (!s.moved && e.type === 'pointerup') { DK.mode = 'idle'; tapCard(s.t); kickDeck(); return; }
+    var h0 = s.hist[0], h1 = s.hist[s.hist.length - 1], v = h1[0] - h0[0] > 12 ? (h1[1] - h0[1]) / (h1[0] - h0[0]) : 0;
+    if (Math.abs(v) > 0.05 && e.type === 'pointerup') { DK.v = Math.max(-1.6, Math.min(1.6, v)); DK.mode = 'coast'; }
+    else { DK.v = 0; DK.target = Math.round(DK.th / DK.snap) * DK.snap; DK.mode = 'spring'; }
+    kickDeck();
+  }
+  dstage.addEventListener('pointerup', dup);
+  dstage.addEventListener('pointercancel', dup);
+  function tapCard(t) {
+    if (!t || !t.closest) return;
+    var card = t.closest('.dk-card');
+    if (!card) { closeDeck(); return; }                    // 點卡片外面＝收回去
+    var idx = DK.els.indexOf(card), id = card.getAttribute('data-id');
+    if (idx !== DK.front) { rotateTo(idx); return; }       // 點旁邊的卡＝把它轉到前面
+    var del = t.closest('[data-del]'), nt = t.closest('[data-note]');
+    if (del && F) { delete flips[id]; F.remove(id); render(true); return; }
+    if (nt) { editing = id; render(true); return; }
+    flips[id] = !flips[id]; card.classList.toggle('flipped', !!flips[id]);   // 翻面
+    try { navigator.vibrate && navigator.vibrate(5); } catch (er) { /* 略過 */ }
+  }
 
-  function render(keepScroll) {
+  function render(keep) {
     $('#fv-back').setAttribute('aria-label', T('common.back', '返回'));
     document.title = T('fav.title', '收藏夾');
     var clr = $('#fv-clear'), stat = $('#fv-stat'), rule = $('#fv-rule'), emp = $('#fv-empty'), hint = $('#fx-hint');
@@ -258,11 +392,12 @@
     var all = F ? F.list() : [], g = groups(all);
     if (open && !g.names[open]) { open = ''; editing = ''; }
     var s2 = g.order.map(function (k) { return k + ':' + g.names[k] + ':' + g.counts[k]; }).join('|') + '#' + (I && I.lang ? I.lang() : '');
-    if (s2 !== sig) { sig = s2; buildRig(g); if (opened) { rig.classList.add('open'); } }
+    if (s2 !== sig) { sig = s2; buildRig(g); if (opened) rig.classList.add('open'); if (open) { var pp = rig.querySelector('[data-open="' + String(open).replace(/["\\]/g, '\\$&') + '"]'); if (pp) pp.classList.add('pull'); } }
     emp.hidden = !!all.length;
     if (!all.length) emp.innerHTML = '<h3>' + esc(F ? T('fav.empty.title', '還沒有收藏') : T('fav.unavailable', '收藏夾還沒載入')) + '</h3><p>' + esc(F ? T('fav.empty.body', '在聊天裡長按一則訊息，選「收藏」，它就會被收進這裡，之後可以慢慢回味。') : T('fav.reopen', '請從主畫面重新打開。')) + '</p>';
     hint.textContent = all.length ? T('fav.hint', '點一個夾層，把卡片抽出來　·　拖曳可以轉動') : '';
     stage.classList.toggle('away', !!open);
+    $('.fv-aura').style.opacity = open ? '0' : '1';
     deck.hidden = !open;
     rule.style.background = '';
     if (!open) {
@@ -272,22 +407,19 @@
       $('#fv-h').textContent = T('fav.title', '收藏夾');
       clr.hidden = !all.length;
       stat.innerHTML = '<span class="fv-n">' + all.length + '</span><span class="fv-u">' + esc(T('fav.count.unit', '則')) + '</span>';
-      rail.innerHTML = '';
+      ring.innerHTML = ''; DK.n = 0; DK.items = []; DK.els = []; flips = {};
       return;
     }
-    var t = tintOf(g, open), items = all.filter(function (x) { return (x.charId || x.charName || '?') === open; });
+    var t = tintOf(g, open), items = all.filter(function (x) { return (x.charId || x.charName || '?') === open; }).slice(0, 24);
     $('#fv-kick').textContent = 'Pocket ' + roman(g.order.indexOf(open) + 1);
     $('#fv-h').textContent = g.names[open];
     clr.hidden = true;
     stat.innerHTML = '<span class="fv-n">' + items.length + '</span><span class="fv-u">' + esc(T('fav.count.unit', '則')) + '</span>';
-    rule.style.background = 'linear-gradient(90deg, hsl(' + t[0] + ',' + (t[1] + 24) + '%,76%) 0, hsl(' + t[0] + ',' + (t[1] + 24) + '%,76%) 34px, var(--line) 34px, transparent)';
-    var sl = rail.scrollLeft;
-    rail.innerHTML = items.map(function (it, i) { return cardHTML(it, items.length, i, t); }).join('');
-    if (keepScroll) { rail.scrollLeft = sl; Array.prototype.forEach.call(rail.children, function (c) { c.style.animation = 'none'; c.style.opacity = 1; }); } else rail.scrollLeft = 0;
-    tilt();
-    var inp = rail.querySelector('.dk-ne');
+    rule.style.background = 'linear-gradient(90deg, hsl(' + t[0] + ',' + (t[1] + 30) + '%,80%) 0, hsl(' + t[0] + ',' + (t[1] + 30) + '%,80%) 34px, var(--line) 34px, transparent)';
+    buildDeck(items, t, !!keep);
+    var inp = ring.querySelector('.dk-ne');
     if (inp) {
-      inp.focus({ preventScroll: true });
+      try { inp.focus({ preventScroll: true }); } catch (er) { inp.focus(); }
       var done = false, commit = function () { if (done) return; done = true; F.setNote(inp.getAttribute('data-ne'), inp.value.trim()); editing = ''; render(true); };
       inp.addEventListener('blur', commit);
       inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); commit(); } });
@@ -336,23 +468,15 @@
     var key = p.getAttribute('data-open');
     busy = true; p.classList.add('pull');
     var gg = groups(F.list()), tt = tintOf(gg, key);
-    setTimeout(function () {                       // 卡片先抽出一截，斜切色帶掃過時換成卡片
+    setTimeout(function () {                       // 卡片先抽出一截，斜切色帶掃過時換成玻璃卡
       slashTo({ label: gg.names[key] || '', dir: 1, hue: tt[0], mid: function () { busy = false; open = key; render(); } });
     }, still ? 0 : 240);
   }
   stage.addEventListener('pointerup', up);
   stage.addEventListener('pointercancel', up);
 
-  deck.addEventListener('click', function (e) {
-    if (!F || !e.target.closest) return;
-    var d = e.target.closest('[data-del]');
-    if (d) { F.remove(d.getAttribute('data-del')); render(true); return; }
-    var n = e.target.closest('[data-note]');
-    if (n) { editing = n.getAttribute('data-note'); render(true); return; }
-    if (e.target === deck || e.target === rail) closeDeck();   // 點卡片外面＝收回去
-  });
   document.addEventListener('warmth:favorites', function () { if (!editing && !busy) render(true); });
-  document.addEventListener('warmth:lang', function () { render(true); });
+  document.addEventListener('warmth:lang', function () { $('#dk-pos').removeAttribute('data-t'); render(true); });
   render();
   setTimeout(function () { setOpen(true); }, still ? 0 : 450);   // 進來自己打開一次
 })();
