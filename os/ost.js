@@ -116,6 +116,7 @@
     ['Memory', '記憶館', 'chat', I.photos, '#AEC8F5', '#1C2B4A', 'dusty-memory'],
     ['Gallery', '心象美術館', 'life', I.mood, '#E8D1A4', '#192D4E', 'weightless-blue'],
     ['Debate', '辯論社', 'play', I.forum, '#D9C7A6', '#526F92', 'none'],
+    ['Library', '角色庫', 'chat', I.me, '#DCE6FF', '#9FB4F0', 'pastel-whimsy'],
   ].map(([page, name, group, d, a, b, def]) => Object.freeze({ page, name, group, d, a, b, def }));
   const APP = Object.fromEntries(APPS.map((a) => [a.page, a]));
   const QUIET = new Set(['Abyss']);   // 開場：用它自己的音樂
