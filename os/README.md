@@ -120,3 +120,15 @@
 - 後端（`index.html` 打包檔，`preview/index.html` 要同步）新增：`PUT /api/messages/:id`（編輯自己的文字訊息）、`POST /api/messages/:id/recall`（2 分鐘內撤回）、
   `POST /api/generation/stop`、`GET /api/generation`；`/api/tts` 可帶 `voice` 試聽、失敗回 502；服務商可存 `extra`（採樣參數、`thinking: auto|true|false`）；
   對話 `settings.contextSize`（6–120）決定帶多少則歷史；自己撥出的電話不受關係階段限制。
+
+## 2026-12 新增（記憶館、狀態引擎）
+
+- `Memory.html`＋`memory.js`（主程式：首頁、展廳、星圖、時光切片、記憶管理、抽屜、匯出、紀念卡）、`memory-eyes.js`（你眼中的我、觀察手記）、
+  `memory-3d.js`（ES module，three.js：記憶核心 `core` 與星圖 `stars`，`window.MM3D.mount/unmount/fly`）、`memory.css`。
+  角色由 `sessionStorage['warmth.memory.char']` 或網址 `#角色id` 指定。入口：聊天室往右滑（`chat-menu.js` 的 `inst.__openMemory`）、資料卡「記憶館」、主畫面圖示。
+- `state-engine.js`：`window.WarmthState`，24 項模擬數值（`DEFS`）＋每項來源；`capture(cid)` 有變化才存快照到 IndexedDB `warmth-state`（保留 90 天），
+  `history(cid, from, to)` 給時間軸；聊天頁載入後 `WarmthState.watch(W)`：角色回話 8 秒後存一筆。
+- 本機快取：`warmth.mem.meta.<角色>`（保存期限）、`warmth.mem.eyes.<角色>`（「你眼中的我」的版本、你的更正、隱藏的欄位）。
+- 後端新增：角色 `data.memoryPrefs`（`longTerm`／`prefs`／`share`／`sensitive`／`trace`）；`longTerm:false` 時自動來源的記憶不寫入，
+  `sensitive` 開著時敏感內容寫成「待你同意」並先封存；`POST /api/memories/:id/restore`（取回封存／同意保存）；`DELETE /api/memories/:id?hard=1`（連舊版本永久刪除）；
+  記憶多回傳 `supersededBy`。

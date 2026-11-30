@@ -1244,7 +1244,7 @@
     if (!LIVE || document.getElementById('xp-css')) return;
     var l = document.createElement('link'); l.id = 'xp-css'; l.rel = 'stylesheet'; l.href = 'chat-plus.css'; document.head.appendChild(l);
     var l2 = document.createElement('link'); l2.rel = 'stylesheet'; l2.href = 'chat-menu.css'; document.head.appendChild(l2);
-    loadScript('wx-themes.js').then(function () { return loadScript('ocr.js'); }).then(function () { return loadScript('chat-plus.js'); }).then(function () { return loadScript('stk-plus.js'); }).then(function () { return loadScript('char-plus.js'); }).then(function () { return loadScript('favorites.js'); }).then(function () { return loadScript('chat-menu.js'); });
+    loadScript('wx-themes.js').then(function () { return loadScript('ocr.js'); }).then(function () { return loadScript('chat-plus.js'); }).then(function () { return loadScript('stk-plus.js'); }).then(function () { return loadScript('char-plus.js'); }).then(function () { return loadScript('favorites.js'); }).then(function () { return loadScript('chat-menu.js'); }).then(function () { return loadScript('state-engine.js'); }).then(function () { if (window.WarmthState) window.WarmthState.watch(W); });
   });
 
   // 朋友圈：聊天主題也有朋友圈的版本，跟著消息列表的主題一起換

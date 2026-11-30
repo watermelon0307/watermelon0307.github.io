@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>餘溫・記憶館</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Memory"></script>
+<link rel="stylesheet" href="memory.css">
+</head>
+<body>
+<div id="mroot" data-wos-root>
+  <div class="mm-space" aria-hidden="true"><i class="mm-neb a"></i><i class="mm-neb b"></i><canvas id="mstars"></canvas></div>
+  <header class="mm-top">
+    <button class="mm-ic" data-m="back" aria-label="返回聊天"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="mm-who">
+      <button class="mm-sw" data-m="prev" aria-label="上一位角色的記憶館">‹</button>
+      <div class="mm-whot"><small>MEMORY ARCHIVE · 餘溫</small><b id="mname">記憶館</b></div>
+      <button class="mm-sw" data-m="next" aria-label="下一位角色的記憶館">›</button>
+    </div>
+    <button class="mm-ic mm-av" data-m="who" aria-label="選擇角色"><img id="mav" alt=""></button>
+  </header>
+  <main id="mview" class="mm-view"></main>
+  <div id="msheet" class="mm-sheetwrap" hidden></div>
+  <div id="mtoast" class="mm-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="state-engine.js"></script>
+<script src="memory.js"></script>
+<script src="memory-eyes.js"></script>
+<script type="module" src="memory-3d.js"></script>
+</body>
+</html>

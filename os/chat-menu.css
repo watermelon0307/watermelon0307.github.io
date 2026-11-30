@@ -93,3 +93,15 @@
 .xm-pinbar b { margin-right: 6px; color: #fff; }
 .xm-pinbar em { flex: none; font-style: normal; font-size: 11px; padding: 0 6px; border-radius: 8px; background: rgba(255, 255, 255, .12); }
 .xm-unpin { font-size: 11.5px !important; color: #9FB0D8 !important; }
+
+/* 聊天室往右滑：記憶館入口（從左邊拉出一顆玻璃光球） */
+.xm-memtab { --k: 0; position: absolute; z-index: 40; left: 0; top: 46%; width: 132px; height: 132px; margin-top: -66px; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; opacity: 0; transform: translateX(calc(-100% + var(--k) * 112px)); transition: opacity .2s; color: #E8EDF6; font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; }
+.xm-memtab.on { opacity: 1; transition: none; }
+.xm-memtab .o { position: absolute; inset: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, rgba(226, 239, 255, .55), rgba(174, 200, 245, .16) 42%, rgba(9, 14, 25, .82) 72%); box-shadow: inset 0 0 0 1px rgba(174, 200, 245, .35), 0 0 calc(20px + var(--k) * 30px) rgba(174, 200, 245, calc(.2 + var(--k) * .4)); transform: scale(calc(.7 + var(--k) * .3)); }
+.xm-memtab b, .xm-memtab small { position: relative; letter-spacing: .14em; text-shadow: 0 1px 8px rgba(0, 0, 0, .6); }
+.xm-memtab b { font: 600 14px "Noto Serif TC", "Songti TC", serif; }
+.xm-memtab small { font-size: 10px; color: rgba(232, 237, 246, .7); opacity: 0; transition: opacity .2s; }
+.xm-memtab.ready small { opacity: 1; }
+.xm-memtab.ready .o { box-shadow: inset 0 0 0 1.5px rgba(205, 181, 138, .7), 0 0 50px rgba(174, 200, 245, .7); }
+.xm-memtab.go { transition: transform .5s cubic-bezier(.22, 1, .36, 1), opacity .5s; transform: translateX(140px) scale(1.4); opacity: 0; }
+.xm-swiping, .xm-swiping * { -webkit-user-select: none !important; user-select: none !important; }

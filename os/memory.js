@@ -1,0 +1,795 @@
+/* 餘溫・記憶館 MEMORY ARCHIVE
+ * 一座可以自由探索的私人記憶美術館：3D 記憶核心、記憶展廳、你眼中的我、記憶星圖、時光切片、觀察手記、記憶管理。
+ * 資料全部來自後端現成的記憶（/api/characters/:id/memories?all=1 等），不另外造假資料。
+ * 推測（從對話記下）與你親自確認（你寫下／更正）的記憶分開標示。
+ */
+(function () {
+  'use strict';
+  var W = window.WOS;
+  var root = document.getElementById('mroot');
+  var view = document.getElementById('mview');
+  var sheetWrap = document.getElementById('msheet');
+  var toastEl = document.getElementById('mtoast');
+  var REDUCE = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  var S = {
+    chars: [], cid: null, ch: null, view: 'core', back: [],
+    list: [], active: [], archived: [], pending: [], history: [],
+    rules: [], unresolved: [], thread: null, facts: [], rel: null, album: null, conv: null,
+    filter: 'all', q: '', sort: 'time', tl: 'month', tlSel: null, loading: true, mock: false
+  };
+
+  // ---------- 小工具 ----------
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function api(path, opts) { return W.api(path, opts); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function fmtD(t) { var d = new Date(t); return pad(d.getMonth() + 1) + '.' + pad(d.getDate()); }
+  function fmtFull(t) { var d = new Date(t); return d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function ago(t) { var s = (Date.now() - t) / 1000; if (s < 60) return '剛剛'; if (s < 3600) return Math.floor(s / 60) + ' 分鐘前'; if (s < 86400) return Math.floor(s / 3600) + ' 小時前'; if (s < 86400 * 30) return Math.floor(s / 86400) + ' 天前'; return fmtD(t); }
+  var tT = null;
+  function toast(msg, ms) { toastEl.textContent = msg; toastEl.classList.add('on'); clearTimeout(tT); tT = setTimeout(function () { toastEl.classList.remove('on'); }, ms || 2400); }
+  function ls(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } }
+  function svg(d, extra) { return '<svg viewBox="0 0 24 24" aria-hidden="true"' + (extra || '') + '>' + d + '</svg>'; }
+
+  var KIND = { event: '事件', fact: '事實', preference: '偏好', promise: '約定', milestone: '里程碑' };
+  var KIND_EN = { event: 'EVENT', fact: 'FACT', preference: 'PREFERENCE', promise: 'PROMISE', milestone: 'MILESTONE' };
+  var MAT = {
+    crystal: { zh: '光學水晶', en: 'CRYSTAL', note: '事實記憶' },
+    amber: { zh: '植物琥珀', en: 'AMBER', note: '你收藏的記憶' },
+    iris: { zh: '虹彩玻璃', en: 'IRIDESCENT', note: '創作記憶' },
+    fog: { zh: '霧面玻璃', en: 'FROSTED', note: '模糊、還沒確認的記憶' },
+    film: { zh: '透明膠卷', en: 'FILM', note: '里程碑與舊時光' },
+    obsidian: { zh: '黑曜石', en: 'OBSIDIAN', note: '已封存的記憶' }
+  };
+  var CREATE_RE = /(創作|寫作|寫了|在寫|畫畫|畫了|作品|靈感|作曲|寫歌|設計|拍照|攝影|小說|劇本|手作|做了一個|構想|點子)/;
+  var INTEREST_RE = /(喜歡|愛聽|愛看|音樂|歌|遊戲|電影|動畫|漫畫|書|小說|運動|跑步|旅行|咖啡|茶|貓|狗|追劇|演唱會)/;
+  var CATS = [
+    { k: 'core', zh: '核心記憶', c: '#E8D1A4', note: '你親自確認、或很重要的事' },
+    { k: 'interest', zh: '興趣', c: '#91B1E6' },
+    { k: 'create', zh: '創作', c: '#D5A6DA' },
+    { k: 'daily', zh: '日常', c: '#B1D3CD' },
+    { k: 'talk', zh: '對話', c: '#A1BFDF' },
+    { k: 'pref', zh: '偏好', c: '#E0ADB9' }
+  ];
+  var CAT = {}; CATS.forEach(function (c) { CAT[c.k] = c; });
+
+  function status(m) {
+    if (!m.retracted) return 'active';
+    if (m.supersededBy) return 'history';
+    if (m.state === '待你同意') return 'pending';
+    return 'archived';
+  }
+  function material(m) {
+    var st = status(m);
+    if (st === 'archived') return 'obsidian';
+    if (st === 'pending') return 'fog';
+    if (m.pinned) return 'amber';
+    if (CREATE_RE.test(m.content)) return 'iris';
+    if (m.kind === 'milestone' || Date.now() - m.createdAt > 45 * 864e5) return 'film';
+    if (m.importance <= 2 && m.source !== 'user') return 'fog';
+    return 'crystal';
+  }
+  function category(m) {
+    if (m.pinned || m.importance >= 5 || m.kind === 'milestone' || (m.source === 'user' && m.importance >= 4 && m.kind === 'fact')) return 'core';
+    if (CREATE_RE.test(m.content)) return 'create';
+    if (m.kind === 'preference') return INTEREST_RE.test(m.content) ? 'interest' : 'pref';
+    if (INTEREST_RE.test(m.content)) return 'interest';
+    if (/說：「|說「|聊到|問我|跟我說/.test(m.content)) return 'talk';
+    return 'daily';
+  }
+  function confirmed(m) { return m.source === 'user' || m.source === 'import'; }
+  function srcTag(m) {
+    var st = status(m);
+    if (st === 'pending') return '<span class="mm-tag wait">待你同意</span>';
+    if (st === 'archived') return '<span class="mm-tag arch">已封存</span>';
+    if (m.source === 'user') return '<span class="mm-tag ok">你親自確認</span>';
+    if (m.source === 'import') return '<span class="mm-tag ok">匯入</span>';
+    if (m.source === 'call') return '<span class="mm-tag guess">從通話記下</span>';
+    return '<span class="mm-tag guess">從對話記下</span>';
+  }
+  function dots(n) { var h = '<span class="mm-dots" aria-label="重要程度 ' + n + ' / 5">'; for (var i = 1; i <= 5; i++) h += '<i class="' + (i <= n ? 'on' : '') + '"></i>'; return h + '</span>'; }
+
+  // ---------- 角色私人設定（記憶權限、保存期限） ----------
+  function prefs() {
+    var d = (S.ch && S.ch.data && S.ch.data.memoryPrefs) || {};
+    return { longTerm: d.longTerm !== false, prefs: d.prefs !== false, share: d.share === true, sensitive: d.sensitive !== false, trace: d.trace !== false };
+  }
+  function setPref(k, v) {
+    if (!S.ch) return Promise.resolve();
+    var p = Object.assign({}, (S.ch.data && S.ch.data.memoryPrefs) || {}); p[k] = v;
+    S.ch.data = Object.assign({}, S.ch.data, { memoryPrefs: p });
+    return api('/api/characters/' + encodeURIComponent(S.ch.id), { method: 'PUT', body: { data: { memoryPrefs: p } } }).then(function (r) { if (r && r.data) S.ch.data = r.data; });
+  }
+  function meta() { return ls('warmth.mem.meta.' + S.cid) || { exp: {}, defExp: 0 }; }
+  function saveMeta(m) { ls('warmth.mem.meta.' + S.cid, m); }
+
+  // ---------- 載入 ----------
+  function loadChars() {
+    return api('/api/characters').then(function (r) {
+      var list = (r && (r.characters || r)) || [];
+      S.chars = list.filter(function (c) { return c && c.id && c.kind !== 'npc'; });
+    }).catch(function () { S.chars = []; });
+  }
+  function pickInitial() {
+    var want = null;
+    try { want = sessionStorage.getItem('warmth.memory.char'); } catch (e) { /* 略過 */ }
+    if (!want && location.hash) want = decodeURIComponent(location.hash.slice(1));
+    var c = S.chars.filter(function (x) { return x.id === want; })[0] || S.chars[0] || null;
+    return c;
+  }
+  function load(cid) {
+    S.loading = true;
+    var id = encodeURIComponent(cid);
+    return Promise.all([
+      api('/api/characters/' + id + '/memories?all=1').catch(function () { return null; }),
+      api('/api/facts').catch(function () { return []; }),
+      api('/api/characters/' + id + '/relationship').catch(function () { return null; }),
+      api('/api/characters/' + id + '/album').catch(function () { return null; }),
+      api('/api/conversations').catch(function () { return null; }),
+      api('/api/providers').catch(function () { return null; })
+    ]).then(function (r) {
+      var mem = r[0] || {};
+      S.list = (mem.memories || []).filter(function (m) { return m.kind !== 'dream'; });
+      S.rules = mem.rules || []; S.unresolved = mem.unresolved || []; S.thread = mem.thread || null;
+      S.facts = Array.isArray(r[1]) ? r[1] : [];
+      S.rel = r[2]; S.album = r[3];
+      var convs = r[4] && (r[4].conversations || r[4]);
+      S.conv = Array.isArray(convs) ? convs.filter(function (c) { return c && c.type === 'direct' && ((c.members || []).indexOf(cid) >= 0 || c.characterId === cid); })[0] || null : null;
+      S.mock = !!(r[5] && r[5].active && r[5].active.provider === 'mock');
+      split();
+      expireDue();
+      S.loading = false;
+    });
+  }
+  function split() {
+    S.active = []; S.archived = []; S.pending = []; S.history = [];
+    S.list.forEach(function (m) { var st = status(m); (st === 'active' ? S.active : st === 'archived' ? S.archived : st === 'pending' ? S.pending : S.history).push(m); });
+  }
+  function expireDue() {
+    var mt = meta(), now = Date.now(), due = S.active.filter(function (m) { return mt.exp && mt.exp[m.id] && mt.exp[m.id] < now; });
+    if (!due.length) return;
+    Promise.all(due.map(function (m) { return api('/api/memories/' + encodeURIComponent(m.id), { method: 'DELETE' }).catch(function () {}); })).then(function () {
+      due.forEach(function (m) { m.retracted = true; delete mt.exp[m.id]; });
+      saveMeta(mt); split(); render(true);
+      toast(due.length + ' 段到了保存期限的記憶，已經封存');
+    });
+  }
+  function reload() { return load(S.cid).then(function () { render(true); }); }
+  function byId(id) { return S.list.filter(function (m) { return m.id === id; })[0] || null; }
+
+  function setChar(c, dir) {
+    if (!c) return;
+    S.cid = c.id; S.ch = c;
+    try { sessionStorage.setItem('warmth.memory.char', c.id); } catch (e) { /* 略過 */ }
+    document.getElementById('mname').textContent = c.name + ' 的記憶館';
+    var av = document.getElementById('mav'); av.src = c.avatar || ''; av.alt = c.name;
+    return load(c.id).then(function () { render(true, dir); if (window.WarmthState) window.WarmthState.capture(c.id, '打開記憶館').catch(function () {}); });
+  }
+  function step(d) {
+    if (S.chars.length < 2) return;
+    var i = S.chars.findIndex(function (c) { return c.id === S.cid; });
+    setChar(S.chars[(i + d + S.chars.length) % S.chars.length], d);
+  }
+
+  // ---------- 畫面切換 ----------
+  var VIEWS = {};
+  function go(v, push) {
+    if (push !== false && S.view !== v) S.back.push(S.view);
+    S.view = v; render(true);
+    view.scrollTop = 0;
+  }
+  function back() {
+    if (sheetWrap.firstChild) { closeSheet(); return; }
+    if (S.back.length) { S.view = S.back.pop(); render(true); view.scrollTop = 0; return; }
+    W.back();
+  }
+  function render(anim) {
+    var fn = VIEWS[S.view] || VIEWS.core;
+    if (window.MM3D && S.view !== 'core' && S.view !== 'stars') window.MM3D.unmount();
+    view.className = 'mm-view' + (S.view === 'stars' ? ' mm-starsv' : S.view === 'core' ? ' mm-corev' : '');
+    if (S.loading) { view.innerHTML = '<div class="mm-empty" style="margin-top:160px"><b>Loading</b><span class="mm-think"><i></i><i></i><i></i></span></div>'; return; }
+    view.innerHTML = fn();
+    if (anim && !REDUCE) { view.classList.remove('mm-in'); void view.offsetWidth; view.classList.add('mm-in'); }
+    var after = VIEWS[S.view + 'After']; if (after) after();
+    document.querySelector('[data-m="back"]').setAttribute('aria-label', S.view === 'core' ? '返回聊天' : '返回記憶核心');
+  }
+
+  // 章節頁共用的標題與分頁
+  var HALLS = [
+    { v: 'gallery', n: '01', en: 'Memory Gallery', zh: '記憶展廳', g: '<rect x="4" y="6" width="16" height="13" rx="1.5"/><path d="M4 15l4-4 4 4 3-3 5 5"/><circle cx="15.5" cy="9.5" r="1.2"/>' },
+    { v: 'eyes', n: '02', en: 'Through Your Eyes', zh: '你眼中的我', g: '<path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/>' },
+    { v: 'stars', n: '03', en: 'Memory Constellation', zh: '記憶星圖', g: '<circle cx="5" cy="7" r="1.4"/><circle cx="17" cy="5" r="1.4"/><circle cx="12" cy="13" r="1.8"/><circle cx="19" cy="17" r="1.2"/><circle cx="6" cy="18" r="1.2"/><path d="M6.2 8l4.6 4M16 6.2l-3.2 5.3M13.5 14l4.4 2.4M10.6 14.2L7 17"/>' },
+    { v: 'time', n: '04', en: 'Fragments of Time', zh: '時光切片', g: '<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M3 9h18M3 15h18M7 5v4M12 5v4M17 5v4M7 15v4M12 15v4M17 15v4"/>' },
+    { v: 'notes', n: '05', en: 'Observation Notes', zh: '觀察手記', g: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h5"/>' },
+    { v: 'control', n: '06', en: 'Memory Control', zh: '記憶管理', g: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>' }
+  ];
+  function tabs() {
+    return '<nav class="mm-tabs" aria-label="記憶館分區">' + HALLS.map(function (h) {
+      return '<button class="mm-chip' + (S.view === h.v ? ' on' : '') + '" data-m="go" data-v="' + h.v + '">' + h.n + ' ' + esc(h.zh) + '</button>';
+    }).join('') + '</nav>';
+  }
+  function head(n, en, zh, p) {
+    var parts = en.split(' '); var last = parts.pop();
+    return '<header class="mm-head"><div class="vol">' + esc(n) + ' — ' + esc((S.ch && S.ch.name) || '') + '</div><h1>' + esc(parts.join(' ')) + (parts.length ? ' ' : '') + '<i>' + esc(last) + '</i></h1><h2>' + esc(zh) + '</h2>' + (p ? '<p>' + p + '</p>' : '') + '</header>';
+  }
+
+  // ---------- 01 首頁：記憶核心 ----------
+  VIEWS.core = function () {
+    var n = S.active.length, days = (S.rel && S.rel.days) || (S.album && S.album.days) || 1;
+    var h = '<section class="mm-core"><div class="mm-stage" id="mstage"><div class="mm-fallback"></div></div>' +
+      '<p class="mm-hint" id="mhint">滑動旋轉 · 點光點展開 · 雙指進入星圖</p>' +
+      '<div class="mm-coremeta"><p class="mm-kick">VOL. 01 — ' + esc(S.ch ? S.ch.name : '') + '</p><h1 class="mm-h1">Memory <i>Archive</i></h1>' +
+      '<p class="mm-count"><b>' + n + '</b> 段記憶 · 相識 <b>' + days + '</b> 天' + (S.pending.length ? ' · <b>' + S.pending.length + '</b> 段等你同意' : '') + '</p></div></section>';
+    h += '<div class="mm-secthead"><h2>Six Halls</h2><small>六座展廳</small></div><div class="mm-halls">';
+    var metas = {
+      gallery: n + ' 件展品', eyes: '11 項觀察', stars: n + ' 顆星', time: timeCount() + ' 個切片',
+      notes: (S.unresolved.length + S.rules.length + whyCount()) + ' 則手記', control: '5 項權限'
+    };
+    HALLS.forEach(function (x, i) {
+      h += '<button class="mm-hall' + (i === 5 ? '' : '') + '" data-m="go" data-v="' + x.v + '"><svg class="g" viewBox="0 0 24 24">' + x.g + '</svg><span class="n">' + x.n + '</span><span class="en">' + esc(x.en) + '</span><span class="zh">' + esc(x.zh) + '</span><span class="meta">' + esc(metas[x.v]) + '</span></button>';
+    });
+    h += '</div>';
+    if (S.pending.length) {
+      h += '<div class="mm-secthead"><h2>Awaiting You</h2><small>等你同意才保存</small></div><div class="mm-list">' + S.pending.slice(0, 3).map(card).join('') + '</div>';
+    }
+    var recent = S.active.slice().sort(function (a, b) { return b.createdAt - a.createdAt; }).slice(0, 3);
+    h += '<div class="mm-secthead"><h2>Recently Kept</h2><small>最近收進來的</small></div>';
+    h += recent.length ? '<div class="mm-list">' + recent.map(card).join('') + '</div>' : emptyBox();
+    if (S.mock) h += '<p class="mm-note">現在沒有設定 AI 模型，TA 只能用簡單的規則記下「我喜歡…」這類句子。到「設定 → AI」接上模型，記憶會更完整。</p>';
+    return h;
+  };
+  VIEWS.coreAfter = function () { mount3D('core'); };
+  function timeCount() { var k = {}; S.active.forEach(function (m) { var d = new Date(m.createdAt); k[d.getFullYear() + '-' + d.getMonth()] = 1; }); return Object.keys(k).length; }
+  function whyCount() { return S.active.filter(function (m) { return m.why; }).length; }
+  function emptyBox() {
+    return '<div class="mm-empty"><b>Still empty</b>這裡還沒有記憶。和 ' + esc(S.ch ? S.ch.name : 'TA') + ' 多聊聊，或是自己寫下一段想讓 TA 記得的事。<div style="margin-top:14px"><button class="mm-btn pri" data-m="add">寫下一段記憶</button></div></div>';
+  }
+
+  // 展品卡
+  function card(m) {
+    var mat = material(m), st = status(m), d = new Date(m.createdAt);
+    return '<button class="mm-ex mat-' + mat + '" data-m="mem" data-id="' + esc(m.id) + '">' +
+      '<div class="top"><span>' + esc(KIND_EN[m.kind] || 'MEMORY') + '</span><span class="mat">· ' + MAT[mat].zh + '</span><span class="d">' + d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate()) + '</span></div>' +
+      '<p class="ct">' + esc(m.content) + '</p>' +
+      (m.state && st !== 'pending' ? '<p class="st">現在：' + esc(m.state) + '</p>' : '') +
+      (m.why ? '<p class="why">「' + esc(m.why) + '」</p>' : '') +
+      '<div class="ft">' + dots(m.importance || 3) + srcTag(m) + (m.pinned ? '<span class="mm-star" aria-label="已收藏">✦</span>' : '') + '</div></button>';
+  }
+
+  // ---------- 01 記憶展廳 ----------
+  var FILTERS = [
+    { k: 'all', zh: '全部' }, { k: 'event', zh: '事件' }, { k: 'fact', zh: '事實' }, { k: 'preference', zh: '偏好' },
+    { k: 'promise', zh: '約定' }, { k: 'milestone', zh: '里程碑' }, { k: 'pinned', zh: '收藏', gold: true }, { k: 'mine', zh: '你確認的' }, { k: 'archived', zh: '封存' }
+  ];
+  function galleryList() {
+    var base = S.filter === 'archived' ? S.archived : S.active;
+    var q = S.q.trim().toLowerCase();
+    var out = base.filter(function (m) {
+      if (S.filter === 'pinned' && !m.pinned) return false;
+      if (S.filter === 'mine' && !confirmed(m)) return false;
+      if (KIND[S.filter] && m.kind !== S.filter) return false;
+      if (q && (m.content + ' ' + (m.state || '') + ' ' + (m.why || '')).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+    out.sort(S.sort === 'imp' ? function (a, b) { return (b.importance - a.importance) || (b.createdAt - a.createdAt); } : function (a, b) { return (b.pinned - a.pinned) || (b.createdAt - a.createdAt); });
+    return out;
+  }
+  function countFor(k) {
+    if (k === 'all') return S.active.length;
+    if (k === 'archived') return S.archived.length;
+    if (k === 'pinned') return S.active.filter(function (m) { return m.pinned; }).length;
+    if (k === 'mine') return S.active.filter(confirmed).length;
+    return S.active.filter(function (m) { return m.kind === k; }).length;
+  }
+  VIEWS.gallery = function () {
+    var list = galleryList();
+    var h = tabs() + head('01', 'Memory Gallery', '記憶展廳', 'TA 保存的每一段，都在這裡被好好陳列。點開展品可以看來源、修改、收藏、封存或匯出。');
+    h += '<div class="mm-tabs" style="position:static;padding-top:16px" role="tablist" aria-label="篩選">' + FILTERS.map(function (f) {
+      return '<button class="mm-chip' + (f.gold ? ' gold' : '') + (S.filter === f.k ? ' on' : '') + '" data-m="filter" data-v="' + f.k + '">' + f.zh + '<b>' + countFor(f.k) + '</b></button>';
+    }).join('') + '</div>';
+    h += '<label class="mm-search">' + svg('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>') + '<input id="mq" type="search" placeholder="搜尋記憶、狀態、TA 記得的理由" value="' + esc(S.q) + '" aria-label="搜尋記憶"><button class="mm-link" data-m="sort">' + (S.sort === 'imp' ? '依重要' : '依時間') + '</button></label>';
+    if (!list.length) h += S.q || S.filter !== 'all' ? '<div class="mm-empty"><b>Nothing here</b>沒有符合的記憶。</div>' : emptyBox();
+    else h += '<div class="mm-list">' + list.map(card).join('') + '</div>';
+    h += '<button class="mm-fab" data-m="add">' + svg('<path d="M12 5v14M5 12h14"/>') + '寫下一段記憶</button>';
+    h += '<p class="mm-note"><b>材質是怎麼決定的：</b>光學水晶＝一般記憶、植物琥珀＝你收藏的、虹彩玻璃＝和創作有關、霧面玻璃＝還模糊或等你同意、透明膠卷＝里程碑與舊時光、黑曜石＝已封存。</p>';
+    return h;
+  };
+  VIEWS.galleryAfter = function () {
+    var q = document.getElementById('mq');
+    if (q) q.addEventListener('input', function () {
+      S.q = q.value; var pos = q.selectionStart;
+      var list = galleryList(), box = view.querySelector('.mm-list');
+      if (box) box.innerHTML = list.map(card).join('') || '';
+      else render();
+      var q2 = document.getElementById('mq'); if (q2 && q2 !== q) { q2.focus(); try { q2.setSelectionRange(pos, pos); } catch (e) { /* 略過 */ } }
+    });
+  };
+
+  // ---------- 展品詳情 ----------
+  function openMem(id) {
+    var m = byId(id); if (!m) return;
+    openSheet('<div class="mm-sk">EXHIBIT · ' + esc(KIND_EN[m.kind] || 'MEMORY') + ' · ' + MAT[material(m)].zh + '</div><div class="mm-big">' + esc(m.content) + '</div><div id="mdet"><p class="mm-note" style="margin:16px 0">讀取來源…</p></div>', '記憶詳情');
+    api('/api/memories/' + encodeURIComponent(id) + '/detail').then(function (d) { fillDetail(m, d || {}); }, function () { fillDetail(m, {}); });
+  }
+  function fillDetail(m, d) {
+    var box = document.getElementById('mdet'); if (!box) return;
+    var st = status(m), pf = prefs(), mt = meta(), exp = mt.exp && mt.exp[m.id];
+    var h = '';
+    if (m.state && st !== 'pending') h += '<p class="mm-st" style="font-size:14px;font-weight:500;color:var(--sub);letter-spacing:.04em">現在：' + esc(m.state) + '</p>';
+    if (m.why) h += '<p class="why" style="margin:12px 0 0;padding-left:10px;font:italic 400 14px/1.85 var(--serif);color:#D9CDB4;border-left:1px solid rgba(205,181,138,.35)">「' + esc(m.why) + '」<br><small style="font-style:normal;color:var(--dim);font-size:11px">— ' + esc(S.ch.name) + ' 為什麼記得</small></p>';
+    h += '<div class="mm-meta"><div><small>類型</small><span>' + esc(KIND[m.kind] || '記憶') + '</span></div><div><small>重要程度</small><span>' + dots(m.importance || 3) + '</span></div>' +
+      '<div><small>收進來</small><span class="mm-mono" style="font-size:12px">' + fmtFull(m.createdAt) + '</span></div><div><small>確認狀態</small><span>' + srcTag(m) + '</span></div>' +
+      '<div><small>被想起</small><span>' + (m.hits || 0) + ' 次</span></div><div><small>保存期限</small><span>' + (exp ? fmtD(exp) + ' 到期' : '永久') + '</span></div></div>';
+    if (st === 'pending') h += '<div class="mm-quote"><b>CONSENT · 需要你的同意</b>這段內容可能涉及健康、財務、身分或其他私人資訊。你同意之前，' + esc(S.ch.name) + ' 不會在對話裡提起它。</div>';
+    if (pf.trace && d.source) h += '<div class="mm-quote"><b>SOURCE · 記憶來源</b>' + fmtFull(d.source.at) + '，' + (d.source.sender === 'user' ? '你說' : esc(S.ch.name) + ' 說') + '：<br><q>' + esc(d.source.text) + '</q>' + (S.conv ? '<div style="margin-top:8px"><button class="mm-link" data-m="openchat">回到那段對話</button></div>' : '') + '</div>';
+    else if (pf.trace) h += '<div class="mm-quote"><b>SOURCE · 記憶來源</b>' + (m.source === 'user' ? '這是你親自寫下（或更正）的。' : m.source === 'call' ? '從一通電話裡記下的。' : m.source === 'import' ? '從匯入的資料來的。' : '從聊天整理出來的，原始訊息已經不在了。') + '</div>';
+    if (d.previous && d.previous.length) h += '<div class="mm-hist"><div class="mm-sk">VERSIONS · 這段記憶的變化</div><ul>' + d.previous.map(function (p) { return '<li><span class="mm-mono" style="font-size:11px;color:var(--dim)">' + fmtD(p.createdAt) + '</span>　' + esc(p.content) + '</li>'; }).join('') + '<li style="color:var(--ink)"><span class="mm-mono" style="font-size:11px;color:var(--dim)">' + fmtD(m.createdAt) + '</span>　現在的版本</li></ul></div>';
+    h += '<div class="mm-acts">';
+    if (st === 'pending') {
+      h += act('approve', '<path d="M5 12.5l4.5 4.5L19 7.5"/>', '同意保存') + act('harddel', '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', '不要保存', 'warn');
+    } else if (st === 'archived') {
+      h += act('restore', '<path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4"/>', '取回') + act('export', '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/>', '匯出') + act('harddel', '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', '永久刪除', 'warn');
+    } else {
+      h += act('edit', '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>', '修改') +
+        act('pin', '<path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.6l5.8-.8z"/>', m.pinned ? '已收藏' : '收藏', m.pinned ? 'on' : '') +
+        act('archive', '<rect x="3.5" y="4" width="17" height="5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/>', '封存') +
+        act('export', '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/>', '匯出') +
+        act('share', '<circle cx="6" cy="12" r="2.3"/><circle cx="18" cy="6" r="2.3"/><circle cx="18" cy="18" r="2.3"/><path d="M8 11l8-4M8 13l8 4"/>', '分享給…') +
+        act('expiry', '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9 3h6"/>', '保存期限') +
+        act('card', '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 15h8M8 18h5"/><circle cx="12" cy="9" r="2.5"/>', '紀念卡') +
+        act('harddel', '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', '刪除', 'warn');
+    }
+    h += '</div>';
+    if (st === 'active') h += '<p class="mm-note" style="margin:14px 0 0">封存：' + esc(S.ch.name) + ' 不會再提起，但你還看得到、可以取回。刪除：連同舊版本一起永久清除。</p>';
+    box.innerHTML = h;
+    sheetCtx = { mem: m, detail: d };
+  }
+  function act(a, d, label, cls) { return '<button class="mm-act ' + (cls || '') + '" data-m="' + a + '">' + svg(d) + '<span>' + esc(label) + '</span></button>'; }
+
+  // 修改／新增
+  function openEdit(m) {
+    var isNew = !m;
+    var kinds = ['event', 'fact', 'preference', 'promise'];
+    var h = '<div class="mm-sk">' + (isNew ? 'NEW MEMORY · 你親自寫下' : 'EDIT · 更正這段記憶') + '</div><p class="mm-st">' + (isNew ? '想讓 ' + esc(S.ch.name) + ' 記得什麼？' : '改成你記得的樣子') + '</p>';
+    h += '<label class="mm-field"><span>CONTENT · 內容</span><textarea id="me-ct" maxlength="500" placeholder="例如：我對花生過敏／我們約好下個月一起去看海">' + esc(m ? m.content : '') + '</textarea></label>';
+    h += '<label class="mm-field"><span>STATE · 現在的狀態（可不填）</span><input id="me-st" maxlength="200" placeholder="例如：還在等結果、已經不喜歡了" value="' + esc(m ? m.state : '') + '"></label>';
+    if (isNew) {
+      h += '<div class="mm-field"><span>KIND · 類型</span><div class="mm-seg" id="me-kind">' + kinds.map(function (k, i) { return '<button class="mm-chip' + (i === 1 ? ' on' : '') + '" data-v="' + k + '">' + KIND[k] + '</button>'; }).join('') + '</div></div>';
+      h += '<div class="mm-field"><span>IMPORTANCE · 重要程度</span><div class="mm-seg" id="me-imp">' + [1, 2, 3, 4, 5].map(function (n) { return '<button class="mm-chip' + (n === 3 ? ' on' : '') + '" data-v="' + n + '">' + n + '</button>'; }).join('') + '</div></div>';
+    } else h += '<p class="mm-note" style="margin:12px 0 0">更正後會留下一個新版本（標成「你親自確認」），舊版本收在這段記憶的變化紀錄裡。</p>';
+    h += '<div class="mm-sfoot"><button class="mm-btn" data-m="close">取消</button><button class="mm-btn pri" data-m="save-mem">' + (isNew ? '收進記憶館' : '儲存更正') + '</button></div>';
+    openSheet(h, isNew ? '寫下一段記憶' : '修改記憶');
+    sheetCtx = { mem: m, edit: true };
+    sheetWrap.querySelectorAll('.mm-seg').forEach(function (seg) {
+      seg.addEventListener('click', function (e) { var b = e.target.closest('.mm-chip'); if (!b) return; seg.querySelectorAll('.mm-chip').forEach(function (x) { x.classList.toggle('on', x === b); }); });
+    });
+    setTimeout(function () { var t = document.getElementById('me-ct'); if (t) t.focus(); }, 380);
+  }
+  function saveEdit() {
+    var m = sheetCtx.mem, ct = (document.getElementById('me-ct').value || '').trim(), st = (document.getElementById('me-st').value || '').trim();
+    if (!ct) { toast('先寫下內容'); return; }
+    var p;
+    if (m) p = api('/api/memories/' + encodeURIComponent(m.id), { method: 'PUT', body: { content: ct, state: st } });
+    else {
+      var kind = (sheetWrap.querySelector('#me-kind .on') || {}).getAttribute ? sheetWrap.querySelector('#me-kind .on').getAttribute('data-v') : 'fact';
+      var imp = +(sheetWrap.querySelector('#me-imp .on') || { getAttribute: function () { return 3; } }).getAttribute('data-v');
+      p = api('/api/characters/' + encodeURIComponent(S.cid) + '/memories', { body: { kind: kind, content: ct, state: st, importance: imp } });
+    }
+    p.then(function (r) {
+      closeSheet();
+      toast(m ? '已更正，' + S.ch.name + ' 會記得新的版本' : '收進記憶館了');
+      if (window.MM3D && S.view === 'core') window.MM3D.fly();
+      return reload();
+    }, function (e) { toast(e && e.message ? e.message : '沒有存成功'); });
+  }
+
+  // 分享給其他角色
+  function openShare(m) {
+    if (!prefs().share) {
+      openSheet('<div class="mm-sk">CROSS-CHARACTER · 跨角色分享</div><p class="mm-st">還沒開放分享</p><p class="mm-note" style="margin:10px 0 0">' + esc(S.ch.name) + ' 知道的事，不代表其他角色自動知道。要把記憶分享出去，先到「記憶管理」打開「跨角色記憶共享」。</p><div class="mm-sfoot"><button class="mm-btn" data-m="close">知道了</button><button class="mm-btn pri" data-m="go-control">去打開</button></div>', '跨角色分享');
+      return;
+    }
+    var others = S.chars.filter(function (c) { return c.id !== S.cid; });
+    var h = '<div class="mm-sk">CROSS-CHARACTER · 跨角色分享</div><p class="mm-st">讓誰也記得這件事？</p><p class="mm-note" style="margin:8px 0 4px">只會分享這一段，對方收到的是「你親自告訴 TA 的」版本。</p>';
+    h += others.map(function (c) { return '<button class="mm-pick" data-m="share-to" data-id="' + esc(c.id) + '"><img src="' + esc(c.avatar || '') + '" alt=""><span><b>' + esc(c.name) + '</b><small>點一下分享</small></span></button>'; }).join('') || '<p class="mm-note">還沒有其他角色。</p>';
+    openSheet(h, '分享記憶');
+    sheetCtx = { mem: m };
+  }
+  // 保存期限
+  function openExpiry(m) {
+    var opts = [[0, '永久保存'], [7, '7 天'], [30, '30 天'], [90, '90 天'], [365, '一年']];
+    var h = '<div class="mm-sk">RETENTION · 保存期限</div><p class="mm-st">這段記憶要留多久？</p><p class="mm-note" style="margin:8px 0 10px">到期後會自動封存：' + esc(S.ch.name) + ' 不再提起，你仍然可以取回。</p><div class="mm-seg">' +
+      opts.map(function (o) { return '<button class="mm-chip" data-m="exp-set" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
+    openSheet(h, '保存期限');
+    sheetCtx = { mem: m };
+  }
+
+  // ---------- 匯出 ----------
+  function download(name, text, type) {
+    try {
+      var b = new Blob([text], { type: type || 'text/plain;charset=utf-8' }), a = document.createElement('a');
+      a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+      return true;
+    } catch (e) { return false; }
+  }
+  function copy(text) { try { return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return false; }); } catch (e) { return Promise.resolve(false); } }
+  function memMd(m) { return '- ' + fmtFull(m.createdAt) + '｜' + (KIND[m.kind] || '記憶') + '｜重要 ' + m.importance + '/5' + (m.pinned ? '｜收藏' : '') + (confirmed(m) ? '｜你確認' : '｜從對話記下') + '\n  ' + m.content + (m.state ? '\n  現在：' + m.state : '') + (m.why ? '\n  為什麼記得：' + m.why : ''); }
+  function exportOne(m) {
+    var md = '# ' + S.ch.name + ' 的一段記憶\n\n' + memMd(m) + '\n';
+    copy(m.content).then(function (ok) { download('記憶-' + S.ch.name + '-' + fmtD(m.createdAt).replace('.', '') + '.md', md, 'text/markdown;charset=utf-8'); toast(ok ? '已複製文字，也下載了一份 Markdown' : '已下載 Markdown'); });
+  }
+  function exportAll(kind) {
+    var name = S.ch.name, stamp = new Date().toISOString().slice(0, 10);
+    if (kind === 'json') {
+      var data = { app: 'WARMTH OS', type: 'memory-archive', version: 1, exportedAt: new Date().toISOString(), character: { id: S.ch.id, name: name },
+        memories: S.active.concat(S.archived, S.pending), versions: S.history, rules: S.rules, unresolved: S.unresolved, facts: S.facts, eyes: ls('warmth.mem.eyes.' + S.cid) };
+      download('記憶館-' + name + '-' + stamp + '.json', JSON.stringify(data, null, 2), 'application/json');
+      toast('已匯出 JSON（含封存與版本紀錄）');
+      return;
+    }
+    var md = '# ' + name + ' 的記憶館\n\n匯出時間：' + fmtFull(Date.now()) + '\n\n## 記憶（' + S.active.length + '）\n\n' + S.active.map(memMd).join('\n') +
+      (S.archived.length ? '\n\n## 已封存（' + S.archived.length + '）\n\n' + S.archived.map(memMd).join('\n') : '') +
+      (S.unresolved.length ? '\n\n## 還沒結束的事\n\n' + S.unresolved.map(function (u) { return '- ' + u.content; }).join('\n') : '') +
+      (S.rules.length ? '\n\n## 你給 TA 的提醒\n\n' + S.rules.map(function (r) { return '- ' + r.content; }).join('\n') : '') + '\n';
+    download('記憶館-' + name + '-' + stamp + '.md', md, 'text/markdown;charset=utf-8');
+    toast('已匯出 Markdown');
+  }
+
+  // 紀念卡（1080×1350 PNG）
+  function wrapLines(ctx, text, maxW) {
+    var out = [], line = '';
+    Array.from(String(text)).forEach(function (ch) { if (ch === '\n') { out.push(line); line = ''; return; } var t = line + ch; if (ctx.measureText(t).width > maxW && line) { out.push(line); line = ch; } else line = t; });
+    if (line) out.push(line); return out;
+  }
+  function makeCard(title, items, sub) {
+    var c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
+    var x = c.getContext('2d');
+    var g = x.createLinearGradient(0, 0, 0, 1350); g.addColorStop(0, '#111A2E'); g.addColorStop(.55, '#090E19'); g.addColorStop(1, '#070B14');
+    x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
+    var rg = x.createRadialGradient(540, 360, 10, 540, 360, 420); rg.addColorStop(0, 'rgba(174,200,245,.32)'); rg.addColorStop(1, 'rgba(174,200,245,0)');
+    x.fillStyle = rg; x.fillRect(0, 0, 1080, 900);
+    for (var i = 0; i < 160; i++) { x.fillStyle = 'rgba(226,239,255,' + (Math.random() * .5 + .1).toFixed(2) + ')'; var r = Math.random() * 1.6 + .3; x.beginPath(); x.arc(Math.random() * 1080, Math.random() * 1350, r, 0, 7); x.fill(); }
+    x.strokeStyle = 'rgba(174,200,245,.35)'; x.lineWidth = 1.5; x.beginPath(); x.arc(540, 360, 150, 0, 7); x.stroke();
+    x.strokeStyle = 'rgba(174,200,245,.18)'; x.beginPath(); x.ellipse(540, 360, 250, 70, -.3, 0, 7); x.stroke();
+    var cg = x.createRadialGradient(500, 320, 4, 540, 360, 150); cg.addColorStop(0, 'rgba(226,239,255,.55)'); cg.addColorStop(.5, 'rgba(174,200,245,.12)'); cg.addColorStop(1, 'rgba(66,105,157,.05)');
+    x.fillStyle = cg; x.beginPath(); x.arc(540, 360, 150, 0, 7); x.fill();
+    x.textAlign = 'center'; x.fillStyle = '#9AAAC3'; x.font = '500 24px "JetBrains Mono", ui-monospace, monospace';
+    x.fillText('MEMORY ARCHIVE · ' + (S.ch ? S.ch.name : ''), 540, 610);
+    x.fillStyle = '#E8EDF6'; x.font = '600 54px "Noto Serif TC", "Songti TC", serif'; x.fillText(title, 540, 690);
+    x.textAlign = 'left'; var y = 790;
+    items.slice(0, 4).forEach(function (m) {
+      x.fillStyle = '#CDB58A'; x.font = '500 22px "JetBrains Mono", monospace'; x.fillText(fmtD(m.createdAt) + '  ' + (KIND_EN[m.kind] || 'MEMORY'), 130, y); y += 44;
+      x.fillStyle = '#E8EDF6'; x.font = '400 34px "Noto Serif TC", "Songti TC", serif';
+      wrapLines(x, m.content, 820).slice(0, 3).forEach(function (l) { x.fillText(l, 130, y); y += 52; }); y += 28;
+    });
+    x.textAlign = 'center'; x.fillStyle = '#6F7E98'; x.font = '400 22px "Noto Sans TC", sans-serif'; x.fillText(sub || '餘溫 · WARMTH OS', 540, 1290);
+    return c;
+  }
+  function saveCard(title, items, sub) {
+    var c = makeCard(title, items, sub);
+    c.toBlob(function (b) {
+      if (!b) { toast('卡片沒有做成功'); return; }
+      var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = '紀念卡-' + (S.ch ? S.ch.name : '') + '-' + title + '.png'; document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+      toast('紀念卡已下載（1080×1350）');
+    }, 'image/png');
+  }
+
+  // ---------- 03 記憶星圖 ----------
+  VIEWS.stars = function () {
+    var cats = {}; S.active.forEach(function (m) { var k = category(m); cats[k] = (cats[k] || 0) + 1; });
+    var h = '<div class="mm-stage" id="mstage"><div class="mm-fallback"></div></div><div class="mm-over">' + tabs() +
+      '<header class="mm-head" style="padding-top:2px"><div class="vol">03 — ' + esc(S.ch.name) + '</div><h2 style="margin-top:6px">記憶關聯圖譜</h2><p style="margin-top:4px;font-size:12px">拖曳旋轉 · 雙指縮放 · 點星星展開 · ' + S.active.length + ' 段記憶</p></header></div>';
+    h += '<details class="mm-legend"><summary>VISUAL ENCODING · 圖例<span>⌃</span></summary><div class="mm-cats">' + CATS.map(function (c) { return '<span><i class="mm-lg-dot" style="background:' + c.c + '"></i>' + c.zh + ' ' + (cats[c.k] || 0) + '　</span>'; }).join('') + '</div><table>' +
+      '<tr><td>光點大小</td><td>記憶重要程度</td></tr><tr><td>光點顏色</td><td>記憶分類</td></tr><tr><td>連接細線</td><td>記憶之間的關聯（同一天、相近的字詞、同一段的新舊版本）</td></tr>' +
+      '<tr><td>透明度</td><td>確認程度：你確認的最亮</td></tr><tr><td>金色描邊</td><td>你親自收藏</td></tr><tr><td>虛線外圈</td><td>從對話推測、或等你同意</td></tr><tr><td>玻璃封存球</td><td>已封存的舊記憶</td></tr></table></details>';
+    if (!S.active.length && !S.archived.length) h += '<div class="mm-empty" style="position:absolute;left:0;right:0;top:300px">還沒有星星。聊一聊，或寫下一段記憶。</div>';
+    return h;
+  };
+  VIEWS.starsAfter = function () { mount3D('stars'); };
+
+  // 給 3D 用的節點與連線
+  function bigrams(t) { var s = String(t).replace(/[\s，。！？、「」『』：；（）()…~～\-—,.!?:;"'0-9a-zA-Z]/g, ''), out = {}; for (var i = 0; i < s.length - 1; i++) out[s.substr(i, 2)] = 1; return out; }
+  var STOP = { '對方': 1, '他說': 1, '我們': 1, '你們': 1, '今天': 1, '一起': 1, '說：': 1, '喜歡': 0 };
+  function graph(withArchived) {
+    var nodes = S.active.map(function (m) { return node(m, false); });
+    if (withArchived) nodes = nodes.concat(S.archived.slice(0, 40).map(function (m) { return node(m, true); }));
+    var bg = nodes.map(function (n) { return bigrams(n.m.content); });
+    var edges = [];
+    for (var i = 0; i < nodes.length; i++) {
+      var best = [];
+      for (var j = 0; j < nodes.length; j++) {
+        if (i === j) continue;
+        var a = bg[i], b = bg[j], inter = 0, uni = 0, k;
+        for (k in a) { if (STOP[k]) continue; uni++; if (b[k]) inter++; }
+        for (k in b) if (!a[k] && !STOP[k]) uni++;
+        var sc = uni ? inter / uni : 0;
+        if (new Date(nodes[i].m.createdAt).toDateString() === new Date(nodes[j].m.createdAt).toDateString()) sc += 0.08;
+        if (sc > 0.12) best.push([j, sc]);
+      }
+      best.sort(function (x, y) { return y[1] - x[1]; }).slice(0, 3).forEach(function (b2) { if (i < b2[0] || !edges.some(function (e) { return e[0] === b2[0] && e[1] === i; })) edges.push([i, b2[0], Math.min(1, b2[1] * 2)]); });
+    }
+    return { nodes: nodes, edges: edges };
+  }
+  function node(m, arch) {
+    var st = status(m), cat = category(m);
+    return { id: m.id, m: m, size: 0.5 + (m.importance || 3) * 0.17, color: CAT[cat].c, cat: cat, gold: !!m.pinned, dashed: st === 'pending' || (!confirmed(m) && m.importance <= 2), glass: arch, alpha: confirmed(m) || m.pinned ? 1 : 0.72, text: m.content, at: m.createdAt };
+  }
+  function mount3D(mode) {
+    var el = document.getElementById('mstage'); if (!el) return;
+    var run = function () {
+      if (!window.MM3D) return;
+      var ok = window.MM3D.mount(el, mode, graph(mode === 'stars'), {
+        pick: function (id) { if (mode === 'core') pop(id); else openMem(id); },
+        long: function (id) { openMem(id); },
+        flick: function (d) { if (mode === 'core') step(d); },
+        pinch: function () { if (mode === 'core') go('stars'); },
+        first: function () { var h = document.getElementById('mhint'); if (h) h.style.opacity = '0'; }
+      });
+      if (ok) { var fb = el.querySelector('.mm-fallback'); if (fb) fb.remove(); }
+    };
+    if (window.MM3D) run(); else window.addEventListener('mm3d-ready', run, { once: true });
+  }
+  // 點核心上的光點：浮出一張小卡
+  function pop(id) {
+    var m = byId(id); if (!m) return;
+    var core = view.querySelector('.mm-core'); if (!core) return;
+    var old = core.querySelector('.mm-pop'); if (old) old.remove();
+    var d = document.createElement('div'); d.className = 'mm-pop';
+    d.innerHTML = '<div class="mm-sk">' + esc(KIND_EN[m.kind] || 'MEMORY') + ' · ' + fmtD(m.createdAt) + '</div><p>' + esc(m.content.length > 72 ? m.content.slice(0, 72) + '…' : m.content) + '</p><div class="mm-row">' + srcTag(m) + '<button class="mm-btn sm pri" data-m="mem" data-id="' + esc(m.id) + '">展開</button></div>';
+    core.appendChild(d);
+    var meta2 = core.querySelector('.mm-coremeta'); if (meta2) meta2.style.opacity = '0';
+    clearTimeout(pop.t); pop.t = setTimeout(function () { if (d.parentNode) { d.remove(); if (meta2) meta2.style.opacity = ''; } }, 6000);
+  }
+
+  // ---------- 04 時光切片 ----------
+  function periodKey(t, mode) {
+    var d = new Date(t);
+    if (mode === 'year') return String(d.getFullYear());
+    if (mode === 'month') return d.getFullYear() + '-' + pad(d.getMonth() + 1);
+    if (mode === 'week') { var x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); }
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  var MONTH_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var MONTH_ZH = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
+  function periodLabel(k, mode) {
+    var p = k.split('-');
+    if (mode === 'year') return { y: 'YEAR', t: p[0], zh: p[0] + ' 年' };
+    if (mode === 'month') return { y: p[0], t: MONTH_EN[+p[1] - 1].slice(0, 3) + '.', zh: MONTH_ZH[+p[1] - 1] + '月的記憶' };
+    if (mode === 'week') return { y: p[0] + ' · WEEK', t: p[1] + '.' + p[2], zh: p[1] + '/' + p[2] + ' 那一週' };
+    var wd = '週' + '日一二三四五六'.charAt(new Date(+p[0], +p[1] - 1, +p[2]).getDay());
+    return { y: p[0], t: p[1] + '.' + p[2], zh: wd, h: (+p[1]) + ' 月 ' + (+p[2]) + ' 日 · ' + wd };
+  }
+  function timeEvents() {
+    var ev = S.active.map(function (m) { return { at: m.createdAt, m: m }; });
+    ((S.rel && S.rel.log) || []).forEach(function (l) { ev.push({ at: l.at, rel: l }); });
+    ((S.album && S.album.cards) || []).forEach(function (c) { if (c && c.at) ev.push({ at: c.at, card: c }); });
+    return ev.sort(function (a, b) { return b.at - a.at; });
+  }
+  VIEWS.time = function () {
+    var ev = timeEvents(), groups = {}, order = [];
+    ev.forEach(function (e) { var k = periodKey(e.at, S.tl); if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(e); });
+    if (!S.tlSel || !groups[S.tlSel]) S.tlSel = order[0] || null;
+    var h = tabs() + head('04', 'Fragments of Time', '時光切片', '把相處的時間切成一格一格的膠卷：日、週、月、年，往回翻就能看到你們走過的路。');
+    h += '<div class="mm-tabs" style="position:static;padding-top:16px">' + [['day', '日'], ['week', '週'], ['month', '月'], ['year', '年']].map(function (x) { return '<button class="mm-chip' + (S.tl === x[0] ? ' on' : '') + '" data-m="tl" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    if (!order.length) return h + emptyBox();
+    h += '<div class="mm-film" role="listbox" aria-label="時間切片">' + order.map(function (k) {
+      var L = periodLabel(k, S.tl), n = groups[k].filter(function (e) { return e.m; }).length;
+      var bars = ''; var b = [0, 0, 0, 0, 0, 0, 0]; groups[k].forEach(function (e) { if (e.m) b[new Date(e.at).getDay()] += e.m.importance || 1; });
+      var mx = Math.max.apply(null, b) || 1; b.forEach(function (v) { bars += '<i style="height:' + Math.max(12, v / mx * 100) + '%;opacity:' + (v ? 1 : .25) + '"></i>'; });
+      return '<button class="mm-frame' + (S.tlSel === k ? ' on' : '') + '" data-m="tlsel" data-v="' + k + '" role="option" aria-selected="' + (S.tlSel === k) + '"><span class="y">' + esc(L.y) + '</span><span class="t">' + esc(L.t) + '</span><span class="zh">' + esc(L.zh) + '</span><span class="c">' + n + ' 段記憶</span><span class="bar">' + bars + '</span></button>';
+    }).join('') + '</div>';
+    var sel = groups[S.tlSel] || [], L2 = periodLabel(S.tlSel, S.tl);
+    h += '<div class="mm-secthead" style="margin-top:8px"><h2>' + esc(L2.h || L2.zh) + '</h2><button class="mm-link" data-m="tlcard">製作紀念卡</button></div><div class="mm-tl">';
+    h += sel.map(function (e) {
+      if (e.m) return '<div class="mm-tli" style="--mat:' + CAT[category(e.m)].c + '"><div class="when">' + fmtFull(e.at) + '</div>' + card(e.m) + '</div>';
+      if (e.rel) return '<div class="mm-tli" style="--mat:#E8D1A4"><div class="when">' + fmtFull(e.at) + '</div><div class="mm-ev"><b>關係</b>　' + esc(e.rel.reason || '') + (e.rel.delta ? '（' + (e.rel.delta > 0 ? '+' : '') + e.rel.delta + '）' : '') + '</div></div>';
+      return '<div class="mm-tli" style="--mat:#CDB9F4"><div class="when">' + fmtFull(e.at) + '</div><div class="mm-ev"><b>' + esc(e.card.title || '回憶卡') + '</b>　' + esc(e.card.line || '') + '</div></div>';
+    }).join('');
+    h += '</div>';
+    return h;
+  };
+  VIEWS.timeAfter = function () { var on = view.querySelector('.mm-frame.on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' }); };
+
+  // ---------- 06 記憶管理 ----------
+  var PERMS = [
+    { k: 'longTerm', zh: '長期記憶', sub: '自動記下聊天裡重要的事。關掉後，TA 不會再自動記住新的事（你自己寫下的仍會保存）。' },
+    { k: 'prefs', zh: '偏好學習', sub: '記下你的喜好與習慣，讓 TA 更懂你。關掉後，新的偏好不會被記下。' },
+    { k: 'share', zh: '跨角色記憶共享', sub: '允許你把指定的記憶分享給其他角色。預設關閉：角色 A 知道的事，B 不會自動知道。' },
+    { k: 'sensitive', zh: '敏感資訊需要同意', sub: '提到健康、財務、身分證件、住址這類內容時，先放進「等你同意」，你同意前 TA 不會提起。' },
+    { k: 'trace', zh: '記憶來源追溯', sub: '在每段記憶旁顯示它是從哪一句話、什麼時候記下的。' }
+  ];
+  VIEWS.control = function () {
+    var pf = prefs(), mt = meta();
+    var h = tabs() + head('06', 'Memory Control', '記憶管理', '這些開關真的會改變 ' + esc(S.ch.name) + ' 記住你的方式，只影響這一位角色。');
+    h += '<div class="mm-stats"><div><b>' + S.active.length + '</b><small>記憶</small></div><div><b>' + S.archived.length + '</b><small>封存</small></div><div><b>' + S.pending.length + '</b><small>等你同意</small></div></div>';
+    h += '<section class="mm-panel"><h3>PERMISSIONS · 記憶權限</h3>' + PERMS.map(function (p) {
+      return '<button class="mm-tog" role="switch" aria-checked="' + !!pf[p.k] + '" data-m="perm" data-v="' + p.k + '"><span class="tx"><b>' + p.zh + '</b><small>' + p.sub + '</small></span><span class="mm-sw2" aria-hidden="true"></span></button>';
+    }).join('') + '</section>';
+    if (S.pending.length) h += '<section class="mm-panel"><h3>AWAITING CONSENT · 等你同意</h3>' + S.pending.map(function (m) {
+      return '<div class="mm-line"><span class="tx">' + esc(m.content) + '<small>' + fmtFull(m.createdAt) + '</small></span><button class="mm-btn sm gold" data-m="approve-id" data-id="' + esc(m.id) + '">同意</button><button class="mm-btn sm warn" data-m="harddel-id" data-id="' + esc(m.id) + '">不要</button></div>';
+    }).join('') + '</section>';
+    h += '<section class="mm-panel"><h3>RETENTION · 新記憶的保存期限</h3><div class="mm-line"><span class="tx">之後新收進來的記憶<small>到期自動封存；已經在的記憶可以逐條設定</small></span></div><div class="mm-seg" style="padding:0 0 14px">' +
+      [[0, '永久'], [30, '30 天'], [90, '90 天'], [365, '一年']].map(function (o) { return '<button class="mm-chip' + ((mt.defExp || 0) === o[0] ? ' on' : '') + '" data-m="defexp" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></section>';
+    h += '<section class="mm-panel"><h3>ABOUT YOU · 你親自告訴角色們的事</h3>';
+    var FACT_SLOTS = [['location', '住在哪裡'], ['job', '工作／學業'], ['living', '生活狀況'], ['health', '健康'], ['relationship', '感情狀況']];
+    h += FACT_SLOTS.map(function (fs) {
+      var f = S.facts.filter(function (x) { return x.slot === fs[0]; })[0];
+      return '<div class="mm-line"><span class="tx">' + esc(f ? f.label || fs[1] : fs[1]) + '<small>' + (f ? esc(f.value) + (f.expired ? '（可能已過時）' : '') : '還沒有寫') + '</small></span><button class="mm-btn sm" data-m="fact" data-v="' + fs[0] + '">' + (f ? '修改' : '填寫') + '</button></div>';
+    }).join('') + '<p class="mm-note" style="margin:0 0 12px">這幾項所有角色共用，是你親口確認的事實。</p></section>';
+    h += '<section class="mm-panel"><h3>EXPORT · 匯出與備份</h3><div class="mm-line"><span class="tx">完整記憶館<small>包含封存、版本紀錄、未結事項與提醒</small></span><button class="mm-btn sm" data-m="exp-json">JSON</button><button class="mm-btn sm" data-m="exp-md">Markdown</button></div></section>';
+    if (S.archived.length) h += '<section class="mm-panel"><h3>ARCHIVED · 封存庫</h3>' + S.archived.slice(0, 30).map(function (m) {
+      return '<div class="mm-line"><span class="tx">' + esc(m.content) + '<small>' + fmtD(m.createdAt) + '</small></span><button class="mm-btn sm" data-m="restore-id" data-id="' + esc(m.id) + '">取回</button></div>';
+    }).join('') + '</section>';
+    h += '<section class="mm-panel"><h3>DANGER · 清空</h3><div class="mm-line"><span class="tx">清空 ' + esc(S.ch.name) + ' 的所有記憶<small>永久刪除，包含封存與舊版本，無法復原</small></span><button class="mm-btn sm warn" data-m="wipe">清空</button></div></section>';
+    h += '<p class="mm-note">記憶是依角色分開保存的。每段記憶都可以查看、修改、收藏、封存、刪除、停止引用（封存）、分享給指定角色、設定保存期限。</p>';
+    return h;
+  };
+  function editFact(slot) {
+    var f = S.facts.filter(function (x) { return x.slot === slot; })[0];
+    var h = '<div class="mm-sk">ABOUT YOU · ' + esc(slot.toUpperCase()) + '</div><p class="mm-st">' + esc(f ? f.label : '你親自告訴角色們的事') + '</p><label class="mm-field"><span>VALUE</span><input id="mf-v" maxlength="80" value="' + esc(f ? f.value : '') + '"></label>' +
+      '<div class="mm-sfoot">' + (f ? '<button class="mm-btn warn" data-m="fact-del" data-v="' + esc(slot) + '">刪除</button>' : '<button class="mm-btn" data-m="close">取消</button>') + '<button class="mm-btn pri" data-m="fact-save" data-v="' + esc(slot) + '">儲存</button></div>';
+    openSheet(h, '你的資料');
+  }
+
+  // ---------- 抽屜 ----------
+  var sheetCtx = {};
+  function openSheet(html, label) {
+    sheetWrap.hidden = false; sheetWrap.classList.remove('out');
+    sheetWrap.innerHTML = '<div class="mm-dim" data-m="close"></div><div class="mm-sheet" role="dialog" aria-modal="true" aria-label="' + esc(label || '') + '"><div class="mm-grab"></div><div class="mm-sbody">' + html + '</div></div>';
+  }
+  function closeSheet() {
+    if (sheetWrap.hidden) return;
+    sheetWrap.classList.add('out');
+    setTimeout(function () { sheetWrap.hidden = true; sheetWrap.innerHTML = ''; sheetWrap.classList.remove('out'); }, REDUCE ? 10 : 300);
+    sheetCtx = {};
+  }
+  // 抽屜往下拉可以關
+  (function () {
+    var y0 = null, el = null;
+    sheetWrap.addEventListener('pointerdown', function (e) { var g = e.target.closest('.mm-grab'); if (!g) return; el = sheetWrap.querySelector('.mm-sheet'); y0 = e.clientY; try { g.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ } });
+    sheetWrap.addEventListener('pointermove', function (e) { if (y0 == null || !el) return; var dy = Math.max(0, e.clientY - y0); el.style.transform = 'translateY(' + dy + 'px)'; });
+    sheetWrap.addEventListener('pointerup', function (e) { if (y0 == null || !el) return; var dy = e.clientY - y0; y0 = null; el.style.transform = ''; if (dy > 90) closeSheet(); });
+  })();
+
+  // ---------- 動作 ----------
+  function act2(a, b) {
+    var m = sheetCtx.mem, id = b.getAttribute('data-id'), v = b.getAttribute('data-v');
+    switch (a) {
+      case 'back': back(); return;
+      case 'prev': step(-1); return;
+      case 'next': step(1); return;
+      case 'who': pickChar(); return;
+      case 'pick-char': closeSheet(); setChar(S.chars.filter(function (c) { return c.id === id; })[0]); return;
+      case 'go': if (S.view === 'core') S.back = ['core']; go(v, false); return;
+      case 'go-control': closeSheet(); go('control'); return;
+      case 'filter': S.filter = v; render(); return;
+      case 'sort': S.sort = S.sort === 'imp' ? 'time' : 'imp'; render(); return;
+      case 'mem': openMem(id); return;
+      case 'add': openEdit(null); return;
+      case 'close': closeSheet(); return;
+      case 'save-mem': saveEdit(); return;
+      case 'edit': openEdit(m); return;
+      case 'pin':
+        api('/api/memories/' + encodeURIComponent(m.id), { method: 'PUT', body: { pinned: !m.pinned } }).then(function () { m.pinned = !m.pinned; toast(m.pinned ? '收藏了：' + S.ch.name + ' 會更常想起這件事' : '取消收藏'); closeSheet(); render(); });
+        return;
+      case 'archive':
+        api('/api/memories/' + encodeURIComponent(m.id), { method: 'DELETE' }).then(function () { m.retracted = true; split(); closeSheet(); render(); toast('封存了：' + S.ch.name + ' 不會再提起'); });
+        return;
+      case 'restore': case 'approve': case 'restore-id': case 'approve-id':
+        var rid = id || m.id;
+        api('/api/memories/' + encodeURIComponent(rid) + '/restore', { body: {} }).then(function () { closeSheet(); toast(/approve/.test(a) ? '已同意保存' : '取回了'); return reload(); }, function (e) { toast(e && e.message ? e.message : '沒有成功'); });
+        return;
+      case 'harddel': case 'harddel-id':
+        var did = id || m.id;
+        if (!confirm(a === 'harddel-id' || (m && status(m) === 'pending') ? '不保存這段內容？' : '永久刪除這段記憶（包含舊版本）？刪掉就找不回來了。')) return;
+        api('/api/memories/' + encodeURIComponent(did) + '?hard=1', { method: 'DELETE' }).then(function () { closeSheet(); toast('刪除了'); return reload(); });
+        return;
+      case 'export': exportOne(m); return;
+      case 'card': saveCard(KIND[m.kind] || '一段記憶', [m]); return;
+      case 'share': openShare(m); return;
+      case 'share-to':
+        var to = S.chars.filter(function (c) { return c.id === id; })[0];
+        api('/api/characters/' + encodeURIComponent(id) + '/memories', { body: { kind: m.kind === 'milestone' ? 'event' : m.kind, content: m.content, state: m.state || '', importance: m.importance || 3 } }).then(function () { closeSheet(); toast('已分享給 ' + (to ? to.name : 'TA')); }, function (e) { toast(e && e.message ? e.message : '沒有分享成功'); });
+        return;
+      case 'expiry': openExpiry(m); return;
+      case 'exp-set':
+        var mt = meta(); mt.exp = mt.exp || {};
+        if (+v) mt.exp[m.id] = Date.now() + (+v) * 864e5; else delete mt.exp[m.id];
+        saveMeta(mt); closeSheet(); toast(+v ? '會在 ' + v + ' 天後自動封存' : '改成永久保存');
+        return;
+      case 'openchat':
+        if (!S.conv) return;
+        try { localStorage.setItem('warmth.openConv', JSON.stringify({ id: S.conv.id, t: Date.now() })); } catch (e) { /* 略過 */ }
+        closeSheet(); W.back();
+        return;
+      case 'tl': S.tl = v; S.tlSel = null; render(); return;
+      case 'tlsel': S.tlSel = v; render(); return;
+      case 'tlcard':
+        var items = timeEvents().filter(function (e) { return e.m && periodKey(e.at, S.tl) === S.tlSel; }).map(function (e) { return e.m; });
+        if (!items.length) { toast('這個切片沒有記憶'); return; }
+        saveCard(periodLabel(S.tlSel, S.tl).zh, items.sort(function (x, y) { return y.importance - x.importance; }), '時光切片 · FRAGMENTS OF TIME');
+        return;
+      case 'perm':
+        var nv = b.getAttribute('aria-checked') !== 'true';
+        b.setAttribute('aria-checked', String(nv));
+        setPref(v, nv).then(function () { toast((PERMS.filter(function (p) { return p.k === v; })[0] || {}).zh + (nv ? '：開' : '：關')); }, function () { toast('沒有存成功'); b.setAttribute('aria-checked', String(!nv)); });
+        return;
+      case 'defexp': var mt2 = meta(); mt2.defExp = +v; saveMeta(mt2); render(); toast(+v ? '新記憶會保存 ' + v + ' 天' : '新記憶永久保存'); return;
+      case 'fact': editFact(v); return;
+      case 'fact-save':
+        var val = (document.getElementById('mf-v').value || '').trim();
+        if (!val) { toast('請填內容'); return; }
+        api('/api/facts/' + encodeURIComponent(v), { method: 'PUT', body: { value: val } }).then(function (r) { S.facts = r || S.facts; closeSheet(); render(); toast('記下了，所有角色都知道'); }, function (e) { toast(e && e.message ? e.message : '沒有存成功'); });
+        return;
+      case 'fact-del':
+        api('/api/facts/' + encodeURIComponent(v), { method: 'DELETE' }).then(function (r) { S.facts = r || []; closeSheet(); render(); toast('刪除了'); });
+        return;
+      case 'exp-json': exportAll('json'); return;
+      case 'exp-md': exportAll('md'); return;
+      case 'wipe':
+        var name = prompt('這會永久刪除 ' + S.ch.name + ' 的所有記憶。確定的話，請輸入角色名字：');
+        if (name == null) return;
+        if (name.trim() !== S.ch.name) { toast('名字不對，沒有刪除'); return; }
+        var all = S.list.filter(function (x) { return !x.supersededBy; });
+        Promise.all(all.map(function (x) { return api('/api/memories/' + encodeURIComponent(x.id) + '?hard=1', { method: 'DELETE' }).catch(function () {}); })).then(function () { toast('清空了'); return reload(); });
+        return;
+    }
+    if (window.MMX && window.MMX.act && window.MMX.act(a, b, sheetCtx)) return;
+  }
+  function pickChar() {
+    var h = '<div class="mm-sk">ARCHIVES · 記憶館</div><p class="mm-st">要走進誰的記憶館？</p>' + S.chars.map(function (c) {
+      return '<button class="mm-pick' + (c.id === S.cid ? ' on' : '') + '" data-m="pick-char" data-id="' + esc(c.id) + '"><img src="' + esc(c.avatar || '') + '" alt=""><span><b>' + esc(c.name) + '</b><small>' + (c.id === S.cid ? '你在這裡' : '走進去') + '</small></span></button>';
+    }).join('');
+    openSheet(h, '選擇角色');
+  }
+  root.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-m]'); if (!b || !root.contains(b)) return;
+    act2(b.getAttribute('data-m'), b);
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') back(); });
+
+  // 新記憶的預設保存期限：新出現的記憶自動套上
+  function applyDefaultExpiry() {
+    var mt = meta(); if (!mt.defExp) return;
+    var seen = mt.seen || 0, changed = false; mt.exp = mt.exp || {};
+    S.active.forEach(function (m) { if (m.createdAt > seen && !mt.exp[m.id]) { mt.exp[m.id] = m.createdAt + mt.defExp * 864e5; changed = true; } });
+    mt.seen = Date.now(); if (changed || !seen) saveMeta(mt);
+  }
+
+  // ---------- 背景星點（2D，輕量） ----------
+  (function stars() {
+    var c = document.getElementById('mstars'); if (!c) return;
+    var x = c.getContext('2d'), w = 390, h = 844; c.width = w * 2; c.height = h * 2; x.scale(2, 2);
+    var pts = []; for (var i = 0; i < 90; i++) pts.push({ x: Math.random() * w, y: Math.random() * h, r: Math.random() * 1.1 + .2, p: Math.random() * 6.28, s: .3 + Math.random() * .6 });
+    function draw(t) {
+      x.clearRect(0, 0, w, h);
+      pts.forEach(function (p) { var a = .25 + .35 * (0.5 + 0.5 * Math.sin(p.p + t / 1000 * p.s)); x.fillStyle = 'rgba(226,239,255,' + a.toFixed(3) + ')'; x.beginPath(); x.arc(p.x, p.y, p.r, 0, 6.283); x.fill(); });
+      if (!REDUCE && !document.hidden) requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && !REDUCE) requestAnimationFrame(draw); });
+  })();
+
+  // ---------- 啟動 ----------
+  window.MM = { S: S, api: api, esc: esc, toast: toast, render: render, go: go, openSheet: openSheet, closeSheet: closeSheet, openMem: openMem, card: card, byId: byId,
+    VIEWS: VIEWS, tabs: tabs, head: head, fmtD: fmtD, fmtFull: fmtFull, ago: ago, status: status, confirmed: confirmed, srcTag: srcTag, KIND: KIND, category: category, CAT: CAT, ls: ls, reload: reload, prefs: prefs, svg: svg, emptyBox: emptyBox,
+    setCtx: function (c) { sheetCtx = c; }, ctx: function () { return sheetCtx; } };
+
+  if (!W || !W.live) {
+    view.innerHTML = '<div class="mm-empty" style="margin-top:180px"><b>Offline</b>記憶館要在 WARMTH OS 裡打開，才讀得到角色的記憶。</div>';
+    return;
+  }
+  loadChars().then(function () {
+    var c = pickInitial();
+    if (!c) { S.loading = false; view.innerHTML = '<div class="mm-empty" style="margin-top:180px"><b>No one yet</b>還沒有角色。先去建立或加入一位角色吧。</div>'; return; }
+    return setChar(c).then(applyDefaultExpiry);
+  });
+  if (W.on) W.on(function (ev) {
+    if (!ev || !S.cid) return;
+    if (ev.type === 'refresh' || (ev.type === 'message' && ev.message && ev.message.sender === S.cid)) {
+      clearTimeout(W.__mmR); W.__mmR = setTimeout(function () { var before = S.active.length; load(S.cid).then(function () { if (S.active.length > before && window.MM3D && S.view === 'core') window.MM3D.fly(); if (!sheetWrap.firstChild) render(); }); }, 2500);
+    }
+  });
+})();

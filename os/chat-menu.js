@@ -496,5 +496,74 @@
         }).join('');
       });
     }
+
+    // ---------- 聊天室往右滑：走進 TA 的記憶館 ----------
+    function openMemory(who) {
+      var ch = chOf(who || inst.state.who);
+      if (!ch) { flash('這位角色還沒有記憶館'); return; }
+      try { sessionStorage.setItem('warmth.memory.char', ch.id); } catch (e) { /* 略過 */ }
+      W.go('Memory.html');
+    }
+    inst.__openMemory = openMemory;
+    var sw = null, tab = null;
+    function tabEl() {
+      if (tab) return tab;
+      tab = document.createElement('div');
+      tab.className = 'xm-memtab';
+      tab.setAttribute('aria-hidden', 'true');
+      tab.innerHTML = '<span class="o"></span><b>記憶館</b><small>放開走進去</small>';
+      root.appendChild(tab);
+      return tab;
+    }
+    function paintTab(k, ready) {
+      var t = tabEl();
+      t.style.setProperty('--k', String(Math.max(0, Math.min(1, k))));
+      t.classList.toggle('ready', !!ready);
+      t.classList.add('on');
+    }
+    function hideTab() { if (tab) { tab.classList.remove('on', 'ready'); tab.style.setProperty('--k', '0'); } }
+    root.addEventListener('pointerdown', function (e) {
+      if (inst.state.view !== 'chat' || (e.button && e.button !== 0) || e.isPrimary === false) return;
+      if (e.target.closest && e.target.closest('input,textarea,select,.xp-ov,.xm-sheet,.xp-mic,[role="dialog"]')) return;
+      sw = { x0: e.clientX, y0: e.clientY, id: e.pointerId, on: false };
+    }, true);
+    root.addEventListener('pointermove', function (e) {
+      if (!sw || e.pointerId !== sw.id) return;
+      var dx = e.clientX - sw.x0, dy = e.clientY - sw.y0;
+      if (!sw.on) {
+        if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; }
+        if (dx > 16 && dx > Math.abs(dy) * 1.7) { sw.on = true; endPress(); root.classList.add('xm-swiping'); try { var sel = window.getSelection(); if (sel) sel.removeAllRanges(); } catch (er) { /* 略過 */ } }
+        else return;
+      }
+      var k = (dx - 16) / 120;
+      paintTab(k, k >= 1);
+      if (k >= 1 && !sw.buzz) { sw.buzz = true; try { if (navigator.vibrate) navigator.vibrate(8); } catch (er) { /* 略過 */ } }
+      if (k < 1) sw.buzz = false;
+    }, true);
+    function swEnd(e) {
+      if (!sw || e.pointerId !== sw.id) return;
+      var s = sw; sw = null;
+      if (!s.on) return;
+      root.classList.remove('xm-swiping');
+      suppressUntil = Date.now() + 400;
+      var dx = e.clientX - s.x0;
+      if (e.type === 'pointerup' && dx - 16 >= 120) { if (tab) tab.classList.add('go'); setTimeout(function () { hideTab(); if (tab) tab.classList.remove('go'); }, 700); openMemory(); }
+      else hideTab();
+    }
+    root.addEventListener('pointerup', swEnd, true);
+    root.addEventListener('pointercancel', swEnd, true);
+    // 第一次進聊天室：提示一下可以右滑
+    var memHinted = false;
+    try { memHinted = localStorage.getItem('warmth.mem.hint') === '1'; } catch (e) { /* 略過 */ }
+    var prevOpen = inst.openChat;
+    inst.openChat = function () {
+      var r = prevOpen.apply(this, arguments);
+      if (!memHinted) {
+        memHinted = true;
+        try { localStorage.setItem('warmth.mem.hint', '1'); } catch (e) { /* 略過 */ }
+        setTimeout(function () { if (inst.state.view === 'chat') flash('小提示：在聊天室往右滑，可以走進 TA 的記憶館'); }, 1600);
+      }
+      return r;
+    };
   });
 })();
