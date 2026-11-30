@@ -135,3 +135,7 @@
 - `Gallery.html`＋`gallery.js`（介面：展館、分類橫滑、數值抽屜與曲線、時間軸、心象日曆、收藏、匯出、設定）、`gallery-3d.js`（ES module：`window.IG3D.mount(el, hall, snap, opts, cb)`，
   `hall` 是 `midnight` 或 `sculpture`；`set('mode'|'auto'|'light'|'xray'|'material'|'day', v)`、`capture(w, h)` 回傳 PNG dataURL）、`gallery.css`。
   本機：`warmth.gallery`（展館、顯示方式、日夜、隱藏名字）、`warmth.gallery.coll`（收藏，最多 30 件）、`warmth.gallery.intro`。角色由 `sessionStorage['warmth.gallery.char']` 指定。
+- `Debate.html`＋`debate.js`（外殼、大廳、題庫、建立辯論）、`debate-core.js`（狀態、存檔、音效）、`debate-room.js`（流程）、`debate-stage.js`（準備室、辯論場、評審）、
+  `debate-books.js`（檔案館、能力中心）、`debate-demo.js`（沒有 AI 時的示範辯論）、`debate.css`；題庫在 `collective/debate-topics.js`。進度與筆記存在 `localStorage` 的 `warmth.debate.*`。
+- 主畫面新圖示（`Home.dc.html` 的 APPS＋`icons.js`）：記憶館 `memory`、心象美術館 `gallery`、辯論社 `debate`；`ost.js` 的 App 配樂清單也加了群聊、語音、記憶館、心象美術館、辯論社（辯論社自己有配樂，設成 none）。
+

@@ -111,6 +111,11 @@
     ['Frames', '頭像框工坊', 'make', I.frames, '#FFE9A8', '#FF9FCF', 'iridescent-glass'],
     ['Components', '組件', 'make', I.widgets, '#A8F0DC', '#6FB4FF', 'pastel-desktop'],
     ['Keyboard', '鍵盤', 'make', I.keys, '#E4EEFF', '#8FBEFF', 'pastel-desktop'],
+    ['Group', '群聊', 'chat', I.chat, '#B6C8EA', '#5A72B0', 'cool-blue'],
+    ['Voice', '語音', 'sys', I.ai, '#B6C7F2', '#7C8FD0', 'none'],
+    ['Memory', '記憶館', 'chat', I.photos, '#AEC8F5', '#1C2B4A', 'dusty-memory'],
+    ['Gallery', '心象美術館', 'life', I.mood, '#E8D1A4', '#192D4E', 'weightless-blue'],
+    ['Debate', '辯論社', 'play', I.forum, '#D9C7A6', '#526F92', 'none'],
   ].map(([page, name, group, d, a, b, def]) => Object.freeze({ page, name, group, d, a, b, def }));
   const APP = Object.fromEntries(APPS.map((a) => [a.page, a]));
   const QUIET = new Set(['Abyss']);   // 開場：用它自己的音樂
