@@ -19,7 +19,7 @@
     goals.forEach(function (x) { var p = clamp(D.goalSaved(x.id) / x.target); if (!best || p > best.p) best = { g: x, p: p }; });
     var unread = D.months().filter(function (k) { return k < now && !(D.S.settings.read || {})[k]; }).length;
     return {
-      ym: ym, m: m, b: b, days: days, today: today, net: D.netWorth(), has: D.S.tx.length > 0, goals: goals, best: best, unread: unread, last: D.S.tx[0] || null,
+      ym: ym, m: m, b: b, days: days, today: today, net: D.netWorth(), has: D.S.tx.length > 0, goals: goals, best: best, unread: unread, last: m.list[0] || D.S.tx.filter(function (t) { return t.at <= Date.now(); })[0] || null,
       totem: { ym: ym, income: m.income, expense: m.expense, saving: m.saving, budget: b, days: days, today: today > 0 ? today : 0, flower: top ? D.CATBY[top.id].flower : 'anemone', g: g, cats: b.cats.slice(0, 2).map(function (c) { return { zh: D.CATBY[c.id].zh, pct: c.pct }; }) }
     };
   }
@@ -30,7 +30,7 @@
     var p = D.ymParts(app.ym);
     return [
       { no: '01', id: 'tickets', en: 'ARCHIVE', zh: '生活票根', v: d.m.count + ' 張' },
-      { no: '02', id: 'flow', en: 'CASH FLOW', zh: '收支音樂盒', v: d.m.count ? D.fmt(d.m.net, { sign: true, bare: true }) : '—' },
+      { no: '02', id: 'flow', en: 'CASH FLOW', zh: '收支音樂盒', v: d.m.count ? (d.m.net > 0 ? '+' : '') + D.short(d.m.net) : '—' },
       { no: '03', id: 'savings', en: 'SAVINGS', zh: '願望標本', v: d.best ? Math.round(d.best.p * 100) + '%' : d.goals.length + ' 株' },
       { no: '04', id: 'calendar', en: 'CALENDAR', zh: '時間刻度', v: D.pad(p.m) + '.' + D.pad(app.day) },
       { no: '05', id: 'report', en: 'LETTER', zh: '月末來信', v: d.unread ? d.unread + ' 封未拆' : (D.months().length ? '已讀' : '—') },
@@ -105,7 +105,7 @@
     if (!d.has) h += emptyNote('ha-emp');
     h += '<nav class="ha-rail" aria-label="其他功能" data-sc="0,40,0"><svg class="ha-const" viewBox="0 0 350 70" preserveAspectRatio="none" aria-hidden="true"><path class="ln3" d="M30 22L128 48L222 20L320 46"/></svg>' + [['calendar', '時間刻度', 'CALENDAR'], ['report', '月末來信', 'LETTER'], ['vault', '資產晶體', 'VAULT'], ['collection', '標本室', 'COLLECTION']].map(function (e, i) { return '<button class="ha-star s' + i + '" data-a="go:' + e[0] + '" data-in style="--k:' + i + '"><i></i><b>' + e[1] + '</b><span>' + e[2] + '</span></button>'; }).join('') + '</nav>';
     h += app.demoTag() + '</div></div>';
-    h += '<div class="ha-dock"><button class="ha-add" data-a="add" aria-label="記一筆"><svg viewBox="-60 -70 120 140" aria-hidden="true">' + A.crystalG('octa', 45, 12, 'invest', 'astral') + '</svg><b>記一筆</b><span>NEW ENTRY</span></button></div></div>';
+    h += '<div class="ha-dock"><button class="ha-add" data-a="add" aria-label="記一筆"><svg viewBox="0 0 44 50" aria-hidden="true"><path class="mt-silver" d="M6 8H38V21a4 4 0 0 0 0 8V42H6V29a4 4 0 0 0 0-8Z"/><path class="ln3" d="M16 8V42" style="stroke-dasharray:2 2.4"/><path class="ln2" d="M23 18H33M23 25H31M23 32H33"/></svg><b>記一筆</b><span>NEW ENTRY</span></button></div></div>';
     return h;
   }
   function astralMount(el) {
@@ -200,7 +200,11 @@
         LG.mbPatch(el); var d = data(), pp = D.ymParts(app.ym), net = $('#hpNet', el), io = $('#hpIo', el), tag = $('.hp-tag', el);
         if (net) net.innerHTML = money(d.net); if (io) io.textContent = d.m.count ? pp.m + ' 月　+' + D.num(d.m.income) + ' ／ −' + D.num(d.m.expense) : pp.m + ' 月還沒有紀錄';
         if (tag) { $('b', tag).textContent = A.roman(pp.m); $('span', tag).textContent = A.MONTH_ZH[pp.m - 1]; $('i', tag).textContent = pp.y; var nx = $$('.hp-mo button', tag)[1]; if (nx) nx.disabled = app.ym >= D.ymOf(Date.now()); }
-        this.stale = true; return true;
+        // 其餘物件：用新月份重畫一份，只換內容，保留位置與進場狀態
+        var tmp = document.createElement('div'); tmp.innerHTML = porcelain();
+        ['.hp-watch', '.hp-env', '.hp-tix', '.hp-house', '.hp-book'].forEach(function (sel) { var a = $(sel, el), b = $(sel, tmp); if (a && b) { a.innerHTML = b.innerHTML; var al = b.getAttribute('aria-label'); if (al) a.setAttribute('aria-label', al); } });
+        $$('.hp-cap', el).forEach(function (a, i) { var b = $$('.hp-cap', tmp)[i]; if (b) a.innerHTML = b.innerHTML; });
+        return true;
       }
       return false;
     }

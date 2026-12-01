@@ -27,8 +27,9 @@
   // =====================================================================
   //  01 生活票根
   // =====================================================================
+  function tkRange(fl) { return fl.range || (fl.q ? 'all' : 'month'); }
   function tkQuery() {
-    var fl = app.filter || {}, range = fl.range || 'month', r = D.monthRange(app.ym);
+    var fl = app.filter || {}, range = tkRange(fl), r = D.monthRange(app.ym);
     var list = D.search({ q: fl.q, type: fl.type, cat: fl.cat, account: fl.account, min: fl.min, max: fl.max, from: range === 'month' ? r[0] : 0, to: range === 'month' ? r[1] : 0 });
     app.viewList = list; return list;
   }
@@ -37,7 +38,7 @@
     var list = tkQuery(), fl = app.filter || {}, inc = 0, exp = 0, h = '', act = tkActive();
     list.forEach(function (t) { if (t.type === 'income') inc += t.amount; else if (t.type === 'expense') exp += t.amount; });
     h += '<div class="tk-sum"><b>' + list.length + '</b><span>張</span><i></i><span>支出</span>' + money(exp) + '<i></i><span>收入</span>' + money(inc) + '</div>';
-    if (act.length || fl.q) h += '<div class="tk-act"><span>條件：' + esc((fl.q ? ['「' + fl.q + '」'] : []).concat(act).join('、')) + '</span><button data-a="tk-clear">清除條件</button></div>';
+    if (act.length || fl.q) h += '<div class="tk-act"><span>條件：' + esc((fl.q ? ['「' + fl.q + '」'] : []).concat(act).concat(fl.q && tkRange(fl) === 'all' ? ['全部月份'] : []).join('、')) + '</span><button data-a="tk-clear">清除條件</button></div>';
     if (!list.length) {
       if (!D.S.tx.length) return h + empty(A.ticketBlank(200), '還沒有票根', '每記一筆收支，這裡就多一張有編號、植物線稿和印章的票根。', '<button class="btn" data-a="add">記第一筆</button>');
       return h + empty('', (fl.q || act.length) ? '找不到符合的票根' : U.ymLabel(app.ym, false) + '沒有紀錄', (fl.q || act.length) ? '換個關鍵字，或把條件放寬一點。' : '換一個月份看看，或現在記一筆。', (fl.q || act.length) ? '<button class="btn-line" data-a="tk-clear">清除條件</button>' : '<button class="btn" data-a="add">記一筆</button>');
@@ -59,7 +60,7 @@
       var h = app.frame({ no: '01', en: 'ARCHIVE', zh: '生活票根', tools: tool('tk-search', '搜尋票根', IC.search) + tool('filter', '篩選' + (n ? '（已套用 ' + n + ' 個條件）' : ''), IC.filter, n ? ' data-n="' + n + '"' : '') });
       h += '<div class="pg-body">' + app.demoTag();
       h += '<div class="tk-search" id="tkSearch"' + (app.searchOpen || fl.q ? '' : ' hidden') + '>' + IC.search + '<input id="tkQ" type="search" placeholder="搜尋備註、商品、分類、帳戶、金額、編號" aria-label="搜尋票根" value="' + esc(fl.q || '') + '" enterkeyhint="search"><button data-a="tk-search" aria-label="關閉搜尋">' + IC.close + '</button></div>';
-      h += ((fl.range || 'month') === 'month' ? app.monthBar() : '') + '<div id="tkRes">' + tkResults() + '</div></div>' + fab();
+      h += (tkRange(fl) === 'month' ? app.monthBar() : '') + '<div id="tkRes">' + tkResults() + '</div></div>' + fab();
       return h;
     },
     mount: function (el, p, o) {
@@ -73,7 +74,7 @@
       }
       if (res) res.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(tilt); }, true);
       tilt();
-      if (q) q.addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { app.filter = app.filter || {}; app.filter.q = q.value; res.innerHTML = tkResults(); tilt(); }, 140); });
+      if (q) q.addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { app.filter = app.filter || {}; app.filter.q = q.value; var mb = $('.lg-month', el); if (mb) mb.hidden = tkRange(app.filter) !== 'month'; res.innerHTML = tkResults(); tilt(); }, 140); });
       if (app.searchOpen && q && !(o && o.refresh)) setTimeout(function () { try { q.focus(); } catch (e) { /* 略過 */ } }, 420);
       if (o && o.why === 'month') { var d = $('#tkDeck', el); if (d) d.classList.add('deal'); }
     }
@@ -102,7 +103,7 @@
   }
   function flowStats() {
     var m = D.month(app.ym), prev = D.month(D.ymShift(app.ym, -1)), tab = app.flowTab === 'income' ? 'income' : 'expense', cats = tab === 'income' ? m.incCats : m.expCats, tot = tab === 'income' ? m.income : m.expense, h = '';
-    h += '<div class="fl-bal"><div><span>結餘 BALANCE</span>' + money(m.net, { sign: true, cls: 'big' }) + '</div><div><span>儲蓄率</span><b>' + (m.income > 0 ? U.pct((m.income - m.expense) / m.income) : '—') + '</b></div><div><span>筆數</span><b>' + m.count + '</b></div></div>';
+    h += '<div class="fl-bal"><div><span>結餘 BALANCE</span>' + money(m.net, { sign: true, cls: 'big' }) + '</div><div><span>儲蓄率</span><b>' + (m.income > 0 && m.net >= 0 ? U.pct((m.income - m.expense) / m.income) : m.net < 0 ? '入不敷出' : '—') + '</b></div><div><span>筆數</span><b>' + m.count + '</b></div></div>';
     h += sec('分類排行', 'RANKING', '<div class="seg"><button data-a="fl-tab" data-v="expense" class="' + (tab === 'expense' ? 'on' : '') + '" aria-pressed="' + (tab === 'expense') + '">支出</button><button data-a="fl-tab" data-v="income" class="' + (tab === 'income' ? 'on' : '') + '" aria-pressed="' + (tab === 'income') + '">收入</button></div>');
     if (!cats.length) h += '<p class="lg-none">' + U.ymLabel(app.ym, false) + '還沒有' + (tab === 'income' ? '收入' : '支出') + '紀錄。</p>';
     else h += '<div class="rk">' + cats.map(function (c, i) { var C = D.CATBY[c.id] || { zh: c.id, en: '' }, p = tot ? c.sum / tot : 0; return '<button class="rk-row" data-a="tk-of" data-cat="' + c.id + '" aria-label="' + C.zh + ' ' + D.fmt(c.sum) + '，看這個分類的票根"><span class="rk-n">' + D.pad(i + 1) + '</span>' + A.catMark(c.id, 20) + '<span class="rk-b"><b>' + C.zh + '</b><i>' + c.n + ' 筆</i></span><span class="rk-p">' + U.pct(p) + '</span><span class="rk-a">' + D.num(c.sum) + '</span><svg class="rk-bar" viewBox="0 0 300 4" preserveAspectRatio="none" aria-hidden="true"><path class="ln3" d="M0 2H300"/><path class="rk-fill grow" style="--i:' + i + '" pathLength="1" d="M0 2H' + f(Math.max(2, p * 300)) + '"/></svg></button>'; }).join('') + '</div>';
@@ -210,13 +211,13 @@
       var g = D.goalById(gf.goal), plant = $('.gh-plant', el); if (!g || !plant) return;
       var to = goalG(g), from = gf.from, pctEl = $('#svPct', el), stEl = $('#svStage', el);
       LG.S.play('grow');
-      if (app.REDUCE) { plant.innerHTML = A.flowerG(g.flower, { g: to }); return; }
+      if (app.REDUCE) { plant.setAttribute('transform', A.ghTransform(to)); plant.innerHTML = A.flowerG(g.flower, { g: to }); return; }
       var t0 = performance.now(), dur = 1500 + Math.abs(to - from) * 1400;
       (function step(t) {
         var k = Math.min(1, (t - t0) / dur), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2, v = from + (to - from) * e;
         if (!document.contains(plant)) return;
-        plant.innerHTML = A.flowerG(g.flower, { g: Math.max(v, .0001) }); if (pctEl) pctEl.textContent = Math.round(v * 100); if (stEl) stEl.textContent = '花期：' + A.STAGES[A.stage(v)];
-        if (k < 1) requestAnimationFrame(step); else { $('#svHouse', el).classList.add('bloomed'); if (to >= 1) { app.toast('「' + g.name + '」存滿了，花開了。'); LG.S.play('stamp'); app.refresh('goal-done'); } else app.toast('已存入。現在是「' + A.STAGES[A.stage(to)] + '」。'); }
+        plant.setAttribute('transform', A.ghTransform(v)); plant.innerHTML = A.flowerG(g.flower, { g: Math.max(v, .0001) }); if (pctEl) pctEl.textContent = Math.round(v * 100); if (stEl) stEl.textContent = '花期：' + A.STAGES[A.stage(v)];
+        if (k < 1) requestAnimationFrame(step); else { var hh = $('#svHouse', el); hh.classList.add('bloomed'); setTimeout(function () { hh.classList.remove('bloomed'); }, 1800); if (to >= 1) { app.toast('「' + g.name + '」存滿了，花開了。'); LG.S.play('stamp'); app.refresh('goal-done'); } else app.toast('已存入。現在是「' + A.STAGES[A.stage(to)] + '」。'); }
       })(t0);
     }
   });
@@ -251,7 +252,7 @@
     for (i = 0; i < lead; i++) h += '<span class="cg-x"></span>';
     for (i = 1; i <= n; i++) {
       var d = m.days[app.ym + '-' + D.pad(i)], e = d ? d.expense : 0, inc = d ? d.income : 0, fut = today === -1 || (today > 0 && i > today);
-      h += '<button class="cg-d' + (i === app.day ? ' sel' : '') + (i === today ? ' today' : '') + (fut ? ' fut' : '') + (d ? ' has' : '') + '" data-a="cal-day" data-v="' + i + '" style="--i:' + i + '" aria-label="' + p.m + ' 月 ' + i + ' 日' + (e ? '，支出 ' + D.num(e) : '') + (inc ? '，收入 ' + D.num(inc) : '') + '" aria-pressed="' + (i === app.day) + '"><b>' + i + '</b>' + (e ? '<i>' + (e >= 10000 ? f(e / 1000) + 'k' : D.num(e)) + '</i>' : '<i></i>') + (e ? '<u style="--h:' + f(Math.max(.12, e / mx)) + '"></u>' : '') + (inc ? '<em></em>' : '') + '</button>';
+      h += '<button class="cg-d' + (i === app.day ? ' sel' : '') + (i === today ? ' today' : '') + (fut ? ' fut' : '') + (d ? ' has' : '') + '" data-a="cal-day" data-v="' + i + '" style="--i:' + i + '" aria-label="' + p.m + ' 月 ' + i + ' 日' + (e ? '，支出 ' + D.num(e) : '') + (inc ? '，收入 ' + D.num(inc) : '') + '" aria-pressed="' + (i === app.day) + '"><b>' + i + '</b>' + (e ? '<i>' + D.short(e) + '</i>' : '<i></i>') + (e ? '<u style="--h:' + f(Math.max(.12, e / mx)) + '"></u>' : '') + (inc ? '<em></em>' : '') + '</button>';
     }
     return h;
   }
@@ -308,15 +309,15 @@
     if (r.freq) lines.push(['food', '最常出現的是「' + D.CATBY[r.freq.id].zh + '」，一共 ' + r.freq.n + ' 次。']);
     if (r.maxTx) { var dt = new Date(r.maxTx.at); lines.push(['shopping', '最大的一筆在 ' + (dt.getMonth() + 1) + ' 月 ' + dt.getDate() + ' 日：「' + esc(r.maxTx.item || r.maxTx.note || D.CATBY[r.maxTx.cat].zh) + '」' + D.fmt(r.maxTx.amount) + '。']); }
     if (r.maxDay) lines.push(['other', '花最多的一天是 ' + (+r.maxDay.date.slice(5, 7)) + ' 月 ' + (+r.maxDay.date.slice(8)) + ' 日，那天用了 ' + D.fmt(r.maxDay.expense) + '。']);
-    if (r.elapsed) lines.push(['salary', r.quietDays ? '有 ' + r.quietDays + ' 天一毛錢都沒花。' : '每一天都有花費，平均一天 ' + D.fmt(r.avgPerDay) + '。']);
-    if (r.expense) lines.push(['leisure', '週末的花費佔了 ' + U.pct(r.weekendPct) + '。']);
-    if (r.delta != null) lines.push(['invest', r.delta === 0 ? '支出和上個月一樣。' : '支出比上個月' + (r.delta > 0 ? '多了 ' : '少了 ') + U.pct(Math.abs(r.delta)) + '。']);
+    if (r.elapsed >= 7) lines.push(['salary', r.quietDays ? '有 ' + r.quietDays + ' 天一毛錢都沒花。' : '每一天都有花費，平均一天 ' + D.fmt(r.avgPerDay) + '。']);
+    if (r.expense && r.elapsed >= 14 && r.weekendPct > 0) lines.push(['leisure', '週末的花費佔了 ' + U.pct(r.weekendPct) + '。']);
+    if (r.delta != null && r.closed) lines.push(['invest', r.delta === 0 ? '支出和上個月一樣。' : '支出比上個月' + (r.delta > 0 ? '多了 ' : '少了 ') + U.pct(Math.abs(r.delta)) + '。']);
     if (r.budget.set) lines.push(['home', r.budget.over ? '預算超出了 ' + D.fmt(-r.budget.left) + '（用掉 ' + U.pct(r.budget.pct) + '）。' : '預算用掉 ' + U.pct(r.budget.pct) + '，還留著 ' + D.fmt(r.budget.left) + '。']);
     if (r.saving) lines.push(['saving', '為願望存下了 ' + D.fmt(r.saving) + '。']);
     if (r.specimens.length) lines.push(['gift', '收進標本室的有：' + r.specimens.map(function (s) { return '「' + esc(s.name) + '」'; }).join('、') + '。']);
     h += '<article class="letter" id="letter"><div class="lt-paper">' + A.cornerSet(U.theme() === 'fragments' ? 'crop' : 'orn') + '<span class="lt-emb" aria-hidden="true">' + A.blindMark(60, r.top[0] ? D.CATBY[r.top[0].id].flower : 'anemone') + '</span><span class="lt-no">LETTER N° ' + p.y + '-' + D.pad(p.m) + (r.closed ? '' : ' · DRAFT 草稿') + '</span>';
     h += '<p class="lt-hand">Dear ' + mo.charAt(0) + mo.slice(1).toLowerCase() + ',</p><p class="lt-to">給' + A.MONTH_ZH[p.m - 1] + '的你：</p>';
-    h += '<p class="lt-body">' + (r.closed ? '這個月結束了。' : '這個月還沒結束，這是寫到今天（第 ' + r.elapsed + ' 天）的草稿。') + '你一共記下 ' + r.count + ' 筆，收入 ' + D.fmt(r.income) + '，支出 ' + D.fmt(r.expense) + '，' + (r.net >= 0 ? '留下 ' + D.fmt(r.net) : '透支 ' + D.fmt(-r.net)) + (r.income > 0 ? '（儲蓄率 ' + U.pct(r.rate) + '）' : '') + '。</p>';
+    h += '<p class="lt-body">' + (r.closed ? '這個月結束了。' : '這個月還沒結束，這是寫到今天（第 ' + r.elapsed + ' 天）的草稿。') + '你一共記下 ' + r.count + ' 筆，收入 ' + D.fmt(r.income) + '，支出 ' + D.fmt(r.expense) + '，' + (r.net >= 0 ? '留下 ' + D.fmt(r.net) : r.income > 0 ? '支出超過收入 ' + D.fmt(-r.net) : '這個月還沒記到收入') + (r.income > 0 && r.net >= 0 && r.elapsed >= 7 ? '（儲蓄率 ' + U.pct(r.rate) + '）' : '') + '。</p>';
     h += '<div class="lt-sum"><div><span>收入</span>' + money(r.income) + '</div><div><span>支出</span>' + money(r.expense) + '</div><div><span>結餘</span>' + money(r.net, { sign: true }) + '</div><div><span>日均支出</span>' + money(r.avgPerDay) + '</div></div>';
     h += '<h3>分類排行<span>RANKING</span></h3>';
     h += r.top.length ? '<div class="lt-rank">' + r.top.map(function (c, i) { return '<div class="lt-rr"><i>' + A.roman(i + 1) + '</i><b>' + D.CATBY[c.id].zh + '</b><svg viewBox="0 0 120 4" preserveAspectRatio="none" aria-hidden="true"><path class="rk-fill grow" style="--i:' + (i + 4) + '" pathLength="1" d="M0 2H' + f(Math.max(2, c.pct * 120)) + '"/></svg><span>' + U.pct(c.pct) + '</span><em>' + D.num(c.sum) + '</em></div>'; }).join('') + '</div>' : '<p class="lt-body">這個月沒有支出。</p>';
@@ -476,11 +477,12 @@
       var b = D.budgetUse(app.ym), now = D.ymOf(Date.now()) === app.ym;
       var h = app.frame({ no: '00', en: 'BUDGET ORBIT', zh: '預算軌道', tools: tool('budget-edit', '設定預算', IC.gear) }) + '<div class="pg-body">' + app.demoTag() + app.monthBar();
       h += '<div class="bd-hero" data-lp="loupe:budget">' + A.budgetDial(b) + '<div class="bd-core">' + (b.set ? '<span>已用 USED</span><b>' + Math.round(b.pct * 100) + '<i>%</i></b><em class="' + (b.over ? 'over' : '') + '">' + (b.over ? '超出 ' : '還剩 ') + D.fmt(Math.abs(b.left)) + '</em>' : '<span>BUDGET</span><b>—</b><em>還沒設定</em>') + '</div></div>';
-      if (!b.set) h += empty('', '還沒設定預算', '設一個每月總額。之後首頁的軌道、刻度會跟著你實際花掉的比例走，三角標記是「今天該走到哪」。', '<button class="btn" data-a="budget-edit">設定每月預算</button>');
+      if (!b.set && !b.cats.length) h += empty('', '還沒設定預算', '設一個每月總額。之後首頁的軌道、刻度會跟著你實際花掉的比例走，三角標記是「今天該走到哪」。', '<button class="btn" data-a="budget-edit">設定每月預算</button>');
       else {
         var gap = b.pct - b.pace;
-        h += '<div class="bd-facts"><div><span>總預算</span>' + money(b.total) + '</div><div><span>已用</span>' + money(b.used) + '</div><div><span>' + (now ? '每天還能花' : '這個月天數') + '</span>' + (now ? money(b.perDay) : '<b>' + b.days + '</b>') + '</div></div>';
-        if (now) h += '<p class="bd-pace">今天是這個月的第 ' + b.day + ' 天（' + U.pct(b.pace) + '）。' + (Math.abs(gap) < .03 ? '花錢的速度和日子差不多。' : gap > 0 ? '花得比日子快 ' + U.pct(gap) + '，後面幾天要慢一點。' : '花得比日子慢 ' + U.pct(-gap) + '。') + '</p>';
+        if (!b.set) h += '<p class="bd-pace">還沒設每月總額，下面是你設的分類預算。<button class="sec-btn" data-a="budget-edit">補上總額</button></p>';
+        if (b.set) h += '<div class="bd-facts"><div><span>總預算</span>' + money(b.total) + '</div><div><span>已用</span>' + money(b.used) + '</div><div><span>' + (now ? '每天還能花' : '這個月天數') + '</span>' + (now ? money(b.perDay) : '<b>' + b.days + '</b>') + '</div></div>';
+        if (b.set && now) h += '<p class="bd-pace">今天是這個月的第 ' + b.day + ' 天（' + U.pct(b.pace) + '）。' + (Math.abs(gap) < .03 ? '花錢的速度和日子差不多。' : gap > 0 ? '花得比日子快 ' + U.pct(gap) + '，後面幾天要慢一點。' : '花得比日子慢 ' + U.pct(-gap) + '。') + '</p>';
         h += sec('分類預算', 'BY CATEGORY', '<button class="sec-btn" data-a="budget-edit">調整</button>');
         h += b.cats.length ? '<div class="bd-cats">' + b.cats.map(function (c, i) { var C = D.CATBY[c.id], ov = c.used > c.limit; return '<button class="bd-cat' + (ov ? ' over' : '') + '" data-a="tk-of" data-cat="' + c.id + '" aria-label="' + C.zh + '已用 ' + U.pct(c.pct) + '，看這個分類的票根">' + A.catMark(c.id, 20) + '<b>' + C.zh + '</b><span>' + D.num(c.used) + ' / ' + D.num(c.limit) + '</span><em>' + (ov ? '超出 ' + D.num(-c.left) : U.pct(c.pct)) + '</em><svg viewBox="0 0 300 8" preserveAspectRatio="none" aria-hidden="true"><path class="ln3" d="M0 4H300"/><path class="rk-fill grow' + (ov ? ' over' : '') + '" style="--i:' + i + '" pathLength="1" d="M0 4H' + f(Math.max(2, Math.min(1, c.pct) * 300)) + '"/>' + (now ? '<path class="bd-pk" d="M' + f(b.pace * 300) + ' 0V8"/>' : '') + '</svg></button>'; }).join('') + '</div>' : '<p class="lg-none">還沒有分類預算。按「調整」幫想控制的分類設一個上限。</p>';
       }

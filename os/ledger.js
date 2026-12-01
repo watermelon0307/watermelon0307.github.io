@@ -31,7 +31,7 @@
   /** 金額的 HTML：幣別小一號、數字用 Bodoni */
   function money(n, o) {
     o = o || {}; var v = +n || 0, sign = o.sign ? (v > 0 ? '+' : v < 0 ? '−' : '') : (v < 0 ? '−' : '');
-    return '<span class="lg-amt' + (o.cls ? ' ' + o.cls : '') + '">' + (o.bare ? '' : '<i>' + esc(D.cur().sym) + '</i>') + sign + D.num(v) + '</span>';
+    return '<span class="lg-amt' + (v < 0 ? ' is-neg' : '') + (o.cls ? ' ' + o.cls : '') + '">' + (o.bare ? '' : '<i>' + esc(D.cur().sym) + '</i>') + (sign ? '<u class="sg">' + sign + '</u>' : '') + D.num(v) + '</span>';
   }
   function pct(x) { return Math.round((+x || 0) * 100) + '%'; }
   function ymLabel(ym, withYear) { var p = D.ymParts(ym); return (withYear === false ? '' : p.y + ' 年 ') + p.m + ' 月'; }
@@ -193,6 +193,7 @@
     sheetWrap.innerHTML = '<div class="sh-dim" data-a="sheet-close"></div><div class="sh-box sh-' + (o.kind || 'bottom') + (o.cls ? ' ' + o.cls : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(o.label || '') + '">' + html + '</div>';
     var box = sheetWrap.querySelector('.sh-box');
     sheetState = { box: box, opts: o, prev: document.activeElement };
+    try { stage.setAttribute('inert', ''); } catch (e) { /* 略過 */ }
     void box.offsetWidth; sheetWrap.classList.add('on');
     LG.S.play(o.sound || 'sheet');
     if (o.mount) try { o.mount(box); } catch (e) { console.error('[ledger] sheet', e); }
@@ -202,6 +203,7 @@
   function closeSheet(now) {
     var st = sheetState; if (!st) return;
     sheetState = null;
+    try { stage.removeAttribute('inert'); } catch (e) { /* 略過 */ }
     if (st.opts.unmount) try { st.opts.unmount(st.box); } catch (e) { /* 略過 */ }
     sheetWrap.classList.remove('on');
     var done = function () { if (!sheetState) { sheetWrap.hidden = true; sheetWrap.innerHTML = ''; } };
@@ -276,10 +278,10 @@
     if ((e.key === 'Enter' || e.key === ' ') && e.target.getAttribute && e.target.getAttribute('data-a') && !/^(BUTTON|A|INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { e.preventDefault(); e.target.click(); }
   });
   ACT.back = function () { app.back(); };
-  ACT.exit = function () { if (W && W.back) W.back(); };
-  ACT.go = function (el, e, v) { app.go(v, {}, { from: el }); };
+  ACT.exit = function () { if (app.busy) return; if (W && W.back) W.back(); };
+  ACT.go = function (el, e, v) { if (v === 'tickets') app.filter = {}; app.go(v, {}, { from: el }); };
   ACT['sheet-close'] = function () { closeSheet(); };
-  ACT.month = function (el) { app.setMonth(D.ymShift(app.ym, +el.getAttribute('data-v'))); };
+  ACT.month = function (el) { if (app.busy) return; app.setMonth(D.ymShift(app.ym, +el.getAttribute('data-v'))); };
   ACT['month-now'] = function () { app.setMonth(D.ymOf(Date.now())); };
 
   /** 拖曳旋轉（懷錶旋鈕、發條、晶體、環形儀器共用）：回報累積角度（度），不受畫面縮放影響 */

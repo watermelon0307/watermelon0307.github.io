@@ -40,7 +40,7 @@
   var CATBY = {}; CATS.forEach(function (c, i) { c.no = i + 1; CATBY[c.id] = c; });
   // 帳戶類型 → 晶體切割
   var ACCT_TYPES = [
-    { id: 'cash', zh: '現金', en: 'CASH', cut: 'octa', cutZh: '八面體' },
+    { id: 'cash', zh: '現金', en: 'CASH', cut: 'octa', cutZh: '五方原石' },
     { id: 'bank', zh: '銀行', en: 'BANK', cut: 'emerald', cutZh: '祖母綠切割' },
     { id: 'card', zh: '信用卡', en: 'CARD', cut: 'baguette', cutZh: '長階梯切割' },
     { id: 'ewallet', zh: '電子支付', en: 'E-WALLET', cut: 'hex', cutZh: '六方雙錐' },
@@ -79,7 +79,8 @@
   var cache = {};
 
   // ---------- 小工具 ----------
-  function uid(p) { return (p || 'x') + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36); }
+  var uidN = 0;
+  function uid(p) { uidN = (uidN + 1) % 1679616; return (p || 'x') + Date.now().toString(36) + uidN.toString(36) + Math.floor(Math.random() * 1296).toString(36); }
   function pad(n, w) { n = String(n); while (n.length < (w || 2)) n = '0' + n; return n; }
   function ymOf(t) { var d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1); }
   function ymdOf(t) { var d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -96,6 +97,8 @@
     return i + (f ? '.' + f : '');
   }
   /** 金額字串：fmt(1234) → "NT$ 1,234"；opts.sign 顯示正負號、opts.bare 不加幣別 */
+  /** 窄欄位用的縮寫：七位數以上改成萬、億 */
+  function short(n) { var v = Math.abs(+n || 0), sg = n < 0 ? '−' : ''; if (v >= 1e8) return sg + (v / 1e8).toFixed(1).replace(/\.0$/, '') + '億'; if (v >= 1e6) return sg + Math.round(v / 1e4) + '萬'; if (v >= 1e4) return sg + (v / 1e3).toFixed(1).replace(/\.0$/, '') + 'k'; return sg + num(v); }
   function fmt(n, opts) {
     opts = opts || {};
     var v = +n || 0, s = num(v);
@@ -476,7 +479,7 @@
       cash: addAccountQuiet({ name: '錢包現金', type: 'cash', initial: 3200 }),
       bank: addAccountQuiet({ name: '薪轉帳戶', type: 'bank', initial: 86000 }),
       card: addAccountQuiet({ name: '信用卡', type: 'card', initial: 0 }),
-      pay: addAccountQuiet({ name: '行動支付', type: 'ewallet', initial: 1500 }),
+      pay: addAccountQuiet({ name: '行動支付', type: 'ewallet', initial: 24000 }),
       inv: addAccountQuiet({ name: '定期定額', type: 'invest', initial: 42000 })
     };
     var G = {
@@ -612,7 +615,8 @@
       var a = { id: uid('a'), name: name.slice(0, 20), type: 'bank', initial: 0, note: '匯入時建立', created: Date.now(), archived: false };
       S.accounts.push(a); byName[name] = a; newAcc.push(a); return a;
     }
-    var newAcc = [], recs = [], seq = +S.settings.seq || 0, dflt = null;
+    var newAcc = [], recs = [], seq = +S.settings.seq || 0, dflt = null, have = {};
+    S.tx.forEach(function (x) { have[x.at + '|' + x.amount + '|' + x.account + '|' + (x.note || '') + '|' + x.type] = 1; });
     for (var i = 1; i < rows.length; i++) {
       var r = rows[i], get = function (k) { return idx[k] == null ? '' : String(r[idx[k]] == null ? '' : r[idx[k]]).trim(); };
       var ds = get('date').replace(/[./]/g, '-'), mt = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(ds), amt = parseFloat(get('amount').replace(/[^\d.\-]/g, ''));
@@ -627,6 +631,7 @@
       if (type === 'transfer') { var to = acc(get('to')); if (!to || to.id === a.id) { res.skipped++; if (res.errors.length < 5) res.errors.push('第 ' + (i + 1) + ' 列：轉帳要有不同的「轉入帳戶」'); continue; } o.toAccount = to.id; }
       else if (type === 'saving') { var gname = get('cat') || get('note'), g = S.goals.filter(function (x) { return x.name === gname; })[0]; if (!g) { res.skipped++; if (res.errors.length < 5) res.errors.push('第 ' + (i + 1) + ' 列：找不到名叫「' + gname + '」的儲蓄目標'); continue; } o.goal = g.id; }
       else o.cat = c && c.type === type ? c.id : (type === 'income' ? 'income' : 'other');
+      var dk = o.at + '|' + o.amount + '|' + o.account + '|' + (o.note || '') + '|' + type; if (have[dk]) { res.dups = (res.dups || 0) + 1; continue; } have[dk] = 1;
       var t = cleanTx(o); t.no = ++seq; recs.push(t);
     }
     S.settings.seq = seq; S.tx = S.tx.concat(recs).sort(byAt); res.added = recs.length;
@@ -667,6 +672,6 @@
     addPhotoFile: addPhotoFile, putPhoto: putPhoto, getPhoto: getPhoto, delPhoto: delPhoto,
     search: search, topCats: topCats, presets: presets, report: report,
     hasDemo: hasDemo, loadDemo: loadDemo, clearDemo: clearDemo, wipe: wipe,
-    exportJSON: exportJSON, exportCSV: exportCSV, importJSON: importJSON, importCSV: importCSV, parseCSV: parseCSV
+    short: short, exportJSON: exportJSON, exportCSV: exportCSV, importJSON: importJSON, importCSV: importCSV, parseCSV: parseCSV
   };
 })();

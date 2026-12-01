@@ -17,7 +17,7 @@
 
 /* ---------- 03 生活標本 FRAGMENTS OF LIFE：暖白藝術紙、鈷藍、朱紅印泥 ---------- */
 #lgroot[data-theme="fragments"] {
-  --bg: #F3EFE5; --bg2: #EBE5D7; --surface: #FBF9F3; --ink: #1A2238; --ink2: #5A6074; --ink3: #8B8FA0;
+  --bg: #F3EFE5; --bg2: #EBE5D7; --surface: #FBF9F3; --ink: #1A2238; --ink2: #5A6074; --ink3: #6B7086;
   --accent: #1F3FBF; --accent-ink: #FFFFFF; --accent-soft: rgba(31, 63, 191, .08);
   --line: rgba(31, 63, 191, .7); --hair: rgba(31, 63, 191, .32); --rule: rgba(26, 34, 56, .16);
   --stamp: #B4452C; --pos: #1F3FBF; --neg: #1A2238; --warn: #B4452C;
@@ -27,7 +27,7 @@
 }
 /* ---------- 01 星序金庫 ASTRAL VAULT：深藍黑、銀紫、水晶 ---------- */
 #lgroot[data-theme="astral"] {
-  --bg: #070A19; --bg2: #0D1230; --surface: #121837; --ink: #E9EAF8; --ink2: #A6A9CC; --ink3: #6F7399;
+  --bg: #070A19; --bg2: #0D1230; --surface: #121837; --ink: #E9EAF8; --ink2: #A6A9CC; --ink3: #8286AD;
   --accent: #C3BEF0; --accent-ink: #0B0E24; --accent-soft: rgba(195, 190, 240, .1);
   --line: rgba(214, 216, 244, .78); --hair: rgba(190, 192, 232, .3); --rule: rgba(190, 192, 232, .16);
   --stamp: #D9C2F2; --pos: #A9E0F0; --neg: #E9EAF8; --warn: #F0B4C4;
@@ -37,7 +37,7 @@
 }
 /* ---------- 02 雪青物語 PORCELAIN DIARY：冰川藍、珍珠白、銀 ---------- */
 #lgroot[data-theme="porcelain"] {
-  --bg: #EEF2F6; --bg2: #E2E9F0; --surface: #FAFCFD; --ink: #24344E; --ink2: #5C6E88; --ink3: #8E9DB2;
+  --bg: #EEF2F6; --bg2: #E2E9F0; --surface: #FAFCFD; --ink: #24344E; --ink2: #5C6E88; --ink3: #627691;
   --accent: #5E86AC; --accent-ink: #FFFFFF; --accent-soft: rgba(94, 134, 172, .1);
   --line: rgba(74, 106, 142, .8); --hair: rgba(94, 134, 172, .36); --rule: rgba(36, 52, 78, .14);
   --stamp: #4F7BA6; --pos: #3F7396; --neg: #24344E; --warn: #A6566E;
@@ -227,3 +227,7 @@
 .in-nlab { fill: var(--ink); letter-spacing: .2em; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
 .in-nen { fill: var(--ink3); letter-spacing: .18em; }
 .in-node-up { transform-box: fill-box; transform-origin: center; }
+
+.lg-page.leaving { pointer-events: none; }
+.lg-month[hidden] { display: none; }
+#lgroot svg.lg-fl { overflow: hidden; }

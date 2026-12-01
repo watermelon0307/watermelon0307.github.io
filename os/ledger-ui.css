@@ -21,7 +21,10 @@
 
 /* ---------- 金額 ---------- */
 .lg-amt { font-family: var(--f-num); font-variant-numeric: lining-nums tabular-nums; font-feature-settings: "lnum", "tnum"; letter-spacing: .01em; white-space: nowrap; }
-.lg-amt i { font-family: var(--f-mono); font-size: max(.46em, 9.5px); letter-spacing: .06em; margin-right: .35em; vertical-align: .5em; opacity: .7; }
+.lg-amt i { font-family: var(--f-mono); font-style: normal; font-size: max(.5em, 11px); letter-spacing: .04em; margin-right: .3em; vertical-align: .38em; opacity: .85; }
+.lg-amt .sg, .tr-a .sg { font-family: var(--f-mono); font-weight: 500; text-decoration: none; font-size: .86em; margin-right: .08em; letter-spacing: 0; }
+.lg-amt.is-neg { color: var(--neg-ink, inherit); }
+#lgroot[data-theme="fragments"] .lg-amt.is-neg .sg { color: var(--stamp); } #lgroot[data-theme="astral"] .lg-amt.is-neg .sg { color: #FF8FB0; } #lgroot[data-theme="porcelain"] .lg-amt.is-neg .sg { color: #B24A5C; }
 .lg-amt.big { font-size: 34px; line-height: 1.1; display: block; }
 
 /* ---------- 按鈕 ---------- */
@@ -336,8 +339,8 @@
 .sv-house svg { width: 100%; height: auto; display: block; }
 .sv-house.press { animation: lgPress .62s var(--ease-io) both; }
 @keyframes lgPress { 40% { transform: scale(1.03); } 100% { transform: scale(.5) translateY(160px); opacity: 0; } }
-.sv-house.bloomed .gh-plant { animation: lgSway 1.6s ease-in-out; transform-origin: 150px 310px; }
-@keyframes lgSway { 25% { transform: translate(75px, 105px) scale(1.5) rotate(1.2deg); } 60% { transform: translate(75px, 105px) scale(1.5) rotate(-.8deg); } }
+.sv-house.bloomed .gh-sway { animation: lgSway 1.6s ease-in-out; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes lgSway { 25% { transform: rotate(1.2deg); } 60% { transform: rotate(-.8deg); } }
 .sv-info { padding-bottom: 22px; min-width: 0; display: flex; flex-direction: column; }
 .sv-sp, .sv-fl { font: 400 9.5px var(--f-mono); letter-spacing: .16em; color: var(--ink3); }
 .sv-info h2 { font: 400 22px/1.3 var(--f-zh); letter-spacing: .12em; margin: 4px 0 2px; word-break: break-all; }
@@ -600,3 +603,41 @@
 #lgroot[data-theme="astral"] .cf-c em, #lgroot[data-theme="porcelain"] .cf-c em { border-radius: 14px; }
 .st-colo { display: flex; align-items: center; gap: 14px; }
 .st-colo p { font-size: 12.5px; line-height: 1.7; color: var(--ink2); } .st-colo b { display: block; font: 400 13.5px var(--f-zh); letter-spacing: .14em; color: var(--ink); }
+
+/* ---------- 矮螢幕（可視高度 < 780）：記一筆的鍵盤要整個看得到 ---------- */
+@media (max-height: 790px) {
+  .ad { gap: 7px; padding-top: 6px; }
+  .ad-ticket { zoom: .86; margin: 0 auto; }
+  .ad-pad { height: 240px; gap: 5px; } .ad-pad .k { font-size: 23px; }
+  .ad-cats .cat { min-height: 44px; }
+  .ad-quick { padding-top: 5px; }
+  .sh-box { max-height: 100%; }
+}
+@media (max-height: 700px) {
+  .ad { gap: 5px; }
+  .ad-ticket { zoom: .74; }
+  .ad-pad { height: 212px; gap: 4px; } .ad-pad .k { font-size: 22px; }
+  .ad-cats { gap: 4px; } .ad-cats .cat { min-height: 38px; font-size: 11.5px; }
+  .ad-row .chip { min-height: 34px; }
+  .ad-quick { padding-top: 3px; }
+}
+
+/* ---------- 細部修整（評審回饋）---------- */
+.sec-h > span { display: none; }
+.sec-h .sec-n { display: inline; }
+.fl-bal { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, .8fr); }
+.fl-bal > div { min-width: 0; } .fl-bal b { white-space: nowrap; }
+.lt-sum div > span, .tk-sum > span, .cr-io span, .va-io span, .bd-facts span { white-space: nowrap; }
+.lt-sum div { gap: 6px; } .lt-sum .lg-amt { min-width: 0; font-size: clamp(13px, 4.6vw, 18px); }
+.tk-sum { flex-wrap: wrap; row-gap: 2px; }
+.bd-hero { margin-right: 0; width: 290px; height: 290px; }
+.pg-body { overflow-x: hidden; }
+.lg-back::before, .pg-tool::before, .ha-set::before, .hp-set::before { content: ""; position: absolute; inset: -5px; }
+.lg-demo, .btn-text, .sec-btn { position: relative; }
+.btn-text::before { content: ""; position: absolute; inset: -6px -4px; }
+.ad-row .chips { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); }
+.hb-cell svg.lg-fl, .sf-ph svg.lg-fl { overflow: hidden; }
+.lg-empty .ch-ax { display: none; }
+/* 提示條在首頁改放到頂部，不蓋住索引與最近一筆 */
+.lg-page.hm ~ .lg-toast, #lgroot:has(.lg-page.hm) .lg-toast { bottom: auto; top: 58px; transform: translateY(-12px); }
+#lgroot:has(.lg-page.hm) .lg-toast.on { transform: none; }

@@ -24,7 +24,7 @@
     document.body.appendChild(inp); inp.click();
   }
   function acctChips(sel, name, skip) {
-    return D.liveAccounts().filter(function (a) { return a.id !== skip; }).map(function (a) { return '<button type="button" class="chip' + (a.id === sel ? ' on' : '') + '" data-a="' + name + '" data-v="' + a.id + '" aria-pressed="' + (a.id === sel) + '"><svg class="chip-cr" viewBox="-60 -70 120 140" aria-hidden="true">' + A.crystalG(D.ACCTBY[a.type].cut, 28, 14, a.type) + '</svg>' + esc(a.name) + '</button>'; }).join('');
+    return D.S.accounts.filter(function (a) { return a.id !== skip && (!a.archived || a.id === sel); }).map(function (a) { return '<button type="button" class="chip' + (a.id === sel ? ' on' : '') + '" data-a="' + name + '" data-v="' + a.id + '" aria-pressed="' + (a.id === sel) + '"><svg class="chip-cr" viewBox="-60 -70 120 140" aria-hidden="true">' + A.crystalG(D.ACCTBY[a.type].cut, 28, 14, a.type) + '</svg>' + esc(a.name) + (a.archived ? '（封存）' : '') + '</button>'; }).join('');
   }
 
   // =====================================================================
@@ -41,7 +41,7 @@
       cat: ed ? ed.cat : o.cat, account: ed ? ed.account : (o.account || (last && !last.archived ? last.id : accts[0].id)), toAccount: ed ? ed.toAccount : o.toAccount,
       at: ed ? ed.at : (o.at || Date.now()), note: ed ? ed.note : (o.note || ''), item: ed ? ed.item : '', photo: ed ? ed.photo : undefined, more: !!(ed && (ed.item || ed.photo))
     };
-    if (!D.accountById(st.account) || D.accountById(st.account).archived) st.account = accts[0].id;
+    if (!D.accountById(st.account) || (D.accountById(st.account).archived && !ed)) st.account = accts[0].id;
     if (!st.cat || !D.CATBY[st.cat]) st.cat = D.topCats(st.type === 'income' ? 'income' : 'expense')[0].id;
     var keys = ['7', '8', '9', 'bk', '4', '5', '6', 'now', '1', '2', '3', 'ok', '00', '0', '.'], pad = keys.map(function (k) {
       if (k === 'bk') return '<button type="button" class="k k-fn" data-a="ad-key" data-v="bk" aria-label="刪除一位">' + IC.bksp + '</button>';
@@ -51,7 +51,7 @@
     }).join('');
     var h = '<div class="ad">';
     h += '<div class="ad-top"><button class="sh-x" data-a="sheet-close" aria-label="取消，不儲存">' + IC.close + '</button><div class="ad-types" role="tablist" aria-label="類型">' + [['expense', '支出'], ['income', '收入'], ['transfer', '轉帳']].map(function (t) { return '<button type="button" role="tab" data-a="ad-type" data-v="' + t[0] + '" aria-selected="' + (st.type === t[0]) + '" class="' + (st.type === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div><span class="ad-no">' + (ed ? 'N° ' + D.seqNo(ed.no || 0) : 'NEW · N° ' + D.seqNo((+D.S.settings.seq || 0) + 1)) + '</span></div>';
-    h += '<div class="ad-ticket" id="adTicket">' + A.ticketBlank() + '<label class="ad-stub"><span class="s-mon" id="adMon"></span><b class="s-day" id="adDay"></b><span class="s-wk" id="adWk"></span><span class="s-tm" id="adTm"></span><span class="s-hint">改日期</span><input type="datetime-local" id="adAt" aria-label="日期與時間" value="' + toLocalInput(st.at) + '" max="' + toLocalInput(Date.now() + 864e5 * 366) + '"></label>';
+    h += '<div class="ad-ticket" id="adTicket">' + A.ticketBlank() + '<label class="ad-stub"><span class="s-mon" id="adMon"></span><b class="s-day" id="adDay"></b><span class="s-wk" id="adWk"></span><span class="s-tm" id="adTm"></span><span class="s-hint">改日期</span><input type="datetime-local" id="adAt" aria-label="日期與時間" value="' + toLocalInput(st.at) + '" max="' + toLocalInput(Date.now()) + '"></label>';
     h += '<div class="ad-main"><div class="ad-cat" id="adCat"></div><div class="ad-amt" id="adAmtBox" aria-live="polite"><i>' + esc(D.cur().sym) + '</i><b id="adAmt">0</b><u></u></div><input class="ad-note" id="adNote" type="text" maxlength="200" placeholder="備註（可不填）" aria-label="備註" value="' + esc(st.note) + '" enterkeyhint="done"></div><div class="ad-stampbox" id="adStamp" aria-hidden="true"></div></div>';
     h += '<div class="ad-quick" id="adQuick"' + (ed ? ' hidden' : '') + '></div><div class="ad-pick" id="adPick"></div>';
     h += '<div class="ad-extra" id="adExtra"' + (st.more ? '' : ' hidden') + '><input id="adItem" type="text" maxlength="60" placeholder="商品名稱（可不填）" aria-label="商品名稱" value="' + esc(st.item) + '"><button type="button" class="ad-ph" data-a="ad-photo" id="adPhBtn">' + IC.photo + '<span>附照片</span></button></div>';
@@ -111,7 +111,7 @@
       }
     } else {
       h = '<div class="ad-cats" role="listbox" aria-label="分類">' + D.topCats(st.type).map(function (c) { return '<button type="button" role="option" aria-selected="' + (c.id === st.cat) + '" class="cat' + (c.id === st.cat ? ' on' : '') + '" data-a="ad-cat" data-v="' + c.id + '">' + A.catMark(c.id, 20) + '<span>' + c.zh + '</span></button>'; }).join('') + '</div>';
-      h += '<div class="ad-row"><span class="ad-rl">帳戶</span><div class="chips">' + acctChips(st.account, 'ad-acct') + '</div><button type="button" class="ad-morebtn" data-a="ad-more" aria-expanded="' + !!st.more + '">' + (st.more ? '收起' : '更多') + '</button></div>';
+      h += '<div class="ad-row"><span class="ad-rl">帳戶</span><div class="chips">' + acctChips(st.account, 'ad-acct') + '</div><button type="button" class="ad-morebtn" data-a="ad-more" aria-expanded="' + !!st.more + '">' + (st.more ? '收起' : '商品・照片') + '</button></div>';
     }
     el.innerHTML = h;
   }
@@ -160,7 +160,8 @@
     if (!(amount > 0)) { if (box) { box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake'); } LG.S.play('warn'); app.toast('先輸入金額。'); return; }
     if (st.type === 'transfer' && (!st.toAccount || st.toAccount === st.account)) { app.toast('轉帳要選兩個不同的帳戶。'); return; }
     var o = { type: st.type, amount: amount, cat: st.cat, account: st.account, toAccount: st.toAccount, at: st.at, note: st.note.trim(), item: st.item.trim(), photo: st.photo || null };
-    if (st.id) { D.updateTx(st.id, o); LG.S.play('ok'); app.closeSheet(); app.toast('已儲存修改。'); return; }
+    if (o.at > Date.now()) o.at = Date.now();
+    if (st.id) { D.updateTx(st.id, o); if (D.ymOf(o.at) !== app.ym) app.setMonth(D.ymOf(o.at)); LG.S.play('ok'); app.closeSheet(); app.toast('已儲存修改。'); return; }
     // 新的一筆：蓋印、生成編號、收進檔案
     app.holdRefresh = true;
     var t = D.addTx(o); app.holdRefresh = false; if (!t) return;
@@ -172,8 +173,9 @@
     var fast = app.REDUCE;
     setTimeout(function () { sheetBox.classList.add('filing'); }, fast ? 0 : 620);
     setTimeout(function () {
-      app.closeSheet(true); app.refresh('tx');
-      app.toast('已收檔 N° ' + D.seqNo(t.no) + ' · ' + (D.CATBY[t.cat] ? D.CATBY[t.cat].zh : D.TYPE_ZH[t.type]) + ' ' + D.fmt(t.amount), { action: '復原', onAction: function () { D.delTx(t.id); } });
+      app.closeSheet(true); if (D.ymOf(t.at) !== app.ym) app.setMonth(D.ymOf(t.at), 'tx'); else app.refresh('tx');
+      var first = D.S.tx.length === 1 && D.S.accounts.length === 1 && !D.S.accounts[0].initial;
+      app.toast('已收檔 N° ' + D.seqNo(t.no) + ' · ' + (D.CATBY[t.cat] ? D.CATBY[t.cat].zh : D.TYPE_ZH[t.type]) + ' ' + D.fmt(t.amount) + (first ? '。「現金」帳戶從 0 算起，到資產晶體可以改成現在的餘額。' : ''), { action: '復原', onAction: function () { D.delTx(t.id); } });
       document.dispatchEvent(new CustomEvent('lg:filed', { detail: t }));
     }, fast ? 60 : 1040);
   });
@@ -391,7 +393,7 @@
   LG.act('exp-json', function () { D.exportJSON().then(function (txt) { app.lastExport = { name: 'ledger-of-days-' + stamp() + '.json', text: txt }; app.toast(download(app.lastExport.name, txt, 'application/json') ? '已匯出 JSON 備份。' : '這個瀏覽器不能下載檔案。'); }); });
   LG.act('exp-csv', function (el) { var list = el && el.getAttribute('data-v') === 'view' && app.viewList ? app.viewList : null, txt = D.exportCSV(list); app.lastExport = { name: 'ledger-of-days-' + stamp() + '.csv', text: txt }; app.toast(download(app.lastExport.name, txt, 'text/csv;charset=utf-8') ? '已匯出 ' + (list || D.S.tx).length + ' 筆交易（CSV）。' : '這個瀏覽器不能下載檔案。'); });
   LG.act('imp-csv', function () { pickFile('.csv,text/csv', function (f) { f.text().then(S.importCSVText); }); });
-  S.importCSVText = function (txt) { return D.importCSV(txt).then(function (r) { app.closeSheet(true); app.refresh('import'); app.toast(r.added ? '已匯入 ' + r.added + ' 筆' + (r.skipped ? '，略過 ' + r.skipped + ' 筆。' + (r.errors[0] || '') : '。') : (r.errors[0] || '沒有可以匯入的資料。')); return r; }); };
+  S.importCSVText = function (txt) { return D.importCSV(txt).then(function (r) { app.closeSheet(true); app.refresh('import'); app.toast(r.added ? '已匯入 ' + r.added + ' 筆' + (r.dups ? '，' + r.dups + ' 筆已經有了所以沒重複加' : '') + (r.skipped ? '，略過 ' + r.skipped + ' 筆。' + (r.errors[0] || '') : '。') : (r.dups ? '這 ' + r.dups + ' 筆都已經在帳上，沒有重複匯入。' : r.errors[0] || '沒有可以匯入的資料。')); return r; }); };
   LG.act('imp-json', function () { pickFile('.json,application/json', function (f) { f.text().then(function (txt) { S.importJSONAsk(txt); }); }); });
   S.importJSONAsk = function (txt) {
     var o; try { o = JSON.parse(txt); } catch (e) { o = null; }

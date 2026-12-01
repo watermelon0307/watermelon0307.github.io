@@ -254,6 +254,7 @@
     else if (name === 'baguette') m = stack([ringV(4, .92, .34, .44, Math.PI / 4), ringV(4, 1.32, .58, .12, Math.PI / 4), ringV(4, 1.32, .58, 0, Math.PI / 4), ringV(4, .86, .34, -.4, Math.PI / 4), ringV(4, .5, .08, -.68, Math.PI / 4)]);
     else if (name === 'hex') m = stack([[0, 1.5, 0], ringV(6, .74, .74, .78, 0), ringV(6, .74, .74, -.62, 0), [0, -1.42, 0]]);
     else if (name === 'brilliant') m = stack([ringV(8, .56, .56, .56, Math.PI / 8), ringV(16, 1.04, 1.04, .2, 0), ringV(16, 1.04, 1.04, .1, 0), [0, -1.12, 0]]);
+    else if (name === 'octa') m = stack([ringV(5, .46, .4, .92, .3), ringV(5, 1.06, .86, .4, .1), ringV(5, 1.0, .9, -.28, .5), ringV(5, .5, .42, -.98, .2)]);
     else m = stack([[0, 1.36, 0], ringV(4, .96, .96, 0, Math.PI / 4), [0, -1.36, 0]]);
     return (CUTS[name] = m);
   }
@@ -358,21 +359,21 @@
     // 植物線稿（壓在右側，章蓋在莖上）
     h += '<g class="tk-flower" clip-path="url(#' + id + 'c)"><g transform="translate(' + (fl === 'valley' ? 196 : 206) + ' ' + (fl === 'valley' ? 0 : fl === 'hydrangea' ? -6 : 6) + ') scale(1.04)">' + A.flowerG(fl, { g: 1 }) + '</g></g>';
     // 存根
-    h += '<text class="t-mono" font-size="6.4" transform="translate(13 ' + (H - 14) + ') rotate(-90)">N° ' + D.seqNo(t.no || 0) + '</text>';
+    h += '<text class="t-mono" font-size="8.4" transform="translate(14 ' + (H - 12) + ') rotate(-90)">N° ' + D.seqNo(t.no || 0) + '</text>';
     h += '<text class="t-num" x="45" y="62" text-anchor="middle" font-size="34">' + D.pad(d.getDate()) + '</text>';
-    h += '<text class="t-mono" x="45" y="27" text-anchor="middle" font-size="6.6">' + A.MONTH_EN[d.getMonth()].slice(0, 3) + ' ' + d.getFullYear() + '</text>';
+    h += '<text class="t-mono" x="45" y="27" text-anchor="middle" font-size="8.6">' + A.MONTH_EN[d.getMonth()].slice(0, 3) + ' ' + d.getFullYear() + '</text>';
     h += '<path class="ln2" d="M27 71h36"/><text class="t-zh" x="45" y="85" text-anchor="middle" font-size="8.6">週' + A.WEEK_ZH[d.getDay()] + '</text>';
-    h += '<text class="t-mono t-dim" x="45" y="97" text-anchor="middle" font-size="6.6">' + D.pad(d.getHours()) + ':' + D.pad(d.getMinutes()) + '</text>';
-    h += A.barcode(25, 110, 40, 14, (t.no || 1) * 31 + 7) + '<text class="t-mono t-dim" x="45" y="134" text-anchor="middle" font-size="4.6">' + D.seqNo(t.no || 0) + '</text>';
+    h += '<text class="t-mono t-dim" x="45" y="98" text-anchor="middle" font-size="9">' + D.pad(d.getHours()) + ':' + D.pad(d.getMinutes()) + '</text>';
+    h += A.barcode(25, 110, 40, 14, (t.no || 1) * 31 + 7) ;
     // 正券
     h += '<g class="tk-mark" transform="translate(91 10) scale(.56)"><g class="ln" style="stroke-width:1.3">' + A.catMarkG(c ? t.cat : t.type) + '</g></g>';
-    h += '<text class="t-mono" x="110" y="20" font-size="6.6">' + esc(en) + '</text><path class="ln2" d="M92 27.5h108"/>';
+    h += '<text class="t-mono" x="110" y="20" font-size="8.2">' + esc(en) + '</text><path class="ln2" d="M92 27.5h108"/>';
     h += '<text class="t-zh tk-cat" x="92" y="50" font-size="17">' + esc(zh) + '</text>';
     h += '<text class="t-zh t-dim" x="92" y="67" font-size="9.6">' + esc(cut(title, 22)) + '</text>';
-    h += '<text class="t-mono t-dim" x="92" y="81" font-size="6.2">' + esc(cut(sub, 30)) + '</text>';
+    h += '<text class="t-mono t-dim" x="92" y="82" font-size="9">' + esc(cut(sub, 30)) + '</text>';
     h += '<text class="t-num tk-amt" x="92" y="' + (H - 17) + '" font-size="29">' + sign + D.num(t.amount) + '</text>';
-    h += '<text class="t-mono t-dim" x="92" y="' + (H - 47) + '" font-size="5.6">' + esc(D.cur().code) + (t.photo ? '  ·  附照片' : '') + '</text>';
-    if (t.demo) h += '<text class="t-mono tk-demo" x="' + (W - 24) + '" y="15" text-anchor="end" font-size="5.6">示範資料 SAMPLE</text>';
+    h += '<text class="t-mono t-dim" x="92" y="' + (H - 47) + '" font-size="8">' + esc(D.cur().code) + (t.photo ? '  ·  附照片' : '') + '</text>';
+    if (t.demo) h += '<text class="t-mono tk-demo" x="' + (W - 24) + '" y="15" text-anchor="end" font-size="8">示範資料</text>';
     h += '</g>';
     // 收訖章
     if (o.stamp !== false) h += '<g class="tk-stamp" transform="translate(' + (o.stampX || 254) + ' ' + (o.stampY || 108) + ') rotate(-13)">' + A.stamp(t.type === 'income' ? 'RECEIVED · 入帳' : t.type === 'expense' ? 'PAID · 付訖' : t.type === 'transfer' ? 'MOVED · 轉帳' : 'SAVED · 存入', D.pad(d.getMonth() + 1) + '.' + D.pad(d.getDate()), 'LEDGER OF DAYS', { r: 21, rough: o.rough }) + '</g>';
@@ -432,6 +433,8 @@
     return h + '</svg>';
   };
 
+  /** 花房裡植株的變換：進度越低放得越大，讓每個階段在罩內都看得清楚（滿開時約佔罩高七成） */
+  A.ghTransform = function (g) { var k = 2.7 - 1.0 * Math.min(1, Math.max(0, g)); return 'translate(' + f(150 - 50 * k) + ' ' + f(305 - 133 * k) + ') scale(' + f(k) + ')'; };
   /** 願望標本的玻璃花房 300×380。goal：{ name, flower }，g＝0–1 進度 */
   A.glasshouse = function (goal, g, o) {
     o = o || {}; var h = '', i, fl = (goal && goal.flower) || 'lily';
@@ -441,8 +444,8 @@
     h += '<path class="mt-glass-thin" d="M56 150H244V330H56Z"/><path class="ln3" d="M96 150V330M204 150V330M150 150V330M56 210H244M56 270H244"/>';
     h += '<path class="mt-glass-thin" d="M56 150C56 96 104 58 150 54C196 58 244 96 244 150Z"/><path class="ln3" d="M150 54C122 68 100 108 96 150M150 54C178 68 200 108 204 150M150 54V150M72 108H228"/>';
     // 盆與花
-    h += '<g class="gh-plant" transform="translate(75 105) scale(1.5)">' + A.flowerG(fl, { g: g, soil: false }) + (A.stage(g) === 0 ? '' : '') + '</g>';
-    if (A.stage(g) === 0) h += '<g transform="translate(75 105) scale(1.5)"><path class="fl-p occ" d="M50 137.5c-3.2 0-4.6-2.2-4.6-4.2 0-2.6 2.2-4.6 4.6-4.6s4.6 2 4.6 4.6c0 2-1.4 4.2-4.6 4.2Z"/></g>';
+    h += '<clipPath id="ghclip"><path d="M60 332V150C60 100 106 64 150 60C194 64 240 100 240 150V332Z"/></clipPath><g class="gh-sway" clip-path="url(#ghclip)"><g class="gh-plant" transform="' + A.ghTransform(g) + '">' + A.flowerG(fl, { g: g, soil: false }) + '</g></g>';
+    if (A.stage(g) === 0) h += '<g transform="' + A.ghTransform(g) + '"><path class="fl-p occ" d="M50 137.5c-3.2 0-4.6-2.2-4.6-4.2 0-2.6 2.2-4.6 4.6-4.6s4.6 2 4.6 4.6c0 2-1.4 4.2-4.6 4.2Z"/></g>';
     h += '<path class="mt-porc" d="M118 306H182L176 331H124Z"/><rect class="mt-porc" x="114" y="300" width="72" height="8" rx="2"/><path class="ln3" d="M124 316h52M126 323h48"/><path class="tx-h1" d="M118 306H182L176 331H124Z"/>';
     // 前方的玻璃與骨架
     h += '<path class="gh-front" d="M56 150C56 96 104 58 150 54C196 58 244 96 244 150V330H56Z"/>';
@@ -613,15 +616,17 @@
   A.instrument = function (d, o) {
     o = o || {}; var cx = 180, cy = 180, h = '', i, b = d.budget || {}, N = 120, lit = b.set ? Math.round(clamp(b.pct) * N) : 0, over = b.set && b.pct > 1 ? Math.round(clamp(b.pct - 1) * N) : 0;
     h += '<svg class="lg-instrument' + (o.cls ? ' ' + o.cls : '') + '" viewBox="0 0 360 360" ' + (o.w ? 'width="' + o.w + '" ' : '') + 'role="img" aria-label="環形儀器' + (b.set ? '：預算已用 ' + Math.round(b.pct * 100) + '%' : '') + '">';
-    h += '<circle class="ln2" cx="' + cx + '" cy="' + cy + '" r="174"/><circle class="ln3" cx="' + cx + '" cy="' + cy + '" r="170.5"/>';
+    // 銀色錶圈：拉絲漸層的圓環、內外倒角線、刻度字刻在圈上
+    var bz = 'M' + (cx - 178) + ' ' + cy + 'a174 174 0 1 0 348 0a174 174 0 1 0 -348 0ZM' + (cx - 165) + ' ' + cy + 'a165 165 0 1 1 330 0a165 165 0 1 1 -330 0Z';
+    h += '<path class="in-bezel mt-silver" fill-rule="evenodd" d="' + bz + '"/><path class="tx-brush" fill-rule="evenodd" d="' + bz + '" style="opacity:.8"/><circle class="in-bevel" cx="' + cx + '" cy="' + cy + '" r="172.4"/><circle class="in-bevel" cx="' + cx + '" cy="' + cy + '" r="166.6"/>';
+    for (i = 0; i < 4; i++) { var bp = pol(cx, cy, 169.6, i * 90); h += '<text class="t-mono in-pc-b" x="' + f(bp[0]) + '" y="' + f(bp[1] + 2) + '" text-anchor="middle" font-size="5.8">' + (i * 25) + '</text>'; }
     // 外圈刻度：直接對應預算使用比例
     h += '<g class="in-ticks">';
     for (i = 0; i < N; i++) {
-      var a = i * 360 / N, on = i < lit, ov = i < over, major = i % 10 === 0, p1 = pol(cx, cy, 166, a), p2 = pol(cx, cy, 166 - (major ? 12 : on ? 9 : 6), a);
+      var a = i * 360 / N, on = i < lit, ov = i < over, major = i % 10 === 0, p1 = pol(cx, cy, 162, a), p2 = pol(cx, cy, 162 - (major ? 12 : on ? 9 : 6), a);
       h += '<path class="in-tk' + (on ? ' on' : '') + (ov ? ' over' : '') + '" style="--i:' + i + '" d="M' + f(p1[0]) + ' ' + f(p1[1]) + 'L' + f(p2[0]) + ' ' + f(p2[1]) + '"/>';
     }
-    [0, 25, 50, 75].forEach(function (v) { var lp = pol(cx, cy, 146, v * 3.6); h += '<text class="t-mono in-pc" x="' + f(lp[0]) + '" y="' + f(lp[1] + 2.2) + '" text-anchor="middle" font-size="6">' + v + '</text>'; });
-    if (b.set) { var pp = pol(cx, cy, 170.5, clamp(b.pace) * 360); h += '<path class="in-pace" d="M' + f(pp[0]) + ' ' + f(pp[1]) + 'l-3 -6h6z" transform="rotate(' + f(clamp(b.pace) * 360 + 180) + ' ' + f(pp[0]) + ' ' + f(pp[1]) + ')"/>'; }
+    if (b.set) { var pp = pol(cx, cy, 165, clamp(b.pace) * 360); h += '<path class="in-pace" d="M' + f(pp[0]) + ' ' + f(pp[1]) + 'l-3 -6h6z" transform="rotate(' + f(clamp(b.pace) * 360 + 180) + ' ' + f(pp[0]) + ' ' + f(pp[1]) + ')"/>'; }
     h += '</g>';
     // 分類預算的內弧
     (d.cats || []).slice(0, 3).forEach(function (c, k) {
@@ -634,11 +639,14 @@
     for (i = 0; i < 24; i++) { var q1 = pol(cx, cy, 126, i * 15), q2 = pol(cx, cy, i % 6 ? 129 : 132, i * 15); h += '<path class="ln3" d="M' + f(q1[0]) + ' ' + f(q1[1]) + 'L' + f(q2[0]) + ' ' + f(q2[1]) + '"/>'; }
     (d.nodes || []).forEach(function (nd, k) {
       var np = pol(cx, cy, 126, k * 90);
-      h += '<g class="in-node" data-node="' + nd.id + '" tabindex="0" role="button" aria-label="' + esc(nd.zh + ' ' + (nd.val || '')) + '" transform="translate(' + f(np[0]) + ' ' + f(np[1]) + ')"><g class="in-node-up"><circle class="in-halo" r="25"/><circle class="in-ring" r="19"/><g transform="scale(.3)">' + A.crystalG(['hex', 'brilliant', 'emerald', 'octa'][k], 20 + k * 37, 14, ['ewallet', 'bank', 'card', 'invest'][k], 'astral') + '</g><text class="t-zh in-nlab" y="33" text-anchor="middle" font-size="9.5">' + esc(nd.zh) + '</text><text class="t-mono in-nen" y="-25" text-anchor="middle" font-size="5">' + esc(nd.en || '') + '</text><circle r="27" fill="transparent"/></g></g>';
+      h += '<g class="in-node" data-node="' + nd.id + '" tabindex="0" role="button" aria-label="' + esc(nd.zh + ' ' + (nd.val || '')) + '" transform="translate(' + f(np[0]) + ' ' + f(np[1]) + ')"><g class="in-node-up"><circle class="in-halo" r="25"/><circle class="mt-silver in-seat" r="21.5"/><circle class="in-ring" r="17.4"/>' + [0, 60, 120, 180, 240, 300].map(function (ca) { return '<path class="in-claw" d="M' + f(Math.cos(ca * RAD) * 17) + ' ' + f(Math.sin(ca * RAD) * 17) + 'L' + f(Math.cos((ca + 7) * RAD) * 23.4) + ' ' + f(Math.sin((ca + 7) * RAD) * 23.4) + '"/>'; }).join('') + '<g transform="scale(.3)">' + A.crystalG(['hex', 'brilliant', 'emerald', 'octa'][k], 20 + k * 37, 14, ['ewallet', 'bank', 'card', 'invest'][k], 'astral') + '</g><text class="t-zh in-nlab" y="33" text-anchor="middle" font-size="9.5">' + esc(nd.zh) + '</text><text class="t-mono in-nen" y="-25" text-anchor="middle" font-size="5">' + esc(nd.en || '') + '</text><circle r="27" fill="transparent"/></g></g>';
     });
     h += '</g>';
     // 中央核心
-    h += '<g class="in-core"><circle class="in-core-bg" cx="' + cx + '" cy="' + cy + '" r="64"/><circle class="ln2" cx="' + cx + '" cy="' + cy + '" r="64"/><circle class="ln3" cx="' + cx + '" cy="' + cy + '" r="59"/>';
+    h += '<g class="in-core"><circle class="mt-silver in-seat" cx="' + cx + '" cy="' + cy + '" r="68"/><circle class="in-core-bg" cx="' + cx + '" cy="' + cy + '" r="62"/>';
+    // 切割晶體核心：八個三角刻面，各自一個方向的明暗
+    for (i = 0; i < 8; i++) { var f1 = pol(cx, cy, 59, i * 45 - 22.5), f2 = pol(cx, cy, 59, i * 45 + 22.5), fm = pol(cx, cy, 30, i * 45); h += '<path class="in-facet f' + (i % 4) + '" d="M' + cx + ' ' + cy + 'L' + f(f1[0]) + ' ' + f(f1[1]) + 'L' + f(f2[0]) + ' ' + f(f2[1]) + 'Z"/><path class="in-facet2 f' + ((i + 1) % 4) + '" d="M' + f(fm[0]) + ' ' + f(fm[1]) + 'L' + f(f1[0]) + ' ' + f(f1[1]) + 'L' + f(f2[0]) + ' ' + f(f2[1]) + 'Z"/>'; }
+    h += '<circle class="ln2" cx="' + cx + '" cy="' + cy + '" r="62"/><circle class="ln3" cx="' + cx + '" cy="' + cy + '" r="59"/><path class="hls" style="stroke-width:2.2;opacity:.55" d="M' + f(pol(cx, cy, 55, -62)[0]) + ' ' + f(pol(cx, cy, 55, -62)[1]) + 'A55 55 0 0 1 ' + f(pol(cx, cy, 55, -20)[0]) + ' ' + f(pol(cx, cy, 55, -20)[1]) + '"/>';
     var oct = ''; for (i = 0; i < 8; i++) { var op = pol(cx, cy, 59, i * 45 + 22.5); oct += (i ? 'L' : 'M') + f(op[0]) + ' ' + f(op[1]); }
     h += '<path class="ln3" d="' + oct + 'Z"/>';
     for (i = 0; i < 8; i++) { var s1 = pol(cx, cy, 59, i * 45 + 22.5), s2 = pol(cx, cy, 64, i * 45 + 22.5); h += '<path class="ln3" d="M' + f(s1[0]) + ' ' + f(s1[1]) + 'L' + f(s2[0]) + ' ' + f(s2[1]) + '"/>'; }

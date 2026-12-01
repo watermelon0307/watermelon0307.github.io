@@ -382,7 +382,7 @@
   A.flowerG = function (id, opts) {
     opts = opts || {}; var g = opts.g == null ? 1 : clamp(opts.g); di = 0;
     var h = opts.soil ? soil(stage(g) === 0) : '';
-    if (stage(g) > 0 || !opts.soil) h += (FL[id] || FL.lily)(Math.max(g, opts.soil ? 0 : .08));
+    if (stage(g) > 0 || !opts.soil) h += (FL[id] || FL.lily)(Math.max(g, opts.soil ? 0 : .16));
     return h;
   };
   /** 一株花的完整 <svg> */

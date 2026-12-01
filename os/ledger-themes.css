@@ -182,13 +182,13 @@
    ===================================================================== */
 #lgroot[data-theme="porcelain"] .lg-bg, #lgroot[data-theme="porcelain"] .lg-page { background-image: linear-gradient(180deg, #F7F9FB 0, transparent 240px), radial-gradient(80% 40% at 0% 60%, rgba(160, 192, 220, .2), transparent 70%), var(--paper); background-size: auto, auto, 256px 256px; }
 #lgroot[data-theme="porcelain"] :is(.btn, .btn-line, .chip, .sec-btn, .lg-fab) { border-radius: 26px; }
-#lgroot[data-theme="porcelain"] .btn { background: linear-gradient(180deg, #7DA2C4, #55799F); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 6px 12px -8px rgba(40, 70, 110, .6); }
+#lgroot[data-theme="porcelain"] .btn { background: linear-gradient(180deg, #5E86AC, #3E6289); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 6px 12px -8px rgba(40, 70, 110, .6); }
 #lgroot[data-theme="porcelain"] :is(.ad-types, .seg) { border-radius: 22px; overflow: hidden; }
 #lgroot[data-theme="porcelain"] .sh-box:not(.sh-side) { border-top: 0; border-radius: 22px 22px 0 0; box-shadow: 0 -1px 0 #fff inset, 0 -16px 34px -22px rgba(40, 70, 110, .5); }
 #lgroot[data-theme="porcelain"] .sh-box:not(.sh-side)::before { content: ""; position: absolute; left: 50%; top: 7px; width: 42px; height: 4px; margin-left: -21px; border-radius: 2px; background: linear-gradient(180deg, #A9B6C4, #DDE4EB); }
 #lgroot[data-theme="porcelain"] .lg-toast { background: #2B3D5A; border-radius: 26px; padding-left: 20px; } #lgroot[data-theme="porcelain"] .lg-toast button { border-radius: 20px; }
 #lgroot[data-theme="porcelain"] .ad-pad .k { border-radius: 16px; background: linear-gradient(180deg, #fff, #EEF2F6); box-shadow: 0 1px 0 #fff inset, 0 2px 4px -2px rgba(60, 86, 120, .3); border-color: rgba(120, 150, 184, .35); }
-#lgroot[data-theme="porcelain"] .ad-pad .k-ok { background: linear-gradient(180deg, #7DA2C4, #55799F); } #lgroot[data-theme="porcelain"] .ad-pad .k-fn { background: none; box-shadow: none; }
+#lgroot[data-theme="porcelain"] .ad-pad .k-ok { background: linear-gradient(180deg, #5E86AC, #3E6289); } #lgroot[data-theme="porcelain"] .ad-pad .k-fn { background: none; box-shadow: none; }
 #lgroot[data-theme="porcelain"] .ad-cats .cat { border-radius: 14px; }
 #lgroot[data-theme="porcelain"] :is(input, select, textarea, .in-money) { border-radius: 10px !important; }
 #lgroot[data-theme="porcelain"] .in-money input, #lgroot[data-theme="porcelain"] .ad .ad-note { border-radius: 0 !important; }
@@ -249,4 +249,70 @@
 .hp-add > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hp-add .pen { position: relative; display: grid; color: #1F3252; } .hp-add .pen svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
 .hp-add b { position: relative; font: 500 17px var(--f-zh); letter-spacing: .3em; color: #1F3252; } .hp-add i { position: relative; font: italic 500 16px var(--f-ital); color: #2E4466; margin-left: auto; }
-#lgroot[data-theme="porcelain"] .lg-fab { background: linear-gradient(180deg, #7DA2C4, #55799F); }
+#lgroot[data-theme="porcelain"] .lg-fab { background: linear-gradient(180deg, #5E86AC, #3E6289); }
+
+/* ---------- 星序金庫：儀器的銀色錶圈、爪鑲節點、刻面核心 ---------- */
+.in-bevel { fill: none; stroke: rgba(255, 255, 255, .5); stroke-width: .5; }
+#lgroot[data-theme="astral"] .in-bezel { stroke: rgba(236, 234, 255, .6); }
+.in-pc-b { fill: #1A2040; font-weight: 500; letter-spacing: .02em; }
+.in-seat { stroke: rgba(236, 234, 255, .55); stroke-width: .6; }
+.in-claw { stroke: #D8D6EE; stroke-width: 2.4; stroke-linecap: round; fill: none; }
+#lgroot[data-theme="astral"] .in-ring { fill: #0B1030; stroke: rgba(170, 170, 230, .55); }
+#lgroot[data-theme="astral"] .in-node.on .in-ring { fill: #141A48; stroke: #CFCBFF; stroke-width: 1.2; }
+#lgroot[data-theme="astral"] .in-core-bg { fill: #080C26; opacity: 1; }
+.in-facet { fill: #8E8CE0; } .in-facet.f0 { opacity: .05; } .in-facet.f1 { opacity: .11; } .in-facet.f2 { opacity: .02; } .in-facet.f3 { opacity: .16; }
+.in-facet2 { fill: #C9C6FF; stroke: rgba(210, 208, 255, .18); stroke-width: .4; } .in-facet2.f0 { opacity: .02; } .in-facet2.f1 { opacity: .07; } .in-facet2.f2 { opacity: .12; } .in-facet2.f3 { opacity: .04; }
+#lgroot[data-theme="astral"] .in-arc { stroke: url(#lg-irid); stroke-width: 2; opacity: .95; }
+
+/* =====================================================================
+   彈層與表單：各主題用自己的語彙，不用通用的圓角膠囊與拖曳把手
+   ===================================================================== */
+.sh-ttl > span { display: none; }
+/* --- 星序金庫：儀器銘牌、刻度撥桿、弧形軌道的紙 --- */
+#lgroot[data-theme="astral"] .sh-box:not(.sh-side) { border-top: 1px solid rgba(206, 204, 250, .55); border-radius: 30px 30px 0 0 / 18px 18px 0 0; box-shadow: 0 -1px 28px -6px rgba(130, 126, 220, .3); }
+#lgroot[data-theme="astral"] .sh-box:not(.sh-side)::before { content: ""; position: absolute; left: 50%; top: -4.5px; width: 8px; height: 8px; margin-left: -4px; transform: rotate(45deg); background: #CFCBFF; box-shadow: 0 0 10px rgba(200, 196, 255, .7); }
+#lgroot[data-theme="astral"] :is(.btn, .lg-fab, .hf-add) { border-radius: 0; clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0 50%); }
+#lgroot[data-theme="astral"] .btn { background: linear-gradient(180deg, #F4F5FD 0, #BDC0DD 46%, #8E92BE 54%, #D8DAF0 100%); color: #0C1233; font-weight: 600; text-shadow: 0 1px 0 rgba(255, 255, 255, .55); box-shadow: none; padding: 0 30px; }
+#lgroot[data-theme="astral"] .btn:active { background: linear-gradient(180deg, #D8DAF0, #8E92BE 50%, #BDC0DD); }
+#lgroot[data-theme="astral"] :is(.btn-line, .sec-btn) { border-radius: 0; border-color: rgba(206, 204, 250, .5); color: #DCD9FF; position: relative; }
+#lgroot[data-theme="astral"] :is(.btn-line, .sec-btn)::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 8px; height: 8px; border-right: 1.5px solid #CFCBFF; border-bottom: 1.5px solid #CFCBFF; }
+#lgroot[data-theme="astral"] .chip { border-radius: 2px; border-color: rgba(170, 170, 230, .28); }
+#lgroot[data-theme="astral"] .chip.on { background: rgba(160, 156, 240, .14); border-color: #CFCBFF; color: #F1F0FF; box-shadow: inset 3px 0 0 #CFCBFF; }
+#lgroot[data-theme="astral"] :is(.ad-types, .seg) { border-radius: 2px; border-color: rgba(170, 170, 230, .4); }
+#lgroot[data-theme="astral"] .ad-types button.on, #lgroot[data-theme="astral"] .seg button.on { background: linear-gradient(180deg, #E6E8F8, #A8ACD2); color: #0C1233; font-weight: 600; }
+#lgroot[data-theme="astral"] :is(.fm, .ad, .tk-search) :is(input[type="text"], input[type="search"], input[type="date"], select, textarea) { border-radius: 0; background: rgba(8, 12, 38, .7); border: 0; border-bottom: 1px solid rgba(206, 204, 250, .5); }
+#lgroot[data-theme="astral"] .ad-pad .k { border-radius: 2px; background: rgba(120, 124, 210, .07); border-color: rgba(170, 170, 230, .22); }
+#lgroot[data-theme="astral"] .ad-pad .k-ok { background: linear-gradient(180deg, #F4F5FD 0, #BDC0DD 46%, #8E92BE 54%, #D8DAF0 100%); color: #0C1233; border-radius: 2px; }
+#lgroot[data-theme="astral"] .ad-pad .k-ok b, #lgroot[data-theme="astral"] .ad-pad .k-ok span { color: #0C1233; }
+#lgroot[data-theme="astral"] .ad-cats .cat { border-radius: 2px; }
+#lgroot[data-theme="astral"] .lg-toast, #lgroot[data-theme="astral"] .lg-toast button { border-radius: 2px; }
+/* --- 雪青物語：蕾絲邊的信紙、緞帶書籤、陶瓷銘牌 --- */
+#lgroot[data-theme="porcelain"] .sh-box:not(.sh-side) { border-radius: 0; border-top: 1px solid #BCC8D6; background-color: #FBFCFD; overflow: visible; box-shadow: 0 -14px 30px -18px rgba(40, 70, 110, .5); }
+#lgroot[data-theme="porcelain"] .sh-box:not(.sh-side)::before { content: ""; left: 0; right: 0; top: -9px; width: auto; height: 10px; margin: 0; border-radius: 0; background: radial-gradient(circle at 50% 100%, #FBFCFD 4.6px, transparent 5.2px) 0 0 / 14px 10px repeat-x; filter: drop-shadow(0 -1px 0 #BCC8D6); }
+#lgroot[data-theme="porcelain"] .sh-box:not(.sh-side)::after { content: ""; position: absolute; right: 30px; top: -1px; width: 22px; height: 54px; background: linear-gradient(90deg, #4C74A0, #7FA3C6 45%, #4C74A0); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%); pointer-events: none; z-index: 3; }
+#lgroot[data-theme="porcelain"] .sh-head { padding-right: 60px; }
+#lgroot[data-theme="porcelain"] .sh-x { margin-right: 4px; }
+#lgroot[data-theme="porcelain"] .btn { border-radius: 10px; background: linear-gradient(180deg, #FFFFFF, #E1E9F2); color: #2A4568; border: 1.5px solid #9DB0C5; box-shadow: 0 0 0 3px #FBFCFD, 0 0 0 4px #BCC8D6, 0 6px 10px -6px rgba(40, 70, 110, .5); font-weight: 600; }
+#lgroot[data-theme="porcelain"] .btn:active { background: linear-gradient(180deg, #E1E9F2, #FFFFFF); }
+#lgroot[data-theme="porcelain"] :is(.btn-line, .sec-btn) { border-radius: 10px; border-color: #9DB0C5; color: #2F4F76; }
+#lgroot[data-theme="porcelain"] .chip { border-radius: 3px; border: 0; background: #E9EFF5; color: #3C5778; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%); padding-right: 22px; }
+#lgroot[data-theme="porcelain"] .chip.on { background: #4F7AA3; color: #fff; }
+#lgroot[data-theme="porcelain"] .ad-types, #lgroot[data-theme="porcelain"] .seg { border-radius: 10px; border-color: #9DB0C5; }
+#lgroot[data-theme="porcelain"] .ad-types button.on, #lgroot[data-theme="porcelain"] .seg button.on { background: #4F7AA3; }
+#lgroot[data-theme="porcelain"] :is(.fm, .ad, .tk-search) :is(input[type="text"], input[type="search"], input[type="date"], select, textarea) { border-radius: 8px; background: #fff; border: 1px solid #B6C4D3; box-shadow: inset 0 1px 2px rgba(60, 86, 120, .12); }
+#lgroot[data-theme="porcelain"] .ad-pad .k-ok { border-radius: 16px; }
+
+/* ---------- 矮螢幕（可視高度 < 760）---------- */
+@media (max-height: 760px) {
+  .hf-sheet { height: 690px; }
+  .hf-totem { top: 52px; left: 104px; width: 270px; height: 270px; }
+  .hf-asset { top: 322px; }
+  .hf-index { top: 462px; }
+  .hf-last { top: 652px; }
+  .hf-nav { height: 56px; } .hf-nav .hf-add { height: 66px; }
+  .ha-inst { zoom: .84; margin-left: 29px; margin-right: 0; margin-bottom: -10px; }
+  .ha-read { min-height: 96px; padding-top: 8px; padding-bottom: 8px; }
+  .ha-rail { height: 84px; margin-top: 2px; }
+  .ha-dock { height: 84px; }
+  .hp-body { padding-bottom: 96px; }
+}
