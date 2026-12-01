@@ -9,6 +9,7 @@ import { createAudio } from './space-audio.js';
 import { createPhoto } from './space-photo.js';
 import * as Collect from './space-collect.js';
 import { createThumbs } from './space-thumb.js';
+import { loadModel } from './space-merge.js';
 
 const T = W3D.T;
 const $ = (s) => document.querySelector(s);
@@ -52,6 +53,7 @@ async function boot() {
     controls: { minDist: def.camera.minDist, maxDist: def.camera.maxDist, minPolar: 0.28, maxPolar: 1.36, pan: true, damping: 0.14, rotateSpeed: 0.9, zoomSpeed: 0.9, bounds: def.camera.bounds }
   });
   stage.stop();                                 // 建置期間先不畫（半成品每幀都要編譯新的 shader）
+  fitCamera();
   stage.rig.define('home', def.camera.home); stage.rig.jump(def.camera.home);
   if (stage.rig.drift) stage.rig.drift(reduced() ? false : { amp: 0.04, speed: 0.12 });
   audio = createAudio({ W3D, stage, theme: def.audioTheme || 'ocean' });
@@ -63,6 +65,7 @@ async function boot() {
   furn = room.furniture; byId = new Map(furn.map((f) => [f.id, f]));
   supports = room.supports || [];
   floorMesh = room.floor;
+  sanitizeLayout();
   furn.forEach((f) => { f.group.userData.fid = f.id; f.group.traverse((o) => { o.userData.fidRoot = f.id; }); applyLayout(f); });
   await restoreMix();
   audio && room.audio && room.audio(audio);
@@ -76,6 +79,32 @@ async function boot() {
   window.addEventListener('pagehide', () => dispose());
   window.__space = { stage, room, ctx, W3D, store: Store, state: S, furn, live, weather, audio: () => audio, setWeather, setTime, intro, openApp, shake: (id) => shakeF(byId.get(id)) };
   await intro();
+}
+/** 構圖：五間房用同一個規則——房子（def.camera.fit.box，預設是整個牆殼）水平置中、佔畫面寬度 fit.width（預設 78%）、垂直中心在 fit.cy。
+    各房間只挑自己的方位與仰角（home 的 pos→look 方向），距離與注視點由這裡算，所以每一間的大小與位置一致。 */
+function fitPose(pose, fit, aspect) {
+  const fov = pose.fov || def.camera.fov, tv = Math.tan(fov * Math.PI / 360), th = tv * aspect;
+  const look = new T.Vector3(...pose.look), p0 = new T.Vector3(...pose.pos), dir = p0.clone().sub(look).normalize();
+  const fwd = dir.clone().negate(), right = new T.Vector3().crossVectors(fwd, new T.Vector3(0, 1, 0)).normalize(), up = new T.Vector3().crossVectors(right, fwd);
+  const b = fit.box || [[-3.97, 0, -3.27], [3.97, 3.2, 3.27]], cs = [];
+  for (const x of [b[0][0], b[1][0]]) for (const y of [b[0][1], b[1][1]]) for (const z of [b[0][2], b[1][2]]) cs.push(new T.Vector3(x, y, z));
+  let d = p0.distanceTo(look); const v = new T.Vector3(), cam = new T.Vector3();
+  for (let it = 0; it < 14; it++) {
+    cam.copy(look).addScaledVector(dir, d); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const c of cs) { v.copy(c).sub(cam); const z = v.dot(fwd), x = v.dot(right) / (z * th), y = v.dot(up) / (z * tv); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    d *= ((x1 - x0) / 2) / (fit.width || 0.78);
+    look.addScaledVector(right, (x1 + x0) / 2 * d * th).addScaledVector(up, ((y1 + y0) / 2 - (fit.cy || 0)) * d * tv);
+  }
+  cam.copy(look).addScaledVector(dir, d);
+  const t = (look.y - (fit.lookY == null ? 0.8 : fit.lookY)) / dir.y;      // 注視點沿視線滑回房間裡（畫面不變），才不會被鏡頭範圍夾住
+  look.addScaledVector(dir, -t);
+  return { pos: cam.toArray(), look: look.toArray(), fov, dist: cam.distanceTo(look) };
+}
+function fitCamera() {
+  const C = def.camera, fit = C.fit; if (fit === false) return;
+  const asp = stage.camera.aspect || 390 / 844, f = Object.assign({ width: 0.78, cy: 0.04 }, fit || {});
+  C.home = fitPose(C.home0 || (C.home0 = C.home), f, asp); C.homeDist = C.home.dist;
+  if (C.deco) { const dp = fitPose(Object.assign({ fov: C.fov }, C.deco0 || (C.deco0 = C.deco)), Object.assign({}, f, { width: f.decoWidth || 0.9, cy: f.decoCy == null ? 0.34 : f.decoCy }), asp); C.deco = { pos: dp.pos, look: dp.look }; }
 }
 /** 引擎的 velvet 會把顏色乘 0.4 再存進參數，每次換畫質重建都再乘一次 → 越切越黑。這裡用原色重建。 */
 function fixVelvet(swap) {
@@ -120,6 +149,7 @@ function frame(dt, t) {
     w.cur = w.cur == null ? target : w.cur + (target - w.cur) * (1 - Math.exp(-dt * 7));
     w.group.scale.y = w.cur * (w.intro == null ? 1 : w.intro);
     w.group.visible = w.group.scale.y > 0.002;
+    if (w.detail && w.detail.length) { const show = w.cur > 0.36; if (show !== w.detailOn) { w.detailOn = show; for (const o of w.detail) o.visible = show; } }
   });
   if (frameN % 3 === 0) readout();
   if (selected && selected.group && frameN % 2 === 0) placeCard();
@@ -132,9 +162,22 @@ function readout() {
 }
 
 /* ───────────────────────── 家具：版面、挑選、動作 ───────────────────────── */
+const lvl = (x, z) => (room && room.levelAt ? room.levelAt(x, z) : 0);
+/** 舊存檔：房間格局改版過（def.layoutV 不同）→ 內建家具回到新的預設位置（混搭擺件留著）；座標壞掉、跑出房間、放在已經不存在的家具上 → 回到預設。 */
+function sanitizeLayout() {
+  const B = room.bounds, lv = def.layoutV || 1; let dirty = false;
+  if ((rs.lv || 1) !== lv) { for (const id in rs.layout) if (id.indexOf('mix:') !== 0) { delete rs.layout[id]; dirty = true; } rs.lv = lv; dirty = true; }
+  for (const id in rs.layout) {
+    const L = rs.layout[id], f = byId.get(id); if (!f && id.indexOf('mix:') !== 0) { delete rs.layout[id]; dirty = true; continue; }
+    let bad = !L || !Number.isFinite(L.x) || !Number.isFinite(L.z) || (L.y != null && !Number.isFinite(L.y)) || L.x < B.minX - 0.6 || L.x > B.maxX + 0.6 || L.z < B.minZ - 0.6 || L.z > B.maxZ + 0.6;
+    if (!bad && L.on && !byId.has(L.on) && !(rs.mix || []).some((m) => m.id === L.on)) bad = true;
+    if (bad) { delete rs.layout[id]; dirty = true; }
+  }
+  if (dirty) Store.save(true);
+}
 function applyLayout(f, anim) {
   const L = rs.layout[f.id] || f.home;
-  const to = { x: L.x, y: L.y || 0, z: L.z };
+  const to = { x: L.x, y: f.kind === 'floor' ? lvl(L.x, L.z) : (L.y || 0), z: L.z };
   if (anim && !reduced()) { W3D.anim.tween(f.group.position, [to.x, to.y, to.z], 420, { ease: 'out' }); W3D.anim.tween(f.group.rotation, { y: L.ry || 0 }, 420, { ease: 'out' }); }
   else { f.group.position.set(to.x, to.y, to.z); f.group.rotation.y = L.ry || 0; }
   f.on = L.on || null;
@@ -262,7 +305,7 @@ function wireStage() {
       if (!(live.mode === 'deco' || movingF === f)) return;
       e.capture(); clearTimeout(pendingOpen); actToken++; hideCard();
       const p0 = stage.pointOnPlane(e.x, e.y, f.kind === 'floor' ? 0 : f.group.position.y) || f.group.position;
-      drag = { f, off: new T.Vector3(f.group.position.x - p0.x, 0, f.group.position.z - p0.z), kids: furn.filter((k) => k.on === f.id).map((k) => ({ k, dx: k.group.position.x - f.group.position.x, dy: k.group.position.y - f.group.position.y, dz: k.group.position.z - f.group.position.z })), lift: 0, sx: 0, rev: 0, t0: 0, last: { x: e.x, y: e.y } };
+      drag = { f, off: new T.Vector3(f.group.position.x - p0.x, 0, f.group.position.z - p0.z), kids: furn.filter((k) => k.on === f.id).map((k) => ({ k, dx: k.group.position.x - f.group.position.x, dy: k.group.position.y - f.group.position.y, dz: k.group.position.z - f.group.position.z })), lift: 0, sx: 0, rev: 0, t0: 0, last: { x: e.x, y: e.y }, lv: lvl(f.group.position.x, f.group.position.z) };
       W3D.anim.tween(f.group.position, { y: f.group.position.y + 0.14 }, 160, { ease: 'out' });
       audio && audio.sfx('switch');
     } else if (e.phase === 'move' && drag) dragMove(e);
@@ -282,20 +325,22 @@ function dragMove(e) {
     if (!ok) { drag.bad = true; return; } drag.bad = false;
     const dx = mx - f.group.position.x, dz = mz - f.group.position.z;
     f.group.position.x = mx; f.group.position.z = mz;
-    drag.kids.forEach((o) => { o.k.group.position.x += dx; o.k.group.position.z += dz; });
+    const lv = lvl(mx, mz), dy = lv - drag.lv; if (dy) { drag.lv = lv; f.group.position.y += dy; }     // 拖上／拖下平台
+    drag.kids.forEach((o) => { o.k.group.position.x += dx; o.k.group.position.z += dz; o.k.group.position.y += dy; });
   } else {
     const hit = stage.pick(e.x, e.y, supports.concat(floorMesh ? [floorMesh] : []), { recursive: false });
     if (!hit) return;
     const own = hit.object.userData.owner || null;
     const [hx, hz] = halfExt(f, f.group.rotation.y);
     const B = room.bounds, x = clamp(hit.point.x, B.minX + hx, B.maxX - hx), z = clamp(hit.point.z, B.minZ + hz, B.maxZ - hz);
-    f.group.position.set(x, hit.point.y + 0.14, z); f.on = own; drag.restY = hit.point.y;
+    const py = own ? hit.point.y : lvl(x, z) + 0.02;
+    f.group.position.set(x, py + 0.14, z); f.on = own; drag.restY = py;
   }
 }
 function dragEnd() {
   const d = drag, f = d.f; drag = null;
   const L = rs.layout[f.id] || f.home;
-  const rest = f.kind === 'floor' ? 0 : (d.restY != null ? d.restY : (L.y || 0));
+  const rest = f.kind === 'floor' ? lvl(f.group.position.x, f.group.position.z) : (d.restY != null ? d.restY : (L.y || 0));
   W3D.anim.tween(f.group.position, { y: rest }, 280, { ease: 'outBack' });
   d.kids.forEach((o) => saveLayout(o.k));
   setTimeout(() => saveLayout(f), 320); audio && audio.sfx('plop');
@@ -538,7 +583,7 @@ async function mixSource(theme) {
 }
 async function loadMixModel(theme, item) {
   const src = await mixSource(theme), canon = src.d.canon || {};
-  const m = await W3D.assets.model('../assets/models/space/' + src.d.dir + '/' + item.glb + '.glb');
+  const m = await loadModel(W3D, '../assets/models/space/' + src.d.dir + '/' + item.glb + '.glb');
   m.traverse((o) => { if (o.isMesh && o.material) { if (canon[o.material.name]) o.material.name = canon[o.material.name]; o.userData.mn = o.material.name; } });
   W3D.assets.applyMaterials(m, src.table, { cache: src.cache });
   m.traverse((o) => { if (o.isMesh) o.castShadow = item.kind !== 'surface'; });
@@ -560,7 +605,7 @@ async function spawnMix(rec, fresh) {
   const fp = isCol ? item.fp * 1.2 : (item.fp || [0.8, 0.8]);
   const f = { id: rec.id, name: item.name, kind, group: g, footprint: Array.isArray(fp) ? fp : [fp, fp], home: { x: 0, y: 0, z: 0, ry: 0 }, tip: item.tip || (isCol ? item.hint + '，解鎖的收藏品。' : '從' + Collect.THEME_NAME[rec.theme] + '搬來的擺件。'), mix: true, def: { scale: sc }, theme: rec.theme };
   const coffee = byId.get('coffee');
-  if (kind === 'surface' && coffee) { const k = (rs.mix || []).findIndex((m) => m.id === rec.id); f.home = { x: coffee.group.position.x + (k % 3 - 1) * 0.28, z: coffee.group.position.z + 0.28 * (Math.floor(k / 3) % 2 ? 1 : -1), y: coffee.topY || 0.44, ry: 0, on: 'coffee' }; }
+  if (kind === 'surface' && coffee) { const k = (rs.mix || []).findIndex((m) => m.id === rec.id); f.home = { x: coffee.group.position.x + (k % 3 - 1) * 0.28, z: coffee.group.position.z + 0.28 * (Math.floor(k / 3) % 2 ? 1 : -1), y: (coffee.topY || 0.44) + lvl(coffee.group.position.x, coffee.group.position.z), ry: 0, on: 'coffee' }; }
   else { const sp = freeSpot(f); f.home = { x: sp.x, y: 0, z: sp.z, ry: 0 }; }
   f.act = async (c, ff) => { audio && audio.sfx('chime'); const y0 = ff.group.position.y; await W3D.anim.tween(ff.group.position, { y: y0 + 0.16 }, 180, { ease: 'out' }); W3D.anim.tween(ff.group.position, { y: y0 }, 420, { ease: 'outBack' }); stat('mix'); say(ff.name); return false; };
   f.actions = [{ id: 'rm', n: '收回', fn: () => removeMix(f) }];

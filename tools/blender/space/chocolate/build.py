@@ -24,40 +24,6 @@ furn.STYLE.update(dict(
 HEARTF = [(0.0, -0.1), (0.05, -0.14), (0.11, -0.12), (0.13, -0.06), (0.13, 0.06), (0.11, 0.12), (0.05, 0.14), (0.0, 0.1)]
 
 
-def wall_kw():
-    return dict(body_mat='plaster_navy', wain_mat='ceramic_pearl', trim_mat='darkWood_teak', frame_mat='brass', wain_h=1.0, panels=True, frame_prof=HEARTF, door_mat='darkWood_teak')
-
-
-def scallop_valance(cx, z, w, n=9, mat='ceramic_pearl'):
-    """窗上方的荷葉邊簷篷。"""
-    return [B.uvsphere('sc', w / n * 0.62, (cx - w / 2 + (i + 0.5) * w / n, -0.16, z), 12, 8, mat) for i in range(n)]
-
-
-def build_wall_a():       # 後牆：圓拱大窗（奶油框）＋荷葉邊簷篷
-    cx = -0.9
-    big = [(x + cx, z) for x, z in arch_round(2.3, 0.98, 1.9, 0.7, 22)]
-    bars = [(cx, 1.85, 2.3, 0.04), (cx - 0.38, 1.7, 0.035, 1.4), (cx + 0.38, 1.7, 0.035, 1.4)]
-    return make_wall('WallA', 7.6, [big], bars, extra=lambda: scallop_valance(cx, 2.78, 2.3, 8, 'oak_bleach'), **wall_kw())
-
-
-def build_wall_b():       # 右牆：兩扇愛心窗
-    cuts = [heart_outline(-1.35, 1.9, 0.5), heart_outline(1.35, 1.9, 0.5)]
-    return make_wall('WallB', 6.24, cuts, [], **wall_kw())
-
-
-def build_wall_c():       # 左牆：圓拱巧克力門（金色門把）＋愛心小窗
-    cx = -0.9
-    door = [(x + cx, z) for x, z in arch_round(1.1, -0.05, 1.45, 0.6, 16)]
-    cuts = [heart_outline(1.4, 1.9, 0.45)]
-    return make_wall('WallC', 6.24, cuts, [], door=(door, cx, cx + 0.55), **wall_kw())
-
-
-def build_floor():
-    """棋盤格地板（貼圖在網頁端畫）＋可可棕底座、玫瑰金裙邊。"""
-    inl = [B.lathe('inl', [(1.9, 0.004), (1.96, 0.004), (1.96, 0.01), (1.9, 0.01)], 96, 'brass', close=True)]
-    return make_floor('marble_floor', 'blackStone_navy', 'brass', inl)
-
-
 def heart_solid(name, s, th, mat, bev=0.012):
     o = B.extrude_outline(name, heart_outline(0, 0, s), th, mat, axis='Z')
     B.bevel(o, th * 0.35, 3)
@@ -138,8 +104,9 @@ def build_cards():
 
 
 ASSETS = dict(furn.ASSETS)
+for _k in ('floor', 'rug'):      # 建築、地板、地毯改由 arch.py 產生（第二輪）
+    ASSETS.pop(_k, None)
 ASSETS.update({
-    'wall_a': ('wall_a', build_wall_a), 'wall_b': ('wall_b', build_wall_b), 'wall_c': ('wall_c', build_wall_c), 'floor': ('floor', build_floor),
     'choco': ('choco', build_choco), 'cards': ('cards', build_cards),
 })
 

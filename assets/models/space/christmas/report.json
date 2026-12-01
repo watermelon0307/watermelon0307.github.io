@@ -4232,20 +4232,20 @@
     "ngons": 62,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.60973,
+    "signed_volume": 0.599109,
     "size_m": [
-     7.2447,
-     5.2138,
+     6.958,
+     5.2418,
      1.3563
     ],
     "min": [
-     -3.4447,
-     -3.2088,
+     -3.398,
+     -3.1468,
      0.0
     ],
     "max": [
-     3.8,
-     2.005,
+     3.56,
+     2.095,
      1.3563
     ],
     "materials": [
@@ -4274,10 +4274,10 @@
   ],
   "glb": {
    "file": "deco.glb",
-   "bytes": 216500,
-   "kb": 211.4,
+   "bytes": 217096,
+   "kb": 212.0,
    "tris": 5892,
-   "verts": 5269,
+   "verts": 5287,
    "meshes": 1,
    "primitives": 13,
    "materials": [
@@ -4308,17 +4308,17 @@
     "TEXCOORD_0"
    ],
    "bbox_yup_min": [
-    -3.4447,
+    -3.398,
     0,
-    -2.005
+    -2.095
    ],
    "bbox_yup_max": [
-    3.8,
+    3.56,
     1.3563,
-    3.2088
+    3.1468
    ],
    "generator": "Khronos glTF Blender I/O v5.3.43"
   },
-  "seconds": 0.23
+  "seconds": 0.26
  }
 }

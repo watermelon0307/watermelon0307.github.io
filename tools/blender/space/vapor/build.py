@@ -32,27 +32,6 @@ def mullions(w, n, z0=0.5, z1=3.0):
     return [(-w / 2 + (k + 1) * w / (n + 1), (z0 + z1) / 2, 0.045, z1 - z0) for k in range(n)] + [(0, 1.7, w - 0.2, 0.04)]
 
 
-def build_wall_a():       # 後牆：整面玻璃（鉻框、六格）
-    return make_wall('WallA', 7.6, [], mullions(7.6, 5), **glass_kw())
-
-
-def build_wall_b():       # 右牆：整面玻璃
-    return make_wall('WallB', 6.24, [], mullions(6.24, 4), **glass_kw())
-
-
-def build_wall_c():       # 左牆：玻璃牆＋圓弧玻璃門
-    cx = -0.9
-    door = [(x + cx, z) for x, z in arch_round(1.1, -0.05, 1.5, 0.6, 16)]
-    bars = mullions(6.24, 4)
-    return make_wall('WallC', 6.24, [], bars, door=(door, cx, cx + 0.55), **glass_kw())
-
-
-def build_floor():
-    """珍珠白拋光地板：鏡面質感，中央一圈鉻環。"""
-    inl = [B.lathe('inl', [(r0, 0.004), (r1, 0.004), (r1, 0.012), (r0, 0.012)], 96, 'brass', close=True) for r0, r1 in ((2.1, 2.14), (1.2, 1.22))]
-    return make_floor('marble_floor', 'blackStone_navy', 'brass', inl)
-
-
 def torus(name, R, r, mat, seg=48, rseg=14):
     prof = [(R + r * math.cos(TAU * k / rseg), r * math.sin(TAU * k / rseg)) for k in range(rseg + 1)]
     return B.lathe(name, prof, seg, mat, close=False)
@@ -109,8 +88,9 @@ def build_prism():
 
 
 ASSETS = dict(furn.ASSETS)
+for _k in ('floor', 'rug'):      # 建築、地板、地毯改由 arch.py 產生（第二輪）
+    ASSETS.pop(_k, None)
 ASSETS.update({
-    'wall_a': ('wall_a', build_wall_a), 'wall_b': ('wall_b', build_wall_b), 'wall_c': ('wall_c', build_wall_c), 'floor': ('floor', build_floor),
     'fluid': ('fluid', build_fluid), 'sculpt': ('sculpt', build_sculpt), 'crystal': ('crystal', build_prism),
 })
 

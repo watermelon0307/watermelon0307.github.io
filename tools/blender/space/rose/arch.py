@@ -242,13 +242,13 @@ def build_deco():
         return o
 
     # 兩只大花瓶（右前與左前角落，靠近中央走道）
-    for (x, z) in ((3.1, 1.2), (-3.2, 2.95)):
+    for (x, z) in ((2.1, 2.8), (-3.2, 2.95)):
         ps.append(vase(x, z, 0.62))
         ps += roses(x, z, 0.5, 8, 0.28)
     # 書堆＋地球儀邊桌（左後，窗旁）
     # 金色大立燭台 ×2 放在地毯兩端不干涉家具
     # 邊桌＋書堆＋花束
-    sx, sz = 3.15, 2.35
+    sx, sz = 2.3, -1.85
     top = cyl('sbt', 0.28, 0.03, (sx, sz, 0.64), 'marble_black', 28, uv=0.6)
     leg = lat('sbl', [(0.0, 0.0), (0.2, 0.0), (0.1, 0.05), (0.05, 0.12), (0.045, 0.6), (0.0, 0.62)], 'gold_antique', seg=20, uv=None, sub=1)
     B.move(leg, loc=(sx, sz, 0))
@@ -263,15 +263,98 @@ def build_deco():
         pass
     # 靠右牆的大盆蕨類＋圓凳
     pot = lat('pot', [(0.0, 0.0), (0.2, 0.0), (0.27, 0.3), (0.29, 0.34), (0.0, 0.34)], 'ceramic_bone', seg=24, uv=0.6, sub=1)
-    B.move(pot, loc=(3.2, -1.05, 0))
+    fx, fz = 3.32, -1.78
+    B.move(pot, loc=(fx, fz, 0))
     ps.append(pot)
     for k in range(18):
         a = TAU * k / 18
-        pts = [(3.2, -1.05, 0.33), (3.2 + math.cos(a) * 0.25, -1.05 + math.sin(a) * 0.25, 0.7 + 0.1 * rnd.random()), (3.2 + math.cos(a) * 0.5, -1.05 + math.sin(a) * 0.5, 0.55 + 0.15 * rnd.random())]
+        pts = [(fx, fz, 0.33), (fx + math.cos(a) * 0.25, fz + math.sin(a) * 0.25, 0.7 + 0.1 * rnd.random()), (fx + math.cos(a) * 0.5, fz + math.sin(a) * 0.5, 0.55 + 0.15 * rnd.random())]
         ps.append(tube('fern', pts, 0.008, 'ceramic_leaf', res=6))
-        lf = B.extrude_outline('fl', [(0, 0), (0.1, 0.03), (0.28, 0.0), (0.1, -0.03)], 0.004, 'ceramic_leaf', axis='Z')
-        B.move(lf, rot_deg=(-35, 0, math.degrees(a)), loc=(3.2 + math.cos(a) * 0.12, -1.05 + math.sin(a) * 0.12, 0.45 + 0.1 * rnd.random()))
+        lf = B.extrude_outline('fl', [(0, 0), (0.1, 0.03), (0.28, 0.0), (0.1, -0.03)], 0.008, 'ceramic_leaf', axis='Z')
+        B.move(lf, rot_deg=(-35, 0, math.degrees(a)), loc=(fx + math.cos(a) * 0.12, fz + math.sin(a) * 0.12, 0.45 + 0.1 * rnd.random()))
         ps.append(lf)
+    # —— 第二階段加的擺設：地球儀、絲絨腳凳、落地燭台一對、茶車、鳥籠架、地上的靠墊與書 —— //
+    def globe(x, z):
+        base = lat('gb', [(0.0, 0.0), (0.17, 0.0), (0.17, 0.03), (0.05, 0.07), (0.03, 0.5), (0.05, 0.56), (0.0, 0.56)], 'gold_antique', seg=20, uv=None, sub=1)
+        B.move(base, loc=(x, z, 0))
+        ball = B.uvsphere('globe', 0.19, (x, z, 0.82), 24, 16, 'marble_black')
+        B.uv_lathe(ball, 0.5)
+        ring = ring3d('mer', [(0.2, -0.012), (0.225, -0.012), (0.225, 0.012), (0.2, 0.012)], 32, 'gold_antique')
+        B.move(ring, rot_deg=(90, 0, 25), loc=(x, z, 0.82))
+        eq = ring3d('eq', [(0.192, -0.006), (0.2, -0.006), (0.2, 0.006), (0.192, 0.006)], 32, 'gold_antique')
+        B.move(eq, rot_deg=(20, 0, 0), loc=(x, z, 0.82))
+        return [base, ball, ring, eq]
+
+    def ottoman(x, z, ang=0.0):
+        seat = rbox('ot', (0.72, 0.46, 0.2), (0, 0, 0.3), 'velvet_wine', bev=0.06, seg=3, uv=0.4)
+        skirt = rbox('ot2', (0.7, 0.44, 0.1), (0, 0, 0.16), 'velvet_rose', bev=0.02, uv=0.4)
+        o = [seat, skirt]
+        for (dx, dy) in ((-0.28, -0.16), (0.28, -0.16), (-0.28, 0.16), (0.28, 0.16)):
+            o.append(lat('ol', [(0.0, 0.0), (0.02, 0.0), (0.035, 0.05), (0.03, 0.11), (0.0, 0.11)], 'gold_antique', seg=10, uv=None, sub=0))
+            B.move(o[-1], loc=(dx, dy, 0))
+        for q in o:
+            B.move(q, rot_deg=(0, 0, ang), loc=(x, z, 0))
+        return o
+
+    def torchere(x, z, h=1.45):
+        st = lat('tc', [(0.0, 0.0), (0.14, 0.0), (0.14, 0.03), (0.05, 0.08), (0.03, 0.3), (0.045, 0.36), (0.025, 0.42), (0.022, h - 0.12), (0.06, h - 0.06), (0.09, h - 0.03), (0.09, h), (0.0, h)], 'gold_antique', seg=18, uv=None, sub=1)
+        B.move(st, loc=(x, z, 0))
+        wax = cyl('wx', 0.035, 0.22, (x, z, h), 'wax_cream', 12, uv=None)
+        fl = B.uvsphere('fl', 1.0, (0, 0, 0), 8, 6, 'emissive_amber')
+        B.move(fl, scale=(0.022, 0.022, 0.05), loc=(x, z, h + 0.27))
+        return [st, wax, fl]
+
+    def tea_cart(x, z, ang=0.0):
+        o = []
+        for zz in (0.3, 0.68):
+            o.append(rbox('tray', (0.78, 0.44, 0.03), (0, 0, zz), 'marble_black', bev=0.008, uv=0.5))
+            o.append(rbox('rim', (0.8, 0.46, 0.02), (0, 0, zz + 0.03), 'gold_antique', bev=0.006, uv=None))
+        for (dx, dy) in ((-0.36, -0.2), (0.36, -0.2), (-0.36, 0.2), (0.36, 0.2)):
+            o.append(cyl('post', 0.014, 0.74, (dx, dy, 0.06), 'gold_antique', 10, uv=None))
+            o.append(B.uvsphere('wh', 0.045, (dx, dy, 0.045), 10, 8, 'gold_antique'))
+        pot = lat('tp', [(0.0, 0.0), (0.06, 0.0), (0.09, 0.05), (0.085, 0.11), (0.05, 0.14), (0.02, 0.15), (0.02, 0.17), (0.0, 0.17)], 'ceramic_bone', seg=18, uv=None, sub=1)
+        B.move(pot, loc=(-0.15, 0.02, 0.73))
+        o.append(pot)
+        o.append(tube('spout', [(-0.07, 0.02, 0.78), (-0.01, 0.02, 0.8), (0.02, 0.02, 0.85)], 0.012, 'ceramic_bone', res=5, bres=2))
+        for (dx, dy) in ((0.12, -0.08), (0.24, 0.08)):
+            cup = lat('cup', [(0.0, 0.0), (0.025, 0.0), (0.04, 0.045), (0.035, 0.045), (0.0, 0.01)], 'ceramic_bone', seg=12, uv=None, sub=0)
+            B.move(cup, loc=(dx, dy, 0.735))
+            sau = lat('sau', [(0.0, 0.0), (0.06, 0.0), (0.065, 0.008), (0.0, 0.008)], 'gold_antique', seg=12, uv=None, sub=0)
+            B.move(sau, loc=(dx, dy, 0.727))
+            o += [cup, sau]
+        for i, (c, w2) in enumerate((('leather_wine', 0.3), ('leather_black', 0.26), ('paper_aged', 0.22))):
+            b = rbox('bk', (w2, 0.2, 0.04), (0.05 + 0.02 * i, 0.0, 0.34 + 0.04 * i + 0.02), c, bev=0.004, uv=0.3)
+            o.append(b)
+        for q in o:
+            B.move(q, rot_deg=(0, 0, ang), loc=(x, z, 0))
+        return o
+
+    def birdcage(x, z):
+        st = lat('bs', [(0.0, 0.0), (0.16, 0.0), (0.16, 0.03), (0.04, 0.08), (0.02, 1.0), (0.0, 1.0)], 'gold_antique', seg=16, uv=None, sub=1)
+        B.move(st, loc=(x, z, 0))
+        o = [st, cyl('cb', 0.17, 0.03, (x, z, 1.0), 'gold_antique', 20, uv=None)]
+        for k in range(12):
+            a = TAU * k / 12
+            o.append(tube('bar', [(x + math.cos(a) * 0.16, z + math.sin(a) * 0.16, 1.02), (x + math.cos(a) * 0.16, z + math.sin(a) * 0.16, 1.32), (x + math.cos(a) * 0.09, z + math.sin(a) * 0.09, 1.45), (x, z, 1.5)], 0.005, 'gold_antique', res=6, bres=2))
+        o.append(ring3d('cr', [(0.155, 1.17), (0.168, 1.17), (0.168, 1.185), (0.155, 1.185)], 20, 'gold_antique'))
+        B.move(o[-1], loc=(x, z, 0))
+        o.append(B.uvsphere('top', 0.025, (x, z, 1.52), 8, 6, 'gold_antique'))
+        rose = lat('rose', [(0.0, 0.0), (0.05, 0.0), (0.07, 0.04), (0.055, 0.085), (0.03, 0.1), (0.0, 0.075)], 'velvet_rose', seg=14, uv=None, sub=0, radial=lambda ii, t, rr, zz: rr * (1 + 0.15 * math.cos(t * 5)))
+        B.move(rose, loc=(x, z, 1.05))
+        o.append(rose)
+        return o
+
+    def cushion(x, z, col, ang, s=0.34):
+        c = rbox('cu', (s, s, 0.1), (0, 0, 0), col, bev=0.045, seg=3, uv=0.4)
+        B.move(c, rot_deg=(rnd.uniform(-5, 5), rnd.uniform(-5, 5), ang), loc=(x, z, 0.055))
+        return [c]
+
+    ps += globe(-2.55, -0.28)
+    ps += ottoman(-1.05, -1.52, 6)
+    ps += torchere(0.31, -2.72) + torchere(-2.02, -2.05, 1.3)
+    ps += tea_cart(-0.35, 1.5, -12)
+    ps += birdcage(-0.25, 2.82)
+    ps += cushion(-0.75, 2.45, 'velvet_rose', 25) + cushion(-0.55, 2.62, 'velvet_wine', -15, 0.3)
     # 散落的玫瑰花瓣（扁平小片，12 片）
     for k in range(16):
         x, z = rnd.uniform(-2.4, 2.4), rnd.uniform(-1.8, 2.4)

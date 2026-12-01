@@ -1,19 +1,25 @@
 /* WARMTH 3D SPACE · 蒸汽夢境 Vapor Dream（對應開場主題「蒸汽夢境」vapor）。
-   一間虹彩玻璃亭：玻璃牆與鉻框、珍珠白烤漆與絲絨、拋光地板；窗外是粉紫薄荷的漸層天空與漂浮的珍珠球、鉻環。
+   一間漂浮在霓虹格線上的虹彩玻璃亭：深靛紫的拱廊牆與鉻框、深色鏡面地板，後牆大拱窗前是錯層的「懸浮圓台」（玫瑰石檯面、圓弧虹彩玻璃隔屏、鉻環吊燈）；
+   家具是珍珠白烤漆配鉻，每件各有一個重點色（珊瑚粉沙發、青綠衣櫃、桃色梳妝台、亮粉吧台…），窗外是粉紫薄荷的漸層天空與漂浮的珍珠球、鉻環。
+   格局：門在後牆右側；左牆是展示櫃、電視、梳妝台；電腦桌是前面的中島；主角流體雕塑在右側圓台。
    家具與建築是 Blender 做的 GLB（tools/blender/space/vapor），組裝在 space-kit.js；這裡放材質、窗外、主角（流體雕塑、懸浮雕塑、稜鏡）與專屬互動：
    觸碰流體、旋轉雕塑、改變光線折射、切換空間色彩。介面同 space-room-ocean.js 檔頭。 */
 import { buildRoom } from './space-kit.js';
 import { makeSky, makeHalo, ring, drift, glow, dotMap } from './space-sky.js';
+import * as TX from './space-tex.js';
+import { vista } from './space-vista.js';
 
 const PI = Math.PI;
+const DECK = { x: 0, z: -1.75, r: 1.85, h: 0.2 };   // 懸浮圓台（和 tools/blender/space/vapor/arch.py 的 DCX／DCZ／DR／DH 同一組數字）
 const WALLS = [
-  { id: 'lilac', name: '薰衣草', css: '#a994e0' }, { id: 'pearl', name: '珍珠白', css: '#e6e0f2' }, { id: 'peach', name: '蜜桃', css: '#f0aca8' }, { id: 'mint', name: '薄荷', css: '#8edcc2' }, { id: 'sky', name: '天空', css: '#98c0f0' }
+  { id: 'lilac', name: '暮光紫', css: '#3d2c96' }, { id: 'pearl', name: '珍珠白', css: '#d6ccec' }, { id: 'peach', name: '莓果', css: '#b83a78' }, { id: 'mint', name: '潟湖', css: '#1d7f86' }, { id: 'sky', name: '午夜藍', css: '#243a9a' }
 ];
+const tiles = (pal, o = {}) => (W) => { const T = W.T, tx = TX.mirrorTiles(T, W, { pal }); const m = new T.MeshPhysicalMaterial({ map: tx.map, bumpMap: tx.bump, bumpScale: 0.4, roughness: 0.14, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.5, iridescence: 0.6, iridescenceIOR: 1.5, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 480, color: o.color || '#ffffff' }); m.userData.w3dKeep = true; return m; };
 const FLOORS = [
-  { id: 'pearl', name: '暮光珍珠', css: '#9c8cd2', make: (W) => W.mat.marble({ tone: 'white', polish: 0.95, repeat: [1.6, 1.3], color: '#9c8cd2' }) },
-  { id: 'rose', name: '玫瑰石', css: '#f0c0d0', make: (W) => W.mat.marble({ tone: 'rose', polish: 0.95, repeat: [1.6, 1.3] }) },
-  { id: 'mint', name: '薄荷石', css: '#a8e0c8', make: (W) => W.mat.marble({ tone: 'green', polish: 0.95, repeat: [1.6, 1.3] }) },
-  { id: 'mirror', name: '鏡面黑', css: '#20202a', make: (W) => W.mat.blackStone({ polish: 1, repeat: [4, 4] }) }
+  { id: 'pearl', name: '暮光鏡面', css: '#2a2078', make: tiles(['#30268a', '#150b48', '#b8a8ff']) },
+  { id: 'rose', name: '玫瑰鏡面', css: '#c8508a', make: tiles(['#d86a9a', '#6a1e5a', '#ffd8ec']) },
+  { id: 'mint', name: '潟湖鏡面', css: '#2a9a96', make: tiles(['#3ab0a8', '#0e3a5a', '#d0fff4']) },
+  { id: 'mirror', name: '黑曜鏡面', css: '#14101e', make: tiles(['#2a2438', '#0a0814', '#b8b0e8']) }
 ];
 const FRAMES = [
   { id: 'chrome', name: '鉻銀', css: '#eef1f5' }, { id: 'rose', name: '玫瑰金屬', css: '#f0b8c0' }, { id: 'champ', name: '香檳', css: '#e8d8b0' }, { id: 'sky', name: '冰藍', css: '#b8d8ff' }
@@ -27,23 +33,34 @@ const MOODS = [
 
 const CFG = {
   id: 'vapor', dir: 'vapor', glbs: ['fluid', 'sculpt'],
-  env: 'studio', envIntensity: 0.85, exposure: 0.98, exposureNight: 0.2, envNight: 0.8, ringCol: '#f0e0ff', puffCol: '#f0e0ff', starCol: '#f0e0ff', mirrorGlow: '#fff0ff', roofTint: '#f0e0ff', roofRib: '#eef1f5',
+  shell: {
+    walls: [{ glb: 'shell_back', pos: [0, 0, -3.12], ry: 0, n: [0, -1], id: 'back' }, { glb: 'shell_front', pos: [0, 0.003, 3.12], ry: PI, n: [0, 1], id: 'front' },
+      { glb: 'shell_left', pos: [-3.82, 0.003, 0], ry: PI / 2, n: [-1, 0], id: 'left' }, { glb: 'shell_right', pos: [3.82, 0.003, 0], ry: -PI / 2, n: [1, 0], id: 'right' }],
+    floor: 'floor', rug: 'rug', rugAt: [0, DECK.h + 0.006, -0.98], statics: [{ glb: 'deco' }],
+    window: { pos: [0, 1.95, -2.9], size: [2.2, 2.0] }, door: { pos: [2.6, 1.05, -2.96], size: [1.2, 2.2, 0.3], wall: 'back', leaf: 'SM_WallC_door' }
+  },
+  levelAt: (x, z) => (Math.hypot(x - DECK.x, z - DECK.z) < DECK.r - 0.02 && z > -3.05 ? DECK.h : 0),
+  env: 'studio', envIntensity: 0.9, exposure: 1.12, exposureNight: 0.3, envNight: 0.75, ringCol: '#f0e0ff', puffCol: '#f0e0ff', starCol: '#f0e0ff', mirrorGlow: '#fff0ff', roofTint: '#f0e0ff', roofRib: '#eef1f5',
   clothCols: ['#d8a0ff', '#80f0d0', '#ffd0e0', '#a0c8ff', '#fff0c0', '#ffb0a0'], foodCols: ['#ff9ac8', '#fff', '#80f0d0', '#c8b0ff'],
-  fog: { day: '#d8b8f0', night: '#140a2a', d: 0.008, dn: 0.008 },
+  fog: { day: '#b890e8', night: '#140a2a', d: 0.008, dn: 0.008 },
   light: {
-    fill: 0.75, sun: 1.8, spot: 14, sunDay: '#fff0f8', sunNight: '#9a88ff', sunNightK: 0.3, fillNight: 0.7, nbDay: 0.9, nbNight: 1.0,
-    fillCfg: { sky: '#e0d0ff', ground: '#6a5a98', intensity: 0.75 }, sunCfg: { color: '#fff4ff', intensity: 1.8 }, spotCfg: { color: '#ffe8ff', intensity: 20, angle: 0.5 },
+    fill: 0.8, sun: 1.9, spot: 16, sunDay: '#ffd8f0', sunNight: '#9a88ff', sunNightK: 0.35, fillNight: 0.6, nbDay: 1.0, nbNight: 1.4,
+    fillCfg: { sky: '#d8c4ff', ground: '#3a2a78', intensity: 0.85 }, sunCfg: { color: '#ffd8f0', intensity: 1.9 }, spotCfg: { color: '#ffe0ff', intensity: 20, angle: 0.5 },
     points: {
-      fluid: { pos: [2.75, 1.6, 0.05], color: '#ff9ae0', intensity: 5, distance: 6, base: 4.6 },
-      prism: { pos: [0.9, 1.2, 0.35], color: '#9ae8ff', intensity: 3, distance: 4, base: 2.6 },
-      desk: { pos: [-3.0, 1.45, -0.6], color: '#e0d0ff', intensity: 3, distance: 5, base: 3 },
-      vanity: { pos: [-3.0, 1.5, 2.4], color: '#ffd8f0', intensity: 3, distance: 4.5, base: 2.8 },
-      cab: { pos: [3.1, 2.0, -2.3], color: '#d0f0ff', intensity: 2.5, distance: 3.5, base: 2.4 }
+      fluid: { pos: [2.8, 1.6, 0.2], color: '#ff9ae0', intensity: 5, distance: 6, base: 4.6 },
+      halo: { pos: [0, 2.5, -1.6], color: '#ff8ad8', intensity: 5, distance: 6.5, base: 5.5 },
+      neonL: { pos: [-3.3, 2.2, 0.0], color: '#ff7a5a', intensity: 5, distance: 6, base: 5.5 },
+      prism: { pos: [0.3, 1.2, 0.7], color: '#9ae8ff', intensity: 3, distance: 4, base: 2.6 },
+      lamp: { pos: [0.5, 1.75, -2.1], color: '#ffb0e8', intensity: 3, distance: 4.5, base: 3.2 },
+      desk: { pos: [-1.2, 1.4, 1.7], color: '#c8e8ff', intensity: 3, distance: 4.5, base: 2.6 },
+      vanity: { pos: [-3.0, 1.5, 1.9], color: '#ffd8c8', intensity: 3, distance: 4.5, base: 2.6 },
+      cab: { pos: [-3.1, 2.0, -1.6], color: '#d0f0ff', intensity: 2.5, distance: 3.5, base: 2.2 },
+      door: { pos: [2.6, 2.3, -2.5], color: '#8af0ff', intensity: 3, distance: 5, base: 3 }
     },
-    prio: ['fluid', 'prism', 'cab', 'vanity', 'desk']
+    prio: ['fluid', 'halo', 'neonL', 'prism', 'lamp', 'door', 'cab', 'vanity', 'desk']
   },
   decor: { wall: WALLS, floor: FLOORS, frame: FRAMES, extra: MOODS },
-  decorMats: { wall: ['lacquer_pearl'], frame: ['chrome'], floor: ['marble_pearl'] },
+  decorMats: { wall: ['lacquer_wall'], frame: ['chrome'], floor: ['marble_pearl'] },
   screen: {
     name: '蒸汽夢境', bg: ['#6a48c8', '#e898d8', '#2a1a5a'], glow: '255,224,255', acc: ['#d8a0ff', '#80f0d0', '#ffd0e0', '#a0c8ff', '#fff0c0'], ink: '#f4ecff', panel: 'rgba(30,18,70,.72)', bar: 'rgba(30,18,70,.55)',
     deskTag: '熱門話題 · 蒸汽夢境', posts: ['今天的光折射出七種顏色', '流體雕塑又換了新顏色', '誰在玻璃屋頂上畫了彩虹？', '深夜的城市像一杯汽水'],
@@ -56,24 +73,45 @@ const CFG = {
   },
   mats(W3D, T) {
     return {
-      lacquer_pearl: { color: '#a994e0' }, lacquer_lilac: { color: '#cbb8f0' }, velvet_lilac: { color: '#b7a0f0', repeat: 5 }, velvet_peach: { color: '#ffb8c8', repeat: 5 },
-      chrome: () => W3D.mat.silver({ color: '#f2eaff' }), pearl: {}, pearl_sky: { color: '#cfe6ff' }, marble_white: { tone: 'white', polish: 0.9, repeat: 1.2 }, marble_pearl: { tone: 'white', polish: 0.95, repeat: [1.6, 1.3], color: '#9c8cd2' },
+      lacquer_wall: { color: '#3d2c96' }, lacquer_pearl: { color: '#f4f0ff' }, lacquer_indigo: { color: '#1c1058', roughness: 0.25 }, darkWood_cocoa: { color: '#5a3b66', repeat: 1.2 }, emissive_cyan: { color: '#8af0ff', intensity: 2.4 },
+      lacquer_teal: { color: '#16a39e' }, lacquer_mint: { color: '#8eeeda' }, lacquer_pink: { color: '#ff4f9c' }, lacquer_peach: { color: '#ffb294' }, lacquer_sky: { color: '#86c2ff' }, lacquer_coral: { color: '#ff6a8a' },
+      velvet_coral: { color: '#ff5c86', repeat: 5 }, velvet_mint: { color: '#58dcbc', repeat: 5 }, plastic_teal: { color: '#1aa8a0' }, ceramic_teal: { color: '#1fb0ae' }, ceramic_sun: { color: '#ffc24a' },
+      marble_deck: () => W3D.mat.marble({ tone: 'rose', polish: 0.92, repeat: 0.9, color: '#ffa8c6' }),
+      acrylic_screen: () => { const m = new T.MeshPhysicalMaterial({ color: '#e6d6ff', roughness: 0.06, metalness: 0.15, transparent: true, opacity: 0.34, iridescence: 1, iridescenceIOR: 1.9, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 620, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 2.4, side: T.DoubleSide, depthWrite: false }); m.userData.w3dKeep = true; return m; },   // ↑ 圓弧隔屏：半透明的虹彩鍍膜玻璃
+      frostedGlass_pink: { tint: '#ffc4e4', roughness: 0.3, cheap: true }, art_rug_vapor: () => new T.MeshStandardMaterial({ map: TX.rugVapor(T, W3D), roughness: 0.8, metalness: 0.05, emissive: new T.Color('#ffffff'), emissiveMap: null, emissiveIntensity: 0 }), lacquer_lilac: { color: '#b49cf6' }, velvet_lilac: { color: '#9a7cf2', repeat: 5 }, velvet_peach: { color: '#ffb0a8', repeat: 5 },
+      chrome: () => W3D.mat.silver({ color: '#f2eaff' }), pearl: {}, pearl_sky: { color: '#cfe6ff' }, marble_white: { tone: 'white', polish: 0.9, repeat: 1.2 }, marble_pearl: () => FLOORS[0].make(W3D),
       frostedGlass_lilac: { tint: '#d8c8ff', roughness: 0.3, cheap: true }, opticalGlass_irid: { variant: 'coated', tint: '#f4e6ff', cheap: true }, opticalGlass: { variant: 'dispersive', tint: '#f4eaff', cheap: true },
       emissive_pink: { color: '#ffb8e0', intensity: 2.2 }, emissive_warm: { color: '#ffe0f0', intensity: 2.0 },
       felt_lilac: { color: '#d8c8ff', repeat: 5 }, felt_peach: { color: '#ffd0c0', repeat: 5 }, leather_pearl: { color: '#efe6ff', repeat: 4 }, leather_peach: { color: '#ffc8b8', repeat: 4 },
       plastic_pink: { color: '#ff9ac8' }, plastic_mint: { color: '#80f0d0' }, plastic_sky: { color: '#8ac8ff' }, paper_pearl: { color: '#f8f4ff', repeat: 3 },
       ceramic_pink: { color: '#ffc0d8' }, ceramic_mint: { color: '#b8f0dc' }, ceramic_lilac: { color: '#d0c0ff' }, ceramic_peach: { color: '#ffd0b8' }, ceramic_sky: { color: '#b8dcff' }, iron: {},
-      blackStone_x: {}
+      blackStone_x: { color: '#1a1236', polish: 0.9 }
     };
   },
-  canon: {},
+  canon: { ceramic_mint: 'plastic_mint', felt_peach: 'velvet_peach', felt_lilac: 'velvet_lilac', ceramic_lilac: 'velvet_lilac', plastic_pink: 'ceramic_pink', blackStone_x: 'lacquer_indigo', darkWood_cocoa: 'lacquer_indigo', leather_pearl: 'pearl', ceramic_sky: 'pearl_sky' },
   names: { sofa: '雲朵沙發', coffee: '鉻腳茶几', chair: '鉻環轉椅', desk: '電腦', wardrobe: '虹彩衣櫃', cabinet: '玻璃展示櫃', tv: '電視', kitchen: '汽水吧台', vanity: '梳妝台', vstool: '圓凳', easel: '畫架', mailbox: '郵筒', toybox: '玻璃方塊箱', petbed: '玻璃罩寵物窩', cstool: '稜鏡底座', radio: '收音機', crystal: '光譜稜鏡' },
   tips: { crystal: '點一下，光穿過稜鏡折出彩虹，改變房間的光。', radio: '點一下開關蒸汽波；長按可以換下一首。', petbed: '玻璃罩升起，寵物探出頭。' },
   drop: ['aquarium'],
   heroes: [
-    { id: 'fluid', glb: 'fluid', name: '流體雕塑', kind: 'floor', fp: [1.9, 1.9], home: { x: 2.75, z: 0.05, ry: 0 }, tip: '碗裡的虹彩流體。點一下觸碰它，漣漪會散開、顏色也跟著變。', focus: 8 },
-    { id: 'sculpt', glb: 'sculpt', name: '懸浮雕塑', kind: 'floor', fp: [1.0, 1.0], home: { x: -1.7, z: 0.45, ry: 0 }, tip: '三個互鎖的鉻環。點一下，讓它們轉起來。', focus: 6.5 }
+    { id: 'fluid', glb: 'fluid', name: '流體雕塑', kind: 'floor', fp: [1.9, 1.9], home: { x: 2.8, z: 0.2, ry: 0 }, tip: '碗裡的虹彩流體。點一下觸碰它，漣漪會散開、顏色也跟著變。', focus: 8 },
+    { id: 'sculpt', glb: 'sculpt', name: '懸浮雕塑', kind: 'floor', fp: [1.0, 1.0], home: { x: 1.1, z: 0.95, ry: 0 }, tip: '三個互鎖的鉻環。點一下，讓它們轉起來。', focus: 6.5 }
   ],
+  // 格局：圓台上是沙發與茶几；門在後牆右側、郵筒在門邊；左牆由後往前是展示櫃、電視、梳妝台；電腦桌是前面的中島；吧台在右前
+  home: {
+    sofa: { x: 0, z: -2.42 }, coffee: { x: 0, z: -0.98 }, wardrobe: { x: -2.75, z: -2.67 }, mailbox: { x: 3.32, z: -2.5, ry: 0 },
+    cabinet: { x: -3.4, z: -1.6, ry: PI / 2 }, tv: { x: -3.38, z: 0, ry: PI / 2 }, vanity: { x: -3.38, z: 1.9, ry: PI / 2 }, vstool: { x: -2.62, z: 1.9, ry: -PI / 2 },
+    desk: { x: -1.2, z: 1.75, ry: 0 }, chair: { x: -1.2, z: 2.5, ry: PI }, easel: { x: -1.95, z: 0.35, ry: 0.5 }, toybox: { x: -0.6, z: 0.78, ry: 0.2 },
+    petbed: { x: 0.25, z: 2.2, ry: -0.2 }, cstool: { x: 0.3, z: 0.72 }, kitchen: { x: 2.3, z: 2.15, ry: 0.3 }
+  },
+  scale: { tv: 0.92, wardrobe: 1.04, kitchen: 0.96, cabinet: 1.05 },
+  // 同一套模型，每件家具自己的重點色（GLB 材質名 → 這個房間的材質）
+  tint: {
+    sofa: { velvet_lilac: 'velvet_coral', velvet_peach: 'velvet_mint', pearl_sky: 'pearl' }, vstool: { velvet_lilac: 'velvet_coral' }, cstool: { velvet_lilac: 'velvet_mint' }, chair: { velvet_peach: 'velvet_mint' },
+    wardrobe: { lacquer_pearl: 'lacquer_teal', lacquer_lilac: 'lacquer_mint' }, tv: { lacquer_lilac: 'lacquer_pink' }, desk: { lacquer_lilac: 'lacquer_sky' },
+    kitchen: { lacquer_pearl: 'lacquer_pink', lacquer_lilac: 'lacquer_pearl' }, vanity: { lacquer_pearl: 'lacquer_peach', lacquer_lilac: 'lacquer_pearl' },
+    mailbox: { lacquer_lilac: 'lacquer_teal' }, fluid: { lacquer_lilac: 'lacquer_indigo' }, coffee: { frostedGlass_lilac: 'frostedGlass_pink' }, easel: { lacquer_lilac: 'lacquer_coral' },
+    radio: { lacquer_pearl: 'lacquer_coral', lacquer_lilac: 'lacquer_pearl' }, toybox: { velvet_lilac: 'velvet_mint' }
+  },
   audioHero: 'fluid',
   async outside({ ctx, W3D, T }) {
     const g = new T.Group(); g.name = 'outside'; g.userData.noPick = true; ctx.scene.add(g);
@@ -84,23 +122,35 @@ const CFG = {
     const rings = ring(T, g, new T.TorusGeometry(1.4, 0.07, 10, 40), W3D.mat.chrome(), 14, { r0: 20, r1: 60, y: 3, yr: 22, s0: 0.8, s1: 2.2, seed: 77 });
     rings.rotation.x = 0.5;
     const bubbles = drift(T, g, { count: Math.round(50 * Math.max(0.5, W3D.Q.density)), box: [18, 12, 10], center: [-0.9, 0, -9], map: dotMap(T, 'ring'), color: '#f4e0ff', size: 0.5, fall: -0.3, sway: 0.9, opacity: 0.7, additive: true, seed: 5 });
+    const vs = vista(T, W3D, g, { size: [1024, 640], panels: [{ pos: [0, 1.58, -3.27], w: 7.5, h: 3.1 }, { pos: [-3.97, 1.58, 0], ry: PI / 2, w: 6.2, h: 3.1 }], paintDay: (c, w, h) => TX.vaporScape(c, w, h, false), paintNight: (c, w, h) => TX.vaporScape(c, w, h, true) });
+    // 平台下方：霓虹格線地面（漂浮感）、柔影與近景漂浮的珍珠球／鉻環
+    const gridTex = TX.mk(T, W3D, 512, 512, (c, w, h) => { const gr = c.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#1c0e5a'); gr.addColorStop(1, '#321070'); c.fillStyle = gr; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(255,122,208,.85)'; c.lineWidth = 2.2; c.strokeRect(1.5, 1.5, w - 3, h - 3); c.strokeStyle = 'rgba(138,240,255,.35)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(w / 2, 0); c.lineTo(w / 2, h); c.moveTo(0, h / 2); c.lineTo(w, h / 2); c.stroke(); });
+    gridTex.repeat.set(64, 64);
+    const gridMat = new T.MeshBasicMaterial({ map: gridTex, color: '#ffffff' });
+    const grid = new T.Mesh(new T.CircleGeometry(95, 48), gridMat); grid.rotation.x = -PI / 2; grid.position.y = -2.2; grid.userData.noPick = true; g.add(grid);
+    const blob = new T.Mesh(new T.PlaneGeometry(15, 13), new T.MeshBasicMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), gr = x.createRadialGradient(64, 64, 6, 64, 64, 62); gr.addColorStop(0, 'rgba(10,0,40,.75)'); gr.addColorStop(1, 'rgba(10,0,40,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); const t = new T.CanvasTexture(c); return t; })(), transparent: true, depthWrite: false, fog: false }));
+    blob.rotation.x = -PI / 2; blob.position.set(0, -2.15, 0); blob.userData.noPick = true; g.add(blob);
+    const nearOrbs = ring(T, g, new T.SphereGeometry(1, 20, 14), W3D.mat.pearl(), 9, { r0: 6.5, r1: 11, y: -1.4, yr: 2.6, s0: 0.25, s1: 0.8, seed: 55 });
+    const nearRings = ring(T, g, new T.TorusGeometry(1, 0.06, 10, 36), W3D.mat.chrome(), 6, { r0: 7, r1: 12, y: -1.0, yr: 3, s0: 0.5, s1: 1.1, seed: 67 });
+    nearRings.rotation.x = 0.4;
     const cur = { dTop: new T.Color(), dMid: new T.Color(), dBot: new T.Color(), nTop: new T.Color(), nMid: new T.Color(), nBot: new T.Color(), hi: new T.Color(), ho: new T.Color(), fog: new T.Color() };
     const tgt = JSON.parse(JSON.stringify({ d: MOODS[0].day, n: MOODS[0].night, h: MOODS[0].halo, f: MOODS[0].fog }));
     const set = (m) => { tgt.d = m.day; tgt.n = m.night; tgt.h = m.halo; tgt.f = m.fog; };
     const tc = new T.Color(); let first = true;
     const dayFog = new T.Color('#d8b8f0'), nightFog = new T.Color('#140a2a');
     return {
+      vista: vs,
       fogColor: new T.Color('#d8b8f0'), setMood(m, quiet) { set(m); if (quiet) first = true; },
       update(dt, t, live, wx) {
         const k = first ? 1 : 1 - Math.exp(-dt * 2.2); first = false;
         const lr = (c, h) => c.lerp(tc.set(h), k);
         lr(sky.u.dTop.value, tgt.d[0]); lr(sky.u.dMid.value, tgt.d[1]); lr(sky.u.dBot.value, tgt.d[2]); lr(sky.u.nTop.value, tgt.n[0]); lr(sky.u.nMid.value, tgt.n[1]); lr(sky.u.nBot.value, tgt.n[2]);
         lr(halo.u.cIn.value, tgt.h[0]); lr(halo.u.cOut.value, tgt.h[1]); lr(dayFog, tgt.f);
-        sky.update(live.night, wx.flash, t); halo.set(1 - live.night * 0.55, t); sun.material.opacity = 0.9 - 0.6 * live.night;
-        orbs.rotation.y += dt * 0.01; rings.rotation.y += dt * 0.02; bubbles.update(dt, t, 0);
+        vs.update(live.night); sky.update(live.night, wx.flash, t); halo.set(1 - live.night * 0.55, t); sun.material.opacity = 0.9 - 0.6 * live.night;
+        orbs.rotation.y += dt * 0.01; rings.rotation.y += dt * 0.02; nearOrbs.rotation.y += dt * 0.03; nearRings.rotation.y -= dt * 0.04; gridMat.color.set('#ffffff').lerp(tc.set('#5a4a98'), live.night * 0.8); gridTex.offset.y = (t * 0.02) % 1; bubbles.update(dt, t, 0);
         this.fogColor.copy(dayFog).lerp(nightFog, live.night);
       },
-      dispose() { bubbles.dispose(); ctx.scene.remove(g); }
+      dispose() { bubbles.dispose(); vs.dispose(); ctx.scene.remove(g); }
     };
   },
   async setup(env) {
@@ -164,14 +214,14 @@ function Q_SEG(W3D) { return W3D.Q.tier === 'low' ? 24 : W3D.Q.tier === 'mid' ? 
 export default {
   id: 'vapor', zh: '蒸汽夢境', en: 'VAPOR DREAM', ambLabel: '夢境環境音', ambSub: '柔和的和弦、玻璃般的叮咚與風', audioTheme: 'vapor',
   palette: { bg: '#180E26', night: '#180E26', ac: '216,180,255', g1: '70,40,120', g2: '16,8,40', rain: '#e8e0ff', snow: '#fcf4ff' },
-  env: 'studio', exposure: 1.15, dir: 'vapor', matTable: CFG.mats, canon: CFG.canon,
+  env: 'studio', exposure: 1.15, dir: 'vapor', matTable: CFG.mats, canon: CFG.canon, layoutV: 2,
   shake: { say: '搖出了幾顆彩色泡泡', make: (W, T) => new T.Mesh(new T.SphereGeometry(0.075, 20, 14), W.mat.pearl({ color: '#ffe0f4' })) },
   camera: {
-    fov: 44, minDist: 6.5, maxDist: 34, homeDist: 23.2,
-    home: { pos: [8.9, 14.2, 16.8], look: [0.1, 1.0, 0.5], fov: 44 },
-    deco: { pos: [3.6, 19.5, 15.8], look: [0, 0.2, 4.2] },
+    fov: 44, minDist: 6.5, maxDist: 40, homeDist: 27,
+    home: { pos: [10.5, 21, 15.2], look: [0, 0.8, -0.2], fov: 44 },
+    deco: { pos: [4.5, 23.4, 18.1], look: [0.1, 0.2, 4.2] },
     bounds: { min: [-4, 0, -3.6], max: [4, 2.6, 3.6] },
-    intro: { from: { pos: [4.0, 3.2, 2.4], look: [2.75, 1.5, 0.05], fov: 44 }, fromShort: { pos: [5.0, 11.0, 9.8], look: [0, 0.9, 0.3], fov: 44 } }
+    intro: { from: { pos: [4.1, 3.2, 2.6], look: [2.8, 1.5, 0.2], fov: 44 }, fromShort: { pos: [5.0, 11.0, 9.8], look: [0, 0.9, 0.3], fov: 44 } }
   },
   build(ctx) { return buildRoom(ctx, CFG); }
 };

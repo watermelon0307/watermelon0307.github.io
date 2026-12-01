@@ -38,9 +38,9 @@ const CFG = {
     fillCfg: { sky: '#dfe9ff', ground: '#4a3020', intensity: 0.9 }, sunCfg: { color: '#fff1d8', intensity: 2.4 }, spotCfg: { color: '#fff1d8', intensity: 18, angle: 0.45 },
     points: {
       fire: { pos: [1.5, 0.7, -2.2], color: '#ff8a3a', intensity: 7, distance: 7, base: 6 },
-      tree: { pos: [2.75, 1.9, 0.05], color: '#ffd27a', intensity: 5, distance: 6, base: 4.5 },
-      desk: { pos: [-3.0, 1.45, -0.6], color: '#ffd9a0', intensity: 3, distance: 5, base: 3 },
-      vanity: { pos: [-3.0, 1.5, 2.4], color: '#ffe0b0', intensity: 3, distance: 4.5, base: 2.8 },
+      tree: { pos: [2.42, 1.9, 1.5], color: '#ffd27a', intensity: 5, distance: 6, base: 4.5 },
+      desk: { pos: [-3.0, 1.45, 2.1], color: '#ffd9a0', intensity: 3, distance: 5, base: 3 },
+      vanity: { pos: [-3.0, 1.5, -1.4], color: '#ffe0b0', intensity: 3, distance: 4.5, base: 2.8 },
       cab: { pos: [3.1, 2.0, -2.3], color: '#fff0c0', intensity: 2.5, distance: 3.5, base: 2.2 }
     },
     prio: ['fire', 'tree', 'cab', 'vanity', 'desk']
@@ -83,16 +83,19 @@ const CFG = {
   canon: {},
   names: { sofa: '木框絨布沙發', coffee: '圓茶几', chair: '木條轉椅', desk: '電腦', wardrobe: '松木衣櫃', cabinet: '展示櫃', tv: '壁爐', kitchen: '熱可可廚房', vanity: '梳妝台', vstool: '圓凳', easel: '畫架', mailbox: '郵筒', toybox: '禮物盒', petbed: '寵物小木屋', cstool: '雪球底座', radio: '聖誕收音機', crystal: '玻璃雪球' },
   tips: { tv: '壁爐的火在跳動，上面的電視可以一起看影音。長按可以添柴。', kitchen: '鍋子掀開，熱可可冒出香氣。', crystal: '點一下搖晃雪球，雪花慢慢落下。', radio: '點一下開關聖誕音樂；長按可以換下一首。', toybox: '緞帶蓋子掀開，小東西彈出來。ASMR 解壓準備中。', petbed: '小木屋的屋頂掀開，寵物探出頭。' },
-  home: { coffee: { x: 0.2, z: -0.5 }, cstool: { x: -0.15, z: 1.05 }, toybox: { x: -1.8, z: 2.25, ry: 0.1 }, petbed: { x: -0.3, z: 2.3, ry: 0.2 }, easel: { x: -2.1, z: 1.35, ry: 0.35 } },
+  // 格局（山屋）：聖誕樹在右前角、禮物堆在樹旁；熱可可廚房貼著右牆、靠近壁爐；梳妝台換到左牆窗邊，電腦桌在門的另一側
+  home: { coffee: { x: 0.2, z: -0.5 }, cstool: { x: -0.2, z: 1.0 }, toybox: { x: -1.5, z: 2.3, ry: 0.1 }, petbed: { x: -0.25, z: 2.25, ry: 0.2 }, easel: { x: -1.95, z: 0.55, ry: 0.4 },
+    kitchen: { x: 3.2, z: -0.85, ry: -PI / 2 }, vanity: { x: -3.38, z: -1.4 }, vstool: { x: -2.62, z: -1.4 }, desk: { x: -3.3, z: 2.13 }, chair: { x: -2.42, z: 2.13 } },
+  scale: { desk: 0.9, sofa: 1.05, wardrobe: 0.97, kitchen: 0.96 },
   drop: ['aquarium', 'tv'],
   heroes: [
-    { id: 'tree', glb: 'tree', name: '聖誕樹', kind: 'floor', fp: [1.9, 1.9], home: { x: 2.75, z: 0.05, ry: 0 }, tip: '點一下裝飾聖誕樹：掛球、點燈、加星星。', focus: 8.5 },
-    { id: 'gifts', glb: 'gifts', name: '禮物堆', kind: 'floor', fp: [1.0, 1.0], home: { x: 1.45, z: 1.15, ry: 0 }, tip: '點一下，拆開一個禮物。', focus: 6.5 },
+    { id: 'tree', glb: 'tree', name: '聖誕樹', kind: 'floor', fp: [1.9, 1.9], home: { x: 2.42, z: 1.5, ry: 0 }, tip: '點一下裝飾聖誕樹：掛球、點燈、加星星。', focus: 8.5 },
+    { id: 'gifts', glb: 'gifts', name: '禮物堆', kind: 'floor', fp: [1.0, 1.0], home: { x: 0.92, z: 1.3, ry: 0 }, tip: '點一下，拆開一個禮物。', focus: 6.5 },
     { id: 'tv', glb: 'tv_console', name: '壁爐', kind: 'floor', fp: [2.3, 0.9], home: { x: 1.5, z: -2.5, ry: 0 }, app: { href: 'Watch.html', label: '一起看' }, tip: '壁爐的火在跳動，上面的電視可以一起看影音。', top: { w: 1.9, d: 0.4, y: 1.42, cz: -0.12 }, focus: 8 }
   ],
   at: { console: [0.72, 0, 0], camera: [-0.72, 0, 0] },
   audioHero: 'tv',
-  async outside({ ctx, W3D, T }) {
+  async outside({ ctx, W3D, T, baker }) {
     const g = new T.Group(); g.name = 'outside'; g.userData.noPick = true; ctx.scene.add(g);
     const sky = makeSky(T, g, { day: ['#5a92c4', '#8ab4d6', '#b8d0e2'], night: ['#040816', '#0a1a3a', '#1a3050'], stars: 1.2 });
     const halo = makeHalo(T, g, { inner: '#a9c4dc', outer: '#3e5a78', radius: 46, y: -1.2 });
@@ -122,6 +125,24 @@ const CFG = {
     const fenceMat = new T.MeshStandardMaterial({ color: '#7a5a3e', roughness: 0.85 }), fence = new T.InstancedMesh(new T.BoxGeometry(0.12, 0.9, 0.08), fenceMat, 26);
     for (let i = 0; i < 26; i++) { const x = -9 + i * 0.5; pp.set(x, 0.08, -7.6 + Math.sin(i * 0.4) * 0.2); ss.set(1, 0.85 + R0() * 0.3, 1); ee.set(0, 0, (R0() - 0.5) * 0.1); qq.setFromEuler(ee); mm.compose(pp, qq, ss); fence.setMatrixAt(i, mm); }
     const rail = new T.Mesh(new T.BoxGeometry(13, 0.08, 0.06), fenceMat); rail.position.set(-2.5, 0.35, -7.6); fence.userData.noPick = rail.userData.noPick = true; g.add(fence, rail);
+    // 前院（鏡頭下方那片雪地）：雪橇與禮物、雪人、幾棵積雪的小樅樹——全部和雪堆柵欄一起壓成一個 mesh
+    const yard = [], ym = (c, r = 0.85, m = 0) => new T.MeshStandardMaterial({ color: c, roughness: r, metalness: m }), put = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { const o = new T.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.scale.set(sx, sy, sz); g.add(o); yard.push(o); return o; };
+    { const Y0 = -0.34, wood = ym('#8a5a36'), woodD = ym('#5a3a22'), red = ym('#c8202e', 0.5), green = ym('#1f7a4a', 0.5), gold = ym('#e8b85a', 0.3, 0.8), snow = ym('#f6f9ff', 0.8), fir = ym('#1c4a36', 0.95), coal = ym('#1a1f2a', 0.6), carrot = ym('#e8742a', 0.6);
+      // 雪橇（朝右前方）
+      const sx0 = -2.4, sz0 = 6.3, sr = 0.5;
+      for (const k of [-1, 1]) { put(new T.BoxGeometry(1.7, 0.06, 0.07), woodD, sx0 + Math.sin(sr) * k * 0.32, Y0 + 0.06, sz0 + Math.cos(sr) * k * 0.32, 0, sr, 0); put(new T.TorusGeometry(0.16, 0.035, 6, 10, Math.PI), woodD, sx0 + Math.sin(sr) * k * 0.32 + Math.cos(sr) * 0.85, Y0 + 0.2, sz0 + Math.cos(sr) * k * 0.32 - Math.sin(sr) * 0.85, 0, sr, -Math.PI / 2); }
+      for (let i = 0; i < 5; i++) put(new T.BoxGeometry(1.3, 0.035, 0.11), wood, sx0 + Math.sin(sr) * (i - 2) * 0.15, Y0 + 0.27, sz0 + Math.cos(sr) * (i - 2) * 0.15, 0, sr, 0);
+      for (const k of [-0.5, 0.45]) for (const q of [-1, 1]) put(new T.BoxGeometry(0.05, 0.2, 0.05), woodD, sx0 + Math.cos(sr) * k + Math.sin(sr) * q * 0.32, Y0 + 0.16, sz0 - Math.sin(sr) * k + Math.cos(sr) * q * 0.32);
+      [[-0.25, 0.36, red, gold], [0.28, 0.3, green, gold], [0.02, 0.24, snow, red]].forEach(([k, sz1, c, rb], i) => { const bx = sx0 + Math.cos(sr) * k, bz = sz0 - Math.sin(sr) * k; put(new T.BoxGeometry(sz1, sz1 * 0.8, sz1), c, bx, Y0 + 0.29 + sz1 * 0.4 + (i === 2 ? 0.3 : 0), bz, 0, sr + i * 0.4, 0); put(new T.BoxGeometry(sz1 + 0.012, sz1 * 0.8 + 0.012, 0.05), rb, bx, Y0 + 0.29 + sz1 * 0.4 + (i === 2 ? 0.3 : 0), bz, 0, sr + i * 0.4, 0); });
+      // 雪人
+      const mx = 4.3, mz = 5.2; put(new T.SphereGeometry(0.42, 16, 12), snow, mx, Y0 + 0.36, mz); put(new T.SphereGeometry(0.3, 16, 12), snow, mx, Y0 + 0.92, mz); put(new T.SphereGeometry(0.21, 16, 12), snow, mx, Y0 + 1.34, mz);
+      put(new T.CylinderGeometry(0.2, 0.2, 0.03, 14), coal, mx, Y0 + 1.5, mz); put(new T.CylinderGeometry(0.13, 0.14, 0.24, 14), coal, mx, Y0 + 1.63, mz); put(new T.TorusGeometry(0.2, 0.05, 6, 14), red, mx, Y0 + 1.14, mz, Math.PI / 2);
+      put(new T.ConeGeometry(0.035, 0.2, 8), carrot, mx + 0.11, Y0 + 1.35, mz + 0.2, Math.PI / 2, 0, -0.5); for (const e of [-1, 1]) put(new T.SphereGeometry(0.025, 6, 5), coal, mx + 0.05 + e * 0.07, Y0 + 1.42, mz + 0.17 - e * 0.04);
+      for (const e of [-1, 1]) put(new T.CylinderGeometry(0.012, 0.016, 0.5, 5), woodD, mx + e * 0.4, Y0 + 1.0, mz, 0, 0, e * -1.0);
+      // 積雪的小樅樹
+      [[6.4, 3.4, 1.0], [-5.9, 5.2, 1.25], [1.2, 8.2, 0.9], [-7.4, 1.6, 0.85]].forEach(([x, z, k]) => { put(new T.CylinderGeometry(0.07 * k, 0.09 * k, 0.4 * k, 6), woodD, x, Y0 + 0.2 * k, z); for (let i = 0; i < 3; i++) { const r = (0.62 - i * 0.16) * k, h = (0.75 - i * 0.08) * k, y = Y0 + (0.6 + i * 0.5) * k; put(new T.ConeGeometry(r, h, 9), fir, x, y, z, 0, i); put(new T.ConeGeometry(r * 0.72, h * 0.5, 9), snow, x, y + h * 0.27, z, 0, i + 0.3); } });
+    }
+    baker.flatten(g, [lumps, stones, fence, rail].concat(yard, lampG.children.filter((o) => o !== lampG.userData.bulb)), { name: 'yard' });   // 雪堆、踏石、柵欄、燈柱：壓成一個 mesh（一個 draw call）
     const snowfall = drift(T, g, { count: Math.round(220 * Math.max(0.5, W3D.Q.density)), box: [34, 18, 30], center: [0, 0, -4], map: dotMap(T, 'dot'), color: '#fff', size: 0.16, fall: 1.1, sway: 0.7, opacity: 0.9, seed: 4 });
     const dayFog = new T.Color('#9cbde6'), nightFog = new T.Color('#0a1428'), cl = new T.Color();
     return {
@@ -139,9 +160,9 @@ const CFG = {
     const balls = new T.InstancedMesh(ballGeo, ballMat, Math.max(1, socks.length)), BC = ['#c8202e', '#e8b85a', '#2a6ac8', '#f3ead2', '#c82a8a'].map((c) => new T.Color(c)), m4 = new T.Matrix4(), v3 = new T.Vector3(), q = new T.Quaternion();
     socks.forEach((p, i) => { balls.setColorAt(i, BC[i % BC.length]); }); balls.frustumCulled = false; balls.userData.noPick = true; tmdl.add(balls);
     const ballK = socks.map(() => 0);
-    // 燈串：沿樹螺旋
+    // 燈串：沿樹螺旋（three.js 是 Y 朝上；原本寫成 Z 朝上，燈串橫著伸出樹外）
     const NL = 70, lightsG = new T.InstancedMesh(new T.SphereGeometry(0.034, 8, 6), new T.MeshBasicMaterial({ color: '#ffffff' }), NL), lpos = [];
-    for (let i = 0; i < NL; i++) { const k = i / NL, a = k * PI * 2 * 5.5, r = 1.45 * (1 - k * 0.88) * 0.92, z = 0.78 + k * 2.4; lpos.push(new T.Vector3(Math.cos(a) * r, Math.sin(a) * r, z)); lightsG.setColorAt(i, new T.Color('#fff')); m4.setPosition(lpos[i]); lightsG.setMatrixAt(i, m4); }
+    for (let i = 0; i < NL; i++) { const k = i / NL, a = k * PI * 2 * 5.5, r = 1.45 * (1 - k * 0.88) * 0.92, h = 0.78 + k * 2.4; lpos.push(new T.Vector3(Math.cos(a) * r, h, Math.sin(a) * r)); lightsG.setColorAt(i, new T.Color('#fff')); m4.setPosition(lpos[i]); lightsG.setMatrixAt(i, m4); }
     lightsG.frustumCulled = false; lightsG.userData.noPick = true; lightsG.visible = false; tmdl.add(lightsG);
     const garland = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(lpos.map((p) => p.clone().multiplyScalar(0.98))), 160, 0.016, 5, false), W3D.mat.gold({ color: '#e8b85a' })); garland.visible = false; garland.userData.noPick = true; tmdl.add(garland);
     const star = node(treeF, 'SM_Tree_star'); let stage3 = rs.tree == null ? 3 : rs.tree, shown = [0, 0, 0];
@@ -229,14 +250,14 @@ const CFG = {
 export default {
   id: 'christmas', zh: '聖誕雪屋', en: 'CHRISTMAS CHALET', ambLabel: '雪屋環境音', ambSub: '壁爐的劈啪聲、窗外的風雪與遠方的雪橇鈴', soundSub: '靠近壁爐、收音機、窗戶時聲音會變大', audioTheme: 'christmas',
   palette: { bg: '#0a1a14', night: '#05070B', ac: '255,196,120', g1: '40,70,48', g2: '8,24,16', rain: '#d8e8f4', snow: '#ffffff' },
-  env: 'warm-room', exposure: 1.15, dir: 'christmas', matTable: CFG.mats, canon: CFG.canon,
+  env: 'warm-room', exposure: 1.15, dir: 'christmas', matTable: CFG.mats, canon: CFG.canon, layoutV: 2,
   shake: { say: '搖落了幾顆雪球', make: (W, T) => new T.Mesh(new T.SphereGeometry(0.07, 16, 12), W.mat.ceramic({ color: '#fbfdff' })) },
   camera: {
     fov: 44, minDist: 6.5, maxDist: 40, homeDist: 27,
     home: { pos: [10.5, 21, 15.2], look: [0, 0.8, -0.2], fov: 44 },
     deco: { pos: [4.5, 23.4, 18.1], look: [0.1, 0.2, 4.2] },
     bounds: { min: [-4, 0, -3.6], max: [4, 2.6, 3.6] },
-    intro: { from: { pos: [3.6, 3.4, 2.2], look: [2.75, 1.7, 0.05], fov: 44 }, fromShort: { pos: [5.0, 11.0, 9.8], look: [0, 0.9, 0.3], fov: 44 } }
+    intro: { from: { pos: [3.9, 3.4, 3.6], look: [2.42, 1.7, 1.5], fov: 44 }, fromShort: { pos: [5.0, 11.0, 9.8], look: [0, 0.9, 0.3], fov: 44 } }
   },
   build(ctx) { return buildRoom(ctx, CFG); }
 };

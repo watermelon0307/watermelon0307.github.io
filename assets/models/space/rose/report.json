@@ -4131,29 +4131,29 @@
   "objects": [
    {
     "name": "SM_RoseDeco",
-    "tris": 12724,
-    "verts": 6562,
-    "faces": 6934,
-    "non_manifold_edges": 9,
+    "tris": 22280,
+    "verts": 11428,
+    "faces": 12026,
+    "non_manifold_edges": 17,
     "boundary_edges": 0,
-    "ngons": 2,
+    "ngons": 16,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.173576,
+    "signed_volume": 0.39725,
     "size_m": [
-     7.0944,
-     5.3728,
-     1.0453
+     7.2144,
+     5.9979,
+     1.7711
     ],
     "min": [
      -3.39,
-     -3.5738,
-     0.0
+     -3.14,
+     -0.0011
     ],
     "max": [
-     3.7044,
-     1.799,
-     1.0453
+     3.8244,
+     2.8579,
+     1.77
     ],
     "materials": [
      "ceramic_bone",
@@ -4164,23 +4164,25 @@
      "gold_antique",
      "leather_wine",
      "leather_black",
-     "paper_aged"
+     "paper_aged",
+     "wax_cream",
+     "emissive_amber"
     ],
     "uv": true,
     "scale_applied": true
    }
   ],
   "issues": [
-   "檔案 400 KB 超過 300 KB"
+   "檔案 747 KB 超過 300 KB"
   ],
   "glb": {
    "file": "deco.glb",
-   "bytes": 409540,
-   "kb": 399.9,
-   "tris": 12724,
-   "verts": 10139,
+   "bytes": 764472,
+   "kb": 746.6,
+   "tris": 22280,
+   "verts": 19374,
    "meshes": 1,
-   "primitives": 9,
+   "primitives": 11,
    "materials": [
     "ceramic_bone",
     "ceramic_leaf",
@@ -4190,12 +4192,16 @@
     "gold_antique",
     "leather_wine",
     "leather_black",
-    "paper_aged"
+    "paper_aged",
+    "wax_cream",
+    "emissive_amber"
    ],
    "nodes": [
     "SM_RoseDeco"
    ],
-   "extensions": [],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
    "images": 0,
    "attributes": [
     "NORMAL",
@@ -4204,16 +4210,16 @@
    ],
    "bbox_yup_min": [
     -3.39,
-    0,
-    -1.799
+    -0.0011,
+    -2.8579
    ],
    "bbox_yup_max": [
-    3.7044,
-    1.0453,
-    3.5738
+    3.8244,
+    1.77,
+    3.14
    ],
    "generator": "Khronos glTF Blender I/O v5.3.43"
   },
-  "seconds": 0.55
+  "seconds": 0.98
  }
 }

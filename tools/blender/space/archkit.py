@@ -1,6 +1,7 @@
 """WARMTH 3D SPACE 建築共用零件（第二輪精緻化）：每個房間自己的 arch.py 用它組牆面、地板與靜態擺設。
 牆面座標：x 沿牆、y 厚度（室內面朝 -Y、內側表面 y = -T/2）、z 向上；牆高 H、厚 T。
-一個牆／地板／擺設合併成一個物件、每種材質一個 primitive（draw call）。"""
+一個牆／地板／擺設合併成一個物件、每種材質一個 primitive（draw call）。
+重建任何 GLB 之後要再跑一次 tools/blender/space/quantize.py（把頂點資料量化，檔案約剩一半；網頁端 os/space-merge.js 載入時還原）。"""
 import sys, os, math
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -125,3 +126,75 @@ def poly_wall(outline, mat, cuts=(), uv=0.9, t=T):
     B.uv_box(body, uv)
     B.bevel(body, 0.014, 2, angle=35)
     return body
+
+
+# ───────── 第二階段新增 ─────────
+def rarch(cx, w, base, spring, rise, n=18):
+    """圓拱窗外形（逆時針 [(x, z)…]），中心 cx、寬 w、窗底 base、起拱線 spring、拱頂 spring+rise。"""
+    h = w / 2
+    pts = [(cx - h, base), (cx + h, base), (cx + h, spring)]
+    for i in range(1, n):
+        a = math.pi * i / n
+        pts.append((cx + h * math.cos(a), spring + rise * math.sin(a)))
+    pts.append((cx - h, spring))
+    return pts
+
+
+def rrect(cx, w, base, top, r=0.18, n=5):
+    """上緣圓角的矩形窗（逆時針）。"""
+    h = w / 2
+    pts = [(cx - h, base), (cx + h, base), (cx + h, top - r)]
+    for i in range(1, n):
+        a = math.pi / 2 * i / n
+        pts.append((cx + h - r + r * math.cos(a), top - r + r * math.sin(a)))
+    pts.append((cx + h - r, top))
+    pts.append((cx - h + r, top))
+    for i in range(1, n):
+        a = math.pi / 2 + math.pi / 2 * i / n
+        pts.append((cx - h + r + r * math.cos(a), top - r + r * math.sin(a)))
+    pts.append((cx - h, top - r))
+    return pts
+
+
+def blade(name, p0, d, length, width, droop, mat, n=7, curl=0.0, taper=True):
+    """一片葉／草葉（薄薄的封閉帶狀體，正反面都看得到）：從 p0 出發往水平方向 d=(dx, dy) 伸出 length，寬 width，尾端下垂 droop。"""
+    dx, dy = d
+    L = math.hypot(dx, dy)
+    dx, dy = dx / L, dy / L
+    nx, ny = -dy, dx
+    verts, faces = [], []
+    for i in range(n + 1):
+        t = i / n
+        wv = width * (math.sin(math.pi * min(1.0, 0.18 + t * 0.82)) if taper else 1.0) / 2
+        cxp = p0[0] + dx * length * t
+        cyp = p0[1] + dy * length * t
+        cz = p0[2] + math.sin(t * 1.2) * length * 0.12 - droop * t * t
+        verts.append((cxp + nx * wv, cyp + ny * wv, cz + curl * wv))
+        verts.append((cxp - nx * wv, cyp - ny * wv, cz + curl * wv))
+    m = len(verts)
+    verts += [(x, y, z - 0.006) for (x, y, z) in verts]          # 背面再一層（薄薄的實體）：單層面從背面看會被剔除，葉子就不見了
+    for i in range(n):
+        a = 2 * i
+        faces.append((a, a + 2, a + 3, a + 1))
+        faces.append((m + a, m + a + 1, m + a + 3, m + a + 2))
+        faces.append((a, a + 1, m + a + 1, m + a)) if i == 0 else None
+        faces.append((a + 2, a, m + a, m + a + 2))
+        faces.append((a + 1, a + 3, m + a + 3, m + a + 1))
+    e = 2 * n
+    faces.append((e, m + e, m + e + 1, e + 1))
+    faces = [f for f in faces if f]
+    o = B.mesh_obj(name, verts, faces, mat)
+    B.fix_normals(o)
+    return o
+
+
+def hexpt(cx, cz, r, n=6, rot=0.0):
+    return [(cx + r * math.cos(rot + TAU * i / n), cz + r * math.sin(rot + TAU * i / n)) for i in range(n)]
+
+
+def ring3d(name, prof, seg, mat, radial=None):
+    """環狀車削（甜甜圈／環帶）：剖面不碰軸心，首尾相接成封閉環，**不補蓋**（B.lathe 的 close=True 會把兩端補成整片圓盤，環帶會變成實心圓）。"""
+    p = list(prof)
+    if p[0] != p[-1]:
+        p.append(p[0])
+    return B.lathe(name, p, seg, mat, radial=radial, close=False)
