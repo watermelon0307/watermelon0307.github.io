@@ -58,6 +58,8 @@
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
     send: '<path d="M4 12l16-8-6 16-2.5-6.5z"/><path d="M11.5 13.5L20 4"/>',
     mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+    micOff: '<path d="M15 9.6V6a3 3 0 0 0-5.6-1.5M9 9v2a3 3 0 0 0 4.6 2.5"/><path d="M5.5 11a6.5 6.5 0 0 0 10.6 5M18.5 11c0 .9-.2 1.800-.5 2.600M12 17.500V21M4 3.500l16 17"/>',
+    kbd: '<rect x="2.800" y="6" width="18.400" height="12" rx="2.400"/><path d="M6.400 9.800h.01M9.600 9.800h.01M12.800 9.800h.01M16 9.800h.01M6.400 13h.01M17.600 13h.01M9 14.400h6"/>',
     play: '<path d="M7 5l12 7-12 7z"/>',
     pause: '<path d="M8 5v14M16 5v14"/>',
     ff: '<path d="M4 6l8 6-8 6zM12 6l8 6-8 6z"/>',
@@ -560,7 +562,7 @@
   }
   function stopRun() {
     var run = S.run;
-    d3Stop(); eyeReset();
+    d3Stop(); eyeReset(); micOff(); MIC.target = null;
     if (!run) return;
     run.dead = true;
     if (run.tok) run.tok.cancelled = true;
@@ -806,7 +808,7 @@
     box.innerHTML = run.game.state.players.map(function (p, i) {
       var G = geo[i];
       return '<button class="ww-seat" id="seat-' + p.id + '" data-a="seat" data-v="' + p.id + '" style="--sz:' + G.sz + 'px;left:' + G.x.toFixed(1) + 'px;top:' + (G.y - (G.sz + 8) / 2).toFixed(1) + 'px">' +
-        '<span class="ring">' + avatar(p, G.sz, p.id === run.humanId) + '<span class="no">' + p.seat + '</span><span class="x">' + ic('x') + '</span><span class="tag"></span><span class="wave"><i></i><i></i><i></i></span></span>' +
+        '<span class="ring">' + avatar(p, G.sz, p.id === run.humanId) + (p.id === run.humanId ? '<span class="micb" aria-hidden="true">' + ic('mic') + ic('micOff') + '</span>' : '') + '<span class="no">' + p.seat + '</span><span class="x">' + ic('x') + '</span><span class="tag"></span><span class="wave"><i></i><i></i><i></i></span></span>' +
         '<span class="nm' + (p.id === run.humanId ? ' me' : '') + '">' + esc(p.id === run.humanId ? '你' : p.name) + '</span></button>';
     }).join('');
   }
@@ -1161,7 +1163,7 @@
   function wolfPanel(run, input) {
     var msgs = tonightMsgs(run).slice(-6).map(function (m) { return '<p><b>' + m.seat + ' 號</b>' + esc(m.text) + '</p>'; }).join('') || '<p style="opacity:.6">今晚頻道裡還沒有人說話。</p>';
     return '<div class="ww-wolfch' + (input ? ' tight' : '') + '"><div class="hd">' + sig('wolf').replace('<svg', '<svg style="width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5"') + '狼人頻道 <small>WOLF CHANNEL · ' + (input && run.ui.mates ? '隊友 ' + run.ui.mates : '只有狼隊看得到') + '</small></div><div class="msgs" id="wwwmsgs">' + msgs + '</div>' +
-      (input ? '<div class="in"><input id="wwwin" maxlength="80" placeholder="對隊友說一句話（例：刀 5 號，我明天悍跳）" aria-label="狼人頻道訊息"><button data-a="wolfsend" aria-label="送出">' + ic('send') + '</button></div>' : '') + '</div>';
+      (input ? '<div class="in"><input id="wwwin" maxlength="80" placeholder="對隊友說一句話（例：刀 5 號，我明天悍跳）" aria-label="狼人頻道訊息"><button class="wmic" data-a="mic" data-v="wolf" aria-label="開麥／關麥" aria-pressed="false">' + ic('mic') + '</button><button data-a="wolfsend" aria-label="送出">' + ic('send') + '</button></div>' : '') + '</div>';
   }
   // 狼隊今晚的刀口（每位狼人最後說要刀的人），畫在圓桌上：目標座位旁邊標狼爪與提議的座號
   function wolfAim(run, req, humanPick) {
@@ -1236,6 +1238,7 @@
     return new Promise(function (res) {
       run.input = function (v) {
         run.input = null; run.ui.mode = null; run.ui.onChoose = null;
+        micOff();                                      // 這一步結束：麥克風一定關掉
         // 送出後立刻鎖住這組按鈕，連點不會重送
         $$('#wwslot [data-a="choose"], #wwslot [data-a="chip"]').forEach(function (b) { b.disabled = true; });
         res(v);
@@ -1359,8 +1362,14 @@
     U.mode = 'input'; U.composing = true; U.sel = g.state.players.filter(function (p) { return p.id !== me.id; }).map(function (p) { return p.id; }); U.dimOthers = false;
     refreshSeats(run);
     slot(frame('ww-compose', '<div class="chips">' + chips.map(function (c, i) { return '<button class="ww-chip" data-a="chip" data-v="' + i + '">' + esc(c[0]) + '</button>'; }).join('') + '</div>' +
-      '<textarea id="wwta" maxlength="300" placeholder="' + esc(label) + '：說出你的判斷。點座位可插入座號。" aria-label="' + esc(label) + '"></textarea>' +
-      '<div class="row"><span class="cd" id="wwcd">' + secs + 's</span>' + (SR ? '<button class="mic" data-a="mic" aria-label="語音輸入">' + ic('mic') + '</button>' : '') + '<button class="ww-btn ghost sm" data-a="choose" data-v="__pass" style="flex:1">過</button><button class="ww-btn sm" data-a="choose" data-v="__say" style="flex:1.6">' + ic('send') + '發言</button></div>'));
+      '<div class="ww-voice" id="wwvoice" data-m="off" role="group" aria-label="發言方式">' +
+      '<button class="vb on" data-a="mic" data-v="on" aria-pressed="false">' + ic('mic') + '開麥<span class="lv" aria-hidden="true"><i></i><i></i><i></i></span></button>' +
+      '<button class="vb off" data-a="mic" data-v="off" aria-pressed="true">' + ic('micOff') + '關麥</button>' +
+      '<button class="vb type" data-a="mic" data-v="type" aria-pressed="false">' + ic('kbd') + '打字</button>' +
+      '<span class="st" id="wwmicst" aria-live="polite">麥克風關著</span></div>' +
+      '<textarea id="wwta" maxlength="300" placeholder="' + esc(label) + '：開麥用說的，或直接打字。點座位可插入座號。" aria-label="' + esc(label) + '"></textarea>' +
+      '<div class="row"><span class="cd" id="wwcd">' + secs + 's</span><button class="ww-btn ghost sm" data-a="choose" data-v="__pass" style="flex:1">過</button><button class="ww-btn sm" data-a="choose" data-v="__say" style="flex:1.6">' + ic('send') + '發言</button></div>'));
+    micBind(document.getElementById('wwta'));
     U.chips = chips;
     var p = inputPromise(run);
     var left = secs;
@@ -1372,13 +1381,25 @@
       if (cd) { cd.textContent = left + 's'; cd.classList.toggle('low', left <= 10); }
       clock(1 - left / secs);
       if (left <= 5 && left > 0) SFX.play('tick');
-      if (left <= 0) { clearInterval(run.cdT); var ta = document.getElementById('wwta'); if (run.input) run.input(ta ? ta.value : ''); }
+      if (left <= 0) { clearInterval(run.cdT); micOff(); var ta = document.getElementById('wwta'); if (run.input) run.input(ta ? ta.value : ''); }      // 時間到：關麥，已經聽到的字一起送出
     }, 1000);
-    U.onChoose = function (v) { if (!run.input) return; var ta = document.getElementById('wwta'); if (v === '__pass') run.input(''); else if (v === '__say') { if (!ta || !ta.value.trim()) { toast('寫點什麼，或按「過」'); return; } run.input(ta.value); } };
+    U.onChoose = function (v) {
+      if (!run.input) return;
+      if (v === '__pass') { micOff(); run.input(''); return; }
+      if (v !== '__say' || U.sending) return;
+      U.sending = true;                               // 還開著麥就按發言：先關麥，等最後一句辨識回來再送
+      micFlush().then(function () {
+        U.sending = false; if (!run.input) return;
+        var ta = document.getElementById('wwta');
+        if (!ta || !ta.value.trim()) { toast('還沒有內容：開麥說話、打字，或按「過」'); return; }
+        run.input(ta.value);
+      });
+    };
     U.onPick = function (id) { insertText(' ' + g.player(id).seat + ' 號'); };
-    setTimeout(function () { var ta = document.getElementById('wwta'); if (ta) try { ta.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 100);
+    // 有實體鍵盤的裝置直接進打字；手機上先停在「關麥」，由妳決定開麥還是打字（不會自己彈出鍵盤）
+    if (!('ontouchstart' in window)) setTimeout(function () { var ta = document.getElementById('wwta'); if (ta && run.input) try { ta.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 100);
     return p.then(function (v) {
-      clearInterval(run.cdT); clock(null); stopMic();
+      clearInterval(run.cdT); clock(null); micOff(); MIC.target = null; micPaint(); U.sending = false;      // 發言結束：關麥，座位上的麥克風標記收掉
       U.composing = false; U.sel = null; U.onPick = null; run.ui.speaking = null; refreshSeats(run);
       return v;
     });
@@ -1389,19 +1410,131 @@
     ta.value = (ta.value.slice(0, s) + t + ta.value.slice(ta.selectionEnd != null ? ta.selectionEnd : s)).slice(0, 300);
     var np = s + t.length; try { ta.setSelectionRange(np, np); ta.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }
   }
-  var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null, rec = null;
-  function stopMic() { if (rec) { try { rec.stop(); } catch (e) { /* 略過 */ } rec = null; } var m = $('.ww-compose .mic'); if (m) m.classList.remove('on'); }
-  function toggleMic() {
-    if (!SR) return;
-    if (rec) { stopMic(); return; }
-    try {
-      rec = new SR(); rec.lang = 'zh-TW'; rec.interimResults = false; rec.continuous = false;
-      rec.onresult = function (ev) { var t = ''; for (var i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript; insertText(t); };
-      rec.onend = function () { stopMic(); };
-      rec.onerror = function () { stopMic(); toast('語音輸入無法使用'); };
-      rec.start();
-      var m = $('.ww-compose .mic'); if (m) m.classList.add('on');
-    } catch (e) { rec = null; toast('語音輸入無法使用'); }
+  // ---------- 開麥／關麥／打字 ----------
+  // 發言時三種狀態擇一：開麥（用說的，即時轉成文字）、關麥（什麼都不收）、打字（鍵盤）。
+  // 語音辨識優先用外殼的雲端辨識（yw-stt.js：iPhone 上瀏覽器內建的常常收不到），沒有就用瀏覽器內建的；兩個都沒有時按「開麥」會說明原因。
+  // 麥克風只在按了開麥之後才開；按關麥、切到打字、送出、時間到、輪到別人或離開對局都會關掉。
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  var MIC = { mode: 'off', target: null, live: '', rec: null, stop: null, unsub: null, pend: 0, lvT: 0, fail: 0, gen: 0 };
+  root.__wwMic = MIC;
+  function sttCloud() { try { var Y = (window.top && window.top.YWSTT) || (window.parent && window.parent.YWSTT); return Y && Y.use() ? Y : null; } catch (e) { return null; } }
+  function micHint(code) {
+    var h = null; try { var T = window.top || window.parent; h = T && T.YWVoiceHint ? T.YWVoiceHint(code) : null; } catch (e) { h = null; }
+    return h ? h.title + '：' + h.body : ({ 'not-allowed': '麥克風沒有開放權限，請到瀏覽器或系統設定允許', 'service-not-allowed': '麥克風沒有開放權限，請到瀏覽器或系統設定允許', 'audio-capture': '找不到麥克風', network: '語音辨識連不上', unsupported: '這個瀏覽器不支援語音辨識', insecure: '要在 https 底下才能用麥克風' }[code] || '語音輸入無法使用');
+  }
+  function micLang() { var v = ''; try { v = localStorage.getItem('yw_asr_lang') || ''; } catch (e) { v = ''; } return v || 'zh-TW'; }
+  // 口語的座號（三號、十二号、3号）換成遊戲裡的寫法（3 號），AI 才聽得懂在說誰；中文字之間多出來的空白拿掉
+  var ZH_N = { '一': 1, '二': 2, '兩': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9, '十': 10 };
+  function micTidy(t) {
+    t = String(t || '').replace(/号/g, '號').replace(/\s+/g, ' ').trim();
+    t = t.replace(/([㐀-鿿，。！？；、])\s+(?=[㐀-鿿，。！？；、])/g, '$1');
+    t = t.replace(/(十[一二]?|[一二兩三四五六七八九])\s*號/g, function (m, n) { return ' ' + (n.length === 2 ? 10 + ZH_N[n[1]] : ZH_N[n]) + ' 號'; });
+    return t.replace(/\s*(\d{1,2})\s*號/g, ' $1 號').replace(/ {2,}/g, ' ').trim();
+  }
+  function micAppend(text) {
+    var el = MIC.target, t = micTidy(text); if (!el || !el.isConnected || !t) return;
+    var cur = el.value, max = +el.getAttribute('maxlength') || 300;
+    el.value = (cur + (!cur || /[，。！？；、,.!?\s]$/.test(cur) ? '' : '，') + t).slice(0, max);
+    try { el.scrollTop = el.scrollHeight; } catch (e) { /* 略過 */ }
+  }
+  function micPaint() {
+    var bar = document.getElementById('wwvoice'), gm = document.getElementById('wwgame'), on = MIC.mode === 'on', mine = MIC.target && MIC.target.isConnected ? MIC.target.id : '';
+    if (bar) {
+      var m = mine === 'wwta' ? MIC.mode : (document.activeElement && document.activeElement.id === 'wwta' ? 'type' : 'off');
+      bar.setAttribute('data-m', m);
+      $$('.vb', bar).forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-v') === m ? 'true' : 'false'); });
+      var live = MIC.live && MIC.live !== '…' ? '…' + MIC.live.slice(-12) : '';
+      $('.st', bar).textContent = m === 'on' ? (live || (MIC.live === '…' ? '聽到了…' : MIC.pend ? '辨識中…' : '正在聽，請說')) : MIC.pend ? '辨識中…' : m === 'type' ? '打字中' : '麥克風關著';
+      bar.classList.toggle('talk', m === 'on' && !!MIC.live);
+    }
+    var wb = document.querySelector('.ww-wolfch .wmic'); if (wb) { var w = on && mine === 'wwwin'; wb.classList.toggle('on', w); wb.setAttribute('aria-pressed', w ? 'true' : 'false'); wb.classList.toggle('talk', w && !!MIC.live); }
+    if (gm) gm.setAttribute('data-mic', mine === 'wwta' ? MIC.mode : '');
+  }
+  function micStop() {
+    MIC.gen++;
+    clearInterval(MIC.lvT); MIC.lvT = 0;
+    if (MIC.unsub) { MIC.unsub(); MIC.unsub = null; }
+    if (MIC.stop) { var st = MIC.stop; MIC.stop = null; if (MIC.live === '…') MIC.pend++; try { st(); } catch (e) { /* 略過 */ } }      // 雲端：講到一半關麥，最後那一句稍後還會回來
+    else if (MIC.rec) { var r = MIC.rec; MIC.rec = null; if (MIC.live) micAppend(MIC.live); try { r.onresult = null; r.onend = null; r.onerror = null; r.stop(); } catch (e) { /* 略過 */ } }      // 瀏覽器：還沒定稿的字直接收進來
+    MIC.live = '';
+  }
+  function micOff() { if (MIC.mode !== 'off' || MIC.rec || MIC.stop) { micStop(); MIC.mode = 'off'; } micPaint(); }
+  function micFail(code) { micStop(); MIC.mode = 'off'; micPaint(); toast(micHint(code), 3800); }
+  function srListen(gen) {
+    var r; try { r = new SR(); } catch (e) { micFail('unsupported'); return; }
+    r.lang = micLang(); r.interimResults = true; r.continuous = true; MIC.rec = r;
+    r.onresult = function (ev) {
+      if (MIC.rec !== r) return;
+      if (!MIC.target || !MIC.target.isConnected) { micOff(); return; }
+      var fin = '', live = '';
+      for (var i = ev.resultIndex; i < ev.results.length; i++) { var t = ev.results[i][0].transcript; if (ev.results[i].isFinal) fin += t; else live += t; }
+      if (fin) { micAppend(fin); MIC.fail = 0; }
+      MIC.live = live; micPaint();
+    };
+    r.onerror = function (ev) {
+      var c = ev && ev.error; if (MIC.rec !== r || c === 'no-speech' || c === 'aborted') return;
+      MIC.fail++;
+      if (c === 'not-allowed' || c === 'service-not-allowed' || c === 'audio-capture' || MIC.fail >= 3) micFail(c || 'unknown');
+    };
+    // 停頓久了瀏覽器會自己結束：麥還開著就接著聽，前面的字留著
+    r.onend = function () {
+      if (MIC.rec !== r) return;
+      if (MIC.live) { micAppend(MIC.live); MIC.live = ''; }
+      MIC.rec = null; micPaint();
+      if (MIC.mode === 'on' && gen === MIC.gen) setTimeout(function () { if (MIC.mode === 'on' && gen === MIC.gen && !MIC.rec) srListen(gen); }, MIC.fail ? 700 : 160);
+    };
+    try { r.start(); } catch (e) { MIC.rec = null; micFail('unknown'); }
+  }
+  // mode：'on' 開麥、'off' 關麥、'type' 打字；target＝要把字放進去的輸入框（發言的文字框或狼人頻道的輸入框）
+  function micSet(mode, target) {
+    if (target) { if (MIC.target !== target) micStop(); MIC.target = target; }
+    var el = MIC.target;
+    if (mode !== 'on') {
+      micStop(); MIC.mode = mode;
+      if (mode === 'type' && el) { try { el.focus({ preventScroll: true }); var n = el.value.length; el.setSelectionRange(n, n); } catch (e) { /* 略過 */ } }
+      else if (el && document.activeElement === el) el.blur();
+      micPaint(); return;
+    }
+    if (MIC.mode === 'on' && (MIC.rec || MIC.stop)) { micPaint(); return; }
+    if (!window.isSecureContext) { toast(micHint('insecure'), 3800); return; }
+    var Y = sttCloud();
+    if (!Y && !SR) { toast(micHint('unsupported') + ' 可以到「設定 → 語音」改用雲端辨識，或直接打字。', 4400); return; }
+    micStop(); MIC.mode = 'on'; MIC.fail = 0; MIC.pend = 0;
+    var gen = MIC.gen;
+    if (el && document.activeElement === el) el.blur();          // 收起鍵盤
+    try { var TT = window.top; if (TT && TT.YWAudioUnlock) TT.YWAudioUnlock(); } catch (e) { /* 略過 */ }
+    if (Y) {
+      var onSt = function (ev) {
+        if (gen !== MIC.gen) return;
+        var d = (ev && ev.detail) || {};
+        if (d.state === 'speaking') MIC.live = '…';
+        else if (d.state === 'listening') { if (MIC.live === '…') { MIC.pend++; MIC.live = ''; } }
+        else if (d.state === 'error') { if (d.error === 'network') toast('語音辨識連不上，這一句沒有收到'); else { micFail(d.error); return; } }
+        micPaint();
+      };
+      try { window.top.document.addEventListener('yw-asr-status', onSt); MIC.unsub = function () { try { window.top.document.removeEventListener('yw-asr-status', onSt); } catch (e) { /* 略過 */ } }; } catch (e) { MIC.unsub = null; }
+      var done = function () { MIC.pend = Math.max(0, MIC.pend - 1); micPaint(); };
+      MIC.stop = Y.listen(function (t) { micAppend(t); done(); }, function (t) { if (t === '') done(); }, true);
+      MIC.lvT = setInterval(function () {
+        if (!MIC.target || !MIC.target.isConnected) { micOff(); return; }
+        var bar = document.getElementById('wwvoice'); if (bar) bar.style.setProperty('--lv', Math.min(1, (Y.level() || 0) * 9).toFixed(2));
+      }, 90);
+    } else srListen(gen);
+    SFX.play('select');
+    micPaint();
+  }
+  // 送出前：關麥，等最後一句辨識回來（最多等三秒半）
+  function micFlush() {
+    micStop(); MIC.mode = 'off'; micPaint();
+    if (!MIC.pend) return Promise.resolve();
+    return new Promise(function (res) { var t0 = Date.now(); (function w() { if (!MIC.pend || Date.now() - t0 > 3500) { MIC.pend = 0; micPaint(); res(); } else setTimeout(w, 120); })(); });
+  }
+  // 文字框自己被點到＝要打字：關麥；鍵盤收起來就回到關麥
+  function micBind(ta) {
+    if (!ta) return;
+    MIC.target = ta; MIC.mode = 'off'; micPaint();
+    ta.addEventListener('focus', function () { if (MIC.target !== ta) return; if (MIC.mode !== 'type') { micStop(); MIC.mode = 'type'; } micPaint(); });
+    ta.addEventListener('blur', function () { setTimeout(function () { if (MIC.target === ta && MIC.mode === 'type' && document.activeElement !== ta) { MIC.mode = 'off'; micPaint(); } }, 140); });
   }
 
   // ======================================================================
@@ -2101,9 +2234,14 @@
       case 'choose': if (run && run.ui.onChoose) run.ui.onChoose(v); break;
       case 'skip': if (run) { run.skipWait = true; run.skipped = true; stopSay(); } break;
       case 'chip': if (run && run.ui.chips && run.ui.chips[+v]) insertText(run.ui.chips[+v][1]); break;
-      case 'mic': toggleMic(); break;
+      case 'mic': {
+        if (v === 'wolf') { var wi = document.getElementById('wwwin'); if (wi) { if (MIC.mode === 'on' && MIC.target === wi) micSet('off'); else micSet('on', wi); } }
+        else { var ta2 = document.getElementById('wwta'); if (ta2) micSet(v === 'on' || v === 'type' ? v : 'off', ta2); }
+        break;
+      }
       case 'wolfsend': {
         var inp = document.getElementById('wwwin');
+        if (inp && MIC.target === inp && MIC.mode === 'on') micOff();          // 送出時關麥（還沒定稿的字會先收進來）
         if (run && inp && inp.value.trim()) { var txt = inp.value.trim(); if (run.game.chat(run.humanId, txt)) { run.ui.wolfMsgs.push({ seat: run.game.player(run.humanId).seat, text: txt, day: run.game.state.day }); updateWolfMsgs(run); if (run.game.pending && run.game.pending.type === 'wolf') wolfAim(run, run.game.pending, run.ui.picked); } inp.value = ''; }
         break;
       }
