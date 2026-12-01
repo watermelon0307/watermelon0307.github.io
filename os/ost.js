@@ -118,6 +118,7 @@
     ['Debate', '辯論社', 'play', I.forum, '#D9C7A6', '#526F92', 'none'],
     ['RoundTable', '圓桌會議', 'play', I.forum, '#CBD6E4', '#344456', 'none'],
     ['Werewolf', '狼人殺', 'play', I.gacha, '#D5BD94', '#9D5268', 'none'],
+    ['Ledger', '歲序簿', 'life', I.diary, '#DDE4FF', '#1F3FBF', 'none'],
     ['Library', '角色庫', 'chat', I.me, '#DCE6FF', '#9FB4F0', 'pastel-whimsy'],
     ['Watch', '一起看', 'play', I.camera, '#F2C47E', '#E59B5B', 'none'],
     ['Tycoon', '餘溫大富翁', 'play', I.gacha, '#FFE7A8', '#F2A65A', 'none'],

@@ -1,0 +1,233 @@
+/* 歲序簿 MONEY JOURNAL — 共用樣式：字體、三套主題的色票與材質對應、SVG 素材的筆觸
+   版面與各頁樣式在 ledger-ui.css；三套主題各自的入口造型在 ledger-themes.css */
+
+#lgroot {
+  /* 字體（企劃第 06 節）：每一種都留了離線時的後備字體 */
+  --f-brand: "Bodoni Moda", "Bodoni 72", "Didot", "Playfair Display", "WarmthLatin", "Times New Roman", "Songti TC", serif;
+  --f-ital: "Cormorant Garamond", "WarmthLatin", "Baskerville", "Georgia", "Times New Roman", serif;
+  --f-zh: "Noto Serif TC", "Songti TC", "Source Han Serif TC", "PMingLiU", "MingLiU", "WarmthLatin", serif;
+  --f-jp: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif TC", serif;
+  --f-num: "Bodoni Moda", "Bodoni 72", "Didot", "WarmthLatin", "Times New Roman", serif;
+  --f-body: "Noto Sans TC", -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --f-hand: "Italianno", "Snell Roundhand", "Apple Chancery", "Cormorant Garamond", "WarmthLatin", cursive;
+  --ease: cubic-bezier(.22, .8, .26, 1);
+  --ease-io: cubic-bezier(.65, 0, .35, 1);
+}
+
+/* ---------- 03 生活標本 FRAGMENTS OF LIFE：暖白藝術紙、鈷藍、朱紅印泥 ---------- */
+#lgroot[data-theme="fragments"] {
+  --bg: #F3EFE5; --bg2: #EBE5D7; --surface: #FBF9F3; --ink: #1A2238; --ink2: #5A6074; --ink3: #6B7086;
+  --accent: #1F3FBF; --accent-ink: #FFFFFF; --accent-soft: rgba(31, 63, 191, .08);
+  --line: rgba(31, 63, 191, .7); --hair: rgba(31, 63, 191, .32); --rule: rgba(26, 34, 56, .16);
+  --stamp: #B4452C; --pos: #1F3FBF; --neg: #1A2238; --warn: #B4452C;
+  --ob-line: #1F3FBF; --ob-hair: rgba(31, 63, 191, .55); --ob-ink: #1A2238; --ob-occ: #FBF9F3; --ob-sw: .9;
+  --shadow: 0 10px 24px -14px rgba(26, 34, 56, .35);
+  color-scheme: light;
+}
+/* ---------- 01 星序金庫 ASTRAL VAULT：深藍黑、銀紫、水晶 ---------- */
+#lgroot[data-theme="astral"] {
+  --bg: #070A19; --bg2: #0D1230; --surface: #121837; --ink: #E9EAF8; --ink2: #A6A9CC; --ink3: #8286AD;
+  --accent: #C3BEF0; --accent-ink: #0B0E24; --accent-soft: rgba(195, 190, 240, .1);
+  --line: rgba(214, 216, 244, .78); --hair: rgba(190, 192, 232, .3); --rule: rgba(190, 192, 232, .16);
+  --stamp: #D9C2F2; --pos: #A9E0F0; --neg: #E9EAF8; --warn: #F0B4C4;
+  --ob-line: #D9DBF4; --ob-hair: rgba(200, 202, 240, .5); --ob-ink: #EEF0FF; --ob-occ: #0D1230; --ob-sw: .9;
+  --shadow: 0 14px 30px -14px rgba(0, 0, 0, .7);
+  color-scheme: dark;
+}
+/* ---------- 02 雪青物語 PORCELAIN DIARY：冰川藍、珍珠白、銀 ---------- */
+#lgroot[data-theme="porcelain"] {
+  --bg: #EEF2F6; --bg2: #E2E9F0; --surface: #FAFCFD; --ink: #24344E; --ink2: #5C6E88; --ink3: #627691;
+  --accent: #5E86AC; --accent-ink: #FFFFFF; --accent-soft: rgba(94, 134, 172, .1);
+  --line: rgba(74, 106, 142, .8); --hair: rgba(94, 134, 172, .36); --rule: rgba(36, 52, 78, .14);
+  --stamp: #4F7BA6; --pos: #3F7396; --neg: #24344E; --warn: #A6566E;
+  --ob-line: #55708F; --ob-hair: rgba(85, 112, 143, .5); --ob-ink: #24344E; --ob-occ: #FAFCFD; --ob-sw: .85;
+  --shadow: 0 12px 26px -14px rgba(60, 86, 120, .45);
+  color-scheme: light;
+}
+
+/* ---------- SVG 素材的筆觸與材質（所有物件共用，主題只換變數與 <defs>） ---------- */
+#lgroot svg { overflow: visible; }
+.ln, .ln2, .ln3, .fl-p, .fl-l, .fl-s, .fl-v { fill: none; stroke: var(--ob-line); stroke-linecap: round; stroke-linejoin: round; vector-effect: none; }
+.ln { stroke-width: var(--ob-sw); }
+.ln2 { stroke-width: .6; stroke: var(--ob-hair); }
+.ln3 { stroke-width: .4; stroke: var(--ob-hair); }
+.lnk { stroke: var(--ob-ink); }
+.ink { fill: var(--ob-ink); }
+.inkl { fill: var(--ob-line); }
+.occ { fill: var(--ob-occ); }
+.dash { stroke-dasharray: 1.6 2.2; }
+.fl-p { stroke-width: .9; }
+.fl-l { stroke-width: .8; }
+.fl-s { stroke-width: 1; }
+.fl-v { stroke-width: .45; stroke: var(--ob-hair); }
+.fl-c { fill: var(--ob-line); stroke: none; }
+.lg-fl.nofill .occ { fill: none; }
+.mt-silver { fill: url(#lg-silver); stroke: var(--ob-line); stroke-width: .7; }
+.mt-silver-v { fill: url(#lg-silver-v); stroke: var(--ob-line); stroke-width: .7; }
+.mt-silver-h { fill: url(#lg-silver-h); stroke: var(--ob-line); stroke-width: .7; }
+.mt-porc { fill: url(#lg-porc); stroke: var(--ob-line); stroke-width: .8; }
+.mt-porc-r { fill: url(#lg-porc-r); stroke: var(--ob-line); stroke-width: .8; }
+.mt-porc-deep { fill: url(#lg-porc-deep); stroke: var(--ob-hair); stroke-width: .5; }
+.mt-glass { fill: url(#lg-glass); stroke: url(#lg-glass-edge); stroke-width: 1.6; }
+.mt-glass-thin { fill: url(#lg-glass); stroke: var(--ob-hair); stroke-width: .5; }
+.mt-ribbon { fill: url(#lg-ribbon); stroke: var(--ob-line); stroke-width: .5; }
+.mt-ribbon-v { fill: url(#lg-ribbon-v); stroke: var(--ob-line); stroke-width: .5; }
+.mt-ribbon-dark { fill: url(#lg-ribbon-dark); stroke: var(--ob-line); stroke-width: .5; }
+.mt-pearl { fill: url(#lg-pearl); stroke: var(--ob-hair); stroke-width: .4; }
+.mt-wax { fill: url(#lg-wax); stroke: none; }
+.mt-irid { fill: url(#lg-irid); stroke: none; }
+.mt-paper { fill: var(--surface); stroke: var(--ob-hair); stroke-width: .5; }
+.tx-paper { fill: url(#lg-p-paper); stroke: none; pointer-events: none; }
+.tx-brush { fill: url(#lg-p-brush); stroke: none; pointer-events: none; mix-blend-mode: overlay; }
+.tx-silk { fill: url(#lg-p-silk); stroke: none; pointer-events: none; }
+.tx-h1 { fill: url(#lg-p-hatch1); stroke: none; pointer-events: none; }
+.tx-h2 { fill: url(#lg-p-hatch2); stroke: none; pointer-events: none; }
+.tx-h3 { fill: url(#lg-p-hatch3); stroke: none; pointer-events: none; }
+#lgroot[data-theme="porcelain"] .tx-h1, #lgroot[data-theme="porcelain"] .tx-h2, #lgroot[data-theme="porcelain"] .tx-h3,
+#lgroot[data-theme="astral"] .tx-h1, #lgroot[data-theme="astral"] .tx-h2, #lgroot[data-theme="astral"] .tx-h3 { display: none; }
+#lgroot[data-theme="fragments"] .tx-brush { display: none; }
+.hl { fill: #fff; stroke: none; opacity: .7; }
+.hls { fill: none; stroke: #fff; stroke-linecap: round; opacity: .75; }
+#lgroot[data-theme="fragments"] .hl, #lgroot[data-theme="fragments"] .hls { opacity: 0; }
+.sh { fill: #0A1430; stroke: none; opacity: .12; }
+
+/* SVG 裡的字 */
+.t-brand { font-family: var(--f-brand); fill: var(--ob-ink); }
+.t-ital { font-family: var(--f-ital); font-style: italic; fill: var(--ob-ink); }
+.t-zh { font-family: var(--f-zh); fill: var(--ob-ink); }
+.t-mono { font-family: var(--f-mono); fill: var(--ob-line); letter-spacing: .08em; }
+.t-num { font-family: var(--f-num); fill: var(--ob-ink); font-variant-numeric: lining-nums tabular-nums; }
+.t-hand { font-family: var(--f-hand); fill: var(--ob-ink); }
+.t-acc { fill: var(--ob-line); }
+.t-dim { opacity: .62; }
+
+/* 路徑描邊動畫：加上 .draw 之後逐筆畫出來（每一筆依 --i 錯開） */
+.draw .dr { stroke-dasharray: 1; stroke-dashoffset: 1; animation: lgDraw var(--draw-d, 1.1s) var(--ease-io) forwards; animation-delay: calc(var(--draw-0, 0s) + var(--i, 0) * var(--draw-step, 14ms)); }
+.draw .occ.dr { fill-opacity: 0; animation-name: lgDrawFill; }
+.draw .fl-c { opacity: 0; animation: lgFadeIn .4s ease forwards; animation-delay: calc(var(--draw-0, 0s) + var(--draw-d, 1.1s)); }
+@keyframes lgDraw { to { stroke-dashoffset: 0; } }
+@keyframes lgDrawFill { 0% { stroke-dashoffset: 1; fill-opacity: 0; } 70% { fill-opacity: 0; } 100% { stroke-dashoffset: 0; fill-opacity: 1; } }
+@keyframes lgFadeIn { to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .draw .dr { animation: none; stroke-dashoffset: 0; fill-opacity: 1; }
+  .draw .fl-c { animation: none; opacity: 1; }
+}
+
+/* ---------- 物件細部 ---------- */
+.lg-mark { flex: none; }
+.lg-corners { position: absolute; width: 12px; height: 12px; left: 0; top: 0; pointer-events: none; }
+.lg-corners.tr { left: auto; right: 0; } .lg-corners.bl { top: auto; bottom: 0; } .lg-corners.br { left: auto; top: auto; right: 0; bottom: 0; }
+.lg-corners path { stroke-width: 1; }
+/* 晶體 */
+.cr-f { fill: var(--ob-occ); stroke: var(--ob-line); stroke-width: .55; stroke-linejoin: round; }
+.cr-b { stroke: var(--ob-hair); stroke-width: .35; stroke-linejoin: round; }
+.cr-g { fill: #fff; stroke: none; mix-blend-mode: screen; }
+.cr-d1 { stroke: #7FE3FF; stroke-width: .5; opacity: .5; fill: none; }
+.cr-d2 { stroke: #FFA9D8; stroke-width: .5; opacity: .45; fill: none; }
+.cr-in { stroke: rgba(255, 255, 255, .5); stroke-width: .3; stroke-linejoin: round; mix-blend-mode: screen; }
+.cr-star { fill: #fff; stroke: none; }
+.cr-caus { filter: url(#lg-f-soft); }
+#lgroot[data-theme="porcelain"] .cr-in { mix-blend-mode: normal; stroke: rgba(255, 255, 255, .8); }
+#lgroot[data-theme="fragments"] .cr-in { fill: none; stroke: var(--ob-hair); stroke-width: .4; mix-blend-mode: normal; }
+#lgroot[data-theme="fragments"] .cr-star { fill: none; }
+#lgroot[data-theme="fragments"] .cr-f { fill: var(--ob-occ); fill-opacity: .9; stroke-width: .8; }
+#lgroot[data-theme="fragments"] .cr-b { fill: none; stroke-dasharray: 1.4 1.8; }
+#lgroot[data-theme="porcelain"] .cr-f { stroke: rgba(66, 104, 142, .5); stroke-width: .5; }
+#lgroot[data-theme="porcelain"] .cr-b { stroke: rgba(120, 160, 196, .5); }
+#lgroot[data-theme="astral"] .cr-f { stroke: rgba(235, 236, 255, .78); }
+/* 票根 */
+.tk-paper { fill: var(--surface); }
+.lg-ticket .tk-flower { opacity: .5; }
+.lg-ticket .tk-flower .occ { fill: none; }
+.lg-ticket.income .tk-amt, .lg-ticket.income .tk-cat { fill: var(--pos); }
+.lg-ticket .tk-stamp { color: var(--stamp); opacity: .82; mix-blend-mode: multiply; }
+#lgroot[data-theme="astral"] .lg-ticket .tk-stamp { mix-blend-mode: screen; }
+.lg-ticket.income .tk-stamp, .lg-ticket.transfer .tk-stamp, .lg-ticket.saving .tk-stamp { color: var(--ob-line); }
+.t-stamp { font-family: var(--f-mono); fill: currentColor; }
+.t-stamp-n { font-family: var(--f-num); fill: currentColor; }
+.tk-demo { fill: var(--stamp); }
+.lg-ticket .tk-edge { stroke: var(--ob-hair); }
+/* 火漆、徽章 */
+.wax-ring { fill: none; stroke: rgba(0, 0, 0, .28); stroke-width: .7; }
+.wax-in .fl-p, .wax-in .fl-v, .wax-in .fl-l { stroke: rgba(255, 255, 255, .86); }
+.wax-in .occ { fill: none; } .wax-in .fl-c { fill: rgba(255, 255, 255, .86); }
+/* 蕾絲 */
+.lace-f { fill: var(--surface); } .lace-l { color: var(--ob-hair); }
+/* 花房前方的玻璃 */
+.gh-front { fill: url(#lg-glass); opacity: .5; stroke: none; }
+/* 信封 */
+.env-sheet { fill: var(--surface); stroke: var(--ob-hair); stroke-width: .5; }
+.env-back { filter: brightness(.94); }
+.sp-sheet { fill: var(--surface); stroke: var(--ob-hair); stroke-width: .5; }
+.sp-folder { fill: var(--bg2); }
+.sp-tape { fill: var(--accent); opacity: .16; }
+/* 圖騰 */
+.tt-budget { stroke: var(--accent); }
+.tt-over { fill: none; stroke: var(--warn); stroke-width: 2.2; stroke-linecap: round; }
+.tt-node { fill: var(--accent); stroke: var(--bg); stroke-width: 1.2; }
+.tt-pace { stroke: var(--ink); stroke-width: .9; }
+.tt-planet { fill: var(--bg); stroke: var(--accent); stroke-width: 1.2; }
+.tt-planet.over { stroke: var(--warn); }
+.tt-lab { fill: var(--ink2); letter-spacing: .04em; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
+.tt-halo { paint-order: stroke; stroke: var(--bg); stroke-width: 3.4px; stroke-linejoin: round; }
+.tt-arc { fill: var(--accent); }
+/* 環形儀器 */
+.in-tk { stroke: var(--hair); stroke-width: .8; stroke-linecap: round; fill: none; }
+.in-tk.on { stroke: var(--accent); stroke-width: 1.3; }
+.in-tk.over { stroke: var(--warn); }
+.in-pc { fill: var(--ink3); }
+.in-pace { fill: var(--ink); }
+.in-arc { fill: none; stroke: var(--accent); stroke-width: 1.2; stroke-linecap: round; opacity: .7; }
+.in-arc.over { stroke: var(--warn); }
+.in-halo { fill: var(--accent); opacity: 0; transition: opacity .3s; }
+.in-ring { fill: var(--bg2); stroke: var(--line); stroke-width: .8; }
+.in-node.on .in-halo { opacity: .14; }
+.in-node.on .in-ring { stroke: var(--accent); stroke-width: 1.4; }
+.in-core-bg { fill: var(--bg); opacity: .86; }
+/* 齒輪轉動（發條被轉的時候加上 .winding） */
+.winding .g-spin { animation: lgSpin 1.6s linear; } .winding .g-spin-r { animation: lgSpinR 1.6s linear; }
+@keyframes lgSpin { to { transform: rotate(360deg); } } @keyframes lgSpinR { to { transform: rotate(-360deg); } }
+/* 銀屑 */
+.lg-dust { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.lg-dust i { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: var(--ink); opacity: 0; animation: lgDust var(--d) ease-in-out var(--k) infinite; }
+@keyframes lgDust { 0%, 100% { opacity: 0; transform: translateY(0) scale(.6); } 50% { opacity: var(--o); transform: translateY(-10px) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .lg-dust i { animation: none; opacity: calc(var(--o) * .5); } .winding .g-spin, .winding .g-spin-r { animation: none; } }
+
+/* 描圖紙／硫酸紙、銀線、燙銀、壓印、框角 */
+.mt-vellum { fill: rgba(255, 255, 255, .58); stroke: var(--ob-hair); stroke-width: .4; }
+.mt-vellum.tracing { fill: rgba(255, 255, 255, .3); }
+.mt-vellum-curl { fill: var(--surface); stroke: var(--ob-hair); stroke-width: .4; }
+#lgroot[data-theme="astral"] .mt-vellum { fill: rgba(206, 210, 255, .13); } #lgroot[data-theme="astral"] .mt-vellum.tracing { fill: rgba(206, 210, 255, .06); } #lgroot[data-theme="astral"] .mt-vellum-curl { fill: #1D2450; }
+.th-under { fill: none; stroke: var(--ob-ink); stroke-width: 1.2; stroke-linecap: round; opacity: .42; }
+.th-silver { fill: none; stroke: #F3F6FA; stroke-width: .75; stroke-linecap: round; stroke-dasharray: 2.4 1.5; }
+#lgroot[data-theme="fragments"] .th-under { stroke: var(--ob-line); opacity: .8; stroke-width: 1; } #lgroot[data-theme="fragments"] .th-silver { stroke: var(--surface); }
+.mt-irid { mix-blend-mode: normal; }
+.lg-brandmark.foil { filter: url(#lg-f-emboss); } .lg-brandmark.foil :is(.ln, .ln2, .ln3) { stroke-width: 1.2 !important; } .lg-brandmark :is(.fl-p, .fl-l, .fl-s) { stroke-width: 2; } .lg-brandmark .fl-v { stroke-width: 1; } .lg-brandmark.foil :is(.ln, .ln2, .ln3, .fl-p, .fl-l, .fl-s, .fl-v) { stroke: #8E9BAD; } .lg-brandmark.foil .fl-c { fill: #8E9BAD; } .lg-brandmark.foil .occ { fill: none; }
+#lgroot[data-theme="astral"] .lg-brandmark.foil :is(.ln, .ln2, .ln3, .fl-p, .fl-l, .fl-s, .fl-v) { stroke: #B9BCDC; } #lgroot[data-theme="astral"] .lg-brandmark.foil .fl-c { fill: #B9BCDC; }
+.lg-brandmark.blind { filter: url(#lg-f-deboss); } .lg-brandmark.blind :is(.ln, .ln2, .ln3, .fl-p, .fl-l, .fl-s, .fl-v) { stroke: #000; stroke-width: 1.3; } .lg-brandmark.blind .occ { fill: none; }
+.lg-cnr { position: absolute; pointer-events: none; overflow: visible; }
+.lg-cnr.tl { left: 0; top: 0; } .lg-cnr.tr { right: 0; top: 0; transform: scaleX(-1); } .lg-cnr.bl { left: 0; bottom: 0; transform: scaleY(-1); } .lg-cnr.br { right: 0; bottom: 0; transform: scale(-1); }
+.lg-cnr.crop.tl { left: -9px; top: -9px; } .lg-cnr.crop.tr { right: -9px; top: -9px; } .lg-cnr.crop.bl { left: -9px; bottom: -9px; } .lg-cnr.crop.br { right: -9px; bottom: -9px; }
+.lg-cnr.orn.tl { left: 5px; top: 5px; } .lg-cnr.orn.tr { right: 5px; top: 5px; } .lg-cnr.orn.bl { left: 5px; bottom: 5px; } .lg-cnr.orn.br { right: 5px; bottom: 5px; }
+/* 折射光、墨水 */
+.lg-glints { position: absolute; inset: 0; pointer-events: none; }
+.lg-glints i { position: absolute; width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2); background: #fff; clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); opacity: 0; animation: lgGlint var(--d) ease-in-out var(--k) infinite; }
+#lgroot[data-theme="fragments"] .lg-glints i { background: var(--accent); }
+@keyframes lgGlint { 0%, 70%, 100% { opacity: 0; transform: scale(.3) rotate(0deg); } 82% { opacity: .95; transform: scale(1) rotate(20deg); } }
+.lg-inkbloom circle { fill: var(--accent); transform-box: fill-box; transform-origin: center; }
+.lg-inkbloom .ib-3 { opacity: .12; animation: lgInk 4.2s ease-out infinite; } .lg-inkbloom .ib-2 { opacity: .24; animation: lgInk 4.2s ease-out .25s infinite; } .lg-inkbloom .ib-1 { opacity: .7; animation: lgInk 4.2s ease-out .5s infinite; } .lg-inkbloom .ib-s { opacity: .5; }
+@keyframes lgInk { 0% { transform: scale(.1); } 45%, 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .lg-glints i { animation: none; opacity: .5; } .lg-inkbloom circle { animation: none !important; } }
+
+.wax-pet { fill: rgba(255, 255, 255, .2); stroke: rgba(255, 255, 255, .8); stroke-width: .8; stroke-linejoin: round; }
+.wax-dot { fill: rgba(255, 255, 255, .85); }
+#lgroot[data-theme="porcelain"] .on-silver, #lgroot[data-theme="astral"] .on-silver { fill: #263250; }
+
+.in-nlab { fill: var(--ink); letter-spacing: .2em; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
+.in-nen { fill: var(--ink3); letter-spacing: .18em; }
+.in-node-up { transform-box: fill-box; transform-origin: center; }
+
+.lg-page.leaving { pointer-events: none; }
+.lg-month[hidden] { display: none; }
+#lgroot svg.lg-fl { overflow: hidden; }
