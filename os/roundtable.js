@@ -602,7 +602,7 @@
     h += '<label class="rt-range"><span>朗讀音量</span><input type="range" min="0" max="100" value="' + Math.round(P.voiceVol * 100) + '" data-in="voiceVol"' + (m && m.rules.speak ? '' : ' disabled') + '></label>';
     h += '<div class="rt-srow"><div><b>發言時降低 App 配樂</b><small>角色說話時，配樂與環境音自動壓低</small></div>' + sw('p-duck', P.duckOst, '發言時降低配樂') + '</div>';
     h += '<div class="rt-srow"><div><b>減少動態</b><small>關掉背景動畫、呼吸與入座動畫' + (MQ_REDUCE.matches ? '（系統已開啟）' : '') + '</small></div>' + sw('p-calm', calm(), '減少動態') + '</div>';
-    h += '<div class="rt-srow"><div><b>立體會議室</b><small>' + (typeof window.WebGL2RenderingContext === 'undefined' ? '這個裝置不支援，會用平面畫面' : '圓桌與場景用 3D 呈現；關掉會換回平面畫面，比較省電') + '</small></div>' + sw('p-d3', P.d3 !== false, '立體會議室') + '</div>';
+    h += '<div class="rt-srow"><div><b>立體會議室</b><small>' + (typeof window.WebGL2RenderingContext === 'undefined' ? '這個裝置不支援，會用平面畫面' : '圓桌與場景用 3D 呈現，關掉比較省電') + '</small></div>' + sw('p-d3', P.d3 !== false, '立體會議室') + '</div>';
     if (m && m.status !== 'archived') {
       h += '<div class="rt-sec-k"><span>場景光線</span><small>LIGHT</small></div>' + seg('p-light', m.light || 'auto', D.LIGHTS);
       if (m.scene === 'ocean') h += '<div class="rt-sec-k"><span>天氣</span><small>WEATHER</small></div>' + seg('p-weather', m.weather || 'clear', [['clear', '晴'], ['rain', '雨']]);

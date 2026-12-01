@@ -57,17 +57,20 @@
     // 同一場會議重畫頁面：把原本的畫布接回新的頁面，不重建
     if (D3.ctl && D3.on && D3.mid === M.id && D3.host) {
       root.insertBefore(D3.host, root.children[1] || null); root.classList.add('d3'); D3.map = null;
-      D3.oy = $('#rtstage').offsetTop; D3.ctl.view(E.view); d3Push();
+      D3.oy = $('#rtstage').offsetTop; D3.ctl.view(E.view); d3Push(); D3.ctl.relayout();
       return Promise.resolve(true);
     }
     d3Stop();
-    if (!document.getElementById('rt3d-wait')) { var st = document.createElement('style'); st.id = 'rt3d-wait'; st.textContent = '.rt-room.d3-wait .rt-stage{opacity:0}.rt-room.d3-wait .rt-room-bg{opacity:.4}'; document.head.appendChild(st); }
+    if (!document.getElementById('rt3d-wait')) { var st = document.createElement('style'); st.id = 'rt3d-wait'; st.textContent = '.rt-room.d3-wait .rt-stage{opacity:0}.rt-room.d3-wait .rt-room-bg{opacity:.4}' +
+      '.rt-3dwait{position:absolute;left:0;right:0;top:262px;z-index:2;text-align:center;font:400 11px/1.6 var(--rt-sans);letter-spacing:.34em;padding-left:.34em;color:var(--rt-text-muted);pointer-events:none;opacity:0;transition:opacity .5s var(--rt-ease) .35s}' +
+      '.rt-room.d3-wait .rt-3dwait{opacity:1;animation:rt3dWait 2.4s ease-in-out infinite}.rt-room:not(.d3-wait) .rt-3dwait{transition-delay:0s}@keyframes rt3dWait{50%{opacity:.45}}'; document.head.appendChild(st); }
     var seq = D3.seq, host = document.createElement('div');
     host.className = 'rt-3d'; host.id = 'rt3d'; host.setAttribute('aria-hidden', 'true');
     host.style.cssText = 'position:absolute;left:0;right:0;top:0;height:470px;opacity:0';
     root.insertBefore(host, root.children[1] || null);
     D3.host = host; D3.mid = M.id; D3.wait = true;
-    root.classList.add('d3-wait');
+    var hint = document.createElement('div'); hint.className = 'rt-3dwait'; hint.setAttribute('aria-hidden', 'true'); hint.textContent = '正在佈置會議室'; root.appendChild(hint);
+    void hint.offsetWidth; root.classList.add('d3-wait');
     return new Promise(function (resolve) {
       var settled = false, late = false;
       var settle = function (v) { if (!settled) { settled = true; resolve(v); } };

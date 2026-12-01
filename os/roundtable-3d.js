@@ -9,14 +9,15 @@
      .preload()                       先把模型抓下來（建立會議的最後一步就可以先叫）
      .mount(hostEl, opts) → ctl       hostEl：放畫布的容器（會議室頂端 390×470 的區塊）
         opts：{ scene:'ocean'|'rain'|'abyss', light:'dawn'|'day'|'dusk'|'night', weather:'clear'|'rain', calm:bool,
-                seats:[{ id, name, avatar, host:bool, you:bool }]（主持人排第一、使用者排最後）, onLayout(list), onSlow() }
+                seats:[{ id, name, avatar, host:bool, you:bool }]（主持人排第一、使用者排最後）, onLayout(list),
+                onSlow()（降規格後還是跑不動時呼叫，呼叫端退回 2D） }
      ctl.ready                        Promise<true>：模型載好、第一幀畫完（失敗會 reject，呼叫端退回 2D）
      ctl.state({ speaking, thinking, next, pinned, raised, paused, seating })   座位的狀態（id 或 null）
      ctl.look({ scene, light, weather }, ms)                                    換場景／時段／天氣（換場景會重建建築）
      ctl.enter(fresh) → Promise      入座動畫（fresh＝新會議：一位一位出現；否則一起淡入）
      ctl.view(name)                   'table' 才持續算圖；其他視圖（聚焦、逐字、關聯、旁聽）停在最後一幀，省電
      ctl.calm(bool)                   減少動態
-     ctl.layout()                     → [{ id, x, y, s, front, visible }]（畫布內的像素，給疊在上面的座位按鈕與名牌）
+     ctl.layout()                     → [{ id, x, y, s, front, visible }]（畫布內的像素，給疊在上面的座位按鈕與名牌）；ctl.relayout() 立刻再回報一次
      ctl.dispose()
    座標：桌心在原點、Y 朝上；使用者與鏡頭在 +Z，主持人在 -Z（遠處、靠窗）。座位角度沿用 2D 的慣例：-90＝正後方（主持人）、90＝最前面（你）。 */
 import W3D from './w3d.js';
@@ -51,10 +52,10 @@ const SKY = {
 /* 室內的光：fill＝[天光, 地面反光, 強度]、key＝[顏色, 強度]（從窗外進來的主光）、lamp＝[顏色, 強度]（桌子上方的燈）、orb＝桌心的光 */
 const LIGHT = {
   ocean: {
-    night: { exposure: 0.96, fill: ['#5f7397', '#080a10', 0.3], key: ['#9db8ea', 0.85], lamp: ['#f7eedd', 13], orb: 0.5, env: 0.62, stars: 1, moon: 1, glowK: 0.5, spot: 30, face: 0.86, lens: 1.5 },
-    dawn: { exposure: 1.0, fill: ['#a79db3', '#15131a', 0.6], key: ['#f1c4a6', 1.6], lamp: ['#f7eedd', 6], orb: 0.4, env: 0.9, stars: 0.12, moon: 0.3, glowK: 1.0, spot: 24, face: 0.95, lens: 1.1 },
-    day: { exposure: 1.04, fill: ['#bccbdf', '#1e2632', 0.95], key: ['#eaf1fa', 2.1], lamp: ['#f7eedd', 2.4], orb: 0.3, env: 1.1, stars: 0, moon: 0.22, glowK: 0.55, spot: 18, face: 1, lens: 0.8 },
-    dusk: { exposure: 0.98, fill: ['#9a8691', '#121019', 0.46], key: ['#f3b18b', 1.4], lamp: ['#f7eedd', 9.5], orb: 0.48, env: 0.8, stars: 0.4, moon: 0.65, glowK: 1.0, spot: 28, face: 0.9, lens: 1.35 }
+    night: { exposure: 0.96, fill: ['#5f7397', '#080a10', 0.3], key: ['#9db8ea', 0.85], lamp: ['#f7eedd', 13], orb: 0.5, env: 0.62, stars: 1, moon: 1, glowK: 0.5, spot: 30, face: 0.86, lens: 1.5, mirror: 0.46 },
+    dawn: { exposure: 0.9, fill: ['#8f879c', '#121016', 0.4], key: ['#f1c4a6', 1.25], lamp: ['#f7eedd', 7], orb: 0.4, env: 0.62, stars: 0.12, moon: 0.3, glowK: 0.9, spot: 26, face: 0.92, lens: 1.2, mirror: 0.2 },
+    day: { exposure: 0.92, fill: ['#a9b8cc', '#171d27', 0.62], key: ['#eaf1fa', 1.6], lamp: ['#f7eedd', 3.5], orb: 0.3, env: 0.74, stars: 0, moon: 0.22, glowK: 0.5, spot: 20, face: 0.98, lens: 0.9, mirror: 0.16 },
+    dusk: { exposure: 0.9, fill: ['#857580', '#100e15', 0.34], key: ['#f3b18b', 1.15], lamp: ['#f7eedd', 10], orb: 0.48, env: 0.56, stars: 0.4, moon: 0.65, glowK: 0.9, spot: 28, face: 0.9, lens: 1.35, mirror: 0.2 }
   }
 };
 LIGHT.rain = {
@@ -72,11 +73,11 @@ LIGHT.abyss = {
 /* 家具的材質跟著場景換：靜海＝深藍烤漆與銀、雨日溫室＝胡桃木與黃銅、深海＝霧面黑石與鉻 */
 const FURN = {
   ocean: { top: () => W3D.mat.lacquer({ color: '#16202f' }), base: { polish: 0.7, color: '#8f9db4' }, inlay: () => W3D.mat.silver({ color: '#c3cddb', roughness: 0.26 }), trim: () => W3D.mat.silver({ color: '#aab5c6', roughness: 0.3 }),
-    well: '#dfe8f5', shell: { tint: '#c6d6f0', roughness: 0.3 }, pad: '#1d2a43', metal: () => W3D.mat.brushedMetal({ color: '#8e9bb0' }), wire: '#c3cddb', rim: '#b4bfd0', pane: '#b9cbe6', glow: MOON, mirror: { color: '#8493ad', strength: 0.6 } },
+    well: '#dfe8f5', shell: { tint: '#c6d6f0', roughness: 0.3, opacity: 0.44 }, pad: '#1d2a43', metal: () => W3D.mat.brushedMetal({ color: '#8e9bb0' }), wire: '#c3cddb', rim: '#b4bfd0', pane: '#b9cbe6', glow: MOON, mirror: { color: '#8493ad', strength: 0.6 } },
   rain: { top: () => W3D.mat.darkWood({ repeat: [2.4, 2.4], color: '#b9a48c' }), base: { polish: 0.5, color: '#8d8a80' }, inlay: () => W3D.mat.brass({ polish: 0.8, color: '#c9a868' }), trim: () => W3D.mat.brass({ polish: 0.7, color: '#b79a62' }),
-    well: '#ffe6bd', shell: { tint: '#d3e2d6', roughness: 0.32 }, pad: '#28382c', metal: () => W3D.mat.brass({ polish: 0.55, color: '#9c8658' }), wire: '#d9c9a2', rim: '#cbb98f', pane: '#c5d6c6', glow: '#fff0d6', mirror: null },
+    well: '#ffe6bd', shell: { tint: '#d3e2d6', roughness: 0.32, opacity: 0.44 }, pad: '#28382c', metal: () => W3D.mat.brass({ polish: 0.55, color: '#9c8658' }), wire: '#d9c9a2', rim: '#cbb98f', pane: '#c5d6c6', glow: '#fff0d6', mirror: null },
   abyss: { top: () => W3D.mat.blackStone({ polish: 0.42, color: '#a9c2d6', repeat: [1.5, 1.5] }), base: { polish: 0.5, color: '#7f97ad' }, inlay: () => W3D.mat.chrome({ color: '#cfe6f2' }), trim: () => W3D.mat.silver({ color: '#9fbccb', roughness: 0.25 }),
-    well: '#c9f0ff', shell: { tint: '#bfdfee', roughness: 0.3 }, pad: '#14303b', metal: () => W3D.mat.brushedMetal({ color: '#7f9aa9' }), wire: '#bcd6e2', rim: '#a9c6d4', pane: '#a9d2e6', glow: '#dff6ff', mirror: null }
+    well: '#c9f0ff', shell: { tint: '#bfdfee', roughness: 0.3, opacity: 0.44 }, pad: '#14303b', metal: () => W3D.mat.brushedMetal({ color: '#7f9aa9' }), wire: '#bcd6e2', rim: '#a9c6d4', pane: '#a9d2e6', glow: '#dff6ff', mirror: null }
 };
 const furnOf = (scene) => FURN[scene] || FURN.ocean;
 const skyOf = (scene, light) => (SKY[scene] || SKY.ocean)[light] || (SKY[scene] || SKY.ocean).night;
@@ -88,6 +89,8 @@ const CSS = `
 .rt-3d canvas { cursor: grab; }
 .rt-3d::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(16, 21, 31, .9) 0%, rgba(16, 21, 31, .66) 15%, rgba(16, 21, 31, .4) 28%, rgba(16, 21, 31, .1) 36%, rgba(16, 21, 31, 0) 43%, rgba(16, 21, 31, 0) 72%, rgba(16, 21, 31, .8) 91%, var(--rt-background) 100%); }
 .rt-room.d3 .rt-3d { opacity: 1; }
+.rt-room.d3.v-table .rt-3d { transition: opacity .6s var(--rt-ease); filter: none; }
+.rt-3d.lowfx { filter: none !important; }
 .rt-room.d3 .rt-room-bg { opacity: 0; }
 .rt-room.d3 .rt-table-svg, .rt-room.d3 .rt-glintwrap { display: none; }
 .rt-room.d3 .rt-stage, .rt-room.d3 .rt-seats { pointer-events: none; }
@@ -101,6 +104,8 @@ const CSS = `
 .rt-room.d3 .rt-seat.off, .rt-room.d3 .rt-sname.off { opacity: 0; pointer-events: none; }
 .rt-room.d3 .rt-sname { transition: opacity .3s var(--rt-ease); }
 .rt-room.d3 .rt-sname .nm { top: calc(var(--ar) * var(--s) + 4px); }
+.rt-room.d3 .rt-sname .nm .t { padding: 0 7px; border-radius: 9px; line-height: 18px; background: rgba(13, 18, 27, .46); color: var(--rt-text-primary); text-shadow: 0 1px 3px rgba(5, 8, 14, .8); }
+.rt-room.d3 .rt-sname.speaking .nm .t { background: rgba(13, 18, 27, .62); color: var(--rt-warm); }
 .rt-room.d3.v-focus .rt-3d { opacity: .46; filter: blur(3px); }
 .rt-room.d3.v-transcript .rt-3d, .rt-room.d3.v-atlas .rt-3d { opacity: .1; filter: blur(6px); }
 .rt-room.d3.v-listen .rt-3d { opacity: .14; filter: blur(8px); }
@@ -125,7 +130,7 @@ function seatDegs(n) {
 /** 桌子與座位圈的大小：六位以內用小一號的桌子（鏡頭可以靠近、頭像比較大） */
 function sizing(members) {
   const k = members <= 6 ? 0.84 : 1;
-  return { k, tableR: 1.45 * k, seatR: (members <= 6 ? 1.8 : 2.07), headY: 1.14, lensR: members <= 6 ? 0.235 : 0.245 };
+  return { k, tableR: 1.45 * k, seatR: (members <= 6 ? 1.8 : 2.07), headY: 1.14, lensR: members <= 6 ? 0.235 : members <= 9 ? 0.245 : 0.222 };
 }
 
 /* ───────────────────────── 貼圖 ───────────────────────── */
@@ -137,11 +142,13 @@ function loadImage(src) {
   });
 }
 /** 頭像貼圖：先畫圓桌風格的字標（深藍底、襯線首字），圖片載得到再換上。回傳 CanvasTexture（每個 mount 自己的，dispose 時一起釋放） */
-function avatarTexture(url, name, you) {
+const TONE = { ocean: ['#3a4d6b', '#1e2a3e', '#101722'], rain: ['#40564b', '#22302a', '#111916'], abyss: ['#2f566d', '#173245', '#0b1a26'] };
+function avatarTexture(url, name, you, scene) {
   const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
   const x = c.getContext('2d');
   const g = x.createRadialGradient(S * 0.5, S * 0.36, S * 0.05, S * 0.5, S * 0.5, S * 0.72);
-  if (you) { g.addColorStop(0, '#22304a'); g.addColorStop(1, '#0c111a'); } else { g.addColorStop(0, '#3a4d6b'); g.addColorStop(0.6, '#1e2a3e'); g.addColorStop(1, '#101722'); }
+  const tn = TONE[scene] || TONE.ocean;
+  if (you) { g.addColorStop(0, '#22304a'); g.addColorStop(1, '#0c111a'); } else { g.addColorStop(0, tn[0]); g.addColorStop(0.6, tn[1]); g.addColorStop(1, tn[2]); }
   x.fillStyle = g; x.fillRect(0, 0, S, S);
   const ch = Array.from(String(name || '?').trim() || '?')[0];
   x.fillStyle = you ? 'rgba(203,214,228,.82)' : 'rgba(241,240,237,.94)'; x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -355,7 +362,7 @@ function buildOcean(ctx) {
   const sky = makeSky(), city = makeCity(sky.u), sea = makeSea(sky.u, city.u, -0.42);
   g.add(sky.mesh, city.mesh, sea.mesh);
   const rain = makeRain(900, 7, 34, 16, '#b9cbe0'); g.add(rain.mesh);
-  let floor = null, hall = null;
+  let floor = null, hall = null, mirrorK = 0.46;
   const ready = loadModel('ocean').then((m) => {
     if (ctx.dead()) { W3D.disposeTree(m); return; }
     hall = m;
@@ -369,7 +376,7 @@ function buildOcean(ctx) {
     expandInstances(m);
     const f = byName(m, 'floor');
     if (f) f.visible = false;
-    floor = W3D.fx.mirrorFloor(13.2, { shape: 'circle', color: '#7d8ba3', polish: 0.9, strength: 0.46, blur: 0.26, repeat: [3, 3] });
+    floor = W3D.fx.mirrorFloor(13.2, { shape: 'circle', color: '#7d8ba3', polish: 0.9, strength: mirrorK, blur: 0.26, repeat: [3, 3] });
     floor.position.y = -0.001; g.add(floor);
     ['ceiling', 'head_beam'].forEach((n) => { const o = byName(m, n); if (o) o.traverse((x) => { x.castShadow = false; }); });
     // 懸在桌子上方的光環：從預設的鏡頭看會剛好圈住頁面上方的標題，所以只留它的光（模型裡還在，之後要用可以打開）
@@ -385,17 +392,11 @@ function buildOcean(ctx) {
       set(city.u.uCityCol, look.city); A.tween(city.u.uCityK, { value: look.win }, ms); set(sea.u.uSea, look.sea);
       A.tween(city.u.uHaze, { value: weather === 'rain' ? 0.5 : 0.22 }, ms);
       A.tween(rain.u.uK, { value: weather === 'rain' ? 0.34 : 0 }, ms); A.tween(sea.u.uRain, { value: weather === 'rain' ? 1 : 0 }, ms);
+      if (floor && floor.setMirror) floor.setMirror({ strength: L.mirror == null ? 0.46 : L.mirror });
+      mirrorK = L.mirror == null ? 0.46 : L.mirror;
       rain.mesh.visible = true;
     },
-    calm(v) { sea.u.uCalm.value = v ? 0.6 : 1; },
-    env(h, look, L) {
-      h.dome(look.top, look.hor, '#05070b', 1.5);
-      h.panel(look.glow, 2.6 * (0.5 + L.glowK), [0, 2.4, -9.6], [19, 6]);                       // 遠處的窗
-      h.panel(look.hor, 1.8, [-9.4, 2.4, -2], [12, 6]); h.panel(look.hor, 1.8, [9.4, 2.4, -2], [12, 6]);
-      h.panel('#f4efe6', 7 + L.lamp[1] * 0.9, [0, 7.5, 0], [2.6, 2.6]);                           // 頭頂的光環
-      h.panel('#cfdcf0', 3.2, [-5, 6, 5], [0.5, 7], 0.5); h.panel('#cfdcf0', 2.4, [6, 5, 4], [0.4, 6], -0.6);
-      h.panel('#04060a', 1, [0, -7, 0], [40, 40]);
-    }
+    calm(v) { sea.u.uCalm.value = v ? 0.6 : 1; }
   };
 }
 /* ───────────────────────── 場景：雨日溫室 ───────────────────────── */
@@ -405,14 +406,20 @@ function gardenTexture() {
     const r = U.rng(3107);
     x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
     x.globalCompositeOperation = 'lighter';
-    const blob = (cx, cy, rad, col) => { const g = x.createRadialGradient(cx, cy, rad * 0.2, cx, cy, rad); g.addColorStop(0, col); g.addColorStop(0.75, col); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, rad, 0, TAU); x.fill(); };
-    for (let px = -20; px < W + 20; px += 16 + r() * 22) { const h = 70 + r() * 60; for (let k = 0; k < 5; k++) blob(px + (r() - 0.5) * 40, H - h * (0.3 + 0.7 * r()), 22 + r() * 30, 'rgb(0,255,0)'); x.fillStyle = 'rgb(0,255,0)'; x.fillRect(px - 26, H - h * 0.45, 60, h * 0.45); }
-    for (let px = -20; px < W + 20; px += 60 + r() * 150) {
-      const h = 120 + r() * 110, w0 = 46 + r() * 50;
-      for (let k = 0; k < 9; k++) blob(px + (r() - 0.5) * w0 * 1.5, H - h * (0.35 + 0.65 * r()), 20 + r() * 34, 'rgb(255,0,0)');
-      x.fillStyle = 'rgb(255,0,0)'; x.fillRect(px - 3, H - h * 0.5, 6, h * 0.5);
+    const blob = (cx, cy, rad, col) => { const g = x.createRadialGradient(cx, cy, rad * 0.35, cx, cy, rad); g.addColorStop(0, col); g.addColorStop(0.7, col); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, rad, 0, TAU); x.fill(); };
+    // 樹冠＝很多小葉團疊起來，邊緣才會是碎的
+    const canopy = (cx, cy, w, h, col, n) => { for (let k = 0; k < n; k++) { const a = r() * TAU, d = Math.pow(r(), 0.6); blob(cx + Math.cos(a) * d * w, cy + Math.sin(a) * d * h, 5 + r() * 10 * (1.2 - d * 0.5), col); } };
+    // 遠一層：連綿的樹線
+    let top = 96;
+    for (let px = -10; px < W + 10; px += 9) { top = Math.max(60, Math.min(128, top + (r() - 0.5) * 22)); canopy(px, H - top, 14, 12, 'rgb(0,255,0)', 5); x.fillStyle = 'rgb(0,255,0)'; x.fillRect(px - 6, H - top + 4, 14, top); }
+    // 近一層：一棵一棵的樹，有高有矮，中間留空隙
+    for (let px = -20; px < W + 20; px += 54 + r() * 120) {
+      const h = 120 + r() * 100, w0 = 30 + r() * 34, lean = (r() - 0.5) * 18;
+      x.strokeStyle = 'rgb(255,0,0)'; x.lineWidth = 3 + r() * 3; x.beginPath(); x.moveTo(px, H); x.quadraticCurveTo(px + lean * 0.4, H - h * 0.4, px + lean, H - h * 0.62); x.stroke();
+      for (let b = 0; b < 3; b++) { const bx = px + lean + (r() - 0.5) * w0, by = H - h * (0.55 + r() * 0.25); x.lineWidth = 1.5; x.beginPath(); x.moveTo(px + lean * 0.7, H - h * 0.5); x.lineTo(bx, by); x.stroke(); }
+      canopy(px + lean, H - h * 0.78, w0, h * 0.24, 'rgb(255,0,0)', 46);
     }
-    x.fillStyle = 'rgb(255,255,0)'; x.fillRect(0, H - 14, W, 14);
+    x.fillStyle = 'rgb(255,255,0)'; x.fillRect(0, H - 12, W, 12);
     x.globalCompositeOperation = 'source-over';
   }, { repeat: false });
 }
@@ -505,15 +512,7 @@ function buildRain(ctx) {
       A.tween(rain.u.uK, { value: 0.2 }, ms);
       A.tween(lampHalo.material, { opacity: 0.12 + L.lamp[1] * 0.014 }, ms); A.tween(pool.material, { opacity: L.lamp[1] * 0.006 }, ms);
     },
-    calm(v) { glass.uniforms.uK.value = v ? 0.6 : 1; },
-    env(h, look, L) {
-      h.dome(look.hor, look.low, '#050807', 1.4);
-      h.panel(look.glow, 2.2, [0, 9.4, 0], [16, 16]);                                             // 穹頂透下來的天光
-      h.panel(look.hor, 2.0, [0, 2.6, -9.6], [18, 5]); h.panel(look.hor, 1.6, [-9.5, 2.6, 0], [14, 5]); h.panel(look.hor, 1.6, [9.5, 2.6, 0], [14, 5]);
-      h.panel('#ffd49a', 5 + L.lamp[1] * 1.4, [0, 6.5, 0], [1.6, 1.6]);                           // 吊燈
-      h.panel('#dfeae6', 3, [-4, 7, -5], [0.4, 6], 0.4); h.panel('#dfeae6', 2.4, [5, 7, 3], [0.36, 5], -0.5);
-      h.panel('#040605', 1, [0, -7, 0], [40, 40]);
-    }
+    calm(v) { glass.uniforms.uK.value = v ? 0.6 : 1; }
   };
 }
 /* ───────────────────────── 場景：深海觀測室 ───────────────────────── */
@@ -532,7 +531,7 @@ function buildAbyss(ctx) {
   const snow = W3D.fx.dust(420, [44, 12, 44], { color: '#bfe6ff', size: 0.05, opacity: 0.4, speed: 0.5, seed: 97 }); snow.position.y = 5; g.add(snow);
   // 水波的光：一盞從穹頂往下照的聚光燈，燈光本身帶著會游動的焦散紋（真的投在桌面、地面與椅子上）
   const caus = W3D.light.spot({ pos: [0.5, 7.2, -0.6], target: [0, 0, 0], color: '#a8dcff', intensity: 60, angle: 0.56, penumbra: 0.6, distance: 16, decay: 1.1, shadowSize: 1024, soft: 5 });
-  const cz = W3D.fx.caustics(caus, { color: '#ffffff', scale: 6.5, speed: 0.42, intensity: 1.25, chroma: 0.03, size: W3D.Q.tier === 'high' ? 512 : 256 });
+  const cz = W3D.fx.caustics(caus, { color: '#ffffff', scale: 6.5, speed: 0.42, intensity: 0.95, chroma: 0.03, size: W3D.Q.tier === 'high' ? 512 : 256 });
   g.add(caus, caus.target);
   g.userData.dispose = () => { try { cz.dispose(); } catch (e) { /* 略過 */ } };
   const cFloor = W3D.fx.caustics([13, 13], { color: '#6fb8e6', scale: 7, speed: 0.34, intensity: 0.12, chroma: 0.02 }); cFloor.position.y = 0.006; g.add(cFloor);
@@ -595,7 +594,7 @@ function buildAbyss(ctx) {
     g.add(m);
   });
   return {
-    group: g, ready, lampPos: [0, 2.6, 0], lights: { key: false, lamp: true }, fog: (look) => [new T.Color(look.hor).lerp(new T.Color(look.top), 0.35), 0.046], tableCaustics: { color: '#a9dcf7', scale: 3.1, speed: 0.36, intensity: 0.13, chroma: 0.03 },
+    group: g, ready, lampPos: [0, 2.6, 0], lights: { key: false, lamp: true }, fog: (look) => [new T.Color(look.hor).lerp(new T.Color(look.top), 0.35), 0.046], tableCaustics: { color: '#a9dcf7', scale: 3.1, speed: 0.36, intensity: 0.1, chroma: 0.03 },
     apply(look, L, ms) {
       const set = (u, v) => A.tween(u.value, v, ms);
       set(sky.u.uTop, look.top); set(sky.u.uHor, look.hor); set(sky.u.uLow, look.low); set(sky.u.uGlow, look.glow);
@@ -615,16 +614,35 @@ function buildAbyss(ctx) {
       }
       school.instanceMatrix.needsUpdate = true;
     },
-    calm() {},
-    env(h, look, L) {
-      h.dome(look.top, look.hor, '#020509', 1.7);
-      h.panel('#bfe8ff', 4.5 * (L.shaft == null ? 1 : 0.5 + L.shaft), [0, 9.4, -1], [9, 9]);         // 海面透下來的光
-      h.panel(look.glow, 2.2, [0, 3, -9.6], [18, 7]); h.panel(look.glow, 1.6, [-9.5, 3, 0], [14, 7]); h.panel(look.glow, 1.6, [9.5, 3, 0], [14, 7]);
-      h.panel('#dff6ff', 3.4, [-4, 7, -5], [0.4, 6], 0.4); h.panel('#dff6ff', 2.6, [5, 7, 3], [0.36, 5], -0.5);
-      h.panel('#03070c', 1, [0, -7, 0], [40, 40]);
-    }
+    calm() {}
   };
 }
+/* 每個場景自己的環境貼圖（給金屬、玻璃、亮面石材反射用）：照天色與燈光畫幾塊發光板，再交給引擎做成 PMREM */
+const ENVS = {
+  ocean(h, look, L) {
+    h.dome(look.top, look.hor, '#05070b', 1.5);
+    h.panel(look.glow, 2.6 * (0.5 + L.glowK), [0, 2.4, -9.6], [19, 6]);                       // 遠處的窗
+    h.panel(look.hor, 1.8, [-9.4, 2.4, -2], [12, 6]); h.panel(look.hor, 1.8, [9.4, 2.4, -2], [12, 6]);
+    h.panel('#f4efe6', 7 + L.lamp[1] * 0.9, [0, 7.5, 0], [2.6, 2.6]);                           // 頭頂的光環
+    h.panel('#cfdcf0', 3.2, [-5, 6, 5], [0.5, 7], 0.5); h.panel('#cfdcf0', 2.4, [6, 5, 4], [0.4, 6], -0.6);
+    h.panel('#04060a', 1, [0, -7, 0], [40, 40]);
+  },
+  rain(h, look, L) {
+    h.dome(look.hor, look.low, '#050807', 1.4);
+    h.panel(look.glow, 2.2, [0, 9.4, 0], [16, 16]);                                             // 穹頂透下來的天光
+    h.panel(look.hor, 2.0, [0, 2.6, -9.6], [18, 5]); h.panel(look.hor, 1.6, [-9.5, 2.6, 0], [14, 5]); h.panel(look.hor, 1.6, [9.5, 2.6, 0], [14, 5]);
+    h.panel('#ffd49a', 5 + L.lamp[1] * 1.4, [0, 6.5, 0], [1.6, 1.6]);                           // 吊燈
+    h.panel('#dfeae6', 3, [-4, 7, -5], [0.4, 6], 0.4); h.panel('#dfeae6', 2.4, [5, 7, 3], [0.36, 5], -0.5);
+    h.panel('#040605', 1, [0, -7, 0], [40, 40]);
+  },
+  abyss(h, look, L) {
+    h.dome(look.top, look.hor, '#020509', 1.7);
+    h.panel('#bfe8ff', 4.5 * (L.shaft == null ? 1 : 0.5 + L.shaft), [0, 9.4, -1], [9, 9]);         // 海面透下來的光
+    h.panel(look.glow, 2.2, [0, 3, -9.6], [18, 7]); h.panel(look.glow, 1.6, [-9.5, 3, 0], [14, 7]); h.panel(look.glow, 1.6, [9.5, 3, 0], [14, 7]);
+    h.panel('#dff6ff', 3.4, [-4, 7, -5], [0.4, 6], 0.4); h.panel('#dff6ff', 2.6, [5, 7, 3], [0.36, 5], -0.5);
+    h.panel('#03070c', 1, [0, -7, 0], [40, 40]);
+  }
+};
 const SCENES = { ocean: buildOcean, rain: buildRain, abyss: buildAbyss };
 
 /* ───────────────────────── 與會者：玻璃頭像 ─────────────────────────
@@ -636,7 +654,9 @@ function presenceParts(sz) {
   const lens = G.lathe(prof, 40); lens.rotateX(Math.PI / 2);
   const rim = new T.TorusGeometry(R + 0.004, 0.0078, 8, 56);
   const glow = new T.TorusGeometry(R + 0.004, 0.0135, 6, 48);
-  const fr = R * 0.905, face = new T.CircleGeometry(fr, 40), back = face.clone().rotateY(Math.PI);
+  // 頭像貼在鏡片兩面的外側（正反都是正的）：不透過玻璃看，任何畫質下都清楚；玻璃留在邊緣那一圈與側面的厚度
+  const fr = R * 0.905, fz = TH * 0.665, face = new T.CircleGeometry(fr, 40), back = face.clone().rotateY(Math.PI);
+  face.translate(0, 0, fz); back.translate(0, 0, -fz);
   const faces = T.mergeGeometries([face, back]); face.dispose(); back.dispose();
   // 肩線：一條薄帶沿著超橢圓彎過去（兩端落在座面上），中間一小段頸子接到鏡片底下
   const N = 28, W = R * 0.92, H = 0.31, DZ = 0.017, P = 2.5, pos = [], idx = [], uv = [];
@@ -668,11 +688,11 @@ function presenceMats(F) {
   };
 }
 /** 一位與會者：節點階層（座位 → 身體 → 頭）只拿來算位置；鏡片、銀邊、肩線、玻璃片都畫在共用的 InstancedMesh 上，自己只有頭像那一片與光暈 */
-function makePresence(seat, parts, sz, glowColor) {
+function makePresence(seat, parts, sz, glowColor, scene) {
   const g = new T.Group(); g.name = 'rt3d:presence:' + seat.id;
   const body = new T.Group(); body.position.y = 0.5; g.add(body);
   const head = new T.Group(); head.position.y = sz.headY - 0.5; body.add(head);
-  const tex = avatarTexture(seat.avatar, seat.name, seat.you);
+  const tex = avatarTexture(seat.avatar, seat.name, seat.you, scene);
   const faceMat = new T.MeshBasicMaterial({ map: tex, toneMapped: false });
   const face = new T.Mesh(parts.faces, faceMat); head.add(face);
   const halo = W3D.fx.halo(glowColor || MOON, sz.lensR * 5.4, 0); halo.userData.noReflect = true; head.add(halo);
@@ -707,8 +727,8 @@ function mount(host, opts) {
   // ── 場景（建築與窗外） ──
   let sc = null, envSeq = 0;
   function setEnv() {
-    const look = skyOf(sceneName, lightName), L = lightOf(sceneName, lightName), name = 'rt3d-' + sceneName + '-' + lightName;
-    if (W3D.env.names().indexOf(name) < 0) W3D.env.define(name, (h) => sc.env(h, look, L));
+    const look = skyOf(sceneName, lightName), L = lightOf(sceneName, lightName), name = 'rt3d-' + sceneName + '-' + lightName, draw = ENVS[sceneName] || ENVS.ocean;
+    if (W3D.env.names().indexOf(name) < 0) W3D.env.define(name, (h) => draw(h, look, L));
     stage.setEnv(name, { intensity: L.env });
     envSeq++;
   }
@@ -727,9 +747,11 @@ function mount(host, opts) {
     }
     if (sc) { sc.apply(look, L, ms, sceneName === 'rain' ? 'rain' : weather); setEnv(); if (sc.lampPos) lamp.position.set(sc.lampPos[0], sc.lampPos[1], sc.lampPos[2]); if (sc.keyPos) { key.position.set(sc.keyPos[0], sc.keyPos[1], sc.keyPos[2]); } spot.color.set(furnOf(sceneName).glow); }
     baseOrb = L.orb; spotK = L.spot == null ? 30 : L.spot; faceK = L.face == null ? 0.9 : L.face; lensK = L.lens == null ? 1.5 : L.lens;
+    mirrorScale = L.mirror == null ? 1 : Math.min(1, L.mirror / 0.46 + 0.12);
+    if (tableTop && tableTop.setMirror && furnOf(sceneName).mirror) tableTop.setMirror({ strength: furnOf(sceneName).mirror.strength * mirrorScale });
     A.tween(orb, { intensity: baseOrb * (S && S.speaking ? 1.9 : 1) }, ms);
   }
-  let baseOrb = 0.5, spotK = 30, faceK = 0.9, lensK = 1.5;
+  let baseOrb = 0.5, spotK = 30, faceK = 0.9, lensK = 1.5, mirrorScale = 1;
   function buildScene() {
     if (sc) { world.remove(sc.group); W3D.disposeTree(sc.group); }
     sc = (SCENES[sceneName] || SCENES.ocean)(ctx);
@@ -787,13 +809,18 @@ function mount(host, opts) {
     buildSeats();
   }
   let chairSrc = null, tableTop = null;
+  function clearFurniture() {
+    people.forEach((p) => { p.tex.dispose(); }); people = [];
+    [...furn.children].forEach((c) => { furn.remove(c); W3D.disposeTree(c); });
+    table = tableLens = orbHalo = chairGroup = crowd = youArc = tableTop = null; chairMats = null; pmats = null; parts = null; ripples = [];
+  }
   /** 高畫質：桌面上再鋪一片會倒映的石面（光環、對面的頭像都映在桌上）；中、低畫質用模型本身的烤漆面 */
   function buildTableTop() {
     if (tableTop) { furn.remove(tableTop); W3D.disposeTree(tableTop); tableTop = null; }
     const MR = furnOf(sceneName).mirror;
     if (!table || !MR || W3D.Q.tier !== 'high') return;
     const r = (1.45 - 0.016) * sz.k, hole = 0.226 * sz.k;
-    tableTop = W3D.fx.mirrorFloor(r * 2, { shape: 'circle', color: MR.color, polish: 0.93, strength: MR.strength, blur: 0.12, repeat: [1.4, 1.4] });
+    tableTop = W3D.fx.mirrorFloor(r * 2, { shape: 'circle', color: MR.color, polish: 0.93, strength: MR.strength * mirrorScale, blur: 0.12, repeat: [1.4, 1.4] });
     tableTop.geometry.dispose(); const rg = new T.RingGeometry(hole, r, 96, 1); rg.rotateX(-Math.PI / 2); tableTop.geometry = rg;
     tableTop.position.y = 0.7406; tableTop.receiveShadow = true; tableTop.name = 'rt3d:tableTop';
     furn.add(tableTop);
@@ -832,7 +859,7 @@ function mount(host, opts) {
     if (!pmats) pmats = presenceMats(furnOf(sceneName));
     const camP = v3of(rig.shots.wide.pos);
     sitting.forEach((s) => {
-      const p = makePresence(s, parts, sz, pmats.glowColor), pos = seatPos(s.deg, sz.seatR - 0.02);
+      const p = makePresence(s, parts, sz, pmats.glowColor, sceneName), pos = seatPos(s.deg, sz.seatR - 0.02);
       p.group.position.copy(pos); p.baseYaw = Math.atan2(-pos.x, -pos.z); p.group.rotation.y = p.baseYaw;
       // 鏡片平常朝桌心；坐在兩側的人把鏡片往鏡頭轉一些（正面或背面，取近的那一面），頭像才不會只剩一條線
       let cy = Math.atan2(camP.x - pos.x, camP.z - pos.z) - p.baseYaw; while (cy > Math.PI) cy -= TAU; while (cy < -Math.PI) cy += TAU;
@@ -848,6 +875,12 @@ function mount(host, opts) {
       for (let i = 0; i < n; i++) crowd.glow.setColorAt(i, new T.Color(0, 0, 0));
       crowd.group.add(crowd.wire, crowd.pane, crowd.rim, crowd.lens, crowd.glow); furn.add(crowd.group);
     }
+    // 發言中的聲紋：兩圈從鏡片邊緣往外散開的細環（只有正在說話的人有）
+    ripples.forEach((m) => { furn.remove(m); m.geometry.dispose(); m.material.dispose(); }); ripples = [];
+    if (n) for (let i = 0; i < 2; i++) {
+      const rp = new T.Mesh(new T.TorusGeometry(sz.lensR + 0.012, 0.0032, 6, 64), new T.MeshBasicMaterial({ color: pmats.glowColor.clone(), transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      rp.visible = false; rp.renderOrder = 5; rp.userData.noPick = true; rp.userData.noReflect = true; rp.matrixAutoUpdate = true; furn.add(rp); ripples.push(rp);
+    }
     // 你的位置：桌緣一小段會亮的嵌線（舉手時亮起來）
     if (youArc) { furn.remove(youArc); youArc.geometry.dispose(); youArc.material.dispose(); youArc = null; }
     if (seats.some((s) => s.you)) {
@@ -860,15 +893,15 @@ function mount(host, opts) {
   }
   /** 有霧的場景（深海）：霧只給窗外用，室內的家具與人物不吃霧 */
   function noFog() { furn.traverse((o) => { const m = o.material; if (m && !Array.isArray(m) && m.fog !== false && !m.isShaderMaterial) { m.fog = false; m.needsUpdate = true; } }); }
-  let chairMats = null, youArc = null;
+  let chairMats = null, youArc = null, ripples = [];
   const v3of = (a) => new T.Vector3(a[0], a[1], a[2]);
 
   // ── 鏡頭：從你的座位後上方看過去；可以拖著稍微繞、雙指稍微拉近，放手幾秒後回到原位 ──
   function shots() {
     const R = sz.seatR, many = seats.length > 9;
     // 兩側的座位（含鏡片）要留在畫面裡：鏡頭到桌心的距離跟著座位圈放大
-    const z = (R + sz.lensR + 0.2) / 0.352, y = 2.3 + (many ? 0.25 : 0);
-    rig.define('wide', { pos: [0, y, z], look: [0, 1.5, -1.0], fov: 46 });
+    const z = (R + sz.lensR + 0.2) / 0.352, y = 2.3 + (many ? 0.42 : 0);
+    rig.define('wide', { pos: [0, y, z], look: [0, many ? 1.42 : 1.5, -1.0], fov: 46 });
     rig.define('arrive', { pos: [0, y + 0.75, z + 1.5], look: [0, 1.62, -1.0], fov: 46 });
     const o = v3of(rig.shots.wide.pos).sub(v3of(rig.shots.wide.look)), d = o.length(), ph = Math.acos(o.y / d);
     rig.set({ minDist: d * 0.82, maxDist: d * 1.14, minAzimuth: -0.4, maxAzimuth: 0.4, minPolar: ph - 0.13, maxPolar: Math.min(1.53, ph + 0.035) });
@@ -883,6 +916,12 @@ function mount(host, opts) {
     rig.flyTo({ pos: [w.pos[0] + sp.x * 0.1, w.pos[1] - 0.04 * far, w.pos[2] - 0.36 * far], look: [w.look[0] + sp.x * 0.17, w.look[1] - 0.02 * far, w.look[2]], fov: w.fov - 1.2 * far }, ms == null ? 2000 : ms);
   }
   rig.on('end', () => { clearTimeout(backT); backT = setTimeout(() => { if (!dead && !rig.interacting) wideFor(focusId, 1500); }, 2600); });
+  // 這是一個幾乎不動的場景：平常每秒畫 30 幀就夠（省電），拖曳鏡頭與入座動畫時才不限制
+  let calmT = 0;
+  const smooth = (ms) => { stage.fps = 0; clearTimeout(calmT); calmT = setTimeout(() => { if (!dead && !rig.interacting) stage.fps = 30; }, ms); };
+  stage.fps = 30;
+  rig.on('start', () => { stage.fps = 0; clearTimeout(calmT); });
+  rig.on('end', () => smooth(4400));
 
   // ── 狀態 ──
   let S = { speaking: null, thinking: null, next: null, pinned: null, raised: false, paused: false, seating: false };
@@ -937,6 +976,15 @@ function mount(host, opts) {
     }
     if (crowd) { crowd.wire.instanceMatrix.needsUpdate = crowd.pane.instanceMatrix.needsUpdate = crowd.lens.instanceMatrix.needsUpdate = crowd.rim.instanceMatrix.needsUpdate = crowd.glow.instanceMatrix.needsUpdate = true; crowd.glow.instanceColor.needsUpdate = true; }
     if (tableLens && !calm) tableLens.material.emissiveIntensity = lensK * (1 + 0.07 * Math.sin(t * 0.9) + (S.speaking ? 0.3 : 0));
+    // 聲紋跟著正在發言的人
+    let sp = null; if (S.speaking && !calm) for (let i = 0; i < people.length; i++) if (people[i].seat.id === S.speaking) sp = people[i];
+    for (let i = 0; i < ripples.length; i++) {
+      const rp = ripples[i];
+      if (!sp || sp.st.glow < 0.05) { rp.visible = false; continue; }
+      const ph = (t * 0.5 + i * 0.5) % 1;
+      rp.visible = true; sp.head.matrixWorld.decompose(rp.position, rp.quaternion, tmpV2); rp.scale.setScalar(tmpV2.x * (1 + ph * 0.5));
+      rp.material.opacity = 0.5 * Math.pow(1 - ph, 1.6) * sp.st.glow;
+    }
   }
   stage.add(updatePeople);
   stage.add((dt, t) => { if (sc && sc.update) sc.update(dt, t); });
@@ -947,7 +995,8 @@ function mount(host, opts) {
     const out = [], cam = stage.camera, w = host.clientWidth, h = host.clientHeight;
     for (let i = 0; i < people.length; i++) {
       const p = people[i];
-      p.head.getWorldPosition(tmpV);
+      // 用座位本身的位置（不含呼吸、前傾的小動作），名牌與按鈕才不會跟著一直抖
+      tmpV.set(p.group.position.x, sz.headY, p.group.position.z);
       const a = stage.toScreen(tmpV);
       tmpV2.set(0, sz.lensR, 0).applyQuaternion(cam.quaternion).add(tmpV);
       const b = stage.toScreen(tmpV2);
@@ -966,13 +1015,19 @@ function mount(host, opts) {
     if (force || keyStr !== lastKey) { lastKey = keyStr; opts.onLayout(l); }
   }
   stage.add(() => pushLayout(false));
-  stage.on('resize', () => { lastKey = ''; });
+  stage.on('resize', () => { lastKey = ''; if (viewName !== 'table' && !dead) { try { stage.render(); } catch (e) { /* 略過 */ } } });
+  host.classList.toggle('lowfx', W3D.Q.tier === 'low');
 
   // ── 入座 ──
+  let entered = false;
   function enter(fresh) {
     const n = people.length;
     people.forEach((p) => { p.group.visible = true; });
-    if (W3D.reduced || !n) { people.forEach((p) => { p.appear = 1; p.group.scale.setScalar(1); }); rig.shot('wide', 0); pushLayout(true); return Promise.resolve(); }
+    if (entered && !fresh) { enterNow(); pushLayout(true); return Promise.resolve(); }
+    entered = true;
+    // 減少動態，或目前不在圓桌視圖（場景停在背景）：不播入座動畫，直接就位
+    if (W3D.reduced || !n || viewName !== 'table') { enterNow(); rig.shot('wide', 0); updatePeople(0, stage.time); pushLayout(true); if (viewName !== 'table') stage.step(0); return Promise.resolve(); }
+    smooth(fresh ? 3600 : 1400);
     if (fresh) { rig.shot('arrive', 0); rig.shot('wide', 2400, { ease: 'inOut' }); } else rig.shot('wide', 0);
     people.forEach((p, i) => {
       const delay = fresh ? 420 + i * 170 : 60 + (i % n) * 35, dur = fresh ? 620 : 450;
@@ -982,13 +1037,20 @@ function mount(host, opts) {
     return new Promise((res) => setTimeout(res, fresh ? 420 + n * 170 + 620 : 60 + n * 35 + 450));
   }
 
-  // ── 慢的裝置：連續一段時間低於 14 fps 就通知呼叫端（退回 2D） ──
-  let slowN = 0, slowT = 0, slowTold = false;
+  // ── 跑不動的裝置：先關倒影、降解析度，再關陰影；還是不行才通知呼叫端退回 2D。使用者自己指定畫質時不自動調 ──
+  let slowT = 0, slowAcc = 0, slowN = 0, step = 0;
+  const floors = () => { const out = []; scene.traverse((o) => { if (o.setMirror) out.push(o); }); return out; };
   stage.add((dt) => {
-    if (slowTold || viewName !== 'table' || !opts.onSlow) return;
-    slowT += dt; if (slowT < 2.5) return;                                 // 前 2.5 秒在編譯著色器，不算
-    if (dt > 1 / 14) slowN++; else slowN = Math.max(0, slowN - 2);
-    if (slowN > 40 && W3D.Q.tier === 'low') { slowTold = true; opts.onSlow(); }
+    if (viewName !== 'table' || W3D.quality !== 'auto' || step > 2) return;
+    slowT += dt; if (slowT < 3) return;                                   // 前 3 秒在編譯著色器、上傳貼圖，不算
+    slowAcc += dt; slowN++;
+    if (slowN < 45) return;
+    const avg = slowAcc / slowN; slowAcc = 0; slowN = 0;
+    if (avg < 1 / 22) return;
+    step++; slowT = 1.5;
+    if (step === 1) { floors().forEach((f) => f.setMirror({ strength: 0 })); stage.opts.resolution = 0.82; stage.resize(); }
+    else if (step === 2) { stage.renderer.shadowMap.enabled = false; scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); }); stage.opts.resolution = 0.66; stage.resize(); }
+    else if (opts.onSlow) opts.onSlow();
   });
 
   // ── 啟動 ──
@@ -1012,12 +1074,12 @@ function mount(host, opts) {
       o = o || {};
       const sceneChanged = o.scene && o.scene !== sceneName;
       if (o.scene) sceneName = o.scene; if (o.light) lightName = o.light; if (o.weather) weather = o.weather;
-      if (sceneChanged) return buildScene();
+      if (sceneChanged) { clearFurniture(); return Promise.all([buildScene(), buildFurniture()]).then(() => { enterNow(); pushLayout(true); }); }
       applyLook(ms);
       if (viewName !== 'table') { stage.step(0); }
       return Promise.resolve();
     },
-    seats(list) { seats = (list || []).slice(); const nz = sizing(seats.filter((s) => !s.you).length); if (nz.k !== sz.k || nz.seatR !== sz.seatR) { sz = nz; if (table) table.scale.set(sz.k, 1, sz.k); if (parts) { parts.dispose(); parts = null; } buildTableTop(); } shots(); buildSeats(); },
+    seats(list) { seats = (list || []).slice(); const nz = sizing(seats.filter((s) => !s.you).length); if (nz.k !== sz.k || nz.seatR !== sz.seatR || nz.lensR !== sz.lensR) { sz = nz; if (table) table.scale.set(sz.k, 1, sz.k); if (parts) { parts.dispose(); parts = null; } buildTableTop(); } shots(); buildSeats(); },
     enter,
     view(name) {
       viewName = name || 'table';
@@ -1025,9 +1087,10 @@ function mount(host, opts) {
     },
     calm(v) { W3D.reduced = v ? true : null; if (sc && sc.calm) sc.calm(!!v); rig.drift(v ? false : { amp: 0.012, speed: 0.22 }); },
     layout,
+    relayout() { lastKey = ''; pushLayout(true); },
     dispose() {
       if (dead) return; dead = true;
-      clearTimeout(backT);
+      clearTimeout(backT); clearTimeout(calmT);
       people.forEach((p) => { p.tex.dispose(); });
       A.killAll();
       const mem = stage.dispose();
