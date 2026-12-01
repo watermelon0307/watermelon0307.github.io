@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TA 與手機</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="PhoneAgent"></script>
+<link rel="stylesheet" href="ai.css">
+<link rel="stylesheet" href="voice.css">
+<style>
+/* TA 與手機：沿用設定頁的深夜藍玻璃 */
+.phero { position: relative; overflow: hidden; padding: 20px 18px 16px; border-radius: 26px;
+  background: radial-gradient(110% 90% at 100% 0%, rgba(127, 227, 189, .2), transparent 60%), radial-gradient(90% 80% at 0% 100%, rgba(180, 156, 255, .18), transparent 60%), var(--glass); box-shadow: var(--glass-sh); }
+.phero h2 { margin: 0 58px 0 0; font-size: 21px; font-weight: 800; line-height: 1.35; }
+.phero p { margin: 6px 58px 0 0; font-size: 13px; line-height: 1.65; color: var(--sub); }
+.phero p b { color: #E4ECFF; font-weight: 750; }
+.pphone { position: absolute; right: 16px; top: 16px; width: 44px; height: 70px; border-radius: 11px; box-shadow: inset 0 0 0 2px rgba(220, 230, 255, .5), 0 10px 24px -10px rgba(0, 0, 0, .7); background: linear-gradient(160deg, rgba(143, 184, 255, .35), rgba(180, 156, 255, .15)); }
+.pphone::before { content: ""; position: absolute; left: 50%; top: 5px; width: 14px; height: 4px; margin-left: -7px; border-radius: 2px; background: rgba(0, 0, 0, .5); }
+.pphone::after { content: ""; position: absolute; left: 50%; top: 50%; width: 14px; height: 12px; margin: -4px 0 0 -7px; border-radius: 3px; box-shadow: inset 0 0 0 2px #fff; }
+.phero .vstat { margin-top: 14px; }
+.plocked { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 12px 14px; border-radius: 18px; background: rgba(255, 142, 162, .1); box-shadow: inset 0 0 0 1px rgba(255, 142, 162, .35); }
+.plocked span { flex: 1; font-size: 13.5px; font-weight: 700; }
+.plocked .btn { min-height: 38px; }
+.pchar { display: flex; align-items: center; gap: 10px; min-height: 72px; padding: 10px 12px 10px 14px; }
+.pchar + .pchar { box-shadow: inset 0 1px 0 var(--line); }
+.pchar .pn { flex: 1; min-width: 0; }
+.pchar .pn b { display: block; font-size: 15px; font-weight: 800; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pchar .pn small { display: block; font-size: 11.5px; font-weight: 700; color: var(--dim); }
+.pchar .pn small.on { color: var(--mint); }
+.ptog { display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; }
+.ptog em { font-style: normal; font-size: 11px; font-weight: 750; color: var(--sub); letter-spacing: .04em; }
+.psw { display: flex; align-items: center; gap: 12px; min-height: 54px; cursor: pointer; }
+.psw span { flex: 1; min-width: 0; }
+.psw b { display: block; font-size: 14px; font-weight: 700; }
+.psw small { display: block; font-size: 12px; color: var(--dim); line-height: 1.45; }
+.pgrp { padding: 4px 16px 6px; }
+.pgrp .psw { padding-left: 0; }
+.pgrp .psw + .psw { box-shadow: inset 0 1px 0 var(--line); }
+.pfld { padding: 14px 16px; }
+.pfld + .pfld { box-shadow: inset 0 1px 0 var(--line); }
+.pfld > b { display: block; margin: 0 2px 8px; font-size: 13.5px; font-weight: 750; }
+.ptimes { display: flex; gap: 8px; }
+.ptimes label { flex: 1; }
+.ptimes span { display: block; margin: 0 2px 5px; font-size: 12px; font-weight: 700; color: var(--sub); }
+.ptimes input { width: 100%; height: 46px; padding: 0 12px; border: 0; border-radius: 14px; background: rgba(0, 0, 0, .3); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .16); color: var(--ink); font: inherit; font-size: 16px; font-weight: 700; color-scheme: dark; }
+.pchips { display: flex; flex-wrap: wrap; gap: 8px; }
+.pchips button { min-height: 44px; padding: 0 14px; border-radius: 22px; font-size: 13px; font-weight: 750; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .18); }
+.pchips button.warn { color: #FFD3DB; box-shadow: inset 0 0 0 1px rgba(255, 142, 162, .4); }
+.plog { padding: 4px 14px; }
+.plog li { display: flex; gap: 10px; padding: 11px 0; list-style: none; }
+.plog li + li { box-shadow: inset 0 1px 0 var(--line); }
+.plog ul { margin: 0; padding: 0; }
+.plog time { width: 74px; flex: none; font-size: 12px; font-weight: 700; color: var(--dim); font-variant-numeric: tabular-nums; padding-top: 1px; }
+.plog p { flex: 1; min-width: 0; margin: 0; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.plog p b { font-weight: 750; color: #DCE6FF; }
+.plog .st { width: 18px; height: 18px; flex: none; margin-top: 1px; border-radius: 50%; display: grid; place-items: center; }
+.plog .st svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.plog .st.ok { background: rgba(127, 227, 189, .16); color: var(--mint); }
+.plog .st.no { background: rgba(255, 142, 162, .16); color: var(--bad); }
+.pplat summary { display: flex; align-items: center; min-height: 52px; padding: 0 16px; font-size: 14px; font-weight: 750; cursor: pointer; list-style: none; }
+.pplat summary::-webkit-details-marker { display: none; }
+.pplat summary::after { content: ""; width: 7px; height: 7px; margin-left: auto; border-right: 2px solid var(--sub); border-bottom: 2px solid var(--sub); transform: rotate(45deg); transition: transform .2s; }
+.pplat[open] summary::after { transform: rotate(-135deg); }
+.pplat .in { padding: 0 16px 14px; font-size: 12.5px; line-height: 1.7; color: var(--sub); }
+.pplat h5 { margin: 10px 0 2px; font-size: 13px; font-weight: 800; color: #DCE6FF; }
+.pplat ul { margin: 0; padding-left: 18px; }
+</style>
+</head>
+<body>
+<div id="airoot" class="vroot" data-wos-root>
+  <div class="sky" aria-hidden="true"></div>
+  <header class="bar">
+    <button type="button" class="pill back" data-act="back" aria-label="返回設定"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>設定</button>
+    <h1>TA 與手機</h1>
+    <span class="bar-gap" aria-hidden="true"></span>
+  </header>
+  <main id="main" class="scroll" tabindex="-1">
+    <p class="loading" role="status">讀取中…</p>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</div>
+<script src="phone-agent-page.js"></script>
+</body>
+</html>

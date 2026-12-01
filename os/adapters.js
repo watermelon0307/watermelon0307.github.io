@@ -15,6 +15,73 @@
   if (!W) return;
   var LIVE = !!W.live;
 
+  // TA 回覆最後的手機動作標記 [[手機 …]]：外殼的 phone-agent.js 負責執行，聊天畫面只顯示其餘的文字
+  var PHONE_MARK = /\[\[\s*手機\s+[^\]]*\]\]/g;
+  function noMark(t) { return String(t || '').replace(PHONE_MARK, '').replace(/[ \t]+\n/g, '\n').trim(); }
+
+  // ---------- 撥出：先響回鈴（鈴聲在按下撥號的同一個手勢裡開始），至少響一陣再接通；響鈴中掛斷是真的取消 ----------
+  function topRing() { try { return window.top.YWRing || null; } catch (e) { return null; } }
+  function ringMs(ch) {
+    var ms = 2800 + Math.random() * 1600;
+    var busy = String((ch && (ch.status || ch.presence || (ch.data && (ch.data.presence || ch.data.status)))) || '');
+    if (/busy|sleep|work|away|忙|睡|上班|上課/.test(busy)) ms += 2200;
+    return Math.min(6000, ms);
+  }
+  // 已經在後端建立的通話被取消：結束它，並把那則「通話 00:01」紀錄收掉（沒有真的講到話）
+  function endQuiet(callId, characterId) {
+    W.api('/api/calls/' + encodeURIComponent(callId) + '/end', { body: {} }).then(function () {
+      return W.api('/api/conversations');
+    }).then(function (convs) {
+      var conv = (Array.isArray(convs) ? convs : []).filter(function (c) { return c.type === 'direct' && c.members && c.members[0] === characterId; })[0];
+      if (!conv) return null;
+      return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=8');
+    }).then(function (rows) {
+      (Array.isArray(rows) ? rows : []).forEach(function (m) {
+        if (m && m.kind === 'call' && m.meta && m.meta.callId === callId) W.api('/api/messages/' + encodeURIComponent(m.id), { method: 'DELETE' }).catch(function () {});
+      });
+    }).catch(function () {});
+  }
+  /** o：{ ch, show(), hide(), fail(message), open(call, line) }；回傳 { cancel() → 有沒有取消到 } */
+  function ringOut(o) {
+    var R = topRing(), h = null, st = { cancelled: false, call: null, done: false }, t0 = Date.now(), minMs = ringMs(o.ch);
+    try { window.top.YWAudioUnlock && window.top.YWAudioUnlock(); } catch (e) { /* 略過 */ }
+    try { if (R) { R.unlock(); h = R.play('out', o.ch.id); } } catch (e) { h = null; }
+    o.show();
+    // 稍等一下才真的撥：按錯馬上掛斷的話，後端什麼都不會留下
+    var postT = setTimeout(function () {
+      if (st.cancelled) return;
+      W.api('/api/calls', { body: { characterId: o.ch.id } }).then(function (r) {
+        var call = r && r.call ? r.call : r;   // 後端回 { call, line }
+        if (!call || !call.id) throw new Error('對方沒有接通');
+        st.call = call;
+        if (st.cancelled) { endQuiet(call.id, o.ch.id); return; }
+        setTimeout(function () {
+          if (st.cancelled) return;
+          st.done = true;
+          if (h) h.stop(true);
+          o.hide();
+          o.open(call, r && r.line);
+        }, Math.max(0, minMs - (Date.now() - t0)));
+      }).catch(function (e) {
+        if (st.cancelled) return;
+        st.done = true;
+        if (h) h.stop(false);
+        o.hide();
+        o.fail(e && e.message ? e.message : '撥不出去');
+      });
+    }, 700);
+    return {
+      cancel: function () {
+        if (st.done || st.cancelled) return false;
+        st.cancelled = true;
+        clearTimeout(postT);
+        if (h) h.stop(false);
+        if (st.call) endQuiet(st.call.id, o.ch.id);
+        return true;
+      }
+    };
+  }
+
   // ---------- 共用 ----------
   function debounce(fn, ms) {
     var t = 0;
@@ -48,9 +115,9 @@
     // 撤回的訊息只顯示一行提示，不顯示原文（以前角色撤回的內容會照樣出現）
     if (meta.recalled && from !== 'sys') return base({ from: 'sys', text: (from === 'me' ? '你' : '對方') + '撤回了一則訊息', recalled: true });
     switch (m.kind) {
-      case 'text': out = base({ text: text }); break;
+      case 'text': out = base({ text: noMark(text) }); break;
       case 'voice': {
-        var vt = String(meta.transcript || text);
+        var vt = noMark(meta.transcript || text);
         out = base({ voice: { tx: vt, dur: Math.max(1, Math.min(60, Math.round(+meta.durationSec || Array.from(vt).length / 4) || 1)) } });
         break;
       }
@@ -161,18 +228,29 @@
     W.api('/api/characters').then(function (list) {
       (Array.isArray(list) ? list : []).forEach(function (c) { var k = SLOT[c.name]; if (k) realChar[k] = c; });
     }).catch(function () {});
-    var origDial = inst.dialOut;
+    var origDial = inst.dialOut, dialRing = null;
     if (typeof origDial === 'function') {
+      // 響鈴畫面用電話 App 原本的「正在撥號」；響完才接到真通話
       inst.dialOut = function (k, num, video) {
         var ch = k && realChar[k];
         if (!ch) return origDial.call(inst, k, num, video);
-        inst.setState({ contact: null });
-        try { top.YWAudioUnlock && top.YWAudioUnlock(); } catch (e) { /* 略過 */ }
-        W.api('/api/calls', { body: { characterId: ch.id } }).then(function (r) {
-          var call = r && r.call ? r.call : r;   // 後端回 { call, line }
-          if (call && call.id) { keepLine(call.id, r && r.line); W.openApp('#/call/' + encodeURIComponent(call.id)); }
-          else W.toast('對方沒有接通');
-        }).catch(function (e) { W.toast(e && e.message ? e.message : '撥不出去'); });
+        if (inst.state.call) return;
+        dialRing = ringOut({
+          ch: ch,
+          show: function () { inst.setState({ contact: null, outN: (inst.state.outN || 0) + 1, secs: 0, mute: false, spk: !!video, vid: !!video, qm: false, pipD: null, call: { k: k, num: num, dir: 'out', phase: 'ring' } }); },
+          hide: function () { dialRing = null; inst.setState({ call: null, vid: false, qm: false }); },
+          fail: function (m) { W.toast(m); },
+          open: function (call, line) {
+            keepLine(call.id, line);
+            try { if (video === true) sessionStorage.setItem('yw.call.video', String(call.id)); else sessionStorage.removeItem('yw.call.video'); } catch (e) { /* 略過 */ }
+            W.openApp('#/call/' + encodeURIComponent(call.id));
+          }
+        });
+      };
+      var origHang = inst.hangup;
+      if (typeof origHang === 'function') inst.hangup = function () {
+        if (dialRing) { dialRing.cancel(); dialRing = null; }
+        return origHang.apply(inst, arguments);
       };
     }
   });
@@ -433,6 +511,8 @@
     abox.style.cssText = 'border-radius:24px;overflow:hidden';
     abox.innerHTML =
       row('voice', T('set.voice', '語音'), T('set.voice.sub', '語音辨識、麥克風測試、每個角色的聲音'), ['#B6C7F2', '#7C8FD0'], 'M12 3.5a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v3.5') + '<div class="dv"></div>' +
+      row('ring', T('set.ring', '鈴聲'), T('set.ring.sub', '打給 TA 時的回鈴、TA 打來的鈴聲，也可以用自己的音檔'), ['#FFC9A8', '#E58A8A'], 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2 2 0 0 0 4 0') + '<div class="dv"></div>' +
+      row('phone', T('set.phone', 'TA 與手機'), T('set.phone.sub', '讓 TA 幫你操作或鎖住餘溫裡的手機、夜間門禁（預設關閉）'), ['#A8E6D8', '#4C9BD8'], 'M7.5 3.5h9v17h-9zM11 17.5h2M10 7.5h4') + '<div class="dv"></div>' +
       row('lang', T('lang.name', '語言'), (I18 ? I18.labelOf(I18.lang()) + ' · ' : '') + T('lang.sub', '介面語言（接進多語的畫面會跟著切換）'), ['#8FD3FF', '#6F8BFF'], 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.5 12h17M12 3.5c2.5 2.3 3.8 5.3 3.8 8.5S14.5 18.2 12 20.5M12 3.5C9.5 5.8 8.2 8.8 8.2 12s1.3 6.2 3.8 8.5') + '<div class="dv"></div>' +
       row('logout', T('settings.logout', '退出登入'), T('settings.logout.sub', '登出這個帳號，回到登入畫面'), ['#C0C7D6', '#7E8AA6'], 'M15 4.5H6.5v15H15M10 12h9M16 8.5 19.5 12 16 15.5');
     sc.insertBefore(ahead, before);
@@ -454,6 +534,8 @@
         return;
       }
       if (id === 'voice') { W.go('Voice.html', b); return; }
+      if (id === 'ring') { W.go('Voice.html#ring', b); return; }
+      if (id === 'phone') { W.go('PhoneAgent.html', b); return; }
       if (id === 'fav') { W.go('Favorites.html', b); return; }
       if (id === 'read') { W.go('Read.html', b); return; }
       if (id === 'music') { if (host && host.music) host.music.setup(); else W.toast('請從 WARMTH OS 主畫面打開完整 App'); return; }
@@ -1047,6 +1129,8 @@
           var key = slotKey(ch);
           if (convOf[key] && convOf[key].id !== c.id) return;
           ensureSlot(key, ch, i++);
+          // 響鈴卡片上用 TA 真正的頭像（網址或內嵌圖片；/uploads 的要經過後端，先不放）
+          if (inst.CH[key]) inst.CH[key].pic = typeof ch.avatar === 'string' && /^(https?:|data:image\/|blob:|\.?\/(?!uploads\/))/.test(ch.avatar.trim()) ? new URL(ch.avatar.trim(), window.top.location.href).href : '';
           convOf[key] = c; charOf[key] = ch; keyOfConv[c.id] = key;
           keys.push(key);
           unread[key] = Number(c.unread) || 0;
@@ -1116,22 +1200,39 @@
       if (conv) W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/read', { body: {} }).catch(function () {});
     };
 
-    // 撥電話：交給 App 本體的真通話（AI 語音），不播原型的假來電；按「視訊」的話接通後自動打開你的鏡頭
+    // 撥電話：先在原本的「正在呼叫 TA」卡片響回鈴，接通後交給 App 本體的真通話（AI 語音）；
+    // 按「視訊」的話接通後自動打開你的鏡頭；響鈴中按取消會真的取消（後端已建立的那通也會結束）
+    var mainRing = null;
     inst.callOut = function (video) {
       var who = inst.state.who, ch = charOf[who];
       if (!ch) { W.toast('這位角色還不能通話'); return; }
-      try { top.YWAudioUnlock && top.YWAudioUnlock(); } catch (e) { /* 略過 */ }
-      W.api('/api/calls', { body: { characterId: ch.id } }).then(function (r) {
-        var call = r && r.call ? r.call : r;   // 後端回 { call, line }
-        if (call && call.id) {
-          keepLine(call.id, r && r.line);
+      if (inst.state.call) return;
+      mainRing = ringOut({
+        ch: ch,
+        show: function () { inst.setState({ call: { who: who, dir: 'out', phase: 'ring' }, secs: 0, mute: false, spk: !!video, vid: !!video, pipD: null, mini: false, prof: false, sheet: '' }); },
+        hide: function () { mainRing = null; inst.setState({ call: null }); },
+        fail: function (m) { W.toast(/就能/.test(m) ? m + '（不想等的話：點 TA 的頭像，關掉「養成模式」）' : m); inst.setState({ vid: false }); },
+        open: function (call, line) {
+          keepLine(call.id, line);
           try { if (video === true) sessionStorage.setItem('yw.call.video', String(call.id)); else sessionStorage.removeItem('yw.call.video'); } catch (e) { /* 略過 */ }
+          inst.setState({ vid: false });
           W.openApp('#/call/' + encodeURIComponent(call.id));
-        } else W.toast('對方沒有接通');
-      }).catch(function (e) {
-        var m = e && e.message ? e.message : '撥不出去';
-        W.toast(/就能/.test(m) ? m + '（不想等的話：點 TA 的頭像，關掉「養成模式」）' : m);
+        }
       });
+    };
+    var origDecline = inst.decline;
+    if (typeof origDecline === 'function') inst.decline = function () {
+      var c = inst.state.call;
+      if (mainRing && c && c.dir === 'out') { mainRing.cancel(); mainRing = null; }
+      return origDecline.apply(inst, arguments);
+    };
+    // 工具列「鈴聲與手機」：這位角色的專屬鈴聲、操作／鎖手機的權限（外殼的小抽屜）
+    inst.ringPick = function () {
+      var ch = charOf[inst.state.who], A = null;
+      try { A = window.top.YWPhoneAgent; } catch (e) { A = null; }
+      inst.setState({ sheet: '' });
+      if (!ch || !A) { W.toast('這位角色還不能設定'); return; }
+      A.openCharSheet(ch.id);
     };
 
     function patchMsg(key, test, fields) {
@@ -2330,6 +2431,19 @@
     if (!pet || !pet.earn || !inst || typeof inst.setData !== 'function') return;
     var orig = inst.setData, edits = 0, t = 0, given = false;
     inst.setData = function () { var r = orig.apply(inst, arguments); if (!given && ++edits >= 3) { clearTimeout(t); t = setTimeout(function () { given = true; pet.earn('diary', '寫手帳'); }, 2500); } return r; };
+  });
+  // TA 幫你設的鬧鐘（phone-agent.js）：也列在時鐘的鬧鐘清單裡，時鐘開著時由時鐘自己響
+  W.adapt('Clock', function (inst) {
+    var A = null;
+    try { A = window.top.YWPhoneAgent; } catch (e) { A = null; }
+    if (!A || !inst || !inst.state || !Array.isArray(inst.state.alarms)) return;
+    var list = A.alarms().filter(function (a) { return a.at > Date.now(); });
+    if (!list.length) return;
+    var add = list.map(function (a, i) {
+      var d = new Date(a.at);
+      return { id: 9000 + i, h: d.getHours(), m: d.getMinutes(), label: String(a.label || '鬧鐘') + (a.name ? '（' + a.name + ' 設的）' : ''), rep: [], who: 'sys', snd: 'piano', snz: true, on: true, ta: true };
+    });
+    inst.setState({ alarms: add.concat(inst.state.alarms.filter(function (x) { return !x.ta; })) });
   });
   W.adapt('Clock', function (inst) {
     var isl = null;

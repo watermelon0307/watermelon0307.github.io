@@ -1,0 +1,149 @@
+/* 「TA 與手機」設定頁（WARMTH OS）：每位角色的授權、執行方式、可以做的事、鎖機上限、夜間門禁、示範、紀錄。
+   資料與執行都在外殼的 phone-agent.js（top.YWPhoneAgent）；這一頁只負責顯示與修改。 */
+(function () {
+  'use strict';
+  var W = window.WOS;
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var TOP = (function () { try { return window.top; } catch (e) { return window; } })();
+  var A = function () { try { return TOP.YWPhoneAgent || null; } catch (e) { return null; } };
+  var toastT = 0;
+  function toast(t) { var el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, 2800); }
+  function sec(t, en, id) { return '<h3 class="sec"' + (id ? ' id="' + id + '"' : '') + '><i></i>' + esc(t) + '<em>' + esc(en) + '</em><b></b></h3>'; }
+  function avatar(c) { var n = Array.from(String(c.name || '?')).slice(-1)[0]; return '<span class="vav">' + (c.avatar ? '<img src="' + esc(c.avatar) + '" alt="">' : esc(n)) + '</span>'; }
+  function sw(attr, label, sub, on, cls) { return '<label class="' + (cls || 'psw') + '"><span><b>' + esc(label) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span><input type="checkbox" class="sw" ' + attr + (on ? ' checked' : '') + '></label>'; }
+  function seg(name, items, cur) {
+    return '<div class="vseg" role="group" data-pseg="' + name + '">' + items.map(function (it) { return '<button type="button" data-v="' + esc(it[0]) + '" aria-pressed="' + (String(it[0]) === String(cur)) + '">' + esc(it[1]) + (it[2] ? '<small>' + esc(it[2]) + '</small>' : '') + '</button>'; }).join('') + '</div>';
+  }
+  var p2 = function (n) { return ('0' + n).slice(-2); };
+  function when(ts) { var d = new Date(ts), now = new Date(); var same = d.toDateString() === now.toDateString(); return (same ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
+  var CK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>', XX = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg>';
+
+  var state = { chars: [], loading: true, demoBy: '' };
+  function nameOf(id) { var c = state.chars.filter(function (x) { return x.id === id; })[0]; return c ? c.name : (id ? 'TA' : '你'); }
+
+  function render() {
+    var ag = A(), m = $('#main');
+    if (!ag) { m.innerHTML = '<div class="gc empty" style="margin-top:90px">請從 WARMTH OS 的設定打開這一頁。</div>'; return; }
+    var S = ag.settings, h = '';
+    var allowed = state.chars.filter(function (c) { var p = S.chars[c.id]; return p && (p.operate || p.lock); }).length;
+    var today = S.lockCount && S.lockCount.day === new Date().getFullYear() + '-' + p2(new Date().getMonth() + 1) + '-' + p2(new Date().getDate()) ? S.lockCount.n : 0;
+    h += '<section class="phero"><span class="pphone" aria-hidden="true"></span>' +
+      '<h2>讓 TA 幫你照顧手機</h2>' +
+      '<p>這裡控制的是<b>餘溫裡的手機</b>，不會碰到你真的手機。全部預設關閉，每位角色分開授權，隨時可以關掉。</p>' +
+      '<div class="vstat"><div><em>已授權</em><b class="' + (allowed ? 'ok' : '') + '">' + allowed + ' 位角色</b></div>' +
+      '<div><em>今天鎖機</em><b class="' + (today >= S.lockPerDay ? 'warn' : '') + '">' + today + ' / ' + S.lockPerDay + ' 次</b></div>' +
+      '<div><em>夜間門禁</em><b class="' + (S.curfew.on ? 'ok' : '') + '">' + (S.curfew.on ? S.curfew.from + ' 起' : '關閉') + '</b></div></div>' +
+      (S.lock ? '<div class="plocked"><span>手機正鎖著，' + esc(when(S.lock.until)) + ' 自動打開</span><button type="button" class="btn" data-pa="unlock">現在解鎖</button></div>' : '') +
+      '</section>';
+
+    // 角色授權
+    h += sec('角色授權', 'PERMISSIONS');
+    h += '<p class="note" style="margin:-2px 6px 10px">「操作」是開 App、寫備忘、設鬧鐘與計時、放歌、換主題、跳提醒；「鎖機」一次最多 ' + S.lockMax + ' 分鐘、一天 ' + S.lockPerDay + ' 次。</p>';
+    if (!state.chars.length) h += '<div class="gc empty">還沒有角色。建立角色之後就能在這裡授權。</div>';
+    else h += '<div class="gc list">' + state.chars.map(function (c) {
+      var p = Object.assign({ operate: false, lock: false }, S.chars[c.id] || {}), on = p.operate || p.lock;
+      return '<div class="pchar">' + avatar(c) + '<span class="pn"><b>' + esc(c.name) + '</b><small class="' + (on ? 'on' : '') + '">' + (p.operate && p.lock ? '可以操作、可以鎖' : p.operate ? '可以操作手機' : p.lock ? '可以鎖手機' : '未授權') + '</small></span>' +
+        '<label class="ptog"><em>操作</em><input type="checkbox" class="sw" data-pp="operate" data-id="' + esc(c.id) + '" aria-label="允許 ' + esc(c.name) + ' 操作手機"' + (p.operate ? ' checked' : '') + '></label>' +
+        '<label class="ptog"><em>鎖機</em><input type="checkbox" class="sw" data-pp="lock" data-id="' + esc(c.id) + '" aria-label="允許 ' + esc(c.name) + ' 鎖手機"' + (p.lock ? ' checked' : '') + '></label></div>';
+    }).join('') + '</div>';
+    h += '<p class="note">打開之後，TA 才會知道自己可以做這些事；關掉的角色，回覆裡就算寫了動作也不會執行。</p>';
+
+    // 執行方式
+    h += sec('執行方式', 'CONFIRM');
+    h += '<div class="gc form">' + seg('confirm', [['ask', '每次問我', '先跳小卡，你按好才做'], ['auto', '直接執行', '做完告訴你結果']], S.confirm) + '</div>';
+
+    // 可以做的事
+    h += sec('TA 可以做的事', 'ACTIONS');
+    h += '<div class="gc pgrp">' + ag.cats.map(function (c) { return sw('data-pc="' + c[0] + '"', c[1], c[2], S.cats[c[0]] !== false); }).join('') + '</div>';
+    h += '<p class="note">只會執行這份清單裡的動作。清單以外的（例如刪照片、傳訊息給別人）一律擋下，並記在下面的紀錄裡。</p>';
+
+    // 鎖機
+    h += sec('鎖機', 'LOCK');
+    h += '<div class="gc"><div class="pfld"><b>一次最長</b>' + seg('lockMax', [[10, '10 分'], [15, '15 分'], [30, '30 分'], [60, '1 小時']], S.lockMax) + '</div>' +
+      '<div class="pfld"><b>一天最多</b>' + seg('lockPerDay', [[1, '1 次'], [2, '2 次'], [3, '3 次'], [5, '5 次']], S.lockPerDay) + '</div></div>';
+    h += '<p class="note"><b>鎖屏上永遠有「緊急解鎖」</b>：長按 3 秒，或輸入「我要解鎖」，不論任何設定都能立刻打開。鎖住時來電、鬧鐘和通話照常。</p>';
+
+    // 夜間門禁
+    h += sec('夜間門禁', 'CURFEW', 'curfew');
+    var cf = S.curfew, by = cf.by || (state.chars[0] && state.chars[0].id) || '';
+    h += '<div class="gc"><div class="pgrp">' + sw('data-cf="on"', '開啟夜間門禁', '到點由 TA 提醒，可以「再五分鐘」一次，之後鎖到時段結束', cf.on) + '</div>' +
+      '<div class="pfld"><div class="ptimes"><label><span>從</span><input type="time" data-cft="from" value="' + esc(cf.from) + '"></label><label><span>到</span><input type="time" data-cft="to" value="' + esc(cf.to) + '"></label></div></div>' +
+      '<div class="pfld"><b>由誰提醒你</b><div class="vsel"><select data-cfby aria-label="由誰提醒你">' + state.chars.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === by ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="pfld"><button type="button" class="btn block" data-pa="test">60 秒測試鎖機</button></div></div>';
+    h += '<p class="note">門禁是你自己設的作息，不受上面「一次最長」的限制；中途緊急解鎖的話，這一晚就不會再鎖，並記一筆在紀錄裡。</p>';
+
+    // 示範
+    h += sec('試試看', 'DEMO');
+    h += '<div class="gc"><div class="pfld"><b>模擬誰傳來動作</b><div class="vsel"><select data-demoby aria-label="模擬誰傳來動作">' + state.chars.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === (state.demoBy || by) ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="pfld"><div class="pchips">' +
+      [['timer', '計時 1 分鐘'], ['note', '寫一條備忘'], ['alarm', '設明早鬧鐘'], ['open', '打開心情日曆'], ['lock', '鎖機 1 分鐘'], ['bad', '清單外的動作', 'warn']].map(function (x) { return '<button type="button" data-demo="' + x[0] + '"' + (x[2] ? ' class="' + x[2] + '"' : '') + '>' + x[1] + '</button>'; }).join('') +
+      '</div></div></div>';
+    h += '<p class="note">不需要 AI 金鑰：模擬 TA 傳來一則帶動作的訊息，走跟真的一模一樣的流程。先在上面打開這位角色的權限，才會執行。</p>';
+
+    // 紀錄
+    var vio = S.log.filter(function (x) { return x.kind === 'violation' && x.at > Date.now() - 7 * 86400000; }).length;
+    h += sec('紀錄', 'LOG');
+    h += '<div class="gc plog">' + (S.log.length ? '<ul>' + S.log.slice(0, 40).map(function (x) {
+      return '<li><time datetime="' + new Date(x.at).toISOString() + '">' + esc(when(x.at)) + '</time><p><b>' + esc(nameOf(x.by)) + '</b> ' + esc(x.text) + '</p><span class="st ' + (x.ok ? 'ok' : 'no') + '" aria-label="' + (x.ok ? '完成' : '沒有執行') + '">' + (x.ok ? CK : XX) + '</span></li>';
+    }).join('') + '</ul>' : '<p class="empty">還沒有紀錄。</p>') + '</div>';
+    if (S.log.length) h += '<p class="note">' + (vio ? '這一週門禁時段緊急解鎖 ' + vio + ' 次。' : '') + '紀錄只存在這台裝置。</p><div style="margin:8px 4px 0"><button type="button" class="btn bad block" data-pa="clear">清除紀錄</button></div>';
+
+    // 原生
+    h += sec('做成 App 之後', 'NATIVE');
+    h += '<details class="gc pplat"><summary>真的手機能做到哪些</summary><div class="in">' +
+      '<p>現在是網頁，只能操作餘溫裡的手機。之後做成 App，權限開關與「每次問我」照樣沿用；第一次要用系統權限時，會先在 App 裡說明用途再請你授權。</p>' +
+      '<h5>Android</h5><ul><li>鎖螢幕：要先把餘溫設成裝置管理員</li><li>看 App 使用時間：要到系統設定打開「使用情況存取權」</li><li>打開別的 App、設系統鬧鐘：可以</li><li>藏起或限制別的 App：只有特殊權限（裝置擁有者或 Shizuku）做得到</li></ul>' +
+      '<h5>iPhone</h5><ul><li>系統不允許一般 App 鎖手機，也不能操作其他 App</li><li>限制 App 只能透過「螢幕使用時間」的介面，需要 Apple 另外核准，而且只能擋、不能代你操作</li><li>鬧鐘、計時與提醒可以用通知做到</li></ul></div></details>';
+    m.innerHTML = h;
+  }
+
+  function load() {
+    return W.api('/api/characters').then(function (list) {
+      state.chars = (Array.isArray(list) ? list : []).filter(function (c) { return c && c.id && c.kind !== 'npc'; });
+      state.loading = false;
+      render();
+      if (/#curfew/.test(location.hash)) setTimeout(function () { var r = $('#curfew'); if (r) $('#main').scrollTop = r.offsetTop - 70; }, 60);
+    });
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-act],[data-pa],[data-demo],[data-pseg] button');
+    if (!t) return;
+    var ag = A();
+    if (t.getAttribute('data-act') === 'back') { W.back(); return; }
+    if (!ag) return;
+    var sg = t.closest('[data-pseg]');
+    if (sg) {
+      var nm = sg.getAttribute('data-pseg'), v = t.getAttribute('data-v'), o = {};
+      o[nm] = nm === 'confirm' ? v : Number(v);
+      ag.save(o); render();
+      toast(nm === 'confirm' ? (v === 'ask' ? '每次都會先問你' : 'TA 的動作會直接執行') : '已更新上限');
+      return;
+    }
+    var pa = t.getAttribute('data-pa');
+    if (pa === 'unlock') { ag.unlock('emergency'); render(); toast('已解鎖'); return; }
+    if (pa === 'test') { var r = ag.testLock($('[data-cfby]') ? $('[data-cfby]').value : ''); if (!r.ok) toast(r.text); return; }
+    if (pa === 'clear') { if (window.confirm('要清除所有紀錄嗎？')) { ag.clearLog(); render(); toast('已清除紀錄'); } return; }
+    var demo = t.getAttribute('data-demo');
+    if (demo) {
+      var by = ($('[data-demoby]') || {}).value || '';
+      if (!by) { toast('還沒有角色'); return; }
+      ag.simulate(by, demo);
+    }
+  });
+  document.addEventListener('change', function (e) {
+    var s = e.target, ag = A();
+    if (!ag) return;
+    if (s.matches('[data-pp]')) { ag.setPerm(s.getAttribute('data-id'), s.getAttribute('data-pp'), s.checked); render(); toast((s.checked ? '已允許 ' : '已關閉 ') + nameOf(s.getAttribute('data-id')) + (s.getAttribute('data-pp') === 'lock' ? ' 鎖手機' : ' 操作手機')); return; }
+    if (s.matches('[data-pc]')) { var c = {}; c[s.getAttribute('data-pc')] = s.checked; ag.save({ cats: c }); return; }
+    if (s.matches('[data-cf]')) { ag.save({ curfew: { on: s.checked, by: ($('[data-cfby]') || {}).value || '' } }); render(); toast(s.checked ? '夜間門禁已開啟' : '夜間門禁已關閉'); return; }
+    if (s.matches('[data-cft]')) { var o = {}; o[s.getAttribute('data-cft')] = s.value || (s.getAttribute('data-cft') === 'from' ? '01:00' : '07:00'); if (o.from === ag.settings.curfew.to || o.to === ag.settings.curfew.from) { toast('開始和結束不能一樣'); render(); return; } ag.save({ curfew: o }); toast('門禁時段：' + ag.settings.curfew.from + '–' + ag.settings.curfew.to); return; }
+    if (s.matches('[data-cfby]')) { ag.save({ curfew: { by: s.value } }); return; }
+    if (s.matches('[data-demoby]')) { state.demoBy = s.value; return; }
+  });
+  try { var off = A() && A().on(function () { if (!state.loading) render(); }); window.addEventListener('pagehide', function () { if (off) off(); }); } catch (e) { /* 略過 */ }
+
+  if (!W || !W.api) { $('#main').innerHTML = '<p class="loading">請從 WARMTH OS 的設定打開這一頁</p>'; return; }
+  load().catch(function () { $('#main').innerHTML = '<div class="gc empty" style="margin-top:90px">讀不到角色資料。請從 WARMTH OS 的設定打開這一頁。</div>'; });
+})();

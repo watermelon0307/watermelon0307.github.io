@@ -587,7 +587,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
         <span aria-hidden="true" style="position: absolute; inset: 0; border-radius: 50%; background: rgba(255,255,255,.04); box-shadow: inset 0 3px 14px rgba(0,0,0,.45), inset 0 0 0 1px rgba(190,215,255,.08)"></span>
         <span aria-hidden="true" class="rip" style="position: absolute; inset: 18px; border-radius: 50%; box-shadow: 0 0 0 2px {{cn.bg}}"></span>
         <span aria-hidden="true" class="rip rip2" style="position: absolute; inset: 18px; border-radius: 50%; box-shadow: 0 0 0 2px {{cn.bg}}"></span>
-        <span style="position: relative; width: 126px; height: 126px; border-radius: 63px; background: {{cn.bg}}; color: {{cn.ink}}; display: flex; align-items: center; justify-content: center; font-size: 48px; font-weight: 800; box-shadow: 0 0 0 4px rgba(255,255,255,.1), 0 18px 36px -12px rgba(0,0,0,.7)">{{cn.mark}}</span>
+        <span style="position: relative; width: 126px; height: 126px; border-radius: 63px; background: {{cn.bg}}; color: {{cn.ink}}; display: flex; align-items: center; justify-content: center; font-size: 48px; font-weight: 800; box-shadow: 0 0 0 4px rgba(255,255,255,.1), 0 18px 36px -12px rgba(0,0,0,.7)">{{cn.mark}}<span aria-hidden="true" style="position: absolute; inset: 0; border-radius: 63px; background: {{cn.pic}}; pointer-events: none"></span></span>
       </div>
       <div style="font-size: 30px; line-height: 38px; font-weight: 800; letter-spacing: .04em; margin-top: 14px">{{cc.name}}</div>
       <div style="font-size: 14px; color: #AEBCDC; margin-top: 4px">{{cc.sub}}<sc-if value="{{cc.dots}}" hint-placeholder-val="{{true}}"><span class="d1" style="display: inline-block">.</span><span class="d2" style="display: inline-block">.</span><span class="d3" style="display: inline-block">.</span></sc-if></div>
@@ -2260,6 +2260,7 @@ class Component extends DCLogic {
         { n: '照片', icon: 'M4 6.5h16v11H4zM4 15l4.5-4.5 4 4 2.5-2.5L20 17M15.5 9.5h.01', bg: 'rgba(111,180,255,.18)', ic: '#9FCAFF', run: () => { const tone = (s.seq % 3) + 1; this.setState({ sheet: '', lastImg: tone }); this.push(who, [{ from: 'me', text: '', img: true, tone }]); } },
         { n: '語音', icon: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z', bg: 'rgba(95,224,176,.16)', ic: '#7FE3BD', run: () => this.callOut(false) },
         { n: '視訊', icon: 'M3.5 7.5h11v9h-11zM14.5 10.5l6-3v9l-6-3z', bg: 'rgba(157,140,255,.18)', ic: '#C7BCFF', run: () => this.callOut(true) },
+        { n: '鈴聲與手機', icon: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2 2 0 0 0 4 0', bg: 'linear-gradient(135deg, rgba(255,201,168,.3), rgba(229,138,138,.24))', ic: '#FFD9C7', run: () => { if (typeof this.ringPick === 'function') this.ringPick(); else { this.setState({ sheet: '' }); this.flash('從 WARMTH OS 打開聊天才能設定鈴聲'); } } },
         { n: '心情好感', icon: 'M12 20.3s-7.4-4.6-7.4-10.1A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.4 2.6c0 5.5-7.4 10.1-7.4 10.1z', bg: 'rgba(255,159,186,.16)', ic: '#FF9FBA', run: () => this.setState({ sheet: '', side: true, hint: false }) },
         { n: '快速美化', icon: 'M4 20l9.5-9.5M13.5 10.5l2.2-2.2 1.5 1.5-2.2 2.2zM17 3.5v2.5M15.75 4.75h2.5M20.5 8v2M19.5 9h2M8.5 4v2M7.5 5h2', bg: 'rgba(255,159,186,.18)', ic: '#FFC9D6', run: () => this.lkOpen() },
         { n: '表情包', icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14.5c1.9 2 5.1 2 7 0M9 9.5h.01M15 9.5h.01', bg: 'linear-gradient(135deg, rgba(255,214,120,.3), rgba(255,159,186,.26))', ic: '#FFE7B0', run: () => this.setState({ sheet: '', stkMgr: true }) },
@@ -2276,7 +2277,7 @@ class Component extends DCLogic {
       profSide: () => { this.setState({ prof: false }); this.later(240, () => this.setState({ side: true, hint: false })); },
       profCall: () => { this.setState({ prof: false }); this.later(420, () => this.callOut(false)); },
       profListen: () => { this.setState({ prof: false }); this.later(300, () => this.invite()); },
-      cn: { name: cw.nicks[cnp.nick], mark: cw.mark, bg: cw.av[cnp.av % 4], ink: cw.ink },
+      cn: { name: cw.nicks[cnp.nick], mark: cw.mark, bg: cw.av[cnp.av % 4], ink: cw.ink, pic: cw.pic ? 'url("' + String(cw.pic).replace(/["\\\n\r]/g, '') + '") center/cover no-repeat' : 'none' },
       accept: this.accept, decline: this.decline, quick: this.quick, hangup: this.hangup,
       expand: () => this.setState({ mini: false }),
       cc: { op: cardOn ? 1 : 0, vis: cardOn ? 'visible' : 'hidden', t: cardOn ? 'none' : 'translateY(40px) scale(.9)', title: out ? '正在呼叫 ' + cw.name : cw.name + ' 來電', name: cw.nicks[cnp.nick], sub: c && c.phase === 'refused' ? '對方忙線中，請稍後再撥' : (out ? (s.vid ? '正在發起視訊' : '正在撥號') : '語音來電'), dots: !!c && c.phase === 'ring', tint: hexA(cw.av[cnp.av % 4], 0.5), incoming: !!c && c.dir === 'in', cancel: out ? '取消' : '拒絕' },

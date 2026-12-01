@@ -8,6 +8,62 @@
 <script src="bridge.js" data-page="Voice"></script>
 <link rel="stylesheet" href="ai.css">
 <link rel="stylesheet" href="voice.css">
+<style>
+/* 鈴聲（#ring）：沿用這一頁的深夜藍玻璃 */
+.rslots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; }
+.rslot { position: relative; min-height: 84px; padding: 12px 14px; border-radius: 19px; text-align: left; transition: background .25s, box-shadow .25s; }
+.rslot em { display: block; font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--dim); }
+.rslot b { display: block; margin-top: 3px; font-size: 17px; font-weight: 800; line-height: 1.3; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rslot small { display: block; font-size: 11.5px; color: var(--sub); }
+.rslot[aria-checked="true"] { background: radial-gradient(120% 120% at 0% 0%, rgba(180, 156, 255, .3), transparent 70%), rgba(143, 184, 255, .14); box-shadow: inset 0 0 0 1.5px rgba(160, 175, 255, .65); }
+.rslot[aria-checked="true"] em { color: #C7D3FF; }
+.rtones { margin-top: 10px; padding: 4px 0; }
+.rtone { position: relative; display: flex; align-items: center; min-height: 66px; padding: 0 10px 0 4px; }
+.rtone + .rtone { box-shadow: inset 0 1px 0 var(--line); }
+.rpick { flex: 1; min-width: 0; padding: 10px 10px 10px 12px; text-align: left; }
+.rpick b { font-size: 15px; font-weight: 750; }
+.rpick em { margin-left: 7px; font-style: normal; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; color: #5E709C; text-transform: uppercase; }
+.rpick small { display: block; font-size: 12px; color: var(--sub); line-height: 1.45; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rtone.on .rpick b { color: #DCE6FF; }
+.rtone.on { background: linear-gradient(90deg, rgba(143, 184, 255, .1), rgba(143, 184, 255, 0) 70%); }
+.rplay { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .18); }
+.rplay svg { width: 15px; height: 15px; fill: currentColor; }
+.rtone.pv .rplay, .rcu .rplay:has(.req) { background: rgba(143, 184, 255, .22); box-shadow: inset 0 0 0 1.5px rgba(143, 184, 255, .8); }
+.req { display: flex; align-items: flex-end; gap: 2px; height: 14px; }
+.req i { width: 3px; border-radius: 2px; background: #CFE0FF; animation: req .9s ease-in-out infinite; }
+.req i:nth-child(2) { animation-delay: -.3s; } .req i:nth-child(3) { animation-delay: -.6s; }
+@keyframes req { 0%, 100% { height: 4px; } 50% { height: 14px; } }
+.rchk { position: absolute; right: 62px; top: 50%; width: 22px; height: 22px; margin-top: -11px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, #8FB8FF, #B49CFF); color: #0B0A24; }
+.rchk svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.rtone.on .rpick { padding-right: 34px; }
+.rsub { margin: 18px 6px 8px; font-size: 12.5px; font-weight: 800; color: var(--sub); letter-spacing: .04em; }
+.rcus { padding: 6px 10px 12px; }
+.rcu { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 4px 0; }
+.rcu + .rcu { box-shadow: inset 0 1px 0 var(--line); }
+.rcu-t { flex: 1; min-width: 0; text-align: left; padding: 8px 0; }
+.rcu-t b { display: block; font-size: 15px; font-weight: 750; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rcu-t small { display: block; font-size: 12px; color: var(--sub); }
+.rcu.on .rcu-t small { color: #B9CCFF; }
+.rmore { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--sub); }
+.rmore svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.rempty { margin: 10px 6px 4px; font-size: 13px; line-height: 1.6; color: var(--sub); }
+.rrow2 { display: flex; gap: 8px; margin-top: 10px; }
+.rrow2 .btn { flex: 1; min-height: 46px; cursor: pointer; }
+.rset { padding: 4px 16px 14px; }
+.rsw { display: flex; align-items: center; gap: 12px; min-height: 58px; cursor: pointer; }
+.rsw + .rsw { box-shadow: inset 0 1px 0 var(--line); }
+.rsw span { flex: 1; min-width: 0; }
+.rsw b { display: block; font-size: 14.5px; font-weight: 700; }
+.rsw small { display: block; font-size: 12px; color: var(--dim); line-height: 1.45; }
+.rvol { display: flex; align-items: center; gap: 12px; padding-top: 10px; box-shadow: inset 0 1px 0 var(--line); }
+.rvol span { font-size: 14.5px; font-weight: 700; padding-top: 6px; }
+.rvol input { flex: 1; height: 30px; margin-top: 6px; accent-color: #A9B6FF; }
+.rvol output { width: 30px; padding-top: 6px; text-align: right; font-size: 13px; font-weight: 750; color: #CFE0FF; font-variant-numeric: tabular-nums; }
+.rchar .rchev { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--dim); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rbar { position: relative; height: 8px; margin: 16px 2px 2px; border-radius: 4px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.rbar i { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: linear-gradient(90deg, #8FB8FF, #B49CFF); }
+@media (prefers-reduced-motion: reduce) { .req i { animation: none; height: 10px; } }
+</style>
 </head>
 <body>
 <div id="airoot" class="vroot" data-wos-root>

@@ -630,6 +630,16 @@ class Component extends DCLogic {
   MODELS = [{ k: 'deepseek-flash', d: '日常聊天 · 回得快' }, { k: 'deepseek-v4-pro', d: '想得更久 · 適合長信與劇情' }, { k: '自訂端點', d: 'OpenAI 相容的 API 位址' }];
   VOICES = [{ k: 'soft', n: '溫柔' }, { k: 'clear', n: '清亮' }, { k: 'deep', n: '低沉' }];
   RINGS = [{ k: 'rain', n: '雨聲' }, { k: 'piano', n: '鋼琴' }, { k: 'heart', n: '心跳' }];
+  // 來電鈴聲：WARMTH OS 裡顯示真的鈴聲（yw-ring.js），點名字試聽；「更換」到語音設定的鈴聲一節
+  ringChips(s) {
+    let R = null;
+    try { R = window.top.YWRing || null; } catch (e) { R = null; }
+    if (!R) return this.RINGS.map((r) => Object.assign({ n: r.n, pick: () => this.save({ ring: r.k }) }, this.chip(s.ring === r.k)));
+    const cur = R.settings().inTone;
+    const list = [Object.assign({ n: R.toneName(cur), pick: () => R.preview(cur) }, this.chip(true))];
+    list.push(Object.assign({ n: '更換', pick: () => { if (window.WOS && window.WOS.go) window.WOS.go('Voice.html#ring'); } }, this.chip(false)));
+    return list;
+  }
   MCP = [
     { k: 'map', n: '地圖與路線', d: '查路線、估算到你家的時間', c: ['#7FD0FF', '#3A8DFF'], icon: 'M9 4L3.5 6v14L9 18l6 2 5.5-2V4L15 6zM9 4v14M15 6v14' },
     { k: 'coffee', n: '咖啡外送', d: '幫你點一杯熱拿鐵', c: ['#E2B78C', '#A8744C'], icon: 'M5 8h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 9.5h1.5a2.5 2.5 0 0 1 0 5H16M8 3.5v2M11 3v2.5M14 3.5v2' },
@@ -984,7 +994,7 @@ class Component extends DCLogic {
       low: this.sw(s.low, () => { const v = !s.low; this.ls('warmth.lowpower', v ? '1' : null); this.save({ low: v }); this.flash(v ? '省電模式開啟 · 動畫變安靜了' : '省電模式關閉'); }),
       nt: Object.assign(this.sw(s.notify, () => { const v = !s.notify; this.save({ notify: v }); this.flash(v ? '已開啟 · TA 們會主動找你' : '已關閉主動訊息與來電'); }), { rows: s.notify ? '1fr' : '0fr', sub: s.notify ? '開啟中 · iPhone 請先「加入主畫面」' : 'iPhone 請先「加入主畫面」再開啟' }),
       dnd: this.sw(s.dnd, () => this.save({ dnd: !s.dnd })),
-      rings: this.RINGS.map((r) => Object.assign({ n: r.n, pick: () => this.save({ ring: r.k }) }, this.chip(s.ring === r.k))),
+      rings: this.ringChips(s),
       previews: [['full', '顯示內容'], ['name', '只顯示名字']].map((r) => Object.assign({ n: r[1], pick: () => this.save({ preview: r[0] }) }, this.chip(s.preview === r[0]))),
       wg: (() => { const w = s.widgets, n = Object.keys(w).filter((k) => w[k]).length, b = (on) => (on ? 'rgba(95,224,176,.16)' : 'linear-gradient(110deg, #6FB4FF, #9D8CFF)'), i = (on) => (on ? '#7FE3BD' : '#06102A'), l = (on) => (on ? '✓ 已在主畫面' : '加入主畫面'), t = (k) => () => { const nw = Object.assign({}, w, { [k]: !w[k] }); this.ls('warmth.widgets', JSON.stringify(nw)); this.save({ widgets: nw }); };
         return { sub: n ? '已放 ' + n + ' 個 · 把 TA 的近況放到主畫面' : '把 TA 的近況放到主畫面', b1: b(w.status), i1: i(w.status), l1: l(w.status), t1: t('status'), b2: b(w.mood), i2: i(w.mood), l2: l(w.mood), t2: t('mood'), b3: b(w.listen), i3: i(w.listen), l3: l(w.listen), t3: t('listen') }; })(),

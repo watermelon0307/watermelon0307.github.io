@@ -518,6 +518,12 @@
 
   // ---------- 來電與通話 ----------
   let pollT = 0;
+  // 來電鈴聲（yw-ring.js）：響到接聽、拒絕、未接或對方掛斷為止；叫醒電話在勿擾時段也照響
+  function startRing(a) {
+    if (a.ring || a.status !== "ringing" || !window.YWRing) return;
+    try { a.ring = window.YWRing.play("in", a.characterId, { bypassDnd: a.callKind === "wake" || a.callKind === "reminder" || a.callKind === "plan" }); } catch { a.ring = null; }
+  }
+  function stopRing(a) { if (a && a.ring) { try { a.ring.stop(true); } catch { /* 略過 */ } a.ring = null; } }
   function callSecs(a) { return a.startedAt ? (Date.now() - a.startedAt) / 1000 : 0; }
   function ringIn(ev) {
     if (!ev || !ev.callId) return;
@@ -528,6 +534,8 @@
     loadChars().then(render);
     render();
     announce(`${who(a.characterId).name || "TA"} 來電`);
+    if (ev.kind) a.callKind = ev.kind;
+    startRing(a);
     poll();
   }
   async function poll() {
@@ -541,8 +549,9 @@
         if (!r.ok) return;
         const c = await r.json();
         const st = String(c.status || "");
-        if (st === "ringing") { a.status = "ringing"; }
-        else if (st === "active") { a.status = "active"; a.pri = 90; a.startedAt = Number(c.startedAt) || a.startedAt || Date.now(); a.folded = true; }
+        if (c.kind && !a.callKind) { a.callKind = String(c.kind); if (a.ring && (a.callKind === "wake" || a.callKind === "reminder" || a.callKind === "plan")) { stopRing(a); startRing(a); } }
+        if (st === "ringing") { a.status = "ringing"; startRing(a); }
+        else if (st === "active") { stopRing(a); a.status = "active"; a.pri = 90; a.startedAt = Number(c.startedAt) || a.startedAt || Date.now(); a.folded = true; }
         else endCall(a);
         if (c.characterId) a.characterId = c.characterId;
       } catch { /* 網路不穩，下次再看 */ }
@@ -551,6 +560,7 @@
     if ([...acts.values()].some((a) => a.kind === "call")) pollT = setTimeout(poll, 2200);
   }
   function endCall(a) {
+    stopRing(a);
     acts.delete(a.id);
     if (expandedId === a.id) expandedId = null;
     const O = OS();
@@ -579,12 +589,15 @@
     if (!O) return;
     haptic(12);
     a.folded = true;
+    stopRing(a);
+    try { window.YWRing && window.YWRing.hush(5000); } catch { /* 略過 */ }
     // 用舊 App 自己的通話畫面接聽：它會處理麥克風、語音與鈴聲
     O.openApp("#/call/" + encodeURIComponent(a.callId));
     whenButton(a, /接聽/, (b) => b.click(), () => { O.toast && O.toast("請在通話畫面按接聽"); });
   }
   function decline(a) {
     haptic(12);
+    stopRing(a);
     const b = legacyButton(a, /拒接|拒絕/);
     if (b) b.click();
     else window.fetch("/api/calls/" + encodeURIComponent(a.callId) + "/decline", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => {});
