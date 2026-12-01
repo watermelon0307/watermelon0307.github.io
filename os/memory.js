@@ -175,7 +175,7 @@
   var VIEWS = {};
   function go(v, push) {
     if (push !== false && S.view !== v) S.back.push(S.view);
-    S.view = v; render(true);
+    S.view = v; S.gxLegend = false; render(true);
     view.scrollTop = 0;
   }
   function back() {
@@ -491,31 +491,89 @@
   }
 
   // ---------- 03 記憶星圖 ----------
+  // 相識的日子：初見那天算第 1 天（星圖的「曆元」）。沒有相識天數就從最早的一段記憶算起
+  function dayStart(t) { var d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  // 一段記憶的時間（毫秒）。資料裡可能是數字、數字字串或 ISO 字串；解析不出來就是 0（沒有時間：星圖上照樣有這顆星，只是不顯示日期）
+  function timeOf(m) { var v = m && m.createdAt, t = typeof v === 'string' && isNaN(+v) ? Date.parse(v) : +v; return t > 0 && isFinite(t) ? t : 0; }
+  function relDays() {
+    var d = (S.rel && +S.rel.days) || (S.album && +S.album.days) || 0;
+    if (!(d > 0)) { var first = 0; S.list.forEach(function (m) { var t = timeOf(m); if (t && (!first || t < first)) first = t; }); d = first ? Math.round((dayStart(Date.now()) - dayStart(first)) / 864e5) + 1 : 1; }
+    return Math.max(1, Math.round(d));
+  }
+  function epochDay() { return dayStart(Date.now()) - (relDays() - 1) * 864e5; }
+  function nightOf(t) { return Math.floor((t - epochDay()) / 864e5) + 1; }
+  // 落款的第三行會跟著星盤改口：現在是「相識第 128 夜 · 38 件事」，回到過去是「第 51 夜 · 那時候 15 件事」
+  function signLine(o) {
+    if (!o || o.live) return '相識第 ' + relDays() + ' 夜' + (S.active.length ? ' · ' + S.active.length + ' 件事' : '');
+    if (o.day < 1) return '初見之前 · ' + (o.n ? '已經記得 ' + o.n + ' 件事' : '還什麼都不知道');
+    return '第 ' + o.day + ' 夜 · ' + (o.n ? '那時候 ' + o.n + ' 件事' : '還什麼都不知道');
+  }
+  // 圖例的開合。狀態記在 S 裡：收到新訊息重畫之後還是開著的
+  function gxLegend(on) {
+    S.gxLegend = !!on; var el = document.getElementById('mlegend'); if (!el) return;
+    el.classList.toggle('open', S.gxLegend); el.querySelector('.mm-lg-sum').setAttribute('aria-expanded', S.gxLegend ? 'true' : 'false');
+  }
+  var gxHintT = 0;
+  function gxHintOff() { clearTimeout(gxHintT); S.gxHinted = true; var p = document.getElementById('mgxhint'); if (p) p.classList.add('off'); }
   VIEWS.stars = function () {
     var cats = {}; S.active.forEach(function (m) { var k = category(m); cats[k] = (cats[k] || 0) + 1; });
-    var total = S.active.length;
+    var ep = new Date(epochDay());
     var h = '<div class="mm-stage" id="mstage"><div class="mm-fallback"></div></div><div class="mm-over">' + tabs() +
-      '<header class="mm-gx-head"><small>MEMORY GALAXY</small><h2>' + esc(S.ch.name) + ' 的記憶星圖<i>' + total + '</i></h2><p>拖曳旋轉 · 雙指縮放 · 點星星展開</p></header></div>';
-    // 右下角的一句話（只有 3D 星系版有）
-    h += '<div class="mm-gx-tag mm-only3d" aria-hidden="true"><b>' + total + ' MEMORIES</b><b>ONE UNIVERSE</b><i></i></div>';
-    h += '<details class="mm-legend"><summary>圖例<span>⌃</span></summary><div class="mm-cats">' + CATS.map(function (c) { return '<span><i class="mm-lg-dot" style="background:' + c.c + '"></i>' + c.zh + ' ' + (cats[c.k] || 0) + '　</span>'; }).join('') + '</div><table>' +
-      '<tr class="mm-only3d"><td>十字星標</td><td>一個分類的主星；這一類的記憶繞著它排成幾圈軌道，越重要越靠內圈</td></tr>' +
-      '<tr><td>星星大小</td><td>記憶重要程度</td></tr><tr><td>星星顏色</td><td>記憶分類</td></tr>' +
-      '<tr><td>細線</td><td>內容有關聯（同一天、相近的字詞、同一段的新舊版本）</td></tr>' +
-      '<tr class="mm-only3d"><td>外圈一道細環</td><td>最重要的幾段記憶</td></tr>' +
-      '<tr><td>亮度</td><td>確認程度：你確認的最亮</td></tr><tr><td>金色描邊</td><td>你親自收藏</td></tr><tr><td>虛線外圈</td><td>從對話推測、或等你同意</td></tr><tr><td>玻璃圈</td><td>已封存的舊記憶</td></tr>' +
-      '<tr class="mm-only3d"><td>底部的星盤</td><td>時間。往右拖回到過去，那時候還沒有的記憶會暗下去；連點兩下回到現在</td></tr></table></details>';
-    if (!S.active.length && !S.archived.length) h += '<div class="mm-empty" style="position:absolute;left:0;right:0;top:300px">還沒有星星。聊一聊，或寫下一段記憶。</div>';
+      '<header class="mm-gx-head"><small>MEMORY CONSTELLATION</small><h2>' + esc(S.ch.name) + ' 的記憶星圖</h2><p id="mgxhint" class="mm-only3d' + (S.gxHinted ? ' off' : '') + '">拖曳旋轉 · 點一顆星 · 轉動星盤回到過去</p></header></div>';
+    // 右下角是這張星圖的落款：曆元（初見那天）、是誰記得的、相識第幾夜。點一顆星時，同一個位置換成那顆星的展籤（.cd，由 gxSelect 填）
+    h += '<div class="mm-gx-sign" id="mgxsign"><div class="sg"><small>EPOCH ' + ep.getFullYear() + '.' + pad(ep.getMonth() + 1) + '.' + pad(ep.getDate()) + '</small><b>' + esc(S.ch.name) + ' 記得的你</b><span id="mgxline">' + signLine(null) + '</span><i></i>' +
+      // 靜置時「他正想起」：第二、三行交叉淡入成「想起 · 日期」與那段記憶的頭一句；點它＝選中那顆星
+      '<button class="mu mm-only3d" data-m="gxsel" tabindex="-1"><b></b><span></span></button></div><div class="cd" aria-live="polite"></div></div>';
+    // 圖例：一顆小按鈕＋有開合動畫的面板（點外面會關）。星系版六列，對上現在的記號；.mm-onlylite 是輕量版自己的記號
+    h += '<div class="mm-legend' + (S.gxLegend ? ' open' : '') + '" id="mlegend"><button class="mm-lg-sum" data-m="legend" aria-expanded="' + (S.gxLegend ? 'true' : 'false') + '" aria-controls="mlg">圖例<span aria-hidden="true">⌃</span></button><div class="mm-lg-panel" id="mlg">' +
+      '<div class="mm-cats">' + CATS.filter(function (c) { return cats[c.k]; }).map(function (c) { return '<span><i class="mm-lg-dot" style="background:' + c.c + '"></i>' + c.zh + ' ' + cats[c.k] + '　</span>'; }).join('') + '</div><table>' +      // 只列星圖上真的有主星的分類
+      '<tr class="mm-only3d"><td>主星與弧</td><td>一類記憶繞著主星，依時間排成還沒畫完的弧</td></tr>' +
+      '<tr class="mm-only3d"><td>大小與顏色</td><td>越大越重要；金色細圈是你收藏的</td></tr>' +
+      '<tr class="mm-only3d"><td>清楚與朦朧</td><td>銳利是你確認過的，朦朧是推測；空圈在等你同意</td></tr>' +
+      '<tr class="mm-only3d"><td>中央的雙星</td><td>你和 ' + esc(S.ch.name) + '</td></tr>' +
+      '<tr class="mm-only3d"><td>相識之環</td><td>認識一天，多一顆珠子</td></tr>' +
+      '<tr class="mm-only3d"><td>星盤</td><td>往右轉，回到過去</td></tr>' +
+      '<tr class="mm-onlylite"><td>星星大小</td><td>記憶重要程度</td></tr><tr class="mm-onlylite"><td>星星顏色</td><td>記憶分類</td></tr>' +
+      '<tr class="mm-onlylite"><td>細線</td><td>內容有關聯（同一天、相近的字詞、同一段的新舊版本）</td></tr>' +
+      '<tr class="mm-onlylite"><td>亮度</td><td>確認程度：你確認的最亮</td></tr><tr class="mm-onlylite"><td>金色的細圈</td><td>你親自收藏</td></tr>' +
+      '<tr class="mm-onlylite"><td>虛線外圈</td><td>從對話推測、或等你同意</td></tr><tr class="mm-onlylite"><td>玻璃圈</td><td>已封存的舊記憶</td></tr></table></div></div>';
+    if (!S.active.length && !S.archived.length) h += '<p class="mm-gx-empty">還沒有星星。<br>聊一聊，或寫下一段記憶。</p>';      // 兩行置中、沒有框，放在星系中心（那對雙星）的下面
     return h;
   };
-  VIEWS.starsAfter = function () { mount3D('stars'); };
+  VIEWS.starsAfter = function () {
+    mount3D('stars');
+    if (!S.gxHinted) { clearTimeout(gxHintT); gxHintT = setTimeout(gxHintOff, 5500); }      // 操作提示不常駐：5.5 秒後或第一次觸碰就淡掉
+  };
+  // 星圖裡選中一顆星：落款換成它的展籤（分類 · 日期 · 第幾夜、兩行內容、「展開」）；取消選取就換回落款
+  function gxSelect(id) {
+    var box = document.getElementById('mgxsign'), m = id ? byId(id) : null; if (!box) return;
+    if (m) {
+      var c = CAT[category(m)], at = timeOf(m), n = at ? nightOf(at) : 0, st = status(m);
+      box.querySelector('.cd').innerHTML = '<i class="ln" style="background:' + c.c + '"></i><small>' + esc(c.zh) + (at ? ' · ' + fmtD(at) : '') + (n >= 1 ? ' · 第 ' + n + ' 夜' : '') + (st === 'pending' ? ' · 等你同意' : st === 'archived' ? ' · 已封存' : '') + '</small><p>' + esc(m.content) + '</p><button class="go" data-m="mem" data-id="' + esc(m.id) + '">展開<span aria-hidden="true">›</span></button>';
+    }
+    box.classList.toggle('sel', !!m);
+    if (m) box.classList.remove('muse');
+  }
+  // 靜置時 3D 那邊挑了一顆星「想起」：落款換成那段記憶的頭一句。只會是保存中的記憶——等你同意的與封存的不能出現在這裡
+  function gxMuse(id) {
+    var box = document.getElementById('mgxsign'), m = id ? byId(id) : null; if (!box) return;
+    var mu = box.querySelector('.mu'), on = !!(m && mu && status(m) === 'active' && !sheetWrap.firstChild);
+    if (on) {
+      var first = String(m.why || m.content).split(/[。！？\n]/)[0];
+      mu.setAttribute('data-id', m.id); mu.tabIndex = 0;
+      mu.querySelector('b').textContent = S.ch.name + ' 想起' + (timeOf(m) ? ' · ' + fmtD(timeOf(m)) : '');
+      mu.querySelector('span').textContent = first.length > 15 ? first.slice(0, 14) + '…' : first;
+    } else if (mu) mu.tabIndex = -1;
+    box.classList.toggle('muse', on);
+  }
 
   // 給 3D 用的節點與連線
   function bigrams(t) { var s = String(t).replace(/[\s，。！？、「」『』：；（）()…~～\-—,.!?:;"'0-9a-zA-Z]/g, ''), out = {}; for (var i = 0; i < s.length - 1; i++) out[s.substr(i, 2)] = 1; return out; }
   var STOP = { '對方': 1, '他說': 1, '我們': 1, '你們': 1, '今天': 1, '一起': 1, '說：': 1, '喜歡': 0 };
   function graph(withArchived) {
     var nodes = S.active.map(function (m) { return node(m, false); });
-    if (withArchived) nodes = nodes.concat(S.archived.slice(0, 40).map(function (m) { return node(m, true); }));
+    // 星圖另外放進封存的（暗下去的星）與等你同意的（還沒點亮的細圈；同意之後會在星圖上亮起來）
+    if (withArchived) nodes = nodes.concat(S.archived.slice(0, 40).map(function (m) { return node(m, true); }), S.pending.slice(0, 12).map(function (m) { return node(m, false); }));
     var bg = nodes.map(function (n) { return bigrams(n.m.content); });
     var edges = [];
     for (var i = 0; i < nodes.length; i++) {
@@ -526,7 +584,7 @@
         for (k in a) { if (STOP[k]) continue; uni++; if (b[k]) inter++; }
         for (k in b) if (!a[k] && !STOP[k]) uni++;
         var sc = uni ? inter / uni : 0;
-        if (new Date(nodes[i].m.createdAt).toDateString() === new Date(nodes[j].m.createdAt).toDateString()) sc += 0.08;
+        if (nodes[i].at && nodes[j].at && new Date(nodes[i].at).toDateString() === new Date(nodes[j].at).toDateString()) sc += 0.08;      // 沒有時間的不算「同一天」
         if (sc > 0.12) best.push([j, sc]);
       }
       best.sort(function (x, y) { return y[1] - x[1]; }).slice(0, 3).forEach(function (b2) { if (i < b2[0] || !edges.some(function (e) { return e[0] === b2[0] && e[1] === i; })) edges.push([i, b2[0], Math.min(1, b2[1] * 2)]); });
@@ -539,11 +597,13 @@
         for (var q = 1; q < ix.length; q++) { var a = ix[q - 1], b = ix[q]; if (!edges.some(function (e) { return (e[0] === a && e[1] === b) || (e[0] === b && e[1] === a); })) edges.push([a, b, 0.3, 1]); }
       });
     }
-    return { nodes: nodes, edges: edges, cats: CATS.map(function (c) { return { k: c.k, zh: c.zh, en: c.en, c: c.c }; }) };
+    return { nodes: nodes, edges: edges, key: S.cid, days: relDays(), cats: CATS.map(function (c) { return { k: c.k, zh: c.zh, en: c.en, c: c.c }; }) };
   }
   function node(m, arch) {
     var st = status(m), cat = category(m);
-    return { id: m.id, m: m, mat: material(m), size: 0.5 + (m.importance || 3) * 0.17, color: CAT[cat].c, cat: cat, gold: !!m.pinned, dashed: st === 'pending' || (!confirmed(m) && m.importance <= 2), glass: arch, alpha: confirmed(m) || m.pinned ? 1 : 0.72, text: m.content, at: m.createdAt };
+    // sure＝記得多清楚（星圖用「對焦」表現）：1 你確認、自己寫下或親手收藏的；0.5 從對話推測的；0 還在等你同意
+    var sure = st === 'pending' ? 0 : (confirmed(m) || m.pinned ? 1 : 0.5);
+    return { id: m.id, m: m, mat: material(m), size: 0.5 + (m.importance || 3) * 0.17, color: CAT[cat].c, cat: cat, gold: !!m.pinned, glass: arch, sure: sure, text: m.content, at: timeOf(m), hits: m.hits || 0 };
   }
   function mount3D(mode) {
     var el = document.getElementById('mstage'); if (!el) return;
@@ -554,11 +614,15 @@
         return;
       }
       var ok = window.MM3D.mount(el, mode, graph(mode === 'stars'), {
+        // 星圖是兩段式：第一次點只是選中（sel → 展籤），再點同一顆或按「展開」才開詳情（pick）
         pick: function (id) { if (mode === 'core') pop(id); else openMem(id); },
+        sel: function (id) { if (mode === 'stars') gxSelect(id); },
+        muse: function (id) { if (mode === 'stars') gxMuse(id); },
+        time: function (o) { var l = document.getElementById('mgxline'), t = signLine(o); if (l && l.textContent !== t) l.textContent = t; },
         long: function (id) { openMem(id); },
         flick: function (d) { if (mode === 'core') step(d); },
         pinch: function () { if (mode === 'core') go('stars'); },
-        first: function () { var h = document.getElementById('mhint'); if (h) h.style.opacity = '0'; }
+        first: function () { var h = document.getElementById('mhint'); if (h) h.style.opacity = '0'; if (mode === 'stars') gxHintOff(); }
       });
       // 回傳 true＝已經畫好了，把佔位的光球拿掉；回傳 'async'＝3D 引擎版還在載入，它畫出第一幀之後會自己把光球淡掉
       if (ok === true) { var fb = el.querySelector('.mm-fallback'); if (fb) fb.remove(); }
@@ -672,12 +736,14 @@
   function openSheet(html, label) {
     sheetWrap.hidden = false; sheetWrap.classList.remove('out');
     sheetWrap.innerHTML = '<div class="mm-dim" data-m="close"></div><div class="mm-sheet" role="dialog" aria-modal="true" aria-label="' + esc(label || '') + '"><div class="mm-grab"></div><div class="mm-sbody">' + html + '</div></div>';
+    if (window.MM3D && window.MM3D.calm) window.MM3D.calm(true);      // 抽屜蓋著的時候，後面的 3D 不用全速跑
   }
   function closeSheet() {
     if (sheetWrap.hidden) return;
     sheetWrap.classList.add('out');
     setTimeout(function () { sheetWrap.hidden = true; sheetWrap.innerHTML = ''; sheetWrap.classList.remove('out'); }, REDUCE ? 10 : 300);
     sheetCtx = {};
+    if (window.MM3D && window.MM3D.calm) { window.MM3D.calm(false); if (S.view === 'stars') window.MM3D.select(null); }      // 詳情關掉：星圖取消選取，展籤換回落款
   }
   // 抽屜往下拉可以關
   (function () {
@@ -702,6 +768,8 @@
       case 'mat': S.mat = S.mat === v ? null : v; render(); return;
       case 'sort': S.sort = S.sort === 'imp' ? 'time' : 'imp'; render(); return;
       case 'mem': openMem(id); return;
+      case 'gxsel': if (id && window.MM3D && window.MM3D.select) window.MM3D.select(id); return;
+      case 'legend': gxLegend(!S.gxLegend); return;
       case 'add': openEdit(null); return;
       case 'close': closeSheet(); return;
       case 'save-mem': saveEdit(); return;
@@ -783,7 +851,8 @@
     var b = e.target.closest('[data-m]'); if (!b || !root.contains(b)) return;
     act2(b.getAttribute('data-m'), b);
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') back(); });
+  root.addEventListener('pointerdown', function (e) { if (S.gxLegend && !(e.target.closest && e.target.closest('.mm-legend'))) gxLegend(false); }, true);      // 點圖例以外的地方就關（捕獲階段：星盤與 3D 會自己攔事件）
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (S.gxLegend) { gxLegend(false); return; } back(); } });
 
   // 新記憶的預設保存期限：新出現的記憶自動套上
   function applyDefaultExpiry() {

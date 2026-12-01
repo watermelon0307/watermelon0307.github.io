@@ -50,6 +50,9 @@
 .mm-view.mm-in > *:nth-child(4) { animation-delay: .18s; }
 .mm-view.mm-in > *:nth-child(n+5) { animation-delay: .22s; }
 @keyframes mmIn { from { opacity: 0; transform: translateY(14px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+/* 3D 的畫布不跟著做進場動畫：對一整張 WebGL 畫布做位移＋模糊，正好撞上著色器編譯與展品飛散，手機上最容易掉幀；它自己有淡入。核心頁只讓文字淡入 */
+.mm-view.mm-in > .mm-stage, .mm-view.mm-in > .mm-core { animation: none; }
+.mm-view.mm-in > .mm-core > :not(.mm-stage):not(.mm-pop) { animation: mmIn .56s var(--ease) backwards; }      /* backwards：播完就放手，提示與標題之後還要能用 opacity 收起來 */
 .mm-pad { padding: 0 20px; }
 
 /* ---------- 首頁：記憶核心 ---------- */

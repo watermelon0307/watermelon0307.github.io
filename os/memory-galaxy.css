@@ -1,75 +1,159 @@
 /* 餘溫・記憶館 — 03 記憶星圖（星系版）的樣式。由 os/Memory.html 在 memory.css 之後載入；3D 的部分在 os/memory-3d.js */
 /* =====================================================================
    03 記憶星圖 · 星系版
-   深色的夜空上一座由光點組成的星系；每個分類是一顆有十字星標的主星，名字用引線拉出來；底部是時間星盤
+   近黑的夜空上一座由光點組成的星系；每個分類是一顆有細十字星標的主星，名字用引線拉出來；底部是時間星盤
    ===================================================================== */
-.mm-starsv .mm-stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 78% at 50% 46%, transparent 45%, rgba(3, 5, 11, .62) 100%); }
+/* 暗角只壓在畫布上、不壓介面：墊在畫布與疊層（星標、名字、星盤）之間。放在 .mm-stage::after 的話星盤的讀數與「回到現在」都會被壓灰。輕量版沒有疊層，照舊蓋在最上面 */
+.mm-starsv .mm3d-host::before, html[data-mm3d^="lite"] .mm-starsv .mm-stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(125% 80% at 50% 44%, transparent 40%, rgba(2, 3, 8, .72) 100%); }
+.mm-starsv .mm3d-host::before { z-index: 1; }
+.mm-starsv .mm3d-host .mm-gx { z-index: 2; }
+/* WebGL context 被瀏覽器收走：畫布是空白的，疊在上面的星標與星盤先收起來（恢復或重建之後再出現） */
+.mm3d-host.lost .mm-gx { opacity: 0; }
 /* 標題：置中、字距拉開 */
 .mm-gx-head { padding: 6px 20px 0; text-align: center; pointer-events: none !important; }
 .mm-gx-head small { display: block; font: 500 10px/1 var(--latin); letter-spacing: .62em; padding-left: .62em; color: rgba(190, 204, 235, .5); }
 .mm-gx-head h2 { margin: 9px 0 0; font: 600 20px/1.3 var(--serif); letter-spacing: .26em; padding-left: .26em; color: #EEF2FB; text-shadow: 0 0 22px rgba(160, 185, 240, .3); }
-.mm-gx-head h2 i { margin-left: 8px; font: 400 13px/1 var(--latin); font-style: normal; letter-spacing: .08em; color: rgba(190, 204, 235, .45); vertical-align: 2px; }
 .mm-gx-head p { margin: 8px 0 0; font-size: 10.5px; letter-spacing: .16em; color: rgba(190, 204, 235, .36); }
-/* 右下角的一句話 */
-.mm-gx-tag { position: absolute; right: 18px; bottom: 150px; text-align: right; pointer-events: none; z-index: 2; }
-.mm-gx-tag b { display: block; font: 500 9.5px/1.9 var(--latin); letter-spacing: .5em; color: rgba(200, 212, 240, .5); }
-.mm-gx-tag i { position: relative; display: block; height: 1px; margin: 8px 0 0 auto; width: 96px; background: linear-gradient(90deg, transparent, rgba(200, 212, 240, .55)); }
-.mm-gx-tag i::after { content: "✦"; position: absolute; right: 30px; top: 5px; font: 400 10px/1 var(--latin); font-style: normal; color: rgba(220, 228, 250, .7); }
-/* 主星標記：十字線、三圈細環、一顆亮點 */
+/* 操作提示不常駐：5.5 秒後或第一次觸碰就淡掉 */
+.mm-gx-head p { transition: opacity .9s var(--ease); }
+.mm-gx-head p.off { opacity: 0; }
+/* 右下角：這張星圖的落款（曆元、是誰記得的、相識第幾夜）。點一顆星時，同一個位置換成那顆星的展籤 */
+.mm-gx-sign { position: absolute; right: 16px; bottom: 162px; width: 176px; pointer-events: none; z-index: 2; }
+/* 落款底下一塊看不出邊的暗：旋臂的光點會從這裡經過，小字才讀得到。選中時換成展籤（它有自己的底） */
+.mm-gx-sign::before { content: ""; position: absolute; inset: -24px -16px -14px -44px; background: radial-gradient(closest-side at 60% 52%, rgba(5, 7, 14, .84), rgba(5, 7, 14, .56) 55%, transparent); pointer-events: none; transition: opacity .32s var(--ease); }
+.mm-gx-sign.sel::before { opacity: 0; }
+html[data-mm3d^="lite"] .mm-gx-sign::before { display: none; }                                                    /* 輕量版的夜空比較亮、也沒有旋臂：這塊暗反而看得出邊 */
+.mm-gx-sign .sg { text-align: right; transition: opacity .32s var(--ease), transform .32s var(--ease); }
+.mm-gx-sign .sg small { display: block; font: 500 8.5px/1 var(--latin); letter-spacing: .42em; margin-right: -.42em; color: rgba(200, 212, 240, .62); font-feature-settings: "lnum"; text-shadow: 0 1px 8px rgba(0, 0, 0, .9); }
+.mm-gx-sign .sg b { display: block; margin-top: 9px; font: 600 12px/1.3 var(--serif); letter-spacing: .3em; margin-right: -.3em; color: rgba(238, 242, 251, .9); text-shadow: 0 1px 8px rgba(0, 0, 0, .9); }
+.mm-gx-sign .sg span { display: block; margin-top: 6px; font: 400 10.5px/1.3 var(--serif); letter-spacing: .16em; margin-right: -.16em; color: rgba(196, 208, 240, .6); font-variant-numeric: tabular-nums; text-shadow: 0 1px 8px rgba(0, 0, 0, .9); }
+/* 一條細線，線尾一大一小兩個圓點（呼應正中央的雙星：暖金與月白） */
+.mm-gx-sign .sg i { position: relative; display: block; height: 1px; margin: 10px 14px 0 auto; width: 84px; background: linear-gradient(90deg, transparent, rgba(200, 212, 240, .5)); }
+.mm-gx-sign .sg i::before, .mm-gx-sign .sg i::after { content: ""; position: absolute; top: 50%; border-radius: 50%; }
+.mm-gx-sign .sg i::before { right: -8px; width: 4px; height: 4px; margin-top: -2px; background: #F4E3BE; box-shadow: 0 0 6px rgba(244, 227, 190, .6); }
+.mm-gx-sign .sg i::after { right: -14px; width: 2.5px; height: 2.5px; margin-top: -1.25px; background: #DCE6FF; }
+.mm-gx-sign.sel .sg { opacity: 0; transform: translateY(4px); }
+/* 他正想起：蓋在第二、三行上面的一塊，和它們交叉淡入淡出 */
+.mm-gx-sign .sg { position: relative; }
+.mm-gx-sign .sg > b, .mm-gx-sign .sg > span { transition: opacity .6s var(--ease); }
+.mm-gx-sign .sg .mu { position: absolute; right: 0; top: 17px; width: 100%; padding: 0; text-align: right; opacity: 0; pointer-events: none; transition: opacity .6s var(--ease); }
+.mm-gx-sign .sg .mu b { display: block; font: 600 12px/1.3 var(--serif); letter-spacing: .2em; margin-right: -.2em; color: rgba(238, 242, 251, .92); text-shadow: 0 1px 8px rgba(0, 0, 0, .9); white-space: nowrap; }
+.mm-gx-sign .sg .mu span { display: block; margin-top: 6px; font: 400 10.5px/1.3 var(--serif); letter-spacing: .1em; margin-right: -.1em; color: rgba(214, 222, 244, .72); text-shadow: 0 1px 8px rgba(0, 0, 0, .9); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-gx-sign.muse .sg > b, .mm-gx-sign.muse .sg > span { opacity: 0; }
+.mm-gx-sign.muse:not(.sel) .sg .mu { opacity: 1; pointer-events: auto; }
+/* 展籤：一條分類色的髮絲線、小字（分類 · 日期 · 第幾夜）、兩行內容、右下一顆「展開」 */
+.mm-gx-sign .cd { position: absolute; right: -2px; bottom: 0; width: 168px; padding: 11px 10px 10px 11px; text-align: left; border-radius: 3px 3px 12px 12px; background: rgba(7, 10, 19, .8); box-shadow: inset 0 0 0 1px rgba(196, 208, 240, .1), 0 14px 30px -14px rgba(0, 0, 0, .9); opacity: 0; transform: translateY(8px); visibility: hidden; transition: opacity .2s ease-in, transform .2s ease-in, visibility 0s .2s; }
+.mm-gx-sign.sel .cd { opacity: 1; transform: none; visibility: visible; pointer-events: auto; transition: opacity .36s var(--ease) .08s, transform .36s var(--ease) .08s; }
+.mm-gx-sign .cd .ln { position: absolute; left: 0; right: 0; top: 0; height: 1px; opacity: .85; }
+.mm-gx-sign .cd small { display: block; font: 500 8.5px/1.2 var(--mono); letter-spacing: .04em; color: rgba(200, 212, 240, .6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-gx-sign .cd p { margin: 7px 0 0; font: 500 13px/1.68 var(--serif); letter-spacing: .03em; color: #EEF2FB; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+.mm-gx-sign .cd .go { position: relative; display: block; margin: 8px -2px 0 auto; height: 24px; padding: 0 9px 0 11px; border-radius: 12px; font: 500 10.5px/24px var(--mono); letter-spacing: .2em; color: #F1DDB2; box-shadow: inset 0 0 0 1px rgba(232, 209, 164, .38); background: rgba(232, 209, 164, .06); }
+.mm-gx-sign .cd .go::after { content: ""; position: absolute; inset: -10px -8px; }                                /* 點擊範圍補到 44px 高 */
+.mm-gx-sign .cd .go span { margin-left: 3px; letter-spacing: 0; }
+/* 主星標記。.mk＝星標（跟著遠近縮放）、.lb＝引線與名字（不縮放，字才不會發糊）。
+   顏色由 memory-3d.js 算好寫成變數：--c 分類色、--c2 線用的、--cg 光暈（不用 color-mix，舊版 Safari 沒有） */
 .mm-gx { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .9s cubic-bezier(.22, 1, .36, 1); overflow: hidden; }
 .mm-gx.on { opacity: 1; }
-.mm-gx-a { position: absolute; left: 0; top: 0; width: 0; height: 0; --c: #E8D1A4; will-change: transform; }
-.mm-gx-a > i { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); pointer-events: none; }
-.mm-gx-a .x { width: 132px; height: 1px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--c) 78%, #fff) 50%, transparent); opacity: .75; }
-.mm-gx-a .y { width: 1px; height: 150px; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--c) 78%, #fff) 50%, transparent); opacity: .75; }
-.mm-gx-a .r1 { width: 19px; height: 19px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--c) 85%, #fff); opacity: .9; box-shadow: 0 0 10px color-mix(in srgb, var(--c) 60%, transparent), inset 0 0 6px color-mix(in srgb, var(--c) 40%, transparent); }
-.mm-gx-a .r2 { width: 33px; height: 33px; border-radius: 50%; border: 1px dotted color-mix(in srgb, var(--c) 80%, #fff); opacity: .65; animation: mmGxSpin 26s linear infinite; }
-.mm-gx-a .r3 { width: 51px; height: 51px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--c) 70%, #fff); opacity: .22; }
-.mm-gx-a .dot { width: 7px; height: 7px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px 2px #fff, 0 0 22px 7px var(--c), 0 0 46px 16px color-mix(in srgb, var(--c) 45%, transparent); animation: mmGxPulse 3.6s ease-in-out infinite; }
-.mm-gx-a.core .x { width: 180px; } .mm-gx-a.core .y { height: 250px; }
-.mm-gx-a.core .dot { width: 9px; height: 9px; }
-@keyframes mmGxSpin { to { transform: translate(-50%, -50%) rotate(360deg); } }
-@keyframes mmGxPulse { 50% { box-shadow: 0 0 10px 3px #fff, 0 0 28px 10px var(--c), 0 0 60px 22px color-mix(in srgb, var(--c) 40%, transparent); } }
-/* 名字：從主星斜斜拉出一條引線，上面是中文、數量，下面是手寫體的英文 */
-.mm-gx-a .lb { position: absolute; left: 13px; bottom: 13px; display: flex; align-items: flex-start; white-space: nowrap; transition: opacity .5s ease; }
-.mm-gx-a .ld { width: 46px; height: 30px; flex: none; margin-top: 12px; overflow: visible; fill: none; stroke: color-mix(in srgb, var(--c) 60%, #fff); stroke-width: .8; opacity: .8; }
-.mm-gx-a .ld circle { fill: var(--c); stroke: none; }
-.mm-gx-a .tx { margin-left: 7px; }
-.mm-gx-a .tx b { font: 600 15px/1.2 var(--serif); letter-spacing: .16em; color: #F3F5FB; text-shadow: 0 1px 8px rgba(0, 0, 0, .9); }
-.mm-gx-a .tx .n { margin-left: 7px; font: 400 11px/1 var(--latin); letter-spacing: .08em; color: rgba(200, 212, 240, .5); }
-.mm-gx-a .tx em { display: block; margin-top: 1px; font: italic 400 15px/1.2 "Snell Roundhand", "Savoye LET", "Apple Chancery", "URW Chancery L", "Cormorant Garamond", Georgia, cursive; letter-spacing: .02em; color: rgba(214, 222, 244, .6); text-shadow: 0 1px 8px rgba(0, 0, 0, .9); }
-.mm-gx-a.l .lb { left: auto; right: 13px; flex-direction: row-reverse; }
-.mm-gx-a.l .ld { transform: scaleX(-1); }
-.mm-gx-a.l .tx { margin-left: 0; margin-right: 7px; text-align: right; }
+.mm-gx-a { position: absolute; left: 0; top: 0; width: 0; height: 0; --c: #E8D1A4; --c2: #EDDCBA; --cg: rgba(232, 209, 164, .44); will-change: transform; }
+.mm-gx-a .mk { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+/* 星標本體：極細的十字（中間亮、兩端淡出）、16 道放射短刻度、一圈實線、一圈細點、四個斜向小刻度、中間一顆小亮點 */
+.mm-gx-a .rt { position: absolute; left: -100px; top: -100px; overflow: visible; fill: none; stroke: var(--c2); }
+.mm-gx-a .rt .s0 { stop-color: var(--c2); stop-opacity: 0; }
+.mm-gx-a .rt .s1 { stop-color: var(--c2); stop-opacity: .5; }
+.mm-gx-a .rt .s2 { stop-color: #fff; stop-opacity: .95; }
+.mm-gx-a .rt .cx { stroke-width: .6; }
+.mm-gx-a .rt .tk { stroke-width: 2.4; stroke-dasharray: .5 2.0133; opacity: .36; }                              /* 半徑 6.4 的粗虛線＝16 道放射短刻度 */
+.mm-gx-a .rt .r1 { stroke-width: .8; opacity: .92; }
+.mm-gx-a .rt .r2 { stroke-width: 1; stroke-linecap: round; stroke-dasharray: .01 2.3562; opacity: .62; }        /* 圓頭＋極短的線段＝真的一顆一顆的點（40 顆） */
+.mm-gx-a .rt .r2.b { stroke-dasharray: .01 2.4119; }                                                            /* 核心那一圈比較大（56 顆） */
+.mm-gx-a .rt .dg { stroke-width: .6; opacity: .5; }
+.mm-gx-a .rt .dot { fill: #fff; stroke: none; }
+/* 很緊的一圈光暈；呼吸只動 opacity 與 scale（交給合成器，不重繪） */
+.mm-gx-a .gl { position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, .95) 0, rgba(255, 255, 255, .5) 9%, var(--cg) 24%, transparent 68%); opacity: var(--g, 1); animation: mmGxPulse 5.2s ease-in-out infinite; }
+/* --g＝這一類有多少段（memory-3d.js 寫的，0.5…1）：只有一兩段的分類光暈淡一些，不會因為離鏡頭近就變成最亮的主星 */
+@keyframes mmGxPulse { 50% { opacity: calc(var(--g, 1) * .66); transform: scale(1.14); } }
+/* 核心記憶：中間留給 3D 的雙星，星標只留十字與細環，線再淡一點 */
+.mm-gx-a.core .rt .r1 { stroke-width: .7; opacity: .5; }
+.mm-gx-a.core .rt .r2 { opacity: .42; }
+/* 名字：引線從星標斜斜拉出去再轉水平，小圓點在名字那一端；上面是襯線中文與數量，下面是手寫體的英文 */
+.mm-gx-a .lb { position: absolute; left: 0; top: 0; width: 0; height: 0; transition: opacity .26s cubic-bezier(.22, 1, .36, 1); }
+.mm-gx-a .ld { position: absolute; left: -130px; top: -130px; overflow: visible; fill: none; stroke: var(--c2); stroke-width: .7; opacity: .78; }      /* 引線畫在一張有實際大小的 SVG 裡（260×260、原點在正中央），不靠 overflow 畫到外面 */
+.mm-gx-a .ld circle { fill: var(--c2); stroke: none; }
+.mm-gx-a .tx { position: absolute; left: 0; top: 0; white-space: nowrap; }
+.mm-gx-a .tx b { font: 600 13px/16px var(--serif); letter-spacing: .18em; color: #F4F6FC; text-shadow: 0 0 5px rgba(5, 7, 14, .95), 0 1px 10px rgba(5, 7, 14, .9); }
+.mm-gx-a .tx .n { margin-left: 2px; font: 500 8.5px/1 var(--mono); letter-spacing: .06em; color: rgba(200, 212, 240, .52); vertical-align: 6px; }
+/* 英文用館內自己的拉丁斜體（和各分區標題同一套），不用系統的花體：各平台長得不一樣，也太像別人的星圖 */
+.mm-gx-a .tx em { display: block; margin-top: 1px; font: italic 400 13px/17px var(--latin); letter-spacing: .04em; color: rgba(214, 222, 244, .68); text-shadow: 0 0 5px rgba(5, 7, 14, .95), 0 1px 10px rgba(5, 7, 14, .9); }
 .mm-gx-a.none .lb { opacity: .35; }
-/* 時間星盤 */
-.mm-dial { position: absolute; left: 0; right: 0; bottom: 0; height: 176px; pointer-events: none; outline: none; -webkit-tap-highlight-color: transparent; -webkit-mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent); mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent); }
-.mm-dial .hit { position: absolute; left: 0; right: 0; bottom: 0; height: 128px; pointer-events: auto; touch-action: none; cursor: grab; }
+/* 星盤轉回去、這一類那時候還一段都沒有：星標也跟著暗下去，不呼吸 */
+.mm-gx-a .mk { transition: opacity .4s; }
+.mm-gx-a.none .mk { opacity: .38; }
+.mm-gx-a.none .gl { animation: none; }
+/* 靠近一系：其他分類的星標與名字退後 */
+.mm-gx-a.mute .mk { opacity: .3; }
+/* 選中一顆星：其餘的星都退暗了，主星的星標也退一階 */
+.mm-gx.sel .mm-gx-a .mk { opacity: .55; }
+.mm-gx.sel .mm-gx-a.none .mk, .mm-gx.sel .mm-gx-a.mute .mk { opacity: .3; }
+.mm-gx-a.mute .lb { opacity: 0; }
+/* 換位置：先淡出（.sw），換過去之後再淡入——不要硬跳 */
+.mm-gx-a .lb.sw { opacity: 0; transition: opacity .12s ease-in; }
+/* 時間星盤：一顆圓頂。弧的外側刻著你們的日子（初見、第 100 天、週年、今天），內側是月曆；全部由 JS 轉（不用 CSS transition 推） */
+.mm-dial { position: absolute; left: 0; right: 0; bottom: 0; height: 188px; pointer-events: none; outline: none; -webkit-tap-highlight-color: transparent; -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); }
+.mm-dial .hit { position: absolute; left: 0; right: 0; bottom: 0; height: 142px; pointer-events: auto; touch-action: none; cursor: grab; }
 .mm-dial.drag .hit { cursor: grabbing; }
-.mm-dial:focus-visible .ptr-o { stroke-width: 2; }
 .mm-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.mm-dial .arc { fill: rgba(5, 8, 16, .55); stroke: rgba(196, 208, 240, .42); stroke-width: .8; }
-.mm-dial .arc.in { fill: none; stroke: rgba(196, 208, 240, .2); stroke-dasharray: 1.5 5; }
-.mm-dial .arc.in2 { fill: none; stroke: rgba(196, 208, 240, .1); stroke-dasharray: 1 7; }
-.mm-dial .rot { transition: transform .12s linear; }
-.mm-dial.drag .rot { transition: none; }
-.mm-dial .rot line { stroke: rgba(196, 208, 240, .3); stroke-width: .7; }
-.mm-dial .rot line.mj { stroke: rgba(214, 224, 248, .6); }
-.mm-dial .rot .pin { fill: #E4EBFB; }
-.mm-dial .rot .mk { fill: #E8D1A4; opacity: .75; }
-.mm-dial .rot text { fill: rgba(196, 208, 240, .46); font: 400 9px/1 var(--latin); letter-spacing: .14em; text-anchor: middle; dominant-baseline: middle; }
-.mm-dial .rot text.yr { fill: rgba(232, 209, 164, .75); font-size: 8.5px; letter-spacing: .2em; }
-.mm-dial .ptr { stroke: rgba(232, 209, 164, .55); stroke-width: .8; }
-.mm-dial .ptr-o { fill: rgba(8, 11, 20, .9); stroke: #E8D1A4; stroke-width: 1; }
-.mm-dial .ptr-d { fill: #F4E3BE; }
-.mm-dial .ptr-t { fill: rgba(232, 209, 164, .8); }
-.mm-dial .read { position: absolute; left: 0; right: 0; bottom: 30px; text-align: center; pointer-events: none; }
-.mm-dial .read b { display: block; font: 500 15px/1 var(--latin); letter-spacing: .2em; padding-left: .2em; color: #EEF2FB; font-variant-numeric: tabular-nums; }
-.mm-dial .read span { display: block; margin-top: 7px; font-size: 10px; letter-spacing: .2em; color: rgba(196, 208, 240, .5); }
+.mm-dial .arc { fill: rgba(5, 7, 14, .94); stroke: rgba(206, 216, 244, .5); stroke-width: .8; }                 /* 填色要夠實：旋臂的光點透過來，星盤裡面會髒 */
+.mm-dial .arc.gl { fill: none; stroke: rgba(150, 175, 240, .1); stroke-width: 3.5; }
+.mm-dial .arc.in { fill: none; stroke: rgba(196, 208, 240, .28); stroke-width: .7; stroke-dasharray: .8 3.4; }
+.mm-dial .arc.in2 { fill: none; stroke: rgba(196, 208, 240, .13); stroke-width: .6; }
+.mm-dial .rot line { stroke: rgba(196, 208, 240, .32); stroke-width: .6; }
+.mm-dial .rot line.mj { stroke: rgba(220, 228, 250, .7); stroke-width: .7; }
+.mm-dial .rot .ft { opacity: .42; }
+.mm-dial .rot .mk { fill: #EBD6AC; transition: opacity .3s; }
+.mm-dial .rot .mk.ft { opacity: .2; }
+.mm-dial .rot text { text-anchor: middle; dominant-baseline: middle; }
+.mm-dial .rot text.mo { fill: rgba(200, 211, 240, .5); font: 500 8px/1 var(--serif); letter-spacing: .04em; }
+.mm-dial .rot text.yr { fill: rgba(232, 209, 164, .7); font: 500 7.5px/1 var(--latin); letter-spacing: .22em; font-feature-settings: "lnum"; }
+.mm-dial .rot .ms { fill: none; stroke: #E8D1A4; stroke-width: .8; }
+.mm-dial .rot .ms.d { fill: rgba(232, 209, 164, .85); stroke: none; }
+.mm-dial .rot .ms.n { fill: #F4E3BE; stroke: none; }
+.mm-dial .rot text.mt { fill: rgba(232, 209, 164, .82); font: 500 8px/1 var(--serif); letter-spacing: .14em; }
+.mm-dial .rot text.mt.num { font: 500 7.5px/1 var(--latin); letter-spacing: .12em; font-feature-settings: "lnum"; }
+.mm-dial .rot text.mt.tdy, .mm-dial .rot .ms.n { transition: opacity .3s; }
+.mm-dial:not(.past) .rot text.mt.tdy, .mm-dial:not(.past) .rot .ms.n { opacity: 0; }                              /* 指針就在今天：讀數已經寫了「今天」，不用再標一次（字和那顆小點都收掉，指針上方才不會疊一排記號） */
+.mm-dial .p0 { stop-color: #E8D1A4; stop-opacity: .75; }
+.mm-dial .p1 { stop-color: #E8D1A4; stop-opacity: 0; }
+.mm-dial .ptr { stroke-width: .7; }
+.mm-dial .ptr-o { fill: none; stroke: #E8D1A4; stroke-width: .9; }
+/* 指針的頭：一大一小兩顆點（暖金與月白），和正中央的雙星、落款線尾的兩個圓點是同一對 */
+.mm-dial .ptr-a { fill: #F4E3BE; }
+.mm-dial .ptr-b { fill: #DCE6FF; }
+.mm-dial:focus-visible .ptr-o { stroke-width: 1.8; stroke: #F8E9C8; }                                           /* 鍵盤焦點：只加粗、亮一階（SVG 子元素上的 CSS filter 在 Safari 不可靠） */
+.mm-dial .read { position: absolute; left: 0; right: 0; bottom: 34px; text-align: center; pointer-events: none; }
+.mm-dial .read b { display: block; font: 600 14px/1 var(--serif); letter-spacing: .24em; padding-left: .24em; color: #EEF2FB; font-variant-numeric: tabular-nums; }
+.mm-dial .read span { display: block; margin-top: 8px; font: 400 9.5px/1 var(--mono); letter-spacing: .14em; color: rgba(196, 208, 240, .62); font-variant-numeric: tabular-nums; }
 .mm-dial.past .read b { color: #F1DDB2; }
-/* 圖例：收成左下角的一顆小按鈕，展開時往上長 */
-.mm-starsv .mm-legend { left: 14px; right: auto; bottom: 16px; padding: 8px 12px; border-radius: 14px; background: rgba(10, 14, 24, .55); max-width: calc(100% - 28px); z-index: 3; }
-.mm-starsv .mm-legend[open] { right: 14px; padding: 12px 14px; background: rgba(9, 13, 23, .94); max-height: 60%; overflow-y: auto; }
-.mm-starsv .mm-legend summary { gap: 8px; letter-spacing: .3em; }
-@media (prefers-reduced-motion: reduce) { .mm-gx-a .r2, .mm-gx-a .dot { animation: none; } .mm-dial .rot { transition: none; } }
-html[data-mm3d^="lite"] .mm-gx-tag { display: none; }
+/* 「回到現在」：只在過去時出現，和左下的圖例鈕對稱。放在星盤外面（.mm-gx 底下），不吃星盤左右的淡出遮罩；底要夠實，星盤的字才不會從下面透上來 */
+.mm-gx > button.now { position: absolute; right: 14px; bottom: 16px; height: 34px; padding: 0 11px 0 13px; border-radius: 14px; font: 500 10.5px/34px var(--mono); letter-spacing: .2em; color: #F1DDB2; background: rgba(10, 14, 24, .92); box-shadow: inset 0 0 0 1px rgba(232, 209, 164, .4); opacity: 0; transform: translateX(8px); pointer-events: none; transition: opacity .28s var(--ease), transform .28s var(--ease); }
+.mm-gx > button.now span { margin-left: 4px; letter-spacing: 0; }
+.mm-gx > button.now::after { content: ""; position: absolute; inset: -6px; }
+.mm-gx.past > button.now { opacity: 1; transform: none; pointer-events: auto; }
+.mm-gx.intro > button.now { opacity: 0; pointer-events: none; }                                                          /* 進場重播中：星盤自己在轉，不用出現 */
+.mm-dial .rot .mk.dimc { opacity: .14; }                                                                       /* 靠近一系時，其他分類的小點 */
+/* 圖例：左下角一顆小按鈕，按下去面板從它上面長出來（有開合動畫；點外面會關）。不用 <details>：它關的時候沒辦法做動畫 */
+.mm-starsv .mm-legend { left: 14px; right: auto; bottom: 16px; padding: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; z-index: 3; }
+.mm-lg-sum { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 14px; font: 500 10.5px/34px var(--mono); letter-spacing: .3em; color: var(--sub); background: rgba(10, 14, 24, .92); box-shadow: inset 0 0 0 1px var(--line); }
+.mm-lg-sum span { display: inline-block; letter-spacing: 0; transition: transform .3s var(--ease); }
+.mm-legend.open .mm-lg-sum span { transform: rotate(180deg); }
+.mm-lg-panel { position: absolute; left: 0; bottom: 58px; width: 362px; max-height: 430px; overflow-y: auto; padding: 12px 14px 8px; border-radius: 16px; background: #080B15; box-shadow: inset 0 0 0 1px var(--line), 0 20px 40px -18px rgba(0, 0, 0, .9); transform-origin: 8% 100%; transform: translateY(8px) scale(.96); opacity: 0; visibility: hidden; pointer-events: none; transition: transform .18s ease-in, opacity .18s ease-in, visibility 0s .18s; }
+.mm-legend.open .mm-lg-panel { transform: none; opacity: 1; visibility: visible; pointer-events: auto; transition: transform .32s var(--ease), opacity .2s ease; }
+.mm-lg-panel .mm-cats { margin-top: 0; }
+.mm-lg-panel table { margin-top: 8px; }
+.mm-lg-panel td { padding: 6px 0; line-height: 1.6; vertical-align: top; }
+.mm-lg-panel td:first-child { width: 26%; white-space: nowrap; padding-right: 8px; font-family: var(--serif); letter-spacing: .08em; }
+@media (prefers-reduced-motion: reduce) { .mm-gx-a .gl { animation: none; } .mm-gx-a .lb, .mm-gx-a .lb.sw, .mm-gx-sign .sg, .mm-gx-sign .sg > *, .mm-gx-sign .cd, .mm-gx-sign::before, .mm-gx > button.now, .mm-lg-panel, .mm-lg-sum span { transition: none; } }
+/* 一段記憶都沒有：兩行置中的小字，放在雙星的十字下端與旋臂之間（不用展廳那種虛線框） */
+.mm-gx-empty { position: absolute; left: 0; right: 0; top: calc(46% + 96px); margin: 0; text-align: center; font: 400 12px/1.9 var(--serif); letter-spacing: .2em; padding-left: .2em; color: rgba(214, 222, 244, .66); text-shadow: 0 0 6px rgba(5, 7, 14, .95), 0 1px 10px rgba(5, 7, 14, .9); pointer-events: none; }
+/* 圖例裡只屬於輕量版的幾列（舊的記號：亮度、虛線外圈、玻璃圈、關聯線） */
+.mm-legend tr.mm-onlylite { display: none; }
+html[data-mm3d^="lite"] .mm-legend tr.mm-onlylite { display: table-row; }

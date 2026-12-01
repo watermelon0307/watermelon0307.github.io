@@ -65,7 +65,9 @@ function nodeGeo(nodes, pos) {
   const col = new T.Color();
   nodes.forEach((nd, i) => {
     P.set(pos[i], i * 3); col.set(nd.color); C.set([col.r, col.g, col.b], i * 3);
-    Sz[i] = nd.size; A[i] = nd.alpha; Rg[i] = nd.glass ? 3 : nd.gold ? 1 : nd.dashed ? 2 : 0; H[i] = 0;
+    // sure（1 確認、0.5 推測、0 等同意）換回這一版原本的編碼：透明度＝確認程度、虛線外圈＝推測而且不重要、或等你同意
+    const sure = nd.sure == null ? 1 : nd.sure, vague = sure <= 0 || (sure < 1 && nd.size <= 0.85);
+    Sz[i] = nd.size; A[i] = sure >= 1 || nd.gold ? 1 : 0.72; Rg[i] = nd.glass ? 3 : nd.gold ? 1 : vague ? 2 : 0; H[i] = 0;
   });
   g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('aColor', new T.BufferAttribute(C, 3));
   g.setAttribute('aSize', new T.BufferAttribute(Sz, 1)); g.setAttribute('aAlpha', new T.BufferAttribute(A, 1));
