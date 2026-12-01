@@ -300,7 +300,7 @@ export function buildMidnight(K) {
   const shapeOf = (i) => (i === 21 ? SHAPE.prism : i === 22 ? SHAPE.lens : i === 23 ? SHAPE.octa : SHAPE[P[i].sh] || SHAPE.fin);
   for (let i = 0; i < 24; i++) {
     const isAxis = i >= 21, S = shapeOf(i);
-    const geo = crystalGeo(4100 + i * 37, S);
+    const geo = crystalGeo(4100 + i * 37 + ((K.seed ? K.seed() : 0) % 9973) * 101, S);
     const g = glassFor(i);
     const group = new T.Group(); world.add(group);
     const body = new T.Group(); group.add(body);
@@ -472,53 +472,12 @@ export function buildMidnight(K) {
     }) : null;
   } catch (e) { qOff = null; }
 
-  /* ───────── 聲音（WebAudio 合成；預設關，開啟後才出聲，交互時有水晶泛音與玻璃輕響） ───────── */
-  let AC = null, master = null, drone = null, verb = null;
-  function audio() {
-    if (AC) return AC;
-    try {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return null;
-      AC = new Ctx(); master = AC.createGain(); master.gain.value = 0.8;
-      // 簡易空間殘響：幾條遞減的延遲
-      verb = AC.createGain(); verb.gain.value = 0.35;
-      [0.11, 0.19, 0.31].forEach((d, k) => { const dl = AC.createDelay(1); dl.delayTime.value = d; const fb = AC.createGain(); fb.gain.value = 0.34 - k * 0.07; verb.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(master); });
-      master.connect(AC.destination); verb.connect(master);
-    } catch (e) { AC = null; }
-    return AC;
-  }
-  const SCALE = [523.25, 587.33, 659.25, 783.99, 880, 987.77, 1046.5, 1174.66];
-  function tone(f, amp, dur, type, when, det) {
-    const ac = AC; if (!ac) return;
-    const t0 = ac.currentTime + (when || 0), o = ac.createOscillator(), g = ac.createGain();
-    o.type = type || 'sine'; o.frequency.value = f; if (det) o.detune.value = det;
-    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(amp, t0 + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    o.connect(g); g.connect(master); g.connect(verb); o.start(t0); o.stop(t0 + dur + 0.05);
-  }
-  function snd(fn) { if (!state.sound) return; const ac = audio(); if (!ac) return; if (ac.state === 'suspended') ac.resume().catch(() => {}); fn(ac); }
-  function chime(idx) {      // 輕觸：水晶泛音（基音＋非整數倍的泛音，像敲在玻璃上）
-    snd(() => { const f = SCALE[((idx % 8) + 8) % 8]; tone(f, 0.05, 2.8); tone(f * 2.76, 0.016, 1.2); tone(f * 5.4, 0.006, 0.5); });
-  }
-  function resonance(idx) {  // 共鳴：鄰近晶體依序輕響
-    snd(() => { for (let k = 1; k <= 3; k++) tone(SCALE[(idx + k * 2) % 8] * 0.5, 0.02, 2.2, 'sine', k * 0.12); });
-  }
-  function sparkle() {       // 星塵：極輕的高音
-    snd(() => tone(2093 + Math.random() * 1500, 0.004, 0.35));
-  }
-  function glassTick() {     // 拆解／聚合：玻璃輕響
-    snd(() => { for (let k = 0; k < 4; k++) tone(1400 + k * 330 + Math.random() * 90, 0.01, 0.5, 'triangle', k * 0.045); });
-  }
-  function droneSet(on) {
-    const ac = audio(); if (!ac) return;
-    if (on && !drone) {
-      const o1 = ac.createOscillator(), o2 = ac.createOscillator(), o3 = ac.createOscillator(), g = ac.createGain(), lp = ac.createBiquadFilter(), lfo = ac.createOscillator(), lg = ac.createGain();
-      o1.type = 'sine'; o1.frequency.value = 55; o2.type = 'sine'; o2.frequency.value = 82.41; o2.detune.value = -7; o3.type = 'triangle'; o3.frequency.value = 164.81; o3.detune.value = 5;
-      lp.type = 'lowpass'; lp.frequency.value = 420; lfo.frequency.value = 0.06; lg.gain.value = 0.004; lfo.connect(lg); lg.connect(g.gain);
-      g.gain.value = 0; o1.connect(lp); o2.connect(lp); o3.connect(lp); lp.connect(g); g.connect(master); g.connect(verb); o1.start(); o2.start(); o3.start(); lfo.start();
-      drone = { g, o: [o1, o2, o3, lfo] };
-    }
-    if (drone) drone.g.gain.setTargetAtTime(on ? 0.014 : 0, ac.currentTime, on ? 1.8 : 0.4);
-  }
+  /* ───────── 聲音（交給共用的 IGAudio：WebAudio 合成、預設關，設定與環境音在 gallery-audio.js） ───────── */
+  const AU = () => window.IGAudio || null;
+  const chime = (idx) => { const a = AU(); if (a) a.play('midnight', 'chime', idx); };       // 輕觸：水晶泛音
+  const resonance = (idx) => { const a = AU(); if (a) a.play('midnight', 'resonance', idx); }; // 共鳴：鄰近晶體依序輕響
+  const sparkle = () => { const a = AU(); if (a) a.play('midnight', 'sparkle'); };            // 星塵：極輕的高音
+  const glassTick = () => { const a = AU(); if (a) a.play('midnight', 'mode'); };             // 拆解／聚合：玻璃輕響
 
   /* ───────── 展覽牌（單片選取時的極簡 HUD） ───────── */
   const plaque = document.createElement('div');
@@ -710,11 +669,11 @@ export function buildMidnight(K) {
       if (k === 'glass' || k === 'finish') { if (state[k] !== v) { state[k] = v; rebuildMats(); } return; }
       if (k === 'form') { state.form = v; layout(vals()); return; }
       if (k === 'pace') { state.pace = v; return; }
-      if (k === 'sound') { state.sound = !!v; if (v) { audio(); droneSet(true); chime(2); } else droneSet(false); return; }
+      if (k === 'sound') { const a = AU(); if (a) { a.enable(!!v); if (v) chime(2); } return; }
       if (k === 'replay') { setReplay(v); return; }
       if (k === 'freeze' || k === 'slow' || k === 'xray') { state[k] = !!v; return; }
     },
-    down() { if (state.sound) audio(); },
+    down() {},
     up() {},
     drag(d, dx, dy, e) { if (e && !state.light) spawnTrail(e.clientX, e.clientY, 2); return false; },
     tap(e, i) {
@@ -742,7 +701,7 @@ export function buildMidnight(K) {
       K.lowLevel = lvl >= 1;
       dust.visible = lvl < 2;
       halo.count = Math.max(16, Math.round(HALO_N * dens() * (lvl >= 1 ? 0.5 : 1)));
-      if (lvl >= 2) { floor.visible = false; }
+      floor.visible = lvl < 2;
     },
     pre() {},
     captureFrame() { return null; },
@@ -750,8 +709,6 @@ export function buildMidnight(K) {
       alive = false;
       try { hud.remove(); plaque.remove(); } catch (e) { /* 略過 */ }
       try { if (qOff) qOff(); } catch (e) { /* 略過 */ }
-      try { droneSet(false); if (AC && AC.close) AC.close(); } catch (e) { /* 略過 */ }
-      AC = null; drone = null; master = null; verb = null;
       items.forEach((it) => { if (it.mats[0]) it.mats[0].dispose(); });
       [coreMat, haloMat].forEach((m) => { try { m.dispose(); } catch (e) { /* 略過 */ } });
       modelMats.forEach((m) => { try { m.dispose(); } catch (e) { /* 略過 */ } });

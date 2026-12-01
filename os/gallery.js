@@ -46,6 +46,7 @@
     galaxy: ['點流體起漣漪、打開那一項', '點水面起波紋 · 長按背景放慢時間', '工具列的「流體」可以牽引、拉伸'],
     conservatory: ['點一片玻璃點亮、打開那一項', '在花窗上滑過 · 長按讓那一區浮出', '「日照」可以拖曳陽光、換光影']
   };
+  var OVER = {}, HOOK = {};   // 外掛（gallery-settings／chronicle／archive）用來接管某個頁面或動作
   var HP = {}; try { HP = JSON.parse(localStorage.getItem('warmth.gallery.halls') || '{}') || {}; } catch (e) { HP = {}; }
   function hp(k) { return (HP[S.hall] || {})[k]; }
   function hpSet(k, v) { HP[S.hall] = HP[S.hall] || {}; HP[S.hall][k] = v; try { localStorage.setItem('warmth.gallery.halls', JSON.stringify(HP)); } catch (e) { /* 略過 */ } }
@@ -88,7 +89,7 @@
     if (S.style === 'none') return '';
     if (S.style === 'percent') return v + '%';
     if (S.style === 'text') return WS.band(v);
-    if (S.style === 'plaque') return 'No.' + pad(v);
+    if (S.style === 'plaque') return (v / 100).toFixed(2);
     return (v / 100).toFixed(2);
   }
   function dirOf(i) { var d = S.snap && S.snap.dir ? S.snap.dir[i] : 'flat'; return d === 'up' ? '↑' : d === 'down' ? '↓' : '→'; }
@@ -97,11 +98,12 @@
   function paintHead() {
     var H = HBY[S.hall];
     root.setAttribute('data-hall', S.hall); root.setAttribute('data-day', S.day ? '1' : '0');
-    document.getElementById('ighen').textContent = H.en.toUpperCase();
+    document.getElementById('ighen').textContent = 'INNER GALLERY · 心象美術館';
+    document.getElementById('ighno').textContent = 'EXHIBITION 0' + (HALLS.indexOf(H) + 1) + ' · ' + H.en.toUpperCase();
     document.getElementById('ighzh').textContent = H.zh;
     document.getElementById('igdayic').innerHTML = S.day ? '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>' : '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>';
     var cap = document.getElementById('igcap');
-    if (S.ch && S.snap) cap.innerHTML = '<div class="n">' + esc(S.hideName ? 'Untitled' : S.ch.name) + '</div><div class="m">' + esc(S.snap.moodEmoji || '') + ' ' + esc(S.snap.mood || '') + (S.snap.doing && S.snap.doing.label ? ' · 正在' + esc(S.snap.doing.label) : '') + '</div><div class="m" style="margin-top:2px;font-family:var(--mono);font-size:10px;letter-spacing:.1em">' + fmt(S.snap.at) + (S.view ? ' · 收藏的快照' : '') + '</div><span class="t">SIMULATED · 模擬參數</span>';
+    if (S.ch && S.snap) cap.innerHTML = '<div class="n">' + esc(S.hideName ? 'Untitled' : S.ch.name) + '</div><div class="m">' + esc(S.snap.moodEmoji || '') + ' ' + esc(S.snap.mood || '') + (S.snap.doing && S.snap.doing.label ? ' · 正在' + esc(S.snap.doing.label) : '') + '</div><div class="m" style="margin-top:2px;font-family:var(--mono);font-size:10px;letter-spacing:.1em">' + fmt(S.snap.at) + (S.view ? ' · ' + (S.view.label || '收藏的快照') : '') + '</div><span class="t">SIMULATED · 模擬參數</span>';
     document.getElementById('igcats').innerHTML = GROUPS.map(function (g) { return '<button class="ig-cat' + (S.cat === g.key ? ' on' : '') + '" data-g="cat" data-v="' + g.key + '">' + esc(g.zh) + '<small>' + g.en + '</small></button>'; }).join('');
     paintVals();
     document.getElementById('igtools').innerHTML = (H.tools || []).map(function (t) {
@@ -109,6 +111,7 @@
       return '<button class="ig-tool' + (on ? ' on' : '') + '" data-g="tool" data-v="' + t[0] + '" aria-pressed="' + on + '"><svg viewBox="0 0 24 24">' + t[2] + '</svg>' + t[1] + '</button>';
     }).join('');
     paintSub();
+    if (HOOK.painted) HOOK.painted();
   }
   // 子選項列（只有液態銀河、玻璃花房的模式工具會用到）
   function paintSub() {
@@ -124,7 +127,7 @@
       var cur = info[row.k] || hp(row.k) || row.items[0][0];
       h += row.items.map(function (it) { return '<button class="ig-subc' + (cur === it[0] ? ' on' : '') + '" data-g="sub" data-k="' + row.k + '" data-v="' + it[0] + '" aria-pressed="' + (cur === it[0]) + '">' + esc(it[1]) + '</button>'; }).join('');
     });
-    (sb.toggles || []).forEach(function (t, k) { if (!k) h += '<i class="ig-subd" aria-hidden="true"></i>'; var on = t[0] === 'stretch' ? S.mode === 'explode' : !!(S.subt && S.subt[t[0]]); h += '<button class="ig-subc tg' + (on ? ' on' : '') + '" data-g="subt" data-v="' + t[0] + '" aria-pressed="' + on + '">' + esc(t[1]) + '</button>'; });
+    (sb.toggles || []).forEach(function (t, k) { if (!k) h += '<i class="ig-subd" aria-hidden="true"></i>'; var on = t[0] === 'stretch' ? S.mode === 'explode' : t[0] === 'sound' ? !!(window.IGAudio && window.IGAudio.get().on) : !!(S.subt && S.subt[t[0]]); h += '<button class="ig-subc tg' + (on ? ' on' : '') + '" data-g="subt" data-v="' + t[0] + '" aria-pressed="' + on + '">' + esc(t[1]) + '</button>'; });
     var fresh = box.getAttribute('data-k') !== key, sl = box.scrollLeft;
     box.innerHTML = h; box.classList.add('on'); box.setAttribute('data-k', key); box.scrollLeft = fresh ? 0 : sl;
     // 剛打開時，亮起的項目若在畫面外就捲進來
@@ -148,6 +151,7 @@
     var el = document.getElementById('igstage');
     var run = function () {
       if (!window.IG3D || !S.snap) return;
+      if (window.IGAudio) window.IGAudio.setHall(S.hall, S.day);
       var ok = window.IG3D.mount(el, S.hall, S.snap, {
         day: S.day, prefs: HP[S.hall] || {},
         history: function (from, to) { return WS.history(S.cid, from, to); }
@@ -161,6 +165,7 @@
       if (!ok) { el.insertAdjacentHTML('beforeend', '<p class="ig-note" style="position:absolute;top:40%;left:0;right:0;text-align:center">這台裝置沒辦法顯示 3D 作品，數值仍然可以在下面查看。</p>'); return; }
       window.IG3D.set('auto', S.tools.auto); window.IG3D.set('day', S.day);
       S.mode = 'whole'; labelsOn(false);
+      if (HOOK.mounted) HOOK.mounted();
       hintBar(null);
       if (HALL_HINT[S.hall]) { var seen = {}; try { seen = JSON.parse(localStorage.getItem('warmth.gallery.hints') || '{}') || {}; } catch (er) { /* 略過 */ } if (!seen[S.hall]) { seen[S.hall] = 1; try { localStorage.setItem('warmth.gallery.hints', JSON.stringify(seen)); } catch (er) { /* 略過 */ } var hk = S.hall; setTimeout(function () { if (S.hall === hk) hintBar(HALL_HINT[hk]); }, 1100); } }
     };
@@ -181,7 +186,7 @@
   var labs = null, labOn = false, labW = [];
   function labelsOn(on) { labOn = on; labs = null; var b = document.getElementById('iglabels'); b.innerHTML = ''; b.classList.toggle('on', on); }
   // 液態銀河、玻璃花房：銘牌放在作品兩側，彼此推開不重疊、不壓到標題區，再用細引線連回那一段液流或那片玻璃
-  var LEAD = { galaxy: 1, conservatory: 1 };
+  var LEAD = { galaxy: 1, conservatory: 1, midnight: 1, sculpture: 1 };
   function drawLabels(list) {
     if (!labOn || !S.snap) return;
     var b = document.getElementById('iglabels'), lead = !!LEAD[S.hall];
@@ -264,6 +269,7 @@
 
   // ---------- 展館 ----------
   function openHalls() {
+    if (OVER.halls) return OVER.halls();
     var h = '<div class="ig-k">EXHIBITIONS · 展館</div><div class="ig-h">選一座展館</div><p class="ig-note" style="margin-top:6px">同一份狀態，在不同展館會長成不同的作品。</p>' + HALLS.map(function (x) {
       return '<button class="ig-hall' + (S.hall === x.k ? ' on' : '') + '" data-g="hall" data-v="' + x.k + '"' + (x.open ? '' : ' disabled aria-disabled="true"') + ' style="background:linear-gradient(150deg,' + x.sw[1] + '55,' + x.sw[0] + 'cc)">' +
         (x.open ? '' : '<span class="soon">COMING SOON · 籌備中</span>') + '<div class="en">' + esc(x.en) + '</div><div class="zh">' + esc(x.zh) + '</div><p>' + esc(x.p) + '</p><div class="sw">' + x.sw.map(function (c) { return '<i style="background:' + c + '"></i>'; }).join('') + '</div></button>';
@@ -274,6 +280,7 @@
   // ---------- 時間軸 CHRONICLE ----------
   var chron = { range: 7, key: 21 };
   function openChron() {
+    if (OVER.chron) return OVER.chron();
     var now = Date.now(), from = now - chron.range * 864e5;
     var h = '<div class="ig-k">CHRONICLE · 時間軸</div><div class="ig-h">' + esc(S.ch.name) + ' 的心象紀錄</div>' +
       '<div class="ig-row" style="margin-top:12px">' + [[1, '24 小時'], [7, '7 天'], [30, '30 天'], [90, '90 天']].map(function (r) { return '<button class="ig-chip' + (chron.range === r[0] ? ' on' : '') + '" data-g="cr" data-v="' + r[0] + '">' + r[1] + '</button>'; }).join('') + '</div>' +
@@ -319,6 +326,7 @@
   var COLL_MAX = 40, LS_COLL = 'warmth.gallery.coll', idbP = null, collCache = [];
   function collDB() {
     if (idbP) return idbP;
+    if (window.IGX && window.IGX.archive) { idbP = window.IGX.archive.db(); return idbP; }
     idbP = new Promise(function (res, rej) {
       try {
         var q = indexedDB.open('warmth-gallery', 1);
@@ -377,11 +385,12 @@
     x.fillStyle = g; x.fillRect(0, 0, w, h);
   }
   // 美化工坊會把 IG3D.capture 包起來（回傳 data URL）；要畫布時退回展館自己的 capture
-  function artCap(w, h) {
-    var a = window.IG3D.capture(w, h, { canvas: true });
+  function artCap(w, h, o) {
+    o = Object.assign({ canvas: true }, o || {});
+    var a = window.IG3D.capture(w, h, o);
     if (a && a.getContext) return a;
     var c = window.IG3D.ctx && window.IG3D.ctx();
-    return c ? c.capture(w, h, { canvas: true }) : null;
+    return c ? c.capture(w, h, o) : null;
   }
   function thumb() {
     var W2 = 320, H2 = 400, art = artCap(W2, H2);
@@ -392,6 +401,7 @@
   }
   var favBusy = false;
   function favorite() {
+    if (OVER.favorite) return OVER.favorite();
     if (!window.IG3D || !S.snap || favBusy) return;
     favBusy = true;
     var img = null; try { img = thumb(); } catch (e) { img = null; }
@@ -402,6 +412,7 @@
     }, function () { favBusy = false; toast('收藏空間不足，這件沒有存進去；請先到「收藏」刪除幾件'); });
   }
   function openColl() {
+    if (OVER.coll) return OVER.coll();
     collList().then(function (list) {
       var h = '<div class="ig-k">COLLECTION · 藝術圖錄</div><div class="ig-h">收藏的作品</div><p class="ig-note" style="margin-top:6px">點一件作品，會用當時的快照重新展出；換一座展館看，同一份狀態會長成另一個樣子。最多保留 ' + COLL_MAX + ' 件。</p>';
       h += list.length ? '<div class="ig-coll">' + list.map(function (x) { return '<button class="ig-ci" data-g="coll-open" data-v="' + esc(x.id) + '">' + (x.img ? '<img src="' + x.img + '" alt="">' : '') + '<span>' + esc(x.name) + ' · ' + esc(HBY[x.hall] ? HBY[x.hall].zh : '') + '<br>' + fmt(x.at) + '</span><span class="x" data-g="coll-del" data-v="' + esc(x.id) + '" role="button" aria-label="刪除">×</span></button>'; }).join('') + '</div>' : '<p class="ig-p" style="color:var(--sub)">還沒有收藏。按工具列的「收藏」把此刻的作品留下來。</p>';
@@ -409,6 +420,7 @@
     });
   }
   function openCapture() {
+    if (OVER.capture) return OVER.capture();
     var h = '<div class="ig-k">CAPTURE STUDIO · 匯出</div><div class="ig-h">把這件作品帶走</div>' +
       '<div class="ig-row" style="margin-top:14px"><button class="ig-chip on" data-g="cap-fmt" data-v="card">收藏卡 1080×1350</button><button class="ig-chip" data-g="cap-fmt" data-v="wall">手機桌布 1080×2340</button><button class="ig-chip" data-g="cap-fmt" data-v="square">方形 2048²</button></div>' +
       '<div class="ig-row" style="margin-top:10px"><button class="ig-chip' + (capOpt.name ? ' on' : '') + '" data-g="cap-name">顯示角色名</button><button class="ig-chip' + (capOpt.vals ? ' on' : '') + '" data-g="cap-vals">顯示數值</button></div>' +
@@ -455,6 +467,7 @@
     })();
   }
   function openSettings() {
+    if (OVER.settings) return OVER.settings();
     var h = '<div class="ig-k">SETTINGS · 設定</div><div class="ig-h">數值怎麼顯示</div><div class="ig-row" style="margin-top:12px">' + STYLES.map(function (s) { return '<button class="ig-chip' + (S.style === s[0] ? ' on' : '') + '" data-g="style" data-v="' + s[0] + '">' + s[1] + '</button>'; }).join('') + '</div>' +
       '<div class="ig-h" style="font-size:16px;margin-top:22px">隱私</div><div class="ig-row" style="margin-top:10px"><button class="ig-chip' + (S.hideName ? ' on' : '') + '" data-g="hidename">畫面上隱藏角色名</button></div>' +
       '<div class="ig-box"><h4>ABOUT · 關於這些數值</h4><p class="ig-note" style="margin:0">' + esc(WS.NOTICE) + ' 數值由角色的心情、精力、需求、關係與記憶推算，每次角色回話後更新一次快照，保留 90 天。這裡不做排名，也不會把任何狀態變成你的責任。</p></div>';
@@ -465,12 +478,12 @@
   var closeT = null;
   function openSheet(html, label, full) {
     clearTimeout(closeT);
-    sheetWrap.hidden = false; sheetWrap.classList.remove('out');
+    sheetWrap.hidden = false; sheetWrap.className = 'ig-sheetwrap';
     sheetWrap.innerHTML = '<div class="ig-dim" data-g="close"></div><div class="ig-sheet' + (full ? ' full' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(label || '') + '">' + (full ? '<div style="display:flex;justify-content:flex-end;padding:14px 14px 0"><button class="ig-ic" data-g="close" aria-label="關閉"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' : '<div class="ig-grab"></div>') + '<div class="ig-sbody">' + html + '</div></div>';
   }
   function closeSheet() {
     if (sheetWrap.hidden) return;
-    sheetWrap.classList.add('out');
+    sheetWrap.classList.add('out'); if (HOOK.sheet_closed) HOOK.sheet_closed();
     clearTimeout(closeT); closeT = setTimeout(function () { sheetWrap.hidden = true; sheetWrap.innerHTML = ''; sheetWrap.classList.remove('out'); }, REDUCE ? 10 : 300);
     if (S.sel >= 0) { S.sel = -1; paintVals(); }
   }
@@ -479,12 +492,13 @@
   root.addEventListener('click', function (e) {
     var b = e.target.closest('[data-g]'); if (!b || !root.contains(b)) return;
     var a = b.getAttribute('data-g'), v = b.getAttribute('data-v');
+    if (HOOK[a] && HOOK[a](b, v, e) !== false) return;
     switch (a) {
       case 'back': if (!sheetWrap.hidden) closeSheet(); else W.back(); break;
       case 'close': closeSheet(); break;
       case 'halls': openHalls(); break;
-      case 'hall': if (!HBY[v].open) { toast('這座展館還在籌備'); break; } S.hall = v; persist(); closeSheet(); S.mode = 'whole'; S.tools = { auto: true }; S.subt = {}; paintHead(); mount(); break;
-      case 'day': S.day = !S.day; persist(); if (window.IG3D) window.IG3D.set('day', S.day); paintHead(); break;
+      case 'hall': if (!HBY[v].open) { toast('這座展館還在籌備'); break; } S.hall = v; persist(); closeSheet(); S.mode = 'whole'; S.tools = { auto: true }; S.subt = {}; if (HOOK.dock_off) HOOK.dock_off(); paintHead(); mount(); break;
+      case 'day': S.day = !S.day; persist(); if (window.IG3D) window.IG3D.set('day', S.day); if (window.IGAudio) window.IGAudio.setHall(S.hall, S.day); paintHead(); break;
       case 'hint-x': hintBar(null); break;
       case 'who': pickChar(); break;
       case 'pick-char': closeSheet(); setChar(S.chars.filter(function (c) { return c.id === b.getAttribute('data-id'); })[0]); break;
@@ -520,7 +534,7 @@
       case 'subt':
         S.subt = S.subt || {};
         if (v === 'recolor-reset') { var rn = window.IG3D ? window.IG3D.set(v, true) : null; S.subt[v] = false; if (typeof rn === 'string') toast(rn); paintSub(); break; }
-        S.subt[v] = v === 'stretch' ? S.mode !== 'explode' : !S.subt[v];
+        S.subt[v] = v === 'stretch' ? S.mode !== 'explode' : v === 'sound' ? !(window.IGAudio && window.IGAudio.get().on) : !S.subt[v];
         if (window.IG3D) window.IG3D.set(v, S.subt[v]);
         if (v === 'slow') toast(S.subt[v] ? '慢動作：流體放慢下來' : '恢復原本的流速');
         paintSub();
@@ -572,6 +586,7 @@
     register: function (m) { if (m && m.key && !MODS.some(function (x) { return x.key === m.key; })) MODS.push(m); },
     S: S, DEFS: DEFS, GROUPS: GROUPS, HALLS: HALLS, HBY: HBY, esc: esc, fmt: fmt, toast: toast,
     openSheet: openSheet, closeSheet: closeSheet, show: show, mount: mount, paint: paintHead, setChar: setChar,
+    over: OVER, hook: HOOK, HP: HP, hpSet: hpSet, persist: persist, valText: valText, pad: pad, chart: chart, artCap: artCap, paintBg: paintBg, CAPBG: CAPBG, REDUCE: REDUCE, paintVals: paintVals, hint: hintBar, dayAvg: function () { return dayAvg; },
     chars: function () { return S.chars; }, snap: function () { return S.snap; }
   };
 

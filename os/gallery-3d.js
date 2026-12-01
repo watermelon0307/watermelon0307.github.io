@@ -14,9 +14,44 @@ import { buildMidnight } from './gallery-midnight.js';
 const BUILD = { midnight: buildMidnight, galaxy: buildGalaxy, conservatory: buildConservatory };
 
 const TAU = Math.PI * 2;
-const REDUCE = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduceNow = () => { let a = false; try { a = (JSON.parse(localStorage.getItem('warmth.gallery.a11y') || '{}') || {}).reduce === true; } catch (e) { /* 略過 */ } return a || !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); };
+let REDUCE = reduceNow();   // 系統的「減少動態效果」或美術館設定裡的開關；每次進館重讀
 const C = (h) => new T.Color(h);
 let R = null, ctx = null;
+
+// ---------- 畫質／效能模式（PART 15）：高畫質、標準、節能、靜態＋自動調節；和共用引擎的 W3D.quality 對齊 ----------
+//   高畫質＝W3D 'high'、像素比 2、不限幀率；標準＝'mid'、1.5；節能＝'low'、像素比 1、24fps、關掉次要光學效果；
+//   靜態＝畫一張藝術快照就停下來，不持續跑 3D；自動＝W3D 'auto'，並依實際幀率降像素比與粒子。
+const PERF_KEY = 'warmth.gallery.perf';
+const PM = {
+  auto: { pr: 2, fps: 0, deg: 0, q: 'auto', zh: '自動' },
+  high: { pr: 2, fps: 0, deg: 0, q: 'high', zh: '高畫質' },
+  standard: { pr: 1.5, fps: 0, deg: 0, q: 'mid', zh: '標準' },
+  eco: { pr: 1, fps: 24, deg: 1, q: 'low', zh: '節能' },
+  static: { pr: 2, fps: 0, deg: 0, q: null, zh: '靜態' }
+};
+const perf = { mode: 'auto', fps: 0, lvl: 0 };
+const frameHooks = [];   // 每畫完一格就呼叫（錄影、延時匯出用）
+try { const m = localStorage.getItem(PERF_KEY); if (PM[m]) perf.mode = m; } catch (e) { /* 略過 */ }
+function setPerfMode(m) {
+  if (!PM[m]) return perf.mode;
+  perf.mode = m; try { localStorage.setItem(PERF_KEY, m); } catch (e) { /* 略過 */ }
+  try { if (PM[m].q && window.W3D && window.W3D.quality !== PM[m].q) window.W3D.quality = PM[m].q; } catch (e) { /* 略過 */ }
+  return m;
+}
+const evt = (type, i) => { try { window.dispatchEvent(new CustomEvent('ig3d-evt', { detail: { type, hall: ctx ? ctx.hall : null, i: i == null ? -1 : i } })); } catch (e) { /* 略過 */ } };
+// 釋放一棵場景樹：幾何、材質、材質上的貼圖
+function disposeTree(root) {
+  root.traverse(o => {
+    if (o.geometry && o.geometry.dispose && !(o.geometry.userData && o.geometry.userData.w3dKeep)) o.geometry.dispose();
+    const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    ms.forEach(m => {
+      if (!m || (m.userData && m.userData.w3dKeep)) return;
+      for (const k in m) { const v = m[k]; if (v && v.isTexture && !(v.userData && v.userData.w3dKeep)) { try { v.dispose(); } catch (e) { /* 略過 */ } } }
+      if (m.dispose) m.dispose();
+    });
+  });
+}
 
 function renderer() {
   if (R) return R;
@@ -73,9 +108,9 @@ const HALLS = {
   conservatory: { env: ['#F4DDBA', '#192522', '#D9C3A0'] }
 };
 
-const PR0 = () => Math.min(2, window.devicePixelRatio || 1);
+const PR0 = () => Math.min(PM[perf.mode].pr, window.devicePixelRatio || 1);
 function mount(el, hall, snap, opts, cb) {
-  unmount();
+  unmount(); REDUCE = reduceNow();
   const r = renderer(); if (!r) return false;
   // 每次進館都從裝置的像素比開始（上一館可能因為效能自動降過）
   if (r.getPixelRatio() !== PR0()) r.setPixelRatio(PR0());
@@ -133,7 +168,7 @@ function mount(el, hall, snap, opts, cb) {
   ];
   // 液態銀河／玻璃花房：交給該館的模組蓋場景，共用上面的相機、燈光、state
   if (BUILD[hall]) {
-    mod = BUILD[hall]({ T, r, scene, cam, world, items, lights: { key, rim, amb }, el, H, env, vals, ax, defs, state, cb, opts, REDUCE, TAU, C, rng, fib, dustGeo, DUST, rayAt: (x, y) => rayAt(x, y), setMode: (m) => setMode(m) });
+    mod = BUILD[hall]({ T, r, scene, cam, world, items, lights: { key, rim, amb }, el, H, env, vals, ax, defs, state, cb, opts, REDUCE, TAU, C, rng, fib, dustGeo, DUST, seed: () => ((ctx && ctx.snap ? ctx.snap.generationSeed : snap.generationSeed) || 0), rayAt: (x, y) => rayAt(x, y), setMode: (m) => setMode(m) });
     dust = mod.dust || null; spot = mod.spot || null;
     state.dist = mod.dist || cam.position.z;
   }
@@ -147,7 +182,7 @@ function mount(el, hall, snap, opts, cb) {
     else {
       const S = STONES[state.matIdx % STONES.length];
       const order = state.shuffle || items.map((_, i) => i);
-      const jit = rng(9);
+      const jit = rng(9 + ((ctx && ctx.snap ? ctx.snap.generationSeed : snap.generationSeed) || 0) % 9973);
       items.forEach((it, i) => {
         const x = v[i] || 0, wd = 0.55 + x / 100 * 1.75, dp = 0.5 + x / 100 * 1.0;
         it.mesh.scale.set(wd, 1, dp); it.edges.scale.set(wd, 1, dp);
@@ -190,6 +225,7 @@ function mount(el, hall, snap, opts, cb) {
       if (!drag || drag.moved) return;
       drag.long = true;
       if (mod && mod.long) mod.long(i, drag); else { state.iso = state.iso === i ? -1 : i; cb.iso && cb.iso(state.iso); }
+      evt('long', i);
     }, 520);
   });
   dom.addEventListener('pointermove', (e) => {
@@ -206,7 +242,7 @@ function mount(el, hall, snap, opts, cb) {
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
     if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 6) { drag.moved = true; clearTimeout(longT); }
     if (mod && mod.drag && mod.drag(drag, dx, dy, e)) return;
-    if (state.light) { const p = (spot || key).position; p.x = Math.max(-7, Math.min(7, p.x + dx * 0.03)); p.z = Math.max(-6, Math.min(7, p.z + dy * 0.03)); return; }
+    if (state.light) { evt('light'); const p = (spot || key).position; p.x = Math.max(-7, Math.min(7, p.x + dx * 0.03)); p.z = Math.max(-6, Math.min(7, p.z + dy * 0.03)); return; }
     state.ry += dx * 0.009; state.rx = Math.max(-0.9, Math.min(1.0, state.rx + dy * 0.005)); state.vy = dx * 0.0015;
   });
   const up = (e) => {
@@ -214,8 +250,8 @@ function mount(el, hall, snap, opts, cb) {
     if (ptrs.size) return; pinch0 = 0;
     const d = drag; drag = null; if (mod && mod.up && d) mod.up(d, e, false); if (!d || d.long) return;
     if (!d.moved) {
-      if (mod && mod.tap) { mod.tap(e, hit(e.clientX, e.clientY)); return; }
-      const i = hit(e.clientX, e.clientY); if (i >= 0) { state.pulse[i] = 1; cb.pick && cb.pick(i); } else if (state.iso >= 0) { state.iso = -1; cb.iso && cb.iso(-1); }
+      if (mod && mod.tap) { const ti = hit(e.clientX, e.clientY); mod.tap(e, ti); evt('tap', ti); return; }
+      const i = hit(e.clientX, e.clientY); if (i >= 0) { state.pulse[i] = 1; evt('tap', i); cb.pick && cb.pick(i); } else if (state.iso >= 0) { state.iso = -1; cb.iso && cb.iso(-1); }
     }
   };
   dom.addEventListener('pointerup', up); dom.addEventListener('pointercancel', up);
@@ -227,18 +263,21 @@ function mount(el, hall, snap, opts, cb) {
     state.mode = m;
     if (hall === 'sculpture' && m === 'shuffle') { const o = items.map((_, i) => i); const rr = rng(Date.now() & 0xffff); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(rr() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } state.shuffle = o; layout(); }
     if (hall === 'sculpture' && m === 'whole') { state.shuffle = null; layout(); }
-    cb.mode && cb.mode(m);
+    evt('mode'); cb.mode && cb.mode(m);
   }
 
   // ---------- 動畫 ----------
   const clock = new T.Clock(); let raf = 0, alive = true;
   const tmp = new T.Vector3(), proj = new T.Vector3();
   // 依實際幀率自動降級：先降像素比（2 → 1.5 → 1.25 → 1），還是太慢就請該館的模組關掉次要效果
-  const perf = { n: 0, t: 0, warm: 0, lvl: 0 };
+  const pw = { n: 0, t: 0, warm: 0, lvl: 0, ema: 0 };
   function watchPerf(raw) {
-    perf.warm += raw; if (perf.warm < 2.5) return;
-    perf.n++; perf.t += raw; if (perf.t < 2) return;
-    const f = perf.n / perf.t; perf.n = 0; perf.t = 0;
+    pw.fn = (pw.fn || 0) + 1; pw.ft = (pw.ft || 0) + raw;
+    if (pw.ft >= 1) { perf.fps = Math.round(pw.fn / pw.ft); pw.fn = 0; pw.ft = 0; }
+    if (perf.mode !== 'auto') return;
+    pw.warm += raw; if (pw.warm < 2.5) return;
+    pw.n++; pw.t += raw; if (pw.t < 2) return;
+    const f = pw.n / pw.t; pw.n = 0; pw.t = 0;
     if (f >= 45) return;
     const pr = r.getPixelRatio();
     if (pr > 1.01) {
@@ -248,10 +287,13 @@ function mount(el, hall, snap, opts, cb) {
       if (mod && mod.resize) mod.resize(el.clientWidth, el.clientHeight);
       return;
     }
-    if (f < 32 && mod && mod.degrade && perf.lvl < 2) { perf.lvl++; mod.degrade(perf.lvl); }
+    if (f < 32 && mod && mod.degrade && pw.lvl < 2) { pw.lvl++; perf.lvl = pw.lvl; mod.degrade(pw.lvl); }
   }
+  let lastDraw = 0, paused = false, frozenImg = null;
+  const capMs = PM[perf.mode].fps ? 1000 / PM[perf.mode].fps - 2 : 0;
   function frame() {
-    if (!alive) return;
+    if (!alive || paused) return;
+    if (capMs) { const nw = performance.now(); if (nw - lastDraw < capMs) { raf = requestAnimationFrame(frame); return; } lastDraw = nw; }
     const raw = clock.getDelta();
     const dt = Math.min(0.05, raw), t = clock.elapsedTime, A = ax();
     watchPerf(Math.min(raw, 0.5));
@@ -280,6 +322,7 @@ function mount(el, hall, snap, opts, cb) {
     if (dust) { dust.material.uniforms.uT.value = t; dust.rotation.y = t * 0.02 * (0.3 + A.aro); }
     if (mod && mod.pre) mod.pre();
     r.render(scene, cam);
+    if (frameHooks.length) frameHooks.slice().forEach(f => { try { f(r.domElement); } catch (e) { /* 略過 */ } });
     // 銘牌位置（解構模式顯示）
     if (cb.labels) {
       const out = [];
@@ -296,7 +339,23 @@ function mount(el, hall, snap, opts, cb) {
   }
   // 先在背景把 shader 編好再開始畫，畫面淡入（不讓第一格卡住主執行緒）
   dom.style.opacity = '0'; dom.style.transition = REDUCE ? 'none' : 'opacity .7s cubic-bezier(.22,1,.36,1)';
-  const go = () => { if (!alive) return; clock.getDelta(); frame(); requestAnimationFrame(() => { dom.style.opacity = '1'; }); };
+  // 進入背景（分頁隱藏、外殼收起）就停止算圖，回來再接著畫
+  const pause = () => { if (paused) return; paused = true; cancelAnimationFrame(raf); };
+  const resume = () => { if (!paused || !alive || frozenImg) return; paused = false; clock.getDelta(); frame(); };
+  const onVis = () => { if (document.hidden) pause(); else resume(); };
+  document.addEventListener('visibilitychange', onVis); window.addEventListener('wos:park', pause); window.addEventListener('wos:unpark', resume);
+  // 靜態模式：畫好一張藝術快照就停下來，用圖片顯示；不持續執行 3D
+  const freezeToImage = () => {
+    if (!alive || frozenImg) return;
+    try {
+      r.render(scene, cam);
+      const c = document.createElement('canvas'); c.width = r.domElement.width; c.height = r.domElement.height; c.getContext('2d').drawImage(r.domElement, 0, 0);
+      c.className = 'ig-staticimg'; c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+      el.appendChild(c); frozenImg = c; dom.style.visibility = 'hidden'; pause(); paused = true;
+    } catch (e) { /* 略過 */ }
+  };
+  const thaw = () => { if (!frozenImg) return; frozenImg.remove(); frozenImg = null; dom.style.visibility = ''; paused = true; resume(); };
+  const go = () => { if (!alive) return; clock.getDelta(); frame(); requestAnimationFrame(() => { dom.style.opacity = '1'; }); if (perf.mode === 'static') setTimeout(freezeToImage, REDUCE ? 400 : 1400); else if (PM[perf.mode].deg && mod && mod.degrade) mod.degrade(PM[perf.mode].deg); };
   let par = false; try { par = !!(r.extensions && r.extensions.has('KHR_parallel_shader_compile')); } catch (e) { par = false; }
   try { if (par && r.compileAsync) r.compileAsync(scene, cam).then(go, go); else requestAnimationFrame(go); } catch (e) { go(); }
 
@@ -318,7 +377,14 @@ function mount(el, hall, snap, opts, cb) {
       const ow = el.clientWidth || W2, oh = el.clientHeight || H2, pr = r.getPixelRatio();
       r.setPixelRatio(1);
       r.setSize(W2, H2, false); cam.aspect = W2 / H2; cam.updateProjectionMatrix();
-      const restore = mod && mod.captureFrame ? mod.captureFrame(W2, H2) : null;
+      const restore0 = mod && mod.captureFrame ? mod.captureFrame(W2, H2, o) : null;
+      // 攝影模式：焦距（視角）、曝光、作品上下位置；透明背景只留作品本身（黑色雕塑、午夜序曲）
+      const cs = { fov: cam.fov, exp: r.toneMappingExposure, vo: cam.view ? Object.assign({}, cam.view) : null }, hid = [];
+      if (o.fov) { cam.fov = o.fov; cam.updateProjectionMatrix(); }
+      if (o.exposure) r.toneMappingExposure = o.exposure;
+      if (o.oy) { cam.setViewOffset(W2, H2, 0, -o.oy * H2, W2, H2); }
+      if (o.transparent && (hall === 'midnight' || hall === 'sculpture')) scene.children.forEach(ch => { if (ch !== world && !ch.isLight && ch.visible) { ch.visible = false; hid.push(ch); } });
+      const restore = () => { if (restore0) restore0(); cam.fov = cs.fov; cam.clearViewOffset(); r.toneMappingExposure = cs.exp; hid.forEach(ch => { ch.visible = true; }); cam.updateProjectionMatrix(); };
       // 粒子以畫素計：依輸出高度等比放大，和畫面上看到的一樣
       const pk = H2 / Math.max(1, oh * pr), sized = [];
       scene.traverse(q => { const u = q.material && q.material.uniforms; if (u && u.uSize) { sized.push([u.uSize, u.uSize.value]); u.uSize.value *= pk; } });
@@ -336,10 +402,13 @@ function mount(el, hall, snap, opts, cb) {
       return out;
     },
     info() { return mod && mod.info ? mod.info() : {}; },
+    pause, resume, thaw, freeze: freezeToImage, get paused() { return paused; }, get frozen() { return !!frozenImg; },
     stop() {
       alive = false; cancelAnimationFrame(raf); ro.disconnect(); clearTimeout(longT);
+      document.removeEventListener('visibilitychange', onVis); window.removeEventListener('wos:park', pause); window.removeEventListener('wos:unpark', resume);
+      if (frozenImg) frozenImg.remove();
       if (mod && mod.stop) mod.stop();
-      scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+      disposeTree(scene);
       env.dispose();
       if (dom.parentNode) dom.parentNode.removeChild(dom);
     }
@@ -356,6 +425,12 @@ window.IG3D = {
   capture: (w, h, o) => ctx ? ctx.capture(w, h, o) : null,
   info: () => ctx ? ctx.info() : {},
   get mode() { return ctx ? ctx.state.mode : 'whole'; },
+  // 效能：目前模式、即時幀率、降級層級；setPerf 改模式（之後要重新進館才會套用像素比與模型）
+  perf: () => ({ mode: perf.mode, zh: PM[perf.mode].zh, fps: perf.fps, lvl: perf.lvl, pr: R ? R.getPixelRatio() : 0, modes: Object.keys(PM).map(k => [k, PM[k].zh]), paused: ctx ? ctx.paused : false, frozen: ctx ? ctx.frozen : false }),
+  setPerf: setPerfMode,
+  onFrame: (fn) => { frameHooks.push(fn); return () => { const i = frameHooks.indexOf(fn); if (i >= 0) frameHooks.splice(i, 1); }; },
+  memory: () => R ? { geometries: R.info.memory.geometries, textures: R.info.memory.textures, calls: R.info.render.calls, triangles: R.info.render.triangles, programs: R.info.programs ? R.info.programs.length : 0 } : null,
+  pause: () => ctx && ctx.pause(), resume: () => ctx && ctx.resume(), thaw: () => ctx && ctx.thaw(),
   // 給美化工坊、平行展館等外掛用：目前展出中的場景（沒有展出時是 null）與 three.js 本身
   ctx: () => ctx,
   T
