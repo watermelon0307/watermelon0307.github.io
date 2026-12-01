@@ -8,6 +8,7 @@ import { oceanTable, makeScreen, CANON } from './space-mats.js';
 import { buildSea, instanced } from './space-sea.js';
 
 const BASE = '../assets/models/space/ocean/';
+import * as TX from './space-tex.js';
 const PI = Math.PI;
 const WALLS = [
   { id: 'deep', name: '深海藍', css: '#1f4a82' }, { id: 'tide', name: '潮汐青', css: '#1c7f8c' }, { id: 'mist', name: '薄荷霧', css: '#4fae9c' },
@@ -25,9 +26,9 @@ export default {
   palette: { bg: '#06183a', night: '#020816', ac: '127,227,255', g1: '14,42,88', g2: '3,11,32', rain: '#8ec8ea', snow: '#cfe8ff' },
   env: 'underwater', exposure: 1.1, dir: 'ocean', matTable: (W3D) => oceanTable(W3D), canon: CANON, audioTheme: 'ocean',
   camera: {
-    fov: 44, minDist: 6.5, maxDist: 34, homeDist: 23.2,
-    home: { pos: [8.9, 14.2, 16.8], look: [0.1, 1.0, 0.5], fov: 44 },
-    deco: { pos: [3.6, 19.5, 15.8], look: [0, 0.2, 4.2] },
+    fov: 44, minDist: 6.5, maxDist: 40, homeDist: 27,
+    home: { pos: [10.5, 21, 15.2], look: [0, 0.8, -0.2], fov: 44 },
+    deco: { pos: [4.5, 23.4, 18.1], look: [0.1, 0.2, 4.2] },
     bounds: { min: [-4, 0, -3.6], max: [4, 2.6, 3.6] },
     intro: { from: { pos: [4.5, 2.7, 2.3], look: [2.75, 1.45, 0.05], fov: 44 }, fromShort: { pos: [5.0, 11.0, 9.8], look: [0, 0.9, 0.3], fov: 44 } }
   },
@@ -35,7 +36,7 @@ export default {
   async build(ctx) {
     const { W3D, T, stage, root, rs, audio } = ctx, Q = W3D.Q, tw = W3D.anim.tween, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     // 先同時把所有模型抓下來（之後 ld() 拿到的是同一個 Promise），不用一件一件排隊等
-    ['wall_a', 'wall_b', 'wall_c', 'floor', 'rug', 'sofa', 'coffee_table', 'desk', 'chair', 'wardrobe', 'cabinet', 'tv_console', 'vanity', 'stool', 'kitchen', 'aquarium', 'phone', 'diary', 'radio', 'crystal', 'wallet', 'camera', 'console', 'easel', 'mailbox', 'toybox', 'petbed', 'fish_a', 'fish_b', 'fish_c', 'jelly', 'coral_branch', 'coral_tube', 'coral_brain', 'shellfan', 'rock'].forEach((n) => { W3D.assets.model(BASE + n + '.glb').catch(() => {}); });
+    ['shell_back', 'shell_front', 'shell_left', 'shell_right', 'floor', 'rug', 'deco', 'sofa', 'coffee_table', 'desk', 'chair', 'wardrobe', 'cabinet', 'tv_console', 'vanity', 'stool', 'kitchen', 'aquarium', 'phone', 'diary', 'radio', 'crystal', 'wallet', 'camera', 'console', 'easel', 'mailbox', 'toybox', 'petbed', 'fish_a', 'fish_b', 'fish_c', 'jelly', 'coral_branch', 'coral_tube', 'coral_brain', 'shellfan', 'rock'].forEach((n) => { W3D.assets.model(BASE + n + '.glb').catch(() => {}); });
     const table = oceanTable(W3D), matCache = new Map(), wallCache = new Map(), floorCache = new Map();
     const screens = {};
     const rad = (d) => d * PI / 180;
@@ -83,7 +84,7 @@ export default {
     L.sun = W3D.light.key({ pos: [5, 15, 7], target: [0, 0, 0], color: '#cfeaff', intensity: 2.4, area: 7.2 }); root.add(L.sun, L.sun.target);
     L.spot = W3D.light.spot({ pos: [1.5, 13, 5], target: [0, 0, 0], intensity: 22, angle: 0.4, penumbra: 0.95, color: '#a8e2ff', far: 30, shadow: false });
     root.add(L.spot, L.spot.target);
-    let spotCaus = null; try { spotCaus = W3D.fx.caustics(L.spot, { color: '#d0f0ff', scale: 4, speed: 0.55, intensity: 0.2 }); } catch (e) { spotCaus = null; }
+    let spotCaus = null; try { spotCaus = W3D.fx.caustics(L.spot, { color: '#d0f0ff', scale: 4, speed: 0.55, intensity: 0.1 }); } catch (e) { spotCaus = null; }
     const pts = {
       tank: W3D.light.point({ pos: [2.75, 1.6, 0.05], color: '#6fe6ff', intensity: 7, distance: 7 }),
       desk: W3D.light.point({ pos: [-3.0, 1.45, -0.6], color: '#ffc98a', intensity: 3, distance: 5 }),
@@ -92,7 +93,7 @@ export default {
       cab: W3D.light.point({ pos: [3.1, 2.0, -2.3], color: '#b8f2ff', intensity: 2.5, distance: 3.5 })
     };
     Object.values(pts).forEach((p) => root.add(p));
-    const lightBase = { fill: 0.8, sun: 2.0, spot: 22, tank: 4, desk: 2.2, vanity: 2.2, jelly: 3.5, cab: 1.8 };
+    const lightBase = { fill: 0.8, sun: 2.0, spot: 11, tank: 4, desk: 2.2, vanity: 2.2, jelly: 3.5, cab: 1.8 };
     function lightBudget() { const n = W3D.Q.lights; ['cab', 'vanity', 'desk', 'jelly', 'tank'].forEach((k, i) => { pts[k].visible = i >= 5 - (n >= 8 ? 5 : n >= 5 ? 4 : 2); }); }
     lightBudget();
 
@@ -105,13 +106,14 @@ export default {
       m.traverse((o) => { if (o.isMesh) { o.userData.noPick = true; if (o.userData.mn === 'clearGlass') o.castShadow = false; } });
       const w = { group: g, n: [n[0], n[1], 0.1], id, mdl: m }; walls.push(w); return w;
     }
-    await wall('wall_a', [0, 0, -3.12], 0, [0, -1], 'back');
-    await wall('wall_a', [0, 0.003, 3.12], PI, [0, 1], 'front');
-    const wl = await wall('wall_c', [-3.82, 0.003, 0], PI / 2, [-1, 0], 'left');
-    await wall('wall_b', [3.82, 0.003, 0], -PI / 2, [1, 0], 'right');
+    await wall('shell_back', [0, 0, -3.12], 0, [0, -1], 'back');
+    await wall('shell_front', [0, 0.003, 3.12], PI, [0, 1], 'front');
+    const wl = await wall('shell_left', [-3.82, 0.003, 0], PI / 2, [-1, 0], 'left');
+    await wall('shell_right', [3.82, 0.003, 0], -PI / 2, [1, 0], 'right');
+    { const dc = await ld('deco', wallCache); dc.traverse((o) => { if (o.isMesh) { o.userData.noPick = true; o.castShadow = false; o.receiveShadow = true; } }); arch.add(dc); }
     const floor = await ld('floor', floorCache); floor.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.userData.noPick = true; } }); arch.add(floor);
-    const rug = await ld('rug'); rug.position.set(-0.3, 0.012, -0.8); rug.scale.setScalar(1.05); rug.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.userData.noPick = true; } }); arch.add(rug);
-    const floorCaus = W3D.fx.caustics(7.4, { color: '#8fdcff', scale: 6, speed: 0.6, intensity: 0.12 }); floorCaus.position.y = 0.014; floorCaus.scale.set(1, 1, 0.82); floorCaus.userData.noPick = true; arch.add(floorCaus);
+    const rug = await ld('rug'); rug.position.set(-0.3, 0.012, -0.55); rug.rotation.y = 0.0; rug.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.userData.noPick = true; } }); arch.add(rug);
+    const floorCaus = W3D.fx.caustics(7.4, { color: '#8fdcff', scale: 6, speed: 0.6, intensity: 0.08 }); floorCaus.position.y = 0.014; floorCaus.scale.set(1, 1, 0.82); floorCaus.userData.noPick = true; arch.add(floorCaus);
     const floorPick = new T.Mesh(new T.PlaneGeometry(7.4, 6), new T.MeshBasicMaterial({ visible: false })); floorPick.rotation.x = -PI / 2; floorPick.position.y = 0.02; root.add(floorPick);
     // 透明屋頂（玻璃＋銅骨）：預設不顯示，HUD 的屋頂鈕打開
     const roof = new T.Group(); roof.position.y = 3.2; roof.visible = false; roof.userData.noPick = true; arch.add(roof);
@@ -175,14 +177,16 @@ export default {
     }
 
     // 陰影只留給大件家具（小物件與牆不投影，陰影那一趟的 draw call 少很多）
-    fu.forEach((f) => { if (f.kind === 'surface') f.group.traverse((o) => { if (o.isMesh) o.castShadow = false; }); });
+    { const box = new T.Box3(), sz = new T.Vector3();   // 陰影只給大件的大零件（效能）
+      fu.forEach((f) => { if (!f.group) return; const small = f.kind === 'surface' || (f.footprint && f.footprint[0] * f.footprint[1] < 0.62), k = f.def && f.def.scale || 1;
+        f.group.traverse((o) => { if (!o.isMesh) return; if (small) { o.castShadow = false; return; } const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); box.copy(g.boundingBox); box.getSize(sz); if (Math.max(sz.x, sz.y, sz.z) * k < 0.8 || (o.material && (o.material.transparent || o.material.transmission > 0))) o.castShadow = false; }); }); }
     walls.forEach((w) => w.mdl.traverse((o) => { if (o.isMesh) o.castShadow = false; }));
     floor.traverse((o) => { if (o.isMesh) o.castShadow = false; });
     rug.traverse((o) => { if (o.isMesh) o.castShadow = false; });
     tr('furniture');
     // —— 固定物：觀景窗、門、漂浮水母 —— //
     const win = new T.Group(); win.name = 'f:window'; root.add(win);
-    { const pm = new T.Mesh(new T.PlaneGeometry(2.4, 1.8), new T.MeshBasicMaterial({ visible: false })); pm.position.set(-0.9, 1.95, -2.9); win.add(pm); }
+    { const pm = new T.Mesh(new T.PlaneGeometry(2.8, 2.4), new T.MeshBasicMaterial({ visible: false })); pm.position.set(-0.85, 1.75, -3.0); win.add(pm); }
     fu.push({ id: 'window', name: '海底觀景窗', kind: 'fixed', fixed: true, group: win, footprint: [0, 0], home: { x: 0, y: 0, z: 0, ry: 0 }, tip: '點一下，換天氣與時間。', focusDist: 9, act: async () => { ctx.openWeather && ctx.openWeather(); return false; } });
     const doorG = new T.Group(); doorG.name = 'f:door'; root.add(doorG);
     { const pm = new T.Mesh(new T.BoxGeometry(0.3, 2.2, 1.2), new T.MeshBasicMaterial({ visible: false })); pm.position.set(-3.66, 1.05, 0.9); doorG.add(pm); }

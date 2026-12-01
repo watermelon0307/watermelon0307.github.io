@@ -244,3 +244,5 @@
 .citem .cv i { display: none; }
 .citem:not(.ok) .cv img { filter: brightness(0) opacity(.35); }
 .citem:not(.ok) .cv { filter: saturate(.4) brightness(.7); }
+/* 第二輪：亮背景（聖誕雪地）上的標題也要清楚 */
+#sp[data-room="christmas"] .sp-top::before { background: linear-gradient(180deg, rgba(12, 28, 46, .8), rgba(12, 28, 46, .42) 55%, rgba(12, 28, 46, 0)); }

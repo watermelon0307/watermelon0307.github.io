@@ -3,6 +3,7 @@
    家具與建築是 Blender 做的 GLB（tools/blender/space/christmas），組裝在 space-kit.js；這裡放材質、窗外、主角與專屬互動：裝飾聖誕樹、拆禮物、搖晃雪球、做熱可可、聖誕音樂。介面同 space-room-ocean.js 檔頭。 */
 import { buildRoom } from './space-kit.js';
 import { makeSky, makeHalo, makeGround, ring, drift, glow, dotMap } from './space-sky.js';
+import * as TX from './space-tex.js';
 
 const PI = Math.PI;
 const WALLS = [
@@ -22,7 +23,14 @@ const MOODS = [
 
 const CFG = {
   id: 'christmas', dir: 'christmas', glbs: ['tree', 'gifts'],
-  env: 'warm-room', envIntensity: 0.7, exposure: 1.05, exposureNight: 0.15, envNight: 0.8, ringCol: '#fff1d8', puffCol: '#ffffff', starCol: '#ffffff', mirrorGlow: '#fff1dc', roofTint: '#e0f0ff', roofRib: '#e8c070',
+  roofGable: { half: 3.9, eave: 2.9, ridge: 4.5 },
+  shell: {
+    walls: [{ glb: 'shell_back', pos: [0, 0, -3.12], ry: 0, n: [0, -1], id: 'back' }, { glb: 'shell_front', pos: [0, 0.003, 3.12], ry: PI, n: [0, 1], id: 'front' },
+      { glb: 'shell_left', pos: [-3.82, 0.003, 0], ry: PI / 2, n: [-1, 0], id: 'left' }, { glb: 'shell_right', pos: [3.82, 0.003, 0], ry: -PI / 2, n: [1, 0], id: 'right' }],
+    floor: 'floor', rug: 'rug', rugAt: [-0.2, 0.012, -0.1], statics: [{ glb: 'deco' }],
+    window: { pos: [-0.9, 1.9, -2.9], size: [2.2, 1.7] }, door: { pos: [-3.66, 1.05, 0.9], size: [0.3, 2.2, 1.2], wall: 'left', leaf: 'SM_WallC_door' }
+  },
+  env: 'warm-room', envIntensity: 0.7, exposure: 0.98, exposureNight: 0.15, envNight: 0.8, ringCol: '#fff1d8', puffCol: '#ffffff', starCol: '#ffffff', mirrorGlow: '#fff1dc', roofTint: '#e0f0ff', roofRib: '#e8c070',
   clothCols: ['#b4202c', '#2a6a46', '#f3ead2', '#e8b85a', '#6a8ac8', '#d86a3a'], foodCols: ['#c8202e', '#fff', '#2a9a4a', '#e8b85a'],
   fog: { day: '#8aa8c4', night: '#0a1428', d: 0.012, dn: 0.01 },
   light: {
@@ -50,9 +58,16 @@ const CFG = {
     easelArt(g, w, h) { const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#0e2038'); bg.addColorStop(0.6, '#2a4a6a'); bg.addColorStop(1, '#e8f0f6'); g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; for (let i = 0; i < 50; i++) { g.beginPath(); g.arc((i * 83) % w, (i * 47) % (h * 0.8), 1 + (i % 3), 0, 7); g.fill(); } g.fillStyle = '#1c5a34'; for (let k = 0; k < 4; k++) { const x = 90 + k * 90, y = h - 120 - (k % 2) * 30; g.beginPath(); g.moveTo(x, y - 140); g.lineTo(x - 50, y); g.lineTo(x + 50, y); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x, y - 140); g.lineTo(x - 22, y - 90); g.lineTo(x + 22, y - 90); g.fill(); g.fillStyle = '#1c5a34'; } g.fillStyle = 'rgba(0,0,0,.35)'; g.font = 'italic 14px serif'; g.fillText('Christmas Chalet · no.7', 24, h - 20); }
   },
   mats(W3D, T) {
+    const pw = TX.planks(T, W3D, { bands: 6, base: '#f2e8da', seed: 3, jitter: 0.07, knots: 3 }), pf = TX.planks(T, W3D, { bands: 7, base: '#f4ead8', seed: 9, jitter: 0.09, seams: 2, knots: 4 }), pp = TX.planks(T, W3D, { bands: 4, base: '#f6ecda', seed: 5, jitter: 0.05, knots: 2 }), pb = TX.planks(T, W3D, { bands: 3, base: '#e8d6c0', seed: 7, jitter: 0.12, knots: 5, dark: 0.7 });
+    const st = TX.stones(T, W3D, { rows: 5 });
+    const plank = (t, color, rough, bs) => () => new T.MeshStandardMaterial({ color, map: t.map, bumpMap: t.bump, bumpScale: bs, roughness: rough, roughnessMap: t.rough, metalness: 0 });
     return {
-      oak_plank: { color: '#d6a06a', repeat: [2.2, 1.6], normal: 0.6 }, concrete_stone: { color: '#9a958e', repeat: 2 },
-      oak_pine: { color: '#e0b27a', repeat: 1.6 }, walnut_beam: { color: '#5a3622', repeat: 1.4 }, oak_floor: { color: '#c89a62', repeat: [1.8, 1.4] },
+      oak_plank: plank(pw, '#d6a06a', 0.82, 1.6), oak_pine: plank(pp, '#e0b27a', 0.7, 1.0), walnut_beam: plank(pb, '#6a4026', 0.75, 1.4), oak_floor: plank(pf, '#c89a62', 0.55, 1.8), concrete_stone: { color: '#9a958e', repeat: 2 },
+      stone_hearth: () => new T.MeshStandardMaterial({ color: '#b8b0a4', map: st.map, bumpMap: st.bump, bumpScale: 3, roughness: 0.9 }),
+      snow_cap: () => new T.MeshStandardMaterial({ color: '#f2f7ff', roughness: 0.82, emissive: new T.Color('#4a5a7a'), emissiveIntensity: 0.12 }),
+      ice_clear: () => new T.MeshPhysicalMaterial({ color: '#d8ecff', roughness: 0.08, metalness: 0, transparent: true, opacity: 0.62, clearcoat: 1, envMapIntensity: 1.8 }),
+      pine_green: () => W3D.mat.felt({ color: '#2a6a40', repeat: 4 }), felt_green: { color: '#1f6a3a', repeat: 5 }, ribbon_gold: () => W3D.mat.gold({ color: '#e8b85a' }), ceramic_orange: { color: '#e8742a' }, wax_cream: { color: '#f3e6cc' },
+      art_rug_knit: () => new T.MeshStandardMaterial({ map: TX.knitRug(T, W3D), roughness: 0.96, metalness: 0 }),
       velvet_red: { color: '#b01a30', repeat: 5 }, velvet_green: { color: '#1f6a42', repeat: 5 },
       gold_warm: () => W3D.mat.gold({ color: '#e8b85a' }), copper: () => W3D.mat.copper(),
       ceramic_snow: { color: '#f8fbff' }, ceramic_ice: { color: '#d4e8f8' }, ceramic_red: { color: '#c8202e' }, ceramic_green: { color: '#1f7a4a' }, ceramic_cream: { color: '#f3ead2' }, ceramic_gold: { color: '#e8b85a' },
@@ -68,6 +83,7 @@ const CFG = {
   canon: {},
   names: { sofa: '木框絨布沙發', coffee: '圓茶几', chair: '木條轉椅', desk: '電腦', wardrobe: '松木衣櫃', cabinet: '展示櫃', tv: '壁爐', kitchen: '熱可可廚房', vanity: '梳妝台', vstool: '圓凳', easel: '畫架', mailbox: '郵筒', toybox: '禮物盒', petbed: '寵物小木屋', cstool: '雪球底座', radio: '聖誕收音機', crystal: '玻璃雪球' },
   tips: { tv: '壁爐的火在跳動，上面的電視可以一起看影音。長按可以添柴。', kitchen: '鍋子掀開，熱可可冒出香氣。', crystal: '點一下搖晃雪球，雪花慢慢落下。', radio: '點一下開關聖誕音樂；長按可以換下一首。', toybox: '緞帶蓋子掀開，小東西彈出來。ASMR 解壓準備中。', petbed: '小木屋的屋頂掀開，寵物探出頭。' },
+  home: { coffee: { x: 0.2, z: -0.5 }, cstool: { x: -0.15, z: 1.05 }, toybox: { x: -1.8, z: 2.25, ry: 0.1 }, petbed: { x: -0.3, z: 2.3, ry: 0.2 }, easel: { x: -2.1, z: 1.35, ry: 0.35 } },
   drop: ['aquarium', 'tv'],
   heroes: [
     { id: 'tree', glb: 'tree', name: '聖誕樹', kind: 'floor', fp: [1.9, 1.9], home: { x: 2.75, z: 0.05, ry: 0 }, tip: '點一下裝飾聖誕樹：掛球、點燈、加星星。', focus: 8.5 },
@@ -82,18 +98,35 @@ const CFG = {
     const halo = makeHalo(T, g, { inner: '#a9c4dc', outer: '#3e5a78', radius: 46, y: -1.2 });
     const snowMat = new T.MeshStandardMaterial({ color: '#a3b8da', roughness: 0.95 });
     const ground = makeGround(T, g, { radius: 80, y: -0.36, flat: 7.4, amp: 1.6, material: snowMat });
-    { const ge = ground.geometry, pa = ge.attributes.position, ca = new Float32Array(pa.count * 3), c0 = new T.Color('#ffffff'), c1 = new T.Color('#6f86b4'), c = new T.Color();   // 雪地：中心亮、遠處漸漸沉進藍色
+    { const ge = ground.geometry, pa = ge.attributes.position, ca = new Float32Array(pa.count * 3), c0 = new T.Color('#ffffff'), c1 = new T.Color('#5b78ac'), c = new T.Color();   // 雪地：中心亮、遠處漸漸沉進藍色
       for (let i = 0; i < pa.count; i++) { const r = Math.hypot(pa.getX(i), pa.getZ(i)), k = Math.min(1, Math.max(0, (r - 8) / 52)); c.copy(c0).lerp(c1, k * k * (3 - 2 * k)); ca.set([c.r, c.g, c.b], i * 3); }
       ge.setAttribute('color', new T.BufferAttribute(ca, 3)); snowMat.vertexColors = true; snowMat.needsUpdate = true; }
     const moon = glow(T, g, { pos: [30, 36, -85], size: 30, color: '#e8f0ff', opacity: 0.8 });
     // 雪松林：兩層圓錐疊成一棵，InstancedMesh（一個 draw call）
     const pineGeo = (() => { const a = new T.ConeGeometry(1.6, 3.4, 9), b = new T.ConeGeometry(1.2, 2.8, 9); b.translate(0, 2.0, 0); a.translate(0, 1.7, 0); return T.mergeGeometries ? T.mergeGeometries([a, b]) : a; })();
-    const pines = ring(T, g, pineGeo, new T.MeshStandardMaterial({ color: '#ffffff', roughness: 1 }), 150, { r0: 12.5, r1: 46, y: -0.45, s0: 0.4, s1: 1.0, sy: 1.2, seed: 21, colors: ['#173a2c', '#1f4a38', '#12302a', '#2a5a44'] });
+    const pines = ring(T, g, pineGeo, new T.MeshStandardMaterial({ color: '#ffffff', roughness: 1 }), 150, { r0: 9.6, r1: 46, y: -0.45, s0: 0.4, s1: 1.0, sy: 1.2, seed: 21, colors: ['#173a2c', '#1f4a38', '#12302a', '#2a5a44'] });
+    // —— 小屋四周的雪堆、踏石小徑、路燈、木柵欄（讓房子像坐在一片有設計的雪地上） —— //
+    const R0 = ((seed) => { let a = seed; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; })(33);
+    const lumpMat = new T.MeshStandardMaterial({ color: '#f4f8ff', roughness: 0.85, emissive: new T.Color('#3a4a6a'), emissiveIntensity: 0.12 });
+    const lumpPos = []; for (let i = 0; i < 20; i++) { const x = -4.3 + i * 0.44; lumpPos.push([x, -3.42], [x, 3.42]); } for (let i = 0; i < 15; i++) { const z = -3.2 + i * 0.44; lumpPos.push([-4.18, z], [4.18, z]); }
+    const lumps = new T.InstancedMesh(new T.SphereGeometry(1, 14, 9), lumpMat, lumpPos.length), mm = new T.Matrix4(), qq = new T.Quaternion(), ee = new T.Euler(), pp = new T.Vector3(), ss = new T.Vector3();
+    lumpPos.forEach(([x, z], i) => { const k = 0.8 + R0() * 0.7; pp.set(x + (R0() - 0.5) * 0.2, -0.3 + R0() * 0.05, z + (R0() - 0.5) * 0.2); ss.set(0.42 * k, 0.17 + R0() * 0.12, 0.42 * k); ee.set(0, R0() * 6, 0); qq.setFromEuler(ee); mm.compose(pp, qq, ss); lumps.setMatrixAt(i, mm); });
+    lumps.userData.noPick = true; lumps.castShadow = false; g.add(lumps);
+    const stoneMat = new T.MeshStandardMaterial({ color: '#8a93a3', roughness: 0.9 }), stones = new T.InstancedMesh(new T.CylinderGeometry(0.36, 0.4, 0.08, 12), stoneMat, 8);
+    for (let i = 0; i < 8; i++) { const a = i / 7; pp.set(-4.9 - a * 3.4 + Math.sin(a * 3) * 0.2, -0.32, 0.9 + a * a * 3.6 + Math.sin(a * 6) * 0.15); ss.set(1 + R0() * 0.3, 1, 0.75 + R0() * 0.3); ee.set(0, R0() * 3, 0); qq.setFromEuler(ee); mm.compose(pp, qq, ss); stones.setMatrixAt(i, mm); }
+    stones.userData.noPick = true; g.add(stones);
+    const iron = new T.MeshStandardMaterial({ color: '#1a1f2a', roughness: 0.5, metalness: 0.6 }), lampG = new T.Group(); lampG.position.set(-5.3, -0.36, -0.3); lampG.userData.noPick = true; g.add(lampG);
+    { const pole = new T.Mesh(new T.CylinderGeometry(0.05, 0.08, 2.2, 10), iron); pole.position.y = 1.1; lampG.add(pole); const cap = new T.Mesh(new T.ConeGeometry(0.2, 0.2, 4), iron); cap.position.y = 2.65; cap.rotation.y = Math.PI / 4; lampG.add(cap);
+      const bulb = new T.Mesh(new T.BoxGeometry(0.22, 0.34, 0.22), new T.MeshStandardMaterial({ color: '#ffe2a0', emissive: new T.Color('#ffc060'), emissiveIntensity: 2.2 })); bulb.position.y = 2.4; lampG.add(bulb); lampG.userData.bulb = bulb; }
+    const lampGlow = glow(T, g, { pos: [-5.3, 2.05, -0.3], size: 2.6, color: '#ffc870', opacity: 0.3 });
+    const fenceMat = new T.MeshStandardMaterial({ color: '#7a5a3e', roughness: 0.85 }), fence = new T.InstancedMesh(new T.BoxGeometry(0.12, 0.9, 0.08), fenceMat, 26);
+    for (let i = 0; i < 26; i++) { const x = -9 + i * 0.5; pp.set(x, 0.08, -7.6 + Math.sin(i * 0.4) * 0.2); ss.set(1, 0.85 + R0() * 0.3, 1); ee.set(0, 0, (R0() - 0.5) * 0.1); qq.setFromEuler(ee); mm.compose(pp, qq, ss); fence.setMatrixAt(i, mm); }
+    const rail = new T.Mesh(new T.BoxGeometry(13, 0.08, 0.06), fenceMat); rail.position.set(-2.5, 0.35, -7.6); fence.userData.noPick = rail.userData.noPick = true; g.add(fence, rail);
     const snowfall = drift(T, g, { count: Math.round(220 * Math.max(0.5, W3D.Q.density)), box: [34, 18, 30], center: [0, 0, -4], map: dotMap(T, 'dot'), color: '#fff', size: 0.16, fall: 1.1, sway: 0.7, opacity: 0.9, seed: 4 });
-    const dayFog = new T.Color('#7e9ac2'), nightFog = new T.Color('#0a1428'), cl = new T.Color();
+    const dayFog = new T.Color('#9cbde6'), nightFog = new T.Color('#0a1428'), cl = new T.Color();
     return {
-      fogColor: new T.Color('#7e9ac2'),
-      update(dt, t, live, wx) { sky.update(live.night, wx.flash, t); moon.material.opacity = 0.1 + 0.8 * live.night; halo.set(1 - live.night * 0.7, t); cl.set('#a3b8da').lerp(new T.Color('#22345a'), live.night * 0.85); snowMat.color.copy(cl); this.fogColor.copy(dayFog).lerp(nightFog, live.night); snowfall.amount = 0.5 + 0.5 * wx.snow; snowfall.update(dt, t, wx.rain * 2); },
+      fogColor: new T.Color('#9cbde6'),
+      update(dt, t, live, wx) { sky.update(live.night, wx.flash, t); moon.material.opacity = 0.1 + 0.8 * live.night; lampGlow.material.opacity = 0.12 + 0.6 * live.night; lampG.userData.bulb.material.emissiveIntensity = 0.8 + 2.4 * live.night; halo.set(1 - live.night * 0.7, t); cl.set('#a4c4f0').lerp(new T.Color('#3a5a96'), live.night * 0.9); snowMat.color.copy(cl); this.fogColor.copy(dayFog).lerp(nightFog, live.night); snowfall.amount = 0.5 + 0.5 * wx.snow; snowfall.update(dt, t, wx.rain * 2); },
       dispose() { snowfall.dispose(); ctx.scene.remove(g); }
     };
   },
@@ -199,9 +232,9 @@ export default {
   env: 'warm-room', exposure: 1.15, dir: 'christmas', matTable: CFG.mats, canon: CFG.canon,
   shake: { say: '搖落了幾顆雪球', make: (W, T) => new T.Mesh(new T.SphereGeometry(0.07, 16, 12), W.mat.ceramic({ color: '#fbfdff' })) },
   camera: {
-    fov: 44, minDist: 6.5, maxDist: 34, homeDist: 23.2,
-    home: { pos: [8.9, 14.2, 16.8], look: [0.1, 1.0, 0.5], fov: 44 },
-    deco: { pos: [3.6, 19.5, 15.8], look: [0, 0.2, 4.2] },
+    fov: 44, minDist: 6.5, maxDist: 40, homeDist: 27,
+    home: { pos: [10.5, 21, 15.2], look: [0, 0.8, -0.2], fov: 44 },
+    deco: { pos: [4.5, 23.4, 18.1], look: [0.1, 0.2, 4.2] },
     bounds: { min: [-4, 0, -3.6], max: [4, 2.6, 3.6] },
     intro: { from: { pos: [3.6, 3.4, 2.2], look: [2.75, 1.7, 0.05], fov: 44 }, fromShort: { pos: [5.0, 11.0, 9.8], look: [0, 0.9, 0.3], fov: 44 } }
   },

@@ -3,10 +3,12 @@
    組裝在 space-kit.js；這裡只放這個房間的材質、窗外、主角（玻璃薔薇罩、燭台、留聲機、窗簾）與專屬互動。介面同 space-room-ocean.js 檔頭。 */
 import { buildRoom } from './space-kit.js';
 import { makeSky, makeHalo, ring, drift, glow, dotMap } from './space-sky.js';
+import * as TX from './space-tex.js';
+import { vista } from './space-vista.js';
 
 const PI = Math.PI;
 const WALLS = [
-  { id: 'wine', name: '酒紅絲絨', css: '#6a1632' }, { id: 'noir', name: '黑玫瑰', css: '#2a1018' }, { id: 'plum', name: '暗紫', css: '#3d1a4a' }, { id: 'moss', name: '墨綠', css: '#153a2c' }, { id: 'ink', name: '午夜藍', css: '#14204a' }
+  { id: 'wine', name: '酒紅絲絨', css: '#520c22' }, { id: 'noir', name: '黑玫瑰', css: '#2a1018' }, { id: 'plum', name: '暗紫', css: '#3d1a4a' }, { id: 'moss', name: '墨綠', css: '#153a2c' }, { id: 'ink', name: '午夜藍', css: '#14204a' }
 ];
 const FLOORS = [
   { id: 'noir', name: '黑曜大理石', css: '#ffffff', make: (W) => W.mat.marble({ tone: 'black', polish: 0.9, repeat: [1.6, 1.3] }) },
@@ -23,22 +25,45 @@ const MOODS = [
   { id: 'blood', name: '血月', css: '#ff4a4a', fill: '#a01830', sun: '#ff9a8a', fog: '#2a0610' }
 ];
 
+
+/** 窗外的哥德城鎮：三層尖塔剪影、玫瑰色夕陽／午夜月亮。 */
+function spires(g, w, h, night) {
+  const r = TX.rng(night ? 9 : 4), TAU = Math.PI * 2;
+  const sky = g.createLinearGradient(0, 0, 0, h);
+  if (night) { sky.addColorStop(0, '#04030c'); sky.addColorStop(0.5, '#150a26'); sky.addColorStop(0.8, '#3a1034'); sky.addColorStop(1, '#5a1a3a'); } else { sky.addColorStop(0, '#3a0f2e'); sky.addColorStop(0.45, '#a8324a'); sky.addColorStop(0.8, '#f2905c'); sky.addColorStop(1, '#ffc08a'); }
+  g.fillStyle = sky; g.fillRect(0, 0, w, h);
+  if (night) { for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(255,235,210,${0.3 + r() * 0.7})`; g.fillRect(r() * w, r() * h * 0.6, 1.5, 1.5); } }
+  const mx = w * 0.7, my = h * 0.3, mr = night ? 52 : 70; const gl = g.createRadialGradient(mx, my, 4, mx, my, mr * 3.4); gl.addColorStop(0, night ? 'rgba(255,240,210,.7)' : 'rgba(255,230,170,.85)'); gl.addColorStop(1, 'rgba(255,200,150,0)'); g.fillStyle = gl; g.fillRect(0, 0, w, h);
+  g.fillStyle = night ? '#fff2d8' : '#ffe9b8'; g.beginPath(); g.arc(mx, my, mr, 0, TAU); g.fill();
+  const layer = (base, col, amp, lit) => { g.fillStyle = col; let x = -20; while (x < w + 20) { const bw = 30 + r() * 60, bh = amp * (0.35 + r() * 0.65); g.fillRect(x, base - bh, bw, bh + 400); if (r() > 0.45) { g.beginPath(); g.moveTo(x - 3, base - bh); g.lineTo(x + bw / 2, base - bh - bw * (1.4 + r() * 1.4)); g.lineTo(x + bw + 3, base - bh); g.fill(); } if (lit) for (let k = 0; k < 3; k++) if (r() > 0.55) { g.fillStyle = '#ffc070'; g.fillRect(x + 6 + r() * (bw - 14), base - bh + 14 + k * 24, 4, 9); g.fillStyle = col; } x += bw + 2 + r() * 8; } };
+  layer(h * 0.78, night ? '#1a0a24' : '#8a2a40', 120, false); layer(h * 0.86, night ? '#0e0614' : '#4a1230', 150, night); layer(h * 0.97, night ? '#07030c' : '#1c0814', 130, night);
+}
+
 const CFG = {
   id: 'gothic', dir: 'rose', glbs: ['rosedome', 'candelabra', 'curtain'],
-  env: 'candle', envIntensity: 0.9, exposure: 1.12, exposureNight: 0.2, envIntensity: 0.55, envNight: 0.85, ringCol: '#ffd9a0', puffCol: '#ffd9b0', starCol: '#ffd9a0', mirrorGlow: '#ffe2c0',
+  shell: {
+    walls: [{ glb: 'shell_back', pos: [0, 0, -3.12], ry: 0, n: [0, -1], id: 'back' }, { glb: 'shell_front', pos: [0, 0.003, 3.12], ry: PI, n: [0, 1], id: 'front' },
+      { glb: 'shell_left', pos: [-3.82, 0.003, 0], ry: PI / 2, n: [-1, 0], id: 'left' }, { glb: 'shell_right', pos: [3.82, 0.003, 0], ry: -PI / 2, n: [1, 0], id: 'right' }],
+    floor: 'floor', rug: 'rug', rugAt: [-0.35, 0.01, -0.2], statics: [{ glb: 'deco' }],
+    window: { pos: [-0.9, 1.95, -2.9], size: [1.6, 1.9] }, door: { pos: [-3.66, 1.05, 0.9], size: [0.3, 2.2, 1.2], wall: 'left', leaf: 'SM_WallC_door' }
+  },
+  env: 'candle', exposure: 1.32, exposureNight: 0.26, envIntensity: 0.85, envNight: 0.7, ringCol: '#ffd9a0', puffCol: '#ffd9b0', starCol: '#ffd9a0', mirrorGlow: '#ffe2c0',
   clothCols: ['#7a1230', '#1a1014', '#c9a24a', '#5a1d4a', '#b23a56', '#2a3a2c'], foodCols: ['#b23a56', '#f1e6d6', '#c9a24a', '#7a1230'],
   fog: { day: '#3a1018', night: '#0a0610', d: 0.011, dn: 0.008 },
   light: {
-    fill: 1.0, sun: 2.0, spot: 18, sunDay: '#ffb98a', sunNight: '#7c8cff', sunNightK: 0.25, fillNight: 0.75, nbDay: 1.15, nbNight: 1.5,
-    fillCfg: { sky: '#a03a58', ground: '#200c14', intensity: 1.0 }, sunCfg: { color: '#ffc9a0', intensity: 2.0 }, spotCfg: { color: '#ffcf9a', intensity: 26, angle: 0.5 },
+    fill: 0.9, sun: 2.0, spot: 22, sunDay: '#ffc08e', sunNight: '#8a9cff', sunNightK: 0.35, fillNight: 0.6, nbDay: 1.2, nbNight: 1.6,
+    fillCfg: { sky: '#8a3a56', ground: '#241016', intensity: 1.0 }, sunCfg: { color: '#ffc9a0', intensity: 2.0 }, spotCfg: { color: '#ffcf9a', intensity: 26, angle: 0.5 },
     points: {
       candle: { pos: [-1.7, 1.9, 0.45], color: '#ffa850', intensity: 9, distance: 7.5, base: 11 },
       dome: { pos: [2.75, 1.7, 0.05], color: '#ff6a8a', intensity: 5, distance: 5.5, base: 7 },
       desk: { pos: [-3.0, 1.45, -0.6], color: '#ffc98a', intensity: 3, distance: 5, base: 4 },
       vanity: { pos: [-3.0, 1.5, 2.4], color: '#ffd9b0', intensity: 3, distance: 4.5, base: 3.6 },
-      cab: { pos: [3.1, 2.0, -2.3], color: '#ffe0a0', intensity: 2.5, distance: 3.5, base: 3 }
+      cab: { pos: [3.1, 2.0, -2.3], color: '#ffe0a0', intensity: 2.5, distance: 3.5, base: 3 },
+      sconceB: { pos: [1.4, 2.5, -2.6], color: '#ffc27a', intensity: 6, distance: 6, base: 7 },
+      sconceL: { pos: [-3.4, 2.5, 0.2], color: '#ffc27a', intensity: 6, distance: 6, base: 7 },
+      lustre: { pos: [-0.3, 3.2, -0.2], color: '#ffd9a8', intensity: 9, distance: 9, base: 10 }
     },
-    prio: ['candle', 'dome', 'cab', 'vanity', 'desk']
+    prio: ['candle', 'lustre', 'sconceB', 'dome', 'sconceL', 'cab', 'vanity', 'desk']
   },
   decor: { wall: WALLS, floor: FLOORS, frame: FRAMES, extra: MOODS },
   decorMats: { wall: ['plaster_wine'], frame: ['gold_antique'], floor: ['marble_floor'] },
@@ -55,8 +80,12 @@ const CFG = {
   },
   mats(W3D, T) {
     const gold = (c) => () => W3D.mat.gold({ color: c });
+    const dm = TX.damask(T, W3D), dmat = () => { dm.map.repeat.set(1.25, 1.25); const m = new T.MeshPhysicalMaterial({ color: '#520c22', map: dm.map, roughness: 0.7, metalness: 0, sheen: 0.5, sheenColor: new T.Color('#b02850'), sheenRoughness: 0.55, bumpMap: dm.bump, bumpScale: 1.2 }); dm.bump.repeat.copy(dm.map.repeat); m.name = 'plaster_wine'; return m; };
+    const artM = (k) => () => new T.MeshStandardMaterial({ map: TX.art(T, W3D, k), roughness: 0.7, metalness: 0, emissive: new T.Color('#ffffff'), emissiveMap: null, emissiveIntensity: 0 });
+    const rugM = () => new T.MeshStandardMaterial({ map: TX.rugRose(T, W3D), roughness: 0.95, metalness: 0 });
     return {
-      plaster_wine: { color: '#6a1632', repeat: [2.4, 1.7], normal: 0.55, roughness: 0.86 },
+      plaster_wine: dmat, art_rose_a: artM('rose'), art_moon: artM('moon'), art_lady: artM('lady'), art_rug_rose: rugM,
+      marble_cream: { tone: 'cream', polish: 0.9, repeat: 1.2, color: '#b9ab94' }, plaster_cream: { color: '#d9c4a0', roughness: 0.7 }, wax_cream: { color: '#f3e6cc' }, felt_gold: { color: '#c9a24a', repeat: 3 },
       darkWood_ebony: { color: '#3a2118', repeat: 1.2 }, walnut_dark: { color: '#6a3a24', repeat: 1.4 },
       velvet_wine: { color: '#7a1230', repeat: 5 }, velvet_rose: { color: '#b23a56', repeat: 5 }, velvet_black: { color: '#241418', repeat: 5 },
       gold_antique: gold('#d6ad52'), pearl_ivory: { color: '#f3e8d6' }, ceramic_bone: { color: '#ebdcc2' }, ceramic_leaf: { color: '#2f6a46' },
@@ -76,6 +105,7 @@ const CFG = {
     { id: 'rosedome', glb: 'rosedome', name: '玻璃薔薇', kind: 'floor', fp: [1.7, 1.7], home: { x: 2.75, z: 0.05, ry: 0 }, tip: '玻璃罩裡的薔薇。點一下，花瓣一層層綻放。', focus: 7.5 },
     { id: 'candelabra', glb: 'candelabra', name: '五燭台', kind: 'floor', fp: [0.7, 0.7], home: { x: -1.7, z: 0.45, ry: 0 }, tip: '點一下，點燃蠟燭。長按可以一次全熄滅。', focus: 6.5 }
   ],
+  home: { coffee: { x: -0.5, z: -0.45 }, cstool: { x: 0.35, z: 0.6 }, toybox: { x: -1.55, z: 2.3, ry: 0.15 }, petbed: { x: 0.9, z: 2.15, ry: -0.2 }, easel: { x: -1.75, z: 1.45, ry: 0.35 } },
   drop: ['aquarium'],
   audioHero: 'candelabra',
   async outside({ ctx, W3D, T }) {
@@ -83,6 +113,12 @@ const CFG = {
     const sky = makeSky(T, g, { day: ['#3a0f2e', '#a8324a', '#f2905c'], night: ['#03020a', '#120a1e', '#2a0f26'], stars: 1 });
     const halo = makeHalo(T, g, { inner: '#7a2a40', outer: '#12060c', radius: 46, y: -1.2 });
     const plinth = new T.Mesh(new T.CylinderGeometry(6.9, 7.1, 0.9, 64), W3D.mat.blackStone({ polish: 0.7 })); plinth.position.y = -0.8; plinth.userData.noPick = true; g.add(plinth);
+    { const tex = TX.mk(T, W3D, 1024, 1024, (c, w, h) => { const cx = w / 2, cy = h / 2, gr = c.createRadialGradient(cx, cy, 20, cx, cy, w / 2); gr.addColorStop(0, '#3a0c1c'); gr.addColorStop(0.7, '#240812'); gr.addColorStop(1, '#12040a'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+        c.strokeStyle = '#d6ad52'; for (const [r, lw] of [[0.48, 6], [0.455, 2], [0.36, 3], [0.33, 1.5]]) { c.lineWidth = lw; c.beginPath(); c.arc(cx, cy, w * r, 0, 7); c.stroke(); }
+        c.lineWidth = 2; for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12; c.beginPath(); c.moveTo(cx + Math.cos(a) * w * 0.36, cy + Math.sin(a) * w * 0.36); c.lineTo(cx + Math.cos(a) * w * 0.455, cy + Math.sin(a) * w * 0.455); c.stroke(); }
+        c.fillStyle = 'rgba(214,173,82,.55)'; for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8; c.save(); c.translate(cx, cy); c.rotate(a); c.beginPath(); c.moveTo(w * 0.31, 0); c.lineTo(w * 0.36, 8); c.lineTo(w * 0.36, -8); c.fill(); c.restore(); }
+        c.globalAlpha = 0.18; c.fillStyle = '#c8324e'; for (let k = 0; k < 90; k++) { const a = k * 2.4, rr = (k * 37 % 100) / 100 * w * 0.3 + 30; c.beginPath(); c.arc(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, 5 + k % 7, 0, 7); c.fill(); } c.globalAlpha = 1; }, { clamp: true });
+      const top = new T.Mesh(new T.CircleGeometry(6.88, 64), new T.MeshPhysicalMaterial({ map: tex, roughness: 0.32, metalness: 0.1, clearcoat: 0.8, clearcoatRoughness: 0.25 })); top.rotation.x = -Math.PI / 2; top.position.y = -0.345; top.userData.noPick = true; g.add(top); }
     const prim = new T.Mesh(new T.TorusGeometry(6.95, 0.05, 8, 96), W3D.mat.gold({ color: '#d6ad52' })); prim.rotation.x = Math.PI / 2; prim.position.y = -0.36; prim.userData.noPick = true; g.add(prim);
     const moon = glow(T, g, { pos: [-26, 34, -90], size: 36, color: '#ffe9c8', opacity: 0.9 }), moonDisc = new T.Mesh(new T.CircleGeometry(5.2, 40), new T.MeshBasicMaterial({ color: '#fff0d6', fog: false })); moonDisc.position.set(-26, 34, -89); moonDisc.lookAt(0, 0, 0); moonDisc.userData.noPick = true; g.add(moonDisc);
     // 哥德尖塔與山牆剪影
@@ -91,11 +127,12 @@ const CFG = {
     const towers = ring(T, g, spire, dark, 26, { r0: 34, r1: 64, y: -0.5, s0: 0.8, s1: 2.2, sy: 1.0, seed: 11 });
     const hall = ring(T, g, new T.BoxGeometry(5, 4, 3), dark, 14, { r0: 26, r1: 50, y: 1.2, s0: 0.8, s1: 2.0, seed: 5 });
     const petals = drift(T, g, { count: Math.round(70 * Math.max(0.5, W3D.Q.density)), box: [14, 9, 8], center: [-0.9, 0, -8], map: dotMap(T, 'petal'), color: '#c8324e', size: 0.2, fall: 0.5, sway: 0.9, opacity: 0.85, seed: 8 });
+    const vs = vista(T, W3D, g, { size: [1024, 820], panels: [{ pos: [-0.9, 1.75, -3.55], w: 3.0, h: 2.4 }, { pos: [-4.2, 1.9, -1.6], ry: PI / 2, w: 3.0, h: 2.4 }], paintDay: (c, w, h) => spires(c, w, h, false), paintNight: (c, w, h) => spires(c, w, h, true) });
     const fogDay = new T.Color('#3a1018'), fogNight = new T.Color('#0a0610'), fc = new T.Color();
     return {
       fogColor: new T.Color('#3a1018'),
-      update(dt, t, live, wx) { sky.update(live.night, wx.flash, t); moon.material.opacity = 0.35 + 0.6 * live.night; moonDisc.material.color.set('#fff0d6').lerp(fogDay, 1 - (0.3 + 0.7 * live.night)); fc.copy(fogDay).lerp(fogNight, live.night); this.fogColor.copy(fc); petals.update(dt, t, 0.2); petals.pts.material.opacity = 0.85 * (1 - wx.rain * 0.7); halo.set(1 - live.night * 0.55, t); },
-      dispose() { petals.dispose(); ctx.scene.remove(g); }
+      update(dt, t, live, wx) { vs.update(live.night); sky.update(live.night, wx.flash, t); moon.material.opacity = 0.35 + 0.6 * live.night; moonDisc.material.color.set('#fff0d6').lerp(fogDay, 1 - (0.3 + 0.7 * live.night)); fc.copy(fogDay).lerp(fogNight, live.night); this.fogColor.copy(fc); petals.update(dt, t, 0.2); petals.pts.material.opacity = 0.85 * (1 - wx.rain * 0.7); halo.set(1 - live.night * 0.55, t); },
+      dispose() { petals.dispose(); vs.dispose(); ctx.scene.remove(g); }
     };
   },
   async setup(env) {
@@ -134,7 +171,7 @@ const CFG = {
     // —— 留聲機：唱片轉動 —— //
     const rec = node(gram, 'SM_Radio_knob2'); let spin = 0;
     // —— 窗簾：拉開／拉上 —— //
-    const cu = new T.Group(); cu.name = 'f:curtain'; cu.position.set(-0.9, 3.05, -2.86); root.add(cu);
+    const cu = new T.Group(); cu.name = 'f:curtain'; cu.position.set(-0.9, 3.0, -2.86); root.add(cu);
     const cm = await ld('curtain'); cu.add(cm);
     const cL = cm.getObjectByName('SM_Curtain_L'), cR = cm.getObjectByName('SM_Curtain_R');
     let drawn = rs.curtain !== false ? 0.34 : 1, drawT = drawn;
@@ -175,9 +212,9 @@ export default {
   palette: { bg: '#060407', night: '#060407', ac: '255,196,150', g1: '70,14,32', g2: '14,4,10', rain: '#e6c8d0', snow: '#f4e6ea' },
   env: 'candle', exposure: 1.05,
   camera: {
-    fov: 44, minDist: 6.5, maxDist: 34, homeDist: 23.2,
-    home: { pos: [8.9, 14.2, 16.8], look: [0.1, 1.0, 0.5], fov: 44 },
-    deco: { pos: [3.6, 19.5, 15.8], look: [0, 0.2, 4.2] },
+    fov: 44, minDist: 6.5, maxDist: 40, homeDist: 27,
+    home: { pos: [10.5, 21, 15.2], look: [0, 0.8, -0.2], fov: 44 },
+    deco: { pos: [4.5, 23.4, 18.1], look: [0.1, 0.2, 4.2] },
     bounds: { min: [-4, 0, -3.6], max: [4, 2.6, 3.6] },
     intro: { from: { pos: [2.6, 2.4, 1.2], look: [1.0, 1.3, -0.3], fov: 44 }, fromShort: { pos: [5.0, 11.0, 9.8], look: [0, 0.9, 0.3], fov: 44 } }
   },

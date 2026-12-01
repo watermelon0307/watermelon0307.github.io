@@ -2521,53 +2521,87 @@
   "objects": [
    {
     "name": "SM_Rug",
-    "tris": 880,
-    "verts": 560,
-    "faces": 448,
+    "tris": 44,
+    "verts": 24,
+    "faces": 26,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
     "ngons": 0,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.55159,
+    "signed_volume": 0.153718,
     "size_m": [
-     3.0,
-     2.4,
-     0.04
+     3.7,
+     2.6,
+     0.016
     ],
     "min": [
-     -1.5,
-     -1.2,
+     -1.85,
+     -1.3,
      0.0
     ],
     "max": [
-     1.5,
-     1.2,
-     0.04
+     1.85,
+     1.3,
+     0.016
     ],
     "materials": [
-     "felt_wine",
-     "felt_rose"
+     "art_rug_rose"
     ],
     "uv": true,
     "scale_applied": true
+   },
+   {
+    "name": "SM_RugFringe",
+    "tris": 1360,
+    "verts": 816,
+    "faces": 544,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 136,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000606,
+    "size_m": [
+     3.83,
+     2.534,
+     0.0121
+    ],
+    "min": [
+     -1.88,
+     -1.267,
+     0.0059
+    ],
+    "max": [
+     1.95,
+     1.267,
+     0.0181
+    ],
+    "materials": [
+     "felt_gold"
+    ],
+    "uv": false,
+    "scale_applied": true
    }
   ],
-  "issues": [],
+  "issues": [
+   "SM_Rug：材質名稱 art_rug_rose 不在對照表（網頁端要自己處理）"
+  ],
   "glb": {
    "file": "rug.glb",
-   "bytes": 57244,
-   "kb": 55.9,
-   "tris": 880,
-   "verts": 1560,
-   "meshes": 1,
+   "bytes": 60776,
+   "kb": 59.4,
+   "tris": 1404,
+   "verts": 2088,
+   "meshes": 2,
    "primitives": 2,
    "materials": [
-    "felt_wine",
-    "felt_rose"
+    "art_rug_rose",
+    "felt_gold"
    ],
    "nodes": [
-    "SM_Rug"
+    "SM_Rug",
+    "SM_RugFringe"
    ],
    "extensions": [],
    "images": 0,
@@ -2577,18 +2611,18 @@
     "TEXCOORD_0"
    ],
    "bbox_yup_min": [
-    -1.5,
+    -1.88,
     0,
-    -1.2
+    -1.3
    ],
    "bbox_yup_max": [
-    1.5,
-    0.04,
-    1.2
+    1.95,
+    0.0181,
+    1.3
    ],
    "generator": "Khronos glTF Blender I/O v5.3.43"
   },
-  "seconds": 0.08
+  "seconds": 0.23
  },
  "wall_a": {
   "objects": [
@@ -2971,19 +3005,19 @@
   "objects": [
    {
     "name": "SM_Floor",
-    "tris": 1956,
-    "verts": 1000,
-    "faces": 978,
-    "non_manifold_edges": 0,
-    "boundary_edges": 0,
+    "tris": 610,
+    "verts": 548,
+    "faces": 305,
+    "non_manifold_edges": 284,
+    "boundary_edges": 284,
     "ngons": 0,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 24.81949,
+    "signed_volume": 24.885635,
     "size_m": [
      8.0,
      6.6,
-     0.3515
+     0.3545
     ],
     "min": [
      -4.0,
@@ -2993,12 +3027,13 @@
     "max": [
      4.0,
      3.3,
-     0.0115
+     0.0145
     ],
     "materials": [
      "blackStone_floor",
      "gold_antique",
-     "marble_floor"
+     "marble_floor",
+     "marble_cream"
     ],
     "uv": true,
     "scale_applied": true
@@ -3007,16 +3042,17 @@
   "issues": [],
   "glb": {
    "file": "floor.glb",
-   "bytes": 79304,
-   "kb": 77.4,
-   "tris": 1956,
-   "verts": 2016,
+   "bytes": 35172,
+   "kb": 34.3,
+   "tris": 610,
+   "verts": 860,
    "meshes": 1,
-   "primitives": 3,
+   "primitives": 4,
    "materials": [
     "blackStone_floor",
     "gold_antique",
-    "marble_floor"
+    "marble_floor",
+    "marble_cream"
    ],
    "nodes": [
     "SM_Floor"
@@ -3035,7 +3071,7 @@
    ],
    "bbox_yup_max": [
     4,
-    0.0115,
+    0.0145,
     3.3
    ],
    "generator": "Khronos glTF Blender I/O v5.3.43"
@@ -3573,5 +3609,611 @@
    "generator": "Khronos glTF Blender I/O v5.3.43"
   },
   "seconds": 0.16
+ },
+ "shell_back": {
+  "objects": [
+   {
+    "name": "SM_WallBack",
+    "tris": 13124,
+    "verts": 6891,
+    "faces": 7372,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 24,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 7.128235,
+    "size_m": [
+     7.6,
+     0.56,
+     5.8653
+    ],
+    "min": [
+     -3.8,
+     -0.44,
+     0.0
+    ],
+    "max": [
+     3.8,
+     0.12,
+     5.8653
+    ],
+    "materials": [
+     "plaster_wine",
+     "walnut_dark",
+     "gold_antique",
+     "plaster_cream",
+     "marble_black",
+     "velvet_black",
+     "wax_cream",
+     "emissive_amber"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallBack_glass",
+    "tris": 104,
+    "verts": 54,
+    "faces": 29,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.053079,
+    "size_m": [
+     1.5,
+     0.02,
+     2.149
+    ],
+    "min": [
+     -1.65,
+     -0.01,
+     0.95
+    ],
+    "max": [
+     -0.15,
+     0.01,
+     3.099
+    ],
+    "materials": [
+     "clearGlass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "檔案 471 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "shell_back.glb",
+   "bytes": 481880,
+   "kb": 470.6,
+   "tris": 13228,
+   "verts": 12314,
+   "meshes": 2,
+   "primitives": 9,
+   "materials": [
+    "plaster_wine",
+    "walnut_dark",
+    "gold_antique",
+    "plaster_cream",
+    "marble_black",
+    "velvet_black",
+    "wax_cream",
+    "emissive_amber",
+    "clearGlass"
+   ],
+   "nodes": [
+    "SM_WallBack",
+    "SM_WallBack_glass"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.8,
+    0,
+    -0.12
+   ],
+   "bbox_yup_max": [
+    3.8,
+    5.8653,
+    0.44
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.85
+ },
+ "shell_left": {
+  "objects": [
+   {
+    "name": "SM_WallLeft",
+    "tris": 10754,
+    "verts": 5636,
+    "faces": 5991,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 20,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 5.558701,
+    "size_m": [
+     6.385,
+     0.56,
+     5.0103
+    ],
+    "min": [
+     -3.1925,
+     -0.44,
+     0.0
+    ],
+    "max": [
+     3.1925,
+     0.12,
+     5.0103
+    ],
+    "materials": [
+     "plaster_wine",
+     "walnut_dark",
+     "gold_antique",
+     "plaster_cream",
+     "marble_black",
+     "art_lady",
+     "wax_cream",
+     "emissive_amber"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallLeft_glass",
+    "tris": 104,
+    "verts": 54,
+    "faces": 29,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.019056,
+    "size_m": [
+     0.85,
+     0.02,
+     1.3361
+    ],
+    "min": [
+     1.175,
+     -0.01,
+     0.95
+    ],
+    "max": [
+     2.025,
+     0.01,
+     2.2861
+    ],
+    "materials": [
+     "clearGlass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallC_door",
+    "tris": 1928,
+    "verts": 998,
+    "faces": 1013,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.153792,
+    "size_m": [
+     1.023,
+     0.115,
+     2.3989
+    ],
+    "min": [
+     -1.0615,
+     -0.16,
+     -0.05
+    ],
+    "max": [
+     -0.0385,
+     -0.045,
+     2.3489
+    ],
+    "materials": [
+     "darkWood_ebony",
+     "gold_antique"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "SM_WallLeft：材質名稱 art_lady 不在對照表（網頁端要自己處理）",
+   "檔案 450 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "shell_left.glb",
+   "bytes": 460240,
+   "kb": 449.5,
+   "tris": 12786,
+   "verts": 11662,
+   "meshes": 3,
+   "primitives": 11,
+   "materials": [
+    "darkWood_ebony",
+    "gold_antique",
+    "plaster_wine",
+    "walnut_dark",
+    "plaster_cream",
+    "marble_black",
+    "art_lady",
+    "wax_cream",
+    "emissive_amber",
+    "clearGlass"
+   ],
+   "nodes": [
+    "SM_WallC_door",
+    "SM_WallLeft",
+    "SM_WallLeft_glass",
+    "SOCKET_center"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.1925,
+    -0.05,
+    -0.12
+   ],
+   "bbox_yup_max": [
+    3.1925,
+    5.0103,
+    0.44
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.74
+ },
+ "shell_right": {
+  "objects": [
+   {
+    "name": "SM_WallRight",
+    "tris": 7340,
+    "verts": 3871,
+    "faces": 4120,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 6,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 5.822015,
+    "size_m": [
+     6.385,
+     0.56,
+     3.2
+    ],
+    "min": [
+     -3.1925,
+     -0.44,
+     0.0
+    ],
+    "max": [
+     3.1925,
+     0.12,
+     3.2
+    ],
+    "materials": [
+     "plaster_wine",
+     "walnut_dark",
+     "gold_antique",
+     "plaster_cream",
+     "marble_black"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallRight_glass",
+    "tris": 208,
+    "verts": 108,
+    "faces": 58,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.032074,
+    "size_m": [
+     3.58,
+     0.02,
+     1.2255
+    ],
+    "min": [
+     -1.79,
+     -0.01,
+     0.95
+    ],
+    "max": [
+     1.79,
+     0.01,
+     2.1755
+    ],
+    "materials": [
+     "clearGlass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "shell_right.glb",
+   "bytes": 292032,
+   "kb": 285.2,
+   "tris": 7548,
+   "verts": 7552,
+   "meshes": 2,
+   "primitives": 6,
+   "materials": [
+    "plaster_wine",
+    "walnut_dark",
+    "gold_antique",
+    "plaster_cream",
+    "marble_black",
+    "clearGlass"
+   ],
+   "nodes": [
+    "SM_WallRight",
+    "SM_WallRight_glass"
+   ],
+   "extensions": [
+    "KHR_materials_transmission"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.1925,
+    0,
+    -0.12
+   ],
+   "bbox_yup_max": [
+    3.1925,
+    3.2,
+    0.44
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.68
+ },
+ "shell_front": {
+  "objects": [
+   {
+    "name": "SM_WallFront",
+    "tris": 8216,
+    "verts": 4343,
+    "faces": 4618,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 6,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 7.08621,
+    "size_m": [
+     7.6,
+     0.56,
+     3.2
+    ],
+    "min": [
+     -3.8,
+     -0.44,
+     0.0
+    ],
+    "max": [
+     3.8,
+     0.12,
+     3.2
+    ],
+    "materials": [
+     "plaster_wine",
+     "walnut_dark",
+     "gold_antique",
+     "plaster_cream",
+     "marble_black"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallFront_glass",
+    "tris": 208,
+    "verts": 108,
+    "faces": 58,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.032074,
+    "size_m": [
+     4.38,
+     0.02,
+     1.2255
+    ],
+    "min": [
+     -2.19,
+     -0.01,
+     0.95
+    ],
+    "max": [
+     2.19,
+     0.01,
+     2.1755
+    ],
+    "materials": [
+     "clearGlass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "檔案 319 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "shell_front.glb",
+   "bytes": 326472,
+   "kb": 318.8,
+   "tris": 8424,
+   "verts": 8464,
+   "meshes": 2,
+   "primitives": 6,
+   "materials": [
+    "plaster_wine",
+    "walnut_dark",
+    "gold_antique",
+    "plaster_cream",
+    "marble_black",
+    "clearGlass"
+   ],
+   "nodes": [
+    "SM_WallFront",
+    "SM_WallFront_glass"
+   ],
+   "extensions": [
+    "KHR_materials_transmission"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.8,
+    0,
+    -0.12
+   ],
+   "bbox_yup_max": [
+    3.8,
+    3.2,
+    0.44
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.79
+ },
+ "deco": {
+  "objects": [
+   {
+    "name": "SM_RoseDeco",
+    "tris": 12724,
+    "verts": 6562,
+    "faces": 6934,
+    "non_manifold_edges": 9,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.173576,
+    "size_m": [
+     7.0944,
+     5.3728,
+     1.0453
+    ],
+    "min": [
+     -3.39,
+     -3.5738,
+     0.0
+    ],
+    "max": [
+     3.7044,
+     1.799,
+     1.0453
+    ],
+    "materials": [
+     "ceramic_bone",
+     "ceramic_leaf",
+     "velvet_wine",
+     "velvet_rose",
+     "marble_black",
+     "gold_antique",
+     "leather_wine",
+     "leather_black",
+     "paper_aged"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "檔案 400 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "deco.glb",
+   "bytes": 409540,
+   "kb": 399.9,
+   "tris": 12724,
+   "verts": 10139,
+   "meshes": 1,
+   "primitives": 9,
+   "materials": [
+    "ceramic_bone",
+    "ceramic_leaf",
+    "velvet_wine",
+    "velvet_rose",
+    "marble_black",
+    "gold_antique",
+    "leather_wine",
+    "leather_black",
+    "paper_aged"
+   ],
+   "nodes": [
+    "SM_RoseDeco"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.39,
+    0,
+    -1.799
+   ],
+   "bbox_yup_max": [
+    3.7044,
+    1.0453,
+    3.5738
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.55
  }
 }

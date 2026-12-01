@@ -381,19 +381,19 @@
   "objects": [
    {
     "name": "SM_Floor",
-    "tris": 324,
-    "verts": 168,
-    "faces": 162,
-    "non_manifold_edges": 0,
-    "boundary_edges": 0,
-    "ngons": 0,
+    "tris": 4106,
+    "verts": 2404,
+    "faces": 1439,
+    "non_manifold_edges": 368,
+    "boundary_edges": 368,
+    "ngons": 144,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 24.79128,
+    "signed_volume": 26.356854,
     "size_m": [
      8.0,
-     6.6,
-     0.344
+     8.02,
+     0.364
     ],
     "min": [
      -4.0,
@@ -402,13 +402,14 @@
     ],
     "max": [
      4.0,
-     3.3,
-     0.004
+     4.72,
+     0.024
     ],
     "materials": [
      "blackStone_navy",
      "brass",
-     "marble_floor"
+     "marble_floor",
+     "pearl_inlay"
     ],
     "uv": true,
     "scale_applied": true
@@ -417,16 +418,17 @@
   "issues": [],
   "glb": {
    "file": "floor.glb",
-   "bytes": 13408,
-   "kb": 13.1,
-   "tris": 324,
-   "verts": 288,
+   "bytes": 171724,
+   "kb": 167.7,
+   "tris": 4106,
+   "verts": 4472,
    "meshes": 1,
-   "primitives": 3,
+   "primitives": 4,
    "materials": [
     "blackStone_navy",
     "brass",
-    "marble_floor"
+    "marble_floor",
+    "pearl_inlay"
    ],
    "nodes": [
     "SM_Floor"
@@ -441,65 +443,65 @@
    "bbox_yup_min": [
     -4,
     -0.34,
-    -3.3
+    -4.72
    ],
    "bbox_yup_max": [
     4,
-    0.004,
+    0.024,
     3.3
    ],
    "generator": "Khronos glTF Blender I/O v5.3.43"
   },
-  "seconds": 0.1
+  "seconds": 0.17
  },
  "rug": {
   "objects": [
    {
     "name": "SM_Rug",
-    "tris": 1728,
-    "verts": 1010,
-    "faces": 1008,
-    "non_manifold_edges": 288,
-    "boundary_edges": 288,
-    "ngons": 0,
+    "tris": 284,
+    "verts": 144,
+    "faces": 74,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.262302,
+    "signed_volume": 0.116091,
     "size_m": [
-     3.3077,
-     3.344,
-     0.034
+     3.7,
+     2.5,
+     0.016
     ],
     "min": [
-     -1.6538,
-     -1.672,
+     -1.85,
+     -1.25,
      0.0
     ],
     "max": [
-     1.6538,
-     1.672,
-     0.034
+     1.85,
+     1.25,
+     0.016
     ],
     "materials": [
-     "felt_sand",
-     "felt_coral"
+     "art_rug_wave"
     ],
     "uv": true,
     "scale_applied": true
    }
   ],
-  "issues": [],
+  "issues": [
+   "SM_Rug：材質名稱 art_rug_wave 不在對照表（網頁端要自己處理）"
+  ],
   "glb": {
    "file": "rug.glb",
-   "bytes": 58608,
-   "kb": 57.2,
-   "tris": 1728,
-   "verts": 1442,
+   "bytes": 12116,
+   "kb": 11.8,
+   "tris": 284,
+   "verts": 288,
    "meshes": 1,
-   "primitives": 2,
+   "primitives": 1,
    "materials": [
-    "felt_sand",
-    "felt_coral"
+    "art_rug_wave"
    ],
    "nodes": [
     "SM_Rug"
@@ -512,18 +514,18 @@
     "TEXCOORD_0"
    ],
    "bbox_yup_min": [
-    -1.6538,
+    -1.85,
     0,
-    -1.672
+    -1.25
    ],
    "bbox_yup_max": [
-    1.6538,
-    0.034,
-    1.672
+    1.85,
+    0.016,
+    1.25
    ],
    "generator": "Khronos glTF Blender I/O v5.3.43"
   },
-  "seconds": 0.07
+  "seconds": 0.08
  },
  "sofa": {
   "objects": [
@@ -3523,5 +3525,517 @@
    "generator": "Khronos glTF Blender I/O v5.3.43"
   },
   "seconds": 0.06
+ },
+ "shell_back": {
+  "objects": [
+   {
+    "name": "SM_WallBack",
+    "tris": 13288,
+    "verts": 7000,
+    "faces": 6890,
+    "non_manifold_edges": 1,
+    "boundary_edges": 0,
+    "ngons": 74,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 5.191421,
+    "size_m": [
+     7.635,
+     2.6265,
+     3.2713
+    ],
+    "min": [
+     -3.8175,
+     -0.8795,
+     0.0
+    ],
+    "max": [
+     3.8175,
+     1.747,
+     3.2713
+    ],
+    "materials": [
+     "plaster_navy",
+     "ceramic_pearl",
+     "brass",
+     "oak_bleach",
+     "copper",
+     "lacquer_navy",
+     "emissive_aqua"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallBack_glass",
+    "tris": 986,
+    "verts": 536,
+    "faces": 480,
+    "non_manifold_edges": 80,
+    "boundary_edges": 80,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 8.198549,
+    "size_m": [
+     5.4,
+     1.63,
+     2.62
+    ],
+    "min": [
+     -2.35,
+     -0.01,
+     0.38
+    ],
+    "max": [
+     3.05,
+     1.62,
+     3.0
+    ],
+    "materials": [
+     "clearGlass",
+     null
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "SM_WallBack_glass：有空的材質欄位或沒有材質",
+   "SM_WallBack_glass：有沒用到的材質欄位",
+   "檔案 563 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "shell_back.glb",
+   "bytes": 576652,
+   "kb": 563.1,
+   "tris": 14274,
+   "verts": 15232,
+   "meshes": 2,
+   "primitives": 8,
+   "materials": [
+    "plaster_navy",
+    "ceramic_pearl",
+    "brass",
+    "oak_bleach",
+    "copper",
+    "lacquer_navy",
+    "emissive_aqua",
+    "clearGlass"
+   ],
+   "nodes": [
+    "SM_WallBack",
+    "SM_WallBack_glass"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.8175,
+    0,
+    -1.747
+   ],
+   "bbox_yup_max": [
+    3.8175,
+    3.2713,
+    0.8795
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 1.63
+ },
+ "shell_left": {
+  "objects": [
+   {
+    "name": "SM_WallLeft",
+    "tris": 11680,
+    "verts": 6160,
+    "faces": 6019,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 71,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 5.064386,
+    "size_m": [
+     6.275,
+     0.9995,
+     3.2713
+    ],
+    "min": [
+     -3.1375,
+     -0.8795,
+     0.0
+    ],
+    "max": [
+     3.1375,
+     0.12,
+     3.2713
+    ],
+    "materials": [
+     "plaster_navy",
+     "ceramic_pearl",
+     "brass",
+     "oak_bleach",
+     "copper",
+     "lacquer_navy"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallC_door",
+    "tris": 1672,
+    "verts": 860,
+    "faces": 841,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 6,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.15625,
+    "size_m": [
+     1.023,
+     0.16,
+     2.218
+    ],
+    "min": [
+     -1.0615,
+     -0.205,
+     -0.05
+    ],
+    "max": [
+     -0.0385,
+     -0.045,
+     2.168
+    ],
+    "materials": [
+     "ceramic_coral",
+     "brass",
+     "clearGlass"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "檔案 500 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "shell_left.glb",
+   "bytes": 511592,
+   "kb": 499.6,
+   "tris": 13352,
+   "verts": 13210,
+   "meshes": 2,
+   "primitives": 9,
+   "materials": [
+    "ceramic_coral",
+    "brass",
+    "clearGlass",
+    "plaster_navy",
+    "ceramic_pearl",
+    "oak_bleach",
+    "copper",
+    "lacquer_navy"
+   ],
+   "nodes": [
+    "SM_WallC_door",
+    "SM_WallLeft",
+    "SOCKET_center"
+   ],
+   "extensions": [
+    "KHR_materials_transmission"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.1375,
+    -0.05,
+    -0.12
+   ],
+   "bbox_yup_max": [
+    3.1375,
+    3.2713,
+    0.8795
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.9
+ },
+ "shell_right": {
+  "objects": [
+   {
+    "name": "SM_WallRight",
+    "tris": 8254,
+    "verts": 4399,
+    "faces": 4380,
+    "non_manifold_edges": 3,
+    "boundary_edges": 0,
+    "ngons": 58,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 5.56181,
+    "size_m": [
+     6.275,
+     0.9995,
+     3.2713
+    ],
+    "min": [
+     -3.1375,
+     -0.8795,
+     0.0
+    ],
+    "max": [
+     3.1375,
+     0.12,
+     3.2713
+    ],
+    "materials": [
+     "plaster_navy",
+     "ceramic_pearl",
+     "brass",
+     "oak_bleach",
+     "copper"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "檔案 359 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "shell_right.glb",
+   "bytes": 367232,
+   "kb": 358.6,
+   "tris": 8254,
+   "verts": 9775,
+   "meshes": 1,
+   "primitives": 5,
+   "materials": [
+    "plaster_navy",
+    "ceramic_pearl",
+    "brass",
+    "oak_bleach",
+    "copper"
+   ],
+   "nodes": [
+    "SM_WallRight"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.1375,
+    0,
+    -0.12
+   ],
+   "bbox_yup_max": [
+    3.1375,
+    3.2713,
+    0.8795
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.6
+ },
+ "shell_front": {
+  "objects": [
+   {
+    "name": "SM_WallFront",
+    "tris": 8032,
+    "verts": 4338,
+    "faces": 4217,
+    "non_manifold_edges": 3,
+    "boundary_edges": 0,
+    "ngons": 75,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 6.777165,
+    "size_m": [
+     7.635,
+     0.42,
+     3.2
+    ],
+    "min": [
+     -3.8175,
+     -0.3,
+     0.0
+    ],
+    "max": [
+     3.8175,
+     0.12,
+     3.2
+    ],
+    "materials": [
+     "plaster_navy",
+     "ceramic_pearl",
+     "brass",
+     "oak_bleach",
+     "copper"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "檔案 392 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "shell_front.glb",
+   "bytes": 401820,
+   "kb": 392.4,
+   "tris": 8032,
+   "verts": 10898,
+   "meshes": 1,
+   "primitives": 5,
+   "materials": [
+    "plaster_navy",
+    "ceramic_pearl",
+    "brass",
+    "oak_bleach",
+    "copper"
+   ],
+   "nodes": [
+    "SM_WallFront"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.8175,
+    0,
+    -0.12
+   ],
+   "bbox_yup_max": [
+    3.8175,
+    3.2,
+    0.3
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.87
+ },
+ "deco": {
+  "objects": [
+   {
+    "name": "SM_OceanDeco",
+    "tris": 11644,
+    "verts": 6038,
+    "faces": 6234,
+    "non_manifold_edges": 48,
+    "boundary_edges": 48,
+    "ngons": 58,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.27488,
+    "size_m": [
+     7.0781,
+     5.3012,
+     1.29
+    ],
+    "min": [
+     -3.5,
+     -3.1501,
+     -0.01
+    ],
+    "max": [
+     3.5781,
+     2.1512,
+     1.28
+    ],
+    "materials": [
+     "ceramic_coral",
+     "ceramic_sun",
+     "ceramic_sand",
+     "ceramic_pearl",
+     "oak_bleach",
+     "copper",
+     "brass",
+     "clearGlass",
+     "darkWood_teak",
+     "gold",
+     "pearl",
+     "ceramic_teal",
+     "felt_sand",
+     "emissive_aqua"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "檔案 364 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "deco.glb",
+   "bytes": 373128,
+   "kb": 364.4,
+   "tris": 11644,
+   "verts": 9054,
+   "meshes": 1,
+   "primitives": 14,
+   "materials": [
+    "ceramic_coral",
+    "ceramic_sun",
+    "ceramic_sand",
+    "ceramic_pearl",
+    "oak_bleach",
+    "copper",
+    "brass",
+    "clearGlass",
+    "darkWood_teak",
+    "gold",
+    "pearl",
+    "ceramic_teal",
+    "felt_sand",
+    "emissive_aqua"
+   ],
+   "nodes": [
+    "SM_OceanDeco"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.5,
+    -0.01,
+    -2.1512
+   ],
+   "bbox_yup_max": [
+    3.5781,
+    1.28,
+    3.1501
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.31
  }
 }

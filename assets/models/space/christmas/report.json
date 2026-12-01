@@ -2661,53 +2661,87 @@
   "objects": [
    {
     "name": "SM_Rug",
-    "tris": 880,
-    "verts": 560,
-    "faces": 448,
+    "tris": 44,
+    "verts": 24,
+    "faces": 26,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
     "ngons": 0,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.55159,
+    "signed_volume": 0.151011,
     "size_m": [
-     3.0,
+     3.5,
      2.4,
-     0.04
+     0.018
     ],
     "min": [
-     -1.5,
+     -1.75,
      -1.2,
      0.0
     ],
     "max": [
-     1.5,
+     1.75,
      1.2,
-     0.04
+     0.018
     ],
     "materials": [
-     "felt_cream",
-     "felt_red"
+     "art_rug_knit"
     ],
     "uv": true,
     "scale_applied": true
+   },
+   {
+    "name": "SM_RugPom",
+    "tris": 5760,
+    "verts": 3024,
+    "faces": 3456,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.002698,
+    "size_m": [
+     3.564,
+     2.344,
+     0.044
+    ],
+    "min": [
+     -1.782,
+     -1.172,
+     -0.002
+    ],
+    "max": [
+     1.782,
+     1.172,
+     0.042
+    ],
+    "materials": [
+     "felt_cream"
+    ],
+    "uv": false,
+    "scale_applied": true
    }
   ],
-  "issues": [],
+  "issues": [
+   "SM_Rug：材質名稱 art_rug_knit 不在對照表（網頁端要自己處理）"
+  ],
   "glb": {
    "file": "rug.glb",
-   "bytes": 57244,
-   "kb": 55.9,
-   "tris": 880,
-   "verts": 1560,
-   "meshes": 1,
+   "bytes": 110192,
+   "kb": 107.6,
+   "tris": 5804,
+   "verts": 3048,
+   "meshes": 2,
    "primitives": 2,
    "materials": [
-    "felt_cream",
-    "felt_red"
+    "art_rug_knit",
+    "felt_cream"
    ],
    "nodes": [
-    "SM_Rug"
+    "SM_Rug",
+    "SM_RugPom"
    ],
    "extensions": [],
    "images": 0,
@@ -2717,18 +2751,18 @@
     "TEXCOORD_0"
    ],
    "bbox_yup_min": [
-    -1.5,
-    0,
+    -1.782,
+    -0.002,
     -1.2
    ],
    "bbox_yup_max": [
-    1.5,
-    0.04,
+    1.782,
+    0.042,
     1.2
    ],
    "generator": "Khronos glTF Blender I/O v5.3.43"
   },
-  "seconds": 0.1
+  "seconds": 0.24
  },
  "wall_a": {
   "objects": [
@@ -3115,19 +3149,19 @@
   "objects": [
    {
     "name": "SM_Floor",
-    "tris": 552,
-    "verts": 320,
-    "faces": 276,
+    "tris": 432,
+    "verts": 224,
+    "faces": 216,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
     "ngons": 0,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 24.799761,
+    "signed_volume": 24.886923,
     "size_m": [
      8.0,
      6.6,
-     0.35
+     0.38
     ],
     "min": [
      -4.0,
@@ -3137,28 +3171,35 @@
     "max": [
      4.0,
      3.3,
-     0.01
+     0.04
     ],
     "materials": [
      "walnut_beam",
-     "oak_floor"
+     "snow_cap",
+     "oak_floor",
+     "stone_hearth"
     ],
     "uv": true,
     "scale_applied": true
    }
   ],
-  "issues": [],
+  "issues": [
+   "SM_Floor：材質名稱 snow_cap 不在對照表（網頁端要自己處理）",
+   "SM_Floor：材質名稱 stone_hearth 不在對照表（網頁端要自己處理）"
+  ],
   "glb": {
    "file": "floor.glb",
-   "bytes": 29264,
-   "kb": 28.6,
-   "tris": 552,
-   "verts": 744,
+   "bytes": 18048,
+   "kb": 17.6,
+   "tris": 432,
+   "verts": 384,
    "meshes": 1,
-   "primitives": 2,
+   "primitives": 4,
    "materials": [
     "walnut_beam",
-    "oak_floor"
+    "snow_cap",
+    "oak_floor",
+    "stone_hearth"
    ],
    "nodes": [
     "SM_Floor"
@@ -3177,7 +3218,7 @@
    ],
    "bbox_yup_max": [
     4,
-    0.01,
+    0.04,
     3.3
    ],
    "generator": "Khronos glTF Blender I/O v5.3.43"
@@ -3646,5 +3687,638 @@
    "generator": "Khronos glTF Blender I/O v5.3.43"
   },
   "seconds": 0.2
+ },
+ "shell_back": {
+  "objects": [
+   {
+    "name": "SM_WallBack",
+    "tris": 12752,
+    "verts": 6828,
+    "faces": 7326,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 58,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 14.53544,
+    "size_m": [
+     7.8552,
+     1.2313,
+     4.6708
+    ],
+    "min": [
+     -3.88,
+     -0.9764,
+     0.0
+    ],
+    "max": [
+     3.9751,
+     0.2549,
+     4.6708
+    ],
+    "materials": [
+     "oak_plank",
+     "oak_pine",
+     "walnut_beam",
+     "snow_cap",
+     "stone_hearth",
+     "felt_red",
+     "wax_cream",
+     "pine_green",
+     "emissive_warm",
+     "iron"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallBack_glass",
+    "tris": 12,
+    "verts": 8,
+    "faces": 6,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.0748,
+    "size_m": [
+     2.2,
+     0.02,
+     1.7
+    ],
+    "min": [
+     -2.0,
+     -0.01,
+     1.0
+    ],
+    "max": [
+     0.2,
+     0.01,
+     2.7
+    ],
+    "materials": [
+     "clearGlass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "SM_WallBack：材質名稱 snow_cap 不在對照表（網頁端要自己處理）",
+   "SM_WallBack：材質名稱 stone_hearth 不在對照表（網頁端要自己處理）",
+   "SM_WallBack：材質名稱 pine_green 不在對照表（網頁端要自己處理）",
+   "檔案 548 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "shell_back.glb",
+   "bytes": 561612,
+   "kb": 548.4,
+   "tris": 12764,
+   "verts": 14824,
+   "meshes": 2,
+   "primitives": 11,
+   "materials": [
+    "oak_plank",
+    "oak_pine",
+    "walnut_beam",
+    "snow_cap",
+    "stone_hearth",
+    "felt_red",
+    "wax_cream",
+    "pine_green",
+    "emissive_warm",
+    "iron",
+    "clearGlass"
+   ],
+   "nodes": [
+    "SM_WallBack",
+    "SM_WallBack_glass"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.88,
+    0,
+    -0.2549
+   ],
+   "bbox_yup_max": [
+    3.9751,
+    4.6708,
+    0.9764
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 1.79
+ },
+ "shell_left": {
+  "objects": [
+   {
+    "name": "SM_WallLeft",
+    "tris": 11068,
+    "verts": 5970,
+    "faces": 6416,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 74,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 6.028878,
+    "size_m": [
+     6.5237,
+     0.7619,
+     4.1949
+    ],
+    "min": [
+     -3.2619,
+     -0.4999,
+     0.0
+    ],
+    "max": [
+     3.2619,
+     0.262,
+     4.1949
+    ],
+    "materials": [
+     "oak_plank",
+     "oak_pine",
+     "walnut_beam",
+     "snow_cap",
+     "ice_clear",
+     "pine_green",
+     "emissive_warm",
+     "felt_red",
+     "iron",
+     "wax_cream"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallLeft_glass",
+    "tris": 12,
+    "verts": 8,
+    "faces": 6,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.0286,
+    "size_m": [
+     1.1,
+     0.02,
+     1.3
+    ],
+    "min": [
+     1.05,
+     -0.01,
+     1.15
+    ],
+    "max": [
+     2.15,
+     0.01,
+     2.45
+    ],
+    "materials": [
+     "clearGlass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallC_door",
+    "tris": 676,
+    "verts": 356,
+    "faces": 380,
+    "non_manifold_edges": 4,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.178814,
+    "size_m": [
+     0.99,
+     0.155,
+     2.2
+    ],
+    "min": [
+     -1.01,
+     -0.2,
+     0.0
+    ],
+    "max": [
+     -0.02,
+     -0.045,
+     2.2
+    ],
+    "materials": [
+     "oak_pine",
+     "walnut_beam",
+     "iron",
+     "clearGlass"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "SM_WallLeft：材質名稱 snow_cap 不在對照表（網頁端要自己處理）",
+   "SM_WallLeft：材質名稱 ice_clear 不在對照表（網頁端要自己處理）",
+   "SM_WallLeft：材質名稱 pine_green 不在對照表（網頁端要自己處理）",
+   "檔案 551 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "shell_left.glb",
+   "bytes": 564256,
+   "kb": 551.0,
+   "tris": 11756,
+   "verts": 14997,
+   "meshes": 3,
+   "primitives": 15,
+   "materials": [
+    "oak_pine",
+    "walnut_beam",
+    "iron",
+    "clearGlass",
+    "oak_plank",
+    "snow_cap",
+    "ice_clear",
+    "pine_green",
+    "emissive_warm",
+    "felt_red",
+    "wax_cream"
+   ],
+   "nodes": [
+    "SM_WallC_door",
+    "SM_WallLeft",
+    "SM_WallLeft_glass",
+    "SOCKET_center"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.2619,
+    0,
+    -0.262
+   ],
+   "bbox_yup_max": [
+    3.2619,
+    4.1949,
+    0.4999
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 1.5
+ },
+ "shell_right": {
+  "objects": [
+   {
+    "name": "SM_WallRight",
+    "tris": 4992,
+    "verts": 2672,
+    "faces": 2712,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 58,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 5.925178,
+    "size_m": [
+     6.5237,
+     0.7592,
+     4.4
+    ],
+    "min": [
+     -3.2619,
+     -0.4972,
+     0.0
+    ],
+    "max": [
+     3.2619,
+     0.262,
+     4.4
+    ],
+    "materials": [
+     "oak_plank",
+     "oak_pine",
+     "walnut_beam",
+     "snow_cap",
+     "ice_clear"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallRight_glass",
+    "tris": 24,
+    "verts": 16,
+    "faces": 12,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.0572,
+    "size_m": [
+     3.8,
+     0.02,
+     1.3
+    ],
+    "min": [
+     -1.9,
+     -0.01,
+     1.2
+    ],
+    "max": [
+     1.9,
+     0.01,
+     2.5
+    ],
+    "materials": [
+     "clearGlass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "SM_WallRight：材質名稱 snow_cap 不在對照表（網頁端要自己處理）",
+   "SM_WallRight：材質名稱 ice_clear 不在對照表（網頁端要自己處理）"
+  ],
+  "glb": {
+   "file": "shell_right.glb",
+   "bytes": 204340,
+   "kb": 199.6,
+   "tris": 5016,
+   "verts": 5264,
+   "meshes": 2,
+   "primitives": 6,
+   "materials": [
+    "oak_plank",
+    "oak_pine",
+    "walnut_beam",
+    "snow_cap",
+    "ice_clear",
+    "clearGlass"
+   ],
+   "nodes": [
+    "SM_WallRight",
+    "SM_WallRight_glass"
+   ],
+   "extensions": [
+    "KHR_materials_transmission"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.2619,
+    0,
+    -0.262
+   ],
+   "bbox_yup_max": [
+    3.2619,
+    4.4,
+    0.4972
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.47
+ },
+ "shell_front": {
+  "objects": [
+   {
+    "name": "SM_WallFront",
+    "tris": 5616,
+    "verts": 2966,
+    "faces": 3235,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 6,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 8.327653,
+    "size_m": [
+     7.8552,
+     0.6073,
+     4.6495
+    ],
+    "min": [
+     -3.88,
+     -0.36,
+     0.0
+    ],
+    "max": [
+     3.9751,
+     0.2473,
+     4.6495
+    ],
+    "materials": [
+     "oak_plank",
+     "oak_pine",
+     "walnut_beam",
+     "snow_cap"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallFront_glass",
+    "tris": 24,
+    "verts": 16,
+    "faces": 12,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.0572,
+    "size_m": [
+     4.7,
+     0.02,
+     1.3
+    ],
+    "min": [
+     -2.35,
+     -0.01,
+     1.2
+    ],
+    "max": [
+     2.35,
+     0.01,
+     2.5
+    ],
+    "materials": [
+     "clearGlass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "SM_WallFront：材質名稱 snow_cap 不在對照表（網頁端要自己處理）"
+  ],
+  "glb": {
+   "file": "shell_front.glb",
+   "bytes": 201380,
+   "kb": 196.7,
+   "tris": 5640,
+   "verts": 5084,
+   "meshes": 2,
+   "primitives": 5,
+   "materials": [
+    "oak_plank",
+    "oak_pine",
+    "walnut_beam",
+    "snow_cap",
+    "clearGlass"
+   ],
+   "nodes": [
+    "SM_WallFront",
+    "SM_WallFront_glass"
+   ],
+   "extensions": [
+    "KHR_materials_transmission"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.88,
+    0,
+    -0.2473
+   ],
+   "bbox_yup_max": [
+    3.9751,
+    4.6495,
+    0.36
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.4
+ },
+ "deco": {
+  "objects": [
+   {
+    "name": "SM_XmasDeco",
+    "tris": 5892,
+    "verts": 3119,
+    "faces": 3274,
+    "non_manifold_edges": 28,
+    "boundary_edges": 28,
+    "ngons": 62,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.60973,
+    "size_m": [
+     7.2447,
+     5.2138,
+     1.3563
+    ],
+    "min": [
+     -3.4447,
+     -3.2088,
+     0.0
+    ],
+    "max": [
+     3.8,
+     2.005,
+     1.3563
+    ],
+    "materials": [
+     "walnut_beam",
+     "pine_green",
+     "snow_cap",
+     "ceramic_red",
+     "iron",
+     "wax_cream",
+     "emissive_warm",
+     "ribbon_gold",
+     "ceramic_green",
+     "ceramic_gold",
+     "lacquer_pine",
+     "ceramic_orange",
+     "felt_red"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "SM_XmasDeco：材質名稱 pine_green 不在對照表（網頁端要自己處理）",
+   "SM_XmasDeco：材質名稱 snow_cap 不在對照表（網頁端要自己處理）",
+   "SM_XmasDeco：材質名稱 ribbon_gold 不在對照表（網頁端要自己處理）"
+  ],
+  "glb": {
+   "file": "deco.glb",
+   "bytes": 216500,
+   "kb": 211.4,
+   "tris": 5892,
+   "verts": 5269,
+   "meshes": 1,
+   "primitives": 13,
+   "materials": [
+    "walnut_beam",
+    "pine_green",
+    "snow_cap",
+    "ceramic_red",
+    "iron",
+    "wax_cream",
+    "emissive_warm",
+    "ribbon_gold",
+    "ceramic_green",
+    "ceramic_gold",
+    "lacquer_pine",
+    "ceramic_orange",
+    "felt_red"
+   ],
+   "nodes": [
+    "SM_XmasDeco"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.4447,
+    0,
+    -2.005
+   ],
+   "bbox_yup_max": [
+    3.8,
+    1.3563,
+    3.2088
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.23
  }
 }

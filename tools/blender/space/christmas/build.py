@@ -210,8 +210,9 @@ def build_crystal():
 
 
 ASSETS = dict(furn.ASSETS)
+for _k in ('floor', 'rug'):      # 建築、地板、地毯改由 arch.py 產生（第二輪）
+    ASSETS.pop(_k, None)
 ASSETS.update({
-    'wall_a': ('wall_a', build_wall_a), 'wall_b': ('wall_b', build_wall_b), 'wall_c': ('wall_c', build_wall_c), 'floor': ('floor', build_floor),
     'tv': ('tv_console', build_tv), 'crystal': ('crystal', build_crystal), 'tree': ('tree', build_tree), 'gifts': ('gifts', build_gifts),
 })
 

@@ -1,3 +1,4 @@
+import * as TX from './space-tex.js';
 /* WARMTH 3D SPACE · 材質對照與螢幕貼圖。
    Blender 的 GLB 只帶材質「名稱」（鍵_變體）；這裡把名稱換成 W3D.mat 的引擎材質，canvas_* 的面由房間自己畫。 */
 
@@ -20,7 +21,8 @@ export function oceanTable(W3D) {
     oak_bleach: { color: '#eee6d4', repeat: 2.4 }, darkWood_teak: { color: '#5a3b26', repeat: 1.2 },
     brass: () => W3D.mat.gold({ color: '#e3c487' }),
     blackStone_navy: { color: '#0e2140', polish: 0.5, repeat: [4, 4] },
-    marble_floor: { tone: 'white', color: '#6aa2d6', polish: 0.5, repeat: [1.6, 1.3] },
+    marble_floor: () => { const pt = TX.pearlTiles(T, W3D); return new T.MeshPhysicalMaterial({ color: '#cfe6f6', map: pt.map, bumpMap: pt.bump, bumpScale: 1.2, roughness: 0.28, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.12, iridescence: 1, iridescenceIOR: 1.45, iridescenceThicknessMinimum: 200, iridescenceThicknessMaximum: 520, envMapIntensity: 1.3 }); },
+    art_rug_wave: () => new T.MeshStandardMaterial({ map: TX.rugWave(T, W3D), roughness: 0.95 }),
     pearl: {}, pearl_blue: { color: '#cfe3ff' }, pearl_inlay: { color: '#f2f6ff' },
     felt_sand: { color: '#e5d5b0', repeat: 5 }, felt_coral: { color: '#ff8e84', repeat: 5 },
     velvet_teal: { color: '#1b8a90', repeat: 5 }, velvet_coral: { color: '#f2766f', repeat: 5 },

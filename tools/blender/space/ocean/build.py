@@ -129,10 +129,7 @@ def build_rug():
     return [rug], dict(max_tris=3000, closed=False, view=(0.3, -1.4, 1.2))
 
 
-ASSETS = {
-    'wall_a': ('wall_a', build_wall_a), 'wall_b': ('wall_b', build_wall_b), 'wall_c': ('wall_c', build_wall_c),
-    'floor': ('floor', build_floor), 'rug': ('rug', build_rug),
-}
+ASSETS = {}      # 牆、地板、地毯、靜態擺設改由 arch.py 產生（第二輪）
 sys.path.insert(0, HERE)
 import build_big, build_small
 ASSETS.update(build_big.ASSETS)

@@ -5,6 +5,7 @@
      id, dir（assets/models/space/<dir>/）, glbs[], mats(W3D, T) → 材質表, canon{}, screen（螢幕主題，見 space-mats.js OCEAN_TH）,
      env, exposure, fog{ day, night, d, dn }, light{ fill, sun, spot, sunDay, sunNight, points{名稱:{pos,color,intensity,distance,base}} },
      decor{ wall[], floor[], frame[], extra[] }, decorMats{ wall:[材質名], frame:[…], floor:[…] },
+     shell{ walls[{glb,pos,ry,n,id}], floor, rug, rugAt, statics[{glb}], window{pos,size}, door{pos,size,wall,leaf} }（第二輪：房間自己的建築與靜態擺設；GLB 由 tools/blender/space/<房間>/arch.py 產生，一個物件每種材質一個 draw call）, roofGable{half,eave,ridge}（山形透明屋頂）, bounds,
      names{id:名稱}, tips{id:說明}, drop[id], home{id:{x,z,ry}}, heroes[def…]（家具定義，格式同預設 D）, extraSurface[def…],
      outside(env) → { update(dt,t,live,wx), fogColor, dispose }（窗外）, setup(env) → { update, audio, onQuality, applyExtra, dispose, … }（專屬互動）, act{id: async (f, env)} }
    env＝給 cfg 各 hook 用的工具箱（見 build() 結尾）。 */
@@ -42,7 +43,7 @@ export async function buildRoom(ctx, cfg) {
   const { W3D, T, stage, root, rs, audio } = ctx, Q = W3D.Q, tw = W3D.anim.tween, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const BASE = '../assets/models/space/' + cfg.dir + '/';
   const trace = ctx.q.get('trace'), T0 = performance.now(), tr = (m) => { if (trace) console.log('[space:' + cfg.id + ']', m, Math.round(performance.now() - T0)); };
-  const GL = ['wall_a', 'wall_b', 'wall_c', 'floor', 'rug', 'sofa', 'coffee_table', 'desk', 'chair', 'wardrobe', 'cabinet', 'tv_console', 'vanity', 'stool', 'kitchen', 'phone', 'diary', 'radio', 'crystal', 'wallet', 'camera', 'console', 'easel', 'mailbox', 'toybox', 'petbed', 'toys'].concat(cfg.glbs || []);
+  const GL = (cfg.shell ? [] : ['wall_a', 'wall_b', 'wall_c', 'floor', 'rug']).concat(['sofa', 'coffee_table', 'desk', 'chair', 'wardrobe', 'cabinet', 'tv_console', 'vanity', 'stool', 'kitchen', 'phone', 'diary', 'radio', 'crystal', 'wallet', 'camera', 'console', 'easel', 'mailbox', 'toybox', 'petbed', 'toys']).concat(cfg.shell ? [].concat(cfg.shell.walls.map((w) => w.glb), cfg.shell.floor || 'floor', cfg.shell.rug || [], (cfg.shell.statics || []).map((x) => x.glb)) : []).concat(cfg.glbs || []);
   GL.forEach((n) => { W3D.assets.model(BASE + n + '.glb').catch(() => {}); });
   const table = cfg.mats(W3D, T), CANON = cfg.canon || {}, matCache = new Map(), wallCache = new Map(), floorCache = new Map(), screens = {};
   const NO_MERGE = /(door|lid|flap|cover|knob|lens|cart|screen|flag|bell|core|glass|canvas|board|mirror|lamp|flow|fire|petal|_l\d|curtain|rod|star|ball|drip|choc|gift|sculpt|orb|fluid|card|letter|record|toy)/i;
@@ -102,15 +103,32 @@ export async function buildRoom(ctx, cfg) {
     m.traverse((o) => { if (o.isMesh) { o.userData.noPick = true; if (o.material && (o.material.transmission > 0 || o.material.transparent)) o.castShadow = false; } });
     const w = { group: g, n: [n[0], n[1], 0.1], id, mdl: m }; walls.push(w); return w;
   }
+  const SH = cfg.shell, statics = []; let wl = null;
+  let floor, rug;
+  if (SH) {   // 房間自己的建築：牆、地板、地毯與預先合併的靜態擺設（Blender 腳本 tools/blender/space/<房間>/arch.py）
+    for (const w of SH.walls) { const x = await wall(w.glb, w.pos, w.ry, w.n, w.id); if (w.id === (SH.door && SH.door.wall)) wl = x; if (w.nz != null) x.n[2] = w.nz; }
+    floor = await ld(SH.floor || 'floor', floorCache); floor.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.userData.noPick = true; o.castShadow = false; } }); arch.add(floor);
+    rug = SH.rug ? await ld(SH.rug) : new T.Group(); rug.position.set(...(SH.rugAt || [0, 0.012, 0])); rug.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.userData.noPick = true; } }); arch.add(rug);
+    for (const s of SH.statics || []) { const m = await ld(s.glb, s.cache === false ? null : wallCache); m.traverse((o) => { if (o.isMesh) { o.userData.noPick = true; o.castShadow = !!s.cast; o.receiveShadow = true; } }); if (s.pos) m.position.set(...s.pos); if (s.ry) m.rotation.y = s.ry; arch.add(m); statics.push(m); }
+  } else {
   await wall('wall_a', [0, 0, -3.12], 0, [0, -1], 'back');
   await wall('wall_a', [0, 0.003, 3.12], PI, [0, 1], 'front');
-  const wl = await wall('wall_c', [-3.82, 0.003, 0], PI / 2, [-1, 0], 'left');
+  wl = await wall('wall_c', [-3.82, 0.003, 0], PI / 2, [-1, 0], 'left');
   await wall('wall_b', [3.82, 0.003, 0], -PI / 2, [1, 0], 'right');
-  const floor = await ld('floor', floorCache); floor.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.userData.noPick = true; o.castShadow = false; } }); arch.add(floor);
-  const rug = await ld('rug'); rug.position.set(...(cfg.rugAt || [-0.3, 0.012, -0.8])); rug.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.userData.noPick = true; } }); arch.add(rug);
+  floor = await ld('floor', floorCache); floor.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.userData.noPick = true; o.castShadow = false; } }); arch.add(floor);
+  rug = await ld('rug'); rug.position.set(...(cfg.rugAt || [-0.3, 0.012, -0.8])); rug.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.userData.noPick = true; } }); arch.add(rug);
+  }
   const floorPick = new T.Mesh(new T.PlaneGeometry(7.4, 6), new T.MeshBasicMaterial({ visible: false })); floorPick.rotation.x = -PI / 2; floorPick.position.y = 0.02; root.add(floorPick);
   const roof = new T.Group(); roof.position.y = 3.2; roof.visible = false; roof.userData.noPick = true; arch.add(roof);
-  { // 透明屋頂：半透明玻璃面板＋細銅框＋邊緣亮線，正中一道脊樑
+  if (cfg.roofGable) {   // 山形屋頂（閣樓小屋）：兩片斜玻璃＋脊樑與簷樑
+    const g = cfg.roofGable, tint = new T.Color(cfg.roofTint || '#e8f0ff'), ang = Math.atan2(g.ridge - g.eave, g.half), L = Math.hypot(g.half, g.ridge - g.eave), yc = (g.ridge + g.eave) / 2 - 3.2;
+    const gm = new T.MeshPhysicalMaterial({ color: tint, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.22, envMapIntensity: 1.6, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false, side: T.DoubleSide });
+    const rib = new T.MeshStandardMaterial({ color: cfg.roofRib || '#d9b86a', metalness: 0.5, roughness: 0.35, emissive: new T.Color(cfg.roofRib || '#d9b86a'), emissiveIntensity: 0.3 });
+    for (const sd of [-1, 1]) { const p = new T.Mesh(new T.BoxGeometry(L, 0.03, 6.4), gm); p.position.set(sd * g.half / 2, yc, 0); p.rotation.z = -sd * ang; p.userData.noPick = true; p.renderOrder = 4; roof.add(p);
+      for (const zz of [-3.2, 3.2, 0]) { const b = new T.Mesh(new T.BoxGeometry(L, 0.06, 0.06), rib); b.position.set(sd * g.half / 2, yc + 0.03, zz); b.rotation.z = -sd * ang; b.userData.noPick = true; roof.add(b); }
+      const eb = new T.Mesh(new T.BoxGeometry(0.06, 0.06, 6.4), rib); eb.position.set(sd * g.half, g.eave - 3.2, 0); eb.userData.noPick = true; roof.add(eb); }
+    const rb = new T.Mesh(new T.BoxGeometry(0.1, 0.1, 6.4), rib); rb.position.set(0, g.ridge - 3.2, 0); rb.userData.noPick = true; roof.add(rb);
+  } else { // 透明屋頂：半透明玻璃面板＋細銅框＋邊緣亮線，正中一道脊樑
     const tint = new T.Color(cfg.roofTint || '#e8f0ff');
     const gl = new T.Mesh(new T.BoxGeometry(7.6, 0.03, 6.3), new T.MeshPhysicalMaterial({ color: tint, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.2, envMapIntensity: 1.6, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false, side: T.DoubleSide })); gl.userData.noPick = true; gl.renderOrder = 4; roof.add(gl);
     const rib = new T.MeshStandardMaterial({ color: cfg.roofRib || '#d9b86a', metalness: 0.5, roughness: 0.35, emissive: new T.Color(cfg.roofRib || '#d9b86a'), emissiveIntensity: 0.3 });
@@ -145,15 +163,22 @@ export async function buildRoom(ctx, cfg) {
   fu.forEach((f) => { if (f.kind === 'surface') { f.group.traverse((o) => { if (o.isMesh) o.castShadow = false; }); f.home = resolve(f.def); } });
   walls.forEach((w) => w.mdl.traverse((o) => { if (o.isMesh) o.castShadow = false; }));
   rug.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+  W3D.shadowLite = shadowLite; shadowLite(fu);   // 陰影只給大件的大零件（效能：每個投影的 mesh 都要多畫一次）
+  function shadowLite(list) {
+    const box = new T.Box3(), sz = new T.Vector3();
+    list.forEach((f) => { if (!f.group) return; const small = f.kind === 'surface' || (f.footprint && f.footprint[0] * f.footprint[1] < 0.62); const k = f.def && f.def.scale || 1;
+      f.group.traverse((o) => { if (!o.isMesh) return; if (small) { o.castShadow = false; return; } const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); box.copy(g.boundingBox); box.getSize(sz); const m = Math.max(sz.x, sz.y, sz.z) * k; if (m < 0.8 || (o.material && (o.material.transparent || o.material.transmission > 0))) o.castShadow = false; });
+    });
+  }
   tr('furniture');
 
   // —— 固定物：窗、門 —— //
   const win = new T.Group(); win.name = 'f:window'; root.add(win);
-  { const pm = new T.Mesh(new T.PlaneGeometry(2.6, 1.9), new T.MeshBasicMaterial({ visible: false })); pm.position.set(-0.9, 1.95, -2.9); win.add(pm); }
+  { const wc = (SH && SH.window) || { pos: [-0.9, 1.95, -2.9], size: [2.6, 1.9] }; const pm = new T.Mesh(new T.PlaneGeometry(wc.size[0], wc.size[1]), new T.MeshBasicMaterial({ visible: false })); pm.position.set(...wc.pos); if (wc.ry) pm.rotation.y = wc.ry; win.add(pm); }
   fu.push({ id: 'window', name: cfg.windowName || '窗戶', kind: 'fixed', fixed: true, group: win, footprint: [0, 0], home: { x: 0, y: 0, z: 0, ry: 0 }, tip: '點一下，換天氣與時間。', focusDist: 9, act: async () => { ctx.openWeather && ctx.openWeather(); return false; } });
   const doorG = new T.Group(); doorG.name = 'f:door'; root.add(doorG);
-  { const pm = new T.Mesh(new T.BoxGeometry(0.3, 2.2, 1.2), new T.MeshBasicMaterial({ visible: false })); pm.position.set(-3.66, 1.05, 0.9); doorG.add(pm); }
-  const doorLeaf = wl.mdl.getObjectByName('SM_WallC_door');
+  { const dc = (SH && SH.door) || { pos: [-3.66, 1.05, 0.9], size: [0.3, 2.2, 1.2] }; const pm = new T.Mesh(new T.BoxGeometry(...dc.size), new T.MeshBasicMaterial({ visible: false })); pm.position.set(...dc.pos); doorG.add(pm); }
+  const doorLeaf = wl && wl.mdl.getObjectByName((SH && SH.door && SH.door.leaf) || 'SM_WallC_door');
   fu.push({ id: 'door', name: '門', kind: 'fixed', fixed: true, group: doorG, footprint: [0, 0], home: { x: 0, y: 0, z: 0, ry: 0 }, tip: '點一下，去別的主題房間。', focusDist: 8,
     act: async () => { if (doorLeaf) { tw(doorLeaf.rotation, { y: 1.5 }, 700, { ease: 'out' }); audio && audio.sfx('door'); await sleep(750); } ctx.openRooms && ctx.openRooms(); if (doorLeaf) setTimeout(() => tw(doorLeaf.rotation, { y: 0 }, 600, { ease: 'out' }), 1400); return false; } });
   fu.forEach((f) => { byId[f.id] = f; });
@@ -331,7 +356,7 @@ export async function buildRoom(ctx, cfg) {
   }
 
   const room = {
-    furniture: fu, walls, supports: supportsAll, floor: floorPick, bounds: { minX: -3.58, maxX: 3.58, minZ: -2.88, maxZ: 2.88 },
+    furniture: fu, walls, supports: supportsAll, floor: floorPick, bounds: cfg.bounds || { minX: -3.58, maxX: 3.58, minZ: -2.88, maxZ: 2.88 },
     decor: cfg.decor, update, applyDecor, reveal,
     awake(v) { aw = v; extra.awake && extra.awake(v); },
     setNight() { }, setWeather(name, quiet) { extra.setWeather && extra.setWeather(name, quiet); outside && outside.setWeather && outside.setWeather(name, quiet); },
