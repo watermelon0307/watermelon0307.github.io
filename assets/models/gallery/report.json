@@ -1,0 +1,257 @@
+{
+ "hall_pillar": {
+  "objects": [
+   {
+    "name": "SM_HallPillar",
+    "tris": 6688,
+    "verts": 3352,
+    "faces": 3688,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 2.532109,
+    "size_m": [
+     1.5725,
+     1.5725,
+     4.3875
+    ],
+    "min": [
+     -0.7862,
+     -0.7862,
+     0.0
+    ],
+    "max": [
+     0.7862,
+     0.7862,
+     4.3875
+    ],
+    "materials": [
+     "plaster",
+     "silver"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "hall_pillar.glb",
+   "bytes": 191704,
+   "kb": 187.2,
+   "tris": 6688,
+   "verts": 4668,
+   "meshes": 1,
+   "primitives": 2,
+   "materials": [
+    "plaster",
+    "silver"
+   ],
+   "nodes": [
+    "SM_HallPillar"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.7862,
+    0,
+    -0.7862
+   ],
+   "bbox_yup_max": [
+    0.7862,
+    4.3875,
+    0.7862
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.16
+ },
+ "hall_arch": {
+  "objects": [
+   {
+    "name": "SM_HallArch",
+    "tris": 914,
+    "verts": 463,
+    "faces": 454,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.348111,
+    "size_m": [
+     5.8,
+     0.34,
+     2.0923
+    ],
+    "min": [
+     -2.9,
+     -0.17,
+     -0.0123
+    ],
+    "max": [
+     2.9,
+     0.17,
+     2.08
+    ],
+    "materials": [
+     "plaster",
+     "silver"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "hall_arch.glb",
+   "bytes": 26232,
+   "kb": 25.6,
+   "tris": 914,
+   "verts": 784,
+   "meshes": 1,
+   "primitives": 2,
+   "materials": [
+    "plaster",
+    "silver"
+   ],
+   "nodes": [
+    "SM_HallArch"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION"
+   ],
+   "bbox_yup_min": [
+    -2.9,
+    -0.0123,
+    -0.17
+   ],
+   "bbox_yup_max": [
+    2.9,
+    2.08,
+    0.17
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.06
+ },
+ "plinth": {
+  "objects": [
+   {
+    "name": "SM_Plinth",
+    "tris": 6272,
+    "verts": 3331,
+    "faces": 3328,
+    "non_manifold_edges": 384,
+    "boundary_edges": 384,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 2.293819,
+    "size_m": [
+     3.725,
+     3.725,
+     0.329
+    ],
+    "min": [
+     -1.8625,
+     -1.8625,
+     0.0
+    ],
+    "max": [
+     1.8625,
+     1.8625,
+     0.329
+    ],
+    "materials": [
+     "blackStone",
+     "silver"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_PlinthGlass",
+    "tris": 2624,
+    "verts": 1314,
+    "faces": 1408,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.322417,
+    "size_m": [
+     2.92,
+     2.92,
+     0.09
+    ],
+    "min": [
+     -1.46,
+     -1.46,
+     0.32
+    ],
+    "max": [
+     1.46,
+     1.46,
+     0.41
+    ],
+    "materials": [
+     "opticalGlass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "plinth.glb",
+   "bytes": 289884,
+   "kb": 283.1,
+   "tris": 8896,
+   "verts": 7923,
+   "meshes": 2,
+   "primitives": 3,
+   "materials": [
+    "blackStone",
+    "silver",
+    "opticalGlass"
+   ],
+   "nodes": [
+    "SM_Plinth",
+    "SM_PlinthGlass"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_ior"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -1.8625,
+    0,
+    -1.8625
+   ],
+   "bbox_yup_max": [
+    1.8625,
+    0.41,
+    1.8625
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.13
+ }
+}

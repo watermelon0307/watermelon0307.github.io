@@ -1,0 +1,39 @@
+/* 午夜序曲：情緒時間軸回放的小控制列（疊在 3D 畫面底部，不擋住作品） */
+.mid-rp {
+  position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 6;
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+  border-radius: 14px; background: rgba(8, 14, 28, .72); border: 1px solid rgba(149, 185, 231, .22);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #E2EFFF;
+}
+.mid-rp[hidden] { display: none; }
+.mid-rp-b, .mid-rp-x {
+  min-width: 44px; min-height: 44px; border: 0; border-radius: 12px; background: rgba(149, 185, 231, .14);
+  color: #E2EFFF; font: inherit; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+}
+.mid-rp-b svg { width: 18px; height: 18px; fill: currentColor; }
+.mid-rp-m { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.mid-rp-t { font-size: 11px; letter-spacing: .04em; color: #95B9E7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mid-rp input[type="range"] { width: 100%; accent-color: #E8D1A4; margin: 0; }
+.mid-rp-b:focus-visible, .mid-rp-x:focus-visible, .mid-rp input:focus-visible { outline: 2px solid #E8D1A4; outline-offset: 2px; }
+
+/* 展覽牌：點選單片玻璃時，在作品旁邊出現的極簡說明（像美術館牆上的標籤，不是卡片） */
+.mid-plaque {
+  position: absolute; right: 18px; top: 14px; z-index: 6; max-width: min(52%, 220px); text-align: right;
+  padding: 10px 0 0 0; border-top: 1px solid rgba(226, 239, 255, .38); color: #E8F0FF; pointer-events: none;
+  opacity: 0; transform: translateY(6px); transition: opacity .5s cubic-bezier(.22, 1, .36, 1), transform .5s cubic-bezier(.22, 1, .36, 1);
+  text-shadow: 0 1px 12px rgba(2, 6, 18, .9);
+}
+.mid-plaque[hidden] { display: none; }
+.mid-plaque.on { opacity: 1; transform: none; }
+.mid-pq-no { font-size: 10px; letter-spacing: .18em; color: #95B9E7; }
+.mid-pq-name { font-size: 22px; letter-spacing: .12em; margin-top: 2px; font-weight: 500; }
+.mid-pq-val { display: flex; align-items: baseline; justify-content: flex-end; gap: 10px; margin-top: 2px; flex-wrap: wrap; }
+.mid-pq-val b { font-size: 28px; font-weight: 300; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.mid-pq-val span { font-size: 11px; letter-spacing: .08em; color: #B9C8E6; }
+.mid-pq-txt { margin: 6px 0 0; font-size: 12px; line-height: 1.6; color: #C8D4EC; }
+.mid-pq-more {
+  pointer-events: auto; margin-top: 6px; min-height: 44px; padding: 0 2px; border: 0; background: none; color: #E8D1A4;
+  font: inherit; font-size: 12px; letter-spacing: .1em; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgba(232, 209, 164, .4);
+}
+.mid-pq-more:focus-visible { outline: 2px solid #E8D1A4; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .mid-plaque { transition: none; } }

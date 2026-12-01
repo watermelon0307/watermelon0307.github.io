@@ -1,6 +1,6 @@
 /* 心象美術館 INNER GALLERY — 3D 展館（three.js）
  * 把 21 項角色模擬數值做成藝術品，後 3 項（愉悅度／喚醒度／穩定度）控制全局：色溫、動態速度、對稱與規律。
- *   midnight 午夜序曲：光學玻璃水晶星芒結晶，21 晶簇依數值分 5 段（<20 短而透明 … 80–100 大型＋次級晶體）。
+ *   midnight 午夜序曲：光學玻璃星芒結晶，由 gallery-midnight.js 的 buildMidnight() 蓋（24 片玻璃、解構、回放、聲音）。
  *   sculpture 黑色雕塑：黑曜石錯位切層，21 層；完整／解構（銘牌）／重組（沙盒，只改排列、不改數值）。
  *   galaxy 液態銀河、conservatory 玻璃花房：各自在 gallery-galaxy.js / gallery-conservatory.js，
  *     由 mount() 交給該館的模組（layout / frame / 指標事件 / set / 銘牌位置），共用這裡的渲染器、相機、時間軸與匯出。
@@ -10,7 +10,8 @@
 import * as T from '../vendor/three/three.min.js';
 import { buildGalaxy } from './gallery-galaxy.js';
 import { buildConservatory } from './gallery-conservatory.js';
-const BUILD = { galaxy: buildGalaxy, conservatory: buildConservatory };
+import { buildMidnight } from './gallery-midnight.js';
+const BUILD = { midnight: buildMidnight, galaxy: buildGalaxy, conservatory: buildConservatory };
 
 const TAU = Math.PI * 2;
 const REDUCE = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -102,22 +103,7 @@ function mount(el, hall, snap, opts, cb) {
   let dust = null, core = null, base = null, floor = null, mod = null;
 
   if (BUILD[hall]) {
-    // 液態銀河／玻璃花房：場景在 state 建好之後由模組蓋（見下方）
-  } else if (hall === 'midnight') {
-    cam.position.set(0, 0.2, 9.2);
-    core = new T.Mesh(new T.IcosahedronGeometry(0.34, 2), new T.MeshPhysicalMaterial({ color: C(H.hi), emissive: C(H.gold), emissiveIntensity: 0.6, roughness: 0.05, metalness: 0, clearcoat: 1, transparent: true, opacity: 0.9, envMapIntensity: 2 }));
-    world.add(core);
-    for (let i = 0; i < 21; i++) {
-      const g = new T.Group(); world.add(g);
-      const mat = new T.MeshPhysicalMaterial({ color: C(H.glass), emissive: C(defs[i] ? defs[i].c : H.glass), emissiveIntensity: 0.1, roughness: 0.04, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, iridescence: 0.6, iridescenceIOR: 1.3, transparent: true, opacity: 0.7, envMapIntensity: 2.4, flatShading: true, side: T.DoubleSide, depthWrite: false });
-      const mesh = new T.Mesh(crystalGeo(1, 0.1), mat); mesh.userData.idx = i; g.add(mesh);
-      const edges = new T.LineSegments(new T.EdgesGeometry(mesh.geometry), new T.LineBasicMaterial({ color: C(H.hi), transparent: true, opacity: 0.0, depthWrite: false })); g.add(edges);
-      const sec = [];
-      for (let k = 0; k < 2; k++) { const m2 = new T.Mesh(crystalGeo(1, 0.07), mat); m2.userData.idx = i; m2.visible = false; g.add(m2); sec.push(m2); }
-      items.push({ idx: i, obj: g, mesh, edges, mats: [mat], sec, dir: fib(21, i), wob: rng(i * 97 + 3)() * TAU, off: 0 });
-    }
-    dust = new T.Points(dustGeo(380, 1.6, 4.6, 11), new T.ShaderMaterial({ uniforms: { uT: { value: 0 }, uSize: { value: 26 * r.getPixelRatio() }, uSpeed: { value: 1 }, uC: { value: C(H.hi) } }, ...DUST, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
-    scene.add(dust);
+    // 午夜序曲／液態銀河／玻璃花房：場景在 state 建好之後由模組蓋（見下方）
   } else {
     cam.position.set(0, 0.9, 10.2); cam.lookAt(0, 0.1, 0); world.position.y = -0.15;
     spot = new T.SpotLight(0xffffff, 60, 30, 0.5, 0.6, 1.4); spot.position.set(1.5, 7.5, 3); spot.castShadow = true; spot.shadow.mapSize.set(1024, 1024); spot.shadow.bias = -0.0005; scene.add(spot); scene.add(spot.target);
@@ -158,27 +144,7 @@ function mount(el, hall, snap, opts, cb) {
     key.color.copy(C('#FFFFFF').lerp(tint, 0.55));
     if (spot) spot.color.copy(C('#FFFFFF').lerp(A.val > 0.5 ? C('#F2DFC0') : C('#B9CBEA'), Math.abs(A.val - 0.5) * 1.6));
     if (mod) mod.layout(v, A);
-    else if (hall === 'midnight') {
-      const jit = rng(42);
-      items.forEach((it, i) => {
-        const x = v[i] || 0, t = tier(x), len = Math.min(2.2, 0.42 + x / 100 * 1.65), rad = 0.07 + x / 100 * 0.09;
-        it.mesh.geometry.dispose(); it.mesh.geometry = crystalGeo(len, rad);
-        it.edges.geometry.dispose(); it.edges.geometry = new T.EdgesGeometry(it.mesh.geometry);
-        // 穩定度低：方向偏離、不對稱
-        const n = (1 - A.stab) * 0.55;
-        const d = it.dir.clone(); d.x += (jit() - .5) * n; d.y += (jit() - .5) * n; d.z += (jit() - .5) * n; d.normalize();
-        it.target = d; it.len = len;
-        it.obj.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d);
-        it.mats[0].opacity = t === 0 ? 0.28 : 0.5 + t * 0.09;
-        it.mats[0].emissiveIntensity = 0.05 + x / 100 * 0.35;
-        it.mats[0].color.copy(C(HALLS.midnight.glass).lerp(C(defs[i] ? defs[i].c : '#ffffff'), 0.28));
-        it.sec.forEach((s, k) => {
-          s.visible = t >= 4 || (t >= 3 && k === 0);
-          s.geometry.dispose(); s.geometry = crystalGeo(len * (0.45 - k * 0.08), rad * 0.7);
-          s.position.set((k ? -1 : 1) * rad * 1.6, len * 0.12, (k ? 1 : -1) * rad * 0.8); s.rotation.set((k ? -1 : 1) * 0.42, 0, (k ? 1 : -1) * 0.38);
-        });
-      });
-    } else {
+    else {
       const S = STONES[state.matIdx % STONES.length];
       const order = state.shuffle || items.map((_, i) => i);
       const jit = rng(9);
@@ -294,23 +260,7 @@ function mount(el, hall, snap, opts, cb) {
     world.rotation.set(state.rx, state.ry, 0);
     cam.position.z += (state.dist - cam.position.z) * 0.1;
     if (mod) mod.frame(t, dt, A, speed, !!drag);
-    else if (hall === 'midnight') {
-      const ex = state.mode === 'explode' ? 1.25 : 0;
-      items.forEach((it, i) => {
-        const wob = (1 - A.stab) * 0.08 * Math.sin(t * speed * 1.3 + it.wob);
-        it.off += ((ex + wob) - it.off) * 0.08;
-        it.obj.position.copy(it.target).multiplyScalar(0.32 + it.off);
-        state.pulse[i] *= 0.93;
-        const s = 1 + state.pulse[i] * 0.25; it.obj.scale.setScalar(s);
-        const fade = state.iso >= 0 && state.iso !== i ? 0.08 : 1;
-        const x = vals()[i] || 0, base0 = tier(x) === 0 ? 0.28 : 0.5 + tier(x) * 0.09;
-        it.mats[0].opacity += ((state.xray ? 0.16 : base0) * fade - it.mats[0].opacity) * 0.12;
-        it.edges.material.opacity += ((state.xray ? 0.75 * fade : 0) - it.edges.material.opacity) * 0.12;
-        it.mats[0].emissiveIntensity = 0.05 + x / 100 * 0.35 + state.pulse[i] * 1.2;
-      });
-      core.scale.setScalar(1 + 0.06 * Math.sin(t * (0.8 + A.aro * 2)));
-      core.material.emissive.copy(C('#7FA3DA').lerp(C('#E8D1A4'), A.val));
-    } else {
+    else {
       const ex = state.mode === 'explode';
       items.forEach((it, i) => {
         const breath = Math.sin(t * speed * 0.9 + i * 0.4) * 0.012 * (0.4 + A.aro);
@@ -336,7 +286,6 @@ function mount(el, hall, snap, opts, cb) {
       world.updateMatrixWorld();
       items.forEach((it, i) => {
         if (mod) mod.label(it, i, proj);
-        else if (hall === 'midnight') { tmp.copy(it.target).multiplyScalar(0.32 + it.off + (it.len || 1) * 0.9); proj.copy(tmp).applyMatrix4(world.matrixWorld); }
         else { proj.set(0, 0, 0).applyMatrix4(it.obj.matrixWorld); proj.x += (it.mesh.scale.x * 0.5); }
         proj.project(cam);
         out.push({ i, x: (proj.x * 0.5 + 0.5), y: (-proj.y * 0.5 + 0.5), z: proj.z });

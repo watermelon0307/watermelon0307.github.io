@@ -33,7 +33,16 @@
     weather: { rows: [{ k: 'weather', items: [['clear', '晴天'], ['rain', '細雨'], ['mist', '水霧'], ['snow', '雪景']] }], hint: '' },
     stitch: { rows: [{ k: 'style', items: [['rose', '薔薇'], ['lily', '百合'], ['iris', '鳶尾'], ['camellia', '山茶'], ['ginkgo', '銀杏'], ['wisteria', '紫藤'], ['hydrangea', '繡球'], ['frost', '冬日霜花'], ['geo', '抽象幾何']] }, { k: 'came', items: [['brass', '古董黃銅'], ['rosegold', '玫瑰金'], ['silver', '純銀'], ['iron', '黑鐵'], ['platinum', '白金']] }], toggles: [['recolor-reset', '還原花色']], hint: '拼接工坊：點一片玻璃換顏色，或換整窗的花紋與鑲邊——只改樣子，不改數值' }
   };
+  // 午夜序曲的子選項：旋轉（節奏、慢動作、凍結、情緒回放）、解構（外形）、光源（玻璃類型、質感、聲音）
+  var HSUBS = {
+    midnight: {
+      auto: { rows: [{ k: 'pace', items: [['calm', '緩'], ['normal', '常'], ['fast', '快']] }], toggles: [['slow', '慢動作'], ['freeze', '凍結'], ['replay', '情緒回放']] },
+      explode: { rows: [{ k: 'form', items: [['radial', '放射'], ['asym', '不對稱'], ['cluster', '聚合'], ['ring', '環繞'], ['float', '懸浮碎片'], ['vertical', '縱向生長']] }] },
+      light: { rows: [{ k: 'glass', items: [['auto', '依情緒'], ['clear', '透明'], ['disp', '色散'], ['frost', '磨砂'], ['coat', '鍍膜']] }, { k: 'finish', items: [['clear', '透明水晶'], ['frost', '磨砂冰晶'], ['smoke', '煙霧'], ['iris', '虹彩'], ['champagne', '香檳'], ['sapphire', '藍寶石'], ['amber', '琥珀'], ['black', '黑玻璃']] }], toggles: [['sound', '聲音']] }
+    }
+  };
   var HALL_HINT = {
+    midnight: ['點一片晶體，它會發光並退到一旁', '雙指拉開進入解構，捏合重新聚合', '長按只看一種情緒；工具列的「光源」可以換玻璃'],
     galaxy: ['點流體起漣漪、打開那一項', '點水面起波紋 · 長按背景放慢時間', '工具列的「流體」可以牽引、拉伸'],
     conservatory: ['點一片玻璃點亮、打開那一項', '在花窗上滑過 · 長按讓那一區浮出', '「日照」可以拖曳陽光、換光影']
   };
@@ -105,9 +114,10 @@
   function paintSub() {
     var box = document.getElementById('igsub');
     if (!box) { box = document.createElement('div'); box.id = 'igsub'; box.className = 'ig-sub'; box.setAttribute('role', 'toolbar'); root.insertBefore(box, document.getElementById('igcats')); }
-    var key = null; Object.keys(SUBS).forEach(function (k) { if (S.tools[k] && SUBS[k].rows) key = k; });
+    var SB = HSUBS[S.hall] || SUBS, key = null;
+    Object.keys(SB).forEach(function (k) { var on = k === 'explode' && HSUBS[S.hall] ? S.mode === 'explode' : !!S.tools[k]; if (on && SB[k].rows) key = k; });
     if (!key) { box.classList.remove('on'); box.innerHTML = ''; box.removeAttribute('data-k'); return; }
-    var sb = SUBS[key], h = '', info = (window.IG3D && window.IG3D.info && window.IG3D.info()) || {};
+    var sb = SB[key], h = '', info = (window.IG3D && window.IG3D.info && window.IG3D.info()) || {};
     sb.rows.forEach(function (row, ri) {
       if (ri) h += '<i class="ig-subd" aria-hidden="true"></i>';
       // 亮起的項目以展館實際的狀態為準（例如夜晚預設是「月夜」、選「細雨」光影會連帶把天氣改成雨）
@@ -138,8 +148,12 @@
     var el = document.getElementById('igstage');
     var run = function () {
       if (!window.IG3D || !S.snap) return;
-      var ok = window.IG3D.mount(el, S.hall, S.snap, { day: S.day, prefs: HP[S.hall] || {} }, {
+      var ok = window.IG3D.mount(el, S.hall, S.snap, {
+        day: S.day, prefs: HP[S.hall] || {},
+        history: function (from, to) { return WS.history(S.cid, from, to); }
+      }, {
         pick: function (i) { openVal(i); },
+        replayEnd: function () { S.subt = S.subt || {}; S.subt.replay = false; paintSub(); },
         iso: function (i) { if (i >= 0) toast('只看「' + DEFS[i].zh + '」，再長按一次或點空白處恢復'); },
         mode: function (m) { S.mode = m; paintHead(); labelsOn(m !== 'whole'); },
         labels: function (list) { drawLabels(list); }
@@ -362,8 +376,15 @@
     var g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, st[0]); g.addColorStop(.55, st[1]); g.addColorStop(1, st[2]);
     x.fillStyle = g; x.fillRect(0, 0, w, h);
   }
+  // 美化工坊會把 IG3D.capture 包起來（回傳 data URL）；要畫布時退回展館自己的 capture
+  function artCap(w, h) {
+    var a = window.IG3D.capture(w, h, { canvas: true });
+    if (a && a.getContext) return a;
+    var c = window.IG3D.ctx && window.IG3D.ctx();
+    return c ? c.capture(w, h, { canvas: true }) : null;
+  }
   function thumb() {
-    var W2 = 320, H2 = 400, art = window.IG3D.capture(W2, H2, { canvas: true });
+    var W2 = 320, H2 = 400, art = artCap(W2, H2);
     if (!art || !art.getContext) return null;
     var c = document.createElement('canvas'); c.width = W2; c.height = H2;
     var x = c.getContext('2d'); paintBg(x, W2, H2); x.drawImage(art, 0, 0, W2, H2);
@@ -400,7 +421,7 @@
     var size = capOpt.fmt === 'wall' ? [1080, 2340] : capOpt.fmt === 'square' ? [2048, 2048] : [1080, 1350];
     var artH = Math.round(size[1] * (capOpt.fmt === 'wall' ? 0.6 : capOpt.fmt === 'square' ? 0.7 : 0.66));
     // 作品一律用像素比 1 畫成剛好 size[0]×artH 的畫布（手機的像素比 2～3 也不會被切）
-    var art = window.IG3D.capture(size[0], artH, { canvas: true });
+    var art = artCap(size[0], artH);
     if (!art || !art.getContext) { toast('這台裝置沒辦法匯出 3D 作品'); return; }
     (function () {
       var c = document.createElement('canvas'); c.width = size[0]; c.height = size[1];
