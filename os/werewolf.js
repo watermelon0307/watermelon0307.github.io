@@ -334,7 +334,7 @@
       '<div class="ww-hosts">' + Object.keys(HOSTS).map(function (k) { var hh = HOSTS[k]; return bframe('ww-host' + (C.host === k ? ' on' : ''), '<span class="em">' + ic(hh.icon) + '</span><b>' + hh.zh + '</b><span>' + hh.note + '</span>', ' data-a="set" data-k="host" data-v="' + k + '"'); }).join('') + '</div>' +
       '<div class="ww-h2"><b>對局設定</b><small>OPTIONS</small></div>' +
       frame('ww-rows', segRow('len', '發言長度', 'AI 每段發言的篇幅', [['short', '簡短'], ['normal', '標準']]) +
-        (C.mode === 'play' ? segRow('secs', '發言時間', '輪到你發言時的倒數', [[30, '30 秒'], [60, '60 秒'], [90, '90 秒']]) : '') +
+        segRow('secs', '發言時間', '每人每次的上限', [[30, '30 秒'], [60, '60 秒'], [90, '90 秒'], [120, '120 秒']]) +
         segRow('anim', '開場動畫', '發牌與翻牌', [['full', '完整'], ['fast', '快速'], ['skip', '跳過']]) +
         (C.mode === 'watch' ? tgl('quick', '快速模擬', '不播放過程、不呼叫模型，直接看結果與復盤') + segRow('view', '觀戰視角', '開局時的視角，之後可切換', [['public', '觀眾'], ['god', '上帝']]) : '') +
         tgl('tts', '語音主持', '用瀏覽器語音朗讀主持人台詞') + tgl('voices', '角色朗讀', '用瀏覽器語音朗讀 AI 發言')) +
@@ -641,14 +641,17 @@
   root.__wwEye = EYE;
   function makeLids(host, cls, extra) {
     var el = document.createElement('div'); el.className = 'ww-lids ' + cls; el.setAttribute('aria-hidden', 'true'); el.hidden = true;
-    el.innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="t"/><path class="b"/></svg>' + (extra || '');
+    el.innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="t"/><path class="b"/><path class="e et"/><path class="e eb"/></svg>' + (extra || '');
     host.appendChild(el);
-    var pt = el.querySelector('.t'), pb = el.querySelector('.b'), L = { el: el, o: 2, cy: 50, raf: 0 };
+    var pt = el.querySelector('.t'), pb = el.querySelector('.b'), et = el.querySelector('.et'), eb = el.querySelector('.eb'), L = { el: el, o: 2, cy: 50, raf: 0 };
     // o＝開口大小：0 完全闔上、2 完全睜開。開口是橫向的杏仁形（兩端在畫面外收攏）
     L.set = function (o) {
       L.o = o; var k = o * 92;
       pt.setAttribute('d', 'M-80,-30H180V' + L.cy + 'Q50,' + (L.cy - k).toFixed(2) + ' -80,' + L.cy + 'Z');
       pb.setAttribute('d', 'M-80,130H180V' + L.cy + 'Q50,' + (L.cy + k).toFixed(2) + ' -80,' + L.cy + 'Z');
+      // 眼瞼邊緣的一道微光（快闔上時最亮）
+      et.setAttribute('d', 'M180,' + L.cy + 'Q50,' + (L.cy - k).toFixed(2) + ' -80,' + L.cy); eb.setAttribute('d', 'M180,' + L.cy + 'Q50,' + (L.cy + k).toFixed(2) + ' -80,' + L.cy);
+      el.style.setProperty('--rim', String(Math.max(0, Math.min(1, 1.15 - o * 0.9)) * (o < 0.2 ? 0.42 + o * 2.9 : 1)));      // 完全闔上後收斂成淡淡一道
       el.hidden = o >= 1.99; return L;
     };
     L.stop = function () { if (L.raf) cancelAnimationFrame(L.raf); L.raf = 0; if (L.done) { var d = L.done; L.done = null; d(); } };
@@ -667,9 +670,27 @@
     };
     return L.set(2);
   }
+  // 闔上之後畫在中間的那隻眼：一彎新月、一道閉著的眼線（中間粗、兩端收尖）與往外散開的長睫毛
+  function eyeArt() {
+    var P = function (t) { var u = 1 - t; return [u * u * 40 + 2 * u * t * 160 + t * t * 280, u * u * 78 + 2 * u * t * 132 + t * t * 78]; };      // 眼線（二次貝茲）
+    var f = function (v) { return (Math.round(v * 10) / 10).toString(); }, lashes = '';
+    for (var i = 0; i < 11; i++) {
+      var t = 0.09 + i * 0.082, c = P(t), a = P(t - 0.01), b = P(t + 0.01), tx = b[0] - a[0], ty = b[1] - a[1], tl = Math.sqrt(tx * tx + ty * ty); tx /= tl; ty /= tl;
+      var k = (i - 5) / 5, ang = k * 0.62, nx = Math.sin(ang), ny = Math.cos(ang);      // 睫毛的方向：往下，越靠兩側越往外偏
+      var len = 21 + 10 * Math.cos(k * 1.35) + (i % 2 ? 3 : 0), w = 1.5, tip = [c[0] + nx * len + k * 5, c[1] + ny * len - Math.abs(k) * 4];
+      var mid = [c[0] + nx * len * 0.5 - k * 3.2, c[1] + ny * len * 0.56];
+      lashes += '<path class="ls" style="--i:' + Math.abs(i - 5) + '" d="M' + f(c[0] - tx * w) + ' ' + f(c[1] - ty * w - 1) + 'Q' + f(mid[0] - tx * w * 0.5) + ' ' + f(mid[1]) + ' ' + f(tip[0]) + ' ' + f(tip[1]) + 'Q' + f(mid[0] + tx * w * 0.9) + ' ' + f(mid[1]) + ' ' + f(c[0] + tx * w) + ' ' + f(c[1] - ty * w - 1) + 'Z"/>';
+    }
+    var star = function (x, y, r, cls) { var q = r * 0.2; return '<path class="st ' + cls + '" d="M' + x + ' ' + (y - r) + 'Q' + (x + q) + ' ' + (y - q) + ' ' + (x + r) + ' ' + y + 'Q' + (x + q) + ' ' + (y + q) + ' ' + x + ' ' + (y + r) + 'Q' + (x - q) + ' ' + (y + q) + ' ' + (x - r) + ' ' + y + 'Q' + (x - q) + ' ' + (y - q) + ' ' + x + ' ' + (y - r) + 'Z"/>'; };
+    return '<svg class="eye" viewBox="0 0 320 170" aria-hidden="true"><defs><linearGradient id="wwEyeG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F8ECCB"/><stop offset=".55" stop-color="#D9BE8A"/><stop offset="1" stop-color="#9C7B47"/></linearGradient></defs>' +
+      '<g class="moon"><path d="M168 14a17 17 0 1 0 0 30 13.6 13.6 0 1 1 0-30z"/>' + star(126, 36, 6, 's1') + star(203, 30, 4.4, 's2') + star(219, 52, 2.8, 's3') + star(103, 56, 2.6, 's3') + '</g>' +
+      '<path class="crease" d="M62 70Q160 30 258 70"/>' +
+      '<g class="lid"><path d="M34 76Q160 141 286 76Q160 131 34 76Z"/><path class="tick" d="M34 76l-13-5M286 76l13-5"/></g>' +
+      '<g class="lashes">' + lashes + '</g></svg>';
+  }
   function eyeParts() {
     if (!EYE.full || !EYE.full.el.isConnected) {
-      EYE.full = makeLids(root, 'full', '<div class="cap"><svg class="lash" viewBox="0 0 240 72"><path d="M14 14Q120 66 226 14"/><path d="M50 36l-10 15M85 47l-6 17M120 51v18M155 47l6 17M190 36l10 15"/></svg><b>天黑請閉眼</b><small></small></div>');
+      EYE.full = makeLids(root, 'full', '<div class="cap">' + eyeArt() + '<b>' + Array.from('天黑請閉眼').map(function (c, i) { return '<i style="--i:' + i + '">' + c + '</i>'; }).join('') + '</b><small></small></div>');
       EYE.full.el.addEventListener('click', function () { EYE.hurry = true; if (EYE.skip) EYE.skip(); });
     }
     var tw = document.getElementById('wwtw');
@@ -714,7 +735,10 @@
     if (EYE.closed) eyeSet(false, 0);          // 上一夜留下的眼縫先睜開：這一夜要從睜著眼看天黑開始
     var T = function (ms) { return new Promise(function (r) { if (EYE.hurry || !alive()) return r(); var id = setTimeout(function () { EYE.skip = null; r(); }, ms); EYE.skip = function () { clearTimeout(id); EYE.skip = null; r(); }; }); };
     F.set(2);
-    return T(520).then(function () { return alive() ? F.to(0, EYE.hurry ? 200 : 900) : null; }).then(function () {
+    return T(520).then(function () { return alive() && !EYE.hurry ? F.to(0.5, 340) : null; })
+      .then(function () { return alive() && !EYE.hurry ? F.to(1.05, 300) : null; })
+      .then(function () { return T(170); })
+      .then(function () { return alive() ? F.to(0, EYE.hurry ? 200 : 1050) : null; }).then(function () {
       if (!alive()) return;
       F.el.classList.add('on');
       return T(1250);
@@ -774,7 +798,7 @@
       '<button class="ww-ic" data-a="bench" aria-label="偵探工作台">' + ic('book') + '</button>' +
       '<button class="ww-ic" data-a="menu" aria-label="選單">' + ic('dots') + '</button></header>' +
       '<div class="ww-tablewrap" id="wwtw"><div class="ww-table"><div class="plane"></div></div>' +
-      '<div class="ww-center" id="wwcenter"><svg class="clock" id="wwclock" viewBox="0 0 62 62"><circle class="bgc" cx="31" cy="31" r="29"/><circle class="fg" cx="31" cy="31" r="29" stroke-dasharray="182.2" stroke-dashoffset="182.2"/></svg>' +
+      '<div class="ww-center" id="wwcenter"><svg class="clock" id="wwclock" viewBox="0 0 62 62"><circle class="bgc" cx="31" cy="31" r="29"/><circle class="fg" cx="31" cy="31" r="29" stroke-dasharray="182.2" stroke-dashoffset="182.2"/></svg><b class="cdn" id="wwcdn" aria-hidden="true"></b>' +
       '<div class="ww-candle"><i class="halo"></i><i class="flame"></i><i class="wax"></i></div><div class="day" id="wwday">NIGHT 01</div><div class="sub" id="wwsub"></div><div id="wwme"></div></div>' +
       '<div class="ww-pausemark" aria-hidden="true"><span>' + ic('pause') + '</span><b>PAUSED</b></div>' +
       '<svg class="ww-arrows" id="wwarrows"></svg><div class="ww-seats" id="wwseats"></div></div>' +
@@ -808,7 +832,7 @@
     box.innerHTML = run.game.state.players.map(function (p, i) {
       var G = geo[i];
       return '<button class="ww-seat" id="seat-' + p.id + '" data-a="seat" data-v="' + p.id + '" style="--sz:' + G.sz + 'px;left:' + G.x.toFixed(1) + 'px;top:' + (G.y - (G.sz + 8) / 2).toFixed(1) + 'px">' +
-        '<span class="ring">' + avatar(p, G.sz, p.id === run.humanId) + (p.id === run.humanId ? '<span class="micb" aria-hidden="true">' + ic('mic') + ic('micOff') + '</span>' : '') + '<span class="no">' + p.seat + '</span><span class="x">' + ic('x') + '</span><span class="tag"></span><span class="wave"><i></i><i></i><i></i></span></span>' +
+        '<span class="ring">' + avatar(p, G.sz, p.id === run.humanId) + (p.id === run.humanId ? '<span class="micb" aria-hidden="true">' + ic('mic') + ic('micOff') + '</span>' : '') + '<svg class="tmr" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19"/></svg><span class="no">' + p.seat + '</span><span class="x">' + ic('x') + '</span><span class="tag"></span><span class="wave"><i></i><i></i><i></i></span></span>' +
         '<span class="nm' + (p.id === run.humanId ? ' me' : '') + '">' + esc(p.id === run.humanId ? '你' : p.name) + '</span></button>';
     }).join('');
   }
@@ -873,7 +897,8 @@
     else if (ph === 'setup') { a = 'PROLOGUE'; b = '入座'; }
     else { a = 'DAY ' + pad2(d); b = '第' + zhNum(d) + '天 · 發言'; }
     var e1 = document.getElementById('wwph1'), e2 = document.getElementById('wwph2'), e3 = document.getElementById('wwday');
-    if (e1) e1.textContent = a; if (e2) e2.textContent = b;
+    if (e1) e1.textContent = a;
+    if (e2 && e2.textContent !== b) { var first = !e2.textContent; e2.textContent = b; if (!first) { var tt = e2.parentNode; tt.classList.remove('chg'); void tt.offsetWidth; tt.classList.add('chg'); } }
     if (e3) e3.textContent = ph === 'night' ? 'NIGHT ' + pad2(d) : g.over ? 'FIN' : 'DAY ' + pad2(Math.max(1, d));
   }
   function refreshMe(run) {
@@ -894,7 +919,16 @@
     if (run.cfg.tts && !run.quick && text && !(opt && opt.silent)) return say(text, HOSTS[run.cfg.host].voice);
     return Promise.resolve();
   }
-  function slot(html) { var s = document.getElementById('wwslot'); if (s) s.innerHTML = html; fitFeed(); return s; }
+  // 下方區塊換內容。只有「換成另一種內容」時才播進場動畫（同一種內容只是更新，不會一直閃）
+  function slot(html) {
+    var s = document.getElementById('wwslot');
+    if (s) {
+      var kind = (String(html).match(/class="(ww-[a-z-]+)/) || [])[1] || '';
+      if (kind !== s.__kind) { s.__kind = kind; s.classList.remove('swap'); void s.offsetWidth; s.classList.add('swap'); } else s.classList.remove('swap');
+      s.innerHTML = html;
+    }
+    fitFeed(); return s;
+  }
   function feedPush(run, text, cls) {
     run.ui.feed.push({ t: text, c: cls || '' });
     if (run.ui.feed.length > 30) run.ui.feed.shift();
@@ -1127,7 +1161,8 @@
     var text = e.pass ? '（過）' : e.text;
     slot(subCard(run, p, '', label, false, e.src) + feedHTML(run, 4) + rail(run));
     SFX.play('speak');
-    var dur = clamp(1400 + text.length * 95, 2400, 11000);
+    var limit = speakSecs(run.cfg.secs) * 1000;
+    var dur = Math.min(limit, clamp(1400 + text.length * 95, 2400, 11000));
     if (e.actor === run.humanId) dur = 1400;
     var start = performance.now(), el = document.getElementById('wwtxt'), bar = document.getElementById('wwbar');
     var typeMs = Math.min(dur * 0.7, text.length * 42) / (run.mode === 'watch' ? run.speed : 1);
@@ -1142,15 +1177,16 @@
     })();
     var t0 = performance.now();
     var ticker = setInterval(function () {
-      var f = (performance.now() - t0) / (dur / (run.mode === 'watch' ? run.speed : 1));
+      var sp = run.mode === 'watch' ? run.speed : 1, f = (performance.now() - t0) / (dur / sp);
       if (bar) bar.style.width = clamp(f * 100, 0, 100) + '%';
-      clock(f);
+      var used = (performance.now() - t0) * sp;
+      if (e.actor !== run.humanId) speakClock(run, e.actor, used / limit, (limit - used) / 1000); else clock(f);
       fitFeed();   // 字幕卡隨打字長高時，下方放不下的舊訊息整則收起來
     }, 120);
     var waits = [wait(run, dur)];
-    if (tts) waits.push(Promise.race([tts, new Promise(function (r) { setTimeout(r, 25000); })]));
+    if (tts) waits.push(Promise.race([tts, new Promise(function (r) { setTimeout(r, Math.min(25000, limit)); })]));      // 朗讀也不會超過發言時間上限
     return Promise.all(waits).then(function () {
-      stop = true; clearInterval(ticker); clock(null);
+      stop = true; clearInterval(ticker); speakClock(run, null, null);
       if (el) el.innerHTML = highlightClaims(text);
       if (run.skipped) { stopSay(); run.skipped = false; }
       run.ui.speaking = null; refreshSeats(run);
@@ -1231,6 +1267,20 @@
   function updateWolfMsgs(run) {
     var el = document.getElementById('wwwmsgs');
     if (el) { el.innerHTML = tonightMsgs(run).slice(-6).map(function (m) { return '<p><b>' + m.seat + ' 號</b>' + esc(m.text) + '</p>'; }).join(''); el.scrollTop = el.scrollHeight; }
+  }
+
+  // 每個人每次發言的時間上限（秒）：只有 30／60／90／120 四種，其他值一律當成 90
+  function speakSecs(v) { v = +v; return v === 30 || v === 60 || v === 120 ? v : 90; }
+  // 發言倒數：圓桌中央的環與秒數、發言者座位上那一圈。frac＝已經用掉的比例（0–1），left＝剩下幾秒；frac 給 null 就收起來
+  function speakClock(run, id, frac, left) {
+    clock(frac);
+    var n = document.getElementById('wwcdn');
+    if (n) { n.textContent = frac == null ? '' : String(Math.max(0, Math.ceil(left))); n.classList.toggle('low', frac != null && left <= 10); }
+    var seats = document.getElementById('wwseats'); if (!seats) return;
+    var cur = seats.querySelector('.ww-seat.timing');
+    var el = frac == null || !id ? null : document.getElementById('seat-' + id);
+    if (cur && cur !== el) cur.classList.remove('timing', 'low');
+    if (el) { el.classList.add('timing'); el.classList.toggle('low', left <= 10); el.style.setProperty('--tm', String(1 - clamp(frac, 0, 1))); }
   }
 
   // ---------- 真人操作 ----------
@@ -1358,28 +1408,31 @@
     if (me.role === 'guard') chips.push(['報守衛', '我是守衛。']);
     chips.push(['我是好人', '我是好人。'], ['懷疑…', '我懷疑 '], ['相信…', '我相信 '], ['我投…', '今天我投 '], ['金水', '是金水'], ['查殺', '是查殺']);
     if (me.faction === 'wolf') chips.unshift(['悍跳預言家', '我是預言家，昨晚驗了 ']);
-    var secs = +run.cfg.secs || (run.cfg.len === 'short' ? 60 : 90);
+    var secs = speakSecs(run.cfg.secs);
     U.mode = 'input'; U.composing = true; U.sel = g.state.players.filter(function (p) { return p.id !== me.id; }).map(function (p) { return p.id; }); U.dimOthers = false;
     refreshSeats(run);
     slot(frame('ww-compose', '<div class="chips">' + chips.map(function (c, i) { return '<button class="ww-chip" data-a="chip" data-v="' + i + '">' + esc(c[0]) + '</button>'; }).join('') + '</div>' +
-      '<div class="ww-voice" id="wwvoice" data-m="off" role="group" aria-label="發言方式">' +
+      '<div class="ww-voice" id="wwvoice" data-m="off" role="group" aria-label="發言方式"><div class="seg"><i class="thumb" aria-hidden="true"></i>' +
       '<button class="vb on" data-a="mic" data-v="on" aria-pressed="false">' + ic('mic') + '開麥<span class="lv" aria-hidden="true"><i></i><i></i><i></i></span></button>' +
       '<button class="vb off" data-a="mic" data-v="off" aria-pressed="true">' + ic('micOff') + '關麥</button>' +
-      '<button class="vb type" data-a="mic" data-v="type" aria-pressed="false">' + ic('kbd') + '打字</button>' +
+      '<button class="vb type" data-a="mic" data-v="type" aria-pressed="false">' + ic('kbd') + '打字</button></div>' +
       '<span class="st" id="wwmicst" aria-live="polite">麥克風關著</span></div>' +
       '<textarea id="wwta" maxlength="300" placeholder="' + esc(label) + '：開麥用說的，或直接打字。點座位可插入座號。" aria-label="' + esc(label) + '"></textarea>' +
+      '<i class="tbar" aria-hidden="true"><b id="wwtbar"></b></i>' +
       '<div class="row"><span class="cd" id="wwcd">' + secs + 's</span><button class="ww-btn ghost sm" data-a="choose" data-v="__pass" style="flex:1">過</button><button class="ww-btn sm" data-a="choose" data-v="__say" style="flex:1.6">' + ic('send') + '發言</button></div>'));
     micBind(document.getElementById('wwta'));
     U.chips = chips;
     var p = inputPromise(run);
     var left = secs;
+    speakClock(run, me.id, 0, secs);
     clearInterval(run.cdT);
     run.cdT = setInterval(function () {
       if (run.paused) return;
       left--;
       var cd = document.getElementById('wwcd');
       if (cd) { cd.textContent = left + 's'; cd.classList.toggle('low', left <= 10); }
-      clock(1 - left / secs);
+      var tb = document.getElementById('wwtbar'); if (tb) { tb.style.transform = 'scaleX(' + Math.max(0, left / secs) + ')'; tb.classList.toggle('low', left <= 10); }
+      speakClock(run, me.id, 1 - left / secs, left);
       if (left <= 5 && left > 0) SFX.play('tick');
       if (left <= 0) { clearInterval(run.cdT); micOff(); var ta = document.getElementById('wwta'); if (run.input) run.input(ta ? ta.value : ''); }      // 時間到：關麥，已經聽到的字一起送出
     }, 1000);
@@ -1399,7 +1452,7 @@
     // 有實體鍵盤的裝置直接進打字；手機上先停在「關麥」，由妳決定開麥還是打字（不會自己彈出鍵盤）
     if (!('ontouchstart' in window)) setTimeout(function () { var ta = document.getElementById('wwta'); if (ta && run.input) try { ta.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 100);
     return p.then(function (v) {
-      clearInterval(run.cdT); clock(null); micOff(); MIC.target = null; micPaint(); U.sending = false;      // 發言結束：關麥，座位上的麥克風標記收掉
+      clearInterval(run.cdT); speakClock(run, null, null); micOff(); MIC.target = null; micPaint(); U.sending = false;      // 發言結束：關麥，座位上的麥克風標記收掉
       U.composing = false; U.sel = null; U.onPick = null; run.ui.speaking = null; refreshSeats(run);
       return v;
     });
@@ -2209,7 +2262,7 @@
       case 'set': {
         var C = S.create, k = b.getAttribute('data-k');
         if (k.indexOf('rules.') === 0) C.rules[k.slice(6)] = v;
-        else C[k] = (k === 'seat' || k === 'secs') ? +v : v;
+        else C[k] = k === 'secs' ? speakSecs(v) : k === 'seat' ? +v : v;
         if (k === 'boardId') C.seat = 0;
         SFX.play('select'); renderCreate(); break;
       }
