@@ -204,6 +204,17 @@ html body .wos-pane.wx-pane.wx-themed, .wx-floor.wx-themed { background-size: co
 /* 進聊天室時底欄往下收，回來時升起 */
 .wos-chatnav.wx-nav { transition: opacity .3s ease, transform .44s cubic-bezier(.2, .9, .2, 1) !important; }
 .wx-chatting > .wx-nav { opacity: 0 !important; transform: translateY(26px) scale(.96) !important; pointer-events: none; }
+/* 右下角的「＋」新增角色 */
+.wx-fab { position: absolute; right: 20px; bottom: 104px; width: 54px; height: 54px; border-radius: 50%; z-index: 6; display: grid; place-items: center; border: 0; padding: 0; cursor: pointer;
+  color: var(--wx-pill-ink, #06102A); background: linear-gradient(rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 58%), var(--wx-pill, linear-gradient(110deg, #6FB4FF, #9D8CFF));
+  box-shadow: 0 14px 30px -12px rgba(0, 0, 0, .6), 0 6px 16px -8px rgba(111, 160, 255, .55), inset 0 1px 0 rgba(255, 255, 255, .4);
+  -webkit-tap-highlight-color: transparent; transition: opacity .3s ease, transform .44s cubic-bezier(.2, .9, .2, 1); }
+.wx-fab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.wx-fab:active { transform: scale(.92); }
+.wx-fab:focus-visible { outline: 2px solid var(--wx-ac, #9FCAFF); outline-offset: 3px; }
+.wx-fab.off, .wx-chatting > .wx-fab { opacity: 0 !important; transform: translateY(18px) scale(.9) !important; pointer-events: none; }
+.wx-chat > .wx-fab, .wx-on > .wx-sheet.on ~ .wx-fab { visibility: hidden !important; }
+@media (prefers-reduced-motion: reduce) { .wx-fab { transition: opacity .2s linear; } }
 /* 液態玻璃底欄：選中的那格由會拉長、會回彈的玻璃泡標出來 */
 .wx-nav.wx-liq [data-wx-tab].on { background: transparent !important; box-shadow: none !important; }
 .wos-chatnav.wx.lt .fx-drop { background: radial-gradient(120% 140% at var(--hx, 50%) 0%, rgba(255, 255, 255, .98), rgba(255, 255, 255, .72)); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .06), 0 8px 18px -10px rgba(0, 0, 0, .4); }
