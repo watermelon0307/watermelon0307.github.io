@@ -166,6 +166,7 @@
     el.preload = 'none';
     el.loop = C.mode === 'loop';
     try { el.setAttribute('playsinline', ''); el.playsInline = true; } catch { /* 略過 */ }
+    try { if (window.YWVoiceOut) window.YWVoiceOut.ignore(el); } catch { /* 略過 */ }   // 配樂的音量走 Web Audio：被擋的時候不要讓「角色聲音輸出」代播
     const d = { el, g: null, id: null, lv: 0, to: 0, dur: FADE_IN, seek: null, ok: false, priming: false, idleT: 0 };
     el.addEventListener('loadedmetadata', () => {
       if (d.seek == null) return;
@@ -405,6 +406,7 @@
   const GEST = ['pointerup', 'touchend', 'click', 'keydown'];
   function hook(win) {
     if (!win) return;
+    try { if (window.YWVoiceOut) window.YWVoiceOut.hook(win); } catch { /* 略過 */ }   // 角色聲音輸出（yw-voice-out.js）：畫面一載入就掛上，被擋的語音才接得住
     try { if (win.__wosOst) return; Object.defineProperty(win, '__wosOst', { value: true }); } catch { return; }
     GEST.forEach((t) => { try { win.addEventListener(t, poke, true); } catch { /* 略過 */ } });
     patchMic(win); patchASR(win);   // 最上層也要：通話、語音輸入在最上層開麥克風
@@ -434,7 +436,7 @@
   }
   function alive(el) { try { const v = el.ownerDocument && el.ownerDocument.defaultView; return !!(v && v.frameElement && v.frameElement.isConnected); } catch { return false; } }
   function audible(el) {
-    if (!alive(el) || el.paused || el.ended || el.muted || el.volume === 0) return false;
+    if (!alive(el) || el.paused || el.ended || el.muted || el.volume === 0 || el.error) return false;   // 載入失敗的播放器 paused 會停在 false：不算在出聲，不然配樂會一直被壓低
     const s = el.currentSrc || el.src || '';
     if (/^data:audio\/wav/.test(s)) return false;   // 解鎖用的無聲音檔
     if (Number.isFinite(el.duration) && el.duration > 0 && el.duration < 1.2) return false;   // 很短的音效
@@ -457,6 +459,7 @@
       if (!S || S.__wosOst || typeof S.speak !== 'function') return;
       const orig = S.speak.bind(S);
       S.speak = function (u) {
+        if (u && u.volume === 0) return orig(u);   // 無聲的那一句（各處用來「啟動朗讀」的）：不用壓低配樂
         duck('tts', true, 0.16);
         tts.add(S);
         if (!ttsT) ttsT = setInterval(() => {

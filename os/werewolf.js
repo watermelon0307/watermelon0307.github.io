@@ -184,10 +184,31 @@
     return t.replace(/\{(\w+)\}/g, function (m, k) { return args[k] != null ? args[k] : ''; });
   }
 
-  // ---------- 朗讀（瀏覽器語音，可關） ----------
+  // ---------- 朗讀（可關）：角色有設雲端聲音就用 TA 自己的聲音；主持人、來賓、沒設雲端聲音的角色用瀏覽器語音 ----------
   var ttsTok = null;
-  function stopSay() { if (ttsTok) ttsTok.stop = true; ttsTok = null; try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) { /* 略過 */ } }
-  function say(text, voice) {
+  function stopSay() {
+    if (ttsTok) { ttsTok.stop = true; if (ttsTok.cloud) { try { ttsTok.cloud.stop(); } catch (e) { /* 略過 */ } } }
+    ttsTok = null;
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) { /* 略過 */ }
+  }
+  // 這位角色有沒有雲端聲音（ElevenLabs／Fish／OpenAI）；有的話交給外殼的 YWVoiceOut 用 TA 的聲音說（iPhone／iPad 上也出得了聲）
+  function cloudVoice(charId) {
+    if (!charId) return null;
+    var c = DATA.chars.filter(function (x) { return x.id === charId; })[0], v = c && c.data && c.data.voice;
+    if (!v || !v.provider || v.provider === 'browser') return null;
+    try { var VO = window.top.YWVoiceOut; return VO && VO.speak ? VO : null; } catch (e) { return null; }
+  }
+  function say(text, voice, charId) {
+    if (!text) return Promise.resolve();
+    var VO = cloudVoice(charId);
+    if (!VO) return browserSay(text, voice);
+    stopSay();
+    var tok = ttsTok = { stop: false, cloud: null };
+    tok.cloud = VO.speak({ text: text, characterId: charId, owner: window });
+    // 'none'＝雲端聲音沒成功（沒填金鑰、額度用完）：照舊用瀏覽器語音
+    return tok.cloud.done.then(function (r) { tok.cloud = null; if (r === 'none' && !tok.stop && ttsTok === tok) return browserSay(text, voice); });
+  }
+  function browserSay(text, voice) {
     var S2 = window.speechSynthesis;
     if (!S2 || typeof SpeechSynthesisUtterance === 'undefined' || !text) return Promise.resolve();
     stopSay();
@@ -337,7 +358,7 @@
         segRow('secs', '發言時間', '每人每次的上限', [[30, '30 秒'], [60, '60 秒'], [90, '90 秒'], [120, '120 秒']]) +
         segRow('anim', '開場動畫', '發牌與翻牌', [['full', '完整'], ['fast', '快速'], ['skip', '跳過']]) +
         (C.mode === 'watch' ? tgl('quick', '快速模擬', '不播放過程、不呼叫模型，直接看結果與復盤') + segRow('view', '觀戰視角', '開局時的視角，之後可切換', [['public', '觀眾'], ['god', '上帝']]) : '') +
-        tgl('tts', '語音主持', '用瀏覽器語音朗讀主持人台詞') + tgl('voices', '角色朗讀', '用瀏覽器語音朗讀 AI 發言')) +
+        tgl('tts', '語音主持', '用瀏覽器語音朗讀主持人台詞') + tgl('voices', '角色朗讀', '朗讀 AI 發言；有雲端聲音的角色用自己的聲音')) +
       '<div class="ww-h2"><b>附加規則</b><small>HOUSE RULES</small></div>' +
       frame('ww-rows', tgl('rules.sheriff', '警長競選', '第一天競選警長，警長 1.5 票並決定發言方向') + tgl('rules.lastWords', '遺言', '首夜死者與白天出局者可以留遺言') +
         tgl('rules.revealOnDeath', '淘汰後公開身份', '出局時翻開身份牌') + tgl('rules.allowAbstain', '允許棄票', '投票時可以選擇不投')) +
@@ -1166,7 +1187,7 @@
     if (e.actor === run.humanId) dur = 1400;
     var start = performance.now(), el = document.getElementById('wwtxt'), bar = document.getElementById('wwbar');
     var typeMs = Math.min(dur * 0.7, text.length * 42) / (run.mode === 'watch' ? run.speed : 1);
-    var tts = run.cfg.voices && e.actor !== run.humanId && !e.pass ? say(text, (run.profs[e.actor] && run.profs[e.actor].voice) || { rate: 1.05, pitch: 1 }) : null;
+    var tts = run.cfg.voices && e.actor !== run.humanId && !e.pass ? say(text, (run.profs[e.actor] && run.profs[e.actor].voice) || { rate: 1.05, pitch: 1 }, p && !p.guest ? p.charId : null) : null;
     var stop = false;
     (function anim() {
       if (stop || run.dead) return;
@@ -2192,7 +2213,7 @@
     var row = function (k, label, sub, on) { return '<div class="ww-row"><div class="t"><b>' + label + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</div><button class="ww-tg' + (on ? ' on' : '') + '" role="switch" aria-checked="' + !!on + '" aria-label="' + esc(label) + '" data-a="mtgl" data-k="' + k + '"></button></div>'; };
     openSheet(frame('ww-rows', row('sfx', '音效', 'Web Audio 合成的翻牌、投票、鐘聲', SET.sfx) +
       '<div class="ww-row"><div class="t"><b>音量</b></div><input type="range" min="0" max="100" value="' + Math.round(SET.vol * 100) + '" data-a="vol" aria-label="音量" style="width:150px;accent-color:#D5BD94"></div>' +
-      row('tts', '語音主持', '用瀏覽器語音朗讀主持人', run ? run.cfg.tts : SET.tts) + row('voices', '角色朗讀', '用瀏覽器語音朗讀 AI 發言', run ? run.cfg.voices : SET.voices) +
+      row('tts', '語音主持', '用瀏覽器語音朗讀主持人', run ? run.cfg.tts : SET.tts) + row('voices', '角色朗讀', '朗讀 AI 發言；有雲端聲音的角色用自己的聲音', run ? run.cfg.voices : SET.voices) +
       (me && !me.alive ? row('god', '出局後開啟上帝視角', '看見所有身份與夜間行動', run.godAfterDeath) : ''), ' style="margin:0"') +
       (run && run.mode === 'watch' ? '<div class="ww-h2" style="margin:18px 0 10px"><b>角色視角</b><small>SEAT VIEW</small></div><div style="display:flex;flex-wrap:wrap;gap:6px">' + run.game.state.players.map(function (p) { return '<button class="ww-chip' + (run.viewMode === 'seat' && run.viewSeat === p.id ? ' on' : '') + '" data-a="seatview" data-v="' + p.id + '">' + p.seat + ' ' + esc(p.name.slice(0, 3)) + '</button>'; }).join('') + '</div>' : '') +
       '<div class="ww-h2" style="margin:18px 0 10px"><b>規則說明</b><small>RULES</small></div>' + frame('ww-ruleset', rulesList(run ? run.game.state.rules : SET.rules), ' style="margin:0"') +
