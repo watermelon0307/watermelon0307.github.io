@@ -47,6 +47,16 @@
     try { window.top.YWAudioUnlock && window.top.YWAudioUnlock(); } catch (e) { /* 略過 */ }
     try { if (R) { R.unlock(); h = R.play('out', o.ch.id); } } catch (e) { h = null; }
     o.show();
+    // 響鈴中離開這一頁（回主畫面、切到別的 App）：視同掛斷，不要在背景繼續響、幾秒後突然跳出通話
+    var onPark = function () {
+      if (st.done || st.cancelled) return;
+      st.cancelled = true; clearTimeout(postT);
+      if (h) h.stop(false);
+      if (st.call) endQuiet(st.call.id, o.ch.id);
+      try { o.hide(); } catch (e) { /* 略過 */ }
+      window.removeEventListener('wos:park', onPark);
+    };
+    window.addEventListener('wos:park', onPark);
     // 稍等一下才真的撥：按錯馬上掛斷的話，後端什麼都不會留下
     var postT = setTimeout(function () {
       if (st.cancelled) return;
@@ -57,14 +67,14 @@
         if (st.cancelled) { endQuiet(call.id, o.ch.id); return; }
         setTimeout(function () {
           if (st.cancelled) return;
-          st.done = true;
+          st.done = true; window.removeEventListener('wos:park', onPark);
           if (h) h.stop(true);
           o.hide();
           o.open(call, r && r.line);
         }, Math.max(0, minMs - (Date.now() - t0)));
       }).catch(function (e) {
         if (st.cancelled) return;
-        st.done = true;
+        st.done = true; window.removeEventListener('wos:park', onPark);
         if (h) h.stop(false);
         o.hide();
         o.fail(e && e.message ? e.message : '撥不出去');
@@ -75,6 +85,7 @@
         if (st.done || st.cancelled) return false;
         st.cancelled = true;
         clearTimeout(postT);
+        window.removeEventListener('wos:park', onPark);
         if (h) h.stop(false);
         if (st.call) endQuiet(st.call.id, o.ch.id);
         return true;

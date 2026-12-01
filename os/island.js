@@ -184,8 +184,11 @@
   const camIcon = () => '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 6.5h11a2 2 0 0 1 2 2v1.6l3.4-2.3a1 1 0 0 1 1.6.82v6.76a1 1 0 0 1-1.6.82L17 13.9v1.6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z"/></svg>';
   function bigSpec(a) {
     const c = who(a.characterId), w = WIDE();
-    return { w, h: 78, r: 39, sig: "big" + c.name + c.avatar, label: `${c.name || "TA"} 來電`, html:
-      `<div class="isl-v isl-x" style="width:${w}px">${avatar(c, true)}<span class="isl-txt"><small>${esc(a.reason || "WARMTH 語音通話")}</small><b>${esc(c.name || "來電")}</b></span>` +
+    let muted = false;
+    try { const R = window.YWRing; muted = !!(R && R.inDnd() && R.settings().dndSilent && R.settings().inOn && !(a.callKind === "wake" || a.callKind === "reminder" || a.callKind === "plan")); } catch { muted = false; }
+    const sub = muted ? "勿擾中，已靜音" : (a.reason || "WARMTH 語音通話");
+    return { w, h: 78, r: 39, sig: "big" + c.name + c.avatar + (muted ? "m" : ""), label: `${c.name || "TA"} 來電${muted ? "（勿擾中，已靜音）" : ""}`, html:
+      `<div class="isl-v isl-x" style="width:${w}px">${avatar(c, true)}<span class="isl-txt"><small>${esc(sub)}</small><b>${esc(c.name || "來電")}</b></span>` +
       `<span class="isl-acts"><button type="button" class="isl-btn red" data-a="decline" aria-label="拒絕">${I.hang}</button><button type="button" class="isl-btn green" data-a="answer" aria-label="接聽">${I.phone}</button></span></div>` };
   }
   function alertSpec(n) {

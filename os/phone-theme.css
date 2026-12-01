@@ -1,0 +1,43 @@
+/* 「語音 › 鈴聲」與「TA 與手機」兩頁：顏色跟著開場主題（bridge.js 會在 <html> 標上 data-dream），
+   頂欄不透明、開關與主要按鈕統一。載入順序要在 ai.css 之後。 */
+#airoot {
+  --bar: #0A1230; --accent: #8FB8FF; --accent-ink: #07102B; --serif: "Noto Serif TC", "Songti TC", "Source Han Serif TC", "PMingLiU", Georgia, serif;
+}
+html[data-dream="vapor"] #airoot { --ink: #FFF4FA; --sub: #D9C3E0; --dim: #AA95BC; --line: rgba(249, 222, 235, .16); --acc: #F0B8DA; --acc2: #B7A2E1; --accent: #F0B8DA; --accent-ink: #2A1236; --bar: #1E1430;
+  --glass: linear-gradient(rgba(255, 255, 255, .06), rgba(255, 255, 255, 0) 90px), rgba(60, 40, 92, .5);
+  background: radial-gradient(80% 40% at 90% 0%, rgba(240, 184, 218, .16), transparent 70%), linear-gradient(180deg, #20162F 0%, #181025 60%, #120B1E 100%); }
+html[data-dream="christmas"] #airoot { --ink: #FCF8F0; --sub: #D2CAB3; --dim: #9C9680; --line: rgba(245, 232, 205, .15); --acc: #D6BE8C; --acc2: #C4B288; --accent: #D6BE8C; --accent-ink: #211A0C; --bar: #0D1613;
+  --glass: linear-gradient(rgba(255, 255, 255, .05), rgba(255, 255, 255, 0) 90px), rgba(28, 52, 42, .5);
+  background: radial-gradient(80% 40% at 90% 0%, rgba(214, 190, 140, .14), transparent 70%), linear-gradient(180deg, #0E1714 0%, #09110E 60%, #060B09 100%); }
+html[data-dream="valentine"] #airoot { --ink: #FFFAF4; --sub: #E3CAC4; --dim: #B09690; --line: rgba(246, 232, 226, .16); --acc: #E9C8C5; --acc2: #C58B98; --accent: #E9C8C5; --accent-ink: #3A1420; --bar: #231310;
+  --glass: linear-gradient(rgba(255, 255, 255, .05), rgba(255, 255, 255, 0) 90px), rgba(78, 42, 36, .5);
+  background: radial-gradient(80% 40% at 90% 0%, rgba(233, 200, 197, .13), transparent 70%), linear-gradient(180deg, #251410 0%, #1C0E0B 60%, #130908 100%); }
+html[data-dream="gothic"] #airoot { --ink: #F6F0EC; --sub: #D0BFBC; --dim: #9C8A8A; --line: rgba(231, 223, 218, .15); --acc: #DDBC7E; --acc2: #B44C63; --accent: #DDBC7E; --accent-ink: #260B13; --bar: #10060B;
+  --glass: linear-gradient(rgba(255, 255, 255, .04), rgba(255, 255, 255, 0) 90px), rgba(54, 20, 34, .5);
+  background: radial-gradient(80% 40% at 90% 0%, rgba(180, 76, 99, .16), transparent 70%), linear-gradient(180deg, #11070D 0%, #0C050A 60%, #080307 100%); }
+
+/* 頂欄：不透明，下緣漸隱，內容不會穿過返回鈕與標題 */
+#airoot .bar { background: var(--bar); }
+#airoot .bar::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 18px; background: linear-gradient(var(--bar), transparent); pointer-events: none; }
+#airoot .scroll { padding-top: 78px; }
+
+/* 區塊標題：只留中文，靠字級與一條細線分層 */
+#airoot .sec i, #airoot .sec em { display: none; }
+#airoot .sec { margin: 26px 4px 10px; font-size: 14px; color: var(--ink); letter-spacing: .04em; }
+#airoot .sec b { background: var(--line); }
+
+/* 開關與主要按鈕：一律用主題的強調色 */
+#airoot .sw { background: rgba(255, 255, 255, .16); }
+#airoot .sw:checked { background: var(--accent); }
+#airoot .btn.p { color: var(--accent-ink); background: var(--accent); box-shadow: none; }
+#airoot .btn.bad { box-shadow: inset 0 0 0 1px rgba(255, 142, 162, .45); color: #FFC9D3; background: transparent; }
+#airoot :is(button, input, summary, select, [tabindex]):focus { outline: none; }
+#airoot[data-kbd] :is(button, input, summary, select, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#airoot .vsel select { color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { #airoot * { transition: none !important; animation: none !important; } }
+/* 編輯面板開著時，提示往上放，不蓋住底部按鈕 */
+#sheet:not([hidden]) ~ #toast { bottom: auto; top: 78px; }
+/* 觸控目標至少 44px */
+#airoot .pill { height: 44px; }
+#airoot .btn { min-height: 44px; }
+#airoot .back { width: 80px; }

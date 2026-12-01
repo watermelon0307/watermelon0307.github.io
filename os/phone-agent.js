@@ -139,7 +139,17 @@
     const out = [];
     String(text || "").replace(MARK_RE, (raw, body) => {
       const kv = [];
-      body.replace(/([^\s=]+)\s*=\s*([\s\S]*?)(?=\s+[^\s=]+\s*=|$)/g, (_, k, v) => { kv.push([k.trim(), v.trim()]); return ""; });
+      // 只有「已知的鍵」才當作分隔點，其他的「=」都屬於值（例如留言裡寫了 a=b）
+      const keys = ["備註", "標籤", "條件", "留言"];
+      const first = body.match(/^\s*([^\s=]+)\s*=\s*/);
+      if (first) {
+        const rest = body.slice(first[0].length);
+        const re = new RegExp("(?:^|\\s+)(" + keys.join("|") + ")\\s*=\\s*", "g");
+        const marks = []; let m;
+        while ((m = re.exec(rest))) marks.push({ k: m[1], at: m.index, end: re.lastIndex });
+        kv.push([first[1].trim(), (marks.length ? rest.slice(0, marks[0].at) : rest).trim()]);
+        marks.forEach((mk, i) => kv.push([mk.k, rest.slice(mk.end, marks[i + 1] ? marks[i + 1].at : rest.length).trim()]));
+      }
       if (!kv.length && body.trim()) kv.push([body.trim(), ""]);
       out.push({ raw, kv });
       return "";
@@ -314,6 +324,12 @@
     Object.assign(root.style, { left: g.x + "px", top: g.y + "px", width: g.w + "px", height: g.h + "px", borderRadius: g.r + "px" });
     Object.assign(stage.style, { width: "390px", height: (g.h / g.s) + "px", transform: "scale(" + g.s + ")" });
   }
+  function themeSync() {
+    if (!root) return;
+    let t = "abyss";
+    try { t = (OS() && OS().dreamTheme) || "abyss"; } catch { t = "abyss"; }
+    root.setAttribute("data-t", t);
+  }
   function build() {
     if (root || !document.body) return;
     const st = document.createElement("style");
@@ -322,6 +338,11 @@
     document.head.appendChild(st);
     root = document.createElement("div");
     root.id = "ywp-root";
+    themeSync();
+    window.addEventListener("storage", (e) => { if (e.key === "warmth.intro.settings") themeSync(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Tab" || e.key.indexOf("Arrow") === 0) root.removeAttribute("data-ptr"); }, true);
+    document.addEventListener("pointerdown", () => root.setAttribute("data-ptr", "1"), true);
+    root.setAttribute("data-ptr", "1");
     stage = document.createElement("div");
     stage.className = "ywp-stage";
     root.appendChild(stage);
@@ -369,7 +390,7 @@
       if (o.result) {
         el.innerHTML = `<div class="ywp-cin">${av(c)}<div class="ywp-ct"><b>${esc(o.result.title || (o.result.ok ? c.name + " 做好了" : "沒有做成"))}</b><p>${esc(o.result.text)}</p></div>` +
           `<span class="ywp-cst ${o.result.ok ? "ok" : "bad"}">${o.result.ok ? IC.check : IC.x}</span></div>` +
-          (o.result.tap ? `<div class="ywp-cact"><button type="button" class="ywp-b ghost" data-k="tap">去看看</button><button type="button" class="ywp-b" data-k="close">好</button></div>` : "");
+          (o.result.tap ? `<div class="ywp-cact"><button type="button" class="ywp-b ghost" data-k="tap">去看看</button><button type="button" class="ywp-b" data-k="close">知道了</button></div>` : "");
         clearTimeout(el._t);
         el._t = setTimeout(close, o.result.tap ? 7000 : 3800);
         return;
@@ -402,7 +423,7 @@
     o.rerender = body;
     body();
     requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
-    if (o.ask) setTimeout(() => { const f = el.querySelector('[data-k="yes"]'); if (f) try { f.focus({ preventScroll: true }); } catch { /* 略過 */ } }, 60);
+    if (o.ask) setTimeout(() => { const f = el.querySelector('[data-k="yes"]'); if (f) try { f.focus({ preventScroll: true, focusVisible: false }); } catch { /* 略過 */ } }, 60);
   }
 
   /* ---------- 收到 TA 的訊息：解析標記 → 檢查 → 問／直接做 → 結果 ---------- */
@@ -430,7 +451,7 @@
         doIt().then((res) => showCard({ by, result: res }));
       } else {
         showCard({ by, ask: true, line, title: who(by).name + (a.cat === "lock" ? " 想先幫你把手機收起來" : " 想幫你"),
-          sub: a.id === "lockPhone" ? (g.params.note || "") + (g.params.note ? " " : "") + "隨時可以緊急解鎖。" : "",
+          sub: a.id === "lockPhone" ? (g.params.note ? "「" + String(g.params.note).replace(/[。！!]+$/, "") + "」　" : "") + "隨時都能緊急解鎖" : "",
           yesText: a.id === "lockPhone" ? "好，鎖吧" : "好，麻煩你", noText: a.id === "lockPhone" ? "現在不要" : "不用了",
           onYes: doIt, onNo: () => log("skip", by, line + "（你婉拒了）", false) });
       }
@@ -492,7 +513,18 @@
     persist();
     closeLock();
   }
+  /** 鎖屏開著時，後面的畫面（App 視窗、桌面）不能用鍵盤或螢幕閱讀器操作；靈動島、鬧鐘、通話要留著 */
+  function trapOutside(on) {
+    Array.from(document.body.children).forEach((n) => {
+      if (n === root || n.id === "ywp-root" || n.tagName === "SCRIPT" || n.tagName === "STYLE") return;
+      const key = (n.id || "") + " " + (n.className && n.className.baseVal === undefined ? n.className : "");
+      if (/isl|toast|call|wake/i.test(key)) return;
+      if (on) { if (!n.hasAttribute("inert")) { n.setAttribute("inert", ""); n.setAttribute("data-ywp-inert", "1"); } }
+      else if (n.getAttribute("data-ywp-inert")) { n.removeAttribute("inert"); n.removeAttribute("data-ywp-inert"); }
+    });
+  }
   function closeLock() {
+    trapOutside(false);
     clearInterval(lockTick); lockTick = 0;
     if (!lockEl) return;
     const el = lockEl; lockEl = null;
@@ -514,22 +546,24 @@
       const c = who(L.by), phrase = condPhrase(L.cond);
       if (!lockEl) { lockEl = layer("ywp-lock"); lockEl.setAttribute("role", "dialog"); lockEl.setAttribute("aria-modal", "true"); lockEl.setAttribute("aria-label", "手機已鎖定"); }
       const el = lockEl;
-      const msg = L.note || (L.kind === "test" ? "這是 60 秒的測試鎖機。時間到會自己打開，也可以隨時緊急解鎖。" : L.kind === "curfew" ? "到休息時間了。手機我先收著，你好好睡。" : "先休息一下，好嗎？我在這裡等你。");
+      const msg = L.note || (L.kind === "test" ? "60 秒的小測試。時間一到手機就會自己打開，想提早出來，長按下面的鎖就可以。" : L.kind === "curfew" ? "到休息時間了。手機我先收著，你好好睡。" : "先休息一下，好嗎？我在這裡等你。");
+      const day = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"][new Date().getDay()];
       el.innerHTML =
-        `<div class="ywp-lbg" aria-hidden="true"><i></i><i></i></div>` +
+        `<div class="ywp-lbg" aria-hidden="true"></div>` +
         `<div class="ywp-ltop"><span class="ywp-lic">${IC.lock}</span><span>${L.kind === "test" ? "測試鎖機" : L.kind === "curfew" ? "夜間門禁" : esc(c.name) + " 鎖住了手機"}</span></div>` +
-        `<div class="ywp-lclock" aria-hidden="true"><b data-l="now">${hm(Date.now())}</b><span>${["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"][new Date().getDay()]}</span></div>` +
-        `<div class="ywp-lwho">${av(c, "ywp-lav")}<div class="ywp-lmsg"><b>${esc(c.name)}</b><p>${esc(msg)}</p></div></div>` +
-        `<div class="ywp-lrule"><div><em>自動解鎖</em><b data-l="left">—</b><small>${hm(L.until)} 打開</small></div>` +
-        (L.cond ? `<div><em>解鎖條件</em><b class="cond">${esc(L.cond)}</b></div>` : "") + `</div>` +
+        `<div class="ywp-lclock" aria-hidden="true"><b data-l="now">${hm(Date.now())}</b><span>${day}</span></div>` +
+        `<figure class="ywp-letter"><blockquote>${esc(msg)}</blockquote><figcaption>${av(c, "ywp-lav")}<span>${esc(c.name)}</span></figcaption></figure>` +
+        `<div class="ywp-lrule"><p><span data-l="left">—</span><em>後自動解鎖（${hm(L.until)}）</em></p><i class="ywp-lbar" aria-hidden="true"><b data-l="bar"></b></i>` +
+        (L.cond ? `<p class="cond"><em>也可以</em>${esc(L.cond)}</p>` : "") + `</div>` +
         (phrase ? `<button type="button" class="ywp-b p ywp-lcond" data-k="cond">跟 ${esc(c.name)} 說「${esc(phrase)}」</button>` : "") +
         `<div class="ywp-lsafe"><button type="button" class="ywp-hold" data-k="hold" aria-label="緊急解鎖：長按 3 秒"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="27" class="bg"/><circle cx="30" cy="30" r="27" class="fg" pathLength="100"/></svg><span>${IC.lock}</span></button>` +
-        `<div class="ywp-lsafe-t"><b>緊急解鎖</b><small>長按 3 秒，或</small><button type="button" class="ywp-lnk" data-k="type">輸入確認文字</button></div></div>` +
+        `<div class="ywp-lsafe-t"><b>緊急解鎖</b><small>長按左邊的鎖 3 秒</small></div><button type="button" class="ywp-lnk" data-k="type">輸入文字解鎖</button></div>` +
         `<form class="ywp-ltype" hidden><label><span>輸入「我要解鎖」</span><input type="text" autocomplete="off" maxlength="8" placeholder="我要解鎖"></label><button type="submit" class="ywp-b" disabled>解鎖</button></form>` +
-        `<p class="ywp-lfoot">來電、鬧鐘與通話不會被擋。這裡鎖住的是餘溫裡的手機，不是你真的手機。</p>`;
+        `<p class="ywp-lfoot">來電、鬧鐘與通話不會被擋。鎖住的是餘溫裡的手機，不是你真的手機。</p>`;
       wireLock(el, L, c, phrase);
       requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
-      setTimeout(() => { const f = el.querySelector(".ywp-lcond") || el.querySelector(".ywp-hold"); if (f && !el.classList.contains("away")) try { f.focus({ preventScroll: true }); } catch { /* 略過 */ } }, 120);
+      setTimeout(() => { const f = el.querySelector(".ywp-lcond") || el.querySelector(".ywp-hold"); if (f && !el.classList.contains("away")) try { f.focus({ preventScroll: true, focusVisible: false }); } catch { /* 略過 */ } }, 120);
+      trapOutside(true);
       clearInterval(lockTick);
       const tick = () => {
         if (!S.lock || S.lock !== L) return;
@@ -538,8 +572,11 @@
         const n = el.querySelector('[data-l="now"]'); if (n) n.textContent = hm(Date.now());
         const lf = el.querySelector('[data-l="left"]');
         if (lf) { const s = Math.ceil(left / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60; lf.textContent = h ? h + " 小時 " + m + " 分" : m + ":" + p2(ss); }
+        const br = el.querySelector('[data-l="bar"]'); if (br) br.style.transform = "scaleX(" + Math.max(0, Math.min(1, left / Math.max(1, L.until - (L.at || L.until - 60000)))).toFixed(3) + ")";
         // 通話中（舊 App 的通話畫面打開時）讓開，不擋電話
-        el.classList.toggle("away", html.classList.contains("wos-legacy"));
+        const away = html.classList.contains("wos-legacy");
+        el.classList.toggle("away", away);
+        trapOutside(!away);
       };
       tick();
       lockTick = setInterval(tick, 1000);
@@ -710,7 +747,7 @@
       });
       el.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
       requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
-      setTimeout(() => { const f = el.querySelector(".ywp-x"); if (f) try { f.focus({ preventScroll: true }); } catch { /* 略過 */ } }, 80);
+      setTimeout(() => { const f = el.querySelector(".ywp-x"); if (f) try { f.focus({ preventScroll: true, focusVisible: false }); } catch { /* 略過 */ } }, 80);
     });
   }
   function closeSheet() {
@@ -763,123 +800,130 @@
   }
 
   const CSS = `
-#ywp-root{position:fixed;z-index:10036;overflow:hidden;pointer-events:none;color:#EAF1FF;font:500 14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased}
+#ywp-root{--bg:#081029;--bg2:#040918;--panel:#111D45;--ink:#EAF1FF;--sub:#A9B8DC;--dim:#7F90B8;--acc:#8FB8FF;--acc-ink:#07102B;--line:rgba(190,215,255,.2);--soft:rgba(255,255,255,.06);--ok:#7FE3BD;--bad:#FF8EA2;--serif:"Noto Serif TC","Songti TC","Source Han Serif TC","PMingLiU",Georgia,serif;
+  position:fixed;z-index:10036;overflow:hidden;pointer-events:none;color:var(--ink);font:500 14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased}
+#ywp-root[data-t="vapor"]{--bg:#20162F;--bg2:#150E22;--panel:#2D2048;--ink:#FFF4FA;--sub:#DAC5E3;--dim:#AA95BC;--acc:#F0B8DA;--acc-ink:#2A1236;--line:rgba(249,222,235,.22)}
+#ywp-root[data-t="christmas"]{--bg:#0E1714;--bg2:#070B0A;--panel:#16271F;--ink:#FCF8F0;--sub:#D2CAB3;--dim:#9C9680;--acc:#D6BE8C;--acc-ink:#211A0C;--line:rgba(245,232,205,.2)}
+#ywp-root[data-t="valentine"]{--bg:#251410;--bg2:#160A08;--panel:#3A201C;--ink:#FFFAF4;--sub:#E3CAC4;--dim:#B09690;--acc:#E9C8C5;--acc-ink:#3A1420;--line:rgba(246,232,226,.22)}
+#ywp-root[data-t="gothic"]{--bg:#11070D;--bg2:#09040A;--panel:#26111B;--ink:#F6F0EC;--sub:#D0BFBC;--dim:#9C8A8A;--acc:#DDBC7E;--acc-ink:#260B13;--line:rgba(231,223,218,.2)}
 .ywp-stage{position:absolute;left:0;top:0;transform-origin:0 0}
 .ywp-stage>*{pointer-events:auto}
 :where(#ywp-root button){font:inherit;color:inherit;border:0;margin:0;padding:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
-#ywp-root button:focus-visible,#ywp-root input:focus-visible,#ywp-root select:focus-visible{outline:2px solid #8FB8FF;outline-offset:2px}
+#ywp-root :is(button,input,select,[tabindex]):focus{outline:none}
+#ywp-root:not([data-ptr]) :is(button,input,select):focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#ywp-root:not([data-ptr]) .ywp-hold:focus-visible{outline-offset:4px}
 #ywp-root svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.ywp-av{width:44px;height:44px;flex:none;border-radius:50%;overflow:hidden;display:grid;place-items:center;font-size:18px;font-weight:800;color:#1B1440;background:linear-gradient(150deg,#FFD3E8,#B9A8FF);box-shadow:0 0 0 2px rgba(255,255,255,.18),0 8px 18px -10px rgba(0,0,0,.8)}
+.ywp-av,.ywp-lav{flex:none;border-radius:50%;overflow:hidden;display:grid;place-items:center;font-weight:800;color:var(--acc-ink);background:var(--acc)}
+.ywp-av{width:44px;height:44px;font-size:18px;box-shadow:0 0 0 1.5px var(--line)}
+.ywp-lav{width:40px;height:40px;font-size:16px;box-shadow:0 0 0 1.5px var(--line)}
 .ywp-av img,.ywp-lav img{width:100%;height:100%;object-fit:cover;display:block}
-.ywp-b{min-height:44px;padding:0 18px;border-radius:22px;font-size:14px;font-weight:750;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(190,215,255,.2);transition:transform .15s,filter .15s}
+.ywp-b{min-height:44px;padding:0 18px;border-radius:22px;font-size:14px;font-weight:750;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:transparent;box-shadow:inset 0 0 0 1px var(--line);transition:transform .15s,background .15s}
 .ywp-b:active{transform:scale(.97)}
-.ywp-b.p{color:#0B0A24;background:linear-gradient(110deg,#8FB8FF,#B49CFF 55%,#FF9FCF);box-shadow:0 10px 24px -12px rgba(170,150,255,.9)}
-.ywp-b.ghost{background:rgba(255,255,255,.06)}
+.ywp-b.p{color:var(--acc-ink);background:var(--acc);box-shadow:none}
+.ywp-b.ghost{background:var(--soft)}
 .ywp-b[disabled]{opacity:.45;cursor:default}
-/* 小卡 */
-.ywp-card{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 30px);padding:14px 14px 14px;border-radius:26px;
-  background:radial-gradient(120% 90% at 0% 0%,rgba(180,156,255,.26),transparent 60%),linear-gradient(rgba(255,255,255,.08),rgba(255,255,255,0) 80px),rgba(16,24,58,.94);
-  box-shadow:0 24px 60px -18px rgba(0,0,0,.85),inset 0 0 0 1px rgba(190,215,255,.16),inset 0 1px 0 rgba(255,255,255,.1);
-  -webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3);
-  opacity:0;transform:translateY(24px) scale(.97);transition:opacity .26s ease,transform .42s cubic-bezier(.2,1.1,.3,1)}
+/* 小卡：靜靜地從靈動島下方落下，不蓋住 Dock */
+.ywp-card{position:absolute;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 62px);padding:14px;border-radius:22px;background:var(--panel);
+  box-shadow:0 18px 40px -16px rgba(0,0,0,.8),inset 0 0 0 1px var(--line);
+  opacity:0;transform:translateY(-14px);transition:opacity .2s ease-out,transform .22s ease-out}
 .ywp-card.on{opacity:1;transform:none}
-.ywp-card.deny{background:radial-gradient(120% 90% at 0% 0%,rgba(255,142,162,.2),transparent 60%),rgba(16,24,58,.94)}
+.ywp-card.deny{box-shadow:0 18px 40px -16px rgba(0,0,0,.8),inset 0 0 0 1px rgba(255,142,162,.5)}
 .ywp-cin{display:flex;align-items:center;gap:12px}
 .ywp-ct{flex:1;min-width:0}
-.ywp-ct small{display:block;font-size:12px;font-weight:700;color:#B9C6EA;letter-spacing:.02em}
+.ywp-ct small{display:block;font-size:12px;font-weight:700;color:var(--sub)}
 .ywp-ct b{display:block;font-size:15.5px;font-weight:800;line-height:1.4;overflow-wrap:anywhere}
-.ywp-ct p{margin:2px 0 0;font-size:12.5px;line-height:1.55;color:#AEBCDC;overflow-wrap:anywhere}
+.ywp-ct p{margin:2px 0 0;font-size:12.5px;line-height:1.55;color:var(--sub);overflow-wrap:anywhere}
 .ywp-cst{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center}
 .ywp-cst svg{width:18px;height:18px;stroke-width:2.6}
-.ywp-cst.ok{background:rgba(127,227,189,.16);color:#7FE3BD;box-shadow:inset 0 0 0 1px rgba(127,227,189,.4)}
-.ywp-cst.bad{background:rgba(255,142,162,.14);color:#FF8EA2;box-shadow:inset 0 0 0 1px rgba(255,142,162,.4)}
+.ywp-cst.ok{background:rgba(127,227,189,.16);color:var(--ok);box-shadow:inset 0 0 0 1px rgba(127,227,189,.4)}
+.ywp-cst.bad{background:rgba(255,142,162,.14);color:var(--bad);box-shadow:inset 0 0 0 1px rgba(255,142,162,.4)}
 .ywp-cact{display:flex;gap:8px;margin-top:12px}
 .ywp-cact .ywp-b{flex:1}
-/* 鎖屏 */
-.ywp-lock{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 56px) 22px calc(env(safe-area-inset-bottom,0px) + 26px);
-  background:#060A1E;opacity:0;transition:opacity .4s ease,visibility .4s;overflow-y:auto;overscroll-behavior:contain}
+/* 鎖屏：像一封收進信封前的短信，底色跟著目前的主題 */
+.ywp-lock{position:absolute;inset:0;display:flex;flex-direction:column;align-items:stretch;padding:calc(env(safe-area-inset-top,0px) + 58px) 28px calc(env(safe-area-inset-bottom,0px) + 22px);
+  background:var(--bg2);opacity:0;transition:opacity .4s ease,visibility .4s;overflow-y:auto;overscroll-behavior:contain}
 .ywp-lock.on{opacity:1}
 .ywp-lock.away{opacity:0;visibility:hidden;pointer-events:none}
-.ywp-lbg{position:absolute;inset:0;overflow:hidden;pointer-events:none;background:radial-gradient(90% 55% at 50% 0%,rgba(122,108,255,.34),transparent 70%),radial-gradient(80% 50% at 50% 110%,rgba(255,143,184,.2),transparent 70%),linear-gradient(180deg,#0C1336,#060A1E 70%)}
-.ywp-lbg i{position:absolute;width:340px;height:340px;border-radius:50%;filter:blur(50px);opacity:.45;background:radial-gradient(circle,#6F7BFF,transparent 65%);left:-120px;top:120px;animation:ywpFloat 14s ease-in-out infinite alternate}
-.ywp-lbg i+i{left:auto;right:-140px;top:420px;background:radial-gradient(circle,#FF8FB8,transparent 65%);animation-duration:18s}
-@keyframes ywpFloat{to{transform:translate(40px,-60px) scale(1.15)}}
-.ywp-lock>:not(.ywp-lbg){position:relative}
-.ywp-ltop{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:750;letter-spacing:.08em;color:#C9D3F5}
-.ywp-lic{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
-.ywp-lic svg{width:14px;height:14px}
-.ywp-lclock{margin-top:14px;text-align:center}
-.ywp-lclock b{display:block;font-size:78px;line-height:1;font-weight:300;letter-spacing:.02em;font-variant-numeric:tabular-nums;background:linear-gradient(180deg,#FFFFFF 30%,#C9D3F0);-webkit-background-clip:text;background-clip:text;color:transparent}
-.ywp-lclock span{display:block;margin-top:6px;font-size:14px;font-weight:650;color:#AEBCDC;letter-spacing:.12em}
-.ywp-lwho{display:flex;align-items:flex-start;gap:12px;width:100%;margin-top:30px}
-.ywp-lav{width:58px;height:58px;flex:none;border-radius:50%;overflow:hidden;display:grid;place-items:center;font-size:23px;font-weight:800;color:#1B1440;background:linear-gradient(150deg,#FFD3E8,#B9A8FF);box-shadow:0 0 0 3px rgba(255,255,255,.14),0 0 0 7px rgba(180,156,255,.16),0 14px 30px -12px rgba(0,0,0,.9)}
-.ywp-lmsg{flex:1;min-width:0;padding:12px 15px 13px;border-radius:6px 22px 22px 22px;background:rgba(255,255,255,.09);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
-.ywp-lmsg b{display:block;font-size:13px;font-weight:800;color:#FFD3E8}
-.ywp-lmsg p{margin:3px 0 0;font-size:15px;line-height:1.6;overflow-wrap:anywhere}
-.ywp-lrule{display:flex;gap:8px;width:100%;margin-top:16px}
-.ywp-lrule>div{flex:1;min-width:0;padding:11px 13px;border-radius:18px;background:rgba(0,0,0,.28);box-shadow:inset 0 0 0 1px rgba(190,215,255,.12)}
-.ywp-lrule em{display:block;font-style:normal;font-size:11px;font-weight:700;color:#7889B0;letter-spacing:.06em}
-.ywp-lrule b{display:block;margin-top:2px;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
-.ywp-lrule b.cond{font-size:15px;line-height:1.45;overflow-wrap:anywhere}
-.ywp-lrule small{display:block;font-size:11.5px;color:#9AA9CF}
-.ywp-lcond{width:100%;margin-top:12px;min-height:50px;border-radius:25px}
-.ywp-lsafe{display:flex;align-items:center;gap:14px;width:100%;margin-top:auto;padding:14px 16px;border-radius:24px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(190,215,255,.12)}
-.ywp-hold{position:relative;width:60px;height:60px;flex:none;border-radius:50%;display:grid;place-items:center;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.ywp-hold svg{position:absolute;inset:0;width:60px;height:60px;transform:rotate(-90deg)}
-.ywp-hold circle{fill:none;stroke-width:3}
-.ywp-hold .bg{stroke:rgba(255,255,255,.14);fill:rgba(255,142,162,.12)}
-.ywp-hold .fg{stroke:#FF8EA2;stroke-dasharray:100;stroke-dashoffset:100}
-.ywp-hold span{position:relative;color:#FFC2CE}
+.ywp-lbg{position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 70% at 50% 0%,var(--bg),transparent 75%),radial-gradient(90% 60% at 50% 120%,rgba(0,0,0,.55),transparent 70%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.07'/%3E%3C/svg%3E")}
+.ywp-lock>:not(.ywp-lbg){position:relative;flex:none}
+.ywp-ltop{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:700;letter-spacing:.06em;color:var(--sub)}
+.ywp-lic{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 1px var(--line)}
+.ywp-lic svg{width:13px;height:13px}
+.ywp-lclock{margin-top:22px;text-align:center}
+.ywp-lclock b{display:block;font-family:var(--serif);font-size:82px;line-height:1;font-weight:400;letter-spacing:.01em;font-variant-numeric:tabular-nums;color:var(--ink)}
+.ywp-lclock span{display:block;margin-top:8px;font-size:13.5px;font-weight:600;color:var(--sub);letter-spacing:.2em}
+.ywp-letter{margin:34px 0 0;padding:2px 0 2px 18px;border-left:2px solid var(--acc)}
+.ywp-letter blockquote{margin:0;font-family:var(--serif);font-size:20px;line-height:1.75;font-weight:500;color:var(--ink);overflow-wrap:anywhere}
+.ywp-letter figcaption{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:13px;font-weight:700;color:var(--sub);letter-spacing:.06em}
+.ywp-lrule{margin-top:26px}
+.ywp-lrule p{margin:0;font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums}
+.ywp-lrule p span{font-size:22px;font-weight:700;margin-right:6px}
+.ywp-lrule em{font-style:normal;font-size:12.5px;color:var(--sub)}
+.ywp-lrule p.cond{margin-top:8px;font-size:13.5px;line-height:1.6}
+.ywp-lrule p.cond em{margin-right:8px}
+.ywp-lbar{display:block;height:2px;margin-top:10px;border-radius:1px;background:var(--line);overflow:hidden}
+.ywp-lbar b{display:block;height:100%;background:var(--acc);transform-origin:0 50%}
+.ywp-lcond{width:100%;margin-top:18px;min-height:50px;border-radius:25px}
+.ywp-lsafe{display:flex;align-items:center;gap:14px;width:100%;margin-top:auto;padding-top:22px}
+.ywp-lsafe-t{flex:1;min-width:0}
+.ywp-lsafe-t b{display:block;font-size:14.5px;font-weight:800}
+.ywp-lsafe-t small{display:block;font-size:12px;color:var(--sub)}
+.ywp-hold{position:relative;width:64px;height:64px;flex:none;border-radius:50%;display:grid;place-items:center;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.ywp-hold svg{position:absolute;inset:2px;width:60px;height:60px;transform:rotate(-90deg)}
+.ywp-hold circle{fill:none;stroke-width:2.5}
+.ywp-hold .bg{stroke:var(--line);fill:var(--soft)}
+.ywp-hold .fg{stroke:var(--acc);stroke-dasharray:100;stroke-dashoffset:100}
+.ywp-hold span{position:relative;color:var(--ink)}
 .ywp-hold span svg{position:static;width:22px;height:22px;transform:none}
 .ywp-hold.down{transform:scale(.95)}
-.ywp-lsafe-t{flex:1;min-width:0}
-.ywp-lsafe-t b{display:block;font-size:15px;font-weight:800}
-.ywp-lsafe-t small{font-size:12.5px;color:#9AA9CF}
-.ywp-lnk{margin-left:4px;font-size:12.5px;font-weight:750;color:#C7D6FF;text-decoration:underline;text-underline-offset:3px;min-height:32px}
-.ywp-ltype{display:flex;align-items:flex-end;gap:8px;width:100%;margin-top:10px}
+.ywp-lnk{min-height:44px;padding:0 14px;border-radius:22px;font-size:13px;font-weight:700;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.ywp-ltype{display:flex;align-items:flex-end;gap:8px;width:100%;margin-top:6px}
 .ywp-ltype[hidden]{display:none}
 .ywp-ltype label{flex:1}
-.ywp-ltype span{display:block;margin:0 4px 5px;font-size:12px;font-weight:700;color:#9AA9CF}
-.ywp-ltype input{width:100%;height:46px;padding:0 14px;border:0;border-radius:14px;background:rgba(0,0,0,.34);box-shadow:inset 0 0 0 1px rgba(190,215,255,.18);color:#EAF1FF;font:inherit;font-size:15px;outline:none}
-.ywp-lfoot{margin:12px 6px 0;font-size:11.5px;line-height:1.6;color:#7889B0;text-align:center}
+.ywp-ltype span{display:block;margin:0 4px 5px;font-size:12px;font-weight:700;color:var(--sub)}
+.ywp-ltype input{width:100%;height:48px;padding:0 14px;border:0;border-radius:14px;background:rgba(0,0,0,.34);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);font:inherit;font-size:16px;outline:none}
+.ywp-lfoot{margin:12px 0 0;font-size:11.5px;line-height:1.6;color:var(--dim);text-align:center}
 /* 鬧鐘 */
-.ywp-alarm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(3,6,18,.62);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);opacity:0;transition:opacity .3s}
+.ywp-alarm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.62);opacity:0;transition:opacity .25s ease-out}
 .ywp-alarm.on{opacity:1}
-.ywp-acard{width:100%;padding:26px 20px 18px;border-radius:32px;text-align:center;display:flex;flex-direction:column;align-items:center;background:radial-gradient(90% 60% at 50% 0%,rgba(255,193,94,.22),transparent 70%),rgba(18,26,62,.96);box-shadow:0 30px 70px -20px rgba(0,0,0,.9),inset 0 0 0 1px rgba(190,215,255,.16)}
-.ywp-acard small{margin-top:12px;font-size:12.5px;font-weight:700;color:#C9D3F5}
-.ywp-atime{font-size:56px;line-height:1.1;font-weight:300;font-variant-numeric:tabular-nums}
-.ywp-acard p{margin:2px 0 0;font-size:15px;color:#DCE4FF}
+.ywp-acard{width:100%;padding:26px 20px 18px;border-radius:28px;text-align:center;display:flex;flex-direction:column;align-items:center;background:var(--panel);box-shadow:0 30px 70px -20px rgba(0,0,0,.9),inset 0 0 0 1px var(--line)}
+.ywp-acard .ywp-lav{width:52px;height:52px;font-size:20px}
+.ywp-acard small{margin-top:12px;font-size:12.5px;font-weight:700;color:var(--sub)}
+.ywp-atime{font-family:var(--serif);font-size:60px;line-height:1.1;font-weight:400;font-variant-numeric:tabular-nums}
+.ywp-acard p{margin:2px 0 0;font-size:15px;color:var(--ink)}
 .ywp-acard .ywp-cact{width:100%;margin-top:20px}
 /* 抽屜 */
 .ywp-sheet{position:absolute;inset:0;display:flex;align-items:flex-end}
-.ywp-scrim{position:absolute;inset:0;background:rgba(3,6,18,.55);opacity:0;transition:opacity .25s}
+.ywp-scrim{position:absolute;inset:0;background:rgba(0,0,0,.55);opacity:0;transition:opacity .22s}
 .ywp-sheet.on .ywp-scrim{opacity:1}
-.ywp-panel{position:relative;width:100%;max-height:88%;overflow-y:auto;padding:8px 16px calc(env(safe-area-inset-bottom,0px) + 18px);border-radius:28px 28px 0 0;background:linear-gradient(180deg,#131D47,#0A1230);box-shadow:0 -20px 50px -20px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.08);transform:translateY(100%);transition:transform .38s cubic-bezier(.2,.85,.2,1)}
+.ywp-panel{position:relative;width:100%;max-height:88%;overflow-y:auto;padding:8px 16px calc(env(safe-area-inset-bottom,0px) + 18px);border-radius:26px 26px 0 0;background:var(--panel);box-shadow:0 -20px 50px -20px rgba(0,0,0,.8),inset 0 1px 0 var(--line);transform:translateY(100%);transition:transform .3s ease-out}
 .ywp-sheet.on .ywp-panel{transform:none}
-.ywp-grab{width:38px;height:5px;margin:0 auto 10px;border-radius:3px;background:rgba(255,255,255,.22)}
+.ywp-grab{width:38px;height:5px;margin:0 auto 10px;border-radius:3px;background:var(--line)}
 .ywp-sh{display:flex;align-items:center;gap:12px}
 .ywp-sh h3{flex:1;margin:0;font-size:18px;font-weight:800}
-.ywp-x{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.07)}
+.ywp-x{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--soft)}
 .ywp-x svg{width:16px;height:16px;stroke-width:2.2}
-.ywp-panel h4{margin:18px 4px 8px;font-size:12.5px;font-weight:800;color:#9AA9CF;letter-spacing:.04em}
-.ywp-grp{border-radius:20px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(190,215,255,.12)}
+.ywp-panel h4{margin:18px 4px 8px;font-size:13px;font-weight:800;color:var(--sub)}
+.ywp-grp{border-radius:18px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
 .ywp-row{display:flex;align-items:center;gap:10px;min-height:60px;padding:8px 12px 8px 14px;cursor:default}
-.ywp-row+.ywp-row{box-shadow:inset 0 1px 0 rgba(190,215,255,.1)}
+.ywp-row+.ywp-row{box-shadow:inset 0 1px 0 var(--line)}
 .ywp-row>span{flex:1;min-width:0}
 .ywp-row b{display:block;font-size:14.5px;font-weight:750}
-.ywp-row small{display:block;font-size:12px;color:#8C9BC2;line-height:1.45}
-.ywp-row select{max-width:150px;height:40px;padding:0 10px;border:0;border-radius:12px;background:rgba(0,0,0,.3);box-shadow:inset 0 0 0 1px rgba(190,215,255,.16);color:#EAF1FF;font:inherit;font-size:13px}
-.ywp-row select option{background:#0E1636}
-.ywp-pv{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(190,215,255,.18)}
+.ywp-row small{display:block;font-size:12px;color:var(--sub);line-height:1.45}
+label.ywp-row{cursor:pointer}
+.ywp-row select{appearance:none;-webkit-appearance:none;max-width:150px;height:44px;padding:0 30px 0 12px;border:0;border-radius:12px;color:var(--ink);font:inherit;font-size:13px;
+  background:rgba(0,0,0,.3) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23aab' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 11px center;box-shadow:inset 0 0 0 1px var(--line)}
+.ywp-row select option{background:#14132a;color:#fff}
+.ywp-pv{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
 .ywp-pv svg{width:14px;height:14px}
-.ywp-sw{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:50px;height:30px;margin:0;border-radius:15px;background:rgba(255,255,255,.16);cursor:pointer;transition:background .25s}
-.ywp-sw::after{content:"";position:absolute;top:2px;left:2px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35);transition:transform .3s cubic-bezier(.3,1.3,.5,1)}
-.ywp-sw:checked{background:#34C759}
+.ywp-sw{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:50px;height:30px;margin:0;border-radius:15px;background:rgba(255,255,255,.16);cursor:pointer;transition:background .2s}
+.ywp-sw::after{content:"";position:absolute;top:2px;left:2px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35);transition:transform .2s ease-out}
+.ywp-sw:checked{background:var(--acc)}
 .ywp-sw:checked::after{transform:translateX(20px)}
-.ywp-note{margin:10px 6px 0;font-size:12px;line-height:1.6;color:#7889B0}
+.ywp-note{margin:10px 6px 0;font-size:12px;line-height:1.6;color:var(--dim)}
 .ywp-two{display:flex;gap:8px;margin-top:14px}
 .ywp-two .ywp-b{flex:1}
-@media (prefers-reduced-motion:reduce){.ywp-card,.ywp-panel,.ywp-lock,.ywp-alarm,.ywp-scrim{transition:none}.ywp-lbg i{animation:none}}
+@media (prefers-reduced-motion:reduce){.ywp-card,.ywp-panel,.ywp-lock,.ywp-alarm,.ywp-scrim,.ywp-sw::after{transition:none}}
 `;
 
   window.YWPhoneActions = Object.freeze({

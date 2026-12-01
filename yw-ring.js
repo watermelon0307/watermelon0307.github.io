@@ -307,6 +307,16 @@
         return tx("readwrite", (st) => st.put(rec)).then(() => refreshCustom()).then(() => { emit(); return strip(rec); });
       });
     },
+    /** 波形（編輯鈴聲時畫在畫面上）：回傳 n 個 0～1 的峰值 */
+    peaks(id, n) {
+      n = Math.max(8, Math.min(240, n | 0 || 80));
+      return getBuffer(id).then((buf) => {
+        const d = buf.getChannelData(0), step = Math.max(1, Math.floor(d.length / n)), out = [];
+        let mx = 0.0001;
+        for (let i = 0; i < n; i++) { let m = 0; const a = i * step, b = Math.min(d.length, a + step); for (let j = a; j < b; j += 8) { const v = Math.abs(d[j]); if (v > m) m = v; } out.push(m); if (m > mx) mx = m; }
+        return out.map((v) => v / mx);
+      });
+    },
     update(id, patch) {
       return tx("readonly", (st) => st.get(id)).then((rec) => {
         if (!rec) throw new Error("找不到這個鈴聲");

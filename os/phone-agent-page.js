@@ -8,14 +8,25 @@
   var TOP = (function () { try { return window.top; } catch (e) { return window; } })();
   var A = function () { try { return TOP.YWPhoneAgent || null; } catch (e) { return null; } };
   var toastT = 0;
+  document.addEventListener('keydown', function (e) { if (e.key === 'Tab') { var r = $('#airoot'); if (r) r.setAttribute('data-kbd', ''); } });
+  document.addEventListener('pointerdown', function () { var r = $('#airoot'); if (r) r.removeAttribute('data-kbd'); });
   function toast(t) { var el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, 2800); }
-  function sec(t, en, id) { return '<h3 class="sec"' + (id ? ' id="' + id + '"' : '') + '><i></i>' + esc(t) + '<em>' + esc(en) + '</em><b></b></h3>'; }
+  function sec(t, en, id) { return '<h3 class="sec"' + (id ? ' id="' + id + '"' : '') + '>' + esc(t) + '<b></b></h3>'; }
   function avatar(c) { var n = Array.from(String(c.name || '?')).slice(-1)[0]; return '<span class="vav">' + (c.avatar ? '<img src="' + esc(c.avatar) + '" alt="">' : esc(n)) + '</span>'; }
   function sw(attr, label, sub, on, cls) { return '<label class="' + (cls || 'psw') + '"><span><b>' + esc(label) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span><input type="checkbox" class="sw" ' + attr + (on ? ' checked' : '') + '></label>'; }
   function seg(name, items, cur) {
     return '<div class="vseg" role="group" data-pseg="' + name + '">' + items.map(function (it) { return '<button type="button" data-v="' + esc(it[0]) + '" aria-pressed="' + (String(it[0]) === String(cur)) + '">' + esc(it[1]) + (it[2] ? '<small>' + esc(it[2]) + '</small>' : '') + '</button>'; }).join('') + '</div>';
   }
   var p2 = function (n) { return ('0' + n).slice(-2); };
+  // 24 小時制的時、分選單（不用瀏覽器的時間輸入框，避免顯示成 01:00 AM）
+  function tsel(k, v) {
+    var m = String(v || '01:00').match(/^(\d{1,2}):(\d{2})$/) || [0, '1', '00'], hh = +m[1], mm = +m[2], o = '', i;
+    for (i = 0; i < 24; i++) o += '<option value="' + i + '"' + (i === hh ? ' selected' : '') + '>' + p2(i) + '</option>';
+    var ms = '';
+    var list = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]; if (list.indexOf(mm) < 0) { list.push(mm); list.sort(function (a, b) { return a - b; }); }
+    list.forEach(function (x) { ms += '<option value="' + x + '"' + (x === mm ? ' selected' : '') + '>' + p2(x) + '</option>'; });
+    return '<span class="tsel"><select data-cfh="' + k + '" aria-label="' + (k === 'from' ? '開始的時' : '結束的時') + '">' + o + '</select><i>:</i><select data-cfm="' + k + '" aria-label="' + (k === 'from' ? '開始的分' : '結束的分') + '">' + ms + '</select></span>';
+  }
   function when(ts) { var d = new Date(ts), now = new Date(); var same = d.toDateString() === now.toDateString(); return (same ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
   var CK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>', XX = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg>';
 
@@ -28,12 +39,12 @@
     var S = ag.settings, h = '';
     var allowed = state.chars.filter(function (c) { var p = S.chars[c.id]; return p && (p.operate || p.lock); }).length;
     var today = S.lockCount && S.lockCount.day === new Date().getFullYear() + '-' + p2(new Date().getMonth() + 1) + '-' + p2(new Date().getDate()) ? S.lockCount.n : 0;
-    h += '<section class="phero"><span class="pphone" aria-hidden="true"></span>' +
+    var names = state.chars.filter(function (c) { var p = S.chars[c.id]; return p && (p.operate || p.lock); }).map(function (c) { return c.name; });
+    h += '<section class="phero">' +
       '<h2>讓 TA 幫你照顧手機</h2>' +
       '<p>這裡控制的是<b>餘溫裡的手機</b>，不會碰到你真的手機。全部預設關閉，每位角色分開授權，隨時可以關掉。</p>' +
-      '<div class="vstat"><div><em>已授權</em><b class="' + (allowed ? 'ok' : '') + '">' + allowed + ' 位角色</b></div>' +
-      '<div><em>今天鎖機</em><b class="' + (today >= S.lockPerDay ? 'warn' : '') + '">' + today + ' / ' + S.lockPerDay + ' 次</b></div>' +
-      '<div><em>夜間門禁</em><b class="' + (S.curfew.on ? 'ok' : '') + '">' + (S.curfew.on ? S.curfew.from + ' 起' : '關閉') + '</b></div></div>' +
+      '<svg class="pdraw" viewBox="0 0 342 74" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 62c28 0 36-34 62-34s30 22 54 22 26-30 52-30 22 24 50 24 30-20 56-20 22 10 38 10" opacity=".55"/><rect x="238" y="12" width="34" height="54" rx="8"/><path d="M249 18h12M255 56h.01"/><circle cx="62" cy="30" r="9"/><path d="M62 39v8M52 62c2-9 8-14 10-14s8 5 10 14" /></svg>' +
+      '<p class="pnow">' + (names.length ? esc(names.join('、')) + ' 已經被你授權。' : '現在還沒有授權任何角色。') + (S.curfew.on ? '夜間門禁 ' + esc(S.curfew.from) + ' 起，' : '夜間門禁關閉，') + '今天鎖了 ' + today + '／' + S.lockPerDay + ' 次。</p>' +
       (S.lock ? '<div class="plocked"><span>手機正鎖著，' + esc(when(S.lock.until)) + ' 自動打開</span><button type="button" class="btn" data-pa="unlock">現在解鎖</button></div>' : '') +
       '</section>';
 
@@ -68,7 +79,7 @@
     h += sec('夜間門禁', 'CURFEW', 'curfew');
     var cf = S.curfew, by = cf.by || (state.chars[0] && state.chars[0].id) || '';
     h += '<div class="gc"><div class="pgrp">' + sw('data-cf="on"', '開啟夜間門禁', '到點由 TA 提醒，可以「再五分鐘」一次，之後鎖到時段結束', cf.on) + '</div>' +
-      '<div class="pfld"><div class="ptimes"><label><span>從</span><input type="time" data-cft="from" value="' + esc(cf.from) + '"></label><label><span>到</span><input type="time" data-cft="to" value="' + esc(cf.to) + '"></label></div></div>' +
+      '<div class="pfld"><div class="ptimes"><div class="tl"><span>從</span>' + tsel('from', cf.from) + '</div><div class="tl"><span>到</span>' + tsel('to', cf.to) + '</div></div></div>' +
       '<div class="pfld"><b>由誰提醒你</b><div class="vsel"><select data-cfby aria-label="由誰提醒你">' + state.chars.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === by ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></div></div>' +
       '<div class="pfld"><button type="button" class="btn block" data-pa="test">60 秒測試鎖機</button></div></div>';
     h += '<p class="note">門禁是你自己設的作息，不受上面「一次最長」的限制；中途緊急解鎖的話，這一晚就不會再鎖，並記一筆在紀錄裡。</p>';
@@ -87,7 +98,7 @@
     h += '<div class="gc plog">' + (S.log.length ? '<ul>' + S.log.slice(0, 40).map(function (x) {
       return '<li><time datetime="' + new Date(x.at).toISOString() + '">' + esc(when(x.at)) + '</time><p><b>' + esc(nameOf(x.by)) + '</b> ' + esc(x.text) + '</p><span class="st ' + (x.ok ? 'ok' : 'no') + '" aria-label="' + (x.ok ? '完成' : '沒有執行') + '">' + (x.ok ? CK : XX) + '</span></li>';
     }).join('') + '</ul>' : '<p class="empty">還沒有紀錄。</p>') + '</div>';
-    if (S.log.length) h += '<p class="note">' + (vio ? '這一週門禁時段緊急解鎖 ' + vio + ' 次。' : '') + '紀錄只存在這台裝置。</p><div style="margin:8px 4px 0"><button type="button" class="btn bad block" data-pa="clear">清除紀錄</button></div>';
+    if (S.log.length) h += '<p class="note">' + (vio ? '這一週門禁時段緊急解鎖 ' + vio + ' 次。' : '') + '紀錄只存在這台裝置。</p><button type="button" class="pclear" data-pa="clear">清除紀錄</button>';
 
     // 原生
     h += sec('做成 App 之後', 'NATIVE');
@@ -138,7 +149,7 @@
     if (s.matches('[data-pp]')) { ag.setPerm(s.getAttribute('data-id'), s.getAttribute('data-pp'), s.checked); render(); toast((s.checked ? '已允許 ' : '已關閉 ') + nameOf(s.getAttribute('data-id')) + (s.getAttribute('data-pp') === 'lock' ? ' 鎖手機' : ' 操作手機')); return; }
     if (s.matches('[data-pc]')) { var c = {}; c[s.getAttribute('data-pc')] = s.checked; ag.save({ cats: c }); return; }
     if (s.matches('[data-cf]')) { ag.save({ curfew: { on: s.checked, by: ($('[data-cfby]') || {}).value || '' } }); render(); toast(s.checked ? '夜間門禁已開啟' : '夜間門禁已關閉'); return; }
-    if (s.matches('[data-cft]')) { var o = {}; o[s.getAttribute('data-cft')] = s.value || (s.getAttribute('data-cft') === 'from' ? '01:00' : '07:00'); if (o.from === ag.settings.curfew.to || o.to === ag.settings.curfew.from) { toast('開始和結束不能一樣'); render(); return; } ag.save({ curfew: o }); toast('門禁時段：' + ag.settings.curfew.from + '–' + ag.settings.curfew.to); return; }
+    if (s.matches('[data-cfh],[data-cfm]')) { var kk = s.getAttribute('data-cfh') || s.getAttribute('data-cfm'), hs = $('[data-cfh="' + kk + '"]'), ms2 = $('[data-cfm="' + kk + '"]'), o = {}; o[kk] = p2(hs.value) + ':' + p2(ms2.value); if (o.from === ag.settings.curfew.to || o.to === ag.settings.curfew.from) { toast('開始和結束不能一樣'); render(); return; } ag.save({ curfew: o }); toast('門禁時段：' + ag.settings.curfew.from + '–' + ag.settings.curfew.to); return; }
     if (s.matches('[data-cfby]')) { ag.save({ curfew: { by: s.value } }); return; }
     if (s.matches('[data-demoby]')) { state.demoBy = s.value; return; }
   });
