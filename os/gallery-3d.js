@@ -2,10 +2,15 @@
  * 把 21 項角色模擬數值做成藝術品，後 3 項（愉悅度／喚醒度／穩定度）控制全局：色溫、動態速度、對稱與規律。
  *   midnight 午夜序曲：光學玻璃水晶星芒結晶，21 晶簇依數值分 5 段（<20 短而透明 … 80–100 大型＋次級晶體）。
  *   sculpture 黑色雕塑：黑曜石錯位切層，21 層；完整／解構（銘牌）／重組（沙盒，只改排列、不改數值）。
+ *   galaxy 液態銀河、conservatory 玻璃花房：各自在 gallery-galaxy.js / gallery-conservatory.js，
+ *     由 mount() 交給該館的模組（layout / frame / 指標事件 / set / 銘牌位置），共用這裡的渲染器、相機、時間軸與匯出。
  * 只改呈現，不改數值。
  *   window.IG3D.mount(el, hall, snap, opts, cb) / update(snap) / set(key, val) / pick / capture(w, h) / unmount()
  */
 import * as T from '../vendor/three/three.min.js';
+import { buildGalaxy } from './gallery-galaxy.js';
+import { buildConservatory } from './gallery-conservatory.js';
+const BUILD = { galaxy: buildGalaxy, conservatory: buildConservatory };
 
 const TAU = Math.PI * 2;
 const REDUCE = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -22,7 +27,7 @@ function renderer() {
     R.toneMapping = T.ACESFilmicToneMapping;
     R.toneMappingExposure = 1.05;
     R.shadowMap.enabled = true;
-    R.shadowMap.type = T.PCFSoftShadowMap;
+    R.shadowMap.type = T.PCFShadowMap;
   } catch (e) { R = null; }
   return R;
 }
@@ -62,12 +67,17 @@ const DUST = {
 
 const HALLS = {
   midnight: { bg: ['#080E1C', '#192D4E'], day: ['#192D4E', '#42699D'], glass: '#95B9E7', hi: '#E2EFFF', gold: '#E8D1A4', deep: '#42699D' },
-  sculpture: { bg: ['#101012', '#292B31'], day: ['#484951', '#737781'], stone: '#101012', edge: '#D0C9BD', hi: '#E4E5E8' }
+  sculpture: { bg: ['#101012', '#292B31'], day: ['#484951', '#737781'], stone: '#101012', edge: '#D0C9BD', hi: '#E4E5E8' },
+  galaxy: { env: ['#84A5DF', '#090F1D', '#F4E8DC'] },
+  conservatory: { env: ['#F4DDBA', '#192522', '#D9C3A0'] }
 };
 
+const PR0 = () => Math.min(2, window.devicePixelRatio || 1);
 function mount(el, hall, snap, opts, cb) {
   unmount();
   const r = renderer(); if (!r) return false;
+  // 每次進館都從裝置的像素比開始（上一館可能因為效能自動降過）
+  if (r.getPixelRatio() !== PR0()) r.setPixelRatio(PR0());
   opts = Object.assign({ day: false, material: 0 }, opts || {});
   cb = cb || {};
   const H = HALLS[hall] || HALLS.midnight;
@@ -77,7 +87,7 @@ function mount(el, hall, snap, opts, cb) {
   const scene = new T.Scene();
   const cam = new T.PerspectiveCamera(34, w / h, 0.1, 100);
   const world = new T.Group(); scene.add(world);
-  const env = hall === 'sculpture' ? envMap(r, '#737781', '#101012', '#E4D4B9') : envMap(r, '#95B9E7', '#080E1C', '#E8D1A4');
+  const env = H.env ? envMap(r, H.env[0], H.env[1], H.env[2]) : hall === 'sculpture' ? envMap(r, '#737781', '#101012', '#E4D4B9') : envMap(r, '#95B9E7', '#080E1C', '#E8D1A4');
   scene.environment = env;
   const vals = () => (ctx && ctx.snap ? ctx.snap.values : snap.values);
   const ax = () => { const v = vals(); return { val: v[21] / 100, aro: v[22] / 100, stab: v[23] / 100 }; };
@@ -89,9 +99,11 @@ function mount(el, hall, snap, opts, cb) {
   const amb = new T.AmbientLight(0xffffff, 0.25); scene.add(amb);
   let spot = null;
   const items = [];   // { idx, obj, mats, base, dir, sec }
-  let dust = null, core = null, base = null, floor = null;
+  let dust = null, core = null, base = null, floor = null, mod = null;
 
-  if (hall === 'midnight') {
+  if (BUILD[hall]) {
+    // 液態銀河／玻璃花房：場景在 state 建好之後由模組蓋（見下方）
+  } else if (hall === 'midnight') {
     cam.position.set(0, 0.2, 9.2);
     core = new T.Mesh(new T.IcosahedronGeometry(0.34, 2), new T.MeshPhysicalMaterial({ color: C(H.hi), emissive: C(H.gold), emissiveIntensity: 0.6, roughness: 0.05, metalness: 0, clearcoat: 1, transparent: true, opacity: 0.9, envMapIntensity: 2 }));
     world.add(core);
@@ -133,12 +145,20 @@ function mount(el, hall, snap, opts, cb) {
     { name: '玄武岩', color: '#1A1B1F', rough: 0.85, metal: 0.0 },
     { name: '鏡面黑', color: '#0A0A0C', rough: 0.04, metal: 0.65 }
   ];
+  // 液態銀河／玻璃花房：交給該館的模組蓋場景，共用上面的相機、燈光、state
+  if (BUILD[hall]) {
+    mod = BUILD[hall]({ T, r, scene, cam, world, items, lights: { key, rim, amb }, el, H, env, vals, ax, defs, state, cb, opts, REDUCE, TAU, C, rng, fib, dustGeo, DUST, rayAt: (x, y) => rayAt(x, y), setMode: (m) => setMode(m) });
+    dust = mod.dust || null; spot = mod.spot || null;
+    state.dist = mod.dist || cam.position.z;
+  }
+  const DMIN = (mod && mod.dmin) || 5.5, DMAX = (mod && mod.dmax) || 14;
   function layout() {
     const v = vals(), A = ax();
     const warm = C('#E8D1A4'), cool = C('#7FA3DA'), tint = cool.clone().lerp(warm, A.val);
     key.color.copy(C('#FFFFFF').lerp(tint, 0.55));
     if (spot) spot.color.copy(C('#FFFFFF').lerp(A.val > 0.5 ? C('#F2DFC0') : C('#B9CBEA'), Math.abs(A.val - 0.5) * 1.6));
-    if (hall === 'midnight') {
+    if (mod) mod.layout(v, A);
+    else if (hall === 'midnight') {
       const jit = rng(42);
       items.forEach((it, i) => {
         const x = v[i] || 0, t = tier(x), len = Math.min(2.2, 0.42 + x / 100 * 1.65), rad = 0.07 + x / 100 * 0.09;
@@ -179,10 +199,14 @@ function mount(el, hall, snap, opts, cb) {
 
   // ---------- 互動 ----------
   const ray = new T.Raycaster(), ndc = new T.Vector2();
-  function hit(cx, cy) {
+  function rayAt(cx, cy) {
     const rect = r.domElement.getBoundingClientRect();
     ndc.set(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1);
     ray.setFromCamera(ndc, cam);
+    return ray;
+  }
+  function hit(cx, cy) {
+    rayAt(cx, cy);
     const list = []; items.forEach(it => { list.push(it.mesh); if (it.sec) it.sec.forEach(s => s.visible && list.push(s)); });
     const h0 = ray.intersectObjects(list, false)[0];
     return h0 ? h0.object.userData.idx : -1;
@@ -192,35 +216,45 @@ function mount(el, hall, snap, opts, cb) {
   dom.addEventListener('pointerdown', (e) => {
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try { dom.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
-    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); drag = null; clearTimeout(longT); return; }
+    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); if (mod && mod.up && drag) mod.up(drag, e, true); drag = null; clearTimeout(longT); return; }
     drag = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false };
+    if (mod && mod.down) mod.down(drag, e);
     const i = hit(e.clientX, e.clientY);
-    if (i >= 0) longT = setTimeout(() => { if (drag && !drag.moved) { drag.long = true; state.iso = state.iso === i ? -1 : i; cb.iso && cb.iso(state.iso); } }, 520);
+    if (i >= 0 || (mod && mod.long)) longT = setTimeout(() => {
+      if (!drag || drag.moved) return;
+      drag.long = true;
+      if (mod && mod.long) mod.long(i, drag); else { state.iso = state.iso === i ? -1 : i; cb.iso && cb.iso(state.iso); }
+    }, 520);
   });
   dom.addEventListener('pointermove', (e) => {
     if (!ptrs.has(e.pointerId)) return;
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (ptrs.size === 2 && pinch0) {
       const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y), k = d / pinch0; pinch0 = d;
+      if (mod && mod.pinch && mod.pinch(k)) return;
       if (hall === 'midnight' && state.mode === 'whole' && k > 1.08) setMode('explode');
       else if (hall === 'midnight' && state.mode === 'explode' && k < 0.92) setMode('whole');
-      state.dist = Math.max(5.5, Math.min(14, state.dist / Math.pow(k, 0.8))); return;
+      state.dist = Math.max(DMIN, Math.min(DMAX, state.dist / Math.pow(k, 0.8))); return;
     }
     if (!drag) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
     if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 6) { drag.moved = true; clearTimeout(longT); }
+    if (mod && mod.drag && mod.drag(drag, dx, dy, e)) return;
     if (state.light) { const p = (spot || key).position; p.x = Math.max(-7, Math.min(7, p.x + dx * 0.03)); p.z = Math.max(-6, Math.min(7, p.z + dy * 0.03)); return; }
     state.ry += dx * 0.009; state.rx = Math.max(-0.9, Math.min(1.0, state.rx + dy * 0.005)); state.vy = dx * 0.0015;
   });
   const up = (e) => {
     if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId); clearTimeout(longT);
     if (ptrs.size) return; pinch0 = 0;
-    const d = drag; drag = null; if (!d || d.long) return;
-    if (!d.moved) { const i = hit(e.clientX, e.clientY); if (i >= 0) { state.pulse[i] = 1; cb.pick && cb.pick(i); } else if (state.iso >= 0) { state.iso = -1; cb.iso && cb.iso(-1); } }
+    const d = drag; drag = null; if (mod && mod.up && d) mod.up(d, e, false); if (!d || d.long) return;
+    if (!d.moved) {
+      if (mod && mod.tap) { mod.tap(e, hit(e.clientX, e.clientY)); return; }
+      const i = hit(e.clientX, e.clientY); if (i >= 0) { state.pulse[i] = 1; cb.pick && cb.pick(i); } else if (state.iso >= 0) { state.iso = -1; cb.iso && cb.iso(-1); }
+    }
   };
   dom.addEventListener('pointerup', up); dom.addEventListener('pointercancel', up);
-  dom.addEventListener('wheel', (e) => { e.preventDefault(); state.dist = Math.max(5.5, Math.min(14, state.dist * (1 + e.deltaY * 0.001))); }, { passive: false });
-  const ro = new ResizeObserver(() => { const W2 = el.clientWidth, H2 = el.clientHeight; if (!W2 || !H2) return; r.setSize(W2, H2, false); cam.aspect = W2 / H2; cam.updateProjectionMatrix(); });
+  dom.addEventListener('wheel', (e) => { e.preventDefault(); state.dist = Math.max(DMIN, Math.min(DMAX, state.dist * (1 + e.deltaY * 0.001))); }, { passive: false });
+  const ro = new ResizeObserver(() => { const W2 = el.clientWidth, H2 = el.clientHeight; if (!W2 || !H2) return; r.setSize(W2, H2, false); cam.aspect = W2 / H2; cam.updateProjectionMatrix(); if (mod && mod.resize) mod.resize(W2, H2); });
   ro.observe(el);
 
   function setMode(m) {
@@ -233,14 +267,34 @@ function mount(el, hall, snap, opts, cb) {
   // ---------- 動畫 ----------
   const clock = new T.Clock(); let raf = 0, alive = true;
   const tmp = new T.Vector3(), proj = new T.Vector3();
+  // 依實際幀率自動降級：先降像素比（2 → 1.5 → 1.25 → 1），還是太慢就請該館的模組關掉次要效果
+  const perf = { n: 0, t: 0, warm: 0, lvl: 0 };
+  function watchPerf(raw) {
+    perf.warm += raw; if (perf.warm < 2.5) return;
+    perf.n++; perf.t += raw; if (perf.t < 2) return;
+    const f = perf.n / perf.t; perf.n = 0; perf.t = 0;
+    if (f >= 45) return;
+    const pr = r.getPixelRatio();
+    if (pr > 1.01) {
+      const np = Math.max(1, pr > 1.6 ? 1.5 : pr > 1.3 ? 1.25 : 1); r.setPixelRatio(np);
+      // 點粒子的大小是以畫素計，跟著像素比一起縮
+      scene.traverse(o => { const u = o.material && o.material.uniforms; if (u && u.uSize) u.uSize.value *= np / pr; });
+      if (mod && mod.resize) mod.resize(el.clientWidth, el.clientHeight);
+      return;
+    }
+    if (f < 32 && mod && mod.degrade && perf.lvl < 2) { perf.lvl++; mod.degrade(perf.lvl); }
+  }
   function frame() {
     if (!alive) return;
-    const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime, A = ax();
+    const raw = clock.getDelta();
+    const dt = Math.min(0.05, raw), t = clock.elapsedTime, A = ax();
+    watchPerf(Math.min(raw, 0.5));
     const speed = state.freeze ? 0 : (0.25 + A.aro * 1.4) * (REDUCE ? 0.2 : 1);
     if (!drag && state.auto) { state.ry += (0.0016 + state.vy) * speed; state.vy *= 0.95; }
     world.rotation.set(state.rx, state.ry, 0);
     cam.position.z += (state.dist - cam.position.z) * 0.1;
-    if (hall === 'midnight') {
+    if (mod) mod.frame(t, dt, A, speed, !!drag);
+    else if (hall === 'midnight') {
       const ex = state.mode === 'explode' ? 1.25 : 0;
       items.forEach((it, i) => {
         const wob = (1 - A.stab) * 0.08 * Math.sin(t * speed * 1.3 + it.wob);
@@ -274,13 +328,15 @@ function mount(el, hall, snap, opts, cb) {
       if (spot) spot.target.position.set(0, -0.4, 0);
     }
     if (dust) { dust.material.uniforms.uT.value = t; dust.rotation.y = t * 0.02 * (0.3 + A.aro); }
+    if (mod && mod.pre) mod.pre();
     r.render(scene, cam);
     // 銘牌位置（解構模式顯示）
     if (cb.labels) {
       const out = [];
       world.updateMatrixWorld();
       items.forEach((it, i) => {
-        if (hall === 'midnight') { tmp.copy(it.target).multiplyScalar(0.32 + it.off + (it.len || 1) * 0.9); proj.copy(tmp).applyMatrix4(world.matrixWorld); }
+        if (mod) mod.label(it, i, proj);
+        else if (hall === 'midnight') { tmp.copy(it.target).multiplyScalar(0.32 + it.off + (it.len || 1) * 0.9); proj.copy(tmp).applyMatrix4(world.matrixWorld); }
         else { proj.set(0, 0, 0).applyMatrix4(it.obj.matrixWorld); proj.x += (it.mesh.scale.x * 0.5); }
         proj.project(cam);
         out.push({ i, x: (proj.x * 0.5 + 0.5), y: (-proj.y * 0.5 + 0.5), z: proj.z });
@@ -289,28 +345,51 @@ function mount(el, hall, snap, opts, cb) {
     }
     raf = requestAnimationFrame(frame);
   }
-  frame();
+  // 先在背景把 shader 編好再開始畫，畫面淡入（不讓第一格卡住主執行緒）
+  dom.style.opacity = '0'; dom.style.transition = REDUCE ? 'none' : 'opacity .7s cubic-bezier(.22,1,.36,1)';
+  const go = () => { if (!alive) return; clock.getDelta(); frame(); requestAnimationFrame(() => { dom.style.opacity = '1'; }); };
+  let par = false; try { par = !!(r.extensions && r.extensions.has('KHR_parallel_shader_compile')); } catch (e) { par = false; }
+  try { if (par && r.compileAsync) r.compileAsync(scene, cam).then(go, go); else requestAnimationFrame(go); } catch (e) { go(); }
 
   ctx = {
-    hall, snap, state, r, scene, cam, world, items, lights: { key, rim, amb, spot }, dust, env, el,
+    hall, snap, state, r, scene, cam, world, items, lights: { key, rim, amb, spot }, dust, env, el, mod,
     update(s) { ctx.snap = s; layout(); },
     set(k, v) {
+      if (mod && mod.set) { const o = mod.set(k, v); if (o !== undefined) return o; }
       if (k === 'mode') return setMode(v);
       if (k === 'material') { state.matIdx = v; layout(); return STONES[v % STONES.length].name; }
       state[k] = v;
       if (k === 'day') { amb.intensity = v ? 0.7 : 0.25; key.intensity = hall === 'sculpture' ? (v ? 1.2 : 0.5) : (v ? 3 : 2.2); r.toneMappingExposure = v ? 1.25 : 1.05; }
     },
     stoneName() { return STONES[state.matIdx % STONES.length].name; },
-    capture(W2, H2) {
-      const ow = el.clientWidth, oh = el.clientHeight;
+    // 匯出／收藏縮圖：一律用像素比 1 畫成剛好 W2×H2（手機的像素比是 2～3，不能沿用，否則只拿到左上角一塊）
+    // o.canvas：回傳一張 2D 畫布（同步、可直接 drawImage）；否則回傳 PNG data URL
+    capture(W2, H2, o) {
+      o = o || {};
+      const ow = el.clientWidth || W2, oh = el.clientHeight || H2, pr = r.getPixelRatio();
+      r.setPixelRatio(1);
       r.setSize(W2, H2, false); cam.aspect = W2 / H2; cam.updateProjectionMatrix();
+      const restore = mod && mod.captureFrame ? mod.captureFrame(W2, H2) : null;
+      // 粒子以畫素計：依輸出高度等比放大，和畫面上看到的一樣
+      const pk = H2 / Math.max(1, oh * pr), sized = [];
+      scene.traverse(q => { const u = q.material && q.material.uniforms; if (u && u.uSize) { sized.push([u.uSize, u.uSize.value]); u.uSize.value *= pk; } });
+      if (mod && mod.pre) mod.pre(true);
       r.render(scene, cam);
-      const url = r.domElement.toDataURL('image/png');
-      r.setSize(ow, oh, false); cam.aspect = ow / oh; cam.updateProjectionMatrix();
-      return url;
+      let out;
+      if (o.canvas) { out = document.createElement('canvas'); out.width = W2; out.height = H2; out.getContext('2d').drawImage(r.domElement, 0, 0, W2, H2); }
+      else out = r.domElement.toDataURL('image/png');
+      sized.forEach(([u, v]) => { u.value = v; });
+      if (restore) restore();
+      r.setPixelRatio(pr); r.setSize(ow, oh, false); cam.aspect = ow / oh; cam.updateProjectionMatrix();
+      if (mod && mod.resize) mod.resize(ow, oh);
+      if (mod && mod.pre) mod.pre(true);
+      r.render(scene, cam);
+      return out;
     },
+    info() { return mod && mod.info ? mod.info() : {}; },
     stop() {
       alive = false; cancelAnimationFrame(raf); ro.disconnect(); clearTimeout(longT);
+      if (mod && mod.stop) mod.stop();
       scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
       env.dispose();
       if (dom.parentNode) dom.parentNode.removeChild(dom);
@@ -325,7 +404,8 @@ window.IG3D = {
   update: (s) => ctx && ctx.update(s),
   set: (k, v) => ctx && ctx.set(k, v),
   stoneName: () => ctx && ctx.stoneName(),
-  capture: (w, h) => ctx ? ctx.capture(w, h) : null,
+  capture: (w, h, o) => ctx ? ctx.capture(w, h, o) : null,
+  info: () => ctx ? ctx.info() : {},
   get mode() { return ctx ? ctx.state.mode : 'whole'; },
   // 給美化工坊、平行展館等外掛用：目前展出中的場景（沒有展出時是 null）與 three.js 本身
   ctx: () => ctx,

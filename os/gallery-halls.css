@@ -1,0 +1,107 @@
+/* 心象美術館 — 液態銀河、玻璃花房的配色與子選項列（由 gallery.js 動態載入，不改 gallery.css 的既有規則）
+   液態銀河 #090F1D #365F9E #84A5DF #CBD5E5 #F4E8DC #A99BD3
+   玻璃花房 #192522 #779A89 #A7C7AC #B78DA7 #D9C3A0 #F4DDBA #829DB8 #DCC6E3 */
+#igroot[data-hall="galaxy"] {
+  --bg0: #090F1D; --bg1: #1A2D52; --acc: #84A5DF; --hi: #F4E8DC; --gold: #F4E8DC; --ink: #EEF1F8; --sub: #AAB9D6; --dim: #7387AB;
+  --line: rgba(132, 165, 223, .16); --glass: rgba(11, 19, 38, .62);
+}
+#igroot[data-hall="galaxy"] .ig-bg {
+  background:
+    radial-gradient(60% 34% at 50% 36%, rgba(54, 95, 158, .5), transparent 72%),
+    radial-gradient(46% 26% at 80% 16%, rgba(169, 155, 211, .16), transparent 70%),
+    radial-gradient(40% 22% at 14% 58%, rgba(132, 165, 223, .1), transparent 70%),
+    linear-gradient(180deg, #0C1630 0%, #090F1D 52%, #05080F 100%);
+}
+#igroot[data-hall="galaxy"][data-day="1"] { --bg0: #2C4F86; --bg1: #6F92CF; --dim: rgba(244, 232, 220, .66); --sub: rgba(238, 241, 248, .84); --glass: rgba(30, 52, 92, .55); }
+#igroot[data-hall="galaxy"][data-day="1"] .ig-bg {
+  background:
+    radial-gradient(70% 40% at 50% 30%, rgba(203, 213, 229, .55), transparent 72%),
+    radial-gradient(40% 24% at 82% 14%, rgba(244, 232, 220, .4), transparent 70%),
+    linear-gradient(180deg, #84A5DF 0%, #4F76B5 48%, #233F6E 100%);
+}
+
+#igroot[data-hall="conservatory"] {
+  --bg0: #192522; --bg1: #2B3D36; --acc: #A7C7AC; --hi: #F4DDBA; --gold: #D9C3A0; --ink: #F2EEE5; --sub: #BBCBBE; --dim: #809789;
+  --line: rgba(167, 199, 172, .16); --glass: rgba(18, 29, 26, .66);
+}
+#igroot[data-hall="conservatory"] .ig-bg {
+  background:
+    radial-gradient(56% 36% at 50% 30%, rgba(119, 154, 137, .38), transparent 72%),
+    radial-gradient(42% 26% at 18% 12%, rgba(244, 221, 186, .1), transparent 70%),
+    radial-gradient(40% 22% at 84% 62%, rgba(183, 141, 167, .08), transparent 70%),
+    linear-gradient(180deg, #22332D 0%, #192522 50%, #0D1412 100%);
+}
+#igroot[data-hall="conservatory"][data-day="1"] { --bg0: #4E6B5E; --bg1: #8FB39A; --dim: rgba(244, 221, 186, .72); --sub: rgba(242, 238, 229, .86); --glass: rgba(42, 62, 54, .55); }
+#igroot[data-hall="conservatory"][data-day="1"] .ig-bg {
+  background:
+    radial-gradient(70% 42% at 50% 24%, rgba(244, 221, 186, .5), transparent 72%),
+    radial-gradient(44% 26% at 16% 10%, rgba(255, 246, 228, .35), transparent 70%),
+    linear-gradient(180deg, #A7C7AC 0%, #8FB09A 34%, #6E9282 54%, #2C4038 100%);
+}
+/* 白天的淺色背景上：標題、角色名、「模擬參數」標示改用深墨綠，對比 ≥ 4.5:1 */
+#igroot[data-hall="conservatory"][data-day="1"] .ig-title b { color: #1E2E27; }
+#igroot[data-hall="conservatory"][data-day="1"] .ig-title small,
+#igroot[data-hall="conservatory"][data-day="1"] .ig-title b::after { color: #2E4A3E; }
+#igroot[data-hall="conservatory"][data-day="1"] .ig-top .ig-ic { color: #1E2E27; background: rgba(25, 37, 34, .08); box-shadow: inset 0 0 0 1px rgba(25, 37, 34, .2); }
+#igroot[data-hall="conservatory"][data-day="1"] .ig-cap .n { color: #17241F; }
+#igroot[data-hall="conservatory"][data-day="1"] .ig-cap .m { color: #2E4A3E; }
+#igroot[data-hall="conservatory"][data-day="1"] .ig-cap .t { color: #F7EEDF; background: rgba(25, 37, 34, .62); box-shadow: inset 0 0 0 1px rgba(25, 37, 34, .3); }
+/* 液態銀河白天：天空偏亮，標示加一層深底 */
+#igroot[data-hall="galaxy"][data-day="1"] .ig-cap .n,
+#igroot[data-hall="galaxy"][data-day="1"] .ig-cap .m,
+#igroot[data-hall="galaxy"][data-day="1"] .ig-title b { text-shadow: 0 1px 10px rgba(9, 15, 29, .45); }
+#igroot[data-hall="galaxy"][data-day="1"] .ig-cap .t { color: #FBF4EC; background: rgba(9, 15, 29, .5); box-shadow: inset 0 0 0 1px rgba(244, 232, 220, .3); }
+
+/* 銘牌：作品兩側，細引線連回那一段液流／那片玻璃 */
+.ig-leads { position: absolute; inset: 0; width: 100% !important; height: 100% !important; overflow: visible; pointer-events: none; }
+#igroot .ig-leads line { stroke: var(--hi); stroke-opacity: .42; stroke-width: .8; }
+#igroot .ig-leads circle { fill: var(--hi); fill-opacity: .9; stroke: none; }
+.ig-labels .ig-leads { opacity: 0; transition: opacity .3s; }
+.ig-labels.on .ig-leads { opacity: 1; }
+.ig-lab.lead { padding: 3px 9px 3px 8px; background: rgba(8, 14, 28, .72); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: inset 0 0 0 1px var(--line), inset 3px 0 0 -1px var(--c, var(--hi)); }
+#igroot[data-hall="conservatory"] .ig-lab.lead { background: rgba(18, 29, 26, .76); }
+
+/* 首次進館的操作提示（作品下緣，可關閉） */
+.ig-hintbar { position: absolute; z-index: 6; left: 16px; right: 16px; top: 452px; display: flex; align-items: center; gap: 8px; padding: 8px 6px 8px 14px; border-radius: 18px; color: var(--ink);
+  background: var(--glass); -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); box-shadow: inset 0 0 0 1px var(--line), 0 12px 30px -16px #000;
+  opacity: 0; transform: translateY(8px); transition: opacity .45s var(--ease), transform .55s var(--ease); }
+.ig-hintbar.on { opacity: 1; transform: none; }
+.ig-hintbar ul { flex: 1; margin: 0; padding: 0; list-style: none; font-size: 11.5px; line-height: 1.75; letter-spacing: .06em; color: var(--sub); }
+.ig-hintbar li::before { content: ""; display: inline-block; width: 4px; height: 4px; margin: 0 8px 2px 0; border-radius: 1px; transform: rotate(45deg); background: var(--hi); opacity: .8; }
+.ig-hbx { flex: none; width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; color: var(--sub); }
+#igroot .ig-hbx svg { width: 16px; height: 16px; }
+
+/* 心象日曆：最近五週 */
+.ig-day small { display: block; font-size: 7.5px; line-height: 1; letter-spacing: .04em; opacity: .8; margin-bottom: 1px; }
+.ig-day.fut { opacity: .35; }
+
+/* 子選項列：疊在作品下緣、分類列上方 */
+.ig-sub {
+  position: absolute; z-index: 4; left: 0; right: 0; top: 489px; height: 46px; display: flex; align-items: center; gap: 6px;
+  padding: 0 16px; overflow-x: auto; scrollbar-width: none; opacity: 0; pointer-events: none; transform: translateY(6px);
+  transition: opacity .35s var(--ease), transform .45s var(--ease);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 18px), transparent 100%);
+}
+.ig-sub::-webkit-scrollbar { display: none; }
+.ig-sub.on { opacity: 1; pointer-events: auto; transform: none; }
+.ig-subc {
+  position: relative; flex: none; height: 34px; padding: 0 13px; border-radius: 17px; font-size: 12px; letter-spacing: .08em; white-space: nowrap; color: var(--ink);
+  background: var(--glass); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: inset 0 0 0 1px var(--line);
+  transition: background .25s, color .25s, box-shadow .25s;
+}
+.ig-subc::before { content: ""; display: inline-block; width: 5px; height: 5px; border-radius: 3px; margin-right: 7px; vertical-align: 2px; background: var(--dim); opacity: .7; transition: background .25s; }
+.ig-subc.on { color: var(--bg0); background: linear-gradient(135deg, var(--hi), var(--acc)); box-shadow: 0 6px 18px -10px var(--acc); }
+.ig-subc.on::before { background: var(--bg0); opacity: .55; }
+.ig-subc.tg::before { border-radius: 1px; transform: rotate(45deg); }
+/* 觸控範圍補到 44px */
+.ig-subc::after { content: ""; position: absolute; inset: -5px -3px; }
+.ig-subd { flex: none; width: 1px; height: 18px; margin: 0 4px; background: var(--line); }
+/* 抽屜裡的藝術形態解釋 */
+.ig-form b { color: var(--ink); font-weight: 600; margin: 0 2px; letter-spacing: .06em; }
+@media (prefers-reduced-motion: reduce) { .ig-sub { transition: none; } }
+/* 抽屜收起的動畫期間不再攔截點擊（不吃掉緊接著點作品的那一下） */
+.ig-sheetwrap.out { pointer-events: none; }
+/* 收藏格的刪除鈕：固定在右上角（44px 觸控範圍） */
+.ig-ci .x { left: auto; bottom: auto; right: 4px; top: 4px; width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; line-height: 1; text-shadow: none; }
+.ig-ci .x::after { content: ""; position: absolute; inset: -6px; }

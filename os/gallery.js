@@ -17,10 +17,45 @@
       tools: [['auto', '旋轉', '<path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"/>'], ['explode', '解構', '<path d="M12 3v5M12 16v5M3 12h5M16 12h5M5.6 5.6l3.2 3.2M15.2 15.2l3.2 3.2M5.6 18.4l3.2-3.2M15.2 8.8l3.2-3.2"/>'], ['light', '光源', '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5"/>'], ['xray', '透視', '<path d="M12 3l8 5v8l-8 5-8-5V8z"/><path d="M12 3v18M4 8l16 8M20 8L4 16"/>'], ['fav', '收藏', '<path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.6l5.8-.8z"/>']] },
     { k: 'sculpture', en: 'Black Sculpture', zh: '黑色雕塑', open: true, sw: ['#101012', '#292B31', '#484951', '#737781', '#D0C9BD', '#E4E5E8'], p: '黑曜石錯位切層。21 層的寬窄跟著數值，穩定度決定對齊，喚醒度決定呼吸，愉悅度決定聚光燈的色溫。',
       tools: [['auto', '旋轉', '<path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"/>'], ['explode', '解構', '<path d="M4 6h16M6 10h12M4 14h16M7 18h10"/>'], ['shuffle', '重組', '<path d="M4 7h4l8 10h4M4 17h4l2.5-3M14 10l2-3h4M18 5l2 2-2 2M18 15l2 2-2 2"/>'], ['material', '材質', '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>'], ['fav', '收藏', '<path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.6l5.8-.8z"/>']] },
-    { k: 'galaxy', en: 'Liquid Galaxy', zh: '液態銀河', open: false, sw: ['#090F1D', '#365F9E', '#84A5DF', '#CBD5E5', '#F4E8DC', '#A99BD3'], p: '液態金屬的流體螺旋與鏡面水池。籌備中。' },
-    { k: 'conservatory', en: 'Glass Conservatory', zh: '玻璃花房', open: false, sw: ['#192522', '#779A89', '#A7C7AC', '#B78DA7', '#D9C3A0', '#F4DDBA'], p: '新藝術風格的彩繪玻璃花窗。籌備中。' }
+    { k: 'galaxy', en: 'Liquid Galaxy', zh: '液態銀河', open: true, sw: ['#090F1D', '#365F9E', '#84A5DF', '#CBD5E5', '#F4E8DC', '#A99BD3'], p: '懸在鏡面水池上的液態金屬螺旋。五道螺旋臂由 21 顆液珠串成，越飽滿數值越高；三條金色軌道是三條全局軸。點流體會凹陷泛起漣漪，點水面起波紋，長按背景放慢時間。',
+      tools: [['auto', '旋轉', '<path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"/>'], ['fluid', '流體', '<path d="M12 3c3.5 4.2 5.5 7.4 5.5 10.2a5.5 5.5 0 0 1-11 0C6.5 10.4 8.5 7.2 12 3z"/><path d="M9.5 14.5a2.6 2.6 0 0 0 2.6 2.4"/>'], ['gravity', '引力', '<circle cx="12" cy="12" r="2.4"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(-24 12 12)"/><circle cx="19.2" cy="8.6" r="1.1"/>'], ['gloss', '光澤', '<path d="M12 3.5c4.7 0 8.5 3.8 8.5 8.5s-3.8 8.5-8.5 8.5S3.5 16.7 3.5 12 7.3 3.5 12 3.5z"/><path d="M7.6 9.2c.8-1.7 2.4-2.9 4.4-3.2"/><path d="M15.5 16.8c1.6-.9 2.7-2.4 3-4.2"/>'], ['fav', '收藏', '<path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.6l5.8-.8z"/>']] },
+    { k: 'conservatory', en: 'Glass Conservatory', zh: '玻璃花房', open: true, sw: ['#192522', '#779A89', '#A7C7AC', '#B78DA7', '#D9C3A0', '#F4DDBA', '#829DB8', '#DCC6E3'], p: '新藝術風格的拱形彩繪玻璃花窗：主花冠是基礎情緒，左藤蔓社交、右葉片心理、上方尖拱思維、下方花枝生活，外框是三條全局軸。點亮、滑過、長按浮出；拖曳日光，彩色光斑會落在地上。',
+      tools: [['window', '花窗', '<path d="M5 21V10a7 7 0 0 1 14 0v11z"/><path d="M12 3v18M5 13h14M8.5 21v-5M15.5 21v-5"/>'], ['sun', '日照', '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5"/>'], ['weather', '天氣', '<path d="M7 17.5h9.5a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 6.6 9.6 4 4 0 0 0 7 17.5z"/><path d="M9 20.5l-.6 1M13 20.5l-.6 1M17 20.5l-.6 1"/>'], ['stitch', '拼接', '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>'], ['fav', '收藏', '<path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.6l5.8-.8z"/>']] }
   ];
   var HBY = {}; HALLS.forEach(function (h) { HBY[h.k] = h; });
+  // 液態銀河／玻璃花房：工具列下的子選項（形態、光澤、光影、天氣、花紋）。模式類工具彼此互斥。
+  var SUBS = {
+    fluid: { rows: [{ k: 'form', items: [['vortex', '單向螺旋'], ['double', '雙重螺旋'], ['crown', '流體花冠'], ['ring', '環狀銀河'], ['fall', '失重瀑布'], ['multi', '多中心流體'], ['mobius', '莫比烏斯環']] }], toggles: [['stretch', '延展'], ['slow', '慢動作']], hint: '流體：拖曳液面牽引出細長的曲線；雙指拉開延展、捏合聚合' },
+    gravity: { hint: '' },
+    gloss: { rows: [{ k: 'mat', items: [['silver', '液態銀'], ['gold', '液態金'], ['rose', '玫瑰金'], ['platinum', '液態鉑金'], ['iris', '虹彩金屬'], ['black', '黑色液態金屬'], ['stardust', '星塵流體'], ['pearl', '珍珠流體'], ['blue', '藍色鏡面金屬'], ['clear', '透明銀河']] }, { k: 'refl', items: [['soft', '柔光'], ['mirror', '鏡面'], ['vivid', '強反射']] }], hint: '' },
+    window: { rows: [{ k: 'face', items: [['front', '正面'], ['back', '背面']] }], hint: '花窗：翻到背面看看另一面——霧面玻璃、焊點和更柔的透光' },
+    sun: { rows: [{ k: 'light', items: [['dawn', '晨曦'], ['noon', '正午'], ['dusk', '黃昏'], ['rain', '細雨'], ['moon', '月夜']] }], hint: '日照：拖曳畫面移動陽光，地上的彩色光斑會跟著走' },
+    weather: { rows: [{ k: 'weather', items: [['clear', '晴天'], ['rain', '細雨'], ['mist', '水霧'], ['snow', '雪景']] }], hint: '' },
+    stitch: { rows: [{ k: 'style', items: [['rose', '薔薇'], ['lily', '百合'], ['iris', '鳶尾'], ['camellia', '山茶'], ['ginkgo', '銀杏'], ['wisteria', '紫藤'], ['hydrangea', '繡球'], ['frost', '冬日霜花'], ['geo', '抽象幾何']] }, { k: 'came', items: [['brass', '古董黃銅'], ['rosegold', '玫瑰金'], ['silver', '純銀'], ['iron', '黑鐵'], ['platinum', '白金']] }], toggles: [['recolor-reset', '還原花色']], hint: '拼接工坊：點一片玻璃換顏色，或換整窗的花紋與鑲邊——只改樣子，不改數值' }
+  };
+  var HALL_HINT = {
+    galaxy: ['點流體起漣漪、打開那一項', '點水面起波紋 · 長按背景放慢時間', '工具列的「流體」可以牽引、拉伸'],
+    conservatory: ['點一片玻璃點亮、打開那一項', '在花窗上滑過 · 長按讓那一區浮出', '「日照」可以拖曳陽光、換光影']
+  };
+  var HP = {}; try { HP = JSON.parse(localStorage.getItem('warmth.gallery.halls') || '{}') || {}; } catch (e) { HP = {}; }
+  function hp(k) { return (HP[S.hall] || {})[k]; }
+  function hpSet(k, v) { HP[S.hall] = HP[S.hall] || {}; HP[S.hall][k] = v; try { localStorage.setItem('warmth.gallery.halls', JSON.stringify(HP)); } catch (e) { /* 略過 */ } }
+  (function () { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'gallery-halls.css'; document.head.appendChild(l); })();
+  // 藝術形態解釋（PART 05 跨展館映射）
+  var FORM = {
+    midnight: ['晶體外展', '藍晶下垂', '銳利切面', '碎晶分散', '規律排列', '晶枝伸展', '結晶共鳴', '晶簇相連', '晶體沉積', '透明包層', '晶柱生長', '切面交疊', '結晶密集', '晶枝分岔', '多重折射', '核心聚光', '虹彩晶簇', '霧面結晶', '星芒擴散', '晶體霧化', '圓潤晶面', '折射色溫', '粒子活動', '結晶對稱'],
+    galaxy: ['流體擴張', '液滴沉降', '局部波動', '液滴分離', '平滑流動', '液滴散開', '流體交錯', '流體融合', '流體層次', '外部液膜', '螺旋升高', '曲面扭轉', '流體壓縮', '流體延伸', '向內迴旋', '中央聚合', '新生曲面', '流速下降', '循環加速', '液面柔化', '飽滿液滴', '金屬色溫', '流動頻率', '流體規律'],
+    conservatory: ['金色花瓣', '藍紫垂花', '深紅尖葉', '虹彩放射', '對稱花瓣', '小花延伸', '藤蔓交織', '葉片相嵌', '古典紋樣', '包覆花苞', '金色枝葉', '不規則細紋', '密集鑲嵌', '嫩芽生長', '鏡像花紋', '放射花心', '多色花紋', '透光降低', '明亮碎片', '玻璃水霧', '珍珠花瓣', '整體色彩', '光影頻率', '紋樣對稱'],
+    sculpture: ['切片展開', '向下傾斜', '尖銳錯位', '局部突出', '切層整齊', '切層外移', '層間共振', '結構嵌合', '表面紋理', '外層包覆', '垂直延伸', '方向偏移', '間距縮短', '幾何延展', '內層折疊', '重心集中', '形態重組', '重心下移', '動態增強', '反光減弱', '平滑曲面', '燈光冷暖', '旋轉速度', '結構平衡']
+  };
+  function formNote(i) {
+    var f = FORM[S.hall] && FORM[S.hall][i]; if (!f) return '';
+    var g = DEFS[i] ? (GROUPS.filter(function (x) { return x.key === DEFS[i].g; })[0] || {}).zh : '';
+    var more = '';
+    if (S.hall === 'galaxy') more = i < 21 ? '它是「' + g + '」那道螺旋臂上的一顆液珠，數值越高越飽滿、越長、越亮。' : '它是一條金色軌道，數值越高越粗、越亮。';
+    if (S.hall === 'conservatory') more = '它是花窗' + (i < 5 ? '主花冠的一片花瓣' : i < 9 ? '左側藤蔓上的玻璃' : i < 13 ? '右側的葉片' : i < 17 ? '上方尖拱裡的玻璃' : i < 21 ? '下方花枝上的玻璃' : '外框的一段鑲邊寶石') + '，數值越高越飽和、越透光，花紋也越細密。';
+    return '<div class="ig-box ig-form"><h4>ART FORM · 藝術形態</h4><p class="ig-note" style="margin:0">在「' + esc(HBY[S.hall].zh) + '」裡表現為<b>' + esc(f) + '</b>。' + esc(more) + '</p></div>';
+  }
   var STYLES = [['star', '星芒節點＋小數'], ['plaque', '藝術銘牌'], ['percent', '百分比'], ['decimal', '小數'], ['text', '文字'], ['none', '無數值']];
 
   var S = { chars: [], cid: null, ch: null, snap: null, prev: null, hall: 'midnight', day: false, cat: 'basic', sel: -1, style: 'star', hideName: false, view: null, mode: 'whole', tools: { auto: true } };
@@ -31,7 +66,8 @@
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function fmt(t) { var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
   var tT = null;
-  function toast(m) { toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(tT); tT = setTimeout(function () { toastEl.classList.remove('on'); }, 2400); }
+  // 停留時間跟著字數：長一點的提示要讀得完
+  function toast(m) { toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(tT); tT = setTimeout(function () { toastEl.classList.remove('on'); }, Math.max(2400, Math.min(5200, String(m).length * 130))); }
   function api(p, o) { return W.api(p, o); }
 
   // ---------- 數值的六種顯示方式 ----------
@@ -63,6 +99,27 @@
       var on = t[0] === 'auto' ? S.tools.auto : t[0] === 'explode' ? S.mode === 'explode' : t[0] === 'shuffle' ? S.mode === 'shuffle' : !!S.tools[t[0]];
       return '<button class="ig-tool' + (on ? ' on' : '') + '" data-g="tool" data-v="' + t[0] + '" aria-pressed="' + on + '"><svg viewBox="0 0 24 24">' + t[2] + '</svg>' + t[1] + '</button>';
     }).join('');
+    paintSub();
+  }
+  // 子選項列（只有液態銀河、玻璃花房的模式工具會用到）
+  function paintSub() {
+    var box = document.getElementById('igsub');
+    if (!box) { box = document.createElement('div'); box.id = 'igsub'; box.className = 'ig-sub'; box.setAttribute('role', 'toolbar'); root.insertBefore(box, document.getElementById('igcats')); }
+    var key = null; Object.keys(SUBS).forEach(function (k) { if (S.tools[k] && SUBS[k].rows) key = k; });
+    if (!key) { box.classList.remove('on'); box.innerHTML = ''; box.removeAttribute('data-k'); return; }
+    var sb = SUBS[key], h = '', info = (window.IG3D && window.IG3D.info && window.IG3D.info()) || {};
+    sb.rows.forEach(function (row, ri) {
+      if (ri) h += '<i class="ig-subd" aria-hidden="true"></i>';
+      // 亮起的項目以展館實際的狀態為準（例如夜晚預設是「月夜」、選「細雨」光影會連帶把天氣改成雨）
+      var cur = info[row.k] || hp(row.k) || row.items[0][0];
+      h += row.items.map(function (it) { return '<button class="ig-subc' + (cur === it[0] ? ' on' : '') + '" data-g="sub" data-k="' + row.k + '" data-v="' + it[0] + '" aria-pressed="' + (cur === it[0]) + '">' + esc(it[1]) + '</button>'; }).join('');
+    });
+    (sb.toggles || []).forEach(function (t, k) { if (!k) h += '<i class="ig-subd" aria-hidden="true"></i>'; var on = t[0] === 'stretch' ? S.mode === 'explode' : !!(S.subt && S.subt[t[0]]); h += '<button class="ig-subc tg' + (on ? ' on' : '') + '" data-g="subt" data-v="' + t[0] + '" aria-pressed="' + on + '">' + esc(t[1]) + '</button>'; });
+    var fresh = box.getAttribute('data-k') !== key, sl = box.scrollLeft;
+    box.innerHTML = h; box.classList.add('on'); box.setAttribute('data-k', key); box.scrollLeft = fresh ? 0 : sl;
+    // 剛打開時，亮起的項目若在畫面外就捲進來
+    var on = box.querySelector('.ig-subc.on');
+    if (fresh && on && on.offsetLeft + on.offsetWidth > box.clientWidth) box.scrollLeft = Math.max(0, on.offsetLeft - 24);
   }
   function paintVals() {
     if (!S.snap) return;
@@ -81,7 +138,7 @@
     var el = document.getElementById('igstage');
     var run = function () {
       if (!window.IG3D || !S.snap) return;
-      var ok = window.IG3D.mount(el, S.hall, S.snap, { day: S.day }, {
+      var ok = window.IG3D.mount(el, S.hall, S.snap, { day: S.day, prefs: HP[S.hall] || {} }, {
         pick: function (i) { openVal(i); },
         iso: function (i) { if (i >= 0) toast('只看「' + DEFS[i].zh + '」，再長按一次或點空白處恢復'); },
         mode: function (m) { S.mode = m; paintHead(); labelsOn(m !== 'whole'); },
@@ -90,19 +147,60 @@
       if (!ok) { el.insertAdjacentHTML('beforeend', '<p class="ig-note" style="position:absolute;top:40%;left:0;right:0;text-align:center">這台裝置沒辦法顯示 3D 作品，數值仍然可以在下面查看。</p>'); return; }
       window.IG3D.set('auto', S.tools.auto); window.IG3D.set('day', S.day);
       S.mode = 'whole'; labelsOn(false);
+      hintBar(null);
+      if (HALL_HINT[S.hall]) { var seen = {}; try { seen = JSON.parse(localStorage.getItem('warmth.gallery.hints') || '{}') || {}; } catch (er) { /* 略過 */ } if (!seen[S.hall]) { seen[S.hall] = 1; try { localStorage.setItem('warmth.gallery.hints', JSON.stringify(seen)); } catch (er) { /* 略過 */ } var hk = S.hall; setTimeout(function () { if (S.hall === hk) hintBar(HALL_HINT[hk]); }, 1100); } }
     };
     if (window.IG3D) run(); else window.addEventListener('ig3d-ready', run, { once: true });
   }
-  var labs = null, labOn = false;
+  // 首次進館的操作提示：放在作品下緣、可以手動關掉，停留夠久讀得完
+  var hbT = null;
+  function hintBar(lines) {
+    var old = root.querySelector('.ig-hintbar'); clearTimeout(hbT);
+    if (old) { old.classList.remove('on'); setTimeout(function () { if (old.parentNode) old.remove(); }, 400); }
+    if (!lines) return;
+    var el = document.createElement('div'); el.className = 'ig-hintbar'; el.setAttribute('role', 'note');
+    el.innerHTML = '<ul>' + lines.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul><button class="ig-hbx" data-g="hint-x" aria-label="關閉提示"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>';
+    root.appendChild(el);
+    requestAnimationFrame(function () { el.classList.add('on'); });
+    hbT = setTimeout(function () { hintBar(null); }, 9000);
+  }
+  var labs = null, labOn = false, labW = [];
   function labelsOn(on) { labOn = on; labs = null; var b = document.getElementById('iglabels'); b.innerHTML = ''; b.classList.toggle('on', on); }
+  // 液態銀河、玻璃花房：銘牌放在作品兩側，彼此推開不重疊、不壓到標題區，再用細引線連回那一段液流或那片玻璃
+  var LEAD = { galaxy: 1, conservatory: 1 };
   function drawLabels(list) {
     if (!labOn || !S.snap) return;
-    var b = document.getElementById('iglabels');
+    var b = document.getElementById('iglabels'), lead = !!LEAD[S.hall];
     if (!labs) {
-      b.innerHTML = list.map(function (o) { var d = DEFS[o.i]; return '<span class="ig-lab" data-i="' + o.i + '"><b>' + esc(d.zh) + '</b>' + (S.snap.values[o.i] / 100).toFixed(2) + '</span>'; }).join('');
-      labs = b.querySelectorAll('.ig-lab');
+      b.innerHTML = (lead ? '<svg class="ig-leads" aria-hidden="true">' + list.map(function () { return '<g><line/><circle r="2.2"/></g>'; }).join('') + '</svg>' : '') +
+        list.map(function (o) { var d = DEFS[o.i]; return '<span class="ig-lab' + (lead ? ' lead' : '') + '" data-i="' + o.i + '" style="--c:' + d.c + '"><b>' + esc(d.zh) + '</b>' + (S.snap.values[o.i] / 100).toFixed(2) + '</span>'; }).join('');
+      labs = b.querySelectorAll('.ig-lab'); labW = [].map.call(labs, function (e) { return e.offsetWidth || 80; });
     }
-    list.forEach(function (o, k) { var e = labs[k]; if (!e) return; e.style.left = (o.x * 100) + '%'; e.style.top = (o.y * 100) + '%'; e.style.visibility = o.z > 1 ? 'hidden' : ''; });
+    if (!lead) { list.forEach(function (o, k) { var e = labs[k]; if (!e) return; e.style.left = (o.x * 100) + '%'; e.style.top = (o.y * 100) + '%'; e.style.visibility = o.z > 1 ? 'hidden' : ''; }); return; }
+    var W2 = b.clientWidth || 390, H2 = b.clientHeight || 470, YMIN = 136, YMAX = H2 - 96, GAP = 25, cx = W2 / 2;
+    var gs = b.querySelectorAll('.ig-leads g');
+    var pts = [];
+    list.forEach(function (o, k) {
+      var vis = o.z <= 1 && o.x > -0.2 && o.x < 1.2;
+      labs[k].style.visibility = vis ? '' : 'hidden'; if (gs[k]) gs[k].style.visibility = vis ? '' : 'hidden';
+      if (vis) pts.push({ k: k, ax: o.x * W2, ay: o.y * H2, side: o.side || (o.x * W2 < cx ? -1 : 1) });
+    });
+    [-1, 1].forEach(function (side) {
+      var col = pts.filter(function (p) { return p.side === side; }).sort(function (a, c) { return a.ay - c.ay; });
+      col.forEach(function (p, j) { p.y = Math.max(YMIN, p.ay - 8); if (j) p.y = Math.max(p.y, col[j - 1].y + GAP); });
+      for (var j = col.length - 1; j >= 0; j--) { var lim = j === col.length - 1 ? YMAX : col[j + 1].y - GAP; if (col[j].y > lim) col[j].y = lim; }
+      col.forEach(function (p) {
+        var w = labW[p.k], half = w / 2;
+        // 銘牌貼在作品外側，留一段引線
+        var x = side < 0 ? Math.min(p.ax - 34 - half, cx - 40 - half) : Math.max(p.ax + 34 + half, cx + 40 + half);
+        x = Math.max(8 + half, Math.min(W2 - 8 - half, x));
+        var e = labs[p.k]; e.style.left = x + 'px'; e.style.top = p.y + 'px';
+        var g = gs[p.k]; if (!g) return;
+        var ex = side < 0 ? x + half : x - half, ln = g.firstChild, dot = g.lastChild;
+        ln.setAttribute('x1', ex); ln.setAttribute('y1', p.y); ln.setAttribute('x2', p.ax); ln.setAttribute('y2', p.ay);
+        dot.setAttribute('cx', p.ax); dot.setAttribute('cy', p.ay);
+      });
+    });
   }
 
   // ---------- 數值抽屜 ----------
@@ -113,6 +211,7 @@
       '<div class="ig-h" style="color:' + d.c + '"><span class="dot" style="background:' + d.c + '"></span><span style="color:var(--ink)">' + esc(d.zh) + '</span></div>' +
       '<div class="ig-big"><b>' + (v / 100).toFixed(2) + '</b><span>' + esc(WS.band(v)) + ' · ' + ({ '↑': '比上一筆高', '↓': '比上一筆低', '→': '和上一筆差不多' })[dirOf(i)] + '<br>更新於 ' + fmt(S.snap.at) + '</span></div>';
     h += '<p class="ig-p">' + (src.length ? esc(d.zh) + esc(WS.band(v)) + '。主要是從 ' + esc(src.slice(0, 3).join('、')) + ' 推算出來的。' : '暫無摘要') + '</p>';
+    h += formNote(i);
     h += '<div class="ig-box"><h4>24 HOURS · 近 24 小時</h4><svg class="ig-chart" id="igc24" viewBox="0 0 340 120" preserveAspectRatio="none"></svg></div>';
     h += '<div class="ig-box"><h4>7 DAYS · 近 7 天</h4><svg class="ig-chart" id="igc7" viewBox="0 0 340 120" preserveAspectRatio="none"></svg></div>';
     h += '<div class="ig-box"><h4>RELATED · 相關事件</h4><ul id="igev"><li>讀取中…</li></ul></div>';
@@ -166,7 +265,7 @@
       '<div class="ig-row" style="margin-top:12px">' + [[1, '24 小時'], [7, '7 天'], [30, '30 天'], [90, '90 天']].map(function (r) { return '<button class="ig-chip' + (chron.range === r[0] ? ' on' : '') + '" data-g="cr" data-v="' + r[0] + '">' + r[1] + '</button>'; }).join('') + '</div>' +
       '<div class="ig-row" style="margin-top:8px">' + DEFS.map(function (d, i) { return i >= 21 || [0, 9, 13, 17].indexOf(i) >= 0 ? '<button class="ig-chip' + (chron.key === i ? ' on' : '') + '" data-g="ck" data-v="' + i + '">' + esc(d.zh) + '</button>' : ''; }).join('') + '<button class="ig-chip" data-g="ckmore">更多…</button></div>' +
       '<div class="ig-box"><h4 id="igchk">' + DEFS[chron.key].en + ' · ' + esc(DEFS[chron.key].zh) + '</h4><svg class="ig-chart" id="igcr" viewBox="0 0 340 120" preserveAspectRatio="none" style="height:150px"></svg><p class="ig-note" id="igcrn" style="margin-top:6px"></p></div>' +
-      '<div class="ig-box"><h4>CALENDAR · 心象日曆（這個月）</h4><div class="ig-cal" id="igcal"></div><p class="ig-note" style="margin-top:8px">每天的顏色是那天最突出的狀態；點一天可以用那天的平均值重新展出。</p></div>' +
+      '<div class="ig-box"><h4>CALENDAR · 心象日曆（最近五週）</h4><div class="ig-cal" id="igcal"></div><p class="ig-note" style="margin-top:8px">每天的顏色是那天最突出的狀態；點一天可以用那天的平均值重新展出。</p></div>' +
       '<p class="ig-note">只用真的存下來的快照；沒有資料的時段標成灰色，中間的連線只是視覺。</p>';
     openSheet(h, '時間軸', true);
     WS.history(S.cid, Math.min(from, monthStart()), now).then(function (hs) {
@@ -176,44 +275,117 @@
       calendar(hs);
     });
   }
-  function monthStart() { var d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  // 心象日曆：最近五週（月初打開也不會一片空白），跨月的那天標上月份
+  function monthStart() { var d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - d.getDay() - 28); return d.getTime(); }
+  function dayKey(t) { var d = new Date(t); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
   var dayAvg = {};
   function calendar(hs) {
     var box = document.getElementById('igcal'); if (!box) return;
-    var d0 = new Date(monthStart()), y = d0.getFullYear(), m = d0.getMonth(), days = new Date(y, m + 1, 0).getDate(), lead = d0.getDay();
-    var by = {}; dayAvg = {};
-    hs.forEach(function (x) { var dd = new Date(x.at); if (dd.getMonth() !== m) return; var k = dd.getDate(); (by[k] = by[k] || []).push(x.v); });
+    var start = new Date(monthStart()), by = {}; dayAvg = {};
+    hs.forEach(function (x) { var k = dayKey(x.at); (by[k] = by[k] || []).push(x.v); });
     var h = '日一二三四五六'.split('').map(function (c) { return '<span>' + c + '</span>'; }).join('');
-    for (var i = 0; i < lead; i++) h += '<i></i>';
-    var today = new Date().getDate();
-    for (var k = 1; k <= days; k++) {
-      var arr = by[k];
+    var todayK = dayKey(Date.now());
+    for (var n = 0; n < 35; n++) {
+      var d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + n, 12), k = dayKey(d.getTime()), arr = by[k];
+      var lab = d.getDate() === 1 || n === 0 ? '<small>' + (d.getMonth() + 1) + '月</small>' + d.getDate() : d.getDate();
+      var fut = k > todayK;
       if (arr) {
         var avg = DEFS.map(function (_, j) { return Math.round(arr.reduce(function (a, v) { return a + (v[j] || 0); }, 0) / arr.length); });
-        dayAvg[k] = avg;
+        dayAvg[k] = { v: avg, at: d.getTime() };
         var top = 0; for (var j = 1; j < 21; j++) if (avg[j] > avg[top]) top = j;
-        h += '<button class="ig-day has' + (k === today ? ' today' : '') + '" data-g="day-pick" data-v="' + k + '" style="background:' + DEFS[top].c + ';opacity:' + (0.55 + Math.min(1, arr.length / 6) * 0.45) + '" aria-label="' + (m + 1) + '月' + k + '日，最突出的是' + DEFS[top].zh + '">' + k + '</button>';
-      } else h += '<span class="ig-day' + (k === today ? ' today' : '') + '">' + k + '</span>';
+        h += '<button class="ig-day has' + (k === todayK ? ' today' : '') + '" data-g="day-pick" data-v="' + k + '" style="background:' + DEFS[top].c + ';opacity:' + (0.55 + Math.min(1, arr.length / 6) * 0.45) + '" aria-label="' + (d.getMonth() + 1) + '月' + d.getDate() + '日，最突出的是' + DEFS[top].zh + '">' + lab + '</button>';
+      } else h += '<span class="ig-day' + (k === todayK ? ' today' : '') + (fut ? ' fut' : '') + '">' + lab + '</span>';
     }
     box.innerHTML = h;
   }
 
   // ---------- 收藏 COLLECTION 與匯出 CAPTURE ----------
-  function collList() { try { return JSON.parse(localStorage.getItem('warmth.gallery.coll') || '[]') || []; } catch (e) { return []; } }
-  function collSave(list) { try { localStorage.setItem('warmth.gallery.coll', JSON.stringify(list.slice(0, 30))); return true; } catch (e) { return false; } }
+  // 收藏存在 IndexedDB（縮圖是 240×300 的 JPEG，約 20–40KB）；舊版存在 localStorage 的會搬過來。
+  // 存不進去時誠實告訴使用者，不假裝成功。
+  var COLL_MAX = 40, LS_COLL = 'warmth.gallery.coll', idbP = null, collCache = [];
+  function collDB() {
+    if (idbP) return idbP;
+    idbP = new Promise(function (res, rej) {
+      try {
+        var q = indexedDB.open('warmth-gallery', 1);
+        q.onupgradeneeded = function () { if (!q.result.objectStoreNames.contains('coll')) q.result.createObjectStore('coll', { keyPath: 'id' }); };
+        q.onsuccess = function () { res(q.result); }; q.onerror = function () { rej(q.error); }; q.onblocked = function () { rej(new Error('blocked')); };
+      } catch (e) { rej(e); }
+    });
+    idbP.catch(function () { idbP = null; });
+    return idbP;
+  }
+  function idbTx(mode, fn) {
+    return collDB().then(function (db) {
+      return new Promise(function (res, rej) {
+        var tx = db.transaction('coll', mode), st = tx.objectStore('coll'), out = fn(st);
+        tx.oncomplete = function () { res(out && out.result !== undefined ? out.result : out); }; tx.onerror = function () { rej(tx.error); }; tx.onabort = function () { rej(tx.error || new Error('abort')); };
+      });
+    });
+  }
+  function lsList() { try { return JSON.parse(localStorage.getItem(LS_COLL) || '[]') || []; } catch (e) { return []; } }
+  function collList() {
+    return idbTx('readonly', function (st) { return st.getAll(); }).then(function (all) {
+      var old = lsList();
+      if (!old.length) return all;
+      // 搬家：舊的 localStorage 收藏寫進 IndexedDB，成功後才刪掉舊的
+      return idbTx('readwrite', function (st) { old.forEach(function (x) { if (x && x.id) st.put(x); }); }).then(function () {
+        try { localStorage.removeItem(LS_COLL); } catch (e) { /* 略過 */ }
+        return idbTx('readonly', function (st) { return st.getAll(); });
+      }, function () { return all.concat(old); });
+    }, function () { return lsList(); }).then(function (all) {
+      all.sort(function (a, b) { return a.id < b.id ? 1 : a.id > b.id ? -1 : 0; });
+      collCache = all; return all;
+    });
+  }
+  function collPut(item) {
+    return idbTx('readwrite', function (st) { st.put(item); }).then(function () {
+      return collList().then(function (all) { var extra = all.slice(COLL_MAX); if (!extra.length) return true; return idbTx('readwrite', function (st) { extra.forEach(function (x) { st.delete(x.id); }); }).then(function () { return true; }); });
+    }, function () {
+      // 沒有 IndexedDB（例如某些私密瀏覽）：退回 localStorage，縮圖已經很小
+      var list = lsList(); list.unshift(item);
+      try { localStorage.setItem(LS_COLL, JSON.stringify(list.slice(0, 12))); return true; } catch (e) { return false; }
+    });
+  }
+  function collDel(id) {
+    return idbTx('readwrite', function (st) { st.delete(id); }).catch(function () { /* 略過 */ }).then(function () {
+      var old = lsList(); if (old.some(function (x) { return x.id === id; })) { try { localStorage.setItem(LS_COLL, JSON.stringify(old.filter(function (x) { return x.id !== id; }))); } catch (e) { /* 略過 */ } }
+    });
+  }
+  // 匯出、縮圖共用的底色：和展館畫面的背景一致（白天、夜晚各一組）
+  var CAPBG = {
+    galaxy: [['#0C1630', '#090F1D', '#05080F'], ['#84A5DF', '#4F76B5', '#233F6E']],
+    conservatory: [['#22332D', '#192522', '#0D1412'], ['#A7C7AC', '#6E9282', '#2C4038']]
+  };
+  function paintBg(x, w, h) {
+    var H = HBY[S.hall], st = CAPBG[S.hall] ? CAPBG[S.hall][S.day ? 1 : 0] : [H.sw[1], H.sw[0], '#05070C'];
+    var g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, st[0]); g.addColorStop(.55, st[1]); g.addColorStop(1, st[2]);
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+  }
+  function thumb() {
+    var W2 = 320, H2 = 400, art = window.IG3D.capture(W2, H2, { canvas: true });
+    if (!art || !art.getContext) return null;
+    var c = document.createElement('canvas'); c.width = W2; c.height = H2;
+    var x = c.getContext('2d'); paintBg(x, W2, H2); x.drawImage(art, 0, 0, W2, H2);
+    try { return c.toDataURL('image/jpeg', 0.8); } catch (e) { return null; }
+  }
+  var favBusy = false;
   function favorite() {
-    if (!window.IG3D || !S.snap) return;
-    var url = window.IG3D.capture(480, 600);
-    var list = collList();
-    list.unshift({ id: 'c' + Date.now(), cid: S.cid, name: S.ch.name, hall: S.hall, at: S.snap.at, v: S.snap.values, img: url });
-    if (!collSave(list)) { list.forEach(function (x, k) { if (k > 8) x.img = null; }); collSave(list); }
-    toast('收進收藏了：' + HBY[S.hall].zh);
+    if (!window.IG3D || !S.snap || favBusy) return;
+    favBusy = true;
+    var img = null; try { img = thumb(); } catch (e) { img = null; }
+    var item = { id: 'c' + Date.now(), cid: S.cid, name: S.ch.name, hall: S.hall, day: S.day, at: S.snap.at, v: S.snap.values, img: img };
+    collPut(item).then(function (ok) {
+      favBusy = false;
+      toast(ok ? '收進收藏了：' + HBY[S.hall].zh : '收藏空間不足，這件沒有存進去；請先到「收藏」刪除幾件');
+    }, function () { favBusy = false; toast('收藏空間不足，這件沒有存進去；請先到「收藏」刪除幾件'); });
   }
   function openColl() {
-    var list = collList();
-    var h = '<div class="ig-k">COLLECTION · 藝術圖錄</div><div class="ig-h">收藏的作品</div><p class="ig-note" style="margin-top:6px">點一件作品，會用當時的快照重新展出；換一座展館看，同一份狀態會長成另一個樣子。</p>';
-    h += list.length ? '<div class="ig-coll">' + list.map(function (x) { return '<button class="ig-ci" data-g="coll-open" data-v="' + x.id + '">' + (x.img ? '<img src="' + x.img + '" alt="">' : '') + '<span>' + esc(x.name) + ' · ' + esc(HBY[x.hall] ? HBY[x.hall].zh : '') + '<br>' + fmt(x.at) + '</span><span class="x" data-g="coll-del" data-v="' + x.id + '" role="button" aria-label="刪除">×</span></button>'; }).join('') + '</div>' : '<p class="ig-p" style="color:var(--sub)">還沒有收藏。按工具列的「收藏」把此刻的作品留下來。</p>';
-    openSheet(h, '收藏', true);
+    collList().then(function (list) {
+      var h = '<div class="ig-k">COLLECTION · 藝術圖錄</div><div class="ig-h">收藏的作品</div><p class="ig-note" style="margin-top:6px">點一件作品，會用當時的快照重新展出；換一座展館看，同一份狀態會長成另一個樣子。最多保留 ' + COLL_MAX + ' 件。</p>';
+      h += list.length ? '<div class="ig-coll">' + list.map(function (x) { return '<button class="ig-ci" data-g="coll-open" data-v="' + esc(x.id) + '">' + (x.img ? '<img src="' + x.img + '" alt="">' : '') + '<span>' + esc(x.name) + ' · ' + esc(HBY[x.hall] ? HBY[x.hall].zh : '') + '<br>' + fmt(x.at) + '</span><span class="x" data-g="coll-del" data-v="' + esc(x.id) + '" role="button" aria-label="刪除">×</span></button>'; }).join('') + '</div>' : '<p class="ig-p" style="color:var(--sub)">還沒有收藏。按工具列的「收藏」把此刻的作品留下來。</p>';
+      openSheet(h, '收藏', true);
+    });
   }
   function openCapture() {
     var h = '<div class="ig-k">CAPTURE STUDIO · 匯出</div><div class="ig-h">把這件作品帶走</div>' +
@@ -226,21 +398,23 @@
   function doCapture() {
     if (!window.IG3D) return;
     var size = capOpt.fmt === 'wall' ? [1080, 2340] : capOpt.fmt === 'square' ? [2048, 2048] : [1080, 1350];
-    var art = window.IG3D.capture(size[0], Math.round(size[1] * (capOpt.fmt === 'wall' ? 0.6 : capOpt.fmt === 'square' ? 0.7 : 0.66)));
-    var img = new Image();
-    img.onload = function () {
+    var artH = Math.round(size[1] * (capOpt.fmt === 'wall' ? 0.6 : capOpt.fmt === 'square' ? 0.7 : 0.66));
+    // 作品一律用像素比 1 畫成剛好 size[0]×artH 的畫布（手機的像素比 2～3 也不會被切）
+    var art = window.IG3D.capture(size[0], artH, { canvas: true });
+    if (!art || !art.getContext) { toast('這台裝置沒辦法匯出 3D 作品'); return; }
+    (function () {
       var c = document.createElement('canvas'); c.width = size[0]; c.height = size[1];
       var x = c.getContext('2d'), H = HBY[S.hall];
-      var g = x.createLinearGradient(0, 0, 0, size[1]); g.addColorStop(0, H.sw[1]); g.addColorStop(.6, H.sw[0]); g.addColorStop(1, '#05070C');
-      x.fillStyle = g; x.fillRect(0, 0, size[0], size[1]);
+      if (CAPBG[S.hall]) paintBg(x, size[0], size[1]);
+      else { var g = x.createLinearGradient(0, 0, 0, size[1]); g.addColorStop(0, H.sw[1]); g.addColorStop(.6, H.sw[0]); g.addColorStop(1, '#05070C'); x.fillStyle = g; x.fillRect(0, 0, size[0], size[1]); }
       var top = capOpt.fmt === 'wall' ? size[1] * 0.16 : 0;
       // 作品下緣淡出到底色，不留硬邊
-      var ac = document.createElement('canvas'); ac.width = img.width; ac.height = img.height;
-      var ax = ac.getContext('2d'); ax.drawImage(img, 0, 0); ax.globalCompositeOperation = 'destination-in';
-      var mg = ax.createLinearGradient(0, 0, 0, img.height); mg.addColorStop(0, 'rgba(0,0,0,0)'); mg.addColorStop(0.06, '#000'); mg.addColorStop(0.8, '#000'); mg.addColorStop(1, 'rgba(0,0,0,0)');
-      ax.fillStyle = mg; ax.fillRect(0, 0, img.width, img.height);
-      x.drawImage(ac, 0, top);
-      var u = size[0] / 1080, y0 = top + img.height + 40 * u;
+      var ac = document.createElement('canvas'); ac.width = size[0]; ac.height = artH;
+      var ax = ac.getContext('2d'); ax.drawImage(art, 0, 0, size[0], artH); ax.globalCompositeOperation = 'destination-in';
+      var mg = ax.createLinearGradient(0, 0, 0, artH); mg.addColorStop(0, 'rgba(0,0,0,0)'); mg.addColorStop(0.06, '#000'); mg.addColorStop(0.8, '#000'); mg.addColorStop(1, 'rgba(0,0,0,0)');
+      ax.fillStyle = mg; ax.fillRect(0, 0, size[0], artH);
+      x.drawImage(ac, 0, top, size[0], artH);
+      var u = size[0] / 1080, y0 = top + artH + 40 * u;
       x.fillStyle = H.sw[4]; x.font = 500 * 1 + ' ' + Math.round(22 * u) + 'px "JetBrains Mono", monospace'; x.textAlign = 'left';
       x.fillText('INNER GALLERY · ' + H.en.toUpperCase(), 80 * u, y0);
       x.fillStyle = '#F2F4F8'; x.font = '600 ' + Math.round(52 * u) + 'px "Noto Serif TC", "Songti TC", serif';
@@ -257,8 +431,7 @@
         setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
         closeSheet(); toast('已匯出 ' + size[0] + '×' + size[1]);
       }, 'image/png');
-    };
-    img.src = art;
+    })();
   }
   function openSettings() {
     var h = '<div class="ig-k">SETTINGS · 設定</div><div class="ig-h">數值怎麼顯示</div><div class="ig-row" style="margin-top:12px">' + STYLES.map(function (s) { return '<button class="ig-chip' + (S.style === s[0] ? ' on' : '') + '" data-g="style" data-v="' + s[0] + '">' + s[1] + '</button>'; }).join('') + '</div>' +
@@ -268,14 +441,16 @@
   }
 
   // ---------- 抽屜 ----------
+  var closeT = null;
   function openSheet(html, label, full) {
+    clearTimeout(closeT);
     sheetWrap.hidden = false; sheetWrap.classList.remove('out');
     sheetWrap.innerHTML = '<div class="ig-dim" data-g="close"></div><div class="ig-sheet' + (full ? ' full' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(label || '') + '">' + (full ? '<div style="display:flex;justify-content:flex-end;padding:14px 14px 0"><button class="ig-ic" data-g="close" aria-label="關閉"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' : '<div class="ig-grab"></div>') + '<div class="ig-sbody">' + html + '</div></div>';
   }
   function closeSheet() {
     if (sheetWrap.hidden) return;
     sheetWrap.classList.add('out');
-    setTimeout(function () { sheetWrap.hidden = true; sheetWrap.innerHTML = ''; sheetWrap.classList.remove('out'); }, REDUCE ? 10 : 300);
+    clearTimeout(closeT); closeT = setTimeout(function () { sheetWrap.hidden = true; sheetWrap.innerHTML = ''; sheetWrap.classList.remove('out'); }, REDUCE ? 10 : 300);
     if (S.sel >= 0) { S.sel = -1; paintVals(); }
   }
 
@@ -287,8 +462,9 @@
       case 'back': if (!sheetWrap.hidden) closeSheet(); else W.back(); break;
       case 'close': closeSheet(); break;
       case 'halls': openHalls(); break;
-      case 'hall': if (!HBY[v].open) { toast('這座展館還在籌備'); break; } S.hall = v; persist(); closeSheet(); S.mode = 'whole'; S.tools = { auto: true }; paintHead(); mount(); break;
-      case 'day': S.day = !S.day; persist(); paintHead(); if (window.IG3D) window.IG3D.set('day', S.day); break;
+      case 'hall': if (!HBY[v].open) { toast('這座展館還在籌備'); break; } S.hall = v; persist(); closeSheet(); S.mode = 'whole'; S.tools = { auto: true }; S.subt = {}; paintHead(); mount(); break;
+      case 'day': S.day = !S.day; persist(); if (window.IG3D) window.IG3D.set('day', S.day); paintHead(); break;
+      case 'hint-x': hintBar(null); break;
       case 'who': pickChar(); break;
       case 'pick-char': closeSheet(); setChar(S.chars.filter(function (c) { return c.id === b.getAttribute('data-id'); })[0]); break;
       case 'cat': S.cat = v; paintHead(); break;
@@ -302,22 +478,47 @@
         else if (v === 'xray') { S.tools.xray = !S.tools.xray; window.IG3D.set('xray', S.tools.xray); }
         else if (v === 'material') { S.tools.matIdx = ((S.tools.matIdx || 0) + 1) % 3; toast('材質：' + window.IG3D.set('material', S.tools.matIdx)); }
         else if (v === 'fav') favorite();
+        else if (SUBS[v]) {
+          // 液態銀河：流體／引力／光澤；玻璃花房：日照／天氣／拼接（彼此互斥，開一個就關掉其他）
+          var wasOn = !!S.tools[v];
+          Object.keys(SUBS).forEach(function (k) { if (S.tools[k]) { S.tools[k] = false; window.IG3D.set(k, false); } });
+          if (v === 'stitch' && wasOn) toast('離開拼接工坊');
+          if (!wasOn) { S.tools[v] = true; window.IG3D.set(v, true); if (SUBS[v].hint) toast(SUBS[v].hint); }
+        }
+        else if (v === 'window') { S.tools.window = !S.tools.window; window.IG3D.set('flip', S.tools.window); toast(S.tools.window ? '翻到花窗背面：看看另一面的透光' : '回到花窗正面'); }
         paintHead();
+        break;
+      case 'sub':
+        var kk = b.getAttribute('data-k'), nm = window.IG3D ? window.IG3D.set(kk, v) : null;
+        // 光影分白天、夜晚各記一份；光影連帶改了天氣，也一起記下
+        if (kk === 'light') { hpSet(S.day ? 'lightDay' : 'lightNight', v); var inf0 = window.IG3D.info ? window.IG3D.info() : {}; if (inf0.weather) hpSet('weather', inf0.weather); }
+        else if (kk !== 'face') hpSet(kk, v);
+        paintSub();
+        if (typeof nm === 'string') toast(nm);
+        break;
+      case 'subt':
+        S.subt = S.subt || {};
+        if (v === 'recolor-reset') { var rn = window.IG3D ? window.IG3D.set(v, true) : null; S.subt[v] = false; if (typeof rn === 'string') toast(rn); paintSub(); break; }
+        S.subt[v] = v === 'stretch' ? S.mode !== 'explode' : !S.subt[v];
+        if (window.IG3D) window.IG3D.set(v, S.subt[v]);
+        if (v === 'slow') toast(S.subt[v] ? '慢動作：流體放慢下來' : '恢復原本的流速');
+        paintSub();
         break;
       case 'chron': openChron(); break;
       case 'cr': chron.range = +v; openChron(); break;
       case 'ck': chron.key = +v; openChron(); break;
       case 'ckmore': var hb = '<div class="ig-k">CHOOSE · 選一項</div><div class="ig-row" style="margin-top:12px">' + DEFS.map(function (d, i) { return '<button class="ig-chip' + (chron.key === i ? ' on' : '') + '" data-g="ck" data-v="' + i + '">' + esc(d.zh) + '</button>'; }).join('') + '</div>'; openSheet(hb, '選擇狀態'); break;
       case 'day-pick':
-        var avg = dayAvg[+v]; if (!avg) break;
-        S.view = { at: new Date(new Date().getFullYear(), new Date().getMonth(), +v, 12).getTime() };
+        var dv = dayAvg[+v]; if (!dv) break;
+        var avg = dv.v;
+        S.view = { at: dv.at };
         show(Object.assign({}, S.snap, { values: avg, at: S.view.at, dir: avg.map(function () { return 'flat'; }) }));
         closeSheet(); toast('用那天的平均值展出；點右上角的角色可以回到現在');
         break;
       case 'coll': openColl(); break;
-      case 'coll-del': e.stopPropagation(); collSave(collList().filter(function (x) { return x.id !== v; })); openColl(); break;
+      case 'coll-del': e.stopPropagation(); collDel(v).then(openColl); break;
       case 'coll-open':
-        var it = collList().filter(function (x) { return x.id === v; })[0]; if (!it) break;
+        var it = collCache.filter(function (x) { return x.id === v; })[0]; if (!it) break;
         closeSheet();
         var go = function () { S.view = { at: it.at }; if (HBY[it.hall]) S.hall = it.hall; show(Object.assign({}, S.snap, { values: it.v, at: it.at, dir: it.v.map(function () { return 'flat'; }) }), true); toast('收藏的快照：' + fmt(it.at)); };
         if (it.cid !== S.cid) setChar(S.chars.filter(function (c) { return c.id === it.cid; })[0]).then(go); else go();
@@ -336,6 +537,7 @@
     }
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheet(); });
+  window.addEventListener('ig3d-say', function (e) { if (e && e.detail) toast(e.detail); });
 
   // ---------- 外掛模組（美化工坊、光影實驗室、平行展館、情緒圖鑑……各自在自己的檔案裡註冊） ----------
   var MODS = [];
