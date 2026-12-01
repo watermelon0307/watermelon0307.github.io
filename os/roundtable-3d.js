@@ -31,19 +31,19 @@ const MOON = '#F1F0ED', SILVER = '#CBD6E4';
 /* ───────────────────────── 色盤：和 roundtable.css 的 .rt-sc 同一組（場景卡、2D 背景也是這些顏色） ───────────────────────── */
 const SKY = {
   ocean: {
-    night: { top: '#0B1220', hor: '#1C2B42', low: '#0D1421', glow: '#5F7FA6', city: '#070B12', win: 1, sea: '#0A111C' },
+    night: { top: '#04070E', hor: '#0C1526', low: '#05080F', glow: '#2B4168', city: '#03050A', win: 1, sea: '#03060B' },
     dawn: { top: '#182033', hor: '#6E6B7F', low: '#262B3B', glow: '#D9A98E', city: '#0C111B', win: 0.35, sea: '#1A2131' },
     day: { top: '#22324A', hor: '#6D84A1', low: '#34455C', glow: '#BACBE0', city: '#1A2536', win: 0.12, sea: '#22324A' },
     dusk: { top: '#141A2C', hor: '#79606F', low: '#252232', glow: '#E0A27E', city: '#0B0E17', win: 0.6, sea: '#191A28' }
   },
   rain: {
-    night: { top: '#0D1617', hor: '#1E2D2D', low: '#0F1819', glow: '#5E807A' },
+    night: { top: '#060B0C', hor: '#101D1E', low: '#070C0C', glow: '#3C5A56' },
     dawn: { top: '#192223', hor: '#55605D', low: '#222B2B', glow: '#C9B79E' },
     day: { top: '#263536', hor: '#76898A', low: '#374747', glow: '#D3E3DC' },
     dusk: { top: '#181C23', hor: '#685A5E', low: '#241F25', glow: '#D7A585' }
   },
   abyss: {
-    night: { top: '#0F2D47', hor: '#081829', low: '#040A13', glow: '#3E7FA8' },
+    night: { top: '#1C5E8C', hor: '#0A2942', low: '#030912', glow: '#4FA6D8' },
     dawn: { top: '#163550', hor: '#08162A', low: '#050C16', glow: '#3E7FA8' },
     day: { top: '#1C4C6E', hor: '#0A2338', low: '#06121F', glow: '#3E7FA8' },
     dusk: { top: '#1C2E4C', hor: '#09142A', low: '#050A16', glow: '#3E7FA8' }
@@ -52,32 +52,34 @@ const SKY = {
 /* 室內的光：fill＝[天光, 地面反光, 強度]、key＝[顏色, 強度]（從窗外進來的主光）、lamp＝[顏色, 強度]（桌子上方的燈）、orb＝桌心的光 */
 const LIGHT = {
   ocean: {
-    night: { exposure: 0.96, fill: ['#5f7397', '#080a10', 0.3], key: ['#9db8ea', 0.85], lamp: ['#f7eedd', 13], orb: 0.5, env: 0.62, stars: 1, moon: 1, glowK: 0.5, spot: 30, face: 0.86, lens: 1.5, mirror: 0.46 },
+    night: { exposure: 0.98, fill: ['#4a5d82', '#06080d', 0.22], key: ['#9db8ea', 0.6], lamp: ['#ffdcae', 15], orb: 0.62, env: 0.5, stars: 1, moon: 1, glowK: 0.26, spot: 30, face: 0.9, lens: 1.5, mirror: 0.6 },
     dawn: { exposure: 0.9, fill: ['#8f879c', '#121016', 0.4], key: ['#f1c4a6', 1.25], lamp: ['#f7eedd', 7], orb: 0.4, env: 0.62, stars: 0.12, moon: 0.3, glowK: 0.9, spot: 26, face: 0.92, lens: 1.2, mirror: 0.2 },
     day: { exposure: 0.92, fill: ['#a9b8cc', '#171d27', 0.62], key: ['#eaf1fa', 1.6], lamp: ['#f7eedd', 3.5], orb: 0.3, env: 0.74, stars: 0, moon: 0.22, glowK: 0.5, spot: 20, face: 0.98, lens: 0.9, mirror: 0.16 },
     dusk: { exposure: 0.9, fill: ['#857580', '#100e15', 0.34], key: ['#f3b18b', 1.15], lamp: ['#f7eedd', 10], orb: 0.48, env: 0.56, stars: 0.4, moon: 0.65, glowK: 0.9, spot: 28, face: 0.9, lens: 1.35, mirror: 0.2 }
   }
 };
 LIGHT.rain = {
-  night: { exposure: 0.98, fill: ['#587068', '#0a0f0d', 0.3], key: ['#86a59d', 0.45], lamp: ['#ffd49a', 15], orb: 0.3, env: 0.6, stars: 0, moon: 0, glowK: 0.35, spot: 22, face: 0.9, lens: 0.9 },
+  night: { exposure: 1.0, fill: ['#4d655e', '#070b0a', 0.2], key: ['#86a59d', 0.28], lamp: ['#ffc884', 22], orb: 0.6, env: 0.5, stars: 0, moon: 0, glowK: 0.2, spot: 24, face: 0.92, lens: 0.9 },
   dawn: { exposure: 1.0, fill: ['#8f9a93', '#141a18', 0.55], key: ['#d9c9b0', 0.9], lamp: ['#ffd49a', 9], orb: 0.26, env: 0.85, stars: 0, moon: 0, glowK: 0.7, spot: 18, face: 0.96, lens: 0.75 },
   day: { exposure: 1.03, fill: ['#a9bab5', '#1b2523', 0.85], key: ['#dfeae6', 1.3], lamp: ['#ffd49a', 5], orb: 0.22, env: 1.05, stars: 0, moon: 0, glowK: 0.5, spot: 14, face: 1, lens: 0.6 },
   dusk: { exposure: 0.98, fill: ['#84797c', '#110f12', 0.42], key: ['#d9a98d', 0.8], lamp: ['#ffd49a', 12], orb: 0.28, env: 0.75, stars: 0, moon: 0, glowK: 0.8, spot: 20, face: 0.92, lens: 0.85 }
 };
 LIGHT.abyss = {
-  night: { exposure: 1.0, fill: ['#2f5f84', '#040a12', 0.34], key: ['#6fb4dc', 0.5], lamp: ['#bfe6ff', 3.5], orb: 0.7, env: 0.7, stars: 0, moon: 0, glowK: 0.5, spot: 26, face: 0.9, lens: 1.6, shaft: 0.5, caustic: 60 },
+  night: { exposure: 1.02, fill: ['#2f6a96', '#030810', 0.3], key: ['#7fc6ee', 0.6], lamp: ['#bfe6ff', 6], orb: 1.0, env: 0.7, stars: 0, moon: 0, glowK: 0.7, spot: 26, face: 0.92, lens: 1.6, shaft: 1.25, caustic: 95 },
   dawn: { exposure: 1.0, fill: ['#3a6c92', '#050c15', 0.4], key: ['#86c4e6', 0.65], lamp: ['#bfe6ff', 3], orb: 0.6, env: 0.8, stars: 0, moon: 0, glowK: 0.6, spot: 24, face: 0.93, lens: 1.4, shaft: 0.75, caustic: 80 },
   day: { exposure: 1.02, fill: ['#4a82ab', '#06111d', 0.5], key: ['#a5d8f2', 0.85], lamp: ['#bfe6ff', 2.4], orb: 0.5, env: 0.95, stars: 0, moon: 0, glowK: 0.7, spot: 20, face: 0.97, lens: 1.2, shaft: 1.0, caustic: 105 },
   dusk: { exposure: 1.0, fill: ['#3a5a86', '#050a15', 0.36], key: ['#7fa8d8', 0.55], lamp: ['#bfe6ff', 3.2], orb: 0.65, env: 0.75, stars: 0, moon: 0, glowK: 0.55, spot: 25, face: 0.91, lens: 1.5, shaft: 0.6, caustic: 68 }
 };
+/* 桌面上那幾圈細環：自己會發光（參考圖裡是一圈一圈亮著的金線／冷光線），不是只靠反光 */
+const glowInlay = (c, k) => { const m = new T.MeshStandardMaterial({ color: new T.Color(c).multiplyScalar(0.35), emissive: new T.Color(c), emissiveIntensity: k, metalness: 0.6, roughness: 0.35 }); m.userData.w3dKeep = true; return m; };
 /* 家具的材質跟著場景換：靜海＝深藍烤漆與銀、雨日溫室＝胡桃木與黃銅、深海＝霧面黑石與鉻 */
 const FURN = {
-  ocean: { top: () => W3D.mat.lacquer({ color: '#16202f' }), base: { polish: 0.7, color: '#8f9db4' }, inlay: () => W3D.mat.silver({ color: '#c3cddb', roughness: 0.26 }), trim: () => W3D.mat.silver({ color: '#aab5c6', roughness: 0.3 }),
-    well: '#dfe8f5', shell: { tint: '#c6d6f0', roughness: 0.3, opacity: 0.44 }, pad: '#1d2a43', metal: () => W3D.mat.brushedMetal({ color: '#8e9bb0' }), wire: '#c3cddb', rim: '#b4bfd0', pane: '#b9cbe6', glow: MOON, mirror: { color: '#8493ad', strength: 0.6 } },
-  rain: { top: () => W3D.mat.darkWood({ repeat: [2.4, 2.4], color: '#b9a48c' }), base: { polish: 0.5, color: '#8d8a80' }, inlay: () => W3D.mat.brass({ polish: 0.8, color: '#c9a868' }), trim: () => W3D.mat.brass({ polish: 0.7, color: '#b79a62' }),
-    well: '#ffe6bd', shell: { tint: '#d3e2d6', roughness: 0.32, opacity: 0.44 }, pad: '#28382c', metal: () => W3D.mat.brass({ polish: 0.55, color: '#9c8658' }), wire: '#d9c9a2', rim: '#cbb98f', pane: '#c5d6c6', glow: '#fff0d6', mirror: null },
-  abyss: { top: () => W3D.mat.blackStone({ polish: 0.42, color: '#a9c2d6', repeat: [1.5, 1.5] }), base: { polish: 0.5, color: '#7f97ad' }, inlay: () => W3D.mat.chrome({ color: '#cfe6f2' }), trim: () => W3D.mat.silver({ color: '#9fbccb', roughness: 0.25 }),
-    well: '#c9f0ff', shell: { tint: '#bfdfee', roughness: 0.3, opacity: 0.44 }, pad: '#14303b', metal: () => W3D.mat.brushedMetal({ color: '#7f9aa9' }), wire: '#bcd6e2', rim: '#a9c6d4', pane: '#a9d2e6', glow: '#dff6ff', mirror: null }
+  ocean: { top: () => W3D.mat.lacquer({ color: '#0d141f' }), base: { polish: 0.8, color: '#6c7890' }, inlay: () => glowInlay('#ffb85e', 2.4), trim: () => W3D.mat.silver({ color: '#aab5c6', roughness: 0.3 }),
+    well: '#ffcf8e', shell: { tint: '#c6d6f0', roughness: 0.3, opacity: 0.44 }, pad: '#1d2a43', leather: '#232e44', metal: () => W3D.mat.brushedMetal({ color: '#aab5c8' }), wire: '#c3cddb', rim: '#b4bfd0', pane: '#b9cbe6', glow: '#f6cd8a', mirror: { color: '#4b5669', strength: 0.3 } },
+  rain: { top: () => W3D.mat.darkWood({ repeat: [2.4, 2.4], color: '#b9a48c' }), base: { polish: 0.5, color: '#8d8a80' }, inlay: () => glowInlay('#ffb456', 2.2), trim: () => W3D.mat.brass({ polish: 0.7, color: '#b79a62' }),
+    well: '#ffe6bd', shell: { tint: '#d3e2d6', roughness: 0.32, opacity: 0.44 }, pad: '#28382c', leather: '#2a2a24', metal: () => W3D.mat.brass({ polish: 0.55, color: '#b09760' }), wire: '#d9c9a2', rim: '#cbb98f', pane: '#c5d6c6', glow: '#f8cf8c', mirror: null },
+  abyss: { top: () => W3D.mat.blackStone({ polish: 0.42, color: '#a9c2d6', repeat: [1.5, 1.5] }), base: { polish: 0.5, color: '#7f97ad' }, inlay: () => glowInlay('#58d2ff', 2.8), trim: () => W3D.mat.silver({ color: '#9fbccb', roughness: 0.25 }),
+    well: '#c9f0ff', shell: { tint: '#bfdfee', roughness: 0.3, opacity: 0.44 }, pad: '#14303b', leather: '#1a2c3a', metal: () => W3D.mat.brushedMetal({ color: '#9fbccb' }), wire: '#bcd6e2', rim: '#a9c6d4', pane: '#a9d2e6', glow: '#f6d59a', mirror: null }
 };
 const furnOf = (scene) => FURN[scene] || FURN.ocean;
 const skyOf = (scene, light) => (SKY[scene] || SKY.ocean)[light] || (SKY[scene] || SKY.ocean).night;
@@ -87,7 +89,7 @@ const lightOf = (scene, light) => (LIGHT[scene] || LIGHT.ocean)[light] || (LIGHT
 const CSS = `
 .rt-3d { position: absolute; left: 0; right: 0; top: 0; height: 470px; z-index: 1; overflow: hidden; opacity: 0; transition: opacity .8s var(--rt-ease), filter .8s var(--rt-ease); contain: strict; }
 .rt-3d canvas { cursor: grab; }
-.rt-3d::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(16, 21, 31, .9) 0%, rgba(16, 21, 31, .66) 15%, rgba(16, 21, 31, .4) 28%, rgba(16, 21, 31, .1) 36%, rgba(16, 21, 31, 0) 43%, rgba(16, 21, 31, 0) 72%, rgba(16, 21, 31, .8) 91%, var(--rt-background) 100%); }
+.rt-3d::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(10, 14, 22, .82) 0%, rgba(10, 14, 22, .5) 13%, rgba(10, 14, 22, .2) 24%, rgba(10, 14, 22, 0) 33%, rgba(10, 14, 22, 0) 74%, rgba(12, 16, 25, .8) 92%, var(--rt-background) 100%); }
 .rt-room.d3 .rt-3d { opacity: 1; }
 .rt-room.d3.v-table .rt-3d { transition: opacity .6s var(--rt-ease); filter: none; }
 .rt-3d.lowfx { filter: none !important; }
@@ -97,15 +99,16 @@ const CSS = `
 .rt-room.d3 .rt-seat { pointer-events: auto; transition: none; }
 .rt-room.d3 .rt-seat .chair, .rt-room.d3 .rt-seat .floor { opacity: 0 !important; }
 .rt-room.d3 .rt-seat:not(.you) .halo, .rt-room.d3 .rt-seat:not(.you) .ring, .rt-room.d3 .rt-seat:not(.you) .rt-av { opacity: 0 !important; animation: none !important; box-shadow: none !important; }
-.rt-room.d3 .rt-seat.you .rt-av, .rt-room.d3 .rt-seat.you .halo, .rt-room.d3 .rt-seat.you .ring { opacity: 0 !important; animation: none !important; box-shadow: none !important; }
+.rt-room.d3 .rt-seat.you .halo, .rt-room.d3 .rt-seat.you .ring { opacity: 0 !important; animation: none !important; box-shadow: none !important; }
+.rt-room.d3 .rt-seat.you .rt-av { opacity: 1 !important; background: radial-gradient(circle at 50% 34%, #26365a, #101829 62%, #080d18); color: #EEF2F8; font-family: var(--rt-serif); box-shadow: inset 0 0 0 1.5px rgba(203, 214, 228, .62), inset 0 2px 5px rgba(255, 255, 255, .12), 0 8px 18px -8px rgba(0, 0, 0, .9), 0 0 16px -4px rgba(140, 170, 220, .5); }
 .rt-room.d3 .rt-sname.you { display: none; }
 .rt-room.d3 .rt-seat.you .hand { top: -6px; }
 .rt-room.d3 .rt-seat-in { transform: scale(var(--s)); filter: none !important; }
 .rt-room.d3 .rt-seat.off, .rt-room.d3 .rt-sname.off { opacity: 0; pointer-events: none; }
 .rt-room.d3 .rt-sname { transition: opacity .3s var(--rt-ease); }
 .rt-room.d3 .rt-sname .nm { top: calc(var(--ar) * var(--s) + 4px); }
-.rt-room.d3 .rt-sname .nm .t { padding: 0 7px; border-radius: 9px; line-height: 18px; background: rgba(13, 18, 27, .46); color: var(--rt-text-primary); text-shadow: 0 1px 3px rgba(5, 8, 14, .8); }
-.rt-room.d3 .rt-sname.speaking .nm .t { background: rgba(13, 18, 27, .62); color: var(--rt-warm); }
+.rt-room.d3 .rt-sname .nm .t { padding: 0 2px; line-height: 18px; background: none; color: var(--rt-text-primary); letter-spacing: .08em; text-shadow: 0 1px 2px rgba(3, 5, 10, .95), 0 0 8px rgba(3, 5, 10, .9), 0 0 14px rgba(3, 5, 10, .7); }
+.rt-room.d3 .rt-sname.speaking .nm .t { color: var(--rt-warm); }
 .rt-room.d3.v-focus .rt-3d { opacity: .46; filter: blur(3px); }
 .rt-room.d3.v-transcript .rt-3d, .rt-room.d3.v-atlas .rt-3d { opacity: .1; filter: blur(6px); }
 .rt-room.d3.v-listen .rt-3d { opacity: .14; filter: blur(8px); }
@@ -142,7 +145,7 @@ function loadImage(src) {
   });
 }
 /** 頭像貼圖：先畫圓桌風格的字標（深藍底、襯線首字），圖片載得到再換上。回傳 CanvasTexture（每個 mount 自己的，dispose 時一起釋放） */
-const TONE = { ocean: ['#3a4d6b', '#1e2a3e', '#101722'], rain: ['#40564b', '#22302a', '#111916'], abyss: ['#2f566d', '#173245', '#0b1a26'] };
+const TONE = { ocean: ['#26365a', '#141d33', '#0a101e'], rain: ['#243a3c', '#14221f', '#0a1211'], abyss: ['#1d4763', '#0f2a40', '#081522'] };
 function avatarTexture(url, name, you, scene) {
   const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
   const x = c.getContext('2d');
@@ -178,7 +181,7 @@ function avatarTexture(url, name, you, scene) {
 /** 遠方的城市：一長條剪影＋亮著的窗。RGB＝燈光、A＝建築的剪影 */
 function cityTexture() {
   const W0 = W3D.Q.tier === 'low' ? 2048 : 4096, K = W0 / 4096;
-  return W3D.assets.canvasTex('rt3d-city-' + W0, W0, 128, (x, W, H) => {
+  return W3D.assets.canvasTex('rt3d-city2-' + W0, W0, 128, (x, W, H) => {
     const r = U.rng(20261), base = H - 4;
     x.clearRect(0, 0, W, H);
     x.fillStyle = '#000'; x.fillRect(0, base, W, 4);
@@ -191,14 +194,14 @@ function cityTexture() {
       x.fillStyle = '#000'; x.fillRect(px, base - bh, bw, bh);
       if (tall && r() < 0.6) { x.fillRect(px + bw * 0.45, base - bh - 6 - r() * 9, Math.max(1, bw * 0.1), 16); lights.push([px + bw * 0.47, base - bh - 8, 1]); }
       if (r() < 0.3) x.fillRect(px + 1.5 * K, base - bh - 2.5, bw - 3 * K, 2.5);
-      const lit = 0.08 + r() * 0.3;
+      const lit = 0.2 + r() * 0.42;
       for (let wy = base - bh + 2.5; wy < base - 3; wy += 3.4) for (let wx = px + 1.6 * K; wx < px + bw - 2 * K; wx += 2.9 * K) if (r() < lit) lights.push([wx, wy, 0]);
       px += bw + (r() < 0.16 ? r() * 5 * K : 0);
     }
     lights.forEach((l) => {
       if (l[2]) { x.fillStyle = 'rgba(255,120,110,.9)'; x.fillRect(l[0], l[1], 1.6 * K, 1.6); return; }
       const warm = r();
-      x.fillStyle = warm < 0.72 ? 'rgba(235,221,178,' + (0.4 + r() * 0.6).toFixed(2) + ')' : warm < 0.9 ? 'rgba(190,214,245,' + (0.35 + r() * 0.5).toFixed(2) + ')' : 'rgba(255,238,205,1)';
+      x.fillStyle = warm < 0.8 ? 'rgba(255,214,150,' + (0.5 + r() * 0.5).toFixed(2) + ')' : warm < 0.9 ? 'rgba(190,214,245,' + (0.35 + r() * 0.5).toFixed(2) + ')' : 'rgba(255,236,196,1)';
       x.fillRect(l[0], l[1], 1.35 * K, 1.5);
     });
   }, { repeat: false });
@@ -218,7 +221,7 @@ function makeSky() {
   const u = {
     uTop: { value: new T.Color() }, uHor: { value: new T.Color() }, uLow: { value: new T.Color() }, uGlow: { value: new T.Color() },
     uGlowDir: { value: new T.Vector3(0.25, 0, -1).normalize() }, uGlowK: { value: 0.5 },
-    uMoonDir: { value: new T.Vector3(0.2245, 0.0655, -0.9727).normalize() }, uMoonCol: { value: new T.Color('#efece2') }, uMoonK: { value: 1 }, uStars: { value: 1 }, uTime: W3D.time
+    uMoonDir: { value: new T.Vector3(0.2245, 0.034, -0.9727).normalize() }, uMoonCol: { value: new T.Color('#efece2') }, uMoonK: { value: 1 }, uStars: { value: 1 }, uTime: W3D.time
   };
   const mat = new T.ShaderMaterial({
     uniforms: u, side: T.BackSide, depthTest: false, depthWrite: false, fog: false,
@@ -230,8 +233,8 @@ function makeSky() {
         vec3 d = normalize( vDir );
         vec3 c = rtSky( d );
         float m = max( 0.0, dot( d, normalize( uMoonDir ) ) );
-        c += uGlow * ( pow( m, 90.0 ) * 0.42 + pow( m, 900.0 ) * 0.9 ) * uMoonK;
-        c = mix( c, uMoonCol, smoothstep( 0.99989, 0.999925, m ) * min( 1.0, uMoonK * 1.4 ) );
+        c += uGlow * ( pow( m, 60.0 ) * 0.5 + pow( m, 420.0 ) * 1.3 ) * uMoonK;
+        c = mix( c, uMoonCol, smoothstep( 0.99974, 0.9998, m ) * min( 1.0, uMoonK * 1.4 ) );
         if ( uStars > 0.001 && d.y > 0.0 ) {
           vec3 p = d * 260.0, ip = floor( p ), fp = fract( p ) - 0.5; float h = rtH13( ip );
           float s = step( 0.955, h ) * smoothstep( 0.34, 0.03, length( fp ) ) * ( 0.6 + 0.4 * sin( uTime * ( 0.5 + h * 2.0 ) + h * 60.0 ) );
@@ -253,7 +256,7 @@ function makeCity(skyU) {
     uniforms: u, side: T.BackSide, transparent: true, depthWrite: false, fog: false,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
     fragmentShader: `uniform sampler2D tCity; uniform vec3 uCityCol; uniform vec3 uHor; uniform float uCityK; uniform float uHaze; varying vec2 vUv;
-      void main(){ vec4 t = texture2D( tCity, vUv ); vec3 c = mix( uCityCol, uHor, uHaze ) + t.rgb * uCityK * 1.25; gl_FragColor = vec4( c, t.a );
+      void main(){ vec4 t = texture2D( tCity, vUv ); vec3 c = mix( uCityCol, uHor, uHaze ) + t.rgb * uCityK * 2.1; gl_FragColor = vec4( c, t.a );
         #include <colorspace_fragment>
       }`
   });
@@ -296,7 +299,14 @@ function makeSea(skyU, cityU, y) {
         vec3 hit = vW + R * tt;
         float th = atan( hit.x, hit.z ); if ( th < 0.0 ) th += 6.2831853;
         vec2 cuv = vec2( ( th - uCityT.x ) / uCityT.y, ( hit.y + 0.4 ) / uCityH );
-        if ( cuv.x > 0.0 && cuv.x < 1.0 && cuv.y > 0.0 && cuv.y < 1.0 ) { vec4 ct = texture2D( tCity, cuv ); c = mix( c, mix( uCityCol, uHor, uHaze ), ct.a * 0.9 ); c += ct.rgb * uCityK * 1.6; }
+        if ( cuv.x > 0.0 && cuv.x < 1.0 && cuv.y > 0.0 && cuv.y < 1.0 ) { vec4 ct = texture2D( tCity, cuv ); c = mix( c, mix( uCityCol, uHor, uHaze ), ct.a * 0.9 ); c += ct.rgb * uCityK * 1.9; }
+        // 燈火的倒影被細波拉長：同一欄往下多取幾次（越遠離燈本身越淡）
+        if ( cuv.x > 0.0 && cuv.x < 1.0 && cuv.y > 0.0 ) {
+          float wob = ( h0 - 0.75 ) * 0.0016;
+          vec3 st = texture2D( tCity, vec2( cuv.x + wob, min( cuv.y * 0.62, 0.98 ) ) ).rgb * 0.5 + texture2D( tCity, vec2( cuv.x - wob, min( cuv.y * 0.38, 0.98 ) ) ).rgb * 0.34
+                  + texture2D( tCity, vec2( cuv.x + wob * 2.0, min( cuv.y * 0.22, 0.98 ) ) ).rgb * 0.24 + texture2D( tCity, vec2( cuv.x, min( cuv.y * 0.12, 0.98 ) ) ).rgb * 0.16;
+          c += st * uCityK * 1.5 * smoothstep( 6.0, 0.4, cuv.y );
+        }
         float F = 0.03 + 0.97 * pow( 1.0 - clamp( dot( V, N ), 0.0, 1.0 ), 4.0 );
         vec3 col = mix( uSea, c, clamp( F * 0.92 + 0.05, 0.0, 1.0 ) );
         gl_FragColor = vec4( col, 1.0 );
@@ -367,20 +377,32 @@ function buildOcean(ctx) {
     if (ctx.dead()) { W3D.disposeTree(m); return; }
     hall = m;
     W3D.assets.applyMaterials(m, {
-      blackStone_floor: { polish: 0.95, color: '#aebbd0' }, blackStone_sill: { polish: 0.6, color: '#9aa7bd' },
+      blackStone_floor: { polish: 0.95, color: '#5d6878' }, blackStone_sill: { polish: 0.6, color: '#5b6577' },
       silver_inlay: { color: '#aeb9c9', roughness: 0.32 }, silver_edge: { color: '#8d9aae', roughness: 0.34 }, silver_ring: { color: '#c9d2df' },
       iron_mullion: { color: '#141a25', roughness: 0.5 }, iron_wire: { color: '#222a38' },
       plaster_ceiling: { color: '#141b27', normal: 0.4 }, plaster_wall: { color: '#192231', normal: 0.4 },
-      emissive_ring: (old) => { const mm = new T.MeshBasicMaterial({ color: new T.Color('#f7eedd').multiplyScalar(2.6) }); mm.name = old.name; return mm; }
+      emissive_ring: (old) => { const mm = new T.MeshBasicMaterial({ color: new T.Color('#ffe2b4').multiplyScalar(2.4) }); mm.name = old.name; return mm; }
     });
     expandInstances(m);
     const f = byName(m, 'floor');
     if (f) f.visible = false;
-    floor = W3D.fx.mirrorFloor(13.2, { shape: 'circle', color: '#7d8ba3', polish: 0.9, strength: mirrorK, blur: 0.26, repeat: [3, 3] });
+    floor = W3D.fx.mirrorFloor(13.2, { shape: 'circle', color: '#39424f', polish: 0.94, strength: mirrorK, blur: 0.5, repeat: [3, 3] });
     floor.position.y = -0.001; g.add(floor);
     ['ceiling', 'head_beam'].forEach((n) => { const o = byName(m, n); if (o) o.traverse((x) => { x.castShadow = false; }); });
     // 懸在桌子上方的光環：從預設的鏡頭看會剛好圈住頁面上方的標題，所以只留它的光（模型裡還在，之後要用可以打開）
-    ['ring_light', 'ring_carrier', 'ring_wires'].forEach((n) => { const o = byName(m, n); if (o) o.visible = false; });
+    // 懸在桌子上方的光環：只留發光的那一圈（吊架與鋼索從這個鏡頭看會壓到上方的標題）
+    ['ring_carrier', 'ring_wires'].forEach((n) => { const o = byName(m, n); if (o) o.visible = false; });
+    { const rl = byName(m, 'ring_light'); if (rl) rl.position.y -= 0.95; }
+    // 兩側的落地燈：暖色的光點和地板上的倒影，是整個畫面裡和冷色調對比的重點
+    [-1, 1].forEach((sgn) => {
+      const L0 = new T.Group(); L0.position.set(sgn * 3.05, 0, -3.7);
+      const core = new T.Mesh(new T.CylinderGeometry(0.075, 0.075, 0.46, 16), new T.MeshBasicMaterial({ color: new T.Color('#ffc27a').multiplyScalar(2.3) })); core.position.y = 0.33; core.userData.noPick = true;
+      const capG = new T.CylinderGeometry(0.105, 0.105, 0.035, 16), capM = new T.MeshStandardMaterial({ color: '#1a1f29', metalness: 0.8, roughness: 0.35 });
+      const c1 = new T.Mesh(capG, capM), c2 = new T.Mesh(capG, capM); c1.position.y = 0.08; c2.position.y = 0.58;
+      const halo = W3D.fx.halo('#ffc27a', 1.25, 0.34); halo.position.y = 0.34;
+      const pl = W3D.light.point({ pos: [0, 0.5, 0], color: '#ffc27a', intensity: 5, distance: 6 });
+      L0.add(core, c1, c2, halo, pl); g.add(L0);
+    });                  // 放低：從預設鏡頭看剛好是分頁列下面那一道弧光，不會圈住標題
     g.add(m);
   });
   return {
@@ -402,7 +424,7 @@ function buildOcean(ctx) {
 /* ───────────────────────── 場景：雨日溫室 ───────────────────────── */
 /** 窗外的樹影：R＝近處的樹叢、G＝遠一層的樹線（顏色在著色器裡跟著天色） */
 function gardenTexture() {
-  return W3D.assets.canvasTex('rt3d-garden', 2048, 256, (x, W, H) => {
+  return W3D.assets.canvasTex('rt3d-garden2', 2048, 256, (x, W, H) => {
     const r = U.rng(3107);
     x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
     x.globalCompositeOperation = 'lighter';
@@ -420,6 +442,8 @@ function gardenTexture() {
       canopy(px + lean, H - h * 0.78, w0, h * 0.24, 'rgb(255,0,0)', 46);
     }
     x.fillStyle = 'rgb(255,255,0)'; x.fillRect(0, H - 12, W, 12);
+    // 庭院裡的燈：藍色通道，著色器裡畫成暖色的散景光點
+    for (let k = 0; k < 90; k++) { const cx = r() * W, cy = H - 14 - Math.pow(r(), 1.6) * 120, rad = 2.5 + r() * 5.5, gg = x.createRadialGradient(cx, cy, 0, cx, cy, rad), a = 0.35 + r() * 0.65; gg.addColorStop(0, 'rgba(0,0,255,' + a.toFixed(2) + ')'); gg.addColorStop(0.5, 'rgba(0,0,255,' + (a * 0.6).toFixed(2) + ')'); gg.addColorStop(1, 'rgba(0,0,255,0)'); x.fillStyle = gg; x.beginPath(); x.arc(cx, cy, rad, 0, TAU); x.fill(); }
     x.globalCompositeOperation = 'source-over';
   }, { repeat: false });
 }
@@ -470,7 +494,7 @@ function buildRain(ctx) {
     uniforms: gu, side: T.BackSide, transparent: true, depthWrite: false, fog: false,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = vec2( uv.x * 3.0, uv.y ); gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
     fragmentShader: `uniform sampler2D tG; uniform vec3 uNear; uniform vec3 uFar; varying vec2 vUv;
-      void main(){ vec4 t = texture2D( tG, vUv ); vec3 c = mix( uFar, uNear, t.r ); gl_FragColor = vec4( c, max( t.r, t.g * 0.86 ) );
+      void main(){ vec4 t = texture2D( tG, vUv ); vec3 c = mix( uFar, uNear, t.r ) + vec3( 1.0, 0.66, 0.3 ) * t.b * 1.5; gl_FragColor = vec4( c, max( max( t.r, t.g * 0.86 ), t.b ) );
         #include <colorspace_fragment>
       }`
   }));
@@ -480,14 +504,16 @@ function buildRain(ctx) {
   const rain = makeRain(1500, 6.1, 15, 12, '#c7d6d0'); rain.u.uLen.value = 0.55; g.add(rain.mesh);
   const glass = rainGlassMaterial('#d5e4de');
   const lampHalo = W3D.fx.halo('#ffd9a0', 1.5, 0.3); lampHalo.position.set(0, 2.06, 0); g.add(lampHalo);
+  // 吊燈往下的光錐：桌子上方那一柱暖光
+  const cone = W3D.fx.lightShaft({ length: 1.25, radius: 0.7, top: 0.14, color: '#ffd29a', intensity: 0.3 }); cone.position.set(0, 2.0, 0); cone.userData.noReflect = true; g.add(cone);
   const pool = W3D.fx.halo('#ffcf8f', 5.2, 0.1); pool.position.set(0, 1.5, 0); pool.userData.noReflect = true; g.add(pool);
   let floor = null;
   const ready = loadModel('rain').then((m) => {
     if (ctx.dead()) { W3D.disposeTree(m); return; }
     const basic = (hex, k) => (old) => { const mm = new T.MeshBasicMaterial({ color: new T.Color(hex).multiplyScalar(k) }); mm.name = old.name; return mm; };
     W3D.assets.applyMaterials(m, {
-      blackStone_floor: { polish: 0.72, color: '#93a59e' }, plaster_plinth: { color: '#22302c', normal: 0.5 },
-      plastic_frame: { color: '#a3b6ac', roughness: 0.48 }, clearGlass_pane: () => glass,
+      blackStone_floor: { polish: 0.8, color: '#55615c' }, plaster_plinth: { color: '#161f1c', normal: 0.5 },
+      plastic_frame: (old) => { const mm = new T.MeshStandardMaterial({ color: '#8a7040', metalness: 1, roughness: 0.4 }); mm.name = old.name; mm.userData.w3dKeep = true; return mm; }, clearGlass_pane: () => glass,
       brass_lamp: { color: '#6f5633', polish: 0.45 }, emissive_bulb: basic('#ffe2b0', 3.2), emissive_shade: basic('#f6d9a6', 1.25), iron_cord: { color: '#1a211f' },
       ceramic_pot: { color: '#2b3634' },
       leaf_dark: (old) => { old.roughness = 0.5; old.envMapIntensity = 0.7; return old; }, leaf_mid: (old) => { old.roughness = 0.44; old.envMapIntensity = 0.8; return old; }, leaf_stem: (old) => old
@@ -498,7 +524,7 @@ function buildRain(ctx) {
     const f = byName(m, 'floor');
     if (f && W3D.Q.reflect) {
       f.visible = false;
-      floor = W3D.fx.mirrorFloor(12, { shape: 'circle', color: '#8d9d96', polish: 0.78, strength: 0.34, blur: 0.5, repeat: [3, 3] }); floor.position.y = -0.001; g.add(floor);
+      floor = W3D.fx.mirrorFloor(12, { shape: 'circle', color: '#39423f', polish: 0.9, strength: 0.6, blur: 0.4, repeat: [3, 3] }); floor.position.y = -0.001; g.add(floor);
     }
     g.add(m);
   });
@@ -552,7 +578,7 @@ function buildAbyss(ctx) {
     if (ctx.dead()) { W3D.disposeTree(m); return; }
     const basic = (hex, k) => (old) => { const mm = new T.MeshBasicMaterial({ color: new T.Color(hex).multiplyScalar(k) }); mm.name = old.name; return mm; };
     W3D.assets.applyMaterials(m, {
-      concrete_floor: { color: '#3d5266', repeat: [2.2, 2.2], normal: 0.5, roughness: 0.62 }, emissive_floor: basic('#a9e2ff', 2.1), emissive_dot: basic('#9fdcff', 2.6),
+      concrete_floor: { color: '#3d5266', repeat: [2.2, 2.2], normal: 0.5, roughness: 0.62 }, emissive_floor: basic('#a9e2ff', 2.1), emissive_dot: basic('#ffc98a', 2.4),
       iron_rib: { color: '#243445', roughness: 0.48 }, iron_hull: { color: '#18242f', roughness: 0.56 }, copper_trim: { color: '#9a6a4e', roughness: 0.32 },
       clearGlass_dome: () => glass,
       rock_dark: (old) => { old.color.set('#1b3145'); old.roughness = 0.95; old.metalness = 0; return old; },
@@ -820,7 +846,7 @@ function mount(host, opts) {
     const MR = furnOf(sceneName).mirror;
     if (!table || !MR || W3D.Q.tier !== 'high') return;
     const r = (1.45 - 0.016) * sz.k, hole = 0.226 * sz.k;
-    tableTop = W3D.fx.mirrorFloor(r * 2, { shape: 'circle', color: MR.color, polish: 0.93, strength: MR.strength * mirrorScale, blur: 0.12, repeat: [1.4, 1.4] });
+    tableTop = W3D.fx.mirrorFloor(r * 2, { shape: 'circle', color: MR.color, polish: 0.93, strength: MR.strength * mirrorScale, blur: 0.03, repeat: [1.4, 1.4] });
     tableTop.geometry.dispose(); const rg = new T.RingGeometry(hole, r, 96, 1); rg.rotateX(-Math.PI / 2); tableTop.geometry = rg;
     tableTop.position.y = 0.7406; tableTop.receiveShadow = true; tableTop.name = 'rt3d:tableTop';
     furn.add(tableTop);
@@ -838,7 +864,8 @@ function mount(host, opts) {
       const tmp = chairSrc.clone(true);
       const F = furnOf(sceneName);
       chairMats = W3D.assets.applyMaterials(tmp, {
-        acrylic_shell: (old) => { const m = W3D.mat.frostedGlass(F.shell); m.name = old.name; return m; },
+        // 椅背改成深色皮革（原本的磨砂玻璃在暗場景裡幾乎看不見，也多一層穿透材質的成本）
+        acrylic_shell: (old) => { const m = F.leather ? W3D.mat.leather({ color: F.leather, repeat: [3, 3] }) : W3D.mat.frostedGlass(F.shell); m.name = old.name; return m; },
         velvet_seat: { color: F.pad }, brushedMetal_base: (old) => { const m = F.metal(); m.name = old.name; return m; }
       }).materials;
     }
