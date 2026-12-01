@@ -11,6 +11,15 @@
  *   WarmthState.latest(cid)          → Promise<Snapshot|null>
  *   WarmthState.watch(W)             聊天頁用：角色回話後（防抖）自動存一筆
  *
+ *   WarmthState.event(cid, {kind,text})  提交一個合法的模擬事件（聊天、稱讚、休息、創作…），由引擎更新相關狀態（V2）
+ *   WarmthState.profile(cid)         → Promise<{persona, base, sens, cap, regress}>：這位角色的基準值／敏感度／變化上限／回歸速度
+ *   WarmthState.mode() / setMode(m)  即時 realtime／節能 eco／靜態 static 三種更新模式（存在 localStorage）
+ *   WarmthState.explain(cid)         → Promise<string> 一段話說明數值怎麼來
+ *
+ * 數值的算法（PART 13）：目標狀態＝原始狀態（後端訊號推算）＋事件影響（依角色敏感度與人設加權、隨回歸速度衰減）＋人格權重，
+ * 限制在 0–100；再對上一筆快照做平滑插值（每項有變化上限）。不因使用者離線、未回覆、未登入而扣分。
+ * 快照格式 V2 只新增欄位（snapshotId、characterId、schemaVersion、timestamp、eventReferences、sourceType、generationSeed），舊欄位 k／cid／at／v／why 不變。
+ *
  * 一律標示為「角色模擬參數」，不代表 AI 有真實情緒。
  */
 (function () {
@@ -19,12 +28,12 @@
   var W = window.WOS;
 
   var GROUPS = [
-    { key: 'basic', zh: '基礎情緒', en: 'BASIC' },
+    { key: 'basic', zh: '基礎情緒', en: 'PRIMARY' },
     { key: 'social', zh: '社交', en: 'SOCIAL' },
-    { key: 'mind', zh: '心理', en: 'PSYCHE' },
-    { key: 'think', zh: '思維', en: 'THOUGHT' },
-    { key: 'life', zh: '生活', en: 'LIFE' },
-    { key: 'axis', zh: '全局軸', en: 'AXES' }
+    { key: 'mind', zh: '心理', en: 'PSYCHOLOGICAL' },
+    { key: 'think', zh: '思維', en: 'COGNITIVE' },
+    { key: 'life', zh: '生活', en: 'VITAL' },
+    { key: 'axis', zh: '全局軸', en: 'EMOTIONAL AXES' }
   ];
   var DEFS = [
     { key: 'delight', zh: '喜悅', en: 'DELIGHT', g: 'basic', c: '#F1CE89' },
@@ -67,8 +76,9 @@
       api('/api/characters/' + id + '/state'),
       api('/api/characters/' + id + '/inner'),
       api('/api/characters/' + id + '/relationship'),
-      api('/api/characters/' + id + '/memories')
-    ]).then(function (r) { return { st: r[0], inner: r[1], rel: r[2], mem: r[3] }; });
+      api('/api/characters/' + id + '/memories'),
+      charOf(cid)
+    ]).then(function (r) { return { st: r[0], inner: r[1], rel: r[2], mem: r[3], ch: r[4] }; });
   }
 
   var AROUSAL_BAND = { '靜': 0.2, '低': 0.25, '緩': 0.3, '平': 0.45, '中': 0.5, '動': 0.65, '高': 0.78, '激': 0.9 };
@@ -117,12 +127,12 @@
     function nn(k) { return src('需求・' + k, N(k), true); }
 
     put('delight', 0.62 * val + 0.22 * P('share') + 0.12 * satedF - 0.25 * P('hurt') + 0.04, [S.tide, pp('share'), pp('hurt')]);
-    put('sadness', 0.5 * (1 - val) + 0.42 * P('hurt') + 0.16 * P('miss') - 0.05, [S.tide, pp('hurt'), pp('miss')]);
+    put('sadness', 0.5 * (1 - val) + 0.42 * P('hurt') - 0.02, [S.tide, pp('hurt')]);
     put('anger', 0.86 * P('anger') + 0.18 * P('jealousy') + 0.12 * grudge, [pp('anger'), pp('jealousy')].concat(grudge ? ['心裡還有一點疙瘩'] : []));
     put('surprise', 0.08 + 0.3 * P('curious') + 0.32 * novelty + 0.2 * arousal, [pp('curious'), '最近一天新記下 ' + fresh + ' 件事', S.ar]);
     put('serenity', 0.45 * (1 - arousal) + 0.35 * security + 0.22 * (1 - Math.max(P('anger'), P('hurt'), P('worry'))) - 0.02, [S.ar, S.sec, pp('worry')]);
     put('sharing', 0.7 * P('share') + 0.3 * val + 0.04, [pp('share'), S.tide]);
-    put('communication', 0.45 * N('社交') + 0.32 * P('miss') + 0.18 * (st.presence === 'free' ? 1 : 0.4) + 0.04, [nn('社交'), pp('miss'), '現在' + (st.presence === 'free' ? '有空' : '在忙')]);
+    put('communication', 0.5 * N('社交') + 0.2 * (st.presence === 'free' ? 1 : 0.4) + 0.12 * val + 0.06, [nn('社交'), '現在' + (st.presence === 'free' ? '有空' : '在忙'), S.tide]);
     put('trust', 0.12 * stage + 0.4 * security + 0.04, [S.stage, S.sec]);
     put('familiarity', 0.14 * Math.log2(1 + days) + 0.07 * Math.log2(1 + memN) + 0.06 * stage, [S.days, '記得 ' + memN + ' 件事', S.stage]);
     put('security', security, [S.sec]);
@@ -149,6 +159,126 @@
       doing: inner.now ? { label: inner.now.label, emoji: inner.now.emoji, asleep: asleep } : null,
       enabled: !!(st.enabled || inner.enabled)
     };
+  }
+
+  // ---------- 角色人格與事件（PART 13：每位角色獨立的基準值、敏感度、事件權重、變化上限、回歸速度） ----------
+  var CH_CACHE = { at: 0, list: null };
+  function charOf(cid) {
+    var now = Date.now();
+    var p = CH_CACHE.list && now - CH_CACHE.at < 120000 ? Promise.resolve(CH_CACHE.list) : api('/api/characters').then(function (r) {
+      var l = (r && (r.characters || r)) || []; if (!Array.isArray(l)) l = [];
+      CH_CACHE = { at: Date.now(), list: l }; return l;
+    });
+    return p.then(function (l) { for (var i = 0; i < l.length; i++) if (l[i] && l[i].id === cid) return l[i]; return null; });
+  }
+  function hash(s) { var h = 2166136261; s = String(s); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function hrand(seed, n) { var h = hash(seed + ':' + n); return ((h % 10000) / 10000) * 2 - 1; }   // −1…1，同一個種子永遠同一個值
+  // 五個性格軸（0–100）→ 0–1；角色沒有設定時，用角色 id 雜湊出一組穩定的氣質，不是全部 0.5
+  function persona(cid, ch) {
+    var pe = ch && ch.data && ch.data.personality || null, out = {}, noSet = !pe;
+    ['rational', 'humor', 'empathy', 'clingy', 'candor'].forEach(function (k, i) {
+      var v = pe && typeof pe[k] === 'number' ? pe[k] / 100 : 0.5 + hrand(cid, 'p' + i) * 0.28;
+      out[k] = Math.max(0, Math.min(1, v));
+    });
+    out.derived = noSet; return out;
+  }
+  // 每個性格軸對每項狀態的「人格權重」（點數，−1…1 的 z 值乘上去）；沒列到的項目是 0
+  var PW = {
+    delight: { humor: 9, empathy: 3, rational: -3 }, sadness: { empathy: 6, rational: -6, clingy: 3 }, anger: { candor: 9, rational: -8, humor: -2 },
+    surprise: { humor: 4, rational: -5 }, serenity: { rational: 7, clingy: -4, candor: -2 },
+    sharing: { candor: 8, humor: 5, clingy: 3 }, communication: { humor: 6, clingy: 6, empathy: 4, rational: -2 }, trust: { empathy: 6, candor: 3 }, familiarity: { clingy: 4 },
+    security: { clingy: -7, rational: 4, empathy: 2 }, confidence: { candor: 7, rational: 4, clingy: -4 }, uneasiness: { clingy: 7, rational: -6, empathy: 2 }, pressure: { rational: -3, clingy: 3 },
+    curiosity: { humor: 4, rational: 3 }, reflection: { rational: 8, empathy: 3, humor: -3 }, focus: { rational: 8, humor: -3 }, inspiration: { humor: 5, empathy: 3, rational: -2 },
+    fatigue: {}, vitality: { humor: 5, candor: 3 }, drowsiness: {}, contentment: { clingy: -3, rational: 2 },
+    valence: { humor: 5, empathy: 2 }, arousal: { candor: 4, humor: 4, rational: -5 }, stability: { rational: 8, clingy: -6, candor: -3 }
+  };
+  var SENS_AXIS = { basic: { empathy: 0.45, rational: -0.35 }, social: { empathy: 0.35, clingy: 0.3 }, mind: { clingy: 0.35, rational: -0.3 }, think: { rational: 0.15, humor: 0.2 }, life: {}, axis: { rational: -0.25 } };
+  function profileOf(cid, ch) {
+    var p = persona(cid, ch), z = function (k) { return (p[k] - 0.5) * 2; };
+    var base = [], sens = [], cap = [], regress = [];
+    DEFS.forEach(function (d, i) {
+      var off = 0, w = PW[d.key] || {};
+      Object.keys(w).forEach(function (k) { off += w[k] * z(k); });
+      off += hrand(cid, 'b' + i) * (p.derived ? 5 : 2.5);                   // 每位角色一點自己的氣質（穩定、不隨機）
+      base.push(Math.round(off * 10) / 10);
+      var sx = SENS_AXIS[d.g] || {}, s = 1;
+      Object.keys(sx).forEach(function (k) { s += sx[k] * z(k); });
+      sens.push(Math.max(0.55, Math.min(1.6, Math.round(s * 100) / 100)));
+      cap.push(Math.round((i >= 21 ? 7 : 12) + 8 * (1 - p.rational) + 4 * (z('empathy') > 0 ? z('empathy') : 0)));
+      regress.push(Math.round((0.14 + 0.2 * p.rational - 0.06 * p.clingy + (d.g === 'life' ? 0.06 : 0)) * 100) / 100);
+    });
+    return { persona: p, base: base, sens: sens, cap: cap, regress: regress };
+  }
+  // 事件種類（只接受這些「合法的模擬事件」）：基本影響點數；bias 是性格軸對這種事件的反應加成（0.5 為中性）
+  var EVENTS = {
+    chat: { zh: '聊天', d: { communication: 5, sharing: 3, delight: 3, familiarity: 1 }, bias: { humor: 0.5, clingy: 0.4 } },
+    praise: { zh: '被稱讚', d: { delight: 9, confidence: 7, contentment: 5, trust: 3 }, bias: { empathy: 0.4, candor: -0.2 } },
+    conflict: { zh: '起了爭執', d: { anger: 10, pressure: 8, uneasiness: 7, security: -6, serenity: -8 }, bias: { candor: 0.7, rational: -0.6 } },
+    comfort: { zh: '被安慰', d: { security: 8, serenity: 7, trust: 5, sadness: -6 }, bias: { empathy: 0.4, clingy: 0.3 } },
+    rest: { zh: '好好休息', d: { fatigue: -12, vitality: 8, serenity: 5, pressure: -6 }, bias: {} },
+    work: { zh: '工作或學習', d: { focus: 10, fatigue: 5, curiosity: 3, pressure: 4 }, bias: { rational: 0.5 } },
+    create: { zh: '創作', d: { inspiration: 12, focus: 6, delight: 4 }, bias: { humor: 0.3, empathy: 0.3 } },
+    social: { zh: '社交活動', d: { communication: 8, sharing: 6, delight: 5, vitality: 4 }, bias: { humor: 0.5, clingy: 0.3, rational: -0.2 } },
+    surprise: { zh: '意外的消息', d: { surprise: 14, curiosity: 6 }, bias: { rational: -0.4 } },
+    loss: { zh: '失落的事', d: { sadness: 12, delight: -8, vitality: -6 }, bias: { empathy: 0.5, rational: -0.4 } }
+  };
+  var EVKEY = function (cid) { return 'warmth.state.ev.' + cid; };
+  function evList(cid) { try { return JSON.parse(localStorage.getItem(EVKEY(cid)) || '[]') || []; } catch (e) { return []; } }
+  function evSave(cid, l) { try { localStorage.setItem(EVKEY(cid), JSON.stringify(l.slice(-60))); } catch (e) { /* 略過 */ } }
+  function biasOf(kind, p) { var b = (EVENTS[kind] || {}).bias || {}, m = 1; Object.keys(b).forEach(function (k) { m += b[k] * (p[k] - 0.5) * 2; }); return Math.max(0.45, Math.min(1.8, m)); }
+  // 事件影響：每件事的影響依「敏感度×人設加成」放大，再隨回歸速度指數衰減
+  function eventImpact(prof, evs, now) {
+    var imp = DEFS.map(function () { return 0; }), refs = [];
+    evs.forEach(function (e) {
+      var def = EVENTS[e.kind]; if (!def) return;
+      var hrs = Math.max(0, (now - e.at) / 3.6e6), m = biasOf(e.kind, prof.persona), used = false;
+      Object.keys(def.d).forEach(function (key) {
+        var i = BY[key].i, dec = Math.exp(-prof.regress[i] * hrs); if (dec < 0.03) return;
+        imp[i] += def.d[key] * prof.sens[i] * m * Math.min(1.6, 0.7 + 0.3 * (e.n || 1)) * dec; used = true;
+      });
+      if (used) refs.push(e.id);
+    });
+    return { imp: imp, refs: refs };
+  }
+  // 目標狀態 ＝ 原始狀態 ＋ 事件影響 ＋ 人格權重；限制 0–100；再對上一筆做平滑（每項有變化上限）
+  function shape(cid, snap, ch, last, now) {
+    var prof = profileOf(cid, ch), ev = eventImpact(prof, evList(cid), now), raw = snap.values.slice();
+    var target = raw.map(function (v, i) { return Math.max(0, Math.min(100, v + ev.imp[i] + prof.base[i])); });
+    var out = target.map(function (t, i) {
+      if (!last || !last.v || typeof last.v[i] !== 'number') return Math.round(t);
+      var dtH = Math.max(0, (now - last.at) / 3.6e6), lim = prof.cap[i] * (0.5 + Math.min(3, dtH)), step = t - last.v[i];
+      return Math.round(Math.max(0, Math.min(100, last.v[i] + Math.max(-lim, Math.min(lim, step)))));
+    });
+    snap.raw = raw; snap.values = out; snap.target = target.map(Math.round); snap.eventRefs = ev.refs;
+    snap.sources = snap.sources.map(function (s, i) {
+      var a = s.slice(), d = Math.round(prof.base[i] + ev.imp[i]);
+      if (Math.abs(d) >= 1) a.push((d > 0 ? '＋' : '−') + Math.abs(d) + '（人設與近期事件）');
+      return a;
+    });
+    snap.persona = prof.persona;
+    return snap;
+  }
+  // 更新模式：realtime 事件一發生就存；eco 合併 10 分鐘內的多次更新；static 暫停更新、保留最後有效快照
+  function mode() { try { var m = localStorage.getItem('warmth.state.mode'); return m === 'eco' || m === 'static' ? m : 'realtime'; } catch (e) { return 'realtime'; } }
+  function setMode(m) { try { localStorage.setItem('warmth.state.mode', m === 'eco' || m === 'static' ? m : 'realtime'); } catch (e) { /* 略過 */ } }
+  function event(cid, e) {
+    e = e || {};
+    if (!EVENTS[e.kind]) return Promise.resolve({ ok: false, why: '不是合法的模擬事件種類' });
+    var l = evList(cid), now = e.at || Date.now(), lastE = l[l.length - 1];
+    if (lastE && lastE.kind === e.kind && now - lastE.at < 5 * 60e3) { lastE.n = Math.min(4, (lastE.n || 1) + 1); lastE.at = now; }   // 短時間同種事件合併，不疊加成爆衝
+    else l.push({ id: 'e' + now.toString(36) + Math.floor(Math.random() * 1296).toString(36), kind: e.kind, text: String(e.text || EVENTS[e.kind].zh).slice(0, 60), at: now, n: 1 });
+    evSave(cid, l);
+    return e.capture === false ? Promise.resolve({ ok: true }) : capture(cid, e.text || EVENTS[e.kind].zh).then(function (s) { return { ok: true, snap: s }; });
+  }
+  function events(cid, from, to) { return evList(cid).filter(function (x) { return x.at >= (from || 0) && x.at <= (to || Date.now() + 1); }); }
+  function profile(cid) { return charOf(cid).then(function (ch) { var p = profileOf(cid, ch); p.name = ch && ch.name; return p; }); }
+  function explain(cid) {
+    return profile(cid).then(function (p) {
+      var pe = p.persona, hi = DEFS.map(function (d, i) { return { d: d, b: p.base[i] }; }).sort(function (a, b) { return Math.abs(b.b) - Math.abs(a.b); }).slice(0, 3);
+      return '數值怎麼來：先用後端的心情、精力、需求、關係與記憶算出「原始狀態」，加上近期事件的影響（依' + (p.name || '這位角色') + '的敏感度與人設放大或縮小，之後照各自的回歸速度慢慢淡去），再加上人格權重，限制在 0–100，最後和上一筆做平滑，每一項有變化上限，所以畫面不會突然閃爍。' +
+        (pe.derived ? '這位角色沒有填性格設定，用角色編號推出一組固定的氣質。' : '人設傾向：理性 ' + Math.round(pe.rational * 100) + '、幽默 ' + Math.round(pe.humor * 100) + '、共感 ' + Math.round(pe.empathy * 100) + '、黏人 ' + Math.round(pe.clingy * 100) + '、坦率 ' + Math.round(pe.candor * 100) + '。') +
+        '人格權重最明顯的是' + hi.map(function (x) { return x.d.zh + (x.b > 0 ? '＋' : '−') + Math.abs(Math.round(x.b)); }).join('、') + '。不會因為你離線、沒回覆或沒登入而扣分。';
+    });
   }
 
   // ---------- 快照存放（IndexedDB） ----------
@@ -204,7 +334,7 @@
   }
   var KEEP = 90 * 864e5, GAP = 20 * 60e3, DELTA = 4;
   function save(cid, snap, why) {
-    var rec = { k: cid + '|' + String(snap.at).padStart(14, '0'), cid: cid, at: snap.at, v: snap.values, why: why || '' };
+    var rec = { k: cid + '|' + String(snap.at).padStart(14, '0'), cid: cid, at: snap.at, v: snap.values, why: why || '', sv: 2, sid: snap.snapshotId, src: snap.sourceType, ev: snap.eventRefs || [], seed: snap.generationSeed };
     return tx('readwrite', function (s) { s.put(rec); }).then(function () {
       // 順手清掉 90 天前的
       return db().then(function (d) {
@@ -218,15 +348,29 @@
     }).then(function () { return rec; });
   }
 
-  function compute(cid) { return signals(cid).then(function (sig) { return derive(sig); }); }
+  function stamp(cid, snap, hasEv) {
+    snap.schemaVersion = 2; snap.characterId = cid; snap.timestamp = snap.at; snap.snapshotId = cid + '|' + snap.at;
+    snap.sourceType = hasEv ? 'derived+events' : 'derived'; snap.generationSeed = hash(cid + ':seed') % 100000 + 1; snap.eventReferences = snap.eventRefs || [];
+    return snap;
+  }
+  function computeWith(cid, last) {
+    return signals(cid).then(function (sig) { return stamp(cid, shape(cid, derive(sig), sig.ch, last, Date.now()), true); }).then(function (s) { s.sourceType = s.eventRefs && s.eventRefs.length ? 'derived+events' : 'derived'; return s; });
+  }
+  function compute(cid) { return latest(cid).then(function (last) { return computeWith(cid, last); }); }
   function capture(cid, why) {
-    return Promise.all([compute(cid), latest(cid)]).then(function (r) {
+    return latest(cid).then(function (last) {
+      // 靜態模式：不更新，保留最後有效快照
+      if (mode() === 'static' && last) return Object.assign(stamp(cid, { at: last.at, values: last.v.slice(), sources: DEFS.map(function () { return ['靜態模式：保留最後有效快照']; }), eventRefs: last.ev || [] }, false), { saved: false, frozen: true, dir: last.v.map(function () { return 'flat'; }), mood: '', moodEmoji: '', lines: [], doing: null, enabled: true, generationSeed: last.seed || hash(cid + ':seed') % 100000 + 1 });
+      return computeWith(cid, last).then(function (snap) { return [snap, last]; });
+    }).then(function (r) {
+      if (!Array.isArray(r)) return r;
       var snap = r[0], last = r[1];
       if (last && last.v) {
         snap.dir = snap.values.map(function (v, i) { var d = v - (last.v[i] || 0); return d > 1 ? 'up' : d < -1 ? 'down' : 'flat'; });
         snap.prevAt = last.at;
       } else snap.dir = snap.values.map(function () { return 'flat'; });
-      var changed = !last || snap.at - last.at > GAP || snap.values.some(function (v, i) { return Math.abs(v - (last.v[i] || 0)) >= DELTA; });
+      var eco = mode() === 'eco', gap = eco ? 3 * GAP : GAP, delta = eco ? DELTA * 2 : DELTA;
+      var changed = !last || snap.at - last.at > gap || snap.values.some(function (v, i) { return Math.abs(v - (last.v[i] || 0)) >= delta; });
       if (!changed) { snap.saved = false; return snap; }
       return save(cid, snap, why).then(function () { snap.saved = true; return snap; });
     });
@@ -241,13 +385,14 @@
       var who = ev.message.sender;
       if (!who || who === 'user' || who === 'system') return;
       clearTimeout(timers[who]);
-      timers[who] = setTimeout(function () { capture(who, '聊天').catch(function () {}); }, 8000);
+      timers[who] = setTimeout(function () { event(who, { kind: 'chat', text: '聊天' }).catch(function () {}); }, 8000);
     });
   }
 
   window.WarmthState = {
     DEFS: DEFS, GROUPS: GROUPS, BY: BY, NOTICE: NOTICE,
     compute: compute, capture: capture, derive: derive, history: history, latest: latest, watch: watch,
+    event: event, events: events, EVENTS: EVENTS, profile: profile, explain: explain, mode: mode, setMode: setMode, hash: hash,
     band: function (v) { return v < 20 ? '很低' : v < 40 ? '偏低' : v < 60 ? '中等' : v < 80 ? '偏高' : '很高'; }
   };
 })();

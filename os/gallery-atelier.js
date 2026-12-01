@@ -108,10 +108,11 @@
     irid: { zh: '虹彩', en: 'IRIDESCENCE', min: 0, max: 1, step: .01 },
     env: { zh: '反射', en: 'REFLECTION', min: 0, max: 4, step: .05 },
     ior: { zh: '折射率', en: 'IOR', min: 1, max: 2.33, step: .01 },
+    disp: { zh: '色散程度', en: 'DISPERSION', min: 0, max: 1, step: .01 },
     thick: { zh: '晶體粗細', en: 'THICKNESS', min: .6, max: 1.8, step: .01 },
     edge: { zh: '邊線光', en: 'EDGE LINES', min: 0, max: 1, step: .01 }
   };
-  const TUNE_BY = { midnight: ['op', 'rough', 'irid', 'clear', 'env', 'ior', 'thick', 'edge'], sculpture: ['rough', 'metal', 'clear', 'env', 'edge'], galaxy: ['rough', 'metal', 'irid', 'env', 'ior'], conservatory: ['rough', 'metal', 'clear', 'env'], _: ['rough', 'metal', 'clear', 'irid', 'env'] };
+  const TUNE_BY = { midnight: ['op', 'rough', 'irid', 'clear', 'env', 'ior', 'disp', 'thick', 'edge'], sculpture: ['rough', 'metal', 'clear', 'env', 'edge'], galaxy: ['rough', 'metal', 'irid', 'env', 'ior'], conservatory: ['rough', 'metal', 'clear', 'env'], _: ['rough', 'metal', 'clear', 'irid', 'env'] };
   const matList = (h) => MATS[h] || MATS._;
   const tuneList = (h) => TUNE_BY[h] || TUNE_BY._;
   const tuneTxt = (k, v) => (k === 'env' || k === 'ior') ? v.toFixed(2) : k === 'thick' ? '×' + v.toFixed(2) : pct(v / TUNE[k].max);
@@ -371,12 +372,12 @@
   }
   function snapMats() {
     A.mb.clear();
-    targetMats(A.c).forEach((m) => A.mb.set(m, { color: m.color.clone(), rough: m.roughness, metal: m.metalness, clear: m.clearcoat || 0, irid: m.iridescence || 0, iior: m.iridescenceIOR || 1.3, ior: m.ior || 1.5, env: m.envMapIntensity == null ? 1 : m.envMapIntensity, map: m.map || null, bump: m.bumpMap || null, bs: m.bumpScale == null ? 1 : m.bumpScale, dw: m.depthWrite }));
+    targetMats(A.c).forEach((m) => A.mb.set(m, { color: m.color.clone(), rough: m.roughness, metal: m.metalness, clear: m.clearcoat || 0, irid: m.iridescence || 0, iior: m.iridescenceIOR || 1.3, ior: m.ior || 1.5, disp: m.dispersion || 0, env: m.envMapIntensity == null ? 1 : m.envMapIntensity, map: m.map || null, bump: m.bumpMap || null, bs: m.bumpScale == null ? 1 : m.bumpScale, dw: m.depthWrite }));
   }
   function restoreMats() {
     A.mb.forEach((b, m) => {
       m.color.copy(b.color); m.roughness = b.rough; m.metalness = b.metal;
-      if (m.isMeshPhysicalMaterial) { m.clearcoat = b.clear; m.iridescence = b.irid; m.iridescenceIOR = b.iior; m.ior = b.ior; }
+      if (m.isMeshPhysicalMaterial) { m.clearcoat = b.clear; m.iridescence = b.irid; m.iridescenceIOR = b.iior; m.ior = b.ior; if (typeof m.dispersion === 'number') m.dispersion = b.disp; }
       m.envMapIntensity = b.env; m.depthWrite = b.dw; m.bumpScale = b.bs;
       if (m.map !== b.map || m.bumpMap !== b.bump) { m.map = b.map; m.bumpMap = b.bump; m.needsUpdate = true; }
     });
@@ -403,7 +404,7 @@
     A.mb.forEach((b, m) => {
       if (tint) m.color.copy(b.color).lerp(tint, P.amt == null ? .6 : P.amt);
       m.roughness = pick('rough', b.rough); m.metalness = pick('metal', b.metal);
-      if (m.isMeshPhysicalMaterial) { m.clearcoat = pick('clear', b.clear); m.iridescence = pick('irid', b.irid); if (P.iior) m.iridescenceIOR = P.iior; m.ior = pick('ior', b.ior); }
+      if (m.isMeshPhysicalMaterial) { m.clearcoat = pick('clear', b.clear); m.iridescence = pick('irid', b.irid); if (P.iior) m.iridescenceIOR = P.iior; m.ior = pick('ior', b.ior); if (typeof m.dispersion === 'number') m.dispersion = pick('disp', b.disp); }
       m.envMapIntensity = pick('env', b.env);
       if (TX0 && TX0.ch) {
         const tx = texture(tk);
@@ -557,6 +558,7 @@
       else if (isLight()) { fm.color.set(B.k === 'studio' ? mix(cur.studio, '#000000', .25) : '#B9B2A6'); fm.opacity = .5; }
       else { const base = B.k === 'studio' ? mix(cur.studio, '#000000', .5) : (B.c ? B.c[1] : '#0A0A0C'); fm.color.set(mix(base, '#000000', .2)); fm.opacity = .9; }
     }
+    if (A.hall === 'midnight' && c.mod && c.mod.stage) c.mod.stage(!B || B.k === 'factory');
     const lit = lampsLit() ? cur.light : null;
     const e = (!B || B.k === 'factory') ? (lit ? HALL_ENV[A.hall] : null) : (B.k === 'studio' ? studioEnv() : B.env);
     c.scene.environment = e ? envFor(e[0], e[1], e[2], lit) : c.env;
@@ -2019,7 +2021,7 @@
       case 'ped': cur.ped = v; buildPed(); touched(); renderBody(false); break;
       case 'ptc': cur.ptc = v; buildPtc(); touched(); renderBody(false); break;
       case 'amt': cur.amt = v; buildPtc(); touched(); renderBody(false); break;
-      case 'lay': cur.lay[k] = v; applyLayout(); touched(); renderBody(false); break;
+      case 'lay': cur.lay[k || 'mode'] = v; applyLayout(); touched(); renderBody(false); break;
       case 'pace': setPace(v); touched(); renderBody(false); break;
       case 'auto': cur.anim.auto = !cur.anim.auto; cur.anim.pace = 'custom'; applyAuto(); touched(); renderBody(false); break;
       case 'll-sel': if (ui.lamp !== +v) { ui.lamp = +v; save(); renderLab(); } break;
