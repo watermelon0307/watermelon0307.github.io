@@ -101,10 +101,11 @@
     } catch { return false; }
     try { const r = await window.fetch("/api/providers").then((x) => x.json()); return !!(r && Array.isArray(r.providers) && r.providers.length); } catch { return false; }
   }
+  // 角色創建不再自動跳出來（使用者要自己進聊天按「＋」建立）；只有明確設成 "on" 才會在開機後自動打開
   function maybeCreate() {
     if (createT) return;
     try {
-      if (sessionStorage.getItem("warmth.create.session") || localStorage.getItem("warmth.create.auto") === "off" || localStorage.getItem("warmth.create.done") === "1") return;
+      if (sessionStorage.getItem("warmth.create.session") || localStorage.getItem("warmth.create.auto") !== "on" || localStorage.getItem("warmth.create.done") === "1") return;
     } catch { return; }
     if (CALL_RE.test(location.hash)) return;
     createT = setTimeout(async function tryOpen() {
