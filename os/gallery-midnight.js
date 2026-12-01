@@ -141,6 +141,8 @@ export function buildMidnight(K) {
   let focus = -1, tA = 0, alive = true;
   const disp = [];                          // 要在 stop() 時釋放的東西
 
+  // 釋放材質連同它的貼圖（引擎做的材質標了 w3dKeep，gallery-3d 的 disposeTree 不會碰，要自己釋放，否則每次進出展館貼圖會累加）
+  const killMat = (m) => { if (!m) return; try { for (const k in m) { const v = m[k]; if (v && v.isTexture) v.dispose(); } m.dispose(); } catch (e) { /* 略過 */ } };
   /* ───────── 環境與燈光 ───────── */
   try { const e2 = W3D.env('gallery', r); if (e2) scene.environment = e2; } catch (e) { /* 沿用 gallery-3d 的環境 */ }
   scene.environmentIntensity = 0.72;
@@ -148,8 +150,11 @@ export function buildMidnight(K) {
   if (lights) {
     lights.key.intensity = 1.35; lights.key.position.set(3.2, 5.5, 4.2);
     lights.rim.color.set('#9C93D8'); lights.rim.intensity = 1.9; lights.rim.position.set(-5, 2.2, -3.5);
-    lights.amb.intensity = 0.06;
+    lights.amb.intensity = 0.05;
   }
+  // 逆光：晶簇後上方一道冷白，讓每片玻璃的邊緣有亮線
+  const back = new T.DirectionalLight('#DCE8FF', 2.6); back.position.set(2.2, 4.2, -5.5); scene.add(back);
+  const warmBack = new T.DirectionalLight('#FFD9A0', 0.9); warmBack.position.set(-3.5, 1.5, -4.5); scene.add(warmBack);
 
   /* ───────── 空間：牆、壁龕、立柱、拱門、展台 ───────── */
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512;
@@ -158,14 +163,14 @@ export function buildMidnight(K) {
   g1.addColorStop(0, '#010208'); g1.addColorStop(0.5, '#050B1C'); g1.addColorStop(1, '#070F26');
   cx.fillStyle = g1; cx.fillRect(0, 0, 1024, 512);
   const g2 = cx.createRadialGradient(512, 300, 10, 512, 300, 360);
-  g2.addColorStop(0, 'rgba(52,80,150,.34)'); g2.addColorStop(1, 'rgba(60,92,170,0)');
+  g2.addColorStop(0, 'rgba(52,80,150,.2)'); g2.addColorStop(1, 'rgba(60,92,170,0)');
   cx.fillStyle = g2; cx.fillRect(0, 0, 1024, 512);
   cx.strokeStyle = 'rgba(140,170,235,.07)'; cx.lineWidth = 1.5;                       // 牆板接縫
   for (let x = 32; x < 1024; x += 64) { cx.beginPath(); cx.moveTo(x, 0); cx.lineTo(x, 512); cx.stroke(); }
   cx.strokeStyle = 'rgba(140,170,235,.05)'; for (let y = 90; y < 512; y += 130) { cx.beginPath(); cx.moveTo(0, y); cx.lineTo(1024, y); cx.stroke(); }
   const wallTex = new T.CanvasTexture(cv); wallTex.colorSpace = T.SRGBColorSpace; disp.push(wallTex);
   const wall = new T.Mesh(new T.PlaneGeometry(56, 28), new T.MeshStandardMaterial({ map: wallTex, roughness: 0.94, metalness: 0 }));
-  wall.position.set(0, 5.5, -8.2); wall.userData.noReflect = true; scene.add(wall); disp.push(wall.geometry, wall.material);
+  wall.position.set(0, 5.5, -8.2); scene.add(wall); disp.push(wall.geometry, wall.material);
   // 拱門後的壁龕：拱形的冷藍柔光（由下往上漸暗，邊緣羽化）
   const nc = document.createElement('canvas'); nc.width = 256; nc.height = 320;
   const nx = nc.getContext('2d');
@@ -174,12 +179,16 @@ export function buildMidnight(K) {
   ng.addColorStop(0, 'rgba(58,92,176,.85)'); ng.addColorStop(0.5, 'rgba(26,44,104,.7)'); ng.addColorStop(1, 'rgba(8,14,40,.35)');
   nx.fillStyle = ng; nx.beginPath(); nx.moveTo(30, 320); nx.lineTo(30, 150); nx.ellipse(128, 150, 98, 110, 0, Math.PI, 0); nx.lineTo(226, 320); nx.closePath(); nx.fill();
   const nicheTex = new T.CanvasTexture(nc); nicheTex.colorSpace = T.SRGBColorSpace; disp.push(nicheTex);
-  const niche = new T.Mesh(new T.PlaneGeometry(6.4, 8), new T.MeshBasicMaterial({ map: nicheTex, transparent: true, depthWrite: false, toneMapped: false, opacity: 0.55 }));
+  const niche = new T.Mesh(new T.PlaneGeometry(6.4, 8), new T.MeshBasicMaterial({ map: nicheTex, transparent: true, depthWrite: false, toneMapped: false, opacity: 0.4 }));
   niche.position.set(0, 1.5, -8.1); niche.userData.noReflect = true; scene.add(niche); disp.push(niche.geometry, niche.material);
   // 天花的細長燈槽（很淡），讓牆面有高度感
   const slot = new T.Mesh(new T.BoxGeometry(18, 0.04, 0.05), new T.MeshBasicMaterial({ color: new T.Color('#CFE3FF'), transparent: true, opacity: 0.4 }));
   slot.position.set(0, 7.4, -6.2); slot.userData.noReflect = true; scene.add(slot); disp.push(slot.geometry, slot.material);
 
+  // 晨光：牆面泛起冷藍的亮，光錐與壁龕轉暖（日夜鈕在這一館也看得出差異）
+  const dawn = new T.Mesh(new T.PlaneGeometry(56, 28), new T.MeshBasicMaterial({ color: new T.Color('#7C9CD8'), transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }));
+  dawn.position.set(0, 5.5, -8.1); dawn.userData.noReflect = true; dawn.userData.noPick = true; scene.add(dawn); disp.push(dawn.geometry, dawn.material);
+  let dayT = state.day ? 1 : 0, dayK = dayT;
   const FLOOR_Y = -2.05;
   const floor = W3D.fx.mirrorFloor(30, { shape: 'circle', strength: 0.62, blur: 0.22, polish: 0.95, color: '#030409' });
   floor.position.y = FLOOR_Y; scene.add(floor);
@@ -190,7 +199,7 @@ export function buildMidnight(K) {
   pg.addColorStop(0, 'rgba(110,150,235,.5)'); pg.addColorStop(0.45, 'rgba(60,92,190,.2)'); pg.addColorStop(1, 'rgba(40,60,140,0)');
   px.fillStyle = pg; px.fillRect(0, 0, 256, 256);
   const poolTex = new T.CanvasTexture(pc); poolTex.colorSpace = T.SRGBColorSpace; disp.push(poolTex);
-  const pool = new T.Mesh(new T.PlaneGeometry(10, 10), new T.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false, opacity: 0.55 }));
+  const pool = new T.Mesh(new T.PlaneGeometry(10, 10), new T.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false, opacity: 0.34 }));
   pool.rotation.x = -Math.PI / 2; pool.position.y = FLOOR_Y + 0.004; pool.userData.noReflect = true; pool.userData.noPick = true; scene.add(pool); disp.push(pool.geometry, pool.material);
 
   // Blender 建的模型：載入後依材質名稱換成引擎材質（畫質切換時重套）
@@ -200,7 +209,8 @@ export function buildMidnight(K) {
     blackStone: () => W3D.mat.blackStone({ polish: 0.93, color: '#05070D' }),
     opticalGlass: () => W3D.mat.opticalGlass({ variant: 'clear', tint: '#CFE2FF', thickness: 0.3, ior: 1.58 })
   };
-  const modelRoots = [], modelMats = new Map();
+  const modelRoots = [], modelMats = new Map(), hallRoots = [];
+  let stageOn = true;      // 美化工坊換成別的背景時，午夜序曲自己的牆、立柱、拱門讓位
   function dressModel(root) {
     root.traverse((o) => {
       if (!o.isMesh) return;
@@ -241,14 +251,14 @@ export function buildMidnight(K) {
     if (!alive) return;
     // 一列古典立柱（寬 5.8 一跨）：近的一對框住作品，遠的往兩側退
     [[-2.9, -5.4, 1], [2.9, -5.4, 1], [-8.7, -6.4, 1.06], [8.7, -6.4, 1.06]].forEach(([x, z, s]) => {
-      const m = m0.clone(true); m.position.set(x, FLOOR_Y, z); m.scale.setScalar(s); dressModel(m); modelRoots.push(m); scene.add(m);
+      const m = m0.clone(true); m.position.set(x, FLOOR_Y, z); m.scale.setScalar(s); dressModel(m); modelRoots.push(m); hallRoots.push(m); m.visible = stageOn; scene.add(m);
     });
   }).catch(() => {});
   W3D.assets.model(base('hall_arch')).then((m0) => {
     if (!alive) return;
     const H = 4.4;
     [[0, -5.4, 1], [-5.8, -6.4, 1.03], [5.8, -6.4, 1.03]].forEach(([x, z, s]) => {
-      const m = m0.clone(true); m.position.set(x, FLOOR_Y + H * s, z); m.scale.setScalar(s); dressModel(m); modelRoots.push(m); scene.add(m);
+      const m = m0.clone(true); m.position.set(x, FLOOR_Y + H * s, z); m.scale.setScalar(s); dressModel(m); modelRoots.push(m); hallRoots.push(m); m.visible = stageOn; scene.add(m);
     });
   }).catch(() => {});
 
@@ -262,7 +272,7 @@ export function buildMidnight(K) {
   if (caustic && caustic.dispose) disp.push({ dispose: caustic.dispose });
   let shaft = null;
   try {
-    shaft = W3D.fx.lightShaft({ length: 9, radius: 2.4, top: 0.1, color: '#CFE0FF', intensity: 0.11 });
+    shaft = W3D.fx.lightShaft({ length: 9, radius: 2.4, top: 0.1, color: '#CFE0FF', intensity: 0.07 });
     scene.add(shaft); disp.push(shaft.geometry, shaft.material);
   } catch (e) { shaft = null; }
   let floorCaustic = null;
@@ -273,11 +283,43 @@ export function buildMidnight(K) {
   } catch (e) { floorCaustic = null; }
   function PL_TOP_Y() { return FLOOR_Y + 0.42; }
 
+  // 玻璃要「透」：整體近乎無色，色相只留在邊緣、折射與厚度吸收；邊緣有一圈細亮的菲涅耳線，切面各自反光
+  const calm = (c, sat, lit) => { const h = {}; c.getHSL(h); return c.setHSL(h.h, Math.min(h.s, sat), lit); };
+  const RIM = { clear: [0, '#CFE2FF', 0.62], dispersive: [1, '#FFFFFF', 0.56], frosted: [2, '#E8F0FF', 0.4], coated: [3, '#FFFFFF', 0.56] };
+  function styleGlass(m, t, finish) {
+    const U = m.userData.glass;
+    if (U) { U.uGBody.value *= finish === 'black' ? 0.12 : t === 'frosted' ? 0.75 : 0.5; if (U.uGThru) U.uGThru.value *= 0.75; }
+    m.envMapIntensity = finish === 'black' ? 2.6 : 2.0;
+    const cheapM = !m.transmission, R0 = RIM[t] || RIM.clear;
+    const RU = { uRimC: { value: new T.Color(R0[1]) }, uRimK: { value: R0[2] * (finish === 'black' ? 0.75 : 1) }, uRimMode: { value: R0[0] }, uRimA: { value: cheapM ? 1 : 0 } };
+    m.userData.rim = RU;
+    const prev = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, rr) => {
+      if (prev) prev.call(m, sh, rr);
+      Object.assign(sh.uniforms, RU);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uRimC; uniform float uRimK; uniform float uRimMode; uniform float uRimA;')
+        .replace('#include <opaque_fragment>', `{
+          float rNV = clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 );
+          float rE = pow( 1.0 - rNV, 2.3 ), rF = pow( 1.0 - rNV, 0.9 );
+          vec3 rc = uRimC;
+          if ( uRimMode > 0.5 && uRimMode < 1.5 ) rc = 0.55 + 0.45 * cos( 6.2831 * ( rNV * 1.6 + vec3( 0.0, 0.33, 0.67 ) ) );
+          else if ( uRimMode > 1.5 && uRimMode < 2.5 ) rc = vec3( 0.86, 0.92, 1.0 );
+          else if ( uRimMode > 2.5 ) rc = mix( vec3( 0.95, 0.78, 0.42 ), vec3( 0.55, 0.5, 1.0 ), rNV );
+          outgoingLight += rc * ( rE * uRimK + ( uRimMode > 1.5 && uRimMode < 2.5 ? rF * 0.1 : 0.0 ) );
+          diffuseColor.a = min( 1.0, diffuseColor.a + rE * uRimA * 0.55 );
+        }
+        #include <opaque_fragment>`);
+    };
+    m.customProgramCacheKey = () => 'mid-glass-' + (cheapM ? 'c' : 't');
+  }
   /* ───────── 中央核心：十二面體的透明玻璃＋內部的小寶石 ───────── */
   const dodeca = [[0, 1, PHI], [0, 1, -PHI], [0, -1, PHI], [0, -1, -PHI], [1, PHI, 0], [1, -PHI, 0], [-1, PHI, 0], [-1, -PHI, 0], [PHI, 0, 1], [PHI, 0, -1], [-PHI, 0, 1], [-PHI, 0, -1]]
     .map((p) => { const n = new T.Vector3(p[0], p[1], p[2]).normalize(); return { n: [n.x, n.y, n.z], d: 0.3 }; });
   const coreGeo = W3D.geo.convex(dodeca, 0.014);
-  let coreMat = W3D.mat.opticalGlass({ variant: 'coated', tint: '#E2EFFF', coatingThickness: 380, thickness: 0.5, ior: 1.6 });
+  const mkCore = () => { const m = W3D.mat.opticalGlass({ variant: 'coated', tint: '#E2EFFF', coatingThickness: 380, thickness: 0.5, ior: 1.6 }); styleGlass(m, 'coated', 'clear'); return m; };
+  const mkHalo = () => { const m = W3D.mat.opticalGlass({ variant: 'clear', tint: '#CFE0FF', thickness: 0.3, ior: 1.58 }); styleGlass(m, 'clear', 'clear'); return m; };
+  let coreMat = mkCore();
   const core = new T.Mesh(coreGeo, coreMat); world.add(core);
   const gem = new T.Mesh(new T.IcosahedronGeometry(0.1, 1), new T.MeshBasicMaterial({ color: new T.Color('#EAF5FF'), toneMapped: false }));
   world.add(gem); disp.push(coreGeo, gem.geometry, gem.material);
@@ -288,12 +330,13 @@ export function buildMidnight(K) {
     const t = state.glass !== 'auto' && GLASS_TYPE[state.glass] ? GLASS_TYPE[state.glass] : GROUP_TYPE[grp];
     const F = FINISH[state.finish] || FINISH.clear;
     const base0 = new T.Color(F.tint);
-    const em = i >= 21 ? new T.Color(i === 21 ? '#E8D1A4' : i === 22 ? '#95B9E7' : '#CBD5E5') : new T.Color(defs[i].c);
-    const tint = base0.clone().lerp(em, state.finish === 'black' ? 0.2 : 0.5);
+    const em = calm(new T.Color(i >= 21 ? (i === 21 ? '#E8D1A4' : i === 22 ? '#95B9E7' : '#CBD5E5') : defs[i].c), 0.5, 0.68);
+    const tint = base0.clone().lerp(em, state.finish === 'black' ? 0.06 : state.finish === 'clear' || state.finish === 'frost' ? 0.24 : 0.12);
     const m = W3D.mat.opticalGlass({
       variant: t, tint, roughness: F.rough, coating: F.coat, ior: 1.54 + (i % 4) * 0.03, thickness: 0.9 + (i % 3) * 0.25
     });
     m.userData.glassT = t; m.userData.finish = state.finish; m.userData.baseIor = m.ior || 1.6;
+    styleGlass(m, t, state.finish);
     return { m, base: tint.clone(), em };
   }
   items.length = 0;
@@ -325,17 +368,17 @@ export function buildMidnight(K) {
   /* ───────── 外圍細碎水晶（一個 InstancedMesh，一次畫完） ───────── */
   const HALO_N = 72;
   const haloGeo = crystalGeo(9001, SHAPE.shard);
-  let haloMat = W3D.mat.opticalGlass({ variant: 'clear', tint: '#CFE0FF', thickness: 0.3, ior: 1.58 });
+  let haloMat = mkHalo();
   const halo = new T.InstancedMesh(haloGeo, haloMat, HALO_N);
   halo.frustumCulled = false; halo.userData.noPick = true; halo.count = Math.max(24, Math.round(HALO_N * dens()));
   world.add(halo); disp.push(haloGeo);
   const hp = [];
-  for (let i = 0; i < HALO_N; i++) hp.push({ a: hash1(i * 5 + 1) * TAU, r: 2.4 + hash1(i * 5 + 2) * 1.7, y: (hash1(i * 5 + 3) - 0.5) * 2.6, s: 0.04 + hash1(i * 5 + 4) * 0.075, w: (0.3 + hash1(i * 5 + 5)) * (i % 2 ? 1 : -1), sp: hash1(i * 5 + 6) * TAU });
+  for (let i = 0; i < HALO_N; i++) hp.push({ a: hash1(i * 5 + 1) * TAU, r: 2.3 + hash1(i * 5 + 2) * 1.1, y: (hash1(i * 5 + 3) - 0.5) * 2.6, s: 0.04 + hash1(i * 5 + 4) * 0.075, w: (0.3 + hash1(i * 5 + 5)) * (i % 2 ? 1 : -1), sp: hash1(i * 5 + 6) * TAU });
   const hm = new T.Matrix4(), hq = new T.Quaternion(), he = new T.Euler(), hs = new T.Vector3(), hv = new T.Vector3();
   function haloTick(stab, aro, ex) {
     const jit = 1 - stab;
     for (let i = 0; i < halo.count; i++) {
-      const p = hp[i], a = p.a + tA * (0.03 + aro * 0.1) * p.w, rr = (p.r + ex * 1.1) * (1 + 0.1 * Math.sin(tA * 0.4 + p.sp) * (0.3 + jit));
+      const p = hp[i], a = p.a + tA * (0.03 + aro * 0.1) * p.w, rr = (p.r + ex * 0.9) * (1 + 0.1 * Math.sin(tA * 0.4 + p.sp) * (0.3 + jit));
       hv.set(Math.cos(a) * rr, p.y + Math.sin(tA * 0.25 + p.sp) * 0.15 * (0.4 + jit), Math.sin(a) * rr);
       he.set(tA * 0.4 * p.w + p.sp, a + tA * 0.2, p.sp * 2); hq.setFromEuler(he);
       const sc = p.s * (1 + 0.15 * Math.sin(tA + p.sp * 3)); hs.set(sc * 0.5, sc * 1.25, sc * 0.5);
@@ -397,6 +440,7 @@ export function buildMidnight(K) {
       default: out.copy(base0); return 1;
     }
   }
+  const EXT = 2.05;
   const warmC = new T.Color('#FFD08A'), coldC = new T.Color('#8DB4FF');
   let gTemp = 0.5;
   function layout(v) {
@@ -411,7 +455,7 @@ export function buildMidnight(K) {
       if (it.iAxis) {
         const k = it.idx - 21;
         tg.len = 0.62 + 0.42 * x; tg.wid = 0.34 + 0.3 * x; tg.th = 0.3;
-        tg.R = 2.15 * (k === 0 ? 0.9 + 0.2 * val : 1); tg.tier = TIER(v[it.idx]); tg.cool = 0; tg.sp = 0; tg.stack = 0;
+        tg.R = 1.95 * (k === 0 ? 0.9 + 0.15 * val : 1); tg.tier = TIER(v[it.idx]); tg.cool = 0; tg.sp = 0; tg.stack = 0;
         return;
       }
       const tier = TIER(v[it.idx]), P0 = it.P;
@@ -436,6 +480,9 @@ export function buildMidnight(K) {
       rr *= outK;
       if (P0.p) rr *= 1 - 0.5 * P0.p * x;
       tg.len = len; tg.wid = wid; tg.th = wid; tg.R = (0.28 + len * 0.5) * rr;
+      // 整件作品收在畫面內：晶簇中心到尖端不超過 EXT（不被畫面兩側裁掉）
+      const ext = tg.R + tg.len * 0.5;
+      if (ext > EXT) { const sc = EXT / ext; tg.R *= sc; tg.len = Math.max(0.34, tg.len * (0.45 + 0.55 * sc)); }
       tg.tier = tier; tg.cool = P0.c * x + (val - 0.5) * 0.5; tg.sp = P0.sp * x; tg.stack = (P0.stack || 0) * x;
     });
     tintItems();
@@ -446,7 +493,7 @@ export function buildMidnight(K) {
       const m = it.mats[0]; if (!m || !m.attenuationColor) return;
       const c = it.tg.cool, w = c >= 0 ? warmC : coldC;
       m.attenuationColor.copy(it.base).lerp(w, Math.min(0.55, Math.abs(c) * 0.5));
-      m.attenuationDistance = 1.7 - 1.25 * it.tg.x;
+      m.attenuationDistance = state.finish === 'black' ? 0.2 : 2.9 - 1.5 * it.tg.x;
     });
   }
 
@@ -465,8 +512,8 @@ export function buildMidnight(K) {
   try {
     qOff = W3D.onQuality ? W3D.onQuality(() => {
       rebuildMats();
-      try { const m2 = W3D.mat.opticalGlass({ variant: 'coated', tint: '#E2EFFF', coatingThickness: 380, thickness: 0.5, ior: 1.6 }); core.material = m2; coreMat.dispose(); coreMat = m2; } catch (e) { /* 略過 */ }
-      try { const m3 = W3D.mat.opticalGlass({ variant: 'clear', tint: '#CFE0FF', thickness: 0.3, ior: 1.58 }); halo.material = m3; haloMat.dispose(); haloMat = m3; } catch (e) { /* 略過 */ }
+      try { const m2 = mkCore(); core.material = m2; coreMat.dispose(); coreMat = m2; } catch (e) { /* 略過 */ }
+      try { const m3 = mkHalo(); halo.material = m3; haloMat.dispose(); haloMat = m3; } catch (e) { /* 略過 */ }
       redressModels();
       halo.count = Math.max(24, Math.round(HALO_N * dens()));
     }) : null;
@@ -518,7 +565,7 @@ export function buildMidnight(K) {
   function setReplay(on) {
     on = !!on; if (RP.on === on) return;
     RP.on = on; state.replay = on; hud.hidden = !on;
-    if (on) { showPlaque(-1); loadReplay(); } else { RP.frames = []; RP.cur = null; layout(vals()); }
+    if (on) { showPlaque(-1); loadReplay(); } else { RP.frames = []; RP.cur = null; layout(vals()); if (cb.replayVals) cb.replayVals(null); }
   }
   function thin(arr, n) { const out = []; for (let i = 0; i < n; i++) out.push(arr[Math.round((i * (arr.length - 1)) / (n - 1))]); return out; }
   function loadReplay() {
@@ -529,7 +576,7 @@ export function buildMidnight(K) {
     const now = Date.now();
     Promise.resolve().then(() => fn(now - 7 * 864e5, now)).then((list) => {
       if (!RP.on) return;
-      const arr = (list || []).filter((s) => s && s.values && s.values.length >= 24).sort((a, b) => a.at - b.at);
+      const arr = (list || []).map((s) => { const vv = s && (s.values || s.v); return vv && vv.length >= 24 ? { at: s.at, values: vv } : null; }).filter(Boolean).sort((a, b) => a.at - b.at);
       if (!arr.length) { rpMsg('這段時間還沒有快照，多聊幾次再來看'); return; }
       RP.frames = arr.length > 160 ? thin(arr, 160) : arr;
       hudRange.value = arr.length > 1 ? '0' : '1';
@@ -550,17 +597,20 @@ export function buildMidnight(K) {
     if (now - RP.lastUi > 180) {
       RP.lastUi = now;
       hudRange.value = String(n > 1 ? RP.pos / (n - 1) : 1);
+      if (cb.replayVals) cb.replayVals(rpV);
       const d = new Date(a.at);
       hudT.textContent = (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ' · ' + (i + 1) + '/' + n;
     }
   }
 
   /* ───────── 每幀 ───────── */
-  const DIM = { iso: 0.14, focus: 0.62 };
+  const DIM = { iso: 0.5, focus: 0.62 };
   const ripples = [];
   let lastMode = state.mode;
+  const WARM_D = new T.Color('#FFE2B0');
   const wq = new T.Quaternion(), wOff = new T.Vector3(), WHITE = new T.Color('#ffffff'), DOWN = new T.Vector3(0, -1, 0);
   function frame(t, dt, A, speed, drag) {
+    if (state.mode === 'explode' && plaqueFor >= 0) { focus = -1; showPlaque(-1); }
     const slow = state.slow ? 0.25 : 1, pace = (PACE[state.pace] || 1) * (REDUCE ? 0.25 : 1);
     if (!state.freeze) tA += dt * slow * pace;
     const kk = REDUCE ? 40 : 4.2 * (state.slow ? 0.5 : 1);
@@ -591,14 +641,15 @@ export function buildMidnight(K) {
       it.res = res;
       state.pulse[i] *= Math.exp(-dt * 2.4);
       const pl = Math.max(state.pulse[i], it.res);
-      if (m.emissive) m.emissive.copy(it.em).multiplyScalar(0.05 + pl * 0.85 + it.tg.x * 0.06);
+      if (m.emissive) m.emissive.copy(it.em).multiplyScalar(0.008 + pl * 0.85 + it.tg.x * 0.02);
       if (m.opacity != null && !m.userData.noXray) {
-        m.opacity += (xA - m.opacity) * (1 - Math.exp(-dt * 4)); m.transparent = m.opacity < 0.999; m.depthWrite = !m.transparent;
+        const xo = xA * (state.iso >= 0 && i !== state.iso ? 0.16 : 1);
+        m.opacity += (xo - m.opacity) * (1 - Math.exp(-dt * 4)); m.transparent = m.opacity < 0.999; m.depthWrite = !m.transparent;
       }
       if (m.ior) m.ior = m.userData.baseIor + (it.P && it.P.ior ? it.P.ior * tg.x : 0);
       // 專注與孤立：其他片退後；被選的那片往前
       let td = 1, fo = 0;
-      if (state.iso >= 0) { td = i === state.iso ? 1.1 : DIM.iso; fo = i === state.iso ? 1 : 0; }
+      if (state.iso >= 0) { td = i === state.iso ? 1.55 : DIM.iso; fo = i === state.iso ? 1 : 0; }
       else if (focus >= 0) { td = i === focus ? 1.14 : DIM.focus; fo = i === focus ? 1 : 0; }
       it.dim += (td - it.dim) * (1 - Math.exp(-dt * 5)); it.foc += (fo - it.foc) * (1 - Math.exp(-dt * 3.2));
       const wob = (1 - stab) * 0.05 * Math.sin(tA * (0.6 + aro * 1.4) + it.phi * 3);
@@ -618,7 +669,7 @@ export function buildMidnight(K) {
         body.scale.set(cu.wid * 0.5, cu.len * 0.5, cu.wid * 0.5);
       }
       body.rotation.y = spin;
-      if (it.foc > 0.001) it.obj.position.addScaledVector(wOff, it.foc);
+      if (it.foc > 0.001) { if (state.iso === i) { V.copy(it.obj.position).multiplyScalar(-0.75); it.obj.position.addScaledVector(V, it.foc); } it.obj.position.addScaledVector(wOff, it.foc * (state.iso === i ? 1.5 : 1)); }
       it.obj.scale.setScalar(it.dim * (1 + pl * 0.06));
       it.target.copy(it.obj.position).multiplyScalar(1 / 0.32);
       // 次級晶簇：60 以上出現一枚、80 以上再加兩枚（低畫質只留第一枚）；分岔／疊層依情緒形態
@@ -641,6 +692,10 @@ export function buildMidnight(K) {
     haloTick(stab, aro, ex);
     dust.material.uniforms.uT.value = t;
     // 光：光錐與焦散跟著聚光燈走（拖曳光源時看得見）
+    if (lights) lights.key.position.set(spot.position.x * 1.15, 5.5, spot.position.z * 1.1 + 0.4);   // 拖曳光源：主光跟著走，切面的高光與反射一起移動
+    dayK += (dayT - dayK) * (1 - Math.exp(-dt * 3));
+    dawn.material.opacity = 0.2 * dayK; niche.material.opacity = 0.4 + 0.45 * dayK;
+    if (shaft) { shaft.material.uniforms && shaft.material.uniforms.uColor && shaft.material.uniforms.uColor.value.set('#CFE0FF').lerp(WARM_D, dayK * 0.8); }
     if (shaft) {
       shaft.position.copy(spot.position);
       V.copy(spot.target.position).sub(spot.position); const L = V.length(); V.divideScalar(L);
@@ -654,13 +709,13 @@ export function buildMidnight(K) {
 
   /* ───────── 介面與互動 ───────── */
   layout(K.vals());
-  cam.position.set(0, 0.55, 9.6);
+  cam.position.set(0, 0.5, 11.2);
   cam.lookAt(0, -0.25, 0);
   // 讓 cu 初始貼近目標，避免第一幀從原點飛出
   items.forEach((it) => { it.cu.dir.copy(it.tg.dir); it.cu.len = it.tg.len; it.cu.wid = it.tg.wid; it.cu.th = it.tg.th; it.cu.R = it.tg.R; });
 
   const api = {
-    spot, dust, dmin: 5.6, dmax: 14, dist: 9.6,
+    spot, dust, dmin: 6.4, dmax: 16, dist: 11.2,
     layout(v) { if (!RP.on) layout(v); },
     frame,
     label(it, i, proj) { labelTip(it, proj); },
@@ -671,8 +726,11 @@ export function buildMidnight(K) {
       if (k === 'pace') { state.pace = v; return; }
       if (k === 'sound') { const a = AU(); if (a) { a.enable(!!v); if (v) chime(2); } return; }
       if (k === 'replay') { setReplay(v); return; }
+      if (k === 'day') { dayT = v ? 1 : 0; if (REDUCE) dayK = dayT; return undefined; }
       if (k === 'freeze' || k === 'slow' || k === 'xray') { state[k] = !!v; return; }
     },
+    stage(on) { on = !!on; if (on === stageOn) return; stageOn = on; hallRoots.forEach((m) => { m.visible = on; }); [wall, niche, slot, shaft, floorCaustic, pool, dawn].forEach((o) => { if (o) o.visible = on; }); },
+    spin() { return (state.slow ? 0.25 : 1) * (PACE[state.pace] || 1); },
     down() {},
     up() {},
     drag(d, dx, dy, e) { if (e && !state.light) spawnTrail(e.clientX, e.clientY, 2); return false; },
@@ -709,12 +767,12 @@ export function buildMidnight(K) {
       alive = false;
       try { hud.remove(); plaque.remove(); } catch (e) { /* 略過 */ }
       try { if (qOff) qOff(); } catch (e) { /* 略過 */ }
-      items.forEach((it) => { if (it.mats[0]) it.mats[0].dispose(); });
-      [coreMat, haloMat].forEach((m) => { try { m.dispose(); } catch (e) { /* 略過 */ } });
-      modelMats.forEach((m) => { try { m.dispose(); } catch (e) { /* 略過 */ } });
+      items.forEach((it) => { killMat(it.mats[0]); });
+      [coreMat, haloMat].forEach(killMat);
+      modelMats.forEach(killMat);
       modelRoots.forEach((m) => { m.traverse((o) => { if (o.isMesh && o.geometry) { /* 幾何由模型快取持有，不在這裡釋放 */ } }); });
       disp.forEach((d) => { try { if (d && d.dispose) d.dispose(); } catch (e) { /* 略過 */ } });
-      try { floor.geometry.dispose(); if (floor.material.dispose) floor.material.dispose(); } catch (e) { /* 略過 */ }
+      try { floor.geometry.dispose(); killMat(floor.material); if (floor.userData.dispose) floor.userData.dispose(); } catch (e) { /* 略過 */ }
     }
   };
   return api;

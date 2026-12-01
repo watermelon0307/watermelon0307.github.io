@@ -26,7 +26,7 @@
   var HBY = {}; HALLS.forEach(function (h) { HBY[h.k] = h; });
   // 液態銀河／玻璃花房：工具列下的子選項（形態、光澤、光影、天氣、花紋）。模式類工具彼此互斥。
   var SUBS = {
-    fluid: { rows: [{ k: 'form', items: [['vortex', '單向螺旋'], ['double', '雙重螺旋'], ['crown', '流體花冠'], ['ring', '環狀銀河'], ['fall', '失重瀑布'], ['multi', '多中心流體'], ['mobius', '莫比烏斯環']] }], toggles: [['stretch', '延展'], ['slow', '慢動作']], hint: '流體：拖曳液面牽引出細長的曲線；雙指拉開延展、捏合聚合' },
+    fluid: { rows: [{ k: 'form', lb: '外形', items: [['vortex', '單向螺旋'], ['double', '雙重螺旋'], ['crown', '流體花冠'], ['ring', '環狀銀河'], ['fall', '失重瀑布'], ['multi', '多中心流體'], ['mobius', '莫比烏斯環']] }], toggles: [['stretch', '延展'], ['slow', '慢動作']], hint: '流體：拖曳液面牽引出細長的曲線；雙指拉開延展、捏合聚合' },
     gravity: { hint: '' },
     gloss: { rows: [{ k: 'mat', items: [['silver', '液態銀'], ['gold', '液態金'], ['rose', '玫瑰金'], ['platinum', '液態鉑金'], ['iris', '虹彩金屬'], ['black', '黑色液態金屬'], ['stardust', '星塵流體'], ['pearl', '珍珠流體'], ['blue', '藍色鏡面金屬'], ['clear', '透明銀河']] }, { k: 'refl', items: [['soft', '柔光'], ['mirror', '鏡面'], ['vivid', '強反射']] }], hint: '' },
     window: { rows: [{ k: 'face', items: [['front', '正面'], ['back', '背面']] }], hint: '花窗：翻到背面看看另一面——霧面玻璃、焊點和更柔的透光' },
@@ -37,14 +37,14 @@
   // 午夜序曲的子選項：旋轉（節奏、慢動作、凍結、情緒回放）、解構（外形）、光源（玻璃類型、質感、聲音）
   var HSUBS = {
     midnight: {
-      auto: { rows: [{ k: 'pace', items: [['calm', '緩'], ['normal', '常'], ['fast', '快']] }], toggles: [['slow', '慢動作'], ['freeze', '凍結'], ['replay', '情緒回放']] },
+      auto: { rows: [{ k: 'pace', lb: '節奏', items: [['calm', '緩'], ['normal', '常'], ['fast', '快']] }], toggles: [['slow', '慢動作'], ['freeze', '凍結'], ['replay', '情緒回放']] },
       explode: { rows: [{ k: 'form', items: [['radial', '放射'], ['asym', '不對稱'], ['cluster', '聚合'], ['ring', '環繞'], ['float', '懸浮碎片'], ['vertical', '縱向生長']] }] },
-      light: { rows: [{ k: 'glass', items: [['auto', '依情緒'], ['clear', '透明'], ['disp', '色散'], ['frost', '磨砂'], ['coat', '鍍膜']] }, { k: 'finish', items: [['clear', '透明水晶'], ['frost', '磨砂冰晶'], ['smoke', '煙霧'], ['iris', '虹彩'], ['champagne', '香檳'], ['sapphire', '藍寶石'], ['amber', '琥珀'], ['black', '黑玻璃']] }], toggles: [['sound', '聲音']] }
+      light: { rows: [{ k: 'glass', lb: '玻璃', items: [['auto', '依情緒'], ['clear', '清透'], ['disp', '色散'], ['frost', '霧面'], ['coat', '鍍膜']] }, { k: 'finish', lb: '質感', items: [['clear', '水晶'], ['frost', '冰晶'], ['smoke', '煙霧'], ['iris', '虹彩'], ['champagne', '香檳'], ['sapphire', '藍寶石'], ['amber', '琥珀'], ['black', '黑玻璃']] }], toggles: [['sound', '聲音']] }
     }
   };
   HSUBS.sculpture = { shuffle: { rows: [], toggles: [['freezeComp', '凍結構圖'], ['restoreComp', '還原構圖']], hint: '重組：按住一層拖到別處，放開後換順序，其餘自動歸位' } };
   var HALL_HINT = {
-    midnight: ['點一片晶體，它會發光並退到一旁', '雙指拉開進入解構，捏合重新聚合', '長按只看一種情緒；工具列的「光源」可以換玻璃'],
+    midnight: ['輕點晶體：發光並顯示展覽牌；長按只看一種情緒', '雙指大幅拉開解構、捏合聚合；「光源」可換玻璃'],
     galaxy: ['點流體起漣漪、打開那一項', '點水面起波紋 · 長按背景放慢時間', '工具列的「流體」可以牽引、拉伸'],
     conservatory: ['點一片玻璃點亮、打開那一項', '在花窗上滑過 · 長按讓那一區浮出', '「日照」可以拖曳陽光、換光影']
   };
@@ -99,7 +99,7 @@
   // ---------- 畫面 ----------
   function paintHead() {
     var H = HBY[S.hall];
-    root.setAttribute('data-hall', S.hall); root.setAttribute('data-day', S.day ? '1' : '0');
+    root.setAttribute('data-hall', S.hall); root.setAttribute('data-mode', S.mode || 'whole'); root.setAttribute('data-day', S.day ? '1' : '0');
     document.getElementById('ighen').textContent = 'INNER GALLERY · 心象美術館';
     document.getElementById('ighno').textContent = 'EXHIBITION 0' + (HALLS.indexOf(H) + 1) + ' · ' + H.en.toUpperCase();
     document.getElementById('ighzh').textContent = H.zh;
@@ -125,6 +125,7 @@
     var sb = SB[key], h = '', info = (window.IG3D && window.IG3D.info && window.IG3D.info()) || {};
     sb.rows.forEach(function (row, ri) {
       if (ri) h += '<i class="ig-subd" aria-hidden="true"></i>';
+      if (row.lb) h += '<span class="ig-subl">' + esc(row.lb) + '</span>';
       // 亮起的項目以展館實際的狀態為準（例如夜晚預設是「月夜」、選「細雨」光影會連帶把天氣改成雨）
       var cur = info[row.k] || hp(row.k) || row.items[0][0];
       h += row.items.map(function (it) { return '<button class="ig-subc' + (cur === it[0] ? ' on' : '') + '" data-g="sub" data-k="' + row.k + '" data-v="' + it[0] + '" aria-pressed="' + (cur === it[0]) + '">' + esc(it[1]) + '</button>'; }).join('');
@@ -160,11 +161,16 @@
       }, {
         pick: function (i) { openVal(i); },
         replayEnd: function () { S.subt = S.subt || {}; S.subt.replay = false; paintSub(); },
+        replayVals: function (v) {   // 回放時，數值卡只「顯示」回放中的數字（不改原始狀態）；結束就還原
+          var vv = v || (S.snap && S.snap.values); if (!vv) return;
+          [].forEach.call(document.querySelectorAll('#igvals .ig-val'), function (b) { var i = +b.getAttribute('data-v'), e = b.querySelector('.vv'); if (e && e.firstChild && e.firstChild.nodeType === 3) e.firstChild.nodeValue = valText(vv[i]); });
+        },
         iso: function (i) { if (i >= 0) toast('只看「' + DEFS[i].zh + '」，再長按一次或點空白處恢復'); },
         mode: function (m) { S.mode = m; paintHead(); labelsOn(m !== 'whole'); },
         labels: function (list) { drawLabels(list); }
       });
-      if (!ok) { el.insertAdjacentHTML('beforeend', '<p class="ig-note" style="position:absolute;top:40%;left:0;right:0;text-align:center">這台裝置沒辦法顯示 3D 作品，數值仍然可以在下面查看。</p>'); return; }
+      root.classList.toggle('no3d', !ok);
+      if (!ok) { el.insertAdjacentHTML('beforeend', '<p class="ig-note" style="position:absolute;top:40%;left:0;right:0;text-align:center;padding:0 24px">這台裝置沒辦法顯示 3D 作品。下面的 24 項數值與「設定」裡的文字總覽仍然可以使用。</p>'); return; }
       window.IG3D.set('auto', S.tools.auto); window.IG3D.set('day', S.day);
       S.mode = 'whole'; labelsOn(false);
       if (HOOK.mounted) HOOK.mounted();
@@ -198,7 +204,7 @@
       labs = b.querySelectorAll('.ig-lab'); labW = [].map.call(labs, function (e) { return e.offsetWidth || 80; });
     }
     if (!lead) { list.forEach(function (o, k) { var e = labs[k]; if (!e) return; e.style.left = (o.x * 100) + '%'; e.style.top = (o.y * 100) + '%'; e.style.visibility = o.z > 1 ? 'hidden' : ''; }); return; }
-    var W2 = b.clientWidth || 390, H2 = b.clientHeight || 470, YMIN = 136, YMAX = H2 - 96, GAP = 25, cx = W2 / 2;
+    var W2 = b.clientWidth || 390, H2 = b.clientHeight || 470, YMIN = 86, YMAX = H2 - 78, GAP = 23, cx = W2 / 2;
     var gs = b.querySelectorAll('.ig-leads g');
     var pts = [];
     list.forEach(function (o, k) {
@@ -206,6 +212,12 @@
       labs[k].style.visibility = vis ? '' : 'hidden'; if (gs[k]) gs[k].style.visibility = vis ? '' : 'hidden';
       if (vis) pts.push({ k: k, ax: o.x * W2, ay: o.y * H2, side: o.side || (o.x * W2 < cx ? -1 : 1) });
     });
+    // 左右兩欄的數量盡量平均（每欄的垂直空間有限），多出來的挪給另一側（挑最靠近中線的）
+    var nL = pts.filter(function (p) { return p.side < 0; }).length, nR = pts.length - nL;
+    if (Math.abs(nL - nR) > 1) {
+      var from = nL > nR ? -1 : 1, mv = Math.floor(Math.abs(nL - nR) / 2);
+      pts.filter(function (p) { return p.side === from; }).sort(function (a, c) { return from < 0 ? c.ax - a.ax : a.ax - c.ax; }).slice(0, mv).forEach(function (p) { p.side = -from; });
+    }
     [-1, 1].forEach(function (side) {
       var col = pts.filter(function (p) { return p.side === side; }).sort(function (a, c) { return a.ay - c.ay; });
       col.forEach(function (p, j) { p.y = Math.max(YMIN, p.ay - 8); if (j) p.y = Math.max(p.y, col[j - 1].y + GAP); });
@@ -231,7 +243,7 @@
     var h = '<div class="ig-k">' + d.en + ' · ' + esc((GROUPS.filter(function (g) { return g.key === d.g; })[0] || {}).zh || '') + '</div>' +
       '<div class="ig-h" style="color:' + d.c + '"><span class="dot" style="background:' + d.c + '"></span><span style="color:var(--ink)">' + esc(d.zh) + '</span></div>' +
       '<div class="ig-big"><b>' + (v / 100).toFixed(2) + '</b><span>' + esc(WS.band(v)) + ' · ' + ({ '↑': '比上一筆高', '↓': '比上一筆低', '→': '和上一筆差不多' })[dirOf(i)] + '<br>更新於 ' + fmt(S.snap.at) + '</span></div>';
-    h += '<p class="ig-p">' + (src.length ? esc(d.zh) + esc(WS.band(v)) + '。主要是從 ' + esc(src.slice(0, 3).join('、')) + ' 推算出來的。' : '暫無摘要') + '</p>';
+    h += '<p class="ig-p">' + (src.length ? esc(d.zh) + esc(WS.band(v)) + '。主要是從' + esc(src.slice(0, 3).join('、')) + '推算出來的。' : '暫無摘要') + '</p>';
     h += formNote(i);
     h += '<div class="ig-box"><h4>24 HOURS · 近 24 小時</h4><svg class="ig-chart" id="igc24" viewBox="0 0 340 120" preserveAspectRatio="none"></svg></div>';
     h += '<div class="ig-box"><h4>7 DAYS · 近 7 天</h4><svg class="ig-chart" id="igc7" viewBox="0 0 340 120" preserveAspectRatio="none"></svg></div>';

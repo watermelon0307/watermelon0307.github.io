@@ -5,6 +5,7 @@
  *   galaxy 液態銀河、conservatory 玻璃花房：各自在 gallery-galaxy.js / gallery-conservatory.js，
  *     由 mount() 交給該館的模組（layout / frame / 指標事件 / set / 銘牌位置），共用這裡的渲染器、相機、時間軸與匯出。
  * 只改呈現，不改數值。
+ *   capture(w, h, o)：o.canvas 為真時回傳 2D 畫布（一般的 HTMLCanvasElement，可 drawImage、toDataURL）；否則回傳 PNG data URL。
  *   window.IG3D.mount(el, hall, snap, opts, cb) / update(snap) / set(key, val) / pick / capture(w, h) / unmount()
  */
 import * as T from '../vendor/three/three.min.js';
@@ -236,11 +237,11 @@ function mount(el, hall, snap, opts, cb) {
     return h0 ? h0.object.userData.idx : -1;
   }
   const dom = r.domElement; dom.style.touchAction = 'none';
-  const ptrs = new Map(); let drag = null, pinch0 = 0, longT = null;
+  const ptrs = new Map(); let drag = null, pinch0 = 0, longT = null, pinchAcc = 1, pinchDist0 = 0, pinchDone = false;
   dom.addEventListener('pointerdown', (e) => {
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try { dom.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
-    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); if (mod && mod.up && drag) mod.up(drag, e, true); drag = null; clearTimeout(longT); return; }
+    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); pinchAcc = 1; pinchDist0 = state.dist; pinchDone = false; if (mod && mod.up && drag) mod.up(drag, e, true); drag = null; clearTimeout(longT); return; }
     drag = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false };
     if (mod && mod.down) mod.down(drag, e);
     // 黑色雕塑「重組」沙盒：按住一層可以拖到別處，放開後依高度換順序，其餘平滑復原（磁力回歸）；只改排列，不改數值
@@ -259,8 +260,13 @@ function mount(el, hall, snap, opts, cb) {
     if (ptrs.size === 2 && pinch0) {
       const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y), k = d / pinch0; pinch0 = d;
       if (mod && mod.pinch && mod.pinch(k)) return;
-      if (hall === 'midnight' && state.mode === 'whole' && k > 1.08) setMode('explode');
-      else if (hall === 'midnight' && state.mode === 'explode' && k < 0.92) setMode('whole');
+      // 雙指：一般是縮放；累積拉開／捏合超過門檻才算解構／聚合（縮放不再和解構同時發生）
+      pinchAcc *= k;
+      if (hall === 'midnight' && !pinchDone) {
+        if (state.mode === 'whole' && pinchAcc > 1.45) { state.dist = pinchDist0; pinchDone = true; setMode('explode'); return; }
+        if (state.mode === 'explode' && pinchAcc < 0.68) { state.dist = pinchDist0; pinchDone = true; setMode('whole'); return; }
+      }
+      if (pinchDone) return;
       state.dist = Math.max(DMIN, Math.min(DMAX, state.dist / Math.pow(k, 0.8))); return;
     }
     if (!drag) return;
@@ -339,7 +345,7 @@ function mount(el, hall, snap, opts, cb) {
     const dt = Math.min(0.05, raw), t = clock.elapsedTime, A = ax();
     watchPerf(Math.min(raw, 0.5));
     const speed = state.freeze ? 0 : (0.25 + A.aro * 1.4) * (REDUCE ? 0.2 : 1);
-    if (!drag && state.auto) { state.ry += (0.0016 + state.vy) * speed; state.vy *= 0.95; }
+    { const sk = mod && mod.spin ? mod.spin() : 1; if (!drag && state.auto) { state.ry += (0.0016 * 60 * dt + state.vy) * speed * sk; state.vy *= Math.pow(0.95, dt * 60); } }
     world.rotation.set(state.rx, state.ry, 0);
     cam.position.z += (state.dist - cam.position.z) * 0.1;
     if (mod) mod.frame(t, dt, A, speed, !!drag);

@@ -558,6 +558,7 @@
       else if (isLight()) { fm.color.set(B.k === 'studio' ? mix(cur.studio, '#000000', .25) : '#B9B2A6'); fm.opacity = .5; }
       else { const base = B.k === 'studio' ? mix(cur.studio, '#000000', .5) : (B.c ? B.c[1] : '#0A0A0C'); fm.color.set(mix(base, '#000000', .2)); fm.opacity = .9; }
     }
+    if (A.hall === 'midnight' && c.mod && c.mod.stage) c.mod.stage(!B || B.k === 'factory');
     const lit = lampsLit() ? cur.light : null;
     const e = (!B || B.k === 'factory') ? (lit ? HALL_ENV[A.hall] : null) : (B.k === 'studio' ? studioEnv() : B.env);
     c.scene.environment = e ? envFor(e[0], e[1], e[2], lit) : c.env;

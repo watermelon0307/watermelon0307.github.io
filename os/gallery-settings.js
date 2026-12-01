@@ -224,10 +224,14 @@
   function openHalls() {
     var cv = covers(), mine = cv[S.cid] || null, au = window.IGAudio;
     var h = '<div class="ig-k">EXHIBITIONS · 展館</div><div class="ig-h">選一座展館</div><p class="ig-note" style="margin-top:6px">同一份狀態、同一位角色，在不同材質下會長成不同的作品。' + (mine ? '預覽是用' + esc(S.ch ? S.ch.name : '') + '現在的狀態拍的。' : '') + '</p>';
+    // 目前展出的這座展館，直接用畫面上的作品拍一張封面（不需要先拍預覽）
+    var liveShot = null;
+    try { var lc = window.IG3D && window.IG3D.ctx(); if (lc && lc.hall === S.hall && !lc.paused) { var art = lc.capture(320, 200, { canvas: true }); if (art && art.getContext) { var lcv = document.createElement('canvas'); lcv.width = 320; lcv.height = 200; var lx = lcv.getContext('2d'); IGX.paintBg(lx, 320, 200); lx.drawImage(art, 0, 0, 320, 200); liveShot = lcv.toDataURL('image/jpeg', 0.8); } } } catch (er) { liveShot = null; }
     IGX.HALLS.forEach(function (x) {
       var m = HALL_META[x.k] || {}, fr = mine && mine[x.k];
+      if (!fr && liveShot && x.k === S.hall) fr = [liveShot];
       h += '<article class="ig-hall igh' + (S.hall === x.k ? ' on' : '') + '" style="--hc:' + x.sw[1] + '">' +
-        '<div class="igh-cv" aria-hidden="true">' + (fr ? fr.map(function (u, i) { return '<img src="' + u + '" alt="" style="animation-delay:' + (i * 3) + 's">'; }).join('') : '<span class="igh-ph">' + (baking ? '拍攝預覽中…' : '尚未拍攝預覽') + '</span>') + '</div>' +
+        '<div class="igh-cv" aria-hidden="true">' + (fr ? fr.map(function (u, i) { return '<img src="' + u + '" alt="" style="' + (fr.length === 1 ? 'animation:none;opacity:1' : 'animation-delay:' + (i * 3) + 's') + '">'; }).join('') : '<span class="igh-ph" style="background:radial-gradient(120% 90% at 30% 20%,' + (x.sw[1] || '#223') + '66,transparent 62%),linear-gradient(155deg,' + (x.sw[0] || '#05080F') + ',#05080F)"><i>' + esc(x.en.toUpperCase()) + '</i><em>' + esc(m.mat || '') + '</em><small>' + (baking ? '拍攝預覽中…' : '按下方「拍攝預覽」看作品封面') + '</small></span>') + '</div>' +
         '<div class="igh-b"><div class="en">' + esc((m.no || '') + ' · ' + x.en.toUpperCase()) + '</div><div class="zh">' + esc(x.zh) + '</div>' +
         '<dl><dt>材質</dt><dd>' + esc(m.mat || '') + '</dd><dt>風格</dt><dd>' + esc(m.style || x.p) + '</dd><dt>操作</dt><dd>' + (m.ops || []).map(esc).join('<br>') + '</dd><dt>效能</dt><dd><b>' + esc((m.perf || ['', ''])[0]) + '</b>　' + esc((m.perf || ['', ''])[1]) + '</dd></dl>' +
         '<div class="igh-act"><button class="ig-btn' + (S.hall === x.k ? '' : ' pri') + '" data-g="hall" data-v="' + x.k + '">' + (S.hall === x.k ? '正在展出' : '切換到這座展館') + '</button><button class="ig-btn" data-g="hall-preview" data-v="' + x.k + '">預覽</button></div></div></article>';
