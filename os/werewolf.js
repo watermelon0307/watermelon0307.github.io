@@ -228,7 +228,8 @@
 
   // ---------- 路由 ----------
   var S = { screen: 'lobby', run: null, create: null, replay: null };
-  function setScene(s) { root.setAttribute('data-scene', s); }
+  function setScene(s) { root.setAttribute('data-scene', s); if (D3 && D3.ctl && (s === 'night' || s === 'day')) D3.ctl.phase(s); }
+  var D3 = null;                                                // 3D 桌面的狀態（見 d3Start）
   function show(html, cls) {
     view.innerHTML = '<div class="' + (cls || '') + '">' + html + '</div>';
     view.scrollTop = 0;
@@ -543,6 +544,7 @@
   }
   function stopRun() {
     var run = S.run;
+    d3Stop();
     if (!run) return;
     run.dead = true;
     if (run.tok) run.tok.cancelled = true;
@@ -613,6 +615,41 @@
     if (run.viewMode === 'seat' && run.viewSeat) { var p = run.game.player(run.viewSeat); return e.vis === 'p:' + run.viewSeat || (e.vis === 'wolves' && p.faction === 'wolf'); }
     return false;
   }
+  // ---------- 3D 村莊棋盤（漸進增強）----------
+  // 載得起來就把中間的平面桌子換成 3D 的黑荊棘村莊（os/werewolf-3d.js）；載不起來、裝置不支援、或跑不動，就維持原本的畫面。
+  // 3D 只知道「現在是白天還是夜晚」和座位在畫面上的位置；身份、存活、選取都不會傳進去。頭像、標記、票數、發牌翻牌仍然是下面這些 DOM。
+  // 設定 warmth.werewolf.settings 的 d3 === false 可以關掉。
+  D3 = { ctl: null, on: false, host: null, run: null, tok: 0 };
+  function d3Stop() {
+    D3.tok++;
+    if (D3.ctl) { try { D3.ctl.dispose(); } catch (e) { /* 略過 */ } }
+    if (D3.host && D3.host.parentNode) D3.host.parentNode.removeChild(D3.host);
+    D3.ctl = null; D3.on = false; D3.host = null; D3.run = null;
+    var gm = document.getElementById('wwgame'); if (gm) gm.classList.remove('d3');
+  }
+  function d3Start(run) {
+    d3Stop();
+    if ((ls(K.settings) || {}).d3 === false) return;
+    var tw = document.getElementById('wwtw'); if (!tw) return;
+    var my = D3.tok, host = document.createElement('div'); host.className = 'ww-3d'; host.setAttribute('aria-hidden', 'true'); tw.insertBefore(host, tw.firstChild);
+    D3.host = host; D3.run = run;
+    var back2d = function () { if (my === D3.tok) { d3Stop(); if (S.run === run && document.getElementById('wwseats')) { layoutSeats(run); refreshSeats(run); } } };
+    var imp; try { imp = new Function('u', 'return import(u)')('./werewolf-3d.js'); } catch (e) { back2d(); return; }
+    imp.then(function () {
+      if (my !== D3.tok) return;
+      if (!window.WW3D || !window.WW3D.supported) throw new Error('unsupported');
+      var ctl = window.WW3D.mount(host, {
+        phase: root.getAttribute('data-scene') === 'day' ? 'day' : 'night',
+        seats: function () { return S.run === run && document.getElementById('wwtw') ? seatGeom(run) : null; }, onSlow: back2d
+      });
+      D3.ctl = ctl;
+      return ctl.ready.then(function () {
+        if (my !== D3.tok) return;
+        var gm = document.getElementById('wwgame'); if (gm) gm.classList.add('d3');
+        D3.on = true; layoutSeats(run); refreshSeats(run); ctl.relayout();
+      });
+    }).catch(function (e) { try { console.warn('[狼人殺] 3D 桌面沒有啟用：', e && e.message); } catch (e2) { /* 略過 */ } back2d(); });
+  }
   function renderGame(run) {
     var g = run.game, n = g.state.players.length;
     var specBar = run.mode === 'watch' ? '<div class="ww-spec" id="wwspec"></div>' : '';
@@ -629,6 +666,7 @@
       '<section class="ww-stage" id="wwstage"><div class="ww-host-line" id="wwhost"><span class="hi">' + ic(HOSTS[run.cfg.host].icon) + '</span><p></p></div><div id="wwslot" class="ww-slot"></div>' + specBar + '</section></div>';
     layoutSeats(run);
     refreshAll(run);
+    d3Start(run);
   }
   function seatGeom(run) {
     root.classList.toggle('ww-short', root.offsetHeight < 760);
@@ -637,6 +675,7 @@
     var n = run.game.state.players.length, short = root.classList.contains('ww-short');
     var sz = (n <= 6 ? 56 : n <= 9 ? 50 : 44) - (short ? 6 : 0);
     var rx = Math.min(w / 2 - (short ? 34 : 38), n <= 6 ? 132 : n <= 9 ? 148 : 156);
+    if (D3.on && D3.run === run) rx = Math.min(w / 2 - sz / 2 - 6, 166);      // 3D 村莊在中間：左右的座位往外讓，少蓋到棋盤
     var ry = Math.min(h / 2 - sz / 2 - (short ? 14 : 24), n <= 6 ? 150 : 168);
     var cx = w / 2, cy = h / 2 + (short ? -2 : 2);
     var out = [];

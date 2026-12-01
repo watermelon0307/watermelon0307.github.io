@@ -869,3 +869,15 @@ button.ww-chip::before { content: ""; position: absolute; inset: -5px -3px; }
 }
 @keyframes wwFadeOnly { from { opacity: 0; } to { opacity: 1; } }
 @keyframes wwFlourRm { 0% { opacity: 0; transform: translate(-50%, -54%); } 14% { opacity: 1; transform: translate(-50%, -54%); } 82% { opacity: 1; transform: translate(-50%, -54%); } 100% { opacity: 0; transform: translate(-50%, -54%); } }
+
+/* ══════════ 3D 桌面（os/werewolf-3d.js 載入成功時 #wwgame 會加上 .d3）══════════ */
+.ww-3d { position: absolute; left: 0; right: 0; top: -31px; bottom: -69px; opacity: 0; transition: opacity .9s var(--ease); pointer-events: none;   /* 中心比座位圈低 19px：村莊的廣場剛好落在圓心 */
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 84px, #000 calc(100% - 84px), transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 84px, #000 calc(100% - 84px), transparent 100%); }
+.ww-3d canvas { display: block; width: 100% !important; height: 100% !important; }
+.ww-game.d3 .ww-3d { opacity: 1; }
+.ww-game.d3 .ww-table, .ww-game.d3 .ww-candle, .ww-game.d3 .ww-center .day { display: none; }
+/* 桌心現在是村莊：計時環留在廣場上，身份小牌縮到左上角 */
+.ww-game.d3 .ww-center { top: 50%; }
+.ww-game.d3 .ww-center .sub { text-shadow: 0 1px 3px rgba(0, 0, 0, .95), 0 0 10px rgba(0, 0, 0, .9); }
+.ww-game.d3 #wwme { position: absolute; left: 50%; top: 50%; transform: translate(calc(-50% - 130px), -214px) scale(.72); }
+.ww-game.d3 .ww-seat .nm { text-shadow: 0 1px 2px rgba(0, 0, 0, .95), 0 0 8px rgba(0, 0, 0, .85); }
