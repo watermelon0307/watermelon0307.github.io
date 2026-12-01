@@ -44,12 +44,12 @@
   var CREATE_RE = /(創作|寫作|寫了|在寫|畫畫|畫了|作品|靈感|作曲|寫歌|設計|拍照|攝影|小說|劇本|手作|做了一個|構想|點子)/;
   var INTEREST_RE = /(喜歡|愛聽|愛看|音樂|歌|遊戲|電影|動畫|漫畫|書|小說|運動|跑步|旅行|咖啡|茶|貓|狗|追劇|演唱會)/;
   var CATS = [
-    { k: 'core', zh: '核心記憶', c: '#E8D1A4', note: '你親自確認、或很重要的事' },
-    { k: 'interest', zh: '興趣', c: '#91B1E6' },
-    { k: 'create', zh: '創作', c: '#D5A6DA' },
-    { k: 'daily', zh: '日常', c: '#B1D3CD' },
-    { k: 'talk', zh: '對話', c: '#A1BFDF' },
-    { k: 'pref', zh: '偏好', c: '#E0ADB9' }
+    { k: 'core', zh: '核心記憶', en: 'The Heart', c: '#E8D1A4', note: '你親自確認、或很重要的事' },
+    { k: 'interest', zh: '興趣', en: 'Passions', c: '#91B1E6' },
+    { k: 'create', zh: '創作', en: 'Creations', c: '#D5A6DA' },
+    { k: 'daily', zh: '日常', en: 'Everyday', c: '#B1D3CD' },
+    { k: 'talk', zh: '對話', en: 'Whispers', c: '#A1BFDF' },
+    { k: 'pref', zh: '偏好', en: 'Favourites', c: '#E0ADB9' }
   ];
   var CAT = {}; CATS.forEach(function (c) { CAT[c.k] = c; });
 
@@ -493,12 +493,18 @@
   // ---------- 03 記憶星圖 ----------
   VIEWS.stars = function () {
     var cats = {}; S.active.forEach(function (m) { var k = category(m); cats[k] = (cats[k] || 0) + 1; });
+    var total = S.active.length;
     var h = '<div class="mm-stage" id="mstage"><div class="mm-fallback"></div></div><div class="mm-over">' + tabs() +
-      '<header class="mm-head" style="padding-top:2px"><div class="vol">03 — ' + esc(S.ch.name) + '</div><h2 style="margin-top:6px">記憶關聯圖譜</h2><p style="margin-top:4px;font-size:12px">拖曳旋轉 · 雙指縮放 · 點星星展開 · ' + S.active.length + ' 段記憶</p></header></div>';
-    h += '<details class="mm-legend"><summary>VISUAL ENCODING · 圖例<span>⌃</span></summary><div class="mm-cats">' + CATS.map(function (c) { return '<span><i class="mm-lg-dot" style="background:' + c.c + '"></i>' + c.zh + ' ' + (cats[c.k] || 0) + '　</span>'; }).join('') + '</div><table>' +
-      '<tr><td>星星大小</td><td>記憶重要程度</td></tr><tr><td>星星顏色</td><td>記憶分類（同一類的背後有同色的星雲）</td></tr><tr><td>實線</td><td>內容有關聯（同一天、相近的字詞、同一段的新舊版本）</td></tr>' +
-      '<tr class="mm-only3d"><td>點線</td><td>同一個分類裡，時間上一前一後的兩段記憶</td></tr><tr class="mm-only3d"><td>同心環</td><td>最重要的記憶</td></tr>' +
-      '<tr><td>亮度</td><td>確認程度：你確認的最亮</td></tr><tr><td>金色描邊</td><td>你親自收藏</td></tr><tr><td>虛線外圈</td><td>從對話推測、或等你同意</td></tr><tr><td>玻璃圈</td><td>已封存的舊記憶</td></tr></table></details>';
+      '<header class="mm-gx-head"><small>MEMORY GALAXY</small><h2>' + esc(S.ch.name) + ' 的記憶星圖<i>' + total + '</i></h2><p>拖曳旋轉 · 雙指縮放 · 點星星展開</p></header></div>';
+    // 右下角的一句話（只有 3D 星系版有）
+    h += '<div class="mm-gx-tag mm-only3d" aria-hidden="true"><b>' + total + ' MEMORIES</b><b>ONE UNIVERSE</b><i></i></div>';
+    h += '<details class="mm-legend"><summary>圖例<span>⌃</span></summary><div class="mm-cats">' + CATS.map(function (c) { return '<span><i class="mm-lg-dot" style="background:' + c.c + '"></i>' + c.zh + ' ' + (cats[c.k] || 0) + '　</span>'; }).join('') + '</div><table>' +
+      '<tr class="mm-only3d"><td>十字星標</td><td>一個分類的主星；這一類的記憶繞著它排成幾圈軌道，越重要越靠內圈</td></tr>' +
+      '<tr><td>星星大小</td><td>記憶重要程度</td></tr><tr><td>星星顏色</td><td>記憶分類</td></tr>' +
+      '<tr><td>細線</td><td>內容有關聯（同一天、相近的字詞、同一段的新舊版本）</td></tr>' +
+      '<tr class="mm-only3d"><td>外圈一道細環</td><td>最重要的幾段記憶</td></tr>' +
+      '<tr><td>亮度</td><td>確認程度：你確認的最亮</td></tr><tr><td>金色描邊</td><td>你親自收藏</td></tr><tr><td>虛線外圈</td><td>從對話推測、或等你同意</td></tr><tr><td>玻璃圈</td><td>已封存的舊記憶</td></tr>' +
+      '<tr class="mm-only3d"><td>底部的星盤</td><td>時間。往右拖回到過去，那時候還沒有的記憶會暗下去；連點兩下回到現在</td></tr></table></details>';
     if (!S.active.length && !S.archived.length) h += '<div class="mm-empty" style="position:absolute;left:0;right:0;top:300px">還沒有星星。聊一聊，或寫下一段記憶。</div>';
     return h;
   };
@@ -533,7 +539,7 @@
         for (var q = 1; q < ix.length; q++) { var a = ix[q - 1], b = ix[q]; if (!edges.some(function (e) { return (e[0] === a && e[1] === b) || (e[0] === b && e[1] === a); })) edges.push([a, b, 0.3, 1]); }
       });
     }
-    return { nodes: nodes, edges: edges };
+    return { nodes: nodes, edges: edges, cats: CATS.map(function (c) { return { k: c.k, zh: c.zh, en: c.en, c: c.c }; }) };
   }
   function node(m, arch) {
     var st = status(m), cat = category(m);
