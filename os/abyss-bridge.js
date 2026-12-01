@@ -191,7 +191,7 @@
     try { if (window.frameElement) f = window.frameElement.getBoundingClientRect(); } catch (e) {}
     return { x: f.left + r.left, y: f.top + r.top, w: r.width, h: r.height };
   }
-  function urlFor(page, q) { return new URL(page + (page === 'AI' || page === 'Abyss' ? '.html' : '.dc.html') + (q || ''), location.href).href; }
+  function urlFor(page, q) { return new URL(page + (page === 'AI' || page === 'Abyss' || page === 'Space' ? '.html' : '.dc.html') + (q || ''), location.href).href; }
   function open(page, q) {
     if (!host || !host.nav) { location.href = urlFor(page, q); return; }
     host.nav(urlFor(page, q), { from: lastRect });
@@ -269,6 +269,14 @@
       try { SS && SS.setItem('warmth.intro.session', '1'); } catch (e) {}
       var th = document.documentElement.dataset.theme || 'abyss';
       try { host.dream('arrive', NIGHT[th] || NIGHT.abyss); } catch (e) {}
+      // 3D 房間模式：使用者選了「開機後先進房間」時，穿越結束的這一刻接上房間（Space.html 的第一幀是這個主題的夜色，接著甦醒）
+      try {
+        var spaceCfg = get('warmth.space.v1');
+        if (host && host.nav && spaceCfg && spaceCfg.start === 'room' && !(SS && SS.getItem('warmth.space.auto'))) {
+          try { SS && SS.setItem('warmth.space.auto', '1'); } catch (e) {}
+          setTimeout(function () { try { host.nav(urlFor('Space', '?intro=full'), { from: null }); } catch (e) {} }, 140);
+        }
+      } catch (e) {}
     }).observe(desk, { attributes: true, attributeFilter: ['class'] });
     report();
     setTimeout(ready, 60);

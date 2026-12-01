@@ -1,0 +1,488 @@
+/* WARMTH 3D SPACE · 房間框架（所有主題房間共用）。
+   職責：舞台與鏡頭、手勢（點擊／雙擊／長按／拖動）、HUD、家具→App 連動、裝修與存檔、天氣與日夜、拍照、空間音訊、開場銜接、房間切換。
+   房間本身（建築、家具造型、材質、燈光、專屬互動）在 space-room-<id>.js，介面見該檔檔頭。 */
+import W3D from './w3d.js';
+import * as Store from './space-store.js';
+import { toast, sheet, closeSheet, sheetOpen, svg } from './space-ui.js';
+import { createWeather, WEATHER } from './space-fx.js';
+import { createAudio } from './space-audio.js';
+import { createPhoto } from './space-photo.js';
+
+const T = W3D.T;
+const $ = (s) => document.querySelector(s);
+const sp = $('#sp'), q = new URLSearchParams(location.search);
+const clamp = W3D.util.clamp, TAU = Math.PI * 2;
+const ROOMS = {
+  ocean: { zh: '深海夢遊', en: 'OCEAN DREAM', theme: 'abyss', ready: true, load: () => import('./space-room-ocean.js'), g: ['#0d3a78', '#02081c'], note: '深藍玻璃、海底觀景窗、珍珠與水母' },
+  vapor: { zh: '蒸汽夢境', en: 'VAPOR DREAM', theme: 'vapor', ready: false, g: ['#b58cff', '#2a1250'], note: '虹彩玻璃、透明流體與懸浮雕塑' },
+  christmas: { zh: '聖誕雪屋', en: 'CHRISTMAS CHALET', theme: 'christmas', ready: false, g: ['#c4382f', '#14301f'], note: '聖誕樹、壁爐、玻璃雪球與雪景窗' },
+  valentine: { zh: '巧克力信屋', en: 'CHOCOLATE LETTERS', theme: 'valentine', ready: false, g: ['#9a5a3c', '#2c1410'], note: '可可棕、奶油粉、復古信件與緞帶' },
+  gothic: { zh: '薔薇夜宴', en: 'ROSE NOCTURNE', theme: 'gothic', ready: false, g: ['#8a1830', '#12060c'], note: '酒紅絲絨、黑色大理石與玻璃薔薇' }
+};
+const host = (() => { try { return window.WOS && window.WOS.host; } catch (e) { return null; } })();
+const S = Store.get();
+const live = { night: 0, nightTarget: 0, weather: 'clear', mode: 'live', awake: 1 };
+let stage, def, room, ctx, weather, audio = null, photo = null, roomId = S.room in ROOMS && ROOMS[S.room].ready ? S.room : 'ocean';
+let furn = [], byId = new Map(), supports = [], floorMesh = null, selected = null, movingF = null, drag = null, lastTap = null, pendingOpen = 0, introRunning = false, introSkip = null;
+let rs = null;                                   // 這個房間的存檔
+const pet = { data: null };
+
+const say = (m, ms) => toast(m, ms);
+const setMode = (m) => { live.mode = m; sp.dataset.mode = m; };
+const reduced = () => W3D.reduced;
+
+/* ───────────────────────── 啟動 ───────────────────────── */
+async function boot() {
+  if (q.get('q') && ['high', 'mid', 'low'].includes(q.get('q'))) W3D.quality = q.get('q');
+  if (!W3D.supported) return fail('這台裝置打不開 3D', '房間需要 WebGL。可以回到桌面繼續使用全部 App。');
+  setMode('intro');
+  try { pet.data = window.PetStore ? window.PetStore.load() : null; } catch (e) { pet.data = null; }
+  const mod = await ROOMS[roomId].load();
+  def = mod.default; rs = Store.roomState(roomId);
+  theme(def.palette);
+  $('#spen').textContent = def.en; $('#spzh').textContent = def.zh; document.title = def.zh;
+
+  stage = W3D.stage($('#spstage'), {
+    fov: def.camera.fov, near: 0.2, far: 200, bg: def.palette.bg, env: def.env, exposure: def.exposure || 1, shadows: true,
+    controls: { minDist: def.camera.minDist, maxDist: def.camera.maxDist, minPolar: 0.28, maxPolar: 1.36, pan: true, damping: 0.14, rotateSpeed: 0.9, zoomSpeed: 0.9, bounds: def.camera.bounds }
+  });
+  stage.stop();                                 // 建置期間先不畫（半成品每幀都要編譯新的 shader）
+  stage.rig.define('home', def.camera.home); stage.rig.jump(def.camera.home);
+  if (stage.rig.drift) stage.rig.drift(reduced() ? false : { amp: 0.04, speed: 0.12 });
+  audio = createAudio({ W3D, stage });
+  const root = new T.Group(); root.name = 'room'; stage.scene.add(root);
+  ctx = { openWeather: () => weatherSheet(), openRooms: () => roomsSheet(), W3D, T, stage, scene: stage.scene, root, store: Store, rs, live, audio, say, toast, sheet, closeSheet, pet, host, q, reduced, quality: W3D.Q, openApp, focusOn: focusFly, shot };
+  weather = createWeather({ T, W3D, parent: stage.scene, tint: def.palette.rain, snowTint: def.palette.snow, center: [0, 5, 0], onThunder: () => { audio && audio.sfx('thunder'); } });
+  ctx.weather = weather;
+  room = await def.build(ctx);
+  furn = room.furniture; byId = new Map(furn.map((f) => [f.id, f]));
+  supports = room.supports || [];
+  floorMesh = room.floor;
+  furn.forEach((f) => { f.group.userData.fid = f.id; f.group.traverse((o) => { o.userData.fidRoot = f.id; }); applyLayout(f); });
+  audio && room.audio && room.audio(audio);
+  wireStage(); wireHUD();
+  applyDecor(true);
+  setTime(S.time, true); setWeather(S.weather, true); setRoof(S.roof, true);
+  audio && audio.setMuted(!S.sound);
+  stage.add((dt, t) => frame(dt, t)); stage.start();
+  stage.on('quality', () => { room.onQuality && room.onQuality(); applyDecor(true); });
+  window.addEventListener('pagehide', () => dispose());
+  window.__space = { stage, room, ctx, W3D, store: Store, state: S, furn, live, weather, audio: () => audio, setWeather, setTime, intro, openApp };
+  await intro();
+}
+function theme(p) {
+  const st = sp.style; st.setProperty('--ac', p.ac); st.setProperty('--g1', p.g1); st.setProperty('--g2', p.g2); st.setProperty('--night', p.night);
+  document.querySelector('meta[name=theme-color]').setAttribute('content', p.night);
+  $('#spveil').style.background = p.night;
+}
+function fail(t, m) { const f = $('#spfail'); f.hidden = false; f.innerHTML = `<div><b>${t}</b>${m}<br><br><button class="sp-skip-btn" style="height:44px;padding:0 24px;border-radius:22px;background:rgba(255,255,255,.1)" onclick="window.WOS&&WOS.back()">回到桌面</button></div>`; $('#spveil').classList.add('off'); }
+
+/* ───────────────────────── 每幀 ───────────────────────── */
+let lastRead = '', frameN = 0;
+const _cam = new T.Vector3();
+function frame(dt, t) {
+  frameN++;
+  weather.update(dt, t);
+  // 日夜緩動
+  live.night += (live.nightTarget - live.night) * (1 - Math.exp(-dt * 2.2));
+  room.update && room.update(dt, t, live, weather.state);
+  // 面對鏡頭的牆降低（剖面屋的做法）
+  const p = stage.camera.position;
+  room.walls && room.walls.forEach((w) => {
+    const len = Math.hypot(p.x, p.z) || 1, d = (w.n[0] * p.x + w.n[1] * p.z) / len;
+    const vis = 1 - W3D.util.sstep(w.n[2] || 0.08, (w.n[2] || 0.08) + 0.5, d);
+    const hMin = 0.09, target = hMin + (1 - hMin) * vis;
+    w.cur = w.cur == null ? target : w.cur + (target - w.cur) * (1 - Math.exp(-dt * 7));
+    w.group.scale.y = w.cur * (w.intro == null ? 1 : w.intro);
+    w.group.visible = w.group.scale.y > 0.002;
+  });
+  if (frameN % 3 === 0) readout();
+  if (selected && selected.group && frameN % 2 === 0) placeCard();
+}
+function readout() {
+  const pose = stage.rig.pose(), az = ((pose.azimuth * 180 / Math.PI) % 360 + 360) % 360, zoom = Math.round(def.camera.homeDist / pose.dist * 100);
+  const s = String(Math.round(az)).padStart(3, '0') + '°' + '|' + zoom;
+  if (s === lastRead) return; lastRead = s;
+  $('#spang').textContent = String(Math.round(az)).padStart(3, '0') + '°'; $('#spzoom').textContent = zoom + '%';
+}
+
+/* ───────────────────────── 家具：版面、挑選、動作 ───────────────────────── */
+function applyLayout(f, anim) {
+  const L = rs.layout[f.id] || f.home;
+  const to = { x: L.x, y: L.y || 0, z: L.z };
+  if (anim && !reduced()) { W3D.anim.tween(f.group.position, [to.x, to.y, to.z], 420, { ease: 'out' }); W3D.anim.tween(f.group.rotation, { y: L.ry || 0 }, 420, { ease: 'out' }); }
+  else { f.group.position.set(to.x, to.y, to.z); f.group.rotation.y = L.ry || 0; }
+  f.on = L.on || null;
+}
+function saveLayout(f) { rs.layout[f.id] = { x: +f.group.position.x.toFixed(3), y: +f.group.position.y.toFixed(3), z: +f.group.position.z.toFixed(3), ry: +f.group.rotation.y.toFixed(4), on: f.on || null }; Store.save(); }
+function fOf(obj) { while (obj) { if (obj.userData && obj.userData.fid) return byId.get(obj.userData.fid); obj = obj.parent; } return null; }
+function pickF(e) {
+  const hit = stage.pick(e.x, e.y, furn.map((f) => f.group), { recursive: true });
+  if (!hit) return null; return fOf(hit.object);
+}
+let lastCard = null;
+function activate(f) {
+  clearTimeout(pendingOpen); pendingOpen = 0;
+  audio && audio.start(); audio && audio.sfx('tap');
+  showTag(f);
+  const token = ++actToken, prev = stage.rig.pose();
+  const pp = W3D.util.v3(prev.pos).toArray(), pl = W3D.util.v3(prev.look).toArray();
+  const restore = () => { f.rest && f.rest(ctx, f); if (!stage.rig.interacting && f.act) stage.rig.flyTo({ pos: pp, look: pl }, reduced() ? 1 : 900).catch(() => {}); };
+  Promise.resolve(f.act ? f.act(ctx, f) : null).then((r) => {
+    if (token !== actToken) return;
+    if (r === false) return;
+    if (f.app && f.app.href) { pendingOpen = setTimeout(() => { pendingOpen = 0; openApp(f); setTimeout(restore, 900); }, f.app.delay == null ? 380 : f.app.delay); }
+    else if (f.app) { openApp(f, restore); }
+    else restore();
+  }).catch((er) => console.warn('[space] act', f.id, er));
+}
+let actToken = 0;
+export function openApp(f, after) {
+  const a = f.app || f; if (!a) return;
+  if (a.href) { audio && audio.sfx('open'); try { window.WOS && window.WOS.go ? window.WOS.go(a.href) : (location.href = a.href); } catch (e) { location.href = a.href; } return; }
+  soon(f, after);
+}
+function soon(f, after) {
+  const a = f.app || {};
+  const s = sheet(`<div class="soon"><div class="orb"></div><h2>${a.label || f.name}</h2><p>${a.soon || '這個功能正在準備中，之後會從這件家具直接打開。'}</p><button class="btn ghost" data-close>知道了</button></div>`, { onClose: () => after && after() });
+  s.el.querySelector('[data-close]').onclick = () => closeSheet();
+}
+function focusOn(f, opts = {}) { clearTimeout(pendingOpen); pendingOpen = 0; actToken++; return focusFly(f, opts); }
+function focusFly(f, opts = {}) {
+  const c = new T.Vector3(); new T.Box3().setFromObject(f.group).getCenter(c);
+  const d = opts.dist || f.focusDist || 5.2, pose = stage.rig.pose();
+  const dir = new T.Vector3(Math.sin(pose.azimuth) * Math.cos(0.7), Math.sin(0.7), Math.cos(pose.azimuth) * Math.cos(0.7));
+  const pos = c.clone().addScaledVector(dir, d);
+  return stage.rig.flyTo({ pos: [pos.x, pos.y, pos.z], look: [c.x, c.y, c.z] }, reduced() ? 1 : 900);
+}
+function shot(name, ms) { return stage.rig.shot(name, ms == null ? 900 : ms); }
+
+let tagT = 0;
+function showTag(f) {
+  const el = $('#sptag'); el.hidden = false; el.innerHTML = `<i></i>${f.app ? f.app.label || f.name : f.name}`;
+  const c = new T.Vector3(); new T.Box3().setFromObject(f.group).getCenter(c); const top = new T.Box3().setFromObject(f.group).max.y;
+  const s = stage.toScreen(new T.Vector3(c.x, top + 0.2, c.z));
+  const w = el.offsetWidth || 90;
+  el.style.setProperty('--x', clamp(s.x - w / 2, 8, 382 - w) + 'px'); el.style.setProperty('--y', clamp(s.y - 36, 84, 780) + 'px');
+  requestAnimationFrame(() => el.classList.add('on'));
+  clearTimeout(tagT); tagT = setTimeout(() => { el.classList.remove('on'); setTimeout(() => { el.hidden = true; }, 300); }, 1500);
+}
+
+/* —— 資訊卡（長按） —— */
+function showCard(f) {
+  selected = f; const el = $('#spcard');
+  const can = !f.fixed;
+  el.innerHTML = `<h3>${f.name}</h3><p>${f.tip || ''}</p><div class="row">${f.app ? `<button class="pri" data-c="open">${f.app.soon ? '查看' : '打開'}</button>` : ''}${(f.actions || []).map((a) => `<button data-c="x:${a.id}">${a.n}</button>`).join('')}${can ? '<button data-c="move">移動</button><button data-c="rot">旋轉</button>' : '<button data-c="focus">聚焦</button>'}</div>`;
+  el.hidden = false; placeCard(); requestAnimationFrame(() => el.classList.add('on'));
+  audio && audio.sfx('tap');
+}
+function placeCard() {
+  const el = $('#spcard'); if (!selected || el.hidden) return;
+  const b = new T.Box3().setFromObject(selected.group), c = new T.Vector3(); b.getCenter(c);
+  const s = stage.toScreen(new T.Vector3(c.x, b.max.y + 0.15, c.z));
+  el.style.setProperty('--x', clamp(s.x - 107, 8, 390 - 214 - 8) + 'px'); el.style.setProperty('--y', clamp(s.y - el.offsetHeight - 14, 106, 700) + 'px');
+  el.style.left = '0px'; el.style.top = '0px';
+}
+function hideCard() { const el = $('#spcard'); el.classList.remove('on'); selected = null; setTimeout(() => { if (!selected) el.hidden = true; }, 320); }
+$('#spcard').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b || !selected) return; const f = selected; const c = b.dataset.c;
+  if (c === 'open') { hideCard(); activate(f); }
+  else if (c === 'move') { movingF = f; hideCard(); hint('拖動家具到想要的位置，點空白處完成'); }
+  else if (c === 'rot') { rotateF(f, Math.PI / 2); }
+  else if (c === 'focus') { hideCard(); focusOn(f); }
+  else if (c.indexOf('x:') === 0) { const a = (f.actions || []).find((x) => 'x:' + x.id === c); if (a) { a.fn(ctx, f, b); b.textContent = (a.id === 'light' ? (b.textContent === '關燈' ? '開燈' : '關燈') : b.textContent); } }
+});
+function rotateF(f, a) { const r = f.group.rotation.y + a; W3D.anim.tween(f.group.rotation, { y: r }, 360, { ease: 'outBack' }); f.group.userData.ry = r; setTimeout(() => saveLayout(f), 380); audio && audio.sfx('switch'); }
+let hintT = 0;
+function hint(m, ms = 2600) { const h = $('#sphint'); h.textContent = m; h.classList.add('on'); clearTimeout(hintT); if (ms) hintT = setTimeout(() => h.classList.remove('on'), ms); }
+
+/* ───────────────────────── 手勢 ───────────────────────── */
+function halfExt(f, ry) { const w = (f.footprint || [0.6, 0.6])[0] / 2, d = (f.footprint || [0.6, 0.6])[1] / 2, c = Math.abs(Math.cos(ry)), s = Math.abs(Math.sin(ry)); return [c * w + s * d, s * w + c * d]; }
+function blocked(f, x, z, ry) {
+  const [hx, hz] = halfExt(f, ry), B = room.bounds;
+  if (x - hx < B.minX || x + hx > B.maxX || z - hz < B.minZ || z + hz > B.maxZ) return true;
+  for (const o of furn) {
+    if (o === f || o.kind !== 'floor' || f.kind !== 'floor' || o.fixed && f.fixed) continue;
+    const [ox, oz] = halfExt(o, o.group.rotation.y);
+    if (Math.abs(o.group.position.x - x) < hx + ox - 0.04 && Math.abs(o.group.position.z - z) < hz + oz - 0.04) return true;
+  }
+  return false;
+}
+function wireStage() {
+  stage.on('tap', (e) => {
+    if (live.mode === 'photo' || introRunning) return;
+    audio && audio.start();
+    const f = pickF(e);
+    if (selected && (!f || f !== selected)) hideCard();
+    if (movingF && f !== movingF) { movingF = null; hint('', 0); }
+    if (live.mode === 'deco') { if (f) { pickDeco(f); } else pickDeco(null); return; }
+    const now = performance.now();
+    if (f) {
+      if (lastTap && lastTap.f === f && now - lastTap.t < 360) { lastTap = null; showTag(f); focusOn(f); return; }
+      lastTap = { f, t: now }; activate(f);
+    } else {
+      lastTap = null; floorTap(e);
+    }
+  });
+  stage.on('hold', (e) => {
+    if (live.mode === 'photo' || introRunning || live.mode === 'deco') return;
+    const f = pickF(e); if (!f) return; clearTimeout(pendingOpen); actToken++; showCard(f);
+  });
+  stage.on('drag', (e) => {
+    if (e.phase === 'start') {
+      drag = null;
+      if (live.mode === 'photo' || introRunning) return;
+      const f = pickF(e); if (!f || f.fixed) return;
+      if (!(live.mode === 'deco' || movingF === f)) return;
+      e.capture(); clearTimeout(pendingOpen); actToken++; hideCard();
+      const p0 = stage.pointOnPlane(e.x, e.y, f.kind === 'floor' ? 0 : f.group.position.y) || f.group.position;
+      drag = { f, off: new T.Vector3(f.group.position.x - p0.x, 0, f.group.position.z - p0.z), kids: furn.filter((k) => k.on === f.id).map((k) => ({ k, dx: k.group.position.x - f.group.position.x, dy: k.group.position.y - f.group.position.y, dz: k.group.position.z - f.group.position.z })), lift: 0, sx: 0, rev: 0, t0: 0, last: { x: e.x, y: e.y } };
+      W3D.anim.tween(f.group.position, { y: f.group.position.y + 0.14 }, 160, { ease: 'out' });
+      audio && audio.sfx('switch');
+    } else if (e.phase === 'move' && drag) dragMove(e);
+    else if (e.phase === 'end' && drag) dragEnd();
+  });
+  stage.rig.on('change', () => { if (selected) placeCard(); });
+}
+function dragMove(e) {
+  const f = drag.f;
+  { const dx = e.x - drag.last.x; if (Math.abs(dx) > 5) { const sg = Math.sign(dx), now = performance.now(); if (drag.sx && sg !== drag.sx) { if (now - drag.t0 > 700) { drag.rev = 0; } drag.rev++; drag.t0 = drag.rev === 1 ? now : drag.t0; if (drag.rev >= 4) { drag.rev = 0; shakeF(f); } } drag.sx = sg; drag.last = { x: e.x, y: e.y }; } }
+  if (f.kind === 'floor') {
+    const p = stage.pointOnPlane(e.x, e.y, 0); if (!p) return;
+    let nx = p.x + drag.off.x, nz = p.z + drag.off.z; const ry = f.group.rotation.y;
+    if (rs.snap !== false) { nx = Math.round(nx * 20) / 20; nz = Math.round(nz * 20) / 20; }
+    let ok = !blocked(f, nx, nz, ry), mx = nx, mz = nz;
+    if (!ok) { if (!blocked(f, nx, f.group.position.z, ry)) { mz = f.group.position.z; ok = true; } else if (!blocked(f, f.group.position.x, nz, ry)) { mx = f.group.position.x; ok = true; } }
+    if (!ok) { drag.bad = true; return; } drag.bad = false;
+    const dx = mx - f.group.position.x, dz = mz - f.group.position.z;
+    f.group.position.x = mx; f.group.position.z = mz;
+    drag.kids.forEach((o) => { o.k.group.position.x += dx; o.k.group.position.z += dz; });
+  } else {
+    const hit = stage.pick(e.x, e.y, supports.concat(floorMesh ? [floorMesh] : []), { recursive: false });
+    if (!hit) return;
+    const own = hit.object.userData.owner || null;
+    const [hx, hz] = halfExt(f, f.group.rotation.y);
+    const B = room.bounds, x = clamp(hit.point.x, B.minX + hx, B.maxX - hx), z = clamp(hit.point.z, B.minZ + hz, B.maxZ - hz);
+    f.group.position.set(x, hit.point.y + 0.14, z); f.on = own; drag.restY = hit.point.y;
+  }
+}
+function dragEnd() {
+  const d = drag, f = d.f; drag = null;
+  const L = rs.layout[f.id] || f.home;
+  const rest = f.kind === 'floor' ? 0 : (d.restY != null ? d.restY : (L.y || 0));
+  W3D.anim.tween(f.group.position, { y: rest }, 280, { ease: 'outBack' });
+  d.kids.forEach((o) => saveLayout(o.k));
+  setTimeout(() => saveLayout(f), 320); audio && audio.sfx('plop');
+  if (f.land) f.land(ctx, f);
+}
+/* 搖晃：家具抖一下、上面的小物跳起來，掉出幾顆珍珠（Rapier 物理：重力、彈跳、滾動，幾秒後淡出） */
+let phys = null, pearls = [], shaking = 0;
+async function shakeF(f) {
+  const now = performance.now(); if (now - shaking < 1400) return; shaking = now;
+  audio && audio.sfx('plop');
+  const g = f.group; W3D.anim.tween(g.rotation, { z: 0.12 }, 80, { ease: 'out' }).then(() => W3D.anim.tween(g.rotation, { z: -0.09 }, 110, { ease: 'inOut' })).then(() => W3D.anim.tween(g.rotation, { z: 0 }, 260, { ease: 'outBack' }));
+  furn.filter((k) => k.on === f.id).forEach((k) => { const y0 = k.group.position.y; W3D.anim.tween(k.group.position, { y: y0 + 0.18 }, 130, { ease: 'out' }).then(() => W3D.anim.tween(k.group.position, { y: y0 }, 260, { ease: 'outBack' })); });
+  if (f.shake) f.shake(ctx, f);
+  try {
+    if (!phys) { phys = await W3D.physics({ gravity: [0, -9.8, 0] }); phys.addGround({ y: 0.02, size: 20 }); phys.addWalls && phys.addWalls({ width: 7.1, depth: 5.7, height: 3, y: 0, roof: false }); stage.add((dt) => { phys.step(dt); }); }
+    const base = new T.Vector3(); new T.Box3().setFromObject(f.group).getCenter(base);
+    const top = new T.Box3().setFromObject(f.group).max.y;
+    for (let i = 0; i < 6; i++) {
+      const m = new T.Mesh(new T.SphereGeometry(0.075, 20, 14), W3D.mat.pearl()); m.castShadow = true; m.userData.noPick = true; root0().add(m);
+      const b = phys.addBall({ radius: 0.075, pos: [base.x + (Math.random() - 0.5) * 0.5, Math.min(top, 1.4) + 0.1 + i * 0.05, base.z + (Math.random() - 0.5) * 0.5], restitution: 0.55, friction: 0.35, density: 1.2, mesh: m });
+      try { b.body.setLinvel({ x: (Math.random() - 0.5) * 2, y: 1.2, z: (Math.random() - 0.5) * 2 }, true); } catch (er) { /* 略過 */ }
+      pearls.push({ m, b, t: 0 });
+    }
+    setTimeout(() => { const gone = pearls.splice(0, 6); gone.forEach((p) => { W3D.anim.tween(p.m.scale, 0.01, 500, { ease: 'in' }).then(() => { try { phys.remove(p.b); } catch (er) { /* 略過 */ } root0().remove(p.m); p.m.geometry.dispose(); }); }); }, 4200);
+    say('搖出了幾顆珍珠');
+  } catch (er) { console.warn('[space] 物理載入失敗', er); }
+}
+const root0 = () => ctx.root;
+function floorTap(e) {
+  if (!floorMesh) return; const hit = stage.pick(e.x, e.y, [floorMesh], { recursive: false }); if (!hit) return;
+  room.floorTap && room.floorTap(hit.point, ctx);
+}
+
+/* ───────────────────────── 裝修 ───────────────────────── */
+let decoTab = 'wall';
+function pickDeco(f) {
+  if (!f || f.fixed) { selected = null; hideCard(); hint('拖動家具改位置　點一下選取', 2200); return; }
+  selected = f; audio && audio.sfx('tap');
+  hint(`${f.name}：拖動移動，右下旋轉`, 2400);
+  showCard(f);
+}
+function openDeco(on) {
+  const tray = $('#sptray');
+  if (on) {
+    hideCard(); setMode('deco'); $('#spdeco').setAttribute('aria-pressed', 'true');
+    tray.hidden = false; renderTray(); requestAnimationFrame(() => tray.classList.add('on'));
+    hint('拖動家具到想要的位置', 2800);
+    stage.rig.shot && stage.rig.flyTo({ pos: def.camera.deco.pos, look: def.camera.deco.look }, reduced() ? 1 : 900);
+  } else {
+    setMode('live'); $('#spdeco').setAttribute('aria-pressed', 'false'); tray.classList.remove('on'); setTimeout(() => { tray.hidden = true; }, 500); hideCard(); hint('', 0);
+    Store.save(true); say('房間已存好');
+  }
+}
+function renderTray() {
+  const tray = $('#sptray'), d = room.decor, tabs = Object.keys(d);
+  const names = { wall: '牆面', floor: '地板', frame: '窗框', extra: '氛圍' };
+  const list = d[decoTab] || [];
+  tray.innerHTML = `<div class="hd"><b>自由裝修</b><span>拖動家具　點選後可旋轉</span></div>
+  <div class="tabs">${tabs.map((t) => `<button data-tab="${t}" class="${t === decoTab ? 'on' : ''}">${names[t] || t}</button>`).join('')}</div>
+  <div class="sw">${list.map((o) => `<button data-id="${o.id}" class="${(rs[decoTab] || list[0].id) === o.id ? 'on' : ''}" aria-label="${o.name}"><i style="background:${o.css}"></i>${o.name}</button>`).join('')}</div>
+  <div class="acts"><button data-do="reset">還原擺設</button><button class="pri" data-do="done">完成</button></div>`;
+}
+$('#sptray').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return; audio && audio.sfx('tap');
+  if (b.dataset.tab) { decoTab = b.dataset.tab; renderTray(); }
+  else if (b.dataset.id) { rs[decoTab] = b.dataset.id; Store.save(); applyDecor(); renderTray(); }
+  else if (b.dataset.do === 'done') openDeco(false);
+  else if (b.dataset.do === 'reset') {
+    furn.forEach((f) => { delete rs.layout[f.id]; applyLayout(f, true); }); Store.save(); say('擺設已還原');
+  }
+});
+function applyDecor(quiet) { room.applyDecor && room.applyDecor(rs, quiet); }
+
+/* ───────────────────────── 日夜・天氣・屋頂 ───────────────────────── */
+function autoNight() { const h = new Date().getHours(); return h < 6 || h >= 18 ? 1 : 0; }
+function setTime(mode, quiet) {
+  S.time = mode; Store.save();
+  const n = mode === 'night' ? 1 : mode === 'day' ? 0 : autoNight();
+  live.nightTarget = n; if (quiet) live.night = n;
+  const night = n > 0.5, b = $('#sptime');
+  b.setAttribute('aria-pressed', night ? 'true' : 'false'); b.setAttribute('aria-label', night ? '切換為日間' : '切換為夜間');
+  $('#sptimeic').innerHTML = night ? '<path d="M20 14.2A8.2 8.2 0 1 1 9.8 4a6.6 6.6 0 0 0 10.2 10.2z"/>' : '<circle cx="12" cy="12" r="4.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M5.6 18.4l1.6-1.6M16.8 7.2l1.6-1.6"/>';
+  room && room.setNight && room.setNight(n, quiet);
+}
+function setWeather(name, quiet) {
+  S.weather = name; Store.save(); live.weather = name; weather.set(name); $('#spwic').innerHTML = svg(name === 'clear' ? 'sun' : name).replace(/^<svg[^>]*>|<\/svg>$/g, '');
+  room && room.setWeather && room.setWeather(name, quiet);
+  if (!quiet) { const w = WEATHER.find((x) => x[0] === name); say('天氣：' + (w ? w[1] : name)); audio && audio.sfx(name === 'storm' ? 'whoosh' : 'switch'); }
+}
+function setRoof(on, quiet) {
+  S.roof = !!on; Store.save(); $('#sproof').setAttribute('aria-pressed', on ? 'true' : 'false');
+  room && room.setRoof && room.setRoof(!!on, quiet); if (!quiet) say(on ? '透明屋頂：開' : '透明屋頂：關');
+}
+function weatherSheet() {
+  const cur = S.weather, tm = S.time;
+  const s = sheet(`<h2>天氣與時間</h2><p class="sub">窗外的海會跟著改變，房裡的燈也是。</p>
+    <div class="chips">${WEATHER.map(([k, n]) => `<button data-w="${k}" class="${cur === k ? 'on' : ''}" aria-label="${n}">${svg(k === 'clear' ? 'sun' : k)}${n}</button>`).join('')}</div>
+    <div class="seg"><button data-t="day" class="${tm === 'day' ? 'on' : ''}">日間</button><button data-t="auto" class="${tm === 'auto' ? 'on' : ''}">跟著時間</button><button data-t="night" class="${tm === 'night' ? 'on' : ''}">夜間</button></div>`);
+  s.el.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return; audio && audio.start();
+    if (b.dataset.w) { setWeather(b.dataset.w); s.el.querySelectorAll('[data-w]').forEach((x) => x.classList.toggle('on', x === b)); }
+    if (b.dataset.t) { setTime(b.dataset.t); s.el.querySelectorAll('[data-t]').forEach((x) => x.classList.toggle('on', x === b)); }
+  });
+}
+function roomsSheet() {
+  const ids = Object.keys(ROOMS), cur = roomId;
+  const s = sheet(`<h2>切換房間</h2><p class="sub">五個開場對應五個房間；擺設與天氣各自存檔。</p>
+    <div class="rooms">${ids.map((id) => { const r = ROOMS[id]; return `<button class="room" data-r="${id}" ${r.ready ? '' : 'disabled'} style="background:linear-gradient(150deg, ${r.g[0]}, ${r.g[1]})"><em>${id === cur ? '目前' : r.ready ? '前往' : '即將開放'}</em><b>${r.zh}</b><small>${r.en}</small></button>`; }).join('')}</div>`);
+  s.el.addEventListener('click', (e) => { const b = e.target.closest('[data-r]'); if (!b || b.disabled) return; if (b.dataset.r === cur) { closeSheet(); return; } });
+}
+function moreSheet() {
+  const sw = (id, on) => `<span class="sw2 ${on ? 'on' : ''}" data-sw="${id}" role="switch" aria-checked="${on}"></span>`;
+  const row = (id, t, sub, on) => `<button class="li" data-row="${id}"><span class="t"><b>${t}</b><small>${sub}</small></span>${sw(id, on)}</button>`;
+  const s = sheet(`<h2>房間設定</h2><p class="sub">${def.zh} · 擺設、天氣與時間都存在這台裝置。</p>
+    <div class="list">
+      ${row('sound', '空間音訊', '靠近水族箱、收音機、窗戶時聲音會變大', S.sound)}
+      ${row('amb', '深海環境音', '低頻水流、氣泡與遠方鯨歌', rs.amb !== false)}
+      ${row('start', '開機後先進房間', '播完開場動畫，直接進這個房間', S.start === 'room')}
+    </div>
+    <p class="lbl">畫質</p>
+    <div class="seg" id="spq"><button data-q="auto">自動</button><button data-q="high">高</button><button data-q="mid">中</button><button data-q="low">低</button></div>
+    <button class="btn ghost" data-do="intro" style="margin-top:14px">重播甦醒動畫</button>
+    <button class="btn ghost" data-do="home">回到手機桌面</button>`);
+  const mark = () => s.el.querySelectorAll('#spq button').forEach((b) => b.classList.toggle('on', b.dataset.q === W3D.quality));
+  mark();
+  s.el.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.q) { W3D.quality = b.dataset.q; mark(); say('畫質：' + b.textContent); return; }
+    if (b.dataset.do === 'home') { closeSheet(); setTimeout(() => back(), 200); return; }
+    if (b.dataset.do === 'intro') { closeSheet(); setTimeout(() => intro('short', true), 450); return; }
+    const id = b.dataset.row; if (!id) return; const sw2 = b.querySelector('.sw2'); const on = !sw2.classList.contains('on'); sw2.classList.toggle('on', on); sw2.setAttribute('aria-checked', on);
+    audio && audio.start();
+    if (id === 'sound') { S.sound = on; Store.save(); audio && audio.setMuted(!on); }
+    if (id === 'amb') { rs.amb = on; Store.save(); audio && audio.ambient(on); }
+    if (id === 'start') { S.start = on ? 'room' : 'phone'; Store.save(true); say(on ? '之後開機會直接進入房間' : '之後開機先到手機桌面'); }
+  });
+}
+function back() { try { if (window.WOS) { window.WOS.back(); return; } } catch (e) { /* 略過 */ } history.length > 1 ? history.back() : (location.href = 'Home.dc.html'); }
+
+/* ───────────────────────── HUD ───────────────────────── */
+function wireHUD() {
+  document.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-act]'); if (!b || !sp.contains(b)) return;
+    audio && audio.start();
+    const a = b.dataset.act;
+    if (a === 'back') { audio && audio.sfx('tap'); back(); }
+    else if (a === 'reset') { shot('home', reduced() ? 1 : 1000); audio && audio.sfx('whoosh'); }
+    else if (a === 'time') { const n = live.nightTarget > 0.5 ? 'day' : 'night'; setTime(n); audio && audio.sfx('switch'); say(n === 'night' ? '夜間' : '日間'); }
+    else if (a === 'roof') setRoof(!S.roof);
+    else if (a === 'deco') openDeco(live.mode !== 'deco');
+    else if (a === 'photo') openPhoto();
+    else if (a === 'more') moreSheet();
+    else if (a === 'weather') weatherSheet();
+    else if (a === 'rooms') roomsSheet();
+    else if (a === 'skip' && introSkip) introSkip();
+  });
+  document.addEventListener('pointerdown', () => { audio && audio.start(); }, { once: true, capture: true });
+  document.addEventListener('wos:hidden', () => { audio && audio.setMuted(true); });
+  document.addEventListener('wos:shown', () => { audio && audio.setMuted(!S.sound); });
+  sp.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (sheetOpen()) closeSheet(); else if (live.mode === 'deco') openDeco(false); else if (live.mode === 'photo') closePhoto(); } });
+}
+
+/* ───────────────────────── 拍照 ───────────────────────── */
+function openPhoto() {
+  hideCard(); if (live.mode === 'deco') openDeco(false);
+  setMode('photo'); photo = photo || createPhoto({ ctx, sp, audio: () => audio, say, onClose: closePhoto, def });
+  photo.open();
+}
+function closePhoto() { setMode('live'); photo && photo.close(); }
+
+/* ───────────────────────── 開場銜接 ───────────────────────── */
+async function intro(force, replay) {
+  const mode = force || q.get('intro') || (reduced() ? 'none' : 'short');
+  const veil = $('#spveil'), skip = $('#spskip');
+  const ease = (a) => a;
+  if (mode === 'none' || reduced()) { room.reveal && room.reveal(1, 1); veil.classList.add('off'); setMode('live'); hint('拖曳旋轉　雙指縮放　點家具互動', 4200); return; }
+  introRunning = true; setMode('intro'); const full = mode === 'full';
+  let done = false; const timers = [];
+  const wait = (ms) => new Promise((r) => { const h = setTimeout(r, ms); timers.push(h); });
+  const finish = () => {
+    if (done) return; done = true; introRunning = false; timers.forEach(clearTimeout); skip.hidden = true; introSkip = null;
+    room.reveal && room.reveal(1, 1); room.awake && room.awake(1); veil.classList.add('off'); stage.rig.lock(false);
+    stage.rig.flyTo(def.camera.home, 600).catch(() => {}); setMode('live'); audio && audio.start();
+    hint('拖曳旋轉　雙指縮放　點家具互動', 4200);
+  };
+  introSkip = finish; skip.hidden = !full;
+  if (replay) veil.classList.remove('off');
+  stage.rig.lock(true);
+  const I = def.camera.intro; stage.rig.jump(full ? I.from : I.fromShort);
+  room.reveal && room.reveal(0, 0); room.awake && room.awake(0);
+  stage.step && stage.step(0.016); stage.render && stage.render();
+  await wait(full ? 350 : 120); if (done) return;
+  veil.classList.add('off');                                    // 夜色淡出，露出特寫
+  if (full) {
+    await wait(700); if (done) return;
+    // 03–06：場景展開（牆升起、家具由近到遠長出來）
+    const rev = { v: 0 }; W3D.anim.tween(rev, { v: 1 }, 2600, { ease: 'inOut', onUpdate: () => room.reveal && room.reveal(rev.v, 0), force: true });
+    await wait(1500); if (done) return;
+    // 06–08：鏡頭拉遠到預設角度
+    stage.rig.flyTo(def.camera.home, 2300).catch(() => {});
+    await wait(2200); if (done) return;
+    // 08–10：甦醒（燈亮、水母浮起、環境音）
+    audio && audio.start(); const aw = { v: 0 }; W3D.anim.tween(aw, { v: 1 }, 2000, { ease: 'out', onUpdate: () => room.awake && room.awake(aw.v), force: true });
+    await wait(1700);
+  } else {
+    const rev = { v: 0 }; W3D.anim.tween(rev, { v: 1 }, 1100, { ease: 'out', onUpdate: () => room.reveal && room.reveal(rev.v, 0), force: true });
+    stage.rig.flyTo(def.camera.home, 1500).catch(() => {});
+    const aw = { v: 0 }; W3D.anim.tween(aw, { v: 1 }, 1400, { ease: 'out', onUpdate: () => room.awake && room.awake(aw.v), force: true });
+    await wait(1400);
+  }
+  finish();
+}
+
+function dispose() { try { audio && audio.dispose(); weather && weather.dispose(); room && room.dispose && room.dispose(); stage && stage.dispose(); } catch (e) { /* 略過 */ } }
+
+boot().catch((er) => { console.error('[space] boot', er); fail('房間打不開', (er && er.message) || '請回到桌面再試一次。'); });
