@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WARMTH 3D TABLETOP · 示範與自我測試</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="w3d-tabletop-demo"></script>
+<script src="tabletop-ai.js"></script>
+<style>
+  #tt { position: relative; width: 390px; height: 844px; overflow: hidden; background: #07080c; color: #e8ebf2; font: 400 13px/1.45 -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; display: flex; flex-direction: column; -webkit-font-smoothing: antialiased; }
+  #tt * { box-sizing: border-box; }
+  #tt button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  .tt-top { flex: 0 0 auto; height: 60px; padding: 8px 12px 0 6px; display: flex; align-items: center; gap: 4px; }
+  .tt-back { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 22px; }
+  .tt-back svg { width: 22px; height: 22px; fill: none; stroke: #e8ebf2; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .tt-title { flex: 1; min-width: 0; }
+  .tt-title small { display: block; font-size: 9.5px; letter-spacing: .26em; color: #8d95a8; }
+  .tt-title b { display: block; font-weight: 500; font-size: 15px; letter-spacing: .08em; white-space: nowrap; }
+  .tt-hbtn { flex: 0 0 auto; height: 44px; padding: 0 4px; display: grid; place-items: center; }
+  .tt-hbtn span { display: block; padding: 0 12px; height: 30px; line-height: 29px; border-radius: 15px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); font-size: 12px; letter-spacing: .08em; color: #d5dae6; white-space: nowrap; }
+  .tt-stage { flex: 0 0 auto; position: relative; height: 440px; background: #0a0c11; overflow: hidden; }
+  .tt-stat { position: absolute; right: 12px; top: 10px; z-index: 3; font: 500 9.5px/1.4 ui-monospace, "SF Mono", Menlo, monospace; color: rgba(200, 208, 226, .62); text-align: right; white-space: pre; pointer-events: none; text-shadow: 0 1px 4px rgba(0, 0, 0, .8); }
+  .tt-cap { position: absolute; left: 14px; right: 14px; bottom: 10px; z-index: 3; display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none; font-size: 11px; color: rgba(232, 235, 242, .72); letter-spacing: .06em; text-shadow: 0 1px 6px rgba(0, 0, 0, .7); }
+  .tt-cap b { font-weight: 500; font-size: 13px; color: #fff; display: block; }
+  .tt-cap span:last-child { text-align: right; }
+  .tt-fail { position: absolute; inset: 0; display: grid; place-items: center; padding: 30px; text-align: center; color: #c9cfdd; line-height: 1.8; }
+  .tt-row { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: 0 12px; height: 50px; overflow-x: auto; scrollbar-width: none; }
+  .tt-row::-webkit-scrollbar { display: none; }
+  .tt-row > i { flex: 0 0 auto; width: 44px; font-style: normal; font-size: 10px; letter-spacing: .14em; color: #7d8598; }
+  .tt-pill { flex: 0 0 auto; min-width: 48px; height: 44px; padding: 0 2px; display: grid; place-items: center; }
+  .tt-pill span { display: block; padding: 0 13px; height: 32px; line-height: 31px; border-radius: 16px; background: rgba(255, 255, 255, .055); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); font-size: 12.5px; letter-spacing: .06em; white-space: nowrap; transition: background .2s, color .2s; }
+  .tt-pill[aria-pressed="true"] span { background: #e8ebf2; color: #0b0d12; box-shadow: none; }
+  .tt-tabs { height: 54px; gap: 0; padding: 0 12px; border-bottom: 1px solid rgba(255, 255, 255, .06); }
+  .tt-tab { flex: 1; height: 54px; display: grid; place-items: center; position: relative; }
+  .tt-tab b { font-weight: 500; font-size: 14px; letter-spacing: .14em; color: #8d95a8; transition: color .2s; }
+  .tt-tab small { display: block; font-size: 8.5px; letter-spacing: .2em; color: #5d6577; margin-top: 1px; text-align: center; }
+  .tt-tab[aria-selected="true"] b { color: #fff; }
+  .tt-tab[aria-selected="true"]::after { content: ""; position: absolute; left: 30%; right: 30%; bottom: -1px; height: 1.5px; background: #e8ebf2; }
+  .tt-log { flex: 1 1 auto; min-height: 0; margin: 4px 12px 12px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, .035); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); overflow-y: auto; font-size: 11.5px; line-height: 1.6; color: #b4bccd; }
+  .tt-log p { margin: 0 0 2px; }
+  .tt-log .ok { color: #9be3b4; } .tt-log .bad { color: #ff9c9c; } .tt-log .dim { color: #747c8f; }
+  /* 疊在 3D 上的名牌與對話泡泡：外觀由使用的 App 決定，這裡是示範用的樣子 */
+  .demo-name { font: 500 11px/1 "Noto Sans TC", system-ui, sans-serif; letter-spacing: .08em; color: #eef1f6; padding: 4px 8px; border-radius: 9px; background: rgba(12, 16, 24, .62); box-shadow: inset 0 0 0 1px rgba(203, 214, 228, .16); }
+  .demo-name.out { opacity: .45; text-decoration: line-through; }
+  .demo-say { font: 400 12px/1.45 "Noto Sans TC", system-ui, sans-serif; color: #10151f; padding: 6px 10px; border-radius: 12px 12px 12px 3px; background: #f1f0ed; max-width: 150px; white-space: normal; box-shadow: 0 6px 18px -8px rgba(0, 0, 0, .8); }
+  .demo-cash { font: 600 15px/1 ui-monospace, Menlo, monospace; color: #ffe2a8; text-shadow: 0 1px 8px rgba(0, 0, 0, .9); }
+</style>
+</head>
+<body>
+<div id="tt" data-wos-root>
+  <header class="tt-top">
+    <button class="tt-back" id="ttback" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="tt-title"><small>WARMTH 3D TABLETOP</small><b>桌遊套件示範</b></div>
+    <button class="tt-hbtn" id="tttestbtn" type="button"><span>自我測試</span></button>
+  </header>
+  <section class="tt-stage" id="ttstage" aria-label="3D 場景：單指拖曳旋轉、雙指縮放、點一下或拖曳桌上的東西">
+    <div class="tt-stat" id="ttstat" aria-hidden="true"></div>
+    <div class="tt-cap" id="ttcap"><span></span><span></span></div>
+  </section>
+  <nav class="tt-row tt-tabs" id="tttabs" role="tablist" aria-label="示範場景"></nav>
+  <div class="tt-row" id="ttshots" aria-label="鏡頭"></div>
+  <div class="tt-row" id="ttacts" aria-label="操作"></div>
+  <div class="tt-log" id="ttlog" role="log" aria-live="polite"></div>
+</div>
+<script type="module">
+/* WARMTH 3D TABLETOP 的示範頁，也是活文件：三個場景各示範一組零件，右上角「自我測試」把整套 API 跑一遍。
+   最短的用法：
+     import W3D from './w3d.js'; import TT from './w3d-tabletop.js';
+     const stage = W3D.stage(el, { fov: 34, bg: '#0c0907', controls: { minDist: 1, maxDist: 8 } });
+     const table = TT.table({ shape: 'round', radius: 1.2 }); stage.scene.add(table);
+     TT.lights(stage, { preset: 'parlor', table });
+     TT.shots(stage, { table }); stage.rig.shot('table', 0);
+     const card = TT.card({ front: TT.face.card({ title: '預言家', glyph: '瞳', sub: 'SEER', tone: 'night' }) });
+     card.position.set(0, table.top, 0); stage.scene.add(card); await card.flip();
+   完整 API 說明在 w3d-tabletop.js 檔頭；AI 玩家的個性在 tabletop-ai.js。 */
+import W3D from './w3d.js';
+import TT from './w3d-tabletop.js';
+const T = W3D.T, $ = (id) => document.getElementById(id), AI = window.TabletopAI;
+const stageEl = $('ttstage'), logEl = $('ttlog'), cap = $('ttcap');
+const log = (html, cls) => { const p = document.createElement('p'); if (cls) p.className = cls; p.innerHTML = html; logEl.appendChild(p); logEl.scrollTop = logEl.scrollHeight; return p; };
+const setCap = (a, b) => { cap.children[0].innerHTML = a || ''; cap.children[1].innerHTML = b || ''; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, W3D.reduced ? Math.min(ms, 40) : ms));
+$('ttback').addEventListener('click', () => { if (window.WOS && WOS.back) WOS.back(); else history.back(); });
+
+let stage = null, scene = null, current = null, token = 0;
+const DEMO = window.TTDEMO = { W3D, TT, AI, get stage() { return stage; }, get scene() { return scene; }, cur: () => current, show, selfTest, ready: null };
+const CAST = [
+  { name: '沈硯', color: '#8fb0da', persona: '外冷內熱，話少、做事精準。建築師。' }, { name: '江逾白', color: '#f0b46a', persona: '陽光、直球的小狗系，樂團主唱。' },
+  { name: '顧聞舟', color: '#9fd0b8', persona: '溫柔、沉穩，說話慢條斯理。急診科醫師。' }, { name: '江嶼', color: '#d59ad8', persona: '毒舌、機智、反應快，創意總監。' },
+  { name: '玄', color: '#b8c0d0', persona: '清冷、威嚴、淡然的守護神。' }, { name: '林晚', color: '#f2a6b8', persona: '天然呆、迷糊、溫柔的插畫家。' },
+  { name: '陸沉', color: '#c9b58a', persona: '強勢的總裁，自信、霸道。' }, { name: '阿九', color: '#8fd6e0', persona: '搞笑、開朗、愛開玩笑的大學生。' },
+  { name: '白露', color: '#a8c8f0', persona: '安靜、細膩、觀察力強的調香師。' }, { name: '裴衍', color: '#e0a07a', persona: '衝動、熱血、藏不住話的消防員。' },
+  { name: '溫以寧', color: '#b6dca0', persona: '謹慎、有條理、凡事先想三步的律師。' }
+];
+const QS = new URLSearchParams(location.search);
+const prof = (c) => AI.profile({ id: c.name, name: c.name, data: { persona: c.persona } }, 'normal', 'demo');
+
+/* ───────────── 場景一：牌桌（卡牌、發牌、翻面、籌碼、拖曳） ───────────── */
+async function buildCards() {
+  const sc = stage.scene;
+  const table = TT.table({ shape: 'round', radius: 1.15, color: '#12382c', railColor: '#3a2418' }); sc.add(table);
+  sc.add(TT.floor({ rug: { radius: 2.2, color: '#3b1820' } }));
+  const lights = TT.lights(stage, { preset: 'parlor', table });
+  const seats = TT.ring(5, { radius: 0.72, y: table.top });
+  const ROLES = [['預言家', '瞳', 'SEER'], ['女巫', '藥', 'WITCH'], ['獵人', '弓', 'HUNTER'], ['守衛', '盾', 'GUARD'], ['平民', '民', 'VILLAGER']];
+  const back = TT.face.back({ tone: 'night', accent: '#cbb58a', pattern: 'lattice' });
+  const deck = TT.deck({ count: 24, back }); deck.position.set(0, table.top, 0); sc.add(deck);
+  const cards = ROLES.map((r, i) => { const c = TT.card({ front: TT.face.card({ title: r[0], glyph: r[1], sub: r[2], index: i + 1, tone: i % 2 ? 'ivory' : 'night' }), back, glow: 0.12 }); c.visible = false; sc.add(c); return c; });
+  // 籌碼：三疊加一枚警徽
+  const stacks = [['#b3202b', '#f1ece0', '5', 9], ['#1f3b6b', '#f1ece0', '25', 6], ['#1b1b1f', '#cbb58a', '100', 4]].map((s, i) => { const st = TT.stack({ color: s[0], edge: s[1], label: s[2], count: s[3] }); st.position.set(-0.36 + i * 0.13, table.top, 0.28); sc.add(st); return st; });
+  const star = TT.token({ shape: 'star', color: '#e3b65a', material: 'gold', size: 0.13 }); star.position.set(0.32, table.top, 0.3); sc.add(star);
+  const gem = TT.token({ shape: 'gem', color: '#8fd6e0', material: 'glass', size: 0.11 }); gem.position.set(0.5, table.top, 0.2); sc.add(gem);
+  const shield = TT.token({ shape: 'shield', color: '#c9ced8', material: 'silver', size: 0.12 }); shield.position.set(0.44, table.top, 0.42); sc.add(shield);
+  const names = TT.shots(stage, { table, seats });
+  // 桌上的牌、警徽都可以拖；點牌翻面
+  const pick = TT.pick(stage, { plane: table.top });
+  cards.forEach((c) => pick.on(c, { tap: () => { c.flip(); }, drag: (e) => { if (e.point && table.contains(e.point.x, e.point.z)) c.position.set(e.point.x, table.top + (e.phase === 'end' ? 0 : 0.03), e.point.z); } }));
+  pick.on(star, { drag: (e) => { if (e.point && table.contains(e.point.x, e.point.z)) star.position.set(e.point.x, table.top + (e.phase === 'end' ? 0 : 0.03), e.point.z); } });
+  let dealt = false, shown = -1;
+  async function deal() {
+    cards.forEach((c) => { c.faceUp = false; if (c.raised) c.raise(false, 0); });
+    deck.count = 24; shown = -1;
+    await TT.deal(cards, seats, { from: deck });                 // 目標直接給座位：牌會轉成坐在那裡的人看是正的
+    dealt = true; setCap('<b>發牌</b>每人一張，蓋著', '點牌翻面 · 可以拖');
+  }
+  async function reveal() { if (!dealt) await deal(); for (const c of cards) { if (!c.faceUp) { c.flip(); await sleep(120); } } setCap('<b>翻牌</b>五張身份牌', 'TT.card().flip()'); }
+  async function hand() {
+    if (!dealt) await deal();
+    const pos = TT.fan(cards, { center: [0, table.top, 0.5], radius: 0.7, spread: 0.9 });
+    await Promise.all(cards.map((c, i) => TT.move(c, { pos: pos[i].pos, yaw: pos[i].yaw, ms: 520, arc: 0.1, delay: i * 50 })));
+    for (const c of cards) if (!c.faceUp) c.flip(360);
+    setCap('<b>一手牌</b>攤成扇形', 'TT.fan()');
+  }
+  async function bet() {
+    const from = stacks[0], chip = TT.chip({ color: '#b3202b', edge: '#f1ece0', label: '5' });
+    if (from.count <= 0) from.count = 9;
+    chip.position.copy(from.topPos()); sc.add(chip); from.count = from.count - 1;
+    await TT.move(chip, { pos: [(Math.random() - 0.5) * 0.3, table.top, -0.1 + (Math.random() - 0.5) * 0.2], ms: 480, arc: 0.22, spin: 1 });
+    setCap('<b>下注</b>一枚籌碼飛到桌心', 'TT.move({ arc, spin })');
+  }
+  async function peek() {
+    if (!dealt) await deal();
+    if (shown >= 0) { await cards[shown].raise(false); stage.rig.shot('table', 700); const was = shown; shown = -1; setCap('<b>放回桌上</b>', 'card.raise(false)'); void was; return; }
+    shown = 0; const c = cards[0]; if (!c.faceUp) await c.flip(360);
+    TT.frame(stage, c, { radius: 0.34, pitch: 0.32, lift: 0.12, ms: 800 }); await c.raise(true);
+    setCap('<b>看牌</b>立起來給鏡頭看', 'card.raise(true) · TT.frame()');
+  }
+  return {
+    name: 'cards', title: '牌桌', sub: 'CARDS · CHIPS', shots: ['table', 'top', 'low', 'seat:0'], first: 'table', table, deck, cards, stacks, star, seats, lights,
+    actions: [['發牌', deal], ['翻牌', reveal], ['看牌', peek], ['一手牌', hand], ['下注', bet]], deal, reveal, hand, bet, peek,
+    dispose() { pick.dispose(); lights.dispose(); void names; }
+  };
+}
+
+/* ───────────── 場景二：圓桌局（玩家、蠟燭、日夜、投票箭頭、出局、名牌） ───────────── */
+async function buildCircle() {
+  const sc = stage.scene;
+  const table = TT.table({ shape: 'round', radius: 1.3, top: 'wood', wood: 'darkWood', rail: false, trim: 'brass' }); sc.add(table);
+  sc.add(TT.floor({ rug: { radius: 2.5, color: '#1c2238', border: '#8f9bb8' } }));
+  const lights = TT.lights(stage, { preset: 'night', table });
+  // 妳自己坐在最前面（鏡頭這一側，只有一圈光）；其他人沿著後面的弧線排開，並稍微轉向鏡頭——立牌是扁的，這樣每張臉都看得到。
+  // 人數可以用網址調：?scene=circle&n=11（＝12 人局）。人多的時候依座位間距（seats.room）把人物縮小
+  const others = CAST.slice(0, Math.max(5, Math.min(CAST.length, +QS.get('n') || 7))), camPos = [0, 2.6, 4.4];
+  const seats = TT.ring(others.length, { radius: 1.08, y: table.top, gap: 112, even: 'screen', toward: camPos, bias: 0.5 });
+  const fitK = Math.min(1, seats.room / 0.5);
+  const you = TT.marker({ radius: 0.2, color: '#f1f0ed', opacity: 0.7 }); you.position.set(0, table.top + 0.004, 1.0); sc.add(you);
+  let kind = 'standee', players = [];
+  const L = TT.labels(stage), tags = [];
+  const seatPlayers = () => {
+    players.forEach((p) => stage.remove(p)); tags.forEach((t) => t.remove()); tags.length = 0;
+    players = others.map((c, i) => { const p = TT.player({ name: c.name, color: c.color, kind, scale: (kind === 'bust' ? 0.5 : 0.95) * fitK, finish: 'plaster', label: false }); p.position.copy(seats[i].pos); p.rotation.y = seats[i].yaw; sc.add(p); return p; });
+    players.forEach((p, i) => tags.push(L.add(p, { text: others[i].name, cls: 'demo-name', dy: 5 })));
+    api.players = players;
+  };
+  const candles = TT.candles(seats, { inset: 0.3, y: table.top, scale: 0.5 * Math.max(0.7, fitK) }); sc.add(candles);
+  const badge = TT.token({ shape: 'star', color: '#e3b65a', material: 'gold', size: 0.1 });
+  TT.shots(stage, { table, seats });
+  let arrows = [], turn = -1, night = true, bubble = null;
+  const clearArrows = () => { arrows.forEach((a) => a.fade(200)); arrows = []; players.forEach((p) => p.mark(null)); };
+  const aliveIdx = () => players.map((p, i) => i).filter((i) => !players[i].isOut);
+  async function vote() {
+    clearArrows();
+    const alive = aliveIdx(), target = alive[Math.floor(Math.random() * alive.length)];
+    players[target].mark('#ff6a5c');
+    for (const i of alive) {
+      if (i === target) continue;
+      const to = Math.random() < 0.7 ? target : alive[Math.floor(Math.random() * alive.length)];
+      if (to === i) continue;
+      const a = TT.arrow(players[i].anchor(-0.16), players[to].anchor(-0.14), { color: others[i].color, height: 0.34 }); sc.add(a); arrows.push(a); a.grow(380);
+      await sleep(110);
+    }
+    setCap('<b>投票</b>' + others[target].name + ' 被指認', 'TT.arrow().grow() · player.mark()');
+    return target;
+  }
+  async function out() {
+    const alive = aliveIdx();
+    if (alive.length <= 2) { players.forEach((p, i) => { p.out(false); candles.lit(i, true, 500); tags[i].el.classList.remove('out'); }); setCap('<b>重來</b>全部回到場上', ''); return; }
+    const i = alive[Math.floor(Math.random() * alive.length)];
+    clearArrows(); if (turn === i) { players[i].turn(false); turn = -1; if (bubble) { bubble.remove(); bubble = null; } }
+    players[i].out(true); candles.lit(i, false, 700); tags[i].el.classList.add('out');
+    setCap('<b>出局</b>' + others[i].name + ' 的燭火熄了', 'player.out() · candles.lit()');
+  }
+  async function dayNight() {
+    night = !night; lights.to(night ? 'night' : 'day', 1400);
+    players.forEach((p, i) => candles.lit(i, night && !p.isOut, 900));
+    setCap('<b>' + (night ? '天黑請閉眼' : '天亮了') + '</b>', "lights.to('" + (night ? 'night' : 'day') + "')");
+  }
+  async function next() {
+    const alive = aliveIdx();
+    if (turn >= 0) { players[turn].turn(false); players[turn].setState('idle'); }
+    turn = alive[(alive.indexOf(turn) + 1) % alive.length];
+    players[turn].turn(true); players[turn].setState('speak');
+    players.forEach((p, i) => { if (i !== turn && !p.isOut) { p.setState('listen'); p.lookAt(players[turn].anchor(-0.1)); } });
+    if (bubble) bubble.remove();
+    bubble = L.add(players[turn], { text: AI.say(prof(others[turn]), 'turn'), cls: 'demo-say', dy: 30 });
+    setCap('<b>發言</b>' + others[turn].name + '（' + AI.describe(prof(others[turn])) + '）', 'player.turn() · TabletopAI.say()');
+  }
+  async function sheriff() { const alive = aliveIdx(), i = alive[Math.floor(Math.random() * alive.length)]; players.forEach((p) => p.badge(null)); players[i].badge(badge); setCap('<b>警徽</b>交給 ' + others[i].name, 'player.badge(TT.token())'); }
+  async function swap() {
+    clearArrows(); if (bubble) { bubble.remove(); bubble = null; } turn = -1;
+    kind = kind === 'standee' ? 'bust' : 'standee'; seatPlayers(); candles.all(night, 0);
+    setCap('<b>' + (kind === 'bust' ? '半身像' : '壓克力立牌') + '</b>同一組座位', "TT.player({ kind: '" + kind + "' })");
+  }
+  const api = {
+    name: 'circle', title: '圓桌局', sub: 'PLAYERS · VOTES', shots: ['table', 'top', 'low', 'face:3'], first: 'table', table, players, seats, candles, lights, labels: L, cast: others,
+    actions: [['下一位發言', next], ['投票', vote], ['出局', out], ['日／夜', dayNight], ['警徽', sheriff], ['換造型', swap]], next, vote, out, dayNight, sheriff, swap,
+    dispose() { L.dispose(); lights.dispose(); }
+  };
+  seatPlayers();
+  return api;
+}
+
+/* ───────────── 場景三：棋盤（軌道、棋子一格一格跳、骰盤、房子、飄字） ───────────── */
+async function buildBoard(alive) {
+  const sc = stage.scene;
+  const table = TT.table({ shape: 'rect', size: [2.5, 2.5], top: 'felt', color: '#1a2436', rail: 'wood', trim: 'brass', wood: 'walnut' }); sc.add(table);
+  sc.add(TT.floor({ rug: { radius: 2.7, color: '#2a1f18', border: '#a8895c' } }));
+  const lights = TT.lights(stage, { preset: 'parlor', table });
+  const DIST = ['#d98a8a', '#e0b56a', '#8fc7a0', '#7fb4d8', '#b79adf', '#e59ac0'];
+  const NAMES = ['起點', '霧港', '燈塔', '機會', '舊書街', '鐘樓', '月台', '休息', '花市', '溫室', '命運', '河岸', '劇院', '天橋', '市集', '畫廊', '機會', '夜航', '茶館', '觀星台', '碼頭', '稅務', '玻璃橋', '唱片行', '命運', '鐵塔', '美術館', '金庫'];
+  const track = TT.track({ count: 28, tile: [0.2, 0.3] });
+  const special = (i) => track.tiles[i].corner || /機會|命運|稅務/.test(NAMES[i]);
+  const distOf = (i) => DIST[Math.floor(i / 5) % DIST.length];
+  const board = track.build({ y: table.top, tone: 'night', stripe: (i) => (special(i) ? null : distOf(i)), label: (i) => NAMES[i], sub: (i) => (special(i) ? '' : '$' + (60 + i * 20)), color: (i) => (track.tiles[i].corner ? '#31405c' : special(i) ? '#2a3348' : '#222c3d') });
+  sc.add(board);
+  const tray = TT.diceTray({ size: [0.62, 0.46], color: '#4a1626' }); tray.position.set(0, table.top, 0); sc.add(tray);
+  const pawns = CAST.slice(0, 3).map((c, k) => { const p = TT.player({ name: c.name, color: c.color, kind: 'standee', scale: 0.42, label: false }); p.position.copy(track.slot(0, k, 3)).setY(table.top + board.top); p.userData.at = 0; sc.add(p); return p; });
+  const houses = TT.houses({ max: 28, size: 0.05 }); houses.position.y = table.top + board.top; sc.add(houses);
+  const L = TT.labels(stage);
+  let tag = null;
+  const nameTag = (k) => { if (tag) tag.remove(); tag = L.add(pawns[k], { text: CAST[k].name, cls: 'demo-name', dy: 4 }); };
+  TT.shots(stage, { table, radius: 1.5 });
+  let who = 0, busy = false, follow = true, built = 0;
+  nameTag(0);
+  async function turn(want) {
+    if (busy) return null; busy = true;
+    try {
+      const p = pawns[who], k = who;
+      nameTag(k);
+      setCap('<b>' + CAST[k].name + ' 擲骰</b>', 'tray.roll()');
+      if (follow) TT.frame(stage, tray, { radius: 0.62, pitch: 0.8, ms: 700 });
+      const r = await tray.roll({ count: 2, want, seed: DEMO.seed == null ? undefined : DEMO.seed + who });
+      if (!alive() || !r) return null;
+      const from = p.userData.at, to = (from + r.sum) % track.count;
+      const pts = track.path(from, r.sum).map((v, q) => (q === r.sum - 1 ? track.slot(to, k, 3) : v).setY(table.top + board.top));
+      setCap('<b>' + r.results.join(' ＋ ') + ' ＝ ' + r.sum + '</b>' + CAST[k].name + ' 前進', 'TT.hop() · TT.frame()');
+      if (follow) TT.frame(stage, track.at(to).setY(table.top), { radius: 0.7, pitch: 0.72, ms: 1100 });
+      await TT.hop(p, pts, { ms: 210, height: 0.1 });
+      p.userData.at = to;
+      board.flash(to, CAST[k].color, 900);
+      if (!special(to)) { L.float(p, '−$' + (60 + to * 20), { cls: 'demo-cash' }); board.setOwner(to, CAST[k].color); }
+      else if (from + r.sum >= track.count) L.float(p, '+$200', { cls: 'demo-cash' });
+      who = (who + 1) % pawns.length;
+      if (follow) { await sleep(700); if (alive()) stage.rig.shot('table', 900); }
+      return { who: k, results: r.results, sum: r.sum, at: to };
+    } finally { busy = false; }
+  }
+  async function build() {
+    const lands = track.tiles.map((t) => t.i).filter((i) => !special(i)), i = lands[(built * 5) % lands.length], lv = 1 + (built % 4); built++;
+    if (follow) TT.frame(stage, track.at(i).setY(table.top), { radius: 0.5, pitch: 0.6, ms: 700 });
+    await houses.put(i, { pos: track.lot(i), yaw: track.tiles[i].yaw, level: lv, roof: distOf(i) });
+    setCap('<b>蓋房子</b>' + NAMES[i] + ' · ' + lv + ' 級', 'TT.houses().put()');
+    if (follow) { await sleep(600); if (alive()) stage.rig.shot('table', 900); }
+    return i;
+  }
+  function toggleFollow() { follow = !follow; setCap('<b>跟拍' + (follow ? '開' : '關') + '</b>', 'TT.frame(stage, target)'); if (!follow) stage.rig.shot('table', 700); }
+  const api = {
+    name: 'board', title: '棋盤', sub: 'TRACK · DICE', shots: ['table', 'top', 'low'], first: 'table', table, track, board, tray, pawns, houses, lights, labels: L,
+    actions: [['擲骰前進', () => turn()], ['指定 6＋6', () => turn([6, 6])], ['蓋房子', build], ['跟拍', toggleFollow]], turn, build,
+    get follow() { return follow; }, set follow(v) { follow = !!v; },
+    dispose() { L.dispose(); lights.dispose(); }
+  };
+  return api;
+}
+
+/* ───────────── 介面 ───────────── */
+const SCENES = { cards: ['牌桌', 'CARDS', buildCards], circle: ['圓桌局', 'CIRCLE', buildCircle], board: ['棋盤', 'BOARD', buildBoard] };
+function pills(box, label, list, on) {
+  box.innerHTML = '<i>' + label + '</i>';
+  list.forEach((it) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tt-pill'; b.setAttribute('aria-pressed', 'false'); b.innerHTML = '<span>' + it[0] + '</span>'; b.addEventListener('click', () => on(it, b)); box.appendChild(b); });
+}
+function buildUI() {
+  const tabs = $('tttabs');
+  Object.keys(SCENES).forEach((k) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tt-tab'; b.setAttribute('role', 'tab'); b.dataset.k = k; b.innerHTML = '<span><b>' + SCENES[k][0] + '</b><small>' + SCENES[k][1] + '</small></span>'; b.addEventListener('click', () => show(k)); tabs.appendChild(b); });
+  $('tttestbtn').addEventListener('click', () => selfTest());
+}
+async function show(k) {
+  const my = ++token;
+  if (current && current.dispose) { try { current.dispose(); } catch (e) { console.warn(e); } }
+  if (stage) stage.dispose();
+  [...$('tttabs').children].forEach((b) => b.setAttribute('aria-selected', String(b.dataset.k === k)));
+  try { stage = W3D.stage(stageEl, { fov: 34, near: 0.1, far: 80, bg: '#0c0907', shadows: true, controls: { minDist: 0.8, maxDist: 9, minPolar: 0.05, maxPolar: 1.5 } }); }
+  catch (e) { stage = null; const d = document.createElement('div'); d.className = 'tt-fail'; d.textContent = e.message; stageEl.appendChild(d); return null; }
+  scene = stage.scene;
+  const t0 = performance.now();
+  current = await SCENES[k][2](() => my === token);
+  if (my !== token) return null;
+  current.key = k;
+  pills($('ttshots'), '鏡頭', current.shots.map((s) => [s, s]), (it, b) => { [...$('ttshots').querySelectorAll('.tt-pill')].forEach((x) => x.setAttribute('aria-pressed', String(x === b))); stage.rig.shot(it[1], 900); });
+  pills($('ttacts'), '操作', current.actions, (it) => { Promise.resolve(it[1]()).catch((e) => log('操作失敗：' + e.message, 'bad')); });
+  stage.rig.shot(current.first, 0);
+  const first = $('ttshots').querySelector('.tt-pill'); if (first) first.setAttribute('aria-pressed', 'true');
+  stage.step(1 / 60);
+  setCap('<b>' + current.title + '</b>' + current.sub, '拖曳旋轉 · 雙指縮放');
+  log(current.title + '場景建立：' + Math.round(performance.now() - t0) + ' ms · ' + stage.stats.calls + ' draw call · ' + (stage.stats.triangles / 1000).toFixed(1) + 'k 三角形', 'dim');
+  return current;
+}
+setInterval(() => { if (stage) $('ttstat').textContent = '畫質 ' + ({ high: '高', mid: '中', low: '低' })[W3D.Q.tier] + ' · ' + stage.stats.fps + ' fps\n' + stage.stats.calls + ' draw · ' + (stage.stats.triangles / 1000).toFixed(1) + 'k tris'; }, 500);
+
+/* ───────────── 自我測試 ───────────── */
+async function selfTest() {
+  const res = [], ok = (name, pass, info) => { res.push({ name, pass: !!pass, info: info == null ? '' : String(info) }); log((pass ? '✔ ' : '✘ ') + name + (info != null && info !== '' ? '　<span class="dim">' + info + '</span>' : ''), pass ? 'ok' : 'bad'); };
+  const near = (a, b, e) => Math.abs(a - b) <= (e == null ? 1e-6 : e);
+  const steps = (k) => { for (let i = 0; i < k; i++) stage.step(1 / 60); };
+  logEl.innerHTML = ''; log('開始自我測試…', 'dim');
+  const wasReduced = W3D.reduced;
+  try {
+    // ── 座位 ──
+    const ring = TT.ring(8, { radius: 1, y: 0.76 });
+    ok('TT.ring：0 號在最前面（+Z），面向桌心', near(ring[0].pos.z, 1) && near(ring[0].pos.x, 0, 1e-9) && near(Math.abs(ring[0].yaw), Math.PI, 1e-6) && ring[0].pos.y === 0.76, ring[0].pos.toArray().map((v) => v.toFixed(2)).join(','));
+    ok('TT.ring：在畫面上順時針（1 號在左前）', ring[1].pos.x < 0 && ring[1].pos.z > 0 && near(ring[4].pos.z, -1), '');
+    ok('TT.ring：每個座位到桌心等距、彼此等角', ring.every((s) => near(Math.hypot(s.pos.x, s.pos.z), 1)) && near(ring[2].deg - ring[1].deg, 45), '');
+    const arc = TT.ring(3, { radius: 1, start: 0, arc: 180 });
+    ok('TT.ring({ arc })：只排半圈', near(arc[0].deg, 0) && near(arc[2].deg, 180), arc.map((s) => s.deg).join('、'));
+    const gp = TT.ring(7, { radius: 1, gap: 110 });
+    ok('TT.ring({ gap })：前面留缺口給鏡頭，其他人左右對稱排在後面', gp.every((s) => !(s.pos.z > 0.6)) && near(gp[0].pos.x, -gp[6].pos.x) && near(gp[0].pos.z, gp[6].pos.z) && near(gp[3].pos.z, -1) && near(gp[3].pos.x, 0, 1e-9), gp.map((s) => Math.round(s.deg)).join('、'));
+    const ev = TT.ring(7, { radius: 1, gap: 110, even: 'screen' }), sideStep = ev[1].deg - ev[0].deg, backStep = ev[3].deg - ev[2].deg;
+    ok("TT.ring({ even:'screen' })：兩側角度拉開、後面排密，畫面上的間隔才一樣", sideStep > backStep * 1.2 && near(ev[0].pos.x, -ev[6].pos.x, 1e-3) && near(ev[3].pos.x, 0, 1e-3) && near(ev[0].deg, gp[0].deg) && near(ev[6].deg, gp[6].deg), ev.map((s) => Math.round(s.deg)).join('、'));
+    ok('seats.room：離最近的鄰座多遠（用來決定人物大小）', near(gp.room, 2 * Math.sin(250 / 6 / 2 * Math.PI / 180), 1e-6) && ev.room < gp.room && ev.every((s) => s.room >= ev.room - 1e-9), gp.room.toFixed(2) + ' m／' + ev.room.toFixed(2) + ' m');
+    const tw = TT.ring(7, { radius: 1, gap: 110, toward: [0, 2, 4], bias: 0.5 });
+    ok('TT.ring({ toward, bias })：側邊的座位會轉向鏡頭，正對面的不變', Math.abs(tw[1].yaw) < Math.abs(tw[1].yawCenter) - 0.3 && near(tw[3].yaw, 0, 1e-6) && near(tw[1].yaw, -tw[5].yaw, 1e-6), tw[1].yawCenter.toFixed(2) + ' → ' + tw[1].yaw.toFixed(2));
+    const sides = TT.sides(6, { size: [2, 1.2] });
+    ok('TT.sides：長桌四邊都有人、都在桌子外面', sides.length === 6 && sides.every((s) => Math.abs(s.pos.x) > 0.99 || Math.abs(s.pos.z) > 0.59), '');
+    // ── 桌子與地板 ──
+    await show('cards');
+    const c = current;
+    ok('TT.table（圓桌）：桌面高度、可用半徑、contains', c.table.top === 0.76 && c.table.inner > 0.9 && c.table.contains(0.5, 0.2) && !c.table.contains(2, 0), 'inner ' + c.table.inner.toFixed(2));
+    const at = c.table.at(0.2, 0.1, 0.05); ok('table.at()：桌面上的世界座標', near(at.x, 0.2) && near(at.y, 0.81) && near(at.z, 0.1), at.toArray().map((v) => v.toFixed(2)).join(','));
+    const hit = stage.pick(stageEl.getBoundingClientRect().left + stageEl.clientWidth / 2, stageEl.getBoundingClientRect().top + stageEl.clientHeight * 0.62, [c.table.surface]);
+    ok('桌面點得到（table.surface）', !!hit, hit ? 'y=' + hit.point.y.toFixed(3) : '');
+    const fl = scene.children.find((o) => o.name === 'tt:floor'); steps(1);
+    ok('TT.floor：地板＋地毯，遠處淡出成背景的顏色', !!fl && !!fl.rug && !!fl.veil && fl.veil.material.color.getHexString() === scene.background.getHexString(), fl && fl.veil ? '#' + fl.veil.material.color.getHexString() : '');
+    // ── 卡牌 ──
+    const f1 = TT.face.card({ title: '預言家', glyph: '瞳', tone: 'night' }), f2 = TT.face.card({ title: '預言家', glyph: '瞳', tone: 'night' }), f3 = TT.face.card({ title: '女巫', glyph: '藥' });
+    ok('TT.face.card：同樣的參數共用同一張貼圖', f1 === f2 && f1 !== f3 && f1.isTexture, '');
+    const card = c.cards[0];
+    ok('TT.card：預設蓋著', card.faceUp === false, '');
+    W3D.reduced = true;
+    await card.flip(); ok('card.flip()：翻成正面（可 await）', card.faceUp === true, '');
+    await card.flip(); ok('card.flip()：再翻回去', card.faceUp === false, '');
+    card.faceUp = true; ok('card.faceUp 可以直接寫', card.faceUp === true, ''); card.faceUp = false;
+    await c.deal();
+    ok('TT.deal：五張牌發到五個座位', c.cards.every((k, i) => k.visible && k.position.distanceTo(c.seats[i].pos.clone().setY(c.table.top)) < 1e-3), '');
+    ok('TT.deal：牌的上緣朝桌心（坐在那個座位的人看是正的）', c.cards.every((k, i) => new T.Vector3(0, 0, -1).applyQuaternion(k.quaternion).dot(c.seats[i].out) < -0.999), '');
+    ok('TT.deck：每發一張就少一張', c.deck.count === 19, '剩 ' + c.deck.count);
+    const box = new T.Box3();
+    await card.raise(true); const upY = box.setFromObject(card).max.y;
+    await card.raise(false); const downY = box.setFromObject(card).max.y;
+    ok('card.raise()：立起來時下緣留在桌上、放回去是平的', upY > c.table.top + 0.2 && downY < c.table.top + 0.02 && card.raised === false, '立起 ' + (upY - c.table.top).toFixed(2) + ' m');
+    const fan = TT.fan(5, { center: [0, 0.76, 0.5], radius: 0.7, spread: 0.9 });
+    ok('TT.fan：中間那張在正中、兩側對稱', near(fan[2].pos.x, 0, 1e-9) && near(fan[0].pos.x, -fan[4].pos.x) && near(fan[0].yaw, -fan[4].yaw) && fan[4].pos.y > fan[0].pos.y, '');
+    // ── 移動 ──
+    const obj = new T.Object3D(); scene.add(obj);
+    W3D.reduced = false;
+    const pm = TT.move(obj, { pos: [1, 0, 0], ms: 200, arc: 0.5 });
+    stage.step(0.1); const midY = obj.position.y;
+    stage.step(0.2); await pm;
+    ok('TT.move：中途有拋物線、終點準確', midY > 0.2 && near(obj.position.x, 1) && near(obj.position.y, 0, 1e-6), '中途 y=' + midY.toFixed(2));
+    W3D.reduced = true;
+    // ── 籌碼 ──
+    const st = c.stacks[0]; const before = st.count; st.count = 3;
+    ok('TT.stack：改 count 就改高度', st.count === 3 && near(st.topPos().y, c.table.top + 3 * st.chip.height, 1e-4), ''); st.count = before;
+    const tk = ['disc', 'star', 'gem', 'cube', 'shield', 'drop'].map((s) => TT.token({ shape: s }));
+    ok('TT.token：六種形狀都建得出來', tk.every((t) => t.mesh && t.mesh.geometry.attributes.position.count > 0), ''); tk.forEach((t) => W3D.disposeTree(t));
+    // ── 圓桌局 ──
+    await show('circle');
+    const r2 = current;
+    ok('TT.player：站在座位上，前面空出來給妳', r2.players.length === r2.cast.length && r2.players.every((p, i) => p.position.distanceTo(r2.seats[i].pos) < 1e-6 && near(p.rotation.y, r2.seats[i].yaw)) && r2.seats.every((s) => s.pos.z < 0.65), '');
+    r2.players[2].out(true); ok('player.out()：出局', r2.players[2].isOut && r2.players[2].figure.state === 'away', ''); r2.players[2].out(false);
+    r2.players[1].turn(true); ok('player.turn()：輪到他', r2.players[1].figure.state === 'think', ''); r2.players[1].turn(false);
+    const a0 = r2.players[0].anchor(0); ok('player.anchor()：在頭頂上方', a0.y > r2.table.top + 0.25, 'y=' + a0.y.toFixed(2));
+    const ar = TT.arrow(r2.players[0].anchor(-0.1), r2.players[4].anchor(-0.1), { color: '#fff' }); scene.add(ar);
+    await ar.grow(120); ok('TT.arrow：從甲長到乙', ar.children[0].geometry.drawRange.count === ar.children[0].geometry.index.count && ar.children[1].visible, '');
+    await ar.fade(60); ok('arrow.fade()：淡出後自己移除', !ar.parent, '');
+    r2.lights.to('day', 0); steps(2); const dayKey = r2.lights.key.intensity, dayBg = scene.background.getHexString();
+    ok("TT.lights.to('day')：主光變亮、背景跟著換", r2.lights.preset === 'day' && dayKey > 1.5 && dayBg === '1a1d24', 'key ' + dayKey.toFixed(2) + ' · #' + dayBg);
+    r2.lights.to('night', 0); steps(2);
+    ok("TT.lights.to('night')：月光", r2.lights.preset === 'night' && r2.lights.lamp.intensity < 10 && r2.lights.key.intensity < 1 && stage.env === 'tt-night', 'key ' + r2.lights.key.intensity.toFixed(2) + ' · env ' + stage.env);
+    r2.candles.lit(3, false, 0); ok('TT.candles.lit()：熄掉一支', r2.candles.list[3].lit === false && r2.candles.list[2].lit === true && r2.candles.count === r2.cast.length - 1, ''); r2.candles.lit(3, true, 0);
+    steps(3); const lampOn = r2.candles.lamp.intensity;
+    r2.candles.all(false, 0); steps(3); const lampOff = r2.candles.lamp.intensity;
+    r2.candles.all(true, 0); steps(3);
+    ok('TT.candles：全部共用一盞燈，亮度跟著還亮著的蠟燭走', lampOn > 0.8 && lampOff < 0.05 && r2.candles.lamp.intensity > 0.8, lampOn.toFixed(2) + ' → ' + lampOff.toFixed(2) + ' → ' + r2.candles.lamp.intensity.toFixed(2));
+    ok('圓桌局（七個人＋七支蠟燭）的 draw call 在手機可以接受的範圍', stage.stats.calls < 150, stage.stats.calls + ' draw call');
+    await r2.swap(); const wasBust = r2.players[0].kind === 'bust' && r2.players.length === r2.cast.length; await r2.swap();
+    ok("TT.player({ kind })：立牌與半身像可以互換", wasBust && r2.players[0].kind === 'standee', '');
+    steps(2);
+    const tag = r2.labels.el.querySelector('.demo-name'), tr0 = tag ? tag.style.transform : '';
+    ok('TT.labels：名牌跟著 3D 位置', /translate\(\d/.test(tr0), tr0.slice(0, 40));
+    const shotsOk = ['table', 'top', 'low', 'seat:0', 'face:3'].every((n) => !!stage.rig.shots[n]);
+    ok('TT.shots：table／top／low／seat:i／face:i', shotsOk, Object.keys(stage.rig.shots).length + ' 個鏡頭');
+    const fitP = TT.fit(stage, { radius: 1.3, height: 0.76, pitch: 0.66 });
+    stage.rig.jump(fitP); stage.step(0);
+    const edge = [[1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]].map((q) => stage.toScreen(new T.Vector3(q[0], 0.76, q[1])));
+    ok('TT.fit：整張桌子都在畫面裡', edge.every((e) => e.x >= 0 && e.x <= stageEl.clientWidth && e.y >= 0 && e.y <= stageEl.clientHeight), edge.map((e) => Math.round(e.x) + ',' + Math.round(e.y)).join(' '));
+    const far = stage.rig.pose().dist; await TT.frame(stage, r2.players[3], { radius: 0.4, lift: 0.25, ms: 0 }); stage.step(0);
+    const pz = stage.rig.pose(), want = r2.players[3].getWorldPosition(new T.Vector3());
+    ok('TT.frame：特寫某個人', pz.dist < far * 0.6 && Math.hypot(pz.look[0] - want.x, pz.look[2] - want.z) < 0.01, '距離 ' + far.toFixed(1) + ' → ' + pz.dist.toFixed(1) + ' m');
+    // ── 棋盤 ──
+    await show('board');
+    const b = current, tk2 = b.track;
+    ok('TT.track：28 格、四個角', tk2.count === 28 && tk2.tiles.filter((t) => t.corner).length === 4 && near(tk2.size, 2 * 0.3 + 6 * 0.2), '邊長 ' + tk2.size.toFixed(2));
+    ok('TT.track：0 號在右前角、往左走（順時針）', tk2.tiles[0].pos.x > 0 && tk2.tiles[0].pos.z > 0 && tk2.tiles[1].pos.x < tk2.tiles[0].pos.x && near(tk2.tiles[1].pos.z, tk2.tiles[0].pos.z) && tk2.tiles[7].pos.x < 0 && tk2.tiles[14].pos.z < 0, '');
+    const adj = tk2.tiles.every((t, i) => { const n = tk2.tiles[(i + 1) % 28], d = t.pos.distanceTo(n.pos); return d > 0.19 && d < 0.26; });
+    ok('TT.track：相鄰兩格的距離一致（沒有重疊或跳格）', adj, '');
+    const path = tk2.path(26, 4); ok('track.path()：會繞回起點', path.length === 4 && path[3].distanceTo(tk2.at(2)) < 1e-9 && path[1].distanceTo(tk2.at(0)) < 1e-9, '');
+    let bad = null; try { TT.track({ count: 30 }); } catch (e) { bad = e; } ok('TT.track：格數不對時丟出清楚的錯誤', !!bad && /4 的倍數/.test(bad.message), bad ? bad.message : '');
+    const s0 = tk2.slot(3, 0, 3), s2 = tk2.slot(3, 2, 3); ok('track.slot()：同一格的棋子排開', s0.distanceTo(s2) > 0.05, '');
+    ok('track.lot()：蓋房子的位置在格子靠盤心那一側', [3, 9, 17, 24].every((i) => tk2.lot(i).length() < tk2.at(i).length() - 0.05), '');
+    const p5 = tk2.at(5); ok('board.tileAt()：點到的是哪一格', b.board.tileAt(new T.Vector3(p5.x, 0.8, p5.z)) === 5 && b.board.tileAt(new T.Vector3(0, 0.8, 0)) === -1 && b.board.tileAt({ point: new T.Vector3(tk2.at(21).x, 0.8, tk2.at(21).z) }) === 21, '');
+    b.board.setOwner(5, '#ff0000').setStripe(5, '#00ff00').setColor(5, '#333333'); b.board.setOwner(5, null).setStripe(5, '#d98a8a').setColor(5, '#222c3d');
+    const tileHex = () => { const cc = new T.Color(); b.board.tiles[0].getColorAt(4, cc); return cc.getHexString(); };      // 第 5 格是「一般格」那組裡的第 5 個（索引 4）
+    const flashing = b.board.flash(5, '#ffffff', 300); W3D.reduced = false; const fl2 = b.board.flash(5, '#ffffff', 300); stage.step(0.05); const midHex = tileHex(); stage.step(0.5); await fl2; W3D.reduced = true; await flashing;
+    ok('board.setOwner／setStripe／setColor／flash：改一格不用重建，閃完回到原本的顏色', midHex !== '222c3d' && tileHex() === '222c3d', '閃爍中 #' + midHex + ' → #' + tileHex());
+    const t0 = performance.now(), big = TT.track({ count: 168, tile: [0.12, 0.2] }), bg = big.build({ tone: 'night', label: (i) => '地' + i, sub: (i) => '$' + i * 10, stripe: () => '#d98a8a' }), bms = performance.now() - t0;
+    ok('168 格的大棋盤（大富翁最大的那張）：還是 5 個 draw call，文字圖有上限', bg.children.length === 5 && bg.labels.material.map.image.width <= 2048 && near(big.size, 2 * 0.2 + 41 * 0.12), Math.round(bms) + ' ms · 文字圖 ' + bg.labels.material.map.image.width + '×' + bg.labels.material.map.image.height);
+    W3D.disposeTree(bg);
+    DEMO.seed = 4242;
+    const t1 = await b.turn([3, 4]);
+    ok('tray.roll({ want })：指定點數', t1 && t1.results.join() === '3,4' && t1.sum === 7, t1 ? t1.results.join('＋') : '沒有結果');
+    ok('TT.hop：棋子走到第 7 格', t1 && t1.at === 7 && b.pawns[0].position.distanceTo(tk2.slot(7, 0, 3).setY(b.table.top + b.board.top)) < 1e-3, '');
+    const seenFaces = b.tray.dice.filter((d) => d.visible).map((d) => W3D.dice.topFace(d.quaternion));
+    ok('骰子朝上的點數和結果一致', seenFaces.join() === '3,4', seenFaces.join('、'));
+    const t2 = await b.turn(); ok('tray.roll()：隨機擲骰', t2 && t2.results.length === 2 && t2.results.every((v) => v >= 1 && v <= 6) && t2.who === 1, t2 ? t2.results.join('＋') : '');
+    DEMO.seed = null;
+    b.tray.clearDice(); ok('tray.clearDice()：收走骰子', b.tray.dice.every((d) => !d.visible), '');
+    const built = await b.build(); steps(1); const calls0 = stage.stats.calls;
+    for (let i = 0; i < 12; i++) b.houses.put('t' + i, { pos: tk2.lot(i + 8), yaw: tk2.tiles[i + 8].yaw, level: 1 + (i % 4) }, { pop: false });
+    steps(1); const calls1 = stage.stats.calls;
+    ok('TT.houses：蓋再多棟 draw call 都不變', b.houses.has(built) && b.houses.count === 13 && calls1 === calls0, calls0 + ' → ' + calls1 + ' draw call');
+    b.houses.put('t0', { level: 4 }, { pop: false }); b.houses.drop('t1');
+    ok('houses.put() 改建、drop() 拆掉', b.houses.get('t0').level === 4 && !b.houses.has('t1') && b.houses.count === 12, '');
+    const hs = [1, 2, 3, 4].map((lv) => TT.house({ level: lv })); ok('TT.house：單棟的四個等級', hs.every((h, i) => h.level === i + 1 && h.children.length > 0), ''); hs.forEach((h) => W3D.disposeTree(h));
+    // ── 點選 ──
+    await show('cards');
+    const K = TT.pick(stage, { plane: current.table.top + 0.2 }); let tapped = 0; const drags = [];
+    const probe = new T.Mesh(new T.BoxGeometry(0.3, 0.05, 0.3), new T.MeshBasicMaterial()); probe.position.set(0, current.table.top + 0.2, 0); scene.add(probe);
+    const offP = K.on(probe, { tap: () => { tapped++; }, drag: (e) => { drags.push(e.phase); if (e.point) probe.position.set(e.point.x, probe.position.y, e.point.z); } });
+    stage.rig.shot('top', 0); stage.step(0);
+    const sp = stage.toScreen(probe.position), rc = stageEl.getBoundingClientRect(), k = rc.width / stageEl.clientWidth, px = rc.left + sp.x * k, py = rc.top + sp.y * k;
+    const pe = (type, x, y) => stage.canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 7, pointerType: 'mouse', isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1 }));
+    pe('pointerdown', px, py); pe('pointerup', px, py);
+    await new Promise((r) => setTimeout(r, 30));
+    ok('TT.pick：點到物件會呼叫 tap', tapped === 1, tapped + ' 次');
+    const camBefore = stage.rig.pose().azimuth;
+    pe('pointerdown', px, py); for (let i = 1; i <= 6; i++) pe('pointermove', px + i * 10 * k, py); pe('pointerup', px + 60 * k, py);
+    await new Promise((r) => setTimeout(r, 30)); stage.step(1 / 60);
+    ok('TT.pick：拖曳物件會跟著手指走，鏡頭不會跟著轉', drags[0] === 'start' && drags[drags.length - 1] === 'end' && probe.position.x > 0.05 && Math.abs(stage.rig.pose().azimuth - camBefore) < 1e-6 && tapped === 1, drags.join('→') + ' · x=' + probe.position.x.toFixed(2));
+    offP(); K.dispose();
+    // ── AI 個性 ──
+    const p1 = prof(CAST[0]), p2 = prof(CAST[1]);
+    ok('TabletopAI：個性可重現、每個人不同', JSON.stringify(prof(CAST[0])) === JSON.stringify(p1) && p1.top.join() !== p2.top.join(), AI.describe(p1) + '／' + AI.describe(p2));
+    ok('TabletopAI.say()：說得出台詞', CAST.every((c2) => AI.say(prof(c2), 'win').length > 0), AI.say(p1, 'win') + '／' + AI.say(p2, 'win'));
+    // ── 釋放 ──
+    if (current && current.dispose) current.dispose();
+    const mem = stage.dispose(); stage = null; current = null;
+    ok('離開時 stage.dispose() 釋放乾淨', mem && mem.geometries === 0 && mem.textures <= 3, mem ? mem.geometries + ' geometries · ' + mem.textures + ' textures' : '');
+  } catch (e) { ok('測試中斷：' + e.message, false, (e.stack || '').split('\n')[1] || ''); }
+  W3D.reduced = wasReduced;
+  const failed = res.filter((r) => !r.pass);
+  log((failed.length ? '✘ ' : '✔ ') + (res.length - failed.length) + '／' + res.length + ' 項通過', failed.length ? 'bad' : 'ok');
+  await show('cards');
+  return res;
+}
+
+buildUI();
+DEMO.ready = show(QS.get('scene') || 'cards');
+</script>
+</body>
+</html>
