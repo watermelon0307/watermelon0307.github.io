@@ -337,7 +337,8 @@
     A.extra.position.set(-6, 3, 4); c.scene.add(A.extra);
     A.core = c.world.children.find((o) => o.isMesh && !itemSet.has(o) && o.geometry && o.geometry.type === 'IcosahedronGeometry') || null;
     A.baseMesh = c.world.children.find((o) => o.isMesh && !itemSet.has(o) && o.geometry && o.geometry.type === 'CylinderGeometry') || null;
-    A.floor = c.scene.children.find((o) => o.isMesh && o.geometry && o.geometry.type === 'CircleGeometry') || null;
+    /* 只接手「一般材質」的地板；液態銀河的鏡面水池、玻璃花房的投影地面是 shader 材質（沒有 color），交給展館自己處理 */
+    A.floor = c.scene.children.find((o) => o.isMesh && o.geometry && o.geometry.type === 'CircleGeometry' && o.material && o.material.color && o.material.color.isColor) || null;
     if (A.floor) A.floorBase = { color: A.floor.material.color.clone(), op: A.floor.material.opacity };
     const dom = c.r.domElement;
     if (!dom.__atl) {
