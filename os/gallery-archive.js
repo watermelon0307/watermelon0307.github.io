@@ -282,13 +282,14 @@
   function note(msg) { var b = document.getElementById('iga-bx'); if (b) b.innerHTML = msg; }
   H['ar-bexport'] = function () {
     var it = selItems(); if (!it.length) { toast('先選幾件'); return; }
-    Promise.all(it.map(function (x) { return Promise.all([x.snapshotId ? getOne('snaps', x.snapshotId) : null, x.presetId ? getOne('presets', x.presetId) : null]).then(function (r) { return { artwork: stripImg(x), snapshot: r[0] || (x.v ? { snapshotId: x.snapshotId, timestamp: x.at, values: x.v } : null), preset: r[1], thumbnail: x.locked ? null : x.thumbnail }; }); })).then(function (bundle) {
+    Promise.all(it.map(function (x) { return Promise.all([x.snapshotId ? getOne('snaps', x.snapshotId) : null, x.presetId ? getOne('presets', x.presetId) : null]).then(function (r) { return { artwork: stripImg(x), snapshot: r[0] ? Object.assign({}, r[0], { characterId: null, snapshotId: null }) : (x.v ? { timestamp: x.at, values: x.v } : null), preset: r[1], thumbnail: x.locked ? null : x.thumbnail }; }); })).then(function (bundle) {
       dlText('心象典藏-' + it.length + '件.json', JSON.stringify({ schema: 'warmth.inner-gallery.collection', schemaVersion: 2, exportedAt: Date.now(), notice: WS.NOTICE, privacy: '不含聊天內容；鎖定的作品沒有附縮圖', items: bundle }, null, 1));
       it.filter(function (x) { return !x.locked && x.thumbnail; }).slice(0, 8).forEach(function (x, k) { setTimeout(function () { dlUrl(noStr(x.no) + '.jpg', x.thumbnail); }, 400 + k * 500); });
       toast('已匯出 ' + it.length + ' 件的資料，縮圖逐一下載中');
     });
   };
-  function stripImg(x) { var c = Object.assign({}, x); delete c.thumbnail; delete c.img; delete c.cover; return c; }
+  // 批量匯出預設不含角色身分：拿掉角色 id、角色名，快照裡的 characterId 也不附（分享不預設公開私人資料）
+  function stripImg(x) { var c = Object.assign({}, x); delete c.thumbnail; delete c.img; delete c.cover; delete c.cid; delete c.charName; delete c.name; c.artworkName = String(c.artworkName || '').replace(x.charName || '\u0000', '角色'); return c; }
   H['ar-bfolder'] = function () { note('<div class="iga-new"><input type="text" id="iga-bf" placeholder="資料夾名稱" maxlength="20" aria-label="資料夾名稱"><button class="ig-btn" data-g="ar-bfolder-ok">放進去</button></div>'); };
   H['ar-bfolder-ok'] = function () { var n = (document.getElementById('iga-bf').value || '').trim(); if (!n) return; Promise.all(selItems().map(function (x) { x.folder = n; return put('coll', x); })).then(function () { Q.sel = null; toast('已移到「' + n + '」'); openColl(); }); };
   H['ar-bseries'] = function () {
@@ -366,7 +367,7 @@
         '<button class="igs-row" data-g="cp-opt" data-v="name" role="switch" aria-checked="' + cap.name + '"><span>角色名稱</span><i class="igs-sw' + (cap.name ? ' on' : '') + '"></i></button>' +
         '<button class="igs-row" data-g="cp-opt" data-v="vals" role="switch" aria-checked="' + cap.vals + '"><span>狀態數值（最突出的三項）</span><i class="igs-sw' + (cap.vals ? ' on' : '') + '"></i></button>') +
       '<p class="ig-note">匯出的圖不含聊天內容或私人資料。' + (T && T[0] === 'video' ? (window.MediaRecorder ? '' : ' 這個瀏覽器不支援影片錄製。') : '') + '</p>' +
-      '<div class="ig-foot2"><button class="ig-btn" data-g="close">取消</button><button class="ig-btn pri" data-g="cp-go">' + (cap.type === 'video' ? '錄製並下載' : cap.type === 'preset' ? '匯出 JSON' : '匯出 PNG') + '</button></div>';
+      (cap.type === 'wall' ? '<div class="igs-btns"><button class="ig-btn" data-g="cp-wall">設為 WARMTH OS 桌布（靜態）</button></div><p class="ig-note">動態桌布（視差、慢速旋轉）需要主畫面的桌布層配合，目前只做靜態；寫進桌布後回到主畫面就看得到。</p>' : '') + '<div class="ig-foot2"><button class="ig-btn" data-g="close">取消</button><button class="ig-btn pri" data-g="cp-go">' + (cap.type === 'video' ? '錄製並下載' : cap.type === 'preset' ? '匯出 JSON' : '匯出 PNG') + '</button></div>';
     IGX.openSheet(h, '匯出', true);
     wrap.classList.add('igc-cap'); applyLive();
   }
@@ -407,8 +408,9 @@
     if (a && cap.dof > 0) a = blurEdges(a, cap.dof);
     return a;
   }
-  function render(type) {
-    var T = TYPES.filter(function (t) { return t[0] === type; })[0], w = T[2], h = T[3], Hh = HBY[S.hall], u = w / 1080;
+  function render(type, sc, plain) {
+    sc = sc || 1;
+    var T = TYPES.filter(function (t) { return t[0] === type; })[0], w = Math.round(T[2] * sc), h = Math.round(T[3] * sc), Hh = HBY[S.hall], u = w / 1080;
     var alpha = type === 'alpha', art, aw = w, ah = h, ax = 0, ay = 0;
     if (type === 'desk') { aw = Math.round(w * 0.6); ah = h; } else if (alpha) { aw = w; ah = h; } else if (type === 'wall') { ah = Math.round(h * 0.6); ay = Math.round(h * 0.16); } else if (type === 'char') { ah = Math.round(h * 0.68); } else if (type === 'square') { ah = Math.round(h * 0.76); } else { ah = Math.round(h * 0.7); }
     art = getArt(aw, ah, alpha); if (!art || !art.getContext) return null;
@@ -418,10 +420,11 @@
       var ac = document.createElement('canvas'); ac.width = aw; ac.height = ah; var axx = ac.getContext('2d'); axx.drawImage(art, 0, 0, aw, ah);
       if (type !== 'desk') { axx.globalCompositeOperation = 'destination-in'; var mg = axx.createLinearGradient(0, 0, 0, ah); mg.addColorStop(0, 'rgba(0,0,0,0)'); mg.addColorStop(0.05, '#000'); mg.addColorStop(0.82, '#000'); mg.addColorStop(1, 'rgba(0,0,0,0)'); axx.fillStyle = mg; axx.fillRect(0, 0, aw, ah); }
       x.drawImage(ac, ax, ay, aw, ah);
-      if (type === 'desk') { cardText(x, u * 0.62, w, h * 0.42, { x: w * 0.64 }); }
+      if (plain) { /* 桌布：只有作品，不放文字 */ }
+      else if (type === 'desk') { cardText(x, u * 0.62, w, h * 0.42, { x: w * 0.64 }); }
       else { var y0 = ay + ah + (type === 'char' ? 60 : 44) * u; cardText(x, type === 'wall' ? u * 0.9 : u, w, y0, type === 'char' ? { center: true } : null); }
-      x.textAlign = type === 'char' ? 'center' : 'left'; x.fillStyle = 'rgba(255,255,255,.45)'; x.font = '400 ' + Math.round(20 * u * (type === 'desk' ? 0.62 : 1)) + 'px "Noto Sans TC",sans-serif';
-      x.fillText('角色模擬參數，不是心理診斷 · ' + fmt(S.snap.at), type === 'char' ? w / 2 : type === 'desk' ? w * 0.64 : 80 * u, h - 56 * u);
+      if (!plain) { x.textAlign = type === 'char' ? 'center' : 'left'; x.fillStyle = 'rgba(255,255,255,.45)'; x.font = '400 ' + Math.round(20 * u * (type === 'desk' ? 0.62 : 1)) + 'px "Noto Sans TC",sans-serif';
+      x.fillText('角色模擬參數，不是心理診斷 · ' + fmt(S.snap.at), type === 'char' ? w / 2 : type === 'desk' ? w * 0.64 : 80 * u, h - 56 * u); }
     } else x.drawImage(art, 0, 0, w, h);
     return c;
   }
@@ -451,6 +454,12 @@
     R.rec.onstop = function () { off(); c.state.auto = keep; var blob = new Blob(R.chunks, { type: R.ext === 'mp4' ? 'video/mp4' : 'video/webm' }); dlUrl('心象-' + HBY[S.hall].zh + '.' + R.ext, URL.createObjectURL(blob)); toast('已匯出動態藝術（' + R.ext.toUpperCase() + '，' + cap.secs + ' 秒）'); IGX.closeSheet(); };
     R.rec.start(); toast('錄製中…'); setTimeout(function () { try { R.rec.stop(); } catch (e) { /* 略過 */ } }, cap.secs * 1000);
   }
+  H['cp-wall'] = function () {
+    var c = null; try { c = render('wall', 0.5, true); } catch (e) { c = null; }
+    if (!c) { toast('這台裝置畫不出桌布'); return; }
+    var raw = null; try { raw = JSON.stringify({ v: 2, id: 'upload', bg: 'url("' + c.toDataURL('image/jpeg', 0.86) + '") center / cover no-repeat', blur: 0, dim: 0, orb: false }); } catch (e) { raw = null; }
+    try { localStorage.setItem('warmth.wallpaper', raw); toast('已設為桌布；回到主畫面就會看到'); } catch (e) { toast('桌布太大，存不下'); }
+  };
   H['cp-go'] = function () {
     if (!window.IG3D) return;
     if (cap.type === 'preset') {

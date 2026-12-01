@@ -185,7 +185,7 @@
     conservatory: { no: 'EXHIBITION 03', mat: '手工彩繪玻璃・鑲邊', style: '新藝術風格的拱形花窗，透射的彩色光斑落在地上。', ops: ['點亮玻璃、滑過依序點亮', '拖曳日光改變投影', '長按讓花瓣浮出窗面'], perf: ['重', '一百多片透射玻璃與投影；低階裝置建議標準'] },
     sculpture: { no: 'EXHIBITION 04', mat: '黑曜石・霧面金屬', style: '黑色極簡美術館裡錯位切層的雕塑，重量與秩序。', ops: ['單指旋轉、雙指拉開分解', '點切層高亮，長按單獨觀察', '拖動聚光燈改變陰影'], perf: ['輕', '單一聚光燈與陰影；多數裝置都順暢'] }
   };
-  var COV_KEY = 'warmth.gallery.covers';
+  var COV_KEY = 'warmth.gallery.covers2';
   function covers() { try { return JSON.parse(localStorage.getItem(COV_KEY) || '{}') || {}; } catch (e) { return {}; } }
   var baking = false;
   function bakeCovers() {
@@ -204,8 +204,8 @@
             if (k >= 4) return Promise.resolve();
             c.state.ry = 0.2 + k * 1.57; k++;
             return wait(260).then(function () {
-              var art = window.IG3D.ctx() && window.IG3D.ctx().capture(240, 300, { canvas: true });
-              if (art && art.getContext) { var cv = document.createElement('canvas'); cv.width = 240; cv.height = 300; var x = cv.getContext('2d'); IGX.paintBg(x, 240, 300); x.drawImage(art, 0, 0, 240, 300); frames.push(cv.toDataURL('image/jpeg', 0.72)); }
+              var art = window.IG3D.ctx() && window.IG3D.ctx().capture(320, 200, { canvas: true });
+              if (art && art.getContext) { var cv = document.createElement('canvas'); cv.width = 320; cv.height = 200; var x = cv.getContext('2d'); IGX.paintBg(x, 320, 200); x.drawImage(art, 0, 0, 320, 200); frames.push(cv.toDataURL('image/jpeg', 0.74)); }
             }).then(nextFrame);
           }
           return nextFrame().then(function () { out[hk] = frames; });
@@ -247,6 +247,21 @@
   H['prev-back'] = function (b) { var bar = b.parentNode, bk = bar.getAttribute('data-back'); bar.remove(); S.hall = bk; S.mode = 'whole'; S.tools = { auto: true }; IGX.mount(); IGX.paint(); };
   IGX.over.halls = openHalls;
 
+  // ---------- 鍵盤操作（桌面版 PART 06.5）：方向鍵旋轉、＋／－縮放、空白鍵暫停旋轉、E 解構、F 收藏、1–6 換分類 ----------
+  document.addEventListener('keydown', function (e) {
+    var t = e.target; if (e.ctrlKey || e.metaKey || e.altKey || (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    if (!document.getElementById('igsheet').hidden) return;
+    var c = window.IG3D && window.IG3D.ctx(); if (!c || c.frozen) return;
+    var st = c.state, k = e.key, used = true;
+    if (k === 'ArrowLeft') st.ry -= 0.12; else if (k === 'ArrowRight') st.ry += 0.12; else if (k === 'ArrowUp') st.rx = Math.max(-0.9, st.rx - 0.08); else if (k === 'ArrowDown') st.rx = Math.min(1, st.rx + 0.08);
+    else if (k === '+' || k === '=') st.dist = Math.max(5.5, st.dist * 0.92); else if (k === '-' || k === '_') st.dist = Math.min(14, st.dist * 1.08);
+    else if (k === ' ') { S.tools.auto = !S.tools.auto; window.IG3D.set('auto', S.tools.auto); IGX.paint(); }
+    else if (k === 'e' || k === 'E') window.IG3D.set('mode', S.mode === 'explode' ? 'whole' : 'explode');
+    else if (k === 'f' || k === 'F') { if (IGX.over.favorite) IGX.over.favorite(); }
+    else if (/^[1-6]$/.test(k)) { S.cat = IGX.GROUPS[+k - 1].key; IGX.paint(); }
+    else used = false;
+    if (used) e.preventDefault();
+  });
   applyA();
   if (window.IGAudio) { var au0 = window.IGAudio; if (A.soundOff) au0.set({ muted: true }); }
   IGX.settings = { A: A, apply: applyA, open: openSettings };

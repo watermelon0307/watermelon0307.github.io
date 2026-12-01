@@ -183,15 +183,38 @@ function mount(el, hall, snap, opts, cb) {
       const S = STONES[state.matIdx % STONES.length];
       const order = state.shuffle || items.map((_, i) => i);
       const jit = rng(9 + ((ctx && ctx.snap ? ctx.snap.generationSeed : snap.generationSeed) || 0) % 9973);
+      const nv = (k) => (v[k] || 0) / 100;
+      const gap = 0.158 - 0.012 * nv(12);                           // 壓力：切層間距縮短
+      const asymG = (1 - A.stab) * (1 - 0.55 * nv(4));              // 穩定度與平靜：越高排列越整齊
       items.forEach((it, i) => {
-        const x = v[i] || 0, wd = 0.55 + x / 100 * 1.75, dp = 0.5 + x / 100 * 1.0;
-        it.mesh.scale.set(wd, 1, dp); it.edges.scale.set(wd, 1, dp);
-        it.mats[0].color.copy(C(S.color)); it.mats[0].roughness = S.rough; it.mats[0].metalness = S.metal;
-        it.edges.material.opacity = 0.12 + x / 100 * 0.6;
-        const slot = order.indexOf(i);
-        const asym = (1 - A.stab);
-        it.home = new T.Vector3((jit() - .5) * asym * 0.9, -1.58 + slot * 0.158, (jit() - .5) * asym * 0.7);
-        it.homeRot = (jit() - .5) * asym * 1.1 + slot * 0.03;
+        // 黑色雕塑（PART 05 雕塑欄）：每一層依自己那項數值改變厚度、粗糙度與形態；層與層保留最小間距，不穿插
+        const x = v[i] || 0, ni = x / 100, sgn = i % 2 ? -1 : 1;
+        let wd = 0.55 + ni * 1.75, dp = 0.5 + ni * 1.0, ty = Math.min(1.14, 0.72 + ni * 0.42), ox = 0, oz = 0, rz = 0, ry = 0, rough = S.rough, dy = 0;
+        const slot = order.indexOf(i), j1 = jit() - .5, j2 = jit() - .5, j3 = jit() - .5;
+        switch (i) {
+          case 0: ox = sgn * ni * 0.5; break;                              // 喜悅：切片展開
+          case 1: rz = -ni * 0.24; dy = -ni * 0.03; break;                 // 悲傷：向下傾斜
+          case 2: ox = sgn * ni * 0.55; ry = sgn * ni * 0.55; break;       // 憤怒：尖銳錯位
+          case 3: oz = ni * 0.7; break;                                    // 驚訝：局部突出
+          case 5: ox = ni * 0.6; break;                                    // 分享意願：切層外移
+          case 7: ox = -sgn * ni * 0.16; dp *= 1 + ni * 0.12; break;       // 信任：結構嵌合
+          case 8: rough = Math.min(0.9, S.rough + ni * 0.3); break;        // 熟悉度：表面紋理
+          case 9: wd *= 1 + ni * 0.22; dp *= 1 + ni * 0.25; break;         // 安全感：外層包覆
+          case 10: dy = ni * 0.26 * (slot / 20); break;                    // 自信：垂直延伸
+          case 11: ry = sgn * ni * 0.75; break;                            // 焦慮：方向偏移
+          case 13: ox = j1 * ni * 1.3; oz = j2 * ni * 0.7; break;          // 好奇：往不同方向延展
+          case 14: wd *= 1 - ni * 0.18; ry = -ni * 0.55; break;            // 反思：內層折疊
+          case 16: wd *= 1 + ni * 0.3; rz = sgn * ni * 0.13; break;        // 創作靈感：新的切面造型
+          case 17: dy = -ni * 0.2 * (1 - slot / 20); break;                // 疲倦：重心下移
+          case 19: rough = Math.min(0.95, S.rough + ni * 0.5); break;      // 睡意：反光減弱
+          case 20: rough = Math.max(0.03, S.rough - ni * 0.1); break;      // 滿足感：平滑曲面
+        }
+        const pull = 1 - 0.7 * nv(15) * (i === 15 ? 0 : 1);               // 專注：整體向中心聚攏
+        it.mesh.scale.set(wd, ty, dp); it.edges.scale.set(wd, ty, dp);
+        it.mats[0].color.copy(C(S.color)); it.mats[0].roughness = rough; it.mats[0].metalness = S.metal;
+        it.edges.material.opacity = 0.12 + ni * 0.6;
+        it.home = new T.Vector3(((j1 + (jit() - .5) * 0.2) * asymG * 0.9 + ox) * pull, -1.58 + slot * gap + dy, ((j2) * asymG * 0.7 + oz) * pull);
+        it.homeRot = j3 * asymG * 1.1 + slot * 0.03 + ry; it.homeRz = rz; it.amp = i === 18 ? 1 + ni * 1.6 : 1;
       });
     }
     if (dust) dust.material.uniforms.uSpeed.value = 0.3 + A.aro * 2.4;
@@ -220,6 +243,8 @@ function mount(el, hall, snap, opts, cb) {
     if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); if (mod && mod.up && drag) mod.up(drag, e, true); drag = null; clearTimeout(longT); return; }
     drag = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false };
     if (mod && mod.down) mod.down(drag, e);
+    // 黑色雕塑「重組」沙盒：按住一層可以拖到別處，放開後依高度換順序，其餘平滑復原（磁力回歸）；只改排列，不改數值
+    if (hall === 'sculpture' && state.mode === 'shuffle') { const li = hit(e.clientX, e.clientY); if (li >= 0) { drag.layer = li; items[li].hold = { x: 0, y: 0 }; clearTimeout(longT); evt('tap', li); } }
     const i = hit(e.clientX, e.clientY);
     if (i >= 0 || (mod && mod.long)) longT = setTimeout(() => {
       if (!drag || drag.moved) return;
@@ -241,6 +266,7 @@ function mount(el, hall, snap, opts, cb) {
     if (!drag) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
     if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 6) { drag.moved = true; clearTimeout(longT); }
+    if (drag.layer != null) { const hd = items[drag.layer].hold; if (hd) { hd.x += dx * 0.011; hd.y -= dy * 0.011; } drag.moved = true; return; }
     if (mod && mod.drag && mod.drag(drag, dx, dy, e)) return;
     if (state.light) { evt('light'); const p = (spot || key).position; p.x = Math.max(-7, Math.min(7, p.x + dx * 0.03)); p.z = Math.max(-6, Math.min(7, p.z + dy * 0.03)); return; }
     state.ry += dx * 0.009; state.rx = Math.max(-0.9, Math.min(1.0, state.rx + dy * 0.005)); state.vy = dx * 0.0015;
@@ -248,7 +274,17 @@ function mount(el, hall, snap, opts, cb) {
   const up = (e) => {
     if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId); clearTimeout(longT);
     if (ptrs.size) return; pinch0 = 0;
-    const d = drag; drag = null; if (mod && mod.up && d) mod.up(d, e, false); if (!d || d.long) return;
+    const d = drag; drag = null; if (mod && mod.up && d) mod.up(d, e, false);
+    if (d && d.layer != null) {
+      const it = items[d.layer], hd = it.hold; it.hold = null;
+      if (hd && (Math.abs(hd.y) > 0.04 || Math.abs(hd.x) > 0.04)) {
+        const gp = 0.158 - 0.012 * ((vals()[12] || 0) / 100), ord = (state.shuffle || items.map((_, k) => k)).slice(), at = ord.indexOf(d.layer);
+        const ns = Math.max(0, Math.min(ord.length - 1, Math.round((it.home.y + hd.y + 1.58) / gp)));
+        ord.splice(at, 1); ord.splice(ns, 0, d.layer); state.shuffle = ord; layout(); evt('mode');
+      }
+      return;
+    }
+    if (!d || d.long) return;
     if (!d.moved) {
       if (mod && mod.tap) { const ti = hit(e.clientX, e.clientY); mod.tap(e, ti); evt('tap', ti); return; }
       const i = hit(e.clientX, e.clientY); if (i >= 0) { state.pulse[i] = 1; evt('tap', i); cb.pick && cb.pick(i); } else if (state.iso >= 0) { state.iso = -1; cb.iso && cb.iso(-1); }
@@ -260,7 +296,12 @@ function mount(el, hall, snap, opts, cb) {
   ro.observe(el);
 
   function setMode(m) {
-    state.mode = m;
+    const prev = state.mode; state.mode = m;
+    // 解構時依作品的外接範圍把相機拉遠，作品留在舞台內、不被頂列切掉；回到完整模式再拉回來
+    if ((hall === 'midnight' || hall === 'sculpture') && m !== prev) {
+      if (m === 'explode' && state.distBase == null) { state.distBase = state.dist; state.dist = Math.min(DMAX, state.dist * (hall === 'sculpture' ? 1.4 : 1.3)); }
+      else if (m !== 'explode' && state.distBase != null) { state.dist = state.distBase; state.distBase = null; }
+    }
     if (hall === 'sculpture' && m === 'shuffle') { const o = items.map((_, i) => i); const rr = rng(Date.now() & 0xffff); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(rr() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } state.shuffle = o; layout(); }
     if (hall === 'sculpture' && m === 'whole') { state.shuffle = null; layout(); }
     evt('mode'); cb.mode && cb.mode(m);
@@ -305,12 +346,14 @@ function mount(el, hall, snap, opts, cb) {
     else {
       const ex = state.mode === 'explode';
       items.forEach((it, i) => {
-        const breath = Math.sin(t * speed * 0.9 + i * 0.4) * 0.012 * (0.4 + A.aro);
+        const breath = Math.sin(t * speed * 0.9 + i * 0.4) * 0.012 * (0.4 + A.aro) * (it.amp || 1);
         tmp.copy(it.home);
         if (ex) { tmp.y = -1.62 + (state.shuffle ? state.shuffle.indexOf(i) : i) * 0.205; tmp.x *= 1.6; }
         tmp.y += breath * (i + 1);
-        it.obj.position.lerp(tmp, 0.08);
+        if (it.hold) { tmp.x += it.hold.x; tmp.y += it.hold.y; }
+        it.obj.position.lerp(tmp, it.hold ? 0.5 : 0.08);
         it.obj.rotation.y += ((it.homeRot + (ex ? i * 0.05 : 0)) - it.obj.rotation.y) * 0.08;
+        it.obj.rotation.z += ((it.homeRz || 0) - it.obj.rotation.z) * 0.08;
         state.pulse[i] *= 0.93;
         const fade = state.iso >= 0 && state.iso !== i;
         it.mats[0].opacity += ((fade ? 0.12 : state.xray ? 0.35 : 1) - it.mats[0].opacity) * 0.12;
@@ -364,6 +407,8 @@ function mount(el, hall, snap, opts, cb) {
     update(s) { ctx.snap = s; layout(); },
     set(k, v) {
       if (mod && mod.set) { const o = mod.set(k, v); if (o !== undefined) return o; }
+      if (k === 'freezeComp') { if (hall !== 'sculpture') return; try { localStorage.setItem('warmth.gallery.sculpt.frozen', JSON.stringify(state.shuffle || items.map((_, i) => i))); } catch (e) { /* 略過 */ } return '已凍結目前的構圖：只存排列，之後可以按「還原構圖」'; }
+      if (k === 'restoreComp') { if (hall !== 'sculpture') return; let o = null; try { o = JSON.parse(localStorage.getItem('warmth.gallery.sculpt.frozen') || 'null'); } catch (e) { o = null; } if (!Array.isArray(o) || o.length !== items.length) return '還沒有凍結過的構圖'; state.shuffle = o; layout(); return '已還原凍結的構圖'; }
       if (k === 'mode') return setMode(v);
       if (k === 'material') { state.matIdx = v; layout(); return STONES[v % STONES.length].name; }
       state[k] = v;

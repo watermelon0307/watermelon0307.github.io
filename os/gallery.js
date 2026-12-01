@@ -22,6 +22,7 @@
     { k: 'conservatory', en: 'Glass Conservatory', zh: '玻璃花房', open: true, sw: ['#192522', '#779A89', '#A7C7AC', '#B78DA7', '#D9C3A0', '#F4DDBA', '#829DB8', '#DCC6E3'], p: '新藝術風格的拱形彩繪玻璃花窗：主花冠是基礎情緒，左藤蔓社交、右葉片心理、上方尖拱思維、下方花枝生活，外框是三條全局軸。點亮、滑過、長按浮出；拖曳日光，彩色光斑會落在地上。',
       tools: [['window', '花窗', '<path d="M5 21V10a7 7 0 0 1 14 0v11z"/><path d="M12 3v18M5 13h14M8.5 21v-5M15.5 21v-5"/>'], ['sun', '日照', '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5"/>'], ['weather', '天氣', '<path d="M7 17.5h9.5a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 6.6 9.6 4 4 0 0 0 7 17.5z"/><path d="M9 20.5l-.6 1M13 20.5l-.6 1M17 20.5l-.6 1"/>'], ['stitch', '拼接', '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>'], ['fav', '收藏', '<path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.6l5.8-.8z"/>']] }
   ];
+  HALLS.push(HALLS.splice(1, 1)[0]);   // 企劃的展館順序：01 午夜序曲、02 液態銀河、03 玻璃花房、04 黑色雕塑
   var HBY = {}; HALLS.forEach(function (h) { HBY[h.k] = h; });
   // 液態銀河／玻璃花房：工具列下的子選項（形態、光澤、光影、天氣、花紋）。模式類工具彼此互斥。
   var SUBS = {
@@ -41,6 +42,7 @@
       light: { rows: [{ k: 'glass', items: [['auto', '依情緒'], ['clear', '透明'], ['disp', '色散'], ['frost', '磨砂'], ['coat', '鍍膜']] }, { k: 'finish', items: [['clear', '透明水晶'], ['frost', '磨砂冰晶'], ['smoke', '煙霧'], ['iris', '虹彩'], ['champagne', '香檳'], ['sapphire', '藍寶石'], ['amber', '琥珀'], ['black', '黑玻璃']] }], toggles: [['sound', '聲音']] }
     }
   };
+  HSUBS.sculpture = { shuffle: { rows: [], toggles: [['freezeComp', '凍結構圖'], ['restoreComp', '還原構圖']], hint: '重組：按住一層拖到別處，放開後換順序，其餘自動歸位' } };
   var HALL_HINT = {
     midnight: ['點一片晶體，它會發光並退到一旁', '雙指拉開進入解構，捏合重新聚合', '長按只看一種情緒；工具列的「光源」可以換玻璃'],
     galaxy: ['點流體起漣漪、打開那一項', '點水面起波紋 · 長按背景放慢時間', '工具列的「流體」可以牽引、拉伸'],
@@ -88,7 +90,7 @@
   function valText(v) {
     if (S.style === 'none') return '';
     if (S.style === 'percent') return v + '%';
-    if (S.style === 'text') return WS.band(v);
+    if (S.style === 'text') return WS.band(v) + (window.IGX && window.IGX.A11Y && window.IGX.A11Y.textMode ? ' ' + (v / 100).toFixed(2) : '');
     if (S.style === 'plaque') return (v / 100).toFixed(2);
     return (v / 100).toFixed(2);
   }
@@ -118,7 +120,7 @@
     var box = document.getElementById('igsub');
     if (!box) { box = document.createElement('div'); box.id = 'igsub'; box.className = 'ig-sub'; box.setAttribute('role', 'toolbar'); root.insertBefore(box, document.getElementById('igcats')); }
     var SB = HSUBS[S.hall] || SUBS, key = null;
-    Object.keys(SB).forEach(function (k) { var on = k === 'explode' && HSUBS[S.hall] ? S.mode === 'explode' : !!S.tools[k]; if (on && SB[k].rows) key = k; });
+    Object.keys(SB).forEach(function (k) { var on = (k === 'explode' || k === 'shuffle') && HSUBS[S.hall] ? S.mode === k : !!S.tools[k]; if (on && SB[k].rows) key = k; });
     if (!key) { box.classList.remove('on'); box.innerHTML = ''; box.removeAttribute('data-k'); return; }
     var sb = SB[key], h = '', info = (window.IG3D && window.IG3D.info && window.IG3D.info()) || {};
     sb.rows.forEach(function (row, ri) {
@@ -243,7 +245,11 @@
       var ev = [], last = null;
       hs.forEach(function (x) { if (last && Math.abs((x.v[i] || 0) - (last.v[i] || 0)) >= 4) ev.push({ at: x.at, d: (x.v[i] || 0) - (last.v[i] || 0), why: x.why }); last = x; });
       var ul = document.getElementById('igev'); if (!ul) return;
-      ul.innerHTML = ev.slice(-6).reverse().map(function (e) { return '<li><span>' + esc(e.why || '狀態更新') + '・' + (e.d > 0 ? '上升 ' : '下降 ') + Math.abs(e.d) + '</span><span style="font-family:var(--mono);font-size:11px">' + fmt(e.at) + '</span></li>'; }).join('') ||
+      // 提交給狀態引擎的合法模擬事件（聊天、稱讚、休息…）：列出事件本身與它發生時這項數值的變化
+      var sub = (WS.events ? WS.events(S.cid, now - 7 * 864e5, now) : []).filter(function (e2) { var def = WS.EVENTS && WS.EVENTS[e2.kind]; return def && def.d && def.d[d.key] != null; });
+      sub.forEach(function (e2) { ev.push({ at: e2.at, d: WS.EVENTS[e2.kind].d[d.key], why: '事件：' + e2.text, evt: true }); });
+      ev.sort(function (a, b) { return a.at - b.at; });
+      ul.innerHTML = ev.slice(-6).reverse().map(function (e) { return '<li><span>' + esc(e.why || '狀態更新') + '・' + (e.evt ? (e.d > 0 ? '推高' : '拉低') : (e.d > 0 ? '上升 ' : '下降 ') + Math.abs(e.d)) + '</span><span style="font-family:var(--mono);font-size:11px">' + fmt(e.at) + '</span></li>'; }).join('') ||
         src.map(function (s2) { return '<li><span>' + esc(s2) + '</span></li>'; }).join('') || '<li>暫無摘要</li>';
     });
   }
@@ -533,6 +539,7 @@
         break;
       case 'subt':
         S.subt = S.subt || {};
+        if (v === 'freezeComp' || v === 'restoreComp') { var fm = window.IG3D ? window.IG3D.set(v, true) : null; if (typeof fm === 'string') toast(fm); break; }
         if (v === 'recolor-reset') { var rn = window.IG3D ? window.IG3D.set(v, true) : null; S.subt[v] = false; if (typeof rn === 'string') toast(rn); paintSub(); break; }
         S.subt[v] = v === 'stretch' ? S.mode !== 'explode' : v === 'sound' ? !(window.IGAudio && window.IGAudio.get().on) : !S.subt[v];
         if (window.IG3D) window.IG3D.set(v, S.subt[v]);
@@ -618,10 +625,22 @@
     S.chars = ((r && (r.characters || r)) || []).filter(function (c) { return c && c.id && c.kind !== 'npc'; });
     var want = null; try { want = sessionStorage.getItem('warmth.gallery.char') || sessionStorage.getItem('warmth.memory.char'); } catch (e) { /* 略過 */ }
     if (location.hash) want = decodeURIComponent(location.hash.slice(1));
-    setChar(S.chars.filter(function (c) { return c.id === want; })[0] || S.chars[0]);
+    setChar(S.chars.filter(function (c) { return c.id === want; })[0] || S.chars[0]).then(function () { deepLink(); });
   });
+  // 從別的 App 帶進來的連結：記憶博物館「那時的心象」（warmth.gallery.at＝時間）、交換日記的作品（warmth.gallery.open＝作品 id）
+  function deepLink() {
+    var at = null, art = null;
+    try { at = +sessionStorage.getItem('warmth.gallery.at') || null; art = sessionStorage.getItem('warmth.gallery.open'); sessionStorage.removeItem('warmth.gallery.at'); sessionStorage.removeItem('warmth.gallery.open'); } catch (e) { /* 略過 */ }
+    if (at) WS.history(S.cid, at - 12 * 36e5, at + 12 * 36e5).then(function (hs) {
+      if (!hs.length) { toast('那個時間點附近沒有存下的心象快照'); return; }
+      var best = hs.reduce(function (a, b) { return Math.abs(b.at - at) < Math.abs(a.at - at) ? b : a; });
+      S.view = { at: best.at, label: '那時的心象' }; show(Object.assign({}, S.snap, { values: best.v, at: best.at, dir: best.v.map(function () { return 'flat'; }) }));
+      toast('這是 ' + fmt(best.at) + ' 存下的心象，點右上角的角色回到現在');
+    });
+    else if (art && window.IGX.archive) window.IGX.archive.list().then(function (l) { var a = l.filter(function (x) { return x.id === art; })[0]; if (a) window.IGX.archive.reopen(a); else toast('找不到這件作品'); });
+  }
   if (W.on) W.on(function (ev) {
     if (!ev || ev.type !== 'message' || !ev.message || ev.message.sender !== S.cid || S.view) return;
-    clearTimeout(W.__igT); W.__igT = setTimeout(function () { WS.capture(S.cid, '聊天').then(function (s) { if (!S.view) show(s); }); }, 6000);
+    clearTimeout(W.__igT); W.__igT = setTimeout(function () { (WS.event ? WS.event(S.cid, { kind: 'chat', text: '聊天' }).then(function (r) { return r.snap; }) : WS.capture(S.cid, '聊天')).then(function (s) { if (s && !S.view) show(s); }); }, 6000);
   });
 })();

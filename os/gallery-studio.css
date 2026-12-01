@@ -3,7 +3,7 @@
    → 分類改成底線分頁、籌碼改成細框方角標籤、工具列取消外框膠囊、數值卡取消發光描邊；整體多留白、極細分隔線。 */
 
 /* ---------- PART 16：去膠囊化 ---------- */
-#igroot .ig-cats { gap: 2px; padding: 0 12px; border-bottom: 1px solid var(--line); margin: 0 4px; left: 12px; right: 12px; padding: 0; }
+#igroot .ig-cats { gap: 2px; left: 12px; right: 12px; padding: 0; border-bottom: 1px solid var(--line); }
 #igroot .ig-cat { height: 34px; padding: 0 12px; border-radius: 0; box-shadow: none; background: none; position: relative; color: var(--dim); }
 #igroot .ig-cat small { display: block; margin: 1px 0 0; font-size: 7.5px; letter-spacing: .16em; }
 #igroot .ig-cat { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; }
@@ -154,3 +154,8 @@
 .igk-cmp figcaption { padding-top: 6px; font-size: 11px; color: var(--sub); } .igk-cmp figcaption b { display: block; font: 600 13px var(--serif); color: var(--ink); letter-spacing: .08em; }
 .igk-dot { display: inline-block; width: 8px; height: 8px; border-radius: 4px; margin-right: 8px; }
 .igk-sw { display: flex; align-items: center; gap: 10px; } .igk-sw span:not(:nth-child(2)) { width: 36px; height: 36px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--line); } .igk-sw em { font-style: normal; font-size: 12px; color: var(--sub); line-height: 1.6; flex: 1; }
+/* 展館卡：封面在上、說明在下 */
+.igh { display: block; }
+.igh-cv { min-height: 0; height: auto; aspect-ratio: 8 / 5; }
+.igh-b { padding: 14px 16px 16px; }
+.igh-b dl { grid-template-columns: 38px 1fr; }

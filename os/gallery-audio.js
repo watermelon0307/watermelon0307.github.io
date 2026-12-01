@@ -19,7 +19,7 @@
   var listeners = [];
   function fire() { listeners.forEach(function (f) { try { f(cfg); } catch (e) { /* 略過 */ } }); }
 
-  var AC = null, master = null, bAmb = null, bSfx = null, verb = null, hall = null, day = false, bed = null, bedTimer = 0, noiseBuf = null;
+  var an = null, AC = null, master = null, bAmb = null, bSfx = null, verb = null, hall = null, day = false, bed = null, bedTimer = 0, noiseBuf = null;
   var SCALE = [523.25, 587.33, 659.25, 783.99, 880, 987.77, 1046.5, 1174.66];
   var PENTA = [261.63, 293.66, 329.63, 392, 440, 523.25, 587.33, 659.25, 784, 880];
 
@@ -189,6 +189,8 @@
   window.IGAudio = {
     get: function () { return cfg; }, set: set, enable: enable, setHall: setHall, play: play,
     onChange: function (f) { listeners.push(f); }, supported: function () { return !!(window.AudioContext || window.webkitAudioContext); },
-    state: function () { return AC ? AC.state : 'none'; }, bed: function () { return bed ? bed.key : null; }
+    state: function () { return AC ? AC.state : 'none'; }, bed: function () { return bed ? bed.key : null; },
+    // 量一下目前輸出的音量（0–1 的 RMS）：給測試與設定頁確認「真的有聲音」用
+    meter: function () { if (!AC || !master) return 0; if (!an) { an = AC.createAnalyser(); an.fftSize = 1024; master.connect(an); } var d = new Float32Array(an.fftSize); an.getFloatTimeDomainData(d); var s = 0; for (var i = 0; i < d.length; i++) s += d[i] * d[i]; return Math.sqrt(s / d.length); }
   };
 })();
