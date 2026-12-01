@@ -472,7 +472,7 @@ h1.dc-hero, .dc-hero { padding-top: 16px; }
 .door-t { display: flex; align-items: center; gap: 0; font-size: 14px; }
 .door-t b { font-family: var(--zhserif); font-weight: 600; letter-spacing: .08em; }
 .door-t .dc-i { margin-left: 6px; color: var(--dc-muted); }
-.door small { font-size: 10px; letter-spacing: .16em; color: var(--dc-muted); margin-top: 2px; }
+.door small { font-size: 10px; letter-spacing: .1em; white-space: nowrap; color: var(--dc-muted); margin-top: 2px; }
 .door-bar { position: absolute; left: 0; bottom: 0; height: 2px; width: calc(var(--p) * 100%); transition: width .6s var(--ease); }
 .door.aff .door-bar { background: var(--dc-aff-soft); }
 .door.neg .door-bar { background: var(--dc-neg-soft); }
@@ -537,6 +537,15 @@ h1.dc-hero, .dc-hero { padding-top: 16px; }
 .quill-line i { display: block; height: 100%; width: 40%; background: var(--dc-accent); animation: quill 1.8s var(--ease) infinite; }
 .quill-line.sm { display: inline-block; width: 36px; margin: 0 8px 2px 0; vertical-align: middle; }
 @keyframes quill { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+.pg-wait { min-height: 20px; max-width: 300px; margin-top: 14px; font-size: 12px; line-height: 20px; color: var(--dc-text2); letter-spacing: .02em; text-wrap: balance; }
+.pg-wait:empty { visibility: hidden; }
+.pg-fail { margin-top: 10px; }
+.pg-fail .pg-why, .pg-err > .pg-why { max-width: 300px; margin: 0 auto 18px; font-size: 13px; line-height: 1.85; color: var(--dc-text2); text-wrap: pretty; }
+.pg-act { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.pg-fail > .dc-link { margin-top: 10px; color: var(--dc-text2) !important; text-decoration: underline; text-decoration-color: rgba(165, 175, 189, .35); text-underline-offset: 4px; }
+.sealed .pg-fail { margin-top: 12px; }
+.sealed .pg-fail .pg-why { margin-bottom: 14px; }
+.spk-err > .dc-link { display: flex; justify-content: center; margin-top: 6px; }
 .pg-err, .sealed { text-align: center; padding: 28px 14px; }
 .pg-err b, .sealed b { font-family: var(--zhserif); font-size: 16px; font-weight: 600; }
 .pg-err p, .sealed p { font-size: 12.5px; color: var(--dc-text2); margin: 8px 0 16px; line-height: 1.8; }

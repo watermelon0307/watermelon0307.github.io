@@ -240,17 +240,71 @@
     } catch (e) { AI.mode = 'demo'; AI.offline = true; }
     return AI.mode;
   };
-  AI.call = function (system, prompt, maxTokens) {
-    if (!DC.live) return Promise.reject(new Error('沒有連上 WARMTH（請從 App 裡打開）'));
-    const body = { system: String(system || '').slice(0, 8000), prompt: String(prompt || '').slice(0, 4000), maxTokens: clamp(Math.round(maxTokens || 900), 200, 2000) };
-    let timer = 0;
-    const to = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('等太久了（超過 90 秒）')), 90000); });
-    return Promise.race([W.api('/api/ai/design', { body }), to]).then((r) => {
-      clearTimeout(timer);
-      const t = r && typeof r.text === 'string' ? r.text.trim() : '';
-      if (!t) throw new Error('AI 沒有回覆內容');
-      return t;
-    }, (e) => { clearTimeout(timer); throw e; });
+  // 把後端回的失敗原因翻成一句說得出「怎麼了、接下來可以怎麼做」的話。
+  // 回傳的 Error 帶：why（原因代碼）、settings（到 AI 設定能不能解決）、again（值不值得自動再試一次）
+  const QUOTA = /quota|balance|credit|billing|insufficient|額度|餘額|余额|欠費|欠费/i;
+  AI.explain = function (e, sec) {
+    const d = (e && e.data) || {}, raw = String((e && e.message) || '').trim();
+    let why = (e && e.why) || d.why || '', st = +d.status || 0, msg = raw, settings = false, again = false;
+    if (raw === 'offline' || !DC.live) { why = 'offline'; msg = '沒有連上 WARMTH（請從 App 裡打開）。'; }
+    else if (why === 'timeout') { msg = '等了 ' + (sec || 90) + ' 秒，模型還沒寫完。可以再試一次；常常這樣的話，換一個快一點的模型，或把思考調低。'; settings = true; }
+    else if (why === 'length' || why === 'think' || why === 'filter') settings = true;   // 後端的說明已經完整，這裡只補「可以去 AI 設定處理」
+    else if (why === 'refusal') msg = raw.replace(/[。.]\s*$/, '') + '。可以再試一次，或換一個模型。';
+    else if (why === 'net') { msg = '連不上模型供應商。請檢查網路；一直這樣的話，到 AI 設定確認網址。'; settings = true; again = true; }
+    else if (why === 'provider' && QUOTA.test(raw)) { why = 'quota'; msg = '供應商說額度用完了。請到供應商的後台確認餘額，或換一把金鑰。'; settings = true; }
+    else if (why === 'http') {
+      const said = raw.replace(/^API 錯誤 \d+:\s*/, '').slice(0, 90);
+      if (st === 401 || st === 403) { why = 'key'; msg = '金鑰不對、過期，或沒有使用這個模型的權限。請到 AI 設定重新貼一次金鑰。'; settings = true; }
+      else if (st === 402 || QUOTA.test(raw)) { why = 'quota'; msg = '供應商說額度用完了。請到供應商的後台確認餘額，或換一把金鑰。'; settings = true; }
+      else if (st === 404) { why = 'model'; msg = '供應商找不到這個模型或網址。請到 AI 設定確認模型名稱。'; settings = true; }
+      else if (st === 429) { why = 'busy'; msg = '供應商說請求太頻繁。等幾秒再試一次。'; again = true; }
+      else if (st >= 500) { why = 'server'; msg = '模型供應商現在不太穩定。等一下再試一次。'; again = true; }
+      else { msg = '供應商不接受這個請求' + (said ? '：' + said : '') + '。可以換一個模型試試。'; settings = true; }
+    } else if (!why) { again = true; if (!msg) msg = '這次沒有生成成功。'; }
+    const err = new Error(msg);
+    err.why = why || 'unknown'; err.settings = settings; err.again = again; err.raw = raw;
+    return err;
+  };
+  // 呼叫 AI。opts：fast（最快出字，把模型的思考降到最低）、timeout（秒）、onRetry（自動再試一次之前通知畫面）、noRetry
+  // 失敗時先自動再試一次（只限值得再試的原因：連線中斷、供應商忙），再把說得出原因的錯誤丟出去。
+  AI.call = function (system, prompt, maxTokens, opts) {
+    opts = opts || {};
+    if (!DC.live) return Promise.reject(AI.explain(new Error('offline')));
+    const mt = clamp(Math.round(maxTokens || 900), 200, 2000);
+    const sec = opts.timeout || (mt >= 900 ? 150 : mt >= 450 ? 100 : 75);
+    const body = { system: String(system || '').slice(0, 8000), prompt: String(prompt || '').slice(0, 4000), maxTokens: mt, timeoutMs: sec * 1000 };
+    if (opts.fast) body.fast = true;
+    const once = () => {
+      let timer = 0;
+      // 後端會在 timeoutMs 到的時候取消對供應商的請求並回報；這裡多等 6 秒只是保險
+      const to = new Promise((_, rej) => { timer = setTimeout(() => { const e = new Error('timeout'); e.why = 'timeout'; rej(e); }, sec * 1000 + 6000); });
+      return Promise.race([W.api('/api/ai/design', { body }), to]).then((r) => {
+        clearTimeout(timer);
+        const t = r && typeof r.text === 'string' ? r.text.trim() : '';
+        if (!t) { const e = new Error('模型沒有輸出任何內容。請再試一次；一直這樣的話請換一個模型。'); e.why = 'empty'; throw e; }
+        AI.lastTruncated = !!(r && r.truncated);
+        return t;
+      }, (e) => { clearTimeout(timer); throw AI.explain(e, sec); });
+    };
+    const t0 = Date.now();
+    return once().catch((e) => {
+      if (opts.noRetry || !e.again || Date.now() - t0 > 45000) throw e;
+      if (opts.onRetry) try { opts.onRetry(e); } catch (er) { /* 略過 */ }
+      return new Promise((res) => setTimeout(res, e.why === 'busy' ? 3000 : 1200)).then(once);
+    });
+  };
+  // 要 JSON 的呼叫：讀不出來（或被截斷）就自動再要一次，第二次把額度放寬、把話說死
+  AI.callJSON = async function (system, prompt, maxTokens, read, opts) {
+    opts = opts || {};
+    for (let i = 0; i < 2; i++) {
+      const raw = await AI.call(system, i ? prompt + '\n\n（上一次的輸出不是完整的 JSON。這一次只輸出一個完整的 JSON 物件，前後不要有任何其他文字，內容精簡一點。）' : prompt, i ? Math.min(2000, Math.round(maxTokens * 1.4)) : maxTokens, opts);
+      const out = read(AI.json(raw), raw);
+      if (out) return out;
+      if (!i && opts.onRetry) try { opts.onRetry({ why: 'format' }); } catch (er) { /* 略過 */ }
+    }
+    const e = new Error('AI 回了內容，但不是約定的格式（可能寫到一半被截斷）。再試一次通常就好；一直這樣的話請換一個模型。');
+    e.why = 'format'; e.settings = true; e.again = false;
+    throw e;
   };
   AI.json = function (text) {
     if (!text) return null;

@@ -222,7 +222,8 @@
       const r = DC.Demo.line(s, Object.assign({}, st, { side: st.seat.slice(0, 3) }), fi);
       return r;
     }
-    const raw = await DC.ai.call(speakerSys(s, st.seat, segIx), speechPrompt(s, st, segIx), st.kind === 'free' || st.kind === 'poi-a' ? 500 : 1100);
+    const quick = st.kind === 'free' || st.kind === 'poi-a';   // 一句話的快問快答：請模型少想一點，先出字
+    const raw = await DC.ai.call(speakerSys(s, st.seat, segIx), speechPrompt(s, st, segIx), quick ? 500 : 1100, { fast: quick });
     const r = speechFrom(raw, p && p.name);
     if (!r.claims) r.claims = heurClaims(s, st.seat.slice(0, 3), r.text);
     return r;
@@ -245,15 +246,16 @@
   };
   R.genPrep = async function (s, side) {
     const P = s.prep[side];
-    P.status = 'loading'; P.error = '';
+    P.status = 'loading'; P.error = ''; P.errFix = false; P.again = false; P.since = Date.now(); P.skipped = false;
     DC.saveS();
+    const repaint = () => { if (s.prep[side] === P && DC.ui.view === 'prep') DC.views.prep.paint(); };
     try {
       let out;
       if (s.demo) { await sleep(side === 'aff' ? 1400 : 2100); out = DC.Demo.prep(s, side); }
       else {
         const q = R.prepPrompt(s, side);
-        const j = DC.ai.json(await DC.ai.call(q.system, q.prompt, 1200));
-        if (!j || !Array.isArray(j.args) || !j.args.length) throw new Error('AI 的準備稿格式不對');
+        // 第一次沒寫成（連線中斷、供應商忙、格式不對）會自動再試一次；畫面上老實說「正在再試一次」
+        const j = await DC.ai.callJSON(q.system, q.prompt, 1200, (x) => (x && Array.isArray(x.args) && x.args.length ? x : null), { onRetry() { P.again = true; repaint(); } });
         const seats = R.debaterKeys(s).filter((k) => k.slice(0, 3) === side);
         out = {
           stance: String(j.stance || '').slice(0, 120),
@@ -265,13 +267,20 @@
       if (s.prep[side] !== P) return;
       // 使用者自己坐的席位不替他說話：隊內討論裡拿掉那一席的台詞
       out.huddle = (out.huddle || []).filter((h) => s.seats[h.seat] !== 'user');
-      Object.assign(P, out, { status: 'ready', error: '' });
+      Object.assign(P, out, { status: 'ready', error: '', again: false });
       if (!R.userSide(s) || R.userSide(s) !== side) P.ready = true;
     } catch (e) {
-      P.status = 'error'; P.error = (e && e.message) || '準備失敗';
+      if (s.prep[side] !== P) return;
+      P.status = 'error'; P.error = (e && e.message) || '這次沒有寫成。'; P.errFix = !!(e && e.settings); P.again = false;
     }
     DC.saveS();
     if (DC.ui.view === 'prep') DC.views.prep.paint();
+  };
+  // 準備稿寫不出來時的退路：這一方不帶準備稿上場（辯手臨場發揮）；是你自己這一方的話，可以自己寫
+  R.skipPrep = function (s, side) {
+    const mine = R.userSide(s) === side;
+    s.prep[side] = Object.assign({}, s.prep[side], { status: 'ready', error: '', errFix: false, again: false, skipped: true, stance: '', args: mine ? [0, 1, 2].map(() => ({ title: '', reason: '', evidence: '' })) : [], anticipate: [], huddle: [], ready: !mine });
+    DC.saveS();
   };
   R.moreEvidence = async function (s, side, i) {
     const P = s.prep[side], a = P.args[i];
@@ -283,7 +292,7 @@
       else {
         const z = SIDES[side].zh;
         t = await DC.ai.call('你是' + z + '隊的備賽教練，只為' + z + '準備，看不到對方的資料。辯題：' + s.motion.title + '。' + z + '立場：' + (side === 'aff' ? s.motion.aff : s.motion.neg) + '。繁體中文，不捏造研究數據或出處。',
-          '為這個論點補一個具體、可以檢驗的生活例子或常識，40 字內，只輸出那一句：\n論點：' + a.title + '——' + a.reason, 300);
+          '為這個論點補一個具體、可以檢驗的生活例子或常識，40 字內，只輸出那一句：\n論點：' + a.title + '——' + a.reason, 300, { fast: true });
         t = cleanSpeech(t).split('\n')[0].slice(0, 120);
       }
       a.evidence = (a.evidence ? a.evidence + ' ' : '') + t;
@@ -345,7 +354,7 @@
       beginDeliver(s, st, r);
     }, (e) => {
       if (E.genTok !== key || S() !== s) return;
-      s.phase = 'error'; s.err = (e && e.message) || '生成失敗';
+      s.phase = 'error'; s.err = (e && e.message) || '這段發言沒有生成成功。'; s.errFix = !!(e && e.settings);
       DC.saveS();
       if (vis()) DC.views.chamber.paintPanel();
     });
@@ -532,14 +541,14 @@
     if (s.demo) { await sleep(500); return DC.Demo.drill(side, i, s); }
     const o = other(side), oz = SIDES[o].zh, z = SIDES[side].zh;
     const t = await DC.ai.call('你是「餘溫辯論社」' + oz + '隊的辯手，正在做賽前的模擬質詢。你只知道辯題與雙方立場，看不到' + z + '的準備稿。繁體中文。',
-      '辯題：' + s.motion.title + '\n' + z + '立場：' + (side === 'aff' ? s.motion.aff : s.motion.neg) + '\n請向' + z + '提出一個尖銳但有禮的質詢問題（35 字內），只輸出問題本身。' + (i ? '這是第 ' + (i + 1) + ' 題，換一個角度。' : ''), 300);
+      '辯題：' + s.motion.title + '\n' + z + '立場：' + (side === 'aff' ? s.motion.aff : s.motion.neg) + '\n請向' + z + '提出一個尖銳但有禮的質詢問題（35 字內），只輸出問題本身。' + (i ? '這是第 ' + (i + 1) + ' 題，換一個角度。' : ''), 300, { fast: true });
     return cleanSpeech(t).split('\n')[0].slice(0, 80);
   };
   R.drillFb = async function (s, side, q, a) {
     if (s.demo) { await sleep(400); return DC.Demo.drillFeedback(a); }
     const z = SIDES[side].zh;
     const t = await DC.ai.call('你是' + z + '隊的備賽教練，只為' + z + '準備。繁體中文，語氣溫和、具體。',
-      '辯題：' + s.motion.title + '\n對方的質詢：' + q + '\n我方辯手的回答：' + a + '\n用一句話（50 字內）評這個回答：哪裡好、下一次怎麼更穩。只輸出那一句。', 300);
+      '辯題：' + s.motion.title + '\n對方的質詢：' + q + '\n我方辯手的回答：' + a + '\n用一句話（50 字內）評這個回答：哪裡好、下一次怎麼更穩。只輸出那一句。', 300, { fast: true });
     return cleanSpeech(t).split('\n')[0].slice(0, 120);
   };
 
@@ -723,13 +732,11 @@
       if (s.demo || ruleOnly) { await sleep(ruleOnly ? 1400 : 1500 + i * 1300); r = DC.Demo.judge(s, J.id); }
       else {
         const q = R.judgePrompt(s, J);
-        const raw = await DC.ai.call(q.system, q.prompt, 1400);
-        r = R.normJudge(DC.ai.json(raw), s);
-        if (!r) throw new Error('評審回覆的格式讀不懂');
+        r = await DC.ai.callJSON(q.system, q.prompt, 1400, (x) => R.normJudge(x, s));
       }
       if (S() !== s) return;
       slot.result = r; slot.status = 'done';
-    } catch (e) { slot.status = 'error'; slot.error = (e && e.message) || '評分失敗'; }
+    } catch (e) { slot.status = 'error'; slot.error = (e && e.message) || '這份評分沒有完成。'; slot.errFix = !!(e && e.settings); }
     DC.saveS();
     if (DC.ui.view === 'judge') DC.views.judge.paint();
   };
