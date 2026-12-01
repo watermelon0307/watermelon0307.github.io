@@ -16,7 +16,7 @@
     chars: [], cid: null, ch: null, view: 'core', back: [],
     list: [], active: [], archived: [], pending: [], history: [],
     rules: [], unresolved: [], thread: null, facts: [], rel: null, album: null, conv: null,
-    filter: 'all', q: '', sort: 'time', tl: 'month', tlSel: null, loading: true, mock: false
+    filter: 'all', mat: null, q: '', sort: 'time', tl: 'month', tlSel: null, loading: true, mock: false
   };
 
   // ---------- 小工具 ----------
@@ -185,7 +185,7 @@
   }
   function render(anim) {
     var fn = VIEWS[S.view] || VIEWS.core;
-    if (window.MM3D && S.view !== 'core' && S.view !== 'stars') window.MM3D.unmount();
+    if (window.MM3D && S.view !== 'core' && S.view !== 'stars' && S.view !== 'gallery') window.MM3D.unmount();
     view.className = 'mm-view' + (S.view === 'stars' ? ' mm-starsv' : S.view === 'core' ? ' mm-corev' : '');
     if (S.loading) { view.innerHTML = '<div class="mm-empty" style="margin-top:160px"><b>Loading</b><span class="mm-think"><i></i><i></i><i></i></span></div>'; return; }
     view.innerHTML = fn();
@@ -262,9 +262,11 @@
     { k: 'promise', zh: '約定' }, { k: 'milestone', zh: '里程碑' }, { k: 'pinned', zh: '收藏', gold: true }, { k: 'mine', zh: '你確認的' }, { k: 'archived', zh: '封存' }
   ];
   function galleryList() {
-    var base = S.filter === 'archived' ? S.archived : S.active;
+    // 材質展台選了黑曜石＝看封存的記憶（封存的才是黑曜石）
+    var base = S.filter === 'archived' || S.mat === 'obsidian' ? S.archived : S.active;
     var q = S.q.trim().toLowerCase();
     var out = base.filter(function (m) {
+      if (S.mat && material(m) !== S.mat) return false;
       if (S.filter === 'pinned' && !m.pinned) return false;
       if (S.filter === 'mine' && !confirmed(m)) return false;
       if (KIND[S.filter] && m.kind !== S.filter) return false;
@@ -281,9 +283,20 @@
     if (k === 'mine') return S.active.filter(confirmed).length;
     return S.active.filter(function (m) { return m.kind === k; }).length;
   }
+  // 材質展台：六種材質的展品排成一排（3D），下面是名稱與件數；點一下只看那種材質，再點一次取消。
+  // 沒有 3D 的時候（退回輕量版）只剩文字按鈕，照樣能篩選。
+  var MAT_ORDER = ['crystal', 'amber', 'iris', 'fog', 'film', 'obsidian'];
+  function shelf() {
+    var cnt = {}; S.active.forEach(function (m) { var k = material(m); cnt[k] = (cnt[k] || 0) + 1; }); cnt.obsidian = S.archived.length;
+    return '<div class="mm-shelf"><div class="mm-stage" id="mstage"></div><div class="mm-shelfgrid" role="group" aria-label="依材質篩選">' + MAT_ORDER.map(function (k) {
+      return '<button class="mm-shelfb' + (S.mat === k ? ' on' : S.mat ? ' dim' : '') + '" data-m="mat" data-v="' + k + '" aria-pressed="' + (S.mat === k) + '" aria-label="' + MAT[k].zh + '，' + (cnt[k] || 0) + ' 件：' + MAT[k].note + '"><b>' + MAT[k].zh + '</b><small>' + (cnt[k] || 0) + '</small></button>';
+    }).join('') + '</div></div>';
+  }
   VIEWS.gallery = function () {
     var list = galleryList();
     var h = tabs() + head('01', 'Memory Gallery', '記憶展廳', 'TA 保存的每一段，都在這裡被好好陳列。點開展品可以看來源、修改、收藏、封存或匯出。');
+    h += shelf();
+    if (S.mat) h += '<p class="mm-shelfnote"><b>' + MAT[S.mat].zh + '</b>　' + MAT[S.mat].note + '<button class="mm-link" data-m="mat" data-v="' + S.mat + '">看全部</button></p>';
     h += '<div class="mm-tabs" style="position:static;padding-top:16px" role="tablist" aria-label="篩選">' + FILTERS.map(function (f) {
       return '<button class="mm-chip' + (f.gold ? ' gold' : '') + (S.filter === f.k ? ' on' : '') + '" data-m="filter" data-v="' + f.k + '">' + f.zh + '<b>' + countFor(f.k) + '</b></button>';
     }).join('') + '</div>';
@@ -295,6 +308,7 @@
     return h;
   };
   VIEWS.galleryAfter = function () {
+    mount3D('shelf');
     var q = document.getElementById('mq');
     if (q) q.addEventListener('input', function () {
       S.q = q.value; var pos = q.selectionStart;
@@ -521,6 +535,10 @@
     var el = document.getElementById('mstage'); if (!el) return;
     var run = function () {
       if (!window.MM3D) return;
+      if (mode === 'shelf') {                                     // 記憶展廳的材質展台：只負責畫，點選交給上面那排按鈕
+        if (!window.MM3D.mount(el, 'shelf', { nodes: [], edges: [], sel: S.mat }, {})) { var sh = el.closest('.mm-shelf'); if (sh) sh.classList.add('no3d'); }
+        return;
+      }
       var ok = window.MM3D.mount(el, mode, graph(mode === 'stars'), {
         pick: function (id) { if (mode === 'core') pop(id); else openMem(id); },
         long: function (id) { openMem(id); },
@@ -667,6 +685,7 @@
       case 'go': if (S.view === 'core') S.back = ['core']; go(v, false); return;
       case 'go-control': closeSheet(); go('control'); return;
       case 'filter': S.filter = v; render(); return;
+      case 'mat': S.mat = S.mat === v ? null : v; render(); return;
       case 'sort': S.sort = S.sort === 'imp' ? 'time' : 'imp'; render(); return;
       case 'mem': openMem(id); return;
       case 'add': openEdit(null); return;

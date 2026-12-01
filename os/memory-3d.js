@@ -4,9 +4,11 @@
  *        每段記憶是一顆繞著核心的展品，材質就是它在記憶展廳裡的材質：
  *        光學水晶（雙尖晶柱）、植物琥珀（包著葉子的水滴）、虹彩玻璃（三稜鏡）、霧面玻璃（海玻璃）、透明膠卷（一格底片）、黑曜石（薄片）。
  * stars：同一批展品散開成 3D 記憶宇宙，有關聯的用細線連起來。從核心進星圖時，展品是真的「飛」過去的（同一個場景）。
+ * shelf：記憶展廳頂端的材質展台——六種材質各一顆，排成一排慢慢轉；被選到的那顆浮起來。只負責畫，點選由 memory.js 的按鈕處理。
  *        背後的光暈沿用原本的視覺編碼：顏色＝分類、大小＝重要程度、透明度＝確認程度、金色描邊＝收藏、虛線外圈＝推測、玻璃圈＝封存。
  *
  * 對外介面和舊版一樣（memory.js 不用管後面是哪一套）：
+ *   MM3D.mount(el, 'shelf', { nodes: [], edges: [], sel: 目前選的材質|null }) → 'async'｜false（輕量版沒有展台）
  *   MM3D.mount(el, 'core'|'stars', { nodes:[{ id, mat, size, color, alpha, gold, dashed, glass, cat }], edges:[[a, b, 權重]] },
  *              { pick(id), long(id), flick(±1), pinch(), first() }) → true（舊版已同步掛好）｜'async'（引擎版：自己會在第一幀算好之後拿掉佔位的光球）
  *   MM3D.unmount()   MM3D.fly()（新記憶飛進核心）   MM3D.backend → 'w3d'|'lite'|''
@@ -112,6 +114,7 @@ function injectCss() {
     '.mm3d-host canvas{display:block;width:100%!important;height:100%!important;touch-action:none}' +
     '.mm-core .mm3d-host{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 20%,#000 74%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 20%,#000 74%,transparent 100%)}' +
     '.mm-starsv .mm3d-host{-webkit-mask-image:linear-gradient(180deg,transparent 40px,#000 190px);mask-image:linear-gradient(180deg,transparent 40px,#000 190px)}' +
+    '.mm-shelf .mm3d-host{pointer-events:none;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 24%,#000 64%,transparent 96%);mask-image:linear-gradient(180deg,transparent 0,#000 24%,#000 64%,transparent 96%)}' +
     '.mm-stage .mm-fallback{transition:opacity .6s}.mm-stage .mm-fallback.out{opacity:0}' +
     '@media (prefers-reduced-motion:reduce){.mm3d-host{transition:none}}';
   document.head.appendChild(st);
@@ -207,12 +210,24 @@ function assemble(R, core, spec, seedMat) {
     crystal: () => W3D.mat.opticalGlass({ variant: 'clear', tint: '#e6f1ff', thickness: 0.5, ior: 1.52, dispersion: 0, emissive: '#9ec2ff', emissiveIntensity: 0.14, side: T.FrontSide }),
     amber: () => W3D.mat.opticalGlass({ variant: 'clear', tint: '#f2a035', thickness: 1.1, ior: 1.54, dispersion: 0, emissive: '#ff9a2e', emissiveIntensity: 0.3, side: T.FrontSide }),
     iris: () => W3D.mat.opticalGlass({ variant: 'coated', tint: '#f0e6ff', thickness: 0.6, ior: 1.6, emissive: '#c79cff', emissiveIntensity: 0.16, side: T.FrontSide }),
-    fog: () => W3D.mat.frostedGlass({ tint: '#dbe7f3', roughness: 0.62, emissive: '#9db6d6', emissiveIntensity: 0.1, side: T.FrontSide }),
+    fog: () => W3D.mat.frostedGlass({ tint: '#e6eef7', roughness: 0.62, emissive: '#aebfd6', emissiveIntensity: 0.3, side: T.FrontSide }),      // 霧面玻璃透過去是暗的背景，要自己帶一點乳白的亮度
     film: () => W3D.mat.opticalGlass({ variant: 'clear', tint: '#a8743f', thickness: 0.3, ior: 1.48, dispersion: 0, sparkle: 0.2, emissive: '#b97c40', emissiveIntensity: 0.14, side: T.FrontSide }),
     obsidian: () => W3D.mat.lacquer({ color: '#0d0e14' }),
     amber_leaf: () => { const m = new T.MeshStandardMaterial({ color: '#2b1d0c', roughness: 0.85, side: T.DoubleSide }); return m; }
   };
   R.layer = new T.Group(); R.layer.name = 'mm:nodes'; world.add(R.layer);
+  // ── 材質展台（記憶展廳用）：六種材質各一顆。pose＝擺出最好看的角度，外層慢慢自轉 ──
+  const shelf = new T.Group(); shelf.name = 'mm:shelf'; shelf.visible = false; scene.add(shelf); R.shelf = shelf;
+  const POSE = { crystal: [0.18, 0, 0.3], amber: [0.1, 0, -0.12], iris: [0.5, 0.5, 0.2], fog: [1.0, 0, 0.2], film: [1.45, 0, 0.12], obsidian: [1.05, 0.4, 0.1] };
+  const HALO = { crystal: '#a9c8ff', amber: '#ffb45c', iris: '#c9a6ff', fog: '#b7c9de', film: '#d19a62', obsidian: '#8fa0c4' };
+  R.shelfItems = MAT_KEYS.map((k) => {
+    const g = new T.Group(), pose = new T.Group(); pose.rotation.set(POSE[k][0], POSE[k][1], POSE[k][2]); g.add(pose);
+    pose.add(new T.Mesh(geo[k], R.mats[k]()));
+    if (k === 'amber') pose.add(new T.Mesh(geo.amber_leaf, R.mats.amber_leaf()));
+    const halo = W3D.fx.halo(HALO[k], 1.7, 0.2); halo.material.depthTest = false; halo.renderOrder = 4; g.add(halo);
+    shelf.add(g);
+    return { k, g, halo, s: 0, y: 0, a: 0 };
+  });
   // 新記憶飛進來時用的那一顆
   const fly = new T.Mesh(geo.crystal, R.mats.crystal()); fly.visible = false; fly.scale.setScalar(0.26); scene.add(fly);
   const flyGlow = W3D.fx.halo('#ffe2b0', 0.9, 0.7); fly.add(flyGlow); R.flyMesh = fly;
@@ -275,7 +290,27 @@ function rebuild(R) {
 /* ───────────────────────── 每一幀 ───────────────────────── */
 const _m = { ready: false };
 function scratch() { if (_m.ready) return _m; _m.mat = new T.Matrix4(); _m.q = new T.Quaternion(); _m.q2 = new T.Quaternion(); _m.s = new T.Vector3(); _m.v = new T.Vector3(); _m.size = new T.Vector2(); _m.ready = true; return _m; }
+// 材質展台：鏡頭固定，六顆展品對齊下面那排按鈕（六等分、左右各留 14px）
+function frameShelf(R, dt, t) {
+  const cam = R.stage.camera, slow = W3D.reduced ? 0.15 : 1, k = 1 - Math.exp(-dt * 9), S = scratch();
+  if (Math.abs(cam.fov - 26) > 0.01) { cam.fov = 26; cam.updateProjectionMatrix(); }
+  cam.position.set(0, 0.2, 7); cam.lookAt(0, -0.34, 0);            // 展品放在上半部，下面留給名稱與件數
+  const w = Math.max(1, R.host.clientWidth), h = Math.max(1, R.host.clientHeight), unit = h / (2 * 7 * Math.tan(13 * Math.PI / 180)), dx = ((w - 28) / 6) / unit;
+  R.shelfItems.forEach((it, i) => {
+    const on = R.sel === it.k, dim = R.sel && !on;
+    it.s += ((on ? 0.92 : dim ? 0.62 : 0.76) - it.s) * k; it.y += ((on ? 0.2 : 0.02) - it.y) * k; it.a += ((on ? 0.5 : dim ? 0.07 : 0.2) - it.a) * k;
+    it.g.position.set((i - 2.5) * dx, it.y + (W3D.reduced ? 0 : Math.sin(t * 0.9 + i * 1.1) * 0.025), 0);
+    // 扁的展品（膠卷、黑曜石）整圈轉的話有一半時間只看得到側邊，改成左右擺
+    it.g.rotation.y = it.k === 'film' || it.k === 'obsidian' ? Math.sin(t * (on ? 0.9 : 0.5) * slow + i) * 0.75 : t * (on ? 0.7 : 0.32) * slow + i * 0.9;
+    it.g.scale.setScalar(Math.max(1e-4, it.s));
+    it.halo.material.opacity = it.a;
+  });
+  R.stage.renderer.getDrawingBufferSize(S.size);
+  const px = S.size.y / h;
+  R.far.material.uniforms.uT.value = t; R.far.material.uniforms.uScale.value = px * 6;
+}
 function frame(R, dt, t) {
+  if (R.mode === 'shelf') return frameShelf(R, dt, t);
   const st = R.st, S = scratch(), core = R.mode === 'core', slow = W3D.reduced ? 0.15 : 1;
   // 轉動：手放開之後慢慢回到自轉
   if (!R.drag) { st.ry += (st.vy + 0.13 * slow) * dt; st.vy *= Math.pow(0.02, dt); st.rx += st.vx * dt; st.vx *= Math.pow(0.004, dt); }
@@ -428,8 +463,19 @@ function attach(R, el, mode, graph, cb) {
   const first = !R.mode, modeChanged = R.mode !== mode;
   if (R.host.parentNode !== el) { el.appendChild(R.host); R.st.touched = false; }      // 換了一個新的 #mstage＝頁面重畫過，提示文字也是新的
   R.cb = cb || {};
+  R.sel = graph.sel || null;
+  const shelfMode = mode === 'shelf';
+  R.world.visible = !shelfMode; R.shelf.visible = shelfMode; R.host.style.pointerEvents = shelfMode ? 'none' : '';
+  if (shelfMode) {
+    if (modeChanged) { R.mode = mode; R.shelfItems.forEach((it) => { it.s = 0; it.a = 0; }); }
+    R.stage.resize(); R.stage.start(); R.stage.fps = 30;
+    requestAnimationFrame(() => requestAnimationFrame(() => R.host.classList.add('on')));
+    return;
+  }
   if (modeChanged) {
+    const fromShelf = R.mode === 'shelf';
     R.mode = mode; const st = R.st;
+    if (fromShelf) { st.z = null; R.tr = null; R.nodes.forEach((n) => { n.k = 0; }); }       // 從展台回來：鏡頭直接就位，展品重新散開
     st.minD = mode === 'core' ? 6 : 3.5; st.maxD = mode === 'core' ? 10 : 18; st.dist = mode === 'core' ? 8.2 : 9; st.hi = -1; st.touched = false;
     if (first) { st.z = st.dist; st.k = mode === 'core' ? 0.2 : 0; const C = R.cam; if (mode !== 'core') { C.fov = 50; C.y = 0.4; C.look = 0; C.wy = 0; } }
   }
@@ -446,7 +492,7 @@ function attach(R, el, mode, graph, cb) {
 function mount(el, mode, graph, cb) {
   const my = ++seq; clearTimeout(idleT);
   last = { el, mode, graph, cb };
-  if (backend === 'lite') return liteMount(my);
+  if (backend === 'lite') return mode === 'shelf' ? false : liteMount(my);
   if (rt) { try { attach(rt, el, mode, graph, cb); return 'async'; } catch (e) { console.warn('[MM3D]', e); return toLite('attach') && 'async'; } }
   if (!building) building = build(el).then((R) => { rt = R; backend = 'w3d'; building = null; return R; }, (e) => { building = null; throw e; });
   building.then((R) => {
@@ -484,6 +530,7 @@ function toLite(why) {
   return true;
 }
 function liteMount(my) {
+  if (last && last.mode === 'shelf') { const sh = last.el.closest && last.el.closest('.mm-shelf'); if (sh) sh.classList.add('no3d'); return false; }   // 輕量版沒有材質展台：收成只剩文字按鈕
   const go = () => {
     if (my !== seq || !last || !last.el.isConnected || !window.MM3DLite) return false;
     const ok = window.MM3DLite.mount(last.el, last.mode, last.graph, last.cb);

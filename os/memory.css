@@ -315,3 +315,19 @@
 
 /* 3D 引擎版才有的說明（退回輕量版時 memory-3d.js 會在 <html> 標上 data-mm3d="lite:…"） */
 html[data-mm3d^="lite"] .mm-only3d { display: none; }
+
+/* 記憶展廳的材質展台：上面是 3D 的六種展品，下面一排是名稱與件數（也是篩選按鈕） */
+.mm-shelf { position: relative; height: 150px; margin: 4px 0 0; }
+.mm-shelf .mm-stage { position: absolute; inset: 0; touch-action: pan-y; pointer-events: none; }
+.mm-shelfgrid { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 0 14px; }
+.mm-shelfb { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; padding: 0 0 10px; border-radius: 14px; transition: opacity .3s, background .3s; }
+.mm-shelfb b { font: 500 10.5px/1.2 var(--sans); color: var(--sub); white-space: nowrap; }
+.mm-shelfb small { font: 500 10px/1 var(--mono); color: var(--dim); }
+.mm-shelfb.on { background: linear-gradient(180deg, rgba(174, 200, 245, 0) 35%, rgba(174, 200, 245, .12)); box-shadow: inset 0 -1.5px 0 var(--glow); }
+.mm-shelfb.on b { color: var(--ink); }
+.mm-shelfb.on small { color: var(--glow); }
+.mm-shelfb.dim { opacity: .5; }
+.mm-shelf.no3d { height: 58px; }
+.mm-shelfnote { margin: 10px 20px 0; font-size: 12px; color: var(--sub); display: flex; align-items: baseline; gap: 4px; }
+.mm-shelfnote b { color: var(--ink); font-weight: 500; }
+.mm-shelfnote .mm-link { margin-left: auto; }
