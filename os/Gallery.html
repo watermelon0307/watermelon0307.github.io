@@ -13,23 +13,30 @@
   <div class="ig-bg" aria-hidden="true"></div>
   <header class="ig-top">
     <button class="ig-ic" data-g="back" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <button class="ig-title" data-g="halls" aria-label="選擇展館"><small id="ighen">INNER GALLERY · MIDNIGHT OVERTURE</small><b id="ighzh">午夜序曲</b></button>
+    <button class="ig-title" data-g="halls" aria-label="選擇展館"><small id="ighen">INNER GALLERY · 心象美術館</small><b id="ighzh">午夜序曲</b><em id="ighno">EXHIBITION 01 · MIDNIGHT OVERTURE</em></button>
     <button class="ig-ic" data-g="day" aria-label="切換日夜"><svg viewBox="0 0 24 24" id="igdayic"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
     <button class="ig-ic ig-av" data-g="who" aria-label="選擇角色"><img id="igav" alt=""></button>
   </header>
-  <section class="ig-stage" id="igstage" aria-label="心象作品，可以拖曳旋轉、點晶體看數值"><div class="ig-labels" id="iglabels" aria-hidden="true"></div></section>
+  <section class="ig-stage" id="igstage" aria-label="心象作品，可以拖曳旋轉、點晶體看數值"><div class="ig-labels" id="iglabels"></div></section>
   <div class="ig-cap" id="igcap"></div>
   <nav class="ig-cats" id="igcats" aria-label="狀態分類"></nav>
   <div class="ig-vals" id="igvals" role="list"></div>
   <div class="ig-tools" id="igtools"></div>
-  <footer class="ig-foot"><span>角色模擬參數 · 不是心理診斷</span><span class="ig-links"><button data-g="chron">時間軸</button><button data-g="coll">收藏</button><button data-g="capture">匯出</button><button data-g="settings">設定</button><button data-g="more">更多</button></span></footer>
+  <footer class="ig-foot"><span>角色模擬參數，不是心理診斷</span><span class="ig-links"><button data-g="chron">時間軸</button><button data-g="coll">收藏</button><button data-g="capture">匯出</button><button data-g="settings">設定</button><button data-g="more">更多</button></span></footer>
   <div id="igsheet" class="ig-sheetwrap" hidden></div>
   <div id="igtoast" class="ig-toast" role="status" aria-live="polite"></div>
 </div>
 <script src="state-engine.js"></script>
+<script src="gallery-audio.js"></script>
+<script src="gallery-ui-glyphs.js"></script>
+<script src="gallery-ui.js"></script>
 <script src="gallery.js"></script>
+<script src="gallery-settings.js"></script>
+<script src="gallery-archive.js"></script>
+<script src="gallery-chronicle.js"></script>
 <script src="gallery-atelier.js"></script>
 <script src="gallery-parallel.js"></script>
 <script type="module" src="gallery-3d.js"></script>
+<link rel="stylesheet" href="gallery-ui.css">
 </body>
 </html>

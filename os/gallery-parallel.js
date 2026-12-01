@@ -1280,10 +1280,12 @@
       case 'a-view': atlasView(v); break;
       case 'a-open': atlasOpen(+v); break;
       case 'i-snd':
+        if (IGX.A11Y && IGX.A11Y.soundOff) { toast('音效已在設定裡關閉'); break; }
         I.snd = !I.snd; b.classList.toggle('on', I.snd); b.setAttribute('aria-checked', String(I.snd));
         break;
       case 'i-go':
         var ac = I.snd ? makeAudio() : null;   // 要在點擊當下建立，瀏覽器才允許出聲
+        if (ac && window.IGAudio && window.IGAudio.get().on) window.IGAudio.enable(false);   // 沉浸空間有自己的環境聲，避免和展館的環境音疊在一起
         if (I.snd && !ac) toast('這台裝置沒辦法播放環境聲');
         IGX.closeSheet();
         setTimeout(function () { enterImmersion(ac); }, REDUCE ? 20 : 300);

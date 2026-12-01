@@ -43,6 +43,8 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
 @keyframes drift{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(18px,-14px) scale(1.08)}}
 @keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
 @keyframes spin{to{transform:rotate(360deg)}}
+@keyframes rbw{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+.rbw{display:inline-flex;align-items:center;gap:2px;height:12px;margin-left:6px}.rbw i{width:2px;height:12px;border-radius:1px;background:currentColor;transform-origin:50% 50%;animation:rbw .9s ease-in-out infinite}.rbw i:nth-child(2){animation-delay:-.2s}.rbw i:nth-child(3){animation-delay:-.45s}.rbw i:nth-child(4){animation-delay:-.7s}.rbw i:nth-child(5){animation-delay:-.1s}@media (prefers-reduced-motion:reduce){.rbw i{animation:none}}
 @keyframes eq{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
 @keyframes tw{0%,100%{opacity:.2}50%{opacity:1}}
 @keyframes hint{0%,100%{transform:translateX(0)}50%{transform:translateX(-7px)}}
@@ -481,8 +483,8 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
     <span style="font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums">{{pill.time}}</span>
   </button>
 
-  <button aria-label="關閉面板" sc-camel-on-click="{{closeSheet}}" style="position: absolute; inset: 0; background: rgba(4,6,18,.5); opacity: {{sh.scrim}}; pointer-events: {{sh.pe}}; visibility: {{sh.vis}}; transition: opacity .35s, visibility .35s"></button>
-  <div class="gls" role="dialog" aria-label="{{sh.title}}" style="position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 18px 28px; box-sizing: border-box; border-radius: 30px 30px 0 0; color: #EAF1FF; transform: {{sh.t}}; visibility: {{sh.vis}}; transition: transform .48s cubic-bezier(.2,1,.3,1), visibility .48s; display: flex; flex-direction: column; gap: 14px">
+  <button aria-label="關閉面板" sc-camel-on-click="{{closeSheet}}" style="position: absolute; z-index: 12; inset: 0; background: rgba(4,6,18,.5); opacity: {{sh.scrim}}; pointer-events: {{sh.pe}}; visibility: {{sh.vis}}; transition: opacity .35s, visibility .35s"></button>
+  <div class="gls" role="dialog" aria-label="{{sh.title}}" style="position: absolute; z-index: 12; left: 0; right: 0; bottom: 0; padding: 10px 18px 28px; box-sizing: border-box; border-radius: 30px 30px 0 0; color: #EAF1FF; transform: {{sh.t}}; visibility: {{sh.vis}}; transition: transform .48s cubic-bezier(.2,1,.3,1), visibility .48s; display: flex; flex-direction: column; gap: 14px">
     <div style="width: 40px; height: 4px; margin: 0 auto; border-radius: 2px; background: rgba(255,255,255,.22)"></div>
     <div style="font-size: 17px; font-weight: 800">{{sh.title}}</div>
     <sc-if value="{{sh.more}}" hint-placeholder-val="{{true}}">
@@ -582,12 +584,12 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
     <div aria-hidden="true" style="position: absolute; left: 26px; right: 26px; top: 24px; bottom: -22px; border-radius: 40px; background: rgba(30,44,92,.42); box-shadow: inset 0 0 0 1px rgba(190,215,255,.08)"></div>
     <div aria-hidden="true" style="position: absolute; left: 13px; right: 13px; top: 12px; bottom: -11px; border-radius: 40px; background: rgba(34,50,102,.64); box-shadow: inset 0 0 0 1px rgba(190,215,255,.1)"></div>
     <div role="dialog" aria-label="{{cc.title}}" class="gls" style="position: relative; padding: 24px 22px 22px; border-radius: 40px; background: radial-gradient(90% 50% at 50% 0%, {{cc.tint}}, rgba(0,0,0,0) 70%), linear-gradient(rgba(255,255,255,.1), rgba(255,255,255,0) 120px), rgba(22,34,76,.86); display: flex; flex-direction: column; align-items: center; text-align: center">
-      <div style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .22em; color: #9FCAFF"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg>餘溫語音 · HD</div>
+      <div style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .22em; color: #9FCAFF"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg>{{cc.kind}}<span class="rbw" aria-hidden="true" style="display: {{cc.ringOn}}"><i></i><i></i><i></i><i></i><i></i></span></div>
       <div style="position: relative; width: 168px; height: 168px; margin-top: 18px; display: flex; align-items: center; justify-content: center">
         <span aria-hidden="true" style="position: absolute; inset: 0; border-radius: 50%; background: rgba(255,255,255,.04); box-shadow: inset 0 3px 14px rgba(0,0,0,.45), inset 0 0 0 1px rgba(190,215,255,.08)"></span>
         <span aria-hidden="true" class="rip" style="position: absolute; inset: 18px; border-radius: 50%; box-shadow: 0 0 0 2px {{cn.bg}}"></span>
         <span aria-hidden="true" class="rip rip2" style="position: absolute; inset: 18px; border-radius: 50%; box-shadow: 0 0 0 2px {{cn.bg}}"></span>
-        <span style="position: relative; width: 126px; height: 126px; border-radius: 63px; background: {{cn.bg}}; color: {{cn.ink}}; display: flex; align-items: center; justify-content: center; font-size: 48px; font-weight: 800; box-shadow: 0 0 0 4px rgba(255,255,255,.1), 0 18px 36px -12px rgba(0,0,0,.7)">{{cn.mark}}</span>
+        <span style="position: relative; width: 126px; height: 126px; border-radius: 63px; background: {{cn.bg}}; color: {{cn.ink}}; display: flex; align-items: center; justify-content: center; font-size: 48px; font-weight: 800; box-shadow: 0 0 0 4px rgba(255,255,255,.1), 0 18px 36px -12px rgba(0,0,0,.7)">{{cn.mark}}<span aria-hidden="true" style="position: absolute; inset: 0; border-radius: 63px; background: {{cn.pic}}; pointer-events: none"></span></span>
       </div>
       <div style="font-size: 30px; line-height: 38px; font-weight: 800; letter-spacing: .04em; margin-top: 14px">{{cc.name}}</div>
       <div style="font-size: 14px; color: #AEBCDC; margin-top: 4px">{{cc.sub}}<sc-if value="{{cc.dots}}" hint-placeholder-val="{{true}}"><span class="d1" style="display: inline-block">.</span><span class="d2" style="display: inline-block">.</span><span class="d3" style="display: inline-block">.</span></sc-if></div>
@@ -2175,6 +2177,9 @@ class Component extends DCLogic {
     const liveOn = !!c && (c.phase === 'live' || c.phase === 'ended') && !s.mini;
     const pillOn = !!c && c.phase === 'live' && s.mini;
     const out = !!c && c.dir === 'out';
+    const ringShown = !!c && c.phase === 'ring';
+    let ringKind = s.vid ? '餘溫視訊' : '餘溫語音', ringTone = false;
+    if (ringShown && out) { try { const R = window.top.YWRing, rs = R && R.state(); if (rs && rs.tone && (rs.playing || rs.pending)) { ringKind = R.toneName(rs.tone); ringTone = true; } } catch (e) { /* 略過 */ } }
     const tg = (on) => ({ bg: on ? '#FFFFFF' : 'rgba(255,255,255,.12)', ink: on ? '#0A1330' : '#FFFFFF' });
     const hexA = (h, a) => { const n = parseInt(h.slice(1), 16); return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; };
     const DAY = 86400000, today = new Date(); today.setHours(0, 0, 0, 0);
@@ -2222,7 +2227,7 @@ class Component extends DCLogic {
       rows: sorted.map((k) => { const m = lastOf(k), n = s.unread[k] || 0; return { name: C[k].nicks[s.npc[k].nick], mark: C[k].mark, bg: C[k].av[s.npc[k].av % 4], ink: C[k].ink, ringB: C[k].ringB, deco: C[k].deco, decoC: C[k].decoC, prev: s.typing === k ? '輸入中…' : preview(k), prevC: s.typing === k ? '#7FE3BD' : (n ? '#C9D3F0' : '#7889B0'), time: m ? this.hm(m.ts) : '', lis: s.together === k, n, bT: n ? 'scale(1)' : 'scale(0)', aria: C[k].name + (n ? '，' + n + ' 則未讀' : ''), open: () => this.openChat(k) }; }),
       openNew: () => this.setState({ sheet: 'new' }),
       newOpts: this.ORDER.map((k) => ({ n: '邀請 ' + C[k].name + ' 一起聽', d: s.together === k ? '正在一起聽' : '直接在聊天室送出邀請', mark: C[k].mark, bg: C[k].av[s.npc[k].av % 4], ink: C[k].ink, run: () => { this.openChat(k); this.later(560, () => this.invite(k)); } })),
-      chv: { t: s.view === 'chat' ? 'none' : 'translateX(104%)', vis: s.view === 'chat' ? 'visible' : 'hidden', shift: (s.side ? -60 : (s.sdrag ? s.sdx * 0.18 : 0)).toFixed(1), shTr: s.sdrag ? 'none' : 'transform .45s cubic-bezier(.2,.9,.2,1)', tabOp: s.side ? 0 : 1, hintOp: s.hint && s.view === 'chat' && !s.side ? 1 : 0 },
+      chv: { t: s.view === 'chat' ? 'none' : 'translateX(104%)', vis: s.view === 'chat' ? 'visible' : 'hidden', shift: (s.side ? -60 : (s.sdrag ? s.sdx * 0.18 : 0)).toFixed(1), shTr: s.sdrag ? 'none' : 'transform .45s cubic-bezier(.2,.9,.2,1)', tabOp: s.side ? 0 : 1, hintOp: s.hint && !s.call && s.view === 'chat' && !s.side ? 1 : 0 },
       toInbox: () => this.setState({ view: 'inbox', side: false, sheet: '' }),
       t, npc: { name, mark: ch.mark, bg: ch.av[np.av % 4], ink: ch.ink, ringB: ch.ringB, deco: ch.deco, decoC: ch.decoC, dot: ch.dot, sig: ch.sigs[np.sig], line: s.typing === who ? '輸入中…' : (lbOn ? '和你一起聽〈' + lsong.t + '〉' : ch.status + ' · ' + ch.sigs[np.sig]), lineC: s.typing === who || lbOn ? '#7FE3BD' : t.muted },
       msgs, typing: s.typing === who, draft: s.draft, ph: '傳訊息給 ' + name + '…',
@@ -2260,6 +2265,7 @@ class Component extends DCLogic {
         { n: '照片', icon: 'M4 6.5h16v11H4zM4 15l4.5-4.5 4 4 2.5-2.5L20 17M15.5 9.5h.01', bg: 'rgba(111,180,255,.18)', ic: '#9FCAFF', run: () => { const tone = (s.seq % 3) + 1; this.setState({ sheet: '', lastImg: tone }); this.push(who, [{ from: 'me', text: '', img: true, tone }]); } },
         { n: '語音', icon: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z', bg: 'rgba(95,224,176,.16)', ic: '#7FE3BD', run: () => this.callOut(false) },
         { n: '視訊', icon: 'M3.5 7.5h11v9h-11zM14.5 10.5l6-3v9l-6-3z', bg: 'rgba(157,140,255,.18)', ic: '#C7BCFF', run: () => this.callOut(true) },
+        { n: '鈴聲與手機', icon: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2 2 0 0 0 4 0', bg: 'rgba(255,201,168,.2)', ic: '#FFD9C7', run: () => { if (typeof this.ringPick === 'function') this.ringPick(); else { this.setState({ sheet: '' }); this.flash('從 WARMTH OS 打開聊天才能設定鈴聲'); } } },
         { n: '心情好感', icon: 'M12 20.3s-7.4-4.6-7.4-10.1A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.4 2.6c0 5.5-7.4 10.1-7.4 10.1z', bg: 'rgba(255,159,186,.16)', ic: '#FF9FBA', run: () => this.setState({ sheet: '', side: true, hint: false }) },
         { n: '快速美化', icon: 'M4 20l9.5-9.5M13.5 10.5l2.2-2.2 1.5 1.5-2.2 2.2zM17 3.5v2.5M15.75 4.75h2.5M20.5 8v2M19.5 9h2M8.5 4v2M7.5 5h2', bg: 'rgba(255,159,186,.18)', ic: '#FFC9D6', run: () => this.lkOpen() },
         { n: '表情包', icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14.5c1.9 2 5.1 2 7 0M9 9.5h.01M15 9.5h.01', bg: 'linear-gradient(135deg, rgba(255,214,120,.3), rgba(255,159,186,.26))', ic: '#FFE7B0', run: () => this.setState({ sheet: '', stkMgr: true }) },
@@ -2276,10 +2282,10 @@ class Component extends DCLogic {
       profSide: () => { this.setState({ prof: false }); this.later(240, () => this.setState({ side: true, hint: false })); },
       profCall: () => { this.setState({ prof: false }); this.later(420, () => this.callOut(false)); },
       profListen: () => { this.setState({ prof: false }); this.later(300, () => this.invite()); },
-      cn: { name: cw.nicks[cnp.nick], mark: cw.mark, bg: cw.av[cnp.av % 4], ink: cw.ink },
+      cn: { name: cw.nicks[cnp.nick], mark: cw.mark, bg: cw.av[cnp.av % 4], ink: cw.ink, pic: cw.pic ? 'url("' + String(cw.pic).replace(/["\\\n\r]/g, '') + '") center/cover no-repeat' : 'none' },
       accept: this.accept, decline: this.decline, quick: this.quick, hangup: this.hangup,
       expand: () => this.setState({ mini: false }),
-      cc: { op: cardOn ? 1 : 0, vis: cardOn ? 'visible' : 'hidden', t: cardOn ? 'none' : 'translateY(40px) scale(.9)', title: out ? '正在呼叫 ' + cw.name : cw.name + ' 來電', name: cw.nicks[cnp.nick], sub: c && c.phase === 'refused' ? '對方忙線中，請稍後再撥' : (out ? (s.vid ? '正在發起視訊' : '正在撥號') : '語音來電'), dots: !!c && c.phase === 'ring', tint: hexA(cw.av[cnp.av % 4], 0.5), incoming: !!c && c.dir === 'in', cancel: out ? '取消' : '拒絕' },
+      cc: { op: cardOn ? 1 : 0, vis: cardOn ? 'visible' : 'hidden', t: cardOn ? 'none' : 'translateY(40px) scale(.9)', title: out ? '正在呼叫 ' + cw.name : cw.name + ' 來電', kind: ringKind, ringOn: ringTone ? 'inline-flex' : 'none', name: cw.nicks[cnp.nick], sub: c && c.phase === 'refused' ? '對方忙線中，請稍後再撥' : (out ? (s.vid ? '正在發起視訊' : '正在撥號') : '語音來電'), dots: !!c && c.phase === 'ring', tint: hexA(cw.av[cnp.av % 4], 0.5), incoming: !!c && c.dir === 'in', cancel: out ? '取消' : '拒絕' },
       live: { op: liveOn ? 1 : 0, vis: liveOn ? 'visible' : 'hidden', t: liveOn ? 'none' : 'scale(1.06)', wave: liveNow && !s.mute && !vidOn ? 'wave' : '', kind: s.vid ? '餘溫視訊 · HD' : '餘溫語音 · HD', kindIc: s.vid ? 'M3.5 7.5h11v9h-11zM14.5 10.5l6-3v9l-6-3z' : 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z', vOp: vidOn ? 1 : 0, aOp: vidOn ? 0 : 1, aT: vidOn ? 'scale(.86)' : 'none', hT: vidOn ? 'translateY(-48px) scale(.84)' : 'none', panelOp: vidOn ? 1 : 0, px: pc.x.toFixed(1), py: pc.y.toFixed(1), ps: vidOn ? 1 : 0.6, pOp: vidOn ? 1 : 0, pVis: vidOn ? 'visible' : 'hidden', pTxt: s.mute ? '已靜音' : '你', ptr: s.pipD ? 'opacity .4s' : 'transform .5s cubic-bezier(.2,1.1,.3,1), opacity .4s, visibility .4s', endOp: c && c.phase === 'ended' ? 0.4 : 1, status: c && c.phase === 'ended' ? '通話結束 · ' + this.dur(s.secs) : this.dur(s.secs) },
       pill: { t: pillOn ? 'none' : 'scale(.4)', op: pillOn ? 1 : 0, vis: pillOn ? 'visible' : 'hidden', time: this.dur(s.secs), y: s.view === 'chat' && !s.side ? (lbOn ? 136 : 78) : 66 },
       muteStr: s.mute ? 'true' : 'false', muteBg: mu.bg, muteInk: mu.ink, toggleMute: () => this.setState({ mute: !s.mute }),
@@ -2287,7 +2293,7 @@ class Component extends DCLogic {
       vidStr: s.vid ? 'true' : 'false', vidBg: vb.bg, vidInk: vb.ink, toggleVid: () => { if (liveNow) this.setState({ vid: !s.vid, spk: !s.vid ? true : s.spk }); },
       msgCall: () => { const k = c ? c.who : who; this.setState({ mini: true, view: 'chat', who: k, side: false, sheet: '', prof: false, unread: Object.assign({}, s.unread, { [k]: 0 }) }); this.later(520, () => { const el = document.getElementById('draft'); if (el) el.focus(); }); },
       pipDown: this.pipDown, cvMove: this.cvMove, cvUp: this.cvUp,
-      toast: { t: s.toast.on ? 'translateY(0)' : 'translateY(-80px)', op: s.toast.on ? 1 : 0, text: s.toast.text }
+      toast: { t: s.toast.on && !ringShown ? 'translateY(0)' : 'translateY(-80px)', op: s.toast.on && !ringShown ? 1 : 0, text: s.toast.text }
     };
   }
 }

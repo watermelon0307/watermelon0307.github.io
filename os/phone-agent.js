@@ -1,0 +1,970 @@
+/* WARMTH OS：讓 TA 操作／鎖住手機（外殼頁載入，掛在 top 的 window.YWPhoneAgent 與 window.YWPhoneActions）
+   ──────────────────────────────────────────────────────────────
+   誠實的範圍：餘溫是網頁，瀏覽器不能控制、鎖住你真的 iPhone／Android。
+   這裡控制的是「餘溫裡的手機」（WARMTH OS 這支虛擬手機）：打開裡面的 App、寫備忘、設鬧鐘與計時、放歌、換主題、跳提醒、鎖住虛擬手機。
+
+   全部預設關閉，每位角色分開授權：
+     - 允許 TA 操作手機：AI 的系統提示才會加上可用動作清單；TA 在回覆最後加 [[手機 鬧鐘=07:30 備註=起床]] 這種標記
+     - 允許 TA 鎖手機：同上，多一個 [[手機 鎖機=15 條件=跟我說晚安 留言=…]]
+   前端收到 TA 的訊息時解析標記，只執行「白名單內、這位角色已授權、這類動作有開」的動作；
+   執行前在畫面上跳一張「TA 想幫你……」小卡（每次問我／直接執行），執行後顯示結果，全部記在本機紀錄。
+   鎖機：全螢幕鎖屏（TA 頭像＋留言＋解鎖時間或條件），永遠有「緊急解鎖」（長按 3 秒或輸入確認文字）；
+         鎖住時來電、鬧鐘、通話照常（通話畫面打開時鎖屏自動讓開）；單次時長與每天次數有上限。
+   夜間門禁（參考 Operit 的 night-curfew）：使用者自己設時段，到點由 TA 提醒，可以「再五分鐘」一次，之後鎖機；
+         有 60 秒測試鎖機；紀錄存本機、可清除。
+
+   動作執行層 window.YWPhoneActions（為之後做成原生 App 留的介面）：
+     每個動作有統一描述 { id, key（標記用的中文字）, name, params（參數 schema）, perm（operate｜lock）, cat（設定裡的分類）, web, native }
+     執行時先問 adapter：網頁版 adapter 操作 WARMTH OS 虛擬手機；原生 adapter 目前只回「尚未支援」，之後原生版要接的東西：
+       Android：
+         - 鎖螢幕：DevicePolicyManager.lockNow()（要先成為裝置管理員 DeviceAdminReceiver，使用者在系統設定授權）
+         - 讀 App 使用時間：UsageStatsManager（PACKAGE_USAGE_STATS，要使用者到「使用情況存取權」手動開）
+         - 開別的 App：PackageManager.getLaunchIntentForPackage → startActivity（Android 11 起要在 manifest 宣告 <queries>）
+         - 藏／限制 App：只有 Device Owner（DevicePolicyManager.setApplicationHidden / setPackagesSuspended）或 Shizuku 一類 shell 權限做得到
+         - 鬧鐘：AlarmClock.ACTION_SET_ALARM／ACTION_SET_TIMER 的 Intent（系統時鐘 App 接手）
+         - 通知：Capacitor Local Notifications 外掛
+       iOS：
+         - 系統「不允許」一般 App 鎖手機，也不能打開或操作其他 App（除了 URL scheme 跳轉，且要使用者確認）
+         - 限制 App 只能用 Screen Time API（FamilyControls／ManagedSettings／DeviceActivity），需要 Apple 核准的特別授權，且只能「擋」不能「操作」
+         - 鬧鐘：iOS 26 的 AlarmKit，或引導使用者用「捷徑」；計時與提醒可用本機通知
+     權限開關、每次詢問的設計網頁與原生共用；原生版第一次用某項系統權限時，要先在 App 裡說明用途再跳系統授權。 */
+(() => {
+  "use strict";
+  if (window.YWPhoneAgent) return;
+
+  const LS = "yw_phone_v1";
+  const html = document.documentElement;
+  const OS = () => window.WarmthOS || null;
+  const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const safeImg = (u) => (typeof u === "string" && /^(https?:|data:image\/|blob:|\/|\.\/)/i.test(u.trim()) ? u.trim() : "");
+  const p2 = (n) => String(n).padStart(2, "0");
+  const hm = (ts) => { const d = new Date(ts); return p2(d.getHours()) + ":" + p2(d.getMinutes()); };
+  const dayKey = (d = new Date()) => d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
+  const reduced = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
+  const toast = (t) => { try { OS() && OS().toast(t); } catch { /* 略過 */ } };
+
+  /* ---------- 設定與紀錄（全部在這台裝置） ---------- */
+  const DEF = {
+    chars: {},                       // { [characterId]: { operate, lock } }
+    confirm: "ask",                  // ask＝每次問我；auto＝直接執行
+    cats: { open: true, note: true, alarm: true, music: true, theme: true, notify: true },
+    lockMax: 30, lockPerDay: 3,
+    curfew: { on: false, from: "01:00", to: "07:00", by: "", night: "", state: "", snoozeUntil: 0 },
+    lock: null,                      // { until, by, note, cond, kind:'ta'|'curfew'|'test', at }
+    lockCount: { day: "", n: 0 },
+    alarms: [],                      // TA 設的鬧鐘 [{ id, at, label, by }]
+    log: [],                         // [{ at, by, kind, text, ok }]
+  };
+  function load() {
+    let o = null;
+    try { o = JSON.parse(localStorage.getItem(LS) || "null"); } catch { o = null; }
+    const s = Object.assign({}, DEF, o && typeof o === "object" ? o : {});
+    s.chars = s.chars && typeof s.chars === "object" ? s.chars : {};
+    s.cats = Object.assign({}, DEF.cats, s.cats || {});
+    s.curfew = Object.assign({}, DEF.curfew, s.curfew || {});
+    s.lockCount = Object.assign({}, DEF.lockCount, s.lockCount || {});
+    s.alarms = Array.isArray(s.alarms) ? s.alarms : [];
+    s.log = Array.isArray(s.log) ? s.log : [];
+    s.lockMax = Math.max(1, Math.min(120, Number(s.lockMax) || 30));
+    s.lockPerDay = Math.max(1, Math.min(10, Number(s.lockPerDay) || 3));
+    return s;
+  }
+  let S = load();
+  const listeners = new Set();
+  function persist() {
+    try { localStorage.setItem(LS, JSON.stringify(S)); } catch { /* 空間不夠就只影響這次 */ }
+    for (const fn of listeners) { try { fn(); } catch { /* 略過 */ } }
+    try { window.dispatchEvent(new CustomEvent("yw-phone-change")); } catch { /* 略過 */ }
+  }
+  function log(kind, by, text, ok) {
+    S.log.unshift({ at: Date.now(), by: by || "", kind, text: String(text || "").slice(0, 120), ok: ok !== false });
+    if (S.log.length > 120) S.log.length = 120;
+    persist();
+  }
+  const perm = (id) => Object.assign({ operate: false, lock: false }, S.chars[id] || {});
+
+  /* ---------- 角色（名字、頭像、對話） ---------- */
+  const chars = new Map();
+  let charsAt = 0, charsP = null;
+  function loadChars(force) {
+    if (charsP) return charsP;
+    if (!force && chars.size && Date.now() - charsAt < 60000) return Promise.resolve(chars);
+    charsP = window.fetch("/api/characters", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((list) => {
+      if (Array.isArray(list)) { chars.clear(); for (const c of list) if (c && c.id && c.kind !== "npc") chars.set(c.id, { id: c.id, name: String(c.name || "TA"), avatar: safeImg(c.avatar) }); charsAt = Date.now(); }
+      return chars;
+    }).catch(() => chars).finally(() => { charsP = null; });
+    return charsP;
+  }
+  const who = (id) => chars.get(id) || { id: id || "", name: "TA", avatar: "" };
+  const av = (c, cls) => c.avatar ? `<span class="${cls || "ywp-av"}"><img alt="" src="${esc(c.avatar)}"></span>` : `<span class="${cls || "ywp-av"}" aria-hidden="true">${esc(Array.from(c.name || "T").slice(-1)[0])}</span>`;
+  function convOf(id) {
+    return window.fetch("/api/conversations", { cache: "no-store" }).then((r) => (r.ok ? r.json() : [])).then((list) => (Array.isArray(list) ? list : []).find((c) => c.type === "direct" && c.members && c.members[0] === id) || null).catch(() => null);
+  }
+
+  /* ============================================================
+     動作描述與執行層（YWPhoneActions）
+     ============================================================ */
+  const APPS = {   // 允許打開的 App（只限 WARMTH OS 裡的畫面）
+    "音樂": "Music", "備忘錄": "Notes", "備忘": "Notes", "時鐘": "Clock", "鬧鐘": "Clock", "手帳": "Diary", "相簿": "Photos", "心情日曆": "Mood",
+    "信箱": "Letters", "錢包": "Wallet", "朋友圈": "Moments", "外賣": "Eats", "相機": "Camera", "桌寵": "Pet", "聊天": "Main", "設定": "Settings", "一起看書": "Read",
+  };
+  const PLAIN = new Set(["Eats", "Camera", "Pet", "Read", "Voice", "PhoneAgent"]);
+  const pageURL = (p) => new URL("os/" + p + (PLAIN.has(p) ? ".html" : ".dc.html"), document.baseURI).href;
+  const THEMES = { "深藍夢境": "abyss", "蒸汽夢境": "vapor", "冬日奇蹟之樹": "christmas", "聖誕": "christmas", "巧克力情書": "valentine", "情人節": "valentine", "薔薇夜宴": "gothic", "跟著節日": "auto" };
+  const CATS = [
+    ["open", "打開 App", "TA 可以幫你打開音樂、備忘錄、時鐘、手帳…"],
+    ["note", "寫備忘", "在備忘錄寫一條（標明是 TA 寫的）"],
+    ["alarm", "鬧鐘與計時", "幫你設鬧鐘、開始計時"],
+    ["music", "放一首歌", "從「一起聽」的歌單裡挑一首播放"],
+    ["theme", "換主題", "換手機的桌布與主題"],
+    ["notify", "提醒通知", "在靈動島跳一則提醒"],
+  ];
+  const ACTIONS = [
+    { id: "openApp", key: "打開", name: "打開 App", cat: "open", perm: "operate", params: { app: { type: "enum", of: Object.keys(APPS) } }, web: true, native: false },
+    { id: "addNote", key: "備忘", name: "寫備忘", cat: "note", perm: "operate", params: { text: { type: "string", max: 200 } }, web: true, native: false },
+    { id: "setAlarm", key: "鬧鐘", name: "設鬧鐘", cat: "alarm", perm: "operate", params: { time: { type: "time" }, label: { type: "string", max: 24 } }, web: true, native: false },
+    { id: "setTimer", key: "計時", name: "計時", cat: "alarm", perm: "operate", params: { minutes: { type: "number", min: 1, max: 180 }, label: { type: "string", max: 24 } }, web: true, native: false },
+    { id: "playMusic", key: "放歌", name: "放歌", cat: "music", perm: "operate", params: { title: { type: "string", max: 60 } }, web: true, native: false },
+    { id: "setTheme", key: "主題", name: "換主題", cat: "theme", perm: "operate", params: { theme: { type: "enum", of: Object.keys(THEMES) } }, web: true, native: false },
+    { id: "notify", key: "通知", name: "提醒通知", cat: "notify", perm: "operate", params: { text: { type: "string", max: 80 } }, web: true, native: false },
+    { id: "lockPhone", key: "鎖機", name: "鎖手機", cat: "lock", perm: "lock", params: { minutes: { type: "number", min: 1, max: 120 }, cond: { type: "string", max: 30 }, note: { type: "string", max: 80 } }, web: true, native: false },
+    { id: "unlockPhone", key: "解鎖", name: "解鎖手機", cat: "lock", perm: "lock", params: {}, web: true, native: false },
+  ];
+  const BY_KEY = new Map(ACTIONS.map((a) => [a.key, a]));
+  const BY_ID = new Map(ACTIONS.map((a) => [a.id, a]));
+
+  /** 解析 [[手機 鬧鐘=07:30 備註=起床]] → { action, params, raw }；不是手機標記回 null */
+  const MARK_RE = /\[\[\s*手機\s+([^\]]*?)\s*\]\]/g;
+  function parseMarks(text) {
+    const out = [];
+    String(text || "").replace(MARK_RE, (raw, body) => {
+      const kv = [];
+      // 只有「已知的鍵」才當作分隔點，其他的「=」都屬於值（例如留言裡寫了 a=b）
+      const keys = ["備註", "標籤", "條件", "留言"];
+      const first = body.match(/^\s*([^\s=]+)\s*=\s*/);
+      if (first) {
+        const rest = body.slice(first[0].length);
+        const re = new RegExp("(?:^|\\s+)(" + keys.join("|") + ")\\s*=\\s*", "g");
+        const marks = []; let m;
+        while ((m = re.exec(rest))) marks.push({ k: m[1], at: m.index, end: re.lastIndex });
+        kv.push([first[1].trim(), (marks.length ? rest.slice(0, marks[0].at) : rest).trim()]);
+        marks.forEach((mk, i) => kv.push([mk.k, rest.slice(mk.end, marks[i + 1] ? marks[i + 1].at : rest.length).trim()]));
+      }
+      if (!kv.length && body.trim()) kv.push([body.trim(), ""]);
+      out.push({ raw, kv });
+      return "";
+    });
+    return out.map(toCall);
+  }
+  function toCall(m) {
+    const first = m.kv[0] || ["", ""], rest = Object.fromEntries(m.kv.slice(1));
+    const a = BY_KEY.get(first[0]);
+    if (!a) return { raw: m.raw, action: null, key: first[0], params: {} };
+    const v = first[1], p = {};
+    if (a.id === "openApp") p.app = v;
+    else if (a.id === "addNote") p.text = v;
+    else if (a.id === "setAlarm") { p.time = v; p.label = rest["備註"] || rest["標籤"] || ""; }
+    else if (a.id === "setTimer") { p.minutes = v; p.label = rest["備註"] || ""; }
+    else if (a.id === "playMusic") p.title = v.replace(/^《|》$/g, "");
+    else if (a.id === "setTheme") p.theme = v;
+    else if (a.id === "notify") p.text = v;
+    else if (a.id === "lockPhone") { p.minutes = v; p.cond = rest["條件"] || ""; p.note = rest["留言"] || ""; }
+    return { raw: m.raw, action: a, key: first[0], params: p };
+  }
+  const stripMarks = (t) => String(t || "").replace(MARK_RE, "").replace(/[ \t]+\n/g, "\n").trim();
+
+  /** 依 schema 驗證參數；錯了回 { error } */
+  function validate(a, p) {
+    const o = {};
+    for (const [k, sc] of Object.entries(a.params)) {
+      let v = p[k];
+      if (sc.type === "string") { v = String(v || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, sc.max || 80); if (!v && (k === "text" || k === "title")) return { error: "內容是空的" }; }
+      else if (sc.type === "number") { v = Math.round(Number(String(v || "").replace(/[^\d.]/g, ""))); if (!(v >= sc.min)) return { error: "時間不對" }; v = Math.min(v, sc.max); }
+      else if (sc.type === "time") { const m = String(v || "").replace("：", ":").match(/^(\d{1,2}):(\d{2})$/); if (!m || +m[1] > 23 || +m[2] > 59) return { error: "時間格式不對" }; v = p2(+m[1]) + ":" + m[2]; }
+      else if (sc.type === "enum") { v = String(v || "").trim(); if (sc.of.indexOf(v) < 0) return { error: "「" + v + "」不在可以用的清單裡" }; }
+      o[k] = v;
+    }
+    return { params: o };
+  }
+  /** 人看的描述：「設一個 07:30 的鬧鐘（起床）」 */
+  function describe(a, p) {
+    switch (a.id) {
+      case "openApp": return "打開「" + p.app + "」";
+      case "addNote": return "在備忘錄寫下「" + p.text + "」";
+      case "setAlarm": return "設一個 " + p.time + " 的鬧鐘" + (p.label ? "（" + p.label + "）" : "");
+      case "setTimer": return "開始 " + p.minutes + " 分鐘的計時" + (p.label ? "（" + p.label + "）" : "");
+      case "playMusic": return "放《" + p.title + "》";
+      case "setTheme": return "把手機換成「" + p.theme + "」";
+      case "notify": return "提醒你：" + p.text;
+      case "lockPhone": return "把手機鎖 " + Math.min(p.minutes, S.lockMax) + " 分鐘" + (p.cond ? "，解鎖條件：" + p.cond : "");
+      case "unlockPhone": return "把手機解鎖";
+      default: return a.name;
+    }
+  }
+
+  /* ---------- 網頁版 adapter：操作 WARMTH OS 虛擬手機 ---------- */
+  const webAdapter = {
+    id: "web",
+    supports: (id) => !!(BY_ID.get(id) && BY_ID.get(id).web),
+    run(id, p, ctx) {
+      const by = ctx.by, nm = who(by).name;
+      switch (id) {
+        case "openApp": {
+          const O = OS(), pg = APPS[p.app];
+          if (!O || !pg) return { ok: false, text: "打不開「" + p.app + "」" };
+          O.nav(pageURL(pg), {});
+          return { ok: true, text: "已打開「" + p.app + "」" };
+        }
+        case "addNote": {
+          const id2 = addNote(p.text, nm);
+          return id2 ? { ok: true, text: "已寫進備忘錄", tap: () => { try { localStorage.setItem("warmth.notes.open", id2); } catch { /* 略過 */ } const O = OS(); if (O) O.nav(pageURL("Notes"), {}); } } : { ok: false, text: "裝置空間不夠，沒寫成功" };
+        }
+        case "setAlarm": {
+          const [h, m] = p.time.split(":").map(Number), d = new Date();
+          d.setHours(h, m, 0, 0);
+          if (d.getTime() <= Date.now() + 15000) d.setDate(d.getDate() + 1);
+          S.alarms = S.alarms.filter((x) => x.at > Date.now()).concat([{ id: "al" + Date.now().toString(36), at: d.getTime(), label: p.label || "鬧鐘", by, name: nm }]).slice(-12);
+          persist();
+          const same = dayKey(d) === dayKey();
+          return { ok: true, text: (same ? "今天 " : "明天 ") + p.time + " 會響" + (p.label ? "（" + p.label + "）" : "") };
+        }
+        case "setTimer": {
+          const isl = window.WarmthIsland;
+          const ms = p.minutes * 60000;
+          if (isl && isl.timer && isl.timer.sync) { isl.timer.sync({ run: true, paused: false, total: ms, endAt: Date.now() + ms, left: ms }); return { ok: true, text: p.minutes + " 分鐘計時開始了，靈動島看得到" }; }
+          return { ok: false, text: "計時器還沒準備好" };
+        }
+        case "playMusic": {
+          const A = window.__ywAudio;
+          const list = A && A.tracks ? A.tracks : [];
+          const q = p.title.toLowerCase();
+          const t = list.find((x) => String(x.name || "").toLowerCase() === q) || list.find((x) => String(x.name || "").toLowerCase().indexOf(q) >= 0 || q.indexOf(String(x.name || "").toLowerCase()) >= 0);
+          if (!t) return { ok: false, text: "歌單裡找不到《" + p.title + "》" };
+          try { A.playTrack(t.id); } catch { return { ok: false, text: "這首歌放不出來" }; }
+          return { ok: true, text: "正在放《" + t.name + "》" };
+        }
+        case "setTheme": {
+          const O = OS();
+          if (!O || !O.setTheme) return { ok: false, text: "換不了主題" };
+          O.setTheme(THEMES[p.theme]);
+          return { ok: true, text: "已換成「" + p.theme + "」" };
+        }
+        case "notify": {
+          const isl = window.WarmthIsland;
+          if (isl && isl.note) isl.note(nm + "：" + p.text); else toast(nm + "：" + p.text);
+          return { ok: true, text: "已跳出提醒" };
+        }
+        case "lockPhone": {
+          const r = lockStart({ by, minutes: p.minutes, cond: p.cond, note: p.note, kind: "ta" });
+          return r.ok ? { ok: true, text: "手機鎖到 " + hm(S.lock.until) } : r;
+        }
+        case "unlockPhone": {
+          if (!S.lock) return { ok: true, text: "手機本來就沒鎖" };
+          unlock("ta", nm + " 解開了");
+          return { ok: true, text: "已解鎖" };
+        }
+      }
+      return { ok: false, text: "不支援這個動作" };
+    },
+  };
+  /* ---------- 原生 adapter（佔位）：做成 App 之前一律回「尚未支援」，見檔頭說明 ---------- */
+  let nativeAdapter = {
+    id: "native",
+    supports: () => false,
+    run: (id) => ({ ok: false, text: "原生版還沒支援「" + ((BY_ID.get(id) || {}).name || id) + "」" }),
+  };
+  const isNative = () => { try { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch { return false; } };
+  function adapterFor(id) { return isNative() && nativeAdapter.supports(id) ? nativeAdapter : webAdapter; }
+
+  /** 檢查這個動作能不能做：白名單、這位角色的授權、這類動作有沒有開、每天鎖機次數 */
+  function gate(call, by) {
+    if (!call.action) return { ok: false, text: "「" + (call.key || "未知") + "」不在允許的動作清單裡" };
+    const a = call.action, pm = perm(by);
+    if (a.perm === "lock" ? !pm.lock : !pm.operate) return { ok: false, text: who(by).name + " 沒有" + (a.perm === "lock" ? "鎖手機" : "操作手機") + "的權限" };
+    if (a.cat !== "lock" && !S.cats[a.cat]) return { ok: false, text: "「" + (CATS.find((c) => c[0] === a.cat) || [0, a.name])[1] + "」這類動作已關閉" };
+    const v = validate(a, call.params);
+    if (v.error) return { ok: false, text: v.error };
+    if (a.id === "lockPhone") {
+      if (S.lock) return { ok: false, text: "手機已經鎖著了" };
+      if (S.lockCount.day === dayKey() && S.lockCount.n >= S.lockPerDay) return { ok: false, text: "今天的鎖機次數（" + S.lockPerDay + " 次）已經用完" };
+    }
+    return { ok: true, params: v.params };
+  }
+  function run(id, params, ctx) {
+    const a = BY_ID.get(id);
+    if (!a) return Promise.resolve({ ok: false, text: "不支援這個動作" });
+    return Promise.resolve().then(() => adapterFor(id).run(id, params, ctx || {})).catch((e) => ({ ok: false, text: (e && e.message) || "沒有做成" }));
+  }
+
+  /* ---------- 備忘錄：直接寫進 warmth.notes（備忘錄 App 的資料） ---------- */
+  function addNote(text, by) {
+    let db = null;
+    try { db = JSON.parse(localStorage.getItem("warmth.notes") || "null"); } catch { db = null; }
+    if (!db || db.v !== 2 || !Array.isArray(db.notes)) db = { v: 2, folders: [], tags: [], notes: [], tpls: [], sort: {}, view: "grid", pass: "", budget: 6000 };
+    const now = Date.now(), id = "ta" + now.toString(36);
+    const order = db.notes.reduce((m, n) => Math.min(m, Number(n.order) || 0), 1) - 1;
+    db.notes.unshift({ id, title: by + " 幫你記的", folder: "", smart: "", pin: false, arch: false, lock: false, del: 0, tags: [], at: now, made: now, order, paper: "cream", remind: 0,
+      blocks: [{ id: "b" + now.toString(36), t: "p", v: String(text) }, { id: "b" + now.toString(36) + "q", t: "quote", v: "—— " + by + "，" + hm(now) }], decos: [], share: {}, cmts: [], sugs: [] });
+    try { localStorage.setItem("warmth.notes", JSON.stringify(db)); return id; } catch { return ""; }
+  }
+
+  /* ============================================================
+     畫面層：放在手機的範圍裡（平板上是置中的手機卡片），在 OS 視窗之上、靈動島之下
+     ============================================================ */
+  let root = null, stage = null;
+  function geom() {
+    const W = window.innerWidth || 390, H = window.innerHeight || 844;
+    if (W < 600) return { x: 0, y: 0, w: W, h: H, s: W / 390, r: 0 };
+    const m = Math.round(Math.min(22, Math.max(10, H * 0.022))), h = H - m * 2, w = Math.min(W - m * 2, h * 390 / 844);
+    return { x: (W - w) / 2, y: m, w, h, s: w / 390, r: Math.round(30 * w / 390) };
+  }
+  function place() {
+    if (!root) return;
+    const g = geom();
+    Object.assign(root.style, { left: g.x + "px", top: g.y + "px", width: g.w + "px", height: g.h + "px", borderRadius: g.r + "px" });
+    Object.assign(stage.style, { width: "390px", height: (g.h / g.s) + "px", transform: "scale(" + g.s + ")" });
+  }
+  function themeSync() {
+    if (!root) return;
+    let t = "abyss";
+    try { t = (OS() && OS().dreamTheme) || "abyss"; } catch { t = "abyss"; }
+    root.setAttribute("data-t", t);
+  }
+  function build() {
+    if (root || !document.body) return;
+    const st = document.createElement("style");
+    st.id = "ywp-css";
+    st.textContent = CSS;
+    document.head.appendChild(st);
+    root = document.createElement("div");
+    root.id = "ywp-root";
+    themeSync();
+    window.addEventListener("storage", (e) => { if (e.key === "warmth.intro.settings") themeSync(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Tab" || e.key.indexOf("Arrow") === 0) root.removeAttribute("data-ptr"); }, true);
+    document.addEventListener("pointerdown", () => root.setAttribute("data-ptr", "1"), true);
+    root.setAttribute("data-ptr", "1");
+    stage = document.createElement("div");
+    stage.className = "ywp-stage";
+    root.appendChild(stage);
+    document.body.appendChild(root);
+    place();
+    window.addEventListener("resize", place);
+  }
+  function layer(cls) {
+    build();
+    const el = document.createElement("div");
+    el.className = cls;
+    stage.appendChild(el);
+    return el;
+  }
+  const IC = {
+    check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 10.5h11v9h-11zM8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>',
+    bell: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2 2 0 0 0 4 0"/></svg>',
+    moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z"/></svg>',
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></svg>',
+    stop: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7z" fill="currentColor" stroke="none"/></svg>',
+    chev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
+  };
+
+  /* ---------- 「TA 想幫你……」小卡（一次一張，排隊） ---------- */
+  const cardQ = [];
+  let cardEl = null;
+  function showCard(o) {   // { by, title, line, ask:bool, onYes, onNo, result:{ok,text,tap}, kind }
+    cardQ.push(o);
+    if (!cardEl) nextCard();
+  }
+  function nextCard() {
+    const o = cardQ.shift();
+    if (!o) { cardEl = null; return; }
+    loadChars().then(() => paintCard(o));
+  }
+  function paintCard(o) {
+    const c = who(o.by);
+    const el = layer("ywp-card" + (o.kind === "deny" ? " deny" : ""));
+    cardEl = el;
+    el.setAttribute("role", o.ask ? "alertdialog" : "status");
+    el.setAttribute("aria-label", c.name + (o.ask ? " 想幫你" : ""));
+    const body = () => {
+      if (o.result) {
+        el.innerHTML = `<div class="ywp-cin">${av(c)}<div class="ywp-ct"><b>${esc(o.result.title || (o.result.ok ? c.name + " 做好了" : "沒有做成"))}</b><p>${esc(o.result.text)}</p></div>` +
+          `<span class="ywp-cst ${o.result.ok ? "ok" : "bad"}">${o.result.ok ? IC.check : IC.x}</span></div>` +
+          (o.result.tap ? `<div class="ywp-cact"><button type="button" class="ywp-b ghost" data-k="tap">去看看</button><button type="button" class="ywp-b" data-k="close">知道了</button></div>` : "");
+        clearTimeout(el._t);
+        el._t = setTimeout(close, o.result.tap ? 7000 : 3800);
+        return;
+      }
+      el.innerHTML = `<div class="ywp-cin">${av(c)}<div class="ywp-ct"><small>${esc(o.title || c.name + " 想幫你")}</small><b>${esc(o.line)}</b>` +
+        (o.sub ? `<p>${esc(o.sub)}</p>` : "") + `</div></div>` +
+        (o.ask ? `<div class="ywp-cact"><button type="button" class="ywp-b ghost" data-k="no">${esc(o.noText || "不用了")}</button><button type="button" class="ywp-b p" data-k="yes">${esc(o.yesText || "好，麻煩你")}</button></div>` : "");
+      if (!o.ask) { clearTimeout(el._t); el._t = setTimeout(close, 4200); }
+    };
+    const close = () => {
+      clearTimeout(el._t);
+      el.classList.remove("on");
+      setTimeout(() => { el.remove(); if (cardEl === el) { cardEl = null; nextCard(); } }, reduced() ? 0 : 260);
+    };
+    el.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-k]");
+      if (!b) return;
+      const k = b.getAttribute("data-k");
+      if (k === "close") close();
+      else if (k === "tap") { close(); try { o.result.tap(); } catch { /* 略過 */ } }
+      else if (k === "no") { close(); o.onNo && o.onNo(); }
+      else if (k === "yes") {
+        b.disabled = true;
+        Promise.resolve(o.onYes && o.onYes()).then((res) => {
+          if (res && typeof res === "object") { o.result = res; body(); } else close();
+        });
+      }
+    });
+    o.close = close;
+    o.rerender = body;
+    body();
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
+    if (o.ask) setTimeout(() => { const f = el.querySelector('[data-k="yes"]'); if (f) try { f.focus({ preventScroll: true, focusVisible: false }); } catch { /* 略過 */ } }, 60);
+  }
+
+  /* ---------- 收到 TA 的訊息：解析標記 → 檢查 → 問／直接做 → 結果 ---------- */
+  const seen = new Set();
+  function handleMessage(m, opts) {
+    opts = opts || {};
+    if (!m || !m.sender || m.sender === "user" || m.sender === "system") return false;
+    if (!/^(text|voice)$/.test(String(m.kind || "text"))) return false;
+    const txt = String((m.meta && m.meta.transcript) || "") + " " + String(m.content || "");
+    if (txt.indexOf("手機") < 0) return false;
+    const calls = parseMarks(txt);
+    if (!calls.length) return false;
+    if (m.id) { if (seen.has(m.id)) return false; seen.add(m.id); }
+    const by = m.sender;
+    loadChars().then(() => calls.slice(0, 1).forEach((call) => {   // 一則回覆最多一個動作
+      const g = gate(call, by);
+      if (!g.ok) {
+        log("deny", by, (call.action ? "想" + describe(call.action, call.params) : "想「" + (call.key || "？") + "」") + "，已擋下：" + g.text, false);
+        showCard({ by, kind: "deny", result: { ok: false, title: "擋下了 " + who(by).name + " 的一個動作", text: g.text } });
+        return;
+      }
+      const a = call.action, line = describe(a, g.params);
+      const doIt = () => run(a.id, g.params, { by }).then((res) => { log(a.cat === "lock" ? "lock" : "act", by, line + (res.ok ? "" : "（" + res.text + "）"), res.ok); return res; });
+      if (S.confirm === "auto" && !opts.ask) {
+        doIt().then((res) => showCard({ by, result: res }));
+      } else {
+        showCard({ by, ask: true, line, title: who(by).name + (a.cat === "lock" ? " 想先幫你把手機收起來" : " 想幫你"),
+          sub: a.id === "lockPhone" ? (g.params.note ? "「" + String(g.params.note).replace(/[。！!]+$/, "") + "」　" : "") + "隨時都能緊急解鎖" : "",
+          yesText: a.id === "lockPhone" ? "好，鎖吧" : "好，麻煩你", noText: a.id === "lockPhone" ? "現在不要" : "不用了",
+          onYes: doIt, onNo: () => log("skip", by, line + "（你婉拒了）", false) });
+      }
+    }));
+    return true;
+  }
+
+  /* ---------- 給 AI 的動作清單（只有授權了才加進系統提示） ---------- */
+  let noteCalls = 0, lastNote = { id: "", text: "" };
+  function note(character) {
+    const id = character && (character.id || character);
+    noteCalls++;
+    const pm = perm(id);
+    let t = "";
+    if (pm.operate || pm.lock) {
+      const L = [];
+      if (pm.operate) {
+        if (S.cats.open) L.push("打開 App：[[手機 打開=音樂]]（可以打開：" + Object.keys(APPS).filter((k) => k !== "備忘" && k !== "鬧鐘").join("、") + "）");
+        if (S.cats.note) L.push("在備忘錄寫一條：[[手機 備忘=明天記得帶傘]]");
+        if (S.cats.alarm) { L.push("設鬧鐘：[[手機 鬧鐘=07:30 備註=起床]]"); L.push("開始計時（分鐘）：[[手機 計時=15 備註=讓眼睛休息]]"); }
+        if (S.cats.music) L.push("放對方歌單裡的一首歌：[[手機 放歌=歌名]]");
+        if (S.cats.theme) L.push("換手機主題：[[手機 主題=薔薇夜宴]]（深藍夢境、蒸汽夢境、冬日奇蹟之樹、巧克力情書、薔薇夜宴）");
+        if (S.cats.notify) L.push("跳一則提醒：[[手機 通知=該喝水了]]");
+      }
+      if (pm.lock) L.push("把手機鎖起來（分鐘，最多 " + S.lockMax + "）：[[手機 鎖機=15 條件=跟我說晚安 留言=去睡覺，明天見]]——只在對方說好要休息卻還在滑、或真的需要停下來時用；語氣要溫柔，不能威脅、不能羞辱，也不能因為對方沒回訊息或不在線就鎖");
+      if (L.length) t = " 【手機】對方允許你操作他在餘溫裡的手機（WARMTH OS 虛擬手機，不是他真實的手機）。需要時可以在回覆最後加一個手機標記，一則回覆最多一個，系統會照設定先問過他再做：" + L.join("；") + "。只在真的有幫助、符合情境時才用，不要每次都用，也不要解釋標記本身。";
+    }
+    lastNote = { id: id || "", text: t };
+    return t;
+  }
+
+  /* ============================================================
+     鎖機
+     ============================================================ */
+  let lockEl = null, lockTick = 0;
+  function lockStart(o) {
+    const now = Date.now();
+    if (S.lock && S.lock.until > now) return { ok: false, text: "手機已經鎖著了" };
+    let mins = Math.max(1, Math.round(Number(o.minutes) || 1));
+    if (o.kind === "ta") {
+      mins = Math.min(mins, S.lockMax);
+      if (S.lockCount.day !== dayKey()) S.lockCount = { day: dayKey(), n: 0 };
+      if (S.lockCount.n >= S.lockPerDay) return { ok: false, text: "今天的鎖機次數已經用完" };
+      S.lockCount.n++;
+    }
+    const until = o.until || now + mins * 60000;
+    S.lock = { until, by: o.by || "", note: String(o.note || "").slice(0, 80), cond: String(o.cond || "").slice(0, 30), kind: o.kind || "ta", at: now };
+    persist();
+    if (o.kind !== "ta") log(o.kind === "test" ? "test" : "curfew", o.by, o.kind === "test" ? "60 秒測試鎖機" : "門禁鎖機到 " + hm(until), true);
+    paintLock();
+    return { ok: true };
+  }
+  function unlock(how, text) {
+    if (!S.lock) return;
+    const L = S.lock;
+    S.lock = null;
+    if (L.kind === "curfew" && how === "emergency") { S.curfew.state = "unlocked"; log("violation", L.by, "門禁時段緊急解鎖（" + hm(Date.now()) + "）", false); }
+    else log("unlock", L.by, text || (how === "emergency" ? "緊急解鎖" : how === "cond" ? "達成條件，解鎖" : "時間到，自動解鎖"), true);
+    persist();
+    closeLock();
+  }
+  /** 鎖屏開著時，後面的畫面（App 視窗、桌面）不能用鍵盤或螢幕閱讀器操作；靈動島、鬧鐘、通話要留著 */
+  function trapOutside(on) {
+    Array.from(document.body.children).forEach((n) => {
+      if (n === root || n.id === "ywp-root" || n.tagName === "SCRIPT" || n.tagName === "STYLE") return;
+      const key = (n.id || "") + " " + (n.className && n.className.baseVal === undefined ? n.className : "");
+      if (/isl|toast|call|wake/i.test(key)) return;
+      if (on) { if (!n.hasAttribute("inert")) { n.setAttribute("inert", ""); n.setAttribute("data-ywp-inert", "1"); } }
+      else if (n.getAttribute("data-ywp-inert")) { n.removeAttribute("inert"); n.removeAttribute("data-ywp-inert"); }
+    });
+  }
+  function closeLock() {
+    trapOutside(false);
+    clearInterval(lockTick); lockTick = 0;
+    if (!lockEl) return;
+    const el = lockEl; lockEl = null;
+    el.classList.remove("on");
+    setTimeout(() => el.remove(), reduced() ? 0 : 420);
+  }
+  function condPhrase(cond) {
+    const c = String(cond || "");
+    const q = c.match(/[「『"]([^」』"]{1,16})[」』"]/);
+    if (q) return q[1];
+    const m = c.match(/(?:跟我說|對我說|說)(.{1,10})$/);
+    return m ? m[1].replace(/[。！!～~]+$/, "") : "";
+  }
+  function paintLock() {
+    const L = S.lock;
+    if (!L) { closeLock(); return; }
+    loadChars().then(() => {
+      if (!S.lock) return;
+      const c = who(L.by), phrase = condPhrase(L.cond);
+      if (!lockEl) { lockEl = layer("ywp-lock"); lockEl.setAttribute("role", "dialog"); lockEl.setAttribute("aria-modal", "true"); lockEl.setAttribute("aria-label", "手機已鎖定"); }
+      const el = lockEl;
+      const msg = L.note || (L.kind === "test" ? "60 秒的小測試。時間一到手機就會自己打開，想提早出來，長按下面的鎖就可以。" : L.kind === "curfew" ? "到休息時間了。手機我先收著，你好好睡。" : "先休息一下，好嗎？我在這裡等你。");
+      const day = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"][new Date().getDay()];
+      el.innerHTML =
+        `<div class="ywp-lbg" aria-hidden="true"></div>` +
+        `<div class="ywp-ltop"><span class="ywp-lic">${IC.lock}</span><span>${L.kind === "test" ? "測試鎖機" : L.kind === "curfew" ? "夜間門禁" : esc(c.name) + " 鎖住了手機"}</span></div>` +
+        `<div class="ywp-lclock" aria-hidden="true"><b data-l="now">${hm(Date.now())}</b><span>${day}</span></div>` +
+        `<figure class="ywp-letter"><blockquote>${esc(msg)}</blockquote><figcaption>${av(c, "ywp-lav")}<span>${esc(c.name)}</span></figcaption></figure>` +
+        `<div class="ywp-lrule"><p><span data-l="left">—</span><em>後自動解鎖（${hm(L.until)}）</em></p><i class="ywp-lbar" aria-hidden="true"><b data-l="bar"></b></i>` +
+        (L.cond ? `<p class="cond"><em>也可以</em>${esc(L.cond)}</p>` : "") + `</div>` +
+        (phrase ? `<button type="button" class="ywp-b p ywp-lcond" data-k="cond">跟 ${esc(c.name)} 說「${esc(phrase)}」</button>` : "") +
+        `<div class="ywp-lsafe"><button type="button" class="ywp-hold" data-k="hold" aria-label="緊急解鎖：長按 3 秒"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="27" class="bg"/><circle cx="30" cy="30" r="27" class="fg" pathLength="100"/></svg><span>${IC.lock}</span></button>` +
+        `<div class="ywp-lsafe-t"><b>緊急解鎖</b><small>長按左邊的鎖 3 秒</small></div><button type="button" class="ywp-lnk" data-k="type">輸入文字解鎖</button></div>` +
+        `<form class="ywp-ltype" hidden><label><span>輸入「我要解鎖」</span><input type="text" autocomplete="off" maxlength="8" placeholder="我要解鎖"></label><button type="submit" class="ywp-b" disabled>解鎖</button></form>` +
+        `<p class="ywp-lfoot">來電、鬧鐘與通話不會被擋。鎖住的是餘溫裡的手機，不是你真的手機。</p>`;
+      wireLock(el, L, c, phrase);
+      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
+      setTimeout(() => { const f = el.querySelector(".ywp-lcond") || el.querySelector(".ywp-hold"); if (f && !el.classList.contains("away")) try { f.focus({ preventScroll: true, focusVisible: false }); } catch { /* 略過 */ } }, 120);
+      trapOutside(true);
+      clearInterval(lockTick);
+      const tick = () => {
+        if (!S.lock || S.lock !== L) return;
+        const left = L.until - Date.now();
+        if (left <= 0) { unlock("time"); toast("時間到了，手機已經打開"); return; }
+        const n = el.querySelector('[data-l="now"]'); if (n) n.textContent = hm(Date.now());
+        const lf = el.querySelector('[data-l="left"]');
+        if (lf) { const s = Math.ceil(left / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60; lf.textContent = h ? h + " 小時 " + m + " 分" : m + ":" + p2(ss); }
+        const br = el.querySelector('[data-l="bar"]'); if (br) br.style.transform = "scaleX(" + Math.max(0, Math.min(1, left / Math.max(1, L.until - (L.at || L.until - 60000)))).toFixed(3) + ")";
+        // 通話中（舊 App 的通話畫面打開時）讓開，不擋電話
+        const away = html.classList.contains("wos-legacy");
+        el.classList.toggle("away", away);
+        trapOutside(!away);
+      };
+      tick();
+      lockTick = setInterval(tick, 1000);
+    });
+  }
+  function wireLock(el, L, c, phrase) {
+    const hold = el.querySelector('[data-k="hold"]');
+    let t0 = 0, raf = 0;
+    const fg = hold.querySelector(".fg");
+    const reset = () => { cancelAnimationFrame(raf); t0 = 0; fg.style.strokeDashoffset = "100"; hold.classList.remove("down"); };
+    const step = () => {
+      const k = Math.min(1, (performance.now() - t0) / 3000);
+      fg.style.strokeDashoffset = String(100 - k * 100);
+      if (k >= 1) { reset(); unlock("emergency"); toast("已緊急解鎖"); return; }
+      raf = requestAnimationFrame(step);
+    };
+    const down = (e) => { if (e && e.button > 0) return; if (t0) return; t0 = performance.now(); hold.classList.add("down"); raf = requestAnimationFrame(step); try { navigator.vibrate && navigator.vibrate(10); } catch { /* 略過 */ } };
+    hold.addEventListener("pointerdown", (e) => { e.preventDefault(); try { hold.setPointerCapture(e.pointerId); } catch { /* 略過 */ } down(e); });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach((t) => hold.addEventListener(t, reset));
+    hold.addEventListener("keydown", (e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); down(); } });
+    hold.addEventListener("keyup", (e) => { if (e.key === " " || e.key === "Enter") reset(); });
+    hold.addEventListener("contextmenu", (e) => e.preventDefault());
+    const form = el.querySelector(".ywp-ltype"), inp = form.querySelector("input"), sb = form.querySelector("button");
+    el.querySelector('[data-k="type"]').addEventListener("click", () => { form.hidden = false; inp.focus(); });
+    inp.addEventListener("input", () => { const ok = inp.value.trim() === "我要解鎖"; sb.disabled = !ok; sb.classList.toggle("p", ok); });
+    form.addEventListener("submit", (e) => { e.preventDefault(); if (inp.value.trim() === "我要解鎖") { unlock("emergency"); toast("已緊急解鎖"); } });
+    const cb = el.querySelector('[data-k="cond"]');
+    if (cb) cb.addEventListener("click", () => {
+      cb.disabled = true;
+      convOf(L.by).then((conv) => {
+        if (!conv) throw new Error("找不到聊天");
+        return window.fetch("/api/conversations/" + encodeURIComponent(conv.id) + "/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: phrase }) });
+      }).then((r) => {
+        if (r && r.ok === false) throw new Error("沒有送出");
+        unlock("cond", "跟 " + c.name + " 說了「" + phrase + "」，解鎖");
+        toast("已經跟 " + c.name + " 說了「" + phrase + "」");
+      }).catch(() => { cb.disabled = false; toast("訊息沒有送出，可以用緊急解鎖"); });
+    });
+  }
+
+  /* ============================================================
+     TA 設的鬧鐘：時間到就響（時鐘 App 打開著的話交給它）
+     ============================================================ */
+  let alarmEl = null, alarmRing = null;
+  function alarmTick() {
+    const now = Date.now();
+    const due = S.alarms.find((a) => a.at <= now && a.at > now - 5 * 60000);
+    const stale = S.alarms.filter((a) => a.at <= now - 5 * 60000);
+    if (stale.length) { S.alarms = S.alarms.filter((a) => a.at > now - 5 * 60000); persist(); }
+    if (!due || alarmEl) return;
+    S.alarms = S.alarms.filter((a) => a !== due);
+    persist();
+    const O = OS();
+    if (O && O.current === "Clock") return;   // 時鐘就在畫面上：它自己會響
+    ringAlarm(due);
+  }
+  function ringAlarm(a) {
+    loadChars().then(() => {
+      const c = who(a.by);
+      const el = layer("ywp-alarm");
+      alarmEl = el;
+      el.setAttribute("role", "alertdialog");
+      el.setAttribute("aria-label", "鬧鐘：" + a.label);
+      el.innerHTML = `<div class="ywp-acard">${av(c, "ywp-lav")}<small>${esc(c.name)} 幫你設的鬧鐘</small><b class="ywp-atime">${hm(a.at)}</b><p>${esc(a.label)}</p>` +
+        `<div class="ywp-cact"><button type="button" class="ywp-b ghost" data-k="snz">再睡 5 分鐘</button><button type="button" class="ywp-b p" data-k="stop">關掉</button></div></div>`;
+      try { alarmRing = window.YWRing ? window.YWRing.play("in", a.by, { bypassDnd: true }) : null; } catch { alarmRing = null; }
+      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
+      const close = () => { if (alarmRing) { alarmRing.stop(true); alarmRing = null; } el.classList.remove("on"); setTimeout(() => el.remove(), 300); alarmEl = null; };
+      el.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-k]"); if (!b) return;
+        if (b.getAttribute("data-k") === "snz") { S.alarms.push({ id: a.id + "z", at: Date.now() + 5 * 60000, label: a.label, by: a.by }); persist(); toast("5 分鐘後再叫你"); }
+        close();
+      });
+      el._auto = setTimeout(() => { if (alarmEl === el) close(); }, 90000);
+    });
+  }
+
+  /* ============================================================
+     夜間門禁
+     ============================================================ */
+  const toMin = (s) => { const m = String(s || "").match(/^(\d{1,2}):(\d{2})$/); return m ? (+m[1]) * 60 + (+m[2]) : -1; };
+  function curfewWindow(now = new Date()) {   // 現在在不在門禁時段；在的話回傳 { key（那一晚）, end（結束時間） }
+    const cf = S.curfew, a = toMin(cf.from), b = toMin(cf.to);
+    if (a < 0 || b < 0 || a === b) return null;
+    const t = now.getHours() * 60 + now.getMinutes();
+    const inside = a < b ? t >= a && t < b : t >= a || t < b;
+    if (!inside) return null;
+    const start = new Date(now); start.setHours(Math.floor(a / 60), a % 60, 0, 0);
+    if (start > now) start.setDate(start.getDate() - 1);
+    const end = new Date(start); end.setHours(Math.floor(b / 60), b % 60, 0, 0);
+    if (end <= start) end.setDate(end.getDate() + 1);
+    return { key: dayKey(start), end: end.getTime() };
+  }
+  let curfewCard = null;
+  function curfewTick() {
+    const cf = S.curfew;
+    if (!cf.on) return;
+    const w = curfewWindow();
+    if (!w) { if (cf.state && cf.state !== "") { cf.state = ""; persist(); } return; }
+    if (S.lock) return;
+    if (cf.night !== w.key) { cf.night = w.key; cf.state = "prompt"; cf.snoozeUntil = 0; persist(); promptCurfew(w); return; }
+    if (cf.state === "prompt" && !curfewCard) { promptCurfew(w); return; }
+    if (cf.state === "snooze" && Date.now() >= cf.snoozeUntil) { cf.state = "locked"; persist(); lockStart({ by: cf.by || firstChar(), kind: "curfew", until: w.end }); }
+  }
+  function firstChar() { for (const id of chars.keys()) return id; return ""; }
+  function promptCurfew(w) {
+    const cf = S.curfew;
+    loadChars().then(() => {
+      const by = cf.by || firstChar(), c = who(by);
+      const o = { by, ask: true, title: c.name + " 來提醒你", line: "到你說好的休息時間了（" + cf.from + "–" + cf.to + "）。手機我先幫你收起來，好嗎？",
+        sub: cf.state === "prompt" ? "可以「再五分鐘」一次。不理我的話，一分鐘後我就先鎖了。" : "",
+        yesText: "好，鎖吧", noText: "再五分鐘",
+        onYes: () => { cf.state = "locked"; persist(); lockStart({ by, kind: "curfew", until: w.end }); return null; },
+        onNo: () => { cf.state = "snooze"; cf.snoozeUntil = Date.now() + 5 * 60000; persist(); log("snooze", by, "門禁延後 5 分鐘", true); toast("好，五分鐘後再收"); } };
+      curfewCard = o;
+      showCard(o);
+      setTimeout(() => {
+        if (curfewCard !== o) return;
+        curfewCard = null;
+        if (S.curfew.state === "prompt" && !S.lock) { if (o.close) o.close(); cf.state = "locked"; persist(); lockStart({ by, kind: "curfew", until: w.end }); }
+      }, 60000);
+    });
+  }
+
+  /* ============================================================
+     單一角色的「鈴聲與手機」小抽屜（聊天室的工具列打開）
+     ============================================================ */
+  let sheetEl = null;
+  function openCharSheet(id) {
+    if (sheetEl) closeSheet();
+    loadChars(true).then(() => {
+      const c = who(id), R = window.YWRing;
+      const el = layer("ywp-sheet");
+      sheetEl = el;
+      el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", c.name + " 的鈴聲與手機");
+      const paint = () => {
+        const pm = perm(id), rs = R ? R.settings() : null, cs = rs && rs.chars[id] || {};
+        const opts = (kind) => {
+          const def = R ? R.toneName(kind === "out" ? rs.outTone : rs.inTone) : "";
+          const sys = R ? R.tones.map((t) => `<option value="${t.id}"${cs[kind] === t.id ? " selected" : ""}>${esc(t.name)}</option>`).join("") : "";
+          const cu = R ? R.custom.cached.map((t) => `<option value="${t.id}"${cs[kind] === t.id ? " selected" : ""}>${esc(t.name)}（自訂）</option>`).join("") : "";
+          return `<option value="">預設：${esc(def)}</option>${sys}${cu}`;
+        };
+        el.innerHTML = `<div class="ywp-scrim" data-k="close"></div><div class="ywp-panel"><div class="ywp-grab" aria-hidden="true"></div>` +
+          `<div class="ywp-sh">${av(c)}<h3>${esc(c.name)}</h3><button type="button" class="ywp-x" data-k="close" aria-label="關閉">${IC.x}</button></div>` +
+          `<h4>專屬鈴聲</h4><div class="ywp-grp">` +
+          `<div class="ywp-row"><span><b>TA 打來時</b><small>來電鈴聲</small></span><select data-r="in" aria-label="${esc(c.name)} 的來電鈴聲">${opts("in")}</select><button type="button" class="ywp-pv" data-pv="in" aria-label="試聽來電鈴聲">${IC.play}</button></div>` +
+          `<div class="ywp-row"><span><b>你打給 TA 時</b><small>回鈴音</small></span><select data-r="out" aria-label="打給 ${esc(c.name)} 時的回鈴音">${opts("out")}</select><button type="button" class="ywp-pv" data-pv="out" aria-label="試聽回鈴音">${IC.play}</button></div></div>` +
+          `<h4>TA 與手機</h4><div class="ywp-grp">` +
+          `<label class="ywp-row"><span><b>允許 TA 操作手機</b><small>開 App、寫備忘、設鬧鐘、放歌…${S.confirm === "ask" ? "每次都會先問你" : "會直接執行"}</small></span><input type="checkbox" class="ywp-sw" data-p="operate"${pm.operate ? " checked" : ""}></label>` +
+          `<label class="ywp-row"><span><b>允許 TA 鎖手機</b><small>一次最多 ${S.lockMax} 分鐘、一天最多 ${S.lockPerDay} 次，永遠可以緊急解鎖</small></span><input type="checkbox" class="ywp-sw" data-p="lock"${pm.lock ? " checked" : ""}></label></div>` +
+          `<p class="ywp-note">這裡控制的是餘溫裡的手機，不會碰到你真的手機。</p>` +
+          `<div class="ywp-two"><button type="button" class="ywp-b ghost" data-k="ring">全部鈴聲</button><button type="button" class="ywp-b ghost" data-k="more">TA 與手機設定</button></div></div>`;
+      };
+      paint();
+      el.addEventListener("change", (e) => {
+        const s = e.target;
+        if (s.matches("[data-r]") && R) { const o = {}; o[s.getAttribute("data-r")] = s.value; R.setChar(id, o); toast(s.value ? "已設定專屬鈴聲：" + R.toneName(s.value) : "改回跟著預設"); }
+        if (s.matches("[data-p]")) { setPerm(id, s.getAttribute("data-p"), s.checked); toast(s.checked ? "已允許" : "已關閉"); }
+      });
+      el.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-k],[data-pv]"); if (!b) return;
+        if (b.hasAttribute("data-pv")) { if (R) { const k = b.getAttribute("data-pv"); R.preview(R.toneFor(k, id)); } return; }
+        const k = b.getAttribute("data-k");
+        if (k === "close") closeSheet();
+        else if (k === "more") { closeSheet(); OS() && OS().nav(pageURL("PhoneAgent"), {}); }
+        else if (k === "ring") { closeSheet(); OS() && OS().nav(pageURL("Voice") + "#ring", {}); }
+      });
+      el.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
+      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
+      setTimeout(() => { const f = el.querySelector(".ywp-x"); if (f) try { f.focus({ preventScroll: true, focusVisible: false }); } catch { /* 略過 */ } }, 80);
+    });
+  }
+  function closeSheet() {
+    if (!sheetEl) return;
+    const el = sheetEl; sheetEl = null;
+    try { window.YWRing && window.YWRing.state().kind === "preview" && window.YWRing.stop(false); } catch { /* 略過 */ }
+    el.classList.remove("on");
+    setTimeout(() => el.remove(), reduced() ? 0 : 300);
+  }
+  function setPerm(id, k, on) {
+    if (!id || (k !== "operate" && k !== "lock")) return;
+    const o = Object.assign({ operate: false, lock: false }, S.chars[id] || {});
+    o[k] = !!on;
+    if (!o.operate && !o.lock) delete S.chars[id]; else S.chars[id] = o;
+    log("perm", "", (on ? "允許 " : "關閉了 ") + who(id).name + (k === "lock" ? " 鎖手機" : " 操作手機"), true);
+  }
+
+  /* ---------- 示範：不需要 AI 金鑰，模擬 TA 傳來一個動作 ---------- */
+  const SAMPLES = {
+    timer: "好，我幫你計時，時間到就起來動一動。[[手機 計時=1 備註=起來動一動]]",
+    note: "我幫你記下來了，別又忘記。[[手機 備忘=明天出門記得帶傘]]",
+    alarm: "明天早上我叫你。[[手機 鬧鐘=07:30 備註=起床，早餐要吃]]",
+    open: "來，一起看看你今天的心情。[[手機 打開=心情日曆]]",
+    lock: "說好要睡了，手機先交給我一下。[[手機 鎖機=1 條件=跟我說晚安 留言=去睡覺，明天見。我在。]]",
+    bad: "我想幫你清一下相簿。[[手機 刪除照片=全部]]",
+  };
+  function simulate(by, kind) {
+    const text = SAMPLES[kind] || SAMPLES.timer;
+    return handleMessage({ id: "sim_" + Date.now(), sender: by, kind: "text", content: text, createdAt: Date.now() }, { sim: true });
+  }
+
+  /* ---------- 啟動 ---------- */
+  let started = false;
+  function start() {
+    const O = OS();
+    if (started) return;
+    if (!O || !document.body) { setTimeout(start, 400); return; }
+    started = true;
+    build();
+    O.subscribe((ev) => {
+      if (!ev || ev.type !== "message" || !ev.message) return;
+      const m = ev.message;
+      if (m.createdAt && Date.now() - Number(m.createdAt) > 120000) return;   // 舊訊息不重跑
+      handleMessage(m);
+    });
+    loadChars();
+    if (S.lock) { if (S.lock.until > Date.now()) paintLock(); else { S.lock = null; persist(); } }
+    setInterval(() => { try { alarmTick(); curfewTick(); } catch (e) { console.warn("[phone]", e); } }, 15000);
+    setTimeout(() => { try { alarmTick(); curfewTick(); } catch { /* 略過 */ } }, 3000);
+  }
+
+  const CSS = `
+#ywp-root{--bg:#081029;--bg2:#040918;--panel:#111D45;--ink:#EAF1FF;--sub:#A9B8DC;--dim:#7F90B8;--acc:#8FB8FF;--acc-ink:#07102B;--line:rgba(190,215,255,.2);--soft:rgba(255,255,255,.06);--ok:#7FE3BD;--bad:#FF8EA2;--serif:"Noto Serif TC","Songti TC","Source Han Serif TC","PMingLiU",Georgia,serif;
+  position:fixed;z-index:10036;overflow:hidden;pointer-events:none;color:var(--ink);font:500 14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased}
+#ywp-root[data-t="vapor"]{--bg:#20162F;--bg2:#150E22;--panel:#2D2048;--ink:#FFF4FA;--sub:#DAC5E3;--dim:#AA95BC;--acc:#F0B8DA;--acc-ink:#2A1236;--line:rgba(249,222,235,.22)}
+#ywp-root[data-t="christmas"]{--bg:#0E1714;--bg2:#070B0A;--panel:#16271F;--ink:#FCF8F0;--sub:#D2CAB3;--dim:#9C9680;--acc:#D6BE8C;--acc-ink:#211A0C;--line:rgba(245,232,205,.2)}
+#ywp-root[data-t="valentine"]{--bg:#251410;--bg2:#160A08;--panel:#3A201C;--ink:#FFFAF4;--sub:#E3CAC4;--dim:#B09690;--acc:#E9C8C5;--acc-ink:#3A1420;--line:rgba(246,232,226,.22)}
+#ywp-root[data-t="gothic"]{--bg:#11070D;--bg2:#09040A;--panel:#26111B;--ink:#F6F0EC;--sub:#D0BFBC;--dim:#9C8A8A;--acc:#DDBC7E;--acc-ink:#260B13;--line:rgba(231,223,218,.2)}
+.ywp-stage{position:absolute;left:0;top:0;transform-origin:0 0}
+.ywp-stage>*{pointer-events:auto}
+:where(#ywp-root button){font:inherit;color:inherit;border:0;margin:0;padding:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#ywp-root :is(button,input,select,[tabindex]):focus{outline:none}
+#ywp-root:not([data-ptr]) :is(button,input,select):focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#ywp-root:not([data-ptr]) .ywp-hold:focus-visible{outline-offset:4px}
+#ywp-root svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ywp-av,.ywp-lav{flex:none;border-radius:50%;overflow:hidden;display:grid;place-items:center;font-weight:800;color:var(--acc-ink);background:var(--acc)}
+.ywp-av{width:44px;height:44px;font-size:18px;box-shadow:0 0 0 1.5px var(--line)}
+.ywp-lav{width:40px;height:40px;font-size:16px;box-shadow:0 0 0 1.5px var(--line)}
+.ywp-av img,.ywp-lav img{width:100%;height:100%;object-fit:cover;display:block}
+.ywp-b{min-height:44px;padding:0 18px;border-radius:22px;font-size:14px;font-weight:750;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:transparent;box-shadow:inset 0 0 0 1px var(--line);transition:transform .15s,background .15s}
+.ywp-b:active{transform:scale(.97)}
+.ywp-b.p{color:var(--acc-ink);background:var(--acc);box-shadow:none}
+.ywp-b.ghost{background:var(--soft)}
+.ywp-b[disabled]{opacity:.45;cursor:default}
+/* 小卡：靜靜地從靈動島下方落下，不蓋住 Dock */
+.ywp-card{position:absolute;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 62px);padding:14px;border-radius:22px;background:var(--panel);
+  box-shadow:0 18px 40px -16px rgba(0,0,0,.8),inset 0 0 0 1px var(--line);
+  opacity:0;transform:translateY(-14px);transition:opacity .2s ease-out,transform .22s ease-out}
+.ywp-card.on{opacity:1;transform:none}
+.ywp-card.deny{box-shadow:0 18px 40px -16px rgba(0,0,0,.8),inset 0 0 0 1px rgba(255,142,162,.5)}
+.ywp-cin{display:flex;align-items:center;gap:12px}
+.ywp-ct{flex:1;min-width:0}
+.ywp-ct small{display:block;font-size:12px;font-weight:700;color:var(--sub)}
+.ywp-ct b{display:block;font-size:15.5px;font-weight:800;line-height:1.4;overflow-wrap:anywhere}
+.ywp-ct p{margin:2px 0 0;font-size:12.5px;line-height:1.55;color:var(--sub);overflow-wrap:anywhere}
+.ywp-cst{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center}
+.ywp-cst svg{width:18px;height:18px;stroke-width:2.6}
+.ywp-cst.ok{background:rgba(127,227,189,.16);color:var(--ok);box-shadow:inset 0 0 0 1px rgba(127,227,189,.4)}
+.ywp-cst.bad{background:rgba(255,142,162,.14);color:var(--bad);box-shadow:inset 0 0 0 1px rgba(255,142,162,.4)}
+.ywp-cact{display:flex;gap:8px;margin-top:12px}
+.ywp-cact .ywp-b{flex:1}
+/* 鎖屏：像一封收進信封前的短信，底色跟著目前的主題 */
+.ywp-lock{position:absolute;inset:0;display:flex;flex-direction:column;align-items:stretch;padding:calc(env(safe-area-inset-top,0px) + 58px) 28px calc(env(safe-area-inset-bottom,0px) + 22px);
+  background:var(--bg2);opacity:0;transition:opacity .4s ease,visibility .4s;overflow-y:auto;overscroll-behavior:contain}
+.ywp-lock.on{opacity:1}
+.ywp-lock.away{opacity:0;visibility:hidden;pointer-events:none}
+.ywp-lbg{position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 70% at 50% 0%,var(--bg),transparent 75%),radial-gradient(90% 60% at 50% 120%,rgba(0,0,0,.55),transparent 70%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.07'/%3E%3C/svg%3E")}
+.ywp-lock>:not(.ywp-lbg){position:relative;flex:none}
+.ywp-ltop{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:700;letter-spacing:.06em;color:var(--sub)}
+.ywp-lic{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 1px var(--line)}
+.ywp-lic svg{width:13px;height:13px}
+.ywp-lclock{margin-top:22px;text-align:center}
+.ywp-lclock b{display:block;font-family:var(--serif);font-size:82px;line-height:1;font-weight:400;letter-spacing:.01em;font-variant-numeric:tabular-nums;color:var(--ink)}
+.ywp-lclock span{display:block;margin-top:8px;font-size:13.5px;font-weight:600;color:var(--sub);letter-spacing:.2em}
+.ywp-letter{margin:34px 0 0;padding:2px 0 2px 18px;border-left:2px solid var(--acc)}
+.ywp-letter blockquote{margin:0;font-family:var(--serif);font-size:20px;line-height:1.75;font-weight:500;color:var(--ink);overflow-wrap:anywhere}
+.ywp-letter figcaption{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:13px;font-weight:700;color:var(--sub);letter-spacing:.06em}
+.ywp-lrule{margin-top:26px}
+.ywp-lrule p{margin:0;font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums}
+.ywp-lrule p span{font-size:22px;font-weight:700;margin-right:6px}
+.ywp-lrule em{font-style:normal;font-size:12.5px;color:var(--sub)}
+.ywp-lrule p.cond{margin-top:8px;font-size:13.5px;line-height:1.6}
+.ywp-lrule p.cond em{margin-right:8px}
+.ywp-lbar{display:block;height:2px;margin-top:10px;border-radius:1px;background:var(--line);overflow:hidden}
+.ywp-lbar b{display:block;height:100%;background:var(--acc);transform-origin:0 50%}
+.ywp-lcond{width:100%;margin-top:18px;min-height:50px;border-radius:25px}
+.ywp-lsafe{display:flex;align-items:center;gap:14px;width:100%;margin-top:auto;padding-top:22px}
+.ywp-lsafe-t{flex:1;min-width:0}
+.ywp-lsafe-t b{display:block;font-size:14.5px;font-weight:800}
+.ywp-lsafe-t small{display:block;font-size:12px;color:var(--sub)}
+.ywp-hold{position:relative;width:64px;height:64px;flex:none;border-radius:50%;display:grid;place-items:center;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.ywp-hold svg{position:absolute;inset:2px;width:60px;height:60px;transform:rotate(-90deg)}
+.ywp-hold circle{fill:none;stroke-width:2.5}
+.ywp-hold .bg{stroke:var(--line);fill:var(--soft)}
+.ywp-hold .fg{stroke:var(--acc);stroke-dasharray:100;stroke-dashoffset:100}
+.ywp-hold span{position:relative;color:var(--ink)}
+.ywp-hold span svg{position:static;width:22px;height:22px;transform:none}
+.ywp-hold.down{transform:scale(.95)}
+.ywp-lnk{min-height:44px;padding:0 14px;border-radius:22px;font-size:13px;font-weight:700;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.ywp-ltype{display:flex;align-items:flex-end;gap:8px;width:100%;margin-top:6px}
+.ywp-ltype[hidden]{display:none}
+.ywp-ltype label{flex:1}
+.ywp-ltype span{display:block;margin:0 4px 5px;font-size:12px;font-weight:700;color:var(--sub)}
+.ywp-ltype input{width:100%;height:48px;padding:0 14px;border:0;border-radius:14px;background:rgba(0,0,0,.34);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);font:inherit;font-size:16px;outline:none}
+.ywp-lfoot{margin:12px 0 0;font-size:11.5px;line-height:1.6;color:var(--dim);text-align:center}
+/* 鬧鐘 */
+.ywp-alarm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.62);opacity:0;transition:opacity .25s ease-out}
+.ywp-alarm.on{opacity:1}
+.ywp-acard{width:100%;padding:26px 20px 18px;border-radius:28px;text-align:center;display:flex;flex-direction:column;align-items:center;background:var(--panel);box-shadow:0 30px 70px -20px rgba(0,0,0,.9),inset 0 0 0 1px var(--line)}
+.ywp-acard .ywp-lav{width:52px;height:52px;font-size:20px}
+.ywp-acard small{margin-top:12px;font-size:12.5px;font-weight:700;color:var(--sub)}
+.ywp-atime{font-family:var(--serif);font-size:60px;line-height:1.1;font-weight:400;font-variant-numeric:tabular-nums}
+.ywp-acard p{margin:2px 0 0;font-size:15px;color:var(--ink)}
+.ywp-acard .ywp-cact{width:100%;margin-top:20px}
+/* 抽屜 */
+.ywp-sheet{position:absolute;inset:0;display:flex;align-items:flex-end}
+.ywp-scrim{position:absolute;inset:0;background:rgba(0,0,0,.55);opacity:0;transition:opacity .22s}
+.ywp-sheet.on .ywp-scrim{opacity:1}
+.ywp-panel{position:relative;width:100%;max-height:88%;overflow-y:auto;padding:8px 16px calc(env(safe-area-inset-bottom,0px) + 18px);border-radius:26px 26px 0 0;background:var(--panel);box-shadow:0 -20px 50px -20px rgba(0,0,0,.8),inset 0 1px 0 var(--line);transform:translateY(100%);transition:transform .3s ease-out}
+.ywp-sheet.on .ywp-panel{transform:none}
+.ywp-grab{width:38px;height:5px;margin:0 auto 10px;border-radius:3px;background:var(--line)}
+.ywp-sh{display:flex;align-items:center;gap:12px}
+.ywp-sh h3{flex:1;margin:0;font-size:18px;font-weight:800}
+.ywp-x{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--soft)}
+.ywp-x svg{width:16px;height:16px;stroke-width:2.2}
+.ywp-panel h4{margin:18px 4px 8px;font-size:13px;font-weight:800;color:var(--sub)}
+.ywp-grp{border-radius:18px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
+.ywp-row{display:flex;align-items:center;gap:10px;min-height:60px;padding:8px 12px 8px 14px;cursor:default}
+.ywp-row+.ywp-row{box-shadow:inset 0 1px 0 var(--line)}
+.ywp-row>span{flex:1;min-width:0}
+.ywp-row b{display:block;font-size:14.5px;font-weight:750}
+.ywp-row small{display:block;font-size:12px;color:var(--sub);line-height:1.45}
+label.ywp-row{cursor:pointer}
+.ywp-row select{appearance:none;-webkit-appearance:none;max-width:150px;height:44px;padding:0 30px 0 12px;border:0;border-radius:12px;color:var(--ink);font:inherit;font-size:13px;
+  background:rgba(0,0,0,.3) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23aab' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 11px center;box-shadow:inset 0 0 0 1px var(--line)}
+.ywp-row select option{background:#14132a;color:#fff}
+.ywp-pv{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
+.ywp-pv svg{width:14px;height:14px}
+.ywp-sw{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:50px;height:30px;margin:0;border-radius:15px;background:rgba(255,255,255,.16);cursor:pointer;transition:background .2s}
+.ywp-sw::after{content:"";position:absolute;top:2px;left:2px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35);transition:transform .2s ease-out}
+.ywp-sw:checked{background:var(--acc)}
+.ywp-sw:checked::after{transform:translateX(20px)}
+.ywp-note{margin:10px 6px 0;font-size:12px;line-height:1.6;color:var(--dim)}
+.ywp-two{display:flex;gap:8px;margin-top:14px}
+.ywp-two .ywp-b{flex:1}
+@media (prefers-reduced-motion:reduce){.ywp-card,.ywp-panel,.ywp-lock,.ywp-alarm,.ywp-scrim,.ywp-sw::after{transition:none}}
+`;
+
+  window.YWPhoneActions = Object.freeze({
+    /** 全部動作的描述（名稱、參數 schema、權限、能不能在網頁／原生執行） */
+    get list() { return ACTIONS.map((a) => JSON.parse(JSON.stringify(a))); },
+    describe: (id, params) => { const a = BY_ID.get(id); return a ? describe(a, params || {}) : ""; },
+    run,
+    parse: parseMarks,
+    strip: stripMarks,
+    /** 原生 App 的執行出口：{ supports(id) → bool, run(id, params, ctx) → { ok, text } } */
+    useNative(a) { if (a && typeof a.run === "function") nativeAdapter = Object.assign({ id: "native", supports: () => true }, a); },
+    get adapter() { return isNative() ? "native" : "web"; },
+  });
+  window.YWPhoneAgent = Object.freeze({
+    note, handleMessage, simulate, openCharSheet, closeSheet, setPerm, perm,
+    get settings() { return JSON.parse(JSON.stringify(S)); },
+    save(patch) {
+      if (!patch || typeof patch !== "object") return;
+      if (patch.confirm === "ask" || patch.confirm === "auto") S.confirm = patch.confirm;
+      if (patch.cats) S.cats = Object.assign({}, S.cats, patch.cats);
+      if (patch.lockMax != null) S.lockMax = Math.max(1, Math.min(120, Number(patch.lockMax) || 30));
+      if (patch.lockPerDay != null) S.lockPerDay = Math.max(1, Math.min(10, Number(patch.lockPerDay) || 3));
+      if (patch.curfew) { S.curfew = Object.assign({}, S.curfew, patch.curfew); if ("on" in patch.curfew || "from" in patch.curfew || "to" in patch.curfew) { S.curfew.night = ""; S.curfew.state = ""; } }
+      persist();
+    },
+    testLock(by) { return lockStart({ by: by || S.curfew.by || firstChar(), minutes: 1, kind: "test" }); },
+    unlock: (how) => unlock(how || "emergency"),
+    get locked() { return !!S.lock; },
+    clearLog() { S.log = []; persist(); },
+    alarms: () => S.alarms.slice(),
+    cats: CATS.map((c) => c.slice()),
+    apps: Object.keys(APPS),
+    on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    get noteCalls() { return noteCalls; },
+    get lastNote() { return Object.assign({}, lastNote); },
+    curfewNow: () => curfewTick(),
+    /** 立刻檢查一次鬧鐘與門禁（平常每 15 秒檢查一次） */
+    tick: () => { alarmTick(); curfewTick(); },
+    chars: () => loadChars().then((m) => [...m.values()]),
+  });
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(start, 0), { once: true });
+  else setTimeout(start, 0);
+})();

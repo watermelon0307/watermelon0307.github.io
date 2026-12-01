@@ -548,6 +548,15 @@
     var TABS = [['inbox', '消息', I.chat], ['contacts', '通訊錄', I.people], ['discover', '發現', I.compass], ['me', '我', I.me]];
     nav.innerHTML = TABS.map(function (t) { return '<button type="button" data-wx-tab="' + t[0] + '" aria-label="' + t[1] + '">' + svg(t[2]) + '<span>' + t[1] + '</span></button>'; }).join('');
     layer.appendChild(nav);
+    // 右下角的「＋」：直接新增角色（消息、通訊錄兩頁顯示；進聊天室時跟底欄一起收起）
+    var fab = document.createElement('button');
+    fab.type = 'button';
+    fab.className = 'wx wx-fab';
+    fab.setAttribute('data-wx', 'go');
+    fab.setAttribute('data-p', 'Create.html');
+    fab.setAttribute('aria-label', '新增角色');
+    fab.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+    layer.appendChild(fab);
 
     // 跟著聊天室主題：淺色主題用白色玻璃，深色（或預設星夜）用黑色玻璃
     function isLight() {
@@ -706,6 +715,7 @@
       if (liq) liq.set(to < 0 ? 0 : to);
       Array.prototype.forEach.call(nav.querySelectorAll('[data-wx-tab]'), function (b) { var on = b.getAttribute('data-wx-tab') === k; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
       Object.keys(panes).forEach(function (p) { panes[p].classList.toggle('on', p === k); });
+      fab.classList.toggle('off', !(k === 'inbox' || k === 'contacts'));
       paint(true);
       if (changed) enter(k);
     }

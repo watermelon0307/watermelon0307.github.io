@@ -1,0 +1,4324 @@
+{
+ "sofa": {
+  "objects": [
+   {
+    "name": "SM_Sofa",
+    "tris": 3192,
+    "verts": 1652,
+    "faces": 1736,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 1.160947,
+    "size_m": [
+     1.96,
+     0.86,
+     1.115
+    ],
+    "min": [
+     -0.98,
+     -0.43,
+     0.0
+    ],
+    "max": [
+     0.98,
+     0.43,
+     1.115
+    ],
+    "materials": [
+     "oak_pine",
+     "velvet_red",
+     "gold_warm",
+     "walnut_beam",
+     "velvet_green",
+     "ceramic_ice"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "sofa.glb",
+   "bytes": 95996,
+   "kb": 93.7,
+   "tris": 3192,
+   "verts": 2214,
+   "meshes": 1,
+   "primitives": 6,
+   "materials": [
+    "oak_pine",
+    "velvet_red",
+    "gold_warm",
+    "walnut_beam",
+    "velvet_green",
+    "ceramic_ice"
+   ],
+   "nodes": [
+    "SM_Sofa",
+    "SOCKET_sit"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.98,
+    0,
+    -0.43
+   ],
+   "bbox_yup_max": [
+    0.98,
+    1.115,
+    0.43
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.14
+ },
+ "coffee_table": {
+  "objects": [
+   {
+    "name": "SM_CoffeeTable",
+    "tris": 1952,
+    "verts": 984,
+    "faces": 932,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.047256,
+    "size_m": [
+     1.16,
+     1.16,
+     0.44
+    ],
+    "min": [
+     -0.58,
+     -0.58,
+     0.0
+    ],
+    "max": [
+     0.58,
+     0.58,
+     0.44
+    ],
+    "materials": [
+     "frostedGlass_ice",
+     "gold_warm"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "coffee_table.glb",
+   "bytes": 67544,
+   "kb": 66.0,
+   "tris": 1952,
+   "verts": 1672,
+   "meshes": 1,
+   "primitives": 2,
+   "materials": [
+    "frostedGlass_ice",
+    "gold_warm"
+   ],
+   "nodes": [
+    "SM_CoffeeTable",
+    "SOCKET_top"
+   ],
+   "extensions": [
+    "KHR_materials_transmission"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.58,
+    0,
+    -0.58
+   ],
+   "bbox_yup_max": [
+    0.58,
+    0.44,
+    0.58
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.08
+ },
+ "desk": {
+  "objects": [
+   {
+    "name": "SM_DeskPc",
+    "tris": 2064,
+    "verts": 1070,
+    "faces": 1032,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 6,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.342583,
+    "size_m": [
+     1.62,
+     0.7932,
+     1.3
+    ],
+    "min": [
+     -0.81,
+     -0.4032,
+     0.0
+    ],
+    "max": [
+     0.81,
+     0.39,
+     1.3
+    ],
+    "materials": [
+     "oak_pine",
+     "concrete_stone",
+     "gold_warm",
+     "ceramic_ice",
+     "ceramic_snow",
+     "emissive_warm"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_DeskPc_screen",
+    "tris": 12,
+    "verts": 8,
+    "faces": 6,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000864,
+    "size_m": [
+     0.6,
+     0.004,
+     0.36
+    ],
+    "min": [
+     -0.2,
+     0.073,
+     0.91
+    ],
+    "max": [
+     0.4,
+     0.077,
+     1.27
+    ],
+    "materials": [
+     "canvas_screen"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "desk.glb",
+   "bytes": 77512,
+   "kb": 75.7,
+   "tris": 2076,
+   "verts": 1807,
+   "meshes": 2,
+   "primitives": 7,
+   "materials": [
+    "oak_pine",
+    "concrete_stone",
+    "gold_warm",
+    "ceramic_ice",
+    "ceramic_snow",
+    "emissive_warm",
+    "canvas_screen"
+   ],
+   "nodes": [
+    "SM_DeskPc",
+    "SM_DeskPc_screen",
+    "SOCKET_screen",
+    "SOCKET_seat"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.81,
+    0,
+    -0.39
+   ],
+   "bbox_yup_max": [
+    0.81,
+    1.3,
+    0.4032
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.1
+ },
+ "chair": {
+  "objects": [
+   {
+    "name": "SM_Chair",
+    "tris": 2300,
+    "verts": 1186,
+    "faces": 1226,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.022847,
+    "size_m": [
+     0.6036,
+     0.6346,
+     1.035
+    ],
+    "min": [
+     -0.2731,
+     -0.3173,
+     0.0
+    ],
+    "max": [
+     0.3304,
+     0.3173,
+     1.035
+    ],
+    "materials": [
+     "velvet_green",
+     "gold_warm",
+     "walnut_beam"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "chair.glb",
+   "bytes": 74644,
+   "kb": 72.9,
+   "tris": 2300,
+   "verts": 1803,
+   "meshes": 1,
+   "primitives": 3,
+   "materials": [
+    "velvet_green",
+    "gold_warm",
+    "walnut_beam"
+   ],
+   "nodes": [
+    "SM_Chair",
+    "SOCKET_seat"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.2731,
+    0,
+    -0.3173
+   ],
+   "bbox_yup_max": [
+    0.3304,
+    1.035,
+    0.3173
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.09
+ },
+ "wardrobe": {
+  "objects": [
+   {
+    "name": "SM_Wardrobe",
+    "tris": 844,
+    "verts": 440,
+    "faces": 420,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.86754,
+    "size_m": [
+     2.28,
+     0.85,
+     2.8
+    ],
+    "min": [
+     -0.82,
+     -0.51,
+     0.0
+    ],
+    "max": [
+     1.46,
+     0.34,
+     2.8
+    ],
+    "materials": [
+     "oak_pine",
+     "velvet_red",
+     "gold_warm",
+     "ceramic_snow",
+     "emissive_warm"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Wardrobe_doorL",
+    "tris": 432,
+    "verts": 224,
+    "faces": 246,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.071642,
+    "size_m": [
+     0.75,
+     0.097,
+     2.16
+    ],
+    "min": [
+     -0.76,
+     -0.395,
+     0.15
+    ],
+    "max": [
+     -0.01,
+     -0.298,
+     2.31
+    ],
+    "materials": [
+     "oak_pine",
+     "concrete_stone",
+     "ceramic_snow",
+     "gold_warm"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Wardrobe_doorR",
+    "tris": 432,
+    "verts": 224,
+    "faces": 246,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.071642,
+    "size_m": [
+     0.75,
+     0.097,
+     2.16
+    ],
+    "min": [
+     -0.725,
+     -0.079,
+     0.15
+    ],
+    "max": [
+     0.025,
+     0.018,
+     2.31
+    ],
+    "materials": [
+     "oak_pine",
+     "concrete_stone",
+     "ceramic_snow",
+     "gold_warm"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "wardrobe.glb",
+   "bytes": 63836,
+   "kb": 62.3,
+   "tris": 1708,
+   "verts": 1400,
+   "meshes": 3,
+   "primitives": 13,
+   "materials": [
+    "oak_pine",
+    "velvet_red",
+    "gold_warm",
+    "ceramic_snow",
+    "emissive_warm",
+    "concrete_stone"
+   ],
+   "nodes": [
+    "SM_Wardrobe",
+    "SM_Wardrobe_doorL",
+    "SM_Wardrobe_doorR",
+    "SOCKET_hanger0",
+    "SOCKET_hanger1",
+    "SOCKET_hanger2",
+    "SOCKET_hanger3",
+    "SOCKET_hanger4",
+    "SOCKET_hanger5"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.82,
+    0,
+    -0.34
+   ],
+   "bbox_yup_max": [
+    1.46,
+    2.8,
+    0.51
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.1
+ },
+ "cabinet": {
+  "objects": [
+   {
+    "name": "SM_Cabinet",
+    "tris": 644,
+    "verts": 344,
+    "faces": 328,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.40524,
+    "size_m": [
+     1.1666,
+     0.66,
+     2.432
+    ],
+    "min": [
+     -0.5833,
+     -0.42,
+     0.0
+    ],
+    "max": [
+     0.5833,
+     0.24,
+     2.432
+    ],
+    "materials": [
+     "oak_pine",
+     "ceramic_ice",
+     "clearGlass",
+     "emissive_warm",
+     "gold_warm",
+     "ceramic_snow"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Cabinet_door",
+    "tris": 552,
+    "verts": 288,
+    "faces": 276,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.021463,
+    "size_m": [
+     1.04,
+     0.0632,
+     1.96
+    ],
+    "min": [
+     0.0,
+     -0.0482,
+     0.1
+    ],
+    "max": [
+     1.04,
+     0.015,
+     2.06
+    ],
+    "materials": [
+     "oak_pine",
+     "clearGlass",
+     "gold_warm"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "cabinet.glb",
+   "bytes": 51036,
+   "kb": 49.8,
+   "tris": 1196,
+   "verts": 1112,
+   "meshes": 2,
+   "primitives": 9,
+   "materials": [
+    "oak_pine",
+    "ceramic_ice",
+    "clearGlass",
+    "emissive_warm",
+    "gold_warm",
+    "ceramic_snow"
+   ],
+   "nodes": [
+    "SM_Cabinet",
+    "SM_Cabinet_door",
+    "SOCKET_inside"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.5833,
+    0,
+    -0.24
+   ],
+   "bbox_yup_max": [
+    1.04,
+    2.432,
+    0.42
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.09
+ },
+ "tv_console": {
+  "objects": [
+   {
+    "name": "SM_Tv",
+    "tris": 3464,
+    "verts": 1798,
+    "faces": 1782,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 12,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 2.753536,
+    "size_m": [
+     2.3,
+     1.1632,
+     3.12
+    ],
+    "min": [
+     -1.15,
+     -0.8932,
+     0.0
+    ],
+    "max": [
+     1.15,
+     0.27,
+     3.12
+    ],
+    "materials": [
+     "concrete_stone",
+     "oak_pine",
+     "iron",
+     "walnut_beam",
+     "lacquer_pine",
+     "velvet_green",
+     "ceramic_red",
+     "ceramic_gold",
+     "emissive_warm",
+     "felt_red"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Tv_screen",
+    "tris": 12,
+    "verts": 8,
+    "faces": 6,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.003021,
+    "size_m": [
+     1.18,
+     0.004,
+     0.64
+    ],
+    "min": [
+     -0.59,
+     -0.144,
+     1.96
+    ],
+    "max": [
+     0.59,
+     -0.14,
+     2.6
+    ],
+    "materials": [
+     "canvas_screen"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Fire",
+    "tris": 252,
+    "verts": 132,
+    "faces": 168,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.024479,
+    "size_m": [
+     0.57,
+     0.2535,
+     0.62
+    ],
+    "min": [
+     -0.28,
+     -0.1867,
+     0.2
+    ],
+    "max": [
+     0.29,
+     0.0667,
+     0.82
+    ],
+    "materials": [
+     "emissive_warm"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "tv_console.glb",
+   "bytes": 122452,
+   "kb": 119.6,
+   "tris": 3728,
+   "verts": 2863,
+   "meshes": 3,
+   "primitives": 12,
+   "materials": [
+    "emissive_warm",
+    "concrete_stone",
+    "oak_pine",
+    "iron",
+    "walnut_beam",
+    "lacquer_pine",
+    "velvet_green",
+    "ceramic_red",
+    "ceramic_gold",
+    "felt_red",
+    "canvas_screen"
+   ],
+   "nodes": [
+    "SM_Fire",
+    "SM_Tv",
+    "SM_Tv_screen",
+    "SOCKET_fire",
+    "SOCKET_left",
+    "SOCKET_screen",
+    "SOCKET_top"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -1.15,
+    0,
+    -0.27
+   ],
+   "bbox_yup_max": [
+    1.15,
+    3.12,
+    0.8932
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.15
+ },
+ "vanity": {
+  "objects": [
+   {
+    "name": "SM_Vanity",
+    "tris": 3480,
+    "verts": 1784,
+    "faces": 1840,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.097736,
+    "size_m": [
+     1.12,
+     0.5282,
+     1.7
+    ],
+    "min": [
+     -0.56,
+     -0.2682,
+     0.0
+    ],
+    "max": [
+     0.56,
+     0.26,
+     1.7
+    ],
+    "materials": [
+     "oak_pine",
+     "concrete_stone",
+     "gold_warm",
+     "emissive_warm"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Vanity_mirror",
+    "tris": 220,
+    "verts": 112,
+    "faces": 58,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.004478,
+    "size_m": [
+     0.69,
+     0.012,
+     0.69
+    ],
+    "min": [
+     -0.345,
+     0.088,
+     0.935
+    ],
+    "max": [
+     0.345,
+     0.1,
+     1.625
+    ],
+    "materials": [
+     "gold_warm"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "vanity.glb",
+   "bytes": 115728,
+   "kb": 113.0,
+   "tris": 3700,
+   "verts": 2824,
+   "meshes": 2,
+   "primitives": 5,
+   "materials": [
+    "oak_pine",
+    "concrete_stone",
+    "gold_warm",
+    "emissive_warm"
+   ],
+   "nodes": [
+    "SM_Vanity",
+    "SM_Vanity_mirror",
+    "SOCKET_mirror"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.56,
+    0,
+    -0.26
+   ],
+   "bbox_yup_max": [
+    0.56,
+    1.7,
+    0.2682
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.11
+ },
+ "stool": {
+  "objects": [
+   {
+    "name": "SM_Stool",
+    "tris": 1344,
+    "verts": 716,
+    "faces": 732,
+    "non_manifold_edges": 72,
+    "boundary_edges": 72,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.011275,
+    "size_m": [
+     0.4459,
+     0.4621,
+     0.4727
+    ],
+    "min": [
+     -0.22,
+     -0.2421,
+     -0.0027
+    ],
+    "max": [
+     0.2259,
+     0.22,
+     0.47
+    ],
+    "materials": [
+     "velvet_red",
+     "gold_warm"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "stool.glb",
+   "bytes": 42228,
+   "kb": 41.2,
+   "tris": 1344,
+   "verts": 1000,
+   "meshes": 1,
+   "primitives": 2,
+   "materials": [
+    "velvet_red",
+    "gold_warm"
+   ],
+   "nodes": [
+    "SM_Stool"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.22,
+    -0.0027,
+    -0.22
+   ],
+   "bbox_yup_max": [
+    0.2259,
+    0.47,
+    0.2421
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.07
+ },
+ "kitchen": {
+  "objects": [
+   {
+    "name": "SM_Kitchen",
+    "tris": 2336,
+    "verts": 1196,
+    "faces": 1208,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 1.511368,
+    "size_m": [
+     2.34,
+     0.739,
+     1.2985
+    ],
+    "min": [
+     -1.17,
+     -0.364,
+     0.0
+    ],
+    "max": [
+     1.17,
+     0.375,
+     1.2985
+    ],
+    "materials": [
+     "oak_pine",
+     "walnut_beam",
+     "marble_white",
+     "gold_warm",
+     "concrete_stone",
+     "iron",
+     "copper"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Kitchen_lid",
+    "tris": 128,
+    "verts": 66,
+    "faces": 96,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.001344,
+    "size_m": [
+     0.28,
+     0.28,
+     0.05
+    ],
+    "min": [
+     -0.14,
+     -0.14,
+     0.002
+    ],
+    "max": [
+     0.14,
+     0.14,
+     0.052
+    ],
+    "materials": [
+     "copper"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "kitchen.glb",
+   "bytes": 88912,
+   "kb": 86.8,
+   "tris": 2464,
+   "verts": 2097,
+   "meshes": 2,
+   "primitives": 8,
+   "materials": [
+    "oak_pine",
+    "walnut_beam",
+    "marble_white",
+    "gold_warm",
+    "concrete_stone",
+    "iron",
+    "copper"
+   ],
+   "nodes": [
+    "SM_Kitchen",
+    "SM_Kitchen_lid",
+    "SOCKET_board",
+    "SOCKET_sink",
+    "SOCKET_steam"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -1.17,
+    0,
+    -0.375
+   ],
+   "bbox_yup_max": [
+    1.17,
+    1.2985,
+    0.364
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.13
+ },
+ "phone": {
+  "objects": [
+   {
+    "name": "SM_Phone",
+    "tris": 900,
+    "verts": 462,
+    "faces": 462,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000808,
+    "size_m": [
+     0.2,
+     0.2,
+     0.179
+    ],
+    "min": [
+     -0.1,
+     -0.1,
+     0.0
+    ],
+    "max": [
+     0.1,
+     0.1,
+     0.179
+    ],
+    "materials": [
+     "gold_warm",
+     "ceramic_ice",
+     "lacquer_pine",
+     "concrete_stone"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Phone_screen",
+    "tris": 12,
+    "verts": 8,
+    "faces": 6,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 1.6e-05,
+    "size_m": [
+     0.068,
+     0.0016,
+     0.148
+    ],
+    "min": [
+     -0.034,
+     -0.0057,
+     0.026
+    ],
+    "max": [
+     0.034,
+     -0.0041,
+     0.174
+    ],
+    "materials": [
+     "canvas_screen"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "phone.glb",
+   "bytes": 27568,
+   "kb": 26.9,
+   "tris": 912,
+   "verts": 722,
+   "meshes": 2,
+   "primitives": 5,
+   "materials": [
+    "gold_warm",
+    "ceramic_ice",
+    "lacquer_pine",
+    "concrete_stone",
+    "canvas_screen"
+   ],
+   "nodes": [
+    "SM_Phone",
+    "SM_Phone_screen",
+    "SOCKET_screen"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.1,
+    0,
+    -0.1
+   ],
+   "bbox_yup_max": [
+    0.1,
+    0.179,
+    0.1
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.07
+ },
+ "diary": {
+  "objects": [
+   {
+    "name": "SM_Diary",
+    "tris": 248,
+    "verts": 132,
+    "faces": 128,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.001031,
+    "size_m": [
+     0.154,
+     0.275,
+     0.04
+    ],
+    "min": [
+     -0.079,
+     -0.17,
+     0.0
+    ],
+    "max": [
+     0.075,
+     0.105,
+     0.04
+    ],
+    "materials": [
+     "leather_brown",
+     "paper_kraft",
+     "felt_red"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Diary_cover",
+    "tris": 488,
+    "verts": 258,
+    "faces": 286,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000201,
+    "size_m": [
+     0.154,
+     0.214,
+     0.0113
+    ],
+    "min": [
+     -0.004,
+     -0.107,
+     -0.0038
+    ],
+    "max": [
+     0.15,
+     0.107,
+     0.0075
+    ],
+    "materials": [
+     "leather_brown",
+     "ceramic_snow",
+     "gold_warm"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "diary.glb",
+   "bytes": 35496,
+   "kb": 34.7,
+   "tris": 736,
+   "verts": 790,
+   "meshes": 2,
+   "primitives": 6,
+   "materials": [
+    "leather_brown",
+    "paper_kraft",
+    "felt_red",
+    "ceramic_snow",
+    "gold_warm"
+   ],
+   "nodes": [
+    "SM_Diary",
+    "SM_Diary_cover"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.079,
+    -0.0038,
+    -0.107
+   ],
+   "bbox_yup_max": [
+    0.15,
+    0.04,
+    0.17
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.08
+ },
+ "radio": {
+  "objects": [
+   {
+    "name": "SM_Radio",
+    "tris": 2588,
+    "verts": 1314,
+    "faces": 1296,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 8,
+    "zero_area_faces": 1,
+    "loose_verts": 0,
+    "signed_volume": 0.026026,
+    "size_m": [
+     0.4995,
+     0.22,
+     0.59
+    ],
+    "min": [
+     -0.23,
+     -0.11,
+     0.0
+    ],
+    "max": [
+     0.2695,
+     0.11,
+     0.59
+    ],
+    "materials": [
+     "oak_pine",
+     "concrete_stone",
+     "gold_warm",
+     "ceramic_ice"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Radio_dial",
+    "tris": 12,
+    "verts": 8,
+    "faces": 6,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 2.7e-05,
+    "size_m": [
+     0.15,
+     0.003,
+     0.06
+    ],
+    "min": [
+     0.025,
+     -0.108,
+     0.21
+    ],
+    "max": [
+     0.175,
+     -0.105,
+     0.27
+    ],
+    "materials": [
+     "canvas_dial"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Radio_knob1",
+    "tris": 192,
+    "verts": 98,
+    "faces": 120,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 3.9e-05,
+    "size_m": [
+     0.0557,
+     0.02,
+     0.0535
+    ],
+    "min": [
+     -0.0279,
+     -0.02,
+     -0.0268
+    ],
+    "max": [
+     0.0279,
+     0.0,
+     0.0268
+    ],
+    "materials": [
+     "gold_warm"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Radio_knob2",
+    "tris": 192,
+    "verts": 98,
+    "faces": 120,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 3.9e-05,
+    "size_m": [
+     0.0557,
+     0.02,
+     0.0535
+    ],
+    "min": [
+     -0.0279,
+     -0.02,
+     -0.0268
+    ],
+    "max": [
+     0.0279,
+     0.0,
+     0.0268
+    ],
+    "materials": [
+     "gold_warm"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "SM_Radio：有 1 個零面積面"
+  ],
+  "glb": {
+   "file": "radio.glb",
+   "bytes": 107528,
+   "kb": 105.0,
+   "tris": 2984,
+   "verts": 2713,
+   "meshes": 4,
+   "primitives": 7,
+   "materials": [
+    "oak_pine",
+    "concrete_stone",
+    "gold_warm",
+    "ceramic_ice",
+    "canvas_dial"
+   ],
+   "nodes": [
+    "SM_Radio",
+    "SM_Radio_dial",
+    "SM_Radio_knob1",
+    "SM_Radio_knob2",
+    "SOCKET_speaker"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.23,
+    -0.0268,
+    -0.11
+   ],
+   "bbox_yup_max": [
+    0.2695,
+    0.59,
+    0.11
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.1
+ },
+ "crystal": {
+  "objects": [
+   {
+    "name": "SM_Crystal",
+    "tris": 1040,
+    "verts": 522,
+    "faces": 560,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.008213,
+    "size_m": [
+     0.34,
+     0.34,
+     0.135
+    ],
+    "min": [
+     -0.17,
+     -0.17,
+     0.0
+    ],
+    "max": [
+     0.17,
+     0.17,
+     0.135
+    ],
+    "materials": [
+     "oak_pine",
+     "gold_warm"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Crystal_ball",
+    "tris": 1840,
+    "verts": 922,
+    "faces": 960,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.009126,
+    "size_m": [
+     0.26,
+     0.26,
+     0.26
+    ],
+    "min": [
+     -0.13,
+     -0.13,
+     0.13
+    ],
+    "max": [
+     0.13,
+     0.13,
+     0.39
+    ],
+    "materials": [
+     "opticalGlass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Globe_scene",
+    "tris": 592,
+    "verts": 308,
+    "faces": 351,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.002249,
+    "size_m": [
+     0.2,
+     0.2,
+     0.17
+    ],
+    "min": [
+     -0.1,
+     -0.1,
+     0.095
+    ],
+    "max": [
+     0.1,
+     0.1,
+     0.265
+    ],
+    "materials": [
+     "concrete_stone",
+     "oak_pine",
+     "ceramic_red",
+     "plastic_green"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "crystal.glb",
+   "bytes": 87660,
+   "kb": 85.6,
+   "tris": 3472,
+   "verts": 2224,
+   "meshes": 3,
+   "primitives": 7,
+   "materials": [
+    "oak_pine",
+    "gold_warm",
+    "opticalGlass",
+    "concrete_stone",
+    "ceramic_red",
+    "plastic_green"
+   ],
+   "nodes": [
+    "SM_Crystal",
+    "SM_Crystal_ball",
+    "SM_Globe_scene",
+    "SOCKET_core"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_ior"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.17,
+    0,
+    -0.17
+   ],
+   "bbox_yup_max": [
+    0.17,
+    0.39,
+    0.17
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.11
+ },
+ "wallet": {
+  "objects": [
+   {
+    "name": "SM_Wallet",
+    "tris": 580,
+    "verts": 304,
+    "faces": 214,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 10,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000675,
+    "size_m": [
+     0.2,
+     0.11,
+     0.039
+    ],
+    "min": [
+     -0.1,
+     -0.055,
+     0.0
+    ],
+    "max": [
+     0.1,
+     0.055,
+     0.039
+    ],
+    "materials": [
+     "leather_red",
+     "ceramic_cream",
+     "gold_warm"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Wallet_flap",
+    "tris": 352,
+    "verts": 182,
+    "faces": 172,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000182,
+    "size_m": [
+     0.2,
+     0.0813,
+     0.027
+    ],
+    "min": [
+     -0.1,
+     -0.0813,
+     -0.006
+    ],
+    "max": [
+     0.1,
+     0.0,
+     0.021
+    ],
+    "materials": [
+     "leather_red",
+     "gold_warm",
+     "ceramic_snow"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "wallet.glb",
+   "bytes": 37792,
+   "kb": 36.9,
+   "tris": 932,
+   "verts": 830,
+   "meshes": 2,
+   "primitives": 6,
+   "materials": [
+    "leather_red",
+    "ceramic_cream",
+    "gold_warm",
+    "ceramic_snow"
+   ],
+   "nodes": [
+    "SM_Wallet",
+    "SM_Wallet_flap"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.1,
+    -0.006,
+    -0.055
+   ],
+   "bbox_yup_max": [
+    0.1,
+    0.039,
+    0.0813
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.1
+ },
+ "camera": {
+  "objects": [
+   {
+    "name": "SM_Camera",
+    "tris": 828,
+    "verts": 430,
+    "faces": 432,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000338,
+    "size_m": [
+     0.146,
+     0.0528,
+     0.109
+    ],
+    "min": [
+     -0.086,
+     -0.0328,
+     -0.01
+    ],
+    "max": [
+     0.06,
+     0.02,
+     0.099
+    ],
+    "materials": [
+     "gold_warm",
+     "concrete_stone",
+     "ceramic_snow",
+     "lacquer_pine",
+     "felt_red"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Camera_lens",
+    "tris": 832,
+    "verts": 420,
+    "faces": 480,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 6.2e-05,
+    "size_m": [
+     0.055,
+     0.031,
+     0.055
+    ],
+    "min": [
+     -0.0275,
+     -0.031,
+     -0.0275
+    ],
+    "max": [
+     0.0275,
+     0.0,
+     0.0275
+    ],
+    "materials": [
+     "gold_warm",
+     "opticalGlass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "camera.glb",
+   "bytes": 57176,
+   "kb": 55.8,
+   "tris": 1660,
+   "verts": 1473,
+   "meshes": 2,
+   "primitives": 7,
+   "materials": [
+    "gold_warm",
+    "concrete_stone",
+    "ceramic_snow",
+    "lacquer_pine",
+    "felt_red",
+    "opticalGlass"
+   ],
+   "nodes": [
+    "SM_Camera",
+    "SM_Camera_lens",
+    "SOCKET_lens"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_ior"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.086,
+    -0.0275,
+    -0.02
+   ],
+   "bbox_yup_max": [
+    0.06,
+    0.099,
+    0.0328
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.09
+ },
+ "console": {
+  "objects": [
+   {
+    "name": "SM_Console",
+    "tris": 576,
+    "verts": 304,
+    "faces": 284,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000517,
+    "size_m": [
+     0.17,
+     0.04,
+     0.125
+    ],
+    "min": [
+     -0.085,
+     -0.02,
+     0.0
+    ],
+    "max": [
+     0.085,
+     0.02,
+     0.125
+    ],
+    "materials": [
+     "plastic_red",
+     "lacquer_pine",
+     "concrete_stone",
+     "ceramic_snow",
+     "plastic_green"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Console_screen",
+    "tris": 12,
+    "verts": 8,
+    "faces": 6,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 1.1e-05,
+    "size_m": [
+     0.088,
+     0.002,
+     0.064
+    ],
+    "min": [
+     -0.044,
+     -0.0178,
+     0.043
+    ],
+    "max": [
+     0.044,
+     -0.0158,
+     0.107
+    ],
+    "materials": [
+     "canvas_screen"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Console_cart",
+    "tris": 132,
+    "verts": 72,
+    "faces": 66,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 2.9e-05,
+    "size_m": [
+     0.05,
+     0.0114,
+     0.056
+    ],
+    "min": [
+     -0.025,
+     -0.0064,
+     -0.028
+    ],
+    "max": [
+     0.025,
+     0.005,
+     0.028
+    ],
+    "materials": [
+     "plastic_green",
+     "ceramic_cream",
+     "gold_warm"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "console.glb",
+   "bytes": 26912,
+   "kb": 26.3,
+   "tris": 720,
+   "verts": 664,
+   "meshes": 3,
+   "primitives": 9,
+   "materials": [
+    "plastic_red",
+    "lacquer_pine",
+    "concrete_stone",
+    "ceramic_snow",
+    "plastic_green",
+    "ceramic_cream",
+    "gold_warm",
+    "canvas_screen"
+   ],
+   "nodes": [
+    "SM_Console",
+    "SM_Console_cart",
+    "SM_Console_screen",
+    "SOCKET_slot"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.085,
+    -0.028,
+    -0.02
+   ],
+   "bbox_yup_max": [
+    0.085,
+    0.125,
+    0.02
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.08
+ },
+ "easel": {
+  "objects": [
+   {
+    "name": "SM_Easel",
+    "tris": 924,
+    "verts": 484,
+    "faces": 546,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.009775,
+    "size_m": [
+     0.74,
+     0.5107,
+     1.7261
+    ],
+    "min": [
+     -0.37,
+     -0.152,
+     -0.0033
+    ],
+    "max": [
+     0.37,
+     0.3587,
+     1.7228
+    ],
+    "materials": [
+     "oak_pine",
+     "plastic_red",
+     "plastic_green",
+     "gold_warm",
+     "ceramic_ice"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Easel_board",
+    "tris": 44,
+    "verts": 24,
+    "faces": 26,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.009145,
+    "size_m": [
+     0.58,
+     0.0963,
+     0.7175
+    ],
+    "min": [
+     -0.29,
+     0.0234,
+     0.5135
+    ],
+    "max": [
+     0.29,
+     0.1197,
+     1.2311
+    ],
+    "materials": [
+     "concrete_stone"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Easel_canvas",
+    "tris": 12,
+    "verts": 8,
+    "faces": 6,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000734,
+    "size_m": [
+     0.54,
+     0.0731,
+     0.6765
+    ],
+    "min": [
+     -0.27,
+     0.0426,
+     0.0204
+    ],
+    "max": [
+     0.27,
+     0.1157,
+     0.6968
+    ],
+    "materials": [
+     "canvas_art"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "easel.glb",
+   "bytes": 37364,
+   "kb": 36.5,
+   "tris": 980,
+   "verts": 833,
+   "meshes": 3,
+   "primitives": 7,
+   "materials": [
+    "oak_pine",
+    "plastic_red",
+    "plastic_green",
+    "gold_warm",
+    "ceramic_ice",
+    "concrete_stone",
+    "canvas_art"
+   ],
+   "nodes": [
+    "SM_Easel",
+    "SM_Easel_board",
+    "SM_Easel_canvas",
+    "SOCKET_canvas"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.37,
+    -0.0033,
+    -0.3587
+   ],
+   "bbox_yup_max": [
+    0.37,
+    1.7228,
+    0.152
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.1
+ },
+ "mailbox": {
+  "objects": [
+   {
+    "name": "SM_Mailbox",
+    "tris": 784,
+    "verts": 404,
+    "faces": 435,
+    "non_manifold_edges": 1,
+    "boundary_edges": 0,
+    "ngons": 3,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.040359,
+    "size_m": [
+     0.356,
+     0.447,
+     1.358
+    ],
+    "min": [
+     -0.178,
+     -0.227,
+     0.0
+    ],
+    "max": [
+     0.178,
+     0.22,
+     1.358
+    ],
+    "materials": [
+     "gold_warm",
+     "ceramic_green",
+     "lacquer_pine"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Mailbox_flag",
+    "tris": 152,
+    "verts": 80,
+    "faces": 80,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000126,
+    "size_m": [
+     0.132,
+     0.012,
+     0.1775
+    ],
+    "min": [
+     -0.191,
+     -0.006,
+     -1.22
+    ],
+    "max": [
+     -0.059,
+     0.006,
+     -1.0425
+    ],
+    "materials": [
+     "gold_warm",
+     "plastic_red"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "mailbox.glb",
+   "bytes": 29612,
+   "kb": 28.9,
+   "tris": 936,
+   "verts": 838,
+   "meshes": 2,
+   "primitives": 5,
+   "materials": [
+    "gold_warm",
+    "ceramic_green",
+    "lacquer_pine",
+    "plastic_red"
+   ],
+   "nodes": [
+    "SM_Mailbox",
+    "SM_Mailbox_flag",
+    "SOCKET_slot"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION"
+   ],
+   "bbox_yup_min": [
+    -0.191,
+    -1.22,
+    -0.22
+   ],
+   "bbox_yup_max": [
+    0.178,
+    1.358,
+    0.227
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.11
+ },
+ "toybox": {
+  "objects": [
+   {
+    "name": "SM_Toybox",
+    "tris": 288,
+    "verts": 152,
+    "faces": 156,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.220959,
+    "size_m": [
+     0.86,
+     0.54,
+     0.43
+    ],
+    "min": [
+     -0.43,
+     -0.27,
+     0.035
+    ],
+    "max": [
+     0.43,
+     0.27,
+     0.465
+    ],
+    "materials": [
+     "ceramic_red",
+     "felt_cream",
+     "gold_warm"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Toybox_lid",
+    "tris": 1020,
+    "verts": 522,
+    "faces": 566,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.041947,
+    "size_m": [
+     0.87,
+     0.55,
+     0.2145
+    ],
+    "min": [
+     -0.435,
+     -0.275,
+     -0.0025
+    ],
+    "max": [
+     0.435,
+     0.275,
+     0.212
+    ],
+    "materials": [
+     "ceramic_snow",
+     "gold_warm"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "toybox.glb",
+   "bytes": 29744,
+   "kb": 29.0,
+   "tris": 1308,
+   "verts": 790,
+   "meshes": 2,
+   "primitives": 5,
+   "materials": [
+    "ceramic_red",
+    "felt_cream",
+    "gold_warm",
+    "ceramic_snow"
+   ],
+   "nodes": [
+    "SM_Toybox",
+    "SM_Toybox_lid",
+    "SOCKET_inside"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION"
+   ],
+   "bbox_yup_min": [
+    -0.435,
+    -0.0025,
+    -0.275
+   ],
+   "bbox_yup_max": [
+    0.435,
+    0.465,
+    0.275
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.12
+ },
+ "toys": {
+  "objects": [
+   {
+    "name": "SM_Toy_a",
+    "tris": 868,
+    "verts": 442,
+    "faces": 474,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.005533,
+    "size_m": [
+     0.31,
+     0.2,
+     0.2025
+    ],
+    "min": [
+     -0.17,
+     -0.1,
+     -0.0062
+    ],
+    "max": [
+     0.14,
+     0.1,
+     0.1962
+    ],
+    "materials": [
+     "plastic_gold",
+     "lacquer_pine"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Toy_b",
+    "tris": 556,
+    "verts": 280,
+    "faces": 262,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000418,
+    "size_m": [
+     0.1811,
+     0.1722,
+     0.035
+    ],
+    "min": [
+     -0.0905,
+     -0.0776,
+     0.0
+    ],
+    "max": [
+     0.0905,
+     0.0946,
+     0.035
+    ],
+    "materials": [
+     "plastic_red"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Toy_c",
+    "tris": 608,
+    "verts": 308,
+    "faces": 336,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.001701,
+    "size_m": [
+     0.14,
+     0.14,
+     0.2105
+    ],
+    "min": [
+     -0.07,
+     -0.07,
+     0.0095
+    ],
+    "max": [
+     0.07,
+     0.07,
+     0.22
+    ],
+    "materials": [
+     "ceramic_gold",
+     "ceramic_snow"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "toys.glb",
+   "bytes": 41336,
+   "kb": 40.4,
+   "tris": 2032,
+   "verts": 1030,
+   "meshes": 3,
+   "primitives": 5,
+   "materials": [
+    "plastic_gold",
+    "lacquer_pine",
+    "plastic_red",
+    "ceramic_gold",
+    "ceramic_snow"
+   ],
+   "nodes": [
+    "SM_Toy_a",
+    "SM_Toy_b",
+    "SM_Toy_c"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION"
+   ],
+   "bbox_yup_min": [
+    -0.17,
+    -0.0062,
+    -0.1
+   ],
+   "bbox_yup_max": [
+    0.14,
+    0.22,
+    0.1
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.15
+ },
+ "petbed": {
+  "objects": [
+   {
+    "name": "SM_Petbed",
+    "tris": 1788,
+    "verts": 899,
+    "faces": 1008,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.183877,
+    "size_m": [
+     1.12,
+     1.12,
+     0.25
+    ],
+    "min": [
+     -0.56,
+     -0.56,
+     0.0
+    ],
+    "max": [
+     0.56,
+     0.56,
+     0.25
+    ],
+    "materials": [
+     "ceramic_snow",
+     "velvet_green"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Petbed_lid",
+    "tris": 156,
+    "verts": 84,
+    "faces": 90,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.438471,
+    "size_m": [
+     1.2,
+     0.96,
+     0.5
+    ],
+    "min": [
+     -0.6,
+     -1.55,
+     0.0
+    ],
+    "max": [
+     0.6,
+     -0.59,
+     0.5
+    ],
+    "materials": [
+     "oak_pine",
+     "concrete_stone",
+     "emissive_warm"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "petbed.glb",
+   "bytes": 59376,
+   "kb": 58.0,
+   "tris": 1944,
+   "verts": 1375,
+   "meshes": 2,
+   "primitives": 5,
+   "materials": [
+    "ceramic_snow",
+    "velvet_green",
+    "oak_pine",
+    "concrete_stone",
+    "emissive_warm"
+   ],
+   "nodes": [
+    "SM_Petbed",
+    "SM_Petbed_lid",
+    "SOCKET_sleep"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.6,
+    0,
+    -0.56
+   ],
+   "bbox_yup_max": [
+    0.6,
+    0.5,
+    1.55
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.1
+ },
+ "rug": {
+  "objects": [
+   {
+    "name": "SM_Rug",
+    "tris": 44,
+    "verts": 24,
+    "faces": 26,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.151011,
+    "size_m": [
+     3.5,
+     2.4,
+     0.018
+    ],
+    "min": [
+     -1.75,
+     -1.2,
+     0.0
+    ],
+    "max": [
+     1.75,
+     1.2,
+     0.018
+    ],
+    "materials": [
+     "art_rug_knit"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_RugPom",
+    "tris": 5760,
+    "verts": 3024,
+    "faces": 3456,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.002698,
+    "size_m": [
+     3.564,
+     2.344,
+     0.044
+    ],
+    "min": [
+     -1.782,
+     -1.172,
+     -0.002
+    ],
+    "max": [
+     1.782,
+     1.172,
+     0.042
+    ],
+    "materials": [
+     "felt_cream"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "SM_Rug：材質名稱 art_rug_knit 不在對照表（網頁端要自己處理）"
+  ],
+  "glb": {
+   "file": "rug.glb",
+   "bytes": 110192,
+   "kb": 107.6,
+   "tris": 5804,
+   "verts": 3048,
+   "meshes": 2,
+   "primitives": 2,
+   "materials": [
+    "art_rug_knit",
+    "felt_cream"
+   ],
+   "nodes": [
+    "SM_Rug",
+    "SM_RugPom"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -1.782,
+    -0.002,
+    -1.2
+   ],
+   "bbox_yup_max": [
+    1.782,
+    0.042,
+    1.2
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.24
+ },
+ "wall_a": {
+  "objects": [
+   {
+    "name": "SM_WallA",
+    "tris": 1616,
+    "verts": 832,
+    "faces": 796,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 5.976771,
+    "size_m": [
+     7.6,
+     0.3675,
+     3.2
+    ],
+    "min": [
+     -3.8,
+     -0.2275,
+     0.0
+    ],
+    "max": [
+     3.8,
+     0.14,
+     3.2
+    ],
+    "materials": [
+     "oak_plank",
+     "concrete_stone",
+     "walnut_beam",
+     "oak_pine"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallA_glass",
+    "tris": 12,
+    "verts": 8,
+    "faces": 6,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.1326,
+    "size_m": [
+     2.6,
+     0.03,
+     1.7
+    ],
+    "min": [
+     -2.2,
+     -0.015,
+     1.0
+    ],
+    "max": [
+     0.4,
+     0.015,
+     2.7
+    ],
+    "materials": [
+     "clearGlass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "wall_a.glb",
+   "bytes": 62572,
+   "kb": 61.1,
+   "tris": 1628,
+   "verts": 1496,
+   "meshes": 2,
+   "primitives": 5,
+   "materials": [
+    "oak_plank",
+    "concrete_stone",
+    "walnut_beam",
+    "oak_pine",
+    "clearGlass"
+   ],
+   "nodes": [
+    "SM_WallA",
+    "SM_WallA_glass",
+    "SOCKET_center"
+   ],
+   "extensions": [
+    "KHR_materials_transmission"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.8,
+    0,
+    -0.14
+   ],
+   "bbox_yup_max": [
+    3.8,
+    3.2,
+    0.2275
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.1
+ },
+ "wall_b": {
+  "objects": [
+   {
+    "name": "SM_WallB",
+    "tris": 1828,
+    "verts": 936,
+    "faces": 890,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 6,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 5.191254,
+    "size_m": [
+     6.24,
+     0.3675,
+     3.2
+    ],
+    "min": [
+     -3.12,
+     -0.2275,
+     0.0
+    ],
+    "max": [
+     3.12,
+     0.14,
+     3.2
+    ],
+    "materials": [
+     "oak_plank",
+     "concrete_stone",
+     "walnut_beam",
+     "oak_pine"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallB_glass",
+    "tris": 24,
+    "verts": 16,
+    "faces": 12,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.0858,
+    "size_m": [
+     3.8,
+     0.03,
+     1.3
+    ],
+    "min": [
+     -1.9,
+     -0.015,
+     1.2
+    ],
+    "max": [
+     1.9,
+     0.015,
+     2.5
+    ],
+    "materials": [
+     "clearGlass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "wall_b.glb",
+   "bytes": 71796,
+   "kb": 70.1,
+   "tris": 1852,
+   "verts": 1744,
+   "meshes": 2,
+   "primitives": 5,
+   "materials": [
+    "oak_plank",
+    "concrete_stone",
+    "walnut_beam",
+    "oak_pine",
+    "clearGlass"
+   ],
+   "nodes": [
+    "SM_WallB",
+    "SM_WallB_glass",
+    "SOCKET_center"
+   ],
+   "extensions": [
+    "KHR_materials_transmission"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.12,
+    0,
+    -0.14
+   ],
+   "bbox_yup_max": [
+    3.12,
+    3.2,
+    0.2275
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.13
+ },
+ "wall_c": {
+  "objects": [
+   {
+    "name": "SM_WallC",
+    "tris": 1720,
+    "verts": 882,
+    "faces": 833,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 4.848733,
+    "size_m": [
+     6.24,
+     0.3675,
+     3.2
+    ],
+    "min": [
+     -3.12,
+     -0.2275,
+     0.0
+    ],
+    "max": [
+     3.12,
+     0.14,
+     3.2
+    ],
+    "materials": [
+     "oak_plank",
+     "concrete_stone",
+     "walnut_beam",
+     "oak_pine"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallC_glass",
+    "tris": 12,
+    "verts": 8,
+    "faces": 6,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.039,
+    "size_m": [
+     1.0,
+     0.03,
+     1.3
+    ],
+    "min": [
+     0.9,
+     -0.015,
+     1.2
+    ],
+    "max": [
+     1.9,
+     0.015,
+     2.5
+    ],
+    "materials": [
+     "clearGlass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallC_door",
+    "tris": 2964,
+    "verts": 1526,
+    "faces": 1615,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.158286,
+    "size_m": [
+     1.023,
+     0.18,
+     2.3442
+    ],
+    "min": [
+     -1.0615,
+     -0.235,
+     -0.05
+    ],
+    "max": [
+     -0.0385,
+     -0.055,
+     2.2942
+    ],
+    "materials": [
+     "walnut_beam",
+     "oak_pine",
+     "clearGlass",
+     "velvet_green",
+     "ceramic_red"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "wall_c.glb",
+   "bytes": 163044,
+   "kb": 159.2,
+   "tris": 4696,
+   "verts": 3928,
+   "meshes": 3,
+   "primitives": 10,
+   "materials": [
+    "oak_plank",
+    "concrete_stone",
+    "walnut_beam",
+    "oak_pine",
+    "clearGlass",
+    "velvet_green",
+    "ceramic_red"
+   ],
+   "nodes": [
+    "SM_WallC",
+    "SM_WallC_door",
+    "SM_WallC_glass",
+    "SOCKET_center"
+   ],
+   "extensions": [
+    "KHR_materials_transmission"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.12,
+    -0.05,
+    -0.14
+   ],
+   "bbox_yup_max": [
+    3.12,
+    3.2,
+    0.235
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.19
+ },
+ "floor": {
+  "objects": [
+   {
+    "name": "SM_Floor",
+    "tris": 432,
+    "verts": 224,
+    "faces": 216,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 24.886923,
+    "size_m": [
+     8.0,
+     6.6,
+     0.38
+    ],
+    "min": [
+     -4.0,
+     -3.3,
+     -0.34
+    ],
+    "max": [
+     4.0,
+     3.3,
+     0.04
+    ],
+    "materials": [
+     "walnut_beam",
+     "snow_cap",
+     "oak_floor",
+     "stone_hearth"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "SM_Floor：材質名稱 snow_cap 不在對照表（網頁端要自己處理）",
+   "SM_Floor：材質名稱 stone_hearth 不在對照表（網頁端要自己處理）"
+  ],
+  "glb": {
+   "file": "floor.glb",
+   "bytes": 18048,
+   "kb": 17.6,
+   "tris": 432,
+   "verts": 384,
+   "meshes": 1,
+   "primitives": 4,
+   "materials": [
+    "walnut_beam",
+    "snow_cap",
+    "oak_floor",
+    "stone_hearth"
+   ],
+   "nodes": [
+    "SM_Floor"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -4,
+    -0.34,
+    -3.3
+   ],
+   "bbox_yup_max": [
+    4,
+    0.04,
+    3.3
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.07
+ },
+ "tree": {
+  "objects": [
+   {
+    "name": "SM_Tree",
+    "tris": 5610,
+    "verts": 2820,
+    "faces": 2893,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 7,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 2.787793,
+    "size_m": [
+     3.3731,
+     3.3863,
+     3.2
+    ],
+    "min": [
+     -1.709,
+     -1.6854,
+     0.0
+    ],
+    "max": [
+     1.6641,
+     1.7008,
+     3.2
+    ],
+    "materials": [
+     "ceramic_red",
+     "walnut_beam",
+     "felt_cream",
+     "gold_warm",
+     "felt_pine"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Tree_star",
+    "tris": 316,
+    "verts": 160,
+    "faces": 142,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.00289,
+    "size_m": [
+     0.3679,
+     0.06,
+     0.3499
+    ],
+    "min": [
+     -0.184,
+     -0.03,
+     -0.1565
+    ],
+    "max": [
+     0.184,
+     0.03,
+     0.1934
+    ],
+    "materials": [
+     "emissive_warm"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "tree.glb",
+   "bytes": 143532,
+   "kb": 140.2,
+   "tris": 5926,
+   "verts": 4119,
+   "meshes": 2,
+   "primitives": 6,
+   "materials": [
+    "ceramic_red",
+    "walnut_beam",
+    "felt_cream",
+    "gold_warm",
+    "felt_pine",
+    "emissive_warm"
+   ],
+   "nodes": [
+    "SM_Tree",
+    "SM_Tree_star",
+    "SOCKET_ornament0",
+    "SOCKET_ornament1",
+    "SOCKET_ornament2",
+    "SOCKET_ornament3",
+    "SOCKET_ornament4",
+    "SOCKET_ornament5",
+    "SOCKET_ornament6",
+    "SOCKET_ornament7",
+    "SOCKET_ornament8",
+    "SOCKET_ornament9",
+    "SOCKET_ornament10",
+    "SOCKET_ornament11",
+    "SOCKET_ornament12",
+    "SOCKET_ornament13",
+    "SOCKET_ornament14",
+    "SOCKET_ornament15",
+    "SOCKET_ornament16",
+    "SOCKET_ornament17",
+    "SOCKET_ornament18",
+    "SOCKET_ornament19",
+    "SOCKET_ornament20",
+    "SOCKET_ornament21",
+    "SOCKET_ornament22",
+    "SOCKET_ornament23",
+    "SOCKET_ornament24",
+    "SOCKET_ornament25",
+    "SOCKET_ornament26",
+    "SOCKET_ornament27",
+    "SOCKET_ornament28",
+    "SOCKET_ornament29",
+    "SOCKET_ornament30",
+    "SOCKET_ornament31",
+    "SOCKET_ornament32",
+    "SOCKET_ornament33",
+    "SOCKET_ornament34",
+    "SOCKET_ornament35",
+    "SOCKET_ornament36"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION"
+   ],
+   "bbox_yup_min": [
+    -1.709,
+    -0.1565,
+    -1.7008
+   ],
+   "bbox_yup_max": [
+    1.6641,
+    3.2,
+    1.6854
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.11
+ },
+ "gifts": {
+  "objects": [
+   {
+    "name": "SM_Gift_0",
+    "tris": 196,
+    "verts": 104,
+    "faces": 106,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.115663,
+    "size_m": [
+     0.512,
+     0.512,
+     0.362
+    ],
+    "min": [
+     -0.456,
+     -0.106,
+     -0.001
+    ],
+    "max": [
+     0.056,
+     0.406,
+     0.361
+    ],
+    "materials": [
+     "ceramic_red",
+     "ceramic_gold"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Gift_0_lid",
+    "tris": 840,
+    "verts": 432,
+    "faces": 466,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.022511,
+    "size_m": [
+     0.54,
+     0.54,
+     0.1914
+    ],
+    "min": [
+     -0.47,
+     -0.12,
+     0.358
+    ],
+    "max": [
+     0.07,
+     0.42,
+     0.5494
+    ],
+    "materials": [
+     "ceramic_red",
+     "ceramic_gold"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Gift_1",
+    "tris": 196,
+    "verts": 104,
+    "faces": 106,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.065188,
+    "size_m": [
+     0.412,
+     0.412,
+     0.302
+    ],
+    "min": [
+     0.114,
+     -0.306,
+     -0.001
+    ],
+    "max": [
+     0.526,
+     0.106,
+     0.301
+    ],
+    "materials": [
+     "ceramic_green",
+     "ceramic_red"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Gift_1_lid",
+    "tris": 840,
+    "verts": 432,
+    "faces": 466,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.015792,
+    "size_m": [
+     0.44,
+     0.44,
+     0.182
+    ],
+    "min": [
+     0.1,
+     -0.32,
+     0.298
+    ],
+    "max": [
+     0.54,
+     0.12,
+     0.48
+    ],
+    "materials": [
+     "ceramic_green",
+     "ceramic_red"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Gift_2",
+    "tris": 196,
+    "verts": 104,
+    "faces": 106,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.090682,
+    "size_m": [
+     0.372,
+     0.372,
+     0.502
+    ],
+    "min": [
+     -0.286,
+     -0.546,
+     -0.001
+    ],
+    "max": [
+     0.086,
+     -0.174,
+     0.501
+    ],
+    "materials": [
+     "ceramic_gold",
+     "ceramic_green"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Gift_2_lid",
+    "tris": 840,
+    "verts": 432,
+    "faces": 466,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.01342,
+    "size_m": [
+     0.4,
+     0.4,
+     0.1779
+    ],
+    "min": [
+     -0.3,
+     -0.56,
+     0.498
+    ],
+    "max": [
+     0.1,
+     -0.16,
+     0.6759
+    ],
+    "materials": [
+     "ceramic_gold",
+     "ceramic_green"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Gift_3",
+    "tris": 196,
+    "verts": 104,
+    "faces": 106,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.034662,
+    "size_m": [
+     0.312,
+     0.312,
+     0.262
+    ],
+    "min": [
+     0.124,
+     0.184,
+     -0.001
+    ],
+    "max": [
+     0.436,
+     0.496,
+     0.261
+    ],
+    "materials": [
+     "ceramic_ice",
+     "ceramic_gold"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Gift_3_lid",
+    "tris": 840,
+    "verts": 432,
+    "faces": 466,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.010206,
+    "size_m": [
+     0.34,
+     0.34,
+     0.1713
+    ],
+    "min": [
+     -0.17,
+     -0.32,
+     -0.032
+    ],
+    "max": [
+     0.17,
+     0.02,
+     0.1393
+    ],
+    "materials": [
+     "ceramic_ice",
+     "ceramic_gold"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "gifts.glb",
+   "bytes": 75696,
+   "kb": 73.9,
+   "tris": 4144,
+   "verts": 2144,
+   "meshes": 8,
+   "primitives": 16,
+   "materials": [
+    "ceramic_red",
+    "ceramic_gold",
+    "ceramic_green",
+    "ceramic_ice"
+   ],
+   "nodes": [
+    "SM_Gift_0",
+    "SM_Gift_0_lid",
+    "SM_Gift_1",
+    "SM_Gift_1_lid",
+    "SM_Gift_2",
+    "SM_Gift_2_lid",
+    "SM_Gift_3",
+    "SM_Gift_3_lid"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION"
+   ],
+   "bbox_yup_min": [
+    -0.456,
+    -0.032,
+    -0.496
+   ],
+   "bbox_yup_max": [
+    0.526,
+    0.501,
+    0.546
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.2
+ },
+ "shell_back": {
+  "objects": [
+   {
+    "name": "SM_WallBack",
+    "tris": 12752,
+    "verts": 6828,
+    "faces": 7326,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 58,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 14.53544,
+    "size_m": [
+     7.8552,
+     1.2313,
+     4.6708
+    ],
+    "min": [
+     -3.88,
+     -0.9764,
+     0.0
+    ],
+    "max": [
+     3.9751,
+     0.2549,
+     4.6708
+    ],
+    "materials": [
+     "oak_plank",
+     "oak_pine",
+     "walnut_beam",
+     "snow_cap",
+     "stone_hearth",
+     "felt_red",
+     "wax_cream",
+     "pine_green",
+     "emissive_warm",
+     "iron"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallBack_glass",
+    "tris": 12,
+    "verts": 8,
+    "faces": 6,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.0748,
+    "size_m": [
+     2.2,
+     0.02,
+     1.7
+    ],
+    "min": [
+     -2.0,
+     -0.01,
+     1.0
+    ],
+    "max": [
+     0.2,
+     0.01,
+     2.7
+    ],
+    "materials": [
+     "clearGlass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "SM_WallBack：材質名稱 snow_cap 不在對照表（網頁端要自己處理）",
+   "SM_WallBack：材質名稱 stone_hearth 不在對照表（網頁端要自己處理）",
+   "SM_WallBack：材質名稱 pine_green 不在對照表（網頁端要自己處理）",
+   "檔案 548 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "shell_back.glb",
+   "bytes": 561612,
+   "kb": 548.4,
+   "tris": 12764,
+   "verts": 14824,
+   "meshes": 2,
+   "primitives": 11,
+   "materials": [
+    "oak_plank",
+    "oak_pine",
+    "walnut_beam",
+    "snow_cap",
+    "stone_hearth",
+    "felt_red",
+    "wax_cream",
+    "pine_green",
+    "emissive_warm",
+    "iron",
+    "clearGlass"
+   ],
+   "nodes": [
+    "SM_WallBack",
+    "SM_WallBack_glass"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.88,
+    0,
+    -0.2549
+   ],
+   "bbox_yup_max": [
+    3.9751,
+    4.6708,
+    0.9764
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 1.79
+ },
+ "shell_left": {
+  "objects": [
+   {
+    "name": "SM_WallLeft",
+    "tris": 11068,
+    "verts": 5970,
+    "faces": 6416,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 74,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 6.028878,
+    "size_m": [
+     6.5237,
+     0.7619,
+     4.1949
+    ],
+    "min": [
+     -3.2619,
+     -0.4999,
+     0.0
+    ],
+    "max": [
+     3.2619,
+     0.262,
+     4.1949
+    ],
+    "materials": [
+     "oak_plank",
+     "oak_pine",
+     "walnut_beam",
+     "snow_cap",
+     "ice_clear",
+     "pine_green",
+     "emissive_warm",
+     "felt_red",
+     "iron",
+     "wax_cream"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallLeft_glass",
+    "tris": 12,
+    "verts": 8,
+    "faces": 6,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.0286,
+    "size_m": [
+     1.1,
+     0.02,
+     1.3
+    ],
+    "min": [
+     1.05,
+     -0.01,
+     1.15
+    ],
+    "max": [
+     2.15,
+     0.01,
+     2.45
+    ],
+    "materials": [
+     "clearGlass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallC_door",
+    "tris": 676,
+    "verts": 356,
+    "faces": 380,
+    "non_manifold_edges": 4,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.178814,
+    "size_m": [
+     0.99,
+     0.155,
+     2.2
+    ],
+    "min": [
+     -1.01,
+     -0.2,
+     0.0
+    ],
+    "max": [
+     -0.02,
+     -0.045,
+     2.2
+    ],
+    "materials": [
+     "oak_pine",
+     "walnut_beam",
+     "iron",
+     "clearGlass"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "SM_WallLeft：材質名稱 snow_cap 不在對照表（網頁端要自己處理）",
+   "SM_WallLeft：材質名稱 ice_clear 不在對照表（網頁端要自己處理）",
+   "SM_WallLeft：材質名稱 pine_green 不在對照表（網頁端要自己處理）",
+   "檔案 551 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "shell_left.glb",
+   "bytes": 564256,
+   "kb": 551.0,
+   "tris": 11756,
+   "verts": 14997,
+   "meshes": 3,
+   "primitives": 15,
+   "materials": [
+    "oak_pine",
+    "walnut_beam",
+    "iron",
+    "clearGlass",
+    "oak_plank",
+    "snow_cap",
+    "ice_clear",
+    "pine_green",
+    "emissive_warm",
+    "felt_red",
+    "wax_cream"
+   ],
+   "nodes": [
+    "SM_WallC_door",
+    "SM_WallLeft",
+    "SM_WallLeft_glass",
+    "SOCKET_center"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.2619,
+    0,
+    -0.262
+   ],
+   "bbox_yup_max": [
+    3.2619,
+    4.1949,
+    0.4999
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 1.5
+ },
+ "shell_right": {
+  "objects": [
+   {
+    "name": "SM_WallRight",
+    "tris": 4992,
+    "verts": 2672,
+    "faces": 2712,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 58,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 5.925178,
+    "size_m": [
+     6.5237,
+     0.7592,
+     4.4
+    ],
+    "min": [
+     -3.2619,
+     -0.4972,
+     0.0
+    ],
+    "max": [
+     3.2619,
+     0.262,
+     4.4
+    ],
+    "materials": [
+     "oak_plank",
+     "oak_pine",
+     "walnut_beam",
+     "snow_cap",
+     "ice_clear"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallRight_glass",
+    "tris": 24,
+    "verts": 16,
+    "faces": 12,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.0572,
+    "size_m": [
+     3.8,
+     0.02,
+     1.3
+    ],
+    "min": [
+     -1.9,
+     -0.01,
+     1.2
+    ],
+    "max": [
+     1.9,
+     0.01,
+     2.5
+    ],
+    "materials": [
+     "clearGlass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "SM_WallRight：材質名稱 snow_cap 不在對照表（網頁端要自己處理）",
+   "SM_WallRight：材質名稱 ice_clear 不在對照表（網頁端要自己處理）"
+  ],
+  "glb": {
+   "file": "shell_right.glb",
+   "bytes": 204340,
+   "kb": 199.6,
+   "tris": 5016,
+   "verts": 5264,
+   "meshes": 2,
+   "primitives": 6,
+   "materials": [
+    "oak_plank",
+    "oak_pine",
+    "walnut_beam",
+    "snow_cap",
+    "ice_clear",
+    "clearGlass"
+   ],
+   "nodes": [
+    "SM_WallRight",
+    "SM_WallRight_glass"
+   ],
+   "extensions": [
+    "KHR_materials_transmission"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.2619,
+    0,
+    -0.262
+   ],
+   "bbox_yup_max": [
+    3.2619,
+    4.4,
+    0.4972
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.47
+ },
+ "shell_front": {
+  "objects": [
+   {
+    "name": "SM_WallFront",
+    "tris": 5616,
+    "verts": 2966,
+    "faces": 3235,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 6,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 8.327653,
+    "size_m": [
+     7.8552,
+     0.6073,
+     4.6495
+    ],
+    "min": [
+     -3.88,
+     -0.36,
+     0.0
+    ],
+    "max": [
+     3.9751,
+     0.2473,
+     4.6495
+    ],
+    "materials": [
+     "oak_plank",
+     "oak_pine",
+     "walnut_beam",
+     "snow_cap"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallFront_glass",
+    "tris": 24,
+    "verts": 16,
+    "faces": 12,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.0572,
+    "size_m": [
+     4.7,
+     0.02,
+     1.3
+    ],
+    "min": [
+     -2.35,
+     -0.01,
+     1.2
+    ],
+    "max": [
+     2.35,
+     0.01,
+     2.5
+    ],
+    "materials": [
+     "clearGlass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "SM_WallFront：材質名稱 snow_cap 不在對照表（網頁端要自己處理）"
+  ],
+  "glb": {
+   "file": "shell_front.glb",
+   "bytes": 201380,
+   "kb": 196.7,
+   "tris": 5640,
+   "verts": 5084,
+   "meshes": 2,
+   "primitives": 5,
+   "materials": [
+    "oak_plank",
+    "oak_pine",
+    "walnut_beam",
+    "snow_cap",
+    "clearGlass"
+   ],
+   "nodes": [
+    "SM_WallFront",
+    "SM_WallFront_glass"
+   ],
+   "extensions": [
+    "KHR_materials_transmission"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.88,
+    0,
+    -0.2473
+   ],
+   "bbox_yup_max": [
+    3.9751,
+    4.6495,
+    0.36
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.4
+ },
+ "deco": {
+  "objects": [
+   {
+    "name": "SM_XmasDeco",
+    "tris": 5892,
+    "verts": 3119,
+    "faces": 3274,
+    "non_manifold_edges": 28,
+    "boundary_edges": 28,
+    "ngons": 62,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.60973,
+    "size_m": [
+     7.2447,
+     5.2138,
+     1.3563
+    ],
+    "min": [
+     -3.4447,
+     -3.2088,
+     0.0
+    ],
+    "max": [
+     3.8,
+     2.005,
+     1.3563
+    ],
+    "materials": [
+     "walnut_beam",
+     "pine_green",
+     "snow_cap",
+     "ceramic_red",
+     "iron",
+     "wax_cream",
+     "emissive_warm",
+     "ribbon_gold",
+     "ceramic_green",
+     "ceramic_gold",
+     "lacquer_pine",
+     "ceramic_orange",
+     "felt_red"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "SM_XmasDeco：材質名稱 pine_green 不在對照表（網頁端要自己處理）",
+   "SM_XmasDeco：材質名稱 snow_cap 不在對照表（網頁端要自己處理）",
+   "SM_XmasDeco：材質名稱 ribbon_gold 不在對照表（網頁端要自己處理）"
+  ],
+  "glb": {
+   "file": "deco.glb",
+   "bytes": 216500,
+   "kb": 211.4,
+   "tris": 5892,
+   "verts": 5269,
+   "meshes": 1,
+   "primitives": 13,
+   "materials": [
+    "walnut_beam",
+    "pine_green",
+    "snow_cap",
+    "ceramic_red",
+    "iron",
+    "wax_cream",
+    "emissive_warm",
+    "ribbon_gold",
+    "ceramic_green",
+    "ceramic_gold",
+    "lacquer_pine",
+    "ceramic_orange",
+    "felt_red"
+   ],
+   "nodes": [
+    "SM_XmasDeco"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.4447,
+    0,
+    -2.005
+   ],
+   "bbox_yup_max": [
+    3.8,
+    1.3563,
+    3.2088
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.23
+ }
+}

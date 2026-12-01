@@ -1,0 +1,3383 @@
+{
+ "sofa": {
+  "objects": [
+   {
+    "name": "SM_Sofa",
+    "tris": 4044,
+    "verts": 2058,
+    "faces": 2050,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 16,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 1.257735,
+    "size_m": [
+     2.0512,
+     0.87,
+     1.167
+    ],
+    "min": [
+     -1.0256,
+     -0.43,
+     0.0
+    ],
+    "max": [
+     1.0256,
+     0.44,
+     1.167
+    ],
+    "materials": [
+     "velvet_lilac",
+     "chrome",
+     "velvet_peach",
+     "pearl_sky"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "sofa.glb",
+   "bytes": 108560,
+   "kb": 106.0,
+   "tris": 4044,
+   "verts": 2506,
+   "meshes": 1,
+   "primitives": 4,
+   "materials": [
+    "velvet_lilac",
+    "chrome",
+    "velvet_peach",
+    "pearl_sky"
+   ],
+   "nodes": [
+    "SM_Sofa",
+    "SOCKET_sit"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -1.0256,
+    0,
+    -0.44
+   ],
+   "bbox_yup_max": [
+    1.0256,
+    1.167,
+    0.43
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.19
+ },
+ "coffee_table": {
+  "objects": [
+   {
+    "name": "SM_CoffeeTable",
+    "tris": 1916,
+    "verts": 972,
+    "faces": 860,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 14,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.038827,
+    "size_m": [
+     1.16,
+     1.16,
+     0.44
+    ],
+    "min": [
+     -0.58,
+     -0.58,
+     0.0
+    ],
+    "max": [
+     0.58,
+     0.58,
+     0.44
+    ],
+    "materials": [
+     "frostedGlass_lilac",
+     "chrome"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "coffee_table.glb",
+   "bytes": 55676,
+   "kb": 54.4,
+   "tris": 1916,
+   "verts": 1756,
+   "meshes": 1,
+   "primitives": 2,
+   "materials": [
+    "frostedGlass_lilac",
+    "chrome"
+   ],
+   "nodes": [
+    "SM_CoffeeTable",
+    "SOCKET_top"
+   ],
+   "extensions": [
+    "KHR_materials_transmission"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION"
+   ],
+   "bbox_yup_min": [
+    -0.58,
+    0,
+    -0.58
+   ],
+   "bbox_yup_max": [
+    0.58,
+    0.44,
+    0.58
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.13
+ },
+ "desk": {
+  "objects": [
+   {
+    "name": "SM_DeskPc",
+    "tris": 2132,
+    "verts": 1108,
+    "faces": 1066,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 14,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.33108,
+    "size_m": [
+     1.62,
+     0.802,
+     1.3
+    ],
+    "min": [
+     -0.81,
+     -0.412,
+     0.0
+    ],
+    "max": [
+     0.81,
+     0.39,
+     1.3
+    ],
+    "materials": [
+     "lacquer_pearl",
+     "lacquer_lilac",
+     "chrome",
+     "pearl_sky",
+     "pearl",
+     "emissive_warm"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_DeskPc_screen",
+    "tris": 12,
+    "verts": 8,
+    "faces": 6,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000864,
+    "size_m": [
+     0.6,
+     0.004,
+     0.36
+    ],
+    "min": [
+     -0.2,
+     0.073,
+     0.91
+    ],
+    "max": [
+     0.4,
+     0.077,
+     1.27
+    ],
+    "materials": [
+     "canvas_screen"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "desk.glb",
+   "bytes": 75400,
+   "kb": 73.6,
+   "tris": 2144,
+   "verts": 1729,
+   "meshes": 2,
+   "primitives": 7,
+   "materials": [
+    "lacquer_pearl",
+    "lacquer_lilac",
+    "chrome",
+    "pearl_sky",
+    "pearl",
+    "emissive_warm",
+    "canvas_screen"
+   ],
+   "nodes": [
+    "SM_DeskPc",
+    "SM_DeskPc_screen",
+    "SOCKET_screen",
+    "SOCKET_seat"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.81,
+    0,
+    -0.39
+   ],
+   "bbox_yup_max": [
+    0.81,
+    1.3,
+    0.412
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.11
+ },
+ "chair": {
+  "objects": [
+   {
+    "name": "SM_Chair",
+    "tris": 2204,
+    "verts": 1130,
+    "faces": 1194,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.021409,
+    "size_m": [
+     0.6036,
+     0.6346,
+     1.12
+    ],
+    "min": [
+     -0.2731,
+     -0.3173,
+     0.0
+    ],
+    "max": [
+     0.3304,
+     0.3173,
+     1.12
+    ],
+    "materials": [
+     "velvet_peach",
+     "chrome",
+     "pearl"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "chair.glb",
+   "bytes": 70088,
+   "kb": 68.4,
+   "tris": 2204,
+   "verts": 1679,
+   "meshes": 1,
+   "primitives": 3,
+   "materials": [
+    "velvet_peach",
+    "chrome",
+    "pearl"
+   ],
+   "nodes": [
+    "SM_Chair",
+    "SOCKET_seat"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.2731,
+    0,
+    -0.3173
+   ],
+   "bbox_yup_max": [
+    0.3304,
+    1.12,
+    0.3173
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.09
+ },
+ "wardrobe": {
+  "objects": [
+   {
+    "name": "SM_Wardrobe",
+    "tris": 1520,
+    "verts": 774,
+    "faces": 766,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.719288,
+    "size_m": [
+     2.28,
+     0.69,
+     3.01
+    ],
+    "min": [
+     -0.82,
+     -0.35,
+     0.0
+    ],
+    "max": [
+     1.46,
+     0.34,
+     3.01
+    ],
+    "materials": [
+     "lacquer_pearl",
+     "velvet_lilac",
+     "chrome",
+     "pearl"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Wardrobe_doorL",
+    "tris": 408,
+    "verts": 212,
+    "faces": 234,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.07103,
+    "size_m": [
+     0.75,
+     0.097,
+     2.16
+    ],
+    "min": [
+     -0.76,
+     -0.395,
+     0.15
+    ],
+    "max": [
+     -0.01,
+     -0.298,
+     2.31
+    ],
+    "materials": [
+     "lacquer_pearl",
+     "lacquer_lilac",
+     "pearl",
+     "chrome"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Wardrobe_doorR",
+    "tris": 408,
+    "verts": 212,
+    "faces": 234,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.07103,
+    "size_m": [
+     0.75,
+     0.097,
+     2.16
+    ],
+    "min": [
+     -0.725,
+     -0.079,
+     0.15
+    ],
+    "max": [
+     0.025,
+     0.018,
+     2.31
+    ],
+    "materials": [
+     "lacquer_pearl",
+     "lacquer_lilac",
+     "pearl",
+     "chrome"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "wardrobe.glb",
+   "bytes": 80820,
+   "kb": 78.9,
+   "tris": 2336,
+   "verts": 1862,
+   "meshes": 3,
+   "primitives": 12,
+   "materials": [
+    "lacquer_pearl",
+    "velvet_lilac",
+    "chrome",
+    "pearl",
+    "lacquer_lilac"
+   ],
+   "nodes": [
+    "SM_Wardrobe",
+    "SM_Wardrobe_doorL",
+    "SM_Wardrobe_doorR",
+    "SOCKET_hanger0",
+    "SOCKET_hanger1",
+    "SOCKET_hanger2",
+    "SOCKET_hanger3",
+    "SOCKET_hanger4",
+    "SOCKET_hanger5"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.82,
+    0,
+    -0.34
+   ],
+   "bbox_yup_max": [
+    1.46,
+    3.01,
+    0.35
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.1
+ },
+ "cabinet": {
+  "objects": [
+   {
+    "name": "SM_Cabinet",
+    "tris": 1320,
+    "verts": 678,
+    "faces": 674,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.32297,
+    "size_m": [
+     1.14,
+     0.5,
+     2.71
+    ],
+    "min": [
+     -0.57,
+     -0.26,
+     0.0
+    ],
+    "max": [
+     0.57,
+     0.24,
+     2.71
+    ],
+    "materials": [
+     "lacquer_pearl",
+     "pearl_sky",
+     "opticalGlass_irid",
+     "emissive_pink",
+     "chrome",
+     "pearl"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Cabinet_door",
+    "tris": 612,
+    "verts": 318,
+    "faces": 318,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.020796,
+    "size_m": [
+     1.04,
+     0.072,
+     1.96
+    ],
+    "min": [
+     0.0,
+     -0.057,
+     0.1
+    ],
+    "max": [
+     1.04,
+     0.015,
+     2.06
+    ],
+    "materials": [
+     "lacquer_pearl",
+     "opticalGlass_irid",
+     "chrome"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "cabinet.glb",
+   "bytes": 70820,
+   "kb": 69.2,
+   "tris": 1932,
+   "verts": 1596,
+   "meshes": 2,
+   "primitives": 9,
+   "materials": [
+    "lacquer_pearl",
+    "pearl_sky",
+    "opticalGlass_irid",
+    "emissive_pink",
+    "chrome",
+    "pearl"
+   ],
+   "nodes": [
+    "SM_Cabinet",
+    "SM_Cabinet_door",
+    "SOCKET_inside"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_emissive_strength",
+    "KHR_materials_ior"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.57,
+    0,
+    -0.24
+   ],
+   "bbox_yup_max": [
+    1.04,
+    2.71,
+    0.26
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.1
+ },
+ "tv_console": {
+  "objects": [
+   {
+    "name": "SM_Tv",
+    "tris": 1416,
+    "verts": 738,
+    "faces": 708,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 8,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.540574,
+    "size_m": [
+     2.01,
+     0.56,
+     1.56
+    ],
+    "min": [
+     -1.005,
+     -0.29,
+     0.0
+    ],
+    "max": [
+     1.005,
+     0.27,
+     1.56
+    ],
+    "materials": [
+     "lacquer_pearl",
+     "lacquer_lilac",
+     "chrome"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Tv_screen",
+    "tris": 12,
+    "verts": 8,
+    "faces": 6,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.003472,
+    "size_m": [
+     1.24,
+     0.004,
+     0.7
+    ],
+    "min": [
+     -0.62,
+     0.071,
+     0.82
+    ],
+    "max": [
+     0.62,
+     0.075,
+     1.52
+    ],
+    "materials": [
+     "canvas_screen"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "tv_console.glb",
+   "bytes": 50056,
+   "kb": 48.9,
+   "tris": 1428,
+   "verts": 1162,
+   "meshes": 2,
+   "primitives": 4,
+   "materials": [
+    "lacquer_pearl",
+    "lacquer_lilac",
+    "chrome",
+    "canvas_screen"
+   ],
+   "nodes": [
+    "SM_Tv",
+    "SM_Tv_screen",
+    "SOCKET_left",
+    "SOCKET_screen",
+    "SOCKET_top"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -1.005,
+    0,
+    -0.27
+   ],
+   "bbox_yup_max": [
+    1.005,
+    1.56,
+    0.29
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.09
+ },
+ "vanity": {
+  "objects": [
+   {
+    "name": "SM_Vanity",
+    "tris": 3480,
+    "verts": 1792,
+    "faces": 1792,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 16,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.081758,
+    "size_m": [
+     1.12,
+     0.537,
+     1.7
+    ],
+    "min": [
+     -0.56,
+     -0.277,
+     0.0
+    ],
+    "max": [
+     0.56,
+     0.26,
+     1.7
+    ],
+    "materials": [
+     "lacquer_pearl",
+     "lacquer_lilac",
+     "chrome",
+     "emissive_warm"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Vanity_mirror",
+    "tris": 220,
+    "verts": 112,
+    "faces": 58,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.004478,
+    "size_m": [
+     0.69,
+     0.012,
+     0.69
+    ],
+    "min": [
+     -0.345,
+     0.088,
+     0.935
+    ],
+    "max": [
+     0.345,
+     0.1,
+     1.625
+    ],
+    "materials": [
+     "chrome"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "vanity.glb",
+   "bytes": 114592,
+   "kb": 111.9,
+   "tris": 3700,
+   "verts": 2788,
+   "meshes": 2,
+   "primitives": 5,
+   "materials": [
+    "lacquer_pearl",
+    "lacquer_lilac",
+    "chrome",
+    "emissive_warm"
+   ],
+   "nodes": [
+    "SM_Vanity",
+    "SM_Vanity_mirror",
+    "SOCKET_mirror"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.56,
+    0,
+    -0.26
+   ],
+   "bbox_yup_max": [
+    0.56,
+    1.7,
+    0.277
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.14
+ },
+ "stool": {
+  "objects": [
+   {
+    "name": "SM_Stool",
+    "tris": 1344,
+    "verts": 716,
+    "faces": 732,
+    "non_manifold_edges": 72,
+    "boundary_edges": 72,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.011275,
+    "size_m": [
+     0.4459,
+     0.4621,
+     0.4727
+    ],
+    "min": [
+     -0.22,
+     -0.2421,
+     -0.0027
+    ],
+    "max": [
+     0.2259,
+     0.22,
+     0.47
+    ],
+    "materials": [
+     "velvet_lilac",
+     "chrome"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "stool.glb",
+   "bytes": 42228,
+   "kb": 41.2,
+   "tris": 1344,
+   "verts": 1000,
+   "meshes": 1,
+   "primitives": 2,
+   "materials": [
+    "velvet_lilac",
+    "chrome"
+   ],
+   "nodes": [
+    "SM_Stool"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.22,
+    -0.0027,
+    -0.22
+   ],
+   "bbox_yup_max": [
+    0.2259,
+    0.47,
+    0.2421
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.08
+ },
+ "kitchen": {
+  "objects": [
+   {
+    "name": "SM_Kitchen",
+    "tris": 2560,
+    "verts": 1308,
+    "faces": 1368,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 1.506355,
+    "size_m": [
+     2.34,
+     0.747,
+     1.2985
+    ],
+    "min": [
+     -1.17,
+     -0.372,
+     0.0
+    ],
+    "max": [
+     1.17,
+     0.375,
+     1.2985
+    ],
+    "materials": [
+     "lacquer_pearl",
+     "lacquer_lilac",
+     "marble_white",
+     "chrome",
+     "iron"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Kitchen_lid",
+    "tris": 128,
+    "verts": 66,
+    "faces": 96,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.001344,
+    "size_m": [
+     0.28,
+     0.28,
+     0.05
+    ],
+    "min": [
+     -0.14,
+     -0.14,
+     0.002
+    ],
+    "max": [
+     0.14,
+     0.14,
+     0.052
+    ],
+    "materials": [
+     "chrome"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "kitchen.glb",
+   "bytes": 86644,
+   "kb": 84.6,
+   "tris": 2688,
+   "verts": 2041,
+   "meshes": 2,
+   "primitives": 6,
+   "materials": [
+    "lacquer_pearl",
+    "lacquer_lilac",
+    "marble_white",
+    "chrome",
+    "iron"
+   ],
+   "nodes": [
+    "SM_Kitchen",
+    "SM_Kitchen_lid",
+    "SOCKET_board",
+    "SOCKET_sink",
+    "SOCKET_steam"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -1.17,
+    0,
+    -0.375
+   ],
+   "bbox_yup_max": [
+    1.17,
+    1.2985,
+    0.372
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.11
+ },
+ "phone": {
+  "objects": [
+   {
+    "name": "SM_Phone",
+    "tris": 900,
+    "verts": 462,
+    "faces": 462,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000808,
+    "size_m": [
+     0.2,
+     0.2,
+     0.179
+    ],
+    "min": [
+     -0.1,
+     -0.1,
+     0.0
+    ],
+    "max": [
+     0.1,
+     0.1,
+     0.179
+    ],
+    "materials": [
+     "chrome",
+     "pearl_sky",
+     "lacquer_lilac"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Phone_screen",
+    "tris": 12,
+    "verts": 8,
+    "faces": 6,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 1.6e-05,
+    "size_m": [
+     0.068,
+     0.0016,
+     0.148
+    ],
+    "min": [
+     -0.034,
+     -0.0057,
+     0.026
+    ],
+    "max": [
+     0.034,
+     -0.0041,
+     0.174
+    ],
+    "materials": [
+     "canvas_screen"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "phone.glb",
+   "bytes": 26740,
+   "kb": 26.1,
+   "tris": 912,
+   "verts": 722,
+   "meshes": 2,
+   "primitives": 4,
+   "materials": [
+    "chrome",
+    "pearl_sky",
+    "lacquer_lilac",
+    "canvas_screen"
+   ],
+   "nodes": [
+    "SM_Phone",
+    "SM_Phone_screen",
+    "SOCKET_screen"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.1,
+    0,
+    -0.1
+   ],
+   "bbox_yup_max": [
+    0.1,
+    0.179,
+    0.1
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.07
+ },
+ "diary": {
+  "objects": [
+   {
+    "name": "SM_Diary",
+    "tris": 248,
+    "verts": 132,
+    "faces": 128,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.001031,
+    "size_m": [
+     0.154,
+     0.275,
+     0.04
+    ],
+    "min": [
+     -0.079,
+     -0.17,
+     0.0
+    ],
+    "max": [
+     0.075,
+     0.105,
+     0.04
+    ],
+    "materials": [
+     "leather_pearl",
+     "paper_pearl",
+     "felt_peach"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Diary_cover",
+    "tris": 488,
+    "verts": 258,
+    "faces": 286,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000201,
+    "size_m": [
+     0.154,
+     0.214,
+     0.0113
+    ],
+    "min": [
+     -0.004,
+     -0.107,
+     -0.0038
+    ],
+    "max": [
+     0.15,
+     0.107,
+     0.0075
+    ],
+    "materials": [
+     "leather_pearl",
+     "pearl",
+     "chrome"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "diary.glb",
+   "bytes": 35472,
+   "kb": 34.6,
+   "tris": 736,
+   "verts": 790,
+   "meshes": 2,
+   "primitives": 6,
+   "materials": [
+    "leather_pearl",
+    "paper_pearl",
+    "felt_peach",
+    "pearl",
+    "chrome"
+   ],
+   "nodes": [
+    "SM_Diary",
+    "SM_Diary_cover"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.079,
+    -0.0038,
+    -0.107
+   ],
+   "bbox_yup_max": [
+    0.15,
+    0.04,
+    0.17
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.08
+ },
+ "radio": {
+  "objects": [
+   {
+    "name": "SM_Radio",
+    "tris": 2588,
+    "verts": 1314,
+    "faces": 1296,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 8,
+    "zero_area_faces": 1,
+    "loose_verts": 0,
+    "signed_volume": 0.023582,
+    "size_m": [
+     0.4995,
+     0.22,
+     0.59
+    ],
+    "min": [
+     -0.23,
+     -0.11,
+     0.0
+    ],
+    "max": [
+     0.2695,
+     0.11,
+     0.59
+    ],
+    "materials": [
+     "lacquer_pearl",
+     "lacquer_lilac",
+     "chrome",
+     "pearl_sky"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Radio_dial",
+    "tris": 12,
+    "verts": 8,
+    "faces": 6,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 2.7e-05,
+    "size_m": [
+     0.15,
+     0.003,
+     0.06
+    ],
+    "min": [
+     0.025,
+     -0.108,
+     0.21
+    ],
+    "max": [
+     0.175,
+     -0.105,
+     0.27
+    ],
+    "materials": [
+     "canvas_dial"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Radio_knob1",
+    "tris": 192,
+    "verts": 98,
+    "faces": 120,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 3.9e-05,
+    "size_m": [
+     0.0557,
+     0.02,
+     0.0535
+    ],
+    "min": [
+     -0.0279,
+     -0.02,
+     -0.0268
+    ],
+    "max": [
+     0.0279,
+     0.0,
+     0.0268
+    ],
+    "materials": [
+     "chrome"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Radio_knob2",
+    "tris": 192,
+    "verts": 98,
+    "faces": 120,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 3.9e-05,
+    "size_m": [
+     0.0557,
+     0.02,
+     0.0535
+    ],
+    "min": [
+     -0.0279,
+     -0.02,
+     -0.0268
+    ],
+    "max": [
+     0.0279,
+     0.0,
+     0.0268
+    ],
+    "materials": [
+     "chrome"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "SM_Radio：有 1 個零面積面"
+  ],
+  "glb": {
+   "file": "radio.glb",
+   "bytes": 107528,
+   "kb": 105.0,
+   "tris": 2984,
+   "verts": 2713,
+   "meshes": 4,
+   "primitives": 7,
+   "materials": [
+    "lacquer_pearl",
+    "lacquer_lilac",
+    "chrome",
+    "pearl_sky",
+    "canvas_dial"
+   ],
+   "nodes": [
+    "SM_Radio",
+    "SM_Radio_dial",
+    "SM_Radio_knob1",
+    "SM_Radio_knob2",
+    "SOCKET_speaker"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.23,
+    -0.0268,
+    -0.11
+   ],
+   "bbox_yup_max": [
+    0.2695,
+    0.59,
+    0.11
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.09
+ },
+ "crystal": {
+  "objects": [
+   {
+    "name": "SM_Crystal",
+    "tris": 560,
+    "verts": 282,
+    "faces": 320,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.002846,
+    "size_m": [
+     0.3,
+     0.3,
+     0.06
+    ],
+    "min": [
+     -0.15,
+     -0.15,
+     0.0
+    ],
+    "max": [
+     0.15,
+     0.15,
+     0.06
+    ],
+    "materials": [
+     "chrome"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Crystal_ball",
+    "tris": 80,
+    "verts": 42,
+    "faces": 41,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.006548,
+    "size_m": [
+     0.2189,
+     0.1914,
+     0.3
+    ],
+    "min": [
+     -0.1095,
+     -0.065,
+     0.1
+    ],
+    "max": [
+     0.1095,
+     0.1264,
+     0.4
+    ],
+    "materials": [
+     "opticalGlass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "crystal.glb",
+   "bytes": 19680,
+   "kb": 19.2,
+   "tris": 640,
+   "verts": 570,
+   "meshes": 2,
+   "primitives": 2,
+   "materials": [
+    "chrome",
+    "opticalGlass"
+   ],
+   "nodes": [
+    "SM_Crystal",
+    "SM_Crystal_ball",
+    "SOCKET_core"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_ior"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION"
+   ],
+   "bbox_yup_min": [
+    -0.15,
+    0,
+    -0.15
+   ],
+   "bbox_yup_max": [
+    0.15,
+    0.4,
+    0.15
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.08
+ },
+ "wallet": {
+  "objects": [
+   {
+    "name": "SM_Wallet",
+    "tris": 580,
+    "verts": 304,
+    "faces": 214,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 10,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000675,
+    "size_m": [
+     0.2,
+     0.11,
+     0.039
+    ],
+    "min": [
+     -0.1,
+     -0.055,
+     0.0
+    ],
+    "max": [
+     0.1,
+     0.055,
+     0.039
+    ],
+    "materials": [
+     "leather_peach",
+     "ceramic_lilac",
+     "chrome"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Wallet_flap",
+    "tris": 352,
+    "verts": 182,
+    "faces": 172,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000182,
+    "size_m": [
+     0.2,
+     0.0813,
+     0.027
+    ],
+    "min": [
+     -0.1,
+     -0.0813,
+     -0.006
+    ],
+    "max": [
+     0.1,
+     0.0,
+     0.021
+    ],
+    "materials": [
+     "leather_peach",
+     "chrome",
+     "pearl"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "wallet.glb",
+   "bytes": 37768,
+   "kb": 36.9,
+   "tris": 932,
+   "verts": 830,
+   "meshes": 2,
+   "primitives": 6,
+   "materials": [
+    "leather_peach",
+    "ceramic_lilac",
+    "chrome",
+    "pearl"
+   ],
+   "nodes": [
+    "SM_Wallet",
+    "SM_Wallet_flap"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.1,
+    -0.006,
+    -0.055
+   ],
+   "bbox_yup_max": [
+    0.1,
+    0.039,
+    0.0813
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.07
+ },
+ "camera": {
+  "objects": [
+   {
+    "name": "SM_Camera",
+    "tris": 828,
+    "verts": 430,
+    "faces": 432,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000338,
+    "size_m": [
+     0.146,
+     0.0528,
+     0.109
+    ],
+    "min": [
+     -0.086,
+     -0.0328,
+     -0.01
+    ],
+    "max": [
+     0.06,
+     0.02,
+     0.099
+    ],
+    "materials": [
+     "chrome",
+     "lacquer_lilac",
+     "pearl",
+     "felt_peach"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Camera_lens",
+    "tris": 832,
+    "verts": 420,
+    "faces": 480,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 6.2e-05,
+    "size_m": [
+     0.055,
+     0.031,
+     0.055
+    ],
+    "min": [
+     -0.0275,
+     -0.031,
+     -0.0275
+    ],
+    "max": [
+     0.0275,
+     0.0,
+     0.0275
+    ],
+    "materials": [
+     "chrome",
+     "opticalGlass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "camera.glb",
+   "bytes": 56212,
+   "kb": 54.9,
+   "tris": 1660,
+   "verts": 1473,
+   "meshes": 2,
+   "primitives": 6,
+   "materials": [
+    "chrome",
+    "lacquer_lilac",
+    "pearl",
+    "felt_peach",
+    "opticalGlass"
+   ],
+   "nodes": [
+    "SM_Camera",
+    "SM_Camera_lens",
+    "SOCKET_lens"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_ior"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.086,
+    -0.0275,
+    -0.02
+   ],
+   "bbox_yup_max": [
+    0.06,
+    0.099,
+    0.0328
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.08
+ },
+ "console": {
+  "objects": [
+   {
+    "name": "SM_Console",
+    "tris": 576,
+    "verts": 304,
+    "faces": 284,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000517,
+    "size_m": [
+     0.17,
+     0.04,
+     0.125
+    ],
+    "min": [
+     -0.085,
+     -0.02,
+     0.0
+    ],
+    "max": [
+     0.085,
+     0.02,
+     0.125
+    ],
+    "materials": [
+     "plastic_pink",
+     "lacquer_lilac",
+     "pearl",
+     "plastic_mint"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Console_screen",
+    "tris": 12,
+    "verts": 8,
+    "faces": 6,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 1.1e-05,
+    "size_m": [
+     0.088,
+     0.002,
+     0.064
+    ],
+    "min": [
+     -0.044,
+     -0.0178,
+     0.043
+    ],
+    "max": [
+     0.044,
+     -0.0158,
+     0.107
+    ],
+    "materials": [
+     "canvas_screen"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Console_cart",
+    "tris": 132,
+    "verts": 72,
+    "faces": 66,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 2.9e-05,
+    "size_m": [
+     0.05,
+     0.0114,
+     0.056
+    ],
+    "min": [
+     -0.025,
+     -0.0064,
+     -0.028
+    ],
+    "max": [
+     0.025,
+     0.005,
+     0.028
+    ],
+    "materials": [
+     "plastic_mint",
+     "ceramic_lilac",
+     "chrome"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "console.glb",
+   "bytes": 26088,
+   "kb": 25.5,
+   "tris": 720,
+   "verts": 664,
+   "meshes": 3,
+   "primitives": 8,
+   "materials": [
+    "plastic_pink",
+    "lacquer_lilac",
+    "pearl",
+    "plastic_mint",
+    "ceramic_lilac",
+    "chrome",
+    "canvas_screen"
+   ],
+   "nodes": [
+    "SM_Console",
+    "SM_Console_cart",
+    "SM_Console_screen",
+    "SOCKET_slot"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.085,
+    -0.028,
+    -0.02
+   ],
+   "bbox_yup_max": [
+    0.085,
+    0.125,
+    0.02
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.08
+ },
+ "easel": {
+  "objects": [
+   {
+    "name": "SM_Easel",
+    "tris": 876,
+    "verts": 460,
+    "faces": 522,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.009397,
+    "size_m": [
+     0.74,
+     0.5107,
+     1.7261
+    ],
+    "min": [
+     -0.37,
+     -0.152,
+     -0.0033
+    ],
+    "max": [
+     0.37,
+     0.3587,
+     1.7228
+    ],
+    "materials": [
+     "lacquer_pearl",
+     "plastic_pink",
+     "plastic_mint",
+     "chrome",
+     "pearl_sky"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Easel_board",
+    "tris": 44,
+    "verts": 24,
+    "faces": 26,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.009145,
+    "size_m": [
+     0.58,
+     0.0963,
+     0.7175
+    ],
+    "min": [
+     -0.29,
+     0.0234,
+     0.5135
+    ],
+    "max": [
+     0.29,
+     0.1197,
+     1.2311
+    ],
+    "materials": [
+     "lacquer_lilac"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Easel_canvas",
+    "tris": 12,
+    "verts": 8,
+    "faces": 6,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000734,
+    "size_m": [
+     0.54,
+     0.0731,
+     0.6765
+    ],
+    "min": [
+     -0.27,
+     0.0426,
+     0.0204
+    ],
+    "max": [
+     0.27,
+     0.1157,
+     0.6968
+    ],
+    "materials": [
+     "canvas_art"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "easel.glb",
+   "bytes": 36052,
+   "kb": 35.2,
+   "tris": 932,
+   "verts": 801,
+   "meshes": 3,
+   "primitives": 7,
+   "materials": [
+    "lacquer_pearl",
+    "plastic_pink",
+    "plastic_mint",
+    "chrome",
+    "pearl_sky",
+    "lacquer_lilac",
+    "canvas_art"
+   ],
+   "nodes": [
+    "SM_Easel",
+    "SM_Easel_board",
+    "SM_Easel_canvas",
+    "SOCKET_canvas"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.37,
+    -0.0033,
+    -0.3587
+   ],
+   "bbox_yup_max": [
+    0.37,
+    1.7228,
+    0.152
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.09
+ },
+ "mailbox": {
+  "objects": [
+   {
+    "name": "SM_Mailbox",
+    "tris": 784,
+    "verts": 404,
+    "faces": 435,
+    "non_manifold_edges": 1,
+    "boundary_edges": 0,
+    "ngons": 3,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.040359,
+    "size_m": [
+     0.356,
+     0.447,
+     1.358
+    ],
+    "min": [
+     -0.178,
+     -0.227,
+     0.0
+    ],
+    "max": [
+     0.178,
+     0.22,
+     1.358
+    ],
+    "materials": [
+     "chrome",
+     "ceramic_mint",
+     "lacquer_lilac"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Mailbox_flag",
+    "tris": 152,
+    "verts": 80,
+    "faces": 80,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000126,
+    "size_m": [
+     0.132,
+     0.012,
+     0.1775
+    ],
+    "min": [
+     -0.191,
+     -0.006,
+     -1.22
+    ],
+    "max": [
+     -0.059,
+     0.006,
+     -1.0425
+    ],
+    "materials": [
+     "chrome",
+     "plastic_pink"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "mailbox.glb",
+   "bytes": 29612,
+   "kb": 28.9,
+   "tris": 936,
+   "verts": 838,
+   "meshes": 2,
+   "primitives": 5,
+   "materials": [
+    "chrome",
+    "ceramic_mint",
+    "lacquer_lilac",
+    "plastic_pink"
+   ],
+   "nodes": [
+    "SM_Mailbox",
+    "SM_Mailbox_flag",
+    "SOCKET_slot"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION"
+   ],
+   "bbox_yup_min": [
+    -0.191,
+    -1.22,
+    -0.22
+   ],
+   "bbox_yup_max": [
+    0.178,
+    1.358,
+    0.227
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.07
+ },
+ "toybox": {
+  "objects": [
+   {
+    "name": "SM_Toybox",
+    "tris": 1552,
+    "verts": 800,
+    "faces": 816,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 8,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.189521,
+    "size_m": [
+     0.84,
+     0.54,
+     0.4703
+    ],
+    "min": [
+     -0.42,
+     -0.27,
+     -0.0052
+    ],
+    "max": [
+     0.42,
+     0.27,
+     0.465
+    ],
+    "materials": [
+     "ceramic_pink",
+     "felt_lilac",
+     "chrome"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Toybox_lid",
+    "tris": 532,
+    "verts": 270,
+    "faces": 278,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.030861,
+    "size_m": [
+     0.86,
+     0.6211,
+     0.07
+    ],
+    "min": [
+     -0.43,
+     -0.3511,
+     0.0
+    ],
+    "max": [
+     0.43,
+     0.27,
+     0.07
+    ],
+    "materials": [
+     "pearl",
+     "chrome"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "toybox.glb",
+   "bytes": 49520,
+   "kb": 48.4,
+   "tris": 2084,
+   "verts": 1253,
+   "meshes": 2,
+   "primitives": 5,
+   "materials": [
+    "ceramic_pink",
+    "felt_lilac",
+    "chrome",
+    "pearl"
+   ],
+   "nodes": [
+    "SM_Toybox",
+    "SM_Toybox_lid",
+    "SOCKET_inside"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.43,
+    -0.0052,
+    -0.27
+   ],
+   "bbox_yup_max": [
+    0.43,
+    0.465,
+    0.3511
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.09
+ },
+ "toys": {
+  "objects": [
+   {
+    "name": "SM_Toy_a",
+    "tris": 868,
+    "verts": 442,
+    "faces": 474,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.005533,
+    "size_m": [
+     0.31,
+     0.2,
+     0.2025
+    ],
+    "min": [
+     -0.17,
+     -0.1,
+     -0.0062
+    ],
+    "max": [
+     0.14,
+     0.1,
+     0.1962
+    ],
+    "materials": [
+     "plastic_sky",
+     "lacquer_lilac"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Toy_b",
+    "tris": 556,
+    "verts": 280,
+    "faces": 262,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000418,
+    "size_m": [
+     0.1811,
+     0.1722,
+     0.035
+    ],
+    "min": [
+     -0.0905,
+     -0.0776,
+     0.0
+    ],
+    "max": [
+     0.0905,
+     0.0946,
+     0.035
+    ],
+    "materials": [
+     "plastic_pink"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Toy_c",
+    "tris": 608,
+    "verts": 308,
+    "faces": 336,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.001701,
+    "size_m": [
+     0.14,
+     0.14,
+     0.2105
+    ],
+    "min": [
+     -0.07,
+     -0.07,
+     0.0095
+    ],
+    "max": [
+     0.07,
+     0.07,
+     0.22
+    ],
+    "materials": [
+     "ceramic_peach",
+     "pearl"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "toys.glb",
+   "bytes": 41316,
+   "kb": 40.3,
+   "tris": 2032,
+   "verts": 1030,
+   "meshes": 3,
+   "primitives": 5,
+   "materials": [
+    "plastic_sky",
+    "lacquer_lilac",
+    "plastic_pink",
+    "ceramic_peach",
+    "pearl"
+   ],
+   "nodes": [
+    "SM_Toy_a",
+    "SM_Toy_b",
+    "SM_Toy_c"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION"
+   ],
+   "bbox_yup_min": [
+    -0.17,
+    -0.0062,
+    -0.1
+   ],
+   "bbox_yup_max": [
+    0.14,
+    0.22,
+    0.1
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.09
+ },
+ "petbed": {
+  "objects": [
+   {
+    "name": "SM_Petbed",
+    "tris": 1788,
+    "verts": 899,
+    "faces": 1008,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.183877,
+    "size_m": [
+     1.12,
+     1.12,
+     0.25
+    ],
+    "min": [
+     -0.56,
+     -0.56,
+     0.0
+    ],
+    "max": [
+     0.56,
+     0.56,
+     0.25
+    ],
+    "materials": [
+     "pearl",
+     "velvet_peach"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Petbed_lid",
+    "tris": 806,
+    "verts": 407,
+    "faces": 417,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 1,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.326983,
+    "size_m": [
+     1.12,
+     1.12,
+     0.57
+    ],
+    "min": [
+     -0.56,
+     -1.6,
+     0.0
+    ],
+    "max": [
+     0.56,
+     -0.48,
+     0.57
+    ],
+    "materials": [
+     "opticalGlass",
+     "chrome"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "petbed.glb",
+   "bytes": 69880,
+   "kb": 68.2,
+   "tris": 2594,
+   "verts": 1674,
+   "meshes": 2,
+   "primitives": 4,
+   "materials": [
+    "pearl",
+    "velvet_peach",
+    "opticalGlass",
+    "chrome"
+   ],
+   "nodes": [
+    "SM_Petbed",
+    "SM_Petbed_lid",
+    "SOCKET_sleep"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_ior"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.56,
+    0,
+    -0.56
+   ],
+   "bbox_yup_max": [
+    0.56,
+    0.57,
+    1.6
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.11
+ },
+ "rug": {
+  "objects": [
+   {
+    "name": "SM_Rug",
+    "tris": 1728,
+    "verts": 1010,
+    "faces": 1008,
+    "non_manifold_edges": 288,
+    "boundary_edges": 288,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.321751,
+    "size_m": [
+     4.16,
+     3.2,
+     0.034
+    ],
+    "min": [
+     -2.08,
+     -1.6,
+     0.0
+    ],
+    "max": [
+     2.08,
+     1.6,
+     0.034
+    ],
+    "materials": [
+     "felt_lilac",
+     "felt_peach"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "rug.glb",
+   "bytes": 58608,
+   "kb": 57.2,
+   "tris": 1728,
+   "verts": 1442,
+   "meshes": 1,
+   "primitives": 2,
+   "materials": [
+    "felt_lilac",
+    "felt_peach"
+   ],
+   "nodes": [
+    "SM_Rug"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -2.08,
+    0,
+    -1.6
+   ],
+   "bbox_yup_max": [
+    2.08,
+    0.034,
+    1.6
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.07
+ },
+ "wall_a": {
+  "objects": [
+   {
+    "name": "SM_WallA",
+    "tris": 1080,
+    "verts": 560,
+    "faces": 540,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 1.24693,
+    "size_m": [
+     7.6,
+     0.28,
+     3.2
+    ],
+    "min": [
+     -3.8,
+     -0.14,
+     0.0
+    ],
+    "max": [
+     3.8,
+     0.14,
+     3.2
+    ],
+    "materials": [
+     "lacquer_pearl",
+     "chrome"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallA_glass",
+    "tris": 12,
+    "verts": 8,
+    "faces": 6,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.57276,
+    "size_m": [
+     7.4,
+     0.03,
+     2.58
+    ],
+    "min": [
+     -3.7,
+     -0.015,
+     0.5
+    ],
+    "max": [
+     3.7,
+     0.015,
+     3.08
+    ],
+    "materials": [
+     "opticalGlass_irid"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "wall_a.glb",
+   "bytes": 40660,
+   "kb": 39.7,
+   "tris": 1092,
+   "verts": 968,
+   "meshes": 2,
+   "primitives": 3,
+   "materials": [
+    "lacquer_pearl",
+    "chrome",
+    "opticalGlass_irid"
+   ],
+   "nodes": [
+    "SM_WallA",
+    "SM_WallA_glass",
+    "SOCKET_center"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_ior"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.8,
+    0,
+    -0.14
+   ],
+   "bbox_yup_max": [
+    3.8,
+    3.2,
+    0.14
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.07
+ },
+ "wall_b": {
+  "objects": [
+   {
+    "name": "SM_WallB",
+    "tris": 972,
+    "verts": 504,
+    "faces": 486,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 1.050585,
+    "size_m": [
+     6.24,
+     0.28,
+     3.2
+    ],
+    "min": [
+     -3.12,
+     -0.14,
+     0.0
+    ],
+    "max": [
+     3.12,
+     0.14,
+     3.2
+    ],
+    "materials": [
+     "lacquer_pearl",
+     "chrome"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallB_glass",
+    "tris": 12,
+    "verts": 8,
+    "faces": 6,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.467496,
+    "size_m": [
+     6.04,
+     0.03,
+     2.58
+    ],
+    "min": [
+     -3.02,
+     -0.015,
+     0.5
+    ],
+    "max": [
+     3.02,
+     0.015,
+     3.08
+    ],
+    "materials": [
+     "opticalGlass_irid"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "wall_b.glb",
+   "bytes": 36940,
+   "kb": 36.1,
+   "tris": 984,
+   "verts": 872,
+   "meshes": 2,
+   "primitives": 3,
+   "materials": [
+    "lacquer_pearl",
+    "chrome",
+    "opticalGlass_irid"
+   ],
+   "nodes": [
+    "SM_WallB",
+    "SM_WallB_glass",
+    "SOCKET_center"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_ior"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.12,
+    0,
+    -0.14
+   ],
+   "bbox_yup_max": [
+    3.12,
+    3.2,
+    0.14
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.07
+ },
+ "wall_c": {
+  "objects": [
+   {
+    "name": "SM_WallC",
+    "tris": 972,
+    "verts": 504,
+    "faces": 486,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 1.050585,
+    "size_m": [
+     6.24,
+     0.28,
+     3.2
+    ],
+    "min": [
+     -3.12,
+     -0.14,
+     0.0
+    ],
+    "max": [
+     3.12,
+     0.14,
+     3.2
+    ],
+    "materials": [
+     "lacquer_pearl",
+     "chrome"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallC_glass",
+    "tris": 12,
+    "verts": 8,
+    "faces": 6,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.467496,
+    "size_m": [
+     6.04,
+     0.03,
+     2.58
+    ],
+    "min": [
+     -3.02,
+     -0.015,
+     0.5
+    ],
+    "max": [
+     3.02,
+     0.015,
+     3.08
+    ],
+    "materials": [
+     "opticalGlass_irid"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallC_door",
+    "tris": 1676,
+    "verts": 860,
+    "faces": 875,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.15266,
+    "size_m": [
+     1.023,
+     0.145,
+     2.218
+    ],
+    "min": [
+     -1.0615,
+     -0.2,
+     -0.05
+    ],
+    "max": [
+     -0.0385,
+     -0.055,
+     2.168
+    ],
+    "materials": [
+     "opticalGlass_irid",
+     "chrome"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "wall_c.glb",
+   "bytes": 87708,
+   "kb": 85.7,
+   "tris": 2660,
+   "verts": 2094,
+   "meshes": 3,
+   "primitives": 5,
+   "materials": [
+    "lacquer_pearl",
+    "chrome",
+    "opticalGlass_irid"
+   ],
+   "nodes": [
+    "SM_WallC",
+    "SM_WallC_door",
+    "SM_WallC_glass",
+    "SOCKET_center"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_ior"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.12,
+    -0.05,
+    -0.14
+   ],
+   "bbox_yup_max": [
+    3.12,
+    3.2,
+    0.2
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.1
+ },
+ "floor": {
+  "objects": [
+   {
+    "name": "SM_Floor",
+    "tris": 1860,
+    "verts": 936,
+    "faces": 930,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 24.664468,
+    "size_m": [
+     8.0,
+     6.6,
+     0.352
+    ],
+    "min": [
+     -4.0,
+     -3.3,
+     -0.34
+    ],
+    "max": [
+     4.0,
+     3.3,
+     0.012
+    ],
+    "materials": [
+     "lacquer_pearl",
+     "chrome",
+     "marble_pearl"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "floor.glb",
+   "bytes": 71800,
+   "kb": 70.1,
+   "tris": 1860,
+   "verts": 1824,
+   "meshes": 1,
+   "primitives": 3,
+   "materials": [
+    "lacquer_pearl",
+    "chrome",
+    "marble_pearl"
+   ],
+   "nodes": [
+    "SM_Floor"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -4,
+    -0.34,
+    -3.3
+   ],
+   "bbox_yup_max": [
+    4,
+    0.012,
+    3.3
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.07
+ },
+ "fluid": {
+  "objects": [
+   {
+    "name": "SM_Fluid",
+    "tris": 6732,
+    "verts": 3372,
+    "faces": 3524,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 1.460883,
+    "size_m": [
+     2.044,
+     1.73,
+     2.5
+    ],
+    "min": [
+     -1.022,
+     -0.865,
+     0.0
+    ],
+    "max": [
+     1.022,
+     0.865,
+     2.5
+    ],
+    "materials": [
+     "lacquer_lilac",
+     "chrome",
+     "pearl"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Fluid_bowl",
+    "tris": 864,
+    "verts": 434,
+    "faces": 504,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.089037,
+    "size_m": [
+     1.6,
+     1.6,
+     0.38
+    ],
+    "min": [
+     -0.8,
+     -0.8,
+     0.88
+    ],
+    "max": [
+     0.8,
+     0.8,
+     1.26
+    ],
+    "materials": [
+     "opticalGlass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "fluid.glb",
+   "bytes": 186768,
+   "kb": 182.4,
+   "tris": 7596,
+   "verts": 4388,
+   "meshes": 2,
+   "primitives": 4,
+   "materials": [
+    "lacquer_lilac",
+    "chrome",
+    "pearl",
+    "opticalGlass"
+   ],
+   "nodes": [
+    "SM_Fluid",
+    "SM_Fluid_bowl",
+    "SOCKET_fluid",
+    "SOCKET_top"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_ior"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -1.022,
+    0,
+    -0.865
+   ],
+   "bbox_yup_max": [
+    1.022,
+    2.5,
+    0.865
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.13
+ },
+ "sculpt": {
+  "objects": [
+   {
+    "name": "SM_Sculpt",
+    "tris": 576,
+    "verts": 290,
+    "faces": 336,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.054138,
+    "size_m": [
+     0.88,
+     0.88,
+     0.47
+    ],
+    "min": [
+     -0.44,
+     -0.44,
+     0.0
+    ],
+    "max": [
+     0.44,
+     0.44,
+     0.47
+    ],
+    "materials": [
+     "chrome"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Sculpt_r0",
+    "tris": 1536,
+    "verts": 768,
+    "faces": 768,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.008807,
+    "size_m": [
+     1.1,
+     1.1,
+     0.06
+    ],
+    "min": [
+     -0.55,
+     -0.55,
+     1.22
+    ],
+    "max": [
+     0.55,
+     0.55,
+     1.28
+    ],
+    "materials": [
+     "chrome"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Sculpt_r1",
+    "tris": 1536,
+    "verts": 768,
+    "faces": 768,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.006197,
+    "size_m": [
+     0.896,
+     0.056,
+     0.896
+    ],
+    "min": [
+     -0.448,
+     -0.028,
+     0.802
+    ],
+    "max": [
+     0.448,
+     0.028,
+     1.698
+    ],
+    "materials": [
+     "chrome"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Sculpt_r2",
+    "tris": 1536,
+    "verts": 768,
+    "faces": 768,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.004071,
+    "size_m": [
+     0.052,
+     0.692,
+     0.692
+    ],
+    "min": [
+     -0.026,
+     -0.346,
+     0.904
+    ],
+    "max": [
+     0.026,
+     0.346,
+     1.596
+    ],
+    "materials": [
+     "chrome"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Sculpt_orb",
+    "tris": 1840,
+    "verts": 922,
+    "faces": 960,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.024225,
+    "size_m": [
+     0.36,
+     0.36,
+     0.36
+    ],
+    "min": [
+     -0.18,
+     -0.18,
+     -0.18
+    ],
+    "max": [
+     0.18,
+     0.18,
+     0.18
+    ],
+    "materials": [
+     "pearl"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "sculpt.glb",
+   "bytes": 124716,
+   "kb": 121.8,
+   "tris": 7024,
+   "verts": 3660,
+   "meshes": 5,
+   "primitives": 5,
+   "materials": [
+    "chrome",
+    "pearl"
+   ],
+   "nodes": [
+    "SM_Sculpt",
+    "SM_Sculpt_orb",
+    "SM_Sculpt_r0",
+    "SM_Sculpt_r1",
+    "SM_Sculpt_r2",
+    "SOCKET_core"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION"
+   ],
+   "bbox_yup_min": [
+    -0.55,
+    -0.448,
+    -0.55
+   ],
+   "bbox_yup_max": [
+    0.55,
+    0.47,
+    0.55
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.11
+ }
+}

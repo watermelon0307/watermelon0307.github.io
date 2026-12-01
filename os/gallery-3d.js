@@ -1,21 +1,58 @@
 /* 心象美術館 INNER GALLERY — 3D 展館（three.js）
  * 把 21 項角色模擬數值做成藝術品，後 3 項（愉悅度／喚醒度／穩定度）控制全局：色溫、動態速度、對稱與規律。
- *   midnight 午夜序曲：光學玻璃水晶星芒結晶，21 晶簇依數值分 5 段（<20 短而透明 … 80–100 大型＋次級晶體）。
+ *   midnight 午夜序曲：光學玻璃星芒結晶，由 gallery-midnight.js 的 buildMidnight() 蓋（24 片玻璃、解構、回放、聲音）。
  *   sculpture 黑色雕塑：黑曜石錯位切層，21 層；完整／解構（銘牌）／重組（沙盒，只改排列、不改數值）。
  *   galaxy 液態銀河、conservatory 玻璃花房：各自在 gallery-galaxy.js / gallery-conservatory.js，
  *     由 mount() 交給該館的模組（layout / frame / 指標事件 / set / 銘牌位置），共用這裡的渲染器、相機、時間軸與匯出。
  * 只改呈現，不改數值。
+ *   capture(w, h, o)：o.canvas 為真時回傳 2D 畫布（一般的 HTMLCanvasElement，可 drawImage、toDataURL）；否則回傳 PNG data URL。
  *   window.IG3D.mount(el, hall, snap, opts, cb) / update(snap) / set(key, val) / pick / capture(w, h) / unmount()
  */
 import * as T from '../vendor/three/three.min.js';
 import { buildGalaxy } from './gallery-galaxy.js';
 import { buildConservatory } from './gallery-conservatory.js';
-const BUILD = { galaxy: buildGalaxy, conservatory: buildConservatory };
+import { buildMidnight } from './gallery-midnight.js';
+const BUILD = { midnight: buildMidnight, galaxy: buildGalaxy, conservatory: buildConservatory };
 
 const TAU = Math.PI * 2;
-const REDUCE = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduceNow = () => { let a = false; try { a = (JSON.parse(localStorage.getItem('warmth.gallery.a11y') || '{}') || {}).reduce === true; } catch (e) { /* 略過 */ } return a || !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); };
+let REDUCE = reduceNow();   // 系統的「減少動態效果」或美術館設定裡的開關；每次進館重讀
 const C = (h) => new T.Color(h);
 let R = null, ctx = null;
+
+// ---------- 畫質／效能模式（PART 15）：高畫質、標準、節能、靜態＋自動調節；和共用引擎的 W3D.quality 對齊 ----------
+//   高畫質＝W3D 'high'、像素比 2、不限幀率；標準＝'mid'、1.5；節能＝'low'、像素比 1、24fps、關掉次要光學效果；
+//   靜態＝畫一張藝術快照就停下來，不持續跑 3D；自動＝W3D 'auto'，並依實際幀率降像素比與粒子。
+const PERF_KEY = 'warmth.gallery.perf';
+const PM = {
+  auto: { pr: 2, fps: 0, deg: 0, q: 'auto', zh: '自動' },
+  high: { pr: 2, fps: 0, deg: 0, q: 'high', zh: '高畫質' },
+  standard: { pr: 1.5, fps: 0, deg: 0, q: 'mid', zh: '標準' },
+  eco: { pr: 1, fps: 24, deg: 1, q: 'low', zh: '節能' },
+  static: { pr: 2, fps: 0, deg: 0, q: null, zh: '靜態' }
+};
+const perf = { mode: 'auto', fps: 0, lvl: 0 };
+const frameHooks = [];   // 每畫完一格就呼叫（錄影、延時匯出用）
+try { const m = localStorage.getItem(PERF_KEY); if (PM[m]) perf.mode = m; } catch (e) { /* 略過 */ }
+function setPerfMode(m) {
+  if (!PM[m]) return perf.mode;
+  perf.mode = m; try { localStorage.setItem(PERF_KEY, m); } catch (e) { /* 略過 */ }
+  try { if (PM[m].q && window.W3D && window.W3D.quality !== PM[m].q) window.W3D.quality = PM[m].q; } catch (e) { /* 略過 */ }
+  return m;
+}
+const evt = (type, i) => { try { window.dispatchEvent(new CustomEvent('ig3d-evt', { detail: { type, hall: ctx ? ctx.hall : null, i: i == null ? -1 : i } })); } catch (e) { /* 略過 */ } };
+// 釋放一棵場景樹：幾何、材質、材質上的貼圖
+function disposeTree(root) {
+  root.traverse(o => {
+    if (o.geometry && o.geometry.dispose && !(o.geometry.userData && o.geometry.userData.w3dKeep)) o.geometry.dispose();
+    const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    ms.forEach(m => {
+      if (!m || (m.userData && m.userData.w3dKeep)) return;
+      for (const k in m) { const v = m[k]; if (v && v.isTexture && !(v.userData && v.userData.w3dKeep)) { try { v.dispose(); } catch (e) { /* 略過 */ } } }
+      if (m.dispose) m.dispose();
+    });
+  });
+}
 
 function renderer() {
   if (R) return R;
@@ -72,9 +109,9 @@ const HALLS = {
   conservatory: { env: ['#F4DDBA', '#192522', '#D9C3A0'] }
 };
 
-const PR0 = () => Math.min(2, window.devicePixelRatio || 1);
+const PR0 = () => Math.min(PM[perf.mode].pr, window.devicePixelRatio || 1);
 function mount(el, hall, snap, opts, cb) {
-  unmount();
+  unmount(); REDUCE = reduceNow();
   const r = renderer(); if (!r) return false;
   // 每次進館都從裝置的像素比開始（上一館可能因為效能自動降過）
   if (r.getPixelRatio() !== PR0()) r.setPixelRatio(PR0());
@@ -102,22 +139,7 @@ function mount(el, hall, snap, opts, cb) {
   let dust = null, core = null, base = null, floor = null, mod = null;
 
   if (BUILD[hall]) {
-    // 液態銀河／玻璃花房：場景在 state 建好之後由模組蓋（見下方）
-  } else if (hall === 'midnight') {
-    cam.position.set(0, 0.2, 9.2);
-    core = new T.Mesh(new T.IcosahedronGeometry(0.34, 2), new T.MeshPhysicalMaterial({ color: C(H.hi), emissive: C(H.gold), emissiveIntensity: 0.6, roughness: 0.05, metalness: 0, clearcoat: 1, transparent: true, opacity: 0.9, envMapIntensity: 2 }));
-    world.add(core);
-    for (let i = 0; i < 21; i++) {
-      const g = new T.Group(); world.add(g);
-      const mat = new T.MeshPhysicalMaterial({ color: C(H.glass), emissive: C(defs[i] ? defs[i].c : H.glass), emissiveIntensity: 0.1, roughness: 0.04, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, iridescence: 0.6, iridescenceIOR: 1.3, transparent: true, opacity: 0.7, envMapIntensity: 2.4, flatShading: true, side: T.DoubleSide, depthWrite: false });
-      const mesh = new T.Mesh(crystalGeo(1, 0.1), mat); mesh.userData.idx = i; g.add(mesh);
-      const edges = new T.LineSegments(new T.EdgesGeometry(mesh.geometry), new T.LineBasicMaterial({ color: C(H.hi), transparent: true, opacity: 0.0, depthWrite: false })); g.add(edges);
-      const sec = [];
-      for (let k = 0; k < 2; k++) { const m2 = new T.Mesh(crystalGeo(1, 0.07), mat); m2.userData.idx = i; m2.visible = false; g.add(m2); sec.push(m2); }
-      items.push({ idx: i, obj: g, mesh, edges, mats: [mat], sec, dir: fib(21, i), wob: rng(i * 97 + 3)() * TAU, off: 0 });
-    }
-    dust = new T.Points(dustGeo(380, 1.6, 4.6, 11), new T.ShaderMaterial({ uniforms: { uT: { value: 0 }, uSize: { value: 26 * r.getPixelRatio() }, uSpeed: { value: 1 }, uC: { value: C(H.hi) } }, ...DUST, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
-    scene.add(dust);
+    // 午夜序曲／液態銀河／玻璃花房：場景在 state 建好之後由模組蓋（見下方）
   } else {
     cam.position.set(0, 0.9, 10.2); cam.lookAt(0, 0.1, 0); world.position.y = -0.15;
     spot = new T.SpotLight(0xffffff, 60, 30, 0.5, 0.6, 1.4); spot.position.set(1.5, 7.5, 3); spot.castShadow = true; spot.shadow.mapSize.set(1024, 1024); spot.shadow.bias = -0.0005; scene.add(spot); scene.add(spot.target);
@@ -147,7 +169,7 @@ function mount(el, hall, snap, opts, cb) {
   ];
   // 液態銀河／玻璃花房：交給該館的模組蓋場景，共用上面的相機、燈光、state
   if (BUILD[hall]) {
-    mod = BUILD[hall]({ T, r, scene, cam, world, items, lights: { key, rim, amb }, el, H, env, vals, ax, defs, state, cb, opts, REDUCE, TAU, C, rng, fib, dustGeo, DUST, rayAt: (x, y) => rayAt(x, y), setMode: (m) => setMode(m) });
+    mod = BUILD[hall]({ T, r, scene, cam, world, items, lights: { key, rim, amb }, el, H, env, vals, ax, defs, state, cb, opts, REDUCE, TAU, C, rng, fib, dustGeo, DUST, seed: () => ((ctx && ctx.snap ? ctx.snap.generationSeed : snap.generationSeed) || 0), rayAt: (x, y) => rayAt(x, y), setMode: (m) => setMode(m) });
     dust = mod.dust || null; spot = mod.spot || null;
     state.dist = mod.dist || cam.position.z;
   }
@@ -158,39 +180,42 @@ function mount(el, hall, snap, opts, cb) {
     key.color.copy(C('#FFFFFF').lerp(tint, 0.55));
     if (spot) spot.color.copy(C('#FFFFFF').lerp(A.val > 0.5 ? C('#F2DFC0') : C('#B9CBEA'), Math.abs(A.val - 0.5) * 1.6));
     if (mod) mod.layout(v, A);
-    else if (hall === 'midnight') {
-      const jit = rng(42);
-      items.forEach((it, i) => {
-        const x = v[i] || 0, t = tier(x), len = Math.min(2.2, 0.42 + x / 100 * 1.65), rad = 0.07 + x / 100 * 0.09;
-        it.mesh.geometry.dispose(); it.mesh.geometry = crystalGeo(len, rad);
-        it.edges.geometry.dispose(); it.edges.geometry = new T.EdgesGeometry(it.mesh.geometry);
-        // 穩定度低：方向偏離、不對稱
-        const n = (1 - A.stab) * 0.55;
-        const d = it.dir.clone(); d.x += (jit() - .5) * n; d.y += (jit() - .5) * n; d.z += (jit() - .5) * n; d.normalize();
-        it.target = d; it.len = len;
-        it.obj.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d);
-        it.mats[0].opacity = t === 0 ? 0.28 : 0.5 + t * 0.09;
-        it.mats[0].emissiveIntensity = 0.05 + x / 100 * 0.35;
-        it.mats[0].color.copy(C(HALLS.midnight.glass).lerp(C(defs[i] ? defs[i].c : '#ffffff'), 0.28));
-        it.sec.forEach((s, k) => {
-          s.visible = t >= 4 || (t >= 3 && k === 0);
-          s.geometry.dispose(); s.geometry = crystalGeo(len * (0.45 - k * 0.08), rad * 0.7);
-          s.position.set((k ? -1 : 1) * rad * 1.6, len * 0.12, (k ? 1 : -1) * rad * 0.8); s.rotation.set((k ? -1 : 1) * 0.42, 0, (k ? 1 : -1) * 0.38);
-        });
-      });
-    } else {
+    else {
       const S = STONES[state.matIdx % STONES.length];
       const order = state.shuffle || items.map((_, i) => i);
-      const jit = rng(9);
+      const jit = rng(9 + ((ctx && ctx.snap ? ctx.snap.generationSeed : snap.generationSeed) || 0) % 9973);
+      const nv = (k) => (v[k] || 0) / 100;
+      const gap = 0.158 - 0.012 * nv(12);                           // 壓力：切層間距縮短
+      const asymG = (1 - A.stab) * (1 - 0.55 * nv(4));              // 穩定度與平靜：越高排列越整齊
       items.forEach((it, i) => {
-        const x = v[i] || 0, wd = 0.55 + x / 100 * 1.75, dp = 0.5 + x / 100 * 1.0;
-        it.mesh.scale.set(wd, 1, dp); it.edges.scale.set(wd, 1, dp);
-        it.mats[0].color.copy(C(S.color)); it.mats[0].roughness = S.rough; it.mats[0].metalness = S.metal;
-        it.edges.material.opacity = 0.12 + x / 100 * 0.6;
-        const slot = order.indexOf(i);
-        const asym = (1 - A.stab);
-        it.home = new T.Vector3((jit() - .5) * asym * 0.9, -1.58 + slot * 0.158, (jit() - .5) * asym * 0.7);
-        it.homeRot = (jit() - .5) * asym * 1.1 + slot * 0.03;
+        // 黑色雕塑（PART 05 雕塑欄）：每一層依自己那項數值改變厚度、粗糙度與形態；層與層保留最小間距，不穿插
+        const x = v[i] || 0, ni = x / 100, sgn = i % 2 ? -1 : 1;
+        let wd = 0.55 + ni * 1.75, dp = 0.5 + ni * 1.0, ty = Math.min(1.14, 0.72 + ni * 0.42), ox = 0, oz = 0, rz = 0, ry = 0, rough = S.rough, dy = 0;
+        const slot = order.indexOf(i), j1 = jit() - .5, j2 = jit() - .5, j3 = jit() - .5;
+        switch (i) {
+          case 0: ox = sgn * ni * 0.5; break;                              // 喜悅：切片展開
+          case 1: rz = -ni * 0.24; dy = -ni * 0.03; break;                 // 悲傷：向下傾斜
+          case 2: ox = sgn * ni * 0.55; ry = sgn * ni * 0.55; break;       // 憤怒：尖銳錯位
+          case 3: oz = ni * 0.7; break;                                    // 驚訝：局部突出
+          case 5: ox = ni * 0.6; break;                                    // 分享意願：切層外移
+          case 7: ox = -sgn * ni * 0.16; dp *= 1 + ni * 0.12; break;       // 信任：結構嵌合
+          case 8: rough = Math.min(0.9, S.rough + ni * 0.3); break;        // 熟悉度：表面紋理
+          case 9: wd *= 1 + ni * 0.22; dp *= 1 + ni * 0.25; break;         // 安全感：外層包覆
+          case 10: dy = ni * 0.26 * (slot / 20); break;                    // 自信：垂直延伸
+          case 11: ry = sgn * ni * 0.75; break;                            // 焦慮：方向偏移
+          case 13: ox = j1 * ni * 1.3; oz = j2 * ni * 0.7; break;          // 好奇：往不同方向延展
+          case 14: wd *= 1 - ni * 0.18; ry = -ni * 0.55; break;            // 反思：內層折疊
+          case 16: wd *= 1 + ni * 0.3; rz = sgn * ni * 0.13; break;        // 創作靈感：新的切面造型
+          case 17: dy = -ni * 0.2 * (1 - slot / 20); break;                // 疲倦：重心下移
+          case 19: rough = Math.min(0.95, S.rough + ni * 0.5); break;      // 睡意：反光減弱
+          case 20: rough = Math.max(0.03, S.rough - ni * 0.1); break;      // 滿足感：平滑曲面
+        }
+        const pull = 1 - 0.7 * nv(15) * (i === 15 ? 0 : 1);               // 專注：整體向中心聚攏
+        it.mesh.scale.set(wd, ty, dp); it.edges.scale.set(wd, ty, dp);
+        it.mats[0].color.copy(C(S.color)); it.mats[0].roughness = rough; it.mats[0].metalness = S.metal;
+        it.edges.material.opacity = 0.12 + ni * 0.6;
+        it.home = new T.Vector3(((j1 + (jit() - .5) * 0.2) * asymG * 0.9 + ox) * pull, -1.58 + slot * gap + dy, ((j2) * asymG * 0.7 + oz) * pull);
+        it.homeRot = j3 * asymG * 1.1 + slot * 0.03 + ry; it.homeRz = rz; it.amp = i === 18 ? 1 + ni * 1.6 : 1;
       });
     }
     if (dust) dust.material.uniforms.uSpeed.value = 0.3 + A.aro * 2.4;
@@ -212,18 +237,21 @@ function mount(el, hall, snap, opts, cb) {
     return h0 ? h0.object.userData.idx : -1;
   }
   const dom = r.domElement; dom.style.touchAction = 'none';
-  const ptrs = new Map(); let drag = null, pinch0 = 0, longT = null;
+  const ptrs = new Map(); let drag = null, pinch0 = 0, longT = null, pinchAcc = 1, pinchDist0 = 0, pinchDone = false;
   dom.addEventListener('pointerdown', (e) => {
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try { dom.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
-    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); if (mod && mod.up && drag) mod.up(drag, e, true); drag = null; clearTimeout(longT); return; }
+    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); pinchAcc = 1; pinchDist0 = state.dist; pinchDone = false; if (mod && mod.up && drag) mod.up(drag, e, true); drag = null; clearTimeout(longT); return; }
     drag = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false };
     if (mod && mod.down) mod.down(drag, e);
+    // 黑色雕塑「重組」沙盒：按住一層可以拖到別處，放開後依高度換順序，其餘平滑復原（磁力回歸）；只改排列，不改數值
+    if (hall === 'sculpture' && state.mode === 'shuffle') { const li = hit(e.clientX, e.clientY); if (li >= 0) { drag.layer = li; items[li].hold = { x: 0, y: 0 }; clearTimeout(longT); evt('tap', li); } }
     const i = hit(e.clientX, e.clientY);
     if (i >= 0 || (mod && mod.long)) longT = setTimeout(() => {
       if (!drag || drag.moved) return;
       drag.long = true;
       if (mod && mod.long) mod.long(i, drag); else { state.iso = state.iso === i ? -1 : i; cb.iso && cb.iso(state.iso); }
+      evt('long', i);
     }, 520);
   });
   dom.addEventListener('pointermove', (e) => {
@@ -232,24 +260,40 @@ function mount(el, hall, snap, opts, cb) {
     if (ptrs.size === 2 && pinch0) {
       const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y), k = d / pinch0; pinch0 = d;
       if (mod && mod.pinch && mod.pinch(k)) return;
-      if (hall === 'midnight' && state.mode === 'whole' && k > 1.08) setMode('explode');
-      else if (hall === 'midnight' && state.mode === 'explode' && k < 0.92) setMode('whole');
+      // 雙指：一般是縮放；累積拉開／捏合超過門檻才算解構／聚合（縮放不再和解構同時發生）
+      pinchAcc *= k;
+      if (hall === 'midnight' && !pinchDone) {
+        if (state.mode === 'whole' && pinchAcc > 1.45) { state.dist = pinchDist0; pinchDone = true; setMode('explode'); return; }
+        if (state.mode === 'explode' && pinchAcc < 0.68) { state.dist = pinchDist0; pinchDone = true; setMode('whole'); return; }
+      }
+      if (pinchDone) return;
       state.dist = Math.max(DMIN, Math.min(DMAX, state.dist / Math.pow(k, 0.8))); return;
     }
     if (!drag) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
     if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 6) { drag.moved = true; clearTimeout(longT); }
+    if (drag.layer != null) { const hd = items[drag.layer].hold; if (hd) { hd.x += dx * 0.011; hd.y -= dy * 0.011; } drag.moved = true; return; }
     if (mod && mod.drag && mod.drag(drag, dx, dy, e)) return;
-    if (state.light) { const p = (spot || key).position; p.x = Math.max(-7, Math.min(7, p.x + dx * 0.03)); p.z = Math.max(-6, Math.min(7, p.z + dy * 0.03)); return; }
+    if (state.light) { evt('light'); const p = (spot || key).position; p.x = Math.max(-7, Math.min(7, p.x + dx * 0.03)); p.z = Math.max(-6, Math.min(7, p.z + dy * 0.03)); return; }
     state.ry += dx * 0.009; state.rx = Math.max(-0.9, Math.min(1.0, state.rx + dy * 0.005)); state.vy = dx * 0.0015;
   });
   const up = (e) => {
     if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId); clearTimeout(longT);
     if (ptrs.size) return; pinch0 = 0;
-    const d = drag; drag = null; if (mod && mod.up && d) mod.up(d, e, false); if (!d || d.long) return;
+    const d = drag; drag = null; if (mod && mod.up && d) mod.up(d, e, false);
+    if (d && d.layer != null) {
+      const it = items[d.layer], hd = it.hold; it.hold = null;
+      if (hd && (Math.abs(hd.y) > 0.04 || Math.abs(hd.x) > 0.04)) {
+        const gp = 0.158 - 0.012 * ((vals()[12] || 0) / 100), ord = (state.shuffle || items.map((_, k) => k)).slice(), at = ord.indexOf(d.layer);
+        const ns = Math.max(0, Math.min(ord.length - 1, Math.round((it.home.y + hd.y + 1.58) / gp)));
+        ord.splice(at, 1); ord.splice(ns, 0, d.layer); state.shuffle = ord; layout(); evt('mode');
+      }
+      return;
+    }
+    if (!d || d.long) return;
     if (!d.moved) {
-      if (mod && mod.tap) { mod.tap(e, hit(e.clientX, e.clientY)); return; }
-      const i = hit(e.clientX, e.clientY); if (i >= 0) { state.pulse[i] = 1; cb.pick && cb.pick(i); } else if (state.iso >= 0) { state.iso = -1; cb.iso && cb.iso(-1); }
+      if (mod && mod.tap) { const ti = hit(e.clientX, e.clientY); mod.tap(e, ti); evt('tap', ti); return; }
+      const i = hit(e.clientX, e.clientY); if (i >= 0) { state.pulse[i] = 1; evt('tap', i); cb.pick && cb.pick(i); } else if (state.iso >= 0) { state.iso = -1; cb.iso && cb.iso(-1); }
     }
   };
   dom.addEventListener('pointerup', up); dom.addEventListener('pointercancel', up);
@@ -258,21 +302,29 @@ function mount(el, hall, snap, opts, cb) {
   ro.observe(el);
 
   function setMode(m) {
-    state.mode = m;
+    const prev = state.mode; state.mode = m;
+    // 解構時依作品的外接範圍把相機拉遠，作品留在舞台內、不被頂列切掉；回到完整模式再拉回來
+    if ((hall === 'midnight' || hall === 'sculpture') && m !== prev) {
+      if (m === 'explode' && state.distBase == null) { state.distBase = state.dist; state.dist = Math.min(DMAX, state.dist * (hall === 'sculpture' ? 1.4 : 1.3)); }
+      else if (m !== 'explode' && state.distBase != null) { state.dist = state.distBase; state.distBase = null; }
+    }
     if (hall === 'sculpture' && m === 'shuffle') { const o = items.map((_, i) => i); const rr = rng(Date.now() & 0xffff); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(rr() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } state.shuffle = o; layout(); }
     if (hall === 'sculpture' && m === 'whole') { state.shuffle = null; layout(); }
-    cb.mode && cb.mode(m);
+    evt('mode'); cb.mode && cb.mode(m);
   }
 
   // ---------- 動畫 ----------
   const clock = new T.Clock(); let raf = 0, alive = true;
   const tmp = new T.Vector3(), proj = new T.Vector3();
   // 依實際幀率自動降級：先降像素比（2 → 1.5 → 1.25 → 1），還是太慢就請該館的模組關掉次要效果
-  const perf = { n: 0, t: 0, warm: 0, lvl: 0 };
+  const pw = { n: 0, t: 0, warm: 0, lvl: 0, ema: 0 };
   function watchPerf(raw) {
-    perf.warm += raw; if (perf.warm < 2.5) return;
-    perf.n++; perf.t += raw; if (perf.t < 2) return;
-    const f = perf.n / perf.t; perf.n = 0; perf.t = 0;
+    pw.fn = (pw.fn || 0) + 1; pw.ft = (pw.ft || 0) + raw;
+    if (pw.ft >= 1) { perf.fps = Math.round(pw.fn / pw.ft); pw.fn = 0; pw.ft = 0; }
+    if (perf.mode !== 'auto') return;
+    pw.warm += raw; if (pw.warm < 2.5) return;
+    pw.n++; pw.t += raw; if (pw.t < 2) return;
+    const f = pw.n / pw.t; pw.n = 0; pw.t = 0;
     if (f >= 45) return;
     const pr = r.getPixelRatio();
     if (pr > 1.01) {
@@ -282,43 +334,32 @@ function mount(el, hall, snap, opts, cb) {
       if (mod && mod.resize) mod.resize(el.clientWidth, el.clientHeight);
       return;
     }
-    if (f < 32 && mod && mod.degrade && perf.lvl < 2) { perf.lvl++; mod.degrade(perf.lvl); }
+    if (f < 32 && mod && mod.degrade && pw.lvl < 2) { pw.lvl++; perf.lvl = pw.lvl; mod.degrade(pw.lvl); }
   }
+  let lastDraw = 0, paused = false, frozenImg = null;
+  const capMs = PM[perf.mode].fps ? 1000 / PM[perf.mode].fps - 2 : 0;
   function frame() {
-    if (!alive) return;
+    if (!alive || paused) return;
+    if (capMs) { const nw = performance.now(); if (nw - lastDraw < capMs) { raf = requestAnimationFrame(frame); return; } lastDraw = nw; }
     const raw = clock.getDelta();
     const dt = Math.min(0.05, raw), t = clock.elapsedTime, A = ax();
     watchPerf(Math.min(raw, 0.5));
     const speed = state.freeze ? 0 : (0.25 + A.aro * 1.4) * (REDUCE ? 0.2 : 1);
-    if (!drag && state.auto) { state.ry += (0.0016 + state.vy) * speed; state.vy *= 0.95; }
+    { const sk = mod && mod.spin ? mod.spin() : 1; if (!drag && state.auto) { state.ry += (0.0016 * 60 * dt + state.vy) * speed * sk; state.vy *= Math.pow(0.95, dt * 60); } }
     world.rotation.set(state.rx, state.ry, 0);
     cam.position.z += (state.dist - cam.position.z) * 0.1;
     if (mod) mod.frame(t, dt, A, speed, !!drag);
-    else if (hall === 'midnight') {
-      const ex = state.mode === 'explode' ? 1.25 : 0;
-      items.forEach((it, i) => {
-        const wob = (1 - A.stab) * 0.08 * Math.sin(t * speed * 1.3 + it.wob);
-        it.off += ((ex + wob) - it.off) * 0.08;
-        it.obj.position.copy(it.target).multiplyScalar(0.32 + it.off);
-        state.pulse[i] *= 0.93;
-        const s = 1 + state.pulse[i] * 0.25; it.obj.scale.setScalar(s);
-        const fade = state.iso >= 0 && state.iso !== i ? 0.08 : 1;
-        const x = vals()[i] || 0, base0 = tier(x) === 0 ? 0.28 : 0.5 + tier(x) * 0.09;
-        it.mats[0].opacity += ((state.xray ? 0.16 : base0) * fade - it.mats[0].opacity) * 0.12;
-        it.edges.material.opacity += ((state.xray ? 0.75 * fade : 0) - it.edges.material.opacity) * 0.12;
-        it.mats[0].emissiveIntensity = 0.05 + x / 100 * 0.35 + state.pulse[i] * 1.2;
-      });
-      core.scale.setScalar(1 + 0.06 * Math.sin(t * (0.8 + A.aro * 2)));
-      core.material.emissive.copy(C('#7FA3DA').lerp(C('#E8D1A4'), A.val));
-    } else {
+    else {
       const ex = state.mode === 'explode';
       items.forEach((it, i) => {
-        const breath = Math.sin(t * speed * 0.9 + i * 0.4) * 0.012 * (0.4 + A.aro);
+        const breath = Math.sin(t * speed * 0.9 + i * 0.4) * 0.012 * (0.4 + A.aro) * (it.amp || 1);
         tmp.copy(it.home);
         if (ex) { tmp.y = -1.62 + (state.shuffle ? state.shuffle.indexOf(i) : i) * 0.205; tmp.x *= 1.6; }
         tmp.y += breath * (i + 1);
-        it.obj.position.lerp(tmp, 0.08);
+        if (it.hold) { tmp.x += it.hold.x; tmp.y += it.hold.y; }
+        it.obj.position.lerp(tmp, it.hold ? 0.5 : 0.08);
         it.obj.rotation.y += ((it.homeRot + (ex ? i * 0.05 : 0)) - it.obj.rotation.y) * 0.08;
+        it.obj.rotation.z += ((it.homeRz || 0) - it.obj.rotation.z) * 0.08;
         state.pulse[i] *= 0.93;
         const fade = state.iso >= 0 && state.iso !== i;
         it.mats[0].opacity += ((fade ? 0.12 : state.xray ? 0.35 : 1) - it.mats[0].opacity) * 0.12;
@@ -330,13 +371,13 @@ function mount(el, hall, snap, opts, cb) {
     if (dust) { dust.material.uniforms.uT.value = t; dust.rotation.y = t * 0.02 * (0.3 + A.aro); }
     if (mod && mod.pre) mod.pre();
     r.render(scene, cam);
+    if (frameHooks.length) frameHooks.slice().forEach(f => { try { f(r.domElement); } catch (e) { /* 略過 */ } });
     // 銘牌位置（解構模式顯示）
     if (cb.labels) {
       const out = [];
       world.updateMatrixWorld();
       items.forEach((it, i) => {
         if (mod) mod.label(it, i, proj);
-        else if (hall === 'midnight') { tmp.copy(it.target).multiplyScalar(0.32 + it.off + (it.len || 1) * 0.9); proj.copy(tmp).applyMatrix4(world.matrixWorld); }
         else { proj.set(0, 0, 0).applyMatrix4(it.obj.matrixWorld); proj.x += (it.mesh.scale.x * 0.5); }
         proj.project(cam);
         out.push({ i, x: (proj.x * 0.5 + 0.5), y: (-proj.y * 0.5 + 0.5), z: proj.z });
@@ -347,7 +388,23 @@ function mount(el, hall, snap, opts, cb) {
   }
   // 先在背景把 shader 編好再開始畫，畫面淡入（不讓第一格卡住主執行緒）
   dom.style.opacity = '0'; dom.style.transition = REDUCE ? 'none' : 'opacity .7s cubic-bezier(.22,1,.36,1)';
-  const go = () => { if (!alive) return; clock.getDelta(); frame(); requestAnimationFrame(() => { dom.style.opacity = '1'; }); };
+  // 進入背景（分頁隱藏、外殼收起）就停止算圖，回來再接著畫
+  const pause = () => { if (paused) return; paused = true; cancelAnimationFrame(raf); };
+  const resume = () => { if (!paused || !alive || frozenImg) return; paused = false; clock.getDelta(); frame(); };
+  const onVis = () => { if (document.hidden) pause(); else resume(); };
+  document.addEventListener('visibilitychange', onVis); window.addEventListener('wos:park', pause); window.addEventListener('wos:unpark', resume);
+  // 靜態模式：畫好一張藝術快照就停下來，用圖片顯示；不持續執行 3D
+  const freezeToImage = () => {
+    if (!alive || frozenImg) return;
+    try {
+      r.render(scene, cam);
+      const c = document.createElement('canvas'); c.width = r.domElement.width; c.height = r.domElement.height; c.getContext('2d').drawImage(r.domElement, 0, 0);
+      c.className = 'ig-staticimg'; c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+      el.appendChild(c); frozenImg = c; dom.style.visibility = 'hidden'; pause(); paused = true;
+    } catch (e) { /* 略過 */ }
+  };
+  const thaw = () => { if (!frozenImg) return; frozenImg.remove(); frozenImg = null; dom.style.visibility = ''; paused = true; resume(); };
+  const go = () => { if (!alive) return; clock.getDelta(); frame(); requestAnimationFrame(() => { dom.style.opacity = '1'; }); if (perf.mode === 'static') setTimeout(freezeToImage, REDUCE ? 400 : 1400); else if (PM[perf.mode].deg && mod && mod.degrade) mod.degrade(PM[perf.mode].deg); };
   let par = false; try { par = !!(r.extensions && r.extensions.has('KHR_parallel_shader_compile')); } catch (e) { par = false; }
   try { if (par && r.compileAsync) r.compileAsync(scene, cam).then(go, go); else requestAnimationFrame(go); } catch (e) { go(); }
 
@@ -356,6 +413,8 @@ function mount(el, hall, snap, opts, cb) {
     update(s) { ctx.snap = s; layout(); },
     set(k, v) {
       if (mod && mod.set) { const o = mod.set(k, v); if (o !== undefined) return o; }
+      if (k === 'freezeComp') { if (hall !== 'sculpture') return; try { localStorage.setItem('warmth.gallery.sculpt.frozen', JSON.stringify(state.shuffle || items.map((_, i) => i))); } catch (e) { /* 略過 */ } return '已凍結目前的構圖：只存排列，之後可以按「還原構圖」'; }
+      if (k === 'restoreComp') { if (hall !== 'sculpture') return; let o = null; try { o = JSON.parse(localStorage.getItem('warmth.gallery.sculpt.frozen') || 'null'); } catch (e) { o = null; } if (!Array.isArray(o) || o.length !== items.length) return '還沒有凍結過的構圖'; state.shuffle = o; layout(); return '已還原凍結的構圖'; }
       if (k === 'mode') return setMode(v);
       if (k === 'material') { state.matIdx = v; layout(); return STONES[v % STONES.length].name; }
       state[k] = v;
@@ -369,7 +428,14 @@ function mount(el, hall, snap, opts, cb) {
       const ow = el.clientWidth || W2, oh = el.clientHeight || H2, pr = r.getPixelRatio();
       r.setPixelRatio(1);
       r.setSize(W2, H2, false); cam.aspect = W2 / H2; cam.updateProjectionMatrix();
-      const restore = mod && mod.captureFrame ? mod.captureFrame(W2, H2) : null;
+      const restore0 = mod && mod.captureFrame ? mod.captureFrame(W2, H2, o) : null;
+      // 攝影模式：焦距（視角）、曝光、作品上下位置；透明背景只留作品本身（黑色雕塑、午夜序曲）
+      const cs = { fov: cam.fov, exp: r.toneMappingExposure, vo: cam.view ? Object.assign({}, cam.view) : null }, hid = [];
+      if (o.fov) { cam.fov = o.fov; cam.updateProjectionMatrix(); }
+      if (o.exposure) r.toneMappingExposure = o.exposure;
+      if (o.oy) { cam.setViewOffset(W2, H2, 0, -o.oy * H2, W2, H2); }
+      if (o.transparent && (hall === 'midnight' || hall === 'sculpture')) scene.children.forEach(ch => { if (ch !== world && !ch.isLight && ch.visible) { ch.visible = false; hid.push(ch); } });
+      const restore = () => { if (restore0) restore0(); cam.fov = cs.fov; cam.clearViewOffset(); r.toneMappingExposure = cs.exp; hid.forEach(ch => { ch.visible = true; }); cam.updateProjectionMatrix(); };
       // 粒子以畫素計：依輸出高度等比放大，和畫面上看到的一樣
       const pk = H2 / Math.max(1, oh * pr), sized = [];
       scene.traverse(q => { const u = q.material && q.material.uniforms; if (u && u.uSize) { sized.push([u.uSize, u.uSize.value]); u.uSize.value *= pk; } });
@@ -387,10 +453,13 @@ function mount(el, hall, snap, opts, cb) {
       return out;
     },
     info() { return mod && mod.info ? mod.info() : {}; },
+    pause, resume, thaw, freeze: freezeToImage, get paused() { return paused; }, get frozen() { return !!frozenImg; },
     stop() {
       alive = false; cancelAnimationFrame(raf); ro.disconnect(); clearTimeout(longT);
+      document.removeEventListener('visibilitychange', onVis); window.removeEventListener('wos:park', pause); window.removeEventListener('wos:unpark', resume);
+      if (frozenImg) frozenImg.remove();
       if (mod && mod.stop) mod.stop();
-      scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+      disposeTree(scene);
       env.dispose();
       if (dom.parentNode) dom.parentNode.removeChild(dom);
     }
@@ -407,6 +476,12 @@ window.IG3D = {
   capture: (w, h, o) => ctx ? ctx.capture(w, h, o) : null,
   info: () => ctx ? ctx.info() : {},
   get mode() { return ctx ? ctx.state.mode : 'whole'; },
+  // 效能：目前模式、即時幀率、降級層級；setPerf 改模式（之後要重新進館才會套用像素比與模型）
+  perf: () => ({ mode: perf.mode, zh: PM[perf.mode].zh, fps: perf.fps, lvl: perf.lvl, pr: R ? R.getPixelRatio() : 0, modes: Object.keys(PM).map(k => [k, PM[k].zh]), paused: ctx ? ctx.paused : false, frozen: ctx ? ctx.frozen : false }),
+  setPerf: setPerfMode,
+  onFrame: (fn) => { frameHooks.push(fn); return () => { const i = frameHooks.indexOf(fn); if (i >= 0) frameHooks.splice(i, 1); }; },
+  memory: () => R ? { geometries: R.info.memory.geometries, textures: R.info.memory.textures, calls: R.info.render.calls, triangles: R.info.render.triangles, programs: R.info.programs ? R.info.programs.length : 0 } : null,
+  pause: () => ctx && ctx.pause(), resume: () => ctx && ctx.resume(), thaw: () => ctx && ctx.thaw(),
   // 給美化工坊、平行展館等外掛用：目前展出中的場景（沒有展出時是 null）與 three.js 本身
   ctx: () => ctx,
   T

@@ -1,0 +1,164 @@
+/* 心象美術館 — 設定、展館選擇、時間軸、典藏、攝影的樣式，以及 PART 16 的視覺與無障礙規範
+   禁止清單：廉價霓虹描邊、過多膠囊按鈕、大量普通進度條、平面線稿冒充 3D、過度 Bloom、密集卡片、頻繁閃爍。
+   → 分類改成底線分頁、籌碼改成細框方角標籤、工具列取消外框膠囊、數值卡取消發光描邊；整體多留白、極細分隔線。 */
+
+/* ---------- PART 16：去膠囊化 ---------- */
+#igroot .ig-cats { gap: 2px; left: 12px; right: 12px; padding: 0; border-bottom: 1px solid var(--line); }
+#igroot .ig-cat { height: 34px; padding: 0 12px; border-radius: 0; box-shadow: none; background: none; position: relative; color: var(--dim); }
+#igroot .ig-cat small { display: block; margin: 1px 0 0; font-size: 7.5px; letter-spacing: .16em; }
+#igroot .ig-cat { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; }
+#igroot .ig-cat.on { color: var(--hi); background: none; }
+#igroot .ig-cat.on::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 1.5px; background: var(--acc); }
+#igroot .ig-chip { height: 32px; padding: 0 12px; border-radius: 4px; background: none; }
+#igroot .ig-chip.on { color: var(--hi); background: color-mix(in srgb, var(--acc) 18%, transparent); box-shadow: inset 0 0 0 1px var(--acc); }
+#igroot .ig-btn { border-radius: 6px; }
+#igroot .ig-btn.pri { background: color-mix(in srgb, var(--acc) 86%, #fff 6%); }
+#igroot .ig-tools { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-top: 1px solid var(--line); border-radius: 0; padding: 4px 0 0; }
+#igroot .ig-tool { border-radius: 8px; }
+#igroot .ig-tool.on { color: var(--hi); background: none; box-shadow: inset 0 -1.5px 0 var(--acc); border-radius: 0; }
+#igroot .ig-val.on { box-shadow: inset 0 0 0 1px var(--c); }
+#igroot .ig-subc { border-radius: 4px; }
+#igroot .ig-links button { border-radius: 6px; }
+
+/* ---------- 聲音鍵 ---------- */
+.ig-snd { position: absolute; z-index: 6; right: 12px; top: 120px; width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; color: var(--dim); background: rgba(255, 255, 255, .04); box-shadow: inset 0 0 0 1px var(--line); }
+.ig-snd[hidden] { display: none; }
+.ig-snd.on { color: var(--hi); }
+.ig-snd .on { display: none; } .ig-snd.on .on { display: inline; } .ig-snd.on .off { display: none; }
+#igroot.a11y-text .ig-snd { top: 150px; }
+
+/* ---------- 設定 ---------- */
+.igs-sec { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); }
+.igs-sec:first-of-type { margin-top: 14px; }
+.igs-k { font: 500 9px var(--mono); letter-spacing: .26em; color: var(--dim); }
+.igs-sec h3 { margin: 4px 0 6px; font: 600 15px var(--serif); letter-spacing: .14em; }
+.igs-row { display: flex; width: 100%; min-height: 44px; align-items: center; justify-content: space-between; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--ink); text-align: left; }
+.igs-sw { flex: none; width: 38px; height: 22px; border-radius: 11px; position: relative; background: rgba(255, 255, 255, .12); transition: background .2s; }
+.igs-sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 8px; background: #fff; transition: transform .2s; }
+.igs-sw.on { background: var(--acc); } .igs-sw.on::after { transform: translateX(16px); background: #fff; }
+.igs-rgs { margin-top: 6px; }
+.igs-rg { display: block; padding: 8px 0 2px; }
+.igs-rg span { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--sub); }
+.igs-rg em { font: normal 500 11px var(--mono); color: var(--dim); }
+.igs-rg input[type=range] { width: 100%; height: 44px; margin: 0; background: none; accent-color: var(--acc); }
+.igs-live { margin: 6px 0 0; font: 500 10.5px/1.7 var(--mono); color: var(--dim); letter-spacing: .04em; }
+.igs-btns { display: grid; gap: 8px; margin-top: 12px; }
+.igs-btns .ig-btn { width: 100%; justify-content: flex-start; }
+.igs-confirm { margin-top: 10px; padding: 12px 14px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line); background: rgba(255, 255, 255, .03); }
+.igs-confirm p { margin: 0 0 10px; font-size: 12.5px; line-height: 1.7; color: var(--ink); }
+.igs-confirm div { display: flex; gap: 8px; } .igs-confirm .ig-btn { flex: 1; }
+.igs-tl { margin: 12px 0 0; padding: 0; list-style: none; }
+.igs-tl li { padding: 9px 0; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+.igs-tl li b { font: 600 14px var(--serif); letter-spacing: .1em; white-space: nowrap; }
+.igs-tl li span { color: var(--sub); text-align: right; font-size: 12px; }
+
+/* ---------- 展館選擇 ---------- */
+.igh { padding: 0; display: grid; grid-template-columns: 112px 1fr; gap: 0; background: linear-gradient(150deg, color-mix(in srgb, var(--hc) 24%, transparent), rgba(5, 8, 15, .6)); }
+.igh-cv { position: relative; height: 100%; min-height: 220px; background: #05080F; overflow: hidden; }
+.igh-cv img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; animation: ighCyc 12s infinite both; }
+.igh-ph { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 8px; text-align: center; font-size: 11px; color: var(--dim); }
+.igh-ph i { font: 300 15px/1 var(--latin, serif); letter-spacing: .32em; font-style: normal; color: var(--ink); opacity: .85; }
+.igh-ph em { font-style: normal; font-size: 11px; letter-spacing: .12em; color: var(--sub); }
+.igh-ph small { font-size: 10px; letter-spacing: .08em; opacity: .7; }
+@keyframes ighCyc { 0% { opacity: 0; } 4% { opacity: 1; } 25% { opacity: 1; } 29% { opacity: 0; } 100% { opacity: 0; } }
+.igh-b { padding: 14px 14px 14px 14px; min-width: 0; }
+.igh-b .en { font: 500 9px var(--mono); letter-spacing: .18em; font-style: normal; color: var(--dim); }
+.igh-b .zh { margin-top: 4px; font: 600 17px var(--serif); letter-spacing: .16em; }
+.igh-b dl { margin: 10px 0 0; display: grid; grid-template-columns: 34px 1fr; gap: 5px 8px; font-size: 11.5px; line-height: 1.6; color: var(--sub); }
+.igh-b dt { font: 500 9px var(--mono); letter-spacing: .1em; color: var(--dim); padding-top: 2px; }
+.igh-b dd { margin: 0; }
+.igh-act { display: flex; gap: 8px; margin-top: 12px; } .igh-act .ig-btn { flex: 1; height: 44px; padding: 0 10px; font-size: 12.5px; letter-spacing: .06em; }
+.igh.on { box-shadow: inset 0 0 0 1.5px var(--acc); }
+.igs-prev { position: absolute; z-index: 15; left: 16px; right: 16px; top: 536px; display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 14px; border-radius: 8px; background: var(--glass); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: inset 0 0 0 1px var(--line); font-size: 12px; }
+.igs-prev span { flex: 1; color: var(--sub); } .igs-prev button { height: 44px; padding: 0 10px; font-size: 12px; color: var(--hi); }
+
+/* ---------- 無障礙（PART 16） ---------- */
+.ig-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#igroot.a11y-reduce *, #igroot.a11y-reduce *::before, #igroot.a11y-reduce *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+#igroot.a11y-hc { --ink: #FFFFFF; --sub: #EAF0FA; --dim: #C7D2E6; --line: rgba(255, 255, 255, .42); }
+#igroot.a11y-hc .ig-lab, #igroot.a11y-hc .ig-toast, #igroot.a11y-hc .ig-sheet { background-color: rgba(4, 7, 14, .96); }
+#igroot.a11y-hc .ig-val .en, #igroot.a11y-hc .ig-note, #igroot.a11y-hc .ig-k, #igroot.a11y-hc .igs-k { color: #D6DFEE; }
+#igroot.a11y-f1 .ig-sheet { zoom: 1.12; } #igroot.a11y-f2 .ig-sheet { zoom: 1.25; }
+#igroot.a11y-f1 .ig-val .nm, #igroot.a11y-f1 .ig-cat { font-size: 13.5px; } #igroot.a11y-f2 .ig-val .nm, #igroot.a11y-f2 .ig-cat { font-size: 15px; }
+#igroot.a11y-f1 .ig-val .vv, #igroot.a11y-f1 .ig-tool, #igroot.a11y-f1 .ig-lab { font-size: 12px; } #igroot.a11y-f2 .ig-val .vv, #igroot.a11y-f2 .ig-tool, #igroot.a11y-f2 .ig-lab { font-size: 13.5px; }
+#igroot.a11y-f2 .ig-cap .m { font-size: 14px; }
+#igroot.a11y-text .ig-val .en { display: none; }
+#igroot.a11y-text .ig-val .vv { font: 600 12px var(--sans); white-space: normal; text-align: center; line-height: 1.3; }
+
+/* ---------- 頂列：INNER GALLERY ／ 展館名 ／ 展館編號（PART 06.1） ---------- */
+.ig-title b { margin-top: 3px; }
+.ig-title em { margin-top: 3px; font: 500 7.5px/1 var(--mono); font-style: normal; letter-spacing: .2em; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+/* ---------- 典藏圖錄（PART 10） ---------- */
+.iga-bar input, .iga-new input, .iga-f input, .iga-pin { width: 100%; height: 44px; padding: 0 12px; border-radius: 6px; border: 0; color: var(--ink); background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--line); font: inherit; font-size: 14px; }
+.iga-bar { margin-top: 14px; }
+.iga-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin-top: 10px; }
+.iga-sel { display: block; } .iga-sel span { display: block; font: 500 9px var(--mono); letter-spacing: .16em; color: var(--dim); margin-bottom: 2px; }
+.iga-sel select { width: 100%; height: 40px; border-radius: 6px; border: 0; padding: 0 8px; color: var(--ink); background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--line); font: inherit; font-size: 13px; }
+.iga-sel select option { background: #101A2E; color: #E8EDF6; }
+.iga-tb { display: flex; gap: 8px; margin-top: 10px; } .iga-tb .ig-btn { flex: 1; height: 44px; font-size: 12.5px; letter-spacing: .06em; padding: 0 8px; }
+.iga-mb { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; margin-top: 10px; padding: 6px 10px; border-radius: 6px; background: rgba(255, 255, 255, .04); font-size: 12px; color: var(--sub); }
+.iga-mb button { height: 44px; color: var(--hi); font-size: 12.5px; }
+.iga-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; margin-top: 14px; }
+.iga-card { text-align: left; display: block; }
+.iga-img { display: block; aspect-ratio: 4 / 5; background: #05080F; border-radius: 4px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); position: relative; }
+.iga-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.iga-lock { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 6px; align-items: center; justify-content: center; font: normal 500 10px var(--mono); letter-spacing: .2em; color: var(--dim); }
+.iga-lock svg { width: 22px; height: 22px; }
+.iga-meta { display: block; padding: 7px 2px 0; }
+.iga-meta b { font: 500 10px var(--mono); letter-spacing: .14em; color: var(--gold); } .iga-meta em { font-style: normal; color: var(--gold); margin-left: 6px; font-size: 10px; }
+.iga-nm { display: block; font: 600 13px/1.4 var(--serif); letter-spacing: .06em; color: var(--ink); margin-top: 1px; }
+.iga-sub { display: block; font-size: 10.5px; line-height: 1.5; color: var(--dim); }
+.iga-card.sel .iga-img { box-shadow: inset 0 0 0 2px var(--acc); }
+.iga-hero { margin: 12px 0; aspect-ratio: 4 / 5; max-height: 360px; border-radius: 4px; overflow: hidden; background: #05080F; box-shadow: inset 0 0 0 1px var(--line); display: grid; place-items: center; }
+.iga-hero img { max-width: 100%; max-height: 100%; display: block; }
+.iga-f { display: block; margin-top: 12px; } .iga-f span { display: block; font-size: 11.5px; color: var(--sub); margin-bottom: 4px; }
+.iga-dl { display: grid; grid-template-columns: 44px 1fr; gap: 4px 10px; margin: 12px 0 0; font-size: 12.5px; color: var(--sub); } .iga-dl dt { font: 500 9px var(--mono); letter-spacing: .12em; color: var(--dim); padding-top: 3px; } .iga-dl dd { margin: 0; }
+.iga-new { display: flex; gap: 8px; margin-top: 8px; } .iga-new .ig-btn { flex: none; padding: 0 12px; font-size: 12.5px; }
+.iga-pin { margin-top: 12px; letter-spacing: .4em; text-align: center; font-size: 20px; }
+.iga-ex { display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px 0; border-bottom: 1px solid var(--line); text-align: left; min-height: 64px; }
+.iga-exi { flex: none; width: 44px; height: 56px; border-radius: 3px; background: #05080F; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); } .iga-exi img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.iga-ex b { display: block; font: 600 14.5px var(--serif); letter-spacing: .08em; } .iga-ex em { font-style: normal; font-size: 11.5px; color: var(--dim); }
+
+/* ---------- 攝影模式（PART 09）：不蓋住作品，邊看邊調 ---------- */
+#igsheet.igc-cap { pointer-events: none; }
+#igsheet.igc-cap .ig-dim { display: none; }
+#igsheet.igc-cap .ig-sheet { pointer-events: auto; max-height: 52%; top: auto; border-radius: 14px 14px 0 0; }
+#igsheet.igc-cap .ig-sheet.full { top: auto; }
+.igc-types { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.igc-t { text-align: left; padding: 8px 10px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--line); min-height: 44px; }
+.igc-t b { display: block; font: 600 12.5px var(--sans); color: var(--ink); } .igc-t small { display: block; font: 500 9.5px var(--mono); color: var(--dim); letter-spacing: .04em; }
+.igc-t.on { box-shadow: inset 0 0 0 1px var(--acc); background: color-mix(in srgb, var(--acc) 14%, transparent); }
+.igc-guide { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.igc-guide[data-k="thirds"] { background: linear-gradient(90deg, transparent calc(33.33% - .5px), rgba(255, 255, 255, .28) calc(33.33% - .5px) calc(33.33% + .5px), transparent calc(33.33% + .5px) calc(66.66% - .5px), rgba(255, 255, 255, .28) calc(66.66% - .5px) calc(66.66% + .5px), transparent calc(66.66% + .5px)), linear-gradient(0deg, transparent calc(33.33% - .5px), rgba(255, 255, 255, .28) calc(33.33% - .5px) calc(33.33% + .5px), transparent calc(33.33% + .5px) calc(66.66% - .5px), rgba(255, 255, 255, .28) calc(66.66% - .5px) calc(66.66% + .5px), transparent calc(66.66% + .5px)); }
+.igc-guide[data-k="center"] { background: linear-gradient(90deg, transparent calc(50% - .5px), rgba(255, 255, 255, .3) calc(50% - .5px) calc(50% + .5px), transparent calc(50% + .5px)), linear-gradient(0deg, transparent calc(50% - .5px), rgba(255, 255, 255, .3) calc(50% - .5px) calc(50% + .5px), transparent calc(50% + .5px)); }
+.igc-dof { position: absolute; inset: 0; z-index: 2; pointer-events: none; -webkit-backdrop-filter: blur(var(--b)); backdrop-filter: blur(var(--b)); -webkit-mask-image: radial-gradient(ellipse 46% 40% at 50% 48%, transparent 40%, #000 100%); mask-image: radial-gradient(ellipse 46% 40% at 50% 48%, transparent 40%, #000 100%); }
+
+/* ---------- 時間軸回放（PART 08）：浮在舞台下方，不蓋住作品 ---------- */
+.igd { position: absolute; z-index: 9; left: 12px; right: 12px; top: 540px; padding: 8px 12px 6px; border-radius: 10px; background: color-mix(in srgb, var(--bg0) 88%, transparent); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: inset 0 0 0 1px var(--line); }
+.igd-top { display: flex; align-items: center; gap: 8px; } .igd-top b { font: 600 12.5px var(--serif); letter-spacing: .14em; flex: 1; }
+.igd-top button { width: 44px; height: 44px; margin: -8px -10px -8px 0; display: grid; place-items: center; color: var(--sub); }
+.igd-trk { display: block; width: 100%; height: 22px; margin-top: 0; }
+.igd input[type=range] { width: 100%; height: 30px; margin: -8px 0 0; accent-color: var(--acc); background: none; display: block; }
+.igd-st { min-height: 34px; font: 500 11px/1.55 var(--mono); letter-spacing: .02em; color: var(--sub); }
+.igd-st.k-real { color: var(--hi); } .igd-st.k-gap { color: #D9B88A; }
+.igd-ctl { display: flex; flex-wrap: wrap; gap: 0 4px; margin-top: 2px; }
+.igd-ctl button { height: 44px; padding: 0 9px; font-size: 12px; color: var(--sub); letter-spacing: .06em; }
+.igd-ctl button.on, .igd-ctl #igd-play { color: var(--hi); }
+.igd-ctl button:first-child { box-shadow: inset 0 -1.5px 0 var(--acc); }
+.igk-dates { display: flex; align-items: flex-end; gap: 8px; margin-top: 10px; } .igk-dates label { flex: 1; font: 500 9px var(--mono); letter-spacing: .16em; color: var(--dim); } .igk-dates input { display: block; width: 100%; height: 44px; margin-top: 2px; padding: 0 8px; border-radius: 6px; border: 0; color: var(--ink); background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--line); font: 500 13px var(--sans); color-scheme: dark; }
+.igk-dates .ig-btn { flex: none; padding: 0 14px; }
+.igk-d { position: relative; overflow: hidden; } .igk-d img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.igk-d i { position: relative; font-style: normal; font-size: 10px; text-shadow: 0 0 4px rgba(0, 0, 0, .8); color: #fff; line-height: 1; text-align: center; } .igk-d i small { display: block; font-size: 7px; }
+.igk-day { display: grid; grid-template-columns: 96px 1fr; gap: 14px; margin-top: 12px; align-items: start; } .igk-day img { width: 96px; height: 120px; object-fit: cover; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--line); }
+.igk-nothumb { width: 96px; height: 120px; display: grid; place-items: center; text-align: center; font-size: 11px; color: var(--dim); border-radius: 4px; box-shadow: inset 0 0 0 1px var(--line); }
+.igk-day p { margin: 6px 0 0; font-size: 12.5px; color: var(--sub); } .igk-day p i { display: inline-block; width: 8px; height: 8px; border-radius: 4px; margin-right: 6px; } .igk-day p b { font-family: var(--serif); color: var(--ink); letter-spacing: .08em; }
+.igk-cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; } .igk-cmp figure { margin: 0; } .igk-cmp img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--line); display: block; }
+.igk-cmp figcaption { padding-top: 6px; font-size: 11px; color: var(--sub); } .igk-cmp figcaption b { display: block; font: 600 13px var(--serif); color: var(--ink); letter-spacing: .08em; }
+.igk-dot { display: inline-block; width: 8px; height: 8px; border-radius: 4px; margin-right: 8px; }
+.igk-sw { display: flex; align-items: center; gap: 10px; } .igk-sw span:not(:nth-child(2)) { width: 36px; height: 36px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--line); } .igk-sw em { font-style: normal; font-size: 12px; color: var(--sub); line-height: 1.6; flex: 1; }
+/* 展館卡：封面在上、說明在下 */
+.igh { display: block; }
+.igh-cv { min-height: 0; height: auto; aspect-ratio: 8 / 5; }
+.igh-b { padding: 14px 16px 16px; }
+.igh-b dl { grid-template-columns: 38px 1fr; }

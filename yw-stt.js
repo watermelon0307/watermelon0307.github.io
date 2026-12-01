@@ -96,13 +96,19 @@
 
   // ---------- 麥克風與音量 ----------
   var stream = null, actx = null, srcNode = null, an = null, buf = null, users = 0;
-  function status(st, err) { try { document.dispatchEvent(new CustomEvent('yw-asr-status', { detail: err ? { state: st, error: err } : { state: st } })); } catch (e) { /* 略過 */ } }
+  var lastErr = null;   // 最近一次開麥克風失敗的原始錯誤（{ code, raw, at }）：提示裡附上，方便回報
+  function status(st, err, raw) {
+    if (err) lastErr = { code: err, raw: raw || '', at: Date.now() };
+    try { document.dispatchEvent(new CustomEvent('yw-asr-status', { detail: err ? { state: st, error: err, raw: raw || '' } : { state: st } })); } catch (e) { /* 略過 */ }
+  }
+  function rawOf(e) { try { return e ? String(e.name || 'Error') + (e.message ? '：' + String(e.message).slice(0, 120) : '') : ''; } catch (er) { return ''; } }
   function errCode(e) {
     var n = e && e.name;
     if (!window.isSecureContext) return 'insecure';
     if (n === 'NotAllowedError' || n === 'SecurityError' || n === 'PermissionDeniedError') return 'not-allowed';
     if (n === 'NotFoundError' || n === 'DevicesNotFoundError' || n === 'OverconstrainedError') return 'no-device';
     if (n === 'NotReadableError' || n === 'TrackStartError' || n === 'AbortError') return 'audio-capture';
+    if (n === 'InvalidStateError') return 'audio-session';   // iPhone／iPad：頁面的音訊模式是「純播放」時系統不給開麥克風
     return 'unknown';
   }
   // 麥克風權限狀態：granted／denied／prompt／unknown（Safari 舊版沒有 permissions API）
@@ -127,6 +133,8 @@
         return { title: '找不到麥克風', body: '這台裝置沒有偵測到麥克風。請接上耳機或麥克風再試一次。' };
       case 'audio-capture':
         return { title: '麥克風被占用', body: '麥克風可能正被其他 App 或分頁使用（例如視訊會議）。關掉它們再試一次。' };
+      case 'audio-session':
+        return { title: '麥克風暫時開不了', body: '系統的音訊模式還沒切換過來。請再按一次麥克風；還是不行的話，到「設定 → App 配樂」先把配樂關掉再試。' };
       case 'no-start':
         return { title: '瀏覽器的語音辨識沒有回應', body: (IOS ? '請確認 iPhone「設定 → 一般 → 鍵盤 → 啟用聽寫」已開啟。' : '這個瀏覽器可能沒有提供語音辨識（例如 Firefox、Brave）。') + '可以改用打字，或在「設定 → 語音」改用雲端辨識（需要 ElevenLabs 或 OpenAI 金鑰）。' };
       case 'network': case 'network-repeat':
@@ -136,13 +144,26 @@
       case 'unsupported':
         return { title: '這個瀏覽器不能語音辨識', body: '可以改用打字；Chrome、Edge、Safari 都支援語音辨識。' };
       default:
-        return { title: '語音辨識發生問題', body: '請再試一次。如果一直失敗，可以到「設定 → 語音 → 測試麥克風」檢查。' };
+        return { title: '語音辨識發生問題', body: '請再試一次。如果一直失敗，可以到「設定 → 語音 → 測試麥克風」檢查。' + (lastErr && lastErr.raw && Date.now() - lastErr.at < 15000 ? '（' + lastErr.raw + '）' : '') };
     }
+  }
+  // iPhone／iPad：頁面的音訊模式（navigator.audioSession.type）如果是 playback（App 配樂為了在靜音模式出聲會這樣設），
+  // 系統會直接拒絕開麥克風（InvalidStateError）。開麥克風前先讓出來；收音時系統會自己切成 play-and-record。
+  function sessionForMic() {
+    try { var O = window.WarmthOST; if (O && O.micPrep) O.micPrep(); } catch (e) { /* 略過 */ }
+    try { var a = navigator.audioSession; if (a && a.type && a.type !== 'auto' && a.type !== 'play-and-record') a.type = 'auto'; } catch (e) { /* 略過 */ }
+  }
+  function askMic() {
+    sessionForMic();
+    return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
   }
   function openMic() {
     users++;
     if (stream && stream.active) return Promise.resolve(stream);
-    return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }).then(function (s) {
+    return askMic().catch(function (e) {
+      if (!e || e.name !== 'InvalidStateError') throw e;
+      return new Promise(function (res) { setTimeout(res, 320); }).then(askMic);   // 音訊模式剛切換：等一下再試一次
+    }).then(function (s) {
       stream = s;
       try { Object.defineProperty(s, '__ywstt', { value: true }); } catch (e) { /* 略過 */ }
       try {
@@ -247,7 +268,7 @@
       if (stopped) { closeMic(); return; }
       cur = recorder();
       tick();
-    }, function (e) { status('error', errCode(e)); stopped = true; });
+    }, function (e) { status('error', errCode(e), rawOf(e)); stopped = true; });
     return function () { stop(false); };
   }
 
@@ -283,6 +304,8 @@
     toTW: toTW,
     hint: hint,
     errCode: errCode,
+    get lastError() { return lastErr; },
+    prepare: sessionForMic,
     permission: permission,
     get secure() { return !!window.isSecureContext; },
     get browserSR() { return HAS_SR; }
