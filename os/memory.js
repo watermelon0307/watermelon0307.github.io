@@ -217,7 +217,7 @@
   VIEWS.core = function () {
     var n = S.active.length, days = (S.rel && S.rel.days) || (S.album && S.album.days) || 1;
     var h = '<section class="mm-core"><div class="mm-stage" id="mstage"><div class="mm-fallback"></div></div>' +
-      '<p class="mm-hint" id="mhint">滑動旋轉 · 點光點展開 · 雙指進入星圖</p>' +
+      '<p class="mm-hint" id="mhint">滑動旋轉 · 點展品展開 · 雙指進入星圖</p>' +
       '<div class="mm-coremeta"><p class="mm-kick">VOL. 01 — ' + esc(S.ch ? S.ch.name : '') + '</p><h1 class="mm-h1">Memory <i>Archive</i></h1>' +
       '<p class="mm-count"><b>' + n + '</b> 段記憶 · 相識 <b>' + days + '</b> 天' + (S.pending.length ? ' · <b>' + S.pending.length + '</b> 段等你同意' : '') + '</p></div></section>';
     h += '<div class="mm-secthead"><h2>Six Halls</h2><small>六座展廳</small></div><div class="mm-halls">';
@@ -480,10 +480,11 @@
   VIEWS.stars = function () {
     var cats = {}; S.active.forEach(function (m) { var k = category(m); cats[k] = (cats[k] || 0) + 1; });
     var h = '<div class="mm-stage" id="mstage"><div class="mm-fallback"></div></div><div class="mm-over">' + tabs() +
-      '<header class="mm-head" style="padding-top:2px"><div class="vol">03 — ' + esc(S.ch.name) + '</div><h2 style="margin-top:6px">記憶關聯圖譜</h2><p style="margin-top:4px;font-size:12px">拖曳旋轉 · 雙指縮放 · 點星星展開 · ' + S.active.length + ' 段記憶</p></header></div>';
+      '<header class="mm-head" style="padding-top:2px"><div class="vol">03 — ' + esc(S.ch.name) + '</div><h2 style="margin-top:6px">記憶關聯圖譜</h2><p style="margin-top:4px;font-size:12px">拖曳旋轉 · 雙指縮放 · 點展品展開 · ' + S.active.length + ' 段記憶</p></header></div>';
     h += '<details class="mm-legend"><summary>VISUAL ENCODING · 圖例<span>⌃</span></summary><div class="mm-cats">' + CATS.map(function (c) { return '<span><i class="mm-lg-dot" style="background:' + c.c + '"></i>' + c.zh + ' ' + (cats[c.k] || 0) + '　</span>'; }).join('') + '</div><table>' +
-      '<tr><td>光點大小</td><td>記憶重要程度</td></tr><tr><td>光點顏色</td><td>記憶分類</td></tr><tr><td>連接細線</td><td>記憶之間的關聯（同一天、相近的字詞、同一段的新舊版本）</td></tr>' +
-      '<tr><td>透明度</td><td>確認程度：你確認的最亮</td></tr><tr><td>金色描邊</td><td>你親自收藏</td></tr><tr><td>虛線外圈</td><td>從對話推測、或等你同意</td></tr><tr><td>玻璃封存球</td><td>已封存的舊記憶</td></tr></table></details>';
+      '<tr class="mm-only3d"><td>展品材質</td><td>和記憶展廳同一套：水晶、琥珀、虹彩、霧面、膠卷、黑曜石</td></tr>' +
+      '<tr><td>大小</td><td>記憶重要程度</td></tr><tr><td>光暈顏色</td><td>記憶分類</td></tr><tr><td>連接細線</td><td>記憶之間的關聯（同一天、相近的字詞、同一段的新舊版本）</td></tr>' +
+      '<tr><td>光暈亮度</td><td>確認程度：你確認的最亮</td></tr><tr><td>金色描邊</td><td>你親自收藏</td></tr><tr><td>虛線外圈</td><td>從對話推測、或等你同意</td></tr><tr><td>玻璃圈</td><td>已封存的舊記憶</td></tr></table></details>';
     if (!S.active.length && !S.archived.length) h += '<div class="mm-empty" style="position:absolute;left:0;right:0;top:300px">還沒有星星。聊一聊，或寫下一段記憶。</div>';
     return h;
   };
@@ -514,7 +515,7 @@
   }
   function node(m, arch) {
     var st = status(m), cat = category(m);
-    return { id: m.id, m: m, size: 0.5 + (m.importance || 3) * 0.17, color: CAT[cat].c, cat: cat, gold: !!m.pinned, dashed: st === 'pending' || (!confirmed(m) && m.importance <= 2), glass: arch, alpha: confirmed(m) || m.pinned ? 1 : 0.72, text: m.content, at: m.createdAt };
+    return { id: m.id, m: m, mat: material(m), size: 0.5 + (m.importance || 3) * 0.17, color: CAT[cat].c, cat: cat, gold: !!m.pinned, dashed: st === 'pending' || (!confirmed(m) && m.importance <= 2), glass: arch, alpha: confirmed(m) || m.pinned ? 1 : 0.72, text: m.content, at: m.createdAt };
   }
   function mount3D(mode) {
     var el = document.getElementById('mstage'); if (!el) return;
@@ -527,7 +528,8 @@
         pinch: function () { if (mode === 'core') go('stars'); },
         first: function () { var h = document.getElementById('mhint'); if (h) h.style.opacity = '0'; }
       });
-      if (ok) { var fb = el.querySelector('.mm-fallback'); if (fb) fb.remove(); }
+      // 回傳 true＝已經畫好了，把佔位的光球拿掉；回傳 'async'＝3D 引擎版還在載入，它畫出第一幀之後會自己把光球淡掉
+      if (ok === true) { var fb = el.querySelector('.mm-fallback'); if (fb) fb.remove(); }
     };
     if (window.MM3D) run(); else window.addEventListener('mm3d-ready', run, { once: true });
   }

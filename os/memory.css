@@ -312,3 +312,6 @@
 @media (prefers-reduced-motion: reduce) {
   #mroot *, #mroot *::before, #mroot *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* 3D 引擎版才有的說明（退回輕量版時 memory-3d.js 會在 <html> 標上 data-mm3d="lite:…"） */
+html[data-mm3d^="lite"] .mm-only3d { display: none; }

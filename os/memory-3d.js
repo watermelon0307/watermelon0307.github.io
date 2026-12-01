@@ -1,76 +1,95 @@
-/* 餘溫・記憶館 — 3D 記憶核心與記憶星圖（three.js）
- * core：透明玻璃核心＋細小光粒＋銀色軌道；每段記憶是一顆繞著核心的光點。
- *       手指滑動旋轉、點光點展開、長按開管理、快速左右甩換角色、雙指張開進入星圖；新增記憶時一顆光粒飛進核心。
- * stars：3D 記憶宇宙；光點大小＝重要程度、顏色＝分類、細線＝關聯、透明度＝確認程度、
- *        金色描邊＝收藏、虛線外圈＝推測、玻璃球＝封存。
+/* 餘溫・記憶館 — 3D 記憶核心與記憶星圖（WARMTH 3D ENGINE 版）
+ *
+ * core ：一顆真的光學玻璃球，裡面是一枚切面的「記憶的核」，外面套著三道會轉的銀色渾天儀環（Blender 建模）；
+ *        每段記憶是一顆繞著核心的展品，材質就是它在記憶展廳裡的材質：
+ *        光學水晶（雙尖晶柱）、植物琥珀（包著葉子的水滴）、虹彩玻璃（三稜鏡）、霧面玻璃（海玻璃）、透明膠卷（一格底片）、黑曜石（薄片）。
+ * stars：同一批展品散開成 3D 記憶宇宙，有關聯的用細線連起來。從核心進星圖時，展品是真的「飛」過去的（同一個場景）。
+ *        背後的光暈沿用原本的視覺編碼：顏色＝分類、大小＝重要程度、透明度＝確認程度、金色描邊＝收藏、虛線外圈＝推測、玻璃圈＝封存。
+ *
+ * 對外介面和舊版一樣（memory.js 不用管後面是哪一套）：
+ *   MM3D.mount(el, 'core'|'stars', { nodes:[{ id, mat, size, color, alpha, gold, dashed, glass, cat }], edges:[[a, b, 權重]] },
+ *              { pick(id), long(id), flick(±1), pinch(), first() }) → true（舊版已同步掛好）｜'async'（引擎版：自己會在第一幀算好之後拿掉佔位的光球）
+ *   MM3D.unmount()   MM3D.fly()（新記憶飛進核心）   MM3D.backend → 'w3d'|'lite'|''
+ *
+ * 場景是常駐的：memory.js 每次重畫都會換一個新的 #mstage，這裡只把同一塊畫布搬過去、資料沒變就什麼都不重建；
+ * 離開 3D 的分區後暫停，45 秒沒回來才真的釋放。
+ * 退路：引擎載不起來、沒有 WebGL2、模型載入失敗、或降了解析度還是跑不動 → 改用 memory-3d-lite.js（舊版的點與線）。
+ * 模型：assets/models/memory/core.glb、specimens.glb（原始檔在 tools/blender/memory/models.py）。
  */
-import * as T from '../vendor/three/three.min.js';
-
 const TAU = Math.PI * 2;
-const REDUCE = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-let R = null, ctx = null;
+const MODELS = new URL('../assets/models/memory/', import.meta.url).href;
+const MAT_KEYS = ['crystal', 'amber', 'iris', 'fog', 'film', 'obsidian'];
+const BG = '#0a101d';
+const IDLE_MS = 45000;
 
-function renderer() {
-  if (R) return R;
-  try {
-    R = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-    R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-    R.setClearColor(0x000000, 0);
-    R.outputColorSpace = T.SRGBColorSpace;
-  } catch (e) { R = null; }
-  return R;
+let W3D = null, T = null;
+let rt = null;                 // 常駐的執行環境（引擎版）
+let backend = '';              // ''（還沒決定）｜'w3d'｜'lite'
+let seq = 0, last = null, idleT = 0, building = null;
+
+/* ───────────────────────── 小工具 ───────────────────────── */
+function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; }; }
+function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const ease = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+const sig = (g) => g.nodes.map((n) => [n.id, n.mat, n.size, n.color, n.gold ? 1 : 0, n.dashed ? 1 : 0, n.glass ? 1 : 0, n.alpha].join(',')).join(';') + '|' + g.edges.map((e) => e[0] + '-' + e[1]).join(',');
+
+/* ───────────────────────── 版面 ───────────────────────── */
+// 核心模式：記憶排在核心外面的三層殼上（越重要越靠近核心）；渾天儀的環掃過的範圍在半徑 1.5 以內，展品都在外面
+function coreLayout(nodes) {
+  const n = nodes.length;
+  return nodes.map((nd, i) => {
+    const r = rng(hash(nd.id)), imp = clamp(Math.round((nd.size - 0.5) / 0.17), 1, 5);
+    const shell = 1.62 + (5 - imp) * 0.15 + r() * 0.14;
+    const y = 1 - (i + 0.5) / Math.max(1, n) * 2, rad = Math.sqrt(1 - y * y), th = i * 2.39996 + r() * 0.4;
+    return [Math.cos(th) * rad * shell, y * shell * 0.8, Math.sin(th) * rad * shell];
+  });
+}
+// 星圖模式：簡單的 3D 力導向（同分類的靠在一起、有關聯的拉近）
+const CAT_ANCHOR = { core: [0, 0, 0], interest: [2.6, 1.2, 0.6], create: [-2.4, 1.4, -0.8], daily: [0.4, -2.4, 1.6], talk: [-1.6, -1.6, 2.0], pref: [1.8, -0.6, -2.4] };
+function forceLayout(nodes, edges) {
+  const n = nodes.length; if (!n) return [];
+  const P = nodes.map((nd) => { const r = rng(hash(nd.id)); const a = CAT_ANCHOR[nd.cat] || [0, 0, 0]; return [a[0] + (r() - 0.5) * 2, a[1] + (r() - 0.5) * 2, a[2] + (r() - 0.5) * 2]; });
+  const it = n > 160 ? 120 : 220;
+  for (let k = 0; k < it; k++) {
+    const F = P.map(() => [0, 0, 0]), cool = 1 - k / it;
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      const dx = P[i][0] - P[j][0], dy = P[i][1] - P[j][1], dz = P[i][2] - P[j][2], d2 = dx * dx + dy * dy + dz * dz + 0.01, f = 0.32 / d2;
+      F[i][0] += dx * f; F[i][1] += dy * f; F[i][2] += dz * f; F[j][0] -= dx * f; F[j][1] -= dy * f; F[j][2] -= dz * f;
+    }
+    edges.forEach(([a, b, w]) => { const dx = P[b][0] - P[a][0], dy = P[b][1] - P[a][1], dz = P[b][2] - P[a][2], f = 0.04 * (0.5 + w); F[a][0] += dx * f; F[a][1] += dy * f; F[a][2] += dz * f; F[b][0] -= dx * f; F[b][1] -= dy * f; F[b][2] -= dz * f; });
+    nodes.forEach((nd, i) => { const a = CAT_ANCHOR[nd.cat] || [0, 0, 0]; F[i][0] += (a[0] - P[i][0]) * 0.02; F[i][1] += (a[1] - P[i][1]) * 0.02; F[i][2] += (a[2] - P[i][2]) * 0.02; });
+    for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) P[i][c] += Math.max(-0.3, Math.min(0.3, F[i][c])) * cool;
+  }
+  const c = [0, 0, 0]; P.forEach((p) => { c[0] += p[0] / n; c[1] += p[1] / n; c[2] += p[2] / n; });
+  let mx = 0.001; P.forEach((p) => { p[0] -= c[0]; p[1] -= c[1]; p[2] -= c[2]; mx = Math.max(mx, Math.hypot(p[0], p[1], p[2])); });
+  const k = Math.min(1.6, (n < 6 ? 1.3 : 2.15) / mx); P.forEach((p) => { p[0] *= k; p[1] *= k; p[2] *= k; });
+  return P;
 }
 
-// ---------- 著色器 ----------
-const GLASS_V = `varying vec3 vN; varying vec3 vV; varying vec3 vP;
-void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); vP = position; gl_Position = projectionMatrix*mv; }`;
-const GLASS_F = `uniform float uT; uniform vec3 uA; uniform vec3 uB; uniform float uPulse; varying vec3 vN; varying vec3 vV; varying vec3 vP;
-void main(){
-  float f = pow(1.0 - max(dot(vN, vV), 0.0), 2.4);
-  float band = 0.5 + 0.5*sin(vP.y*5.0 + uT*0.6 + vP.x*2.0);
-  vec3 iri = mix(uA, uB, band*0.6 + f*0.4);
-  float spec = pow(max(dot(reflect(-vV, vN), normalize(vec3(-0.5,0.8,0.6))), 0.0), 40.0);
-  float a = f*0.85 + 0.05 + spec*0.9 + uPulse*0.25;
-  gl_FragColor = vec4(iri*(0.7+f) + spec, a);
-}`;
+/* ───────────────────────── 光暈（沿用原本的視覺編碼） ───────────────────────── */
 const PT_V = `attribute float aSize; attribute vec3 aColor; attribute float aAlpha; attribute float aRing; attribute float aHi;
 uniform float uScale; uniform float uT; varying vec3 vC; varying float vA; varying float vR; varying float vH;
 void main(){ vec4 mv = modelViewMatrix*vec4(position,1.0); float br = 1.0 + 0.08*sin(uT*0.9 + position.x*3.0 + position.y*2.0);
   gl_PointSize = aSize * br * (1.0 + aHi*0.6) * uScale / -mv.z; vC = aColor; vA = aAlpha; vR = aRing; vH = aHi; gl_Position = projectionMatrix*mv; }`;
-// aRing：0 一般、1 金色描邊（收藏）、2 虛線外圈（推測）、3 玻璃封存球
-const PT_F = `varying vec3 vC; varying float vA; varying float vR; varying float vH;
+// aRing：0 一般、1 金色描邊（收藏）、2 虛線外圈（推測）、3 玻璃圈（封存）。中心故意留暗一點：那裡現在是真的展品
+const PT_F = `uniform float uGain; varying vec3 vC; varying float vA; varying float vR; varying float vH;
 void main(){ vec2 p = gl_PointCoord*2.0-1.0; float d = length(p); if(d>1.0) discard;
-  float core = smoothstep(0.42, 0.0, d); float halo = smoothstep(1.0, 0.2, d)*0.35;
-  vec3 col = vC*(core*1.4 + halo) + vec3(1.0)*pow(core,3.0)*0.6; float a = (core + halo)*vA;
-  if(vR > 2.5){ float shell = smoothstep(0.08,0.0,abs(d-0.62)); col = mix(vec3(0.62,0.7,0.82), vC, 0.3)*(shell*1.2 + 0.18*(1.0-d)); a = (shell*0.9 + 0.16*(1.0-d))*0.85; }
-  else if(vR > 1.5){ float ring = smoothstep(0.06,0.0,abs(d-0.86)); float ang = atan(p.y,p.x); float dash = step(0.0, sin(ang*9.0)); col += vec3(0.75,0.82,0.95)*ring*dash; a = max(a, ring*dash*0.85*vA); }
-  else if(vR > 0.5){ float ring = smoothstep(0.07,0.0,abs(d-0.84)); col += vec3(0.80,0.71,0.54)*ring*1.6; a = max(a, ring); }
-  col += vec3(1.0)*vH*core*0.5;
+  float halo = smoothstep(1.0, 0.0, d); halo = halo*halo*(0.42 + 0.5*vH)*uGain;
+  vec3 col = vC*halo; float a = min(1.0, halo*vA*0.8);
+  if(vR > 2.5){ float shell = smoothstep(0.07,0.0,abs(d-0.7)); col += mix(vec3(0.62,0.7,0.82), vC, 0.3)*shell; a = max(a, shell*0.7); }
+  else if(vR > 1.5){ float ring = smoothstep(0.05,0.0,abs(d-0.88)); float ang = atan(p.y,p.x); float dash = step(0.0, sin(ang*9.0)); col += vec3(0.75,0.82,0.95)*ring*dash; a = max(a, ring*dash*0.85*vA); }
+  else if(vR > 0.5){ float ring = smoothstep(0.055,0.0,abs(d-0.86)); col += vec3(0.86,0.75,0.55)*ring*1.5; a = max(a, ring); }
   gl_FragColor = vec4(col, a);
 }`;
 const DUST_F = `varying vec3 vC; varying float vA; varying float vR; varying float vH;
 void main(){ vec2 p = gl_PointCoord*2.0-1.0; float d = length(p); if(d>1.0) discard; gl_FragColor = vec4(vC, smoothstep(1.0,0.0,d)*vA); }`;
-
-function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; }; }
-function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
-
-function pointsMat(scale, frag) {
-  return new T.ShaderMaterial({ uniforms: { uScale: { value: scale }, uT: { value: 0 } }, vertexShader: PT_V, fragmentShader: frag || PT_F, transparent: true, depthWrite: false, blending: T.AdditiveBlending });
+function pointsMat(frag, overlay) {
+  // overlay＝不做深度測試：光暈的中心在展品「裡面」，照深度畫的話整圈都會被展品自己擋掉
+  const m = new T.ShaderMaterial({ uniforms: { uScale: { value: 400 }, uT: { value: 0 }, uGain: { value: 1 } }, vertexShader: PT_V, fragmentShader: frag || PT_F, transparent: true, depthWrite: false, depthTest: !overlay, blending: T.AdditiveBlending });
+  m.userData.w3dKeep = true; return m;
 }
-function nodeGeo(nodes, pos) {
-  const n = nodes.length, g = new T.BufferGeometry();
-  const P = new Float32Array(n * 3), C = new Float32Array(n * 3), Sz = new Float32Array(n), A = new Float32Array(n), Rg = new Float32Array(n), H = new Float32Array(n);
-  const col = new T.Color();
-  nodes.forEach((nd, i) => {
-    P.set(pos[i], i * 3); col.set(nd.color); C.set([col.r, col.g, col.b], i * 3);
-    Sz[i] = nd.size; A[i] = nd.alpha; Rg[i] = nd.glass ? 3 : nd.gold ? 1 : nd.dashed ? 2 : 0; H[i] = 0;
-  });
-  g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('aColor', new T.BufferAttribute(C, 3));
-  g.setAttribute('aSize', new T.BufferAttribute(Sz, 1)); g.setAttribute('aAlpha', new T.BufferAttribute(A, 1));
-  g.setAttribute('aRing', new T.BufferAttribute(Rg, 1)); g.setAttribute('aHi', new T.BufferAttribute(H, 1));
-  return g;
-}
-function dust(count, rMin, rMax, seed, size, alpha) {
+function dustGeo(count, rMin, rMax, seed, size, alpha) {
   const r = rng(seed), P = new Float32Array(count * 3), C = new Float32Array(count * 3), S = new Float32Array(count), A = new Float32Array(count), Z = new Float32Array(count);
   for (let i = 0; i < count; i++) {
     const u = r() * 2 - 1, th = r() * TAU, rad = rMin + (rMax - rMin) * Math.pow(r(), 0.7), s = Math.sqrt(1 - u * u);
@@ -83,204 +102,405 @@ function dust(count, rMin, rMax, seed, size, alpha) {
   g.setAttribute('aRing', new T.BufferAttribute(Z, 1)); g.setAttribute('aHi', new T.BufferAttribute(Z.slice(), 1));
   return g;
 }
-function orbit(radius, tilt, yaw, opacity) {
-  const pts = []; for (let i = 0; i <= 160; i++) { const a = i / 160 * TAU; pts.push(new T.Vector3(Math.cos(a) * radius, 0, Math.sin(a) * radius)); }
-  const l = new T.Line(new T.BufferGeometry().setFromPoints(pts), new T.LineBasicMaterial({ color: 0xCBD5E5, transparent: true, opacity, depthWrite: false }));
-  l.rotation.set(tilt, yaw, 0); return l;
-}
 
-// ---------- 版面：核心模式把記憶排在三層軌道殼上；星圖模式用簡單的 3D 力導向 ----------
-function coreLayout(nodes) {
-  const n = nodes.length;
-  return nodes.map((nd, i) => {
-    const r = rng(hash(nd.id));
-    const shell = 1.72 + (5 - Math.round((nd.size - 0.5) / 0.17)) * 0.13 + r() * 0.12;
-    const y = 1 - (i + 0.5) / Math.max(1, n) * 2, rad = Math.sqrt(1 - y * y), th = i * 2.39996 + r() * 0.4;
-    return [Math.cos(th) * rad * shell, y * shell * 0.82, Math.sin(th) * rad * shell];
+/* ───────────────────────── 樣式與環境 ───────────────────────── */
+function injectCss() {
+  if (document.getElementById('mm3d-css')) return;
+  const st = document.createElement('style'); st.id = 'mm3d-css';
+  // 畫布是不透明的（玻璃要有東西可以折射），上下緣用遮罩淡出，接回頁面自己的星空
+  st.textContent = '.mm3d-host{position:absolute;inset:0;opacity:0;transition:opacity .7s cubic-bezier(.22,1,.36,1)}.mm3d-host.on{opacity:1}' +
+    '.mm3d-host canvas{display:block;width:100%!important;height:100%!important;touch-action:none}' +
+    '.mm-core .mm3d-host{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 20%,#000 74%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 20%,#000 74%,transparent 100%)}' +
+    '.mm-starsv .mm3d-host{-webkit-mask-image:linear-gradient(180deg,transparent 40px,#000 190px);mask-image:linear-gradient(180deg,transparent 40px,#000 190px)}' +
+    '.mm-stage .mm-fallback{transition:opacity .6s}.mm-stage .mm-fallback.out{opacity:0}' +
+    '@media (prefers-reduced-motion:reduce){.mm3d-host{transition:none}}';
+  document.head.appendChild(st);
+}
+function defineEnv() {
+  if (W3D.env.names().indexOf('mm-space') >= 0) return;
+  // 深空裡的儀器：幾道細長的冷白燈帶（玻璃球邊緣的弧形高光）、一點暖光、一大片極弱的柔光（銀環才不會整個黑掉）
+  W3D.env.define('mm-space', (h) => {
+    h.dome('#0e1832', '#070b16', '#03050a');
+    h.panel('#dfeaff', 15, [-3.5, 8.2, 2.5], [7.5, 0.3], 0.5);
+    h.panel('#cfe0ff', 10, [5.5, 6.5, -4], [5.5, 0.24], -0.6);
+    h.panel('#a9c2f2', 6, [-9, 1.5, -1], [0.34, 7]);
+    h.panel('#ffd9a8', 7, [8.5, -1.5, 3], [0.3, 4.5]);
+    h.panel('#9db4e2', 2.4, [0, 9.6, 0], [12, 12]);
+    h.panel('#4a5f96', 1.7, [0, 2, -9.6], [16, 8]);
+    h.panel('#3a4a7c', 1.5, [0, 1, 9.6], [16, 8]);
+    h.panel('#52669c', 1.4, [-9.6, 0, 3], [8, 12]);
+    h.panel('#04060c', 1, [0, -8, 0], [40, 40]);
   });
 }
-const CAT_ANCHOR = { core: [0, 0, 0], interest: [2.6, 1.2, 0.6], create: [-2.4, 1.4, -0.8], daily: [0.4, -2.4, 1.6], talk: [-1.6, -1.6, 2.0], pref: [1.8, -0.6, -2.4] };
-function forceLayout(nodes, edges) {
-  const n = nodes.length; if (!n) return [];
-  const P = nodes.map(nd => { const r = rng(hash(nd.id)); const a = CAT_ANCHOR[nd.cat] || [0, 0, 0]; return [a[0] + (r() - 0.5) * 2, a[1] + (r() - 0.5) * 2, a[2] + (r() - 0.5) * 2]; });
-  const it = n > 160 ? 120 : 220;
-  for (let k = 0; k < it; k++) {
-    const F = P.map(() => [0, 0, 0]), cool = 1 - k / it;
-    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-      let dx = P[i][0] - P[j][0], dy = P[i][1] - P[j][1], dz = P[i][2] - P[j][2]; let d2 = dx * dx + dy * dy + dz * dz + 0.01; const f = 0.32 / d2;
-      F[i][0] += dx * f; F[i][1] += dy * f; F[i][2] += dz * f; F[j][0] -= dx * f; F[j][1] -= dy * f; F[j][2] -= dz * f;
-    }
-    edges.forEach(([a, b, w]) => { const dx = P[b][0] - P[a][0], dy = P[b][1] - P[a][1], dz = P[b][2] - P[a][2]; const f = 0.04 * (0.5 + w); F[a][0] += dx * f; F[a][1] += dy * f; F[a][2] += dz * f; F[b][0] -= dx * f; F[b][1] -= dy * f; F[b][2] -= dz * f; });
-    nodes.forEach((nd, i) => { const a = CAT_ANCHOR[nd.cat] || [0, 0, 0]; F[i][0] += (a[0] - P[i][0]) * 0.02; F[i][1] += (a[1] - P[i][1]) * 0.02; F[i][2] += (a[2] - P[i][2]) * 0.02; });
-    for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) P[i][c] += Math.max(-0.3, Math.min(0.3, F[i][c])) * cool;
-  }
-  // 置中、縮放到半徑 4 左右，少量記憶時也不會擠在一角
-  const c = [0, 0, 0]; P.forEach(p => { c[0] += p[0] / n; c[1] += p[1] / n; c[2] += p[2] / n; });
-  let mx = 0.001; P.forEach(p => { p[0] -= c[0]; p[1] -= c[1]; p[2] -= c[2]; mx = Math.max(mx, Math.hypot(p[0], p[1], p[2])); });
-  const k = Math.min(1.6, (n < 6 ? 1.3 : 2.15) / mx); P.forEach(p => { p[0] *= k; p[1] *= k; p[2] *= k; });
-  return P;
+
+/* ───────────────────────── 建立常駐場景（只做一次） ───────────────────────── */
+async function build(el) {
+  const mod = await import('./w3d.js');
+  W3D = mod.default; T = W3D.T;
+  if (!W3D.supported) throw new Error('no webgl2');
+  injectCss(); defineEnv();
+  const host = document.createElement('div'); host.className = 'mm3d-host'; el.appendChild(host);
+  let stage;
+  try { stage = W3D.stage(host, { fov: 38, near: 0.1, far: 160, bg: BG, env: 'mm-space', shadows: false, controls: false, exposure: 1.04 }); }
+  catch (e) { host.remove(); throw e; }
+  const R = { stage, host, mode: '', cb: {}, nodes: [], edges: [], sig: '', meshes: [], pts: null, lines: null, tr: null, step: 0 };
+  try {
+    const seedMat = new T.MeshPhysicalMaterial({ color: '#f0c486', emissive: '#ffb45c', emissiveIntensity: 0.85, roughness: 0.22, metalness: 0.2, flatShading: true, clearcoat: 1, clearcoatRoughness: 0.08 });
+    seedMat.userData.w3dKeep = true;
+    const [core, spec] = await Promise.all([
+      W3D.assets.model(MODELS + 'core.glb', { materials: { silver: { roughness: 0.3 }, silver_tick: { color: '#59627a', roughness: 0.5 }, gold_seed: seedMat } }),
+      W3D.assets.model(MODELS + 'specimens.glb')
+    ]);
+    if (stage.disposed) throw new Error('disposed');
+    assemble(R, core, spec, seedMat);
+  } catch (e) { try { stage.dispose(); } catch (e2) { /* 略過 */ } host.remove(); throw e; }
+  gestures(R);
+  stage.add((dt, t) => frame(R, dt, t));
+  return R;
 }
 
-// ---------- 掛載 ----------
-function mount(el, mode, graph, cb) {
-  unmount();
-  const r = renderer(); if (!r) return false;
-  const w = el.clientWidth || 390, h = el.clientHeight || 452;
-  r.setSize(w, h, false);
-  el.appendChild(r.domElement);
-  const scene = new T.Scene();
-  const cam = new T.PerspectiveCamera(mode === 'core' ? 38 : 50, w / h, 0.1, 200);
-  const world = new T.Group(); scene.add(world);
-  const nodes = graph.nodes, uni = [];
-  const dpr = r.getPixelRatio();
-  let pts = null, pos = [], glass = null, nucleus = null, rings = [], lines = null;
+function assemble(R, core, spec, seedMat) {
+  const scene = R.stage.scene;
+  const world = new T.Group(); world.name = 'mm:world'; scene.add(world); R.world = world;
+  // ── 核心儀器：玻璃球＋記憶的核＋三道萬向節的環。整組縮成 0.8，把外面的空間留給展品 ──
+  const app = new T.Group(); app.name = 'mm:apparatus'; app.scale.setScalar(0.8); world.add(app); R.app = app;
+  // 玻璃球是「薄殼」的折射率：太像實心玻璃的話，裡面那顆核會被放大到塞滿整顆球，看起來像一顆珍珠
+  // depthWrite 關掉：球裡面的光粒、光暈是半透明的，要排在玻璃之後畫才看得到。
+  // 穿透材質「看不到」其他穿透材質（three.js 的限制），所以玻璃再疊一點透明度：繞到球後面的玻璃展品才不會整顆消失
+  const glassMat = () => {
+    // 只畫正面、不開色散：這顆球佔的畫面最大，正反兩面＋色散（每個像素取樣三次）會讓整個場景慢一倍以上
+    const m = W3D.mat.opticalGlass({ variant: 'clear', tint: '#dfeaff', thickness: 0.32, ior: 1.2, dispersion: 0, sparkle: 0.12, depthWrite: false, side: T.FrontSide });
+    m.userData.w3dKeep = true;                                   // 畫質切換時自己重做（見下面的 onQuality），引擎不要自動換
+    if (m.transmission > 0) { m.transparent = true; m.opacity = 0.8; }
+    m.userData.mmOp = m.opacity;
+    return m;
+  };
+  const glass = new T.Mesh(new T.SphereGeometry(1.18, 96, 64), glassMat()); glass.name = 'mm:glass'; glass.renderOrder = 2; app.add(glass); R.glass = glass;
+  glass.userData.onQuality = () => { const old = glass.material; glass.material = glassMat(); old.dispose(); };
+  // 邊緣一圈很淡的菲涅耳亮線：深色背景上玻璃球的輪廓才清楚
+  const rimMat = new T.ShaderMaterial({
+    uniforms: { uK: { value: 1 }, uC: { value: new T.Color('#bcd4ff') } }, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+    vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4( position, 1.0 ); vN = normalize( normalMatrix * normal ); vV = normalize( - mv.xyz ); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'uniform float uK; uniform vec3 uC; varying vec3 vN; varying vec3 vV; void main(){ float f = pow( 1.0 - max( dot( normalize( vN ), normalize( vV ) ), 0.0 ), 3.2 ); gl_FragColor = vec4( uC * f * 0.55 * uK, f * uK ); }'
+  });
+  rimMat.userData.w3dKeep = true;
+  const rim = new T.Mesh(new T.SphereGeometry(1.185, 64, 40), rimMat); rim.name = 'mm:rim'; rim.renderOrder = 3; rim.userData.noPick = true; app.add(rim); R.rim = rim;
+  const take = (name) => { const o = core.getObjectByName(name); if (!o) throw new Error('core.glb 少了 ' + name); return o; };
+  const seed = take('seed'); seed.traverse((o) => { if (o.isMesh) { o.material = seedMat; o.castShadow = false; } }); app.add(seed); R.seed = seed; R.seedMat = seedMat;
+  // 萬向節：外環固定一個傾角並慢慢進動；中環繞外環的軸銷（X）轉；內環繞中環的軸銷（Blender 的 Y＝這裡的 Z）轉
+  const ro = take('ring_outer'), rm = take('ring_mid'), ri = take('ring_inner');
+  [ro, rm, ri].forEach((o) => o.traverse((m) => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; } }));
+  ro.rotation.set(1.12, 0, 0.2); app.add(ro); ro.add(rm); rm.add(ri); rm.rotation.x = 0.9; ri.rotation.z = 1.1;
+  R.rings = [ro, rm, ri];
+  const glow = W3D.fx.halo('#ffd2a0', 2.3, 0.3); glow.renderOrder = 3; app.add(glow); R.glow = glow;
+  const inner = new T.Points(dustGeo(Math.round(120 + 160 * W3D.Q.density), 0.42, 1.05, 7, 5.5, 0.6), pointsMat(DUST_F)); inner.name = 'mm:dust'; inner.renderOrder = 3; inner.frustumCulled = false; app.add(inner); R.inner = inner;
+  const lamp = new T.PointLight('#ffc78a', 5, 7, 2); app.add(lamp); R.lamp = lamp;
+  // ── 環境：遠方的星塵、兩盞燈 ──
+  const far = new T.Points(dustGeo(Math.round(260 + 440 * W3D.Q.density), 9, 26, 3, 5, 0.55), pointsMat(DUST_F)); far.name = 'mm:far'; far.frustumCulled = false; scene.add(far); R.far = far;
+  scene.add(W3D.light.key({ pos: [-4, 6, 5], color: '#dfeaff', intensity: 1.5, shadow: false }), W3D.light.fill({ sky: '#8fa8d8', ground: '#05070c', intensity: 0.35 }));
+  // ── 六種展品：幾何來自 Blender，材質用引擎的（玻璃是真的穿透，低畫質自動換便宜版）──
+  const geo = {};
+  MAT_KEYS.concat('amber_leaf').forEach((k) => { const o = spec.getObjectByName('spec_' + k); if (!o) throw new Error('specimens.glb 少了 spec_' + k); let m = null; o.traverse((x) => { if (x.isMesh && !m) m = x; }); geo[k] = m.geometry; });
+  R.geo = geo;
+  R.mats = {
+    // 展品都是封閉的實心形狀，只畫正面就夠；色散只留給三稜鏡
+    crystal: () => W3D.mat.opticalGlass({ variant: 'clear', tint: '#e6f1ff', thickness: 0.5, ior: 1.52, dispersion: 0, emissive: '#9ec2ff', emissiveIntensity: 0.14, side: T.FrontSide }),
+    amber: () => W3D.mat.opticalGlass({ variant: 'clear', tint: '#f2a035', thickness: 1.1, ior: 1.54, dispersion: 0, emissive: '#ff9a2e', emissiveIntensity: 0.3, side: T.FrontSide }),
+    iris: () => W3D.mat.opticalGlass({ variant: 'coated', tint: '#f0e6ff', thickness: 0.6, ior: 1.6, emissive: '#c79cff', emissiveIntensity: 0.16, side: T.FrontSide }),
+    fog: () => W3D.mat.frostedGlass({ tint: '#dbe7f3', roughness: 0.62, emissive: '#9db6d6', emissiveIntensity: 0.1, side: T.FrontSide }),
+    film: () => W3D.mat.opticalGlass({ variant: 'clear', tint: '#a8743f', thickness: 0.3, ior: 1.48, dispersion: 0, sparkle: 0.2, emissive: '#b97c40', emissiveIntensity: 0.14, side: T.FrontSide }),
+    obsidian: () => W3D.mat.lacquer({ color: '#0d0e14' }),
+    amber_leaf: () => { const m = new T.MeshStandardMaterial({ color: '#2b1d0c', roughness: 0.85, side: T.DoubleSide }); return m; }
+  };
+  R.layer = new T.Group(); R.layer.name = 'mm:nodes'; world.add(R.layer);
+  // 新記憶飛進來時用的那一顆
+  const fly = new T.Mesh(geo.crystal, R.mats.crystal()); fly.visible = false; fly.scale.setScalar(0.26); scene.add(fly);
+  const flyGlow = W3D.fx.halo('#ffe2b0', 0.9, 0.7); fly.add(flyGlow); R.flyMesh = fly;
+  R.st = { rx: 0.18, ry: 0, vx: 0, vy: 0, dist: 8.2, minD: 6, maxD: 10, hi: -1, pulse: 0, fly: null, touched: false, k: 0, kTo: 0, enter: 0 };
+  R.cam = { fov: 38, y: 0.35, look: 0.1, wy: 0.35 };
+}
 
-  if (mode === 'core') {
-    cam.position.set(0, 0.35, 8.2); cam.lookAt(0, 0.1, 0);
-    world.position.y = 0.35;
-    glass = new T.Mesh(new T.SphereGeometry(1.18, 96, 64), new T.ShaderMaterial({ uniforms: { uT: { value: 0 }, uA: { value: new T.Color('#95B9E7') }, uB: { value: new T.Color('#E2EFFF') }, uPulse: { value: 0 } }, vertexShader: GLASS_V, fragmentShader: GLASS_F, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
-    world.add(glass);
-    const inner = new T.Mesh(new T.SphereGeometry(0.62, 48, 32), new T.ShaderMaterial({ uniforms: { uT: { value: 0 }, uA: { value: new T.Color('#42699D') }, uB: { value: new T.Color('#E8D1A4') }, uPulse: { value: 0 } }, vertexShader: GLASS_V, fragmentShader: GLASS_F, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
-    world.add(inner); glass.userData.inner = inner;
-    nucleus = new T.Points(dust(420, 0.05, 1.05, 7, 7, 0.7), pointsMat(dpr * 6, DUST_F)); world.add(nucleus);
-    rings = [orbit(1.75, 1.15, 0.2, 0.32), orbit(2.05, 1.38, -0.7, 0.22), orbit(2.35, 0.9, 1.1, 0.16)];
-    rings.forEach(l => world.add(l));
-    pos = coreLayout(nodes);
-  } else {
-    cam.position.set(0, 0.4, 9); cam.lookAt(0, 0, 0);
-    pos = forceLayout(nodes, graph.edges);
-    if (graph.edges.length) {
-      const L = new Float32Array(graph.edges.length * 6), Cc = new Float32Array(graph.edges.length * 6), c1 = new T.Color(), c2 = new T.Color();
-      graph.edges.forEach(([a, b, wgt], i) => {
-        L.set(pos[a], i * 6); L.set(pos[b], i * 6 + 3);
-        c1.set(nodes[a].color).multiplyScalar(0.25 + wgt * 0.35); c2.set(nodes[b].color).multiplyScalar(0.25 + wgt * 0.35);
-        Cc.set([c1.r, c1.g, c1.b, c2.r, c2.g, c2.b], i * 6);
-      });
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(L, 3)); g.setAttribute('color', new T.BufferAttribute(Cc, 3));
-      lines = new T.LineSegments(g, new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false, blending: T.AdditiveBlending }));
-      world.add(lines);
-    }
+/* ───────────────────────── 資料 → 展品 ───────────────────────── */
+function setGraph(R, graph, mode, instant) {
+  const old = new Map(R.nodes.map((n) => [n.id, n]));
+  const layout = mode === 'core' ? coreLayout(graph.nodes) : forceLayout(graph.nodes, graph.edges);
+  const tmpQ = new T.Quaternion(), e3 = new T.Euler();
+  R.nodes = graph.nodes.map((nd, i) => {
+    const o = old.get(nd.id), r = rng(hash(nd.id) ^ 0x9e37);
+    const n = {
+      id: nd.id, mat: MAT_KEYS.indexOf(nd.mat) >= 0 ? nd.mat : nd.glass ? 'obsidian' : nd.gold ? 'amber' : nd.dashed ? 'fog' : 'crystal',
+      size: nd.size || 1, color: new T.Color(nd.color || '#a1bfdf'), alpha: nd.alpha == null ? 1 : nd.alpha, ring: nd.glass ? 3 : nd.gold ? 1 : nd.dashed ? 2 : 0,
+      pos: o ? o.pos : new T.Vector3(), from: new T.Vector3(), to: new T.Vector3(layout[i][0], layout[i][1], layout[i][2]),
+      k: o ? o.k : 0, k0: o ? o.k : 0, quat: o ? o.quat : tmpQ.setFromEuler(e3.set(r() * TAU, r() * TAU, r() * TAU)).clone(),
+      axis: new T.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize(), spin: (0.12 + r() * 0.3) * (r() < 0.5 ? -1 : 1), delay: o ? 0 : 0.1 + (i % 28) * 0.03, hi: 0, im: null, at: 0
+    };
+    n.from.copy(n.pos); return n;
+  });
+  R.edges = graph.edges.filter((e) => R.nodes[e[0]] && R.nodes[e[1]]);
+  R.sig = sig(graph);
+  R.tr = { t: instant || W3D.reduced ? 1 : 0, dur: 1.25 };
+  rebuild(R);
+}
+function clearLayer(R) {
+  R.meshes.forEach((m) => { R.layer.remove(m); m.material.dispose(); m.dispose(); });
+  R.meshes = [];
+  [R.pts, R.lines].forEach((o) => { if (o) { R.layer.remove(o); o.geometry.dispose(); o.material.dispose(); } });
+  R.pts = null; R.lines = null;
+}
+function rebuild(R) {
+  clearLayer(R);
+  const n = R.nodes.length; if (!n) return;
+  // 每種材質一個 InstancedMesh：幾百段記憶也只有七、八個 draw call
+  const by = {}; R.nodes.forEach((nd, i) => { (by[nd.mat] = by[nd.mat] || []).push(i); });
+  Object.keys(by).forEach((k) => {
+    const add = (key) => { const im = new T.InstancedMesh(R.geo[key], R.mats[key](), by[k].length); im.name = 'mm:spec:' + key; im.frustumCulled = false; im.userData.idx = by[k]; im.userData.noPick = true; R.layer.add(im); R.meshes.push(im); return im; };
+    const im = add(k); by[k].forEach((ni, slot) => { R.nodes[ni].im = im; R.nodes[ni].at = slot; });
+    if (k === 'amber') add('amber_leaf');
+  });
+  // 光暈：一個 Points
+  const g = new T.BufferGeometry(), P = new Float32Array(n * 3), C = new Float32Array(n * 3), Sz = new Float32Array(n), A = new Float32Array(n), Rg = new Float32Array(n), H = new Float32Array(n);
+  R.nodes.forEach((nd, i) => { C.set([nd.color.r, nd.color.g, nd.color.b], i * 3); Sz[i] = nd.size; A[i] = nd.alpha; Rg[i] = nd.ring; });
+  g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('aColor', new T.BufferAttribute(C, 3)); g.setAttribute('aSize', new T.BufferAttribute(Sz, 1));
+  g.setAttribute('aAlpha', new T.BufferAttribute(A, 1)); g.setAttribute('aRing', new T.BufferAttribute(Rg, 1)); g.setAttribute('aHi', new T.BufferAttribute(H, 1));
+  R.pts = new T.Points(g, pointsMat(null, true)); R.pts.name = 'mm:halos'; R.pts.frustumCulled = false; R.pts.renderOrder = 4; R.layer.add(R.pts);
+  if (R.edges.length) {
+    const lg = new T.BufferGeometry(), LP = new Float32Array(R.edges.length * 6), LC = new Float32Array(R.edges.length * 6), c1 = new T.Color(), c2 = new T.Color();
+    R.edges.forEach(([a, b, w], i) => { c1.copy(R.nodes[a].color).multiplyScalar(0.25 + w * 0.35); c2.copy(R.nodes[b].color).multiplyScalar(0.25 + w * 0.35); LC.set([c1.r, c1.g, c1.b, c2.r, c2.g, c2.b], i * 6); });
+    lg.setAttribute('position', new T.BufferAttribute(LP, 3)); lg.setAttribute('color', new T.BufferAttribute(LC, 3));
+    const lm = new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }); lm.userData.w3dKeep = true;
+    R.lines = new T.LineSegments(lg, lm); R.lines.name = 'mm:links'; R.lines.frustumCulled = false; R.lines.renderOrder = 3; R.layer.add(R.lines);
   }
-  const far = new T.Points(dust(mode === 'core' ? 260 : 700, 9, 26, 3, 5, 0.55), pointsMat(dpr * 6, DUST_F)); scene.add(far);
-  if (nodes.length) { pts = new T.Points(nodeGeo(nodes, pos), pointsMat(dpr * (mode === 'core' ? 250 : 300))); world.add(pts); }
+}
 
-  // ---------- 互動 ----------
-  const st = { rx: mode === 'core' ? 0.18 : 0.15, ry: 0, vx: 0, vy: 0.0022, dist: cam.position.z, minD: mode === 'core' ? 6 : 3.5, maxD: mode === 'core' ? 10 : 18, hi: -1, pulse: 0, fly: null, touched: false };
-  const ptrs = new Map(); let drag = null, pinch0 = 0, longT = null;
-  const proj = new T.Vector3();
-  function nearest(cx, cy) {
-    if (!pts) return -1;
-    const rect = r.domElement.getBoundingClientRect(), sx = rect.width / (el.clientWidth || rect.width);
-    let best = -1, bd = 30 * sx;
-    world.updateMatrixWorld();
-    for (let i = 0; i < pos.length; i++) {
-      proj.set(pos[i][0], pos[i][1], pos[i][2]).applyMatrix4(world.matrixWorld).project(cam);
-      if (proj.z > 1) continue;
-      const x = rect.left + (proj.x * 0.5 + 0.5) * rect.width, y = rect.top + (-proj.y * 0.5 + 0.5) * rect.height;
-      const d = Math.hypot(x - cx, y - cy);
-      if (d < bd) { bd = d; best = i; }
-    }
-    return best;
+/* ───────────────────────── 每一幀 ───────────────────────── */
+const _m = { ready: false };
+function scratch() { if (_m.ready) return _m; _m.mat = new T.Matrix4(); _m.q = new T.Quaternion(); _m.q2 = new T.Quaternion(); _m.s = new T.Vector3(); _m.v = new T.Vector3(); _m.size = new T.Vector2(); _m.ready = true; return _m; }
+function frame(R, dt, t) {
+  const st = R.st, S = scratch(), core = R.mode === 'core', slow = W3D.reduced ? 0.15 : 1;
+  // 轉動：手放開之後慢慢回到自轉
+  if (!R.drag) { st.ry += (st.vy + 0.13 * slow) * dt; st.vy *= Math.pow(0.02, dt); st.rx += st.vx * dt; st.vx *= Math.pow(0.004, dt); }
+  R.world.rotation.set(st.rx, st.ry, 0);
+  // 鏡頭：核心／星圖兩組設定之間平滑過去
+  const C = R.cam, k = 1 - Math.exp(-dt * 4.2), tg = core ? { fov: 38, y: 0.35, look: 0.1, wy: 0.35 } : { fov: 50, y: 0.4, look: 0, wy: 0 };
+  C.fov += (tg.fov - C.fov) * k; C.y += (tg.y - C.y) * k; C.look += (tg.look - C.look) * k; C.wy += (tg.wy - C.wy) * k;
+  const cam = R.stage.camera;
+  st.z = st.z == null ? st.dist : st.z + (st.dist - st.z) * (1 - Math.exp(-dt * 7));
+  if (Math.abs(cam.fov - C.fov) > 0.01) { cam.fov = C.fov; cam.updateProjectionMatrix(); }
+  cam.position.set(0, C.y, st.z); cam.lookAt(0, C.look, 0); R.world.position.y = C.wy;
+  // 核心儀器：只在核心模式出現（進星圖時縮回去）
+  st.kTo = core ? 1 : 0; st.k += (st.kTo - st.k) * (1 - Math.exp(-dt * (core ? 3.2 : 5)));
+  const ak = st.k < 0.004 ? 0 : st.k; R.app.visible = ak > 0;
+  if (ak > 0) {
+    const br = 1 + (W3D.reduced ? 0 : 0.02 * Math.sin(t * TAU / 8));
+    R.app.scale.setScalar(0.8 * Math.max(0.002, ak));           // 進星圖時整組收成一個點
+    R.glass.scale.setScalar(br + st.pulse * 0.07); R.glass.material.opacity = (R.glass.material.userData.mmOp || 0.8) * ak;
+    R.seed.rotation.set(t * 0.11 * slow, t * 0.17 * slow, 0); R.seed.scale.setScalar(1 + st.pulse * 0.22);
+    R.seedMat.emissiveIntensity = (0.85 + st.pulse * 1.8 + (W3D.reduced ? 0 : 0.08 * Math.sin(t * 1.3))) * ak;
+    R.glow.material.opacity = (0.26 + st.pulse * 0.5) * ak; R.lamp.intensity = (5 + st.pulse * 9) * ak; R.rim.scale.copy(R.glass.scale); R.rim.material.uniforms.uK.value = ak * (1 + st.pulse);
+    R.rings[0].rotation.y += dt * 0.05 * slow; R.rings[1].rotation.x += dt * 0.16 * slow; R.rings[2].rotation.z -= dt * 0.23 * slow;
+    R.inner.rotation.y = t * 0.12 * slow; R.inner.rotation.x = Math.sin(t * 0.3) * 0.2 * slow;
+    st.pulse *= Math.pow(0.03, dt);
   }
-  function highlight(i) {
-    if (!pts) return; const H = pts.geometry.getAttribute('aHi');
-    for (let k = 0; k < H.count; k++) H.array[k] = k === i ? 1 : 0; H.needsUpdate = true; st.hi = i;
+  // 展品：從舊位置飛到新位置（核心 ↔ 星圖、換資料、剛進場），各自慢慢翻轉
+  const tr = R.tr, moving = tr && tr.t < 1;
+  if (moving) tr.t = Math.min(1, tr.t + dt / tr.dur);
+  const count = R.nodes.length, base = core ? clamp(0.31 - count * 0.0012, 0.17, 0.31) : clamp(0.36 - count * 0.001, 0.2, 0.36);
+  st.base = st.base == null ? base : st.base + (base - st.base) * k;
+  const P = R.pts ? R.pts.geometry.attributes.position : null, H = R.pts ? R.pts.geometry.attributes.aHi : null;
+  for (let i = 0; i < count; i++) {
+    const n = R.nodes[i];
+    if (tr) { const e = ease((tr.t * tr.dur - n.delay) / Math.max(0.2, tr.dur - 0.45)); n.pos.lerpVectors(n.from, n.to, e); n.k = n.k0 + (1 - n.k0) * e; }
+    n.hi += ((R.st.hi === i ? 1 : 0) - n.hi) * (1 - Math.exp(-dt * 12));
+    S.q.setFromAxisAngle(n.axis, t * n.spin * slow).multiply(n.quat);
+    const sc = st.base * n.size * n.k * (1 + n.hi * 0.4) * (n.mat === 'film' ? 0.82 : 1);
+    S.mat.compose(n.pos, S.q, S.s.setScalar(Math.max(1e-5, sc)));
+    n.im.setMatrixAt(n.at, S.mat);
+    if (P) { P.array[i * 3] = n.pos.x; P.array[i * 3 + 1] = n.pos.y; P.array[i * 3 + 2] = n.pos.z; H.array[i] = n.hi; }
   }
-  const dom = r.domElement;
-  dom.style.touchAction = 'none';
-  function down(e) {
-    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  for (let i = 0; i < R.meshes.length; i++) {
+    const im = R.meshes[i];
+    if (im.name === 'mm:spec:amber_leaf') { const src = R.meshes[i - 1]; im.instanceMatrix.array.set(src.instanceMatrix.array); }
+    im.instanceMatrix.needsUpdate = true;
+  }
+  if (tr && tr.t >= 1 && !R.trDone) { R.trDone = true; R.nodes.forEach((n) => { n.from.copy(n.to); n.k0 = 1; }); }
+  R.stage.renderer.getDrawingBufferSize(S.size);
+  const px = S.size.y / Math.max(1, R.host.clientHeight);
+  if (R.pts) {
+    P.needsUpdate = true; H.needsUpdate = true;
+    // 星圖裡「顏色＝分類」是主要的編碼，光暈要比核心模式大、亮
+    const u = R.pts.material.uniforms; u.uT.value = t; u.uScale.value = px * (core ? 270 : 360) * (st.base / 0.3); u.uGain.value += ((core ? 1 : 1.7) - u.uGain.value) * k;
+  }
+  if (R.lines) {
+    const LP = R.lines.geometry.attributes.position;
+    for (let i = 0; i < R.edges.length; i++) { const a = R.nodes[R.edges[i][0]].pos, b = R.nodes[R.edges[i][1]].pos; LP.array[i * 6] = a.x; LP.array[i * 6 + 1] = a.y; LP.array[i * 6 + 2] = a.z; LP.array[i * 6 + 3] = b.x; LP.array[i * 6 + 4] = b.y; LP.array[i * 6 + 5] = b.z; }
+    LP.needsUpdate = true;
+    R.lines.material.opacity += ((core ? 0 : 0.85) - R.lines.material.opacity) * k; R.lines.visible = R.lines.material.opacity > 0.01;
+  }
+  R.inner.material.uniforms.uT.value = t; R.inner.material.uniforms.uScale.value = px * 6;
+  R.far.material.uniforms.uT.value = t; R.far.material.uniforms.uScale.value = px * 6; R.far.rotation.y = t * 0.004 * slow;
+  // 新記憶飛進核心
+  if (st.fly) {
+    const f = st.fly, kk = Math.min(1, (t - f.t0) / 1.6), e2 = ease(kk);
+    R.flyMesh.position.set(f.from.x * (1 - e2), f.from.y * (1 - e2) + Math.sin(kk * Math.PI) * 0.6 + C.wy * e2, f.from.z * (1 - e2));
+    R.flyMesh.rotation.set(t * 2.1, t * 1.4, 0); R.flyMesh.scale.setScalar(0.26 * (1 - e2 * 0.7));
+    if (kk >= 1) { R.flyMesh.visible = false; st.fly = null; st.pulse = 1; }
+  }
+  govern(R, dt);
+}
+// 跑不動的時候（只在畫質設成「自動」時）：先降解析度，再關掉核心裡的光粒，最後退回輕量版
+function govern(R, dt) {
+  if (W3D.quality !== 'auto' || R.step >= 3 || document.hidden) return;
+  R.gt = (R.gt || 0) + dt; R.gn = (R.gn || 0) + 1;
+  if (R.gt < 2.5) return;
+  const avg = R.gt / R.gn; R.gt = 0; R.gn = 0;
+  if (!R.warm) { R.warm = true; return; }                        // 第一段包含編譯著色器，不算
+  if (avg < 1 / 22) { R.bad = 0; return; }
+  R.bad = (R.bad || 0) + 1; if (R.bad < 2) return;
+  R.bad = 0; R.step++;
+  if (R.step === 1) { R.stage.opts.resolution = 0.8; R.stage.resize(); }
+  else if (R.step === 2) { R.stage.opts.resolution = 0.62; R.stage.resize(); R.inner.visible = false; }
+  else setTimeout(() => toLite('slow'), 0);
+}
+
+/* ───────────────────────── 手勢（和舊版同一套規則） ───────────────────────── */
+function nearest(R, cx, cy) {
+  if (!R.nodes.length) return -1;
+  const rect = R.host.getBoundingClientRect(), sx = rect.width / (R.host.clientWidth || rect.width), v = scratch().v;
+  let best = -1, bd = 32 * sx;
+  R.world.updateMatrixWorld();
+  for (let i = 0; i < R.nodes.length; i++) {
+    v.copy(R.nodes[i].pos).applyMatrix4(R.world.matrixWorld).project(R.stage.camera);
+    if (v.z > 1) continue;
+    const x = rect.left + (v.x * 0.5 + 0.5) * rect.width, y = rect.top + (-v.y * 0.5 + 0.5) * rect.height, d = Math.hypot(x - cx, y - cy) + (v.z > 0.9925 ? 6 * sx : 0);   // 後面的讓前面的
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+function gestures(R) {
+  const dom = R.host, st = R.st, ptrs = new Map();
+  let pinch0 = 0, longT = 0;
+  const hi = (i) => { st.hi = i; };
+  const boost = () => { R.stage.fps = 0; clearTimeout(R.calmT); R.calmT = setTimeout(() => { if (rt === R) R.stage.fps = 30; }, 2600); };
+  R.boost = boost;
+  dom.addEventListener('pointerdown', (e) => {
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); boost();
     try { dom.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
-    if (!st.touched) { st.touched = true; cb.first && cb.first(); }
-    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); drag = null; clearTimeout(longT); return; }
-    drag = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), moved: false };
-    const i = nearest(e.clientX, e.clientY);
-    if (i >= 0) { highlight(i); longT = setTimeout(() => { if (drag && !drag.moved) { drag.long = true; cb.long && cb.long(nodes[i].id); } }, 520); }
-  }
-  function move(e) {
+    if (!st.touched) { st.touched = true; if (R.cb.first) R.cb.first(); }
+    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); R.drag = null; clearTimeout(longT); return; }
+    R.drag = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), moved: false };
+    const i = nearest(R, e.clientX, e.clientY);
+    if (i >= 0) { hi(i); const id = R.nodes[i].id; longT = setTimeout(() => { if (R.drag && !R.drag.moved) { R.drag.long = true; if (R.cb.long) R.cb.long(id); } }, 520); }
+  });
+  dom.addEventListener('pointermove', (e) => {
     if (!ptrs.has(e.pointerId)) return;
-    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); boost();
     if (ptrs.size === 2 && pinch0) {
-      const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y), k = d / pinch0;
-      if (mode === 'core' && k > 1.45) { pinch0 = 0; cb.pinch && cb.pinch(); return; }
-      st.dist = Math.max(st.minD, Math.min(st.maxD, st.dist / Math.pow(k, 0.6))); pinch0 = d; return;
+      const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y), k = d / pinch0;
+      if (R.mode === 'core' && k > 1.45) { pinch0 = 0; if (R.cb.pinch) R.cb.pinch(); return; }
+      st.dist = clamp(st.dist / Math.pow(k, 0.6), st.minD, st.maxD); pinch0 = d; return;
     }
-    if (!drag) return;
-    const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
-    if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 6) { drag.moved = true; clearTimeout(longT); if (st.hi >= 0) highlight(-1); }
-    st.ry += dx * 0.008; st.rx = Math.max(-1.1, Math.min(1.1, st.rx + dy * 0.006)); st.vy = dx * 0.0016; st.vx = dy * 0.001;
-  }
-  function up(e) {
+    const d = R.drag; if (!d) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y; d.x = e.clientX; d.y = e.clientY;
+    if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 6) { d.moved = true; clearTimeout(longT); if (st.hi >= 0) hi(-1); }
+    st.ry += dx * 0.008; st.rx = clamp(st.rx + dy * 0.006, -1.1, 1.1); st.vy = dx * 0.1; st.vx = dy * 0.06;
+  });
+  const up = (e) => {
     if (!ptrs.has(e.pointerId)) return;
     ptrs.delete(e.pointerId); clearTimeout(longT);
     if (ptrs.size) return;
     pinch0 = 0;
-    if (!drag) return;
-    const d = drag; drag = null;
+    const d = R.drag; if (!d) return; R.drag = null;
     const dt = performance.now() - d.t0, dx = e.clientX - d.x0, dy = e.clientY - d.y0;
-    if (d.long) { highlight(-1); return; }
-    if (!d.moved) { const i = nearest(e.clientX, e.clientY); if (i >= 0) { highlight(i); cb.pick && cb.pick(nodes[i].id); } else highlight(-1); return; }
-    if (mode === 'core' && dt < 280 && Math.abs(dx) > 110 && Math.abs(dy) < 50) { st.vy = 0.0022; cb.flick && cb.flick(dx < 0 ? 1 : -1); }
-  }
-  dom.addEventListener('pointerdown', down); dom.addEventListener('pointermove', move);
-  dom.addEventListener('pointerup', up); dom.addEventListener('pointercancel', up);
-  dom.addEventListener('wheel', (e) => { e.preventDefault(); st.dist = Math.max(st.minD, Math.min(st.maxD, st.dist * (1 + e.deltaY * 0.001))); if (mode === 'core' && st.dist <= st.minD + 0.01 && e.deltaY < 0) cb.pinch && cb.pinch(); }, { passive: false });
-
-  const ro = new ResizeObserver(() => { const W2 = el.clientWidth, H2 = el.clientHeight; if (!W2 || !H2) return; r.setSize(W2, H2, false); cam.aspect = W2 / H2; cam.updateProjectionMatrix(); });
-  ro.observe(el);
-
-  // ---------- 動畫 ----------
-  const clock = new T.Clock();
-  let raf = 0, alive = true;
-  function frame() {
-    if (!alive) return;
-    const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
-    if (!drag) { st.ry += st.vy * (REDUCE ? 0.2 : 1); st.vy += (0.0022 - st.vy) * 0.02; st.rx += st.vx; st.vx *= 0.92; }
-    world.rotation.set(st.rx, st.ry, 0);
-    const z = cam.position.z + (st.dist - cam.position.z) * 0.12; cam.position.z = z;
-    if (glass) {
-      const br = 1 + 0.025 * Math.sin(t * TAU / 8);
-      glass.scale.setScalar(br + st.pulse * 0.08); glass.material.uniforms.uT.value = t; glass.material.uniforms.uPulse.value = st.pulse;
-      glass.userData.inner.material.uniforms.uT.value = t * 1.3; glass.userData.inner.rotation.y = -t * 0.2;
-      nucleus.rotation.y = t * 0.12; nucleus.rotation.x = Math.sin(t * 0.3) * 0.2;
-      rings.forEach((l, i) => { l.rotation.y += dt * (0.05 + i * 0.03) * (i % 2 ? -1 : 1); });
-      st.pulse *= 0.94;
-    }
-    [pts, nucleus, far].forEach(p => { if (p) p.material.uniforms.uT.value = t; });
-    if (st.fly) {
-      const f = st.fly, k = Math.min(1, (t - f.t0) / 1.6), e2 = 1 - Math.pow(1 - k, 3);
-      f.mesh.position.set(f.from.x * (1 - e2), f.from.y * (1 - e2) + Math.sin(k * Math.PI) * 0.6, f.from.z * (1 - e2));
-      f.mesh.material.uniforms.uT.value = t;
-      if (k >= 1) { scene.remove(f.mesh); st.fly = null; st.pulse = 1; }
-    }
-    r.render(scene, cam);
-    raf = requestAnimationFrame(frame);
-  }
-  frame();
-  ctx = {
-    el, mode, scene, st,
-    stop() {
-      alive = false; cancelAnimationFrame(raf); ro.disconnect(); clearTimeout(longT);
-      dom.removeEventListener('pointerdown', down); dom.removeEventListener('pointermove', move); dom.removeEventListener('pointerup', up); dom.removeEventListener('pointercancel', up);
-      scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
-      if (dom.parentNode) dom.parentNode.removeChild(dom);
-    },
-    fly() {
-      if (mode !== 'core') return;
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([0, 0, 0]), 3));
-      g.setAttribute('aColor', new T.BufferAttribute(new Float32Array([0.9, 0.82, 0.64]), 3)); g.setAttribute('aSize', new T.BufferAttribute(new Float32Array([1.4]), 1));
-      g.setAttribute('aAlpha', new T.BufferAttribute(new Float32Array([1]), 1)); g.setAttribute('aRing', new T.BufferAttribute(new Float32Array([0]), 1)); g.setAttribute('aHi', new T.BufferAttribute(new Float32Array([1]), 1));
-      const m = new T.Points(g, pointsMat(dpr * 260)); scene.add(m);
-      st.fly = { mesh: m, t0: clock.elapsedTime, from: new T.Vector3(3.2, 3.6, 1.5) };
-    }
+    if (d.long) { hi(-1); return; }
+    if (!d.moved) { const i = nearest(R, e.clientX, e.clientY); if (i >= 0) { hi(i); if (R.cb.pick) R.cb.pick(R.nodes[i].id); } else hi(-1); return; }
+    if (R.mode === 'core' && dt < 280 && Math.abs(dx) > 110 && Math.abs(dy) < 50) { st.vy = 0; if (R.cb.flick) R.cb.flick(dx < 0 ? 1 : -1); }
   };
-  // 頁面看不到時停下來省電
-  document.addEventListener('visibilitychange', vis);
+  dom.addEventListener('pointerup', up); dom.addEventListener('pointercancel', up);
+  dom.addEventListener('wheel', (e) => {
+    e.preventDefault(); boost();
+    st.dist = clamp(st.dist * (1 + e.deltaY * 0.001), st.minD, st.maxD);
+    if (R.mode === 'core' && st.dist <= st.minD + 0.01 && e.deltaY < 0 && R.cb.pinch) R.cb.pinch();
+  }, { passive: false });
+}
+
+/* ───────────────────────── 掛上去／拿下來 ───────────────────────── */
+function attach(R, el, mode, graph, cb) {
+  const first = !R.mode, modeChanged = R.mode !== mode;
+  if (R.host.parentNode !== el) { el.appendChild(R.host); R.st.touched = false; }      // 換了一個新的 #mstage＝頁面重畫過，提示文字也是新的
+  R.cb = cb || {};
+  if (modeChanged) {
+    R.mode = mode; const st = R.st;
+    st.minD = mode === 'core' ? 6 : 3.5; st.maxD = mode === 'core' ? 10 : 18; st.dist = mode === 'core' ? 8.2 : 9; st.hi = -1; st.touched = false;
+    if (first) { st.z = st.dist; st.k = mode === 'core' ? 0.2 : 0; const C = R.cam; if (mode !== 'core') { C.fov = 50; C.y = 0.4; C.look = 0; C.wy = 0; } }
+  }
+  const s2 = sig(graph);
+  if (modeChanged || s2 !== R.sig) { R.trDone = false; setGraph(R, graph, mode, false); }
+  R.stage.resize(); R.stage.start(); R.boost();
+  // 佔位的光球：等真的畫出一幀再淡掉
+  const fb = el.querySelector('.mm-fallback');
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    R.host.classList.add('on');
+    if (fb) { fb.classList.add('out'); setTimeout(() => { if (fb.parentNode) fb.remove(); }, 700); }
+  }));
+}
+function mount(el, mode, graph, cb) {
+  const my = ++seq; clearTimeout(idleT);
+  last = { el, mode, graph, cb };
+  if (backend === 'lite') return liteMount(my);
+  if (rt) { try { attach(rt, el, mode, graph, cb); return 'async'; } catch (e) { console.warn('[MM3D]', e); return toLite('attach') && 'async'; } }
+  if (!building) building = build(el).then((R) => { rt = R; backend = 'w3d'; building = null; return R; }, (e) => { building = null; throw e; });
+  building.then((R) => {
+    if (my !== seq || !last || !last.el.isConnected) { parkSoon(); return; }
+    attach(R, last.el, last.mode, last.graph, last.cb);
+  }).catch((e) => { console.warn('[MM3D] 改用輕量版：', e && e.message); if (backend !== 'lite') toLite('build'); });
+  return 'async';
+}
+function parkSoon() { clearTimeout(idleT); idleT = setTimeout(destroy, IDLE_MS); }
+function unmount() {
+  seq++;
+  if (backend === 'lite') { if (window.MM3DLite) window.MM3DLite.unmount(); return; }
+  if (!rt) return;
+  rt.stage.stop(); rt.host.classList.remove('on');
+  if (rt.host.parentNode) rt.host.parentNode.removeChild(rt.host);
+  parkSoon();
+}
+function destroy() {
+  if (!rt) return;
+  const R = rt; rt = null; clearTimeout(R.calmT);
+  try { clearLayer(R); R.stage.dispose(); } catch (e) { /* 略過 */ }
+  if (R.host.parentNode) R.host.parentNode.removeChild(R.host);
+}
+function fly() {
+  if (backend === 'lite') { if (window.MM3DLite) window.MM3DLite.fly(); return; }
+  const R = rt; if (!R || R.mode !== 'core') return;
+  R.flyMesh.visible = true; R.st.fly = { t0: R.stage.time, from: new T.Vector3(3.2, 3.6, 1.5) }; R.boost();
+}
+
+/* ───────────────────────── 退路：輕量版 ───────────────────────── */
+function toLite(why) {
+  backend = 'lite'; destroy();
+  try { document.documentElement.setAttribute('data-mm3d', 'lite:' + why); } catch (e) { /* 略過 */ }
+  if (last && last.el && last.el.isConnected) liteMount(seq);
   return true;
 }
-function vis() { if (!ctx) return; /* requestAnimationFrame 在背景本來就會停，這裡不用額外處理 */ }
-function unmount() { if (ctx) { ctx.stop(); ctx = null; } }
-function fly() { if (ctx && ctx.fly) ctx.fly(); }
+function liteMount(my) {
+  const go = () => {
+    if (my !== seq || !last || !last.el.isConnected || !window.MM3DLite) return false;
+    const ok = window.MM3DLite.mount(last.el, last.mode, last.graph, last.cb);
+    if (ok) { const fb = last.el.querySelector('.mm-fallback'); if (fb) fb.remove(); }
+    return ok;
+  };
+  if (window.MM3DLite) return go() ? true : false;
+  import('./memory-3d-lite.js').then(go, (e) => console.warn('[MM3D] 輕量版也載不起來', e));
+  return 'async';
+}
 
-window.MM3D = { mount, unmount, fly };
+window.MM3D = {
+  mount, unmount, fly,
+  get backend() { return backend; },
+  /** 測試與除錯用：目前的場景 */
+  get rt() { return rt; },
+  /** 強制改用輕量版（測試退路用） */
+  useLite() { toLite('forced'); }
+};
 window.dispatchEvent(new Event('mm3d-ready'));
