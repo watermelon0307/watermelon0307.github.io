@@ -7,27 +7,30 @@ import { toast, sheet, closeSheet, sheetOpen, svg } from './space-ui.js';
 import { createWeather, WEATHER } from './space-fx.js';
 import { createAudio } from './space-audio.js';
 import { createPhoto } from './space-photo.js';
+import * as Collect from './space-collect.js';
 
 const T = W3D.T;
 const $ = (s) => document.querySelector(s);
 const sp = $('#sp'), q = new URLSearchParams(location.search);
 const clamp = W3D.util.clamp, TAU = Math.PI * 2;
 const ROOMS = {
-  ocean: { zh: '深海夢遊', en: 'OCEAN DREAM', theme: 'abyss', ready: true, load: () => import('./space-room-ocean.js'), g: ['#0d3a78', '#02081c'], note: '深藍玻璃、海底觀景窗、珍珠與水母' },
-  vapor: { zh: '蒸汽夢境', en: 'VAPOR DREAM', theme: 'vapor', ready: false, g: ['#b58cff', '#2a1250'], note: '虹彩玻璃、透明流體與懸浮雕塑' },
-  christmas: { zh: '聖誕雪屋', en: 'CHRISTMAS CHALET', theme: 'christmas', ready: false, g: ['#c4382f', '#14301f'], note: '聖誕樹、壁爐、玻璃雪球與雪景窗' },
-  valentine: { zh: '巧克力信屋', en: 'CHOCOLATE LETTERS', theme: 'valentine', ready: false, g: ['#9a5a3c', '#2c1410'], note: '可可棕、奶油粉、復古信件與緞帶' },
-  gothic: { zh: '薔薇夜宴', en: 'ROSE NOCTURNE', theme: 'gothic', ready: false, g: ['#8a1830', '#12060c'], note: '酒紅絲絨、黑色大理石與玻璃薔薇' }
+  ocean: { zh: '深海夢遊', en: 'OCEAN DREAM', theme: 'abyss', ready: true, load: () => import('./space-room-ocean.js'), g: ['#0d3a78', '#02081c'], night: '#030a1a', ac: '127,227,255', note: '深藍玻璃、海底觀景窗、珍珠與水母' },
+  vapor: { zh: '蒸汽夢境', en: 'VAPOR DREAM', theme: 'vapor', ready: true, load: () => import('./space-room-vapor.js'), g: ['#b58cff', '#2a1250'], night: '#0e0820', ac: '216,180,255', note: '虹彩玻璃、透明流體與懸浮雕塑' },
+  christmas: { zh: '聖誕雪屋', en: 'CHRISTMAS CHALET', theme: 'christmas', ready: true, load: () => import('./space-room-christmas.js'), g: ['#c4382f', '#14301f'], night: '#07140e', ac: '255,196,120', note: '聖誕樹、壁爐、玻璃雪球與雪景窗' },
+  valentine: { zh: '巧克力信屋', en: 'CHOCOLATE LETTERS', theme: 'valentine', ready: true, load: () => import('./space-room-chocolate.js'), g: ['#9a5a3c', '#2c1410'], night: '#1e0e0a', ac: '255,184,196', note: '可可棕、奶油粉、復古信件與緞帶' },
+  gothic: { zh: '薔薇夜宴', en: 'ROSE NOCTURNE', theme: 'gothic', ready: true, load: () => import('./space-room-rose.js'), g: ['#8a1830', '#12060c'], night: '#0a0308', ac: '255,196,150', note: '酒紅絲絨、黑色大理石與玻璃薔薇' }
 };
 const host = (() => { try { return window.WOS && window.WOS.host; } catch (e) { return null; } })();
 const S = Store.get();
 const live = { night: 0, nightTarget: 0, weather: 'clear', mode: 'live', awake: 1 };
-let stage, def, room, ctx, weather, audio = null, photo = null, roomId = S.room in ROOMS && ROOMS[S.room].ready ? S.room : 'ocean';
+let stage, def, room, ctx, weather, audio = null, photo = null, roomId = (q.get('room') in ROOMS && ROOMS[q.get('room')].ready ? q.get('room') : S.room in ROOMS && ROOMS[S.room].ready ? S.room : 'ocean');
 let furn = [], byId = new Map(), supports = [], floorMesh = null, selected = null, movingF = null, drag = null, lastTap = null, pendingOpen = 0, introRunning = false, introSkip = null;
 let rs = null;                                   // 這個房間的存檔
 const pet = { data: null };
 
 const say = (m, ms) => toast(m, ms);
+/** 累加互動統計；達標就解鎖收藏品（見 space-collect.js）。 */
+function stat(name, n = 1) { const got = Collect.bump(name, n); got.forEach((c, i) => setTimeout(() => { say('解鎖收藏：' + c.name); audio && audio.sfx('chime'); }, 600 + i * 2400)); return got; }
 const setMode = (m) => { live.mode = m; sp.dataset.mode = m; };
 const reduced = () => W3D.reduced;
 
@@ -38,7 +41,8 @@ async function boot() {
   setMode('intro');
   try { pet.data = window.PetStore ? window.PetStore.load() : null; } catch (e) { pet.data = null; }
   const mod = await ROOMS[roomId].load();
-  def = mod.default; rs = Store.roomState(roomId);
+  def = mod.default; rs = Store.roomState(roomId); if (S.room !== roomId) { S.room = roomId; Store.save(true); }
+  sp.dataset.room = roomId;
   theme(def.palette);
   $('#spen').textContent = def.en; $('#spzh').textContent = def.zh; document.title = def.zh;
 
@@ -49,9 +53,9 @@ async function boot() {
   stage.stop();                                 // 建置期間先不畫（半成品每幀都要編譯新的 shader）
   stage.rig.define('home', def.camera.home); stage.rig.jump(def.camera.home);
   if (stage.rig.drift) stage.rig.drift(reduced() ? false : { amp: 0.04, speed: 0.12 });
-  audio = createAudio({ W3D, stage });
+  audio = createAudio({ W3D, stage, theme: def.audioTheme || 'ocean' });
   const root = new T.Group(); root.name = 'room'; stage.scene.add(root);
-  ctx = { openWeather: () => weatherSheet(), openRooms: () => roomsSheet(), W3D, T, stage, scene: stage.scene, root, store: Store, rs, live, audio, say, toast, sheet, closeSheet, pet, host, q, reduced, quality: W3D.Q, openApp, focusOn: focusFly, shot };
+  ctx = { openWeather: () => weatherSheet(), openRooms: () => roomsSheet(), W3D, T, stage, scene: stage.scene, root, store: Store, rs, live, audio, say, toast, sheet, closeSheet, pet, host, q, reduced, quality: W3D.Q, openApp, focusOn: focusFly, shot, stat, roomId, def, ROOMS };
   weather = createWeather({ T, W3D, parent: stage.scene, tint: def.palette.rain, snowTint: def.palette.snow, center: [0, 5, 0], onThunder: () => { audio && audio.sfx('thunder'); } });
   ctx.weather = weather;
   room = await def.build(ctx);
@@ -59,6 +63,7 @@ async function boot() {
   supports = room.supports || [];
   floorMesh = room.floor;
   furn.forEach((f) => { f.group.userData.fid = f.id; f.group.traverse((o) => { o.userData.fidRoot = f.id; }); applyLayout(f); });
+  await restoreMix();
   audio && room.audio && room.audio(audio);
   wireStage(); wireHUD();
   applyDecor(true);
@@ -288,13 +293,13 @@ async function shakeF(f) {
     const base = new T.Vector3(); new T.Box3().setFromObject(f.group).getCenter(base);
     const top = new T.Box3().setFromObject(f.group).max.y;
     for (let i = 0; i < 6; i++) {
-      const m = new T.Mesh(new T.SphereGeometry(0.075, 20, 14), W3D.mat.pearl()); m.castShadow = true; m.userData.noPick = true; root0().add(m);
+      const m = (def.shake && def.shake.make) ? def.shake.make(W3D, T) : new T.Mesh(new T.SphereGeometry(0.075, 20, 14), W3D.mat.pearl()); m.castShadow = true; m.userData.noPick = true; root0().add(m);
       const b = phys.addBall({ radius: 0.075, pos: [base.x + (Math.random() - 0.5) * 0.5, Math.min(top, 1.4) + 0.1 + i * 0.05, base.z + (Math.random() - 0.5) * 0.5], restitution: 0.55, friction: 0.35, density: 1.2, mesh: m });
       try { b.body.setLinvel({ x: (Math.random() - 0.5) * 2, y: 1.2, z: (Math.random() - 0.5) * 2 }, true); } catch (er) { /* 略過 */ }
       pearls.push({ m, b, t: 0 });
     }
     setTimeout(() => { const gone = pearls.splice(0, 6); gone.forEach((p) => { W3D.anim.tween(p.m.scale, 0.01, 500, { ease: 'in' }).then(() => { try { phys.remove(p.b); } catch (er) { /* 略過 */ } root0().remove(p.m); p.m.geometry.dispose(); }); }); }, 4200);
-    say('搖出了幾顆珍珠');
+    say((def.shake && def.shake.say) || '搖出了幾顆珍珠');
   } catch (er) { console.warn('[space] 物理載入失敗', er); }
 }
 const root0 = () => ctx.root;
@@ -330,13 +335,14 @@ function renderTray() {
   tray.innerHTML = `<div class="hd"><b>自由裝修</b><span>拖動家具　點選後可旋轉</span></div>
   <div class="tabs">${tabs.map((t) => `<button data-tab="${t}" class="${t === decoTab ? 'on' : ''}">${names[t] || t}</button>`).join('')}</div>
   <div class="sw">${list.map((o) => `<button data-id="${o.id}" class="${(rs[decoTab] || list[0].id) === o.id ? 'on' : ''}" aria-label="${o.name}"><i style="background:${o.css}"></i>${o.name}</button>`).join('')}</div>
-  <div class="acts"><button data-do="reset">還原擺設</button><button class="pri" data-do="done">完成</button></div>`;
+  <div class="acts"><button data-do="reset">還原擺設</button><button data-do="mix">混搭</button><button class="pri" data-do="done">完成</button></div>`;
 }
 $('#sptray').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return; audio && audio.sfx('tap');
   if (b.dataset.tab) { decoTab = b.dataset.tab; renderTray(); }
   else if (b.dataset.id) { rs[decoTab] = b.dataset.id; Store.save(); applyDecor(); renderTray(); }
   else if (b.dataset.do === 'done') openDeco(false);
+  else if (b.dataset.do === 'mix') collectSheet('mix');
   else if (b.dataset.do === 'reset') {
     furn.forEach((f) => { delete rs.layout[f.id]; applyLayout(f, true); }); Store.save(); say('擺設已還原');
   }
@@ -377,16 +383,23 @@ function weatherSheet() {
 function roomsSheet() {
   const ids = Object.keys(ROOMS), cur = roomId;
   const s = sheet(`<h2>切換房間</h2><p class="sub">五個開場對應五個房間；擺設與天氣各自存檔。</p>
-    <div class="rooms">${ids.map((id) => { const r = ROOMS[id]; return `<button class="room" data-r="${id}" ${r.ready ? '' : 'disabled'} style="background:linear-gradient(150deg, ${r.g[0]}, ${r.g[1]})"><em>${id === cur ? '目前' : r.ready ? '前往' : '即將開放'}</em><b>${r.zh}</b><small>${r.en}</small></button>`; }).join('')}</div>`);
-  s.el.addEventListener('click', (e) => { const b = e.target.closest('[data-r]'); if (!b || b.disabled) return; if (b.dataset.r === cur) { closeSheet(); return; } });
+    <div class="rooms">${ids.map((id, i) => { const r = ROOMS[id]; return `<button class="room ${id === cur ? 'cur' : ''}" data-r="${id}" ${r.ready ? '' : 'disabled'} style="--i:${i};background:linear-gradient(150deg, ${r.g[0]}, ${r.g[1]})"><em>${id === cur ? '目前' : r.ready ? '前往' : '即將開放'}</em><b>${r.zh}</b><small>${r.en}</small><span>${r.note}</span></button>`; }).join('')}</div>`);
+  s.el.addEventListener('click', (e) => { const b = e.target.closest('[data-r]'); if (!b || b.disabled) return; if (b.dataset.r === cur) { closeSheet(); return; } switchRoom(b.dataset.r); });
+}
+/** 換房間：夜色先蓋住這一間，存好目前的狀態，再載入另一間（每間房各自存檔；到了新房間播短版甦醒）。 */
+function switchRoom(id) {
+  const r = ROOMS[id]; if (!r || !r.ready) return;
+  closeSheet(); Store.save(true); S.room = id; Store.save(true);
+  const veil = $('#spveil'); veil.style.background = r.night; sp.style.setProperty('--ac', r.ac); $('#spcap').textContent = r.zh; veil.classList.remove('off'); audio && audio.sfx('whoosh');
+  setTimeout(() => { location.replace('Space.html?room=' + id + (q.get('q') ? '&q=' + q.get('q') : '')); }, reduced() ? 60 : 720);
 }
 function moreSheet() {
   const sw = (id, on) => `<span class="sw2 ${on ? 'on' : ''}" data-sw="${id}" role="switch" aria-checked="${on}"></span>`;
   const row = (id, t, sub, on) => `<button class="li" data-row="${id}"><span class="t"><b>${t}</b><small>${sub}</small></span>${sw(id, on)}</button>`;
   const s = sheet(`<h2>房間設定</h2><p class="sub">${def.zh} · 擺設、天氣與時間都存在這台裝置。</p>
     <div class="list">
-      ${row('sound', '空間音訊', '靠近水族箱、收音機、窗戶時聲音會變大', S.sound)}
-      ${row('amb', '深海環境音', '低頻水流、氣泡與遠方鯨歌', rs.amb !== false)}
+      ${row('sound', '空間音訊', def.soundSub || '靠近水族箱、收音機、窗戶時聲音會變大', S.sound)}
+      ${row('amb', def.ambLabel || '深海環境音', def.ambSub || '低頻水流、氣泡與遠方鯨歌', rs.amb !== false)}
       ${row('start', '開機後先進房間', '播完開場動畫，直接進這個房間', S.start === 'room')}
     </div>
     <p class="lbl">畫質</p>
@@ -422,6 +435,7 @@ function wireHUD() {
     else if (a === 'deco') openDeco(live.mode !== 'deco');
     else if (a === 'photo') openPhoto();
     else if (a === 'more') moreSheet();
+    else if (a === 'collect') collectSheet();
     else if (a === 'weather') weatherSheet();
     else if (a === 'rooms') roomsSheet();
     else if (a === 'skip' && introSkip) introSkip();
@@ -481,6 +495,80 @@ async function intro(force, replay) {
     await wait(1400);
   }
   finish();
+}
+
+/* ───────────────────────── 主題混搭與模型收藏 ───────────────────────── */
+const mixSrc = new Map();
+async function mixSource(theme) {
+  if (mixSrc.has(theme)) return mixSrc.get(theme);
+  const d = theme === roomId ? def : (await ROOMS[theme].load()).default;
+  const src = { d, table: d.matTable ? d.matTable(W3D, T) : {}, cache: new Map() }; mixSrc.set(theme, src); return src;
+}
+async function loadMixModel(theme, item) {
+  const src = await mixSource(theme), canon = src.d.canon || {};
+  const m = await W3D.assets.model('../assets/models/space/' + src.d.dir + '/' + item.glb + '.glb');
+  m.traverse((o) => { if (o.isMesh && o.material) { if (canon[o.material.name]) o.material.name = canon[o.material.name]; o.userData.mn = o.material.name; } });
+  W3D.assets.applyMaterials(m, src.table, { cache: src.cache });
+  m.traverse((o) => { if (o.isMesh) o.castShadow = item.kind !== 'surface'; });
+  return m;
+}
+function freeSpot(f) {
+  const B = room.bounds;
+  for (let r = 0; r <= 3.2; r += 0.5) for (let a = 0; a < 12; a++) { const ang = a * Math.PI / 6 + r, x = clamp(Math.cos(ang) * r * 1.2 - 0.2, B.minX + 0.5, B.maxX - 0.5), z = clamp(Math.sin(ang) * r * 0.9 + 0.2, B.minZ + 0.5, B.maxZ - 0.5); if (!blocked(f, x, z, 0)) return { x, z }; }
+  return { x: 0, z: 0 };
+}
+async function spawnMix(rec, fresh) {
+  const isCol = rec.theme === 'collect', item = isCol ? Collect.COLLECT.find((c) => c.id === rec.item) : (Collect.MIX[rec.theme] || []).find((x) => x.id === rec.item);
+  if (!item) return null;
+  const g = new T.Group(); g.name = 'f:' + rec.id;
+  if (isCol) { g.add(Collect.buildProp(T, W3D, item.id)); }
+  else { g.add(await loadMixModel(rec.theme, item)); }
+  const sc = isCol ? 2.2 : item.scale || 0.6, kind = isCol ? 'surface' : item.kind || 'floor';
+  g.scale.setScalar(sc); ctx.root.add(g);
+  const fp = isCol ? item.fp * 1.2 : (item.fp || [0.8, 0.8]);
+  const f = { id: rec.id, name: item.name, kind, group: g, footprint: Array.isArray(fp) ? fp : [fp, fp], home: { x: 0, y: 0, z: 0, ry: 0 }, tip: item.tip || (isCol ? item.hint + '，解鎖的收藏品。' : '從' + Collect.THEME_NAME[rec.theme] + '搬來的擺件。'), mix: true, def: { scale: sc }, theme: rec.theme };
+  const coffee = byId.get('coffee');
+  if (kind === 'surface' && coffee) { const k = (rs.mix || []).findIndex((m) => m.id === rec.id); f.home = { x: coffee.group.position.x + (k % 3 - 1) * 0.28, z: coffee.group.position.z + 0.28 * (Math.floor(k / 3) % 2 ? 1 : -1), y: coffee.topY || 0.44, ry: 0, on: 'coffee' }; }
+  else { const sp = freeSpot(f); f.home = { x: sp.x, y: 0, z: sp.z, ry: 0 }; }
+  f.act = async (c, ff) => { audio && audio.sfx('chime'); const y0 = ff.group.position.y; await W3D.anim.tween(ff.group.position, { y: y0 + 0.16 }, 180, { ease: 'out' }); W3D.anim.tween(ff.group.position, { y: y0 }, 420, { ease: 'outBack' }); stat('mix'); say(ff.name); return false; };
+  f.actions = [{ id: 'rm', n: '收回', fn: () => removeMix(f) }];
+  f.group.userData.fid = f.id; f.group.traverse((o) => { o.userData.fidRoot = f.id; });
+  furn.push(f); byId.set(f.id, f);
+  applyLayout(f);
+  if (fresh) { g.scale.setScalar(0.01); W3D.anim.tween(g.scale, sc, 500, { ease: 'outBack' }); saveLayout(f); }
+  return f;
+}
+async function addMix(theme, itemId) {
+  rs.mix = rs.mix || []; const rec = { id: 'mix:' + theme + ':' + itemId + ':' + Date.now().toString(36), theme, item: itemId };
+  rs.mix.push(rec); Store.save();
+  const f = await spawnMix(rec, true); if (!f) { rs.mix.pop(); return; }
+  audio && audio.sfx('plop'); say('已放進房間：' + f.name); stat('mix');
+}
+function removeMix(f) {
+  hideCard(); rs.mix = (rs.mix || []).filter((m) => m.id !== f.id); delete rs.layout[f.id]; Store.save();
+  W3D.anim.tween(f.group.scale, 0.01, 260, { ease: 'in' }).then(() => { ctx.root.remove(f.group); W3D.disposeTree && W3D.disposeTree(f.group); });
+  const i = furn.indexOf(f); if (i >= 0) furn.splice(i, 1); byId.delete(f.id); say('已收回：' + f.name); audio && audio.sfx('switch');
+}
+async function restoreMix() { for (const rec of (rs.mix || []).slice()) { try { await spawnMix(rec, false); } catch (e) { console.warn('[space] mix', rec.id, e); } } }
+
+function collectSheet(tab = 'mix') {
+  const st = Collect.stats(), all = Collect.COLLECT, got = all.filter((c) => Collect.unlocked(c.id)).length;
+  const themeCss = (t) => `linear-gradient(150deg, ${Collect.THEME_CSS[t][0]}, ${Collect.THEME_CSS[t][1]})`;
+  const mixHtml = () => Object.keys(Collect.MIX).map((t, ti) => `<div class="mixgrp" style="--i:${ti}"><div class="mh"><i style="background:${themeCss(t)}"></i><b>${Collect.THEME_NAME[t]}</b>${t === roomId ? '<em>這間</em>' : ''}</div>
+    <div class="mrow">${Collect.MIX[t].map((it) => `<button data-mix="${t}:${it.id}"><span>${it.name}</span><small>放進房間</small></button>`).join('')}</div></div>`).join('');
+  const colHtml = () => `<div class="cgrid">${all.map((c, i) => { const n = Math.min(c.n, st[c.stat] || 0), ok = Collect.unlocked(c.id), pct = Math.round(n / c.n * 100);
+    return `<div class="citem ${ok ? 'ok' : ''}" style="--i:${i};--bg:${themeCss(c.theme)}"><div class="cv"><i></i><em>${c.kind === 'festive' ? '節慶' : '特殊'}</em></div><b>${ok ? c.name : '？？？'}</b><small>${ok ? Collect.THEME_NAME[c.theme] : c.hint}</small>
+      ${ok ? `<button data-col="${c.id}">擺放</button>` : `<div class="pg"><i style="width:${pct}%"></i></div><span>${n} / ${c.n}</span>`}</div>`; }).join('')}</div>`;
+  const s = sheet(`<h2>收藏與混搭</h2><p class="sub">五個主題的家具可以互相擺放；互動累積到次數，會解鎖特殊家具與節慶擺件。</p>
+    <div class="seg" id="spct"><button data-t="mix" class="${tab === 'mix' ? 'on' : ''}">混搭擺設</button><button data-t="col" class="${tab === 'col' ? 'on' : ''}">模型收藏 ${got}/${all.length}</button></div><div class="pane" id="sppane">${tab === 'mix' ? mixHtml() : colHtml()}</div>`, { cls: 'collect' });
+  const pane = s.el.querySelector('#sppane');
+  s.el.addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) return; audio && audio.start();
+    if (b.dataset.t) { s.el.querySelectorAll('#spct button').forEach((x) => x.classList.toggle('on', x === b)); pane.classList.remove('in'); void pane.offsetWidth; pane.innerHTML = b.dataset.t === 'mix' ? mixHtml() : colHtml(); pane.classList.add('in'); audio && audio.sfx('tap'); }
+    else if (b.dataset.mix) { const [t, id] = b.dataset.mix.split(':'); b.disabled = true; b.firstElementChild.textContent = '載入中…'; closeSheet(); await addMix(t, id); }
+    else if (b.dataset.col) { closeSheet(); await addMix('collect', b.dataset.col); }
+  });
+  pane.classList.add('in');
 }
 
 function dispose() { try { audio && audio.dispose(); weather && weather.dispose(); room && room.dispose && room.dispose(); stage && stage.dispose(); } catch (e) { /* 略過 */ } }

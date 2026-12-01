@@ -274,7 +274,8 @@
         var spaceCfg = get('warmth.space.v1');
         if (host && host.nav && spaceCfg && spaceCfg.start === 'room' && !(SS && SS.getItem('warmth.space.auto'))) {
           try { SS && SS.setItem('warmth.space.auto', '1'); } catch (e) {}
-          setTimeout(function () { try { host.nav(urlFor('Space', '?intro=full'), { from: null }); } catch (e) {} }, 140);
+          var ROOM = { abyss: 'ocean', vapor: 'vapor', christmas: 'christmas', valentine: 'valentine', gothic: 'gothic' };
+          setTimeout(function () { try { host.nav(urlFor('Space', '?intro=full&room=' + (ROOM[th] || 'ocean')), { from: null }); } catch (e) {} }, 140);
         }
       } catch (e) {}
     }).observe(desk, { attributes: true, attributeFilter: ['class'] });

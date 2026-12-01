@@ -185,3 +185,38 @@
 @media (prefers-reduced-motion: reduce) {
   #sp * { transition-duration: .01s !important; animation-duration: .01s !important; animation-iteration-count: 1 !important; }
 }
+
+/* —— 房間切換：每間房的小說明 —— */
+.sp-sheet .room span { position: relative; margin-top: 6px; font: 400 10.5px/1.45 var(--sans); letter-spacing: .05em; opacity: .72; max-width: 92%; }
+.sp-sheet .room { animation: sproom .7s var(--ease) both; animation-delay: calc(var(--i, 0) * 60ms + 120ms); }
+@keyframes sproom { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+.sp-sheet .room.cur { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .55), 0 0 30px -8px rgba(var(--ac), .7); }
+.sp-sheet .room::after { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 90% at 20% 0%, rgba(255, 255, 255, .22), transparent 55%); pointer-events: none; }
+
+/* —— 收藏與混搭 —— */
+.sp-sheet.collect .pane { margin-top: 14px; opacity: 0; transform: translateY(8px); }
+.sp-sheet.collect .pane.in { opacity: 1; transform: none; transition: opacity .5s var(--ease), transform .7s var(--ease); }
+.mixgrp { margin-bottom: 16px; animation: spmix .6s var(--ease) both; animation-delay: calc(var(--i, 0) * 70ms); }
+@keyframes spmix { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.mixgrp .mh { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.mixgrp .mh i { width: 22px; height: 22px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+.mixgrp .mh b { font: 600 13px/1 var(--serif); letter-spacing: .18em; }
+.mixgrp .mh em { font: 500 9.5px/1 var(--sans); font-style: normal; letter-spacing: .1em; padding: 4px 8px; border-radius: 8px; background: rgba(var(--ac), .18); color: rgb(var(--ac)); }
+.mixgrp .mrow { display: flex; gap: 8px; flex-wrap: wrap; }
+.mixgrp .mrow button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 96px; padding: 10px 14px; border-radius: 16px; background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px var(--line); transition: transform .35s var(--spring), background .3s; text-align: left; }
+.mixgrp .mrow button:active { transform: scale(.95); background: rgba(var(--ac), .16); }
+.mixgrp .mrow button span { font: 500 13px/1.2 var(--sans); letter-spacing: .06em; }
+.mixgrp .mrow button small { font: 400 10px/1 var(--sans); color: rgb(var(--ac)); letter-spacing: .08em; }
+.cgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.citem { position: relative; padding: 10px 12px 12px; border-radius: 20px; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 4px; animation: spmix .6s var(--ease) both; animation-delay: calc(var(--i, 0) * 45ms); overflow: hidden; }
+.citem .cv { position: relative; height: 64px; margin: -2px -4px 6px; border-radius: 14px; background: var(--bg); filter: grayscale(1) brightness(.55); transition: filter .6s var(--ease); display: grid; place-items: center; overflow: hidden; }
+.citem.ok .cv { filter: none; }
+.citem .cv i { width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, .9), rgba(255, 255, 255, .25) 55%, transparent 72%); }
+.citem .cv em { position: absolute; left: 8px; top: 8px; font: 500 9px/1 var(--sans); font-style: normal; letter-spacing: .1em; padding: 4px 7px; border-radius: 7px; background: rgba(0, 0, 0, .4); }
+.citem b { font: 600 13.5px/1.25 var(--serif); letter-spacing: .1em; }
+.citem small { font: 400 10.5px/1.45 var(--sans); color: var(--dim); letter-spacing: .03em; min-height: 30px; }
+.citem .pg { height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .12); margin-top: 4px; overflow: hidden; }
+.citem .pg i { display: block; height: 100%; border-radius: 2px; background: rgb(var(--ac)); transition: width .8s var(--ease); }
+.citem > span { font: 500 10px/1 var(--mono); color: var(--dim); letter-spacing: .08em; }
+.citem button { height: 34px; margin-top: 4px; border-radius: 17px; background: rgb(var(--ac)); color: #021528; font: 600 12px/1 var(--sans); letter-spacing: .12em; transition: transform .3s var(--spring); }
+.citem button:active { transform: scale(.94); }

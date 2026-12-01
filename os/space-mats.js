@@ -42,101 +42,114 @@ export function oceanTable(W3D) {
 const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
 const FONT = '"PingFang TC","Noto Sans TC","Microsoft JhengHei",-apple-system,sans-serif';
 
-/** 螢幕貼圖：每種有 { w, h, draw(ctx, t, st) }；make() 回傳 { tex, canvas, redraw(t, st) }。GLB 的 UV 是 V 朝下，所以 flipY=false。 */
+/** 螢幕主題：每個房間給自己的色彩與文案（沒給的欄位用深海夢遊的）。 */
+export const OCEAN_TH = {
+  name: '深海夢遊', bg: ['#0d3a78', '#1c7aa8', '#0a2250'], glow: '160,230,255', acc: ['#7fe3ff', '#ffb3d9', '#ffd98a', '#c9b8ff', '#9be7c8'], ink: '#bff3ff', panel: 'rgba(8,22,50,.78)', bar: 'rgba(8,24,56,.55)',
+  deskTag: '熱門話題 · 深海夢遊', posts: ['今晚的鯨歌好像更近了', '有人在珊瑚礁撿到一枚珍珠', '水母燈要不要一起點亮？', '週末一起去看海底日出'],
+  tvTitle: '深海紀錄片  ·  鯨歌', tvBg: ['#2aa6c9', '#0f5c9c', '#041a44'], tvScene: null,
+  phoneBg: ['#1768c4', '#0b3a86', '#04163a'], phoneGlow: '140,235,255', phoneRows: [['TA', '今天的海好安靜，你呢？'], ['群聊', '[圖片] 水母燈亮了'], ['信箱', '收到一封新信']],
+  consoleBg: '#0a1a3a', dialName: '深海電台', dialBg: ['#f7e9c8', '#e6cf9e'], easelBg: ['#fbe3c4', '#f7a98d', '#3b8fcf', '#0a2f6e'], easelArt: null, easelTitle: 'Ocean Dream · no.7'
+};
+
+/** 螢幕貼圖：每種有 { w, h, draw(g, w, h, t, st, th) }；make() 回傳 { tex, canvas, redraw(t, st) }。GLB 的 UV 是 V 朝下，所以 flipY=false。 */
 export const SCREENS = {
   desk: {
     w: 640, h: 384,
-    draw(g, w, h, t) {
-      const bg = g.createLinearGradient(0, 0, w, h); bg.addColorStop(0, '#0d3a78'); bg.addColorStop(0.6, '#1c7aa8'); bg.addColorStop(1, '#0a2250'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 14; i++) { const x = (i * 97 + 30) % w, y = (i * 53 + 120) % h, r = 18 + (i % 4) * 14; const rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, 'rgba(160,230,255,.28)'); rg.addColorStop(1, 'rgba(160,230,255,0)'); g.fillStyle = rg; g.fillRect(x - r, y - r, r * 2, r * 2); }
-      g.fillStyle = 'rgba(8,24,56,.55)'; g.fillRect(0, 0, w, 34);
-      g.fillStyle = '#bff3ff'; g.font = `600 17px ${FONT}`; g.textBaseline = 'middle'; g.fillText('ANGEL.NET', 16, 17);
-      g.font = `400 14px ${FONT}`; g.fillStyle = 'rgba(220,240,255,.8)'; g.textAlign = 'right'; g.fillText('21:07  ·  ◉ 在線', w - 14, 17); g.textAlign = 'left';
-      rr(g, 54, 56, 420, 250, 14); g.fillStyle = 'rgba(8,22,50,.78)'; g.fill(); g.strokeStyle = 'rgba(160,220,255,.35)'; g.lineWidth = 1.5; g.stroke();
+    draw(g, w, h, t, st, th) {
+      const bg = g.createLinearGradient(0, 0, w, h); bg.addColorStop(0, th.bg[0]); bg.addColorStop(0.6, th.bg[1]); bg.addColorStop(1, th.bg[2]); g.fillStyle = bg; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 14; i++) { const x = (i * 97 + 30) % w, y = (i * 53 + 120) % h, r = 18 + (i % 4) * 14; const rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, `rgba(${th.glow},.28)`); rg.addColorStop(1, `rgba(${th.glow},0)`); g.fillStyle = rg; g.fillRect(x - r, y - r, r * 2, r * 2); }
+      g.fillStyle = th.bar; g.fillRect(0, 0, w, 34);
+      g.fillStyle = th.ink; g.font = `600 17px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText('ANGEL.NET', 16, 17);
+      g.font = `400 14px ${FONT}`; g.fillStyle = 'rgba(235,240,250,.8)'; g.textAlign = 'right'; g.fillText('21:07  ·  ◉ 在線', w - 14, 17); g.textAlign = 'left';
+      rr(g, 54, 56, 420, 250, 14); g.fillStyle = th.panel; g.fill(); g.strokeStyle = `rgba(${th.glow},.35)`; g.lineWidth = 1.5; g.stroke();
       g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(54, 56, 420, 34);
-      g.fillStyle = '#dff6ff'; g.font = `500 15px ${FONT}`; g.fillText('熱門話題 · 深海夢遊', 72, 74);
-      [['今晚的鯨歌好像更近了', 108, '#7fe3ff'], ['有人在珊瑚礁撿到一枚珍珠', 152, '#ffb3d9'], ['水母燈要不要一起點亮？', 196, '#c9b8ff'], ['週末一起去看海底日出', 240, '#ffd98a']].forEach(([s, y, c]) => {
-        g.fillStyle = c; g.beginPath(); g.arc(84, y + 8, 12, 0, 7); g.fill(); g.fillStyle = 'rgba(235,246,255,.92)'; g.font = `400 16px ${FONT}`; g.fillText(s, 108, y + 8);
+      g.fillStyle = '#fff'; g.font = `500 15px ${FONT}`; g.fillText(th.deskTag, 72, 74);
+      th.posts.forEach((s, i) => { const y = 108 + i * 44, c = th.acc[i % th.acc.length];
+        g.fillStyle = c; g.beginPath(); g.arc(84, y + 8, 12, 0, 7); g.fill(); g.fillStyle = 'rgba(245,248,255,.92)'; g.font = `400 16px ${FONT}`; g.fillText(s, 108, y + 8);
         g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(72, y + 30, 384, 1); });
-      rr(g, 492, 56, 94, 120, 12); g.fillStyle = 'rgba(8,22,50,.7)'; g.fill();
-      for (let i = 0; i < 3; i++) { g.fillStyle = ['#7fe3ff', '#ffb3d9', '#ffd98a'][i]; g.beginPath(); g.arc(520, 86 + i * 34, 9, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(538, 84 + i * 34, 36, 4); }
-      g.fillStyle = 'rgba(8,24,56,.7)'; rr(g, w / 2 - 130, h - 52, 260, 40, 20); g.fill();
-      ['#7fe3ff', '#ffb3d9', '#ffd98a', '#c9b8ff', '#9be7c8'].forEach((c, i) => { g.fillStyle = c; rr(g, w / 2 - 108 + i * 46, h - 44, 28, 24, 8); g.fill(); });
-      if (Math.floor(t * 2) % 2) { g.fillStyle = '#bff3ff'; g.fillRect(84, 270, 2, 18); }
+      rr(g, 492, 56, 94, 120, 12); g.fillStyle = th.panel; g.fill();
+      for (let i = 0; i < 3; i++) { g.fillStyle = th.acc[i]; g.beginPath(); g.arc(520, 86 + i * 34, 9, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(538, 84 + i * 34, 36, 4); }
+      g.fillStyle = th.bar; rr(g, w / 2 - 130, h - 52, 260, 40, 20); g.fill();
+      th.acc.forEach((c, i) => { g.fillStyle = c; rr(g, w / 2 - 108 + i * 46, h - 44, 28, 24, 8); g.fill(); });
+      if (Math.floor(t * 2) % 2) { g.fillStyle = th.ink; g.fillRect(84, 270, 2, 18); }
     }
   },
   tv: {
     w: 640, h: 360,
-    draw(g, w, h, t) {
-      const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#2aa6c9'); bg.addColorStop(0.5, '#0f5c9c'); bg.addColorStop(1, '#041a44'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 5; i++) { const x = 90 + i * 120 + Math.sin(t * 0.4 + i) * 30; g.save(); g.globalAlpha = 0.12; g.fillStyle = '#bff3ff'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 60, 0); g.lineTo(x + 20, h); g.lineTo(x - 70, h); g.closePath(); g.fill(); g.restore(); }
-      // 鯨魚剪影
-      const wx = (t * 18) % (w + 400) - 200, wy = 170 + Math.sin(t * 0.6) * 12;
-      g.save(); g.translate(wx, wy); g.fillStyle = 'rgba(2,14,40,.9)'; g.beginPath(); g.ellipse(0, 0, 130, 38, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(-110, -4); g.quadraticCurveTo(-170, -50 + Math.sin(t * 2) * 8, -190, -22); g.quadraticCurveTo(-160, -12, -150, 4); g.fill(); g.restore();
-      for (let i = 0; i < 18; i++) { const x = (i * 71) % w, y = h - ((t * 24 + i * 43) % h); g.strokeStyle = 'rgba(210,245,255,.5)'; g.lineWidth = 1.2; g.beginPath(); g.arc(x, y, 3 + (i % 4), 0, 7); g.stroke(); }
+    draw(g, w, h, t, st, th) {
+      const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, th.tvBg[0]); bg.addColorStop(0.5, th.tvBg[1]); bg.addColorStop(1, th.tvBg[2]); g.fillStyle = bg; g.fillRect(0, 0, w, h);
+      if (th.tvScene) th.tvScene(g, w, h, t);
+      else {
+        for (let i = 0; i < 5; i++) { const x = 90 + i * 120 + Math.sin(t * 0.4 + i) * 30; g.save(); g.globalAlpha = 0.12; g.fillStyle = '#bff3ff'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 60, 0); g.lineTo(x + 20, h); g.lineTo(x - 70, h); g.closePath(); g.fill(); g.restore(); }
+        const wx = (t * 18) % (w + 400) - 200, wy = 170 + Math.sin(t * 0.6) * 12;
+        g.save(); g.translate(wx, wy); g.fillStyle = 'rgba(2,14,40,.9)'; g.beginPath(); g.ellipse(0, 0, 130, 38, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(-110, -4); g.quadraticCurveTo(-170, -50 + Math.sin(t * 2) * 8, -190, -22); g.quadraticCurveTo(-160, -12, -150, 4); g.fill(); g.restore();
+        for (let i = 0; i < 18; i++) { const x = (i * 71) % w, y = h - ((t * 24 + i * 43) % h); g.strokeStyle = 'rgba(210,245,255,.5)'; g.lineWidth = 1.2; g.beginPath(); g.arc(x, y, 3 + (i % 4), 0, 7); g.stroke(); }
+      }
       g.fillStyle = 'rgba(2,12,34,.62)'; g.fillRect(0, h - 64, w, 64);
-      g.fillStyle = '#eaf8ff'; g.font = `600 20px ${FONT}`; g.textBaseline = 'middle'; g.fillText('深海紀錄片  ·  鯨歌', 24, h - 40);
-      g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(24, h - 18, w - 48, 4); g.fillStyle = '#7fe3ff'; g.fillRect(24, h - 18, (w - 48) * (((t * 0.012) % 1)), 4);
+      g.fillStyle = '#eaf8ff'; g.font = `600 20px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(th.tvTitle, 24, h - 40);
+      g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(24, h - 18, w - 48, 4); g.fillStyle = th.acc[0]; g.fillRect(24, h - 18, (w - 48) * (((t * 0.012) % 1)), 4);
       g.fillStyle = 'rgba(255,255,255,.75)'; g.font = `500 13px ${FONT}`; g.textAlign = 'right'; g.fillText('WARMTH TV', w - 22, 28); g.textAlign = 'left';
     }
   },
   phone: {
     w: 276, h: 600,
-    draw(g, w, h, t) {
-      const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#1768c4'); bg.addColorStop(0.55, '#0b3a86'); bg.addColorStop(1, '#04163a'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
-      const rg = g.createRadialGradient(w * 0.3, h * 0.25, 0, w * 0.3, h * 0.25, 220); rg.addColorStop(0, 'rgba(140,235,255,.55)'); rg.addColorStop(1, 'rgba(140,235,255,0)'); g.fillStyle = rg; g.fillRect(0, 0, w, h);
+    draw(g, w, h, t, st, th) {
+      const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, th.phoneBg[0]); bg.addColorStop(0.55, th.phoneBg[1]); bg.addColorStop(1, th.phoneBg[2]); g.fillStyle = bg; g.fillRect(0, 0, w, h);
+      const rg = g.createRadialGradient(w * 0.3, h * 0.25, 0, w * 0.3, h * 0.25, 220); rg.addColorStop(0, `rgba(${th.phoneGlow},.55)`); rg.addColorStop(1, `rgba(${th.phoneGlow},0)`); g.fillStyle = rg; g.fillRect(0, 0, w, h);
       const d = new Date(); g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = `200 78px ${FONT}`; g.textBaseline = 'alphabetic'; g.fillText(String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'), w / 2, 150);
-      g.font = `400 16px ${FONT}`; g.fillStyle = 'rgba(230,246,255,.85)'; g.fillText(`${d.getMonth() + 1} 月 ${d.getDate()} 日`, w / 2, 182); g.textAlign = 'left';
-      [['TA', '今天的海好安靜，你呢？', '#ffb3d9'], ['群聊', '[圖片] 水母燈亮了', '#7fe3ff'], ['信箱', '收到一封新信', '#ffd98a']].forEach(([n, s, c], i) => {
-        const y = 230 + i * 78; rr(g, 16, y, w - 32, 66, 18); g.fillStyle = 'rgba(255,255,255,.16)'; g.fill();
+      g.font = `400 16px ${FONT}`; g.fillStyle = 'rgba(240,246,255,.85)'; g.fillText(`${d.getMonth() + 1} 月 ${d.getDate()} 日`, w / 2, 182); g.textAlign = 'left';
+      th.phoneRows.forEach(([n, s], i) => {
+        const y = 230 + i * 78, c = th.acc[(i + 1) % th.acc.length]; rr(g, 16, y, w - 32, 66, 18); g.fillStyle = 'rgba(255,255,255,.16)'; g.fill();
         g.fillStyle = c; g.beginPath(); g.arc(46, y + 33, 17, 0, 7); g.fill();
-        g.fillStyle = '#fff'; g.font = `600 15px ${FONT}`; g.fillText(n, 74, y + 27); g.fillStyle = 'rgba(235,246,255,.82)'; g.font = `400 13.5px ${FONT}`; g.fillText(s, 74, y + 48); });
+        g.fillStyle = '#fff'; g.font = `600 15px ${FONT}`; g.fillText(n, 74, y + 27); g.fillStyle = 'rgba(240,246,255,.82)'; g.font = `400 13.5px ${FONT}`; g.fillText(s, 74, y + 48); });
       g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.arc(46, h - 48, 22, 0, 7); g.fill(); g.beginPath(); g.arc(w - 46, h - 48, 22, 0, 7); g.fill();
     }
   },
   console: {
     w: 220, h: 160,
-    draw(g, w, h, t) {
-      g.fillStyle = '#0a1a3a'; g.fillRect(0, 0, w, h);
-      for (let y = 0; y < 5; y++) for (let x = 0; x < 22; x++) { g.fillStyle = ['#12306a', '#1a4890', '#12306a'][(x + y) % 3]; if ((x * 7 + y * 3) % 5) g.fillRect(x * 10, 100 + y * 12, 10, 12); }
+    draw(g, w, h, t, st, th) {
+      g.fillStyle = th.consoleBg; g.fillRect(0, 0, w, h);
+      for (let y = 0; y < 5; y++) for (let x = 0; x < 22; x++) { g.fillStyle = [th.bg[0], th.bg[1], th.bg[0]][(x + y) % 3]; if ((x * 7 + y * 3) % 5) g.fillRect(x * 10, 100 + y * 12, 10, 12); }
       const f = (x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 6, 6); };
       const fx = (t * 40) % (w + 40) - 20, fy = 60 + Math.sin(t * 3) * 6;
-      [[0, 1], [1, 0], [1, 1], [1, 2], [2, 1], [3, 0], [3, 2], [2, 0], [2, 2]].forEach(([a, b]) => f(fx + a * 6, fy + b * 6, '#ffb14a'));
-      f(fx + 12, fy + 6, '#fff'); for (let i = 0; i < 6; i++) { f(((i * 53 + t * 20) % w), 20 + i * 12, '#7fe3ff'); }
-      g.fillStyle = '#fff'; g.font = `700 12px monospace`; g.fillText('SCORE 0420', 8, 14); if (Math.floor(t * 2) % 2) g.fillText('PRESS START', 62, 90);
+      [[0, 1], [1, 0], [1, 1], [1, 2], [2, 1], [3, 0], [3, 2], [2, 0], [2, 2]].forEach(([a, b]) => f(fx + a * 6, fy + b * 6, th.acc[2]));
+      f(fx + 12, fy + 6, '#fff'); for (let i = 0; i < 6; i++) { f(((i * 53 + t * 20) % w), 20 + i * 12, th.acc[0]); }
+      g.fillStyle = '#fff'; g.font = `700 12px monospace`; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText('SCORE 0420', 8, 14); if (Math.floor(t * 2) % 2) g.fillText('PRESS START', 62, 90);
     }
   },
   dial: {
     w: 300, h: 120,
-    draw(g, w, h, t, st) {
-      const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#f7e9c8'); bg.addColorStop(1, '#e6cf9e'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
-      g.strokeStyle = '#3a2a14'; g.fillStyle = '#3a2a14'; g.lineWidth = 1.5; g.font = `600 12px ${FONT}`; g.textAlign = 'center';
+    draw(g, w, h, t, st, th) {
+      const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, th.dialBg[0]); bg.addColorStop(1, th.dialBg[1]); g.fillStyle = bg; g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#3a2a14'; g.fillStyle = '#3a2a14'; g.lineWidth = 1.5; g.font = `600 12px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
       for (let i = 0; i <= 40; i++) { const x = 20 + i * 6.7, big = i % 5 === 0; g.beginPath(); g.moveTo(x, 70); g.lineTo(x, big ? 52 : 60); g.stroke(); if (big) g.fillText(String(88 + i / 2 | 0), x, 44); }
-      g.fillText('FM', 30, 100); g.fillText('深海電台', w / 2, 100);
+      g.fillText('FM', 30, 100); g.fillText(th.dialName, w / 2, 100);
       const nx = 20 + ((st && st.tune != null ? st.tune : 0.35) * 268); g.strokeStyle = '#d4402c'; g.lineWidth = 3; g.beginPath(); g.moveTo(nx, 30); g.lineTo(nx, 82); g.stroke();
       if (st && st.on) { g.fillStyle = 'rgba(255,120,60,.25)'; g.fillRect(0, 0, w, h); }
     }
   },
   easel: {
     w: 432, h: 544,
-    draw(g, w, h, t) {
-      const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#fbe3c4'); bg.addColorStop(0.42, '#f7a98d'); bg.addColorStop(0.5, '#3b8fcf'); bg.addColorStop(1, '#0a2f6e'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    draw(g, w, h, t, st, th) {
+      if (th.easelArt) { th.easelArt(g, w, h, t); return; }
+      const e = th.easelBg, bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, e[0]); bg.addColorStop(0.42, e[1]); bg.addColorStop(0.5, e[2]); bg.addColorStop(1, e[3]); g.fillStyle = bg; g.fillRect(0, 0, w, h);
       g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(w * 0.68, h * 0.34, 38, 0, 7); g.fill();
       for (let i = 0; i < 22; i++) { g.strokeStyle = `rgba(255,255,255,${0.12 + (i % 4) * 0.05})`; g.lineWidth = 3; g.beginPath(); const y = h * 0.5 + i * 11; g.moveTo(20, y); for (let x = 20; x < w - 20; x += 24) g.quadraticCurveTo(x + 12, y + (i % 2 ? -6 : 6), x + 24, y); g.stroke(); }
       g.fillStyle = '#ff8c6e'; g.beginPath(); g.ellipse(120, 400, 34, 17, -0.2, 0, 7); g.fill(); g.beginPath(); g.moveTo(88, 400); g.lineTo(60, 384); g.lineTo(62, 418); g.fill();
       g.fillStyle = '#fff'; g.beginPath(); g.arc(136, 394, 3, 0, 7); g.fill();
-      g.fillStyle = 'rgba(0,0,0,.4)'; g.font = `italic 14px ${FONT}`; g.fillText('Ocean Dream · no.7', 24, h - 20);
+      g.fillStyle = 'rgba(0,0,0,.4)'; g.font = `italic 14px ${FONT}`; g.textAlign = 'left'; g.fillText(th.easelTitle, 24, h - 20);
     }
   }
 };
 
-export function makeScreen(T, kind) {
+export function makeScreen(T, kind, th) {
+  th = Object.assign({}, OCEAN_TH, th || {});
   const def = SCREENS[kind], c = document.createElement('canvas'); c.width = def.w; c.height = def.h;
   const g = c.getContext('2d'), tex = new T.CanvasTexture(c);
   tex.flipY = false; tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
   const mat = new T.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: new T.Color(0xffffff), emissiveIntensity: 0.95, roughness: 0.28, metalness: 0 });
   mat.userData.w3dKeep = true;
-  const api = { tex, canvas: c, mat, kind, st: {}, redraw(t, st) { def.draw(g, def.w, def.h, t || 0, st || api.st); tex.needsUpdate = true; } };
+  const api = { tex, canvas: c, mat, kind, st: {}, th, redraw(t, st) { def.draw(g, def.w, def.h, t || 0, st || api.st, th); tex.needsUpdate = true; } };
   api.redraw(0);
   return api;
 }

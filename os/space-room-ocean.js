@@ -23,7 +23,7 @@ const FRAMES = [
 export default {
   id: 'ocean', zh: '深海夢遊', en: 'OCEAN DREAM',
   palette: { bg: '#06183a', night: '#020816', ac: '127,227,255', g1: '14,42,88', g2: '3,11,32', rain: '#bfe8ff', snow: '#eaf6ff' },
-  env: 'underwater', exposure: 1.1,
+  env: 'underwater', exposure: 1.1, dir: 'ocean', matTable: (W3D) => oceanTable(W3D), canon: CANON, audioTheme: 'ocean',
   camera: {
     fov: 44, minDist: 6.5, maxDist: 34, homeDist: 24.5,
     home: { pos: [8.4, 17.9, 15.9], look: [0.1, 0.9, 0.3], fov: 44 },
@@ -229,7 +229,7 @@ export default {
     function feed() {
       audio && audio.start(); audio && audio.sfx('feed');
       let n = 0; foods.forEach((f) => { if (n < 7 && !f.live) { f.live = true; f.m.visible = true; f.m.position.set((Math.random() - 0.5) * 0.4, 2.25, (Math.random() - 0.5) * 0.4); f.vy = 0; n++; } });
-      rs.fed = (rs.fed || 0) + 1; ctx.store.save();
+      rs.fed = (rs.fed || 0) + 1; ctx.store.save(); ctx.stat && ctx.stat('fed');
       if (rs.fed === 10) { ctx.store.unlock('gold_fish'); addGold().then(() => ctx.say('解鎖收藏：金色小魚')); }
       else if (rs.fed % 3 === 0) ctx.say('魚兒吃得很開心');
     }
