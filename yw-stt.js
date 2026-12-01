@@ -1,11 +1,17 @@
-/* 雲端語音辨識（ElevenLabs Scribe／OpenAI）：瀏覽器的語音辨識在 iPhone 上常常收不到（尤其通話時麥克風被音量監測搶走），
-   所以有設定金鑰時改成「錄音 → 送去辨識 → 回傳文字」。
+/* 雲端語音辨識（ElevenLabs Scribe／OpenAI）＋辨識方式自動選擇。
+   瀏覽器的語音辨識在 iPhone／iPad 上常常收不到，所以有設定金鑰時改成「收音 → 斷句 → 送去辨識 → 回傳文字」。
    - YWSTT.use()：要不要用雲端（設定 yw_asr_mode：auto｜browser｜cloud；auto＝iPhone、沒有瀏覽器辨識、主畫面 App 模式時用雲端）
-   - YWSTT.listen(onFinal, onInterim, continuous)：通話用，自己判斷一句話講完（停頓約 0.9 秒）就送出；回傳停止函式
+   - YWSTT.auto(onFinal, onInterim, continuous, opts)：通話與聊天用。自動挑最好的方式（雲端或瀏覽器內建），
+     一種方式真的不能用時安靜地換另一種；暫時性的問題自己重試，只有需要使用者處理時才回報一次（opts.onError）。回傳停止函式
+   - YWSTT.listen(onFinal, onInterim, continuous, opts)：雲端辨識。直接讀麥克風的 PCM（不靠計時器抽樣）：
+       · 預錄緩衝 0.4 秒，開頭不會被切掉；斷句看「聲音的時間」不是「畫面的時間」，畫面再忙也不會漏
+       · 噪音底自適應、停頓約 0.62 秒算一句、句子太長（12 秒以上）在換氣處自動分段
+       · TA 說話時（YWSTT.playback(true)）門檻提高，喇叭的回音不會被當成你在說話
+       · 太短或不像人聲的聲音不送出；辨識結果只有標點或是常見的幻聽字幕就丟掉
    - YWSTT.record()：按住說話用，{ stop() → Promise<文字>, cancel() }
-   - 同一條麥克風串流給通話的音量監測用（YWSTT.stream），不會開第二個麥克風
+   - 同一條麥克風串流給通話畫面的聲波用（YWSTT.stream、YWSTT.level()），不會開第二個麥克風
    - 繁體：雲端回簡體時轉成台灣常用的繁體字
-   狀態用 yw-asr-status 事件通知（跟瀏覽器辨識一樣：listening／speaking／ended／error）。 */
+   狀態用 yw-asr-status 事件通知（listening／speaking／ended／error；error 帶 soft:true 的是「已經自己處理、不用告訴使用者」）。 */
 (function () {
   'use strict';
   if (window.YWSTT) return;
@@ -16,6 +22,7 @@
   try { STANDALONE = !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; } catch (e) { STANDALONE = false; }
   var HAS_SR = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
   var HAS_REC = typeof window.MediaRecorder === 'function' && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  var HAS_PCM = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && (window.AudioContext || window.webkitAudioContext));   // 通話的雲端辨識直接讀 PCM，不需要 MediaRecorder
   var avail = null, availAt = 0;
 
   function mode() { var m = ''; try { m = LS.getItem('yw_asr_mode') || ''; } catch (e) { m = ''; } return m === 'browser' || m === 'cloud' ? m : 'auto'; }
@@ -30,7 +37,7 @@
   }
   var configured = function () { return !!(avail && (avail.elevenlabs || avail.openai)); };
   function use() {
-    if (!HAS_REC) return false;
+    if (!HAS_REC && !HAS_PCM) return false;
     var m = mode();
     if (m === 'browser') return false;
     if (m === 'cloud') return configured();
@@ -97,9 +104,9 @@
   // ---------- 麥克風與音量 ----------
   var stream = null, actx = null, srcNode = null, an = null, buf = null, users = 0;
   var lastErr = null;   // 最近一次開麥克風失敗的原始錯誤（{ code, raw, at }）：提示裡附上，方便回報
-  function status(st, err, raw) {
+  function status(st, err, raw, soft) {
     if (err) lastErr = { code: err, raw: raw || '', at: Date.now() };
-    try { document.dispatchEvent(new CustomEvent('yw-asr-status', { detail: err ? { state: st, error: err, raw: raw || '' } : { state: st } })); } catch (e) { /* 略過 */ }
+    try { document.dispatchEvent(new CustomEvent('yw-asr-status', { detail: err ? (soft ? { state: st, error: err, raw: raw || '', soft: true } : { state: st, error: err, raw: raw || '' }) : { state: st } })); } catch (e) { /* 略過 */ }
   }
   function rawOf(e) { try { return e ? String(e.name || 'Error') + (e.message ? '：' + String(e.message).slice(0, 120) : '') : ''; } catch (er) { return ''; } }
   function errCode(e) {
@@ -121,7 +128,8 @@
   // 依錯誤碼與平台給出中文說明（通話、聊天、設定頁共用）
   var ANDROID = /Android/i.test(navigator.userAgent);
   function hint(code) {
-    var how = IOS ? '到 iPhone「設定 → Safari → 麥克風」選「允許」，或點網址列左邊的「大小」→ 網站設定 → 麥克風。'
+    var dev = /iPad/.test(navigator.platform) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'iPad' : 'iPhone';
+    var how = IOS ? '到 ' + dev + ' 的「設定」，找到你正在用的瀏覽器（Safari、Chrome 等），把「麥克風」打開，再回來按一次麥克風。'
       : ANDROID ? '點網址列左邊的鎖頭 → 權限 → 麥克風 → 允許，然後重新整理。'
       : '點網址列左邊的鎖頭（或設定圖示）→ 麥克風 → 允許，然後重新整理。';
     switch (code) {
@@ -142,7 +150,13 @@
       case 'language-not-supported':
         return { title: '不支援這個辨識語言', body: '請在「設定 → 語音」換一個辨識語言。' };
       case 'unsupported':
-        return { title: '這個瀏覽器不能語音辨識', body: '可以改用打字；Chrome、Edge、Safari 都支援語音辨識。' };
+        return { title: '這個瀏覽器不能用說的', body: '這個瀏覽器沒有內建語音辨識，先幫你切到打字。想用說的，到「設定 → AI 與語音」填 ElevenLabs 或 OpenAI 金鑰，就會改用雲端辨識。' };
+      case 'cloud-key':
+        return { title: '雲端辨識的金鑰不能用', body: '辨識服務說這把金鑰無效或沒有權限。到「設定 → AI 與語音」重新貼一次金鑰；這通電話可以先用打字。' };
+      case 'cloud-quota':
+        return { title: '雲端辨識的額度用完了', body: '辨識服務回報額度不足或用量太密集。可以到服務商的後台看一下用量；這通電話先用打字。' };
+      case 'cloud-fail':
+        return { title: '雲端辨識一直連不上', body: '試了幾次都沒有成功，先幫你切到打字。確認網路沒問題後，再按一次麥克風就可以繼續用說的。' };
       default:
         return { title: '語音辨識發生問題', body: '請再試一次。如果一直失敗，可以到「設定 → 語音 → 測試麥克風」檢查。' + (lastErr && lastErr.raw && Date.now() - lastErr.at < 15000 ? '（' + lastErr.raw + '）' : '') };
     }
@@ -173,6 +187,7 @@
           if (actx.state !== 'running') actx.resume().catch(function () {});
           srcNode = actx.createMediaStreamSource(s); an = actx.createAnalyser(); an.fftSize = 1024; an.smoothingTimeConstant = 0;
           buf = new Float32Array(an.fftSize); srcNode.connect(an);   // 不接到喇叭，避免回音
+          capStart();
         }
       } catch (e) { an = null; }
       return s;
@@ -181,6 +196,7 @@
   function closeMic() {
     users = Math.max(0, users - 1);
     if (users) return;
+    capStop();
     try { if (srcNode) srcNode.disconnect(); } catch (e) { /* 略過 */ }
     srcNode = null; an = null; buf = null;
     if (stream) { stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* 略過 */ } }); stream = null; }
@@ -205,34 +221,266 @@
     r.start(400);
     return { r: r, done: done, t0: performance.now(), stop: function () { try { if (r.state !== 'inactive') r.stop(); } catch (e) { /* 略過 */ } return done; } };
   }
-  function transcribe(blob) {
+  function transcribe(blob, opts) {
     if (!blob || blob.size < 1500) return Promise.resolve('');
-    var ext = /mp4|aac/.test(blob.type) ? 'm4a' : /ogg/.test(blob.type) ? 'ogg' : 'webm';
+    var ext = /wav/.test(blob.type) ? 'wav' : /mp4|aac/.test(blob.type) ? 'm4a' : /ogg/.test(blob.type) ? 'ogg' : 'webm';
     var fd = new FormData();
     fd.append('file', new File([blob], 'voice.' + ext, { type: blob.type || 'audio/webm' }));
     fd.append('lang', lang());
     var pv = ''; try { pv = LS.getItem('yw_asr_provider') || ''; } catch (e) { pv = ''; }
     if (pv) fd.append('provider', pv);
+    var hints = opts && opts.hints ? opts.hints.filter(Boolean).slice(0, 12).join('|') : '';
+    if (hints) fd.append('hints', hints);
+    var kt = ''; try { kt = LS.getItem('yw_asr_keyterms') || ''; } catch (e) { kt = ''; }
+    if (kt === 'on') fd.append('keyterms', '1');
     return fetch('/api/stt', { method: 'POST', body: fd }).then(function (r) {
-      return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) { j = null; } if (!r.ok) throw new Error((j && j.error) || '辨識失敗（' + r.status + '）'); return fixText(j && j.text); });
+      return r.text().then(function (t) {
+        var j = null; try { j = JSON.parse(t); } catch (e) { j = null; }
+        if (!r.ok) { var er = new Error((j && j.error) || '辨識失敗（' + r.status + '）'); er.status = r.status; throw er; }
+        return fixText(j && j.text);
+      });
     });
   }
+  // 辨識結果要不要丟掉：只有標點、聲音事件標記、太短的雜字、沒有人說話時常見的「幻聽字幕」
+  var GHOST = /(字幕|訂閱|订阅|點贊|点赞|按讚|謝謝觀看|谢谢观看|謝謝收看|谢谢收看|感謝收看|請不吝|请不吝|明鏡與點點|Amara\.org|thanks? (you )?for watching|subtitles? by)/i;
+  var ONE_OK = /^[嗯好對不是喔哦欸誒啊嘿哈有沒要行可嗨喂噢唉]$/;
+  function cleanFinal(t, voicedMs) {
+    t = String(t || '').replace(/[（(\[【][^）)\]】]{0,14}[）)\]】]/g, '').replace(/\s+/g, ' ').trim();
+    var core = t.replace(/[\s，。、,.!?！？…~～—\-：:；;「」『』"'“”]/g, '');
+    if (!core) return '';
+    if (GHOST.test(t) && (voicedMs == null || voicedMs < 2600 || core.length < 14)) return '';
+    if (Array.from(core).length === 1 && !ONE_OK.test(core)) return '';
+    if (voicedMs != null && voicedMs < 320 && Array.from(core).length > 10) return '';
+    return t;
+  }
 
-  // ---------- 通話：一直聽，一句話講完就送去辨識 ----------
-  function listen(onFinal, onInterim, continuous) {
+  // ---------- PCM 擷取：在音訊執行緒把麥克風的取樣送出來，轉成 16kHz ----------
+  var capNode = null, capZero = null, capSubs = [], capFrames = 0, capUrl = '';
+  var CAP_SRC = 'class YWCap extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(2048);this.n=0;}process(i){var x=i[0]&&i[0][0];if(x){for(var k=0;k<x.length;k++){this.b[this.n++]=x[k];if(this.n===2048){this.port.postMessage(this.b,[this.b.buffer]);this.b=new Float32Array(2048);this.n=0;}}}return true;}}registerProcessor("yw-cap",YWCap);';
+  function capFeed(f32) { capFrames++; for (var i = 0; i < capSubs.length; i++) { try { capSubs[i](f32, actx ? actx.sampleRate : 48000); } catch (e) { /* 略過 */ } } }
+  function capStart() {
+    if (capNode || !actx || !srcNode) return;
+    var my = srcNode;
+    var viaScript = function () {
+      if (capNode || srcNode !== my) return;
+      try {
+        var n = actx.createScriptProcessor(2048, 1, 1), z = actx.createGain(); z.gain.value = 0;
+        n.onaudioprocess = function (e) { capFeed(new Float32Array(e.inputBuffer.getChannelData(0))); };
+        my.connect(n); n.connect(z); z.connect(actx.destination); capNode = n; capZero = z;
+      } catch (e) { capNode = null; }
+    };
+    try {
+      if (actx.audioWorklet && window.AudioWorkletNode) {
+        if (!capUrl) capUrl = URL.createObjectURL(new Blob([CAP_SRC], { type: 'application/javascript' }));
+        var ready = actx.__ywCap || (actx.__ywCap = actx.audioWorklet.addModule(capUrl));
+        ready.then(function () {
+          if (capNode || srcNode !== my) return;
+          var n = new AudioWorkletNode(actx, 'yw-cap', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] }), z = actx.createGain(); z.gain.value = 0;
+          n.port.onmessage = function (e) { capFeed(e.data); };
+          my.connect(n); n.connect(z); z.connect(actx.destination); capNode = n; capZero = z;   // 接一條靜音的線到輸出，節點才會持續運作
+        }).catch(viaScript);
+        return;
+      }
+    } catch (e) { /* 改用 ScriptProcessor */ }
+    viaScript();
+  }
+  function capStop() {
+    try { if (capNode) { if (capNode.port) capNode.port.onmessage = null; capNode.onaudioprocess = null; capNode.disconnect(); } } catch (e) { /* 略過 */ }
+    try { if (capZero) capZero.disconnect(); } catch (e) { /* 略過 */ }
+    capNode = null; capZero = null;
+  }
+  // 任意取樣率 → 16kHz 16-bit（先低通再線性內插）
+  function resampler(inRate) {
+    var ratio = inRate / 16000, pos = 0, prev = 0, z1 = 0, z2 = 0;
+    var w0 = 2 * Math.PI * Math.min(7000, inRate * 0.45) / inRate, cs = Math.cos(w0), al = Math.sin(w0) / (2 * 0.7071), a0 = 1 + al;
+    var b0 = (1 - cs) / 2 / a0, b1 = (1 - cs) / a0, b2 = b0, a1 = -2 * cs / a0, a2 = (1 - al) / a0;
+    return function (x) {
+      var out = new Int16Array(Math.ceil((x.length + 2) / ratio) + 2), n = 0;
+      for (var i = 0; i < x.length; i++) {
+        var v = x[i], y = b0 * v + z1; z1 = b1 * v - a1 * y + z2; z2 = b2 * v - a2 * y;
+        while (pos <= 1) { var o = prev + (y - prev) * pos; out[n++] = o <= -1 ? -32768 : o >= 1 ? 32767 : Math.round(o * 32767); pos += ratio; }
+        pos -= 1; prev = y;
+      }
+      return out.subarray(0, n);
+    };
+  }
+  function wavBlob(frames, total) {
+    var buf = new ArrayBuffer(44 + total * 2), dv = new DataView(buf), o = 44;
+    var W = function (at, str) { for (var i = 0; i < str.length; i++) dv.setUint8(at + i, str.charCodeAt(i)); };
+    W(0, 'RIFF'); dv.setUint32(4, 36 + total * 2, true); W(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+    dv.setUint32(24, 16000, true); dv.setUint32(28, 32000, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); W(36, 'data'); dv.setUint32(40, total * 2, true);
+    for (var f = 0; f < frames.length; f++) { var a = frames[f]; for (var k = 0; k < a.length && o < buf.byteLength; k++, o += 2) dv.setInt16(o, a[k], true); }
+    return new Blob([buf], { type: 'audio/wav' });
+  }
+
+  // TA 正在出聲（通話畫面告訴我們）：這段時間門檻提高，喇叭傳回來的聲音不會被當成使用者開口
+  var playing = false, echo = 0;
+  function playback(on) { playing = !!on; if (!on) echo = 0; }
+
+  // ---------- 雲端辨識：一直聽，一句話講完就送去辨識 ----------
+  var FR = 320, FR_MS = 20;            // 16kHz 下每 20ms 一格
+  var PRE = 20;                        // 預錄 0.4 秒
+  var END_MS = 620, SPLIT_MS = 12000, SPLIT_GAP = 220, CAP_MS = 20000, TAIL = 12;
+  function listen(onFinal, onInterim, continuous, opts) {
+    opts = opts || {};
+    var say = opts.status || status;
+    var stopped = false, opened = false, legacyStop = null, wd = 0;
+    var rs = null, rsRate = 0, left = new Int16Array(0);
+    var ring = [];                     // 還沒開口時只留最近 PRE＋一點的格子；開口後整句都留
+    var hist = [];                     // 最近 16 格：{ loud, voiced }
+    var nf = 0.004, minA = 1, minB = 1, minN = 0;
+    var speaking = false, uStart = 0, uLen = 0, lastVoice = 0, voiced = 0, endAt = 0;
+    var chain = Promise.resolve(), pending = 0, fails = 0, fatal = false;
+
+    function done() { if (stopped && !pending) say('ended'); }
+    function fail(code, raw) { if (fatal) return; fatal = true; say('error', code, raw); stop(true); }
+    function send(frames, total, voicedMs, endWall) {
+      pending++;
+      var blob = wavBlob(frames, total), tries = 0;
+      var run = function () {
+        return transcribe(blob, { hints: typeof opts.hints === 'function' ? opts.hints() : opts.hints }).catch(function (e) {
+          var st = e && e.status, msg = String(e && e.message || '');
+          var code = /\b40[13]\b/.test(msg) ? 'cloud-key' : /\b(402|429)\b|quota|額度|余额|餘額/i.test(msg) ? 'cloud-quota' : '';
+          if (code === 'cloud-key') { e.fatal = code; throw e; }
+          if (++tries < 2 && !stopped && st !== 400) return new Promise(function (r) { setTimeout(r, code ? 900 : 450); }).then(run);   // 單次失敗：安靜地再試一次
+          if (code) e.fatal = code;
+          throw e;
+        });
+      };
+      chain = chain.then(run).then(function (t) {
+        pending--; fails = 0;
+        t = cleanFinal(t, voicedMs);
+        if (t) { try { onFinal(t, { voicedMs: voicedMs, endAt: endWall, sttAt: Date.now() }); } catch (e) { /* 略過 */ } }
+        else if (onInterim) try { onInterim(''); } catch (e) { /* 略過 */ }
+        done();
+      }, function (e) {
+        pending--;
+        try { console.warn('[stt]', e && e.message); } catch (er) { /* 略過 */ }
+        if (onInterim) try { onInterim(''); } catch (er) { /* 略過 */ }
+        if (e && e.fatal === 'cloud-key') fail('cloud-key', rawOf(e));
+        else if (++fails >= 3) fail(e && e.fatal ? e.fatal : 'cloud-fail', rawOf(e));
+        else say('error', 'network', rawOf(e), true);   // 暫時性的：不打擾使用者
+        done();
+      });
+    }
+    function finish(why) {
+      var n = Math.min(ring.length, lastVoice - uStart + 1 + TAIL), frames = ring.slice(0, Math.max(0, n)), vms = voiced * FR_MS;
+      var endWall = Date.now() - Math.max(0, uLen - 1 - lastVoice) * FR_MS;
+      speaking = false; endAt = Date.now();
+      ring = ring.slice(Math.max(lastVoice + 1, ring.length - PRE)); hist = []; minA = minB = nf; minN = 0;   // 只留句尾之後的安靜當下一句的預錄，兩段錄音不重疊
+      say('listening');
+      if (vms < 160) { if (onInterim) try { onInterim(''); } catch (e) { /* 略過 */ } return; }   // 太短：咳嗽、喀噠聲，不送
+      send(frames, frames.length * FR, vms, endWall);
+      if (!continuous) stop(true);
+    }
+    function frame(x) {
+      var s = 0, zc = 0, p = x[0];
+      for (var i = 0; i < FR; i++) { var v = x[i]; s += v * v; if ((v >= 0) !== (p >= 0)) zc++; p = v; }
+      var r = Math.sqrt(s / FR) / 32768, z = zc / FR;
+      if (!speaking) {
+        // 噪音底：取最近 1～2 秒的最小音量（人聲有起伏，持續的底噪才會把它墊高）
+        if (r < minA) minA = r;
+        if (++minN >= 50) { minB = minA; minA = 1; minN = 0; }
+        var est = Math.max(0.0006, Math.min(minA, minB, 0.04));
+        nf += (est - nf) * (est < nf ? 0.2 : 0.04);
+        if (playing) echo += (r - echo) * 0.012;   // TA 出聲時麥克風收到的平均音量（約 1.5 秒）：回音的底；調慢是為了不把使用者剛開口的聲音也算進去
+      }
+      var on = Math.max(0.011, nf * 3), off = Math.max(0.007, nf * 2);
+      if (playing) on = Math.max(on * 1.7, echo * 2.2, 0.024);
+      ring.push(x);
+      if (!speaking) {
+        var loud = r > on;
+        hist.push(loud ? (z < 0.3 ? 2 : 1) : 0); if (hist.length > 16) hist.shift();
+        var win = playing ? 16 : 12, need = playing ? 11 : 7, needV = playing ? 6 : 3, c = 0, cv = 0, first = -1;
+        for (var k = Math.max(0, hist.length - win); k < hist.length; k++) { if (hist[k]) { c++; if (first < 0) first = k; if (hist[k] === 2) cv++; } }
+        if (c >= need && cv >= needV) {
+          var back = (hist.length - first) + PRE;                  // 從第一個有聲的格子再往前留預錄
+          if (ring.length > back) ring = ring.slice(ring.length - back);
+          speaking = true; uStart = 0; uLen = ring.length; lastVoice = uLen - 1; voiced = c;
+          say('speaking');
+          if (onInterim) try { onInterim('…'); } catch (e) { /* 略過 */ }
+        } else if (ring.length > PRE + 18) ring = ring.slice(ring.length - (PRE + 16));
+        return;
+      }
+      uLen = ring.length;
+      if (r > off) { lastVoice = uLen - 1; voiced++; }
+      var quiet = (uLen - 1 - lastVoice) * FR_MS, len = uLen * FR_MS;
+      if (quiet >= END_MS) finish('pause');
+      else if (len >= SPLIT_MS && quiet >= SPLIT_GAP) finish('split');
+      else if (len >= CAP_MS) finish('cap');
+    }
+    function feed(f32, rate) {
+      if (stopped) return;
+      if (!rs || rsRate !== rate) { rs = resampler(rate); rsRate = rate; }
+      var y = rs(f32), all = y;
+      if (left.length) { all = new Int16Array(left.length + y.length); all.set(left, 0); all.set(y, left.length); }
+      var o = 0;
+      for (; o + FR <= all.length; o += FR) { frame(all.slice(o, o + FR)); if (stopped) return; }
+      left = all.slice(o);
+    }
+    function stop(internal) {
+      if (stopped) return;
+      stopped = true;
+      clearTimeout(wd);
+      var i = capSubs.indexOf(feed); if (i >= 0) capSubs.splice(i, 1);
+      if (legacyStop) { try { legacyStop(); } catch (e) { /* 略過 */ } legacyStop = null; return; }
+      if (!internal && speaking && voiced * FR_MS >= 160) { var n = Math.min(ring.length, lastVoice + 1 + TAIL); send(ring.slice(0, n), n * FR, voiced * FR_MS, Date.now()); }
+      speaking = false; ring = [];
+      try { if (track && track.removeEventListener) track.removeEventListener('ended', onTrackEnd); } catch (e) { /* 略過 */ }
+      if (opened) { opened = false; closeMic(); }
+      done();
+    }
+    var reopens = 0, track = null;
+    function onTrackEnd() {
+      if (stopped || !opened) return;
+      opened = false; speaking = false; ring = []; hist = [];
+      var i = capSubs.indexOf(feed); if (i >= 0) capSubs.splice(i, 1);
+      closeMic();
+      if (++reopens > 3) { stopped = true; say('error', 'audio-capture', 'track ended'); return; }
+      setTimeout(start, 350);
+    }
+    function start() {
+     if (stopped) return;
+     openMic().then(function (s) {
+      if (stopped) { closeMic(); return; }
+      opened = true;
+      capSubs.push(feed);
+      try { track = s && s.getAudioTracks && s.getAudioTracks()[0]; if (track && track.addEventListener) track.addEventListener('ended', onTrackEnd, { once: true }); } catch (e) { /* 略過 */ }
+      var f0 = capFrames;
+      // 極少數情況拿不到 PCM（音訊環境沒有啟動）：再叫一次，還是沒有就改用舊的錄音方式，不讓通話停擺
+      wd = setTimeout(function () {
+        if (stopped || capFrames !== f0) return;
+        try { if (actx && actx.state !== 'running') actx.resume().catch(function () {}); } catch (e) { /* 略過 */ }
+        wd = setTimeout(function () {
+          if (stopped || capFrames !== f0) return;
+          var i = capSubs.indexOf(feed); if (i >= 0) capSubs.splice(i, 1);
+          opened = false; closeMic();
+          legacyStop = listenLegacy(onFinal, onInterim, continuous, say);
+        }, 1600);
+      }, 1400);
+     }, function (e) { if (!stopped) { stopped = true; say('error', errCode(e), rawOf(e)); } });
+    }
+    say('listening');
+    start();
+    return function () { stop(false); };
+  }
+
+  // 舊的錄音方式（MediaRecorder＋計時器抽樣音量）：只在拿不到 PCM 時當備援
+  function listenLegacy(onFinal, onInterim, continuous, say) {
     var stopped = false, cur = null, speaking = false, voiceMs = 0, quietMs = 0, noise = 0.008, timer = 0, last = 0, pending = 0;
     function finish(rec, keep) {
       pending++;
       rec.stop().then(transcribe).then(function (t) {
         pending--;
-        if (t && !/^[。，,.!?！？\s]*$/.test(t)) { try { onFinal(t); } catch (e) { /* 略過 */ } }
+        t = cleanFinal(t);
+        if (t) { try { onFinal(t); } catch (e) { /* 略過 */ } }
         else if (onInterim) try { onInterim(''); } catch (e) { /* 略過 */ }
-        if (stopped && !pending) status('ended');
+        if (stopped && !pending) say('ended');
       }, function (e) {
         pending--;
-        status('error', 'network');
+        say('error', 'network', rawOf(e), true);
         try { console.warn('[stt]', e && e.message); } catch (er) { /* 略過 */ }
-        if (stopped && !pending) status('ended');
+        if (stopped && !pending) say('ended');
       });
       if (keep && !stopped) cur = recorder();
     }
@@ -240,16 +488,16 @@
       if (stopped) return;
       var now = performance.now(), dt = last ? Math.min(200, now - last) : 50; last = now;
       var v = rms(), loud = v > Math.max(0.014, noise * 3.2);
-      if (!speaking) noise = Math.min(0.05, noise * 0.96 + v * 0.04);
+      if (!speaking && !loud) noise = Math.min(0.05, noise * 0.96 + v * 0.04);
       if (loud) { voiceMs += dt; quietMs = 0; } else { quietMs += dt; if (!speaking) voiceMs = Math.max(0, voiceMs - dt * 0.5); }
-      if (!speaking && voiceMs > 160) { speaking = true; status('speaking'); if (onInterim) try { onInterim('…'); } catch (e) { /* 略過 */ } }
+      if (!speaking && voiceMs > 160) { speaking = true; say('speaking'); if (onInterim) try { onInterim('…'); } catch (e) { /* 略過 */ } }
       var len = cur ? now - cur.t0 : 0;
-      if (speaking && (quietMs > 900 || len > 28000)) {
+      if (speaking && (quietMs > 700 || len > 28000)) {
         speaking = false; voiceMs = 0; quietMs = 0;
-        status('listening');
+        say('listening');
         finish(cur, continuous);
         if (!continuous) { stop(true); return; }
-      } else if (!speaking && cur && len > 5000) {   // 一直沒說話：丟掉重錄，送出去的錄音前面才不會一大段安靜
+      } else if (!speaking && !voiceMs && cur && len > 5000) {   // 完全沒有聲音時才丟掉重錄（有一點聲音就留著，免得切掉開頭）
         cur.stop(); cur = recorder();
       }
       timer = setTimeout(tick, 50);
@@ -261,15 +509,87 @@
       if (!internal && cur && speaking) finish(cur, false); else if (cur && !internal) cur.stop();
       cur = null;
       closeMic();
-      if (!pending) status('ended');
+      if (!pending) say('ended');
     }
-    status('listening');
     openMic().then(function () {
       if (stopped) { closeMic(); return; }
       cur = recorder();
       tick();
-    }, function (e) { status('error', errCode(e), rawOf(e)); stopped = true; });
+    }, function (e) { say('error', errCode(e), rawOf(e)); stopped = true; });
     return function () { stop(false); };
+  }
+
+  // ---------- 瀏覽器內建辨識：邊說邊出字、斷線自己重開、單次錯誤不打擾 ----------
+  function listenBrowser(onFinal, onInterim, continuous, opts) {
+    opts = opts || {};
+    var say = opts.status || status;
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { say('error', 'unsupported'); return function () {}; }
+    var rec = null, stopped = false, ok = false, tries = 0, wd = 0, endAt = 0;
+    var FATAL = ['not-allowed', 'service-not-allowed', 'audio-capture', 'language-not-supported'];
+    function dead(code) { if (stopped) return; stopped = true; clearTimeout(wd); say('error', code); try { rec.abort(); } catch (e) { /* 略過 */ } }
+    function start() {
+      if (stopped) return;
+      try { rec = new SR(); } catch (e) { dead('unsupported'); return; }
+      rec.lang = lang(); rec.interimResults = true; rec.continuous = !!continuous;
+      try { rec.maxAlternatives = 1; } catch (e) { /* 略過 */ }
+      rec.onstart = function () { ok = true; clearTimeout(wd); say('listening'); };
+      rec.onaudiostart = function () { ok = true; clearTimeout(wd); };
+      rec.onspeechstart = function () { say('speaking'); };
+      rec.onspeechend = function () { endAt = Date.now(); };
+      rec.onresult = function (g) {
+        tries = 0;
+        for (var i = g.resultIndex; i < g.results.length; i++) {
+          var r = g.results[i], t = String(r[0] && r[0].transcript || '');
+          if (r.isFinal) { say('listening'); t = cleanFinal(fixText(t)); if (t) { try { onFinal(t, { endAt: endAt || Date.now(), sttAt: Date.now() }); } catch (e) { /* 略過 */ } } else if (onInterim) try { onInterim(''); } catch (e) { /* 略過 */ } endAt = 0; }
+          else if (onInterim) try { onInterim(fixText(t)); } catch (e) { /* 略過 */ }
+        }
+      };
+      rec.onerror = function (g) {
+        var code = (g && g.error) || 'unknown';
+        if (code === 'no-speech' || code === 'aborted') return;            // 沒聽到聲音：安靜地繼續聽
+        if (FATAL.indexOf(code) >= 0) { dead(code); return; }
+        if (++tries >= 3) dead('network-repeat'); else say('error', code, '', true);
+      };
+      rec.onend = function () {
+        if (stopped) { say('ended'); return; }
+        if (!continuous) { stopped = true; say('ended'); return; }
+        setTimeout(start, tries ? Math.min(2000, 400 * Math.pow(2, tries - 1)) : 60);   // 瀏覽器會自己斷線：安靜地重開
+      };
+      try { sessionForMic(); rec.start(); } catch (e) { if (!ok) dead('no-start'); }
+    }
+    wd = setTimeout(function () { if (!ok && !stopped) dead('no-start'); }, 4500);
+    start();
+    return function () { if (stopped) return; stopped = true; clearTimeout(wd); try { rec.stop(); } catch (e) { say('ended'); } };
+  }
+
+  // ---------- 自動選擇：挑最好的方式；真的不能用就安靜地換另一種 ----------
+  var SWITCHABLE = ['service-not-allowed', 'no-start', 'network-repeat', 'language-not-supported', 'unsupported', 'cloud-key', 'cloud-quota', 'cloud-fail'];
+  function auto(onFinal, onInterim, continuous, opts) {
+    opts = opts || {};
+    var cloudOk = (HAS_REC || HAS_PCM) && configured() && mode() !== 'browser', brOk = HAS_SR && mode() !== 'cloud';
+    var order = use() ? ['cloud', 'browser'] : ['browser', 'cloud'];
+    order = order.filter(function (k) { return k === 'cloud' ? cloudOk : brOk; });
+    var idx = 0, stopFn = null, stopped = false, reported = false;
+    function report(code, raw) { if (reported) return; reported = true; status('error', code, raw); if (opts.onError) try { opts.onError(code); } catch (e) { /* 略過 */ } }
+    function run() {
+      var kind = order[idx];
+      var st = function (state, err, raw, soft) {
+        if (stopped && state !== 'ended') return;
+        if (state === 'error' && !soft) {
+          if (SWITCHABLE.indexOf(err) >= 0 && idx + 1 < order.length && !stopped) { idx++; try { console.warn('[stt] ' + kind + ' → ' + order[idx] + '（' + err + '）'); } catch (e) { /* 略過 */ } setTimeout(run, 0); return; }
+          report(err, raw); return;
+        }
+        if (state === 'error') { try { document.dispatchEvent(new CustomEvent('yw-asr-status', { detail: { state: 'error', error: err, soft: true, engine: kind } })); } catch (e) { /* 略過 */ } return; }
+        if (state === 'ended' && !stopped && order[idx] !== kind) return;   // 換手中：舊的那個結束不算結束
+        try { document.dispatchEvent(new CustomEvent('yw-asr-status', { detail: { state: state, engine: kind } })); } catch (e) { /* 略過 */ }
+        if (opts.onState) try { opts.onState(state, kind); } catch (e) { /* 略過 */ }
+      };
+      stopFn = (kind === 'cloud' ? listen : listenBrowser)(onFinal, onInterim, continuous, { status: st, hints: opts.hints });
+    }
+    if (!order.length) { setTimeout(function () { report('unsupported'); }, 0); return function () {}; }
+    run();
+    return function () { if (stopped) return; stopped = true; try { if (stopFn) stopFn(); } catch (e) { /* 略過 */ } };
   }
 
   // ---------- 按住說話：錄完一段再辨識 ----------
@@ -298,7 +618,13 @@
     get supported() { return HAS_REC; },
     get ios() { return IOS; },
     level: rms,
+    auto: auto,
     listen: listen,
+    listenBrowser: listenBrowser,
+    playback: playback,
+    get engine() { return use() ? 'cloud' : (HAS_SR && mode() !== 'cloud' ? 'browser' : ((HAS_REC || HAS_PCM) && configured() && mode() !== 'browser' ? 'cloud' : '')); },
+    get canListen() { return ((HAS_REC || HAS_PCM) && configured() && mode() !== 'browser') || (HAS_SR && mode() !== 'cloud'); },
+    cleanFinal: cleanFinal,
     record: record,
     transcribe: transcribe,
     toTW: toTW,
