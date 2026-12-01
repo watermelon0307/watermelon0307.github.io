@@ -114,7 +114,7 @@
     document.getElementById('ighzh').textContent = H.zh;
     document.getElementById('igdayic').innerHTML = S.day ? '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>' : '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>';
     var cap = document.getElementById('igcap');
-    if (S.ch && S.snap) cap.innerHTML = '<div class="n">' + esc(S.hideName ? 'Untitled' : S.ch.name) + '</div><div class="m">' + esc(S.snap.moodEmoji || '') + ' ' + esc(S.snap.mood || '') + (S.snap.doing && S.snap.doing.label ? ' · 正在' + esc(S.snap.doing.label) : '') + '</div><div class="m" style="margin-top:2px;font-family:var(--mono);font-size:10px;letter-spacing:.1em">' + fmt(S.snap.at) + (S.view ? ' · ' + (S.view.label || '收藏的快照') : '') + '</div><span class="t"><i aria-hidden="true"></i>Simulated<em>模擬參數</em></span>';
+    if (S.ch && S.snap) cap.innerHTML = '<div class="n">' + esc(S.hideName ? 'Untitled' : S.ch.name) + '</div><div class="m mood"><i class="mk" aria-hidden="true"></i>' + esc(S.snap.mood || '') + (S.snap.doing && S.snap.doing.label ? ' · 正在' + esc(S.snap.doing.label) : '') + '</div><div class="m tm">' + fmt(S.snap.at) + (S.view ? ' · ' + (S.view.label || '收藏的快照') : '') + '</div><span class="t"><i aria-hidden="true"></i>Simulated<em>模擬參數</em></span>';
     if (UI) UI.cats(); else document.getElementById('igcats').innerHTML = GROUPS.map(function (g) { return '<button class="ig-cat' + (S.cat === g.key ? ' on' : '') + '" data-g="cat" data-v="' + g.key + '">' + esc(g.zh) + '<small>' + g.en + '</small></button>'; }).join('');
     paintVals();
     if (UI) UI.tools(H); else document.getElementById('igtools').innerHTML = (H.tools || []).map(function (t) {

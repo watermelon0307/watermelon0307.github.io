@@ -17,16 +17,22 @@
   var EASE = 'cubic-bezier(.22,1,.36,1)';
   // 測試用的慢動作倍率（只在檢查轉場時設定 window.__iguSlow；平常是 1）
   function slow() { return window.__iguSlow || 1; }
-  var GEN = { basic: 'Primary emotions', social: 'Social states', mind: 'Psychological states', think: 'Cognitive states', life: 'Vital states', axis: 'Emotional axes' };
-  var GSHORT = { basic: 'Primary', social: 'Social', mind: 'Psychological', think: 'Cognitive', life: 'Vital', axis: 'Axes' };
+  var GSHORT = { basic: 'Primary', social: 'Social', mind: 'Mind', think: 'Thought', life: 'Vital', axis: 'Axes' };
+  var GEN = GSHORT;
   // PART 03：每一項的藝術形態（全局軸寫它控制什麼）
   var ART = ['向外綻放的暖金色光學花瓣', '藍紫色垂落玻璃', '深紅銳利切面', '瞬間展開的光學稜鏡', '舒展的半透明絲帶', '向外飄散的透明碎片', '相互交錯的光波', '相互嵌合的雙重結構', '層層沉積的年輪紋理', '圓潤的半透明包覆層', '向上生長的立體晶柱', '交疊而不規則的細緻曲面', '相互壓縮的金屬薄片', '分岔與延伸的探索性光帶', '向內迴旋的鏡面結構', '聚集於中心的光學環體', '不規則生成的虹彩碎晶', '逐漸沉降的霧面柔軟形體', '持續躍動的暖色液滴', '邊界柔化的半透明霧層', '飽滿圓潤的珍珠曲面', '整體色溫與色彩傾向', '動畫速度與粒子活動', '對稱性、形變幅度與運動規律'];
   function cap(s) { s = String(s || '').toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); }
   function esc(s) { return K ? K.esc(s) : String(s); }
   function $(id) { return document.getElementById(id); }
   function cl(x, a, b) { return x < a ? a : x > b ? b : x; }
-  function vals() { return (K && K.disp) || (S && S.snap && S.snap.values) || []; }
+  var RC = { src: null, v: [] };
+  // 回放時的數值是插值出來的小數：一律四捨五入成整數再顯示（數值列、銘牌、抽屜都從這裡取）
+  function vals() {
+    if (K && K.disp) { if (RC.src !== K.disp) { RC.src = K.disp; RC.v = K.disp.map(function (x) { return Math.round(x || 0); }); } return RC.v; }
+    return (S && S.snap && S.snap.values) || [];
+  }
   function layout() { return (root && root.getAttribute('data-atl-lay')) || 'bottom'; }
+  function lightLab() { return !!S && !!S.day && (S.hall === 'conservatory' || S.hall === 'galaxy'); }
   function lightDrawer() { return !!S && !!S.day && (S.hall === 'conservatory' || S.hall === 'galaxy'); }
   function colOf(i, light) { var d = DEFS[i]; if (!d) return '#fff'; return GL ? GL.legible(d.c, !!light) : d.c; }
   // 根元素被外殼縮放（bridge.js 用 transform）：把螢幕座標換回 390×844 的座標
@@ -69,8 +75,8 @@
     str = String(str);
     var chars = str.split(''), sig = chars.map(function (c) { return /\d/.test(c) ? '#' : c; }).join('');
     if (el._sig !== sig) {
-      el.innerHTML = chars.map(function (c) { return /\d/.test(c) ? '<span class="od-c">' + DIG + '</span>' : '<span class="od-s">' + esc(c) + '</span>'; }).join('');
-      el._sig = sig; el._cols = el.querySelectorAll('.od-r'); instant = true;
+      el.innerHTML = '<span class="ig-sr"></span>' + chars.map(function (c) { return /\d/.test(c) ? '<span class="od-c" aria-hidden="true">' + DIG + '</span>' : '<span class="od-s" aria-hidden="true">' + esc(c) + '</span>'; }).join('');
+      el._sig = sig; el._cols = el.querySelectorAll('.od-r'); el._sr = el.firstChild; instant = true;
     }
     var ds = chars.filter(function (c) { return /\d/.test(c); }).map(Number), rm = instant || reduce();
     for (var k = 0; k < el._cols.length; k++) {
@@ -80,13 +86,13 @@
       col.style.transform = 'translateY(' + (-ds[k] * 10) + '%)';
       col._d = ds[k];
     }
-    el.setAttribute('aria-label', str);
+    if (el._sr && el._sr.textContent !== str) el._sr.textContent = str;
   }
 
   // ================= 數值文字（六種樣式） =================
   function valStr(v) {
     var st = S.style;
-    if (st === 'percent') return String(v);
+    if (st === 'percent') return String(Math.round(v));
     if (st === 'text' || st === 'none') return '';
     return (v / 100).toFixed(2);
   }
@@ -172,7 +178,7 @@
     var box = $('igvals'); if (!box) return;
     var sig = S.style + '|' + layout() + '|' + (full() ? '*' : S.cat) + '|' + DEFS.length;
     if (sig !== ST.sig || !box.querySelector('.igu-it')) buildStrip(sig);
-    var v = vals(), instant = !ST.seen;
+    var v = vals(), instant = !ST.seen || !!K.disp;
     ST.seen = true;
     Object.keys(ST.items).forEach(function (k) {
       var i = +k, it = ST.items[i], x = v[i] || 0, d = DEFS[i];
@@ -181,11 +187,11 @@
       if (it.band) { var bt = K.WS.band(x); if (it.band.textContent !== bt) it.band.textContent = bt; var bi = bandIdx(x); for (var s = 0; s < it.steps.length; s++) it.steps[s].classList.toggle('on', s <= bi); }
       if (it.dw) { var dd = K.disp ? 'flat' : dirOf(i); if (it.dw._d !== dd) { it.dw.innerHTML = dirIcon(dd); it.dw._d = dd; } }
       it.el.classList.toggle('on', S.sel === i);
-      it.el.setAttribute('aria-label', d.zh + '，' + (x / 100).toFixed(2) + '，' + K.WS.band(x) + (K.disp ? '' : '，' + DIRZH[dirOf(i)]));
+      it.el.setAttribute('aria-label', d.zh + '，' + (S.style === 'percent' ? x + '%' : (x / 100).toFixed(2)) + '，' + K.WS.band(x) + (K.disp ? '' : '，' + DIRZH[dirOf(i)]));
       it.el.setAttribute('aria-pressed', S.sel === i);
     });
     if (full()) {
-      if (ST.cat !== S.cat && !ST.anim) jumpCat(S.cat, ST.cat != null);
+      if (ST.cat !== S.cat) jumpCat(S.cat, ST.cat != null);
     } else markCat(S.cat, true);
     refreshLabels(); prefetch();
   }
@@ -256,7 +262,7 @@
     box.classList.add('igu-tools');
     if (TL.hall !== H.k || box.children.length !== (H.tools || []).length) {
       TL.hall = H.k;
-      box.innerHTML = (H.tools || []).map(function (t) { return '<button class="ig-tool" data-g="tool" data-v="' + t[0] + '" aria-pressed="false"><i class="igu-lit" aria-hidden="true"></i><svg viewBox="0 0 24 24" aria-hidden="true">' + t[2] + '</svg><span>' + esc(t[1]) + '</span></button>'; }).join('');
+      box.innerHTML = (H.tools || []).map(function (t) { return '<button class="ig-tool" data-g="tool" data-v="' + t[0] + '" aria-pressed="false"><span>' + esc(t[1]) + '</span><i class="igu-lit" aria-hidden="true"></i></button>'; }).join('');
     }
     [].forEach.call(box.querySelectorAll('.ig-tool'), function (b) {
       var k = b.getAttribute('data-v'), on = k === 'auto' ? !!S.tools.auto : k === 'explode' ? S.mode === 'explode' : k === 'shuffle' ? S.mode === 'shuffle' : !!S.tools[k];
@@ -295,7 +301,7 @@
   }
   function labStyle() { return S.style; }
   function labInner(i) {
-    var d = DEFS[i], v = vals()[i] || 0, st = labStyle(), num = st === 'percent' ? v + '<small>%</small>' : st === 'text' ? esc(K.WS.band(v)) : st === 'none' ? '' : (v / 100).toFixed(2);
+    var d = DEFS[i], v = Math.round(vals()[i] || 0), st = labStyle(), num = st === 'percent' ? v + '<small>%</small>' : st === 'text' ? esc(K.WS.band(v)) : st === 'none' ? '' : (v / 100).toFixed(2);
     if (st === 'plaque') return '<span class="pl-en">' + esc(cap(d.en)) + '</span><span class="pl-r"><b>' + esc(d.zh) + '</b><em>' + num + '</em></span>';
     return '<b>' + esc(d.zh) + '</b>' + (num !== '' ? '<em>' + num + '</em>' : '');
   }
@@ -314,16 +320,22 @@
     if (!b.classList.contains('igu-labels')) labelsMode(LB.mode);
     var now = performance.now(), dt = Math.max(0, Math.min(0.1, (now - (LB.last || now)) / 1000)) || 0.016; LB.last = now;
     var want = wantLabels(list), W2 = b.clientWidth || 390, H2 = b.clientHeight || 470, cx = W2 / 2, rm = reduce();
-    if (!LB.svg || !LB.svg.isConnected) { b.innerHTML = ''; LB.els = {}; LB.svg = sv('svg', { class: 'igu-leads', 'aria-hidden': 'true' }, b); }
+    if (!LB.svg || !LB.svg.isConnected) { b.innerHTML = ''; LB.els = {}; LB.svg = sv('svg', { class: 'igu-leads', 'aria-hidden': 'true' }, b);
+      // 引線遮罩：角色名牌那一塊不讓線穿過
+      var df = sv('defs', null, LB.svg), mk = sv('mask', { id: 'igu-lm', maskUnits: 'userSpaceOnUse', x: '-20', y: '-20', width: '800', height: '1200' }, df);
+      sv('rect', { x: '-20', y: '-20', width: '800', height: '1200', fill: '#fff' }, mk); LB.cm = sv('rect', { x: '0', y: '0', width: '0', height: '0', fill: '#000', rx: '6' }, mk);
+      LB.svg.style.mask = 'url(#igu-lm)'; LB.svg.style.webkitMask = 'url(#igu-lm)'; LB.geo = null; }
     var keep = {}, ex = LB.mode !== 'whole', sty = labStyle();
     // 版面的上下界：左欄避開角色名牌，右欄避開聲音鍵，下緣避開子選項列與提示
     // 版面量測（會觸發樣式計算）每 400ms 才重量一次，不在每一幀做
     if (!LB.geo || now - LB.geo.t > 400) {
       var st = $('igstage'), stT = st ? st.offsetTop : 64, capEl = $('igcap');
+      [].forEach.call(Object.keys(LB.els), function (k) { var Lk = LB.els[k]; Lk.w = Lk.el.offsetWidth || Lk.w; Lk.h = Lk.el.offsetHeight || Lk.h; var cc = colOf(+k, lightLab()); if (Lk.cc !== cc) { Lk.cc = cc; Lk.el.style.setProperty('--c', cc); Lk.g.style.setProperty('--c', cc); } });
+      if (LB.cm && capEl && capEl.offsetHeight) { var cw = 0; [].forEach.call(capEl.children, function (c) { cw = Math.max(cw, c.offsetWidth); }); LB.cm.setAttribute('x', capEl.offsetLeft - 6); LB.cm.setAttribute('y', capEl.offsetTop - stT - 4); LB.cm.setAttribute('width', cw + 14); LB.cm.setAttribute('height', capEl.offsetHeight + 8); }
       LB.geo = { t: now, capB: capEl && capEl.offsetHeight && getComputedStyle(capEl).opacity !== '0' ? capEl.offsetTop + capEl.offsetHeight - stT + 10 : 40, subOn: !!root.querySelector('#igsub.on') };
     }
     var capB = LB.geo.capB, subOn = LB.geo.subOn, YMAXv = H2 - (subOn ? 70 : 34), YL = ex ? 34 : Math.max(48, capB + 16), YR = ex ? 34 : 116;
-    var GAP = ex ? 22 : sty === 'plaque' ? 36 : 30;
+    var GAP = ex ? (sty === 'plaque' ? 24 : 22) : sty === 'plaque' ? 46 : 30;
     var pts = [];
     want.forEach(function (o) {
       var ok = o.z <= 1 && o.x > -0.1 && o.x < 1.1 && o.y > -0.1 && o.y < 1.1;
@@ -331,6 +343,10 @@
       var ax = o.x * W2, ay = o.y * H2, prev = LB.side[o.i];
       // 換邊要越過中線一段距離才換（不會在中線附近來回跳）
       var side = prev ? (prev < 0 ? (ax > cx + 26 ? 1 : -1) : (ax < cx - 26 ? -1 : 1)) : (ax < cx ? -1 : 1);
+      // 節點落在自己那一欄的文字範圍裡（引線會穿過字）：換到對側欄
+      var wE = (LB.els[o.i] && LB.els[o.i].w) || 84;
+      if (side < 0 && ax < 12 + wE + 22 && ax < W2 - 12 - wE - 22) side = 1;
+      else if (side > 0 && ax > W2 - 12 - wE - 22 && ax > 12 + wE + 22) side = -1;
       pts.push({ i: o.i, ax: ax, ay: ay, side: side });
     });
     var nL = pts.filter(function (p) { return p.side < 0; }).length, nR = pts.length - nL;
@@ -351,11 +367,11 @@
       var L = LB.els[p.i];
       if (!L) {
         var el = document.createElement('button'); el.className = 'igu-lb'; el.setAttribute('data-g', 'val'); el.setAttribute('data-v', p.i); el.type = 'button';
-        el.style.setProperty('--c', colOf(p.i)); el.setAttribute('aria-label', DEFS[p.i].zh + ' ' + ((vals()[p.i] || 0) / 100).toFixed(2));
+        el.style.setProperty('--c', colOf(p.i, lightLab())); el.setAttribute('aria-label', DEFS[p.i].zh + ' ' + ((vals()[p.i] || 0) / 100).toFixed(2));
         el.innerHTML = labInner(p.i); b.appendChild(el);
-        var g = sv('g', { class: 'igu-ld' }, LB.svg); g.style.setProperty('--c', colOf(p.i));
-        var ln = sv('path', { class: 'ln' }, g), ring = sv('circle', { class: 'rg', r: '2.6' }, g), dot = sv('circle', { class: 'dt', r: '1' }, g);
-        var spk = sty === 'star' ? sv('path', { class: 'spk', d: 'M0 -5L.9 -.9L5 0L.9 .9L0 5L-.9 .9L-5 0L-.9 -.9Z' }, g) : null;
+        var g = sv('g', { class: 'igu-ld' }, LB.svg); g.style.setProperty('--c', colOf(p.i, lightLab()));
+        var ln = sv('path', { class: 'ln' }, g), ring = sv('circle', { class: 'rg', r: '3.4' }, g), dot = sv('circle', { class: 'dt', r: '1.15' }, g);
+        var spk = sv('circle', { class: 'spk', r: '6.6' }, g);
         L = LB.els[p.i] = { el: el, g: g, ln: ln, ring: ring, dot: dot, spk: spk, w: el.offsetWidth || 70, h: el.offsetHeight || 20, x: null, y: null, ax: p.ax, ay: p.ay, txt: el.innerHTML, sty: sty };
         requestAnimationFrame(function () { el.classList.add('in'); g.classList.add('in'); });
       }
@@ -369,7 +385,7 @@
       var ey = L.y + L.h / 2, ex1 = p.side < 0 ? L.x + L.w + 5 : L.x - 5, ex2 = ex1 + (p.side < 0 ? 12 : -12);
       L.ln.setAttribute('d', 'M' + ex1.toFixed(1) + ' ' + ey.toFixed(1) + 'H' + ex2.toFixed(1) + 'L' + L.ax.toFixed(1) + ' ' + L.ay.toFixed(1));
       L.ring.setAttribute('cx', L.ax.toFixed(1)); L.ring.setAttribute('cy', L.ay.toFixed(1)); L.dot.setAttribute('cx', L.ax.toFixed(1)); L.dot.setAttribute('cy', L.ay.toFixed(1));
-      if (L.spk) L.spk.setAttribute('transform', 'translate(' + L.ax.toFixed(1) + ' ' + L.ay.toFixed(1) + ')');
+      if (L.spk) { L.spk.setAttribute('cx', L.ax.toFixed(1)); L.spk.setAttribute('cy', L.ay.toFixed(1)); }
       L.g.classList.toggle('on', S.sel === p.i);
     });
     Object.keys(LB.els).forEach(function (k) {
@@ -380,6 +396,15 @@
   }
   function refreshLabels() { Object.keys(LB.els).forEach(function (k) { var L = LB.els[k], h = labInner(+k); if (L.txt !== h) { L.el.innerHTML = h; L.txt = h; L.w = L.el.offsetWidth || L.w; } }); }
 
+  // 回放時：已打開的抽屜跟著回放的數值走（大數字、程度、變化、更新）
+  function refreshDrawer() {
+    if (!SH.open || SH.kind !== 'val' || !SH.el || VD.i < 0) return;
+    var i = VD.i, v = vals()[i] || 0, el = SH.el;
+    var big = el.querySelector('.igu-big .od'); if (big) odo(big, bigStr(v), true);
+    var b = el.querySelector('.m-band'); if (b) b.textContent = K.WS.band(v);
+    var dr = el.querySelector('.m-dir'); if (dr && K.disp && dr._p !== 1) { dr.innerHTML = dirIcon('flat') + '回放中'; dr._p = 1; } else if (dr && !K.disp && dr._p === 1) { dr.innerHTML = dirIcon(dirOf(i)) + esc(DIRZH[dirOf(i)]); dr._p = 0; }
+    target(i, v / 100, true);
+  }
   // ================= 抽屜：彈簧、手勢、背景後退 =================
   var SH = { y: 0, v: 0, raf: 0, h: 0, open: false, closing: false, full: false, label: '', kind: '' };
   function spring(to, v0, k, zeta, onStep, onDone) {
@@ -407,8 +432,10 @@
     var ref = SH.full ? 48 : Math.max(1, SH.h), p = cl(1 - y / ref, 0, 1);
     sh.style.transform = 'translate3d(0,' + y.toFixed(2) + 'px,0)';
     if (SH.full) sh.style.opacity = p.toFixed(3);
-    if (dim) dim.style.opacity = p.toFixed(3);
-    recede(p);
+    // 兩段停點的抽屜：停在中段時作品也要明顯退後變暗（p 在中段只有 0.3 左右，加強一點）
+    var pp = SH.full ? p : cl(p * 1.55, 0, 1);
+    if (dim) dim.style.opacity = pp.toFixed(3);
+    recede(pp);
   }
   function openSheet(html, label, isFull, o) {
     o = o || {};
@@ -430,17 +457,22 @@
       (isFull ? '<div class="igu-fhead"><button class="ig-ic" data-g="close" aria-label="關閉"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' : '<div class="ig-grab" aria-hidden="true"><i></i></div>') +
       '<div class="ig-sbody">' + html + '</div></div>';
     SH.el = wrap.querySelector('.ig-sheet'); SH.dim = wrap.querySelector('.ig-dim'); SH.open = true; SH.closing = false; SH.full = !!isFull; SH.label = label; SH.kind = o.kind || '';
+    SH.opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
     root.classList.add('igu-open');
     SH.h = SH.el.offsetHeight;
-    gesture(SH.el);
+    // 情緒抽屜有兩段停點：先停在中段（作品還看得見），往上拉展開到全高
+    SH.detent = o.kind === 'val';
+    SH.rest = SH.detent ? Math.max(0, SH.h - Math.min(SH.h, 528)) : 0; SH.expanded = !SH.detent;
+    SH.el.classList.toggle('igu-half', SH.detent);
+    gesture(SH.el); trapKeys(wrap);
     if (reduce()) {
-      SH.y = 0; applyY(0);
+      SH.y = SH.rest; applyY(SH.rest);
       if (SH.el.animate) { SH.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 }); SH.dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 }); }
       setTimeout(function () { var f = SH.el && SH.el.querySelector('.ig-sbody'); if (f) f.focus && f.setAttribute('tabindex', '-1'); }, 0);
       return SH.el;
     }
     SH.y = isFull ? 48 : SH.h; applyY(SH.y);
-    spring(0, 0, isFull ? 300 : 230, isFull ? 1 : 0.86, applyY);
+    spring(SH.rest, 0, isFull ? 300 : 230, isFull ? 1 : 0.86, applyY);
     return SH.el;
   }
   function closeSheet(o) {
@@ -448,24 +480,35 @@
     var wrap = $('igsheet');
     if (wrap.hidden || !SH.open || SH.closing) return false;
     SH.closing = true; wrap.classList.add('out');
-    var done = function () { SH.open = false; SH.closing = false; wrap.hidden = true; wrap.innerHTML = ''; wrap.classList.remove('out'); SH.el = null; SH.dim = null; root.classList.remove('igu-open'); recede(0); };
+    var done = function () { SH.open = false; SH.closing = false; wrap.hidden = true; wrap.innerHTML = ''; wrap.classList.remove('out'); SH.el = null; SH.dim = null; root.classList.remove('igu-open'); recede(0); restoreFocus(); };
     if (o.fly !== false && SH.kind === 'val' && SH.vi != null) flyBack(SH.vi);
     if (reduce()) { if (SH.el && SH.el.animate) SH.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }); clearTimeout(SH.closeT); SH.closeT = setTimeout(done, 120); return true; }
-    var to = SH.full ? 60 : (SH.el ? SH.el.offsetHeight : SH.h) + 20;
+    var to = SH.full ? 60 : (SH.el ? SH.el.offsetHeight : SH.h) + 20; SH.rest = 0;
     spring(to, o.v || 0, SH.full ? 340 : 260, 1, applyY, done);
     // 保險：萬一動畫沒跑完（分頁被收起）
     clearTimeout(SH.closeT); SH.closeT = setTimeout(function () { if (SH.closing) { cancelAnimationFrame(SH.raf); done(); } }, 1400);
     return true;
   }
-  // 手勢下拉關閉：跟手、看放開時的速度決定關或彈回
+  // 手勢：跟手上下拖；放開時看速度與位置，停在「中段／全高」或關閉
+  function setStop(y, v) {
+    SH.rest = y; SH.expanded = y < 1;
+    if (SH.el) SH.el.classList.toggle('igu-half', SH.detent && !SH.expanded);
+    spring(y, v || 0, 250, 0.84, applyY);
+  }
+  function expandSheet(on) { if (SH.detent && SH.open && !SH.closing) setStop(on ? 0 : SH.hy(), 0); }
+  SH.hy = function () { return Math.max(0, SH.h - Math.min(SH.h, 528)); };
   function gesture(sh) {
     if (SH.full) return;
     var body = sh.querySelector('.ig-sbody'), g = null;
     body.addEventListener('touchmove', function (e) { if (g && g.drag) e.preventDefault(); else if (g && body.scrollTop <= 0 && e.touches[0] && e.touches[0].clientY > g.ty) e.preventDefault(); }, { passive: false });
     body.addEventListener('touchstart', function (e) { if (g && e.touches[0]) g.ty = e.touches[0].clientY; }, { passive: true });
+    // 滑鼠滾輪：在中段往下滾就展開
+    body.addEventListener('wheel', function (e) { if (SH.detent && !SH.expanded && e.deltaY > 4) expandSheet(true); else if (SH.detent && SH.expanded && e.deltaY < -4 && body.scrollTop <= 0) expandSheet(false); }, { passive: true });
+    var grab = sh.querySelector('.ig-grab');
+    if (grab && SH.detent) grab.addEventListener('click', function () { expandSheet(!SH.expanded); });
     sh.addEventListener('pointerdown', function (e) {
       if (SH.closing || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      if (e.target.closest('input,select,textarea,.igu-chart')) return;
+      if (e.target.closest('input,select,textarea,.igu-chart,.igu-dnav,.igu-seg')) return;
       var onHead = !!e.target.closest('.ig-grab,.igu-dh');
       g = { id: e.pointerId, y0: e.clientY, x0: e.clientX, head: onHead, drag: false, s: [], ty: e.clientY };
     });
@@ -474,7 +517,10 @@
       var k = scale(), dy = (e.clientY - g.y0) / k, dx = (e.clientX - g.x0) / k;
       if (!g.drag) {
         if (Math.abs(dy) < 6 && Math.abs(dx) < 6) return;
-        if (dy > 0 && Math.abs(dy) > Math.abs(dx) * 1.2 && (g.head || body.scrollTop <= 0)) {
+        var vertical = Math.abs(dy) > Math.abs(dx) * 1.2;
+        var up = dy < 0 && SH.detent && !SH.expanded;                       // 中段往上拉：展開
+        var down = dy > 0 && (g.head || body.scrollTop <= 0);               // 往下拉：收回或關閉
+        if (vertical && (up || down)) {
           g.drag = true; g.base = SH.y; cancelAnimationFrame(SH.raf); SH.raf = 0; g.y0 = e.clientY; dy = 0;
           try { sh.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
           sh.classList.add('igu-dragging');
@@ -489,19 +535,50 @@
       var was = g.drag, s = g.s; g = null; sh.classList.remove('igu-dragging');
       if (!was) return;
       var v = 0; if (s.length > 1) { var a = s[0], b = s[s.length - 1]; v = (b[1] - a[1]) / Math.max(1, b[0] - a[0]) * 1000; }
-      if (SH.y > SH.h * 0.3 || v > 650) { if (K.closeSheet) K.closeSheet({ v: v }); else closeSheet({ v: v }); }
-      else spring(0, v, 260, 0.82, applyY);
+      var hy = SH.detent ? SH.hy() : 0, proj = SH.y + v * 0.16;
+      if (SH.detent) {
+        // 停點：全高 0、中段 hy、關閉 SH.h。依「放開後會滑到哪裡」就近決定，快速下甩直接關閉
+        var closeAt = hy + (SH.h - hy) * 0.42;
+        if (v > 900 || proj > closeAt) { if (K.closeSheet) K.closeSheet({ v: v }); else closeSheet({ v: v }); }
+        else if (proj < hy * 0.5 || v < -500) setStop(0, v);
+        else setStop(hy, v);
+      } else {
+        if (SH.y > SH.h * 0.3 || v > 650) { if (K.closeSheet) K.closeSheet({ v: v }); else closeSheet({ v: v }); }
+        else spring(0, v, 260, 0.82, applyY);
+      }
     };
     sh.addEventListener('pointerup', end); sh.addEventListener('pointercancel', end);
   }
+  // 焦點：打開時移進抽屜、Tab 在抽屜裡循環、關閉後回到原本點的那一項
+  function trapKeys(wrap) {
+    if (wrap._trap) return; wrap._trap = 1;
+    wrap.addEventListener('keydown', function (e) {
+      if (e.key !== 'Tab' || !SH.el) return;
+      var f = [].filter.call(SH.el.querySelectorAll('button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])'), function (x) { return !x.disabled && x.offsetParent !== null; });
+      if (!f.length) return;
+      var first = f[0], last = f[f.length - 1], cur = document.activeElement;
+      if (e.shiftKey && (cur === first || !SH.el.contains(cur))) { last.focus(); e.preventDefault(); }
+      else if (!e.shiftKey && (cur === last || !SH.el.contains(cur))) { first.focus(); e.preventDefault(); }
+    });
+  }
+  function focusSheet() {
+    if (!SH.el) return;
+    var t = SH.el.querySelector('h2') || SH.el.querySelector('.ig-sbody');
+    if (t) { t.setAttribute('tabindex', '-1'); try { t.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }
+  }
+  function restoreFocus() {
+    var el = SH.opener; SH.opener = null;
+    if (SH.vi != null && ST.items[SH.vi] && ST.items[SH.vi].el.isConnected) el = ST.items[SH.vi].el;
+    if (el && el.isConnected && el.focus) { try { el.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }
+  }
 
   // ================= 快照歷史（抽屜曲線用）：一次讀完、先放快取，打開抽屜時曲線立刻就有 =================
-  var HC = { key: '', hs: null, at: 0, p: null };
+  var HC = { key: '', hs: null, at: 0, p: null }, ORIGH = null;
   function pad14(n) { return String(Math.round(n)).padStart(14, '0'); }
   function fastHistory(cid, from, to) {
     // 直接用 getAll 一次讀出（狀態引擎的 history 用游標一筆一筆讀，資料多時在忙碌的頁面上很慢）；任何問題都退回 WarmthState.history
     return new Promise(function (res) {
-      var done = false, fb = function () { if (done) return; done = true; K.WS.history(cid, from, to).then(res, function () { res([]); }); };
+      var done = false, fb = function () { if (done) return; done = true; (ORIGH || K.WS.history).call(K.WS, cid, from, to).then(res, function () { res([]); }); };
       try {
         var q = indexedDB.open('warmth-state');
         q.onerror = fb; q.onblocked = fb;
@@ -533,23 +610,39 @@
   // ================= 情緒詳細抽屜 =================
   var VD = { i: -1, range: 24, hs: null };
   function groupOf(i) { return GROUPS.filter(function (g) { return g.key === DEFS[i].g; })[0] || {}; }
+  // 來源字串（引擎內部的「心情潮汐 0.55」「−6（人設與近期事件）」）轉成人看得懂的名詞
+  function srcName(t) {
+    t = String(t || '').trim();
+    var m = t.match(/[（(]([^）)]+)[）)]/);
+    var base = t.replace(/[（(][^）)]*[）)]/g, '').replace(/[\s:：]*[−+\-]?\d+(\.\d+)?%?\s*$/, '').trim();
+    if (!base && m) base = m[1];
+    return base.replace(/[−+\-]?\d+(\.\d+)?%?/g, '').trim() || (m ? m[1] : '');
+  }
+  function srcNames(src) { var out = []; src.forEach(function (x) { var n = srcName(x); if (n && out.indexOf(n) < 0) out.push(n); }); return out; }
+  function bigStr(v) { return S.style === 'percent' ? String(Math.round(v)) : (v / 100).toFixed(2); }
+  function fmtDelta(d) { var a = Math.abs(Math.round(d)); return (d > 0 ? '＋' : '－') + (S.style === 'percent' ? a + '%' : (a / 100).toFixed(2)); }
   function drawerHtml(i) {
     var d = DEFS[i], v = vals()[i] || 0, src = (S.snap.sources && S.snap.sources[i]) || [], g = groupOf(i), dir = dirOf(i), light = lightDrawer();
-    var sum = src.length ? esc(d.zh) + esc(K.WS.band(v)) + '。主要是從' + esc(src.slice(0, 3).join('、')) + '推算出來的。' : '暫無摘要：還沒有足夠的模擬事件可以說明這一項。';
+    var names = srcNames(src);
+    var sum = names.length
+      ? esc(d.zh) + esc(K.WS.band(v)) + '，主要受' + esc(names.slice(0, 3).join('、')) + '的影響。'
+      : '還沒有足夠的模擬事件，說明不了這一項為什麼是現在的樣子。';
     var form = K.formWord ? K.formWord(i) : '';
+    var pc = S.style === 'percent' ? '<small class="pc">%</small>' : '';
     return '<article class="igu-vd" style="--c:' + d.c + ';--cl:' + colOf(i, light) + '">' +
       '<header class="igu-dh"><div class="igu-dh-gl"></div><div class="igu-dh-t"><p class="igu-dh-k">' + esc(g.zh || '') + '<span>' + esc(GEN[d.g] || '') + '</span></p><h2>' + esc(d.zh) + '</h2><p class="igu-dh-en">' + esc(cap(d.en)) + '</p></div>' +
       '<nav class="igu-dnav"><button class="igu-dn" data-g="vd-step" data-v="-1" aria-label="上一項"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="igu-dn" data-g="vd-step" data-v="1" aria-label="下一項"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></nav></header>' +
-      '<div class="igu-dv"><b class="igu-big"><span class="od"></span></b><dl class="igu-meta">' +
-      '<div><dt>程度</dt><dd>' + esc(K.WS.band(v)) + '</dd></div>' +
-      '<div><dt>變化</dt><dd>' + dirIcon(K.disp ? 'flat' : dir) + esc(K.disp ? '回放中' : DIRZH[dir]) + '</dd></div>' +
-      '<div><dt>更新</dt><dd class="tn">' + esc(K.fmt(S.snap.at)) + '</dd></div></dl></div>' +
+      '<div class="igu-dv"><b class="igu-big"><span class="od"></span>' + pc + '</b><dl class="igu-meta">' +
+      '<div><dt>程度</dt><dd class="m-band">' + esc(K.WS.band(v)) + '</dd></div>' +
+      '<div><dt>變化</dt><dd class="m-dir">' + dirIcon(K.disp ? 'flat' : dir) + esc(K.disp ? '回放中' : DIRZH[dir]) + '</dd></div>' +
+      '<div><dt>更新</dt><dd class="tn m-at">' + esc(K.fmt(S.snap.at)) + '</dd></div></dl></div>' +
       '<p class="igu-sum">' + sum + '</p>' +
-      '<section class="igu-sec igu-art"><h3>藝術形態<small>Art form</small></h3><p><span class="q">「' + esc(ART[i] || '') + '」</span>' + (form ? '在' + esc(K.HBY[S.hall].zh) + '裡表現為<b>' + esc(form) + '</b>。' : '') + esc(K.formMore ? K.formMore(i) : '') + '</p></section>' +
-      '<section class="igu-sec"><div class="igu-sech"><h3>變化曲線<small>History</small></h3><div class="igu-seg" role="tablist" aria-label="時間範圍"><button role="tab" data-g="vd-rng" data-v="24" aria-selected="true" class="on">24 小時</button><button role="tab" data-g="vd-rng" data-v="7" aria-selected="false">7 天</button><i class="igu-segi" aria-hidden="true"></i></div></div>' +
+      '<section class="igu-sec igu-hs"><div class="igu-sech"><h3>變化曲線<small>History</small></h3><div class="igu-seg" role="tablist" aria-label="時間範圍"><button role="tab" data-g="vd-rng" data-v="24" aria-selected="true" class="on">24 小時</button><button role="tab" data-g="vd-rng" data-v="7" aria-selected="false">7 天</button><i class="igu-segi" aria-hidden="true"></i></div></div>' +
       '<div class="igu-chart"><svg class="ig-chart igu-cv" id="igu-cv" role="img" aria-label="' + esc(d.zh) + '的變化曲線" tabindex="0"></svg></div>' +
-      '<p class="igu-legend"><span class="lg-s"></span>實際紀錄<span class="lg-d"></span>沒有紀錄的時段（只是視覺上的連接）</p></section>' +
+      '<p class="igu-legend" id="igu-lg"><span class="lg-s"></span>實際紀錄<span class="lg-d"></span>沒有紀錄的時段（只是視覺上的連接）</p></section>' +
+      '<section class="igu-sec igu-art"><h3>藝術形態<small>Art form</small></h3><p><span class="q">「' + esc(ART[i] || '') + '」</span>' + (form ? '在' + esc(K.HBY[S.hall].zh) + '裡表現為<b>' + esc(form) + '</b>。' : '') + esc(K.formMore ? K.formMore(i) : '') + '</p></section>' +
       '<section class="igu-sec"><h3>相關事件<small>Events</small></h3><ol class="igu-ev" id="igu-ev"><li class="muted">讀取中</li></ol></section>' +
+      (src.length ? '<details class="igu-how"><summary>這個數字怎麼算的</summary><ul>' + src.map(function (s2) { return '<li>' + esc(s2) + '</li>'; }).join('') + '</ul></details>' : '') +
       '<p class="igu-notice"><i aria-hidden="true"></i>' + esc(K.WS.NOTICE) + '</p></article>';
   }
   function openVal(i, src) {
@@ -562,7 +655,8 @@
     var sh = openSheet(drawerHtml(i), d.zh, false, { kind: 'val', cls: 'igu-vds' + (lightDrawer() ? ' light' : '') });
     var light = lightDrawer(), hgl = sh.querySelector('.igu-dh-gl'), big = sh.querySelector('.igu-big .od');
     if (hgl && GL) { var g = GL.svg(i, (TW.cur[i] != null ? TW.cur[i] : (vals()[i] || 0) / 100), colOf(i, light), { dial: true }); g._col = colOf(i, light); hgl.appendChild(g); reg(i, g); }
-    odo(big, ((vals()[i] || 0) / 100).toFixed(2), true);
+    odo(big, bigStr(vals()[i] || 0), true);
+    focusSheet();
     segInd(false);
     if (!wasOpen && srcEl && !reduce()) fly(srcEl, hgl, sh.querySelector('.igu-big'));
     else if (wasOpen && !reduce()) { var art = sh.querySelector('.igu-vd'); if (art && art.animate) art.animate([{ opacity: 0, transform: 'translateX(' + (VD.dir || 1) * 14 + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: EASE }); }
@@ -574,7 +668,7 @@
     if (!hgl) return;
     var lay = $('igsheet');
     // 目標：抽屜停好時的位置（現在抽屜還在下方，扣掉位移）
-    var t = rectIn(hgl.querySelector('svg') || hgl); t.y -= SH.y;
+    var t = rectIn(hgl.querySelector('svg') || hgl); t.y -= SH.y - (SH.rest || 0);
     var from = sg ? rectIn(sg) : rectIn(srcEl);
     var clone = document.createElement('div'); clone.className = 'igu-fly'; clone.setAttribute('aria-hidden', 'true');
     clone.style.cssText = 'left:' + from.x + 'px;top:' + from.y + 'px;width:' + from.w + 'px;height:' + from.h + 'px';
@@ -587,8 +681,8 @@
     a1.onfinish = function () { if (hs) hs.style.opacity = ''; if (sg) sg.style.visibility = ''; var a2 = clone.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: 'forwards' }); a2.onfinish = function () { clone.remove(); }; };
     // 數字：從譜上的小數字放大到抽屜的大數字
     if (sv0 && hbig) {
-      var f0 = rectIn(sv0), t2 = rectIn(hbig); t2.y -= SH.y;
-      var nc = document.createElement('span'); nc.className = 'igu-flyv'; nc.textContent = (sv0.getAttribute('aria-label') || sv0.textContent || '').trim();
+      var f0 = rectIn(sv0), t2 = rectIn(hbig); t2.y -= SH.y - (SH.rest || 0);
+      var nc = document.createElement('span'); nc.className = 'igu-flyv'; nc.textContent = ((sv0._sr && sv0._sr.textContent) || sv0.getAttribute('aria-label') || sv0.textContent || '').trim();
       var fs0 = parseFloat(getComputedStyle(sv0).fontSize) || 16, fs1 = parseFloat(getComputedStyle(hbig).fontSize) || 56;
       nc.style.cssText = 'left:' + f0.x + 'px;top:' + f0.y + 'px;font-size:' + fs0 + 'px;color:' + getComputedStyle(sv0).color;
       lay.appendChild(nc);
@@ -629,8 +723,8 @@
       var src = (S.snap.sources && S.snap.sources[i]) || [];
       ul.innerHTML = ev.slice(-6).reverse().map(function (e, k) {
         var up = e.d > 0;
-        return '<li style="--k:' + k + '"><time>' + esc(K.fmt(e.at)) + '</time><span>' + esc(e.why || '狀態更新') + (e.evt ? '<small>模擬事件</small>' : '') + '</span><em class="' + (up ? 'up' : 'dn') + '">' + dirIcon(up ? 'up' : 'down') + (e.evt ? (up ? '推高' : '拉低') : Math.abs(e.d)) + '</em></li>';
-      }).join('') || (src.length ? src.map(function (s2, k) { return '<li class="src" style="--k:' + k + '"><time>來源</time><span>' + esc(s2) + '</span></li>'; }).join('') : '<li class="muted">這七天沒有和這一項有關的事件</li>');
+        return '<li style="--k:' + k + '"><time>' + esc(K.fmt(e.at)) + '</time><span>' + esc(e.why || '狀態更新') + (e.evt ? '<small>模擬事件</small>' : '') + '</span><em class="' + (up ? 'up' : 'dn') + '">' + dirIcon(up ? 'up' : 'down') + (e.evt ? (up ? '推高' : '拉低') : fmtDelta(e.d).replace(/^[＋－]/, '')) + '</em></li>';
+      }).join('') || '<li class="muted">這七天沒有和這一項有關的事件</li>';
     });
   }
   function drawRange(i, first) {
@@ -638,6 +732,7 @@
     var now = Date.now(), d = DEFS[i], r = VD.range;
     var from = now - (r === 24 ? 864e5 : 7 * 864e5), hs = VD.hs.filter(function (x) { return x.at >= from; });
     chart(svg, hs, i, from, now, r === 24 ? 2 * 3600e3 : 12 * 3600e3, colOf(i, lightDrawer()), { h: 148, range: r, delay: first && !reduce() ? 260 : 0 });
+    var lg = $('igu-lg'); if (lg) lg.classList.toggle('off', !(svg._cd && svg._cd.gaps && svg._cd.gaps.length));
   }
 
   // ================= 曲線 =================
@@ -666,7 +761,7 @@
     var rm = reduce(), delay = o.delay || 0, out = '';
     out += '<defs><linearGradient id="' + id + 'g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + color + '" stop-opacity=".26"/><stop offset="1" stop-color="' + color + '" stop-opacity="0"/></linearGradient>' +
       '<pattern id="' + id + 'h" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" class="hatch"/></pattern></defs>';
-    [0, 50, 100].forEach(function (v) { out += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '"/><text class="ax" x="' + (L - 8) + '" y="' + (Y(v) + 3) + '" text-anchor="end">' + (v === 0 ? '0' : v === 50 ? '.5' : '1') + '</text>'; });
+    [0, 50, 100].forEach(function (v) { out += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '"/><text class="ax" x="' + (L - 8) + '" y="' + (Y(v) + 3) + '" text-anchor="end">' + (S.style === 'percent' ? (v === 0 ? '0' : v === 50 ? '50' : '100') : (v === 0 ? '0' : v === 50 ? '0.5' : '1.0')) + '</text>'; });
     var span = to - from;
     [0, 0.5, 1].forEach(function (k) { var t = from + span * k; out += '<text class="ax" x="' + X(t) + '" y="' + (H - 6) + '" text-anchor="' + (k === 0 ? 'start' : k === 1 ? 'end' : 'middle') + '">' + (k === 1 ? '現在' : tlab(t, span)) + '</text>'; });
     var pts = hs.filter(function (x) { return x.at >= from - 1 && x.at <= to + 1; }).map(function (x) { return { x: X(x.at), y: Y(x.v[i] || 0), at: x.at, v: x.v[i] || 0 }; });
@@ -674,7 +769,7 @@
     if (pts.length < 2) {
       if (pts.length === 1) {
         var p0 = pts[0];
-        out += '<line class="g1" x1="' + L + '" x2="' + (W - R) + '" y1="' + p0.y + '" y2="' + p0.y + '" stroke="' + color + '"/><circle class="pt last" cx="' + p0.x + '" cy="' + p0.y + '" r="3" fill="' + color + '"/>';
+        out += '<line class="g1" x1="' + Math.max(L, p0.x - 16) + '" x2="' + Math.min(W - R, p0.x + 16) + '" y1="' + p0.y + '" y2="' + p0.y + '" stroke="' + color + '"/><circle class="pt last" cx="' + p0.x + '" cy="' + p0.y + '" r="3" fill="' + color + '"/>';
         out += '<text class="msg" x="' + (L + (W - L - R) / 2) + '" y="' + (T + 16) + '" text-anchor="middle">這段時間只有一筆快照（' + K.fmt(p0.at) + '）</text>';
       } else out += '<text class="msg" x="' + (L + (W - L - R) / 2) + '" y="' + (H / 2) + '" text-anchor="middle">這段時間沒有存下的快照</text>';
       svg.innerHTML = out; scrub(svg); return;
@@ -734,7 +829,7 @@
       u.hl.setAttribute('x1', cd.L); u.hl.setAttribute('x2', cd.W - cd.R); u.hl.setAttribute('y1', p.y); u.hl.setAttribute('y2', p.y);
       u.hl.style.opacity = gapHit ? '0' : ''; u.dot.style.opacity = gapHit ? '0' : '';
       u.dot.setAttribute('cx', p.x); u.dot.setAttribute('cy', p.y); u.dot.setAttribute('stroke', cd.color);
-      u.t1.textContent = gapHit ? '沒有紀錄' : (p.v / 100).toFixed(2);
+      u.t1.textContent = gapHit ? '沒有紀錄' : (S.style === 'percent' ? Math.round(p.v) + '%' : (p.v / 100).toFixed(2));
       u.t2.textContent = gapHit ? K.fmt(gapHit[0].at) + ' – ' + K.fmt(gapHit[1].at) : K.fmt(p.at);
       var w = Math.max(u.t1.getComputedTextLength ? u.t1.getComputedTextLength() : 30, u.t2.getComputedTextLength ? u.t2.getComputedTextLength() : 60) + 16;
       var tx = cl(x - w / 2, 2, cd.W - w - 2), ty = gapHit ? cd.T + 14 : (p.y - 46 < 2 ? p.y + 12 : p.y - 46);
@@ -774,6 +869,13 @@
     K = k; root = k.root; S = k.S; DEFS = k.DEFS; GROUPS = k.GROUPS;
     root.classList.add('igui');
     hooks(k.hook);
+    // 狀態引擎的 history 用游標一筆一筆讀，資料多時在忙碌的頁面上要好幾秒（時間軸、回放、日曆都卡在讀取中）。
+    // 這裡換成 getAll 一次讀完，任何問題都退回原本的實作。
+    if (K.WS && K.WS.history && !K.WS.history._fast) {
+      ORIGH = K.WS.history;
+      var fh = function (cid, from, to) { from = from || 0; to = to || Date.now() + 1; return fastHistory(cid, from, to); };
+      fh._fast = 1; K.WS.history = fh;
+    }
     // 外觀設定換了版面（美化工坊）就重建譜
     if (window.MutationObserver) new MutationObserver(function () { if (S.snap) { ST.sig = ''; paintVals(); } }).observe(root, { attributes: true, attributeFilter: ['data-atl-lay'] });
     // 白天／展館切換：顏色改了，抽屜的配色跟著換
@@ -785,6 +887,6 @@
     labels: drawLabels, labelsMode: labelsMode, refreshLabels: refreshLabels, reveal: reveal,
     openSheet: openSheet, closeSheet: closeSheet, sheetOpen: function () { return SH.open && !SH.closing; },
     openVal: openVal, chart: chart, odo: odo,
-    display: function (vv) { K.disp = vv || null; paintVals(); refreshLabels(); }
+    display: function (vv) { K.disp = vv || null; paintVals(); refreshLabels(); refreshDrawer(); }
   };
 })();

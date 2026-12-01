@@ -72,13 +72,14 @@
       for (var j = 0; j < n * 2; j += 2) s += 'M0 0L' + P(pts[j][0] * 0.55, pts[j][1] * 0.55);
       return { s: s, f: f, fo: 0.14 + 0.32 * v, dots: [], hi: pts[0] };
     },
-    // 3 驚訝：瞬間展開的光學稜鏡——光束張開的角度與長度
+    // 3 驚訝：瞬間展開的光學稜鏡——一顆切面寶石裂成六片，向外彈開（越驚訝，彈得越遠）
     function (v) {
-      var tri = [[-9, 6], [-1, 6], [-5, -2]], s = poly(tri, true), f = s;
-      s += 'M-14 3.6L-6.6 2.2';
-      var n = 6, spread = 0.18 + 1.05 * v, L = 4 + 9 * v;
-      for (var k = 0; k < n; k++) { var a = -0.5 + (k / (n - 1) - 0.5) * spread, o = [-2.6, 2.4], e = [o[0] + Math.cos(a) * (L + 4), o[1] + Math.sin(a) * (L + 4)]; s += 'M' + P(o[0], o[1]) + 'L' + P(e[0], e[1]); }
-      return { s: s, f: f, fo: 0.14 + 0.3 * v, dots: [], hi: [-2.6, 2.4] };
+      var n = 6, gap = 0.7 + 4.6 * ease(v), s = '', rot = -PI / 2 + 0.2;
+      for (var k = 0; k < n; k++) {
+        var a0 = rot + k * TAU / n + 0.05, a1 = rot + (k + 1) * TAU / n - 0.05, mid = (a0 + a1) / 2, R = 6.6 + 2.4 * ((k * 5) % 3) / 2 + 1.2 * v, o = pol(gap * (0.7 + 0.3 * ((k * 7) % 4) / 3), mid), p0 = pol(R, a0), p1 = pol(R, a1);
+        s += poly([o, [o[0] + p0[0], o[1] + p0[1]], [o[0] + p1[0], o[1] + p1[1]]], true);
+      }
+      return { s: s, f: s, fo: 0.12 + 0.3 * v, dots: [[0, 0, 0.8 + 1.1 * v, 0.95]], hi: [0, 0] };
     },
     // 4 平靜：舒展的半透明絲帶——越平靜，絲帶越長、波紋越緩
     function (v) {
@@ -109,11 +110,11 @@
       [-13, 0, 13].forEach(function (x) { dots.push([x * 0.99, 0, 0.8 + 0.5 * v, 0.85]); });
       return { s: smoothOpen(a) + smoothOpen(b), f: '', fo: 0, dots: dots, hi: [0, 0] };
     },
-    // 7 信任：相互嵌合的雙重結構——兩環越靠越近，嵌合處越飽滿
+    // 7 信任：相互嵌合的雙重結構——兩塊燕尾榫從分開慢慢嵌合，縫越來越細
     function (v) {
-      var r = 6.4, d = (9.2 - 6 * v) / 2, s = circ(-d, 0, r) + circ(d, 0, r), f = '';
-      if (d < r) { var h = Math.sqrt(r * r - d * d); f = 'M0 ' + f2(-h) + 'A' + r + ' ' + r + ' 0 0 1 0 ' + f2(h) + 'A' + r + ' ' + r + ' 0 0 1 0 ' + f2(-h) + 'Z'; }
-      return { s: s, f: f, fo: 0.18 + 0.4 * v, dots: [], hi: [0, 0] };
+      var g = 0.9 + 6.6 * (1 - ease(v)), A = [[-9, -8], [-2, -8], [-2, -3], [1, -4.4], [1, 4.4], [-2, 3], [-2, 8], [-9, 8]], B = [[9, -8], [-2, -8], [-2, -3], [1, -4.4], [1, 4.4], [-2, 3], [-2, 8], [9, 8]];
+      var l = poly(A.map(function (p) { return [p[0] - g / 2, p[1]]; }), true), r = poly(B.map(function (p) { return [p[0] + g / 2, p[1]]; }), true);
+      return { s: l + r, f: l + r, fo: 0.1 + 0.28 * v, dots: [], hi: [1.3, 0] };
     },
     // 8 熟悉度：層層沉積的年輪紋理——年輪一圈一圈長出來
     function (v) {
@@ -127,18 +128,29 @@
       dots.push([0.6, -0.4, 1, 0.9]);
       return { s: s || circ(0, 0, 2.4), f: circ(0.6, -0.4, 2.2), fo: 0.25, dots: dots, hi: [0.6, -0.4] };
     },
-    // 9 安全感：圓潤的半透明包覆層——包覆的弧越來越完整
+    // 9 安全感：圓潤的半透明包覆層——兩層蛋形外殼把核心包起來，越安全，殼口越小
     function (v) {
-      var s = circ(0, 0, 3), f = circ(0, 0, 3) , sw1 = TAU * (0.22 + 0.78 * v), sw2 = TAU * (0.12 + 0.88 * v * v);
-      s += arc(0, 0, 7.4, -PI / 2 - sw1 / 2, -PI / 2 + sw1 / 2) + arc(0, 0, 11.6, -PI / 2 - sw2 / 2, -PI / 2 + sw2 / 2);
-      if (v > 0.15) f += circ(0, 0, 7.4);
-      return { s: s, f: f, fo: 0.1 + 0.22 * v, dots: [[0, 0, 1, 0.9]], hi: [0, -11.6] };
+      function egg(rx, ry, t0, t1, rot, dy) {
+        var pts = [], n = 18;
+        for (var k = 0; k <= n; k++) { var t = t0 + (t1 - t0) * k / n, x = rx * Math.sin(t) * (1 + 0.1 * Math.cos(t)), y = -ry * Math.cos(t) + dy; pts.push([x * Math.cos(rot) - y * Math.sin(rot), x * Math.sin(rot) + y * Math.cos(rot)]); }
+        return pts;
+      }
+      var g1 = 0.1 + 1.0 * (1 - ease(v)), g2 = 0.12 + 0.9 * (1 - ease(v * 0.9));
+      var s = smoothOpen(egg(6.4, 7.8, g1, TAU - g1, 0, 0.6)) + smoothOpen(egg(10.2, 10.6, g2, TAU - g2, 0.42, -0.2));
+      var f = smoothClosed(egg(6.4, 7.8, 0, TAU - TAU / 18, 0, 0.6).slice(0, 18));
+      return { s: s, f: f, fo: 0.1 + 0.22 * v, dots: [[0, 1, 1.4 + 0.5 * v, 0.9]], hi: [0, 1] };
     },
-    // 10 自信：向上生長的立體晶柱——三支晶柱長高
+    // 10 自信：向上生長的立體晶柱——一叢切面水晶從同一個根部向上長高、向兩側展開
     function (v) {
-      var s = '', f = '', xs = [-6.4, 0, 6.4], k = [0.66, 1, 0.8], w = 3.8;
-      xs.forEach(function (x, j) { var h = (6 + 17 * v) * k[j], top = 11.5 - h, p = poly([[x - w / 2, 11.5], [x - w / 2, top + 2.2], [x, top], [x + w / 2, top + 2.2], [x + w / 2, 11.5]], true); s += p + 'M' + P(x, top) + 'L' + P(x, 11.5); f += p; });
-      return { s: s + 'M-12 11.5H12', f: f, fo: 0.12 + 0.3 * v, dots: [], hi: [0, 11.5 - (6 + 17 * v)] };
+      var cfg = [[-0.5, 0.66, 3.6], [0, 1, 4.2], [0.46, 0.8, 3.4], [-0.9, 0.42, 2.8]], s = '', f = '', top = 0;
+      cfg.forEach(function (c, j) {
+        var ang = c[0] * (0.4 + 0.6 * v), len = (5 + 16 * v) * c[1], w = c[2], ax = [Math.sin(ang), -Math.cos(ang)], pp = [Math.cos(ang), Math.sin(ang)], b = [(j - 1.2) * 1.4, 11.5];
+        var q = function (a, p) { return [b[0] + ax[0] * a + pp[0] * p, b[1] + ax[1] * a + pp[1] * p]; };
+        var poly1 = poly([q(0, -w / 2), q(len - 3.2, -w / 2), q(len, 0), q(len - 3.2, w / 2), q(0, w / 2)], true);
+        s += poly1 + 'M' + P(q(len, 0)[0], q(len, 0)[1]) + 'L' + P(q(len - 3.2, -w / 2)[0], q(len - 3.2, -w / 2)[1]) + 'M' + P(q(len, 0)[0], q(len, 0)[1]) + 'L' + P(q(0, w * 0.1)[0], q(0, w * 0.1)[1]);
+        f += poly1; if (len > top) { top = len; }
+      });
+      return { s: s, f: f, fo: 0.1 + 0.26 * v, dots: [], hi: [0, 11.5 - (5 + 16 * v)] };
     },
     // 11 焦慮：交疊而不規則的細緻曲面——越焦慮，輪廓越不規則
     function (v) {
@@ -150,12 +162,15 @@
       });
       return { s: s, f: '', fo: 0, dots: [], hi: [-1.8, -8.4] };
     },
-    // 12 壓力：相互壓縮的金屬薄片——薄片的間距被壓短
+    // 12 壓力：相互壓縮的金屬薄片——薄片被越壓越近，越壓越彎
     function (v) {
-      var H = 20 - 13 * v, n = 5, s = '', f = '', bow = 1.6 * v;
-      for (var k = 0; k < n; k++) { var y = -H / 2 + H * k / (n - 1), p = 'M' + P(-11, y - 0.8) + 'Q' + P(0, y - 0.8 + bow * (k - 2) / 2) + ' ' + P(11, y - 0.8) + 'L' + P(11, y + 0.8) + 'Q' + P(0, y + 0.8 + bow * (k - 2) / 2) + ' ' + P(-11, y + 0.8) + 'Z'; s += p; f += p; }
-      s += 'M-6 ' + f2(-H / 2 - 3.6) + 'L0 ' + f2(-H / 2 - 1.8) + 'L6 ' + f2(-H / 2 - 3.6) + 'M-6 ' + f2(H / 2 + 3.6) + 'L0 ' + f2(H / 2 + 1.8) + 'L6 ' + f2(H / 2 + 3.6);
-      return { s: s, f: f, fo: 0.1 + 0.32 * v, dots: [], hi: [11, -H / 2] };
+      var n = 4, H = 20 - 11 * v, A = 0.3 + 3.4 * ease(v), s = '', f = '';
+      for (var j = 0; j < n; j++) {
+        var y0 = -H / 2 + H * j / (n - 1), top = [], bot = [], th = 0.95;
+        for (var k = 0; k <= 8; k++) { var x = -11 + 22 * k / 8, y = y0 + A * Math.sin(k / 8 * PI * 1.25 + j * 1.35) * (j % 2 ? 1 : -1); top.push([x, y - th]); bot.push([x, y + th]); }
+        var d = smoothOpen(top) + 'L' + smoothOpen(bot.slice().reverse()).slice(1) + 'Z'; s += d; f += d;
+      }
+      return { s: s, f: f, fo: 0.08 + 0.26 * v, dots: [], hi: [11, -H / 2] };
     },
     // 13 好奇：分岔與延伸的探索性光帶——一節一節長出去
     function (v) {
@@ -172,11 +187,15 @@
       s = smoothOpen(pts);
       return { s: s, s2: smoothOpen(m), f: '', fo: 0, dots: [[0, 0, 1, 0.9]], hi: pts[pts.length - 1] };
     },
-    // 15 專注：聚集於中心的光學環體——環往中心收緊，中心越亮
+    // 15 專注：聚集於中心的光學環體——光線向中心收攏，越專注，收得越緊、中心越亮
     function (v) {
-      var k = 1 - 0.46 * v, s = circ(0, 0, 4.4 * k + 1) + circ(0, 0, 8.4 * k + 1.2) + circ(0, 0, 12.6 * k + 1.2), R = 12.6 * k + 1.2;
-      [0, 1, 2, 3].forEach(function (j) { var a = j * PI / 2 - PI / 2, o = pol(R + 2.6, a), i2 = pol(R + 0.6, a); s += 'M' + P(o[0], o[1]) + 'L' + P(i2[0], i2[1]); });
-      return { s: s, f: circ(0, 0, 4.4 * k + 1), fo: 0.12 + 0.3 * v, dots: [[0, 0, 0.9 + 1.6 * v, 0.95]], hi: [0, 0] };
+      var s = '', ri = 8.6 - 5.6 * ease(v), ro = 13;
+      for (var k = 0; k < 12; k++) {
+        var a = -PI / 2 + k * TAU / 12, inner = ri + (k % 2 ? 2.6 : 0), p0 = pol(ro - (k % 2 ? 1.8 : 0), a), p1 = pol(inner, a);
+        s += 'M' + P(p0[0], p0[1]) + 'L' + P(p1[0], p1[1]);
+      }
+      var ring = arc(0, 0, ri - 1.6, -PI * 0.82, PI * 0.12) + arc(0, 0, ri - 1.6, PI * 0.28, PI * 1.1);
+      return { s: s + ring, f: circ(0, 0, Math.max(1.2, ri - 2.2)), fo: 0.1 + 0.28 * v, dots: [[0, 0, 0.9 + 1.7 * v, 0.95]], hi: [0, 0] };
     },
     // 16 創作靈感：不規則生成的虹彩碎晶——碎晶一片片出現（顏色在 paint 裡做虹彩偏移）
     function (v) {
@@ -219,28 +238,31 @@
     function (v) {
       var r = 4.6 + 7.2 * v, s = circ(0, 0, r), f = s;
       s += arc(0, 0, r * 0.72, PI * 1.05, PI * 1.55);
-      return { s: s, f: f, fo: 0.16 + 0.22 * v, inner: circ(-r * 0.18, -r * 0.2, r * 0.62), dots: [[-r * 0.38, -r * 0.42, 0.8 + 0.6 * v, 0.95]], hi: [-r * 0.38, -r * 0.42] };
+      return { s: s, f: f, fo: 0.08 + 0.14 * v, inner: circ(-r * 0.18, -r * 0.2, r * 0.62), dots: [[-r * 0.38, -r * 0.42, 0.8 + 0.6 * v, 0.95]], hi: [-r * 0.38, -r * 0.42] };
     },
     // 21 愉悅度：整體色溫——像月相，亮面隨數值變滿，顏色由冷轉暖
     function (v) {
       var r = 10, rx = Math.abs(Math.cos(PI * v)) * r, sweep = v < 0.5 ? 0 : 1;
       var lit = 'M0 ' + -r + 'A' + r + ' ' + r + ' 0 0 1 0 ' + r + 'A' + f2(rx) + ' ' + r + ' 0 0 ' + sweep + ' 0 ' + -r + 'Z';
-      return { s: circ(0, 0, r), f: lit, fo: 0.7, warm: v, dots: [], hi: [r * 0.5, -r * 0.6] };
+      return { s: circ(0, 0, r) + 'M0 ' + -r + 'A' + f2(Math.max(0.2, rx)) + ' ' + r + ' 0 0 ' + sweep + ' 0 ' + r, f: lit, fo: 0.3, warm: v, dots: [], hi: [r * 0.5, -r * 0.6] };
     },
-    // 22 喚醒度：動畫速度——波的頻率越高
+    // 22 喚醒度：動畫速度與粒子活動——三條軌道上的光點拖著尾跡，越亢奮，尾跡越長、粒子越多
     function (v) {
-      var cyc = 0.8 + 4 * v, A = 5.2 - 1.6 * v, pts = [];
-      for (var k = 0; k <= 48; k++) { var x = -13 + 26 * k / 48; pts.push([x, Math.sin(k / 48 * TAU * cyc) * A]); }
-      return { s: smoothOpen(pts) + 'M-13 9.5H13', f: '', fo: 0, dots: [[13, Math.sin(TAU * cyc) * A, 1.1, 0.9]], hi: [13, Math.sin(TAU * cyc) * A] };
+      var R = rng(22), s = '', dots = [], radii = [4.4, 8.2, 11.9];
+      radii.forEach(function (r, j) {
+        var head = -PI / 2 + j * 2.2 + 0.4, len = (0.28 + 1.75 * v * (0.72 + 0.14 * j)) * (j % 2 ? 1 : 1.1);
+        s += arc(0, 0, r, head - len, head); var h = pol(r, head); dots.push([h[0], h[1], 1 + 0.35 * j * 0.3, 0.95]);
+      });
+      var nP = 1 + Math.round(6 * v);
+      for (var k = 0; k < nP; k++) { var q = pol(2.5 + R() * 10, R() * TAU); dots.push([q[0], q[1], 0.45 + R() * 0.35, 0.55]); }
+      return { s: s, f: '', fo: 0, dots: dots, hi: [dots[0][0], dots[0][1]] };
     },
-    // 23 穩定度：對稱性——越穩定越對稱
+    // 23 穩定度：對稱性——左右兩半，越穩定越對稱，不穩定時右半邊歪斜、抖動
     function (v) {
-      var R = rng(23), s = '', u = 1 - v, ends = [];
-      for (var k = 0; k < 6; k++) { var a = k * PI / 3 - PI / 2 + (R() - 0.5) * 0.9 * u, L = 9.5 + (R() - 0.5) * 7 * u, e = pol(L, a), b = pol(2.6, a); s += 'M' + P(b[0], b[1]) + 'L' + P(e[0], e[1]); ends.push(e); }
-      var hex = []; for (var j = 0; j < 6; j++) hex.push(pol(2.6, j * PI / 3 - PI / 2));
-      s += poly(hex, true);
-      var f = ends.map(function (e) { return diamond(e[0], e[1], 1.7); }).join('');
-      return { s: s + f, f: f, fo: 0.35 + 0.3 * v, dots: [], hi: ends[0] };
+      var R = rng(23), u = 1 - ease(v), L = [], Rt = [], ys = [-12, -8, -4, 0, 4, 8, 12];
+      ys.forEach(function (y, k) { var w = 3.2 + 4.2 * Math.sin((k + 0.6) / 6.2 * PI) + 1.0 * Math.sin(k * 1.7); L.push([-w, y]); Rt.push([w + (R() - 0.5) * 6.4 * u + 2.2 * u * Math.sin(k * 1.3), y + (R() - 0.5) * 2.2 * u]); });
+      var body = smoothClosed(L.concat(Rt.slice().reverse()));
+      return { s: body + 'M0 -12.6L0 12.6', ghost: '', f: body, fo: 0.1 + 0.26 * v, dots: [[0, 0, 1, 0.9]], hi: [0, -12] };
     }
   ];
 
@@ -256,17 +278,17 @@
   var IRIS = ['#D5A6DA', '#91B1E6', '#B1D3CD', '#F1CE89', '#E0ADB9', '#CDB9F4', '#A1BFDF', '#E4D4B9'];
 
   // 外圈刻度弧：270° 開口朝下，21 格；亮到數值的位置，最前端有一顆光點
-  var DA0 = PI * 0.75, DSW = PI * 1.5, DR = 21;
+  var DA0 = PI * 0.75, DSW = PI * 1.5, DR = 19;
   function dialTicks() {
     var h = '';
-    for (var k = 0; k <= 20; k++) { var a = DA0 + DSW * k / 20, maj = k % 5 === 0, o = pol(DR + (maj ? 1.6 : 0.9), a), i = pol(DR - (maj ? 1.6 : 0.9), a); h += '<line class="tk' + (maj ? ' mj' : '') + '" x1="' + f2(i[0]) + '" y1="' + f2(i[1]) + '" x2="' + f2(o[0]) + '" y2="' + f2(o[1]) + '"/>'; }
+    for (var k = 0; k <= 20; k++) { var a = DA0 + DSW * k / 20, maj = k % 5 === 0, o = pol(DR + (maj ? 1.5 : 0.8), a), i = pol(DR - (maj ? 1.5 : 0.8), a); h += '<line class="tk' + (maj ? ' mj' : '') + '" x1="' + f2(i[0]) + '" y1="' + f2(i[1]) + '" x2="' + f2(o[0]) + '" y2="' + f2(o[1]) + '"/>'; }
     return h;
   }
   function dialHead(v) { return pol(DR, DA0 + DSW * cl(v, 0, 1)); }
 
   function svg(i, v, c, o) {
     o = o || {};
-    var vb = o.dial ? '-24.5 -24.5 49 49' : '-15 -15 30 30';
+    var vb = o.dial ? '-21.5 -21.5 43 43' : '-15 -15 30 30';
     var h = '<svg class="igg' + (o.dial ? ' dial' : '') + '" viewBox="' + vb + '" aria-hidden="true" focusable="false" style="--gc:' + c + '">';
     if (o.dial) h += '<g class="igg-dial">' + dialTicks() + '<circle class="igg-head" r="1.35"/><circle class="igg-halo" r="3.4"/></g>';
     h += '<g class="igg-art"><path class="igg-ghost"/><path class="igg-f"/><path class="igg-in"/><path class="igg-s"/><path class="igg-s2"/><g class="igg-x"></g><g class="igg-d"></g></g></svg>';
@@ -286,9 +308,9 @@
     art.s.setAttribute('d', sh.s || '');
     art.s2.setAttribute('d', sh.s2 || '');
     art.f.setAttribute('d', sh.f || '');
-    art.f.style.fillOpacity = sh.fo || 0;
+    art.f.style.fillOpacity = sh.warm != null ? Math.min(0.3, sh.fo || 0) : Math.min(0.26, (sh.fo || 0) * 0.66);
     art.ghost.setAttribute('d', sh.ghost || '');
-    art.inn.setAttribute('d', sh.inner || '');
+    art.inn.setAttribute('d', '');
     if (sh.warm != null) art.f.style.fill = mix('#8FB3E8', '#F1C77F', sh.warm); else if (art.f.style.fill) art.f.style.fill = '';
     // 碎晶、霧層：數量會變的部分
     var xs = '';

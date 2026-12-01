@@ -356,3 +356,242 @@
 /* 解構時 24 片同時出現：銘牌只留一行（名稱＋數值），英文名收起來 */
 #igroot.igui .igu-labels:is([data-mode="explode"], [data-mode="shuffle"]) .igu-lb .pl-en { display: none; }
 #igroot.igui[data-igu-style="plaque"] .igu-labels:is([data-mode="explode"], [data-mode="shuffle"]) .igu-lb { padding: 2px 0 1px; }
+
+/* =====================================================================
+   精修一輪（評審意見）
+   ===================================================================== */
+
+/* ---------- 數值字體：一律用 Cormorant（美化工坊預設的「等寬」會讓數值列像報價單）。使用者明確選「無襯線」才換 ---------- */
+#igroot.igui.atl.atl[data-atl-nf]:not([data-atl-nf="sans"]) .igu-it .vv:not(.plq) { font-family: var(--u-latin); font-weight: 400; font-size: 17px; letter-spacing: .02em; font-feature-settings: "lnum"; color: var(--u-num); }
+#igroot.igui.atl.atl[data-atl-nf]:not([data-atl-nf="sans"])[data-igu-style="decimal"] .igu-it .vv:not(.plq) { font-size: 23px; font-weight: 300; }
+#igroot.igui.atl.atl[data-atl-nf]:not([data-atl-nf="sans"])[data-igu-style="percent"] .igu-it .vv:not(.plq) { font-size: 19px; }
+#igroot.igui.atl.atl[data-atl-nf]:not([data-atl-nf="sans"])[data-igu-style="plaque"] .igu-it .vv:not(.plq) { font-size: 15px; }
+#igroot.igui.atl[data-atl-nf]:not([data-atl-nf="sans"]) .igu-lb em, #igroot.igui.atl[data-atl-nf]:not([data-atl-nf="sans"]) .igu-it .vv { font-family: var(--u-latin); }
+#igroot.igui .igu-it .od { font-family: inherit; }
+
+/* ---------- 角色名牌：沒有 emoji，只有一點光與文字 ---------- */
+#igroot.igui .ig-cap .n { font-weight: 300; }
+#igroot.igui .ig-cap .m.mood { display: flex; align-items: center; gap: 8px; font: 400 12.5px/1 var(--serif); letter-spacing: .16em; color: var(--u-sub); margin-top: 8px; }
+#igroot.igui .ig-cap .m .mk { width: 5px; height: 5px; transform: rotate(45deg); background: var(--u-acc); box-shadow: 0 0 8px var(--u-glow); flex: none; }
+#igroot.igui .ig-cap .m.tm { margin-top: 5px; font: 400 12px/1 var(--u-latin); letter-spacing: .12em; color: var(--u-dim); }
+
+/* ---------- 工具列：只有明體文字，亮起的那一個下方一顆小菱形（不用圖示） ---------- */
+#igroot.igui .igu-tools { height: 52px; top: 700px; }
+#igroot.igui .igu-tools .ig-tool { height: 52px; justify-content: flex-start; padding-top: 14px; font: 400 13.5px/1 var(--serif); letter-spacing: .24em; }
+#igroot.igui .igu-tools .ig-tool span { margin-right: -.24em; transition: transform .5s var(--u-ease); }
+#igroot.igui .igu-tools .ig-tool.on span { transform: translateY(-2px); }
+#igroot.igui .igu-lit { top: auto; bottom: 8px; }
+#igroot.igui .igu-tools .ig-tool.flash span { animation: iguFlash .7s var(--u-ease); }
+#igroot.igui .ig-tool.flash::after { top: 6px; }
+#igroot.igui .ig-foot { top: 758px; }
+
+/* ---------- 作品上的節點：細環＋一點光（不用四芒星） ---------- */
+#igroot.igui .igu-ld .rg { stroke-width: 1; stroke-opacity: .95; }
+#igroot.igui .igu-ld .spk { display: block; fill: none; stroke: var(--c); stroke-width: .6; stroke-opacity: .35; transform-box: fill-box; transform-origin: center; transition: transform .5s var(--u-spring), stroke-opacity .4s; }
+#igroot.igui .igu-ld.on .spk { transform: scale(1.35); stroke-opacity: .8; }
+#igroot.igui .igu-ld .dt { fill: #fff; }
+#igroot.igui[data-hall="sculpture"] .igu-ld .spk { display: none; }
+#igroot.igui .igu-lb { text-shadow: 0 0 3px rgba(var(--u-scrim), .9), 0 0 12px rgba(var(--u-scrim), .85), 0 1px 2px rgba(0, 0, 0, .5); }
+#igroot.igui .igu-lb::after { inset: -10px -8px; }
+/* 白天的玻璃花房／液態銀河：不加色塊。深墨字＋一圈羽化的紙色暈（不遮住作品本體） */
+#igroot.igui[data-day="1"]:is([data-hall="galaxy"], [data-hall="conservatory"]) .igu-lb { padding: 3px 0; border-radius: 0; background: none; color: #15221C; --u-num: #0F1A15; --u-hi: #0B140F;
+  text-shadow: 0 0 2px rgba(250, 246, 238, .95), 0 0 7px rgba(250, 246, 238, .85), 0 0 16px rgba(250, 246, 238, .6); }
+#igroot.igui[data-day="1"][data-hall="galaxy"] .igu-lb { color: #101B33; --u-num: #0B1428; text-shadow: 0 0 2px rgba(246, 248, 252, .95), 0 0 7px rgba(246, 248, 252, .85), 0 0 16px rgba(246, 248, 252, .6); }
+#igroot.igui[data-day="1"]:is([data-hall="galaxy"], [data-hall="conservatory"]) .igu-lb .pl-en { color: #3A4A40; }
+#igroot.igui[data-day="1"]:is([data-hall="galaxy"], [data-hall="conservatory"])[data-igu-style="plaque"] .igu-lb { padding: 5px 0 3px; }
+#igroot.igui[data-day="1"]:is([data-hall="galaxy"], [data-hall="conservatory"]) .igu-ld .ln { stroke-opacity: .9; stroke-width: 1; }
+#igroot.igui[data-day="1"]:is([data-hall="galaxy"], [data-hall="conservatory"]) .igu-ld .dt { fill: #FFFDF6; stroke: var(--c); stroke-width: .8; }
+/* 作品標籤：程度詞（文字樣式）不比名稱更搶眼 */
+#igroot.igui[data-igu-style="text"] .igu-lb em { font: 400 12px/1 var(--serif); letter-spacing: .1em; color: var(--u-sub); }
+#igroot.igui .igu-lb em { font-feature-settings: "lnum"; }
+
+/* 解構／重組：只在選中的那一片保留銘牌頂線，其餘安靜 */
+#igroot.igui[data-igu-style="plaque"] .igu-labels:is([data-mode="explode"], [data-mode="shuffle"]) .igu-lb { border-top-color: transparent; }
+#igroot.igui[data-igu-style="plaque"] .igu-labels:is([data-mode="explode"], [data-mode="shuffle"]) .igu-lb.on { border-top-color: var(--c); }
+#igroot.igui .igu-labels:is([data-mode="explode"], [data-mode="shuffle"]) .igu-ld .ln { stroke-opacity: .32; }
+#igroot.igui .igu-labels:is([data-mode="explode"], [data-mode="shuffle"]) .igu-ld.on .ln { stroke-opacity: 1; }
+
+/* ---------- 分類分頁：英文副標等長、一致 ---------- */
+#igroot.igui .igu-cats .ig-cat small { min-width: 42px; text-align: center; font-size: 11px; letter-spacing: .08em; }
+/* 液態銀河夜間：作品裡細亮的線不要從數值列後面透出來 */
+#igroot.igui[data-hall="galaxy"][data-day="0"] { --u-scrim-a: .62; }
+#igroot.igui[data-hall="galaxy"][data-day="0"]::after { top: 484px; }
+
+/* ---------- 數值列：觸控目標、焦點、符號 ---------- */
+#igroot.igui .igu-it { width: 72px; }
+#igroot.igui .igu-it .ig-star { width: 56px; height: 56px; }
+#igroot.igui .igu-it:focus-visible { outline: none; }
+#igroot.igui .igu-it:focus-visible .ig-star::after { content: ""; position: absolute; inset: 2px; border-radius: 50%; box-shadow: 0 0 0 1px var(--u-acc); }
+#igroot.igui .igu-it::before { top: 28px; background: radial-gradient(closest-side, color-mix(in srgb, var(--cl) 22%, transparent), transparent 72%); }
+#igroot.igui .igu-it .en { font-size: 11px; }
+#igroot.igui[data-igu-style="plaque"] .igu-it .en { font-size: 11px; letter-spacing: .06em; text-transform: none; }
+#igroot.igui[data-igu-style="decimal"] .igu-it .ig-star { width: 44px; height: 44px; margin-top: 2px; }
+#igroot.igui[data-igu-style="plaque"] .igu-it .ig-star { width: 40px; height: 40px; }
+#igroot.igui[data-igu-style="none"] .igu-it .ig-star { width: 54px; height: 54px; }
+/* 文字樣式：程度詞用小字，五階改成一條很細的刻度，不是進度條 */
+#igroot.igui[data-igu-style="text"] .igu-band b { font-size: 12px; font-weight: 400; color: var(--u-sub); }
+#igroot.igui .igu-steps { gap: 6px; }
+#igroot.igui .igu-steps s { width: 3px; height: 3px; }
+#igroot.igui .igu-grp { gap: 0; }
+
+/* 子選項、頁尾：觸控目標 44px */
+#igroot.igui .igu-sub .ig-subc { min-width: 44px; padding: 0 12px; }
+#igroot.igui .ig-links button { min-width: 44px; padding: 0 8px; }
+#igroot.igui .ig-foot { right: 4px; }
+#igroot.igui .igu-sub { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 22px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 22px), transparent 100%); scroll-padding-inline: 12px; }
+
+/* 字體放大（設定 › 無障礙）：數值列與分頁跟著放大 */
+#igroot.igui.a11y-f1 .igu-it .nm, #igroot.igui.a11y-f1 .igu-cats .ig-cat .zh { font-size: 15px; }
+#igroot.igui.a11y-f2 .igu-it .nm, #igroot.igui.a11y-f2 .igu-cats .ig-cat .zh { font-size: 17px; }
+#igroot.igui.a11y-f2 .igu-it { width: 82px; }
+#igroot.igui.a11y-f1 .igu-lb b { font-size: 14px; } #igroot.igui.a11y-f2 .igu-lb b { font-size: 16px; }
+#igroot.igui.a11y-f1 .igu-it .vv { font-size: 19px; } #igroot.igui.a11y-f2 .igu-it .vv { font-size: 21px; }
+
+/* ---------- 抽屜 ---------- */
+#igroot.igui .igu-vds.igu-half .ig-sbody { overflow-y: hidden; }
+#igroot.igui .igu-vds .ig-sbody { padding-top: 0; }
+#igroot.igui .igu-dh { grid-template-columns: 88px minmax(0, 1fr) 44px; }
+#igroot.igui .igu-dh h2 { word-break: keep-all; overflow-wrap: anywhere; font-size: 27px; }
+#igroot.igui .igu-meta { grid-template-columns: repeat(3, auto); flex-wrap: wrap; }
+#igroot.igui .igu-dv { flex-wrap: wrap; }
+#igroot.igui .igu-big { display: inline-flex; align-items: baseline; gap: 2px; font-feature-settings: "lnum"; }
+#igroot.igui .igu-big .pc { font-size: 22px; color: var(--u-sub); }
+#igroot.igui .igu-hs { margin-top: 20px; }
+#igroot.igui .igu-legend.off { display: none; }
+#igroot.igui .igu-cv, #igroot.igui .igu-cv * { -webkit-user-select: none; user-select: none; }
+#igroot.igui .igu-cv .ax { font-size: 11.5px; fill: var(--u-sub); opacity: .85; }
+#igroot.igui .igu-how { margin-top: 18px; font: 400 13px/1.8 var(--serif); color: var(--u-sub); }
+#igroot.igui .igu-how summary { min-height: 44px; display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; letter-spacing: .1em; color: var(--u-sub); }
+#igroot.igui .igu-how summary::-webkit-details-marker { display: none; }
+#igroot.igui .igu-how summary::before { content: ""; width: 5px; height: 5px; border-right: 1px solid var(--u-dim); border-bottom: 1px solid var(--u-dim); transform: rotate(-45deg); transition: transform .35s var(--u-ease); }
+#igroot.igui .igu-how[open] summary::before { transform: rotate(45deg); }
+#igroot.igui .igu-how ul { margin: 0; padding: 0 0 6px 15px; list-style: none; border-left: 1px solid var(--u-line); }
+#igroot.igui .igu-how li { font-size: 12.5px; color: var(--u-dim); }
+#igroot.igui .ig-sheet.light .igg-dial .tk { stroke: var(--u-ink); stroke-opacity: .34; }
+#igroot.igui .ig-sheet.light .igg-dial .tk.on { stroke: var(--gc); stroke-opacity: 1; stroke-width: 1.2; }
+#igroot.igui .ig-sheet.light .igg-halo { opacity: .45; }
+#igroot.igui .igu-dh-gl .igg-halo { opacity: .22; }
+
+/* ======================================================================
+   抽屜以外的頁面（時間軸、設定、展館、更多、角色、典藏）：同一套展簽語言
+   無卡片外框、無膠囊；小標用襯線字距、分段改成文字＋細底線、按鈕改成細線方框
+   ====================================================================== */
+#igroot.igui .ig-sheet:not(.igu-vds) { background: var(--u-sheet); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 -30px 70px -30px rgba(0, 0, 0, .9); -webkit-backdrop-filter: none; backdrop-filter: none; }
+#igroot.igui .ig-sheet.full { background: var(--u-sheet); }
+#igroot.igui .ig-sheet:not(.igu-vds) .ig-sbody { padding-left: 24px; padding-right: 24px; }
+#igroot.igui .ig-sheet .ig-k, #igroot.igui .ig-sheet .igs-k { font: 400 12px/1.3 var(--u-latin); letter-spacing: .22em; text-transform: uppercase; color: var(--u-dim); }
+#igroot.igui .ig-sheet .ig-h { margin-top: 10px; font: 600 25px/1.35 var(--serif); letter-spacing: .16em; color: var(--u-ink); }
+#igroot.igui .igs-sec { border-top: 1px solid var(--u-line); margin-top: 26px; padding-top: 18px; }
+#igroot.igui .igs-sec h3 { margin: 6px 0 8px; font: 600 16px/1.4 var(--serif); letter-spacing: .18em; color: var(--u-ink); }
+#igroot.igui .ig-sheet .ig-note { color: var(--u-dim); font: 400 12.5px/1.9 var(--serif); letter-spacing: .04em; }
+#igroot.igui .igs-live { font: 400 12px/1.8 var(--u-latin); letter-spacing: .06em; color: var(--u-dim); }
+#igroot.igui .ig-sheet .ig-p { font-family: var(--serif); }
+#igroot.igui .ig-box { margin-top: 24px; padding: 18px 0 0; border-radius: 0; background: none; box-shadow: none; border-top: 1px solid var(--u-line); }
+#igroot.igui .ig-box h4 { margin: 0 0 12px; font: 600 13.5px/1.4 var(--serif); letter-spacing: .2em; color: var(--u-ink); text-transform: none; }
+#igroot.igui .ig-box li { border-top-color: var(--u-line); color: var(--u-sub); }
+/* 分段：文字＋底線（取代帶框膠囊） */
+#igroot.igui .ig-sheet .ig-row { gap: 0 4px; }
+#igroot.igui .ig-sheet .ig-chip { position: relative; height: 44px; padding: 0 12px; border-radius: 0; background: none; box-shadow: none; color: var(--u-dim); font: 400 13.5px/1 var(--serif); letter-spacing: .1em; transition: color .3s var(--u-ease); }
+#igroot.igui .ig-sheet .ig-chip::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 8px; height: 1px; background: var(--u-acc); transform: scaleX(0); transform-origin: 50% 50%; transition: transform .45s var(--u-ease); }
+#igroot.igui .ig-sheet .ig-chip.on { color: var(--u-hi); background: none; box-shadow: none; }
+#igroot.igui .ig-sheet .ig-chip.on::after { transform: scaleX(1); }
+/* 按鈕：細線方框；主要動作用強調色細線與一顆光點 */
+#igroot.igui .ig-sheet .ig-btn { height: 46px; padding: 0 18px; border-radius: 0; background: none; box-shadow: inset 0 0 0 1px var(--u-line); color: var(--u-ink); font: 500 14px/1 var(--serif); letter-spacing: .16em; transition: box-shadow .35s var(--u-ease), color .3s, transform .3s var(--u-spring); }
+#igroot.igui .ig-sheet .ig-btn:active { transform: scale(.97); }
+#igroot.igui .ig-sheet .ig-btn.pri { background: none; color: var(--u-hi); font-weight: 600; box-shadow: inset 0 0 0 1px var(--u-acc); }
+#igroot.igui .ig-sheet .ig-btn.pri::before { content: ""; width: 5px; height: 5px; margin-right: 10px; transform: rotate(45deg); background: var(--u-acc); box-shadow: 0 0 8px var(--u-glow); }
+#igroot.igui .igs-confirm { border-radius: 0; background: none; box-shadow: inset 0 0 0 1px var(--u-line); }
+/* 開關與滑桿：極細線 */
+#igroot.igui .igs-row { border-bottom-color: var(--u-line); font: 400 14px/1.5 var(--serif); letter-spacing: .06em; color: var(--u-ink); }
+#igroot.igui .igs-sw { width: 36px; height: 18px; border-radius: 9px; background: none; box-shadow: inset 0 0 0 1px var(--u-dim); transition: box-shadow .3s; }
+#igroot.igui .igs-sw::after { left: 3px; top: 3px; width: 12px; height: 12px; border-radius: 6px; background: var(--u-dim); transition: transform .4s var(--u-spring), background .3s; }
+#igroot.igui .igs-sw.on { background: none; box-shadow: inset 0 0 0 1px var(--u-acc); }
+#igroot.igui .igs-sw.on::after { transform: translateX(18px); background: var(--u-acc); }
+#igroot.igui .igs-rg span { font: 400 13.5px var(--serif); letter-spacing: .06em; color: var(--u-sub); }
+#igroot.igui .igs-rg em { font: 400 14px var(--u-latin); color: var(--u-dim); }
+#igroot.igui .ig-sheet input[type=range], #igroot.igui .igd input[type=range] { -webkit-appearance: none; appearance: none; background: none; height: 44px; }
+#igroot.igui .ig-sheet input[type=range]::-webkit-slider-runnable-track, #igroot.igui .igd input[type=range]::-webkit-slider-runnable-track { height: 1px; background: var(--u-dim); border-radius: 0; }
+#igroot.igui .ig-sheet input[type=range]::-moz-range-track, #igroot.igui .igd input[type=range]::-moz-range-track { height: 1px; background: var(--u-dim); }
+#igroot.igui .ig-sheet input[type=range]::-webkit-slider-thumb, #igroot.igui .igd input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 11px; height: 11px; margin-top: -5px; border-radius: 0; transform: rotate(45deg); background: var(--u-acc); box-shadow: 0 0 10px var(--u-glow); border: 0; }
+#igroot.igui .ig-sheet input[type=range]::-moz-range-thumb, #igroot.igui .igd input[type=range]::-moz-range-thumb { width: 10px; height: 10px; border-radius: 0; background: var(--u-acc); border: 0; transform: rotate(45deg); }
+/* 展館選擇、日曆、典藏 */
+#igroot.igui .igh { background: none; border-radius: 0; box-shadow: none; border-top: 1px solid var(--u-line); margin-top: 18px; padding-top: 18px; }
+#igroot.igui .igh.on { box-shadow: none; }
+#igroot.igui .igh.on .igh-b .zh::after { content: ""; display: inline-block; width: 5px; height: 5px; margin-left: 12px; transform: rotate(45deg); background: var(--u-acc); box-shadow: 0 0 8px var(--u-glow); vertical-align: 4px; }
+#igroot.igui .igh-cv { border-radius: 0; }
+#igroot.igui .igh-b .en { font: 400 12px/1.3 var(--u-latin); letter-spacing: .18em; color: var(--u-dim); }
+#igroot.igui .igh-b dt { font: 400 11px/1.6 var(--serif); letter-spacing: .12em; padding-top: 3px; }
+#igroot.igui .ig-hall { border-radius: 0; box-shadow: none; border-top: 1px solid var(--u-line); }
+#igroot.igui .ig-hall.on { box-shadow: none; }
+#igroot.igui .ig-day { border-radius: 2px; box-shadow: inset 0 0 0 1px var(--u-line); font: 400 12px var(--u-latin); }
+#igroot.igui .ig-day.today { box-shadow: inset 0 0 0 1px var(--u-acc); }
+#igroot.igui .ig-cal span { font: 400 11px var(--serif); color: var(--u-dim); }
+#igroot.igui .ig-ci { border-radius: 2px; box-shadow: none; }
+#igroot.igui .ig-ci .x { border-radius: 0; }
+#igroot.igui .igs-tl li { border-top-color: var(--u-line); }
+#igroot.igui .ig-sheet .ig-ic { border-radius: 0; background: none; box-shadow: none; }
+#igroot.igui .ig-sheet .igu-fhead .ig-ic { width: 44px; height: 44px; }
+/* 時間軸頁的曲線框也是同一張圖：不再包在方框裡 */
+#igroot.igui .ig-box svg.ig-chart { height: auto; }
+/* 頂列：圓形按鈕改成細環 */
+#igroot.igui .ig-ic { background: none; box-shadow: inset 0 0 0 1px var(--u-line); transition: box-shadow .35s var(--u-ease), transform .4s var(--u-spring); }
+#igroot.igui .ig-ic:active { transform: scale(.92); }
+#igroot.igui .ig-title b { font-weight: 600; }
+#igroot.igui .ig-title small, #igroot.igui .ig-title em { font: 400 10.5px/1 var(--u-latin); letter-spacing: .24em; }
+#igroot.igui .ig-title em { display: none; }
+
+/* ---------- 回放控制列：作品下方一條細時間軸加光點，沒有卡片 ---------- */
+#igroot.igui .igd { left: 14px; right: 14px; top: 536px; padding: 6px 0 2px; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-top: 1px solid var(--u-line); }
+#igroot.igui .igd-top b { font: 600 13px var(--serif); letter-spacing: .2em; color: var(--u-ink); }
+#igroot.igui .igd-st { font: 400 13px/1.6 var(--u-latin); letter-spacing: .06em; color: var(--u-sub); min-height: 38px; }
+#igroot.igui .igd-st.k-real { color: var(--u-hi); } #igroot.igui .igd-st.k-gap { color: var(--u-acc); }
+#igroot.igui .igd-ctl button { font: 400 13px var(--serif); letter-spacing: .14em; color: var(--u-sub); }
+#igroot.igui .igd-ctl button.on, #igroot.igui .igd-ctl #igd-play { color: var(--u-hi); }
+
+/* ---------- 美化工坊的環繞／左右版面：拿掉圓形底與卡片，只留符號、名稱、數值 ---------- */
+#igroot.igui.atl[data-atl-lay="orbit"] .ig-val, #igroot.igui.atl:is([data-atl-lay="left"], [data-atl-lay="right"]) .ig-val { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 0; }
+#igroot.igui.atl[data-atl-lay="orbit"] .ig-val.on, #igroot.igui.atl:is([data-atl-lay="left"], [data-atl-lay="right"]) .ig-val.on { box-shadow: none; }
+#igroot.igui.atl[data-atl-lay="orbit"] .igu-it .ig-star { width: 40px; height: 40px; }
+#igroot.igui.atl[data-atl-dens="airy"][data-atl-lay="bottom"] .igu-it { width: 84px; height: 104px; }
+#igroot.igui.atl[data-atl-dens="airy"][data-atl-lay="bottom"] .igu-strip { gap: 0; }
+
+/* 減少動態 */
+#igroot.igui.a11y-reduce .ig-sheet .ig-chip::after, #igroot.igui.a11y-reduce .igs-sw::after, #igroot.igui.a11y-reduce .igu-tools .ig-tool span { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { #igroot.igui .ig-sheet .ig-chip::after, #igroot.igui .igs-sw::after, #igroot.igui .igu-tools .ig-tool span { transition: none !important; } }
+#igroot.igui svg.igg .igg-art { transform: scale(1.12); }
+#igroot.igui .igu-dh-gl svg.igg .igg-art { transform: scale(1.1); }
+
+/* 白天的花房／銀河：角色名牌不加色塊，花房用深墨字加紙色暈，銀河用淺字加一點暗影 */
+#igroot.igui[data-hall="conservatory"][data-day="1"] .ig-cap .t, #igroot.igui[data-hall="galaxy"][data-day="1"] .ig-cap .t { padding: 0; border-radius: 0; background: none; }
+#igroot.igui[data-hall="conservatory"][data-day="1"] .ig-cap :is(.n, .m, .t, .t em) { color: #1E2F27; text-shadow: 0 0 3px rgba(250, 246, 238, .9), 0 0 12px rgba(250, 246, 238, .8); }
+#igroot.igui[data-hall="conservatory"][data-day="1"] .ig-cap .m.tm { color: #46594F; }
+#igroot.igui[data-hall="conservatory"][data-day="1"] .ig-cap .t i, #igroot.igui[data-hall="conservatory"][data-day="1"] .ig-cap .m .mk { background: #8A6B3C; box-shadow: none; }
+#igroot.igui[data-hall="galaxy"][data-day="1"] .ig-cap :is(.m, .t, .t em) { text-shadow: 0 1px 8px rgba(12, 24, 56, .65); }
+#igroot.igui[data-hall="galaxy"][data-day="1"] .ig-cap .m.tm { color: #D6DFEF; }
+#igroot.igui[data-igu-style="plaque"] .igu-it { padding: 4px 4px 0; }
+#igroot.igui[data-igu-style="plaque"] .igu-it .ig-star { width: 34px; height: 34px; }
+#igroot.igui[data-igu-style="plaque"] .igu-it .nm { margin-top: 4px; padding-top: 5px; line-height: 1.2; }
+#igroot.igui[data-igu-style="plaque"] .igu-it .en { margin-top: 3px; }
+#igroot.igui[data-igu-style="plaque"] .igu-it .vv { margin-top: 3px; }
+
+/* 午夜序曲的回放控制列：細線、文字、一條時間軸，沒有卡片 */
+#igroot.igui .mid-rp { left: 14px; right: 14px; bottom: 58px; padding: 4px 0 0; gap: 8px; border: 0; border-top: 1px solid var(--u-line); border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--u-ink); }
+#igroot.igui .mid-rp-b { border-radius: 50%; background: none; box-shadow: inset 0 0 0 1px var(--u-line); color: var(--u-ink); transition: transform .35s var(--u-spring), box-shadow .3s; }
+#igroot.igui .mid-rp-b:active { transform: scale(.92); }
+#igroot.igui .mid-rp-b svg { width: 14px; height: 14px; }
+#igroot.igui .mid-rp-x { border-radius: 0; background: none; font: 400 13px var(--serif); letter-spacing: .16em; color: var(--u-sub); }
+#igroot.igui .mid-rp-t { font: 400 13px/1.3 var(--u-latin); letter-spacing: .08em; color: var(--u-sub); }
+#igroot.igui .mid-rp input[type="range"] { -webkit-appearance: none; appearance: none; background: none; height: 22px; }
+#igroot.igui .mid-rp input[type="range"]::-webkit-slider-runnable-track { height: 1px; background: var(--u-dim); }
+#igroot.igui .mid-rp input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 11px; height: 11px; margin-top: -5px; border-radius: 0; transform: rotate(45deg); background: var(--u-acc); box-shadow: 0 0 10px var(--u-glow); border: 0; }
+
+/* 頁尾放得下一行（不讓根元素被撐寬、被焦點捲動）；根元素不可被程式捲動 */
+#igroot.igui { overflow: hidden; overflow: clip; }
+#igroot.igui .ig-foot { left: 14px; right: 0; font-size: 10px; letter-spacing: .03em; }
+#igroot.igui .ig-foot > span:first-child { gap: 6px; }
+#igroot.igui .ig-links button { padding: 0 3px; font-size: 12px; letter-spacing: .04em; }
+#igroot.igui .igu-vd h2:focus, #igroot.igui .igu-vd h2:focus-visible, #igroot.igui .ig-sbody:focus, #igroot.igui .ig-sbody:focus-visible { outline: none; }
+#igroot.igui[data-day="1"] .ig-cap .t { box-shadow: none !important; border: 0; outline: 0; }
+#igroot.igui.a11y-f1 .igu-dh h2 { font-size: 22px; letter-spacing: .08em; }
+#igroot.igui.a11y-f2 .igu-dh h2 { font-size: 19px; letter-spacing: .05em; }
+#igroot.igui.a11y-f2 .igu-big { font-size: 52px; }
