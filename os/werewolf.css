@@ -901,3 +901,26 @@ button.ww-chip::before { content: ""; position: absolute; inset: -5px -3px; }
 .ww-deal .mine .ww-flip { width: var(--rw); height: calc(var(--rw) * 1.62); }
 .ww-deal .mine .ww-flip .ww-tarot { --w: var(--rw) !important; }
 .ww-deal .mine.comp .ww-flip { width: auto; height: auto; }
+
+/* ---------- 天黑請閉眼：眼瞼 ---------- */
+.ww-lids { position: absolute; inset: 0; pointer-events: none; }
+.ww-lids > svg { position: absolute; left: -14px; top: -14px; width: calc(100% + 28px); height: calc(100% + 28px); filter: blur(10px); }
+.ww-lids > svg path { fill: #040307; }
+/* 全螢幕：入夜時闔上、寫字 */
+.ww-lids.full { z-index: 25; transition: opacity .5s ease; }
+.ww-lids.full.tap { pointer-events: auto; }
+.ww-lids.full.out { opacity: 0; }
+.ww-lids.full .cap { position: absolute; left: 0; right: 0; top: 34%; transform: translateY(-38px); text-align: center; opacity: 0; transition: opacity .45s ease; }
+.ww-lids.full.on .cap { opacity: 1; }
+.ww-lids.full .lash { display: block; width: 236px; height: 71px; margin: 0 auto; fill: none; stroke: var(--gold); stroke-width: 1.5; stroke-linecap: round; filter: drop-shadow(0 0 10px rgba(213, 189, 148, .55)); }
+.ww-lids.full .lash path { stroke-dasharray: 260; stroke-dashoffset: 260; }
+.ww-lids.full.on .lash path { animation: wwLash .8s var(--ease) both; }
+.ww-lids.full.on .lash path + path { animation-delay: .32s; }
+@keyframes wwLash { to { stroke-dashoffset: 0; } }
+.ww-lids.full .cap b { display: block; margin-top: 22px; font: 600 25px/1.3 var(--serif); letter-spacing: .5em; padding-left: .5em; color: #EDE3CC; text-shadow: 0 0 22px rgba(213, 189, 148, .4); transform: translateY(8px); transition: transform .9s var(--ease); }
+.ww-lids.full.on .cap b { transform: none; }
+.ww-lids.full .cap small { display: block; margin-top: 12px; font: 500 11px/1 var(--latin); letter-spacing: .4em; padding-left: .4em; color: var(--gold-lo); }
+.ww-lids.full.rm .lash path { stroke-dashoffset: 0; animation: none; }
+/* 圓桌上的眼縫：閉著眼的時候，只隱約看得到村莊 */
+.ww-lids.tbl { top: -44px; bottom: -64px; z-index: 4; opacity: .85; }
+.ww-game.eyes-closed .ww-seat { transition: filter .6s ease; }

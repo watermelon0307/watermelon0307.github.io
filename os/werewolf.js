@@ -232,8 +232,9 @@
 
   // ---------- 路由 ----------
   var S = { screen: 'lobby', run: null, create: null, replay: null };
-  function setScene(s) { root.setAttribute('data-scene', s); if (D3 && D3.ctl && (s === 'night' || s === 'day')) D3.ctl.phase(s); }
+  function setScene(s) { root.setAttribute('data-scene', s); if (D3 && D3.ctl && (s === 'night' || s === 'day')) D3.ctl.phase(s); if (s !== 'night' && EYE && EYE.closed) eyeSet(false, s === 'day' ? 1100 : 0); }
   var D3 = null;                                                // 3D 桌面的狀態（見 d3Start）
+  var EYE = null;                                               // 「天黑請閉眼」的眼瞼（見 nightfall）
   function show(html, cls) {
     view.innerHTML = '<div class="' + (cls || '') + '">' + html + '</div>';
     view.scrollTop = 0;
@@ -559,7 +560,7 @@
   }
   function stopRun() {
     var run = S.run;
-    d3Stop();
+    d3Stop(); eyeReset();
     if (!run) return;
     run.dead = true;
     if (run.tok) run.tok.cancelled = true;
@@ -630,6 +631,103 @@
     if (run.viewMode === 'seat' && run.viewSeat) { var p = run.game.player(run.viewSeat); return e.vis === 'p:' + run.viewSeat || (e.vis === 'wolves' && p.faction === 'wolf'); }
     return false;
   }
+  // ---------- 天黑請閉眼：眼瞼 ----------
+  // 入夜時兩片眼瞼闔上（全螢幕）、寫出「天黑請閉眼」，接著只在圓桌上留一道半閉的眼縫：妳「閉著眼」，只隱約看得到村莊。
+  // 輪到自己的身份（請睜眼）眼縫張開，別人行動時再闔回去；天亮整個睜開。觀戰與上帝視角只播入夜那一下，不會一直閉著。
+  // 這只是畫面效果，不影響規則，也不透露任何資訊：眼睛開或閉只看「是不是輪到妳自己」。
+  EYE = { full: null, tbl: null, closed: false, seq: 0, PEEK: 0.4 };
+  root.__wwEye = EYE;
+  function makeLids(host, cls, extra) {
+    var el = document.createElement('div'); el.className = 'ww-lids ' + cls; el.setAttribute('aria-hidden', 'true'); el.hidden = true;
+    el.innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="t"/><path class="b"/></svg>' + (extra || '');
+    host.appendChild(el);
+    var pt = el.querySelector('.t'), pb = el.querySelector('.b'), L = { el: el, o: 2, cy: 50, raf: 0 };
+    // o＝開口大小：0 完全闔上、2 完全睜開。開口是橫向的杏仁形（兩端在畫面外收攏）
+    L.set = function (o) {
+      L.o = o; var k = o * 92;
+      pt.setAttribute('d', 'M-80,-30H180V' + L.cy + 'Q50,' + (L.cy - k).toFixed(2) + ' -80,' + L.cy + 'Z');
+      pb.setAttribute('d', 'M-80,130H180V' + L.cy + 'Q50,' + (L.cy + k).toFixed(2) + ' -80,' + L.cy + 'Z');
+      el.hidden = o >= 1.99; return L;
+    };
+    L.stop = function () { if (L.raf) cancelAnimationFrame(L.raf); L.raf = 0; if (L.done) { var d = L.done; L.done = null; d(); } };
+    L.to = function (o, ms) {
+      L.stop();
+      if (REDUCE || !(ms > 0) || !el.isConnected) { L.set(o); return Promise.resolve(); }
+      el.hidden = false;
+      return new Promise(function (res) {
+        var from = L.o, t0 = performance.now(); L.done = res;
+        (function step(now) {
+          var p = Math.min(1, (now - t0) / ms), e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+          L.set(from + (o - from) * e);
+          if (p < 1) L.raf = requestAnimationFrame(step); else { L.raf = 0; L.done = null; res(); }
+        })(t0);
+      });
+    };
+    return L.set(2);
+  }
+  function eyeParts() {
+    if (!EYE.full || !EYE.full.el.isConnected) {
+      EYE.full = makeLids(root, 'full', '<div class="cap"><svg class="lash" viewBox="0 0 240 72"><path d="M14 14Q120 66 226 14"/><path d="M50 36l-10 15M85 47l-6 17M120 51v18M155 47l6 17M190 36l10 15"/></svg><b>天黑請閉眼</b><small></small></div>');
+      EYE.full.el.addEventListener('click', function () { EYE.hurry = true; if (EYE.skip) EYE.skip(); });
+    }
+    var tw = document.getElementById('wwtw');
+    if (tw && (!EYE.tbl || EYE.tbl.el.parentNode !== tw)) { EYE.tbl = makeLids(tw, 'tbl'); EYE.tbl.cy = 48; EYE.tbl.set(EYE.closed ? EYE.PEEK : 2); }
+    if (tw) {                      // 眼縫的高度對準圓桌的中心（用畫面上的實際位置算，外殼有縮放也一樣）
+      var rr = root.getBoundingClientRect(), tr = tw.getBoundingClientRect();
+      if (rr.height > 0 && tr.height > 0) EYE.full.cy = Math.max(20, Math.min(60, (tr.top + tr.height / 2 - rr.top) / rr.height * 100));
+      var cap = EYE.full.el.querySelector('.cap'); if (cap) cap.style.top = EYE.full.cy + '%';
+    }
+    return !!tw;
+  }
+  // 這一局、這個時刻，玩家該不該「閉著眼」：自己下場玩、夜晚、對局還沒結束、不是出局後的上帝視角
+  function eyeWants(run) {
+    if (!run || run.dead || run.mode !== 'play' || run.game.over) return false;
+    var me = run.game.player(run.humanId), ph = run.game.state.phase;
+    return (ph === 'night' || ph === 'setup') && !(run.godAfterDeath && me && !me.alive);
+  }
+  function eyeSet(closed, ms) {
+    if (EYE.closed === closed && !(EYE.tbl && EYE.tbl.raf)) { if (EYE.tbl && !closed && EYE.tbl.o < 1.99 && !EYE.tbl.raf) EYE.tbl.set(2); return; }
+    EYE.closed = closed;
+    var gm = document.getElementById('wwgame'); if (gm) gm.classList.toggle('eyes-closed', closed);
+    if (!eyeParts()) return;
+    EYE.tbl.to(closed ? EYE.PEEK : 2, ms == null ? 620 : ms);
+  }
+  function eyeSync(run) {          // 進場、接續上一局：直接擺到該有的狀態，不播動畫
+    var want = eyeWants(run) && run.ui.mode !== 'input' && (run.ui.shownSeq || 0) > 0;      // 新的一局還沒入夜：先睜著，等入夜的動畫來闔
+    EYE.closed = !want; eyeSet(want, 0);
+    if (EYE.full) { EYE.full.stop(); EYE.full.set(2); EYE.full.el.classList.remove('on', 'tap', 'out'); }
+  }
+  function eyeReset() { EYE.seq++; EYE.closed = false; EYE.skip = null; if (EYE.full) { EYE.full.stop(); EYE.full.set(2); EYE.full.el.classList.remove('on', 'tap', 'out'); } if (EYE.tbl) { EYE.tbl.stop(); EYE.tbl.set(2); } var gm = document.getElementById('wwgame'); if (gm) gm.classList.remove('eyes-closed'); }
+  // 入夜：先讓妳看一眼天色暗下來、窗燈亮起、月亮升起，然後眼瞼闔上、寫出「天黑請閉眼」，最後只留下圓桌上的眼縫
+  function nightfall(run, day) {
+    if (!eyeParts()) return burst('第' + zhNum(day) + '夜', 'NIGHT ' + pad2(day), 1300);
+    var my = ++EYE.seq, F = EYE.full, keep = eyeWants(run), alive = function () { return my === EYE.seq && !run.dead && S.run === run; };
+    F.el.querySelector('.cap small').textContent = '第' + zhNum(day) + '夜 · NIGHT ' + pad2(day);
+    F.el.classList.remove('on', 'out'); F.el.style.opacity = '';
+    if (REDUCE) {                  // 減少動態：不闔眼，只淡入一行字
+      F.set(0); F.el.hidden = false; F.el.classList.add('on', 'rm');
+      return new Promise(function (r) { setTimeout(r, 1300); }).then(function () { if (!alive()) return; F.el.classList.remove('on'); F.set(2); eyeSet(keep, 0); });
+    }
+    EYE.hurry = false; F.el.classList.remove('rm'); F.el.classList.add('tap');
+    if (EYE.closed) eyeSet(false, 0);          // 上一夜留下的眼縫先睜開：這一夜要從睜著眼看天黑開始
+    var T = function (ms) { return new Promise(function (r) { if (EYE.hurry || !alive()) return r(); var id = setTimeout(function () { EYE.skip = null; r(); }, ms); EYE.skip = function () { clearTimeout(id); EYE.skip = null; r(); }; }); };
+    F.set(2);
+    return T(520).then(function () { return alive() ? F.to(0, EYE.hurry ? 200 : 900) : null; }).then(function () {
+      if (!alive()) return;
+      F.el.classList.add('on');
+      return T(1250);
+    }).then(function () {
+      if (!alive()) return;
+      F.el.classList.remove('on');
+      if (keep) {                  // 全螢幕的眼瞼淡掉，底下圓桌上的眼縫已經就位
+        EYE.closed = false; eyeSet(true, 0);
+        F.el.classList.add('out');
+        return new Promise(function (r) { setTimeout(r, EYE.hurry ? 160 : 520); }).then(function () { if (alive()) { F.set(2); F.el.classList.remove('out'); } });
+      }
+      return F.to(2, EYE.hurry ? 200 : 800);      // 觀戰：再睜開
+    }).then(function () { if (my === EYE.seq) { F.el.classList.remove('tap', 'on', 'out'); EYE.skip = null; if (!alive()) F.set(2); } });
+  }
+
   // ---------- 3D 村莊棋盤（漸進增強）----------
   // 載得起來就把中間的平面桌子換成 3D 的黑荊棘村莊（os/werewolf-3d.js）；載不起來、裝置不支援、或跑不動，就維持原本的畫面。
   // 3D 只知道「現在是白天還是夜晚」和座位在畫面上的位置；身份、存活、選取都不會傳進去。頭像、標記、票數、發牌翻牌仍然是下面這些 DOM。
@@ -682,6 +780,7 @@
     layoutSeats(run);
     refreshAll(run);
     d3Start(run);
+    eyeSync(run);
   }
   function seatGeom(run) {
     root.classList.toggle('ww-short', root.offsetHeight < 760);
@@ -866,7 +965,7 @@
   function showFeed(run) {
     if (run.ui.mode === 'input') return;
     var g = run.game.state;
-    if (run.game.over) { slot(endCard(run)); return; }
+    if (run.game.over) { if (EYE.closed) eyeSet(false); slot(endCard(run)); return; }
     var me = run.humanId ? run.game.player(run.humanId) : null;
     if ((g.phase === 'night' || g.phase === 'setup') && run.mode === 'play' && !(run.godAfterDeath && !me.alive)) {
       var wolfP = tonightMsgs(run).length && isWolfViewer(run);
@@ -1187,6 +1286,7 @@
   }
   function humanAction(run, req) {
     var g = run.game, me = g.player(run.humanId), S2 = function (id) { return g.player(id).seat + ' 號'; };
+    if (EYE.closed) eyeSet(false);
     switch (req.type) {
       case 'guard':
         hostSay(run, H('wake_guard'));
@@ -1342,7 +1442,10 @@
     else if (e.type === 'dawn' || e.type === 'discussion') setStep(run, 'day', 'day', e.day);
     else if (e.type === 'vote' || e.type === 'pk') setStep(run, 'vote', 'day');
     else if (e.type === 'exile' || e.type === 'idiot_flip' || e.type === 'no_exile') setStep(run, 'exile', 'day');
-    else if (e.type === 'wake') setStep(run, e.role, 'night');
+    else if (e.type === 'wake') {
+      setStep(run, e.role, 'night');
+      if (eyeWants(run)) { var meE = g.player(run.humanId); eyeSet(!(meE.alive && (meE.role === e.role || (e.role === 'wolf' && meE.faction === 'wolf')))); }
+    }
     if (!canSee(run, e)) return Promise.resolve();
     var P = function (id) { return g.player(id); }, X = function (id) { return P(id).seat + ' 號'; };
     var god = e.vis === 'god';
@@ -1353,7 +1456,7 @@
         run.ui.cand = []; run.ui.pk = []; run.ui.votes = null; run.ui.wolfT = null; clearArrows();
         showFeed(run);
         hostSay(run, H('night'), { small: 'NIGHT ' + pad2(e.day) });
-        return (fastWatch ? Promise.resolve() : burst('第' + zhNum(e.day) + '夜', 'NIGHT ' + pad2(e.day), 1300)).then(function () { return wait(run, 1400); });
+        return (fastWatch ? Promise.resolve() : nightfall(run, e.day)).then(function () { return wait(run, 700); });
       case 'wake': {
         var key = 'wake_' + e.role;
         var mine = run.mode === 'play' && g.player(run.humanId).alive && (g.player(run.humanId).role === e.role || (e.role === 'wolf' && g.player(run.humanId).faction === 'wolf'));

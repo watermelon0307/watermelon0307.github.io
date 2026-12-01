@@ -73,18 +73,23 @@ function reliefGeometry(meta, depth, step) {
 // 村莊的材質：照著插畫原本的顏色畫（不吃場景的燈），自己處理火光閃爍、晝夜色調、四邊淡出
 function reliefMaterial(tex) {
   return new T.ShaderMaterial({
-    uniforms: { map: { value: tex }, uTime: { value: 0 }, uDay: { value: 0 }, uBg: { value: new T.Color(BG) }, uIn: { value: 0 } },
+    uniforms: { map: { value: tex }, uTime: { value: 0 }, uDay: { value: 0 }, uLit: { value: 1 }, uBg: { value: new T.Color(BG) }, uIn: { value: 0 } },
     vertexShader: 'attribute float aSky; varying vec2 vUv; varying float vSky; void main(){ vUv = uv; vSky = aSky; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
-      uniform sampler2D map; uniform float uTime, uDay, uIn; uniform vec3 uBg; varying vec2 vUv; varying float vSky;
+      uniform sampler2D map; uniform float uTime, uDay, uIn, uLit; uniform vec3 uBg; varying vec2 vUv; varying float vSky;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
       void main(){
         vec3 c = texture2D(map, vUv).rgb;
-        float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        float lum0 = dot(c, vec3(0.2126, 0.7152, 0.0722));
         // 火光（窗戶、路燈）：偏暖又亮的地方。每一小塊各自閃爍，像燭火
         float warm = smoothstep(0.08, 0.34, c.r - c.b) * smoothstep(0.22, 0.62, c.r);
         vec2 cell = floor(vUv * vec2(30.0, 22.0));
+        // 點燈：每一小塊有自己的時刻，uLit 0→1 時窗戶與路燈一盞一盞亮起來；沒點亮的窗是一片冷冷的暗色（白天就是這樣）
+        float h0 = hash(floor(vUv * vec2(15.0, 11.0)) + 3.7) * 0.72;
+        float lit = smoothstep(h0, h0 + 0.28, uLit);
+        vec3 unlit = mix(c, vec3(lum0) * vec3(0.55, 0.62, 0.85), 0.78) * 0.5;
+        c = mix(unlit, c, mix(1.0, lit, warm));
         float fl = vnoise(vec2(cell.x * 3.1 + cell.y * 7.7, uTime * 2.4)) * 0.7 + vnoise(vec2(cell.y * 5.3 - cell.x, uTime * 6.5)) * 0.3;
         vec3 night = c * (1.0 + warm * (fl - 0.45) * 0.62);
         night += c * warm * 0.1;
@@ -152,6 +157,7 @@ function mount(host, opts) {
   let meta = null, mat = null, flies = null, moon = null, moonGlow = null, home = null, tanH = 0.32, wantFov = 40;
   const sway = { t: 0, on: !W3D.reduced };
   let live = [], phased = false;
+  const lift = { v: 1 };                                             // 月亮升起的進度（0＝還在樹梢後面）
   const vTmp = new T.Vector3(), qY = new T.Quaternion(), qX = new T.Quaternion(), right = new T.Vector3(), UP = new T.Vector3(0, 1, 0);
 
   // 鏡頭：以插畫原本的相機為準，繞著棋盤中心小幅擺動。插畫的寬度剛好鋪滿容器的寬度
@@ -188,6 +194,7 @@ function mount(host, opts) {
       }
       if (best) { size = Math.max(18, Math.min(30, best.gap - 8)); x = best.mx + (cx0 - best.mx) * 0.04 - ox; y = best.my + (cy0 - best.my) * 0.02 - oy; }
     }
+    y += (1 - lift.v) * 54;
     const d = 4.4, th = Math.tan(cam.fov * D2R / 2) * d, tw = th * cam.aspect;
     moon.position.set((x / w * 2 - 1) * tw, -(y / h * 2 - 1) * th, -d);
     const s = size / h * 2 * th; moon.scale.set(s, s, 1);
@@ -199,7 +206,7 @@ function mount(host, opts) {
     if (dead) return;
     meta = data.meta; tanH = meta.w / 2 / meta.f;
     const tex = texFrom(data.img);
-    mat = reliefMaterial(tex); mat.uniforms.uDay.value = phase === 'day' ? 1 : 0; mat.userData.w3dKeep = true;
+    mat = reliefMaterial(tex); mat.uniforms.uDay.value = phase === 'day' ? 1 : 0; mat.uniforms.uLit.value = phase === 'day' ? 0 : 1; mat.userData.w3dKeep = true;
     const relief = new T.Mesh(reliefGeometry(meta, data.depth, low ? 2 : 1), mat); relief.name = 'ww3d:village'; relief.frustumCulled = false; sc.add(relief);
     // 相機的家：位置、視線落在地面上的那一點（差不多就是棋盤中心）、上方
     const c = new T.Vector3().fromArray(meta.cam), f = new T.Vector3().fromArray(meta.fwd).normalize(), t = c.y / -f.y;
@@ -263,6 +270,9 @@ function mount(host, opts) {
       ms = W3D.reduced ? 0 : (ms == null ? 2500 : ms);
       const d = name === 'day' ? 1 : 0;
       live.push(A.tween(mat.uniforms.uDay, { value: d }, ms, { ease: 'inOut' }));
+      // 入夜：窗戶與路燈一盞一盞亮起來、月亮從樹梢後面升上來；天亮：燈熄掉
+      live.push(A.tween(mat.uniforms.uLit, { value: 1 - d }, d ? ms * 0.8 : ms * 1.25, { ease: 'linear' }));
+      if (moon && !d && ms > 0) { lift.v = 0; placeMoon(); live.push(A.tween(lift, { v: 1 }, ms * 0.9, { ease: 'out', onUpdate: placeMoon })); } else { lift.v = 1; placeMoon(); }
       if (flies) live.push(A.tween(flies.material.uniforms.uK, { value: 1 - d }, ms));
       if (moon) live.push(A.tween(moon.material, { opacity: 1 - d }, ms), A.tween(moonGlow.material, { opacity: (1 - d) * 0.9 }, ms));
     },
