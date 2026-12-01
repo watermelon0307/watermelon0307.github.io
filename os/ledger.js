@@ -78,8 +78,11 @@
     var pal = { fragments: ['#F3EFE5', '#1F3FBF'], porcelain: ['#EEF2F6', '#7FA6C8'], astral: ['#070A19', '#C3BEF0'] }[t];
     if (t === 'astral') {
       // 水晶折射：幾片稜鏡碎片從點擊處翻開
-      var n = 9, h = '', i;
-      for (i = 0; i < n; i++) { var a0 = i * 360 / n - 12, a1 = (i + 1) * 360 / n + 12, p1 = A.util.pol(c.x, c.y, R * 1.2, a0), p2 = A.util.pol(c.x, c.y, R * 1.2, a1); h += '<polygon class="fx-shard" style="--i:' + i + ';transform-origin:' + c.x + 'px ' + c.y + 'px" points="' + c.x + ',' + c.y + ' ' + p1[0].toFixed(1) + ',' + p1[1].toFixed(1) + ' ' + p2[0].toFixed(1) + ',' + p2[1].toFixed(1) + '" fill="hsl(' + (228 + i * 9) + ',46%,' + (10 + (i % 3) * 5) + '%)"/><polygon class="fx-shard-l" style="--i:' + i + ';transform-origin:' + c.x + 'px ' + c.y + 'px" points="' + c.x + ',' + c.y + ' ' + p1[0].toFixed(1) + ',' + p1[1].toFixed(1) + ' ' + p2[0].toFixed(1) + ',' + p2[1].toFixed(1) + '"/>'; }
+      var n = 9, h = '<defs>', i;
+      for (i = 0; i < n; i++) h += '<linearGradient id="fxg' + i + '" gradientUnits="objectBoundingBox" x1="' + (i % 2) + '" y1="0" x2="' + ((i + 1) % 2) + '" y2="1"><stop offset="0" stop-color="hsl(' + (222 + (i % 3) * 8) + ',50%,' + (22 + (i % 4) * 7) + '%)"/><stop offset=".55" stop-color="hsl(' + (236 + (i % 3) * 6) + ',40%,' + (12 + (i % 2) * 5) + '%)"/><stop offset="1" stop-color="hsl(' + (250 + (i % 4) * 5) + ',34%,' + (34 + (i % 3) * 9) + '%)"/></linearGradient>';
+      h += '<linearGradient id="fxsweep" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9CCBFF" stop-opacity="0"/><stop offset=".45" stop-color="#9CCBFF" stop-opacity=".55"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/><stop offset=".55" stop-color="#FFB3E0" stop-opacity=".55"/><stop offset="1" stop-color="#FFB3E0" stop-opacity="0"/></linearGradient></defs>';
+      for (i = 0; i < n; i++) { var a0 = i * 360 / n - 12, a1 = (i + 1) * 360 / n + 12, p1 = A.util.pol(c.x, c.y, R * 1.2, a0), p2 = A.util.pol(c.x, c.y, R * 1.2, a1); h += '<polygon class="fx-shard" style="--i:' + i + ';transform-origin:' + c.x + 'px ' + c.y + 'px" points="' + c.x + ',' + c.y + ' ' + p1[0].toFixed(1) + ',' + p1[1].toFixed(1) + ' ' + p2[0].toFixed(1) + ',' + p2[1].toFixed(1) + '" fill="url(#fxg' + i + ')"/><polygon class="fx-shard-l" style="--i:' + i + ';transform-origin:' + c.x + 'px ' + c.y + 'px" points="' + c.x + ',' + c.y + ' ' + p1[0].toFixed(1) + ',' + p1[1].toFixed(1) + ' ' + p2[0].toFixed(1) + ',' + p2[1].toFixed(1) + '"/>'; }
+      h += '<rect class="fx-sweep" x="-80" y="-20" width="70" height="' + (H + 40) + '" fill="url(#fxsweep)" transform="skewX(-14)"/>';
       fx.innerHTML = '<svg class="fx-refract" viewBox="0 0 390 ' + H + '" preserveAspectRatio="none">' + h + '</svg>';
       setTimeout(swap, 520);
       setTimeout(function () { fx.firstChild && fx.firstChild.classList.add('out'); }, 620);
@@ -106,7 +109,7 @@
     if (t === 'porcelain') {
       return '<header class="pg-head ph-porc">' + back + '<div class="ph-tag' + (String(o.en).length + String(o.zh).length * 2 > 24 ? ' long' : '') + '"><svg class="ph-tagbg" viewBox="0 0 220 46" preserveAspectRatio="none" aria-hidden="true"><path class="mt-ribbon-v" d="M0 6H206L220 23L206 40H0L10 23Z"/><path class="tx-silk" d="M0 6H206L220 23L206 40H0L10 23Z"/><path class="ln3" d="M6 10H204M6 36H204" style="stroke:rgba(255,255,255,.7)"/></svg><em>' + esc(titleCase(o.en)) + '</em><h1>' + esc(o.zh) + '</h1></div><div class="pg-tools">' + tools + '</div></header>';
     }
-    return '<header class="pg-head ph-frag">' + back + '<div class="ph-idx"><span class="ph-no">' + esc(o.no) + ' <i>/</i> ' + esc(o.en) + '</span><h1>' + esc(o.zh) + '</h1></div><div class="pg-tools">' + tools + '</div><span class="ph-vert" aria-hidden="true">LEDGER OF DAYS</span></header>';
+    return '<header class="pg-head ph-frag">' + back + '<div class="ph-idx"><span class="ph-no">' + esc(o.no) + ' <i>/</i> ' + esc(o.en) + '</span><h1>' + esc(o.zh) + '</h1></div><div class="pg-tools">' + tools + '</div><span class="ph-vert" aria-hidden="true">' + (function () { var q = D.ymParts(app.ym); return q.y + ' · ' + D.pad(q.m) + ' · N° ' + esc(o.no); })() + '</span></header>';
   };
   function titleCase(s) { return String(s).toLowerCase().replace(/(^|\s)\S/g, function (c) { return c.toUpperCase(); }); }
   /** 月份切換列 */

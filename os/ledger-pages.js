@@ -273,7 +273,7 @@
     render: function () {
       var h = app.frame({ no: '04', en: 'CALENDAR', zh: '時間刻度' }) + '<div class="pg-body">' + app.demoTag();
       h += '<div class="cal-hero"><div class="cal-watch" data-lp="loupe:watch">' + A.pocketWatch({ ym: app.ym, day: app.day, days: daysOf(app.ym), today: todayIn(app.ym) }) + '</div><div class="cal-read" id="calRead" aria-live="polite">' + calRead() + '</div><div class="cal-step"><button data-a="cal-step" data-v="-1" aria-label="前一天">' + IC.prev + '</button><span>轉旋鈕<br>換日期</span><button data-a="cal-step" data-v="1" aria-label="後一天">' + IC.next + '</button></div></div>';
-      h += app.monthBar() + '<div class="cal-grid" id="calGrid">' + calGrid() + '</div><div class="cal-list" id="calList">' + calDay() + '</div></div>' + fab();
+      h += app.monthBar() + '<div class="cal-grid" id="calGrid">' + calGrid() + '</div><div class="cal-list" id="calList">' + calDay() + '</div></div>';
       return h;
     },
     mount: function (el, p, o) {

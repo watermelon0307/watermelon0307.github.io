@@ -73,7 +73,7 @@
   }
   function lastRow(t) {
     var c = D.CATBY[t.cat], d = new Date(t.at), sign = t.type === 'income' ? '+' : t.type === 'expense' ? '−' : '';
-    return '<button class="hf-lr" data-a="tx" data-id="' + t.id + '" data-lp="tx-edit"><span>N° ' + D.seqNo(t.no || 0) + '</span><b>' + esc(c ? c.zh : D.TYPE_ZH[t.type]) + '</b><i>' + esc(t.item || t.note || U.dayLabel(t.at)) + '</i><em>' + sign + D.num(t.amount) + '</em><u>' + (d.getMonth() + 1) + '.' + D.pad(d.getDate()) + '</u></button>';
+    return '<button class="hf-lr" data-a="tx" data-id="' + t.id + '" data-lp="tx-edit"><span>N°' + (t.no || 0) + '</span><b>' + esc(c ? c.zh : D.TYPE_ZH[t.type]) + '</b><i>' + esc(t.item || t.note || U.dayLabel(t.at)) + '</i><em>' + sign + D.num(t.amount) + '</em><u>' + (d.getMonth() + 1) + '.' + D.pad(d.getDate()) + '</u></button>';
   }
   LG.loupe('totem', function () {
     var d = data(), b = d.b;
@@ -123,7 +123,7 @@
     function open(k) {
       if (busy) return; busy = true;
       turnTo(k, function () {
-        inst.classList.add('zoom'); LG.S.play('page');
+        inst.classList.add('zoom'); el.classList.add('zooming'); LG.S.play('page');
         setTimeout(function () { busy = false; var c = U.centerOf(inst); app.go(NODES[k].id, {}, { from: { x: c.x, y: c.t + c.h * .15 } }); }, app.REDUCE ? 0 : 380);
       });
     }

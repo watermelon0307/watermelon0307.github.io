@@ -641,3 +641,10 @@
 /* 提示條在首頁改放到頂部，不蓋住索引與最近一筆 */
 .lg-page.hm ~ .lg-toast, #lgroot:has(.lg-page.hm) .lg-toast { bottom: auto; top: 58px; transform: translateY(-12px); }
 #lgroot:has(.lg-page.hm) .lg-toast.on { transform: none; }
+
+.fx-sweep { animation: fxSweep .9s cubic-bezier(.5, 0, .3, 1) .12s both; mix-blend-mode: screen; }
+@keyframes fxSweep { from { transform: translateX(0) skewX(-14deg); } to { transform: translateX(560px) skewX(-14deg); } }
+.fx-shard-l { stroke: #F1F0FF; stroke-width: 1; }
+.fl-bal { grid-template-columns: 1fr 1fr; row-gap: 8px; }
+.fl-bal > div:first-child { grid-column: 1 / -1; }
+.fl-bal .lg-amt.big { font-size: clamp(24px, 9vw, 36px); }

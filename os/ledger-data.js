@@ -22,19 +22,19 @@
 
   // ---------- 分類（每一類配一種花、一個標本編號） ----------
   var CATS = [
-    { id: 'food', zh: '餐飲', en: 'TABLE', type: 'expense', flower: 'valley' },
-    { id: 'transit', zh: '交通', en: 'PASSAGE', type: 'expense', flower: 'iris' },
-    { id: 'home', zh: '居家', en: 'DWELLING', type: 'expense', flower: 'hydrangea' },
-    { id: 'shopping', zh: '購物', en: 'OBJECTS', type: 'expense', flower: 'rose' },
+    { id: 'food', zh: '餐飲', en: 'FOOD', type: 'expense', flower: 'valley' },
+    { id: 'transit', zh: '交通', en: 'TRANSPORT', type: 'expense', flower: 'iris' },
+    { id: 'home', zh: '居家', en: 'HOME', type: 'expense', flower: 'hydrangea' },
+    { id: 'shopping', zh: '購物', en: 'SHOPPING', type: 'expense', flower: 'rose' },
     { id: 'leisure', zh: '娛樂', en: 'LEISURE', type: 'expense', flower: 'anemone' },
-    { id: 'health', zh: '醫療', en: 'REMEDY', type: 'expense', flower: 'lily' },
+    { id: 'health', zh: '醫療', en: 'HEALTH', type: 'expense', flower: 'lily' },
     { id: 'study', zh: '學習', en: 'STUDY', type: 'expense', flower: 'iris' },
-    { id: 'wear', zh: '服飾', en: 'ATTIRE', type: 'expense', flower: 'rose' },
+    { id: 'wear', zh: '服飾', en: 'CLOTHING', type: 'expense', flower: 'rose' },
     { id: 'gift', zh: '禮物', en: 'GIFT', type: 'expense', flower: 'anemone' },
-    { id: 'other', zh: '其他', en: 'SUNDRY', type: 'expense', flower: 'valley' },
+    { id: 'other', zh: '其他', en: 'OTHER', type: 'expense', flower: 'valley' },
     { id: 'salary', zh: '薪資', en: 'SALARY', type: 'income', flower: 'lily' },
     { id: 'bonus', zh: '獎金', en: 'BONUS', type: 'income', flower: 'hydrangea' },
-    { id: 'invest', zh: '投資', en: 'YIELD', type: 'income', flower: 'iris' },
+    { id: 'invest', zh: '投資', en: 'INVEST', type: 'income', flower: 'iris' },
     { id: 'income', zh: '其他收入', en: 'INCOME', type: 'income', flower: 'valley' }
   ];
   var CATBY = {}; CATS.forEach(function (c, i) { c.no = i + 1; CATBY[c.id] = c; });

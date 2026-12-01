@@ -316,3 +316,30 @@
   .ha-dock { height: 84px; }
   .hp-body { padding-bottom: 96px; }
 }
+
+.hm.zooming .ha-read, .hm.zooming .ha-rail, .hm.zooming .ha-dock, .hm.zooming .ha-sheet .lg-month, .hm.zooming .ha-sheet .lg-demo { opacity: 0; transition: opacity .22s; }
+.ha-inst.zoom { opacity: .12; }
+
+/* =====================================================================
+   內頁的版面語彙：三套主題各自的區段標題、列表與日期頁首（不只換色）
+   ===================================================================== */
+/* 星序金庫：置中的軌道標題、刻度式列表、儀器讀數板 */
+#lgroot[data-theme="astral"] .sec-h { justify-content: center; gap: 12px; border-bottom: 0; margin: 34px 0 14px; padding: 0; }
+#lgroot[data-theme="astral"] .sec-h::before, #lgroot[data-theme="astral"] .sec-h::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgba(206, 204, 250, .55)); }
+#lgroot[data-theme="astral"] .sec-h::after { background: linear-gradient(270deg, transparent, rgba(206, 204, 250, .55)); }
+#lgroot[data-theme="astral"] .sec-h h2 { font-size: 15px; letter-spacing: .34em; margin-right: -.34em; font-weight: 300; }
+#lgroot[data-theme="astral"] .sec-h .sec-btn, #lgroot[data-theme="astral"] .sec-h .sec-n { order: 3; margin-left: 0; }
+#lgroot[data-theme="astral"] .tx-row { border: 0; border-left: 2px solid rgba(207, 203, 255, .55); background: linear-gradient(90deg, rgba(120, 124, 210, .1), transparent 70%); margin-bottom: 5px; padding: 6px 12px 6px 10px; width: 100%; }
+#lgroot[data-theme="astral"] .tx-row.income { border-left-color: #A5DDF6; }
+#lgroot[data-theme="astral"] .tk-dh, #lgroot[data-theme="astral"] .cal-dh { border-bottom: 0; border-top: 1px solid rgba(206, 204, 250, .3); padding: 8px 0 8px; position: relative; }
+#lgroot[data-theme="astral"] .tk-dh::before, #lgroot[data-theme="astral"] .cal-dh::before { content: ""; position: absolute; left: 0; top: -4px; width: 7px; height: 7px; transform: rotate(45deg); background: var(--bg); border: 1px solid #CFCBFF; }
+#lgroot[data-theme="astral"] .tk-dh b { margin-left: 14px; }
+#lgroot[data-theme="astral"] .fl-bal, #lgroot[data-theme="astral"] .bd-facts, #lgroot[data-theme="astral"] .lt-sum { border: 1px solid rgba(170, 170, 230, .28); padding: 12px 14px; background: rgba(120, 124, 210, .06); position: relative; }
+/* 雪青物語：緞帶區段標題、蕾絲邊的票據列、陶瓷托盤 */
+#lgroot[data-theme="porcelain"] .sec-h { border-bottom: 0; margin: 30px -6px 12px; padding: 7px 22px 7px 20px; background: linear-gradient(180deg, #7FA3C6, #4F7AA3 55%, #5E86AC); clip-path: polygon(0 0, 100% 0, calc(100% - 11px) 50%, 100% 100%, 0 100%); position: relative; align-items: center; }
+#lgroot[data-theme="porcelain"] .sec-h h2 { color: #fff; font-size: 15px; letter-spacing: .24em; text-shadow: 0 1px 0 rgba(30, 60, 100, .5); }
+#lgroot[data-theme="porcelain"] .sec-h .sec-btn { border-color: rgba(255, 255, 255, .8); color: #fff; min-height: 30px; padding: 0 10px; }
+#lgroot[data-theme="porcelain"] .sec-h .sec-n { color: #fff; margin-left: auto; font-style: normal; }
+#lgroot[data-theme="porcelain"] .tx-row { background: #fff; border: 0; border-radius: 6px; margin-bottom: 7px; padding: 6px 12px; box-shadow: 0 0 0 1px rgba(157, 176, 197, .5), 0 3px 6px -4px rgba(60, 86, 120, .45); background-image: radial-gradient(circle at 0 50%, #EEF2F6 4px, transparent 4.5px), radial-gradient(circle at 100% 50%, #EEF2F6 4px, transparent 4.5px); }
+#lgroot[data-theme="porcelain"] .tk-dh, #lgroot[data-theme="porcelain"] .cal-dh { border-bottom: 2px dotted #9DB0C5; }
+#lgroot[data-theme="porcelain"] .fl-bal, #lgroot[data-theme="porcelain"] .bd-facts, #lgroot[data-theme="porcelain"] .lt-sum { background: #fff; border-radius: 14px; padding: 14px 16px; box-shadow: 0 0 0 1px rgba(157, 176, 197, .5), 0 0 0 5px #F4F7FA, 0 0 0 6px rgba(157, 176, 197, .45); margin: 10px 6px; }
