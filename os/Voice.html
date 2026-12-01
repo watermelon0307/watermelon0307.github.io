@@ -8,6 +8,71 @@
 <script src="bridge.js" data-page="Voice"></script>
 <link rel="stylesheet" href="ai.css">
 <link rel="stylesheet" href="voice.css">
+<link rel="stylesheet" href="phone-theme.css">
+<style>
+/* 鈴聲（#ring）：顏色與頂欄見 phone-theme.css */
+.rdnd { margin: 0 4px 10px; padding: 10px 14px; border-radius: 14px; font-size: 13px; line-height: 1.6; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.rslots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; }
+.rslot { position: relative; min-height: 84px; padding: 12px 14px; border-radius: 19px; text-align: left; transition: background .2s, box-shadow .2s; }
+.rslot em { display: block; font-style: normal; font-size: 12px; font-weight: 700; color: var(--dim); }
+.rslot b { display: block; margin-top: 3px; font-size: 17px; font-weight: 800; line-height: 1.3; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rslot small { display: block; font-size: 12px; color: var(--sub); }
+.rslot[aria-checked="true"] { background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.rslot[aria-checked="true"] em { color: var(--accent); }
+.rtones { margin-top: 10px; padding: 4px 0; }
+.rtone { position: relative; display: flex; align-items: center; min-height: 72px; padding: 0 10px 0 4px; }
+.rtone + .rtone { box-shadow: inset 0 1px 0 var(--line); }
+.rpick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 6px 10px 12px; text-align: left; min-height: 72px; }
+.rwave { flex: none; width: 84px; height: 28px; color: var(--dim); }
+.rwv { width: 84px; height: 28px; display: block; }
+.rwv rect { fill: currentColor; transition: fill .12s; }
+.rwv rect.hi { fill: var(--ink); }
+.rwv rect.past { fill: var(--accent); }
+.rtone.on .rwave { color: var(--accent); }
+.rt { flex: 1; min-width: 0; }
+.rt b { display: block; font-size: 15px; font-weight: 750; }
+.rnow { margin-left: 8px; font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--accent); }
+.rt small { display: block; font-size: 12px; color: var(--sub); line-height: 1.45; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rplay { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+.rplay svg { width: 15px; height: 15px; fill: currentColor; stroke: none; }
+.rtone.pv .rplay, .rcu .rplay.on { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+.rsub { margin: 20px 6px 8px; font-size: 13px; font-weight: 800; color: var(--sub); }
+.rcus { padding: 6px 10px 12px; }
+.rcu { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 4px 0; }
+.rcu + .rcu { box-shadow: inset 0 1px 0 var(--line); }
+.rcu-t { flex: 1; min-width: 0; text-align: left; padding: 8px 0; min-height: 44px; }
+.rcu-t b { display: block; font-size: 15px; font-weight: 750; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rcu-t small { display: block; font-size: 12px; color: var(--sub); }
+.rcu.on .rcu-t small { color: var(--accent); }
+.rmore { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--sub); }
+.rmore svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.rempty { margin: 10px 6px 4px; font-size: 13px; line-height: 1.6; color: var(--sub); }
+.rrow2 { display: flex; gap: 8px; margin-top: 10px; }
+.rrow2 .btn { flex: 1; min-height: 46px; cursor: pointer; }
+.rset { padding: 4px 16px 14px; }
+.rsw { display: flex; align-items: center; gap: 12px; min-height: 58px; cursor: pointer; }
+.rsw + .rsw { box-shadow: inset 0 1px 0 var(--line); }
+.rsw span { flex: 1; min-width: 0; }
+.rsw b { display: block; font-size: 14.5px; font-weight: 700; }
+.rsw small { display: block; font-size: 12px; color: var(--dim); line-height: 1.45; }
+.rvol { display: flex; align-items: center; gap: 12px; padding-top: 10px; box-shadow: inset 0 1px 0 var(--line); }
+.rvol span { font-size: 14.5px; font-weight: 700; padding-top: 6px; }
+.rvol input { flex: 1; height: 44px; margin-top: 6px; accent-color: var(--accent); }
+.rvol output { width: 30px; padding-top: 6px; text-align: right; font-size: 13px; font-weight: 750; color: var(--ink); font-variant-numeric: tabular-nums; }
+.rchar .rchev { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--dim); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* 編輯自訂鈴聲：波形＋可拖的選取區 */
+.rwf { position: relative; height: 84px; border-radius: 14px; background: rgba(0, 0, 0, .3); box-shadow: inset 0 0 0 1px var(--line); touch-action: none; overflow: hidden; margin-top: 6px; }
+.rpk, .rpk svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.rpk rect { fill: var(--dim); }
+.rsel { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.rsel b { position: absolute; top: 0; bottom: 0; width: 44px; cursor: ew-resize; }
+.rsel b::after { content: ""; position: absolute; top: 24px; bottom: 24px; width: 4px; border-radius: 2px; background: var(--accent); }
+.rhl { left: -22px; } .rhl::after { right: 18px; }
+.rhr { right: -22px; } .rhr::after { left: 18px; }
+.vsheet .rdel { min-height: 44px; padding: 0 12px; font-size: 13.5px; font-weight: 700; color: #FFB3C0; }
+.vsheet .x { width: 44px; height: 44px; }
+@media (prefers-reduced-motion: reduce) { .rwv rect { transition: none; } }
+</style>
 </head>
 <body>
 <div id="airoot" class="vroot" data-wos-root>

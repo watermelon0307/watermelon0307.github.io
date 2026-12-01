@@ -3,6 +3,8 @@
    - 測試麥克風：音量條＋實際辨識一句話（走跟聊天、通話一樣的路徑）
    - 辨識方式：自動／瀏覽器／雲端（localStorage yw_asr_mode）、雲端服務（yw_asr_provider）、辨識語言（yw_asr_lang）
    - 角色的聲音：每個角色的 data.voice（provider、voiceId、browserVoice、language、rate、pitch），可試聽再存（PUT /api/characters/:id）
+   - 鈴聲（#ring）：撥出的回鈴音、TA 打來的來電鈴聲、開關、音量、十種系統鈴聲試聽、自訂鈴聲（上傳／從歌單挑、改名、裁一段循環、刪除）、
+     每位角色的專屬鈴聲（外殼的 yw-ring.js：top.YWRing）
    雲端金鑰（ElevenLabs、Fish、OpenAI）仍在「AI 與語音」設定，這裡只顯示狀態並提供捷徑。 */
 (function () {
   'use strict';
@@ -132,8 +134,192 @@
         '<button type="button" class="vplay" data-act="hear" data-id="' + esc(c.id) + '" aria-label="試聽 ' + esc(c.name) + ' 的聲音"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></button></div>';
     }).join('') + '</div>';
     h += '<p class="note">沒有雲端金鑰時一律用這台裝置的瀏覽器朗讀；iPhone、Android、電腦內建的中文聲音不一樣。</p>';
+    h += '<div id="ringsec">' + ringHTML() + '</div>';
     m.innerHTML = h;
+    if (!state.scrolled && /#ring/.test(location.hash)) {
+      state.scrolled = true;
+      setTimeout(function () { var r = $('#ring'); if (r) m.scrollTop = Math.max(0, r.offsetTop - 70); }, 60);
+    }
   }
+
+  // ---------- 鈴聲 ----------
+  var RG = function () { try { return TOP.YWRing || null; } catch (e) { return null; } };
+  document.addEventListener('keydown', function (e) { if (e.key === 'Tab') { var r = $('#airoot'); if (r) r.setAttribute('data-kbd', ''); } });
+  document.addEventListener('pointerdown', function () { var r = $('#airoot'); if (r) r.removeAttribute('data-kbd'); });
+  var ring = { target: 'in', custom: [], pv: '' };
+  // 每種系統鈴聲的聲紋（手繪的節奏輪廓：28 格，高度 0～1），試聽時會跟著真的音量亮起
+  var WAVES = {
+    classic: [0,0,.7,.78,.78,.78,.78,.78,.78,.7,0,0,0,0,0,0,.7,.78,.78,.78,.78,.78,.78,.7,0,0,0,0],
+    retro: [.9,.3,.9,.3,.9,.3,.9,.3,.9,.3,.9,.3,0,0,0,0,.85,.3,.85,.3,.85,.3,.85,.3,.85,.3,0,0],
+    chime: [.95,.5,.3,.18,0,.7,.4,.22,0,0,.85,.5,.3,.16,0,.55,.3,.14,0,0,.8,.45,.26,.14,0,0,.4,.2],
+    nocturne: [.28,.4,.52,.66,.8,.66,.52,.4,.3,.44,.58,.72,.88,.72,.58,.44,.34,.46,.6,.74,.6,.46,.34,.26,.2,.14,.1,.06],
+    musicbox: [.9,.34,.62,.34,.78,.34,.5,.34,.86,.3,.56,.3,.7,.3,.44,.3,.8,.26,.5,.26,.62,.22,.4,.2,.5,.16,.3,.12],
+    stardust: [1,.86,.74,.64,.55,.47,.4,.34,.29,.24,.2,.17,.5,.44,.38,.33,.28,.24,.2,.17,.14,.12,.1,.08,.06,.05,.04,.03],
+    heartbeat: [0,.2,.62,.95,.5,.18,.5,.78,.4,.14,0,0,0,0,0,.2,.62,.95,.5,.18,.5,.78,.4,.14,0,0,0,0],
+    marimba: [.8,.5,.3,.7,.46,.26,.76,.5,.28,.64,.42,.24,.8,.52,.3,.68,.44,.26,.74,.48,.28,.6,.4,.22,.66,.4,.22,.12],
+    pulse: [.55,0,.55,0,.55,0,.55,0,.85,0,.85,0,.55,0,.55,0,.55,0,.55,0,.85,0,.85,0,.55,0,.55,0],
+    harp: [.14,.2,.27,.34,.42,.5,.58,.66,.74,.82,.9,1,.86,.72,.6,.5,.42,.34,.28,.22,.17,.13,.1,.08,.06,.05,.04,.03]
+  };
+  function waveSVG(id, live) {
+    var a = WAVES[id] || WAVES.classic, h = '<svg class="rwv" viewBox="0 0 84 28" aria-hidden="true">';
+    for (var i = 0; i < a.length; i++) { var v = Math.max(.07, a[i]), ht = 3 + v * 22; h += '<rect x="' + (i * 3) + '" y="' + (14 - ht / 2).toFixed(1) + '" width="2" height="' + ht.toFixed(1) + '" rx="1" data-i="' + i + '"/>'; }
+    return h + '</svg>';
+  }
+  function fmtSec(x) { x = Math.max(0, Math.round(x || 0)); return Math.floor(x / 60) + ':' + ('0' + (x % 60)).slice(-2); }
+  function sw(name, label, sub, on) {
+    return '<label class="rsw"><span><b>' + esc(label) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span><input type="checkbox" class="sw" data-rsw="' + name + '"' + (on ? ' checked' : '') + '></label>';
+  }
+  function ringHTML() {
+    var R = RG();
+    var h = sec('鈴聲', 'RINGTONES').replace('<h3 class="sec">', '<h3 class="sec" id="ring">');
+    if (!R) return h + '<div class="gc empty">鈴聲要在 WARMTH OS 裡設定（從手機的「設定」打開這一頁）。</div>';
+    var st = R.settings(), cur = ring.target === 'out' ? st.outTone : st.inTone;
+    if (st.dndSilent && R.inDnd()) h += '<p class="rdnd" role="status">現在是勿擾時段，TA 打來時不會響鈴（叫你起床的電話照響）。</p>';
+    h += '<div class="gc rslots" role="radiogroup" aria-label="要換哪一個鈴聲">' +
+      '<button type="button" role="radio" class="rslot" data-rt="out" aria-checked="' + (ring.target === 'out') + '"><em>打給 TA 時</em><b>' + esc(R.toneName(st.outTone)) + '</b><small>回鈴音</small></button>' +
+      '<button type="button" role="radio" class="rslot" data-rt="in" aria-checked="' + (ring.target === 'in') + '"><em>TA 打來時</em><b>' + esc(R.toneName(st.inTone)) + '</b><small>來電鈴聲</small></button></div>';
+    h += '<div class="gc rtones" role="listbox" aria-label="' + (ring.target === 'out' ? '選回鈴音' : '選來電鈴聲') + '">' + R.tones.map(function (t) {
+      var on = t.id === cur, pv = ring.pv === t.id;
+      return '<div class="rtone' + (on ? ' on' : '') + (pv ? ' pv' : '') + '" role="option" aria-selected="' + on + '">' +
+        '<button type="button" class="rpick" data-rpick="' + t.id + '"><span class="rwave" data-w="' + t.id + '">' + waveSVG(t.id) + '</span><span class="rt"><b>' + esc(t.name) + (on ? '<i class="rnow">使用中</i>' : '') + '</b><small>' + esc(t.desc) + '</small></span></button>' +
+        '<button type="button" class="rplay" data-rpv="' + t.id + '" aria-label="' + (pv ? '停止試聽 ' : '試聽 ') + esc(t.name) + '">' + (pv ? '<svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>') + '</button></div>';
+    }).join('') + '</div>';
+
+    // 自訂鈴聲
+    h += '<h4 class="rsub">自訂鈴聲</h4>';
+    h += '<div class="gc rcus">' + (ring.custom.length ? ring.custom.map(function (c) {
+      var on = c.id === cur, pv = ring.pv === c.id;
+      return '<div class="rcu' + (on ? ' on' : '') + '"><button type="button" class="rplay' + (pv ? ' on' : '') + '" data-rpv="' + esc(c.id) + '" aria-label="' + (pv ? '停止試聽 ' : '試聽 ') + esc(c.name) + '">' + (pv ? '<svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>') + '</button>' +
+        '<button type="button" class="rcu-t" data-rpick="' + esc(c.id) + '"><b>' + esc(c.name) + '</b><small>' + (c.src === 'track' ? '來自歌單，' : '') + '從 ' + fmtSec(c.start) + ' 起，循環 ' + Math.round(c.len) + ' 秒' + (on ? '，使用中' : '') + '</small></button>' +
+        '<button type="button" class="rmore" data-redit="' + esc(c.id) + '" aria-label="編輯 ' + esc(c.name) + '"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 10.5-10.5-3-3L5 16zM14 7l3 3"/></svg></button></div>';
+    }).join('') : '<p class="rempty">還沒有自訂鈴聲。上傳一段音檔，或從「一起聽」的歌單挑一首。</p>') +
+      '<div class="rrow2"><label class="btn rup"><input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac" data-rfile hidden>上傳音檔</label><button type="button" class="btn" data-ract="tracks">從歌單挑</button></div>' +
+      '<p class="note" style="margin:8px 4px 2px">10 MB 以內的 mp3、m4a、wav、ogg。存在這台裝置，不會上傳到任何地方。</p></div>';
+
+    // 開關與音量
+    h += '<h4 class="rsub">響鈴方式</h4>';
+    h += '<div class="gc rset">' +
+      sw('outOn', '打給 TA 時播回鈴', '接通前會響 3 到 6 秒', st.outOn) +
+      sw('inOn', 'TA 打來時響鈴', '', st.inOn) +
+      sw('vibrate', '來電震動', '有震動馬達的手機才會震（iPhone 的網頁不支援）', st.vibrate) +
+      sw('dndSilent', '勿擾時段不響', '照「設定 › 主動訊息與來電通知」的勿擾時段；叫你起床的電話照響', st.dndSilent) +
+      '<div class="rvol"><span>音量</span><input type="range" min="0" max="100" step="5" data-rvol value="' + Math.round(st.volume * 100) + '" aria-label="鈴聲音量"><output>' + Math.round(st.volume * 100) + '</output></div></div>';
+
+    // 角色專屬
+    h += '<h4 class="rsub">角色專屬鈴聲</h4>';
+    if (!state.chars.length) h += '<div class="gc empty">還沒有角色。</div>';
+    else h += '<div class="gc list">' + state.chars.map(function (c) {
+      var cs = st.chars[c.id] || {};
+      var t = (cs['in'] || cs.out) ? [cs['in'] ? '來電：' + R.toneName(cs['in']) : '', cs.out ? '回鈴：' + R.toneName(cs.out) : ''].filter(Boolean).join('　') : '跟著預設';
+      return '<button type="button" class="vchar rchar" data-rchar="' + esc(c.id) + '">' + avatar(c) + '<span class="t"><b>' + esc(c.name) + '</b><span>' + esc(t) + '</span></span><svg class="rchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>';
+    }).join('') + '</div>';
+    h += '<p class="note">iPhone 要先點過一次畫面才響得出來；網頁在背景時不能響鈴。之後做成 App，來電會改用系統的來電畫面。</p>';
+    return h;
+  }
+  function renderRing() { var el = $('#ringsec'); if (el) el.innerHTML = ringHTML(); liveWave(); }
+  var liveRaf = 0;
+  function liveWave() {
+    cancelAnimationFrame(liveRaf);
+    if (!ring.pv) return;
+    var R = RG(), t0 = performance.now();
+    (function tick() {
+      var w = document.querySelector('.rtone.pv .rwv');
+      if (!w || !ring.pv || !R) return;
+      var rects = w.querySelectorAll('rect'), n = rects.length, lv = R.level(), pos = ((performance.now() - t0) / 1000 / (ring.pv === 'classic' || ring.pv === 'heartbeat' || ring.pv === 'pulse' ? 6 : 3)) % 1;
+      for (var i = 0; i < n; i++) { var near = Math.abs(i / n - pos); rects[i].setAttribute('class', near < .09 ? 'hi' : (i / n < pos ? 'past' : '')); }
+      w.style.opacity = String(Math.min(1, .55 + lv * 14));
+      liveRaf = requestAnimationFrame(tick);
+    })();
+  }
+  function loadCustom() { var R = RG(); if (!R) return; R.custom.list().then(function (l) { ring.custom = l || []; renderRing(); }); }
+  function pickTone(id) {
+    var R = RG(); if (!R) return;
+    var o = {}; o[ring.target === 'out' ? 'outTone' : 'inTone'] = id;
+    R.save(o);
+    previewTone(id, true);
+    toast((ring.target === 'out' ? '回鈴音' : '來電鈴聲') + '：' + R.toneName(id));
+  }
+  function previewTone(id, force) {
+    var R = RG(); if (!R) return;
+    try { TOP.YWAudioUnlock && TOP.YWAudioUnlock(); } catch (e) { /* 略過 */ }
+    if (force && ring.pv === id) return;
+    var h = R.preview(id);
+    ring.pv = h ? id : '';
+    renderRing();
+  }
+  function trackSheet() {
+    var A = null; try { A = TOP.__ywAudio; } catch (e) { A = null; }
+    var list = (A && A.tracks ? A.tracks : []).filter(function (t) { return t.blob; });
+    var sh = $('#sheet');
+    sh.innerHTML = '<div class="card" role="document"><div class="vhead"><h3 id="vs-title">從歌單挑一首當鈴聲</h3><button type="button" class="x" data-act="rclose" aria-label="關閉"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="vbody">' +
+      (list.length ? '<div class="gc list">' + list.map(function (t) { return '<button type="button" class="prow" data-rtrack="' + esc(t.id) + '"><span class="t"><b>' + esc(t.name) + '</b><span class="s">' + esc(t.artist || '') + '</span></span></button>'; }).join('') + '</div>' :
+        '<div class="gc empty">歌單裡還沒有存在裝置上的歌。可以先在「一起聽」匯入音檔，或直接上傳音檔當鈴聲。</div>') + '</div></div>';
+    openSheetEl();
+  }
+  function selPct(e) { var st = Math.min(e.start, Math.max(0, e.dur - 1)), ln = Math.min(e.len, e.dur - st); return { l: st / e.dur * 100, w: Math.max(1.5, ln / e.dur * 100) }; }
+  function paintSel() {
+    var e = ring.ed, el = $('.rsel'); if (!e || !el) return;
+    var p = selPct(e); el.style.left = p.l.toFixed(2) + '%'; el.style.width = p.w.toFixed(2) + '%';
+    var o1 = $('[data-rin="start"]'), o2 = $('[data-rin="len"]');
+    if (o1) { o1.value = Math.floor(e.start); o1.parentNode.querySelector('output').textContent = fmtSec(e.start); }
+    if (o2) { var mx = Math.max(2, Math.min(60, Math.floor(e.dur - e.start))); o2.max = String(mx); o2.value = Math.min(Math.round(e.len), mx); o2.parentNode.querySelector('output').textContent = Math.round(e.len) + ' 秒'; }
+  }
+  function drawPeaks(pk) {
+    var host = $('.rwf'); if (!host || !pk) return;
+    var h = '<svg viewBox="0 0 ' + (pk.length * 3) + ' 60" preserveAspectRatio="none" aria-hidden="true">';
+    for (var i = 0; i < pk.length; i++) { var ht = 3 + pk[i] * 54; h += '<rect x="' + (i * 3) + '" y="' + (30 - ht / 2).toFixed(1) + '" width="2" height="' + ht.toFixed(1) + '" rx="1"/>'; }
+    host.querySelector('.rpk').innerHTML = h + '</svg>';
+  }
+  function wireWave() {
+    var host = $('.rwf'); if (!host) return;
+    var drag = null;
+    host.addEventListener('pointerdown', function (ev) {
+      var e = ring.ed; if (!e) return;
+      var r = host.getBoundingClientRect(), sc = r.width / host.offsetWidth || 1, x = (ev.clientX - r.left) / sc / host.offsetWidth * e.dur;
+      var hd = ev.target.closest && ev.target.closest('[data-h]');
+      var kind = hd ? hd.getAttribute('data-h') : (x > e.start && x < e.start + e.len ? 'move' : 'jump');
+      if (kind === 'jump') { e.start = Math.max(0, Math.min(e.dur - 2, x - e.len / 2)); kind = 'move'; }
+      drag = { kind: kind, x0: x, s0: e.start, l0: e.len };
+      try { host.setPointerCapture(ev.pointerId); } catch (er) { /* 略過 */ }
+      paintSel(); ev.preventDefault();
+    });
+    host.addEventListener('pointermove', function (ev) {
+      var e = ring.ed; if (!drag || !e) return;
+      var r = host.getBoundingClientRect(), sc = r.width / host.offsetWidth || 1, x = (ev.clientX - r.left) / sc / host.offsetWidth * e.dur, dx = x - drag.x0;
+      if (drag.kind === 'move') e.start = Math.max(0, Math.min(e.dur - Math.min(e.len, e.dur), drag.s0 + dx));
+      else if (drag.kind === 'l') { var s2 = Math.max(0, Math.min(drag.s0 + drag.l0 - 2, drag.s0 + dx)); e.len = drag.s0 + drag.l0 - s2; e.start = s2; }
+      else if (drag.kind === 'r') e.len = Math.max(2, Math.min(60, e.dur - e.start, drag.l0 + dx));
+      e.start = Math.round(e.start * 10) / 10; e.len = Math.round(e.len * 10) / 10;
+      paintSel();
+    });
+    ['pointerup', 'pointercancel'].forEach(function (t) { host.addEventListener(t, function () { drag = null; }); });
+  }
+  function editSheet(id) {
+    var c = ring.custom.filter(function (x) { return x.id === id; })[0]; if (!c) return;
+    ring.ed = { id: id, name: c.name, start: c.start, len: c.len, dur: c.dur };
+    var e = ring.ed, sh = $('#sheet'), p = selPct(e);
+    sh.innerHTML = '<div class="card" role="document"><div class="vhead"><h3 id="vs-title">編輯鈴聲</h3><button type="button" class="rdel" data-act="rdel">刪除</button><button type="button" class="x" data-act="rclose" aria-label="關閉"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="vbody">' +
+      '<label class="fld"><span>名稱</span><div class="inp"><input type="text" data-rin="name" maxlength="24" value="' + esc(e.name) + '"></div></label>' +
+      '<div class="fld"><span>要響哪一段<em>全長 ' + fmtSec(e.dur) + '，拖曳選取區或兩端的把手</em></span>' +
+      '<div class="rwf" role="group" aria-label="鈴聲的波形，拖曳選取要循環的片段"><div class="rpk"></div><div class="rsel" style="left:' + p.l.toFixed(2) + '%;width:' + p.w.toFixed(2) + '%"><b data-h="l" class="rhl"></b><b data-h="r" class="rhr"></b></div></div></div>' +
+      '<label class="fld"><span>從第幾秒開始</span><div class="vrange"><input type="range" min="0" max="' + Math.max(0, Math.floor(e.dur - 1)) + '" step="1" data-rin="start" value="' + Math.floor(e.start) + '"><output>' + fmtSec(e.start) + '</output></div></label>' +
+      '<label class="fld"><span>循環長度</span><div class="vrange"><input type="range" min="2" max="' + Math.max(2, Math.min(60, Math.floor(e.dur - e.start))) + '" step="1" data-rin="len" value="' + Math.min(Math.round(e.len), Math.max(2, Math.min(60, Math.floor(e.dur - e.start)))) + '"><output>' + Math.round(e.len) + ' 秒</output></div></label>' +
+      '</div><div class="vfoot"><button type="button" class="btn" data-act="rtry">試聽</button><button type="button" class="btn p" data-act="rsave">儲存</button></div></div>';
+    openSheetEl();
+    wireWave();
+    var R = RG(); if (R && R.custom.peaks) R.custom.peaks(id, 84).then(drawPeaks).catch(function () { /* 沒有波形也能調 */ });
+  }
+  function openSheetEl() { var sh = $('#sheet'); sh.hidden = false; sh.classList.add('in'); requestAnimationFrame(function () { requestAnimationFrame(function () { sh.classList.remove('in'); }); }); }
+  function closeSheetEl() { var sh = $('#sheet'); ring.ed = null; sh.classList.add('in'); setTimeout(function () { sh.hidden = true; sh.innerHTML = ''; }, 260); }
+  function saveEdit(then) {
+    var R = RG(), e = ring.ed; if (!R || !e) return Promise.resolve();
+    return R.custom.update(e.id, { name: e.name, start: e.start, len: e.len }).then(function (c) { ring.custom = R.custom.cached; renderRing(); if (then) then(c); }).catch(function (er) { toast(er && er.message || '沒有存成功'); });
+  }
+  try {
+    TOP.addEventListener('yw-ring-change', function () { var R = RG(); if (R) ring.custom = R.custom.cached; var ae = document.activeElement; if (ae && ae.matches && ae.matches('[data-rvol]')) return; renderRing(); });
+    var offState = RG() && RG().onState(function (st) { var was = ring.pv; ring.pv = st.kind === 'preview' && (st.playing || st.pending) ? st.tone : ''; if (was !== ring.pv) renderRing(); });
+    window.addEventListener('pagehide', function () { if (offState) offState(); var R = RG(); if (R && R.state().kind === 'preview') R.stop(false); });
+  } catch (e) { /* 單獨打開時沒有外殼 */ }
 
   // ---------- 測試麥克風 ----------
   var test = null;
@@ -353,6 +539,24 @@
 
   // ---------- 事件 ----------
   document.addEventListener('click', function (e) {
+    var r = e.target.closest && e.target.closest('[data-rt],[data-rpick],[data-rpv],[data-redit],[data-ract],[data-rchar],[data-rtrack]');
+    if (r) {
+      var R = RG(); if (!R) return;
+      if (r.hasAttribute('data-rt')) { ring.target = r.getAttribute('data-rt'); renderRing(); return; }
+      if (r.hasAttribute('data-rpick')) { pickTone(r.getAttribute('data-rpick')); return; }
+      if (r.hasAttribute('data-rpv')) { previewTone(r.getAttribute('data-rpv')); return; }
+      if (r.hasAttribute('data-redit')) { editSheet(r.getAttribute('data-redit')); return; }
+      if (r.getAttribute('data-ract') === 'tracks') { trackSheet(); return; }
+      if (r.hasAttribute('data-rchar')) { try { TOP.YWPhoneAgent.openCharSheet(r.getAttribute('data-rchar')); } catch (er) { toast('請從 WARMTH OS 打開'); } return; }
+      if (r.hasAttribute('data-rtrack')) {
+        var A = null; try { A = TOP.__ywAudio; } catch (er) { A = null; }
+        var tr = A && A.tracks ? A.tracks.filter(function (x) { return x.id === r.getAttribute('data-rtrack'); })[0] : null;
+        r.disabled = true;
+        R.custom.fromTrack(tr).then(function (c) { ring.custom = R.custom.cached; closeSheetEl(); renderRing(); toast('已加入「' + c.name + '」，點它就能用'); }).catch(function (er) { r.disabled = false; toast(er && er.message || '沒有加成功'); });
+        return;
+      }
+      return;
+    }
     var t = e.target.closest && e.target.closest('[data-act],[data-seg] button');
     if (!t) return;
     var seg = t.closest('[data-seg]');
@@ -370,7 +574,16 @@
       return;
     }
     var a = t.getAttribute('data-act');
-    if (a === 'back') { if (ed) closeEditor(); else { stopTest(); stopPlay(); W.back(); } return; }
+    if (a === 'back') { if (!$('#sheet').hidden && !ed) { closeSheetEl(); return; } if (ed) closeEditor(); else { stopTest(); stopPlay(); W.back(); } return; }
+    if (a === 'rclose') { closeSheetEl(); return; }
+    if (a === 'rtry' && ring.ed) { saveEdit(function (c) { previewTone(c.id); }); return; }
+    if (a === 'rsave' && ring.ed) { saveEdit(function () { toast('已儲存鈴聲'); closeSheetEl(); }); return; }
+    if (a === 'rdel' && ring.ed) {
+      var R0 = RG(), id0 = ring.ed.id, nm0 = ring.ed.name;
+      if (!window.confirm('要刪除「' + nm0 + '」嗎？正在用它的地方會改回系統鈴聲。')) return;
+      R0.custom.remove(id0).then(function () { ring.custom = R0.custom.cached; closeSheetEl(); renderRing(); toast('已刪除「' + nm0 + '」'); });
+      return;
+    }
     if (a === 'test') { startTest(); return; }
     if (a === 'keys') { W.go('AI.html', t); return; }
     if (a === 'edit') { openEditor(t.getAttribute('data-id')); return; }
@@ -391,6 +604,15 @@
   });
   document.addEventListener('change', function (e) {
     var s = e.target;
+    if (s.matches('[data-rsw]')) { var R = RG(); if (R) { var o = {}; o[s.getAttribute('data-rsw')] = s.checked; R.save(o); } return; }
+    if (s.matches('[data-rfile]')) {
+      var R2 = RG(), f = s.files && s.files[0];
+      s.value = '';
+      if (!R2 || !f) return;
+      toast('讀取「' + f.name + '」…');
+      R2.custom.add(f).then(function (c) { ring.custom = R2.custom.cached; renderRing(); toast('已加入「' + c.name + '」，點它就能用'); editSheet(c.id); }).catch(function (er) { toast(er && er.message || '沒有加成功'); });
+      return;
+    }
     if (s.matches('[data-sel="asrlang"]')) { lsSet('yw_asr_lang', s.value); toast('辨識語言：' + s.options[s.selectedIndex].text); return; }
     if (!ed) return;
     if (s.matches('[data-sel="vlang"]')) {
@@ -403,17 +625,29 @@
   });
   document.addEventListener('input', function (e) {
     var s = e.target;
+    if (s.matches('[data-rvol]')) { var R = RG(); s.parentNode.querySelector('output').textContent = s.value; if (R) R.save({ volume: Number(s.value) / 100 }); return; }
+    if (s.matches('[data-rin]') && ring.ed) {
+      var k = s.getAttribute('data-rin'), E = ring.ed;
+      if (k === 'name') E.name = s.value;
+      else {
+        E[k] = Number(s.value);
+        if (k === 'start') E.len = Math.max(2, Math.min(E.len, Math.floor(E.dur - E.start)));
+        paintSel();
+      }
+      return;
+    }
     if (!ed) return;
     if (s.matches('[data-rng]')) { var k = s.getAttribute('data-rng'); ed.v[k] = Number(s.value); var o = s.parentNode.querySelector('output'); if (o) o.textContent = Number(s.value).toFixed(2); return; }
     if (s.matches('[data-in="sample"]')) { ed.sample = s.value; return; }
     if (s.matches('[data-in]')) { ed.v[s.getAttribute('data-in')] = s.value.trim(); }
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && ed) closeEditor(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (ed) closeEditor(); else if (!$('#sheet').hidden) closeSheetEl(); } });
   // Chrome 第一次讀取時聲音清單是空的，要等 voiceschanged
   if (window.speechSynthesis && window.speechSynthesis.addEventListener) window.speechSynthesis.addEventListener('voiceschanged', function () { if (ed && (ed.v.provider || 'browser') === 'browser') renderEditor(); });
   window.addEventListener('pagehide', function () { stopTest(); stopPlay(); });
   document.addEventListener('visibilitychange', function () { if (document.hidden) { stopTest(); stopPlay(); } else if (!state.loading) load(); });
 
   if (!W || !W.api) { $('#main').innerHTML = '<p class="loading">請從 WARMTH OS 的設定打開這一頁</p>'; return; }
+  loadCustom();
   load().catch(function () { $('#main').innerHTML = '<div class="gc empty" style="margin-top:90px">讀不到設定。請從 WARMTH OS 的設定打開這一頁。</div>'; });
 })();

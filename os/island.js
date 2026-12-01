@@ -184,8 +184,11 @@
   const camIcon = () => '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 6.5h11a2 2 0 0 1 2 2v1.6l3.4-2.3a1 1 0 0 1 1.6.82v6.76a1 1 0 0 1-1.6.82L17 13.9v1.6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z"/></svg>';
   function bigSpec(a) {
     const c = who(a.characterId), w = WIDE();
-    return { w, h: 78, r: 39, sig: "big" + c.name + c.avatar, label: `${c.name || "TA"} 來電`, html:
-      `<div class="isl-v isl-x" style="width:${w}px">${avatar(c, true)}<span class="isl-txt"><small>${esc(a.reason || "WARMTH 語音通話")}</small><b>${esc(c.name || "來電")}</b></span>` +
+    let muted = false;
+    try { const R = window.YWRing; muted = !!(R && R.inDnd() && R.settings().dndSilent && R.settings().inOn && !(a.callKind === "wake" || a.callKind === "reminder" || a.callKind === "plan")); } catch { muted = false; }
+    const sub = muted ? "勿擾中，已靜音" : (a.reason || "WARMTH 語音通話");
+    return { w, h: 78, r: 39, sig: "big" + c.name + c.avatar + (muted ? "m" : ""), label: `${c.name || "TA"} 來電${muted ? "（勿擾中，已靜音）" : ""}`, html:
+      `<div class="isl-v isl-x" style="width:${w}px">${avatar(c, true)}<span class="isl-txt"><small>${esc(sub)}</small><b>${esc(c.name || "來電")}</b></span>` +
       `<span class="isl-acts"><button type="button" class="isl-btn red" data-a="decline" aria-label="拒絕">${I.hang}</button><button type="button" class="isl-btn green" data-a="answer" aria-label="接聽">${I.phone}</button></span></div>` };
   }
   function alertSpec(n) {
@@ -518,6 +521,12 @@
 
   // ---------- 來電與通話 ----------
   let pollT = 0;
+  // 來電鈴聲（yw-ring.js）：響到接聽、拒絕、未接或對方掛斷為止；叫醒電話在勿擾時段也照響
+  function startRing(a) {
+    if (a.ring || a.status !== "ringing" || !window.YWRing) return;
+    try { a.ring = window.YWRing.play("in", a.characterId, { bypassDnd: a.callKind === "wake" || a.callKind === "reminder" || a.callKind === "plan" }); } catch { a.ring = null; }
+  }
+  function stopRing(a) { if (a && a.ring) { try { a.ring.stop(true); } catch { /* 略過 */ } a.ring = null; } }
   function callSecs(a) { return a.startedAt ? (Date.now() - a.startedAt) / 1000 : 0; }
   function ringIn(ev) {
     if (!ev || !ev.callId) return;
@@ -528,6 +537,8 @@
     loadChars().then(render);
     render();
     announce(`${who(a.characterId).name || "TA"} 來電`);
+    if (ev.kind) a.callKind = ev.kind;
+    startRing(a);
     poll();
   }
   async function poll() {
@@ -541,8 +552,9 @@
         if (!r.ok) return;
         const c = await r.json();
         const st = String(c.status || "");
-        if (st === "ringing") { a.status = "ringing"; }
-        else if (st === "active") { a.status = "active"; a.pri = 90; a.startedAt = Number(c.startedAt) || a.startedAt || Date.now(); a.folded = true; }
+        if (c.kind && !a.callKind) { a.callKind = String(c.kind); if (a.ring && (a.callKind === "wake" || a.callKind === "reminder" || a.callKind === "plan")) { stopRing(a); startRing(a); } }
+        if (st === "ringing") { a.status = "ringing"; startRing(a); }
+        else if (st === "active") { stopRing(a); a.status = "active"; a.pri = 90; a.startedAt = Number(c.startedAt) || a.startedAt || Date.now(); a.folded = true; }
         else endCall(a);
         if (c.characterId) a.characterId = c.characterId;
       } catch { /* 網路不穩，下次再看 */ }
@@ -551,6 +563,7 @@
     if ([...acts.values()].some((a) => a.kind === "call")) pollT = setTimeout(poll, 2200);
   }
   function endCall(a) {
+    stopRing(a);
     acts.delete(a.id);
     if (expandedId === a.id) expandedId = null;
     const O = OS();
@@ -579,12 +592,15 @@
     if (!O) return;
     haptic(12);
     a.folded = true;
+    stopRing(a);
+    try { window.YWRing && window.YWRing.hush(5000); } catch { /* 略過 */ }
     // 用舊 App 自己的通話畫面接聽：它會處理麥克風、語音與鈴聲
     O.openApp("#/call/" + encodeURIComponent(a.callId));
     whenButton(a, /接聽/, (b) => b.click(), () => { O.toast && O.toast("請在通話畫面按接聽"); });
   }
   function decline(a) {
     haptic(12);
+    stopRing(a);
     const b = legacyButton(a, /拒接|拒絕/);
     if (b) b.click();
     else window.fetch("/api/calls/" + encodeURIComponent(a.callId) + "/decline", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => {});
