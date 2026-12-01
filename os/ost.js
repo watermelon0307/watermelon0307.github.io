@@ -5,6 +5,7 @@
    - iPhone：瀏覽器規定第一次碰畫面才開始播；音量走 Web Audio，淡入淡出和音量滑桿在 iPhone 上也有效
      iPhone 的 Web Audio 預設會被「靜音模式」消音：把頁面的音訊類型設成 playback（跟音樂 App 一樣，靜音模式也會出聲）；
      太舊、沒有 audioSession 的 iPhone 就不走 Web Audio（換歌改成直接切換）
+     音訊類型是 playback 時系統不給開麥克風：任何畫面要開麥克風或語音辨識前，這裡會先還原成 auto，用完再設回 playback
      兩台播放器都要在「真的點擊」裡被啟動過，之後換 App 才能自己播：哪一台還沒成功，每次點畫面就再試一次
    - 有自己背景音樂的畫面（新霓市入境）收到 wos-ost 事件後，配樂接手時會把自己的音樂關掉
    設定存在 localStorage「warmth.ost」，每首播到哪裡存在 sessionStorage「warmth.ost.pos」。 */
@@ -154,6 +155,8 @@
   const FADE_IN = 1.1, FADE_OUT = 0.8, DUCK = 0.35, UNDUCK = 1.2;
   let ctx = null, unlocked = false, override = null, hold = false, finished = null, lastPage = '', baseId = null, musicPlaying = false, external = false;
   const ducks = new Map(), releaseT = new Map(), listeners = new Set();
+  const micTracks = new Set();   // 正在收音的麥克風軌道（任何畫面經由 getUserMedia 開的）
+  let micPend = 0, micT = 0, micIdle = 0;
   const pos = (() => { try { return JSON.parse(sessionStorage.getItem(POS_KEY) || '{}') || {}; } catch { return {}; } })();
   const decks = [mkDeck(), mkDeck()];
   let cur = null;
@@ -249,14 +252,62 @@
     try { p = d.el.play(); } catch (e) { p = Promise.reject(e); }
     if (p && p.then) p.then(() => { d.ok = true; }, (e) => { if (e && e.name === 'NotAllowedError') { d.ok = false; unlocked = false; } emit(); });
   }
-  // 頁面的音訊類型（iPhone）：playback＝像音樂 App，靜音模式也出聲；關掉配樂時還原成 auto。麥克風在用時不動（錄音會自己切成 play-and-record）
+  // 頁面的音訊類型（iPhone／iPad）：playback＝像音樂 App，靜音模式也出聲；關掉配樂時還原成 auto。
+  // 重要：類型是 playback 的時候，系統會直接拒絕開麥克風（getUserMedia 回 InvalidStateError「AudioSession category is not
+  // compatible with audio capture」，語音辨識也收不到聲音）；麥克風開著時改成 playback，系統還會把麥克風切斷。
+  // 所以只要有人要用麥克風（通話、按住說話、語音輸入、測試麥克風），就先還原成 auto（收音時系統自己用 play-and-record），用完才設回 playback。
   let sessType = '';
+  function micLive() {
+    for (const t of [...micTracks]) { let dead = true; try { dead = t.readyState === 'ended'; } catch { dead = true; } if (dead) micTracks.delete(t); }
+    return micTracks.size > 0;
+  }
+  function micBusy() { return micPend > 0 || micLive() || ducks.has('mic') || ducks.has('rec'); }
   function audioSess(on) {
     if (!AS) return;
-    if (ducks.has('mic') || ducks.has('rec')) return;
-    const want = on ? 'playback' : 'auto';
+    const want = on && !micBusy() ? 'playback' : 'auto';
     if (sessType === want && AS.type === want) return;
     try { AS.type = want; sessType = want; } catch { /* 不支援 */ }
+  }
+  /** 要開麥克風或語音辨識之前呼叫（同步生效）：把音訊類型讓出來，系統才肯開麥克風 */
+  function micPrep() {
+    if (!AS) return;
+    try { if (AS.type !== 'auto' && AS.type !== 'play-and-record') AS.type = 'auto'; sessType = AS.type; } catch { /* 不支援 */ }
+  }
+  // 麥克風都關掉之後（連續兩次檢查都沒人在用）才把類型設回 playback，免得辨識重啟的空檔來回切
+  function micWatch() {
+    micIdle = 0;
+    if (micT) return;
+    micT = setInterval(() => {
+      if (micBusy()) { micIdle = 0; return; }
+      if (++micIdle < 2) return;
+      clearInterval(micT); micT = 0;
+      if (C.on) audioSess(true);
+      sync();
+    }, 600);
+  }
+  function patchMic(win) {
+    try {
+      const md = win.navigator && win.navigator.mediaDevices;
+      if (!md || typeof md.getUserMedia !== 'function' || md.__wosOstMic) return;
+      const orig = md.getUserMedia.bind(md);
+      md.getUserMedia = function (c) {
+        if (!c || !c.audio) return orig(c);
+        micPend++; micPrep();
+        const run = () => { try { return Promise.resolve(orig(c)); } catch (e) { return Promise.reject(e); } };
+        const settle = () => { micPend = Math.max(0, micPend - 1); micWatch(); };
+        return run().catch((e) => {
+          // 音訊類型還沒切好：再讓一次、等一下重試
+          if (!AS || !e || e.name !== 'InvalidStateError') throw e;
+          micPrep();
+          return new Promise((r) => setTimeout(r, 260)).then(() => { micPrep(); return run(); });
+        }).then((s) => {
+          try { for (const t of s.getAudioTracks()) micTracks.add(t); } catch { /* 略過 */ }
+          settle();
+          return s;
+        }, (e) => { settle(); throw e; });
+      };
+      Object.defineProperty(md, '__wosOstMic', { value: true });
+    } catch { /* 拿不到就算了 */ }
   }
 
   // ---------- 現在該放什麼 ----------
@@ -356,7 +407,8 @@
     if (!win) return;
     try { if (win.__wosOst) return; Object.defineProperty(win, '__wosOst', { value: true }); } catch { return; }
     GEST.forEach((t) => { try { win.addEventListener(t, poke, true); } catch { /* 略過 */ } });
-    if (win !== window) { patchMedia(win); patchSpeech(win); patchASR(win); }
+    patchMic(win); patchASR(win);   // 最上層也要：通話、語音輸入在最上層開麥克風
+    if (win !== window) { patchMedia(win); patchSpeech(win); }
   }
 
   // ---------- 別的聲音：語音訊息、影片壓低；按住說話停下；開場自己的音樂停下 ----------
@@ -439,7 +491,7 @@
   }
   function duck(r, on, lv = 0) {
     clearTimeout(releaseT.get(r)); releaseT.delete(r);
-    if (on) { if (ducks.get(r) === lv) return; ducks.set(r, lv); sync(); return; }
+    if (on) { if (r === 'mic' || r === 'rec') micPrep(); if (ducks.get(r) === lv) return; ducks.set(r, lv); sync(); return; }
     if (!ducks.has(r)) return;
     releaseT.set(r, setTimeout(() => { releaseT.delete(r); ducks.delete(r); if ((r === 'mic' || r === 'rec') && C.on) audioSess(true); sync(); }, 500));
   }
@@ -573,6 +625,9 @@
     /** 這個畫面現在是不是由配樂負責背景音樂（有自己音樂的畫面用來決定要不要關掉自己的） */
     owns: (page) => !!(C.on && !QUIET.has(page) && trackFor(page) !== 'none'),
     duck,
+    /** 要開麥克風之前呼叫：把 iPhone／iPad 的音訊類型讓出來（playback 時系統會拒絕開麥克風） */
+    micPrep,
+    get micBusy() { return micBusy(); },
     sync,
     /** 畫面裡疊開了另一個畫面（null＝收起來了） */
     sub(page) { subPage = page && typeof page === 'string' ? page : null; try { subFor = subPage ? OS.current || 'Home' : null; } catch { subFor = null; } lastSig = ''; sync(); },

@@ -4,7 +4,7 @@
   const $ = (s, el=document) => el.querySelector(s);
   const $$ = (s, el=document) => [...el.querySelectorAll(s)];
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  const ASR_HINT={"not-allowed":"麥克風權限被擋下了。請在網址列允許麥克風，再重開麥克風。","service-not-allowed":"這個瀏覽器不允許語音辨識服務，可改用「打字」。","audio-capture":"找不到麥克風裝置，請檢查耳機／麥克風連線。","network":"辨識服務連線失敗；麥克風音量與辨識服務是兩條管線，可改用「打字」。","no-speech":"辨識服務沒有回傳語音；請查看下方麥克風音量狀態。","language-not-supported":"瀏覽器不支援目前的辨識語言，可到「一起聽 › 音色」更換。","unknown":"語音辨識發生問題，可改用「打字」。"};
+  const ASR_HINT={"not-allowed":"麥克風權限被擋下了。請在網址列允許麥克風，再重開麥克風。","service-not-allowed":"這個瀏覽器不允許語音辨識服務，可改用「打字」。","audio-capture":"找不到麥克風裝置，請檢查耳機／麥克風連線。","network":"辨識服務連線失敗；麥克風音量與辨識服務是兩條管線，可改用「打字」。","no-speech":"辨識服務沒有回傳語音；請查看下方麥克風音量狀態。","language-not-supported":"瀏覽器不支援目前的辨識語言，可到「一起聽 › 音色」更換。","audio-session":"系統的音訊模式還沒切換過來，請再按一次麥克風。","unknown":"語音辨識發生問題，可改用「打字」。"};
   let asr=null, micError="", stream=null, ctx=null, sourceNode=null, micAnalyser=null, pcm=null;
   let starting=false, attempt=0, raf=0, micState="idle", startedAt=0, lastTranscriptAt=0, lastInputAt=0, maxRms=0;
   let above=0, below=0, vadSpeaking=false, lastInterrupt=0, rawRms=0, level=0, noise=.006, drawSource="idle";
