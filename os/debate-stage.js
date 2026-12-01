@@ -163,6 +163,23 @@
     const args = P.args || [], ap = args.length ? args.reduce((a, x) => a + argPct(x), 0) / (args.length * 100) : 0;
     return Math.min(1, (P.stance ? 0.2 : 0) + ap * 0.6 + ((P.huddle || []).length ? 0.1 : 0) + ((P.drills || []).length || (P.memo || []).length ? 0.1 : 0));
   }
+  // 等 AI 寫準備稿時的一行狀態：前 20 秒不說話；之後說明為什麼久；自動再試一次時照實說
+  function waitNote(P) {
+    if (!P || P.status !== 'loading') return '';
+    if (P.again) return '第一次沒有寫成，正在再試一次。';
+    const sec = P.since ? (Date.now() - P.since) / 1000 : 0;
+    if (sec >= 75) return '比平常久。最多等到兩分半，再讓你決定怎麼做。';
+    if (sec >= 20) return '模型還在寫，會先思考的模型通常要半分鐘以上。';
+    return '';
+  }
+  // 準備稿沒寫成：怎麼了 → 可以怎麼做（再試一次／調整 AI 設定／沿用上一份或不帶準備稿）
+  function prepFail(s, side, P, sealed) {
+    const mine = R.userSide(s) === side, kept = !!(P.stance && (P.args || []).length);   // 重新準備失敗時，上一份稿還在
+    return '<div class="pg-fail" role="alert"><p class="pg-why">' + esc(P.error || '這次沒有寫成。') + '</p><div class="pg-act"><button type="button" class="dc-btn p" data-a="pregen" data-v="' + side + '">' + I('replay') + (sealed ? '替對方再試一次' : '再試一次') + '</button>' +
+      (P.errFix ? '<button type="button" class="dc-btn" data-a="goai">調整 AI 設定</button>' : '') + '</div>' +
+      (kept ? '<button type="button" class="dc-link" data-a="pkeep" data-v="' + side + '">沿用原本那份準備稿</button>'
+        : '<button type="button" class="dc-link" data-a="pskip" data-v="' + side + '">' + (mine ? '改成自己寫這份稿' : '不用準備稿，讓' + SZ(side) + '臨場發揮') + '</button>') + '</div>';
+  }
   function clockPill(s) {
     const left = (s.prep.deadline - Date.now()) / 1000;
     return '<span class="prep-clock' + (left <= 0 ? ' over' : '') + '" id="prep-clock" role="timer" aria-label="準備倒數">' + I('clock') + '<small>準備</small><em class="mono">' + (left > 0 ? mmss(left) : '時間到') + '</em></span>';
@@ -199,6 +216,7 @@
         if (em) em.textContent = left > 0 ? mmss(left) : '時間到';
         el.classList.toggle('over', left <= 0);
         if (left <= 0 && !s.prep.chimed) { s.prep.chimed = true; DC.snd.chime(2); DC.toast('準備時間到了，可以開庭'); DC.saveS(); }
+        const w = $('#pg-wait'); if (w) { const t = waitNote(s.prep[w.dataset.side]); if (w.textContent !== t) w.textContent = t; }
       }, 500);
     },
     leave() { clearInterval(prepT); },
@@ -214,24 +232,25 @@
     const faces = team.map((k) => DC.face(R.who(s, k), 30)).join('');
     let h = '<div class="pg-prog"><span class="' + (P.stance ? 'on' : '') + '">' + I('check') + '核心立場</span><span class="' + (P.args.length >= 3 ? 'on' : '') + '">' + I('check') + '論點 <em class="mono">' + Math.min(3, P.args.length) + '/3</em></span><span class="' + ((P.huddle || []).length ? 'on' : '') + '">' + I('check') + '隊內討論</span><span class="' + ((P.drills || []).length ? 'on' : '') + '">' + I('check') + '模擬質詢</span></div>';
     if (sealed) {
-      return h + '<div class="sealed"><div class="seal-lock">' + I('lock') + '</div><b>對方準備室 · 封存中</b><p>你是' + SZ(us) + (s.role === 'debater' ? '辯手' : '教練') + '，看不到' + SZ(side) + '的稿。這是規則，也是 AI 之間的隔離：' + SZ(side) + '的 AI 只拿得到' + SZ(side) + '自己的資料。</p><div class="sealed-faces">' + faces + '</div><small>' + (P.status === 'ready' ? '對方已準備完成' : P.status === 'error' ? '對方的準備遇到問題，等主持人重試' : '對方正在準備…') + '</small>' + (P.status === 'error' ? '<button type="button" class="dc-btn sm" data-a="pregen" data-v="' + side + '">' + I('replay') + '替對方重試</button>' : '') + '</div>';
+      return h + '<div class="sealed"><div class="seal-lock">' + I('lock') + '</div><b>對方準備室 · 封存中</b><p>你是' + SZ(us) + (s.role === 'debater' ? '辯手' : '教練') + '，看不到' + SZ(side) + '的稿。這是規則，也是 AI 之間的隔離：' + SZ(side) + '的 AI 只拿得到' + SZ(side) + '自己的資料。</p><div class="sealed-faces">' + faces + '</div>' + (P.status === 'error' ? '<small>對方的準備稿沒有寫成。原因和稿子的內容無關，可以替對方處理：</small>' + prepFail(s, side, P, true) : '<small>' + (P.status === 'ready' ? (P.skipped ? '對方不帶準備稿上場' : '對方已準備完成') : '對方正在準備…') + '</small>') + '</div>';
     }
     if (P.status === 'loading' || P.status === 'idle') {
       const steps = ['查閱資料', '擬定核心立場', '整理三個論點', '隊內討論'];
-      return h + '<div class="pg-load"><div class="pg-faces">' + faces + '</div><b>' + team.map((k) => (R.who(s, k) || {}).name).filter((x, i, a) => a.indexOf(x) === i).join('、') + ' 正在準備</b><p>' + (s.demo ? '示範模式：翻開寫好的備賽稿' : 'AI 正在為' + SZ(side) + '寫備賽稿（只看得到' + SZ(side) + '的資料）') + '</p><ol class="pg-steps">' + steps.map((x) => '<li>' + x + '</li>').join('') + '</ol><span class="quill-line" aria-hidden="true"><i></i></span></div>';
+      return h + '<div class="pg-load"><div class="pg-faces">' + faces + '</div><b>' + team.map((k) => (R.who(s, k) || {}).name).filter((x, i, a) => a.indexOf(x) === i).join('、') + ' 正在準備</b><p>' + (s.demo ? '示範模式：翻開寫好的備賽稿' : 'AI 正在為' + SZ(side) + '寫備賽稿（只看得到' + SZ(side) + '的資料）') + '</p><ol class="pg-steps">' + steps.map((x) => '<li>' + x + '</li>').join('') + '</ol><span class="quill-line" aria-hidden="true"><i></i></span>' + (s.demo ? '' : '<p class="pg-wait" id="pg-wait" data-side="' + side + '" role="status">' + esc(waitNote(P)) + '</p>') + '</div>';
     }
-    if (P.status === 'error') return h + '<div class="pg-err"><b>這份準備稿沒有完成</b><p>' + esc(P.error) + '</p><button type="button" class="dc-btn p" data-a="pregen" data-v="' + side + '">' + I('replay') + '重試</button></div>';
+    if (P.status === 'error') return h + '<div class="pg-err"><b>這份準備稿沒有寫成</b>' + prepFail(s, side, P, false) + '</div>';
+    if (P.skipped && !canEdit && !P.stance && !P.args.length) return h + '<div class="pg-err"><b>' + SZ(side) + '不帶準備稿上場</b><p class="pg-why">辯手會依辯題與現場的發言臨場發揮。</p><button type="button" class="dc-link" data-a="pregen" data-v="' + side + '">' + I('replay') + '還是請' + SZ(side) + '準備一份</button></div>';
     const ed = canEdit && DC.ui.prepEdit;
     if (canEdit) {
       h += '<div class="pg-tools" role="toolbar" aria-label="準備工具">' + [['huddle', 'users', '隊內討論'], ['desk', 'search', '查找資料'], ['edit', ed ? 'check' : 'edit', ed ? '完成撰寫' : '撰寫辯稿'], ['drill', 'target', '模擬質詢']].map((t) =>
         '<button type="button" data-a="ptool" data-v="' + t[0] + '"' + (t[0] === 'edit' ? ' aria-pressed="' + !!ed + '"' : '') + '>' + I(t[1]) + '<span>' + t[2] + '</span></button>').join('') + '</div>';
     }
     h += '<article class="dc-paper dossier ' + side + '"><div class="dos-h"><small>DOSSIER · ' + SEN(side) + '</small>' + (canEdit ? '<button type="button" class="dos-edit" data-a="pedit" aria-pressed="' + !!ed + '">' + I(ed ? 'check' : 'edit') + (ed ? '完成' : '編輯') + '</button>' : '<span class="dos-ro">' + (us ? '' : '僅檢視') + '</span>') + '</div>';
-    h += '<div class="dos-sec"><span class="dos-k">核心立場 · CORE STANCE</span>' + (ed ? '<textarea class="dos-in" rows="3" data-in="pa-stance" maxlength="160">' + esc(P.stance) + '</textarea>' : '<p class="dos-stance">' + esc(P.stance) + '</p>') + '</div>';
+    h += '<div class="dos-sec"><span class="dos-k">核心立場 · CORE STANCE</span>' + (ed ? '<textarea class="dos-in" rows="3" data-in="pa-stance" maxlength="160" placeholder="一句話寫下你方的核心立場" aria-label="核心立場">' + esc(P.stance) + '</textarea>' : '<p class="dos-stance">' + esc(P.stance) + '</p>') + '</div>';
     h += '<div class="dos-sec"><span class="dos-k">論點 · ARGUMENTS</span><ol class="dos-args">' + P.args.map((a, i) => {
       const pc = argPct(a);
       return '<li><span class="dos-n">' + ['I', 'II', 'III', 'IV'][i] + '</span><div>' +
-        (ed ? '<input class="dos-in t" data-in="pa-t-' + i + '" maxlength="30" value="' + esc(a.title) + '" aria-label="論點 ' + (i + 1) + ' 標題"><textarea class="dos-in" rows="3" data-in="pa-r-' + i + '" maxlength="200" aria-label="論點 ' + (i + 1) + ' 理由">' + esc(a.reason) + '</textarea><textarea class="dos-in ev" rows="2" data-in="pa-e-' + i + '" maxlength="200" aria-label="論點 ' + (i + 1) + ' 例證">' + esc(a.evidence) + '</textarea>'
+        (ed ? '<input class="dos-in t" data-in="pa-t-' + i + '" maxlength="30" value="' + esc(a.title) + '" placeholder="論點標題" aria-label="論點 ' + (i + 1) + ' 標題"><textarea class="dos-in" rows="3" data-in="pa-r-' + i + '" maxlength="200" placeholder="理由" aria-label="論點 ' + (i + 1) + ' 理由">' + esc(a.reason) + '</textarea><textarea class="dos-in ev" rows="2" data-in="pa-e-' + i + '" maxlength="200" placeholder="例證或生活經驗" aria-label="論點 ' + (i + 1) + ' 例證">' + esc(a.evidence) + '</textarea>'
           : '<div class="dos-at"><b>' + esc(a.title) + '</b><span class="arg-pr" title="完成度" aria-label="完成度 ' + pc + '%"><i style="--p:' + (pc / 100).toFixed(2) + '"></i><em class="mono">' + pc + '%</em></span></div><p>' + esc(a.reason) + '</p>' + (a.evidence ? '<p class="dos-ev">例證｜' + esc(a.evidence) + '</p>' : '')) +
         (canEdit && !ed ? '<button type="button" class="dos-more" data-a="pmore" data-i="' + i + '"' + (a.busy ? ' disabled' : '') + '>' + (a.busy ? '查找中…' : I('search') + '補充例證') + '</button>' : '') + '</div></li>';
     }).join('') + '</ol></div>';
@@ -314,6 +333,20 @@
   };
   A.pmore = (el) => R.moreEvidence(DC.S, prepSide(DC.S), +el.dataset.i);
   A.pregen = (el) => { const s = DC.S, side = el.dataset.v; s.prep[side] = Object.assign({}, s.prep[side], { status: 'idle', ready: false }); R.genPrep(s, side); V.prep.paint(); };
+  A.pkeep = (el) => {   // 重新準備沒成功：回到原本那一份
+    const s = DC.S, side = el.dataset.v, P = s.prep[side];
+    Object.assign(P, { status: 'ready', error: '', errFix: false, again: false });
+    if (R.userSide(s) !== side) P.ready = true;
+    DC.saveS(); V.prep.paint();
+    DC.toast('沿用原本的準備稿');
+  };
+  A.pskip = (el) => {
+    const s = DC.S, side = el.dataset.v, mine = R.userSide(s) === side;
+    R.skipPrep(s, side);
+    if (mine) { DC.ui.prepSide = side; DC.ui.prepEdit = true; }
+    V.prep.paint();
+    DC.toast(mine ? '改成自己寫：填好之後按「完成」' : SZ(side) + '不帶準備稿上場');
+  };
   A.pready = () => {
     const s = DC.S, us = R.userSide(s);
     if (!us || s.prep[us].status !== 'ready') return;
@@ -529,7 +562,7 @@
     }
     if (s.phase === 'error') {
       const p = R.who(s, st.seat);
-      return '<div class="spk-k err">● NOT DELIVERED</div><div class="spk-h"><div><b>' + esc(p ? p.name : '') + '</b><small>這段發言沒有生成成功</small></div>' + clock + '</div><div class="spk-err"><p>' + esc(s.err) + '</p><div class="dc-row2"><button type="button" class="dc-btn" data-a="ch-next">略過這段</button><button type="button" class="dc-btn p" data-a="ch-retry">' + I('replay') + '重試</button></div></div>';
+      return '<div class="spk-k err">● NOT DELIVERED</div><div class="spk-h"><div><b>' + esc(p ? p.name : '') + '</b><small>這段發言沒有生成成功</small></div>' + clock + '</div><div class="spk-err" role="alert"><p>' + esc(s.err) + '</p><div class="dc-row2"><button type="button" class="dc-btn" data-a="ch-next">略過這段</button><button type="button" class="dc-btn p" data-a="ch-retry">' + I('replay') + '再試一次</button></div>' + (s.errFix ? '<button type="button" class="dc-link" data-a="goai">調整 AI 設定</button>' : '') + '</div>';
     }
     if (s.phase === 'user') {
       const seat = st.seat, side = seat.slice(0, 3);

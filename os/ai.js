@@ -461,10 +461,12 @@
       h += field('ed-key', 'API Key' + (e && e.keyless ? '<em>Ollama 不需要</em>' : ''), ed.key, keyPh, 'text', true);
       if (needBase()) h += field('ed-base', '服務網址<em>必填</em>', ed.base, (e && e.basePh) || p.basePh || 'https://…/v1', 'url');
       else h += '<details class="adv"' + (ed.base ? ' open' : '') + '><summary>進階：自訂服務網址</summary>' + field('ed-base', '服務網址', ed.base, baseNow() || '用預設', 'url') + '</details>';
-      if (e && e.local && e.id !== 'ollama') {
-        var tk = ed.think == null ? (e.id === 'ling' ? 'auto' : 'none') : String(ed.think);
-        h += '<label class="fld"><span>思考模式<em>模型支援 enable_thinking 時才有作用</em></span><div class="chips" role="group" aria-label="思考模式">' +
-          [['auto', '自動：聊天關、辯論與圓桌開'], ['true', '一律開'], ['false', '一律關'], ['none', '不送這個參數']].map(function (x) { return '<button type="button" class="chip" data-act="think" data-v="' + x[0] + '" aria-pressed="' + (tk === x[0]) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div></label>';
+      // 思考模式：OpenAI 相容的服務都可以設。轉接層會用各家模型自己的參數去開關（Gemini、GPT、DeepSeek、Qwen、豆包、GLM、Kimi、本機模型…）；
+      // 模型不支援就照常回覆。Claude 走自己的設定（角色的「深度思考」），不在這裡。
+      if (ed.kind !== 'anthropic') {
+        var tk = ed.think == null ? (e && e.id === 'ling' ? 'auto' : 'none') : String(ed.think);
+        h += '<label class="fld"><span>思考模式<em>會先思考再回答的模型才有作用；關掉回覆比較快</em></span><div class="chips" role="group" aria-label="思考模式">' +
+          [['auto', '自動：聊天關、辯論與圓桌開'], ['true', '一律開'], ['false', '一律關'], ['none', '照模型預設']].map(function (x) { return '<button type="button" class="chip" data-act="think" data-v="' + x[0] + '" aria-pressed="' + (tk === x[0]) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div></label>';
       }
       h += '<label class="switch"><span>設為預設<small>所有角色都用這一家回覆</small></span><input class="sw" id="ed-def" type="checkbox" role="switch"' + (ed.makeDef ? ' checked' : '') + '></label>';
       h += '<div class="row2"><button type="button" class="btn" data-act="ed-test">' + ico('pulse') + '只測試</button><button type="button" class="btn p" data-act="ed-save">測試並儲存</button></div><div id="ed-res" aria-live="polite">' + resultHtml(ed.test) + '</div></div>';
@@ -495,11 +497,11 @@
   function body() {
     var b = { id: ed.editId || undefined, kind: ed.kind, preset: presetNow(), baseUrl: baseNow(), model: ed.epid || ed.model, apiKey: keyNow() };
     var e = curEp(), tk = ed.think == null ? (e && e.id === 'ling' ? 'auto' : null) : ed.think;
-    // 本機模型的額外參數：思考模式（Ling 等支援 chat_template_kwargs.enable_thinking 的模型）；Ling 另帶官方建議採樣參數
-    if (e && e.local && e.id !== 'ollama') {
+    // 額外參數：思考模式（轉接層依模型家族換成各家的參數；本機模型用 chat_template_kwargs.enable_thinking）；Ling 另帶官方建議採樣參數
+    if (ed.kind !== 'anthropic') {
       var x = {};
       if (tk === 'auto' || tk === true || tk === false) x.thinking = tk;
-      if (e.id === 'ling') { x.temperature = 1; x.top_p = 0.95; x.top_k = 20; }
+      if (e && e.id === 'ling') { x.temperature = 1; x.top_p = 0.95; x.top_k = 20; }
       b.extra = x;
     }
     return b;
