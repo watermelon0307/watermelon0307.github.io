@@ -22,11 +22,11 @@ const MOODS = [
 
 const CFG = {
   id: 'christmas', dir: 'christmas', glbs: ['tree', 'gifts'],
-  env: 'warm-room', envIntensity: 0.8, exposure: 1.15, exposureNight: 0.1, ringCol: '#fff1d8', puffCol: '#ffffff', starCol: '#ffffff', mirrorGlow: '#fff1dc', roofTint: '#e0f0ff', roofRib: '#e8c070',
+  env: 'warm-room', envIntensity: 0.7, exposure: 1.05, exposureNight: 0.15, envNight: 0.8, ringCol: '#fff1d8', puffCol: '#ffffff', starCol: '#ffffff', mirrorGlow: '#fff1dc', roofTint: '#e0f0ff', roofRib: '#e8c070',
   clothCols: ['#b4202c', '#2a6a46', '#f3ead2', '#e8b85a', '#6a8ac8', '#d86a3a'], foodCols: ['#c8202e', '#fff', '#2a9a4a', '#e8b85a'],
   fog: { day: '#8aa8c4', night: '#0a1428', d: 0.012, dn: 0.01 },
   light: {
-    fill: 1.1, sun: 2.4, spot: 18, sunDay: '#fff1d8', sunNight: '#9ab4ff', sunNightK: 0.5, fillNight: 0.45, nbDay: 0.9, nbNight: 0.9,
+    fill: 0.8, sun: 1.9, spot: 14, sunDay: '#fff1d8', sunNight: '#8aa4ff', sunNightK: 0.3, fillNight: 0.72, nbDay: 0.9, nbNight: 0.9,
     fillCfg: { sky: '#dfe9ff', ground: '#4a3020', intensity: 0.9 }, sunCfg: { color: '#fff1d8', intensity: 2.4 }, spotCfg: { color: '#fff1d8', intensity: 18, angle: 0.45 },
     points: {
       fire: { pos: [1.5, 0.7, -2.2], color: '#ff8a3a', intensity: 7, distance: 7, base: 6 },
@@ -80,17 +80,20 @@ const CFG = {
     const g = new T.Group(); g.name = 'outside'; g.userData.noPick = true; ctx.scene.add(g);
     const sky = makeSky(T, g, { day: ['#5a92c4', '#8ab4d6', '#b8d0e2'], night: ['#040816', '#0a1a3a', '#1a3050'], stars: 1.2 });
     const halo = makeHalo(T, g, { inner: '#a9c4dc', outer: '#3e5a78', radius: 46, y: -1.2 });
-    const snowMat = new T.MeshStandardMaterial({ color: '#dbe6f0', roughness: 0.95 });
+    const snowMat = new T.MeshStandardMaterial({ color: '#a3b8da', roughness: 0.95 });
     const ground = makeGround(T, g, { radius: 80, y: -0.36, flat: 7.4, amp: 1.6, material: snowMat });
+    { const ge = ground.geometry, pa = ge.attributes.position, ca = new Float32Array(pa.count * 3), c0 = new T.Color('#ffffff'), c1 = new T.Color('#6f86b4'), c = new T.Color();   // 雪地：中心亮、遠處漸漸沉進藍色
+      for (let i = 0; i < pa.count; i++) { const r = Math.hypot(pa.getX(i), pa.getZ(i)), k = Math.min(1, Math.max(0, (r - 8) / 52)); c.copy(c0).lerp(c1, k * k * (3 - 2 * k)); ca.set([c.r, c.g, c.b], i * 3); }
+      ge.setAttribute('color', new T.BufferAttribute(ca, 3)); snowMat.vertexColors = true; snowMat.needsUpdate = true; }
     const moon = glow(T, g, { pos: [30, 36, -85], size: 30, color: '#e8f0ff', opacity: 0.8 });
     // 雪松林：兩層圓錐疊成一棵，InstancedMesh（一個 draw call）
     const pineGeo = (() => { const a = new T.ConeGeometry(1.6, 3.4, 9), b = new T.ConeGeometry(1.2, 2.8, 9); b.translate(0, 2.0, 0); a.translate(0, 1.7, 0); return T.mergeGeometries ? T.mergeGeometries([a, b]) : a; })();
-    const pines = ring(T, g, pineGeo, new T.MeshStandardMaterial({ color: '#173a2c', roughness: 1 }), 150, { r0: 9.5, r1: 44, y: -0.45, s0: 0.45, s1: 1.25, sy: 1.15, seed: 21 });
+    const pines = ring(T, g, pineGeo, new T.MeshStandardMaterial({ color: '#ffffff', roughness: 1 }), 150, { r0: 12.5, r1: 46, y: -0.45, s0: 0.4, s1: 1.0, sy: 1.2, seed: 21, colors: ['#173a2c', '#1f4a38', '#12302a', '#2a5a44'] });
     const snowfall = drift(T, g, { count: Math.round(220 * Math.max(0.5, W3D.Q.density)), box: [34, 18, 30], center: [0, 0, -4], map: dotMap(T, 'dot'), color: '#fff', size: 0.16, fall: 1.1, sway: 0.7, opacity: 0.9, seed: 4 });
-    const dayFog = new T.Color('#8aa8c4'), nightFog = new T.Color('#0a1428'), cl = new T.Color();
+    const dayFog = new T.Color('#7e9ac2'), nightFog = new T.Color('#0a1428'), cl = new T.Color();
     return {
-      fogColor: new T.Color('#8aa8c4'),
-      update(dt, t, live, wx) { sky.update(live.night, wx.flash, t); moon.material.opacity = 0.1 + 0.8 * live.night; halo.set(1 - live.night * 0.7, t); cl.set('#e2ecf6').lerp(new T.Color('#0c1428'), live.night * 0.92); snowMat.color.copy(cl); this.fogColor.copy(dayFog).lerp(nightFog, live.night); snowfall.amount = 0.5 + 0.5 * wx.snow; snowfall.update(dt, t, wx.rain * 2); },
+      fogColor: new T.Color('#7e9ac2'),
+      update(dt, t, live, wx) { sky.update(live.night, wx.flash, t); moon.material.opacity = 0.1 + 0.8 * live.night; halo.set(1 - live.night * 0.7, t); cl.set('#a3b8da').lerp(new T.Color('#22345a'), live.night * 0.85); snowMat.color.copy(cl); this.fogColor.copy(dayFog).lerp(nightFog, live.night); snowfall.amount = 0.5 + 0.5 * wx.snow; snowfall.update(dt, t, wx.rain * 2); },
       dispose() { snowfall.dispose(); ctx.scene.remove(g); }
     };
   },
@@ -196,9 +199,9 @@ export default {
   env: 'warm-room', exposure: 1.15, dir: 'christmas', matTable: CFG.mats, canon: CFG.canon,
   shake: { say: '搖落了幾顆雪球', make: (W, T) => new T.Mesh(new T.SphereGeometry(0.07, 16, 12), W.mat.ceramic({ color: '#fbfdff' })) },
   camera: {
-    fov: 44, minDist: 6.5, maxDist: 34, homeDist: 24.5,
-    home: { pos: [8.4, 17.9, 15.9], look: [0.1, 0.9, 0.3], fov: 44 },
-    deco: { pos: [3.2, 17.5, 8.6], look: [0, 0.5, 0.2] },
+    fov: 44, minDist: 6.5, maxDist: 34, homeDist: 23.2,
+    home: { pos: [8.9, 14.2, 16.8], look: [0.1, 1.0, 0.5], fov: 44 },
+    deco: { pos: [3.6, 19.5, 15.8], look: [0, 0.2, 4.2] },
     bounds: { min: [-4, 0, -3.6], max: [4, 2.6, 3.6] },
     intro: { from: { pos: [3.6, 3.4, 2.2], look: [2.75, 1.7, 0.05], fov: 44 }, fromShort: { pos: [5.0, 11.0, 9.8], look: [0, 0.9, 0.3], fov: 44 } }
   },

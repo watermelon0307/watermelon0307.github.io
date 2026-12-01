@@ -220,3 +220,27 @@
 .citem > span { font: 500 10px/1 var(--mono); color: var(--dim); letter-spacing: .08em; }
 .citem button { height: 34px; margin-top: 4px; border-radius: 17px; background: rgb(var(--ac)); color: #021528; font: 600 12px/1 var(--sans); letter-spacing: .12em; transition: transform .3s var(--spring); }
 .citem button:active { transform: scale(.94); }
+
+
+/* —— 精修（第三輪）—— */
+.sp-top::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 132px; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(var(--scrim, 2, 6, 16), .62), rgba(var(--scrim, 2, 6, 16), .26) 55%, rgba(var(--scrim, 2, 6, 16), 0)); }
+.sp-title { text-shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 2px 18px rgba(0, 0, 0, .55); }
+.sp-title small { color: rgba(255, 255, 255, .86); font-size: 9px; }
+.sp-sheet.collect { max-height: 74%; }
+.mixgrp .mh i { background: var(--bg); }
+.mgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.mtile { display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 6px 6px 9px; border-radius: 18px; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--line); text-align: center; transition: transform .35s var(--spring), background .3s; }
+.mtile:active { transform: scale(.95); background: rgba(var(--ac), .16); }
+.mtile .th, .citem .cv { position: relative; display: grid; place-items: center; border-radius: 13px; overflow: hidden; background: var(--bg), #000; }
+.mtile .th { aspect-ratio: 1 / 1; margin-bottom: 4px; }
+.mtile .th::before, .citem .cv::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, .28), rgba(255, 255, 255, 0) 62%); }
+.mtile .th img, .citem .cv img { position: relative; width: 100%; height: 100%; object-fit: contain; opacity: 0; transform: scale(.86); transition: opacity .6s var(--ease), transform .8s var(--spring); filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .35)); }
+.mtile .th img.on, .citem .cv img.on { opacity: 1; transform: none; }
+.mixgrp .mgrid .mtile { --bg: inherit; }
+.mixgrp .mgrid .mtile .th { background: var(--bg); }
+.mtile b { font: 500 12.5px/1.25 var(--sans); letter-spacing: .05em; }
+.mtile small { font: 400 10px/1 var(--sans); color: rgb(var(--ac)); letter-spacing: .08em; }
+.citem .cv { height: auto; aspect-ratio: 16 / 10; filter: none; }
+.citem .cv i { display: none; }
+.citem:not(.ok) .cv img { filter: brightness(0) opacity(.35); }
+.citem:not(.ok) .cv { filter: saturate(.4) brightness(.7); }

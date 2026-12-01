@@ -6,7 +6,7 @@ import { makeSky, makeHalo, ring, drift, glow, dotMap } from './space-sky.js';
 
 const PI = Math.PI;
 const WALLS = [
-  { id: 'wine', name: '酒紅絲絨', css: '#7a1c38' }, { id: 'noir', name: '黑玫瑰', css: '#2a1018' }, { id: 'plum', name: '暗紫', css: '#3d1a4a' }, { id: 'moss', name: '墨綠', css: '#153a2c' }, { id: 'ink', name: '午夜藍', css: '#14204a' }
+  { id: 'wine', name: '酒紅絲絨', css: '#6a1632' }, { id: 'noir', name: '黑玫瑰', css: '#2a1018' }, { id: 'plum', name: '暗紫', css: '#3d1a4a' }, { id: 'moss', name: '墨綠', css: '#153a2c' }, { id: 'ink', name: '午夜藍', css: '#14204a' }
 ];
 const FLOORS = [
   { id: 'noir', name: '黑曜大理石', css: '#ffffff', make: (W) => W.mat.marble({ tone: 'black', polish: 0.9, repeat: [1.6, 1.3] }) },
@@ -25,15 +25,15 @@ const MOODS = [
 
 const CFG = {
   id: 'gothic', dir: 'rose', glbs: ['rosedome', 'candelabra', 'curtain'],
-  env: 'candle', envIntensity: 0.9, exposure: 1.3, exposureNight: 0.12, ringCol: '#ffd9a0', puffCol: '#ffd9b0', starCol: '#ffd9a0', mirrorGlow: '#ffe2c0',
+  env: 'candle', envIntensity: 0.9, exposure: 1.12, exposureNight: 0.2, envIntensity: 0.55, envNight: 0.85, ringCol: '#ffd9a0', puffCol: '#ffd9b0', starCol: '#ffd9a0', mirrorGlow: '#ffe2c0',
   clothCols: ['#7a1230', '#1a1014', '#c9a24a', '#5a1d4a', '#b23a56', '#2a3a2c'], foodCols: ['#b23a56', '#f1e6d6', '#c9a24a', '#7a1230'],
   fog: { day: '#3a1018', night: '#0a0610', d: 0.011, dn: 0.008 },
   light: {
-    fill: 1.5, sun: 3.0, spot: 26, sunDay: '#ffcfa0', sunNight: '#8aa0ff', sunNightK: 0.5, fillNight: 0.4, nbDay: 0.95, nbNight: 0.9,
-    fillCfg: { sky: '#c0506e', ground: '#2a1018', intensity: 1.1 }, sunCfg: { color: '#ffd9b0', intensity: 3.0 }, spotCfg: { color: '#ffcf9a', intensity: 26, angle: 0.5 },
+    fill: 1.0, sun: 2.0, spot: 18, sunDay: '#ffb98a', sunNight: '#7c8cff', sunNightK: 0.25, fillNight: 0.75, nbDay: 1.15, nbNight: 1.5,
+    fillCfg: { sky: '#a03a58', ground: '#200c14', intensity: 1.0 }, sunCfg: { color: '#ffc9a0', intensity: 2.0 }, spotCfg: { color: '#ffcf9a', intensity: 26, angle: 0.5 },
     points: {
-      candle: { pos: [-1.7, 1.9, 0.45], color: '#ffa850', intensity: 6, distance: 6.5, base: 7 },
-      dome: { pos: [2.75, 1.7, 0.05], color: '#ff6a8a', intensity: 4, distance: 5, base: 5.5 },
+      candle: { pos: [-1.7, 1.9, 0.45], color: '#ffa850', intensity: 9, distance: 7.5, base: 11 },
+      dome: { pos: [2.75, 1.7, 0.05], color: '#ff6a8a', intensity: 5, distance: 5.5, base: 7 },
       desk: { pos: [-3.0, 1.45, -0.6], color: '#ffc98a', intensity: 3, distance: 5, base: 4 },
       vanity: { pos: [-3.0, 1.5, 2.4], color: '#ffd9b0', intensity: 3, distance: 4.5, base: 3.6 },
       cab: { pos: [3.1, 2.0, -2.3], color: '#ffe0a0', intensity: 2.5, distance: 3.5, base: 3 }
@@ -56,7 +56,7 @@ const CFG = {
   mats(W3D, T) {
     const gold = (c) => () => W3D.mat.gold({ color: c });
     return {
-      plaster_wine: { color: '#7a1c38', repeat: [2.4, 1.7], normal: 0.55, roughness: 0.82 },
+      plaster_wine: { color: '#6a1632', repeat: [2.4, 1.7], normal: 0.55, roughness: 0.86 },
       darkWood_ebony: { color: '#3a2118', repeat: 1.2 }, walnut_dark: { color: '#6a3a24', repeat: 1.4 },
       velvet_wine: { color: '#7a1230', repeat: 5 }, velvet_rose: { color: '#b23a56', repeat: 5 }, velvet_black: { color: '#241418', repeat: 5 },
       gold_antique: gold('#d6ad52'), pearl_ivory: { color: '#f3e8d6' }, ceramic_bone: { color: '#ebdcc2' }, ceramic_leaf: { color: '#2f6a46' },
@@ -175,9 +175,9 @@ export default {
   palette: { bg: '#060407', night: '#060407', ac: '255,196,150', g1: '70,14,32', g2: '14,4,10', rain: '#e6c8d0', snow: '#f4e6ea' },
   env: 'candle', exposure: 1.05,
   camera: {
-    fov: 44, minDist: 6.5, maxDist: 34, homeDist: 24.5,
-    home: { pos: [8.4, 17.9, 15.9], look: [0.1, 0.9, 0.3], fov: 44 },
-    deco: { pos: [3.2, 17.5, 8.6], look: [0, 0.5, 0.2] },
+    fov: 44, minDist: 6.5, maxDist: 34, homeDist: 23.2,
+    home: { pos: [8.9, 14.2, 16.8], look: [0.1, 1.0, 0.5], fov: 44 },
+    deco: { pos: [3.6, 19.5, 15.8], look: [0, 0.2, 4.2] },
     bounds: { min: [-4, 0, -3.6], max: [4, 2.6, 3.6] },
     intro: { from: { pos: [2.6, 2.4, 1.2], look: [1.0, 1.3, -0.3], fov: 44 }, fromShort: { pos: [5.0, 11.0, 9.8], look: [0, 0.9, 0.3], fov: 44 } }
   },

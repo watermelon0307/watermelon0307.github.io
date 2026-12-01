@@ -17,7 +17,7 @@ const WALLS = [
   { id: 'pink', name: '奶油粉', css: '#ecaebb' }, { id: 'vanilla', name: '香草奶油', css: '#f6e6c8' }, { id: 'mint', name: '薄荷牛奶', css: '#cfe8d8' }, { id: 'berry', name: '莓果', css: '#d98aa0' }, { id: 'milk', name: '可可牛奶', css: '#c89a7a' }
 ];
 const FLOORS = [
-  { id: 'cocoa', name: '可可棋盤', css: chk('#f6e8d6', '#6a3a2a'), make: (W) => checker(W, '#f6e8d6', '#6a3a2a') },
+  { id: 'cocoa', name: '可可棋盤', css: chk('#e6cfb4', '#5a3022'), make: (W) => checker(W, '#e6cfb4', '#5a3022') },
   { id: 'rose', name: '玫瑰棋盤', css: chk('#fdf1ec', '#e8a0b0'), make: (W) => checker(W, '#fdf1ec', '#e8a0b0') },
   { id: 'mint', name: '薄荷棋盤', css: chk('#fdf6e6', '#9ed4bc'), make: (W) => checker(W, '#fdf6e6', '#9ed4bc') },
   { id: 'night', name: '夜可可', css: chk('#8a5a44', '#2c1410'), make: (W) => checker(W, '#8a5a44', '#2c1410') }
@@ -33,12 +33,12 @@ const MOODS = [
 
 const CFG = {
   id: 'valentine', dir: 'chocolate', glbs: ['choco', 'cards'],
-  env: 'warm-room', envIntensity: 0.75, exposure: 1.2, exposureNight: 0.1, ringCol: '#ffe0e4', puffCol: '#ffd0dc', starCol: '#ffd0dc', mirrorGlow: '#ffe8ee', roofTint: '#ffe8ee', roofRib: '#e8a88c',
+  env: 'warm-room', envIntensity: 0.6, exposure: 1.0, exposureNight: 0.2, envNight: 0.8, ringCol: '#ffe0e4', puffCol: '#ffd0dc', starCol: '#ffd0dc', mirrorGlow: '#ffe8ee', roofTint: '#ffe8ee', roofRib: '#e8a88c',
   clothCols: ['#e88aa0', '#6a3a2a', '#f6e8d6', '#c84a6a', '#9ed4bc', '#e6c58a'], foodCols: ['#c84a6a', '#fff', '#9ed4bc', '#e6c58a'],
   fog: { day: '#f0c0cc', night: '#2a1218', d: 0.012, dn: 0.01 },
   light: {
-    fill: 1.15, sun: 2.4, spot: 18, sunDay: '#fff0e0', sunNight: '#ffb0a0', sunNightK: 0.55, fillNight: 0.45, nbDay: 0.9, nbNight: 0.9,
-    fillCfg: { sky: '#ffe6ea', ground: '#6a3a2a', intensity: 0.95 }, sunCfg: { color: '#fff0e0', intensity: 2.4 }, spotCfg: { color: '#ffe8d8', intensity: 18, angle: 0.45 },
+    fill: 0.8, sun: 1.8, spot: 14, sunDay: '#fff0e0', sunNight: '#ffb0a0', sunNightK: 0.3, fillNight: 0.7, nbDay: 0.9, nbNight: 0.9,
+    fillCfg: { sky: '#ffe6ea', ground: '#6a3a2a', intensity: 0.7 }, sunCfg: { color: '#fff0e0', intensity: 1.8 }, spotCfg: { color: '#ffe8d8', intensity: 18, angle: 0.45 },
     points: {
       choco: { pos: [2.75, 1.7, 0.05], color: '#ff9a70', intensity: 5, distance: 6, base: 4.4 },
       desk: { pos: [-3.0, 1.45, -0.6], color: '#ffd0b0', intensity: 3, distance: 5, base: 3 },
@@ -65,7 +65,7 @@ const CFG = {
       plaster_cream: { color: '#ecaebb', repeat: [2.4, 1.7], normal: 0.4, roughness: 0.8 }, darkWood_cocoa: { color: '#5a3022', repeat: 1.2 }, darkWood_milk: { color: '#8a5640', repeat: 1.2 }, oak_cream: { color: '#f6dcd4', repeat: 1.6 },
       velvet_cocoa: { color: '#6a3a2a', repeat: 5 }, velvet_pink: { color: '#e88aa0', repeat: 5 }, gold_rose: () => W3D.mat.gold({ color: '#e8a88c' }), pearl_cream: { color: '#fbeee6' },
       ceramic_pink: { color: '#f4a8b8' }, ceramic_mint: { color: '#bfe6d4' }, ceramic_cream: { color: '#fbeee0' }, ceramic_butter: { color: '#fbe6a0' }, ceramic_berry: { color: '#c84a6a' },
-      marble_cream: { tone: 'cream', polish: 0.85, repeat: 1.2 }, marble_checker: () => checker({ T }, '#f6e8d6', '#6a3a2a'),
+      marble_cream: { tone: 'cream', polish: 0.85, repeat: 1.2 }, marble_checker: () => checker({ T }, '#e6cfb4', '#5a3022'),
       lacquer_cocoa: { color: '#3a1a10' }, frostedGlass_pink: { tint: '#ffd0dc', roughness: 0.3, cheap: true }, emissive_pink: { color: '#ffb8c8', intensity: 2.2 }, emissive_warm: { color: '#ffd9a0', intensity: 2.2 },
       felt_cream: { color: '#f6e8d6', repeat: 5 }, felt_pink: { color: '#f0a0b4', repeat: 5 }, leather_cocoa: { color: '#5a3022', repeat: 4 }, leather_pink: { color: '#e88aa0', repeat: 4 },
       plastic_pink: { color: '#f08aa0' }, plastic_mint: { color: '#8ed4b8' }, plastic_berry: { color: '#c84a6a' }, paper_cream: { color: '#fff6ea', repeat: 3 }, iron: {},
@@ -84,7 +84,7 @@ const CFG = {
     const halo = makeHalo(T, g, { inner: '#e8a8b8', outer: '#6a3a4a', radius: 46, y: -1.2 });
     // 巧克力山丘（頂端是奶油糖霜）：圓錐＋頂點顏色
     const hill = new T.ConeGeometry(2.4, 5, 24, 4); { const pa = hill.attributes.position, col = new Float32Array(pa.count * 3), c1 = new T.Color('#5a3022'), c2 = new T.Color('#fff2e6'), c = new T.Color(); for (let i = 0; i < pa.count; i++) { const k = Math.max(0, Math.min(1, (pa.getY(i) + 2.5) / 5)), t = Math.max(0, (k - 0.6) / 0.4); c.copy(c1).lerp(c2, Math.pow(t, 0.6)); col.set([c.r, c.g, c.b], i * 3); } hill.setAttribute('color', new T.BufferAttribute(col, 3)); hill.translate(0, 2.5, 0); }
-    const hills = ring(T, g, hill, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.35 }), 60, { r0: 26, r1: 62, y: -1.0, s0: 0.5, s1: 1.6, sy: 0.9, seed: 33 });
+    const hills = ring(T, g, hill, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.35 }), 90, { r0: 44, r1: 90, y: -2.0, s0: 0.9, s1: 2.2, sy: 1.1, seed: 33 });
     const hearts = drift(T, g, { count: Math.round(50 * Math.max(0.5, W3D.Q.density)), box: [16, 9, 10], center: [-0.9, 0, -9], map: dotMap(T, 'heart'), color: '#ff7a9a', size: 0.42, fall: -0.35, sway: 0.7, opacity: 0.8, seed: 12 });
     const sun = glow(T, g, { pos: [-20, 24, -85], size: 40, color: '#fff0d8', opacity: 0.8 });
     const dayFog = new T.Color('#f0c0cc'), nightFog = new T.Color('#2a1218');
@@ -153,9 +153,9 @@ export default {
   env: 'warm-room', exposure: 1.2, dir: 'chocolate', matTable: CFG.mats, canon: CFG.canon,
   shake: { say: '搖出了幾顆巧克力球', make: (W, T) => new T.Mesh(new T.SphereGeometry(0.07, 16, 12), W.mat.lacquer({ color: '#4a2412' })) },
   camera: {
-    fov: 44, minDist: 6.5, maxDist: 34, homeDist: 24.5,
-    home: { pos: [8.4, 17.9, 15.9], look: [0.1, 0.9, 0.3], fov: 44 },
-    deco: { pos: [3.2, 17.5, 8.6], look: [0, 0.5, 0.2] },
+    fov: 44, minDist: 6.5, maxDist: 34, homeDist: 23.2,
+    home: { pos: [8.9, 14.2, 16.8], look: [0.1, 1.0, 0.5], fov: 44 },
+    deco: { pos: [3.6, 19.5, 15.8], look: [0, 0.2, 4.2] },
     bounds: { min: [-4, 0, -3.6], max: [4, 2.6, 3.6] },
     intro: { from: { pos: [4.2, 3.0, 1.8], look: [2.75, 1.6, 0.05], fov: 44 }, fromShort: { pos: [5.0, 11.0, 9.8], look: [0, 0.9, 0.3], fov: 44 } }
   },

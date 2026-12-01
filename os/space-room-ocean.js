@@ -22,12 +22,12 @@ const FRAMES = [
 
 export default {
   id: 'ocean', zh: '深海夢遊', en: 'OCEAN DREAM',
-  palette: { bg: '#06183a', night: '#020816', ac: '127,227,255', g1: '14,42,88', g2: '3,11,32', rain: '#bfe8ff', snow: '#eaf6ff' },
+  palette: { bg: '#06183a', night: '#020816', ac: '127,227,255', g1: '14,42,88', g2: '3,11,32', rain: '#8ec8ea', snow: '#cfe8ff' },
   env: 'underwater', exposure: 1.1, dir: 'ocean', matTable: (W3D) => oceanTable(W3D), canon: CANON, audioTheme: 'ocean',
   camera: {
-    fov: 44, minDist: 6.5, maxDist: 34, homeDist: 24.5,
-    home: { pos: [8.4, 17.9, 15.9], look: [0.1, 0.9, 0.3], fov: 44 },
-    deco: { pos: [3.2, 17.5, 8.6], look: [0, 0.5, 0.2] },
+    fov: 44, minDist: 6.5, maxDist: 34, homeDist: 23.2,
+    home: { pos: [8.9, 14.2, 16.8], look: [0.1, 1.0, 0.5], fov: 44 },
+    deco: { pos: [3.6, 19.5, 15.8], look: [0, 0.2, 4.2] },
     bounds: { min: [-4, 0, -3.6], max: [4, 2.6, 3.6] },
     intro: { from: { pos: [4.5, 2.7, 2.3], look: [2.75, 1.45, 0.05], fov: 44 }, fromShort: { pos: [5.0, 11.0, 9.8], look: [0, 0.9, 0.3], fov: 44 } }
   },
@@ -115,8 +115,11 @@ export default {
     const floorPick = new T.Mesh(new T.PlaneGeometry(7.4, 6), new T.MeshBasicMaterial({ visible: false })); floorPick.rotation.x = -PI / 2; floorPick.position.y = 0.02; root.add(floorPick);
     // 透明屋頂（玻璃＋銅骨）：預設不顯示，HUD 的屋頂鈕打開
     const roof = new T.Group(); roof.position.y = 3.2; roof.visible = false; roof.userData.noPick = true; arch.add(roof);
-    { const gl = new T.Mesh(new T.BoxGeometry(7.6, 0.04, 6.3), W3D.mat.clearGlass({ tint: '#bfe6ff' })); gl.userData.noPick = true; roof.add(gl);
-      const rib = W3D.mat.brass({ polish: 0.7 }); for (let i = -3; i <= 3; i++) { const b = new T.Mesh(new T.BoxGeometry(0.06, 0.07, 6.3), rib); b.position.set(i * 1.1, 0.04, 0); roof.add(b); } for (let j = -2; j <= 2; j++) { const b = new T.Mesh(new T.BoxGeometry(7.6, 0.07, 0.06), rib); b.position.set(0, 0.04, j * 1.3); roof.add(b); } }
+    { const tint = new T.Color('#bfe6ff');
+      const gl = new T.Mesh(new T.BoxGeometry(7.6, 0.03, 6.3), new T.MeshPhysicalMaterial({ color: tint, roughness: 0.06, transparent: true, opacity: 0.2, envMapIntensity: 1.6, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false, side: T.DoubleSide })); gl.userData.noPick = true; gl.renderOrder = 4; roof.add(gl);
+      const rib = new T.MeshStandardMaterial({ color: '#d9c48c', metalness: 0.5, roughness: 0.35, emissive: new T.Color('#d9c48c'), emissiveIntensity: 0.3 });
+      const bar = (w, h, d, x, z) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), rib); b.position.set(x, 0.03, z); b.userData.noPick = true; roof.add(b); };
+      bar(7.7, 0.06, 0.06, 0, 3.15); bar(7.7, 0.06, 0.06, 0, -3.15); bar(0.06, 0.06, 6.3, 3.8, 0); bar(0.06, 0.06, 6.3, -3.8, 0); bar(0.04, 0.05, 6.3, 0, 0); bar(7.6, 0.04, 0.04, 0, 0); bar(0.03, 0.04, 6.3, -1.9, 0); bar(0.03, 0.04, 6.3, 1.9, 0); }
 
     { const dz = W3D.fx.dust(Math.round(160 * Math.max(0.5, Q.density)), [7, 3.4, 5.8], { color: '#c8ecff', size: 0.032, opacity: 0.5 }); dz.position.set(0, 1.7, 0); dz.userData.noPick = true; root.add(dz); }
     tr('arch');
@@ -375,13 +378,14 @@ export default {
     function update(dt, t, live, wx) {
       night = live.night; wxs = wx;
       const d = wx.dark, fl = wx.flash;
-      L.sun.intensity = (lightBase.sun * (1 - night) + 0.45 * night) * (1 - d * 0.7) * aw + fl * 4;
+      L.sun.intensity = (lightBase.sun * (1 - night) + 0.3 * night) * (1 - d * 0.7) * aw + fl * 4;
       L.sun.color.set('#cfeaff').lerp(tmpC.set('#7c93ff'), night);
-      L.fill.intensity = (lightBase.fill * (1 - night * 0.55)) * (1 - d * 0.3) * (0.35 + 0.65 * aw) + fl * 1.2;
+      L.fill.intensity = (lightBase.fill * (1 - night * 0.72)) * (1 - d * 0.3) * (0.35 + 0.65 * aw) + fl * 1.2;
       L.spot.intensity = (lightBase.spot * (1 - night * 0.8)) * (1 - d * 0.6) * aw;
       const nb = 0.8 + night * 1.2;
       pts.tank.intensity = lightBase.tank * (tankLightK * 0.85 + 0.15) * nb * aw;
       pts.desk.intensity = lightBase.desk * nb * aw * (1 + (scrOn.desk ? 0.3 : 0)); pts.vanity.intensity = lightBase.vanity * (nb + vanBoost * 3) * aw; pts.jelly.intensity = lightBase.jelly * nb * aw * (1 + jellyFx[0].glow * 2); pts.cab.intensity = lightBase.cab * nb * aw;
+      stage.scene.environmentIntensity = 0.8 * (1 - night * 0.7) * (1 - d * 0.15);
       stage.exposure = (1.1 - night * 0.2) * (0.8 + 0.2 * aw) * (1 - d * 0.1);
       const fogD = (0.012 + night * 0.006 + wx.fog * 0.03) * (0.6 + 0.4 * aw);
       if (fog) { fog.color.copy(sea.fogColor); fog.density = fogD; }

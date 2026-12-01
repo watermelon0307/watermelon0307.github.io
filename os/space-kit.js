@@ -110,8 +110,13 @@ export async function buildRoom(ctx, cfg) {
   const rug = await ld('rug'); rug.position.set(...(cfg.rugAt || [-0.3, 0.012, -0.8])); rug.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.userData.noPick = true; } }); arch.add(rug);
   const floorPick = new T.Mesh(new T.PlaneGeometry(7.4, 6), new T.MeshBasicMaterial({ visible: false })); floorPick.rotation.x = -PI / 2; floorPick.position.y = 0.02; root.add(floorPick);
   const roof = new T.Group(); roof.position.y = 3.2; roof.visible = false; roof.userData.noPick = true; arch.add(roof);
-  { const gl = new T.Mesh(new T.BoxGeometry(7.6, 0.04, 6.3), W3D.mat.clearGlass({ tint: cfg.roofTint || '#e8f0ff', cheap: true })); gl.userData.noPick = true; roof.add(gl);
-    const rib = W3D.mat.gold({ color: cfg.roofRib || '#d9b86a' }); for (let i = -3; i <= 3; i++) { const b = new T.Mesh(new T.BoxGeometry(0.06, 0.07, 6.3), rib); b.position.set(i * 1.1, 0.04, 0); roof.add(b); } for (let j = -2; j <= 2; j++) { const b = new T.Mesh(new T.BoxGeometry(7.6, 0.07, 0.06), rib); b.position.set(0, 0.04, j * 1.3); roof.add(b); } }
+  { // 透明屋頂：半透明玻璃面板＋細銅框＋邊緣亮線，正中一道脊樑
+    const tint = new T.Color(cfg.roofTint || '#e8f0ff');
+    const gl = new T.Mesh(new T.BoxGeometry(7.6, 0.03, 6.3), new T.MeshPhysicalMaterial({ color: tint, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.2, envMapIntensity: 1.6, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false, side: T.DoubleSide })); gl.userData.noPick = true; gl.renderOrder = 4; roof.add(gl);
+    const rib = new T.MeshStandardMaterial({ color: cfg.roofRib || '#d9b86a', metalness: 0.5, roughness: 0.35, emissive: new T.Color(cfg.roofRib || '#d9b86a'), emissiveIntensity: 0.3 });
+    const bar = (w, h, d, x, z) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), rib); b.position.set(x, 0.03, z); b.userData.noPick = true; roof.add(b); };
+    bar(7.7, 0.06, 0.06, 0, 3.15); bar(7.7, 0.06, 0.06, 0, -3.15); bar(0.06, 0.06, 6.3, 3.8, 0); bar(0.06, 0.06, 6.3, -3.8, 0);
+    bar(0.04, 0.05, 6.3, 0, 0); bar(7.6, 0.04, 0.04, 0, 0); bar(0.03, 0.04, 6.3, -1.9, 0); bar(0.03, 0.04, 6.3, 1.9, 0); }
   if (cfg.dust !== false) { const dz = W3D.fx.dust(Math.round(120 * Math.max(0.5, Q.density)), [7, 3.4, 5.8], Object.assign({ color: '#fff', size: 0.03, opacity: 0.4 }, cfg.dust || {})); dz.position.set(0, 1.7, 0); dz.userData.noPick = true; root.add(dz); }
   tr('arch');
 
@@ -293,12 +298,13 @@ export async function buildRoom(ctx, cfg) {
   function update(dt, t, live, wx) {
     night = live.night; wxs = wx;
     const d = wx.dark, fl = wx.flash;
-    L.sun.intensity = (lightBase.sun * (1 - night) + (LC.sunNightK == null ? 0.45 : LC.sunNightK) * night) * (1 - d * 0.7) * aw + fl * 4;
+    L.sun.intensity = (lightBase.sun * (1 - night) + (LC.sunNightK == null ? 0.3 : LC.sunNightK) * night) * (1 - d * 0.7) * aw + fl * 4;
     L.sun.color.copy(sunDay).lerp(sunNight, night);
-    L.fill.intensity = (lightBase.fill * (1 - night * (LC.fillNight == null ? 0.55 : LC.fillNight))) * (1 - d * 0.3) * (0.35 + 0.65 * aw) + fl * 1.2;
+    L.fill.intensity = (lightBase.fill * (1 - night * (LC.fillNight == null ? 0.72 : LC.fillNight))) * (1 - d * 0.3) * (0.35 + 0.65 * aw) + fl * 1.2;
     L.spot.intensity = (lightBase.spot * (1 - night * 0.8)) * (1 - d * 0.6) * aw;
     const nb = (LC.nbDay == null ? 0.8 : LC.nbDay) + night * (LC.nbNight == null ? 1.2 : LC.nbNight);
     for (const k in pts) pts[k].intensity = lightBase[k] * nb * aw * (k === 'vanity' ? 1 + vanBoost * 3 : 1) * (extra.pointK ? extra.pointK(k) : 1);
+    stage.scene.environmentIntensity = (cfg.envIntensity == null ? 0.8 : cfg.envIntensity) * (1 - night * (cfg.envNight == null ? 0.72 : cfg.envNight)) * (1 - d * 0.15);
     stage.exposure = ((cfg.exposure || 1.1) - night * (cfg.exposureNight == null ? 0.2 : cfg.exposureNight)) * (0.8 + 0.2 * aw) * (1 - d * 0.1);
     if (fog) { fogC.copy(fogD).lerp(fogN, night); if (outside && outside.fogColor) fogC.copy(outside.fogColor); fog.color.copy(fogC); fog.density = (FG.d + night * (FG.dn - FG.d) + wx.fog * 0.03) * (0.6 + 0.4 * aw); }
     emis.forEach((o) => { if (o.material && o.material.emissiveIntensity != null) { if (o.userData.ei0 == null) o.userData.ei0 = o.material.emissiveIntensity; o.material.emissiveIntensity = o.userData.ei0 * (0.7 + night * 1.0) * aw; } });

@@ -7,10 +7,10 @@ import { makeSky, makeHalo, ring, drift, glow, dotMap } from './space-sky.js';
 
 const PI = Math.PI;
 const WALLS = [
-  { id: 'pearl', name: '珍珠白', css: '#f4f0fa' }, { id: 'lilac', name: '薰衣草', css: '#d8c8f8' }, { id: 'peach', name: '蜜桃', css: '#ffd8cc' }, { id: 'mint', name: '薄荷', css: '#c8f0e0' }, { id: 'sky', name: '天空', css: '#c8e0ff' }
+  { id: 'lilac', name: '薰衣草', css: '#a994e0' }, { id: 'pearl', name: '珍珠白', css: '#e6e0f2' }, { id: 'peach', name: '蜜桃', css: '#f0aca8' }, { id: 'mint', name: '薄荷', css: '#8edcc2' }, { id: 'sky', name: '天空', css: '#98c0f0' }
 ];
 const FLOORS = [
-  { id: 'pearl', name: '珍珠白', css: '#f0e8ff', make: (W) => W.mat.marble({ tone: 'white', polish: 0.95, repeat: [1.6, 1.3], color: '#f0e8ff' }) },
+  { id: 'pearl', name: '暮光珍珠', css: '#9c8cd2', make: (W) => W.mat.marble({ tone: 'white', polish: 0.95, repeat: [1.6, 1.3], color: '#9c8cd2' }) },
   { id: 'rose', name: '玫瑰石', css: '#f0c0d0', make: (W) => W.mat.marble({ tone: 'rose', polish: 0.95, repeat: [1.6, 1.3] }) },
   { id: 'mint', name: '薄荷石', css: '#a8e0c8', make: (W) => W.mat.marble({ tone: 'green', polish: 0.95, repeat: [1.6, 1.3] }) },
   { id: 'mirror', name: '鏡面黑', css: '#20202a', make: (W) => W.mat.blackStone({ polish: 1, repeat: [4, 4] }) }
@@ -27,12 +27,12 @@ const MOODS = [
 
 const CFG = {
   id: 'vapor', dir: 'vapor', glbs: ['fluid', 'sculpt'],
-  env: 'studio', envIntensity: 1.0, exposure: 1.15, exposureNight: 0.15, ringCol: '#f0e0ff', puffCol: '#f0e0ff', starCol: '#f0e0ff', mirrorGlow: '#fff0ff', roofTint: '#f0e0ff', roofRib: '#eef1f5',
+  env: 'studio', envIntensity: 0.85, exposure: 0.98, exposureNight: 0.2, envNight: 0.8, ringCol: '#f0e0ff', puffCol: '#f0e0ff', starCol: '#f0e0ff', mirrorGlow: '#fff0ff', roofTint: '#f0e0ff', roofRib: '#eef1f5',
   clothCols: ['#d8a0ff', '#80f0d0', '#ffd0e0', '#a0c8ff', '#fff0c0', '#ffb0a0'], foodCols: ['#ff9ac8', '#fff', '#80f0d0', '#c8b0ff'],
   fog: { day: '#d8b8f0', night: '#140a2a', d: 0.008, dn: 0.008 },
   light: {
-    fill: 1.2, sun: 2.4, spot: 20, sunDay: '#fff4ff', sunNight: '#b8a0ff', sunNightK: 0.6, fillNight: 0.5, nbDay: 0.9, nbNight: 1.0,
-    fillCfg: { sky: '#f0e0ff', ground: '#8a78b8', intensity: 1.0 }, sunCfg: { color: '#fff4ff', intensity: 2.4 }, spotCfg: { color: '#ffe8ff', intensity: 20, angle: 0.5 },
+    fill: 0.75, sun: 1.8, spot: 14, sunDay: '#fff0f8', sunNight: '#9a88ff', sunNightK: 0.3, fillNight: 0.7, nbDay: 0.9, nbNight: 1.0,
+    fillCfg: { sky: '#e0d0ff', ground: '#6a5a98', intensity: 0.75 }, sunCfg: { color: '#fff4ff', intensity: 1.8 }, spotCfg: { color: '#ffe8ff', intensity: 20, angle: 0.5 },
     points: {
       fluid: { pos: [2.75, 1.6, 0.05], color: '#ff9ae0', intensity: 5, distance: 6, base: 4.6 },
       prism: { pos: [0.9, 1.2, 0.35], color: '#9ae8ff', intensity: 3, distance: 4, base: 2.6 },
@@ -56,9 +56,9 @@ const CFG = {
   },
   mats(W3D, T) {
     return {
-      lacquer_pearl: { color: '#f4f0fa' }, lacquer_lilac: { color: '#cbb8f0' }, velvet_lilac: { color: '#b7a0f0', repeat: 5 }, velvet_peach: { color: '#ffb8c8', repeat: 5 },
-      chrome: () => W3D.mat.silver({ color: '#f2eaff' }), pearl: {}, pearl_sky: { color: '#cfe6ff' }, marble_white: { tone: 'white', polish: 0.9, repeat: 1.2 }, marble_pearl: { tone: 'white', polish: 0.95, repeat: [1.6, 1.3], color: '#f0e8ff' },
-      frostedGlass_lilac: { tint: '#d8c8ff', roughness: 0.3, cheap: true }, opticalGlass_irid: { variant: 'coated', tint: '#f4e6ff', cheap: true }, opticalGlass: { variant: 'dispersive', tint: '#f4eaff', cheap: W3D.Q.tier !== 'high' },
+      lacquer_pearl: { color: '#a994e0' }, lacquer_lilac: { color: '#cbb8f0' }, velvet_lilac: { color: '#b7a0f0', repeat: 5 }, velvet_peach: { color: '#ffb8c8', repeat: 5 },
+      chrome: () => W3D.mat.silver({ color: '#f2eaff' }), pearl: {}, pearl_sky: { color: '#cfe6ff' }, marble_white: { tone: 'white', polish: 0.9, repeat: 1.2 }, marble_pearl: { tone: 'white', polish: 0.95, repeat: [1.6, 1.3], color: '#9c8cd2' },
+      frostedGlass_lilac: { tint: '#d8c8ff', roughness: 0.3, cheap: true }, opticalGlass_irid: { variant: 'coated', tint: '#f4e6ff', cheap: true }, opticalGlass: { variant: 'dispersive', tint: '#f4eaff', cheap: true },
       emissive_pink: { color: '#ffb8e0', intensity: 2.2 }, emissive_warm: { color: '#ffe0f0', intensity: 2.0 },
       felt_lilac: { color: '#d8c8ff', repeat: 5 }, felt_peach: { color: '#ffd0c0', repeat: 5 }, leather_pearl: { color: '#efe6ff', repeat: 4 }, leather_peach: { color: '#ffc8b8', repeat: 4 },
       plastic_pink: { color: '#ff9ac8' }, plastic_mint: { color: '#80f0d0' }, plastic_sky: { color: '#8ac8ff' }, paper_pearl: { color: '#f8f4ff', repeat: 3 },
@@ -167,9 +167,9 @@ export default {
   env: 'studio', exposure: 1.15, dir: 'vapor', matTable: CFG.mats, canon: CFG.canon,
   shake: { say: '搖出了幾顆彩色泡泡', make: (W, T) => new T.Mesh(new T.SphereGeometry(0.075, 20, 14), W.mat.pearl({ color: '#ffe0f4' })) },
   camera: {
-    fov: 44, minDist: 6.5, maxDist: 34, homeDist: 24.5,
-    home: { pos: [8.4, 17.9, 15.9], look: [0.1, 0.9, 0.3], fov: 44 },
-    deco: { pos: [3.2, 17.5, 8.6], look: [0, 0.5, 0.2] },
+    fov: 44, minDist: 6.5, maxDist: 34, homeDist: 23.2,
+    home: { pos: [8.9, 14.2, 16.8], look: [0.1, 1.0, 0.5], fov: 44 },
+    deco: { pos: [3.6, 19.5, 15.8], look: [0, 0.2, 4.2] },
     bounds: { min: [-4, 0, -3.6], max: [4, 2.6, 3.6] },
     intro: { from: { pos: [4.0, 3.2, 2.4], look: [2.75, 1.5, 0.05], fov: 44 }, fromShort: { pos: [5.0, 11.0, 9.8], look: [0, 0.9, 0.3], fov: 44 } }
   },

@@ -8,6 +8,7 @@ import { createWeather, WEATHER } from './space-fx.js';
 import { createAudio } from './space-audio.js';
 import { createPhoto } from './space-photo.js';
 import * as Collect from './space-collect.js';
+import { createThumbs } from './space-thumb.js';
 
 const T = W3D.T;
 const $ = (s) => document.querySelector(s);
@@ -70,11 +71,30 @@ async function boot() {
   setTime(S.time, true); setWeather(S.weather, true); setRoof(S.roof, true);
   audio && audio.setMuted(!S.sound);
   stage.add((dt, t) => frame(dt, t)); stage.start();
-  stage.on('quality', () => { room.onQuality && room.onQuality(); applyDecor(true); });
+  stage.on('quality', (Qn, swap) => { fixVelvet(swap); room.onQuality && room.onQuality(); applyDecor(true); applyUltra(); });
+  applyUltra();
   window.addEventListener('pagehide', () => dispose());
-  window.__space = { stage, room, ctx, W3D, store: Store, state: S, furn, live, weather, audio: () => audio, setWeather, setTime, intro, openApp };
+  window.__space = { stage, room, ctx, W3D, store: Store, state: S, furn, live, weather, audio: () => audio, setWeather, setTime, intro, openApp, shake: (id) => shakeF(byId.get(id)) };
   await intro();
 }
+/** 引擎的 velvet 會把顏色乘 0.4 再存進參數，每次換畫質重建都再乘一次 → 越切越黑。這裡用原色重建。 */
+function fixVelvet(swap) {
+  if (!swap || !swap.forEach) return;
+  swap.forEach((nw, old) => {
+    const k = old && old.userData && old.userData.w3d; if (!k || k.kind !== 'velvet') return;
+    const orig = (old.userData.w3dOrig ? old.userData.w3dOrig.clone() : new T.Color(k.params.color).multiplyScalar(2.5));
+    const fresh = W3D.mat.velvet(Object.assign({}, k.params, { color: orig.clone() })); fresh.userData.w3dOrig = orig; fresh.name = nw.name;
+    stage.scene.traverse((o) => { if (o.isMesh && o.material === nw) o.material = fresh; });
+    nw.dispose();
+  });
+}
+/** 「極致」：高畫質再加 4096 陰影與 16x 各向異性。 */
+function applyUltra() {
+  if (!stage || !S.ultra || W3D.Q.tier !== 'high') return;
+  Object.assign(W3D.Q, { shadowSize: 4096, anisotropy: 16 });
+  stage.scene.traverse((o) => { if (o.isLight && o.userData.w3dShadow) W3D.light.refresh(o); });
+}
+function setQuality(v) { S.ultra = v === 'ultra'; Store.save(); W3D.quality = v === 'ultra' ? 'high' : v; if (S.ultra) { const n = W3D.Q.tier; applyUltra(); } }
 function theme(p) {
   const st = sp.style; st.setProperty('--ac', p.ac); st.setProperty('--g1', p.g1); st.setProperty('--g2', p.g2); st.setProperty('--night', p.night);
   document.querySelector('meta[name=theme-color]').setAttribute('content', p.night);
@@ -155,7 +175,7 @@ function soon(f, after) {
 function focusOn(f, opts = {}) { clearTimeout(pendingOpen); pendingOpen = 0; actToken++; return focusFly(f, opts); }
 function focusFly(f, opts = {}) {
   const c = new T.Vector3(); new T.Box3().setFromObject(f.group).getCenter(c);
-  const d = opts.dist || f.focusDist || 5.2, pose = stage.rig.pose();
+  const d = (opts.dist || f.focusDist || 5.2) * (opts.tight ? 1 : 1.5), pose = stage.rig.pose();
   const dir = new T.Vector3(Math.sin(pose.azimuth) * Math.cos(0.7), Math.sin(0.7), Math.cos(pose.azimuth) * Math.cos(0.7));
   const pos = c.clone().addScaledVector(dir, d);
   return stage.rig.flyTo({ pos: [pos.x, pos.y, pos.z], look: [c.x, c.y, c.z] }, reduced() ? 1 : 900);
@@ -177,7 +197,7 @@ function showTag(f) {
 function showCard(f) {
   selected = f; const el = $('#spcard');
   const can = !f.fixed;
-  el.innerHTML = `<h3>${f.name}</h3><p>${f.tip || ''}</p><div class="row">${f.app ? `<button class="pri" data-c="open">${f.app.soon ? '查看' : '打開'}</button>` : ''}${(f.actions || []).map((a) => `<button data-c="x:${a.id}">${a.n}</button>`).join('')}${can ? '<button data-c="move">移動</button><button data-c="rot">旋轉</button>' : '<button data-c="focus">聚焦</button>'}</div>`;
+  el.innerHTML = `<h3>${f.name}</h3><p>${f.tip || ''}</p><div class="row">${f.app ? `<button class="pri" data-c="open">${f.app.soon ? '查看' : '打開'}</button>` : ''}${(f.actions || []).map((a) => `<button data-c="x:${a.id}">${a.n}</button>`).join('')}${can ? '<button data-c="move">移動</button><button data-c="rot">旋轉</button><button data-c="shake">搖一搖</button>' : '<button data-c="focus">聚焦</button>'}</div>`;
   el.hidden = false; placeCard(); requestAnimationFrame(() => el.classList.add('on'));
   audio && audio.sfx('tap');
 }
@@ -194,7 +214,8 @@ $('#spcard').addEventListener('click', (e) => {
   if (c === 'open') { hideCard(); activate(f); }
   else if (c === 'move') { movingF = f; hideCard(); hint('拖動家具到想要的位置，點空白處完成'); }
   else if (c === 'rot') { rotateF(f, Math.PI / 2); }
-  else if (c === 'focus') { hideCard(); focusOn(f); }
+  else if (c === 'shake') { hideCard(); shakeF(f); }
+  else if (c === 'focus') { hideCard(); focusOn(f, { tight: true }); }
   else if (c.indexOf('x:') === 0) { const a = (f.actions || []).find((x) => 'x:' + x.id === c); if (a) { a.fn(ctx, f, b); b.textContent = (a.id === 'light' ? (b.textContent === '關燈' ? '開燈' : '關燈') : b.textContent); } }
 });
 function rotateF(f, a) { const r = f.group.rotation.y + a; W3D.anim.tween(f.group.rotation, { y: r }, 360, { ease: 'outBack' }); f.group.userData.ry = r; setTimeout(() => saveLayout(f), 380); audio && audio.sfx('switch'); }
@@ -223,7 +244,7 @@ function wireStage() {
     if (live.mode === 'deco') { if (f) { pickDeco(f); } else pickDeco(null); return; }
     const now = performance.now();
     if (f) {
-      if (lastTap && lastTap.f === f && now - lastTap.t < 360) { lastTap = null; showTag(f); focusOn(f); return; }
+      if (lastTap && lastTap.f === f && now - lastTap.t < 360) { lastTap = null; showTag(f); focusOn(f, { tight: true }); return; }
       lastTap = { f, t: now }; activate(f);
     } else {
       lastTap = null; floorTap(e);
@@ -251,7 +272,7 @@ function wireStage() {
 }
 function dragMove(e) {
   const f = drag.f;
-  { const dx = e.x - drag.last.x; if (Math.abs(dx) > 5) { const sg = Math.sign(dx), now = performance.now(); if (drag.sx && sg !== drag.sx) { if (now - drag.t0 > 700) { drag.rev = 0; } drag.rev++; drag.t0 = drag.rev === 1 ? now : drag.t0; if (drag.rev >= 4) { drag.rev = 0; shakeF(f); } } drag.sx = sg; drag.last = { x: e.x, y: e.y }; } }
+  { const dx = e.x - drag.last.x; if (Math.abs(dx) > 5) { const sg = Math.sign(dx), now = performance.now(); if (drag.sx && sg !== drag.sx) { if (now - drag.t0 > 1100) { drag.rev = 0; } drag.rev++; drag.t0 = drag.rev === 1 ? now : drag.t0; if (drag.rev >= 3) { drag.rev = 0; shakeF(f); } } drag.sx = sg; drag.last = { x: e.x, y: e.y }; } }
   if (f.kind === 'floor') {
     const p = stage.pointOnPlane(e.x, e.y, 0); if (!p) return;
     let nx = p.x + drag.off.x, nz = p.z + drag.off.z; const ry = f.group.rotation.y;
@@ -332,7 +353,7 @@ function renderTray() {
   const tray = $('#sptray'), d = room.decor, tabs = Object.keys(d);
   const names = { wall: '牆面', floor: '地板', frame: '窗框', extra: '氛圍' };
   const list = d[decoTab] || [];
-  tray.innerHTML = `<div class="hd"><b>自由裝修</b><span>拖動家具　點選後可旋轉</span></div>
+  tray.innerHTML = `<div class="hd"><b>自由裝修</b><span>拖動家具　來回快拖可以搖一搖</span></div>
   <div class="tabs">${tabs.map((t) => `<button data-tab="${t}" class="${t === decoTab ? 'on' : ''}">${names[t] || t}</button>`).join('')}</div>
   <div class="sw">${list.map((o) => `<button data-id="${o.id}" class="${(rs[decoTab] || list[0].id) === o.id ? 'on' : ''}" aria-label="${o.name}"><i style="background:${o.css}"></i>${o.name}</button>`).join('')}</div>
   <div class="acts"><button data-do="reset">還原擺設</button><button data-do="mix">混搭</button><button class="pri" data-do="done">完成</button></div>`;
@@ -363,21 +384,32 @@ function setTime(mode, quiet) {
 function setWeather(name, quiet) {
   S.weather = name; Store.save(); live.weather = name; weather.set(name); $('#spwic').innerHTML = svg(name === 'clear' ? 'sun' : name).replace(/^<svg[^>]*>|<\/svg>$/g, '');
   room && room.setWeather && room.setWeather(name, quiet);
-  if (!quiet) { const w = WEATHER.find((x) => x[0] === name); say('天氣：' + (w ? w[1] : name)); audio && audio.sfx(name === 'storm' ? 'whoosh' : 'switch'); }
+  if (!quiet) { say('天氣：' + wxName(name)); audio && audio.sfx(name === 'storm' ? 'whoosh' : 'switch'); }
 }
 function setRoof(on, quiet) {
   S.roof = !!on; Store.save(); $('#sproof').setAttribute('aria-pressed', on ? 'true' : 'false');
   room && room.setRoof && room.setRoof(!!on, quiet); if (!quiet) say(on ? '透明屋頂：開' : '透明屋頂：關');
 }
+const WXT = {
+  ocean: { sub: '窗外的海水、光柱與房裡的燈會一起改變。', n: { clear: '澄澈', rain: '氣泡', snow: '海雪', storm: '暗流', fog: '濁霧' } },
+  vapor: { sub: '玻璃牆外的天色、漂浮的光與房裡的色溫會一起改變。', n: { clear: '晴朗', rain: '細雨', snow: '星塵', storm: '雷雨', fog: '薄霧' } },
+  christmas: { sub: '窗外的雪景與壁爐的火光會一起改變。', n: { clear: '晴朗', rain: '冬雨', snow: '大雪', storm: '暴風雪', fog: '雪霧' } },
+  valentine: { sub: '窗外的巧克力山丘與房裡的暖光會一起改變。', n: { clear: '晴朗', rain: '糖雨', snow: '糖霜', storm: '雷雨', fog: '甜霧' } },
+  gothic: { sub: '窗外的黃昏與月色、燭火的影子會一起改變。', n: { clear: '晴朗', rain: '夜雨', snow: '飄雪', storm: '雷雨', fog: '濃霧' } }
+};
+const wxName = (k) => { const t = WXT[roomId]; return (t && t.n[k]) || (WEATHER.find((x) => x[0] === k) || [k, k])[1]; };
 function weatherSheet() {
-  const cur = S.weather, tm = S.time;
-  const s = sheet(`<h2>天氣與時間</h2><p class="sub">窗外的海會跟著改變，房裡的燈也是。</p>
-    <div class="chips">${WEATHER.map(([k, n]) => `<button data-w="${k}" class="${cur === k ? 'on' : ''}" aria-label="${n}">${svg(k === 'clear' ? 'sun' : k)}${n}</button>`).join('')}</div>
+  if (live.mode === 'deco') openDeco(false);
+  const cur = S.weather, tm = S.time, t = WXT[roomId] || WXT.ocean;
+  const s = sheet(`<h2>天氣與時間</h2><p class="sub">${t.sub}</p>
+    <div class="chips">${WEATHER.map(([k]) => `<button data-w="${k}" class="${cur === k ? 'on' : ''}" aria-label="${wxName(k)}">${svg(k === 'clear' ? 'sun' : k)}${wxName(k)}</button>`).join('')}</div>
     <div class="seg"><button data-t="day" class="${tm === 'day' ? 'on' : ''}">日間</button><button data-t="auto" class="${tm === 'auto' ? 'on' : ''}">跟著時間</button><button data-t="night" class="${tm === 'night' ? 'on' : ''}">夜間</button></div>`);
+  let closeT = 0;
   s.el.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; audio && audio.start();
     if (b.dataset.w) { setWeather(b.dataset.w); s.el.querySelectorAll('[data-w]').forEach((x) => x.classList.toggle('on', x === b)); }
     if (b.dataset.t) { setTime(b.dataset.t); s.el.querySelectorAll('[data-t]').forEach((x) => x.classList.toggle('on', x === b)); }
+    clearTimeout(closeT); closeT = setTimeout(() => closeSheet(), 900);   // 選完自動收起，才看得到效果
   });
 }
 function roomsSheet() {
@@ -398,19 +430,19 @@ function moreSheet() {
   const row = (id, t, sub, on) => `<button class="li" data-row="${id}"><span class="t"><b>${t}</b><small>${sub}</small></span>${sw(id, on)}</button>`;
   const s = sheet(`<h2>房間設定</h2><p class="sub">${def.zh} · 擺設、天氣與時間都存在這台裝置。</p>
     <div class="list">
-      ${row('sound', '空間音訊', def.soundSub || '靠近水族箱、收音機、窗戶時聲音會變大', S.sound)}
+      ${row('sound', '空間音訊', def.soundSub || (roomId === 'ocean' ? '靠近水族箱、收音機、窗戶時聲音會變大' : '靠近收音機、窗戶與主角家具時聲音會變大'), S.sound)}
       ${row('amb', def.ambLabel || '深海環境音', def.ambSub || '低頻水流、氣泡與遠方鯨歌', rs.amb !== false)}
       ${row('start', '開機後先進房間', '播完開場動畫，直接進這個房間', S.start === 'room')}
     </div>
     <p class="lbl">畫質</p>
-    <div class="seg" id="spq"><button data-q="auto">自動</button><button data-q="high">高</button><button data-q="mid">中</button><button data-q="low">低</button></div>
+    <div class="seg" id="spq"><button data-q="auto">自動</button><button data-q="ultra">極致</button><button data-q="high">高</button><button data-q="mid">中</button><button data-q="low">低</button></div>
     <button class="btn ghost" data-do="intro" style="margin-top:14px">重播甦醒動畫</button>
     <button class="btn ghost" data-do="home">回到手機桌面</button>`);
-  const mark = () => s.el.querySelectorAll('#spq button').forEach((b) => b.classList.toggle('on', b.dataset.q === W3D.quality));
+  const mark = () => s.el.querySelectorAll('#spq button').forEach((b) => b.classList.toggle('on', b.dataset.q === (S.ultra && W3D.quality === 'high' ? 'ultra' : W3D.quality)));
   mark();
   s.el.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.q) { W3D.quality = b.dataset.q; mark(); say('畫質：' + b.textContent); return; }
+    if (b.dataset.q) { setQuality(b.dataset.q); mark(); say('畫質：' + b.textContent); return; }
     if (b.dataset.do === 'home') { closeSheet(); setTimeout(() => back(), 200); return; }
     if (b.dataset.do === 'intro') { closeSheet(); setTimeout(() => intro('short', true), 450); return; }
     const id = b.dataset.row; if (!id) return; const sw2 = b.querySelector('.sw2'); const on = !sw2.classList.contains('on'); sw2.classList.toggle('on', on); sw2.setAttribute('aria-checked', on);
@@ -551,24 +583,39 @@ function removeMix(f) {
 }
 async function restoreMix() { for (const rec of (rs.mix || []).slice()) { try { await spawnMix(rec, false); } catch (e) { console.warn('[space] mix', rec.id, e); } } }
 
+let thumbs = null;
 function collectSheet(tab = 'mix') {
+  thumbs = thumbs || createThumbs({ T, stage });
   const st = Collect.stats(), all = Collect.COLLECT, got = all.filter((c) => Collect.unlocked(c.id)).length;
   const themeCss = (t) => `linear-gradient(150deg, ${Collect.THEME_CSS[t][0]}, ${Collect.THEME_CSS[t][1]})`;
-  const mixHtml = () => Object.keys(Collect.MIX).map((t, ti) => `<div class="mixgrp" style="--i:${ti}"><div class="mh"><i style="background:${themeCss(t)}"></i><b>${Collect.THEME_NAME[t]}</b>${t === roomId ? '<em>這間</em>' : ''}</div>
-    <div class="mrow">${Collect.MIX[t].map((it) => `<button data-mix="${t}:${it.id}"><span>${it.name}</span><small>放進房間</small></button>`).join('')}</div></div>`).join('');
+  const mixHtml = () => Object.keys(Collect.MIX).map((t, ti) => `<div class="mixgrp" style="--i:${ti};--bg:${themeCss(t)}"><div class="mh"><i></i><b>${Collect.THEME_NAME[t]}</b>${t === roomId ? '<em>這間</em>' : ''}</div>
+    <div class="mgrid">${Collect.MIX[t].map((it) => `<button class="mtile" data-mix="${t}:${it.id}" data-th="mix:${t}:${it.id}"><span class="th"><img alt="" hidden></span><b>${it.name}</b><small>放進房間</small></button>`).join('')}</div></div>`).join('');
   const colHtml = () => `<div class="cgrid">${all.map((c, i) => { const n = Math.min(c.n, st[c.stat] || 0), ok = Collect.unlocked(c.id), pct = Math.round(n / c.n * 100);
-    return `<div class="citem ${ok ? 'ok' : ''}" style="--i:${i};--bg:${themeCss(c.theme)}"><div class="cv"><i></i><em>${c.kind === 'festive' ? '節慶' : '特殊'}</em></div><b>${ok ? c.name : '？？？'}</b><small>${ok ? Collect.THEME_NAME[c.theme] : c.hint}</small>
+    return `<div class="citem ${ok ? 'ok' : ''}" style="--i:${i};--bg:${themeCss(c.theme)}"><div class="cv" data-th="col:${c.id}"><img alt="" hidden><em>${c.kind === 'festive' ? '節慶' : '特殊'}</em></div><b>${ok ? c.name : '？？？'}</b><small>${ok ? Collect.THEME_NAME[c.theme] : c.hint}</small>
       ${ok ? `<button data-col="${c.id}">擺放</button>` : `<div class="pg"><i style="width:${pct}%"></i></div><span>${n} / ${c.n}</span>`}</div>`; }).join('')}</div>`;
   const s = sheet(`<h2>收藏與混搭</h2><p class="sub">五個主題的家具可以互相擺放；互動累積到次數，會解鎖特殊家具與節慶擺件。</p>
     <div class="seg" id="spct"><button data-t="mix" class="${tab === 'mix' ? 'on' : ''}">混搭擺設</button><button data-t="col" class="${tab === 'col' ? 'on' : ''}">模型收藏 ${got}/${all.length}</button></div><div class="pane" id="sppane">${tab === 'mix' ? mixHtml() : colHtml()}</div>`, { cls: 'collect' });
   const pane = s.el.querySelector('#sppane');
+  let gen = 0;
+  const fillThumbs = async () => {
+    const my = ++gen;
+    for (const el of pane.querySelectorAll('[data-th]')) {
+      if (my !== gen || !pane.isConnected) return;
+      const [kind, a, b] = el.dataset.th.split(':'), img = el.querySelector('img'); if (!img) continue;
+      const url = await thumbs.get(el.dataset.th, async () => {
+        if (kind === 'col') return Collect.buildProp(T, W3D, a);
+        const it = Collect.MIX[a].find((x) => x.id === b); return loadMixModel(a, it);
+      });
+      if (my !== gen || !url) continue; img.src = url; img.hidden = false; requestAnimationFrame(() => img.classList.add('on'));
+    }
+  };
   s.el.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return; audio && audio.start();
-    if (b.dataset.t) { s.el.querySelectorAll('#spct button').forEach((x) => x.classList.toggle('on', x === b)); pane.classList.remove('in'); void pane.offsetWidth; pane.innerHTML = b.dataset.t === 'mix' ? mixHtml() : colHtml(); pane.classList.add('in'); audio && audio.sfx('tap'); }
-    else if (b.dataset.mix) { const [t, id] = b.dataset.mix.split(':'); b.disabled = true; b.firstElementChild.textContent = '載入中…'; closeSheet(); await addMix(t, id); }
+    if (b.dataset.t) { s.el.querySelectorAll('#spct button').forEach((x) => x.classList.toggle('on', x === b)); pane.classList.remove('in'); void pane.offsetWidth; pane.innerHTML = b.dataset.t === 'mix' ? mixHtml() : colHtml(); pane.classList.add('in'); audio && audio.sfx('tap'); fillThumbs(); }
+    else if (b.dataset.mix) { const [t, id] = b.dataset.mix.split(':'); b.disabled = true; b.querySelector('small').textContent = '載入中…'; closeSheet(); await addMix(t, id); }
     else if (b.dataset.col) { closeSheet(); await addMix('collect', b.dataset.col); }
   });
-  pane.classList.add('in');
+  pane.classList.add('in'); setTimeout(fillThumbs, 350);
 }
 
 function dispose() { try { audio && audio.dispose(); weather && weather.dispose(); room && room.dispose && room.dispose(); stage && stage.dispose(); } catch (e) { /* 略過 */ } }
