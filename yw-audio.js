@@ -96,15 +96,16 @@
   }
   // 在使用者點擊當下解鎖音訊（iOS Safari 需要）：啟動 AudioContext、播一段靜音、預熱瀏覽器朗讀
   let spokeWarm=false;
-  function unlock(){
+  function unlock(ev){
     try{
       const c=ensureCtx(); if(c&&c.state!=="running"){c.resume().catch(()=>{});const b=c.createBuffer(1,1,22050),n=c.createBufferSource();n.buffer=b;n.connect(c.destination);n.start(0);}
-      if(!spokeWarm&&window.speechSynthesis&&IOS_DEV){spokeWarm=true;const u=new SpeechSynthesisUtterance(" ");u.volume=0;window.speechSynthesis.speak(u);}
+      // iPhone／iPad 不把「按下去」（pointerdown）算成使用者手勢：朗讀的預熱留到放開手指／點擊時再做，不然預熱失敗又被記成做過了
+      if(!spokeWarm&&window.speechSynthesis&&IOS_DEV&&!(ev&&ev.type==="pointerdown")){spokeWarm=true;const u=new SpeechSynthesisUtterance(" ");u.volume=0;window.speechSynthesis.speak(u);}
     }catch{}
   }
   const IOS_DEV=/iP(hone|ad|od)/.test(navigator.platform)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
   window.YWAudioUnlock=unlock;
-  ["pointerdown","touchend","keydown"].forEach(t=>document.addEventListener(t,unlock,{capture:true,passive:true}));
+  ["pointerdown","pointerup","touchend","click","keydown"].forEach(t=>document.addEventListener(t,unlock,{capture:true,passive:true}));
   function hookMedia(media){ media.addEventListener("play",()=>{graphFor(media);actx?.resume().catch(()=>{});});
     if(media!==audio){media.addEventListener("play",()=>duck(true));media.addEventListener("ended",()=>duck(false));media.addEventListener("pause",()=>duck(false));}
   }
