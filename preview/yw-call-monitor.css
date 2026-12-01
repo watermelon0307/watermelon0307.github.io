@@ -1,21 +1,44 @@
-/* 通話狀態：單一視覺焦點、真實音訊驅動、無假待機動畫 */
-.call{--ywa-glow:0px}
-.call .top>div:first-child{position:relative;filter:drop-shadow(0 0 var(--ywa-glow) rgba(69,139,100,.52));transition:filter .12s ease-out}
-.call .top>div:first-child:after{content:"";position:absolute;inset:-7px;border:1px solid transparent;border-radius:50%;pointer-events:none;transition:border-color .16s ease-out}
-.call.ywa-input-active .top>div:first-child:after{border-color:rgba(69,139,100,.72)}
-.ywa-callviz{width:min(340px,84vw);margin:16px auto 0;padding:8px 0 0;border-top:1px solid rgba(250,250,250,.14)}
-.ywa-callviz canvas{width:100%;height:58px;display:block}
-.ywa-callviz-label{margin-top:0;color:#a9a9a9;font-size:9px;font-weight:600;letter-spacing:.16em;line-height:1.5}
-.ywa-asr-status{min-height:32px;margin-top:7px;padding:0 8px;color:#c8c8c8;font-size:12px;line-height:1.55;text-align:center}
-.ywa-asr-status.on{color:#fafafa}
-.ywa-asr-status.on.speaking{color:#9fd7b4}
-.ywa-asr-status.err{color:#ffb0a0;max-width:330px}
-.ywa-sing-call{min-height:44px;margin:4px auto 0;padding:8px 4px;border:0;border-radius:0;background:transparent;color:#fafafa;font-size:12px;text-decoration:underline;text-decoration-color:rgba(250,250,250,.35);text-underline-offset:5px;cursor:pointer}
-.ywa-sing-call:hover{text-decoration-color:#fafafa}
-.ywa-sing-call:focus-visible{outline:2px solid #fafafa;outline-offset:3px}
-.ywa-rec{flex:0 0 8px;background:#d41d1f}
-@media(max-width:480px){.ywa-callviz{margin-top:10px}.ywa-callviz canvas{height:48px}.ywa-asr-status{font-size:11.5px;min-height:30px}}
-@media(prefers-reduced-motion:reduce){.call .top>div:first-child,.call .top>div:first-child:after{transition:none}.call .top>div:first-child{filter:none}.ywa-rec{animation:none}}
+/* 通話畫面：聆聽的時候不出現說明文字。狀態只用三樣東西表現——
+   頭像外圈（你說話時跟著音量撐開、TA 說話時跟著 TA 的聲音）、麥克風鍵的外環、一條很輕的聲波。
+   你說的話是一行淡淡的字幕，在 TA 的話上面。class 由 yw-call-monitor.js 掛在 .call 上：
+   yc-listen 麥克風開著／yc-hear 聽到你的聲音／yc-think 等 TA 開口／yc-speak TA 正在說。 */
+.call{--yc-lv:0}
+.call .top>div:first-child{position:relative}
+.call .top>div:first-child::after{content:"";position:absolute;inset:-8px;border:1px solid rgba(255,255,255,0);border-radius:50%;pointer-events:none;transition:border-color .22s ease,transform .16s ease-out,opacity .22s ease}
+.call.yc-listen .top>div:first-child::after{border-color:rgba(255,255,255,.3);animation:ycBreath 3.6s ease-in-out infinite}
+.call.yc-hear .top>div:first-child::after{border-color:rgba(255,255,255,.88);transform:scale(calc(1 + var(--yc-lv) * .07));animation:none}
+.call.yc-speak .top>div:first-child::after{border-color:rgba(255,255,255,.52);transform:scale(calc(1 + var(--yc-lv) * .05));animation:none}
+@keyframes ycBreath{0%,100%{opacity:.4}50%{opacity:1}}
+
+/* 聲波：沒有聲音時是一排很淡的點，有聲音才會動 */
+.ywa-callviz{width:min(300px,76vw);margin:18px auto 0;padding:0;border:0;text-align:center}
+.ywa-callviz canvas{width:100%;height:40px;display:block}
+.ywa-callviz-label,.ywa-asr-status{display:none}
+.ywa-sing-call{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin:8px auto 0;padding:0 16px;border:1px solid rgba(255,255,255,.2);border-radius:22px;background:transparent;color:rgba(255,255,255,.76);font-size:12.5px;letter-spacing:.08em;text-decoration:none;cursor:pointer;transition:border-color .18s ease,color .18s ease,background-color .18s ease}
+.ywa-sing-call:hover{border-color:rgba(255,255,255,.46);color:#fff}
+.ywa-sing-call:active{background:rgba(255,255,255,.1)}
+.ywa-sing-call:focus-visible{outline:2px solid #fff;outline-offset:3px}
+
+/* 麥克風鍵：開著時外環輕輕呼吸，聽到你的聲音就跟著音量撐開 */
+.call.yc-on .ctrls>.row3:first-of-type>button.cbtn:first-of-type>.c{transition:box-shadow .16s ease-out,background-color .2s ease}
+.call.yc-listen .ctrls>.row3:first-of-type>button.cbtn:first-of-type>.c.on{animation:ycMic 3.6s ease-in-out infinite}
+.call.yc-hear .ctrls>.row3:first-of-type>button.cbtn:first-of-type>.c.on{animation:none;box-shadow:0 0 0 calc(4px + var(--yc-lv) * 11px) rgba(255,255,255,.16)}
+@keyframes ycMic{0%,100%{box-shadow:0 0 0 3px rgba(255,255,255,.12)}50%{box-shadow:0 0 0 8px rgba(255,255,255,.04)}}
+
+/* 字幕：你說的話淡淡地在上面，TA 的話在下面；等 TA 開口時是三個點 */
+.call.yc-on .subs{display:flex;flex-direction:column;align-items:center;align-self:stretch}
+.call.yc-on .subs>div{max-width:100%}
+.call.yc-on .subs .me{order:-1;margin:0 0 10px;font-size:13px;line-height:1.65;letter-spacing:.02em;opacity:.56}
+.call.yc-think .subs>div:first-child:empty::after{content:"";display:block;width:5px;height:5px;margin:14px auto 0;border-radius:50%;background:#fff;box-shadow:-12px 0 0 #fff,12px 0 0 #fff;opacity:.5;animation:ycDots 1.3s ease-in-out infinite}
+@keyframes ycDots{0%,100%{opacity:.22}50%{opacity:.72}}
+
+@media(max-width:480px){.ywa-callviz{margin-top:14px}.ywa-callviz canvas{height:36px}}
+@media(prefers-reduced-motion:reduce){
+  .call .top>div:first-child::after,.call.yc-on .ctrls>.row3:first-of-type>button.cbtn:first-of-type>.c{transition:none}
+  .call.yc-listen .top>div:first-child::after,.call.yc-listen .ctrls>.row3:first-of-type>button.cbtn:first-of-type>.c.on,.call.yc-think .subs>div:first-child:empty::after{animation:none}
+  .call.yc-hear .top>div:first-child::after,.call.yc-speak .top>div:first-child::after{transform:none}
+  .call.yc-listen .ctrls>.row3:first-of-type>button.cbtn:first-of-type>.c.on{box-shadow:0 0 0 4px rgba(255,255,255,.14)}
+}
 /* 通話控制列：聊天輸入列的 .cbtn（40×40 圓鈕）也會套到通話按鈕上，把圖示和文字擠到下一排。只在通話畫面還原。 */
 .call .ctrls .cbtn{width:auto;height:auto;border-radius:0;display:flex;flex-direction:column;align-items:center;gap:8px;place-items:normal}
 .call .typebox .cbtn{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;gap:0}

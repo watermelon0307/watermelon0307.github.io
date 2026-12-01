@@ -386,26 +386,20 @@
     makeMiniDraggable();
   }
 
-  /* ---------- 通話語音：共用同一個播放器，第一次點畫面時解鎖（iPhone 不解鎖就不會出聲） ---------- */
-  (function(){
-    try{
-      if(!window.__ywCallAud)window.__ywCallAud=new Audio();
-      const unlock=()=>{const a=window.__ywCallAud;try{a.src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";const p=a.play();if(p&&p.catch)p.catch(()=>{});a.pause();}catch{}};
-      const once=()=>{unlock();document.removeEventListener("pointerdown",once,true);document.removeEventListener("touchend",once,true);};
-      document.addEventListener("pointerdown",once,true);document.addEventListener("touchend",once,true);
-    }catch{}
-  })();
+  /* ---------- 通話語音：共用同一個播放器 window.__ywCallAud ---------- */
+  // 解鎖（iPhone／iPad 要在「放開手指／點擊」當下播過一次才能之後隨時播）由 yw-call-monitor.js 的 YWCall.unlock 負責：
+  // 以前在 pointerdown 解鎖而且只試一次，但 iPhone 不把「按下去」算成使用者手勢，等於沒解鎖。
+  (function(){ try{ if(!window.__ywCallAud)window.__ywCallAud=new Audio(); }catch{} })();
 
   /* ---------- 聊天室與通話入口 ---------- */
   function ensureChatButton(){const cid=location.hash.match(/#\/chat\/([^/?&#]+)/);if(!cid)return;settings.lastChatId=decodeURIComponent(cid[1]);persist();const composer=$(".composer.glass")||$(".composer");if(!composer||$(".ywa-chat-btn",composer))return;const b=document.createElement("button");b.type="button";b.className="ywa-chat-btn";b.title="一起聽・音色・唱歌";b.textContent="🎧";b.onclick=()=>open("now");const plus=$(".cbtn.plus",composer);composer.insertBefore(b,plus||composer.firstChild);}
-  function ensureCallViz(){const call=$(".call");if(!call||$(".ywa-callviz",call))return;const top=$(".top",call);if(!top)return;const box=document.createElement("div");box.className="ywa-callviz";box.innerHTML=`<canvas width="660" height="132" role="img" aria-label="目前沒有可分析音訊"></canvas><div class="ywa-callviz-label">AUDIO IDLE // 等待真實音訊</div><div class="ywa-asr-status" aria-live="polite"></div><button type="button" class="ywa-sing-call">音色與唱歌 ↗</button>`;top.appendChild(box);$("button",box).onclick=()=>open("voice");updateAsrPill(lastAsr);}
-  /* ---------- 通話中的語音辨識狀態提示 ---------- */
+  function ensureCallViz(){const call=$(".call");if(!call||$(".ywa-callviz",call))return;const top=$(".top",call);if(!top)return;const box=document.createElement("div");box.className="ywa-callviz";box.innerHTML=`<canvas width="600" height="80" role="img" aria-label="聲波"></canvas><button type="button" class="ywa-sing-call">音色與唱歌</button>`;top.appendChild(box);$("button",box).onclick=()=>open("voice");}
+  /* 通話中的語音辨識不再顯示狀態文字（聆聽、收到語音、暫時性的錯誤都不打擾）；
+     真的需要使用者處理的失敗由 yw-call-monitor.js 說一次並切到打字。這裡只記住最近的狀態給除錯用。 */
   let lastAsr=null;
-  const ASR_HINT={"not-allowed":"麥克風權限被擋下了。請在網址列允許麥克風，再重開麥克風。","service-not-allowed":"這個瀏覽器不允許語音辨識服務，可改用「打字」。","audio-capture":"找不到麥克風裝置，請檢查耳機／麥克風連線。","network":"辨識服務連線失敗（瀏覽器語音辨識需要連網，部分地區可能無法使用），可改用「打字」。","no-speech":"沒有聽到聲音，靠近麥克風再試一次。","language-not-supported":"瀏覽器不支援目前的辨識語言，可到「一起聽 › 音色」更換。","audio-session":"系統的音訊模式還沒切換過來，請再按一次麥克風。","unknown":"語音辨識發生問題，可改用「打字」。"};
-  function updateAsrPill(d){lastAsr=d;$$(".ywa-asr-status").forEach(el=>{if(!d||d.state==="ended"||d.state==="listening"){el.className="ywa-asr-status"+(d?.state==="listening"?" on":"");el.innerHTML=d?.state==="listening"?`<span class="ywa-rec"></span>聆聽中・你說話時 TA 會先停下來`:"";return;}if(d.state==="speaking"){el.className="ywa-asr-status on speaking";el.textContent="聽到你的聲音了…";return;}if(d.state==="error"){el.className="ywa-asr-status err";el.textContent="⚠ "+(ASR_HINT[d.error]||ASR_HINT.unknown);}});}
-  document.addEventListener("yw-asr-status",e=>updateAsrPill(e.detail));
+  document.addEventListener("yw-asr-status",e=>{lastAsr=e.detail;});
 
-  /* 即時音波與 RAF 由 yw-call-monitor.js 統一管理；沒有真實音訊時保持平線。 */
+  /* 聲波與通話的對話流程由 yw-call-monitor.js 管理。 */
 
   window.__ywAudio={
     get ducked(){return duckCount>0},get volume(){return audio.volume},get asrState(){return lastAsr},

@@ -2,6 +2,7 @@
    - 麥克風狀態：權限、安全連線、目前會用哪一種辨識
    - 測試麥克風：音量條＋實際辨識一句話（走跟聊天、通話一樣的路徑）
    - 辨識方式：自動／瀏覽器／雲端（localStorage yw_asr_mode）、雲端服務（yw_asr_provider）、辨識語言（yw_asr_lang）
+   - 通話：通話低延遲（yw_call_fast，預設開；關掉＝"off"）、ElevenLabs 辨識時帶上名字（yw_asr_keyterms＝"on"，會另外計費所以預設關）
    - 角色的聲音：每個角色的 data.voice（provider、voiceId、browserVoice、language、rate、pitch），可試聽再存（PUT /api/characters/:id）
    - 鈴聲（#ring）：撥出的回鈴音、TA 打來的來電鈴聲、開關、音量、十種系統鈴聲試聽、自訂鈴聲（上傳／從歌單挑、改名、裁一段循環、刪除）、
      每位角色的專屬鈴聲（外殼的 yw-ring.js：top.YWRing）
@@ -76,6 +77,9 @@
       return '<option value="' + esc(it[0]) + '"' + (it[0] === cur ? ' selected' : '') + '>' + esc(it[1]) + '</option>';
     }).join('') + '</select></div>';
   }
+  function csw(name, label, sub, on) {
+    return '<label class="rsw"><span><b>' + esc(label) + '</b><small>' + esc(sub) + '</small></span><input type="checkbox" class="sw" data-csw="' + name + '"' + (on ? ' checked' : '') + '></label>';
+  }
   function sec(t, en) { return '<h3 class="sec"><i></i>' + esc(t) + '<em>' + esc(en) + '</em><b></b></h3>'; }
   function avatar(c) {
     var n = String(c.name || '?').trim().slice(0, 1);
@@ -124,6 +128,12 @@
       '<label class="fld"><span>辨識語言</span>' + select('asrlang', LANGS, lsGet('yw_asr_lang') || 'zh-TW') + '</label>' +
       '<p class="note">自動：iPhone、加到主畫面的 App、或瀏覽器沒有內建辨識時，若有金鑰就用雲端，其他情況用瀏覽器內建（Chrome 會送到 Google 辨識，Safari 用 Siri 聽寫）。</p>' +
       '<div class="row2"><button type="button" class="btn" data-act="keys">到「AI 與語音」填金鑰</button></div>' +
+    '</div>';
+
+    h += sec('通話', 'CALL');
+    h += '<div class="gc rset">' +
+      csw('fast', '通話低延遲', 'TA 的回覆邊生成邊說，雲端語音改用反應快的模型，等待會短很多；音色的細節會少一點。想要最完整的音色就關掉。', lsGet('yw_call_fast') !== 'off') +
+      (state.stt && state.stt.elevenlabs ? csw('kt', 'ElevenLabs 辨識時帶上名字', '把角色名字和你的暱稱交給辨識服務，名字比較不會聽錯。這個功能 ElevenLabs 會另外計費；用 OpenAI 辨識時本來就會帶，不用開。', lsGet('yw_asr_keyterms') === 'on') : '') +
     '</div>';
 
     h += sec('角色的聲音', 'CHARACTER VOICES');
@@ -604,6 +614,12 @@
   });
   document.addEventListener('change', function (e) {
     var s = e.target;
+    if (s.matches('[data-csw]')) {
+      var ck = s.getAttribute('data-csw');
+      if (ck === 'fast') { lsSet('yw_call_fast', s.checked ? '' : 'off'); toast(s.checked ? '通話低延遲已開啟，下一句開始生效' : '通話低延遲已關閉，改用原本的語音模型'); }
+      if (ck === 'kt') { lsSet('yw_asr_keyterms', s.checked ? 'on' : ''); toast(s.checked ? '辨識時會帶上角色名字與你的暱稱' : '辨識時不再帶上名字'); }
+      return;
+    }
     if (s.matches('[data-rsw]')) { var R = RG(); if (R) { var o = {}; o[s.getAttribute('data-rsw')] = s.checked; R.save(o); } return; }
     if (s.matches('[data-rfile]')) {
       var R2 = RG(), f = s.files && s.files[0];
