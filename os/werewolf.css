@@ -881,3 +881,23 @@ button.ww-chip::before { content: ""; position: absolute; inset: -5px -3px; }
 .ww-game.d3 .ww-center .sub { text-shadow: 0 1px 3px rgba(0, 0, 0, .95), 0 0 10px rgba(0, 0, 0, .9); }
 .ww-game.d3 #wwme { position: absolute; left: 50%; top: 50%; transform: translate(calc(-50% - 130px), -214px) scale(.72); }
 .ww-game.d3 .ww-seat .nm { text-shadow: 0 1px 2px rgba(0, 0, 0, .95), 0 0 8px rgba(0, 0, 0, .85); }
+
+/* ---------- 高清身份卡（os/werewolf-cards.js 畫好之後加上 .hd）---------- */
+.ww-tarot.hd { background-size: cover; background-position: center; background-color: #0d1020; box-shadow: 0 0 0 .6px rgba(213, 189, 148, .35), 0 10px 26px -12px rgba(0, 0, 0, .9); }
+.ww-tarot.hd > * { visibility: hidden; }
+.ww-tarot.hd::before { display: none; }
+.ww-tarot.hd::after { inset: 0; border: 0; border-radius: inherit; opacity: 0; background: linear-gradient(112deg, transparent 36%, rgba(255, 244, 214, .42) 48%, rgba(255, 255, 255, .08) 55%, transparent 66%) no-repeat; background-size: 280% 100%; background-position: 130% 0; mix-blend-mode: screen; }
+/* 翻開的那一刻掃過一道箔光 */
+.ww-flip.on .front .ww-tarot.hd::after { animation: wwSheen 1.5s .55s ease-out 1 both; }
+@keyframes wwSheen { 0% { opacity: 0; background-position: 130% 0; } 15% { opacity: 1; } 100% { opacity: 0; background-position: -60% 0; } }
+@media (prefers-reduced-motion: reduce) { .ww-flip.on .front .ww-tarot.hd::after { animation: none; } }
+.ww-archive.soon { margin-top: 2px; }
+.ww-archive.soon .ww-tarot { filter: saturate(.82) brightness(.9); }
+.ww-archive.soon .lim { display: flex; align-items: center; gap: 4px; -webkit-line-clamp: 1; }
+.ww-archive.soon .lim svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.4; flex: none; }
+/* 開場翻開自己的身份卡：放大（卡面是高清的，值得看清楚）；矮螢幕維持原本的大小 */
+.ww-deal .mine { --rw: 224px; top: 47%; }
+.ww-short .ww-deal .mine { --rw: 184px; top: 46%; }
+.ww-deal .mine .ww-flip { width: var(--rw); height: calc(var(--rw) * 1.62); }
+.ww-deal .mine .ww-flip .ww-tarot { --w: var(--rw) !important; }
+.ww-deal .mine.comp .ww-flip { width: auto; height: auto; }

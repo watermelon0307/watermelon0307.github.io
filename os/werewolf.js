@@ -22,6 +22,9 @@
   var E = window.WWEngine, AI = window.WWAI, SFX = window.WWSfx || { play: function () {}, volume: function () {}, mute: function () {} };
   var R = E.ROLES;
   var root = document.getElementById('ww'), view = document.getElementById('wwview'), over = document.getElementById('wwover');
+  // 高清身份卡（os/werewolf-cards.js）：頁面上出現卡牌就自動換成畫好的卡面；沒載到這個檔案時維持原本的 CSS 卡面
+  var XC = window.WWCards || null;
+  if (XC) { XC.watch(root); XC.warm(['back']); }
   var sheetWrap = document.getElementById('wwsheet'), toastEl = document.getElementById('wwtoast');
   var REDUCE = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
@@ -101,9 +104,10 @@
   }
   function tarot(role, w, extra) {
     var r = R[role];
-    return '<div class="ww-tarot' + (r.faction === 'wolf' ? ' wolf' : '') + ((w || 150) < 140 ? ' mini' : '') + (extra ? ' ' + extra : '') + '" style="--w:' + (w || 150) + 'px"><i class="rays"></i><div class="num">' + r.num + '</div><div class="arch">' + sig(role) + '</div><div class="zh">' + r.zh + '</div><div class="en">' + r.en + '</div><div class="fac">' + E.FACTIONS[r.faction].zh + '</div></div>';
+    return '<div class="ww-tarot' + (r.faction === 'wolf' ? ' wolf' : '') + ((w || 150) < 140 ? ' mini' : '') + (extra ? ' ' + extra : '') + '" data-wwcard="' + role + '" style="--w:' + (w || 150) + 'px"><i class="rays"></i><div class="num">' + r.num + '</div><div class="arch">' + sig(role) + '</div><div class="zh">' + r.zh + '</div><div class="en">' + r.en + '</div><div class="fac">' + E.FACTIONS[r.faction].zh + '</div></div>';
   }
-  function cardBack(w) { return '<div class="ww-tarot back" style="--w:' + (w || 150) + 'px"><div class="bk">' + svg('<circle cx="12" cy="12" r="9"/><path d="M15.5 6.5A6.5 6.5 0 1 0 15.5 17.5 5.2 5.2 0 1 1 15.5 6.5z"/><path d="M12 1.5v2M12 20.5v2M1.5 12h2M20.5 12h2"/>') + '</div></div>'; }
+  // 卡背全場只有一種（data-wwcard="back"）：每個人的身份牌背面完全一樣，翻開之前看不出身份
+  function cardBack(w) { return '<div class="ww-tarot back" data-wwcard="back" style="--w:' + (w || 150) + 'px"><div class="bk">' + svg('<circle cx="12" cy="12" r="9"/><path d="M15.5 6.5A6.5 6.5 0 1 0 15.5 17.5 5.2 5.2 0 1 1 15.5 6.5z"/><path d="M12 1.5v2M12 20.5v2M1.5 12h2M20.5 12h2"/>') + '</div></div>'; }
   function moonArt() {
     return '<svg viewBox="0 0 92 92" aria-hidden="true"><defs><radialGradient id="wwmg" cx="40%" cy="38%"><stop offset="0" stop-color="#F6E6C4"/><stop offset=".7" stop-color="#C9A974"/><stop offset="1" stop-color="#8E7148"/></radialGradient></defs>' +
       '<circle cx="46" cy="46" r="44" fill="none" stroke="rgba(213,189,148,.35)" stroke-width=".6"/><circle cx="46" cy="46" r="38" fill="none" stroke="rgba(213,189,148,.18)" stroke-width=".5" stroke-dasharray="1 4"/>' +
@@ -387,7 +391,9 @@
       '<p class="ww-note ww-pad" style="margin:14px 0 18px;text-align:center">V1.0 收錄八張經典身份。點一下卡牌查看技能、限制與攻略。</p>' +
       '<div class="ww-archive">' + E.ROLE_ORDER.map(function (r) { return '<button data-a="role" data-v="' + r + '" aria-label="' + R[r].zh + '">' + tarot(r, 104) + '<span class="lim">' + esc(ARCH_SUM[r] || roleLimit(r)) + '</span></button>'; }).join('') + '</div>' +
       '<div class="ww-h2"><b>規則說明</b><small>HOUSE RULES</small><span>目前的房間設定</span></div>' + frame('ww-ruleset', rulesList()) +
-      '<div class="ww-h2"><b>擴充身份</b><small>EXPANSIONS</small></div><div class="ww-soon">' + ['騎士', '守墓人', '狼美人', '白狼王', '石像鬼', '丘比特', '原創擴充包'].map(function (t) { return '<span class="ww-chip">' + ic('lock') + t + '<i>籌備中</i></span>'; }).join('') + '</div>' +
+      '<div class="ww-h2"><b>擴充身份</b><small>EXPANSIONS</small><span>卡面先看，玩法籌備中</span></div>' +
+      (XC ? '<div class="ww-archive soon">' + XC.ORDER.filter(function (id) { return !R[id]; }).map(function (id) { var c = XC.CARDS[id]; return '<button data-a="xcard" data-v="' + id + '" aria-label="' + c.zh + '（籌備中）">' + xcard(id, 104) + '<span class="lim">' + ic('lock') + esc(c.zh) + '</span></button>'; }).join('') + '</div>' : '') +
+      '<div class="ww-soon"><span class="ww-chip">' + ic('lock') + '原創擴充包<i>籌備中</i></span></div>' +
       '</div>';
     show(h);
   }
@@ -400,9 +406,18 @@
     if (r === 'guard') return '可以自守；不能連續兩晚守同一人；擋不了毒藥；同守同救' + (rules.guardWitchClash === 'live' ? '可以存活' : '仍會出局');
     return R[r].limit;
   }
+  // 擴充身份的卡（引擎還沒有這個身份，只有卡面）
+  function xcard(id, w) {
+    var c = XC.CARDS[id];
+    return '<div class="ww-tarot' + (c.faction === 'wolf' ? ' wolf' : '') + ((w || 150) < 140 ? ' mini' : '') + '" data-wwcard="' + id + '" style="--w:' + (w || 150) + 'px"><i class="rays"></i><div class="num">·</div><div class="arch"></div><div class="zh">' + esc(c.zh) + '</div><div class="en">' + esc(c.en) + '</div><div class="fac">' + esc(XC.FACTION[c.faction].zh) + '</div></div>';
+  }
+  function xcardSheet(id) {
+    var c = XC && XC.CARDS[id]; if (!c) return;
+    openSheet('<div class="ww-roledetail">' + xcard(id, 220) + '<dl><dt>技能</dt><dd>' + esc(c.skill) + '</dd><dt>陣營</dt><dd>' + esc(XC.FACTION[c.faction].zh) + '</dd><dt>狀態</dt><dd>擴充身份，玩法籌備中，目前還不會出現在對局裡。</dd></dl></div>', c.zh, c.en);
+  }
   function roleSheet(r) {
     var x = R[r];
-    openSheet('<div class="ww-roledetail">' + tarot(r, 168) + '<div class="lore">' + esc(x.lore) + '</div><dl>' +
+    openSheet('<div class="ww-roledetail">' + tarot(r, 220) + '<div class="lore">' + esc(x.lore) + '</div><dl>' +
       '<dt>技能</dt><dd>' + esc(x.skill) + '</dd><dt>使用限制</dt><dd>' + esc(roleLimit(r)) + '</dd><dt>陣營</dt><dd>' + E.FACTIONS[x.faction].zh + (x.kind === 'god' ? '・神職' : x.kind === 'villager' ? '・平民' : '') + '</dd><dt>小提示</dt><dd>' + esc(x.tip) + '</dd></dl></div>', x.zh, x.en);
   }
   function renderAcademy() {
@@ -1546,6 +1561,7 @@
       return Promise.resolve();
     }
     var n = g.state.players.length, b = g.state.board, quick = mode === 'fast', rm = REDUCE;
+    if (XC) XC.warm(run.mode === 'play' ? ['back', g.player(run.humanId).role] : ['back']);
     var cards = ''; for (var i = 0; i < n; i++) cards += cardBack(72).replace('class="ww-tarot back"', 'class="ww-tarot back" data-i="' + i + '"');
     var tok = overOpen('<div class="ww-deal' + (rm ? ' rm' : '') + '"><button class="ww-ic ww-opback" data-a="opback" aria-label="返回大廳">' + ic('back') + '</button><div class="modes"><button class="ww-chip" data-a="opskip">跳過 ›</button></div>' +
       '<div class="ttl"><small>' + esc(b.en) + '</small><b>' + esc(b.zh) + '</b><span>' + n + ' 人 · ' + AI.DIFFICULTY[run.cfg.diff].zh + '難度 · ' + HOSTS[run.cfg.host].zh + '主持</span></div>' +
@@ -1949,6 +1965,7 @@
       case 'academy': go('academy'); break;
       case 'history': go('history'); break;
       case 'role': roleSheet(v); break;
+      case 'xcard': xcardSheet(v); break;
       case 'openrec': { var hist = ls(K.history) || []; if (hist[+v]) go('result', hist[+v], { from: 'history' }); break; }
       case 'replay': go('replay', S.replay); break;
       case 'rf': renderReplay(S.replay, v); break;
@@ -2106,6 +2123,7 @@
     if (S.run && S.screen === 'game') { toast('對局進行中，先離開圓桌再切換頁面'); return; }
     loadData().then(function () {
       if (entry === 'quick') quickStart();
+      else if (/^quick-b\d+g?$/.test(entry) && E.BOARDS.some(function (b) { return b.id === entry.slice(6); })) quickStart(entry.slice(6));      // #quick-b12：指定板子（測試與外殼捷徑用）
       else if (entry === 'create') { S.create = null; go('create'); }
       else if (entry === 'watch') { S.create = null; go('create', { mode: 'watch' }); }
       else if (/^(roles|academy|history)$/.test(entry)) go(entry);
