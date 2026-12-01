@@ -2,7 +2,9 @@
    上半：環形圓桌（主持人坐後方正中、你坐最前面）；下半：目前發言（一次只有一位在說，不冒一堆氣泡）。
    流程：入座 → 主持人開場 → 每輪依座位（或隨機）發言、主持人在輪與輪之間引導 → 主持人總結 → 封存成 WARMTH ARCHIVE。
    AI：每位角色一次呼叫 POST /api/ai/design（system＝人設＋會議＋規則，prompt＝最近的逐字稿）；觀點另外請 AI 抽成 JSON 給思想關聯圖。
-   示範模式（沒有設定 AI）：照 roundtable-data.js 的原創腳本，用實際角色名字代入。 */
+   示範模式（沒有設定 AI）：照 roundtable-data.js 的原創腳本，用實際角色名字代入。
+   立體會議室：上半部的圓桌、座位與場景插畫可以換成 3D 場景（roundtable-3d.js，延遲載入）。這個檔案只負責掛上去、把座位狀態傳過去、
+   讓座位按鈕與名牌跟著 3D 的位置；載不到、不支援 WebGL2 或跑太慢，就維持原本的 2D 畫面。開關在「聲音與動態」（偏好 d3，預設開）。 */
 (function () {
   'use strict';
   var RT = window.RT, D = RT.D, S = RT.S, P = RT.P, SND = window.RTSound, W = window.WOS || null, DM = D.DEMO;
@@ -22,6 +24,121 @@
       since: 0, clockT: 0, extracting: false, exFail: false, atlas: null, view: ['table', 'focus', 'transcript', 'atlas', 'listen'].indexOf(P.view) >= 0 ? P.view : 'table', fresh: false, ack: null, skipGap: false, archiving: false, ri: 0, rpPaused: false, usedTTS: false };
   }
   resetE();
+
+  // ---------- 立體會議室（延遲載入；失敗就維持 2D） ----------
+  var D3 = { ctl: null, host: null, on: false, wait: false, seq: 0, mid: null, mod: null, loading: null, failed: false, map: null, oy: 0 };
+  function d3Enabled() { return P.d3 !== false && !D3.failed && typeof window.WebGL2RenderingContext !== 'undefined'; }
+  function d3Load() {
+    if (D3.mod) return Promise.resolve(D3.mod);
+    if (!D3.loading) {
+      // 用 new Function 包起來：不支援動態 import 的舊瀏覽器只會在這裡丟例外，不會讓整個檔案語法錯誤
+      try { D3.loading = (new Function('u', 'return import(u)'))('./roundtable-3d.js').then(function (m) { D3.mod = (m && m.default) || window.RT3D; return D3.mod; }); }
+      catch (e) { D3.loading = Promise.reject(e); }
+      D3.loading.catch(function () { D3.loading = null; });
+    }
+    return D3.loading;
+  }
+  function d3Seats() {
+    var out = RT.seatOrder(M).map(function (id) { var x = mem(id), c = RT.charOf(id); return { id: id, name: x.name, avatar: (c && c.avatar) || x.avatar || '', host: id === M.hostId }; });
+    out.push({ id: 'user', name: '你', you: true });
+    return out;
+  }
+  function d3Stop() {
+    D3.seq++;
+    if (D3.ctl) { try { D3.ctl.dispose(); } catch (e) { /* 略過 */ } D3.ctl = null; }
+    if (D3.host && D3.host.parentNode) D3.host.parentNode.removeChild(D3.host);
+    D3.host = null; D3.on = false; D3.wait = false; D3.mid = null; D3.map = null;
+    var r = $('#rtroom'); if (r) { r.classList.remove('d3'); r.classList.remove('d3-wait'); }
+  }
+  /** 掛上立體會議室。回傳 Promise<bool>：true＝3D 已經接手畫面（入座動畫交給它）；false＝先用 2D（3D 之後載好會自己接手） */
+  function d3Start() {
+    var root = $('#rtroom');
+    if (!root || !M || !d3Enabled()) { d3Stop(); return Promise.resolve(false); }
+    // 同一場會議重畫頁面：把原本的畫布接回新的頁面，不重建
+    if (D3.ctl && D3.on && D3.mid === M.id && D3.host) {
+      root.insertBefore(D3.host, root.children[1] || null); root.classList.add('d3'); D3.map = null;
+      D3.oy = $('#rtstage').offsetTop; D3.ctl.view(E.view); d3Push();
+      return Promise.resolve(true);
+    }
+    d3Stop();
+    if (!document.getElementById('rt3d-wait')) { var st = document.createElement('style'); st.id = 'rt3d-wait'; st.textContent = '.rt-room.d3-wait .rt-stage{opacity:0}.rt-room.d3-wait .rt-room-bg{opacity:.4}'; document.head.appendChild(st); }
+    var seq = D3.seq, host = document.createElement('div');
+    host.className = 'rt-3d'; host.id = 'rt3d'; host.setAttribute('aria-hidden', 'true');
+    host.style.cssText = 'position:absolute;left:0;right:0;top:0;height:470px;opacity:0';
+    root.insertBefore(host, root.children[1] || null);
+    D3.host = host; D3.mid = M.id; D3.wait = true;
+    root.classList.add('d3-wait');
+    return new Promise(function (resolve) {
+      var settled = false, late = false;
+      var settle = function (v) { if (!settled) { settled = true; resolve(v); } };
+      var giveUp = function () { clearTimeout(timer); if (seq === D3.seq) d3Stop(); settle(false); };
+      // 等太久（慢網路、第一次編譯）：先讓 2D 上場，3D 好了再接手
+      var timer = setTimeout(function () { late = true; D3.wait = false; var r = $('#rtroom'); if (r) r.classList.remove('d3-wait'); settle(false); }, 5000);
+      d3Load().then(function (R3) {
+        if (seq !== D3.seq || !mounted || !M) return giveUp();
+        if (!R3 || !R3.supported) { D3.failed = true; return giveUp(); }
+        var ctl = R3.mount(host, { scene: M.scene, light: RT.lightOf(M), weather: M.weather, calm: RT.calm(), seats: d3Seats(), onLayout: d3Layout, onSlow: d3Slow });
+        D3.ctl = ctl;
+        return ctl.ready.then(function () {
+          clearTimeout(timer);
+          var r = $('#rtroom');
+          if (seq !== D3.seq || !mounted || !r) { if (seq === D3.seq) d3Stop(); return settle(false); }
+          host.style.opacity = '';
+          D3.on = true; D3.wait = false; D3.map = null; D3.oy = $('#rtstage').offsetTop;
+          r.classList.remove('d3-wait'); r.classList.add('d3');
+          ctl.view(E.view); d3Push();
+          if (late) ctl.enter(false);
+          settle(true);
+        });
+      }).catch(function (e) {
+        try { console.warn('[圓桌會議] 立體會議室沒有啟動，改用平面畫面：' + ((e && e.message) || e)); } catch (x) { /* 略過 */ }
+        if (e && e.code === 'W3D_NO_WEBGL') D3.failed = true;
+        giveUp(); if (mounted && $('#rtseats')) { restage(); }
+      });
+    });
+  }
+  /** 把目前的座位狀態交給 3D（發言、思考、下一位、指定、舉手） */
+  function d3Push() {
+    if (!D3.on || !D3.ctl || !M) return;
+    var cur = current(), ps = pendingStep();
+    D3.ctl.state({ speaking: cur && E.phase === 'speaking' ? cur.id : null, thinking: ps ? ps.id : null, next: E.phase === 'seating' ? null : upcoming(), pinned: M.nextId || null,
+      raised: E.hand || !!E.pendingUser, paused: E.mode === 'replay' ? E.rpPaused : M.status === 'paused', seating: E.phase === 'seating' });
+  }
+  /** 座位按鈕與名牌跟著 3D 裡的位置（3D 每次鏡頭或人物移動時回報） */
+  function d3Layout(list) {
+    if (!D3.on) return;
+    var box = $('#rtseats'); if (!box) return;
+    if (!D3.map) {
+      D3.map = {};
+      $$('.rt-seat', box).forEach(function (el) { var id = el.getAttribute('data-id'); (D3.map[id] = D3.map[id] || {}).seat = el; });
+      $$('.rt-sname', box).forEach(function (el) { var id = el.getAttribute('data-id'); (D3.map[id] = D3.map[id] || {}).name = el; });
+    }
+    var many = RT.seatOrder(M).length > 8 ? 23 / 19 : 1;
+    for (var i = 0; i < list.length; i++) {
+      var s = list[i], m = D3.map[s.id]; if (!m) continue;
+      var x = s.x.toFixed(1), y = (s.y - D3.oy).toFixed(1), sc = (s.s * (s.you ? 1 : many)).toFixed(3);
+      if (m.seat) { m.seat.style.setProperty('--x', x); m.seat.style.setProperty('--y', y); m.seat.style.setProperty('--s', sc); m.seat.style.zIndex = Math.round(s.y) + 1; m.seat.setAttribute('data-x', x); m.seat.classList.toggle('off', !s.visible); }
+      if (m.name) { m.name.style.setProperty('--x', x); m.name.style.setProperty('--y', y); m.name.style.setProperty('--s', sc); m.name.classList.toggle('off', !s.visible); m.name.classList.toggle('front', !!s.front); }
+    }
+  }
+  function d3Slow() {
+    if (!D3.on) return;
+    D3.failed = true; d3Stop(); restage();
+    RT.toast('這台裝置跑立體會議室比較吃力，已換回平面畫面');
+  }
+  /** 從 3D 退回 2D 時，把座位重新排回 2D 的位置 */
+  function restage() {
+    var box = $('#rtseats'); if (!box || !M) return;
+    var sh = seatsHtml(), gl = box.querySelector('.rt-glintwrap');
+    box.innerHTML = (gl ? gl.outerHTML : '') + sh.seats + '<div class="rt-snames" aria-hidden="true">' + sh.names + '</div>';
+    D3.map = null; paintSeats();
+  }
+  function set3d(on) {
+    P.d3 = !!on; try { localStorage.setItem('warmth.roundtable.prefs', JSON.stringify(P)); } catch (e) { /* 略過 */ }
+    if (!mounted || !M) return;
+    if (on) { D3.failed = false; d3Start().then(function (ok) { if (ok && D3.ctl) D3.ctl.enter(false); }); }
+    else { d3Stop(); restage(); }
+  }
 
   // ---------- 小工具 ----------
   function mem(id) { return RT.memOf(M, id) || { id: id, name: '來賓' }; }
@@ -524,7 +641,7 @@
   function roomCls() {
     var w = M.scene === 'rain' || (M.scene === 'ocean' && M.weather === 'rain');
     return 'rt-room rt-sc scene-' + M.scene + ' light-' + RT.lightOf(M) + (w ? ' weather-rain' : '') + ' v-' + E.view + (E.mode === 'replay' ? ' replay' : '') + (RT.seatOrder(M).length > 8 ? ' many' : '') +
-      ((E.mode === 'replay' ? E.rpPaused : M.status === 'paused') ? ' is-paused' : '');
+      ((E.mode === 'replay' ? E.rpPaused : M.status === 'paused') ? ' is-paused' : '') + (D3.on ? ' d3' : D3.wait ? ' d3-wait' : '');
   }
   function roomHtml() {
     var vi = Math.max(0, VIEWS.map(function (v) { return v[0]; }).indexOf(E.view));
@@ -583,6 +700,7 @@
     return fr;
   }
   function seatIn(fresh) {
+    if (D3.on && D3.ctl) return D3.ctl.enter(fresh);
     var seats = $$('.rt-seat', $('#rtseats')), names = $$('.rt-sname', $('#rtseats')), n = seats.length;
     if (RT.calm()) return Promise.resolve();
     if (!fresh) { seats.concat(names).forEach(function (el, i) { if (el.animate) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, delay: (i % n) * 35, easing: 'ease-out', fill: 'backwards' }); }); return Promise.resolve(); }
@@ -633,6 +751,7 @@
       if (se) { var sx = parseFloat(se.style.getPropertyValue('--x')), sy = parseFloat(se.style.getPropertyValue('--y')); gl.style.transform = 'translate3d(' + (TBL.cx + (sx - TBL.cx) * 0.6).toFixed(1) + 'px,' + (TBL.cy + (sy - TBL.cy) * 0.55).toFixed(1) + 'px,0)'; }
       gl.classList.toggle('on', !!se);
     }
+    d3Push();
   }
   function statusInfo() {
     if (E.mode === 'replay') return ['replay', E.rpPaused ? '回放暫停' : '回放中'];
@@ -865,11 +984,12 @@
     if (!RT.calm()) { root.classList.add('entering'); setTimeout(function () { root.classList.remove('entering'); }, 820); }
     paintAll();
     var fresh = E.fresh; E.fresh = false;
-    if (E.mode === 'replay') { seatIn(false); E.gapT = setTimeout(tick, 900); }
+    var d3p = d3Start(), mid = M.id;                      // 立體會議室：載好才入座（等太久就先用 2D）
+    if (E.mode === 'replay') { d3p.then(function () { if (mounted && M && M.id === mid) seatIn(false); }); E.gapT = setTimeout(tick, 900); }
     else if (fresh) {
       E.phase = 'seating'; paintAll();
       startClock();
-      seatIn(true).then(function () {
+      d3p.then(function () { return mounted && M && M.id === mid ? seatIn(true) : null; }).then(function () {
         if (!M || !mounted) return;
         if (M.plan.stage === 'seating') { M.plan.stage = 'open'; M.plan.order = orderFor(1); RT.saveSoon(M); }
         // 入座完直接交給主持人準備開場，不閃過「桌邊很安靜」的中間畫面
@@ -877,7 +997,7 @@
         else { if (E.phase === 'seating') E.phase = 'idle'; paintAll(); }
       });
     } else {
-      seatIn(false);
+      d3p.then(function () { if (mounted && M && M.id === mid) seatIn(false); });
       if (M.plan.stage === 'seating') { M.plan.stage = 'open'; M.plan.order = orderFor(1); }
       if (M.status === 'live') { startClock(); if (!E.busy && E.phase !== 'error') E.gapT = setTimeout(tick, 900); }
       if (M.status === 'done') E.phase = 'done';
@@ -886,8 +1006,9 @@
     ambient();
   }
   function unmount() {
-    if (!mounted) return;
+    if (!mounted) { d3Stop(); return; }
     mounted = false;
+    d3Stop();
     clearTimeout(E.gapT); stopVoice();
     if (E.rev && !E.rev.fin) finishRev();
     if (E.atlas) { E.atlas.destroy(); E.atlas = null; }
@@ -930,6 +1051,7 @@
         var root = $('#rtroom'); if (root) { root.className = roomCls(); }
         $$('.rt-vtabs [role="tab"]').forEach(function (t, k) { var on = t.getAttribute('data-v') === E.view; t.setAttribute('aria-selected', String(on)); if (on) t.parentNode.style.setProperty('--vi', k); });
         var pane = $('#rtpane'); if (pane && !RT.calm()) { pane.classList.remove('swap'); void pane.offsetWidth; pane.classList.add('swap'); }
+        if (D3.on && D3.ctl) D3.ctl.view(E.view);
         paintPane(true); break;
       case 'r-seat': case 'r-designate':
         if (E.mode === 'replay') break;
@@ -953,7 +1075,7 @@
         clearTimeout(E.gapT); if (!E.busy) tick(); break;
       case 'r-end': endFlow(); break;
       case 'r-end-yes': endYes(); break;
-      case 'r-discard': var did = M.id; RT.closeSheet(); M.status = 'paused'; var mm = M; M = null; resetE(); mounted = false; if (SND) SND.stop(); RT.store.del(did); void mm; RT.toast('已捨棄這場會議'); RT.go('lobby'); break;
+      case 'r-discard': var did = M.id; RT.closeSheet(); M.status = 'paused'; var mm = M; M = null; resetE(); mounted = false; d3Stop(); if (SND) SND.stop(); RT.store.del(did); void mm; RT.toast('已捨棄這場會議'); RT.go('lobby'); break;
       case 'r-archive': archive(); break;
       case 'r-hand': if (E.pendingUser) { E.pendingUser = null; E.hand = false; RT.toast('已放下手'); paintAll(); } else handSheet(); break;
       case 'r-hand-down': E.hand = false; E.pendingUser = null; E.draft = ''; RT.closeSheet(); paintAll(); break;
@@ -980,7 +1102,10 @@
     addNote: addNote,
     ambient: ambient, stopVoice: stopVoice,
     voiceVolume: function (v) { try { if (audioEl) audioEl.volume = v; } catch (e) { /* 略過 */ } },
-    restyle: function () { var r = $('#rtroom'); if (r) r.className = roomCls(); },
+    restyle: function () { var r = $('#rtroom'); if (r) r.className = roomCls(); if (D3.on && D3.ctl && M) D3.ctl.look({ light: RT.lightOf(M), weather: M.weather }); },
+    set3d: set3d, is3d: function () { return !!D3.on; },
+    calm: function () { if (D3.ctl) D3.ctl.calm(RT.calm()); },
+    preload3d: function (scene) { if (d3Enabled()) d3Load().then(function (R3) { if (R3 && R3.supported && R3.preload) R3.preload(scene); }).catch(function () { /* 進會議室時再試 */ }); },
     atlasSelect: function (id) { if (E.atlas) E.atlas.select(id); },
     hidden: function () { if (mounted && M && E.mode === 'live' && M.status === 'live') pauseMeeting(true); stopVoice(); if (SND) SND.stop(); if (E.mode === 'replay') { E.rpPaused = true; clearTimeout(E.gapT); paintAll(); } },
     shown: function () { if (mounted) ambient(); },

@@ -47,7 +47,7 @@
   var K = { M: 'warmth.roundtable.meetings', SEQ: 'warmth.roundtable.seq', P: 'warmth.roundtable.prefs', SAVED: 'warmth.roundtable.saved', DRAFT: 'warmth.roundtable.draft' };
   function lsGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { toast('裝置空間不夠，這次沒有存下來'); return false; } }
-  var PREF_DEF = { amb: true, ambVol: 0.45, voiceVol: 0.9, duckOst: true, calm: false, view: 'table' };
+  var PREF_DEF = { amb: true, ambVol: 0.45, voiceVol: 0.9, duckOst: true, calm: false, view: 'table', d3: true };
   var P = Object.assign({}, PREF_DEF, lsGet(K.P, {}));
   function savePrefs() { lsSet(K.P, P); }
   var store = {
@@ -602,6 +602,7 @@
     h += '<label class="rt-range"><span>朗讀音量</span><input type="range" min="0" max="100" value="' + Math.round(P.voiceVol * 100) + '" data-in="voiceVol"' + (m && m.rules.speak ? '' : ' disabled') + '></label>';
     h += '<div class="rt-srow"><div><b>發言時降低 App 配樂</b><small>角色說話時，配樂與環境音自動壓低</small></div>' + sw('p-duck', P.duckOst, '發言時降低配樂') + '</div>';
     h += '<div class="rt-srow"><div><b>減少動態</b><small>關掉背景動畫、呼吸與入座動畫' + (MQ_REDUCE.matches ? '（系統已開啟）' : '') + '</small></div>' + sw('p-calm', calm(), '減少動態') + '</div>';
+    h += '<div class="rt-srow"><div><b>立體會議室</b><small>' + (typeof window.WebGL2RenderingContext === 'undefined' ? '這個裝置不支援，會用平面畫面' : '圓桌與場景用 3D 呈現；關掉會換回平面畫面，比較省電') + '</small></div>' + sw('p-d3', P.d3 !== false, '立體會議室') + '</div>';
     if (m && m.status !== 'archived') {
       h += '<div class="rt-sec-k"><span>場景光線</span><small>LIGHT</small></div>' + seg('p-light', m.light || 'auto', D.LIGHTS);
       if (m.scene === 'ocean') h += '<div class="rt-sec-k"><span>天氣</span><small>WEATHER</small></div>' + seg('p-weather', m.weather || 'clear', [['clear', '晴'], ['rain', '雨']]);
@@ -767,7 +768,7 @@
       // 建立流程
       case 'c-back': readTopic(); if (S.step > 1) { S.step--; go('create'); } else { S.draft = null; go('lobby'); } return;
       case 'c-cancel': S.draft = null; go('lobby'); return;
-      case 'c-next': readTopic(); if (!stepOk(S.step)) return; if (S.step < 4) { S.step++; go('create'); } else startMeeting(); return;
+      case 'c-next': readTopic(); if (!stepOk(S.step)) return; if (S.step < 4) { S.step++; go('create'); if (S.step >= 3 && RT.Room && RT.Room.preload3d) RT.Room.preload3d(S.draft.scene); } else startMeeting(); return;
       case 'c-shuffle': readTopic(); shuffleInsp(); go('create', { keep: true }); return;
       case 'c-insp': var t = D.TOPICS[+b.getAttribute('data-i')]; S.draft.topic = t.q; S.draft.short = t.t; S.draft.en = t.en; S.draft.format = t.f; go('create', { keep: true }); return;
       case 'c-format': readTopic(); S.draft.format = v; go('create', { keep: true }); return;
@@ -819,7 +820,8 @@
       case 'p-amb': P.amb = !P.amb; savePrefs(); if (RT.Room.ambient) RT.Room.ambient(); openSheet(soundSheet(), 'sound'); if (S.view === 'lobby') render(true); return;
       case 'p-speak': var mr = RT.Room.meeting(); if (mr) { mr.rules.speak = !mr.rules.speak; saveSoon(mr); if (!mr.rules.speak && RT.Room.stopVoice) RT.Room.stopVoice(); } else toast('朗讀在建立會議的「規則」設定'); openSheet(soundSheet(), 'sound'); return;
       case 'p-duck': P.duckOst = !P.duckOst; savePrefs(); openSheet(soundSheet(), 'sound'); return;
-      case 'p-calm': P.calm = !calm(); if (MQ_REDUCE.matches && !P.calm) toast('系統的「減少動態」還開著'); savePrefs(); applyCalm(); openSheet(soundSheet(), 'sound'); return;
+      case 'p-calm': P.calm = !calm(); if (MQ_REDUCE.matches && !P.calm) toast('系統的「減少動態」還開著'); savePrefs(); applyCalm(); if (RT.Room && RT.Room.calm) RT.Room.calm(); openSheet(soundSheet(), 'sound'); return;
+      case 'p-d3': P.d3 = P.d3 === false; savePrefs(); if (RT.Room && RT.Room.set3d) RT.Room.set3d(P.d3); openSheet(soundSheet(), 'sound'); return;
       case 'p-light': var ml = RT.Room.meeting(); if (ml) { ml.light = v; saveSoon(ml); RT.Room.restyle(); } openSheet(soundSheet(), 'sound'); return;
       case 'p-weather': var mw = RT.Room.meeting(); if (mw) { mw.weather = v; saveSoon(mw); RT.Room.restyle(); RT.Room.ambient(); } openSheet(soundSheet(), 'sound'); return;
     }
@@ -835,7 +837,7 @@
   document.addEventListener('wos:shown', function () { if (RT.Room && RT.Room.shown) RT.Room.shown(); });
   // 整個分頁被切到背景（換 App、鎖螢幕）也先暫停，回來時由使用者按「繼續」
   document.addEventListener('visibilitychange', function () { if (!RT.Room) return; if (document.hidden) { if (RT.Room.hidden) RT.Room.hidden(); } else if (RT.Room.shown) RT.Room.shown(); });
-  try { MQ_REDUCE.addEventListener('change', applyCalm); } catch (e) { /* 略過 */ }
+  try { MQ_REDUCE.addEventListener('change', function () { applyCalm(); if (RT.Room && RT.Room.calm) RT.Room.calm(); }); } catch (e) { /* 略過 */ }
 
   // ---------- 啟動 ----------
   function boot() {
