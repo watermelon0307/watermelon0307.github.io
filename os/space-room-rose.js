@@ -44,7 +44,7 @@ const CFG = {
   shell: {
     walls: [{ glb: 'shell_back', pos: [0, 0, -3.12], ry: 0, n: [0, -1], id: 'back' }, { glb: 'shell_front', pos: [0, 0.003, 3.12], ry: PI, n: [0, 1], id: 'front' },
       { glb: 'shell_left', pos: [-3.82, 0.003, 0], ry: PI / 2, n: [-1, 0], id: 'left' }, { glb: 'shell_right', pos: [3.82, 0.003, 0], ry: -PI / 2, n: [1, 0], id: 'right' }],
-    floor: 'floor', rug: 'rug', rugAt: [-0.35, 0.01, -0.2], statics: [{ glb: 'deco' }],
+    floor: 'floor', rug: 'rug', rugAt: [0.05, 0.01, -0.15], statics: [{ glb: 'deco' }],
     window: { pos: [-0.9, 1.95, -2.9], size: [1.6, 1.9] }, door: { pos: [-3.66, 1.05, 0.9], size: [0.3, 2.2, 1.2], wall: 'left', leaf: 'SM_WallC_door' }
   },
   env: 'candle', exposure: 1.32, exposureNight: 0.26, envIntensity: 0.85, envNight: 0.7, ringCol: '#ffd9a0', puffCol: '#ffd9b0', starCol: '#ffd9a0', mirrorGlow: '#ffe2c0',
@@ -55,7 +55,8 @@ const CFG = {
     fillCfg: { sky: '#8a3a56', ground: '#241016', intensity: 1.0 }, sunCfg: { color: '#ffc9a0', intensity: 2.0 }, spotCfg: { color: '#ffcf9a', intensity: 26, angle: 0.5 },
     points: {
       candle: { pos: [-1.7, 1.9, 0.45], color: '#ffa850', intensity: 9, distance: 7.5, base: 11 },
-      dome: { pos: [2.75, 1.7, 0.05], color: '#ff6a8a', intensity: 5, distance: 5.5, base: 7 },
+      dome: { pos: [0.05, 1.7, -0.15], color: '#ff6a8a', intensity: 5, distance: 5.5, base: 7 },
+      nook: { pos: [2.5, 1.5, -0.4], color: '#ffc27a', intensity: 4, distance: 5, base: 5 },
       desk: { pos: [-3.0, 1.45, -0.6], color: '#ffc98a', intensity: 3, distance: 5, base: 4 },
       vanity: { pos: [-3.0, 1.5, 2.4], color: '#ffd9b0', intensity: 3, distance: 4.5, base: 3.6 },
       cab: { pos: [3.1, 2.0, -2.3], color: '#ffe0a0', intensity: 2.5, distance: 3.5, base: 3 },
@@ -102,10 +103,13 @@ const CFG = {
   names: { sofa: '切斯特沙發', coffee: '金腳茶几', chair: '尖拱轉椅', desk: '雕花書桌', wardrobe: '哥德衣櫃', cabinet: '玻璃展示櫃', tv: '歌劇電視', kitchen: '大理石吧台', vanity: '燭光梳妝台', vstool: '絲絨圓凳', easel: '畫架', mailbox: '金鑄郵筒', toybox: '寶箱', petbed: '玻璃罩寵物窩', cstool: '水晶球底座', radio: '留聲機', crystal: '水晶球' },
   tips: { radio: '轉動曲柄，唱片慢慢轉起來。點一下開關音樂。', tv: '尖拱的邊框裡，螢幕像一扇小窗亮起。', toybox: '雕花寶箱打開，小東西一件件彈出來。', crystal: '水晶球裡浮起星塵。占卜準備中。', petbed: '玻璃罩掀開，寵物探出頭。', vanity: '鏡子旁的燈泡一顆顆亮起。' },
   heroes: [
-    { id: 'rosedome', glb: 'rosedome', name: '玻璃薔薇', kind: 'floor', fp: [1.7, 1.7], home: { x: 2.75, z: 0.05, ry: 0 }, tip: '玻璃罩裡的薔薇。點一下，花瓣一層層綻放。', focus: 7.5 },
+    { id: 'rosedome', glb: 'rosedome', name: '玻璃薔薇', kind: 'floor', fp: [1.7, 1.7], home: { x: 0.05, z: -0.15, ry: 0 }, tip: '玻璃罩裡的薔薇。點一下，花瓣一層層綻放。', focus: 7.5 },
     { id: 'candelabra', glb: 'candelabra', name: '五燭台', kind: 'floor', fp: [0.7, 0.7], home: { x: -1.7, z: 0.45, ry: 0 }, tip: '點一下，點燃蠟燭。長按可以一次全熄滅。', focus: 6.5 }
   ],
-  home: { coffee: { x: -0.5, z: -0.45 }, cstool: { x: 0.35, z: 0.6 }, toybox: { x: -1.55, z: 2.3, ry: 0.15 }, petbed: { x: 0.9, z: 2.15, ry: -0.2 }, easel: { x: -1.75, z: 1.45, ry: 0.35 } },
+  // 格局（夜宴沙龍）：玻璃薔薇在房間正中央的地毯上、吊燈正下方；茶几、留聲機與水晶球移到右側成一個角落；吧台貼著右牆
+  home: { coffee: { x: 2.5, z: -0.72 }, cstool: { x: 2.1, z: 0.55 }, kitchen: { x: 3.18, z: 1.66, ry: -PI / 2 }, wardrobe: { x: -2.8, z: -2.67 },
+    toybox: { x: -1.6, z: 2.3, ry: 0.15 }, petbed: { x: 0.95, z: 2.15, ry: -0.2 }, easel: { x: -1.8, z: 1.5, ry: 0.35 } },
+  scale: { wardrobe: 1.05, sofa: 1.03, kitchen: 0.95, cabinet: 1.04 },
   drop: ['aquarium'],
   audioHero: 'candelabra',
   async outside({ ctx, W3D, T }) {
@@ -130,6 +134,7 @@ const CFG = {
     const vs = vista(T, W3D, g, { size: [1024, 820], panels: [{ pos: [-0.9, 1.75, -3.55], w: 3.0, h: 2.4 }, { pos: [-4.2, 1.9, -1.6], ry: PI / 2, w: 3.0, h: 2.4 }], paintDay: (c, w, h) => spires(c, w, h, false), paintNight: (c, w, h) => spires(c, w, h, true) });
     const fogDay = new T.Color('#3a1018'), fogNight = new T.Color('#0a0610'), fc = new T.Color();
     return {
+      vista: vs,
       fogColor: new T.Color('#3a1018'),
       update(dt, t, live, wx) { vs.update(live.night); sky.update(live.night, wx.flash, t); moon.material.opacity = 0.35 + 0.6 * live.night; moonDisc.material.color.set('#fff0d6').lerp(fogDay, 1 - (0.3 + 0.7 * live.night)); fc.copy(fogDay).lerp(fogNight, live.night); this.fogColor.copy(fc); petals.update(dt, t, 0.2); petals.pts.material.opacity = 0.85 * (1 - wx.rain * 0.7); halo.set(1 - live.night * 0.55, t); },
       dispose() { petals.dispose(); vs.dispose(); ctx.scene.remove(g); }
@@ -218,6 +223,6 @@ export default {
     bounds: { min: [-4, 0, -3.6], max: [4, 2.6, 3.6] },
     intro: { from: { pos: [2.6, 2.4, 1.2], look: [1.0, 1.3, -0.3], fov: 44 }, fromShort: { pos: [5.0, 11.0, 9.8], look: [0, 0.9, 0.3], fov: 44 } }
   },
-  dir: 'rose', matTable: CFG.mats, canon: CFG.canon,
+  dir: 'rose', matTable: CFG.mats, canon: CFG.canon, layoutV: 2,
   build(ctx) { return buildRoom(ctx, CFG); }
 };

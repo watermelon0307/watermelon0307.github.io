@@ -18,7 +18,7 @@ export function instanced(T, model, mats, colors) {
   return { group, ims };
 }
 
-export async function buildSea(ctx, ld) {
+export async function buildSea(ctx, ld, baker) {
   const { W3D, T } = ctx, Q = W3D.Q, R = rngf(4242), dens = Math.max(0.5, Q.density);
   const g = new T.Group(); g.name = 'sea'; g.userData.noPick = true; ctx.scene.add(g);
   const night = { v: 0 };
@@ -70,6 +70,8 @@ export async function buildSea(ctx, ld) {
     if (!ms.length) continue;
     const mdl = await ld(name); const inst = instanced(T, mdl, ms, cols); inst.group.userData.noPick = true; g.add(inst.group); decorGroups.push(inst.group);
   }
+  // 珊瑚、礁石、貝殼都不會動：壓成一個頂點色 mesh（五種各一個 draw call → 一個）
+  if (baker && decorGroups.length) { const all = []; decorGroups.forEach((gr) => gr.children.forEach((c) => all.push(c))); const fm = baker.flatten(g, all, { name: 'reef', receive: false }); if (fm) { fm.frustumCulled = false; decorGroups.forEach((gr) => g.remove(gr)); decorGroups.length = 0; } }
 
   // —— 海草（會搖） —— //
   const kn = Math.round(80 * dens), kg = new T.PlaneGeometry(0.34, 3.2, 1, 7); kg.translate(0, 1.6, 0);
@@ -124,7 +126,7 @@ export async function buildSea(ctx, ld) {
   const jellies = [];
   for (let i = 0; i < (Q.tier === 'low' ? 1 : Q.tier === 'mid' ? 2 : 3); i++) {
     const mdl = await ld('jelly'), s = 1.4 + R() * 1.4, a = R() * 6.28, r = 7 + R() * 8;
-    mdl.scale.setScalar(s); mdl.position.set(Math.cos(a) * r, 2.5 + R() * 5, Math.sin(a) * r - 3); mdl.userData.noPick = true; g.add(mdl);
+    mdl.scale.setScalar(s); mdl.position.set(Math.cos(a) * r, 2.5 + R() * 5, Math.sin(a) * r - 3); mdl.userData.noPick = true; mdl.traverse((o) => { o.castShadow = false; }); g.add(mdl);
     jellies.push({ g: mdl, bell: mdl.getObjectByName('SM_Jelly_bell'), tent: mdl.getObjectByName('SM_Jelly_tentacles'), core: mdl.getObjectByName('SM_Jelly_core'), s, ph: R() * 6, a, r, w: 0.01 + R() * 0.02, y0: mdl.position.y });
   }
   const SKY = { day: { top: '#2aa3d4', mid: '#093f7c', bot: '#031a3c', fog: '#08356a' }, night: { top: '#0d2e60', mid: '#06173a', bot: '#020b1e', fog: '#05122c' } };

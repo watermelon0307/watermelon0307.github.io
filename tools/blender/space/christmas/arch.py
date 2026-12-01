@@ -297,7 +297,7 @@ def build_deco():
     rnd = random.Random(12)
     ps = []
     # 劈好的木柴堆（右牆邊）：疊三層
-    lx, lz = 3.35, -1.5
+    lx, lz = 1.3, 2.68     # 第二階段：木柴堆搬到前面中間（右牆邊改放廚房）
     for row in range(3):
         for k in range(4 - row):
             c = cyl('lg', 0.1, 0.9, (0, 0, 0), 'walnut_beam', 12, uv=0.4)
@@ -305,14 +305,14 @@ def build_deco():
             ps.append(c)
     ps = [p for p in ps]
     # 小聖誕樹（盆栽）兩棵
-    ps += pine_tree(3.1, 2.55, 1.05, 0.34)
-    ps += pine_tree(-3.15, 2.9, 0.8, 0.28)
+    ps += pine_tree(2.38, -1.72, 1.05, 0.34)
+    ps += pine_tree(-2.48, 2.86, 0.8, 0.26)
     # 雪橇靠在左牆旁（地面小物）
     # 紅色格紋毯子堆在地板上，旁邊的馬克杯
     for i, (x, z, c) in enumerate(((-1.7, 0.4, 'felt_red'), )):
         pass
     # 地板燈籠 x3、禮物小盒 x3
-    for (x, z) in ((-0.3, -1.65), (2.6, 0.95), (-3.2, 1.45)):
+    for (x, z) in ((-0.3, -1.65), (0.5, -1.95), (-3.3, -0.55)):
         ps += lantern(x, z, 0.0, 1.4)
     for (x, z, s, c) in ((0.2, 2.35, 0.2, 'ceramic_red'), (0.5, 2.5, 0.16, 'ceramic_green'), (-0.1, 2.65, 0.14, 'ceramic_gold')):
         b = rbox('gb', (s, s, s * 0.9), (x, z, s * 0.45), c, bev=0.008, uv=0.3)
@@ -320,7 +320,7 @@ def build_deco():
         ps.append(rbox('rb', (s + 0.01, 0.025, s * 0.92), (x, z, s * 0.46), 'ribbon_gold', bev=0.004, uv=None))
         ps.append(rbox('rb2', (0.025, s + 0.01, s * 0.92), (x, z, s * 0.46), 'ribbon_gold', bev=0.004, uv=None))
     # 小雪人（右前角落）
-    sx, sz = 3.3, 1.3
+    sx, sz = 3.36, 0.56
     for (r, h) in ((0.2, 0.2), (0.15, 0.5), (0.11, 0.76)):
         ps.append(B.uvsphere('sm', r, (sx, sz, h), 16, 10, 'snow_cap'))
     ps.append(B.uvsphere('eye', 0.012, (sx - 0.04, sz + 0.1, 0.8), 6, 4, 'lacquer_pine'))

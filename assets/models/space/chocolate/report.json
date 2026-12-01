@@ -2561,53 +2561,87 @@
   "objects": [
    {
     "name": "SM_Rug",
-    "tris": 1728,
-    "verts": 1010,
-    "faces": 1008,
-    "non_manifold_edges": 288,
-    "boundary_edges": 288,
-    "ngons": 0,
+    "tris": 92,
+    "verts": 48,
+    "faces": 26,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.262302,
+    "signed_volume": 0.133818,
     "size_m": [
-     3.3077,
-     3.344,
-     0.034
+     3.5,
+     2.4,
+     0.016
     ],
     "min": [
-     -1.6538,
-     -1.672,
+     -1.75,
+     -1.2,
      0.0
     ],
     "max": [
-     1.6538,
-     1.672,
-     0.034
+     1.75,
+     1.2,
+     0.016
     ],
     "materials": [
-     "felt_cream",
-     "felt_pink"
+     "art_rug_letters"
     ],
     "uv": true,
     "scale_applied": true
+   },
+   {
+    "name": "SM_RugEdge",
+    "tris": 92,
+    "verts": 48,
+    "faces": 26,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.087698,
+    "size_m": [
+     3.57,
+     2.47,
+     0.01
+    ],
+    "min": [
+     -1.785,
+     -1.235,
+     0.0
+    ],
+    "max": [
+     1.785,
+     1.235,
+     0.01
+    ],
+    "materials": [
+     "felt_cream"
+    ],
+    "uv": false,
+    "scale_applied": true
    }
   ],
-  "issues": [],
+  "issues": [
+   "SM_Rug：材質名稱 art_rug_letters 不在對照表（網頁端要自己處理）"
+  ],
   "glb": {
    "file": "rug.glb",
-   "bytes": 58608,
-   "kb": 57.2,
-   "tris": 1728,
-   "verts": 1442,
-   "meshes": 1,
+   "bytes": 7796,
+   "kb": 7.6,
+   "tris": 184,
+   "verts": 192,
+   "meshes": 2,
    "primitives": 2,
    "materials": [
-    "felt_cream",
-    "felt_pink"
+    "art_rug_letters",
+    "felt_cream"
    ],
    "nodes": [
-    "SM_Rug"
+    "SM_Rug",
+    "SM_RugEdge"
    ],
    "extensions": [],
    "images": 0,
@@ -2617,18 +2651,18 @@
     "TEXCOORD_0"
    ],
    "bbox_yup_min": [
-    -1.6538,
+    -1.785,
     0,
-    -1.672
+    -1.235
    ],
    "bbox_yup_max": [
-    1.6538,
-    0.034,
-    1.672
+    1.785,
+    0.016,
+    1.235
    ],
    "generator": "Khronos glTF Blender I/O v5.3.43"
   },
-  "seconds": 0.07
+  "seconds": 0.06
  },
  "wall_a": {
   "objects": [
@@ -3013,19 +3047,19 @@
   "objects": [
    {
     "name": "SM_Floor",
-    "tris": 1092,
+    "tris": 1028,
     "verts": 552,
-    "faces": 546,
+    "faces": 386,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
-    "ngons": 0,
+    "ngons": 8,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 24.753841,
+    "signed_volume": 24.859478,
     "size_m": [
      8.0,
      6.6,
-     0.35
+     0.3545
     ],
     "min": [
      -4.0,
@@ -3035,12 +3069,14 @@
     "max": [
      4.0,
      3.3,
-     0.01
+     0.0145
     ],
     "materials": [
-     "darkWood_cocoa",
+     "lacquer_cocoa",
      "gold_rose",
-     "marble_checker"
+     "marble_checker",
+     "darkWood_cocoa",
+     "ceramic_cream"
     ],
     "uv": true,
     "scale_applied": true
@@ -3049,16 +3085,18 @@
   "issues": [],
   "glb": {
    "file": "floor.glb",
-   "bytes": 43392,
-   "kb": 42.4,
-   "tris": 1092,
-   "verts": 1056,
+   "bytes": 48464,
+   "kb": 47.3,
+   "tris": 1028,
+   "verts": 1168,
    "meshes": 1,
-   "primitives": 3,
+   "primitives": 5,
    "materials": [
-    "darkWood_cocoa",
+    "lacquer_cocoa",
     "gold_rose",
-    "marble_checker"
+    "marble_checker",
+    "darkWood_cocoa",
+    "ceramic_cream"
    ],
    "nodes": [
     "SM_Floor"
@@ -3077,7 +3115,7 @@
    ],
    "bbox_yup_max": [
     4,
-    0.01,
+    0.0145,
     3.3
    ],
    "generator": "Khronos glTF Blender I/O v5.3.43"
@@ -3577,6 +3615,678 @@
    ],
    "generator": "Khronos glTF Blender I/O v5.3.43"
   },
-  "seconds": 0.08
+  "seconds": 0.13
+ },
+ "shell_back": {
+  "objects": [
+   {
+    "name": "SM_WallBack",
+    "tris": 12230,
+    "verts": 6603,
+    "faces": 6877,
+    "non_manifold_edges": 136,
+    "boundary_edges": 0,
+    "ngons": 30,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 5.915633,
+    "size_m": [
+     7.6,
+     0.871,
+     3.2
+    ],
+    "min": [
+     -3.8,
+     -0.751,
+     0.0
+    ],
+    "max": [
+     3.8,
+     0.12,
+     3.2
+    ],
+    "materials": [
+     "plaster_cream",
+     "lacquer_cocoa",
+     "darkWood_milk",
+     "gold_rose",
+     "oak_cream",
+     "ceramic_cream",
+     "ceramic_pink",
+     "ceramic_leaf",
+     "ceramic_berry",
+     "felt_pink",
+     "felt_cream",
+     "paper_cream",
+     "art_menu",
+     "ceramic_mint",
+     "ceramic_butter"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallBack_glass",
+    "tris": 80,
+    "verts": 42,
+    "faces": 23,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.075173,
+    "size_m": [
+     2.3,
+     0.02,
+     1.82
+    ],
+    "min": [
+     -2.05,
+     -0.01,
+     0.98
+    ],
+    "max": [
+     0.25,
+     0.01,
+     2.8
+    ],
+    "materials": [
+     "clearGlass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "SM_WallBack：材質名稱 art_menu 不在對照表（網頁端要自己處理）",
+   "檔案 554 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "shell_back.glb",
+   "bytes": 567692,
+   "kb": 554.4,
+   "tris": 12310,
+   "verts": 14963,
+   "meshes": 2,
+   "primitives": 16,
+   "materials": [
+    "plaster_cream",
+    "lacquer_cocoa",
+    "darkWood_milk",
+    "gold_rose",
+    "oak_cream",
+    "ceramic_cream",
+    "ceramic_pink",
+    "ceramic_leaf",
+    "ceramic_berry",
+    "felt_pink",
+    "felt_cream",
+    "paper_cream",
+    "art_menu",
+    "ceramic_mint",
+    "ceramic_butter",
+    "clearGlass"
+   ],
+   "nodes": [
+    "SM_WallBack",
+    "SM_WallBack_glass"
+   ],
+   "extensions": [
+    "KHR_materials_transmission"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.8,
+    0,
+    -0.12
+   ],
+   "bbox_yup_max": [
+    3.8,
+    3.2,
+    0.751
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 1.86
+ },
+ "shell_left": {
+  "objects": [
+   {
+    "name": "SM_WallLeft",
+    "tris": 12316,
+    "verts": 6464,
+    "faces": 6758,
+    "non_manifold_edges": 136,
+    "boundary_edges": 0,
+    "ngons": 44,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 4.258002,
+    "size_m": [
+     6.24,
+     0.851,
+     3.305
+    ],
+    "min": [
+     -3.12,
+     -0.731,
+     -0.105
+    ],
+    "max": [
+     3.12,
+     0.12,
+     3.2
+    ],
+    "materials": [
+     "plaster_cream",
+     "lacquer_cocoa",
+     "darkWood_milk",
+     "gold_rose",
+     "oak_cream",
+     "ceramic_cream",
+     "ceramic_pink",
+     "ceramic_leaf",
+     "ceramic_berry",
+     "felt_pink",
+     "felt_cream",
+     "ceramic_mint",
+     "ceramic_butter"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallLeft_glass",
+    "tris": 80,
+    "verts": 42,
+    "faces": 23,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.06103,
+    "size_m": [
+     1.9,
+     0.02,
+     1.77
+    ],
+    "min": [
+     0.85,
+     -0.01,
+     0.98
+    ],
+    "max": [
+     2.75,
+     0.01,
+     2.75
+    ],
+    "materials": [
+     "clearGlass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallC_door",
+    "tris": 1296,
+    "verts": 664,
+    "faces": 627,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.169889,
+    "size_m": [
+     1.023,
+     0.155,
+     2.15
+    ],
+    "min": [
+     -1.0615,
+     -0.2,
+     -0.05
+    ],
+    "max": [
+     -0.0385,
+     -0.045,
+     2.1
+    ],
+    "materials": [
+     "darkWood_milk",
+     "lacquer_cocoa",
+     "gold_rose",
+     "clearGlass"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "檔案 553 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "shell_left.glb",
+   "bytes": 566328,
+   "kb": 553.1,
+   "tris": 13692,
+   "verts": 14656,
+   "meshes": 3,
+   "primitives": 18,
+   "materials": [
+    "darkWood_milk",
+    "lacquer_cocoa",
+    "gold_rose",
+    "clearGlass",
+    "plaster_cream",
+    "oak_cream",
+    "ceramic_cream",
+    "ceramic_pink",
+    "ceramic_leaf",
+    "ceramic_berry",
+    "felt_pink",
+    "felt_cream",
+    "ceramic_mint",
+    "ceramic_butter"
+   ],
+   "nodes": [
+    "SM_WallC_door",
+    "SM_WallLeft",
+    "SM_WallLeft_glass",
+    "SOCKET_center"
+   ],
+   "extensions": [
+    "KHR_materials_transmission"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.12,
+    -0.105,
+    -0.12
+   ],
+   "bbox_yup_max": [
+    3.12,
+    3.2,
+    0.731
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 1.31
+ },
+ "shell_right": {
+  "objects": [
+   {
+    "name": "SM_WallRight",
+    "tris": 10416,
+    "verts": 5462,
+    "faces": 5706,
+    "non_manifold_edges": 128,
+    "boundary_edges": 0,
+    "ngons": 42,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 4.409342,
+    "size_m": [
+     6.24,
+     0.751,
+     3.2
+    ],
+    "min": [
+     -3.12,
+     -0.631,
+     0.0
+    ],
+    "max": [
+     3.12,
+     0.12,
+     3.2
+    ],
+    "materials": [
+     "plaster_cream",
+     "lacquer_cocoa",
+     "darkWood_milk",
+     "gold_rose",
+     "oak_cream",
+     "ceramic_cream",
+     "ceramic_pink",
+     "ceramic_leaf",
+     "ceramic_berry",
+     "felt_pink",
+     "felt_cream"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallRight_glass",
+    "tris": 160,
+    "verts": 84,
+    "faces": 46,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.091019,
+    "size_m": [
+     4.6,
+     0.02,
+     1.67
+    ],
+    "min": [
+     -2.3,
+     -0.01,
+     0.98
+    ],
+    "max": [
+     2.3,
+     0.01,
+     2.65
+    ],
+    "materials": [
+     "clearGlass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "檔案 441 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "shell_right.glb",
+   "bytes": 451424,
+   "kb": 440.8,
+   "tris": 10576,
+   "verts": 11784,
+   "meshes": 2,
+   "primitives": 12,
+   "materials": [
+    "plaster_cream",
+    "lacquer_cocoa",
+    "darkWood_milk",
+    "gold_rose",
+    "oak_cream",
+    "ceramic_cream",
+    "ceramic_pink",
+    "ceramic_leaf",
+    "ceramic_berry",
+    "felt_pink",
+    "felt_cream",
+    "clearGlass"
+   ],
+   "nodes": [
+    "SM_WallRight",
+    "SM_WallRight_glass"
+   ],
+   "extensions": [
+    "KHR_materials_transmission"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.12,
+    0,
+    -0.12
+   ],
+   "bbox_yup_max": [
+    3.12,
+    3.2,
+    0.631
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.88
+ },
+ "shell_front": {
+  "objects": [
+   {
+    "name": "SM_WallFront",
+    "tris": 15182,
+    "verts": 7935,
+    "faces": 8245,
+    "non_manifold_edges": 208,
+    "boundary_edges": 0,
+    "ngons": 67,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 5.04881,
+    "size_m": [
+     7.6,
+     0.801,
+     3.2
+    ],
+    "min": [
+     -3.8,
+     -0.681,
+     0.0
+    ],
+    "max": [
+     3.8,
+     0.12,
+     3.2
+    ],
+    "materials": [
+     "plaster_cream",
+     "lacquer_cocoa",
+     "darkWood_milk",
+     "gold_rose",
+     "oak_cream",
+     "ceramic_cream",
+     "ceramic_pink",
+     "ceramic_leaf",
+     "ceramic_berry",
+     "felt_pink",
+     "felt_cream"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_WallFront_glass",
+    "tris": 240,
+    "verts": 126,
+    "faces": 69,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 6,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.148444,
+    "size_m": [
+     6.2,
+     0.02,
+     1.77
+    ],
+    "min": [
+     -3.1,
+     -0.01,
+     0.98
+    ],
+    "max": [
+     3.1,
+     0.01,
+     2.75
+    ],
+    "materials": [
+     "clearGlass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "檔案 625 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "shell_front.glb",
+   "bytes": 639800,
+   "kb": 624.8,
+   "tris": 15422,
+   "verts": 16771,
+   "meshes": 2,
+   "primitives": 12,
+   "materials": [
+    "plaster_cream",
+    "lacquer_cocoa",
+    "darkWood_milk",
+    "gold_rose",
+    "oak_cream",
+    "ceramic_cream",
+    "ceramic_pink",
+    "ceramic_leaf",
+    "ceramic_berry",
+    "felt_pink",
+    "felt_cream",
+    "clearGlass"
+   ],
+   "nodes": [
+    "SM_WallFront",
+    "SM_WallFront_glass"
+   ],
+   "extensions": [
+    "KHR_materials_transmission"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -3.8,
+    0,
+    -0.12
+   ],
+   "bbox_yup_max": [
+    3.8,
+    3.2,
+    0.681
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 1.56
+ },
+ "deco": {
+  "objects": [
+   {
+    "name": "SM_ChocoDeco",
+    "tris": 20280,
+    "verts": 10437,
+    "faces": 10162,
+    "non_manifold_edges": 24,
+    "boundary_edges": 24,
+    "ngons": 86,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.457379,
+    "size_m": [
+     6.22,
+     4.82,
+     2.2464
+    ],
+    "min": [
+     -2.4,
+     -3.0,
+     -0.02
+    ],
+    "max": [
+     3.82,
+     1.82,
+     2.2264
+    ],
+    "materials": [
+     "darkWood_milk",
+     "lacquer_cocoa",
+     "gold_rose",
+     "darkWood_cocoa",
+     "felt_pink",
+     "paper_cream",
+     "ceramic_berry",
+     "ceramic_cream",
+     "ceramic_pink",
+     "ceramic_mint",
+     "felt_cream",
+     "plastic_berry",
+     "opticalGlass",
+     "ceramic_butter",
+     "ceramic_lilac",
+     "ceramic_leaf"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "檔案 614 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "deco.glb",
+   "bytes": 628248,
+   "kb": 613.5,
+   "tris": 20280,
+   "verts": 15346,
+   "meshes": 1,
+   "primitives": 16,
+   "materials": [
+    "darkWood_milk",
+    "lacquer_cocoa",
+    "gold_rose",
+    "darkWood_cocoa",
+    "felt_pink",
+    "paper_cream",
+    "ceramic_berry",
+    "ceramic_cream",
+    "ceramic_pink",
+    "ceramic_mint",
+    "felt_cream",
+    "plastic_berry",
+    "opticalGlass",
+    "ceramic_butter",
+    "ceramic_lilac",
+    "ceramic_leaf"
+   ],
+   "nodes": [
+    "SM_ChocoDeco"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_ior"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -2.4,
+    -0.02,
+    -1.82
+   ],
+   "bbox_yup_max": [
+    3.82,
+    2.2264,
+    3
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.86
  }
 }
