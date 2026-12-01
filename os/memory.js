@@ -494,11 +494,11 @@
   VIEWS.stars = function () {
     var cats = {}; S.active.forEach(function (m) { var k = category(m); cats[k] = (cats[k] || 0) + 1; });
     var h = '<div class="mm-stage" id="mstage"><div class="mm-fallback"></div></div><div class="mm-over">' + tabs() +
-      '<header class="mm-head" style="padding-top:2px"><div class="vol">03 — ' + esc(S.ch.name) + '</div><h2 style="margin-top:6px">記憶關聯圖譜</h2><p style="margin-top:4px;font-size:12px">拖曳旋轉 · 雙指縮放 · 點展品展開 · ' + S.active.length + ' 段記憶</p></header></div>';
+      '<header class="mm-head" style="padding-top:2px"><div class="vol">03 — ' + esc(S.ch.name) + '</div><h2 style="margin-top:6px">記憶關聯圖譜</h2><p style="margin-top:4px;font-size:12px">拖曳旋轉 · 雙指縮放 · 點星星展開 · ' + S.active.length + ' 段記憶</p></header></div>';
     h += '<details class="mm-legend"><summary>VISUAL ENCODING · 圖例<span>⌃</span></summary><div class="mm-cats">' + CATS.map(function (c) { return '<span><i class="mm-lg-dot" style="background:' + c.c + '"></i>' + c.zh + ' ' + (cats[c.k] || 0) + '　</span>'; }).join('') + '</div><table>' +
-      '<tr class="mm-only3d"><td>展品材質</td><td>和記憶展廳同一套：水晶、琥珀、虹彩、霧面、膠卷、黑曜石</td></tr>' +
-      '<tr><td>大小</td><td>記憶重要程度</td></tr><tr><td>光暈顏色</td><td>記憶分類</td></tr><tr><td>連接細線</td><td>記憶之間的關聯（同一天、相近的字詞、同一段的新舊版本）</td></tr>' +
-      '<tr><td>光暈亮度</td><td>確認程度：你確認的最亮</td></tr><tr><td>金色描邊</td><td>你親自收藏</td></tr><tr><td>虛線外圈</td><td>從對話推測、或等你同意</td></tr><tr><td>玻璃圈</td><td>已封存的舊記憶</td></tr></table></details>';
+      '<tr><td>星星大小</td><td>記憶重要程度</td></tr><tr><td>星星顏色</td><td>記憶分類（同一類的背後有同色的星雲）</td></tr><tr><td>實線</td><td>內容有關聯（同一天、相近的字詞、同一段的新舊版本）</td></tr>' +
+      '<tr class="mm-only3d"><td>點線</td><td>同一個分類裡，時間上一前一後的兩段記憶</td></tr><tr class="mm-only3d"><td>同心環</td><td>最重要的記憶</td></tr>' +
+      '<tr><td>亮度</td><td>確認程度：你確認的最亮</td></tr><tr><td>金色描邊</td><td>你親自收藏</td></tr><tr><td>虛線外圈</td><td>從對話推測、或等你同意</td></tr><tr><td>玻璃圈</td><td>已封存的舊記憶</td></tr></table></details>';
     if (!S.active.length && !S.archived.length) h += '<div class="mm-empty" style="position:absolute;left:0;right:0;top:300px">還沒有星星。聊一聊，或寫下一段記憶。</div>';
     return h;
   };
@@ -524,6 +524,14 @@
         if (sc > 0.12) best.push([j, sc]);
       }
       best.sort(function (x, y) { return y[1] - x[1]; }).slice(0, 3).forEach(function (b2) { if (i < b2[0] || !edges.some(function (e) { return e[0] === b2[0] && e[1] === i; })) edges.push([i, b2[0], Math.min(1, b2[1] * 2)]); });
+    }
+    // 星圖：同一個分類的記憶，依時間一顆接一顆連成星座（第四個值 1＝星座線，畫成點線、不代表內容相關）
+    if (withArchived) {
+      var byCat = {}; nodes.forEach(function (n, i) { (byCat[n.cat] = byCat[n.cat] || []).push(i); });
+      Object.keys(byCat).forEach(function (c) {
+        var ix = byCat[c].sort(function (a, b) { return nodes[a].at - nodes[b].at; });
+        for (var q = 1; q < ix.length; q++) { var a = ix[q - 1], b = ix[q]; if (!edges.some(function (e) { return (e[0] === a && e[1] === b) || (e[0] === b && e[1] === a); })) edges.push([a, b, 0.3, 1]); }
+      });
     }
     return { nodes: nodes, edges: edges };
   }

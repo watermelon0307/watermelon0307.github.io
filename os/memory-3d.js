@@ -3,7 +3,8 @@
  * core ：一顆真的光學玻璃球，裡面是一枚切面的「記憶的核」，外面套著三道會轉的銀色渾天儀環（Blender 建模）；
  *        每段記憶是一顆繞著核心的展品，材質就是它在記憶展廳裡的材質：
  *        光學水晶（雙尖晶柱）、植物琥珀（包著葉子的水滴）、虹彩玻璃（三稜鏡）、霧面玻璃（海玻璃）、透明膠卷（一格底片）、黑曜石（薄片）。
- * stars：同一批展品散開成 3D 記憶宇宙，有關聯的用細線連起來。從核心進星圖時，展品是真的「飛」過去的（同一個場景）。
+ * stars：記憶宇宙。展品飛出去之後收成一顆一顆發光的星，同分類的連成星座（彎曲的細線：實線＝內容相關、點線＝同一分類且時間相鄰），
+ *        背後是跟著分類顏色走的星雲與兩道軌道環；最重要的記憶多兩圈同心環與刻度。從核心進星圖是同一個場景，不重新載入。
  * shelf：記憶展廳頂端的材質展台——六種材質各一顆，排成一排慢慢轉；被選到的那顆浮起來。只負責畫，點選由 memory.js 的按鈕處理。
  *        背後的光暈沿用原本的視覺編碼：顏色＝分類、大小＝重要程度、透明度＝確認程度、金色描邊＝收藏、虛線外圈＝推測、玻璃圈＝封存。
  *
@@ -56,7 +57,7 @@ function forceLayout(nodes, edges) {
   for (let k = 0; k < it; k++) {
     const F = P.map(() => [0, 0, 0]), cool = 1 - k / it;
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-      const dx = P[i][0] - P[j][0], dy = P[i][1] - P[j][1], dz = P[i][2] - P[j][2], d2 = dx * dx + dy * dy + dz * dz + 0.01, f = 0.32 / d2;
+      const dx = P[i][0] - P[j][0], dy = P[i][1] - P[j][1], dz = P[i][2] - P[j][2], d2 = dx * dx + dy * dy + dz * dz + 0.01, f = 0.46 / d2;
       F[i][0] += dx * f; F[i][1] += dy * f; F[i][2] += dz * f; F[j][0] -= dx * f; F[j][1] -= dy * f; F[j][2] -= dz * f;
     }
     edges.forEach(([a, b, w]) => { const dx = P[b][0] - P[a][0], dy = P[b][1] - P[a][1], dz = P[b][2] - P[a][2], f = 0.04 * (0.5 + w); F[a][0] += dx * f; F[a][1] += dy * f; F[a][2] += dz * f; F[b][0] -= dx * f; F[b][1] -= dy * f; F[b][2] -= dz * f; });
@@ -65,30 +66,41 @@ function forceLayout(nodes, edges) {
   }
   const c = [0, 0, 0]; P.forEach((p) => { c[0] += p[0] / n; c[1] += p[1] / n; c[2] += p[2] / n; });
   let mx = 0.001; P.forEach((p) => { p[0] -= c[0]; p[1] -= c[1]; p[2] -= c[2]; mx = Math.max(mx, Math.hypot(p[0], p[1], p[2])); });
-  const k = Math.min(1.6, (n < 6 ? 1.3 : 2.15) / mx); P.forEach((p) => { p[0] *= k; p[1] *= k; p[2] *= k; });
+  // 手機是直的：把星座拉高、左右收一點、前後壓扁，整張圖才填得滿畫面、也比較像一張星圖
+  const k = Math.min(1.6, (n < 6 ? 1.3 : 2.15) / mx); P.forEach((p) => { p[0] *= k * 0.84; p[1] *= k * 1.42; p[2] *= k * 0.5; });
   return P;
 }
 
 /* ───────────────────────── 光暈（沿用原本的視覺編碼） ───────────────────────── */
-const PT_V = `attribute float aSize; attribute vec3 aColor; attribute float aAlpha; attribute float aRing; attribute float aHi;
-uniform float uScale; uniform float uT; varying vec3 vC; varying float vA; varying float vR; varying float vH;
+const PT_V = `attribute float aSize; attribute vec3 aColor; attribute float aAlpha; attribute float aRing; attribute float aHi; attribute float aBig;
+uniform float uScale; uniform float uT; uniform float uStar; varying vec3 vC; varying float vA; varying float vR; varying float vH; varying float vBig;
 void main(){ vec4 mv = modelViewMatrix*vec4(position,1.0); float br = 1.0 + 0.08*sin(uT*0.9 + position.x*3.0 + position.y*2.0);
-  gl_PointSize = aSize * br * (1.0 + aHi*0.6) * uScale / -mv.z; vC = aColor; vA = aAlpha; vR = aRing; vH = aHi; gl_Position = projectionMatrix*mv; }`;
+  vBig = aBig;
+  gl_PointSize = aSize * br * (1.0 + aHi*0.6) * (1.0 + uStar*vBig*1.1) * uScale / -mv.z; vC = aColor; vA = aAlpha; vR = aRing; vH = aHi; gl_Position = projectionMatrix*mv; }`;
 // aRing：0 一般、1 金色描邊（收藏）、2 虛線外圈（推測）、3 玻璃圈（封存）。中心故意留暗一點：那裡現在是真的展品
-const PT_F = `uniform float uGain; varying vec3 vC; varying float vA; varying float vR; varying float vH;
+const PT_F = `uniform float uGain; uniform float uStar; uniform float uT; varying vec3 vC; varying float vA; varying float vR; varying float vH; varying float vBig;
 void main(){ vec2 p = gl_PointCoord*2.0-1.0; float d = length(p); if(d>1.0) discard;
   float halo = smoothstep(1.0, 0.0, d); halo = halo*halo*(0.42 + 0.5*vH)*uGain;
   vec3 col = vC*halo; float a = min(1.0, halo*vA*0.8);
-  if(vR > 2.5){ float shell = smoothstep(0.07,0.0,abs(d-0.7)); col += mix(vec3(0.62,0.7,0.82), vC, 0.3)*shell; a = max(a, shell*0.7); }
-  else if(vR > 1.5){ float ring = smoothstep(0.05,0.0,abs(d-0.88)); float ang = atan(p.y,p.x); float dash = step(0.0, sin(ang*9.0)); col += vec3(0.75,0.82,0.95)*ring*dash; a = max(a, ring*dash*0.85*vA); }
-  else if(vR > 0.5){ float ring = smoothstep(0.055,0.0,abs(d-0.86)); col += vec3(0.86,0.75,0.55)*ring*1.5; a = max(a, ring); }
+  if(uStar > 0.003){
+    // 星圖：中心一顆亮星（白芯＋分類色的光）；最重要的記憶外面多兩圈同心環與一圈刻度
+    float k0 = mix(1.0, 0.5, vBig), core = smoothstep(0.2*k0, 0.0, d), spark = smoothstep(0.62*k0, 0.0, d); spark *= spark;
+    col += (vC*spark*2.1 + vec3(1.0, 0.98, 0.94)*core*1.6) * uStar * (0.55 + 0.45*vA); a = max(a, min(1.0, (core + spark)*uStar));
+    if(vBig > 0.5){ float ang = atan(p.y, p.x);
+      float r1 = smoothstep(0.022, 0.0, abs(d-0.42)), r2 = smoothstep(0.016, 0.0, abs(d-0.6)), tk = smoothstep(0.03, 0.0, abs(d-0.76)) * step(0.55, fract(ang*5.73 + uT*0.02));
+      float rr = (r1 + r2*0.8 + tk*0.7) * uStar; col += mix(vC, vec3(1.0, 0.9, 0.7), 0.5) * rr * 1.2; a = max(a, rr); }
+  }
+  float rk = mix(1.0, 0.62, uStar);
+  if(vR > 2.5){ float shell = smoothstep(0.07,0.0,abs(d-0.7*rk)); col += mix(vec3(0.62,0.7,0.82), vC, 0.3)*shell; a = max(a, shell*0.7); }
+  else if(vR > 1.5){ float ring = smoothstep(0.05,0.0,abs(d-0.88*rk)); float ang = atan(p.y,p.x); float dash = step(0.0, sin(ang*9.0)); col += vec3(0.75,0.82,0.95)*ring*dash; a = max(a, ring*dash*0.85*vA); }
+  else if(vR > 0.5){ float ring = smoothstep(0.05,0.0,abs(d-0.86*rk)); col += vec3(0.86,0.75,0.55)*ring*1.5; a = max(a, ring); }
   gl_FragColor = vec4(col, a);
 }`;
 const DUST_F = `varying vec3 vC; varying float vA; varying float vR; varying float vH;
 void main(){ vec2 p = gl_PointCoord*2.0-1.0; float d = length(p); if(d>1.0) discard; gl_FragColor = vec4(vC, smoothstep(1.0,0.0,d)*vA); }`;
 function pointsMat(frag, overlay) {
   // overlay＝不做深度測試：光暈的中心在展品「裡面」，照深度畫的話整圈都會被展品自己擋掉
-  const m = new T.ShaderMaterial({ uniforms: { uScale: { value: 400 }, uT: { value: 0 }, uGain: { value: 1 } }, vertexShader: PT_V, fragmentShader: frag || PT_F, transparent: true, depthWrite: false, depthTest: !overlay, blending: T.AdditiveBlending });
+  const m = new T.ShaderMaterial({ uniforms: { uScale: { value: 400 }, uT: { value: 0 }, uGain: { value: 1 }, uStar: { value: 0 } }, vertexShader: PT_V, fragmentShader: frag || PT_F, transparent: true, depthWrite: false, depthTest: !overlay, blending: T.AdditiveBlending });
   m.userData.w3dKeep = true; return m;
 }
 function dustGeo(count, rMin, rMax, seed, size, alpha) {
@@ -101,7 +113,7 @@ function dustGeo(count, rMin, rMax, seed, size, alpha) {
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('aColor', new T.BufferAttribute(C, 3));
   g.setAttribute('aSize', new T.BufferAttribute(S, 1)); g.setAttribute('aAlpha', new T.BufferAttribute(A, 1));
-  g.setAttribute('aRing', new T.BufferAttribute(Z, 1)); g.setAttribute('aHi', new T.BufferAttribute(Z.slice(), 1));
+  g.setAttribute('aRing', new T.BufferAttribute(Z, 1)); g.setAttribute('aHi', new T.BufferAttribute(Z.slice(), 1)); g.setAttribute('aBig', new T.BufferAttribute(Z.slice(), 1));
   return g;
 }
 
@@ -216,6 +228,24 @@ function assemble(R, core, spec, seedMat) {
     amber_leaf: () => { const m = new T.MeshStandardMaterial({ color: '#2b1d0c', roughness: 0.85, side: T.DoubleSide }); return m; }
   };
   R.layer = new T.Group(); R.layer.name = 'mm:nodes'; world.add(R.layer);
+  // ── 星圖的佈景：星雲（幾團柔軟的雲霧）與兩道掛著小光點的軌道環 ──
+  R.deco = new T.Group(); R.deco.name = 'mm:deco'; R.deco.visible = false; world.add(R.deco);
+  const cloudTex = W3D.assets.canvasTex('mm-nebula2', 256, 256, (x) => {
+    const r = rng(77); x.clearRect(0, 0, 256, 256); x.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 70; i++) { const a = r() * TAU, d = Math.pow(r(), 0.8) * 78, cx = 128 + Math.cos(a) * d * 1.25, cy = 128 + Math.sin(a) * d * 0.7, rad = 14 + r() * 34, g = x.createRadialGradient(cx, cy, 0, cx, cy, rad); g.addColorStop(0, 'rgba(255,255,255,' + (0.07 + r() * 0.1).toFixed(3) + ')'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, rad, 0, TAU); x.fill(); }
+  }, { repeat: false });
+  R.near = new T.Points(dustGeo(Math.round(140 + 220 * W3D.Q.density), 3.2, 9, 19, 3.4, 0.75), pointsMat(DUST_F)); R.near.frustumCulled = false; R.deco.add(R.near);
+  R.clouds = [];
+  for (let i = 0; i < 6; i++) { const sp = new T.Sprite(new T.SpriteMaterial({ map: cloudTex, color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, depthTest: false, blending: T.AdditiveBlending })); sp.renderOrder = 1; sp.userData.noPick = true; sp.visible = false; R.deco.add(sp); R.clouds.push(sp); }
+  R.orbits = [[3.5, 0.42, 0.25, 0.3], [4.4, 1.12, -0.3, -0.5]].map(([rad, tx, ty, tz], i) => {
+    const pts = []; for (let q = 0; q <= 180; q++) { const a = q / 180 * TAU; pts.push(new T.Vector3(Math.cos(a) * rad, Math.sin(a) * rad, 0)); }
+    const lm = new T.LineBasicMaterial({ color: i ? '#9fb6e6' : '#e6c58f', transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }); lm.userData.w3dKeep = true;
+    const line = new T.Line(new T.BufferGeometry().setFromPoints(pts), lm), r = rng(31 + i), N = 16, P = new Float32Array(N * 3), C = new Float32Array(N * 3), S = new Float32Array(N), A = new Float32Array(N), Z = new Float32Array(N);
+    for (let q = 0; q < N; q++) { const a = r() * TAU; P.set([Math.cos(a) * rad, Math.sin(a) * rad, 0], q * 3); C.set(i ? [0.7, 0.8, 1] : [1, 0.82, 0.55], q * 3); S[q] = 3 + r() * 5; A[q] = 0.5 + r() * 0.5; }
+    const dg = new T.BufferGeometry(); dg.setAttribute('position', new T.BufferAttribute(P, 3)); dg.setAttribute('aColor', new T.BufferAttribute(C, 3)); dg.setAttribute('aSize', new T.BufferAttribute(S, 1)); dg.setAttribute('aAlpha', new T.BufferAttribute(A, 1)); dg.setAttribute('aRing', new T.BufferAttribute(Z, 1)); dg.setAttribute('aHi', new T.BufferAttribute(Z.slice(), 1)); dg.setAttribute('aBig', new T.BufferAttribute(Z.slice(), 1));
+    const dots = new T.Points(dg, pointsMat(DUST_F)); dots.frustumCulled = false;
+    const o = new T.Group(); o.add(line, dots); o.rotation.set(tx, ty, tz); o.renderOrder = 2; line.frustumCulled = false; R.deco.add(o); return o;
+  });
   // ── 材質展台（記憶展廳用）：六種材質各一顆。pose＝擺出最好看的角度，外層慢慢自轉 ──
   const shelf = new T.Group(); shelf.name = 'mm:shelf'; shelf.visible = false; scene.add(shelf); R.shelf = shelf;
   const POSE = { crystal: [0.18, 0, 0.3], amber: [0.1, 0, -0.12], iris: [0.5, 0.5, 0.2], fog: [1.0, 0, 0.2], film: [1.45, 0, 0.12], obsidian: [1.05, 0.4, 0.1] };
@@ -273,18 +303,57 @@ function rebuild(R) {
     if (k === 'amber') add('amber_leaf');
   });
   // 光暈：一個 Points
-  const g = new T.BufferGeometry(), P = new Float32Array(n * 3), C = new Float32Array(n * 3), Sz = new Float32Array(n), A = new Float32Array(n), Rg = new Float32Array(n), H = new Float32Array(n);
+  const g = new T.BufferGeometry(), P = new Float32Array(n * 3), C = new Float32Array(n * 3), Sz = new Float32Array(n), A = new Float32Array(n), Rg = new Float32Array(n), H = new Float32Array(n), Bg = new Float32Array(n);
   R.nodes.forEach((nd, i) => { C.set([nd.color.r, nd.color.g, nd.color.b], i * 3); Sz[i] = nd.size; A[i] = nd.alpha; Rg[i] = nd.ring; });
+  // 最重要的幾顆（收藏的優先、再看重要程度）：星圖裡多兩圈同心環。最多三顆，太多就不稀奇了
+  R.nodes.map((nd, i) => [i, nd.size + (nd.ring === 1 ? 0.5 : 0) - i * 1e-4]).filter((x) => R.nodes[x[0]].size >= 1.3).sort((a, b) => b[1] - a[1]).slice(0, Math.min(3, Math.ceil(n * 0.08))).forEach((x) => { Bg[x[0]] = 1; });
+  g.setAttribute('aBig', new T.BufferAttribute(Bg, 1));
   g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('aColor', new T.BufferAttribute(C, 3)); g.setAttribute('aSize', new T.BufferAttribute(Sz, 1));
   g.setAttribute('aAlpha', new T.BufferAttribute(A, 1)); g.setAttribute('aRing', new T.BufferAttribute(Rg, 1)); g.setAttribute('aHi', new T.BufferAttribute(H, 1));
   R.pts = new T.Points(g, pointsMat(null, true)); R.pts.name = 'mm:halos'; R.pts.frustumCulled = false; R.pts.renderOrder = 4; R.layer.add(R.pts);
   if (R.edges.length) {
-    const lg = new T.BufferGeometry(), LP = new Float32Array(R.edges.length * 6), LC = new Float32Array(R.edges.length * 6), c1 = new T.Color(), c2 = new T.Color();
-    R.edges.forEach(([a, b, w], i) => { c1.copy(R.nodes[a].color).multiplyScalar(0.25 + w * 0.35); c2.copy(R.nodes[b].color).multiplyScalar(0.25 + w * 0.35); LC.set([c1.r, c1.g, c1.b, c2.r, c2.g, c2.b], i * 6); });
+    // 每條連線是一段彎曲的曲線（SEG 小段）；顏色從一端的分類色漸變到另一端。點線（同分類的星座線）＝隔一段畫一段
+    const E = R.edges.length, lg = new T.BufferGeometry(), LP = new Float32Array(E * SEG * 6), LC = new Float32Array(E * SEG * 6), c1 = new T.Color(), c2 = new T.Color(), cc = new T.Color();
+    R.edges.forEach((e, i) => {
+      const w = e[2] || 0, dotted = e[3] === 1, kk = dotted ? 0.8 : 0.75 + w * 0.5, r = rng(hash(R.nodes[e[0]].id + '~' + R.nodes[e[1]].id));
+      e.bend = new T.Vector3(r() - 0.5, r() - 0.5, (r() - 0.5) * 0.4).normalize(); e.amt = (0.12 + r() * 0.2) * (r() < 0.5 ? -1 : 1);
+      c1.copy(R.nodes[e[0]].color); c2.copy(R.nodes[e[1]].color);
+      for (let q = 0; q < SEG; q++) {
+        const hide = dotted && q % 2 === 1, o = (i * SEG + q) * 6;
+        for (let v = 0; v < 2; v++) { const t = (q + v) / SEG, fade = hide ? 0 : kk * (0.55 + 0.45 * Math.sin(t * Math.PI)); cc.copy(c1).lerp(c2, t).multiplyScalar(fade); LC[o + v * 3] = cc.r; LC[o + v * 3 + 1] = cc.g; LC[o + v * 3 + 2] = cc.b; }
+      }
+    });
     lg.setAttribute('position', new T.BufferAttribute(LP, 3)); lg.setAttribute('color', new T.BufferAttribute(LC, 3));
     const lm = new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }); lm.userData.w3dKeep = true;
     R.lines = new T.LineSegments(lg, lm); R.lines.name = 'mm:links'; R.lines.frustumCulled = false; R.lines.renderOrder = 3; R.layer.add(R.lines);
   }
+  // 星雲：每個分類一團，顏色跟著那個分類、位置在那群星的後面
+  const cen = {}; R.nodes.forEach((nd) => { const key = '#' + nd.color.getHexString(), c = cen[key] || (cen[key] = { p: new T.Vector3(), n: 0, color: nd.color }); c.p.add(nd.to); c.n++; });
+  const groups = Object.keys(cen).map((key) => cen[key]).sort((a, b) => b.n - a.n).slice(0, R.clouds.length);
+  R.clouds.forEach((sp, i) => {
+    const c = groups[i]; sp.userData.on = !!c; if (!c) { sp.visible = false; return; }
+    const r = rng(hash('cloud' + i + c.n));
+    sp.position.copy(c.p).multiplyScalar(1 / c.n).add(new T.Vector3((r() - 0.5) * 0.8, (r() - 0.5) * 0.8, -1.3 - r() * 0.8));
+    { const hsl = {}; sp.material.color.copy(c.color).getHSL(hsl); sp.material.color.setHSL(hsl.h, Math.min(1, hsl.s * 1.25 + 0.2), 0.4); }      // 同一個色相、壓暗加飽和：雲是襯底，不能比星星亮
+    sp.material.rotation = r() * TAU; sp.scale.setScalar(3.4 + Math.min(2, c.n * 0.14) + r() * 1.2); sp.userData.k = 0.75 + r() * 0.25;
+  });
+  R.linesDirty = true;
+}
+const SEG = 14;
+function updateLinks(R) {
+  if (!R.lines) return;
+  const LP = R.lines.geometry.attributes.position.array, m = scratch().v, c = new T.Vector3();
+  for (let i = 0; i < R.edges.length; i++) {
+    const e = R.edges[i], a = R.nodes[e[0]].pos, b = R.nodes[e[1]].pos, len = a.distanceTo(b);
+    c.copy(a).add(b).multiplyScalar(0.5).addScaledVector(e.bend, len * e.amt);      // 二次曲線的控制點：中點往旁邊推一點
+    let px = a.x, py = a.y, pz = a.z;
+    for (let q = 1; q <= SEG; q++) {
+      const t = q / SEG, u = 1 - t, o = (i * SEG + q - 1) * 6;
+      m.set(u * u * a.x + 2 * u * t * c.x + t * t * b.x, u * u * a.y + 2 * u * t * c.y + t * t * b.y, u * u * a.z + 2 * u * t * c.z + t * t * b.z);
+      LP[o] = px; LP[o + 1] = py; LP[o + 2] = pz; LP[o + 3] = m.x; LP[o + 4] = m.y; LP[o + 5] = m.z; px = m.x; py = m.y; pz = m.z;
+    }
+  }
+  R.lines.geometry.attributes.position.needsUpdate = true;
 }
 
 /* ───────────────────────── 每一幀 ───────────────────────── */
@@ -316,7 +385,7 @@ function frame(R, dt, t) {
   if (!R.drag) { st.ry += (st.vy + 0.13 * slow) * dt; st.vy *= Math.pow(0.02, dt); st.rx += st.vx * dt; st.vx *= Math.pow(0.004, dt); }
   R.world.rotation.set(st.rx, st.ry, 0);
   // 鏡頭：核心／星圖兩組設定之間平滑過去
-  const C = R.cam, k = 1 - Math.exp(-dt * 4.2), tg = core ? { fov: 38, y: 0.35, look: 0.1, wy: 0.35 } : { fov: 50, y: 0.4, look: 0, wy: 0 };
+  const C = R.cam, k = 1 - Math.exp(-dt * 4.2), tg = core ? { fov: 38, y: 0.35, look: 0.1, wy: 0.35 } : { fov: 50, y: 0.2, look: 0.2, wy: -0.42 };
   C.fov += (tg.fov - C.fov) * k; C.y += (tg.y - C.y) * k; C.look += (tg.look - C.look) * k; C.wy += (tg.wy - C.wy) * k;
   const cam = R.stage.camera;
   st.z = st.z == null ? st.dist : st.z + (st.dist - st.z) * (1 - Math.exp(-dt * 7));
@@ -339,7 +408,8 @@ function frame(R, dt, t) {
   // 展品：從舊位置飛到新位置（核心 ↔ 星圖、換資料、剛進場），各自慢慢翻轉
   const tr = R.tr, moving = tr && tr.t < 1;
   if (moving) tr.t = Math.min(1, tr.t + dt / tr.dur);
-  const count = R.nodes.length, base = core ? clamp(0.31 - count * 0.0012, 0.17, 0.31) : clamp(0.36 - count * 0.001, 0.2, 0.36);
+  st.sk = (st.sk || 0) + ((core ? 0 : 1) - (st.sk || 0)) * (1 - Math.exp(-dt * 3.2));        // 0＝核心、1＝星圖：展品收成星星的程度
+  const count = R.nodes.length, base = core ? clamp(0.31 - count * 0.0012, 0.17, 0.31) : clamp(0.36 - count * 0.001, 0.2, 0.36), specK = Math.max(0, 1 - st.sk * 1.25);
   st.base = st.base == null ? base : st.base + (base - st.base) * k;
   const P = R.pts ? R.pts.geometry.attributes.position : null, H = R.pts ? R.pts.geometry.attributes.aHi : null;
   for (let i = 0; i < count; i++) {
@@ -347,7 +417,7 @@ function frame(R, dt, t) {
     if (tr) { const e = ease((tr.t * tr.dur - n.delay) / Math.max(0.2, tr.dur - 0.45)); n.pos.lerpVectors(n.from, n.to, e); n.k = n.k0 + (1 - n.k0) * e; }
     n.hi += ((R.st.hi === i ? 1 : 0) - n.hi) * (1 - Math.exp(-dt * 12));
     S.q.setFromAxisAngle(n.axis, t * n.spin * slow).multiply(n.quat);
-    const sc = st.base * n.size * n.k * (1 + n.hi * 0.4) * (n.mat === 'film' ? 0.82 : 1);
+    const sc = st.base * n.size * n.k * (1 + n.hi * 0.4) * (n.mat === 'film' ? 0.82 : 1) * specK;
     S.mat.compose(n.pos, S.q, S.s.setScalar(Math.max(1e-5, sc)));
     n.im.setMatrixAt(n.at, S.mat);
     if (P) { P.array[i * 3] = n.pos.x; P.array[i * 3 + 1] = n.pos.y; P.array[i * 3 + 2] = n.pos.z; H.array[i] = n.hi; }
@@ -355,7 +425,7 @@ function frame(R, dt, t) {
   for (let i = 0; i < R.meshes.length; i++) {
     const im = R.meshes[i];
     if (im.name === 'mm:spec:amber_leaf') { const src = R.meshes[i - 1]; im.instanceMatrix.array.set(src.instanceMatrix.array); }
-    im.instanceMatrix.needsUpdate = true;
+    im.instanceMatrix.needsUpdate = true; im.visible = specK > 0.002;                 // 星圖裡展品整個收掉：少掉全部的穿透材質，也省電
   }
   if (tr && tr.t >= 1 && !R.trDone) { R.trDone = true; R.nodes.forEach((n) => { n.from.copy(n.to); n.k0 = 1; }); }
   R.stage.renderer.getDrawingBufferSize(S.size);
@@ -363,13 +433,18 @@ function frame(R, dt, t) {
   if (R.pts) {
     P.needsUpdate = true; H.needsUpdate = true;
     // 星圖裡「顏色＝分類」是主要的編碼，光暈要比核心模式大、亮
-    const u = R.pts.material.uniforms; u.uT.value = t; u.uScale.value = px * (core ? 270 : 360) * (st.base / 0.3); u.uGain.value += ((core ? 1 : 1.7) - u.uGain.value) * k;
+    const u = R.pts.material.uniforms; u.uT.value = t; u.uScale.value = px * (core ? 270 : 300) * (st.base / 0.3); u.uGain.value += ((core ? 1 : 1.7) - u.uGain.value) * k; u.uStar.value = st.sk;
   }
   if (R.lines) {
-    const LP = R.lines.geometry.attributes.position;
-    for (let i = 0; i < R.edges.length; i++) { const a = R.nodes[R.edges[i][0]].pos, b = R.nodes[R.edges[i][1]].pos; LP.array[i * 6] = a.x; LP.array[i * 6 + 1] = a.y; LP.array[i * 6 + 2] = a.z; LP.array[i * 6 + 3] = b.x; LP.array[i * 6 + 4] = b.y; LP.array[i * 6 + 5] = b.z; }
-    LP.needsUpdate = true;
-    R.lines.material.opacity += ((core ? 0 : 0.85) - R.lines.material.opacity) * k; R.lines.visible = R.lines.material.opacity > 0.01;
+    if (!R.trDone || R.linesDirty) { updateLinks(R); R.linesDirty = !R.trDone; }
+    R.lines.material.opacity = 0.9 * st.sk * st.sk; R.lines.visible = st.sk > 0.02;
+  }
+  // 星雲與軌道環：只在星圖出現
+  const deco = st.sk > 0.01; R.deco.visible = deco;
+  if (deco) {
+    for (let i = 0; i < R.clouds.length; i++) { const sp = R.clouds[i]; sp.visible = !!sp.userData.on; sp.material.opacity = 0.34 * st.sk * (sp.userData.k || 0.8) * (1 + (W3D.reduced ? 0 : 0.12 * Math.sin(t * 0.21 + i * 1.7))); }
+    R.near.material.uniforms.uT.value = t; R.near.material.uniforms.uScale.value = px * 6;
+    R.orbits.forEach((o, i) => { o.rotation.z += dt * (0.012 + i * 0.008) * slow * (i % 2 ? -1 : 1); o.children[0].material.opacity = 0.3 * st.sk; const u = o.children[1].material.uniforms; u.uT.value = t; u.uScale.value = px * 7; });
   }
   R.inner.material.uniforms.uT.value = t; R.inner.material.uniforms.uScale.value = px * 6;
   R.far.material.uniforms.uT.value = t; R.far.material.uniforms.uScale.value = px * 6; R.far.rotation.y = t * 0.004 * slow;
@@ -477,7 +552,7 @@ function attach(R, el, mode, graph, cb) {
     R.mode = mode; const st = R.st;
     if (fromShelf) { st.z = null; R.tr = null; R.nodes.forEach((n) => { n.k = 0; }); }       // 從展台回來：鏡頭直接就位，展品重新散開
     st.minD = mode === 'core' ? 6 : 3.5; st.maxD = mode === 'core' ? 10 : 18; st.dist = mode === 'core' ? 8.2 : 9; st.hi = -1; st.touched = false;
-    if (first) { st.z = st.dist; st.k = mode === 'core' ? 0.2 : 0; const C = R.cam; if (mode !== 'core') { C.fov = 50; C.y = 0.4; C.look = 0; C.wy = 0; } }
+    if (first) { st.z = st.dist; st.k = mode === 'core' ? 0.2 : 0; const C = R.cam; if (mode !== 'core') { C.fov = 50; C.y = 0.2; C.look = 0.2; C.wy = -0.42; } }
   }
   const s2 = sig(graph);
   if (modeChanged || s2 !== R.sig) { R.trDone = false; setGraph(R, graph, mode, false); }
