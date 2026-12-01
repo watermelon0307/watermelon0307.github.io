@@ -386,6 +386,16 @@
     makeMiniDraggable();
   }
 
+  /* ---------- 通話語音：共用同一個播放器，第一次點畫面時解鎖（iPhone 不解鎖就不會出聲） ---------- */
+  (function(){
+    try{
+      if(!window.__ywCallAud)window.__ywCallAud=new Audio();
+      const unlock=()=>{const a=window.__ywCallAud;try{a.src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";const p=a.play();if(p&&p.catch)p.catch(()=>{});a.pause();}catch{}};
+      const once=()=>{unlock();document.removeEventListener("pointerdown",once,true);document.removeEventListener("touchend",once,true);};
+      document.addEventListener("pointerdown",once,true);document.addEventListener("touchend",once,true);
+    }catch{}
+  })();
+
   /* ---------- 聊天室與通話入口 ---------- */
   function ensureChatButton(){const cid=location.hash.match(/#\/chat\/([^/?&#]+)/);if(!cid)return;settings.lastChatId=decodeURIComponent(cid[1]);persist();const composer=$(".composer.glass")||$(".composer");if(!composer||$(".ywa-chat-btn",composer))return;const b=document.createElement("button");b.type="button";b.className="ywa-chat-btn";b.title="一起聽・音色・唱歌";b.textContent="🎧";b.onclick=()=>open("now");const plus=$(".cbtn.plus",composer);composer.insertBefore(b,plus||composer.firstChild);}
   function ensureCallViz(){const call=$(".call");if(!call||$(".ywa-callviz",call))return;const top=$(".top",call);if(!top)return;const box=document.createElement("div");box.className="ywa-callviz";box.innerHTML=`<canvas width="660" height="132" role="img" aria-label="目前沒有可分析音訊"></canvas><div class="ywa-callviz-label">AUDIO IDLE // 等待真實音訊</div><div class="ywa-asr-status" aria-live="polite"></div><button type="button" class="ywa-sing-call">音色與唱歌 ↗</button>`;top.appendChild(box);$("button",box).onclick=()=>open("voice");updateAsrPill(lastAsr);}
