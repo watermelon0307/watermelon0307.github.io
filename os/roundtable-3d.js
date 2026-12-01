@@ -898,10 +898,11 @@ function mount(host, opts) {
 
   // ── 鏡頭：從你的座位後上方看過去；可以拖著稍微繞、雙指稍微拉近，放手幾秒後回到原位 ──
   function shots() {
-    const R = sz.seatR, many = seats.length > 9;
-    // 兩側的座位（含鏡片）要留在畫面裡：鏡頭到桌心的距離跟著座位圈放大
-    const z = (R + sz.lensR + 0.2) / 0.352, y = 2.3 + (many ? 0.42 : 0);
-    rig.define('wide', { pos: [0, y, z], look: [0, many ? 1.42 : 1.5, -1.0], fov: 46 });
+    const R = sz.seatR, members = seats.filter((s) => !s.you).length;
+    // 兩側的座位（含鏡片）要留在畫面裡：鏡頭到桌心的距離跟著座位圈放大；人越多鏡頭越高一點，前排才不會擋到後排
+    const up = Math.min(0.46, Math.max(0, members - 4) * 0.075);
+    const z = (R + sz.lensR + 0.2) / 0.352, y = 2.3 + up;
+    rig.define('wide', { pos: [0, y, z], look: [0, 1.5 - up * 0.2, -1.0], fov: 46 });
     rig.define('arrive', { pos: [0, y + 0.75, z + 1.5], look: [0, 1.62, -1.0], fov: 46 });
     const o = v3of(rig.shots.wide.pos).sub(v3of(rig.shots.wide.look)), d = o.length(), ph = Math.acos(o.y / d);
     rig.set({ minDist: d * 0.82, maxDist: d * 1.14, minAzimuth: -0.4, maxAzimuth: 0.4, minPolar: ph - 0.13, maxPolar: Math.min(1.53, ph + 0.035) });
@@ -913,7 +914,7 @@ function mount(host, opts) {
     if (!p) { rig.flyTo({ pos: w.pos, look: w.look, fov: w.fov }, ms == null ? 1700 : ms); return; }
     // 有人發言時，鏡頭往他那邊偏一點、靠近一點（幅度很小，不會暈）
     const sp = p.group.position, far = sp.z < 0 ? 1 : 0.4;
-    rig.flyTo({ pos: [w.pos[0] + sp.x * 0.1, w.pos[1] - 0.04 * far, w.pos[2] - 0.36 * far], look: [w.look[0] + sp.x * 0.17, w.look[1] - 0.02 * far, w.look[2]], fov: w.fov - 1.2 * far }, ms == null ? 2000 : ms);
+    rig.flyTo({ pos: [w.pos[0] + sp.x * 0.07, w.pos[1] - 0.02 * far, w.pos[2] - 0.22 * far], look: [w.look[0] + sp.x * 0.15, w.look[1] - 0.02 * far, w.look[2]], fov: w.fov - 1.0 * far }, ms == null ? 2000 : ms);
   }
   rig.on('end', () => { clearTimeout(backT); backT = setTimeout(() => { if (!dead && !rig.interacting) wideFor(focusId, 1500); }, 2600); });
   // 這是一個幾乎不動的場景：平常每秒畫 30 幀就夠（省電），拖曳鏡頭與入座動畫時才不限制
