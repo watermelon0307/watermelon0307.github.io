@@ -10,6 +10,7 @@
   var toastEl = document.getElementById('igtoast');
   var REDUCE = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var DEFS = WS ? WS.DEFS : [];
+  var UI = window.IGUI || null;   // 情緒介面（gallery-ui.js）：分類、數值譜、工具列、節點、抽屜、曲線
   var GROUPS = WS ? WS.GROUPS : [];
 
   var HALLS = [
@@ -68,6 +69,14 @@
     if (S.hall === 'conservatory') more = '它是花窗' + (i < 5 ? '主花冠的一片花瓣' : i < 9 ? '左側藤蔓上的玻璃' : i < 13 ? '右側的葉片' : i < 17 ? '上方尖拱裡的玻璃' : i < 21 ? '下方花枝上的玻璃' : '外框的一段鑲邊寶石') + '，數值越高越飽和、越透光，花紋也越細密。';
     return '<div class="ig-box ig-form"><h4>ART FORM · 藝術形態</h4><p class="ig-note" style="margin:0">在「' + esc(HBY[S.hall].zh) + '」裡表現為<b>' + esc(f) + '</b>。' + esc(more) + '</p></div>';
   }
+  function formWord(i) { return (FORM[S.hall] && FORM[S.hall][i]) || ''; }
+  function formMore(i) {
+    if (S.hall === 'galaxy') return i < 21 ? '它是「' + ((GROUPS.filter(function (x) { return x.key === DEFS[i].g; })[0] || {}).zh || '') + '」那道螺旋臂上的一顆液珠，數值越高越飽滿、越長、越亮。' : '它是一條金色軌道，數值越高越粗、越亮。';
+    if (S.hall === 'conservatory') return '它是花窗' + (i < 5 ? '主花冠的一片花瓣' : i < 9 ? '左側藤蔓上的玻璃' : i < 13 ? '右側的葉片' : i < 17 ? '上方尖拱裡的玻璃' : i < 21 ? '下方花枝上的玻璃' : '外框的一段鑲邊寶石') + '，數值越高越飽和、越透光，花紋也越細密。';
+    if (S.hall === 'midnight') return i < 21 ? '它是星芒裡的一片光學玻璃，數值越高越長、越透亮。' : '它控制整件作品的' + (i === 21 ? '折射色溫' : i === 22 ? '粒子與晶體的活動' : '結晶的對稱') + '。';
+    if (S.hall === 'sculpture') return i < 21 ? '它是雕塑裡的一層切片，數值越高越寬、越深。' : '它控制整座雕塑的' + (i === 21 ? '燈光冷暖' : i === 22 ? '旋轉速度' : '結構平衡') + '。';
+    return '';
+  }
   var STYLES = [['star', '星芒節點＋小數'], ['plaque', '藝術銘牌'], ['percent', '百分比'], ['decimal', '小數'], ['text', '文字'], ['none', '無數值']];
 
   var S = { chars: [], cid: null, ch: null, snap: null, prev: null, hall: 'midnight', day: false, cat: 'basic', sel: -1, style: 'star', hideName: false, view: null, mode: 'whole', tools: { auto: true } };
@@ -105,14 +114,15 @@
     document.getElementById('ighzh').textContent = H.zh;
     document.getElementById('igdayic').innerHTML = S.day ? '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>' : '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>';
     var cap = document.getElementById('igcap');
-    if (S.ch && S.snap) cap.innerHTML = '<div class="n">' + esc(S.hideName ? 'Untitled' : S.ch.name) + '</div><div class="m">' + esc(S.snap.moodEmoji || '') + ' ' + esc(S.snap.mood || '') + (S.snap.doing && S.snap.doing.label ? ' · 正在' + esc(S.snap.doing.label) : '') + '</div><div class="m" style="margin-top:2px;font-family:var(--mono);font-size:10px;letter-spacing:.1em">' + fmt(S.snap.at) + (S.view ? ' · ' + (S.view.label || '收藏的快照') : '') + '</div><span class="t">SIMULATED · 模擬參數</span>';
-    document.getElementById('igcats').innerHTML = GROUPS.map(function (g) { return '<button class="ig-cat' + (S.cat === g.key ? ' on' : '') + '" data-g="cat" data-v="' + g.key + '">' + esc(g.zh) + '<small>' + g.en + '</small></button>'; }).join('');
+    if (S.ch && S.snap) cap.innerHTML = '<div class="n">' + esc(S.hideName ? 'Untitled' : S.ch.name) + '</div><div class="m">' + esc(S.snap.moodEmoji || '') + ' ' + esc(S.snap.mood || '') + (S.snap.doing && S.snap.doing.label ? ' · 正在' + esc(S.snap.doing.label) : '') + '</div><div class="m" style="margin-top:2px;font-family:var(--mono);font-size:10px;letter-spacing:.1em">' + fmt(S.snap.at) + (S.view ? ' · ' + (S.view.label || '收藏的快照') : '') + '</div><span class="t"><i aria-hidden="true"></i>Simulated<em>模擬參數</em></span>';
+    if (UI) UI.cats(); else document.getElementById('igcats').innerHTML = GROUPS.map(function (g) { return '<button class="ig-cat' + (S.cat === g.key ? ' on' : '') + '" data-g="cat" data-v="' + g.key + '">' + esc(g.zh) + '<small>' + g.en + '</small></button>'; }).join('');
     paintVals();
-    document.getElementById('igtools').innerHTML = (H.tools || []).map(function (t) {
+    if (UI) UI.tools(H); else document.getElementById('igtools').innerHTML = (H.tools || []).map(function (t) {
       var on = t[0] === 'auto' ? S.tools.auto : t[0] === 'explode' ? S.mode === 'explode' : t[0] === 'shuffle' ? S.mode === 'shuffle' : !!S.tools[t[0]];
       return '<button class="ig-tool' + (on ? ' on' : '') + '" data-g="tool" data-v="' + t[0] + '" aria-pressed="' + on + '"><svg viewBox="0 0 24 24">' + t[2] + '</svg>' + t[1] + '</button>';
     }).join('');
     paintSub();
+    if (UI) UI.subPost();
     if (HOOK.painted) HOOK.painted();
   }
   // 子選項列（只有液態銀河、玻璃花房的模式工具會用到）
@@ -139,6 +149,7 @@
   }
   function paintVals() {
     if (!S.snap) return;
+    if (UI) return UI.vals();
     var box = document.getElementById('igvals');
     box.innerHTML = DEFS.map(function (d, i) {
       if (d.g !== S.cat) return '';
@@ -162,6 +173,7 @@
         pick: function (i) { openVal(i); },
         replayEnd: function () { S.subt = S.subt || {}; S.subt.replay = false; paintSub(); },
         replayVals: function (v) {   // 回放時，數值卡只「顯示」回放中的數字（不改原始狀態）；結束就還原
+          if (UI) { UI.display(v || null); return; }
           var vv = v || (S.snap && S.snap.values); if (!vv) return;
           [].forEach.call(document.querySelectorAll('#igvals .ig-val'), function (b) { var i = +b.getAttribute('data-v'), e = b.querySelector('.vv'); if (e && e.firstChild && e.firstChild.nodeType === 3) e.firstChild.nodeValue = valText(vv[i]); });
         },
@@ -192,10 +204,11 @@
     hbT = setTimeout(function () { hintBar(null); }, 9000);
   }
   var labs = null, labOn = false, labW = [];
-  function labelsOn(on) { labOn = on; labs = null; var b = document.getElementById('iglabels'); b.innerHTML = ''; b.classList.toggle('on', on); }
+  function labelsOn(on) { if (UI) { labOn = true; UI.labelsMode(S.mode || 'whole'); return; } labOn = on; labs = null; var b = document.getElementById('iglabels'); b.innerHTML = ''; b.classList.toggle('on', on); }
   // 液態銀河、玻璃花房：銘牌放在作品兩側，彼此推開不重疊、不壓到標題區，再用細引線連回那一段液流或那片玻璃
   var LEAD = { galaxy: 1, conservatory: 1, midnight: 1, sculpture: 1 };
   function drawLabels(list) {
+    if (UI) return UI.labels(list);
     if (!labOn || !S.snap) return;
     var b = document.getElementById('iglabels'), lead = !!LEAD[S.hall];
     if (!labs) {
@@ -237,7 +250,8 @@
   }
 
   // ---------- 數值抽屜 ----------
-  function openVal(i) {
+  function openVal(i, src) {
+    if (UI) return UI.openVal(i, src);
     S.sel = i; paintVals();
     var d = DEFS[i], v = S.snap.values[i], src = (S.snap.sources && S.snap.sources[i]) || [];
     var h = '<div class="ig-k">' + d.en + ' · ' + esc((GROUPS.filter(function (g) { return g.key === d.g; })[0] || {}).zh || '') + '</div>' +
@@ -268,6 +282,7 @@
   // 折線圖：缺口（間隔超過 gap）畫成灰帶＋虛線
   function chart(svg, hs, i, from, to, gap, color) {
     if (!svg) return;
+    if (UI) return UI.chart(svg, hs, i, from, to, gap, color, { h: svg.clientHeight || 150 });
     if (hs.length < 2) { svg.innerHTML = '<text x="170" y="64" text-anchor="middle">資料還不夠，多聊一會兒就會有曲線</text>'; return; }
     var X = function (t) { return 4 + (t - from) / (to - from) * 332; }, Y = function (v) { return 108 - v / 100 * 96; };
     var out = '<line x1="4" x2="336" y1="' + Y(50) + '" y2="' + Y(50) + '" stroke="rgba(255,255,255,.08)" stroke-dasharray="2 4"/>';
@@ -495,12 +510,18 @@
   // ---------- 抽屜 ----------
   var closeT = null;
   function openSheet(html, label, full) {
+    if (UI) return UI.openSheet(html, label, full);
     clearTimeout(closeT);
     sheetWrap.hidden = false; sheetWrap.className = 'ig-sheetwrap';
     sheetWrap.innerHTML = '<div class="ig-dim" data-g="close"></div><div class="ig-sheet' + (full ? ' full' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(label || '') + '">' + (full ? '<div style="display:flex;justify-content:flex-end;padding:14px 14px 0"><button class="ig-ic" data-g="close" aria-label="關閉"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' : '<div class="ig-grab"></div>') + '<div class="ig-sbody">' + html + '</div></div>';
   }
-  function closeSheet() {
+  function closeSheet(o) {
     if (sheetWrap.hidden) return;
+    if (UI) {
+      if (UI.closeSheet(o) !== false && HOOK.sheet_closed) HOOK.sheet_closed();
+      if (S.sel >= 0) { S.sel = -1; paintVals(); }
+      return;
+    }
     sheetWrap.classList.add('out'); if (HOOK.sheet_closed) HOOK.sheet_closed();
     clearTimeout(closeT); closeT = setTimeout(function () { sheetWrap.hidden = true; sheetWrap.innerHTML = ''; sheetWrap.classList.remove('out'); }, REDUCE ? 10 : 300);
     if (S.sel >= 0) { S.sel = -1; paintVals(); }
@@ -521,7 +542,7 @@
       case 'who': pickChar(); break;
       case 'pick-char': closeSheet(); setChar(S.chars.filter(function (c) { return c.id === b.getAttribute('data-id'); })[0]); break;
       case 'cat': S.cat = v; paintHead(); break;
-      case 'val': openVal(+v); break;
+      case 'val': openVal(+v, b); break;
       case 'tool':
         if (!window.IG3D) break;
         if (v === 'auto') { S.tools.auto = !S.tools.auto; window.IG3D.set('auto', S.tools.auto); }
@@ -530,7 +551,7 @@
         else if (v === 'light') { S.tools.light = !S.tools.light; window.IG3D.set('light', S.tools.light); toast(S.tools.light ? '拖曳畫面移動光源' : '回到旋轉'); }
         else if (v === 'xray') { S.tools.xray = !S.tools.xray; window.IG3D.set('xray', S.tools.xray); }
         else if (v === 'material') { S.tools.matIdx = ((S.tools.matIdx || 0) + 1) % 3; toast('材質：' + window.IG3D.set('material', S.tools.matIdx)); }
-        else if (v === 'fav') favorite();
+        else if (v === 'fav') { favorite(); if (UI) UI.flashTool('fav'); }
         else if (SUBS[v]) {
           // 液態銀河：流體／引力／光澤；玻璃花房：日照／天氣／拼接（彼此互斥，開一個就關掉其他）
           var wasOn = !!S.tools[v];
@@ -608,6 +629,7 @@
     over: OVER, hook: HOOK, HP: HP, hpSet: hpSet, persist: persist, valText: valText, pad: pad, chart: chart, artCap: artCap, paintBg: paintBg, CAPBG: CAPBG, REDUCE: REDUCE, paintVals: paintVals, hint: hintBar, dayAvg: function () { return dayAvg; },
     chars: function () { return S.chars; }, snap: function () { return S.snap; }
   };
+  if (UI) UI.attach({ root: root, S: S, DEFS: DEFS, GROUPS: GROUPS, HBY: HBY, HALLS: HALLS, WS: WS, esc: esc, fmt: fmt, toast: toast, hook: HOOK, formWord: formWord, formMore: formMore, closeSheet: closeSheet, disp: null });
 
   function pickChar() {
     var h = '<div class="ig-k">GALLERIES · 誰的展館</div><div class="ig-h">要看誰的心象？</div>' + S.chars.map(function (c) {

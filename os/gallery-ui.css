@@ -1,0 +1,358 @@
+/* 心象美術館 — 情緒介面（gallery-ui.js）
+   語言：博物館展簽與樂譜。極細線、留白、襯線中文、Cormorant 英文與數字、刻度弧與一顆光點。
+   PART 16 禁止：廉價霓虹描邊、過多膠囊按鈕、大量普通進度條、密集卡片、頻繁閃爍——這裡全部改成文字分頁、細線指示、無外框的譜。
+   四座展館各一組色票（--u-*）；白天模式與高對比各自覆寫。 */
+
+/* ---------- 色票 ---------- */
+#igroot.igui {
+  --u-ink: #E9EFFA; --u-sub: #AFBFDB; --u-dim: #7D8FB0; --u-num: #F4F7FC; --u-hi: #FFFFFF; --u-acc: #E8D1A4; --u-glow: rgba(149, 185, 231, .5);
+  --u-line: rgba(160, 190, 235, .17); --u-hatch: rgba(160, 190, 235, .2); --u-scrim: 5, 9, 20; --u-scrim-a: .38;
+  --u-sheet: linear-gradient(180deg, #14223D 0%, #0C1528 42%, #080E1C 100%); --u-sheet-solid: #0C1528; --u-tip: rgba(9, 15, 30, .94);
+  --u-tick: #95B9E7;
+  --u-ease: cubic-bezier(.22, 1, .36, 1); --u-spring: cubic-bezier(.3, 1.5, .5, 1);
+  --u-latin: "WarmthLatin", "Cormorant Garamond", "Cormorant", Georgia, serif;
+}
+#igroot.igui[data-hall="galaxy"] {
+  --u-ink: #EEF1F8; --u-sub: #B8C4DC; --u-dim: #8193B6; --u-num: #F8F4EF; --u-acc: #CBD5E5; --u-glow: rgba(169, 155, 211, .5);
+  --u-line: rgba(203, 213, 229, .17); --u-hatch: rgba(203, 213, 229, .2); --u-scrim: 6, 11, 24;
+  --u-sheet: linear-gradient(180deg, #17264A 0%, #0D1832 45%, #090F1D 100%); --u-sheet-solid: #0D1832; --u-tick: #CBD5E5;
+}
+#igroot.igui[data-hall="conservatory"] {
+  --u-ink: #F4EFE5; --u-sub: #C7D5C8; --u-dim: #8FA698; --u-num: #FBF4E6; --u-acc: #D9C3A0; --u-glow: rgba(217, 195, 160, .45);
+  --u-line: rgba(199, 213, 200, .18); --u-hatch: rgba(199, 213, 200, .2); --u-scrim: 10, 18, 15;
+  --u-sheet: linear-gradient(180deg, #24372F 0%, #18261F 45%, #111B17 100%); --u-sheet-solid: #18261F; --u-tick: #A7C7AC;
+}
+#igroot.igui[data-hall="sculpture"] {
+  --u-ink: #E7E7E9; --u-sub: #AEB0B7; --u-dim: #7B7E86; --u-num: #EEEAE3; --u-hi: #F4F2EE; --u-acc: #D0C9BD; --u-glow: rgba(0, 0, 0, 0);
+  --u-line: rgba(228, 229, 232, .14); --u-hatch: rgba(228, 229, 232, .16); --u-scrim: 8, 8, 10;
+  --u-sheet: linear-gradient(180deg, #1D1D21 0%, #151517 45%, #101012 100%); --u-sheet-solid: #151517; --u-tick: #D0C9BD;
+}
+#igroot.igui[data-day="1"] { --u-scrim-a: .55; }
+#igroot.igui[data-hall="galaxy"][data-day="1"] { --u-scrim: 14, 30, 64; --u-scrim-a: .62; --u-sub: #D2DBEC; --u-dim: #A3B3D2; }
+#igroot.igui[data-hall="conservatory"][data-day="1"] { --u-scrim: 18, 34, 28; --u-scrim-a: .66; --u-sub: #DCE6DC; --u-dim: #AFC3B5; }
+#igroot.igui[data-hall="midnight"][data-day="1"] { --u-sub: #C6D4EA; --u-dim: #93A7C8; }
+#igroot.igui[data-hall="sculpture"][data-day="1"] { --u-sub: #C2C3C9; --u-dim: #8F929A; --u-scrim-a: .6; }
+#igroot.igui.a11y-hc { --u-ink: #FFFFFF; --u-sub: #F0F4FB; --u-dim: #D0DAEA; --u-line: rgba(255, 255, 255, .42); --u-scrim-a: .78; }
+
+/* 下半部的底色：讓分類、數值、工具列在任何展館與白天都讀得清楚（不是卡片，是一層由透明漸深的夜色） */
+#igroot.igui::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 470px; bottom: 0; z-index: 2; pointer-events: none;
+  background: linear-gradient(180deg, rgba(var(--u-scrim), 0) 0%, rgba(var(--u-scrim), calc(var(--u-scrim-a) * .7)) 22%, rgba(var(--u-scrim), var(--u-scrim-a)) 48%, rgba(var(--u-scrim), calc(var(--u-scrim-a) + .12)) 100%);
+  transition: background .8s;
+}
+
+/* ---------- 頂部角色名牌：模擬參數的標示 ---------- */
+#igroot.igui .ig-cap .t { height: auto; padding: 0; margin-top: 10px; border-radius: 0; box-shadow: none; background: none; gap: 7px; font: 400 11px/1 var(--u-latin); letter-spacing: .18em; color: var(--u-acc); text-transform: uppercase; }
+#igroot.igui .ig-cap .t i { width: 5px; height: 5px; transform: rotate(45deg); background: var(--u-acc); opacity: .85; }
+#igroot.igui .ig-cap .t em { font: 400 11px var(--serif); font-style: normal; letter-spacing: .14em; color: var(--u-sub); text-transform: none; }
+#igroot.igui[data-hall="conservatory"][data-day="1"] .ig-cap .t, #igroot.igui[data-hall="galaxy"][data-day="1"] .ig-cap .t { padding: 5px 9px; border-radius: 2px; }
+#igroot.igui[data-hall="conservatory"][data-day="1"] .ig-cap .t em, #igroot.igui[data-hall="galaxy"][data-day="1"] .ig-cap .t em { color: #F2EEE5; }
+
+/* ---------- 分類分頁 ---------- */
+#igroot.igui .igu-cats {
+  top: 538px; left: 0; right: 0; height: 44px; padding: 0 8px; gap: 0; display: flex; align-items: stretch; overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+  border-bottom: 0; box-shadow: none; z-index: 4;
+}
+#igroot.igui .igu-cats::before { content: ""; position: sticky; left: 0; flex: none; width: 0; }
+#igroot.igui .igu-cats .ig-cat {
+  position: relative; flex: 1 0 auto; height: 44px; padding: 0 9px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  border-radius: 0; background: none; box-shadow: none; color: var(--u-sub); transition: color .35s var(--u-ease);
+}
+#igroot.igui .igu-cats .ig-cat .zh { font: 500 13px/1 var(--serif); letter-spacing: .14em; margin-right: -.14em; white-space: nowrap; }
+#igroot.igui .igu-cats .ig-cat small { display: block; margin: 0; font: 400 10.5px/1 var(--u-latin); letter-spacing: .07em; opacity: 1; color: var(--u-dim); white-space: nowrap; transition: color .35s var(--u-ease); }
+#igroot.igui .igu-cats .ig-cat.on { color: var(--u-ink); background: none; }
+#igroot.igui .igu-cats .ig-cat.on small { color: var(--u-acc); }
+#igroot.igui .igu-cats .ig-cat::after { display: none; }
+/* 指示線：一條通到底的細線，亮的那一段滑到目前的分頁；中間一顆光點 */
+#igroot.igui .igu-ind { position: absolute; left: 0; bottom: 0; width: 100px; height: 1px; transform-origin: 0 50%; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--u-acc) 22%, var(--u-acc) 78%, transparent); transition: transform .46s var(--u-ease); }
+#igroot.igui .igu-ind b { position: absolute; left: 50%; top: -2px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--u-hi); box-shadow: 0 0 8px 1px var(--u-glow); transition: transform .46s var(--u-ease); }
+#igroot.igui #igcats { box-shadow: inset 0 -1px 0 var(--u-line); }
+
+/* ---------- 數值譜 ---------- */
+#igroot.igui .igu-strip {
+  top: 588px; height: 104px; padding: 0 16px; gap: 0; display: flex; align-items: flex-start; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; z-index: 4;
+  scroll-snap-type: x mandatory; scroll-padding-inline: 16px; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 24px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 24px), transparent 100%);
+}
+#igroot.igui .igu-strip.igu-prog, #igroot.igui .igu-strip.igu-drag { scroll-snap-type: none; }
+#igroot.igui .igu-strip.igu-drag { cursor: grabbing; }
+#igroot.igui .igu-grp { flex: none; display: flex; scroll-snap-align: start; }
+#igroot.igui .igu-bar { flex: none; align-self: stretch; width: 1px; margin: 10px 8px 24px; background: linear-gradient(180deg, transparent, var(--u-line) 30%, var(--u-line) 70%, transparent); }
+#igroot.igui .igu-end { flex: none; width: 158px; height: 74px; display: flex; align-items: center; gap: 12px; padding-left: 14px; scroll-snap-align: none; }
+#igroot.igui .igu-end i { width: 6px; height: 34px; border-left: 1px solid var(--u-dim); border-right: 2.5px solid var(--u-dim); opacity: .6; }
+#igroot.igui .igu-end span { font: 400 12px/1.5 var(--serif); letter-spacing: .14em; color: var(--u-dim); }
+#igroot.igui .igu-end em { font-style: normal; font-size: 10.5px; letter-spacing: .1em; }
+
+#igroot.igui .igu-it {
+  position: relative; flex: none; width: 70px; height: 104px; padding: 0; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; scroll-snap-align: none;
+  transition: opacity .42s var(--u-ease), transform .5s var(--u-spring); -webkit-tap-highlight-color: transparent;
+}
+#igroot.igui .igu-it:active { transform: scale(.94); transition-duration: .12s; }
+#igroot.igui .igu-it .ig-star { position: relative; width: 52px; height: 52px; margin-top: 0; display: block; color: var(--u-tick); }
+#igroot.igui .igu-it .ig-star svg { width: 100%; height: 100%; display: block; overflow: visible; }
+#igroot.igui .igu-it .nm { margin-top: 2px; font: 500 13px/1.25 var(--serif); letter-spacing: .1em; margin-right: -.1em; color: var(--u-ink); white-space: nowrap; transition: color .35s; }
+#igroot.igui .igu-it .vv { position: relative; margin-top: 5px; display: inline-flex; align-items: baseline; gap: 2px; font: 400 17px/1 var(--u-latin); color: var(--u-num); padding: 0; border: 0; letter-spacing: .02em; }
+#igroot.igui .igu-it .en { display: none; margin-top: 3px; font: 400 10.5px/1 var(--u-latin); letter-spacing: .08em; color: var(--u-dim); white-space: nowrap; }
+#igroot.igui .igu-dw { display: inline-flex; width: 9px; height: 9px; margin-left: 2px; align-self: center; color: var(--u-dim); }
+#igroot.igui .igu-dw svg, #igroot.igui svg.igu-dir { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+#igroot.igui svg.igu-dir.d-flat { opacity: .7; }
+#igroot.igui .igu-it .igu-dw:has(.d-flat) { display: none; }
+/* 目前分類亮起，其他分類淡下來（錯落 36ms） */
+#igroot.igui .igu-full .igu-grp .igu-it { opacity: .36; }
+#igroot.igui .igu-full .igu-grp.on .igu-it { opacity: 1; transition-delay: calc(var(--k) * 36ms), 0s; }
+/* 被選中的一項：符號後面一圈柔光，下方一顆小菱形 */
+#igroot.igui .igu-it::before { content: ""; position: absolute; left: 50%; top: 26px; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--cl) 30%, transparent), transparent); opacity: 0; transform: scale(.6); transition: opacity .45s var(--u-ease), transform .6s var(--u-ease); }
+#igroot.igui .igu-it::after { content: ""; position: absolute; left: 50%; bottom: 2px; width: 4px; height: 4px; margin-left: -2px; transform: rotate(45deg) scale(0); background: var(--cl); transition: transform .4s var(--u-spring); }
+#igroot.igui .igu-it.on::before { opacity: 1; transform: none; }
+#igroot.igui .igu-it.on::after { transform: rotate(45deg) scale(1); }
+#igroot.igui .igu-it.on .nm { color: var(--u-hi); }
+/* 進場：錯落淡入 */
+@keyframes iguIn { from { opacity: 0; transform: translate3d(0, 10px, 0); } }
+#igroot.igui .igu-enter .igu-it { animation: iguIn .6s var(--u-ease) both; animation-delay: calc(var(--k) * 36ms); }
+
+/* 數字滾動 */
+#igroot.igui .od { display: inline-flex; align-items: flex-start; height: 1.1em; line-height: 1.1; overflow: hidden; font-variant-numeric: lining-nums tabular-nums; }
+#igroot.igui .od-c { display: inline-block; height: 1.1em; overflow: hidden; }
+#igroot.igui .od-r { display: block; transition: transform .7s var(--u-ease); will-change: transform; }
+#igroot.igui .od-r i { display: block; height: 1.1em; margin: 0; line-height: 1.1; font-size: inherit; font-style: normal; color: inherit; text-align: center; }
+#igroot.igui .od-s { display: inline-block; line-height: 1.1; }
+#igroot.igui .pc { font: 400 11px var(--u-latin); color: var(--u-sub); margin-left: 1px; }
+
+/* 六種數值樣式 */
+#igroot.igui[data-igu-style="decimal"] .igu-it .ig-star { width: 36px; height: 36px; margin-top: 4px; }
+#igroot.igui[data-igu-style="decimal"] .igu-it .nm { order: 3; margin-top: 3px; font-size: 12.5px; }
+#igroot.igui[data-igu-style="decimal"] .igu-it .vv { order: 2; margin-top: 6px; font-size: 24px; font-weight: 300; }
+#igroot.igui[data-igu-style="decimal"] .igu-it .igu-dw { position: absolute; right: -11px; top: 3px; }
+#igroot.igui[data-igu-style="percent"] .igu-it .vv { font-size: 19px; }
+#igroot.igui[data-igu-style="text"] .igu-band { flex-direction: column; align-items: center; gap: 5px; margin-top: 5px; }
+#igroot.igui[data-igu-style="text"] .igu-band b { font: 500 12.5px/1 var(--serif); letter-spacing: .16em; margin-right: -.16em; color: var(--u-num); }
+#igroot.igui .igu-steps { display: flex; gap: 4px; }
+#igroot.igui .igu-steps s { width: 4px; height: 4px; transform: rotate(45deg); box-shadow: inset 0 0 0 .8px var(--u-dim); transition: background .4s, box-shadow .4s; }
+#igroot.igui .igu-steps s.on { background: var(--cl); box-shadow: none; }
+#igroot.igui[data-igu-style="plaque"] .igu-it { padding: 6px 4px 0; }
+#igroot.igui[data-igu-style="plaque"] .igu-it .ig-star { width: 30px; height: 30px; }
+#igroot.igui[data-igu-style="plaque"] .igu-it .nm { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--u-line); font-size: 12.5px; }
+#igroot.igui[data-igu-style="plaque"] .igu-it .en { display: block; order: 3; margin-top: 4px; font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; }
+#igroot.igui[data-igu-style="plaque"] .igu-it .vv { order: 4; margin-top: 5px; font-size: 15px; }
+#igroot.igui[data-igu-style="none"] .igu-it .ig-star { width: 44px; height: 44px; margin-top: 6px; }
+#igroot.igui[data-igu-style="none"] .igu-it .nm { margin-top: 8px; }
+#igroot.igui[data-igu-style="none"] .igu-it .en { display: block; margin-top: 5px; }
+
+/* ---------- 符號（IGGlyph） ---------- */
+#igroot.igui svg.igg { overflow: visible; fill: none; stroke: none; }
+#igroot.igui .igg-s, #igroot.igui .igg-s2 { fill: none; stroke: var(--gc); stroke-width: 1.05; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+#igroot.igui .igg-s2 { stroke-opacity: .42; }
+#igroot.igui .igg-f { fill: var(--gc); stroke: none; }
+#igroot.igui .igg-in { fill: #fff; fill-opacity: .12; stroke: none; }
+#igroot.igui .igg-ghost { fill: none; stroke: var(--gc); stroke-opacity: .4; stroke-width: .9; stroke-dasharray: 1 2.4; vector-effect: non-scaling-stroke; }
+#igroot.igui .igg-d circle { fill: #fff; stroke: none; }
+#igroot.igui .igg-x path { stroke-width: 1; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+#igroot.igui .igg-x .mist { fill: none; stroke: var(--gc); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: .01 3.2; }
+#igroot.igui .igg-x .mist-c { fill: none; stroke: var(--gc); stroke-width: 1.3; stroke-linecap: round; }
+#igroot.igui .igg-dial .tk { stroke: currentColor; stroke-opacity: .3; stroke-width: .8; stroke-linecap: round; vector-effect: non-scaling-stroke; transition: stroke .35s, stroke-opacity .35s; }
+#igroot.igui .igg-dial .tk.mj { stroke-opacity: .48; }
+#igroot.igui .igg-dial .tk.on { stroke: var(--gc); stroke-opacity: 1; }
+#igroot.igui .igg-head { fill: #fff; }
+#igroot.igui .igg-halo { fill: var(--gc); opacity: .3; }
+#igroot.igui[data-hall="sculpture"] .igg-halo { opacity: .14; }
+
+/* ---------- 工具列 ---------- */
+#igroot.igui .igu-tools { top: 698px; left: 10px; right: 10px; height: 58px; padding: 0; gap: 0; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; z-index: 4; }
+#igroot.igui .igu-tools::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--u-line) 14%, var(--u-line) 86%, transparent); }
+#igroot.igui .igu-tools .ig-tool { position: relative; height: 58px; border-radius: 0; gap: 5px; background: none; box-shadow: none; color: var(--u-sub); font: 400 11.5px/1 var(--serif); letter-spacing: .16em; transition: color .35s var(--u-ease), transform .45s var(--u-spring); }
+#igroot.igui .igu-tools .ig-tool span { margin-right: -.16em; }
+#igroot.igui .igu-tools .ig-tool svg { width: 20px; height: 20px; stroke-width: 1.25; transition: transform .45s var(--u-spring); }
+#igroot.igui .igu-tools .ig-tool:active { transform: scale(.9); transition-duration: .1s; }
+#igroot.igui .igu-tools .ig-tool.on { color: var(--u-hi); background: none; box-shadow: none; }
+#igroot.igui .igu-lit { position: absolute; left: 50%; top: -2.5px; width: 5px; height: 5px; margin-left: -2.5px; transform: rotate(45deg) scale(0); background: var(--u-acc); box-shadow: 0 0 8px var(--u-glow); transition: transform .45s var(--u-spring); }
+#igroot.igui .ig-tool.on .igu-lit { transform: rotate(45deg) scale(1); }
+@keyframes iguFlash { 0% { transform: scale(1); } 35% { transform: scale(1.28) rotate(-8deg); } 100% { transform: scale(1); } }
+@keyframes iguRing { from { opacity: .9; transform: scale(.4); } to { opacity: 0; transform: scale(1.9); } }
+#igroot.igui .ig-tool.flash svg { animation: iguFlash .7s var(--u-ease); }
+#igroot.igui .ig-tool.flash::after { content: ""; position: absolute; left: 50%; top: 13px; width: 28px; height: 28px; margin-left: -14px; border-radius: 50%; box-shadow: 0 0 0 1px var(--u-acc); animation: iguRing .8s var(--u-ease) both; pointer-events: none; }
+
+/* ---------- 子選項列（文字分段＋滑動指示線，不用膠囊） ---------- */
+#igroot.igui .igu-sub { top: 486px; height: 50px; gap: 0; padding: 0 12px; z-index: 5; }
+#igroot.igui .igu-sub::before { content: ""; position: absolute; left: 0; right: 0; top: 0; bottom: 0; z-index: -1; pointer-events: none; }
+#igroot.igui .igu-sub .ig-subc {
+  position: relative; height: 44px; padding: 0 11px; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+  font: 400 12.5px/1 var(--serif); letter-spacing: .1em; color: var(--u-sub); text-shadow: 0 1px 10px rgba(0, 0, 0, .7); transition: color .3s var(--u-ease);
+}
+#igroot.igui .igu-sub .ig-subc.on { color: var(--u-hi); background: none; box-shadow: none; }
+#igroot.igui .igu-sub .ig-subc::before { display: none; }
+#igroot.igui .igu-sub .ig-subc.tg::before { display: inline-block; width: 5px; height: 5px; margin: 0 7px 1px 0; vertical-align: 1px; border-radius: 0; transform: rotate(45deg); background: none; box-shadow: inset 0 0 0 1px var(--u-dim); opacity: 1; transition: background .3s, box-shadow .3s; }
+#igroot.igui .igu-sub .ig-subc.tg.on::before { background: var(--u-acc); box-shadow: 0 0 6px var(--u-glow); }
+#igroot.igui .igu-sub .ig-subl { font: 400 11px var(--u-latin); letter-spacing: .1em; color: var(--u-dim); padding: 0 4px 0 6px; text-shadow: 0 1px 8px rgba(0, 0, 0, .7); }
+#igroot.igui .igu-sub .ig-subd { height: 16px; margin: 0 6px; background: var(--u-line); }
+#igroot.igui .igu-subind { position: absolute; left: 0; bottom: 9px; width: 100px; height: 1px; transform-origin: 0 50%; background: var(--u-acc); box-shadow: 0 0 6px var(--u-glow); pointer-events: none; transition: transform .46s var(--u-ease); }
+
+/* ---------- 頁尾：模擬參數的聲明＋次要入口 ---------- */
+#igroot.igui .ig-foot { top: 764px; left: 18px; right: 8px; font: 400 10.5px/1.4 var(--serif); letter-spacing: .06em; color: var(--u-dim); white-space: nowrap; }
+#igroot.igui .ig-foot > span:first-child { display: inline-flex; align-items: center; gap: 7px; }
+#igroot.igui .ig-foot > span:first-child::before { content: ""; width: 4px; height: 4px; transform: rotate(45deg); background: var(--u-acc); opacity: .7; }
+#igroot.igui .ig-links { gap: 0; }
+#igroot.igui .ig-links button { height: 44px; padding: 0 6px; border-radius: 0; font: 400 12px/1 var(--serif); letter-spacing: .06em; color: var(--u-sub); white-space: nowrap; transition: color .25s; }
+#igroot.igui .ig-links button:active { background: none; color: var(--u-hi); }
+
+/* ---------- 作品上的節點／銘牌 ---------- */
+#igroot.igui .igu-labels { opacity: 1; }
+#igroot.igui .igu-leads { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+#igroot.igui .igu-ld { opacity: 0; transition: opacity .32s var(--u-ease); }
+#igroot.igui .igu-ld.in { opacity: 1; }
+#igroot.igui .igu-ld .ln { fill: none; stroke: var(--c); stroke-opacity: .55; stroke-width: .8; }
+#igroot.igui .igu-ld .rg { fill: none; stroke: var(--c); stroke-width: .9; transform-box: fill-box; transform-origin: center; transition: transform .4s var(--u-spring); }
+#igroot.igui .igu-ld .dt { fill: #fff; }
+#igroot.igui .igu-ld .spk { fill: #fff; opacity: .85; }
+#igroot.igui .igu-ld.on .ln { stroke-opacity: 1; stroke-width: 1; }
+#igroot.igui .igu-ld.on .rg { transform: scale(1.6); }
+#igroot.igui .igu-lb {
+  position: absolute; left: 0; top: 0; z-index: 2; display: inline-flex; align-items: baseline; gap: 6px; min-height: 24px; padding: 3px 0; margin: 0; pointer-events: auto;
+  white-space: nowrap; color: var(--u-ink); background: none; border: 0; text-align: left; opacity: 0; will-change: transform;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .55), 0 0 14px rgba(0, 0, 0, .7); transition: opacity .32s var(--u-ease);
+}
+#igroot.igui .igu-lb::after { content: ""; position: absolute; inset: -9px -6px; }
+#igroot.igui .igu-lb.in { opacity: 1; }
+#igroot.igui .igu-lb b { font: 500 12px/1 var(--serif); letter-spacing: .12em; }
+#igroot.igui .igu-lb em { font: 400 15px/1 var(--u-latin); font-style: normal; color: var(--u-num); letter-spacing: .02em; }
+#igroot.igui .igu-lb em small { font-size: 10px; margin-left: 1px; }
+#igroot.igui .igu-lb.on b { color: var(--u-hi); }
+#igroot.igui .igu-lb.on em { color: var(--c); }
+#igroot.igui .igu-lb .pl-en { display: block; font: 400 9.5px/1 var(--u-latin); letter-spacing: .14em; text-transform: uppercase; color: var(--u-dim); margin-bottom: 4px; }
+#igroot.igui .igu-lb .pl-r { display: inline-flex; align-items: baseline; gap: 6px; }
+#igroot.igui[data-igu-style="plaque"] .igu-lb { display: block; padding: 5px 0 3px; border-top: 1px solid color-mix(in srgb, var(--c) 60%, transparent); }
+#igroot.igui .igu-labels[data-mode="explode"] .igu-lb b, #igroot.igui .igu-labels[data-mode="shuffle"] .igu-lb b { font-size: 11px; }
+#igroot.igui .igu-labels[data-mode="explode"] .igu-lb em, #igroot.igui .igu-labels[data-mode="shuffle"] .igu-lb em { font-size: 13.5px; }
+#igroot.igui .igu-labels[data-mode="explode"] .igu-lb, #igroot.igui .igu-labels[data-mode="shuffle"] .igu-lb { min-height: 20px; }
+#igroot.igui .ig-labels:not(.igu-labels) { display: none; }
+#igroot.igui .ig-stage:has(.mid-plaque.on) .igu-labels[data-mode="whole"] { opacity: 0; }
+
+/* ---------- 抽屜（彈簧由 JS 驅動） ---------- */
+#igroot.igui .igu-sw .ig-dim { background: rgba(2, 4, 10, .52); animation: none; opacity: 0; }
+#igroot.igui .igu-sw .ig-sheet { animation: none; will-change: transform; border-radius: 26px 26px 0 0; max-height: 88%; background: var(--u-sheet); -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .09), inset 0 0 0 1px var(--u-line), 0 -30px 70px -30px rgba(0, 0, 0, .9); }
+#igroot.igui .igu-sw .ig-sheet.full { border-radius: 0; max-height: none; }
+#igroot.igui .igu-sw.out .ig-sheet, #igroot.igui .igu-sw.out .ig-dim { animation: none; }
+#igroot.igui .igu-sw .ig-grab { width: auto; height: 26px; margin: 0; display: grid; place-items: center; background: none; touch-action: none; cursor: grab; }
+#igroot.igui .igu-sw .ig-grab i { width: 36px; height: 4px; border-radius: 2px; background: var(--u-dim); opacity: .55; transition: opacity .2s, width .3s var(--u-ease); }
+#igroot.igui .igu-sw .igu-dragging .ig-grab i { opacity: .9; width: 44px; }
+#igroot.igui .igu-sw .igu-dragging { cursor: grabbing; }
+#igroot.igui .igu-fhead { display: flex; justify-content: flex-end; padding: 14px 14px 0; }
+#igroot.igui .igu-vds .ig-sbody { padding: 2px 22px calc(28px + env(safe-area-inset-bottom, 0px)); }
+#igroot.igui .ig-stage { transform-origin: 50% 46%; }
+#igroot.igui.igu-open .ig-stage { will-change: transform; }
+
+/* 共享元素轉場 */
+#igroot.igui .igu-fly { position: absolute; z-index: 40; pointer-events: none; transform-origin: 0 0; will-change: transform; color: var(--u-tick); }
+#igroot.igui .igu-fly svg { width: 100%; height: 100%; display: block; overflow: visible; }
+#igroot.igui .igu-fdot { display: block; width: 100%; height: 100%; border-radius: 50%; opacity: .8; }
+#igroot.igui .igu-flyv { position: absolute; z-index: 41; pointer-events: none; transform-origin: 0 0; will-change: transform; font-family: var(--u-latin); font-weight: 400; line-height: 1.1; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
+
+/* 抽屜內容：像展簽 */
+#igroot.igui .igu-vd { color: var(--u-ink); }
+#igroot.igui .igu-dh { display: grid; grid-template-columns: 88px 1fr 44px; gap: 14px; align-items: center; padding-top: 4px; }
+#igroot.igui .igu-dh-gl { width: 88px; height: 88px; color: var(--u-tick); }
+#igroot.igui .igu-dh-gl svg { width: 100%; height: 100%; display: block; overflow: visible; }
+#igroot.igui .igu-dh-gl .igg-s { stroke-width: 1.3; }
+#igroot.igui .igu-dh-t { min-width: 0; }
+#igroot.igui .igu-dh-k { margin: 0; font: 400 11.5px/1.3 var(--serif); letter-spacing: .14em; color: var(--u-sub); }
+#igroot.igui .igu-dh-k span { margin-left: 8px; font: 400 12px var(--u-latin); letter-spacing: .06em; color: var(--u-dim); }
+#igroot.igui .igu-dh h2 { margin: 6px 0 0; font: 600 28px/1.15 var(--serif); letter-spacing: .16em; color: var(--u-ink); }
+#igroot.igui .igu-dh-en { margin: 4px 0 0; font: 400 16px/1 var(--u-latin); letter-spacing: .1em; color: var(--cl); }
+#igroot.igui .igu-dnav { display: flex; flex-direction: column; align-self: start; }
+#igroot.igui .igu-dn { width: 44px; height: 44px; display: grid; place-items: center; color: var(--u-dim); border-radius: 0; transition: color .25s, transform .4s var(--u-spring); }
+#igroot.igui .igu-dn:active { transform: scale(.86); color: var(--u-ink); }
+#igroot.igui .igu-dn svg { width: 17px; height: 17px; stroke-width: 1.3; }
+#igroot.igui .igu-dv { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin-top: 18px; padding-bottom: 16px; border-bottom: 1px solid var(--u-line); }
+#igroot.igui .igu-big { display: block; font: 300 60px/1 var(--u-latin); letter-spacing: .01em; color: var(--u-num); margin-bottom: -6px; }
+#igroot.igui .igu-meta { display: grid; grid-template-columns: auto auto auto; gap: 16px; margin: 0 0 2px; }
+#igroot.igui .igu-meta dt { font: 400 10px/1 var(--sans); letter-spacing: .24em; color: var(--u-dim); }
+#igroot.igui .igu-meta dd { margin: 7px 0 0; display: flex; align-items: center; gap: 4px; font: 500 13px/1.2 var(--serif); letter-spacing: .06em; color: var(--u-ink); white-space: nowrap; }
+#igroot.igui .igu-meta dd.tn { font: 400 14px/1.2 var(--u-latin); letter-spacing: .04em; }
+#igroot.igui .igu-meta svg.igu-dir { width: 10px; height: 10px; color: var(--cl); }
+#igroot.igui .igu-sum { margin: 16px 0 0; font: 400 14.5px/1.95 var(--serif); letter-spacing: .04em; color: var(--u-ink); }
+#igroot.igui .igu-sec { margin-top: 26px; }
+#igroot.igui .igu-sec h3 { margin: 0; display: flex; align-items: baseline; gap: 10px; font: 600 13px/1.2 var(--serif); letter-spacing: .22em; color: var(--u-ink); }
+#igroot.igui .igu-sec h3 small { font: 400 13px var(--u-latin); letter-spacing: .06em; color: var(--u-dim); }
+#igroot.igui .igu-art p { margin: 10px 0 0; padding-left: 14px; border-left: 1px solid color-mix(in srgb, var(--cl) 55%, transparent); font: 400 13.5px/1.9 var(--serif); color: var(--u-sub); letter-spacing: .03em; }
+#igroot.igui .igu-art .q { color: var(--u-ink); }
+#igroot.igui .igu-art b { color: var(--u-ink); font-weight: 600; margin: 0 2px; }
+#igroot.igui .igu-sech { display: flex; align-items: center; justify-content: space-between; }
+#igroot.igui .igu-seg { position: relative; display: flex; margin-right: -10px; }
+#igroot.igui .igu-seg button { height: 44px; padding: 0 10px; font: 400 12px/1 var(--serif); letter-spacing: .1em; color: var(--u-dim); transition: color .3s; }
+#igroot.igui .igu-seg button.on { color: var(--u-ink); }
+#igroot.igui .igu-segi { position: absolute; left: 0; bottom: 10px; width: 100px; height: 1px; transform-origin: 0 50%; background: var(--cl); transition: transform .46s var(--u-ease); }
+#igroot.igui .igu-chart { position: relative; margin-top: 4px; touch-action: pan-y; }
+#igroot.igui svg.igu-cv { width: 100%; display: block; overflow: visible; cursor: crosshair; }
+#igroot.igui svg.igu-cv:focus { outline: none; }
+#igroot.igui svg.igu-cv:focus-visible { outline: 1px solid var(--u-acc); outline-offset: 4px; }
+#igroot.igui .igu-dh, #igroot.igui .ig-grab, #igroot.igui .igu-dragging, #igroot.igui .igu-strip, #igroot.igui .igu-cats, #igroot.igui .igu-lb { -webkit-user-select: none; user-select: none; }
+#igroot.igui .igu-cv .grid { stroke: var(--u-line); stroke-width: 1; stroke-dasharray: 1 3; }
+#igroot.igui .igu-cv .ax { font: 400 11px var(--u-latin); fill: var(--u-dim); letter-spacing: .04em; }
+#igroot.igui .igu-cv .ln { fill: none; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+#igroot.igui .igu-cv .area { stroke: none; }
+#igroot.igui .igu-cv .gapl { fill: none; stroke-width: 1.1; stroke-dasharray: 3 4; stroke-opacity: .5; }
+#igroot.igui .igu-cv .hatch { stroke: var(--u-hatch); stroke-width: 1.2; }
+#igroot.igui .igu-cv .gapt { font: 400 10px var(--sans); letter-spacing: .14em; fill: var(--u-dim); }
+#igroot.igui .igu-cv .pt { transform-box: fill-box; transform-origin: center; }
+#igroot.igui .igu-cv .halo { fill: none; stroke-width: 1; opacity: 0; transform-box: fill-box; transform-origin: center; }
+#igroot.igui .igu-cv .msg { font: 400 12px var(--serif); letter-spacing: .06em; fill: var(--u-sub); }
+#igroot.igui .igu-cv .g1 { stroke-dasharray: 2 4; stroke-opacity: .5; }
+#igroot.igui .igu-cv .xh { opacity: 0; transition: opacity .2s; pointer-events: none; }
+#igroot.igui .igu-cv .xv { stroke: var(--u-ink); stroke-opacity: .5; stroke-width: .8; }
+#igroot.igui .igu-cv .xhz { stroke: var(--u-ink); stroke-opacity: .22; stroke-width: .8; stroke-dasharray: 2 3; }
+#igroot.igui .igu-cv .xd { fill: var(--u-sheet-solid); stroke-width: 1.6; }
+#igroot.igui .igu-cv .tip rect { fill: var(--u-tip); stroke: var(--u-line); stroke-width: 1; }
+#igroot.igui .igu-cv .t1 { font: 400 15px var(--u-latin); fill: var(--u-ink); }
+#igroot.igui .igu-cv .t2 { font: 400 10px var(--sans); fill: var(--u-dim); letter-spacing: .04em; }
+#igroot.igui .igu-legend { margin: 8px 0 0; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font: 400 11px/1.6 var(--sans); color: var(--u-dim); letter-spacing: .04em; }
+#igroot.igui .igu-legend span { display: inline-block; width: 16px; height: 0; border-top: 1.6px solid var(--cl); margin-left: 4px; }
+#igroot.igui .igu-legend span:first-child { margin-left: 0; }
+#igroot.igui .igu-legend .lg-d { border-top: 1.2px dashed var(--u-dim); margin-left: 12px; }
+#igroot.igui .igu-ev { list-style: none; margin: 10px 0 0; padding: 0; }
+#igroot.igui .igu-ev li { display: grid; grid-template-columns: 74px 1fr auto; gap: 10px; align-items: baseline; padding: 11px 0; border-top: 1px solid var(--u-line); font: 400 13px/1.5 var(--serif); color: var(--u-ink); animation: iguIn .5s var(--u-ease) both; animation-delay: calc(var(--k, 0) * 40ms + 120ms); }
+#igroot.igui .igu-ev li:last-child { border-bottom: 1px solid var(--u-line); }
+#igroot.igui .igu-ev time { font: 400 13px var(--u-latin); color: var(--u-dim); letter-spacing: .03em; }
+#igroot.igui .igu-ev small { display: block; font: 400 10px var(--sans); letter-spacing: .16em; color: var(--u-dim); margin-top: 2px; }
+#igroot.igui .igu-ev em { display: inline-flex; align-items: center; gap: 4px; font: 400 15px var(--u-latin); font-style: normal; color: var(--u-sub); }
+#igroot.igui .igu-ev em svg { width: 9px; height: 9px; }
+#igroot.igui .igu-ev em.up { color: var(--cl); }
+#igroot.igui .igu-ev li.muted { display: block; color: var(--u-dim); font-size: 12.5px; }
+#igroot.igui .igu-ev li.src time { font-family: var(--serif); font-size: 11px; letter-spacing: .14em; }
+#igroot.igui .igu-notice { display: flex; gap: 10px; margin: 26px 0 0; font: 400 11.5px/1.85 var(--sans); color: var(--u-dim); letter-spacing: .03em; }
+#igroot.igui .igu-notice i { flex: none; width: 5px; height: 5px; margin-top: 8px; transform: rotate(45deg); background: var(--u-acc); opacity: .75; }
+
+/* 白天的玻璃花房、液態銀河：抽屜改成淺色紙面，深色墨字 */
+#igroot.igui .ig-sheet.light {
+  --u-ink: #1C2A24; --u-sub: #3E5248; --u-dim: #66786E; --u-num: #14201B; --u-line: rgba(28, 42, 36, .16); --u-hatch: rgba(28, 42, 36, .16); --u-tick: #4E6B5E; --u-acc: #9A7B4C; --u-tip: rgba(250, 246, 238, .97); --u-sheet-solid: #F4EFE4;
+  background: linear-gradient(180deg, #FBF7EF 0%, #F3EDE1 60%, #EDE5D6 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 -30px 70px -30px rgba(0, 0, 0, .55);
+}
+#igroot.igui[data-hall="galaxy"] .ig-sheet.light {
+  --u-ink: #18233D; --u-sub: #3C4A68; --u-dim: #66718C; --u-num: #101A30; --u-line: rgba(24, 35, 61, .15); --u-hatch: rgba(24, 35, 61, .15); --u-tick: #4F6798; --u-acc: #6C5FA0; --u-sheet-solid: #EEF1F7;
+  background: linear-gradient(180deg, #F7F8FC 0%, #ECEFF6 60%, #E3E7F1 100%);
+}
+#igroot.igui .ig-sheet.light .igg-d circle, #igroot.igui .ig-sheet.light .igg-head { fill: #FFFFFF; stroke: var(--gc); stroke-width: .6; vector-effect: non-scaling-stroke; }
+#igroot.igui .ig-sheet.light .igu-dh-en { color: color-mix(in srgb, var(--cl) 80%, #000); }
+
+/* ---------- 減少動態：直接切換或簡短淡入 ---------- */
+#igroot.igui.a11y-reduce .igu-ind, #igroot.igui.a11y-reduce .igu-ind b, #igroot.igui.a11y-reduce .igu-subind, #igroot.igui.a11y-reduce .igu-segi, #igroot.igui.a11y-reduce .od-r { transition: none !important; }
+#igroot.igui.a11y-reduce .igu-enter .igu-it, #igroot.igui.a11y-reduce .igu-ev li { animation: none !important; }
+#igroot.igui.a11y-reduce .igu-full .igu-grp.on .igu-it { transition-delay: 0s; }
+@media (prefers-reduced-motion: reduce) {
+  #igroot.igui .igu-ind, #igroot.igui .igu-ind b, #igroot.igui .igu-subind, #igroot.igui .igu-segi, #igroot.igui .od-r { transition: none !important; }
+  #igroot.igui .igu-enter .igu-it, #igroot.igui .igu-ev li { animation: none !important; }
+}
+
+/* 白天的液態銀河、玻璃花房：作品背後是亮的玻璃與天空，銘牌加一片深色半透明的底，字才讀得清楚 */
+#igroot.igui[data-day="1"]:is([data-hall="galaxy"], [data-hall="conservatory"]) .igu-lb { padding: 4px 8px; border-radius: 2px; background: rgba(var(--u-scrim), .62); text-shadow: none; }
+#igroot.igui[data-day="1"]:is([data-hall="galaxy"], [data-hall="conservatory"])[data-igu-style="plaque"] .igu-lb { padding: 5px 8px 4px; }
+#igroot.igui[data-day="1"]:is([data-hall="galaxy"], [data-hall="conservatory"]) .igu-ld .ln { stroke-opacity: .85; }
+/* 黑色雕塑不用星芒光點：只留細環與一點，維持冷靜的材質感 */
+#igroot.igui[data-hall="sculpture"] .igu-ld .spk { display: none; }
+
+/* 解構時 24 片同時出現：銘牌只留一行（名稱＋數值），英文名收起來 */
+#igroot.igui .igu-labels:is([data-mode="explode"], [data-mode="shuffle"]) .igu-lb .pl-en { display: none; }
+#igroot.igui[data-igu-style="plaque"] .igu-labels:is([data-mode="explode"], [data-mode="shuffle"]) .igu-lb { padding: 2px 0 1px; }
