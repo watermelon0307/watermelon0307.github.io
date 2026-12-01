@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WARMTH 3D ENGINE · 示範與自我測試</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="w3d-demo"></script>
+<style>
+  #w3 { position: relative; width: 390px; height: 844px; overflow: hidden; background: #07080c; color: #e8ebf2; font: 400 13px/1.45 -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; display: flex; flex-direction: column; -webkit-font-smoothing: antialiased; }
+  #w3 * { box-sizing: border-box; }
+  #w3 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  .w3-top { flex: 0 0 auto; height: 60px; padding: 8px 12px 0 6px; display: flex; align-items: center; gap: 4px; }
+  .w3-back { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 22px; }
+  .w3-back svg { width: 22px; height: 22px; fill: none; stroke: #e8ebf2; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .w3-title { flex: 1; min-width: 0; }
+  .w3-title small { display: block; font-size: 9.5px; letter-spacing: .26em; color: #8d95a8; }
+  .w3-title b { display: block; font-weight: 500; font-size: 15px; letter-spacing: .08em; white-space: nowrap; }
+  .w3-stat { position: absolute; right: 12px; top: 10px; font: 500 9.5px/1.4 ui-monospace, "SF Mono", Menlo, monospace; color: rgba(200, 208, 226, .62); text-align: right; white-space: pre; letter-spacing: .02em; pointer-events: none; text-shadow: 0 1px 4px rgba(0, 0, 0, .8); }
+  .w3-hbtn { flex: 0 0 auto; height: 44px; padding: 0 4px; display: grid; place-items: center; }
+  .w3-hbtn span { display: block; padding: 0 12px; height: 30px; line-height: 29px; border-radius: 15px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); font-size: 12px; letter-spacing: .08em; color: #d5dae6; white-space: nowrap; }
+  .w3-stage { flex: 0 0 auto; position: relative; height: 424px; background: #0a0c11; overflow: hidden; }
+  .w3-cap { position: absolute; left: 14px; right: 14px; bottom: 10px; display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none; font-size: 11px; color: rgba(232, 235, 242, .72); letter-spacing: .06em; text-shadow: 0 1px 6px rgba(0, 0, 0, .7); }
+  .w3-cap b { font-weight: 500; font-size: 13px; color: #fff; display: block; }
+  .w3-cap span:last-child { text-align: right; }
+  .w3-fail { position: absolute; inset: 0; display: grid; place-items: center; padding: 30px; text-align: center; color: #c9cfdd; line-height: 1.8; }
+  .w3-row { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: 0 12px; height: 50px; overflow-x: auto; scrollbar-width: none; }
+  .w3-row::-webkit-scrollbar { display: none; }
+  .w3-row > i { flex: 0 0 auto; width: 44px; font-style: normal; font-size: 10px; letter-spacing: .14em; color: #7d8598; }
+  .w3-pill { flex: 0 0 auto; min-width: 48px; height: 44px; padding: 0 2px; display: grid; place-items: center; }
+  .w3-pill span { display: block; padding: 0 13px; height: 32px; line-height: 31px; border-radius: 16px; background: rgba(255, 255, 255, .055); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); font-size: 12.5px; letter-spacing: .06em; white-space: nowrap; transition: background .2s, color .2s, box-shadow .2s; }
+  .w3-pill[aria-pressed="true"] span { background: #e8ebf2; color: #0b0d12; box-shadow: none; }
+  .w3-tabs { height: 54px; gap: 0; padding: 0 12px; border-bottom: 1px solid rgba(255, 255, 255, .06); }
+  .w3-tab { flex: 1; height: 54px; display: grid; place-items: center; position: relative; }
+  .w3-tab b { font-weight: 500; font-size: 14px; letter-spacing: .14em; color: #8d95a8; transition: color .2s; }
+  .w3-tab small { display: block; font-size: 8.5px; letter-spacing: .2em; color: #5d6577; margin-top: 1px; text-align: center; }
+  .w3-tab[aria-selected="true"] b { color: #fff; }
+  .w3-tab[aria-selected="true"]::after { content: ""; position: absolute; left: 30%; right: 30%; bottom: -1px; height: 1.5px; background: #e8ebf2; }
+  .w3-log { flex: 1 1 auto; min-height: 0; margin: 4px 12px 12px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, .035); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); overflow-y: auto; font-size: 11.5px; line-height: 1.6; color: #b4bccd; }
+  .w3-log p { margin: 0 0 2px; }
+  .w3-log .ok { color: #9be3b4; } .w3-log .bad { color: #ff9c9c; } .w3-log .dim { color: #747c8f; }
+  .w3-log img { display: block; width: 96px; border-radius: 6px; margin: 6px 0; box-shadow: 0 0 0 1px rgba(255, 255, 255, .12); }
+</style>
+</head>
+<body>
+<div id="w3" data-wos-root>
+  <header class="w3-top">
+    <button class="w3-back" id="w3back" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="w3-title"><small>WARMTH 3D ENGINE</small><b>引擎示範</b></div>
+    <button class="w3-hbtn" id="w3shotbtn" type="button"><span>截圖</span></button>
+    <button class="w3-hbtn" id="w3testbtn" type="button"><span>自我測試</span></button>
+  </header>
+  <section class="w3-stage" id="w3stage" aria-label="3D 場景：單指拖曳旋轉、雙指縮放、點一下選取物件">
+    <div class="w3-stat" id="w3stat" aria-hidden="true"></div>
+    <div class="w3-cap" id="w3cap"><span></span><span></span></div>
+  </section>
+  <nav class="w3-row w3-tabs" id="w3tabs" role="tablist" aria-label="示範場景"></nav>
+  <div class="w3-row" id="w3shots" aria-label="鏡頭"></div>
+  <div class="w3-row" id="w3acts" aria-label="操作"></div>
+  <div class="w3-row" id="w3q" aria-label="畫質"></div>
+  <div class="w3-log" id="w3log" role="log" aria-live="polite"></div>
+</div>
+<script type="module">
+/* WARMTH 3D ENGINE 的示範頁，也是活文件：四個場景各示範一組功能，右上角「自我測試」把整套 API 跑一遍。
+   最短的用法：
+     import W3D from './w3d.js';
+     const stage = W3D.stage(el, { fov: 30, bg: '#0a0c11', env: 'studio', controls: { minDist: 1, maxDist: 10 } });
+     const box = new W3D.T.Mesh(W3D.geo.roundedBox(1, 1, 1, 0.08), W3D.mat.walnut());
+     stage.scene.add(box, W3D.light.key({ pos: [3, 5, 4] }));
+     stage.rig.define('wide', { pos: [0, 2, 6], look: [0, 0.5, 0] }); stage.rig.shot('wide', 0);
+     stage.on('tap', (e) => { const hit = e.pick([box]); if (hit) W3D.anim.tween(box.rotation, { y: box.rotation.y + Math.PI }, 900); });
+   Blender 做的 GLB（材質用名稱標記：W3D.mat 的鍵，或 鍵_變體）載進來順便換成引擎材質：
+     const table = await W3D.assets.model('../assets/models/roundtable/table.glb', { materials: { walnut: { repeat: 1.5 }, velvet_red: { color: '#7a0f22' } } });
+     stage.scene.add(table);
+   離開頁面時 stage.dispose()。完整 API 說明在 w3d.js 檔頭。 */
+import W3D from './w3d.js';
+const T = W3D.T, $ = (id) => document.getElementById(id);
+const stageEl = $('w3stage'), logEl = $('w3log'), cap = $('w3cap');
+const log = (html, cls) => { const p = document.createElement('p'); if (cls) p.className = cls; p.innerHTML = html; logEl.appendChild(p); logEl.scrollTop = logEl.scrollHeight; return p; };
+const setCap = (a, b) => { cap.children[0].innerHTML = a || ''; cap.children[1].innerHTML = b || ''; };
+$('w3back').addEventListener('click', () => { if (window.WOS && WOS.back) WOS.back(); else history.back(); });
+
+let stage = null, current = null, scene = null;
+const DEMO = window.DEMO = { W3D, get stage() { return stage; }, get scene() { return scene; }, show, selfTest, ready: null };
+
+/* ───────────── 場景一：材質陳列 ───────────── */
+const MATS = [
+  ['胡桃木', 'walnut', () => W3D.mat.walnut({ repeat: [2, 1] })], ['深色木', 'darkWood', () => W3D.mat.darkWood({ repeat: [2, 1] })], ['橡木', 'oak', () => W3D.mat.oak({ repeat: [2, 1] })],
+  ['拉絲金屬', 'brushedMetal', () => W3D.mat.brushedMetal({ repeat: [2, 1] })], ['黃銅', 'brass', () => W3D.mat.brass({ repeat: [2, 1] })], ['鉻', 'chrome', () => W3D.mat.chrome()],
+  ['皮革', 'leather', () => W3D.mat.leather({ repeat: [4, 2] })], ['絲絨', 'velvet', () => W3D.mat.velvet({ repeat: [4, 2] })], ['毛氈', 'felt', () => W3D.mat.felt({ repeat: [6, 3] })],
+  ['黑石', 'blackStone', () => W3D.mat.blackStone({ repeat: [2, 1] })], ['大理石', 'marble', () => W3D.mat.marble({ tone: 'white', repeat: [2, 1] })], ['混凝土', 'concrete', () => W3D.mat.concrete({ repeat: [2, 1] })],
+  ['陶瓷', 'ceramic', () => W3D.mat.ceramic({ color: '#a9c2b4' })], ['紙', 'paper', () => W3D.mat.paper({ repeat: [4, 2] })], ['石膏', 'plaster', () => W3D.mat.plaster()],
+  ['光學玻璃', 'opticalGlass', () => W3D.mat.opticalGlass({ variant: 'dispersive', thickness: 0.3 })], ['透明玻璃', 'clearGlass', () => W3D.mat.clearGlass({ thickness: 0.3 })], ['磨砂玻璃', 'frostedGlass', () => W3D.mat.frostedGlass()],
+  ['珍珠', 'pearl', () => W3D.mat.pearl()], ['水', 'water', () => W3D.mat.water({ repeat: [3, 2] })], ['烤漆', 'lacquer', () => W3D.mat.lacquer({ color: '#5a0f1c' })],
+  ['發光', 'emissive', () => W3D.mat.emissive({ color: '#ffcf8a', intensity: 2.6 })], ['全息', 'hologram', () => W3D.mat.hologram({ lines: 140 })], ['金', 'gold', () => W3D.mat.gold()]
+];
+const ROWS = [['木', 'wood'], ['金屬', 'metal'], ['皮革與織物', 'fabric'], ['石材', 'stone'], ['陶瓷與紙', 'ceramic'], ['玻璃', 'glass'], ['珠光與水', 'pearl'], ['發光', 'glow']];
+function buildMaterials() {
+  const sc = stage.scene, COLS = 3, CW = 0.68, RH = 0.5, W = COLS * CW, top = (ROWS.length - 1) * RH;
+  stage.setEnv('studio'); sc.background = new T.Color('#0a0c11'); stage.fog(null);
+  const key = W3D.light.key({ pos: [-2.4, top + 1.6, 4.6], target: [0, top / 2, 0], intensity: 2.2, area: 2.7, far: 16, color: '#fff1de' }); sc.add(key, key.target);
+  sc.add(W3D.light.fill({ intensity: 0.25 }));
+  // 一格＝一顆球＋一個倒角方塊，合併成一個 geometry（一種材質一個 draw call）
+  const sphere = new T.SphereGeometry(0.15, 36, 22); sphere.translate(-0.15, 0.15, 0.02);
+  const box = W3D.geo.roundedBox(0.2, 0.2, 0.2, 0.026, 3), buv = box.attributes.uv;
+  for (let i = 0; i < buv.count; i++) buv.setXY(i, buv.getX(i) * 0.21, buv.getY(i) * 0.42);
+  box.rotateY(0.62); box.translate(0.18, 0.1, 0.06);
+  const cell = W3D.geo.tangents(W3D.geo.merge([sphere.toNonIndexed(), box])); sphere.dispose(); box.dispose();
+  const items = [];
+  MATS.forEach((m, i) => {
+    const r = Math.floor(i / COLS), c = i % COLS, mesh = new T.Mesh(cell, m[2]());
+    mesh.position.set((c - (COLS - 1) / 2) * CW, top - r * RH, 0); mesh.castShadow = m[1] !== 'hologram' && m[1] !== 'emissive'; mesh.receiveShadow = true;
+    mesh.userData.label = m[0] + '　W3D.mat.' + m[1] + '()';
+    sc.add(mesh); items.push(mesh);
+    if (m[1] === 'emissive') { const hl = W3D.fx.halo('#ffcf8a', 0.75, 0.3); hl.position.set(-0.15, 0.15, 0.02); mesh.add(hl); }
+  });
+  // 層板、燈條、背牆、地面（各合併成一個 draw call）
+  const planks = [], strips = [];
+  for (let r = 0; r < ROWS.length; r++) {
+    const p = W3D.geo.roundedBox(W + 0.24, 0.03, 0.46, 0.008, 2, { uv: 'world', uvUnit: 1.2 }); p.translate(0, top - r * RH - 0.015, -0.02); planks.push(p);
+    const s = new T.BoxGeometry(W + 0.1, 0.012, 0.012); s.translate(0, top - r * RH + 0.42, -0.2); strips.push(s);
+  }
+  const shelf = new T.Mesh(W3D.geo.merge(planks), W3D.mat.darkWood({ repeat: [1, 1] })); shelf.receiveShadow = true; shelf.castShadow = true; sc.add(shelf);
+  planks.forEach((g) => g.dispose());
+  const led = new T.Mesh(W3D.geo.merge(strips), new T.MeshBasicMaterial({ color: new T.Color('#ffe2b8').multiplyScalar(1.5) })); sc.add(led);
+  strips.forEach((g) => g.dispose());
+  const slats = []; for (let i = 0; i < 9; i++) { const g = new T.BoxGeometry(0.014, 0.34, 0.01); g.translate((i - 4) * 0.235, top - 5 * RH + 0.2, -0.235); slats.push(g); }
+  const slat = new T.Mesh(W3D.geo.merge(slats), new T.MeshBasicMaterial({ color: new T.Color('#dfeaff').multiplyScalar(1.6) })); sc.add(slat); slats.forEach((g) => g.dispose());
+  const wall = new T.Mesh(new T.PlaneGeometry(W + 3, top + 3), W3D.mat.plaster({ color: '#34363d', repeat: [6, 6], normal: 0.6 })); wall.position.set(0, top / 2, -0.26); wall.receiveShadow = true; sc.add(wall);
+  // 標籤：整面共用一張貼圖、一個 draw call
+  const LW = 2048, LH = 512, band = LH / ROWS.length, hW = band / (LW / W);
+  const tex = W3D.assets.canvasTex('demo-labels', LW, LH, (x) => {
+    x.clearRect(0, 0, LW, LH); x.textAlign = 'center'; x.textBaseline = 'middle';
+    MATS.forEach((m, i) => {
+      const r = Math.floor(i / COLS), c = i % COLS, cx = (c + 0.5) * LW / COLS, cy = (r + 0.5) * band;
+      x.font = '500 29px ' + W3D.font; x.fillStyle = 'rgba(245,246,250,.96)'; x.fillText(m[0], cx, cy - 14);
+      x.font = '400 18px ui-monospace, Menlo, monospace'; x.fillStyle = 'rgba(160,170,190,.92)'; x.fillText(m[1], cx, cy + 18);
+    });
+  }, { repeat: false });
+  const quads = [];
+  for (let r = 0; r < ROWS.length; r++) {
+    const q = new T.PlaneGeometry(W, hW), uv = q.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - (r + 1 - uv.getY(i)) / ROWS.length);
+    q.translate(0, top - r * RH - 0.034 - hW / 2, 0.214); quads.push(q);
+  }
+  const labels = new T.Mesh(W3D.geo.merge(quads), new T.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, depthWrite: false })); labels.userData.noPick = true; sc.add(labels);
+  quads.forEach((g) => g.dispose());
+  const R = stage.rig;
+  R.set({ minDist: 0.7, maxDist: 12, minPolar: 0.6, maxPolar: 1.75, minAzimuth: -1.1, maxAzimuth: 1.1, bounds: { min: [-1.4, -0.2, -0.2], max: [1.4, top + 0.4, 0.4] } });
+  R.define('全景', { pos: [0, top / 2 + 0.35, 8.9], look: [0, top / 2 + 0.12, 0], fov: 30 });
+  ROWS.forEach((row, r) => R.define(row[0], { pos: [0.3, top - r * RH + 0.42, 3.75], look: [0, top - r * RH + 0.02, 0], fov: 34 }));
+  R.define('斜看', { pos: [3.6, top / 2 + 1.0, 6.4], look: [0, top / 2, 0], fov: 32 });
+  R.drift({ amp: 0.01, speed: 0.22 });
+  let picked = null;
+  return {
+    name: 'materials', title: '材質陳列', sub: 'MATERIAL LIBRARY · ' + MATS.length, shots: ['全景'].concat(ROWS.map((r) => r[0]), ['斜看']), first: '全景', items,
+    actions: [['全部轉一圈', () => items.forEach((m, i) => W3D.anim.tween(m.rotation, { y: m.rotation.y + Math.PI * 2 }, 1600, { delay: i * 25, ease: 'inOut' }))]],
+    tap(e) { const h = e.pick(items); if (!h) return; picked = h.object; setCap('<b>' + picked.userData.label.split('　')[0] + '</b>' + picked.userData.label.split('　')[1], ''); W3D.anim.tween(picked.rotation, { y: picked.rotation.y + Math.PI }, 900); const r = Math.floor(items.indexOf(picked) / COLS); R.flyTo({ pos: [picked.position.x * 0.6, picked.position.y + 0.3, 1.5], look: [picked.position.x, picked.position.y + 0.12, 0] }, 800); activeShot(null); }
+  };
+}
+
+/* ───────────── 場景二：光學玻璃＋鏡面地板 ───────────── */
+function buildGlass() {
+  const sc = stage.scene;
+  stage.setEnv('gallery'); sc.background = new T.Color('#04060b'); stage.fog('#04060b', 10, 30);
+  // 展廳的弧形背牆：深藍黑，後方一片柔和的洗牆光（玻璃才有東西可以折射）
+  const wallTex = W3D.assets.canvasTex('demo-gallery-wall', 512, 256, (x, w, h) => {
+    const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#020306'); g.addColorStop(0.6, '#04070f'); g.addColorStop(1, '#070d1c'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    [[0.25, '#0f1c3e', 0.3], [0.75, '#15173c', 0.22]].forEach(([u, c, r]) => { const rg = x.createRadialGradient(w * u, h * 0.72, 0, w * u, h * 0.72, w * r); rg.addColorStop(0, c); rg.addColorStop(1, 'rgba(0,0,0,0)'); x.globalCompositeOperation = 'lighter'; x.fillStyle = rg; x.fillRect(0, 0, w, h); });
+  }, { repeat: false });
+  wallTex.wrapS = T.RepeatWrapping;
+  const backdrop = new T.Mesh(new T.CylinderGeometry(11, 11, 9, 64, 1, true), new T.MeshBasicMaterial({ map: wallTex, side: T.BackSide, fog: false })); backdrop.position.y = 4.5; backdrop.rotation.y = Math.PI * 0.5; backdrop.userData.noPick = true; sc.add(backdrop);
+  const floor = W3D.fx.mirrorFloor(30, { strength: 0.6, blur: 0.3 }); sc.add(floor);
+  const plinth = new T.Mesh(W3D.geo.lathe([[0, 0], [1.05, 0], [1.05, 0.085], [1.0, 0.1], [0, 0.1]], 72), W3D.mat.marble({ tone: 'white', polish: 0.55, repeat: [2, 2], color: '#d3d7e0' })); plinth.receiveShadow = true; plinth.castShadow = true; sc.add(plinth);
+  const spot = W3D.light.spot({ pos: [0.6, 5.2, 1.2], target: [0, 0.4, 0], intensity: 118, angle: 0.36, penumbra: 0.7, color: '#eaf2ff', far: 12 }); sc.add(spot, spot.target);
+  const caus = W3D.fx.caustics(spot, { color: '#e6efff', scale: 5, speed: 0.6, intensity: 1.2 });
+  const rimL = W3D.light.key({ pos: [-4, 2.4, -3], intensity: 0.5, color: '#b9a8ff', shadow: false }); sc.add(rimL);
+  const ring = W3D.fx.caustics(4.4, { color: '#b9cdf5', scale: 9, speed: 0.5, intensity: 0.07 }); ring.position.y = 0.004; sc.add(ring);
+  const shaft = W3D.fx.lightShaft({ length: 5.0, radius: 1.25, top: 0.1, color: '#cfe0ff', intensity: 0.07 }); shaft.position.set(0.6, 5.2, 1.2); shaft.lookAt(0, 0.4, 0); shaft.rotateX(-Math.PI / 2); sc.add(shaft);
+  const dust = W3D.fx.dust(120, [4.4, 3.2, 4.4], { color: '#dfe9ff', size: 0.016, opacity: 0.3 }); dust.position.y = 1.8; sc.add(dust);
+  const VAR = ['dispersive', 'clear', 'coated', 'frosted', 'dispersive', 'coated', 'clear', 'dispersive', 'coated'], TINT = ['#e9f1ff', '#f2f6ff', '#dfe6ff', '#eef2f8', '#e3ecff', '#e6e0ff', '#f0f6ff', '#dde9ff', '#e9e4ff'];
+  const group = new T.Group(); group.position.y = 1.32; sc.add(group);
+  const shards = [], r = W3D.util.rng(7);
+  for (let i = 0; i < 9; i++) {
+    const big = i === 0, size = big ? 0.62 : 0.3 + r() * 0.2;
+    const mesh = new T.Mesh(W3D.geo.shard(100 + i * 13, { size, thickness: size * (big ? 0.5 : 0.36), facets: big ? 5 : 3, bevel: size * 0.03 }), W3D.mat.opticalGlass({ variant: VAR[i], tint: TINT[i], thickness: size * 0.9, coatingThickness: 300 + i * 40 }));
+    const a = i / 8 * Math.PI * 2, rad = big ? 0 : 0.62 + r() * 0.2, home = new T.Vector3(Math.cos(a) * rad, big ? 0 : (r() - 0.5) * 0.95, Math.sin(a) * rad);
+    mesh.position.copy(home); mesh.rotation.set(r() * 6.3, r() * 6.3, r() * 6.3);
+    mesh.userData = { i, home, dir: home.clone().lengthSq() < 0.01 ? new T.Vector3(0, 1, 0) : home.clone().normalize(), spin: (r() - 0.5) * 0.5, variant: VAR[i], faces: mesh.geometry.userData.faces };
+    group.add(mesh); shards.push(mesh);
+  }
+  let exploded = false, slow = false, chosen = null, mirrorOn = true;
+  const off = stage.add((dt) => { group.rotation.y += dt * 0.12; shards.forEach((m) => { m.rotation.y += dt * m.userData.spin; m.rotation.x += dt * m.userData.spin * 0.6; }); });
+  const R = stage.rig;
+  R.set({ minDist: 1.6, maxDist: 11, minPolar: 0.3, maxPolar: 1.56, minAzimuth: -Infinity, maxAzimuth: Infinity, bounds: { min: [-1.5, 0.2, -1.5], max: [1.5, 2.4, 1.5] } });
+  R.define('正面', { pos: [0, 1.75, 6.4], look: [0, 1.18, 0], fov: 30 });
+  R.define('低角度', { pos: [2.6, 0.42, 5.2], look: [0, 1.0, 0], fov: 32 });
+  R.define('俯視', { pos: [0.01, 6.6, 2.6], look: [0, 1.0, 0], fov: 30 });
+  R.define('特寫', { pos: [0.9, 1.55, 2.3], look: [0, 1.32, 0], fov: 28 });
+  R.drift({ amp: 0.014, speed: 0.2 });
+  const VN = { clear: '透明玻璃', dispersive: '色散玻璃', frosted: '磨砂玻璃', coated: '鍍膜玻璃' };
+  return {
+    name: 'glass', title: '光學玻璃', sub: 'OPTICAL GLASS · MIRROR FLOOR', shots: ['正面', '低角度', '俯視', '特寫'], first: '正面', shards, floor, group,
+    actions: [
+      ['拆解／聚合', () => { exploded = !exploded; const tl = W3D.anim.timeline(); shards.forEach((m, i) => { const p = m.userData.home.clone().addScaledVector(m.userData.dir, exploded ? 0.75 : 0); tl.to(m.position, [p.x, p.y, p.z], 1100, { with: i > 0, delay: i * 45, ease: exploded ? 'outExpo' : 'inOut' }); }); tl.play(); }],
+      ['慢動作', () => { slow = !slow; stage.timeScale = slow ? 0.25 : 1; return slow; }],
+      ['地板倒影', () => { mirrorOn = !mirrorOn; floor.setMirror({ strength: mirrorOn ? 0.6 : 0 }); return mirrorOn; }, true]
+    ],
+    tap(e) {
+      const h = e.pick(shards); if (!h) { setCap('<b>光學玻璃</b>點一片玻璃看它的材質', ''); chosen = null; return; }
+      chosen = h.object; const u = chosen.userData;
+      setCap('<b>' + VN[u.variant] + '</b>第 ' + (u.i + 1) + ' 片 · ' + u.faces + ' 個切面', "variant: '" + u.variant + "'");
+      W3D.anim.tween(chosen.scale, [1.16, 1.16, 1.16], 220, { ease: 'outBack' }).then(() => W3D.anim.tween(chosen.scale, [1, 1, 1], 500));
+    },
+    dispose() { off(); caus.dispose(); stage.timeScale = 1; }
+  };
+}
+
+/* ───────────── 場景三：人物 ───────────── */
+function buildFigures(alive) {
+  const sc = stage.scene;
+  stage.setEnv('warm-room'); sc.background = new T.Color('#0b0806'); stage.fog('#0b0806', 5.5, 13);
+  const floor = new T.Mesh(new T.CircleGeometry(9, 64), W3D.mat.blackStone({ polish: 0.5, repeat: [6, 6], color: '#b9a898' })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
+  // 弧形背牆：很暗的暖色，幾處由下往上的洗牆光（讓人物的輪廓有東西可以襯）
+  const wallTex = W3D.assets.canvasTex('demo-room-wall', 512, 256, (x, w, h) => {
+    const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#050403'); g.addColorStop(0.55, '#0d0906'); g.addColorStop(1, '#1a110a'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    x.globalCompositeOperation = 'lighter';
+    [0.125, 0.375, 0.625, 0.875].forEach((u) => { const rg = x.createRadialGradient(w * u, h * 1.02, 0, w * u, h * 1.02, h * 0.95); rg.addColorStop(0, 'rgba(120,74,36,.5)'); rg.addColorStop(0.45, 'rgba(70,40,20,.2)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = rg; x.save(); x.translate(w * u, 0); x.scale(0.42, 1); x.translate(-w * u, 0); x.fillRect(0, 0, w, h); x.restore(); });
+  }, { repeat: false });
+  wallTex.wrapS = T.RepeatWrapping; wallTex.repeat.x = 3;
+  const backdrop = new T.Mesh(new T.CylinderGeometry(7.5, 7.5, 6, 64, 1, true), new T.MeshBasicMaterial({ map: wallTex, side: T.BackSide, fog: false })); backdrop.position.y = 3; backdrop.userData.noPick = true; sc.add(backdrop);
+  const key = W3D.light.spot({ pos: [1.2, 3.6, 2.2], target: [0, 0.8, 0], intensity: 70, angle: 0.62, penumbra: 0.8, color: '#ffe6c4', far: 12 }); sc.add(key, key.target);
+  sc.add(W3D.light.fill({ sky: '#9fb4d8', ground: '#3a2616', intensity: 0.4 }));
+  // 一張小圓桌：胡桃木桌面＋黃銅包邊＋中柱
+  const table = new T.Group(); sc.add(table);
+  const topM = new T.Mesh(W3D.geo.planarUV(W3D.geo.lathe([[0, 0.7], [0.74, 0.7], [0.76, 0.712], [0.76, 0.742], [0.745, 0.756], [0, 0.756]], 72), { scale: 1.1 }), W3D.mat.walnut()); topM.castShadow = topM.receiveShadow = true; table.add(topM);
+  const edge = new T.Mesh(W3D.geo.ring(0.76, 0.012), W3D.mat.brass()); edge.rotation.x = Math.PI / 2; edge.position.y = 0.727; table.add(edge);
+  const leg = new T.Mesh(W3D.geo.lathe([[0, 0], [0.3, 0], [0.31, 0.02], [0.12, 0.06], [0.055, 0.14], [0.05, 0.6], [0.1, 0.69], [0, 0.7]], 40), W3D.mat.iron()); leg.castShadow = true; table.add(leg);
+  const candle = W3D.fx.candle({ height: 0.16, seed: 0.3 }); candle.position.set(0.3, 0.756, 0.12); table.add(candle);
+  const holder = new T.Mesh(W3D.geo.lathe([[0, 0], [0.06, 0], [0.065, 0.008], [0.035, 0.014], [0.034, 0.02], [0, 0.02]], 32), W3D.mat.brass()); holder.position.set(0.3, 0.756, 0.12); table.add(holder);
+  const cs = W3D.fx.contactShadow(1.5, { opacity: 0.5 }); sc.add(cs);
+  const AV = '../avatars/';
+  const DATA = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#23324f"/><circle cx="32" cy="26" r="13" fill="#f1d9c0"/><path d="M8 64c2-18 12-24 24-24s22 6 24 24z" fill="#7fa3da"/></svg>');
+  const who = [
+    { name: '沈硯', avatar: AV + 'shenyan.svg', color: '#8fb6ff', kind: 'bust', a: Math.PI + 0.02 },
+    { name: '江嶼', avatar: AV + 'jiangyu.svg', color: '#e8b46a', kind: 'bust', a: Math.PI - 1.12 },
+    { name: '顧聞舟', avatar: DATA, color: '#c59bff', kind: 'standee', a: -0.8 },
+    { name: '訪客', avatar: 'data:image/png;base64,AAAA', color: '#7fd6c2', kind: 'bust', a: Math.PI + 1.3, finish: 'resin' }
+  ];
+  const figs = who.map((w) => {
+    const f = W3D.figure(w), rad = 1.42;
+    f.position.set(Math.sin(w.a) * rad, w.kind === 'standee' ? 0.756 : 0.5, Math.cos(w.a) * rad);
+    if (w.kind === 'standee') f.position.set(Math.sin(w.a) * 0.5, 0.756, Math.cos(w.a) * 0.5);
+    else { const st = new T.Mesh(new T.CylinderGeometry(0.17, 0.2, 0.5, 40), W3D.mat.darkWood({ repeat: [2, 1] })); st.position.set(f.position.x, 0.25, f.position.z); st.castShadow = st.receiveShadow = true; sc.add(st); const c2 = W3D.fx.contactShadow(0.7, { opacity: 0.45 }); c2.position.set(f.position.x, 0.002, f.position.z); sc.add(c2); }
+    f.face([0, f.position.y, 0]); f.userData.who = w; sc.add(f); return f;
+  });
+  let sel = figs[0], speaker = null;
+  const headOf = (f) => f.getWorldPosition(new T.Vector3()).add(new T.Vector3(0, f.eyeHeight, 0));
+  function speak(f) {
+    speaker = f; figs.forEach((g) => { if (g.state === 'away') return; if (g === f) { g.setState('speak'); g.lookAt(null); } else { g.setState('listen'); g.lookAt(headOf(f)); } });
+    setCap('<b>' + f.userData.who.name + '</b>正在發言', f.kind === 'bust' ? "kind: 'bust'" : "kind: 'standee'");
+  }
+  const R = stage.rig;
+  R.set({ minDist: 1.2, maxDist: 9, minPolar: 0.35, maxPolar: 1.5, minAzimuth: -Infinity, maxAzimuth: Infinity, bounds: { min: [-1.6, 0.3, -1.6], max: [1.6, 1.6, 1.6] } });
+  R.define('全景', { pos: [0.9, 2.05, 5.3], look: [0, 0.74, -0.2], fov: 31 });
+  R.define('入座', { pos: [0.1, 1.42, 1.8], look: [-0.1, 1.12, -0.9], fov: 48 });
+  R.define('俯視', { pos: [0.01, 5.6, 1.4], look: [0, 0.7, 0], fov: 30 });
+  R.drift({ amp: 0.012, speed: 0.2 });
+  const closeUp = (f) => { const p = f.getWorldPosition(new T.Vector3()), d = p.clone().setY(0).normalize(), h = f.eyeHeight - 0.2; R.flyTo({ pos: [p.x - d.x * 1.75 + d.z * 0.45, p.y + h + 0.22, p.z - d.z * 1.75 - d.x * 0.45], look: [p.x, p.y + h, p.z], fov: 30 }, 900); };
+  setTimeout(() => { if (alive() && scene && scene.name === 'figures') speak(figs[0]); }, 60);
+  return {
+    name: 'figures', title: '人物', sub: 'FIGURES · BUST / STANDEE', shots: ['全景', '入座', '俯視', '發言特寫'], first: '全景', figs, candle,
+    shot(n) { if (n === '發言特寫') { closeUp(speaker || figs[0]); return true; } return false; },
+    actions: [
+      ['下一位發言', () => { const live = figs.filter((f) => f.state !== 'away'); speak(live[(live.indexOf(speaker) + 1) % live.length]); }],
+      ['思考', () => sel.setState('think')], ['點頭', () => sel.setState('nod')],
+      ['離席／回來', () => { if (sel.state === 'away') sel.setState('idle'); else sel.setState('away'); }],
+      ['熄燭', () => { candle.setLit(!candle.lit, 900); return !candle.lit; }, false]
+    ],
+    tap(e) { const h = e.pick(figs); if (!h) return; let o = h.object; while (o && figs.indexOf(o) < 0) o = o.parent; if (!o) return; sel = o; setCap('<b>' + o.userData.who.name + '</b>已選取 · 狀態：' + o.state, ''); },
+    hold(e) { const h = e.pick(figs); if (!h) return; let o = h.object; while (o && figs.indexOf(o) < 0) o = o.parent; if (o) speak(o); }
+  };
+}
+
+/* ───────────── 場景四：物理骰子 ───────────── */
+async function buildDice(alive) {
+  const sc = stage.scene;
+  stage.setEnv('warm-room'); sc.background = new T.Color('#0b0907'); stage.fog('#0b0907', 4, 9);
+  const key = W3D.light.spot({ pos: [-1.4, 3.4, 1.6], target: [0, 0, 0], intensity: 60, angle: 0.6, penumbra: 0.7, color: '#fff0d8', far: 10, area: 2 }); sc.add(key, key.target);
+  sc.add(W3D.light.fill({ sky: '#bcd0ff', ground: '#3a2616', intensity: 0.35 }));
+  const TW = 1.5, TD = 1.1, WALL = 0.11;
+  const tableTop = new T.Mesh(new T.PlaneGeometry(7, 7), W3D.mat.darkWood({ repeat: [5, 5] })); tableTop.rotation.x = -Math.PI / 2; tableTop.position.y = -0.03; tableTop.receiveShadow = true; sc.add(tableTop);
+  const felt = new T.Mesh(new T.PlaneGeometry(TW, TD), W3D.mat.felt({ color: '#0f4a33', repeat: [8, 6] })); felt.rotation.x = -Math.PI / 2; felt.receiveShadow = true; sc.add(felt);
+  const rimShape = W3D.geo.shape.roundRect(TW + 0.12, TD + 0.12, 0.08); rimShape.holes.push(new T.Path(W3D.geo.shape.roundRect(TW, TD, 0.035).getPoints(8).reverse()));
+  const rim = new T.Mesh(W3D.geo.boxUV(W3D.geo.bevel(rimShape, WALL + 0.03, 0.012, { curve: 10 }), 0.9), W3D.mat.walnut()); rim.rotation.x = -Math.PI / 2; rim.position.y = (WALL + 0.03) / 2 - 0.03; rim.castShadow = rim.receiveShadow = true; sc.add(rim);
+  const pipe = W3D.geo.shape.roundRect(TW + 0.004, TD + 0.004, 0.037); pipe.holes.push(new T.Path(W3D.geo.shape.roundRect(TW - 0.012, TD - 0.012, 0.03).getPoints(8).reverse()));
+  const inlay = new T.Mesh(W3D.geo.bevel(pipe, 0.006, 0.002, { curve: 8 }), W3D.mat.brass()); inlay.rotation.x = -Math.PI / 2; inlay.position.y = 0.003; sc.add(inlay);
+  const P = await W3D.physics({ gravity: [0, -9.81, 0] });
+  if (!alive()) { P.dispose(); return { dispose() {} }; }      // 等物理引擎載入的時候使用者已經切到別的場景：不要再往場景裡加東西
+  P.addGround({ y: 0, size: 8, friction: 0.8, restitution: 0.2 });
+  P.addWalls({ width: TW, depth: TD, height: 1.6, y: 0, restitution: 0.35, roof: true });
+  const dice = [W3D.dice.mesh({ size: 0.14, color: '#f4efe4', pip: '#17171b', accent: '#b3202b' }), W3D.dice.mesh({ size: 0.14, color: '#f4efe4', pip: '#17171b', accent: '#b3202b' })];
+  dice.forEach((d, i) => { d.position.set(-0.12 + i * 0.24, 0.07, 0.05); d.quaternion.copy(W3D.dice.orient(i ? 5 : 3, 0.5 + i)); sc.add(d); });
+  const shadows = dice.map(() => { const s = W3D.fx.contactShadow(0.3, { opacity: 0.45 }); sc.add(s); return s; });
+  const offS = stage.add(() => dice.forEach((d, i) => { shadows[i].position.set(d.position.x, 0.003, d.position.z); const k = THREE_clamp(1 - (d.position.y - 0.07) * 2.2, 0, 1); shadows[i].material.opacity = (W3D.Q.shadows ? 0.25 : 0.5) * k; shadows[i].scale.setScalar(0.3 + (1 - k) * 0.25); }));
+  // 碰撞聲：很短的敲擊聲，掛在骰子的位置上
+  let actx = null;
+  function click(strength, mesh) {
+    if (!actx) return;
+    const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(900 + strength * 700, t); o.frequency.exponentialRampToValueAtTime(240, t + 0.05);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05 + strength * 0.25, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+    o.connect(g); const pan = W3D.audio.at(mesh, g); o.start(t); o.stop(t + 0.1); o.onended = () => pan.dispose();
+  }
+  let busy = false, last = null, n = 0;
+  async function roll(want) {
+    if (busy) return last; busy = true;
+    try { actx = W3D.audio.context(); W3D.audio.resume(); } catch (e) { actx = null; }
+    const res = W3D.dice.throw(P, { count: 2, size: 0.14, from: [0.42, 0.5, 0.3], impulse: [-1.25, 0.7, -0.85], spin: 17, want, seed: DEMO.seed == null ? undefined : DEMO.seed + n++ });
+    setCap('<b>擲骰中…</b>' + (want ? '指定 ' + want.join('、') : '隨機'), 'seed ' + res.seed);
+    let hits = 0;
+    await res.play(dice, { onContact: (c) => { hits++; if (c.strength > 0.08) { stage.rig.shake(0.004 * c.strength, 160); click(c.strength, dice[Math.max(0, res.rec.items.indexOf(c.a), res.rec.items.indexOf(c.b))]); } } });
+    const seen = dice.map((d) => W3D.dice.topFace(d.quaternion));
+    setCap('<b>' + res.results.join(' ＋ ') + ' ＝ ' + res.results.reduce((a, b) => a + b, 0) + '</b>' + (want ? '指定結果' : '隨機結果') + ' · 物理落點 ' + res.landed.join('、'), res.duration.toFixed(1) + ' 秒 · ' + res.contacts.length + ' 次碰撞');
+    last = { results: res.results, landed: res.landed, seen, duration: res.duration, contacts: res.contacts.length, attempts: res.attempts, hits };
+    busy = false; return last;
+  }
+  const R = stage.rig;
+  R.set({ minDist: 0.7, maxDist: 6, minPolar: 0.15, maxPolar: 1.45, minAzimuth: -Infinity, maxAzimuth: Infinity, bounds: { min: [-0.8, 0, -0.6], max: [0.8, 0.6, 0.6] } });
+  R.define('桌面', { pos: [0.45, 2.35, 3.0], look: [0, 0.02, 0.04], fov: 32 });
+  R.define('俯視', { pos: [0.001, 3.6, 0.5], look: [0, 0, 0], fov: 30 });
+  R.define('貼近', { pos: [-0.5, 0.42, 1.25], look: [0, 0.06, 0], fov: 34 });
+  R.drift(false);
+  return {
+    name: 'dice', title: '物理骰子', sub: 'RAPIER · PRE-SIMULATED', shots: ['桌面', '俯視', '貼近', '跟隨'], first: '桌面', dice, roll, physics: P,
+    shot(nm) { if (nm === '跟隨') { R.follow(dice[0], { offset: [0.5, 0.75, 1.2], lerp: 6, ms: 700 }); return true; } R.unfollow(); return false; },
+    actions: [['擲骰', () => { roll(); }], ['指定 6＋6', () => { roll([6, 6]); }], ['指定 1＋4', () => { roll([1, 4]); }]],
+    dispose() { offS(); P.dispose(); R.unfollow(); }
+  };
+}
+const THREE_clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ───────────── 介面 ───────────── */
+const SCENES = { materials: ['材質', 'MATERIALS', buildMaterials], glass: ['玻璃', 'GLASS', buildGlass], figures: ['人物', 'FIGURES', buildFigures], dice: ['骰子', 'DICE', buildDice] };
+function pill(text, on, pressed) { const b = document.createElement('button'); b.className = 'w3-pill'; b.type = 'button'; b.innerHTML = '<span>' + text + '</span>'; if (pressed != null) b.setAttribute('aria-pressed', String(!!pressed)); b.addEventListener('click', () => on(b)); return b; }
+function buildUI() {
+  const tabs = $('w3tabs');
+  Object.keys(SCENES).forEach((k) => { const b = document.createElement('button'); b.className = 'w3-tab'; b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.k = k; b.innerHTML = '<span><b>' + SCENES[k][0] + '</b><small>' + SCENES[k][1] + '</small></span>'; b.addEventListener('click', () => show(k)); tabs.appendChild(b); });
+  const q = $('w3q'); q.innerHTML = '<i>畫質</i>';
+  [['auto', '自動'], ['high', '高'], ['mid', '中'], ['low', '低']].forEach(([v, t]) => q.appendChild(pill(t, () => { W3D.quality = v; syncQ(); }, W3D.quality === v)).dataset.v = v);
+  $('w3shotbtn').addEventListener('click', () => { const url = stage.capture(1560, 1696); const p = log('高解析截圖 1560×1696（' + Math.round(url.length / 1024) + ' KB）'); const im = new Image(); im.src = url; im.alt = '截圖'; p.appendChild(im); logEl.scrollTop = logEl.scrollHeight; });
+  $('w3testbtn').addEventListener('click', () => selfTest());
+  W3D.onQuality((Q, prev) => { log('畫質 ' + prev + ' → ' + Q.tier + '：陰影 ' + (Q.shadows ? '開' : '關') + '、穿透材質 ' + (Q.transmission ? '開' : '關') + '、平面反射 ' + (Q.reflect ? '開' : '關') + '、像素比 ' + Q.pixelRatio, 'dim'); syncQ(); });
+}
+function syncQ() { [...$('w3q').querySelectorAll('[data-v]')].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === W3D.quality))); }
+function activeShot(name) { [...$('w3shots').querySelectorAll('.w3-pill')].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.n === name))); }
+let showSeq = 0;
+async function show(k) {
+  if (!SCENES[k] || !stage) return;
+  const token = ++showSeq;                    // 場景是非同步建的（等物理、等模型）：每次切換發一個號碼，過期的那次建到一半就收手
+  if (scene && scene.dispose) scene.dispose();
+  scene = null; current = k;
+  stage.clear(); stage.rig.unfollow(); stage.rig.spin(0); stage.timeScale = 1;
+  [...$('w3tabs').children].forEach((b) => b.setAttribute('aria-selected', String(b.dataset.k === k)));
+  const t0 = performance.now(), built = await SCENES[k][2](() => token === showSeq);
+  if (token !== showSeq) { if (built.dispose) built.dispose(); return; }
+  scene = built;
+  const shots = $('w3shots'); shots.innerHTML = '<i>鏡頭</i>';
+  scene.shots.forEach((n) => shots.appendChild(pill(n, () => { activeShot(n); if (!(scene.shot && scene.shot(n))) stage.rig.shot(n, 1000); }, n === scene.first)).dataset.n = n);
+  const acts = $('w3acts'); acts.innerHTML = '<i>操作</i>';
+  (scene.actions || []).forEach(([t, fn, init]) => acts.appendChild(pill(t, (b) => { const r = fn(); if (typeof r === 'boolean') b.setAttribute('aria-pressed', String(r)); }, init === undefined ? null : init)));
+  stage.rig.shot(scene.first, 0);
+  setCap('<b>' + scene.title + '</b>' + scene.sub, '');
+  stage.step(0);
+  log(SCENES[k][0] + '場景建立：' + Math.round(performance.now() - t0) + ' ms · ' + stage.stats.calls + ' draw call · ' + (stage.stats.triangles / 1000).toFixed(1) + 'k 三角形', 'dim');
+}
+
+/* ───────────── 自我測試 ───────────── */
+async function selfTest() {
+  const out = [], ok = (name, pass, info) => { out.push({ name, pass: !!pass, info: info == null ? '' : String(info) }); log((pass ? '✓ ' : '✗ ') + name + (info != null ? '　<span class="dim">' + info + '</span>' : ''), pass ? 'ok' : 'bad'); };
+  const near = (a, b, e) => Math.abs(a - b) <= (e || 1e-3);
+  log('— 自我測試開始 —');
+  ok('W3D.supported', W3D.supported, W3D.gpu.renderer.slice(0, 46));
+  // 動畫：用臨時 stage 手動推進時間
+  const box = document.createElement('div'); box.style.cssText = 'position:absolute;left:0;top:0;width:200px;height:160px;opacity:0;pointer-events:none;'; $('w3').appendChild(box);
+  const wasReduced = W3D.reduced; W3D.reduced = false;
+  {
+    const s = W3D.stage(box, { autoStart: false, controls: false });
+    const o = { x: 0, v: new T.Vector3(), c: new T.Color('#000000') }; let done = 0;
+    const tw = W3D.anim.tween(o, { x: 10, v: [1, 2, 3], c: '#ffffff' }, 500, { ease: 'linear', onDone: () => done++ });
+    s.step(0.25); const mid = o.x; s.step(0.3); const fin = await tw;
+    ok('anim.tween（數字／向量／顏色、可 await）', near(mid, 5, 0.01) && o.x === 10 && o.v.z === 3 && near(o.c.r, 1) && fin === true && done === 1, 'x 中途 ' + mid.toFixed(2));
+    const tw2 = W3D.anim.tween(o, { x: 0 }, 500); s.step(0.1); tw2.cancel(); ok('tween.cancel()', (await tw2) === false && o.x > 0);
+    { const v = new T.Vector3(1, 1, 1), c = new T.Color('#000000'), q = new T.Quaternion(), sc2 = new T.Vector3(1, 1, 1), a = W3D.anim.tween(v, [2, 3, 4], 100, { ease: 'linear' }), b = W3D.anim.tween(c, '#ffffff', 100), d = W3D.anim.tween(q, [0, Math.PI / 2, 0], 100), e2 = W3D.anim.tween(sc2, 1.5, 100); s.step(0.05); const half = v.x; s.step(0.06); await Promise.all([a, b, d, e2]);
+      ok('anim.tween 直接對向量／顏色／四元數：tween(mesh.position, [x,y,z])', near(half, 1.5, 0.01) && v.x === 2 && v.y === 3 && v.z === 4 && near(c.g, 1) && near(q.y, Math.SQRT1_2, 1e-4) && sc2.z === 1.5); }
+    const seq = []; const tl = W3D.anim.timeline().to(o, { x: 1 }, 200, { ease: 'linear' }).call(() => seq.push('a')).wait(100).to(o, { x: 2 }, 200).to(o.v, { x: 9 }, 200, { with: true }).call(() => seq.push('b')).play();
+    for (let i = 0; i < 12; i++) s.step(0.05);
+    ok('anim.timeline（串接＋平行）', (await tl) === true && seq.join('') === 'ab' && near(o.x, 2) && near(o.v.x, 9) && tl.duration === 500, '總長 ' + tl.duration + ' ms');
+    const sp = W3D.anim.spring(0, { stiffness: 200, damping: 24 }); sp.set(1); for (let i = 0; i < 120; i++) s.step(1 / 60);
+    ok('anim.spring', sp.settled && near(sp.value, 1, 1e-3));
+    const trace = []; const m = W3D.anim.fsm({ initial: 'a', states: { a: { enter: () => trace.push('a+'), exit: () => trace.push('a-') }, b: { enter: (c, p) => trace.push('b+' + p.n), update: (c, dt, t) => { if (t > 0.1) c.fsm.go('a'); } } } });
+    m.go('b', { n: 7 }); m.update(0.06); m.update(0.06);
+    ok('anim.fsm', trace.join(',') === 'a+,a-,b+7,a+' && m.state === 'a' && m.prev === 'b', trace.join(' '));
+    ok('ease.outExpo ≈ cubic-bezier(.22,1,.36,1)', near(W3D.anim.ease.outExpo(0.5), 0.9548, 0.01) && W3D.anim.ease.outExpo(0) === 0 && W3D.anim.ease.outExpo(1) === 1, W3D.anim.ease.outExpo(0.5).toFixed(4));
+    // 攝影機
+    s.rig.define('a', { pos: [0, 2, 5], look: [0, 1, 0], fov: 35 }); await s.rig.shot('a', 0);
+    const p0 = s.rig.pose(); ok('rig.define／shot／pose', near(p0.pos[1], 2) && near(p0.pos[2], 5) && near(p0.look[1], 1) && near(p0.fov, 35));
+    let arrived = null; const fly = s.rig.flyTo({ pos: [3, 2, 0], look: [0, 1, 0] }, 400).then((v) => { arrived = v; }); for (let i = 0; i < 30; i++) s.step(0.02); await fly;
+    const p1 = s.rig.pose(); ok('rig.flyTo 平滑轉場', arrived === true && near(p1.pos[0], 3, 0.01) && near(p1.pos[2], 0, 0.01));
+    const tgt = new T.Object3D(); tgt.position.set(2, 0, 0); s.scene.add(tgt); s.rig.follow(tgt, { offset: [0, 1, 3], lerp: 20, ms: 0 }); for (let i = 0; i < 40; i++) { tgt.position.x += 0.01; s.step(0.02); }
+    const p2 = s.rig.pose(); ok('rig.follow', near(p2.look[0], tgt.position.x, 0.15) && near(p2.pos[2], 3, 0.1), 'look.x ' + p2.look[0].toFixed(2) + ' ／目標 ' + tgt.position.x.toFixed(2)); s.rig.unfollow();
+    // 點選（含 CSS 縮放）
+    const cube = new T.Mesh(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial()); s.scene.add(cube); await s.rig.flyTo({ pos: [0, 0, 5], look: [0, 0, 0] }, 0); s.step(0);
+    const rc = s.canvas.getBoundingClientRect(), hit = s.pick(rc.left + rc.width / 2, rc.top + rc.height / 2, [cube]), miss = s.pick(rc.left + 2, rc.top + 2, [cube]);
+    ok('stage.pick（已算進頁面縮放 ×' + s.scale.toFixed(3) + '）', hit && hit.object === cube && near(hit.point.z, 0.5, 1e-3) && !miss);
+    const scr = s.toScreen([0, 0, 0]); ok('stage.toScreen', near(scr.x, 100, 0.5) && near(scr.y, 80, 0.5));
+    // 截圖
+    const url = s.capture(640, 480), img = new Image(); await new Promise((r) => { img.onload = r; img.onerror = r; img.src = url; });
+    ok('stage.capture 640×480（畫面只有 200×160）', img.naturalWidth === 640 && img.naturalHeight === 480 && s.canvas.width === Math.floor(200 * s.renderer.getPixelRatio()), Math.round(url.length / 1024) + ' KB');
+    s.dispose();
+  }
+  // 建立 → 銷毀 5 次，GPU 資源不成長
+  {
+    const n0 = W3D.stages.size;
+    const cycle = (glass) => {
+      const before = [], after = [];
+      for (let i = 0; i < 5; i++) {
+        const s = W3D.stage(box, { autoStart: false, env: glass ? 'gallery' : 'warm-room' });
+        const b = new T.Mesh(W3D.geo.roundedBox(1, 1, 1, 0.1), W3D.mat.walnut({ repeat: [2, 1] })); b.position.set(1.5, 0.5, 0); b.castShadow = true; s.scene.add(b);
+        const c = new T.Mesh(new T.SphereGeometry(0.4), W3D.mat.velvet()); c.position.set(-1.5, 0.4, 0); s.scene.add(c);
+        const fl = new T.Mesh(new T.PlaneGeometry(8, 8), W3D.mat.marble({ tone: 'black' })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; s.scene.add(fl);
+        s.scene.add(W3D.fx.dust(40, 3), W3D.fx.candle(), W3D.fx.contactShadow(1), W3D.fx.lightShaft(), W3D.fx.caustics(2), W3D.geo.text('測試'), W3D.figure({ name: '測', kind: 'bust' }), W3D.dice.mesh());
+        const l = W3D.light.key({}); s.scene.add(l);
+        if (glass) {
+          s.scene.add(W3D.fx.mirrorFloor(10));
+          const a = new T.Mesh(W3D.geo.shard(i + 1), W3D.mat.opticalGlass()); a.position.y = 1; s.scene.add(a);
+          const sp = W3D.light.spot({ pos: [0, 4, 0] }); s.scene.add(sp); W3D.fx.caustics(sp);
+          s.scene.add(W3D.figure({ name: '壓', kind: 'standee' }));
+        }
+        s.rig.jump({ pos: [0, 2, 6], look: [0, 0.5, 0] });
+        s.step(0.016); s.step(0.016);
+        before.push(s.renderer.info.memory.geometries + '/' + s.renderer.info.memory.textures + '/' + s.renderer.info.programs.length);
+        const m = s.dispose(); after.push(m.geometries + '/' + m.textures);
+      }
+      return { before, after, same: before.every((v) => v === before[0]) && after.every((v) => v === after[0]) };
+    };
+    const A = cycle(false), B = cycle(true);
+    ok('建立→銷毀 stage ×5（不透明場景）：GPU 資源不成長、自己建的全數釋放', A.same && A.after[0].split('/')[0] === '0' && +A.after[0].split('/')[1] <= 1 && W3D.stages.size === n0 && box.children.length === 0, '使用中 ' + A.before[0] + '（幾何/貼圖/程式）→ 銷毀後 ' + A.after[0] + '（剩的 1 張是 three.js 內建的 PBR 查表貼圖）');
+    ok('建立→銷毀 stage ×5（玻璃＋鏡面地板＋焦散）：不成長', B.same && B.after[0].split('/')[0] === '0' && +B.after[0].split('/')[1] <= 3, '使用中 ' + B.before[0] + ' → 銷毀後 ' + B.after[0] + '（剩的是 three.js 內建查表貼圖＋穿透用 render target，隨 context 一起釋放）');
+    const s1 = W3D.stage(box, { autoStart: false }), s2 = W3D.stage(box, { autoStart: false });
+    ok('同一容器重複 mount：自動銷毀舊的、不漏監聽', s1.disposed && !s2.disposed && box.children.length === 1 && W3D.stages.size === n0 + 1); s2.dispose();
+  }
+  box.remove();
+  // 幾何
+  {
+    const sig = new Set(); let closed = true, minF = 99, maxF = 0, holes = 0;
+    for (let i = 1; i <= 24; i++) {
+      const g = W3D.geo.shard(i), p = g.attributes.position, edges = new Map(), k = (j) => Math.round(p.getX(j) * 1e4) + ',' + Math.round(p.getY(j) * 1e4) + ',' + Math.round(p.getZ(j) * 1e4);
+      g.computeBoundingBox(); const b = g.boundingBox; sig.add(g.userData.faces + ':' + p.count + ':' + (b.max.x - b.min.x).toFixed(3) + ':' + (b.max.z - b.min.z).toFixed(3)); minF = Math.min(minF, g.userData.faces); maxF = Math.max(maxF, g.userData.faces);
+      for (let t = 0; t < p.count; t += 3) for (let e = 0; e < 3; e++) { const a = k(t + e), c = k(t + (e + 1) % 3); if (a === c) continue; const key = a + '|' + c, rev = c + '|' + a; if (edges.has(rev)) { edges.set(rev, edges.get(rev) - 1); } else edges.set(key, (edges.get(key) || 0) + 1); }
+      let open = 0; edges.forEach((v) => { if (v !== 0) open++; }); if (open) { closed = false; holes += open; }
+      const thick = Math.min(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z); if (thick < 0.08) closed = false;
+      g.dispose();
+    }
+    ok('geo.shard：24 個 seed 各不相同、封閉、有厚度', sig.size === 24 && closed, '切面數 ' + minF + '–' + maxF + (holes ? '、破邊 ' + holes : ''));
+    const rb = W3D.geo.roundedBox(2, 1, 0.5, 0.1, 3); rb.computeBoundingBox(); ok('geo.roundedBox 尺寸', near(rb.boundingBox.max.x, 1) && near(rb.boundingBox.max.y, 0.5) && near(rb.boundingBox.max.z, 0.25)); rb.dispose();
+    const bv = W3D.geo.bevel(W3D.geo.shape.arch(1, 2, 0.6), 0.2, 0.02); bv.computeBoundingBox(); ok('geo.bevel／shape.arch（哥德尖拱）', near(bv.boundingBox.max.z - bv.boundingBox.min.z, 0.2, 0.002) && near(bv.boundingBox.max.y, 2, 0.01)); bv.dispose();
+    const im = W3D.geo.scatter(new T.BoxGeometry(0.1, 0.1, 0.1), new T.MeshBasicMaterial(), [{ pos: [0, 0, 0] }, { pos: [1, 0, 0], scale: 2, color: '#f00' }, { pos: [0, 1, 0], rot: [0, 1, 0] }]); ok('geo.scatter → InstancedMesh', im.isInstancedMesh && im.count === 3 && !!im.instanceColor); im.geometry.dispose(); im.material.dispose(); im.dispose();
+    const tm = W3D.geo.text('座位 12\n發言中', { size: 0.2 }); ok('geo.text（中文、多行）', tm.userData.height > 0.39 && tm.userData.width > 0.4, tm.userData.width.toFixed(2) + '×' + tm.userData.height.toFixed(2)); W3D.disposeTree(tm);
+  }
+  // 頭像
+  {
+    const a = W3D.assets.avatar('../avatars/shenyan.svg', '沈硯'), b = W3D.assets.avatar('data:image/png;base64,AAAA', '林'), c = W3D.assets.avatar('data:text/plain,not-an-image', '外'), d = W3D.assets.avatar('', 'Z');
+    const r = await Promise.all([a, b, c, d].map((t) => t.userData.ready));
+    ok('assets.avatar：站內 SVG 載入、失敗改用字標', r[0] === true && r[1] === false && r[2] === false && r[3] === false && a.userData.monogram === false && b.userData.monogram === true, r.join(' '));
+    ok('assets 快取', W3D.assets.avatar('../avatars/shenyan.svg', '沈硯') === a && W3D.assets.stats().textures > 3, W3D.assets.stats().textures + ' 張貼圖');
+  }
+  // GLB：現場組一個最小的 GLB（一個三角形＋材質）測載入器
+  {
+    const json = { asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ name: 'tri', mesh: 0, translation: [0, 1, 0] }], meshes: [{ primitives: [{ attributes: { POSITION: 1 }, indices: 0, material: 0 }] }], materials: [{ name: 'brass_trim', pbrMetallicRoughness: { baseColorFactor: [1, 0.5, 0.25, 1], metallicFactor: 0, roughnessFactor: 0.4 }, doubleSided: true }], accessors: [{ bufferView: 0, componentType: 5123, count: 3, type: 'SCALAR' }, { bufferView: 1, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [1, 1, 0] }], bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 6 }, { buffer: 0, byteOffset: 8, byteLength: 36 }], buffers: [{ byteLength: 44 }] };
+    const bin = new ArrayBuffer(44); new Uint16Array(bin, 0, 3).set([0, 1, 2]); new Float32Array(bin, 8, 9).set([0, 0, 0, 1, 0, 0, 0, 1, 0]);
+    let js = new TextEncoder().encode(JSON.stringify(json)); const pad = (4 - js.length % 4) % 4, jb = new Uint8Array(js.length + pad).fill(32); jb.set(js);
+    const glb = new ArrayBuffer(12 + 8 + jb.length + 8 + 44), dv = new DataView(glb); dv.setUint32(0, 0x46546c67, true); dv.setUint32(4, 2, true); dv.setUint32(8, glb.byteLength, true); dv.setUint32(12, jb.length, true); dv.setUint32(16, 0x4e4f534a, true); new Uint8Array(glb, 20, jb.length).set(jb); dv.setUint32(20 + jb.length, 44, true); dv.setUint32(24 + jb.length, 0x004e4942, true); new Uint8Array(glb, 28 + jb.length, 44).set(new Uint8Array(bin));
+    const u = URL.createObjectURL(new Blob([glb], { type: 'model/gltf-binary' }));
+    try {
+      const m1 = await W3D.assets.model(u), m2 = await W3D.assets.model(u), tri = m1.getObjectByName('tri'); ok('assets.model（GLB 載入、回傳複製體、快取）', tri && tri.isMesh && tri.geometry.attributes.position.count === 3 && near(tri.position.y, 1) && near(tri.material.color.g, 0.5) && m1 !== m2 && m2.getObjectByName('tri').geometry === tri.geometry);
+      const m3 = await W3D.assets.model(u, { materials: { brass_trim: { polish: 1 } } }), t3 = m3.getObjectByName('tri'), r4 = W3D.assets.applyMaterials(m2, { brass: (old) => W3D.mat.gold() }), t4 = m2.getObjectByName('tri');
+      ok('assets.applyMaterials：依材質名稱換成 W3D.mat 的材質', t3.material.userData.w3d.kind === 'brass' && t3.material.metalness === 1 && t4.material.userData.w3d.kind === 'gold' && r4.unknown.length === 0 && r4.materials.get('brass_trim') === t4.material && tri.material.name === 'brass_trim', 'brass_trim → W3D.mat.brass()');
+      let bad = null; try { await W3D.assets.model('data:text/plain,not-a-model'); } catch (e) { bad = e.message; }
+      ok('assets.model：不是模型時丟出清楚的錯誤', !!bad && /glTF/.test(bad), bad);
+      [m1, m2, m3].forEach((m) => W3D.disposeTree(m));
+    }
+    catch (e) { ok('assets.model（GLB）', false, e.message); }
+    URL.revokeObjectURL(u);
+  }
+  // 物理與骰子
+  try {
+    const P = await W3D.physics({}); P.addGround({ y: 0 }); P.addWalls({ width: 1.4, depth: 1.0, height: 1.5, roof: true });
+    const ball = new T.Object3D(), it = P.addBall({ radius: 0.1, pos: [0, 1, 0], mesh: ball, restitution: 0.5 }); let hits = 0; const offC = P.onContact((c) => { hits++; });
+    for (let i = 0; i < 180; i++) P.step(1 / 60);
+    ok('physics：重力、落地、同步到 mesh、碰撞回呼', near(ball.position.y, 0.1, 0.02) && hits >= 1, 'y＝' + ball.position.y.toFixed(3) + '、碰撞 ' + hits + ' 次'); offC(); P.remove(it);
+    const a = W3D.dice.throw(P, { count: 2, seed: 4242, from: [0.2, 0.6, 0.2] }), b = W3D.dice.throw(P, { count: 2, seed: 4242, from: [0.2, 0.6, 0.2] });
+    ok('dice.throw：同一個 seed 結果相同（可重現）', a.results.join() === b.results.join() && a.settled, a.results.join('、') + ' · ' + a.duration.toFixed(2) + ' 秒');
+    let good = 0, total = 0, differ = 0; const wants = [[1, 1], [6, 6], [2, 5], [3, 4], [4, 1], [5, 3], [6, 2], [1, 6], [3, 3], [2, 4], [5, 5], [4, 6]];
+    wants.forEach((w, i) => { const r = W3D.dice.throw(P, { count: 2, seed: 900 + i, want: w, from: [0.2, 0.6, 0.2] }); total++; if (r.landed.join() !== w.join()) differ++; const m = [new T.Object3D(), new T.Object3D()]; r.rest.forEach((p, k) => m[k].quaternion.copy(p.quat)); if (r.results.join() === w.join() && m.every((o, k) => W3D.dice.topFace(o.quaternion) === w[k])) good++; });
+    ok('dice.throw：want 指定點數，12 組全部命中（軌跡不變、只改外觀朝向）', good === total, good + '/' + total + '，其中 ' + differ + ' 組的物理落點原本不是指定值');
+    const three = W3D.dice.throw(P, { count: 3, seed: 77, want: [6, 6, 6], from: [0.2, 0.6, 0.2] }); ok('三顆骰子', three.results.join() === '6,6,6' && three.rest.length === 3 && three.contacts.length > 3, three.contacts.length + ' 次碰撞');
+    let allFaces = true; for (let n = 1; n <= 6; n++) if (W3D.dice.topFace(W3D.dice.orient(n)) !== n) allFaces = false; ok('dice.orient／topFace 六面一致', allFaces);
+    P.dispose();
+  } catch (e) { ok('physics／dice', false, e.message); }
+  // 畫質切換：自動換材質
+  {
+    const prev = W3D.quality, mesh = new T.Mesh(new T.SphereGeometry(0.01), W3D.mat.opticalGlass()); mesh.visible = false; stage.scene.add(mesh);
+    W3D.quality = 'high'; const hi = mesh.material.transmission, hiQ = Object.assign({}, W3D.Q), hiSh = stage.renderer.shadowMap.enabled;
+    W3D.quality = 'low'; const lo = mesh.material.transmission, loT = mesh.material.transparent, loQ = Object.assign({}, W3D.Q), loSh = stage.renderer.shadowMap.enabled;
+    W3D.quality = 'mid'; const midQ = Object.assign({}, W3D.Q), mid = mesh.material.transmission;
+    ok('畫質切換：材質自動換版本、陰影跟著開關', hi === 1 && lo === 0 && loT === true && mid === 1 && hiSh && !loSh && hiQ.shadows && hiQ.reflect && !loQ.reflect && !loQ.transmission && midQ.transmission && hiQ.pixelRatio <= 2 && loQ.density < hiQ.density, '高 transmission ' + hi + ' → 低 ' + lo + '（改用環境折射＋菲涅耳）→ 中 ' + mid);
+    ok('低畫質仍是完整 3D（材質全部建得出來）', Object.keys(W3D.mat).every((k) => { W3D.quality = 'low'; const m = W3D.mat[k](); const good = m && m.isMaterial; W3D.disposeTree(new T.Mesh(new T.BufferGeometry(), m)); return good; }), Object.keys(W3D.mat).length + ' 種材質');
+    W3D.quality = prev; stage.remove(mesh);
+  }
+  // 其餘 API 走一遍
+  {
+    const g1 = W3D.geo.tube([[0, 0, 0], [0.5, 0.4, 0], [1, 0, 0.3]], 0.03), g2 = W3D.geo.convex([{ n: [1, 0, 0], d: 0.5 }, { n: [-1, 0, 0], d: 0.5 }, { n: [0, 1, 0], d: 0.3 }, { n: [0, -1, 0], d: 0.3 }, { n: [0, 0, 1], d: 0.2 }, { n: [0, 0, -1], d: 0.2 }, { n: [1, 1, 1], d: 0.5 }], 0.02);
+    const g3 = W3D.geo.tangents(new T.SphereGeometry(0.5, 12, 8)), g4 = W3D.geo.boxUV(W3D.geo.lathe([[0, 0], [0.5, 0], [0.5, 0.1], [0, 0.1]], 16), 0.5), g5 = W3D.geo.planarUV(new T.CircleGeometry(1, 16), { axis: 'z', scale: 2 });
+    g2.computeBoundingBox();
+    ok('geo.tube／convex／tangents／boxUV／planarUV', g1.attributes.position.count > 20 && near(g2.boundingBox.max.x, 0.5, 0.03) && g2.attributes.position.count >= 36 && g3.attributes.tangent.count === g3.attributes.position.count && !g4.index && near(g5.attributes.uv.getX(1), 0.5, 0.01), '凸多面體 ' + g2.attributes.position.count / 3 + ' 個三角形');
+    [g1, g2, g3, g4, g5].forEach((g) => g.dispose());
+    const done = []; await W3D.preload(['walnut', () => W3D.mat.marble({ tone: 'green' })], (p2) => done.push(p2));
+    const keyBefore = W3D.assets.has('marble-green-' + W3D.Q.texSize + '.map'); W3D.assets.dispose('marble-green-' + W3D.Q.texSize);
+    ok('W3D.preload／assets.dispose(key)', done.length === 2 && done[1] === 1 && keyBefore && !W3D.assets.has('marble-green-' + W3D.Q.texSize + '.map'));
+    const rc2 = stage.canvas.getBoundingClientRect(), pp = stage.pointOnPlane(rc2.left + rc2.width / 2, rc2.top + rc2.height * 0.8, 0);
+    const cam2 = new T.PerspectiveCamera(40, 1, 0.1, 50), dom2 = document.createElement('div'), rg = W3D.rig(cam2, dom2, { pos: [0, 1, 4], look: [0, 0, 0], minDist: 2 }); rg.update(0.016); const rp = rg.pose(); rg.dispose();
+    ok('stage.pointOnPlane／獨立使用 W3D.rig', (pp === null || near(pp.y, 0, 1e-6)) && near(rp.dist, Math.hypot(1, 4), 1e-3) && near(cam2.position.z, 4, 1e-3));
+    try {
+      const P2 = await W3D.physics({ gravity: -9.81 }), slab = new T.PlaneGeometry(6, 6); slab.rotateX(-Math.PI / 2);
+      P2.addTrimesh({ geometry: slab });
+      const mb = new T.Object3D(), mc = new T.Object3D(); P2.addBox({ size: [0.2, 0.2, 0.2], pos: [-0.5, 0.6, 0], mesh: mb }); P2.addCylinder({ radius: 0.1, height: 0.2, pos: [0.5, 0.6, 0], mesh: mc });
+      const kin = P2.addBox({ size: 0.2, pos: [0, 2, 2], type: 'kinematic' });
+      const rec = P2.record(null, { maxSeconds: 4 }); const ps = new T.Vector3(), qs = new T.Quaternion(); rec.sample(0, rec.duration, ps, qs);
+      ok('physics：trimesh／box／cylinder／record', rec.settled && near(ps.y, 0.1, 0.01) && near(mc.position.y, 0.6, 1e-6) && rec.items.length === 2 && kin.type === 'kinematic', '靜止於 ' + rec.duration.toFixed(2) + ' 秒');
+      P2.sync(); P2.dispose();
+    } catch (e) { ok('physics：trimesh／box／cylinder／record', false, e.message); }
+  }
+  ok('bus／audio', (() => { const b = W3D.bus(); let n = 0; const off = b.on('x', (v) => { n += v; }); b.emit('x', 2); off(); b.emit('x', 5); const l = W3D.audio.listener(stage.camera); l.dispose(); const a = W3D.audio.at(new T.Object3D(), null); a.dispose(); return n === 2; })());
+  W3D.reduced = true; { const o = { x: 0 }; const tw = W3D.anim.tween(o, { x: 1 }, 5000); stage.step(0.001); ok('reduced motion：tween 直接到終點、鏡頭直接切', o.x === 1 && (await tw) === true); }
+  W3D.reduced = wasReduced ? true : null;
+  const pass = out.filter((r) => r.pass).length;
+  log('— 自我測試結束：' + pass + ' / ' + out.length + ' 通過 —', pass === out.length ? 'ok' : 'bad');
+  DEMO.results = out; return out;
+}
+
+/* ───────────── 啟動 ───────────── */
+if (!W3D.supported) {
+  stageEl.innerHTML = '<div class="w3-fail">這個裝置或瀏覽器沒辦法建立 WebGL2，<br>3D 場景無法顯示。</div>';
+  log('W3D.supported＝false：沒有 WebGL2', 'bad');
+  try { W3D.stage(stageEl); } catch (e) { log('W3D.stage 丟出的錯誤：' + e.message, 'dim'); DEMO.error = e.message; }
+  DEMO.ready = Promise.resolve(false);
+} else {
+  stage = W3D.stage(stageEl, { fov: 30, bg: '#0a0c11', env: 'studio', controls: { minDist: 0.6, maxDist: 12, minPolar: 0.25, maxPolar: 1.72, pan: true } });
+  stage.on('tap', (e) => { if (scene && scene.tap) scene.tap(e); });
+  stage.on('hold', (e) => { if (scene && scene.hold) scene.hold(e); });
+  buildUI();
+  DEMO.ready = show(new URLSearchParams(location.search).get('scene') || 'materials').then(() => true);
+  setInterval(() => {
+    const s = stage.stats;
+    $('w3stat').textContent = '畫質 ' + ({ high: '高', mid: '中', low: '低' })[W3D.Q.tier] + (W3D.quality === 'auto' ? '（自動）' : '') + ' · ' + s.fps + ' fps\n' + s.calls + ' draw · ' + (s.triangles / 1000).toFixed(1) + 'k tris';
+  }, 500);
+}
+</script>
+</body>
+</html>
