@@ -134,7 +134,9 @@
   記憶多回傳 `supersededBy`。
 - `Gallery.html`＋`gallery.js`（介面：展館、分類橫滑、數值抽屜與曲線、時間軸、心象日曆、收藏、匯出、設定）、`gallery-3d.js`（ES module：`window.IG3D.mount(el, hall, snap, opts, cb)`，
   `hall` 是 `midnight` 或 `sculpture`；`set('mode'|'auto'|'light'|'xray'|'material'|'day', v)`、`capture(w, h)` 回傳 PNG dataURL）、`gallery.css`。
-  本機：`warmth.gallery`（展館、顯示方式、日夜、隱藏名字）、`warmth.gallery.coll`（收藏，最多 30 件）、`warmth.gallery.intro`。角色由 `sessionStorage['warmth.gallery.char']` 指定。
+  本機：`warmth.gallery`（展館、顯示方式、日夜、隱藏名字）、`warmth.gallery.intro`；收藏存 IndexedDB（縮圖 JPEG，最多 40 件，舊的 `warmth.gallery.coll` 會自動搬過去）。角色由 `sessionStorage['warmth.gallery.char']` 指定。
+  四座展館：`midnight`、`sculpture` 在 `gallery-3d.js`；`galaxy`（`gallery-galaxy.js`，液態金屬 shader＋鏡面水池）與 `conservatory`（`gallery-conservatory.js`，彩繪玻璃花窗＋地面投影）由 `gallery-3d.js` 動態載入，樣式在 `gallery-halls.css`。`IG3D.ctx()` 給外掛取得目前場景（scene、cam、world、items、lights、env…），`IG3D.info()` 回報目前的子選項狀態。
+  外掛模組用 `IGX.register()` 掛進「更多」選單：`gallery-atelier.js`（美化工坊＋光影實驗室，樣式 `gallery-atelier.css` 由 JS 插入）、`gallery-parallel.js`（多角色展廳、情緒圖譜、沉浸空間，樣式 `gallery-parallel.css`）。外掛只改呈現、不改數值；只接手一般材質的地板，shader 地面交給展館自己處理。
 - `Debate.html`＋`debate.js`（外殼、大廳、題庫、建立辯論）、`debate-core.js`（狀態、存檔、音效）、`debate-room.js`（流程）、`debate-stage.js`（準備室、辯論場、評審）、
   `debate-books.js`（檔案館、能力中心）、`debate-demo.js`（沒有 AI 時的示範辯論）、`debate.css`；題庫在 `collective/debate-topics.js`。進度與筆記存在 `localStorage` 的 `warmth.debate.*`。
 - 主畫面新圖示（`Home.dc.html` 的 APPS＋`icons.js`）：記憶館 `memory`、心象美術館 `gallery`、辯論社 `debate`；`ost.js` 的 App 配樂清單也加了群聊、語音、記憶館、心象美術館、辯論社（辯論社自己有配樂，設成 none）。
