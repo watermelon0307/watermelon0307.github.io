@@ -77,7 +77,8 @@
   }
   function toBlob(src) {
     if (!src) return Promise.reject(new Error('沒有圖片'));
-    if (typeof Blob !== 'undefined' && src instanceof Blob) return Promise.resolve(src);
+    // Blob 可能是別的視窗做的（最上層的 os/see.js 轉好的圖）：instanceof 會失敗，所以看它長得像不像 Blob
+    if ((typeof Blob !== 'undefined' && src instanceof Blob) || (typeof src === 'object' && typeof src.slice === 'function' && typeof src.size === 'number' && typeof src.type === 'string' && !src.getContext)) return Promise.resolve(src);
     if (src && src.getContext) return new Promise(function (res, rej) { src.toBlob(function (b) { if (b) res(b); else rej(new Error('讀不出這張圖')); }, 'image/png'); });
     var u = String(src);
     var go = /^\/uploads\//.test(u) ? hostFetch(u) : fetch(u);
