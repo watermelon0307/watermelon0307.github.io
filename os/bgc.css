@@ -333,3 +333,6 @@
 .bgc-ws-list li > .bg-tag, .bgc-ws-list li > .bgc-ok { margin-top: 2px; }
 .bgc-ok { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; letter-spacing: .08em; color: var(--bg-sage); }
 .bgc-ok svg { width: 14px; height: 14px; }
+/* 成就：大數字用等高數字（Cormorant 預設是舊式數字，1 和 0 會像 I 和 O）；角色戰績的副標可以折行 */
+.bgc-record-big b { font-variant-numeric: lining-nums tabular-nums; font-feature-settings: "lnum" 1, "tnum" 1; }
+#bgc-tro .bg-row-main span { white-space: normal; line-height: 1.5; }
