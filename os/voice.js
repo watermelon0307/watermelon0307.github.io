@@ -558,8 +558,11 @@
   }
   /** 欄位裡只顯示這次新貼的代碼；跟已存的一樣（＝沒改）就是空的 */
   function hid(k) { var x = ed.v[k] || ''; return x && x !== ed.keep[k] ? x : ''; }
+  /** 欄位留空＝沿用已存的聲音代碼（OpenAI 的聲音名稱除外） */
+  function kept() { if (ed && ed.keep && ed.keep.prov !== 'openai') ['voiceId', 'voiceIdJa'].forEach(function (k) { if (!ed.v[k] && ed.keep[k]) ed.v[k] = ed.keep[k]; }); }
   function saveEditor() {
     if (!ed) return;
+    kept();
     var c = ed.c, v = {};
     Object.keys(ed.v).forEach(function (k) { if (ed.v[k] !== '' && ed.v[k] != null) v[k] = ed.v[k]; });
     var btn = $('[data-act="save"]'); if (btn) btn.disabled = true;
@@ -624,7 +627,7 @@
     if (a === 'edit') { openEditor(t.getAttribute('data-id')); return; }
     if (a === 'hear') { var c = charOf(t.getAttribute('data-id')); if (c) hear(c, null, null, t); return; }
     if (a === 'close') { closeEditor(); return; }
-    if (a === 'try' && ed) { hear(ed.c, ed.v, ed.sample, t); return; }
+    if (a === 'try' && ed) { kept(); hear(ed.c, ed.v, ed.sample, t); return; }
     if (a === 'save') { saveEditor(); return; }
     if (a === 'sing' && ed) {
       // 唱歌用的是「已儲存」的聲音：有改動就先存再唱
@@ -686,7 +689,7 @@
     if (!ed) return;
     if (s.matches('[data-rng]')) { var k = s.getAttribute('data-rng'); ed.v[k] = Number(s.value); var o = s.parentNode.querySelector('output'); if (o) o.textContent = Number(s.value).toFixed(2); return; }
     if (s.matches('[data-in="sample"]')) { ed.sample = s.value; return; }
-    if (s.matches('[data-in]')) { var ik = s.getAttribute('data-in'); ed.v[ik] = s.value.trim() || (ed.keep && ed.keep[ik] && ed.keep.prov !== 'openai' ? ed.keep[ik] : ''); }
+    if (s.matches('[data-in]')) { ed.v[s.getAttribute('data-in')] = s.value.trim(); }
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (ed) closeEditor(); else if (!$('#sheet').hidden) closeSheetEl(); } });
   // Chrome 第一次讀取時聲音清單是空的，要等 voiceschanged
