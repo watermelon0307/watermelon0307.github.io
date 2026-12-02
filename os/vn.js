@@ -34,6 +34,7 @@
     story: 'M3.5 9.5h17v9.5h-17zM5.5 9.5V6.8h6.2v2.7M7 13.5h10M7 16.3h6',
     chat: 'M4 12a8 7 0 1 1 3.5 5.8L4 19l1-3.6A6.8 6.8 0 0 1 4 12z', rewind: 'M3.5 12a8.5 8.5 0 1 0 2.5-6M3.5 4.5V9H8', image: 'M4.5 5.5h15v13h-15zM8.5 10a1.5 1.5 0 1 0 0-.01M19.5 15l-4.5-4.5-7.5 8',
     choice: 'M5 7h14M5 12h14M5 17h9', person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6',
+    spk: 'M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11', spkOff: 'M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9.5l5 5M21 9.5l-5 5',
     camera: 'M4 8.5h3l1.6-2.5h6.8L17 8.5h3v10H4zM12 16.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z'
   };
   var DOTS = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
@@ -52,13 +53,14 @@
       box: ['light', 'mid', 'dense'].indexOf(o.box) >= 0 ? o.box : 'mid',
       scene: ['auto', 'night', 'dusk', 'day', 'dawn'].indexOf(o.scene) >= 0 ? o.scene : 'auto',
       amb: ['off', 'low', 'mid'].indexOf(o.amb) >= 0 ? o.amb : 'off',
-      wide: o.wide !== false, hint: o.hint === true, split: o.split !== false, raw: o.raw === true
+      voice: o.voice !== false, wide: o.wide !== false, hint: o.hint === true, split: o.split !== false, raw: o.raw === true
     };
   }
   function setPrefs(fn) { var p = prefs(); fn(p); try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) { /* 空間不夠就算了 */ } return p; }
   function isOn(convId) { var p = prefs(); return convId && Object.prototype.hasOwnProperty.call(p.on, convId) ? !!p.on[convId] : p.def; }
   var SPEED = { slow: 62, mid: 36, fast: 18, now: 0 }, DWELL = { short: 0.7, mid: 1, long: 1.5 }, BOXA = { light: 0.76, mid: 0.9, dense: 0.96 }, AMB = { off: 0, low: 0.22, mid: 0.45 };
-  var MINE_MS = 1600;   // 自己說的話至少停留這麼久（或等你點一下）
+  var MINE_MS = 1600;
+  var REPLY_WAIT_MS = 30000;   // 妳說完之後等 TA 回的時間：真的 AI 要先「已讀」一下才開始打字，這段時間不要把框換回輸入   // 自己說的話至少停留這麼久（或等你點一下）
 
   // ---------- 載入：樣式一開始就要（群聊標題列的切換鈕、一對一的快捷鈕），美術等第一次進舞台再載 ----------
   function loadCss(href, id) {
@@ -403,6 +405,7 @@
       '<div class="vn-chap" aria-hidden="true"><span></span></div>' +
       '<div class="vn-top"><button type="button" class="vn-back" data-a="exit" aria-label="回到一般聊天">' + icon(IC.back) + '<span>聊天</span></button><span class="sp"></span>' +
         '<button type="button" class="vn-chip" data-a="mock" hidden><span>示範回覆</span></button>' +
+        '<button type="button" class="vn-ib vn-vt" data-a="vtoggle" aria-pressed="true" aria-label="角色語音">' + icon(IC.spk) + '</button>' +
         '<button type="button" class="vn-ib" data-a="bare" aria-label="隱藏介面，只看場景">' + icon(IC.eyeOff) + '</button></div>' +
       '<button type="button" class="vn-tip" data-a="tipcast" hidden></button>' +
       '<div class="vn-review" hidden><span data-r="t">回顧中</span><button type="button" data-a="now"><span>回到現在</span></button></div>' +
@@ -823,6 +826,11 @@
     // 語音、紅包：名牌旁邊多一顆小按鈕
     var slot = v.q('.vn-nmx'); slot.innerHTML = '';
     var m = line.m;
+    if (line.kind === 'say' && line.from === 'npc' && voiceOn()) {
+      var rb = document.createElement('button'); rb.type = 'button'; rb.className = 'vn-media vn-replay'; rb.setAttribute('data-a', 'voice');
+      rb.setAttribute('aria-pressed', v.voice && v.voice.line === line ? 'true' : 'false'); rb.setAttribute('aria-label', '再聽一次');
+      rb.innerHTML = '<span class="pill">' + icon(IC.spk) + '</span>'; slot.appendChild(rb);
+    }
     if (line.kind === 'voice' || (line.kind === 'money' && line.from === 'npc' && src.openMoney)) {
       var b = document.createElement('button'); b.type = 'button'; b.className = 'vn-media';
       if (line.kind === 'voice') { b.setAttribute('data-a', 'voice'); b.setAttribute('aria-pressed', v.voice && v.voice.line === line ? 'true' : 'false'); b.setAttribute('aria-label', '播放語音 ' + (m.voice.dur || 1) + ' 秒'); b.innerHTML = '<span class="pill"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>語音 ' + (m.voice.dur || 1) + '″</span>'; }
@@ -874,13 +882,20 @@
     // 自己說的話：至少停 1.6 秒（或等你點一下），再接 TA 的下一句或「……」
     if (line && line.from === 'me' && lastPage) { v.meAt = Date.now(); later(line.kind === 'say' ? MINE_MS : 1100, function () { afterMine(v); }); }
   }
+  // 最後一句是妳剛說的、TA 還沒回：算「在等 TA」，不是「輪到妳」
+  function awaitingReply(v) {
+    v = v || V; if (!v || !v.lines.length) return false;
+    var l = v.lines[v.lines.length - 1]; if (l.from !== 'me') return false;
+    var at = Math.max(+l.ts || 0, v.meAt || 0);
+    return Date.now() - at < REPLY_WAIT_MS;
+  }
   function afterMine(v) {
     if (V !== v || !v.tw.done || v.mode !== 'play' || v.review) return;
     var line = v.lines[v.idx]; if (!line || line.from !== 'me' || v.page < v.pages.length - 1) return;
     if (Date.now() - (v.meAt || 0) < (line.kind === 'say' ? MINE_MS : 1100) - 30) return;
     var nx = v.lines[v.idx + 1];
     if (nx) show(v.idx + 1, nx.from === 'me' ? { instant: true } : {});
-    else if (v.src.typing().length) setMode('wait');
+    else if (v.src.typing().length || awaitingReply(v)) setMode('wait');
   }
   function scheduleAuto() {
     var v = V; if (!v || !v.auto || !v.tw.done) return;
@@ -905,12 +920,13 @@
     var v = V; if (!v) return;
     if (v.review) endReview(true);
     if (v.skip) { v.skip = false; }
-    setMode(v.src.typing().length ? 'wait' : 'input');
+    setMode(v.src.typing().length || awaitingReply(v) ? 'wait' : 'input');
   }
 
   // 等 TA：框裡是「……」；超過 8 秒換成一句話＋停止鈕，不讓點點點一直轉
   function renderWait() {
     var v = V, ids = v.src.typing(), id = ids[0], nm = v.nameEl;
+    v.waitId = id || '';
     nm.classList.remove('off', 'me');
     nm.querySelector('.nm').textContent = id ? v.src.nameOf(id) : v.src.title();
     v.q('.vn-rc').hidden = true;
@@ -923,9 +939,23 @@
     if (id) focusSprite(id, v.base, true);
     v.typingAt = v.typingAt || Date.now();
     clearTimeout(v.waitT);
+    clearTimeout(v.waitT2);
+    if (!id) {
+      v.waitT2 = setTimeout(function () {
+        if (V !== v || v.mode !== 'wait' || v.src.typing().length || v.sayEl.querySelector('.vn-wait-t')) return;
+        v.sayEl.insertAdjacentHTML('beforeend', '<span class="vn-wait-t"><button type="button" class="vn-stop" data-a="saymore"><span>我還想說</span></button></span>');
+      }, 3500);
+      var left = REPLY_WAIT_MS - (Date.now() - Math.max(+((v.lines[v.lines.length - 1] || {}).ts) || 0, v.meAt || 0));
+      v.waitT = setTimeout(function () {
+        if (V === v && v.mode === 'wait' && !v.src.typing().length && v.idx >= v.lines.length - 1) setMode('input');
+        else if (V === v && v.mode === 'wait') renderWait();
+      }, Math.max(1000, left + 200));
+      return;
+    }
     v.waitT = setTimeout(function () {
       if (V !== v || v.mode !== 'wait') return;
       var w = v.sayEl.querySelector('.vn-wait'); if (w) w.classList.add('slow');
+      var old = v.sayEl.querySelector('.vn-wait-t'); if (old) old.remove();
       v.sayEl.insertAdjacentHTML('beforeend', '<span class="vn-wait-t">' + esc((id ? v.src.nameOf(id) : 'TA') + ' 還在想怎麼說') + '<button type="button" class="vn-stop" data-a="stop"><span>停止回覆</span></button></span>');
     }, 8000);
   }
@@ -967,6 +997,7 @@
     var v = V; if (!v) return;
     v.q('[data-a="auto"]').setAttribute('aria-pressed', v.auto ? 'true' : 'false');
     v.q('[data-a="skip"]').setAttribute('aria-pressed', v.skip ? 'true' : 'false');
+    paintVoiceBtn(v);
   }
 
   // ---------- 角色：肖像窗（沒有立繪）、照片肖像窗（插畫頭像）、立繪（使用者上傳） ----------
@@ -1289,10 +1320,11 @@
     // 打字中的變化：自己的話停留期間不切走（afterMine 會接手）
     if (typing) {
       if (v.mode === 'input' && !draft() && document.activeElement !== v.ta && !v.q('.vn-choices:not([hidden])')) setMode('wait');
+      else if (v.mode === 'wait' && !v.waitId) renderWait();   // 等著等著 TA 開始打字了：換上 TA 的名牌與「停止回覆」的計時
     } else if (v.mode === 'wait' && !hasNext) {
       // 打字中斷掉、又沒有新訊息（停止回覆、出錯）：稍等一下再換回輸入
       clearTimeout(v.idleT);
-      v.idleT = setTimeout(function () { if (V === v && v.mode === 'wait' && !v.src.typing().length && v.idx >= v.lines.length - 1) setMode('input'); }, 2200);
+      v.idleT = setTimeout(function () { if (V === v && v.mode === 'wait' && !v.src.typing().length && !awaitingReply(v) && v.idx >= v.lines.length - 1) setMode('input'); }, 2200);
     }
     paintCue();
   }
@@ -1323,7 +1355,19 @@
   }
 
   // ---------- 語音 ----------
-  function voiceOn() { var v = V; return !!(v && v.src.settings().autoVoice); }
+  // 視覺小說模式有自己的語音開關（預設開）：跟一般聊天的「自動播放語音」分開
+  function voiceOn() { return prefs().voice; }
+  function paintVoiceBtn(v) {
+    v = v || V; if (!v) return; var b = v.q('.vn-vt'); if (!b) return; var on = voiceOn();
+    b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', on ? '角色語音：開（點一下關掉）' : '角色語音：關（點一下打開）');
+    b.innerHTML = icon(on ? IC.spk : IC.spkOff);
+  }
+  function setVoice(on) {
+    var v = V; setPrefs(function (x) { x.voice = on; }); paintVoiceBtn(v);
+    if (on) { unlockAudio(); var l = v && v.lines[v.idx]; if (l && l.from === 'npc' && (l.kind === 'say' || l.kind === 'voice') && v.mode === 'play') speak(l, v.pages[v.page]); }
+    else stopVoice(v);
+    toast(on ? '角色語音開了' : '角色語音關了');
+  }
   function unlockAudio() {
     var T = topWin();
     try { if (T && T.YWAudioUnlock) T.YWAudioUnlock(); } catch (e) { /* 略過 */ }
@@ -1338,6 +1382,18 @@
     var b = v.q('.vn-media[data-a="voice"]'); if (b) b.setAttribute('aria-pressed', 'false');
     if (v.amb) v.amb.duck(false);
   }
+  // 角色現在的聲音：每次念之前跟後端拿最新的（聊天頁載入後她才在「聲音」改過，畫面裡那份就是舊的）；30 秒內共用
+  var voiceCache = {};
+  function freshVoice(ch) {
+    var id = ch && ch.id; if (!id) return Promise.resolve((ch && ch.data && ch.data.voice) || {});
+    var c = voiceCache[id];
+    if (c && Date.now() - c.at < 30000) return c.p;
+    var p = W.api('/api/characters/' + encodeURIComponent(id)).then(function (d) {
+      var vo = d && d.data && d.data.voice; return vo && typeof vo === 'object' ? vo : ((ch.data && ch.data.voice) || {});
+    }, function () { return (ch.data && ch.data.voice) || {}; });
+    voiceCache[id] = { at: Date.now(), p: p };
+    return p;
+  }
   function speak(line, pageText) {
     var v = V; if (!v) return;
     stopVoice(v);
@@ -1347,8 +1403,8 @@
     var b = v.q('.vn-media[data-a="voice"]'); if (b) b.setAttribute('aria-pressed', 'true');
     if (v.amb) v.amb.duck(true);
     var end = function () { if (V !== v || v.voice !== h) return; h.playing = false; v.voice = null; var bb = v.q('.vn-media[data-a="voice"]'); if (bb) bb.setAttribute('aria-pressed', 'false'); if (v.amb) v.amb.duck(false); };
-    var vo = (ch.data && ch.data.voice) || {}, T = topWin();
-    var browser = function () {
+    var T = topWin();
+    var browser = function (vo) {
       var S = window.speechSynthesis;
       if (!S || !window.SpeechSynthesisUtterance) { end(); return; }
       var u = new SpeechSynthesisUtterance(text);
@@ -1360,10 +1416,15 @@
       h.sys = true;
       try { S.cancel(); S.speak(u); } catch (e) { end(); }
     };
-    if (vo.provider && vo.provider !== 'browser' && T && T.YWVoiceOut && T.YWVoiceOut.speak) {
-      h.h = T.YWVoiceOut.speak({ text: text, characterId: ch.id, owner: window });
-      h.h.done.then(function (r) { if (V !== v || v.voice !== h) return; if (r === 'none') browser(); else end(); });
-    } else browser();
+    // 跟一般聊天的朗讀同一套規則：只有明確設成「瀏覽器聲音」才用系統朗讀，其他都先用 TA 的雲端聲音（後端照角色現在的設定念）
+    freshVoice(ch).then(function (vo) {
+      if (V !== v || v.voice !== h) return;
+      vo = vo || {};
+      if (vo.provider !== 'browser' && T && T.YWVoiceOut && T.YWVoiceOut.speak) {
+        h.h = T.YWVoiceOut.speak({ text: text, characterId: ch.id, owner: window });
+        h.h.done.then(function (r) { if (V !== v || v.voice !== h) return; if (r === 'none') browser(vo); else end(); });
+      } else browser(vo);
+    });
   }
 
   // ---------- 用說的輸入（外殼的 YWSTT：雲端或瀏覽器辨識，自動挑） ----------
@@ -1621,7 +1682,7 @@
       sw('split', '動作顯示為旁白', 'TA 訊息開頭或結尾的（動作）另外成一頁，不掛名牌', p.split) +
       sw('raw', '保留立繪原色', '關掉時，上傳的立繪會壓進場景的色調，和背景融在一起', p.raw) +
       '<div class="vn-sec">聲音與模式</div>' +
-      sw('voice', '角色語音', '新的台詞用 TA 的聲音念出來。和聊天設定的「自動播放語音」是同一個開關', voiceOn()) +
+      sw('voice', '角色語音', 'TA 的台詞用 TA 自己的聲音念出來。右上角的喇叭也能開關', voiceOn()) +
       sw('here', '這段聊天用視覺小說模式', '關掉就回到一般聊天，下次打開也是一般聊天', true) +
       sw('def', '其他聊天也預設用視覺小說模式', '沒有自己設定過的聊天室，打開就是這個模式', p.def) +
       (wideOK ? sw('wide', '平板上用滿整個畫面', '舞台超出手機外框，場景和人物鋪滿整個平板', p.wide) : '') +
@@ -1638,7 +1699,7 @@
         var on = b.getAttribute('aria-checked') !== 'true', key2 = b.getAttribute('data-k');
         var paint = function (x) { b.setAttribute('aria-checked', String(x)); b.querySelector('.vn-sw').setAttribute('aria-checked', String(x)); };
         paint(on);
-        if (key2 === 'voice') { if (on) unlockAudio(); else stopVoice(v); v.src.saveSettings({ autoVoice: on }).then(function () { toast(on ? '角色語音開了' : '角色語音關了'); }, function (e) { paint(!on); toast('沒有改成功：' + ((e && e.message) || '')); }); }
+        if (key2 === 'voice') setVoice(on);
         else if (key2 === 'here') { if (!on) { setPrefs(function (x) { x.on[v.conv] = false; }); closePanel(true); close(); } }
         else if (key2 === 'def') setPrefs(function (x) { x.def = on; });
         else if (key2 === 'split') { setPrefs(function (x) { x.split = on; }); v.split = on; relines(); }
@@ -1826,8 +1887,10 @@
       case 'tipcast': { b.classList.remove('on'); b.hidden = true; openCast(); break; }
       case 'pick': { var c = v.q('.vn-choices'), t = c.__opts && c.__opts[+b.getAttribute('data-i')]; if (t) { v.ta.value = ''; send(t); } break; }
       case 'newer': hideNewer(); show(v.idx + 1); break;
+      case 'saymore': setMode('input'); setTimeout(function () { try { v.ta.focus(); } catch (e) { /* 略過 */ } }, 60); break;
       case 'stop': W.api('/api/generation/stop', { body: {} }).then(function (r) { toast(r && r.stopped ? '已停止，這次回覆到這裡' : '已經回完了'); }).catch(function () { toast('停不下來，請再試一次'); }); break;
-      case 'voice': { var l = v.lines[v.idx]; unlockAudio(); if (v.voice && v.voice.line === l) stopVoice(v); else if (l) speak(l); break; }
+      case 'vtoggle': setVoice(!voiceOn()); break;
+      case 'voice': { var l = v.lines[v.idx]; unlockAudio(); if (v.voice && v.voice.line === l) stopVoice(v); else if (l) speak(l, l.kind === 'say' ? v.pages[v.page] : null); break; }
       case 'money': { var lm = v.lines[v.idx]; if (lm && !v.src.openMoney(lm.m)) toast('到一般聊天裡就能打開'); break; }
       case 'zoom': { var img = v.q('.vn-cg img'); if (!img) break; var z = document.createElement('div'); z.className = 'vn-zoom'; z.setAttribute('role', 'dialog'); z.setAttribute('aria-label', '照片，點一下關閉'); z.innerHTML = '<img alt="" src="' + esc(img.src) + '">'; z.addEventListener('click', function (ev) { ev.stopPropagation(); z.remove(); }); v.el.appendChild(z); break; }
     }
