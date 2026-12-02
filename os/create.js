@@ -283,7 +283,8 @@
     return '<div class="cr-av"><button type="button" data-act="avatar" data-img="' + esc(d.avatar) + '" aria-label="' + (d.avatar ? '換一張頭像' : '選角色頭像') + '">' + svg(IC.img) + '</button><b>角色頭像</b><small>' + (S.busy === 'avatar' ? '上傳中…' : d.avatar ? '點一下換一張' : '從相簿選一張，會裁成正方形') + '</small></div>';
   }
   function ageNum(a) { var m = String(a || '').match(/\d{1,3}/); return m ? Number(m[0]) : null; }
-  var RT_RE = /男友|女友|男朋友|女朋友|戀人|情人|愛人|伴侶|交往|曖昧|暗戀|喜歡的人|老公|老婆|夫妻|結婚|心動|前任|相親|追求者|初戀|未婚[夫妻]|crush/i;   // 戀愛向的稱呼（跟後端的判斷對齊）
+  // 戀愛向、親密向的稱呼（跟後端 u7()＋ywKinRomRe 對齊；家人線的「是哪一種家人」一欄用）
+  var RT_RE = /男友|女友|男朋友|女朋友|戀人|情人|愛人|伴侶|交往|曖昧|暗戀|喜歡的人|老公|老婆|丈夫|妻子|夫妻|婚|心動|前任|分手|相親|追求者|初戀|crush|情侶|對象|另一半|熱戀|戀愛|炮友|砲友|床伴|性(?:愛|行為|關係|伴侶|服務|奴)|色色|上床|做愛|親熱|童養媳|媳婦|情婦|小三|嫁|娶|約會|親親|親嘴|接吻|吻|調情|lover|girl ?friend|boy ?friend|wife|husband|bride|spouse|sex|dating|darling/i;
   // 分級與互動閘門（單一判斷來源，見 rating.js）；沒載到就用等效的內嵌版，確保前後一致
   var RT = window.WarmthRating || (function () {
     var RE = /男友|女友|男朋友|女朋友|戀人|情人|愛人|伴侶|交往|曖昧|暗戀|喜歡的人|老公|老婆|夫妻|結婚/;

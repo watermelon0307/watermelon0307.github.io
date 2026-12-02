@@ -96,7 +96,8 @@
     var p = PROVIDERS.filter(function (x) { return x.id === (v.provider || 'browser'); })[0] || PROVIDERS[0];
     var bits = [p.label];
     if (p.id === 'browser' && v.browserVoice) bits.push(v.browserVoice);
-    if (p.id !== 'browser' && v.voiceId) bits.push(String(v.voiceId).slice(0, 14));
+    if (p.id === 'openai' && /^[a-z]{2,12}$/i.test(v.voiceId || '')) bits.push(v.voiceId);   // OpenAI 的是聲音名稱（alloy…），可以顯示
+    else if (p.id !== 'browser' && v.voiceId) bits.push('已設定聲音');   // 聲音代碼一律不顯示（使用者：全部 ID 都不要顯示）
     if (v.language) bits.push(v.language);
     if (v.rate && Math.abs(v.rate - 1) > .01) bits.push('語速 ' + Number(v.rate).toFixed(2));
     var warn = p.key && !state.keys[p.key] ? '（還沒填 ' + p.label + ' 金鑰，會改用瀏覽器朗讀）' : '';
@@ -510,7 +511,7 @@
   function openEditor(id) {
     var c = charOf(id); if (!c) return;
     var v = Object.assign({ provider: 'browser', rate: 1, pitch: 1 }, (c.data && c.data.voice) || {});
-    ed = { c: c, v: v, sample: sampleFor(v.language) };
+    ed = { c: c, v: v, sample: sampleFor(v.language), keep: { prov: v.provider || 'browser', voiceId: v.voiceId || '', voiceIdJa: v.voiceIdJa || '' } };   // 已存的聲音代碼不回填到欄位裡；留空＝沿用
     renderEditor();
     var sh = $('#sheet');
     sh.hidden = false; sh.classList.add('in');
@@ -538,8 +539,8 @@
       body += '<label class="fld"><span>音高</span><div class="vrange"><input type="range" min="0.5" max="1.6" step="0.05" data-rng="pitch" value="' + (v.pitch || 1) + '"><output>' + Number(v.pitch || 1).toFixed(2) + '</output></div></label>';
     } else {
       var ph = p === 'openai' ? '例如 alloy、nova、shimmer' : p === 'fish' ? 'Fish Audio 的 reference_id' : 'ElevenLabs 的 Voice ID';
-      body += '<label class="fld"><span>' + (p === 'openai' ? '聲音名稱' : 'Voice ID') + '</span><div class="inp"><input type="text" data-in="voiceId" value="' + esc(v.voiceId || '') + '" placeholder="' + esc(ph) + '" autocomplete="off" spellcheck="false"></div></label>';
-      if (p === 'elevenlabs') body += '<label class="fld"><span>日文用的 Voice ID<em>選填：句子有假名時改用這個</em></span><div class="inp"><input type="text" data-in="voiceIdJa" value="' + esc(v.voiceIdJa || '') + '" autocomplete="off" spellcheck="false"></div></label>';
+      body += '<label class="fld"><span>' + (p === 'openai' ? '聲音名稱' : 'Voice ID') + '</span><div class="inp"><input type="text" data-in="voiceId" value="' + esc(p === 'openai' && ed.keep.prov === 'openai' ? v.voiceId || '' : hid('voiceId')) + '" placeholder="' + esc(ed.keep.prov !== 'openai' && ed.keep.voiceId && v.voiceId === ed.keep.voiceId ? '已設定，要換才貼新的' : ph) + '" autocomplete="off" spellcheck="false"></div></label>';
+      if (p === 'elevenlabs') body += '<label class="fld"><span>日文用的 Voice ID<em>選填：句子有假名時改用這個</em></span><div class="inp"><input type="text" data-in="voiceIdJa" value="' + esc(hid('voiceIdJa')) + '"' + (ed.keep.voiceIdJa ? ' placeholder="已設定，要換才貼新的"' : '') + ' autocomplete="off" spellcheck="false"></div></label>';
       if (p === 'elevenlabs') body += '<label class="fld"><span>模型<em>選填</em></span><div class="inp"><input type="text" data-in="model" list="elModels" value="' + esc(v.model || '') + '" placeholder="留空用預設" autocomplete="off" autocapitalize="off" spellcheck="false"></div>' +
         '<datalist id="elModels">' + EL_MODELS.map(function (m) { return '<option value="' + m[0] + '">' + esc(m[1]) + '</option>'; }).join('') + '</datalist></label>' +
         '<p class="note">' + (elTags(v.model) ? '這個模型聽得懂語氣標記：通話時 TA 會自己寫 [chuckles]、[sighs] 這類標記讓聲音有表情（字幕不會顯示）。它比較慢，通話的等待會變長。'
@@ -555,6 +556,8 @@
       '<div class="vbody">' + body + '</div>' +
       '<div class="vfoot"><button type="button" class="btn" data-act="try" id="tryBtn">試聽</button><button type="button" class="btn" data-act="sing">唱一段</button><button type="button" class="btn p" data-act="save">儲存</button></div></div>';
   }
+  /** 欄位裡只顯示這次新貼的代碼；跟已存的一樣（＝沒改）就是空的 */
+  function hid(k) { var x = ed.v[k] || ''; return x && x !== ed.keep[k] ? x : ''; }
   function saveEditor() {
     if (!ed) return;
     var c = ed.c, v = {};
@@ -683,7 +686,7 @@
     if (!ed) return;
     if (s.matches('[data-rng]')) { var k = s.getAttribute('data-rng'); ed.v[k] = Number(s.value); var o = s.parentNode.querySelector('output'); if (o) o.textContent = Number(s.value).toFixed(2); return; }
     if (s.matches('[data-in="sample"]')) { ed.sample = s.value; return; }
-    if (s.matches('[data-in]')) { ed.v[s.getAttribute('data-in')] = s.value.trim(); }
+    if (s.matches('[data-in]')) { var ik = s.getAttribute('data-in'); ed.v[ik] = s.value.trim() || (ed.keep && ed.keep[ik] && ed.keep.prov !== 'openai' ? ed.keep[ik] : ''); }
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (ed) closeEditor(); else if (!$('#sheet').hidden) closeSheetEl(); } });
   // Chrome 第一次讀取時聲音清單是空的，要等 voiceschanged

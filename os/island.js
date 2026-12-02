@@ -61,6 +61,8 @@
     return charsLoading;
   }
   const who = (id) => chars.get(id) || { name: "", avatar: "" };
+  /** 這位角色不在快取裡（剛從角色庫加入）：馬上重抓；碰上正在進行的舊請求就再抓一次 */
+  const ensureChar = (id) => (!id || chars.has(id) ? loadChars() : loadChars(true).then(() => (chars.has(id) ? null : loadChars(true))));
   const avatar = (c, ringing) => {
     const a = c.avatar ? `<img class="isl-av" alt="" src="${esc(c.avatar)}">` : `<span class="isl-av" aria-hidden="true">${esc(Array.from(c.name || "?").slice(-1)[0] || "?")}</span>`;
     return ringing ? `<span class="isl-ringing">${a}</span>` : a;
@@ -534,7 +536,7 @@
     let a = acts.get(id);
     if (!a) { a = { id, kind: "call", pri: 100, since: Date.now(), callId: String(ev.callId), characterId: ev.characterId, reason: ev.reason || "", status: "ringing", startedAt: 0, folded: false }; acts.set(id, a); }
     a.tap = () => openCall(a);
-    loadChars().then(render);
+    ensureChar(a.characterId).then(render);
     render();
     announce(`${who(a.characterId).name || "TA"} 來電`);
     if (ev.kind) a.callKind = ev.kind;
@@ -644,8 +646,9 @@
     else if (m.kind === "sticker") text = "傳了貼圖" + (meta.name ? "「" + String(meta.name) + "」" : "");
     if (!text) return;
     if (text.length > 90) text = text.slice(0, 88) + "…";
-    loadChars().then(render);
-    pushAlert({ kind: "msg", key: "msg:" + m.conversationId, sender: m.sender, text, ttl: 4800, tap: () => openConv(m.conversationId) });
+    // 名字與頭像到了才跳出來：剛加入的角色不會先顯示「？／新訊息」
+    const push = () => pushAlert({ kind: "msg", key: "msg:" + m.conversationId, sender: m.sender, text, ttl: 4800, tap: () => openConv(m.conversationId) });
+    if (chars.has(m.sender)) { loadChars().then(render); push(); } else ensureChar(m.sender).then(push, push);
   }
 
   // ---------- 網易雲 ----------
