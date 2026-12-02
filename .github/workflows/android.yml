@@ -18,13 +18,30 @@ on:
       - "native/**"
       - ".github/workflows/android.yml"
   workflow_dispatch:
+  # 每 5 天碰一下 debug 簽章的快取：Actions 的快取 7 天沒人用會被清掉，清掉之後新版就要先解除安裝舊版才裝得上
+  schedule:
+    - cron: "17 3 */5 * *"
 
 concurrency:
-  group: android-${{ github.ref }}
+  group: android-${{ github.ref }}-${{ github.event_name == 'schedule' && 'keep' || 'apk' }}
   cancel-in-progress: true
 
 jobs:
+  keep-key:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: 讀一次 debug 簽章的快取（讀過就會再保留 7 天）
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: warmth-android-debug-keystore-v1
+      - name: 結果
+        run: if [ -f ~/.android/debug.keystore ]; then echo "簽章還在"; else echo "還沒有簽章（還沒建過 APK）"; fi
+
   apk:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
