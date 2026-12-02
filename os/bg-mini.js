@@ -109,13 +109,20 @@ function meta(n) {
   return [0.6, 0, 0];
 }
 
+// 積雪：只積在朝上的面，而且一塊一塊（低頻的斑塊＋細顆粒），最多蓋八成五，底下的路面、地塊顏色還透得出來；
+// 雪色壓在灰藍（不是純白，整盤才不會過曝成一片白）；夜裡更暗、更藍。
+// 平滑的值雜訊（積雪的斑塊用；不用 floor 方格，才不會出現棋盤格）
+const NOISE = 'float bgH2( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }\n' +
+  'float bgVN( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( bgH2( i ), bgH2( i + vec2( 1.0, 0.0 ) ), f.x ), mix( bgH2( i + vec2( 0.0, 1.0 ) ), bgH2( i + vec2( 1.0, 1.0 ) ), f.x ), f.y ); }';
 const SNOW = `
   { vec3 upV = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );
     float upN = dot( normal, upV );
     float grain = fract( sin( dot( floor( vWP.xz * 46.0 ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
-    float sn = smoothstep( 0.28, 0.72, upN + ( grain - 0.5 ) * 0.25 ) * uSnow;
-    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.92, 0.95, 1.0 ), sn );
-    roughnessFactor = mix( roughnessFactor, 0.82, sn ); }
+    float patchN = bgVN( vWP.xz * 1.7 ) * 0.65 + bgVN( vWP.xz * 4.3 + 7.1 ) * 0.35;
+    float sn = smoothstep( 0.62, 1.02, upN * 0.7 + patchN * 0.55 + ( grain - 0.5 ) * 0.16 ) * uSnow * 0.9;
+    vec3 snowC = mix( vec3( 0.40, 0.43, 0.49 ), vec3( 0.22, 0.26, 0.36 ), clamp( uNight, 0.0, 1.0 ) * 0.7 );
+    diffuseColor.rgb = mix( diffuseColor.rgb, snowC, sn );
+    roughnessFactor = mix( roughnessFactor, 0.86, sn ); }
 `;
 function patch(mat, kind) {
   mat.userData.w3dKeep = true;
@@ -126,7 +133,7 @@ function patch(mat, kind) {
     let vs = sh.vertexShader, fs = sh.fragmentShader;
     vs = vs.replace('#include <common>', '#include <common>\nattribute vec3 aMeta;\nattribute float aLit;\nvarying vec3 vMeta;\nvarying float vLit;\nvarying vec3 vWP;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvMeta = aMeta; vLit = aLit;\n{ vec4 wp = vec4( transformed, 1.0 );\n#ifdef USE_INSTANCING\nwp = instanceMatrix * wp;\n#endif\nvWP = ( modelMatrix * wp ).xyz; }');
-    fs = fs.replace('#include <common>', '#include <common>\nuniform float uLit; uniform float uSnow; uniform float uBloom; uniform float uAutumn; uniform float uTime; uniform float uGlow; uniform float uNight; uniform float uWet;\nvarying vec3 vMeta;\nvarying float vLit;\nvarying vec3 vWP;');
+    fs = fs.replace('#include <common>', '#include <common>\nuniform float uLit; uniform float uSnow; uniform float uBloom; uniform float uAutumn; uniform float uTime; uniform float uGlow; uniform float uNight; uniform float uWet;\nvarying vec3 vMeta;\nvarying float vLit;\nvarying vec3 vWP;\n' + NOISE);
     if (kind === 'plain') {
       fs = fs.replace('#include <color_fragment>', `#include <color_fragment>
         { float kd = vMeta.z;
@@ -146,13 +153,13 @@ function patch(mat, kind) {
         lit *= 0.9 + 0.1 * sin( uTime * 2.1 + vLit * 61.0 );
         diffuseColor.rgb = mix( vec3( 0.075, 0.09, 0.12 ), gC * 0.3, clamp( lit, 0.0, 1.0 ) );`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += gC * lit * uGlow * ( vLit < 0.05 ? 0.7 : 1.45 );')
-        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ float sn = smoothstep( 0.6, 0.9, dot( normal, normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) ) ) * uSnow; diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.92, 0.95, 1.0 ), sn ); }');
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ float sn = smoothstep( 0.6, 0.9, dot( normal, normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) ) ) * uSnow * 0.85; diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( 0.40, 0.43, 0.49 ), vec3( 0.22, 0.26, 0.36 ), clamp( uNight, 0.0, 1.0 ) * 0.7 ), sn ); }');
     } else if (kind === 'sign') {
       fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float lit = smoothstep( vLit, vLit + 0.07, uLit ); totalEmissiveRadiance += diffuseColor.rgb * lit * 0.55; }');
     } else if (kind === 'glass') {
       fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3( 1.0, 0.78, 0.5 ) * 0.22 * uNight;');
-    } else if (kind === 'ground') {
-      fs = fs.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + SNOW + '\n{ diffuseColor.rgb *= 1.0 - 0.35 * uWet; roughnessFactor = mix( roughnessFactor, 0.18, uWet ); }');
+    } else if (kind === 'ground' || kind === 'road') {
+      fs = fs.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (kind === 'road' ? SNOW.replace('uSnow * 0.9', 'uSnow * 0.42') : SNOW) + '\n{ diffuseColor.rgb *= 1.0 - 0.35 * uWet; roughnessFactor = mix( roughnessFactor, 0.18, uWet ); }');
     } else if (kind === 'pawn') {
       /* 棋子不積雪 */
     }
@@ -247,7 +254,7 @@ function ground(kind) {
   const s = texSet(kind);
   m = new T.MeshStandardMaterial({ map: s.map, roughnessMap: s.rough, normalMap: s.normal, roughness: 1, metalness: 0, color: kind === 'cobble' ? '#b7aa98' : kind === 'paving' ? '#d8cdb8' : 0xffffff });
   if (kind === 'felt') m.color.set('#ffffff');
-  patch(m, kind === 'felt' ? 'pawn' : 'ground');
+  patch(m, kind === 'felt' ? 'pawn' : (kind === 'cobble' || kind === 'paving') ? 'road' : 'ground');   // 路面積雪少一半（車轍），格子才看得出來
   GROUND[kind] = m;
   return m;
 }

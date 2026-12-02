@@ -70,6 +70,30 @@
     if (fbTimer && fbTimer.unref) fbTimer.unref();
   }
   function useMemory() { if (!mem) memInit(); mode = hasLS ? 'local' : 'memory'; return null; }
+  /** IndexedDB 這次打得開，但上次（打不開或開太慢）資料寫進了 localStorage 備份：照 updatedAt 併回 IndexedDB 再清掉備份，
+   *  不然那段時間建的企劃、存檔下次就「不見了」。 */
+  function mergeFallback(d) {
+    return new Promise(function (res) {
+      var o = null;
+      if (hasLS) { try { o = JSON.parse(localStorage.getItem(FB_KEY) || 'null'); } catch (e) { o = null; } }
+      if (!o || typeof o !== 'object') { res(); return; }
+      try {
+        var t = d.transaction(NAMES, 'readwrite');
+        NAMES.forEach(function (n) {
+          var recs = o[n]; if (!recs || typeof recs !== 'object') return;
+          var st = t.objectStore(n), kp = STORES[n].keyPath;
+          Object.keys(recs).forEach(function (k) {
+            var rec = recs[k];
+            if (!rec || typeof rec !== 'object' || rec[kp] !== k) return;
+            var g = st.get(k);
+            g.onsuccess = function () { var cur = g.result; if (!cur || (rec.updatedAt || 0) > (cur.updatedAt || 0)) st.put(rec); };
+          });
+        });
+        t.oncomplete = function () { try { localStorage.removeItem(FB_KEY); } catch (e) { /* 略過 */ } res(); };
+        t.onerror = function () { res(); }; t.onabort = function () { res(); };
+      } catch (e) { res(); }
+    });
+  }
 
   function db() {
     if (DBP) return DBP;
@@ -89,7 +113,7 @@
         rq.onsuccess = function () {
           var d = rq.result;
           d.onversionchange = function () { try { d.close(); } catch (e) { /* 略過 */ } DBP = null; };   // 另一頁要升級資料庫：讓路，下次再開
-          finish(d);
+          mergeFallback(d).then(function () { finish(d); });
         };
         rq.onerror = function () { finish(null); };
         rq.onblocked = function () { finish(null); };
@@ -251,7 +275,7 @@
       try { head = headOf(match, extra); over = match.isOver(); } catch (e) { return Promise.resolve(null); }
       var body = over ? { id: match.id, kind: 'log', log: match.host.log(), resultHash: head.result && head.result.resultHash } : { id: match.id, kind: 'snapshot', snapshot: match.host.snapshot({ lite: true }) };
       return get('matches', match.id).then(function (old) {
-        if (old) { head.createdAt = old.createdAt; ['humanSeat', 'demo', 'summary', 'projectVersionId', 'options', 'title'].forEach(function (k) { if (head[k] === undefined && old[k] !== undefined) head[k] = old[k]; }); }
+        if (old) { head.createdAt = old.createdAt; ['humanSeat', 'demo', 'summary', 'projectVersionId', 'options', 'title', 'mode', 'undos'].forEach(function (k) { if (head[k] === undefined && old[k] !== undefined) head[k] = old[k]; }); }
         return put('saves', body).then(function (b) { return b ? put('matches', head) : null; });
       });
     },

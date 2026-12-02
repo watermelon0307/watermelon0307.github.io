@@ -175,6 +175,20 @@
       return svg('0 0 110 110', uid, '', '<radialGradient id="blk§" cx=".35" cy=".3" r=".7"><stop offset="0" stop-color="#5A5A52"/><stop offset="1" stop-color="#101210"/></radialGradient><radialGradient id="wht§" cx=".35" cy=".3" r=".7"><stop offset="0" stop-color="#FFFDF4"/><stop offset="1" stop-color="#CFC6B0"/></radialGradient>',
         '<rect x="3" y="3" width="104" height="104" rx="5" fill="#1C2A22" stroke="' + C.brass3 + '" stroke-width="1"/>' + q + d2);
     }
+    if (o && o.ring) {
+      // 規則圖專案的環形棋盤：一圈 36 格（每邊 10 格）、分區色、幾棟小樓、中央廣場
+      var cols = ['#B4556B', '#8E7650', '#5E7F6A', '#6F6A8E', '#A2744A', '#4F7486'], t = '', bl = '', n2 = 10, sz = 9.2, x1 = 9;
+      var pos = function (k) { var e = Math.floor(k / (n2 - 1)), i2 = k % (n2 - 1); return e === 0 ? [i2, 0] : e === 1 ? [n2 - 1, i2] : e === 2 ? [n2 - 1 - i2, n2 - 1] : [0, n2 - 1 - i2]; };
+      for (var k = 0; k < (n2 - 1) * 4; k++) {
+        var pp = pos(k), x = x1 + pp[0] * sz, y = x1 + pp[1] * sz, corner = k % (n2 - 1) === 0;
+        t += '<rect x="' + (x + .6).toFixed(1) + '" y="' + (y + .6).toFixed(1) + '" width="' + (sz - 1.2).toFixed(1) + '" height="' + (sz - 1.2).toFixed(1) + '" rx="1.2" fill="' + (corner ? '#E3CC9A' : cols[Math.floor(k / 6) % cols.length]) + '" opacity="' + (corner ? '.9' : '.78') + '"/>';
+        if (!corner && (k * 7) % 5 === 1) bl += '<path d="M' + (x + 2).toFixed(1) + ' ' + (y + sz - 2).toFixed(1) + 'v-4l2.6-2.4 2.6 2.4v4z" fill="#EFE7D3" opacity=".92"/><rect x="' + (x + 3.9).toFixed(1) + '" y="' + (y + sz - 4.4).toFixed(1) + '" width="1.4" height="1.6" fill="#E9B85C"/>';
+      }
+      return svg('0 0 110 110', uid, '', '<radialGradient id="pl§" cx=".5" cy=".45" r=".6"><stop offset="0" stop-color="#2E4438"/><stop offset="1" stop-color="#18241F"/></radialGradient>',
+        '<rect x="3" y="3" width="104" height="104" rx="6" fill="url(#pl§)" stroke="' + C.brass3 + '" stroke-width="1"/>' + t + bl +
+        '<circle cx="55" cy="55" r="15" fill="none" stroke="' + C.brass3 + '" stroke-width=".8" stroke-dasharray="2 2.4"/><circle cx="55" cy="55" r="5.2" fill="#B4556B"/><circle cx="55" cy="55" r="2.4" fill="#E9A9B4"/>' +
+        '<path d="M40 64l4-6 4 6M62 46l4-6 4 6" stroke="#8FA487" stroke-width="1.4" fill="none" stroke-linecap="round"/>');
+    }
     var cat = (o && o.category) || 'card';
     return object(cat, { uid: uid });
   }

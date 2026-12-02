@@ -89,3 +89,36 @@ SOFTWARE.
 - **大肥魚的 Live2D 模型**（`assets/live2d/dafeiyu/`）：由網站擁有者提供，她於 2026-12-02 確認模型作者允許商用與轉載／二次配布；作者名待補。
   這裡放的是網頁最佳化版（縮小的貼圖、gzip 預壓的 moc3），拿掉了服裝／體型類的開關；細節在該資料夾的 `README.md`。
   角色是 DeepSeek 藍鯨標誌的民間二創擬人，不是 DeepSeek 官方角色，沒有使用 DeepSeek 的商標圖。作者若不同意在這裡使用，刪掉那個資料夾即可。
+
+## kazuhikoarase/qrcode-generator（vendor/qrcode-generator/qrcode.js）
+
+- 版本：1.4.4（npm `qrcode-generator`），原封不動放在 `vendor/qrcode-generator/qrcode.js`。
+- 用途：商城的微信支付「掃碼付款」把付款連結畫成 QR Code。
+- 授權：MIT，Copyright (c) 2009 Kazuhiko Arase（檔頭保留原本的著作權與授權聲明）。「QR Code」是 DENSO WAVE INCORPORATED 的註冊商標。
+
+MIT License
+
+Copyright (c) 2009 Kazuhiko Arase
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+## OpenCC（yw-hans.js 的繁→簡字表）
+
+`yw-hans.js` 內的繁體→簡體單字對照表，由 OpenCC 的字典（經 opencc-js 1.4.2 產生）整理而來。
+OpenCC：Copyright (c) BYVoid 等，Apache License 2.0（https://github.com/BYVoid/OpenCC）；opencc-js：MIT License。

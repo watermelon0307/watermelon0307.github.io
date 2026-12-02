@@ -8,8 +8,16 @@
 (function () {
   'use strict';
   var script = document.currentScript;
+  // 簡體中文：這個 App 視窗也載入 yw-hans.js（畫面上的字轉成簡體）
+  try { if (localStorage.getItem('warmth.lang') === 'zh-Hans' && !window.YWHans) { var hs = document.createElement('script'); hs.src = new URL('../yw-hans.js', script && script.src ? script.src : location.href).href; (document.head || document.documentElement).appendChild(hs); } } catch (e) { /* 略過 */ }
   var PAGE = (script && script.getAttribute('data-page')) || (location.pathname.split('/').pop() || '').replace(/\.dc\.html$|\.html$/, '');
   var DESIGN_W = 390, DESIGN_H = 844, MIN_H = 640;
+  // 錯誤回報的診斷資訊：這一頁的程式錯誤也記到外殼（yw-diag.js），使用者回報時才會附上
+  (function () {
+    function diag() { try { return window.top !== window && window.top.YWDiag ? window.top.YWDiag : null; } catch (e) { return null; } }
+    window.addEventListener('error', function (e) { var D = diag(); if (D) try { D.push({ m: e.message || '資源載入失敗', s: e.filename || (e.target && (e.target.src || e.target.href)) || '', l: e.lineno, p: PAGE }); } catch (er) { /* 略過 */ } }, true);
+    window.addEventListener('unhandledrejection', function (e) { var D = diag(), r = e.reason; if (D) try { D.push({ m: 'Promise：' + (r && (r.message || r)), p: PAGE }); } catch (er) { /* 略過 */ } });
+  })();
 
   // ---------- 外層 App ----------
   var host = null, NEST = null;
@@ -45,14 +53,66 @@
     var MP = HTMLMediaElement.prototype, op = MP.play;
     if (!MP.__wosBridge) { MP.play = function () { playing.add(this); return op.apply(this, arguments); }; Object.defineProperty(MP, '__wosBridge', { value: true }); }
   } catch (e) { /* 略過 */ }
+  // ---------- 看不見的時候不畫：被收到背景（park）或被別的 App 蓋住（cover）時，CSS 動畫暫停（bridge.css）、
+  //            requestAnimationFrame 的回呼先排隊，露出來時一次放出（畫面停在原本那一格，接著動）。
+  //            計時器（setTimeout／setInterval）不動：AI 請求、一起看搭話、桌遊輪流發言、提醒都靠它們 ----------
+  var HTML = document.documentElement, parkedNow = false, coveredNow = false;
+  var nativeRaf = window.requestAnimationFrame, nativeCaf = window.cancelAnimationFrame;
+  var rafQ = new Map(), rafSeq = 0;   // 排隊中的回呼：假 id（負數）→ 回呼
+  var gated = function () { return parkedNow || coveredNow; };
+  var gateTick = function () {};   // 下面的根元素檢查計時器接上
+  if (nativeRaf) {
+    window.requestAnimationFrame = function (cb) {
+      if (!gated()) return nativeRaf.call(window, cb);
+      var id = --rafSeq; rafQ.set(id, cb); return id;
+    };
+    window.cancelAnimationFrame = function (id) { if (id < 0) { rafQ.delete(id); return; } return nativeCaf.call(window, id); };
+  }
+  function flushRaf() {
+    if (!rafQ.size || gated()) return;
+    nativeRaf.call(window, function (t) {
+      if (gated()) return;   // 放出來之前又被蓋住：留在佇列
+      var q = rafQ; rafQ = new Map();
+      q.forEach(function (cb) { try { cb(t); } catch (e) { setTimeout(function () { throw e; }, 0); } });
+    });
+  }
+  // 疊在這個畫面裡的那一層（聊天裡的朋友圈）：這個畫面看不見、或那一層收起來了，那一層也看不見
+  function nestSync() {
+    var n = nest; if (!n) return;
+    var w = null; try { w = n.fr.contentWindow; } catch (e) { w = null; }
+    if (!w) return;
+    var cov = coveredNow || !n.open;
+    if (n.cov !== cov) { n.cov = cov; try { w.dispatchEvent(new CustomEvent(cov ? 'wos:cover' : 'wos:uncover')); } catch (e) {} }
+    if (n.park !== parkedNow) { n.park = parkedNow; try { w.dispatchEvent(new CustomEvent(parkedNow ? 'wos:park' : 'wos:unpark')); } catch (e) {} }
+  }
+  function setCovered(v) {
+    if (v === coveredNow) return;
+    coveredNow = v;
+    HTML.classList.toggle('wos-covered', v);
+    try { document.dispatchEvent(new CustomEvent(v ? 'wos:covered' : 'wos:uncovered')); } catch (e) {}
+    nestSync();
+    gateTick();
+    flushRaf();
+  }
+  function setParked(v) {
+    if (v === parkedNow) return;
+    parkedNow = v;
+    HTML.classList.toggle('wos-parked', v);
+    nestSync();
+    gateTick();
+    flushRaf();
+  }
+  window.addEventListener('wos:cover', function () { setCovered(true); });
+  window.addEventListener('wos:uncover', function () { setCovered(false); });
   window.addEventListener('wos:park', function () {
+    setParked(true);
     playing.forEach(function (m) { try { if (!m.paused) m.pause(); } catch (e) {} });
     playing.clear();
     try { Array.prototype.forEach.call(document.querySelectorAll('audio,video'), function (m) { if (!m.paused) m.pause(); }); } catch (e) {}
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
     try { document.dispatchEvent(new CustomEvent('wos:hidden')); } catch (e) {}
   });
-  window.addEventListener('wos:unpark', function () { try { document.dispatchEvent(new CustomEvent('wos:shown')); } catch (e) {} });
+  window.addEventListener('wos:unpark', function () { setParked(false); try { document.dispatchEvent(new CustomEvent('wos:shown')); } catch (e) {} });
 
   // ---------- 等比縮放 ----------
   var root = null;
@@ -114,7 +174,13 @@
   if (document.body) watch(); else document.addEventListener('DOMContentLoaded', watch);
 
   // 根元素的 class 會被 React 重新寫入（例如主畫面的 {{wall.cls}}），補回來
-  setInterval(function () { if (root && root.isConnected && !root.classList.contains('wos-fit')) root.classList.add('wos-fit'); else if (root && !root.isConnected) { root = null; findRoot(); } }, 400);
+  // 看不見的時候（蓋住／收到背景）不用檢查：計時器停掉，露出來再開（gateTick）
+  var fitTick = function () { if (root && root.isConnected && !root.classList.contains('wos-fit')) root.classList.add('wos-fit'); else if (root && !root.isConnected) { root = null; findRoot(); } };
+  var fitIv = setInterval(fitTick, 400);
+  gateTick = function () {
+    if (gated()) { if (fitIv) { clearInterval(fitIv); fitIv = 0; } }
+    else if (!fitIv) { fitTick(); fitIv = setInterval(fitTick, 400); }
+  };
 
   // ---------- 小提示 ----------
   var toastEl = null, toastT = 0;
@@ -180,7 +246,13 @@
   }
 
   // 畫面自己換頁時（少數沒經過外殼的情況）讓外殼先淡出，避免看到半畫好的畫面
-  window.addEventListener('pagehide', function () { if (host && host.navStart) try { host.navStart(window); } catch (e) {} });
+  // 頁面要走了：退掉向外殼訂的即時事件（不退的話外殼一直抓著這一頁的回呼，關掉的 App 整頁留在記憶體裡）
+  var offs = [];
+  window.addEventListener('pagehide', function () {
+    var q = offs; offs = [];
+    q.forEach(function (f) { try { f(); } catch (e) {} });
+    if (host && host.navStart) try { host.navStart(window); } catch (e) {}
+  });
 
   // ---------- 換畫面：交給外殼做轉場 ----------
   var DIR = location.pathname.replace(/[^/]*$/, '');
@@ -255,10 +327,10 @@
     fr.title = pg; fr.setAttribute('allow', 'microphone; camera; display-capture; autoplay; clipboard-read; clipboard-write; fullscreen');
     layer.appendChild(fr); layer.appendChild(wait); layer.appendChild(edge);
     document.body.appendChild(shade); document.body.appendChild(layer);
-    nest = { page: pg, layer: layer, fr: fr, shade: shade, open: false, ready: false, idleT: 0 };
+    nest = { page: pg, layer: layer, fr: fr, shade: shade, open: false, ready: false, idleT: 0, cov: false, park: false };
     var me = nest;
     me.markReady = function () { if (nest === me && !me.ready) { me.ready = true; layer.classList.add('ready'); nestCrumb(); setTimeout(nestCrumb, 900); } };
-    fr.addEventListener('load', function () { setTimeout(me.markReady, 1500); });   // 畫面沒回報也一定顯示
+    fr.addEventListener('load', function () { me.cov = false; me.park = false; if (nest === me) nestSync(); setTimeout(me.markReady, 1500); });   // 新載入的頁面從「看得見」開始算，再照現況補發   // 畫面沒回報也一定顯示
     fr.src = pg + (PLAIN_PG[pg] ? '.html' : '.dc.html');
     // 從左邊緣往右滑：收起來
     var sx = 0, sw = 1, st0 = 0, pid = null, dx = 0;
@@ -293,6 +365,7 @@
     n.layer.classList.remove('off');
     void n.layer.offsetWidth;   // 先停在右邊，再滑進來
     n.layer.classList.add('on'); n.shade.classList.add('on');
+    nestSync();
     if (n.ready) nestCrumb();
     try { var O = window.top.WarmthOST; if (O && O.sub) O.sub(pg); } catch (e) {}
     setTimeout(function () { try { if (n.fr.contentWindow) n.fr.contentWindow.focus(); } catch (e) {} }, 480);
@@ -304,7 +377,7 @@
     n.layer.classList.remove('on'); n.layer.classList.add('off'); n.shade.classList.remove('on');
     nestCrumb();
     try { var O = window.top.WarmthOST; if (O && O.sub) O.sub(null); } catch (e) {}
-    setTimeout(function () { if (nest === n && !n.open) { n.layer.style.visibility = 'hidden'; n.layer.setAttribute('aria-hidden', 'true'); } }, 380);
+    setTimeout(function () { if (nest === n && !n.open) { n.layer.style.visibility = 'hidden'; n.layer.setAttribute('aria-hidden', 'true'); nestSync(); } }, 380);
     n.idleT = setTimeout(function () { if (nest === n && !n.open) dropNest(); }, 180000);   // 三分鐘沒再打開就收掉，省記憶體
     try { window.focus(); } catch (e) {}
     return true;
@@ -439,7 +512,13 @@
     root: function () { return findRoot(); },
     hasBack: hasBack,
     /** 訂閱後端即時事件（message／typing／refresh…），回傳取消函式 */
-    on: function (fn) { return host && host.subscribe ? host.subscribe(fn) : function () {}; },
+    on: function (fn) {
+      if (!(host && host.subscribe)) return function () {};
+      var off = host.subscribe(fn), done = false;
+      var once = function () { if (done) return; done = true; var i = offs.indexOf(once); if (i >= 0) offs.splice(i, 1); try { off(); } catch (e) {} };
+      offs.push(once);
+      return once;
+    },
     /** 跳到舊版 App 的某個路由（例：'#/chat/xxx'），外層會收起桌面 */
     openApp: function (route) { if (host && host.openApp) host.openApp(route); else toast('請從 /preview/ 打開完整 App'); },
     /** 改用舊介面（之後開 App 直接是舊介面，右下角可再回來） */

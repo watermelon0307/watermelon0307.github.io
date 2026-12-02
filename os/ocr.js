@@ -19,6 +19,9 @@
     var mode = ['auto', 'server', 'key', 'local'].indexOf(o.mode) >= 0 ? o.mode : 'local';
     return { mode: mode, key: String(o.key || '').trim(), engine: o.engine === 'gemini' || o.engine === 'vision' ? o.engine : '', model: String(o.model || ''), local: o.local !== false, server: String(o.server || '').trim() };
   }
+  // 自動讀字（傳照片、加表情包時自己讀）：預設關——模型自己看得懂圖；要開就在 localStorage「warmth.ocr.auto」設 '1'
+  function auto() { try { return localStorage.getItem('warmth.ocr.auto') === '1'; } catch (e) { return false; } }
+  function setAuto(on) { try { localStorage.setItem('warmth.ocr.auto', on ? '1' : '0'); } catch (e) { /* 略過 */ } }
   function setConfig(p) {
     var c = config();
     if (p && typeof p === 'object') {
@@ -343,6 +346,8 @@
     test: test,
     config: config,
     setConfig: setConfig,
+    auto: auto,
+    setAuto: setAuto,
     /** 有沒有不用下載、馬上能用的辨識（後端或這台裝置的金鑰）：自動讀字（表情包上傳、傳照片）只在這時候做 */
     ready: function () {
       var c = config();

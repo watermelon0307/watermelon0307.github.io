@@ -39,6 +39,7 @@
   var N = req('BGNodes', './bg-nodes.js');
   function V() { return req('BGValidate', './bg-validate.js'); }
   var L = N.LIMITS;
+  var WORK = L.work || 200000;
   var own = Object.prototype.hasOwnProperty;
   function has(o, k) { return !!o && typeof o === 'object' && own.call(o, k); }
   function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
@@ -90,12 +91,23 @@
   // ───────── 狀態的讀寫原語（rt）：節點與運算式只透過這裡碰狀態 ─────────
   /** mode：'apply'（可寫、有引擎 ctx）｜'setup'｜'pure'（legal／view／AI 用：寫入就丟錯） */
   function runtime(C, S, ectx, mode, setupRng, setupEmit) {
-    var rt = { C: C, S: S, ctx: {}, mode: mode, frame: null };
+    var rt = { C: C, S: S, ctx: {}, mode: mode, frame: null, viewer: null };
+    // 預覽（合法行動的 hint）是給某一位看的：rt.viewer 有值時，讀到那一位看不到的東西（隱藏／別人的變數與資源、
+    // 非公開區域、看不到的牌）就丟 HIDDEN_READ，預覽改成「算不出來」(open)，數字不會出現在按鈕或 AI 的合法行動上。
+    function hidden() { var e = new Error('HIDDEN_READ'); e.code = 'HIDDEN_READ'; return e; }
     var steps = 0, reentry = {}, choices = 0;
     var emitFn = ectx ? ectx.emit : (setupEmit || function () {});
     var stack = [];
     rt.stack = stack;
     function where() { var f = rt.frame; return f ? (f.r || 'sys') + '/' + (f.n || '-') : ''; }
+    // 「工作量」：運算式與地塊掃描的次數（所有模式都算，純函式模式也算）。
+    // 引擎的步數只算節點；集合篩選裡再放集合（巢狀 count／tiles）會讓一次 legal()／view() 變成「格數的 k 次方」，
+    // 所以另外記工作量，超過 L.work 就丟 WORK_CAP（套用時整個行動回滾；legal 時那個行動當成不可用）。
+    var work = 0;
+    function spend(n) { work += n; if (work > WORK) throw budget('WORK_CAP', where()); }
+    rt.spend = spend;
+    rt.resetWork = function () { work = 0; };
+    rt.workUsed = function () { return work; };
     function charge(n) {
       if (mode === 'pure') return;
       n = n === undefined ? 1 : n;
@@ -174,6 +186,7 @@
         return null;
       }
       if (kind === 'card') {
+        if (rt.viewer && !cardVisible(id, rt.viewer)) throw hidden();
         var c = cardDef(id);
         if (!c) return null;
         switch (name) {
@@ -212,7 +225,7 @@
 
     // ── 運算式（全函式：查不到回 0／null／空集合） ──
     function ev(e, want) {
-      charge(0);
+      if (++work > WORK) throw budget('WORK_CAP', where());
       if (e === null || e === undefined) return want === 'set' ? [] : null;
       if (typeof e !== 'object' || Array.isArray(e)) return want === 'set' ? [] : (typeof e === 'number' ? int(e) : (typeof e === 'boolean' || typeof e === 'string' ? e : null));
       var keys = Object.keys(e);
@@ -246,6 +259,7 @@
         case 'first': var f = set(a); return f.length ? f[0] : null;
         case 'eval':
           if (!Array.isArray(a)) return 0;
+          spend(C.tiles.length);
           if (a[0] === 'netWorth') return netWorth(ev(a[1]));
           if (a[0] === 'handCount') return handCount(ev(a[1]));
           if (a[0] === 'ownedCount') { var who = ev(a[1]); return C.tiles.filter(function (t) { return who && S.tiles[t.tileId].owner === who; }).length; }
@@ -280,7 +294,7 @@
     function set(e) {
       if (!isObj(e)) return [];
       var k = Object.keys(e)[0], a = e[k], out;
-      if (k === 'tiles') out = C.tiles.filter(function (t) { return rt.tileMatches(t.tileId, a); }).map(function (t) { return t.tileId; });
+      if (k === 'tiles') { spend(C.tiles.length); out = C.tiles.filter(function (t) { return rt.tileMatches(t.tileId, a); }).map(function (t) { return t.tileId; }); }
       else if (k === 'seats') {
         a = isObj(a) ? a : {};
         var not = has(a, 'not') ? ev(a.not) : null;
@@ -324,7 +338,9 @@
     };
 
     // ── 資源與變數 ──
-    rt.resGet = function (seat, res) { return has(S.res, seat) && has(S.res[seat], res) ? S.res[seat][res] : 0; };
+    rt.resGet = function (seat, res) {
+      if (rt.viewer && seat !== rt.viewer && C.res[res] && C.res[res].visible === 'owner') throw hidden();
+      return has(S.res, seat) && has(S.res[seat], res) ? S.res[seat][res] : 0; };
     function resVis(res, seat) { var R = C.res[res]; return R && R.visible === 'owner' ? 'seat:' + seat : 'public'; }
     /** 回傳實際變動量（被上下限夾住之後） */
     rt.resAdd = function (seat, res, amount, why) {
@@ -361,6 +377,7 @@
     rt.varGet = function (scope, of, name) {
       var D = varDecl(name), box = varBox(scope, of, name, false);
       if (!D) return null;
+      if (rt.viewer && (D.visible || 'public') !== 'public' && !(D.visible === 'owner' && scope === 'seat' && of === rt.viewer)) throw hidden();
       return box && has(box, name) ? box[name] : clone(D.init === undefined ? (D.type === 'bool' ? false : D.type === 'list' ? [] : D.type === 'enum' ? (D.values || [])[0] || null : 0) : D.init);
     };
     rt.varSet = function (scope, of, name, value) {
@@ -447,7 +464,10 @@
       if (Z.owner === 'perSeat') { if (typeof seat !== 'string' || !has(S.zones[z], seat)) return null; return S.zones[z][seat]; }
       return S.zones[z].shared;
     }
-    rt.zoneList = function (z, seat) { var a = zoneArr(z, seat); return a ? a : []; };
+    rt.zoneList = function (z, seat) {
+      if (rt.viewer && has(C.zones, z) && !zoneVisibleTo(z, C.zones[z].owner === 'perSeat' ? seat : 'shared', rt.viewer)) throw hidden();
+      var a = zoneArr(z, seat); return a ? a : [];
+    };
     function findCard(k) {
       var zs = Object.keys(S.zones).sort();
       for (var i = 0; i < zs.length; i++) {
@@ -951,8 +971,9 @@
   function preview(rt, rid, start, cx, extra) {
     var C = rt.C, R = C.ruleById[rid], out = { res: {}, worth: 0, asset: 0, cards: 0, moves: 0, env: 0, open: false };
     if (extra) Object.keys(extra).forEach(function (k) { out.res[k] = (out.res[k] || 0) + extra[k]; });
-    var save = rt.ctx; rt.ctx = clone(cx);
+    var save = rt.ctx, saveViewer = rt.viewer; rt.ctx = clone(cx);
     var actor = rt.ctx.actor, n = start, guard = 0;
+    rt.viewer = actor || 'spectator';
     try {
       while (n && R && guard++ < 32) {
         var node = R.nodes[n], D = node && N.get(node.type);
@@ -978,7 +999,7 @@
         n = port == null ? null : (R.edges[n] && has(R.edges[n], port) ? R.edges[n][port] : null);
       }
     } catch (e) { out.open = true; }
-    rt.ctx = save;
+    rt.ctx = save; rt.viewer = saveViewer;
     var prim = C.primary;
     out.worth = (prim ? (out.res[prim] || 0) : 0) + out.asset;
     return out;
@@ -989,7 +1010,9 @@
   }
   function affordable(rt, seat, cost) { return cost.every(function (c) { return rt.resGet(seat, c.res) >= c.amount; }); }
   function slug(s) { return String(s).toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 40); }
-  function legalFor(C, S, seat) {
+  function isWorkCap(e) { return e instanceof E.BudgetError && String(e.reason || '').indexOf('WORK_CAP') === 0; }
+  /** strict：在 settle 裡用——工作量超過上限就丟出去（行動回滾／開局失敗），不要默默當成「沒有行動」而一直自動結束回合 */
+  function legalFor(C, S, seat, strict) {
     if (S.over) return [];
     var rt = runtime(C, S, null, 'pure');
     if (S.pending) {
@@ -1011,8 +1034,13 @@
       return out.map(function (a) { if (a.target === undefined) delete a.target; if (a.hint === undefined) delete a.hint; return a; });
     }
     if (rt.activeSeat() !== seat || !has(S.seats, seat) || S.seats[seat].out) return [];
-    var list = [];
+    var list = [], capped = null;
     C.actions.forEach(function (R) {
+      if (capped) return;
+      try { oneAction(R); } catch (e) { if (!isWorkCap(e)) throw e; capped = e; }
+    });
+    if (capped && strict) throw capped;
+    function oneAction(R) {
       var P = R.tnode.params || {};
       if (Array.isArray(P.phases) && P.phases.length && P.phases.indexOf(S.phase) < 0) return;
       if (!rt.onceOk(R)) return;
@@ -1036,7 +1064,7 @@
         Object.keys(la).forEach(function (k) { if (la[k] === undefined) delete la[k]; });
         list.push(la);
       });
-    });
+    }
     if (list.length && !list.some(function (a) { return a.isDefault; })) list[list.length - 1].isDefault = true;
     return list;
   }
@@ -1054,7 +1082,7 @@
     var guard = 0;
     while (!S.over && !S.pending) {
       var who = rt.activeSeat();
-      if (who && legalFor(C, S, who).length) return;
+      if (who && legalFor(C, S, who, true).length) return;
       if (++guard > L.stall || ++S.stall > L.stall) { rt.end([], 'stalled'); return; }
       rt.frame = null; rt.ctx = { actor: who };
       rt.resetCounters();
@@ -1266,7 +1294,7 @@
       seatNames: (P.seats.list || []).map(function (s) { return s.name; }),
       blurb: P.manifest.blurb || '', rules: (P.meta && Array.isArray(P.meta.howto) ? P.meta.howto : []).map(function (r) { return { title: String(r.title || ''), text: String(r.text || '') }; }),
       mountTable: typeof extra.mountTable === 'function' ? extra.mountTable : undefined,
-      extra: { project: P, projectHash: ad.compiled.hash, templateId: P.meta && P.meta.templateId || null }
+      extra: { project: P, projectHash: ad.compiled.hash, templateId: P.meta && P.meta.templateId || null, archived: !!extra.archived }
     });
   }
 

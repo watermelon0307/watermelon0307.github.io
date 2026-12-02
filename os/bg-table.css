@@ -1,0 +1,220 @@
+/* 餘溫・桌遊俱樂部 — 規則圖專案的牌桌（os/bg-table.css）
+ * 配 bg.css＋bg-play.css。只用 bgt- 前綴；BGPlay 的名牌只「加東西」（.bgt-host 底下），不改寫 .bg-*／.bgp-* 的既有規則本身。
+ * 版面：3D 棋盤鋪滿；上方是 BGPlay 的標題與名牌，名牌下面一條細資訊（輪數、天氣、加成）＋最近三句紀錄；右邊三顆鏡頭鈕；
+ *       下方是操作區（擲骰、買不買、選地塊）與自己的手牌（BGCards 扇形，只露出上半），再下面是 BGPlay 的狀態列與操作列。
+ */
+.bgt-root { position: absolute; inset: 0; overflow: hidden; }
+.bgt-3d { position: absolute; inset: 0; touch-action: none; }
+.bgt-3d > canvas { display: block; }
+.bgt-loading { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--bg-dim); font-size: 13px; letter-spacing: .24em; }
+
+/* ── BGPlay 名牌上加的東西 ── */
+.bgt-host .bgp-sub { display: none; }
+.bgt-sub { display: block; margin-top: 3px; font-size: 11px; letter-spacing: .12em; color: var(--bg-dim); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bgt-host .bgp-seat .bgp-meta { display: none; }
+.bgt-plate { overflow: visible; }
+.bgt-plate .bgp-face .bg-face { box-shadow: 0 0 0 1.5px var(--bgt-c), 0 0 0 3px rgba(11, 17, 14, .85); }
+.bgt-meta { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 11px; line-height: 1; color: var(--bg-sub); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; min-width: 0; }
+.bgt-coin { position: relative; padding-left: 11px; color: var(--bg-brass2); font-weight: 600; letter-spacing: .02em; }
+.bgt-coin::before { content: ""; position: absolute; left: 0; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #F4E2B4, #C9AE7C 55%, #8E7650); box-shadow: 0 0 0 .5px rgba(0, 0, 0, .4); }
+.bgt-backs { position: absolute; left: 2px; bottom: 3px; z-index: 1; display: inline-flex; align-items: center; gap: 2px; height: 14px; padding: 0 4px 0 3px; border-radius: 7px; font-size: 10px; color: var(--bg-text); background: rgba(11, 17, 14, .88); box-shadow: inset 0 0 0 .5px var(--bg-line2); }
+.bgt-backs i { width: 5px; height: 8px; border-radius: 1px; background: linear-gradient(160deg, #2E4A3E, #1A2A23); box-shadow: inset 0 0 0 .7px rgba(201, 174, 124, .75); }
+.bgt-backs em { font-style: normal; }
+.bgt-worth { position: absolute; left: 40px; right: 8px; bottom: 4px; height: 2px; border-radius: 1px; background: rgba(255, 244, 220, .08); overflow: hidden; pointer-events: none; }
+.bgt-worth b { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--bgt-c); box-shadow: 0 0 6px var(--bgt-c); transition: width var(--bg-t-sheet) var(--bg-ease); }
+.bgt-seatbtn { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.bgt-seatbtn:focus-visible { outline: 1.5px solid var(--bg-brass); outline-offset: 1px; }
+.bgt-plate.bgt-out { opacity: .5; filter: saturate(.3); }
+.bgp-seats[data-n="4"] .bgt-meta { gap: 4px; font-size: 10px; }
+/* 沒有 BGPlay 時自己的一排名牌 */
+.bgt-seats { position: absolute; left: 0; right: 0; top: 8px; z-index: 3; display: flex; gap: 6px; padding: 0 12px 0 20px; }
+.bgt-seat { flex: 1 1 0; height: 48px; }
+
+/* ── 上方：資訊條＋紀錄 ── */
+.bgt-top { position: absolute; left: 20px; right: 64px; z-index: 2; pointer-events: none; }
+.bgt-info { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.bgt-info > * { height: 20px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: var(--bg-r0); font-size: 11px; letter-spacing: .08em; color: var(--bg-sub); background: rgba(11, 17, 14, .84); box-shadow: inset 0 0 0 1px var(--bg-line); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
+.bgt-info b { font-weight: 600; color: var(--bg-text); }
+.bgt-info .is-gold { color: #241D12; background: linear-gradient(180deg, var(--bg-brass2), var(--bg-brass)); box-shadow: none; }
+/* 紀錄：一塊統一的深色玻璃面板（不是每行一個半透明小框；桌緣的黃銅線不會從字中間穿過） */
+.bgt-log { margin-top: 6px; display: grid; gap: 1px; width: fit-content; max-width: 100%; padding: 5px 10px 6px; border-radius: var(--bg-r1); background: rgba(14, 21, 18, .8); box-shadow: inset 0 0 0 1px var(--bg-line), 0 8px 18px -12px rgba(0, 0, 0, .9); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: opacity var(--bg-t-s) var(--bg-ease); }
+.bgt-log:empty { display: none; }
+.bgt-log p { margin: 0; max-width: 100%; font-size: 12px; line-height: 1.5; color: var(--bg-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 地塊說明泡泡出現時，紀錄先淡出（兩層字不疊在一起） */
+.bgt-root:has(.bgt-tile:not([hidden])) .bgt-log { opacity: 0; }
+.bgt-log p.is-new { color: var(--bg-text); animation: bgt-in var(--bg-t-m) var(--bg-ease) both; }
+@keyframes bgt-in { from { opacity: 0; transform: translateY(4px); } }
+
+/* ── 右邊：鏡頭鈕 ── */
+.bgt-cam { position: absolute; right: 8px; z-index: 2; display: grid; gap: 4px; }
+.bgt-cb { width: 48px; height: 48px; display: grid; place-items: center; align-content: center; gap: 1px; padding: 0; border: 0; border-radius: var(--bg-r2); cursor: pointer; color: var(--bg-sub); font: inherit; font-size: 10px; letter-spacing: .1em;
+  background: rgba(11, 17, 14, .55); box-shadow: inset 0 0 0 1px var(--bg-line), inset 0 1px 0 var(--bg-hi); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: color var(--bg-t-s) var(--bg-ease), box-shadow var(--bg-t-s) var(--bg-ease); }
+.bgt-cb svg { width: 18px; height: 18px; }
+.bgt-cb[aria-pressed="true"] { color: var(--bg-brass2); box-shadow: inset 0 0 0 1px rgba(201, 174, 124, .5), inset 0 1px 0 var(--bg-hi); }
+.bgt-cb:focus-visible { outline: 1.5px solid var(--bg-brass); outline-offset: 1px; }
+.bgt-cb:active { background: rgba(227, 204, 154, .12); }
+
+/* ── 地塊名牌（跟著 3D 那一格） ── */
+.bgt-tile { position: absolute; left: 0; top: 0; z-index: 3; min-width: 132px; max-width: 220px; padding: 8px 11px 9px; border-radius: var(--bg-r1); pointer-events: none;
+  background: linear-gradient(180deg, rgba(26, 36, 31, .92), rgba(15, 22, 19, .94)); box-shadow: inset 0 0 0 1px var(--bg-line2), inset 0 1px 0 var(--bg-hi), 0 14px 28px -14px rgba(0, 0, 0, .95);
+  transition: opacity var(--bg-t-s) var(--bg-ease); will-change: transform; }
+.bgt-tile::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 9px; height: 9px; margin-left: -5px; transform: rotate(45deg); background: #10171a; box-shadow: 1px 1px 0 var(--bg-line2); }
+.bgt-tile b, .bgt-ask-tile b, .bgt-2d-tile b { display: block; font-family: var(--bg-serif); font-weight: 600; font-size: 14px; letter-spacing: .12em; color: var(--bg-text); white-space: nowrap; }
+.bgt-tile small, .bgt-ask-tile small, .bgt-2d-tile small { display: flex; align-items: center; gap: 5px; margin-top: 3px; font-size: 11px; color: var(--bg-dim); letter-spacing: .06em; }
+.bgt-tile-rows { display: flex; flex-wrap: wrap; gap: 3px 10px; margin-top: 6px; font-size: 12px; color: var(--bg-sub); font-variant-numeric: lining-nums tabular-nums; }
+.bgt-tile-rows span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.bgt-tile-rows .bgt-blurb { white-space: normal; line-height: 1.5; }
+.bgt-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35), 0 0 6px -1px var(--c); }
+
+/* ── 橫幅 ── */
+.bgt-banner { position: absolute; left: 50%; top: 38%; z-index: 4; max-width: min(320px, calc(100% - 48px)); padding: 12px 20px; transform: translate(-50%, -50%); text-align: center; pointer-events: none;
+  font-family: var(--bg-serif); font-size: 15px; line-height: 1.6; letter-spacing: .14em; color: var(--bg-paper-ink); border-radius: var(--bg-r0);
+  background: radial-gradient(120% 90% at 20% 0%, #F6EFDD, var(--bg-paper) 60%, #E3D8BF 100%); box-shadow: 0 1px 0 rgba(255, 255, 255, .4) inset, 0 18px 34px -16px rgba(0, 0, 0, .95); opacity: 0; }
+.bgt-banner.is-in { animation: bgt-banner var(--bg-t-sheet) var(--bg-ease) both; }
+.bgt-banner.is-out { opacity: 0; transition: opacity .3s var(--bg-ease); animation: none; }
+@keyframes bgt-banner { from { opacity: 0; transform: translate(-50%, -40%) scale(.97); } to { opacity: 1; transform: translate(-50%, -50%); } }
+
+/* ── 下方：操作區＋手牌 ── */
+.bgt-dock { position: absolute; left: 0; right: 0; z-index: 3; display: flex; flex-direction: column; align-items: stretch; pointer-events: none; }
+.bgt-dock > * { pointer-events: auto; }
+.bgt-dock::before { content: ""; position: absolute; left: 0; right: 0; top: -36px; bottom: -14px; z-index: -1; pointer-events: none; background: linear-gradient(0deg, rgba(11, 17, 14, .94) 0%, rgba(11, 17, 14, .86) 45%, rgba(11, 17, 14, .55) 78%, rgba(11, 17, 14, 0) 100%); }
+.bgt-dock.is-quiet::before { opacity: .55; }
+.bgt-tray { margin: 0 16px 6px 22px; display: grid; gap: 8px; animation: bgt-in var(--bg-t-m) var(--bg-ease) both; }
+.bgt-tray[hidden] { display: none; }
+.bgt-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.bgt-row .bg-btn { flex: 1 1 0; min-width: 0; max-width: 220px; flex-direction: column; gap: 3px; padding: 6px 14px; min-height: 50px; border-radius: var(--bg-r2); }
+.bgt-row .bg-btn > span { display: block; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.bgt-row .bg-btn small { display: block; font-size: 11px; font-weight: 500; letter-spacing: .06em; opacity: .78; font-variant-numeric: lining-nums tabular-nums; }
+.bgt-row .bg-btn:not(.is-primary) { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.bgt-row .bg-btn.is-ghost { background: rgba(11, 17, 14, .6); }
+/* 擲骰：手牌右邊一顆骰子形狀的黃銅圓鈕 */
+.bgt-rollbox { position: absolute; right: 12px; bottom: 6px; z-index: 2; }
+.bgt-rollbox[hidden] { display: none; }
+.bgt-roll { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 76px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--bg-brass2); font: 600 12px/1 var(--bg-sans); letter-spacing: .3em; text-indent: .3em; -webkit-tap-highlight-color: transparent; }
+.bgt-roll i { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 18px; color: #241D12; background: radial-gradient(120% 100% at 30% 20%, #F6E7BE, var(--bg-brass2) 45%, var(--bg-brass) 75%, var(--bg-brass3)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -3px 0 rgba(0, 0, 0, .18), 0 10px 20px -8px rgba(0, 0, 0, .9), 0 0 0 1px rgba(142, 118, 80, .6); transform: rotate(-8deg); transition: transform var(--bg-t-press) var(--bg-ease); }
+.bgt-roll i svg { width: 30px; height: 30px; stroke-width: 1.8; }
+.bgt-roll:active i { transform: rotate(-8deg) scale(.94); }
+.bgt-roll:focus-visible i { outline: 2px solid var(--bg-brass2); outline-offset: 3px; }
+.bgt-dock.has-roll .bgt-hand { margin-right: 92px; }
+.bgt-dock.has-roll .bgt-hand.is-empty + .bgt-rollbox { position: relative; right: auto; bottom: auto; align-self: center; margin-bottom: 8px; }
+.bgt-tip { margin: 0; text-align: center; font-size: 11px; letter-spacing: .08em; color: var(--bg-dim); text-shadow: 0 1px 3px rgba(0, 0, 0, .9); }
+.bgt-prompt { margin: 0; text-align: center; font-size: 14px; line-height: 1.5; letter-spacing: .06em; color: var(--bg-text); text-shadow: 0 1px 4px rgba(0, 0, 0, .9); }
+.bgt-prompt small { display: block; margin-top: 2px; font-size: 11px; color: var(--bg-dim); }
+.bgt-ask { padding: 12px 14px 12px; border-radius: var(--bg-r2); display: grid; gap: 10px; }
+.bgt-ask .bgt-prompt { color: var(--bg-paper-ink); text-shadow: none; font-family: var(--bg-serif); font-size: 15px; letter-spacing: .1em; }
+.bgt-ask-tile { padding-bottom: 8px; border-bottom: 1px solid rgba(42, 36, 27, .14); }
+.bgt-ask-tile b { color: var(--bg-paper-ink); }
+.bgt-ask-tile small { color: var(--bg-paper-sub); }
+.bgt-ask-tile .bgt-tile-rows { color: var(--bg-paper-ink); }
+.bgt-ask .bg-btn:not(.is-primary) { color: var(--bg-paper-ink); background: rgba(42, 36, 27, .06); box-shadow: inset 0 0 0 1px rgba(42, 36, 27, .2); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.bgt-chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.bgt-chips::-webkit-scrollbar { display: none; }
+.bgt-chip { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 22px; cursor: pointer; font: inherit; font-size: 13px; letter-spacing: .06em; color: var(--bg-text);
+  background: rgba(11, 17, 14, .7); box-shadow: inset 0 0 0 1px rgba(227, 204, 154, .55), 0 0 14px -6px rgba(227, 204, 154, .6); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.bgt-chip:active { background: rgba(227, 204, 154, .16); }
+.bgt-pick { padding: 10px 14px; border-radius: var(--bg-r2); background: rgba(11, 17, 14, .78); box-shadow: inset 0 0 0 1px var(--bg-line2); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.bgt-pick b { font-family: var(--bg-serif); font-size: 15px; letter-spacing: .14em; color: var(--bg-brass2); }
+.bgt-pick p { margin: 4px 0 0; font-size: 13px; line-height: 1.6; color: var(--bg-sub); }
+.bgt-pick .bgt-why { color: var(--bg-rose); }
+.bgt-input { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 8px 12px; border: 0; border-radius: var(--bg-r2); background: rgba(11, 17, 14, .78); color: var(--bg-sub); font-size: 13px; }
+.bgt-input input[type="number"] { width: 96px; }
+.bgt-input label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+
+.bgt-hand { position: relative; height: 112px; overflow: hidden; margin: 0 10px 0 18px; -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent 100%); mask-image: linear-gradient(180deg, #000 70%, transparent 100%); }
+.bgt-hand[hidden], .bgt-hand.is-empty { display: none; }
+.bgt-hand .bgcard-hand { position: absolute; left: 0; right: 0; top: 0; }
+.bgt-hand .bgcard-slot { bottom: auto; top: 14px; }
+.bgt-hand .bgcard-slot.bgt-can .bgcard-slot-in { box-shadow: 0 10px 22px -10px rgba(0, 0, 0, .85), 0 0 0 1.5px rgba(227, 204, 154, .85), 0 0 18px -2px rgba(227, 204, 154, .55); }
+.bgt-hand .bgcard-slot.bgt-cannot .bgcard-slot-in { filter: saturate(.45) brightness(.62); }
+.bgt-hand .bgcard-slot[aria-selected="true"] { z-index: 99 !important; }
+
+/* ── 2D 地圖 ── */
+.bgt-2d { position: absolute; inset: 0; z-index: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-left: 20px; padding-right: 16px; background: radial-gradient(120% 80% at 50% 40%, #1F2B26, #0E1512); }
+.bgt-2d[hidden] { display: none; }
+.bgt-2d-in { max-width: 420px; margin: 0 auto; }
+.bgt-2d-map { position: relative; }
+.bgt-2d-center { position: absolute; overflow-y: auto; padding: 8px 6px; display: flex; flex-direction: column; gap: 8px; scrollbar-width: none; }
+.bgt-2d-center::-webkit-scrollbar { display: none; }
+.bgt-2d-env { display: flex; justify-content: space-between; margin: 0; font-size: 12px; letter-spacing: .1em; color: var(--bg-sub); }
+.bgt-2d-env b { color: var(--bg-text); font-weight: 600; }
+.bgt-2d-in.is-ring .bgt-2d-seats { margin: 0; gap: 3px; }
+.bgt-2d-in.is-ring .bgt-2d-seats li { grid-template-columns: 10px 1fr auto; min-height: 34px; padding: 0 8px; gap: 7px; font-size: 12px; }
+.bgt-2d-in.is-ring .bgt-2d-seats li span:nth-of-type(3) { display: none; }
+.bgt-2d-in.is-ring .bgt-2d-seats li span:nth-of-type(2) { grid-column: 2 / 4; justify-self: start; font-size: 11px; color: var(--bg-dim); margin: -6px 0 6px; }
+.bgt-2d-log { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: 12px; line-height: 1.45; color: var(--bg-dim); }
+.bgt-2d-log li:first-child { color: var(--bg-text); }
+.bgt-2d svg { display: block; width: 100%; height: auto; overflow: visible; }
+.bgt-cell { cursor: pointer; outline: none; }
+.bgt-c-bg { fill: color-mix(in srgb, var(--d) 34%, #16211D); stroke: color-mix(in srgb, var(--d) 70%, #ECE5D3); stroke-width: .25; }
+.bgt-cell:focus-visible .bgt-c-bg, .bgt-cell.is-focus .bgt-c-bg { stroke: var(--bg-brass2); stroke-width: .7; }
+.bgt-cell.is-target .bgt-c-bg { stroke: var(--bg-brass2); stroke-width: .8; fill: color-mix(in srgb, var(--bg-brass) 40%, #16211D); }
+.bgt-c-t { fill: var(--bg-text); font-size: 2.6px; text-anchor: middle; font-family: var(--bg-serif); letter-spacing: .1px; }
+.bgt-c-lv, .bgt-c-ty { fill: var(--bg-dim); font-size: 2px; text-anchor: middle; font-family: var(--bg-sans); }
+.bgt-c-lv { fill: var(--bg-brass2); font-weight: 600; }
+.bgt-c-pc { stroke: #0E1512; stroke-width: .45; }
+.bgt-c-boost { fill: none; stroke: #E8C878; stroke-width: .5; stroke-dasharray: 1 .7; }
+.bgt-2d-seats { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 4px; }
+.bgt-2d-seats li { display: grid; grid-template-columns: 12px 1fr auto auto auto; gap: 10px; align-items: center; min-height: 40px; padding: 0 12px; border-radius: var(--bg-r1); font-size: 13px; color: var(--bg-sub); box-shadow: inset 0 0 0 1px var(--bg-line); font-variant-numeric: lining-nums tabular-nums; }
+.bgt-2d-seats li.is-turn { box-shadow: inset 0 0 0 1px var(--bg-brass); }
+.bgt-2d-seats b { color: var(--bg-text); font-weight: 600; letter-spacing: .06em; }
+.bgt-2d-tile { margin-top: 10px; padding: 10px 12px; border-radius: var(--bg-r1); background: rgba(11, 17, 14, .6); box-shadow: inset 0 0 0 1px var(--bg-line2); }
+
+/* ── 飄字（BGBoard3D.float 的 cls） ── */
+.bg3d-float.bgt-f-gain { color: #E9F2D8 !important; border-color: rgba(185, 200, 168, .6) !important; }
+.bg3d-float.bgt-f-loss { color: #F3D3C8 !important; border-color: rgba(214, 157, 142, .6) !important; }
+.bg3d-float.bgt-f-gold { color: #241D12 !important; background: linear-gradient(180deg, #E7D2A2, #C9AE7C) !important; border-color: transparent !important; }
+.bg3d-float.bgt-f-dice { font-size: 15px !important; letter-spacing: .14em !important; }
+
+/* ── 結果：名次＋關鍵事件（BGPlay 結果卡裡；沒有 BGPlay 時自己一張） ── */
+.bgt-host .bgp-scores { display: none; }
+.bgt-recap { margin: 0 0 12px; }
+.bgt-rank { list-style: none; margin: 0 0 10px; padding: 0; border-top: 1px solid rgba(42, 36, 27, .16); }
+.bgt-rank li { display: grid; grid-template-columns: 22px 10px 1fr auto; gap: 8px; align-items: center; min-height: 48px; border-bottom: 1px solid rgba(42, 36, 27, .12); color: var(--bg-paper-ink); }
+.bgt-rk { font-family: var(--bg-latin); font-size: 20px; color: var(--bg-paper-sub); font-variant-numeric: lining-nums tabular-nums; text-align: center; }
+.bgt-rank li.is-win .bgt-rk { color: #8E6A2E; }
+.bgt-rank b { font-weight: 600; letter-spacing: .06em; }
+.bgt-rank li.is-win b::after { content: "勝"; margin-left: 8px; padding: 1px 6px; border-radius: var(--bg-r0); font-size: 11px; color: #241D12; background: linear-gradient(180deg, var(--bg-brass2), var(--bg-brass)); }
+.bgt-rv { text-align: right; line-height: 1.15; }
+.bgt-rv em { display: block; font-style: normal; font-family: var(--bg-latin); font-size: 20px; font-variant-numeric: lining-nums tabular-nums; }
+.bgt-rv small { display: block; font-size: 11px; color: var(--bg-paper-sub); font-variant-numeric: lining-nums tabular-nums; }
+.bgt-keyh { margin: 4px 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .2em; color: var(--bg-paper-sub); }
+.bgt-keys { margin: 0; padding: 0 0 0 16px; font-size: 13px; line-height: 1.7; color: var(--bg-paper-ink); }
+.bgt-result { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; padding: 24px 22px 40px 26px; background: var(--bg-scrim); }
+.bgt-result-card { width: 100%; max-width: 340px; border-radius: var(--bg-r3); }
+
+/* ── 抽屜內容 ── */
+.bgt-logall { margin: 0; padding: 0 0 0 18px; font-size: 14px; line-height: 1.8; color: var(--bg-sub); }
+.bgt-logall li.is-round { list-style: none; margin-left: -18px; color: var(--bg-brass2); font-size: 12px; letter-spacing: .2em; }
+.bgt-seatinfo p { display: flex; justify-content: space-between; align-items: baseline; margin: 0; padding: 8px 0; border-bottom: 1px solid var(--bg-line); font-size: 14px; color: var(--bg-sub); }
+.bgt-seatinfo p b { font-family: var(--bg-latin); font-size: 20px; color: var(--bg-text); font-variant-numeric: lining-nums tabular-nums; }
+.bgt-seatinfo ul { list-style: none; margin: 0; padding: 0; }
+.bgt-seatinfo li { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--bg-line); font-size: 14px; color: var(--bg-sub); font-variant-numeric: lining-nums tabular-nums; }
+.bgt-seatinfo li b { color: var(--bg-text); font-weight: 500; }
+.bgt-seatinfo h3 { margin: 16px 0 4px; }
+.bgt-none { color: var(--bg-dim); font-size: 13px; }
+
+/* 2D 模式：3D 的疊層收起來 */
+.bgt-root.is-2d .bgt-cam, .bgt-root.is-2d .bgt-tile, .bgt-root.is-2d .bgt-top { display: none; }
+
+/* 矮螢幕：決定卡收緊，棋盤多留一點 */
+@media (max-height: 720px) {
+  .bgt-ask { padding: 9px 12px; gap: 7px; }
+  .bgt-ask-tile { padding-bottom: 6px; }
+  .bgt-ask-tile .bgt-tile-rows { margin-top: 3px; }
+  .bgt-ask .bgt-prompt { font-size: 14px; }
+  .bgt-row .bg-btn { min-height: 46px; padding: 4px 12px; }
+  .bgt-hand { height: 80px; }
+  .bgt-log p:not(:last-child) { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bgt-log p.is-new, .bgt-tray, .bgt-banner.is-in { animation: none; }
+  .bgt-banner.is-in { opacity: 1; transition: opacity .16s linear; }
+  .bgt-worth b { transition-duration: .16s; }
+}
+/* 整合：.bgt-top／.bgt-cam 降到 z-index 2，和 BGPlay 的 HUD 同層、DOM 順序在前，所以角色的話（.bgp-say，含「示範回覆」標籤）蓋在資訊列上面，不被擋住 */
+
+/* 手牌牌名：HTML 字放在卡的上緣 */
+.bgt-cname { position: absolute; left: 3px; right: 3px; top: 4px; z-index: 2; padding: 2px 4px; border-radius: 4px; font: 600 11px/1.3 var(--bg-sans); letter-spacing: .04em; text-align: center; color: var(--bg-text); background: rgba(14, 21, 18, .82); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.bgt-hand .bgcard-slot.bgt-cannot .bgt-cname { color: var(--bg-dim); }
+.bgt-tray > .bgt-prompt { justify-self: center; padding: 6px 14px; border-radius: 14px; background: rgba(11, 17, 14, .86); box-shadow: inset 0 0 0 1px var(--bg-line); text-shadow: none; }

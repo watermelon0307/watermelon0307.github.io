@@ -248,7 +248,11 @@ img { display: block; }
 /* ---------------------------------------------------------------- gate --- */
 #gate { position: absolute; inset: 0; z-index: 45; display: grid; place-content: center; justify-items: center; gap: 18px; text-align: center; padding: 24px;
   transition: opacity 1s var(--soft), filter 1s var(--soft); }
-#gate.out { opacity: 0; filter: blur(8px); pointer-events: none; }
+#gate.out { opacity: 0; filter: blur(8px); pointer-events: none;
+  visibility: hidden; transition: opacity 1s var(--soft), filter 1s var(--soft), visibility 0s linear 1s; }   /* 淡出完才藏起來：裡面的呼吸、流光不再每格重畫 */
+#gate.out * { animation-play-state: paused !important; }
+/* 被 App 蓋住（外殼 → abyss-bridge.js）：CSS 動畫也停在這一格，露出來接著動 */
+html.wos-covered *, html.wos-covered *::before, html.wos-covered *::after { animation-play-state: paused !important; }
 .gate-orb { position: relative; width: 132px; height: 132px; margin-bottom: 14px; }
 .gate-orb b { position: absolute; inset: 0; border-radius: 50%;
   background: radial-gradient(circle at 38% 32%, rgba(var(--c-mlight), .9), rgba(var(--c-msilver), .55) 30%, rgba(var(--c-slate2), .35) 62%, rgba(var(--c-abyss), 0) 72%);
@@ -941,6 +945,7 @@ html.calm .tbrand .tb-line, html.calm .tbrand .tb-tag span { filter: none !impor
 }
 
 </style>
+<script>/* 簡體中文時載入 yw-hans.js */ try { if (localStorage.getItem('warmth.lang') === 'zh-Hans') { var _h = document.createElement('script'); _h.src = '../yw-hans.js'; document.head.appendChild(_h); } } catch (e) {}</script>
 </head>
 <body>
 <div id="app" data-state="boot">
