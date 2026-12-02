@@ -268,7 +268,7 @@
     var OC = window.WarmthOCR, oc = OC ? OC.config() : { key: '', mode: 'local', when: 'tap' };
     var OCM = [['auto', '自動', '建議'], ['server', '只用後端', ''], ['key', '這台裝置的金鑰', ''], ['local', '離線辨識', '較慢']];
     h += sec('圖片文字辨識', 'OCR');
-    h += '<div class="gc form"><p class="note" style="margin:0 2px 12px">讀表情包和照片上的字：TA 看得懂你傳的梗圖、截圖，你上傳的表情包也會自動用圖上的字取名。</p>' +
+    h += '<div class="gc form"><p class="note" style="margin:0 2px 12px">把照片和表情包上的字讀出來：TA 的模型自己看得懂圖；要讀字時按「讀出圖片文字」，或在下面改成自動讀（上傳的表情包會用讀到的字取名）。</p>' +
       '<div class="oc-srv" id="oc-srv" aria-live="polite"><i class="d"></i><span><b>後端辨識</b><small>檢查中…</small></span></div>' +
       '<h3 class="oc-h" id="oc-when-t">什麼時候讀</h3><div class="oc-when" role="radiogroup" aria-labelledby="oc-when-t">' + OCW.map(function (x) {
         var on = oc.when === x[0];
