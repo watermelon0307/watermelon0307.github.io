@@ -626,7 +626,7 @@
     }
     else if (a === 'go-voice') {
       // 聲音頁已經開在下面時，外殼只會退回去、不會換畫面：先把那一頁換到「聲音服務」（跟 yw-audio.js 的 goVoiceSettings 同一個做法）
-      try { Array.prototype.forEach.call(window.top.document.querySelectorAll('iframe'), function (f) { var w = f.contentWindow; if (w && /\/Voice\.html$/.test(w.location.pathname) && w.location.hash !== '#services') w.location.hash = '#services'; }); } catch (er) { /* 略過 */ }
+      try { Array.prototype.forEach.call(window.top.document.querySelectorAll('iframe'), function (f) { var w = f.contentWindow; if (w && /\/Voice\.html$/.test(w.location.pathname) && w.location.hash !== '#services') w.location.replace(w.location.pathname + w.location.search + '#services'); });   /* replace：不多一筆瀏覽紀錄（外殼退回時會把它退掉） */ } catch (er) { /* 略過 */ }
       W.go('Voice.html#services', b);
     }
   });

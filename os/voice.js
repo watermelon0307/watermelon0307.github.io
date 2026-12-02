@@ -6,7 +6,7 @@
    　　　　#call　　　　 通話：低延遲、打斷、等我說完、先應一聲、自己找話說（頻率、多久後道別）、通話後記住你說過的話
    　　　　#mic　　　　　麥克風與聽寫：狀態、測試、辨識方式、雲端服務、辨識語言、辨識時帶上名字
    　　　　#ring　　　　 鈴聲：回鈴／來電、十種系統鈴聲、自訂鈴聲、響鈴方式、角色專屬鈴聲（外殼的 yw-ring.js）
-   　　　　#sing　　　　 唱歌：請 TA 唱一首（每位角色的唱法寫在頭像下面）、一起聽的歌單與播放器、AI 作曲
+   　　　　#sing　　　　 唱歌：請 TA 唱一首（每位角色的唱法寫在頭像下面）、一起聽的歌單與播放器、AI 作曲、唱歌實驗（試唱實驗、家裡的錄音室）
    　　　　#services　　 聲音服務：ElevenLabs／Fish Audio 的金鑰、OpenAI 的狀態
 
    規則：任何識別碼都不進畫面
@@ -82,7 +82,9 @@
     list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h10M4.5 12h10M4.5 17h6M17 15.5V8l3-1"/><circle cx="15.3" cy="16.5" r="1.8"/></svg>',
     disc: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/></svg>',
     spark: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l1.6 4.4L18 10l-4.4 1.6L12 16l-1.6-4.4L6 10l4.4-1.6zM18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>',
-    pen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 10.5-10.5-3-3L5 16zM14 7l3 3"/></svg>'
+    pen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 10.5-10.5-3-3L5 16zM14 7l3 3"/></svg>',
+    flask: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6L5 18a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 18l-5-9V3"/><path d="M7.5 14h9"/></svg>',
+    desk: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="11" rx="1.5"/><path d="M9 19.5h6M12 15.5v4"/></svg>'
   };
 
   var state = { loading: true, perm: 'unknown', stt: null, keys: { elevenlabs: false, fish: false, openai: false }, own: { elevenlabs: false, fish: false }, chars: [], npcs: [], builtin: null, showAll: false, showNpc: false, heard: '', bad: {} };   // bad：試聽時發現聲音找不到了的角色（換掉之前那一列一直標著）
@@ -139,7 +141,7 @@
     return !s.voiceName && !s.clonedLabel;
   }
   /** 角色資料裡對聲音的描述（data.voice.desc）取短版：第一個分句，太長就不用（截一半的描述比沒有更難懂） */
-  function shortDesc(d) { var s = String(d || '').split(/[，,。；;、\n（(]/)[0].trim(); return s && Array.from(s).length <= 14 && !/[A-Za-z]{4}/.test(s) ? s : ''; }
+  function shortDesc(d) { var s = String(d || '').split(/[，,。；;\n（(]/)[0].trim(); return s && Array.from(s).length <= 14 && !/[A-Za-z]{4}/.test(s) ? s : ''; }
   /** 聲音的「特色」：自己取的名字 → 描述的短版 →「內建聲音」／「自訂聲音」。整個 App 都叫「內建聲音」 */
   function voiceLabel(c, v) {
     v = v || voiceOf(c);
@@ -1215,6 +1217,11 @@
       navRow('au-list', I.list, '歌單', esc(n ? n + ' 首，TA 唱過並存下來的歌也在這裡' : 'TA 唱完按「存進歌單」的歌會收在這裡')) +
       navRow('au-now', I.disc, '播放器', esc(now ? '正在聽：' + now.name : '邊聽邊聊，也能分享給 TA')) +
       navRow('au-compose', I.spark, 'AI 作曲', esc(state.keys.elevenlabs ? '描述想聽的音樂，生成後收進歌單' : '需要先連接 ElevenLabs')) + '</div>';
+    // 唱歌實驗（原本是 sing-entry.js 接在舊頁面最下面的兩列；主畫面 App 沒有網址列，打不了 ?singlab、?pcstudio）
+    var pc = false; try { pc = !!(TOP.YWPCStudio && TOP.YWPCStudio.open); } catch (e) { pc = false; }
+    h += sec('唱歌實驗') + '<div class="gc">' +
+      navRow('lab', I.flask, '試唱實驗', '先花一點額度，聽聽 TA 能不能唱') +
+      (pc ? navRow('pcstudio', I.desk, '家裡的錄音室', '電腦開著時，把你的歌換成 TA 的聲音') : '') + '</div>';
     h += '<p class="vnote">歌詞由 TA 原創，不會翻唱現有的歌。「完整歌曲」由 ElevenLabs Music 作曲、AI 歌手演唱，不是 TA 本人的聲音；「TA 的聲音清唱」用 TA 自己的 ElevenLabs 聲音唱一段副歌。每位角色的唱法、歌手與歌長，點進 TA 的聲音頁就能改。</p>';
     return h;
   }
@@ -1506,6 +1513,8 @@
       if (c1) { stopPlay(); Y2.open({ characterId: c1.id }); }
       return;
     }
+    if (a === 'lab') { stopPlay(); W.go('SingLab.html', t); return; }
+    if (a === 'pcstudio') { stopPlay(); try { TOP.YWPCStudio.open({}); } catch (er) { toast('錄音室要在 WARMTH OS 裡打開。'); } return; }
     if (a === 'au-list') { openAudio('list'); return; }
     if (a === 'au-now') { openAudio('now'); return; }
     if (a === 'au-compose') {

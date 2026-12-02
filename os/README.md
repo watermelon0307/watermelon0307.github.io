@@ -110,13 +110,14 @@
 
 - `Voice.html`＋`voice.js`／`voice.css`：**設定 → 陪伴 → 聲音與通話**（12/02 重做；原本叫「語音」，入口在帳號區）。所有聲音相關的設定都在這裡，通話畫面不放任何設定。
   - 一頁兩層：第一層最上面是每位角色現在用什麼聲音（可直接試聽）＋五個入口；第二層從右邊推進來——`#c=<角色 id>` 某位角色的聲音、
-    `#call` 通話、`#mic` 麥克風與聽寫、`#ring` 鈴聲、`#sing` 唱歌（含「一起聽」的歌單／播放器／AI 作曲入口）、`#services` 聲音服務（金鑰）。
+    `#call` 通話、`#mic` 麥克風與聽寫、`#ring` 鈴聲、`#sing` 唱歌（含「一起聽」的歌單／播放器／AI 作曲入口，以及「唱歌實驗」：試唱實驗 `SingLab.html`、家裡的錄音室 `YWPCStudio`；原本的 `sing-entry.js` 已併進來刪掉）、`#services` 聲音服務（金鑰）。
     外殼的返回與左緣右滑先回上一層（`WOS.handleBack`／`WOS.nestDrag`）。
   - **任何識別碼都不進畫面**：聲音代碼（`data.voice.voiceId`／`voiceIdJa`）、模型代號（`data.voice.model`）只留在 JS 變數裡，不寫進 DOM
-    （文字、`value`、`data-*`、`aria-*` 都不行）；畫面上只有名字（`voiceName` →「專屬聲音」→「〈名字〉的聲音」）。已存的代碼與金鑰不回顯，
+    （文字、`value`、`data-*`、`aria-*` 都不行）；畫面上只有名字，第一層的副標固定是「聲音特色・來源」（`voiceName`／`data.voice.desc` 的短版 →「內建聲音」（官方角色原本的聲音，全 App 同一個叫法）→「自訂聲音」）。已存的代碼與金鑰不回顯，
     要換時才出現一個空的、遮住的欄位，確認後清空。試聽與存檔失敗一律換成人話，不貼後端或供應商的錯誤原文（那段文字裡常有代碼）。
   - 存檔送**完整的** `data.voice`（後端是整包取代；不認得的鍵原樣帶回）。試音台詞讀角色資料最上層的 `data.voiceSamples`（字串陣列）→ `data.voice.previewText` → 依語言的預設句。
   - 通話、麥克風、鈴聲是這台裝置的偏好，改了就存（`yw_call_*`、`yw_asr_*`、`YWRing`）；`yw_call_memory`（通話後記住你說過的話）也在「通話」裡。
+  - 角色頁的「唱歌」：唱法（完整歌曲／TA 的聲音清唱，後者要 ElevenLabs 的聲音）、歌手男聲女聲、歌手描述、聊天與通話中的歌長——存在這台裝置（外殼 `YWSing.settings／saveSettings`，`warmth.sing.cfg`），改了就生效，不跟著「儲存」。唱歌卡片的「到設定」會帶到 `#c=<角色>` 或 `#services`。
 - 外殼的 `yw-voice-api.js`（`YWVoiceAPI.install`，掛進頁內後端）：`GET /api/voices?provider=`（列出 ElevenLabs／Fish Audio 帳號裡的聲音：名字、一行中文描述、試聽檔）、
   `POST /api/voices/resolve`（貼代碼查名字，回應不帶代碼）、`POST /api/voices/check`（存金鑰前先試）、`GET /api/voices/builtin`（官方角色現在用的是不是內建聲音，比對在後端做）、
   `POST /api/characters/:id/voice-reset`（恢復內建聲音）。上游出錯只回原因代號（`nokey`／`denied`／`noperm`／`busy`／`network`／`notfound`），不夾帶上游文字。

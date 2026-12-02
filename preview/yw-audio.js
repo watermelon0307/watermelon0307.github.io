@@ -129,7 +129,7 @@
   function goVoiceSettings(hash){
     if(S.open){S.open=false;S.chatOpen=false;if(S.current||audio.src){settings.mini=true;S.mini=true;}persist();render();}
     // 那一頁已經開著（例如從「唱歌」進來這個面板）時，外殼不會重新載入它：直接請它換到要去的畫面
-    try{if(hash)for(const f of document.querySelectorAll("iframe")){const w=f.contentWindow;if(w&&/\/Voice\.html$/.test(w.location.pathname)&&w.location.hash!==hash)w.location.hash=hash;}}catch{}
+    try{if(hash)for(const f of document.querySelectorAll("iframe")){const w=f.contentWindow;if(w&&/\/Voice\.html$/.test(w.location.pathname)&&w.location.hash!==hash)w.location.replace(w.location.pathname+w.location.search+hash);/* replace：不多一筆瀏覽紀錄，外殼退回時才不會把它退掉 */}}catch{}
     try{if(window.WarmthOS&&window.WarmthOS.nav){window.WarmthOS.nav("Voice.html"+(hash||""));return;}}catch{}
     toast("聲音的設定在「設定 → 聲音與通話」");
   }
