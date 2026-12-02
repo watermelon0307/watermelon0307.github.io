@@ -141,7 +141,13 @@
     return !s.voiceName && !s.clonedLabel;
   }
   /** 角色資料裡對聲音的描述（data.voice.desc）取短版：第一個分句，太長就不用（截一半的描述比沒有更難懂） */
-  function shortDesc(d) { var s = String(d || '').split(/[，,。；;\n（(]/)[0].trim(); return s && Array.from(s).length <= 14 && !/[A-Za-z]{4}/.test(s) ? s : ''; }
+  function shortDesc(d) {
+    var s = String(d || '').split(/[，,。；;\n（(]/)[0].trim(), out = '';
+    if (/[A-Za-z]{4}/.test(s)) return '';
+    // 第一個分句太長：用頓號切，盡量多留幾段，總長不超過 14 個字（「清甜、偏幼的動漫少女音」）
+    s.split('、').some(function (x) { var n = out ? out + '、' + x : x; if (Array.from(n).length > 14) return true; out = n; return false; });
+    return out;
+  }
   /** 聲音的「特色」：自己取的名字 → 描述的短版 →「內建聲音」／「自訂聲音」。整個 App 都叫「內建聲音」 */
   function voiceLabel(c, v) {
     v = v || voiceOf(c);
