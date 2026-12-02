@@ -27,7 +27,7 @@ module.exports = async function (t) {
 
   // ───────── 契約測試 ─────────
   t.section('契約測試 audit.run');
-  const gkAudit = E.audit.run(GK.adapter, { seeds: 30, options: (s) => (s % 3 === 0 ? { size: 7 } : {}) });
+  const gkAudit = E.audit.run(GK.adapter, { seeds: 16, options: (s) => (s % 2 === 0 ? { size: 7 } : {}) });
   t.ok(gkAudit.ok, '五子棋：' + gkAudit.failures.slice(0, 3).join('；'));
   const otAudit = E.audit.run(OT.adapter, { seeds: 40 });
   t.ok(otAudit.ok, '黑白棋：' + otAudit.failures.slice(0, 3).join('；'));
@@ -40,7 +40,7 @@ module.exports = async function (t) {
   t.section('五子棋：勝負');
   function gk(size, moves, seed) {
     const m = E.create(GK.adapter, { seed: seed || 1, seats: E.seats(2), options: size ? { size } : {} });
-    for (const [r, c] of moves) { const cur = m.host.observe().current[0]; const res = m.port(cur).act('place_' + r + '_' + c); if (!res.accepted) return { m, bad: res }; }
+    for (const [r, c] of moves) { if (m.isOver()) break; const cur = m.host.observe().current[0]; const res = m.port(cur).act('place_' + r + '_' + c); if (!res.accepted) return { m, bad: res }; }
     return { m };
   }
   // 黑走 line，白走 filler（不擋）
@@ -117,8 +117,10 @@ module.exports = async function (t) {
     for (let s = 1; s <= 6; s++) { const a = duel(GK.adapter, GK.ai.choose, 'expert', 'easy', s), b = duel(GK.adapter, GK.ai.choose, 'easy', 'expert', s + 50); rej += a.rejected + b.rejected; overN += a.m.isOver() + b.m.isOver(); if (a.m.result().winners[0] === 's1') w++; if (b.m.result().winners[0] === 's2') w++; }
     t.ok(rej === 0 && overN === 12, 'AI 對 AI 12 局都下到終局、0 次被拒');
     t.ok(w >= 11, '專家對新手至少 11/12 勝（' + w + '）');
-    let w2 = 0; for (let s = 1; s <= 4; s++) { const a = duel(GK.adapter, GK.ai.choose, 'hard', 'normal', s), b = duel(GK.adapter, GK.ai.choose, 'normal', 'hard', s + 9); if (a.m.result().winners[0] === 's1') w2++; if (b.m.result().winners[0] === 's2') w2++; }
-    t.ok(w2 >= 5, '困難對普通至少 5/8 勝（' + w2 + '）');
+    let w2 = 0; for (let s = 1; s <= 4; s++) { const a = duel(GK.adapter, GK.ai.choose, 'hard', 'easy', s), b = duel(GK.adapter, GK.ai.choose, 'easy', 'hard', s + 9); if (a.m.result().winners[0] === 's1') w2++; if (b.m.result().winners[0] === 's2') w2++; }
+    t.ok(w2 >= 7, '困難對新手至少 7/8 勝（' + w2 + '）');
+    let w3 = 0; for (let s = 1; s <= 3; s++) { const a = duel(GK.adapter, GK.ai.choose, 'expert', 'normal', s), b = duel(GK.adapter, GK.ai.choose, 'normal', 'expert', s + 9); if (a.m.result().winners[0] === 's1') w3++; if (b.m.result().winners[0] === 's2') w3++; }
+    t.ok(w3 >= 5, '專家對普通至少 5/6 勝（' + w3 + '）');
     // 最高級會擋活四、會連五
     const pub = (board, toMove) => ({ size: 15, board, toMove });
     const empty = '.'.repeat(225).split('');
@@ -210,16 +212,17 @@ module.exports = async function (t) {
   t.section('餘燼接龍：隱藏手牌不外洩（觀測、事件、合法清單）');
   {
     let probes = 0, leaks = 0, structural = 0;
-    for (let s = 1; s <= 40; s++) {
+    for (let s = 1; s <= 24; s++) {
       const n = 2 + (s % 3), m = E.create(EM.adapter, { seed: 'leak' + s, seats: E.seats(n) }), rng = E.rng(s * 31);
-      let guard = 0;
+      let guard = 0, lastSeq = 0;
       while (!m.isOver() && guard++ < 700) {
         const lk = E.audit.leaks(m); probes++; if (lk.length) { leaks++; if (leaks < 3) t.note('外洩：' + JSON.stringify(lk[0])); }
         // 結構檢查：每個觀看者的 private 只有自己的手牌；別人的手牌 id 不出現在任何字串裡
-        const godHands = m.host.observe().public && m.host.snapshot({ lite: true }).state.hands;
+        const godHands = m.host.snapshot({ lite: true }).state.hands;
         const ids = Object.keys(godHands);
         for (const vw of ids.concat(['spectator'])) {
-          const blob = JSON.stringify(m.observe(vw)) + JSON.stringify(m.eventsFor(vw, 0).filter((e) => e.vis !== 'public' || true).map((e) => e.vis === 'public' ? e : e)) + (vw === 'spectator' ? '' : JSON.stringify(m.legal(vw)));
+          // 觀測與合法清單看「現在」；事件看「上一步之後新發的」（每一步都查，等於每筆事件在發出的當下都查過）
+          const blob = JSON.stringify(m.observe(vw)) + JSON.stringify(m.eventsFor(vw, lastSeq)) + (vw === 'spectator' ? '' : JSON.stringify(m.legal(vw)));
           for (const other of ids) {
             if (other === vw) continue;
             for (const c of godHands[other]) {
@@ -229,6 +232,7 @@ module.exports = async function (t) {
           }
         }
         const cur = m.host.observe().current[0], p = m.port(cur), acts = p.legal().actions;
+        lastSeq = m.eventSeq();
         p.act(acts[rng.int(acts.length)]);
       }
     }

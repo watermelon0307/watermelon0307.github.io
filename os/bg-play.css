@@ -1,0 +1,133 @@
+/* 餘溫・桌遊俱樂部 — 牌桌 HUD（os/bg-play.css）
+ * 配 bg.css。只用 bgp- 前綴；不改寫 .bg-* 既有規則。
+ * 版面：3D 牌桌鋪滿整個容器；HUD 疊在上面，上下兩條由絨布色漸層淡出，中間完全留給棋盤（不擋棋盤）。
+ */
+.bgp-root { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(120% 70% at 50% 42%, #22302A 0%, #121B17 58%, #0B110E 100%); color: var(--bg-text); font-family: var(--bg-sans); -webkit-tap-highlight-color: transparent; }
+.bgp-stage { position: absolute; inset: 0; touch-action: none; }
+.bgp-stage > canvas { display: block; }
+.bgp-hud { position: absolute; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; z-index: 2; }
+.bgp-hud > * { pointer-events: auto; }
+
+/* ── 上方：返回、標題、選單 ── */
+.bgp-top { display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; height: 54px; padding: 6px 10px 0 18px;
+  background: linear-gradient(180deg, rgba(11, 17, 14, .92) 0%, rgba(11, 17, 14, .7) 70%, rgba(11, 17, 14, 0) 100%); }
+.bgp-top .bg-ic { justify-self: start; }
+.bgp-more { justify-self: end !important; }
+.bgp-title { text-align: center; line-height: 1.15; min-width: 0; }
+.bgp-name { display: block; font-family: var(--bg-serif); font-weight: 600; font-size: 16px; letter-spacing: .2em; color: var(--bg-text); }
+.bgp-sub { display: block; margin-top: 3px; font-size: 11px; letter-spacing: .12em; color: var(--bg-dim); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── 席位牌：胡桃木小名牌，輪到誰就亮起黃銅細線 ── */
+.bgp-seats { display: flex; gap: 8px; padding: 2px 14px 8px 20px; justify-content: space-between; pointer-events: none;
+  background: linear-gradient(180deg, rgba(11, 17, 14, .62) 0%, rgba(11, 17, 14, 0) 100%); }
+.bgp-seats > * { pointer-events: auto; }
+.bgp-seat { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 50%; max-width: 172px; height: 50px; padding: 0 10px 0 6px;
+  border-radius: var(--bg-r2); background: linear-gradient(180deg, rgba(58, 44, 33, .88), rgba(43, 33, 25, .9)); box-shadow: inset 0 1px 0 var(--bg-hi), inset 0 0 0 1px var(--bg-line), 0 8px 18px -12px rgba(0, 0, 0, .8);
+  transition: box-shadow var(--bg-t-m) var(--bg-ease), transform var(--bg-t-m) var(--bg-ease); }
+.bgp-seats[data-n="2"] .bgp-seat:nth-child(2) { flex-direction: row-reverse; text-align: right; padding: 0 6px 0 10px; }
+.bgp-seats[data-n="3"] .bgp-seat, .bgp-seats[data-n="4"] .bgp-seat { flex: 1 1 0; height: 46px; padding: 0 6px 0 4px; gap: 5px; }
+.bgp-seats[data-n="4"] { gap: 5px; padding-left: 18px; padding-right: 10px; }
+.bgp-seats[data-n="3"] .bgp-who small, .bgp-seats[data-n="4"] .bgp-who small { font-size: 10px; }
+.bgp-seats[data-n="4"] .bgp-who b { font-size: 12px; letter-spacing: .02em; }
+.bgp-seats[data-n="4"] .bgp-face .bg-face { width: 30px !important; height: 30px !important; }
+.bgp-seat.is-turn { box-shadow: inset 0 1px 0 var(--bg-hi), inset 0 0 0 1px var(--bg-brass), 0 0 0 3px rgba(201, 174, 124, .14), 0 10px 22px -12px rgba(0, 0, 0, .9); }
+.bgp-seat.is-win { box-shadow: inset 0 0 0 1px var(--bg-brass2), 0 0 24px -4px rgba(227, 204, 154, .45); }
+.bgp-face { position: relative; flex: none; display: grid; place-items: center; }
+.bgp-stone { position: absolute; right: -3px; bottom: -2px; width: 13px; height: 13px; border-radius: 50%; display: none; box-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+.bgp-stone[data-c="black"] { display: block; background: radial-gradient(circle at 35% 30%, #5b5f63, #111315 62%); }
+.bgp-stone[data-c="white"] { display: block; background: radial-gradient(circle at 35% 30%, #ffffff, #d9d3c4 70%); }
+.bgp-who { min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.bgp-who b { font-weight: 600; font-size: 13px; letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bgp-who small { margin-top: 2px; font-size: 11px; color: var(--bg-sub); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bgp-turn { position: absolute; top: -7px; left: 50%; transform: translateX(-50%); padding: 0 7px; height: 15px; line-height: 15px; border-radius: var(--bg-r0); font-size: 10px; letter-spacing: .14em; color: #241D12;
+  background: linear-gradient(180deg, var(--bg-brass2), var(--bg-brass)); white-space: nowrap; }
+.bgp-turn:empty { display: none; }
+.bgp-seat.is-turn .bgp-turn { animation: bgp-breathe 2.4s var(--bg-ease) infinite; }
+@keyframes bgp-breathe { 50% { opacity: .72; } }
+/* 一句話：象牙紙小泡泡，掛在名牌下方 */
+.bgp-say { position: absolute; top: calc(100% + 8px); left: 4px; z-index: 3; width: max-content; max-width: min(240px, 62vw); padding: 8px 11px; border-radius: 4px var(--bg-r2) var(--bg-r2) var(--bg-r2);
+  background: var(--bg-paper); color: var(--bg-paper-ink); font-size: 13px; line-height: 1.55; box-shadow: 0 12px 26px -14px rgba(0, 0, 0, .9);
+  animation: bgp-pop var(--bg-t-m) var(--bg-ease) both; pointer-events: none; }
+.bgp-say p { margin: 0; }
+.bgp-say .bg-tag { margin-left: 4px; vertical-align: 1px; transform: scale(.9); transform-origin: left center; }
+.bgp-seats[data-n="2"] .bgp-seat:nth-child(2) .bgp-say, .bgp-seat:last-child .bgp-say { left: auto; right: 4px; border-radius: var(--bg-r2) 4px var(--bg-r2) var(--bg-r2); text-align: left; }
+.bgp-say.is-out { opacity: 0; transform: translateY(-4px); transition: opacity .3s var(--bg-ease), transform .3s var(--bg-ease); }
+@keyframes bgp-pop { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
+
+/* ── 下方：狀態列＋操作列（避開外殼的主畫面橫條） ── */
+.bgp-bottom { padding: 26px 12px 30px 20px; background: linear-gradient(0deg, rgba(11, 17, 14, .95) 0%, rgba(11, 17, 14, .82) 58%, rgba(11, 17, 14, 0) 100%); }
+.bgp-status { margin: 0 0 8px; min-height: 20px; text-align: center; font-size: 13px; letter-spacing: .08em; color: var(--bg-sub); }
+.bgp-dock { display: flex; justify-content: space-between; gap: 4px; padding: 0 2px; }
+.bgp-btn { flex: 1 1 0; min-width: 0; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0; border-radius: var(--bg-r1);
+  background: transparent; color: var(--bg-sub); font: inherit; font-size: 11px; letter-spacing: .1em; cursor: pointer; transition: color var(--bg-t-s) var(--bg-ease), background var(--bg-t-s) var(--bg-ease); }
+.bgp-btn svg { width: 22px; height: 22px; }
+.bgp-btn:active { background: rgba(227, 204, 154, .08); }
+.bgp-btn[aria-pressed="true"] { color: var(--bg-brass2); }
+.bgp-btn[aria-pressed="true"]::before { content: ""; position: absolute; }
+.bgp-btn:disabled { color: var(--bg-faint); }
+.bgp-btn:focus-visible { outline: 1.5px solid var(--bg-brass); outline-offset: -2px; }
+
+/* ── 結果 ── */
+.bgp-result { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 24px 22px 40px 26px; background: rgba(6, 10, 8, 0); transition: background var(--bg-t-sheet) var(--bg-ease); }
+.bgp-result.is-in { background: var(--bg-scrim); }
+.bgp-card { width: 100%; max-width: 340px; padding: 26px 22px 20px; border-radius: var(--bg-r3); opacity: 0; transform: translateY(14px) scale(.98); transition: opacity var(--bg-t-sheet) var(--bg-ease), transform var(--bg-t-sheet) var(--bg-ease); }
+.bgp-result.is-in .bgp-card { opacity: 1; transform: none; }
+.bgp-kicker { margin: 0; font-family: var(--bg-latin); font-size: 13px; letter-spacing: .42em; color: var(--bg-paper-sub); }
+.bgp-card .bg-h1 { margin: 6px 0 4px; color: var(--bg-paper-ink); }
+.bgp-why { margin: 0 0 14px; font-size: 13px; color: var(--bg-paper-sub); }
+.bgp-scores { list-style: none; margin: 0 0 12px; padding: 0; border-top: 1px solid rgba(42, 36, 27, .16); }
+.bgp-scores li { display: flex; align-items: center; gap: 10px; min-height: 46px; border-bottom: 1px solid rgba(42, 36, 27, .12); color: var(--bg-paper-ink); }
+.bgp-scores b { flex: 1; font-weight: 600; letter-spacing: .06em; }
+.bgp-scores .is-win b::after { content: "勝"; margin-left: 8px; padding: 1px 6px; border-radius: var(--bg-r0); font-size: 11px; color: #241D12; background: linear-gradient(180deg, var(--bg-brass2), var(--bg-brass)); }
+.bgp-score { font-family: var(--bg-latin); font-size: 22px; font-variant-numeric: lining-nums tabular-nums; }
+.bgp-verify { margin: 0 0 16px; font-size: 12px; color: var(--bg-paper-sub); }
+.bgp-verify svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 3px; }
+.bgp-ok { color: #3E5A3A; } .bgp-bad { color: #8A3B2E; }
+.bgp-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bgp-actions .is-primary { grid-column: 1 / -1; }
+.bgp-card .bg-btn:not(.is-primary) { color: var(--bg-paper-ink); background: rgba(42, 36, 27, .06); box-shadow: inset 0 0 0 1px rgba(42, 36, 27, .18); }
+
+/* ── 選單抽屜 ── */
+.bgp-menu-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 12px; }
+.bgp-menu-row .bg-btn svg { width: 18px; height: 18px; margin-right: 6px; vertical-align: -3px; }
+.bgp-menu-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 16px; font-size: 12px; color: var(--bg-dim); font-variant-numeric: lining-nums tabular-nums; }
+.bgp-rule { padding: 10px 0; border-top: 1px solid var(--bg-line); }
+.bgp-rule b { font-size: 13px; letter-spacing: .12em; color: var(--bg-brass2); }
+.bgp-rule p { margin: 4px 0 0; font-size: 14px; line-height: 1.7; color: var(--bg-sub); }
+
+/* ── 2D 平面圖（輔助檢視：看全盤、無障礙） ── */
+.bgp-2d { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; background: radial-gradient(120% 80% at 50% 45%, #1F2B26, #0E1512); }
+.bgp-2d[hidden] { display: none; }
+.bgp-2d svg { display: block; touch-action: manipulation; }
+.bgp-2d .bgp-cell { cursor: pointer; }
+.bgp-2d .bgp-cell:focus-visible { outline: none; }
+.bgp-2d .bgp-cell:focus-visible circle.bgp-focus { stroke: var(--bg-brass2); stroke-width: 2; }
+
+/* ── 卡牌遊戲：選色 ── */
+.bgp-colors { position: absolute; left: 50%; bottom: 150px; z-index: 4; transform: translateX(-50%); display: flex; gap: 10px; padding: 12px 14px; border-radius: var(--bg-r3);
+  background: var(--bg-glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: inset 0 0 0 1px var(--bg-line2), var(--bg-shadow); animation: bgp-pop var(--bg-t-m) var(--bg-ease) both; }
+.bgp-colors[hidden] { display: none; }
+.bgp-colors button { width: 58px; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border: 0; border-radius: var(--bg-r1); background: transparent; color: var(--bg-text); font: inherit; font-size: 12px; letter-spacing: .08em; cursor: pointer; }
+.bgp-colors button i { width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 -3px 6px rgba(0, 0, 0, .35), inset 0 2px 3px rgba(255, 255, 255, .35), 0 0 0 2px rgba(255, 244, 220, .18); }
+.bgp-colors button:active { background: rgba(227, 204, 154, .1); }
+.bgp-colors .bgp-x { width: 44px; color: var(--bg-dim); }
+
+/* 卡牌遊戲：手牌下方的出牌／抽牌按鈕 */
+.bgp-hand-bar { position: absolute; left: 0; right: 0; bottom: 136px; z-index: 3; display: flex; justify-content: center; gap: 10px; pointer-events: none; }
+.bgp-hand-bar > * { pointer-events: auto; }
+.bgp-hand-bar .bg-btn { min-width: 120px; box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .9); }
+.bgp-hand-bar[hidden] { display: none; }
+
+/* 3D 名牌（TT.labels） */
+.bgp-tag3d { padding: 3px 8px; border-radius: var(--bg-r0); background: rgba(14, 21, 18, .78); color: var(--bg-text); font: 600 11px/1.3 var(--bg-sans); letter-spacing: .08em; white-space: nowrap; box-shadow: inset 0 0 0 1px var(--bg-line2); }
+.bgp-tag3d small { font-weight: 400; color: var(--bg-brass2); margin-left: 5px; font-variant-numeric: lining-nums tabular-nums; }
+.bgp-float { font: 600 13px/1 var(--bg-sans); color: var(--bg-brass2); text-shadow: 0 2px 6px rgba(0, 0, 0, .8); letter-spacing: .1em; white-space: nowrap; }
+
+/* 載入中 */
+.bgp-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--bg-dim); font-size: 13px; letter-spacing: .2em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bgp-seat.is-turn .bgp-turn { animation: none; }
+  .bgp-say, .bgp-colors { animation: none; }
+  .bgp-card, .bgp-result { transition-duration: .16s; }
+}
