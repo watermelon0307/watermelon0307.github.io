@@ -190,6 +190,10 @@ module.exports = async function (t) {
   t.eq([r.status, S.T.warmth_inbox_items[3].sender, S.T.warmth_inbox_items[3].app, /回覆/.test(r.j.message)], [200, '小安', 'imessage', true], 'iMessage 轉進來：寄件人、內容');
   r = await call('', 'POST', { kind: 'text', text: '今天好累' }, T);
   t.eq([r.status, S.T.warmth_inbox_items[4].text], [200, '今天好累'], 'JSON 也收');
+  fd = new FormData(); fd.append('kind', 'url'); fd.append('file', new Blob(['https://xhslink.com/a/AbCd 看看這個'], { type: 'text/plain' }), 'note.txt');
+  r = await call('', 'POST', fd, T);
+  t.eq([r.status, S.T.warmth_inbox_items.slice(-1)[0].url], [200, 'https://xhslink.com/a/AbCd'], '捷徑把網址放進「檔案」欄（文字檔）也認得');
+  S.T.warmth_inbox_items.pop();
   r = await call('', 'POST', 'just some words', { ...T, 'content-type': 'text/plain' });
   t.eq([r.status, S.T.warmth_inbox_items[5].kind], [200, 'text'], '純文字也收');
   r = await call('', 'POST', new URLSearchParams({ kind: 'text', text: '' }), T);

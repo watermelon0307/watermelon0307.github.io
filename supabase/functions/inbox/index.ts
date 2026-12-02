@@ -101,7 +101,7 @@ function slug(v: unknown): string {
   const s = String(v == null ? "" : v).trim().toLowerCase();
   return /^[a-z0-9_.-]{1,32}$/.test(s) ? s : "";
 }
-const NAMES: Record<string, string> = { douyin: "抖音", xhs: "小紅書", tiktok: "TikTok", bilibili: "嗶哩嗶哩", youtube: "YouTube", kuaishou: "快手", instagram: "Instagram", threads: "Threads", weibo: "微博", x: "X", facebook: "Facebook", netflix: "Netflix" };
+const NAMES: Record<string, string> = { video: "短影音", douyin: "抖音", xhs: "小紅書", tiktok: "TikTok", bilibili: "嗶哩嗶哩", youtube: "YouTube", kuaishou: "快手", instagram: "Instagram", threads: "Threads", weibo: "微博", x: "X", facebook: "Facebook", netflix: "Netflix" };
 // 捷徑裡選的 App 名稱（「抖音」「小紅書」）也認得
 const ALIAS: Record<string, string> = { "抖音": "douyin", "小紅書": "xhs", "小红书": "xhs", "嗶哩嗶哩": "bilibili", "哔哩哔哩": "bilibili", "b站": "bilibili", "快手": "kuaishou", "微博": "weibo", "推特": "x" };
 export function appId(v: unknown): string {
@@ -269,11 +269,14 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
       for (const [k, v] of fd.entries()) {
         const key = String(k).toLowerCase();
         if (typeof v === "string") { if (!(key in f)) f[key] = v; continue; }
-        // 檔案：第一個圖檔當作 file；文字檔當作 text
+        // 檔案：第一個看得出是圖（或標成圖）的當作圖；文字檔（捷徑把網址、文字放進「檔案」欄時）當作文字
         const file = v as File;
         const bytes = new Uint8Array(await file.arrayBuffer());
-        if (!img && (key === "file" || key === "image" || /^image\//.test(file.type || "") || sniff(bytes))) { img = bytes; imgType = file.type || ""; }
-        else if (!(key in f) && /^text\//.test(file.type || "")) f[key] = new TextDecoder().decode(bytes.slice(0, MAX_TEXT * 4));
+        const isImg = sniff(bytes) !== "" || /^image\//.test(file.type || "");
+        const isText = !isImg && (/^text\/|json|url/.test(file.type || "") || (!file.type && bytes.length < 64 * 1024 && !bytes.includes(0)));
+        if (isImg && !img) { img = bytes; imgType = file.type || ""; }
+        else if (isText) { const tk = key === "file" || key === "image" ? "text" : key; if (!(tk in f)) f[tk] = new TextDecoder().decode(bytes.slice(0, MAX_TEXT * 4)); }
+        else if (!img && (key === "file" || key === "image")) { img = bytes; imgType = file.type || ""; }
       }
     } else if (/application\/json/.test(ct) || (raw.length && raw[0] === 0x7b)) {
       let j: any = null;
