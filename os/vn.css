@@ -462,3 +462,12 @@ html.vn-on .wos-fit, html.vn-on .wos-fit * { animation-play-state: paused !impor
 .vn-replay[aria-pressed="true"] .pill { animation: vn-rp 1.2s ease-in-out infinite; }
 @keyframes vn-rp { 50% { box-shadow: inset 0 0 0 1px var(--vn-glow), 0 0 12px color-mix(in srgb, var(--vn-glow) 45%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .vn-replay[aria-pressed="true"] .pill { animation: none; } }
+
+/* Live2D 的她（os/l2d.js）：鋪滿舞台，引擎自己把她擺在對話框上面；畫布只有點在她身上才接手（其他地方照樣翻頁） */
+.vn-sp[data-k="l2d"] { transition: opacity .5s ease; }
+.vn-sp .vn-l2d { position: absolute; inset: 0; overflow: hidden; pointer-events: auto; }
+.vn-sp .vn-l2d .l2d-poster { filter: none; }
+.vn.bare .vn-sp .vn-l2d, .vn[data-mode="input"] .vn-sp .vn-l2d { pointer-events: auto; }
+.vn-l2dask { z-index: 6; }
+.vn-l2dask:disabled { cursor: default; }
+.vn .vn-l2dc { position: absolute; inset: 0; z-index: 80; overflow: hidden; }

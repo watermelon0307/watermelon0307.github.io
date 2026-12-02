@@ -263,8 +263,17 @@ YWLive2D.takeTouchContext(characterId);                 // 「（使用者剛剛
 - 親情鎖：引擎不產生任何給模型的文字，只有 `takeTouchContext` 的那一句（寫在 `profile.json` 的 `touch.*.context`，只有頭、呆毛、臉頰、鯨鰭、尾巴、手、飯盆）。
 
 **還沒接的（下一輪）**
-- 聊天送訊息前接 `YWLive2D.takeTouchContext(id)`；視覺小說（`vn.js`）把 `data.stage.type==='live2d'` 的角色掛 `YWLive2D.mount`，`setEmo` → `h.setEmotion`、台詞 → `h.react`。
-- 聊天朗讀／視覺小說的嘴型要「真的音量」的話，`yw-voice-out.js` 的 `speak()` 需要一個唯讀的小介面把 blob 或播放器交出來（例：`onaudio(blob, el)`）；沒有之前可以先用 `h.speak({ text })` 的假節奏。
+- 聊天送訊息前接 `YWLive2D.takeTouchContext(id)`（要後端的訊息接口多收一段「情境」，現在摸她，她回話時還不知道）。
+- 一般聊天的朗讀（不在視覺小說裡）還沒有對嘴。
+
+**已接上：視覺小說（`vn.js`，12/02）**
+- 一對一聊天、角色有 `data.stage.type==='live2d'`、設置裡「會動的形象」開著（`warmth.vn.v1` 的 `l2d`，預設開）：舞台上的她就是 Live2D，取代肖像窗與上傳的立繪。群聊照舊用肖像窗／立繪。
+- 掛法：`ui:false`，同意畫面由舞台的小膠囊「讓她動起來」叫出（用 `YWLive2D.consent.ask`，同一張說明與條款連結）；同意前對 Live2D 官方 0 個請求。載入中膠囊顯示進度；失敗留靜態圖、說一次原因。
+- 取景：畫布鋪滿舞台，`setFraming([420,470,3330,5050])`＋`inset` 把頭頂到大腿擺在對話框上方，下半身沉在半透明的框後面。
+- 表情：每句台詞先 `h.react(text,{hold:0})`（模型認得的情緒比較多），讀不出來用舞台算的六種情緒（`L2D_EMO`），再沒有用情緒引擎的底色；維持到下一句。
+- 嘴：雲端聲音 → `YWVoiceOut.speak({ onaudio(blob, el) })` 交出音檔與播放器 → `decodeEnvelope` → `h.speak({ text, el, env })`，照 `currentTime` 對時；系統朗讀、語音關掉時打字機打字期間用 `h.speak({ text })` 的假節奏。換句、停語音都會閉嘴。
+- 觸碰：點在她身上（`hitTest` 有區域）那一下不翻頁，交給引擎（氣泡、表情、摸頭）；點其他地方照樣翻頁。打字時也摸得到。
+- 一般聊天的面板蓋上來時 `pause()`、回來 `resume()`；離開舞台 `destroy()`。
 - 通話畫面：`h.speakStart()`，每幀 `h.speakLevel(__ywCallMonitor.level)`（`drawSource==='out'` 才餵），掛斷 `h.speakEnd()`。
 - 匯入別的模型（選 zip → 解開 → 存本機）：載入器已經是「路徑 → Blob」的查表，存放層也有了，缺的是匯入介面與沒有 `profile.json` 時的預設對應。
   注意：引擎現在只認模型同資料夾的 `profile.json`；匯入的模型要把它自己的設定檔放在同一處（或由匯入流程產生一份）。
