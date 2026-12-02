@@ -116,6 +116,7 @@
   function setCovered(v) {
     if (v === covered) return;
     covered = v;
+    try { document.documentElement.classList.toggle('wos-covered', v); } catch (e) {}   // Abyss.html 的 CSS 動畫跟著停
     setMuted(covered || quiet);
     if (!v) {
       var q = parked; parked = [];
