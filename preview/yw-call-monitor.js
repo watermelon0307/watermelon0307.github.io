@@ -57,6 +57,7 @@
   };
   const QUICK = T ? T.QUICK_PAUSE_MS : 800, PATIENT = T ? T.PATIENT_PAUSE_MS : 2200, GIVE_UP = T ? T.PATIENT_GIVE_UP_MS : 4000;
   const HUM_MS = 1200;        // 送出後這麼久模型還沒寫出第一句：先「嗯」一聲
+  const HUM_MAY_MS = 2400;    // 用說的、可能還沒說完（模型可能回「等」）：等久一點才「嗯」，免得先出聲又安靜下來
   const HUM_GAP_MS = 1500;    // 下一句的語音這麼久還沒好：也先應一聲
   const HUM_SPACING_MS = 6000;
   const HUM_MAX_S = 1.5;      // 小聲音最長這麼久
@@ -229,10 +230,10 @@
     return true;
   }
   function stopHum() { clearTimeout(F.t1); if (!F.playing) return; try { player().pause(); } catch { /* 略過 */ } if (F.end) F.end(); }
-  function armHum(my) {
+  function armHum(my, ms) {
     clearTimeout(F.t1);
     if (!opt.hum() || !F.items.length) return;
-    F.t1 = setTimeout(() => { if (my === S.turnNo && turn && turn.t.seg1 == null && S.phase === "think") hum(my); }, HUM_MS);
+    F.t1 = setTimeout(() => { if (my === S.turnNo && turn && turn.t.seg1 == null && S.phase === "think") hum(my); }, ms || HUM_MS);
   }
 
   // ---------- 一句一句排隊播 ----------
@@ -473,7 +474,7 @@
     S.asked = idleMin ? "" : text; S.hangAfter = bye ? "bye" : "";
     S.x.mine(idleMin ? "" : text); S.x.line("");
     setPhase("think");
-    if (!idleMin && !may) armHum(my);                                       // 可能還沒說完（讓模型判斷）時不先出聲：你在想，TA 就安靜地等
+    if (!idleMin) armHum(my, may ? HUM_MAY_MS : HUM_MS);                    // 可能還沒說完（讓模型判斷）時多等一下：模型多半在 2 秒內就說「等」，你在想，TA 就安靜地等
     const body = { stream: true, night: opt.night() };
     if (idleMin) { body.idle = idleMin; if (bye) body.bye = bye; } else { body.text = text; if (may) body.mayContinue = true; if (rejoin) body.join = true; }
     if (heardTxt != null) body.heard = heardTxt;
@@ -778,6 +779,7 @@
   }
   /** TA 把話說完了：輪到歌。還沒準備好就安靜地等（畫面是一道慢慢的波和歌名） */
   function songEnter() {
+    if (G.st === "ready" && !G.told && G.perf && songWhy(G.perf)) { G.told = true; clearIdle(); songSay(songWhy(G.perf).say); return; }   // 先交代原因，不要先閃一下歌詞
     G.entered = true; clearIdle();
     S.phase = "sing"; paint(); ensureLoop(); songPanel();
     if (G.st === "ready") songPlay(); else if (G.st === "fail") songFail();
