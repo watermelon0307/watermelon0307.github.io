@@ -256,8 +256,6 @@
 .st-li .tx.out { color: var(--coral); }
 .st-li .x { height: 28px; padding: 0 10px; border-radius: 14px; font-size: 11.5px; color: var(--dim); box-shadow: inset 0 0 0 1px var(--line2); }
 a.st-btn { color: inherit; text-decoration: none; }
-.st-wait { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; font-size: 12px; color: var(--sub); }
-.st-wait i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .15); border-top-color: var(--gold); animation: stSpin .8s linear infinite; }
 @keyframes stSpin { to { transform: rotate(360deg); } }
 .st-ok { display: grid; place-items: center; gap: 8px; padding: 16px 0 4px; text-align: center; }
 .st-ok .st-coin { width: 64px; height: 64px; font-size: 26px; animation: stCoin 1.1s var(--spring); }
@@ -301,22 +299,65 @@ a.st-btn { color: inherit; text-decoration: none; }
 .st-chan b { display: flex; align-items: baseline; gap: 8px; font-size: 14px; font-weight: 600; }
 .st-chan b em { font: 500 11px var(--mono); font-style: normal; color: var(--gold2); }
 .st-chan small { display: block; margin-top: 1px; font-size: 11.5px; line-height: 1.5; color: var(--dim); }
-.st-chi { flex: none; width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; font: 700 15px var(--serif); font-style: normal; color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 4px 12px rgba(0, 0, 0, .3); }
-.st-chi.ali { background: linear-gradient(145deg, #3C8BFF, #1561E0); }
-.st-chi.wx { background: linear-gradient(145deg, #3FD07A, #10A852); }
+.st-chi { flex: none; width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; overflow: hidden; font: 700 15px var(--serif); font-style: normal; color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 4px 12px rgba(0, 0, 0, .3); }
+/* 支付寶、微信支付：照商標的品牌色＋白色標誌 */
+.st-chi.ali { border-radius: 24%; background: #009FE8; box-shadow: 0 4px 12px rgba(0, 0, 0, .3); }
+.st-chi.wx { border-radius: 24%; background: #2CB14D; box-shadow: 0 4px 12px rgba(0, 0, 0, .3); }
+#stroot svg.st-logo { display: block; width: 100%; height: 100%; fill: #fff; stroke: none; }
+.st-ok .st-chi.big { width: 64px; height: 64px; box-shadow: 0 10px 26px -6px rgba(0, 0, 0, .5); animation: stCoin 1.1s var(--spring); }
 .st-chi.card { background: linear-gradient(145deg, #8F9CFF, #5B63D6); }
 .st-chi.coin { color: #5A4520; background: radial-gradient(circle at 35% 30%, #FFF3D6, #E9D7AE 45%, #B8955A); }
 .st-chi.doc { background: linear-gradient(145deg, #6C7A93, #3E4A60); }
 .st-radio { flex: none; width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .25); transition: box-shadow .2s; }
 .st-chan[aria-checked="true"] .st-radio { box-shadow: inset 0 0 0 6px var(--gold); }
 
-/* 微信掃碼 */
-.st-qrbox { display: flex; align-items: center; gap: 16px; margin-top: 14px; padding: 14px; border-radius: 22px; background: rgba(255, 255, 255, .04); box-shadow: inset 0 0 0 1px var(--line2); }
-.st-qr { flex: none; width: 168px; height: 168px; padding: 8px; border-radius: 16px; background: #fff; }
-.st-qr svg { display: block; width: 100% !important; height: 100% !important; stroke: none; }
-.st-qrside small { display: block; font-size: 11.5px; color: var(--dim); }
-.st-qrside b { display: block; margin-top: 2px; font: 400 32px/1.1 var(--latin); color: var(--gold2); }
-.st-qrside span { display: block; margin-top: 8px; font: 500 10.5px var(--mono); color: var(--sub); }
+/* 官方掃碼付款：支付寶當面付、微信 Native */
+.st-qhead { display: flex; align-items: center; gap: 12px; margin-top: 2px; }
+.st-qhead .st-chi { width: 42px; height: 42px; border-radius: 24%; font-size: 18px; }
+.st-qhead > div { flex: 1; min-width: 0; }
+.st-qhead h2 { font-size: 17px; }
+.st-qhead .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-official { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px; border-radius: 12px; font-size: 11px; font-weight: 600; letter-spacing: .08em; color: var(--mint); background: rgba(143, 217, 192, .08); box-shadow: inset 0 0 0 1px rgba(143, 217, 192, .3); }
+.st-official::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+.st-scan { --bc: #009FE8; --glow: rgba(0, 159, 232, .26); position: relative; margin-top: 12px; padding: 20px 16px 14px; border-radius: 28px; text-align: center; overflow: hidden;
+  background: radial-gradient(90% 55% at 50% 0%, var(--glow), transparent 75%), linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .015));
+  box-shadow: inset 0 0 0 1px var(--line2); }
+.st-scan.wx { --bc: #2CB14D; --glow: rgba(44, 177, 77, .24); }
+.st-qrwrap { position: relative; display: inline-block; vertical-align: top; padding: 12px; border-radius: 22px; background: #fff; box-shadow: 0 20px 44px -14px var(--glow), 0 0 0 1px rgba(255, 255, 255, .5); transition: box-shadow .4s; }
+/* 取景框的四個角（只畫在 QR Code 外面，不會擋到碼） */
+.st-qrwrap::before { content: ""; position: absolute; inset: -9px; border: 2.5px solid var(--bc); border-radius: 30px; pointer-events: none;
+  -webkit-mask: linear-gradient(90deg, #000 0 22%, transparent 22% 78%, #000 78%), linear-gradient(#000 0 22%, transparent 22% 78%, #000 78%); -webkit-mask-composite: source-in;
+  mask: linear-gradient(90deg, #000 0 22%, transparent 22% 78%, #000 78%), linear-gradient(#000 0 22%, transparent 22% 78%, #000 78%); mask-composite: intersect;
+  animation: stFinder 2.4s ease-in-out infinite; }
+@keyframes stFinder { 50% { opacity: .4; transform: scale(1.02); } }
+.st-qrimg { display: block; image-rendering: pixelated; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
+.st-qrerr { display: grid; place-items: center; width: 196px; height: 196px; font-size: 12.5px; color: #6C7A93; }
+.st-qrlogo { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 24%; overflow: hidden; display: grid; place-items: center; font: 700 17px var(--serif); font-style: normal; color: #fff; background: var(--bc); box-shadow: 0 0 0 4px #fff, 0 2px 8px rgba(0, 0, 0, .18); pointer-events: none; }
+.st-qrok, .st-qrmask { position: absolute; inset: 0; z-index: 2; border-radius: 22px; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba(255, 255, 255, .95); color: #1A2233; animation: stFade .3s both; }
+.st-qrok i { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font: 700 26px/1 -apple-system, sans-serif; font-style: normal; color: #fff; background: var(--bc); box-shadow: 0 8px 20px -6px var(--bc); animation: stCoin .9s var(--spring); }
+.st-qrok b, .st-qrmask b { font: 600 15px var(--serif); letter-spacing: .06em; }
+.st-qrok button { height: 30px; padding: 0 12px; border-radius: 15px; font-size: 12px; color: #4A5568; box-shadow: inset 0 0 0 1px rgba(26, 34, 51, .15); }
+.st-qrmask button { height: 38px; padding: 0 18px; border-radius: 19px; font-size: 13.5px; font-weight: 700; color: #fff; background: #14192A; }
+.st-scan[data-k="scanned"]:not([data-show]) .st-qrok, .st-scan[data-k="expired"] .st-qrmask { display: flex; }
+.st-scan[data-k="scanned"] .st-qrwrap { box-shadow: 0 0 0 3px var(--mint), 0 20px 44px -14px rgba(143, 217, 192, .5); }
+.st-scan[data-k="scanned"] .st-qrwrap::before, .st-scan[data-k="expired"] .st-qrwrap::before { animation: none; opacity: 0; }
+.st-scanamt { display: flex; align-items: baseline; justify-content: center; gap: 8px; margin-top: 16px; }
+.st-scanamt small { font-size: 12px; color: var(--sub); }
+.st-scanamt b { font: 400 40px/1 var(--latin); color: var(--gold2); }
+.st-scanmeta { display: flex; justify-content: center; gap: 16px; margin-top: 8px; font: 500 11px var(--mono); color: var(--dim); }
+.st-scanmeta b { font-weight: 600; color: var(--sub); }
+.st-scanmeta .low b { color: var(--coral); }
+.st-qstate { display: flex; align-items: center; justify-content: center; gap: 9px; margin-top: 12px; padding: 11px 14px; border-radius: 16px; font-size: 13px; color: var(--sub); background: rgba(255, 255, 255, .035); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); transition: background .3s, color .3s, box-shadow .3s; }
+.st-qstate i { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .15); border-top-color: var(--gold); animation: stSpin .8s linear infinite; }
+.st-qstate[data-k="scanned"] { color: var(--ink); background: rgba(143, 217, 192, .1); box-shadow: inset 0 0 0 1px rgba(143, 217, 192, .35); }
+.st-qstate[data-k="scanned"] i { width: 9px; height: 9px; border: 0; background: var(--mint); animation: stPing 1.6s ease-out infinite; }
+.st-qstate[data-k="expired"] { color: var(--coral); background: rgba(240, 163, 154, .08); box-shadow: inset 0 0 0 1px rgba(240, 163, 154, .3); }
+.st-qstate[data-k="expired"] i { width: 8px; height: 8px; border: 0; background: var(--coral); animation: none; }
+@keyframes stPing { 0% { box-shadow: 0 0 0 0 rgba(143, 217, 192, .6); } 100% { box-shadow: 0 0 0 10px rgba(143, 217, 192, 0); } }
+.st-btn.pri.ali { color: #fff; background: linear-gradient(120deg, #2DB3F4, #009FE8); box-shadow: 0 10px 24px -10px rgba(0, 159, 232, .8); }
+.st-btnmark { flex: none; width: 24px; height: 24px; margin-left: -4px; }
+.st-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.st-link { display: block; margin: 8px auto 0; padding: 4px 8px; font-size: 12px; color: var(--sub); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(154, 170, 195, .35); }
 
 /* 打賞 */
 .st-tip { display: flex; gap: 14px; margin-top: 14px; padding: 14px; border-radius: 22px; background: rgba(255, 255, 255, .04); box-shadow: inset 0 0 0 1px var(--line2); }

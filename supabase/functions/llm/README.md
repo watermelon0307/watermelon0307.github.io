@@ -43,7 +43,7 @@ npx supabase functions deploy llm --project-ref lsgxrixqabdtlabjqyuz --no-verify
 | `STRIPE_WEBHOOK_SECRET` |  | Stripe Webhook 的簽章密鑰 |
 | `STRIPE_METHODS`、`STRIPE_CURRENCY`、`STRIPE_RATE` |  | 付款方式、收款幣別、匯率 |
 | `WARMTH_SITE_URL` |  | 付款完回到哪裡，預設 `https://watermelon0307.github.io/` |
-| `ALIPAY_APP_ID`、`ALIPAY_PRIVATE_KEY`、`ALIPAY_PUBLIC_KEY`、`ALIPAY_SANDBOX` |  | 支付寶官方（見第四節 A） |
+| `ALIPAY_APP_ID`、`ALIPAY_PRIVATE_KEY`、`ALIPAY_PUBLIC_KEY`、`ALIPAY_SANDBOX`、`ALIPAY_MODE` |  | 支付寶官方（見第四節 A） |
 | `WECHAT_MCH_ID`、`WECHAT_APP_ID`、`WECHAT_API_V3_KEY`、`WECHAT_PRIVATE_KEY`、`WECHAT_CERT_SERIAL`、`WECHAT_PAY_PUBLIC_KEY`、`WECHAT_PAY_PUBLIC_KEY_ID`、`WECHAT_H5` |  | 微信支付官方（見第四節 B） |
 | `WARMTH_NOTIFY_URL` |  | 有人付款等確認、有新回報時通知你 |
 
@@ -58,22 +58,25 @@ npx supabase functions deploy llm --project-ref lsgxrixqabdtlabjqyuz --no-verify
 
 | 方式 | 你需要什麼 | 開通 |
 | --- | --- | --- |
-| **支付寶官方** | 支付寶開放平台的應用（要開通「電腦網站支付」「手機網站支付」，通常要營業執照；先用沙箱測） | 付完自動開通 |
-| **微信支付官方** | 微信支付商戶號（要營業執照）＋APIv3 | 付完自動開通 |
+| **支付寶官方** | 支付寶開放平台的應用：簽「**當面付**」就能在商城裡掃碼付款；想跳到支付寶網站付款再簽「電腦網站支付」「手機網站支付」（通常要營業執照；先用沙箱測） | 付完自動開通 |
+| **微信支付官方** | 微信支付商戶號（要營業執照）＋APIv3，開通「**Native 支付**」就能在商城裡掃碼付款 | 付完自動開通 |
 | **打賞**（沒有商戶號時） | 你自己的支付寶／微信**個人收款碼** | 你在營運後台核對後開通 |
 | Stripe | Stripe 帳號（卡、支付寶、微信支付） | 付完自動開通 |
 
-### A. 支付寶官方
+### A. 支付寶官方（掃碼付款）
 
-1. [支付寶開放平台](https://open.alipay.com) 建一個「網頁／移動應用」，加上「電腦網站支付」與「手機網站支付」產品並簽約。
+1. [支付寶開放平台](https://open.alipay.com) 建一個「網頁／移動應用」，加上「**當面付**」產品並簽約：商城會直接顯示支付寶的 QR Code，使用者用支付寶「掃一掃」付款。
+   想讓使用者改成跳到支付寶網站付款，再加「電腦網站支付」「手機網站支付」（沒有當面付時會自動用這兩個）。
 2. 介面加簽方式選「**公鑰**」（不是證書）、演算法 RSA2：用支付寶的密鑰工具產生**應用私鑰／應用公鑰**，把應用公鑰貼回開放平台，平台會給你**支付寶公鑰**。
 3. Supabase Secrets：
    - `ALIPAY_APP_ID`：應用的 APPID
    - `ALIPAY_PRIVATE_KEY`：應用**私鑰**（PKCS#1 或 PKCS#8 都可以，貼 base64 或整段都行）
    - `ALIPAY_PUBLIC_KEY`：**支付寶公鑰**（不是你的應用公鑰）
-4. 先測試：開放平台的**沙箱**應用（個人也能用），另外加 `ALIPAY_SANDBOX` = `1`，用沙箱買家帳號付款。測好再換正式的 APPID 與金鑰、拿掉 `ALIPAY_SANDBOX`。
+   - `ALIPAY_MODE`（選填）：`auto`（預設：先用當面付顯示 QR Code，當面付沒開通或失敗就改跳網站支付）｜`qr`（只用掃碼，失敗就報錯）｜`page`（只用網站支付）
+4. 先測試：開放平台的**沙箱**應用（個人也能用），另外加 `ALIPAY_SANDBOX` = `1`，用沙箱版支付寶 App 的買家帳號掃碼付款。測好再換正式的 APPID 與金鑰、拿掉 `ALIPAY_SANDBOX`。
 
-付款網址會自動帶上非同步通知 `…/functions/v1/llm/pay/alipay/notify`；電腦開電腦網站支付，手機開手機網站支付。
+使用者看到的：QR Code（中間有支付寶標誌）、金額、訂單代碼、30 分鐘倒數。掃了碼還沒付會變成「已掃碼，請在手機上按確認付款」；付完自動開通（支付寶的非同步通知 `…/functions/v1/llm/pay/alipay/notify`，加上面板開著時每 5 秒向支付寶查一次）。過期了按「重新產生」。
+在手機上多一個「打開支付寶付款」按鈕（用同一個 QR Code 網址交給支付寶 App），也可以長按 QR Code 存圖、在支付寶掃一掃裡選相簿。
 
 ### B. 微信支付官方
 
@@ -81,7 +84,7 @@ npx supabase functions deploy llm --project-ref lsgxrixqabdtlabjqyuz --no-verify
 2. 帳戶中心 → API 安全：設定 **APIv3 金鑰**（32 字）、申請**商戶 API 證書**（得到 `apiclient_key.pem` 與證書序號）、申請**微信支付公鑰**（得到公鑰與它的 ID，`PUB_KEY_ID_…`）。
 3. Supabase Secrets：`WECHAT_MCH_ID`、`WECHAT_APP_ID`、`WECHAT_API_V3_KEY`、`WECHAT_PRIVATE_KEY`（apiclient_key.pem 整段）、`WECHAT_CERT_SERIAL`、`WECHAT_PAY_PUBLIC_KEY`、`WECHAT_PAY_PUBLIC_KEY_ID`；開了 H5 再加 `WECHAT_H5` = `1`。
 
-電腦上會顯示 QR Code 讓使用者用微信掃；付款通知 `…/functions/v1/llm/pay/wechat/notify` 會驗簽章、解密、核對金額才開通。只支援「微信支付公鑰」的驗簽方式（舊的平台證書模式請到商戶平台改申請公鑰）。
+商城裡會顯示微信的 QR Code（中間有微信標誌、30 分鐘倒數）讓使用者用微信「掃一掃」付款；手機上沒開 H5 時也是 QR Code，長按存圖後在掃一掃裡選相簿，或用另一支手機掃。付款通知 `…/functions/v1/llm/pay/wechat/notify` 會驗簽章、解密、核對金額才開通；面板開著時也會每 5 秒向微信查一次。微信的 Native 支付查不到「已掃碼」這一步，所以只會從「等待付款」直接變成開通。只支援「微信支付公鑰」的驗簽方式（舊的平台證書模式請到商戶平台改申請公鑰）。
 
 ### C. 打賞（還沒有商戶號時就用這個）
 
@@ -105,6 +108,7 @@ npx supabase functions deploy llm --project-ref lsgxrixqabdtlabjqyuz --no-verify
 - 付款平台的通知都會**驗簽章**、**核對金額與幣別**，對不上不開通；同一個通知重送不會重複開通。
 - 使用者取消了訂單、之後才付錢：付款平台確認收到錢，照樣開通（不會收了錢不給東西）。
 - 「我付好了，檢查一下」會直接去問支付寶／微信這筆付了沒（通知沒送到也不會卡住）。
+- QR Code 過期按「重新產生」、或按「換一種付款方式」時，會先問一次付款平台：已經付了就直接開通，沒付才取消舊訂單。
 
 ## 五、營運後台 /ops/
 
@@ -152,6 +156,7 @@ curl -X POST https://lsgxrixqabdtlabjqyuz.supabase.co/functions/v1/llm/admin/gra
 
 - **算成本**：用你選的模型，實際聊滿一天（尤其無垠日卡的 500 點）看花多少錢。點數規則和額度在 `index.ts` 頂端，改完重新部署即可。
 - 退款：在支付寶／微信／Stripe 退款後，記得到 Table Editor 把對應的會員、虹幣改回來（目前不會自動扣回）。
-- 支付寶、微信官方付款在這裡只用自己產生的測試金鑰驗過簽章與流程，**還沒在真的商戶帳號上跑過**：先用支付寶沙箱、微信的小額真實訂單各試一次。
+- 商城裡的支付寶、微信支付標誌是照營運方提供的商標圖描成向量（在 `os/store.js` 的 `PAYMARK`）；正式上線前可以換成兩家官方品牌資源的標誌檔，並照它們的品牌規範使用。
+- 支付寶、微信官方付款在這裡只用自己產生的測試金鑰和模擬的付款平台驗過簽章與流程，**還沒在真的商戶帳號上跑過**：先用支付寶沙箱、微信的小額真實訂單各試一次（包括電腦掃碼、手機上的「打開支付寶付款」、存圖後從相簿掃）。
 - 「虹幣錢包」App 裡的虹幣是本機的遊戲幣（送角色禮物用），和帳號虹幣分開；要不要合併還沒決定。
 - 「主動訊息」目前算在基礎聊天裡；「語音分鐘」「AI 生圖」走另外的服務，還沒計量。

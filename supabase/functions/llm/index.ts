@@ -20,15 +20,16 @@
 //   STRIPE_METHODS       選填：付款方式，逗號分隔（預設 card,alipay,wechat_pay；你的 Stripe 帳號沒開的要拿掉）
 //   STRIPE_CURRENCY      選填：收款幣別（預設 cny）。不是人民幣時要設 STRIPE_RATE（1 元人民幣＝多少這個幣別，例如 cad 設 0.19）
 //   WARMTH_SITE_URL      選填：付款完回到哪裡（預設 https://watermelon0307.github.io/）
-//   ── 支付寶官方（電腦網站支付／手機網站支付；要有支付寶開放平台的應用，沙箱也可以）
+//   ── 支付寶官方（當面付「掃碼支付」，或電腦網站支付／手機網站支付；要有支付寶開放平台的應用，沙箱也可以）
 //   ALIPAY_APP_ID        應用 APPID
 //   ALIPAY_PRIVATE_KEY   應用私鑰（RSA2，PKCS#1 或 PKCS#8 都可以，貼 base64 或整段 PEM）
 //   ALIPAY_PUBLIC_KEY    支付寶公鑰（不是應用公鑰）
 //   ALIPAY_SANDBOX       選填：1＝用支付寶沙箱測試
+//   ALIPAY_MODE          選填：auto（預設：先用當面付在 App 裡顯示 QR Code，沒開通當面付就改跳網站支付）｜qr（只用掃碼）｜page（只用網站支付）
 //   ── 微信支付官方（APIv3；Native 掃碼，H5 要另外申請）
 //   WECHAT_MCH_ID、WECHAT_APP_ID、WECHAT_API_V3_KEY（32 字）、WECHAT_PRIVATE_KEY（apiclient_key.pem）、WECHAT_CERT_SERIAL（商戶證書序號）
 //   WECHAT_PAY_PUBLIC_KEY、WECHAT_PAY_PUBLIC_KEY_ID（微信支付公鑰與它的 ID，PUB_KEY_ID_…）
-//   WECHAT_H5            選填：1＝手機瀏覽器用 H5 支付（要先在商戶平台開通）
+//   WECHAT_H5            選填：1＝手機瀏覽器用 H5 支付（要先在商戶平台開通）；沒開就一律顯示 Native 掃碼的 QR Code
 //   ── 打賞（沒有商戶號時）：在營運後台上傳自己的支付寶／微信收款碼，使用者付完按「我付好了」，你確認後開通
 //   WARMTH_NOTIFY_URL    選填：有人付款等確認、有新的錯誤回報時通知你（Discord／Slack Webhook，或含 {text} 的網址，例如 Bark）
 //   WARMTH_ORIGINS       選填：允許呼叫的網站，逗號分隔（預設 https://watermelon0307.github.io）
@@ -61,7 +62,7 @@
 //   GET  /llm/admin/ping｜stats｜orders?status=｜feedback?status=｜feedback/shot?id=   營運後台（標頭 x-admin-token）
 //   POST /llm/admin/reject｜feedback/reply｜tip
 
-const VERSION = 3;
+const VERSION = 4;
 
 // ---------- 等級與額度 ----------
 // 每天的額度（點）。日卡＝那個等級的一天，24 小時一組，不因跨過午夜重置。
@@ -338,7 +339,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   const CHANNELS = ["alipay", "wechat", "stripe", "tip_alipay", "tip_wechat", "manual"] as const;
   async function payInfo() {
     const t = await tipConf().catch(() => null);
-    return { alipay: aliOn(), wechat: wxOn(), wechatH5: wxOn() && get("WECHAT_H5") === "1", stripe: stripeOn(), tipAlipay: !!(t && t.alipay), tipWechat: !!(t && t.wechat), tipName: (t && t.name) || "", note: get("WARMTH_PAY_NOTE") || "" };
+    return { alipay: aliOn(), alipayQR: aliOn() && (get("ALIPAY_MODE") || "auto").toLowerCase() !== "page", wechat: wxOn(), wechatH5: wxOn() && get("WECHAT_H5") === "1", stripe: stripeOn(), tipAlipay: !!(t && t.alipay), tipWechat: !!(t && t.wechat), tipName: (t && t.name) || "", note: get("WARMTH_PAY_NOTE") || "" };
   }
   function clientIp(req: Request) { return (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || ""; }
   async function order(req: Request, who: { uid: string }) {
@@ -361,7 +362,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const pay: Record<string, unknown> = { channel: ch, note: info.note };
     try {
       if (ch === "stripe") pay.url = await stripeCheckout({ code: o.code, title: pr.title, amount: pr.amount });
-      else if (ch === "alipay") pay.url = await alipayStart({ code: o.code, title: pr.title, amount: pr.amount }, mobile);
+      else if (ch === "alipay") Object.assign(pay, await alipayStart({ code: o.code, title: pr.title, amount: pr.amount }, mobile));
       else if (ch === "wechat") Object.assign(pay, await wechatStart({ code: o.code, title: pr.title, amount: pr.amount }, mobile && info.wechatH5 ? (clientIp(req) || "127.0.0.1") : null));
       else if (ch.startsWith("tip_")) { pay.tip = ch.slice(4); pay.name = info.tipName; }
     } catch (e: any) {
@@ -394,7 +395,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const o = rows && rows[0];
     if (!o) return json(req, 404, { error: "找不到這筆訂單" });
     if (o.status === "paid") return json(req, 200, { status: "paid" });
-    let q: { paid: boolean; amount?: number; ref?: string; currency?: string } = { paid: false };
+    let q: { paid: boolean; amount?: number; ref?: string; currency?: string; scanned?: boolean } = { paid: false };
     try {
       if (o.channel === "alipay" && aliOn()) q = await alipayQuery(o.code);
       else if (o.channel === "wechat" && wxOn()) q = await wechatQuery(o.code);
@@ -403,7 +404,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       const r = await gatewayPaid(o.code, Number(q.amount), (o.channel === "wechat" ? "wechat " : "alipay ") + (q.ref || "query"), q.currency);
       if (r === "ok" || r === "already") return json(req, 200, { status: "paid" });
     }
-    return json(req, 200, { status: o.status });
+    return json(req, 200, { status: o.status, scanned: !!q.scanned });   // scanned：已經掃了碼、正在手機上付款
   }
   async function walletOf(uid: string) {
     const w = await db("warmth_wallets?user_id=eq." + uid + "&select=coins");
@@ -500,11 +501,35 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     p.sign = await rsaSign(get("ALIPAY_PRIVATE_KEY"), aliContent(p, false));
     return p;
   }
-  async function alipayStart(o: { code: string; title: string; amount: number }, mobile: boolean) {
-    const biz: Record<string, unknown> = { out_trade_no: o.code, total_amount: o.amount.toFixed(2), subject: ("餘溫 WARMTH · " + o.title).slice(0, 120), product_code: mobile ? "QUICK_WAP_WAY" : "FAST_INSTANT_TRADE_PAY", timeout_express: "30m" };
+  // 呼叫支付寶的 API（伺服器對伺服器）：回傳驗過簽章的 xxx_response 那一段
+  async function aliCall(method: string, biz: Record<string, unknown>, extra: Record<string, string> = {}) {
+    const p = await aliParams(method, biz, extra);
+    const r = await fx(aliGate(), { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded;charset=utf-8" }, body: new URLSearchParams(p).toString() });
+    const t = await r.text(), node = method.replace(/\./g, "_") + "_response";
+    let j: any; try { j = JSON.parse(t); } catch { return null; }
+    const n = j && j[node]; if (!n) return null;
+    // 回應的簽章簽的是 response 那一段的原文；成功的回應一定要驗過，錯誤回應沒簽章也照實回報（只拿來判斷要不要改用網站支付）
+    const i = t.indexOf('"' + node + '"'), si = t.lastIndexOf('"sign"');
+    if (i < 0 || si < 0 || !j.sign) return n.code === "10000" ? null : n;
+    const rawNode = t.slice(t.indexOf("{", i), t.lastIndexOf("}", si) + 1);
+    if (!(await rsaVerify(get("ALIPAY_PUBLIC_KEY"), rawNode, j.sign))) { console.error("[llm] 支付寶回應：簽章不對", method); return null; }
+    return n;
+  }
+  // 付款：auto＝先試當面付（App 裡顯示 QR Code 讓使用者用支付寶掃），沒開通當面付就改跳電腦／手機網站支付
+  async function alipayStart(o: { code: string; title: string; amount: number }, mobile: boolean): Promise<{ qr?: string; url?: string; expires?: number }> {
+    const mode = (get("ALIPAY_MODE") || "auto").toLowerCase(), subject = ("餘溫 WARMTH · " + o.title).slice(0, 120);
+    if (mode !== "page") {
+      let n: any = null;
+      try { n = await aliCall("alipay.trade.precreate", { out_trade_no: o.code, total_amount: o.amount.toFixed(2), subject, timeout_express: "30m" }, { notify_url: fnBase() + "/pay/alipay/notify" }); }
+      catch (e: any) { if (mode === "qr") throw e; console.error("[llm] 支付寶當面付：", e && e.message); }
+      if (n && n.code === "10000" && n.qr_code) return { qr: String(n.qr_code), expires: Date.now() + 30 * 60_000 };
+      if (mode === "qr") throw new Error("支付寶當面付沒有成功：" + ((n && (n.sub_msg || n.msg)) || "沒有回應"));
+      if (n) console.error("[llm] 支付寶當面付沒有成功，改用網站支付：", n.sub_code || n.code, n.sub_msg || n.msg);
+    }
+    const biz: Record<string, unknown> = { out_trade_no: o.code, total_amount: o.amount.toFixed(2), subject, product_code: mobile ? "QUICK_WAP_WAY" : "FAST_INSTANT_TRADE_PAY", timeout_express: "30m" };
     if (mobile) biz.quit_url = siteUrl() + "?unpaid=" + o.code;
     const p = await aliParams(mobile ? "alipay.trade.wap.pay" : "alipay.trade.page.pay", biz, { return_url: siteUrl() + "?paid=" + o.code, notify_url: fnBase() + "/pay/alipay/notify" });
-    return aliGate() + "?" + new URLSearchParams(p).toString();
+    return { url: aliGate() + "?" + new URLSearchParams(p).toString() };
   }
   async function alipayNotify(req: Request) {
     if (!aliOn()) return text(503, "fail");
@@ -516,17 +541,10 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     return text(200, "success");                                               // 回 success，支付寶才不會一直重送
   }
   async function alipayQuery(code: string) {
-    const p = await aliParams("alipay.trade.query", { out_trade_no: code });
-    const r = await fx(aliGate(), { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded;charset=utf-8" }, body: new URLSearchParams(p).toString() });
-    const t = await r.text(), node = "alipay_trade_query_response";
-    let j: any; try { j = JSON.parse(t); } catch { return { paid: false }; }
-    // 回應的簽章簽的是 response 那一段的原文
-    const i = t.indexOf('"' + node + '"'), si = t.lastIndexOf('"sign"');
-    if (i < 0 || si < 0 || !j.sign) return { paid: false };
-    const rawNode = t.slice(t.indexOf("{", i), t.lastIndexOf("}", si) + 1);
-    if (!(await rsaVerify(get("ALIPAY_PUBLIC_KEY"), rawNode, j.sign))) { console.error("[llm] 支付寶查詢：簽章不對"); return { paid: false }; }
-    const n = j[node] || {};
-    return { paid: n.code === "10000" && (n.trade_status === "TRADE_SUCCESS" || n.trade_status === "TRADE_FINISHED"), amount: Number(n.total_amount), ref: String(n.trade_no || "") };
+    const n = await aliCall("alipay.trade.query", { out_trade_no: code });
+    if (!n) return { paid: false };
+    // 當面付：使用者掃了碼、還沒按付款時是 WAIT_BUYER_PAY
+    return { paid: n.code === "10000" && (n.trade_status === "TRADE_SUCCESS" || n.trade_status === "TRADE_FINISHED"), scanned: n.code === "10000" && n.trade_status === "WAIT_BUYER_PAY", amount: Number(n.total_amount), ref: String(n.trade_no || "") };
   }
 
   // ---------- 微信支付 APIv3（Native 掃碼、H5） ----------
@@ -557,7 +575,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     if (r.status !== 200 || !r.j) throw new Error("微信支付 " + r.status + " " + ((r.j && (r.j.message || r.j.code)) || ""));
     if (h5ip) { if (!r.j.h5_url) throw new Error("微信支付沒有回 h5_url"); return { url: r.j.h5_url + "&redirect_url=" + encodeURIComponent(siteUrl() + "?paid=" + o.code) }; }
     if (!r.j.code_url) throw new Error("微信支付沒有回 code_url");
-    return { qr: String(r.j.code_url) };
+    return { qr: String(r.j.code_url), expires: Date.now() + 30 * 60_000 };
   }
   async function wxDecrypt(res: { ciphertext: string; nonce: string; associated_data?: string }) {
     const key = await crypto.subtle.importKey("raw", enc.encode(get("WECHAT_API_V3_KEY")), "AES-GCM", false, ["decrypt"]);
@@ -578,7 +596,8 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   async function wechatQuery(code: string) {
     const r = await wxFetch("GET", "/v3/pay/transactions/out-trade-no/" + encodeURIComponent(code) + "?mchid=" + encodeURIComponent(get("WECHAT_MCH_ID")));
     if (r.status !== 200 || !r.j || !r.okSig) return { paid: false };
-    return { paid: r.j.trade_state === "SUCCESS", amount: Number(r.j.amount && r.j.amount.total || 0) / 100, ref: String(r.j.transaction_id || ""), currency: r.j.amount && r.j.amount.currency };
+    // USERPAYING 只有付款碼支付才會回；Native 掃碼通常直接從 NOTPAY 變成 SUCCESS，所以「已掃碼」主要是支付寶在用
+    return { paid: r.j.trade_state === "SUCCESS", scanned: r.j.trade_state === "USERPAYING", amount: Number(r.j.amount && r.j.amount.total || 0) / 100, ref: String(r.j.transaction_id || ""), currency: r.j.amount && r.j.amount.currency };
   }
   // 付款平台說收到錢了：金額、幣別都對得上才開通
   async function gatewayPaid(code: string, paidCny: number, note: string, currency?: string) {

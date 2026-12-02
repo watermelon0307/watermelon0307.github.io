@@ -358,14 +358,26 @@
   // 付款方式：照後端開了哪些來列
   var CH = {
     coins: { n: '虹幣', s: '用帳號裡的虹幣，馬上開通', i: 'coin', g: '虹' },
-    alipay: { n: '支付寶', s: '跳到支付寶付款，付完自動開通', i: 'ali', g: '支' },
-    wechat: { n: '微信支付', s: MOBILE ? '用微信付款，付完自動開通' : '用微信掃 QR Code，付完自動開通', i: 'wx', g: '微' },
+    alipay: { n: '支付寶', s: '支付寶官方付款，付完自動開通', i: 'ali', g: '支' },
+    wechat: { n: '微信支付', s: '微信官方付款，付完自動開通', i: 'wx', g: '微' },
     stripe: { n: '信用卡', s: '卡、支付寶、微信支付（Stripe）', i: 'card', g: '卡' },
     tip_alipay: { n: '支付寶打賞', s: '掃營運方的收款碼，確認後開通（通常 24 小時內）', i: 'ali', g: '支' },
     tip_wechat: { n: '微信打賞', s: '掃營運方的收款碼，確認後開通（通常 24 小時內）', i: 'wx', g: '微' },
     manual: { n: '先建立訂單', s: '線上付款還沒開放：先拿到訂單代碼', i: 'doc', g: '單' }
   };
+  // 支付寶、微信支付的標誌：照營運方提供的商標圖描成向量（白色圖形；底色是外框的品牌色）
+  var PAYMARK = {
+    ali: '<svg class="st-logo" viewBox="0 0 100 100" aria-hidden="true"><path fill-rule="evenodd" d="M24 83.2C16.4 81.9 10.1 77 8.2 71C5.9 63.5 9.1 55.3 16 51.2C20.1 48.8 22.6 48.3 28.9 48.3C35.9 48.3 41.4 49.3 52.4 52.6C54.7 53.3 56.8 53.9 57 53.9C58 53.9 63.4 41.1 62.7 40.4C62.6 40.3 53.9 40.2 43.4 40.1L24.3 40L24.1 38.9C23.6 36.5 23 36.7 33.7 36.5C40.5 36.4 43.3 36.2 43.6 35.9C44.1 35.4 44.1 29.8 43.6 29.3C43.4 29.1 39.9 29 31.9 29C25.7 29.1 20.4 29 20.2 28.9C19.8 28.6 19.4 26.4 19.7 25.7C19.8 25.3 21.7 25.2 31.7 25.2C41.4 25.2 43.6 25.2 43.9 24.8C44.1 24.5 44.2 22.7 44.2 19.3C44.2 14.7 44.2 14.1 44.7 13.8C45.3 13.3 53.9 13.1 55 13.5C55.4 13.7 55.5 14.5 55.5 18.8C55.5 21.5 55.6 24.1 55.7 24.5L55.9 25.2L67.6 25.3L79.4 25.4L79.5 27.1C79.6 28.4 79.5 28.8 79 28.9C78.7 29 73.4 29 67.3 29C57.6 28.9 56 29 55.8 29.4C55.3 30.1 55.4 35.6 55.9 36.1C56.1 36.4 58.7 36.5 65.5 36.5C70.6 36.5 74.8 36.6 74.9 36.7C75.4 37.5 71.5 48.1 68.6 53.9C67.8 55.6 67.2 57.1 67.3 57.3C67.6 57.8 71.6 59.3 80.4 62.3C88.6 65.1 94.1 66.8 98.6 67.8L99.5 68L99.5 75.6L99.5 83.1L98.8 82.8C98.4 82.6 95.8 81.4 93 80.2C90.1 79 86.6 77.5 85.2 76.9C83.8 76.3 80.6 74.9 78.1 73.9C75.7 72.8 71.3 70.9 68.5 69.6C65.7 68.3 62.8 67.1 62.1 66.8L60.9 66.3L57 70.2C49.5 77.5 43 81.2 34.8 82.9C32.5 83.4 26 83.6 24 83.2ZM31.7 76.5C36.3 75.5 40.6 73.3 45.3 69.3C48.1 67 52 62.7 51.9 62.1C51.6 61.1 41.1 56.6 35.9 55.2C31.8 54.1 23.4 54 20.3 54.9C12.1 57.4 8.6 63.7 11.8 70C14.5 75.3 23.4 78.3 31.7 76.5Z"/></svg>',
+    wx: '<svg class="st-logo" viewBox="0 0 100 100" aria-hidden="true"><path fill-rule="evenodd" d="M26.8 80.8C25.9 80.5 25.9 79.8 27.1 75.5C27.5 73.9 27.9 72.5 27.9 72.2C27.9 71.5 27.2 70.7 25.9 69.7C21.2 66.1 17.1 60.2 15.6 54.8C11.8 40.7 20.5 26.7 36.6 21.1C42.7 19 50.5 18.4 57.3 19.5C63.3 20.5 69.2 23 73.8 26.6C75.3 27.7 78.1 30.4 78.4 31C78.6 31.4 79.8 30.9 66.2 36.9C63.4 38.1 60.1 39.6 58.8 40.2C57.5 40.8 55.9 41.5 55.3 41.7C53.8 42.4 52 43.2 48 45C43.1 47.2 42.5 47.4 41.5 47.2C40.5 47.1 40.3 47 36.7 44.4C31.6 40.8 31.8 40.9 31 41.5C30.5 41.9 30.5 42.6 31 43.6C31.6 44.7 34.9 52.1 36.3 55.1C37.1 57.1 37.7 57.9 38.4 58.2C39.5 58.7 39.6 58.6 45.5 55.2C47.8 53.9 50.4 52.4 54.8 49.9C56.4 49 59 47.5 60.6 46.5C62.2 45.6 64.6 44.2 65.9 43.5C67.2 42.7 69.6 41.4 71.2 40.4C78.3 36.2 81 34.8 81.2 34.9C81.6 35 83.2 38.2 83.9 40.2C85.3 44.3 85.6 49 84.7 53.1C83.2 60.3 78.4 67 71.7 71.3C68.2 73.6 63.1 75.7 59.1 76.5C55.1 77.4 54.8 77.4 50.1 77.4C45.1 77.4 43.4 77.2 39.4 76.2C36.8 75.5 37 75.5 30.8 79.1C27.2 81.1 27.4 81 26.8 80.8Z"/></svg>'
+  };
+  function chip(m, cls) { return '<i class="st-chi ' + m.i + (cls ? ' ' + cls : '') + '">' + (PAYMARK[m.i] || m.g) + '</i>'; }
   function payInfo() { return DATA.pay || (S.wallet && S.wallet.pay) || {}; }
+  function chanSub(c) {
+    var p = payInfo();
+    if (c === 'alipay') return p.alipayQR === false ? '跳到支付寶付款，付完自動開通' : MOBILE ? '打開支付寶付款，或掃 QR Code，付完自動開通' : '用支付寶掃 QR Code，付完自動開通';
+    if (c === 'wechat') return MOBILE && p.wechatH5 ? '跳到微信付款，付完自動開通' : '用微信掃 QR Code，付完自動開通';
+    return CH[c].s;
+  }
   function channels(kind) {
     var p = payInfo(), l = [];
     if (kind !== 'coins') l.push('coins');
@@ -393,7 +405,7 @@
       '<div class="st-h" style="margin:16px 2px 8px"><b style="font-size:18px">Pay <i>with</i></b><small>付款方式</small></div>' +
       '<div class="st-chans" role="radiogroup" aria-label="付款方式">' + list.map(function (c) {
         var m = CH[c], dis = !can(c);
-        return '<button type="button" class="st-chan" role="radio" aria-checked="' + (c === def) + '" data-s="chan" data-c="' + c + '"' + (dis ? ' disabled' : '') + '><i class="st-chi ' + m.i + '">' + m.g + '</i><span><b>' + m.n + (c === 'coins' ? '<em>' + (bal == null ? '' : '餘額 ' + bal.toLocaleString('en-US')) + '</em>' : '') + '</b><small>' + (dis ? '虹幣不夠（要 ' + cost.toLocaleString('en-US') + '）' : m.s) + '</small></span><em class="st-radio"></em></button>';
+        return '<button type="button" class="st-chan" role="radio" aria-checked="' + (c === def) + '" data-s="chan" data-c="' + c + '"' + (dis ? ' disabled' : '') + '>' + chip(m) + '<span><b>' + m.n + (c === 'coins' ? '<em>' + (bal == null ? '' : '餘額 ' + bal.toLocaleString('en-US')) + '</em>' : '') + '</b><small>' + (dis ? '虹幣不夠（要 ' + cost.toLocaleString('en-US') + '）' : chanSub(c)) + '</small></span><em class="st-radio"></em></button>';
       }).join('') + '</div>' +
       '<button type="button" class="st-btn pri" id="stpaybtn" data-s="pay">' + esc(payLabel(def, pr, cost)) + '</button>' +
       (list.indexOf('coins') >= 0 && !can('coins') ? '<button type="button" class="st-btn" data-s="tab" data-t="topup">虹幣不夠，去充值</button>' : '') +
@@ -415,7 +427,7 @@
       var ord = r.order, p = r.pay || {};
       S.orders = null;
       if (p.url) goPay(ord, p.url, o.ch);
-      else if (p.qr) wechatQR(ord, p.qr);
+      else if (p.qr) qrSheet(ord, p.qr, o.ch, p.expires);
       else if (p.tip) tipSheet(ord, p.tip, p.name);
       else manualSheet(ord, p.note);
     }).catch(function (e) { btn.disabled = false; btn.textContent = '再試一次'; toast(e && e.message ? e.message : '沒有建立成功'); });
@@ -423,22 +435,76 @@
   // 支付寶、微信 H5、Stripe：整個頁面跳去付款，付完回到餘溫（網址帶 ?paid=訂單代碼），商城會自己打開等開通
   function goPay(o, url, ch) {
     var nm = ch === 'alipay' ? '支付寶' : ch === 'wechat' ? '微信支付' : '付款頁面';
-    openSheet('<div class="st-grab"></div><div class="st-ok"><span class="st-coin go">' + (ch === 'alipay' ? '支' : ch === 'wechat' ? '微' : '卡') + '</span><b>正在前往' + nm + '</b><p>' + esc(o.title) + ' · ¥' + o.amount + '<br>訂單 ' + esc(o.code) + '</p></div>' +
+    openSheet('<div class="st-grab"></div><div class="st-ok">' + (ch === 'alipay' || ch === 'wechat' ? chip(CH[ch], 'big') : '<span class="st-coin go">卡</span>') + '<b>正在前往' + nm + '</b><p>' + esc(o.title) + ' · ¥' + o.amount + '<br>訂單 ' + esc(o.code) + '</p></div>' +
       '<a class="st-btn pri" href="' + esc(url) + '" target="_top" rel="noopener">沒有跳過去？點這裡</a>' +
       '<p class="st-note">付完會自動回到餘溫並開通。如果付了錢卻沒有開通，到「我的」按訂單旁的「檢查」，或把訂單代碼給營運方。</p>', '前往付款');
     setTimeout(function () { try { TOP.location.href = url; } catch (e) { location.href = url; } }, 700);
   }
-  function qrSvg(text) {
-    try { var q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch (e) { return ''; }
+  // ---------- 官方掃碼付款（支付寶當面付、微信 Native） ----------
+  // QR Code 做成圖片：手機上可以長按存到相簿；每一格剛好對齊螢幕像素，掃起來最清楚。
+  // 中間放付款平台的小標誌（用最高的容錯等級 H，蓋掉中間一小塊也掃得到；碼太密就不放）
+  function qrImg(text, css, mark) {
+    try {
+      var q = window.qrcode(0, 'H'); q.addData(text); q.make();
+      var n = q.getModuleCount(), d = Math.min(3, Math.max(1, Math.round(window.devicePixelRatio || 1))), c = Math.max(2, Math.round(css * d / (n + 4))), w = (n + 4) * c / d;
+      return '<img class="st-qrimg" src="' + q.createDataURL(c, 2 * c) + '" width="' + w + '" height="' + w + '" alt="付款 QR Code">' + (mark && n <= 41 ? '<i class="st-qrlogo">' + mark + '</i>' : '');
+    } catch (e) { return '<span class="st-qrerr">QR Code 畫不出來<br>請換一種付款方式</span>'; }
   }
-  function wechatQR(o, code) {
-    openSheet('<div class="st-grab"></div><h2>微信掃碼付款</h2><p class="sub">' + esc(o.title) + '</p>' +
-      '<div class="st-qrbox"><div class="st-qr">' + qrSvg(code) + '</div><div class="st-qrside"><small>請付</small><b class="num">¥' + Number(o.amount).toFixed(2) + '</b><span>訂單 ' + esc(o.code) + '</span></div></div>' +
-      '<p class="st-note" style="text-align:center">用微信「掃一掃」掃這個碼。' + (MOBILE ? '在手機上：截圖存到相簿，再在微信「掃一掃」右上角選相簿。' : '') + '30 分鐘內有效。</p>' +
-      '<div class="st-wait"><i></i>等待付款…付完會自動開通</div>' +
-      '<button type="button" class="st-btn" data-s="check" data-v="' + esc(o.code) + '">我付好了，檢查一下</button>' +
-      '<button type="button" class="st-btn" data-s="cancel" data-v="' + esc(o.code) + '">取消這筆訂單</button>', '微信掃碼付款');
-    watchOrder(o.code, true);
+  var QRM = { alipay: { n: '支付寶', g: '支', i: 'ali' }, wechat: { n: '微信', g: '微', i: 'wx' } }, qrT = 0;
+  function qrMsg(k, m) {
+    return k === 'scanned' ? '已掃碼，請在手機上按「確認付款」' : k === 'expired' ? '這張 QR Code 過期了，重新產生一張再付' : '打開' + m.n + '「掃一掃」，對準上面的 QR Code';
+  }
+  function qrSheet(o, code, ch, expires) {
+    var m = QRM[ch] || QRM.wechat, c = esc(o.code);
+    var link = MOBILE && ch === 'alipay' && /^https:\/\/qr\.alipay\.com\//i.test(code) ? code : '';   // 手機上：這個網址會交給支付寶 App 打開
+    clearInterval(qrT);
+    S.qr = { code: o.code, exp: +expires || Date.now() + 30 * 60000, k: 'wait', m: m };
+    openSheet('<div class="st-grab"></div>' +
+      '<div class="st-qhead">' + chip(m) + '<div><h2>' + m.n + '掃碼付款</h2><p class="sub">' + esc(o.title) + '</p></div><span class="st-official">官方支付</span></div>' +
+      '<div class="st-scan ' + m.i + '" id="stscan" data-k="wait">' +
+        '<div class="st-qrwrap">' + qrImg(code, 196, PAYMARK[m.i]) +
+          '<div class="st-qrok"><i>✓</i><b>已掃碼</b><button type="button" data-s="qrshow">再顯示一次</button></div>' +
+          '<div class="st-qrmask"><b>QR Code 過期了</b><button type="button" data-s="qrnew" data-v="' + c + '">重新產生</button></div></div>' +
+        '<div class="st-scanamt"><small>請付</small><b class="num">¥' + Number(o.amount).toFixed(2) + '</b></div>' +
+        '<div class="st-scanmeta"><span>訂單 ' + c + '</span><span id="stqrleft">剩 <b class="num">30:00</b></span></div>' +
+      '</div>' +
+      '<div class="st-qstate" id="stqstate" data-k="wait"><i></i><span>' + qrMsg('wait', m) + '</span></div>' +
+      (link ? '<a class="st-btn pri ali" href="' + esc(link) + '" target="_blank" rel="noopener"><i class="st-btnmark">' + PAYMARK.ali + '</i>打開支付寶付款</a>' : '') +
+      '<p class="st-note" style="text-align:center">' + (!MOBILE ? '付完不用回來按什麼，這裡會自動開通。' : link ? '沒跳過去？長按 QR Code 存圖，再用支付寶掃一掃選相簿。' : '用這支手機付：長按 QR Code 存圖（或截圖），再用微信「掃一掃」右上角選相簿；用另一支手機掃也可以。') + '</p>' +
+      '<button type="button" class="st-btn" data-s="check" data-v="' + c + '">我付好了，檢查一下</button>' +
+      '<div class="st-row2"><button type="button" class="st-btn" data-s="qrswitch" data-v="' + c + '">換一種付款方式</button><button type="button" class="st-btn" data-s="cancel" data-v="' + c + '">取消訂單</button></div>' +
+      '<button type="button" class="st-link" data-s="feedback">付款遇到問題？告訴我們</button>', m.n + '掃碼付款');
+    qrTick();
+    watchOrder(o.code, true, true);
+  }
+  // 倒數：付款平台那邊 30 分鐘後就收不到這筆了
+  function qrTick() {
+    clearInterval(qrT);
+    var f = function () {
+      var el = document.getElementById('stqrleft'), q = S.qr;
+      if (!el || !q) { clearInterval(qrT); return; }
+      var t = Math.max(0, Math.ceil((q.exp - Date.now()) / 1000));
+      el.lastChild.textContent = Math.floor(t / 60) + ':' + ('0' + t % 60).slice(-2);
+      el.className = t < 120 ? 'low' : '';
+      if (!t) { clearInterval(qrT); qrState('expired'); }
+    };
+    f(); qrT = setInterval(f, 1000);
+  }
+  function qrState(k) {
+    var q = S.qr, el = document.getElementById('stqstate'), sc = document.getElementById('stscan');
+    if (!q || !el || !sc || q.k === k || q.k === 'expired' || (q.k === 'scanned' && k === 'wait')) return;
+    q.k = k;
+    el.setAttribute('data-k', k); sc.setAttribute('data-k', k);
+    el.lastChild.textContent = qrMsg(k, q.m);
+  }
+  // 換掉這張 QR Code 之前，先請後端問一次付款平台：已經付了就直接開通；沒付才取消舊訂單
+  //（萬一取消之後才付到，付款平台的通知到了後端照樣會開通，錢不會不見）
+  function dropQR(code, then) {
+    stopWatch(); clearInterval(qrT); S.qr = null;
+    OF.check(code).catch(function () { return null; }).then(function (c) {
+      if (c && c.status === 'paid') { watchOrder(code); return; }
+      return OF.cancel(code).catch(function () {}).then(then);
+    });
   }
   function tipSheet(o, which, name) {
     var nm = which === 'wechat' ? '微信' : '支付寶';
@@ -478,25 +544,44 @@
       refreshQuota();
     }).catch(function (e) { btn.disabled = false; btn.textContent = '再試一次'; toast(e && e.message ? e.message : '沒有成功'); });
   }
-  // 等這筆訂單開通（每 4 秒問一次，最多 15 分鐘）；開通了就跳出成功
-  function watchOrder(code, ask) {
-    if (S.watch && S.watch.code === code) return;
-    if (S.watch) clearTimeout(S.watch.t);
-    var w = S.watch = { code: code, until: Date.now() + 15 * 60000, t: 0, n: 0, ask: !!ask };
-    (function poll() {
-      if (S.watch !== w || Date.now() > w.until) return;
-      w.n++;
-      var q = w.ask && w.n % 4 === 0 ? OF.check(code).catch(function () { return null; }) : Promise.resolve(null);   // 支付寶／微信：每 16 秒請後端直接去問付款平台
-      q.then(function () { return OF.orders(); }).then(function (r) {
-        if (S.watch !== w) return;
-        var o = (r.orders || []).filter(function (x) { return x.code === code; })[0];
-        S.coins = r.coins; (r.items || []).forEach(function (x) { S.owned[x.sku] = 1; });
-        if (o && o.status === 'paid') { S.watch = null; paidDone(o); return; }
-        if (o && o.status === 'cancelled') { S.watch = null; return; }
-        w.t = setTimeout(poll, 4000);
-      }, function () { w.t = setTimeout(poll, 8000); });
-    })();
+  function stopWatch() { if (S.watch) { clearTimeout(S.watch.t); S.watch = null; } }
+  // 等這筆訂單開通，開通了就跳出成功。
+  // 一般：每 4 秒看一次訂單（ask＝支付寶／微信：每 16 秒請後端去問付款平台），最多 15 分鐘
+  // fast＝掃碼面板開著：每 5 秒請後端直接問付款平台，順便知道使用者是不是已經掃了碼
+  function watchOrder(code, ask, fast) {
+    if (S.watch && S.watch.code === code && (S.watch.fast || !fast)) return;
+    stopWatch();
+    var w = S.watch = { code: code, until: Date.now() + (fast ? 32 : 15) * 60000, t: 0, n: 0, ask: !!ask, fast: !!fast, busy: false };
+    function next(ms) { w.busy = false; clearTimeout(w.t); if (S.watch === w) w.t = setTimeout(poll, ms); }
+    function seen(r) {
+      if (S.watch !== w) return true;
+      var o = (r.orders || []).filter(function (x) { return x.code === code; })[0];
+      S.coins = r.coins; (r.items || []).forEach(function (x) { S.owned[x.sku] = 1; });
+      if (o && o.status === 'paid') { stopWatch(); paidDone(o); return true; }
+      if (o && o.status === 'cancelled') { stopWatch(); return true; }
+      return false;
+    }
+    function poll() {
+      if (S.watch !== w || w.busy) return;
+      if (Date.now() > w.until) { S.watch = null; return; }
+      w.busy = true; w.n++;
+      if (w.fast && S.qr && S.qr.code === code && S.qr.k !== 'expired' && document.getElementById('stscan')) {
+        OF.check(code).then(function (c) {
+          if (S.watch !== w) return;
+          if (c && (c.status === 'paid' || c.status === 'cancelled')) return OF.orders().then(function (r) { if (!seen(r)) next(5000); });
+          if (c && c.scanned) qrState('scanned');
+          next(5000);
+        }).catch(function () { next(9000); });
+        return;
+      }
+      var q = w.ask && w.n % 4 === 0 ? OF.check(code).catch(function () { return null; }) : Promise.resolve(null);
+      q.then(function () { return OF.orders(); }).then(function (r) { if (!seen(r)) next(4000); }, function () { next(8000); });
+    }
+    w.poll = poll;
+    poll();
   }
+  // 從支付寶／微信付完切回來：馬上再問一次，不用等下一輪
+  document.addEventListener('visibilitychange', function () { var w = S.watch; if (document.visibilityState === 'visible' && w && w.poll && !w.busy) { clearTimeout(w.t); w.poll(); } });
   function paidDone(o) {
     if ((o.kind === 'member' || o.kind === 'pass') && window.WarmthCard && OF.quota) {
       closeSheet();
@@ -506,7 +591,7 @@
       }, function () { return null; }).then(function () { setTab(S.tab === 'topup' ? 'member' : S.tab); });
       return;
     }
-    openSheet('<div class="st-grab"></div><div class="st-ok"><span class="st-coin">虹</span><b>' + (o.kind === 'coins' ? '到帳了' : '開通了') + '</b><p>' + esc(o.title) + (o.kind === 'coins' && S.coins != null ? '<br>餘額 ' + S.coins.toLocaleString('en-US') + ' 虹幣' : '') + '</p></div><button type="button" class="st-btn pri" data-s="close">好</button>', '付款完成');
+    openSheet('<div class="st-grab"></div><div class="st-ok"><span class="st-coin">虹</span><b>' + (o.kind === 'coins' ? '充值完成' : '開通了') + '</b><p>' + esc(o.title) + (o.kind === 'coins' && S.coins != null ? '<br>餘額 ' + S.coins.toLocaleString('en-US') + ' 虹幣' : '') + '</p></div><button type="button" class="st-btn pri" data-s="close">好</button>', '付款完成');
     refreshQuota();
     if (S.tab === 'topup' || S.tab === 'me') setTab(S.tab);
   }
@@ -615,10 +700,24 @@
     else if (a === 'pack') { S.pack = b.getAttribute('data-sku'); Array.prototype.forEach.call(b.parentNode.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); }); var bb = view.querySelector('[data-s="buy"][data-kind="coins"]'); if (bb) { bb.setAttribute('data-sku', S.pack); bb.textContent = '充值 ¥' + pack(S.pack).cny; } }
     else if (a === 'check') {
       var cc0 = b.getAttribute('data-v'); toast('檢查中…');
-      OF.check(cc0).then(function (r) { if (r && r.status === 'paid') { var cw = S.watch; if (cw) { clearTimeout(cw.t); S.watch = null; } watchOrder(cc0); } else toast(r && r.status === 'review' ? '營運方還在確認' : '還沒收到付款，付完等幾秒再試'); }, function (e) { toast(e && e.message ? e.message : '現在問不到'); });
+      OF.check(cc0).then(function (r) {
+        if (r && r.status === 'paid') { stopWatch(); watchOrder(cc0); return; }
+        if (r && r.scanned) qrState('scanned');
+        toast(r && r.status === 'review' ? '營運方還在確認' : r && r.scanned ? '已經掃了碼，在手機上按「確認付款」就好' : '還沒收到付款，付完等幾秒再試');
+      }, function (e) { toast(e && e.message ? e.message : '現在問不到'); });
     }
-    else if (a === 'paylink') { var wt = document.getElementById('stwait'); if (wt) wt.style.display = 'flex'; }
-    else if (a === 'cancel') { var cc = b.getAttribute('data-v'); OF.cancel(cc).then(function () { if (S.watch && S.watch.code === cc) S.watch = null; toast('取消了'); closeSheet(); if (S.tab === 'me') renderMe(); }, function (er) { toast(er && er.message ? er.message : '沒有取消'); }); }
+    else if (a === 'cancel') { var cc = b.getAttribute('data-v'); OF.cancel(cc).then(function () { if (S.watch && S.watch.code === cc) stopWatch(); if (S.qr && S.qr.code === cc) { S.qr = null; clearInterval(qrT); } toast('取消了'); closeSheet(); if (S.tab === 'me') renderMe(); }, function (er) { toast(er && er.message ? er.message : '沒有取消'); }); }
+    else if (a === 'qrshow') { var sc = document.getElementById('stscan'); if (sc) sc.setAttribute('data-show', '1'); }
+    else if (a === 'qrnew' || a === 'qrswitch') {
+      var qo = S.buyOpt; b.disabled = true; if (a === 'qrnew') b.textContent = '產生中…';
+      dropQR(b.getAttribute('data-v'), function () {
+        if (!qo) { closeSheet(); return; }
+        S.buyOpt = qo;
+        if (a === 'qrnew') { pay(b); return; }
+        S.chan = channels(qo.kind).filter(function (c) { return c !== qo.ch && c !== 'coins'; })[0] || S.chan;   // 預設選另一種
+        buy(qo.kind, qo.sku);
+      });
+    }
     else if (a === 'copy') { var v = b.getAttribute('data-v'); try { navigator.clipboard.writeText(v).then(function () { toast('複製了'); }, function () { toast(v); }); } catch (er) { toast(v); } }
     else if (a === 'useofficial') {
       if (!OF || !OF.addProvider) { toast('這個網站沒有設定官方後端'); return; }
