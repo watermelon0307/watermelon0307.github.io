@@ -210,19 +210,20 @@
   }
 
   // ---------- 原生 App 的離線讀字／看圖（wt-app 的 Apple Vision、wt-mllm 都交同一個介面） ----------
-  var capsCache = null;
+  // caps() 每次都問（App 回到前景時能力可能變了）；回 Promise 的話用上一次的答案，最多 5 秒問一次
+  var capsAsync = { v: null, at: 0 };
   function native() {
     var N = null;
     try { N = (window.top && window.top.YWNative) || window.YWNative || null; } catch (e) { N = window.YWNative || null; }
-    if (!N) return { ocr: null, see: null };
-    var c = capsCache;
-    if (!c && typeof N.caps === 'function') {
-      try {
-        var r = N.caps();
-        if (r && typeof r.then === 'function') r.then(function (x) { capsCache = x || {}; }, function () { capsCache = {}; });
-        else c = capsCache = r || {};
-      } catch (e) { c = capsCache = {}; }
-    }
+    if (!N || typeof N.caps !== 'function') return { ocr: null, see: null };
+    var c = null;
+    try {
+      var r = N.caps();
+      if (r && typeof r.then === 'function') {
+        if (Date.now() - capsAsync.at > 5000) { capsAsync.at = Date.now(); r.then(function (x) { capsAsync.v = x || {}; }, function () { capsAsync.v = {}; }); }
+        c = capsAsync.v;
+      } else c = r;
+    } catch (e) { c = null; }
     c = c || {};
     return {
       ocr: c.ocr === true && typeof N.ocr === 'function' ? function (b, o) { return Promise.resolve(N.ocr(b, o || {})); } : null,

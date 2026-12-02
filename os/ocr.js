@@ -51,20 +51,22 @@
     try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) { /* 存不了就只在這次有效 */ }
     return c;
   }
-  // 原生 App 的離線讀字（YWNative.ocr）：caps().ocr 明說有才用；網頁版一律沒有
-  var nativeCaps = null;
+  // 原生 App 的離線讀字（YWNative.ocr）：caps().ocr 明說有才用；網頁版一律沒有。
+  // caps() 每次都問（App 回到前景時能力可能變了）；回 Promise 的話用上一次的答案，最多 5 秒問一次
+  var nativeAsync = { v: null, at: 0 };
   function nativeOcr() {
     var N = null;
     try { N = (window.top && window.top.YWNative) || window.YWNative || null; } catch (e) { N = window.YWNative || null; }
-    if (!N || typeof N.ocr !== 'function') return null;
-    if (!nativeCaps && typeof N.caps === 'function') {
-      try {
-        var r = N.caps();
-        if (r && typeof r.then === 'function') { r.then(function (x) { nativeCaps = x || {}; }, function () { nativeCaps = {}; }); return null; }
-        nativeCaps = r || {};
-      } catch (e) { nativeCaps = {}; }
-    }
-    return nativeCaps && nativeCaps.ocr === true ? N : null;
+    if (!N || typeof N.ocr !== 'function' || typeof N.caps !== 'function') return null;
+    var c = null;
+    try {
+      var r = N.caps();
+      if (r && typeof r.then === 'function') {
+        if (Date.now() - nativeAsync.at > 5000) { nativeAsync.at = Date.now(); r.then(function (x) { nativeAsync.v = x || {}; }, function () { nativeAsync.v = {}; }); }
+        c = nativeAsync.v;
+      } else c = r;
+    } catch (e) { c = null; }
+    return c && c.ocr === true ? N : null;
   }
   function kindOf(opt) { var k = opt && opt.kind; return opt && opt.sticker ? 'sticker' : /^(sticker|photo|doc|hand|menu)$/.test(k || '') ? k : 'photo'; }
 

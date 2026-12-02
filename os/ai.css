@@ -194,5 +194,19 @@ details.adv[open] summary::before { content: "－ "; }
 .oc-srv.ok { background: rgba(127, 227, 189, .08); box-shadow: inset 0 0 0 1px rgba(127, 227, 189, .3); }
 .oc-srv.ok .d { background: #7FE3BD; box-shadow: 0 0 10px rgba(127, 227, 189, .8); }
 .oc-srv.warn .d { background: #FFC98A; }
+/* 讀字：什麼時候讀（三選一，一列一個；圓點是選中的記號，不靠顏色也看得出來） */
+.oc-h { margin: 16px 2px 8px; font-size: 12px; font-weight: 750; color: var(--sub); }
+.oc-when { display: grid; gap: 8px; }
+.oc-when button { position: relative; display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 8px 14px; border-radius: 16px; text-align: left; background: rgba(255, 255, 255, .035); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .12); transition: background .2s, box-shadow .2s; }
+.oc-when button > i { position: relative; width: 18px; height: 18px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(190, 215, 255, .38); transition: box-shadow .2s; }
+.oc-when button > i::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 8px rgba(143, 184, 255, .8); opacity: 0; transform: scale(.6); transition: opacity .2s, transform .25s cubic-bezier(.22, 1, .36, 1); }
+.oc-when button > span { min-width: 0; }
+.oc-when b { display: block; font-size: 14px; font-weight: 750; }
+.oc-when small { display: block; margin-top: 1px; font-size: 12px; line-height: 1.45; color: var(--sub); }
+.oc-when button[aria-checked="true"] { background: rgba(143, 184, 255, .12); box-shadow: inset 0 0 0 1.5px rgba(143, 184, 255, .7); }
+.oc-when button[aria-checked="true"] > i { box-shadow: inset 0 0 0 1.5px var(--acc); }
+.oc-when button[aria-checked="true"] > i::after { opacity: 1; transform: none; }
+/* 自己填模型的服務：看得懂圖片 */
+.switch.vis small { line-height: 1.45; color: var(--sub); }
 .oc-srv.bad .d { background: #FF8EA2; }
 .lnk { margin-left: 4px; font-weight: 800; color: #A9C8FF; text-decoration: underline; text-underline-offset: 3px; }

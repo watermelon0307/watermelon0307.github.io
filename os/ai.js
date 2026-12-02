@@ -6,7 +6,10 @@
    模型名稱也換成那邊的寫法（Ollama 標籤或 Hugging Face 名稱）。VL2 Ollama 沒有收錄，只能自架。
    豆包：火山方舟（中國大陸）與 BytePlus ModelArk（國際站，台灣可以註冊），也可以填自己建立的接入點 ID（ep-…）。
    圖示是原創的（不是各家的官方 logo）；每一家都可以換成自己的圖片，存在這台裝置的 localStorage warmth.ai.icons。
-   另外兩區：TA 傳的照片（OpenAI Images 相容服務）、聲音克隆的金鑰。 */
+   另外兩區：TA 傳的照片（OpenAI Images 相容服務）、聲音克隆的金鑰。
+   自己填模型名稱的服務（中轉站、開源與聚合）：有「看得懂圖片」開關。先照模型名稱猜，測試連線成功後用兩張純色圖實測
+   （/api/providers/test-vision：兩種顏色都答對才算看得懂；很多中轉站收了圖回 200 但把圖丟掉，所以不看有沒有回 200）。
+   圖片文字辨識分兩件事：什麼時候讀（每張都讀／需要時／只在我按的時候）、用哪一種辨識（進階）。 */
 (function () {
   'use strict';
   var W = window.WOS;
@@ -106,6 +109,8 @@
         { id: 'custom', label: '其他 OpenAI 相容', base: '', needBase: true, keyOptional: true, local: true, basePh: 'https://…/v1' }] }
   ];
   var DEAD = { 'deepseek-chat': 1, 'deepseek-reasoner': 1 };
+  // 自己填模型名稱時，用名稱猜看不看得懂圖（之後實測會蓋過去）。Kimi K2、不少豆包型號只吃文字，所以不列
+  var VISION_RE = /(^|[^a-z])vl|vision|gpt-4o|gpt-4\.1|gpt-5|gpt-6|claude|gemini|glm-4v|qwen.*vl|llava|pixtral|minicpm-v|internvl/i;
   var NOT_CHAT = /embed|tts|whisper|dall-e|image|moderation|rerank|audio|realtime|search|transcribe/i;
 
   function provOf(id) { for (var i = 0; i < CAT.length; i++) if (CAT[i].id === id) return CAT[i]; return null; }
@@ -259,28 +264,39 @@
         field('vo-fish', 'Fish Audio API Key<em>中文聲音效果好</em>' + (vo.env && vo.env.fish ? '<em>（伺服器已設定）</em>' : ''), vo.fishKey, '', 'text', true) +
         '<button type="button" class="btn p block" style="margin-top:14px" data-act="vo-save">儲存</button></div>';
     } else h += '<div class="gc empty">讀不到聲音設定。</div>';
-    // 圖片文字辨識（OCR）：先用後端（金鑰在 Supabase，瀏覽器拿不到）；後端不能用時才用這台裝置的金鑰或內建辨識
-    var OC = window.WarmthOCR, oc = OC ? OC.config() : { key: '', mode: 'auto' };
+    // 圖片文字辨識（OCR）：什麼時候讀（她 12/02 選「每張都讀」）＋用哪一種辨識（進階：先用後端，金鑰在 Supabase，瀏覽器拿不到）
+    var OC = window.WarmthOCR, oc = OC ? OC.config() : { key: '', mode: 'auto', when: 'all' };
     var OCM = [['auto', '自動', '建議'], ['server', '只用後端', ''], ['key', '這台裝置的金鑰', ''], ['local', '離線辨識', '較慢']];
     h += sec('圖片文字辨識', 'OCR');
     h += '<div class="gc form"><p class="note" style="margin:0 2px 12px">讀表情包和照片上的字：TA 看得懂你傳的梗圖、截圖，你上傳的表情包也會自動用圖上的字取名。</p>' +
       '<div class="oc-srv" id="oc-srv" aria-live="polite"><i class="d"></i><span><b>後端辨識</b><small>檢查中…</small></span></div>' +
-      '<div class="chips" role="radiogroup" aria-label="用哪一種辨識" style="margin:12px 0 4px">' + OCM.map(function (x) {
+      '<h3 class="oc-h" id="oc-when-t">什麼時候讀</h3><div class="oc-when" role="radiogroup" aria-labelledby="oc-when-t">' + OCW.map(function (x) {
+        var on = oc.when === x[0];
+        return '<button type="button" role="radio" data-act="oc-when" data-v="' + x[0] + '" aria-checked="' + on + '" tabindex="' + (on ? 0 : -1) + '"><i aria-hidden="true"></i><span><b>' + esc(x[1]) + '</b><small>' + esc(x[2]) + '</small></span></button>';
+      }).join('') + '</div>' +
+      '<p class="note" id="oc-when-note" style="margin:10px 2px 0">' + esc(ocWhenNote(oc.when)) + '</p>' +
+      '<details class="adv"' + (oc.mode !== 'auto' ? ' open' : '') + '><summary>進階：用哪一種辨識</summary>' +
+      '<div class="chips" role="radiogroup" aria-label="用哪一種辨識" style="margin:6px 0 4px">' + OCM.map(function (x) {
         return '<button type="button" class="chip" role="radio" data-act="oc-mode" data-v="' + x[0] + '" aria-pressed="' + (oc.mode === x[0]) + '" aria-checked="' + (oc.mode === x[0]) + '">' + esc(x[1]) + (x[2] ? '<i>' + esc(x[2]) + '</i>' : '') + '</button>';
       }).join('') + '</div>' +
-      '<p class="note" id="oc-mode-note" style="margin:6px 2px 12px">' + esc(ocModeNote(oc.mode)) + '</p>' +
-      field('oc-key', 'Google API Key<em>' + (oc.key ? '（已設定' + (oc.engine ? '・' + esc(OC.engineName(oc.engine)) : '') + '）' : '（選填，備用）') + '</em>', oc.key, 'AIza…', 'text', true) +
-      field('oc-url', '自建後端網址<em>（選填，例如 EasyOCR）</em>', oc.server || '', 'https://你的機器:8000/ocr', 'text') +
+      '<p class="note" id="oc-mode-note" style="margin:6px 2px 0">' + esc(ocModeNote(oc.mode)) + '</p></details>' +
+      '<div style="margin-top:14px">' + field('oc-key', 'Google API Key<em>' + (oc.key ? '（已設定' + (oc.engine ? '・' + esc(OC.engineName(oc.engine)) : '') + '）' : '（選填，備用）') + '</em>', oc.key, 'AIza…', 'text', true) +
+      field('oc-url', '自建後端網址<em>（選填，例如 EasyOCR）</em>', oc.server || '', 'https://你的機器:8000/ocr', 'text') + '</div>' +
       '<div class="row2"><button type="button" class="btn" data-act="oc-test">測試辨識</button><button type="button" class="btn p" data-act="oc-save">儲存</button></div><div id="oc-res" aria-live="polite"></div>' +
       '<p class="note" style="margin:12px 2px 0">後端的 Google 金鑰放在 Supabase，不會出現在網頁裡，換手機、加到主畫面都不用再貼。<a class="lnk" href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/supabase/functions/ocr/README.md" target="_blank" rel="noopener">怎麼架後端</a></p></div>';
     m.innerHTML = h;
     paintOcrServer();
   }
+  var OCW = [['all', '每張都讀', '妳傳的每張照片、上傳的表情包都讀一次'], ['need', '需要時自動讀', 'TA 的模型看不到圖、上傳表情包時才讀'], ['tap', '只在我按的時候讀', '按「讀出圖片文字」才讀']];
+  function ocWhenNote(w) {
+    return w === 'tap' ? '照片不會自動送去讀字。按「讀出圖片文字」時，照下面「用哪一種辨識」的順序讀。'
+      : '自動讀字會把照片經過餘溫的 Supabase 函式送到 Google（Vision 或 Gemini）；要先登入餘溫。Gemini 的免費層金鑰，內容可能被 Google 拿去改進產品，私人照片建議用付費層。';
+  }
   function ocModeNote(m) {
     return m === 'server' ? '只用後端：後端不能用時會直接告訴你原因。'
       : m === 'key' ? '用這台裝置貼的 Google 金鑰讀字（金鑰只存在這個瀏覽器）。沒貼金鑰就改用離線辨識。'
-      : m === 'local' ? '在這台裝置上讀字，不用網路以外的服務；第一次要下載約 10MB 的辨識資料，中文準確度普通。'
-      : '先用後端；後端還沒架好或連不到時，改用這台裝置的金鑰，再不行就用離線辨識。';
+      : m === 'local' ? '在這台裝置上讀字，不用網路以外的服務；第一次要下載約 10MB 的辨識資料，中文準確度普通。離線辨識不會自動讀，只在按「讀出圖片文字」時用。'
+      : '先用後端；後端還沒架好或連不到時，改用這台裝置的金鑰，再不行就用離線辨識（離線辨識只在妳按的時候用）。';
   }
   function paintOcrServer() {
     var box = $('#oc-srv'), OC = window.WarmthOCR;
@@ -332,7 +348,8 @@
   // ---------- 編輯器 ----------
   var ed = null;
   function openEditor(sv) {
-    ed = { step: sv ? 2 : 1, editId: sv ? sv.id : null, p: null, ep: null, model: '', mobj: null, base: '', key: '', kind: 'openai', makeDef: !data.list.length || (sv && sv.id === data.defaultId) || !sv, test: null, live: [], auto: '', tested: '' };
+    ed = { step: sv ? 2 : 1, editId: sv ? sv.id : null, p: null, ep: null, model: '', mobj: null, base: '', key: '', kind: 'openai', makeDef: !data.list.length || (sv && sv.id === data.defaultId) || !sv, test: null, live: [], auto: '', tested: '',
+      vis: sv && typeof sv.vision === 'boolean' ? { on: sv.vision, by: 'saved' } : { on: false, by: 'guess' }, visBusy: false };
     if (sv) {
       var c = catOfSaved(sv);
       ed.p = c.p; ed.ep = c.ep; ed.kind = sv.kind || c.p.kind || 'openai';
@@ -351,7 +368,7 @@
   }
   function closeEditor() { var el = $('#editor'); if (el.hidden) return; el.classList.add('in'); setTimeout(function () { el.hidden = true; el.classList.remove('in'); el.innerHTML = ''; el.removeAttribute('data-step'); ed = null; }, 300); }
   function choose(p) {
-    ed.p = p; ed.kind = p.kind || 'openai'; ed.base = ''; ed.key = ''; ed.test = null; ed.live = []; ed.auto = ''; ed.tested = '';
+    ed.p = p; ed.kind = p.kind || 'openai'; ed.base = ''; ed.key = ''; ed.test = null; ed.live = []; ed.auto = ''; ed.tested = ''; ed.vis = { on: false, by: 'guess' };
     var subs = subsOf(p);
     ed.ep = subs ? subs[0].id : null;
     if (p.groups) { var g = p.groups[0]; ed.mobj = g.models[0]; ed.model = modelId(ed.mobj, ed.ep); } else { ed.mobj = null; ed.model = ''; }
@@ -456,7 +473,11 @@
       }
       h += '<h3 class="sec" style="margin-top:20px"><i></i>連線資料<em>KEY</em><b></b></h3><div class="gc form">';
       if (p.epInput) h += '<label class="fld"><span>接入點 ID<em>選填</em></span><span class="inp"><input id="ed-epid" type="text" value="' + esc(ed.epid || '') + '" placeholder="ep-2026…（填了就用這個）" autocomplete="off" autocapitalize="off" spellcheck="false"></span></label>';
-      if (!p.groups) h += '<label class="fld"><span>模型名稱</span><span class="inp"><input id="ed-model" type="text" value="' + esc(ed.model) + '" placeholder="' + esc((e && e.hint) || p.modelHint || '照服務商的寫法填') + '" autocomplete="off" autocapitalize="off" spellcheck="false"></span></label>' + liveModels();
+      if (!p.groups) {
+        if (ed.vis.by === 'guess') ed.vis.on = VISION_RE.test(ed.model || '');
+        h += '<label class="fld"><span>模型名稱</span><span class="inp"><input id="ed-model" type="text" value="' + esc(ed.model) + '" placeholder="' + esc((e && e.hint) || p.modelHint || '照服務商的寫法填') + '" autocomplete="off" autocapitalize="off" spellcheck="false"></span></label>' + liveModels() +
+          '<label class="switch vis"><span>看得懂圖片<small id="ed-vis-n" aria-live="polite">' + esc(visNote()) + '</small></span><input class="sw" id="ed-vis" type="checkbox" role="switch"' + (ed.vis.on ? ' checked' : '') + '></label>';
+      }
       var keyPh = ed.editId ? '已儲存（不改就留空）' : (e && e.keyless ? '免填' : (e && e.keyOptional ? '選填' : (p.id === 'open' ? 'sk-…' : p.key)));
       h += field('ed-key', 'API Key' + (e && e.keyless ? '<em>Ollama 不需要</em>' : ''), ed.key, keyPh, 'text', true);
       if (needBase()) h += field('ed-base', '服務網址<em>必填</em>', ed.base, (e && e.basePh) || p.basePh || 'https://…/v1', 'url');
@@ -494,6 +515,30 @@
     var k = $('#ed-key'), b = $('#ed-base'), m = $('#ed-model'), d = $('#ed-def');
     if (k) ed.key = k.value; if (b) ed.base = b.value; if (m) ed.model = m.value.trim(); if (d) ed.makeDef = d.checked;
     var ep2 = $('#ed-epid'); if (ep2) ed.epid = ep2.value.trim();
+    if (ed.vis && ed.vis.by === 'guess') ed.vis.on = VISION_RE.test(ed.model || '');
+  }
+  // 「看得懂圖片」：猜的、實測的、她自己切的，各有一句話
+  function visNote() {
+    var v = ed && ed.vis;
+    if (!v) return '';
+    if (ed.visBusy) return '實測中：給它看兩張純色圖，請它說顏色…';
+    if (v.by === 'test') return v.on ? '實測過：兩種顏色都答對，照片會直接給它看' : '實測過：認不出顏色。這個模型（或中轉站）看不到圖，照片會改用說明和讀到的字';
+    if (v.by === 'testfail') return '這次沒辦法實測' + (v.err ? '（' + String(v.err).slice(0, 40) + '）' : '') + '，先照模型名稱判斷';
+    if (v.by === 'guess') return (v.on ? '照模型名稱猜：看得懂' : '照模型名稱猜：只看得懂文字') + '。測試連線時會用兩張純色圖實測';
+    return '測試連線時會用兩張純色圖實測';
+  }
+  function paintVis() { var sw = $('#ed-vis'), n = $('#ed-vis-n'); if (!ed) return; if (sw) sw.checked = !!ed.vis.on; if (n) n.textContent = visNote(); }
+  // 兩張純色圖實測：兩次都答對才算看得懂；答錯就關；請求失敗就維持原本的判斷
+  function visionTest() {
+    if (!ed || !ed.p || ed.p.groups) return Promise.resolve();
+    ed.visBusy = true; paintVis();
+    var b = body(); b.noSave = true;
+    return api('/api/providers/test-vision', { body: b }).then(function (v) {
+      if (!ed) return;
+      ed.visBusy = false;
+      ed.vis = v && v.ok && typeof v.vision === 'boolean' ? { on: v.vision, by: 'test' } : { on: ed.vis.on, by: 'testfail', err: (v && v.error) || '' };
+      paintVis();
+    }, function (er) { if (!ed) return; ed.visBusy = false; ed.vis = { on: ed.vis.on, by: 'testfail', err: er && er.message || '' }; paintVis(); });
   }
   function body() {
     var b = { id: ed.editId || undefined, kind: ed.kind, preset: presetNow(), baseUrl: baseNow(), model: ed.epid || ed.model, apiKey: keyNow() };
@@ -526,6 +571,7 @@
       ed.test = r; ed.live = (r && r.models) || []; ed.tested = r && r.ok ? sig() : '';
       if (s !== sig()) ed.tested = '';
       renderEditor(true);
+      if (r && r.ok && !ed.p.groups) return visionTest().then(function () { return r; });
       return r;
     }).catch(function (er) { if (ed) { ed.test = { ok: false, error: { message: er.message } }; renderEditor(true); } return null; });
   }
@@ -538,7 +584,7 @@
       if (!ed || !r || !r.ok) { if (ed && r && !r.ok) toast('連線沒有成功，先修正再儲存'); return; }
       var e = curEp(), m = ed.mobj, b = body();
       b.name = nameNow();
-      b.vision = !!(m && m.vision);
+      b.vision = ed.p.groups ? !!(m && m.vision) : !!ed.vis.on;
       b.tools = !(e && e.local);
       b.makeDefault = ed.makeDef;
       return api('/api/providers', { body: b }).then(function (res) {
@@ -571,7 +617,18 @@
     else if (a === 'test-row' || a === 'test-def') {
       var box = a === 'test-row' ? $('#sh-res') : $('#hero-res');
       box.innerHTML = resultHtml('wait');
-      api('/api/providers/test', { body: { id: id } }).then(function (r) { box.innerHTML = resultHtml(r); }).catch(function (er) { box.innerHTML = resultHtml({ ok: false, error: { message: er.message } }); });
+      api('/api/providers/test', { body: { id: id } }).then(function (r) {
+        box.innerHTML = resultHtml(r);
+        var sv4 = savedById(id);
+        if (!r || !r.ok || !sv4 || catOfSaved(sv4).p.groups) return;
+        // 自己填模型的服務：順便用兩張純色圖實測看不看得懂圖片（結果直接存回這個服務）
+        box.insertAdjacentHTML('beforeend', '<div class="result wait vis-r">實測看不看得懂圖片…</div>');
+        return api('/api/providers/test-vision', { body: { id: id } }).then(function (v) {
+          var el = box.querySelector('.vis-r'); if (!el) return;
+          if (v && v.ok && typeof v.vision === 'boolean') { el.className = 'result ' + (v.vision ? 'ok' : 'bad') + ' vis-r'; el.textContent = v.vision ? '看得懂圖片：兩種顏色都答對' : '看不到圖片：認不出顏色，照片會改用說明和讀到的字'; bump(); load(); }
+          else { el.className = 'result bad vis-r'; el.textContent = '這次沒辦法實測看圖' + (v && v.error ? '：' + String(v.error).slice(0, 60) : ''); }
+        });
+      }).catch(function (er) { box.innerHTML = resultHtml({ ok: false, error: { message: er.message } }); });
     }
     else if (a === 'mig') {
       var sv3 = savedById(id), to = b.getAttribute('data-model');
@@ -600,6 +657,7 @@
         return api('/api/settings/image/test', { body: {} }).then(function (t) { res.innerHTML = '<div class="result ' + (t && t.ok ? 'ok' : 'bad') + '">' + esc((t && t.message) || '沒有回應') + '</div>'; });
       }).catch(function (er) { res.innerHTML = '<div class="result bad">' + esc(er.message) + '</div>'; });
     }
+    else if (a === 'oc-when') { setWhen(b.getAttribute('data-v'), false); }
     else if (a === 'oc-mode') {
       var OCm = window.WarmthOCR, v = b.getAttribute('data-v');
       if (!OCm) return;
@@ -626,7 +684,28 @@
       api('/api/settings/voice', { method: 'PUT', body: { elevenlabsKey: $('#vo-el').value, fishKey: $('#vo-fish').value } }).then(function () { toast('已儲存聲音克隆的金鑰'); bump(); return load(); }).catch(function (er) { toast(er.message); });
     }
   });
+  document.addEventListener('change', function (e) {
+    if (e.target && e.target.id === 'ed-vis' && ed) { ed.vis = { on: !!e.target.checked, by: 'user' }; paintVis(); }
+  });
+  // 讀字「什麼時候讀」：單選；方向鍵移動（radiogroup 的慣例）
+  function setWhen(v, focus) {
+    var OCw = window.WarmthOCR;
+    if (!OCw || ['all', 'need', 'tap'].indexOf(v) < 0) return;
+    var c = OCw.setConfig({ when: v });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-act=oc-when]'), function (x) { var on = x.getAttribute('data-v') === v; x.setAttribute('aria-checked', String(on)); x.tabIndex = on ? 0 : -1; if (on && focus) x.focus(); });
+    var nt = $('#oc-when-note'); if (nt) nt.textContent = ocWhenNote(v);
+    // 自動讀字不會用離線辨識：原本選離線的，換回自動（跟 ocr.js 的 setConfig 一致）
+    Array.prototype.forEach.call(document.querySelectorAll('[data-act=oc-mode]'), function (x) { var on = x.getAttribute('data-v') === c.mode; x.setAttribute('aria-pressed', String(on)); x.setAttribute('aria-checked', String(on)); });
+    var mn = $('#oc-mode-note'); if (mn) mn.textContent = ocModeNote(c.mode);
+  }
   document.addEventListener('keydown', function (e) {
+    var r = e.target && e.target.closest && e.target.closest('[data-act=oc-when]');
+    if (r && /^Arrow(Up|Down|Left|Right)$/.test(e.key)) {
+      e.preventDefault();
+      var order = ['all', 'need', 'tap'], i = order.indexOf(r.getAttribute('data-v')), d = /Up|Left/.test(e.key) ? -1 : 1;
+      setWhen(order[(i + d + order.length) % order.length], true);
+      return;
+    }
     if (e.key !== 'Escape') return;
     if (!$('#sheet').hidden) closeSheet(); else if (!$('#editor').hidden) closeEditor();
   });
