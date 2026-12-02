@@ -99,8 +99,8 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
         <div class="dv"></div>
         <a href="OST.html" class="row tap"><span class="tile" style="background: linear-gradient(135deg, #FF9FCF, #8F7BFF)"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">App 配樂</span><span class="rs">每個 App 打開時的 OST：試聽、換歌、音量</span></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="#7889B0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></a>
         <div class="dv"></div>
-        <div class="row"><span class="tile" style="background: linear-gradient(135deg, #3FD6C6, #3A8DFF)"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 3L5 14h6l-1 7 8-11h-6z"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">省電模式</span><span class="rs">關掉故障閃爍、掃描與背景動畫（只影響這台裝置）</span></span>
-          <button role="switch" aria-checked="{{low.on}}" aria-label="省電模式" sc-camel-on-click="{{low.tog}}" style="width: 52px; height: 32px; flex: none; border-radius: 16px; padding: 3px; box-sizing: border-box; background: {{low.bg}}; box-shadow: inset 0 0 0 1px rgba(190,215,255,.16)"><span style="display: block; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 2px 6px rgba(0,0,0,.35); transform: translateX({{low.kx}}px); transition: transform .38s cubic-bezier(.3,1.5,.5,1)"></span></button>
+        <div class="row"><span class="tile" style="background: linear-gradient(135deg, #3FD6C6, #3A8DFF)"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 3L5 14h6l-1 7 8-11h-6z"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">流暢優先</span><span class="rs">靜態背景、3D 省力畫質，動畫少一點</span></span>
+          <button role="switch" aria-checked="{{low.on}}" aria-label="流暢優先" sc-camel-on-click="{{low.tog}}" style="width: 52px; height: 32px; flex: none; border-radius: 16px; padding: 3px; box-sizing: border-box; background: {{low.bg}}; box-shadow: inset 0 0 0 1px rgba(190,215,255,.16)"><span style="display: block; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 2px 6px rgba(0,0,0,.35); transform: translateX({{low.kx}}px); transition: transform .38s cubic-bezier(.3,1.5,.5,1)"></span></button>
         </div>
       </div>
 
@@ -586,7 +586,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
       <div class="in" style="display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 0 6px; text-align: center">
         <svg aria-hidden="true" width="54" height="54" sc-camel-view-box="0 0 24 24" fill="none" stroke="#FF8EA2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5" stroke-opacity=".35"></circle><path d="M7.5 12.5l3 3 6-6.5" stroke-dasharray="30" style="animation: check .5s ease both"></path></svg>
         <b style="font-size: 16px">已清除</b>
-        <span style="font-size: 12.5px; line-height: 19px; color: #9AA9CF">這是原型：只清掉了這個瀏覽器裡的 WARMTH 設定（省電、一起聽、虹幣等），角色與聊天內容不受影響。</span>
+        <span style="font-size: 12.5px; line-height: 19px; color: #9AA9CF">這是原型：只清掉了這個瀏覽器裡的 WARMTH 設定（流暢優先、一起聽、虹幣等），角色與聊天內容不受影響。</span>
       </div>
       <button sc-camel-on-click="{{closeSheet}}" class="pbtn" style="width: 100%; height: 50px; margin-top: 12px; border-radius: 18px; font-size: 15px; font-weight: 800">知道了</button>
     </sc-if>
@@ -991,7 +991,7 @@ class Component extends DCLogic {
       themeName: this.TPL[s.themeId] || '星夜玻璃',
       goStudio: () => this.ls('warmth.studio.open', 'quick'), goBubble: () => this.ls('warmth.studio.open', 'creator:bubble'), goGlass: () => this.ls('warmth.studio.open', 'creator:material'),
       mn: { t: s.page ? (s.pdrag ? 'translateX(' + (-117 + s.pdx * 0.3).toFixed(1) + 'px)' : 'translateX(-117px)') : 'none', dim: s.page ? (s.pdrag ? (1 - s.pdx / 390).toFixed(2) : 1) : 0 },
-      low: this.sw(s.low, () => { const v = !s.low; this.ls('warmth.lowpower', v ? '1' : null); this.save({ low: v }); this.flash(v ? '省電模式開啟 · 動畫變安靜了' : '省電模式關閉'); }),
+      low: this.sw(s.low, () => { const v = !s.low; this.ls('warmth.lowpower', v ? '1' : null); this.save({ low: v }); this.flash(v ? '流暢優先開啟 · 背景改靜態、3D 降一階' : '流暢優先關閉'); }),
       nt: Object.assign(this.sw(s.notify, () => { const v = !s.notify; this.save({ notify: v }); this.flash(v ? '已開啟 · TA 們會主動找你' : '已關閉主動訊息與來電'); }), { rows: s.notify ? '1fr' : '0fr', sub: s.notify ? '開啟中 · iPhone 請先「加入主畫面」' : 'iPhone 請先「加入主畫面」再開啟' }),
       dnd: this.sw(s.dnd, () => this.save({ dnd: !s.dnd })),
       rings: this.ringChips(s),

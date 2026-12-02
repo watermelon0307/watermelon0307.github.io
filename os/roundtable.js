@@ -155,24 +155,29 @@
       '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + (rx * 0.3).toFixed(1) + '" ry="' + (ry * 0.3).toFixed(1) + '" class="rt-tinlay in"/>' +
       '<path d="M' + (cx - rx) + ' ' + cy + 'A' + rx + ' ' + ry + ' 0 0 0 ' + (cx + rx) + ' ' + cy + '" class="rt-trim"/>' +
       '<path d="M' + (cx - rx) + ' ' + cy + 'A' + rx + ' ' + ry + ' 0 0 1 ' + (cx + rx) + ' ' + cy + '" class="rt-trim back"/>' +
-      '<g class="rt-orb"><circle cx="' + cx + '" cy="' + (cy - 3) + '" r="' + (ry * 0.62).toFixed(1) + '" fill="url(#' + id + 'Orb)" class="rt-orb-glow"/><circle cx="' + cx + '" cy="' + (cy - 3) + '" r="2.6" fill="#F1F0ED" class="rt-orb-core"/></g>' +
-      '</svg>' : '');
+      '<g class="rt-orb"><circle cx="' + cx + '" cy="' + (cy - 3) + '" r="2.6" fill="#F1F0ED" class="rt-orb-core"/></g>' +
+      '</svg>' + fxSVG('rt-table-svg', w, h, cx, cy - 3, '<circle cx="' + cx + '" cy="' + (cy - 3) + '" r="' + (ry * 0.62).toFixed(1) + '" fill="url(#' + id + 'Orb)"/>', 'rt-orbfx', o.z) : '');
+  }
+  // 會動的光暈另外疊一張同 viewBox、同大小的 SVG，動畫加在這張 <svg> 本身（transform-origin 換算成百分比）。
+  // SVG 裡面的元素做 transform 動畫，Chromium 每一格都要重排版面；整張 <svg> 做 transform/opacity 交給合成器。
+  function fxSVG(cls, w, h, ox, oy, inner, fx, z) {
+    return '<svg class="' + cls + ' ' + fx + '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true" style="transform-origin:' + (100 * ox / w).toFixed(3) + '% ' + (100 * oy / h).toFixed(3) + '%' + (z != null ? ';z-index:' + z : '') + '">' + inner + '</svg>';
   }
 
   // ---------- 大廳主視覺：有空間感的圓桌（光從上方落下、八張玻璃座椅） ----------
   function heroSVG() {
-    var cx = 178, cy = 150, rx = 104, ry = 31, g = { cx: cx, cy: cy + 4, rx: 140, ry: 48, smin: 0.66 };
+    var cx = 178, cy = 150, rx = 104, ry = 31, g = { cx: cx, cy: cy + 4, rx: 140, ry: 48, smin: 0.66 }, halo = '';
     var seats = [-90, -38, -142, 6, 174, 52, 128, 90].map(function (d, i) { var p = seatXY(d, g); p.i = i; return p; });
     function chair(p) {
       var s = p.s, wv = 15 * s, hv = 25 * s, x = p.x - wv / 2, y = p.y - hv - 2 * s, lit = p.i === 1, occ = p.i !== 4 && p.i !== 7;
       return '<g class="rt-hchair' + (lit ? ' lit' : '') + '" style="opacity:' + (0.55 + 0.45 * (s - 0.66) / 0.34).toFixed(2) + '">' +
-        (lit ? '<ellipse cx="' + p.x.toFixed(1) + '" cy="' + (y - 8 * s).toFixed(1) + '" rx="' + (17 * s).toFixed(1) + '" ry="' + (17 * s).toFixed(1) + '" class="rt-hhalo"/>' : '') +
+        (lit ? (halo = fxSVG('rt-hero-svg', 340, 270, p.x, y - 8 * s, '<g style="opacity:' + (0.55 + 0.45 * (s - 0.66) / 0.34).toFixed(2) + '"><ellipse cx="' + p.x.toFixed(1) + '" cy="' + (y - 8 * s).toFixed(1) + '" rx="' + (17 * s).toFixed(1) + '" ry="' + (17 * s).toFixed(1) + '" class="rt-hhalo"/></g>', 'rt-hhalofx'), '') : '') +
         '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + wv.toFixed(1) + '" height="' + hv.toFixed(1) + '" rx="' + (6 * s).toFixed(1) + '" class="rt-hseat"/>' +
         (occ ? '<circle cx="' + p.x.toFixed(1) + '" cy="' + (y - 8 * s).toFixed(1) + '" r="' + (5.2 * s).toFixed(1) + '" class="rt-hhead"/>' : '') + '</g>';
     }
     var back = seats.filter(function (p) { return p.deg < 0 || p.deg > 180 || p.deg === 174 || p.deg === 6; }).sort(function (a, b) { return a.y - b.y; });
     var front = seats.filter(function (p) { return back.indexOf(p) < 0; }).sort(function (a, b) { return a.y - b.y; });
-    return '<svg class="rt-hero-svg" viewBox="0 0 340 270" aria-hidden="true">' +
+    var body = '<svg class="rt-hero-svg" viewBox="0 0 340 270" aria-hidden="true">' +
       '<defs>' +
         '<linearGradient id="hBeam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CBD6E4" stop-opacity=".2"/><stop offset="1" stop-color="#CBD6E4" stop-opacity="0"/></linearGradient>' +
         '<linearGradient id="hTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#31425B"/><stop offset=".6" stop-color="#1F2B3D"/><stop offset="1" stop-color="#172130"/></linearGradient>' +
@@ -194,9 +199,10 @@
       '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + (rx * 0.28) + '" ry="' + (ry * 0.28) + '" class="rt-tinlay in"/>' +
       '<path d="M' + (cx - rx) + ' ' + cy + 'A' + rx + ' ' + ry + ' 0 0 0 ' + (cx + rx) + ' ' + cy + '" class="rt-trim"/>' +
       '<path d="M' + (cx - rx) + ' ' + cy + 'A' + rx + ' ' + ry + ' 0 0 1 ' + (cx + rx) + ' ' + cy + '" class="rt-trim back"/>' +
-      '<g class="rt-orb"><circle cx="' + cx + '" cy="' + (cy - 4) + '" r="22" fill="url(#hOrb)" class="rt-orb-glow"/><circle cx="' + cx + '" cy="' + (cy - 4) + '" r="2.4" fill="#F1F0ED" class="rt-orb-core"/></g>' +
+      '<g class="rt-orb"><circle cx="' + cx + '" cy="' + (cy - 4) + '" r="2.4" fill="#F1F0ED" class="rt-orb-core"/></g>' +
       front.map(chair).join('') +
       '</svg>';
+    return halo + body + fxSVG('rt-hero-svg', 340, 270, cx, cy - 4, '<circle cx="' + cx + '" cy="' + (cy - 4) + '" r="22" fill="url(#hOrb)"/>', 'rt-orbfx');
   }
 
   // ---------- 場景插畫（會議室背景、場景卡共用；viewBox 390×420） ----------

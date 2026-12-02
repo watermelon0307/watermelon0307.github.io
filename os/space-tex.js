@@ -2,9 +2,18 @@
    每個函式回傳 THREE.CanvasTexture（sRGB、可平鋪、異向性依畫質）；tex 的 bump 用同一張灰階圖當凹凸，讓近看也有層次。 */
 const TAU = Math.PI * 2;
 export function mk(T, W3D, w, h, draw, o = {}) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw(g, w, h);
+  // o.k：解析度倍率（畫法、構圖完全不變，只是畫在比較小的畫布上）
+  const k = o.k > 0 && o.k < 1 ? o.k : 1, c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+  const g = c.getContext('2d'); if (k !== 1) g.scale(c.width / w, c.height / h); draw(g, w, h);
   const t = new T.CanvasTexture(c); t.colorSpace = o.linear ? T.NoColorSpace : T.SRGBColorSpace; t.wrapS = t.wrapT = o.clamp ? T.ClampToEdgeWrapping : T.RepeatWrapping;
   t.anisotropy = Math.min(16, (W3D && W3D.Q && W3D.Q.anisotropy) || 8); t.needsUpdate = true; if (o.repeat) t.repeat.set(o.repeat[0], o.repeat[1]); return t;
+}
+// 預設 1024 的大貼圖依 3D 畫質決定解析度：high 全部原尺寸；mid 顏色原尺寸、凹凸／粗糙度一半；low 全部一半。
+// 呼叫的人自己指定了尺寸（size／w）就照原樣。回傳 { map, aux } 兩個倍率
+function texK(W3D, opts) {
+  if (opts && (opts.size != null || opts.w != null || opts.h != null)) return { map: 1, aux: 1 };
+  const t = W3D && W3D.Q && W3D.Q.tier;
+  return t === 'low' ? { map: 0.5, aux: 0.5 } : t === 'mid' ? { map: 1, aux: 0.5 } : { map: 1, aux: 1 };
 }
 export const rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
@@ -37,6 +46,7 @@ export function damask(T, W3D, { size = 512, base = 0.8, hi = 1.0, lo = 0.4 } = 
 
 /** 地毯（不平鋪）：深酒紅底、象牙＋金繡邊、中央菱形徽章與四角花飾。 */
 export function rugRose(T, W3D, { w = 1024, h = 720, base = '#5a0f24', mid = '#7a1a34', gold = '#d6ad52', ivory = '#ecdcc0' } = {}) {
+  const K = texK(W3D, arguments[2]);
   return mk(T, W3D, w, h, (g) => {
     g.fillStyle = base; g.fillRect(0, 0, w, h);
     const frame = (inset, lw, col) => { g.strokeStyle = col; g.lineWidth = lw; g.strokeRect(inset, inset, w - 2 * inset, h - 2 * inset); };
@@ -54,7 +64,7 @@ export function rugRose(T, W3D, { w = 1024, h = 720, base = '#5a0f24', mid = '#7
     for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.save(); g.translate(cx + sx * 410, cy + sy * 250); g.fillStyle = gold; for (let k = 0; k < 8; k++) { g.rotate(TAU / 8); g.beginPath(); g.ellipse(0, -20, 6, 16, 0, 0, TAU); g.fill(); } g.restore(); }
     // 織物細紋與磨損
     g.globalAlpha = 0.07; g.fillStyle = '#000'; for (let y = 0; y < h; y += 3) g.fillRect(0, y, w, 1); g.globalAlpha = 1;
-  }, { clamp: true });
+  }, { clamp: true, k: K.map });
 }
 
 /** 畫作：kind＝'rose'（暗底盛開玫瑰）|'moon'（月夜尖塔）|'lady'（剪影肖像）。 */
@@ -80,6 +90,7 @@ export function art(T, W3D, kind, w = 384, h = 512) {
 
 /** 木板（橫向板條，U＝板長方向；每格一公尺有 bands 條板；每條板有自己的色調、木紋、接縫、節疤；回傳 { map, bump, rough }）。 */
 export function planks(T, W3D, { size = 1024, bands = 6, base = '#c89a62', jitter = 0.09, dark = 0.55, seams = 1, seed = 3, knots = 3, gap = 3 } = {}) {
+  const K = texK(W3D, arguments[2]);
   const col = new T.Color(base), draw = (g, w, h, mode) => {
     const r = rng(seed); const bh = h / bands;
     for (let b = 0; b < bands; b++) {
@@ -99,11 +110,12 @@ export function planks(T, W3D, { size = 1024, bands = 6, base = '#c89a62', jitte
     }
     if (mode === 'color') { g.globalAlpha = 0.05; for (let i = 0; i < 1400; i++) { g.fillStyle = r() > 0.5 ? '#000' : '#fff'; g.fillRect(r() * w, r() * h, 2, 1); } g.globalAlpha = 1; }
   };
-  return { map: mk(T, W3D, size, size, (g, w, h) => draw(g, w, h, 'color')), bump: mk(T, W3D, size, size, (g, w, h) => draw(g, w, h, 'bump'), { linear: true }), rough: mk(T, W3D, size, size, (g, w, h) => draw(g, w, h, 'rough'), { linear: true }) };
+  return { map: mk(T, W3D, size, size, (g, w, h) => draw(g, w, h, 'color'), { k: K.map }), bump: mk(T, W3D, size, size, (g, w, h) => draw(g, w, h, 'bump'), { linear: true, k: K.aux }), rough: mk(T, W3D, size, size, (g, w, h) => draw(g, w, h, 'rough'), { linear: true, k: K.aux }) };
 }
 
 /** 壁爐石砌（不規則石塊＋灰縫）。 */
 export function stones(T, W3D, { size = 1024, rows = 7, base = '#8c857b', seed = 8 } = {}) {
+  const K = texK(W3D, arguments[2]);
   const col = new T.Color(base), draw = (g, w, h, mode) => {
     const r = rng(seed), rh = h / rows; g.fillStyle = mode === 'color' ? '#3a342e' : '#000'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < rows; i++) { let x = -r() * 120; while (x < w) { const bw = 110 + r() * 130, t = 1 + (r() - 0.5) * 0.4; const c = col.clone().multiplyScalar(t); const y0 = i * rh + 4, bhh = rh - 8;
@@ -112,11 +124,12 @@ export function stones(T, W3D, { size = 1024, rows = 7, base = '#8c857b', seed =
       if (mode === 'color') { const gr = g.createLinearGradient(0, y0, 0, y0 + bhh); gr.addColorStop(0, 'rgba(255,255,255,.14)'); gr.addColorStop(1, 'rgba(0,0,0,.2)'); g.fillStyle = gr; g.fill(); for (let q = 0; q < 24; q++) { g.fillStyle = `rgba(${r() > 0.5 ? '0,0,0' : '255,255,255'},.05)`; g.fillRect(x + 8 + r() * (bw - 20), y0 + 4 + r() * (bhh - 10), 2 + r() * 8, 2); } }
       x += bw; } }
   };
-  return { map: mk(T, W3D, size, size, (g, w, h) => draw(g, w, h, 'color')), bump: mk(T, W3D, size, size, (g, w, h) => draw(g, w, h, 'bump'), { linear: true }) };
+  return { map: mk(T, W3D, size, size, (g, w, h) => draw(g, w, h, 'color'), { k: K.map }), bump: mk(T, W3D, size, size, (g, w, h) => draw(g, w, h, 'bump'), { linear: true, k: K.aux }) };
 }
 
 /** 北歐針織地毯（不平鋪）：雪花菱形、鋸齒邊、紅白綠。 */
 export function knitRug(T, W3D, { w = 1024, h = 720, bg = '#8a2a2a', fg = '#f4ead6', acc = '#2f6a46', gold = '#d9a24a' } = {}) {
+  const K = texK(W3D, arguments[2]);
   return mk(T, W3D, w, h, (g) => {
     g.fillStyle = bg; g.fillRect(0, 0, w, h); const px = 16;
     const cell = (x, y, c) => { g.fillStyle = c; g.fillRect(x * px, y * px, px - 1, px - 1); };
@@ -130,11 +143,12 @@ export function knitRug(T, W3D, { w = 1024, h = 720, bg = '#8a2a2a', fg = '#f4ea
     const nx = Math.max(1, Math.floor((cols - 28) / 18)); for (let i = 0; i < 3; i++) flake(cx + (i - 1) * 16, cy, 6 + (i === 1 ? 2 : 0));
     for (let x = 9; x < cols - 9; x++) { for (const y of [9, rows - 10]) if ((x % 4) < 2) cell(x, y, x % 8 < 4 ? fg : gold); }
     g.globalAlpha = 0.09; g.fillStyle = '#000'; for (let y = 0; y < h; y += 2) g.fillRect(0, y, w, 1); g.globalAlpha = 1;
-  }, { clamp: true });
+  }, { clamp: true, k: K.map });
 }
 
 /** 珍珠母貝地磚（每公尺 2×2 片、每片不同的粉彩色調與螺旋閃紋；灰縫細）。 */
 export function pearlTiles(T, W3D, { size = 1024, seed = 4 } = {}) {
+  const K = texK(W3D, arguments[2]);
   const r0 = rng(seed), pal = ['#f4eef4', '#e6f2f6', '#f3ece2', '#e8eef8', '#f0e6f0'];
   const draw = (g, w, h, mode) => {
     const r = rng(seed), n = 2, tw = w / n;
@@ -149,11 +163,12 @@ export function pearlTiles(T, W3D, { size = 1024, seed = 4 } = {}) {
     }
     g.fillStyle = mode === 'color' ? '#7a8aa0' : '#000'; for (let i = 0; i <= n; i++) { g.fillRect(i * tw - 2, 0, 4, h); g.fillRect(0, i * tw - 2, w, 4); }
   };
-  return { map: mk(T, W3D, size, size, (g, w, h) => draw(g, w, h, 'color')), bump: mk(T, W3D, size, size, (g, w, h) => draw(g, w, h, 'bump'), { linear: true }) };
+  return { map: mk(T, W3D, size, size, (g, w, h) => draw(g, w, h, 'color'), { k: K.map }), bump: mk(T, W3D, size, size, (g, w, h) => draw(g, w, h, 'bump'), { linear: true, k: K.aux }) };
 }
 
 /** 橢圓波浪地毯（沙色底、同心水波、中央扇貝徽章、貝殼緣邊）。 */
 export function rugWave(T, W3D, { w = 1024, h = 700 } = {}) {
+  const K = texK(W3D, arguments[2]);
   return mk(T, W3D, w, h, (g) => {
     g.fillStyle = '#e8d6ae'; g.fillRect(0, 0, w, h); const cx = w / 2, cy = h / 2;
     const el = (rx, ry, fill, stroke, lw) => { g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, TAU); if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw; g.stroke(); } };
@@ -162,11 +177,12 @@ export function rugWave(T, W3D, { w = 1024, h = 700 } = {}) {
     g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 3; for (let k = 0; k < 6; k++) { const f = 0.43 - k * 0.055; g.beginPath(); for (let a = 0; a < TAU; a += 0.05) { const rr = 1 + 0.015 * Math.sin(a * 24); const px = cx + Math.cos(a) * w * f * rr, py = cy + Math.sin(a) * h * f * rr; a ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke(); }
     g.save(); g.translate(cx, cy); g.fillStyle = '#ff8e84'; for (let k = 0; k < 11; k++) { const a = Math.PI + (k / 10) * Math.PI; g.save(); g.rotate(a + Math.PI / 2); g.beginPath(); g.ellipse(0, -70, 16 + k % 2 * 3, 68, 0, 0, TAU); g.fillStyle = k % 2 ? '#ff9a8e' : '#ffd0c0'; g.fill(); g.restore(); } g.fillStyle = '#ffd98a'; g.beginPath(); g.arc(0, 8, 24, 0, TAU); g.fill(); g.restore();
     g.globalAlpha = 0.06; g.fillStyle = '#000'; for (let y = 0; y < h; y += 3) g.fillRect(0, y, w, 1); g.globalAlpha = 1;
-  }, { clamp: true });
+  }, { clamp: true, k: K.map });
 }
 
 /** 鏡面磚（蒸汽夢境地板）：兩色交錯的大磚、每片斜向漸層與星點反光、細鉻線；pal＝[淺, 深, 線]。回傳 { map, bump }。 */
 export function mirrorTiles(T, W3D, { size = 1024, pal = ['#4a3a9a', '#241660', '#cfc4ff'], seed = 6 } = {}) {
+  const K = texK(W3D, arguments[2]);
   const draw = (g, w, h, mode) => {
     const r = rng(seed), n = 2, tw = w / n;
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
@@ -179,11 +195,12 @@ export function mirrorTiles(T, W3D, { size = 1024, pal = ['#4a3a9a', '#241660', 
     g.fillStyle = mode === 'bump' ? '#000' : pal[2]; for (let i = 0; i <= n; i++) { g.fillRect(i * tw - 2, 0, 4, h); g.fillRect(0, i * tw - 2, w, 4); }
     if (mode !== 'bump') { g.globalAlpha = 0.5; g.fillStyle = '#ffffff'; for (let i = 0; i <= n; i++) { g.fillRect(i * tw - 0.6, 0, 1.2, h); g.fillRect(0, i * tw - 0.6, w, 1.2); } g.globalAlpha = 1; }
   };
-  return { map: mk(T, W3D, size, size, (g, w, h) => draw(g, w, h, 'color')), bump: mk(T, W3D, size, size, (g, w, h) => draw(g, w, h, 'bump'), { linear: true }) };
+  return { map: mk(T, W3D, size, size, (g, w, h) => draw(g, w, h, 'color'), { k: K.map }), bump: mk(T, W3D, size, size, (g, w, h) => draw(g, w, h, 'bump'), { linear: true, k: K.aux }) };
 }
 
 /** 圓形全像地毯（蒸汽夢境）：虹彩同心環、放射光芒、中央格線圓盤。不平鋪。 */
 export function rugVapor(T, W3D, { size = 1024 } = {}) {
+  const K = texK(W3D, arguments[2]);
   return mk(T, W3D, size, size, (g, w, h) => {
     const cx = w / 2, cy = h / 2, R = w / 2, r = rng(9);
     g.fillStyle = '#1c1048'; g.fillRect(0, 0, w, h);
@@ -198,7 +215,7 @@ export function rugVapor(T, W3D, { size = 1024 } = {}) {
     g.fillStyle = '#fff4d0'; g.beginPath(); g.arc(cx, cy - R * 0.07, R * 0.12, Math.PI, 0); g.fill(); g.restore();
     g.fillStyle = 'rgba(255,255,255,.8)'; for (let k = 0; k < 90; k++) { const a = r() * TAU, rr = R * (0.55 + r() * 0.42); g.fillRect(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, 2, 2); }
     g.globalAlpha = 0.06; g.fillStyle = '#000'; for (let y = 0; y < h; y += 3) g.fillRect(0, y, w, 1); g.globalAlpha = 1;
-  }, { clamp: true });
+  }, { clamp: true, k: K.map });
 }
 
 /** 蒸汽波風景（畫在窗外大板子上）：漸層天、條紋太陽、遠山、透視格線地面、棕櫚剪影、飄浮的雲；night 時是星空、月牙與城市剪影。 */
@@ -246,6 +263,7 @@ export function candyPaper(T, W3D, { size = 512 } = {}) {
 
 /** 空郵風格地毯（巧克力信屋）：粉紅地、莓果／薄荷斜紋外框、奶油內框、中央信封與愛心蠟封、角落郵票與郵戳。 */
 export function rugLetters(T, W3D, { w = 1024, h = 700 } = {}) {
+  const K = texK(W3D, arguments[2]);
   return mk(T, W3D, w, h, (g) => {
     g.fillStyle = '#f4b8c8'; g.fillRect(0, 0, w, h);
     const bw = 44; g.save(); g.beginPath(); g.rect(0, 0, w, h); g.rect(bw, bw, w - 2 * bw, h - 2 * bw); g.clip('evenodd'); g.fillStyle = '#fbeee4'; g.fillRect(0, 0, w, h);
@@ -262,7 +280,7 @@ export function rugLetters(T, W3D, { w = 1024, h = 700 } = {}) {
     for (const [sx, sy, c] of [[w - 190, 110, '#f08aa0'], [w - 290, 120, '#7ac8b4'], [150, h - 190, '#f6c880']]) { g.fillStyle = '#fffaf0'; g.fillRect(sx, sy, 80, 96); g.fillStyle = c; g.fillRect(sx + 8, sy + 8, 64, 80); g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.arc(sx + 40, sy + 40, 14, 0, TAU); g.fill(); }
     g.strokeStyle = 'rgba(160,40,70,.55)'; g.lineWidth = 4; g.beginPath(); g.arc(w - 150, 230, 52, 0, TAU); g.stroke(); for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(w - 300, 200 + i * 12); g.bezierCurveTo(w - 260, 190 + i * 12, w - 240, 215 + i * 12, w - 200, 205 + i * 12); g.stroke(); }
     g.globalAlpha = 0.07; g.fillStyle = '#000'; for (let y = 0; y < h; y += 3) g.fillRect(0, y, w, 1); g.globalAlpha = 1;
-  }, { clamp: true });
+  }, { clamp: true, k: K.map });
 }
 
 /** 黑板菜單（巧克力信屋）：深墨綠板、粉筆字與小圖。 */
