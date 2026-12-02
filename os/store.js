@@ -57,7 +57,7 @@
       { sku: 'board-festival', cat: 'board', name: '燈節夜市', en: 'Lantern Fair', price: 18, desc: '特殊事件地圖' },
       { sku: 'board-sky', cat: 'board', name: '浮空群島', en: 'Sky Isles', price: 22, desc: '大型互動地圖' },
       { sku: 'board-world', cat: 'board', name: '新霓全境', en: 'Neon World', price: 28, desc: '完整世界地圖及專屬玩法' },
-      { sku: 'brush-pencil', cat: 'brush', name: '鉛筆素描', en: 'Graphite', price: 6, desc: '基礎材質筆刷' },
+      { sku: 'brush-pastel', cat: 'brush', name: '粉彩', en: 'Soft Pastel', price: 6, desc: '粉粉的顏料、邊緣落下細粉' },
       { sku: 'brush-butter', cat: 'brush', name: '奶油水彩', en: 'Butter Watercolor', price: 8, desc: '柔和混色・濕邊擴散・紙張紋理' },
       { sku: 'brush-glow', cat: 'brush', name: '星塵光筆', en: 'Stardust', price: 10, desc: '特殊效果筆刷' },
       { sku: 'brush-oil', cat: 'brush', name: '厚塗油彩', en: 'Impasto', price: 12, desc: '高精度複合材質筆刷' },
@@ -68,10 +68,10 @@
   var TIERC = { free: '#9AAAC3', lite: '#F4C7A6', plus: '#9FE0CF', premium: '#AEC8F5', pro: '#C9B6FF', infinity: '#E9D7AE' };
   var ROWS = [['chat', '基礎聊天'], ['adv', '進階聊天'], ['multi', '多角色回覆'], ['memory', '記憶整理'], ['proactive', '主動訊息'], ['social', 'AI 社交生成'], ['voice', '語音分鐘'], ['image', 'AI 生圖'], ['ownApi', '自訂 API'], ['noAds', '去除廣告']];
   var TERMS = [['day', '日卡'], ['month', '月費'], ['quarter', '季費'], ['year', '年費']];
-  var S = { coins: null, wallet: null, pack: 'c30', watch: null, tab: 'member', cat: 'all', q: null, qErr: '', st: null, orders: null, owned: {}, term: {}, planIdx: 0 };
+  var MOBILE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var S = { name: '', chan: lsGet('warmth.store.chan', ''), buyOpt: null, coins: null, wallet: null, pack: 'c30', watch: null, tab: 'member', cat: 'all', q: null, qErr: '', st: null, orders: null, owned: {}, term: {}, planIdx: 0 };
   function plan(id) { for (var i = 0; i < DATA.plans.length; i++) if (DATA.plans[i].id === id) return DATA.plans[i]; return DATA.plans[0]; }
   function item(sku) { for (var i = 0; i < DATA.items.length; i++) if (DATA.items[i].sku === sku) return DATA.items[i]; return null; }
-  function trials() { try { return JSON.parse(lsGet('warmth.store.trials', '{}')) || {}; } catch (e) { return {}; } }
 
   // ---------- 分頁 ----------
   function setTab(t) {
@@ -83,42 +83,58 @@
     if (t === 'member') renderMember(); else if (t === 'shop') renderShop(); else if (t === 'topup') renderTopup(); else renderMe();
   }
 
-  // ---------- 我的額度卡 ----------
-  function meCard() {
+  // ---------- 會員卡＋今天的額度 ----------
+  function whyNoQuota() {
+    return !OF || !OF.base ? '這個網站沒有設定官方後端。' : !OF.signedIn ? '登入餘溫之後，這裡會顯示你今天的對話額度。' : S.st && S.st.missing ? '官方對話服務還沒部署（營運方要先在 Supabase 部署「llm」函式）。' : S.st && !S.st.ready ? '官方對話服務還沒設定模型金鑰。' : S.qErr || '讀取中…';
+  }
+  function quotaHtml() {
     var q = S.q;
-    if (!q) {
-      var why = !OF || !OF.base ? '這個網站沒有設定官方後端。' : !OF.signedIn ? '登入餘溫之後，這裡會顯示你今天的對話額度。' : S.st && S.st.missing ? '官方對話服務還沒部署（營運方要先在 Supabase 部署「llm」函式）。' : S.st && !S.st.ready ? '官方對話服務還沒設定模型金鑰。' : S.qErr || '讀取中…';
-      return '<section class="st-me" style="--tc:rgba(154,170,195,.35)"><div class="row"><div class="who"><span class="tier">FREE · 初見</span><h2>每天 30 點對話</h2><p>' + esc(why) + '</p></div></div></section>';
-    }
-    var p = plan(q.tier), lim = q.limits || p.limits, used = q.used || {}, cu = Math.min(used.chat || 0, lim.chat), left = Math.max(0, lim.chat - (used.chat || 0));
-    var C = 2 * Math.PI * 40, off = C * (1 - (lim.chat ? left / lim.chat : 0)), tc = TIERC[q.tier] || '#CDB58A';
-    var until = q.via === 'pass' ? '日卡到 ' + fmtTime(q.passUntil) + '，之後回到「' + plan(q.base).name + '」' : q.tierUntil ? '會員到 ' + fmtTime(q.tierUntil) : '';
+    if (!q) return '<div class="st-quota"><p class="st-qwhy">' + esc(whyNoQuota()) + '</p></div>';
+    var lim = q.limits || plan(q.tier).limits, used = q.used || {}, left = Math.max(0, lim.chat - (used.chat || 0)), pct = lim.chat ? left / lim.chat * 100 : 0;
     var bars = ['adv', 'multi', 'memory', 'social'].filter(function (k) { return lim[k] > 0; }).map(function (k) {
       var u = used[k] || 0, w = Math.min(100, lim[k] ? u / lim[k] * 100 : 0);
       return '<div class="st-bar' + (u >= lim[k] ? ' full' : '') + '"><span>' + { adv: '進階聊天', multi: '多角色', memory: '記憶整理', social: '社交生成' }[k] + '<em>' + u + '/' + lim[k] + '</em></span><i style="--w:' + w + '%"></i></div>';
     }).join('');
-    return '<section class="st-me" style="--tc:' + tc + '55;--tg:' + tc + '"><div class="row">' +
-      '<div class="st-ring"><svg viewBox="0 0 92 92"><defs><linearGradient id="stg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#AEC8F5"/><stop offset="1" stop-color="' + tc + '"/></linearGradient></defs><circle class="bg" cx="46" cy="46" r="40"/><circle class="fg" cx="46" cy="46" r="40" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '"/></svg><div class="c"><div><b>' + left + '</b><small>剩 / ' + lim.chat + '</small></div></div></div>' +
-      '<div class="who"><span class="tier">' + esc(p.en) + ' · ' + esc(p.name) + '</span><h2>今天的對話</h2><p>' + (q.via === 'pass' ? '這張日卡的額度 24 小時內有效' : '明天 0 點（台北時間）重置') + (until ? '<br>' + esc(until) : '') + '</p></div></div>' +
+    return '<div class="st-quota"><div class="st-qhead"><span class="num"><b>' + left + '</b><small> / ' + lim.chat + ' 點</small></span><em>' + (q.via === 'pass' ? '日卡額度 · 到 ' + fmtTime(q.passUntil) : '今天的對話 · 明天 0 點重置') + '</em></div>' +
+      '<i class="st-qbar' + (left <= 0 ? ' empty' : '') + '" style="--w:' + pct.toFixed(1) + '%"></i>' +
       (bars ? '<div class="st-bars">' + bars + '</div>' : '') +
-      (left <= 0 ? '<div class="st-warn">今天的對話額度用完了。開通會員或買一張日卡，馬上就能繼續聊。<br><button type="button" data-s="jump" data-k="plans">看方案</button></div>' : '') + '</section>';
+      (left <= 0 ? '<div class="st-warn">今天的對話額度用完了。開通會員或買一張日卡，馬上就能繼續聊。<button type="button" data-s="jump" data-k="plans">看方案</button></div>' : '') + '</div>';
+  }
+  function cardSection() {
+    var q = S.q, tier = q ? q.tier : 'free', until = q ? (q.via === 'pass' ? q.passUntil : q.tierUntil) : null;
+    var sub = tier === 'free' ? '開通會員，卡片會換成那個等級的材質' : q.via === 'pass' ? '日卡期間 · 拖曳轉動，點一下翻面' : '拖曳轉動 · 點一下翻面看權益';
+    return '<section class="st-mycard"><div class="st-cardwrap">' + window.WarmthCard.html({ tier: tier, via: q && q.via, until: until, name: S.name, no: q && q.no, limits: q ? q.limits : plan('free').limits, w: 318, float: true }) + '</div>' +
+      '<p class="st-cardhint">' + esc(sub) + '</p>' + quotaHtml() + '</section>';
+  }
+  var cards = [];
+  function mountCards() {
+    cards.forEach(function (c) { try { c.destroy(); } catch (e) { /* 略過 */ } }); cards = [];
+    if (!window.WarmthCard) return;
+    Array.prototype.forEach.call(view.querySelectorAll('.mc-scene'), function (sc) { cards.push(window.WarmthCard.mount(sc)); });
+  }
+  function loadName() {
+    try { var Y = TOP.YowenID, ss = Y && Y.session ? Y.session() : null; S.name = String((ss && (ss.nick || String(ss.login || '').split('@')[0])) || '').slice(0, 16); } catch (e) { S.name = ''; }
+    if (W && W.api) W.api('/api/bootstrap').then(function (r) {
+      var u = r && r.user, n = u && (u.nickname || u.name);
+      if (n && String(n).slice(0, 16) !== S.name) { S.name = String(n).slice(0, 16); if ((S.tab === 'member' || S.tab === 'me') && sheetWrap.hidden) { var y = view.scrollTop; setTab(S.tab); view.scrollTop = y; } }
+    }, function () {});
   }
 
   // ---------- 會員 ----------
   function renderMember() {
     var cur = S.q ? S.q.tier : 'free', base = S.q ? S.q.base : 'free';
     var plans = DATA.plans.filter(function (p) { return p.rank > 0; });
-    var html = meCard() +
+    var html = cardSection() +
       '<div class="st-h" id="plans"><b>Membership <i>tiers.</i></b><small>六級會員</small></div>' +
       '<div class="st-plans" id="stplans">' + plans.map(function (p) {
         var term = S.term[p.id] || 'month', price = p[term], tc = TIERC[p.id];
         var per = term === 'day' ? '／24 小時' : term === 'month' ? '／月' : term === 'quarter' ? '／季' : '／年';
         var save = term === 'quarter' ? '比月費省 ¥' + (p.month * 3 - p.quarter) : term === 'year' ? '比月費省 ¥' + (p.month * 12 - p.year) : term === 'day' ? '不自動續費' : '¥' + (p.month / 30).toFixed(1) + '／天';
         var lim = p.limits;
+        var badge = p.id === base && p.id !== 'free' ? '目前' : p.id === 'premium' ? '推薦' : '';
         return '<article class="st-plan' + (p.id === cur ? ' cur' : '') + '" style="--tc:' + tc + '"><i class="glow"></i>' +
-          (p.id === base && p.id !== 'free' ? '<span class="badge">目前</span>' : p.id === 'premium' ? '<span class="badge">推薦</span>' : '') +
-          '<div class="en">' + p.en + '</div><h3>' + p.name + '</h3>' +
-          '<div class="st-price"><b>¥' + price + '</b><span>' + per + '</span><em>' + esc(save) + '</em></div>' +
+          '<div class="st-pcard">' + window.WarmthCard.html({ tier: p.id, static: true, w: 232, name: S.name, no: S.q && S.q.no, limits: lim }) + '</div>' +
+          '<div class="st-price"><b>¥' + price + '</b><span>' + per + '</span>' + (badge ? '<span class="st-pbadge">' + badge + '</span>' : '') + '<em>' + esc(save) + '</em></div>' +
           '<div class="st-terms" role="group" aria-label="期間">' + TERMS.map(function (t) { return '<button type="button" data-s="term" data-p="' + p.id + '" data-k="' + t[0] + '" aria-pressed="' + (term === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' +
           '<ul class="st-perks">' +
             '<li><span>基礎聊天</span><b>' + lim.chat + ' 點／天</b></li>' +
@@ -141,12 +157,13 @@
       '<div class="st-table"><div class="sc"><table><thead><tr><th>會員</th><th>30 張日卡</th><th>月費</th><th>省下</th></tr></thead><tbody>' + plans.map(function (p) { return '<tr><td>' + p.name + '</td><td>¥' + p.day * 30 + '</td><td>¥' + p.month + '</td><td style="color:var(--mint)">¥' + (p.day * 30 - p.month) + '</td></tr>'; }).join('') + '</tbody></table></div></div>' +
       '<p class="st-note">會員是 1 元＝' + (DATA.rate || 500) + ' 虹幣。商城素材買了就永久解鎖，不會因為會員到期而失效。</p>';
     view.innerHTML = '<div>' + html + '</div>';
+    mountCards();
     var pl = document.getElementById('stplans');
     if (pl) {
       pl.scrollLeft = S.planScroll || 0;
       pl.addEventListener('scroll', function () {
         S.planScroll = pl.scrollLeft;
-        var i = Math.round(pl.scrollLeft / 280), d = document.querySelectorAll('#stdots i');
+        var i = Math.round(pl.scrollLeft / 272), d = document.querySelectorAll('#stdots i');
         if (i !== S.planIdx) { S.planIdx = i; for (var k = 0; k < d.length; k++) d[k].className = k === i ? 'on' : ''; }
       }, { passive: true });
     }
@@ -165,13 +182,13 @@
   var CATS = [['all', '全部'], ['theme', '主題'], ['furniture', '家具'], ['board', '桌遊'], ['brush', '筆刷'], ['motion', '動畫']];
   function inCat(it) { return S.cat === 'all' || it.cat === S.cat || (S.cat === 'theme' && (it.cat === 'chat' || it.cat === 'desk')); }
   function renderShop() {
-    var list = DATA.items.filter(inCat), tr = trials();
+    var list = DATA.items.filter(inCat);
     var hero = S.cat === 'all' || S.cat === 'furniture' ? item('furniture-rose') : S.cat === 'brush' ? item('brush-butter') : list[list.length - 1];
     var shopCats = DATA.shop.filter(function (c) { return S.cat === 'all' ? false : c.id === S.cat || (S.cat === 'theme' && (c.id === 'chat' || c.id === 'desk')); });
     var html = '<div class="st-cats" role="group" aria-label="分類">' + CATS.map(function (c) { return '<button type="button" data-s="cat" data-k="' + c[0] + '" aria-pressed="' + (S.cat === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>' +
       (hero ? '<button type="button" class="st-hero" data-s="item" data-sku="' + hero.sku + '"><div class="art">' + art(hero, true) + '</div><div class="txt"><small>' + esc(catName(hero.cat)) + ' · ' + esc((catOf(hero.cat) || {}).en || '') + '</small><h2>' + esc(hero.name) + '</h2><p>' + esc(hero.en || '') + '</p><div class="tags"><span class="p">¥' + hero.price + '</span><span>' + esc((catOf(hero.cat) || {}).preview || '預覽') + '</span><span>' + (S.owned[hero.sku] ? '已擁有' : '永久解鎖') + '</span></div></div></button>' : '') +
       '<div class="st-grid">' + list.filter(function (it) { return it !== hero; }).map(function (it) {
-        var trying = tr[it.sku] && tr[it.sku] > Date.now();
+        var trying = window.WarmthTrial ? !!window.WarmthTrial.until(it.sku) : false;
         return '<button type="button" class="st-item" data-s="item" data-sku="' + it.sku + '"><div class="art">' + art(it) + '</div>' + (S.owned[it.sku] ? '<span class="own">已擁有</span>' : trying ? '<span class="try">試用中</span>' : '') +
           '<div class="meta"><b>' + esc(it.name) + '</b><small>' + esc(it.desc) + '</small><div class="pr"><b>¥' + it.price + '</b><em>' + coins(it.price) + ' 虹幣</em></div></div></button>';
       }).join('') + '</div>' +
@@ -188,7 +205,7 @@
     'desk-dawn': ['#2A2440', '#8C7BA8', '#FFE2CC', '#F4C7A6'], 'desk-iris': ['#16142E', '#4B3F8F', '#E5DDFF', '#B9A5FF'], 'desk-aurora': ['#04141C', '#0E4A4F', '#9FFFE0', '#6FA8FF'], 'desk-nocturne': ['#07070F', '#232046', '#E9D7AE', '#8F7BFF'],
     'furniture-tea': ['#2B1E16', '#6B4A33', '#F1DFC6', '#C89B6D'], 'furniture-study': ['#14202A', '#35505E', '#E2D8C3', '#8AA6A0'], 'furniture-snow': ['#1A2638', '#4E6A8C', '#F4FAFF', '#BFD9F2'], 'furniture-rose': ['#14060C', '#4A0F22', '#E9C9A8', '#B3243F'],
     'board-harbor': ['#0E2233', '#2C6E8C', '#F2E2C4', '#6FB4FF'], 'board-festival': ['#1C0A16', '#6B1F3A', '#FFD98A', '#FF8F6B'], 'board-sky': ['#14203C', '#6F8FD8', '#FFFFFF', '#A8E0FF'], 'board-world': ['#050914', '#1B2550', '#7CF5FF', '#FF6FD8'],
-    'brush-pencil': ['#ECE6D8', '#B9B3A6', '#3A3A3A', '#7A7A7A'], 'brush-butter': ['#F6EFE2', '#EBD9B8', '#F2A7A0', '#9FC7E8'], 'brush-glow': ['#0A0F24', '#1E2A5A', '#FFE9A8', '#B9A5FF'], 'brush-oil': ['#2A1A12', '#6B3A1E', '#E8B04B', '#C2462C'],
+    'brush-pastel': ['#F3ECE4', '#E3D3E8', '#9FB8E0', '#F0A9B8'], 'brush-butter': ['#F6EFE2', '#EBD9B8', '#F2A7A0', '#9FC7E8'], 'brush-glow': ['#0A0F24', '#1E2A5A', '#FFE9A8', '#B9A5FF'], 'brush-oil': ['#2A1A12', '#6B3A1E', '#E8B04B', '#C2462C'],
     'motion-basic': ['#080B18', '#1E2350', '#AEC8F5', '#FF9FC4']
   };
   function art(it, big) {
@@ -207,18 +224,19 @@
   var stopPv = null;
   function openItem(sku) {
     var it = item(sku); if (!it) return;
-    var c = catOf(it.cat), tr = trials(), trying = tr[sku] && tr[sku] > Date.now(), owned = !!S.owned[sku];
+    var c = catOf(it.cat), trying = window.WarmthTrial ? window.WarmthTrial.until(sku) : 0, owned = !!S.owned[sku], bid = sku.replace('brush-', '');
     var bar = { chat: [['day', '白天'], ['night', '夜晚'], ['replay', '播放訊息動畫']], desk: [['tap', '點圖示'], ['dock', 'Dock 動畫']], furniture: [['m0', '原色'], ['m1', '胡桃木'], ['m2', '霧白']], board: [['spin', '環繞'], ['event', '事件格']], brush: [['clear', '清空畫布'], ['paper', '換紙']], motion: [['p', '粒子'], ['t', '轉場'], ['c', '運鏡']] }[it.cat] || [];
     openSheet('<div class="st-grab"></div><h2>' + esc(it.name) + '</h2><p class="sub">' + esc(c ? c.name + ' · ' : '') + esc(it.desc) + '</p>' +
       '<div class="st-pv" id="stpv"></div>' +
       '<div class="st-pvbar">' + bar.map(function (b, i) { return '<button type="button" data-s="pv" data-k="' + b[0] + '" aria-pressed="' + (i === 0 && it.cat !== 'brush' && it.cat !== 'board') + '">' + b[1] + '</button>'; }).join('') + '</div>' +
       '<div class="st-kv"><span>價格</span><b>¥' + it.price + ' · ' + coins(it.price) + ' 虹幣</b></div>' +
       '<div class="st-kv"><span>解鎖</span><b>永久，不因會員到期失效</b></div>' +
-      (it.cat === 'brush' ? '<div class="st-kv"><span>試用</span><b>' + (trying ? '試用中，到 ' + fmtTime(tr[sku]) : '可以免費試用 24 小時') + '</b></div>' : '') +
+      (it.cat === 'brush' ? '<div class="st-kv"><span>試用</span><b>' + (owned ? '已經擁有了' : trying ? '試用中，到 ' + fmtTime(trying) : '看一支廣告可以試用 24 小時（會員免看）') + '</b></div>' : '') +
       '<div style="display:flex;gap:8px;margin-top:14px">' +
-        (it.cat === 'brush' && !owned && !trying ? '<button type="button" class="st-btn" style="margin:0" data-s="trial" data-sku="' + sku + '">免費試用 24 小時</button>' : '') +
+        (it.cat === 'brush' && !owned && !trying ? '<button type="button" class="st-btn" style="margin:0" data-s="trial" data-sku="' + sku + '" data-name="' + esc(it.name) + '">試用 24 小時</button>' : '') +
+        (it.cat === 'brush' && (owned || trying) ? '<button type="button" class="st-btn" style="margin:0" data-s="paint" data-b="' + bid + '">去畫室畫畫看</button>' : '') +
         (owned ? '<button type="button" class="st-btn" style="margin:0" disabled>已擁有</button>' : '<button type="button" class="st-btn pri" style="margin:0" data-s="buy" data-kind="item" data-sku="' + sku + '">購買 ¥' + it.price + '</button>') + '</div>' +
-      (it.cat === 'brush' ? '<p class="st-note">試用規則：廣告還沒接上，這段期間直接給 24 小時試用；試用中畫的作品到期後照樣保留。不會自動扣款。</p>' : '') +
+      (it.cat === 'brush' ? '<p class="st-note">試用 24 小時：會員免廣告直接試用；已確認成年的人看一支自願的廣告；還沒確認成年的不放廣告，每天可以免費試用一次。到期只會鎖回筆刷，畫好的作品不受影響；不會自動扣款。</p>' : '') +
       '<p class="st-note">預覽是示意，素材套用到聊天室、桌面、3D 房間的功能會跟著素材上架。</p>', it.name);
     mountPreview(it);
   }
@@ -287,33 +305,23 @@
   }
   // 筆刷：在真的畫布上畫（四種筆觸：鉛筆、水彩、光筆、厚塗）
   function pvBrush(el, p, it) {
-    var kind = it.sku.replace('brush-', ''), papers = ['#F4EFE4', '#E9E4F2', '#1A1E2A'], pi = kind === 'glow' ? 2 : 0;
-    el.innerHTML = '<canvas class="pv-canvas"></canvas><span class="st-pvhint" style="color:rgba(0,0,0,.4)">在這裡畫畫看 · 筆壓：慢＝粗</span>';
-    var cv = el.querySelector('canvas'), dpr = Math.min(2, window.devicePixelRatio || 1), x = cv.getContext('2d'), last = null, hue = 0;
-    function size() { var r = el.getBoundingClientRect(), k = (r.width / el.offsetWidth) || 1; cv.width = el.offsetWidth * dpr; cv.height = el.offsetHeight * dpr; cv.__k = k; paper(); }
-    function paper() {
-      x.globalCompositeOperation = 'source-over'; x.fillStyle = papers[pi]; x.fillRect(0, 0, cv.width, cv.height);
-      for (var i = 0; i < 1400; i++) { x.fillStyle = 'rgba(0,0,0,' + Math.random() * 0.035 + ')'; x.fillRect(Math.random() * cv.width, Math.random() * cv.height, 1.4 * dpr, 1.4 * dpr); }   // 紙紋
-      if (kind === 'glow') { el.querySelector('.st-pvhint').style.color = 'rgba(255,255,255,.5)'; }
-    }
-    size();
-    function pt(e) { var r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * cv.width, y: (e.clientY - r.top) / r.height * cv.height, t: performance.now(), pr: e.pressure && e.pressure !== 0.5 ? e.pressure : 0 }; }
-    function stroke(a, b) {
-      var d = Math.hypot(b.x - a.x, b.y - a.y), v = d / Math.max(1, b.t - a.t), w = b.pr ? b.pr * 2 : Math.max(0.35, Math.min(1.6, 1.2 - v * 0.25)), steps = Math.max(1, Math.ceil(d / (2 * dpr))), i, t, px, py;
-      for (i = 0; i <= steps; i++) {
-        t = i / steps; px = a.x + (b.x - a.x) * t; py = a.y + (b.y - a.y) * t;
-        if (kind === 'pencil') { x.globalCompositeOperation = 'source-over'; x.fillStyle = 'rgba(40,40,44,' + (0.18 + Math.random() * 0.2) + ')'; for (var k = 0; k < 3; k++) x.fillRect(px + (Math.random() - .5) * 2.4 * dpr * w, py + (Math.random() - .5) * 2.4 * dpr * w, 1.2 * dpr, 1.2 * dpr); }
-        else if (kind === 'butter') { x.globalCompositeOperation = 'multiply'; var r = 14 * dpr * w, g = x.createRadialGradient(px, py, 0, px, py, r); hue = (hue + 0.08) % 360; var c = 'hsla(' + (350 + Math.sin(hue / 20) * 30) + ',70%,78%,'; g.addColorStop(0, c + '0.05)'); g.addColorStop(0.8, c + '0.07)'); g.addColorStop(1, c + '0.11)'); x.fillStyle = g; x.beginPath(); x.arc(px, py, r, 0, Math.PI * 2); x.fill(); }
-        else if (kind === 'glow') { x.globalCompositeOperation = 'lighter'; var r2 = 7 * dpr * w, g2 = x.createRadialGradient(px, py, 0, px, py, r2); g2.addColorStop(0, 'rgba(255,240,200,.35)'); g2.addColorStop(1, 'rgba(185,165,255,0)'); x.fillStyle = g2; x.beginPath(); x.arc(px, py, r2, 0, Math.PI * 2); x.fill(); if (Math.random() < 0.06) { x.fillStyle = 'rgba(255,255,255,.9)'; x.fillRect(px + (Math.random() - .5) * 30 * dpr, py + (Math.random() - .5) * 30 * dpr, 1.6 * dpr, 1.6 * dpr); } }
-        else { x.globalCompositeOperation = 'source-over'; var rr = 9 * dpr * w; for (var j = 0; j < 4; j++) { x.fillStyle = j % 2 ? 'rgba(232,176,75,.5)' : 'rgba(194,70,44,.45)'; x.fillRect(px - rr + j * rr / 2, py - rr / 3 + (Math.random() - .5) * 2 * dpr, rr / 2, rr / 1.5); } x.fillStyle = 'rgba(255,240,210,.25)'; x.fillRect(px - rr, py - rr / 3, rr * 2, 1.4 * dpr); }
-      }
-    }
-    cv.addEventListener('pointerdown', function (e) { last = pt(e); try { cv.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ } });
-    cv.addEventListener('pointermove', function (e) { if (!last) return; var b = pt(e); stroke(last, b); last = b; });
-    cv.addEventListener('pointerup', function () { last = null; });
-    el.__pv = function (k) { if (k === 'clear') paper(); if (k === 'paper') { pi = (pi + 1) % papers.length; paper(); } };
-    // 先畫一筆示範
-    var demoA = { x: cv.width * 0.12, y: cv.height * 0.62, t: 0 }; for (var s = 1; s <= 40; s++) { var b = { x: cv.width * (0.12 + s * 0.019), y: cv.height * (0.62 - Math.sin(s / 6) * 0.22), t: s * 16 }; stroke(demoA, b); demoA = b; }
+    // 和畫室同一套筆刷：紙一層、墨一層
+    var B = window.WarmthBrush, id = it.sku.replace('brush-', ''), papers = ['cream', 'lilac', 'night'], pi = id === 'glow' ? 2 : 0;
+    var col = { pastel: '#9C7BEA', butter: '#E88FB8', glow: '#F2D16B', oil: '#E8636B' }[id] || '#2B2B33';
+    el.innerHTML = '<canvas class="pv-canvas"></canvas><canvas class="pv-canvas" style="background:transparent"></canvas><span class="st-pvhint" style="color:rgba(0,0,0,.42)">在這裡畫畫看 · 慢＝粗</span>';
+    var cvs = el.querySelectorAll('canvas'), cp = cvs[0], ci = cvs[1], dpr = Math.min(2, window.devicePixelRatio || 1);
+    cp.width = ci.width = Math.round(el.offsetWidth * dpr); cp.height = ci.height = Math.round(el.offsetHeight * dpr);
+    var xp = cp.getContext('2d'), xi = ci.getContext('2d'), last = null, st = null;
+    function paper() { B.paper(xp, cp.width, cp.height, papers[pi], dpr); el.querySelector('.st-pvhint').style.color = papers[pi] === 'night' ? 'rgba(255,255,255,.5)' : 'rgba(0,0,0,.42)'; }
+    paper();
+    function pt(e) { var r = ci.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * ci.width, y: (e.clientY - r.top) / r.height * ci.height, t: performance.now(), pr: e.pointerType === 'pen' ? e.pressure : 0 }; }
+    ci.style.touchAction = 'none';
+    ci.addEventListener('pointerdown', function (e) { last = pt(e); st = { color: col, size: 12, dpr: dpr, rnd: B.rng((Math.random() * 1e9) >>> 0) }; try { ci.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ } });
+    ci.addEventListener('pointermove', function (e) { if (!last) return; var b = pt(e); B.stroke(xi, id, last, b, st); last = b; });
+    ci.addEventListener('pointerup', function () { last = null; });
+    el.__pv = function (k) { if (k === 'clear') xi.clearRect(0, 0, ci.width, ci.height); if (k === 'paper') { pi = (pi + 1) % papers.length; paper(); } };
+    var pts = []; for (var s2 = 0; s2 <= 40; s2++) pts.push([0.12 + s2 * 0.019, 0.6 - Math.sin(s2 / 6) * 0.22, s2 * 16, 0]);
+    B.replay(xi, { b: id, c: col, s: 12, seed: 9, pts: pts }, ci.width, ci.height, dpr);
   }
   function pvMotion(el, p) {
     el.innerHTML = '<canvas class="pv-motion"></canvas><span class="st-pvhint">LOOP · 粒子</span>';
@@ -347,58 +355,139 @@
   }
   function pack(sku) { var l = DATA.packs || FALLBACK.packs; for (var i = 0; i < l.length; i++) if (l[i].sku === sku) return l[i]; return l[0]; }
   function online() { return !!(DATA.online || (S.wallet && S.wallet.online)); }
-  // 確認：會員、日卡、素材可以用虹幣或直接付款；充值只能付款
+  // 付款方式：照後端開了哪些來列
+  var CH = {
+    coins: { n: '虹幣', s: '用帳號裡的虹幣，馬上開通', i: 'coin', g: '虹' },
+    alipay: { n: '支付寶', s: '跳到支付寶付款，付完自動開通', i: 'ali', g: '支' },
+    wechat: { n: '微信支付', s: MOBILE ? '用微信付款，付完自動開通' : '用微信掃 QR Code，付完自動開通', i: 'wx', g: '微' },
+    stripe: { n: '信用卡', s: '卡、支付寶、微信支付（Stripe）', i: 'card', g: '卡' },
+    tip_alipay: { n: '支付寶打賞', s: '掃營運方的收款碼，確認後開通（通常 24 小時內）', i: 'ali', g: '支' },
+    tip_wechat: { n: '微信打賞', s: '掃營運方的收款碼，確認後開通（通常 24 小時內）', i: 'wx', g: '微' },
+    manual: { n: '先建立訂單', s: '線上付款還沒開放：先拿到訂單代碼', i: 'doc', g: '單' }
+  };
+  function payInfo() { return DATA.pay || (S.wallet && S.wallet.pay) || {}; }
+  function channels(kind) {
+    var p = payInfo(), l = [];
+    if (kind !== 'coins') l.push('coins');
+    if (p.alipay) l.push('alipay');
+    if (p.wechat) l.push('wechat');
+    if (p.stripe) l.push('stripe');
+    if (p.tipAlipay) l.push('tip_alipay');
+    if (p.tipWechat) l.push('tip_wechat');
+    if (!p.alipay && !p.wechat && !p.stripe && !p.tipAlipay && !p.tipWechat) l.push('manual');
+    return l;
+  }
+  function payLabel(c, pr, cost) {
+    return c === 'coins' ? '用 ' + cost.toLocaleString('en-US') + ' 虹幣開通' : c === 'alipay' ? '用支付寶付 ¥' + pr.amount : c === 'wechat' ? '用微信付 ¥' + pr.amount : c === 'stripe' ? '付款 ¥' + pr.amount
+      : c === 'tip_alipay' || c === 'tip_wechat' ? '下一步：掃碼打賞 ¥' + pr.amount : '建立訂單（¥' + pr.amount + '）';
+  }
   function buy(kind, sku) {
     if (!ready()) return;
-    var pr = priceOf(kind, sku), cost = pr.amount * (DATA.rate || 500), bal = S.coins;
-    var enough = bal != null && bal >= cost;
+    var pr = priceOf(kind, sku), cost = pr.amount * (DATA.rate || 500), bal = S.coins, list = channels(kind);
+    var can = function (c) { return c !== 'coins' || (bal != null && bal >= cost); };
+    var def = S.chan && list.indexOf(S.chan) >= 0 && can(S.chan) ? S.chan : (list.filter(function (c) { return c !== 'coins' && can(c); })[0] || list.filter(can)[0] || list[0]);
+    S.buyOpt = { kind: kind, sku: sku, ch: def, pr: pr, cost: cost };
     openSheet('<div class="st-grab"></div><h2>' + (kind === 'coins' ? '充值虹幣' : '確認購買') + '</h2><p class="sub">' + esc(pr.title) + '</p>' +
-      '<div class="st-kv"><span>金額</span><b>¥' + pr.amount + (kind === 'coins' ? '' : ' · ' + cost.toLocaleString('en-US') + ' 虹幣') + '</b></div>' +
-      (kind === 'pass' ? '<div class="st-kv"><span>有效</span><b>開通後 24 小時</b></div><div class="st-kv"><span>續費</span><b>不自動續費</b></div>' : kind === 'member' ? '<div class="st-kv"><span>續費</span><b>不自動續費（到期回到免費）</b></div>' : kind === 'item' ? '<div class="st-kv"><span>解鎖</span><b>永久</b></div>' : '<div class="st-kv"><span>到帳</span><b>' + (online() ? '付款完成後自動到帳' : '營運方確認收款後到帳') + '</b></div>') +
-      (kind !== 'coins' ? '<button type="button" class="st-btn' + (enough ? ' pri' : '') + '" data-s="spend" data-kind="' + kind + '" data-sku="' + esc(sku) + '"' + (enough ? '' : ' disabled') + '>用 ' + cost.toLocaleString('en-US') + ' 虹幣' + (bal != null ? '（餘額 ' + bal.toLocaleString('en-US') + '）' : '') + '</button>' +
-        (!enough && bal != null ? '<button type="button" class="st-btn" data-s="tab" data-t="topup">虹幣不夠，去充值</button>' : '') : '') +
-      '<button type="button" class="st-btn' + (kind === 'coins' || !enough ? ' pri' : '') + '" data-s="confirm" data-kind="' + kind + '" data-sku="' + esc(sku) + '">' + (online() ? '付款 ¥' + pr.amount + '（卡、支付寶、微信支付）' : '建立訂單（¥' + pr.amount + '）') + '</button>' +
+      '<div class="st-amount"><b class="num">¥' + pr.amount + '</b>' + (kind === 'coins' ? '' : '<span>或 ' + cost.toLocaleString('en-US') + ' 虹幣</span>') + '</div>' +
+      (kind === 'pass' ? '<div class="st-kv"><span>有效</span><b>開通後 24 小時 · 不自動續費</b></div>' : kind === 'member' ? '<div class="st-kv"><span>續費</span><b>不自動續費，到期回到免費</b></div>' : kind === 'item' ? '<div class="st-kv"><span>解鎖</span><b>永久，不因會員到期失效</b></div>' : '<div class="st-kv"><span>到帳</span><b>付款確認後到帳</b></div>') +
+      '<div class="st-h" style="margin:16px 2px 8px"><b style="font-size:18px">Pay <i>with</i></b><small>付款方式</small></div>' +
+      '<div class="st-chans" role="radiogroup" aria-label="付款方式">' + list.map(function (c) {
+        var m = CH[c], dis = !can(c);
+        return '<button type="button" class="st-chan" role="radio" aria-checked="' + (c === def) + '" data-s="chan" data-c="' + c + '"' + (dis ? ' disabled' : '') + '><i class="st-chi ' + m.i + '">' + m.g + '</i><span><b>' + m.n + (c === 'coins' ? '<em>' + (bal == null ? '' : '餘額 ' + bal.toLocaleString('en-US')) + '</em>' : '') + '</b><small>' + (dis ? '虹幣不夠（要 ' + cost.toLocaleString('en-US') + '）' : m.s) + '</small></span><em class="st-radio"></em></button>';
+      }).join('') + '</div>' +
+      '<button type="button" class="st-btn pri" id="stpaybtn" data-s="pay">' + esc(payLabel(def, pr, cost)) + '</button>' +
+      (list.indexOf('coins') >= 0 && !can('coins') ? '<button type="button" class="st-btn" data-s="tab" data-t="topup">虹幣不夠，去充值</button>' : '') +
       '<button type="button" class="st-btn" data-s="close">先不要</button>' +
-      (online() ? '<p class="st-note">付款在 Stripe 的安全頁面完成，餘溫不會看到你的卡號。付完會自動回到這裡。</p>' : '<p class="st-note">線上付款還沒開放。建立訂單後會拿到一個代碼，照下一頁的方式付款，營運方確認後就會開通。</p>'), '確認購買');
+      '<p class="st-note">未成年人請在監護人同意下購買。' + (list.indexOf('tip_alipay') >= 0 || list.indexOf('tip_wechat') >= 0 ? '打賞是付到營運方的個人收款碼，營運方核對到款項才會開通。' : '') + '</p>', '確認購買');
+  }
+  function pickChan(c) {
+    var o = S.buyOpt; if (!o) return;
+    o.ch = c;
+    Array.prototype.forEach.call(sheetWrap.querySelectorAll('.st-chan'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-c') === c)); });
+    var btn = document.getElementById('stpaybtn'); if (btn) btn.textContent = payLabel(c, o.pr, o.cost);
+  }
+  function pay(btn) {
+    var o = S.buyOpt; if (!o) return;
+    S.chan = o.ch; lsSet('warmth.store.chan', o.ch);
+    if (o.ch === 'coins') { spendCoins(o.kind, o.sku, btn); return; }
+    btn.disabled = true; btn.textContent = '處理中…';
+    OF.order(o.kind, o.sku, o.ch, MOBILE).then(function (r) {
+      var ord = r.order, p = r.pay || {};
+      S.orders = null;
+      if (p.url) goPay(ord, p.url, o.ch);
+      else if (p.qr) wechatQR(ord, p.qr);
+      else if (p.tip) tipSheet(ord, p.tip, p.name);
+      else manualSheet(ord, p.note);
+    }).catch(function (e) { btn.disabled = false; btn.textContent = '再試一次'; toast(e && e.message ? e.message : '沒有建立成功'); });
+  }
+  // 支付寶、微信 H5、Stripe：整個頁面跳去付款，付完回到餘溫（網址帶 ?paid=訂單代碼），商城會自己打開等開通
+  function goPay(o, url, ch) {
+    var nm = ch === 'alipay' ? '支付寶' : ch === 'wechat' ? '微信支付' : '付款頁面';
+    openSheet('<div class="st-grab"></div><div class="st-ok"><span class="st-coin go">' + (ch === 'alipay' ? '支' : ch === 'wechat' ? '微' : '卡') + '</span><b>正在前往' + nm + '</b><p>' + esc(o.title) + ' · ¥' + o.amount + '<br>訂單 ' + esc(o.code) + '</p></div>' +
+      '<a class="st-btn pri" href="' + esc(url) + '" target="_top" rel="noopener">沒有跳過去？點這裡</a>' +
+      '<p class="st-note">付完會自動回到餘溫並開通。如果付了錢卻沒有開通，到「我的」按訂單旁的「檢查」，或把訂單代碼給營運方。</p>', '前往付款');
+    setTimeout(function () { try { TOP.location.href = url; } catch (e) { location.href = url; } }, 700);
+  }
+  function qrSvg(text) {
+    try { var q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch (e) { return ''; }
+  }
+  function wechatQR(o, code) {
+    openSheet('<div class="st-grab"></div><h2>微信掃碼付款</h2><p class="sub">' + esc(o.title) + '</p>' +
+      '<div class="st-qrbox"><div class="st-qr">' + qrSvg(code) + '</div><div class="st-qrside"><small>請付</small><b class="num">¥' + Number(o.amount).toFixed(2) + '</b><span>訂單 ' + esc(o.code) + '</span></div></div>' +
+      '<p class="st-note" style="text-align:center">用微信「掃一掃」掃這個碼。' + (MOBILE ? '在手機上：截圖存到相簿，再在微信「掃一掃」右上角選相簿。' : '') + '30 分鐘內有效。</p>' +
+      '<div class="st-wait"><i></i>等待付款…付完會自動開通</div>' +
+      '<button type="button" class="st-btn" data-s="check" data-v="' + esc(o.code) + '">我付好了，檢查一下</button>' +
+      '<button type="button" class="st-btn" data-s="cancel" data-v="' + esc(o.code) + '">取消這筆訂單</button>', '微信掃碼付款');
+    watchOrder(o.code, true);
+  }
+  function tipSheet(o, which, name) {
+    var nm = which === 'wechat' ? '微信' : '支付寶';
+    openSheet('<div class="st-grab"></div><h2>' + nm + '打賞</h2><p class="sub">' + esc(o.title) + (name ? ' · 收款人 ' + esc(name) : '') + '</p>' +
+      '<div class="st-tip"><div class="st-tipimg" id="sttipimg"><i class="st-spin"></i></div>' +
+      '<div class="st-tipinfo"><div><small>請付（金額要一樣）</small><b class="num">¥' + Number(o.amount).toFixed(2) + '</b></div>' +
+      '<div><small>付款備註填這個代碼</small><b class="code">' + esc(o.code) + '</b></div>' +
+      '<button type="button" class="st-mini" data-s="copy" data-v="' + esc(o.code) + '">複製代碼</button></div></div>' +
+      '<ol class="st-rules"><li>用' + nm + '「掃一掃」掃左邊的收款碼' + (MOBILE ? '（手機：先截圖，再在掃一掃裡選相簿）' : '') + '。</li><li>金額填 <b>¥' + Number(o.amount).toFixed(2) + '</b>，備註填 <b>' + esc(o.code) + '</b>。</li><li>付完按「我付好了」，營運方核對到款項就會開通（通常 24 小時內）。</li></ol>' +
+      '<label class="st-field"><span>付款人名字或帳號末四碼（選填，方便對帳）</span><input id="stpayer" maxlength="40" autocomplete="off" placeholder="例如：王*明、1234"></label>' +
+      '<button type="button" class="st-btn pri" data-s="claim" data-v="' + esc(o.code) + '">我付好了</button>' +
+      '<button type="button" class="st-btn" data-s="cancel" data-v="' + esc(o.code) + '">還沒付，取消這筆</button>' +
+      '<p class="st-note">打賞是付到營運方的個人收款碼，不是線上付款；沒核對到款項不會開通，也請不要重複付款。有問題到「設定 → 錯誤回報與建議」選「付款問題」。</p>', nm + '打賞');
+    OF.tip().then(function (t) { var el = document.getElementById('sttipimg'); if (el && t && t[which]) el.innerHTML = '<img src="' + t[which] + '" alt="' + nm + '收款碼">'; else if (el) el.innerHTML = '<span>收款碼讀不到</span>'; }, function () { var el = document.getElementById('sttipimg'); if (el) el.innerHTML = '<span>收款碼讀不到</span>'; });
+  }
+  function claim(code, btn) {
+    var payer = (document.getElementById('stpayer') || {}).value || '';
+    btn.disabled = true; btn.textContent = '送出中…';
+    OF.claim(code, payer).then(function () {
+      openSheet('<div class="st-grab"></div><div class="st-ok"><span class="st-coin">✓</span><b>已經通知營運方了</b><p>訂單 ' + esc(code) + '<br>核對到款項就會開通，這頁不用一直開著；開通後回來就看得到。</p></div><button type="button" class="st-btn pri" data-s="close">好</button>', '已通知');
+      watchOrder(code);
+    }, function (e) { btn.disabled = false; btn.textContent = '我付好了'; toast(e && e.message ? e.message : '沒有送出'); });
+  }
+  function manualSheet(o, note) {
+    openSheet('<div class="st-grab"></div><h2>訂單已建立</h2><p class="sub">' + esc(o.title) + ' · ¥' + o.amount + '</p>' +
+      '<div class="st-code"><small>ORDER CODE · 訂單代碼</small><b>' + esc(o.code) + '</b><p>' + (note ? esc(note) : '線上付款還沒開放。訂單會保留在「我的」，付款方式開放後可以直接付款。') + '</p></div>' +
+      '<button type="button" class="st-btn" data-s="copy" data-v="' + esc(o.code) + '">複製代碼</button><button type="button" class="st-btn pri" data-s="close">好</button>', '訂單已建立');
+    watchOrder(o.code);
   }
   function spendCoins(kind, sku, btn) {
     btn.disabled = true; btn.textContent = '處理中…';
     OF.spend(kind, sku).then(function (r) {
       S.coins = r.coins;
       if (kind === 'item') S.owned[sku] = 1;
+      if (kind === 'member' || kind === 'pass') { paidDone({ kind: kind, title: r.title }); return; }
       openSheet('<div class="st-grab"></div><div class="st-ok"><span class="st-coin">虹</span><b>開通了</b><p>' + esc(r.title) + '<br>剩下 ' + Number(r.coins).toLocaleString('en-US') + ' 虹幣</p></div><button type="button" class="st-btn pri" data-s="close">好</button>', '開通了');
       refreshQuota();
     }).catch(function (e) { btn.disabled = false; btn.textContent = '再試一次'; toast(e && e.message ? e.message : '沒有成功'); });
   }
-  function confirmOrder(kind, sku, btn) {
-    btn.disabled = true; btn.textContent = '建立中…';
-    OF.order(kind, sku).then(function (r) {
-      var o = r.order, pay = r.pay || {};
-      if (pay.url) {
-        // 線上付款：瀏覽器擋掉自動跳出的視窗，所以給一顆按鈕讓使用者自己點
-        openSheet('<div class="st-grab"></div><h2>前往付款</h2><p class="sub">' + esc(o.title) + ' · ¥' + o.amount + '</p>' +
-          '<a class="st-btn pri" href="' + esc(pay.url) + '" target="_blank" rel="noopener" data-s="paylink">前往付款頁面</a>' +
-          '<div class="st-wait" id="stwait"><i></i>等待付款完成…（訂單 ' + esc(o.code) + '）</div>' +
-          '<button type="button" class="st-btn" data-s="check" data-v="' + esc(o.code) + '">我付好了，檢查一下</button>' +
-          '<button type="button" class="st-btn" data-s="cancel" data-v="' + esc(o.code) + '">取消這筆訂單</button>' +
-          '<p class="st-note">付款頁面一小時內有效。付完會自動到帳；如果這裡一直沒更新，到「我的」看訂單狀態。</p>', '前往付款');
-        watchOrder(o.code);
-      } else {
-        openSheet('<div class="st-grab"></div><h2>訂單已建立</h2><p class="sub">' + esc(o.title) + ' · ¥' + o.amount + '</p>' +
-          '<div class="st-code"><small>ORDER CODE · 訂單代碼</small><b>' + esc(o.code) + '</b><p>' + (pay.note ? esc(pay.note) : '線上付款還沒開放。訂單會保留在「我的」，付款方式開放後可以直接付款。') + '</p></div>' +
-          '<button type="button" class="st-btn" data-s="copy" data-v="' + esc(o.code) + '">複製代碼</button><button type="button" class="st-btn pri" data-s="close">好</button>', '訂單已建立');
-        watchOrder(o.code);
-      }
-    }).catch(function (e) { btn.disabled = false; btn.textContent = '再試一次'; toast(e && e.message ? e.message : '沒有建立成功'); });
-  }
   // 等這筆訂單開通（每 4 秒問一次，最多 15 分鐘）；開通了就跳出成功
-  function watchOrder(code) {
+  function watchOrder(code, ask) {
     if (S.watch && S.watch.code === code) return;
     if (S.watch) clearTimeout(S.watch.t);
-    var w = S.watch = { code: code, until: Date.now() + 15 * 60000, t: 0 };
+    var w = S.watch = { code: code, until: Date.now() + 15 * 60000, t: 0, n: 0, ask: !!ask };
     (function poll() {
       if (S.watch !== w || Date.now() > w.until) return;
-      OF.orders().then(function (r) {
+      w.n++;
+      var q = w.ask && w.n % 4 === 0 ? OF.check(code).catch(function () { return null; }) : Promise.resolve(null);   // 支付寶／微信：每 16 秒請後端直接去問付款平台
+      q.then(function () { return OF.orders(); }).then(function (r) {
         if (S.watch !== w) return;
         var o = (r.orders || []).filter(function (x) { return x.code === code; })[0];
         S.coins = r.coins; (r.items || []).forEach(function (x) { S.owned[x.sku] = 1; });
@@ -409,6 +498,14 @@
     })();
   }
   function paidDone(o) {
+    if ((o.kind === 'member' || o.kind === 'pass') && window.WarmthCard && OF.quota) {
+      closeSheet();
+      OF.quota(true).then(function (q) {
+        S.q = q;
+        return window.WarmthCard.reveal(root, { tier: q.tier, via: q.via, until: q.via === 'pass' ? q.passUntil : q.tierUntil, name: S.name, no: q.no, limits: q.limits, note: o.title + ' · 點卡片可以翻面看權益' });
+      }, function () { return null; }).then(function () { setTab(S.tab === 'topup' ? 'member' : S.tab); });
+      return;
+    }
     openSheet('<div class="st-grab"></div><div class="st-ok"><span class="st-coin">虹</span><b>' + (o.kind === 'coins' ? '到帳了' : '開通了') + '</b><p>' + esc(o.title) + (o.kind === 'coins' && S.coins != null ? '<br>餘額 ' + S.coins.toLocaleString('en-US') + ' 虹幣' : '') + '</p></div><button type="button" class="st-btn pri" data-s="close">好</button>', '付款完成');
     refreshQuota();
     if (S.tab === 'topup' || S.tab === 'me') setTab(S.tab);
@@ -450,26 +547,29 @@
 
   // ---------- 我的 ----------
   function renderMe() {
-    var html = meCard();
+    var html = cardSection();
     html += '<div class="st-h"><b>Orders</b><small>我的訂單</small></div><div class="st-list" id="storders"><div class="st-empty">讀取中…</div></div>' +
       '<div class="st-h"><b>Owned</b><small>已擁有的素材</small></div><div class="st-list" id="stowned"><div class="st-empty">讀取中…</div></div>' +
       '<div class="st-h"><b>Official <i>AI.</i></b><small>餘溫官方對話</small></div>' +
       '<p class="st-note">「餘溫官方」不用自己準備金鑰，每天的點數看會員等級。已經接了自己的模型的話，可以在這裡改回官方。</p>' +
-      '<button type="button" class="st-btn" data-s="useofficial">把「餘溫官方」設成對話模型</button>';
+      '<button type="button" class="st-btn" data-s="useofficial">把「餘溫官方」設成對話模型</button>' +
+      '<button type="button" class="st-btn" data-s="feedback">付款或會員有問題？回報給我們</button>';
     view.innerHTML = '<div>' + html + '</div>';
+    mountCards();
     if (!OF || !OF.base || !OF.signedIn) { document.getElementById('storders').innerHTML = document.getElementById('stowned').innerHTML = '<div class="st-empty">登入餘溫之後會顯示在這裡。</div>'; return; }
     OF.orders().then(function (r) {
       S.owned = {}; (r.items || []).forEach(function (x) { S.owned[x.sku] = 1; }); S.coins = r.coins;
       var oe = document.getElementById('storders'), we = document.getElementById('stowned'); if (!oe) return;
-      var M = { coins: '虹幣', stripe: '線上', manual: '' };
+      var M = { coins: '虹幣', stripe: '信用卡', alipay: '支付寶', wechat: '微信支付', tip: '打賞', manual: '' };
       oe.innerHTML = (r.orders || []).length ? r.orders.map(function (o) {
         return '<div class="st-li"><div><b>' + esc(o.title) + '</b><small>' + esc(o.code) + ' · ' + fmtTime(o.created_at) + (M[o.method] ? ' · ' + M[o.method] : '') + '</small></div>' +
           (o.method === 'coins' ? '<span class="amt" style="font-size:14px">' + (o.amount_cny * (DATA.rate || 500)).toLocaleString('en-US') + ' 虹</span>' : '<span class="amt">¥' + (+o.amount_cny) + '</span>') +
+          (o.status === 'pending' && (o.channel === 'alipay' || o.channel === 'wechat') ? '<button type="button" class="x" data-s="check" data-v="' + esc(o.code) + '">檢查</button>' : '') +
           (o.status === 'pending' ? '<button type="button" class="x" data-s="cancel" data-v="' + esc(o.code) + '">取消</button>' : '') +
-          '<span class="stt' + (o.status === 'paid' ? ' paid' : '') + '">' + ({ pending: '待付款', paid: o.kind === 'coins' ? '已到帳' : '已開通', cancelled: '已取消' }[o.status] || o.status) + '</span></div>';
+          '<span class="stt' + (o.status === 'paid' ? ' paid' : o.status === 'review' ? ' review' : '') + '">' + ({ pending: '待付款', review: '確認中', paid: o.kind === 'coins' ? '已到帳' : '已開通', cancelled: '已取消' }[o.status] || o.status) + '</span></div>';
       }).join('') + (r.pay && !r.online ? '<div class="st-empty" style="padding:12px 14px;text-align:left">' + esc(r.pay) + '</div>' : '') : '<div class="st-empty">還沒有訂單。</div>';
       we.innerHTML = (r.items || []).length ? r.items.map(function (x) { var it = item(x.sku); return '<div class="st-li"><div><b>' + esc(it ? it.name : x.sku) + '</b><small>' + esc(it ? catName(it.cat) : '') + ' · 永久</small></div></div>'; }).join('') : '<div class="st-empty">還沒有素材。去「素材」逛逛，預覽都是免費的。</div>';
-      (r.orders || []).forEach(function (o) { if (o.status === 'pending' && o.method === 'stripe' && !S.watch) watchOrder(o.code); });
+      (r.orders || []).forEach(function (o) { if ((o.status === 'pending' && o.method !== 'manual' && o.method !== 'tip') || o.status === 'review') { if (!S.watch) watchOrder(o.code, o.channel === 'alipay' || o.channel === 'wechat'); } });
     }).catch(function (e) { var oe = document.getElementById('storders'); if (oe) oe.innerHTML = '<div class="st-empty">' + esc(e && e.message ? e.message : '讀不到訂單') + '</div>'; document.getElementById('stowned').innerHTML = ''; });
   }
 
@@ -499,12 +599,24 @@
     else if (a === 'cat') { S.cat = b.getAttribute('data-k'); renderShop(); }
     else if (a === 'item') openItem(b.getAttribute('data-sku'));
     else if (a === 'pv') { var el = document.getElementById('stpv'); if (el && el.__pv) el.__pv(b.getAttribute('data-k')); if (b.parentNode && !/clear|event|replay/.test(b.getAttribute('data-k'))) Array.prototype.forEach.call(b.parentNode.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); }); if (b.getAttribute('data-k') === 'replay') { var it = item(sheetWrap.querySelector('[data-sku]') && sheetWrap.querySelector('[data-sku]').getAttribute('data-sku')); if (it) mountPreview(it); } }
-    else if (a === 'trial') { var tr = trials(); tr[b.getAttribute('data-sku')] = Date.now() + 24 * 3600000; lsSet('warmth.store.trials', JSON.stringify(tr)); toast('試用 24 小時開始了'); openItem(b.getAttribute('data-sku')); if (S.tab === 'shop') renderShop(); }
+    else if (a === 'trial') {
+      var tsku = b.getAttribute('data-sku'); b.disabled = true; b.textContent = '準備中…';
+      window.WarmthTrial.start(tsku, b.getAttribute('data-name')).then(function (r) {
+        if (!r.ok) { toast(r.msg || '沒有試用成功'); b.disabled = false; b.textContent = '試用 24 小時'; return; }
+        toast((r.msg ? r.msg + '：' : '') + '可以用到 ' + fmtTime(r.until)); openItem(tsku); if (S.tab === 'shop') renderShop();
+      });
+    }
     else if (a === 'buy') buy(b.getAttribute('data-kind'), b.getAttribute('data-sku'));
-    else if (a === 'confirm') confirmOrder(b.getAttribute('data-kind'), b.getAttribute('data-sku'), b);
-    else if (a === 'spend') spendCoins(b.getAttribute('data-kind'), b.getAttribute('data-sku'), b);
+    else if (a === 'chan') pickChan(b.getAttribute('data-c'));
+    else if (a === 'pay') pay(b);
+    else if (a === 'claim') claim(b.getAttribute('data-v'), b);
+    else if (a === 'paint') { closeSheet(); W.go('Paint.html#brush=' + b.getAttribute('data-b')); }
+    else if (a === 'feedback') W.go('Feedback.html#pay');
     else if (a === 'pack') { S.pack = b.getAttribute('data-sku'); Array.prototype.forEach.call(b.parentNode.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); }); var bb = view.querySelector('[data-s="buy"][data-kind="coins"]'); if (bb) { bb.setAttribute('data-sku', S.pack); bb.textContent = '充值 ¥' + pack(S.pack).cny; } }
-    else if (a === 'check') { var cw = S.watch; if (cw) { clearTimeout(cw.t); S.watch = null; } watchOrder(b.getAttribute('data-v')); toast('檢查中…'); }
+    else if (a === 'check') {
+      var cc0 = b.getAttribute('data-v'); toast('檢查中…');
+      OF.check(cc0).then(function (r) { if (r && r.status === 'paid') { var cw = S.watch; if (cw) { clearTimeout(cw.t); S.watch = null; } watchOrder(cc0); } else toast(r && r.status === 'review' ? '營運方還在確認' : '還沒收到付款，付完等幾秒再試'); }, function (e) { toast(e && e.message ? e.message : '現在問不到'); });
+    }
     else if (a === 'paylink') { var wt = document.getElementById('stwait'); if (wt) wt.style.display = 'flex'; }
     else if (a === 'cancel') { var cc = b.getAttribute('data-v'); OF.cancel(cc).then(function () { if (S.watch && S.watch.code === cc) S.watch = null; toast('取消了'); closeSheet(); if (S.tab === 'me') renderMe(); }, function (er) { toast(er && er.message ? er.message : '沒有取消'); }); }
     else if (a === 'copy') { var v = b.getAttribute('data-v'); try { navigator.clipboard.writeText(v).then(function () { toast('複製了'); }, function () { toast(v); }); } catch (er) { toast(v); } }
@@ -518,7 +630,10 @@
 
   // ---------- 啟動 ----------
   var ret = null; try { ret = JSON.parse(sessionStorage.getItem('warmth.store.return') || 'null'); sessionStorage.removeItem('warmth.store.return'); } catch (e) { ret = null; }
-  setTab(/topup/.test(location.hash) || ret ? 'topup' : 'member');
+  loadName();
+  var itemHash = /item=([\w-]+)/.exec(location.hash || '');
+  setTab(itemHash ? 'shop' : /topup/.test(location.hash) || ret ? 'topup' : 'member');
+  if (itemHash && item(itemHash[1])) setTimeout(function () { openItem(itemHash[1]); }, 250);
   if (ret && OF && OF.signedIn) {
     if (ret.ok) { toast('付款完成，確認中…'); watchOrder(ret.code); }
     else toast('付款沒有完成，訂單還在「我的」');

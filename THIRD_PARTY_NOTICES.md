@@ -74,3 +74,32 @@ SOFTWARE.
 - 處理：裁掉透明邊、縮到最長邊 1024／512 像素、轉成 WebP；沒有改動圖案。
 - 「粉色少女心」系列（`frame-pack.js` 裡的 `girly`）是參考同一份風格圖後，用頭像框工坊自己的形狀、材質與向量裝飾重新組合的原創款，沒有使用參考圖的像素。
 - 如果原作者不同意在這裡使用，刪掉 `os/frame-pack/` 與 `frame-pack.js` 裡的 `PACK` 清單即可，其他頭像框不受影響。
+
+
+## kazuhikoarase/qrcode-generator（vendor/qrcode-generator/qrcode.js）
+
+- 版本：1.4.4（npm `qrcode-generator`），原封不動放在 `vendor/qrcode-generator/qrcode.js`。
+- 用途：商城的微信支付「掃碼付款」把付款連結畫成 QR Code。
+- 授權：MIT，Copyright (c) 2009 Kazuhiko Arase（檔頭保留原本的著作權與授權聲明）。「QR Code」是 DENSO WAVE INCORPORATED 的註冊商標。
+
+MIT License
+
+Copyright (c) 2009 Kazuhiko Arase
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.

@@ -20,6 +20,17 @@
 //   STRIPE_METHODS       選填：付款方式，逗號分隔（預設 card,alipay,wechat_pay；你的 Stripe 帳號沒開的要拿掉）
 //   STRIPE_CURRENCY      選填：收款幣別（預設 cny）。不是人民幣時要設 STRIPE_RATE（1 元人民幣＝多少這個幣別，例如 cad 設 0.19）
 //   WARMTH_SITE_URL      選填：付款完回到哪裡（預設 https://watermelon0307.github.io/）
+//   ── 支付寶官方（電腦網站支付／手機網站支付；要有支付寶開放平台的應用，沙箱也可以）
+//   ALIPAY_APP_ID        應用 APPID
+//   ALIPAY_PRIVATE_KEY   應用私鑰（RSA2，PKCS#1 或 PKCS#8 都可以，貼 base64 或整段 PEM）
+//   ALIPAY_PUBLIC_KEY    支付寶公鑰（不是應用公鑰）
+//   ALIPAY_SANDBOX       選填：1＝用支付寶沙箱測試
+//   ── 微信支付官方（APIv3；Native 掃碼，H5 要另外申請）
+//   WECHAT_MCH_ID、WECHAT_APP_ID、WECHAT_API_V3_KEY（32 字）、WECHAT_PRIVATE_KEY（apiclient_key.pem）、WECHAT_CERT_SERIAL（商戶證書序號）
+//   WECHAT_PAY_PUBLIC_KEY、WECHAT_PAY_PUBLIC_KEY_ID（微信支付公鑰與它的 ID，PUB_KEY_ID_…）
+//   WECHAT_H5            選填：1＝手機瀏覽器用 H5 支付（要先在商戶平台開通）
+//   ── 打賞（沒有商戶號時）：在營運後台上傳自己的支付寶／微信收款碼，使用者付完按「我付好了」，你確認後開通
+//   WARMTH_NOTIFY_URL    選填：有人付款等確認、有新的錯誤回報時通知你（Discord／Slack Webhook，或含 {text} 的網址，例如 Bark）
 //   WARMTH_ORIGINS       選填：允許呼叫的網站，逗號分隔（預設 https://watermelon0307.github.io）
 //   SUPABASE_URL、SUPABASE_SERVICE_ROLE_KEY：Supabase 自動提供，不用設
 //
@@ -40,8 +51,17 @@
 //   GET  /llm/orders                  自己的訂單與已解鎖的素材（要登入）
 //   POST /llm/admin/grant             { email|user, tier, days } 或 { email|user, pass: tier }   標頭 x-admin-token
 //   POST /llm/admin/fulfill           { code }  把訂單標成已付款並開通                        標頭 x-admin-token
+//   POST /llm/order/claim             { code, payer } 打賞付完了（等營運方確認）
+//   POST /llm/order/check             { code } 問支付寶／微信這筆付了沒（付了就開通）
+//   GET  /llm/pay/tip                 打賞收款碼圖片
+//   POST /llm/pay/alipay/notify       支付寶非同步通知（驗簽章）
+//   POST /llm/pay/wechat/notify       微信支付通知（驗簽章、解密）
+//   POST /llm/feedback                { kind, title, body, contact, page, diag, shot } 錯誤回報與建議（要登入）
+//   GET  /llm/feedback                自己送出的回報與回覆
+//   GET  /llm/admin/ping｜stats｜orders?status=｜feedback?status=｜feedback/shot?id=   營運後台（標頭 x-admin-token）
+//   POST /llm/admin/reject｜feedback/reply｜tip
 
-const VERSION = 2;
+const VERSION = 3;
 
 // ---------- 等級與額度 ----------
 // 每天的額度（點）。日卡＝那個等級的一天，24 小時一組，不因跨過午夜重置。
@@ -96,7 +116,7 @@ export const ITEMS: { sku: string; cat: string; name: string; en?: string; price
   { sku: "board-festival", cat: "board", name: "燈節夜市", en: "Lantern Fair", price: 18, desc: "特殊事件地圖" },
   { sku: "board-sky", cat: "board", name: "浮空群島", en: "Sky Isles", price: 22, desc: "大型互動地圖" },
   { sku: "board-world", cat: "board", name: "新霓全境", en: "Neon World", price: 28, desc: "完整世界地圖及專屬玩法" },
-  { sku: "brush-pencil", cat: "brush", name: "鉛筆素描", en: "Graphite", price: 6, desc: "基礎材質筆刷" },
+  { sku: "brush-pastel", cat: "brush", name: "粉彩", en: "Soft Pastel", price: 6, desc: "粉粉的顏料、邊緣落下細粉" },
   { sku: "brush-butter", cat: "brush", name: "奶油水彩", en: "Butter Watercolor", price: 8, desc: "柔和混色・濕邊擴散・紙張紋理" },
   { sku: "brush-glow", cat: "brush", name: "星塵光筆", en: "Stardust", price: 10, desc: "特殊效果筆刷" },
   { sku: "brush-oil", cat: "brush", name: "厚塗油彩", en: "Impasto", price: 12, desc: "高精度複合材質筆刷" },
@@ -144,7 +164,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   const allowed = (o: string) => !!o && (origins().includes(o) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o));
   function cors(req: Request) {
     const o = req.headers.get("origin") || "";
-    const h: Record<string, string> = { "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-admin-token, stripe-signature", "Access-Control-Expose-Headers": "x-warmth-used, x-warmth-limit, x-warmth-cat, x-warmth-cost", "Access-Control-Max-Age": "86400" };
+    const h: Record<string, string> = { "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-admin-token", "Access-Control-Expose-Headers": "x-warmth-used, x-warmth-limit, x-warmth-cat, x-warmth-cost", "Access-Control-Max-Age": "86400" };
     if (allowed(o)) h["Access-Control-Allow-Origin"] = o;
     return h;
   }
@@ -282,7 +302,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const items = await db("warmth_entitlements?user_id=eq." + who.uid + "&select=sku").catch(() => []);
     return json(req, 200, {
       tier: P.plan.id, name: P.plan.name, en: P.plan.en, via: P.via, base: P.base.id, tierUntil: P.tierUntil, passUntil: P.passUntil, reset: P.reset,
-      limits: P.plan.limits, used, cats: CATS, adv: !!get("WARMTH_MODEL_ADV"), items: (items || []).map((x: any) => x.sku),
+      limits: P.plan.limits, used, cats: CATS, adv: !!get("WARMTH_MODEL_ADV"), items: (items || []).map((x: any) => x.sku), no: memberNo(who.uid),
     });
   }
 
@@ -313,30 +333,77 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     return { error: "沒有這種訂單", status: 400 };
   }
   const stripeOn = () => !!get("STRIPE_SECRET_KEY");
+  // 會員卡上的編號：從帳號算出來的 8 位數，同一個人永遠一樣
+  function memberNo(uid: string) { let h = 2166136261; for (const c of uid) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return String(h % 100000000).padStart(8, "0"); }
+  const CHANNELS = ["alipay", "wechat", "stripe", "tip_alipay", "tip_wechat", "manual"] as const;
+  async function payInfo() {
+    const t = await tipConf().catch(() => null);
+    return { alipay: aliOn(), wechat: wxOn(), wechatH5: wxOn() && get("WECHAT_H5") === "1", stripe: stripeOn(), tipAlipay: !!(t && t.alipay), tipWechat: !!(t && t.wechat), tipName: (t && t.name) || "", note: get("WARMTH_PAY_NOTE") || "" };
+  }
+  function clientIp(req: Request) { return (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || ""; }
   async function order(req: Request, who: { uid: string }) {
     const b = await req.json().catch(() => ({}));
-    const kind = String(b.kind || ""), sku = String(b.sku || "");
+    const kind = String(b.kind || ""), sku = String(b.sku || ""), mobile = b.mobile === true;
+    const info = await payInfo();
+    let ch = String(b.channel || "");
+    if (!ch) ch = info.stripe ? "stripe" : "manual";                  // 舊版前端沒有帶通道
+    if (!(CHANNELS as readonly string[]).includes(ch)) return json(req, 400, { error: "沒有這種付款方式" });
+    const open = ch === "manual" ? !info.alipay && !info.wechat && !info.stripe && !info.tipAlipay && !info.tipWechat
+      : ch === "tip_alipay" ? info.tipAlipay : ch === "tip_wechat" ? info.tipWechat : (info as any)[ch];
+    if (!open) return json(req, 400, { error: "這種付款方式現在沒有開放" });
     const pr = await priceOf(kind, sku, who.uid);
     if ("error" in pr) return json(req, pr.status, { error: pr.error });
     const pend = await db("warmth_orders?user_id=eq." + who.uid + "&status=eq.pending&select=id");
-    if (pend && pend.length >= 5) return json(req, 429, { error: "還有 5 筆訂單等待付款，先付款或取消再下單" });
-    const rows = await db("warmth_orders", { method: "POST", body: JSON.stringify({ code: genCode(), user_id: who.uid, kind, sku, title: pr.title, amount_cny: pr.amount, method: stripeOn() ? "stripe" : "manual" }) });
+    if (pend && pend.length >= 8) return json(req, 429, { error: "還有很多筆訂單等待付款，先付款或取消幾筆再下單" });
+    const method = ch.startsWith("tip_") ? "tip" : ch;
+    const rows = await db("warmth_orders", { method: "POST", body: JSON.stringify({ code: genCode(), user_id: who.uid, kind, sku, title: pr.title, amount_cny: pr.amount, method, channel: ch }) });
     const o = rows && rows[0];
-    let url = "";
-    if (stripeOn()) {
-      try { url = await stripeCheckout({ code: o.code, title: pr.title, amount: pr.amount }); }
-      catch (e: any) {
-        console.error("[llm] stripe:", e && e.message);
-        await db("warmth_orders?code=eq." + o.code, { method: "PATCH", body: JSON.stringify({ status: "cancelled", note: "付款頁面建立失敗" }) }).catch(() => null);
-        return json(req, 502, { error: "付款頁面沒有建立成功，請稍後再試" });
-      }
+    const pay: Record<string, unknown> = { channel: ch, note: info.note };
+    try {
+      if (ch === "stripe") pay.url = await stripeCheckout({ code: o.code, title: pr.title, amount: pr.amount });
+      else if (ch === "alipay") pay.url = await alipayStart({ code: o.code, title: pr.title, amount: pr.amount }, mobile);
+      else if (ch === "wechat") Object.assign(pay, await wechatStart({ code: o.code, title: pr.title, amount: pr.amount }, mobile && info.wechatH5 ? (clientIp(req) || "127.0.0.1") : null));
+      else if (ch.startsWith("tip_")) { pay.tip = ch.slice(4); pay.name = info.tipName; }
+    } catch (e: any) {
+      console.error("[llm] 付款頁面：", ch, e && e.message);
+      await db("warmth_orders?code=eq." + o.code, { method: "PATCH", body: JSON.stringify({ status: "cancelled", note: "付款頁面建立失敗" }) }).catch(() => null);
+      return json(req, 502, { error: "付款頁面沒有建立成功，請稍後再試，或換一種付款方式" });
     }
-    return json(req, 200, { order: { code: o.code, kind, sku, title: pr.title, amount: pr.amount, status: "pending", created_at: o.created_at }, pay: { url, note: get("WARMTH_PAY_NOTE") || "" } });
+    return json(req, 200, { order: { code: o.code, kind, sku, title: pr.title, amount: pr.amount, status: "pending", channel: ch, created_at: o.created_at }, pay });
   }
   async function cancelOrder(req: Request, who: { uid: string }) {
     const b = await req.json().catch(() => ({}));
     const rows = await db("warmth_orders?code=eq." + encodeURIComponent(String(b.code || "")) + "&user_id=eq." + who.uid + "&status=eq.pending", { method: "PATCH", body: JSON.stringify({ status: "cancelled" }) });
     return rows && rows.length ? json(req, 200, { ok: true }) : json(req, 404, { error: "這筆訂單不能取消（已經付款或不存在）" });
+  }
+  // 打賞：付完按「我付好了」→ 等營運方確認
+  async function claimOrder(req: Request, who: { uid: string }) {
+    const b = await req.json().catch(() => ({}));
+    const code = String(b.code || ""), payer = String(b.payer || "").trim().slice(0, 40);
+    const rows = await db("warmth_orders?code=eq." + encodeURIComponent(code) + "&user_id=eq." + who.uid + "&status=eq.pending&method=eq.tip", { method: "PATCH", body: JSON.stringify({ status: "review", claimed_at: new Date().toISOString(), payer_note: payer || null }) });
+    const o = rows && rows[0];
+    if (!o) return json(req, 404, { error: "這筆訂單不能這樣確認（已經處理過或不存在）" });
+    notifyOps(`【餘溫】打賞等確認：${o.title} ¥${Number(o.amount_cny)}（${o.channel === "tip_wechat" ? "微信" : "支付寶"}）訂單 ${o.code}${payer ? "，付款人 " + payer : ""}`);
+    return json(req, 200, { ok: true, status: "review" });
+  }
+  // 「我付好了，檢查一下」：支付寶／微信直接去問；付了就開通
+  async function checkOrder(req: Request, who: { uid: string }) {
+    const b = await req.json().catch(() => ({}));
+    if (tooFast("chk:" + who.uid)) return json(req, 429, { error: "問得太頻繁了，等幾秒再試" });   // 和聊天分開算，查付款不會吃掉聊天的速度限制
+    const rows = await db("warmth_orders?code=eq." + encodeURIComponent(String(b.code || "")) + "&user_id=eq." + who.uid + "&select=code,status,channel,amount_cny");
+    const o = rows && rows[0];
+    if (!o) return json(req, 404, { error: "找不到這筆訂單" });
+    if (o.status === "paid") return json(req, 200, { status: "paid" });
+    let q: { paid: boolean; amount?: number; ref?: string; currency?: string } = { paid: false };
+    try {
+      if (o.channel === "alipay" && aliOn()) q = await alipayQuery(o.code);
+      else if (o.channel === "wechat" && wxOn()) q = await wechatQuery(o.code);
+    } catch (e: any) { console.error("[llm] 查詢付款：", e && e.message); }
+    if (q.paid) {
+      const r = await gatewayPaid(o.code, Number(q.amount), (o.channel === "wechat" ? "wechat " : "alipay ") + (q.ref || "query"), q.currency);
+      if (r === "ok" || r === "already") return json(req, 200, { status: "paid" });
+    }
+    return json(req, 200, { status: o.status });
   }
   async function walletOf(uid: string) {
     const w = await db("warmth_wallets?user_id=eq." + uid + "&select=coins");
@@ -344,7 +411,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   }
   async function wallet(req: Request, who: { uid: string }) {
     const tx = await db("warmth_coin_tx?user_id=eq." + who.uid + "&select=amount,balance,kind,ref,note,created_at&order=id.desc&limit=40");
-    return json(req, 200, { coins: await walletOf(who.uid), tx: tx || [], packs: PACKS, rate: RATE, online: stripeOn(), pay: get("WARMTH_PAY_NOTE") || "" });
+    return json(req, 200, { coins: await walletOf(who.uid), tx: tx || [], packs: PACKS, rate: RATE, online: stripeOn() || aliOn() || wxOn(), pay: await payInfo().catch(() => null) });
   }
   // 用虹幣買：先扣（餘額夠才扣），開通失敗就退回
   async function spend(req: Request, who: { uid: string }) {
@@ -366,23 +433,253 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     return json(req, 200, { ok: true, code, title: pr.title, coins: r.coins });
   }
   async function orders(req: Request, who: { uid: string }) {
-    const list = await db("warmth_orders?user_id=eq." + who.uid + "&select=code,kind,sku,title,amount_cny,status,method,created_at,paid_at&order=created_at.desc&limit=30");
+    const list = await db("warmth_orders?user_id=eq." + who.uid + "&select=code,kind,sku,title,amount_cny,status,method,channel,note,created_at,paid_at&order=created_at.desc&limit=30");
     const items = await db("warmth_entitlements?user_id=eq." + who.uid + "&select=sku,created_at");
-    return json(req, 200, { orders: list || [], items: items || [], coins: await walletOf(who.uid), online: stripeOn(), pay: get("WARMTH_PAY_NOTE") || "" });
+    return json(req, 200, { orders: list || [], items: items || [], coins: await walletOf(who.uid), online: stripeOn() || aliOn() || wxOn(), pay: get("WARMTH_PAY_NOTE") || "" });
   }
 
   // ---------- 開通（管理員確認收款、Stripe 付款成功都走這裡） ----------
   // 先把訂單從 pending 改成 paid（只有一個請求改得成功），再開通；開通失敗就改回 pending
-  async function fulfillOrder(code: string, note: string) {
-    const rows = await db("warmth_orders?code=eq." + encodeURIComponent(code) + "&status=eq.pending", { method: "PATCH", body: JSON.stringify({ status: "paid", paid_at: new Date().toISOString(), note: note ? note.slice(0, 200) : null }) });
+  async function fulfillOrder(code: string, note: string, force = false) {
+    // force：付款平台（支付寶、微信、Stripe）確認收到錢了：訂單就算被取消，也要開通
+    const rows = await db("warmth_orders?code=eq." + encodeURIComponent(code) + (force ? "&status=neq.paid" : "&status=in.(pending,review)"), { method: "PATCH", body: JSON.stringify({ status: "paid", paid_at: new Date().toISOString(), note: note ? note.slice(0, 200) : null }) });
     const o = rows && rows[0];
     if (!o) {
       const ex = await db("warmth_orders?code=eq." + encodeURIComponent(code) + "&select=status");
       return { ok: false, already: !!(ex && ex[0] && ex[0].status === "paid"), missing: !(ex && ex[0]) };
     }
     try { await grant(o.user_id, o.kind, o.sku, undefined, o.code); }
-    catch (e) { await db("warmth_orders?id=eq." + o.id, { method: "PATCH", body: JSON.stringify({ status: "pending", paid_at: null }) }).catch(() => null); throw e; }
+    catch (e) { await db("warmth_orders?id=eq." + o.id, { method: "PATCH", body: JSON.stringify({ status: o.status === "review" ? "review" : "pending", paid_at: null }) }).catch(() => null); throw e; }
     return { ok: true, order: o };
+  }
+
+  // ---------- 金鑰與簽章（支付寶 RSA2、微信支付 APIv3 都是 RSA-SHA256） ----------
+  const enc = new TextEncoder();
+  function b64d(x: string) { const bin = atob(x.replace(/\s+/g, "")); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function b64e(buf: ArrayBuffer | Uint8Array) { const u = buf instanceof Uint8Array ? buf : new Uint8Array(buf); let x = ""; for (let i = 0; i < u.length; i += 0x8000) x += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(x); }
+  // 金鑰可以貼整段 PEM、只貼 base64，或是在 Secrets 裡被存成一行（換行變成 \n）
+  const pemBody = (x: string) => x.replace(/\\n/g, "\n").replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
+  function derLen(n: number): number[] { if (n < 0x80) return [n]; const out: number[] = []; while (n > 0) { out.unshift(n & 0xff); n = Math.floor(n / 256); } return [0x80 | out.length, ...out]; }
+  // PKCS#1（BEGIN RSA PRIVATE KEY，支付寶工具產生的非 Java 格式）→ PKCS#8（WebCrypto 只吃這種）
+  function pkcs1to8(p1: Uint8Array): Uint8Array {
+    const alg = [0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00];
+    const body = [0x02, 0x01, 0x00, ...alg, 0x04, ...derLen(p1.length), ...p1];
+    return new Uint8Array([0x30, ...derLen(body.length), ...body]);
+  }
+  function isPkcs1(der: Uint8Array) {
+    let i = 1; const l = der[i++]; if (l & 0x80) i += l & 0x7f;               // 外層 SEQUENCE 的長度
+    if (der[i] !== 0x02) return false; i += 2 + der[i + 1];                     // version INTEGER
+    return der[i] === 0x02;                                                     // PKCS#1 接著是模數（INTEGER）；PKCS#8 是演算法（SEQUENCE）
+  }
+  const keyCache = new Map<string, CryptoKey>();
+  async function privKey(raw: string) {
+    const hit = keyCache.get("s" + raw); if (hit) return hit;
+    let der = b64d(pemBody(raw)); if (isPkcs1(der)) der = pkcs1to8(der);
+    const k = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+    keyCache.set("s" + raw, k); return k;
+  }
+  async function pubKey(raw: string) {
+    const hit = keyCache.get("v" + raw); if (hit) return hit;
+    const k = await crypto.subtle.importKey("spki", b64d(pemBody(raw)), { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+    keyCache.set("v" + raw, k); return k;
+  }
+  async function rsaSign(raw: string, msg: string) { return b64e(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", await privKey(raw), enc.encode(msg))); }
+  async function rsaVerify(raw: string, msg: string, sig: string) { try { return await crypto.subtle.verify("RSASSA-PKCS1-v1_5", await pubKey(raw), b64d(sig), enc.encode(msg)); } catch { return false; } }
+  const fnBase = () => sbUrl() + "/functions/v1/llm";
+  const siteUrl = () => (get("WARMTH_SITE_URL") || "https://watermelon0307.github.io/").replace(/\/?$/, "/");
+  const text = (status: number, body: string) => new Response(body, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+
+  // ---------- 支付寶（開放平台 OpenAPI，RSA2） ----------
+  const aliOn = () => !!(get("ALIPAY_APP_ID") && get("ALIPAY_PRIVATE_KEY") && get("ALIPAY_PUBLIC_KEY"));
+  const aliGate = () => get("ALIPAY_SANDBOX") === "1" ? "https://openapi-sandbox.dl.alipaydev.com/gateway.do" : "https://openapi.alipay.com/gateway.do";
+  function bjTime(t = Date.now()) { const d = new Date(t + 8 * 3600_000), p = (n: number) => String(n).padStart(2, "0"); return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`; }
+  // 待簽名字串：參數按 key 排序、空值不算、k=v 用 & 接起來（值不做 URL 編碼）；請求簽名包含 sign_type，驗通知時 sign 與 sign_type 都不算
+  const aliContent = (p: Record<string, string>, verify: boolean) => Object.keys(p).filter((k) => k !== "sign" && !(verify && k === "sign_type") && p[k] !== "" && p[k] != null).sort().map((k) => k + "=" + p[k]).join("&");
+  async function aliParams(method: string, biz: Record<string, unknown>, extra: Record<string, string> = {}) {
+    const p: Record<string, string> = { app_id: get("ALIPAY_APP_ID"), method, format: "JSON", charset: "utf-8", sign_type: "RSA2", timestamp: bjTime(), version: "1.0", biz_content: JSON.stringify(biz), ...extra };
+    p.sign = await rsaSign(get("ALIPAY_PRIVATE_KEY"), aliContent(p, false));
+    return p;
+  }
+  async function alipayStart(o: { code: string; title: string; amount: number }, mobile: boolean) {
+    const biz: Record<string, unknown> = { out_trade_no: o.code, total_amount: o.amount.toFixed(2), subject: ("餘溫 WARMTH · " + o.title).slice(0, 120), product_code: mobile ? "QUICK_WAP_WAY" : "FAST_INSTANT_TRADE_PAY", timeout_express: "30m" };
+    if (mobile) biz.quit_url = siteUrl() + "?unpaid=" + o.code;
+    const p = await aliParams(mobile ? "alipay.trade.wap.pay" : "alipay.trade.page.pay", biz, { return_url: siteUrl() + "?paid=" + o.code, notify_url: fnBase() + "/pay/alipay/notify" });
+    return aliGate() + "?" + new URLSearchParams(p).toString();
+  }
+  async function alipayNotify(req: Request) {
+    if (!aliOn()) return text(503, "fail");
+    const raw = await req.text(), p: Record<string, string> = {};
+    new URLSearchParams(raw).forEach((v, k) => { p[k] = v; });
+    if (!p.sign || !(await rsaVerify(get("ALIPAY_PUBLIC_KEY"), aliContent(p, true), p.sign))) { console.error("[llm] 支付寶通知：簽章不對"); return text(400, "fail"); }
+    if (p.app_id !== get("ALIPAY_APP_ID")) { console.error("[llm] 支付寶通知：app_id 不對"); return text(400, "fail"); }
+    if (p.trade_status === "TRADE_SUCCESS" || p.trade_status === "TRADE_FINISHED") await gatewayPaid(p.out_trade_no, Number(p.total_amount), "alipay " + (p.trade_no || ""));
+    return text(200, "success");                                               // 回 success，支付寶才不會一直重送
+  }
+  async function alipayQuery(code: string) {
+    const p = await aliParams("alipay.trade.query", { out_trade_no: code });
+    const r = await fx(aliGate(), { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded;charset=utf-8" }, body: new URLSearchParams(p).toString() });
+    const t = await r.text(), node = "alipay_trade_query_response";
+    let j: any; try { j = JSON.parse(t); } catch { return { paid: false }; }
+    // 回應的簽章簽的是 response 那一段的原文
+    const i = t.indexOf('"' + node + '"'), si = t.lastIndexOf('"sign"');
+    if (i < 0 || si < 0 || !j.sign) return { paid: false };
+    const rawNode = t.slice(t.indexOf("{", i), t.lastIndexOf("}", si) + 1);
+    if (!(await rsaVerify(get("ALIPAY_PUBLIC_KEY"), rawNode, j.sign))) { console.error("[llm] 支付寶查詢：簽章不對"); return { paid: false }; }
+    const n = j[node] || {};
+    return { paid: n.code === "10000" && (n.trade_status === "TRADE_SUCCESS" || n.trade_status === "TRADE_FINISHED"), amount: Number(n.total_amount), ref: String(n.trade_no || "") };
+  }
+
+  // ---------- 微信支付 APIv3（Native 掃碼、H5） ----------
+  const wxOn = () => !!(get("WECHAT_MCH_ID") && get("WECHAT_APP_ID") && get("WECHAT_API_V3_KEY") && get("WECHAT_PRIVATE_KEY") && get("WECHAT_CERT_SERIAL") && get("WECHAT_PAY_PUBLIC_KEY"));
+  function nonceStr(n = 24) { const a = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"; const r = crypto.getRandomValues(new Uint8Array(n)); let x = ""; for (const c of r) x += a[c % a.length]; return x; }
+  function rfc3339(t: number) { return new Date(t + 8 * 3600_000).toISOString().slice(0, 19) + "+08:00"; }
+  // 微信支付的回應與通知都帶簽章：用「微信支付公鑰」驗 `時間戳\n隨機串\n內容\n`
+  async function wxVerify(h: Headers, body: string) {
+    const ts = h.get("wechatpay-timestamp") || "", nc = h.get("wechatpay-nonce") || "", sig = h.get("wechatpay-signature") || "", serial = h.get("wechatpay-serial") || "";
+    if (!ts || !nc || !sig) return false;
+    if (Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false;
+    const want = get("WECHAT_PAY_PUBLIC_KEY_ID"); if (want && serial && serial !== want) return false;
+    return rsaVerify(get("WECHAT_PAY_PUBLIC_KEY"), `${ts}\n${nc}\n${body}\n`, sig);
+  }
+  async function wxFetch(method: "GET" | "POST", path: string, body?: unknown) {
+    const ts = String(Math.floor(Date.now() / 1000)), nc = nonceStr(), b = body === undefined ? "" : JSON.stringify(body);
+    const sig = await rsaSign(get("WECHAT_PRIVATE_KEY"), `${method}\n${path}\n${ts}\n${nc}\n${b}\n`);
+    const auth = `WECHATPAY2-SHA256-RSA2048 mchid="${get("WECHAT_MCH_ID")}",nonce_str="${nc}",signature="${sig}",timestamp="${ts}",serial_no="${get("WECHAT_CERT_SERIAL")}"`;
+    const r = await fx("https://api.mch.weixin.qq.com" + path, { method, headers: { Authorization: auth, Accept: "application/json", "Content-Type": "application/json", "User-Agent": "warmth-llm/" + VERSION }, body: method === "POST" ? b : undefined });
+    const t = await r.text();
+    let j: any = null; try { j = t ? JSON.parse(t) : {}; } catch { j = null; }
+    return { status: r.status, j, okSig: await wxVerify(r.headers, t) };
+  }
+  async function wechatStart(o: { code: string; title: string; amount: number }, h5ip: string | null) {
+    const body: Record<string, unknown> = { appid: get("WECHAT_APP_ID"), mchid: get("WECHAT_MCH_ID"), description: ("餘溫 WARMTH · " + o.title).slice(0, 40), out_trade_no: o.code, time_expire: rfc3339(Date.now() + 30 * 60_000), notify_url: fnBase() + "/pay/wechat/notify", amount: { total: Math.round(o.amount * 100), currency: "CNY" } };
+    if (h5ip) body.scene_info = { payer_client_ip: h5ip, h5_info: { type: "Wap" } };
+    const r = await wxFetch("POST", h5ip ? "/v3/pay/transactions/h5" : "/v3/pay/transactions/native", body);
+    if (r.status !== 200 || !r.j) throw new Error("微信支付 " + r.status + " " + ((r.j && (r.j.message || r.j.code)) || ""));
+    if (h5ip) { if (!r.j.h5_url) throw new Error("微信支付沒有回 h5_url"); return { url: r.j.h5_url + "&redirect_url=" + encodeURIComponent(siteUrl() + "?paid=" + o.code) }; }
+    if (!r.j.code_url) throw new Error("微信支付沒有回 code_url");
+    return { qr: String(r.j.code_url) };
+  }
+  async function wxDecrypt(res: { ciphertext: string; nonce: string; associated_data?: string }) {
+    const key = await crypto.subtle.importKey("raw", enc.encode(get("WECHAT_API_V3_KEY")), "AES-GCM", false, ["decrypt"]);
+    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: enc.encode(res.nonce), additionalData: enc.encode(res.associated_data || ""), tagLength: 128 }, key, b64d(res.ciphertext));
+    return JSON.parse(new TextDecoder().decode(pt));
+  }
+  async function wechatNotify(req: Request) {
+    if (!wxOn()) return json(req, 503, { code: "FAIL", message: "微信支付還沒設定" });
+    const raw = await req.text();
+    if (!(await wxVerify(req.headers, raw))) { console.error("[llm] 微信通知：簽章不對"); return json(req, 401, { code: "FAIL", message: "簽章不對" }); }
+    let ev: any; try { ev = JSON.parse(raw); } catch { return json(req, 400, { code: "FAIL", message: "格式不對" }); }
+    if (ev.event_type !== "TRANSACTION.SUCCESS" || !ev.resource) return new Response(null, { status: 204 });
+    let tx: any; try { tx = await wxDecrypt(ev.resource); } catch { console.error("[llm] 微信通知：解密失敗"); return json(req, 400, { code: "FAIL", message: "解密失敗" }); }
+    if (tx.mchid !== get("WECHAT_MCH_ID") || tx.trade_state !== "SUCCESS") return new Response(null, { status: 204 });
+    await gatewayPaid(String(tx.out_trade_no), Number(tx.amount && tx.amount.total || 0) / 100, "wechat " + String(tx.transaction_id || ""), tx.amount && tx.amount.currency);
+    return new Response(null, { status: 204 });
+  }
+  async function wechatQuery(code: string) {
+    const r = await wxFetch("GET", "/v3/pay/transactions/out-trade-no/" + encodeURIComponent(code) + "?mchid=" + encodeURIComponent(get("WECHAT_MCH_ID")));
+    if (r.status !== 200 || !r.j || !r.okSig) return { paid: false };
+    return { paid: r.j.trade_state === "SUCCESS", amount: Number(r.j.amount && r.j.amount.total || 0) / 100, ref: String(r.j.transaction_id || ""), currency: r.j.amount && r.j.amount.currency };
+  }
+  // 付款平台說收到錢了：金額、幣別都對得上才開通
+  async function gatewayPaid(code: string, paidCny: number, note: string, currency?: string) {
+    const rows = await db("warmth_orders?code=eq." + encodeURIComponent(code) + "&select=amount_cny,status");
+    const o = rows && rows[0];
+    if (!o) { console.error("[llm] 付款通知：找不到訂單", code); return "missing"; }
+    if ((currency && String(currency).toUpperCase() !== "CNY") || !(Math.abs(Number(o.amount_cny) - paidCny) < 0.005)) { console.error("[llm] 付款通知：金額對不上", code, paidCny, o.amount_cny, currency); return "mismatch"; }
+    const r = await fulfillOrder(code, note, true);
+    return r.ok ? "ok" : r.already ? "already" : "missing";
+  }
+
+  // ---------- 打賞收款碼、通知營運方 ----------
+  let tipCache: { at: number; v: any } | null = null;
+  async function tipConf() {
+    if (tipCache && Date.now() - tipCache.at < 60_000) return tipCache.v;
+    const rows = await db("warmth_config?key=eq.tip&select=value");
+    tipCache = { at: Date.now(), v: rows && rows[0] ? rows[0].value : null };
+    return tipCache.v;
+  }
+  async function notifyOps(msg: string) {
+    const u = get("WARMTH_NOTIFY_URL"); if (!u) return;
+    try {
+      if (u.includes("{text}")) await fx(u.replace("{text}", encodeURIComponent(msg)), { method: "GET" });
+      else await fx(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: msg, text: msg }) });
+    } catch (e: any) { console.error("[llm] 通知營運方：", e && e.message); }
+  }
+
+  // ---------- 錯誤回報與建議 ----------
+  const FB_KIND: Record<string, string> = { bug: "錯誤回報", idea: "建議", pay: "付款問題", other: "回饋" };
+  async function feedback(req: Request, who: { uid: string }) {
+    const b = await req.json().catch(() => ({}));
+    const kind = Object.hasOwn(FB_KIND, String(b.kind)) ? String(b.kind) : "other";
+    const body = String(b.body || "").trim().slice(0, 4000);
+    if (body.length < 4) return json(req, 400, { error: "內容太短了，多寫一點點" });
+    const since = new Date(Date.now() - 86400_000).toISOString();
+    const recent = await db("warmth_feedback?user_id=eq." + who.uid + "&created_at=gte." + encodeURIComponent(since) + "&select=id");
+    if (recent && recent.length >= 20) return json(req, 429, { error: "今天已經送出很多則了，明天再寫吧" });
+    let diag = b.diag && typeof b.diag === "object" && !Array.isArray(b.diag) ? b.diag : null;
+    if (diag && JSON.stringify(diag).length > 20000) diag = { note: "診斷資訊太大，沒有存" };
+    const shot = typeof b.shot === "string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b.shot) && b.shot.length <= 900_000 ? b.shot : null;
+    const row = { user_id: who.uid, kind, title: String(b.title || "").trim().slice(0, 120) || null, body, contact: String(b.contact || "").trim().slice(0, 120) || null, page: String(b.page || "").slice(0, 60) || null, diag, shot };
+    const rows = await db("warmth_feedback", { method: "POST", body: JSON.stringify(row) });
+    notifyOps(`【餘溫】新的${FB_KIND[kind]}：${(row.title || body).replace(/\s+/g, " ").slice(0, 80)}`);
+    return json(req, 200, { ok: true, id: rows && rows[0] ? rows[0].id : null });
+  }
+  async function myFeedback(req: Request, who: { uid: string }) {
+    const rows = await db("warmth_feedback?user_id=eq." + who.uid + "&select=id,kind,title,body,status,reply,replied_at,created_at&order=created_at.desc&limit=30");
+    return json(req, 200, { list: rows || [] });
+  }
+
+  // ---------- 營運後台 ----------
+  async function adminRoute(req: Request, path: string) {
+    const u = new URL(req.url);
+    if (req.method === "GET") {
+      if (path === "/admin/ping") return json(req, 200, { ok: true, v: VERSION, pay: await payInfo().catch(() => null) });
+      if (path === "/admin/stats") return json(req, 200, await rpc("warmth_admin_stats", {}));
+      if (path === "/admin/orders") return json(req, 200, { list: await rpc("warmth_admin_orders", { p_status: u.searchParams.get("status") || "", p_limit: Number(u.searchParams.get("limit")) || 60 }) });
+      if (path === "/admin/feedback") return json(req, 200, { list: await rpc("warmth_admin_feedback", { p_status: u.searchParams.get("status") || "", p_limit: Number(u.searchParams.get("limit")) || 60 }) });
+      if (path === "/admin/feedback/shot") { const r = await db("warmth_feedback?id=eq." + Number(u.searchParams.get("id")) + "&select=shot"); return json(req, 200, { shot: r && r[0] ? r[0].shot : null }); }
+      if (path === "/admin/tip") return json(req, 200, { tip: await tipConf().catch(() => null) });
+      return json(req, 404, { error: "沒有這個管理功能" });
+    }
+    if (req.method !== "POST") return json(req, 405, { error: "不支援" });
+    const b = await req.json().catch(() => ({}));
+    if (path === "/admin/grant") {
+      const uid = await resolveUser(b); if (!uid) return json(req, 404, { error: "找不到這個帳號" });
+      if (b.coins) { const n = Math.floor(Number(b.coins)); if (!(n > 0)) return json(req, 400, { error: "虹幣數量不對" }); await rpc("warmth_coins_add", { p_user: uid, p_amount: n, p_kind: "grant", p_ref: null, p_note: b.note ? String(b.note).slice(0, 100) : "營運方贈送" }); return json(req, 200, { ok: true, user: uid, coins: await walletOf(uid) }); }
+      if (b.pass) await grant(uid, "pass", String(b.pass));
+      else if (b.item) await grant(uid, "item", String(b.item));
+      else await grant(uid, "member", String(b.tier || "") + ":" + String(b.term || "month"), Number(b.days) || undefined);
+      return json(req, 200, { ok: true, user: uid });
+    }
+    if (path === "/admin/fulfill") {
+      const r = await fulfillOrder(String(b.code || ""), b.note ? String(b.note) : "營運方確認收款");
+      if (r.missing) return json(req, 404, { error: "找不到這筆訂單" });
+      if (!r.ok) return r.already ? json(req, 200, { ok: true, already: true }) : json(req, 409, { error: "這筆訂單已經取消了，不能開通；請使用者重新下單，或用「送禮」直接送" });
+      return json(req, 200, { ok: true, order: r.order.code, title: r.order.title });
+    }
+    if (path === "/admin/reject") {
+      const rows = await db("warmth_orders?code=eq." + encodeURIComponent(String(b.code || "")) + "&status=in.(pending,review)", { method: "PATCH", body: JSON.stringify({ status: "cancelled", note: b.note ? String(b.note).slice(0, 200) : "營運方沒有收到這筆款項" }) });
+      return rows && rows.length ? json(req, 200, { ok: true }) : json(req, 404, { error: "這筆訂單不能退回（已經開通或不存在）" });
+    }
+    if (path === "/admin/feedback/reply") {
+      const st = ["new", "seen", "doing", "done", "wontfix"].includes(String(b.status)) ? String(b.status) : undefined;
+      const patch: Record<string, unknown> = {};
+      if (st) patch.status = st;
+      if (typeof b.reply === "string") { patch.reply = b.reply.trim().slice(0, 2000) || null; patch.replied_at = patch.reply ? new Date().toISOString() : null; }
+      const rows = await db("warmth_feedback?id=eq." + Number(b.id), { method: "PATCH", body: JSON.stringify(patch) });
+      return rows && rows.length ? json(req, 200, { ok: true }) : json(req, 404, { error: "找不到這則回報" });
+    }
+    if (path === "/admin/tip") {
+      const cur = (await tipConf().catch(() => null)) || {};
+      const okImg = (v: unknown) => v === null || (typeof v === "string" && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length <= 700_000);
+      const next: Record<string, unknown> = { ...cur };
+      for (const k of ["alipay", "wechat"]) if (b[k] !== undefined) { if (!okImg(b[k])) return json(req, 400, { error: "收款碼圖片格式不對或太大（要小於 500KB）" }); next[k] = b[k]; }
+      if (b.name !== undefined) next.name = String(b.name || "").slice(0, 30);
+      await db("warmth_config", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=representation" }, body: JSON.stringify({ key: "tip", value: next, updated_at: new Date().toISOString() }) });
+      tipCache = null;
+      return json(req, 200, { ok: true, alipay: !!next.alipay, wechat: !!next.wechat });
+    }
+    return json(req, 404, { error: "沒有這個管理功能" });
   }
 
   // ---------- Stripe ----------
@@ -437,7 +734,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       console.error("[llm] stripe: 金額對不上", code, ss.amount_total, ss.currency);
       return json(req, 200, { received: true, mismatch: true });
     }
-    const r = await fulfillOrder(code, "stripe " + String(ss.id || ""));
+    const r = await fulfillOrder(code, "stripe " + String(ss.id || ""), true);
     return json(req, 200, { received: true, ...r, order: undefined });
   }
 
@@ -488,28 +785,16 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const ready = !!(get("WARMTH_LLM_BASE") && get("WARMTH_LLM_KEY") && get("WARMTH_MODEL_BASIC"));
     try {
       if (req.method === "GET" && path === "/") return json(req, 200, { ok: true, ready, adv: !!get("WARMTH_MODEL_ADV"), v: VERSION });
-      if (req.method === "GET" && path === "/plans") return json(req, 200, { plans: PLANS, cats: CATS, shop: SHOP, items: ITEMS, rate: RATE, packs: PACKS, online: stripeOn(), adv: !!get("WARMTH_MODEL_ADV") });
+      if (req.method === "GET" && path === "/plans") { const pay = await payInfo().catch(() => ({ alipay: aliOn(), wechat: wxOn(), stripe: stripeOn() })); return json(req, 200, { plans: PLANS, cats: CATS, shop: SHOP, items: ITEMS, rate: RATE, packs: PACKS, online: stripeOn() || aliOn() || wxOn(), pay, adv: !!get("WARMTH_MODEL_ADV") }); }
       if (req.method === "GET" && path === "/v1/models") return json(req, 200, { object: "list", data: [{ id: "warmth-basic", object: "model", owned_by: "warmth" }, ...(get("WARMTH_MODEL_ADV") ? [{ id: "warmth-advanced", object: "model", owned_by: "warmth" }] : [])] });
 
       if (req.method === "POST" && path === "/stripe-webhook") return await stripeHook(req);
+      if (req.method === "POST" && path === "/pay/alipay/notify") return await alipayNotify(req);
+      if (req.method === "POST" && path === "/pay/wechat/notify") return await wechatNotify(req);
+      if (req.method === "GET" && path === "/pay/tip") { const t = await tipConf().catch(() => null); return json(req, 200, { alipay: t && t.alipay || null, wechat: t && t.wechat || null, name: t && t.name || "" }, { "Cache-Control": "public, max-age=300" }); }
       if (path.startsWith("/admin/")) {
-        if (req.method !== "POST" || !admin(req)) return json(req, 403, { error: "沒有權限" });
-        const b = await req.json().catch(() => ({}));
-        if (path === "/admin/grant") {
-          const uid = await resolveUser(b); if (!uid) return json(req, 404, { error: "找不到這個帳號" });
-          if (b.coins) { const n = Math.floor(Number(b.coins)); if (!(n > 0)) return json(req, 400, { error: "虹幣數量不對" }); await rpc("warmth_coins_add", { p_user: uid, p_amount: n, p_kind: "grant", p_ref: null, p_note: b.note ? String(b.note).slice(0, 100) : "營運方贈送" }); return json(req, 200, { ok: true, user: uid, coins: await walletOf(uid) }); }
-          if (b.pass) await grant(uid, "pass", String(b.pass));
-          else if (b.item) await grant(uid, "item", String(b.item));
-          else await grant(uid, "member", String(b.tier || "") + ":" + String(b.term || "month"), Number(b.days) || undefined);
-          return json(req, 200, { ok: true, user: uid });
-        }
-        if (path === "/admin/fulfill") {
-          const r = await fulfillOrder(String(b.code || ""), b.note ? String(b.note) : "manual");
-          if (r.missing) return json(req, 404, { error: "找不到這筆訂單" });
-          if (!r.ok) return r.already ? json(req, 200, { ok: true, already: true }) : json(req, 409, { error: "這筆訂單已經取消了，不能開通；請使用者重新下單，或用 /admin/grant 直接送" });
-          return json(req, 200, { ok: true, order: r.order.code, title: r.order.title });
-        }
-        return json(req, 404, { error: "沒有這個管理功能" });
+        if (!admin(req)) return json(req, 403, { error: "管理員代碼不對" });
+        return await adminRoute(req, path);
       }
 
       const who = await userOf(req);
@@ -522,6 +807,10 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (req.method === "POST" && path === "/order/cancel") return await cancelOrder(req, who);
       if (req.method === "POST" && path === "/spend") return await spend(req, who);
       if (req.method === "GET" && path === "/wallet") return await wallet(req, who);
+      if (req.method === "POST" && path === "/order/claim") return await claimOrder(req, who);
+      if (req.method === "POST" && path === "/order/check") return await checkOrder(req, who);
+      if (req.method === "POST" && path === "/feedback") return await feedback(req, who);
+      if (req.method === "GET" && path === "/feedback") return await myFeedback(req, who);
       return json(req, 404, { error: "沒有這個路徑" });
     } catch (e: any) {
       console.error("[llm] failed:", e && e.message);

@@ -122,7 +122,12 @@
 
   window.YWOfficial = {
     base: BASE, v1: BASE ? BASE + '/v1' : '', provider: PROV, is: is, status: status, quota: quota, plans: plans,
-    order: function (kind, sku) { return api('/order', { body: { kind: kind, sku: sku } }); },
+    order: function (kind, sku, channel, mobile) { return api('/order', { body: { kind: kind, sku: sku, channel: channel || '', mobile: !!mobile } }); },
+    claim: function (code, payer) { return api('/order/claim', { body: { code: code, payer: payer || '' } }); },
+    check: function (code) { return api('/order/check', { body: { code: code } }); },
+    tip: function () { if (!state.tip) state.tip = api('/pay/tip').catch(function (e) { state.tip = null; throw e; }); return state.tip; },
+    feedback: function (o) { return api('/feedback', { body: o }); },
+    myFeedback: function () { return api('/feedback'); },
     cancel: function (code) { return api('/order/cancel', { body: { code: code } }); },
     spend: function (kind, sku) { return api('/spend', { body: { kind: kind, sku: sku } }).then(function (r) { state.quotaAt = 0; return r; }); },
     wallet: function () { return api('/wallet'); },

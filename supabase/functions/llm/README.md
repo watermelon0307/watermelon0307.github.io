@@ -43,60 +43,115 @@ npx supabase functions deploy llm --project-ref lsgxrixqabdtlabjqyuz --no-verify
 | `STRIPE_WEBHOOK_SECRET` |  | Stripe Webhook 的簽章密鑰 |
 | `STRIPE_METHODS`、`STRIPE_CURRENCY`、`STRIPE_RATE` |  | 付款方式、收款幣別、匯率 |
 | `WARMTH_SITE_URL` |  | 付款完回到哪裡，預設 `https://watermelon0307.github.io/` |
+| `ALIPAY_APP_ID`、`ALIPAY_PRIVATE_KEY`、`ALIPAY_PUBLIC_KEY`、`ALIPAY_SANDBOX` |  | 支付寶官方（見第四節 A） |
+| `WECHAT_MCH_ID`、`WECHAT_APP_ID`、`WECHAT_API_V3_KEY`、`WECHAT_PRIVATE_KEY`、`WECHAT_CERT_SERIAL`、`WECHAT_PAY_PUBLIC_KEY`、`WECHAT_PAY_PUBLIC_KEY_ID`、`WECHAT_H5` |  | 微信支付官方（見第四節 B） |
+| `WARMTH_NOTIFY_URL` |  | 有人付款等確認、有新回報時通知你 |
 
 設好不用重新部署。用瀏覽器打開 <https://lsgxrixqabdtlabjqyuz.supabase.co/functions/v1/llm>：看到 `"ready":true` 就好了。
 
 之後**新帳號第一次登入、還沒接任何模型時，會自動用「餘溫官方」**；已經接了自己模型的人不會被換掉（他們可以在「設定 → AI 與語音」或「餘溫商城 → 我的」改用官方）。
 
-## 四、充值與線上付款（Stripe）
+## 四、收錢：四種方式，挑你能用的
 
-商城的「充值」分頁：¥1、6、30、68、128、328、648 七個方案，1 元＝500 虹幣（沒有加贈）。虹幣存在後端（`warmth_wallets`），可以拿來開通會員、日卡、買素材，素材一樣永久解鎖。
+商城的「充值」：¥1、6、30、68、128、328、648 七個方案，1 元＝500 虹幣（沒有加贈）。會員、日卡、素材也可以直接付款，或用虹幣買。
+付款方式照你在 Secrets 設好了哪些自動出現；**設好幾種就出現幾種**，使用者自己選。
 
-**要真的收錢，接 Stripe**（個人也能開戶；支援卡、支付寶、微信支付）：
+| 方式 | 你需要什麼 | 開通 |
+| --- | --- | --- |
+| **支付寶官方** | 支付寶開放平台的應用（要開通「電腦網站支付」「手機網站支付」，通常要營業執照；先用沙箱測） | 付完自動開通 |
+| **微信支付官方** | 微信支付商戶號（要營業執照）＋APIv3 | 付完自動開通 |
+| **打賞**（沒有商戶號時） | 你自己的支付寶／微信**個人收款碼** | 你在營運後台核對後開通 |
+| Stripe | Stripe 帳號（卡、支付寶、微信支付） | 付完自動開通 |
 
-1. 到 <https://dashboard.stripe.com> 開帳號、完成驗證，在 Settings → Payment methods 打開 **Alipay**、**WeChat Pay**（看你的國家能開哪些）。
-2. Developers → API keys：複製 **Secret key**（`sk_live_…`，測試時用 `sk_test_…`）→ Supabase Secrets 加 `STRIPE_SECRET_KEY`。
-3. Developers → Webhooks → Add endpoint：
-   - 網址：`https://lsgxrixqabdtlabjqyuz.supabase.co/functions/v1/llm/stripe-webhook`
-   - 事件：`checkout.session.completed`、`checkout.session.async_payment_succeeded`
-   - 建好後複製 **Signing secret**（`whsec_…`）→ Secrets 加 `STRIPE_WEBHOOK_SECRET`。
-4. 你的 Stripe 帳號不能收人民幣的話：`STRIPE_CURRENCY` 設成你的幣別（例如 `cad`），`STRIPE_RATE` 設 1 元人民幣換多少（例如 `0.19`）。沒開的付款方式要從 `STRIPE_METHODS` 拿掉（預設 `card,alipay,wechat_pay`）。
+### A. 支付寶官方
 
-設好之後：使用者按「充值」→ 跳到 Stripe 的付款頁 → 付完回到餘溫，商城自動顯示「到帳了」。後端只在**簽章正確、金額和幣別都對得上**時才入帳；Stripe 重送同一個通知不會重複入帳。
+1. [支付寶開放平台](https://open.alipay.com) 建一個「網頁／移動應用」，加上「電腦網站支付」與「手機網站支付」產品並簽約。
+2. 介面加簽方式選「**公鑰**」（不是證書）、演算法 RSA2：用支付寶的密鑰工具產生**應用私鑰／應用公鑰**，把應用公鑰貼回開放平台，平台會給你**支付寶公鑰**。
+3. Supabase Secrets：
+   - `ALIPAY_APP_ID`：應用的 APPID
+   - `ALIPAY_PRIVATE_KEY`：應用**私鑰**（PKCS#1 或 PKCS#8 都可以，貼 base64 或整段都行）
+   - `ALIPAY_PUBLIC_KEY`：**支付寶公鑰**（不是你的應用公鑰）
+4. 先測試：開放平台的**沙箱**應用（個人也能用），另外加 `ALIPAY_SANDBOX` = `1`，用沙箱買家帳號付款。測好再換正式的 APPID 與金鑰、拿掉 `ALIPAY_SANDBOX`。
 
-先用 `sk_test_…` 測試：Stripe 的測試卡號 `4242 4242 4242 4242`，到期日任意未來日期。
+付款網址會自動帶上非同步通知 `…/functions/v1/llm/pay/alipay/notify`；電腦開電腦網站支付，手機開手機網站支付。
 
-## 五、收款與開通（沒有接 Stripe 時）
+### B. 微信支付官方
 
-線上付款（微信支付、支付寶、App 內購）需要商戶帳號，這一版**還沒有接**。現在的流程：
+1. [微信支付商戶平台](https://pay.weixin.qq.com) 開通 **Native 支付**（電腦掃碼）；手機瀏覽器想直接跳微信付款，另外申請 **H5 支付**。商戶號要綁一個 AppID（公眾號或開放平台的）。
+2. 帳戶中心 → API 安全：設定 **APIv3 金鑰**（32 字）、申請**商戶 API 證書**（得到 `apiclient_key.pem` 與證書序號）、申請**微信支付公鑰**（得到公鑰與它的 ID，`PUB_KEY_ID_…`）。
+3. Supabase Secrets：`WECHAT_MCH_ID`、`WECHAT_APP_ID`、`WECHAT_API_V3_KEY`、`WECHAT_PRIVATE_KEY`（apiclient_key.pem 整段）、`WECHAT_CERT_SERIAL`、`WECHAT_PAY_PUBLIC_KEY`、`WECHAT_PAY_PUBLIC_KEY_ID`；開了 H5 再加 `WECHAT_H5` = `1`。
 
-1. 使用者在「餘溫商城」下單 → 拿到訂單代碼（例如 `W26J5MFY`），看到 `WARMTH_PAY_NOTE` 的付款說明。
-2. 你收到款之後，完成訂單（會自動開通會員、日卡或素材）：
+電腦上會顯示 QR Code 讓使用者用微信掃；付款通知 `…/functions/v1/llm/pay/wechat/notify` 會驗簽章、解密、核對金額才開通。只支援「微信支付公鑰」的驗簽方式（舊的平台證書模式請到商戶平台改申請公鑰）。
+
+### C. 打賞（還沒有商戶號時就用這個）
+
+1. 打開營運後台 **`https://watermelon0307.github.io/ops/`**，用管理員代碼登入（Secrets 的 `WARMTH_ADMIN_TOKEN`，自己設一串 24 字以上的亂碼）。
+2. 「收款碼」分頁上傳你的**支付寶收款碼**、**微信收款碼**截圖，填收款人名稱，儲存。商城幾分鐘內就會出現「支付寶打賞」「微信打賞」。
+3. 使用者選打賞 → 看到你的收款碼、要付的金額、**付款備註要填的訂單代碼** → 付完按「我付好了」。
+4. 營運後台「待確認」會出現這筆。到支付寶／微信的收款紀錄核對**金額和備註**，對得上就按「確認收款」，馬上開通；沒收到就「退回」。
+5. 想在有人付款時收到通知：Secrets 加 `WARMTH_NOTIFY_URL`（Discord／Slack 的 Webhook 網址，或含 `{text}` 的網址，例如 iPhone 的 Bark：`https://api.day.app/你的key/{text}`）。
+
+個人收款碼本來是給個人轉帳用的：收款太多、太頻繁可能被風控限額。量大了請申請商戶號，改用 A、B。
+
+### D. Stripe（卡、支付寶、微信支付）
+
+1. [Stripe](https://dashboard.stripe.com) 開帳號、完成驗證，在 Settings → Payment methods 打開 **Alipay**、**WeChat Pay**（看你的國家能開哪些）。
+2. Secrets 加 `STRIPE_SECRET_KEY`（`sk_live_…`，測試時用 `sk_test_…`）。
+3. Developers → Webhooks → Add endpoint：網址 `…/functions/v1/llm/stripe-webhook`，事件 `checkout.session.completed`、`checkout.session.async_payment_succeeded`；把 Signing secret 加到 `STRIPE_WEBHOOK_SECRET`。
+4. 不能收人民幣的話設 `STRIPE_CURRENCY`（例如 `cad`）和 `STRIPE_RATE`（1 元人民幣換多少，例如 `0.19`）。
+
+### 安全
+
+- 付款平台的通知都會**驗簽章**、**核對金額與幣別**，對不上不開通；同一個通知重送不會重複開通。
+- 使用者取消了訂單、之後才付錢：付款平台確認收到錢，照樣開通（不會收了錢不給東西）。
+- 「我付好了，檢查一下」會直接去問支付寶／微信這筆付了沒（通知沒送到也不會卡住）。
+
+## 五、營運後台 /ops/
+
+`https://watermelon0307.github.io/ops/`（不在 App 裡，也不會被搜尋引擎收錄；代碼只存在那個分頁）：
+
+- **待確認**：打賞的訂單，核對後確認收款或退回。
+- **訂單**：所有訂單，可以篩選狀態。
+- **回報**：使用者的錯誤回報與建議（看截圖、診斷資訊），寫回覆、改狀態；回覆會出現在使用者的「我的回報」。
+- **收款碼**：上傳打賞用的收款碼。
+- **送禮**：送會員（天數）、日卡、虹幣、素材給某個帳號（用郵箱）。
+- 上面的數字：待確認、新的回報、今天收入、近 30 天收入、帳號數、各等級會員、有效日卡、使用者手上的虹幣。
+
+一樣可以用指令（`curl … /admin/fulfill`、`/admin/grant`），格式見下面。
 
 ```bash
-curl -X POST https://lsgxrixqabdtlabjqyuz.supabase.co/functions/v1/llm/admin/fulfill \
+curl -X POST https://lsgxrixqabdtlabjqyuz.supabase.co/functions/v1/llm/admin/grant \
   -H "x-admin-token: 你的管理員代碼" -H "content-type: application/json" \
-  -d '{"code":"W26J5MFY"}'
+  -d '{"email":"someone@example.com","tier":"premium","days":30}'
+# 日卡：{"email":"…","pass":"infinity"}　虹幣：{"email":"…","coins":5000,"note":"補償"}　素材：{"email":"…","item":"brush-butter"}
 ```
 
-直接送會員或虹幣（不經過訂單）：
+## 六、錯誤回報與建議
 
-```bash
-# 星語月費 30 天
--d '{"email":"someone@example.com","tier":"premium","term":"month"}'   # 網址換成 /admin/grant
-# 無垠日卡 24 小時
--d '{"email":"someone@example.com","pass":"infinity"}'
-# 指定天數
--d '{"email":"someone@example.com","tier":"pro","days":7}'
-# 送 5,000 虹幣（例如補償）
--d '{"email":"someone@example.com","coins":5000,"note":"補償"}'
-```
+設定 → 帳號 →「錯誤回報與建議」（商城「我的」也有入口，會預先選好「付款問題」）。使用者可以附截圖；同意的話會附上診斷資訊：版本、裝置、最近開過的畫面、最近 20 個程式錯誤、用哪一家模型（只有名稱、模型、網址主機）。**不會附上任何金鑰、聊天內容、角色資料。**
+沒登入或連不到後端時先存在使用者的裝置，之後自動補送。每人每天最多 20 則。
 
-訂單與會員也可以在 Supabase 後台的 Table Editor 看（`warmth_orders`、`warmth_members`、`warmth_usage`）。
+## 七、廣告（畫室的筆刷試用）
+
+廣告只在一個地方：畫畫時想用**還沒解鎖的筆刷**，使用者自己按「看一支廣告，免費試用 24 小時」。**聊天、通話、一起看、遊戲搭子都不會有廣告。**
+
+- 會員（晨曦以上，「去除廣告」）不用看廣告，直接試用。
+- 還沒確認成年的帳號**不放廣告**，改成每天一次免廣告試用（企劃書的未成年替代方案）。
+- 沒有廣告可看（沒填到、被擋）時，一天送一次試用，不讓人卡住。
+- 免費筆刷：圓頭筆、鉛筆素描、馬克筆、蠟筆、噴槍（加上橡皮擦）；商城筆刷：粉彩 ¥6、奶油水彩 ¥8、星塵光筆 ¥10、厚塗油彩 ¥12。
+
+現在是**示範廣告**（流程可以走，不會賺錢）。要開始賺廣告費：
+
+1. 申請 [Google AdSense](https://adsense.google.com)，網站填 `watermelon0307.github.io`，審核通過後到「廣告 → H5 遊戲廣告」申請（這是 AdSense 唯一支援網頁「獎勵廣告」的方式）。
+2. 在倉庫根目錄建 `ads.txt`，內容是 AdSense 給你的那一行（例如 `google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0`）。
+3. 打開倉庫根目錄的 `yw-ads-config.js`：`provider` 填 `'adsense'`、`adsenseClient` 填 `ca-pub-…`。先保持 `test: true` 看到測試廣告，確定沒問題再改成 `false`。
+4. 有 Google Ad Manager 的話也可以用它的網頁獎勵廣告：`provider: 'gam'`、`gamAdUnit` 填廣告單元路徑（主要支援手機瀏覽器）。
+5. 使用者在歐洲經濟區、英國的話，Google 要求同意管理平台（CMP）；還沒有的話先把 `nonPersonalized` 設成 `true`。
 
 ## 正式販售前要做的
 
 - **算成本**：用你選的模型，實際聊滿一天（尤其無垠日卡的 500 點）看花多少錢。點數規則和額度在 `index.ts` 頂端，改完重新部署即可。
-- 退款：在 Stripe 後台退款後，記得到 Table Editor 把對應的會員、虹幣改回來（目前不會自動扣回）。
+- 退款：在支付寶／微信／Stripe 退款後，記得到 Table Editor 把對應的會員、虹幣改回來（目前不會自動扣回）。
+- 支付寶、微信官方付款在這裡只用自己產生的測試金鑰驗過簽章與流程，**還沒在真的商戶帳號上跑過**：先用支付寶沙箱、微信的小額真實訂單各試一次。
 - 「虹幣錢包」App 裡的虹幣是本機的遊戲幣（送角色禮物用），和帳號虹幣分開；要不要合併還沒決定。
 - 「主動訊息」目前算在基礎聊天裡；「語音分鐘」「AI 生圖」走另外的服務，還沒計量。

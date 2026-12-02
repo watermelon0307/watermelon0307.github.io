@@ -263,3 +263,76 @@ a.st-btn { color: inherit; text-decoration: none; }
 .st-ok .st-coin { width: 64px; height: 64px; font-size: 26px; animation: stCoin 1.1s var(--spring); }
 .st-ok b { font: 600 18px var(--serif); letter-spacing: .1em; }
 .st-ok p { margin: 0; font-size: 12.5px; color: var(--sub); }
+
+/* ---------- 會員卡區 ---------- */
+.st-mycard { position: relative; padding: 18px 0 4px; }
+.st-mycard::before { content: ""; position: absolute; left: -16px; right: -16px; top: -20px; height: 300px; pointer-events: none; background: radial-gradient(50% 60% at 50% 40%, rgba(174, 200, 245, .14), transparent 70%); }
+.st-cardwrap { position: relative; padding: 6px 0 22px; }
+.st-cardhint { margin: 0; text-align: center; font: 500 10px var(--mono); letter-spacing: .16em; color: var(--dim); }
+.st-quota { margin-top: 16px; padding: 16px 16px 14px; border-radius: 22px; background: linear-gradient(160deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, .015)); box-shadow: inset 0 0 0 1px var(--line); }
+.st-qhead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.st-qhead b { font: 400 34px/1 var(--latin); }
+.st-qhead small { font-size: 12px; color: var(--sub); }
+.st-qhead em { font-style: normal; font-size: 11.5px; color: var(--dim); text-align: right; }
+.st-qbar { display: block; height: 6px; margin-top: 12px; border-radius: 3px; overflow: hidden; background: rgba(255, 255, 255, .07); }
+.st-qbar::after { content: ""; display: block; height: 100%; width: var(--w, 0%); border-radius: inherit; background: linear-gradient(90deg, var(--ice), var(--gold)); box-shadow: 0 0 12px rgba(205, 181, 138, .45); transition: width 1s var(--ease); }
+.st-qbar.empty::after { background: var(--coral); }
+.st-quota .st-bars { margin-top: 14px; padding-top: 12px; }
+.st-quota .st-warn { margin-top: 12px; }
+.st-quota .st-warn button { display: block; }
+.st-qwhy { margin: 0; font-size: 12.5px; line-height: 1.75; color: var(--sub); text-align: center; }
+
+/* 方案卡上的小卡 */
+.st-plan { width: 268px; }
+.st-pcard { position: relative; margin: -2px -2px 16px; padding: 4px 0 10px; }
+.st-pcard .mc-shadow { bottom: -14px; opacity: .55; }
+.st-pbadge { align-self: center; height: 20px; padding: 0 8px; border-radius: 10px; font: 600 10px/20px var(--mono); letter-spacing: .1em; color: #14110A; background: var(--tc); }
+
+/* ---------- 付款方式 ---------- */
+.st-amount { display: flex; align-items: baseline; gap: 10px; margin: 14px 2px 4px; }
+.st-amount b { font: 400 42px/1 var(--latin); color: var(--gold2); }
+.st-amount span { font-size: 12.5px; color: var(--sub); }
+.st-chans { display: grid; gap: 8px; }
+.st-chan { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 14px; border-radius: 18px; text-align: left; background: rgba(255, 255, 255, .035); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); transition: background .2s, box-shadow .2s, transform .2s var(--ease); }
+.st-chan:active { transform: scale(.985); }
+.st-chan[aria-checked="true"] { background: linear-gradient(150deg, rgba(233, 215, 174, .12), rgba(255, 255, 255, .03)); box-shadow: inset 0 0 0 1.5px var(--gold); }
+.st-chan[disabled] { opacity: .45; }
+.st-chan span { flex: 1; min-width: 0; }
+.st-chan b { display: flex; align-items: baseline; gap: 8px; font-size: 14px; font-weight: 600; }
+.st-chan b em { font: 500 11px var(--mono); font-style: normal; color: var(--gold2); }
+.st-chan small { display: block; margin-top: 1px; font-size: 11.5px; line-height: 1.5; color: var(--dim); }
+.st-chi { flex: none; width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; font: 700 15px var(--serif); font-style: normal; color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 4px 12px rgba(0, 0, 0, .3); }
+.st-chi.ali { background: linear-gradient(145deg, #3C8BFF, #1561E0); }
+.st-chi.wx { background: linear-gradient(145deg, #3FD07A, #10A852); }
+.st-chi.card { background: linear-gradient(145deg, #8F9CFF, #5B63D6); }
+.st-chi.coin { color: #5A4520; background: radial-gradient(circle at 35% 30%, #FFF3D6, #E9D7AE 45%, #B8955A); }
+.st-chi.doc { background: linear-gradient(145deg, #6C7A93, #3E4A60); }
+.st-radio { flex: none; width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .25); transition: box-shadow .2s; }
+.st-chan[aria-checked="true"] .st-radio { box-shadow: inset 0 0 0 6px var(--gold); }
+
+/* 微信掃碼 */
+.st-qrbox { display: flex; align-items: center; gap: 16px; margin-top: 14px; padding: 14px; border-radius: 22px; background: rgba(255, 255, 255, .04); box-shadow: inset 0 0 0 1px var(--line2); }
+.st-qr { flex: none; width: 168px; height: 168px; padding: 8px; border-radius: 16px; background: #fff; }
+.st-qr svg { display: block; width: 100% !important; height: 100% !important; stroke: none; }
+.st-qrside small { display: block; font-size: 11.5px; color: var(--dim); }
+.st-qrside b { display: block; margin-top: 2px; font: 400 32px/1.1 var(--latin); color: var(--gold2); }
+.st-qrside span { display: block; margin-top: 8px; font: 500 10.5px var(--mono); color: var(--sub); }
+
+/* 打賞 */
+.st-tip { display: flex; gap: 14px; margin-top: 14px; padding: 14px; border-radius: 22px; background: rgba(255, 255, 255, .04); box-shadow: inset 0 0 0 1px var(--line2); }
+.st-tipimg { flex: none; width: 150px; height: 150px; border-radius: 14px; overflow: hidden; display: grid; place-items: center; font-size: 12px; color: var(--dim); background: #fff; }
+.st-tipimg img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.st-tipinfo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.st-tipinfo small { display: block; font-size: 11px; color: var(--dim); }
+.st-tipinfo b { display: block; margin-top: 2px; font: 400 26px/1.1 var(--latin); color: var(--gold2); }
+.st-tipinfo b.code { font: 600 17px var(--mono); letter-spacing: .08em; color: var(--ink); user-select: all; }
+.st-mini { align-self: flex-start; height: 30px; padding: 0 12px; border-radius: 15px; font-size: 12px; color: var(--ink); background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--line); }
+.st-spin { width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid rgba(0, 0, 0, .1); border-top-color: var(--gold); animation: stSpin .8s linear infinite; }
+.st-field { display: block; margin-top: 14px; }
+.st-field span { display: block; margin-bottom: 6px; font-size: 11.5px; color: var(--sub); }
+.st-field input { width: 100%; height: 46px; padding: 0 14px; border: 0; outline: 0; border-radius: 14px; font: inherit; font-size: 16px; color: var(--ink); background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--line); }
+.st-field input:focus { box-shadow: inset 0 0 0 1.5px rgba(205, 181, 138, .55); }
+.st-coin.go { width: 64px; height: 64px; font-size: 26px; }
+.st-li .stt.review { color: #14110A; background: var(--gold2); box-shadow: none; }
+.st-sheet .st-rules { margin-top: 12px; padding: 12px 14px 12px 30px; font-size: 12px; }
+.st-sheet .st-rules b { color: var(--ink); }

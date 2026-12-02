@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>畫室</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Paint"></script>
+<link rel="stylesheet" href="paint.css?v=20261202a">
+</head>
+<body>
+<div id="ptroot" data-wos-root>
+  <header class="pt-top">
+    <button type="button" class="pt-ic" data-p="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="pt-tt"><small>BRUSH STUDIO</small><b>畫室</b></div>
+    <div class="pt-tr">
+      <button type="button" class="pt-ic" data-p="works" aria-label="我的作品"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h7v7H4zM13 5.5h7v7h-7zM4 14.5h7v4H4zM13 14.5h7v4h-7z"/></svg></button>
+      <button type="button" class="pt-ic" data-p="export" aria-label="存成圖片"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>
+    </div>
+  </header>
+  <div class="pt-stage" id="ptstage">
+    <canvas id="ptpaper" aria-hidden="true"></canvas>
+    <canvas id="ptink" aria-hidden="true"></canvas>
+    <canvas id="ptlive" aria-label="畫布：用手指或觸控筆畫畫" role="img"></canvas>
+    <div class="pt-hint" id="pthint"></div>
+  </div>
+  <section class="pt-dock">
+    <div class="pt-row tools">
+      <button type="button" class="pt-tool" data-p="undo" aria-label="上一步"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4.5 11.5 9 16M5 11.5h9.5a5 5 0 0 1 0 10H12"/></svg></button>
+      <button type="button" class="pt-tool" data-p="redo" aria-label="下一步"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7l4.5 4.5L15 16M19 11.5H9.5a5 5 0 0 0 0 10H12"/></svg></button>
+      <button type="button" class="pt-tool" data-p="paper" aria-label="換紙"><i class="pt-paperdot" id="ptpdot"></i></button>
+      <label class="pt-size"><span class="sr">筆的粗細</span><i id="ptsizedot"></i><input type="range" id="ptsize" min="2" max="40" step="1" value="10"></label>
+      <button type="button" class="pt-tool" data-p="clear" aria-label="清空"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/></svg></button>
+    </div>
+    <div class="pt-row colors" id="ptcolors" role="group" aria-label="顏色"></div>
+    <div class="pt-row brushes" id="ptbrushes" role="group" aria-label="筆刷"></div>
+  </section>
+  <div id="ptsheet" class="pt-sheetwrap" hidden></div>
+  <div id="pttoast" class="pt-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="brush-engine.js?v=20261202a"></script>
+<script src="brush-trial.js?v=20261202a"></script>
+<script src="paint.js?v=20261202a"></script>
+</body>
+</html>

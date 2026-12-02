@@ -183,3 +183,94 @@ revoke all on function public.warmth_coins_add(uuid, bigint, text, text, text) f
 revoke all on function public.warmth_coins_spend(uuid, bigint, text, text, text) from public, anon, authenticated;
 grant execute on function public.warmth_coins_add(uuid, bigint, text, text, text) to service_role;
 grant execute on function public.warmth_coins_spend(uuid, bigint, text, text, text) to service_role;
+
+-- ===================== 付款通道、打賞、錯誤回報、營運後台（12/02 第三批） =====================
+-- 訂單：用哪個通道付（alipay｜wechat｜stripe｜tip_alipay｜tip_wechat｜manual｜coins）
+-- 打賞（掃營運方的個人收款碼）付完按「我付好了」→ status 變成 review（等營運方確認）
+alter table public.warmth_orders add column if not exists channel text;
+alter table public.warmth_orders add column if not exists claimed_at timestamptz;
+alter table public.warmth_orders add column if not exists payer_note text;          -- 打賞：付款人名字或帳號末四碼（對帳用）
+
+-- 設定（只有後端能讀寫）：打賞收款碼圖片等
+create table if not exists public.warmth_config (
+  key         text primary key,
+  value       jsonb not null,
+  updated_at  timestamptz not null default now()
+);
+alter table public.warmth_config enable row level security;
+
+-- 錯誤回報與建議
+create table if not exists public.warmth_feedback (
+  id          bigserial primary key,
+  user_id     uuid references auth.users(id) on delete set null,
+  kind        text not null default 'other',        -- bug | idea | pay | other
+  title       text,
+  body        text not null,
+  contact     text,
+  page        text,                                 -- 從哪個畫面送出
+  diag        jsonb,                                -- 診斷資訊（版本、裝置、最近的錯誤；不含金鑰與聊天內容）
+  shot        text,                                 -- 截圖（data URL，壓縮過）
+  status      text not null default 'new',          -- new | seen | doing | done | wontfix
+  reply       text,
+  replied_at  timestamptz,
+  created_at  timestamptz not null default now()
+);
+create index if not exists warmth_feedback_user on public.warmth_feedback(user_id, created_at desc);
+create index if not exists warmth_feedback_status on public.warmth_feedback(status, created_at desc);
+alter table public.warmth_feedback enable row level security;
+drop policy if exists "own feedback" on public.warmth_feedback;
+create policy "own feedback" on public.warmth_feedback for select using (auth.uid() = user_id);
+
+-- 營運後台用：訂單（帶郵箱）
+create or replace function public.warmth_admin_orders(p_status text, p_limit integer)
+returns table(code text, kind text, sku text, title text, amount_cny numeric, status text, method text, channel text, payer_note text,
+              created_at timestamptz, claimed_at timestamptz, paid_at timestamptz, note text, email text, user_id uuid)
+language sql security definer set search_path = public, auth as $$
+  select o.code, o.kind, o.sku, o.title, o.amount_cny, o.status, o.method, o.channel, o.payer_note,
+         o.created_at, o.claimed_at, o.paid_at, o.note, u.email::text, o.user_id
+  from warmth_orders o left join auth.users u on u.id = o.user_id
+  where coalesce(p_status, '') = '' or o.status = p_status
+  order by coalesce(o.claimed_at, o.created_at) desc
+  limit greatest(1, least(coalesce(p_limit, 50), 200))
+$$;
+
+-- 營運後台用：回報（不帶截圖本體）
+create or replace function public.warmth_admin_feedback(p_status text, p_limit integer)
+returns table(id bigint, kind text, title text, body text, contact text, page text, diag jsonb, has_shot boolean,
+              status text, reply text, created_at timestamptz, replied_at timestamptz, email text)
+language sql security definer set search_path = public, auth as $$
+  select f.id, f.kind, f.title, f.body, f.contact, f.page, f.diag, f.shot is not null,
+         f.status, f.reply, f.created_at, f.replied_at, u.email::text
+  from warmth_feedback f left join auth.users u on u.id = f.user_id
+  where coalesce(p_status, '') = '' or f.status = p_status
+  order by f.created_at desc
+  limit greatest(1, least(coalesce(p_limit, 50), 200))
+$$;
+
+-- 營運後台用：總覽數字
+create or replace function public.warmth_admin_stats()
+returns json language sql security definer set search_path = public, auth as $$
+  select json_build_object(
+    'users', (select count(*) from auth.users),
+    'members', (select coalesce(json_object_agg(tier, n), '{}'::json) from (
+        select tier, count(*) as n from warmth_members
+        where tier <> 'free' and (tier_until is null or tier_until > now()) group by tier) t),
+    'passes', (select count(*) from warmth_members where pass_until > now()),
+    'revenue_today', (select coalesce(sum(amount_cny), 0) from warmth_orders
+        where status = 'paid' and method <> 'coins'
+          and paid_at >= (date_trunc('day', now() at time zone 'Asia/Shanghai') at time zone 'Asia/Shanghai')),
+    'revenue_30d', (select coalesce(sum(amount_cny), 0) from warmth_orders
+        where status = 'paid' and method <> 'coins' and paid_at >= now() - interval '30 days'),
+    'review', (select count(*) from warmth_orders where status = 'review'),
+    'pending', (select count(*) from warmth_orders where status = 'pending'),
+    'feedback_new', (select count(*) from warmth_feedback where status = 'new'),
+    'coins', (select coalesce(sum(coins), 0) from warmth_wallets)
+  )
+$$;
+
+revoke all on function public.warmth_admin_orders(text, integer) from public, anon, authenticated;
+revoke all on function public.warmth_admin_feedback(text, integer) from public, anon, authenticated;
+revoke all on function public.warmth_admin_stats() from public, anon, authenticated;
+grant execute on function public.warmth_admin_orders(text, integer) to service_role;
+grant execute on function public.warmth_admin_feedback(text, integer) to service_role;
+grant execute on function public.warmth_admin_stats() to service_role;
