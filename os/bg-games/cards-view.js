@@ -394,7 +394,7 @@ export function mount(container, port, ctx) {
     refresh(true);
   });
   function seatAnchor(id) { if (players[id]) return players[id].anchor(0.02); return new T.Vector3(0, top + 0.3, 0.9); }
-  function floatAt(id, text) { L.float(id ? seatAnchor(id) : new T.Vector3(0.22, top + 0.25, 0.02), text, { cls: 'bgp-float', ms: 1500 / speed }); }
+  function floatAt(id, text) { L.float(id ? seatAnchor(id) : new T.Vector3(0.22, top + 0.52, -0.08), text, { cls: 'bgp-float', ms: 1500 / speed }); }
   function onPlayed(p) {
     sel = null;
     const k = pile.length, sl = pileSlot(Math.min(k, 5));

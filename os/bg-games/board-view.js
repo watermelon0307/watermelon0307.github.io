@@ -137,10 +137,10 @@ export function mount(container, port, ctx) {
       const gBot = new T.CylinderGeometry(r * 0.985, r, h / 2, 44, 1); gBot.translate(0, -h / 4, 0);
       const geo = G.merge([gTop, gBot], true);
       S.discH = h;
-      S.mat = { 1: M.lacquer({ color: '#0b0c0e', roughness: 0.45 }), 2: M.lacquer({ color: '#efe8d8', roughness: 0.3 }) };
-      // 黑子：在暖色吊燈下不要反成灰褐色——環境反射與清漆壓低，保持漆黑
-      S.mat[1].envMapIntensity = 0.35;
-      if (S.mat[1].isMeshPhysicalMaterial) { S.mat[1].clearcoat = 0.4; S.mat[1].clearcoatRoughness = 0.12; }
+      S.mat = { 1: M.lacquer({ color: '#0b0c0e', roughness: 0.62 }), 2: M.lacquer({ color: '#efe8d8', roughness: 0.3 }) };
+      // 黑子：平放的上面會把整盞暖色吊燈反射進鏡頭，量到 RGB(84,70,54) 的灰褐色——鏡面反射、清漆、環境光都壓低，保持漆黑
+      S.mat[1].envMapIntensity = 0.2;
+      if (S.mat[1].isMeshPhysicalMaterial) { S.mat[1].clearcoat = 0.18; S.mat[1].clearcoatRoughness = 0.4; S.mat[1].specularIntensity = 0.3; }
       S.inst = shadow(new T.InstancedMesh(geo, [S.mat[1], S.mat[2]], 64));
       S.inst.count = 64; S.inst.frustumCulled = false; sc.add(S.inst);
       S.disp = []; for (let i = 0; i < 64; i++) S.disp.push({ v: 0, ang: 0, from: 0, to: 0, t: 1, drop: 1, delay: 0 });
