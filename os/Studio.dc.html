@@ -2019,7 +2019,7 @@ class Component extends DCLogic {
     let bk = mt0.backend;
     const autoMode = bk === 'auto';
     let why = '';
-    if (bk === 'auto') { bk = s.lowpower ? 'frost' : mt0.map ? 'svg' : 'frost'; why = s.lowpower ? '省電模式開著，' : !mt0.map ? '這台裝置畫不出位移貼圖，' : ''; }
+    if (bk === 'auto') { bk = s.lowpower ? 'frost' : mt0.map ? 'svg' : 'frost'; why = s.lowpower ? '流暢優先開著，' : !mt0.map ? '這台裝置畫不出位移貼圖，' : ''; }
     else if (bk === 'svg' && !mt0.map) { bk = 'frost'; why = '位移貼圖還沒準備好，暫時'; }
     const sp = mt0.disp / 100 * 0.35;
     const labels = {
