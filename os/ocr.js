@@ -1,23 +1,39 @@
 /* 圖片文字辨識（OCR）· WARMTH OS
-   - 後端（預設先用）：Supabase Edge Function「ocr」（supabase/functions/ocr），Google 金鑰放在後端，瀏覽器拿不到；要登入餘溫
+   讀字的順序（engine）：
+   - 原生 App 的離線讀字（YWNative.ocr：iPhone 的 Apple Vision、wt-mllm 的離線模型；caps().ocr 說有才用，免費、不出手機）
+   - 後端：Supabase Edge Function「ocr」（supabase/functions/ocr），Google 金鑰放在後端，瀏覽器拿不到；要登入餘溫
    - 這台裝置的 Google API Key（設定 → AI 與語音 → 圖片文字辨識）：後端還沒架好時用；Vision 沒開就改用 Gemini
-   - 都沒有：用瀏覽器裡的 Tesseract.js（第一次要從 jsDelivr 下載辨識資料，之後瀏覽器會留著）
+   - 都沒有：用瀏覽器裡的 Tesseract.js（只載繁中＋英文；第一次要從 jsDelivr 下載辨識資料，之後瀏覽器會留著）
+   什麼時候自動讀（when，跟 engine 分開設定）：
+   - all（每張都讀）：她 12/02 選的（MM-PLAN D9）。改預設只要改下面的 DEFAULT_WHEN
+   - need（需要時讀）：只在 TA 的模型看不懂圖（why='novision'）、上傳表情包（why='sticker'）時自動讀
+   - tap（只在按的時候讀）：只有她按「讀出圖片文字」才讀
+   kind：sticker（表情包）｜photo（照片）｜doc（截圖、文件）｜hand（手寫）｜menu（菜單）——後端與 Vision、Gemini 的問法、送去的圖大小都看它
    - 這台裝置的金鑰只存在這個瀏覽器（localStorage「warmth.ocr」），不會放進網站的程式碼
-   用法：WarmthOCR.read(圖) → Promise<{ text, engine }>；圖可以是 Blob、canvas、data:／blob:／http 網址、/uploads/ 網址
-         WarmthOCR.ready() → 有沒有設定金鑰；WarmthOCR.config()／setConfig({ key })；WarmthOCR.test() → 讀一張測試圖 */
+   用法：WarmthOCR.read(圖, { kind }) → Promise<{ text, engine }>；圖可以是 Blob、canvas、data:／blob:／http 網址、/uploads/ 網址
+         WarmthOCR.ready(why) → 這次要不要自動讀（照 when，而且有馬上能用的辨識）；engineReady() → 有沒有不用下載的辨識
+         WarmthOCR.config()／setConfig({ key, when, mode })；WarmthOCR.test() → 讀一張測試圖 */
 (function () {
   'use strict';
   if (window.WarmthOCR) return;
   var KEY = 'warmth.ocr';
   var TESS = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
-  var GEMINI = ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+  // Gemini 讀字用的型號：先用會自動跟新版走的別名，再退到明確的 3.x；2.0、2.5 已停用不再列
+  var GEMINI = ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+  var DEFAULT_WHEN = 'all';     // 她 12/02 回答 D9：「每張都讀」。設定頁可以改回「需要時」「只在按的時候」
+  var WHENS = ['tap', 'need', 'all'], MODES = ['auto', 'server', 'key', 'local'];
+  var DOC_KINDS = { doc: 1, hand: 1, menu: 1 };
 
   function config() {
     var o = null;
     try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
     o = o && typeof o === 'object' ? o : {};
-    var mode = ['auto', 'server', 'key', 'local'].indexOf(o.mode) >= 0 ? o.mode : 'local';
-    return { mode: mode, key: String(o.key || '').trim(), engine: o.engine === 'gemini' || o.engine === 'vision' ? o.engine : '', model: String(o.model || ''), local: o.local !== false, server: String(o.server || '').trim() };
+    // 舊版（沒有 v）只有一個 mode：預設的 local 同時代表「只在按的時候讀」。她選了每張都讀，所以舊設定的 local 換成 auto
+    var legacy = !o.v;
+    var mode = o.mode === 'need' ? 'auto' : MODES.indexOf(o.mode) >= 0 ? o.mode : 'auto';
+    if (legacy && mode === 'local') mode = 'auto';
+    var when = WHENS.indexOf(o.when) >= 0 ? o.when : o.mode === 'need' ? 'need' : DEFAULT_WHEN;
+    return { v: 2, when: when, mode: mode, key: String(o.key || '').trim(), engine: o.engine === 'gemini' || o.engine === 'vision' ? o.engine : '', model: String(o.model || ''), local: o.local !== false, server: String(o.server || '').trim() };
   }
   function setConfig(p) {
     var c = config();
@@ -26,12 +42,31 @@
       if ('engine' in p) c.engine = p.engine || '';
       if ('model' in p) c.model = p.model || '';
       if ('local' in p) c.local = p.local !== false;
-      if ('mode' in p && ['auto', 'server', 'key', 'local'].indexOf(p.mode) >= 0) c.mode = p.mode;
+      if ('mode' in p && p.mode === 'need') { c.when = 'need'; if (c.mode === 'local') c.mode = 'auto'; }   // 舊的寫法：mode 'need'＝需要時讀
+      else if ('mode' in p && MODES.indexOf(p.mode) >= 0) c.mode = p.mode;
+      if ('when' in p && WHENS.indexOf(p.when) >= 0) { c.when = p.when; if (c.when !== 'tap' && c.mode === 'local' && !('mode' in p)) c.mode = 'auto'; }   // 自動讀不會偷偷用離線辨識，改回自動
       if ('server' in p) c.server = String(p.server || '').trim();
     }
+    c.v = 2;
     try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) { /* 存不了就只在這次有效 */ }
     return c;
   }
+  // 原生 App 的離線讀字（YWNative.ocr）：caps().ocr 明說有才用；網頁版一律沒有
+  var nativeCaps = null;
+  function nativeOcr() {
+    var N = null;
+    try { N = (window.top && window.top.YWNative) || window.YWNative || null; } catch (e) { N = window.YWNative || null; }
+    if (!N || typeof N.ocr !== 'function') return null;
+    if (!nativeCaps && typeof N.caps === 'function') {
+      try {
+        var r = N.caps();
+        if (r && typeof r.then === 'function') { r.then(function (x) { nativeCaps = x || {}; }, function () { nativeCaps = {}; }); return null; }
+        nativeCaps = r || {};
+      } catch (e) { nativeCaps = {}; }
+    }
+    return nativeCaps && nativeCaps.ocr === true ? N : null;
+  }
+  function kindOf(opt) { var k = opt && opt.kind; return opt && opt.sticker ? 'sticker' : /^(sticker|photo|doc|hand|menu)$/.test(k || '') ? k : 'photo'; }
 
   // ---------- 圖 → 畫布（大圖縮小；透明的表情包墊一個跟字對比的底色） ----------
   function hostFetch(u) {
@@ -194,10 +229,15 @@
     x.billing = /billing/i.test(msg) || /BILLING_DISABLED/.test(JSON.stringify(e.details || ''));
     return x;
   }
-  function vision(key, img) {
+  // 表情包用 TEXT_DETECTION（短字、藝術字）；照片、文件、手寫、菜單用 DOCUMENT_TEXT_DETECTION（段落、密集的字），跟後端一樣
+  function visionReq(img, kind) {
+    var sticker = kind === 'sticker';
+    return { requests: [{ image: { content: img.data }, features: [{ type: sticker ? 'TEXT_DETECTION' : 'DOCUMENT_TEXT_DETECTION' }], imageContext: { languageHints: sticker ? ['zh-Hant', 'zh', 'en', 'ja', 'ko'] : ['zh-Hant', 'en'] } }] };
+  }
+  function vision(key, img, kind) {
     return fetch('https://vision.googleapis.com/v1/images:annotate?key=' + encodeURIComponent(key), {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ requests: [{ image: { content: img.data }, features: [{ type: 'TEXT_DETECTION' }], imageContext: { languageHints: ['zh-Hant', 'zh', 'en', 'ja', 'ko'] } }] })
+      body: JSON.stringify(visionReq(img, kind))
     }).then(function (r) {
       return r.json().catch(function () { return null; }).then(function (j) {
         if (!r.ok || !j || j.error || (j.responses && j.responses[0] && j.responses[0].error)) throw errOf(r, j, 'Google Vision');
@@ -207,29 +247,47 @@
     });
   }
   // ---------- Gemini（同一把 Google 金鑰沒開 Vision 時） ----------
-  var ASK = '這是一張聊天用的圖片或表情包。把圖上看得到的文字照原樣抄下來（保留換行，不要翻譯、不要解釋、不要描述畫面）。圖上沒有任何文字的話，只回：（沒有文字）';
-  function gemini(key, img, prefer) {
-    var list = prefer ? [prefer].concat(GEMINI.filter(function (m) { return m !== prefer; })) : GEMINI.slice();
+  // 問法依 kind 分開；共同要求：字形照抄、不做繁簡轉換、不改錯字（跟後端 supabase/functions/ocr 同一套）
+  var RULE = '字形照抄：不要做繁簡轉換、不要改錯字或改寫，保留換行；直排的字由右往左、由上往下讀。不要翻譯、不要解釋、不要描述畫面。圖上沒有任何文字的話，只回：（沒有文字）';
+  var ASK = {
+    sticker: '這是一張聊天用的表情包或梗圖。把圖上看得到的文字照原樣抄下來。' + RULE,
+    photo: '把這張照片裡看得到的文字照原樣抄下來（招牌、包裝、螢幕、紙條上的字都算）；看不清楚的字寫「？」。' + RULE,
+    doc: '這是一張截圖、文件或書頁。把上面的文字完整照抄，保留段落；表格一列寫一行、欄位之間用「｜」隔開；看不清楚的字寫「？」。' + RULE,
+    hand: '這是手寫的字（筆記、便條、卡片）。照原樣抄下來；看不清楚的字寫「？」，不要猜成別的字。' + RULE,
+    menu: '這是一張菜單或價目表。照原樣抄下來：保留分組標題，一個品項一行，品項和價格寫在同一行；看不清楚的字寫「？」。' + RULE
+  };
+  // 參數：不設 temperature；思考壓到最低（不行就 LOW，再不行就不帶）；看圖用高解析度（讀字要準，多一點 token 值得）
+  function geminiBody(img, kind, think, media) {
+    var g = { maxOutputTokens: 2048 };
+    if (think) g.thinkingConfig = { thinkingLevel: think };
+    if (media) g.mediaResolution = 'MEDIA_RESOLUTION_HIGH';
+    return { contents: [{ role: 'user', parts: [{ inline_data: { mime_type: img.mime, data: img.data } }, { text: ASK[kind] || ASK.photo }] }], generationConfig: g };
+  }
+  function gemini(key, img, prefer, kind) {
+    var list = prefer && GEMINI.indexOf(prefer) >= 0 ? [prefer].concat(GEMINI.filter(function (m) { return m !== prefer; })) : GEMINI.slice();
     var lastErr = null;
-    function next(i) {
+    function next(i, think, media) {
       if (i >= list.length) return Promise.reject(lastErr || new Error('Gemini：找不到能用的模型'));
       var m = list[i];
       return fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent?key=' + encodeURIComponent(key), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ inline_data: { mime_type: img.mime, data: img.data } }, { text: ASK }] }], generationConfig: { temperature: 0, maxOutputTokens: 1024 } })
+        body: JSON.stringify(geminiBody(img, kind, think, media))
       }).then(function (r) {
         return r.json().catch(function () { return null; }).then(function (j) {
-          if (r.status === 404 || (r.status === 400 && /not found|is not supported|unknown name/i.test(JSON.stringify(j || '')))) { lastErr = errOf(r, j, 'Gemini'); return next(i + 1); }
+          var raw = JSON.stringify(j || '');
+          if (r.status === 400 && think && /think/i.test(raw)) return next(i, think === 'MINIMAL' ? 'LOW' : '', media);   // 這個型號不吃 MINIMAL
+          if (r.status === 400 && media && /media_?resolution/i.test(raw)) return next(i, think, false);
+          if (r.status === 404 || (r.status === 400 && /model|not found|is not supported|unknown name/i.test(raw))) { lastErr = errOf(r, j, 'Gemini'); return next(i + 1, 'MINIMAL', true); }
           if (!r.ok || !j) throw errOf(r, j, 'Gemini');
           var c = j.candidates && j.candidates[0], parts = (c && c.content && c.content.parts) || [];
-          var t = parts.map(function (p) { return p.text || ''; }).join('').trim();
+          var t = parts.filter(function (p) { return !p.thought; }).map(function (p) { return p.text || ''; }).join('').trim();
           if (/^[（(]?沒有文字[）)]?$/.test(t)) t = '';
           if (m !== config().model) setConfig({ model: m });
           return t;
         });
       });
     }
-    return next(0);
+    return next(0, 'MINIMAL', true);
   }
   // ---------- 瀏覽器裡的 Tesseract（沒有金鑰時） ----------
   var tess = null, tessIdle = 0, tessLoading = null;
@@ -248,7 +306,7 @@
   function local(canvas, onProgress) {
     return loadTess().then(function (T) {
       clearTimeout(tessIdle);
-      if (!tess) tess = T.createWorker(['chi_tra', 'chi_sim', 'eng'], 1, { logger: function (m) { if (onProgress && m && m.status) try { onProgress(m); } catch (e) { /* 略過 */ } } });
+      if (!tess) tess = T.createWorker(['chi_tra', 'eng'], 1, { logger: function (m) { if (onProgress && m && m.status) try { onProgress(m); } catch (e) { /* 略過 */ } } });
       return Promise.resolve(tess).then(function (w) {
         return w.recognize(canvas).then(function (r) {
           tessIdle = setTimeout(function () { var x = tess; tess = null; Promise.resolve(x).then(function (y) { try { y.terminate(); } catch (e) { /* 略過 */ } }); }, 90000);
@@ -273,24 +331,41 @@
   var cache = {}, inflight = {};
   function read(src, opt) {
     opt = opt || {};
-    var ck = typeof src === 'string' ? src : '';
+    var kind = kindOf(opt);
+    var ck = typeof src === 'string' ? src + '#' + kind : '';
     if (ck && cache[ck] && !opt.fresh) return Promise.resolve(cache[ck]);
     if (ck && inflight[ck]) return inflight[ck];
     var c = config();
-    var mode = c.mode;
+    var mode = c.mode, N = opt.noNative ? null : nativeOcr();
     var trySrv = (mode === 'auto' || mode === 'server') && !!serverURL() && (mode === 'server' || !blocked());
     var localOK = !opt.noLocal && c.local !== false;
     var wantLocal = mode === 'local' || (!trySrv && !c.key);   // 這次本來要用瀏覽器內建辨識
     var useLocal = wantLocal && localOK;                        // 但自動辨識（noLocal）不硬跑 Tesseract，交給上層軟性略過
-    if (wantLocal && !useLocal) return Promise.reject(new Error('還沒有設定文字辨識'));
+    if (wantLocal && !useLocal && !N) return Promise.reject(new Error('還沒有設定文字辨識'));
+    var blob0 = null;
     var p = toBlob(src).then(function (blob) {
-      return canvasOf(blob, useLocal ? 1800 : 1600, opt.sticker ? 360 : 0);
+      blob0 = blob;
+      // 原生 App 的離線讀字排第一：免費、不出手機；失敗就照原本的順序
+      if (N) return Promise.resolve(N.ocr(blob, { kind: kind })).then(function (r) {
+        var t = r && typeof r === 'object' ? r.text : r;
+        if (typeof t !== 'string') throw new Error('native');
+        return { done: { text: tidy(t), engine: 'native' } };
+      }).catch(function () {
+        if (wantLocal && !useLocal) throw new Error('還沒有設定文字辨識');
+        return {};
+      });
+      return {};
+    }).then(function (x) {
+      if (x.done) return x;
+      // 文件、手寫、菜單送大一點（長邊 2400：Vision 按張計價，圖大不變貴）；離線辨識 1800；其他 1600
+      return canvasOf(blob0, useLocal ? 1800 : DOC_KINDS[kind] ? 2400 : 1600, kind === 'sticker' ? 360 : 0);
     }).then(function (cv) {
+      if (cv && cv.done) return cv.done;
       var viaLocal = function () { return local(cv, opt.onProgress).then(function (t) { return { text: tidy(t), engine: 'local' }; }); };
       if (useLocal) return viaLocal();
       var img = base64Of(cv);
       if (trySrv) {
-        return server(img, opt.sticker ? 'sticker' : 'photo').then(function (r) { return { text: tidy(r.text), engine: 'server', via: r.via }; }, function (e) {
+        return server(img, kind).then(function (r) { return { text: tidy(r.text), engine: 'server', via: r.via }; }, function (e) {
           // 後端不能用：照設定改用這台裝置的金鑰或瀏覽器內建辨識；「只用後端」就直接告訴你為什麼
           if (mode === 'server' || e.final) throw e;
           if (c.key) return viaKey();
@@ -300,9 +375,9 @@
       }
       return viaKey();
       function viaKey() {
-        var viaGemini = function () { return gemini(c.key, img, c.model).then(function (t) { if (c.engine !== 'gemini') setConfig({ engine: 'gemini' }); return { text: tidy(t), engine: 'gemini' }; }); };
+        var viaGemini = function () { return gemini(c.key, img, c.model, kind).then(function (t) { if (c.engine !== 'gemini') setConfig({ engine: 'gemini' }); return { text: tidy(t), engine: 'gemini' }; }); };
         if (c.engine === 'gemini') return viaGemini();
-        return vision(c.key, img).then(function (t) {
+        return vision(c.key, img, kind).then(function (t) {
           if (c.engine !== 'vision') setConfig({ engine: 'vision' });
           return { text: tidy(t), engine: 'vision' };
         }, function (e) {
@@ -335,7 +410,24 @@
     g.fillText('餘溫 OCR 測試', 24, 58);
     g.font = '700 38px sans-serif'; g.fillText('Hello 123', 24, 116);
     var t0 = performance.now();
-    return read(c, { fresh: true }).then(function (r) { return { ok: !!r.text, text: r.text, engine: r.engine, via: r.via || '', ms: Math.round(performance.now() - t0) }; });
+    return read(c, { fresh: true, kind: 'doc' }).then(function (r) { return { ok: !!r.text, text: r.text, engine: r.engine, via: r.via || '', ms: Math.round(performance.now() - t0) }; });
+  }
+
+  /** 有沒有不用下載、馬上能用的辨識（原生 App、後端、這台裝置的金鑰）；離線辨識不算（要下載資料、比較慢） */
+  function engineReady() {
+    var c = config();
+    if (nativeOcr()) return true;
+    if (c.mode === 'local') return false;
+    if (c.key && c.mode !== 'server') return true;
+    return (c.mode === 'auto' || c.mode === 'server') && !!serverURL() && !!storedToken() && !blocked();
+  }
+  /** 這次要不要自動讀字。why：'photo'（傳照片）｜'novision'（TA 的模型看不懂圖）｜'sticker'（上傳表情包）
+      tap：都不自動；need：只有 novision、sticker；all：都讀。都要有馬上能用的辨識 */
+  function ready(why) {
+    var w = config().when;
+    if (w === 'tap') return false;
+    if (w === 'need' && why !== 'novision' && why !== 'sticker') return false;
+    return engineReady();
   }
 
   window.WarmthOCR = {
@@ -343,19 +435,16 @@
     test: test,
     config: config,
     setConfig: setConfig,
-    /** 有沒有不用下載、馬上能用的辨識（後端或這台裝置的金鑰）：自動讀字（表情包上傳、傳照片）只在這時候做 */
-    ready: function () {
-      var c = config();
-      if (c.mode === 'local') return false;
-      if (c.key && c.mode !== 'server') return true;
-      return (c.mode === 'auto' || c.mode === 'server') && !!serverURL() && !!storedToken() && !blocked();
-    },
+    ready: ready,
+    engineReady: engineReady,
+    nativeReady: function () { return !!nativeOcr(); },
+    DEFAULT_WHEN: DEFAULT_WHEN,
     /** 後端現在能不能用：Promise<{ state: ok｜nokey｜missing｜down｜auth｜off, engine }> */
     serverStatus: serverStatus,
     serverURL: serverURL,
     /** 引擎的名字（給畫面顯示）；後端會附上它用的是 Vision 還是 Gemini */
     engineName: function (e, via) {
-      var n = function (x) { return x === 'vision' ? 'Google Vision' : x === 'gemini' ? 'Gemini' : x === 'local' ? '瀏覽器內建辨識' : ''; };
+      var n = function (x) { return x === 'vision' ? 'Google Vision' : x === 'gemini' ? 'Gemini' : x === 'local' ? '瀏覽器內建辨識' : x === 'native' ? '這台裝置內建的讀字' : ''; };
       if (e === 'server') return '後端' + (n(via) ? ' · ' + n(via) : '');
       return n(e);
     }

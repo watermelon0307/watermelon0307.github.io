@@ -12,6 +12,15 @@
 已經部署到餘溫的 Supabase 專案（函式名稱 `ocr`，JWT 驗證關閉、登入在函式裡檢查）。只差在 Secrets 加上 `GOOGLE_API_KEY`：
 <https://supabase.com/dashboard/project/lsgxrixqabdtlabjqyuz/functions/secrets>（Key 填 `GOOGLE_API_KEY`，Value 貼金鑰，Save；不用重新部署）。
 
+### 第 3 版（2026-12）：要重新部署一次
+
+這一版只升級讀字的品質，**用途沒有變**（一樣只讀圖上的字，不描述照片、不做別的事），所以不需要重新同意什麼；但要照下面「部署」的步驟**重新部署一次**，新的讀法才會生效（沒重新部署也不會壞，只是照舊版讀）。
+
+- 照片、截圖、文件、手寫、菜單改用 Cloud Vision 的 `DOCUMENT_TEXT_DETECTION`（段落和密集的字比較準），語言提示 `zh-Hant`、`en`；表情包照舊用 `TEXT_DETECTION`。
+- Gemini 型號換成 `gemini-flash-lite-latest` → `gemini-flash-latest` → `gemini-3.5-flash-lite` → `gemini-3.8-flash`（2.0、2.5 已停用）；思考壓到最低、看圖用高解析度。
+- 問法依照片種類分開寫：字形照抄、不做繁簡轉換、不改錯字；直排由右往左讀；手寫看不清楚的字標「？」；菜單保留分組與價格。
+- 餘溫的讀字設定現在預設「每張都讀」：妳傳的每張照片都會經過這個函式送到 Google 讀字（要登入餘溫）。設定 → AI 與語音 → 圖片文字辨識，可以改成「需要時」或「只在我按的時候」。
+
 ## 部署（二選一）
 
 ### A. 在 Supabase 後台貼上（不用安裝任何東西）
@@ -34,7 +43,7 @@ npx supabase secrets set GOOGLE_API_KEY=你的金鑰 --project-ref lsgxrixqabdtl
 ## Google 金鑰
 
 - **最準**：[Google Cloud 主控台](https://console.cloud.google.com/) → 啟用 **Cloud Vision API** → 建立 API Key。Cloud Vision 要先幫專案綁定帳單（每月前 1000 張免費）。
-- **不想綁帳單**：用 [Google AI Studio](https://aistudio.google.com/) 的 Gemini 金鑰也可以，後端會自動改用 Gemini 讀字。
+- **不想綁帳單**：用 [Google AI Studio](https://aistudio.google.com/) 的 Gemini 金鑰也可以，後端會自動改用 Gemini 讀字。注意：Gemini **免費層**送去的內容可能被 Google 拿去改進產品，也可能有人工審閱；私人照片建議用付費層的金鑰（或用 Cloud Vision）。
 - **限制金鑰**：給後端用的金鑰請加「API 限制」（只開 Cloud Vision API，要用 Gemini 再加 Generative Language API），**不要**設「網站（HTTP 參照網址）限制」——後端呼叫 Google 時沒有網址，會被擋下來。之前貼在聊天裡的那把建議作廢，另外建一把新的放進 Secrets。
 
 ## 可以調整的 Secrets
