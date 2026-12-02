@@ -51,9 +51,19 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
 </style>
 </helmet>
 <div id="sdroot" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; color: #EAF1FF; background: #070A1A">
-  <span aria-hidden="true" style="position: absolute; left: -120px; top: -140px; width: 420px; height: 420px; border-radius: 50%; background: radial-gradient(circle, rgba(111,160,255,.38), rgba(111,160,255,0) 65%); animation: drift 14s ease-in-out infinite"></span>
-  <span aria-hidden="true" style="position: absolute; right: -150px; top: 80px; width: 440px; height: 440px; border-radius: 50%; background: radial-gradient(circle, rgba(255,140,210,.26), rgba(255,140,210,0) 65%); animation: drift2 17s ease-in-out infinite"></span>
-  <span aria-hidden="true" style="position: absolute; left: 40px; top: 360px; width: 420px; height: 340px; border-radius: 50%; background: radial-gradient(circle, rgba(110,230,200,.16), rgba(110,230,200,0) 65%); animation: drift 19s ease-in-out -6s infinite"></span>
+  <!-- 背景光暈：漂浮那份只畫在 430px 以上；以下（大面板 top 498px，再往上留 68px＝毛玻璃 blur 22px 的取樣外擴）
+       放同三顆停在漂浮路徑中點的靜態副本。大面板的毛玻璃底下沒有會動的東西，就不必每一格重算整片模糊。
+       接縫在 430px，落在預覽手機後面；光暈很柔、漂移最多 34px，接縫兩邊亮度差 < 0.05。 -->
+  <div class="sdorbs" aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 0; height: 430px; overflow: hidden; pointer-events: none">
+    <span class="sdorb" style="position: absolute; left: -120px; top: -140px; width: 420px; height: 420px; border-radius: 50%; background: radial-gradient(circle, rgba(111,160,255,.38), rgba(111,160,255,0) 65%); animation: drift 14s ease-in-out infinite"></span>
+    <span class="sdorb" style="position: absolute; right: -150px; top: 80px; width: 440px; height: 440px; border-radius: 50%; background: radial-gradient(circle, rgba(255,140,210,.26), rgba(255,140,210,0) 65%); animation: drift2 17s ease-in-out infinite"></span>
+    <span class="sdorb" style="position: absolute; left: 40px; top: 360px; width: 420px; height: 340px; border-radius: 50%; background: radial-gradient(circle, rgba(110,230,200,.16), rgba(110,230,200,0) 65%); animation: drift 19s ease-in-out -6s infinite"></span>
+  </div>
+  <div class="sdorbs" aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 430px; bottom: 0; overflow: hidden; pointer-events: none">
+    <span style="position: absolute; left: -120px; top: -570px; width: 420px; height: 420px; border-radius: 50%; background: radial-gradient(circle, rgba(111,160,255,.38), rgba(111,160,255,0) 65%); transform: translate(15px,-10px) scale(1.075)"></span>
+    <span style="position: absolute; right: -150px; top: -350px; width: 440px; height: 440px; border-radius: 50%; background: radial-gradient(circle, rgba(255,140,210,.26), rgba(255,140,210,0) 65%); transform: translate(-17px,9px) scale(1.01)"></span>
+    <span style="position: absolute; left: 40px; top: -70px; width: 420px; height: 340px; border-radius: 50%; background: radial-gradient(circle, rgba(110,230,200,.16), rgba(110,230,200,0) 65%); transform: translate(15px,-10px) scale(1.075)"></span>
+  </div>
 
   <div style="position: absolute; left: 14px; right: 14px; top: 12px; display: flex; align-items: center; gap: 10px">
     <a href="Home.dc.html" aria-label="回主畫面" class="gls tap" style="width: 40px; height: 40px; flex: none; border-radius: 20px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></a>
@@ -2009,7 +2019,7 @@ class Component extends DCLogic {
     let bk = mt0.backend;
     const autoMode = bk === 'auto';
     let why = '';
-    if (bk === 'auto') { bk = s.lowpower ? 'frost' : mt0.map ? 'svg' : 'frost'; why = s.lowpower ? '省電模式開著，' : !mt0.map ? '這台裝置畫不出位移貼圖，' : ''; }
+    if (bk === 'auto') { bk = s.lowpower ? 'frost' : mt0.map ? 'svg' : 'frost'; why = s.lowpower ? '流暢優先開著，' : !mt0.map ? '這台裝置畫不出位移貼圖，' : ''; }
     else if (bk === 'svg' && !mt0.map) { bk = 'frost'; why = '位移貼圖還沒準備好，暫時'; }
     const sp = mt0.disp / 100 * 0.35;
     const labels = {

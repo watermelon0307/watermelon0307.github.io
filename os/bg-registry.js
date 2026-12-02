@@ -153,7 +153,8 @@
     list: function (q) {
       q = q || {};
       var ids = entryOrder.slice();
-      order.forEach(function (id) { if (ids.indexOf(id) < 0) ids.push(id); });
+      // archived（工坊比較舊的凍結版本）：只為了續玩與重播而登錄，遊戲庫不列
+      order.forEach(function (id) { if (ids.indexOf(id) < 0 && !(games[id].extra && games[id].extra.archived)) ids.push(id); });
       return ids.map(C.get).filter(function (e) { return e && (!q.category || e.category === q.category) && (!q.status || e.status === q.status); });
     },
     get: function (id) {
@@ -172,10 +173,15 @@
         href: status === 'playable' ? null : ((c && c.href) || null), manifest: M ? clone(M) : null
       };
     },
-    /** 每個分類有幾款、幾款可以玩 → [{ id, zh, en, total, playable }] */
+    /** 每個分類有幾款、幾款可以在俱樂部直接開桌 → [{ id, zh, en, total, playable, external, prototype }]
+     *  playable 只算「有登錄＋有牌桌畫面」的（和 catalog.get().playable 同一個定義）；在自己頁面的（external）與原型（prototype）另外算，不混進可玩數。 */
     summary: function () {
       var all = C.list();
-      return CATEGORIES.map(function (c) { var mine = all.filter(function (e) { return e.category === c.id; }); return { id: c.id, zh: c.zh, en: c.en, total: mine.length, playable: mine.filter(function (e) { return e.playable || e.status === 'external'; }).length }; });
+      return CATEGORIES.map(function (c) {
+        var mine = all.filter(function (e) { return e.category === c.id; });
+        var n = function (st) { return mine.filter(function (e) { return e.status === st; }).length; };
+        return { id: c.id, zh: c.zh, en: c.en, total: mine.length, playable: n('playable'), external: n('external'), prototype: n('prototype') };
+      });
     }
   };
 

@@ -24,6 +24,7 @@
 
   var N = root.BGNodes || (typeof require === 'function' ? require('./bg-nodes.js') : null);
   var SCHEMA_VERSION = 1;
+  var COLOR = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
   var LIMITS = { rules: 400, nodesPerRule: 120, variables: 256, zones: 128, cards: 2000, tiles: 2000, str: 2000, arr: 4096, depth: 32, bytes: 2 * 1024 * 1024, resources: 64, phases: 32, dice: 16, pieces: 64, statuses: 64, rarities: 16, districts: 64, edges: 400 };
   var ID = /^[a-z][a-z0-9_]{0,47}$/;
   var RESERVED = /^(s\d+|k\d+|p_.*|spectator|god)$/;
@@ -97,19 +98,19 @@
   var S = {
     manifest: O({ id: 'gid', name: 'str', nameEn: opt('str'), nameI18n: opt('any'), category: ['enum'].concat(CATEGORIES), direction: ['enum'].concat(DIRECTIONS), minSeats: opt('int'), maxSeats: opt('int'), rulesVersion: opt('str'), gameVersion: opt('str'),
       estMinutes: opt(A('int', 2)), difficulty: opt('int'), publicInfo: opt(A('str', 32)), privateInfo: opt(A('str', 32)), voice: opt('bool'), aiLevel: opt('str'), dice: opt('str'), maxRounds: 'int', maxActions: opt('int'), blurb: opt('text'), cover: opt('str'), currency: opt('id') }),
-    seats: O({ min: 'int', max: 'int', list: A(O({ id: 'id', name: 'str', color: opt('str'), team: opt('str'), roleDeck: opt('str') }), 16) }),
+    seats: O({ min: 'int', max: 'int', list: A(O({ id: 'id', name: 'str', color: opt('color'), team: opt('str'), roleDeck: opt('str') }), 16) }),
     phases: A(O({ id: 'id', name: 'str', actions: opt(A('str', 64)), auto: opt('bool'), next: opt('id') }), LIMITS.phases),
     resources: A(O({ id: 'id', name: 'str', icon: opt('str'), init: 'int', min: opt('int'), max: opt('int'), visible: opt(en('public', 'owner')), kind: opt(en('currency', 'point', 'item', 'token')) }), LIMITS.resources),
     variables: A(O({ id: 'id', name: 'str', scope: en('game', 'seat', 'tile', 'card', 'piece'), type: en('int', 'bool', 'enum', 'list'), init: opt('any'), min: opt('int'), max: opt('int'), values: opt(A('str', 64)), maxLen: opt('int'), visible: opt(en('public', 'owner', 'hidden')) }), LIMITS.variables),
     zones: A(O({ id: 'id', name: 'str', kind: en('deck', 'hand', 'discard', 'market', 'display', 'bank', 'tableau'), owner: en('shared', 'perSeat'), visibility: en('public', 'owner', 'hidden', 'topOnly'), ordered: opt('bool'), capacity: opt('int') }), LIMITS.zones),
     dice: A(O({ id: 'id', name: 'str', sides: 'int', faces: opt(A('str', 100)), weights: opt(A('int', 100)) }), LIMITS.dice),
-    rarities: A(O({ id: 'id', name: 'str', color: opt('str'), weight: opt('int') }), LIMITS.rarities),
+    rarities: A(O({ id: 'id', name: 'str', color: opt('color'), weight: opt('int') }), LIMITS.rarities),
     cards: A(O({ id: 'id', name: NAME, type: ['enum'].concat(N.CARD_TYPES.map(function (c) { return c.id; })), faction: opt(O({ id: 'id', beats: opt(A('id', 16)), weakTo: opt(A('id', 16)) })), rarity: opt('id'),
       cost: opt(A(O({ res: 'id', amount: 'int' }), 8)), stats: opt('any'), skill: opt(O({ ruleRef: opt('id'), text: opt('text') })), timing: opt(en('onDraw', 'onPlay', 'onTurnStart', 'onTurnEnd', 'onDiscard', 'passive')),
       target: opt(O({ kind: en('self', 'seat', 'otherSeat', 'piece', 'tile', 'none'), filter: opt('any') })), duration: opt('any'), limit: opt(O({ perDeck: opt('int') })), visibility: opt('any'), tags: opt(A('str', 32)),
       count: opt('int'), size: opt(['enum'].concat(SIZES)), look: opt(['enum'].concat(LOOKS)), art: opt(O({ kind: en('procedural', 'upload', 'asset'), seed: opt('int'), assetRef: opt('str'), assetId: opt('str') })), flavor: opt('text') }), LIMITS.cards),
-    pieces: A(O({ id: 'id', name: 'str', kind: en('person', 'animal', 'vehicle', 'building', 'token', 'marker', 'chip'), assetRef: opt('str'), owner: en('seat', 'none'), color: opt('str') }), LIMITS.pieces),
-    boards: A(O({ id: 'id', name: 'str', shape: ['enum'].concat(SHAPES), floors: opt(A(O({ id: 'id', name: 'str', y: opt('int') }), 8)), districts: opt(A(O({ id: 'id', name: 'str', color: opt('str'), theme: opt('str'), blurb: opt('text') }), LIMITS.districts)),
+    pieces: A(O({ id: 'id', name: 'str', kind: en('person', 'animal', 'vehicle', 'building', 'token', 'marker', 'chip'), assetRef: opt('str'), owner: en('seat', 'none'), color: opt('color') }), LIMITS.pieces),
+    boards: A(O({ id: 'id', name: 'str', shape: ['enum'].concat(SHAPES), floors: opt(A(O({ id: 'id', name: 'str', y: opt('int') }), 8)), districts: opt(A(O({ id: 'id', name: 'str', color: opt('color'), theme: opt('str'), blurb: opt('text') }), LIMITS.districts)),
       zones: opt(A(O({ id: 'id', floor: opt('id'), bbox: opt(A('int', 4)) }), 64)),
       tiles: A(O({ tileId: 'id', districtId: opt('id'), type: ['enum'].concat(N.TILE_TYPES.map(function (t) { return t.id; })), position: O({ x: 'int', z: 'int', floor: opt('id'), yaw: opt('int'), zone: opt('id') }),
         adjacent: opt(A(O({ to: 'id', kind: ['enum'].concat(EDGE_KINDS) }), 8)), ruleRef: opt('str'), assetRef: opt('str'), building: opt('str'), name: 'str', blurb: opt('text'), props: opt('any'), level: opt('int'), maxLevel: opt('int'), owner: opt('id'),
@@ -135,6 +136,11 @@
     }
     if (d === 'id' || d === 'gid') {
       if (typeof v !== 'string' || !(d === 'gid' ? /^[a-z0-9][a-z0-9_.-]{0,63}$/ : ID).test(v)) { ctx.e('BAD_ID', 'id 格式不對（小寫英文開頭，只能用小寫英數字與底線，48 字內）：' + JSON.stringify(String(v).slice(0, 40)), path); return undefined; }
+      return v;
+    }
+    if (d === 'color') {
+      // 顏色只收 #rgb／#rrggbb（含透明度）：顏色會放進 style 與 SVG 屬性，外來的字串不能帶 url()、引號或角括號
+      if (typeof v !== 'string' || !COLOR.test(v)) { ctx.e('BAD_COLOR', '顏色要寫成 #RRGGBB（例：#C96A5A）：' + JSON.stringify(String(v).slice(0, 24)), path); return undefined; }
       return v;
     }
     if (d === 'str' || d === 'text') { if (typeof v !== 'string') { ctx.e('SCHEMA', '要是文字', path); return undefined; } return clean(v, d === 'str' ? 200 : LIMITS.str); }
@@ -284,8 +290,17 @@
     if (k === 'top') { if (!Array.isArray(a) || a.length !== 2) { X.e('EXPR', 'top 要寫成 [集合, n]', p); return 'set'; } var st = setExpr(a[0], p + '[0]', X); want(expr(a[1], p + '[1]', X), 'int', p + '[1]', X); return st; }
     return 'set';
   }
+  /** 這個運算式裡有沒有「掃整個集合」的部分（集合、count／sum／first、原生計算）。
+   *  地塊篩選的 levelMin／levelMax／owner 會對每一格各算一次；裡面再放集合＝格數的 k 次方，所以不允許。 */
+  var SCANS = { tiles: 1, seats: 1, zone: 1, pieces: 1, list: 1, top: 1, count: 1, sum: 1, first: 1, eval: 1 };
+  function scans(v, d) {
+    if (d > 40 || v === null || typeof v !== 'object') return false;
+    if (Array.isArray(v)) return v.some(function (x) { return scans(x, d + 1); });
+    return Object.keys(v).some(function (k) { return has(SCANS, k) || scans(v[k], d + 1); });
+  }
   function tileFilter(a, p, X) {
     if (!isObj(a)) { X.e('EXPR', '地塊篩選要是物件', p); return; }
+    ['levelMin', 'levelMax', 'owner'].forEach(function (q) { if (has(a, q) && isObj(a[q]) && scans(a[q], 0)) X.e('LIMIT', '地塊篩選的「' + q + '」不能再放集合或計數（每一格都要算一次，會讓規則跑不完）', p + '.' + q); });
     Object.keys(a).forEach(function (q) {
       if (!has(TILE_FILTER, q)) { X.e('EXPR', '地塊篩選不認得「' + q + '」', p); return; }
       var v = a[q];

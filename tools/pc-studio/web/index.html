@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#090E19">
+<title>餘溫錄音室</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<div class="room" id="room">
+  <header class="top">
+    <div class="mark" aria-hidden="true">
+      <svg viewBox="0 0 64 64" class="reel" id="reel"><circle cx="32" cy="32" r="27"/><circle cx="32" cy="32" r="6"/><path d="M32 5v10M32 49v10M5 32h10M49 32h10M13 13l7 7M44 44l7 7M51 13l-7 7M20 44l-7 7"/></svg>
+    </div>
+    <div class="ttl">
+      <h1>餘溫錄音室</h1>
+      <p id="sub">在這台電腦上，把歌換成 TA 的聲音</p>
+    </div>
+    <p class="machine" id="machine"></p>
+  </header>
+
+  <!-- 配對碼（頁面網址沒帶、或錄音室重設過） -->
+  <section class="gate" id="gate" hidden>
+    <h2>輸入配對碼</h2>
+    <p>在黑色的「餘溫錄音室」視窗裡，「配對碼」那一行。</p>
+    <form id="gateForm" autocomplete="off">
+      <label class="field"><span>配對碼</span><input id="gateIn" inputmode="text" spellcheck="false" placeholder="K7QM-2XPR-9HDT" maxlength="16" aria-describedby="gateMsg"></label>
+      <button type="submit" class="go">進入錄音室</button>
+    </form>
+    <p class="msg" id="gateMsg" role="alert"></p>
+  </section>
+
+  <main class="desk" id="desk" hidden>
+    <div class="col main">
+      <!-- 做一首 -->
+      <section class="panel make" id="make" aria-labelledby="makeH">
+        <h2 id="makeH">做一首</h2>
+        <div class="drop" id="drop">
+          <input type="file" id="song" accept="audio/*,.mp3,.m4a,.wav,.aac,.aif,.aiff,.flac,.ogg,.opus" aria-label="選一首歌">
+          <div class="drop-in" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
+          </div>
+          <div class="drop-txt"><b id="songName">選一首歌，或把檔案拖進來</b><span id="songInfo">mp3、m4a、wav、flac 都可以；整首最長 10 分鐘</span></div>
+        </div>
+
+        <div class="row2">
+          <div class="blk">
+            <h3>TA 的聲音</h3>
+            <div class="refs" id="refs" role="radiogroup" aria-label="TA 的參考音"></div>
+            <label class="ghost small file">用自己的參考音檔<input type="file" id="ownRef" accept="audio/*,.mp3,.m4a,.wav" aria-label="用自己的參考音檔"></label>
+            <p class="hint" id="refHint"></p>
+          </div>
+          <div class="blk">
+            <h3>移調</h3>
+            <div class="semi" role="group" aria-label="移調">
+              <button type="button" class="step" data-semi="-12" aria-label="降一個八度">−八度</button>
+              <button type="button" class="step" data-semi="-1" aria-label="降半音">−</button>
+              <output id="semiOut" aria-live="polite">原調</output>
+              <button type="button" class="step" data-semi="1" aria-label="升半音">＋</button>
+              <button type="button" class="step" data-semi="12" aria-label="升一個八度">＋八度</button>
+            </div>
+            <label class="check"><input type="checkbox" id="semiAuto"><span>讓電腦比較原唱和 TA 的音高，自己決定要不要移八度</span></label>
+            <div class="engine" id="engine" hidden>
+              <h3>換聲方式</h3>
+              <select id="engineSel" aria-label="換聲方式"></select>
+            </div>
+          </div>
+        </div>
+
+        <div class="confirm">
+          <label class="check"><input type="checkbox" id="private"><span><b>只供個人聆聽</b>：這首只給我自己聽，不分享、不上傳到別的地方。</span></label>
+          <label class="check" id="shareRow"><input type="checkbox" id="share"><span>做好放進雲端信箱，iPhone 上的餘溫也拿得到</span></label>
+        </div>
+        <div class="acts">
+          <button type="button" class="go" id="goPreview" disabled>先試聽 30 秒</button>
+          <button type="button" class="ghost" id="goFull" disabled>做整首</button>
+        </div>
+        <p class="msg" id="makeMsg" role="alert"></p>
+      </section>
+
+      <!-- 正在做／做好的 -->
+      <section class="panel now" id="now" aria-labelledby="nowH" hidden>
+        <h2 id="nowH">正在做</h2>
+        <div id="nowBody"></div>
+      </section>
+    </div>
+
+    <aside class="col side">
+      <section class="panel box" id="box" aria-labelledby="boxH">
+        <h2 id="boxH">雲端信箱</h2>
+        <div id="boxBody"></div>
+      </section>
+      <section class="panel jobs" aria-labelledby="jobsH">
+        <h2 id="jobsH">這台電腦上的工作</h2>
+        <ol class="list" id="jobs"></ol>
+      </section>
+      <section class="panel pc" aria-labelledby="pcH">
+        <h2 id="pcH">這台電腦</h2>
+        <ul class="dots" id="pc"></ul>
+        <div class="tools">
+          <button type="button" class="ghost small" id="clear">清掉做好的和暫存</button>
+          <button type="button" class="ghost small" id="reset">重設配對碼</button>
+        </div>
+        <p class="msg" id="pcMsg" role="status"></p>
+      </section>
+    </aside>
+  </main>
+  <p class="live" id="live" role="status" aria-live="polite"></p>
+</div>
+</body>
+</html>

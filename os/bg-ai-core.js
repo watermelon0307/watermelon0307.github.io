@@ -121,7 +121,10 @@
   }
 
   // ───────── 2 叫模型 ─────────
-  function token() { return { cancelled: false, cancel: function () { this.cancelled = true; } }; }
+  /** 取消把手：cancel() 之後，正在「想」（sleep）的那一步立刻醒來，不會晚好幾秒才回來跟新的回合撞在一起 */
+  function token() {
+    return { cancelled: false, _w: [], cancel: function () { this.cancelled = true; var w = this._w || []; this._w = []; w.forEach(function (f) { try { f(); } catch (e) { /* 略過 */ } }); } };
+  }
   function budget(max) { return { calls: 0, max: Math.max(0, Math.floor(max) || 0), left: function () { return Math.max(0, this.max - this.calls); } }; }
   /** 去掉模型的思考過程與程式碼框。沒收尾的 <think> 代表後面全是思考，整段丟掉。 */
   function clean(text, o) {
@@ -145,7 +148,14 @@
     return v && typeof v === 'object' && !Array.isArray(v) ? v : null;
   }
   var setT = typeof setTimeout === 'function' ? setTimeout : null;
-  function sleep(ms) { return new Promise(function (res) { if (!(ms > 0) || !setT) res(); else setT(res, ms); }); }
+  function sleep(ms, tk) {
+    return new Promise(function (res) {
+      if (!(ms > 0) || !setT || (tk && tk.cancelled)) { res(); return; }
+      var done = false, id = setT(fin, ms);
+      function fin() { if (done) return; done = true; if (typeof clearTimeout === 'function') clearTimeout(id); res(); }
+      if (tk && Array.isArray(tk._w)) tk._w.push(fin);
+    });
+  }
   function ask(system, prompt, o) {
     o = o || {};
     var tk = o.token, bd = o.budget;
@@ -349,7 +359,7 @@
         var ranked = res && Array.isArray(res.ranked) ? res.ranked.map(function (x) { return byId(actions, x); }).filter(Boolean) : [];
         var weight = res && typeof res.weight === 'number' ? clamp(res.weight, 0, 1) : (actions.length > 1 ? 0.5 : 0);
         var ms = typeof o.thinkMs === 'number' ? o.thinkMs : (T ? T.thinkTime(prof, weight, rng) : 600);
-        return sleep(ms / speed).then(function () {
+        return sleep(ms / speed, o.token).then(function () {
           // 請模型在前幾名裡挑一個（選用）。沒有輸入框的行動才問；要填數字或多選的照策略走。
           var L2 = o.llm && typeof o.llm === 'object' ? o.llm : (o.llm ? {} : null);
           if (!L2 || la.input || actions.length < 2) return null;

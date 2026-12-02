@@ -458,8 +458,12 @@
           opts = opts || {};
           var id = isObj(action) ? action.legalActionId : action;
           if (!me) return reject({ actionId: null }, 'UNAUTHORIZED');
+          // 自動產生的 actionId 要跳過已經用過的：用紀錄重跑出來的對局（悔棋、BGEngine.replay）沒有經過 port.act，計數器是 0，
+          // 不跳過的話新行動會撞到紀錄裡的舊 id → 回 ACTION_ID_REUSED，或內容剛好相同時被當成「重送」而什麼都沒做
+          var aid = null;
+          if (!isId(opts.actionId)) { do { aid = 'p' + (++S.aidN); } while (S.actions[me + '|' + aid]); }
           var env = {
-            actionId: isId(opts.actionId) ? opts.actionId : 'p' + (++S.aidN),
+            actionId: isId(opts.actionId) ? opts.actionId : aid,
             legalActionId: id,
             expectedStateVersion: Number.isInteger(opts.stateVersion) ? opts.stateVersion : (seenV >= 0 ? seenV : S.stateVersion),
             leaseId: leaseId
@@ -477,9 +481,15 @@
         fx: function (tag) { return fxRng(tag); }
       };
     }
+    /** seq 大於 a 的事件（S.events 照 seq 遞增排；用二分搜尋找起點，只切需要的那一段，不掃整條事件史） */
+    function eventsAfter(a) {
+      var ev = S.events, lo = 0, hi = ev.length;
+      a = a > 0 ? a : 0;
+      while (lo < hi) { var mid = (lo + hi) >> 1; if (ev[mid].seq > a) hi = mid; else lo = mid + 1; }
+      return lo ? ev.slice(lo) : ev.slice();
+    }
     function eventsFor(viewer, afterSeq) {
-      var vw = viewerOf(viewer), a = afterSeq > 0 ? afterSeq : 0;
-      return project(S.events.filter(function (e) { return e.seq > a; }), vw);
+      return project(eventsAfter(afterSeq), viewerOf(viewer));
     }
 
     // ── 另外兩條亂數流（都不會動到引擎那一條） ──
@@ -581,7 +591,9 @@
         lease: function (seatId) { return hasSeat(seatId) ? S.leases[seatId].id : null; },
         snapshot: snapshot, log: exportLog, hash: stateHash,
         observe: function () { return observe(GOD); },
-        events: function (afterSeq) { var a = afterSeq > 0 ? afterSeq : 0; return clone(S.events.filter(function (e) { return e.seq > a; })); },
+        events: function (afterSeq) { return clone(eventsAfter(afterSeq)); },
+        /** 只要目前的規則狀態（複本）：給稽核用，不像 snapshot 會連行動紀錄一起複製 */
+        state: function () { return clone(S.state); },
         subscribe: hostSubscribe,
         pause: function () { return setPaused(true); }, resume: function () { return setPaused(false); },
         end: forceEnd,
@@ -663,14 +675,25 @@
   function leaks(match, opts) {
     var out = [], ad = match.host.adapter, god = match.host.observe();
     if (god.over) return out;
-    var state = match.host.snapshot({ lite: true }).state;
+    var state = null;   // 只有轉接器自己有 secrets() 時才需要（懶得複製就不複製）
     var ids = god.seats.map(function (s) { return s.seatId; }), viewers = ids.concat([SPECTATOR]);
     var priv = {}, custom = typeof ad.secrets === 'function', sinceSeq = 0;
-    if (!(opts && opts.allEvents)) { var hv = match.host.events(0); for (var i = hv.length - 1; i >= 0 && hv[i].v === god.stateVersion; i--) sinceSeq = hv[i].seq - 1; if (!hv.length || hv[hv.length - 1].v !== god.stateVersion) sinceSeq = god.eventSeq; }
-    ids.forEach(function (id) { priv[id] = match.observe(id).private; });
+    if (!(opts && opts.allEvents)) {
+      // 只看最近一次提交（v＝現在的 stateVersion）的事件：從事件史的尾巴往前取，取到 v 不同為止——不再每次複製整條事件史（以前是局長的平方）
+      var k = 16, hv, i;
+      for (;;) {
+        hv = match.host.events(Math.max(0, god.eventSeq - k));
+        if (!hv.length || hv[0].v !== god.stateVersion || god.eventSeq - k <= 0) break;
+        k *= 4;
+      }
+      sinceSeq = god.eventSeq;
+      for (i = hv.length - 1; i >= 0 && hv[i].v === god.stateVersion; i--) sinceSeq = hv[i].seq - 1;
+    }
+    var obsOf = {};   // 每個觀看者的觀測只算一次（以前私人資訊與比對各算一次）
+    ids.forEach(function (id) { obsOf[id] = match.observe(id); priv[id] = obsOf[id].private; });
     viewers.forEach(function (vw) {
       var tokens;
-      if (custom) tokens = (ad.secrets(state, vw) || []).map(String);
+      if (custom) { if (!state) state = match.host.state ? match.host.state() : match.host.snapshot({ lite: true }).state; tokens = (ad.secrets(state, vw) || []).map(String); }
       else {
         tokens = [];
         var own = vw === SPECTATOR ? '' : JSON.stringify(priv[vw] === undefined ? null : priv[vw]);
@@ -683,9 +706,16 @@
         });
       }
       if (!tokens.length) return;
-      var parts = { observe: JSON.stringify(match.observe(vw)), events: JSON.stringify(match.eventsFor(vw, sinceSeq)), legal: vw === SPECTATOR ? '' : JSON.stringify(match.legal(vw)) };
+      var parts = { observe: JSON.stringify(obsOf[vw] || match.observe(vw)), events: JSON.stringify(match.eventsFor(vw, sinceSeq)), legal: vw === SPECTATOR ? '' : JSON.stringify(match.legal(vw)) };
+      // 先在三段接起來的字串裡找一次（絕大多數 token 都找不到），找到了才回頭看是哪一段。
+      // 帶引號的 token（"k12"）＝整個 JSON 字串相等：把所有字串字面值掃一遍放進 Set，查表就好，不用每個 token 各掃一次整段文字
+      var all = parts.observe + '\u0001' + parts.events + '\u0001' + parts.legal, lits = null;
       tokens.forEach(function (t) {
         if (!t) return;
+        if (t.length > 1 && t.charAt(0) === '"' && t.charAt(t.length - 1) === '"') {
+          if (!lits) { lits = new Set(); var re = /"(?:[^"\\]|\\.)*"/g, mm; while ((mm = re.exec(all))) lits.add(mm[0]); }
+          if (!lits.has(t)) return;
+        } else if (all.indexOf(t) < 0) return;
         Object.keys(parts).forEach(function (w) { if (parts[w].indexOf(t) >= 0) out.push({ viewer: vw, token: t, where: w }); });
       });
     });

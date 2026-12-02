@@ -24,6 +24,14 @@
 
   // ───────── 共用小工具（大廳也用） ─────────
   var u = {
+    /** 給人看的版本：「第 1 版規則」／「工坊第 3 版」（雜湊只放在牌桌「…」選單的詳細資訊裡） */
+    ver: function (M) {
+      if (!M) return '';
+      var m = /\.v(\d+)$/.exec(String(M.id || ''));
+      if (m) return '工坊凍結第 ' + m[1] + ' 版';
+      var g = /^(\d+)/.exec(String(M.gameVersion || '1'));
+      return '第 ' + (g ? g[1] : '1') + ' 版規則';
+    },
     esc: esc,
     lsGet: function (k) { try { var v = localStorage.getItem(k); return v == null ? null : JSON.parse(v); } catch (e) { return null; } },
     lsSet: function (k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
@@ -40,10 +48,16 @@
     },
     go: function (href, el) { if (root.WOS && typeof root.WOS.go === 'function') { root.WOS.go(href, el); return true; } location.href = href; return true; },
     catOf: function (id) { var e = BG.catalog.get(id); return e ? e.category : 'workshop'; },
-    persona: function (person, diff, salt) {
+    /** 和牌桌（BGPlay）用同一個 salt 推人格：精靈上看到的＝牌桌上的 */
+    salt: function () { return (root.BGPlay && root.BGPlay.SALT) || 'club'; },
+    profile: function (person, diff) {
       var a = A();
       if (!a || !person || person.user) return null;
-      try { return a.persona(a.profile(person, diff || 'normal', salt || 'club')); } catch (e) { return null; }
+      try { return a.profile(person, diff || 'normal', u.salt()); } catch (e) { return null; }
+    },
+    persona: function (person, diff) {
+      var a = A(), pr = u.profile(person, diff);
+      return a && pr ? a.persona(pr) : null;
     }
   };
   var DIFF = [
@@ -55,7 +69,7 @@
   var MODES = [
     { id: 'play', zh: '共同遊玩', note: '你和 AI 角色同桌' },
     { id: 'watch', zh: 'AI 對局', note: '全部由 AI 角色下，你在旁邊觀戰' },
-    { id: 'practice', zh: '練習', note: '對手固定入門難度，慢慢熟悉規則' },
+    { id: 'practice', zh: '練習', note: '對手入門難度；可以看提示、悔棋，不記入戰績' },
     { id: 'host', zh: '主持人模式', note: '你主持、角色們玩', research: true }
   ];
   var SPEEDS = [{ v: 1, zh: '從容', note: 'AI 想一下再下' }, { v: 2, zh: '輕快', note: '兩倍速' }, { v: 4, zh: '飛快', note: '四倍速' }];
@@ -142,7 +156,7 @@
     var el = wiz.el, st = wiz.step, d = wiz.d, M = wiz.entry.manifest;
     el.querySelector('.bgc-steps').innerHTML = STEPS.map(function (s, i) { return '<li class="bgc-step' + (i < st ? ' is-done' : i === st ? ' is-on' : '') + '"' + (i === st ? ' aria-current="step"' : '') + '><i></i>' + esc(s) + '</li>'; }).join('');
     el.querySelector('[data-w="back"]').setAttribute('aria-label', st ? '返回：上一步' : '返回：離開開房（保留草稿）');
-    var head = '<div class="bgc-wiz-game">' + ART.object(M.category) + '<div><b>' + esc(M.name) + '</b><span>' + esc(u.range([M.minSeats, M.maxSeats])) + ' 人・' + esc(u.range(M.estMinutes)) + ' 分鐘・規則 ' + esc(M.rulesVersion) + '</span></div></div>';
+    var head = '<div class="bgc-wiz-game">' + ART.object(M.category) + '<div><b>' + esc(M.name) + '</b><span>' + esc(u.range([M.minSeats, M.maxSeats])) + ' 人・' + esc(u.range(M.estMinutes)) + ' 分鐘・' + esc(u.ver(M)) + '</span></div></div>';
     var body = [stepRules, stepSeats, stepSetup, stepPreview][st]();
     var bodyEl = el.querySelector('.bgc-wiz-body');
     bodyEl.innerHTML = head + body;
@@ -162,8 +176,13 @@
 
   function stepRules() {
     var e = wiz.entry, M = e.manifest, d = wiz.d;
-    var h = '<section class="bgc-q"><h3>規則版本</h3><div class="bgc-fixed">' + icon('rules') + '<span>這一桌用 <code>' + esc(M.rulesVersion) + '</code>（遊戲版本 ' + esc(M.gameVersion || '1.0.0') + '）。規則一改版本就會換，舊存檔不會被算錯。</span></div></section>';
-    if (!e.options.length) h += '<section class="bgc-q"><h3>地圖與變體</h3><div class="bgc-fixed">' + icon('board') + '<span>這款遊戲目前只有一種棋盤與規則，不用選。</span></div></section>';
+    // 沒有可選的變體時，這一步就是「先看一眼怎麼玩」：規則紙卡＋一句版本說明（不給人看雜湊與程式字串）
+    var h = '';
+    if (!e.options.length) {
+      h += (e.rules && e.rules.length ? '<div class="bg-paper bgc-paper-rules bgc-spec"><div class="bgc-spec-title"><b>怎麼玩</b></div><ol>' +
+        e.rules.slice(0, 4).map(function (r) { return '<li><b>' + esc(r.title) + '</b>' + esc(r.text) + '</li>'; }).join('') + '</ol></div>' : '') +
+        '<div class="bgc-fixed" style="margin-top:14px">' + icon('rules') + '<span>這一桌照' + esc(u.ver(M)) + '。只有一種棋盤與規則，不用選；下一步請角色入座。</span></div>';
+    } else h += '<section class="bgc-q"><h3>規則版本</h3><div class="bgc-fixed">' + icon('rules') + '<span>這一桌照' + esc(u.ver(M)) + '。規則一改版本就會換，舊存檔不會被算錯。</span></div></section>';
     e.options.forEach(function (o) {
       h += '<section class="bgc-q"><h3>' + esc(o.label) + '</h3>' + (o.note ? '<p>' + esc(o.note) + '</p>' : '') + '<div class="bgc-choices" role="radiogroup" aria-label="' + esc(o.label) + '">';
       if (o.kind === 'choice') o.choices.forEach(function (c) { h += choice('opt:' + o.key, c.value, d.options[o.key], c.label, c.note); });
@@ -224,7 +243,7 @@
     }).join('、');
     var who = d.seats.map(function (s) { return personOf(s).name; }).join('、');
     var h = '<ul class="bgc-summary">' +
-      '<li><span>規則</span><span>' + esc(M.rulesVersion) + (opt ? '・' + esc(opt) : '') + '</span></li>' +
+      '<li><span>規則</span><span>' + esc(u.ver(M)) + (opt ? '・' + esc(opt) : '') + '</span></li>' +
       '<li><span>參與方式</span><span>' + esc(mode ? mode.zh : d.mode) + '</span></li>' +
       '<li><span>入座</span><span>' + esc(who) + '</span></li>' +
       '<li><span>難度</span><span>' + esc((DIFF.filter(function (x) { return x.id === d.diff; })[0] || DIFF[1]).zh) + '・AI 節奏 ×' + d.speed + '</span></li>' +
@@ -232,7 +251,7 @@
       '<li><span>公開資訊</span><span>' + esc(M.publicInfo.join('、') || '—') + '</span></li>' +
       '<li><span>私人資訊</span><span>' + esc(M.privateInfo.length ? M.privateInfo.join('、') + '（只有本人看得到）' : '沒有，所有東西都攤在桌上') + '</span></li></ul>';
     if (e.rules && e.rules.length) {
-      h += '<div class="bg-paper bgc-paper-rules bgc-spec"><div class="bgc-spec-title"><b>規則預覽</b><small>Rules</small></div><ol>' +
+      h += '<div class="bg-paper bgc-paper-rules bgc-spec"><div class="bgc-spec-title"><b>規則預覽</b></div><ol>' +
         e.rules.map(function (r) { return '<li><b>' + esc(r.title) + '</b>' + esc(r.text) + '</li>'; }).join('') + '</ol></div>';
     } else h += '<div class="bgc-fixed" style="margin-top:14px">' + icon('info') + '<span>這款遊戲還沒有寫好規則說明，開始後牌桌上會標出每一步能做什麼。</span></div>';
     if (!P()) h += '<p class="bgc-ref">' + U.tag('building') + ' 牌桌執行器還在製作中，暫時只能預覽到這裡。</p>';
@@ -322,7 +341,7 @@
     var seats = d.seats.map(function (s, i) {
       var p = personOf(s), you = s.kind === 'user';
       var o = { seatId: 's' + (i + 1), name: p.name, controller: you ? 'human' : 'bot', person: p, difficulty: d.mode === 'practice' ? 'easy' : d.diff };
-      if (you) o.ownerId = 'user'; else o.characterId = p.id;
+      if (you) o.ownerId = 'user'; else { o.characterId = p.id; var pr = u.profile(p, o.difficulty); if (pr) o.profile = pr; }
       return o;
     });
     var opts = { gameId: e.id, options: e.cleanOptions(d.options), seats: seats, mode: d.mode, speed: d.speed, talk: d.talk, title: M.name };
@@ -353,6 +372,8 @@
       return back();
     },
     isOpen: function () { return !!wiz; }, isPlaying: function () { return !!play; },
+    /** 測試用：牌桌的公開除錯資訊（席位、人格；不含任何私人資訊） */
+    _debug: function () { return play && play.session && play.session._debug ? play.session._debug() : null; },
     park: function () { if (play && play.session && play.session.park) play.session.park(); },
     unpark: function () { if (play && play.session && play.session.unpark) play.session.unpark(); },
     onChange: function (fn) { listeners.push(fn); },

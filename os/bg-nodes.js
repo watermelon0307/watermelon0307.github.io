@@ -51,7 +51,7 @@
   'use strict';
 
   var VERSION = '1.0.0';
-  var LIMITS = { steps: 10000, loop: 256, loopHard: 1024, depth: 16, reentry: 32, events: 2000, choices: 64, creates: 64, stall: 500, setChunk: 64, text: 200 };
+  var LIMITS = { steps: 10000, loop: 256, loopHard: 1024, depth: 16, reentry: 32, events: 2000, choices: 64, creates: 64, stall: 500, setChunk: 64, text: 200, work: 60000 };
 
   /** 十二個家族：使用者原文的名稱與順序（工坊調色盤照這個排） */
   var FAMILIES = [

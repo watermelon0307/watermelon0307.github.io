@@ -1,0 +1,7 @@
+# 餘溫錄音室：伺服器本身（studio 虛擬環境，Python 3.11）
+# 分離用的 audio-separator 與 torch 由 install.ps1 另外裝（torch 要配合顯示卡的 CUDA 版本）。
+fastapi==0.165.0
+uvicorn==0.54.0
+python-multipart==0.0.34
+numpy>=2.0,<3
+soundfile>=0.12

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 跟網站 manifest 的 background_color 一樣 -->
+    <color name="warmth_night">#050817</color>
+</resources>
