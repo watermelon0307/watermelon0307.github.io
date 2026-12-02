@@ -51,16 +51,19 @@ export function mount(container, port, ctx) {
 
   function build() {
     const sc = stage.scene;
-    table = TT.table({ shape: 'rect', size: [B + 1.5, B + 1.15], top: 'felt', color: '#1a2c25', rail: 'wood', trim: 'brass', wood: 'walnut' });
+    // 兩款各有自己的桌：五子棋＝和室的胡桃木矮几、白天的柔光（沒有黃銅邊）；黑白棋＝俱樂部的綠絨牌桌、夜裡的吊燈
+    table = isGo ? TT.table({ shape: 'rect', size: [B + 1.5, B + 1.15], top: 'wood', wood: 'walnut', color: '#6a4a33', rail: false, trim: false })
+      : TT.table({ shape: 'rect', size: [B + 1.5, B + 1.15], top: 'felt', color: '#1a2c25', rail: 'wood', trim: 'brass', wood: 'walnut' });
     sc.add(table);
-    sc.add(TT.floor({ rug: { radius: (B + 1.5) * 1.05, color: '#2a1d16', border: '#a8895c' } }));
-    S.lights = TT.lights(stage, { preset: 'parlor', table });
+    sc.add(TT.floor({ rug: { radius: (B + 1.5) * 1.05, color: isGo ? '#3b3226' : '#2a1d16', border: isGo ? '#7d6a4c' : '#a8895c' } }));
+    S.lights = TT.lights(stage, { preset: isGo ? 'day' : 'parlor', table });
     top = table.top;
     boardTop = top + legH + thick;
 
     // 棋盤本體
     const board = new T.Group(); board.name = 'bg:board';
-    const woodMat = isGo ? M.oak({ color: '#c3c6c8', repeat: [3.4, 3.4] }) : M.walnut({ color: '#5a3a24' });
+    // 榧木：紋路放大到整塊只鋪一次多一點（以前 ×3.4 看得出貼圖平鋪），顏色偏淡金
+    const woodMat = isGo ? M.oak({ color: '#e0d2b4', repeat: [1.15, 1.15] }) : M.walnut({ color: '#5a3a24' });
     const block = shadow(new T.Mesh(G.roundedBox(B, thick, B, isGo ? 0.012 : 0.02, 3, { uv: 'world', uvUnit: 0.9 }), woodMat));
     block.position.y = top + legH + thick / 2; board.add(block);
     if (isGo) {
@@ -108,7 +111,10 @@ export function mount(container, port, ctx) {
       const r = cell * 0.47;
       const g = new T.SphereGeometry(r, 36, 18); g.scale(1, 0.4, 1); g.translate(0, r * 0.4, 0);
       S.stoneGeo = g;
-      S.mat = { 1: M.blackStone({ polish: 0.55, color: '#1b1d20' }), 2: M.ceramic({ color: '#f2ede1', roughness: 0.32 }) };
+      S.mat = { 1: M.blackStone({ polish: 0.55, color: '#1b1d20' }), 2: M.ceramic({ color: '#f4efe4', roughness: 0.22 }) };
+      // 白子：蛤碁石的光澤（環境反射與清漆高光拉高）
+      if (S.mat[2].isMeshPhysicalMaterial) { S.mat[2].clearcoat = 1; S.mat[2].clearcoatRoughness = 0.06; }
+      S.mat[2].envMapIntensity = 1.5;
       S.inst = { 1: shadow(new T.InstancedMesh(g, S.mat[1], n * n)), 2: shadow(new T.InstancedMesh(g, S.mat[2], n * n)) };
       [1, 2].forEach((v) => { S.inst[v].count = 0; S.inst[v].frustumCulled = false; sc.add(S.inst[v]); });
       // 棋罐（胡桃木）：黑在右前、白在左後；罐裡露出幾顆
@@ -131,7 +137,10 @@ export function mount(container, port, ctx) {
       const gBot = new T.CylinderGeometry(r * 0.985, r, h / 2, 44, 1); gBot.translate(0, -h / 4, 0);
       const geo = G.merge([gTop, gBot], true);
       S.discH = h;
-      S.mat = { 1: M.lacquer({ color: '#17181b', roughness: 0.28 }), 2: M.lacquer({ color: '#efe8d8', roughness: 0.3 }) };
+      S.mat = { 1: M.lacquer({ color: '#0b0c0e', roughness: 0.45 }), 2: M.lacquer({ color: '#efe8d8', roughness: 0.3 }) };
+      // 黑子：在暖色吊燈下不要反成灰褐色——環境反射與清漆壓低，保持漆黑
+      S.mat[1].envMapIntensity = 0.35;
+      if (S.mat[1].isMeshPhysicalMaterial) { S.mat[1].clearcoat = 0.4; S.mat[1].clearcoatRoughness = 0.12; }
       S.inst = shadow(new T.InstancedMesh(geo, [S.mat[1], S.mat[2]], 64));
       S.inst.count = 64; S.inst.frustumCulled = false; sc.add(S.inst);
       S.disp = []; for (let i = 0; i < 64; i++) S.disp.push({ v: 0, ang: 0, from: 0, to: 0, t: 1, drop: 1, delay: 0 });

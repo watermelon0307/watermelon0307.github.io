@@ -169,7 +169,7 @@ export function mount(container, port, ctx) {
   deck.position.set(-0.24, top, 0.02); deck.rotation.y = 0.08; sc.add(deck);
   const pileBase = TT.deck({ count: Math.max(0, obs.public.discardCount - 1), back, w: CW, h: CH });
   pileBase.position.set(0.22, top, 0.02); pileBase.rotation.y = -0.05; sc.add(pileBase);
-  const ring = new T.Mesh(new T.TorusGeometry(0.26, 0.007, 10, 72), keep(new T.MeshStandardMaterial({ color: '#C2843A', emissive: '#C2843A', emissiveIntensity: 1.6, roughness: 0.4, metalness: 0.2 })));
+  const ring = new T.Mesh(new T.TorusGeometry(0.34, 0.009, 10, 72), keep(new T.MeshStandardMaterial({ color: '#C2843A', emissive: '#C2843A', emissiveIntensity: 1.6, roughness: 0.4, metalness: 0.2 })));
   ring.rotation.x = -PI / 2; ring.position.set(0.22, top + 0.004, 0.02); sc.add(ring);
   const glow = new T.Mesh(new T.CircleGeometry(0.42, 48), keep(new T.MeshBasicMaterial({ color: '#C2843A', transparent: true, opacity: 0.16, depthWrite: false, blending: T.AdditiveBlending })));
   glow.visible = false;
@@ -258,12 +258,17 @@ export function mount(container, port, ctx) {
   }
   function dim(c, on) { const m = c.mesh.material[0]; m.color.set(on ? '#6d6a62' : '#ffffff'); }
 
-  function pileSlot(k) { return { pos: new T.Vector3(0.22 + Math.sin(k * 2.1) * 0.015, top + 0.004 + pileBase.count * 0.003 + k * 0.0032, 0.02 + Math.cos(k * 1.7) * 0.015), yaw: Math.sin(k * 3.3) * 0.35 }; }
+  // 桌心的「燈」是整局最重要的資訊：放大 1.6 倍、斜靠著朝向鏡頭（下面幾張平躺），在手機上看得出燈色與數字
+  const PK = 1.6, LEAN = 0.62;
+  function pileSlot(k) { return { pos: new T.Vector3(0.22 + Math.sin(k * 2.1) * 0.015, top + 0.004 + pileBase.count * 0.003 + k * 0.0032, 0.02 + Math.cos(k * 1.7) * 0.015), yaw: Math.sin(k * 3.3) * 0.12 }; }
+  function topPose(sl) { return { pos: new T.Vector3(sl.pos.x, sl.pos.y + CH * PK * 0.3, sl.pos.z), rot: [LEAN, sl.yaw, 0] }; }
+  function layFlat(c, k) { const s = pileSlot(k); c.position.copy(s.pos); c.rotation.set(0, s.yaw, 0); c.scale.setScalar(PK); }
   function initPile() {
     pile.forEach(disposeCard); pile = [];
-    const c = card(obs.public.top, true); const s = pileSlot(0); c.position.copy(s.pos); c.rotation.set(0, s.yaw, 0); pile.push(c);
+    const c = card(obs.public.top, true); const s = pileSlot(0), tp = topPose(s); c.position.copy(tp.pos); c.rotation.set(tp.rot[0], tp.rot[1], tp.rot[2]); c.scale.setScalar(PK); pile.push(c);
   }
   function pushPile(c) {
+    if (pile.length) layFlat(pile[pile.length - 1], pile.length - 1);   // 上一張燈躺下來
     pile.push(c);
     while (pile.length > 5) { disposeCard(pile.shift()); }
   }
@@ -411,8 +416,9 @@ export function mount(container, port, ctx) {
     [c.mesh.material[0], c.mesh.material[1]].forEach((m) => { m.emissiveIntensity = 0; });
     if (c.parent === handG) { c.updateMatrixWorld(true); sc.attach(c); }
     pushPile(c);
-    if (reduced()) { c.position.copy(sl.pos); c.rotation.set(0, sl.yaw, 0); c.scale.setScalar(1); c.faceUp = true; }
-    else TT.move(c, { pos: sl.pos, rot: [0, sl.yaw, 0], scale: 1, ms: 520 / speed, arc: 0.16 }).then(() => { c.faceUp = true; });
+    const tp = topPose(sl);
+    if (reduced()) { c.position.copy(tp.pos); c.rotation.set(tp.rot[0], tp.rot[1], tp.rot[2]); c.scale.setScalar(PK); c.faceUp = true; }
+    else TT.move(c, { pos: tp.pos, rot: tp.rot, scale: PK, ms: 520 / speed, arc: 0.16 }).then(() => { c.faceUp = true; });
   }
   function flyBacks(id, k) {
     if (reduced() || !players[id]) return;

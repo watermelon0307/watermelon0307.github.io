@@ -513,7 +513,8 @@
       saveNow();
       // 說一句
       match.seats().forEach(function (s) { if (s.controller !== 'human' && res.winners.length) talk(s.seatId, res.winners.indexOf(s.seatId) >= 0 ? 'win' : 'lose'); });
-      later(function () { if (!disposed) showResult(res, v, forced); }, reduced() ? 60 : 900);
+      // 先讓牌桌演完最後一拍（連成的五子、翻完的盤面、最後一盞燈），再升起結果
+      later(function () { if (!disposed) showResult(res, v, forced); }, reduced() ? 60 : 1700);
       B.emit('end', { matchId: match.id, result: res, verified: v.ok });
     }
     function showResult(res, v, forced) {
@@ -523,9 +524,12 @@
         var sc = res.scores && res.scores[s.seatId] != null ? res.scores[s.seatId] : '—';
         return '<li' + (res.winners.indexOf(s.seatId) >= 0 ? ' class="is-win"' : '') + '><span class="bgp-face">' + (AI() ? AI().face(persons[s.seatId], 30) : '') + '</span><b>' + esc(s.name) + '</b><span class="bgp-score">' + esc(String(sc)) + '</span></li>';
       }).join('');
+      // 每款用自己的材質收尾：五子棋＝榧木名牌、黑白棋＝黃銅計分牌、餘燼接龍＝蠟封信紙；從底部升起，上面留著終局的棋盤
+      var LOOKR = { gomoku: ['is-kaya', 'Five in a row'], othello: ['is-brass', 'Final count'], emberline: ['is-letter', 'The last ember'] }, lk = LOOKR[M.id];
+      resultEl.classList.toggle('is-bar', !!lk);
       resultEl.innerHTML =
-        '<div class="bgp-card bg-paper" role="dialog" aria-modal="false" aria-label="對局結果">' +
-          '<p class="bgp-kicker">RESULT</p><h2 class="bg-h1">' + esc(head) + '</h2>' +
+        '<div class="bgp-card ' + (lk ? lk[0] : 'bg-paper') + '" role="dialog" aria-modal="false" aria-label="對局結果">' + (lk && lk[0] === 'is-letter' ? '<i class="bgp-seal" aria-hidden="true"></i>' : '') +
+          '<p class="bgp-kicker">' + esc(lk ? lk[1] : 'Result') + '</p><h2 class="bg-h1">' + esc(head) + '</h2>' +
           '<p class="bgp-why">' + esc(REASON_ZH[res.reason] || res.reason || '') + '・共 ' + esc(String(match.host.counts().accepted)) + ' 步</p>' +
           '<ul class="bgp-scores">' + rows + '</ul>' +
           '<p class="bgp-verify">' + (v.ok ? '<span class="bgp-ok">' + icon('check') + '已用種子重跑驗證</span>' : '<span class="bgp-bad">' + icon('warn') + '重跑驗證沒有通過（' + esc(v.error || '') + '）</span>') + (forced ? '・不計入戰績' : mode === 'practice' ? '・練習局不計入戰績' + (undos ? '（悔棋 ' + undos + ' 次）' : '') : v.ok ? '・已記入戰績' : '') + '</p>' +
