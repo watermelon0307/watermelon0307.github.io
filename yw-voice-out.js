@@ -187,6 +187,7 @@
   }
   function onGesture(e) {
     if (e && e.isTrusted === false) return;   // 程式自己發的點擊解不了限制
+    if (checkEl && e && checkEl.getAttribute('data-open') === '1' && !(e.target && checkEl.contains(e.target))) checkFold(false);   // 聲音檢查的小卡：碰別的地方就收起來，不擋畫面
     if (IOS && speechWins.length && (!e || SPEECH_GEST[e.type])) warmSpeech(!!e && e.type === 'click');
     if (!armed) return;
     while (pool.length < POOL) mkPlayer();
@@ -580,10 +581,12 @@
   }
 
   // ---------- 聲音檢查（網址帶 ?voicecheck 才出現；iPhone／iPad 的瀏覽器沒有主控台，用這個看狀況） ----------
+  // 一張小卡在畫面下方；一碰別的地方就收成右邊緣的一顆小圓點（不擋住正在用的畫面），點圓點再展開。
   var CHECK_KEY = 'yw.voicecheck', checkEl = null, checkT = 0;
-  function ready() { var n = 0; for (var i = 0; i < pool.length; i++) if (pool[i].ok) n++; return n; }
+  function ready() { var n = 0; for (var i = 0; i < pool.length; i++) if (pool[i].ok || pool[i].ever) n++; return n; }
   function verdict() {
-    if (S.failed > 0) return '有 ' + S.failed + ' 句沒接住，退回了系統語音';
+    if (S.failed > 0 && S.rescued > 0) return '接手了 ' + S.rescued + ' 句，有 ' + S.failed + ' 句沒接住';
+    if (S.failed > 0) return '沒接住：' + S.failed + ' 句退回了系統語音';
     if (S.rescued > 0) return '正常：被擋的都改用角色的聲音播出了';
     if (!armed) return '這個瀏覽器沒有擋過角色的聲音';
     if (!ready()) return '先點一下畫面，再開一場有朗讀的會議';
@@ -616,39 +619,58 @@
     if (!checkEl) return;
     var q = function (k) { return checkEl.querySelector('[data-k="' + k + '"]'); };
     q('v').textContent = verdict();
-    q('b').textContent = S.blocked; q('r').textContent = S.rescued; q('f').textContent = S.failed;
+    q('b').textContent = S.blocked - S.early; q('r').textContent = S.rescued; q('f').textContent = S.failed;   // 還沒點過畫面就被擋的不列在卡上（「複製」的細節裡有）
     q('p').textContent = ready() + '/' + POOL;
+    q('d').textContent = S.rescued;
     checkEl.setAttribute('data-state', S.failed > 0 ? 'warn' : S.rescued > 0 ? 'ok' : 'idle');
   }
+  function checkFold(open) {
+    if (!checkEl) return;
+    checkEl.setAttribute('data-open', open ? '1' : '0');
+    var card = checkEl.querySelector('.c'), dot = checkEl.querySelector('.d');
+    try { card.inert = !open; dot.inert = !!open; } catch (e) { /* 略過 */ }
+  }
   function checkOpen() {
-    if (checkEl || !document.body) return;
-    var css = '#ywVoCheck{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);transform:translateX(-50%);z-index:2147483000;box-sizing:border-box;' +
-      'width:min(calc(100vw - 24px),372px);display:flex;align-items:center;gap:4px;padding:12px 6px 12px 18px;border-radius:20px;color:#E8EDF6;' +
-      'font:400 12.5px/1.5 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased;' +
-      'background:rgba(19,27,43,.78);-webkit-backdrop-filter:blur(22px) saturate(130%);backdrop-filter:blur(22px) saturate(130%);' +
-      'box-shadow:inset 0 0 0 1px rgba(174,200,245,.2),inset 0 1px 0 rgba(226,239,255,.08),0 20px 50px -20px rgba(0,0,0,.8);animation:ywVoIn .42s cubic-bezier(.22,1,.36,1) both}' +
-      '#ywVoCheck::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:2px;border-radius:2px;background:#9AAAC3;opacity:.7;transition:background .3s,box-shadow .3s}' +
-      '#ywVoCheck[data-state="ok"]::before{background:#AEC8F5;box-shadow:0 0 12px #AEC8F5}#ywVoCheck[data-state="warn"]::before{background:#CDB58A;box-shadow:0 0 12px #CDB58A}' +
-      '#ywVoCheck .t{flex:1;min-width:0}#ywVoCheck .e{font-size:10px;letter-spacing:.24em;color:#9AAAC3}#ywVoCheck .v{margin-top:1px;font-size:13px;color:#E8EDF6}' +
+    if (checkEl) { checkFold(true); return; }
+    if (!document.body) return;
+    var E = 'cubic-bezier(.22,1,.36,1)';
+    var css = '#ywVoCheck{position:fixed;inset:0;z-index:2147483000;pointer-events:none;color:#E8EDF6;' +
+      'font:400 12.5px/1.5 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased}' +
+      '#ywVoCheck .c,#ywVoCheck .d{position:absolute;pointer-events:auto;background:rgba(19,27,43,.78);-webkit-backdrop-filter:blur(22px) saturate(130%);backdrop-filter:blur(22px) saturate(130%);' +
+      'box-shadow:inset 0 0 0 1px rgba(174,200,245,.2),inset 0 1px 0 rgba(226,239,255,.08),0 20px 50px -20px rgba(0,0,0,.8);transition:opacity .28s ' + E + ',transform .42s ' + E + ',visibility 0s}' +
+      '#ywVoCheck .c{left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);box-sizing:border-box;width:min(calc(100vw - 24px),372px);display:flex;align-items:center;gap:4px;' +
+      'padding:12px 6px 12px 18px;border-radius:20px;transform:translate(-50%,0)}' +
+      '#ywVoCheck .c::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:2px;border-radius:2px;background:#9AAAC3;opacity:.7;transition:background .3s,box-shadow .3s}' +
+      '#ywVoCheck[data-state="ok"] .c::before{background:#AEC8F5;box-shadow:0 0 12px #AEC8F5}#ywVoCheck[data-state="warn"] .c::before{background:#CDB58A;box-shadow:0 0 12px #CDB58A}' +
+      '#ywVoCheck .t{flex:1;min-width:0;cursor:pointer;-webkit-tap-highlight-color:transparent}#ywVoCheck .e{font-size:10px;letter-spacing:.24em;color:#9AAAC3}#ywVoCheck .v{margin-top:1px;font-size:13px}' +
       '#ywVoCheck .n{margin-top:3px;font-size:11.5px;color:#9AAAC3;font-variant-numeric:tabular-nums}#ywVoCheck .n b{font-weight:500;color:#E8EDF6;margin:0 8px 0 3px}' +
-      '#ywVoCheck button{all:unset;box-sizing:border-box;flex:none;min-width:44px;height:44px;padding:0 8px;display:grid;place-items:center;border-radius:14px;color:#9AAAC3;font:inherit;font-size:12px;letter-spacing:.08em;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color .2s,background .2s}' +
-      '#ywVoCheck button:active{background:rgba(174,200,245,.1);color:#E8EDF6}#ywVoCheck button:focus-visible{outline:1.5px solid #AEC8F5;outline-offset:-3px}' +
+      '#ywVoCheck button{all:unset;box-sizing:border-box;flex:none;min-width:44px;height:44px;padding:0 8px;display:grid;place-items:center;border-radius:14px;color:#9AAAC3;font:inherit;font-size:12px;letter-spacing:.08em;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
+      '#ywVoCheck .c button{transition:color .2s,background .2s}#ywVoCheck .c button:active{background:rgba(174,200,245,.1);color:#E8EDF6}#ywVoCheck button:focus-visible{outline:1.5px solid #AEC8F5;outline-offset:-3px}' +
       '#ywVoCheck svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round}' +
-      '@keyframes ywVoIn{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}' +
-      '@media (prefers-reduced-motion:reduce){#ywVoCheck{animation:none}#ywVoCheck::before,#ywVoCheck button{transition:none}}';
+      // 收起來的樣子：右邊緣的一顆小圓點，裡面是「接手」的次數
+      '#ywVoCheck button.d{right:calc(env(safe-area-inset-right,0px) + 6px);top:50%;width:44px;min-width:44px;margin-top:-22px;padding:0;border-radius:50%;' +
+      'color:#E8EDF6;font-size:13px;letter-spacing:0;font-variant-numeric:tabular-nums;transform:none}' +
+      '#ywVoCheck[data-state="ok"] .d{box-shadow:inset 0 0 0 1px rgba(174,200,245,.7),0 0 14px -2px rgba(174,200,245,.5),0 20px 50px -20px rgba(0,0,0,.8)}' +
+      '#ywVoCheck[data-state="warn"] .d{box-shadow:inset 0 0 0 1px rgba(205,181,138,.8),0 0 14px -2px rgba(205,181,138,.5),0 20px 50px -20px rgba(0,0,0,.8)}' +
+      '#ywVoCheck[data-open="1"] .d{opacity:0;visibility:hidden;transform:scale(.8);transition-delay:0s,0s,.28s}' +
+      '#ywVoCheck[data-open="0"] .c{opacity:0;visibility:hidden;transform:translate(-50%,12px);transition-delay:0s,0s,.28s}' +
+      '@media (prefers-reduced-motion:reduce){#ywVoCheck .c,#ywVoCheck .d,#ywVoCheck .c::before,#ywVoCheck .c button{transition:none}}';
     var st = document.createElement('style'); st.id = 'ywVoCheckCss'; st.textContent = css;
-    var el = document.createElement('div'); el.id = 'ywVoCheck'; el.setAttribute('role', 'status'); el.setAttribute('data-state', 'idle');
-    el.innerHTML = '<div class="t"><div class="e">聲音檢查</div><div class="v" data-k="v"></div>' +
+    var el = document.createElement('div'); el.id = 'ywVoCheck'; el.setAttribute('data-state', 'idle'); el.setAttribute('data-open', '1');
+    el.innerHTML = '<div class="c" role="status"><div class="t" data-a="fold"><div class="e">聲音檢查</div><div class="v" data-k="v"></div>' +
       '<div class="n">被擋<b data-k="b">0</b>接手<b data-k="r">0</b>接不住<b data-k="f">0</b>播放器<b data-k="p">0/4</b></div></div>' +
       '<button type="button" data-a="copy" aria-label="複製檢查結果">複製</button>' +
-      '<button type="button" data-a="close" aria-label="關掉聲音檢查"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>';
+      '<button type="button" data-a="close" aria-label="關掉聲音檢查"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>' +
+      '<button type="button" class="d" data-a="open" aria-label="打開聲音檢查"><span data-k="d">0</span></button>';
     el.addEventListener('click', function (e) {
-      var b = e.target && e.target.closest ? e.target.closest('button') : null; if (!b) return;
-      if (b.getAttribute('data-a') === 'close') { checkClose(); return; }
-      Promise.resolve(copyText(report())).then(function (ok) { b.textContent = ok ? '已複製' : '複製不了'; setTimeout(function () { b.textContent = '複製'; }, 1600); });
+      var b = e.target && e.target.closest ? e.target.closest('[data-a]') : null, a = b && b.getAttribute('data-a');
+      if (a === 'close') checkClose();
+      else if (a === 'open') checkFold(true);
+      else if (a === 'fold') checkFold(false);
+      else if (a === 'copy') Promise.resolve(copyText(report())).then(function (ok) { b.textContent = ok ? '已複製' : '複製不了'; setTimeout(function () { b.textContent = '複製'; }, 1600); });
     });
     (document.head || document.documentElement).appendChild(st); document.body.appendChild(el);
-    checkEl = el; checkPaint();
+    checkEl = el; checkFold(true); checkPaint();
     checkT = setInterval(checkPaint, 1000);
     try { sessionStorage.setItem(CHECK_KEY, '1'); } catch (e) { /* 略過 */ }
   }
@@ -689,7 +711,7 @@
     /** 檢查結果的文字版（小卡的「複製」就是這一段） */
     report: report,
     /** 現在有沒有已啟動、空著的播放器（被擋的時候接得住） */
-    get ready() { return pool.some(function (p) { return p.ok && !p.st; }); },
+    get ready() { return pool.some(function (p) { return (p.ok || p.ever) && !p.st; }); },
     get ios() { return IOS; },
     stats: function () {
       return { armed: armed, ios: IOS, pool: pool.map(function (p) { return (p.ok ? 'ok' : 'locked') + (p.st ? ':' + p.st.mode : '') + (p.priming ? ':priming' : ''); }),

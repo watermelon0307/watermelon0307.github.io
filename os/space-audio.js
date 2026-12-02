@@ -153,11 +153,11 @@ export function createAudio({ W3D, stage, theme = 'ocean' }) {
     }
   }
   // iPhone／iPad：聲音要在「使用者的手勢裡」才起得來。start() 第一次常常是開場動畫結束時叫的（不在手勢裡），那一次起不來；
-  // 所以起來之前，之後每次真的點畫面都再試一次，起來了就不再聽。還沒點過畫面的時候不去試（試了也只會被擋）。
+  // 所以起來之前，之後每次真的點畫面都再試一次，起來了就不再聽。這個畫面還沒被點過的時候不去試（試了也只會被擋）。
   const GEST = ['pointerup', 'touchend', 'click', 'keydown'];
   let waking = false;
   const wake = (e) => {
-    if (dead || ac.state === 'running') { GEST.forEach((t) => window.removeEventListener(t, wake, true)); waking = false; return; }
+    if (dead || ac.state === 'running' || ac.state === 'closed') { GEST.forEach((t) => window.removeEventListener(t, wake, true)); waking = false; return; }
     if (e && e.isTrusted === false) return;
     if (started) W3D.audio.resume();
   };
@@ -165,7 +165,7 @@ export function createAudio({ W3D, stage, theme = 'ocean' }) {
     if (ac.state === 'running') return;
     if (!waking) { waking = true; GEST.forEach((t) => window.addEventListener(t, wake, true)); }
     const ua = navigator.userActivation;
-    if (!ua || ua.isActive) W3D.audio.resume();   // 不在手勢裡：先不試，等上面那幾個事件
+    if (!ua || ua.hasBeenActive) W3D.audio.resume();   // 這個畫面還沒被點過：先不試，等上面那幾個事件
   };
   const api = {
     ok: true, ac,

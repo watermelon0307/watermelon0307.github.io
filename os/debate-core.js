@@ -523,6 +523,16 @@
       } catch (e) { fin(); }
     });
   }
+  // iPhone／iPad：系統朗讀要先在使用者的手勢裡說過一句，之後不在手勢裡的朗讀才出得了聲。平常外殼（yw-voice-out.js）會替每個畫面做；
+  // 這裡自己也做一次（只挑一定算手勢的 click／keydown），外殼沒載到的時候書記官與退路才不會整場沒聲音
+  let ttsWarm = false;
+  const warmTts = (e) => {
+    if (ttsWarm || (e && e.isTrusted === false)) return;
+    ttsWarm = true;
+    ['click', 'keydown'].forEach((t) => document.removeEventListener(t, warmTts, true));
+    try { const S = window.speechSynthesis; if (S && typeof SpeechSynthesisUtterance !== 'undefined' && !S.speaking && !S.pending) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; S.speak(u); } } catch (err) { /* 略過 */ }
+  };
+  ['click', 'keydown'].forEach((t) => document.addEventListener(t, warmTts, true));
   // 要唸的字先清乾淨：（輕笑）、*嘆氣*、[chuckles]、表情符號這些是寫給畫面看的，不是台詞。用外殼的 YWVoiceOut.clean；拿不到外殼就照原樣
   function tidy(text) {
     try { const VO = window.top.YWVoiceOut; if (VO && typeof VO.clean === 'function') return VO.clean(text); } catch (e) { /* 略過 */ }
