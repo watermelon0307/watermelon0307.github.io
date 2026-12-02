@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 只讀：認出目前的 App（排除名單用）、讀畫面文字（開了「讀文字」才讀）。沒有 canPerformGestures、canTakeScreenshot，不能點擊或操作；
+     isAccessibilityTool 照實是 false（不是協助身心障礙的工具），系統會定期提醒使用者這個服務的隱私影響。
+     flagRetrieveInteractiveWindows：要看到畫面上所有的應用程式視窗（分割畫面、子母畫面），才不會被鍵盤、浮動視窗騙過。 -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/screen_a11y_desc"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged|typeWindowContentChanged|typeViewScrolled"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault|flagRetrieveInteractiveWindows"
+    android:canRetrieveWindowContent="true"
+    android:isAccessibilityTool="false"
+    android:notificationTimeout="500" />

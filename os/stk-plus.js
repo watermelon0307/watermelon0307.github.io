@@ -259,7 +259,7 @@
         return load(true);
       }).then(function () {
         inst.setState({ stkTab: 'mine', stkQ: '' });
-        if (added.length && ocrReady()) {   // 有後端或 Google 金鑰：直接讀圖上的字（後端剛好不能用就照平常顯示「加入了幾張」）
+        if (added.length && ocrReady() && window.WarmthOCR.auto && window.WarmthOCR.auto()) {   // 自動讀字預設關   // 有後端或 Google 金鑰：直接讀圖上的字（後端剛好不能用就照平常顯示「加入了幾張」）
           close(ov.el, function () { ocrMany(added.slice(), function (res) { if (res && res.soft) addedSheet(progress('加入表情包', '')); }, true); });
           return;
         }

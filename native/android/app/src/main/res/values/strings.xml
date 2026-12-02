@@ -1,0 +1,16 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">餘溫</string>
+    <string name="title_activity_main">餘溫</string>
+    <string name="package_name">io.github.watermelon0307.warmth</string>
+    <string name="custom_url_scheme">io.github.watermelon0307.warmth</string>
+
+    <!-- 螢幕感知 -->
+    <string name="screen_channel">螢幕感知</string>
+    <string name="screen_channel_desc">TA 正在看你的螢幕時顯示，可以從這裡停止。</string>
+    <string name="screen_note_title">TA 正在看你的螢幕</string>
+    <string name="screen_note_text">畫面只在記憶體裡、不存檔，只送到你設定的模型。點「停止」就不看了。</string>
+    <string name="screen_note_stop">停止</string>
+    <string name="screen_a11y_label">餘溫：讓 TA 讀畫面上的字</string>
+    <string name="screen_a11y_desc">只有在你按下「讓 TA 看」、正在分享畫面的時候，這個服務才會作用：\n・認出畫面上有哪些 App（包括鍵盤彈出、分割畫面、子母畫面時），排除名單裡的銀行、支付、密碼管理等 App 一出現就整個不看；\n・你在餘溫裡打開「讀文字」時，才讀你正在用的 App 名稱和畫面上的文字，交給你在「AI 與語音」設定的模型。密碼欄位一律跳過。\n不分享畫面的時候什麼都不看、不記。餘溫不會替你點擊、滑動或輸入任何東西，也不會把讀到的字存起來。這不是協助身心障礙的工具。</string>
+</resources>
