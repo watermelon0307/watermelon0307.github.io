@@ -34,7 +34,7 @@
 .lp-round { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; background: rgba(6, 22, 52, .46); box-shadow: inset 0 0 0 1px var(--line); }
 .lp-title { flex: 1; min-width: 0; text-align: center; pointer-events: none; }
 .lp-title b { display: block; font-size: 17px; font-weight: 750; letter-spacing: .04em; line-height: 1.25; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-shadow: 0 1px 10px rgba(4, 16, 44, .5); }
-.lp-title span { display: block; margin-top: 1px; font-size: 11.5px; color: var(--dim); letter-spacing: .08em; }
+.lp-title span { display: block; min-height: 1.4em; margin-top: 1px; font-size: 11.5px; line-height: 1.4; color: var(--dim); letter-spacing: .08em; }
 
 /* ── 第一次的提示：一句，互動過就不再出現 ── */
 .lp-hint { position: absolute; left: 0; right: 0; bottom: calc(124px + var(--safe-b)); z-index: 2; margin: 0; text-align: center; font-size: 13px; color: var(--dim); letter-spacing: .04em; pointer-events: none; opacity: 0; transition: opacity .5s ease; }
@@ -78,7 +78,7 @@
 .lp-grab { width: 38px; height: 4px; border-radius: 4px; background: rgba(214, 229, 255, .3); margin: 9px auto 2px; flex: none; }
 .lp-sh-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 20px 8px; flex: none; }
 .lp-sh-head h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: .03em; }
-.lp-text { min-height: 44px; padding: 0 4px; color: var(--accent); font-size: 15px; font-weight: 650; }
+.lp-text { min-height: 44px; min-width: 44px; padding: 0 8px; color: var(--accent); font-size: 15px; font-weight: 650; }
 .lp-sh-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 2px 20px calc(26px + var(--safe-b)); }
 .lp-row { display: flex; align-items: center; gap: 14px; min-height: 54px; }
 .lp-row + .lp-row, .lp-help + .lp-row { box-shadow: inset 0 1px 0 rgba(190, 215, 255, .09); }
@@ -113,5 +113,15 @@
   .lp-bub { display: none; }
   .lp-sheet, .lp-tray, .lp-caption, .lp-scrim { transition-duration: .01s; }
 }
+/* ── 單獨在平板／電腦上打開：舞台鋪滿畫面（bridge.js 預設會縮成置中的手機比例），控制列維持手機寬、置中 ── */
+html.lp-wide, html.lp-wide body { background: #071634; }
+html.lp-wide #lp.wos-fit { transform: none !important; width: 100vw; height: 100vh !important; height: 100dvh !important; }
+html.lp-wide .lp-caption, html.lp-wide .lp-sheet { width: min(430px, calc(100% - 32px)); margin-inline: auto; }
+html.lp-wide .lp-sheet { width: min(460px, 100%); }
+html.lp-wide .lp-tray { width: min(620px, 100%); margin-inline: auto; justify-content: safe center; }
+html.lp-wide .lp-top { padding-left: max(14px, calc(50% - 300px)); padding-right: max(14px, calc(50% - 300px)); }
+html.lp-wide .lp-ray { width: 14vw; } html.lp-wide .lp-ray.r1 { left: 6%; } html.lp-wide .lp-ray.r2 { left: 36%; width: 18vw; } html.lp-wide .lp-ray.r3 { left: 66%; }
+html.lp-wide .lp-bub.b1 { left: 9%; } html.lp-wide .lp-bub.b2 { left: 82%; } html.lp-wide .lp-bub.b3 { left: 22%; } html.lp-wide .lp-bub.b4 { left: 91%; } html.lp-wide .lp-bub.b5 { left: 70%; }
+
 /* 被外殼收起來時不要再動 */
 #lp.parked .lp-ray, #lp.parked .lp-bub { animation-play-state: paused; }

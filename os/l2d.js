@@ -803,7 +803,7 @@
       h._last = t; h._acc = (h._acc || 0) + Math.max(0, since);
       if (h._acc < gap - 1) return;
       var dt = Math.min(h._acc, 100);
-      h._acc = h._acc > gap * 2 ? 0 : h._acc % gap;
+      h._acc = h._acc > gap * 2 ? 0 : Math.max(0, h._acc - gap);
       try { h._step(dt); } catch (e) { console.warn('[YWLive2D] frame', e); h._errN = (h._errN || 0) + 1; if (h._errN > 5) h._fail('load', '畫面更新出錯'); }
     }
     h._raf = requestAnimationFrame(tick);
@@ -1152,7 +1152,11 @@
   HP._showMark = function (ch) {
     var h = this, m = h._mark;
     if (!h._bubbles) return;
-    m.textContent = ch; m.classList.remove('on'); void m.offsetWidth; m.classList.add('on');
+    // anger＝生氣的💢：用向量畫（表情符號在每台裝置長得不一樣，有的沒有）
+    if (ch === 'anger') m.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.6C7.1 9.6 9.6 7.1 9.6 4M14.4 4c0 3.1 2.5 5.6 5.6 5.6M20 14.4c-3.1 0-5.6 2.5-5.6 5.6M9.6 20c0-3.1-2.5-5.6-5.6-5.6"/></svg>';
+    else m.textContent = ch;
+    m.classList.toggle('anger', ch === 'anger');
+    m.classList.remove('on'); void m.offsetWidth; m.classList.add('on');
     h._markOn = true; h._placeUI(true);
     clearTimeout(h._markT); h._markT = setTimeout(function () { m.classList.remove('on'); h._markOn = false; }, 1500);
   };
@@ -1466,6 +1470,8 @@
     if (model) { try { model.destroy({ children: true, texture: true, baseTexture: true }); } catch (e) { /* 略過 */ } }
     if (r) {
       var gl = r.gl;
+      // 已經被系統收走的 context：PixiJS 的 destroy 會再 loseContext 一次（主控台跳 INVALID_OPERATION），先拿掉
+      try { if (gl && gl.isContextLost() && r.context && r.context.extensions) r.context.extensions.loseContext = null; } catch (e) { /* 略過 */ }
       try { r.destroy(false); } catch (e) { /* 略過 */ }
       try { var x = gl && !gl.isContextLost() && gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (e) { /* 略過 */ }
     }

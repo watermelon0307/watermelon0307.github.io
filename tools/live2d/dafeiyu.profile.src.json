@@ -44,7 +44,7 @@
   "earTwitch": ["LEar1", "REar1"],
   "ahoge": ["FrontHairX1", "FrontHairY1"]
  },
- "pre": ["AngleX", "AngleY", "AngleZ", "PositionX", "PositionY", "PositionZ", "ParamBreath", "ParamEyeBallX", "ParamEyeBallY", "EyeSmile", "LEyeSquint", "REyeSquint", "ParamBrowLY", "ParamBrowRY", "ParamMouthForm", "MouthFunnel", "Mouthpucker", "MouthPuckerWiden", "MouthX", "CheeckPuff", "BrowInnerUp", "MouthPressLipOpen", "MouthRollLower", "MouthRollUpper", "MouthSmile_L", "MouthSmile_R", "key1", "key2", "key3", "key5", "key6", "key7", "key8", "key9", "key10", "key11", "key12", "key13"],
+ "pre": ["AngleX", "AngleY", "AngleZ", "PositionX", "PositionY", "PositionZ", "ParamBreath", "ParamEyeBallX", "ParamEyeBallY", "EyeSmile", "LEyeSquint", "REyeSquint", "ParamBrowLY", "ParamBrowRY", "ParamMouthForm", "MouthFunnel", "Mouthpucker", "MouthPuckerWiden", "MouthX", "CheeckPuff", "key1", "key2", "key3", "key5", "key6", "key7", "key8", "key9", "key10", "key11", "key12", "key13"],
  "preNote": "物理之前寫的參數白名單（引擎每幀都寫，沒有驅動時寫 0）。key3／key5／key6 會把正常的眼睛換掉，一次只開一個。",
  "exclusive": [["key3", "key5", "key6"]],
  "idle": { "motion": "Idle", "note": "IDLE 是特效的時鐘（讀取中的轉圈、眼淚、汗、尾巴的光），要一直循環" },
@@ -105,8 +105,8 @@
   },
   "angry": {
    "label": "生氣", "blend": 0.3,
-   "pre": { "CheeckPuff": 1, "ParamBrowLY": -1, "ParamBrowRY": -1, "ParamMouthForm": -1, "AngleY": -6, "key1": 0.35 },
-   "eyeOpen": 0.9, "tail": { "amp": 20, "hz": 1.3, "offset": -8, "slap": true }
+   "pre": { "CheeckPuff": 1, "ParamBrowLY": -1, "ParamBrowRY": -1, "ParamMouthForm": -1, "Mouthpucker": 0.5, "LEyeSquint": 0.5, "REyeSquint": 0.5, "AngleY": -6, "AngleZ": -4, "key1": 0.45 },
+   "eyeOpen": 0.9, "ears": -0.6, "tail": { "amp": 20, "hz": 1.3, "offset": -8, "slap": true }, "mark": "anger"
   },
   "sleepy": {
    "label": "睏倦", "blend": 0.8,
@@ -151,8 +151,8 @@
   },
   "pout": {
    "label": "鼓臉", "blend": 0.2, "hidden": true,
-   "pre": { "CheeckPuff": 1, "ParamBrowLY": -0.5, "ParamBrowRY": -0.5, "ParamMouthForm": -0.5, "key7": 0.4 },
-   "eyeOpen": 0.95, "tail": { "amp": 8, "hz": 1.1 }
+   "pre": { "CheeckPuff": 1, "ParamBrowLY": -0.5, "ParamBrowRY": -0.5, "ParamMouthForm": -0.5, "Mouthpucker": 0.7, "AngleZ": 6, "AngleX": 5, "key7": 0.4 },
+   "eyeOpen": 0.95, "tail": { "amp": 8, "hz": 1.1 }, "mark": "anger"
   },
   "guard": {
    "label": "護食", "blend": 0.2, "hidden": true,
@@ -160,7 +160,7 @@
    "eyeOpen": 0.9, "tail": { "amp": 6, "hz": 1.8, "offset": 20 }
   }
  },
- "emotionNote": "pre＝物理之前寫的參數；eyeOpen＝眼睛張開的底值（再乘眨眼）；mouthOpen＝沒在說話時的嘴；tail＝物理之後加在六節尾巴上的擺動（度、每秒幾次、偏移）；hand＝手勢動作；ahoge＝加在瀏海物理上的值（呆毛沒有專用參數，只能連瀏海一起動）；strong＝強度 ≥ 0.8 才加的參數。模型沒有的姿勢（托腮、叉腰、舉雙手、捧碗、尾巴遮臉、呆毛變問號）用最接近的組合代替。hidden 的三個只給觸碰反應與「餵白飯」用。鋼盆（key10）只在餵白飯與護食時戴：說話時的吃白飯只有月牙眼、嚼、尾巴晃，不會一直有個盆扣在頭上。",
+ "emotionNote": "pre＝物理之前寫的參數；eyeOpen＝眼睛張開的底值（再乘眨眼）；mouthOpen＝沒在說話時的嘴；tail＝物理之後加在六節尾巴上的擺動（度、每秒幾次、偏移）；hand＝手勢動作；mark＝頭頂冒出的小符號（「？」「！」或 anger＝生氣的💢，引擎畫成向量圖）；ahoge＝加在瀏海物理上的值（呆毛沒有專用參數，只能連瀏海一起動）；strong＝強度 ≥ 0.8 才加的參數。模型沒有的姿勢（托腮、叉腰、舉雙手、捧碗、尾巴遮臉、呆毛變問號）用最接近的組合代替。hidden 的三個只給觸碰反應與「餵白飯」用。鋼盆（key10）只在餵白飯與護食時戴：說話時的吃白飯只有月牙眼、嚼、尾巴晃，不會一直有個盆扣在頭上。",
  "aliases": {
   "normal": "neutral", "calm": "neutral", "平常": "neutral", "平靜": "neutral",
   "開心": "happy", "高興": "happy", "joy": "happy", "smile": "happy",

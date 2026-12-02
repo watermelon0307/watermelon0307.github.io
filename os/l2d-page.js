@@ -11,6 +11,12 @@
   var PREF = 'warmth.l2d.view', HINT = 'warmth.l2d.hinted';
   var ch = null, stage = BUILTIN, profile = null, h = null, prefs = {}, key = 'builtin';
   var speech = null, lines = null, sheetOpen = false, perfT = 0;
+  // 開發資訊（每秒幾格、核心版本）只在 ?dev=1 或 localStorage warmth.dev=1 時顯示
+  var DEV = Q.get('dev') === '1' || (function () { try { return localStorage.getItem('warmth.dev') === '1'; } catch (e) { return false; } })();
+  // 單獨在平板／電腦上打開（不在外殼的手機框裡）：舞台鋪滿整個畫面，控制列維持手機寬、置中在下面
+  function wideCheck() { var w = (window.innerWidth || 0) >= 600; document.documentElement.classList.toggle('lp-wide', w); return w; }
+  wideCheck();
+  window.addEventListener('resize', function () { var was = document.documentElement.classList.contains('lp-wide'); if (wideCheck() !== was && h) { h.resize(); placeFloor(); } });
 
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* 私密模式 */ } return null; }
   function toast(m) { if (W.toast) W.toast(m); }
@@ -54,9 +60,16 @@
     });
     h.on('touch', onTouch);
     h.on('speak', onSpeak);
-    h.on('quality', function () { refreshSheet(); });
+    h.on('quality', function (e) {
+      if (e && e.failed) {
+        // 換不成：分段控制回到原本的設定，說清楚為什麼
+        prefs.quality = h.opts.quality = prefs._qPrev || 'auto'; savePrefs();
+        toast(e.reason === 'offline' ? '現在沒有網路，「' + ((profile && profile.textures.tiers[e.failed] || {}).label || e.failed) + '」還沒下載過，先維持原本的畫質' : '換畫質沒有成功，先維持原本的畫質');
+      }
+      refreshSheet();
+    });
     h.on('view', placeFloor);
-    h.on('emotion', function (e) { var E = profile && profile.emotions && profile.emotions[e.emotion]; $('lp-sub').textContent = E && E.label && !E.hidden ? E.label : (E && E.hidden ? $('lp-sub').textContent : 'Live2D'); if (!$('lp-tray').hidden) markTray(e.emotion); });
+    h.on('emotion', function (e) { var E = profile && profile.emotions && Object.prototype.hasOwnProperty.call(profile.emotions, e.emotion) ? profile.emotions[e.emotion] : null; if (E && E.label && !E.hidden) $('lp-sub').textContent = E.label; if (!$('lp-tray').hidden) markTray(e.emotion); });
   }
   function onState(d) {
     root.classList.toggle('ready', d.state === 'ready');
@@ -87,7 +100,9 @@
     var act = (profile.actions || [])[0], btn = $('lp-act');
     if (act) { btn.hidden = false; $('lp-act-t').textContent = act.label; btn._act = act; btn._bag = new Bag((profile.lines && profile.lines[act.lines]) || []); }
     buildTray();
-    $('lp-credit').textContent = [(profile.credit && profile.credit.source) || '', profile.credit && profile.credit.author ? '作者：' + profile.credit.author : '', (profile.credit && profile.credit.note) || ''].filter(Boolean).join('。') + '。';
+    // 來源只寫來源與作者（「不是官方角色」這類說明留在 README，畫面上不再標：使用者 12/02「大家都知道」）
+    $('lp-credit').textContent = [(profile.credit && profile.credit.source) || '', profile.credit && profile.credit.author ? '作者：' + profile.credit.author : ''].filter(Boolean).join('。') + '。';
+    if (!DEV) $('lp-perf').hidden = true;
     refreshSheet();
   }
   function caption(text, note) {
@@ -184,7 +199,7 @@
     $('lp-revoke').disabled = !ok;
   }
   function perfLine() {
-    if (!h || !sheetOpen) return;
+    if (!h || !sheetOpen || !DEV) return;
     var s = h.stats();
     $('lp-perf').textContent = s.state === 'ready' ? '現在每秒 ' + s.fps + ' 格，每格花 ' + s.frameMs.toFixed(1) + ' 毫秒（其中 Live2D 核心 ' + s.updateMs.toFixed(1) + '）。Cubism Core ' + s.coreVersion : '';
   }
@@ -193,7 +208,7 @@
     closeTray(); refreshSheet();
     sh.hidden = false; sc.hidden = false; sheetOpen = true;
     requestAnimationFrame(function () { sh.classList.add('on'); sc.classList.add('on'); });
-    clearInterval(perfT); perfT = setInterval(perfLine, 1000); perfLine();
+    clearInterval(perfT); if (DEV) { perfT = setInterval(perfLine, 1000); perfLine(); }
     setTimeout(function () { try { $('lp-close').focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 60);
   }
   function closeSheet() {
@@ -235,7 +250,7 @@
   $('lp-reset').addEventListener('click', function () { prefs.zoom = 1; prefs.y = 0; applyView(); refreshSheet(); });
   $('lp-quality').addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('[data-v]') : null; if (!b || !h) return;
-    prefs.quality = b.getAttribute('data-v'); savePrefs(); seg('lp-quality', prefs.quality);
+    prefs._qPrev = prefs.quality; prefs.quality = b.getAttribute('data-v'); savePrefs(); seg('lp-quality', prefs.quality);
     $('lp-qnote').textContent = '正在換貼圖…';
     h.setQuality(prefs.quality).then(refreshSheet);
   });

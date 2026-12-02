@@ -27,6 +27,10 @@
 .l2d-mark { position: absolute; left: 0; top: 0; width: 34px; height: 34px; margin: -34px 0 0 -4px; display: grid; place-items: center; border-radius: 50%; background: var(--l2d-paper); color: #1F62C7;
   font-size: 20px; font-weight: 800; line-height: 1; box-shadow: 0 6px 16px rgba(4, 16, 40, .3); opacity: 0; scale: .3; rotate: -14deg; transition: opacity .15s ease, scale .32s cubic-bezier(.2, .9, .3, 1.5), rotate .32s ease; }
 .l2d-mark.on { opacity: 1; scale: 1; rotate: 8deg; }
+.l2d-mark.anger { background: #FFF1F1; color: #E0403F; }
+.l2d-mark svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.7; stroke-linecap: round; }
+.l2d-mark.anger.on { animation: l2d-throb .5s ease-in-out 3; }
+@keyframes l2d-throb { 50% { scale: 1.16; } }
 
 /* 進度、說明 */
 .l2d-veil { position: absolute; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: 0 22px calc(26px + var(--l2d-veil-bottom, 0px)); }
@@ -63,5 +67,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .l2d-poster, .l2d-canvas, .l2d-bubble, .l2d-mark, .l2d-card, .l2d-sheet, .l2d-btn { transition-duration: .01s; }
+  .l2d-mark.anger.on { animation: none; }
   .l2d-progress.wait .l2d-bar i { animation: none; transform: scaleX(1) !important; opacity: .5; }
 }
