@@ -26,7 +26,8 @@
   'use strict';
   if (window.YWSing) return;
 
-  var REDUCED = (function () { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
+  var REDUCED = false;   // 系統「減少動態效果」：跟著設定即時改（不是只在載入時讀一次）
+  (function () { try { var mq = matchMedia('(prefers-reduced-motion: reduce)'); REDUCED = mq.matches; var f = function (e) { REDUCED = e.matches; }; if (mq.addEventListener) mq.addEventListener('change', f); else if (mq.addListener) mq.addListener(f); } catch (e) { REDUCED = false; } })();
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
