@@ -414,7 +414,7 @@
       var add = inst.push(who, [{ from: 'me', pic: blobURL, text: caption || (mode === 'ocr' ? '（請 TA 讀出圖片文字）' : ''), upl: true }]);
       var local = add && add[0];
       // 讀圖上的字（OCR）：有後端或 Google 金鑰就每張都讀（看不到圖的模型也知道圖上寫什麼）；選「讀出圖片文字」時都沒有也用瀏覽器內建的讀
-      var O = window.WarmthOCR, wantOcr = !!O && (mode === 'ocr' || O.ready());
+      var O = window.WarmthOCR, wantOcr = !!O && (mode === 'ocr' || (O.ready() && O.auto && O.auto()));   // 自動讀字預設關（模型自己看得懂圖）；按「讀出圖片文字」照樣讀
       if (wantOcr && mode === 'ocr' && !O.ready()) flash('第一次讀字要下載辨識資料，請稍等一下');
       shrink(file, mode === 'ocr' ? 2200 : 1600, mode === 'ocr' ? 0.9 : 0.85).then(function (blob) {
         var oc = wantOcr ? Promise.race([
