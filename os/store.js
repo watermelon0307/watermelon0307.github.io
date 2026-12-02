@@ -837,7 +837,9 @@
           '<span class="stt' + (o.status === 'paid' ? ' paid' : o.status === 'review' ? ' review' : '') + '">' + ({ pending: '待付款', review: '確認中', paid: o.kind === 'coins' ? '已到帳' : '已開通', cancelled: '已取消' }[o.status] || o.status) + '</span></div>';
       }).join('') + (r.pay && !r.online ? '<div class="st-empty" style="padding:12px 14px;text-align:left">' + esc(r.pay) + '</div>' : '') : '<div class="st-empty">還沒有訂單。</div>';
       var vc = (r.items || []).filter(function (x) { return /^voucher-chat-/.test(x.sku); }).length;
-      we.innerHTML = (r.items || []).length ? (vc ? '<div class="st-li"><div><b>聊天主題兌換券 ×' + vc + '</b><small>任選一套付費聊天主題</small></div><button type="button" class="x" data-s="shopthemes">去選</button></div>' : '') + r.items.filter(function (x) { return !/^voucher-chat-/.test(x.sku); }).map(function (x) { var it = item(x.sku), ex = EXTRA[x.sku]; return '<div class="st-li"><div><b>' + esc(it ? it.name : ex ? ex[0] : x.sku) + '</b><small>' + esc(it ? catName(it.cat) + ' · 永久' : ex ? ex[1] : '') + '</small></div></div>'; }).join('') : '<div class="st-empty">還沒有素材。去「素材」逛逛，預覽都是免費的。</div>';
+      we.innerHTML = (r.items || []).length ? (vc ? '<div class="st-li"><div><b>聊天主題兌換券 ×' + vc + '</b><small>任選一套付費聊天主題</small></div><button type="button" class="x" data-s="shopthemes">去選</button></div>' : '') + r.items.filter(function (x) { return !/^voucher-chat-/.test(x.sku); }).map(function (x) { var it = item(x.sku), ex = EXTRA[x.sku]; var gf = window.FrameGift && window.FrameGift.get(x.sku), on = gf && window.FrameGift.wearing() === x.sku;
+        return '<div class="st-li"><div><b>' + esc(it ? it.name : ex ? ex[0] : x.sku) + '</b><small>' + esc(gf ? gf.desc : it ? catName(it.cat) + ' · 永久' : ex ? ex[1] : '') + '</small></div>' +
+          (gf ? '<button type="button" class="x' + (on ? ' paid' : '') + '" data-s="wear" data-v="' + esc(x.sku) + '">' + (on ? '拿下' : '戴上') + '</button>' : '') + '</div>'; }).join('') : '<div class="st-empty">還沒有素材。去「素材」逛逛，預覽都是免費的。</div>';
       (r.orders || []).forEach(function (o) { if ((o.status === 'pending' && o.method !== 'manual' && o.method !== 'tip') || o.status === 'review') { if (!S.watch) watchOrder(o.code, o.channel === 'alipay' || o.channel === 'wechat'); } });
     }).catch(function (e) { var oe = document.getElementById('storders'); if (oe) oe.innerHTML = '<div class="st-empty">' + esc(e && e.message ? e.message : '讀不到訂單') + '</div>'; document.getElementById('stowned').innerHTML = ''; });
   }
@@ -907,6 +909,14 @@
       }, function (e) { b.disabled = false; b.textContent = '領取'; toast(e && e.message ? e.message : '沒有領到'); });
     }
     else if (a === 'shopthemes') { closeSheet(); S.cat = 'theme'; setTab('shop'); }
+    else if (a === 'wear') {
+      var fsku = b.getAttribute('data-v'), FG = window.FrameGift;
+      if (FG) {
+        if (FG.wearing() === fsku) { FG.off(); toast('已經拿下來了'); }
+        else if (FG.wear(fsku)) { var fg2 = FG.get(fsku); toast('戴上「' + (fg2 ? fg2.name : '頭像框') + '」了 · 聊天和朋友圈的頭像都會套上'); }
+        renderMe();
+      }
+    }
     else if (a === 'redeem') {
       var rs = b.getAttribute('data-sku'); b.disabled = true; b.textContent = '兌換中…';
       OF.redeem(rs).then(function (r) { S.owned[rs] = 1; delete S.owned[Object.keys(S.owned).filter(function (k) { return /^voucher-chat-/.test(k); })[0]]; keepOwned(); toast('換到了「' + r.title + '」，剩 ' + r.left + ' 張兌換券'); openItem(rs); if (S.tab === 'shop') renderShop(); }, function (e) { b.disabled = false; b.textContent = '用兌換券'; toast(e && e.message ? e.message : '沒有兌換成功'); });

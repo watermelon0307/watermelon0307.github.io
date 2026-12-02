@@ -45,10 +45,12 @@
     }, function () { return null; });
   }
   // 送出關係動作：TA 的邀請卡、同意、再想想都會進到對話裡，AI 看得到也會接話
-  function act(ch, type, title) {
+  function act(ch, type, title, extra) {
     return convOf(ch).then(function (id) {
       if (!id) return null;
-      return W.api('/api/conversations/' + encodeURIComponent(id) + '/action', { method: 'POST', body: { type: type, title: title } }).catch(function (e) { console.warn('[bond]', e); return null; });
+      var body = { type: type, title: title };
+      if (extra) for (var k in extra) body[k] = extra[k];
+      return W.api('/api/conversations/' + encodeURIComponent(id) + '/action', { method: 'POST', body: body }).catch(function (e) { console.warn('[bond]', e); return null; });
     });
   }
   function load(ch) {
@@ -278,7 +280,17 @@
       else if (a === 'later') { var iv2 = lsGet(invKey(ch)); if (iv2) { iv2.st = 'declined'; iv2.at = Date.now(); lsSet(invKey(ch), iv2); act(ch, 'bond_decline', iv2.t); } invUI = 'no'; refresh(); go('inv'); }
       else if (a === 'perk' || a === 'ann' || a === 'log') go(a);
       else if (a === 'gift') { close(); try { W.go('Wallet.dc.html#local'); } catch (er) { /* 略過 */ } }
-      else if (a === 'ck') { var c = lsGet('warmth.bond.chk.' + ch.id) || { last: '', n: 0 }, y = new Date(Date.now() - DAY), yk = y.getFullYear() + '-' + (y.getMonth() + 1) + '-' + y.getDate(); lsSet('warmth.bond.chk.' + ch.id, { last: today(), n: c.last === yk ? c.n + 1 : 1 }); draw(); }
+      else if (a === 'ck') {
+        var c = lsGet('warmth.bond.chk.' + ch.id) || { last: '', n: 0 };
+        if (c.last === today()) return;                                   // 一天只算一次
+        var y = new Date(Date.now() - DAY), yk = y.getFullYear() + '-' + (y.getMonth() + 1) + '-' + y.getDate();
+        var n2 = c.last === yk ? c.n + 1 : 1;
+        lsSet('warmth.bond.chk.' + ch.id, { last: today(), n: n2 });
+        draw();
+        // 打卡是真的事件：後端會留一則訊息、加一點親密度（有每日上限），TA 也會回你一句
+        cache[ch.id] = null;
+        act(ch, 'checkin', null, { n: n2 }).then(function () { setTimeout(function () { refresh(); }, 1200); });
+      }
       else if (a === 'pick') {
         var t = b.getAttribute('data-t'), ok = stageNo() >= 1 && (t !== '戀人' || canRomance());
         pending = { t: t, state: 'wait', ok: ok }; go('req');

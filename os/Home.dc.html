@@ -1425,7 +1425,10 @@ class Component extends DCLogic {
     gacha: ['扭蛋機', 'sl', '每天一顆今日數字，也能自由轉；點開放大成完整版', 'M6 10.5a6 6 0 0 1 12 0M5 10.5h14v8.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zM12 13.5a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2M9.5 7.2h.01M14 8.2h.01', '#9FCAFF', 'Gashapon.html']
   };
   WORDER = ['clock', 'date', 'wx', 'music', 'note', 'photo', 'count', 'todo', 'sms', 'status', 'mood', 'listen', 'neon', 'gacha', 'wallet', 'mail', 'quote'];
-  WSK = [['glass', '液態玻璃'], ['frost', '霧面'], ['clear', '透明'], ['paper', '奶油紙'], ['stitch', '縫線'], ['solid', '純色'], ['neon', '霓虹'], ['night', '夜幕']];
+  WSK = [['glass', '液態玻璃'], ['frost', '霧面'], ['clear', '透明'], ['paper', '奶油紙'], ['stitch', '縫線'], ['solid', '純色'], ['neon', '霓虹'], ['night', '夜幕'], ['aurora', '極光玻璃', 'widget-aurora']];
+  // 有些樣式要擁有對應的物品才看得到（新手禮包的 Widget 套裝＝極光玻璃）
+  wSkinOwned(sku) { if (!sku) return true; try { const l = JSON.parse(window.localStorage.getItem('warmth.owned') || '[]'); return Array.isArray(l) && l.indexOf(sku) >= 0; } catch (e) { return false; } }
+  wSkins() { return this.WSK.filter((k) => this.wSkinOwned(k[2])); }
   WCOL = ['#8FB8FF', '#B9A5FF', '#FF9FC4', '#FFC98A', '#7FE3BD', '#7CE0F5', '#FF8F8F', '#F4F1EA', '#C8A88A', '#2A2D3A'];
   WFONT = [['sans', '黑體', "-apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif"], ['round', '圓體', "'Huninn', 'Noto Sans TC', sans-serif"], ['serif', '明體', "'Noto Serif TC', serif"], ['hand', '手寫', "'Iansui', 'Noto Sans TC', serif"], ['mono', '等寬', "'JetBrains Mono', ui-monospace, Menlo, monospace"]];
   WINK = [['auto', '自動'], ['light', '淺色字'], ['dark', '深色字']];
@@ -1670,6 +1673,11 @@ class Component extends DCLogic {
     else if (st.sk === 'stitch') { bg = 'linear-gradient(180deg, ' + mix(0.72) + ', ' + mix(0.55) + ')'; sh = '0 12px 24px -14px rgba(60,30,50,.5), inset 0 0 0 1px rgba(255,255,255,.5)'; ol = '2px dashed rgba(255,255,255,.95)'; dark = false; }
     else if (st.sk === 'solid') { bg = A(1); sh = '0 14px 30px -16px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.25)'; dark = this.lum(c) < 0.62; }
     else if (st.sk === 'neon') { bg = 'rgba(8,10,24,' + (0.8 * k).toFixed(3) + ')'; sh = '0 0 0 1.5px ' + c + ', 0 0 18px -2px ' + A(0.7) + ', inset 0 0 24px -8px ' + A(0.55); bl = 'blur(8px)'; }
+    else if (st.sk === 'aurora') {
+      bg = 'linear-gradient(135deg, rgba(126,231,201,' + (0.3 * k).toFixed(3) + '), rgba(120,170,255,' + (0.22 * k).toFixed(3) + ') 38%, rgba(190,140,255,' + (0.26 * k).toFixed(3) + ') 68%, rgba(255,190,220,' + (0.2 * k).toFixed(3) + ')), linear-gradient(145deg, ' + Wh(0.16) + ', ' + Wh(0.03) + ' 54%, ' + Wh(0.1) + ')';
+      bl = 'blur(26px) saturate(1.9)';
+      sh = 'inset 0 0 0 1px rgba(255,255,255,.22), inset 0 1.5px 0 rgba(255,255,255,.42), inset 0 -18px 34px -22px rgba(126,231,201,.8), 0 18px 44px -18px rgba(70,110,200,.55)';
+    }
     else if (st.sk === 'night') { bg = 'linear-gradient(160deg, rgba(34,38,60,' + (0.94 * k).toFixed(3) + '), rgba(10,12,26,' + (0.96 * k).toFixed(3) + '))'; sh = '0 16px 34px -16px rgba(0,0,0,.75), inset 0 0 0 1px rgba(255,255,255,.08)'; }
     else { bg = 'linear-gradient(145deg, ' + Wh(0.17) + ', ' + Wh(0.04) + ' 52%, ' + Wh(0.09) + ')'; bl = 'blur(24px) saturate(1.7)'; sh = 'inset 0 0 0 1px rgba(255,255,255,.18), inset 0 1.5px 0 rgba(255,255,255,.38), 0 18px 40px -16px rgba(0,0,0,.6)'; }
     if (st.ink === 'light') dark = true; else if (st.ink === 'dark') dark = false;
@@ -1844,7 +1852,7 @@ class Component extends DCLogic {
     return {
       on: !!w, n: T[0], d: T[2], page: w ? '第 ' + (w.p + 1) + ' 頁' : '', close: () => this.setState({ wed: null }),
       sizes: 'sml'.split('').map((z) => ({ n: SZN[z], on: chip(w && w.sz === z), dis: T[1].indexOf(z) < 0, go: () => this.wSize(id, z) })),
-      skins: this.WSK.map((k) => ({ n: k[1], on: chip(st.sk === k[0]), go: () => this.wSt(id, { sk: k[0] }), pv: this.wBox(Object.assign({}, st, { sk: k[0], op: 100 })).box })),
+      skins: this.wSkins().map((k) => ({ n: k[1], on: chip(st.sk === k[0]), go: () => this.wSt(id, { sk: k[0] }), pv: this.wBox(Object.assign({}, st, { sk: k[0], op: 100 })).box })),
       cols: this.WCOL.map((col, j) => ({ c: col, on: chip(st.c === j), go: () => this.wSt(id, { c: j }) })),
       op: st.op, onOp: (e) => this.wSt(id, { op: +((e && e.target && e.target.value) || 100) }), r: st.r, onR: (e) => this.wSt(id, { r: +((e && e.target && e.target.value) || 28) }),
       fonts: this.WFONT.map((f) => ({ n: f[1], ff: f[2], on: chip(st.f === f[0]), go: () => this.wSt(id, { f: f[0] }) })), inks: this.WINK.map((k) => ({ n: k[1], on: chip(st.ink === k[0]), go: () => this.wSt(id, { ink: k[0] }) })),
