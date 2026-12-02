@@ -23,7 +23,7 @@
      CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
      DEALINGS IN THE SOFTWARE.
    餘溫的改動：提示詞與小聲音改成台灣繁體；安靜時間表多一份「少一點」的版本並可調整道別時間；
-   語氣標記依角色實際的語音供應商與模型決定（tagStyle），不支援的在合成前濾掉（forTts），字幕與通話紀錄一律不顯示（display）。 */
+   語氣標記依角色實際的語音供應商與模型決定（tagStyle），不支援的在合成前濾掉（forTts），字幕與通話紀錄一律不顯示（display／caption）。 */
 (function () {
   'use strict';
   if (window.YWTurn) return;
@@ -61,6 +61,7 @@
   var MM_TAG = new RegExp('\\((?:' + MM_WORDS + ')\\)\\s?', 'gi');   // MiniMax speech-2.8 固定的 19 個圓括號標記
   var MM_PAUSE = /<#[\d.]+#>/g;                                    // MiniMax 的停頓
   var STAGE = /[（(][^）)]{0,40}[）)]/g;                           // 括號裡的動作、旁白：不唸
+  var PRE_PUNCT = /[ \t]+([，。！？、…；：～」』）])/g;                    // 拿掉標記或表情符號後，標點前面多出來的空白
   var EMOJI = /[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu;
 
   /** 這個聲音聽得懂哪一種語氣標記：'eleven'（方括號英文）／'minimax'（圓括號）／''（都不懂，不要寫、要濾掉） */
@@ -72,7 +73,11 @@
   }
   /** 給人看的字（字幕、通話紀錄）：控制標記與語氣標記都拿掉 */
   function display(text) {
-    return String(text || '').replace(CTRL, '').replace(EL_TAG, '').replace(MM_TAG, '').replace(MM_PAUSE, '').replace(/[ \t]{2,}/g, ' ');
+    return String(text || '').replace(CTRL, '').replace(EL_TAG, '').replace(MM_TAG, '').replace(MM_PAUSE, '').replace(/[ \t]{2,}/g, ' ').replace(PRE_PUNCT, '$1');
+  }
+  /** 字幕與通話紀錄用的字：再把括號裡的動作、表情符號拿掉——畫面上的字跟聽到的一樣 */
+  function caption(text) {
+    return display(text).replace(STAGE, '').replace(EMOJI, '').replace(/[ \t]{2,}/g, ' ').replace(PRE_PUNCT, '$1').replace(/[ \t]+\n/g, '\n').replace(/\n{2,}/g, '\n');
   }
   /** 送去合成的字：只留這個聲音聽得懂的語氣標記，其他標記、括號動作、表情符號都拿掉 */
   function forTts(text, voice) {
@@ -82,7 +87,7 @@
       t = t.replace(MM_TAG, function (m) { keep.push(m.trim()); return '\u0001' + (keep.length - 1) + '\u0002'; }).replace(STAGE, '').replace(/\u0001(\d+)\u0002/g, function (_, i) { return keep[+i] + ' '; });
     } else t = t.replace(MM_PAUSE, '').replace(STAGE, '');
     if (st !== 'eleven') t = t.replace(EL_TAG, '');
-    return t.replace(EMOJI, '').replace(/[~～]+/g, '～').replace(/\s+/g, ' ').trim();
+    return t.replace(EMOJI, '').replace(/[~～]+/g, '～').replace(/\s+/g, ' ').replace(PRE_PUNCT, '$1').trim();
   }
   /** 這段字唸出來有沒有東西聽得到（只有標記或標點就不算） */
   function hasSpeech(text) { return !!display(text).replace(STAGE, '').replace(/[\s\p{P}\p{S}]/gu, ''); }
@@ -208,7 +213,7 @@
     joinSaid: joinSaid, isWait: isWait, mayBeWait: mayBeWait,
     QUICK_PAUSE_MS: QUICK_PAUSE_MS, PATIENT_PAUSE_MS: PATIENT_PAUSE_MS, PATIENT_GIVE_UP_MS: PATIENT_GIVE_UP_MS,
     segmentPause: segmentPause, hasSpeech: hasSpeech,
-    tagStyle: tagStyle, display: display, forTts: forTts, filter: filter, strip: strip,
+    tagStyle: tagStyle, display: display, caption: caption, forTts: forTts, filter: filter, strip: strip,
     GRACE_MS: GRACE_MS, idlePlan: idlePlan, idleSound: idleSound, askedToWait: askedToWait, isNight: isNight, byeLine: byeLine, idleLine: idleLine,
     fillerLines: fillerLines,
     callRules: callRules, MAYBE_UNFINISHED: MAYBE_UNFINISHED, idleNote: idleNote, byeNote: byeNote,

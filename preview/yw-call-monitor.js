@@ -32,7 +32,7 @@
   const core = (t) => String(t || "").replace(/[\s，。、,.!?！？…~～—\-：:；;「」『』"'“”（）()]/g, "");
   const stripCtrl = (t) => String(t || "").replace(/\[\[[^\]]*\]\]/g, "");
   // 給人看的字：控制標記、語氣標記、括號動作、表情符號都拿掉
-  const clean = (t) => (T ? T.display(t) : stripCtrl(t)).replace(/[（(][^）)]{0,40}[）)]/g, "").replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "").replace(/[ \t]+/g, " ").trim();
+  const clean = (t) => (T ? T.caption(t) : stripCtrl(t).replace(/[（(][^）)]{0,40}[）)]/g, "").replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "")).replace(/[ \t]+/g, " ").replace(/ +([，。！？、…；：～」』）])/g, "$1").trim();
   // 把句子接成一行字幕：前一句沒有標點收尾（模型用換行分句）就補一個空格，英文單字之間也補
   const glue = (a, b) => (!a ? b : a + (/[。！？!?，、…；;：:~～」』”）)\s]$/.test(a) ? (/[,.!?]$/.test(a) && /^[A-Za-z0-9]/.test(b) ? " " : "") : " ") + b);
   const join = (a, b) => (T ? T.joinSaid(a, b) : !a ? b : !b ? a : a.replace(/[，,。.\s]+$/, "") + "，" + b);
@@ -53,6 +53,7 @@
   const HUM_MS = 1200;        // 送出後這麼久模型還沒寫出第一句：先「嗯」一聲
   const HUM_GAP_MS = 1500;    // 下一句的語音這麼久還沒好：也先應一聲
   const HUM_SPACING_MS = 6000;
+  const HUM_MAX_S = 1.5;      // 小聲音最長這麼久
   const GATE_MS = 400;        // TA 還在想時，使用者出聲累積這麼久：是在接著說（短促的雜音到不了）
 
   // ---------- 狀態 ----------
@@ -188,7 +189,10 @@
         idbReq("readwrite", (st) => st.put(rec, key + "|" + text));
       }
       if (F.key !== key) return;
-      F.items.push({ text, url: URL.createObjectURL(new Blob([rec.buf], { type: rec.type || "audio/mpeg" })) });
+      const env = await envelope(rec.buf), sec = env ? env.length * 0.04 : 0;
+      if (F.key !== key) return;
+      if (sec > HUM_MAX_S) continue;                          // 這個聲音把它唸得太長：不用（TA 的回答不該被一聲「嗯」拖住）
+      F.items.push({ text, sec, url: URL.createObjectURL(new Blob([rec.buf], { type: rec.type || "audio/mpeg" })) });
     }
     // 這個角色換過聲音設定：舊的那一份丟掉
     idbReq("readonly", (st) => st.getAllKeys()).then((ks) => { (ks || []).forEach((k) => { if (String(k).indexOf(id + "|") === 0 && String(k).indexOf(key + "|") !== 0) idbReq("readwrite", (st) => st.delete(k)); }); });
@@ -205,7 +209,7 @@
     F.done = new Promise((res) => {
       const a = player(); let over = false, guard = 0;
       const end = () => { if (over) return; over = true; clearTimeout(guard); F.playing = false; F.end = null; if (a.onended === end) a.onended = null; if (a.onerror === end) a.onerror = null; if (!cur) playback(false); paint(); res(); };
-      guard = setTimeout(end, 2600);
+      guard = setTimeout(() => { try { if (!cur) a.pause(); } catch { /* 略過 */ } end(); }, (f.sec ? f.sec * 1000 + 250 : HUM_MAX_S * 1000 + 200));
       F.end = end;
       a.onended = end; a.onerror = end; a.onplaying = null;
       try { a.muted = false; a.src = f.url; const p = a.play(); if (p && p.catch) p.catch(end); } catch { end(); }
