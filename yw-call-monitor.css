@@ -107,7 +107,7 @@
 
 @media(max-width:480px){.ywa-callviz{margin-top:12px}}
 /* 矮的螢幕：歌詞只露一行、字幕那一格少留一點（說明在上面「歌詞那一塊」） */
-@media(max-height:740px){.call.yc-song-on .subs{min-height:118px}.yc-song-l{height:48px;-webkit-mask:linear-gradient(#000 80%,transparent);mask:linear-gradient(#000 80%,transparent)}.yc-song-b{margin-top:2px}}
+@media(max-height:740px){.call.yc-song-on .subs{min-height:106px}.yc-song-t{margin-bottom:4px}.yc-song-l{height:44px;-webkit-mask:linear-gradient(#000 80%,transparent);mask:linear-gradient(#000 80%,transparent)}.yc-song-b{margin-top:2px}}
 @media(prefers-reduced-motion:reduce){
   .yc-song,.yc-song-r,.yc-ln,.yc-song-b,.yc-song-t b,.yc-song-l,.call.yc-on .subs,.call.yc-song-on .subs{transition:none;animation:none}
   .yc-note,.yc-song-t i,.call.yc-sing .top>div:first-child::after,.call.yc-singing .top>div:first-child::before{animation:none}

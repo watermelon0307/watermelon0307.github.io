@@ -1495,7 +1495,7 @@
   function sttCloud() { try { var Y = (window.top && window.top.YWSTT) || (window.parent && window.parent.YWSTT); return Y && Y.use() ? Y : null; } catch (e) { return null; } }
   function micHint(code) {
     var h = null; try { var T = window.top || window.parent; h = T && T.YWVoiceHint ? T.YWVoiceHint(code) : null; } catch (e) { h = null; }
-    return h ? h.title + '：' + h.body : ({ 'not-allowed': '麥克風沒有開放權限，請到瀏覽器或系統設定允許', 'service-not-allowed': '麥克風沒有開放權限，請到瀏覽器或系統設定允許', 'audio-capture': '找不到麥克風', network: '語音辨識連不上', unsupported: '這個瀏覽器不支援語音辨識', insecure: '要在 https 底下才能用麥克風' }[code] || '語音輸入無法使用');
+    return h ? h.title + '：' + h.body : ({ 'not-allowed': '麥克風沒有開放權限，請到瀏覽器或系統設定允許', 'service-not-allowed': '麥克風沒有開放權限，請到瀏覽器或系統設定允許', 'audio-capture': '找不到麥克風', network: '聽寫連不上', unsupported: '這個瀏覽器不能聽寫', insecure: '要在 https 底下才能用麥克風' }[code] || '語音輸入無法使用');
   }
   function micLang() { var v = ''; try { v = localStorage.getItem('yw_asr_lang') || ''; } catch (e) { v = ''; } return v || 'zh-TW'; }
   // 口語的座號（三號、十二号、3号）換成遊戲裡的寫法（3 號），AI 才聽得懂在說誰；中文字之間多出來的空白拿掉
@@ -1584,7 +1584,7 @@
         var d = (ev && ev.detail) || {};
         if (d.state === 'speaking') MIC.live = '…';
         else if (d.state === 'listening') { if (MIC.live === '…') { MIC.pend++; MIC.live = ''; } }
-        else if (d.state === 'error') { if (d.error === 'network') toast('語音辨識連不上，這一句沒有收到'); else { micFail(d.error); return; } }
+        else if (d.state === 'error') { if (d.error === 'network') toast('聽寫連不上，這一句沒有收到'); else { micFail(d.error); return; } }
         micPaint();
       };
       try { window.top.document.addEventListener('yw-asr-status', onSt); MIC.unsub = function () { try { window.top.document.removeEventListener('yw-asr-status', onSt); } catch (e) { /* 略過 */ } }; } catch (e) { MIC.unsub = null; }

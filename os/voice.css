@@ -2,13 +2,13 @@
    這一頁所有顏色都走變數（--ink／--sub／--dim／--line／--accent／--accent-ink／--bar／--glass），不寫死藍紫色。
    動效只動 transform 與 opacity；沒有毛玻璃。 */
 
-#airoot { --ease: cubic-bezier(.2, .9, .2, 1); --spring: cubic-bezier(.3, 1.25, .5, 1); --tint: rgba(255, 255, 255, .07); }
+#airoot { --ease: cubic-bezier(.2, .9, .2, 1); --spring: cubic-bezier(.3, 1.1, .5, 1); --tint: rgba(255, 255, 255, .07); }
 @supports (background: color-mix(in srgb, red 10%, transparent)) {
   #airoot { --tint: color-mix(in srgb, var(--accent) 15%, transparent); }
 }
 
 /* ---------- 兩層畫面：第一層往左退一點變暗，第二層從右邊推進來 ---------- */
-.vscr { position: absolute; inset: 0; overflow: hidden; transition: transform .48s var(--ease), opacity .48s var(--ease); will-change: transform; }
+.vscr { position: absolute; inset: 0; overflow: hidden; transition: transform .42s var(--ease), opacity .42s var(--ease); will-change: transform; }
 .vscr.under { transform: translate3d(-22%, 0, 0); opacity: .35; pointer-events: none; }
 .vsub { z-index: 5; background: inherit; transform: translate3d(100%, 0, 0); box-shadow: -30px 0 60px -30px rgba(0, 0, 0, .7); }
 .vsub[hidden] { display: none; }
@@ -24,14 +24,14 @@
 .vfoot { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; gap: 10px; padding: 14px 16px calc(env(safe-area-inset-bottom, 0px) + 22px); background: var(--bar); }
 .vfoot[hidden] { display: none; }
 .vfoot::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 22px; background: linear-gradient(transparent, var(--bar)); pointer-events: none; }
-.vfoot .btn { flex: 1; min-height: 50px; border-radius: 25px; font-size: 15px; }
+.vfoot .btn { flex: 1; min-height: 52px; border-radius: 26px; font-size: 16px; }
 .vfoot .btn.p { flex: 1.5; }
 
 /* ---------- 共用小元件 ---------- */
 .vgap { height: 22px; }
-.vlead { margin: 4px 6px 16px; font-size: 13.5px; line-height: 1.7; color: var(--sub); text-wrap: pretty; }
-.vnote { margin: 12px 6px 0; font-size: 12.5px; line-height: 1.7; color: var(--dim); text-wrap: pretty; }
-.vtext { min-height: 44px; padding: 0 10px; font-size: 13.5px; font-weight: 700; color: var(--accent); }
+.vlead { margin: 4px 6px 16px; font-size: 14px; line-height: 1.7; color: var(--sub); text-wrap: pretty; }
+.vnote { margin: 12px 6px 0; font-size: 12px; line-height: 1.7; color: var(--dim); text-wrap: pretty; }
+.vtext { min-height: 48px; padding: 0 10px; font-size: 14px; font-weight: 700; color: var(--accent); }
 .vtext.bad { color: var(--bad); }
 .vcenter { display: flex; justify-content: center; margin-top: 18px; }
 
@@ -45,8 +45,8 @@
 .vrow + .vrow, .vrow + .vswr, .vswr + .vrow, .vswr + .vswr, .vblock + .vrow, .vrow + .vblock, .vblock + .vblock, .vswr + .vblock, .vblock + .vswr { box-shadow: inset 0 1px 0 var(--line); }
 button.vrow:active { background-color: rgba(255, 255, 255, .05); }
 .vrow .t { flex: 1; min-width: 0; }
-.vrow .t b { display: block; font-size: 15.5px; font-weight: 700; line-height: 1.35; }
-.vrow .t small { display: block; margin-top: 1px; font-size: 12.5px; line-height: 1.45; color: var(--sub); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vrow .t b { display: block; font-size: 16px; font-weight: 700; line-height: 1.35; }
+.vrow .t small { display: block; margin-top: 1px; font-size: 12px; line-height: 1.45; color: var(--sub); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .vrow .t small.wrap { white-space: normal; }
 .vrow .val { flex: none; max-width: 150px; font-size: 14px; font-weight: 650; color: var(--sub); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .vrow .val.act { color: var(--accent); font-weight: 750; }
@@ -58,19 +58,20 @@ button.vrow:active { background-color: rgba(255, 255, 255, .05); }
 /* 開關那一列（整列都點得到） */
 .vswr { display: flex; align-items: center; gap: 14px; min-height: 66px; padding: 11px 14px 11px 16px; cursor: pointer; }
 .vswr span { flex: 1; min-width: 0; }
-.vswr b { display: block; font-size: 15.5px; font-weight: 700; line-height: 1.35; }
-.vswr small { display: block; margin-top: 1px; font-size: 12.5px; line-height: 1.5; color: var(--sub); text-wrap: pretty; }
+.vswr b { display: block; font-size: 16px; font-weight: 700; line-height: 1.35; }
+.vswr small { display: block; margin-top: 1px; font-size: 12px; line-height: 1.5; color: var(--sub); text-wrap: pretty; }
 
 /* 卡片裡一塊自由排版的區域（滑桿、分段） */
 .vblock { padding: 14px 16px 16px; }
-.vblock > .lab { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 15.5px; font-weight: 700; }
+.vblock > .lab { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 16px; font-weight: 700; }
 .vblock > .lab output, .vblock > .lab em { font-style: normal; font-size: 14px; font-weight: 650; color: var(--sub); font-variant-numeric: tabular-nums; }
-.vblock > .hint { margin: 10px 2px 0; font-size: 12.5px; line-height: 1.6; color: var(--sub); min-height: 20px; text-wrap: pretty; }
+.vblock > .hint { margin: 10px 2px 0; font-size: 12px; line-height: 1.6; color: var(--sub); min-height: 20px; text-wrap: pretty; }
 .vblock.off { opacity: .45; pointer-events: none; }
 
 /* 滑桿：細軌道＋白色圓鈕，已選的那一段是主題色 */
 .vslw { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
-.vslw > i { flex: none; font-style: normal; font-size: 12px; color: var(--dim); }
+.vslw > i { flex: none; width: 4em; font-style: normal; font-size: 12px; color: var(--dim); }
+.vslw > i:last-child { text-align: right; }
 #airoot input[type="range"] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; width: 100%; height: 44px; margin: 0; padding: 0; background: transparent; cursor: pointer; --p: 50%; }
 #airoot input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--accent) var(--p), rgba(255, 255, 255, .15) var(--p)); }
 #airoot input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 26px; height: 26px; margin-top: -10px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .45), 0 0 0 .5px rgba(0, 0, 0, .25); transition: transform .18s var(--spring); }
@@ -83,7 +84,7 @@ button.vrow:active { background-color: rgba(255, 255, 255, .05); }
 .vsg { position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); padding: 4px; border-radius: 18px; background: rgba(0, 0, 0, .28); box-shadow: inset 0 0 0 1px var(--line); }
 .vsg::before { content: ""; position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / var(--n)); border-radius: 14px; background: var(--accent); transform: translate3d(calc(var(--i) * 100%), 0, 0); transition: transform .42s var(--spring); }
 .vsg[data-none]::before { opacity: 0; }
-.vsg button { position: relative; z-index: 1; min-height: 44px; padding: 4px 6px; border-radius: 14px; font-size: 13.5px; font-weight: 750; line-height: 1.25; color: var(--sub); transition: color .25s; }
+.vsg button { position: relative; z-index: 1; min-height: 48px; padding: 4px 6px; border-radius: 14px; font-size: 14px; font-weight: 750; line-height: 1.25; color: var(--sub); transition: color .25s; }
 .vsg button[aria-pressed="true"] { color: var(--accent-ink); }
 .vsg button[disabled] { opacity: .4; cursor: default; }
 .vblock .vsg { margin-top: 10px; }
@@ -95,7 +96,7 @@ button.vrow:active { background-color: rgba(255, 255, 255, .05); }
 #airoot .inp input { height: 50px; font-size: 16px; }
 .vta { display: block; width: 100%; min-height: 96px; padding: 12px 14px; border: 0; border-radius: 14px; resize: none; font: inherit; font-size: 16px; line-height: 1.6; outline: none; }
 .vfld { display: block; margin-top: 14px; }
-.vfld > span { display: block; margin: 0 2px 7px; font-size: 13px; font-weight: 700; color: var(--sub); }
+.vfld > span { display: block; margin: 0 2px 7px; font-size: 14px; font-weight: 700; color: var(--sub); }
 .vfldrow { display: flex; gap: 8px; align-items: stretch; }
 .vfldrow .inp { flex: 1; min-width: 0; }
 .vfldrow .btn { flex: none; min-height: 50px; padding: 0 16px; border-radius: 14px; }
@@ -103,7 +104,7 @@ button.vrow:active { background-color: rgba(255, 255, 255, .05); }
 #airoot .inp.has-eye input { padding-right: 50px; }
 
 /* 一句話的結果（查到了、沒查到、已連接） */
-.vres { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; padding: 12px 14px; border-radius: 16px; font-size: 13.5px; line-height: 1.6; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--line); text-wrap: pretty; }
+.vres { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; padding: 12px 14px; border-radius: 16px; font-size: 14px; line-height: 1.6; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--line); text-wrap: pretty; }
 .vres svg { width: 18px; height: 18px; flex: none; margin-top: 2px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .vres.ok svg { color: var(--mint); }
 .vres.bad svg { color: var(--bad); }
@@ -113,7 +114,7 @@ button.vrow:active { background-color: rgba(255, 255, 255, .05); }
 
 /* 小標籤按鈕（建議的名字、服務篩選） */
 .vchips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.vchip { min-height: 44px; padding: 0 15px; border-radius: 22px; font-size: 13.5px; font-weight: 700; color: var(--sub); background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--line); transition: transform .15s, color .2s, box-shadow .2s; }
+.vchip { min-height: 44px; padding: 0 15px; border-radius: 22px; font-size: 14px; font-weight: 700; color: var(--sub); background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--line); transition: transform .15s, color .2s, box-shadow .2s; }
 .vchip:active { transform: scale(.96); }
 .vchip[aria-pressed="true"] { color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--accent); }
 
@@ -123,7 +124,7 @@ button.vrow:active { background-color: rgba(255, 255, 255, .05); }
 .vav::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--accent); opacity: 0; transform: scale(.9); transition: opacity .3s, transform .4s var(--ease); pointer-events: none; }
 .vav.lg { width: 88px; height: 88px; font-size: 32px; }
 .vav.lg::after { inset: -6px; }
-.vav.sm { width: 38px; height: 38px; font-size: 15px; }
+.vav.sm { width: 38px; height: 38px; font-size: 14px; }
 /* 正在說話：外圈亮起來，再有一圈往外淡出的波紋 */
 .speaking .vav::after, .vav.speaking::after { opacity: 1; transform: none; }
 .speaking .vav::before, .vav.speaking::before { content: ""; position: absolute; inset: -4px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--accent); animation: vripple 1.8s cubic-bezier(.2, .6, .3, 1) infinite; pointer-events: none; }
@@ -132,27 +133,27 @@ button.vrow:active { background-color: rgba(255, 255, 255, .05); }
 
 /* ---------- 第一層：角色的聲音 ---------- */
 .vcast { overflow: hidden; }
-.vc { display: flex; align-items: center; min-height: 74px; padding: 0 8px 0 0; }
+.vc { display: flex; align-items: center; min-height: 74px; padding: 0 14px 0 0; }
 .vc + .vc { box-shadow: inset 0 1px 0 var(--line); }
 .vc-main { flex: 1; min-width: 0; min-height: 74px; display: flex; align-items: center; gap: 14px; padding: 12px 6px 12px 16px; text-align: left; border-radius: 20px; transition: background-color .2s; }
 .vc-main:active { background-color: rgba(255, 255, 255, .05); }
 .vc-main .t { flex: 1; min-width: 0; }
 .vc-main .t b { display: block; font-size: 16px; font-weight: 750; line-height: 1.35; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.vc-main .t small { display: flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--sub); }
+.vc-main .t small { display: flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 14px; line-height: 1.4; color: var(--sub); }
 .vc-main .t small span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .vc-main .t small.warn { color: var(--warn); }
 .vc-main .t small.own { color: var(--ink); }
 .vc-main .t small.own span { opacity: .82; }
 .vc-main .t small.own svg { color: var(--accent); }
 .vc-main .t small svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.vmore { width: 100%; min-height: 52px; font-size: 13.5px; font-weight: 700; color: var(--accent); box-shadow: inset 0 1px 0 var(--line); }
+.vmore { width: 100%; min-height: 52px; font-size: 14px; font-weight: 700; color: var(--accent); box-shadow: inset 0 1px 0 var(--line); }
 
 /* 試聽鈕：平常是播放、等合成時轉圈、播放中是三條會動的線（點了就停） */
-.vpl { position: relative; width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--ink); background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px var(--line); transition: transform .15s, background-color .25s, color .25s, box-shadow .25s; }
+.vpl { position: relative; width: 48px; height: 48px; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--ink); background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px var(--line); transition: transform .15s, background-color .25s, color .25s, box-shadow .25s; }
 .vpl:active { transform: scale(.92); }
 .vpl svg { width: 16px; height: 16px; fill: currentColor; stroke: none; margin-left: 2px; }
 .vpl .eq, .vpl .spin { display: none; }
-.vpl[data-st="load"] svg, .vpl[data-st="play"] svg { display: none; }
+#airoot .vpl[data-st="load"] svg, #airoot .vpl[data-st="play"] svg { display: none; }
 .vpl[data-st="load"] .spin { display: block; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: vspin .8s linear infinite; }
 .vpl[data-st="play"] { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
 .vpl[data-st="play"] .eq { display: flex; align-items: center; gap: 3px; height: 16px; }
@@ -162,12 +163,15 @@ button.vrow:active { background-color: rgba(255, 255, 255, .05); }
 @keyframes veq { 0%, 100% { transform: scaleY(.35); } 50% { transform: scaleY(1); } }
 @keyframes vspin { to { transform: rotate(360deg); } }
 .vpl.sm { width: 44px; height: 44px; background: transparent; }
+/* 挑聲音清單裡的小試聽鈕：播放中也留著圓形（主題色實心），不會只剩一組飄著的線 */
+.vpl.sm[data-st="play"] { background: var(--accent); box-shadow: none; }
+.vpl.sm[data-st="load"] { box-shadow: inset 0 0 0 1px var(--line); }
 
 .vempty { padding: 34px 22px 30px; text-align: center; }
 .vempty .vtile { width: 52px; height: 52px; border-radius: 17px; margin: 0 auto 14px; }
 .vempty .vtile svg { width: 26px; height: 26px; }
 .vempty b { display: block; font-size: 16px; font-weight: 800; }
-.vempty p { margin: 6px auto 18px; max-width: 280px; font-size: 13.5px; line-height: 1.7; color: var(--sub); text-wrap: pretty; }
+.vempty p { margin: 6px auto 18px; max-width: 280px; font-size: 14px; line-height: 1.7; color: var(--sub); text-wrap: pretty; }
 .vempty .btn { min-width: 168px; min-height: 48px; border-radius: 24px; }
 
 /* ---------- 某位角色的聲音 ---------- */
@@ -185,25 +189,25 @@ button.vrow:active { background-color: rgba(255, 255, 255, .05); }
 .vquote .arr:active { transform: scale(.9); color: var(--ink); }
 .vquote .arr svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .vquote .arr[hidden] { display: block; visibility: hidden; }
-.vline { flex: 1; min-width: 0; min-height: 84px; margin: 0; padding: 0 2px; display: grid; place-items: center; font-family: var(--serif); font-size: 17px; line-height: 1.75; letter-spacing: .03em; color: var(--ink); text-wrap: pretty; overflow-wrap: anywhere; }
+.vline { flex: 1; min-width: 0; min-height: 84px; margin: 0; padding: 0 2px; display: grid; place-items: center; font-family: var(--serif); font-size: 17px; line-height: 1.75; letter-spacing: .03em; color: var(--ink); text-wrap: balance; overflow-wrap: anywhere; }
 .vline span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .vline.flip span { animation: vflip .36s var(--ease) both; }
 @keyframes vflip { from { opacity: 0; transform: translate3d(0, 6px, 0); } to { opacity: 1; transform: none; } }
 .vpips { display: flex; justify-content: center; gap: 6px; height: 6px; margin-top: 8px; }
 .vpips i { width: 6px; height: 6px; border-radius: 50%; background: var(--dim); opacity: .45; transition: opacity .25s, transform .3s var(--spring); }
 .vpips i.on { opacity: 1; background: var(--accent); transform: scale(1.25); }
-.vlisten { min-width: 172px; min-height: 52px; margin-top: 18px; padding: 0 26px; border-radius: 26px; font-size: 15.5px; }
+.vlisten { min-width: 172px; min-height: 52px; margin-top: 18px; padding: 0 26px; border-radius: 26px; font-size: 16px; }
 #airoot .vlisten svg { width: 15px; height: 15px; fill: currentColor; stroke: none; }
 .vlisten .spin { width: 17px; height: 17px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent-ink) 30%, transparent); border-top-color: var(--accent-ink); animation: vspin .8s linear infinite; }
 .vhero .vtext { margin-top: 4px; color: var(--sub); }
 
-.vwarn { display: flex; gap: 10px; align-items: flex-start; padding: 13px 14px 6px; font-size: 13px; line-height: 1.65; color: var(--ink); box-shadow: inset 0 1px 0 var(--line); text-wrap: pretty; }
+.vwarn { display: flex; gap: 10px; align-items: flex-start; padding: 13px 14px 6px; font-size: 14px; line-height: 1.65; color: var(--ink); box-shadow: inset 0 1px 0 var(--line); text-wrap: pretty; }
 .vwarn svg { width: 18px; height: 18px; flex: none; margin-top: 2px; fill: none; stroke: var(--warn); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .vwarn .vtext { display: block; margin: 0 0 0 -10px; }
 .vunsaved { font-size: 12px; font-weight: 700; color: var(--warn); }
 
 /* 進階：點一下展開（grid 動畫，不量高度） */
-.vadv-h { width: 100%; min-height: 58px; display: flex; align-items: center; gap: 12px; padding: 0 14px 0 16px; font-size: 15.5px; font-weight: 700; text-align: left; }
+.vadv-h { width: 100%; min-height: 58px; display: flex; align-items: center; gap: 12px; padding: 0 14px 0 16px; font-size: 16px; font-weight: 700; text-align: left; }
 .vadv-h span { flex: 1; }
 .vadv-h .vchev { transition: transform .35s var(--ease); }
 .vadv-h[aria-expanded="true"] .vchev { transform: rotate(90deg); }
@@ -221,14 +225,14 @@ button.vrow:active { background-color: rgba(255, 255, 255, .05); }
 .vsheet .x { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--sub); background: rgba(255, 255, 255, .06); }
 .vsheet .x svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
 .vsheet .vbody { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 2px 18px; overscroll-behavior: contain; }
-.vsheet .vbody > p { margin: 0 4px 12px; font-size: 13.5px; line-height: 1.7; color: var(--sub); text-wrap: pretty; overflow-wrap: anywhere; }
+.vsheet .vbody > p { margin: 0 4px 12px; font-size: 14px; line-height: 1.7; color: var(--sub); text-wrap: pretty; overflow-wrap: anywhere; }
 .vsheet .vfootbar { display: flex; gap: 10px; padding: 12px 2px calc(env(safe-area-inset-bottom, 0px) + 20px); box-shadow: 0 -1px 0 var(--line); }
 #airoot .vsheet .vfootbar .btn { flex: 1; width: auto; margin: 0; justify-content: center; min-height: 50px; border-radius: 25px; padding: 0 16px; }
 #airoot .vsheet .vstack .btn { width: 100%; margin: 10px 0 0; justify-content: center; min-height: 50px; border-radius: 25px; }
 .vsheet .vstack { padding: 4px 2px calc(env(safe-area-inset-bottom, 0px) + 20px); }
 #airoot .vsheet .vfldrow .btn { width: auto; margin: 0; min-height: 50px; border-radius: 14px; justify-content: center; }
 #airoot .vsheet .vempty .btn { width: auto; margin: 0; justify-content: center; }
-.vsheet .rdel { min-height: 44px; padding: 0 12px; font-size: 13.5px; font-weight: 700; color: var(--bad); }
+.vsheet .rdel { min-height: 44px; padding: 0 12px; font-size: 14px; font-weight: 700; color: var(--bad); }
 
 /* 選項清單（語言、道別時間、挑聲音） */
 .vopts { border-radius: 20px; background: rgba(255, 255, 255, .04); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
@@ -236,33 +240,33 @@ button.vrow:active { background-color: rgba(255, 255, 255, .05); }
 .vopt + .vopt { box-shadow: inset 0 1px 0 var(--line); }
 .vopt:active { background-color: rgba(255, 255, 255, .05); }
 .vopt .t { flex: 1; min-width: 0; }
-.vopt .t b { display: block; font-size: 15.5px; font-weight: 700; line-height: 1.35; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.vopt .t small { display: block; font-size: 12.5px; color: var(--sub); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vopt .t b { display: block; font-size: 16px; font-weight: 700; line-height: 1.35; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vopt .t small { display: block; font-size: 12px; color: var(--sub); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .vopt .ck { width: 22px; height: 22px; flex: none; fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transform: scale(.6); transition: opacity .2s, transform .3s var(--spring); }
 .vopt[aria-checked="true"] .ck { opacity: 1; transform: none; }
 .vopt[aria-checked="true"] .t b { color: var(--accent); }
 .vopt.voice { min-height: 66px; padding-left: 8px; }
-.vsubh { margin: 18px 6px 8px; font-size: 13px; font-weight: 800; color: var(--sub); }
+.vsubh { margin: 18px 6px 8px; font-size: 14px; font-weight: 800; color: var(--sub); }
 .vsubh:first-child { margin-top: 4px; }
 .vsearch { position: relative; margin: 12px 0 0; }
 .vsearch svg { position: absolute; left: 14px; top: 16px; width: 18px; height: 18px; fill: none; stroke: var(--dim); stroke-width: 2; stroke-linecap: round; pointer-events: none; }
 #airoot .vsearch input { width: 100%; height: 50px; padding: 0 14px 0 42px; border: 0; border-radius: 14px; background: rgba(0, 0, 0, .3); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font-size: 16px; outline: none; }
-.vload { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 120px; font-size: 13.5px; color: var(--sub); }
+.vload { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 120px; font-size: 14px; color: var(--sub); }
 .vload i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: vspin .8s linear infinite; }
 .vcode { margin-top: 14px; border-radius: 20px; background: rgba(255, 255, 255, .04); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
 .vcode .in { padding: 0 14px 16px; }
-.vcode .in > p { margin: 0 2px; font-size: 12.5px; line-height: 1.65; color: var(--sub); text-wrap: pretty; }
+.vcode .in > p { margin: 0 2px; font-size: 12px; line-height: 1.65; color: var(--sub); text-wrap: pretty; }
 
 /* ---------- 麥克風與聽寫 ---------- */
 .vstatus { display: flex; align-items: flex-start; gap: 12px; margin: 2px 4px 18px; }
 .vstatus .t b { display: block; font-size: 17px; font-weight: 800; line-height: 1.4; }
-.vstatus .t p { margin: 3px 0 0; font-size: 13.5px; line-height: 1.65; color: var(--sub); text-wrap: pretty; }
+.vstatus .t p { margin: 3px 0 0; font-size: 14px; line-height: 1.65; color: var(--sub); text-wrap: pretty; }
 .vtest { padding: 18px 16px 16px; }
 .vmeter { display: flex; align-items: center; gap: 3px; height: 46px; padding: 0 2px; }
 .vmeter i { flex: 1; min-width: 2px; height: 46px; border-radius: 2px; background: var(--dim); opacity: .35; transform: scaleY(.09); transition: transform .08s linear, opacity .2s, background-color .2s; }
 .vmeter.on i { background: var(--accent); opacity: 1; }
-.vheard { min-height: 54px; margin-top: 14px; padding: 13px 14px; border-radius: 16px; background: rgba(0, 0, 0, .26); box-shadow: inset 0 0 0 1px var(--line); font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
-.vheard .ph { color: var(--dim); font-size: 13.5px; }
+.vheard { min-height: 54px; margin-top: 14px; padding: 13px 14px; border-radius: 16px; background: rgba(0, 0, 0, .26); box-shadow: inset 0 0 0 1px var(--line); font-size: 16px; line-height: 1.6; overflow-wrap: anywhere; }
+.vheard .ph { color: var(--dim); font-size: 14px; }
 .vheard i { font-style: normal; color: var(--sub); }
 .vtest .btn { width: 100%; min-height: 50px; margin-top: 14px; border-radius: 25px; }
 
@@ -271,12 +275,12 @@ button.vrow:active { background-color: rgba(255, 255, 255, .05); }
 .vstrip::-webkit-scrollbar { display: none; }
 .vsing { flex: none; width: 88px; min-height: 124px; padding: 12px 4px 10px; border-radius: 22px; display: flex; flex-direction: column; align-items: center; gap: 8px; transition: transform .18s, background-color .2s; }
 .vsing:active { transform: scale(.95); background-color: rgba(255, 255, 255, .05); }
-.vsing .vav { width: 60px; height: 60px; font-size: 22px; }
-.vsing b { max-width: 80px; font-size: 13.5px; font-weight: 750; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.vsing small { margin-top: -6px; font-size: 11.5px; color: var(--sub); }
+.vsing .vav { width: 60px; height: 60px; font-size: 17px; }
+.vsing b { max-width: 80px; font-size: 14px; font-weight: 750; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vsing small { margin-top: -6px; max-width: 84px; font-size: 12px; color: var(--sub); text-align: center; line-height: 1.35; }
 
 /* ---------- 鈴聲（原本的版面，顏色與頂欄跟主題） ---------- */
-.rdnd { margin: 0 4px 10px; padding: 10px 14px; border-radius: 14px; font-size: 13px; line-height: 1.6; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.rdnd { margin: 0 4px 10px; padding: 10px 14px; border-radius: 14px; font-size: 14px; line-height: 1.6; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
 .rslots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; }
 .rslot { position: relative; min-height: 84px; padding: 12px 14px; border-radius: 19px; text-align: left; transition: background .2s, box-shadow .2s; }
 .rslot em { display: block; font-style: normal; font-size: 12px; font-weight: 700; color: var(--dim); }
@@ -295,42 +299,42 @@ button.vrow:active { background-color: rgba(255, 255, 255, .05); }
 .rwv rect.past { fill: var(--accent); }
 .rtone.on .rwave { color: var(--accent); }
 .rt { flex: 1; min-width: 0; }
-.rt b { display: block; font-size: 15px; font-weight: 750; }
-.rnow { margin-left: 8px; font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--accent); }
+.rt b { display: block; font-size: 16px; font-weight: 750; }
+.rnow { margin-left: 8px; font-style: normal; font-size: 12px; font-weight: 700; color: var(--accent); }
 .rt small { display: block; font-size: 12px; color: var(--sub); line-height: 1.45; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .rplay { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
 .rplay svg { width: 15px; height: 15px; fill: currentColor; stroke: none; }
 .rtone.pv .rplay, .rcu .rplay.on { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
-.rsub { margin: 22px 6px 8px; font-size: 13px; font-weight: 800; color: var(--sub); }
+.rsub { margin: 22px 6px 8px; font-size: 14px; font-weight: 800; color: var(--sub); }
 .rcus { padding: 6px 10px 12px; }
 .rcu { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 4px 0; }
 .rcu + .rcu { box-shadow: inset 0 1px 0 var(--line); }
 .rcu-t { flex: 1; min-width: 0; text-align: left; padding: 8px 0; min-height: 44px; }
-.rcu-t b { display: block; font-size: 15px; font-weight: 750; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rcu-t b { display: block; font-size: 16px; font-weight: 750; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .rcu-t small { display: block; font-size: 12px; color: var(--sub); }
 .rcu.on .rcu-t small { color: var(--accent); }
 .rmore { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--sub); }
 .rmore svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.rempty { margin: 10px 6px 4px; font-size: 13px; line-height: 1.6; color: var(--sub); }
+.rempty { margin: 10px 6px 4px; font-size: 14px; line-height: 1.6; color: var(--sub); }
 .rrow2 { display: flex; gap: 8px; margin-top: 10px; }
 .rrow2 .btn { flex: 1; min-height: 46px; cursor: pointer; }
 .rset { padding: 4px 16px 14px; }
 .rsw { display: flex; align-items: center; gap: 12px; min-height: 58px; cursor: pointer; }
 .rsw + .rsw { box-shadow: inset 0 1px 0 var(--line); }
 .rsw span { flex: 1; min-width: 0; }
-.rsw b { display: block; font-size: 14.5px; font-weight: 700; }
+.rsw b { display: block; font-size: 14px; font-weight: 700; }
 .rsw small { display: block; font-size: 12px; color: var(--dim); line-height: 1.45; }
 .rvol { display: flex; align-items: center; gap: 12px; padding-top: 8px; box-shadow: inset 0 1px 0 var(--line); }
-.rvol span { font-size: 14.5px; font-weight: 700; }
-.rvol output { width: 30px; text-align: right; font-size: 13px; font-weight: 750; color: var(--ink); font-variant-numeric: tabular-nums; }
+.rvol span { font-size: 14px; font-weight: 700; }
+.rvol output { width: 30px; text-align: right; font-size: 14px; font-weight: 750; color: var(--ink); font-variant-numeric: tabular-nums; }
 .rchar { width: 100%; min-height: 68px; display: flex; align-items: center; gap: 12px; padding: 11px 14px; text-align: left; }
 .rchar + .rchar { box-shadow: inset 0 1px 0 var(--line); }
 .rchar .t { flex: 1; min-width: 0; }
-.rchar .t b { display: block; font-size: 15px; font-weight: 750; line-height: 1.35; }
+.rchar .t b { display: block; font-size: 16px; font-weight: 750; line-height: 1.35; }
 .rchar .t span { display: block; font-size: 12px; color: var(--sub); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .rchar .rchev { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--dim); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .vrange { display: flex; align-items: center; gap: 12px; }
-.vrange output { width: 48px; flex: none; text-align: right; font-size: 13px; font-weight: 750; color: var(--ink); font-variant-numeric: tabular-nums; }
+.vrange output { width: 48px; flex: none; text-align: right; font-size: 14px; font-weight: 750; color: var(--ink); font-variant-numeric: tabular-nums; }
 .fld > span { color: var(--sub); }
 /* 編輯自訂鈴聲：波形＋可拖的選取區 */
 .rwf { position: relative; height: 84px; border-radius: 14px; background: rgba(0, 0, 0, .3); box-shadow: inset 0 0 0 1px var(--line); touch-action: none; overflow: hidden; margin-top: 6px; }
@@ -354,3 +358,54 @@ button.vrow:active { background-color: rgba(255, 255, 255, .05); }
 
 /* 貼上的聲音代碼：預設遮住（不用密碼欄，免得瀏覽器跳出儲存密碼） */
 #airoot input.mask { -webkit-text-security: disc; }
+
+/* ---------- 字級收斂：ai.css 共用元件在這一頁也照 12／14／16／17 ---------- */
+#airoot.vroot .bar h1 { font-size: 17px; }
+#airoot.vroot .sec { font-size: 14px; }
+#airoot.vroot .note { font-size: 12px; }
+#airoot.vroot .fld > span { font-size: 14px; }
+#airoot.vroot .prow .t b { font-size: 16px; }
+#airoot.vroot .prow .t .s, #airoot.vroot .empty { font-size: 14px; }
+#airoot.vroot .toast { font-size: 14px; }
+#airoot.vroot .sheet p { font-size: 14px; }
+/* iPad 橫放時整頁會縮到 0.93 倍：頂欄的返回鍵看起來不變，可以點的範圍放大到 48px 以上 */
+#airoot.vroot .pill { position: relative; }
+#airoot.vroot .pill::after { content: ""; position: absolute; inset: -4px -2px; }
+.vquote .arr { width: 48px; height: 48px; }
+
+/* ---------- 一句總的說明＋一顆按鈕（聲音服務沒連上、唱歌要 ElevenLabs） ---------- */
+.vnotice { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; margin: 6px 0 4px; padding: 14px 14px 14px 16px; }
+.vnotice p { flex: 1 1 calc(100% - 50px); min-width: 0; margin: 0; font-size: 14px; line-height: 1.6; color: var(--ink); text-wrap: pretty; }
+#airoot .vnotice .btn { flex: none; margin-left: 50px; min-height: 44px; padding: 0 16px; border-radius: 22px; }
+.vnotice .vtile { width: 38px; height: 38px; }
+#subMain > .vnotice { margin: 0 0 18px; }
+
+/* ---------- 讀取中的骨架：頭像圓＋兩條線，淡淡地呼吸 ---------- */
+.vsk { padding-left: 16px; gap: 14px; pointer-events: none; }
+.vsk .vav { box-shadow: none; background: rgba(255, 255, 255, .06); }
+.vsk .t { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+.vsk .t i { display: block; height: 12px; width: 38%; border-radius: 6px; background: rgba(255, 255, 255, .07); }
+.vsk .t i + i { width: 62%; height: 10px; opacity: .7; }
+.vsk .vpl { background: rgba(255, 255, 255, .04); box-shadow: none; }
+.vsk { animation: vbreath 1.6s ease-in-out infinite; }
+.vsk + .vsk { animation-delay: .15s; }
+@keyframes vbreath { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+
+/* ---------- 角色頁的「唱歌」 ---------- */
+.vok { margin-left: 2px; font-size: 12px; font-weight: 700; letter-spacing: 0; color: var(--accent); opacity: 0; transition: opacity .25s; }
+.vok.on { opacity: 1; }
+.vsingact { display: flex; flex-direction: column; align-items: stretch; box-shadow: inset 0 1px 0 var(--line); }
+#airoot .vsingact .btn { width: 100%; min-height: 48px; margin: 0; justify-content: center; gap: 8px; border-radius: 24px; background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); color: var(--ink); }
+#airoot .vsingact .btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.vsingact .hint { margin-top: 10px; text-align: center; }
+#singMore > div > .vblock:first-child { box-shadow: inset 0 1px 0 var(--line); }
+
+/* 外框按鈕（次要動作：例如「查這個聲音」，旁邊有主要的「選這個聲音」） */
+#airoot .btn.vghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--accent); }
+
+/* 挑聲音「裝置的聲音」分頁的說明：跟清單裡的字對齊，上面留一點距離 */
+.vsheet .vbody > p.vnote { margin: 14px 16px 0; font-size: 12px; color: var(--dim); }
+
+@media (prefers-reduced-motion: reduce) {
+  .vsk, .vok { animation: none !important; transition: none !important; }
+}

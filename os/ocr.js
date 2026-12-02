@@ -309,7 +309,7 @@
           if (c.engine !== 'vision') setConfig({ engine: 'vision' });
           return { text: tidy(t), engine: 'vision' };
         }, function (e) {
-          if (e.badKey) throw new Error('Google API Key 不對：請到「AI 與語音 → 圖片文字辨識」重新貼一次');
+          if (e.badKey) throw new Error('Google API Key 不對：請到「AI 服務 → 圖片文字辨識」重新貼一次');
           if (e.disabled || e.http === 403 || e.status === 'PERMISSION_DENIED') {
             return viaGemini().catch(function (e2) {
               throw new Error(e.billing

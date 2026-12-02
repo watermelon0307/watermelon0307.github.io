@@ -2,17 +2,17 @@
 
    一頁兩層：
    第一層　角色的聲音（每位角色現在用什麼聲音、可以直接試聽）＋通話／麥克風與聽寫／鈴聲／唱歌／聲音服務 五個入口
-   第二層　#c=<角色 id>　某位角色的聲音：試聽、換聲音、說話的樣子、進階
+   第二層　#c=<角色 id>　某位角色的聲音：試聽、換聲音、說話的樣子、唱歌（唱法、歌手、歌長，存在這台裝置）、進階
    　　　　#call　　　　 通話：低延遲、打斷、等我說完、先應一聲、自己找話說（頻率、多久後道別）、通話後記住你說過的話
    　　　　#mic　　　　　麥克風與聽寫：狀態、測試、辨識方式、雲端服務、辨識語言、辨識時帶上名字
    　　　　#ring　　　　 鈴聲：回鈴／來電、十種系統鈴聲、自訂鈴聲、響鈴方式、角色專屬鈴聲（外殼的 yw-ring.js）
-   　　　　#sing　　　　 唱歌：請 TA 唱一首、一起聽的歌單與播放器、AI 作曲
+   　　　　#sing　　　　 唱歌：請 TA 唱一首（每位角色的唱法寫在頭像下面）、一起聽的歌單與播放器、AI 作曲
    　　　　#services　　 聲音服務：ElevenLabs／Fish Audio 的金鑰、OpenAI 的狀態
 
    規則：任何識別碼都不進畫面
    ・聲音代碼（data.voice.voiceId／voiceIdJa）、模型代號（data.voice.model）、供應商的內部代號只留在 JS 變數裡，
      不寫進 DOM（文字、value、data-*、aria-*、title 都不行）。清單裡的每一列用陣列索引對回去。
-   ・畫面上只有名字：voiceName →「專屬聲音」（官方角色的內建聲音）→「〈名字〉的聲音」。
+   ・畫面上只有名字，格式是「聲音特色・來源」：voiceName／data.voice.desc 的短版 →「內建聲音」（官方角色原本的聲音）→「自訂聲音」。
    ・已存的代碼與金鑰不回顯；要換的時候才出現一個空的、遮罩的欄位，確認之後馬上清空。
    ・錯誤訊息不貼後端或供應商的原文（那段文字常含代碼、模型代號），一律換成人話。
 
@@ -20,6 +20,8 @@
    ・角色的聲音是一組一起決定的設定：改了之後底部「儲存」才亮，離開前沒存會問一次。
      存的時候送完整的 voice 物件（後端是整包取代，少帶一個鍵就等於刪掉）。
    ・通話、麥克風、鈴聲的開關與選項是這台裝置的偏好：改了就存（localStorage／YWRing）。
+   ・角色的唱歌設定（唱法、歌手、歌手描述、聊天與通話中的歌長）也是這台裝置的偏好：改了就存（外殼 yw-sing.js 的
+     YWSing.settings／saveSettings，localStorage warmth.sing.cfg），不跟著「儲存」走，標題旁輕輕顯示「已套用」。
 
    資料
    ・角色：GET /api/characters、PUT /api/characters/:id { data:{ voice } }
@@ -38,7 +40,7 @@
   var LS = (function () { try { return window.localStorage; } catch (e) { return null; } })();
   function lsGet(k) { try { return LS.getItem(k) || ''; } catch (e) { return ''; } }
   function lsSet(k, v) { try { if (v) LS.setItem(k, v); else LS.removeItem(k); } catch (e) { /* 略過 */ } }
-  function hint(code) { try { if (TOP.YWVoiceHint) return TOP.YWVoiceHint(code); } catch (e) { /* 略過 */ } return { title: '語音辨識發生問題', body: '請再試一次，或先改用打字。' }; }
+  function hint(code) { try { if (TOP.YWVoiceHint) return TOP.YWVoiceHint(code); } catch (e) { /* 略過 */ } return { title: '聽寫發生問題', body: '請再試一次，或先改用打字。' }; }
   function clone(o) { return JSON.parse(JSON.stringify(o || {})); }
   function unlock() { try { if (TOP.YWAudioUnlock) TOP.YWAudioUnlock(); } catch (e) { /* 略過 */ } }
 
@@ -83,7 +85,7 @@
     pen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 10.5-10.5-3-3L5 16zM14 7l3 3"/></svg>'
   };
 
-  var state = { loading: true, perm: 'unknown', stt: null, keys: { elevenlabs: false, fish: false, openai: false }, own: { elevenlabs: false, fish: false }, chars: [], npcs: [], builtin: null, showAll: false, showNpc: false, heard: '' };
+  var state = { loading: true, perm: 'unknown', stt: null, keys: { elevenlabs: false, fish: false, openai: false }, own: { elevenlabs: false, fish: false }, chars: [], npcs: [], builtin: null, showAll: false, showNpc: false, heard: '', bad: {} };   // bad：試聽時發現聲音找不到了的角色（換掉之前那一列一直標著）
   var toastT = 0;
   function toast(t) { var el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, 3400); }
 
@@ -136,6 +138,9 @@
     var s = voiceOf(c);
     return !s.voiceName && !s.clonedLabel;
   }
+  /** 角色資料裡對聲音的描述（data.voice.desc）取短版：第一個分句，太長就不用（截一半的描述比沒有更難懂） */
+  function shortDesc(d) { var s = String(d || '').split(/[，,。；;、\n（(]/)[0].trim(); return s && Array.from(s).length <= 14 && !/[A-Za-z]{4}/.test(s) ? s : ''; }
+  /** 聲音的「特色」：自己取的名字 → 描述的短版 →「內建聲音」／「自訂聲音」。整個 App 都叫「內建聲音」 */
   function voiceLabel(c, v) {
     v = v || voiceOf(c);
     var p = v.provider || 'browser';
@@ -143,15 +148,31 @@
     if (p === 'browser') return v.browserVoice ? deviceName(v.browserVoice) : '這台裝置的聲音';
     if (p === 'openai') { var id = String(v.voiceId || OPENAI_VOICES[0]).toLowerCase(); return OPENAI_VOICES.indexOf(id) >= 0 ? cap(id) : 'OpenAI 的聲音'; }
     if (!v.voiceId) return '還沒挑聲音';
-    if (isBuiltin(c, v)) return '專屬聲音';
+    var d = shortDesc(v.desc);
+    if (isBuiltin(c, v)) return d || '內建聲音';
     if (v.clonedLabel) return '用錄音做的聲音';
-    return c.name + '的聲音';
+    return d || '自訂聲音';
   }
+  /** 聲音的「來源」（短）：內建聲音／ElevenLabs／這台裝置 */
+  function sourceName(c, v) {
+    var p = v.provider || 'browser';
+    if (p === 'browser') return '這台裝置';
+    if (p !== 'openai' && !v.voiceId) return '';
+    if (isBuiltin(c, v)) return '內建聲音';
+    return PROV[p] || '雲端';
+  }
+  /** 第一層每位角色的副標：「聲音特色・來源」（兩個一樣就只寫一個） */
+  function castLine(c, v) {
+    var n = voiceLabel(c, v), s = sourceName(c, v);
+    if (!s || n === s || n === '這台裝置的聲音') return n;
+    return n + '・' + s;
+  }
+  /** 角色頁「聲音」那一列的小字 */
   function sourceLabel(c, v) {
     var p = v.provider || 'browser';
     if (p === 'browser') return v.browserVoice ? '這台裝置的聲音' : '跟著這台裝置，換一台聽起來會不一樣';
     if (p !== 'openai' && !v.voiceId) return '挑一個聲音，TA 才有自己的聲線';
-    if (isBuiltin(c, v)) return '內建，專門替' + c.name + '準備的';
+    if (isBuiltin(c, v)) return (voiceLabel(c, v) === '內建聲音' ? '' : '內建聲音・') + '專門替' + c.name + '準備的';
     if (v.clonedLabel && !v.voiceName) return '用你上傳的錄音做的';
     return '來自 ' + (PROV[p] || '雲端');
   }
@@ -276,7 +297,7 @@
     sub.classList.remove('on'); hub.classList.remove('under');
     hub.removeAttribute('aria-hidden');
     clearTimeout(subT);
-    subT = setTimeout(function () { if (!stack.length) { sub.hidden = true; $('#subMain').innerHTML = ''; setFoot(''); } }, 520);
+    subT = setTimeout(function () { if (!stack.length) { sub.hidden = true; $('#subMain').innerHTML = ''; subDrawn = ''; setFoot(''); } }, 520);
   }
   /** 進到第二層的某個畫面 */
   function push(r, opt) {
@@ -287,9 +308,11 @@
     stopPlay();
     stack.push(r);
     setHash();
-    renderSub(true);
+    // 先讓第二層顯示出來再畫：藏著（display:none）的捲動區設 scrollTop 沒有作用，會停在上一位捲到的地方
     if (!was) showSub(!!opt.instant);
-    else { var m = $('#subMain'); m.classList.remove('swap'); void m.offsetWidth; m.classList.add('swap'); }
+    $('#subMain').scrollTop = 0;
+    renderSub(true);
+    if (was) { var m = $('#subMain'); m.classList.remove('swap'); void m.offsetWidth; m.classList.add('swap'); }
     if (r === 'ring') loadCustom();
   }
   /** 回上一層（按返回、外殼的返回、從左緣右滑放開）。force＝不問沒存的改動 */
@@ -311,10 +334,12 @@
     sub.classList.toggle('has-foot', !!html);
   }
   /** 重畫第二層；fresh＝換了畫面（捲回最上面），否則留在原本捲到的位置 */
+  var subDrawn = '';   // 上一次畫的是哪個畫面（不同的畫面不沿用捲動位置）
   function renderSub(fresh) {
     var r = cur(), m = $('#subMain');
     if (!r) return;
-    var top = fresh ? 0 : m.scrollTop;
+    var top = fresh || subDrawn !== r ? 0 : m.scrollTop;
+    subDrawn = r;
     $('#subTitle').textContent = titleOf(r);
     var out = r.slice(0, 2) === 'c:' ? detailHTML() : r === 'call' ? callHTML() : r === 'mic' ? micHTML() : r === 'ring' ? '<div id="ringsec">' + ringHTML() + '</div>' : r === 'sing' ? singHTML() : servicesHTML();
     m.innerHTML = out.html !== undefined ? out.html : out;
@@ -359,12 +384,16 @@
   // ============================================================
   // 第一層
   // ============================================================
+  /** 第一層的一位角色：頭像、名字、「聲音特色・來源」；整列點下去進角色頁，右邊一顆試聽。
+      服務沒連上只是中性的灰字（上面已經有一句總的說明）；橘色只留給真的出錯的那一位（例如聲音找不到了） */
   function castRow(c, i) {
-    var v = voiceOf(c), why = fallbackWhy(v);
-    var own = (v.provider || 'browser') !== 'browser';   // 有自己的（雲端）聲音：名字前面一個小聲波，一眼分得出來
-    var sub = why ? '<small class="warn">' + I.alert + '<span>先用裝置的聲音代替</span></small>' : '<small' + (own ? ' class="own"' : '') + '>' + (own ? I.wave : '') + '<span>' + esc(voiceLabel(c, v)) + '</span></small>';
-    return '<div class="vc" data-speak="hub:' + i + '"><button type="button" class="vc-main" data-act="char" data-i="' + i + '" aria-label="' + esc(c.name) + '的聲音：' + esc(why ? '先用裝置的聲音代替' : voiceLabel(c, v)) + '">' + avatar(c, '', 'hub:' + i) +
-      '<span class="t"><b>' + esc(c.name) + '</b>' + sub + '</span>' + I.chev + '</button>' + playBtn('hub:' + i, '試聽' + c.name + '的聲音') + '</div>';
+    var v = voiceOf(c), why = fallbackWhy(v), bad = state.bad[c.id];
+    var own = (v.provider || 'browser') !== 'browser' && !why;   // 有自己的（雲端）聲音：名字前面一個小聲波，一眼分得出來
+    var line = bad ? '找不到這個聲音' : why === 'nokey' ? voiceLabel(c, v) + '・連上服務後才會用到' : castLine(c, v);
+    var sub = bad ? '<small class="warn">' + I.alert + '<span>' + esc(line) + '</span></small>'
+      : '<small' + (own ? ' class="own"' : '') + '>' + (own ? I.wave : '') + '<span>' + esc(line) + '</span></small>';
+    return '<div class="vc" data-speak="hub:' + i + '"><button type="button" class="vc-main" data-act="char" data-i="' + i + '" aria-label="' + esc(c.name) + '的聲音：' + esc(line) + '">' + avatar(c, '', 'hub:' + i) +
+      '<span class="t"><b>' + esc(c.name) + '</b>' + sub + '</span></button>' + playBtn('hub:' + i, '試聽' + c.name + '的聲音') + '</div>';
   }
   function hubStatus() {
     var st = RG() ? RG().settings() : null;
@@ -382,6 +411,10 @@
     if (state.loading) return;
     var m = $('#main'), top = m.scrollTop, h = '';
     var LIMIT = 8, list = state.chars, shown = state.showAll || list.length <= LIMIT ? list : list.slice(0, LIMIT - 1);
+    // 問題只有一個（聲音服務沒連上）：最上面說一次、給一顆按鈕，不在每一列各警告一次
+    var miss = [], waiting = list.filter(function (c) { var v = voiceOf(c), p = v.provider || 'browser'; if (fallbackWhy(v) !== 'nokey') return false; if (miss.indexOf(p) < 0) miss.push(p); return true; }).length;
+    var anyKey = state.keys.elevenlabs || state.keys.fish || state.keys.openai;   // 一家都沒連：說「聲音服務」；連了一部分：說出是哪一家
+    if (waiting) h += '<div class="gc vnotice"><span class="vtile">' + I.cloud + '</span><p>還沒連上' + (anyKey ? ' ' + esc(miss.map(function (k) { return PROV[k]; }).join('、')) + '，' : '聲音服務，') + waiting + ' 位先用這台裝置的聲音說話。</p><button type="button" class="btn" data-act="go-services">連接聲音服務</button></div>';
     h += sec('角色的聲音');
     if (!list.length) {
       h += '<div class="gc vempty"><span class="vtile">' + I.wave + '</span><b>還沒有角色</b><p>建立角色之後，就能在這裡替 TA 挑聲音、試聽。</p><button type="button" class="btn p" data-act="create">建立角色</button></div>';
@@ -499,10 +532,10 @@
     paintPlay();
   }
   /** 後端的錯誤原文不能給人看（裡面常有代碼）：只取狀態碼，換成人話 */
-  function ttsMessage(kind, prov) {
+  function ttsMessage(kind, prov, who) {
     var name = PROV[prov] || '聲音服務';
     if (kind === 401 || kind === 403) return name + ' 不接受這把金鑰。到「聲音服務」重新連接一次。';
-    if (kind === 404 || kind === 400 || kind === 422) return '找不到這個聲音，可能已經被刪掉了。替 TA 換一個吧。';
+    if (kind === 404 || kind === 400 || kind === 422) return who ? who + '的聲音找不到了，可能已經被刪掉。替 TA 換一個吧。' : '找不到這個聲音，可能已經被刪掉了。換一個試試。';
     if (kind === 429) return name + ' 這會兒太忙，或這個月的額度用完了。等一下再試。';
     if (kind === 'empty') return '這個聲音現在唸不出來。檢查一下「聲音服務」有沒有連上。';
     if (kind === 'network') return '連不上聲音服務。確認網路之後再試一次。';
@@ -533,14 +566,18 @@
       if (playing !== me) return null;
       if (res.status === 200) return res.blob();
       if (res.status === 204) throw { kind: 'empty' };
-      return res.json().then(function (j) { var m = /語音服務錯誤\s*(\d+)/.exec(String(j && j.error || '')); throw { kind: m ? Number(m[1]) : 'fail' }; }, function () { throw { kind: 'fail' }; });
+      // 只取狀態碼換成人話；供應商連不上時後端回的是瀏覽器的「Failed to fetch」之類，沒有狀態碼
+      return res.json().then(function (j) { var er = String(j && j.error || ''), m = /語音服務錯誤\s*(\d+)/.exec(er); throw { kind: m ? Number(m[1]) : /Failed to fetch|NetworkError|Load failed|aborted|timed? ?out/i.test(er) ? 'network' : 'fail' }; }, function () { throw { kind: 'fail' }; });
     }, function () { throw { kind: 'network' }; }).then(function (blob) {
       if (!blob || playing !== me) return;
       return playBlob(me, blob);
     }).catch(function (e) {
       if (playing !== me) return;
       stopPlay();
-      toast(ttsMessage(e && e.kind, p));
+      var k = e && e.kind, gone = k === 404 || k === 400 || k === 422, mineSaved = key.slice(0, 5) !== 'pick:' && sameSaved(c, v);
+      // 存好的聲音找不到了：那一列留著標記，直到換掉為止（吐司幾秒就不見了）
+      if (gone && mineSaved) { state.bad[c.id] = 1; if (!stack.length) renderHub(); }
+      toast(ttsMessage(k, p, mineSaved ? c.name : ''));
     });
   }
   /** 直接播供應商給的試聽檔（要在點下去的當下呼叫 play，iPhone／iPad 才出得了聲） */
@@ -789,6 +826,7 @@
       (voiceChanged() ? '<span class="vunsaved">換過了，還沒儲存</span>' : esc(sourceLabel(c, v))) + '</small></span><span class="val act">換一個</span>' + I.chev + '</button>';
     if ((p === 'elevenlabs' || p === 'fish') && v.voiceId) h += valRow('rename', '聲音的名字', v.voiceName ? String(v.voiceName) : '取一個');
     if (why) h += '<div class="vwarn">' + I.alert + '<span>' + (why === 'nokey' ? esc(PROV[p]) + ' 還沒連上，TA 現在先用這台裝置的聲音說話。<button type="button" class="vtext" data-act="go-services">連接聲音服務</button>' : '還沒替 TA 挑聲音，現在先用這台裝置的聲音說話。') + '</span></div>';
+    else if (state.bad[c.id] && sameSaved(c, v)) h += '<div class="vwarn">' + I.alert + '<span>試聽時找不到這個聲音，可能已經被刪掉了。按上面的「換一個」替 TA 挑一個新的。</span></div>';
     h += '</div>';
 
     h += sec('說話的樣子');
@@ -811,9 +849,49 @@
           : '<button type="button" class="vrow plain" data-act="ja-pick"><span class="t"><b>說日文時換一個聲音</b><small class="wrap">句子裡有假名時，改用另一個聲音唸</small></span><span class="val act">加入</span>' + I.chev + '</button>') +
         '</div></div></div>';
     }
+    h += singGroup();
     var b = state.builtin && state.builtin[c.id];
     if (c.kind === 'official' && b && !b.same) h += '<div class="vcenter"><button type="button" class="vtext" data-act="reset">恢復內建聲音</button></div>';
-    return { html: h, foot: '<button type="button" class="btn" data-act="sing">唱一段</button><button type="button" class="btn p" data-act="save" disabled>儲存</button>' };
+    return { html: h, foot: '<button type="button" class="btn p" data-act="save" disabled>儲存</button>' };
+  }
+
+  // ---------- 角色的唱歌（外殼 yw-sing.js 的 YWSing.settings／saveSettings；存在這台裝置，改了就生效） ----------
+  function YS() { try { return TOP.YWSing && TOP.YWSing.settings ? TOP.YWSing : null; } catch (e) { return null; } }
+  /** TA 的聲音能不能清唱：要是 ElevenLabs 的聲音（看畫面上正在改的這一份） */
+  function canSingOwn(v) { return (v.provider || 'browser') === 'elevenlabs' && !!v.voiceId; }
+  function singModeHint(vm, cv) {
+    return vm ? '用 TA 自己的聲音清唱一段副歌，一次錄兩版讓你挑。實驗功能，有時會念出來而不是唱。'
+      : 'TA 寫詞，ElevenLabs Music 作曲、由 AI 歌手演唱，不是 TA 本人的聲音。' + (cv ? '' : '想聽 TA 用自己的聲音清唱，TA 的聲音要選 ElevenLabs 的。');
+  }
+  function singCredit(vm) { return vm ? '清唱一次錄兩版，會用掉兩次語音額度；錄好的存在這台裝置，重聽不用再花。' : '作曲要 ElevenLabs 付費方案，每唱一首都會用掉額度；做好的歌存在這台裝置，重聽不用再花。'; }
+  function singGroup() {
+    var Ys = YS(); if (!Ys || !ed) return '';
+    var cfg = Ys.settings(ed.c), cv = canSingOwn(ed.v), vm = cfg.mode === 'voice' && cv, sex = cfg.sex || cfg.sexAuto;
+    var secs = function (list) { return list.map(function (x) { return [String(x), x + ' 秒']; }); };
+    var h = '<h3 class="sec">唱歌<span class="vok" id="singOk" aria-live="polite"></span><b></b></h3><div class="gc">';
+    h += '<div class="vblock"><div class="lab"><span>唱法</span></div>' + seg('singmode', [['song', '完整歌曲'], ['voice', 'TA 的聲音清唱', !cv]], vm ? 'voice' : 'song') + '<p class="hint" id="singHint">' + esc(singModeHint(vm, cv)) + '</p></div>';
+    // 歌手與歌長只有「完整歌曲」用得到：清唱時收起來（不是擺著一排停用的控制項）
+    h += '<div class="vfold' + (vm ? '' : ' open') + '" id="singMore"><div>' +
+      '<div class="vblock"><div class="lab"><span>歌手</span><em>' + (cfg.sex ? '你選的' : cfg.sexKnown ? '照角色的性別' : '角色沒寫性別，先用女聲') + '</em></div>' + seg('singsex', [['male', '男聲'], ['female', '女聲']], sex) + '</div>' +
+      '<div class="vblock"><div class="lab"><span>聊天裡的歌長</span></div>' + seg('singchat', secs(Ys.CHAT_SECS), String(cfg.chatSec)) + '</div>' +
+      '<div class="vblock"><div class="lab"><span>通話中的歌長</span></div>' + seg('singcall', secs(Ys.CALL_SECS), String(cfg.callSec)) + '</div>' +
+      valRow('singer', '歌手描述', cfg.singer ? '自己寫的' : '自動') +
+      '</div></div>';
+    h += '<div class="vblock vsingact"><button type="button" class="btn" data-act="sing">' + I.note + '請 TA 唱一首</button><p class="hint" id="singCredit">' + esc(singCredit(vm)) + '</p></div>';
+    return h + '</div>';
+  }
+  /** 唱歌設定改了：標題旁輕輕顯示「已套用」（不用按儲存） */
+  function singApplied() {
+    var n = $('#singOk'); if (!n) return;
+    n.textContent = '已套用'; n.classList.add('on');
+    clearTimeout(singApplied.t); singApplied.t = setTimeout(function () { var m = $('#singOk'); if (m) m.classList.remove('on'); }, 1600);
+  }
+  function singerSheet() {
+    var Ys = YS(); if (!Ys || !ed) return;
+    var cfg = Ys.settings(ed.c);
+    sheet('singer', '歌手描述', '<p>完整歌曲由 AI 歌手演唱，這一句決定歌手聽起來的樣子。留空就照角色的設定自動寫。不要寫真實歌手的名字（會被拒絕）。</p>' +
+      '<textarea class="vta" id="singerIn" maxlength="80" aria-label="歌手描述" placeholder="' + esc(cfg.singerAuto) + '">' + esc(cfg.singer) + '</textarea>',
+      '<div class="vfootbar">' + (cfg.singer ? '<button type="button" class="btn" data-act="singer-clear">改回自動</button>' : '') + '<button type="button" class="btn p" data-act="singer-ok">好了</button></div>');
   }
   function flipLine(d) {
     if (!ed || ed.lines.length < 2) return;
@@ -830,6 +908,7 @@
     W.api('/api/characters/' + encodeURIComponent(c.id), { method: 'PUT', body: { data: { voice: v } } }).then(function (res) {
       var saved = res && res.data && res.data.voice ? res.data.voice : v;
       c.data = Object.assign({}, c.data || {}, { voice: saved });
+      delete state.bad[c.id];
       me.orig = clone(Object.assign({ provider: 'browser', rate: 1, pitch: 1 }, saved)); me.v = clone(me.orig); me.saving = false;
       return W.api('/api/voices/builtin').then(function (r) { if (r && r.ok && r.chars) state.builtin = r.chars; }, function () { /* 沒有這條路由的版本 */ });
     }).then(function () {
@@ -860,6 +939,7 @@
     var c = ed.c;
     W.api('/api/characters/' + encodeURIComponent(c.id) + '/voice-reset', { method: 'POST', body: {} }).then(function (res) {
       if (res && res.data && res.data.voice) c.data = Object.assign({}, c.data || {}, { voice: res.data.voice });
+      delete state.bad[c.id];
       return W.api('/api/voices/builtin').then(function (r) { if (r && r.ok && r.chars) state.builtin = r.chars; }, function () { /* 略過 */ });
     }).then(function () {
       closeSheetEl(); stopPlay();
@@ -873,7 +953,7 @@
   // ============================================================
   var pk = null;   // { mode:'main'|'ja', tab, q, filter, lists, rows, choice, pasted, code }
   var listCache = {};   // 這一頁開著的期間記住清單，重開抽屜不用再等
-  function newCode() { return { open: false, prov: '', busy: false, msg: null, needName: false, held: null, draft: '', show: false }; }
+  function newCode() { return { open: false, prov: '', busy: false, msg: null, needName: false, held: null, draft: '' }; }
   function cloudProvs() { return (pk && pk.mode === 'ja' ? ['elevenlabs'] : ['elevenlabs', 'fish']).filter(function (k) { return state.keys[k]; }); }
   function openPicker(mode) {
     if (!ed) return;
@@ -968,9 +1048,9 @@
       (provs.length > 1 ? seg('codeprov', provs.map(function (k, i) { return [String(i), PROV[k]]; }), String(provs.indexOf(prov))) : '') +
       (cd.needName
         ? '<label class="vfld"><span>幫這個聲音取個名字</span><div class="inp"><input type="text" id="codeName" maxlength="24" placeholder="例如：清亮女聲" autocomplete="off"></div></label>'
-        : '<label class="vfld"><span>聲音代碼</span><div class="vfldrow"><div class="inp has-eye"><input type="text" id="codeIn" class="mask" placeholder="貼上聲音代碼" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button type="button" class="eye" data-act="code-eye" aria-label="顯示或遮住代碼">' + I.eye + '</button></div><button type="button" class="btn" data-act="code-paste">貼上</button></div></label>') +
+        : '<label class="vfld"><span>聲音代碼</span><div class="vfldrow"><div class="inp"><input type="text" id="codeIn" class="mask" placeholder="貼上聲音代碼" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div><button type="button" class="btn" data-act="code-paste">貼上</button></div></label>') +
       (cd.msg ? '<div class="vres ' + cd.msg.k + '" role="status">' + (cd.msg.k === 'ok' ? I.ok : I.alert) + '<span>' + esc(cd.msg.t) + '</span></div>' : '') +
-      '<div class="vfldrow" style="margin-top:12px"><button type="button" class="btn p" style="flex:1" data-act="code-ok"' + (cd.busy ? ' disabled' : '') + '>' + (cd.busy ? '查詢中…' : cd.needName ? '加入這個聲音' : '查這個聲音') + '</button>' + (cd.needName ? '<button type="button" class="btn" data-act="code-cancel">取消</button>' : '') + '</div>' +
+      '<div class="vfldrow" style="margin-top:12px"><button type="button" class="btn vghost" style="flex:1" data-act="code-ok"' + (cd.busy ? ' disabled' : '') + '>' + (cd.busy ? '查詢中…' : cd.needName ? '加入這個聲音' : '查這個聲音') + '</button>' + (cd.needName ? '<button type="button" class="btn" data-act="code-cancel">取消</button>' : '') + '</div>' +
       '</div></div></div></div>';
   }
   function renderPicker(keep) {
@@ -984,7 +1064,7 @@
       '<div class="vbody">' + body + '</div><div class="vfootbar"><button type="button" class="btn p" data-act="pick-ok">選這個聲音</button></div></div>';
     var nb = $('.vbody', sh); if (nb) nb.scrollTop = top;
     var qi = $('#pickQ'); if (qi) { qi.value = pk.q; if (focusQ) { try { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); } catch (e) { /* 略過 */ } } }
-    var ni = $('#codeIn'); if (ni) { ni.value = pk.code.draft || ''; ni.classList.toggle('mask', !pk.code.show); }
+    var ni = $('#codeIn'); if (ni) ni.value = pk.code.draft || '';   // 代碼一律遮著（沒有「顯示」：代碼不進畫面）
     syncPick(); paintPlay();
   }
   function syncPick() {
@@ -1015,8 +1095,7 @@
       if (r.prov === 'openai') delete v.voiceName; else v.voiceName = r.name;
     }
     closeSheetEl(); stopPlay();
-    renderSub(false);
-    toast(ja ? '說日文時會換成「' + name + '」，記得儲存。' : '換成「' + name + '」了，記得儲存。');
+    renderSub(false);   // 「換過了，還沒儲存」的小字＋亮起來的「儲存」就夠了，不再跳吐司
   }
   function codeMsg(k, t) { pk.code.msg = { k: k, t: t }; pk.code.busy = false; renderPicker(true); }
   function codeOk() {
@@ -1064,7 +1143,7 @@
   function byeVal() { var v = lsGet('yw_call_bye'); return v === 'off' || v === '7' || v === '15' || v === '30' ? v : ''; }
   function callHTML() {
     var idle = lsGet('yw_call_idle') !== 'off';
-    return '<div class="gc">' +
+    return sec('通話中') + '<div class="gc">' +
       swRow('fast', '通話低延遲', '回得更快，音色細節少一點', lsGet('yw_call_fast') !== 'off') +
       swRow('barge', '開口就能打斷', '你一開口，TA 就停下來聽。外放時容易誤觸，可以關掉，改成點頭像或聲波打斷', lsGet('yw_call_barge') !== 'off') +
       swRow('wait', '話沒說完時等我', '你停一下，TA 會等你說完', lsGet('yw_call_wait') !== 'off') +
@@ -1123,17 +1202,20 @@
   function AU() { try { return TOP.__ywAudio || null; } catch (e) { return null; } }
   function singHTML() {
     var A = AU(), n = A && A.tracks ? A.tracks.length : 0, now = A && A.current ? A.current : null, h = '';
-    h += '<p class="vlead">選一位，TA 會照你挑的主題寫一首短歌，唱給你聽。通話中想聽歌，直接跟 TA 說就可以。</p>';
+    var Ys = YS();
+    h += '<p class="vlead">選一位，TA 會照你挑的主題寫一首原創的歌唱給你聽。通話中想聽歌，直接跟 TA 說就可以。</p>';
+    if (!state.keys.elevenlabs) h += '<div class="gc vnotice"><span class="vtile">' + I.note + '</span><p>唱歌要用 ElevenLabs（作曲要付費方案）。還沒連上的時候，TA 會把寫好的歌詞給你看。</p><button type="button" class="btn" data-act="go-services">連接聲音服務</button></div>';
     if (!state.chars.length) h += '<div class="gc vempty"><span class="vtile">' + I.note + '</span><b>還沒有角色</b><p>建立角色之後，就能請 TA 唱歌。</p><button type="button" class="btn p" data-act="create">建立角色</button></div>';
     else h += '<div class="vstrip" role="list">' + state.chars.map(function (c, i) {
-      var v = voiceOf(c), own = (v.provider || 'browser') !== 'browser' && !fallbackWhy(v);
-      return '<button type="button" class="vsing" role="listitem" data-act="sing-who" data-i="' + i + '" aria-label="請' + esc(c.name) + '唱一首，' + (own ? '用自己的聲音' : '用哼的') + '">' + avatar(c) + '<b>' + esc(c.name) + '</b><small>' + (own ? '自己的聲音' : '哼唱') + '</small></button>';
+      // 頭像下面寫這位角色現在的唱法（在 TA 的聲音頁裡改）
+      var own = !!(Ys && Ys.settings(c).mode === 'voice' && canSingOwn(voiceOf(c))), how = own ? 'TA 的聲音清唱' : '完整歌曲';
+      return '<button type="button" class="vsing" role="listitem" data-act="sing-who" data-i="' + i + '" aria-label="請' + esc(c.name) + '唱一首，' + how + '">' + avatar(c) + '<b>' + esc(c.name) + '</b><small>' + how + '</small></button>';
     }).join('') + '</div>';
     h += sec('一起聽') + '<div class="gc">' +
       navRow('au-list', I.list, '歌單', esc(n ? n + ' 首，TA 唱過並存下來的歌也在這裡' : 'TA 唱完按「存進歌單」的歌會收在這裡')) +
       navRow('au-now', I.disc, '播放器', esc(now ? '正在聽：' + now.name : '邊聽邊聊，也能分享給 TA')) +
       navRow('au-compose', I.spark, 'AI 作曲', esc(state.keys.elevenlabs ? '描述想聽的音樂，生成後收進歌單' : '需要先連接 ElevenLabs')) + '</div>';
-    h += '<p class="vnote">歌詞與旋律由 AI 原創；歌聲是用 TA 的聲音逐字變調合成的，不是真人演唱，也不會翻唱現有的歌。沒有雲端聲音的角色會用哼的。</p>';
+    h += '<p class="vnote">歌詞由 TA 原創，不會翻唱現有的歌。「完整歌曲」由 ElevenLabs Music 作曲、AI 歌手演唱，不是 TA 本人的聲音；「TA 的聲音清唱」用 TA 自己的 ElevenLabs 聲音唱一段副歌。每位角色的唱法、歌手與歌長，點進 TA 的聲音頁就能改。</p>';
     return h;
   }
   function openAudio(tab, cid) {
@@ -1176,8 +1258,10 @@
       '<p>' + (on ? (own ? '已經連接。要換一把金鑰，直接貼上新的。' : '這個版本已經內建一把金鑰。貼上你自己的，就會改用你的。') : '到 ' + n + ' 的網站建立一把金鑰，複製後貼在這裡。') + '</p>' +
       '<label class="vfld"><span>金鑰</span><div class="vfldrow"><div class="inp has-eye"><input type="password" id="keyIn" placeholder="' + (on ? '貼上新的金鑰' : '貼上金鑰') + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button type="button" class="eye" data-act="key-eye" aria-label="顯示或遮住金鑰">' + I.eye + '</button></div><button type="button" class="btn" data-act="key-paste">貼上</button></div></label>' +
       (m ? '<div class="vres ' + m.k + '" role="status">' + (m.k === 'ok' ? I.ok : I.alert) + '<span>' + esc(m.t) + '</span></div>' : ''),
-      '<div class="vstack"><button type="button" class="btn p" data-act="key-save"' + (svc.busy ? ' disabled' : '') + '>' + (svc.busy ? '連接中…' : on ? '更換金鑰' : '連接') + '</button>' + (own ? '<button type="button" class="vtext bad" style="width:100%;margin-top:6px" data-act="key-remove">移除金鑰</button>' : '') + '</div>');
+      '<div class="vstack"><button type="button" class="btn p" data-act="key-save" disabled>' + (svc.busy ? '連接中…' : on ? '更換金鑰' : '連接') + '</button>' + (own ? '<button type="button" class="vtext bad" style="width:100%;margin-top:6px" data-act="key-remove">移除金鑰</button>' : '') + '</div>');
   }
+  /** 「連接／更換金鑰」：欄位裡有字、而且不在連接中才按得下去 */
+  function syncKeyBtn() { var b = $('#sheet [data-act="key-save"]'), i = $('#keyIn'); if (b) b.disabled = !svc || svc.busy || !(i && i.value.trim()); }
   function afterKeys() {
     listCache = {};
     try { LS.setItem('warmth.ai.rev', String(Date.now())); } catch (e) { /* 略過 */ }
@@ -1189,6 +1273,7 @@
     if (!val) { svc.msg = { k: 'bad', t: '先貼上金鑰。' }; svcSheet(); return; }
     svc.busy = true; svc.msg = null; svcSheet();
     var keep = $('#keyIn'); if (keep) keep.value = val;
+    syncKeyBtn();
     var body = {}; body[k + 'Key'] = val;
     var store = function () { return W.api('/api/settings/voice', { method: 'PUT', body: body }); };
     W.api('/api/voices/check', { body: { provider: k, key: val } }).then(function (r) { return r || { ok: false, reason: 'network' }; }, function (e) { return { ok: false, reason: e && e.status === 404 ? 'old' : 'network' }; }).then(function (r) {
@@ -1201,7 +1286,7 @@
       }, function () { return { k: 'bad', t: '金鑰沒有存成功，再試一次。', keep: true }; });
     }).then(function (msg) {
       mine.busy = false; mine.msg = { k: msg.k, t: msg.t };
-      var done = function () { if (svc === mine) { svcSheet(); if (msg.keep) { var i2 = $('#keyIn'); if (i2) i2.value = val; } } };
+      var done = function () { if (svc === mine) { svcSheet(); if (msg.keep) { var i2 = $('#keyIn'); if (i2) i2.value = val; } syncKeyBtn(); } };
       if (msg.keep) done(); else afterKeys().then(done, done);
     });
   }
@@ -1361,7 +1446,7 @@
     }
     if (a === 'pick' && ed) { openPicker('main'); return; }
     if (a === 'ja-pick' && ed) { openPicker('ja'); return; }
-    if (a === 'ja-clear' && ed) { delete ed.v.voiceIdJa; renderSub(false); toast('說日文時不會再換聲音了，記得儲存。'); return; }
+    if (a === 'ja-clear' && ed) { delete ed.v.voiceIdJa; renderSub(false); return; }
     if (a === 'rename' && ed) { renameSheet(); return; }
     if (a === 'rename-ok' && ed) {
       var nm = String(($('#nameIn') || {}).value || '').replace(/\s+/g, ' ').trim().slice(0, 24);
@@ -1385,6 +1470,13 @@
     if (a === 'leave-drop') { closeSheetEl(); up(true); return; }
     if (a === 'reset' && ed) { resetSheet(); return; }
     if (a === 'reset-ok' && ed) { doReset(); return; }
+    if (a === 'singer' && ed) { singerSheet(); return; }
+    if ((a === 'singer-ok' || a === 'singer-clear') && ed && YS()) {
+      var sv = a === 'singer-clear' ? '' : String(($('#singerIn') || {}).value || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+      YS().saveSettings(ed.c.id, { singer: sv });
+      closeSheetEl(); renderSub(false); singApplied();
+      return;
+    }
     if (a === 'sing' && ed) {
       // 唱歌用的是「已儲存」的聲音：有改動就先存再唱
       var Ys = null; try { Ys = TOP.YWSing; } catch (er) { Ys = null; }
@@ -1397,7 +1489,6 @@
     // ---- 挑聲音 ----
     if (a === 'pick-ok' && pk) { applyChoice(); return; }
     if (a === 'code-toggle' && pk) { pk.code.open = !pk.code.open; t.setAttribute('aria-expanded', String(pk.code.open)); var cf = t.nextElementSibling; if (cf) cf.classList.toggle('open', pk.code.open); if (pk.code.open) setTimeout(function () { var b = $('#sheet .vbody'); if (b) b.scrollTop = b.scrollHeight; }, 260); return; }
-    if (a === 'code-eye' && pk) { pk.code.show = !pk.code.show; var ci = $('#codeIn'); if (ci) ci.classList.toggle('mask', !pk.code.show); return; }
     if (a === 'code-paste' && pk) { pasteInto('#codeIn'); return; }
     if (a === 'code-ok' && pk) { codeOk(); return; }
     if (a === 'code-cancel' && pk) { var op = pk.code.prov; pk.code = newCode(); pk.code.open = true; pk.code.prov = op; renderPicker(true); return; }
@@ -1492,6 +1583,20 @@
         var mh = $('#mannerHint'); if (mh) mh.textContent = styleHint(val);
         syncDirty(); return;
       }
+      if (/^sing(mode|sex|chat|call)$/.test(name) && ed && YS()) {
+        var patch = {}, fld = { singmode: 'mode', singsex: 'sex', singchat: 'chatSec', singcall: 'callSec' }[name];
+        patch[fld] = name === 'singchat' || name === 'singcall' ? Number(val) : val;
+        YS().saveSettings(ed.c.id, patch);
+        if (name === 'singmode') {
+          var vm = val === 'voice', more = $('#singMore'), sh = $('#singHint'), cr = $('#singCredit');
+          if (more) more.classList.toggle('open', !vm);
+          if (sh) sh.textContent = singModeHint(vm, canSingOwn(ed.v));
+          if (cr) cr.textContent = singCredit(vm);
+        }
+        if (name === 'singsex') { var em = sg.closest('.vblock').querySelector('.lab em'); if (em) em.textContent = '你選的'; }
+        singApplied();
+        return;
+      }
       if (name === 'picktab' && pk) { pk.tab = val; pk.q = ''; stopPlay(); renderPicker(false); return; }
       if (name === 'codeprov' && pk) { pk.code.prov = cloudProvs()[Number(val)] || pk.code.prov; return; }
       if (name === 'pace') { lsSet('yw_call_idle_pace', val === 'more' ? 'more' : ''); return; }
@@ -1554,6 +1659,7 @@
       return;
     }
     if (s.id === 'pickQ' && pk) { pk.q = s.value; renderPicker(false); return; }
+    if (s.id === 'keyIn') { syncKeyBtn(); return; }
     if (s.matches('[data-rng]') && ed) {
       var name = s.getAttribute('data-rng'), val = Number(s.value);
       ed.v[name] = val;

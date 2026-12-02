@@ -591,7 +591,7 @@
     function hintText(code) {
       var h = null;
       try { var T = window.top || window.parent; h = T && T.YWVoiceHint ? T.YWVoiceHint(code) : null; } catch (e) { h = null; }
-      return h ? h.title + '：' + h.body : '語音辨識發生問題（' + code + '）';
+      return h ? h.title + '：' + h.body : '聽寫發生問題（' + code + '）';
     }
     function paintMic() {
       if (!ses || !ses.el) return;

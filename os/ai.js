@@ -617,7 +617,11 @@
         paintOcrServer();
       }).catch(function (er) { resO.innerHTML = '<div class="result bad">' + esc(er && er.message || '辨識失敗') + '</div>'; paintOcrServer(); });
     }
-    else if (a === 'go-voice') W.go('Voice.html#services', b);
+    else if (a === 'go-voice') {
+      // 聲音頁已經開在下面時，外殼只會退回去、不會換畫面：先把那一頁換到「聲音服務」（跟 yw-audio.js 的 goVoiceSettings 同一個做法）
+      try { Array.prototype.forEach.call(window.top.document.querySelectorAll('iframe'), function (f) { var w = f.contentWindow; if (w && /\/Voice\.html$/.test(w.location.pathname) && w.location.hash !== '#services') w.location.hash = '#services'; }); } catch (er) { /* 略過 */ }
+      W.go('Voice.html#services', b);
+    }
   });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
