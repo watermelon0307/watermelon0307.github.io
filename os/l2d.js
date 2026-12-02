@@ -18,6 +18,10 @@
         物理之後 beforeModelUpdate：眼睛開闔、嘴的開合、尾巴／耳朵／呆毛的加值（物理的輸出，要在物理算完再加）。
       函式庫內建的眨眼、呼吸、視線跟隨都關掉（它們寫的是標準參數名，很多模型那幾個是物理的輸出，寫了也被蓋掉）。
    3. 只寫 profile.json 白名單（pre、rig）裡的參數；fixed 裡的（服裝、體型）每一幀都寫回固定值，blocked 裡的任何介面都不收。
+      這把鎖放在外面碰不到的地方：設定檔讀進來就凍結（YWLive2D.profile() 給的是拷貝）、fixed／blocked 拷進模組內部的 WeakMap、
+      設定檔一律用模型同一個資料夾的 profile.json（stage.profile 不採用），而且模型本身帶著那組服裝參數時，引擎內建的保守值
+      （GUARD）一定蓋在最上面——就算有人把模型配上一份沒有 fixed 的設定檔也一樣。主控台（console）能做的事瀏覽器擋不完，
+      真正的根治是用工程檔輸出一個不含那些部件的 moc（見 os/README.md）。
    4. 效能：每幀的成本大多在 Cubism Core 的更新，換不掉。所以：待機 30 fps、互動與說話時 60 fps、太慢自動降；
       畫面不可見就完全停；離開太久釋放顯示記憶體；貼圖分級自動挑；遮罩緩衝 1024。
 
@@ -40,6 +44,37 @@
   var instances = [];
   var REDUCED = false;      // 系統設了「減少動態效果」：不跳、待機晃動減半以下（說話、表情、眨眼照常）
   try { var mq = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)'); if (mq) { REDUCED = mq.matches; if (mq.addEventListener) mq.addEventListener('change', function (e) { REDUCED = e.matches; }); } } catch (e) { /* 略過 */ }
+
+  // ───────── 服裝／體型鎖（模組內部，外面拿不到）─────────
+  // 模型自己帶著這組參數（大肥魚這一系列的模型）時，不管設定檔寫什麼，這些值一定蓋在最上面、這些參數一定不收。
+  var GUARD = {
+    sign: ['Clothes3', 'Movement2', 'LeanInput'],
+    fixed: { Clothes1: 0, Clothes2: 0, Clothes3: 1, Clothes4: 0, Clothes5: 1, LeanInput: 0, Movement2: 0, key4: 0 },
+    blocked: ['Clothes1', 'Clothes2', 'Clothes3', 'Clothes4', 'Clothes5', 'Param34', 'Param', 'LeanInput', 'Param50', 'Param53', 'Param54', 'Movement2', 'Param62', 'Param59', 'Param60', 'Param61', 'ChestX1', 'ChestX2', 'ChestX3', 'ChestXBS', 'ChestY1', 'ChestY2', 'ChestY3', 'ChestY4', 'key4']
+  };
+  var SEC = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function sec(h) { return SEC ? SEC.get(h) : h.__sec; }
+  function setSec(h, v) { if (SEC) SEC.set(h, v); else Object.defineProperty(h, '__sec', { value: v, writable: true }); }
+  function deepFreeze(o) { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) deepFreeze(o[k]); } return o; }
+  function clone(o) { try { if (typeof structuredClone === 'function') return structuredClone(o); } catch (e) { /* 退回 JSON */ } return JSON.parse(JSON.stringify(o)); }
+  function own(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
+  // WebGL 只探測一次（每次 getContext 都是一個新的 context，WebKit 一個程序最多 16 個，多了會把別的畫面的收掉）
+  var GL = null;
+  function probeGL() {
+    if (GL) return GL;
+    GL = { webgl: false, maxTex: 0 };
+    try {
+      if (root.WebGLRenderingContext) {
+        var c = document.createElement('canvas'), gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+        if (gl) {
+          GL.webgl = true; GL.maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 0;
+          try { var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (e) { /* 略過 */ }
+        }
+        c.width = c.height = 1;
+      }
+    } catch (e) { /* 略過 */ }
+    return GL;
+  }
 
   function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
   function lerp(a, b, t) { return a + (b - a) * t; }
@@ -184,8 +219,18 @@
         }).catch(function () { /* 略過 */ });
       },
       list: function (group) { var ix = index(), out = []; for (var u in ix) if (!group || ix[u].g === group) out.push({ url: u, bytes: ix[u].b, group: ix[u].g }); return out; },
-      usage: function (group) { return detect().then(function (b) { var n = 0; Store.list(group).forEach(function (f) { n += f.bytes; }); return { bytes: n, backend: b }; }); },
-      clear: function (group) { return Store.del(Store.list(group).map(function (f) { return f.url; })); }
+      /** Cache Storage 裡實際有的（localStorage 寫不進去、索引是空的時候也找得到）：[{ url, bytes }] */
+      scan: function (group) {
+        return detect().then(function (b) {
+          if (b !== 'cache') return Store.list(group);
+          return cacheP.then(function (c) { return c.keys().then(function (reqs) {
+            var hit = reqs.filter(function (r) { return !group || r.url.indexOf(group) === 0; });
+            return Promise.all(hit.map(function (r) { return c.match(r).then(function (res) { return { url: r.url, bytes: res ? +(res.headers.get('Content-Length') || 0) : 0 }; }); }));
+          }); });
+        }).catch(function () { return Store.list(group); });
+      },
+      usage: function (group) { return detect().then(function (b) { return Store.scan(group).then(function (fs) { var n = 0; fs.forEach(function (f) { n += f.bytes; }); return { bytes: n, files: fs.length, backend: b }; }); }); },
+      clear: function (group) { return Store.scan(group).then(function (fs) { var u = {}; fs.concat(Store.list(group)).forEach(function (f) { u[f.url] = 1; }); return Store.del(Object.keys(u)); }); }
     };
   })();
 
@@ -193,7 +238,8 @@
   function normStage(stage) {
     if (!stage || stage.type !== 'live2d' || !stage.model) return null;
     var model = abs(stage.model), base = dirOf(model);
-    return { model: model, base: base, profile: abs(stage.profile || (base + 'profile.json')), poster: stage.poster ? abs(stage.poster) : base + 'poster.webp' };
+    // 設定檔一律用模型同一個資料夾的 profile.json：stage.profile 不採用（不然一張角色卡就能把內建模型配上一份不鎖服裝的設定）
+    return { model: model, base: base, profile: base + 'profile.json', poster: stage.poster ? abs(stage.poster) : base + 'poster.webp' };
   }
   var profiles = {};
   function loadProfile(st) {
@@ -204,12 +250,12 @@
     }).then(function (txt) {
       var j = JSON.parse(txt);
       Store.put(st.profile, new Blob([txt], { type: 'application/json' }), st.base);
-      return j;
-    }).catch(function () {
-      // 離線：用上次存下來的那一份
+      return deepFreeze(j);
+    }, function (e) {
+      // 離線：用上次存下來的那一份；伺服器回 404／500 是「網站上找不到」，不是網路斷了
       return Store.get(st.profile).then(function (b) {
-        if (!b) throw L2DError('offline', '讀不到模型的設定檔');
-        return b.text().then(function (t) { return JSON.parse(t); });
+        if (!b) throw /^HTTP \d/.test(e && e.message) ? L2DError('missing', '網站上找不到模型的設定檔（' + e.message + '）') : L2DError('offline', '讀不到模型的設定檔');
+        return b.text().then(function (t) { return deepFreeze(JSON.parse(t)); });
       });
     });
     profiles[st.profile] = p;
@@ -227,12 +273,13 @@
     return list;
   }
   function verURL(st, profile, path) { return st.base + path + '?v=' + encodeURIComponent(profile.version || '0'); }
-  /** 抓一個檔：先看快取，沒有才下載（一塊一塊讀，回報進度）。 */
-  function fetchFile(url, group, onChunk, signal) {
+  /** 抓一個檔：先看快取，沒有才下載（一塊一塊讀，回報進度）。expect＝清單上的位元組數：對不上就不存、當成載入失敗
+      （Wi-Fi 登入頁、錯誤頁也會回 200；快取裡大小不對的舊檔丟掉重抓）。 */
+  function fetchFile(url, group, onChunk, signal, expect) {
     return Store.get(url).then(function (hit) {
-      if (hit) return { blob: hit, cached: true };
-      return fetch(url, signal ? { signal: signal } : undefined).then(function (res) {
-        if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + url);
+      if (hit && (!expect || hit.size === expect)) return { blob: hit, cached: true };
+      return (hit ? Store.del([url]) : Promise.resolve()).then(function () { return fetch(url, signal ? { signal: signal } : undefined); }).then(function (res) {
+        if (!res.ok) throw L2DError('missing', 'HTTP ' + res.status + ' ' + url.replace(/\?.*$/, '').split('/').pop());
         var type = res.headers.get('content-type') || '';
         if (!res.body || !res.body.getReader) return res.blob().then(function (b) { onChunk(b.size); return b; });
         var reader = res.body.getReader(), chunks = [];
@@ -245,9 +292,17 @@
         }
         return pump();
       }).then(function (blob) {
+        if (expect && blob.size !== expect) throw L2DError('load', '下載到的檔案不對（' + url.replace(/\?.*$/, '').split('/').pop() + '：' + blob.size + '／' + expect + ' 位元組）。可能是這個網路要先登入，或網站正在更新。');
         return Store.put(url, blob, group).then(function () { return { blob: blob, cached: false }; });
       });
     });
+  }
+  /** 靜態圖也存起來（離線重新整理時 <img> 讀不到網路）：存在 poster 網址＋?p=<sha>，換圖時鍵就換了 */
+  function posterKey(st, profile) { var f = fileEntry(profile, profile.poster || 'poster.webp'); return f ? st.poster + '?p=' + (f.sha256 || f.bytes) : null; }
+  function cachePoster(st, profile) {
+    var key = posterKey(st, profile), f = fileEntry(profile, profile.poster || 'poster.webp');
+    if (!key || st.poster.indexOf(st.base) !== 0) return Promise.resolve(null);
+    return fetchFile(key, st.base, function () {}, null, f.bytes).catch(function () { return null; });
   }
   function gunzip(blob) {
     return blob.slice(0, 4).arrayBuffer().then(function (head) {
@@ -273,19 +328,21 @@
     // 舊版本的檔案（同一個模型、版本不同）先清掉
     var keep = {}; list.forEach(function (f) { keep[verURL(st, profile, f.path)] = 1; });
     var ver = '?v=' + encodeURIComponent(profile.version || '0');
-    var stale = Store.list(st.base).filter(function (f) { return f.url !== st.profile && f.url.indexOf(ver) < 0; }).map(function (f) { return f.url; });
+    var pk = posterKey(st, profile);
+    var stale = Store.list(st.base).filter(function (f) { return f.url !== st.profile && f.url !== pk && f.url.indexOf(ver) < 0; }).map(function (f) { return f.url; });
     var chain = stale.length ? Store.del(stale) : Promise.resolve();
     // 大檔一個一個來（進度才平順），小的 JSON 一起
     list.forEach(function (f) {
       chain = chain.then(function () {
         var got = 0;
-        return fetchFile(verURL(st, profile, f.path), st.base, function (n) { got += n; loaded += n; net += n; report(f.path); }, signal).then(function (r) {
+        return fetchFile(verURL(st, profile, f.path), st.base, function (n) { got += n; loaded += n; net += n; report(f.path); }, signal, f.bytes).then(function (r) {
           if (r.cached) { fromCache++; loaded += f.bytes; }
           else if (f.bytes && got !== f.bytes) loaded += f.bytes - got;      // 伺服器壓過或沒有長度：對齊到清單的大小
           map[f.path] = r.blob; report(f.path);
         });
       });
     });
+    chain = chain.then(function () { return cachePoster(st, profile); });     // 小檔，跟在模型後面
     return chain.then(function () { return { map: map, total: total, net: net, fromCache: fromCache, files: list.length }; });
   }
 
@@ -313,10 +370,14 @@
             im.eyeBlink = undefined; im.breath = undefined;                 // 內建的眨眼、呼吸關掉；視線跟隨不呼叫 focus() 就是 0
             try { im.renderer.setClippingMaskBufferSize(1024); } catch (e) { /* 略過 */ }
             return { model: model, urls: urls };
+          }, function (e) {
+            Lib.revoke(urls);
+            var err = L2DError('decode', '模型檔解不開（' + ((e && e.message) || e) + '）'); err.cause = e; throw err;
           });
         });
       });
     },
+    revoke: function (urls) { for (var k in urls || {}) { try { URL.revokeObjectURL(urls[k]); } catch (e) { /* 略過 */ } } },
     hooks: function (model, pre, post) { var im = model.internalModel; im.on('afterMotionUpdate', pre); im.on('beforeModelUpdate', post); },
     core: function (model) { return model.internalModel.coreModel; },
     raw: function (model) { var c = model.internalModel.coreModel; return c.getModel ? c.getModel() : c._model; },
@@ -417,7 +478,10 @@
     var h = this;
     h.el = hostEl; h.opts = opts; h.characterId = opts.characterId || null;
     h.state = 'idle'; h.reason = ''; h.message = '';
-    h.quality = null; h.profile = null; h.stage = normStage(opts.stage);
+    h.quality = null; h.stage = normStage(opts.stage);
+    setSec(h, { profile: null, fixed: {}, blocked: {}, pre: {} });
+    // 設定檔是凍結的、只能讀（要改情緒表就自己 YWLive2D.profile() 拿一份拷貝，不會影響引擎）
+    Object.defineProperty(h, 'profile', { enumerable: true, get: function () { return sec(h).profile; }, set: function () { /* 唯讀 */ } });
     h._ev = {}; h._alive = true; h._gen = 0;
     h._view = { framing: opts.framing || 'full', x: 0, y: 0, zoom: 1 };
     if (opts.view) { h._view.x = +opts.view.x || 0; h._view.y = +opts.view.y || 0; h._view.zoom = clamp(+opts.view.zoom || 1, 0.5, 3); }
@@ -425,7 +489,6 @@
     h._maxFps = opts.maxFps || 60; h._idleFps = opts.idleFps || 30;
     h._visible = true; h._paused = false; h._active = true;
     h._buildDOM();
-    h.ready = new Promise(function (resolve) { h._resolveReady = resolve; });
     instances.push(h);
     h._bindLifecycle();
     h._boot();
@@ -452,8 +515,19 @@
     var h = this, host = h.el;
     host.classList.add('l2d-host');
     h._poster = el('img', 'l2d-poster'); h._poster.alt = ''; h._poster.decoding = 'async'; h._poster.draggable = false;
+    h._posterOk = false;
+    h._poster.onload = function () { h._posterOk = true; h._poster.style.visibility = ''; };
+    h._poster.onerror = function () {
+      h._poster.style.visibility = 'hidden';
+      // 離線重新整理：網路讀不到就用第一次下載時存下來的那一張
+      if (h._posterTried || !h.stage) return;
+      h._posterTried = true;
+      Store.scan(h.stage.base).then(function (fs) {
+        var hit = fs.filter(function (f) { return f.url.indexOf(h.stage.poster + '?p=') === 0; })[0];
+        return hit ? Store.get(hit.url) : null;
+      }).then(function (b) { if (b && h._alive) { if (h._posterURL) URL.revokeObjectURL(h._posterURL); h._posterURL = URL.createObjectURL(b); h._poster.src = h._posterURL; } });
+    };
     if (h.stage) h._poster.src = h.stage.poster;
-    h._poster.onerror = function () { h._poster.style.visibility = 'hidden'; };
     h._wrap = el('div', 'l2d-stagewrap');
     h._ui = el('div', 'l2d-ui');
     h._bubble = el('div', 'l2d-bubble'); h._bubble.setAttribute('role', 'status'); h._bubble.setAttribute('aria-live', 'polite');
@@ -463,8 +537,12 @@
   };
 
   // ───────── 開機：設定檔 → 同意 → 腳本 → 檔案 → 模型 ─────────
+  /** h.ready：就緒、失敗、被拒絕、destroy 都會 resolve（值是把手本身，看 h.state／h.reason）；retry 之後會換一個新的。 */
+  HP._newReady = function () { var h = this; if (h._resolveReady) return; h.ready = new Promise(function (resolve) { h._resolveReady = resolve; }); };
+  HP._settle = function () { var h = this; if (h._resolveReady) { var r = h._resolveReady; h._resolveReady = null; r(h); } };
   HP._boot = function () {
     var h = this, gen = ++h._gen, opts = h.opts;
+    h._newReady();
     function stale() { return !h._alive || gen !== h._gen; }
     if (!h.stage) { h._fail('load', '這位角色沒有 Live2D 模型'); return; }
     if (!supported()) { h._fail('unsupported', '這台裝置的瀏覽器不支援 WebGL'); return; }
@@ -472,7 +550,7 @@
     var t0 = now(), t = { start: t0 };
     loadProfile(h.stage).then(function (profile) {
       if (stale()) return;
-      h.profile = profile; t.profile = now();
+      sec(h).profile = profile; t.profile = now();
       h._measure(); h._placePoster();
       if (!consent.given()) {
         if (opts.ui === false) { h._setState('consent'); return new Promise(function (resolve) { h._consentResolve = resolve; }); }
@@ -501,30 +579,37 @@
       return Lib.create(h.profile, h.quality, got.map);
     }).then(function (made) {
       if (!made) return;
-      if (stale()) { try { made.model.destroy({ children: true, texture: true, baseTexture: true }); } catch (e) { /* 略過 */ } return; }
+      if (stale()) { try { made.model.destroy({ children: true, texture: true, baseTexture: true }); } catch (e) { /* 略過 */ } Lib.revoke(made.urls); return; }
       t.model = now();
       h._attach(made.model, made.urls);
       t.ready = now();
       h._timing = { profileMs: Math.round(t.profile - t0), scriptsMs: Math.round(t.scripts - t.profile), filesMs: Math.round(t.files - t.scripts), modelMs: Math.round(t.model - t.files), totalMs: Math.round(t.ready - t0) };
     }).catch(function (e) {
       if (stale()) return;
-      var reason = e && e.reason;
-      if (!reason) reason = (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'offline' : (e && /HTTP|fetch|network|load failed/i.test(String(e.message)) ? 'offline' : 'load');
       if (e && e.name === 'AbortError') return;
+      var reason = e && e.reason;
+      if (!reason) reason = (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'offline' : (e && /fetch|network|load failed/i.test(String(e.message)) ? 'offline' : 'load');
+      if (reason === 'decode') {
+        // 模型檔或貼圖解不開：快取裡的那一份可能是壞的，丟掉，下次重抓
+        reason = 'load';
+        if (h.profile && h.quality) Store.del(planFiles(h.profile, h.quality).map(function (f) { return verURL(h.stage, h.profile, f.path); }));
+      }
       if (reason === 'load') console.warn('[YWLive2D]', reason, e);
       h._fail(reason, e && e.message);
     });
   };
   HP._fail = function (reason, message) {
-    var h = this, name = esc((h.opts.name || (h.profile && h.profile.name) || 'TA'));
+    var h = this, name = esc((h.opts.name || (h.profile && h.profile.name) || 'TA')), still = h._posterOk;
     var copy = {
-      declined: ['現在是靜態的樣子', '要讓' + name + '動起來，需要先同意從 Live2D 官方載入它的核心程式。', '讓' + name + '動起來'],
-      core: ['連不上 Live2D 官方', 'Live2D 的核心程式每次都要從 cubism.live2d.com 載入，現在連不上（可能是離線，或這個網路擋住了它）。' + name + '先用靜態的樣子陪你。', '再試一次'],
+      declined: [still ? '現在是靜態的樣子' : '還沒讓' + name + '動起來', '要讓' + name + '動起來，需要先同意從 Live2D 官方載入它的核心程式。', '讓' + name + '動起來'],
+      core: ['連不上 Live2D 官方', 'Live2D 的核心程式每次都要從 cubism.live2d.com 載入，現在連不上（可能是離線，或這個網路擋住了它）。' + (still ? name + '先用靜態的樣子陪你。' : ''), '再試一次'],
       offline: ['模型還沒下載完', '網路斷了，' + name + '的模型沒有載完。連上網路後再試一次；載過一次之後就存在這台裝置了。', '再試一次'],
-      unsupported: ['這台裝置畫不出 Live2D', '瀏覽器沒有開啟 WebGL，只能顯示靜態的樣子。', ''],
+      missing: ['網站上找不到模型', '餘溫的網站暫時拿不到' + name + '的模型檔案，不是你的網路的問題。過一會兒再試一次。', '再試一次'],
+      unsupported: ['這台裝置畫不出 Live2D', '瀏覽器沒有開啟 WebGL' + (still ? '，只能顯示靜態的樣子。' : '。'), ''],
       lost: ['畫面被系統收回去了', '裝置的顯示記憶體不夠，系統把 Live2D 的畫面收走了。', '重新載入'],
-      load: ['載入失敗', '模型沒有載入成功。', '再試一次']
+      load: ['載入失敗', /要先登入/.test(message || '') ? '下載到的不是模型檔案：這個網路可能要先登入（例如飯店、咖啡店的 Wi-Fi）。登入後再試一次。' : '模型沒有載入成功。', '再試一次']
     }[reason] || ['載入失敗', '', '再試一次'];
+    if (reason === 'load' || reason === 'missing') message = copy[1];
     h._teardown();
     h.el.classList.remove('l2d-live');
     h._setState(reason === 'lost' ? 'lost' : 'error', reason, message || copy[1]);
@@ -532,6 +617,7 @@
     h._veil.innerHTML = '<div class="l2d-note" role="alert"><b>' + copy[0] + '</b><p>' + copy[1] + '</p>' + (copy[2] ? '<button type="button" class="l2d-btn" data-a="retry">' + copy[2] + '</button>' : '') + '</div>';
     var btn = h._veil.querySelector('[data-a="retry"]');
     if (btn) btn.addEventListener('click', function () { h.retry(); });
+    h._settle();
   };
   /** 重新試一次（載入失敗、還沒同意、畫面被收走之後）。 */
   HP.retry = function () {
@@ -604,7 +690,11 @@
     var pick = names[names.length - 1];
     for (var i = 0; i < names.length; i++) if (tiers[names[i]].minScale >= need * 0.9) { pick = names[i]; break; }
     var cap = small ? 1 : names.length - 1;             // 手機最多到第二級（標準）
-    try { var gl = document.createElement('canvas').getContext('webgl'); if (gl && gl.getParameter(gl.MAX_TEXTURE_SIZE) < 4096) cap = 0; } catch (e) { /* 略過 */ }
+    // 平板（iPad 的螢幕大、DPR 2、記憶體夠）往上一級：輕量在原生解析度下臉比旁邊的字糊
+    if (!small && names.indexOf(pick) < cap) pick = names[names.indexOf(pick) + 1];
+    var maxTex = 0;
+    try { maxTex = h._renderer && h._renderer.gl ? h._renderer.gl.getParameter(h._renderer.gl.MAX_TEXTURE_SIZE) : probeGL().maxTex; } catch (e) { maxTex = probeGL().maxTex; }
+    if (maxTex && maxTex < 4096) cap = 0;
     if (names.indexOf(pick) > cap) pick = names[cap];
     return pick;
   };
@@ -622,11 +712,20 @@
     h._core = Lib.core(model); h._raw = Lib.raw(model);
     h._idx = {};
     h._rig = rig;
-    // 參數白名單
-    var blocked = {}; (prof.blocked || []).forEach(function (k) { blocked[k] = 1; });
+    // 參數白名單與服裝鎖：拷進模組內部（sec），不掛在把手上
+    var S = sec(h), blocked = {}, fixed = {}, k0;
+    (prof.blocked || []).forEach(function (k) { blocked[k] = 1; });
+    for (k0 in (prof.fixed || {})) if (own(prof.fixed, k0)) fixed[k0] = +prof.fixed[k0] || 0;
+    var ids = {}; try { Array.prototype.forEach.call(h._raw.parameters.ids, function (id) { ids[id] = 1; }); } catch (e) { /* 略過 */ }
+    if (GUARD.sign.every(function (id) { return ids[id]; })) {     // 這一系列的模型：內建的保守值一定蓋在最上面
+      for (k0 in GUARD.fixed) fixed[k0] = GUARD.fixed[k0];
+      GUARD.blocked.forEach(function (k) { blocked[k] = 1; });
+    }
+    for (k0 in fixed) blocked[k0] = 1;
+    S.fixed = fixed; S.blocked = blocked; S.fixedIds = Object.keys(fixed);
     h._pre = (prof.pre || []).filter(function (k) { return !blocked[k]; });
     h._preSet = {}; h._pre.forEach(function (k) { h._preSet[k] = 1; });
-    h._fixed = prof.fixed || {};
+    S.pre = {}; h._pre.forEach(function (k) { S.pre[k] = 1; });
     h._switch = {}; h._pre.forEach(function (k) { if (/^key\d+$/.test(k) && k !== 'key7' && k !== 'key1') h._switch[k] = 1; });
     // 驅動
     h._cur = {}; h._pre.forEach(function (k) { h._cur[k] = 0; });
@@ -661,6 +760,8 @@
     h.el.classList.add('l2d-live');
     h._setState(h._paused ? 'paused' : 'ready');
     h._loop();
+    // 載入途中就被收到背景（回主畫面）：模型建好了，但看不見就照樣排定釋放，不要在背景佔著顯示記憶體
+    if (!h._visible) h._armRelease();
     // 大的 blob 網址用完就放掉（動作檔的留著，函式庫可能晚一點才讀）
     setTimeout(function () { for (var k in urls) if (!/^motions\//.test(k)) { try { URL.revokeObjectURL(urls[k]); } catch (e) { /* 略過 */ } } }, 4000);
     // 透明度遮罩：畫面出來之後再慢慢算（算好之前的命中測試只看網格範圍）
@@ -669,17 +770,17 @@
       if (i >= blobs.length || gen !== h._gen || !h._model) return;
       setTimeout(function () { alphaMask(blobs[i], 640).then(function (m) { if (gen === h._gen && h._alpha) { h._alpha[i] = m; next(i + 1); } }); }, 120);
     })(0);
-    if (h._resolveReady) { h._resolveReady(h); h._resolveReady = null; }
+    h._settle();
     h._emit('ready', h);
   };
 
   function resolveEmotion(h, name) {
-    var p = h.profile || {}, emos = p.emotions || {}, raw = String(name == null ? '' : name).trim(), n = raw.toLowerCase();
-    if (emos[raw]) return raw; if (emos[n]) return n;
-    var a = (p.aliases || {})[raw] || (p.aliases || {})[n];
-    if (a && emos[a]) return a;
+    var p = h.profile || {}, emos = p.emotions || {}, al = p.aliases || {}, raw = String(name == null ? '' : name).trim(), n = raw.toLowerCase();
+    if (own(emos, raw)) return raw; if (own(emos, n)) return n;            // 只認自己的鍵（__proto__、constructor 不是情緒）
+    var a = own(al, raw) ? al[raw] : own(al, n) ? al[n] : null;
+    if (a && own(emos, a)) return a;
     var g = root.YWL2DEmotion ? root.YWL2DEmotion.resolve(raw) : 'neutral';
-    return emos[g] ? g : (emos.neutral ? 'neutral' : Object.keys(emos)[0] || 'neutral');
+    return own(emos, g) ? g : (own(emos, 'neutral') ? 'neutral' : Object.keys(emos)[0] || 'neutral');
   }
 
   // ───────── 參數讀寫（用索引，不用每次查名字）─────────
@@ -697,10 +798,12 @@
       h._raf = 0;
       if (!h._alive || !h._model || h._paused || !h._visible || !h._active) return;
       h._raf = requestAnimationFrame(tick);
+      // 累積時鐘：60 Hz 螢幕上待機真的是每兩格畫一格（30 fps），不會變成 40
       var fps = h._targetFps(), gap = 1000 / fps, since = t - h._last;
-      if (since < gap - 3) return;
-      var dt = Math.min(since, 100);
-      h._last = since > gap * 2 ? t : t - (since % gap) * 0.5;
+      h._last = t; h._acc = (h._acc || 0) + Math.max(0, since);
+      if (h._acc < gap - 1) return;
+      var dt = Math.min(h._acc, 100);
+      h._acc = h._acc > gap * 2 ? 0 : h._acc % gap;
       try { h._step(dt); } catch (e) { console.warn('[YWLive2D] frame', e); h._errN = (h._errN || 0) + 1; if (h._errN > 5) h._fail('load', '畫面更新出錯'); }
     }
     h._raf = requestAnimationFrame(tick);
@@ -738,8 +841,10 @@
     var name = emo.name || emo.base, E = emos[name] || {}, k = emo.name ? emo.k : 1;
     var blendSec = E.blend != null ? E.blend : 0.4, aB = 1 - Math.exp(-dt / 1000 / Math.max(0.03, blendSec / 3)), aFast = 1 - Math.exp(-dt / 70);
     // 摸頭的舒服程度
-    var pet = h._pet, pc = pet.cfg, comfortT = pet.on && pet.stage && pet.stage !== 'start' ? 1 : pet.on && pet.stage === 'start' ? 0.35 : 0;
-    pet.comfort += (comfortT - pet.comfort) * (1 - Math.exp(-dt / (comfortT > pet.comfort ? 700 : 1600)));
+    // 只有手真的在頭上、而且在動，才舒服；手停住慢慢退，滑走（或這次摸頭被取消）很快退
+    var pet = h._pet, pc = pet.cfg, pp = h._ptr, stroking = !!(pet.on && pp && pp.over && tm - pp.moveAt < 320);
+    var comfortT = !stroking ? 0 : pet.stage && pet.stage !== 'start' ? 1 : pet.stage === 'start' ? 0.35 : 0;
+    pet.comfort += (comfortT - pet.comfort) * (1 - Math.exp(-dt / (comfortT > pet.comfort ? 700 : (pet.on && pp && pp.over ? 1600 : 260))));
     if (pet.comfort < 0.004 && !pet.on) pet.comfort = 0;
     var c = pet.comfort;
     // —— 物理之前的參數目標 ——
@@ -754,7 +859,8 @@
       for (id in h._switch) if (T[id] && id !== 'key10') T[id] *= (1 - c);
       for (id in pc.pre) if (h._preSet[id]) T[id] = lerp(T[id] || 0, pc.pre[id], c);
     }
-    for (id in h._over) if (h._preSet[id]) T[id] = h._over[id];
+    var S0 = sec(h);
+    for (id in h._over) if (S0.pre[id] && !S0.blocked[id]) T[id] = h._over[id];
     // 待機微動、呼吸、視線
     var sw = h._idle ? h._sway.sample(t) : { x: 0, y: 0, rot: 0 }, calm = (E.circle ? 0.3 : 1) * (REDUCED ? 0.4 : 1);
     var head = rig.head || [], body = rig.body || [];
@@ -767,8 +873,9 @@
     if (eb[0] && h._preSet[eb[0]] && useGaze) { T[eb[0]] = lerp(T[eb[0]] || 0, gz.x * sg[0], h._look ? 1 : 0.9); T[eb[1]] = lerp(T[eb[1]] || 0, gz.y * sg[1], h._look ? 1 : 0.9); }
     if (head[0] && h._preSet[head[0]]) {
       var hs = rig.headSign || [1, 1];
-      T[head[0]] = (T[head[0]] || 0) + sw.x * 3.2 * calm + gz.x * hs[0] * (h._look ? 14 : 5);
-      T[head[1]] = (T[head[1]] || 0) + sw.y * 2.2 * calm + gz.y * hs[1] * (h._look ? 10 : 4);
+      var gk = h._look ? 1 : (REDUCED ? 0.4 : 1);       // 減少動態效果：自己游移帶動的頭也收小（跟著手指看照常）
+      T[head[0]] = (T[head[0]] || 0) + sw.x * 3.2 * calm + gz.x * hs[0] * (h._look ? 14 : 5) * gk;
+      T[head[1]] = (T[head[1]] || 0) + sw.y * 2.2 * calm + gz.y * hs[1] * (h._look ? 10 : 4) * gk;
       T[head[2]] = (T[head[2]] || 0) + sw.rot * 3.6 * calm;
       if (E.circle) { T[head[0]] += Math.sin(t * 6.283 * E.circle.hz) * E.circle.x * k; T[head[2]] += Math.cos(t * 6.283 * E.circle.hz) * E.circle.z * k; }
       if (E.nod) T[head[1]] += (Math.sin(t * 6.283 * E.nod.hz) - 0.6) * E.nod.amp * k;
@@ -834,10 +941,14 @@
     if (h._idle) h._blinkSync = bl;
   };
 
+  HP._writeFixed = function () {
+    var S = sec(this), ids = S.fixedIds || [], i;
+    for (i = 0; i < ids.length; i++) this._set(ids[i], S.fixed[ids[i]]);
+  };
   HP._writePre = function () {
-    var h = this, i, id;
-    for (id in h._fixed) h._set(id, h._fixed[id]);           // 服裝、體型：每一幀寫回固定值
-    for (i = 0; i < h._pre.length; i++) { id = h._pre[i]; h._set(id, h._cur[id]); }
+    var h = this, S = sec(h), i, id;
+    for (i = 0; i < h._pre.length; i++) { id = h._pre[i]; if (S.pre[id] && !S.blocked[id]) h._set(id, h._cur[id]); }
+    h._writeFixed();                                           // 服裝、體型：每一幀寫回固定值（最後寫，誰都蓋不掉）
   };
   HP._writePost = function () {
     var h = this, rig = h._rig, tm = now(), i;
@@ -862,6 +973,7 @@
     if (ak) { var at = (tm - ak.t0) / 1000; if (at > 1.4) h._kicks.ahoge = null; else av = ak.v * Math.exp(-at / 0.4) * Math.sin(6.283 * 4 * at); }
     if (ah[0]) h._add(ah[0], h._ahoge[0] + av);
     if (ah[1]) h._add(ah[1], h._ahoge[1]);
+    h._writeFixed();                                           // 物理之後再寫一次
   };
 
   // ───────── 手勢動作（狗尾草、豎食指）：一次只做一個過場，做完再看要不要換 ─────────
@@ -914,8 +1026,8 @@
   HP.emotion = function () { var e = this._emo || { base: 'neutral' }; return e.name || e.base; };
   /** 直接設一個白名單裡的參數（例如眼鏡 key11）；value 傳 null 取消。blocked／不在白名單的回 false。 */
   HP.setParam = function (id, value) {
-    var h = this;
-    if (!h._preSet || !h._preSet[id]) return false;
+    var h = this, S = sec(h);
+    if (!S || !own(S.pre, id) || own(S.blocked, id)) return false;
     if (value == null) delete h._over[id]; else h._over[id] = +value;
     h._lastAct = now();
     return true;
@@ -972,15 +1084,16 @@
     function byElement(a, env) {
       sp.mode = ctl.mode = 'audio'; sp.env = env.env || env; sp.zcr = env.zcr || null; sp.frameSec = env.frameSec || sp.frameSec; sp.duration = env.duration || (sp.env.length * sp.frameSec);
       var lastCT = -1, lastAt = 0;
-      sp.time = function () {      // currentTime 有的瀏覽器一格一格跳：兩次變化之間用時鐘補
+      sp.time = function () {      // currentTime 有的瀏覽器一格一格跳：兩次變化之間用時鐘補（收到 playing 之後才補，嘴不會比聲音早）
         var ct = a.currentTime || 0, t = now();
         if (ct !== lastCT) { lastCT = ct; lastAt = t; return ct; }
-        return a.paused || a.ended ? ct : ct + Math.min(0.25, (t - lastAt) / 1000) * (a.playbackRate || 1);
+        return a.paused || a.ended || !sp.started ? ct : ct + Math.min(0.25, (t - lastAt) / 1000) * (a.playbackRate || 1);
       };
       sp.done = function () { return a.ended || (sp.started && a.paused && (a.currentTime || 0) > 0.05 && a.currentTime >= (a.duration || 1e9) - 0.05); };
       var onEnd = function () { if (h._speech === sp) h._endSpeech('played'); }, onErr = function () { if (h._speech === sp) h._endSpeech('stopped'); };
       a.addEventListener('ended', onEnd); a.addEventListener('error', onErr);
-      a.addEventListener('playing', function () { sp.started = true; });
+      a.addEventListener('playing', function () { sp.started = true; lastCT = -1; });
+      if (!a.paused && a.currentTime > 0) sp.started = true;     // 別人已經在播的 <audio>
       sp.cleanup = function () { a.removeEventListener('ended', onEnd); a.removeEventListener('error', onErr); if (sp.ownAudio) { try { a.pause(); a.removeAttribute('src'); a.load(); } catch (e) { /* 略過 */ } if (sp.url) URL.revokeObjectURL(sp.url); } };
     }
     function fake() {
@@ -1153,9 +1266,12 @@
     function down(e) {
       if (!h._interactive || h.state !== 'ready' || (e.button > 0)) return;
       if (h._ptr) return;                                     // 只認第一根手指
-      var region = h.hitTest(e.clientX, e.clientY);
+      var region = h.hitTest(e.clientX, e.clientY), st = h._sticky, tn = now();
+      // 擊掌、碰尾巴之後手和尾巴會移開：兩秒半內在同一個地方再點，還是算那裡
+      if (st && tn - st.at < 2500 && (!region || !((h.profile.touch || {})[region] || {}).tap) && Math.abs(e.clientX - st.x) < 48 && Math.abs(e.clientY - st.y) < 48) region = st.region;
       if (!region) return;
-      h._ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: now(), path: 0, region: region, lastHit: now(), moveAt: 0 };
+      var tc = (h.profile.touch || {})[region];
+      h._ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: now(), path: 0, region: region, cur: region, over: !!(tc && tc.pet), overAt: now(), lastHit: now(), moveAt: 0 };
       try { cv.setPointerCapture(e.pointerId); } catch (x) { /* 略過 */ }
       h._lookAtClient(e.clientX, e.clientY);
       h._lastAct = now(); h._loop();
@@ -1167,16 +1283,17 @@
       p.path += d; p.x = e.clientX; p.y = e.clientY; if (d > 0.5) p.moveAt = tm;
       h._lookAtClient(e.clientX, e.clientY);
       h._lastAct = tm;
-      var touch = h.profile.touch || {}, cfg = touch[p.region];
-      if (!h._pet.on && p.path > 16 && cfg && cfg.pet && (touch.pet || {})[cfg.pet]) h._petStart(p.region, (touch.pet || {})[cfg.pet]);
-      if (h._pet.on && tm - p.lastHit > 90) { p.lastHit = tm; var r = h.hitTest(e.clientX, e.clientY), rc = touch[r]; p.over = !!(rc && rc.pet); }
+      var touch = h.profile.touch || {};
+      if (tm - p.lastHit > 90) { p.lastHit = tm; p.cur = h.hitTest(e.clientX, e.clientY); var rc = touch[p.cur]; p.over = !!(rc && rc.pet); if (p.over) p.overAt = tm; }
+      var cfg = touch[p.cur];
+      if (!h._pet.on && p.path > 16 && p.over && cfg && cfg.pet && (touch.pet || {})[cfg.pet]) h._petStart(p.cur, (touch.pet || {})[cfg.pet]);
     }
     function up(e) {
       var p = h._ptr;
       if (!p || e.pointerId !== p.id) return;
       h._ptr = null; h._look = null;
       try { cv.releasePointerCapture(e.pointerId); } catch (x) { /* 略過 */ }
-      if (h._pet.on) { h._petEnd(); return; }
+      if (h._pet.on) { h._petEnd(p.over); return; }
       if (e.type === 'pointercancel') return;
       if (p.path < 14 && now() - p.t0 < 600) h._tap(p.region, e.clientX, e.clientY);
     }
@@ -1202,6 +1319,7 @@
     var line = '';
     if (!quick && tap.lines && tap.lines.length) { line = h._bag('tap:' + (generic ? 'generic' : region), tap.lines).next(); h.say(line); }
     if (!generic && cfg.context && cfg.context.tap) pushTouchContext(h.characterId, cfg.context.tap);
+    if (!generic && (tap.hand || tap.tailKick)) h._sticky = { region: region, at: tm, x: cx, y: cy }; else h._sticky = null;
     h._emit('touch', { region: region, kind: 'tap', generic: generic, label: generic ? '' : (cfg.label || region), line: line, x: cx, y: cy });
   };
   HP._petStart = function (region, cfg) {
@@ -1213,6 +1331,8 @@
   HP._petTick = function (dt, tm) {
     var h = this, pet = h._pet, cfg = pet.cfg, p = h._ptr;
     if (!p) return;
+    // 手滑離頭（到身體、衣服上）超過 0.4 秒：這次摸頭安靜結束——不說收尾、不給開心，表情回到底色
+    if (!p.over && tm - p.overAt > 400) { h._petCancel(); return; }
     var stroking = p.over && tm - p.moveAt < 320;      // 手在頭上、而且真的在動才算在摸
     var real = Math.min(250, tm - (pet.tick || tm)); pet.tick = tm;   // 用真正經過的時間（幀率低的裝置也一樣快進入狀態）
     if (stroking) pet.ms += real;
@@ -1229,11 +1349,18 @@
       pet.lastSay = tm; h.say(h._bag('pet:enjoy', cfg.enjoy || []).next());
     }
   };
-  HP._petEnd = function () {
+  HP._petCancel = function () {
+    var h = this, pet = h._pet;
+    if (!pet.on) return;
+    pet.on = false; pet.stage = '';
+    h._emit('touch', { region: pet.region, kind: 'pet', stage: 'cancel', ms: pet.ms });
+  };
+  /** onHead：放手的那一刻手還在頭上，才有收尾的話與開心的餘韻。 */
+  HP._petEnd = function (onHead) {
     var h = this, pet = h._pet, cfg = pet.cfg, was = pet.stage, tm = now();
     pet.on = false;
-    h._emit('touch', { region: pet.region, kind: 'pet', stage: 'end', ms: pet.ms, reached: was });
-    if (was === 'enjoy' || was === 'long') {
+    h._emit('touch', { region: pet.region, kind: 'pet', stage: 'end', ms: pet.ms, reached: was, onHead: onHead !== false });
+    if (onHead !== false && (was === 'enjoy' || was === 'long')) {
       // 餘韻：舒服的樣子慢慢退（comfort 自己會降），接一句收尾
       h.setEmotion('happy', { hold: 2600, intensity: 0.8, source: 'touch' });
       if (cfg.end && cfg.end.length && tm - pet.lastSay > 900) setTimeout(function () { if (h._alive && !h._pet.on) h.say(h._bag('pet:end', cfg.end).next()); }, 520);
@@ -1271,10 +1398,16 @@
     if (tier === h.quality) { h._emit('quality', { quality: tier, setting: q }); return Promise.resolve(tier); }
     if (h._swapping) return h._swapping;
     var paths = h.profile.textures.tiers[tier].files;
-    h._swapping = Promise.all(paths.map(function (p) { return fetchFile(verURL(h.stage, h.profile, p), h.stage.base, function () {}, null); })).then(function (rs) {
+    h._swapping = Promise.all(paths.map(function (p) { return fetchFile(verURL(h.stage, h.profile, p), h.stage.base, function () {}, null, (fileEntry(h.profile, p) || {}).bytes); })).then(function (rs) {
       if (!h._model) return h.quality;
       return Lib.swapTextures(h._model, rs.map(function (r) { return r.blob; })).then(function () { h.quality = tier; h._emit('quality', { quality: tier, setting: q }); h._loop(); return tier; });
-    }).catch(function (e) { console.warn('[YWLive2D] setQuality', e); return h.quality; }).then(function (v) { h._swapping = null; return v; });
+    }).catch(function (e) {
+      // 換不成（多半是離線、那一級還沒下載過）：留在原本的等級，告訴呼叫端為什麼
+      console.warn('[YWLive2D] setQuality', e);
+      var why = (e && e.reason) || ((typeof navigator !== 'undefined' && navigator.onLine === false) || /fetch|network|load failed/i.test(String(e && e.message)) ? 'offline' : 'load');
+      h._emit('quality', { quality: h.quality, setting: q, failed: tier, reason: why });
+      return h.quality;
+    }).then(function (v) { h._swapping = null; return v; });
     return h._swapping;
   };
   HP.setInteractive = function (on) { this._interactive = !!on; this.el.classList.toggle('l2d-inert', !on); };
@@ -1292,27 +1425,35 @@
   HP._bindLifecycle = function () {
     var h = this, doc = document;
     h._onVis = function () {
-      var hidden = doc.hidden || h._parked;
+      var away = doc.hidden || h._parked, hidden = away || h._covered;      // 被別的 App 蓋住：停畫、停嘴，但不釋放
       h._visible = !hidden;
       clearTimeout(h._releaseT);
       if (hidden) {
         if (h._raf) { cancelAnimationFrame(h._raf); h._raf = 0; }
         if (h._speech) h._endSpeech('stopped');
-        // 離開太久：把顯示記憶體還給系統，回來時再從快取叫回來
-        var ms = h.opts.releaseAfterMs == null ? 45000 : h.opts.releaseAfterMs;
-        if (ms > 0 && h._model) h._releaseT = setTimeout(function () { if (!h._visible && h._alive && h._model) { h._teardown(); h._released = true; h.el.classList.remove('l2d-live'); h._setState('paused', 'released'); } }, ms);
+        if (away) h._armRelease();
       } else if (h._released && !h._paused) { h._released = false; h._boot(); }
-      else { h._last = now(); h._loop(); }
+      else { h._last = now(); h._acc = 0; h._loop(); }
     };
     h._onPark = function () { h._parked = true; h._onVis(); };
     h._onUnpark = function () { h._parked = false; h._onVis(); };
+    h._onCover = function () { h._covered = true; h._onVis(); };
+    h._onUncover = function () { h._covered = false; h._onVis(); };
     h._onResize = function () { clearTimeout(h._rsT); h._rsT = setTimeout(function () { h.resize(); }, 80); };
     h._onHide = function () { if (h._model) { h._teardown(); h._released = true; } };
     doc.addEventListener('visibilitychange', h._onVis);
     doc.addEventListener('wos:hidden', h._onPark); doc.addEventListener('wos:shown', h._onUnpark);
+    doc.addEventListener('wos:covered', h._onCover); doc.addEventListener('wos:uncovered', h._onUncover);
     root.addEventListener('resize', h._onResize);
     root.addEventListener('pagehide', h._onHide);
     if (root.ResizeObserver) { h._ro = new ResizeObserver(h._onResize); h._ro.observe(h.el); }
+  };
+  /** 離開太久：把顯示記憶體還給系統，回來時再從快取叫回來 */
+  HP._armRelease = function () {
+    var h = this, ms = h.opts.releaseAfterMs == null ? 45000 : h.opts.releaseAfterMs;
+    clearTimeout(h._releaseT);
+    if (!(ms > 0) || !h._model) return;
+    h._releaseT = setTimeout(function () { if (!h._visible && h._alive && h._model && (document.hidden || h._parked)) { h._teardown(); h._released = true; h.el.classList.remove('l2d-live'); h._setState('paused', 'released'); } }, ms);
   };
   HP._teardown = function () {
     var h = this;
@@ -1326,7 +1467,7 @@
     if (r) {
       var gl = r.gl;
       try { r.destroy(false); } catch (e) { /* 略過 */ }
-      try { var x = gl && gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (e) { /* 略過 */ }
+      try { var x = gl && !gl.isContextLost() && gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (e) { /* 略過 */ }
     }
     if (cv) { try { cv.width = cv.height = 1; cv.remove(); } catch (e) { /* 略過 */ } }
     if (h._urls) { for (var k in h._urls) { try { URL.revokeObjectURL(h._urls[k]); } catch (e) { /* 略過 */ } } h._urls = null; }
@@ -1349,7 +1490,9 @@
     h._teardown();
     document.removeEventListener('visibilitychange', h._onVis);
     document.removeEventListener('wos:hidden', h._onPark); document.removeEventListener('wos:shown', h._onUnpark);
+    document.removeEventListener('wos:covered', h._onCover); document.removeEventListener('wos:uncovered', h._onUncover);
     root.removeEventListener('resize', h._onResize); root.removeEventListener('pagehide', h._onHide);
+    if (h._posterURL) { try { URL.revokeObjectURL(h._posterURL); } catch (e) { /* 略過 */ } }
     if (h._ro) { try { h._ro.disconnect(); } catch (e) { /* 略過 */ } }
     [h._poster, h._wrap, h._ui, h._veil].forEach(function (n) { try { n.remove(); } catch (e) { /* 略過 */ } });
     Array.prototype.forEach.call(h.el.querySelectorAll('.l2d-sheet'), function (n) { n.remove(); });
@@ -1357,13 +1500,12 @@
     h.el.removeAttribute('data-l2d-state'); h.el.removeAttribute('data-l2d-reason');
     var i = instances.indexOf(h); if (i >= 0) instances.splice(i, 1);
     h.state = 'destroyed'; h._emit('state', { state: 'destroyed' });
+    h._settle();
     h._ev = {};
   };
 
   // ════════════════════════ 對外 ════════════════════════
-  function supported() {
-    try { var c = document.createElement('canvas'); return !!(root.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl'))); } catch (e) { return false; }
-  }
+  function supported() { return probeGL().webgl; }      // 只探測一次（見 probeGL）
   var api = {
     version: VERSION,
     /** 有 WebGL（不保證裝置撐得住） */
@@ -1374,7 +1516,8 @@
     canUse: function (stage) { return !!normStage(stage) && supported() && consent.given(); },
     isLive2D: function (stage) { return !!normStage(stage); },
     poster: function (stage) { var s = normStage(stage); return s ? s.poster : ''; },
-    profile: function (stage) { var s = normStage(stage); return s ? loadProfile(s) : Promise.reject(new Error('not live2d')); },
+    /** 模型的設定檔（拷貝：改了不影響引擎；引擎用的那一份是凍結的） */
+    profile: function (stage) { var s = normStage(stage); return s ? loadProfile(s).then(clone) : Promise.reject(new Error('not live2d')); },
     /** 只把模型檔案下載進快取（不建模型、不需要 Core）。onProgress({ loaded, total, file }) */
     preload: function (stage, o) {
       var s = normStage(stage); o = o || {};

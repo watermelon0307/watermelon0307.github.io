@@ -44,7 +44,7 @@
   "earTwitch": ["LEar1", "REar1"],
   "ahoge": ["FrontHairX1", "FrontHairY1"]
  },
- "pre": ["AngleX", "AngleY", "AngleZ", "PositionX", "PositionY", "PositionZ", "ParamBreath", "ParamEyeBallX", "ParamEyeBallY", "EyeSmile", "LEyeSquint", "REyeSquint", "ParamBrowLY", "ParamBrowRY", "ParamMouthForm", "MouthFunnel", "Mouthpucker", "MouthPuckerWiden", "MouthX", "CheeckPuff", "key1", "key2", "key3", "key5", "key6", "key7", "key8", "key9", "key10", "key11", "key12", "key13"],
+ "pre": ["AngleX", "AngleY", "AngleZ", "PositionX", "PositionY", "PositionZ", "ParamBreath", "ParamEyeBallX", "ParamEyeBallY", "EyeSmile", "LEyeSquint", "REyeSquint", "ParamBrowLY", "ParamBrowRY", "ParamMouthForm", "MouthFunnel", "Mouthpucker", "MouthPuckerWiden", "MouthX", "CheeckPuff", "BrowInnerUp", "MouthPressLipOpen", "MouthRollLower", "MouthRollUpper", "MouthSmile_L", "MouthSmile_R", "key1", "key2", "key3", "key5", "key6", "key7", "key8", "key9", "key10", "key11", "key12", "key13"],
  "preNote": "物理之前寫的參數白名單（引擎每幀都寫，沒有驅動時寫 0）。key3／key5／key6 會把正常的眼睛換掉，一次只開一個。",
  "exclusive": [["key3", "key5", "key6"]],
  "idle": { "motion": "Idle", "note": "IDLE 是特效的時鐘（讀取中的轉圈、眼淚、汗、尾巴的光），要一直循環" },
@@ -115,6 +115,11 @@
   },
   "eat": {
    "label": "吃白飯", "blend": 0.4,
+   "pre": { "EyeSmile": 1, "ParamMouthForm": 1, "ParamBrowLY": 0.4, "ParamBrowRY": 0.4, "CheeckPuff": 0.5, "key7": 0.3 },
+   "eyeOpen": 0, "chew": { "amp": 0.34, "hz": 2.4 }, "tail": { "amp": 12, "hz": 1.4 }
+  },
+  "feed": {
+   "label": "餵白飯", "blend": 0.4, "hidden": true,
    "pre": { "key10": 1, "EyeSmile": 1, "ParamMouthForm": 1, "ParamBrowLY": 0.4, "ParamBrowRY": 0.4, "CheeckPuff": 0.5, "key7": 0.3 },
    "eyeOpen": 0, "chew": { "amp": 0.34, "hz": 2.4 }, "tail": { "amp": 12, "hz": 1.4 }
   },
@@ -155,7 +160,7 @@
    "eyeOpen": 0.9, "tail": { "amp": 6, "hz": 1.8, "offset": 20 }
   }
  },
- "emotionNote": "pre＝物理之前寫的參數；eyeOpen＝眼睛張開的底值（再乘眨眼）；mouthOpen＝沒在說話時的嘴；tail＝物理之後加在六節尾巴上的擺動（度、每秒幾次、偏移）；hand＝手勢動作；ahoge＝加在瀏海物理上的值（呆毛沒有專用參數，只能連瀏海一起動）；strong＝強度 ≥ 0.8 才加的參數。模型沒有的姿勢（托腮、叉腰、舉雙手、捧碗、尾巴遮臉、呆毛變問號）用最接近的組合代替。hidden 的兩個只給觸碰反應用。",
+ "emotionNote": "pre＝物理之前寫的參數；eyeOpen＝眼睛張開的底值（再乘眨眼）；mouthOpen＝沒在說話時的嘴；tail＝物理之後加在六節尾巴上的擺動（度、每秒幾次、偏移）；hand＝手勢動作；ahoge＝加在瀏海物理上的值（呆毛沒有專用參數，只能連瀏海一起動）；strong＝強度 ≥ 0.8 才加的參數。模型沒有的姿勢（托腮、叉腰、舉雙手、捧碗、尾巴遮臉、呆毛變問號）用最接近的組合代替。hidden 的三個只給觸碰反應與「餵白飯」用。鋼盆（key10）只在餵白飯與護食時戴：說話時的吃白飯只有月牙眼、嚼、尾巴晃，不會一直有個盆扣在頭上。",
  "aliases": {
   "normal": "neutral", "calm": "neutral", "平常": "neutral", "平靜": "neutral",
   "開心": "happy", "高興": "happy", "joy": "happy", "smile": "happy",
@@ -229,17 +234,17 @@
    "head": {
     "startMs": 350, "enjoyMs": 1300, "longMs": 9000, "sayEveryMs": 3600,
     "start": ["欸？", "唔……？", "咦，要摸頭嗎？"],
-    "enjoy": ["嘿嘿～好舒服……", "咕嚕咕嚕……", "再、再摸一下也可以哦。", "小腦袋暖暖的……", "唔嗯……魚魚喜歡這樣。"],
+    "enjoy": ["嘿嘿～頭髮被摸得暖暖的～", "咕嚕咕嚕……", "小腦袋暖暖的……", "嘿嘿，像被誇獎了一樣！"],
     "long": ["頭髮要亂掉啦～", "好啦好啦，呆毛都要被摸扁了！", "再摸下去魚魚要睡著了……"],
-    "end": ["嘿嘿，充飽電了！", "欸……這樣就結束了嗎？", "魚魚現在可以多想十種解法！"],
-    "pre": { "EyeSmile": 1, "ParamMouthForm": 0.9, "key7": 0.85, "ParamBrowLY": 0.3, "ParamBrowRY": 0.3 },
+    "end": ["嘿嘿，充飽電了！", "好啦，魚魚要回去工作囉！", "魚魚現在可以多想十種解法！"],
+    "pre": { "EyeSmile": 1, "ParamMouthForm": 0.9, "key7": 0.35, "ParamBrowLY": 0.3, "ParamBrowRY": 0.3 },
     "eyeOpen": 0.05, "ears": 0.5, "tail": { "amp": 15, "hz": 1.7 }, "lean": 9
    }
   },
   "note": "只有這幾個健康的區域有專屬反應。臉＝戳臉頰會鼓起來；手＝擊掌（模型沒有舉手姿勢，用豎食指＋小跳）；飯盆只有戴著的時候（吃白飯）才摸得到。"
  },
  "actions": [
-  { "id": "feed", "label": "餵白飯", "emotion": "eat", "hold": 10000, "lines": "feed" }
+  { "id": "feed", "label": "餵白飯", "emotion": "feed", "hold": 10000, "lines": "feed" }
  ],
  "lines": {
   "greet": ["唔……你來啦！", "嘿嘿～魚魚在這裡！", "咕嚕咕嚕……今天也是一條努力的藍色大肥魚！"],
