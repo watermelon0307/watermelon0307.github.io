@@ -345,7 +345,41 @@
 
     // ============================================================
     // 傳照片：讓 TA 看看（AI 看圖），或請 TA 把圖裡的字讀出來（OCR）
+    // 縮圖、轉檔都交給最上層的 os/see.js（WarmthSee.prep：一律重新編碼、拿掉 EXIF 與 GPS、認得 HEIC）；載不到才用下面的 shrink
     // ============================================================
+    function seeLib() {
+      var T = window;
+      try { if (window.top && window.top.document) T = window.top; } catch (e) { T = window; }
+      if (T.WarmthSee) return Promise.resolve(T.WarmthSee);
+      if (T.__wsLoad) return T.__wsLoad;
+      T.__wsLoad = new Promise(function (res) {
+        try {
+          var s = T.document.createElement('script');
+          s.src = new URL('see.js', location.href).href;
+          s.onload = function () { res(T.WarmthSee || null); };
+          s.onerror = function () { T.__wsLoad = null; res(null); };
+          T.document.head.appendChild(s);
+        } catch (e) { T.__wsLoad = null; res(null); }
+      });
+      return T.__wsLoad;
+    }
+    function prepPic(file, purpose) {
+      return seeLib().then(function (S) {
+        if (S) return S.prep(file, { purpose: purpose });
+        return shrink(file, purpose === 'doc' ? 2400 : 1600, purpose === 'doc' ? 0.9 : 0.85).then(function (b) { return { ok: true, blob: b }; }, function (e) { return { ok: false, text: e && e.message || '這張圖讀不出來' }; });
+      });
+    }
+    // TA 的模型看不看得懂圖（後端照角色用的模型、以及「這個服務看不到圖」的記號判斷）；問不到就當看得懂（不等讀字）
+    // 記 20 秒；在「AI 與語音」改了服務（那頁會寫 warmth.ai.rev）就馬上重問
+    var seesC = {};
+    window.addEventListener('storage', function (e) { if (e && e.key === 'warmth.ai.rev') seesC = {}; });
+    function sees(who) {
+      var c = chOf(who);
+      if (!c) return Promise.resolve(true);
+      var h = seesC[c.id];
+      if (h && Date.now() - h.at < 20000) return Promise.resolve(h.v);
+      return W.api('/api/characters/' + encodeURIComponent(c.id) + '/sees').then(function (r) { var v = !r || r.vision !== false; seesC[c.id] = { v: v, at: Date.now() }; return v; }, function () { return true; });
+    }
     function shrink(file, max, q) {
       return new Promise(function (res, rej) {
         var url = URL.createObjectURL(file), im = new Image();
@@ -371,7 +405,7 @@
     }
     var OCR_ASK = '請把這張圖片裡的文字完整讀出來（照原本的段落和換行，看不清楚的地方標「？」），讀完再告訴我你的想法。';
     function picSheet(who, mode, src) {
-      var nm = nameOf(who), file = null, blobURL = '';
+      var nm = nameOf(who), file = null, blobURL = '', seq = 0;
       var el = overlay('xp-sheet xp-pick', '<div class="xp-scrim" data-x="close"></div><div class="xp-panel" role="document">' +
         '<div class="xp-grab" aria-hidden="true"></div><h3>傳照片給 ' + esc(nm) + '</h3>' +
         '<div class="xp-pv" data-x="album"><div class="xp-pv-empty">' + svgI('M4.5 5.5h15v13h-15zM8.5 10a1.5 1.5 0 1 0 0-.01M19.5 15l-4.5-4.5-7.5 8', 30) + '<b>選一張照片</b><small>從相簿選，或用相機拍</small></div></div>' +
@@ -387,19 +421,37 @@
         mode = v;
         Array.prototype.forEach.call(el.querySelectorAll('[data-x="mode"]'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-v') === v)); });
         note.textContent = v === 'ocr' ? nm + ' 會把圖裡的字一字一句打出來（截圖、菜單、筆記、文件都可以），再說說看法。' : nm + ' 會看這張照片，用自己的方式回你。';
+        // TA 的模型看不到圖：老實說只會收到什麼（讀字設定允許自動讀時，還有圖上的字）
+        if (v === 'look') sees(who).then(function (ok) {
+          if (ok || mode !== 'look' || el.__closing) return;
+          var O = window.WarmthOCR, ocr = !!O && O.ready && O.ready('novision');
+          note.textContent = nm + ' 的模型看不到圖，只會收到你寫的話' + (ocr ? '和圖上的字' : '') + '。';
+        });
         cap.placeholder = v === 'ocr' ? '想問的事（可以不填，例如：幫我翻成中文）' : '想說的話（可以不填）';
       }
       setMode(mode === 'ocr' ? 'ocr' : 'look');
       function pick(kind) { var inp = el.querySelector('[data-in="' + kind + '"]'); if (inp) { inp.value = ''; inp.click(); } }
+      // 選好就先轉好（長邊 2400 的 JPEG、拿掉 EXIF）：HEIC 在這台解不開時，當場講真話，不要等按了傳送才失敗
       Array.prototype.forEach.call(el.querySelectorAll('input[type=file]'), function (inp) {
         inp.addEventListener('change', function () {
           var f = inp.files && inp.files[0]; if (!f) return;
-          if (!/^image\//.test(f.type || 'image/')) { flash('請選一張圖片'); return; }
-          file = f;
-          if (blobURL) URL.revokeObjectURL(blobURL);
-          blobURL = URL.createObjectURL(f);
-          pv.innerHTML = '<img alt="要傳的照片" src="' + esc(blobURL) + '"><button type="button" class="xp-pv-x" data-x="clear" aria-label="換一張">' + svgI('M6 6l12 12M18 6L6 18', 16) + '</button>';
-          pv.classList.add('xp-has'); sendB.disabled = false;
+          var my = ++seq;
+          file = null; sendB.disabled = true; note.hidden = false;
+          if (blobURL) { URL.revokeObjectURL(blobURL); blobURL = ''; }
+          pv.classList.remove('xp-has', 'xp-bad');
+          pv.innerHTML = '<div class="xp-pv-empty" role="status"><span class="xp-pv-spin" aria-hidden="true"></span><small>準備照片…</small></div>';
+          prepPic(f, 'doc').then(function (r) {
+            if (my !== seq || el.__closing) return;
+            if (!r || !r.ok) {
+              pv.classList.add('xp-bad'); note.hidden = true;
+              pv.innerHTML = '<div class="xp-pv-empty" role="alert">' + svgI('M12 8v5M12 16.5v.01M4.5 19.5h15L12 5z', 26) + '<b>這張傳不了</b><small>' + esc((r && r.text) || '這張圖讀不出來') + '</small><small class="xp-pv-again">點這裡換一張</small></div>';
+              return;
+            }
+            file = r.blob;
+            blobURL = URL.createObjectURL(r.blob);
+            pv.innerHTML = '<img alt="要傳的照片" src="' + esc(blobURL) + '"><button type="button" class="xp-pv-x" data-x="clear" aria-label="換一張">' + svgI('M6 6l12 12M18 6L6 18', 16) + '</button>';
+            pv.classList.add('xp-has'); sendB.disabled = false;
+          });
         });
       });
       el.__esc = function () { closeOv(el, function () { if (blobURL && !el.__sent) URL.revokeObjectURL(blobURL); }); };
@@ -409,30 +461,40 @@
         if (x === 'close') el.__esc();
         else if (x === 'mode') setMode(b.getAttribute('data-v'));
         else if (x === 'album' || x === 'camera') { if (x === 'album' && file && b.classList.contains('xp-pv')) return; pick(x); }
-        else if (x === 'clear') { file = null; pv.classList.remove('xp-has'); pv.innerHTML = '<div class="xp-pv-empty">' + svgI('M4.5 5.5h15v13h-15zM8.5 10a1.5 1.5 0 1 0 0-.01M19.5 15l-4.5-4.5-7.5 8', 30) + '<b>選一張照片</b><small>從相簿選，或用相機拍</small></div>'; sendB.disabled = true; }
+        else if (x === 'clear') { file = null; seq++; note.hidden = false; pv.classList.remove('xp-has', 'xp-bad'); pv.innerHTML = '<div class="xp-pv-empty">' + svgI('M4.5 5.5h15v13h-15zM8.5 10a1.5 1.5 0 1 0 0-.01M19.5 15l-4.5-4.5-7.5 8', 30) + '<b>選一張照片</b><small>從相簿選，或用相機拍</small></div>'; sendB.disabled = true; }
         else if (x === 'send' && file) { el.__sent = true; sendPic(who, file, blobURL, cap.value.trim(), mode); closeOv(el); }
       });
       if (src === 'camera') pick('camera');
     }
+    // file 是選好時已經轉好的 JPEG（長邊 2400）。讓 TA 看看：再縮成 1600；讀出圖片文字：照原樣送 2400
     function sendPic(who, file, blobURL, caption, mode) {
       var conv = convOf(who);
       if (!conv) { flash('這段聊天還沒有接上'); return; }
       var text = mode === 'ocr' ? (caption ? caption + '\n' : '') + OCR_ASK : caption;
       var add = inst.push(who, [{ from: 'me', pic: blobURL, text: caption || (mode === 'ocr' ? '（請 TA 讀出圖片文字）' : ''), upl: true }]);
       var local = add && add[0];
-      // 讀圖上的字（OCR）：有後端或 Google 金鑰就每張都讀（看不到圖的模型也知道圖上寫什麼）；選「讀出圖片文字」時都沒有也用瀏覽器內建的讀
-      var O = window.WarmthOCR, wantOcr = !!O && (mode === 'ocr' || (O.ready() && O.auto && O.auto()));   // 自動讀字預設關（模型自己看得懂圖）；按「讀出圖片文字」照樣讀
-      if (wantOcr && mode === 'ocr' && !O.ready()) flash('第一次讀字要下載辨識資料，請稍等一下');
-      shrink(file, mode === 'ocr' ? 2200 : 1600, mode === 'ocr' ? 0.9 : 0.85).then(function (blob) {
-        var oc = wantOcr ? Promise.race([
-          O.read(blob, { noLocal: mode !== 'ocr' }).then(function (r) { return r && r.text || ''; }, function () { return ''; }),   // 自動讀字不偷偷下載離線辨識資料
-          new Promise(function (res) { setTimeout(function () { res(''); }, mode === 'ocr' ? 45000 : 9000); })
-        ]) : Promise.resolve('');
-        return Promise.all([upload(blob), oc]);
-      }).then(function (r) {
-        var body = { image: r[0], text: text };
-        if (r[1]) body.ocr = r[1];
-        return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: body });
+      var O = window.WarmthOCR, kind = mode === 'ocr' ? 'doc' : 'photo';
+      var blobP = mode === 'ocr' ? Promise.resolve(file) : prepPic(file, 'chat').then(function (r) { return r && r.ok ? r.blob : file; });
+      Promise.all([blobP, sees(who)]).then(function (r0) {
+        var blob = r0[0], seeOK = r0[1];
+        // 讀圖上的字（OCR）什麼時候做、要不要等（讀字的「什麼時候讀」在設定 → AI 與語音 → 圖片文字辨識）：
+        //  - 讀出圖片文字：一定讀；最多等 45 秒（沒有後端或金鑰時用瀏覽器內建的離線辨識）
+        //  - TA 看得懂圖：不等讀字，照片直接送出；設定是「每張都讀」就在背景讀，讀好再補進這則訊息（PUT …/ocr）
+        //  - TA 看不懂圖：設定允許（需要時、每張）就最多等 9 秒，這時讀到的字是 TA「看」這張照片的唯一辦法
+        var want = !!O && (mode === 'ocr' || O.ready(seeOK ? 'photo' : 'novision'));
+        if (want && mode === 'ocr' && !(O.engineReady ? O.engineReady() : O.ready()) && !(O.localWarm && O.localWarm())) flash('第一次讀字要下載辨識資料，請稍等一下');
+        var job = want ? O.read(blob, { kind: kind, noLocal: mode !== 'ocr' }).then(function (x) { return x && x.text || ''; }, function () { return ''; }) : Promise.resolve('');   // 自動讀字不偷偷下載離線辨識資料
+        var wait = mode === 'ocr' ? 45000 : want && !seeOK ? 9000 : 0;
+        var oc = wait ? Promise.race([job, new Promise(function (res) { setTimeout(function () { res(null); }, wait); })]) : Promise.resolve(null);
+        return Promise.all([upload(blob), oc]).then(function (r) {
+          var body = { image: r[0], text: text }, later = want && r[1] == null;
+          if (r[1]) body.ocr = r[1];
+          return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: body }).then(function (msg) {
+            // 字晚到：補進這則訊息，之後的對話與記憶整理都拿得到
+            if (later && msg && msg.id) job.then(function (t) { if (t) W.api('/api/messages/' + encodeURIComponent(msg.id) + '/ocr', { method: 'PUT', body: { ocr: t } }).catch(function () { /* 補不進去就算了 */ }); });
+            return msg;
+          });
+        });
       }).catch(function (e) {
         if (local) inst.msgUpd(who, local.id, { sidLock: true, upl: false }, [{ from: 'sys', text: '照片沒有送出：' + (e && e.message ? e.message : '連線失敗') }]);
       });

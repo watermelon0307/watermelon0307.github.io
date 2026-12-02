@@ -314,15 +314,35 @@
   });
 
   // ---------- 從裝置選照片 ----------
+  // 先交給最上層的 os/see.js 轉成 JPEG（拿掉 EXIF、認得 HEIC；這台解不開就講真話），再套濾鏡
+  function seeLib() {
+    var T = window;
+    try { if (window.top && window.top.document) T = window.top; } catch (e) { T = window; }
+    if (T.WarmthSee) return Promise.resolve(T.WarmthSee);
+    if (T.__wsLoad) return T.__wsLoad;
+    T.__wsLoad = new Promise(function (res) {
+      try {
+        var s = T.document.createElement('script');
+        s.src = new URL('see.js', location.href).href;
+        s.onload = function () { res(T.WarmthSee || null); };
+        s.onerror = function () { T.__wsLoad = null; res(null); };
+        T.document.head.appendChild(s);
+      } catch (e) { T.__wsLoad = null; res(null); }
+    });
+    return T.__wsLoad;
+  }
   $('#cm-file').addEventListener('change', function (e) {
     var f = e.target.files && e.target.files[0];
     e.target.value = '';
-    if (!f || !/^image\//.test(f.type)) return;
+    if (!f || (f.type && !/^image\//.test(f.type))) return;   // HEIC 有時候 type 是空的，交給轉檔判斷
     stop();
-    var url = URL.createObjectURL(f);
-    picEl.onload = function () { S.pic = url; picEl.hidden = false; hideMsg(); flipBtn.setAttribute('aria-label', '回到相機'); toast('選好了：挑個濾鏡，按快門套用'); };
-    picEl.onerror = function () { toast('這張照片打不開'); };
-    picEl.src = url;
+    seeLib().then(function (Sx) { return Sx ? Sx.prep(f, { purpose: 'doc' }) : { ok: true, blob: f }; }).then(function (r) {
+      if (!r || !r.ok) { toast((r && r.text) || '這張照片打不開'); if (!S.pic && !S.hidden) start(); return; }
+      var url = URL.createObjectURL(r.blob);
+      picEl.onload = function () { S.pic = url; picEl.hidden = false; hideMsg(); flipBtn.setAttribute('aria-label', '回到相機'); toast('選好了：挑個濾鏡，按快門套用'); };
+      picEl.onerror = function () { toast('這張照片打不開'); };
+      picEl.src = url;
+    });
   });
 
   // ---------- 看照片 ----------
@@ -391,7 +411,12 @@
   }
   function sendSheet(s) {
     if (needServer(s)) return;
-    openSheet('<h2 id="cm-sh-title">傳給誰</h2><p>照片會出現在你們的聊天裡，TA 看得到照片時會回你。</p><div class="cm-who" id="cm-who"><span style="grid-column:1/-1;color:#A3B0D4;font-size:13px">讀取聊天…</span></div>');
+    openSheet('<h2 id="cm-sh-title">傳給誰</h2><p>照片會出現在你們的聊天裡，TA 看得到照片時會回你。</p>' +
+      '<label class="cm-say"><span class="sr">想說的話</span><input id="cm-say" maxlength="300" autocomplete="off" enterkeyhint="done" placeholder="想說的話（可以不填）"></label>' +
+      '<div class="cm-who" id="cm-who"><span style="grid-column:1/-1;color:#A3B0D4;font-size:13px">讀取聊天…</span></div>');
+    // 鍵盤的「完成」：收起鍵盤，接著點下面的頭像傳出去（還沒選人，所以不叫「傳送」）
+    var say0 = $('#cm-say');
+    if (say0) say0.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); say0.blur(); } });
     Promise.all([api('/api/conversations'), api('/api/characters').catch(function () { return []; })]).then(function (rs) {
       var conv = (rs[0] || []).filter(function (c) { return c && c.type === 'direct' && c.members && c.members.length; });
       var chars = {}; (rs[1] || []).forEach(function (c) { if (c && c.id) chars[c.id] = c; });
@@ -412,8 +437,8 @@
         var b = e.target.closest('[data-c]');
         if (!b || b.disabled) return;
         b.disabled = true;
-        var id = b.getAttribute('data-c'), nm = b.getAttribute('data-n');
-        api('/api/conversations/' + encodeURIComponent(id) + '/messages', { method: 'POST', body: { image: s.url, text: '' } }).then(function () {
+        var id = b.getAttribute('data-c'), nm = b.getAttribute('data-n'), say = String(($('#cm-say') || {}).value || '').trim().slice(0, 300);
+        api('/api/conversations/' + encodeURIComponent(id) + '/messages', { method: 'POST', body: { image: s.url, text: say } }).then(function () {
           closeSheet();
           toast('傳給「' + nm + '」了', { n: '去聊天', go: function () { lsSet('warmth.openConv', { id: id, t: Date.now() }); if (W && W.go) W.go('Main'); } });
         }, function (er) { b.disabled = false; toast(er && er.message ? er.message : '沒有傳出去，再試一次'); });
