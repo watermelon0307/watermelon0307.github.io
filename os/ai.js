@@ -264,8 +264,8 @@
         field('vo-fish', 'Fish Audio API Key<em>中文聲音效果好</em>' + (vo.env && vo.env.fish ? '<em>（伺服器已設定）</em>' : ''), vo.fishKey, '', 'text', true) +
         '<button type="button" class="btn p block" style="margin-top:14px" data-act="vo-save">儲存</button></div>';
     } else h += '<div class="gc empty">讀不到聲音設定。</div>';
-    // 圖片文字辨識（OCR）：什麼時候讀（她 12/02 選「每張都讀」）＋用哪一種辨識（進階：先用後端，金鑰在 Supabase，瀏覽器拿不到）
-    var OC = window.WarmthOCR, oc = OC ? OC.config() : { key: '', mode: 'auto', when: 'all' };
+    // 圖片文字辨識（OCR）：什麼時候讀（預設只在按的時候：她的模型自己看得懂圖）＋用哪一種辨識（進階：後端的金鑰在 Supabase，瀏覽器拿不到）
+    var OC = window.WarmthOCR, oc = OC ? OC.config() : { key: '', mode: 'local', when: 'tap' };
     var OCM = [['auto', '自動', '建議'], ['server', '只用後端', ''], ['key', '這台裝置的金鑰', ''], ['local', '離線辨識', '較慢']];
     h += sec('圖片文字辨識', 'OCR');
     h += '<div class="gc form"><p class="note" style="margin:0 2px 12px">讀表情包和照片上的字：TA 看得懂你傳的梗圖、截圖，你上傳的表情包也會自動用圖上的字取名。</p>' +
@@ -275,7 +275,7 @@
         return '<button type="button" role="radio" data-act="oc-when" data-v="' + x[0] + '" aria-checked="' + on + '" tabindex="' + (on ? 0 : -1) + '"><i aria-hidden="true"></i><span><b>' + esc(x[1]) + '</b><small>' + esc(x[2]) + '</small></span></button>';
       }).join('') + '</div>' +
       '<p class="note" id="oc-when-note" style="margin:10px 2px 0">' + esc(ocWhenNote(oc.when)) + '</p>' +
-      '<details class="adv"' + (oc.mode !== 'auto' ? ' open' : '') + '><summary>進階：用哪一種辨識</summary>' +
+      '<details class="adv"><summary>進階：用哪一種辨識</summary>' +
       '<div class="chips" role="radiogroup" aria-label="用哪一種辨識" style="margin:6px 0 4px">' + OCM.map(function (x) {
         return '<button type="button" class="chip" role="radio" data-act="oc-mode" data-v="' + x[0] + '" aria-pressed="' + (oc.mode === x[0]) + '" aria-checked="' + (oc.mode === x[0]) + '">' + esc(x[1]) + (x[2] ? '<i>' + esc(x[2]) + '</i>' : '') + '</button>';
       }).join('') + '</div>' +
@@ -287,9 +287,9 @@
     m.innerHTML = h;
     paintOcrServer();
   }
-  var OCW = [['all', '每張都讀', '你傳的每張照片、上傳的表情包都讀一次'], ['need', '需要時自動讀', 'TA 的模型看不到圖、上傳表情包時才讀'], ['tap', '只在我按的時候讀', '按「讀出圖片文字」才讀']];
+  var OCW = [['tap', '只在我按的時候讀', '按「讀出圖片文字」才讀；照片直接給 TA 的模型看'], ['need', '需要時自動讀', 'TA 的模型看不到圖、上傳表情包時才讀'], ['all', '每張都讀', '你傳的每張照片、上傳的表情包都讀一次']];
   function ocWhenNote(w) {
-    return w === 'tap' ? '照片不會自動送去讀字。按「讀出圖片文字」時，照下面「用哪一種辨識」的順序讀。'
+    return w === 'tap' ? '照片不會自動送去讀字。按「讀出圖片文字」時，照「用哪一種辨識」的順序讀。'
       : '自動讀字會把照片經過餘溫的 Supabase 函式送到 Google（Vision 或 Gemini）；要先登入餘溫。Gemini 的免費層金鑰，內容可能被 Google 拿去改進產品，私人照片建議用付費層。';
   }
   function ocModeNote(m) {
@@ -706,7 +706,7 @@
     var r = e.target && e.target.closest && e.target.closest('[data-act=oc-when]');
     if (r && /^Arrow(Up|Down|Left|Right)$/.test(e.key)) {
       e.preventDefault();
-      var order = ['all', 'need', 'tap'], i = order.indexOf(r.getAttribute('data-v')), d = /Up|Left/.test(e.key) ? -1 : 1;
+      var order = ['tap', 'need', 'all'], i = order.indexOf(r.getAttribute('data-v')), d = /Up|Left/.test(e.key) ? -1 : 1;
       setWhen(order[(i + d + order.length) % order.length], true);
       return;
     }

@@ -5,9 +5,10 @@
    - 這台裝置的 Google API Key（設定 → AI 與語音 → 圖片文字辨識）：後端還沒架好時用；Vision 沒開就改用 Gemini
    - 都沒有：用瀏覽器裡的 Tesseract.js（只載繁中＋英文；第一次要從 jsDelivr 下載辨識資料，之後瀏覽器會留著）
    什麼時候自動讀（when，跟 engine 分開設定）：
-   - all（每張都讀）：她 12/02 選的（MM-PLAN D9）。改預設只要改下面的 DEFAULT_WHEN
+   - tap（只在按的時候讀）：預設。只有她按「讀出圖片文字」才讀。她 12/02 說「我用的新模型可以識別圖片了…識別圖片先關掉」（MM-PLAN D9 的更新）
    - need（需要時讀）：只在 TA 的模型看不懂圖（why='novision'）、上傳表情包（why='sticker'）時自動讀
-   - tap（只在按的時候讀）：只有她按「讀出圖片文字」才讀
+   - all（每張都讀）：傳照片、加表情包都讀
+   改預設只要改下面的 DEFAULT_WHEN。main 上的 auto()／setAuto()（localStorage「warmth.ocr.auto」）照樣能用：auto() 就是「when 不是 tap」
    kind：sticker（表情包）｜photo（照片）｜doc（截圖、文件）｜hand（手寫）｜menu（菜單）——後端與 Vision、Gemini 的問法、送去的圖大小都看它
    - 這台裝置的金鑰只存在這個瀏覽器（localStorage「warmth.ocr」），不會放進網站的程式碼
    用法：WarmthOCR.read(圖, { kind }) → Promise<{ text, engine }>；圖可以是 Blob、canvas、data:／blob:／http 網址、/uploads/ 網址
@@ -20,7 +21,7 @@
   var TESS = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   // Gemini 讀字用的型號：先用會自動跟新版走的別名，再退到明確的 3.x；2.0、2.5 已停用不再列
   var GEMINI = ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'];
-  var DEFAULT_WHEN = 'all';     // 她 12/02 回答 D9：「每張都讀」。設定頁可以改回「需要時」「只在按的時候」
+  var DEFAULT_WHEN = 'tap';     // 她 12/02 更新 D9：自動讀字先關掉（模型自己看得懂圖）。設定頁可以改成「需要時」「每張都讀」
   var WHENS = ['tap', 'need', 'all'], MODES = ['auto', 'server', 'key', 'local'];
   var DOC_KINDS = { doc: 1, hand: 1, menu: 1 };
 
@@ -28,13 +29,15 @@
     var o = null;
     try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
     o = o && typeof o === 'object' ? o : {};
-    // 舊版（沒有 v）只有一個 mode：預設的 local 同時代表「只在按的時候讀」。她選了每張都讀，所以舊設定的 local 換成 auto
-    var legacy = !o.v;
-    var mode = o.mode === 'need' ? 'auto' : MODES.indexOf(o.mode) >= 0 ? o.mode : 'auto';
-    if (legacy && mode === 'local') mode = 'auto';
-    var when = WHENS.indexOf(o.when) >= 0 ? o.when : o.mode === 'need' ? 'need' : DEFAULT_WHEN;
+    // 舊版（沒有 when）：用哪一種辨識照舊（預設離線）；什麼時候讀看 main 的「warmth.ocr.auto」，沒有就用預設
+    var mode = o.mode === 'need' ? 'auto' : MODES.indexOf(o.mode) >= 0 ? o.mode : 'local';
+    var when = WHENS.indexOf(o.when) >= 0 ? o.when : o.mode === 'need' ? 'need' : legacyAuto() ? 'all' : DEFAULT_WHEN;
     return { v: 2, when: when, mode: mode, key: String(o.key || '').trim(), engine: o.engine === 'gemini' || o.engine === 'vision' ? o.engine : '', model: String(o.model || ''), local: o.local !== false, server: String(o.server || '').trim() };
   }
+  function legacyAuto() { try { return localStorage.getItem('warmth.ocr.auto') === '1'; } catch (e) { return false; } }
+  /** main 的介面：自動讀字開了沒（when 不是 tap）；setAuto(true) ＝每張都讀、false ＝只在按的時候 */
+  function auto() { return config().when !== 'tap'; }
+  function setAuto(on) { try { localStorage.setItem('warmth.ocr.auto', on ? '1' : '0'); } catch (e) { /* 略過 */ } return setConfig({ when: on ? 'all' : 'tap' }); }
   function setConfig(p) {
     var c = config();
     if (p && typeof p === 'object') {
@@ -44,7 +47,11 @@
       if ('local' in p) c.local = p.local !== false;
       if ('mode' in p && p.mode === 'need') { c.when = 'need'; if (c.mode === 'local') c.mode = 'auto'; }   // 舊的寫法：mode 'need'＝需要時讀
       else if ('mode' in p && MODES.indexOf(p.mode) >= 0) c.mode = p.mode;
-      if ('when' in p && WHENS.indexOf(p.when) >= 0) { c.when = p.when; if (c.when !== 'tap' && c.mode === 'local' && !('mode' in p)) c.mode = 'auto'; }   // 自動讀不會偷偷用離線辨識，改回自動
+      if ('when' in p && WHENS.indexOf(p.when) >= 0) {
+        c.when = p.when;
+        if (c.when !== 'tap' && c.mode === 'local' && !('mode' in p)) c.mode = 'auto';   // 自動讀不會偷偷用離線辨識，改回自動
+        try { localStorage.setItem('warmth.ocr.auto', c.when === 'tap' ? '0' : '1'); } catch (e) { /* 略過 */ }   // 跟 main 的記號一致
+      }
       if ('server' in p) c.server = String(p.server || '').trim();
     }
     c.v = 2;
@@ -440,6 +447,8 @@
     setConfig: setConfig,
     ready: ready,
     engineReady: engineReady,
+    auto: auto,
+    setAuto: setAuto,
     nativeReady: function () { return !!nativeOcr(); },
     DEFAULT_WHEN: DEFAULT_WHEN,
     /** 後端現在能不能用：Promise<{ state: ok｜nokey｜missing｜down｜auth｜off, engine }> */
