@@ -29,8 +29,11 @@
   var DATA = CATS.map(function (c) {
     return { k: c[0], n: c[1], items: c[2].split(',').map(function (x) { var i = x.indexOf(' '); return { e: x.slice(0, i), n: x.slice(i + 1) }; }) };
   });
-  var ALL = {};
-  DATA.forEach(function (c) { c.items.forEach(function (it) { ALL[it.e] = it.n; }); });
+  // 餘溫自己畫的那套排在最前面；它插進訊息的是代號（像 [微笑]），送出後再換成圖
+  var WE = window.WEMO;
+  if (WE) DATA.unshift({ k: 'wemo', n: '餘溫', items: WE.list.map(function (o) { return { e: o.tok, n: o.n, src: o.uri }; }) });
+  var ALL = {}, SRC = {};
+  DATA.forEach(function (c) { c.items.forEach(function (it) { ALL[it.e] = it.n; if (it.src) SRC[it.e] = it.src; }); });
 
   function recent() { try { var l = JSON.parse(localStorage.getItem(RK) || '[]'); return Array.isArray(l) ? l.filter(function (e) { return ALL[e]; }).slice(0, 32) : []; } catch (e) { return []; } }
   function push(e) {
@@ -39,12 +42,43 @@
     try { localStorage.setItem(RK, JSON.stringify(l.slice(0, 32))); } catch (er) { /* 存不了就算了 */ }
   }
 
+  // ── 訊息裡的代號換成圖 ───────────────────────────────────
+  // 氣泡是 React 畫的純文字，所以等它畫完再把 [微笑] 這種代號換成 <img>，
+  // 重畫一次就再換一次（和繁簡轉換同一套做法）。
+  function paintNode(el) {
+    var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null), hit = [], n;
+    while ((n = w.nextNode())) { var v = n.nodeValue; if (v && v.indexOf('[') >= 0 && WE.has(v)) hit.push(n); }
+    hit.forEach(function (node) {
+      var s0 = node.nodeValue, re = WE.re(), frag = document.createDocumentFragment(), last = 0, m;
+      while ((m = re.exec(s0))) {
+        if (m.index > last) frag.appendChild(document.createTextNode(s0.slice(last, m.index)));
+        var o = WE.get(m[0]), img = document.createElement('img');
+        img.className = 'wemi'; img.src = o.uri; img.alt = o.tok; img.title = o.n; img.draggable = false;
+        frag.appendChild(img); last = m.index + m[0].length;
+      }
+      if (last < s0.length) frag.appendChild(document.createTextNode(s0.slice(last)));
+      if (node.parentNode) node.parentNode.replaceChild(frag, node);
+    });
+  }
+  function paintAll(root) {
+    var list = root.querySelectorAll('.xp-bub, .xp-card, .stkm');
+    for (var i = 0; i < list.length; i++) paintNode(list[i]);
+  }
+  function paintOn(root) {
+    if (!WE || !root || root.__wemiOn) return;
+    root.__wemiOn = true;
+    var busy = false;
+    function go() { if (busy) return; busy = true; requestAnimationFrame(function () { busy = false; try { paintAll(root); } catch (e) { /* 略過 */ } }); }
+    new MutationObserver(go).observe(root, { childList: true, subtree: true, characterData: true });
+    go();
+  }
+
   W.adapt('Main', function (inst) {
     if (!inst || typeof inst.renderVals !== 'function' || inst.__emo) return;
     inst.__emo = true;
     // 狀態放進聊天室自己的 state，setState 才會重畫
     function on() { return !!inst.state.emoOn; }
-    function tab() { return inst.state.emoK || 'recent'; }
+    function tab() { return inst.state.emoK || (WE ? 'wemo' : 'recent'); }
 
     function insert(e) {
       push(e);
@@ -63,13 +97,13 @@
       try {
         var open = on() && !this.state.stkOn, k = tab();                          // 開了表情包就收起表情鍵盤
         var rc = recent(), cat = k === 'recent' ? null : DATA.filter(function (c) { return c.k === k; })[0];
-        var list = k === 'recent' ? rc.map(function (e) { return { e: e, n: ALL[e] }; }) : (cat ? cat.items : []);
+        var list = k === 'recent' ? rc.map(function (e) { return { e: e, n: ALL[e], src: SRC[e] }; }) : (cat ? cat.items : []);
         v.emo = {
           on: open, toggle: toggle, onS: String(open),
           btnAria: open ? '收起表情' : '表情',
           empty: !list.length, emptyT: '還沒有用過表情，先到別的分類挑一個吧',
           tabs: [{ k: 'recent', n: '最近', on: String(k === 'recent') }].concat(DATA.map(function (c) { return { k: c.k, n: c.n, on: String(k === c.k) }; })),
-          items: list.map(function (it) { return { e: it.e, n: it.n, aria: it.n + ' ' + it.e }; })
+          items: list.map(function (it) { return { e: it.e, n: it.n, aria: it.n, t: it.src ? '' : it.e, bg: it.src ? 'url("' + it.src + '")' : 'none' }; })
         };
       } catch (e) { console.warn('[emoji]', e); }
       return v;
@@ -87,6 +121,7 @@
         else if (a === 'pick') { e.preventDefault(); insert(b.getAttribute('data-e') || ''); }
       });
     }
-    try { inst.setState({ emoOn: false, emoK: 'recent' }); } catch (e) { /* 略過 */ }   // 讓畫面重畫一次，按鍵才接得上
+    paintOn(root);
+    try { inst.setState({ emoOn: false, emoK: WE ? 'wemo' : 'recent' }); } catch (e) { /* 略過 */ }   // 讓畫面重畫一次，按鍵才接得上
   });
 })();
