@@ -60,7 +60,8 @@
 .yw-scr-list b.in { display: inline; margin: 0; font-size: inherit; color: var(--scr-warn); }
 
 .yw-scr-pv { position: relative; height: 220px; border-radius: 20px; overflow: hidden; background: #05070D; box-shadow: inset 0 0 0 1px var(--scr-line); display: grid; place-items: center; }
-.yw-scr-pv img { width: 100%; height: 100%; object-fit: contain; display: block; }
+/* 絕對定位：直式截圖（手機）整張縮進 220px 高的框裡，塗黑的地方也看得到（預覽就是要傳出去的樣子） */
+.yw-scr-pv img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
 .yw-scr-empty { background: rgba(255, 255, 255, .04); padding: 18px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
 .yw-scr-empty svg { width: 34px; height: 34px; fill: none; stroke: var(--scr-mint); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .yw-scr-empty b { font-size: 14.5px; }

@@ -16,6 +16,8 @@
 | 什麼時候自動停 | 鎖螢幕、你按停止、另一個 App 開始錄、**把餘溫從「最近使用」滑掉** | 你停止廣播、在餘溫按停止 | — | 你按瀏覽器的「停止分享」 |
 
 另外要知道：
+- 同一個面板也收別的 App 進來的圖（分享選單、捷徑「把畫面給 TA 看」、背面輕點送進收件匣）：一樣辨識、塗黑、預覽，她按傳送才送（`YWScreen.openShare({ shot })`，見 [device.md](device.md)）。
+- 「這台手機」的「全部暫停」開著時，螢幕感知不能開始（面板只說怎麼恢復）；按下暫停那一刻正在看的也會停。
 - Android 15 起，分享畫面時系統會自動遮住通知內容、驗證碼與密碼欄位；銀行、影音等受保護的 App 會是黑畫面（餘溫會提示「拿到的畫面是黑的」，不會傳出去）。
 - iOS 的廣播擴充記憶體很少（開發者論壇回報約 50 MB，Apple 沒有寫明），所以畫面先縮小到長邊 1280 再存。
 - Android 的圖片文字辨識沒有用 Google ML Kit（這次沒辦法查證它的版本與授權），用打包在 App 裡的 Tesseract（約 12 MB）；開「讀文字」會更準、更快。
@@ -74,7 +76,7 @@ JS（外殼 top 視窗）：`window.YWScreen`（`yw-screen.js`），由 `window.
 | 事件 `state` | 開始／停止（含系統停止、滑掉 App） | 每 1.5 秒比對心跳；心跳停了順便刪暫存 |
 
 Android 權限：`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_MEDIA_PROJECTION`、`POST_NOTIFICATIONS`；`<queries>` 只要「有桌面圖示的 App」（查 App 名稱用）；無障礙服務 `ScreenTextService`（`canRetrieveWindowContent`、`flagRetrieveInteractiveWindows`、`isAccessibilityTool=false`）；`allowBackup=false`＋`data_extraction_rules.xml`。
-iOS：廣播上傳擴充 `WarmthBroadcast`（`RPBroadcastProcessModeSampleBuffer`）、App Group `group.io.github.watermelon0307.warmth`、兩個 target 各一份 `PrivacyInfo.xcprivacy`。
+iOS：廣播上傳擴充 `WarmthBroadcast`（`RPBroadcastProcessModeSampleBuffer`）、App Group `group.io.github.watermelon0307.warmth`（名字由 `Shared/WarmthCore.swift` 的 `WarmthGroup` 決定，SideStore／AltStore 重簽改名後讀 `ALTAppGroups`）；主 App 與三個擴充（廣播、分享、小工具）各一份 `PrivacyInfo.xcprivacy`。
 
 ## 還沒驗證的
 

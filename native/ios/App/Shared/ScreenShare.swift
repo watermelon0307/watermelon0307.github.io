@@ -6,8 +6,12 @@ import Foundation
 /// - 擴充每秒寫一次心跳；主 App 用心跳判斷「現在是不是正在廣播」。
 /// - 主 App 要停止時寫入 stopRequest，擴充看到就自己結束廣播（App 不能直接關掉別的程序的廣播）。
 /// 這個檔案同時編進主 App 與擴充，所以不能 import Capacitor。
+/// App Group 的名字跟分享擴充、小工具用同一套規則（Shared/WarmthCore.swift 的 WarmthGroup）：
+/// 平常是 group.io.github.watermelon0307.warmth；用 SideStore／AltStore 以她的 Apple ID 重簽時，重簽工具會把它改成
+/// 「原名＋她的團隊編號」並寫進 Info.plist 的 ALTAppGroups，這裡就跟著用新名字，主 App 與廣播擴充才對得上。
+/// 所以 WarmthCore.swift 也要編進廣播擴充（native/scripts/ios-add-device.rb 會加）。
 enum ScreenShare {
-    static let appGroup = "group.io.github.watermelon0307.warmth"
+    static let appGroup: String = WarmthGroup.current
     static let maxFrames = 3
 
     private static let kHeartbeat = "screen.heartbeat"

@@ -31,6 +31,9 @@
      YWScreen.send({ conversationId, shot, caption, text, removeAfter, glance, confirmRisk })  傳給 TA（圖片訊息）
      YWScreen.on('state'|'glance'|'error'|'stopped', fn) → 取消函式；另外會發 window 事件 'yw:screen'
      YWScreen.openShare({ characterId, conversationId, name })   聊天「給 TA 看畫面」的面板
+       （別的 App 分享進來、捷徑截圖送進來的圖也走這裡：加 shot: { blob | image: dataURL }、caption、head、onClose({ sent })，
+        一樣先在裝置上辨識、塗黑、給她看預覽，她按傳送才送）
+     「這台手機」的「全部暫停」（window.YWDevice.privacy.paused）開著時：不能開始、面板只說怎麼恢復（暫停那一刻正在看的也會停）。
      YWScreen.openSettings(ctx)              排除名單、讀文字（Android）、陪我做事（隔一段時間看一眼，預設關）
      YWScreen.glance.get() / set({ on, minutes, conversationId, characterId, name })
    本機設定 localStorage「yw.screen.v1」（只有開關與排除名單，沒有畫面）、「yw.screen.pending」（還沒從聊天拿掉的那幾則的 id）。 */
@@ -64,6 +67,9 @@
   const platform = () => { try { return window.YWNative?.platform || "web"; } catch { return "web"; } };
   const iosNative = () => !!native() && platform() === "ios";
   const err = (code, message) => Object.assign(new Error(message), { code });
+  // 「這台手機」的全部暫停：螢幕感知也聽它（沒有 YWDevice 的環境就當作沒暫停）
+  const paused = () => { try { const P = window.YWDevice && window.YWDevice.privacy; return !!(P && P.paused); } catch { return false; } };
+  const PAUSED = "現在「全部暫停」中：到「設定 → 這台手機」把它關掉，才能讓 TA 看畫面。";
   const reduce = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
   /** 只用來挑說明文字（截圖怎麼按） */
   function device() {
@@ -155,6 +161,7 @@
   /* ---------------- 開始／停止 ---------------- */
   let disp = null;   // 電腦瀏覽器的 getDisplayMedia
   async function start() {
+    if (paused()) throw err("paused", PAUSED);
     await ensureConsent();
     if (S.mode === "live") return status();
     const n = native();
@@ -523,7 +530,7 @@
     const text = String(o.text != null ? o.text : shot.text || "").trim().slice(0, 3900);
     const head = o.glance
       ? "（我沒說話，只是讓你看一眼我現在的畫面。像陪在旁邊那樣輕輕說一兩句就好，不要追問我在做什麼。）"
-      : `（給你看我現在的${shot.picked ? "截圖" : "畫面"}）`;
+      : shot.head ? String(shot.head).slice(0, 80) : `（給你看我現在的${shot.picked ? "截圖" : "畫面"}）`;
     const ocr = [at ? "〔正在用：" + at + "〕" : "", text].filter(Boolean).join("\n").slice(0, 4000);
     const image = await upload(shot.blob);
     const body = { image, text: head + (caption ? "\n" + caption : "") };
@@ -827,13 +834,27 @@
   async function openShare(ctx) {
     ctx = Object.assign({ name: "TA" }, ctx || {});
     const nm = String(ctx.name || "TA").slice(0, 20);
-    try { await ensureConsent(); } catch { return null; }   // 第一次先講清楚；不同意就什麼都不開
+    // 別的 App 分享進來的圖：她已經自己挑了這張，不用再講螢幕感知的同意；一樣辨識、塗黑、預覽，她按傳送才送
+    const given = ctx.shot && (ctx.shot.blob || /^data:image\//.test(String(ctx.shot.image || ""))) ? ctx.shot : null;
+    if (!given && !paused()) { try { await ensureConsent(); } catch { return null; } }   // 第一次先講清楚；不同意就什麼都不開
     const caps = await can();
-    let shot = null, busy = "", note = "", noteAct = "", removeAfter = C.removeAfter, editText = null, okRisk = false;
+    let shot = null, busy = "", note = "", noteAct = "", removeAfter = C.removeAfter, editText = null, okRisk = false, sent = false;
     const setShot = (s) => { release(shot); shot = s; editText = null; okRisk = false; };
+    if (given) {
+      const m = /^data:([\w/+.-]+);base64,(.*)$/.exec(String(given.image || ""));
+      const blob = given.blob || (m ? b64Blob(m[2], m[1]) : null);
+      if (blob) shot = { blob, url: URL.createObjectURL(blob), at: Number(given.at) || Date.now(), text: "", textSource: "", app: null, picked: true, head: String(ctx.head || "") };
+      if (ctx.caption && !ctx.__cap) ctx.__cap = String(ctx.caption).slice(0, 300);
+    }
     const el = openSheet("給 " + nm + " 看你的畫面", (b) => {
       const live = S.mode === "live", starting = S.mode === "starting";
       let h = "<h3>給 " + esc(nm) + " 看你的畫面</h3>";
+      if (paused()) {
+        h += '<div class="yw-scr-pv yw-scr-empty">' + SCREEN + "<b>全部暫停中</b><small>到「設定 → 這台手機」把「全部暫停」關掉，才能讓 " + esc(nm) + " 看畫面。" + (shot ? "這張圖沒有傳出去。" : "") + "</small></div>";
+        h += '<div class="yw-scr-row">' + (window.WarmthOS && typeof window.WarmthOS.nav === "function" ? '<button type="button" class="yw-scr-b2" data-s="device">打開這台手機</button>' : "") + '<button type="button" class="yw-scr-b1" data-x="close" data-focus>好</button></div>';
+        b.innerHTML = h;
+        return;
+      }
       if (shot && shot.excluded) {
         h += '<div class="yw-scr-pv yw-scr-empty">' + SCREEN + "<b>這個畫面不給看</b><small>「" + esc(appName(shot.app) || "這個 App") + "」在排除名單裡，畫面已經丟掉了。</small></div>";
         h += '<div class="yw-scr-row"><button type="button" class="yw-scr-b2" data-s="stop">停止</button><button type="button" class="yw-scr-b1" data-s="again" data-focus>' + (live ? "重新取一張" : "換一張") + "</button></div>";
@@ -873,7 +894,10 @@
       b.innerHTML = h;
       const cap = b.querySelector('[data-t="cap"]'); if (cap && ctx.__cap) cap.value = ctx.__cap;
     });
-    el.__close = () => { release(shot); shot = null; offState(); };
+    el.__close = () => {
+      release(shot); shot = null; offState();
+      if (typeof ctx.onClose === "function") { const f = ctx.onClose; ctx.onClose = null; try { f({ sent }); } catch { /* 略過 */ } }
+    };
     const offState = on("state", () => { if (S.mode === "idle" && shot && !shot.picked) setShot(null); });
     const refresh = () => el.__refresh && el.__refresh();
     // 辨識文字＋找卡號／驗證碼塗黑；這段期間不能按傳送
@@ -910,10 +934,12 @@
           busy = ""; setShot(p); refresh(); await ocr(); return;
         } else if (s === "again") { setShot(null); }
         else if (s === "settings") { openSettings(ctx); return; }
+        else if (s === "device") { closeSheet(); try { window.WarmthOS.nav(new URL("os/Device.html", document.baseURI).href, {}); } catch { /* 略過 */ } return; }
         else if (s === "appinfo") { const n = native(); if (n) await n.openAppSettings(); }
         else if (s === "send" && shot && !shot.excluded) {
           busy = "send"; refresh();
           await send({ conversationId: ctx.conversationId, shot, caption: ctx.__cap || "", text: editText != null ? editText : shot.text, removeAfter, confirmRisk: okRisk });
+          sent = true;
           closeSheet();
           if (typeof ctx.onSent === "function") try { ctx.onSent(); } catch { /* 略過 */ }
           return;
@@ -930,6 +956,7 @@
       setTimeout(() => { if (sheet === el && !shot) el.querySelector('[data-s="grab"]')?.click(); }, 450);
     };
     document.addEventListener("visibilitychange", onVis);
+    if (shot && !paused()) ocr();   // 分享進來的圖：一打開就在裝置上辨識、塗黑
     const prevClose = el.__close;
     el.__close = () => { document.removeEventListener("visibilitychange", onVis); prevClose(); };
     return el;

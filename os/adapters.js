@@ -474,6 +474,8 @@
     box.className = 'gc';
     box.style.cssText = 'border-radius:24px;overflow:hidden';
     var inst0 = false; try { inst0 = !!(host && host.installed); } catch (er) { inst0 = false; }
+    // App 版（或已經從主畫面打開）：不用再出現「加入主畫面」，這台的事都在「這台手機」
+    var natApp = false; try { natApp = !!(window.top.YWDevice && window.top.YWDevice.info.native); } catch (er) { natApp = false; }
     var I18 = (function () { try { return window.WarmthI18n || null; } catch (e) { return null; } })();
     function transMode() { try { var v = localStorage.getItem('warmth.fx.trans'); return v === 'classic' || v === 'off' ? v : 'veil'; } catch (er) { return 'veil'; } }
     function transSub() {
@@ -481,7 +483,8 @@
       return m === 'veil' ? T('set.trans.veil', '光幕 · 換 App 時一道柔光掠過（點一下切換）') : m === 'classic' ? T('set.trans.classic', '經典 · 從圖示放大、左右滑動（點一下切換）') : T('set.trans.none', '關閉 · 直接換畫面，沒有動畫（點一下切換）');
     }
     box.innerHTML =
-      row('install', T('set.install', '加入主畫面'), inst0 ? T('set.install.on', '已經從主畫面打開 · 全螢幕，也收得到通知') : T('set.install.off', '從主畫面打開是全螢幕、沒有網址列，TA 的通知也收得到'), ['#C9B8FF', '#6F8BFF'], 'M5 3.5h14v17H5zM12 8.5v7M8.5 12h7') + '<div class="dv"></div>' +
+      (natApp || inst0 ? '' : row('install', T('set.install', '加入主畫面'), T('set.install.off', '從主畫面打開是全螢幕、沒有網址列，TA 的通知也收得到'), ['#C9B8FF', '#6F8BFF'], 'M5 3.5h14v17H5zM12 8.5v7M8.5 12h7') + '<div class="dv"></div>') +
+      row('device', T('set.device', '這台手機'), T('set.device.sub', '這台能做什麼、關著也收得到 TA 的訊息、讓 TA 讀什麼都在這裡'), ['#B9D4FF', '#5E7FD6'], 'M8 3.5h8a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 19V5A1.5 1.5 0 0 1 8 3.5zM10.5 6h3M9.5 11.5h.01M12 11.5h.01M14.5 11.5h.01M9.5 14.5h.01M12 14.5h.01') + '<div class="dv"></div>' +
       row('studio', T('set.studio', '鍵盤・組件・Icon'), T('set.studio.sub', '都在上面的介面工作室：快速美化最後幾個分頁'), ['#FFB3D9', '#B49CFF'], 'M3.5 7h17v10.5h-17zM7 10.4h.01M10.3 10.4h.01M13.7 10.4h.01M17 10.4h.01M7 14h10') + '<div class="dv"></div>' +
       row('frames', T('set.frames', '頭像框工坊'), T('set.frames.sub', '530 多款頭像框、貼紙、材質與動態特效，做好可以戴在聊天和朋友圈'), ['#F6E2B8', '#C99A5B'], 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 1.5v2M4.6 4.6l1.4 1.4M19.4 4.6L18 6') + '<div class="dv"></div>' +
       row('pet', T('set.pet', '桌寵小屋'), T('set.pet.sub', '孵出棉花兔、夜影貓、水晶龍，用陪伴值養大、分支進化，牠們會跟著你在做的事換動作'), ['#FFD1E5', '#B49CFF'], 'M12 3.5c-3.6 0-6.5 5-6.5 9.2A6.5 6.5 0 0 0 12 19.5a6.5 6.5 0 0 0 6.5-6.8c0-4.2-2.9-9.2-6.5-9.2zM9.5 12.5h.01M14.5 12.5h.01M10.5 15.2c.8.6 2.2.6 3 0') + '<div class="dv"></div>' +
@@ -541,7 +544,8 @@
       var id = b.getAttribute('data-wos');
       if (id === 'studio') { try { sessionStorage.setItem('wos.studio.reveal', '1'); } catch (er) {} W.go('Studio', b); return; }
       if (id === 'frames') { W.go('Frames.html', b); return; }
-      if (id === 'install') { if (host && host.installGuide) host.installGuide(); else W.toast('請從 WARMTH OS 主畫面打開完整 App'); return; }
+      if (id === 'install') { if (host && host.installGuide) host.installGuide(); else W.go('Device.html#install', b); return; }
+      if (id === 'device') { W.go('Device.html', b); return; }
       if (id === 'pet') { W.go('Pet.html', b); return; }
       if (id === 'trans') {   // 光幕 → 經典 → 關閉 → 光幕
         var nx = { veil: 'classic', classic: 'off', off: 'veil' }[transMode()];

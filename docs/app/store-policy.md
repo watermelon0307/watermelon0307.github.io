@@ -18,6 +18,10 @@
   - **2025-10 起，用無障礙 API 讓 App 自己發起、規劃、執行動作是禁止的**——「讓 TA 操作手機」這類功能不能靠它做。
   - 違規可能下架、甚至停用開發者帳號。審核風險高，建議 Play 版先**拿掉** `ScreenTextService`，只留 MediaProjection 螢幕分享。
 - **前景服務類型**：用了 `mediaProjection` 類型的前景服務，Play Console 要填前景服務聲明（用途說明＋影片）【推論：依 Android 14 起的前景服務規定】。
+- **「這台手機」的權限**（[device.md](device.md)）：通知監聽（`NotificationListenerService`，Play 要求是 App 的核心功能並在 App 內顯著揭露）、
+  使用情況存取權（`PACKAGE_USAGE_STATS`，Play 有「所有檔案／使用情況存取」類的權限聲明）、懸浮泡泡（`SYSTEM_ALERT_WINDOW`）、
+  要求忽略電池最佳化（`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`，Play 只允許特定用途）。自己裝的 APK 不受影響；要上 Play 前逐項對照官方政策，
+  不符合的那幾項 Play 版先拿掉【推論：這次沒有讀到 Play 政策全文】。
 - **資料安全表單**：螢幕畫面、語音、聊天內容都要照實填。
 - **自己裝的 APK 不受 Play 政策管**，但 Google 2027 年起的「開發者驗證」會影響側載（見 [android.md](android.md)）。
 
@@ -28,8 +32,9 @@
 - **不能只是包裝網站**：4.2 最低功能【官方】。餘溫有原生的螢幕廣播擴充、Vision 文字辨識，比單純包網站多；但審核看的是整體體驗，不保證通過。
 - **不能下載會改變功能的程式**：2.5.2【官方】。網站檔案是打包在 App 裡的（沒有用 `server.url` 連到 GitHub Pages），所以網站更新要重新送審。
 - **TestFlight**：內部測試（最多 100 人）不用審核；外部測試（最多 10,000 人）第一個版本要先過審核【官方】。
+- **SideStore／AltStore 不是商店**：用她自己的 Apple ID 重簽、只裝在她自己的裝置，不經過審核；Apple 的免費開發帳號規則（7 天、App 數量）照樣適用，見 [ios.md](ios.md)。
 - 匯出合規：`Info.plist` 已經設定 `ITSAppUsesNonExemptEncryption = false`（只用系統的 HTTPS），上傳時不用每次回答加密問題。
-- **隱私清單（PrivacyInfo.xcprivacy）**：用到「要說明原因的 API」就必須附，否則上傳會被拒（ITMS-91053）。主 App 與廣播擴充都用 `UserDefaults(suiteName:)` 跟 App Group 交換資料，已各附一份、原因 `1C8F.1`；Capacitor 框架自己的部分由它附的清單說明。清單裡「收集的資料類型」目前留空（餘溫不把資料送到開發者的伺服器），上架前要依 Apple 的定義重新確認。【官方規定；清單內容是推論，還沒實際上傳過】
+- **隱私清單（PrivacyInfo.xcprivacy）**：用到「要說明原因的 API」就必須附，否則上傳會被拒（ITMS-91053）。主 App 與三個擴充（廣播、分享、小工具）各附一份：主 App 與廣播擴充用 `UserDefaults(suiteName:)` 跟 App Group 交換資料（原因 `1C8F.1`）；共用的 `Shared/WarmthCore.swift` 清理收件匣時看 App Group 裡檔案的修改時間（檔案時間，原因 `C617.1`），編進它的主 App 與三個擴充都申報；Capacitor 框架自己的部分由它附的清單說明。清單裡「收集的資料類型」目前留空（餘溫不把資料送到開發者的伺服器），上架前要依 Apple 的定義重新確認。【官方規定；清單內容是推論，還沒實際上傳過】
 
 ## 來源
 

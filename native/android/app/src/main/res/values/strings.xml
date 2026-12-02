@@ -5,6 +5,10 @@
     <string name="package_name">io.github.watermelon0307.warmth</string>
     <string name="custom_url_scheme">io.github.watermelon0307.warmth</string>
 
+    <!-- 這台手機（device/）：系統「通知存取權」清單裡的名字、分享選單裡的名字 -->
+    <string name="listener_label">餘溫：讓 TA 看妳選的通知</string>
+    <string name="share_label">給 TA 看</string>
+
     <!-- 螢幕感知 -->
     <string name="screen_channel">螢幕感知</string>
     <string name="screen_channel_desc">TA 正在看你的螢幕時顯示，可以從這裡停止。</string>

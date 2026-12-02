@@ -8,10 +8,12 @@
 
    原生外掛（native/ 專案裡的本地外掛，JS 端用 Capacitor.registerPlugin 取得，不需要打包工具）：
      WarmthScreen   螢幕感知（Android：MediaProjection＋選用的無障礙讀字；iOS：ReplayKit 廣播＋Vision 辨識）——已實作，見 yw-screen.js
+     WarmthDevice   「這台手機」的其他原生功能（Android：開 App、通知讀取與回覆、使用時間與放下手機提醒、懸浮泡泡、分享進來；
+                    iOS：開 App、分享擴充、捷徑動作、小工具、放下手機提醒）——已實作，網頁端由 yw-device-android.js／yw-device-ios.js 呼叫
+     LocalNotifications（官方 @capacitor/local-notifications）                     → 「餘溫關著也收得到 TA 的訊息」（YWDevice.notify.sync 排本機通知）
    之後要接的出口（介面先留著；外掛還沒寫，所以現在一律「不支援」，網站行為不變）：
      WarmthPhone    YWPhoneActions 的原生 adapter（鎖機、使用時間、開別的 App…）  → supports(id)／run(id, params)
      WarmthRing     YWRing 的原生鈴聲（Android ConnectionService、iOS CallKit）     → play(kind, characterId, toneId, opts)／stop()
-     LocalNotifications（@capacitor/local-notifications）                          → 「餘溫關著也收得到 TA 的訊息」
      WarmthSocial   微信／QQ 原生 SDK 登入                                          → login({ provider })
    各自要接什麼寫在 docs/app/native-exits.md。 */
 (() => {
@@ -62,9 +64,10 @@
   /* 之後要接的原生出口：現在只是描述＋「外掛出現就自動接上」的掛點，沒有外掛時什麼都不做 */
   const EXITS = Object.freeze({
     screen: { plugin: "WarmthScreen", what: "螢幕感知：讓 TA 看你的畫面", doc: "docs/app/screen-sense.md" },
+    device: { plugin: "WarmthDevice", what: "這台手機：開 App、通知、使用時間、放下手機、懸浮泡泡、分享進來、捷徑、小工具", doc: "docs/app/device.md" },
     phone: { plugin: "WarmthPhone", what: "鎖機、使用時間、打開別的 App（YWPhoneActions 的原生 adapter）", doc: "docs/app/native-exits.md#鎖機與使用時間" },
     ring: { plugin: "WarmthRing", what: "原生來電鈴聲（YWRing 的原生出口）", doc: "docs/app/native-exits.md#鈴聲" },
-    notify: { plugin: "LocalNotifications", what: "本機通知：餘溫關著也收得到 TA 的訊息", doc: "docs/app/native-exits.md#本機通知" },
+    notify: { plugin: "LocalNotifications", what: "本機通知：餘溫關著也收得到 TA 的訊息", doc: "docs/app/device.md#關著也收得到-ta-的訊息" },
     social: { plugin: "WarmthSocial", what: "微信／QQ 原生 SDK 登入", doc: "docs/app/native-exits.md#微信與-qq-登入" },
   });
   function exits() {
@@ -124,27 +127,52 @@
   document.documentElement.classList.add("yw-native-app", `yw-native-${pf}`);
   document.documentElement.dataset.nativePlatform = pf;
 
+  // App 版不用 service worker：網站檔案打包在 App 裡，service worker 的快取會讓 App 更新後還拿到舊檔；
+  // 通知改用手機的本機通知（YWDevice.notify → LocalNotifications）。所以不讓它註冊，已經註冊的也拿掉。
+  try {
+    const sw = navigator.serviceWorker;
+    if (sw) {
+      sw.register = () => Promise.reject(new Error("App 版不用 service worker"));
+      sw.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
+    }
+  } catch { /* 略過 */ }
+  // 已經是 App 了：外殼的「加入主畫面」小卡不要出現（warmth-os.js 看 warmth.install.hint 有值就不提示）
+  try { if (!localStorage.getItem("warmth.install.hint")) localStorage.setItem("warmth.install.hint", "done"); } catch { /* 存不了就算了 */ }
+
+  /* Android 返回鍵：先收起疊在上面的東西（螢幕感知面板、舊畫面的疊層）→ WARMTH OS 回上一頁 → 舊畫面的上一頁
+     → 在主畫面就把 App 退到背景（不關掉，回來時都還在）。通話中按返回鍵不離開通話，把 App 退到背景。 */
   const app = cap().Plugins?.App;
+  const toBackground = () => {
+    if (typeof app.minimizeApp === "function") app.minimizeApp().catch(() => app.exitApp());
+    else app.exitApp();
+  };
+  /** 最上面那一層畫面（iframe）自己有沒有東西要先收（例如聊天裡疊開的朋友圈） */
+  const pageHandledBack = () => {
+    try {
+      const f = document.querySelector(".wos-win.top iframe");
+      const w = f && f.contentWindow;
+      return !!(w && w.WOS && typeof w.WOS.handleBack === "function" && w.WOS.handleBack());
+    } catch { return false; }
+  };
+  const inCall = () => /^#\/call\//.test(location.hash) || document.documentElement.classList.contains("wos-oncall");
   app?.addListener("backButton", () => {
     if (window.YWScreen?.handleBack?.()) return;
-    if (window.YWNcm?.isOpen) {
-      window.YWNcm.close();
+    if (window.YWNcm?.isOpen) { window.YWNcm.close(); return; }
+    if (document.querySelector("#ywcHistory")) { window.__ywMusicCompanion?.closeHistory(); return; }
+    if (window.__ywAudio?.open) { window.__ywAudio.back(); return; }
+    if (inCall()) { toBackground(); return; }
+    // WARMTH OS（新介面）
+    const O = window.WarmthOS;
+    if (O && O.visible && !O.legacy) {
+      if (O.current !== O.homePage) { O.back(); return; }
+      if (pageHandledBack()) return;
+      toBackground();
       return;
     }
-    if (document.querySelector("#ywcHistory")) {
-      window.__ywMusicCompanion?.closeHistory();
-      return;
-    }
-    if (window.__ywAudio?.open) {
-      window.__ywAudio.back();
-      return;
-    }
+    // 舊介面的網址路由
     const hash = location.hash;
-    if (hash && !["#/", "#/home", "#/city"].includes(hash)) {
-      history.back();
-      return;
-    }
-    app.exitApp();
+    if (hash && !["#/", "#/home", "#/city"].includes(hash)) { history.back(); return; }
+    toBackground();
   });
 
   // 狀態列字色跟著網站的主題色（meta theme-color）：深色主題用淺色字、淺色主題用深色字

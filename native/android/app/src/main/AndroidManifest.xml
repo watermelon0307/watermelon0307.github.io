@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- 備份：關掉。WebView 的資料（聊天、你在本機存的 AI 金鑰、傳給 TA 之後只是從聊天拿掉的畫面）不進 Google 雲端備份，
          Android 12 起的換機轉移也排除（data_extraction_rules.xml）。換手機請用餘溫的「設定 → 備份到檔案」。 -->
@@ -25,7 +26,20 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- 自訂網址 io.github.watermelon0307.warmth://…：之後 App 內 Google 登入的回跳用（見 docs/app/native-exits.md） -->
+            <!-- 從別的 App 按「分享」→ 餘溫（文字、連結、圖片）：交給 TA 看（device/WarmthDevicePlugin） -->
+            <intent-filter android:label="@string/share_label">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter android:label="@string/share_label">
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+
+            <!-- 自訂網址 io.github.watermelon0307.warmth://…：點通知、點懸浮泡泡回到餘溫（device/Links.java），之後 App 內 Google 登入的回跳也用它（見 docs/app/native-exits.md） -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -66,6 +80,22 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/screen_text_service" />
         </service>
+        <!-- 看她選的 App 的通知（device/）：要她在系統「通知存取權」打開餘溫才會連上；只放記憶體，最多 50 則、24 小時 -->
+        <service
+            android:name=".device.WarmthNotificationListener"
+            android:label="@string/listener_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- 提醒放下手機（device/）：系統每 15 分鐘左右叫一次，看她選的 App 這一段連續用了多久 -->
+        <service
+            android:name=".device.NudgeJobService"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="true" />
     </application>
 
     <!-- 排除名單要比對 App 的中文名稱（「銀行」「支付」…）：Android 11 起要宣告想看到哪些 App 才查得到名稱。
@@ -92,6 +122,19 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- 這台手機（device/）：TA 的小泡泡浮在別的 App 上、使用時間（她到「使用情況存取權」打開才有）、
+         引導她把餘溫設成不受電池最佳化限制（系統會跳視窗問她）、提醒放下手機的週期檢查重開機後還在 -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- 本機通知外掛（@capacitor/local-notifications）會合併進「精確鬧鐘」權限：我們不需要（晚幾分鐘可以接受；
+         yw-device-android.js 排通知時也標了 isExactNotification:false），拿掉 -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" tools:node="remove" />
 
     <!-- target 37 起連區網裝置要這個權限；執行期詢問還沒做。另外 App 頁面在 https://localhost，連 http:// 的區網位址會被當成混合內容擋下，
          見 docs/app/native-exits.md「區網裡的模型」 -->
