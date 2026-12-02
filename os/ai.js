@@ -466,7 +466,7 @@
       // 一般文字聊天預設帶 fast（把思考降到最低）；角色開「深度思考」或這裡選「一律開」時不帶。
       if (ed.kind !== 'anthropic') {
         var tk = ed.think == null ? (e && e.id === 'ling' ? 'auto' : 'none') : String(ed.think);
-        h += '<label class="fld"><span>思考模式<em>會先思考再回答的模型才有作用。一般聊天會請模型少想一點、先回話；選「一律開」才照常思考</em></span><div class="chips" role="group" aria-label="思考模式">' +
+        h += '<label class="fld"><span>思考模式<em>會先思考再回答的模型才有作用；關掉回覆比較快</em></span><div class="chips" role="group" aria-label="思考模式">' +
           [['auto', '自動：聊天關、辯論與圓桌開'], ['true', '一律開'], ['false', '一律關'], ['none', '照模型預設']].map(function (x) { return '<button type="button" class="chip" data-act="think" data-v="' + x[0] + '" aria-pressed="' + (tk === x[0]) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div></label>';
       }
       h += '<label class="switch"><span>設為預設<small>所有角色都用這一家回覆</small></span><input class="sw" id="ed-def" type="checkbox" role="switch"' + (ed.makeDef ? ' checked' : '') + '></label>';
