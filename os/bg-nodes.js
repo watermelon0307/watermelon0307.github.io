@@ -250,7 +250,7 @@
   def('turn.extra', 'action', { zh: '再一回合', help: '這位玩家結束後再行動一次。', params: { seat: seatP('誰') }, run: function (rt, P) { rt.seatMark(P.seat, 'extra', 1); return 'next'; } });
   def('phase.go', 'action', { zh: '切換階段', help: '進入同一個回合的另一個階段（決定接下來有哪些按鈕）。', params: { phase: p('ref', '階段', { ref: 'phases', req: true }) }, run: function (rt, P) { rt.phaseGo(P.phase); return 'next'; } });
   def('seat.out', 'action', { zh: '出局', help: '玩家出局（破產）：地塊收回、棋子移除、之後不再輪到他。', params: { seat: seatP('誰'), release: p('num', '收回地塊', { min: 0, max: 1, def: 1 }) }, run: function (rt, P) { rt.seatOut(P.seat, P.release !== 0); return 'next'; } });
-  def('log.write', 'action', { zh: '寫進紀錄', help: '在對局紀錄寫一句話；可以用 {actor} {tile} {card} {amount} {target}。', params: { text: p('text', '文字', { req: true }), vis: p('enum', '誰看得到', { values: ['public', 'actor', 'god'], def: 'public' }) }, run: function (rt, P) { rt.log(P.text, P.vis || 'public'); return 'next'; } });
+  def('log.write', 'action', { zh: '寫進紀錄', help: '在對局紀錄寫一句話；可以用 {actor} {tile} {card} {amount} {target} {picked} {it} {round} 等。', params: { text: p('text', '文字', { req: true }), vis: p('enum', '誰看得到', { values: ['public', 'actor', 'god'], def: 'public' }) }, run: function (rt, P) { rt.log(P.text, P.vis || 'public'); return 'next'; } });
   def('event.emit', 'action', { zh: '發出事件', help: '發出一個自訂事件，讓「自訂事件」觸發的規則接著跑。', params: { name: p('text', '事件名稱', { req: true }), value: p('int', '附帶數值') }, run: function (rt, P) { rt.fire('custom', { name: P.name, payload: P.value == null ? null : P.value, actor: rt.ctx.actor || null }); return 'next'; } });
 
   // 4 選擇 Choice（暫停：變成那位玩家的合法行動；續行存進快照）

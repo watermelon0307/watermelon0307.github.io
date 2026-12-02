@@ -99,7 +99,7 @@
     function charge(n) {
       if (mode === 'pure') return;
       n = n === undefined ? 1 : n;
-      if (ectx) ectx.charge(n);
+      if (ectx) { try { ectx.charge(n); } catch (e) { if (e instanceof E.BudgetError && e.reason === 'STEP_CAP') throw budget('STEP_CAP', where()); throw e; } }
       else { steps += n; if (steps > L.steps) throw budget('STEP_CAP', where()); }
     }
     rt.charge = charge;
@@ -698,7 +698,7 @@
       return id == null ? '' : String(id);
     };
     rt.fmt = function (text, audience) {
-      return String(text || '').slice(0, L.text).replace(/\{(actor|tile|card|target|amount|sum|value|picked|seat|short|paid)\}/g, function (m, k) {
+      return String(text || '').slice(0, L.text).replace(/\{(actor|tile|card|target|amount|sum|value|picked|seat|short|paid|it|index|round)\}/g, function (m, k) {
         var v = has(rt.ctx, k) ? rt.ctx[k] : null;
         if (typeof v === 'number') return String(v);
         return rt.display(v, audience || 'public');
@@ -939,6 +939,8 @@
       S.stats.fires[R.id] = (S.stats.fires[R.id] || 0) + 1;
       push({ r: R.id, n: (R.edges[R.trigger] || {}).then || null, ctx: cx, loops: [], d: 0 });
     };
+    /** 自動結束的回合各算一次「行動」：同規則重入、選擇數、開局步數的計數歸零（引擎的步數上限照算） */
+    rt.resetCounters = function () { reentry = {}; choices = 0; steps = 0; };
     rt.fireRoot = function (kind, evd) { rt.frame = null; rt.ctx = {}; rt.fire(kind, evd); };
     return rt;
   }
@@ -1055,6 +1057,7 @@
       if (who && legalFor(C, S, who).length) return;
       if (++guard > L.stall || ++S.stall > L.stall) { rt.end([], 'stalled'); return; }
       rt.frame = null; rt.ctx = { actor: who };
+      rt.resetCounters();
       rt.endTurn();
       rt.drain();
     }
@@ -1094,11 +1097,15 @@
         fired: {}, pending: null, dice: null, over: null, stall: 0, seq: 0, ending: false, stats: { fires: {} }
       };
       var decl = (P.seats && P.seats.list) || [];
+      function init0(D) { return D.init !== undefined ? clone(D.init) : (D.type === 'bool' ? false : D.type === 'list' ? [] : D.type === 'enum' ? (D.values || [])[0] || null : 0); }
+      (P.variables || []).forEach(function (D) { if ((D.scope || 'game') === 'game') S.vars.game[D.id] = init0(D); });
       seats.forEach(function (s, i) {
         var d = decl[i] || {};
         S.seats[s.seatId] = { idx: i, name: String(s.name || d.name || s.seatId).slice(0, 24), color: d.color || null, team: d.team || null, out: false, skip: 0, extra: 0, piece: null };
         S.res[s.seatId] = {};
         (P.resources || []).forEach(function (r) { S.res[s.seatId][r.id] = int(r.init); });
+        S.vars.seat[s.seatId] = {};
+        (P.variables || []).forEach(function (D) { if (D.scope === 'seat') S.vars.seat[s.seatId][D.id] = init0(D); });
       });
       C.tiles.forEach(function (t) {
         var st0 = t.state || {};

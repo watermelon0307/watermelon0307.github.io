@@ -140,7 +140,7 @@
     if (d === 'str' || d === 'text') { if (typeof v !== 'string') { ctx.e('SCHEMA', '要是文字', path); return undefined; } return clean(v, d === 'str' ? 200 : LIMITS.str); }
     if (d === 'int') { if (!Number.isInteger(v) || Math.abs(v) > 2147483647) { ctx.e('SCHEMA', '要是整數（不能有小數；倍率請用千分比）', path); return undefined; } return v; }
     if (d === 'bool') { if (typeof v !== 'boolean') { ctx.e('SCHEMA', '要是 true 或 false', path); return undefined; } return v; }
-    if (Array.isArray(d) && d[0] === 'enum') { if (d.indexOf(v) < 1) { ctx.e('SCHEMA', '不認得的值 ' + JSON.stringify(v) + '（可以用：' + d.slice(1).join('、') + '）', path); return undefined; } return v; }
+    if (Array.isArray(d) && d[0] === 'enum') { if (d.slice(1).indexOf(v) < 0) { ctx.e('SCHEMA', '不認得的值 ' + JSON.stringify(v) + '（可以用：' + d.slice(1).join('、') + '）', path); return undefined; } return v; }
     if (d.a) {
       if (!Array.isArray(v)) { ctx.e('SCHEMA', '要是清單', path); return undefined; }
       if (v.length > d.max) { ctx.e('LIMIT', '太多項（上限 ' + d.max + '）', path); return undefined; }
