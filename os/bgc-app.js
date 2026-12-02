@@ -332,6 +332,7 @@
           return '<li><span class="bgc-row-ic">' + ART.object(e ? e.category : 'workshop') + '</span><div class="bg-row-main"><b>' + esc(e ? e.name : gid) + '</b><span>' + g.played + ' 局・' + g.wins + ' 勝 ' + g.draws + ' 和 ' + g.losses + ' 負</span></div></li>';
         }).join('') + '</ul>';
       }
+      if (!(me && me.total.played)) h += '<div class="bg-notice" style="margin-top:18px"><div class="bg-notice-main"><b>你還沒有親自下完的對局</b><span>下面是你在旁邊觀戰時，角色們自己下出來的戰績。</span></div></div>';
       if (others.length) {
         others.sort(function (a, b) { return b.total.played - a.total.played; });
         h += '<div class="bg-sect"><h2 class="bg-h2">角色們的戰績</h2></div><ul class="bg-list">' + others.map(function (p) {

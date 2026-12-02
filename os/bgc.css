@@ -223,7 +223,8 @@
 .bgc-choice[aria-checked="true"] { background: rgba(201, 174, 124, .09); box-shadow: inset 0 0 0 1.5px var(--bg-brass); }
 .bgc-choice[aria-checked="true"]::after { content: ""; position: absolute; top: 8px; right: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--bg-brass2); box-shadow: 0 0 8px rgba(227, 204, 154, .7); }
 .bgc-choice[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
-.bgc-choice .bg-tag { margin-top: 6px; }
+.bgc-choice .bg-tag { display: inline-flex; margin-top: 6px; }
+.bgc-choices.is-2 { grid-template-columns: 1fr 1fr; }
 .bgc-fixed { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--bg-r1); box-shadow: inset 0 0 0 1px var(--bg-line); font-size: 13px; color: var(--bg-sub); }
 .bgc-fixed code { font: 400 12px/1.4 var(--bg-mono); color: var(--bg-brass2); overflow-wrap: anywhere; }
 /* 人數 */
@@ -235,15 +236,15 @@
 .bgc-seat { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 10px 0; border-bottom: 1px solid var(--bg-line); }
 .bgc-seat:last-child { border-bottom: 0; }
 .bgc-seat-no { flex: none; width: 34px; text-align: center; font: 400 11px/1.25 var(--bg-sans); letter-spacing: .06em; color: var(--bg-dim); }
-.bgc-seat-no b { display: block; font: 400 18px/1 var(--bg-latin); color: var(--bg-brass); }
+.bgc-seat-no b { display: block; font: 300 18px/1 var(--bg-sans); color: var(--bg-brass); }
 .bgc-seat-main { flex: 1; min-width: 0; }
 .bgc-seat-main b { display: block; font: 500 14.5px/1.3 var(--bg-sans); color: var(--bg-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bgc-seat-main span { display: block; margin-top: 2px; font-size: 12px; line-height: 1.5; color: var(--bg-dim); }
-.bgc-seat-main .bgc-persona { color: var(--bg-brass2); }
+.bgc-seat-main .bgc-persona { display: inline; margin: 0; color: var(--bg-brass2); }
 .bgc-seat-act { flex: none; display: flex; flex-direction: column; gap: 2px; align-items: flex-end; }
 .bgc-seat-act .bg-link { min-height: 36px; font-size: 12.5px; }
 .bgc-seat-act .bg-link + .bg-link { margin-top: -2px; }
-.bgc-seat.is-you .bgc-seat-main b::after { content: "你"; margin-left: 8px; padding: 1px 6px; border-radius: 3px; font: 500 10.5px/1.5 var(--bg-sans); color: #241D12; background: var(--bg-brass); vertical-align: 2px; }
+.bgc-seat.is-you-badge .bgc-seat-main b::after { content: "你"; margin-left: 8px; padding: 1px 6px; border-radius: 3px; font: 500 10.5px/1.5 var(--bg-sans); color: #241D12; background: var(--bg-brass); vertical-align: 2px; }
 /* 角色挑選抽屜 */
 .bgc-pick { display: grid; grid-template-columns: 1fr; }
 .bgc-pick > button { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 2px; border-bottom: 1px solid var(--bg-line); text-align: left; }
@@ -256,10 +257,10 @@
 .bgc-summary li > span:first-child { flex: none; width: 76px; color: var(--bg-dim); letter-spacing: .08em; }
 .bgc-summary li > span:last-child { flex: 1; min-width: 0; color: var(--bg-text); overflow-wrap: anywhere; }
 .bgc-paper-rules { margin-top: 14px; }
-.bgc-paper-rules ol { counter-reset: r; }
+.bgc-paper-rules ol { counter-reset: r; list-style: none; margin: 0; padding: 0; }
 .bgc-paper-rules li { position: relative; padding: 8px 0 8px 26px; border-bottom: 1px solid rgba(42, 36, 27, .12); font-size: 13px; line-height: 1.7; color: var(--bg-paper-sub); }
 .bgc-paper-rules li:last-child { border-bottom: 0; }
-.bgc-paper-rules li::before { counter-increment: r; content: counter(r); position: absolute; left: 0; top: 9px; width: 18px; height: 18px; border-radius: 50%; text-align: center; font: 500 12px/18px var(--bg-latin); color: var(--bg-paper-ink); box-shadow: inset 0 0 0 1px rgba(42, 36, 27, .35); }
+.bgc-paper-rules li::before { counter-increment: r; content: counter(r); position: absolute; left: 0; top: 10px; width: 18px; height: 18px; border-radius: 50%; text-align: center; font: 500 11px/18px var(--bg-sans); color: var(--bg-paper-ink); box-shadow: inset 0 0 0 1px rgba(42, 36, 27, .35); }
 .bgc-paper-rules li b { color: var(--bg-paper-ink); font-weight: 600; margin-right: 6px; }
 
 /* ───────── 牌桌圖層 ───────── */
@@ -275,7 +276,7 @@
 .bgc-search svg { position: absolute; left: 14px; top: 50%; width: 18px; height: 18px; margin-top: -9px; color: var(--bg-dim); pointer-events: none; }
 .bgc-search .bg-input { padding-left: 40px; }
 .bgc-filter { margin-top: 10px; }
-.bgc-status { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--bg-sub); }
+.bgc-status { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--bg-sub); }
 .bgc-status i { width: 7px; height: 7px; flex: none; }
 .bgc-status[data-s="RUNNING"] i { border-radius: 50%; background: var(--bg-sage); box-shadow: 0 0 6px rgba(185, 200, 168, .6); }
 .bgc-status[data-s="PAUSED"] i { width: 7px; height: 8px; border-left: 2px solid var(--bg-brass); border-right: 2px solid var(--bg-brass); }

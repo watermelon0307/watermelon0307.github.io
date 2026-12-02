@@ -180,7 +180,7 @@
 
   function stepSeats() {
     var d = wiz.d, M = wiz.entry.manifest, names = wiz.entry.seatNames || [];
-    var h = '<section class="bgc-q"><h3>參與方式</h3><div class="bgc-choices" role="radiogroup" aria-label="參與方式">' +
+    var h = '<section class="bgc-q"><h3>參與方式</h3><div class="bgc-choices is-2" role="radiogroup" aria-label="參與方式">' +
       MODES.map(function (m) { return choice('mode', m.id, d.mode, m.zh, m.note, m.research ? { disabled: true, tag: 'research' } : null); }).join('') + '</div></section>';
     if (M.minSeats !== M.maxSeats) {
       h += '<section class="bgc-q"><h3>人數 <small>這款遊戲 ' + M.minSeats + '–' + M.maxSeats + ' 人</small></h3><div class="bgc-count">' +
@@ -202,7 +202,7 @@
 
   function stepSetup() {
     var d = wiz.d, M = wiz.entry.manifest, ai = A();
-    var h = '<section class="bgc-q"><h3>難度</h3>' + (d.mode === 'practice' ? '<p>練習模式固定入門難度。</p>' : '') + '<div class="bgc-choices" role="radiogroup" aria-label="難度">' +
+    var h = '<section class="bgc-q"><h3>難度</h3>' + (d.mode === 'practice' ? '<p>練習模式固定入門難度。</p>' : '') + '<div class="bgc-choices is-2" role="radiogroup" aria-label="難度">' +
       DIFF.map(function (x) { return choice('diff', x.id, d.diff, x.zh, x.note, d.mode === 'practice' && x.id !== 'easy' ? { disabled: true } : null); }).join('') + '</div></section>';
     h += '<section class="bgc-q"><h3>時長 <small>預計 ' + esc(u.range(M.estMinutes)) + ' 分鐘</small></h3><p>時長由規則決定；這裡調的是 AI 角色想多久。</p><div class="bgc-choices" role="radiogroup" aria-label="AI 節奏">' +
       SPEEDS.map(function (x) { return choice('speed', x.v, d.speed, x.zh, x.note); }).join('') + '</div></section>';
@@ -232,7 +232,7 @@
       '<li><span>公開資訊</span><span>' + esc(M.publicInfo.join('、') || '—') + '</span></li>' +
       '<li><span>私人資訊</span><span>' + esc(M.privateInfo.length ? M.privateInfo.join('、') + '（只有本人看得到）' : '沒有，所有東西都攤在桌上') + '</span></li></ul>';
     if (e.rules && e.rules.length) {
-      h += '<div class="bg-paper bgc-paper-rules"><div class="bgc-spec-title" style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px"><b class="bg-h2" style="font-size:13px">規則預覽</b></div><ol>' +
+      h += '<div class="bg-paper bgc-paper-rules bgc-spec"><div class="bgc-spec-title"><b>規則預覽</b><small>Rules</small></div><ol>' +
         e.rules.map(function (r) { return '<li><b>' + esc(r.title) + '</b>' + esc(r.text) + '</li>'; }).join('') + '</ol></div>';
     } else h += '<div class="bgc-fixed" style="margin-top:14px">' + icon('info') + '<span>這款遊戲還沒有寫好規則說明，開始後牌桌上會標出每一步能做什麼。</span></div>';
     if (!P()) h += '<p class="bgc-ref">' + U.tag('building') + ' 牌桌執行器還在製作中，暫時只能預覽到這裡。</p>';
