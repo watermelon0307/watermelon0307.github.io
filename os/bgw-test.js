@@ -11,7 +11,7 @@
   var esc = U.esc, icon = U.icon;
 
   var X = W.tabs.test = { keepScroll: true };
-  var app, el, lab = null, labErr = null, viewer = 'god', playing = false, speed = 1, timer = 0, lastFired = [], lastSeat = null, cfg = null, batch = null, report = null, parked = false, worker = null;
+  var app, el, table = null, lab = null, labErr = null, viewer = 'god', playing = false, speed = 1, timer = 0, lastFired = [], lastSeat = null, cfg = null, batch = null, report = null, parked = false, worker = null;
   var COLORS = ['#C96A5A', '#C9AE7C', '#8FA487', '#6E7FA8'];
   try { speed = (root.BGStore && root.BGStore.prefs.get('workshop.speed', 1)) || 1; } catch (e) { /* 略過 */ }
 
@@ -24,8 +24,9 @@
   };
   X.show = function () { render(); };
   X.hide = function () { stop(); };
-  X.park = function () { parked = true; stop(); };
-  X.unpark = function () { parked = false; };
+  X.park = function () { parked = true; stop(); if (table) try { table.ses.park(); } catch (e) { /* 略過 */ } };
+  X.unpark = function () { parked = false; if (table) try { table.ses.unpark(); } catch (e) { /* 略過 */ } };
+  X.back = function () { if (table) { table.close(); return true; } return false; };
   X.reset = function () { stop(); lab = null; cfg = null; report = null; };
   X.update = function (reason) { if (reason === 'validate') { paintHead(); return; } paintHead(); };
 
@@ -288,13 +289,16 @@
     var T = root.BGTable;
     if (T && typeof T.attachProject === 'function' && root.BGPlay && root.BGRules && root.BG) {
       try {
-        var gid = W.model.gameIdFor(app.rec ? app.rec.id : 'draft', 0);
+        // 每一個版本的企劃一個 id（改過規則就是新的一款），所以牌桌永遠照現在的規則跑
+        var gid = W.model.gameIdFor(app.rec ? app.rec.id : 'draft', 0) + '-' + root.BGEngine.hashOf(p).slice(0, 8);
         if (!root.BG.games.get(gid)) root.BGRules.register(W.model.asGame(p, gid, p.manifest.name + '（試玩）'));
-        T.attachProject(gid);
+        if (!T.attachProject(gid) && !(root.BG.games.get(gid) || {}).mountTable) throw new Error('牌桌接不上這份企劃');
         var layer = document.createElement('div'); layer.className = 'bgw-tablelayer'; app.root.appendChild(layer);
         var n = cfg.seats.length, seats = cfg.seats.map(function (s, i) { return { seatId: 's' + (i + 1), name: i === 0 ? '你' : seatName('s' + (i + 1)), controller: i === 0 ? 'human' : 'bot', ownerId: 'user', difficulty: s.difficulty || 'normal' }; });
         var ses = root.BGPlay.start(layer, { gameId: gid, seats: seats.slice(0, n), humanSeat: 's1', mode: 'practice', seed: String(cfg.seed), title: p.manifest.name + '（試玩）' });
-        ses.on('exit', function () { try { ses.dispose(); } catch (e) { /* 略過 */ } layer.remove(); });
+        // 試玩不留存檔：離開時把這一局從對局清單拿掉（不然俱樂部的房間會出現一局續不了的草稿遊戲）
+        table = { ses: ses, layer: layer, close: function () { var mid = ses.matchId; try { ses.dispose(); } catch (e) { /* 略過 */ } layer.remove(); table = null; if (mid && root.BGStore) [600, 2500].forEach(function (ms) { setTimeout(function () { root.BGStore.matches.remove(mid); }, ms); }); } };
+        ses.on('exit', function () { if (table) table.close(); });
         return;
       } catch (e) { app.toast('3D 牌桌開不起來：' + String(e.message || e).slice(0, 80) + '。先用下面的 2D 地圖試玩。', 'error'); }
     }

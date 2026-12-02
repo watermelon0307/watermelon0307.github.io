@@ -9,6 +9,8 @@
 <script src="bridge.js" data-page="BoardWorkshop"></script>
 <link rel="stylesheet" href="bg.css">
 <link rel="stylesheet" href="bg-cards.css">
+<link rel="stylesheet" href="bg-play.css">
+<link rel="stylesheet" href="bg-table.css">
 <link rel="stylesheet" href="bgw.css">
 </head>
 <body>
@@ -65,7 +67,9 @@
 <script src="bg-rules.js"></script>
 <script src="bg-ai.js"></script>
 <script src="bg-templates/rose-nocturne.js"></script>
-<!-- 牌桌（3D 牌桌 os/bg-table.js 完成後加在這裡；工坊會自己偵測 window.BGTable） -->
+<!-- 牌桌：開桌試玩用（BGPlay 執行器＋規則圖專案的 3D 牌桌；工坊偵測 window.BGTable，沒有就留在 2D） -->
+<script src="bg-play.js"></script>
+<script src="bg-table.js"></script>
 <!-- 工坊 -->
 <script src="bgw-core.js"></script>
 <script src="bgw-app.js"></script>
