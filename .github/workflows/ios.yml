@@ -132,7 +132,7 @@ jobs:
           codesign -f -s - --entitlements "$SRC/App/App.entitlements" "$APP"
           codesign -d --entitlements - --xml "$APP/PlugIns/WarmthBroadcast.appex" 2>/dev/null | grep -q "group.io.github.watermelon0307.warmth" || { echo "::error::廣播擴充沒有簽上 App Group"; exit 1; }
           codesign -d --entitlements - --xml "$APP" 2>/dev/null | grep -q "group.io.github.watermelon0307.warmth" || { echo "::error::主程式沒有簽上 App Group"; exit 1; }
-          codesign --verify --deep --strict "$APP" && echo "簽章結構檢查通過（ad-hoc，裝之前要用她的 Apple ID 重簽）"
+          if codesign --verify --deep --strict "$APP"; then echo "簽章結構檢查通過（ad-hoc，裝之前要用她的 Apple ID 重簽）"; else echo "::warning::ad-hoc 簽章結構檢查沒過；SideStore／AltStore 重簽時通常會修好，裝不上再看這一步"; fi
           zip -qry warmth-ios-unsigned.ipa Payload
           ditto -c -k --keepParent Warmth.xcarchive warmth-ios.xcarchive.zip
           ls -l warmth-ios-unsigned.ipa warmth-ios.xcarchive.zip

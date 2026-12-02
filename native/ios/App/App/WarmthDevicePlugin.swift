@@ -48,6 +48,14 @@ public class WarmthDevicePlugin: CAPPlugin, CAPBridgedPlugin {
 
     static let liveKeyAccount = "live-key"
 
+    /// 頁面傳來的數字可能是 NSNumber、Int 或 Double
+    static func int(_ v: Any?) -> Int? {
+        if let n = v as? NSNumber { return n.intValue }
+        if let i = v as? Int { return i }
+        if let d = v as? Double { return Int(d) }
+        return nil
+    }
+
     private let store: WarmthStore? = WarmthStore.shared()
     private var shareBuffer: [[String: Any]] = []
     private var pollTimer: Timer?
@@ -425,7 +433,7 @@ public class WarmthDevicePlugin: CAPPlugin, CAPBridgedPlugin {
             if app.isEmpty { return nil }
             let lines = ((d["lines"] as? [Any]) ?? []).compactMap { $0 as? String }.prefix(8).map { warmthClip($0, 120) }
             return NudgeRule(app: app,
-                             afterMin: max(1, min(600, (d["afterMin"] as? NSNumber)?.intValue ?? 45)),
+                             afterMin: max(1, min(600, WarmthDevicePlugin.int(d["afterMin"]) ?? 45)),
                              characterId: d["characterId"] as? String ?? "",
                              name: warmthClip(d["name"] as? String ?? "TA", 20),
                              lines: Array(lines))
@@ -520,9 +528,9 @@ public class WarmthDevicePlugin: CAPPlugin, CAPBridgedPlugin {
         }
         let pack = LivePack(kind: kind, baseUrl: base, model: model, system: String(system.prefix(6000)),
                             characterId: p["characterId"] as? String ?? "", name: warmthClip(p["name"] as? String ?? "TA", 20),
-                            minGapSec: max(30, min(600, (p["minGapSec"] as? NSNumber)?.intValue ?? 45)),
-                            maxPerDay: max(1, min(200, (p["maxPerDay"] as? NSNumber)?.intValue ?? 40)),
-                            maxTokens: max(32, min(400, (p["maxTokens"] as? NSNumber)?.intValue ?? 120)),
+                            minGapSec: max(30, min(600, WarmthDevicePlugin.int(p["minGapSec"]) ?? 45)),
+                            maxPerDay: max(1, min(200, WarmthDevicePlugin.int(p["maxPerDay"]) ?? 40)),
+                            maxTokens: max(32, min(400, WarmthDevicePlugin.int(p["maxTokens"]) ?? 120)),
                             consentAt: warmthNowMs())
         guard WarmthKeychain.set(key, account: WarmthDevicePlugin.liveKeyAccount) else {
             call.reject("這次安裝沒辦法把金鑰存進鑰匙圈（App Group 沒有開），B 版用不了", "UNSUPPORTED")
