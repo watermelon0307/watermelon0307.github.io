@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>遊戲搭子</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Buddy"></script>
+<link rel="stylesheet" href="buddy.css?v=20261202a">
+</head>
+<body>
+<div id="bdroot" data-wos-root>
+  <div class="bd-aura" aria-hidden="true"><i></i><i></i></div>
+  <header class="bd-top">
+    <button type="button" class="bd-ic" data-b="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="bd-tt"><small id="bdkick">GAME BUDDY</small><b id="bdtitle">遊戲搭子</b></div>
+    <button type="button" class="bd-ic bd-mem" data-b="mem" aria-label="遊戲回憶"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7.5h3l1.4-2h5.2l1.4 2h3v11H5z"/><path d="M12 15.6a2.6 2.6 0 1 0 0-5.2 2.6 2.6 0 0 0 0 5.2z"/></svg><i id="bdmemn" hidden></i></button>
+  </header>
+  <main id="bdview" class="bd-view"></main>
+  <div id="bdsheet" class="bd-sheetwrap" hidden></div>
+  <div id="bdtoast" class="bd-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="buddy.js?v=20261202a"></script>
+</body>
+</html>
