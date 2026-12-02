@@ -60,7 +60,7 @@ export function mount(container, port, ctx) {
 
     // 棋盤本體
     const board = new T.Group(); board.name = 'bg:board';
-    const woodMat = isGo ? M.oak({ color: '#dcb173', repeat: [1.2, 1.2] }) : M.walnut({ color: '#5a3a24' });
+    const woodMat = isGo ? M.oak({ color: '#b99561', repeat: [2.2, 2.2] }) : M.walnut({ color: '#5a3a24' });
     const block = shadow(new T.Mesh(G.roundedBox(B, thick, B, isGo ? 0.012 : 0.02, 3, { uv: 'world', uvUnit: 0.9 }), woodMat));
     block.position.y = top + legH + thick / 2; board.add(block);
     if (isGo) {
@@ -115,11 +115,11 @@ export function mount(container, port, ctx) {
       S.bowl = {};
       const bowlGeo = G.lathe([[0, 0], [0.085, 0], [0.13, 0.03], [0.142, 0.07], [0.128, 0.105], [0.108, 0.112], [0.1, 0.104], [0.11, 0.09], [0, 0.07]], 40);
       const lidGeo = G.lathe([[0, 0.05], [0.07, 0.045], [0.112, 0.02], [0.118, 0.004], [0.11, 0], [0, 0.01]], 40);
-      const woodB = M.walnut({ color: '#6b432a' });
-      [[1, B / 2 + 0.24, B / 2 - 0.2], [2, -B / 2 - 0.24, -B / 2 + 0.2]].forEach(([v, x, z]) => {
+      const woodB = M.walnut({ color: '#6b432a' }), lidMat = M.lacquer({ color: '#4a2c1b', roughness: 0.35 });
+      [[1, B / 2 - 0.26, B / 2 + 0.22], [2, -B / 2 + 0.26, -B / 2 - 0.22]].forEach(([v, x, z]) => {
         const bowl = new T.Group();
         bowl.add(shadow(new T.Mesh(bowlGeo, woodB)));
-        const lid = shadow(new T.Mesh(lidGeo, woodB)); lid.position.set(v === 1 ? 0.21 : -0.21, 0, v === 1 ? 0.06 : -0.06); bowl.add(lid);
+        const lid = shadow(new T.Mesh(lidGeo, lidMat)); lid.position.set(v === 1 ? -0.27 : 0.27, 0, v === 1 ? 0.02 : -0.02); bowl.add(lid);
         const pile = shadow(new T.InstancedMesh(g, S.mat[v], 9)); const d = new T.Object3D(), rr = W3D.util.rng(v * 77);
         for (let i = 0; i < 9; i++) { const a = i * 2.4, rad = i ? 0.035 + (i % 3) * 0.022 : 0; d.position.set(Math.cos(a) * rad, 0.082 + (i ? 0.006 : 0.012) - rad * 0.12, Math.sin(a) * rad); d.rotation.set((rr() - 0.5) * 0.4, 0, (rr() - 0.5) * 0.4); d.updateMatrix(); pile.setMatrixAt(i, d.matrix); }
         bowl.add(pile);
@@ -135,14 +135,14 @@ export function mount(container, port, ctx) {
       S.inst = shadow(new T.InstancedMesh(geo, [S.mat[1], S.mat[2]], 64));
       S.inst.count = 64; S.inst.frustumCulled = false; sc.add(S.inst);
       S.disp = []; for (let i = 0; i < 64; i++) S.disp.push({ v: 0, ang: 0, from: 0, to: 0, t: 1, drop: 1, delay: 0 });
-      // 棋子盒：左右兩邊各一疊
+      // 棋子盒：一前一後兩個胡桃木淺盤，各放兩疊棋子
       S.tray = {};
-      const trayGeo = G.roundedBox(0.2, 0.03, 0.42, 0.01, 2);
-      [[1, B / 2 + 0.2], [2, -B / 2 - 0.2]].forEach(([v, x]) => {
-        const tr = new T.Group(); tr.add(shadow(new T.Mesh(trayGeo, M.walnut({ color: '#5a3a24' })))); tr.children[0].position.y = 0.015;
-        const stack = shadow(new T.InstancedMesh(geo, [S.mat[1], S.mat[2]], 14)); const d = new T.Object3D();
-        for (let i = 0; i < 14; i++) { d.position.set(0, 0.03 + h / 2 + i * 0.002, -0.17 + i * 0.026); d.rotation.set(-1.25, 0, v === 2 ? PI : 0); d.updateMatrix(); stack.setMatrixAt(i, d.matrix); }
-        tr.add(stack); tr.position.set(x, top, 0.05); sc.add(tr); S.tray[v] = tr;
+      const trayGeo = G.lathe([[0, 0], [0.15, 0], [0.165, 0.012], [0.17, 0.026], [0.158, 0.028], [0.145, 0.014], [0, 0.014]], 40);
+      [[1, B / 2 - 0.3, B / 2 + 0.2], [2, -B / 2 + 0.3, -B / 2 - 0.2]].forEach(([v, x, z]) => {
+        const tr = new T.Group(); tr.add(shadow(new T.Mesh(trayGeo, M.walnut({ color: '#5a3a24' }))));
+        const stack = shadow(new T.InstancedMesh(geo, [S.mat[1], S.mat[2]], 16)); const d = new T.Object3D();
+        for (let i = 0; i < 16; i++) { const col = i < 9 ? 0 : 1, k = col ? i - 9 : i; d.position.set(col ? 0.07 : -0.045, 0.014 + h / 2 + k * h, col ? 0.03 : -0.02); d.rotation.set(v === 2 ? PI : 0, i * 0.7, 0); d.updateMatrix(); stack.setMatrixAt(i, d.matrix); }
+        tr.add(stack); tr.position.set(x, top, z); sc.add(tr); S.tray[v] = tr;
       });
     }
     // 合法落點（黃銅小點）、最後一手、勝利線、預覽棋
@@ -179,11 +179,11 @@ export function mount(container, port, ctx) {
     applyOffset();
     const w = host.clientWidth || 390, h = host.clientHeight || 700, ins = insets();
     const availW = w - 22, availH = Math.max(160, h - ins.top - ins.bottom - 12);
-    const elev = isGo ? 1.02 : 0.98;                 // 鏡頭仰角（從水平量起）：夠高才看得清十五路
+    const elev = isGo ? 0.9 : 0.86;                 // 鏡頭仰角（從水平量起）：夠高才看得清十五路
     const look = new T.Vector3(0, boardTop, isGo ? 0.02 : 0.02);
     const dir = new T.Vector3(0, Math.sin(elev), Math.cos(elev));
     const cam = stage.camera.clone(); cam.aspect = w / h; cam.clearViewOffset(); cam.updateProjectionMatrix();
-    const corners = [[-B / 2, -B / 2], [B / 2, -B / 2], [-B / 2, B / 2], [B / 2, B / 2]].map(([x, z]) => new T.Vector3(x, boardTop, z));
+    const ez = B / 2 + (isGo ? 0.2 : 0.14), corners = [[-B / 2, -ez], [B / 2, -ez], [-B / 2, ez], [B / 2, ez]].map(([x, z]) => new T.Vector3(x, boardTop, z));
     let lo = 1, hi = 14;
     for (let k = 0; k < 26; k++) {
       const d = (lo + hi) / 2; cam.position.copy(look).addScaledVector(dir, d); cam.lookAt(look); cam.updateMatrixWorld();
@@ -460,7 +460,9 @@ export function mount(container, port, ctx) {
     dispose() { off(); clearTimeout(sayTimer); if (stage) stage.dispose(); host.remove(); flat.remove(); },
     /** 測試用：目前的 3D 統計 */
     stats() { return stage ? { calls: stage.stats.calls, triangles: stage.stats.triangles, quality: W3D.quality } : null; },
-    _stage: stage
+    _stage: stage,
+    /** 測試用：某個交叉點在螢幕上的位置（client 座標） */
+    _screen(r, c) { if (!stage) return null; const p = stage.toScreen(cellPos(r, c, boardTop)), b = host.getBoundingClientRect(); return { x: b.left + p.x, y: b.top + p.y }; }
   };
 }
 export default { mount };

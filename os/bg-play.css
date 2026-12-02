@@ -2,10 +2,11 @@
  * 配 bg.css。只用 bgp- 前綴；不改寫 .bg-* 既有規則。
  * 版面：3D 牌桌鋪滿整個容器；HUD 疊在上面，上下兩條由絨布色漸層淡出，中間完全留給棋盤（不擋棋盤）。
  */
-.bgp-root { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(120% 70% at 50% 42%, #22302A 0%, #121B17 58%, #0B110E 100%); color: var(--bg-text); font-family: var(--bg-sans); -webkit-tap-highlight-color: transparent; }
+.bgp-root { position: absolute; inset: 0; width: auto; height: auto; overflow: hidden; background: radial-gradient(120% 70% at 50% 42%, #22302A 0%, #121B17 58%, #0B110E 100%); color: var(--bg-text); font-family: var(--bg-sans); -webkit-tap-highlight-color: transparent; }
 .bgp-stage { position: absolute; inset: 0; touch-action: none; }
 .bgp-stage > canvas { display: block; }
-.bgp-hud { position: absolute; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; z-index: 2; }
+.bgp-hud { position: absolute; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: flex-start; z-index: 2; }
+.bgp-hud > .bgp-bottom { margin-top: auto; }
 .bgp-hud > * { pointer-events: auto; }
 
 /* ── 上方：返回、標題、選單 ── */
@@ -30,6 +31,7 @@
 .bgp-seats[data-n="3"] .bgp-who small, .bgp-seats[data-n="4"] .bgp-who small { font-size: 10px; }
 .bgp-seats[data-n="4"] .bgp-who b { font-size: 12px; letter-spacing: .02em; }
 .bgp-seats[data-n="4"] .bgp-face .bg-face { width: 30px !important; height: 30px !important; }
+.bgp-seats[data-n="3"] .bgp-say, .bgp-seats[data-n="4"] .bgp-say { max-width: 150px; font-size: 12px; }
 .bgp-seat.is-turn { box-shadow: inset 0 1px 0 var(--bg-hi), inset 0 0 0 1px var(--bg-brass), 0 0 0 3px rgba(201, 174, 124, .14), 0 10px 22px -12px rgba(0, 0, 0, .9); }
 .bgp-seat.is-win { box-shadow: inset 0 0 0 1px var(--bg-brass2), 0 0 24px -4px rgba(227, 204, 154, .45); }
 .bgp-face { position: relative; flex: none; display: grid; place-items: center; }

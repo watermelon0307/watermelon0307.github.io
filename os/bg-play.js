@@ -283,7 +283,7 @@
     }
     function greet() {
       var bots = match.seats().filter(function (s) { return s.controller !== 'human'; });
-      bots.slice(0, 2).forEach(function (s, i) { later(function () { if (!disposed && match.stateVersion() < 4) talk(s.seatId, 'join'); }, 700 + i * 1500); });
+      bots.slice(0, bots.length > 1 && match.seats().length > 2 ? 1 : 2).forEach(function (s, i) { later(function () { if (!disposed && match.stateVersion() < 4) talk(s.seatId, 'join'); }, 700 + i * 1500); });
     }
     function nameOf(id) { var s = match.seats().filter(function (x) { return x.seatId === id; })[0]; return s ? s.name : id; }
     function react(e) {
@@ -481,7 +481,7 @@
       _debug: function () { return { matchId: match && match.id, over: match && match.isOver(), stateVersion: match && match.stateVersion(), controller: humanCtl(), seats: match && match.seats() }; }
     });
     // 不讓除錯程式碼直接摸到 match（隱藏資訊）：只在測試頁明確打開時才給
-    if (opts._exposeMatch) session._match = function () { return match; };
+    if (opts._exposeMatch) { session._match = function () { return match; }; session._ctl = function () { return ctl; }; }
     return session;
   }
 
