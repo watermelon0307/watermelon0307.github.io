@@ -387,7 +387,7 @@
     }
     whenOS(function () { openTarget(open); });
   }
-  if ("serviceWorker" in navigator) {
+  if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
     try {
       navigator.serviceWorker.addEventListener("message", function (e) {
         var d = e && e.data;
@@ -439,6 +439,8 @@
     requestAnimationFrame(function () { requestAnimationFrame(function () { el.classList.add("on"); }); });
   }
 
+  W.YWUpdate = { check: checkUpdate, get shown() { return Upd.shown; } };
+
   function boot() {
     readLaunch();
     Sched.start();
@@ -451,6 +453,7 @@
       if (Upd.hiddenAt && Date.now() - Upd.hiddenAt > 20 * 60000) setTimeout(checkUpdate, 3000);
     });
   }
+  if (typeof document === "undefined" || !document.addEventListener) return;   // 沒有畫面的環境（Node 測試）不跑
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot, { once: true });
   else boot();
 })();
