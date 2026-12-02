@@ -1,0 +1,116 @@
+/* 餘溫官方對話服務（Supabase Edge Function「llm」）的前端接頭
+   - 模型金鑰在後端（營運方的 Secrets），這裡只負責：打到官方端點的請求，換上「這個人的登入憑證」。
+     App 後端把官方當成一個 OpenAI 相容的服務商（金鑰欄位只是佔位字），真正的身分由這裡補上。
+   - 額度用完（402）時跳一次提示，帶到「餘溫商城」。
+   - 新帳號還沒有任何對話模型時，自動加上「餘溫官方」並設為預設（後端有設定好才加；使用者自己接的模型不會被換掉）。
+   - window.YWOfficial：is(url)、base、quota(force)、plans()、order(kind, sku)、orders()、status()、usage（最近一次回應帶回來的用量） */
+(function () {
+  'use strict';
+  if (window.YWOfficial) return;
+  var cfg = window.YOWEN_AUTH_CONFIG || {};
+  var SB = String(cfg.supabaseUrl || '').replace(/\/+$/, '');
+  var BASE = SB ? SB + '/functions/v1/llm' : '';
+  var APIKEY = String(cfg.supabasePublishableKey || cfg.supabaseAnonKey || '');
+  var nativeFetch = window.fetch.bind(window);
+  var state = { quota: null, quotaAt: 0, plans: null, usage: null, ready: null, warnedAt: 0 };
+
+  function is(u) { return !!BASE && typeof u === 'string' && u.indexOf(BASE) === 0; }
+  function storedToken() {
+    try { var s = JSON.parse(localStorage.getItem('yowen_supabase_auth_v1') || 'null'); var t = s && (s.access_token || (s.currentSession && s.currentSession.access_token)); return t ? String(t) : ''; } catch (e) { return ''; }
+  }
+  function token() {
+    try { var Y = window.YowenID; if (Y && typeof Y.accessToken === 'function') return Promise.resolve(Y.accessToken()).then(function (t) { return t || storedToken(); }, storedToken); } catch (e) { /* 略過 */ }
+    return Promise.resolve(storedToken());
+  }
+  function emit(name, detail) { try { window.dispatchEvent(new CustomEvent(name, { detail: detail })); } catch (e) { /* 略過 */ } }
+
+  // 打到官方端點的請求：換上登入憑證
+  window.fetch = function (input, init) {
+    var url = typeof input === 'string' ? input : (input && input.url) || '';
+    if (!is(url)) return nativeFetch(input, init);
+    return token().then(function (t) {
+      var h = new Headers((init && init.headers) || (typeof input !== 'string' && input.headers) || {});
+      if (t) h.set('authorization', 'Bearer ' + t); else h['delete']('authorization');
+      if (APIKEY) h.set('apikey', APIKEY);
+      var req = typeof input === 'string' ? nativeFetch(input, Object.assign({}, init, { headers: h })) : nativeFetch(new Request(input, Object.assign({}, init, { headers: h })));
+      return req.then(function (r) {
+        var used = r.headers.get('x-warmth-used');
+        if (used != null) {
+          state.usage = { cat: r.headers.get('x-warmth-cat'), used: +used, limit: +r.headers.get('x-warmth-limit'), cost: +r.headers.get('x-warmth-cost'), at: Date.now() };
+          if (state.quota && state.quota.used) state.quota.used[state.usage.cat] = state.usage.used;
+          emit('yw-official-usage', state.usage);
+        }
+        if (r.status === 402) r.clone().json().then(function (j) { outOfQuota(j); }, function () {});
+        return r;
+      });
+    });
+  };
+  function outOfQuota(j) {
+    var msg = (j && j.error && j.error.message) || '今天的對話額度用完了';
+    emit('yw-official-quota', j && j.warmth);
+    if (Date.now() - state.warnedAt < 60000) return;            // 背景工作也可能一直撞上限：一分鐘只提醒一次
+    state.warnedAt = Date.now();
+    try { if (window.WarmthOS && window.WarmthOS.toast) window.WarmthOS.toast(msg); } catch (e) { /* 略過 */ }
+  }
+
+  function api(path, opt) {
+    if (!BASE) return Promise.reject(new Error('沒有設定後端'));
+    opt = opt || {};
+    return window.fetch(BASE + path, { method: opt.body ? 'POST' : 'GET', headers: { 'content-type': 'application/json' }, body: opt.body ? JSON.stringify(opt.body) : undefined })
+      .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { if (!r.ok) { var e = new Error((j && (j.error && j.error.message || j.error)) || ('後端回應錯誤（' + r.status + '）')); e.status = r.status; throw e; } return j; }); });
+  }
+  function status() {
+    if (!BASE) return Promise.resolve({ ready: false, missing: true });
+    if (state.ready) return Promise.resolve(state.ready);
+    return nativeFetch(BASE, { headers: APIKEY ? { apikey: APIKEY } : {} }).then(function (r) {
+      if (r.status === 404) return { ready: false, missing: true };
+      return r.json().then(function (j) { state.ready = j || { ready: false }; return state.ready; });
+    }).catch(function () { return { ready: false, down: true }; });
+  }
+  function quota(force) {
+    if (!force && state.quota && Date.now() - state.quotaAt < 30000) return Promise.resolve(state.quota);
+    return api('/quota').then(function (q) { state.quota = q; state.quotaAt = Date.now(); return q; });
+  }
+  function plans() {
+    if (state.plans) return Promise.resolve(state.plans);
+    return nativeFetch(BASE + '/plans', { headers: APIKEY ? { apikey: APIKEY } : {} }).then(function (r) { if (!r.ok) throw new Error('讀不到方案'); return r.json(); }).then(function (j) { state.plans = j; return j; });
+  }
+
+  // 新帳號沒有任何模型：自動接上餘溫官方（只做一次；後端還沒架好就不加）
+  var PROV = { kind: 'openai', preset: 'warmth', name: '餘溫官方', baseUrl: BASE + '/v1', apiKey: 'warmth-official', model: 'warmth-basic', vision: true };
+  function autoProvide() {
+    if (!BASE || !window.WarmthOS || !window.WarmthOS.fetch) return;
+    try { if (localStorage.getItem('warmth.official.auto') === 'done') return; } catch (e) { return; }
+    if (!storedToken()) return;
+    status().then(function (s) {
+      if (!s || !s.ready) return null;
+      return window.WarmthOS.fetch('/api/providers').then(function (r) { return r.json(); }).then(function (j) {
+        var list = (j && j.providers) || [];
+        try { localStorage.setItem('warmth.official.auto', 'done'); } catch (e) { /* 略過 */ }
+        if (list.some(function (p) { return p.baseUrl === PROV.baseUrl; })) return null;
+        if (list.length) return null;                            // 已經接了自己的模型：不動
+        return window.WarmthOS.fetch('/api/providers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ makeDefault: true }, PROV)) }).then(function () {
+          try { localStorage.setItem('warmth.ai.rev', String(Date.now())); } catch (e) { /* 略過 */ }
+          emit('yw-official-added', null);
+        });
+      });
+    }).catch(function () { /* 下次再試 */ });
+  }
+  function addProvider(makeDefault) {
+    return window.WarmthOS.fetch('/api/providers').then(function (r) { return r.json(); }).then(function (j) {
+      var hit = ((j && j.providers) || []).filter(function (p) { return p.baseUrl === PROV.baseUrl; })[0];
+      if (hit) return makeDefault ? window.WarmthOS.fetch('/api/providers/' + encodeURIComponent(hit.id) + '/default', { method: 'POST' }).then(function () { return hit.id; }) : hit.id;
+      return window.WarmthOS.fetch('/api/providers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ makeDefault: !!makeDefault }, PROV)) }).then(function (r) { return r.json(); }).then(function (x) { return x && x.id; });
+    }).then(function (id) { try { localStorage.setItem('warmth.ai.rev', String(Date.now())); } catch (e) { /* 略過 */ } return id; });
+  }
+  setTimeout(autoProvide, 5000);
+
+  window.YWOfficial = {
+    base: BASE, v1: BASE ? BASE + '/v1' : '', provider: PROV, is: is, status: status, quota: quota, plans: plans,
+    order: function (kind, sku) { return api('/order', { body: { kind: kind, sku: sku } }); },
+    orders: function () { return api('/orders'); },
+    addProvider: addProvider,
+    get usage() { return state.usage; },
+    get signedIn() { return !!storedToken(); }
+  };
+})();

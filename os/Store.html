@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>餘溫商城</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Store"></script>
+<link rel="stylesheet" href="store.css?v=20261202a">
+</head>
+<body>
+<div id="stroot" data-wos-root>
+  <div class="st-aura" aria-hidden="true"><i></i><i></i></div>
+  <header class="st-top">
+    <button type="button" class="st-ic" data-s="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="st-tt"><small>WARMTH STORE</small><b>餘溫商城</b></div>
+    <button type="button" class="st-ic" data-s="tab" data-t="me" aria-label="我的訂單"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg></button>
+  </header>
+  <nav class="st-tabs" role="tablist" aria-label="商城分頁">
+    <button type="button" role="tab" data-s="tab" data-t="member" aria-selected="true">會員</button>
+    <button type="button" role="tab" data-s="tab" data-t="shop" aria-selected="false">素材</button>
+    <button type="button" role="tab" data-s="tab" data-t="me" aria-selected="false">我的</button>
+    <i class="st-ink" aria-hidden="true"></i>
+  </nav>
+  <main id="stview" class="st-view"></main>
+  <div id="stsheet" class="st-sheetwrap" hidden></div>
+  <div id="sttoast" class="st-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="store.js?v=20261202a"></script>
+</body>
+</html>

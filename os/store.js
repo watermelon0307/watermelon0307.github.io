@@ -1,0 +1,428 @@
+/* 餘溫商城 WARMTH STORE
+ * 會員（六級＋24 小時日卡）、素材（永久解鎖）、我的（額度、訂單、已擁有）。
+ * 等級、價格、商品以後端（Supabase Edge Function「llm」的 /plans）為準；後端還沒部署時用這裡的備份顯示（內容一樣）。
+ * 下單：建立「待付款」訂單（有代碼）。線上付款管道還沒接上，付款後由營運方在後台把訂單標成已付款，就會開通。
+ * 筆刷試用：廣告還沒接上，先直接給 24 小時試用（存在這台裝置 warmth.store.trials）。
+ */
+(function () {
+  'use strict';
+  var W = window.WOS;
+  var TOP = window; try { if (window.top && window.top.document) TOP = window.top; } catch (e) { TOP = window; }
+  var root = document.getElementById('stroot'), view = document.getElementById('stview'), sheetWrap = document.getElementById('stsheet'), toastEl = document.getElementById('sttoast');
+  var OF = (function () { try { return TOP.YWOfficial || null; } catch (e) { return null; } })();
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function svg(d) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>'; }
+  var tT = 0;
+  function toast(m) { toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(tT); tT = setTimeout(function () { toastEl.classList.remove('on'); }, 2800); }
+  function lsGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 略過 */ } }
+  function fmtTime(t) { var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(); }
+  function coins(cny) { return (cny * (DATA.rate || 500)).toLocaleString('en-US'); }
+
+  // ---------- 備份資料（和 supabase/functions/llm/index.ts 的 PLANS／SHOP／ITEMS 一樣） ----------
+  var L = function (chat, adv, multi, memory, proactive, social, voice, image, ownApi, noAds) { return { chat: chat, adv: adv, multi: multi, memory: memory, proactive: proactive, social: social, voice: voice, image: image, ownApi: ownApi, noAds: noAds }; };
+  var FALLBACK = {
+    rate: 500,
+    plans: [
+      { id: 'free', name: '初見', en: 'FREE', rank: 0, day: 0, month: 0, quarter: 0, year: 0, limits: L(30, 0, 3, 2, 1, 3, 0, 0, false, false) },
+      { id: 'lite', name: '晨曦', en: 'LITE', rank: 1, day: 2, month: 20, quarter: 58, year: 220, limits: L(50, 2, 5, 2, 1, 5, 1, 0, false, true) },
+      { id: 'plus', name: '微光', en: 'PLUS', rank: 2, day: 3, month: 42, quarter: 120, year: 462, limits: L(80, 5, 10, 5, 3, 10, 2, 0, false, true) },
+      { id: 'premium', name: '星語', en: 'PREMIUM', rank: 3, day: 5, month: 68, quarter: 194, year: 748, limits: L(150, 15, 20, 10, 5, 20, 3, 1, false, true) },
+      { id: 'pro', name: '星環', en: 'PRO', rank: 4, day: 8, month: 108, quarter: 308, year: 1188, limits: L(300, 30, 50, 20, 10, 40, 5, 2, true, true) },
+      { id: 'infinity', name: '無垠', en: 'INFINITY', rank: 5, day: 12, month: 188, quarter: 536, year: 2068, limits: L(500, 60, 100, 40, 20, 80, 8, 3, true, true) }
+    ],
+    shop: [
+      { id: 'chat', name: '聊天主題', en: 'CHAT THEME', preview: '免費預覽', tiers: [[3, '靜態背景、聊天氣泡'], [6, '完整聊天介面、字體與圖標'], [9, '動態背景、特殊訊息動畫'], [12, '完整主題及專屬互動特效']] },
+      { id: 'desk', name: '桌面主題', en: 'WARMTH OS', preview: '免費預覽', tiers: [[6, '基礎桌面主題'], [12, '圖標與 Widget 套裝'], [18, '動態桌面及 Dock 動畫'], [28, '全系統沉浸式主題']] },
+      { id: 'furniture', name: '3D 家具套裝', en: 'FURNITURE', preview: '3D 互動預覽', tiers: [[6, '小型家具套裝'], [12, '標準家具套裝'], [18, '完整房間家具'], [28, '大型主題家具及互動動畫']] },
+      { id: 'board', name: '大型桌遊地圖', en: 'BOARD WORLD', preview: '地圖預覽', tiers: [[12, '標準主題地圖'], [18, '特殊事件地圖'], [22, '大型互動地圖'], [28, '完整世界地圖及專屬玩法']] },
+      { id: 'brush', name: '繪畫筆刷', en: 'BRUSH STUDIO', preview: '試用 24 小時', tiers: [[6, '基礎材質筆刷'], [8, '進階仿真筆刷'], [10, '特殊效果筆刷'], [12, '高精度複合材質筆刷']] },
+      { id: 'motion', name: '動畫素材包', en: 'MOTION STUDIO', preview: '素材展示', tiers: [[30, '粒子特效、動作模板、骨骼預設、轉場動畫、攝影機運鏡、物理參數預設']] }
+    ],
+    items: [
+      { sku: 'chat-moonlit', cat: 'chat', name: '月光信箋', en: 'Moonlit Letter', price: 3, desc: '靜態背景、聊天氣泡' },
+      { sku: 'chat-glass', cat: 'chat', name: '冰透玻璃', en: 'Glass Frost', price: 6, desc: '完整聊天介面、字體與圖標' },
+      { sku: 'chat-tide', cat: 'chat', name: '深海潮汐', en: 'Abyss Tide', price: 9, desc: '動態背景、特殊訊息動畫' },
+      { sku: 'chat-rose', cat: 'chat', name: '薔薇夜宴', en: 'Rose Nocturne', price: 12, desc: '完整主題及專屬互動特效' },
+      { sku: 'desk-dawn', cat: 'desk', name: '晨霧桌面', en: 'Dawn Mist', price: 6, desc: '基礎桌面主題' },
+      { sku: 'desk-iris', cat: 'desk', name: '虹膜圖標組', en: 'Iris Icons', price: 12, desc: '圖標與 Widget 套裝' },
+      { sku: 'desk-aurora', cat: 'desk', name: '極光 Dock', en: 'Aurora Dock', price: 18, desc: '動態桌面及 Dock 動畫' },
+      { sku: 'desk-nocturne', cat: 'desk', name: '夜曲全系統', en: 'Nocturne OS', price: 28, desc: '全系統沉浸式主題' },
+      { sku: 'furniture-tea', cat: 'furniture', name: '午後茶几', en: 'Tea Corner', price: 6, desc: '小型家具套裝' },
+      { sku: 'furniture-study', cat: 'furniture', name: '書房標準組', en: 'Quiet Study', price: 12, desc: '標準家具套裝' },
+      { sku: 'furniture-snow', cat: 'furniture', name: '雪屋整間', en: 'Snow Lodge', price: 18, desc: '完整房間家具' },
+      { sku: 'furniture-rose', cat: 'furniture', name: '薔薇夜宴 · 哥德薔薇系列', en: 'Rose Nocturne', price: 28, desc: '大型主題家具及互動動畫' },
+      { sku: 'board-harbor', cat: 'board', name: '港灣小鎮', en: 'Harbor Town', price: 12, desc: '標準主題地圖' },
+      { sku: 'board-festival', cat: 'board', name: '燈節夜市', en: 'Lantern Fair', price: 18, desc: '特殊事件地圖' },
+      { sku: 'board-sky', cat: 'board', name: '浮空群島', en: 'Sky Isles', price: 22, desc: '大型互動地圖' },
+      { sku: 'board-world', cat: 'board', name: '新霓全境', en: 'Neon World', price: 28, desc: '完整世界地圖及專屬玩法' },
+      { sku: 'brush-pencil', cat: 'brush', name: '鉛筆素描', en: 'Graphite', price: 6, desc: '基礎材質筆刷' },
+      { sku: 'brush-butter', cat: 'brush', name: '奶油水彩', en: 'Butter Watercolor', price: 8, desc: '柔和混色・濕邊擴散・紙張紋理' },
+      { sku: 'brush-glow', cat: 'brush', name: '星塵光筆', en: 'Stardust', price: 10, desc: '特殊效果筆刷' },
+      { sku: 'brush-oil', cat: 'brush', name: '厚塗油彩', en: 'Impasto', price: 12, desc: '高精度複合材質筆刷' },
+      { sku: 'motion-basic', cat: 'motion', name: '動畫工作室素材包', en: 'Motion Kit', price: 30, desc: '粒子、動作模板、骨骼預設、轉場、運鏡、物理參數' }
+    ]
+  };
+  var DATA = FALLBACK, LIVE = false;
+  var TIERC = { free: '#9AAAC3', lite: '#F4C7A6', plus: '#9FE0CF', premium: '#AEC8F5', pro: '#C9B6FF', infinity: '#E9D7AE' };
+  var ROWS = [['chat', '基礎聊天'], ['adv', '進階聊天'], ['multi', '多角色回覆'], ['memory', '記憶整理'], ['proactive', '主動訊息'], ['social', 'AI 社交生成'], ['voice', '語音分鐘'], ['image', 'AI 生圖'], ['ownApi', '自訂 API'], ['noAds', '去除廣告']];
+  var TERMS = [['day', '日卡'], ['month', '月費'], ['quarter', '季費'], ['year', '年費']];
+  var S = { tab: 'member', cat: 'all', q: null, qErr: '', st: null, orders: null, owned: {}, term: {}, planIdx: 0 };
+  function plan(id) { for (var i = 0; i < DATA.plans.length; i++) if (DATA.plans[i].id === id) return DATA.plans[i]; return DATA.plans[0]; }
+  function item(sku) { for (var i = 0; i < DATA.items.length; i++) if (DATA.items[i].sku === sku) return DATA.items[i]; return null; }
+  function trials() { try { return JSON.parse(lsGet('warmth.store.trials', '{}')) || {}; } catch (e) { return {}; } }
+
+  // ---------- 分頁 ----------
+  function setTab(t) {
+    S.tab = t;
+    var tabs = root.querySelectorAll('.st-tabs button'), i;
+    for (i = 0; i < tabs.length; i++) tabs[i].setAttribute('aria-selected', String(tabs[i].getAttribute('data-t') === t));
+    root.querySelector('.st-ink').style.transform = 'translateX(' + ({ member: 0, shop: 100, me: 200 }[t]) + '%)';
+    view.scrollTop = 0;
+    if (t === 'member') renderMember(); else if (t === 'shop') renderShop(); else renderMe();
+  }
+
+  // ---------- 我的額度卡 ----------
+  function meCard() {
+    var q = S.q;
+    if (!q) {
+      var why = !OF || !OF.base ? '這個網站沒有設定官方後端。' : !OF.signedIn ? '登入餘溫之後，這裡會顯示你今天的對話額度。' : S.st && S.st.missing ? '官方對話服務還沒部署（營運方要先在 Supabase 部署「llm」函式）。' : S.st && !S.st.ready ? '官方對話服務還沒設定模型金鑰。' : S.qErr || '讀取中…';
+      return '<section class="st-me" style="--tc:rgba(154,170,195,.35)"><div class="row"><div class="who"><span class="tier">FREE · 初見</span><h2>每天 30 點對話</h2><p>' + esc(why) + '</p></div></div></section>';
+    }
+    var p = plan(q.tier), lim = q.limits || p.limits, used = q.used || {}, cu = Math.min(used.chat || 0, lim.chat), left = Math.max(0, lim.chat - (used.chat || 0));
+    var C = 2 * Math.PI * 40, off = C * (1 - (lim.chat ? left / lim.chat : 0)), tc = TIERC[q.tier] || '#CDB58A';
+    var until = q.via === 'pass' ? '日卡到 ' + fmtTime(q.passUntil) + '，之後回到「' + plan(q.base).name + '」' : q.tierUntil ? '會員到 ' + fmtTime(q.tierUntil) : '';
+    var bars = ['adv', 'multi', 'memory', 'social'].filter(function (k) { return lim[k] > 0; }).map(function (k) {
+      var u = used[k] || 0, w = Math.min(100, lim[k] ? u / lim[k] * 100 : 0);
+      return '<div class="st-bar' + (u >= lim[k] ? ' full' : '') + '"><span>' + { adv: '進階聊天', multi: '多角色', memory: '記憶整理', social: '社交生成' }[k] + '<em>' + u + '/' + lim[k] + '</em></span><i style="--w:' + w + '%"></i></div>';
+    }).join('');
+    return '<section class="st-me" style="--tc:' + tc + '55;--tg:' + tc + '"><div class="row">' +
+      '<div class="st-ring"><svg viewBox="0 0 92 92"><defs><linearGradient id="stg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#AEC8F5"/><stop offset="1" stop-color="' + tc + '"/></linearGradient></defs><circle class="bg" cx="46" cy="46" r="40"/><circle class="fg" cx="46" cy="46" r="40" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '"/></svg><div class="c"><div><b>' + left + '</b><small>剩 / ' + lim.chat + '</small></div></div></div>' +
+      '<div class="who"><span class="tier">' + esc(p.en) + ' · ' + esc(p.name) + '</span><h2>今天的對話</h2><p>' + (q.via === 'pass' ? '這張日卡的額度 24 小時內有效' : '明天 0 點（台北時間）重置') + (until ? '<br>' + esc(until) : '') + '</p></div></div>' +
+      (bars ? '<div class="st-bars">' + bars + '</div>' : '') +
+      (left <= 0 ? '<div class="st-warn">今天的對話額度用完了。開通會員或買一張日卡，馬上就能繼續聊。<br><button type="button" data-s="jump" data-k="plans">看方案</button></div>' : '') + '</section>';
+  }
+
+  // ---------- 會員 ----------
+  function renderMember() {
+    var cur = S.q ? S.q.tier : 'free', base = S.q ? S.q.base : 'free';
+    var plans = DATA.plans.filter(function (p) { return p.rank > 0; });
+    var html = meCard() +
+      '<div class="st-h" id="plans"><b>Membership <i>tiers.</i></b><small>六級會員</small></div>' +
+      '<div class="st-plans" id="stplans">' + plans.map(function (p) {
+        var term = S.term[p.id] || 'month', price = p[term], tc = TIERC[p.id];
+        var per = term === 'day' ? '／24 小時' : term === 'month' ? '／月' : term === 'quarter' ? '／季' : '／年';
+        var save = term === 'quarter' ? '比月費省 ¥' + (p.month * 3 - p.quarter) : term === 'year' ? '比月費省 ¥' + (p.month * 12 - p.year) : term === 'day' ? '不自動續費' : '¥' + (p.month / 30).toFixed(1) + '／天';
+        var lim = p.limits;
+        return '<article class="st-plan' + (p.id === cur ? ' cur' : '') + '" style="--tc:' + tc + '"><i class="glow"></i>' +
+          (p.id === base && p.id !== 'free' ? '<span class="badge">目前</span>' : p.id === 'premium' ? '<span class="badge">推薦</span>' : '') +
+          '<div class="en">' + p.en + '</div><h3>' + p.name + '</h3>' +
+          '<div class="st-price"><b>¥' + price + '</b><span>' + per + '</span><em>' + esc(save) + '</em></div>' +
+          '<div class="st-terms" role="group" aria-label="期間">' + TERMS.map(function (t) { return '<button type="button" data-s="term" data-p="' + p.id + '" data-k="' + t[0] + '" aria-pressed="' + (term === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+          '<ul class="st-perks">' +
+            '<li><span>基礎聊天</span><b>' + lim.chat + ' 點／天</b></li>' +
+            '<li' + (lim.adv ? '' : ' class="off"') + '><span>進階聊天</span><b>' + (lim.adv || '—') + '</b></li>' +
+            '<li><span>多角色回覆</span><b>' + lim.multi + '</b></li>' +
+            '<li><span>記憶整理</span><b>' + lim.memory + '</b></li>' +
+            '<li><span>語音分鐘／AI 生圖</span><b>' + lim.voice + '／' + lim.image + '</b></li>' +
+            '<li><span>自訂 API · 去廣告</span><b>' + (lim.ownApi ? '✓' : '—') + ' · ' + (lim.noAds ? '✓' : '—') + '</b></li>' +
+          '</ul>' +
+          '<button type="button" class="st-buy" data-s="buy" data-kind="' + (term === 'day' ? 'pass' : 'member') + '" data-sku="' + (term === 'day' ? p.id : p.id + ':' + term) + '">' + (term === 'day' ? '買一張 24 小時日卡' : p.id === base ? '續費' : '開通' + p.name) + '</button></article>';
+      }).join('') + '</div><div class="st-dots" id="stdots">' + plans.map(function (p, i) { return '<i' + (i === S.planIdx ? ' class="on"' : '') + '></i>'; }).join('') + '</div>' +
+      '<div class="st-h"><b>How it <i>counts.</i></b><small>扣點規則</small></div>' +
+      '<div class="st-cost"><div><b>1</b><small>一句話<br>1 點</small></div><div><b>+1</b><small>超過 150 字<br>每多 250 字（最多 +3）</small></div><div><b>+1</b><small>附一張圖<br>（含遊戲搭子的截圖）</small></div></div>' +
+      '<p class="st-note">TA 自己開口（主動訊息、一起看、遊戲搭子的搭話）也算一句。記憶整理、多角色、社交生成各有自己的次數，不扣聊天點數。模型出錯、沒有回話的那一次會退回。<b>用自己的 API 金鑰聊天不扣任何點數。</b></p>' +
+      '<div class="st-h"><b>24h <i>benefits.</i></b><small>每天額度一覽</small></div>' + table() +
+      '<p class="st-note">「主動訊息」目前算在基礎聊天裡；「語音分鐘」「AI 生圖」走另外的服務，這一版還沒開始計量。</p>' +
+      '<div class="st-h"><b>Day <i>pass.</i></b><small>日卡規則</small></div>' +
+      '<ol class="st-rules"><li>購買成功後 24 小時有效，不是當天午夜失效。</li><li>一張日卡一組額度，跨過午夜不重置。</li><li>不自動續費、不自動扣款。</li><li>不送每月會員虹幣。</li><li>到期後回到原本的等級，聊天紀錄與作品都保留。</li><li>日卡期間可以用對應等級的創作工作室與個人化功能。</li></ol>' +
+      '<div class="st-h"><b>Day vs <i>month.</i></b><small>30 張日卡 vs 月費</small></div>' +
+      '<div class="st-table"><div class="sc"><table><thead><tr><th>會員</th><th>30 張日卡</th><th>月費</th><th>省下</th></tr></thead><tbody>' + plans.map(function (p) { return '<tr><td>' + p.name + '</td><td>¥' + p.day * 30 + '</td><td>¥' + p.month + '</td><td style="color:var(--mint)">¥' + (p.day * 30 - p.month) + '</td></tr>'; }).join('') + '</tbody></table></div></div>' +
+      '<p class="st-note">會員是 1 元＝' + (DATA.rate || 500) + ' 虹幣。商城素材買了就永久解鎖，不會因為會員到期而失效。</p>';
+    view.innerHTML = '<div>' + html + '</div>';
+    var pl = document.getElementById('stplans');
+    if (pl) {
+      pl.scrollLeft = S.planScroll || 0;
+      pl.addEventListener('scroll', function () {
+        S.planScroll = pl.scrollLeft;
+        var i = Math.round(pl.scrollLeft / 280), d = document.querySelectorAll('#stdots i');
+        if (i !== S.planIdx) { S.planIdx = i; for (var k = 0; k < d.length; k++) d[k].className = k === i ? 'on' : ''; }
+      }, { passive: true });
+    }
+  }
+  function table() {
+    var plans = DATA.plans;
+    var cell = function (p, k) { var v = p.limits[k]; if (typeof v === 'boolean') return v ? '<td class="y">✓</td>' : '<td class="n">—</td>'; return v ? '<td>' + v + '</td>' : '<td class="n">0</td>'; };
+    return '<div class="st-table"><div class="sc"><table><thead><tr><th>權益</th>' + plans.map(function (p) { return '<th style="color:' + TIERC[p.id] + '">' + p.name + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      '<tr><td>日費</td>' + plans.map(function (p) { return '<td>' + (p.day ? '¥' + p.day : '—') + '</td>'; }).join('') + '</tr>' +
+      '<tr><td>月費</td>' + plans.map(function (p) { return '<td>' + (p.month ? '¥' + p.month : '¥0') + '</td>'; }).join('') + '</tr>' +
+      ROWS.map(function (r) { return '<tr><td>' + r[1] + '</td>' + plans.map(function (p) { return cell(p, r[0]); }).join('') + '</tr>'; }).join('') +
+      '<tr><td>贈送虹幣</td>' + plans.map(function () { return '<td class="n">0</td>'; }).join('') + '</tr></tbody></table></div></div>';
+  }
+
+  // ---------- 素材 ----------
+  var CATS = [['all', '全部'], ['theme', '主題'], ['furniture', '家具'], ['board', '桌遊'], ['brush', '筆刷'], ['motion', '動畫']];
+  function inCat(it) { return S.cat === 'all' || it.cat === S.cat || (S.cat === 'theme' && (it.cat === 'chat' || it.cat === 'desk')); }
+  function renderShop() {
+    var list = DATA.items.filter(inCat), tr = trials();
+    var hero = S.cat === 'all' || S.cat === 'furniture' ? item('furniture-rose') : S.cat === 'brush' ? item('brush-butter') : list[list.length - 1];
+    var shopCats = DATA.shop.filter(function (c) { return S.cat === 'all' ? false : c.id === S.cat || (S.cat === 'theme' && (c.id === 'chat' || c.id === 'desk')); });
+    var html = '<div class="st-cats" role="group" aria-label="分類">' + CATS.map(function (c) { return '<button type="button" data-s="cat" data-k="' + c[0] + '" aria-pressed="' + (S.cat === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>' +
+      (hero ? '<button type="button" class="st-hero" data-s="item" data-sku="' + hero.sku + '"><div class="art">' + art(hero, true) + '</div><div class="txt"><small>' + esc(catName(hero.cat)) + ' · ' + esc((catOf(hero.cat) || {}).en || '') + '</small><h2>' + esc(hero.name) + '</h2><p>' + esc(hero.en || '') + '</p><div class="tags"><span class="p">¥' + hero.price + '</span><span>' + esc((catOf(hero.cat) || {}).preview || '預覽') + '</span><span>' + (S.owned[hero.sku] ? '已擁有' : '永久解鎖') + '</span></div></div></button>' : '') +
+      '<div class="st-grid">' + list.filter(function (it) { return it !== hero; }).map(function (it) {
+        var trying = tr[it.sku] && tr[it.sku] > Date.now();
+        return '<button type="button" class="st-item" data-s="item" data-sku="' + it.sku + '"><div class="art">' + art(it) + '</div>' + (S.owned[it.sku] ? '<span class="own">已擁有</span>' : trying ? '<span class="try">試用中</span>' : '') +
+          '<div class="meta"><b>' + esc(it.name) + '</b><small>' + esc(it.desc) + '</small><div class="pr"><b>¥' + it.price + '</b><em>' + coins(it.price) + ' 虹幣</em></div></div></button>';
+      }).join('') + '</div>' +
+      shopCats.map(function (c) { return '<div class="st-h"><b>' + esc(c.en.charAt(0) + c.en.slice(1).toLowerCase()) + '</b><small>' + esc(c.name) + ' 價位</small></div><div class="st-price-list">' + c.tiers.map(function (t) { return '<div><b>¥' + t[0] + '</b><span>' + esc(t[1]) + '</span><em>' + coins(t[0]) + ' 虹幣</em></div>'; }).join('') + '</div>'; }).join('') +
+      '<p class="st-note">素材買了就永久解鎖，不會因為會員到期而失效。商品頁可以先免費預覽；筆刷可以先試用 24 小時。<b>這一版的素材是商城的示意（預覽可以玩），套用到聊天室、桌面、3D 房間的功能會跟著素材陸續上架。</b></p>';
+    view.innerHTML = '<div>' + html + '</div>';
+  }
+  function catOf(id) { for (var i = 0; i < DATA.shop.length; i++) if (DATA.shop[i].id === id) return DATA.shop[i]; return null; }
+  function catName(id) { var c = catOf(id); return c ? c.name : ''; }
+
+  // 每件商品的插畫：同一分類同一種構圖，配色各自不同（原創，不用任何既有作品的圖）
+  var PAL = {
+    'chat-moonlit': ['#1B2440', '#3B4A7A', '#F2E6C9', '#AEC8F5'], 'chat-glass': ['#0F2030', '#2E5A78', '#DFF3FF', '#9FE0CF'], 'chat-tide': ['#061528', '#0D3B66', '#7FE3FF', '#3BC9DB'], 'chat-rose': ['#1A0710', '#5C1630', '#F4C6CF', '#C9374B'],
+    'desk-dawn': ['#2A2440', '#8C7BA8', '#FFE2CC', '#F4C7A6'], 'desk-iris': ['#16142E', '#4B3F8F', '#E5DDFF', '#B9A5FF'], 'desk-aurora': ['#04141C', '#0E4A4F', '#9FFFE0', '#6FA8FF'], 'desk-nocturne': ['#07070F', '#232046', '#E9D7AE', '#8F7BFF'],
+    'furniture-tea': ['#2B1E16', '#6B4A33', '#F1DFC6', '#C89B6D'], 'furniture-study': ['#14202A', '#35505E', '#E2D8C3', '#8AA6A0'], 'furniture-snow': ['#1A2638', '#4E6A8C', '#F4FAFF', '#BFD9F2'], 'furniture-rose': ['#14060C', '#4A0F22', '#E9C9A8', '#B3243F'],
+    'board-harbor': ['#0E2233', '#2C6E8C', '#F2E2C4', '#6FB4FF'], 'board-festival': ['#1C0A16', '#6B1F3A', '#FFD98A', '#FF8F6B'], 'board-sky': ['#14203C', '#6F8FD8', '#FFFFFF', '#A8E0FF'], 'board-world': ['#050914', '#1B2550', '#7CF5FF', '#FF6FD8'],
+    'brush-pencil': ['#ECE6D8', '#B9B3A6', '#3A3A3A', '#7A7A7A'], 'brush-butter': ['#F6EFE2', '#EBD9B8', '#F2A7A0', '#9FC7E8'], 'brush-glow': ['#0A0F24', '#1E2A5A', '#FFE9A8', '#B9A5FF'], 'brush-oil': ['#2A1A12', '#6B3A1E', '#E8B04B', '#C2462C'],
+    'motion-basic': ['#080B18', '#1E2350', '#AEC8F5', '#FF9FC4']
+  };
+  function art(it, big) {
+    var p = PAL[it.sku] || ['#111A2B', '#2A3550', '#E8EDF6', '#AEC8F5'], bg = 'background:radial-gradient(120% 90% at 20% 0%,' + p[1] + ',' + p[0] + ' 70%)';
+    var s = '';
+    if (it.cat === 'chat') s = '<svg viewBox="0 0 200 128" preserveAspectRatio="xMidYMid slice"><rect x="22" y="22" width="96" height="26" rx="13" fill="' + p[2] + '" opacity=".92"/><rect x="82" y="56" width="96" height="26" rx="13" fill="' + p[3] + '"/><rect x="22" y="90" width="64" height="22" rx="11" fill="' + p[2] + '" opacity=".8"/><circle cx="172" cy="24" r="10" fill="' + p[2] + '" opacity=".35"/></svg>';
+    else if (it.cat === 'desk') { s = '<svg viewBox="0 0 200 128" preserveAspectRatio="xMidYMid slice"><rect x="66" y="8" width="68" height="120" rx="14" fill="' + p[0] + '" stroke="' + p[2] + '" stroke-opacity=".4"/>'; for (var r = 0; r < 3; r++) for (var c = 0; c < 3; c++) s += '<rect x="' + (75 + c * 18) + '" y="' + (40 + r * 18) + '" width="13" height="13" rx="4" fill="' + ((r + c) % 2 ? p[3] : p[2]) + '" opacity=".9"/>'; s += '<rect x="75" y="18" width="49" height="16" rx="5" fill="' + p[3] + '" opacity=".6"/><rect x="72" y="106" width="56" height="14" rx="6" fill="' + p[2] + '" opacity=".25"/></svg>';}
+    else if (it.cat === 'furniture') s = '<svg viewBox="0 0 200 128" preserveAspectRatio="xMidYMid slice"><path d="M30 100 100 70 170 100 100 128z" fill="' + p[2] + '" opacity=".12"/><path d="M60 88l40-18 40 18v14l-40 18-40-18z" fill="' + p[3] + '"/><path d="M60 88l40 18 40-18" fill="none" stroke="' + p[2] + '" stroke-opacity=".5"/><path d="M60 72l40-18 40 18v16l-40-18-40 18z" fill="' + p[3] + '" opacity=".7"/><rect x="146" y="40" width="4" height="58" fill="' + p[2] + '" opacity=".7"/><path d="M136 40h24l-6-16h-12z" fill="' + p[2] + '"/><circle cx="148" cy="40" r="14" fill="' + p[2] + '" opacity=".18"/></svg>';
+    else if (it.cat === 'board') { s = '<svg viewBox="0 0 200 128" preserveAspectRatio="xMidYMid slice">'; for (var y = 0; y < 5; y++) for (var x = 0; x < 6; x++) { var cx = 100 + (x - y) * 15, cy = 30 + (x + y) * 8.5; s += '<path d="M' + cx + ' ' + cy + 'l14 7.5-14 7.5-14-7.5z" fill="' + ((x * 3 + y * 5) % 4 === 0 ? p[3] : p[2]) + '" opacity="' + ((x + y) % 3 === 0 ? .95 : .35) + '"/>'; } s += '<circle cx="118" cy="52" r="5" fill="' + p[3] + '"/></svg>'; }
+    else if (it.cat === 'brush') s = '<svg viewBox="0 0 200 128" preserveAspectRatio="xMidYMid slice"><rect width="200" height="128" fill="' + p[0] + '"/><path d="M14 92C50 40 90 110 130 56s50-10 60-20" fill="none" stroke="' + p[2] + '" stroke-width="16" stroke-linecap="round" opacity=".75"/><path d="M20 104C60 70 110 120 186 70" fill="none" stroke="' + p[3] + '" stroke-width="9" stroke-linecap="round" opacity=".7"/></svg>';
+    else s = '<svg viewBox="0 0 200 128" preserveAspectRatio="xMidYMid slice"><circle cx="100" cy="64" r="40" fill="none" stroke="' + p[2] + '" stroke-opacity=".5"/><circle cx="100" cy="64" r="22" fill="none" stroke="' + p[3] + '" stroke-opacity=".8"/><circle cx="140" cy="64" r="5" fill="' + p[3] + '"/><circle cx="74" cy="38" r="3" fill="' + p[2] + '"/><circle cx="60" cy="80" r="2" fill="' + p[2] + '"/><path d="M30 110h140" stroke="' + p[2] + '" stroke-opacity=".3" stroke-dasharray="4 6"/></svg>';
+    return '<div class="fx" style="' + bg + '">' + s + '</div>' + (big ? '<div class="fx" style="background:linear-gradient(180deg,transparent 35%,rgba(5,8,15,.85))"></div>' : '');
+  }
+
+  // ---------- 商品頁＋預覽 ----------
+  var stopPv = null;
+  function openItem(sku) {
+    var it = item(sku); if (!it) return;
+    var c = catOf(it.cat), tr = trials(), trying = tr[sku] && tr[sku] > Date.now(), owned = !!S.owned[sku];
+    var bar = { chat: [['day', '白天'], ['night', '夜晚'], ['replay', '播放訊息動畫']], desk: [['tap', '點圖示'], ['dock', 'Dock 動畫']], furniture: [['m0', '原色'], ['m1', '胡桃木'], ['m2', '霧白']], board: [['spin', '環繞'], ['event', '事件格']], brush: [['clear', '清空畫布'], ['paper', '換紙']], motion: [['p', '粒子'], ['t', '轉場'], ['c', '運鏡']] }[it.cat] || [];
+    openSheet('<div class="st-grab"></div><h2>' + esc(it.name) + '</h2><p class="sub">' + esc(c ? c.name + ' · ' : '') + esc(it.desc) + '</p>' +
+      '<div class="st-pv" id="stpv"></div>' +
+      '<div class="st-pvbar">' + bar.map(function (b, i) { return '<button type="button" data-s="pv" data-k="' + b[0] + '" aria-pressed="' + (i === 0 && it.cat !== 'brush' && it.cat !== 'board') + '">' + b[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="st-kv"><span>價格</span><b>¥' + it.price + ' · ' + coins(it.price) + ' 虹幣</b></div>' +
+      '<div class="st-kv"><span>解鎖</span><b>永久，不因會員到期失效</b></div>' +
+      (it.cat === 'brush' ? '<div class="st-kv"><span>試用</span><b>' + (trying ? '試用中，到 ' + fmtTime(tr[sku]) : '可以免費試用 24 小時') + '</b></div>' : '') +
+      '<div style="display:flex;gap:8px;margin-top:14px">' +
+        (it.cat === 'brush' && !owned && !trying ? '<button type="button" class="st-btn" style="margin:0" data-s="trial" data-sku="' + sku + '">免費試用 24 小時</button>' : '') +
+        (owned ? '<button type="button" class="st-btn" style="margin:0" disabled>已擁有</button>' : '<button type="button" class="st-btn pri" style="margin:0" data-s="buy" data-kind="item" data-sku="' + sku + '">購買 ¥' + it.price + '</button>') + '</div>' +
+      (it.cat === 'brush' ? '<p class="st-note">試用規則：廣告還沒接上，這段期間直接給 24 小時試用；試用中畫的作品到期後照樣保留。不會自動扣款。</p>' : '') +
+      '<p class="st-note">預覽是示意，素材套用到聊天室、桌面、3D 房間的功能會跟著素材上架。</p>', it.name);
+    mountPreview(it);
+  }
+  function mountPreview(it) {
+    if (stopPv) { stopPv(); stopPv = null; }
+    var el = document.getElementById('stpv'); if (!el) return;
+    var p = PAL[it.sku] || ['#111A2B', '#2A3550', '#E8EDF6', '#AEC8F5'];
+    var fn = { chat: pvChat, desk: pvDesk, furniture: pv3d, board: pvBoard, brush: pvBrush, motion: pvMotion }[it.cat];
+    if (fn) stopPv = fn(el, p, it) || null;
+  }
+  function pvChat(el, p) {
+    var night = true, lines = [['嗨，今天過得怎麼樣？', 0], ['有點累，但想到可以跟你說話就好多了', 1], ['那今晚就慢慢聊吧，我在', 0], ['好 🌙', 1]];
+    function draw() {
+      var bg = night ? 'linear-gradient(180deg,' + p[1] + ',' + p[0] + ')' : 'linear-gradient(180deg,' + p[2] + ',#FFFFFF)', fg = night ? '#fff' : '#1A1E2A';
+      el.innerHTML = '<div class="pv-chat" style="background:' + bg + ';color:' + fg + '"><div class="hd"><i style="background:' + p[3] + '"></i>TA</div>' + lines.map(function (l, i) {
+        return '<div class="m' + (l[1] ? ' me' : '') + '" style="animation-delay:' + (i * 0.45) + 's;background:' + (l[1] ? p[3] : (night ? 'rgba(255,255,255,.12)' : p[1])) + ';color:' + (l[1] ? '#0B1020' : (night ? '#fff' : '#fff')) + '">' + esc(l[0]) + '</div>';
+      }).join('') + '</div><span class="st-pvhint">CHAT PREVIEW · ' + (night ? 'NIGHT' : 'DAY') + '</span>';
+    }
+    draw();
+    el.__pv = function (k) { if (k === 'day') night = false; if (k === 'night') night = true; draw(); };
+  }
+  function pvDesk(el, p) {
+    var ic = ''; for (var i = 0; i < 12; i++) ic += '<i style="background:' + (i % 3 === 0 ? p[3] : i % 3 === 1 ? p[2] : p[1]) + '"></i>';
+    el.innerHTML = '<div class="pv-desk" style="background:radial-gradient(80% 60% at 50% 20%,' + p[1] + ',' + p[0] + ')"><div class="pv-phone" style="background:linear-gradient(180deg,' + p[1] + ',' + p[0] + ')"><div class="g"><span class="wd" style="background:' + p[3] + '55"></span>' + ic + '</div><div class="dock" style="background:' + p[2] + '33"><i style="background:' + p[3] + '"></i><i style="background:' + p[2] + '"></i><i style="background:' + p[3] + '"></i><i style="background:' + p[2] + '"></i></div></div></div><span class="st-pvhint">DESKTOP SANDBOX · 點圖示</span>';
+    el.__pv = function (k) { var d = el.querySelectorAll('.dock i'); for (var i = 0; i < d.length; i++) d[i].style.animationDuration = k === 'dock' ? '.8s' : '3s'; };
+  }
+  function pv3d(el, p, it) {
+    var mats = [[p[3], p[2]], ['#6B4A33', '#C89B6D'], ['#D8DDE4', '#F4F6F8']], m = mats[0], rx = -24, ry = 35, raf = 0, auto = true;
+    function box(x, y, z, w, h, d, c1, c2) {
+      // 一個長方體：六個面
+      var f = function (t, W, H, col) { return '<i style="width:' + W + 'px;height:' + H + 'px;margin:' + (-H / 2) + 'px 0 0 ' + (-W / 2) + 'px;transform:' + t + ';background:' + col + '"></i>'; };
+      return '<div class="f" style="transform:translate3d(' + x + 'px,' + y + 'px,' + z + 'px)">' +
+        f('translateZ(' + d / 2 + 'px)', w, h, c1) + f('rotateY(180deg) translateZ(' + d / 2 + 'px)', w, h, c1) +
+        f('rotateY(90deg) translateZ(' + w / 2 + 'px)', d, h, c2) + f('rotateY(-90deg) translateZ(' + w / 2 + 'px)', d, h, c2) +
+        f('rotateX(90deg) translateZ(' + h / 2 + 'px)', w, d, c2) + f('rotateX(-90deg) translateZ(' + h / 2 + 'px)', w, d, c1) + '</div>';
+    }
+    function draw() {
+      var a = m[0], b = m[1], rose = /rose/.test(it.sku);
+      el.innerHTML = '<div class="pv-3d" style="background:radial-gradient(70% 60% at 50% 30%,' + p[1] + ',' + p[0] + ')"><div class="pv-room" id="pvroom">' +
+        box(0, 46, 0, 170, 6, 130, 'rgba(255,255,255,.08)', 'rgba(255,255,255,.05)') +            // 地板
+        box(-30, 22, 0, 84, 36, 44, a, b) + box(-30, -6, -18, 84, 30, 10, a, b) +                   // 沙發
+        box(46, 26, 30, 40, 26, 40, b, a) +                                                         // 茶几
+        box(62, -4, -40, 6, 92, 6, p[2], p[2]) + box(62, -54, -40, 26, 16, 26, rose ? '#B3243F' : p[2], p[3]) +   // 立燈
+        '</div></div><span class="st-pvhint">360° · 拖曳旋轉</span>';
+      apply();
+    }
+    function apply() { var r = document.getElementById('pvroom'); if (r) r.style.transform = 'rotateX(' + rx + 'deg) rotateY(' + ry + 'deg)'; }
+    draw();
+    var drag = null;
+    el.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, y: e.clientY, rx: rx, ry: ry }; auto = false; try { el.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ } });
+    el.addEventListener('pointermove', function (e) { if (!drag) return; ry = drag.ry + (e.clientX - drag.x) * 0.6; rx = Math.max(-60, Math.min(10, drag.rx - (e.clientY - drag.y) * 0.4)); apply(); });
+    el.addEventListener('pointerup', function () { drag = null; });
+    (function spin() { if (auto) { ry += 0.25; apply(); } raf = requestAnimationFrame(spin); })();
+    el.__pv = function (k) { m = mats[+k.slice(1)] || mats[0]; draw(); };
+    return function () { cancelAnimationFrame(raf); };
+  }
+  function pvBoard(el, p) {
+    var ev = { 3: '港口：下一回合多擲一次', 10: '夜市：抽一張事件卡', 17: '暴風：所有人後退兩格', 24: '燈塔：看見下一張事件', 31: '寶箱：獲得 200 虹幣（遊戲內）', 38: '捷徑：直接走到終點前' }, cells = '';
+    for (var i = 0; i < 49; i++) cells += '<i data-i="' + i + '" style="background:' + (ev[i] ? p[3] : (i % 2 ? p[2] + '55' : p[1])) + '"></i>';
+    el.innerHTML = '<div class="pv-board" style="background:radial-gradient(70% 60% at 50% 40%,' + p[1] + ',' + p[0] + ')"><div class="pv-grid" id="pvgrid">' + cells + '</div></div><div class="pv-tip" id="pvtip">點格子看看</div><span class="st-pvhint">MAP PREVIEW</span>';
+    var g = document.getElementById('pvgrid'), tip = document.getElementById('pvtip'), rz = -38, raf = 0, spin = false;
+    g.addEventListener('click', function (e) { var c = e.target.closest('i'); if (!c) return; var n = +c.getAttribute('data-i'); Array.prototype.forEach.call(g.children, function (x) { x.classList.remove('on'); }); c.classList.add('on'); tip.textContent = ev[n] ? '事件格 · ' + ev[n] : '第 ' + (n + 1) + ' 格 · 一般格'; });
+    (function loop() { if (spin) { rz += 0.3; g.style.transform = 'rotateX(56deg) rotateZ(' + rz + 'deg)'; } raf = requestAnimationFrame(loop); })();
+    el.__pv = function (k) { if (k === 'spin') spin = !spin; if (k === 'event') { var ks = Object.keys(ev), n = +ks[Math.floor(Math.random() * ks.length)], c = g.children[n]; Array.prototype.forEach.call(g.children, function (x) { x.classList.remove('on'); }); c.classList.add('on'); tip.textContent = '事件格 · ' + ev[n]; } };
+    return function () { cancelAnimationFrame(raf); };
+  }
+  // 筆刷：在真的畫布上畫（四種筆觸：鉛筆、水彩、光筆、厚塗）
+  function pvBrush(el, p, it) {
+    var kind = it.sku.replace('brush-', ''), papers = ['#F4EFE4', '#E9E4F2', '#1A1E2A'], pi = kind === 'glow' ? 2 : 0;
+    el.innerHTML = '<canvas class="pv-canvas"></canvas><span class="st-pvhint" style="color:rgba(0,0,0,.4)">在這裡畫畫看 · 筆壓：慢＝粗</span>';
+    var cv = el.querySelector('canvas'), dpr = Math.min(2, window.devicePixelRatio || 1), x = cv.getContext('2d'), last = null, hue = 0;
+    function size() { var r = el.getBoundingClientRect(), k = (r.width / el.offsetWidth) || 1; cv.width = el.offsetWidth * dpr; cv.height = el.offsetHeight * dpr; cv.__k = k; paper(); }
+    function paper() {
+      x.globalCompositeOperation = 'source-over'; x.fillStyle = papers[pi]; x.fillRect(0, 0, cv.width, cv.height);
+      for (var i = 0; i < 1400; i++) { x.fillStyle = 'rgba(0,0,0,' + Math.random() * 0.035 + ')'; x.fillRect(Math.random() * cv.width, Math.random() * cv.height, 1.4 * dpr, 1.4 * dpr); }   // 紙紋
+      if (kind === 'glow') { el.querySelector('.st-pvhint').style.color = 'rgba(255,255,255,.5)'; }
+    }
+    size();
+    function pt(e) { var r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * cv.width, y: (e.clientY - r.top) / r.height * cv.height, t: performance.now(), pr: e.pressure && e.pressure !== 0.5 ? e.pressure : 0 }; }
+    function stroke(a, b) {
+      var d = Math.hypot(b.x - a.x, b.y - a.y), v = d / Math.max(1, b.t - a.t), w = b.pr ? b.pr * 2 : Math.max(0.35, Math.min(1.6, 1.2 - v * 0.25)), steps = Math.max(1, Math.ceil(d / (2 * dpr))), i, t, px, py;
+      for (i = 0; i <= steps; i++) {
+        t = i / steps; px = a.x + (b.x - a.x) * t; py = a.y + (b.y - a.y) * t;
+        if (kind === 'pencil') { x.globalCompositeOperation = 'source-over'; x.fillStyle = 'rgba(40,40,44,' + (0.18 + Math.random() * 0.2) + ')'; for (var k = 0; k < 3; k++) x.fillRect(px + (Math.random() - .5) * 2.4 * dpr * w, py + (Math.random() - .5) * 2.4 * dpr * w, 1.2 * dpr, 1.2 * dpr); }
+        else if (kind === 'butter') { x.globalCompositeOperation = 'multiply'; var r = 14 * dpr * w, g = x.createRadialGradient(px, py, 0, px, py, r); hue = (hue + 0.08) % 360; var c = 'hsla(' + (350 + Math.sin(hue / 20) * 30) + ',70%,78%,'; g.addColorStop(0, c + '0.05)'); g.addColorStop(0.8, c + '0.07)'); g.addColorStop(1, c + '0.11)'); x.fillStyle = g; x.beginPath(); x.arc(px, py, r, 0, Math.PI * 2); x.fill(); }
+        else if (kind === 'glow') { x.globalCompositeOperation = 'lighter'; var r2 = 7 * dpr * w, g2 = x.createRadialGradient(px, py, 0, px, py, r2); g2.addColorStop(0, 'rgba(255,240,200,.35)'); g2.addColorStop(1, 'rgba(185,165,255,0)'); x.fillStyle = g2; x.beginPath(); x.arc(px, py, r2, 0, Math.PI * 2); x.fill(); if (Math.random() < 0.06) { x.fillStyle = 'rgba(255,255,255,.9)'; x.fillRect(px + (Math.random() - .5) * 30 * dpr, py + (Math.random() - .5) * 30 * dpr, 1.6 * dpr, 1.6 * dpr); } }
+        else { x.globalCompositeOperation = 'source-over'; var rr = 9 * dpr * w; for (var j = 0; j < 4; j++) { x.fillStyle = j % 2 ? 'rgba(232,176,75,.5)' : 'rgba(194,70,44,.45)'; x.fillRect(px - rr + j * rr / 2, py - rr / 3 + (Math.random() - .5) * 2 * dpr, rr / 2, rr / 1.5); } x.fillStyle = 'rgba(255,240,210,.25)'; x.fillRect(px - rr, py - rr / 3, rr * 2, 1.4 * dpr); }
+      }
+    }
+    cv.addEventListener('pointerdown', function (e) { last = pt(e); try { cv.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ } });
+    cv.addEventListener('pointermove', function (e) { if (!last) return; var b = pt(e); stroke(last, b); last = b; });
+    cv.addEventListener('pointerup', function () { last = null; });
+    el.__pv = function (k) { if (k === 'clear') paper(); if (k === 'paper') { pi = (pi + 1) % papers.length; paper(); } };
+    // 先畫一筆示範
+    var demoA = { x: cv.width * 0.12, y: cv.height * 0.62, t: 0 }; for (var s = 1; s <= 40; s++) { var b = { x: cv.width * (0.12 + s * 0.019), y: cv.height * (0.62 - Math.sin(s / 6) * 0.22), t: s * 16 }; stroke(demoA, b); demoA = b; }
+  }
+  function pvMotion(el, p) {
+    el.innerHTML = '<canvas class="pv-motion"></canvas><span class="st-pvhint">LOOP · 粒子</span>';
+    var cv = el.querySelector('canvas'), x = cv.getContext('2d'), raf = 0, mode = 'p', t0 = performance.now(), pts = [];
+    cv.width = el.offsetWidth * 2; cv.height = el.offsetHeight * 2;
+    for (var i = 0; i < 90; i++) pts.push({ a: Math.random() * Math.PI * 2, r: 30 + Math.random() * 180, s: 0.2 + Math.random() * 0.8, z: Math.random() });
+    function frame(now) {
+      var t = (now - t0) / 1000, W = cv.width, H = cv.height;
+      x.fillStyle = p[0]; x.fillRect(0, 0, W, H);
+      if (mode === 'p') { pts.forEach(function (q) { var a = q.a + t * q.s * 0.5, r = q.r * (0.9 + 0.1 * Math.sin(t * 2 + q.z * 6)); x.fillStyle = q.z > 0.5 ? p[2] : p[3]; x.globalAlpha = 0.4 + q.z * 0.6; x.beginPath(); x.arc(W / 2 + Math.cos(a) * r, H / 2 + Math.sin(a) * r * 0.6, 1 + q.z * 3, 0, Math.PI * 2); x.fill(); }); x.globalAlpha = 1; }
+      else if (mode === 't') { var k = (t % 2) / 2, e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; x.fillStyle = p[1]; x.fillRect(0, 0, W * e, H); x.fillStyle = p[3]; x.fillRect(W * e - 6, 0, 6, H); x.fillStyle = p[2]; x.font = '600 40px serif'; x.fillText('TRANSITION', 40, H / 2); }
+      else { var zm = 1 + 0.3 * Math.sin(t), px = Math.sin(t * 0.7) * 60; x.save(); x.translate(W / 2 + px, H / 2); x.scale(zm, zm); for (var g = -4; g <= 4; g++) { x.strokeStyle = p[2] + '44'; x.beginPath(); x.moveTo(g * 60, -300); x.lineTo(g * 60, 300); x.stroke(); x.beginPath(); x.moveTo(-300, g * 60); x.lineTo(300, g * 60); x.stroke(); } x.fillStyle = p[3]; x.beginPath(); x.arc(0, 0, 24, 0, Math.PI * 2); x.fill(); x.restore(); }
+      raf = requestAnimationFrame(frame);
+    }
+    raf = requestAnimationFrame(frame);
+    el.__pv = function (k) { mode = k; el.querySelector('.st-pvhint').textContent = 'LOOP · ' + { p: '粒子', t: '轉場', c: '運鏡' }[k]; };
+    return function () { cancelAnimationFrame(raf); };
+  }
+
+  // ---------- 下單 ----------
+  function buy(kind, sku) {
+    if (!OF || !OF.base) { toast('這個網站沒有設定官方後端'); return; }
+    if (!OF.signedIn) { toast('要先登入餘溫才能下單'); return; }
+    var title = '', amount = 0;
+    if (kind === 'item') { var it = item(sku); title = it.name; amount = it.price; }
+    else if (kind === 'pass') { var p = plan(sku); title = p.name + ' ' + p.en + ' · 24 小時日卡'; amount = p.day; }
+    else { var pr = sku.split(':'), pp = plan(pr[0]); title = pp.name + ' ' + pp.en + ' · ' + { month: '月費', quarter: '季費', year: '年費' }[pr[1]]; amount = pp[pr[1]]; }
+    openSheet('<div class="st-grab"></div><h2>確認訂單</h2><p class="sub">' + esc(title) + '</p>' +
+      '<div class="st-kv"><span>金額</span><b>¥' + amount + '</b></div>' +
+      (kind === 'pass' ? '<div class="st-kv"><span>有效</span><b>付款開通後 24 小時</b></div><div class="st-kv"><span>續費</span><b>不自動續費</b></div>' : kind === 'member' ? '<div class="st-kv"><span>續費</span><b>不自動續費（到期回到免費）</b></div>' : '<div class="st-kv"><span>解鎖</span><b>永久</b></div>') +
+      '<button type="button" class="st-btn pri" data-s="confirm" data-kind="' + kind + '" data-sku="' + esc(sku) + '">建立訂單</button><button type="button" class="st-btn" data-s="close">先不要</button>' +
+      '<p class="st-note">線上付款還沒開放。建立訂單後會拿到一個代碼，照下一頁的方式付款，營運方確認後就會開通。</p>', '確認訂單');
+  }
+  function confirmOrder(kind, sku, btn) {
+    btn.disabled = true; btn.textContent = '建立中…';
+    OF.order(kind, sku).then(function (r) {
+      var o = r.order;
+      openSheet('<div class="st-grab"></div><h2>訂單已建立</h2><p class="sub">' + esc(o.title) + ' · ¥' + o.amount + '</p>' +
+        '<div class="st-code"><small>ORDER CODE · 訂單代碼</small><b>' + esc(o.code) + '</b><p>' + (r.pay ? esc(r.pay) : '線上付款還沒開放。訂單會保留在「我的」，付款方式開放後可以直接付款。') + '</p></div>' +
+        '<button type="button" class="st-btn" data-s="copy" data-v="' + esc(o.code) + '">複製代碼</button><button type="button" class="st-btn pri" data-s="close">好</button>', '訂單已建立');
+      S.orders = null;
+    }).catch(function (e) { btn.disabled = false; btn.textContent = '建立訂單'; toast(e && e.message ? e.message : '沒有建立成功'); });
+  }
+
+  // ---------- 我的 ----------
+  function renderMe() {
+    var html = meCard();
+    html += '<div class="st-h"><b>Orders</b><small>我的訂單</small></div><div class="st-list" id="storders"><div class="st-empty">讀取中…</div></div>' +
+      '<div class="st-h"><b>Owned</b><small>已擁有的素材</small></div><div class="st-list" id="stowned"><div class="st-empty">讀取中…</div></div>' +
+      '<div class="st-h"><b>Official <i>AI.</i></b><small>餘溫官方對話</small></div>' +
+      '<p class="st-note">「餘溫官方」不用自己準備金鑰，每天的點數看會員等級。已經接了自己的模型的話，可以在這裡改回官方。</p>' +
+      '<button type="button" class="st-btn" data-s="useofficial">把「餘溫官方」設成對話模型</button>';
+    view.innerHTML = '<div>' + html + '</div>';
+    if (!OF || !OF.base || !OF.signedIn) { document.getElementById('storders').innerHTML = document.getElementById('stowned').innerHTML = '<div class="st-empty">登入餘溫之後會顯示在這裡。</div>'; return; }
+    OF.orders().then(function (r) {
+      S.owned = {}; (r.items || []).forEach(function (x) { S.owned[x.sku] = 1; });
+      var oe = document.getElementById('storders'), we = document.getElementById('stowned'); if (!oe) return;
+      oe.innerHTML = (r.orders || []).length ? r.orders.map(function (o) {
+        return '<div class="st-li"><div><b>' + esc(o.title) + '</b><small>' + esc(o.code) + ' · ' + fmtTime(o.created_at) + '</small></div><span class="amt">¥' + (+o.amount_cny) + '</span><span class="stt' + (o.status === 'paid' ? ' paid' : '') + '">' + ({ pending: '待付款', paid: '已開通', cancelled: '已取消' }[o.status] || o.status) + '</span></div>';
+      }).join('') + (r.pay ? '<div class="st-empty" style="padding:12px 14px;text-align:left">' + esc(r.pay) + '</div>' : '') : '<div class="st-empty">還沒有訂單。</div>';
+      we.innerHTML = (r.items || []).length ? r.items.map(function (x) { var it = item(x.sku); return '<div class="st-li"><div><b>' + esc(it ? it.name : x.sku) + '</b><small>' + esc(it ? catName(it.cat) : '') + ' · 永久</small></div></div>'; }).join('') : '<div class="st-empty">還沒有素材。去「素材」逛逛，預覽都是免費的。</div>';
+    }).catch(function (e) { var oe = document.getElementById('storders'); if (oe) oe.innerHTML = '<div class="st-empty">' + esc(e && e.message ? e.message : '讀不到訂單') + '</div>'; document.getElementById('stowned').innerHTML = ''; });
+  }
+
+  // ---------- 面板 ----------
+  var sheetT = 0;
+  function openSheet(html, label) {
+    clearTimeout(sheetT);
+    if (stopPv) { stopPv(); stopPv = null; }
+    sheetWrap.hidden = false; sheetWrap.classList.remove('out');
+    sheetWrap.innerHTML = '<div class="st-dim" data-s="close"></div><div class="st-sheet" role="dialog" aria-modal="true" aria-label="' + esc(label) + '">' + html + '</div>';
+  }
+  function closeSheet() {
+    if (sheetWrap.hidden) return;
+    if (stopPv) { stopPv(); stopPv = null; }
+    sheetWrap.classList.add('out');
+    sheetT = setTimeout(function () { sheetWrap.hidden = true; sheetWrap.innerHTML = ''; }, 230);
+  }
+
+  root.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-s]'); if (!b || !root.contains(b)) return;
+    var a = b.getAttribute('data-s');
+    if (a === 'back') { if (!sheetWrap.hidden) { closeSheet(); return; } W.back(); }
+    else if (a === 'tab') { closeSheet(); setTab(b.getAttribute('data-t')); }
+    else if (a === 'term') { S.term[b.getAttribute('data-p')] = b.getAttribute('data-k'); var y = view.scrollTop; renderMember(); view.scrollTop = y; }
+    else if (a === 'jump') { var t = document.getElementById(b.getAttribute('data-k')); if (t) view.scrollTo({ top: t.offsetTop - 10, behavior: 'smooth' }); }
+    else if (a === 'cat') { S.cat = b.getAttribute('data-k'); renderShop(); }
+    else if (a === 'item') openItem(b.getAttribute('data-sku'));
+    else if (a === 'pv') { var el = document.getElementById('stpv'); if (el && el.__pv) el.__pv(b.getAttribute('data-k')); if (b.parentNode && !/clear|event|replay/.test(b.getAttribute('data-k'))) Array.prototype.forEach.call(b.parentNode.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); }); if (b.getAttribute('data-k') === 'replay') { var it = item(sheetWrap.querySelector('[data-sku]') && sheetWrap.querySelector('[data-sku]').getAttribute('data-sku')); if (it) mountPreview(it); } }
+    else if (a === 'trial') { var tr = trials(); tr[b.getAttribute('data-sku')] = Date.now() + 24 * 3600000; lsSet('warmth.store.trials', JSON.stringify(tr)); toast('試用 24 小時開始了'); openItem(b.getAttribute('data-sku')); if (S.tab === 'shop') renderShop(); }
+    else if (a === 'buy') buy(b.getAttribute('data-kind'), b.getAttribute('data-sku'));
+    else if (a === 'confirm') confirmOrder(b.getAttribute('data-kind'), b.getAttribute('data-sku'), b);
+    else if (a === 'copy') { var v = b.getAttribute('data-v'); try { navigator.clipboard.writeText(v).then(function () { toast('複製了'); }, function () { toast(v); }); } catch (er) { toast(v); } }
+    else if (a === 'useofficial') {
+      if (!OF || !OF.addProvider) { toast('這個網站沒有設定官方後端'); return; }
+      OF.status().then(function (s) { if (!s || !s.ready) { toast(s && s.missing ? '官方對話服務還沒部署' : '官方對話服務還沒設定好'); return null; } return OF.addProvider(true).then(function () { toast('之後就用「餘溫官方」聊天了'); }); }).catch(function (er) { toast(er && er.message ? er.message : '沒有設定成功'); });
+    }
+    else if (a === 'close') closeSheet();
+  });
+  if (TOP.addEventListener) TOP.addEventListener('yw-official-usage', function () { if (S.q && OF && OF.usage) { S.q.used[OF.usage.cat] = OF.usage.used; if (S.tab !== 'shop' && sheetWrap.hidden) { var y = view.scrollTop; setTab(S.tab); view.scrollTop = y; } } });
+
+  // ---------- 啟動 ----------
+  setTab('member');
+  if (OF && OF.base) {
+    OF.plans().then(function (d) { if (d && d.plans) { DATA = d; LIVE = true; if (S.tab !== 'me') setTab(S.tab); } }).catch(function () { /* 用備份 */ });
+    OF.status().then(function (st) {
+      S.st = st;
+      if (!OF.signedIn || !st || !st.ready) { if (S.tab !== 'shop') setTab(S.tab); return; }
+      return OF.quota(true).then(function (q) { S.q = q; (q.items || []).forEach(function (k) { S.owned[k] = 1; }); if (S.tab !== 'shop' || S.owned) setTab(S.tab); });
+    }).catch(function (e) { S.qErr = e && e.message ? e.message : '讀不到額度'; setTab(S.tab); });
+  }
+  window.__st = { S: S, setTab: setTab, openItem: openItem, DATA: function () { return DATA; } };
+})();
