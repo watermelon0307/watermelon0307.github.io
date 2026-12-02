@@ -639,10 +639,17 @@
     if (!m || !srcOn("msg") || m.sender === "user" || m.sender === "system") return;
     if (!/^(text|voice|image|sticker)$/.test(String(m.kind))) return;
     const meta = m.meta || {};
-    if (upd) { const w = subWait.get(m.id); if (!w || !meta.sub) return; clearTimeout(w); subWait.delete(m.id); }
+    if (upd) { if (!subWait.has(m.id) || !meta.sub) return; clearTimeout(subWait.get(m.id)); subWait.delete(m.id); }
     else if (!late && !meta.sub && (m.kind === "text" || m.kind === "voice") && !subWait.has(m.id)) {
-      const c = chars.get(m.sender);
-      if (c && c.nl) { subWait.set(m.id, setTimeout(() => { subWait.delete(m.id); onMessage(m, false, true); }, 8000)); return; }
+      // 角色名單可能還沒有這位（剛加入）：先重抓一次再判斷
+      subWait.set(m.id, 0);
+      loadChars(!chars.has(m.sender)).then(() => {
+        if (!subWait.has(m.id)) return;                     // 等的時候字幕已經來了
+        const c = chars.get(m.sender);
+        if (c && c.nl) subWait.set(m.id, setTimeout(() => { subWait.delete(m.id); onMessage(m, false, true); }, 8000));
+        else { subWait.delete(m.id); onMessage(m, false, true); }
+      });
+      return;
     }
     if (document.hidden || viewingConv() === m.conversationId) return;
     let text = String(meta.sub || m.content || "").replace(/\[\[[^\]]*\]\]/g, "").trim();   // 只說原文的角色：通知顯示中文字幕
