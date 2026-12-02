@@ -603,8 +603,15 @@ public class WarmthDevicePlugin extends Plugin {
                 main.postDelayed(() -> { if (!Hub.appVisible) Links.notifyReturn(getContext(), ok != null ? "截好了，回餘溫聽 TA 怎麼說" : "這次沒有截到，回餘溫再試一次"); }, 1500);
             });
         });
-        if (behind && getActivity() != null) getActivity().moveTaskToBack(true);   // 讓她上一個畫面露出來再截
-        startCaptureService(ScreenCaptureService.ACTION_ONCE, result, req, behind ? 900L : 400L, 0, null);
+        // 前景服務要趁餘溫還在畫面上時開（系統不讓背景的 App 開螢幕錄製），開好再把餘溫退到後面，讓她上一個畫面露出來
+        try {
+            startCaptureService(ScreenCaptureService.ACTION_ONCE, result, req, behind ? 900L : 400L, 0, null);
+        } catch (Exception e) {
+            Hub.captures.remove(req);
+            c.reject("螢幕分享沒有開始：" + e.getMessage(), "ERROR");
+            return;
+        }
+        if (behind && getActivity() != null) getActivity().moveTaskToBack(true);
     }
 
     private void finishCapture(PluginCall call, JSObject ok, String code, String text) {
@@ -642,7 +649,12 @@ public class WarmthDevicePlugin extends Plugin {
             return;
         }
         String name = c.getString("name", "TA");
-        startCaptureService(ScreenCaptureService.ACTION_WATCH, result, null, 0, c.getInt("intervalSec", 20), name);
+        try {
+            startCaptureService(ScreenCaptureService.ACTION_WATCH, result, null, 0, c.getInt("intervalSec", 20), name);
+        } catch (Exception e) {
+            c.reject("一起看沒有開始：" + e.getMessage(), "ERROR");
+            return;
+        }
         if (Overlay.allowed(getContext())) {
             boolean canCap = Boolean.TRUE.equals(c.getBoolean("capture", true));
             Overlay.post(getContext(), o -> {

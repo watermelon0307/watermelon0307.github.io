@@ -66,6 +66,8 @@ public class ScreenCaptureService extends Service {
     private long lastPrint;
     private boolean hasPrint;
     private boolean once;
+    private boolean stopping;
+    private String pendingReq;
 
     @Override
     public IBinder onBind(Intent intent) { return null; }
@@ -105,7 +107,12 @@ public class ScreenCaptureService extends Service {
             stopSelf();
             return;
         }
-        if (projection != null) cleanup(false);   // 舊的先收掉（每次同意只能用一次）
+        if (projection != null || thread != null) {   // 舊的先收掉（每次同意只能用一次）
+            if (pendingReq != null && !pendingReq.equals(req)) fail(pendingReq, "busy", "上一張還沒截完就被新的取代了");
+            cleanup(true);
+        }
+        stopping = false;
+        pendingReq = once ? req : null;
         self = this;
         thread = new HandlerThread("warmth-capture");
         thread.start();
@@ -191,6 +198,7 @@ public class ScreenCaptureService extends Service {
     }
 
     private void deliver(String req, Bitmap b, String source) {
+        if (req != null && req.equals(pendingReq)) pendingReq = null;
         Bitmap sm = ImageUtil.scale(b, 1280);
         JSObject o = new JSObject();
         o.put("image", ImageUtil.dataUrl(sm, 75));
@@ -205,6 +213,7 @@ public class ScreenCaptureService extends Service {
     }
 
     private void fail(String req, String code, String text) {
+        if (req != null && req.equals(pendingReq)) pendingReq = null;
         Hub.CaptureCallback cb = req == null ? null : Hub.captures.remove(req);
         if (cb != null) cb.done(null, code, text);
     }
@@ -268,6 +277,9 @@ public class ScreenCaptureService extends Service {
     }
 
     private void finish() {
+        if (stopping) return;   // 系統的 onStop 和我們自己停，只收一次
+        stopping = true;
+        if (pendingReq != null) fail(pendingReq, "error", "螢幕分享中途停了，這次沒有截到");
         boolean was = watching;
         cleanup(true);
         if (was || once) {
