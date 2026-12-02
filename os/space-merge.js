@@ -14,10 +14,11 @@
    3. shadowLite：每件大家具只留一個投影的 mesh。 flatten：把一群靜態物件（含 InstancedMesh）壓成一個頂點色 mesh（窗外的雪堆、柵欄、舞台…）。 */
 const UBER_KIND = new Set(['chrome', 'gold', 'silver', 'copper', 'ceramic', 'lacquer', 'plastic', 'iron']), WOOD_KIND = new Set(['walnut', 'darkWood', 'oak']);
 
+export const loadStat = { failed: 0 };   // 抓了兩次還是失敗的模型數（房間打不開時，用來分辨是不是網路的問題）
 export async function loadModel(W3D, url) {
   let m;
   try { m = await W3D.assets.model(url); }
-  catch (e) { await new Promise((r) => setTimeout(r, 700)); m = await W3D.assets.model(url); }   // 網路不穩：等一下再抓一次（失敗的不會留在快取裡）
+  catch (e) { await new Promise((r) => setTimeout(r, 700)); try { m = await W3D.assets.model(url); } catch (e2) { loadStat.failed++; throw e2; } }   // 網路不穩：等一下再抓一次（失敗的不會留在快取裡）
   dequant(W3D.T, m); return m;
 }
 

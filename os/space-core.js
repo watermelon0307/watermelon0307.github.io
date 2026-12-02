@@ -9,7 +9,7 @@ import { createAudio } from './space-audio.js';
 import { createPhoto } from './space-photo.js';
 import * as Collect from './space-collect.js';
 import { createThumbs } from './space-thumb.js';
-import { loadModel } from './space-merge.js';
+import { loadModel, loadStat } from './space-merge.js';
 
 const T = W3D.T;
 const $ = (s) => document.querySelector(s);
@@ -102,8 +102,14 @@ function fitPose(pose, fit, aspect) {
   look.addScaledVector(dir, -t);
   return { pos: cam.toArray(), look: look.toArray(), fov, dist: cam.distanceTo(look) };
 }
+/** 房間自己挑的預設視角：view＝{ az 方位角, pol 與鉛直的夾角 }（度）。每一間的主角朝向不同，所以方位與俯仰各自挑；距離與置中仍由 fitPose 算。 */
+function viewPose(v, fov) {
+  const a = v.az * Math.PI / 180, ph = v.pol * Math.PI / 180, look = v.look || [0, 0.8, 0];
+  return { pos: [look[0] + Math.sin(a) * Math.sin(ph) * 20, look[1] + Math.cos(ph) * 20, look[2] + Math.cos(a) * Math.sin(ph) * 20], look, fov };
+}
 function fitCamera() {
   const C = def.camera, fit = C.fit; if (fit === false) return;
+  if (C.view && !C.home0) C.home0 = viewPose(C.view, C.fov);
   const asp = stage.camera.aspect || 390 / 844, f = Object.assign({ width: 0.78, cy: 0.04 }, fit || {}); fitAsp = asp;
   C.home = fitPose(C.home0 || (C.home0 = C.home), f, asp); C.homeDist = C.home.dist;
   if (C.deco) { const dp = fitPose(Object.assign({ fov: C.fov }, C.deco0 || (C.deco0 = C.deco)), Object.assign({}, f, { width: f.decoWidth || 0.9, cy: f.decoCy == null ? 0.34 : f.decoCy }), asp); C.deco = { pos: dp.pos, look: dp.look }; }
@@ -612,8 +618,13 @@ async function loadMixModel(theme, item) {
 /** 混搭擺件放進房間前：依材質家族合併成幾個 mesh（和內建家具同一套機制），陰影交給房間重新分配（整間房仍然最多 8 個投影物）。 */
 function adoptMix(f, model) { try { room.adopt && room.adopt(f, model, furn); } catch (e) { console.warn('[space] adopt', f.id, e); } }
 function freeSpot(f) {
-  const B = room.bounds;
-  for (let r = 0; r <= 3.2; r += 0.5) for (let a = 0; a < 12; a++) { const ang = a * Math.PI / 6 + r, x = clamp(Math.cos(ang) * r * 1.2 - 0.2, B.minX + 0.5, B.maxX - 0.5), z = clamp(Math.sin(ang) * r * 0.9 + 0.2, B.minZ + 0.5, B.maxZ - 0.5); if (!blocked(f, x, z, 0)) return { x, z }; }
+  // 整間房掃一遍（每 0.2 公尺一格），從房間中間偏前往外找第一個放得下的位置
+  const B = room.bounds, [hx, hz] = halfExt(f, 0), cands = [];
+  for (let x = B.minX + hx; x <= B.maxX - hx + 1e-6; x += 0.2) for (let z = B.minZ + hz; z <= B.maxZ - hz + 1e-6; z += 0.2) cands.push([+x.toFixed(2), +z.toFixed(2), Math.hypot(x - 0.2, (z - 0.8) * 1.3)]);
+  cands.sort((a, b) => a[2] - b[2]);
+  for (const c of cands) if (!blocked(f, c[0], c[1], 0)) return { x: c[0], z: c[1] };
+  // 房間已經擺滿：至少不要跨在平台邊上或插進靜態擺設裡（會和別的家具疊在一起，再拖開就好）
+  for (const c of cands) if (!(room.blockAt && room.blockAt(c[0], c[1], hx, hz, f))) return { x: c[0], z: c[1] };
   return { x: 0, z: 0 };
 }
 async function spawnMix(rec, fresh) {
@@ -691,7 +702,7 @@ function dispose() { try { audio && audio.dispose(); weather && weather.dispose(
 
 boot().catch((er) => {
   console.error('[space] boot', er);
-  const net = !navigator.onLine || /fetch|network|load|HTTP|import|module|abort/i.test((er && (er.name + ' ' + er.message)) || '');
+  const net = loadStat.failed > 0 || !navigator.onLine || /fetch|network|load|HTTP|import|module|abort/i.test((er && (er.name + ' ' + er.message)) || '');
   if (net) fail('房間還沒載完', '有幾個模型沒有抓到，多半是網路不穩。已經抓到的會留著，再試一次通常就好。', true);
   else fail('房間打不開', '這間房間在佈置的時候出了問題。可以再試一次，或先回到桌面。', true);
 });

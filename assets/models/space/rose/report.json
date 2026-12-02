@@ -40,8 +40,8 @@
   "issues": [],
   "glb": {
    "file": "sofa.glb",
-   "bytes": 174608,
-   "kb": 170.5,
+   "bytes": 84248,
+   "kb": 82.3,
    "tris": 6168,
    "verts": 4170,
    "meshes": 1,
@@ -73,7 +73,8 @@
     1.3701,
     0.84
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.18
  },
@@ -116,8 +117,8 @@
   "issues": [],
   "glb": {
    "file": "coffee_table.glb",
-   "bytes": 130936,
-   "kb": 127.9,
+   "bytes": 53900,
+   "kb": 52.6,
    "tris": 3620,
    "verts": 3340,
    "meshes": 1,
@@ -149,7 +150,8 @@
     0.44,
     0.58
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.1
  },
@@ -228,8 +230,8 @@
   "issues": [],
   "glb": {
    "file": "desk.glb",
-   "bytes": 106624,
-   "kb": 104.1,
+   "bytes": 52840,
+   "kb": 51.6,
    "tris": 3440,
    "verts": 2461,
    "meshes": 2,
@@ -268,7 +270,8 @@
     1.3,
     0.412
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.1
  },
@@ -311,8 +314,8 @@
   "issues": [],
   "glb": {
    "file": "chair.glb",
-   "bytes": 70172,
-   "kb": 68.5,
+   "bytes": 33924,
+   "kb": 33.1,
    "tris": 2280,
    "verts": 1696,
    "meshes": 1,
@@ -342,7 +345,8 @@
     1.0592,
     0.3173
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.08
  },
@@ -457,8 +461,8 @@
   "issues": [],
   "glb": {
    "file": "wardrobe.glb",
-   "bytes": 76596,
-   "kb": 74.8,
+   "bytes": 42560,
+   "kb": 41.6,
    "tris": 2140,
    "verts": 1751,
    "meshes": 3,
@@ -498,7 +502,8 @@
     3.3976,
     0.34
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.1
  },
@@ -579,8 +584,8 @@
   "issues": [],
   "glb": {
    "file": "cabinet.glb",
-   "bytes": 64512,
-   "kb": 63.0,
+   "bytes": 33600,
+   "kb": 32.8,
    "tris": 1688,
    "verts": 1447,
    "meshes": 2,
@@ -618,7 +623,8 @@
     2.7325,
     0.243
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.1
  },
@@ -695,8 +701,8 @@
   "issues": [],
   "glb": {
    "file": "tv_console.glb",
-   "bytes": 81336,
-   "kb": 79.4,
+   "bytes": 40520,
+   "kb": 39.6,
    "tris": 2708,
    "verts": 1894,
    "meshes": 2,
@@ -732,7 +738,8 @@
     1.56,
     0.29
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.1
  },
@@ -809,8 +816,8 @@
   "issues": [],
   "glb": {
    "file": "vanity.glb",
-   "bytes": 169880,
-   "kb": 165.9,
+   "bytes": 86340,
+   "kb": 84.3,
    "tris": 6044,
    "verts": 4076,
    "meshes": 2,
@@ -845,7 +852,8 @@
     1.7,
     0.277
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.12
  },
@@ -888,8 +896,8 @@
   "issues": [],
   "glb": {
    "file": "stool.glb",
-   "bytes": 42232,
-   "kb": 41.2,
+   "bytes": 20408,
+   "kb": 19.9,
    "tris": 1344,
    "verts": 1000,
    "meshes": 1,
@@ -918,7 +926,8 @@
     0.47,
     0.2421
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.07
  },
@@ -996,8 +1005,8 @@
   "issues": [],
   "glb": {
    "file": "kitchen.glb",
-   "bytes": 89872,
-   "kb": 87.8,
+   "bytes": 45992,
+   "kb": 44.9,
    "tris": 2800,
    "verts": 2121,
    "meshes": 2,
@@ -1033,7 +1042,8 @@
     1.2985,
     0.372
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.12
  },
@@ -1110,8 +1120,8 @@
   "issues": [],
   "glb": {
    "file": "phone.glb",
-   "bytes": 27580,
-   "kb": 26.9,
+   "bytes": 16760,
+   "kb": 16.4,
    "tris": 912,
    "verts": 722,
    "meshes": 2,
@@ -1145,7 +1155,8 @@
     0.179,
     0.1
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.07
  },
@@ -1223,8 +1234,8 @@
   "issues": [],
   "glb": {
    "file": "diary.glb",
-   "bytes": 35484,
-   "kb": 34.7,
+   "bytes": 18648,
+   "kb": 18.2,
    "tris": 736,
    "verts": 790,
    "meshes": 2,
@@ -1257,7 +1268,8 @@
     0.04,
     0.17
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.08
  },
@@ -1368,8 +1380,8 @@
   ],
   "glb": {
    "file": "radio.glb",
-   "bytes": 101552,
-   "kb": 99.2,
+   "bytes": 48976,
+   "kb": 47.8,
    "tris": 3600,
    "verts": 2390,
    "meshes": 3,
@@ -1403,7 +1415,8 @@
     1.0091,
     0.21
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.1
  },
@@ -1477,8 +1490,8 @@
   "issues": [],
   "glb": {
    "file": "crystal.glb",
-   "bytes": 92660,
-   "kb": 90.5,
+   "bytes": 46888,
+   "kb": 45.8,
    "tris": 3968,
    "verts": 2309,
    "meshes": 2,
@@ -1512,7 +1525,8 @@
     0.35,
     0.14
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.09
  },
@@ -1590,8 +1604,8 @@
   "issues": [],
   "glb": {
    "file": "wallet.glb",
-   "bytes": 37780,
-   "kb": 36.9,
+   "bytes": 19268,
+   "kb": 18.8,
    "tris": 932,
    "verts": 830,
    "meshes": 2,
@@ -1623,7 +1637,8 @@
     0.039,
     0.0813
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.07
  },
@@ -1702,8 +1717,8 @@
   "issues": [],
   "glb": {
    "file": "camera.glb",
-   "bytes": 57168,
-   "kb": 55.8,
+   "bytes": 30956,
+   "kb": 30.2,
    "tris": 1660,
    "verts": 1473,
    "meshes": 2,
@@ -1741,7 +1756,8 @@
     0.099,
     0.0328
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.09
  },
@@ -1853,8 +1869,8 @@
   "issues": [],
   "glb": {
    "file": "console.glb",
-   "bytes": 26916,
-   "kb": 26.3,
+   "bytes": 18120,
+   "kb": 17.7,
    "tris": 720,
    "verts": 664,
    "meshes": 3,
@@ -1892,7 +1908,8 @@
     0.125,
     0.02
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.09
  },
@@ -2002,8 +2019,8 @@
   "issues": [],
   "glb": {
    "file": "easel.glb",
-   "bytes": 37392,
-   "kb": 36.5,
+   "bytes": 22444,
+   "kb": 21.9,
    "tris": 980,
    "verts": 833,
    "meshes": 3,
@@ -2040,7 +2057,8 @@
     1.7228,
     0.152
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.1
  },
@@ -2117,8 +2135,8 @@
   "issues": [],
   "glb": {
    "file": "mailbox.glb",
-   "bytes": 29624,
-   "kb": 28.9,
+   "bytes": 17540,
+   "kb": 17.1,
    "tris": 936,
    "verts": 838,
    "meshes": 2,
@@ -2150,7 +2168,8 @@
     1.358,
     0.227
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.07
  },
@@ -2227,8 +2246,8 @@
   "issues": [],
   "glb": {
    "file": "toybox.glb",
-   "bytes": 46968,
-   "kb": 45.9,
+   "bytes": 27244,
+   "kb": 26.6,
    "tris": 2004,
    "verts": 1213,
    "meshes": 2,
@@ -2261,7 +2280,8 @@
     0.465,
     0.3511
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.1
  },
@@ -2368,8 +2388,8 @@
   "issues": [],
   "glb": {
    "file": "toys.glb",
-   "bytes": 40540,
-   "kb": 39.6,
+   "bytes": 25228,
+   "kb": 24.6,
    "tris": 2032,
    "verts": 1030,
    "meshes": 3,
@@ -2401,7 +2421,8 @@
     0.22,
     0.1
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.08
  },
@@ -2477,8 +2498,8 @@
   "issues": [],
   "glb": {
    "file": "petbed.glb",
-   "bytes": 70764,
-   "kb": 69.1,
+   "bytes": 36776,
+   "kb": 35.9,
    "tris": 2594,
    "verts": 1714,
    "meshes": 2,
@@ -2513,7 +2534,8 @@
     0.665,
     1.6
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.1
  },
@@ -2589,8 +2611,8 @@
   ],
   "glb": {
    "file": "rug.glb",
-   "bytes": 60776,
-   "kb": 59.4,
+   "bytes": 29520,
+   "kb": 28.8,
    "tris": 1404,
    "verts": 2088,
    "meshes": 2,
@@ -2620,7 +2642,8 @@
     0.0181,
     1.3
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.23
  },
@@ -3042,8 +3065,8 @@
   "issues": [],
   "glb": {
    "file": "floor.glb",
-   "bytes": 35172,
-   "kb": 34.3,
+   "bytes": 17756,
+   "kb": 17.3,
    "tris": 610,
    "verts": 860,
    "meshes": 1,
@@ -3074,7 +3097,8 @@
     0.0145,
     3.3
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.09
  },
@@ -3310,8 +3334,8 @@
   "issues": [],
   "glb": {
    "file": "rosedome.glb",
-   "bytes": 273552,
-   "kb": 267.1,
+   "bytes": 148568,
+   "kb": 145.1,
    "tris": 12026,
    "verts": 7254,
    "meshes": 7,
@@ -3354,7 +3378,8 @@
     2.69,
     0.82
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.18
  },
@@ -3431,8 +3456,8 @@
   ],
   "glb": {
    "file": "candelabra.glb",
-   "bytes": 133600,
-   "kb": 130.5,
+   "bytes": 60836,
+   "kb": 59.4,
    "tris": 4578,
    "verts": 3337,
    "meshes": 2,
@@ -3468,7 +3493,8 @@
     1.56,
     0.3512
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.1
  },
@@ -3574,8 +3600,8 @@
   "issues": [],
   "glb": {
    "file": "curtain.glb",
-   "bytes": 213804,
-   "kb": 208.8,
+   "bytes": 111984,
+   "kb": 109.4,
    "tris": 6732,
    "verts": 5636,
    "meshes": 3,
@@ -3606,7 +3632,8 @@
     0.09,
     0.05
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.16
  },
@@ -3689,8 +3716,8 @@
   ],
   "glb": {
    "file": "shell_back.glb",
-   "bytes": 481880,
-   "kb": 470.6,
+   "bytes": 210172,
+   "kb": 205.2,
    "tris": 13228,
    "verts": 12314,
    "meshes": 2,
@@ -3730,7 +3757,8 @@
     5.8653,
     0.44
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.85
  },
@@ -3847,8 +3875,8 @@
   ],
   "glb": {
    "file": "shell_left.glb",
-   "bytes": 460240,
-   "kb": 449.5,
+   "bytes": 204736,
+   "kb": 199.9,
    "tris": 12786,
    "verts": 11662,
    "meshes": 3,
@@ -3891,7 +3919,8 @@
     5.0103,
     0.44
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.74
  },
@@ -3969,8 +3998,8 @@
   "issues": [],
   "glb": {
    "file": "shell_right.glb",
-   "bytes": 292032,
-   "kb": 285.2,
+   "bytes": 128032,
+   "kb": 125.0,
    "tris": 7548,
    "verts": 7552,
    "meshes": 2,
@@ -4006,7 +4035,8 @@
     3.2,
     0.44
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.68
  },
@@ -4086,8 +4116,8 @@
   ],
   "glb": {
    "file": "shell_front.glb",
-   "bytes": 326472,
-   "kb": 318.8,
+   "bytes": 142272,
+   "kb": 138.9,
    "tris": 8424,
    "verts": 8464,
    "meshes": 2,
@@ -4123,7 +4153,8 @@
     3.2,
     0.44
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.79
  },
@@ -4177,8 +4208,8 @@
   ],
   "glb": {
    "file": "deco.glb",
-   "bytes": 764472,
-   "kb": 746.6,
+   "bytes": 337124,
+   "kb": 329.2,
    "tris": 22280,
    "verts": 19374,
    "meshes": 1,
@@ -4218,7 +4249,8 @@
     1.77,
     3.14
    ],
-   "generator": "Khronos glTF Blender I/O v5.3.43"
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
   },
   "seconds": 0.98
  }

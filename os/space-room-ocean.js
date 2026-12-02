@@ -28,6 +28,7 @@ export default {
   env: 'underwater', exposure: 1.1, dir: 'ocean', matTable: (W3D) => oceanTable(W3D), canon: CANON, audioTheme: 'ocean',
   camera: {
     fov: 44, minDist: 6.5, maxDist: 40, homeDist: 27,
+    view: { az: -20, pol: 53 }, fit: { width: 0.84 },   // 預設視角：正對後牆的玻璃觀景艙，水族箱在右前
     home: { pos: [10.5, 21, 15.2], look: [0, 0.8, -0.2], fov: 44 },
     deco: { pos: [4.5, 23.4, 18.1], look: [0.1, 0.2, 4.2] },
     bounds: { min: [-4, 0, -3.6], max: [4, 2.6, 3.6] },
@@ -82,7 +83,7 @@ export default {
       cab: W3D.light.point({ pos: [3.1, 2.0, -2.3], color: '#b8f2ff', intensity: 2.5, distance: 3.5 })
     };
     Object.values(pts).forEach((p) => root.add(p));
-    const lightBase = { fill: 0.8, sun: 2.0, spot: 11, tank: 4, desk: 2.2, vanity: 2.2, jelly: 3.5, cab: 1.8 };
+    const lightBase = { fill: 0.8, sun: 2.0, spot: 5.5, tank: 4, desk: 2.2, vanity: 2.2, jelly: 3.5, cab: 1.8 };
     function lightBudget() { const n = W3D.Q.lights; ['cab', 'vanity', 'desk', 'jelly', 'tank'].forEach((k, i) => { pts[k].visible = i >= 5 - (n >= 8 ? 5 : n >= 5 ? 4 : 2); }); }
     lightBudget();
 
@@ -96,7 +97,21 @@ export default {
       const detail = []; m.traverse((o) => { if (o.isMesh && !keepArch.has(o.userData.mn) && !/door|hatch/i.test(o.name + (o.parent ? o.parent.name : ''))) detail.push(o); });
       const w = { group: g, n: [n[0], n[1], 0.1], id, mdl: m, detail }; walls.push(w); return w;
     }
-    await wall('shell_back', [0, 0, -3.12], 0, [0, -1], 'back');
+    const wb = await wall('shell_back', [0, 0, -3.12], 0, [0, -1], 'back');
+    // 觀景艙的黃銅肋骨凸在後牆外面：和牆上的銅框是同一個 mesh，牆降下時（整面壓扁）會被壓成一片躺平的扇形。
+    // 把牆外側的那一段拆成另一個 mesh（同一支材質，裝修換框色照樣跟著變），列進「牆降下就藏起來」的細節。
+    { wb.group.updateMatrixWorld(true); const v = new T.Vector3();
+      wb.mdl.traverse((o) => {
+        if (!o.isMesh || o.userData.mn !== 'brass' || o.userData.podSplit || !o.geometry.index) return; o.userData.podSplit = true;
+        const g = o.geometry, ix = g.index, P = g.attributes.position, zOut = new Uint8Array(P.count), keep = [], out = [];
+        for (let i = 0; i < P.count; i++) zOut[i] = v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).z < -3.34 ? 1 : 0;
+        for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i), b = ix.getX(i + 1), c = ix.getX(i + 2); (zOut[a] && zOut[b] && zOut[c] ? out : keep).push(a, b, c); }
+        if (!out.length || !keep.length) return;
+        const g2 = g.clone(); g2.setIndex(out); const g1 = g.clone(); g1.setIndex(keep); o.geometry = g1;   // 幾何是快取共用的，不直接改原本那一份
+        const pod = new T.Mesh(g2, o.material); pod.name = 'SM_WallBack_podribs'; pod.userData = Object.assign({}, o.userData); pod.castShadow = false; pod.receiveShadow = o.receiveShadow;
+        pod.position.copy(o.position); pod.quaternion.copy(o.quaternion); pod.scale.copy(o.scale); o.userData.podMate = pod;
+      });
+      wb.mdl.traverse((o) => { if (o.userData.podMate) { o.parent.add(o.userData.podMate); wb.detail.push(o.userData.podMate); delete o.userData.podMate; } }); }
     await wall('shell_front', [0, 0.003, 3.12], PI, [0, 1], 'front');
     const wl = await wall('shell_left', [-3.82, 0.003, 0], PI / 2, [-1, 0], 'left');
     await wall('shell_right', [3.82, 0.003, 0], -PI / 2, [1, 0], 'right');
@@ -398,7 +413,7 @@ export default {
       if (lampMesh && lampMesh.material && lampMesh.material.emissiveIntensity != null) lampMesh.material.emissiveIntensity = 2.6 * tankLightK;
       water.material.opacity = 0.1 + 0.1 * tankLightK;
       emis.forEach((o) => { if (o.material && o.material.emissiveIntensity != null && o.userData.mn !== 'emissive_aqua') { o.material.emissiveIntensity = (o.userData.ei0 == null ? (o.userData.ei0 = o.material.emissiveIntensity) : o.userData.ei0) * (0.7 + night * 1.0) * aw; } });
-      { const k = (1 - night * 0.88) * (1 - d * 0.65); if (sea.caus.material.uniforms) sea.caus.material.uniforms.uK.value = 0.07 * k; if (floorCaus.material.uniforms) floorCaus.material.uniforms.uK.value = 0.12 * k; if (spotCaus && spotCaus.uniforms) spotCaus.uniforms.uK.value = 0.2 * k * aw; }
+      { const k = (1 - night * 0.88) * (1 - d * 0.65); if (sea.caus.material.uniforms) sea.caus.material.uniforms.uK.value = 0.07 * k; if (floorCaus.material.uniforms) floorCaus.material.uniforms.uK.value = 0.065 * k; if (spotCaus && spotCaus.uniforms) spotCaus.uniforms.uK.value = 0.12 * k * aw; }
       sea.update(calm ? 0 : dt, t, live, wx);
       stepTank(calm && !foods.some((fd) => fd.live) ? 0 : dt, t);   // dt＝0：魚停在原位，但矩陣照算（水族箱被拖走時魚要跟著）
       stepScreens(dt, tr0); stepPuffs(dt); stepBall(dt); stepPet(dt, t);

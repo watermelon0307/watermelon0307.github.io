@@ -47,11 +47,11 @@ const CFG = {
     floor: 'floor', rug: 'rug', rugAt: [0.05, 0.01, -0.15], statics: [{ glb: 'deco' }],
     window: { pos: [-0.9, 1.95, -2.9], size: [1.6, 1.9] }, door: { pos: [-3.66, 1.05, 0.9], size: [0.3, 2.2, 1.2], wall: 'left', leaf: 'SM_WallC_door' }
   },
-  env: 'candle', exposure: 1.32, exposureNight: 0.26, envIntensity: 0.85, envNight: 0.7, ringCol: '#ffd9a0', puffCol: '#ffd9b0', starCol: '#ffd9a0', mirrorGlow: '#ffe2c0',
+  env: 'candle', exposure: 1.62, exposureNight: 0.6, envIntensity: 1.1, envNight: 0.8, ringCol: '#ffd9a0', puffCol: '#ffd9b0', starCol: '#ffd9a0', mirrorGlow: '#ffe2c0',
   clothCols: ['#7a1230', '#1a1014', '#c9a24a', '#5a1d4a', '#b23a56', '#2a3a2c'], foodCols: ['#b23a56', '#f1e6d6', '#c9a24a', '#7a1230'],
   fog: { day: '#3a1018', night: '#0a0610', d: 0.011, dn: 0.008 },
   light: {
-    fill: 0.9, sun: 2.0, spot: 22, sunDay: '#ffc08e', sunNight: '#8a9cff', sunNightK: 0.35, fillNight: 0.6, nbDay: 1.2, nbNight: 1.6,
+    fill: 2.3, sun: 3.6, spot: 22, sunDay: '#ffb48a', sunNight: '#8a9cff', sunNightK: 0.15, fillNight: 0.9, nbDay: 0.75, nbNight: 1.05,   // 日間＝玫瑰色黃昏（窗光與天光為主）；夜間只留燭火與壁燈的光池
     fillCfg: { sky: '#8a3a56', ground: '#241016', intensity: 1.0 }, sunCfg: { color: '#ffc9a0', intensity: 2.0 }, spotCfg: { color: '#ffcf9a', intensity: 26, angle: 0.5 },
     points: {
       candle: { pos: [-1.7, 1.9, 0.45], color: '#ffa850', intensity: 9, distance: 7.5, base: 11 },
@@ -122,7 +122,7 @@ const CFG = {
         c.lineWidth = 2; for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12; c.beginPath(); c.moveTo(cx + Math.cos(a) * w * 0.36, cy + Math.sin(a) * w * 0.36); c.lineTo(cx + Math.cos(a) * w * 0.455, cy + Math.sin(a) * w * 0.455); c.stroke(); }
         c.fillStyle = 'rgba(214,173,82,.55)'; for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8; c.save(); c.translate(cx, cy); c.rotate(a); c.beginPath(); c.moveTo(w * 0.31, 0); c.lineTo(w * 0.36, 8); c.lineTo(w * 0.36, -8); c.fill(); c.restore(); }
         c.globalAlpha = 0.18; c.fillStyle = '#c8324e'; for (let k = 0; k < 90; k++) { const a = k * 2.4, rr = (k * 37 % 100) / 100 * w * 0.3 + 30; c.beginPath(); c.arc(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, 5 + k % 7, 0, 7); c.fill(); } c.globalAlpha = 1; }, { clamp: true });
-      const top = new T.Mesh(new T.CircleGeometry(6.88, 64), new T.MeshPhysicalMaterial({ map: tex, roughness: 0.32, metalness: 0.1, clearcoat: 0.8, clearcoatRoughness: 0.25 })); top.rotation.x = -Math.PI / 2; top.position.y = -0.345; top.userData.noPick = true; g.add(top); }
+      const top = new T.Mesh(new T.CircleGeometry(6.88, 64), new T.MeshPhysicalMaterial({ map: tex, roughness: 0.62, metalness: 0.05, clearcoat: 0.3, clearcoatRoughness: 0.5, envMapIntensity: 0.35 })); top.rotation.x = -Math.PI / 2; top.position.y = -0.345; top.userData.noPick = true; g.add(top); }
     const prim = new T.Mesh(new T.TorusGeometry(6.95, 0.05, 8, 96), W3D.mat.gold({ color: '#d6ad52' })); prim.rotation.x = Math.PI / 2; prim.position.y = -0.36; prim.userData.noPick = true; g.add(prim);
     const moon = glow(T, g, { pos: [-26, 34, -90], size: 36, color: '#ffe9c8', opacity: 0.9 }), moonDisc = new T.Mesh(new T.CircleGeometry(5.2, 40), new T.MeshBasicMaterial({ color: '#fff0d6', fog: false })); moonDisc.position.set(-26, 34, -89); moonDisc.lookAt(0, 0, 0); moonDisc.userData.noPick = true; g.add(moonDisc);
     // 哥德尖塔與山牆剪影
@@ -186,7 +186,7 @@ const CFG = {
     const sit = (k) => { if (cL) cL.scale.x = k; if (cR) cR.scale.x = k; };
     sit(drawn);
     // 長按資訊卡的「靠近看」
-    let shedT = 0, mood = null;
+    let shedT = 0, mood = null, cuShown = true; const backWall = (env.walls || []).find((w) => w.id === 'back');
     const moodC = { fill: new T.Color(), sun: new T.Color() };
     return {
       update(dt, t, live, wx, aw, night, calm) {
@@ -201,13 +201,14 @@ const CFG = {
         // 唱片
         const on = audio && audio.radioOn; spin += ((on ? 3.6 : 0) - spin) * (1 - Math.exp(-dt * 2)); if (rec) rec.rotation.z += dt * spin;
         // 窗簾
+        if (backWall) cu.visible = cuShown && backWall.cur > 0.36;   // 後牆降下（鏡頭轉到背面）時窗簾與窗簾桿跟著收起，不留在半空
         drawn += (drawT - drawn) * (1 - Math.exp(-dt * 3.2)); sit(Math.max(0.05, drawn)); if (cL) cL.rotation.z = Math.sin(t * 0.6) * 0.004 * (1 - drawn * 0.5);
         if (mood) { L.fill.color.lerp(moodC.fill, 0.05); }
       },
       pointK(k) { return k === 'candle' ? 0.1 + 0.9 * (pts.candle.userData.k || 0) * (env.calm ? 1 : 0.93 + 0.07 * Math.sin(performance.now() / 90)) : k === 'dome' ? 0.5 + 0.5 * bloomT : 1; },
       applyExtra(rsx, quiet, m) { if (!m) return; mood = m; moodC.fill.set(m.fill); moodC.sun.set(m.sun); if (quiet) L.fill.color.copy(moodC.fill); env.L.sun.color.set(m.sun); },
       audio(a) { a.attach('hero', cand.group, {}); },
-      reveal(v) { cu.visible = v > 0.5; }
+      reveal(v) { cuShown = v > 0.5; cu.visible = cuShown && (!backWall || backWall.cur == null || backWall.cur > 0.36); }
     };
   }
 };
@@ -218,6 +219,7 @@ export default {
   env: 'candle', exposure: 1.05,
   camera: {
     fov: 44, minDist: 6.5, maxDist: 40, homeDist: 27,
+    view: { az: 26, pol: 58 }, fit: { width: 0.84 },   // 預設視角：放低，尖拱窗與正中央的玻璃薔薇是焦點
     home: { pos: [10.5, 21, 15.2], look: [0, 0.8, -0.2], fov: 44 },
     deco: { pos: [4.5, 23.4, 18.1], look: [0.1, 0.2, 4.2] },
     bounds: { min: [-4, 0, -3.6], max: [4, 2.6, 3.6] },
