@@ -18,7 +18,7 @@
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const lsGet = (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } };
   const core = (t) => String(t || "").replace(/[\s，。、,.!?！？…~～—\-：:；;「」『』"'“”（）()]/g, "");
-  const clean = (t) => String(t || "").replace(/\[\[[^\]]*\]\]/g, "").replace(/[（(][^）)]{0,40}[）)]/g, "").replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "").replace(/[ \t]+/g, " ").trim();
+  const clean = (t) => String(t || "").replace(/\[\[(?!\s*zh(?![a-z]))[^\]]*\]\]/g, "").replace(/[（(][^）)]{0,40}[）)]/g, "").replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "").replace(/[ \t]+/g, " ").trim();
   // 把句子接成一行字幕：前一句沒有標點收尾（模型用換行分句）就補一個空格，英文單字之間也補
   const glue = (a, b) => (!a ? b : a + (/[。！？!?，、…；;：:~～」』”）)\s]$/.test(a) ? (/[,.!?]$/.test(a) && /^[A-Za-z0-9]/.test(b) ? " " : "") : " ") + b);
   const hint = (code) => { try { if (window.YWVoiceHint) return window.YWVoiceHint(code); } catch { /* 略過 */ } return { title: "麥克風沒有開成功", body: "可以先用打字跟 TA 說話。" }; };
@@ -124,6 +124,7 @@
     const it = { text, prev: S.lineAll, first: !S.lineAll && !!turn && turn.t.seg1 == null, state: "", prep: null, env: null };
     if (it.first) mark("seg1");
     S.lineAll = glue(S.lineAll, text);
+    (S.zq || (S.zq = [])).push(it);
     Q.items.push(it); prefetch(); pump();
   }
   async function pump() {
@@ -146,8 +147,8 @@
   function play(it, res) {
     return new Promise((resolve) => {
       const me = cur = { it, resolve, kind: "", env: null, done: false, gone: false };
-      S.said.push(it.text);
-      if (S.x) S.x.line(S.said.reduce(glue, ""));          // 字幕跟著唸到的句子出現
+      S.said.push(it.text); S.sit = S.said.length === 1 ? [it] : (S.sit || []).concat(it);
+      capLine();                                            // 字幕跟著唸到的句子出現（只說原文的角色：顯示中文字幕）
       setPhase("speak");
       try { window.YWSTT && window.YWSTT.playback && window.YWSTT.playback(true); } catch { /* 略過 */ }
       const finish = () => { if (me.done) return; me.done = true; if (res && res.url) setTimeout(() => { try { URL.revokeObjectURL(res.url); } catch { /* 略過 */ } }, 4000); resolve(); };
@@ -218,11 +219,16 @@
   }
 
   // ---------- 分句：邊收字邊切，第一句盡量早點出來 ----------
+  // 只說原文的角色：回覆是「原文 [[zh 中文]]」，聲音只念原文，畫面字幕換成中文
+  const capLine = () => { if (S.x) S.x.line((S.sit || []).map((o) => (o.sub != null ? o.sub : o.text)).filter(Boolean).reduce(glue, "")); };
+  const subFor = (z) => { const q = S.zq || []; S.zq = []; z = String(z || "").trim(); if (!q.length || !z) return; q.forEach((o, k) => { o.sub = k === 0 ? z : ""; }); if (q.some((o) => (S.sit || []).indexOf(o) >= 0)) capLine(); };
   function splitter(onSeg) {
-    let buf = "", n = 0;
+    let buf = "", n = 0; S.zq = [];
     const HARD = "。！？!?；;\n", SOFT = "，、,：:", CLOSE = "」』”’）)》】";
     function scan(final) {
       for (;;) {
+        const zm = /\[\[\s*zh(?![a-z])\s*(?:text\s*=|[:：=])?\s*([^\]]*?)\s*\]\]/i.exec(buf);
+        if (zm) { const pre = buf.slice(0, zm.index).replace(/\[\[[^\]]*\]\]/g, "").trim(); if (core(pre)) { n++; onSeg(pre); } subFor(zm[1]); buf = buf.slice(zm.index + zm[0].length); continue; }
         buf = buf.replace(/\[\[[^\]]*\]\]/g, "");
         const open = buf.lastIndexOf("[[");
         const lim = open >= 0 ? open : buf.length;   // [[ 還沒關起來：等它

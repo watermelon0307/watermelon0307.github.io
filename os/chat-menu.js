@@ -30,12 +30,27 @@
     function api(path, opts) { return W.api(path, opts); }
     function reload(who) { if (inst.__loadThread) return inst.__loadThread(who); return Promise.resolve(); }
 
+    // ---------- 只說原文＋中文字幕（角色資料 data.nativeLang；字幕在訊息的 sub） ----------
+    var NLN = { ko: ['韓文', 'ko-KR'], ja: ['日文', 'ja-JP'], en: ['英文', 'en-US'], yue: ['粵語', 'zh-HK'], fr: ['法文', 'fr-FR'], es: ['西班牙文', 'es-ES'] };
+    var NLO = ['ko', 'ja', 'en', 'yue', 'fr', 'es'];
+    function nlOf(ch) {
+      var v = ch && ch.data && ch.data.nativeLang, c = v && (typeof v === 'string' ? v : v.code);
+      return c && NLN[c] ? { code: c, name: NLN[c][0], bcp: NLN[c][1], subs: !(v && v.subs === false) } : null;
+    }
+    // 看起來是不是原文（例如開場白本來就是中文，就不會等字幕）
+    function foreign(ch, t) { try { var N = window.top.ywNL, n = N && N.of(ch); return !n || !n.test || n.test.test(String(t || '')); } catch (e) { return true; } }
+    var SUBK = 'warmth.subs.hide';
+    function hidMap() { try { var o = JSON.parse(localStorage.getItem(SUBK) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+    function subsHidden(ch) { return !!(ch && hidMap()[ch.id]); }
+    function setSubsHidden(ch, on) { if (!ch) return; var o = hidMap(); if (on) o[ch.id] = 1; else delete o[ch.id]; try { localStorage.setItem(SUBK, JSON.stringify(o)); } catch (e) { /* 存不了就只在這次有效 */ } }
+    var subBusy = {}, subWake = 0;
+
     // ---------- 畫面資料：引用帶伺服器 id、泡泡下方的小字 ----------
     var prevVals = inst.renderVals;
     inst.renderVals = function () {
       var v = prevVals.apply(this, arguments);
       try {
-        var s = inst.state, who = s.who, list = thread(who);
+        var s = inst.state, who = s.who, list = thread(who), chNow = chOf(who), nlNow = nlOf(chNow), hideSubs = subsHidden(chNow), waitUntil = 0;
         if (v && Array.isArray(v.msgs)) v.msgs.forEach(function (vm, i) {
           var m = list[i];
           if (!vm || !m) return;
@@ -47,6 +62,16 @@
           vm.xMeta = bits.join(' · ');
           vm.xMetaCls = (m.from === 'me' ? 'xm-me' : 'xm-npc') + (m.failed ? ' xm-bad' : '');
           if (!vm.xid) vm.xid = String(m.id);
+          // 中文字幕：泡泡裡第二行；補翻譯中是三個點；失敗了泡泡下方可以點一下重試
+          var plain = m.from === 'npc' && !m.type && !m.card && !m.pic && !m.voice && !!String(m.text || '').trim();
+          vm.xSub = m.sub || ''; vm.xSubOn = false; vm.xSubErr = false; vm.xSubV = false; vm.xSubCls = '';
+          if (m.from === 'npc' && !hideSubs) {
+            if (m.sub) { vm.xSubOn = plain; vm.xSubV = !!m.voice && !!vm.xVoiceTxOn; }
+            else if (plain && nlNow && m.subErr && !subBusy[m.sid]) vm.xSubErr = true;
+            else if (plain && nlNow && nlNow.subs && m.srv && (subBusy[m.sid] || (Date.now() - (m.ts || 0) < 45000 && foreign(chNow, m.text)))) {
+              vm.xSubOn = true; vm.xSubCls = 'xs-wait'; waitUntil = Math.max(waitUntil, (m.ts || 0) + 45500);
+            }
+          }
           if (typeof vm.pick === 'function' && !vm.__xmPick) {
             var orig = vm.pick;
             vm.pick = function () {
@@ -59,6 +84,8 @@
           }
         });
         if (v && typeof v.searchTap === 'function') v.searchTap = openSearch;
+        // 等字幕的三個點最多 45 秒：時間到重畫一次，不會一直掛著
+        if (waitUntil && waitUntil > subWake) { subWake = waitUntil; setTimeout(function () { try { inst.setState({}); } catch (er) { /* 略過 */ } }, Math.max(500, waitUntil - Date.now())); }
       } catch (e) { console.warn('[chat-menu]', e); }
       return v;
     };
@@ -96,6 +123,19 @@
       openMenu(t.getAttribute('data-xmid'), t);
     });
 
+    // 字幕失敗 → 點一下重試（後端補翻譯成功會推 message_update，泡泡自己換上字幕）
+    root.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('.xs-retry'); if (!b || !root.contains(b)) return;
+      e.stopPropagation(); e.preventDefault();
+      var who = inst.state.who, m = msgById(who, b.getAttribute('data-xs'));
+      if (!m || !m.sid || subBusy[m.sid]) return;
+      var sid = m.sid, done = function () { delete subBusy[sid]; try { inst.setState({}); } catch (er) { /* 略過 */ } };
+      subBusy[sid] = true; try { inst.setState({}); } catch (er) { /* 略過 */ }
+      api('/api/messages/' + encodeURIComponent(sid) + '/subtitle', { body: {} }).then(function (r) {
+        done(); if (r && r.failed) flash('字幕還是出不來，等一下再試一次');
+      }, function (er) { done(); flash('字幕還是出不來：' + er.message); });
+    });
+
     // ---------- 抽屜 ----------
     var sheet = null;
     function closeSheet() {
@@ -128,7 +168,7 @@
       tr: 'M4 5h9M8.5 3v2c0 4.5-2.5 8-5 9.5M6 9.5c1.5 2 4 3.8 6.5 4.5M13 21l4.5-10 4.5 10M14.5 18h6', fav: 'M12 20.3s-7.4-4.6-7.4-10.1A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.4 2.6c0 5.5-7.4 10.1-7.4 10.1z',
       book: 'M5 4.5h10a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h10', redo: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7', ooc: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9 9.5h.01M15 9.5h.01M8.5 15.5c2-1.6 5-1.6 7 0',
       edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', recall: 'M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3', back: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5', del: 'M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13',
-      send: 'M4 12 20 4l-6 16-3-7z', fwd: 'M15 5l5 5-5 5M20 10H9a5 5 0 0 0-5 5v4', pin: 'M9 4h6l-1 5 3 3H7l3-3zM12 12v8', search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM20 20l-4.6-4.6'
+      send: 'M4 12 20 4l-6 16-3-7z', subs: 'M3.5 5.5h17v13h-17zM7 14.5h5M14 14.5h3M7 11h3M12 11h5', fwd: 'M15 5l5 5-5 5M20 10H9a5 5 0 0 0-5 5v4', pin: 'M9 4h6l-1 5 3 3H7l3-3zM12 12v8', search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM20 20l-4.6-4.6'
     };
     function act(k, label, icon, cls) { return '<button type="button" class="xm-act ' + (cls || '') + '" data-xm="' + k + '">' + ico(icon) + '<span>' + esc(label) + '</span></button>'; }
 
@@ -142,6 +182,7 @@
       if (txt) acts.push(act('copy', '複製', IC.copy));
       if (txt && !mine) acts.push(act('speak', '朗讀', IC.speak));
       if (txt) acts.push(act('tr', '翻譯', IC.tr));
+      if (!mine && (m.sub || nlOf(ch))) acts.push(act('subs', subsHidden(ch) ? '顯示字幕' : '只看原文', IC.subs));
       if (txt) acts.push(act('fwd', '轉發', IC.fwd));
       if (txt) acts.push(act('fav', '收藏', IC.fav));
       if (sid && txt) acts.push(act('pin', isPinned(who, sid) ? '取消置頂' : '置頂', IC.pin));
@@ -155,7 +196,7 @@
       if (sid) acts.push(act('back', '回溯到這裡', IC.back));
       if (sid) acts.push(act('del', '刪除', IC.del, 'bad'));
       var mineReact = m.reacts && m.reacts.user;
-      var html = '<div class="xm-peek"><b>' + esc(name) + '</b><p>' + esc(String(txt || (m.pic ? '［照片］' : m.type === 'stk' ? '［表情］' : '［訊息］')).slice(0, 160)) + '</p></div>' +
+      var html = '<div class="xm-peek"><b>' + esc(name) + '</b><p>' + esc(String(txt || (m.pic ? '［照片］' : m.type === 'stk' ? '［表情］' : '［訊息］')).slice(0, 160)) + '</p>' + (m.sub && !mine ? '<p class="xm-sub" lang="zh-Hant-TW">' + esc(String(m.sub).slice(0, 160)) + '</p>' : '') + '</div>' +
         (sid ? '<div class="xm-reacts" role="group" aria-label="表情回應">' + REACTS.map(function (r, i) { return '<button type="button" data-xm="react" data-r="' + r + '" aria-pressed="' + (mineReact === r) + '"' + (i === 0 ? ' data-first' : '') + '>' + r + '</button>'; }).join('') + '</div>' : '') +
         '<div class="xm-variants" hidden></div>' +
         '<div class="xm-acts">' + acts.join('') + '</div>' +
@@ -189,8 +230,10 @@
       var vo = (ch && ch.data && ch.data.voice) || { provider: 'browser' };
       var browser = function () {
         if (!window.speechSynthesis) { flash('這個瀏覽器不能朗讀'); return; }
-        var u = new SpeechSynthesisUtterance(text); u.lang = vo.language || 'zh-TW'; u.rate = +vo.rate || 1; u.pitch = +vo.pitch || 1;
-        var v = (window.speechSynthesis.getVoices() || []).filter(function (x) { return x.name === vo.browserVoice; })[0]; if (v) u.voice = v;
+        // 只說原文的角色：用那個語言的系統語音念原文（字幕不念）
+        var nl = nlOf(ch), u = new SpeechSynthesisUtterance(text); u.lang = (nl && nl.bcp) || vo.language || 'zh-TW'; u.rate = +vo.rate || 1; u.pitch = +vo.pitch || 1;
+        var vs = window.speechSynthesis.getVoices() || [], pre = u.lang.slice(0, 2).toLowerCase();
+        var v = vs.filter(function (x) { return x.name === vo.browserVoice && (!nl || String(x.lang).toLowerCase().indexOf(pre) === 0); })[0] || (nl ? vs.filter(function (x) { return String(x.lang).toLowerCase().indexOf(pre) === 0; })[0] : null); if (v) u.voice = v;
         window.speechSynthesis.speak(u);
       };
       if (!ch || vo.provider === 'browser') { browser(); return; }
@@ -225,14 +268,20 @@
         return;
       }
       if (k === 'copy') { closeSheet(); copyText(txt); return; }
-      if (k === 'fwd') { forward(who, m, txt, ch); return; }
+      if (k === 'fwd') { forward(who, m, m.sub ? txt + '（' + m.sub + '）' : txt, ch); return; }
       if (k === 'pin') { togglePin(who, m, sid, txt); return; }
-      if (k === 'rel') { closeSheet(); openSearch(keyPhrase(txt)); return; }
+      if (k === 'rel') { closeSheet(); openSearch(keyPhrase(m.sub || txt)); return; }
       if (k === 'speak') { closeSheet(); speak(ch, txt); return; }
-      if (k === 'tr') { translate(txt); return; }
+      if (k === 'tr') { translate(txt, m.sub); return; }
+      if (k === 'subs') {
+        closeSheet(); var off = !subsHidden(ch); setSubsHidden(ch, off);
+        flash(off ? '只看原文：字幕先收起來，長按可以再打開' : '顯示中文字幕');
+        try { inst.setState({}); } catch (e) { /* 略過 */ }
+        return;
+      }
       if (k === 'fav') {
         closeSheet();
-        var F = window.WarmthFavorites, ok = F && F.add({ text: txt, from: m.from === 'me' ? 'me' : 'char', charId: ch && ch.id, charName: ch && ch.name, at: m.ts });
+        var F = window.WarmthFavorites, ok = F && F.add({ text: m.sub ? txt + '\n（' + m.sub + '）' : txt, from: m.from === 'me' ? 'me' : 'char', charId: ch && ch.id, charName: ch && ch.name, at: m.ts });
         if (sid && m.from !== 'me') api('/api/messages/' + mid + '/keep', { body: {} }).catch(function () {});
         flash(ok ? '已收藏，在「收藏夾」可以看到' : F ? '這則已經收藏過了' : '收藏夾還沒載入，再試一次');
         return;
@@ -337,7 +386,7 @@
     var TL = [['zh-Hant', '繁體中文'], ['en', 'English'], ['ja', '日本語'], ['ko', '한국어'], ['zh-Hans', '简体中文']];
     function uiLang() { try { return (window.WarmthI18n && window.WarmthI18n.lang()) || localStorage.getItem('warmth.lang') || 'zh-Hant'; } catch (e) { return 'zh-Hant'; } }
     function guessLang(t) { return /[぀-ヿ]/.test(t) ? 'ja' : /[가-힯]/.test(t) ? 'ko' : /[一-鿿]/.test(t) ? 'zh' : 'en'; }
-    function translate(txt) {
+    function translate(txt, sub) {
       var src = guessLang(txt), ui = uiLang(), def = (src === 'zh' && /^zh/.test(ui)) || src === ui ? 'en' : ui;
       if (src === 'en' && def === 'en') def = 'zh-Hant';
       var paint = function (target, body) {
@@ -349,6 +398,7 @@
         sheet.querySelector('.xm-tr').innerHTML = '<span class="xm-wait">翻譯中…</span>';
         sheet.querySelectorAll('[data-xm="to"]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === target)); });
         var me = sheet, name = (TL.filter(function (l) { return l[0] === target; })[0] || TL[0])[1];
+        if (sub && target === 'zh-Hant') { result = String(sub); me.querySelector('.xm-tr').textContent = result; return; }   // 已經有中文字幕：不用再花一次翻譯
         noAI().then(function (mock) {
           if (mock) { if (sheet === me) me.querySelector('.xm-tr').innerHTML = '<span class="xm-wait">翻譯要用 AI。目前還沒設定 AI，到「設定 → AI 與語音」設好就能翻譯。</span>'; return; }
           return api('/api/ai/design', { body: { system: '你是專業翻譯。把使用者給的聊天訊息翻譯成' + name + '，保留語氣、表情符號與口語感。只輸出譯文，不要解釋，不要加引號。', prompt: txt.slice(0, 2000), maxTokens: 900 } }).then(function (r) {
@@ -405,14 +455,16 @@
     inst.__chatSub = function (who) {
       var ch = chOf(who), conv = convOf(who), st = (conv && conv.settings) || {};
       var mode = (MODES.filter(function (x) { return x[0] === (st.mode || 'chat'); })[0] || MODES[0])[1];
-      return mode + ' · ' + modelName(ch) + ' · 記得最近 ' + (Number(st.contextSize) || 40) + ' 則';
+      var nl = nlOf(ch);
+      return mode + ' · ' + modelName(ch) + ' · 記得最近 ' + (Number(st.contextSize) || 40) + ' 則' + (nl ? ' · 只說' + nl.name : '');
     };
     inst.__chatSettings = function (who) {
       var ch = chOf(who), conv = convOf(who);
       if (!ch || !conv) { flash('這段聊天還沒有接上'); return; }
       providers().then(function (pr) {
         var st = conv.settings || {}, d = ch.data || {}, mm = d.model || {};
-        var draft = { mode: st.mode || 'chat', ctx: Number(st.contextSize) || 40, prov: mm.providerId || '', model: mm.model || '', pro: proLevel(d) };
+        var nl0 = nlOf(ch), draft = { mode: st.mode || 'chat', ctx: Number(st.contextSize) || 40, prov: mm.providerId || '', model: mm.model || '', pro: proLevel(d), nl: nl0 ? nl0.code : 'zh' };
+        var NLS = [['zh', '中文']].concat(NLO.map(function (c) { return [c, NLN[c][0]]; }));
         var list = (pr && pr.providers) || [];
         var chips = function (name, items, cur) { return '<div class="xm-chips" role="group">' + items.map(function (x) { return '<button type="button" class="xm-chip" data-xm="set" data-k="' + name + '" data-v="' + x[0] + '" aria-pressed="' + (String(x[0]) === String(cur)) + '">' + esc(x[1]) + (x[2] ? '<small>' + esc(x[2]) + '</small>' : '') + '</button>'; }).join('') + '</div>'; };
         var paint = function () {
@@ -423,6 +475,8 @@
               : '<p class="xm-wait">還沒有設定任何 AI。到「設定 → AI 與語音」新增後就能讓 TA 用指定的模型。</p>') +
             '<div class="xm-sec">記得多少對話<em>越多越懂上下文，也越花用量</em></div>' + chips('ctx', CTX, draft.ctx) +
             '<div class="xm-sec">主動找你<em>可隨時改；深夜與你說晚安後不會打擾</em></div>' + chips('pro', PRO, draft.pro) +
+            '<div class="xm-sec">說話語言<em>' + (draft.nl === 'zh' ? '用中文跟你聊' : '只說' + NLN[draft.nl][0] + '，畫面附中文字幕') + '</em></div>' + chips('nl', NLS, draft.nl) +
+            (draft.nl !== 'zh' ? '<p class="xm-nlnote">你照樣用中文跟 TA 說話。字幕由 AI 翻譯，偶爾會跟原文有點出入；朗讀和通話只念' + NLN[draft.nl][0] + '。</p>' : '') +
             '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close">取消</button><button type="button" class="xm-btn p" data-xm="save">儲存</button></div>';
         };
         var el = openSheet(paint(), '聊天設定', function (k, b) {
@@ -432,6 +486,20 @@
           var pv = list.filter(function (x) { return x.id === draft.prov; })[0];
           var proMap = { off: { proactiveOff: true, activeness: 0 }, low: { proactiveOff: false, proactiveDailyCap: 2, activeness: 30 }, normal: { proactiveOff: false, proactiveDailyCap: 4, activeness: 55 }, more: { proactiveOff: false, proactiveDailyCap: 6, activeness: 65 } };
           var cdata = Object.assign({ model: pv ? { providerId: pv.id, model: pv.model } : null }, proMap[draft.pro] || {});
+          // 說話語言：系統朗讀的語言跟著換（原本是中文才換；換回中文時還原）
+          var was = nl0 ? nl0.code : 'zh';
+          if (draft.nl !== was) {
+            var vo = Object.assign({}, d.voice || {}), old = d.nativeLang && typeof d.nativeLang === 'object' ? d.nativeLang : {}, lang = vo.language || '';
+            if (draft.nl === 'zh') {
+              cdata.nativeLang = { code: 'zh' };
+              if (nl0 && lang === nl0.bcp) { vo.language = old.prevVoice || 'zh-TW'; cdata.voice = vo; }
+            } else {
+              var prev = was === 'zh' ? lang : (old.prevVoice || '');
+              cdata.nativeLang = { code: draft.nl, subs: true };
+              if (prev) cdata.nativeLang.prevVoice = prev;
+              if (!lang || /^zh/i.test(lang) || (nl0 && lang === nl0.bcp)) { vo.language = NLN[draft.nl][1]; cdata.voice = vo; }
+            }
+          }
           closeSheet();
           Promise.all([
             api('/api/conversations/' + encodeURIComponent(conv.id), { method: 'PUT', body: { settings: { mode: draft.mode, contextSize: draft.ctx } } }),

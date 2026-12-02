@@ -265,6 +265,8 @@
     else if (m.kind === 'sticker' && meta.sticker && meta.sticker.url) body = '<img class="g-stk" src="' + esc(meta.sticker.url) + '" alt="' + esc(meta.sticker.name || '表情') + '">';
     else if (m.kind === 'voice') body = '<span class="g-voice">' + ico('M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2') + esc(meta.transcript || m.content) + '</span>';
     else body = esc(m.content).replace(/@([^\s@，。！？,.!?]{1,12})/g, '<span class="g-at">@$1</span>').replace(/^［轉發自「([^」]+)」］/, '<span class="g-fw">轉發自「$1」</span>');
+    // 只說原文的成員：泡泡裡第二行是中文字幕（跟私聊一樣的樣子）
+    if (!mine && (m.kind === 'text' || m.kind === 'voice') && typeof meta.sub === 'string' && meta.sub) body += '<span class="xs-sub g-sub" lang="zh-Hant-TW">' + esc(meta.sub) + '</span>';
     var q = meta.quote && meta.quote.text ? '<span class="g-q">' + esc(meta.quote.text) + '</span>' : '';
     var reacts = meta.reactions ? Object.keys(meta.reactions).map(function (k) { return meta.reactions[k]; }).filter(Boolean) : [];
     var foot = (reacts.length || meta.edited) ? '<span class="g-mfoot">' + esc(reacts.join(' ')) + (meta.edited ? (reacts.length ? ' · ' : '') + '已編輯' : '') + '</span>' : '';

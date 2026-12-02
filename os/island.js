@@ -638,7 +638,7 @@
     if (!/^(text|voice|image|sticker)$/.test(String(m.kind))) return;
     if (document.hidden || viewingConv() === m.conversationId) return;
     const meta = m.meta || {};
-    let text = String(m.content || "").replace(/\[\[[^\]]*\]\]/g, "").trim();
+    let text = String(meta.sub || m.content || "").replace(/\[\[[^\]]*\]\]/g, "").trim();   // 只說原文的角色：通知顯示中文字幕
     if (m.kind === "voice") text = "語音訊息" + (meta.transcript ? "：" + String(meta.transcript) : "");
     else if (m.kind === "image") text = "傳了一張圖片" + (meta.caption ? "：" + String(meta.caption) : "");
     else if (m.kind === "sticker") text = "傳了貼圖" + (meta.name ? "「" + String(meta.name) + "」" : "");
