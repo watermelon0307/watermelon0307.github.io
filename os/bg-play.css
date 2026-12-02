@@ -133,3 +133,6 @@
   .bgp-say, .bgp-colors { animation: none; }
   .bgp-card, .bgp-result { transition-duration: .16s; }
 }
+
+/* 整合：工坊凍結版本的名字很長（「…・我的版本 v1」）：標題只留一行，超出用刪節號，不壓到副標 */
+.bgp-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

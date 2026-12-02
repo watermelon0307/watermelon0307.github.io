@@ -214,7 +214,8 @@
       ['私人資訊', e.manifest ? (e.privateInfo.length ? esc(e.privateInfo.join('、')) : '沒有') : na]
     ];
     var body = '<div class="bgc-det-head">' + ART.object(e.category) + '<div><small>' + esc(cat.zh) + (e.en ? '・' + esc(e.en) : '') + '</small><h3>' + esc(e.name) + '</h3>' + U.tag(e.status) + '</div></div>' +
-      '<p class="bg-body bgc-det-blurb">' + esc(e.blurb) + '</p>' + (e.hint ? '<p class="bgc-det-hint">' + esc(e.statusNote) + '。' + esc(e.hint) + '</p>' : '<p class="bgc-det-hint">' + esc(e.statusNote) + '。</p>') +
+      '<p class="bg-body bgc-det-blurb">' + esc(e.blurb) + '</p>' +
+      (isVersion(id) ? '<p class="bgc-det-hint">這是你在桌遊工坊凍結的第 ' + esc(id.replace(/^.*\.v/, '')) + ' 版。之後再改企劃，不會改到這一版，也不會改到用這一版開的對局與存檔。</p>' : '') + (e.hint ? '<p class="bgc-det-hint">' + esc(e.statusNote) + '。' + esc(e.hint) + '</p>' : '<p class="bgc-det-hint">' + esc(e.statusNote) + '。</p>') +
       '<div class="bg-paper bgc-spec"><div class="bgc-spec-title"><b>遊戲資料</b><small>' + (e.manifest ? 'From manifest' : 'Not yet') + '</small></div><dl>' + spec.map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>'; }).join('') + '</dl></div>' +
       (e.dice === 'weighted' ? '<p class="bgc-ref">這款遊戲用了非均等骰子。</p>' : '') +
       (g && g.rules && g.rules.length ? '<div class="bg-sect"><h2 class="bg-h2">規則</h2></div><ul class="bgc-rules">' + g.rules.map(function (r) { return '<li><b>' + esc(r.title) + '</b><p>' + esc(r.text) + '</p></li>'; }).join('') + '</ul>' : '') +
