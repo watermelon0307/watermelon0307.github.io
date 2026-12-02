@@ -11,7 +11,7 @@
   // YWDevice 方法 → 原生外掛方法
   var MAP = {
     "permission.status": "permissionStatus", "permission.request": "permissionRequest", "permission.openSettings": "openSettings",
-    "apps.list": "appsList", "apps.open": "appsOpen",
+    "apps.list": "appsList", "apps.open": "appsOpen", "share.pending": "sharePending",
     "notify.enable": "notifyEnable", "notify.status": "notifyStatus", "notify.show": "notifyShow", "notify.sync": "notifySync", "notify.cancel": "notifyCancel",
     "notifications.status": "notificationsStatus", "notifications.recent": "notificationsRecent", "notifications.reply": "notificationsReply", "notifications.allow": "notificationsAllow",
     "screen.capture": "screenCapture", "screen.watch.start": "watchStart", "screen.watch.stop": "watchStop", "screen.watch.status": "watchStatus",

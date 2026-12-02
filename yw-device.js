@@ -534,6 +534,7 @@
         "inbox.devices": function () { return { ok: true, devices: fakeState.tokens.map(function (t) { return { id: t.id, label: t.label, createdAt: t.at, lastUsedAt: 0 }; }) }; },
         "inbox.createDevice": function (a) { var t = { id: "dev" + (fakeState.tokens.length + 1), label: a.label || "測試裝置", at: now() }; fakeState.tokens.push(t); return { ok: true, id: t.id, token: "wmt_TEST_ONLY_" + t.id }; },
         "inbox.revokeDevice": function (a) { fakeState.tokens = fakeState.tokens.filter(function (t) { return t.id !== a.id; }); return { ok: true }; },
+        "share.pending": function () { return { ok: true, items: [] }; },
         "inbox.pull": function () { return { ok: true, items: [{ id: "in1", kind: "text", text: "（測試資料）從捷徑送來的一句話", at: now() - 5000, source: "shortcut" }], logPreview: "（測試）從捷徑送來的一句話" }; },
       },
     };
@@ -591,7 +592,7 @@
       usage: { today: M("usage.today"), range: M("usage.range") },
       nudge: { set: M("nudge.set"), clear: M("nudge.clear"), status: M("nudge.status") },
       inbox: { status: M("inbox.status"), devices: M("inbox.devices"), createDevice: M("inbox.createDevice"), revokeDevice: M("inbox.revokeDevice"), pull: M("inbox.pull") },
-      share: { out: M("share.out") },
+      share: { out: M("share.out"), pending: M("share.pending") },   // pending：App 剛被分享叫起來、頁面還沒載好時先收著的東西
       privacy: privacy,
       native: { plugin: nativePlugin, call: nativeCall, listen: nativeListen },
       __test: {
