@@ -1497,6 +1497,12 @@
     var h = null; try { var T = window.top || window.parent; h = T && T.YWVoiceHint ? T.YWVoiceHint(code) : null; } catch (e) { h = null; }
     return h ? h.title + '：' + h.body : ({ 'not-allowed': '麥克風沒有開放權限，請到瀏覽器或系統設定允許', 'service-not-allowed': '麥克風沒有開放權限，請到瀏覽器或系統設定允許', 'audio-capture': '找不到麥克風', network: '語音辨識連不上', unsupported: '這個瀏覽器不支援語音辨識', insecure: '要在 https 底下才能用麥克風' }[code] || '語音輸入無法使用');
   }
+  // 名字提示：這一局所有玩家的名字（辨識比較不會把名字聽錯）
+  function micNames() {
+    var r = S.run, out = [];
+    try { if (r && r.game && r.game.state) r.game.state.players.forEach(function (p) { var n = String(p && p.name || '').trim(); if (n && out.indexOf(n) < 0) out.push(n); }); } catch (e) { /* 略過 */ }
+    return out;
+  }
   function micLang() { var v = ''; try { v = localStorage.getItem('yw_asr_lang') || ''; } catch (e) { v = ''; } return v || 'zh-TW'; }
   // 口語的座號（三號、十二号、3号）換成遊戲裡的寫法（3 號），AI 才聽得懂在說誰；中文字之間多出來的空白拿掉
   var ZH_N = { '一': 1, '二': 2, '兩': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9, '十': 10 };
@@ -1584,12 +1590,15 @@
         var d = (ev && ev.detail) || {};
         if (d.state === 'speaking') MIC.live = '…';
         else if (d.state === 'listening') { if (MIC.live === '…') { MIC.pend++; MIC.live = ''; } }
-        else if (d.state === 'error') { if (d.error === 'network') toast('語音辨識連不上，這一句沒有收到'); else { micFail(d.error); return; } }
+        else if (d.state === 'error') {
+          if (d.soft) { if (d.error === 'network') toast('語音辨識連不上，這一句沒有收到'); }   // 已經自己處理的（某一句沒收到、收音被來電打斷）：不關麥
+          else { micFail(d.error); return; }
+        }
         micPaint();
       };
       try { window.top.document.addEventListener('yw-asr-status', onSt); MIC.unsub = function () { try { window.top.document.removeEventListener('yw-asr-status', onSt); } catch (e) { /* 略過 */ } }; } catch (e) { MIC.unsub = null; }
       var done = function () { MIC.pend = Math.max(0, MIC.pend - 1); micPaint(); };
-      MIC.stop = Y.listen(function (t) { micAppend(t); done(); }, function (t) { if (t === '') done(); }, true);
+      MIC.stop = Y.listen(function (t) { micAppend(t); done(); }, function (t) { if (t === '') done(); }, true, { pri: 1, hints: micNames });
       MIC.lvT = setInterval(function () {
         if (!MIC.target || !MIC.target.isConnected) { micOff(); return; }
         var bar = document.getElementById('wwvoice'); if (bar) bar.style.setProperty('--lv', Math.min(1, (Y.level() || 0) * 9).toFixed(2));
