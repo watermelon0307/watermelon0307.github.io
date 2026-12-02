@@ -834,11 +834,14 @@ def create_app(cfg=None, studio=None):
         now = time.time()
         while st.fails and now - st.fails[0] > 60:
             st.fails.popleft()
-        if len(st.fails) > 30:
-            return err(429, "slow_down", "配對碼錯太多次了，等一分鐘再試。")
         auth = req.headers.get("authorization") or ""
         m = re.match(r"^Bearer\s+(.+)$", auth, re.I)
-        if not m or not st.pair.check(m.group(1)):
+        # 先比對配對碼：對的一律放行（就算剛剛有人亂試，錄音室頁面自己也不會被鎖住）
+        if not (m and st.pair.check(m.group(1))):
+            if not m:   # 根本沒帶配對碼（例如別的網站放一張指向這裡的圖）：不算「猜錯」，也不會害她被鎖
+                return err(401, "token", "配對碼不對：看一下錄音室視窗裡現在的配對碼。")
+            if len(st.fails) > 30:
+                return err(429, "slow_down", "配對碼錯太多次了，等一分鐘再試。")
             st.fails.append(now)
             return err(401, "token", "配對碼不對：看一下錄音室視窗裡現在的配對碼。")
         if req.method == "POST" and path == "/jobs":

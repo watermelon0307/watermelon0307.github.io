@@ -62,8 +62,20 @@ def test_page_itself_needs_no_token_and_has_no_secrets(client):
 def test_too_many_wrong_tokens_slow_down(client):
     for _ in range(31):
         client.get("/health", headers={"Authorization": "Bearer nope"})
-    r = client.get("/health", headers=client.H)
+    r = client.get("/health", headers={"Authorization": "Bearer nope-again"})
     assert r.status_code == 429 and r.json()["error"] == "slow_down"
+    # 對的配對碼不受影響：別人亂試，不會把她自己的錄音室頁面鎖住
+    assert client.get("/health", headers=client.H).status_code == 200
+
+
+def test_requests_without_token_do_not_lock_her_out(client):
+    # 例如別的網站放一張 <img src="http://127.0.0.1:9011/health">：沒帶配對碼，不算猜錯
+    for _ in range(40):
+        assert client.get("/health").status_code == 401
+    assert len(client.studio.fails) == 0
+    r = client.get("/health", headers={"Authorization": "Bearer wrong"})
+    assert r.status_code == 401
+    assert client.get("/health", headers=client.H).status_code == 200
 
 
 def test_reset_token_invalidates_old(client):
