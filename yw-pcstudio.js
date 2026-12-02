@@ -1,70 +1,64 @@
 /* 餘溫 WARMTH · 家裡的錄音室（翻唱最佳品質）—— window.YWPCStudio
 
-   她的 Windows＋NVIDIA 電腦上跑著「餘溫錄音室」（tools/pc-studio），iPhone 經 Tailscale 的 https 網址找到它：
+   她的 Windows＋NVIDIA 電腦上有「餘溫錄音室」（tools/pc-studio），但電腦很少開、iPhone 也不裝 Tailscale，
+   所以 iPhone 不直接連電腦，而是用她自己 Supabase 專案裡的「雲端信箱」（supabase/functions/studio）：
      選一首歌 → 選角色（參考音：用 TA 的 ElevenLabs 聲音念一段，存在這台裝置重用）→ 移調（依 TA 的性別建議）
-     → 勾「只供個人聆聽」→ 先試聽 30 秒 → 整首 → 播放 → 存在這台裝置（IndexedDB，不能分享、不能下載）
-   電腦沒開、連不到：老實說原因，給「改用雲端」的退路（試唱實驗；之後的雲端翻唱可以接 setCloudFallback）。
+     → 勾「只供個人聆聽」→ 放進信箱（先試聽 30 秒，再整首）→ 電腦開機時自己拿去做、放回來
+     → 下次打開就看得到 → 播放 → 存在這台裝置（IndexedDB，不能分享、不能下載）→ 信箱裡的檔案同時刪掉
+   電腦很少開：畫面老實說「電腦上次開機是什麼時候」「電腦開機後才會開始做」，並給「改用雲端」的退路
+   （試唱實驗；之後的雲端翻唱可以接 setCloudFallback）。
 
    規矩
-   ・配對碼只存在這台裝置（localStorage warmth.pcstudio），只送給她自己填的錄音室網址；不寫進任何紀錄。
-   ・網站是 https：錄音室網址必須是 https（tailscale serve 給的 https://….ts.net），http 只允許 localhost。
+   ・信箱只有她的帳號讀得到：每個請求帶餘溫的登入憑證（YowenID.accessToken）；沒登入就老實說要先登入。
+   ・檔案用信箱發的簽名網址直接傳到她的私人 Storage（XMLHttpRequest，拿得到真的上傳進度）；其他時候不畫假的進度條。
    ・聽結果用 <audio>（靜音鍵不會把它消音），不用 Web Audio；播放鍵一定是她按的（iPhone 的手勢規則）。
    ・做好的歌標 private：沒有下載連結、不呼叫 navigator.share、<audio> 不顯示原生控制列。
-   ・存好以後立刻請電腦刪掉那個工作；換下一首時，上一個沒存的也刪。
-   ・上傳用 XMLHttpRequest（拿得到真的上傳進度）；其他時候不畫假的進度條：電腦說得出比例才畫。
+   ・存好以後立刻請信箱刪掉那個工作（連同檔案）；沒存的，信箱 7 天後也會自己刪。
 
    介面
      YWPCStudio.open({ characterId })   打開「家裡的錄音室」
      YWPCStudio.close()
-     YWPCStudio.status()                → Promise<{ paired, ok, health?, error? }>（不開畫面，給唱歌卡片判斷要不要顯示入口）
-     YWPCStudio.paired()                → 這台裝置有沒有配對過
-     YWPCStudio.setCloudFallback(fn)    電腦連不到時「改用雲端」要做的事（沒設就打開試唱實驗）
+     YWPCStudio.status()                → Promise<{ ok, reason?, pc: { seen, online, lastSeen, name }, waiting, running, done }>（不開畫面；給唱歌卡片判斷）
+     YWPCStudio.setCloudFallback(fn)    「改用雲端」要做的事（沒設就打開試唱實驗）
      YWPCStudio.covers()                → Promise<[{ id, title, characterName, seconds, size, createdAt, mode }]>（不含音檔）
    事件（document）：yw-pcstudio-cloud（cancelable；detail.reason）——按「改用雲端」時先發，有人 preventDefault 就不開試唱實驗。
-   深連結：https://watermelon0307.github.io/#pcstudio?u=<錄音室網址>&t=<配對碼>（電腦上配對頁的 QR 碼）——一載入就讀走並從網址列清掉。 */
+   入口：https://watermelon0307.github.io/?pcstudio 或 #pcstudio（外殼準備好就打開；可以加到主畫面當捷徑）。 */
 (function () {
   'use strict';
   if (window.YWPCStudio) return;
 
-  var VERSION = '1.0.0';
+  var VERSION = '2.0.0';
   var LS = 'warmth.pcstudio';
   var DBN = 'warmth-pcstudio';
   var REF_VER = 1;
   var REF_TEXT = '嗯，我在。今天過得怎麼樣？不管發生什麼事，你都可以慢慢跟我說，我會一直在這裡，聽你把每一句話說完。累了就停下來休息一下，沒關係的。晚一點，我們一起聽首歌，好不好？';
   var REDUCED = (function () { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
-  var STEPS = [['upload', '上傳'], ['queue', '排隊'], ['separate', '分離'], ['convert', '換聲'], ['mix', '混音']];
+  var STEPS = [['upload', '放進信箱'], ['wait', '等電腦'], ['separate', '分離'], ['convert', '換聲'], ['mix', '混音']];
+  var INSTALL = 'https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/pc-studio/README.md';
 
   // ---------------------------------------------------------------- 小工具
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function mmss(s) { s = Math.max(0, Math.round(+s || 0)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
   function mb(n) { return (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB'; }
   function took(s) { s = Math.round(+s || 0); return s < 60 ? s + ' 秒' : Math.floor(s / 60) + ' 分' + (s % 60 ? ' ' + (s % 60) + ' 秒' : ''); }
+  function ago(ms) {
+    if (!ms) return '';
+    var s = Math.max(0, (Date.now() - ms) / 1000);
+    if (s < 90) return '剛剛';
+    if (s < 3600) return Math.round(s / 60) + ' 分鐘前';
+    if (s < 86400) return Math.round(s / 3600) + ' 小時前';
+    var d = Math.round(s / 86400);
+    return d === 1 ? '昨天' : d < 30 ? d + ' 天前' : new Date(ms).toLocaleDateString('zh-TW', { month: 'long', day: 'numeric' });
+  }
   function semiLabel(v) {
     if (v === 'auto') return '讓電腦決定';
     v = +v || 0;
     if (!v) return '原調';
     var a = Math.abs(v);
-    return (v < 0 ? '降 ' : '升 ') + a + (a === 12 ? '（一個八度）' : '');
+    return a === 12 ? (v < 0 ? '降一個八度' : '升一個八度') : (v < 0 ? '降 ' : '升 ') + a + ' 個半音';
   }
   function lsGet() { try { var o = JSON.parse(localStorage.getItem(LS) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
   function lsSet(patch) { var o = lsGet(); Object.keys(patch).forEach(function (k) { if (patch[k] === undefined) delete o[k]; else o[k] = patch[k]; }); try { localStorage.setItem(LS, JSON.stringify(o)); } catch (e) { /* 私密瀏覽：這次用完就算了 */ } return o; }
-
-  function normUrl(u) {
-    u = String(u || '').trim();
-    if (!u) return '';
-    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(u)) u = 'https://' + u.replace(/^\/+/, '');
-    try {
-      var x = new URL(u);
-      if (!/^https?:$/.test(x.protocol) || !x.hostname || x.username || x.password) return '';
-      return x.protocol + '//' + x.host;
-    } catch (e) { return ''; }
-  }
-  function isLocal(u) { try { return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(u).hostname); } catch (e) { return false; } }
-  function isInsecure(u) { try { return location.protocol === 'https:' && new URL(u).protocol === 'http:' && !isLocal(u); } catch (e) { return false; } }
-  function normToken(t) {
-    var s = String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    return s.length === 12 ? s.slice(0, 4) + '-' + s.slice(4, 8) + '-' + s.slice(8) : s;
-  }
   function genderOf(c) {
     var g = String((c && c.data && c.data.gender) || '');
     return /男|male|^m$/i.test(g) ? 'm' : /女|female|^f$/i.test(g) ? 'f' : '?';
@@ -75,6 +69,11 @@
     if (charG === 'm' && origG === 'f') return { v: -12, why: 'TA 是男生、原唱是女生：低一個八度唱，伴奏不動。' };
     if (charG === 'f' && origG === 'm') return { v: 12, why: 'TA 是女生、原唱是男生：高一個八度唱，伴奏不動。' };
     return { v: 0, why: '跟原唱同一個音域，照原調唱。' };
+  }
+  function extType(blob, name) {
+    var t = blob && blob.type || '';
+    if (t) return t;
+    return /\.mp3$/i.test(name || '') ? 'audio/mpeg' : /\.(m4a|mp4|aac)$/i.test(name || '') ? 'audio/mp4' : /\.wav$/i.test(name || '') ? 'audio/wav' : 'application/octet-stream';
   }
 
   // ---------------------------------------------------------------- IndexedDB（參考音、做好的歌）
@@ -111,30 +110,77 @@
   function dbDel(store, key) { return tx(store, 'readwrite', function (s) { return s.delete(key); }); }
   function dbAll(store) { return tx(store, 'readonly', function (s) { return s.getAll(); }); }
 
-  // ---------------------------------------------------------------- 連錄音室
-  function conn() { var o = lsGet(); return { url: normUrl(o.url), token: normToken(o.token) }; }
-  function apiErr(kind, extra) { var e = new Error(kind); e.kind = kind; if (extra) Object.keys(extra).forEach(function (k) { e[k] = extra[k]; }); return e; }
-  /** 打錄音室。回 Response；連不到丟 kind＝offline，網址不是 https 丟 insecure */
-  function api(path, opt) {
-    opt = opt || {};
-    var c = opt.conn || conn();
-    if (!c.url) return Promise.reject(apiErr('nourl'));
-    if (isInsecure(c.url)) return Promise.reject(apiErr('insecure'));
-    var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, opt.timeout || 10000);
-    if (opt.signal) { if (opt.signal.aborted) ctl.abort(); else opt.signal.addEventListener('abort', function () { ctl.abort(); }); }
-    return window.fetch(c.url + path, { method: opt.method || 'GET', headers: { Authorization: 'Bearer ' + c.token }, mode: 'cors', credentials: 'omit', cache: 'no-store', signal: ctl.signal })
-      .then(function (r) { clearTimeout(timer); return r; }, function (e) { clearTimeout(timer); throw apiErr(opt.signal && opt.signal.aborted ? 'aborted' : 'offline', { cause: String(e && e.message || e) }); });
+  // ---------------------------------------------------------------- 雲端信箱（她自己的 Supabase：Edge Function「studio」）
+  function authCfg() { var c = null; try { c = window.YOWEN_AUTH_CONFIG; } catch (e) { c = null; } return c || null; }
+  function boxCfg() {
+    var t = window.__wt || {};
+    if (t.studioBase) return { url: String(t.studioBase).replace(/\/+$/, ''), key: t.studioKey || 'test-key' };   // 測試用
+    var a = authCfg();
+    return a && a.supabaseUrl ? { url: String(a.supabaseUrl).replace(/\/+$/, '') + '/functions/v1/studio', key: String(a.supabasePublishableKey || a.supabaseAnonKey || '') } : null;
   }
-  function readJson(r) { return r.json().catch(function () { return {}; }); }
-  /** 測試連線：回 health；失敗丟 kind＝offline｜token｜notstudio｜insecure｜nourl｜server */
-  function check(c) {
-    return api('/health', { conn: c, timeout: 8000 }).then(function (r) {
-      return readJson(r).then(function (j) {
-        if (r.ok && j.app === 'warmth-studio') return j;
-        if (j && j.app === 'warmth-studio') throw apiErr(r.status === 401 ? 'token' : r.status === 429 ? 'slow' : 'server', { status: r.status, msg: j.msg });
-        throw apiErr('notstudio', { status: r.status });
-      });
+  function storedToken() {
+    try {
+      var s = JSON.parse(localStorage.getItem('yowen_supabase_auth_v1') || 'null');
+      var t = s && (s.access_token || (s.currentSession && s.currentSession.access_token));
+      return t ? String(t) : '';
+    } catch (e) { return ''; }
+  }
+  function token() {
+    var t = window.__wt;
+    if (t && 'studioToken' in t) return Promise.resolve(String(t.studioToken || ''));   // 測試用
+    try {
+      var Y = window.YowenID;   // 外殼的登入元件會在快過期時換新的
+      if (Y && typeof Y.accessToken === 'function') return Promise.resolve(Y.accessToken()).then(function (x) { return x || storedToken(); }, storedToken);
+    } catch (e) { /* 略過 */ }
+    return Promise.resolve(storedToken());
+  }
+  function apiErr(kind, extra) { var e = new Error(kind); e.kind = kind; if (extra) Object.keys(extra).forEach(function (k) { e[k] = extra[k]; }); return e; }
+  /** 打信箱：回 { status, j }；失敗丟 kind＝nologin｜missing｜setup｜offline｜rate｜server（帶 msg、code） */
+  function box(path, opt) {
+    opt = opt || {};
+    var c = boxCfg();
+    if (!c) return Promise.reject(apiErr('missing'));
+    return token().then(function (t) {
+      if (!t) throw apiErr('nologin');
+      var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, opt.timeout || 15000);
+      var h = { Authorization: 'Bearer ' + t, apikey: c.key };
+      if (opt.json !== undefined) h['Content-Type'] = 'application/json';
+      return window.fetch(c.url + path, { method: opt.method || 'GET', headers: h, body: opt.json !== undefined ? JSON.stringify(opt.json) : undefined, mode: 'cors', credentials: 'omit', cache: 'no-store', signal: ctl.signal })
+        .then(function (r) {
+          clearTimeout(timer);
+          return r.json().catch(function () { return null; }).then(function (j) {
+            if (r.ok) return { status: r.status, j: j || {} };
+            var code = j && j.code || '', msg = j && j.error || '';
+            if (r.status === 401) throw apiErr('nologin', { msg: msg });
+            if (r.status === 404 && !code) throw apiErr('missing');
+            if (r.status === 503 && /^no_/.test(code)) throw apiErr('setup', { code: code, msg: msg });
+            if (r.status === 429) throw apiErr('rate', { code: code, msg: msg });
+            throw apiErr(r.status === 404 ? 'gone' : 'server', { status: r.status, code: code, msg: msg });
+          });
+        }, function (e) { clearTimeout(timer); throw apiErr('offline', { cause: String(e && e.message || e) }); });
     });
+  }
+  /** 把檔案 PUT 到信箱發的簽名網址（XMLHttpRequest：拿得到上傳進度） */
+  function putFile(url, blob, name, onprog) {
+    var c = boxCfg() || {};
+    return new Promise(function (res, rej) {
+      var x = new XMLHttpRequest();
+      if (S) S.xhr = x;
+      x.open('PUT', url);
+      x.setRequestHeader('Content-Type', extType(blob, name));
+      x.setRequestHeader('x-upsert', 'true');
+      if (c.key) x.setRequestHeader('apikey', c.key);
+      x.timeout = 20 * 60 * 1000;
+      x.upload.onprogress = function (e) { if (e.lengthComputable && onprog) onprog(e.loaded); };
+      x.onload = function () { if (S && S.xhr === x) S.xhr = null; if (x.status >= 200 && x.status < 300) res(); else rej(apiErr(x.status === 413 ? 'toobig' : 'upload', { status: x.status })); };
+      x.onerror = x.ontimeout = function () { if (S && S.xhr === x) S.xhr = null; rej(apiErr('offline')); };
+      x.onabort = function () { rej(apiErr('aborted')); };
+      x.send(blob);
+    });
+  }
+  function pcOf(st) {
+    var p = st && st.pcs && st.pcs[0];
+    return p ? { seen: true, online: !!p.online, lastSeen: p.lastSeen, name: p.name || '', info: p.info || {} } : { seen: false, online: false };
   }
 
   // ---------------------------------------------------------------- 樣式
@@ -166,14 +212,16 @@
     '.ypc-path .g{fill:none;stroke:rgba(214,226,248,.78);stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}',
     '.ypc-path .wire{fill:none;stroke:var(--line2);stroke-width:1.2;stroke-dasharray:2 6;stroke-linecap:round}',
     '.ypc-path .flow{fill:none;stroke:var(--glow);stroke-width:1.4;stroke-linecap:round;stroke-dasharray:14 120;opacity:0}',
-    '.ypc-path[data-s=check] .flow{opacity:.9;animation:ypcFlow 1.4s linear infinite}',
-    '.ypc-path[data-s=ok] .wire{stroke:rgba(166,227,196,.55);stroke-dasharray:none}',
+    '.ypc-path[data-s=check] .f1{opacity:.9;animation:ypcFlow 1.4s linear infinite}',
+    '.ypc-path[data-s=ok] .wire,.ypc-path[data-s=away] .w1{stroke:rgba(166,227,196,.55);stroke-dasharray:none}',
+    '.ypc-path[data-s=away] .w2{stroke:rgba(174,200,245,.16)}',
     '.ypc-path[data-s=busy] .wire{stroke:rgba(174,200,245,.5);stroke-dasharray:none}',
-    '.ypc-path[data-s=busy] .flow{opacity:.95;animation:ypcFlow 2.2s linear infinite}',
+    '.ypc-path[data-s=busy] .f2{opacity:.95;animation:ypcFlow 2.2s linear infinite}',
     '.ypc-path[data-s=bad] .wire{stroke:rgba(235,196,139,.45)}',
+    '.ypc-path[data-s=away] .led{fill:#4A5672}',
     '.ypc-path .led{fill:#6F7E98}',
     '.ypc-path[data-s=ok] .led,.ypc-path[data-s=busy] .led{fill:var(--ok);filter:drop-shadow(0 0 4px rgba(166,227,196,.9))}',
-    '.ypc-path[data-s=check] .led{fill:var(--glow);animation:ypcBlink 1s ease-in-out infinite}',
+    '.ypc-path[data-s=check] .box{stroke:var(--glow);animation:ypcBlink 1s ease-in-out infinite}',
     '.ypc-path[data-s=bad] .led{fill:var(--warn)}',
     '.ypc-path .cap{font:500 10px/1 -apple-system,"PingFang TC",sans-serif;fill:var(--dim);letter-spacing:.14em}',
     '.ypc-state{margin:0 0 14px;text-align:center;font-size:13px;color:var(--sub);min-height:21px}',
@@ -223,8 +271,10 @@
     '.ypc-av{width:46px;height:46px;border-radius:50%;overflow:hidden;display:grid;place-items:center;font:600 17px/1 "Noto Serif TC",serif;background:linear-gradient(150deg,#55648F,#273258);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}',
     '.ypc-av img{width:100%;height:100%;object-fit:cover;display:block}',
     '.ypc-who span{max-width:70px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-    '.ypc-ref{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:12.5px;color:var(--sub)}',
-    '.ypc-ref .grow{flex:1;min-width:0}',
+    '.ypc-ref{margin-top:10px;font-size:12.5px;color:var(--sub);line-height:1.6}',
+    '.ypc-ref p{margin:0 0 8px}',
+    '.ypc-ref p b{color:var(--ink);font-weight:600}',
+    '.ypc-ref .ypc-row{gap:8px}',
     '.ypc-mini{position:relative;flex:none;min-height:40px;min-width:44px;padding:0 12px;border-radius:20px;font-size:12.5px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px var(--line2)}',
     '.ypc-mini input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:16px}',
     /* 分段選擇、移調 */
@@ -285,7 +335,12 @@
     '.ypc-lib .del{position:relative;flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--dim)}',
     '.ypc-lib .del svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}',
     '.ypc-empty{margin:4px 0 0;font-size:12.5px;color:var(--dim)}',
+    '.ypc-box .pp.on{background:radial-gradient(circle at 35% 30%,#E8EFFC,#AEC8F5 70%)}.ypc-box .pp.on svg{fill:#0A1024}',
+    '.ypc-box .dot{width:8px;height:8px;border-radius:50%;background:#5E6C86}',
+    '.ypc-box .dot.running{background:var(--glow);box-shadow:0 0 10px rgba(174,200,245,.8);animation:ypcBlink 1.6s ease-in-out infinite}',
+    '.ypc-box .dot.failed{background:var(--warn)}',
     '.ypc-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:18px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:var(--dim)}',
+    '.ypc-foot .ypc-link{flex:none;white-space:nowrap}',
     '.ypc-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}',
     '@keyframes ypcFade{from{opacity:0}to{opacity:1}}@keyframes ypcFadeOut{to{opacity:0}}',
     '@keyframes ypcUp{from{transform:translateY(24px) scale(.985);opacity:0}to{transform:none;opacity:1}}',
@@ -293,8 +348,9 @@
     '@keyframes ypcFlow{from{stroke-dashoffset:134}to{stroke-dashoffset:0}}',
     '@keyframes ypcBlink{0%,100%{opacity:1}50%{opacity:.35}}',
     '@media (prefers-reduced-motion:reduce){.ypc-root,.ypc-card,.ypc-root.out,.ypc-root.out .ypc-card{animation:ypcFade .16s ease both !important}',
-    '.ypc-path .flow,.ypc-chain .n.run i::after,.ypc-path .led{animation:none !important}.ypc-bar i{transition:none}}'
+    '.ypc-path .flow,.ypc-path .box,.ypc-chain .n.run i::after,.ypc-path .led,.ypc-box .dot{animation:none !important}.ypc-bar i{transition:none}}'
   ].join('');
+
   function injectCss() {
     if (document.getElementById('ypc-css')) return;
     var s = document.createElement('style'); s.id = 'ypc-css'; s.textContent = CSS; document.head.appendChild(s);
@@ -308,20 +364,21 @@
     del: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg>'
   };
   function pathSvg(s) {
-    // 左：手機；右：電腦（螢幕＋座）；中間：Tailscale 的那條線
+    // 左：手機；中：信箱（雲）；右：家裡的電腦。s＝check｜ok（電腦開著）｜away（電腦沒開）｜busy｜bad｜idle
     return '<div class="ypc-path" data-s="' + s + '" aria-hidden="true"><svg viewBox="0 0 420 78" preserveAspectRatio="xMidYMid meet">' +
-      '<rect class="g" x="96" y="16" width="22" height="38" rx="5"/><path class="g" d="M104 20h6"/>' +
-      '<path class="wire" d="M130 35 C 190 35, 230 35, 286 35"/><path class="flow" d="M130 35 C 190 35, 230 35, 286 35"/>' +
-      '<rect class="g" x="296" y="14" width="40" height="27" rx="3"/><path class="g" d="M310 41v6M302 50h28"/><circle class="led" cx="330" cy="36.5" r="2"/>' +
-      '<text class="cap" x="107" y="72" text-anchor="middle">iPhone</text><text class="cap" x="316" y="72" text-anchor="middle">家裡的電腦</text>' +
+      '<rect class="g" x="70" y="16" width="22" height="38" rx="5"/><path class="g" d="M78 20h6"/>' +
+      '<path class="wire w1" d="M104 35 H 180"/><path class="flow f1" d="M104 35 H 180"/>' +
+      '<path class="g box" d="M188 40c-6 0-9-4-9-8 0-5 4-8 8-8 1-6 6-9 11-9 6 0 10 4 11 9 5 0 9 3 9 8s-4 8-9 8z"/><path class="g" d="M192 31h20M192 31l10 6 10-6"/>' +
+      '<path class="wire w2" d="M228 35 H 302"/><path class="flow f2" d="M228 35 H 302"/>' +
+      '<rect class="g" x="312" y="14" width="40" height="27" rx="3"/><path class="g" d="M326 41v6M318 50h28"/><circle class="led" cx="346" cy="36.5" r="2"/>' +
+      '<text class="cap" x="81" y="72" text-anchor="middle">iPhone</text><text class="cap" x="203" y="72" text-anchor="middle">雲端信箱</text><text class="cap" x="332" y="72" text-anchor="middle">家裡的電腦</text>' +
       '</svg></div>';
   }
 
   // ---------------------------------------------------------------- 狀態
   var S = null;        // 打開中的畫面
-  var P = { el: null, url: '', id: '', raf: 0, which: '' };   // 播放器（整個外殼共用一個 <audio>）
+  var P = { el: null, url: '', id: '', raf: 0 };   // 播放器（整個外殼共用一個 <audio>）
   var cloudFn = null;
-  var pending = null;  // 深連結帶來的網址＋配對碼
 
   // ---------------------------------------------------------------- 播放（<audio>；一定由點擊開始）
   function audioEl() {
@@ -367,14 +424,14 @@
       '<button type="button" class="ypc-x" data-a="close" aria-label="關閉">' + IC.x + '</button></header><div class="ypc-scroll" id="ypc-body"></div><div class="ypc-live" role="status" aria-live="polite" id="ypc-live"></div>';
     root.appendChild(card);
     document.body.appendChild(root);
-    var c = conn(), saved = lsGet();
+    var saved = lsGet();
     S = {
-      root: root, card: card, body: card.querySelector('#ypc-body'), view: c.url && c.token ? 'check' : 'pair',
-      form: { url: c.url, token: c.token }, health: null, err: null, chars: null, charId: opt.characterId || saved.charId || '',
+      root: root, card: card, body: card.querySelector('#ypc-body'), view: 'check',
+      st: null, err: null, chars: null, charId: opt.characterId || saved.charId || '',
       song: null, orig: saved.orig || '', semi: null, engine: 'seedvc', rvcModel: '', pstart: null, personal: false,
-      ref: null, refBusy: false, job: null, upload: null, result: null, part: 'mix', saved: false, covers: [], poll: 0, gen: 0, prev: document.activeElement
+      ref: null, refBusy: false, job: null, meta: null, dl: null, upload: null, result: null, part: 'mix', saved: false, covers: [], poll: 0, spoll: 0, gen: 0,
+      prev: document.activeElement
     };
-    if (pending) { S.form = { url: normUrl(pending.url) || pending.url, token: normToken(pending.token) }; S.view = 'pair'; S.fromLink = true; pending = null; }
     root.addEventListener('click', onClick);
     root.addEventListener('change', onChange);
     root.addEventListener('input', onInput);
@@ -383,13 +440,12 @@
     loadCovers();
     render();
     setTimeout(function () { var x = card.querySelector('.ypc-x'); if (x) try { x.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 60);
-    if (S.view === 'check') connect(c, true);
-    else if (S.fromLink && S.form.url && S.form.token) connect(S.form, false);
+    refresh(true);
   }
   function close() {
     if (!S) return;
     var me = S; S = null;
-    clearTimeout(me.poll);
+    clearTimeout(me.poll); clearTimeout(me.spoll);
     if (me.xhr) { try { me.xhr.abort(); } catch (e) { /* 略過 */ } }
     stopAudio();
     document.removeEventListener('keydown', onKey, true);
@@ -404,35 +460,37 @@
     if (!S) return;
     if (e.key === 'Escape') { e.preventDefault(); close(); return; }
     if (e.key === 'Tab') {   // 焦點留在卡片裡
-      var f = [].slice.call(S.card.querySelectorAll('button:not([disabled]),input:not([disabled]),[tabindex]:not([tabindex="-1"])')).filter(function (x) { return x.offsetParent !== null || x.type === 'file'; });
+      var f = [].slice.call(S.card.querySelectorAll('button:not([disabled]),input:not([disabled]),a[href],[tabindex]:not([tabindex="-1"])')).filter(function (x) { return x.offsetParent !== null || x.type === 'file'; });
       if (!f.length) return;
       var i = f.indexOf(document.activeElement);
       if (e.shiftKey && (i <= 0)) { e.preventDefault(); f[f.length - 1].focus(); }
       else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
     }
   }
-  function onVis() { if (S && !document.hidden && S.view === 'job' && S.job && S.job.id) { clearTimeout(S.poll); poll(); } }
+  function onVis() {
+    if (!S || document.hidden) return;
+    if (S.view === 'job' && S.job && S.job.id) { clearTimeout(S.poll); poll(); }
+    else if (S.view === 'home') refresh(false);
+  }
 
-  // ---------------------------------------------------------------- 連線
-  function connect(c, quiet) {
+  // ---------------------------------------------------------------- 信箱狀態
+  function refresh(first) {
     if (!S) return;
     var g = ++S.gen;
-    S.view = 'check'; S.err = null; render();
-    check(c).then(function (h) {
+    clearTimeout(S.spoll);
+    if (first) { S.view = 'check'; render(); }
+    box('/status', { timeout: 12000 }).then(function (r) {
       if (!S || g !== S.gen) return;
-      lsSet({ url: c.url, token: c.token });
-      S.health = h;
-      S.view = 'home';
-      if (h.engines && h.engines.rvc && h.engines.rvc.ready) { /* 有 RVC 模型就讓她選 */ }
-      else { S.engine = 'seedvc'; }
+      S.st = r.j; S.err = null;
+      if (S.view === 'check' || S.view === 'setup' || S.view === 'offline') { S.view = 'home'; loadChars(); resume(); }
       render();
-      say('已連上家裡的電腦');
-      loadChars();
-      resume();
+      // 主畫面開著就慢慢更新（電腦可能剛開機）；做好了的會出現在「信箱」
+      S.spoll = setTimeout(function () { if (S && S.view === 'home' && !document.hidden) refresh(false); }, 20000);
     }, function (e) {
       if (!S || g !== S.gen) return;
-      S.err = e; S.view = quiet && e.kind !== 'token' && e.kind !== 'notstudio' ? 'offline' : (e.kind === 'offline' ? 'offline' : 'pair');
-      S.form = { url: c.url, token: c.token };
+      S.err = e;
+      if (S.view === 'home' && !first && e.kind === 'offline') { S.spoll = setTimeout(function () { refresh(false); }, 30000); return; }   // 主畫面上暫時斷線：先不打斷她
+      S.view = /^(nologin|missing|setup)$/.test(e.kind) ? 'setup' : 'offline';
       render();
     });
   }
@@ -498,7 +556,7 @@
   function useOwnRef(file) {
     var c = curChar();
     if (!S || !c || !file) return;
-    if (file.size > 20 * 1048576) { S.refErr = '參考音太大了（超過 20 MB）。選一段 10–30 秒的清楚人聲。'; render(); return; }
+    if (file.size > 10 * 1048576) { S.refErr = '參考音太大了（超過 10 MB）。選一段 10–30 秒的清楚人聲。'; render(); return; }
     blobSeconds(file).then(function (sec) {
       var rec = { charId: c.id, voiceKey: 'custom', blob: file, seconds: sec, createdAt: Date.now(), source: 'file', name: file.name };
       return dbPut('refs', rec).then(function () { return rec; }, function () { return rec; });
@@ -506,10 +564,11 @@
   }
 
   // ---------------------------------------------------------------- 選歌
+  function songLimit() { return ((S && S.st && S.st.limits && S.st.limits.songMB) || 50) * 1048576; }
   function pickSong(file) {
     if (!S || !file) return;
-    var lim = ((S.health && S.health.limits && S.health.limits.maxUploadMB) || 200) * 1048576;
-    if (file.size > lim) { S.songErr = '這個檔案太大了（' + mb(file.size) + '），錄音室最多收 ' + mb(lim) + '。'; render(); return; }
+    var lim = songLimit();
+    if (file.size > lim) { S.songErr = '這個檔案太大了（' + mb(file.size) + '）：雲端信箱一個檔案最多 ' + mb(lim) + '。換 mp3 或 m4a 的版本試試。'; render(); return; }
     S.songErr = '';
     S.song = { file: file, name: file.name.replace(/\.[^.]+$/, ''), size: file.size, seconds: null };
     S.pstart = null;
@@ -522,111 +581,128 @@
     });
   }
 
-  // ---------------------------------------------------------------- 送出
+  // ---------------------------------------------------------------- 放進信箱
   function semiValue() {
     var c = curChar();
     if (S.semi != null) return S.semi;
     return suggest(genderOf(c), S.orig || 'auto').v;
   }
+  function rvcModels() { var p = pcOf(S && S.st); return (p.info && p.info.rvc) || []; }
   function canSubmit() {
-    if (!S || !S.song || !S.personal || !S.health || !S.health.ready) return false;
+    if (!S || !S.song || !S.personal || !S.st) return false;
     if (S.engine === 'rvc') return !!S.rvcModel;
     return !!(curChar() && S.ref);
   }
   function submit(mode) {
     if (!canSubmit() || S.upload) return;
-    var c = curChar(), cn = conn(), prev = S.job;
-    var fd = new FormData();
-    fd.append('song', S.song.file, S.song.file.name || 'song');
-    if (S.engine === 'seedvc' && S.ref) fd.append('reference', S.ref.blob, 'reference.' + (/wav/.test(S.ref.blob.type) ? 'wav' : /mp4|m4a|aac/.test(S.ref.blob.type) ? 'm4a' : 'mp3'));
-    fd.append('mode', mode);
-    fd.append('semitones', String(semiValue()));
-    fd.append('engine', S.engine);
-    if (S.engine === 'rvc') fd.append('rvcModel', S.rvcModel);
-    if (mode === 'preview' && S.pstart != null) fd.append('previewStart', String(S.pstart));
-    fd.append('title', S.song.name.slice(0, 80));
-    // 換下一首：上一個沒存的工作請電腦刪掉
-    if (prev && prev.id && !S.saved) api('/jobs/' + prev.id, { method: 'DELETE', timeout: 6000 }).catch(function () { /* 電腦自己過幾小時也會清 */ });
-    S.result = null; S.saved = false; S.part = 'mix'; stopAudio();
-    S.meta = { title: S.song.name, charId: c ? c.id : '', charName: c ? c.name : (S.rvcModel || ''), mode: mode, semi: semiValue(), engine: S.engine, rvcModel: S.rvcModel, songSeconds: S.song.seconds };
-    S.job = null; S.upload = { loaded: 0, total: S.song.size, t0: Date.now() }; S.view = 'job'; S.err = null;
+    var c = curChar(), song = S.song, ref = S.engine === 'seedvc' ? S.ref : null;
+    var refName = ref ? 'reference.' + (/wav/.test(ref.blob.type) ? 'wav' : /mp4|m4a|aac/.test(ref.blob.type) ? 'm4a' : 'mp3') : '';
+    S.result = null; S.saved = false; S.part = 'mix'; S.dl = null; stopAudio();
+    S.meta = { title: song.name, charId: c ? c.id : '', charName: S.engine === 'rvc' ? S.rvcModel : c ? c.name : '', mode: mode, semi: semiValue(), engine: S.engine, rvcModel: S.rvcModel, songSeconds: song.seconds };
+    S.job = null; S.upload = { loaded: 0, total: song.size + (ref ? ref.blob.size : 0), t0: Date.now() }; S.view = 'job'; S.err = null;
     lsSet({ charId: S.charId, orig: S.orig || undefined });
     render();
-    var x = new XMLHttpRequest(); S.xhr = x;
-    x.open('POST', cn.url + '/jobs');
-    x.setRequestHeader('Authorization', 'Bearer ' + cn.token);
-    x.timeout = 15 * 60 * 1000;
-    x.upload.onprogress = function (e) { if (S && S.upload && e.lengthComputable) { S.upload.loaded = e.loaded; S.upload.total = e.total; paintJob(); } };
-    x.onload = function () {
-      if (!S || S.xhr !== x) return;
-      S.xhr = null;
-      var j = {}; try { j = JSON.parse(x.responseText || '{}'); } catch (e) { j = {}; }
-      if (x.status === 202 && j.id) {
-        S.upload = null; S.job = j;
-        lsSet({ job: { id: j.id, meta: S.meta, at: Date.now() } });
-        render(); poll();
-      } else {
-        S.upload = null;
-        S.err = x.status === 401 ? apiErr('token') : apiErr('refused', { status: x.status, code: j.error, msg: j.msg || '電腦沒有接受這個工作（' + x.status + '）。' });
-        S.view = x.status === 401 ? 'pair' : 'home'; render();
-      }
-    };
-    x.onerror = x.ontimeout = function () { if (!S || S.xhr !== x) return; S.xhr = null; S.upload = null; S.err = apiErr('offline'); S.view = 'offline'; render(); };
-    x.send(fd);
+    var made = null;
+    box('/jobs', { method: 'POST', json: {
+      private: true, title: song.name.slice(0, 80), charId: S.meta.charId, charName: S.meta.charName, mode: mode, semitones: semiValue(),
+      previewStart: mode === 'preview' ? S.pstart : null, engine: S.engine, rvcModel: S.rvcModel, songSeconds: song.seconds,
+      song: { name: song.file.name || 'song', size: song.size, type: extType(song.file, song.file.name) },
+      ref: ref ? { name: refName, size: ref.blob.size, type: extType(ref.blob, refName) } : null
+    } }).then(function (r) {
+      made = r.j.job;
+      var up = r.j.upload || {};
+      return putFile(up.song, song.file, song.file.name, function (n) { if (S && S.upload) { S.upload.loaded = n; paintJob(); } }).then(function () {
+        if (!ref) return null;
+        var base = song.size;
+        return putFile(up.ref, ref.blob, refName, function (n) { if (S && S.upload) { S.upload.loaded = base + n; paintJob(); } });
+      });
+    }).then(function () {
+      return box('/jobs/' + made.id + '/queue', { method: 'POST', json: {} });
+    }).then(function (r) {
+      if (!S) return;
+      S.upload = null; S.job = r.j.job;
+      lsSet({ job: { id: S.job.id, meta: S.meta, at: Date.now() } });
+      render(); say(pcOf(S.st).online ? '放進信箱了，電腦開著，馬上就會開始做' : '放進信箱了，電腦開機後才會開始做');
+      poll();
+    }).catch(function (e) {
+      if (made && made.id) box('/jobs/' + made.id, { method: 'DELETE' }).catch(function () { /* 信箱幾小時後也會清掉傳到一半的 */ });
+      if (!S) return;
+      S.upload = null; S.job = null;
+      if (e.kind === 'aborted') { S.view = 'home'; render(); return; }
+      S.err = e.kind === 'nologin' || e.kind === 'missing' || e.kind === 'setup' ? e : apiErr('refused', { msg: e.kind === 'offline' ? '網路斷了，沒有放進信箱。再送一次。' : e.kind === 'toobig' ? '檔案太大，信箱收不下（最多 50 MB）。' : e.msg || '信箱沒有收下這首（' + (e.status || e.kind) + '）。' });
+      S.view = S.err.kind === 'refused' ? 'home' : 'setup'; render();
+    });
   }
   function resume() {
     var o = lsGet().job;
     if (!S || !o || !o.id || S.job || S.upload) return;
-    api('/jobs/' + o.id, { timeout: 8000 }).then(function (r) {
-      if (!S) return null;
-      if (r.status === 404) { lsSet({ job: undefined }); return null; }
-      return r.ok ? r.json() : null;
-    }).then(function (j) {
-      if (!S || !j || S.job || S.upload) return;
-      S.job = j; S.meta = o.meta || {}; S.view = 'job';
+    box('/jobs/' + o.id, { timeout: 10000 }).then(function (r) {
+      if (!S || S.job || S.upload) return;
+      S.job = r.j.job; S.dl = r.j.downloads || null; S.meta = o.meta || {}; S.view = 'job';
       render();
-      if (j.state === 'done') fetchResult(); else poll();
-    }, function () { /* 連不到就算了，主畫面已經顯示狀態 */ });
+      if (S.job.status === 'done') fetchResult(); else poll();
+    }, function (e) { if (e.kind === 'gone') lsSet({ job: undefined }); });
+  }
+  function openJob(j) {
+    if (!S || !j) return;
+    clearTimeout(S.poll);
+    stopAudio();
+    S.job = j; S.dl = null; S.result = null; S.saved = false; S.part = 'mix'; S.err = null;
+    S.meta = { title: j.title, charId: j.opts.charId, charName: j.opts.charName, mode: j.opts.mode, semi: j.opts.semitones, engine: j.opts.engine, rvcModel: j.opts.rvcModel, origin: j.origin };
+    if (j.origin === 'phone') lsSet({ job: { id: j.id, meta: S.meta, at: Date.now() } });
+    S.view = 'job'; render(); poll();
   }
   var misses = 0;
+  function pollDelay(j) {
+    if (j.status === 'running' || j.status === 'uploading') return 3000;
+    return pcOf(S.st).online ? 5000 : 15000;   // 電腦沒開：慢慢看就好（回到畫面時會馬上再看一次）
+  }
   function poll() {
     if (!S || !S.job || !S.job.id) return;
     clearTimeout(S.poll);
     var id = S.job.id;
-    api('/jobs/' + id, { timeout: 8000 }).then(function (r) {
-      if (!S || !S.job || S.job.id !== id) return null;
-      if (r.status === 404) { S.err = apiErr('gone'); S.job = null; lsSet({ job: undefined }); S.view = 'home'; render(); return null; }
-      if (r.status === 401) { S.err = apiErr('token'); S.view = 'pair'; render(); return null; }
-      return r.json();
-    }).then(function (j) {
-      if (!S || !j || !S.job || S.job.id !== j.id) return;
+    box('/jobs/' + id, { timeout: 12000 }).then(function (r) {
+      if (!S || !S.job || S.job.id !== id) return;
       misses = 0;
-      S.job = j;
-      if (j.state === 'done') { paintJob(); fetchResult(); return; }
-      if (j.state === 'failed' || j.state === 'cancelled') { lsSet({ job: undefined }); render(); return; }
+      S.job = r.j.job; S.dl = r.j.downloads || null;
+      if (S.job.status === 'done') { paintJob(); fetchResult(); return; }
+      if (S.job.status === 'failed') { lsSet({ job: undefined }); render(); return; }
       paintJob();
-      S.poll = setTimeout(poll, j.state === 'queued' ? 2000 : 1200);
-    }, function () {
+      if (S.job.status === 'queued' && !pcOf(S.st).online) box('/status', { timeout: 10000 }).then(function (x) { if (S) { S.st = x.j; paintJob(); } }, function () {});
+      S.poll = setTimeout(poll, pollDelay(S.job));
+    }, function (e) {
       if (!S) return;
+      if (e.kind === 'gone') { S.err = apiErr('gone'); S.job = null; lsSet({ job: undefined }); S.view = 'home'; refresh(false); render(); return; }
+      if (e.kind === 'nologin') { S.err = e; S.view = 'setup'; render(); return; }
       misses++;
-      if (misses >= 8) { S.err = apiErr('lost'); paintJob(); }
-      S.poll = setTimeout(poll, Math.min(10000, 1200 * misses));
+      if (misses >= 4) { S.err = apiErr('lost'); paintJob(); }
+      S.poll = setTimeout(poll, Math.min(30000, 3000 * misses));
     });
   }
-  function fetchPart(part) {
-    var id = S.job.id;
-    return api('/jobs/' + id + '/result?part=' + part, { timeout: 120000 }).then(function (r) {
+  function getBlob(url) {
+    return window.fetch(url, { cache: 'no-store', credentials: 'omit' }).then(function (r) {
       if (!r.ok) throw apiErr('result', { status: r.status });
       return r.blob();
-    }).then(function (b) { return b.type ? b : new Blob([b], { type: 'audio/mp4' }); });
+    }).then(function (b) { return b.type && /audio|mp4/.test(b.type) ? b : new Blob([b], { type: 'audio/mp4' }); }, function (e) { throw e.kind ? e : apiErr('result'); });
+  }
+  function fetchPart(part) {
+    var j = S.job;
+    var go = function () { if (!S.dl || !S.dl[part]) throw apiErr('result'); return getBlob(S.dl[part]); };
+    try {
+      return go().catch(function () {   // 簽名網址過期了：再拿一次新的
+        return box('/jobs/' + j.id).then(function (r) { if (S) S.dl = r.j.downloads || null; return go(); });
+      });
+    } catch (e) {
+      return box('/jobs/' + j.id).then(function (r) { if (S) S.dl = r.j.downloads || null; return go(); });
+    }
   }
   function fetchResult() {
     if (!S || !S.job) return;
     var j = S.job;
-    S.result = { loading: true }; render();
+    S.result = { loading: true }; paintJob();
     fetchPart('mix').then(function (blob) {
       if (!S || !S.job || S.job.id !== j.id) return;
-      S.result = { mix: blob, vocals: null, seconds: j.seconds, jobId: j.id };
+      S.result = { mix: blob, vocals: null, seconds: j.result && j.result.seconds, jobId: j.id };
       S.view = 'result'; render(); say('做好了，按播放聽聽看');
     }, function (e) {
       if (!S) return;
@@ -635,20 +711,23 @@
   }
   function cancelJob() {
     if (!S) return;
-    if (S.xhr) { try { S.xhr.abort(); } catch (e) { /* 略過 */ } S.xhr = null; S.upload = null; S.view = 'home'; render(); say('已經停了'); return; }
+    if (S.upload) { if (S.xhr) { try { S.xhr.abort(); } catch (e) { /* 略過 */ } S.xhr = null; } S.upload = null; S.view = 'home'; render(); say('已經停了'); return; }
     var j = S.job;
     clearTimeout(S.poll);
     S.job = null; lsSet({ job: undefined });
-    S.view = 'home'; S.note = '已經停了，電腦上的檔案也刪了。'; render();
-    if (j && j.id) api('/jobs/' + j.id, { method: 'DELETE', timeout: 8000 }).catch(function () { if (S) { S.note = '已經停了；電腦現在連不到，它會在幾小時內自己刪掉檔案。'; render(); } });
+    S.view = 'home'; S.note = j && j.status === 'running' ? '已經取消了：電腦下一次回報進度時就會停，信箱裡的檔案也刪了。' : '已經從信箱拿掉了，檔案也刪了。'; render();
+    if (j && j.id) box('/jobs/' + j.id, { method: 'DELETE' }).then(function () { refresh(false); }, function () { if (S) { S.note = '現在連不到雲端信箱：沒有取消成功，等一下再按一次。'; render(); } });
+  }
+  function deleteBoxJob(id, after) {
+    return box('/jobs/' + id, { method: 'DELETE' }).then(function () { if (after) after(); refresh(false); }, function () { if (S) { S.note = '現在連不到雲端信箱，等一下再試。'; render(); } });
   }
   function save() {
     if (!S || !S.result || !S.result.mix || S.saved || S.saving) return;
     S.saving = true; paintResult();
-    var m = S.meta || {}, j = S.job || {};
+    var m = S.meta || {}, j = S.job || {}, res = j.result || {};
     var rec = { id: 'cover_' + Date.now().toString(36), title: m.title || j.title || '翻唱', characterId: m.charId || '', characterName: m.charName || '',
-      mode: j.mode || m.mode, semitones: j.semitonesUsed != null ? j.semitonesUsed : m.semi, engine: j.engine || m.engine, rvcModel: j.rvcModel || '',
-      seconds: j.seconds || S.result.seconds || null, size: S.result.mix.size, createdAt: Date.now(), private: true, source: 'pc-studio', blob: S.result.mix };
+      mode: (j.opts && j.opts.mode) || m.mode, semitones: res.semitonesUsed != null ? res.semitonesUsed : m.semi, engine: (j.opts && j.opts.engine) || m.engine, rvcModel: (j.opts && j.opts.rvcModel) || '',
+      seconds: res.seconds || S.result.seconds || null, size: S.result.mix.size, createdAt: Date.now(), private: true, source: 'pc-studio', origin: j.origin || 'phone', blob: S.result.mix };
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); } catch (e) { /* 略過 */ }
     dbPut('covers', rec).then(function () {
       if (!S) return;
@@ -656,8 +735,8 @@
       loadCovers();
       lsSet({ job: undefined });
       paintResult(); say('已存在這台裝置');
-      // 存好了：請電腦把這個工作的檔案刪掉
-      if (j.id) api('/jobs/' + j.id, { method: 'DELETE', timeout: 8000 }).then(function () { if (S) { S.pcGone = true; paintResult(); } }, function () { /* 電腦幾小時後也會自己清 */ });
+      // 存好了：請信箱把這個工作和檔案刪掉
+      if (j.id) box('/jobs/' + j.id, { method: 'DELETE' }).then(function () { if (S) { S.boxGone = true; paintResult(); } }, function () { /* 信箱 7 天後也會自己清 */ });
     }, function (e) {
       if (!S) return;
       S.saving = false;
@@ -673,8 +752,9 @@
     }, function () { return []; });
   }
   function cloud() {
-    var ev; try { ev = new CustomEvent('yw-pcstudio-cloud', { cancelable: true, detail: { reason: S && S.err ? S.err.kind : '' } }); } catch (e) { ev = null; }
-    if (cloudFn) { close(); try { cloudFn({ reason: ev && ev.detail.reason }); } catch (e) { /* 略過 */ } return; }
+    var reason = S && S.err ? S.err.kind : S && S.st && !pcOf(S.st).online ? 'pc_off' : '';
+    var ev; try { ev = new CustomEvent('yw-pcstudio-cloud', { cancelable: true, detail: { reason: reason } }); } catch (e) { ev = null; }
+    if (cloudFn) { close(); try { cloudFn({ reason: reason }); } catch (e) { /* 略過 */ } return; }
     if (ev && !document.dispatchEvent(ev)) { close(); return; }
     close();
     try {
@@ -692,16 +772,7 @@
     var a = b.getAttribute('data-a'), v = b.getAttribute('data-v');
     switch (a) {
       case 'close': close(); break;
-      case 'connect': {
-        var u = normUrl(S.form.url), t = normToken(S.form.token);
-        S.form = { url: u || S.form.url, token: t };
-        if (!u) { S.err = apiErr('badurl'); render(); return; }
-        if (t.replace(/-/g, '').length !== 12) { S.err = apiErr('badtoken'); render(); return; }
-        connect({ url: u, token: t }, false); break;
-      }
-      case 'retry': connect(conn(), false); break;
-      case 'edit': S.view = 'pair'; S.err = null; S.form = conn(); render(); break;
-      case 'forget': lsSet({ url: undefined, token: undefined, job: undefined }); S.form = { url: '', token: '' }; S.health = null; S.view = 'pair'; S.err = null; render(); break;
+      case 'retry': refresh(true); break;
       case 'cloud': cloud(); break;
       case 'char': S.charId = v; S.semi = null; S.ref = null; S.refErr = ''; render(); loadRef(); break;
       case 'orig': S.orig = v; S.semi = null; render(); break;
@@ -715,12 +786,22 @@
       case 'playref': if (S.ref) { playBlob('ref:' + S.ref.charId, S.ref.blob); paintSoon(); } break;
       case 'go': submit(v === 'full' ? 'full' : 'preview'); break;
       case 'stop': cancelJob(); break;
-      case 'back': S.view = 'home'; S.err = null; render(); break;
-      case 'again': S.view = 'home'; S.job = null; S.result = null; S.err = null; render(); break;
+      case 'back': S.view = 'home'; S.err = null; S.job = null; refresh(false); render(); break;
+      case 'again': S.view = 'home'; S.job = null; S.result = null; S.err = null; refresh(false); render(); break;
       case 'full': if (S.song) submit('full'); else { S.view = 'home'; render(); } break;
       case 'play': if (S.result) { var blob = S.part === 'vocals' ? S.result.vocals : S.result.mix; if (blob) { playBlob('res:' + S.result.jobId + ':' + S.part, blob); paintSoon(); } } break;
       case 'part': switchPart(v); break;
       case 'save': save(); break;
+      case 'retryres': S.err = null; fetchResult(); break;
+      case 'bopen': { var jb = ((S.st && S.st.jobs) || []).filter(function (x) { return x.id === v; })[0]; if (jb) openJob(jb); break; }
+      case 'bdel': {
+        var jd = ((S.st && S.st.jobs) || []).filter(function (x) { return x.id === v; })[0];
+        if (!jd) break;
+        var live = jd.status === 'queued' || jd.status === 'running' || jd.status === 'uploading';
+        if (!window.confirm(live ? '取消「' + jd.title + '」？' + (jd.status === 'running' ? '電腦下一次回報進度時就會停。' : '') : '從信箱刪掉「' + jd.title + '」？' + (jd.status === 'done' ? '還沒存的話就聽不到了。' : ''))) break;
+        deleteBoxJob(v, function () { if (lsGet().job && lsGet().job.id === v) lsSet({ job: undefined }); say('刪掉了'); });
+        break;
+      }
       case 'libplay': {
         var it = S.covers.filter(function (x) { return x.id === v; })[0];
         if (it) { playBlob('lib:' + it.id, it.blob); paintSoon(); }
@@ -748,11 +829,11 @@
       if (wasPlaying && blob) playBlob('res:' + S.result.jobId + ':' + p, blob, t);
     };
     if (p === 'vocals' && !S.result.vocals) {
-      if (!S.job || (S.saved && S.pcGone)) { S.part = 'mix'; say('電腦上的檔案已經刪了，只剩混好的版本。'); paintResult(); return; }
+      if (!S.job || S.boxGone) { S.part = 'mix'; say('信箱裡的檔案已經刪了，只剩混好的版本。'); paintResult(); return; }
       stopAudio();
       S.result.vocalsLoading = true; paintResult();
       fetchPart('vocals').then(function (b) { if (!S || !S.result) return; S.result.vocals = b; S.result.vocalsLoading = false; go(b); },
-        function () { if (!S || !S.result) return; S.result.vocalsLoading = false; S.part = 'mix'; say('只聽人聲的版本拿不到（電腦連不到）。'); paintResult(); });
+        function () { if (!S || !S.result) return; S.result.vocalsLoading = false; S.part = 'mix'; say('只聽人聲的版本拿不到。'); paintResult(); });
       return;
     }
     stopAudio();
@@ -770,19 +851,23 @@
   function onInput(e) {
     if (!S) return;
     var t = e.target;
-    if (t.matches('[data-f=url]')) S.form.url = t.value;
-    else if (t.matches('[data-f=token]')) S.form.token = t.value;
-    else if (t.matches('[data-f=pstart]')) { S.pstart = +t.value; var l = S.card.querySelector('#ypc-pst'); if (l) l.textContent = mmss(S.pstart) + ' – ' + mmss(S.pstart + 30); }
+    if (t.matches('[data-f=pstart]')) { S.pstart = +t.value; var l = S.card.querySelector('#ypc-pst'); if (l) l.textContent = mmss(S.pstart) + ' – ' + mmss(S.pstart + 30); }
     else if (t.matches('[data-f=seek]')) { if (P.el && isFinite(P.el.duration)) { P.el.currentTime = +t.value * P.el.duration / 1000; paintTime(); } }
   }
 
   // ---------------------------------------------------------------- 畫面
   function setSub(t) { var s = S && S.card.querySelector('#ypc-sub'); if (s) s.textContent = t; }
+  function pcLine(st) {
+    var p = pcOf(st);
+    if (!p.seen) return '還沒有電腦來過信箱';
+    if (p.online) return (p.name || '家裡的電腦') + ' 開著';
+    return '電腦上次開機：' + ago(p.lastSeen);
+  }
   function render() {
     if (!S) return;
     var h = '';
-    if (S.view === 'pair') h = viewPair();
-    else if (S.view === 'check') h = pathSvg('check') + '<p class="ypc-state">正在找你家裡的電腦…</p>';
+    if (S.view === 'setup') h = viewSetup();
+    else if (S.view === 'check') h = pathSvg('check') + '<p class="ypc-state">正在看雲端信箱…</p>';
     else if (S.view === 'offline') h = viewOffline();
     else if (S.view === 'home') h = viewHome();
     else if (S.view === 'job') h = viewJob();
@@ -791,58 +876,68 @@
     S.body.innerHTML = h;
     S.body.scrollTop = S.view === S.lastView ? keep : 0;
     S.lastView = S.view;
-    setSub(S.view === 'home' || S.view === 'job' || S.view === 'result' ? (S.health && S.health.gpu ? S.health.gpu.name : '已連上') : '在你的電腦上，把歌換成 TA 的聲音');
+    setSub(S.st && (S.view === 'home' || S.view === 'job' || S.view === 'result') ? pcLine(S.st) : '在你的電腦上，把歌換成 TA 的聲音');
     if (S.view === 'job') paintJob();
     if (S.view === 'result') paintResult();
     if (S.view === 'home') paintLib();
   }
-  function errText(e) {
-    if (!e) return '';
-    switch (e.kind) {
-      case 'badurl': return '網址看起來不對。要像 <b>https://你的電腦.tailxxxx.ts.net</b>（在電腦的配對頁上）。';
-      case 'badtoken': return '配對碼是 12 個字（像 K7QM-2XPR-9HDT），在電腦的配對頁上。';
-      case 'insecure': return '這是 <b>http</b> 網址：餘溫是 https 網站，iPhone 只肯連 <b>https</b> 的網址。請用電腦配對頁上那個 <b>https://….ts.net</b>（它是 tailscale serve 給的）。';
-      case 'token': return '配對碼不對：電腦上的配對碼可能重設過了。看電腦的配對頁，輸入現在的配對碼。';
-      case 'slow': return '配對碼錯太多次了，電腦要你等一分鐘再試。';
-      case 'notstudio': return '這個網址有回應，但不是餘溫錄音室。確認是電腦配對頁上的那個網址。';
-      case 'server': return '電腦的錄音室回了錯誤' + (e.msg ? '：' + esc(e.msg) : '。') + '重新啟動錄音室試試。';
-      case 'offline': return '';
-      default: return '';
+  function viewSetup() {
+    var e = S.err || {}, out = pathSvg('bad');
+    if (e.kind === 'nologin') {
+      out += '<p class="ypc-state"><span class="bad">要先登入餘溫帳號</span></p>' +
+        '<div class="ypc-note">雲端信箱放在你自己的 Supabase 專案裡，只有你的帳號讀得到，所以要先登入（不是示範帳號）。電腦上的錄音室也要用<b>同一個帳號</b>登入一次。' + (e.msg ? '<br>' + esc(e.msg) : '') + '</div>';
+    } else {
+      out += '<p class="ypc-state"><span class="bad">雲端信箱還沒架好</span></p>' +
+        '<div class="ypc-note">' + (e.msg ? esc(e.msg) + '<br>' : '') + '要在你的 Supabase 做兩件事（大約 5 分鐘，只要做一次）：<ol><li>SQL Editor 貼上 <b>setup.sql</b>、按 Run。</li><li>Edge Functions 部署 <b>studio</b> 函式（關掉 JWT 驗證）。</li></ol>步驟寫在安裝說明裡。</div>' +
+        '<div class="ypc-row end"><a class="ypc-link" href="' + INSTALL + '" target="_blank" rel="noopener">打開安裝說明</a></div>';
     }
-  }
-  function viewPair() {
-    var f = S.form || {}, err = errText(S.err);
-    return pathSvg(S.err ? 'bad' : 'idle') +
-      '<p class="ypc-state">' + (S.fromLink ? '已經從 QR 碼填好了，按「連線」。' : '第一次用：輸入電腦配對頁上的網址和配對碼。') + '</p>' +
-      (err ? '<div class="ypc-note warn" role="alert">' + err + '</div>' : '') +
-      '<label class="ypc-fld"><span>錄音室網址</span><input data-f="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://你的電腦.tailxxxx.ts.net" value="' + esc(f.url || '') + '"></label>' +
-      '<label class="ypc-fld"><span>配對碼</span><input class="tok" data-f="token" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="XXXX-XXXX-XXXX" value="' + esc(f.token || '') + '"></label>' +
-      '<button type="button" class="ypc-go" data-a="connect">連線</button>' +
-      '<div class="ypc-note">還沒裝？在電腦上照<b>「餘溫錄音室」安裝說明</b>做（需要 Windows＋NVIDIA 顯示卡，電腦和這台 iPhone 都裝 Tailscale、登入同一個帳號）。裝好後雙擊桌面的「餘溫錄音室」，配對頁上就有網址、配對碼和 QR 碼。</div>' +
-      '<div class="ypc-row end"><a class="ypc-link" href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/pc-studio/README.md" target="_blank" rel="noopener">打開安裝說明</a></div>';
+    return out + '<button type="button" class="ypc-go" data-a="retry">再試一次</button>' +
+      '<div class="ypc-note">急著聽？可以先用<b>雲端（ElevenLabs）</b>：試唱實驗會用你的金鑰把一小段歌換成 TA 的聲音（會花 credits，品質還在實驗）。</div>' +
+      '<div class="ypc-row"><button type="button" class="ypc-ghost" data-a="cloud">改用雲端</button></div>';
   }
   function viewOffline() {
-    var e = S.err || {}, err = errText(e), c = conn();
-    var reasons = '<ol><li>電腦有開機、沒有睡著，桌面上的「餘溫錄音室」黑色視窗<b>開著</b>。</li><li>電腦右下角的 Tailscale 是連線狀態。</li><li>這台 iPhone 的 Tailscale App 是 <b>Connected</b>，跟電腦是同一個帳號。</li></ol>';
-    return pathSvg('bad') + '<p class="ypc-state"><span class="bad">連不到家裡的電腦</span></p>' +
-      (err ? '<div class="ypc-note warn" role="alert">' + err + '</div>' : '<div class="ypc-note">' + esc(c.url || '') + ' 沒有回應。照順序看一下：' + reasons + '</div>') +
+    var e = S.err || {};
+    return pathSvg('bad') + '<p class="ypc-state"><span class="bad">' + (e.kind === 'offline' ? '連不上雲端信箱' : '雲端信箱暫時有問題') + '</span></p>' +
+      '<div class="ypc-note">' + (e.kind === 'offline' ? '這台 iPhone 現在好像沒有網路，或 Supabase 暫時連不上。等網路好了再試一次。'
+        : esc(e.msg || '信箱回了錯誤（' + (e.status || e.kind) + '）。') + '等一下再試；一直這樣的話，到 Supabase 後台看「studio」函式的紀錄（Logs）。') + '</div>' +
       '<button type="button" class="ypc-go" data-a="retry">再試一次</button>' +
-      '<div class="ypc-note">電腦現在不方便開？可以先用<b>雲端（ElevenLabs）</b>：試唱實驗會用你的金鑰把一小段歌換成 TA 的聲音（會花 credits，品質還在實驗）。</div>' +
-      '<div class="ypc-row"><button type="button" class="ypc-ghost" data-a="cloud">改用雲端</button><span class="grow"></span><button type="button" class="ypc-link" data-a="edit">改網址或配對碼</button></div>';
+      '<div class="ypc-row" style="margin-top:10px"><button type="button" class="ypc-ghost" data-a="cloud">改用雲端</button></div>';
   }
-  function engineLine(h) {
-    var e = (h && h.engines) || {}, on = function (x) { return x && x.ready ? 'on' : ''; };
-    return '<p class="ypc-eng"><span><i class="' + on(e.separator) + '"></i>分離人聲</span><span><i class="' + on(e.seedvc) + '"></i>Seed-VC 換聲</span>' +
-      (e.rvc && e.rvc.installed ? '<span><i class="' + on(e.rvc) + '"></i>RVC' + (e.rvc.models && e.rvc.models.length ? ' ' + e.rvc.models.length + ' 個模型' : '（沒有模型）') + '</span>' : '') + '</p>';
+  function pcBlock(st) {
+    var p = pcOf(st), i = p.info || {}, g = i.gpu;
+    var gpu = g && g.name ? '　' + esc(g.name) + (g.vramMB ? '（' + Math.round(g.vramMB / 1024) + ' GB）' : '') : '';
+    if (!p.seen) {
+      return pathSvg('away') + '<p class="ypc-state">還沒有電腦來過信箱</p>' +
+        '<div class="ypc-note">在家裡的電腦裝好「餘溫錄音室」，用<b>同一個餘溫帳號</b>登入一次，之後電腦一開機就會自己來拿。現在也可以先放進信箱，電腦第一次開機就會開始做。<div class="ypc-row end" style="margin-top:4px"><a class="ypc-link" href="' + INSTALL + '" target="_blank" rel="noopener">電腦的安裝說明</a></div></div>';
+    }
+    if (p.online) {
+      return pathSvg(i.busy ? 'busy' : 'ok') + '<p class="ypc-state"><b>電腦開著</b>' + gpu + (i.busy ? '　正在做一首' : '') + '</p>' +
+        (i.ready === false ? '<div class="ypc-note warn" role="alert">電腦的錄音室還沒準備好（模型沒裝好）：在電腦上重新執行安裝。</div>' : '');
+    }
+    return pathSvg('away') + '<p class="ypc-state">電腦上次開機：<b>' + esc(ago(p.lastSeen)) + '</b>' + gpu + '</p>' +
+      '<div class="ypc-note">家裡的電腦現在沒開。放進信箱的歌，<b>電腦開機、錄音室啟動後才會開始做</b>；做好就放回信箱，下次打開這裡就聽得到。</div>';
+  }
+  var BOXSTATE = { uploading: '還沒傳完', queued: '等電腦開機', running: '電腦正在做', done: '做好了', failed: '沒做成' };
+  function boxList(st) {
+    var l = ((st && st.jobs) || []).filter(function (x) { return x.status !== 'uploading'; });
+    if (!l.length) return '';
+    var online = pcOf(st).online;
+    return '<section class="ypc-sec"><h3 class="ypc-h">信箱裡<small>7 天後自動刪掉</small></h3><ul class="ypc-lib ypc-box">' + l.map(function (x) {
+      var stx = x.status === 'queued' && online ? '排隊中，馬上開始' : BOXSTATE[x.status] || x.status;
+      if (x.status === 'running' && x.progress && STAGE_NOW[x.progress.stage]) stx = '電腦正在' + STAGE_NOW[x.progress.stage].replace(/^換成/, '換成');
+      return '<li><button type="button" class="pp' + (x.status === 'done' ? ' on' : '') + '" data-a="bopen" data-v="' + esc(x.id) + '" aria-label="' + (x.status === 'done' ? '聽' : '看') + ' ' + esc(x.title) + '">' + (x.status === 'done' ? IC.play : '<i class="dot ' + x.status + '"></i>') + '</button>' +
+        '<span class="t"><b>' + esc(x.title) + '</b><small>' + esc(stx) + '　' + (x.origin === 'pc' ? '電腦上做的　' : '') + (x.opts.mode === 'preview' ? '試聽' : '整首') + (x.opts.charName ? '・' + esc(x.opts.charName) : '') +
+        (x.status === 'failed' && x.error ? '<br>' + esc(x.error.msg) : '') + '</small></span>' +
+        '<button type="button" class="del" data-a="bdel" data-v="' + esc(x.id) + '" aria-label="' + (x.status === 'done' || x.status === 'failed' ? '刪掉 ' : '取消 ') + esc(x.title) + '">' + IC.del + '</button></li>';
+    }).join('') + '</ul></section>';
   }
   function viewHome() {
-    var h = S.health || {}, g = h.gpu, c = curChar();
-    var status = '<b>已連上</b>' + (g ? '　' + esc(g.name) + (g.vramMB ? '（' + (g.vramMB / 1024).toFixed(0) + ' GB）' : '') : '') + (h.queue && (h.queue.running || h.queue.waiting) ? '　電腦正在做 ' + (h.queue.running + h.queue.waiting) + ' 首' : '');
-    var out = pathSvg('ok') + '<p class="ypc-state">' + status + '</p>' + engineLine(h);
+    var st = S.st || {}, c = curChar(), p = pcOf(st);
+    var out = pcBlock(st);
     if (S.note) { out += '<div class="ypc-note">' + esc(S.note) + '</div>'; S.note = ''; }
     if (S.err && S.err.kind === 'refused') out += '<div class="ypc-note warn" role="alert">' + esc(S.err.msg) + '</div>';
-    if (S.err && S.err.kind === 'gone') out += '<div class="ypc-note warn" role="alert">電腦上找不到剛剛那個工作了（錄音室可能重新開過）。再送一次就好。</div>';
-    if (!h.ready) out += '<div class="ypc-note warn" role="alert">電腦的錄音室還沒準備好：' + esc((h.engines && h.engines.seedvc && h.engines.seedvc.reason) || (h.engines && h.engines.separator && h.engines.separator.reason) || '請在電腦上重新執行安裝。') + '</div>';
+    if (S.err && S.err.kind === 'gone') out += '<div class="ypc-note warn" role="alert">信箱裡找不到剛剛那個工作了（可能刪掉或過期了）。再送一次就好。</div>';
+    out += boxList(st);
 
     // 1 歌
     out += '<section class="ypc-sec"><h3 class="ypc-h">歌<small>從「檔案」選，mp3、m4a、wav、flac 都可以</small></h3>' +
@@ -852,7 +947,7 @@
       (S.songErr ? '<div class="ypc-note warn">' + esc(S.songErr) + '</div>' : '') + '</section>';
 
     // 2 誰來唱
-    var eng = h.engines || {}, rvc = eng.rvc && eng.rvc.ready ? eng.rvc.models : [];
+    var rvc = rvcModels();
     out += '<section class="ypc-sec"><h3 class="ypc-h">誰來唱</h3>';
     if (rvc.length) {
       out += '<div class="ypc-seg" role="group" aria-label="換聲方式" style="margin-bottom:10px"><button type="button" data-a="engine" data-v="seedvc" aria-pressed="' + (S.engine === 'seedvc') + '">角色的聲音</button>' +
@@ -871,10 +966,13 @@
       }).join('') + '</div>';
       if (c) {
         var r = S.ref;
-        out += '<div class="ypc-ref"><span class="grow">' + (S.refBusy ? '正在用 TA 的聲音念一段參考音…' : r ? 'TA 的參考音：' + (r.source === 'file' ? '你選的檔案' : 'TA 念的一段') + (r.seconds ? '（' + Math.round(r.seconds) + ' 秒）' : '') : '換聲需要 TA 的一段參考音：第一次會用 TA 的 ElevenLabs 聲音念約 20 秒（大約 100 credits，之後重用）。') + '</span>' +
+        var rtext = S.refBusy ? '正在用 TA 的聲音念一段參考音…'
+          : r ? '參考音：<b>' + (r.source === 'file' ? '你選的檔案' : 'TA 念的一段') + '</b>' + (r.seconds ? '・' + Math.round(r.seconds) + ' 秒' : '')
+          : '換聲要一段 TA 的參考音：第一次會用 TA 的 ElevenLabs 聲音念大約 20 秒（約 100 credits，之後重用）。';
+        out += '<div class="ypc-ref"><p>' + rtext + '</p><div class="ypc-row">' +
           (r ? '<button type="button" class="ypc-mini" data-a="playref" aria-label="聽參考音">' + (playing('ref:' + r.charId) ? '停' : '聽') + '</button>' : '') +
-          (!S.refBusy ? '<button type="button" class="ypc-mini" data-a="mkref">' + (r ? '重念' : '念一段') + '</button>' : '') +
-          '<label class="ypc-mini" style="display:grid;place-items:center">用檔案<input data-f="ownref" type="file" accept="audio/*,.mp3,.m4a,.wav" aria-label="用自己的參考音檔"></label></div>' +
+          (!S.refBusy ? '<button type="button" class="ypc-mini" data-a="mkref">' + (r ? '重念一次' : '念一段') + '</button>' : '') +
+          '<label class="ypc-mini" style="display:grid;place-items:center">用自己的檔案<input data-f="ownref" type="file" accept="audio/*,.mp3,.m4a,.wav" aria-label="用自己的參考音檔"></label></div></div>' +
           (S.refErr ? '<div class="ypc-note warn">' + esc(S.refErr) + '</div>' : '');
       }
     }
@@ -900,22 +998,23 @@
     // 5 只供個人聆聽＋送出
     out += '<label class="ypc-chk"><input data-f="personal" type="checkbox"' + (S.personal ? ' checked' : '') + '><span><b>只供個人聆聽</b><small>做好的歌只存在這台裝置、只給我自己聽：不分享、不下載。市售歌的詞曲和錄音都是別人的。</small></span></label>' +
       '<div class="ypc-acts" id="ypc-acts"></div>';
+    if (p.seen && !p.online) out += '<div class="ypc-row"><span class="ypc-why grow" style="margin:0">急著聽？雲端（ElevenLabs）現在就能做一小段（會花 credits）。</span><button type="button" class="ypc-ghost" data-a="cloud">改用雲端</button></div>';
 
     // 6 收藏
     out += '<section class="ypc-sec" style="margin-top:22px"><h3 class="ypc-h">TA 的聲音版<small>只在這台裝置</small></h3><ul class="ypc-lib" id="ypc-lib"></ul></section>' +
-      '<div class="ypc-foot"><span>歌和參考音只傳到你自己的電腦，存好後電腦上的檔案就刪掉。</span><button type="button" class="ypc-link" data-a="forget">中斷配對</button></div>';
+      '<div class="ypc-foot"><span>歌和參考音只放進你自己的 Supabase 私人信箱（只有你的帳號讀得到），電腦做完就刪，7 天後全部刪。</span></div>';
     setTimeout(paintActs, 0);
     return out;
   }
   function paintActs() {
     if (!S || S.view !== 'home') return;
-    var box = S.card.querySelector('#ypc-acts');
-    if (!box) return;
-    var ok = canSubmit(), lim = S.health && S.health.limits || {}, long = S.song && S.song.seconds && lim.maxSeconds && S.song.seconds > lim.maxSeconds + 1;
-    var why = !S.song ? '先選一首歌' : S.engine === 'seedvc' && !curChar() ? '先選角色' : S.engine === 'seedvc' && !S.ref ? '先準備 TA 的參考音' : !S.personal ? '勾選「只供個人聆聽」才能送出' : !(S.health && S.health.ready) ? '電腦的錄音室還沒準備好' : '';
-    box.innerHTML = '<button type="button" class="ypc-go" data-a="go" data-v="preview"' + (ok ? '' : ' disabled') + '>先試聽 30 秒</button>' +
+    var bx = S.card.querySelector('#ypc-acts');
+    if (!bx) return;
+    var ok = canSubmit(), long = S.song && S.song.seconds && S.song.seconds > 600 + 1, online = pcOf(S.st).online;
+    var why = !S.song ? '先選一首歌' : S.engine === 'seedvc' && !curChar() ? '先選角色' : S.engine === 'seedvc' && !S.ref ? '先準備 TA 的參考音' : !S.personal ? '勾選「只供個人聆聽」才能送出' : '';
+    bx.innerHTML = '<button type="button" class="ypc-go" data-a="go" data-v="preview"' + (ok ? '' : ' disabled') + '>' + (online ? '先試聽 30 秒' : '放進信箱：試聽 30 秒') + '</button>' +
       '<button type="button" class="ypc-ghost" data-a="go" data-v="full"' + (ok && !long ? '' : ' disabled') + '>整首</button>' +
-      (why ? '<p class="ypc-why" style="grid-column:1/-1;margin:0">' + why + '</p>' : long ? '<p class="ypc-why" style="grid-column:1/-1;margin:0">這首超過 ' + Math.round(lim.maxSeconds / 60) + ' 分鐘，只能先試聽 30 秒。</p>' : '');
+      (why ? '<p class="ypc-why" style="grid-column:1/-1;margin:0">' + why + '</p>' : long ? '<p class="ypc-why" style="grid-column:1/-1;margin:0">這首超過 10 分鐘，只能先試聽 30 秒。</p>' : '');
   }
   function paintLib() {
     if (!S) return;
@@ -937,25 +1036,30 @@
       '<div class="ypc-row" id="ypc-jacts"></div>' +
       '<p class="ypc-why" style="text-align:center">' + esc(m.title || '') + (m.charName ? '　·　' + esc(m.charName) : '') + (m.mode === 'preview' ? '　·　試聽 30 秒' : m.mode === 'full' ? '　·　整首' : '') + '</p>';
   }
-  var STAGE_NOW = { upload: '上傳到你的電腦', queue: '排隊中', separate: '分離人聲和伴奏', convert: '換成 TA 的聲音', mix: '混音' };
+  var STAGE_NOW = { upload: '放進雲端信箱', wait: '等電腦開機', download: '把歌拿到電腦上', queue: '排隊', prepare: '準備', separate: '分離人聲和伴奏', convert: '換成 TA 的聲音', mix: '混音' };
   function paintJob() {
     if (!S || S.view !== 'job') return;
     var chain = S.card.querySelector('#ypc-chain'), now = S.card.querySelector('#ypc-now'), sub = S.card.querySelector('#ypc-subl'),
       bar = S.card.querySelector('#ypc-bar'), note = S.card.querySelector('#ypc-jnote'), acts = S.card.querySelector('#ypc-jacts');
     if (!chain) return;
-    var j = S.job, up = S.upload, st = {}, cur = '';
+    var j = S.job, up = S.upload, st = {}, cur = '', pg = (j && j.progress) || {}, online = pcOf(S.st).online;
+    var path = S.card.querySelector('.ypc-path');
     if (up) { st.upload = 'run'; cur = 'upload'; }
     else if (j) {
       st.upload = 'done';
-      st.queue = j.state === 'queued' ? 'run' : 'done';
-      (j.stages || []).forEach(function (s) { if (s.key !== 'prepare') st[s.key] = s.state === 'run' ? 'run' : s.state === 'done' ? 'done' : s.state === 'skip' ? 'skip' : s.state === 'fail' ? 'fail' : ''; });
-      var prep = (j.stages || [])[0];
-      if (prep && prep.state === 'run') st.separate = 'run';
-      if (prep && prep.state === 'fail') st.separate = 'fail';
-      if (j.state === 'queued') cur = 'queue';
-      else STEPS.forEach(function (s) { if (st[s[0]] === 'run' || st[s[0]] === 'fail') cur = s[0]; });
-      if (j.state === 'done') cur = '';
+      if (j.status === 'queued') { st.wait = 'run'; cur = 'wait'; }
+      else {
+        st.wait = 'done';
+        (pg.stages || []).forEach(function (s) { if (s.key !== 'prepare') st[s.key] = s.state === 'run' ? 'run' : s.state === 'done' ? 'done' : s.state === 'skip' ? 'skip' : s.state === 'fail' ? 'fail' : ''; });
+        var prep = (pg.stages || [])[0];
+        if (prep && prep.state === 'run') st.separate = 'run';
+        if (j.status === 'running' && (!pg.stages || !pg.stages.length)) st.separate = 'run';
+        if (j.status === 'running') cur = pg.stage && pg.stage !== 'queue' ? pg.stage : 'separate';
+        if (j.status === 'failed') STEPS.forEach(function (s) { if (st[s[0]] === 'run') st[s[0]] = 'fail'; });
+        if (j.status === 'done') { cur = ''; STEPS.forEach(function (s) { if (!st[s[0]] || st[s[0]] === 'run') st[s[0]] = 'done'; }); }
+      }
     }
+    if (path) path.setAttribute('data-s', j && j.status === 'failed' ? 'bad' : j && j.status === 'queued' && !online ? 'away' : 'busy');
     chain.innerHTML = STEPS.map(function (s) { return '<span class="n ' + (st[s[0]] || '') + '"><i></i>' + s[1] + '</span>'; }).join('');
     var showBar = false, frac = 0, text = '', subText = '';
     if (up) {
@@ -963,58 +1067,60 @@
       text = STAGE_NOW.upload + '…';
       subText = (up.total ? mb(up.loaded) + ' / ' + mb(up.total) : '') + '　已經 ' + took((Date.now() - up.t0) / 1000);
     } else if (j) {
-      if (j.state === 'failed') { text = '這次沒有做成'; subText = ''; }
-      else if (j.state === 'cancelled') { text = '已經停了'; }
-      else if (j.state === 'done') { text = S.result && S.result.loading ? '做好了，正在拿回來…' : '做好了'; }
-      else if (j.state === 'queued') { text = '排隊中'; subText = j.queuePos > 1 ? '前面還有 ' + (j.queuePos - 1) + ' 首' : '馬上就輪到'; }
+      if (j.status === 'failed') { text = '這次沒有做成'; }
+      else if (j.status === 'done') { text = S.result && S.result.loading ? '做好了，正在從信箱拿回來…' : '做好了'; }
+      else if (j.status === 'queued') { text = online ? '在信箱裡，電腦馬上會來拿' : '在信箱裡，等電腦開機'; subText = online ? '' : pcOf(S.st).seen ? '電腦上次開機：' + ago(pcOf(S.st).lastSeen) : '還沒有電腦來過信箱'; }
       else {
         text = (STAGE_NOW[cur] || '處理中') + '…';
-        subText = '已經 ' + took(j.elapsed) + (j.eta ? '　大約還要 ' + took(j.eta) : '');
-        if (j.stageProgress != null) { showBar = true; frac = j.stageProgress; }
-        if (j.cached && cur !== 'separate') subText += '　（這首分離過了，直接用）';
+        subText = (j.startedAt ? '電腦已經做了 ' + took((Date.now() - j.startedAt) / 1000) : '') + (pg.eta ? '　大約還要 ' + took(pg.eta) : '');
+        if (pg.frac != null) { showBar = true; frac = pg.frac; }
       }
     }
     now.textContent = text; sub.textContent = subText;
     bar.hidden = !showBar; if (showBar) bar.firstChild.style.width = Math.round(frac * 100) + '%';
     var n = '';
-    if (j && j.state === 'failed' && j.error) n = '<b>' + esc(j.error.msg) + '</b>' + failHint(j.error.code);
-    else if (S.err && S.err.kind === 'lost') n = '<b>暫時連不到電腦了。</b>工作可能還在做，連回來就會接著顯示；也可以先關掉，下次打開會自己接上。';
+    if (j && j.status === 'failed' && j.error) n = '<b>' + esc(j.error.msg) + '</b>' + failHint(j.error.code);
+    else if (S.err && S.err.kind === 'lost') n = '<b>暫時連不上雲端信箱。</b>電腦那邊不受影響，網路好了就會接著顯示；也可以先關掉，下次打開會自己接上。';
     else if (S.err && S.err.kind === 'result') n = '<b>做好了，但結果沒拿回來。</b>按「再拿一次」。';
-    else if (j && j.note) n = esc(j.note);
-    else if (up) n = '歌只傳到你自己的電腦（經 Tailscale 加密），不會上傳到別的地方。';
-    else n = '可以先鎖螢幕，電腦會繼續做；回來就會看到結果。';
-    note.innerHTML = n; note.className = 'ypc-note' + (j && j.state === 'failed' ? ' warn' : '');
+    else if (up) n = '歌和 TA 的參考音放進你自己的 Supabase 私人信箱（只有你的帳號讀得到），電腦做完就刪。';
+    else if (j && j.status === 'queued' && !online) n = '家裡的電腦現在沒開：<b>電腦開機、錄音室啟動後才會開始做</b>。可以先關掉這個畫面，做好了下次打開就聽得到（信箱最多放 7 天）。';
+    else if (pg.note) n = esc(pg.note);
+    else n = '可以先鎖螢幕或關掉這個畫面，電腦會繼續做；回來就會看到結果。';
+    note.innerHTML = n; note.className = 'ypc-note' + (j && j.status === 'failed' ? ' warn' : '');
     var a = '';
-    if (j && (j.state === 'failed' || j.state === 'cancelled')) a = '<button type="button" class="ypc-go" data-a="back" style="flex:1">回去改一下</button>' + (j.error && /vram|engine|timeout|internal/.test(j.error.code) ? '<button type="button" class="ypc-ghost" data-a="cloud">改用雲端</button>' : '');
+    if (j && j.status === 'failed') a = '<button type="button" class="ypc-go" data-a="back" style="flex:1">回去改一下</button><button type="button" class="ypc-ghost" data-a="cloud">改用雲端</button>';
     else if (S.err && S.err.kind === 'result') a = '<button type="button" class="ypc-go" data-a="retryres" style="flex:1">再拿一次</button>';
-    else if (!(j && j.state === 'done')) a = '<span class="grow"></span><button type="button" class="ypc-ghost" data-a="stop">停止</button>';
+    else if (!(j && j.status === 'done')) a = (j && j.status === 'queued' && !online ? '<button type="button" class="ypc-ghost" data-a="cloud">改用雲端</button>' : '') + '<span class="grow"></span><button type="button" class="ypc-ghost" data-a="stop">' + (up ? '停止' : '取消') + '</button>';
     if (acts.getAttribute('data-k') !== a) { acts.innerHTML = a; acts.setAttribute('data-k', a); }
-    var rr = acts.querySelector('[data-a=retryres]'); if (rr) rr.onclick = function () { S.err = null; fetchResult(); };
   }
   function failHint(code) {
     var m = {
-      vram: '<br>關掉電腦上的遊戲或其他用顯示卡的程式，再試一次；先做 30 秒試聽比較省。',
+      vram: '<br>電腦的顯示卡記憶體不夠：關掉電腦上的遊戲或其他用顯示卡的程式，再試一次；先做 30 秒試聽比較省。',
       decode: '<br>換一個檔案試試（mp3、m4a 最穩）。',
       too_long: '<br>先試聽 30 秒，或選短一點的歌。',
-      ref_short: '<br>按「重念」重新產生 TA 的參考音。',
-      ref_bad: '<br>按「重念」重新產生 TA 的參考音。',
-      disk: '<br>清一些電腦的硬碟空間再試。',
+      ref_short: '<br>按「重念一次」重新產生 TA 的參考音。',
+      ref_bad: '<br>按「重念一次」重新產生 TA 的參考音。',
+      disk: '<br>電腦的硬碟空間不夠：清一些空間再試。',
       engine_missing: '<br>在電腦上重新執行安裝。',
+      not_ready: '<br>在電腦上重新執行安裝。',
       engine_failed: '<br>再試一次；一直這樣的話，把電腦上 WarmthStudio 資料夾裡的 last-error.txt 傳給 Claude。',
-      timeout: '<br>歌太長或電腦太忙，先試聽 30 秒看看。'
+      timeout: '<br>歌太長或電腦太忙，先試聽 30 秒看看。',
+      stale: '<br>電腦做到一半關機或睡著了。再送一次，電腦開著時別讓它睡著。',
+      canceled_pc: ''
     };
     return m[code] || '';
   }
   function viewResult() {
-    var m = S.meta || {}, j = S.job || {};
-    var semi = j.semitonesUsed != null ? j.semitonesUsed : m.semi;
+    var m = S.meta || {}, j = S.job || {}, res = j.result || {};
+    var semi = res.semitonesUsed != null ? res.semitonesUsed : m.semi;
+    var mode = (j.opts && j.opts.mode) || m.mode;
     return '<div class="ypc-play"><button type="button" class="ypc-pp" data-a="play" id="ypc-pp" aria-label="播放">' + IC.play + '</button>' +
       '<div class="ypc-meta"><b>' + esc(m.title || j.title || '翻唱') + '</b><small>' + esc(m.charName || 'TA') + ' 的聲音版（你的歌換聲）</small>' +
-      '<div class="ypc-tags"><span class="ypc-tag gold">只在這台裝置</span>' + (j.mode === 'preview' ? '<span class="ypc-tag">試聽 30 秒' + (j.previewStart != null ? '，從 ' + mmss(j.previewStart) : '') + '</span>' : '') +
-      (semi ? '<span class="ypc-tag">' + esc(semiLabel(semi)) + '</span>' : '') + '</div></div></div>' +
+      '<div class="ypc-tags"><span class="ypc-tag gold">只供個人聆聽</span>' + (j.origin === 'pc' ? '<span class="ypc-tag">電腦上做的</span>' : '') + (mode === 'preview' ? '<span class="ypc-tag">試聽 30 秒' + (res.previewStart != null ? '，從 ' + mmss(res.previewStart) : '') + '</span>' : '') +
+      (semi && semi !== 'auto' ? '<span class="ypc-tag">' + esc(semiLabel(semi)) + '</span>' : '') + '</div></div></div>' +
       '<input class="ypc-seek" data-f="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="播放位置">' +
-      '<div class="ypc-time"><span id="ypc-t0">0:00</span><span id="ypc-t1">' + mmss(j.seconds || 0) + '</span></div>' +
-      '<div class="ypc-seg" role="group" aria-label="聽哪一軌"><button type="button" data-a="part" data-v="mix" aria-pressed="' + (S.part === 'mix') + '">混音</button><button type="button" data-a="part" data-v="vocals" aria-pressed="' + (S.part === 'vocals') + '">只聽 TA 的人聲</button></div>' +
+      '<div class="ypc-time"><span id="ypc-t0">0:00</span><span id="ypc-t1">' + mmss(res.seconds || 0) + '</span></div>' +
+      '<div class="ypc-seg" role="group" aria-label="聽哪一軌"><button type="button" data-a="part" data-v="mix" aria-pressed="' + (S.part === 'mix') + '">混音</button><button type="button" data-a="part" data-v="vocals" aria-pressed="' + (S.part === 'vocals') + '"' + (S.dl && !S.dl.vocals && !(S.result && S.result.vocals) ? ' disabled' : '') + '>只聽 TA 的人聲</button></div>' +
       '<div id="ypc-rnote"></div>' +
       '<div class="ypc-acts" id="ypc-racts" style="grid-template-columns:1fr 1fr"></div>' +
       '<div class="ypc-row end" style="margin-top:6px"><button type="button" class="ypc-link" data-a="again">再做一首</button></div>';
@@ -1023,16 +1129,18 @@
     if (!S || S.view !== 'result') return;
     var acts = S.card.querySelector('#ypc-racts'), note = S.card.querySelector('#ypc-rnote'), j = S.job || {};
     if (!acts) return;
-    var a = S.saved ? '<button type="button" class="ypc-ghost" disabled style="grid-column:1/-1">已存在這台裝置（' + mb(S.result.mix.size) + '）</button>'
-      : '<button type="button" class="ypc-go" data-a="save"' + (S.saving ? ' disabled' : '') + '>' + (S.saving ? '存起來中…' : '存起來') + '</button>';
-    if (j.mode === 'preview') a += '<button type="button" class="ypc-ghost" data-a="full"' + (S.song ? '' : ' disabled') + '>做整首</button>';
+    var mode = (j.opts && j.opts.mode) || (S.meta && S.meta.mode);
+    var a = '';
+    if (!S.saved) a += '<button type="button" class="ypc-go" data-a="save"' + (S.saving ? ' disabled' : '') + '>' + (S.saving ? '存起來中…' : '存起來') + '</button>';
+    if (mode === 'preview') a += '<button type="button" class="' + (S.saved ? 'ypc-go' : 'ypc-ghost') + '" data-a="full"' + (S.song ? '' : ' disabled') + (S.saved ? ' style="grid-column:1/-1"' : '') + '>做整首</button>';
     else if (!S.saved) a += '<span></span>';
     acts.innerHTML = a;
     var n = '';
     if (S.saveErr) { n = '<div class="ypc-note warn" role="alert">' + esc(S.saveErr) + '</div>'; S.saveErr = ''; }
-    else if (S.saved) n = '<div class="ypc-note">已存在這台裝置的「TA 的聲音版」。' + (S.pcGone ? '電腦上的檔案已經刪了。' : '') + '清除網站資料就會不見；這首不能分享或下載。</div>';
-    else if (S.result && S.result.vocalsLoading) n = '<div class="ypc-note">正在從電腦拿只有人聲的版本…</div>';
-    else if (j.mode === 'preview' && !S.song) n = '<div class="ypc-note">要做整首，回去重新選這首歌（剛剛關過畫面，選的檔案沒留著）。</div>';
+    else if (S.saved) n = '<div class="ypc-note"><b>已存在這台裝置（' + mb(S.result.mix.size) + '）。</b>在「TA 的聲音版」裡聽得到；' + (S.boxGone ? '信箱裡的檔案已經刪了。' : '') + '清除網站資料就會不見，這首不能分享或下載。</div>';
+    else if (S.result && S.result.vocalsLoading) n = '<div class="ypc-note">正在從信箱拿只有人聲的版本…</div>';
+    else if (mode === 'preview' && !S.song) n = '<div class="ypc-note">要做整首，回去重新選這首歌（剛剛關過畫面，選的檔案沒留著）。</div>';
+    else n = '<div class="ypc-note">還在雲端信箱裡：按「存起來」放進這台裝置，信箱裡的就會刪掉（沒存的 7 天後也會刪）。</div>';
     note.innerHTML = n;
     S.card.querySelectorAll('[data-a=part]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === S.part)); });
     paintPlayer();
@@ -1056,16 +1164,14 @@
     if (t1 && isFinite(d)) t1.textContent = mmss(d);
   }
 
-  // ---------------------------------------------------------------- 深連結（QR 碼）
+  // ---------------------------------------------------------------- 入口：?pcstudio 或 #pcstudio
   (function capture() {
     try {
       if (window.top !== window) return;
-      var m = /^#pcstudio(?:\?(.*))?$/.exec(location.hash || '');
-      if (!m) return;
-      var q = new URLSearchParams(m[1] || '');
-      pending = { url: q.get('u') || '', token: q.get('t') || '' };
-      if (!pending.url && !pending.token) pending = null;
-      history.replaceState(history.state, '', location.pathname + location.search);   // 配對碼不要留在網址列、瀏覽紀錄
+      var hit = /^#pcstudio\b/.test(location.hash || '') || /(^\?|&)pcstudio(=|&|$)/.test(location.search || '');
+      if (!hit) return;
+      var q = (location.search || '').replace(/(^\?|&)pcstudio(=[^&]*)?/, '$1').replace(/^\?&/, '?').replace(/[?&]$/, '');
+      history.replaceState(history.state, '', location.pathname + q);
       var tries = 0;
       (function wait() {
         var OS = window.WarmthOS;
@@ -1080,15 +1186,15 @@
     version: VERSION,
     open: open,
     close: close,
-    paired: function () { var c = conn(); return !!(c.url && c.token); },
     status: function () {
-      var c = conn();
-      if (!c.url || !c.token) return Promise.resolve({ paired: false, ok: false });
-      return check(c).then(function (h) { return { paired: true, ok: true, health: h }; }, function (e) { return { paired: true, ok: false, error: e.kind }; });
+      return box('/status', { timeout: 10000 }).then(function (r) {
+        var l = r.j.jobs || [], n = function (s) { return l.filter(function (x) { return x.status === s; }).length; };
+        return { ok: true, pc: pcOf(r.j), waiting: n('queued'), running: n('running'), done: n('done') };
+      }, function (e) { return { ok: false, reason: e.kind, pc: { seen: false, online: false } }; });
     },
     setCloudFallback: function (fn) { cloudFn = typeof fn === 'function' ? fn : null; },
     covers: function () { return dbAll('covers').then(function (l) { return (l || []).map(function (x) { return { id: x.id, title: x.title, characterId: x.characterId, characterName: x.characterName, seconds: x.seconds, size: x.size, createdAt: x.createdAt, mode: x.mode, private: true }; }); }, function () { return []; }); },
-    get state() { return S ? { view: S.view, job: S.job ? { id: S.job.id, state: S.job.state, stage: S.job.stage } : null, saved: !!S.saved, err: S.err ? S.err.kind : '' } : null; },
-    _normUrl: normUrl, _normToken: normToken, _suggest: suggest, _semiLabel: semiLabel
+    get state() { return S ? { view: S.view, job: S.job ? { id: S.job.id, status: S.job.status, stage: S.job.progress && S.job.progress.stage } : null, saved: !!S.saved, err: S.err ? S.err.kind : '' } : null; },
+    _suggest: suggest, _semiLabel: semiLabel, _ago: ago
   };
 })();

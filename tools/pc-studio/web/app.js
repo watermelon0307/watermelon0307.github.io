@@ -23,7 +23,7 @@
     return s < 5 ? '剛剛' : s < 60 ? s + ' 秒前' : s < 3600 ? Math.floor(s / 60) + ' 分鐘前' : Math.floor(s / 3600) + ' 小時前';
   }
   function say(t) { var l = $('#live'); l.textContent = ''; setTimeout(function () { l.textContent = t; }, 30); }
-  function semiLabel(v) { if (!v) return '原調'; var a = Math.abs(v); return (v < 0 ? '降 ' : '升 ') + a + (a === 12 ? '（八度）' : ''); }
+  function semiLabel(v) { if (!v) return '原調'; var a = Math.abs(v); return a === 12 ? (v < 0 ? '降八度' : '升八度') : (v < 0 ? '降 ' : '升 ') + a; }
   var IC = {
     play: '<svg viewBox="0 0 16 16"><path d="M4 2.5v11l9.5-5.5z"/></svg>',
     pause: '<svg viewBox="0 0 16 16"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>',

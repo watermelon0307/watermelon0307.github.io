@@ -105,7 +105,7 @@ h3 { margin: 0 0 10px; font: 500 12.5px/1.4 var(--sans); letter-spacing: .16em; 
 /* 移調 */
 .semi { display: grid; grid-template-columns: auto auto 1fr auto auto; gap: 6px; align-items: center; }
 .step { min-width: 44px; min-height: 44px; border-radius: 22px; border: 0; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; padding: 0 8px; }
-.semi output { text-align: center; font: 500 17px/1 var(--serif); letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+.semi output { white-space: nowrap; text-align: center; font: 500 17px/1 var(--serif); letter-spacing: .06em; font-variant-numeric: tabular-nums; }
 .semi.auto { opacity: .4; }
 .engine { margin-top: 14px; }
 .engine select { width: 100%; min-height: 44px; border-radius: 12px; border: 0; padding: 0 12px; background: rgba(9, 14, 25, .6); box-shadow: inset 0 0 0 1px var(--line2); }
