@@ -31,7 +31,13 @@
   var OLLAMA_NOTE = LOCAL
     ? '在這台電腦上執行 Ollama，並用 OLLAMA_ORIGINS 允許這個網站連線（例如 OLLAMA_ORIGINS=' + location.origin + '）。手機與平板連不到電腦的 localhost，請改用自架的 https 端點。'
     : 'WARMTH 後端會從伺服器那台機器連到 localhost:11434，所以 Ollama 要跑在同一台機器上；不是的話請改用自架端點。';
+  var OFFICIAL = (function () { try { return window.top.YWOfficial || null; } catch (e) { return null; } })();
   var CAT = [
+    // 餘溫官方：模型金鑰在營運方的後端，不用填金鑰；每天的額度看會員等級（主畫面「餘溫商城」）
+    { id: 'warmth', name: '餘溫官方', sub: '免金鑰 · 每天額度看會員', preset: 'warmth', keyless: true, hidden: !(OFFICIAL && OFFICIAL.v1), c: ['#DDE8FF', '#8F7BFF'], g: 'moon', key: '免填', base: OFFICIAL ? OFFICIAL.v1 : '',
+      groups: [{ name: '餘溫官方', models: [
+        { label: '一般對話', short: '一般', id: 'warmth-basic', tag: '每天額度', vision: true, note: '免費每天 30 點：一句 1 點，長訊息、附圖多扣一點' },
+        { label: '進階對話', short: '進階', id: 'warmth-advanced', tag: '會員', vision: true, note: '更好的模型，用會員的「進階聊天」額度；用完自動改回一般' }] }] },
     { id: 'anthropic', name: 'Claude', sub: 'Anthropic', kind: 'anthropic', preset: 'anthropic', c: ['#F3B99A', '#B8705A'], g: 'quill', key: 'sk-ant-…', base: '',
       groups: [{ name: 'Claude', models: [
         { label: 'Claude Fable 5.2', id: 'claude-fable-5-2', tag: 'Mythos 級', vision: true },
@@ -391,6 +397,7 @@
     var k = (ed.key || '').trim(), e = curEp();
     if (k) return k;
     if (ed.editId) return '';                       // 修改時留空＝沿用已存的金鑰
+    if (ed.p.keyless) return 'warmth-official';      // 餘溫官方：身分由外殼補上登入憑證
     if (e && e.keyless) return 'ollama';             // Ollama 不看金鑰，後端要求要有一組
     if (e && e.keyOptional) return 'sk-none';        // 自架端點沒設金鑰時用佔位值
     return '';
@@ -412,7 +419,7 @@
     var h = '<div class="ed-bar"><button type="button" class="pill" data-act="ed-back" aria-label="' + (ed.step === 2 && !ed.editId ? '回到選服務商' : '取消') + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>' + (ed.step === 2 && !ed.editId ? '返回' : '取消') + '</button><h2 id="ed-title" tabindex="-1">' + (ed.editId ? '修改 AI 服務' : (ed.step === 1 ? '選一家 AI' : '設定 ' + esc(ed.p.name))) + '</h2><span class="bar-gap" aria-hidden="true"></span></div><div class="ed-body">';
     if (ed.step === 1) {
       h += '<p class="lead">每家的價格、中文表現和內容規範都不一樣；之後隨時可以再加一家或換掉。</p><div class="pgrid">';
-      CAT.forEach(function (p) { h += '<button type="button" class="pcard" data-act="choose" data-p="' + p.id + '">' + tile(p, true) + '<span><b>' + esc(p.name) + '</b><span>' + esc(p.sub) + '</span></span></button>'; });
+      CAT.forEach(function (p) { if (p.hidden) return; h += '<button type="button" class="pcard" data-act="choose" data-p="' + p.id + '">' + tile(p, true) + '<span><b>' + esc(p.name) + '</b><span>' + esc(p.sub) + '</span></span></button>'; });
       h += '</div>';
     } else {
       var p = ed.p, subs = subsOf(p), e = curEp();
