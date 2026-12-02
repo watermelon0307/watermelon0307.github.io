@@ -9,7 +9,6 @@
   },
   "scripts": {
     "copy-web": "node scripts/copy-web.mjs",
-    "check": "node scripts/check-native.mjs",
     "sync": "node scripts/copy-web.mjs && cap sync",
     "sync:android": "node scripts/copy-web.mjs && cap sync android",
     "sync:ios": "node scripts/copy-web.mjs && cap sync ios",
@@ -22,7 +21,11 @@
     "@capacitor/core": "9.0.0",
     "@capacitor/filesystem": "9.0.0",
     "@capacitor/ios": "9.0.0",
-    "@capacitor/share": "9.0.2"
+    "@capacitor/share": "9.0.2",
+    "@tesseract.js-data/chi_tra": "1.0.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "tesseract.js": "5.1.1",
+    "tesseract.js-core": "5.1.1"
   },
   "devDependencies": {
     "@capacitor/cli": "9.0.0"

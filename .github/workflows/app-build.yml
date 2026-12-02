@@ -1,33 +1,27 @@
 # 餘溫 App：在 GitHub 的雲端機器上編譯 Android 與 iOS（說明：docs/app/build.md）
 #
-# - Android：Ubuntu，編出 debug APK，放在這次執行的「Artifacts」裡給你下載安裝。
+# - Android：Ubuntu，編出 release APK（不可偵錯、R8 縮減），放在這次執行的「Artifacts」裡給你下載安裝。
+#   有在 Secrets 設定固定金鑰就用它簽（新版能直接覆蓋）；沒有就用這台雲端機器一次性的金鑰簽。
 # - iOS：Xcode 27 的 macOS，不簽章，只確認編得過（不簽章的版本裝不到 iPad／iPhone）。
 #   簽章＋上傳 TestFlight 需要你的 Apple Developer 帳號，步驟寫在最下面的註解與 docs/app/ios.md，現在沒有啟用。
-# - 只在 App 專案（native/）或網站檔案改了的時候跑；也可以在 Actions 頁面手動按「Run workflow」。
+# - 什麼時候跑：任何分支推送時，改到 App 專案（native/）、這個檔案、或 App 專屬的網站檔案（螢幕感知那幾支）；
+#   網站其他檔案（index.html、os/ 等）改了不會自動跑——另一個帳號在 main 上常改網站，不要每次都觸發 App 編譯。
+#   要用最新的網站重新包一次 App：Actions 頁面手動按「Run workflow」（工作流程檔進了預設分支 main 才有這顆鈕）。
+#   推 tag 不會跑（branches 寫了 "**"、tags 沒寫 → tag 推送不觸發）。
 # - 任何金鑰都只從 GitHub Secrets 讀，不會印出來；沒有設定也照樣編得出來。
 name: 餘溫 App 編譯
 
 on:
   workflow_dispatch:
   push:
+    branches: ["**"]
     paths:
       - "native/**"
       - ".github/workflows/app-build.yml"
-      - "index.html"
-      - "*.js"
-      - "*.css"
-      - "manifest.webmanifest"
-      - "os/**"
-      - "assets/**"
-      - "icons/**"
-      - "avatars/**"
-      - "media/**"
-      - "intro/**"
-      - "vendor/**"
-      - "theme-studio/**"
-      - "design-system/**"
-      - "ncm_web/**"
-      - "cyber-life-neon-city/**"
+      - "yw-native-runtime.js"
+      - "yw-screen.js"
+      - "yw-screen.css"
+      - "os/screen-chat.js"
 
 permissions:
   contents: read
@@ -42,11 +36,14 @@ defaults:
 
 jobs:
   android:
-    name: Android（debug APK）
+    name: Android（release APK）
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+
+      # 倉庫裡提交了 gradle-wrapper.jar：先確認它跟 Gradle 官方發佈的一模一樣，才拿來執行
+      - uses: gradle/actions/wrapper-validation@v6
 
       - uses: actions/setup-node@v7
         with:
@@ -83,10 +80,11 @@ jobs:
             echo "ORG_GRADLE_PROJECT_warmthKeystore=$RUNNER_TEMP/warmth.keystore" >> "$GITHUB_ENV"
             echo "使用 Secrets 裡的固定簽章：新版可以直接覆蓋安裝舊版。"
           else
-            echo "沒有設定固定簽章：這次用一次性的 debug 金鑰，裝新版前要先移除舊版（見 docs/app/android.md）。"
+            echo "沒有設定固定簽章：這次用這台雲端機器一次性的金鑰，裝新版前要先移除舊版（見 docs/app/android.md）。"
           fi
 
-      - name: 編譯 debug APK
+      # 給她裝的是 release（不可偵錯）：可偵錯的 App，拿到 USB 偵錯權限的人就能讀出 App 資料（包括本機存的 AI 金鑰）
+      - name: 編譯 App（release，不可偵錯）
         working-directory: native/android
         env:
           ORG_GRADLE_PROJECT_warmthVersionCode: ${{ github.run_number }}
@@ -94,17 +92,28 @@ jobs:
           ORG_GRADLE_PROJECT_warmthKeystorePassword: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ORG_GRADLE_PROJECT_warmthKeyAlias: ${{ secrets.ANDROID_KEY_ALIAS }}
           ORG_GRADLE_PROJECT_warmthKeyPassword: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: 確認 APK（target 37、不可偵錯、簽章指紋）
+        run: |
+          APK=native/android/app/build/outputs/apk/release/app-release.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/aapt2" dump badging "$APK" > "$RUNNER_TEMP/badging.txt"
+          grep -E "^(package|sdkVersion|targetSdkVersion)" "$RUNNER_TEMP/badging.txt"
+          grep -q "targetSdkVersion:'37'" "$RUNNER_TEMP/badging.txt" || { echo "targetSdk 不是 37"; exit 1; }
+          if grep -q "application-debuggable" "$RUNNER_TEMP/badging.txt"; then echo "APK 是可偵錯的，不能給她裝"; exit 1; fi
+          # 只印憑證的 SHA-256 指紋（公開資訊，用來確認每次是不是同一把固定金鑰），不印任何金鑰內容
+          "$BT/apksigner" verify --print-certs "$APK" | grep -E "certificate SHA-256" || true
 
       - name: 整理 APK
         run: |
           mkdir -p out
-          cp native/android/app/build/outputs/apk/debug/app-debug.apk "out/warmth-${{ github.run_number }}-debug.apk"
+          cp native/android/app/build/outputs/apk/release/app-release.apk "out/warmth-${{ github.run_number }}.apk"
           ls -lh out
 
       - uses: actions/upload-artifact@v7
         with:
-          name: warmth-android-debug-${{ github.run_number }}
+          name: warmth-android-${{ github.run_number }}
           path: out/*.apk
           retention-days: 30
           if-no-files-found: error
@@ -144,12 +153,16 @@ jobs:
             build | tee "$RUNNER_TEMP/xcodebuild.log" | grep -E "error:|warning: .*(Screen|Broadcast|Warmth)|BUILD (SUCCEEDED|FAILED)|\*\* " || true
           grep -q "BUILD SUCCEEDED" "$RUNNER_TEMP/xcodebuild.log"
 
-      - name: 確認螢幕廣播擴充有包進去
+      - name: 確認螢幕廣播擴充與隱私清單有包進去
         run: |
           APP="$RUNNER_TEMP/dd/Build/Products/Debug-iphoneos/App.app"
           ls "$APP/PlugIns"
           test -d "$APP/PlugIns/WarmthBroadcast.appex"
           /usr/libexec/PlistBuddy -c "Print :NSExtension:NSExtensionPointIdentifier" "$APP/PlugIns/WarmthBroadcast.appex/Info.plist"
+          # 隱私清單（App Store Connect 上傳會檢查）：主 App 與擴充各一份
+          test -f "$APP/PrivacyInfo.xcprivacy"
+          test -f "$APP/PlugIns/WarmthBroadcast.appex/PrivacyInfo.xcprivacy"
+          echo "隱私清單都在"
 
       - name: 失敗時保留編譯紀錄
         if: failure()

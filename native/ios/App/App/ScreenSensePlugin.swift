@@ -11,12 +11,16 @@ import Vision
 ///  - 廣播擴充每 2 秒留一張畫面（最多 3 張），你回到餘溫時拿「回來之前」的那一張，用 Vision 在這台裝置上辨識繁中／簡中／英文；
 ///  - iOS 不能讀別的 App 的介面或文字，也不會告訴 App 你在用哪個 App——TA 拿到的只有畫面和辨識出來的字；
 ///  - 餘溫在背景時 iOS 會暫停它，TA 要等你回到餘溫才看得到。
+///  - 暫存畫面（App Group，最多 3 張）：廣播結束、按停止時刪；廣播被系統強制結束（擴充被收掉）時，
+///    擴充自己沒機會刪，由這裡在偵測到「不再廣播」與 App 一開（load）時刪。
 ///
 /// status()                              → { capturing, since, platform: 'ios' }
 /// start()                               → 叫出系統廣播選單 → { capturing, picker: true }
+/// showPicker({ x, y, w, h }) / hidePicker()  在網頁那一格（CSS 座標）放一顆看得見的系統廣播鈕（start 叫不出選單時的退路）
 /// stop()                                → 請擴充結束廣播、清掉暫存 → { capturing: false }
-/// snapshot({ when, maxSide, quality })  → { image(base64 JPEG), width, height, at, text, textSource: 'vision', reason }
-/// recognize({ image: base64 })          → { text }（網頁選的截圖也在裝置上辨識）
+/// snapshot({ when, maxSide, quality })  → { image(base64 JPEG), width, height, at, text, lines, textSource: 'vision', reason }
+/// recognize({ image: base64 })          → { text, lines }（網頁選的截圖也在裝置上辨識）
+///   lines：[{ text, x, y, w, h }]（0～1、左上角為原點）——網頁用來把卡號、驗證碼那幾行塗黑
 /// 事件 'state'：{ capturing, reason }
 @objc(ScreenSensePlugin)
 public class ScreenSensePlugin: CAPPlugin, CAPBridgedPlugin {
@@ -29,18 +33,29 @@ public class ScreenSensePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "snapshot", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "recognize", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setOptions", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "showPicker", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "hidePicker", returnType: CAPPluginReturnPromise),
     ]
 
     private var timer: Timer?
     private var wasLive = false
     private var activeAt: TimeInterval = Date().timeIntervalSince1970
     private var picker: RPSystemBroadcastPickerView?
+    private var visiblePicker: RPSystemBroadcastPickerView?
 
     @objc override public func load() {
+        purgeLeftovers()
         wasLive = ScreenShare.isBroadcasting()
         NotificationCenter.default.addObserver(self, selector: #selector(becameActive), name: UIApplication.didBecomeActiveNotification, object: nil)
         DispatchQueue.main.async { [weak self] in
             self?.timer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in self?.poll() }
+        }
+    }
+
+    /// 上次的廣播被系統強制結束、暫存畫面沒刪到：App 一開就刪
+    private func purgeLeftovers() {
+        if !ScreenShare.isBroadcasting() {
+            ScreenShare.clearFrames()
         }
     }
 
@@ -58,6 +73,10 @@ public class ScreenSensePlugin: CAPPlugin, CAPBridgedPlugin {
         let live = ScreenShare.isBroadcasting()
         if live != wasLive {
             wasLive = live
+            // 心跳停了（廣播結束，或擴充被系統收掉而沒機會自己刪）：暫存畫面一律刪掉
+            if !live {
+                ScreenShare.clearFrames()
+            }
             notifyListeners("state", data: ["capturing": live, "reason": live ? "" : "system"])
         }
     }
@@ -97,9 +116,48 @@ public class ScreenSensePlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    /// 看得見的系統廣播鈕：疊在網頁上那一格（WKWebView 的 CSS 座標＝這個 view 的點座標，contentInset 是 never）
+    @objc func showPicker(_ call: CAPPluginCall) {
+        let x = CGFloat(call.getDouble("x") ?? 0)
+        let y = CGFloat(call.getDouble("y") ?? 0)
+        let w = CGFloat(max(44, call.getDouble("w") ?? 56))
+        let h = CGFloat(max(44, call.getDouble("h") ?? 56))
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, let host = self.bridge?.viewController?.view else {
+                call.reject("畫面還沒準備好")
+                return
+            }
+            let p = self.visiblePicker ?? RPSystemBroadcastPickerView(frame: .zero)
+            p.preferredExtension = (Bundle.main.bundleIdentifier ?? "io.github.watermelon0307.warmth") + ".broadcast"
+            p.showsMicrophoneButton = false
+            p.backgroundColor = .clear
+            p.frame = CGRect(x: x, y: y, width: w, height: h)
+            for case let button as UIButton in p.subviews {
+                button.frame = p.bounds
+                button.imageView?.tintColor = .white
+            }
+            if p.superview !== host { host.addSubview(p) }
+            host.bringSubviewToFront(p)
+            self.visiblePicker = p
+            call.resolve()
+        }
+    }
+
+    @objc func hidePicker(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { [weak self] in
+            self?.visiblePicker?.removeFromSuperview()
+            self?.visiblePicker = nil
+            call.resolve()
+        }
+    }
+
     @objc func stop(_ call: CAPPluginCall) {
         ScreenShare.requestStop()
         ScreenShare.clearFrames()
+        DispatchQueue.main.async { [weak self] in
+            self?.visiblePicker?.removeFromSuperview()
+            self?.visiblePicker = nil
+        }
         call.resolve(["capturing": false])
     }
 
@@ -127,15 +185,16 @@ public class ScreenSensePlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.global(qos: .userInitiated).async {
             let scaled = ScreenSensePlugin.fit(image, maxSide: maxSide)
             let jpeg = scaled.jpegData(compressionQuality: quality) ?? data
-            let text = ScreenSensePlugin.recognizeText(scaled.cgImage)
+            let found = ScreenSensePlugin.recognizeText(scaled.cgImage)
             call.resolve([
                 "image": jpeg.base64EncodedString(),
                 "mime": "image/jpeg",
                 "width": Int(scaled.size.width * scaled.scale),
                 "height": Int(scaled.size.height * scaled.scale),
                 "at": frame.at * 1000,
-                "text": text,
-                "textSource": text.isEmpty ? "" : "vision",
+                "text": found.text,
+                "lines": found.lines,
+                "textSource": found.text.isEmpty ? "" : "vision",
             ])
         }
     }
@@ -148,7 +207,8 @@ public class ScreenSensePlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         DispatchQueue.global(qos: .userInitiated).async {
-            call.resolve(["text": ScreenSensePlugin.recognizeText(image.cgImage)])
+            let found = ScreenSensePlugin.recognizeText(image.cgImage)
+            call.resolve(["text": found.text, "lines": found.lines])
         }
     }
 
@@ -165,9 +225,10 @@ public class ScreenSensePlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// Vision 在裝置上辨識：中文要把 zh-Hant／zh-Hans 放最前面，而且只能跟英文搭配；中文不支援語言校正
-    static func recognizeText(_ cg: CGImage?) -> String {
-        guard let cg = cg else { return "" }
+    /// Vision 在裝置上辨識：中文要把 zh-Hant／zh-Hans 放最前面，而且只能跟英文搭配；中文不支援語言校正。
+    /// 回傳全文＋每一行的位置（0～1、左上角為原點；Vision 的 boundingBox 是左下角為原點，這裡翻過來）
+    static func recognizeText(_ cg: CGImage?) -> (text: String, lines: [[String: Any]]) {
+        guard let cg = cg else { return ("", []) }
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = false
@@ -176,13 +237,20 @@ public class ScreenSensePlugin: CAPPlugin, CAPBridgedPlugin {
         do {
             try handler.perform([request])
         } catch {
-            return ""
+            return ("", [])
         }
         let rows = (request.results ?? []).sorted { a, b in
             let dy = a.boundingBox.midY - b.boundingBox.midY
             return abs(dy) > 0.012 ? dy > 0 : a.boundingBox.minX < b.boundingBox.minX
         }
-        let lines = rows.compactMap { $0.topCandidates(1).first?.string }
-        return String(lines.joined(separator: "\n").prefix(4000))
+        var texts: [String] = []
+        var lines: [[String: Any]] = []
+        for row in rows {
+            guard let s = row.topCandidates(1).first?.string else { continue }
+            texts.append(s)
+            let b = row.boundingBox
+            lines.append(["text": s, "x": Double(b.minX), "y": Double(1 - b.maxY), "w": Double(b.width), "h": Double(b.height)])
+        }
+        return (String(texts.joined(separator: "\n").prefix(4000)), lines)
     }
 }

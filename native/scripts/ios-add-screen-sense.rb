@@ -10,6 +10,8 @@
 #   3. 新增「螢幕廣播上傳擴充」WarmthBroadcast（RPBroadcastSampleHandler），bundle id ＝ 主 App＋.broadcast
 #   4. 主 App 依賴擴充、把擴充放進 PlugIns（Embed Foundation Extensions）
 #   5. 建立共用的 App scheme（CI 用 xcodebuild -scheme App）
+#   6. 兩個 target 各放一份隱私清單 PrivacyInfo.xcprivacy（Resources）：UserDefaults(suiteName:) 是要說明原因的 API，
+#      沒有清單的話 App Store Connect 拒收上傳（ITMS-91053）
 require 'xcodeproj'
 
 APP_ID = 'io.github.watermelon0307.warmth'
@@ -29,10 +31,16 @@ def add_source(target, ref)
   target.source_build_phase.add_file_reference(ref, true)
 end
 
+def add_resource(target, ref)
+  ref.last_known_file_type = 'text.xml' if ref.path.to_s.end_with?('.xcprivacy')   # Xcode 自己建立隱私清單時也是這樣標
+  target.resources_build_phase.add_file_reference(ref, true)
+end
+
 # 1. 主 App 的檔案
 app_group = project.main_group.children.find { |g| g.respond_to?(:path) && g.path == 'App' } or abort('找不到 App 群組')
 %w[ScreenSensePlugin.swift WarmthBridgeViewController.swift].each { |f| add_source(app, ref_in(app_group, f)) }
 ref_in(app_group, 'App.entitlements')
+add_resource(app, ref_in(app_group, 'PrivacyInfo.xcprivacy'))
 
 # 2. 共用檔案
 shared = project.main_group.children.find { |g| g.respond_to?(:path) && g.path == 'Shared' } || project.main_group.new_group('Shared', 'Shared')
@@ -48,6 +56,7 @@ ext_group = project.main_group.children.find { |g| g.respond_to?(:path) && g.pat
 add_source(ext, ref_in(ext_group, 'SampleHandler.swift'))
 ref_in(ext_group, 'Info.plist')
 ref_in(ext_group, "#{EXT_NAME}.entitlements")
+add_resource(ext, ref_in(ext_group, 'PrivacyInfo.xcprivacy'))
 add_source(ext, share_ref)
 # new_target 會自動加一個寫死 SDK 版本路徑的 Foundation.framework（例如 iPhoneOS26.0.sdk），換了 Xcode 就找不到；
 # Swift 會自動連結 Foundation，直接拿掉。

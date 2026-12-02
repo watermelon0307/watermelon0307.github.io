@@ -2,6 +2,7 @@ package io.github.watermelon0307.warmth.screen
 
 import android.Manifest
 import android.app.Activity
+import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Bitmap
@@ -31,9 +32,11 @@ import kotlin.math.roundToInt
  * JS 端：Capacitor.registerPlugin('WarmthScreen')（yw-screen.js 透過 YWNative.plugin 取得）。
  *
  * status()              → { capturing, since, platform, sdk, readText, accessibility: { enabled, connected }, frames }
- * start()               → 系統同意視窗（每次都會問）→ 前景服務開始擷取 → { capturing, reason }
+ * start()               → 先確認通知可用（通知列的「停止」）→ 系統同意視窗（每次都會問）→ 前景服務開始擷取 → { capturing, reason }
+ *                         reason：'notifications'（通知被關掉）、'denied'（系統視窗沒有按同意）、'foreground:…'／'error:…'／'timeout'
  * stop()                → { capturing: false }
  * snapshot({ when, maxSide, quality }) → { image(base64 JPEG), width, height, at, text, textSource, app, excluded, reason }
+ *                         app（你在用的 App）與 text 只在開了「讀文字」時才給；排除判斷不受讀文字開關影響
  * setOptions({ readText, exclude })    讀文字開關與排除名單（存在 SharedPreferences，只有開關與關鍵字）
  * openAccessibilitySettings() / openAppSettings()
  * 事件 'state'：{ capturing, reason }（使用者從通知或狀態列停止、鎖螢幕、另一個投影開始時也會送）
@@ -100,7 +103,8 @@ class ScreenSensePlugin : Plugin() {
             call.resolve(JSObject().put("capturing", true))
             return
         }
-        // Android 13 起前景服務的通知要權限；沒給也照樣能擷取（系統自己的提示仍在），只是通知列看不到停止鍵
+        // 「一鍵停止」要永遠找得到：離開餘溫之後，通知列上的「停止」就是那顆鍵（Android 13／14 的狀態列沒有可以點的分享標示）。
+        // 所以通知沒開就不開始，請她先打開（Android 13 起要權限；也可能被她在設定裡關掉了）。
         if (Build.VERSION.SDK_INT >= 33) {
             val st = getPermissionState("notifications")
             if (st == PermissionState.PROMPT || st == PermissionState.PROMPT_WITH_RATIONALE) {
@@ -108,12 +112,27 @@ class ScreenSensePlugin : Plugin() {
                 return
             }
         }
+        if (!notificationsUsable()) {
+            call.resolve(JSObject().put("capturing", false).put("reason", "notifications"))
+            return
+        }
         askConsent(call)
     }
 
     @PermissionCallback
     private fun afterNotifications(call: PluginCall) {
+        if (!notificationsUsable()) {
+            call.resolve(JSObject().put("capturing", false).put("reason", "notifications"))
+            return
+        }
         askConsent(call)
+    }
+
+    private fun notificationsUsable(): Boolean {
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return false
+        if (!nm.areNotificationsEnabled()) return false
+        val ch = nm.getNotificationChannel(ScreenSenseService.CHANNEL)
+        return ch == null || ch.importance != NotificationManager.IMPORTANCE_NONE
     }
 
     private fun askConsent(call: PluginCall) {
@@ -139,6 +158,7 @@ class ScreenSensePlugin : Plugin() {
             .setAction(ScreenSenseService.ACTION_START)
             .putExtra(ScreenSenseService.EXTRA_CODE, result.resultCode)
             .putExtra(ScreenSenseService.EXTRA_DATA, data)
+        ScreenSenseHub.beginAttempt()
         try {
             ContextCompat.startForegroundService(context, i)
         } catch (e: Exception) {
@@ -171,10 +191,12 @@ class ScreenSensePlugin : Plugin() {
         val quality = (call.getInt("quality", 72) ?: 72).coerceIn(40, 92)
         val f = ScreenSenseHub.latestFrame(beforeApp)
         val ex = ScreenSenseHub.lastExcluded
-        if (ex != null && ScreenSenseHub.lastExcludedAt > (f?.at ?: 0L)) {
+        // 排除名單：現在畫面上有、或在這張畫面之後出現過、或這張畫面本身就是 → 不給
+        if (ScreenSenseHub.excludedActive || (ex != null && ScreenSenseHub.lastExcludedAt > (f?.at ?: 0L)) || (f != null && ScreenSenseHub.isExcluded(f.pkg, f.label))) {
             out.put("excluded", true)
-            out.put("app", appObj(ex.first, ex.second))
-            out.put("at", ScreenSenseHub.lastExcludedAt)
+            val who = ex ?: Pair(f?.pkg, f?.label)
+            out.put("app", appObj(who.first, who.second))   // 只顯示在她自己的面板上（「這個畫面不給看」），排除的畫面不會傳出去
+            out.put("at", if (ex != null) ScreenSenseHub.lastExcludedAt else System.currentTimeMillis())
             call.resolve(out)
             return
         }
@@ -217,9 +239,12 @@ class ScreenSensePlugin : Plugin() {
             out.put("textSource", "accessibility")
             if (t.hadPassword) out.put("skippedPassword", true)
         }
-        val pkg = t?.pkg ?: f.pkg
-        val label = t?.label ?: f.label
-        if (pkg != null || label != null) out.put("app", appObj(pkg, label))
+        // 你在用哪個 App：只有開了「讀文字」才交給 TA（說明頁是這樣寫的）
+        if (ScreenSenseHub.readText) {
+            val pkg = t?.pkg ?: f.pkg
+            val label = t?.label ?: f.label
+            if (pkg != null || label != null) out.put("app", appObj(pkg, label))
+        }
         call.resolve(out)
     }
 

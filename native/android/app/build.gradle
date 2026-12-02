@@ -10,7 +10,9 @@ def androidxCoreVersion = rootProject.ext.androidxCoreVersion
 def androidxActivityVersion = rootProject.ext.androidxActivityVersion
 
 // 版本號與簽章都從外面帶進來（GitHub Actions 用環境變數 ORG_GRADLE_PROJECT_*），金鑰不進倉庫。
-// 沒有帶簽章時，debug 版用建置工具自己產生的 debug 金鑰（每台機器不一樣，見 docs/app/build.md）。
+// 給她安裝的是 release 版（不可偵錯、R8 縮減）：有固定金鑰就用它簽；沒有就用建置工具自己產生的 debug 金鑰簽
+// （每台機器不一樣，新版不能覆蓋舊版，見 docs/app/build.md）。debug 版只給開發時用，不用固定金鑰簽——
+// 可偵錯的 App 拿到 USB 偵錯權限的人就能讀出 App 資料（包括本機存的 AI 金鑰）。
 def warmthVersionCode = Integer.parseInt((project.findProperty('warmthVersionCode') ?: '1').toString())
 def warmthVersionName = (project.findProperty('warmthVersionName') ?: '0.1.0').toString()
 def warmthKeystore = project.findProperty('warmthKeystore')
@@ -21,6 +23,8 @@ android {
     defaultConfig {
         applicationId "io.github.watermelon0307.warmth"
         minSdkVersion rootProject.ext.minSdkVersion
+        // 明寫 target（MediaProjection、前景服務、區網權限的行為都跟它有關）；CI 會從 APK 讀出來確認是 37
+        targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode warmthVersionCode
         versionName warmthVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -41,17 +45,10 @@ android {
         }
     }
     buildTypes {
-        debug {
-            if (warmthKeystore) {
-                signingConfig signingConfigs.getByName('warmth')
-            }
-        }
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            if (warmthKeystore) {
-                signingConfig signingConfigs.getByName('warmth')
-            }
+            signingConfig warmthKeystore ? signingConfigs.getByName('warmth') : signingConfigs.getByName('debug')
         }
     }
 }

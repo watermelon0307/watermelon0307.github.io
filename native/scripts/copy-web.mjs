@@ -21,6 +21,10 @@
  * 只複製 git 有在追蹤的檔案（git ls-files），所以本機測試時留下的暫存檔不會被包進 App；
  * 沒有 git（例如下載 zip）時改成直接走訪資料夾，套用同一份排除清單。
  *
+ * 另外只放進 App 的（不在倉庫、不在網站上）：
+ *   vendor/tesseract/   螢幕感知在裝置上辨識文字用的 tesseract.js（約 12 MB，來自 native/node_modules，版本鎖在 package-lock.json）。
+ *                       網站版從 jsDelivr 載（加 SRI）；App 版一律用這份，WebView 裡不從網路載任何會碰到螢幕畫面的程式碼。
+ *
  * 用法：node scripts/copy-web.mjs        （在 native/ 底下）
  *       node scripts/copy-web.mjs --dry  只列出會複製多少，不寫檔
  */
@@ -108,6 +112,29 @@ for (const rel of picked) {
   byTop.set(top, (byTop.get(top) || 0) + size);
 }
 
+// App 專用：tesseract.js（主程式、worker、只要 LSTM 的 wasm 核心、繁中＋英文的 best_int 辨識資料）＋授權
+const NM = path.join(NATIVE, 'node_modules');
+const TESS = [
+  ['tesseract.js/dist/tesseract.min.js', 'tesseract.min.js'],
+  ['tesseract.js/dist/worker.min.js', 'worker.min.js'],
+  ['tesseract.js/LICENSE.md', 'LICENSE-tesseract.js.md'],
+  ['tesseract.js-core/tesseract-core-simd-lstm.wasm.js', 'core/tesseract-core-simd-lstm.wasm.js'],
+  ['tesseract.js-core/tesseract-core-lstm.wasm.js', 'core/tesseract-core-lstm.wasm.js'],
+  ['tesseract.js-core/LICENSE', 'LICENSE-tesseract.js-core.txt'],
+  ['@tesseract.js-data/chi_tra/4.0.0_best_int/chi_tra.traineddata.gz', 'lang/chi_tra.traineddata.gz'],
+  ['@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz', 'lang/eng.traineddata.gz'],
+];
+const tessMissing = TESS.filter(([src]) => !fs.existsSync(path.join(NM, src))).map(([src]) => src);
+if (tessMissing.length) {
+  console.error('[copy-web] 找不到 App 要打包的文字辨識檔案（請先在 native/ 執行 npm ci）：' + tessMissing.join('、'));
+  process.exit(1);
+}
+for (const [src] of TESS) {
+  const size = fs.statSync(path.join(NM, src)).size;
+  bytes += size;
+  byTop.set('vendor/tesseract/（App 專用）', (byTop.get('vendor/tesseract/（App 專用）') || 0) + size);
+}
+
 if (!DRY) {
   fs.rmSync(OUT, { recursive: true, force: true });
   for (const rel of picked) {
@@ -115,8 +142,13 @@ if (!DRY) {
     fs.mkdirSync(path.dirname(dst), { recursive: true });
     fs.copyFileSync(path.join(ROOT, rel), dst);
   }
+  for (const [src, rel] of TESS) {
+    const dst = path.join(OUT, 'vendor', 'tesseract', rel);
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    fs.copyFileSync(path.join(NM, src), dst);
+  }
 }
 
 const mb = (n) => (n / 1024 / 1024).toFixed(1) + ' MB';
-console.log(`[copy-web] ${DRY ? '（試算）' : ''}從 ${via === 'git' ? 'git 追蹤的檔案' : '資料夾'}複製 ${picked.length} 個檔案，共 ${mb(bytes)} → ${path.relative(process.cwd(), OUT) || OUT}`);
+console.log(`[copy-web] ${DRY ? '（試算）' : ''}從 ${via === 'git' ? 'git 追蹤的檔案' : '資料夾'}複製 ${picked.length} 個檔案＋App 專用的文字辨識 ${TESS.length} 個，共 ${mb(bytes)} → ${path.relative(process.cwd(), OUT) || OUT}`);
 for (const [top, size] of [...byTop.entries()].sort((a, b) => b[1] - a[1])) console.log(`  ${top.padEnd(26)} ${mb(size)}`);

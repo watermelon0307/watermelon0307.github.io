@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		120A4121086CBDB67A011A11 /* WarmthBroadcast.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 058B00996DE0DD5EBE8F79F1 /* WarmthBroadcast.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		1A9592A640CBA8E1417B8D05 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B92523C204D0DF20006442E3 /* PrivacyInfo.xcprivacy */; };
 		1F7DEDE3E52B0289DADAC10C /* ScreenShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB59CAF283633ABE94C326AE /* ScreenShare.swift */; };
 		25C59C8138C529C183B2E998 /* ReplayKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7A4CE2DC5FFDB62066BA571E /* ReplayKit.framework */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
@@ -19,6 +20,7 @@
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
 		5C673977584D3B69761F66E4 /* ScreenShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB59CAF283633ABE94C326AE /* ScreenShare.swift */; };
+		7E44BC51D8CE69C93940A526 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = EC0EF44374B467D4E45DEDDE /* PrivacyInfo.xcprivacy */; };
 		8E20B282C96969DD6C6FDF8D /* WarmthBridgeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60C409EE418FDA09EB7BC865 /* WarmthBridgeViewController.swift */; };
 		9575E845302683A8004C1ED7 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E844302683A6004C1ED7 /* App.swift */; };
 		9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E846302683BC004C1ED7 /* CapacitorView.swift */; };
@@ -67,9 +69,11 @@
 		9575E844302683A6004C1ED7 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		9575E846302683BC004C1ED7 /* CapacitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacitorView.swift; sourceTree = "<group>"; };
 		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		B92523C204D0DF20006442E3 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		BB59CAF283633ABE94C326AE /* ScreenShare.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScreenShare.swift; sourceTree = "<group>"; };
 		C34958819856E022F8CF9651 /* ScreenSensePlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScreenSensePlugin.swift; sourceTree = "<group>"; };
 		DB6FC25599877584403E3874 /* SampleHandler.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SampleHandler.swift; sourceTree = "<group>"; };
+		EC0EF44374B467D4E45DEDDE /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		EF542BBCEA8FC39F0EE333D9 /* WarmthBroadcast.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = WarmthBroadcast.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -99,6 +103,7 @@
 				DB6FC25599877584403E3874 /* SampleHandler.swift */,
 				500FF037C05A182C5BE33651 /* Info.plist */,
 				EF542BBCEA8FC39F0EE333D9 /* WarmthBroadcast.entitlements */,
+				EC0EF44374B467D4E45DEDDE /* PrivacyInfo.xcprivacy */,
 			);
 			name = WarmthBroadcast;
 			path = WarmthBroadcast;
@@ -149,6 +154,7 @@
 				C34958819856E022F8CF9651 /* ScreenSensePlugin.swift */,
 				60C409EE418FDA09EB7BC865 /* WarmthBridgeViewController.swift */,
 				84347B1D6DAD1F7E209C7CE1 /* App.entitlements */,
+				B92523C204D0DF20006442E3 /* PrivacyInfo.xcprivacy */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -251,6 +257,7 @@
 				504EC30F1FED79650016851F /* Assets.xcassets in Resources */,
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
+				1A9592A640CBA8E1417B8D05 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -258,6 +265,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7E44BC51D8CE69C93940A526 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -66,4 +66,9 @@
 
 ## 區網裡的模型（例如家裡的 Ollama）
 
-Android target 37 起，App 連區網裡的裝置要 `ACCESS_LOCAL_NETWORK` 執行期權限。manifest 已經宣告，**但還沒做執行期詢問**——如果她把模型設成區網位址（例如 `http://192.168.x.x:11434`），App 版可能連不上，要補一個在第一次連線前詢問權限的小外掛。iOS 第一次連區網時系統會自己問（`Info.plist` 已加上說明文字 `NSLocalNetworkUsageDescription`）。
+先講結論：**App 版連 `http://192.168.x.x` 這種區網模型，目前多半連不上**，跟網站版（GitHub Pages 是 https）原本的限制一樣。原因有三層：
+1. **混合內容**：App 的頁面在 `https://localhost`（Android）／`capacitor://localhost`（iOS），從 https 頁面連 `http://` 會被 WebView 擋下（`capacitor.config.json` 的 `allowMixedContent` 是 `false`，刻意不打開）。
+2. **明文流量**：Android 9 起預設不允許 App 用 `http://` 連線；iOS 的 ATS 也一樣。
+3. **區網權限**：Android target 37 起要 `ACCESS_LOCAL_NETWORK` 執行期權限（manifest 已經宣告，**還沒做執行期詢問**）；iOS 第一次連區網時系統會自己問（`Info.plist` 已加上說明文字 `NSLocalNetworkUsageDescription`）。
+
+要用區網模型，比較乾淨的做法是讓區網那台機器提供 **https**（例如反向代理加憑證），再補第 3 點的權限詢問；或之後另做一個原生的網路代理外掛（由原生端發請求，不經過 WebView 的混合內容限制），兩者都還沒做。

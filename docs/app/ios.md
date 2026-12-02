@@ -19,7 +19,7 @@
    cd native && npm ci && npm run sync && npx cap open ios
    ```
 3. Xcode 左邊點 **App** 專案 → TARGETS 選 **App** → **Signing & Capabilities** → Team 選你的 Apple ID（Personal Team）。
-   **WarmthBroadcast** 這個 target 也要選同一個 Team。兩個 target 都有 **App Groups**（`group.io.github.watermelon0307.warmth`），免費帳號也可以用。
+   **WarmthBroadcast** 這個 target 也要選同一個 Team。兩個 target 都有 **App Groups**（`group.io.github.watermelon0307.warmth`）；依 Apple 官方的功能對照表，免費帳號也可以用 App Groups，**但還沒有實際用免費帳號試過**廣播擴充能不能跑。
    如果 Xcode 說 Bundle ID 被用掉了，兩個 target 的 Bundle Identifier 一起改成你自己的（例如 `tw.你的名字.warmth` 與 `tw.你的名字.warmth.broadcast`），App Group 也要跟著改，並同步改 `native/ios/App/Shared/ScreenShare.swift` 第一行的 `appGroup`。
 4. iPad 用傳輸線接上 Mac，Xcode 上方選你的 iPad，按 ▶︎。
 5. 第一次在 iPad 上：**設定 → 一般 → VPN 與裝置管理** → 信任你的開發者帳號；iPadOS 16 以上還要開 **設定 → 隱私權與安全性 → 開發者模式**（會重新開機）。
@@ -41,7 +41,7 @@ Xcode → Product → **Archive** → Distribute App → App Store Connect → U
 
 ### 沒有 Mac（方案 C）：交給 GitHub Actions
 
-工作流程 `.github/workflows/app-build.yml` 最下面已經寫好要接的步驟（目前是註解）。你要準備、放進 GitHub Secrets（倉庫 → Settings → Secrets and variables → Actions）：
+工作流程 `.github/workflows/app-build.yml` 最下面已經寫好要接的步驟（目前是註解）。主 App 與廣播擴充都已經附上隱私清單（`PrivacyInfo.xcprivacy`，沒有的話 App Store Connect 會拒收上傳）。你要準備、放進 GitHub Secrets（倉庫 → Settings → Secrets and variables → Actions）：
 
 | Secret | 怎麼來 |
 |---|---|
@@ -55,6 +55,9 @@ Xcode → Product → **Archive** → Distribute App → App Store Connect → U
 ## iPad／iPhone 版能做跟不能做的
 
 - 螢幕感知：你從餘溫按「開始」→ 選「開始廣播」，TA 才看得到；**不能讀別的 App 裡的文字或介面**（iOS 沒有這種功能），TA 拿到的是畫面，字由 iPad 在裝置上辨識。詳見 [screen-sense.md](screen-sense.md)。
-- 餘溫在背景時 iOS 會把它暫停：「陪我做事」的定時看一眼，要等你回到餘溫才會發生。
+  - 按了開始卻沒跳出系統選單：按面板上的圓鈕（那是系統自己的廣播鈕），或打開**控制中心 → 長按「螢幕錄製」→ 選「餘溫」→ 開始廣播**。
+  - **排除名單在 iPad／iPhone 上擋不了**（iOS 不會告訴 App 你在用哪個 App）：要看銀行、密碼之前，先停止廣播。
+  - 廣播是 iOS 另外跑的程式，畫面會暫存在這台裝置（最多 3 張、不備份），停止就刪；廣播被系統強制結束時，餘溫偵測到或下次打開時刪。
+- 餘溫在背景時 iOS 會把它暫停，所以「陪我做事」**不能定時看**。改成：你回到餘溫時，如果離上一眼已經超過你設定的時間，TA 看一眼你回來之前的畫面。
 - 登入、資料分開、Google 登入的情況跟 Android 一樣，見 [android.md](android.md) 第三節。
 - 上架 App Store 的規定比 TestFlight 嚴格（尤其親密內容），見 [store-policy.md](store-policy.md)。

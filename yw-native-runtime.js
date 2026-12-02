@@ -1,7 +1,8 @@
 /* 餘溫 App 的原生橋接入口（window.YWNative）
    ──────────────────────────────────────────────────────────────
    - 瀏覽器（網站）：只定義一個很小的 window.YWNative，不載入任何東西、不改畫面；
-     要用「螢幕感知」時才由 YWNative.screen() 按需載入 yw-screen.js／yw-screen.css。
+     要用「螢幕感知」時才由 YWNative.screen() 按需載入 yw-screen.js／yw-screen.css
+     （唯一例外：localStorage 有「yw.screen.pending」——上次傳給 TA 的畫面還沒從聊天拿掉——才載入去補做）。
    - Android／iOS App（Capacitor 注入 window.Capacitor）：加上 html 類別、返回鍵、預先載入螢幕感知（恢復「TA 正在看」指示），
      並在原生外掛存在時把它接到網站既有的出口上。
 
@@ -105,7 +106,18 @@
     exits,
   });
 
-  if (!isNative()) return;
+  if (!isNative()) {
+    // 網站：上次傳給 TA 的畫面還沒從聊天拿掉（例如傳完就重新整理）時，才載入螢幕感知去補做；平常什麼都不載
+    try {
+      const p = localStorage.getItem("yw.screen.pending");
+      if (p && p !== "[]") {
+        const later = () => setTimeout(() => { screen().catch(() => {}); }, 6000);
+        if (document.readyState === "complete") later();
+        else window.addEventListener("load", later, { once: true });
+      }
+    } catch { /* 讀不到就算了 */ }
+    return;
+  }
 
   /* ---------------- 以下只在 Android／iOS App 裡執行 ---------------- */
   const pf = platform();
