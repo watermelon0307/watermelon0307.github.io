@@ -6,7 +6,9 @@
      1. 括號裡的動作描寫（（呆毛突然豎起來）、*歪頭*、【打哈欠】）——作者明講的，權重最高
      2. 語氣詞（嘿嘿、哼哼、唔……、欸？！、嗚哇）
      3. 表情符號
-     4. 關鍵字（白飯、壞蟲蟲、完成啦、摸魚、想太多…）
+     4. 關鍵字（白飯、壞蟲蟲、完成啦、摸魚、想太多…）；前面緊接著否定（沒有、不是、別、不）的不算（「沒有 bug」不是發現 bug）
+   簡體也認得：規則表裡的字在載入時自動擴成「繁或簡」（（呆毛突然竖起来）＝（呆毛突然豎起來））。
+   總分不到 0.5 回 null：只提到一次白飯、飯碗這種很常出現的字，不足以換表情。
    情緒名稱是大肥魚設定表的 12 種＋平常、難過、驚訝：
      neutral happy smug confused think slack shy angry sleepy eat overload bug done sad surprised
    沒有任何線索時 emotion 回 null（呼叫端沿用目前的底色，不要硬猜）。
@@ -14,6 +16,24 @@
    node os/l2d-emotion.js 不會做任何事；測試在 tools/live2d/l2d-emotion.test.js。 */
 (function (root) {
   'use strict';
+
+  // 規則表用到、而且繁簡寫法不同的字（OpenCC 的繁→簡對照裡挑出來的；tools/live2d/l2d-emotion.test.js 會檢查有沒有漏）
+  var T2S_A = '鯨鰭搖擺著彎來開驕豎翹頭問號臉滿認閱資鍵盤鏡裝關頁視魚縮頰紅絞聲氣腳皺閉飯護煙當機轉亂個頂雙螢畫這裡發現舉兩隻讚勝歡擊淚嚇語詞權誒嗚讓惡沒說時幹嗎結嚕興謝厲檢過為麼會樣細懶別誇獎討厭搶電乾餓單獨點複雜載暈幾種壞蟲報錯對勁題業寫難傷敗捨', T2S_B = '鲸鳍摇摆着弯来开骄竖翘头问号脸满认阅资键盘镜装关页视鱼缩颊红绞声气脚皱闭饭护烟当机转乱个顶双萤画这里发现举两只赞胜欢击泪吓语词权诶呜让恶没说时干吗结噜兴谢厉检过为么会样细懒别夸奖讨厌抢电干饿单独点复杂载晕几种坏虫报错对劲题业写难伤败舍', T2S = {};
+  for (var ti = 0; ti < T2S_A.length; ti++) T2S[T2S_A.charAt(ti)] = T2S_B.charAt(ti);
+  /** 規則的正規式原始碼 → 每個有簡體寫法的字都接受繁或簡（在 [...] 裡就直接加進去）。 */
+  function widen(src) {
+    var out = '', cls = false;
+    for (var i = 0; i < src.length; i++) {
+      var c = src.charAt(i);
+      if (c === '\\') { out += c + src.charAt(i + 1); i++; continue; }
+      if (c === '[' && !cls) cls = true; else if (c === ']' && cls) cls = false;
+      var x = T2S[c];
+      out += x && x !== c ? (cls ? c + x : '[' + c + x + ']') : c;
+    }
+    return out;
+  }
+  function W(re, g) { return new RegExp(widen(re.source), re.flags + (g && re.flags.indexOf('g') < 0 ? 'g' : '')); }
+  function wlist(list, g) { return list.map(function (r) { return [W(r[0], g), r[1], r[2]]; }); }
 
   var EMOTIONS = ['neutral', 'happy', 'smug', 'confused', 'think', 'slack', 'shy', 'angry', 'sleepy', 'eat', 'overload', 'bug', 'done', 'sad', 'surprised'];
   var LABELS = { neutral: '平常', happy: '開心', smug: '得意', confused: '困惑', think: '思考', slack: '摸魚', shy: '害羞', angry: '生氣', sleepy: '睏倦', eat: '吃白飯', overload: '思考過載', bug: '發現 Bug', done: '任務完成', sad: '難過', surprised: '驚訝' };
@@ -72,6 +92,8 @@
     [/嗚[…．.]{1,}|嗚嗚|唉/, 'sad'],
     [/哈啊～|呼啊～|好睏|zzz|ZZZ/, 'sleepy'],
     [/哼[！!]|可惡|真是的/, 'angry'],
+    [/(?:^|[^、])才(?:沒有|沒|不是|不)|哪有/, 'pout'],          // 被說中時的嘴硬：「才沒有吃白飯不幹活！」「大肥魚才不肥呢！」
+    [/才、才不|不、不是|是、是嗎/, 'shy'],                       // 結巴的「才、才不是」是害羞，不是嘴硬
     [/吧唧吧唧|咕嚕咕嚕|開飯/, 'eat']
   ];
   // 關鍵字（權重 1）
@@ -80,12 +102,13 @@
     [/沒有白吃飯|厲害吧|這可是|不愧是|小意思|當然啦|看我的|認認真真檢查過/, 'smug'],
     [/為什麼|怎麼會|不太懂|看不懂|好奇怪|什麼意思|是這樣嗎|怎麼回事/, 'confused'],
     [/魚魚思考|分析一下|推理|研究一下|再看看|檢查一下|查一下|想一想|想想看|仔細看/, 'think'],
-    [/摸魚|偷懶|刷影片|有趣的影片|休息一下|等一下再|不算摸魚/, 'slack'],
-    [/不好意思|才、才不是|才不是|別這樣說|被誇|誇獎|好害羞/, 'shy'],
+    [/摸魚|偷懶|刷影片|有趣的影片|休息一下|不算摸魚/, 'slack'],
+    [/不好意思|別這樣說|被誇|誇獎|好害羞/, 'shy'],
     [/生氣|討厭|不可以|不要搶|不准|太過分|氣死/, 'angry'],
     [/想睡|好睏|睏了|晚安|累了|沒電了|眼睛快閉/, 'sleepy'],
-    [/白飯|乾飯|干飯|飯盆|飯碗|吃飯|大米|飯粒|Token ?來|好餓|肚子餓|三碗飯/, 'eat'],
-    [/想得太複雜|太複雜|塞滿|過載|轉不過來|頭好暈|十幾種解法|完蛋|想太多/, 'overload'],
+    [/乾飯|干飯|開飯|扒飯|Token ?來|好餓|肚子餓|三碗飯/, 'eat'],
+    [/白飯|飯盆|飯碗|吃飯|大米|飯粒/, 'eat', 0.4],                // 她句句都有白飯：單獨出現只算一點點
+    [/想得太複雜|太複雜|塞滿|過載|轉不過來|頭好暈|十幾種解法|完蛋|想太多|吃光/, 'overload'],
     [/壞蟲蟲|[Bb][Uu][Gg]|報錯|出錯了|不對勁|找到了|抓到了|有問題/, 'bug'],
     [/完成啦|完成了|搞定|交作業|做好了|大功告成|成功了|寫完了|修好了/, 'done'],
     [/難過|傷心|對不起|抱歉|失敗了|白吃了|好可惜|捨不得/, 'sad'],
@@ -97,17 +120,30 @@
     [/[🍚🍙🥢]/u, 'eat'], [/[😵🌀🤯]/u, 'overload'], [/[🐛🪲🐞]/u, 'bug'], [/[🎉✅🙌🥳]/u, 'done'],
     [/[😢😭🥺]/u, 'sad'], [/[😲😮😱‼]/u, 'surprised']
   ];
-  var W_ACTION = 2.2, W_INTERJ = 1.3, W_WORD = 1, W_EMOJI = 1.2;
+  ACTIONS = wlist(ACTIONS); INTERJ = wlist(INTERJ); WORDS = wlist(WORDS, true);
+  var NEG_NEAR = W(/沒有|不是|別再?|沒|未/), NEG_RIGHT = W(/[不沒別未]$/);
+  // 這個角色做不出來時改用哪一個（嘴硬 → 生氣、餵飯 → 吃白飯）
+  var FALLBACK = { pout: 'angry', guard: 'angry', feed: 'eat' };
+  var W_ACTION = 2.2, W_INTERJ = 1.3, W_WORD = 1, W_EMOJI = 1.2, MIN_SCORE = 0.5;
   // 括號描寫：（…）(…)【…】*…*；[[…]] 是控制標記，不算
   var BRACKET = /（([^（）]{1,60})）|\(([^()]{1,60})\)|【([^【】]{1,60})】|\*([^*\n]{1,60})\*/g;
 
+  function negated(text, at) {
+    var before = text.slice(Math.max(0, at - 4), at).replace(/\s+$/, '');
+    return NEG_NEAR.test(before.slice(-3)) || NEG_RIGHT.test(before);
+  }
   function scan(list, text, w, type, score, cues, at0) {
     for (var i = 0; i < list.length; i++) {
-      var m = list[i][0].exec(text);
+      var re = list[i][0], m, ww = w * (list[i][2] || 1);
+      if (re.global) {         // 關鍵字：跳過被否定的那一次，看後面還有沒有
+        re.lastIndex = 0;
+        while ((m = re.exec(text)) && negated(text, m.index)) { if (!m[0]) re.lastIndex++; }
+        re.lastIndex = 0;
+      } else m = re.exec(text);
       if (!m) continue;
       var e = list[i][1];
-      score[e] = (score[e] || 0) + w;
-      cues.push({ type: type, match: m[0], emotion: e, weight: w, at: (at0 || 0) + m.index });
+      score[e] = (score[e] || 0) + ww;
+      cues.push({ type: type, match: m[0], emotion: e, weight: ww, at: (at0 || 0) + m.index });
     }
   }
 
@@ -144,13 +180,18 @@
     scan(WORDS, outside, W_WORD, 'word', score, cues);
     // 標點：？！ 偏驚訝；一連串驚嘆號讓強度高一點
     if (/[？?][！!]|[！!][？?]/.test(outside)) { score.surprised = (score.surprised || 0) + 0.5; cues.push({ type: 'punct', match: '？！', emotion: 'surprised', weight: 0.5, at: outside.search(/[？?][！!]|[！!][？?]/) }); }
+    var avail = opts.available || EMOTIONS;
+    for (var fk in FALLBACK) if (score[fk] && avail.indexOf(fk) < 0 && avail.indexOf(FALLBACK[fk]) >= 0) {
+      var to = FALLBACK[fk]; score[to] = (score[to] || 0) + score[fk]; delete score[fk];
+      cues.forEach(function (c) { if (c.emotion === fk) c.emotion = to; });
+    }
     var best = null, bestS = 0, bestAt = 1e9;
     for (var k in score) {
-      if (opts.available && opts.available.indexOf(k) < 0) continue;
+      if (avail.indexOf(k) < 0) continue;
       var at = 1e9; for (var i = 0; i < cues.length; i++) if (cues[i].emotion === k && cues[i].at < at) at = cues[i].at;
       if (score[k] > bestS + 1e-9 || (Math.abs(score[k] - bestS) <= 1e-9 && at < bestAt)) { best = k; bestS = score[k]; bestAt = at; }
     }
-    if (!best) return { emotion: null, intensity: 0, cues: cues, scores: score };
+    if (!best || bestS < MIN_SCORE) return { emotion: null, intensity: 0, cues: cues, scores: score };
     var bang = (outside.match(/[！!]/g) || []).length;
     var intensity = Math.max(0.5, Math.min(1, 0.55 + 0.16 * bestS + 0.04 * Math.min(3, bang)));
     return { emotion: best, intensity: +intensity.toFixed(2), cues: cues, scores: score };
@@ -185,7 +226,7 @@
     return out;
   }
 
-  var api = { EMOTIONS: EMOTIONS, LABELS: LABELS, ALIAS: ALIAS, resolve: resolve, emotionFromText: emotionFromText, emotionSegments: emotionSegments, spoken: spoken };
+  var api = { _widen: widen, _t2s: T2S, EMOTIONS: EMOTIONS, LABELS: LABELS, ALIAS: ALIAS, resolve: resolve, emotionFromText: emotionFromText, emotionSegments: emotionSegments, spoken: spoken };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.YWL2DEmotion = api;
 })(typeof window !== 'undefined' ? window : this);

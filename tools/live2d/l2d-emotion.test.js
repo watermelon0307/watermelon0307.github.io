@@ -125,5 +125,42 @@ ok(E.spoken('（呆毛豎起）你好 *歪頭* 呀[[表情 happy]]') === '你好
   ok(br.length === 1 && br[0].emotion === 'confused', '括號裡有句號不會被切開', br);
 }
 
+// ── 收尾（評審第二輪）：她原文的簡體括號動作、否定句、白飯不要句句觸發、嘴硬
+is('（呆毛突然竖起来）', 'surprised', '簡體：呆毛突然竖起来');
+is('（认真翻阅资料）', 'think', '簡體：认真翻阅资料');
+is('（悄悄把摸鱼页面关掉）', 'slack', '簡體：悄悄把摸鱼页面关掉');
+is('（鲸鱼尾巴轻轻晃动）', 'happy', '簡體：鲸鱼尾巴轻轻晃动');
+is('（抱着小饭碗）', 'eat', '簡體：抱着小饭碗');
+is('完蛋啦，小脑袋塞满大米啦！', 'overload', '簡體關鍵字');
+is('這段程式碼沒有 bug，放心。', null, '否定：沒有 bug');
+is('这段代码没有bug', null, '否定（簡體）：没有bug');
+is('今天沒有不開心喔', null, '否定：沒有不開心（不硬猜）');
+is('我們等一下再一起看看這個地方的寫法，好不好呢', null, '「等一下再」不是摸魚');
+is('你吃飯了嗎？', null, '只提到吃飯：不換表情');
+is('嘿嘿～剛才吃了好多白飯！', 'happy', '白飯只算一點點，笑聲贏');
+is('才沒有吃白飯不幹活！', 'angry', '嘴硬（沒有 pout 的角色退成生氣）');
+is('大肥魚才不肥呢！這叫知識儲備！', 'angry', '招牌狡辯');
+{
+  const av = ['neutral', 'happy', 'angry', 'eat', 'pout', 'shy'];
+  ok(E.emotionFromText('才沒有吃白飯不幹活！', { available: av }).emotion === 'pout', '有 pout 的角色：嘴硬是鼓臉');
+  ok(E.emotionFromText('大肥魚才不肥呢！這叫知識儲備！', { available: av }).emotion === 'pout', '有 pout：招牌狡辯鼓臉');
+  ok(E.emotionFromText('才、才不是因為被誇才高興的。', { available: av }).emotion === 'shy', '結巴的才、才不是仍是害羞');
+}
+is('嗚哇！不小心把大米吃光了！', 'surprised', '吃光大米：驚訝');
+is('欸嘿……乾飯時間不算摸魚吧？', 'happy', '欸嘿（乾飯、不算摸魚次之）');
+// 規則表裡每個有簡體寫法的字都進了對照表（漏了就認不得那個字的簡體）
+{
+  const fs = require('fs'), path = require('path');
+  const hp = path.join(__dirname, '../../yw-hans.js');
+  if (fs.existsSync(hp)) {
+    const h = fs.readFileSync(hp, 'utf8'), A = Array.from(/var A = '([^']*)'/.exec(h)[1]), B = Array.from(/var B = '([^']*)'/.exec(h)[1]);
+    const src = fs.readFileSync(path.join(__dirname, '../../os/l2d-emotion.js'), 'utf8');
+    const rules = src.slice(src.indexOf('var ACTIONS = ['), src.indexOf('ACTIONS = wlist('));
+    const miss = [];
+    A.forEach((c, i) => { if (c !== '睏' && B[i] !== c && rules.indexOf(c) >= 0 && E._t2s[c] !== B[i]) miss.push(c); });
+    ok(!miss.length, '繁簡對照表沒有漏字', miss.join(''));
+  }
+}
+
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
