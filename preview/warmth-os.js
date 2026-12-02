@@ -52,9 +52,6 @@
   let visible = false, booted = false, busy = 0, ignorePop = 0, queued = null, layerTok = 0, backHash = null;
   const wins = [];                      // 視窗堆疊：wins[0] 永遠是主畫面
   const subs = new Set();
-  // 訂閱者連續丟例外三次（多半是已經關掉的頁面留下的回呼）就不再通知，外殼才不會一直抓著那一頁
-  const subFails = new WeakMap();
-  const dropFailing = (set, fn) => { const n = (subFails.get(fn) || 0) + 1; subFails.set(fn, n); if (n < 3) return false; set.delete(fn); return true; };
   let es = null, esTimer = 0, esRetry = 0;
 
   const readMode = () => "os";
@@ -81,6 +78,8 @@
     splash.id = "wos-splash";
     splash.setAttribute("aria-hidden", "true");
     splash.innerHTML = "<i></i>";
+    // 平板（這次不播開場）：遮罩直接鋪背景的靜態圖，遮罩淡掉時底下就是同一張圖，之後只有一次淡入場景，不會先黑一下
+    try { if (geom().tablet && !introDue()) splash.style.background = 'url("' + OS_BASE + "dream-wall/" + dreamTheme() + (innerWidth > innerHeight ? "-tab-l" : "-tab") + '.webp") center / cover no-repeat, var(--wos-boot-bg, #010208)'; } catch { /* 略過 */ }
     document.body.appendChild(splash);
   }
   function uncover() {
@@ -342,8 +341,9 @@
     fr.className = "wos-opening-frame";
     fr.title = "開場";
     fr.allow = "autoplay; fullscreen";
-    // 平板上留在手機後面當背景（不是開場）：大部分被手機擋住、App 開著時也停著，用省力畫質就好
-    fr.src = urlOf("Abyss") + (!front && geom().tablet ? "?q=low" : "");
+    // 平板背景用場景自己的自動畫質（iPad 是 medium、畫不動會自己往下降）：強制 low 會讓景深與柔光變薄、月亮坑洞變硬，
+    // 失去夢境的霧感；省電改由「App 開著時停畫」與「主畫面露出、停手後才載」負責
+    fr.src = urlOf("Abyss");
     return fr;
   }
   // 平板的背景：自己關掉動態桌布或開了流暢優先（省電）時不載 3D 場景，放這個主題的靜態圖（只看使用者自己的選擇，減少動態效果的既有行為不變）
@@ -352,23 +352,48 @@
     try { v = localStorage.getItem(LIVE_KEY); low = localStorage.getItem("warmth.lowpower") === "1"; } catch { /* 略過 */ }
     return v === "off" || low;
   }
-  // 平板開機：主畫面先好、主執行緒閒下來，才載背景場景（場景很重，不讓它跟主畫面搶）；這段時間背景是靜態主題圖
-  let dreamHold = false;
+  // 平板的背景場景很重（載入時主執行緒會整段卡住），所以不跟使用者搶：
+  // 只在主畫面真的露出來（沒開著 App、沒在轉場）、使用者停手 DREAM_QUIET 毫秒（開機時從主畫面出現起算）、主執行緒也閒下來時才載；
+  // 開著 App 就先不載，回到主畫面再排。開機時另外先等主畫面好（holdDream）。這段時間背景是靜態主題圖（paintStill）
+  const DREAM_QUIET = 4000;
+  let dreamHold = false, dreamArmT = 0, dreamGo = false, lastPoke = 0;
+  const poke = () => { lastPoke = Date.now(); };
+  addEventListener("pointerdown", poke, { capture: true, passive: true });
+  addEventListener("keydown", poke, { capture: true, passive: true });
   function holdDream(h) {
     dreamHold = true;
-    const go = () => { if (!dreamHold) return; dreamHold = false; if (booted) syncDream(); else setTimeout(() => { if (booted) syncDream(); }, 1200); };
-    waitReady(h, 12000).then(() => {
-      if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 2500 }); else setTimeout(go, 600);
-    });
+    waitReady(h, 12000).then(() => { poke(); dreamHold = false; armDream(); });   // 主畫面剛出現時使用者多半正要點東西：從這一刻起算停手時間
+  }
+  function armDream() {
+    if (dreamHold || dreamArmT || dream) return;
+    dreamArmT = setTimeout(checkDream, 500);
+  }
+  function dreamQuiet() { return booted && wins.length === 1 && busy === 0 && !dreamFront && Date.now() - lastPoke >= DREAM_QUIET; }
+  function checkDream() {
+    dreamArmT = 0;
+    if (dream || !layer || !geom().tablet || tabletStill()) return;
+    if (!booted) { dreamArmT = setTimeout(checkDream, 1200); return; }
+    if (wins.length !== 1) return;   // 開著 App：回到主畫面時 syncDream 會再排
+    if (!dreamQuiet()) { dreamArmT = setTimeout(checkDream, Math.max(500, DREAM_QUIET - (Date.now() - lastPoke))); return; }
+    const go = () => {
+      dreamArmT = 0;
+      if (dream) return;
+      if (!dreamQuiet()) { armDream(); return; }   // 等的這段時間又被點了、或開了 App
+      dreamGo = true;
+      try { syncDream(); } finally { dreamGo = false; }
+    };
+    dreamArmT = -1;   // 等主執行緒閒下來
+    if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 5000 }); else setTimeout(go, 800);
   }
   // 靜態主題圖（平板背景）：場景還沒載、還沒畫出第一格、或不載場景時鋪在場景前面；場景畫出來就淡掉
   let still = null;
   function paintStill() {
     const want = !!layer && geom().tablet && !dreamFront && (!dream || !dreamLive);
     if (want) {
-      const th = dreamTheme();
+      // 平板專用的靜態圖：從平板上的背景場景直接截的（直向、橫向各一張），月亮與花的位置、亮度跟場景一樣，淡出換場時不會跳
+      const th = dreamTheme(), key = th + (innerWidth > innerHeight ? "-tab-l" : "-tab");
       if (!still) { still = document.createElement("div"); still.className = "wos-stillwall"; still.setAttribute("aria-hidden", "true"); }
-      if (still.dataset.th !== th) { still.dataset.th = th; still.style.backgroundImage = 'url("' + OS_BASE + "dream-wall/" + th + '.webp")'; }
+      if (still.dataset.th !== key) { still.dataset.th = key; still.style.backgroundImage = 'url("' + OS_BASE + "dream-wall/" + key + '.webp")'; }
       still.classList.remove("gone");
       if (dream) { if (still.previousSibling !== dream) dream.after(still); }
       else if (layer.firstChild !== still) layer.insertBefore(still, layer.firstChild);
@@ -426,7 +451,10 @@
     const tab = geom().tablet, wall = !tab && liveWall(), tabStill = tab && tabletStill();
     const h = wins[0], homeHidden = !h || h.el.classList.contains("hid");
     if (dream && ((!tab && !wall) || tabStill)) { dropDream(); return; }
-    if (!dream && booted && wins.length && ((tab && !tabStill && !dreamHold) || (wall && !homeHidden))) makeDream(false);
+    // 平板：場景還在載入（還沒畫出第一格）時使用者就開了 App：先收掉，別讓後面的載入卡住剛開的 App；回到主畫面、停手後再載
+    if (dream && tab && !dreamLive && wins.length > 1) { dropDream(); return; }
+    if (!dream && booted && wins.length && ((tab && !tabStill && dreamGo) || (wall && !homeHidden))) makeDream(false);
+    if (!dream && tab && !tabStill) armDream();
     if (!dream) { paintLive(); return; }
     dream.classList.toggle("wall", wall);
     const cov = (wall ? homeHidden : wins.length > 1) || (busy > 0 && wins.length > 1);   // 開關 App 的動畫期間，動態桌布先停在這一格
@@ -575,6 +603,7 @@
     if (!isHome) chrome(w);
     fr.addEventListener("load", () => {
       if (w.unloaded) return;
+      try { fr.contentWindow.addEventListener("pointerdown", poke, { capture: true, passive: true }); } catch { /* 略過 */ }   // 平板背景場景等使用者停手才載（armDream）
       if (w.cov) try { fr.contentWindow.dispatchEvent(new CustomEvent("wos:cover")); } catch { /* 略過 */ }
       let p = "";
       try { p = pageOf(fr.contentWindow.location.href); } catch { p = ""; }
@@ -1174,7 +1203,7 @@
       let ev = null;
       try { ev = JSON.parse(e.data); } catch { return; }
       esRetry = 0;
-      for (const fn of [...subs]) { try { fn(ev); subFails.delete(fn); } catch (err) { if (dropFailing(subs, fn)) subFails.delete(fn); console.warn("[WarmthOS] subscriber", err); } }
+      for (const fn of [...subs]) { try { fn(ev); } catch (err) { console.warn("[WarmthOS] subscriber", err); } }
       maybeSurfaceCall(ev);
     });
     es.addEventListener("error", () => {
@@ -1262,7 +1291,7 @@
       return null;
     };
     const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-    const emit = () => { for (const fn of [...listeners]) { try { fn(state); subFails.delete(fn); } catch { if (dropFailing(listeners, fn)) subFails.delete(fn); } } renderPill(); };
+    const emit = () => { for (const fn of [...listeners]) { try { fn(state); } catch { /* 略過 */ } } renderPill(); };
 
     function css() {
       if (document.getElementById("wosMusicCss")) return;
