@@ -270,7 +270,7 @@
         ov.finish(
           '加入了 ' + added.length + ' 張' + (fail.length ? '，' + fail.length + ' 張沒成功' : ''),
           (fail.length ? '<p class="sp-fail">' + fail.slice(0, 4).map(esc).join('<br>') + (fail.length > 4 ? '<br>…' : '') + '</p>' : '') +
-          '<p class="xp-note">已經存在這台裝置，角色聊天時也會挑來用。' + (unnamed.length ? '有 ' + unnamed.length + ' 張還沒有名字：可以讀圖上的字當名字（「AI 與語音 → 圖片文字辨識」架好後端最準），或讓 AI 看圖幫忙取名（會用到一點 AI 額度）。' : '') + '</p>',
+          '<p class="xp-note">已經存在這台裝置，角色聊天時也會挑來用。' + (unnamed.length ? '有 ' + unnamed.length + ' 張還沒有名字：可以讀圖上的字當名字（「AI 服務 → 圖片文字辨識」架好後端最準），或讓 AI 看圖幫忙取名（會用到一點 AI 額度）。' : '') + '</p>',
           unnamed.length ? [['ocr', '讀圖上的字', function () { ocrMany(unnamed); }], ['命名', '讓 AI 幫忙命名', function () { autoName(unnamed); }], ['ok', '好']] : [['ok', '好']]
         );
         inst.setState({ stkTab: 'mine', stkQ: '' });

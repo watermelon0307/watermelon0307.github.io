@@ -426,7 +426,7 @@
         F('口頭禪', tagIn('catchphrases', '例如：真拿你沒辦法', 3, R.phrases), { div: true, em: '最多 3 個' }) +
         F('TA 怎麼叫你', inp('callUser', '例如：你、小笨蛋、學妹、你的名字', { max: 20 })) + '</div>' +
         '<div class="cr-card">' + attachBlock() + '</div>' +
-        '<div class="cr-card">' + F('角色音色', radios('voice', [{ k: 'auto', n: 'AI 自動匹配', s: '照性別、年齡和說話風格挑一個聲音' }, { k: 'lib', n: '從音色庫選擇', s: '先聽聽看再決定' }, { k: 'later', n: '稍後設定', s: '之後在聊天室的角色設定裡換（也可以用 ElevenLabs 的聲音）' }], 'voice'), { div: true }) +
+        '<div class="cr-card">' + F('角色的聲音', radios('voice', [{ k: 'auto', n: 'AI 自動匹配', s: '照性別、年齡和說話風格挑一個聲音' }, { k: 'lib', n: '從聲音清單挑', s: '先聽聽看再決定' }, { k: 'later', n: '稍後設定', s: '之後到「設定 → 聲音與通話」替 TA 挑（也可以用 ElevenLabs 的聲音）' }], 'voice'), { div: true }) +
         (d.voice === 'lib' ? '<div class="cr-chips" style="margin-top:10px">' + VOICES.map(function (v) { return '<button type="button" role="radio" class="cr-chip" data-act="vpre" data-v="' + v.k + '" aria-checked="' + (d.voicePreset === v.k) + '">' + v.n + '</button>'; }).join('') + '</div><button type="button" class="cr-btn sm" style="margin-top:10px;width:100%" data-act="vplay">' + svg(IC.play) + '試聽</button>' : '') + '</div>';
     } else if (st === 2) {
       h += socialCard() +
@@ -555,10 +555,10 @@
         '<div class="cr-card">' + sec('對話範例', 'EXAMPLES') + '<p class="cr-hint" style="margin-top:-4px">寫幾組「你說什麼、TA 會怎麼回」：好的示範 TA 會照著學，錯誤示範 TA 會避開。</p>' + exampleEd() + '</div>';
     } else if (k === 'voice') {
       h += '<div class="cr-card">' + F('主要語言', sel('voiceLang', [['zh-TW', '中文（台灣）'], ['zh-CN', '中文（中國）'], ['ja-JP', '日本語'], ['en-US', 'English'], ['ko-KR', '한국어'], ['yue-HK', '粵語']])) +
-        F('音色', '<div class="cr-chips">' + VOICES.map(function (v) { return '<button type="button" role="radio" class="cr-chip" data-act="vpre" data-v="' + v.k + '" aria-checked="' + (d.voicePreset === v.k) + '">' + v.n + '</button>'; }).join('') + '</div>', { div: true }) +
+        F('聲音', '<div class="cr-chips">' + VOICES.map(function (v) { return '<button type="button" role="radio" class="cr-chip" data-act="vpre" data-v="' + v.k + '" aria-checked="' + (d.voicePreset === v.k) + '">' + v.n + '</button>'; }).join('') + '</div>', { div: true }) +
         '<div style="margin-top:14px">' + slider('rate', '語速', '慢', '快', 0.7, 1.3, 0.01, function (v) { return Number(v).toFixed(2) + 'x'; }) + slider('pitch', '音高', '低', '高', 0.6, 1.4, 0.01, function (v) { return Number(v).toFixed(2); }) + '</div>' +
         '<button type="button" class="cr-btn sm" style="width:100%;margin-top:12px" data-act="vplay">' + svg(IC.play) + '試聽（瀏覽器的聲音）</button>' +
-        '<p class="cr-hint">這裡是瀏覽器朗讀的聲音。想要更像真人：建好之後在聊天室的角色設定換成 ElevenLabs 的聲音或克隆聲音（要在「AI 與語音」填金鑰）。</p></div>';
+        '<p class="cr-hint">這裡是瀏覽器朗讀的聲音。想要更像真人：建好之後到「設定 → 聲音與通話」連上聲音服務，替 TA 挑一個雲端聲音。</p></div>';
     } else if (k === 'rel') {
       h += '<div class="cr-card">' + F('你們的關係', radios('rel', RELS, 'rel', 'two'), { div: true }) +
         relTextField(d) + '<div data-relwarn>' + relWarn() + '</div>' +
@@ -825,7 +825,7 @@
       (sh.rows ? '<div class="cr-names" style="margin-top:12px">' + sh.rows.map(function (r, i) {
         var tk = !!taken[String(r[1]).toLowerCase()];
         return '<button type="button" class="cr-name' + (tk ? ' taken' : '') + '" data-act="nuse" data-i="' + i + '"' + (tk ? ' aria-disabled="true"' : '') + '><b>' + esc(r[0]) + '</b><small>@' + esc(r[1]) + (r[2] ? ' · ' + esc(r[2]) : '') + '</small><em>' + (tk ? '已被用' : '用這個') + '</em></button>';
-      }).join('') + '</div>' + (sh.local ? '<p class="cr-hint">還沒有設定 AI 模型，先從命名素材庫挑；在「AI 與語音」設定好就能照角色量身訂做。</p>' : '') : ''));
+      }).join('') + '</div>' + (sh.local ? '<p class="cr-hint">還沒有設定 AI 模型，先從命名素材庫挑；在「設定 → AI 服務」設定好就能照角色量身訂做。</p>' : '') : ''));
   }
   function genNames() {
     var sh = S.sheet;

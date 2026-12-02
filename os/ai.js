@@ -1,4 +1,4 @@
-/* AI 與語音（WARMTH OS）
+/* AI 服務（WARMTH OS；原本叫「AI 與語音」，聲音的設定已經搬到「聲音與通話」）
    對話模型：從服務商清單挑，先測試連線，成功才存進 App 後端（/api/providers）。
    DeepSeek：官方 API 只剩 V4 Pro（deepseek-v4-pro）與 V4.1 Flash（deepseek-flash）；
    舊的 deepseek-chat、deepseek-reasoner 已在 2026/7/24 停用，清單裡不再出現，存著的設定會提示換掉。
@@ -6,7 +6,7 @@
    模型名稱也換成那邊的寫法（Ollama 標籤或 Hugging Face 名稱）。VL2 Ollama 沒有收錄，只能自架。
    豆包：火山方舟（中國大陸）與 BytePlus ModelArk（國際站，台灣可以註冊），也可以填自己建立的接入點 ID（ep-…）。
    圖示是原創的（不是各家的官方 logo）；每一家都可以換成自己的圖片，存在這台裝置的 localStorage warmth.ai.icons。
-   另外兩區：TA 傳的照片（OpenAI Images 相容服務）、聲音克隆的金鑰。
+   另外一區：TA 傳的照片（OpenAI Images 相容服務）。聲音的金鑰在「設定 → 聲音與通話 → 聲音服務」（Voice.html#services），這裡只留一列連過去。
    自己填模型名稱的服務（中轉站、開源與聚合）：有「看得懂圖片」開關。先照模型名稱猜，測試連線成功後用兩張純色圖實測
    （/api/providers/test-vision：兩種顏色都答對才算看得懂；很多中轉站收了圖回 200 但把圖丟掉，所以不看有沒有回 200）。
    圖片文字辨識分兩件事：什麼時候讀（每張都讀／需要時／只在我按的時候）、用哪一種辨識（進階）。 */
@@ -162,7 +162,7 @@
   function toast(t) { var el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, 2600); }
   function api(path, opts) { return W.api(path, opts); }
   function hostOf(u) { try { return new URL(u).host; } catch (e) { return ''; } }
-  // 改了設定就留個記號：設定頁（另一個畫面）收到 storage 事件會更新「AI 與語音」那一列
+  // 改了設定就留個記號：設定頁（另一個畫面）收到 storage 事件會更新「AI 服務」那一列
   function bump() { try { localStorage.setItem('warmth.ai.rev', String(Date.now())); } catch (e) {} }
 
   // ---------- 讀取與主畫面 ----------
@@ -282,14 +282,9 @@
         field('im-base', '服務網址', im.baseUrl, 'https://api.openai.com/v1', 'url') + field('im-key', 'API Key', im.apiKey, '', 'text', true) + field('im-model', '模型', im.model, 'gpt-image-1') +
         '<div class="row2"><button type="button" class="btn" data-act="im-test">測試生成一張</button><button type="button" class="btn p" data-act="im-save">儲存</button></div><div id="im-res" aria-live="polite"></div></div>';
     } else h += '<div class="gc empty">讀不到照片設定。</div>';
-    // 聲音
-    var vo = data.voice;
-    h += sec('聲音克隆（選填）', 'VOICE');
-    if (vo) {
-      h += '<div class="gc form">' + field('vo-el', 'ElevenLabs API Key' + (vo.env && vo.env.elevenlabs ? '<em>（伺服器已設定）</em>' : ''), vo.elevenlabsKey, '', 'text', true) +
-        field('vo-fish', 'Fish Audio API Key<em>中文聲音效果好</em>' + (vo.env && vo.env.fish ? '<em>（伺服器已設定）</em>' : ''), vo.fishKey, '', 'text', true) +
-        '<button type="button" class="btn p block" style="margin-top:14px" data-act="vo-save">儲存</button></div>';
-    } else h += '<div class="gc empty">讀不到聲音設定。</div>';
+    // 聲音：金鑰搬到「設定 → 聲音與通話 → 聲音服務」（那裡可以連接、更換、移除，也能用名字挑聲音）；這裡只留一條路過去
+    h += sec('聲音', 'VOICE');
+    h += '<div class="gc list"><button type="button" class="prow" data-act="go-voice"><span class="t"><b>聲音服務</b><span class="s">ElevenLabs、Fish Audio 的金鑰改在「聲音與通話」設定</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>';
     // 圖片文字辨識（OCR）：什麼時候讀（預設只在按的時候：她的模型自己看得懂圖）＋用哪一種辨識（進階：後端的金鑰在 Supabase，瀏覽器拿不到）
     var OC = window.WarmthOCR, oc = OC ? OC.config() : { key: '', mode: 'local', when: 'tap' };
     var OCM = [['auto', '自動', ''], ['server', '只用後端', ''], ['key', '這台裝置的金鑰', ''], ['local', '離線辨識', '不出這台裝置']];
@@ -726,8 +721,10 @@
         paintOcrServer();
       }).catch(function (er) { resO.innerHTML = '<div class="result bad">' + esc(er && er.message || '辨識失敗') + '</div>'; paintOcrServer(); });
     }
-    else if (a === 'vo-save') {
-      api('/api/settings/voice', { method: 'PUT', body: { elevenlabsKey: $('#vo-el').value, fishKey: $('#vo-fish').value } }).then(function () { toast('已儲存聲音克隆的金鑰'); bump(); return load(); }).catch(function (er) { toast(er.message); });
+    else if (a === 'go-voice') {
+      // 聲音頁已經開在下面時，外殼只會退回去、不會換畫面：先把那一頁換到「聲音服務」（跟 yw-audio.js 的 goVoiceSettings 同一個做法）
+      try { Array.prototype.forEach.call(window.top.document.querySelectorAll('iframe'), function (f) { var w = f.contentWindow; if (w && /\/Voice\.html$/.test(w.location.pathname) && w.location.hash !== '#services') w.location.replace(w.location.pathname + w.location.search + '#services'); });   /* replace：不多一筆瀏覽紀錄（外殼退回時會把它退掉） */ } catch (er) { /* 略過 */ }
+      W.go('Voice.html#services', b);
     }
   });
   document.addEventListener('change', function (e) {

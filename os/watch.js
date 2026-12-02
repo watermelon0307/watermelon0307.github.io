@@ -1434,7 +1434,7 @@
     else if (a === 'exit') exitRoom(true);
     else if (a === 'what') { var fo = document.getElementById('wtwhat'), op = !fo.classList.contains('on'); fo.classList.toggle('on', op); b.setAttribute('aria-expanded', String(op)); }
     else if (a === 'reload') reloadPlayer();
-    else if (a === 'ai') { try { W.go('AI.html'); } catch (er) { toast('到「設定 → AI 與語音」檢查'); } }
+    else if (a === 'ai') { try { W.go('AI.html'); } catch (er) { toast('到「設定 → AI 服務」檢查'); } }
     else if (a === 'ptalk' || a === 'ptalk-on') {
       S.ptalk = a === 'ptalk-on' ? true : !S.ptalk; lsSet('warmth.watch.ptalk', S.ptalk ? 'on' : 'off');
       if (a === 'ptalk') b.setAttribute('aria-checked', String(S.ptalk)); else { var row = b.closest('.wt-sys'); if (row) row.textContent = S.ch.name + ' 開口時會先暫停影片，說完接著播'; }

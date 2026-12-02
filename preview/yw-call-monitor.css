@@ -36,10 +36,6 @@
 .ywa-callviz{width:min(300px,76vw);margin:18px auto 0;padding:0;border:0;text-align:center}
 .ywa-callviz canvas{width:100%;height:44px;display:block}
 .ywa-callviz-label,.ywa-asr-status{display:none}
-.ywa-sing-call{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin:8px auto 0;padding:0 16px;border:1px solid rgba(255,255,255,.2);border-radius:22px;background:transparent;color:rgba(255,255,255,.76);font-size:12.5px;letter-spacing:.08em;text-decoration:none;cursor:pointer;transition:border-color .18s ease,color .18s ease,background-color .18s ease,opacity .4s ease .12s,visibility 0s linear 0s}
-@media(hover:hover) and (pointer:fine){.ywa-sing-call:hover{border-color:rgba(255,255,255,.46);color:#fff}}
-.ywa-sing-call:active{background:rgba(255,255,255,.1)}
-.ywa-sing-call:focus-visible{outline:2px solid #fff;outline-offset:3px}
 
 /* 麥克風鍵：開著時外環輕輕呼吸，聽到你的聲音就跟著音量撐開 */
 .call.yc-on .ctrls>.row3:first-of-type>button.cbtn:first-of-type>.c{transition:box-shadow .16s ease-out,background-color .2s ease}
@@ -54,18 +50,21 @@
 .call.yc-think .subs>div:first-child:empty::after{content:"";display:block;width:5px;height:5px;margin:14px auto 0;border-radius:50%;background:#fff;box-shadow:-12px 0 0 #fff,12px 0 0 #fff;opacity:.5;animation:ycDots 1.3s ease-in-out infinite}
 @keyframes ycDots{0%,100%{opacity:.22}50%{opacity:.72}}
 
-/* 在電話裡唱歌：歌詞放在聲波下面，取代字幕的位置（這段時間字幕與「音色與唱歌」先收起來）。
+/* 在電話裡唱歌：歌詞放在聲波下面，取代字幕的位置（這段時間字幕先收起來）。
    yc-sing 準備中（頭像外圈慢慢呼吸、聲波是一道慢慢的波、歌名旁三個點）／yc-singing 在唱（外圈跟著歌聲）。
    .yc-song[data-st]：prep 準備中（歌詞淡淡地先出現）／play 在唱（唱到的那一句放大、一個字一個字亮起來）／tap 請點一下／done 唱完了，可以存進歌單／saved 已存 */
 .call.yc-sing .top>div:first-child::after{border-color:rgba(255,255,255,.6);animation:ycWait 3.2s ease-in-out infinite}
 .call.yc-singing .top>div:first-child::after{border-color:rgba(255,255,255,.6);transform:scale(calc(1 + var(--yc-lv) * .06));animation:none}
 .call.yc-singing .top>div:first-child::before{border-color:rgba(255,255,255,.34);animation:ycRipple 3.2s cubic-bezier(.2,.6,.3,1) infinite}
-/* 歌詞那一塊疊在「音色與唱歌」與字幕的位置上（絕對定位，不擠動別的東西）：字幕淡出、歌詞淡入；唱完反過來。
-   字幕那一格在唱歌時稍微撐高一點（有過渡），歌詞不會壓到下面的按鈕 */
+/* 歌詞那一塊疊在字幕的位置上（絕對定位，不擠動別的東西）：字幕淡出、歌詞淡入；唱完反過來。
+   通話畫面不放任何設定入口（以前聲波下面有一顆「音色與唱歌」，佔 52px）。歌詞塊最高 176px（歌名 30＋歌詞 96＋按鈕 50），
+   從聲波下緣＋14px 開始，所以字幕那一格在唱歌時要留 164px（＋上距 26－14＝176），歌詞下面的「存進歌單」才不會壓到麥克風那一排。
+   高的螢幕（一般手機、iPad）控制列貼著底，這個高度吃的是中間的空白，畫面不會動。
+   矮的螢幕（高度 740px 以下，例如 iPhone SE）沒有空白可以吃：歌詞改成只露一行、少留一點，掛斷鍵才不會被擠出畫面 */
 .call.yc-on .top{position:relative}
 .call.yc-on .subs{transition:opacity .4s ease .12s,visibility 0s linear 0s,min-height .5s cubic-bezier(.2,.8,.2,1)}
-.call.yc-song-on .subs,.call.yc-song-on .ywa-sing-call{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .22s ease,visibility 0s linear .22s,min-height .5s cubic-bezier(.2,.8,.2,1)}
-.call.yc-song-on .subs{min-height:112px}
+.call.yc-song-on .subs{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .22s ease,visibility 0s linear .22s,min-height .5s cubic-bezier(.2,.8,.2,1)}
+.call.yc-song-on .subs{min-height:164px}
 .call.yc-on.yc-leave .subs{transition:opacity 3s linear}
 .yc-song{position:absolute;left:0;right:0;top:var(--yc-song-y,250px);z-index:1;width:min(340px,86vw);margin:0 auto;text-align:center;color:#fff;opacity:0;transform:translateY(8px);transition:opacity .42s ease,transform .5s cubic-bezier(.2,.8,.2,1);-webkit-tap-highlight-color:transparent}
 .yc-song.in{opacity:1;transform:none}
@@ -107,8 +106,10 @@
 @keyframes ycSongB{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
 @media(max-width:480px){.ywa-callviz{margin-top:12px}}
+/* 矮的螢幕：歌詞只露一行、字幕那一格少留一點（說明在上面「歌詞那一塊」） */
+@media(max-height:740px){.call.yc-song-on .subs{min-height:106px}.yc-song-t{margin-bottom:4px}.yc-song-l{height:44px;-webkit-mask:linear-gradient(#000 80%,transparent);mask:linear-gradient(#000 80%,transparent)}.yc-song-b{margin-top:2px}}
 @media(prefers-reduced-motion:reduce){
-  .yc-song,.yc-song-r,.yc-ln,.yc-song-b,.yc-song-t b,.yc-song-l,.call.yc-on .subs,.call.yc-song-on .subs,.ywa-sing-call,.call.yc-song-on .ywa-sing-call{transition:none;animation:none}
+  .yc-song,.yc-song-r,.yc-ln,.yc-song-b,.yc-song-t b,.yc-song-l,.call.yc-on .subs,.call.yc-song-on .subs{transition:none;animation:none}
   .yc-note,.yc-song-t i,.call.yc-sing .top>div:first-child::after,.call.yc-singing .top>div:first-child::before{animation:none}
   .call.yc-singing .top>div:first-child::after{transform:none}
   .yc-ln.on{font-size:20px}

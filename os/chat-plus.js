@@ -664,7 +664,7 @@
     function hintText(code) {
       var h = null;
       try { var T = window.top || window.parent; h = T && T.YWVoiceHint ? T.YWVoiceHint(code) : null; } catch (e) { h = null; }
-      return h ? h.title + '：' + h.body : '語音辨識發生問題（' + code + '）';
+      return h ? h.title + '：' + h.body : '聽寫發生問題（' + code + '）';
     }
     // 按住說話自己的說明：通話用的雲端辨識文案（「這通電話先用打字」「先幫你切到打字」）在聊天裡不成立
     var CHAT_ERR = {
@@ -737,7 +737,7 @@
       if (ses) return;
       var Y = cloudSTT();
       if (!window.isSecureContext) { flash(hintText('insecure')); return; }
-      if (!SR && !Y) { flash(hintText('unsupported') + ' 也可以到「設定 → 語音」改用雲端辨識。'); return; }
+      if (!SR && !Y) { flash(hintText('unsupported') + ' 也可以到「設定 → 聲音與通話 → 麥克風與聽寫」改用雲端聽寫。'); return; }
       try { var TT = window.top; if (TT && TT.YWAudioUnlock) TT.YWAudioUnlock(); } catch (er) { /* 略過 */ }
       var who = inst.state.who;
       if (!convOf(who)) { flash('這段聊天還沒有接上'); return; }

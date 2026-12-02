@@ -524,8 +524,6 @@
     abox.className = 'gc';
     abox.style.cssText = 'border-radius:24px;overflow:hidden';
     abox.innerHTML =
-      row('voice', T('set.voice', '語音'), T('set.voice.sub', '語音辨識、麥克風測試、每個角色的聲音'), ['#B6C7F2', '#7C8FD0'], 'M12 3.5a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v3.5') + '<div class="dv"></div>' +
-      row('ring', T('set.ring', '鈴聲'), T('set.ring.sub', '打給 TA 時的回鈴、TA 打來的鈴聲，也可以用自己的音檔'), ['#FFC9A8', '#E58A8A'], 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2 2 0 0 0 4 0') + '<div class="dv"></div>' +
       row('phone', T('set.phone', 'TA 與手機'), T('set.phone.sub', '讓 TA 幫你操作或鎖住餘溫裡的手機、夜間門禁（預設關閉）'), ['#A8E6D8', '#4C9BD8'], 'M7.5 3.5h9v17h-9zM11 17.5h2M10 7.5h4') + '<div class="dv"></div>' +
       row('lang', T('lang.name', '語言'), (I18 ? I18.labelOf(I18.lang()) + ' · ' : '') + T('lang.sub', '介面語言（接進多語的畫面會跟著切換）'), ['#8FD3FF', '#6F8BFF'], 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.5 12h17M12 3.5c2.5 2.3 3.8 5.3 3.8 8.5S14.5 18.2 12 20.5M12 3.5C9.5 5.8 8.2 8.8 8.2 12s1.3 6.2 3.8 8.5') + '<div class="dv"></div>' +
       row('store', T('set.store', '會員與充值'), T('set.store.sub', '餘溫商城：今天的對話額度、會員卡、虹幣、素材'), ['#F6EBD0', '#B8955A'], 'M5.5 8.5h13l-1 11.5h-11zM9 8.5V7a3 3 0 0 1 6 0v1.5') + '<div class="dv"></div>' +
@@ -556,8 +554,6 @@
       if (id === 'feedback') { W.go('Feedback.html', b); return; }
       if (id === 'length') { try { var Ln = window.top.YWLen; if (Ln) { Ln.sheet(); return; } } catch (er) { /* 略過 */ } if (W.toast) W.toast('聊天長度暫時打不開'); return; }
       if (id === 'notice') { try { var N = window.top.YWNotice; if (N) { N.open(); return; } } catch (er) { /* 略過 */ } if (W.toast) W.toast('公告暫時打不開'); return; }
-      if (id === 'voice') { W.go('Voice.html', b); return; }
-      if (id === 'ring') { W.go('Voice.html#ring', b); return; }
       if (id === 'phone') { W.go('PhoneAgent.html', b); return; }
       if (id === 'fav') { W.go('Favorites.html', b); return; }
       if (id === 'read') { W.go('Read.html', b); return; }
@@ -577,14 +573,14 @@
       var t = (b.querySelector('.rt') || {}).textContent || '';
       if (/^備份到檔案/.test(t)) { e.preventDefault(); e.stopPropagation(); backup(); return; }
       if (/^從備份還原/.test(t)) { e.preventDefault(); e.stopPropagation(); restore(); return; }
-      if (/^AI 與語音/.test(t)) { e.preventDefault(); e.stopPropagation(); W.go('AI.html', b); return; }
+      if (/^AI (服務|與語音)/.test(t)) { e.preventDefault(); e.stopPropagation(); W.go('AI.html', b); return; }
       var map = [[/^外部服務/, '#/me/mcp'], [/^連線診斷/, '#/me/diagnostics']];
       for (var i = 0; i < map.length; i++) {
         if (map[i][0].test(t)) { e.preventDefault(); e.stopPropagation(); W.openApp(map[i][1]); return; }
       }
     }, true);
 
-    // 「AI 與語音」那一列的說明：換成真的預設服務與聲音設定（原型顯示的是本機假資料）
+    // 「AI 服務」那一列的說明：換成真的預設服務（原型顯示的是本機假資料）。聲音的設定在「聲音與通話」（Voice.html）
     if (W.live && inst && typeof inst.renderVals === 'function') {
       var aiRow = null;
       var origVals = inst.renderVals;

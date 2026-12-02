@@ -338,28 +338,28 @@
     return { attempts: all, plan: plan };
   }
   /** 錯誤：code＋白話的原因＋怎麼解決＋TA 說的話（說的話不講「今天」：多半不是明天就會好的事） */
-  var VOICE_HINT = ['改用「TA 的聲音清唱」（「設定 → 語音」也能改）。','到「設定 → 語音」替 TA 選一個 ElevenLabs 的聲音，就能改用 TA 的聲音清唱。'];
+  var VOICE_HINT = ['改用「TA 的聲音清唱」（在「設定 → 聲音與通話」點 TA 也能改）。','到「設定 → 聲音與通話」點 TA，換一個 ElevenLabs 的聲音，就能改用 TA 的聲音清唱。'];
   var WHY = {
-    nokey: ['還沒有 ElevenLabs 金鑰', '到「設定 → AI 與語音」填 ElevenLabs 金鑰；作曲要 ElevenLabs 付費方案，每首都會用掉額度。', '我還沒有能錄歌的地方……歌詞先寫給你看。'],
-    auth: ['ElevenLabs 不接受這把金鑰（可能貼錯了，或已經停用）', '到「設定 → AI 與語音」重新貼一次 ElevenLabs 金鑰。', '錄音那邊不認得我們的鑰匙，這次唱不了。歌詞先寫給你看。'],
+    nokey: ['還沒有 ElevenLabs 金鑰', '到「設定 → 聲音與通話 → 聲音服務」連接 ElevenLabs；作曲要 ElevenLabs 付費方案，每首都會用掉額度。', '我還沒有能錄歌的地方……歌詞先寫給你看。'],
+    auth: ['ElevenLabs 不接受這把金鑰（可能貼錯了，或已經停用）', '到「設定 → 聲音與通話 → 聲音服務」重新貼一次 ElevenLabs 金鑰。', '錄音那邊不認得我們的鑰匙，這次唱不了。歌詞先寫給你看。'],
     perm: ['這把金鑰沒有開 Music 權限，或帳號是免費方案', '到 ElevenLabs 網站的 API Keys，替這把金鑰打開 Music（音樂）權限；免費帳號要升級付費方案才能作曲。', '錄音那邊說我們的鑰匙不能作曲……歌詞先給你看。'],
     plan: ['你的 ElevenLabs 方案不能用作曲（Music 要付費方案）', '到 ElevenLabs 網站升級方案；或者', '這首歌我錄不起來——錄音那邊說要升級方案。歌詞先給你看。'],
     quota: ['ElevenLabs 的額度不夠了', '到 ElevenLabs 網站看一下用量，或等額度重置之後再請 TA 唱。', '錄音的額度用完了，唱不出來。歌詞先寫給你看。'],
     busy: ['ElevenLabs 現在同時處理太多請求', '等一下再錄一次。', '錄音那邊現在太忙了，等一下再唱給你聽。歌詞先給你看。'],
     rejected: ['ElevenLabs 拒絕了這首歌（它會擋下太像現有歌曲、或寫了真實歌手名字的內容）', '換個主題再請 TA 唱一次；歌手描述裡不要寫真實歌手的名字。', '錄音那邊說這首歌不能錄……歌詞先給你看，下次我換一首新的。'],
-    invalid: ['ElevenLabs 不接受這次的作曲請求（幾種寫法都試過了）', '再錄一次；一直這樣的話，到「設定 → 語音」把歌的長度調短一點。', '錄音那邊出了點狀況，這次沒唱成。歌詞先寫給你看。'],
+    invalid: ['ElevenLabs 不接受這次的作曲請求（幾種寫法都試過了）', '再錄一次；一直這樣的話，到「設定 → 聲音與通話」點 TA，把歌長調短一點。', '錄音那邊出了點狀況，這次沒唱成。歌詞先寫給你看。'],
     cors: ['瀏覽器不讓這個網頁直接呼叫 ElevenLabs 的作曲功能', '網頁版目前做不到完整歌曲；', '這個網頁版沒辦法幫我錄完整的歌……歌詞先給你看。'],
     network: ['連不上 ElevenLabs', '檢查一下網路，再錄一次。', '我連不上錄音的地方……歌詞先給你看，等一下再唱給你聽。'],
     dropped: ['錄到一半連線斷了，歌沒有傳回來', '再錄一次就好；作曲要等一陣子，等的時候 iPad 別鎖螢幕、別切到別的 App。', '錄到一半斷線了……歌詞先給你看，等一下再唱給你聽。'],
     badaudio: ['ElevenLabs 傳回來的不是一首歌（檔案太小，或不是音檔）', '再錄一次；一直這樣的話，到 ElevenLabs 網站看看帳號與用量。', '錄音那邊傳回來的東西打不開，這次沒唱成。歌詞先給你看。'],
-    timeout: ['等了太久，歌還沒做好', '再錄一次；或到「設定 → 語音」把歌的長度調短一點。', '錄了好久都沒好，這次先不唱了。歌詞先給你看。'],
+    timeout: ['等了太久，歌還沒做好', '再錄一次；或到「設定 → 聲音與通話」點 TA，把歌長調短一點。', '錄了好久都沒好，這次先不唱了。歌詞先給你看。'],
     server: ['ElevenLabs 那邊暫時出錯了', '等一下再錄一次。', '錄音那邊出了點狀況，這次沒唱成。歌詞先寫給你看。'],
-    novoice: ['TA 的聲音不是 ElevenLabs 的聲音，沒辦法用 TA 自己的聲音唱', '到「設定 → 語音」替 TA 選 ElevenLabs 的聲音，或把唱歌方式改回「完整歌曲」。', '我現在的聲音沒辦法唱歌……歌詞先寫給你看。'],
-    model: ['你的 ElevenLabs 帳號不能用 eleven_v3（TA 的聲音清唱要用它）', '到「設定 → 語音」把唱歌方式改回「完整歌曲」。', '我的聲音唱不起來……歌詞先寫給你看。'],
-    nolyrics: ['TA 這次沒寫出歌詞（模型沒有回應，或回得不完整）', '再試一次；一直這樣的話，到「設定 → AI 與語音」看看模型的狀態。這次沒有作曲，沒有用到 ElevenLabs 的額度。', '我一時寫不出詞來……等一下再唱給你聽，好不好？'],
+    novoice: ['TA 的聲音不是 ElevenLabs 的聲音，沒辦法用 TA 自己的聲音唱', '到「設定 → 聲音與通話」點 TA，換成 ElevenLabs 的聲音，或把唱法改回「完整歌曲」。', '我現在的聲音沒辦法唱歌……歌詞先寫給你看。'],
+    model: ['你的 ElevenLabs 帳號不能用 eleven_v3（TA 的聲音清唱要用它）', '到「設定 → 聲音與通話」點 TA，把唱法改回「完整歌曲」。', '我的聲音唱不起來……歌詞先寫給你看。'],
+    nolyrics: ['TA 這次沒寫出歌詞（模型沒有回應，或回得不完整）', '再試一次；一直這樣的話，到「設定 → AI 服務」看看模型的狀態。這次沒有作曲，沒有用到 ElevenLabs 的額度。', '我一時寫不出詞來……等一下再唱給你聽，好不好？'],
     cancelled: ['取消了', '', ''],
-    noai: ['還沒有接上 AI，TA 沒辦法自己寫歌', '到「設定 → AI 與語音」接上模型，TA 就能寫新歌，再交給 ElevenLabs 唱。', '我還不會自己寫歌……這是一首現成的詞，放在這裡給你看。'],
-    noaikey: ['還沒有接上 AI，也還沒有 ElevenLabs 金鑰', '到「設定 → AI 與語音」接上模型、填 ElevenLabs 金鑰（作曲要付費方案）。', '我還不會自己寫歌……這是一首現成的詞，放在這裡給你看。']
+    noai: ['還沒有接上 AI，TA 沒辦法自己寫歌', '到「設定 → AI 服務」接上模型，TA 就能寫新歌，再交給 ElevenLabs 唱。', '我還不會自己寫歌……這是一首現成的詞，放在這裡給你看。'],
+    noaikey: ['還沒有接上 AI，也還沒有 ElevenLabs 金鑰', '到「設定 → AI 服務」接上模型，再到「設定 → 聲音與通話 → 聲音服務」連接 ElevenLabs（作曲要付費方案）。', '我還不會自己寫歌……這是一首現成的詞，放在這裡給你看。']
   };
   /** 依角色調整的白話：方案不支援、瀏覽器擋下的解法，看 TA 能不能用自己的聲音清唱（不能的話那顆按鈕是停用的，不要叫她去按） */
   function whyText(code, c) {
@@ -582,10 +582,19 @@
     } catch (e) { /* 略過 */ }
   }
 
-  function avatarHtml(c, cls) { var n = String(c && c.name || '?').slice(0, 1); return '<span class="' + (cls || 'yws-av') + '">' + (c && c.avatar ? '<img src="' + esc(c.avatar) + '" alt="">' : esc(n)) + '</span>'; }
+  /** 主要按鈕跟著開場主題換色（跟 WARMTH OS 各頁的 --accent 同一組，os/phone-theme.css）；不再用粉藍漸層 */
+  var THEME_ACC = { abyss: ['#8FB8FF', '#07102B'], vapor: ['#F0B8DA', '#2A1236'], christmas: ['#D6BE8C', '#211A0C'], valentine: ['#E9C8C5', '#3A1420'], gothic: ['#DDBC7E', '#260B13'] };
+  function themeVars(root) {
+    var th = 'abyss';
+    try { if (localStorage.getItem('warmth.dream.ui') !== 'off') th = (JSON.parse(localStorage.getItem('warmth.intro.settings') || '{}') || {}).theme || 'abyss'; } catch (e) { th = 'abyss'; }
+    if (th === 'auto') { var d = new Date(), m = d.getMonth() + 1, t = d.getDate(); th = (m === 11 && t >= 25) || m === 12 || (m === 1 && t <= 6) ? 'christmas' : m === 2 && t <= 15 ? 'valentine' : m === 10 && t >= 18 ? 'gothic' : 'vapor'; }
+    var a = THEME_ACC[th] || THEME_ACC.abyss;
+    root.style.setProperty('--yws-acc', a[0]); root.style.setProperty('--yws-acc-ink', a[1]);
+  }
+  function avatarHtml(c, cls) { var n = Array.from(String(c && c.name || '?').trim()).slice(-1)[0] || '?';   /* 跟聲音與通話、動態島一樣：名字的最後一個字 */ return '<span class="' + (cls || 'yws-av') + '">' + (c && c.avatar ? '<img src="' + esc(c.avatar) + '" alt="">' : esc(n)) + '</span>'; }
   function head() {
     var c = S.c;
-    return '<header class="yws-head">' + avatarHtml(c) + '<div class="yws-who"><small>SUNG FOR YOU</small><b>' + esc(c ? c.name : 'TA') + ' 為你唱</b></div>' +
+    return '<header class="yws-head">' + avatarHtml(c) + '<div class="yws-who"><b>' + esc(c ? c.name : 'TA') + ' 為你唱</b></div>' +
       '<button type="button" class="yws-x" data-y="close" aria-label="' + (S.state === 'make' && S.job ? '關閉（歌會在背景繼續做）' : '關閉') + '"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>';
   }
   var ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>', ICON_PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>';
@@ -610,8 +619,9 @@
     else if (code === 'nolyrics') a.push(['retry', '再試一次']);
     else if (code === 'rejected') a.push(['again', '換一首']);
     else if (/^(plan|cors)$/.test(code) && mode === 'song' && canVoice(c) && S.song) a.push(['tovoice', '改用 TA 的聲音清唱']);
-    else if (/^(plan|cors|novoice|model)$/.test(code)) a.push(['goset', '到語音設定', 'Voice']);
-    else if (/^(nokey|auth|noai|noaikey)$/.test(code)) a.push(['goset', '到設定看看', 'AI']);
+    else if (/^(plan|cors|novoice|model)$/.test(code)) a.push(['goset', '到 TA 的聲音設定', 'Voice:c']);
+    else if (/^(nokey|auth)$/.test(code)) a.push(['goset', '到聲音服務', 'Voice:services']);
+    else if (/^(noai|noaikey)$/.test(code)) a.push(['goset', '到 AI 服務', 'AI']);
     return a;
   }
   function pct() {
@@ -880,11 +890,19 @@
     var n = S.root.querySelector('.yws-toast'); if (!n) { n = el('div', 'yws-toast'); n.setAttribute('role', 'status'); S.root.appendChild(n); }
     n.textContent = t; n.classList.add('on'); clearTimeout(S.toastT); S.toastT = setTimeout(function () { n.classList.remove('on'); }, 2600);
   }
+  /** 帶去設定：'AI'＝AI 服務；'Voice:services'＝聲音與通話 › 聲音服務；'Voice:c'＝聲音與通話 › 這位角色（唱法、歌手、歌長都在那裡） */
   function goSettings(page) {
-    var W = window.WarmthOS;
+    var W = window.WarmthOS, cid = S && S.c ? S.c.id : '';
     close();
+    if (/^Voice/.test(page)) {
+      var hash = page === 'Voice:services' ? '#services' : cid ? '#c=' + encodeURIComponent(cid) : '';
+      try { if (window.__ywAudio && window.__ywAudio.openVoiceSettings) { window.__ywAudio.openVoiceSettings(hash); return; } } catch (e) { /* 略過 */ }
+      try { if (W && W.nav && W.nav('Voice.html' + hash)) return; } catch (e) { /* 略過 */ }
+      pill(page === 'Voice:services' ? '到「設定 → 聲音與通話 → 聲音服務」看看' : '到「設定 → 聲音與通話」點 TA 看看');
+      return;
+    }
     try { if (W && W.nav && W.nav(page + '.html')) return; } catch (e) { /* 略過 */ }
-    pill(page === 'AI' ? '到「設定 → AI 與語音」看看' : '到「設定 → 語音」看看');
+    pill('到「設定 → AI 服務」看看');
   }
   function onClick(e) {
     if (!S) return;
@@ -922,6 +940,7 @@
     if (S) close();
     hidePill();
     var root = el('div', 'yws-root'); root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'TA 為你唱');
+    themeVars(root);
     var card = el('div', 'yws-card'); root.appendChild(card);
     document.body.appendChild(root);
     S = { root: root, card: card, state: 'pick', themeI: 0, c: null, lib: [], url: '', urls: [], off: 0, mode: 'song', calls: 0, job: null };

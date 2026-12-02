@@ -108,10 +108,25 @@
 
 ## 2026-12 新增（語音、唱歌、聊天補完）
 
-- `Voice.html`＋`voice.js`／`voice.css`：設定 → 語音。麥克風權限與辨識狀態、測試麥克風（音量條＋實際辨識一句）、辨識方式（`yw_asr_mode`／`yw_asr_provider`／`yw_asr_lang`）、
-  每個角色的聲音（來源、Voice ID、瀏覽器聲音、語言、語速、音高、試聽、唱一段），存在角色的 `data.voice`。
+- `Voice.html`＋`voice.js`／`voice.css`：**設定 → 陪伴 → 聲音與通話**（12/02 重做；原本叫「語音」，入口在帳號區）。所有聲音相關的設定都在這裡，通話畫面不放任何設定。
+  - 一頁兩層：第一層最上面是每位角色現在用什麼聲音（可直接試聽）＋五個入口；第二層從右邊推進來——`#c=<角色 id>` 某位角色的聲音、
+    `#call` 通話、`#mic` 麥克風與聽寫、`#ring` 鈴聲、`#sing` 唱歌（含「一起聽」的歌單／播放器／AI 作曲入口，以及「唱歌實驗」：試唱實驗 `SingLab.html`、家裡的錄音室 `YWPCStudio`；原本的 `sing-entry.js` 已併進來刪掉）、`#services` 聲音服務（金鑰）。
+    外殼的返回與左緣右滑先回上一層（`WOS.handleBack`／`WOS.nestDrag`）。
+  - **任何識別碼都不進畫面**：聲音代碼（`data.voice.voiceId`／`voiceIdJa`）、模型代號（`data.voice.model`）只留在 JS 變數裡，不寫進 DOM
+    （文字、`value`、`data-*`、`aria-*` 都不行）；畫面上只有名字，第一層的副標固定是「聲音特色・來源」（`voiceName`／`data.voice.desc` 的短版 →「內建聲音」（官方角色原本的聲音，全 App 同一個叫法）→「自訂聲音」）。已存的代碼與金鑰不回顯，
+    要換時才出現一個空的、遮住的欄位，確認後清空。試聽與存檔失敗一律換成人話，不貼後端或供應商的錯誤原文（那段文字裡常有代碼）。
+  - 存檔送**完整的** `data.voice`（後端是整包取代；不認得的鍵原樣帶回）。試音台詞讀角色資料最上層的 `data.voiceSamples`（字串陣列）→ `data.voice.previewText` → 依語言的預設句。
+  - 通話、麥克風、鈴聲是這台裝置的偏好，改了就存（`yw_call_*`、`yw_asr_*`、`YWRing`）；`yw_call_memory`（通話後記住你說過的話）也在「通話」裡。
+  - 角色頁的「唱歌」：唱法（完整歌曲／TA 的聲音清唱，後者要 ElevenLabs 的聲音）、歌手男聲女聲、歌手描述、聊天與通話中的歌長——存在這台裝置（外殼 `YWSing.settings／saveSettings`，`warmth.sing.cfg`），改了就生效，不跟著「儲存」。唱歌卡片的「到設定」會帶到 `#c=<角色>` 或 `#services`。
+- 外殼的 `yw-voice-api.js`（`YWVoiceAPI.install`，掛進頁內後端）：`GET /api/voices?provider=`（列出 ElevenLabs／Fish Audio 帳號裡的聲音：名字、一行中文描述、試聽檔）、
+  `POST /api/voices/resolve`（貼代碼查名字，回應不帶代碼）、`POST /api/voices/check`（存金鑰前先試）、`GET /api/voices/builtin`（官方角色現在用的是不是內建聲音，比對在後端做）、
+  `POST /api/characters/:id/voice-reset`（恢復內建聲音）。上游出錯只回原因代號（`nokey`／`denied`／`noperm`／`busy`／`network`／`notfound`），不夾帶上游文字。
+  供應商的回應格式照公開文件寫、只用假回應驗過；讀不到清單時頁面會退回「用聲音代碼加入」。
+- `AI.html` 現在叫「AI 服務」：聲音的金鑰區拿掉了，只留一列連到 `Voice.html#services`。
 - 外殼的 `yw-stt.js` 多了 `YWSTT.hint(code)`／`errCode`／`permission`：依 iPhone／Android／電腦給中文的麥克風說明；`window.YWVoiceHint` 給舊 App 的通話畫面用。
 - `yw-audio.js`：`window.YWAudioUnlock()`（點擊時解鎖 iOS 音訊），音訊只有在 AudioContext 已啟動時才接進頻譜分析；`__ywAudio.saveSongTrack()` 把 TA 唱的歌存進「一起聽」。
+  12/02：「音色」分頁與通話畫面的「音色與唱歌」連結都拿掉了（設定都在「聲音與通話」）；`__ywAudio.openPanel(tab, { characterId })` 的 tab 只剩 `now`／`list`／`compose`，
+  傳 `voice` 會改開 `Voice.html`；`__ywAudio.openVoiceSettings(hash)` 從最上層帶到聲音設定的某個子畫面。
 - `yw-sing.js`／`yw-sing.css`（外殼層）：TA 為你唱。`top.YWSing.open({ characterId })`。AI 寫歌詞＋旋律 JSON → 驗證修正 →
   角色雲端聲音逐字 TD-PSOLA 變調（或哼唱版共振峰合成）→ 伴奏與殘響 → 卡拉 OK 播放。歌本存在 IndexedDB `warmth-sing`。
 - `chat-menu.js`／`chat-menu.css`：聊天長按選單（表情回應、引用、複製、朗讀、翻譯、收藏、摘句本、重說、切換版本、不像 TA、編輯、撤回、重送、回溯、刪除）、
