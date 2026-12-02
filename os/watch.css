@@ -254,3 +254,9 @@ button.wt-sw::before { content: ""; position: absolute; inset: -7px 0; }
 /* 放映廳裡的提示不蓋影片：放到輸入列上方 */
 #wtroot.room .wt-toast { top: auto; bottom: 100px; }
 @media (prefers-reduced-motion: reduce) { #wtroot *, #wtroot *::before, #wtroot *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+
+/* 只說原文的角色：原文照那個語言斷行與字形，下面一行是中文字幕（跟聊天室同一種樣子） */
+.wt-m .b .xs-orig:lang(ko) { word-break: keep-all; overflow-wrap: anywhere; }
+.wt-m .b .xs-orig:lang(ja) { font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "PingFang TC", sans-serif; }
+.wt-m .b .xs-sub { display: block; font-size: .9em; line-height: 1.55; opacity: .8; white-space: normal; }
+.wt-m .b .xs-sub::before { content: ""; display: block; height: 1px; margin: 6px 0 5px; background: currentColor; opacity: .16; }

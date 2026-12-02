@@ -84,6 +84,12 @@
 .yws-ln { margin: 12px 0; font-family: "Noto Serif TC", "Songti TC", Georgia, serif; font-size: 18px; letter-spacing: .06em; color: rgba(205, 218, 246, .38); transition: color .5s cubic-bezier(.22, 1, .36, 1), transform .5s cubic-bezier(.22, 1, .36, 1), text-shadow .5s ease; text-wrap: balance; }
 .yws-ln.past { color: rgba(205, 218, 246, .55); }
 .yws-ln.on { color: #fff; transform: scale(1.06); text-shadow: 0 0 22px rgba(255, 190, 228, .38); }
+/* 只說原文的角色：原句照詞斷行（韓文不拆字），下面小一號的中文；歌名旁的中文歌名另起一行 */
+.yws-ln span[lang], .yws-title span[lang], .yws-title-s span[lang], .yws-pre p[lang] { word-break: keep-all; overflow-wrap: anywhere; }
+.yws-lz { display: block; margin-top: 3px; font-family: system-ui, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; font-size: 12.5px; line-height: 1.5; letter-spacing: .06em; text-shadow: none; color: rgba(205, 218, 246, .42); transition: color .5s cubic-bezier(.22, 1, .36, 1); }
+.yws-ln.on .yws-lz { color: rgba(236, 241, 252, .78); }
+.yws-tz { display: block; margin-top: 2px; font-family: system-ui, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; font-size: 12px; font-weight: 400; letter-spacing: .08em; color: rgba(205, 218, 246, .56); }
+.yws-lyr-still .yws-lz { margin-top: 1px; font-size: 12px; color: rgba(205, 218, 246, .5); }
 .yws-time { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 11.5px; color: #8494BE; font-variant-numeric: tabular-nums; }
 .yws-prog { flex: 1; height: 3px; border-radius: 2px; background: rgba(190, 215, 255, .14); overflow: hidden; }
 .yws-prog i { display: block; width: 0; height: 100%; background: linear-gradient(90deg, #8FB8FF, #FF9FCF); }
@@ -165,7 +171,7 @@
 @keyframes ywsRing { 0%, 100% { transform: scale(.94); opacity: .5; } 50% { transform: scale(1.04); opacity: 1; } }
 @keyframes ywsPulse { 0%, 100% { transform: scale(.96); } 50% { transform: scale(1.04); } }
 @media (prefers-reduced-motion: reduce) {
-  .yws-root, .yws-card, .yws-orb i, .yws-ln, .yws-tap, .yws-viz, .yws-need-tap .yws-play, .yws-dots i, .yws-pre, .yws-seg button, .yws-takes button, .yws-bar i { animation: none !important; transition: none !important; }
+  .yws-root, .yws-card, .yws-orb i, .yws-ln, .yws-lz, .yws-tap, .yws-viz, .yws-need-tap .yws-play, .yws-dots i, .yws-pre, .yws-seg button, .yws-takes button, .yws-bar i { animation: none !important; transition: none !important; }
   .yws-pill { transform: none; transition: opacity .2s ease; }
   .yws-ln.on { transform: none; }
 }

@@ -83,6 +83,13 @@
 .yc-ln{height:48px;margin:0;display:flex;flex-wrap:wrap;align-content:center;align-items:center;justify-content:center;font-family:var(--serif,"Noto Serif TC","Songti TC",Georgia,serif);font-size:16px;line-height:1.2;letter-spacing:.1em;color:rgba(255,255,255,.42);transition:font-size .45s cubic-bezier(.22,.8,.24,1),color .4s ease,opacity .4s ease}
 .yc-ln span{--f:0%}
 .yc-ln span.w{margin:0 .2em}
+/* 只說原文的角色：原句詞與詞之間的空白（韓文、英文），亮著的那句下面小一號顯示中文 */
+.yc-ln .sp{white-space:pre;font-style:normal}
+.yc-ln .yc-lz{flex-basis:100%;height:0;overflow:visible;margin-top:2px;text-align:center;font-family:var(--sans,system-ui,-apple-system,"PingFang TC","Noto Sans TC",sans-serif);font-size:12.5px;line-height:1.5;letter-spacing:.06em;color:rgba(255,255,255,.66);opacity:0;transform:translateY(-3px);transition:opacity .4s ease,transform .45s cubic-bezier(.22,.8,.24,1)}
+.yc-ln.on .yc-lz{opacity:1;transform:none}
+.yc-ln.on:has(.yc-lz)+.yc-ln{opacity:.38}
+.yc-song-z{margin-left:8px;font-size:12px;letter-spacing:.06em;opacity:.62;font-weight:400}
+.yc-song-z:empty{display:none}
 .yc-song[data-st="prep"] .yc-ln{color:rgba(255,255,255,.5)}
 .yc-song[data-st="prep"] .yc-ln:nth-child(n+3){opacity:0}
 .yc-ln.past{opacity:0}
@@ -97,6 +104,8 @@
 .yc-song[data-st="lyrics"] .yc-song-r{transform:none!important}
 .yc-song[data-st="lyrics"] .yc-ln{height:22px;margin:0;flex-wrap:nowrap;overflow:hidden;white-space:nowrap;opacity:1;font-size:14.5px;line-height:22px;letter-spacing:.08em;color:rgba(255,255,255,.74)}
 .yc-song[data-st="lyrics"] .yc-ln:nth-child(3){margin-top:8px}
+/* 唱不成、歌詞留在畫面上（只說原文的角色）：中文接在同一行後面、小一號淡一點，太長就省略——歌詞區高度不變 */
+.yc-song[data-st="lyrics"] .yc-ln .yc-lz{flex:0 1 auto;height:auto;min-width:0;margin:0 0 0 .75em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;line-height:22px;color:rgba(255,255,255,.5);opacity:1;transform:none}
 .yc-song-b{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin:6px auto 0;padding:0 22px;border:1px solid rgba(255,255,255,.3);border-radius:22px;background:rgba(255,255,255,.08);color:#fff;font-size:13.5px;letter-spacing:.1em;cursor:pointer;transition:background-color .18s ease,border-color .18s ease,opacity .3s ease,transform .14s ease-out;animation:ycSongB .5s cubic-bezier(.2,.8,.2,1) both}
 .yc-song-b[hidden]{display:none}
 @media(hover:hover) and (pointer:fine){.yc-song-b:hover{border-color:rgba(255,255,255,.56)}}
@@ -112,6 +121,7 @@
   .yc-note,.yc-song-t i,.call.yc-sing .top>div:first-child::after,.call.yc-singing .top>div:first-child::before{animation:none}
   .call.yc-singing .top>div:first-child::after{transform:none}
   .yc-ln.on{font-size:20px}
+  .yc-ln .yc-lz{transition:none;transform:none}
   .call .top>div:first-child::after,.call.yc-on .ctrls>.row3:first-of-type>button.cbtn:first-of-type>.c,.call.yc-on .top>div:first-child,.call.yc-on .ywa-callviz canvas,.call.yc-leave .subs{transition:none}
   .call.yc-listen .top>div:first-child::after,.call.yc-listen .ctrls>.row3:first-of-type>button.cbtn:first-of-type>.c.on,.call.yc-think .subs>div:first-child:empty::after,
   .call.yc-wait .top>div:first-child::after,.call.yc-still .top>div:first-child::after,.call.yc-hum .top>div:first-child::after,.call.yc-leave .top>div:first-child::after,.call.yc-speak .top>div:first-child::before{animation:none}

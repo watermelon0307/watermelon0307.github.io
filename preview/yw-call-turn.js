@@ -71,12 +71,23 @@
     if (p === 'minimax' && /speech-2\.8/i.test(m || 'speech-2.8')) return 'minimax';
     return '';
   }
+  // 只說原文的角色（yw-nl.js）回的是「原文 [[zh 中文字幕]]」：字幕標記要留給通話畫面的分句器拆（聲音只念原文、畫面顯示中文）。
+  // display／caption／filter／strip 傳 { zh: true } 時，其他控制標記照刪，[[zh …]] 留著（caption 會把字幕裡的字一樣清理）。
+  var ZH = /\[\[\s*(?:zh(?:-[A-Za-z]{2,4})?(?![a-z])|中文|字幕)(?:(?!\]\]|\[\[)[^\n])*\]\]/gi;
+  var ZH_IN = /^\[\[\s*(?:zh(?:-[A-Za-z]{2,4})?(?![a-z])|中文|字幕)\s*(?:text\s*=|[:：=])?\s*([\s\S]*?)\s*\]\]$/i;
+  function keepZh(text, fn, inner) {
+    var box = [];
+    var t = String(text || '').replace(ZH, function (m) { box.push(inner ? '[[zh ' + inner(m.replace(ZH_IN, '$1')).trim() + ']]' : m); return '\u0003' + (box.length - 1) + '\u0004'; });
+    return fn(t).replace(/\u0003(\d+)\u0004/g, function (_, i) { return box[+i]; });
+  }
   /** 給人看的字（字幕、通話紀錄）：控制標記與語氣標記都拿掉 */
-  function display(text) {
+  function display(text, o) {
+    if (o && o.zh) return keepZh(text, display);
     return String(text || '').replace(CTRL, '').replace(EL_TAG, '').replace(MM_TAG, '').replace(MM_PAUSE, '').replace(/[ \t]{2,}/g, ' ').replace(PRE_PUNCT, '$1');
   }
   /** 字幕與通話紀錄用的字：再把括號裡的動作、表情符號拿掉——畫面上的字跟聽到的一樣 */
-  function caption(text) {
+  function caption(text, o) {
+    if (o && o.zh) return keepZh(text, caption, caption);
     return display(text).replace(STAGE, '').replace(EMOJI, '').replace(/[ \t]{2,}/g, ' ').replace(PRE_PUNCT, '$1').replace(/[ \t]+\n/g, '\n').replace(/\n{2,}/g, '\n');
   }
   /** 送去合成的字：只留這個聲音聽得懂的語氣標記，其他標記、括號動作、表情符號都拿掉 */
@@ -94,14 +105,15 @@
 
   // 控制標記過濾（Earshot server/tags.js）。回覆是一小段一小段來的，標記可能被切成兩半（"[[hang" + "up]]"）：可疑的尾巴先扣住。
   //   [[hangup]]  說完這句就掛電話      [[stay]]  不要因為安靜而掛      [[sing]]  說完這句就唱一首歌（餘溫加的）
-  function filter() {
-    var held = '', flags = {};
+  function filter(o) {
+    var held = '', flags = {}, zh = !!(o && o.zh);
+    var del = function (s) { return zh ? keepZh(s, function (t) { return t.replace(CTRL, ''); }) : s.replace(CTRL, ''); };
     var tail = function (s) { var i = s.lastIndexOf('[['); if (i >= 0 && s.slice(i).indexOf(']]') < 0) return i; return s.charAt(s.length - 1) === '[' ? s.length - 1 : -1; };
     var take = function (s) {
       if (/\[\[\s*hangup\s*\]\]/i.test(s)) flags.hangup = true;
       if (/\[\[\s*stay\s*\]\]/i.test(s)) flags.stay = true;
       if (/\[\[\s*sing\b[^\]]*\]\]/i.test(s)) flags.sing = true;
-      return s.replace(CTRL, '');
+      return del(s);
     };
     return {
       push: function (text) {
@@ -114,8 +126,8 @@
       flags: function () { return { hangup: !!flags.hangup, stay: !!flags.stay, sing: !!flags.sing }; }
     };
   }
-  function strip(text) {
-    var f = filter(), out = f.push(text) + f.flush(), fl = f.flags();
+  function strip(text, o) {
+    var f = filter(o), out = f.push(text) + f.flush(), fl = f.flags();
     return { text: out.trim(), hangup: fl.hangup, stay: fl.stay, sing: fl.sing };
   }
 
@@ -199,12 +211,16 @@
   }
   var SING_LINES = ['好，等我想一下。', '嗯……那我唱給你聽。', '好啊，你等我一下。'];
   function singLine() { return SING_LINES[Math.floor(Math.random() * SING_LINES.length)]; }
+  // 只說原文的角色（yw-nl.js 的「說話語言」段落在人設那邊，排在這些規則前面）：標記的限制不包括字幕，緊接著再說一次，免得模型把字幕也省掉
+  var ZH_SUBS = '上面說不要寫的標記，不包括字幕 [[zh …]]：照「說話語言」那一段，每一句原文後面都要附 [[zh 中文字幕]]（只用這個寫法，不要用括號附中文）。';
   var NIGHT = '現在是深夜：聲音放輕，句子更短，停頓多一點，結尾往下落；氣氛安靜的時候，換了話題也不要突然亮起來。';
-  /** 接在角色人設後面的通話規則（語氣標記依這個角色實際的聲音決定） */
+  /** 接在角色人設後面的通話規則（語氣標記依這個角色實際的聲音決定）。o.zh：只說原文、要附中文字幕的角色 */
   function callRules(o) {
     o = o || {};
     var st = tagStyle(o.voice);
-    return [st === 'eleven' ? VOICE_TAGS : st === 'minimax' ? MINIMAX_TAGS : NO_TAGS, HANGUP, o.sing === false ? '' : SING, o.night ? NIGHT : ''].filter(Boolean).join('\n\n');
+    var tags = st === 'eleven' ? VOICE_TAGS : st === 'minimax' ? MINIMAX_TAGS : NO_TAGS;
+    if (o.zh) tags = (st ? tags : NO_TAGS.replace('不要寫任何方括號或圓括號的標記', '不要寫任何語氣或動作的方括號、圓括號標記')) + '\n' + ZH_SUBS;
+    return [tags, HANGUP, o.sing === false ? '' : SING, o.night ? NIGHT : ''].filter(Boolean).join('\n\n');
   }
   var MAYBE_UNFINISHED = '\n[對方只停了一下，這可能只是想說的話的一部分。] 如果這句話明顯還沒說完（講到一半被切斷、正在列舉、正在鋪陳），就只回覆 [[wait]] 這幾個字，其他什麼都不要寫，你會接著聽到後半段。' +
     '如果已經是一個完整的意思、對方在等你回應，就正常回答。不確定的時候，正常回答。';
