@@ -555,6 +555,7 @@
     if (!v) return '';
     if (ed.visBusy) return '實測中：給它看兩張純色圖，請它說顏色…';
     if (v.by === 'test') return v.on ? '實測過：兩種顏色都答對，照片會直接給它看' : '實測過：認不出顏色，' + blindTail();
+    if (v.by === 'user') return v.on ? '你自己打開的：照片會直接給它看' : '你自己關掉的：' + blindTail();
     if (v.by === 'testfail') return '這次沒辦法實測' + (v.err ? '（' + String(v.err).slice(0, 40) + '）' : '') + '，先照模型名稱判斷';
     if (v.by === 'guess') return (v.on ? '照模型名稱猜：看得懂' : '照模型名稱猜：只看得懂文字') + '。測試連線時會用兩張純色圖實測';
     return '測試連線時會用兩張純色圖實測';
@@ -603,7 +604,7 @@
       ed.test = r; ed.live = (r && r.models) || []; ed.tested = r && r.ok ? sig() : '';
       if (s !== sig()) ed.tested = '';
       renderEditor(true);
-      if (r && r.ok && !ed.p.groups) return visionTest().then(function () { return r; });
+      if (r && r.ok && !ed.p.groups && ed.vis.by !== 'user') return visionTest().then(function () { return r; });   // 她自己切過就照她的，不再實測蓋掉
       return r;
     }).catch(function (er) { if (ed) { ed.test = { ok: false, error: { message: er.message } }; renderEditor(true); } return null; });
   }
