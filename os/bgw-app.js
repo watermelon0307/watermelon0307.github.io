@@ -91,7 +91,7 @@
     function changed(reason, o) {
       updateUndo(); setSave(app.H.dirty() ? 'dirty' : 'saved'); scheduleSave(); revalidate();
       app.emit('change', { reason: reason, quiet: o && o.quiet });
-      var t = W.tabs[app.tab]; if (t && t.update && !(o && o.quiet)) t.update(reason);
+      var t = W.tabs[app.tab]; if (t && t.mounted && t.update && !(o && o.quiet)) t.update(reason);
       if (app.tab !== 'project' && W.tabs.project) W.tabs.project.stale = true;
     }
     function undo() { if (!app.H || !app.H.canUndo()) return; var l = app.H.undo(); app.toast('已復原：' + l); changed('undo'); }
@@ -124,7 +124,7 @@
         var res; try { res = root.BGValidate.project(app.H.project); } catch (e) { res = { ok: false, errors: [{ code: 'VALIDATOR', msg: '檢查時出錯：' + e.message, path: '$' }], warnings: [] }; }
         app.validation = res; app.marks = W.marks(res);
         app.emit('validate', res);
-        var t = W.tabs[app.tab]; if (t && t.update) t.update('validate');
+        var t = W.tabs[app.tab]; if (t && t.mounted && t.update) t.update('validate');
       };
       if (now) run(); else vT = setTimeout(run, 200);
     }
@@ -172,7 +172,7 @@
         updateUndo(); setSave('saved'); revalidate(true);
         app.emit('open', app.rec);
         Object.keys(W.tabs).forEach(function (k) { var t = W.tabs[k]; t.stale = true; if (t.reset) t.reset(); });
-        var t = W.tabs[app.tab]; if (t && t.show) { t.stale = false; t.show(); }
+        var t = W.tabs[app.tab]; if (t && t.mounted && t.show) { t.stale = false; t.show(); }
       };
       if (app.H && app.H.dirty()) save().then(go); else go();
     };
