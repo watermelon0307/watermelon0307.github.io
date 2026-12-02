@@ -1077,7 +1077,7 @@
       wins.push(h);
       layer.appendChild(h.el);
       if (due) makeDream(true);
-      else if (geom().tablet) { if (tabletStill()) paintStill(); else makeDream(false); }
+      else if (geom().tablet) { holdDream(h); paintStill(); }
       else if (liveWall()) makeDream(false);
       markTop();
     }
