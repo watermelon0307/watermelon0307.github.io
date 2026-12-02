@@ -1,10 +1,22 @@
-# 餘溫 iPhone App：在 GitHub 的 macOS 機器上建「未簽名」的 .ipa 與 .xcarchive，證明編譯得過
-# - 這個倉庫的工作機器不能跑 Xcode，所以 iOS 一律在這裡建
-# - 簽名與安裝靠她自己的 Apple 帳號（AltStore／SideStore／Sideloadly 會用她的 Apple ID 重新簽名；
-#   付費帳號走 TestFlight 時，ios 建置者會另外加一個要 Secrets 的工作）
-# - 推到 wt-app 或 main、而且動到 native/ 或這個檔時才建；main 另外更新「ios-latest」預先發行版
-# - 不會影響 GitHub Pages
-name: iOS build (unsigned)
+# 餘溫 iPhone App：在 GitHub 的 macOS 機器上建 .ipa（這個倉庫的工作機器不能跑 Xcode，iOS 一律在這裡建）
+#
+# 工作一「ipa」（每次都跑）：
+#   - 推到 wt-app 或 main、而且動到 native/ 或這個檔時才建；也可以在「Actions → iOS build → Run workflow」手動建
+#   - 先跑共用規則的 Swift 單元測試（native/ios/Tests/CoreTests）、轉接檔的 Node 測試，過了才封存
+#   - 不用任何帳號：先「不簽名」封存，再用 ad-hoc（-）簽上每個擴充自己的 App Group 權限，打包成 .ipa
+#     （AltStore／SideStore／Sideloadly 用她的 Apple ID 重簽時，看這些權限決定要幫她註冊哪些 App Group）
+#   - 每次都上傳成 Actions 的 artifact（要登入 GitHub 才能下載，是 zip）
+#   - main 另外更新「ios-latest」預先發行版：
+#     https://github.com/watermelon0307/watermelon0307.github.io/releases/download/ios-latest/warmth-ios-unsigned.ipa
+#
+# 工作二「testflight」（付費 Apple 開發者帳號才用；只有手動執行、而且勾了「上傳到 TestFlight」才跑）：
+#   - 需要倉庫 Secrets：APPLE_TEAM_ID、ASC_KEY_ID、ASC_ISSUER_ID、ASC_KEY_P8（App Store Connect API 金鑰，角色要「管理」）
+#   - 少任何一項就說明缺什麼、直接結束（不讓整個 workflow 失敗）
+#   - xcodebuild 用 API 金鑰自動簽章（-allowProvisioningUpdates），匯出時直接上傳到 App Store Connect
+#
+# - 版本號（CFBundleVersion）＝這個 workflow 的第幾次執行；App 每次打開都載入線上網站，只有原生功能變了才要重建
+# - 不會影響 GitHub Pages：Pages 是「從分支部署」，跟這個 workflow 無關
+name: iOS build
 
 on:
   push:
@@ -13,6 +25,11 @@ on:
       - "native/**"
       - ".github/workflows/ios.yml"
   workflow_dispatch:
+    inputs:
+      testflight:
+        description: "也上傳到 TestFlight（要先設好 Apple 開發者帳號的 Secrets）"
+        type: boolean
+        default: false
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -26,7 +43,10 @@ jobs:
       contents: write
     defaults:
       run:
+        shell: bash
         working-directory: native
+    env:
+      BUILD_NO: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 
@@ -39,42 +59,94 @@ jobs:
       - name: 安裝套件
         run: npm ci --no-audit --no-fund
 
-      - name: 沒有 iOS 專案就先用範本產生（ios 建置者提交 native/ios 之後就用提交的）
-        run: |
-          if [ ! -d ios ]; then npx cap add ios; fi
-          npx cap sync ios
+      - name: 轉接檔測試（yw-device-ios.js，Node）
+        working-directory: .
+        run: node tools/device-test/run.js ios core
 
       - name: Xcode 版本
-        run: xcodebuild -version
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: 共用規則的 Swift 單元測試（WarmthCore）
+        run: |
+          swiftc -o "$RUNNER_TEMP/warmth-core-tests" ios/App/Shared/WarmthCore.swift ios/Tests/CoreTests/main.swift
+          "$RUNNER_TEMP/warmth-core-tests"
+
+      - name: 同步 Capacitor（網頁殼、外掛清單 Package.swift）
+        run: |
+          test -d ios/App/App.xcodeproj || { echo "::error::native/ios 不見了"; exit 1; }
+          npx cap sync ios
 
       - name: 封存（不簽名）
         run: |
+          set -o pipefail
           xcodebuild archive \
             -project ios/App/App.xcodeproj \
             -scheme App \
             -configuration Release \
             -destination "generic/platform=iOS" \
             -archivePath "$RUNNER_TEMP/Warmth.xcarchive" \
+            CURRENT_PROJECT_VERSION="$BUILD_NO" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            | tail -n 40
+            > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || {
+              echo "::error::封存失敗，下面是錯誤（完整紀錄在 artifact 的 xcodebuild.log）"
+              grep -E "error:|fatal error|\*\* ARCHIVE FAILED" "$RUNNER_TEMP/xcodebuild.log" | head -n 80
+              tail -n 40 "$RUNNER_TEMP/xcodebuild.log"
+              exit 1
+            }
+          grep -E "warning:" "$RUNNER_TEMP/xcodebuild.log" | grep -E "/native/ios/App/(App|Shared|Warmth[A-Za-z]+)/" | sort -u | head -n 60 || true
+          tail -n 5 "$RUNNER_TEMP/xcodebuild.log"
           test -d "$RUNNER_TEMP/Warmth.xcarchive/Products/Applications/App.app"
 
-      - name: 打包成未簽名的 .ipa
+      - name: 檢查 App 內容（擴充、捷徑動作、版本、權限說明）
         run: |
+          APP="$RUNNER_TEMP/Warmth.xcarchive/Products/Applications/App.app"
+          echo "主程式：$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")  版本 $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")（$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")）  最低 iOS $(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist")"
+          for k in NSMicrophoneUsageDescription NSCameraUsageDescription LSApplicationQueriesSchemes CFBundleURLTypes; do
+            /usr/libexec/PlistBuddy -c "Print :$k" "$APP/Info.plist" > /dev/null || { echo "::error::Info.plist 少了 $k"; exit 1; }
+          done
+          for X in WarmthShare WarmthBroadcast WarmthWidget; do
+            E="$APP/PlugIns/$X.appex"
+            test -d "$E" || { echo "::error::少了擴充 $X"; exit 1; }
+            echo "擴充 $X：$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$E/Info.plist")  $(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$E/Info.plist")"
+          done
+          test -d "$APP/Metadata.appintents" && echo "「捷徑」動作：有（Metadata.appintents）" || { echo "::error::沒有 App Intents 的資料，「捷徑」裡不會出現餘溫的動作"; exit 1; }
+          du -sh "$APP" "$APP"/PlugIns/*.appex
+
+      - name: ad-hoc 簽上 App Group 權限、打包 .ipa
+        run: |
+          set -o pipefail
           cd "$RUNNER_TEMP"
           rm -rf Payload && mkdir Payload
           cp -R Warmth.xcarchive/Products/Applications/App.app Payload/
+          APP="$RUNNER_TEMP/Payload/App.app"
+          SRC="$GITHUB_WORKSPACE/native/ios/App"
+          # 由內往外簽：框架 → 擴充（各自的 entitlements）→ 主程式
+          if [ -d "$APP/Frameworks" ]; then
+            find "$APP/Frameworks" -maxdepth 1 \( -name "*.framework" -o -name "*.dylib" \) -exec codesign -f -s - {} \;
+          fi
+          for X in WarmthShare WarmthBroadcast WarmthWidget; do
+            codesign -f -s - --entitlements "$SRC/$X/$X.entitlements" "$APP/PlugIns/$X.appex"
+          done
+          codesign -f -s - --entitlements "$SRC/App/App.entitlements" "$APP"
+          codesign -d --entitlements - --xml "$APP/PlugIns/WarmthBroadcast.appex" 2>/dev/null | grep -q "group.io.github.watermelon0307.warmth" || { echo "::error::廣播擴充沒有簽上 App Group"; exit 1; }
+          codesign -d --entitlements - --xml "$APP" 2>/dev/null | grep -q "group.io.github.watermelon0307.warmth" || { echo "::error::主程式沒有簽上 App Group"; exit 1; }
+          codesign --verify --deep --strict "$APP" && echo "簽章結構檢查通過（ad-hoc，裝之前要用她的 Apple ID 重簽）"
           zip -qry warmth-ios-unsigned.ipa Payload
           ditto -c -k --keepParent Warmth.xcarchive warmth-ios.xcarchive.zip
           ls -l warmth-ios-unsigned.ipa warmth-ios.xcarchive.zip
 
       - name: 上傳成 artifact
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: warmth-ios-${{ github.ref_name }}-${{ github.run_number }}
           path: |
             ${{ runner.temp }}/warmth-ios-unsigned.ipa
             ${{ runner.temp }}/warmth-ios.xcarchive.zip
+            ${{ runner.temp }}/xcodebuild.log
+          if-no-files-found: warn
           retention-days: 30
 
       - name: 更新「ios-latest」預先發行版（只有 main）
@@ -82,10 +154,117 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          NOTES="餘溫 iPhone App 未簽名版（第 ${{ github.run_number }} 次建置，${GITHUB_SHA::7}）。不能直接安裝：用 AltStore、SideStore 或 Sideloadly 以妳的 Apple ID 簽名後安裝。"
+          NOTES="餘溫 iPhone／iPad App（第 ${BUILD_NO} 次建置，${GITHUB_SHA::7}）。這個檔不能直接點開安裝：用 SideStore、AltStore 或 Sideloadly 以妳的 Apple ID 簽名後安裝（免費帳號 7 天要重簽、最多留一個擴充）。步驟：https://watermelon0307.github.io/ios/"
           if gh release view ios-latest >/dev/null 2>&1; then
             gh release upload ios-latest "$RUNNER_TEMP/warmth-ios-unsigned.ipa" --clobber
             gh release edit ios-latest --notes "$NOTES"
           else
-            gh release create ios-latest "$RUNNER_TEMP/warmth-ios-unsigned.ipa" --prerelease --target "$GITHUB_SHA" --title "餘溫 iPhone（未簽名，最新）" --notes "$NOTES"
+            gh release create ios-latest "$RUNNER_TEMP/warmth-ios-unsigned.ipa" --prerelease --target "$GITHUB_SHA" --title "餘溫 iPhone（最新）" --notes "$NOTES"
           fi
+
+  testflight:
+    needs: ipa
+    if: github.event_name == 'workflow_dispatch' && inputs.testflight
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: native
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      BUILD_NO: ${{ github.run_number }}
+    steps:
+      - name: 檢查 Secrets
+        id: check
+        working-directory: .
+        run: |
+          missing=""
+          for k in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            [ -n "${!k}" ] || missing="$missing $k"
+          done
+          if [ -n "$missing" ]; then
+            echo "::notice::還沒設定 TestFlight 要的 Secrets：$missing。到 GitHub 倉庫 Settings → Secrets and variables → Actions 加上去再跑一次。"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.ready == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.ready == 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+
+      - name: 安裝套件、同步 Capacitor
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          npm ci --no-audit --no-fund
+          npx cap sync ios
+
+      - name: 用 App Store Connect API 金鑰簽章並封存
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          set -o pipefail
+          KEY="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          printf '%s\n' "$ASC_KEY_P8" > "$KEY"
+          chmod 600 "$KEY"
+          xcodebuild archive \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/Warmth.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CODE_SIGN_STYLE=Automatic \
+            CURRENT_PROJECT_VERSION="$BUILD_NO" \
+            > "$RUNNER_TEMP/archive.log" 2>&1 || {
+              grep -E "error:|\*\* ARCHIVE FAILED" "$RUNNER_TEMP/archive.log" | head -n 60
+              tail -n 40 "$RUNNER_TEMP/archive.log"
+              exit 1
+            }
+          tail -n 5 "$RUNNER_TEMP/archive.log"
+
+      - name: 匯出並上傳到 App Store Connect（TestFlight）
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          set -o pipefail
+          KEY="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Warmth.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 | tail -n 40
+          echo "已上傳第 ${BUILD_NO} 版；App Store Connect 處理完（通常 10～30 分鐘）就會出現在 TestFlight。"
+
+      - name: 清掉金鑰檔
+        if: always()
+        working-directory: .
+        run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8
