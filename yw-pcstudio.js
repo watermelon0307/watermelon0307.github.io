@@ -1164,11 +1164,11 @@
     now.textContent = text; sub.textContent = subText;
     bar.hidden = !showBar; if (showBar) bar.firstChild.style.width = Math.round(frac * 100) + '%';
     var n = '';
-    if (j && j.status === 'failed' && j.error) n = '<b>' + esc(j.error.msg) + '</b>' + failHint(j.error.code);
+    if (j && j.status === 'failed' && j.error) n = '<b>' + esc(j.error.msg) + '</b>' + failHint(j.error.code) + (cloudFn ? '' : '<br>「去試唱實驗」只能先聽 TA 換聲的效果，不是這首歌。');
     else if (S.err && S.err.kind === 'lost') n = '<b>暫時連不上雲端信箱。</b>電腦那邊不受影響，網路好了就會接著顯示；也可以先關掉，下次打開會自己接上。';
     else if (S.err && S.err.kind === 'result') n = '<b>做好了，但結果沒拿回來。</b>按「再拿一次」。';
     else if (up) n = '<b>傳完之前先別鎖螢幕、別切到別的 App</b>（iPhone 會把網頁的上傳停掉）。歌和 TA 的參考音放進你自己的 Supabase 私人信箱（只有你的帳號讀得到），電腦做完就刪。';
-    else if (j && j.status === 'queued' && !online) n = '家裡的電腦現在沒開：<b>電腦開機、錄音室啟動後才會開始做</b>。可以先關掉這個畫面，做好了下次打開就聽得到（信箱最多放 7 天）。';
+    else if (j && j.status === 'queued' && !online) n = '家裡的電腦現在沒開：<b>電腦開機、錄音室啟動後才會開始做</b>。可以先關掉這個畫面，做好了下次打開就聽得到（信箱最多放 7 天）。' + (cloudFn ? '' : '<br>「去試唱實驗」只能先聽 TA 換聲唱起來怎麼樣（用的是實驗自己的歌，不是這首）；在 iPhone 上直接翻唱還在做。');
     else if (pg.note) n = esc(pg.note);
     else n = '可以先鎖螢幕或關掉這個畫面，電腦會繼續做；回來就會看到結果。';
     note.innerHTML = n; note.className = 'ypc-note' + (j && j.status === 'failed' ? ' warn' : '');
