@@ -157,6 +157,52 @@
     if (src.kind === 'bili') return src.sub === 'live' ? 'bilibili 直播' : src.sub === 'bangumi' ? 'bilibili 番劇' : src.sub === 'paid' ? 'bilibili 課程' : 'bilibili 影片';
     return '';
   }
+  // ---------- B 站短網址（b23.tv）→ 影片 ----------
+  // 瀏覽器跟不了 b23.tv 的轉址（B 站沒開跨網域），所以請 Supabase 上的「b23」小函式代跟，只拿回最後的影片網址。
+  // 解析過的記在這台裝置上，同一個短網址第二次就不用再問。函式還沒部署、連不到時，照舊用陪看模式並說明原因。
+  var B23K = 'warmth.watch.b23', b23Pend = {};
+  function b23Key(u) { var m = String(u || '').match(/^https?:\/\/(?:[\w-]+\.)?(b23\.tv|bili2233\.cn)\/([0-9A-Za-z]+)/i); return m ? m[1].toLowerCase() + '/' + m[2] : ''; }
+  function b23Map() { try { return JSON.parse(localStorage.getItem(B23K) || '{}') || {}; } catch (e) { return {}; } }
+  function b23Fn() {
+    if (window.__wt && window.__wt.b23Base) return { url: window.__wt.b23Base, key: 'test-key' };   // 測試用
+    var a = null; try { a = window.top.YOWEN_AUTH_CONFIG; } catch (e) { a = null; }
+    a = a || window.YOWEN_AUTH_CONFIG;
+    return a && a.supabaseUrl ? { url: String(a.supabaseUrl).replace(/\/+$/, '') + '/functions/v1/b23', key: String(a.supabasePublishableKey || a.supabaseAnonKey || '') } : null;
+  }
+  var B23WHY = { gone: '這個短網址已經失效了', not_bili: '這個短網址不是 B 站的影片', unknown: '找不到這個短網址是哪一部', busy: '短網址解析得太頻繁，等一下再試' };
+  // → Promise<{ src }>（解析成功，src 是完整的 bilibili 來源）或 { why }（沒解析出來的原因）；永遠不會 reject
+  function resolveShort(src) {
+    var k = b23Key(src && src.url);
+    if (!k) return Promise.resolve({ why: '短網址放不進來播' });
+    var to = function (u) {
+      var s = parseBili(u, src.raw || '');
+      if (!s || s.kind !== 'bili' || s.sub === 'short') return { why: B23WHY.unknown };
+      if (src.title) s.title = src.title;
+      s.short = src.url;
+      return { src: s };
+    };
+    var hit = b23Map()[k];
+    if (hit && hit.u) return Promise.resolve(to(hit.u));
+    if (b23Pend[k]) return b23Pend[k];
+    var f = b23Fn();
+    if (!f || typeof fetch !== 'function') return Promise.resolve({ why: '短網址暫時解析不出來' });
+    var ctl = typeof AbortController === 'function' ? new AbortController() : null, tm = setTimeout(function () { if (ctl) ctl.abort(); }, 9000);
+    var o = { credentials: 'omit' }; if (f.key) o.headers = { apikey: f.key }; if (ctl) o.signal = ctl.signal;
+    var p = fetch(f.url + '?u=' + encodeURIComponent(src.url), o).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (r.ok && j && j.url) {
+          var m = b23Map(); m[k] = { u: j.url, at: Date.now() };
+          var ks = Object.keys(m); if (ks.length > 60) ks.sort(function (x, y) { return (m[x].at || 0) - (m[y].at || 0); }).slice(0, ks.length - 60).forEach(function (x) { delete m[x]; });
+          lsSet(B23K, JSON.stringify(m));
+          return to(j.url);
+        }
+        return { why: (j && B23WHY[j.code]) || '短網址暫時解析不出來' };
+      });
+    }, function () { return { why: '短網址暫時解析不出來' }; }).then(function (x) { clearTimeout(tm); delete b23Pend[k]; return x; });
+    b23Pend[k] = p;
+    return p;
+  }
+
   // 貼上之後告訴使用者認出了什麼（{ ok: 放得進來播, text }）
   function describe(src) {
     if (!src) return null;
@@ -167,7 +213,7 @@
       if (src.sub === 'live') return { ok: true, text: 'bilibili 直播間 ' + src.room };
       if (src.sub === 'bangumi') return { ok: false, text: 'bilibili 番劇有版權限制，不能放進來播，會用陪看模式' };
       if (src.sub === 'paid') return { ok: false, text: 'bilibili 課程不能放進來播，會用陪看模式' };
-      if (src.sub === 'short') return { ok: false, text: 'bilibili 短網址認不出是哪一部，會用陪看模式。想放進來播，請貼 bilibili.com/video/BV… 的完整網址' };
+      if (src.sub === 'short') return { ok: true, text: 'bilibili 短網址，正在找是哪一部…' };
       return { ok: true, text: 'bilibili 影片' + tail() };
     }
     return { ok: false, text: '這個網站的影片放不進來播，會用陪看模式' };
@@ -314,6 +360,12 @@
     else {
       el.hidden = false; el.className = 'wt-rec' + (d ? (d.ok ? ' ok' : ' co') : ' no');
       el.innerHTML = svg(d ? (d.ok ? IC.ok : IC.ext) : IC.x) + '<span>' + esc(d ? d.text : '這看起來不是影片連結') + '</span>';
+      if (src && src.kind === 'bili' && src.sub === 'short') resolveShort(src).then(function (x) {
+        if (ui.value.trim() !== raw || pickedFile) return;      // 已經改貼別的了
+        var d2 = x.src ? describe(x.src) : { ok: false, text: x.why + '，會用陪看模式。想放進來播，請貼 bilibili.com/video/BV… 的完整網址' };
+        el.className = 'wt-rec' + (d2.ok ? ' ok' : ' co');
+        el.innerHTML = svg(d2.ok ? IC.ok : IC.ext) + '<span>' + esc(d2.text + (x.src && d2.ok ? '（短網址）' : '')) + '</span>';
+      });
     }
     if (ti && !pickedFile) {
       if (src && src.title && src.kind !== 'yt' && (!ti.value || ti.value === autoTitle)) { autoTitle = src.title; ti.value = src.title; }   // YouTube 自己抓得到片名，旁邊的字多半是你寫的話
@@ -1294,19 +1346,21 @@
       else src = parse(url);
       if (!src) { toast(url.trim() ? '這看起來不是影片連結，再貼一次看看' : '貼上一個影片連結，或選一部手機裡的影片'); return; }
       if (!S.conv) { toast('還找不到和 ' + (S.ch ? S.ch.name : 'TA') + ' 的聊天室'); return; }
-      var subs = pickedSubs ? pickedSubs.cues : null, seq = ++startSeq, wait = src.kind === 'yt' && !title;
-      if (wait) {                                              // 等 YouTube 回片名（最多 4 秒）：整個準備畫面先鎖住，按鈕說「準備中」
+      var subs = pickedSubs ? pickedSubs.cues : null, seq = ++startSeq, short = src.kind === 'bili' && src.sub === 'short', shortWhy = '', wait = (src.kind === 'yt' && !title) || short;
+      if (wait) {                                              // 等 YouTube 回片名（最多 4 秒）或短網址解析：整個準備畫面先鎖住，按鈕說「準備中」
         root.classList.add('busy'); b.disabled = true;
         var lb = b.querySelector('span'); if (lb) lb.textContent = '準備中…';
       }
-      (wait ? ytMeta(src.id) : Promise.resolve({})).then(function (d) {
+      (!wait ? Promise.resolve({}) : short ? resolveShort(src) : ytMeta(src.id)).then(function (d) {
         if (seq !== startSeq) return;                          // 這次「開始」已經作廢（離開了、或開了別場）
+        if (short) { if (d && d.src) src = d.src; else shortWhy = (d && d.why) || ''; d = {}; }
         pickedFile = null;
         var t = title || (d && d.title) || (src.kind === 'yt' ? '' : src.title) || '';
         startRoom(src, t || (src.kind === 'yt' ? 'YouTube 影片' : src.kind === 'bili' ? (src.sub === 'live' ? 'bilibili 直播' : 'bilibili 影片') : '一部影片'), note, { autoTitle: !t, by: (d && d.author_name) || '', subs: subs });
+        if (shortWhy && S.room && S.room.src === src) { S.room.compWhy = shortWhy; renderScreen(); }
       });
     }
-    else if (a === 'again') { if (root.classList.contains('busy')) return; var x = hist()[+b.getAttribute('data-i')]; if (!x) return; var s2 = parse(x.url); if (!s2) { toast('手機裡的影片要重新選一次'); return; } if (!S.conv) return; startRoom(s2, x.title, '', { autoTitle: !!x.auto }); }
+    else if (a === 'again') { if (root.classList.contains('busy')) return; var x = hist()[+b.getAttribute('data-i')]; if (!x) return; var s2 = parse(x.url); if (!s2) { toast('手機裡的影片要重新選一次'); return; } if (!S.conv) return; if (s2.kind === 'bili' && s2.sub === 'short') { var sq = ++startSeq; resolveShort(s2).then(function (r2) { if (sq === startSeq) startRoom(r2.src || s2, x.title, '', { autoTitle: !!x.auto }); }); return; } startRoom(s2, x.title, '', { autoTitle: !!x.auto }); }
     else if (a === 'manual') { if (R) manualSet(!R.playing, 'btn'); }
     else if (a === 'sync') syncSheet();
     else if (a === 'nudge') nudge(+b.getAttribute('data-d'));
@@ -1369,5 +1423,5 @@
   // 一起看的時候，TA 的回覆就在畫面上，不用再跳通知
   window.__wosViewingConv = function () { return S.room && S.conv ? S.conv.id : null; };
   // 給測試用：看得到狀態、可以把下一次開口提前（不影響平常使用）
-  window.__wt = { addMsg: addMsg, S: S, parse: parse, describe: describe, parseSubs: parseSubs, decodeSub: decodeSub, biliEmbed: biliEmbed, sayText: sayText, showText: showText, unTypo: unTypo, gap: gap, demoLine: demoLine, soon: function (ms) { var R = S.room; if (R) { R.lastAct = Date.now() - R.gapMs + (ms || 0); R.holdUntil = 0; } }, VO: VO };
+  window.__wt = { resolveShort: resolveShort, addMsg: addMsg, S: S, parse: parse, describe: describe, parseSubs: parseSubs, decodeSub: decodeSub, biliEmbed: biliEmbed, sayText: sayText, showText: showText, unTypo: unTypo, gap: gap, demoLine: demoLine, soon: function (ms) { var R = S.room; if (R) { R.lastAct = Date.now() - R.gapMs + (ms || 0); R.holdUntil = 0; } }, VO: VO };
 })();
