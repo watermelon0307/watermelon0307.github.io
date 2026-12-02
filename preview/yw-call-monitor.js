@@ -624,7 +624,7 @@
     const overlap = S.overlap; S.overlap = false;
     if (S.cardSing) return;                                        // 唱歌卡片在唱：這時聽到的多半是歌
     if (G.on && G.st === "play") {
-      if (!opt.barge() || isEcho(t) || SING_NOISE.test(core(t))) return;   // 喇叭傳回來的歌聲（歌詞、啦啦啦）不算
+      if (!opt.barge() || core(t).length < 2 || isEcho(t) || SING_NOISE.test(core(t))) return;   // 喇叭傳回來的歌聲（歌詞、啦啦啦）不算
       songStop();                                                 // 你開口了：先不唱，聽你說
     }
     if (talking()) {
@@ -728,7 +728,7 @@
   const SING_MAX_MS = 60000;                                     // 準備超過這麼久：不唱了，老實說一聲
   const SING_KEEP_MS = 12000;                                    // 唱完後「存進歌單」留這麼久
   const SING_CANCEL = /不要|不用|別唱|算了|不想聽|先不|停|等一下|等等|等會|晚點|待會|下次|stop|never ?mind/i;
-  const SING_NOISE = /^[啦拉喇啊阿哦喔嗚嗯哼唔呀lLaAoOhHmMuUnN♪～~]+$/;    // 哼唱版從喇叭傳回來，辨識出來大概是這些
+  const SING_NOISE = /^[啦拉喇啊阿哦喔嗚嗯哼唔呀lLaAoOhHmMuUnN♪～~]+$|字幕|謝謝(?:觀看|收看|大家)|訂閱|點[贊讚]|音樂|music|thank(?:s| you) for watching/i;    // 哼唱版從喇叭傳回來辨識出的字，以及辨識模型聽到音樂時常編出來的句子
   const G = { on: false, st: "", tok: 0, job: null, perf: null, song: null, entered: false, needTap: false, started: 0, li: -2, t: 0, prepT: 0, askAt: 0, readyAt: 0, panel: null, after: null };
   const YS = () => window.YWSing || null;
   const escH = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

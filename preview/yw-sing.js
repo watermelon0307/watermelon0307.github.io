@@ -51,9 +51,21 @@
   }
 
   // ---------- 這句話是不是在請 TA 唱歌（聊天與通話共用；通話是語音轉的字，所以口語說法都收） ----------
-  var ASK_RE = /(?:唱|哼).{0,6}(?:歌|曲|一段|幾句|兩句|給我)|(?:唱|哼)一?[首段]|(?:想|要|想要|好想)聽(?:你|妳|您|他|她|TA)?.{0,3}(?:唱|哼)|(?:再)?來一首|再唱一|sing\b.{0,14}\b(?:song|for me|to me|something)|sing me\b/i;
-  // 不是請求：叫 TA 別唱、問 TA 會不會唱、在講自己去唱歌
-  var NOT_RE = /(?:不要|別|不用|不准|不想聽(?:你|妳)?)(?:再)?(?:唱|哼)|(?:會不會|會|喜歡|愛|喜不喜歡|常)(?:唱|哼)歌(?:嗎|嘛|呢|？|\?|$)|我(?:在|去|要去|想去|剛|剛剛|昨天|今天)?.{0,2}(?:唱歌|唱了|去唱)|KTV|卡拉/i;
+  // 只認「請求」的說法。「你唱歌好好聽」「你會唱歌嗎」「我今天去唱歌」不算——在通話裡認錯的代價是 TA 突然唱起來。
+  var ASK_RES = [
+    /(?:唱|哼)(?:一?[首段曲個點]|幾句|兩句)?(?:歌|曲)?.{0,4}(?:給|讓)我們?聽?/,          // 唱歌給我聽、唱首歌給我聽、哼一段給我聽、唱給我聽
+    /(?:想|要|想要|好想)聽(?:你|妳|您|他|她|TA)?.{0,3}(?:唱|哼)/i,                        // 想聽你唱歌
+    /(?:幫|給|為|替)我們?(?:唱|哼)/,                                                      // 幫我唱首歌、給我唱一首
+    /(?:唱|哼)一?[首段](?!歌?[的是叫])/,                                                  // 唱一首、唱首歌吧、哼一段、再唱一首
+    /(?:可以|可不可以|能不能|要不要|願不願意).{0,3}(?:唱|哼)/,                            // 可以唱歌給我聽嗎
+    /(?:再)?來一首|來首歌|再唱一/,                                                        // 來一首、再來一首
+    /(?:唱|哼)(?:歌|首歌|一下)(?:吧|啦|嘛|好不好|好嗎|可以嗎)/,                           // 唱歌嘛、唱歌好不好
+    /(?:唱|哼)(?:一?[首段個])?(?:晚安曲|搖籃曲|安眠曲|情歌)/,                             // 唱晚安曲、哼搖籃曲
+    /^.{0,2}(?:唱歌|唱首歌|唱一首|哼歌)[吧啊啦嘛呀！!。.\s]*$/,                           // 整句就是「唱歌」「你唱歌」
+    /\bsing\b.{0,14}\b(?:song|for me|to me|something)|\bsing (?:me|us)\b|can you sing/i
+  ];
+  // 不是請求：叫 TA 別唱、在講自己唱歌
+  var NOT_RE = /(?:不要|別|不用|不准|不想聽(?:你|妳)?)(?:再)?(?:唱|哼)|我(?:在|去|要去|想去|剛|剛剛|昨天|今天|也)?.{0,2}(?:唱歌|唱了|去唱|唱給(?:你|妳))|KTV|卡拉/i;
   function themeOf(t) {
     if (/晚安|睡|失眠|夜/.test(t)) return '晚安曲';
     if (/雨/.test(t)) return '下雨天';
@@ -64,7 +76,7 @@
   }
   function wants(text) {
     var t = String(text || '').trim();
-    if (!t || t.length > 80 || !ASK_RE.test(t)) return null;
+    if (!t || t.length > 80 || !ASK_RES.some(function (r) { return r.test(t); })) return null;
     if (NOT_RE.test(t.replace(/[幫給為替跟對]我/g, '□'))) return null;
     return { theme: themeOf(t), extra: t };
   }
@@ -224,7 +236,7 @@
   function hasAI() { return apiJson('/api/providers').then(function (j) { return !j || !Array.isArray(j.providers) || j.providers.length > 0; }, function () { return true; }); }
   var NOTE_NOAI = '還沒有接上 AI，所以這首是現成的示範歌。到「設定 → AI 與語音」接上模型之後，TA 會照主題自己寫。';
   function demoResult(theme, quick, why) {
-    return { song: demoSong(theme, quick), source: 'demo', why: why ? 'fail' : 'noai', note: why ? 'AI 這次沒有寫出歌（' + String(why).replace(/[。.\s]+$/, '').slice(0, 60) + '），先唱一首示範歌。' : NOTE_NOAI };
+    return { song: demoSong(theme, quick), source: 'demo', why: why ? 'fail' : 'noai', note: why ? 'AI 這次沒有寫出歌，先唱一首示範歌。原因：' + String(why).split(/[。\n]/)[0].slice(0, 60) + '。' : NOTE_NOAI };
   }
   function fromLyrics(lyr, theme, quick, c) {
     var mood = /晚安|睡|夜/.test(theme) ? { key: 'F', bpm: quick ? 92 : 76 } : /雨/.test(theme) ? { key: 'D', scale: 'minor', bpm: quick ? 94 : 82 } : /打氣|生日/.test(theme) ? { key: 'G', bpm: quick ? 104 : 98 } : { key: 'C', bpm: quick ? 98 : 88 };
@@ -591,7 +603,9 @@
     return Promise.all(song.lines.map(function (line, li) {
       if (none) return null;
       requests++;
-      return run({ text: line.syl.join('，') + '。', characterId: id, align: true }).then(function (r) {
+      // 字與字之間放逗號：請它一個字一個字唸，中間有停頓才切得開（英文用半形逗號）
+      var ascii = line.syl.every(function (sy) { return /^[\x00-\x7f]+$/.test(sy); });
+      return run({ text: line.syl.join(ascii ? ', ' : '，') + (ascii ? '.' : '。'), characterId: id, align: true }).then(function (r) {
         if (!r.ok) { if (r.none) none = true; if (r.status !== -1) lastFail = r; return null; }
         return decode(r.ab).then(function (x) {
           var spans = (r.align && spansFromAlign(r.align, line.syl, x.length)) || spansFromSilence(x, line.syl.length);
@@ -604,7 +618,7 @@
       song.lines.forEach(function (l, li) { l.syl.forEach(function (s, k) { all++; var r = map[li + ':' + k]; if (r) { ok++; if (r.info.median) f0s.push(r.info.median); } }); });
       if (none || ok < all * 0.7) return Object.assign({ mode: 'hum', requests: requests }, whyHum(none ? { none: true } : lastFail, opt.voice));
       f0s.sort(function (a, b) { return a - b; });
-      return { mode: 'voice', map: map, requests: requests, missing: all - ok, voiceMid: f0s.length ? 69 + 12 * Math.log2(f0s[Math.floor(f0s.length / 2)] / 440) : 60 };
+      return { mode: 'voice', map: map, requests: requests, missing: all - ok, warn: all - ok ? '有 ' + (all - ok) + ' 個字雲端語音沒有錄成，那幾個字只有伴奏。' : '', voiceMid: f0s.length ? 69 + 12 * Math.log2(f0s[Math.floor(f0s.length / 2)] / 440) : 60 };
     });
   }
 
