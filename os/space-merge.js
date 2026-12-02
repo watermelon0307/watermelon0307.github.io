@@ -14,7 +14,43 @@
    3. shadowLite：每件大家具只留一個投影的 mesh。 flatten：把一群靜態物件（含 InstancedMesh）壓成一個頂點色 mesh（窗外的雪堆、柵欄、舞台…）。 */
 const UBER_KIND = new Set(['chrome', 'gold', 'silver', 'copper', 'ceramic', 'lacquer', 'plastic', 'iron']), WOOD_KIND = new Set(['walnut', 'darkWood', 'oak']);
 
-export async function loadModel(W3D, url) { const m = await W3D.assets.model(url); dequant(W3D.T, m); return m; }
+export async function loadModel(W3D, url) {
+  let m;
+  try { m = await W3D.assets.model(url); }
+  catch (e) { await new Promise((r) => setTimeout(r, 700)); m = await W3D.assets.model(url); }   // 網路不穩：等一下再抓一次（失敗的不會留在快取裡）
+  dequant(W3D.T, m); return m;
+}
+
+/** 落地的靜態擺設佔了哪些格子（俯視，每格 cell 公尺）：拖家具與混搭找位置時避開，才不會把家具拖進茶車、落地燈、盆栽裡。
+    models＝還沒合併的靜態擺設模型；只算離地 yMin–yMax 的頂點（地上的花瓣、貝殼與天花板的吊燈不算）；
+    homes＝內建家具預設位置的佔地 [{x,z,hx,hz}]，這些格子先清掉（擺在家具上、貼著家具的小物不算障礙）；o.level(x,z)＝地面高度（平台）。 */
+export function occupancy(T, models, B, homes, o = {}) {
+  const cell = o.cell || 0.14, y0 = o.yMin == null ? 0.32 : o.yMin, y1 = o.yMax == null ? 1.9 : o.yMax, level = o.level || (() => 0);
+  const nx = Math.ceil((B.maxX - B.minX) / cell), nz = Math.ceil((B.maxZ - B.minZ) / cell), grid = new Uint8Array(nx * nz), v = new T.Vector3();
+  models.forEach((m) => {
+    m.updateWorldMatrix(true, true);
+    m.traverse((ob) => {
+      const P = ob.isMesh && ob.geometry && ob.geometry.attributes.position; if (!P) return;
+      for (let i = 0; i < P.count; i++) {
+        v.fromBufferAttribute(P, i).applyMatrix4(ob.matrixWorld); const h = v.y - level(v.x, v.z); if (h < y0 || h > y1) continue;
+        const ix = Math.floor((v.x - B.minX) / cell), iz = Math.floor((v.z - B.minZ) / cell); if (ix >= 0 && iz >= 0 && ix < nx && iz < nz) grid[iz * nx + ix] = 1;
+      }
+    });
+  });
+  const span = (x, z, hx, hz, fn) => {
+    const a = Math.max(0, Math.floor((x - hx - B.minX) / cell)), b = Math.min(nx - 1, Math.floor((x + hx - B.minX) / cell)), c = Math.max(0, Math.floor((z - hz - B.minZ) / cell)), d = Math.min(nz - 1, Math.floor((z + hz - B.minZ) / cell));
+    for (let iz = c; iz <= d; iz++) for (let ix = a; ix <= b; ix++) if (fn(iz * nx + ix)) return true; return false;
+  };
+  (homes || []).forEach((h) => span(h.x, h.z, h.hx + 0.1, h.hz + 0.1, (k) => { grid[k] = 0; return false; }));
+  return { hit: (x, z, hx, hz) => span(x, z, Math.max(0.02, hx - 0.07), Math.max(0.02, hz - 0.07), (k) => grid[k] === 1), grid, nx, nz, cell };
+}
+/** 透明屋頂的樑：同一支材質的方塊併成一個 mesh（開屋頂只多 2 個 draw call）。bars＝[{ size:[w,h,d], pos:[x,y,z], rz }] */
+export function mergeBoxes(T, bars, material) {
+  const m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), one = new T.Vector3(1, 1, 1);
+  const geos = bars.map((b) => { const g = new T.BoxGeometry(...b.size); e.set(0, 0, b.rz || 0); g.applyMatrix4(m4.compose(new T.Vector3(...b.pos), q.setFromEuler(e), one)); return g; });
+  const mg = T.mergeGeometries(geos, false); geos.forEach((g) => g.dispose());
+  const mesh = new T.Mesh(mg, material); mesh.userData.noPick = true; return mesh;
+}
 
 /** 量化屬性 → Float32。node.userData.extras.wq = { p: [[cx,cy,cz,sx,sy,sz]…], t: [[u0,v0,su,sv] | 0…] }（依 primitive 順序）。 */
 export function dequant(T, root) {

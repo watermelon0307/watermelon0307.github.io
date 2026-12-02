@@ -108,7 +108,7 @@ const CFG = {
   ],
   // 格局（夜宴沙龍）：玻璃薔薇在房間正中央的地毯上、吊燈正下方；茶几、留聲機與水晶球移到右側成一個角落；吧台貼著右牆
   home: { coffee: { x: 2.5, z: -0.72 }, cstool: { x: 2.1, z: 0.55 }, kitchen: { x: 3.18, z: 1.66, ry: -PI / 2 }, wardrobe: { x: -2.8, z: -2.67 },
-    toybox: { x: -1.6, z: 2.3, ry: 0.15 }, petbed: { x: 0.95, z: 2.15, ry: -0.2 }, easel: { x: -1.8, z: 1.5, ry: 0.35 } },
+    toybox: { x: -1.6, z: 2.3, ry: 0.15 }, petbed: { x: 0.95, z: 2.0, ry: -0.2 }, easel: { x: -1.8, z: 1.5, ry: 0.35 } },
   scale: { wardrobe: 1.05, sofa: 1.03, kitchen: 0.95, cabinet: 1.04 },
   drop: ['aquarium'],
   audioHero: 'candelabra',
@@ -189,11 +189,11 @@ const CFG = {
     let shedT = 0, mood = null;
     const moodC = { fill: new T.Color(), sun: new T.Color() };
     return {
-      update(dt, t, live, wx, aw, night) {
+      update(dt, t, live, wx, aw, night, calm) {
         bloomT += (bloom - bloomT) * (1 - Math.exp(-dt * 2.2)); if (Math.abs(bloomT - bloom) > 0.002 || !dome._b) { applyBloom(bloomT); dome._b = 1; }
         // 薔薇微微呼吸、花瓣
         if (layers[0]) layers.forEach((l, i) => { if (l) l.position.z = 0; });
-        shedT += dt; if (bloom && shedT > 5.5) { shedT = 0; shed(1); }
+        if (!calm) shedT += dt; if (bloom && shedT > 5.5) { shedT = 0; shed(1); }
         for (let i = fall.length - 1; i >= 0; i--) { const p = fall[i]; p.life += dt; const y = p.m.position.y; p.m.position.y = Math.max(p.y0, y - p.vy * dt); p.m.position.x += Math.sin(t * 2 + p.ph) * dt * 0.1; p.m.rotation.x += dt * 1.4; p.m.rotation.z += dt * 0.9; if (p.m.position.y <= p.y0 + 0.001) { p.vy = 0; if (p.life > 7) { root.remove(p.m); fall.splice(i, 1); } } }
         // 燭火
         let sum = 0; flames.forEach((f) => { f.on += (f.tgt - f.on) * (1 - Math.exp(-dt * 6)); const fl = 0.85 + 0.15 * Math.sin(t * 13 + f.ph) * Math.sin(t * 7.3 + f.ph * 2); f.sp.material.opacity = Math.min(1, f.on * 1.2); f.sp.scale.set(0.12 * f.on * (0.9 + fl * 0.2), 0.24 * f.on * fl, 1); f.sp.position.y = 0.06 * f.on; sum += f.on; });
@@ -204,7 +204,7 @@ const CFG = {
         drawn += (drawT - drawn) * (1 - Math.exp(-dt * 3.2)); sit(Math.max(0.05, drawn)); if (cL) cL.rotation.z = Math.sin(t * 0.6) * 0.004 * (1 - drawn * 0.5);
         if (mood) { L.fill.color.lerp(moodC.fill, 0.05); }
       },
-      pointK(k) { return k === 'candle' ? 0.1 + 0.9 * (pts.candle.userData.k || 0) * (0.93 + 0.07 * Math.sin(performance.now() / 90)) : k === 'dome' ? 0.5 + 0.5 * bloomT : 1; },
+      pointK(k) { return k === 'candle' ? 0.1 + 0.9 * (pts.candle.userData.k || 0) * (env.calm ? 1 : 0.93 + 0.07 * Math.sin(performance.now() / 90)) : k === 'dome' ? 0.5 + 0.5 * bloomT : 1; },
       applyExtra(rsx, quiet, m) { if (!m) return; mood = m; moodC.fill.set(m.fill); moodC.sun.set(m.sun); if (quiet) L.fill.color.copy(moodC.fill); env.L.sun.color.set(m.sun); },
       audio(a) { a.attach('hero', cand.group, {}); },
       reveal(v) { cu.visible = v > 0.5; }

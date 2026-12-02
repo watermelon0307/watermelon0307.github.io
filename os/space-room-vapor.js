@@ -101,7 +101,7 @@ const CFG = {
     sofa: { x: 0, z: -2.42 }, coffee: { x: 0, z: -0.98 }, wardrobe: { x: -2.75, z: -2.67 }, mailbox: { x: 3.32, z: -2.5, ry: 0 },
     cabinet: { x: -3.4, z: -1.6, ry: PI / 2 }, tv: { x: -3.38, z: 0, ry: PI / 2 }, vanity: { x: -3.38, z: 1.9, ry: PI / 2 }, vstool: { x: -2.62, z: 1.9, ry: -PI / 2 },
     desk: { x: -1.2, z: 1.75, ry: 0 }, chair: { x: -1.2, z: 2.5, ry: PI }, easel: { x: -1.95, z: 0.35, ry: 0.5 }, toybox: { x: -0.6, z: 0.78, ry: 0.2 },
-    petbed: { x: 0.25, z: 2.2, ry: -0.2 }, cstool: { x: 0.3, z: 0.72 }, kitchen: { x: 2.3, z: 2.15, ry: 0.3 }
+    petbed: { x: 0.25, z: 1.98, ry: -0.2 }, cstool: { x: 0.3, z: 0.72 }, kitchen: { x: 2.3, z: 2.15, ry: 0.3 }
   },
   scale: { tv: 0.92, wardrobe: 1.04, kitchen: 0.96, cabinet: 1.05 },
   // 同一套模型，每件家具自己的重點色（GLB 材質名 → 這個房間的材質）
@@ -192,12 +192,13 @@ const CFG = {
     let beamK = 0, beamT = 0, beamAng = 0.3;
     ACT.crystal = async (f) => { beamT = 6; beamAng += 0.9; stat('prism'); audio && audio.sfx('chime'); env.glowBall(f); await ctx.focusOn(f, { dist: 4.4 }); await sleep(1100); };
     return {
-      update(dt, t, live, wx, aw, night) {
+      update(dt, t, live, wx, aw, night, calm) {
         amp += (0 - amp) * (1 - Math.exp(-dt * 1.6)); for (let i = ripple.length - 1; i >= 0; i--) { ripple[i].t += dt; if (ripple[i].t > 2.2) ripple.splice(i, 1); }
-        if (Math.floor(t * 20) % 2 === 0) paintBlob(t); blob.rotation.y += dt * 0.12;
-        spinT = Math.max(0, spinT - dt); spin += ((spinT > 0 ? 1 : 0.18) - spin) * (1 - Math.exp(-dt * 1.5));
-        if (rr[0]) { rr[0].rotation.z += dt * 0.5 * (0.4 + spin * 2.2); rr[1] && (rr[1].rotation.x += dt * 0.42 * (0.4 + spin * 2.4)); rr[2] && (rr[2].rotation.y += dt * 0.6 * (0.4 + spin * 2.6)); }
-        if (orb) { orb.rotation.y += dt * 0.4; orb.position.y = 0.04 * Math.sin(t * 1.2); const s = 1 + spin * 0.12; orb.scale.setScalar(s); }
+        // 減少動態效果：流體與鉻環平常不動，碰了才動一下
+        if (calm) { if (amp > 0.01 || ripple.length || !blob.userData.posed) { blob.userData.posed = 1; paintBlob(t); } } else { if (Math.floor(t * 20) % 2 === 0) paintBlob(t); blob.rotation.y += dt * 0.12; }
+        spinT = Math.max(0, spinT - dt); spin += ((spinT > 0 ? 1 : calm ? 0 : 0.18) - spin) * (1 - Math.exp(-dt * 1.5)); const ds = calm ? dt * Math.min(1, spin * 4) : dt;
+        if (rr[0]) { rr[0].rotation.z += ds * 0.5 * (0.4 + spin * 2.2); rr[1] && (rr[1].rotation.x += ds * 0.42 * (0.4 + spin * 2.4)); rr[2] && (rr[2].rotation.y += ds * 0.6 * (0.4 + spin * 2.6)); }
+        if (orb) { orb.rotation.y += ds * 0.4; orb.position.y = 0.04 * Math.sin(t * 1.2); const s = 1 + spin * 0.12; orb.scale.setScalar(s); }
         if (sc.mdl) sc.mdl.position.y = 0.05 * Math.sin(t * 0.9);
         beamT = Math.max(0, beamT - dt); beamK += ((beamT > 0 ? 1 : 0) - beamK) * (1 - Math.exp(-dt * 3));
         beams.visible = beamK > 0.01; bm.forEach((b) => { b.m.material.opacity = 0.55 * beamK; b.piv.rotation.z = beamAng * 0.0 + (b.k - 3) * 0.045; b.piv.rotation.y = beamAng + Math.sin(t * 0.5) * 0.1; });

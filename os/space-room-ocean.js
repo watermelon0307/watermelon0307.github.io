@@ -6,7 +6,7 @@
      furniture＝{ id, name, kind:'floor'|'surface', fixed, group, footprint:[w,d], home:{x,y,z,ry}, app:{href,label,soon?}, tip, act(ctx,f), rest(ctx,f), actions:[{id,n,fn}] } */
 import { oceanTable, makeScreen, CANON } from './space-mats.js';
 import { buildSea, instanced } from './space-sea.js';
-import { loadModel, createBaker, shadowLite } from './space-merge.js';
+import { loadModel, createBaker, shadowLite, occupancy, mergeBoxes } from './space-merge.js';
 
 const BASE = '../assets/models/space/ocean/';
 import * as TX from './space-tex.js';
@@ -43,7 +43,7 @@ export default {
     const rad = (d) => d * PI / 180;
     // —— 模型載入：先記下原始材質名，再換成引擎材質；canvas_* 的面換成自己畫的螢幕 —— //
     // 同一個節點底下、用同一個材質的零件合併成一個 mesh（不動的零件；會開合、會轉的零件名稱含這些字就不合併）
-    const KEEP = /(door|lid|flap|cover|knob|lens|cart|screen|flag|bell|core|tentacle|glass|canvas|board|mirror|lamp)/i;
+    const KEEP = /(door|lid|flap|cover|knob|lens|cart|screen|flag|bell|core|tentacle|glass|canvas|board|mirror|lamp|toy)/i;   // toy：玩具箱裡的三個玩具要各自彈出來
     const baker = createBaker(W3D), keepArch = new Set(['plaster_navy', 'brass', 'marble_floor']);   // 裝修會換色的材質不併進共用材質
     async function ld(name, cache, merge = true, bakeOpts) {
       const t0 = performance.now();
@@ -102,7 +102,7 @@ export default {
     await wall('shell_right', [3.82, 0.003, 0], -PI / 2, [1, 0], 'right');
     // 地板、地毯、靜態擺設都不會動：放進同一個群組再跨模型合併
     const floor = new T.Group(); floor.name = 'ground'; arch.add(floor);
-    floor.add(await ld('floor', wallCache, false)); floor.add(await ld('deco', wallCache, false));
+    floor.add(await ld('floor', wallCache, false)); const decoM = await ld('deco', wallCache, false), decoRaw = decoM.clone(true); floor.add(decoM);   // decoRaw：合併前留一份，之後量「哪些地板被擺設佔住」
     const rug = await ld('rug', wallCache, false); rug.position.set(-0.3, 0.012, -0.55); floor.add(rug);
     floor.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.castShadow = false; o.userData.noPick = true; } });
     baker.bake(floor, { noMerge: KEEP, keep: keepArch, scope: 'arch', foldKinds: FOLD, deep: true });
@@ -113,8 +113,9 @@ export default {
     { const tint = new T.Color('#bfe6ff');
       const gl = new T.Mesh(new T.BoxGeometry(7.6, 0.03, 6.3), new T.MeshPhysicalMaterial({ color: tint, roughness: 0.06, transparent: true, opacity: 0.2, envMapIntensity: 1.6, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false, side: T.DoubleSide })); gl.userData.noPick = true; gl.renderOrder = 4; roof.add(gl);
       const rib = new T.MeshStandardMaterial({ color: '#d9c48c', metalness: 0.5, roughness: 0.35, emissive: new T.Color('#d9c48c'), emissiveIntensity: 0.3 });
-      const bar = (w, h, d, x, z) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), rib); b.position.set(x, 0.03, z); b.userData.noPick = true; roof.add(b); };
-      bar(7.7, 0.06, 0.06, 0, 3.15); bar(7.7, 0.06, 0.06, 0, -3.15); bar(0.06, 0.06, 6.3, 3.8, 0); bar(0.06, 0.06, 6.3, -3.8, 0); bar(0.04, 0.05, 6.3, 0, 0); bar(7.6, 0.04, 0.04, 0, 0); bar(0.03, 0.04, 6.3, -1.9, 0); bar(0.03, 0.04, 6.3, 1.9, 0); }
+      const bars = [], bar = (w, h, d, x, z) => bars.push({ size: [w, h, d], pos: [x, 0.03, z] });
+      bar(7.7, 0.06, 0.06, 0, 3.15); bar(7.7, 0.06, 0.06, 0, -3.15); bar(0.06, 0.06, 6.3, 3.8, 0); bar(0.06, 0.06, 6.3, -3.8, 0); bar(0.04, 0.05, 6.3, 0, 0); bar(7.6, 0.04, 0.04, 0, 0); bar(0.03, 0.04, 6.3, -1.9, 0); bar(0.03, 0.04, 6.3, 1.9, 0);
+      roof.add(mergeBoxes(T, bars, rib)); }   // 樑併成一個 mesh
 
     { const dz = W3D.fx.dust(Math.round(160 * Math.max(0.5, Q.density)), [7, 3.4, 5.8], { color: '#c8ecff', size: 0.032, opacity: 0.5 }); dz.position.set(0, 1.7, 0); dz.userData.noPick = true; root.add(dz); }
     tr('arch');
@@ -153,8 +154,10 @@ export default {
       if (!d.on) return d.home;
       const p = byId[d.on]; const pr = p.home; const o = rel(pr, d.at[0], 0, d.at[2]); return { x: o.x, z: o.z, y: p.topY || 0, ry: (pr.ry || 0) + d.ry, on: d.on };
     };
+    const skipped = [], MUST = new Set(['aquarium', 'radio', 'petbed', 'coffee', 'vanity']);   // 沒載到的家具跳過、房間照開；互動寫死要用到的這幾件缺了就整間重試
     for (const d of D) {
-      const g = new T.Group(); g.name = 'f:' + d.id; const m = await ld(d.glb); g.add(m); g.scale.setScalar(d.scale || 1); root.add(g);
+      let m; try { m = await ld(d.glb); } catch (e) { if (MUST.has(d.id)) throw e; console.warn('[space] 家具沒載到', d.id, e); skipped.push(d.id); continue; }
+      const g = new T.Group(); g.name = 'f:' + d.id; g.add(m); g.scale.setScalar(d.scale || 1); root.add(g);
       const f = { id: d.id, name: d.name, kind: d.kind, fixed: !!d.fixed, group: g, footprint: d.fp, home: d.home, app: d.app, tip: d.tip, focusDist: d.focus, mdl: m, def: d };
       if (d.top) {
         const geo = d.top.r ? new T.CircleGeometry(d.top.r, 20) : new T.PlaneGeometry(d.top.w, d.top.d);
@@ -163,7 +166,9 @@ export default {
       byId[d.id] = f; fu.push(f);
     }
     for (const d of S) {
-      const g = new T.Group(); g.name = 'f:' + d.id; const m = await ld(d.glb, null, true, { flat: true }); g.add(m); g.scale.setScalar(d.scale); root.add(g);
+      if (!byId[d.on]) { skipped.push(d.id); continue; }
+      let m; try { m = await ld(d.glb, null, true, { flat: true }); } catch (e) { if (MUST.has(d.id)) throw e; console.warn('[space] 小物沒載到', d.id, e); skipped.push(d.id); continue; }
+      const g = new T.Group(); g.name = 'f:' + d.id; g.add(m); g.scale.setScalar(d.scale); root.add(g);
       const f = { id: d.id, name: d.name, kind: 'surface', group: g, footprint: [0.4 * d.scale / 2.4, 0.4 * d.scale / 2.4], home: null, app: d.app, tip: d.tip, focusDist: d.focus, mdl: m, def: d };
       f.home = resolve(d); byId[d.id] = f; fu.push(f);
       m.traverse((o) => { if (o.isMesh && o.userData.screen) o.userData.sup = true; });
@@ -370,9 +375,13 @@ export default {
     // —— 日夜・天氣 —— //
     let aw = 1, night = 0, wxs = null, roofOn = false;
     const emis = []; fu.forEach((f) => { f.group.traverse((o) => { if (o.isMesh && o.userData.mn && /^emissive_/.test(o.userData.mn)) emis.push(o); }); });
+    emis.forEach((o) => { if (o.material && o.material.emissiveIntensity != null) { const u = o.material.userData; if (u.ei0 == null) u.ei0 = o.material.emissiveIntensity; o.userData.ei0 = u.ei0; } });   // 原始亮度現在就記（同一支材質好幾件共用，等 update 才記會連乘）
     const tmpC = new T.Color();
+    const B0 = { minX: -3.58, maxX: 3.58, minZ: -2.88, maxZ: 2.88 }; let occ = null;
+    try { occ = occupancy(T, [decoRaw], B0, fu.filter((f) => f.kind === 'floor' && f.home).map((f) => { const w = f.footprint[0] / 2, d = f.footprint[1] / 2, c = Math.abs(Math.cos(f.home.ry || 0)), sn = Math.abs(Math.sin(f.home.ry || 0)); return { x: f.home.x, z: f.home.z, hx: c * w + sn * d, hz: sn * w + c * d }; })); } catch (e) { occ = null; }
     function update(dt, t, live, wx) {
       night = live.night; wxs = wx;
+      const calm = !!live.calm, tr0 = t; if (calm) t = 0;     // 減少動態效果：魚、水母、氣泡、焦散停在靜止姿勢（餵魚時魚照樣游過去吃）
       const d = wx.dark, fl = wx.flash;
       L.sun.intensity = (lightBase.sun * (1 - night) + 0.3 * night) * (1 - d * 0.7) * aw + fl * 4;
       L.sun.color.set('#cfeaff').lerp(tmpC.set('#7c93ff'), night);
@@ -390,15 +399,16 @@ export default {
       water.material.opacity = 0.1 + 0.1 * tankLightK;
       emis.forEach((o) => { if (o.material && o.material.emissiveIntensity != null && o.userData.mn !== 'emissive_aqua') { o.material.emissiveIntensity = (o.userData.ei0 == null ? (o.userData.ei0 = o.material.emissiveIntensity) : o.userData.ei0) * (0.7 + night * 1.0) * aw; } });
       { const k = (1 - night * 0.88) * (1 - d * 0.65); if (sea.caus.material.uniforms) sea.caus.material.uniforms.uK.value = 0.07 * k; if (floorCaus.material.uniforms) floorCaus.material.uniforms.uK.value = 0.12 * k; if (spotCaus && spotCaus.uniforms) spotCaus.uniforms.uK.value = 0.2 * k * aw; }
-      sea.update(dt, t, live, wx);
-      stepTank(dt, t); stepScreens(dt, t); stepPuffs(dt); stepBall(dt); stepPet(dt, t);
+      sea.update(calm ? 0 : dt, t, live, wx);
+      stepTank(calm && !foods.some((fd) => fd.live) ? 0 : dt, t);   // dt＝0：魚停在原位，但矩陣照算（水族箱被拖走時魚要跟著）
+      stepScreens(dt, tr0); stepPuffs(dt); stepBall(dt); stepPet(dt, t);
       // 水母：脈動、浮動、發光
       jellyFx.forEach((j, i) => { const p = Math.sin(t * 1.6 + j.ph); j.glow = Math.max(0, j.glow - dt * 0.5);
         if (j.bell) j.bell.scale.set(1 - p * 0.06, 1 + p * 0.1, 1 - p * 0.06); if (j.tent) { j.tent.rotation.z = Math.sin(t * 0.9 + j.ph) * 0.1; j.tent.rotation.x = Math.cos(t * 0.8 + j.ph) * 0.08; j.tent.scale.y = 1 + p * 0.08; }
         if (j.core && j.core.material && j.core.material.emissiveIntensity != null) j.core.material.emissiveIntensity = (1.6 + night * 1.4 + j.glow * 3) * aw;
-        if (!j.hold) j.group.position.y = j.base[1] + Math.sin(t * 0.5 + j.ph) * 0.12 * aw; j.group.rotation.y += dt * 0.15; });
+        if (!j.hold) j.group.position.y = j.base[1] + Math.sin(t * 0.5 + j.ph) * 0.12 * aw; if (!calm) j.group.rotation.y += dt * 0.15; });
       // 收音機震動
-      const rf = byId.radio; if (rf && audio && audio.radioOn) { rf.group.position.y = (rf.home.y || 0) + Math.abs(Math.sin(t * 9)) * 0.006; } else if (rf && !rf.dragging) { /* 落地 */ }
+      const rf = byId.radio; if (rf && audio && audio.radioOn && !calm) { rf.group.position.y = (rf.home.y || 0) + Math.abs(Math.sin(t * 9)) * 0.006; } else if (rf && !rf.dragging) { /* 落地 */ }
       if (screens.dial && audio && audio.radioOn) { /* 頻道指針保持 */ }
       // 手機鎖屏的時間每分鐘更新
       if (screens.phone && !scrOn.phone && frameMin !== (new Date().getMinutes())) { frameMin = new Date().getMinutes(); screens.phone.redraw(t); }
@@ -421,7 +431,9 @@ export default {
     }
 
     const room = {
-      furniture: fu, walls, supports: supportsAll, floor: floorPick, bounds: { minX: -3.58, maxX: 3.58, minZ: -2.88, maxZ: 2.88 },
+      furniture: fu, walls, supports: supportsAll, floor: floorPick, bounds: B0, skipped,
+      blockAt(x, z, hx, hz) { return !!(occ && occ.hit(x, z, hx, hz)); },
+      adopt(f, model, all) { baker.bake(model, { scope: 'furn', foldKinds: FOLD_FURN, deep: true }); model.traverse((o) => { if (o.isMesh) o.userData.fidRoot = f.id; }); shadowLite(T, all || fu, KEEP); },
       decor: { wall: WALLS, floor: FLOORS, frame: FRAMES },
       update, applyDecor, reveal,
       awake(v) { aw = v; },

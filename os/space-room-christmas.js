@@ -84,7 +84,7 @@ const CFG = {
   names: { sofa: '木框絨布沙發', coffee: '圓茶几', chair: '木條轉椅', desk: '電腦', wardrobe: '松木衣櫃', cabinet: '展示櫃', tv: '壁爐', kitchen: '熱可可廚房', vanity: '梳妝台', vstool: '圓凳', easel: '畫架', mailbox: '郵筒', toybox: '禮物盒', petbed: '寵物小木屋', cstool: '雪球底座', radio: '聖誕收音機', crystal: '玻璃雪球' },
   tips: { tv: '壁爐的火在跳動，上面的電視可以一起看影音。長按可以添柴。', kitchen: '鍋子掀開，熱可可冒出香氣。', crystal: '點一下搖晃雪球，雪花慢慢落下。', radio: '點一下開關聖誕音樂；長按可以換下一首。', toybox: '緞帶蓋子掀開，小東西彈出來。ASMR 解壓準備中。', petbed: '小木屋的屋頂掀開，寵物探出頭。' },
   // 格局（山屋）：聖誕樹在右前角、禮物堆在樹旁；熱可可廚房貼著右牆、靠近壁爐；梳妝台換到左牆窗邊，電腦桌在門的另一側
-  home: { coffee: { x: 0.2, z: -0.5 }, cstool: { x: -0.2, z: 1.0 }, toybox: { x: -1.5, z: 2.3, ry: 0.1 }, petbed: { x: -0.25, z: 2.25, ry: 0.2 }, easel: { x: -1.95, z: 0.55, ry: 0.4 },
+  home: { coffee: { x: 0.2, z: -0.5 }, cstool: { x: -0.2, z: 1.0 }, toybox: { x: -1.5, z: 2.3, ry: 0.1 }, petbed: { x: -0.25, z: 2.0, ry: 0.2 }, easel: { x: -1.95, z: 0.55, ry: 0.4 },
     kitchen: { x: 3.2, z: -0.85, ry: -PI / 2 }, vanity: { x: -3.38, z: -1.4 }, vstool: { x: -2.62, z: -1.4 }, desk: { x: -3.3, z: 2.13 }, chair: { x: -2.42, z: 2.13 } },
   scale: { desk: 0.9, sofa: 1.05, wardrobe: 0.97, kitchen: 0.96 },
   drop: ['aquarium', 'tv'],
@@ -226,20 +226,20 @@ const CFG = {
     const embers = drift(T, root, { count: 24, box: [1.1, 1.4, 0.3], center: [1.5, 0.3, -2.4], map: dotMap(T), color: '#ffa04a', size: 0.06, fall: -0.5, sway: 0.2, opacity: 0.9, additive: true, seed: 9 });
     let twk = 0;
     return {
-      update(dt, t, live, wx, aw, night) {
-        // 火
+      update(dt, t, live, wx, aw, night, calm) {
+        // 火（減少動態效果：火焰、燈串、雪球裡的雪停住；搖雪球時照樣飄）
         flare += (0 - flare) * (1 - Math.exp(-dt * 0.8)); if (flame) { const fl = 0.95 + 0.15 * Math.sin(t * 9) + 0.08 * Math.sin(t * 17 + 1); flame.scale.set(1 + 0.06 * Math.sin(t * 7), fl * (1 + flare * 0.5), 1 + 0.06 * Math.cos(t * 8)); if (flame.material.emissiveIntensity != null) flame.material.emissiveIntensity = 2.2 + flare * 2 + Math.sin(t * 11) * 0.4; }
-        embers.update(dt, t, 0);
+        embers.update(calm ? 0 : dt, t, 0);
         // 掛球彈出
         let ch = false; for (let i = 0; i < ballK.length; i++) { const tgt = stage3 >= 1 ? 1 : 0, cur = ballK[i]; if (cur > 0 && cur < 1 && stage3 >= 1) { ballK[i] = Math.min(1, cur + dt * 3.2); ch = true; } else if (stage3 === 0 && cur > 0) { ballK[i] = Math.max(0, cur - dt * 4); ch = true; } }
         if (ch || !balls._init) { balls._init = 1; socks.forEach((p, i) => { const k = ballK[i], s = Math.max(0.001, k < 1 ? 1 + Math.pow(k - 1, 3) * 2.0 + 0.4 * Math.sin(k * PI) * 0.5 : 1) * (k > 0 ? 1 : 0.001); m4.compose(v3.copy(p), q, new T.Vector3(s, s, s)); balls.setMatrixAt(i, m4); }); balls.instanceMatrix.needsUpdate = true; }
         // 燈串閃爍
-        if (lightsG.visible) { twk += dt; const col = new T.Color(); for (let i = 0; i < NL; i++) { const ph = Math.sin(twk * 3 + i * 0.9) * 0.5 + 0.5; col.setHSL(((i % 5) * 0.17 + 0.02) % 1, 0.9, 0.35 + ph * 0.35); lightsG.setColorAt(i, col); } lightsG.instanceColor.needsUpdate = true; }
+        if (lightsG.visible && (!calm || !lightsG.userData.posed)) { lightsG.userData.posed = 1; twk += calm ? 0 : dt; const col = new T.Color(); for (let i = 0; i < NL; i++) { const ph = Math.sin(twk * 3 + i * 0.9) * 0.5 + 0.5; col.setHSL(((i % 5) * 0.17 + 0.02) % 1, 0.9, 0.35 + ph * 0.35); lightsG.setColorAt(i, col); } lightsG.instanceColor.needsUpdate = true; }
         if (star && star.material && star.material.emissiveIntensity != null) star.material.emissiveIntensity = (stage3 >= 3 ? 3 : 1.2) * (0.85 + 0.15 * Math.sin(t * 3)) * (0.7 + night * 0.9);
         // 雪球
-        shake += (0 - shake) * (1 - Math.exp(-dt * 0.9)); { const pa = sgeo.attributes.position; for (let i = 0; i < SN; i++) { const s = sseed[i]; s.y -= dt * 0.05 * s.v * (1 - shake * 0.6); const rr = s.r; if (s.y < -0.1) s.y += 0.28; const ang = s.a + t * 0.4 + shake * Math.sin(t * 6 + i) * 3; pa.setXYZ(i, Math.cos(ang) * rr * (1 + shake * 0.9) * Math.sin(s.b), 0.26 + s.y + shake * Math.sin(t * 4 + i) * 0.05, Math.sin(ang) * rr * (1 + shake * 0.9) * Math.sin(s.b)); } pa.needsUpdate = true; snowPts.material.opacity = 0.7 + shake * 0.3; }
+        shake += (0 - shake) * (1 - Math.exp(-dt * 0.9)); if (calm && shake < 0.02) dt = 0; { const pa = sgeo.attributes.position; for (let i = 0; i < SN; i++) { const s = sseed[i]; s.y -= dt * 0.05 * s.v * (1 - shake * 0.6); const rr = s.r; if (s.y < -0.1) s.y += 0.28; const ang = s.a + t * 0.4 + shake * Math.sin(t * 6 + i) * 3; pa.setXYZ(i, Math.cos(ang) * rr * (1 + shake * 0.9) * Math.sin(s.b), 0.26 + s.y + shake * Math.sin(t * 4 + i) * 0.05, Math.sin(ang) * rr * (1 + shake * 0.9) * Math.sin(s.b)); } pa.needsUpdate = true; snowPts.material.opacity = 0.7 + shake * 0.3; }
       },
-      pointK(k) { return k === 'fire' ? (0.75 + 0.25 * Math.sin(performance.now() / 120) + flare * 0.6) : k === 'tree' ? (stage3 >= 2 ? 1.2 : 0.55) : 1; },
+      pointK(k) { return k === 'fire' ? (0.75 + (env.calm ? 0 : 0.25 * Math.sin(performance.now() / 120)) + flare * 0.6) : k === 'tree' ? (stage3 >= 2 ? 1.2 : 0.55) : 1; },
       applyExtra(rsx, quiet, m) { if (!m) return; L.fill.color.set(m.fill); L.sun.color.set(m.sun); },
       audio(a) { a.attach('hero', fire.group, {}); },
       dispose() { embers.dispose(); }
