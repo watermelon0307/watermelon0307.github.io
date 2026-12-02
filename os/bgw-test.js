@@ -8,7 +8,7 @@
 (function (root) {
   'use strict';
   var W = root.BGWorkshop, U = root.BGUI, N = root.BGNodes;
-  var esc = U.esc, icon = U.icon;
+  var esc = U.esc, icon = U.icon, col = U.color;
 
   var X = W.tabs.test = { keepScroll: true };
   var app, el, table = null, lab = null, labErr = null, viewer = 'god', playing = false, speed = 1, timer = 0, lastFired = [], lastSeat = null, cfg = null, batch = null, report = null, parked = false, worker = null;
@@ -66,7 +66,7 @@
       '<div class="bg-field bgw-field"><span>人數</span>' + W.ui.chips('n', counts, String(cfg.seats.length)) + '</div>' +
       '<ul class="bgw-seats">' + cfg.seats.map(function (s, i) {
         var sid = 's' + (i + 1);
-        return '<li><i class="bgw-sdot" style="background:' + esc(seatColor(sid)) + '" aria-hidden="true"></i><b>' + esc(seatName(sid)) + '</b>' +
+        return '<li><i class="bgw-sdot" style="background:' + col(seatColor(sid), '#C9AE7C') + '" aria-hidden="true"></i><b>' + esc(seatName(sid)) + '</b>' +
           '<div class="bgw-seg3" role="radiogroup" aria-label="第 ' + (i + 1) + ' 位由誰下"><button type="button" role="radio" class="bgw-chip' + (s.controller === 'human' ? ' is-on' : '') + '" aria-checked="' + (s.controller === 'human') + '" data-seat="' + i + '" data-c="human">真人</button><button type="button" role="radio" class="bgw-chip' + (s.controller !== 'human' ? ' is-on' : '') + '" aria-checked="' + (s.controller !== 'human') + '" data-seat="' + i + '" data-c="bot">AI</button></div>' +
           (s.controller !== 'human' ? '<select class="bg-input bgw-select bgw-diff" data-diff="' + i + '" aria-label="第 ' + (i + 1) + ' 位 AI 的難度">' + Object.keys(W.lab.DIFF).map(function (k) { return '<option value="' + k + '"' + (k === s.difficulty ? ' selected' : '') + '>' + W.lab.DIFF[k].zh + '</option>'; }).join('') + '</select>' : '<span class="bgw-seat-note">你來按</span>') + '</li>';
       }).join('') + '</ul>' +
@@ -115,7 +115,7 @@
     var cards = viewer === sid && mine ? mine.hand || mine[Object.keys(mine)[0]] : viewer === 'god' && godSeat && godSeat.zones ? godSeat.zones[Object.keys(godSeat.zones)[0]] : null;
     if (cards) hand = '<div class="bgw-hand">' + (cards.length ? cards.map(function (c) { var d = W.model.card(p, c.id); return '<span>' + esc(d ? W.model.nameOf(d.name) : c.id) + '</span>'; }).join('') : '<em>手牌是空的</em>') + '</div>';
     else if (s.hand) hand = '<div class="bgw-hand is-hidden"><em>手牌 ' + s.hand + ' 張（這個視角看不到）</em></div>';
-    return '<li class="' + (sid === cur ? 'is-turn' : '') + (s.out ? ' is-out' : '') + '"><i class="bgw-sdot" style="background:' + esc(seatColor(sid)) + '" aria-hidden="true"></i><div class="bg-row-main"><b>' + esc(seatName(sid)) + (sid === cur ? '<small>行動中</small>' : '') + (s.out ? '<small>出局</small>' : '') + '</b><span>' + resTxt + '・總資產 <b class="bg-num">' + (s.worth | 0) + '</b></span>' + hand + '</div></li>';
+    return '<li class="' + (sid === cur ? 'is-turn' : '') + (s.out ? ' is-out' : '') + '"><i class="bgw-sdot" style="background:' + col(seatColor(sid), '#C9AE7C') + '" aria-hidden="true"></i><div class="bg-row-main"><b>' + esc(seatName(sid)) + (sid === cur ? '<small>行動中</small>' : '') + (s.out ? '<small>出局</small>' : '') + '</b><span>' + resTxt + '・總資產 <b class="bg-num">' + (s.worth | 0) + '</b></span>' + hand + '</div></li>';
   }
   function humanHtml(cur, over) {
     if (over || !cur) return '';

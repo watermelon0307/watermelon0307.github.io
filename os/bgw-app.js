@@ -12,7 +12,7 @@
   'use strict';
   var doc = root.document;
   var W = root.BGWorkshop, U = root.BGUI, S = function () { return root.BGStore || null; };
-  var esc = U.esc, icon = U.icon;
+  var esc = U.esc, icon = U.icon, col = U.color;
   var TPL = function () { return root.BGTemplates || {}; };
 
   // ═════════════════════════════ 共用小元件 ═════════════════════════════
@@ -31,10 +31,10 @@
       var lv = s.level != null ? s.level : 0, oc = s.owner ? own[s.owner] || '#C9AE7C' : '';
       var label = t.name + '・' + ((root.BGNodes.TILE_TYPES.filter(function (x) { return x.id === t.type; })[0] || {}).zh || t.type) + (d ? '・' + d.name : '') + (s.owner ? '・' + (o.ownerName ? o.ownerName(s.owner) : s.owner) + '擁有' : '') + (lv ? '・' + lv + ' 級' : '');
       return '<button type="button" class="bgw-cell' + (sel ? ' is-sel' : '') + (o.marks && o.marks[t.tileId] ? ' has-mark' : '') + (s.owner ? ' is-owned' : '') + '" data-tile="' + esc(t.tileId) + '" data-type="' + esc(t.type) + '"' +
-        ' style="grid-column:' + (t.position.x - minX + 1) + ';grid-row:' + (t.position.z - minZ + 1) + ';--d:' + esc(d ? d.color : '#6E7366') + (oc ? ';--o:' + esc(oc) : '') + '"' +
+        ' style="grid-column:' + (t.position.x - minX + 1) + ';grid-row:' + (t.position.z - minZ + 1) + ';--d:' + col(d && d.color, '#6E7366') + (oc ? ';--o:' + col(oc, '#C9AE7C') : '') + '"' +
         ' aria-label="' + esc(label) + '"' + (sel ? ' aria-current="true"' : '') + '><i class="bgw-cell-band" aria-hidden="true"></i><b aria-hidden="true">' + (GLYPH[t.type] || '?') + '</b>' +
         (lv ? '<em aria-hidden="true">' + lv + '</em>' : '') + (s.built && !lv ? '<em aria-hidden="true">◆</em>' : '') +
-        ((pcs[t.tileId] || []).length ? '<span class="bgw-cell-pcs" aria-hidden="true">' + pcs[t.tileId].map(function (c) { return '<i style="background:' + esc(c) + '"></i>'; }).join('') + '</span>' : '') + '</button>';
+        ((pcs[t.tileId] || []).length ? '<span class="bgw-cell-pcs" aria-hidden="true">' + pcs[t.tileId].map(function (c) { return '<i style="background:' + col(c, '#C9AE7C') + '"></i>'; }).join('') + '</span>' : '') + '</button>';
     }).join('');
     return '<div class="bgw-ring" role="group" aria-label="' + esc(o.label || '2D 環形圖：點一格') + '" style="--cols:' + cols + ';--rows:' + rows + '">' + cells +
       '<div class="bgw-ring-center" style="grid-column:2 / ' + cols + ';grid-row:2 / ' + rows + '">' + (o.center || '') + '</div></div>';
@@ -56,7 +56,7 @@
     var xs = b.tiles.map(function (t) { return t.position.x; }), zs = b.tiles.map(function (t) { return t.position.z; });
     var x0 = Math.min.apply(null, xs), z0 = Math.min.apply(null, zs), w = Math.max.apply(null, xs) - x0 + 1, h = Math.max.apply(null, zs) - z0 + 1, c = 100 / Math.max(w, h);
     var dist = {}; (b.districts || []).forEach(function (d) { dist[d.id] = d.color; });
-    var cells = b.tiles.map(function (t) { var x = (t.position.x - x0) * c, y = (t.position.z - z0) * c; return '<rect x="' + (x + 1).toFixed(1) + '" y="' + (y + 1).toFixed(1) + '" width="' + (c - 2).toFixed(1) + '" height="' + (c - 2).toFixed(1) + '" rx="1" fill="' + (dist[t.districtId] || 'none') + '" fill-opacity=".22"/>' + (t.type === 'START' ? '<circle cx="' + (x + c / 2).toFixed(1) + '" cy="' + (y + c / 2).toFixed(1) + '" r="' + (c / 5).toFixed(1) + '"/>' : ''); }).join('');
+    var cells = b.tiles.map(function (t) { var x = (t.position.x - x0) * c, y = (t.position.z - z0) * c; return '<rect x="' + (x + 1).toFixed(1) + '" y="' + (y + 1).toFixed(1) + '" width="' + (c - 2).toFixed(1) + '" height="' + (c - 2).toFixed(1) + '" rx="1" fill="' + (dist[t.districtId] ? col(dist[t.districtId], 'none') : 'none') + '" fill-opacity=".22"/>' + (t.type === 'START' ? '<circle cx="' + (x + c / 2).toFixed(1) + '" cy="' + (y + c / 2).toFixed(1) + '" r="' + (c / 5).toFixed(1) + '"/>' : ''); }).join('');
     return '<svg class="bgw-sketch" viewBox="-2 -2 ' + (w * c + 4) + ' ' + (h * c + 4) + '" aria-hidden="true">' + cells + '<path d="M' + (c * 1.5) + ' ' + (c * 1.5) + 'H' + (w * c - c * 1.5) + 'V' + (h * c - c * 1.5) + 'H' + (c * 1.5) + 'Z" fill="none" stroke-dasharray="2 3"/></svg>';
   }
   W.ui = { ring: ring, chips: chips, field: field, input: input, select: select, esc: esc, icon: icon, when: when, sketch: sketch, GLYPH: GLYPH };

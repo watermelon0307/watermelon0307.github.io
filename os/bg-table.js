@@ -19,6 +19,7 @@
   var SCRIPT = doc && doc.currentScript ? doc.currentScript.src : '';
   var own = Object.prototype.hasOwnProperty;
   function has(o, k) { return !!o && typeof o === 'object' && own.call(o, k); }
+  function col(c, d) { return typeof c === 'string' && /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(c) ? c : d; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function num(n) { n = Math.round(+n || 0); var s = String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); return (n < 0 ? '−' : '') + s; }
   function signed(n) { return (n > 0 ? '+' : '') + num(n); }
@@ -124,7 +125,7 @@
     var seats = order.map(function (sid, i) {
       var s = seatsPub[sid] || {};
       return {
-        id: sid, name: names[sid] || s.name || sid, color: (decl[i] && decl[i].color) || ['#C96A5A', '#C9AE7C', '#8FA487', '#6E7FA8'][i % 4],
+        id: sid, name: names[sid] || s.name || sid, color: col(decl[i] && decl[i].color, ['#C96A5A', '#C9AE7C', '#8FA487', '#6E7FA8'][i % 4]),
         coin: s.res && cur && s.res[cur] != null ? +s.res[cur] : null, worth: s.worth != null ? +s.worth : null, hand: +s.hand || 0,
         out: !!s.out, turn: (obs.current || []).indexOf(sid) >= 0 && !obs.over, piece: s.piece || null, pos: s.pos || null,
         props: Object.keys(pub.tiles || {}).filter(function (id) { return pub.tiles[id].owner === sid; }).length
@@ -481,7 +482,7 @@
           if (t.type === 'LAND' && st.rent != null) rows.push('<span>租金 ' + num(st.rent) + '</span>');
           if (t.type === 'SHOP' && st.income != null) rows.push('<span>進帳 ' + num(st.income) + '</span>');
         } else if (t.blurb) rows.push('<span class="bgt-blurb">' + esc(t.blurb) + '</span>');
-        return '<b>' + esc(t.name || id) + '</b><small>' + (d ? '<i class="bgt-dot" style="--c:' + esc(d.color) + '"></i>' + esc(d.name) + '・' : '') + esc(ZH.TYPE[t.type] || t.type) + '</small><div class="bgt-tile-rows">' + rows.join('') + '</div>';
+        return '<b>' + esc(t.name || id) + '</b><small>' + (d ? '<i class="bgt-dot" style="--c:' + col(d.color, '#C9AE7C') + '"></i>' + esc(d.name) + '・' : '') + esc(ZH.TYPE[t.type] || t.type) + '</small><div class="bgt-tile-rows">' + rows.join('') + '</div>';
       }
       function showTile(id, ms) {
         if (!byTile[id] || flat) { tileCard.hidden = true; tileShow = null; return; }
@@ -566,7 +567,7 @@
             '<button type="button" class="bg-btn is-ghost" data-x="unsel">收回</button></div>';
         } else if (cur.kind === 'target') {
           h += '<p class="bgt-prompt">' + esc(cur.prompt || '選一個地塊') + '<small>點棋盤上發亮的格子，或從下面選</small></p><div class="bgt-chips" role="list">' +
-            Object.keys(cur.tiles).map(function (id) { var t = byTile[id] || {}, d = districts[t.districtId]; return '<button type="button" class="bgt-chip" role="listitem" data-i="' + cur.tiles[id] + '"><i class="bgt-dot" style="--c:' + esc(d ? d.color : '#C9AE7C') + '"></i>' + esc(t.name || id) + '</button>'; }).join('') + '</div>';
+            Object.keys(cur.tiles).map(function (id) { var t = byTile[id] || {}, d = districts[t.districtId]; return '<button type="button" class="bgt-chip" role="listitem" data-i="' + cur.tiles[id] + '"><i class="bgt-dot" style="--c:' + col(d && d.color, '#C9AE7C') + '"></i>' + esc(t.name || id) + '</button>'; }).join('') + '</div>';
           if (cur.buttons.length) h += '<div class="bgt-row">' + cur.buttons.map(btnHtml).join('') + '</div>';
         } else if (cur.kind === 'choice') {
           var pos = (obs.public.seats[me] || {}).pos;
@@ -667,7 +668,7 @@
           var st = pub.tiles[t.tileId] || {}, d = districts[t.districtId], x = (t.position.x - minX) * W, y = (t.position.z - minZ) * W, isT = targets[t.tileId] != null;
           var label = t.name + '，' + (d ? d.name + '，' : '') + (ZH.TYPE[t.type] || t.type) + (st.owner ? '，' + names[st.owner] + '擁有' : '') + (t.type === 'LAND' ? '，Lv.' + (st.level || 0) + (st.rent != null ? '，租金 ' + st.rent : '') : '') + ((pcs[t.tileId] || []).length ? '，' + pcs[t.tileId].map(function (s) { return names[s]; }).join('、') + '在這裡' : '') + (isT ? '，可以選' : '');
           return '<g class="bgt-cell' + (isT ? ' is-target' : '') + (tileShow === t.tileId ? ' is-focus' : '') + '" role="button" tabindex="0" data-tile="' + t.tileId + '" aria-label="' + esc(label) + '" transform="translate(' + x.toFixed(2) + ' ' + y.toFixed(2) + ')">' +
-            '<rect class="bgt-c-bg" x="0.5" y="0.5" width="' + (W - 1).toFixed(2) + '" height="' + (W - 1).toFixed(2) + '" rx="1.4" style="--d:' + esc(d ? d.color : '#3A4A42') + '"/>' +
+            '<rect class="bgt-c-bg" x="0.5" y="0.5" width="' + (W - 1).toFixed(2) + '" height="' + (W - 1).toFixed(2) + '" rx="1.4" style="--d:' + col(d && d.color, '#3A4A42') + '"/>' +
             (st.owner ? '<rect class="bgt-c-own" x="0.5" y="' + (W - 2.6).toFixed(2) + '" width="' + (W - 1).toFixed(2) + '" height="2.1" rx="1" style="fill:' + esc(colors[st.owner]) + '"/>' : '') +
             '<text class="bgt-c-t" x="' + (W / 2).toFixed(2) + '" y="' + (W * 0.42).toFixed(2) + '">' + esc((t.name || '').slice(0, 2)) + '</text>' +
             (t.type === 'LAND' && st.level ? '<text class="bgt-c-lv" x="' + (W / 2).toFixed(2) + '" y="' + (W * 0.72).toFixed(2) + '">Lv' + st.level + '</text>' : t.type !== 'LAND' ? '<text class="bgt-c-ty" x="' + (W / 2).toFixed(2) + '" y="' + (W * 0.72).toFixed(2) + '">' + esc(ZH.TYPE[t.type] || '') + '</text>' : '') +
@@ -675,7 +676,7 @@
             (shown[t.tileId] && shown[t.tileId].flags && shown[t.tileId].flags.boost ? '<rect class="bgt-c-boost" x="0.9" y="0.9" width="' + (W - 1.8).toFixed(2) + '" height="' + (W - 1.8).toFixed(2) + '" rx="1.2"/>' : '') +
             '</g>';
         }).join('');
-        var legend = model.seats.map(function (s) { return '<li' + (s.turn ? ' class="is-turn"' : '') + '><i class="bgt-dot" style="--c:' + esc(s.color) + '"></i><b>' + esc(s.name) + '</b><span>' + num(s.coin) + '</span><span>資產 ' + num(s.worth) + '</span><span>' + s.hand + ' 張</span></li>'; }).join('');
+        var legend = model.seats.map(function (s) { return '<li' + (s.turn ? ' class="is-turn"' : '') + '><i class="bgt-dot" style="--c:' + col(s.color, '#C9AE7C') + '"></i><b>' + esc(s.name) + '</b><span>' + num(s.coin) + '</span><span>資產 ' + num(s.worth) + '</span><span>' + s.hand + ' 張</span></li>'; }).join('');
         // 環形棋盤：中間的空地放席位帳、選中的那一格、最近的紀錄；其他形狀放在地圖下面
         var ring = (boardDef.shape || 'ring') === 'ring' && cols >= 6 && rows >= 6;
         var e = model.env, side = '<p class="bgt-2d-env"><b>第 ' + model.round + (model.maxRounds ? ' / ' + model.maxRounds : '') + ' 輪</b><span>' + esc((ZH.WEATHER[e.weather] || e.weather) + '・' + (ZH.TIME[e.time] || e.time)) + '</span></p>' +
@@ -888,7 +889,7 @@
       function recapHtml() {
         var res = obs.result || {}, R = ranking(model, res), keys = keyEvents(logAll, 4);
         return '<div class="bgt-recap"><ol class="bgt-rank">' + R.map(function (r) {
-          return '<li class="' + (r.win ? 'is-win' : '') + '"><span class="bgt-rk">' + r.rank + '</span><i class="bgt-dot" style="--c:' + esc(r.color) + '"></i><b>' + esc(r.name) + '</b><span class="bgt-rv"><em>' + num(r.worth) + '</em><small>' + esc(model.currency) + ' ' + num(r.coin) + '・地產 ' + r.props + '</small></span></li>';
+          return '<li class="' + (r.win ? 'is-win' : '') + '"><span class="bgt-rk">' + r.rank + '</span><i class="bgt-dot" style="--c:' + col(r.color, '#C9AE7C') + '"></i><b>' + esc(r.name) + '</b><span class="bgt-rv"><em>' + num(r.worth) + '</em><small>' + esc(model.currency) + ' ' + num(r.coin) + '・地產 ' + r.props + '</small></span></li>';
         }).join('') + '</ol>' + (keys.length ? '<h3 class="bgt-keyh">這一局的關鍵時刻</h3><ul class="bgt-keys">' + keys.map(function (k) { return '<li>' + esc(k) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
       }
       function renderResult() {

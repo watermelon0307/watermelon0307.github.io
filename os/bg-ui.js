@@ -19,6 +19,8 @@
   'use strict';
   var doc = root.document;
 
+  /** 放進 style／SVG 屬性的顏色只收 #hex：外來企劃的顏色字串不能帶 url()、分號或引號（CSS 注入、對外請求） */
+  function color(c, fallback) { return typeof c === 'string' && /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(c) ? c : (fallback || '#6E7366'); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function reduced() {
     try { if (root.FX && typeof root.FX.reduced === 'function' && root.FX.reduced()) return true; } catch (e) { /* 略過 */ }
@@ -248,6 +250,6 @@
     return { tab: function (id) { return T ? T.select(id) : false; }, current: function () { return T ? T.current() : null; }, back: back, parked: function () { return parked; } };
   }
 
-  var API = { version: '1.0.0', esc: esc, icon: icon, ICONS: Object.keys(P), tag: tag, state: state, toast: toast, drawer: drawer, confirm: confirm, tabs: tabs, page: page, reduced: reduced, STATUS_ZH: STATUS_ZH };
+  var API = { version: '1.0.0', esc: esc, color: color, icon: icon, ICONS: Object.keys(P), tag: tag, state: state, toast: toast, drawer: drawer, confirm: confirm, tabs: tabs, page: page, reduced: reduced, STATUS_ZH: STATUS_ZH };
   root.BGUI = API;
 })(window);
