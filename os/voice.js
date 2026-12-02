@@ -1569,8 +1569,9 @@
   window.addEventListener('hashchange', function () {
     var r = routeOfHash();
     if (r === cur() || state.loading) return;
-    if (!r) { while (stack.length && !(cur().slice(0, 2) === 'c:' && isDirty())) up(true); return; }
-    if (cur().slice(0, 2) === 'c:' && isDirty()) return;
+    // 角色的聲音改到一半：先問要不要儲存，網址改回這一頁（不默默丟掉改動，也不默默不理）
+    if (cur().slice(0, 2) === 'c:' && isDirty()) { setHash(); if (!sheetOpen()) askLeave(); return; }
+    if (!r) { while (stack.length) up(true); return; }
     if (sheetOpen()) closeSheetEl();
     while (stack.length) up(true);
     push(r);
