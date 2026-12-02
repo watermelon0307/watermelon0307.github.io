@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 以前的啟動畫面：夜色底＋中間一顆光球 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/warmth_night" />
+    <item android:width="132dp" android:height="132dp" android:gravity="center" android:drawable="@drawable/splash_art" />
+</layer-list>

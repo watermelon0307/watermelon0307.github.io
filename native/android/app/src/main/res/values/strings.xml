@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">餘溫</string>
+    <string name="title_activity_main">餘溫</string>
+    <string name="package_name">io.github.watermelon0307.warmth</string>
+    <string name="custom_url_scheme">warmth</string>
+    <!-- 系統「通知存取權」清單裡顯示的名字與說明 -->
+    <string name="listener_label">餘溫：讓 TA 看妳選的通知</string>
+    <string name="share_label">給 TA 看</string>
+</resources>

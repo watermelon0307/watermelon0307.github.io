@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 餘溫的夜色（和網站的開機底色一致） -->
+    <color name="warmth_night">#070D1F</color>
+    <color name="warmth_glass">#E6131B2B</color>
+    <color name="warmth_ink">#E8EDF6</color>
+    <color name="warmth_sub">#9AAAC3</color>
+    <color name="warmth_glow">#AEC8F5</color>
+    <color name="colorPrimary">#131B2B</color>
+    <color name="colorPrimaryDark">#070D1F</color>
+    <color name="colorAccent">#AEC8F5</color>
+</resources>
