@@ -145,7 +145,7 @@
     // 開 App
     if (os === "android" && nat) t["apps.open"] = C("yes", "直接打開這支手機裝好的 App");
     else if (os === "ios" && nat) t["apps.open"] = C("partial", "妳點一下就打開", { note: "iPhone 不讓 App 在妳沒點的時候自己打開別的 App" });
-    else if (os === "ios") t["apps.open"] = C("partial", "妳點一下，系統會問要不要打開", { note: "TA 不能自己打開；沒裝的 App 會改開網頁版" });
+    else if (os === "ios") t["apps.open"] = C("partial", "妳點一下，系統會問要不要打開", { note: "TA 不能自己打開；沒裝那個 App 時打不開，可以改開網頁版" });
     else if (os === "android") t["apps.open"] = C("partial", "妳點一下就打開（Chrome）", { note: "其他瀏覽器不一定支援" });
     else if (os === "harmony") t["apps.open"] = C("unknown", "妳點一下試試看");
     else t["apps.open"] = C("no", "", { note: "電腦上沒有手機 App 可以開" });
