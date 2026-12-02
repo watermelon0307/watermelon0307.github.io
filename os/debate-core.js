@@ -530,14 +530,30 @@
       } catch (e) { fin(); }
     });
   }
-  // 唸一段：角色有雲端聲音就用 /api/tts（200＝音檔），204 或失敗改用瀏覽器朗讀
+  // iPhone／iPad：系統朗讀要先在使用者的手勢裡說過一句，之後不在手勢裡的朗讀才出得了聲。平常外殼（yw-voice-out.js）會替每個畫面做；
+  // 這裡自己也做一次（只挑一定算手勢的 click／keydown），外殼沒載到的時候書記官與退路才不會整場沒聲音
+  let ttsWarm = false;
+  const warmTts = (e) => {
+    if (ttsWarm || (e && e.isTrusted === false)) return;
+    ttsWarm = true;
+    ['click', 'keydown'].forEach((t) => document.removeEventListener(t, warmTts, true));
+    try { const S = window.speechSynthesis; if (S && typeof SpeechSynthesisUtterance !== 'undefined' && !S.speaking && !S.pending) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; S.speak(u); } } catch (err) { /* 略過 */ }
+  };
+  ['click', 'keydown'].forEach((t) => document.addEventListener(t, warmTts, true));
+  // 要唸的字先清乾淨：（輕笑）、*嘆氣*、[chuckles]、表情符號這些是寫給畫面看的，不是台詞。用外殼的 YWVoiceOut.clean；拿不到外殼就照原樣
+  function tidy(text) {
+    try { const VO = window.top.YWVoiceOut; if (VO && typeof VO.clean === 'function') return VO.clean(text); } catch (e) { /* 略過 */ }
+    return text;
+  }
+  // 唸一段：角色有雲端聲音就用 /api/tts（200＝音檔），204、失敗、或音檔播不出來都改用瀏覽器朗讀
   TTS.say = async function (text, person) {
     TTS.stop();
     const tok = { stopped: false };
     ttsTok = tok;
     TTS.busy = true;
-    text = String(text || '').slice(0, 600);
+    text = tidy(String(text || '')).slice(0, 600);
     try {
+      if (!text) return;   // 沒有要唸的字（整句都是舞台指示）
       if (person && person.isChar && DC.live && W.host && W.host.fetch && !DC.prefs.mute) {
         let res = null;
         try { res = await W.host.fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, characterId: person.id }) }); } catch (e) { res = null; }
@@ -547,9 +563,20 @@
           if (tok.stopped) return;
           const url = URL.createObjectURL(blob), a = new Audio(url);
           ttsAudio = a;
-          await new Promise((r) => { a.onended = r; a.onerror = r; a.play().catch(r); setTimeout(r, 60000); });
+          // 播不出來要知道（iPhone／iPad 不讓出聲而且外殼也接不住、音檔是壞的）：這一句改用瀏覽器朗讀，不能整句沒聲音、還瞬間跳到下一位。
+          // 已經唸了一段才壞掉的不重唸；60 秒的保險逾時也不算播不出來
+          let played = true, guard = 0;
+          await new Promise((r) => {
+            const bad = () => { if (!(a.currentTime > 0.5)) played = false; r(); };
+            a.onended = r; a.onerror = bad;
+            a.play().catch(bad);
+            guard = setTimeout(r, 60000);
+          });
+          clearTimeout(guard);
+          a.onended = a.onerror = null;
           URL.revokeObjectURL(url);
-          return;
+          if (ttsAudio === a) ttsAudio = null;
+          if (played || tok.stopped) return;   // 被 TTS.stop() 中斷的也會走到這裡：那是使用者要它停，不用退路
         }
       }
       if (tok.stopped || DC.prefs.mute) return;
