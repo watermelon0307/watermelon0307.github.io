@@ -276,7 +276,7 @@ button.bg-row { width: 100%; text-align: left; }
 .bg-state-art { width: 96px; height: 72px; color: var(--bg-brass); opacity: .9; margin-bottom: 4px; }
 .bg-state-art .bg-i { stroke-width: 1.2; }
 .bg-state h3 { font: 600 15px/1.35 var(--bg-serif); letter-spacing: .18em; margin-right: -.18em; color: var(--bg-text); }
-.bg-state p { max-width: 280px; font-size: 13px; line-height: 1.7; color: var(--bg-dim); text-wrap: pretty; }
+.bg-state p { max-width: 280px; font-size: 13px; line-height: 1.7; color: var(--bg-dim); text-wrap: balance; }
 .bg-state .bg-btn { margin-top: 8px; }
 .bg-state[data-kind="error"] .bg-state-art { color: var(--bg-rose); }
 /* 載入：三顆骰點依序亮起（減少動態時靜止） */

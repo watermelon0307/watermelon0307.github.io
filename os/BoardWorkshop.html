@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16211D">
+<title>桌遊工坊</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="BoardWorkshop"></script>
+<link rel="stylesheet" href="bg.css">
+<!-- 這一頁自己的樣式放在這裡（擁有者見 ARCH.md a 節） -->
+</head>
+<body>
+<div id="bgw" class="bg-root" data-wos-root>
+  <div class="bg-felt" aria-hidden="true"></div>
+  <div class="bg-page">
+    <header class="bg-top">
+      <button type="button" class="bg-ic" data-a="exit" aria-label="返回上一頁" data-icon="back"></button>
+      <div class="bg-top-title"><b>桌遊工坊</b><small>Board game workshop</small></div>
+      <div class="bg-top-act" id="bgw-actions"></div>
+    </header>
+    <main class="bg-scroll" id="bgw-scroll">
+      <section id="bgw-p-project" class="bg-panel" role="tabpanel" aria-labelledby="bgw-t-project" data-panel="project">
+        <div class="bg-mount" id="bgw-project" data-mount="project"></div>
+      </section>
+      <section id="bgw-p-board" class="bg-panel" role="tabpanel" aria-labelledby="bgw-t-board" data-panel="board">
+        <div class="bg-mount" id="bgw-board" data-mount="board"></div>
+      </section>
+      <section id="bgw-p-cards" class="bg-panel" role="tabpanel" aria-labelledby="bgw-t-cards" data-panel="cards">
+        <div class="bg-mount" id="bgw-cards" data-mount="cards"></div>
+      </section>
+      <section id="bgw-p-rules" class="bg-panel" role="tabpanel" aria-labelledby="bgw-t-rules" data-panel="rules">
+        <div class="bg-mount" id="bgw-rules" data-mount="rules"></div>
+      </section>
+      <section id="bgw-p-test" class="bg-panel" role="tabpanel" aria-labelledby="bgw-t-test" data-panel="test">
+        <div class="bg-mount" id="bgw-test" data-mount="test"></div>
+      </section>
+    </main>
+    <nav class="bg-tabbar" role="tablist" aria-label="桌遊工坊分頁">
+      <button type="button" class="bg-tab" role="tab" id="bgw-t-project" data-tab="project" aria-controls="bgw-p-project" data-icon="project"><span>企劃</span></button>
+      <button type="button" class="bg-tab" role="tab" id="bgw-t-board" data-tab="board" aria-controls="bgw-p-board" data-icon="board"><span>棋盤</span></button>
+      <button type="button" class="bg-tab" role="tab" id="bgw-t-cards" data-tab="cards" aria-controls="bgw-p-cards" data-icon="cards"><span>卡牌</span></button>
+      <button type="button" class="bg-tab" role="tab" id="bgw-t-rules" data-tab="rules" aria-controls="bgw-p-rules" data-icon="rules"><span>規則</span></button>
+      <button type="button" class="bg-tab" role="tab" id="bgw-t-test" data-tab="test" aria-controls="bgw-p-test" data-icon="test"><span>測試</span></button>
+    </nav>
+  </div>
+  <div class="bg-toast" role="status" aria-live="polite"></div>
+</div>
+<!-- 底座（架構師）：順序不能換 -->
+<script src="bg-engine.js"></script>
+<script src="bg-registry.js"></script>
+<script src="bg-store.js"></script>
+<script src="tabletop-ai.js"></script>
+<script src="bg-ai-core.js"></script>
+<script src="bg-ui.js"></script>
+<!-- 工坊（第二階段 workshop 建置者）：bg-nodes.js、bg-validate.js、bg-rules.js、bg-cards.js、bgw-*.js 放在這裡 -->
+<script>
+/* 骨架階段的開機：之後由這一頁的擁有者換成自己的開機檔（見 ARCH.md g 節）。
+   每個分頁的掛載點是 #bgw-<分頁 id>（data-mount），內容還沒做好之前老實顯示「製作中」。 */
+(function () {
+  'use strict';
+  var U = window.BGUI, R = document.getElementById('bgw');
+  Array.prototype.forEach.call(R.querySelectorAll('[data-icon]'), function (el) { el.insertAdjacentHTML('afterbegin', U.icon(el.getAttribute('data-icon'))); });
+  var NOTE = { project: ['企劃還在布置', '你的桌遊企劃、從模板複製、匯入與匯出會放在這裡。'], board: ['棋盤編輯器製作中', '地塊類型、名稱、數值與建築會在這裡編輯。'], cards: ['卡牌編輯器製作中', '卡牌的十四個欄位、尺寸與材質會在這裡編輯。'], rules: ['規則編輯器製作中', '用觸發、條件、行動等節點把卡牌與棋盤接起來。'], test: ['測試室製作中', '固定種子、逐步執行、AI 自動對局與測試報告會放在這裡。'] };
+  Array.prototype.forEach.call(R.querySelectorAll('[data-mount]'), function (m) {
+    if (m.childElementCount) return;
+    var id = m.getAttribute('data-mount'), n = NOTE[id] || ['製作中', ''];
+    m.innerHTML = U.state({ kind: 'building', title: n[0], text: n[1], action: n[2] || '', actionId: n[3] || '' });
+  });
+  var hash = (location.hash || '').replace('#', '');
+  U.page(R, { storeKey: 'warmth.boardgame.workshop.tab', initial: hash || undefined });
+  R.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-a="open-workshop"]');
+    if (b && window.WOS && WOS.go) WOS.go('BoardWorkshop.html', b);
+  });
+})();
+</script>
+</body>
+</html>
