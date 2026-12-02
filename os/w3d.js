@@ -1843,6 +1843,7 @@ function stage(el, o) {
       S.stop();
       try { ro && ro.disconnect(); io && io.disconnect(); } catch (e) { /* 略過 */ }
       document.removeEventListener('visibilitychange', onVis); window.removeEventListener('wos:park', onPark); window.removeEventListener('wos:unpark', onUnpark);
+      document.removeEventListener('wos:covered', onCover); document.removeEventListener('wos:uncovered', onUncover);
       window.removeEventListener('resize', resize);
       rigApi.dispose(); gs.dispose(); updaters.clear();
       disposeTree(scene); scene.clear();
@@ -1859,7 +1860,7 @@ function stage(el, o) {
     }
   };
 
-  function active() { return started && !disposed && !lost && !parked && inView && !document.hidden; }
+  function active() { return started && !disposed && !lost && !parked && !covered && inView && !document.hidden; }
   function kick() { if (active() && !raf) { lastTs = 0; raf = requestAnimationFrame(loop); B.emit('resume'); } }
   function loop(ts) {
     raf = 0;
@@ -1901,7 +1902,12 @@ function stage(el, o) {
   const onVis = () => { if (!document.hidden) kick(); };
   const onPark = () => { parked = true; };
   const onUnpark = () => { parked = false; kick(); };
+  // 被別的 App 整個蓋住（外殼 → bridge.js 的 wos:covered）：不畫；露出來接著畫
+  let covered = document.documentElement.classList.contains('wos-covered');
+  const onCover = () => { covered = true; };
+  const onUncover = () => { covered = false; kick(); };
   document.addEventListener('visibilitychange', onVis); window.addEventListener('wos:park', onPark); window.addEventListener('wos:unpark', onUnpark);
+  document.addEventListener('wos:covered', onCover); document.addEventListener('wos:uncovered', onUncover);
   window.addEventListener('resize', resize);
   let ro = null, io = null;
   if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(() => resize()); ro.observe(el); }

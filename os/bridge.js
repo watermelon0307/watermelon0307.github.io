@@ -45,14 +45,63 @@
     var MP = HTMLMediaElement.prototype, op = MP.play;
     if (!MP.__wosBridge) { MP.play = function () { playing.add(this); return op.apply(this, arguments); }; Object.defineProperty(MP, '__wosBridge', { value: true }); }
   } catch (e) { /* 略過 */ }
+  // ---------- 看不見的時候不畫：被收到背景（park）或被別的 App 蓋住（cover）時，CSS 動畫暫停（bridge.css）、
+  //            requestAnimationFrame 的回呼先排隊，露出來時一次放出（畫面停在原本那一格，接著動）。
+  //            計時器（setTimeout／setInterval）不動：AI 請求、一起看搭話、桌遊輪流發言、提醒都靠它們 ----------
+  var HTML = document.documentElement, parkedNow = false, coveredNow = false;
+  var nativeRaf = window.requestAnimationFrame, nativeCaf = window.cancelAnimationFrame;
+  var rafQ = new Map(), rafSeq = 0;   // 排隊中的回呼：假 id（負數）→ 回呼
+  var gated = function () { return parkedNow || coveredNow; };
+  if (nativeRaf) {
+    window.requestAnimationFrame = function (cb) {
+      if (!gated()) return nativeRaf.call(window, cb);
+      var id = --rafSeq; rafQ.set(id, cb); return id;
+    };
+    window.cancelAnimationFrame = function (id) { if (id < 0) { rafQ.delete(id); return; } return nativeCaf.call(window, id); };
+  }
+  function flushRaf() {
+    if (!rafQ.size || gated()) return;
+    nativeRaf.call(window, function (t) {
+      if (gated()) return;   // 放出來之前又被蓋住：留在佇列
+      var q = rafQ; rafQ = new Map();
+      q.forEach(function (cb) { try { cb(t); } catch (e) { setTimeout(function () { throw e; }, 0); } });
+    });
+  }
+  // 疊在這個畫面裡的那一層（聊天裡的朋友圈）：這個畫面看不見、或那一層收起來了，那一層也看不見
+  function nestSync() {
+    var n = nest; if (!n) return;
+    var w = null; try { w = n.fr.contentWindow; } catch (e) { w = null; }
+    if (!w) return;
+    var cov = coveredNow || !n.open;
+    if (n.cov !== cov) { n.cov = cov; try { w.dispatchEvent(new CustomEvent(cov ? 'wos:cover' : 'wos:uncover')); } catch (e) {} }
+    if (n.park !== parkedNow) { n.park = parkedNow; try { w.dispatchEvent(new CustomEvent(parkedNow ? 'wos:park' : 'wos:unpark')); } catch (e) {} }
+  }
+  function setCovered(v) {
+    if (v === coveredNow) return;
+    coveredNow = v;
+    HTML.classList.toggle('wos-covered', v);
+    try { document.dispatchEvent(new CustomEvent(v ? 'wos:covered' : 'wos:uncovered')); } catch (e) {}
+    nestSync();
+    flushRaf();
+  }
+  function setParked(v) {
+    if (v === parkedNow) return;
+    parkedNow = v;
+    HTML.classList.toggle('wos-parked', v);
+    nestSync();
+    flushRaf();
+  }
+  window.addEventListener('wos:cover', function () { setCovered(true); });
+  window.addEventListener('wos:uncover', function () { setCovered(false); });
   window.addEventListener('wos:park', function () {
+    setParked(true);
     playing.forEach(function (m) { try { if (!m.paused) m.pause(); } catch (e) {} });
     playing.clear();
     try { Array.prototype.forEach.call(document.querySelectorAll('audio,video'), function (m) { if (!m.paused) m.pause(); }); } catch (e) {}
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
     try { document.dispatchEvent(new CustomEvent('wos:hidden')); } catch (e) {}
   });
-  window.addEventListener('wos:unpark', function () { try { document.dispatchEvent(new CustomEvent('wos:shown')); } catch (e) {} });
+  window.addEventListener('wos:unpark', function () { setParked(false); try { document.dispatchEvent(new CustomEvent('wos:shown')); } catch (e) {} });
 
   // ---------- 等比縮放 ----------
   var root = null;
@@ -114,7 +163,7 @@
   if (document.body) watch(); else document.addEventListener('DOMContentLoaded', watch);
 
   // 根元素的 class 會被 React 重新寫入（例如主畫面的 {{wall.cls}}），補回來
-  setInterval(function () { if (root && root.isConnected && !root.classList.contains('wos-fit')) root.classList.add('wos-fit'); else if (root && !root.isConnected) { root = null; findRoot(); } }, 400);
+  setInterval(function () { if (parkedNow || coveredNow) return; if (root && root.isConnected && !root.classList.contains('wos-fit')) root.classList.add('wos-fit'); else if (root && !root.isConnected) { root = null; findRoot(); } }, 400);
 
   // ---------- 小提示 ----------
   var toastEl = null, toastT = 0;
@@ -261,10 +310,10 @@
     fr.title = pg; fr.setAttribute('allow', 'microphone; camera; display-capture; autoplay; clipboard-read; clipboard-write; fullscreen');
     layer.appendChild(fr); layer.appendChild(wait); layer.appendChild(edge);
     document.body.appendChild(shade); document.body.appendChild(layer);
-    nest = { page: pg, layer: layer, fr: fr, shade: shade, open: false, ready: false, idleT: 0 };
+    nest = { page: pg, layer: layer, fr: fr, shade: shade, open: false, ready: false, idleT: 0, cov: false, park: false };
     var me = nest;
     me.markReady = function () { if (nest === me && !me.ready) { me.ready = true; layer.classList.add('ready'); nestCrumb(); setTimeout(nestCrumb, 900); } };
-    fr.addEventListener('load', function () { setTimeout(me.markReady, 1500); });   // 畫面沒回報也一定顯示
+    fr.addEventListener('load', function () { me.cov = false; me.park = false; if (nest === me) nestSync(); setTimeout(me.markReady, 1500); });   // 新載入的頁面從「看得見」開始算，再照現況補發   // 畫面沒回報也一定顯示
     fr.src = pg + (PLAIN_PG[pg] ? '.html' : '.dc.html');
     // 從左邊緣往右滑：收起來
     var sx = 0, sw = 1, st0 = 0, pid = null, dx = 0;
@@ -299,6 +348,7 @@
     n.layer.classList.remove('off');
     void n.layer.offsetWidth;   // 先停在右邊，再滑進來
     n.layer.classList.add('on'); n.shade.classList.add('on');
+    nestSync();
     if (n.ready) nestCrumb();
     try { var O = window.top.WarmthOST; if (O && O.sub) O.sub(pg); } catch (e) {}
     setTimeout(function () { try { if (n.fr.contentWindow) n.fr.contentWindow.focus(); } catch (e) {} }, 480);
@@ -310,7 +360,7 @@
     n.layer.classList.remove('on'); n.layer.classList.add('off'); n.shade.classList.remove('on');
     nestCrumb();
     try { var O = window.top.WarmthOST; if (O && O.sub) O.sub(null); } catch (e) {}
-    setTimeout(function () { if (nest === n && !n.open) { n.layer.style.visibility = 'hidden'; n.layer.setAttribute('aria-hidden', 'true'); } }, 380);
+    setTimeout(function () { if (nest === n && !n.open) { n.layer.style.visibility = 'hidden'; n.layer.setAttribute('aria-hidden', 'true'); nestSync(); } }, 380);
     n.idleT = setTimeout(function () { if (nest === n && !n.open) dropNest(); }, 180000);   // 三分鐘沒再打開就收掉，省記憶體
     try { window.focus(); } catch (e) {}
     return true;

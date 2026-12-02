@@ -541,6 +541,7 @@
     if (!isHome) chrome(w);
     fr.addEventListener("load", () => {
       if (w.unloaded) return;
+      if (w.cov) try { fr.contentWindow.dispatchEvent(new CustomEvent("wos:cover")); } catch { /* 略過 */ }
       let p = "";
       try { p = pageOf(fr.contentWindow.location.href); } catch { p = ""; }
       if (p && p !== w.page) { w.page = p; w.url = urlOf(p); el.setAttribute("data-page", p); fr.title = NAMES[p] || p; relabel(); }
@@ -566,8 +567,15 @@
     });
   }
   // 主畫面露出來或藏起來時，手機的動態桌布跟著繼續或暫停（開關 App 的轉場中主畫面看得到，桌布還在動）
-  function showWin(w) { w.el.classList.remove("hid", "pre"); if (w === wins[0]) syncDream(); }
-  function hideWin(w) { w.el.classList.add("hid"); w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.shade.style.opacity = ""; if (w === wins[0]) syncDream(); }
+  // 被別的視窗整個蓋住（hid，不是收到背景的 warm）：告訴那一頁「看不見了」，它的 CSS 動畫、rAF、3D 先停（bridge.js）；露出來前再叫醒。
+  // 跟 wos:park 不同：蓋住不停聲音、不取消語音，計時器照跑
+  function setCover(w, on) {
+    if (!w || w.unloaded || !!w.cov === on) return;
+    w.cov = on;
+    try { w.frame.contentWindow.dispatchEvent(new CustomEvent(on ? "wos:cover" : "wos:uncover")); } catch { /* 略過 */ }
+  }
+  function showWin(w) { setCover(w, false); w.el.classList.remove("hid", "pre"); if (w === wins[0]) syncDream(); }
+  function hideWin(w) { if (!w.el.classList.contains("warm")) setCover(w, true); w.el.classList.add("hid"); w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.shade.style.opacity = ""; if (w === wins[0]) syncDream(); }
   function resetWin(w) { stopAnims(w.el); stopAnims(w.shade); if (w.body) { stopAnims(w.body); w.body.style.transform = ""; } w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.el.style.borderRadius = ""; w.shade.style.opacity = ""; }
   function removeWin(w) { clearTimeout(w.loadT); clearTimeout(w.warmT); w.unloaded = true; try { w.frame.src = "about:blank"; } catch { /* 略過 */ } w.el.remove(); }
   // 最近關掉的 App 先留著（藏起來、不畫），再打開就直接接著用，不用重新載入；最多兩個、四分鐘沒用就收掉
@@ -604,7 +612,7 @@
   }
   function wake(w) {   // 被卸載的中間視窗要露出來前重新載入
     if (!w.unloaded) return;
-    w.unloaded = false; w.ready = false; w.el.classList.remove("ready");
+    w.unloaded = false; w.ready = false; w.cov = false; w.el.classList.remove("ready");
     w.frame.src = w.url;
   }
   function trimDeep() {   // 疊太深就先卸載中間的視窗省記憶體，回來時再重新載入
@@ -810,7 +818,7 @@
     begin();
     const from = topW();
     let w = unpark(page, url);
-    if (w) { w.el.classList.remove("hid"); w.el.classList.add("pre"); }
+    if (w) { setCover(w, false); w.el.classList.remove("hid"); w.el.classList.add("pre"); }
     else { w = makeWin(page, url); w.el.classList.add("pre"); layer.appendChild(w.el); }
     wins.push(w);
     markTop(); relabel(); pushHistory();
@@ -829,6 +837,7 @@
     const cur = topW(), target = wins[i];
     wins.splice(i + 1, wins.length - i - 2).forEach(park);   // 中間的視窗先收起來（留著的再打開會很快）
     wake(target);
+    setCover(target, false);   // 動畫開始前先叫醒，露出來的那一刻已經是最新的畫面
     try {
       if (opt.instant || reduced() || transOff()) { resetWin(target); showWin(target); }
       else if (slashOn() && !cur.el.style.transform) await closeSlash(cur, target);   // 手勢拖到一半放開的，照原本的動畫收尾
