@@ -12,6 +12,8 @@
 #   3. 新增「小工具」WarmthWidget（WidgetKit），bundle id ＝ 主 App＋.widget
 #   4. 兩個擴充都用 App Group group.io.github.watermelon0307.warmth（跟螢幕廣播同一個），各放一份隱私清單 PrivacyInfo.xcprivacy
 #   5. 主 App 依賴兩個擴充、把它們放進 PlugIns（跟螢幕廣播擴充同一個 Embed Foundation Extensions）
+#   6. 螢幕廣播擴充（WarmthBroadcast，ios-add-screen-sense.rb 建的）也編進 Shared/WarmthCore.swift：
+#      ScreenShare.swift 用其中的 WarmthGroup 決定 App Group 名字（SideStore／AltStore 重簽後會改名，主 App 與擴充要一致）
 require 'xcodeproj'
 
 APP_ID = 'io.github.watermelon0307.warmth'
@@ -99,6 +101,10 @@ EXTS.each do |e|
     bf.settings = { 'ATTRIBUTES' => ['RemoveHeadersOnCopy'] }
   end
 end
+# 6. 螢幕廣播擴充也要 WarmthCore.swift（ScreenShare 的 App Group 名字）
+broadcast = project.targets.find { |t| t.name == 'WarmthBroadcast' } or abort('找不到 WarmthBroadcast：先跑 ios-add-screen-sense.rb')
+add_source(broadcast, core)
+
 project.frameworks_group.recursive_children.select { |g| g.is_a?(Xcodeproj::Project::Object::PBXGroup) && g.children.empty? }.each(&:remove_from_project)
 
 project.save

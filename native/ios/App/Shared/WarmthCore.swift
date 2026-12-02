@@ -1,5 +1,6 @@
 // 餘溫 iPhone App 與兩個擴充（分享 WarmthShare、小工具 WarmthWidget）共用的資料規則（WarmthDevice 外掛用）。
-// 螢幕廣播（WarmthBroadcast）是螢幕感知的，用自己的 ScreenShare.swift（App Group 裡的 screen/ 資料夾），不用這個檔。
+// 螢幕廣播（WarmthBroadcast）是螢幕感知的，資料放在自己的 ScreenShare.swift（App Group 裡的 screen/ 資料夾）；
+// 它只借這個檔的 WarmthGroup 決定 App Group 的名字（SideStore／AltStore 重簽後會改名），所以這個檔也編進廣播擴充。
 //
 // 這個檔只用 Foundation：主程式、每個擴充都把它編進去，也能單獨在 macOS／Linux 用 swiftc 編譯，
 // 跑 native/ios/Tests/CoreTests 的單元測試（GitHub Actions 的 iOS 建置會先跑一次）。

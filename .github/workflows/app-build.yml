@@ -159,6 +159,8 @@ jobs:
         run: |
           swiftc -o "$RUNNER_TEMP/warmth-core-tests" App/Shared/WarmthCore.swift Tests/CoreTests/main.swift
           "$RUNNER_TEMP/warmth-core-tests"
+          # 螢幕感知的 ScreenShare 借 WarmthGroup 決定 App Group 名字：兩支一起過一次型別檢查
+          swiftc -typecheck App/Shared/WarmthCore.swift App/Shared/ScreenShare.swift
 
       - name: 把網站複製進 App，並同步 iOS 專案
         working-directory: native

@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Mac＋免費 Apple ID | Mac 上的 Xcode 直接裝到用傳輸線接著的 iPad | 免費 | **每 7 天過期**要重裝；最多 3 台裝置 |
 | Mac＋Apple Developer Program | Xcode 裝，或上傳 TestFlight | 每年 99 美元（以台幣計價） | 要學一點 Xcode |
-| 沒有 Mac＋Apple Developer Program | 我們用 GitHub Actions 簽章、上傳 TestFlight，你用 TestFlight App 安裝 | 每年 99 美元 | 帳號、憑證要你本人建立；第一次要一起試 |
+| 沒有 Mac＋Apple Developer Program | 我們用 GitHub Actions 簽章、上傳 TestFlight，你用 TestFlight App 安裝 | 每年 99 美元 | **自動上傳還沒接上**（要等帳號與憑證）；帳號、憑證要你本人建立；第一次要一起試 |
 | 沒有 Mac、不付費 | SideStore 或 AltStore 用你自己的免費 Apple ID 重簽我們編好的 .ipa | 免費 | **不是 Apple 官方的安裝管道**（用的是 Apple 給免費帳號的開發簽章）；第一次要一台 Windows 或 Mac 電腦；7 天要重簽；擴充最多留 1 個 |
 
 在 iPad 上「網頁版加到主畫面」一直都可以用（推播、捷徑與收件匣網頁版就有，見 [web-app.md](web-app.md)）；App 版才有螢幕廣播、分享選單、小工具、「捷徑」裡的餘溫動作。
@@ -18,6 +18,7 @@
 - SideStore 第一次要用電腦（Windows 或 Mac）設定；之後在 iPhone 上自己每 7 天重簽。AltStore 要電腦開著 AltServer、在同一個 Wi‑Fi。
 - 免費 Apple ID 同時最多 3 個側載的 App，**每個擴充也算一個**、SideStore 自己佔一個，所以是「餘溫＋1 個擴充」：
   分享「給 TA 看」、螢幕廣播（給 TA 看畫面）、小工具三選一。「捷徑」動作在主程式裡，不佔名額。重簽時要保留 App Group（預設就會）。
+- 重簽工具會把 App Group 改成「原名＋她的團隊編號」並寫進 Info.plist 的 `ALTAppGroups`：主程式、螢幕廣播、分享、小工具都用 `Shared/WarmthCore.swift` 的 `WarmthGroup` 讀這個新名字（螢幕廣播的 `ScreenShare.appGroup` 也是），所以留哪一個擴充都對得上。
 - 這些數字來自 SideStore／AltStore 的說明，這台開發機連不到官方 FAQ 實際查證；**還沒有實際用免費帳號裝過**。
 
 ## 方案 A：有 Mac，先用免費帳號試
@@ -30,7 +31,7 @@
 3. Xcode 左邊點 **App** 專案 → TARGETS 選 **App** → **Signing & Capabilities** → Team 選你的 Apple ID（Personal Team）。
    **WarmthBroadcast**、**WarmthShare**、**WarmthWidget** 這三個 target 也要選同一個 Team。四個 target 都有 **App Groups**（`group.io.github.watermelon0307.warmth`）；依 Apple 官方的功能對照表，免費帳號也可以用 App Groups，**但還沒有實際用免費帳號試過**擴充能不能跑。
    免費帳號同時最多 3 個 App（擴充也算）：不要的擴充到 **TARGETS → App → Build Phases → Embed Foundation Extensions** 裡選它按「－」。
-   如果 Xcode 說 Bundle ID 被用掉了，四個 target 的 Bundle Identifier 一起改成你自己的（例如 `tw.你的名字.warmth` 與 `tw.你的名字.warmth.broadcast`／`.share`／`.widget`），App Group 也要跟著改，並同步改 `native/ios/App/Shared/ScreenShare.swift` 第一行的 `appGroup` 與 `Shared/WarmthCore.swift` 的 `WarmthIDs.defaultGroup`。
+   如果 Xcode 說 Bundle ID 被用掉了，四個 target 的 Bundle Identifier 一起改成你自己的（例如 `tw.你的名字.warmth` 與 `tw.你的名字.warmth.broadcast`／`.share`／`.widget`），App Group 也要跟著改（四個 target 都要），並同步改 `native/ios/App/Shared/WarmthCore.swift` 的 `WarmthIDs.defaultGroup`（螢幕廣播的 `ScreenShare.appGroup`、分享、小工具都從這裡讀）。
 4. iPad 用傳輸線接上 Mac，Xcode 上方選你的 iPad，按 ▶︎。
 5. 第一次在 iPad 上：**設定 → 一般 → VPN 與裝置管理** → 信任你的開發者帳號；iPadOS 16 以上還要開 **設定 → 隱私權與安全性 → 開發者模式**（會重新開機）。
 
@@ -51,7 +52,7 @@ Xcode → Product → **Archive** → Distribute App → App Store Connect → U
 
 ### 沒有 Mac（方案 C）：交給 GitHub Actions
 
-工作流程 `.github/workflows/app-build.yml` 最下面已經寫好要接的步驟（目前是註解）。主 App 與廣播擴充都已經附上隱私清單（`PrivacyInfo.xcprivacy`，沒有的話 App Store Connect 會拒收上傳）。你要準備、放進 GitHub Secrets（倉庫 → Settings → Secrets and variables → Actions）：
+工作流程 `.github/workflows/app-build.yml` 最下面已經寫好要接的步驟（**目前是註解，還沒接上**；網站 `/ios/` 的 TestFlight 分頁也是這樣寫）。主 App 與三個擴充（廣播、分享、小工具）各附一份隱私清單（`PrivacyInfo.xcprivacy`，沒有的話 App Store Connect 會拒收上傳；CI 會檢查四份都在）。你要準備、放進 GitHub Secrets（倉庫 → Settings → Secrets and variables → Actions）：
 
 | Secret | 怎麼來 |
 |---|---|

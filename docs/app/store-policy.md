@@ -34,7 +34,7 @@
 - **TestFlight**：內部測試（最多 100 人）不用審核；外部測試（最多 10,000 人）第一個版本要先過審核【官方】。
 - **SideStore／AltStore 不是商店**：用她自己的 Apple ID 重簽、只裝在她自己的裝置，不經過審核；Apple 的免費開發帳號規則（7 天、App 數量）照樣適用，見 [ios.md](ios.md)。
 - 匯出合規：`Info.plist` 已經設定 `ITSAppUsesNonExemptEncryption = false`（只用系統的 HTTPS），上傳時不用每次回答加密問題。
-- **隱私清單（PrivacyInfo.xcprivacy）**：用到「要說明原因的 API」就必須附，否則上傳會被拒（ITMS-91053）。主 App 與廣播擴充都用 `UserDefaults(suiteName:)` 跟 App Group 交換資料，已各附一份、原因 `1C8F.1`；Capacitor 框架自己的部分由它附的清單說明。清單裡「收集的資料類型」目前留空（餘溫不把資料送到開發者的伺服器），上架前要依 Apple 的定義重新確認。【官方規定；清單內容是推論，還沒實際上傳過】
+- **隱私清單（PrivacyInfo.xcprivacy）**：用到「要說明原因的 API」就必須附，否則上傳會被拒（ITMS-91053）。主 App 與三個擴充（廣播、分享、小工具）各附一份：主 App 與廣播擴充用 `UserDefaults(suiteName:)` 跟 App Group 交換資料（原因 `1C8F.1`）；共用的 `Shared/WarmthCore.swift` 清理收件匣時看 App Group 裡檔案的修改時間（檔案時間，原因 `C617.1`），編進它的主 App 與三個擴充都申報；Capacitor 框架自己的部分由它附的清單說明。清單裡「收集的資料類型」目前留空（餘溫不把資料送到開發者的伺服器），上架前要依 Apple 的定義重新確認。【官方規定；清單內容是推論，還沒實際上傳過】
 
 ## 來源
 

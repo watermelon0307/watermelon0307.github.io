@@ -205,41 +205,25 @@
     <h2 id="h-which">三種裝法</h2>
     <div class="cmp" role="table" aria-label="三種安裝方式的比較">
       <div class="k" role="columnheader"></div>
-      <div class="h" role="columnheader">TestFlight<small>付費帳號</small></div>
       <div class="h" role="columnheader">SideStore／AltStore<small>免費 Apple ID</small></div>
       <div class="h" role="columnheader">Xcode<small>要有 Mac</small></div>
-      <div class="k" role="rowheader">花費</div><div class="meh">US$99／年</div><div class="good">免費</div><div class="good">免費</div>
-      <div class="k" role="rowheader">電腦</div><div class="good">不用</div><div class="meh">第一次要</div><div class="meh">每次都要 Mac</div>
-      <div class="k" role="rowheader">多久</div><div class="good">每版 90 天，會自動更新</div><div class="meh">7 天要重簽</div><div class="meh">7 天要重裝</div>
-      <div class="k" role="rowheader">擴充</div><div class="good">分享、螢幕廣播、小工具都有</div><div class="meh">最多留 1 個</div><div class="meh">最多留 2 個</div>
-      <div class="k" role="rowheader">適合</div><div>想長期用</div><div>想先免費試</div><div>家裡有 Mac</div>
+      <div class="h" role="columnheader">TestFlight<small>付費帳號</small></div>
+      <div class="k" role="rowheader">花費</div><div class="good">免費</div><div class="good">免費</div><div class="meh">US$99／年</div>
+      <div class="k" role="rowheader">電腦</div><div class="meh">第一次要</div><div class="meh">每次都要 Mac</div><div class="meh">不用（要等自動上傳接好）</div>
+      <div class="k" role="rowheader">多久</div><div class="meh">7 天要重簽</div><div class="meh">7 天要重裝</div><div class="good">每版 90 天，會自動更新</div>
+      <div class="k" role="rowheader">擴充</div><div class="meh">最多留 1 個</div><div class="meh">最多留 2 個</div><div class="good">分享、螢幕廣播、小工具都有</div>
+      <div class="k" role="rowheader">適合</div><div>想先免費試</div><div>家裡有 Mac</div><div>想長期用（還沒接好）</div>
     </div>
-    <p class="pick"><b>建議的順序：</b>先用網頁版（Safari 分享 →「加入主畫面」）加上「捷徑」，大部分的事就做得到；想要分享選單、螢幕廣播，再用 SideStore 免費試；覺得好用、不想每 7 天重簽，就加入 Apple 開發者計畫改用 TestFlight。<br>「捷徑」動作（問 TA、把畫面給 TA 看、放下手機計時）在主程式裡，三種裝法都有，不佔擴充名額。</p>
+    <p class="pick"><b>建議的順序：</b>先用網頁版（Safari 分享 →「加入主畫面」）加上「捷徑」，大部分的事就做得到；想要分享選單、螢幕廣播，再用 SideStore 免費試；覺得好用、不想每 7 天重簽，再加入 Apple 開發者計畫，我們一起把 TestFlight 接上。<br>「捷徑」動作（問 TA、把畫面給 TA 看、放下手機計時）在主程式裡，三種裝法都有，不佔擴充名額。</p>
   </section>
 
   <section aria-labelledby="h-steps">
     <h2 id="h-steps">一步一步</h2>
     <div class="tabs" role="tablist" aria-label="安裝方式" hidden>
-      <button role="tab" id="t-tf" aria-controls="r-tf" aria-selected="true">TestFlight</button>
-      <button role="tab" id="t-ss" aria-controls="r-ss" aria-selected="false" tabindex="-1">SideStore／AltStore</button>
+      <button role="tab" id="t-ss" aria-controls="r-ss" aria-selected="true">SideStore／AltStore</button>
       <button role="tab" id="t-xc" aria-controls="r-xc" aria-selected="false" tabindex="-1">Mac 的 Xcode</button>
+      <button role="tab" id="t-tf" aria-controls="r-tf" aria-selected="false" tabindex="-1">TestFlight</button>
       <span class="bar" aria-hidden="true"></span>
-    </div>
-
-    <div class="route" id="r-tf" role="tabpanel" aria-labelledby="t-tf">
-      <h3 class="nojs">TestFlight（付費 Apple 開發者帳號）</h3>
-      <p class="intro">設定一次就好，之後每次有新版，妳的 iPhone 上的 TestFlight 會自動更新。前三步在電腦上做比較方便。</p>
-      <ol class="steps">
-        <li><b>加入 Apple Developer Program</b><p>電腦打開 <span class="path">developer.apple.com/programs</span> → Enroll → 用妳自己的 Apple ID 登入 → 選「個人」→ 付 US$99。核准通常一兩天，會收到 email。</p></li>
-        <li><b>先登記 App 的身分證</b><p><span class="path">developer.apple.com → Account → Certificates, Identifiers &amp; Profiles → Identifiers</span> → 右上「＋」：</p><p>① 選 App Groups → 描述填「餘溫」、ID 填 <code>group.io.github.watermelon0307.warmth</code> → Register。</p><p>② 再按「＋」選 App IDs → App → Bundle ID 選 Explicit、填 <code>io.github.watermelon0307.warmth</code> → 下面勾 App Groups → Continue → Register。分享、廣播、小工具三個擴充的 ID 第一次上傳時會自動建好。</p></li>
-        <li><b>在 App Store Connect 建一個 App</b><p><span class="path">appstoreconnect.apple.com → App → 左上「＋」→ 新增 App</span>：平台 iOS、名稱「餘溫」（被別人用走了就改「餘溫 WARMTH」）、主要語言 繁體中文、套件 ID 選剛剛那個、SKU 填 <code>warmth</code>、使用者存取權限 完整存取。</p></li>
-        <li><b>產生 API 金鑰（讓 GitHub 幫妳上傳）</b><p><span class="path">App Store Connect → 使用者與存取權限 → 整合 → App Store Connect API → 小組金鑰 →「＋」</span>：名稱填 GitHub、存取權限選「管理」→ 產生 → 下載 .p8 檔（<b>只能下載這一次</b>，收好）。同一頁記下「Issuer ID」和這把金鑰的「金鑰 ID」。團隊 ID 在 <span class="path">developer.apple.com → Account → 會員資格詳細資訊</span>。</p></li>
-        <li><b>把四樣東西放進 GitHub</b><p><span class="path">GitHub 倉庫 → Settings → Secrets and variables → Actions → New repository secret</span>，一次一個：<code>APPLE_TEAM_ID</code>（團隊 ID）、<code>ASC_KEY_ID</code>（金鑰 ID）、<code>ASC_ISSUER_ID</code>（Issuer ID）、<code>ASC_KEY_P8</code>（用記事本或「文字編輯」打開 .p8，整段貼上，包含開頭結尾那兩行）。這些只存在 GitHub 的加密 Secrets，倉庫裡看不到。</p></li>
-        <li><b>建一版並上傳</b><p><span class="path">GitHub 倉庫 → Actions → 左邊「iOS build」→ 右邊 Run workflow</span> → 勾「也上傳到 TestFlight」→ Run workflow。大約 15～30 分鐘；失敗時點進去看紅色那一步，通常是上面哪一項少了。</p></li>
-        <li><b>把自己加成測試員</b><p><span class="path">App Store Connect → 餘溫 → TestFlight → 內部測試 →「＋」建一個群組</span> → 加妳自己的 Apple ID。內部測試不用 Apple 審核。</p></li>
-        <li><b>在 iPhone 上裝</b><p>App Store 下載「TestFlight」→ 用同一個 Apple ID 登入 → 點邀請 email 或直接在 TestFlight 裡看到「餘溫」→ 安裝。iPad 也照做一次。</p></li>
-      </ol>
-      <div class="limits"><b>限制</b><ul><li>每一版 90 天後過期；有新版會自動更新，所以平常感覺不到。</li><li>年費沒續，App 就不能再更新、過期後打不開（資料在手機裡，可以先備份）。</li><li>之後也可以加上真正的遠端推播（免費帳號做不到）。</li></ul></div>
     </div>
 
     <div class="route" id="r-ss" role="tabpanel" aria-labelledby="t-ss">
@@ -250,7 +234,7 @@
         <li><b>用電腦裝好 SideStore（只有第一次）</b><p>iPhone 先從 App Store 裝「LocalDevVPN」。電腦（Windows 或 Mac）下載官方的 <span class="path">iloader</span>（Windows 另外要裝 iTunes），用傳輸線接 iPhone、按「信任這部電腦」→ 在 iloader 裡登入妳的 Apple ID → 安裝 SideStore；配對檔它會自動放好。</p><p>想用 AltStore Classic：電腦裝 AltServer → 選單裡「Install AltStore」→ 選妳的 iPhone → 輸入 Apple ID。</p></li>
         <li><b>信任妳的開發者描述檔</b><p><span class="path">設定 → 一般 → VPN 與裝置管理</span> → 點妳的 Apple ID → 信任。</p></li>
         <li><b>下載餘溫並安裝</b><p>iPhone 的 Safari 按下面的「下載 .ipa 安裝檔」→ 下載完點右上角的下載圖示 → 點檔案 → 分享 → 選 SideStore（或 AltStore）。也可以在 SideStore「My Apps」左上角「＋」選這個檔。SideStore 要先打開 LocalDevVPN 的連線。</p><a class="btn sm" id="ipa" href="https://github.com/watermelon0307/watermelon0307.github.io/releases/download/ios-latest/warmth-ios-unsigned.ipa"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10.5 12 15.5l5-5"/><path d="M5 19.5h14"/></svg>下載 .ipa 安裝檔</a></li>
-        <li><b>問要不要移除擴充時</b><p>免費帳號同時只能有 3 個側載的 App，<b>每個擴充也算一個</b>，SideStore 自己佔一個——所以是「餘溫＋1 個擴充」。能選的話留「分享（給 TA 看）」最常用；想要一起看就留廣播擴充；小工具最後。只能全部移除也沒關係，「捷徑」動作和網頁版的捷徑收件匣都還能用。</p></li>
+        <li><b>問要不要移除擴充時</b><p>免費帳號同時只能有 3 個側載的 App，<b>每個擴充也算一個</b>，SideStore 自己佔一個——所以是「餘溫＋1 個擴充」。能選的話留「分享（給 TA 看）」最常用；想要給 TA 看畫面、一起看就留廣播擴充（重簽工具改了 App Group 的名字時，餘溫會跟著用新名字；這點還沒有用免費帳號實際試過）；小工具最後。只能全部移除也沒關係，「捷徑」動作和網頁版的捷徑收件匣都還能用。</p></li>
         <li><b>每 7 天重簽一次</b><p>打開 SideStore（先打開 LocalDevVPN）→ My Apps → 「Refresh All」。AltStore 是電腦開著 AltServer、在同一個 Wi‑Fi 時會在背景自己重簽。忘了也沒關係：過期只是打不開，資料都還在，重簽後就好。</p></li>
       </ol>
       <div class="limits"><b>限制（免費 Apple ID）</b><ul><li>7 天過期要重簽；SideStore 本身過期了，要再用電腦跑一次 iloader。</li><li>同時最多 3 個側載 App（含 SideStore 自己、含擴充）；每 7 天最多登記 10 個 App ID，裝裝刪刪太多次會暫時裝不了新的。</li><li>沒有遠端推播：TA 的訊息靠這支手機的本機通知，超過一兩天沒打開餘溫就不會有新的。</li><li>Sideloadly（Windows／Mac）也能用同樣的 .ipa，一樣 7 天要接電腦重簽。</li></ul></div>
@@ -260,14 +244,30 @@
       <h3 class="nojs">Mac 的 Xcode（免費或付費帳號）</h3>
       <p class="intro">直接從原始碼裝到手機。免費帳號一樣 7 天要重裝；付費帳號一年。</p>
       <ol class="steps">
-        <li><b>準備</b><p>Mac App Store 裝 Xcode（很大，要一陣子）；到 <span class="path">nodejs.org</span> 裝 Node.js 22 版。</p></li>
+        <li><b>準備</b><p>Mac App Store 裝 Xcode（很大，要一陣子）；到 <span class="path">nodejs.org</span> 裝 Node.js 24 以上的版本（LTS）。</p></li>
         <li><b>拿到原始碼</b><p>GitHub 倉庫 → 綠色「Code」→ Download ZIP → 解壓縮。打開「終端機」，輸入 <code>cd </code>（後面有空白）再把解壓縮出來的資料夾裡的 <code>native</code> 資料夾拖進終端機、按 Return，然後依序輸入 <code>npm ci</code>、<code>npm run sync:ios</code>（把網站打包進 App）、<code>open ios/App/App.xcodeproj</code>。</p></li>
         <li><b>登入 Apple ID</b><p><span class="path">Xcode → 設定（Settings）→ Accounts → 左下「＋」→ Apple ID</span>。</p></li>
-        <li><b>設定簽名</b><p>左邊點最上面的「App」→ 中間 TARGETS 依序點 App、WarmthShare、WarmthBroadcast、WarmthWidget → 每一個的 <span class="path">Signing &amp; Capabilities</span> 勾「Automatically manage signing」、Team 選妳的名字（Personal Team）。如果說 ID 已經被用走，四個 Bundle Identifier 後面一起加同一段字（例如 <code>.mia</code>，擴充要接在主程式的後面），App Groups 也改成同樣的新名字。</p></li>
+        <li><b>設定簽名</b><p>左邊點最上面的「App」→ 中間 TARGETS 依序點 App、WarmthShare、WarmthBroadcast、WarmthWidget → 每一個的 <span class="path">Signing &amp; Capabilities</span> 勾「Automatically manage signing」、Team 選妳的名字（Personal Team）。如果說 ID 已經被用走，四個 Bundle Identifier 後面一起加同一段字（例如 <code>.mia</code>，擴充要接在主程式的後面），App Groups 也改成同樣的新名字（四個 target 都要），再到 <code>ios/App/Shared/WarmthCore.swift</code> 把 <code>defaultGroup</code> 那一行改成這個新名字（螢幕廣播、分享、小工具都看這一行）。</p></li>
         <li><b>免費帳號：最多留兩個擴充</b><p>不要的擴充：<span class="path">TARGETS → App → Build Phases → Embed Foundation Extensions</span> 裡選它 →「－」。</p></li>
         <li><b>裝到手機</b><p>iPhone 用線接 Mac、解鎖 → Xcode 上方選妳的 iPhone → 按 ▶︎。第一次會要妳打開開發者模式（設定 → 隱私權與安全性 → 開發者模式 → 重新開機）、到 設定 → 一般 → VPN 與裝置管理 信任。</p></li>
       </ol>
       <div class="limits"><b>限制</b><ul><li>免費帳號 7 天過期，要再接 Mac 按一次 ▶︎（資料還在）。</li><li>免費帳號同時最多 3 個 App（擴充也算），沒有遠端推播。</li></ul></div>
+    </div>
+
+    <div class="route" id="r-tf" role="tabpanel" aria-labelledby="t-tf">
+      <h3 class="nojs">TestFlight（付費 Apple 開發者帳號）</h3>
+      <p class="intro"><b>GitHub 自動上傳 TestFlight 還沒接上。</b>要先有妳的付費帳號和憑證才能接，加入開發者計畫後我們一起接、第一次一起看它跑。接好之後就不用電腦：每次有新版，iPhone 上的 TestFlight 會自己更新。下面是到時候要做的事，前四步在電腦上做比較方便。</p>
+      <ol class="steps">
+        <li><b>加入 Apple Developer Program</b><p>電腦打開 <span class="path">developer.apple.com/programs</span> → Enroll → 用妳自己的 Apple ID 登入 → 選「個人」→ 付 US$99。核准通常一兩天，會收到 email。</p></li>
+        <li><b>先登記 App 的身分證</b><p><span class="path">developer.apple.com → Account → Certificates, Identifiers &amp; Profiles → Identifiers</span> → 右上「＋」：</p><p>① 選 App Groups → 描述填「餘溫」、ID 填 <code>group.io.github.watermelon0307.warmth</code> → Register。</p><p>② 再按「＋」選 App IDs → App → Bundle ID 選 Explicit，一共登記四個：<code>io.github.watermelon0307.warmth</code>（主程式）、後面加 <code>.broadcast</code>（螢幕廣播）、<code>.share</code>（分享）、<code>.widget</code>（小工具）。每一個都勾 App Groups，並選剛剛那個 App Group。</p></li>
+        <li><b>在 App Store Connect 建一個 App</b><p><span class="path">appstoreconnect.apple.com → App → 左上「＋」→ 新增 App</span>：平台 iOS、名稱「餘溫」（被別人用走了就改「餘溫 WARMTH」）、主要語言 繁體中文、套件 ID 選主程式那個、SKU 填 <code>warmth</code>、使用者存取權限 完整存取。</p></li>
+        <li><b>準備憑證、描述檔和 API 金鑰</b><p>要一張 Apple Distribution 憑證（.p12）、四份「App Store」類型的描述檔（主程式和三個擴充各一份），以及 <span class="path">App Store Connect → 使用者與存取權限 → 整合 → App Store Connect API → 小組金鑰</span> 的一把金鑰（.p8 <b>只能下載一次</b>）。沒有 Mac 也做得到，我們會一步一步帶妳做。</p></li>
+        <li><b>放進 GitHub 的 Secrets</b><p><span class="path">GitHub 倉庫 → Settings → Secrets and variables → Actions → New repository secret</span>，名字照 <code>.github/workflows/app-build.yml</code> 最下面的註解：<code>IOS_DIST_CERT_P12_BASE64</code>、<code>IOS_DIST_CERT_PASSWORD</code>、<code>IOS_PROFILE_APP_BASE64</code>、<code>IOS_PROFILE_EXT_BASE64</code>、<code>IOS_PROFILE_SHARE_BASE64</code>、<code>IOS_PROFILE_WIDGET_BASE64</code>、<code>IOS_KEYCHAIN_PASSWORD</code>、<code>ASC_KEY_ID</code>、<code>ASC_ISSUER_ID</code>、<code>ASC_KEY_P8_BASE64</code>。這些只存在 GitHub 的加密 Secrets，倉庫裡看不到；不要貼在聊天裡。</p></li>
+        <li><b>接上自動上傳</b><p>都放好之後告訴我們：我們把「餘溫 App 編譯」裡的 TestFlight 步驟從註解改成真的，第一次一起看它跑；失敗時通常是上面哪一項少了。</p></li>
+        <li><b>把自己加成測試員</b><p><span class="path">App Store Connect → 餘溫 → TestFlight → 內部測試 →「＋」建一個群組</span> → 加妳自己的 Apple ID。內部測試不用 Apple 審核。</p></li>
+        <li><b>在 iPhone 上裝</b><p>App Store 下載「TestFlight」→ 用同一個 Apple ID 登入 → 點邀請 email 或直接在 TestFlight 裡看到「餘溫」→ 安裝。iPad 也照做一次。</p></li>
+      </ol>
+      <div class="limits"><b>限制</b><ul><li>每一版 90 天後過期；有新版會自動更新，所以平常感覺不到。</li><li>年費沒續，App 就不能再更新、過期後打不開（資料在手機裡，可以先備份）。</li><li>之後也可以加上真正的遠端推播（免費帳號做不到）。</li></ul></div>
     </div>
   </section>
 
@@ -296,7 +296,7 @@
       </div>
       <div class="use">
         <h4><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="17" height="7" rx="2"/></svg>桌面小工具</h4>
-        <p>長按主畫面空白處 → 左上「＋」→ 搜尋「餘溫」→ 選大小 → 加入。顯示 TA 最近說的一句話，點一下回到聊天；也可以放在鎖定畫面。</p>
+        <p>長按主畫面空白處 → 左上「＋」→ 搜尋「餘溫」→ 選大小 → 加入。預設只寫「沈硯傳了一則訊息」；到 <span class="path">設定 → 這台手機</span> 打開，才顯示 TA 說的那句話。點一下回到聊天。也可以放在鎖定畫面，鎖定畫面那一格一律不帶內容。</p>
       </div>
     </div>
   </section>
@@ -341,7 +341,7 @@
       tabs.forEach(function (t, j) { var on = i === j; t.setAttribute('aria-selected', on ? 'true' : 'false'); t.tabIndex = on ? 0 : -1; panels[j].hidden = !on; });
       bar.style.transform = 'translateX(' + (i * 100) + '%)';
       if (focus) tabs[i].focus();
-      try { localStorage.setItem('warmth.ios.route', String(i)); } catch (e) { /* 存不了就算了 */ }
+      try { localStorage.setItem('warmth.ios.tab', String(i)); } catch (e) { /* 存不了就算了 */ }
     }
     tl.hidden = false;
     document.querySelectorAll('.route .nojs').forEach(function (h) { h.hidden = true; });
@@ -353,8 +353,8 @@
       });
     });
     var saved = 0;
-    try { saved = Number(localStorage.getItem('warmth.ios.route')) || 0; } catch (e) { saved = 0; }
-    pick(location.hash === '#sidestore' ? 1 : location.hash === '#xcode' ? 2 : location.hash === '#testflight' ? 0 : Math.min(2, Math.max(0, saved)));
+    try { saved = Number(localStorage.getItem('warmth.ios.tab')) || 0; } catch (e) { saved = 0; }
+    pick(location.hash === '#sidestore' ? 0 : location.hash === '#xcode' ? 1 : location.hash === '#testflight' ? 2 : Math.min(2, Math.max(0, saved)));
   })();
   // 顯示最新版本的編號與日期（GitHub 的公開 API；拿不到就只留原本那句）
   (function () {

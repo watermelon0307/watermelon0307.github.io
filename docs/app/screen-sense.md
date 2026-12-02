@@ -74,7 +74,7 @@ JS（外殼 top 視窗）：`window.YWScreen`（`yw-screen.js`），由 `window.
 | 事件 `state` | 開始／停止（含系統停止、滑掉 App） | 每 1.5 秒比對心跳；心跳停了順便刪暫存 |
 
 Android 權限：`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_MEDIA_PROJECTION`、`POST_NOTIFICATIONS`；`<queries>` 只要「有桌面圖示的 App」（查 App 名稱用）；無障礙服務 `ScreenTextService`（`canRetrieveWindowContent`、`flagRetrieveInteractiveWindows`、`isAccessibilityTool=false`）；`allowBackup=false`＋`data_extraction_rules.xml`。
-iOS：廣播上傳擴充 `WarmthBroadcast`（`RPBroadcastProcessModeSampleBuffer`）、App Group `group.io.github.watermelon0307.warmth`、兩個 target 各一份 `PrivacyInfo.xcprivacy`。
+iOS：廣播上傳擴充 `WarmthBroadcast`（`RPBroadcastProcessModeSampleBuffer`）、App Group `group.io.github.watermelon0307.warmth`（名字由 `Shared/WarmthCore.swift` 的 `WarmthGroup` 決定，SideStore／AltStore 重簽改名後讀 `ALTAppGroups`）；主 App 與三個擴充（廣播、分享、小工具）各一份 `PrivacyInfo.xcprivacy`。
 
 ## 還沒驗證的
 

@@ -39,6 +39,7 @@
 		CF85D1D2EEBF43A84588FB6A /* ScreenSensePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C34958819856E022F8CF9651 /* ScreenSensePlugin.swift */; };
 		E590BA532FEA83F2638A4E77 /* WarmthKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE18E5424B713319F8C60C83 /* WarmthKit.swift */; };
 		EA0E9296F55B22FA858ED823 /* WarmthCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBC073F6943FC548BDD4BB83 /* WarmthCore.swift */; };
+		FB127632FE7570F8255DFC30 /* WarmthCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBC073F6943FC548BDD4BB83 /* WarmthCore.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -448,6 +449,7 @@
 			files = (
 				4E11F4887F0C9E3325DD044B /* SampleHandler.swift in Sources */,
 				5C673977584D3B69761F66E4 /* ScreenShare.swift in Sources */,
+				FB127632FE7570F8255DFC30 /* WarmthCore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
