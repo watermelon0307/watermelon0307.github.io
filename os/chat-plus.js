@@ -291,7 +291,7 @@
         if (W.live && chS && v && Array.isArray(v.chips) && v.chips.length && !v.chips.some(function (c) { return c && c.__sing; })) {
           var hl = v.chips[0], LN = (function () { try { return window.top.YWLen; } catch (e) { return null; } })(), OFF = (function () { try { return window.top.YWOfficial; } catch (e) { return null; } })();
           if (window.WarmthBond && !v.chips.some(function (c) { return c && c.__bond; })) {
-            v.chips = [{ __bond: true, name: '💞 ' + window.WarmthBond.label(chS), run: function () { window.WarmthBond.open(chS); }, bg: hl.bg, ring: hl.ring, ink: hl.ink }].concat(v.chips);
+            v.chips = [{ __bond: true, name: window.WarmthBond.chipText(chS), run: function () { window.WarmthBond.open(chS); }, bg: hl.bg, ring: hl.ring, ink: hl.ink }].concat(v.chips);
           }
           if (LN && OFF && OFF.base && !v.chips.some(function (c) { return c && c.__len; })) {
             var cl = LN.by(LN.get());

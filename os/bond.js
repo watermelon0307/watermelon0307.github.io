@@ -39,9 +39,49 @@
     if (c && c.v && Date.now() - c.at < 60000) return Promise.resolve(c.v);
     return W.api('/api/characters/' + encodeURIComponent(ch.id) + '/relationship').then(function (r) { cache[ch.id] = { at: Date.now(), v: r }; return r; });
   }
+  // ---------- TA 主動來邀請 ----------
+  // 每天用「角色＋日期」算一次機率（同一天不會重擲）：熟人 12%、朋友 22%、曖昧以上 35%；陌生不會邀請、認識不到 2 天不會邀請。
+  // 邀請沒回應 3 天自動過期；你回「再想想」3 天內不再邀請；答應過之後 7 天內不再邀請。
+  // 「戀人」的邀請只有角色年滿 18、這段關係走戀愛向、階段到曖昧以上才可能出現（18+ 閘門照舊）。
+  function hash(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h; }
+  function invKey(ch) { return 'warmth.bond.inv.' + ch.id; }
+  function romanceOK(ch, rel) { return !!rel && rel.track === 'romance' && adult(ch) && (rel.stage | 0) >= 3; }
+  function pickTitle(ch, rel) {
+    var h = hash(ch.id + today() + 't'), si = rel.stage | 0;
+    if (romanceOK(ch, rel) && h % 100 < 55) return '戀人';
+    var pool = si >= 2 ? ['摯友', '知己', '搭檔', '好友'] : ['好友', '搭檔'];
+    return pool[h % pool.length];
+  }
+  function rollInvite(ch, rel, now) {
+    now = now || Date.now();
+    if (!ch || !rel || bound(ch)) return null;
+    var inv = lsGet(invKey(ch));
+    if (inv && inv.st === 'pending') { if (now - inv.at < 3 * DAY && (inv.t !== '戀人' || romanceOK(ch, rel))) return inv; inv = null; lsSet(invKey(ch), null); }
+    if (inv && inv.st === 'declined' && now - inv.at < 3 * DAY) return null;
+    if (inv && inv.st === 'accepted' && now - inv.at < 7 * DAY) return null;
+    var si = rel.stage | 0;
+    if (si < 1 || days(ch) < 2) return null;
+    var p = si >= 3 ? 35 : si === 2 ? 22 : 12;
+    if (hash(ch.id + today() + 'r') % 100 >= p) return null;
+    var n = { t: pickTitle(ch, rel), at: now, st: 'pending', seen: false };
+    lsSet(invKey(ch), n);
+    return n;
+  }
+  function pendingInv(ch) { var v = ch && lsGet(invKey(ch)); return v && v.st === 'pending' && Date.now() - v.at < 3 * DAY ? v : null; }
+  function chipText(ch) { var l = label(ch), v = !bound(ch) && pendingInv(ch); return v ? '💌 TA 想和你建立' + v.t + '關係' : '💞 ' + l; }   // label() 一定要呼叫：它負責讀親密度、擲邀請、跳出邀請函
   function label(ch) {
     var b = bound(ch), c = cache[ch.id] && cache[ch.id].v;
-    if (!cache[ch.id]) { cache[ch.id] = { at: 0, v: null }; load(ch).then(function () { try { if (W.refresh) W.refresh(); } catch (e) { /* 略過 */ } }, function () { /* 讀不到就只顯示天數 */ }); }
+    if (!cache[ch.id]) {
+      cache[ch.id] = { at: 0, v: null };
+      load(ch).then(function (r) {
+        var inv = rollInvite(ch, r);
+        if (inv && inv.st === 'pending' && !inv.seen) {
+          inv.seen = true; lsSet(invKey(ch), inv);                                   // 只自動跳出來一次；之後在聊天室的按鈕上看得到
+          setTimeout(function () { if (!document.getElementById('wbd') && !document.hidden) open(ch, 'inv'); }, 1400);
+        }
+        try { if (W.refresh) W.refresh(); } catch (e) { /* 略過 */ }
+      }, function () { /* 讀不到就只顯示天數 */ });
+    }
     return '認識 ' + days(ch) + ' 天' + (b ? ' · ' + b.t : c && c.stageName ? ' · ' + c.stageName : '');
   }
 
@@ -105,6 +145,7 @@
     '#wbd .rq b{position:relative;display:block;margin-top:6px;font:600 21px/1.4 var(--serif);letter-spacing:.1em}#wbd .rq b i{font-style:normal;background:linear-gradient(180deg,#F6EBD0,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}' +
     '#wbd .rq p{position:relative;margin:4px 0 12px;font-size:12px;color:var(--sub)}' +
     '#wbd .rq .pl{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;height:36px;border-radius:18px;font-size:12.5px;color:var(--gold2);background:rgba(205,181,138,.08);box-shadow:inset 0 0 0 1px rgba(205,181,138,.3)}#wbd .rq .pl i{width:5px;height:5px;border-radius:50%;background:var(--gold);animation:wbDot 1s ease-in-out infinite}#wbd .rq .pl i:nth-child(2){animation-delay:.15s}#wbd .rq .pl i:nth-child(3){animation-delay:.3s}' +
+    '#wbd .rq .go.ghost{margin-top:8px;color:var(--gold2);background:rgba(205,181,138,.08);box-shadow:inset 0 0 0 1px rgba(205,181,138,.4)}' +
     '#wbd .rq .go{position:relative;width:100%;height:40px;border:0;border-radius:20px;font:700 14px inherit;font-family:inherit;letter-spacing:.1em;color:#14110A;cursor:pointer;background:linear-gradient(120deg,#F6EBD0,var(--gold))}' +
     '#wbd .rq .ava{position:relative;display:flex;margin:0 0 6px}#wbd .rq .ava span{width:40px;height:40px;margin-right:-8px;border-radius:50%;overflow:hidden;display:grid;place-items:center;font:600 15px var(--serif);color:var(--ink);background:linear-gradient(135deg,#243352,#18233B);box-shadow:0 0 0 1.5px rgba(205,181,138,.7)}#wbd .rq .ava img{width:100%;height:100%;object-fit:cover}' +
     '#wbd .sparks{position:absolute;inset:0;pointer-events:none;overflow:hidden}#wbd .sparks i{position:absolute;bottom:-16px;font-style:normal;animation:wbUp 3.2s ease-out forwards}' +
@@ -123,14 +164,14 @@
   function av(src, name, cls) { return '<span class="av ' + (cls || '') + '">' + (src ? '<img src="' + esc(src) + '" alt="">' : esc(String(name || '?').slice(0, 1))) + '</span>'; }
   function mini(src, name) { return '<span>' + (src ? '<img src="' + esc(src) + '" alt="">' : esc(String(name || '?').slice(0, 1))) + '</span>'; }
 
-  function open(ch) {
+  function open(ch, start) {
     if (!ch || !ch.id || !W || !W.api) return;
     close();
     if (!document.getElementById('wbd-css')) { var st = document.createElement('style'); st.id = 'wbd-css'; st.textContent = css; document.head.appendChild(st); }
     var el = document.createElement('div'); el.id = 'wbd'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '親密度');
     el.innerHTML = '<div class="dim" data-b="x"></div><div class="cd"><div id="wbb"><p class="tt" style="padding:70px 0;text-align:center">讀取中…</p></div></div>';
     document.body.appendChild(el);
-    var rel = null, me = { name: '我', av: '' }, view = 'card', pending = null, timers = [];
+    var rel = null, me = { name: '我', av: '' }, view = start === 'inv' || (start !== 'card' && !bound(ch) && pendingInv(ch)) ? 'inv' : 'card', pending = null, timers = [], invUI = 'ask';
     function tone() { var b = bound(ch); return TONE[b ? b.t : 'none'] || TONE.none; }
     function paint() { var t = tone(), n = el.querySelector('.cd'), a = t[0] + '2E'; n.style.setProperty('--c1', t[0]); n.style.setProperty('--c2', t[1]); n.style.setProperty('--aura', a); el.querySelector('.dim').style.setProperty('--aura', t[0] + '26'); }
     function stageNo() { return rel ? Math.max(0, Math.min(5, rel.stage | 0)) : 0; }
@@ -160,7 +201,7 @@
       var b = bound(ch), si = stageNo(), cur = b && b.t, list = BOND.concat(canRomance() ? ['戀人'] : []);
       return head(true) + '<div class="sub"><h3>替 ' + esc(ch.name) + ' 選一個關係</h3><p class="n">送出邀請，TA 同意就成為你們的關係。</p><div class="opts">' +
         list.map(function (t) { return '<button type="button" data-b="pick" data-t="' + t + '" aria-pressed="' + (cur === t) + '">' + t + '</button>'; }).join('') + '</div>' +
-        '<p class="note">稱號存在這台裝置，會顯示在卡片與聊天室上。' + (canRomance() ? '' : '「戀人」需要這段關係走戀愛向、角色年滿 18，並且到「曖昧」以上才會出現。') + '</p>' +
+        (canRomance() ? '' : '<p class="note">「戀人」需要這段關係走戀愛向、角色年滿 18，並且到「曖昧」以上才會出現。</p>') +
         (cur ? '<div class="ft" style="margin:12px 0 0"><button type="button" class="w" data-b="unbind">解除「' + esc(cur) + '」</button></div>' : '') + '</div>';
     }
     function reqView() {
@@ -171,6 +212,14 @@
           ? '<div class="rq ta"><span class="ava">' + mini(ch.avatar, ch.name) + mini(me.av, me.name) + '</span><small class="k">ACCEPTED · 已同意</small><b>我們成為<i>' + esc(name) + '</i>啦</b><p>慢慢相處，親密度會一起長大</p><button type="button" class="go" data-b="back">查看關係</button></div><div class="sparks"></div>'
           : '<div class="rq ta"><small class="k">NOT YET · 還沒準備好</small><b>我還想多認識你一點…</b><p>再多聊幾句，到「熟人」就能綁定。</p><button type="button" class="go" data-b="back">好</button></div>') : '') +
         '</div></div>';
+    }
+    // TA 發來的邀請：同意／再想想
+    function invView() {
+      var inv = lsGet(invKey(ch)), t = inv && inv.t;
+      if (invUI === 'ask' && (!inv || inv.st !== 'pending' || (t === '戀人' && !canRomance()))) return card();
+      if (invUI === 'ok') return head(true) + '<div class="sub"><div class="req"><div class="rq ta"><span class="ava">' + mini(ch.avatar, ch.name) + mini(me.av, me.name) + '</span><small class="k">ACCEPTED · 已同意</small><b>我們成為<i>' + esc(t) + '</i>啦</b><p>慢慢相處，親密度會一起長大</p><button type="button" class="go" data-b="back">查看關係</button></div><div class="sparks"></div></div></div>';
+      if (invUI === 'no') return head(true) + '<div class="sub"><div class="req"><div class="rq ta"><small class="k">NO RUSH · 不急</small><b>好，那我們慢慢來</b><p>' + esc(ch.name) + ' 會記得這件事，之後再問你。</p><button type="button" class="go" data-b="back">好</button></div></div></div>';
+      return head(true) + '<div class="sub"><div class="req"><div class="rq ta"><span class="ava">' + mini(ch.avatar, ch.name) + '</span><small class="k">INVITATION · TA 的邀請</small><b>想和你建立<br><i>' + esc(t) + '</i>關係</b><p>' + esc(ch.name) + ' 想把你們的關係定下來</p><button type="button" class="go" data-b="accept">同意</button><button type="button" class="go ghost" data-b="later">再想想</button></div></div></div>';
     }
     function perkView() {
       var u = rel && rel.unlocks || {}, ks = Object.keys(u);
@@ -187,9 +236,9 @@
     }
     function draw() {
       var box = el.querySelector('#wbb');
-      box.innerHTML = view === 'bind' ? bindView() : view === 'req' ? reqView() : view === 'perk' ? perkView() : view === 'ann' ? annView() : view === 'log' ? logView() : card();
+      box.innerHTML = view === 'bind' ? bindView() : view === 'inv' ? invView() : view === 'req' ? reqView() : view === 'perk' ? perkView() : view === 'ann' ? annView() : view === 'log' ? logView() : card();
       paint();
-      if (view === 'req' && pending && pending.state === 'done' && pending.ok) {
+      if ((view === 'req' && pending && pending.state === 'done' && pending.ok) || (view === 'inv' && invUI === 'ok')) {
         var hs = box.querySelector('.sparks'), c = tone();
         if (hs) for (var i = 0; i < 18; i++) { var h = document.createElement('i'); h.textContent = i % 4 === 0 && bound(ch) && bound(ch).t === '戀人' ? '♡' : '✦'; h.style.cssText = 'left:' + (6 + Math.random() * 88) + '%;color:' + (i % 2 ? '#E9D7AE' : c[0]) + ';font-size:' + (9 + Math.random() * 11) + 'px;animation-delay:' + (Math.random() * 1.2).toFixed(2) + 's'; hs.appendChild(h); }
       }
@@ -202,6 +251,13 @@
       if (a === 'x') { timers.forEach(clearTimeout); close(); }
       else if (a === 'back') go('card');
       else if (a === 'bind') go('bind');
+      else if (a === 'accept') {
+        var iv = lsGet(invKey(ch));
+        if (!iv || iv.st !== 'pending' || (iv.t === '戀人' && !canRomance())) { go('card'); return; }
+        lsSet('warmth.bond.' + ch.id, { t: iv.t, at: Date.now() }); iv.st = 'accepted'; iv.at = Date.now(); lsSet(invKey(ch), iv);
+        invUI = 'ok'; refresh(); go('inv');
+      }
+      else if (a === 'later') { var iv2 = lsGet(invKey(ch)); if (iv2) { iv2.st = 'declined'; iv2.at = Date.now(); lsSet(invKey(ch), iv2); } invUI = 'no'; refresh(); go('inv'); }
       else if (a === 'perk' || a === 'ann' || a === 'log') go(a);
       else if (a === 'gift') { close(); try { W.go('Wallet.dc.html#local'); } catch (er) { /* 略過 */ } }
       else if (a === 'ck') { var c = lsGet('warmth.bond.chk.' + ch.id) || { last: '', n: 0 }, y = new Date(Date.now() - DAY), yk = y.getFullYear() + '-' + (y.getMonth() + 1) + '-' + y.getDate(); lsSet('warmth.bond.chk.' + ch.id, { last: today(), n: c.last === yk ? c.n + 1 : 1 }); draw(); }
@@ -214,5 +270,5 @@
     });
     el.addEventListener('keydown', function (e) { if (e.key === 'Escape') { timers.forEach(clearTimeout); close(); } });
   }
-  window.WarmthBond = { open: open, label: label, days: days, bound: bound, load: load };
+  window.WarmthBond = { open: open, label: label, chipText: chipText, days: days, bound: bound, load: load, rollInvite: rollInvite, pending: pendingInv };
 })();
