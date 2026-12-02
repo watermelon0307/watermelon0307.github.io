@@ -178,7 +178,7 @@
           xCardT: cd.title || '一首歌', xCardS: cd.artist || '分享了一首歌', xCardF: on ? '試聽中 · 點一下停止' : sg.previewUrl ? '點一下試聽' : '音樂', xCardAria: '歌曲：' + (cd.title || '') + (cd.artist ? '，' + cd.artist : '') };
       }
       if (k === 'bond') {
-        var bs = cd.st || 'pending', bt = cd.t || '好友';
+        var bt = cd.t || '好友', bs = bondState(who);
         return { xCardCls: 'xp-bond xp-b-' + bs, xCardIc: IC.heart, xCardArt: '', xCardT: '想和你建立' + bt + '關係', xCardS: bs === 'pending' ? '專屬權益等你解鎖 ›' : bs === 'accepted' ? '你們成為' + bt + '了' : '你說想再想想', xCardF: bs === 'pending' ? '回應' : bs === 'accepted' ? '已同意' : '再想想',
           xCardAria: nm + ' 想和你建立' + bt + '關係，' + (bs === 'pending' ? '點一下回應' : bs === 'accepted' ? '已同意' : '你說再想想') };
       }
@@ -284,20 +284,12 @@
     // ---------- 畫面資料 ----------
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
     var origVals = inst.renderVals;
-    // TA 的關係邀請：當成一則 TA 傳來的卡片放進這段對話（依時間排，重新載入對話後下一次畫面更新會補回來）
-    function injectBond() {
-      var B = window.WarmthBond, s = inst.state, who = s && s.who, ch = who && chOf(who);
-      if (!B || !B.inv || !ch) return;
-      var inv = B.inv(ch), th = s.threads && s.threads[who];
-      if (!inv || !th) return;
-      var id = 'bond-' + inv.at;
-      for (var i = 0; i < th.length; i++) if (String(th[i].id) === id) { th[i].card = { kind: 'bond', t: inv.t, st: inv.st }; return; }
-      var rest = th.filter(function (m) { return !/^bond-/.test(String(m.id)); }), msg = { id: id, from: 'npc', type: 'bond', text: '', ts: inv.at, card: { kind: 'bond', t: inv.t, st: inv.st } }, k = rest.length;
-      while (k > 0 && (rest[k - 1].ts || 0) > msg.ts) k--;
-      rest.splice(k, 0, msg); s.threads[who] = rest;
+    // 後端傳來的關係邀請卡：狀態（還沒回應／已同意／再想想）照本機的回應紀錄顯示
+    function bondState(who) {
+      var B = window.WarmthBond, ch = who && chOf(who), inv = B && B.inv && ch ? B.inv(ch) : null;
+      return inv ? inv.st : 'pending';
     }
     inst.renderVals = function () {
-      try { injectBond(); } catch (e) { console.warn('[chat-plus] bond', e); }
       var v = origVals.apply(this, arguments);
       try {
         var s = inst.state, who = s.who, list = (s.threads && s.threads[who]) || [];

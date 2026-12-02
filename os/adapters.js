@@ -159,6 +159,10 @@
           out = base({ pic: String(act.url || ''), picCap: String(act.caption || ''), picGrad: Array.isArray(act.gradient) ? act.gradient.slice(0, 3) : null, text: '' });
         } else if (ty === 'poke') {
           out = base({ from: 'sys', text: text, icon: 'care' });
+        } else if (ty === 'bond') {
+          out = base({ card: { kind: 'bond', t: String(act.t || '好友'), st: String(act.st || 'pending'), content: text } });
+        } else if (ty === 'bond_reply') {
+          out = base({ from: 'sys', text: text.replace(/^（|）$/g, ''), icon: 'care' });
         } else if (ty === 'music' || ty === 'location' || ty === 'order' || ty === 'remind') {
           out = base({ card: Object.assign({}, act, { kind: ty, content: text, song: meta.song || null }) });
         } else out = base({ from: 'sys', text: text });

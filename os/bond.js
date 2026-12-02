@@ -34,6 +34,23 @@
   function today() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
   function checkin(ch) { var c = lsGet('warmth.bond.chk.' + ch.id) || { last: '', n: 0 }; return { done: c.last === today(), n: c.n }; }
 
+  // 這位角色的一對一對話 id
+  var convId = {};
+  function convOf(ch) {
+    if (convId[ch.id]) return Promise.resolve(convId[ch.id]);
+    return W.api('/api/conversations').then(function (list) {
+      var c = (Array.isArray(list) ? list : []).filter(function (x) { return x.type === 'direct' && x.members && x.members.length === 1 && x.members[0] === ch.id; })[0];
+      if (c) convId[ch.id] = c.id;
+      return c ? c.id : null;
+    }, function () { return null; });
+  }
+  // 送出關係動作：TA 的邀請卡、同意、再想想都會進到對話裡，AI 看得到也會接話
+  function act(ch, type, title) {
+    return convOf(ch).then(function (id) {
+      if (!id) return null;
+      return W.api('/api/conversations/' + encodeURIComponent(id) + '/action', { method: 'POST', body: { type: type, title: title } }).catch(function (e) { console.warn('[bond]', e); return null; });
+    });
+  }
   function load(ch) {
     var c = cache[ch.id];
     if (c && c.v && Date.now() - c.at < 60000) return Promise.resolve(c.v);
@@ -74,7 +91,11 @@
     if (!cache[ch.id]) {
       cache[ch.id] = { at: 0, v: null };
       load(ch).then(function (r) {
-        rollInvite(ch, r);                                                               // 擲到了就存起來；聊天室會把它當成 TA 傳來的一張卡片（chat-plus.js）
+        var nv = rollInvite(ch, r);
+        if (nv && nv.st === 'pending' && !nv.sent) {
+          nv.sent = true; lsSet(invKey(ch), nv);                                         // 只送一次：TA 會在對話裡傳出邀請卡，並用自己的話說一句
+          act(ch, 'bond_invite', nv.t).then(function () { try { if (W.refresh) W.refresh(); } catch (e) { /* 略過 */ } });
+        }
         try { if (W.refresh) W.refresh(); } catch (e) { /* 略過 */ }
       }, function () { /* 讀不到就只顯示天數 */ });
     }
@@ -251,9 +272,10 @@
         var iv = lsGet(invKey(ch));
         if (!iv || iv.st !== 'pending' || (iv.t === '戀人' && !canRomance())) { go('card'); return; }
         lsSet('warmth.bond.' + ch.id, { t: iv.t, at: Date.now() }); iv.st = 'accepted'; iv.at = Date.now(); lsSet(invKey(ch), iv);
+        act(ch, 'bond_accept', iv.t);
         invUI = 'ok'; refresh(); go('inv');
       }
-      else if (a === 'later') { var iv2 = lsGet(invKey(ch)); if (iv2) { iv2.st = 'declined'; iv2.at = Date.now(); lsSet(invKey(ch), iv2); } invUI = 'no'; refresh(); go('inv'); }
+      else if (a === 'later') { var iv2 = lsGet(invKey(ch)); if (iv2) { iv2.st = 'declined'; iv2.at = Date.now(); lsSet(invKey(ch), iv2); act(ch, 'bond_decline', iv2.t); } invUI = 'no'; refresh(); go('inv'); }
       else if (a === 'perk' || a === 'ann' || a === 'log') go(a);
       else if (a === 'gift') { close(); try { W.go('Wallet.dc.html#local'); } catch (er) { /* 略過 */ } }
       else if (a === 'ck') { var c = lsGet('warmth.bond.chk.' + ch.id) || { last: '', n: 0 }, y = new Date(Date.now() - DAY), yk = y.getFullYear() + '-' + (y.getMonth() + 1) + '-' + y.getDate(); lsSet('warmth.bond.chk.' + ch.id, { last: today(), n: c.last === yk ? c.n + 1 : 1 }); draw(); }
