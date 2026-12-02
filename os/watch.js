@@ -163,12 +163,76 @@
   var B23K = 'warmth.watch.b23', b23Pend = {};
   function b23Key(u) { var m = String(u || '').match(/^https?:\/\/(?:[\w-]+\.)?(b23\.tv|bili2233\.cn)\/([0-9A-Za-z]+)/i); return m ? m[1].toLowerCase() + '/' + m[2] : ''; }
   function b23Map() { try { return JSON.parse(localStorage.getItem(B23K) || '{}') || {}; } catch (e) { return {}; } }
-  function b23Fn() {
-    if (window.__wt && window.__wt.b23Base) return { url: window.__wt.b23Base, key: 'test-key' };   // 測試用
+  function fnOf(name) {
+    if (window.__wt && window.__wt[name + 'Base']) return { url: window.__wt[name + 'Base'], key: 'test-key' };   // 測試用
     var a = null; try { a = window.top.YOWEN_AUTH_CONFIG; } catch (e) { a = null; }
     a = a || window.YOWEN_AUTH_CONFIG;
-    return a && a.supabaseUrl ? { url: String(a.supabaseUrl).replace(/\/+$/, '') + '/functions/v1/b23', key: String(a.supabasePublishableKey || a.supabaseAnonKey || '') } : null;
+    return a && a.supabaseUrl ? { url: String(a.supabaseUrl).replace(/\/+$/, '') + '/functions/v1/' + name, key: String(a.supabasePublishableKey || a.supabaseAnonKey || '') } : null;
   }
+  function b23Fn() { return fnOf('b23'); }
+
+  // ---------- B 站影片的公開資料：簡介、CC 字幕、彈幕 ----------
+  // 播放器裡的畫面讀不到，但 B 站公開的資料讀得到（Supabase 上的「bili」小函式代讀，不登入 B 站、只讀大家都看得到的）。
+  // 有了這些，TA 知道這部片在講什麼、這一段在說什麼、大家在刷什麼。函式還沒部署時什麼都不做，照舊。
+  var biliMemo = {};
+  function biliVid(src) { return !!(src && src.kind === 'bili' && (src.bvid || src.aid) && src.sub !== 'live'); }
+  function fetchBili(src) {
+    if (!biliVid(src)) return Promise.resolve(null);
+    var k = (src.bvid || 'av' + src.aid) + '/' + (src.p || 1);
+    if (biliMemo[k]) return biliMemo[k];
+    var f = fnOf('bili');
+    if (!f || typeof fetch !== 'function') return Promise.resolve(null);
+    var ctl = typeof AbortController === 'function' ? new AbortController() : null, tm = setTimeout(function () { if (ctl) ctl.abort(); }, 15000);
+    var o = { credentials: 'omit' }; if (f.key) o.headers = { apikey: f.key }; if (ctl) o.signal = ctl.signal;
+    var pr = fetch(f.url + '?' + (src.bvid ? 'bvid=' + encodeURIComponent(src.bvid) : 'aid=' + encodeURIComponent(src.aid)) + '&p=' + (src.p || 1), o)
+      .then(function (r) { return r.ok ? r.json() : null; }, function () { return null; })
+      .then(function (j) { clearTimeout(tm); if (!j || !j.title) { delete biliMemo[k]; return null; } return j; }, function () { clearTimeout(tm); delete biliMemo[k]; return null; });
+    biliMemo[k] = pr;
+    return pr;
+  }
+  // 拿到資料：補片名、記簡介、沒有自己的字幕就用 B 站的、記彈幕。quiet：開場前套用，不跳提示
+  function applyBili(R, j, quiet) {
+    if (!R || !j || R.info) return;
+    R.info = j;
+    var bits = [];
+    if (j.owner) bits.push('UP 主「' + j.owner + '」');
+    if (j.tname) bits.push('分區：' + j.tname);
+    if (j.part) bits.push('這一 P：' + j.part);
+    if (j.dur) bits.push('長度 ' + mmss(j.dur));
+    var d = String(j.desc || '').replace(/\s+/g, ' ').trim().replace(/[。．.！!～~\s]+$/, '');
+    if (d && d !== '-' && d !== j.title) bits.push('簡介：' + (d.length > 200 ? d.slice(0, 200) + '…' : d));
+    R.infoText = (R.autoTitle && j.title ? '片名《' + j.title + '》，' : '') + bits.join('；');
+    if (R.autoTitle && j.title) {
+      R.autoTitle = false; R.title = j.title.slice(0, 80);
+      if (!quiet) { head(); saveHist({ url: R.src.url || '', title: R.title, auto: 0, thumb: R.src.thumb || '', who: S.ch.name, at: Date.now() }); }
+    }
+    if (j.dur && !R.dur) R.dur = j.dur;
+    var got = [];
+    if ((!R.subs || !R.subs.length) && j.sub && j.sub.cues && j.sub.cues.length) { R.subs = j.sub.cues; R.subsFrom = j.sub.ai ? 'B 站自動字幕' : 'B 站字幕'; got.push(R.subsFrom); }
+    if (j.dm && j.dm.length) { R.dm = j.dm; got.push(fmtN(j.dmTotal || j.dm.length) + ' 則彈幕'); }
+    R.infoGot = ['簡介'].concat(got);
+    if (!quiet) toast(S.ch.name + ' 讀到了這部片的' + R.infoGot.join('、'));
+  }
+  function fmtN(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  // 這一段的彈幕：最近 20 秒、重複刷的排前面（同一句被很多人刷＝大家的反應）
+  function dmNear() {
+    var R = S.room; if (!R || !R.dm || !R.dm.length || R.live) return '';
+    var t = R.t, back = R.manual ? 30 : 20, cnt = {}, order = [], n = 0;
+    var lo = 0, hi = R.dm.length;
+    while (lo < hi) { var mid = (lo + hi) >> 1; if (R.dm[mid][0] < t - back) lo = mid + 1; else hi = mid; }
+    for (var i = lo; i < R.dm.length && R.dm[i][0] <= t + 1; i++) {
+      var x = String(R.dm[i][1]).trim(), key = x.replace(/[\s!！?？~～。.,，]+/g, '').replace(/(.)\1{2,}/g, '$1$1');
+      if (!key) continue; n++;
+      if (!cnt[key]) { cnt[key] = { t: x, c: 0, at: i }; order.push(key); }
+      cnt[key].c++;
+    }
+    if (!n) return '';
+    order.sort(function (a, b) { return cnt[b].c - cnt[a].c || cnt[b].at - cnt[a].at; });
+    var out = [], len = 0;
+    for (var k2 = 0; k2 < order.length && out.length < 8; k2++) { var it = cnt[order[k2]], s2 = it.t.slice(0, 30) + (it.c > 2 ? '×' + it.c : ''); if (len + s2.length > 190) break; out.push(s2); len += s2.length + 1; }
+    return (n >= 25 ? '（這段彈幕很多）' : '') + out.join('／');
+  }
+
   var B23WHY = { gone: '這個短網址已經失效了', not_bili: '這個短網址不是 B 站的影片', unknown: '找不到這個短網址是哪一部', busy: '短網址解析得太頻繁，等一下再試' };
   // → Promise<{ src }>（解析成功，src 是完整的 bilibili 來源）或 { why }（沒解析出來的原因）；永遠不會 reject
   function resolveShort(src) {
@@ -395,6 +459,8 @@
       n: 0, lastAskN: -9, userSent: 0, lastUserAt: 0, confirmed: false, hint: null, autoAt: now + 25000, screenAt: now, lastTick: now, hiddenAt: 0,
       shush: 0, markAt: 0, markKey: '', marked: false, noDuck: false, talkPause: false, noSb: lsGet('warmth.watch.bilisb', '') === 'off', reloads: 0
     };
+    if (opt.info) applyBili(R, opt.info, true);                 // 開場前就拿到的 B 站資料：開場那句就用得到
+    else if (biliVid(src)) fetchBili(src).then(function (j) { if (S.room === R && j) applyBili(R, j); });   // 晚到的：到了再補
     var h = '<div class="wt-screen" id="wtscreen"></div>' +
       '<div class="wt-fail" id="wtfail"><div><span>播放器沒動？</span><button type="button" data-w="reload">重新載入</button><button type="button" data-w="comp">改成陪看</button></div></div>' +
       '<div class="wt-bar">' +
@@ -672,6 +738,8 @@
     if (!R.live && (R.everPlayed || R.t > 0)) b.at = mmss(R.t);
     if (isNight()) b.night = true;
     if (voiceOn()) b.voice = true;
+    if (R.infoText) b.info = R.infoText;
+    var dm = dmNear(); if (dm) b.dm = dm;
     if (extra) for (var k in extra) if (extra[k] !== undefined && extra[k] !== '') b[k] = extra[k];
     return b;
   }
@@ -679,7 +747,7 @@
   function pickKind(ev) {
     var R = S.room;
     if (ev !== 'idle') return '';
-    var canSee = !!subNear() || (R.src.kind === 'file' && S.look && S.vision && !S.mock);
+    var canSee = !!subNear() || !!dmNear() || (R.src.kind === 'file' && S.look && S.vision && !S.mock);
     if (R.unanswered < 2 && R.n - R.lastAskN >= 3 && Math.random() < 0.45) { R.lastAskN = R.n; return 'ask'; }
     if (canSee && Math.random() < 0.4) return 'react';        // 看得到東西（字幕、畫面）才有短反應可言
     return 'thought';
@@ -1260,6 +1328,7 @@
       '<div class="wt-seg' + (S.talk ? '' : ' dis') + '" role="radiogroup" aria-label="搭話頻率" data-v="' + S.freq + '" id="wtseg"><i class="th" aria-hidden="true"></i>' +
       ['quiet', 'normal', 'chatty'].map(function (k) { return '<button type="button" role="radio" data-w="setfreq" data-f="' + k + '" aria-checked="' + (S.freq === k) + '"' + (S.freq === k ? ' data-first' : '') + '>' + FQ[k][0] + '</button>'; }).join('') + '</div>' +
       '<p class="wt-sdesc" id="wtsdesc"></p><p class="wt-sfoot">你在打字或說話的時候 ' + nm + ' 不會插嘴；一直沒回，' + nm + ' 會自己慢下來。</p>' +
+      (R && R.infoGot ? '<p class="wt-sfoot">' + nm + ' 讀得到這部片的' + esc(R.infoGot.join('、')) + '（B 站公開的資料；播放器裡的畫面看不到）。</p>' : '') +
       voiceRow(nm) +
       (canLook ? '<button type="button" class="wt-row" role="switch" data-w="look" aria-checked="' + S.look + '"><span><b>開口前先看一眼畫面</b><small>' + (S.mock ? '示範模式看不到畫面，設定好 AI 之後才有用。' : S.vision ? '截一張現在的畫面給 ' + nm + ' 看，看完就刪，不會留在聊天室。' : '現在用的 AI 模型不會看圖，開了也看不到。') + '</small></span><i class="wt-sw" aria-hidden="true"></i></button>' : '');
     openSheet(h, '搭話設定');
@@ -1346,17 +1415,22 @@
       else src = parse(url);
       if (!src) { toast(url.trim() ? '這看起來不是影片連結，再貼一次看看' : '貼上一個影片連結，或選一部手機裡的影片'); return; }
       if (!S.conv) { toast('還找不到和 ' + (S.ch ? S.ch.name : 'TA') + ' 的聊天室'); return; }
-      var subs = pickedSubs ? pickedSubs.cues : null, seq = ++startSeq, short = src.kind === 'bili' && src.sub === 'short', shortWhy = '', wait = (src.kind === 'yt' && !title) || short;
+      var subs = pickedSubs ? pickedSubs.cues : null, seq = ++startSeq, short = src.kind === 'bili' && src.sub === 'short', shortWhy = '', wait = (src.kind === 'yt' && !title) || short || biliVid(src);
       if (wait) {                                              // 等 YouTube 回片名（最多 4 秒）或短網址解析：整個準備畫面先鎖住，按鈕說「準備中」
         root.classList.add('busy'); b.disabled = true;
         var lb = b.querySelector('span'); if (lb) lb.textContent = '準備中…';
       }
-      (!wait ? Promise.resolve({}) : short ? resolveShort(src) : ytMeta(src.id)).then(function (d) {
+      (!wait ? Promise.resolve({}) : short ? resolveShort(src) : src.kind === 'yt' ? ytMeta(src.id) : Promise.resolve({})).then(function (d) {
         if (seq !== startSeq) return;                          // 這次「開始」已經作廢（離開了、或開了別場）
         if (short) { if (d && d.src) src = d.src; else shortWhy = (d && d.why) || ''; d = {}; }
+        // B 站影片：等一下簡介與片名（最多 4 秒），開場那句才說得到內容；晚到的開場後再補
+        return (biliVid(src) ? Promise.race([fetchBili(src), new Promise(function (ok) { setTimeout(function () { ok(null); }, 4000); })]) : Promise.resolve(null)).then(function (info) { return { d: d, info: info }; });
+      }).then(function (x) {
+        if (!x || seq !== startSeq) return;
+        var d = x.d;
         pickedFile = null;
         var t = title || (d && d.title) || (src.kind === 'yt' ? '' : src.title) || '';
-        startRoom(src, t || (src.kind === 'yt' ? 'YouTube 影片' : src.kind === 'bili' ? (src.sub === 'live' ? 'bilibili 直播' : 'bilibili 影片') : '一部影片'), note, { autoTitle: !t, by: (d && d.author_name) || '', subs: subs });
+        startRoom(src, t || (src.kind === 'yt' ? 'YouTube 影片' : src.kind === 'bili' ? (src.sub === 'live' ? 'bilibili 直播' : 'bilibili 影片') : '一部影片'), note, { autoTitle: !t, by: (d && d.author_name) || '', subs: subs, info: x.info });
         if (shortWhy && S.room && S.room.src === src) { S.room.compWhy = shortWhy; renderScreen(); }
       });
     }
@@ -1423,5 +1497,5 @@
   // 一起看的時候，TA 的回覆就在畫面上，不用再跳通知
   window.__wosViewingConv = function () { return S.room && S.conv ? S.conv.id : null; };
   // 給測試用：看得到狀態、可以把下一次開口提前（不影響平常使用）
-  window.__wt = { resolveShort: resolveShort, addMsg: addMsg, S: S, parse: parse, describe: describe, parseSubs: parseSubs, decodeSub: decodeSub, biliEmbed: biliEmbed, sayText: sayText, showText: showText, unTypo: unTypo, gap: gap, demoLine: demoLine, soon: function (ms) { var R = S.room; if (R) { R.lastAct = Date.now() - R.gapMs + (ms || 0); R.holdUntil = 0; } }, VO: VO };
+  window.__wt = { resolveShort: resolveShort, fetchBili: fetchBili, dmNear: dmNear, addMsg: addMsg, S: S, parse: parse, describe: describe, parseSubs: parseSubs, decodeSub: decodeSub, biliEmbed: biliEmbed, sayText: sayText, showText: showText, unTypo: unTypo, gap: gap, demoLine: demoLine, soon: function (ms) { var R = S.room; if (R) { R.lastAct = Date.now() - R.gapMs + (ms || 0); R.holdUntil = 0; } }, VO: VO };
 })();
