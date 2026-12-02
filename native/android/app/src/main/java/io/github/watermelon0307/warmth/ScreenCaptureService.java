@@ -314,6 +314,13 @@ public class ScreenCaptureService extends Service {
         }
     }
 
+    /** 她把餘溫從最近使用的 App 滑掉：頁面不在了，畫面沒人接，就停 */
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        if (watching) finish();
+        super.onTaskRemoved(rootIntent);
+    }
+
     @Override
     public void onDestroy() {
         if (watching || projection != null) {

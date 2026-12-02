@@ -81,6 +81,13 @@ public class WarmthDevicePlugin extends Plugin {
         Hub.appVisible = false;
     }
 
+    /** 她把餘溫從最近使用的 App 裡滑掉：頁面不在了，一起看的畫面沒有人接，就停掉（不在背景白白錄螢幕） */
+    @Override
+    protected void handleOnDestroy() {
+        Activity a = getActivity();
+        if (a != null && a.isFinishing() && ScreenCaptureService.watching) ScreenCaptureService.command(getContext(), ScreenCaptureService.ACTION_STOP);
+    }
+
     @Override
     protected void handleOnNewIntent(Intent intent) {
         if (intent == null) return;
