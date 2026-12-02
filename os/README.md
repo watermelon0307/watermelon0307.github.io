@@ -148,8 +148,9 @@
   其他網站用「外部播放」只負責聊。聊天走真的對話：後端新增動作 `watch_start`／`watch_tick`（播放中安靜一陣子讓 TA 自然開口，不新增使用者訊息）／`watch_end`。
   TA 的回覆會念出來（瀏覽器語音，依角色 `data.voice`），念的時候影片音量自動壓低。入口：聊天室快捷鈕「🎬 一起看影片」。
   其他畫面可以定義 `window.__wosViewingConv()` 告訴靈動島「我正在看這段聊天」，就不會再跳那段聊天的通知。
-- 官方角色 30 位（`index.html` 內的 official-characters 資料）：原本 6 位照舊自動加入；新增 24 位（現代都市 10、古風 7、幻想 4、科幻 3）標 `library: true`，
+- 官方角色 31 位（`index.html` 內的 official-characters 資料）：原本 6 位照舊自動加入；新增 24 位（現代都市 10、古風 7、幻想 4、科幻 3）標 `library: true`，
   只出現在角色庫，使用者按「認識 TA」才加入（`POST /api/officials/:id/add`）。角色之間 66 條關係在 `wosLibRel`，兩邊都加入後自動建立。
+  第 31 位韓瑞俊（`official_hanseojun`，首爾的底片攝影師）是使用者自己給的人設，聲音用她給的 ElevenLabs Voice ID；也收在角色庫。之後要加角色：把 JSON 放進暫存區的 `chars/`，跑 `patch-official.py`（交接包裡有）。
   古風 7 位共用的世界規則：雲州的「傳字鏡」經玄月山靈泉裡的「泉中匣」中繼，和新霓市的手機互通（只能傳字、聲音、照片；朔月那晚收不到）。頭像在 `avatars/`。
 - `RoundTable.html`＋`roundtable*.js`／`roundtable.css`：圓桌會議（大廳、四步建立、會議室五種視圖、觀點地圖、WARMTH ARCHIVE 成果與封存、紀錄、收藏）。localStorage `warmth.roundtable.*`。
 - `Werewolf.html`＋`werewolf-engine.js`（規則引擎 `window.WWEngine`）／`werewolf-ai.js`（AI 玩家 `window.WWAI`，只拿得到自己該知道的資訊）／`werewolf.js`（介面）／`werewolf-sfx.js`／`werewolf.css`。
