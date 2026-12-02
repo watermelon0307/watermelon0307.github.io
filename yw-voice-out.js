@@ -29,9 +29,12 @@
    有顯示控制列的 <audio>、標了 data-yw-voice-out="off" 或用 YWVoiceOut.ignore(el) 排除的元素。
    App 配樂的壓低照舊：配樂（os/ost.js）看的是各畫面裡那個元素的 playing／pause／ended 事件與 paused 狀態，這些都有照發。
 
-   順便處理的兩件事
-   ・系統朗讀也要先啟動：iPhone／iPad 上每個畫面（iframe）有自己的 speechSynthesis，第一次要在手勢裡說過話，之後不在手勢裡的
-     朗讀才出得了聲。使用者第一次點某個畫面時，這裡替它說一句無聲的（瀏覽器聲音的角色、主持人、雲端失敗時的退路才不會整場沒聲音）。
+   順便處理的幾件事
+   ・系統朗讀也要先啟動：iPhone／iPad 上每個視窗（最上層與每個 iframe）有自己的 speechSynthesis，第一次要在手勢裡說過話，之後
+     不在手勢裡的朗讀才出得了聲。使用者點畫面時，這裡替還沒啟動的視窗說一句無聲的（瀏覽器聲音的角色、主持人、雲端失敗時的退路
+     才不會整場沒聲音）。那一句有沒有被平台收下會確認；沒收下（例如滑動後放開手指不算手勢）就留到下一次點擊再試。
+   ・要唸的字先清乾淨（YWVoiceOut.clean）：（輕笑）、*嘆氣*、【小聲】、[chuckles]、[[sing:…]]、<break>、表情符號這些是寫給畫面看的，
+     不是台詞。speak() 送去合成前會清；各畫面（iframe）交給系統朗讀的字也會先清（包在那個畫面的 speechSynthesis.speak 上）。
    ・YWVoiceOut.speak({ text, characterId, owner })：給「本來只會用系統朗讀」的畫面（狼人殺）用角色的雲端聲音說話。
      回報 'played'／'stopped'／'none'；'none'＝這個角色沒有雲端聲音或沒成功，呼叫端照舊用系統朗讀。
      owner 傳呼叫的那個 window：那個畫面被收起來或關掉時會自己停，收著的時候也不會開口。
@@ -39,8 +42,11 @@
    聲音設定的前提（這個檔不會變出聲音）：角色的聲音要設成雲端供應商（ElevenLabs／Fish／OpenAI）而且填了金鑰，後端的 /api/tts 才會回音檔；
    設成「瀏覽器」或沒填金鑰時，各畫面本來就是用這台裝置的系統朗讀。
 
-   驗證方式：這裡沒有實機，是用模擬 WebKit 規則的測試環境驗的（手勢後 1 秒外的 play() 一律拒絕、只有在手勢裡出過聲的那一台播放器可以再播）。
-   想在實機上看狀況：在主控台執行 YWVoiceOut.stats()（blocked＝被平台擋的次數、rescued＝接手成功、failed＝接不住而退回原本的拒絕）。 */
+   驗證方式：這裡沒有實機，是用模擬 WebKit 規則的測試環境驗的（手勢只在事件處理的當下算數、只有在手勢裡出過聲的那一台播放器可以再播、
+   系統朗讀每個視窗各自解鎖）。
+   想在實機上看狀況（iPhone／iPad 的瀏覽器沒有主控台）：網址後面加 ?voicecheck 再開一次，畫面下方會出現一張小卡，寫著
+   被擋／接手／接不住的次數，可以按「複製」把細節貼出來；按 × 就關掉，平常完全不會出現。有主控台的話是 YWVoiceOut.stats()
+   （blocked＝被平台擋的次數、rescued＝接手成功、failed＝接不住而退回原本的拒絕、early＝還沒點過畫面就被擋的，不算接不住）。 */
 (function () {
   'use strict';
   if (window.YWVoiceOut) return;
@@ -48,6 +54,7 @@
   var TP = window.HTMLMediaElement && window.HTMLMediaElement.prototype;
   if (!TP || typeof TP.play !== 'function') return;
 
+  var VERSION = '1.1.0';
   var MARK = '__ywVoHook';        // 這個原型／文件已經掛上了
   var KEY = '__ywVo';             // 元素上：正在代播的狀態
   var POOL = 4;                   // 預先啟動的播放器數量（同時代播的上限）
@@ -55,8 +62,10 @@
   var HOLD_MS = 30000;            // 被系統暫停（來電、切到背景）後，播放器先留這麼久，等系統自己接著播
   var SPEAK_MS = 200000;          // speak() 的保險逾時
   var GEST = ['pointerup', 'touchend', 'mouseup', 'click', 'keydown'];
-  // 啟動系統朗讀只挑每個瀏覽器都算「使用者操作」的事件：不算的話那一句會被默默丟掉，沒辦法知道要不要重試
+  // 啟動系統朗讀只在這幾種事件試。touchend 不一定算手勢（滑動後放開的不算）：所以每次都確認那一句有沒有被收下，沒有就下次再試
   var SPEECH_GEST = { touchend: 1, click: 1, keydown: 1 };
+  var SPEECH_SURE = 2;            // click 一定是手勢：在 click 裡試過這麼多次就當作啟動了（有的平台不回報成功）
+  var SPEECH_TRIES = 8;           // 一個視窗最多試這麼多次
   // 0.1 秒的無聲音檔（8000 Hz、8 位元單聲道，800 個 0x80；真的有聲音資料，播得起來）
   var SILENT = (function () {
     var n = 800, b = new Uint8Array(44 + n), dv = new DataView(b.buffer), i, s = '';
@@ -69,6 +78,8 @@
     return 'data:audio/wav;base64,' + btoa(s);
   })();
   var IOS = /iP(hone|ad|od)/.test(navigator.platform || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || /iPhone|iPad|iPod/.test(navigator.userAgent || '');
+  // Apple 的瀏覽器核心（含 Mac 上的 Safari）預設都會擋「不在手勢裡的有聲播放」
+  var APPLE = IOS || /Apple/.test(navigator.vendor || '');
 
   // 最上層原本的方法：代播用的播放器直接用這些，不經過任何包裝
   var nPlay = TP.play, nPause = TP.pause, nLoad = TP.load;
@@ -77,8 +88,10 @@
   var live = [];                  // 正在代播（或等著開始）的狀態
   var speaks = [];                // speak() 進行中的
   var parked = typeof WeakSet === 'function' ? new WeakSet() : { add: function () {}, has: function () { return false; }, 'delete': function () {} };   // 被外殼收起來的畫面（wos:park）
-  var armed = IOS;                // 要不要在手勢裡預先啟動播放器：iPhone／iPad 一開始就要；其他瀏覽器等真的被擋過一次才開始
-  var S = { blocked: 0, rescued: 0, failed: 0, ended: 0, stopped: 0, primed: 0, log: [] };
+  // 要不要在手勢裡預先啟動播放器：Apple 的瀏覽器一開始就要（等被擋過才啟動的話，自動輪流發言的會議開始後使用者不再點畫面，
+  // 整場都接不住）；其他瀏覽器等真的被擋過一次才開始
+  var armed = APPLE;
+  var S = { blocked: 0, rescued: 0, failed: 0, early: 0, ended: 0, stopped: 0, primed: 0, warmed: 0, log: [] };
 
   function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
   function desc(o, k) { try { return Object.getOwnPropertyDescriptor(o, k) || null; } catch (e) { return null; } }
@@ -107,7 +120,7 @@
     var a = document.createElement('audio');   // 不用 new Audio()：最上層的 Audio 被音樂面板包過（會接上音波分析）
     a.preload = 'auto';
     try { a.setAttribute('playsinline', ''); } catch (e) { /* 略過 */ }
-    var p = { el: a, ok: false, priming: false, st: null, gen: 0, heldAt: 0, holdT: 0 };
+    var p = { el: a, ok: false, ever: false, priming: false, st: null, gen: 0, heldAt: 0, holdT: 0 };   // ever＝曾經真的播成功過
     a.addEventListener('playing', function () {
       var st = p.st; if (!st) return;
       if (st.mode === 'loading') started(st);
@@ -134,29 +147,47 @@
     try { a.muted = false; a.volume = 1; a.loop = false; a.src = SILENT; pr = nPlay.call(a); } catch (e) { pr = null; }
     if (!pr || typeof pr.then !== 'function') { p.priming = false; return; }
     p.ok = true;   // WebKit 在手勢裡呼叫 play() 的當下就解除限制；真的被拒絕再改回來
-    pr.then(function () { p.priming = false; S.primed++; }, function (e) {
+    pr.then(function () { p.priming = false; p.ever = true; S.primed++; }, function (e) {
       p.priming = false;
       if (p.gen === g && e && e.name === 'NotAllowedError') p.ok = false;   // 這個事件不算手勢：同一下點擊的下一個事件再試
     });
   }
-  // 系統朗讀也一樣要先啟動：iPhone／iPad 上每個畫面（iframe）有自己的 speechSynthesis，第一次要在手勢裡說過話，
-  // 之後不在手勢裡的朗讀才出得了聲（瀏覽器聲音的角色、主持人、雲端聲音失敗時的退路）。最上層的由音樂面板（yw-audio.js）負責。
-  var speechWins = [];
-  function warmSpeech() {
-    while (speechWins.length) {
-      var w = speechWins.pop();
-      try {
-        var SS = w.speechSynthesis, U = w.SpeechSynthesisUtterance;
-        if (!SS || !U || SS.speaking || SS.pending) continue;   // 已經在說話：那個畫面自己啟動過了
-        var u = new U(' ');
-        u.volume = 0;
-        SS.speak(u);
-      } catch (e) { /* 那個畫面已經關掉 */ }
+  // 系統朗讀也一樣要先啟動：iPhone／iPad 上每個視窗（最上層與每個 iframe）有自己的 speechSynthesis，第一次要在手勢裡說過話，
+  // 之後不在手勢裡的朗讀才出得了聲（瀏覽器聲音的角色、主持人、雲端聲音失敗時的退路）。
+  // 最上層也算：音樂面板與通話各自會啟動一次，但它們把程式發的點擊也當成手勢（新帳號開機時外殼會自己按「跳過教學」），
+  // 那一次其實被擋掉、之後不再試——所以這裡一起顧。重複說一句無聲的沒有壞處。
+  var speechWins = [];            // { win, doc, tries, sure, done }
+  function wantSpeech(win, doc) {
+    if (!IOS) return;
+    for (var i = speechWins.length - 1; i >= 0; i--) { if (speechWins[i].win === win) { if (speechWins[i].doc === doc) return; speechWins.splice(i, 1); } }   // 同一個視窗換了頁：重新來
+    speechWins.push({ win: win, doc: doc, tries: 0, sure: 0, done: false });
+  }
+  function warmOne(r, sure) {
+    try {
+      var w = r.win, SS = w.speechSynthesis, U = w.SpeechSynthesisUtterance;
+      if (w.document !== r.doc || !SS || !U) { r.done = true; return; }   // 那一頁已經不在了、或這個瀏覽器沒有系統朗讀
+      if (SS.speaking || SS.pending) { r.done = true; S.warmed++; return; }   // 已經有話排進去了：被擋的那種根本排不進去，所以這個視窗啟動過了
+      var u = new U(' ');
+      u.volume = 0;
+      var ok = function () { if (!r.done) { r.done = true; S.warmed++; } };
+      u.onstart = ok; u.onend = ok;
+      u.onerror = function (ev) { if (!ev || ev.error !== 'not-allowed') ok(); };   // 被取消、被插話也算收下了；只有「不允許」才是沒啟動
+      r.tries++; if (sure) r.sure++;
+      SS.speak(u);
+      if (SS.speaking || SS.pending) ok();   // 排進去了＝平台收下了（被擋的話這一句會被直接丟掉）
+      else if (r.sure >= SPEECH_SURE || r.tries >= SPEECH_TRIES) r.done = true;
+    } catch (e) { r.done = true; }   // 那個畫面已經關掉
+  }
+  function warmSpeech(sure) {
+    for (var i = speechWins.length - 1; i >= 0; i--) {
+      var r = speechWins[i];
+      if (!r.done) warmOne(r, sure);
+      if (r.done) speechWins.splice(i, 1);
     }
   }
   function onGesture(e) {
     if (e && e.isTrusted === false) return;   // 程式自己發的點擊解不了限制
-    if (IOS && speechWins.length && (!e || SPEECH_GEST[e.type])) warmSpeech();
+    if (IOS && speechWins.length && (!e || SPEECH_GEST[e.type])) warmSpeech(!!e && e.type === 'click');
     if (!armed) return;
     while (pool.length < POOL) mkPlayer();
     for (var i = 0; i < pool.length; i++) prime(pool[i]);
@@ -174,7 +205,9 @@
       var held = pool.filter(function (p) { return p.ok && p.st && p.st.mode === 'held' && st.tried.indexOf(p) < 0; }).sort(function (x, y) { return x.heldAt - y.heldAt; })[0];
       if (held) { park(held.st); pick = held; }
     }
-    if (!pick) pick = free[0] || null;   // 最後才試還沒啟動過的（多半會被拒絕，那就把原本的拒絕丟回去）
+    // 最後才試「曾經啟動成功、後來被平台拒絕過一次」的（例如頁面在背景時被拒絕，回到前景不用再點就能恢復）。
+    // 從來沒啟動過的不試：一定被拒絕，只是白白多載入幾次音檔、多被擋幾次
+    if (!pick) pick = free.filter(function (p) { return p.ever; })[0] || null;
     if (pick) st.tried.push(pick);
     return pick;
   }
@@ -245,6 +278,14 @@
   function rescue(win, N, el, err) {
     S.blocked++;
     armed = true;   // 這個瀏覽器真的會擋：之後每次點畫面都把播放器啟動好
+    if (!pool.some(function (p) { return p.ok || p.ever; })) {
+      // 還沒有任何一台被啟動過（使用者還沒點過畫面）：接不住，原本的拒絕原樣丟回去。這種另外計，不算「接不住」——
+      // 例如開機時別的模組用程式發的點擊去解鎖自己的播放器，那不是哪一句台詞沒唸出來
+      S.early++;
+      S.log.push({ at: Date.now(), page: pageOf(win), src: srcOf(el, N).slice(0, 5), what: 'early', ms: 0 });
+      if (S.log.length > 30) S.log.shift();
+      return (win.Promise || Promise).reject(err);
+    }
     var st = { el: el, win: win, N: N, err: err, mode: 'loading', p: null, tried: [], guard: 0, dur: NaN, pos: 0, t0: Date.now(), src: srcOf(el, N), attr: attrOf(el, N), onVol: null, onRate: null, res: null, rej: null, promise: null };
     try { st.pos = +N.currentTime.get.call(el) || 0; } catch (e) { st.pos = 0; }
     st.promise = new (win.Promise || Promise)(function (res, rej) { st.res = res; st.rej = rej; });
@@ -278,6 +319,7 @@
   function started(st) {
     if (st.mode !== 'loading') return;
     st.mode = 'playing'; clearTimeout(st.guard);
+    if (st.p) { st.p.ok = true; st.p.ever = true; }
     S.rescued++; note(st, 'rescued');
     if (!aliveEl(st.el)) { kill(st); return; }
     if (fire(st, 'play')) fire(st, 'playing');
@@ -367,6 +409,44 @@
     speaks.slice().forEach(function (h) { if (h.owner === win) h.stop(); });
   }
 
+  // ---------- 要唸的字先清乾淨 ----------
+  // 寫給畫面看的東西不是台詞：（輕笑）、*嘆氣*、【小聲】、[chuckles]、[[sing:…]]、<break time="1s"/>、表情符號。
+  // 系統朗讀會把它們照唸；雲端聲音裡只有少數模型認得方括號的英文語氣標記（ElevenLabs v3 之後），其他的也會照唸。
+  // （…）那一條跟後端送去合成前的規則一樣（40 個字以內才當成舞台指示）。
+  var RX_EMOJI;
+  try { RX_EMOJI = new RegExp('[\\p{Extended_Pictographic}\\u{FE0F}\\u{200D}\\u{1F3FB}-\\u{1F3FF}]', 'gu'); }
+  catch (e) { RX_EMOJI = /[\u2600-\u27BF\uFE0F\u200D]|[\uD83C-\uD83E][\uDC00-\uDFFF]/g; }   // 很舊的瀏覽器不認 \p{…}
+  /** clean(text, { tags? })：回傳只剩「要唸出來的字」。tags: true＝留著方括號的英文語氣標記（只給認得它的聲音模型用） */
+  function clean(text, o) {
+    var s = String(text == null ? '' : text), keep = !!(o && o.tags);
+    s = s.replace(/\[\[[^\]]*\]\]/g, ' ')                            // [[sing:…]] 這類控制標記
+      .replace(/<#[\d.]+#>/g, ' ').replace(/<\/?[A-Za-z][^<>\n]{0,60}>/g, ' ')   // 停頓標記
+      .replace(/\*\*([^*\n]{1,80})\*\*/g, '$1')                      // **強調**：字留著
+      .replace(/\*[^*\n]{1,40}\*/g, ' ')                              // *動作*
+      .replace(/[（(][^（()）\n]{0,40}[）)]/g, ' ')                      // （舞台指示）
+      .replace(/【[^【】\n]{0,20}】/g, ' ')                              // 【小聲】
+      .replace(/\[[^\[\]\n]{1,30}\]/g, function (m) { return keep && /^\[[A-Za-z][A-Za-z ,.'’-]*\]$/.test(m) ? m : ' '; })   // [chuckles]、[笑]
+      .replace(RX_EMOJI, '')
+      .replace(/[*`]+/g, ' ').replace(/(^|\n)\s*#+\s*/g, '$1')         // 落單的星號、反引號、標題記號
+      .replace(/[~～]+/g, '～').replace(/\s+/g, ' ')
+      .replace(/^[\s，、。；：,.;:]+/, '');                               // 拿掉開頭的標記之後剩下的標點
+    return s.trim();
+  }
+  // 各畫面交給系統朗讀的字：先清一次。整句清完什麼都不剩的（只有舞台指示）照原樣，不去動它——
+  // 空的一句在有些平台不會回報「唸完了」，那個畫面會卡著等。無聲的那一句（啟動用）不碰。最上層的不包：通話與唱歌各自處理。
+  function patchSpeechText(win) {
+    try {
+      var SS = win.speechSynthesis;
+      if (!SS || own(SS, MARK) || typeof SS.speak !== 'function') return;
+      var orig = SS.speak;
+      SS.speak = function (u) {
+        try { if (u && u.volume !== 0 && typeof u.text === 'string') { var c = clean(u.text); if (c && c !== u.text) u.text = c; } } catch (e) { /* 略過 */ }
+        return orig.apply(SS, arguments);
+      };
+      Object.defineProperty(SS, MARK, { value: true });
+    } catch (e) { /* 略過 */ }
+  }
+
   // ---------- 掛到每個同源視窗 ----------
   function patch(win, MP) {
     var N = { play: MP.play, pause: MP.pause, load: MP.load, src: desc(MP, 'src'), currentTime: desc(MP, 'currentTime'), duration: desc(MP, 'duration') };
@@ -414,13 +494,16 @@
       if (!own(doc, MARK)) {
         Object.defineProperty(doc, MARK, { value: true });
         GEST.forEach(function (t) { doc.addEventListener(t, onGesture, true); });
+        if (win === window) wantSpeech(win, doc);
         if (win !== window) {
+          patchSpeechText(win);
           parked['delete'](win);
           win.addEventListener('pagehide', function () { gone(win); });
           // 被外殼收起來（還留著、沒關）：這個畫面用 speak() 說到一半的話要停，收著的時候也不再開口
           win.addEventListener('wos:park', function () { parked.add(win); speaks.slice().forEach(function (h) { if (h.owner === win) h.stop(); }); });
           win.addEventListener('wos:unpark', function () { parked['delete'](win); });
-          if (IOS && speechWins.indexOf(win) < 0) { var href = ''; try { href = win.location.href; } catch (e2) { href = ''; } if (href && href !== 'about:blank') speechWins.push(win); }
+          var href = ''; try { href = win.location.href; } catch (e2) { href = ''; }
+          if (href && href !== 'about:blank') wantSpeech(win, doc);
         }
       }
     } catch (e) { /* 略過 */ }
@@ -445,32 +528,38 @@
     ducking = Math.max(0, ducking + (on ? 1 : -1));
     try { var O = window.WarmthOST; if (O && O.duck) O.duck('voiceout', ducking > 0, 0.16); } catch (e) { /* 略過 */ }
   }
-  /** speak({ text, characterId, voice?, volume?, owner?（呼叫的那個視窗：它關掉就停）, onstart? })
-      → { done: Promise<'played'｜'none'｜'stopped'>, stop() }；'none'＝這個角色沒有雲端聲音或沒成功，呼叫端照舊用系統朗讀 */
+  /** speak({ text, characterId, voice?, volume?, owner?（呼叫的那個視窗：它關掉就停）, onstart?, tags? })
+      → { done: Promise<'played'｜'none'｜'stopped'>, stop() }；'none'＝這個角色沒有雲端聲音或沒成功，呼叫端照舊用系統朗讀。
+      text 會先用 clean() 清過（tags: true＝留著方括號的英文語氣標記）；清完沒有字可唸（整句都是舞台指示）回報 'played' */
   function speak(o) {
     o = o || {};
-    var text = String(o.text == null ? '' : o.text).trim().slice(0, 600), id = o.characterId;
-    var h = { owner: o.owner || null, stopped: false, el: null, url: '', guard: 0, ducked: false, settle: null, stop: null };
+    var raw = String(o.text == null ? '' : o.text).trim(), text = clean(raw, { tags: !!o.tags }).slice(0, 600), id = o.characterId;
+    var h = { owner: o.owner || null, stopped: false, el: null, url: '', guard: 0, ducked: false, settle: null, stop: null, ac: null };
     var done = new Promise(function (resolve) {
       var settled = false, startedAt = 0;
       h.settle = function (r) {
         if (settled) return; settled = true;
         remove(speaks, h); clearTimeout(h.guard);
+        if (h.ac) { try { h.ac.abort(); } catch (e) { /* 略過 */ } h.ac = null; }   // 語音還在做就被停掉：請求一起取消，不用白做
         if (h.ducked) { h.ducked = false; duckOst(false); }
         if (h.el) { try { h.el.onended = h.el.onerror = null; h.el.pause(); h.el.removeAttribute('src'); h.el.load(); } catch (e) { /* 略過 */ } }
         if (h.url) { try { URL.revokeObjectURL(h.url); } catch (e) { /* 略過 */ } }
         resolve(r);
       };
-      if (!text || !id) { h.settle('none'); return; }
+      if (!raw || !id) { h.settle('none'); return; }
       if (h.owner && (parked.has(h.owner) || !ownerAlive(h.owner))) { h.settle('stopped'); return; }   // 那個畫面已經被收起來或關掉：不開口
+      if (!text) { h.settle('played'); return; }   // 整句都是舞台指示：沒有要唸的字（回報「唸完了」，呼叫端才不會拿原文去給系統朗讀）
       speaks.push(h);
-      var body = { text: text, characterId: id };
+      var body = { text: text, characterId: id }, req = { method: 'POST', headers: { 'Content-Type': 'application/json' } };
       if (o.voice && typeof o.voice === 'object') body.voice = o.voice;
-      window.fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (res) {
+      req.body = JSON.stringify(body);
+      try { if (typeof AbortController === 'function') { h.ac = new AbortController(); req.signal = h.ac.signal; } } catch (e) { h.ac = null; }
+      window.fetch('/api/tts', req).then(function (res) {
         if (settled) return null;
         if (!res || res.status !== 200) { h.settle('none'); return null; }
         return res.blob();
       }).then(function (blob) {
+        h.ac = null;   // 音檔已經拿到：之後不用取消請求
         if (!blob || settled) return;
         var a = document.createElement('audio');
         h.url = URL.createObjectURL(blob); h.el = a;
@@ -490,8 +579,93 @@
     return { done: done, stop: h.stop };
   }
 
+  // ---------- 聲音檢查（網址帶 ?voicecheck 才出現；iPhone／iPad 的瀏覽器沒有主控台，用這個看狀況） ----------
+  var CHECK_KEY = 'yw.voicecheck', checkEl = null, checkT = 0;
+  function ready() { var n = 0; for (var i = 0; i < pool.length; i++) if (pool[i].ok) n++; return n; }
+  function verdict() {
+    if (S.failed > 0) return '有 ' + S.failed + ' 句沒接住，退回了系統語音';
+    if (S.rescued > 0) return '正常：被擋的都改用角色的聲音播出了';
+    if (!armed) return '這個瀏覽器沒有擋過角色的聲音';
+    if (!ready()) return '先點一下畫面，再開一場有朗讀的會議';
+    return '準備好了。開一場有朗讀的會議再回來看';
+  }
+  function report() {   // 給「複製」用的整段文字
+    var waiting = speechWins.filter(function (r) { return !r.done; }).map(function (r) { return pageOf(r.win) || '?'; });
+    var lines = ['餘溫 聲音檢查 ' + VERSION, verdict(),
+      '被擋 ' + S.blocked + '｜接手 ' + S.rescued + '｜接不住 ' + S.failed + '｜還沒點畫面時 ' + S.early,
+      '播放器 ' + ready() + '/' + POOL + ' 就緒（' + pool.map(function (p) { return (p.ok ? 'ok' : p.ever ? 'was-ok' : 'locked') + (p.st ? ':' + p.st.mode : ''); }).join(' ') + '）',
+      '系統朗讀：已啟動 ' + S.warmed + ' 個畫面' + (waiting.length ? '，還沒啟動 ' + waiting.join('、') : ''),
+      '播完 ' + S.ended + '｜被停 ' + S.stopped + '｜正在播 ' + live.length,
+      '最近：' + (S.log.slice(-8).map(function (x) { return x.page + ' ' + x.what + ' ' + x.ms + 'ms'; }).join('；') || '（沒有）'),
+      (IOS ? 'iOS/iPadOS' : APPLE ? 'Apple' : 'other') + '｜' + String(navigator.userAgent || '').slice(0, 160)];
+    return lines.join('\n');
+  }
+  function copyText(t) {
+    try { if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t).then(function () { return true; }, function () { return oldCopy(t); }); } catch (e) { /* 換舊的做法 */ }
+    return Promise.resolve(oldCopy(t));
+  }
+  function oldCopy(t) {
+    var ta = document.createElement('textarea'), ok = false;
+    ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-999px;top:0;opacity:0';
+    document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+  function checkPaint() {
+    if (!checkEl) return;
+    var q = function (k) { return checkEl.querySelector('[data-k="' + k + '"]'); };
+    q('v').textContent = verdict();
+    q('b').textContent = S.blocked; q('r').textContent = S.rescued; q('f').textContent = S.failed;
+    q('p').textContent = ready() + '/' + POOL;
+    checkEl.setAttribute('data-state', S.failed > 0 ? 'warn' : S.rescued > 0 ? 'ok' : 'idle');
+  }
+  function checkOpen() {
+    if (checkEl || !document.body) return;
+    var css = '#ywVoCheck{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);transform:translateX(-50%);z-index:2147483000;box-sizing:border-box;' +
+      'width:min(calc(100vw - 24px),372px);display:flex;align-items:center;gap:4px;padding:12px 6px 12px 18px;border-radius:20px;color:#E8EDF6;' +
+      'font:400 12.5px/1.5 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased;' +
+      'background:rgba(19,27,43,.78);-webkit-backdrop-filter:blur(22px) saturate(130%);backdrop-filter:blur(22px) saturate(130%);' +
+      'box-shadow:inset 0 0 0 1px rgba(174,200,245,.2),inset 0 1px 0 rgba(226,239,255,.08),0 20px 50px -20px rgba(0,0,0,.8);animation:ywVoIn .42s cubic-bezier(.22,1,.36,1) both}' +
+      '#ywVoCheck::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:2px;border-radius:2px;background:#9AAAC3;opacity:.7;transition:background .3s,box-shadow .3s}' +
+      '#ywVoCheck[data-state="ok"]::before{background:#AEC8F5;box-shadow:0 0 12px #AEC8F5}#ywVoCheck[data-state="warn"]::before{background:#CDB58A;box-shadow:0 0 12px #CDB58A}' +
+      '#ywVoCheck .t{flex:1;min-width:0}#ywVoCheck .e{font-size:10px;letter-spacing:.24em;color:#9AAAC3}#ywVoCheck .v{margin-top:1px;font-size:13px;color:#E8EDF6}' +
+      '#ywVoCheck .n{margin-top:3px;font-size:11.5px;color:#9AAAC3;font-variant-numeric:tabular-nums}#ywVoCheck .n b{font-weight:500;color:#E8EDF6;margin:0 8px 0 3px}' +
+      '#ywVoCheck button{all:unset;box-sizing:border-box;flex:none;min-width:44px;height:44px;padding:0 8px;display:grid;place-items:center;border-radius:14px;color:#9AAAC3;font:inherit;font-size:12px;letter-spacing:.08em;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color .2s,background .2s}' +
+      '#ywVoCheck button:active{background:rgba(174,200,245,.1);color:#E8EDF6}#ywVoCheck button:focus-visible{outline:1.5px solid #AEC8F5;outline-offset:-3px}' +
+      '#ywVoCheck svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round}' +
+      '@keyframes ywVoIn{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}' +
+      '@media (prefers-reduced-motion:reduce){#ywVoCheck{animation:none}#ywVoCheck::before,#ywVoCheck button{transition:none}}';
+    var st = document.createElement('style'); st.id = 'ywVoCheckCss'; st.textContent = css;
+    var el = document.createElement('div'); el.id = 'ywVoCheck'; el.setAttribute('role', 'status'); el.setAttribute('data-state', 'idle');
+    el.innerHTML = '<div class="t"><div class="e">聲音檢查</div><div class="v" data-k="v"></div>' +
+      '<div class="n">被擋<b data-k="b">0</b>接手<b data-k="r">0</b>接不住<b data-k="f">0</b>播放器<b data-k="p">0/4</b></div></div>' +
+      '<button type="button" data-a="copy" aria-label="複製檢查結果">複製</button>' +
+      '<button type="button" data-a="close" aria-label="關掉聲音檢查"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>';
+    el.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('button') : null; if (!b) return;
+      if (b.getAttribute('data-a') === 'close') { checkClose(); return; }
+      Promise.resolve(copyText(report())).then(function (ok) { b.textContent = ok ? '已複製' : '複製不了'; setTimeout(function () { b.textContent = '複製'; }, 1600); });
+    });
+    (document.head || document.documentElement).appendChild(st); document.body.appendChild(el);
+    checkEl = el; checkPaint();
+    checkT = setInterval(checkPaint, 1000);
+    try { sessionStorage.setItem(CHECK_KEY, '1'); } catch (e) { /* 略過 */ }
+  }
+  function checkClose() {
+    clearInterval(checkT); checkT = 0;
+    if (checkEl) { try { checkEl.parentNode.removeChild(checkEl); } catch (e) { /* 略過 */ } checkEl = null; }
+    var st = document.getElementById('ywVoCheckCss'); if (st && st.parentNode) st.parentNode.removeChild(st);
+    try { sessionStorage.removeItem(CHECK_KEY); } catch (e) { /* 略過 */ }
+  }
+  function checkWanted() {
+    try { if (/[?&]voicecheck(?:[=&]|$)/i.test(location.search)) return true; } catch (e) { /* 略過 */ }
+    try { return sessionStorage.getItem(CHECK_KEY) === '1'; } catch (e2) { return false; }
+  }
+
   // ---------- 接上外殼 ----------
   scan(window, 0);
+  if (checkWanted()) { if (document.body) checkOpen(); else document.addEventListener('DOMContentLoaded', checkOpen); }
   document.addEventListener('load', function (e) {
     var t = e.target;
     if (t && t.tagName === 'IFRAME') { try { scan(t.contentWindow, 1); } catch (er) { /* 跨網域 */ } }
@@ -499,7 +673,7 @@
   setInterval(function () { scan(window, 0); sweep(); }, 1000);
 
   window.YWVoiceOut = {
-    version: '1.0.0',
+    version: VERSION,
     /** 畫面一載入就來登記（os/ost.js 的 hookFrame 會順便呼叫）：比每秒掃一次更早掛上 */
     hook: function (win) { try { scan(win, 1); } catch (e) { /* 略過 */ } },
     /** 在手勢裡呼叫：把還沒啟動的播放器啟動好（平常不用自己叫，點畫面就會做） */
@@ -507,13 +681,21 @@
     /** 這個元素不要代播（例如自己用 Web Audio 控制音量的背景音樂） */
     ignore: function (el) { try { if (el) ignored.add(el); } catch (e) { /* 略過 */ } },
     speak: speak,
+    /** 只留下要唸出來的字：拿掉（舞台指示）、*動作*、【標記】、[語氣標記]、[[控制標記]]、<break>、表情符號。
+        各畫面要自己朗讀時可以先用它；clean(text, { tags: true }) 會留著方括號的英文語氣標記（給認得它的聲音模型） */
+    clean: clean,
+    /** 聲音檢查的小卡：check(true) 打開、check(false) 關掉（平常用網址 ?voicecheck 打開） */
+    check: function (on) { if (on === false) checkClose(); else checkOpen(); },
+    /** 檢查結果的文字版（小卡的「複製」就是這一段） */
+    report: report,
     /** 現在有沒有已啟動、空著的播放器（被擋的時候接得住） */
     get ready() { return pool.some(function (p) { return p.ok && !p.st; }); },
     get ios() { return IOS; },
     stats: function () {
       return { armed: armed, ios: IOS, pool: pool.map(function (p) { return (p.ok ? 'ok' : 'locked') + (p.st ? ':' + p.st.mode : '') + (p.priming ? ':priming' : ''); }),
+        speech: speechWins.map(function (r) { return { page: pageOf(r.win), tries: r.tries, sure: r.sure, done: r.done }; }), warmed: S.warmed,
         players: pool.map(function (p) { return { ok: p.ok, mode: p.st ? p.st.mode : '', volume: p.el.volume, rate: p.el.playbackRate, ready: p.el.readyState, net: p.el.networkState, paused: p.el.paused, err: p.el.error ? p.el.error.code : 0 }; }),
-        live: live.length, speaking: speaks.length, blocked: S.blocked, rescued: S.rescued, failed: S.failed, ended: S.ended, stopped: S.stopped, primed: S.primed, log: S.log.slice(-12) };
+        live: live.length, speaking: speaks.length, blocked: S.blocked, rescued: S.rescued, failed: S.failed, early: S.early, ended: S.ended, stopped: S.stopped, primed: S.primed, log: S.log.slice(-12) };
     }
   };
 })();

@@ -152,11 +152,26 @@ export function createAudio({ W3D, stage, theme = 'ocean' }) {
       default: tone(600, 900, 0.1, 'sine', 0.12);
     }
   }
+  // iPhone／iPad：聲音要在「使用者的手勢裡」才起得來。start() 第一次常常是開場動畫結束時叫的（不在手勢裡），那一次起不來；
+  // 所以起來之前，之後每次真的點畫面都再試一次，起來了就不再聽。還沒點過畫面的時候不去試（試了也只會被擋）。
+  const GEST = ['pointerup', 'touchend', 'click', 'keydown'];
+  let waking = false;
+  const wake = (e) => {
+    if (dead || ac.state === 'running') { GEST.forEach((t) => window.removeEventListener(t, wake, true)); waking = false; return; }
+    if (e && e.isTrusted === false) return;
+    if (started) W3D.audio.resume();
+  };
+  const resume = () => {
+    if (ac.state === 'running') return;
+    if (!waking) { waking = true; GEST.forEach((t) => window.addEventListener(t, wake, true)); }
+    const ua = navigator.userActivation;
+    if (!ua || ua.isActive) W3D.audio.resume();   // 不在手勢裡：先不試，等上面那幾個事件
+  };
   const api = {
     ok: true, ac,
     start() {
+      resume();
       if (started) return; started = true;
-      W3D.audio.resume();
       const t = ac.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(muted ? 0 : 0.9, t + 1.6);
       bed.gain.setValueAtTime(0, t); bed.gain.linearRampToValueAtTime(ambOn ? 1 : 0, t + 3);
     },
@@ -167,7 +182,7 @@ export function createAudio({ W3D, stage, theme = 'ocean' }) {
     get radioOn() { return radioOn; },
     nextTrack() { if (!TR) return null; track = (track + 1) % TR.length; seqI = 0; wait = 0; step = 0; ci = 0; setTempo(); return TR[track].name; },
     attach, sfx,
-    dispose() { dead = true; timers.forEach((h) => { clearTimeout(h); clearInterval(h); }); timers.clear(); pans.forEach((p) => p.dispose()); ear.dispose(); nodes.forEach((n) => { try { n.stop && n.stop(); } catch (e) { /* 略過 */ } }); try { master.disconnect(); } catch (e) { /* 略過 */ } }
+    dispose() { dead = true; GEST.forEach((t) => window.removeEventListener(t, wake, true)); timers.forEach((h) => { clearTimeout(h); clearInterval(h); }); timers.clear(); pans.forEach((p) => p.dispose()); ear.dispose(); nodes.forEach((n) => { try { n.stop && n.stop(); } catch (e) { /* 略過 */ } }); try { master.disconnect(); } catch (e) { /* 略過 */ } }
   };
   return api;
 }
