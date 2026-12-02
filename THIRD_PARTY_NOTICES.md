@@ -75,6 +75,20 @@ SOFTWARE.
 - 「粉色少女心」系列（`frame-pack.js` 裡的 `girly`）是參考同一份風格圖後，用頭像框工坊自己的形狀、材質與向量裝飾重新組合的原創款，沒有使用參考圖的像素。
 - 如果原作者不同意在這裡使用，刪掉 `os/frame-pack/` 與 `frame-pack.js` 裡的 `PACK` 清單即可，其他頭像框不受影響。
 
+## Live2D（形象頁、Live2D 引擎 `os/l2d.js`）
+
+- **PixiJS 6.5.10**（`vendor/pixi/pixi.min.js`）：MIT，Copyright © 2013–2017 Mathew Groves, Chad Engler。授權全文在 `vendor/pixi/LICENSE`。
+- **pixi-live2d-display 0.4.0**（`vendor/pixi-live2d-display/cubism4.patched.min.js`）：MIT，Copyright © 2020 Guan；套上 moeru-ai/airi 的乘色／屏幕色修補
+  （MIT，Copyright © 2024-PRESENT Neko Ayaka）。這個檔案裡編進了 **Live2D Cubism Web Framework**，它的授權是 **Live2D Open Software License**
+  （https://www.live2d.com/eula/live2d-open-software-license-agreement_en.html），不是 MIT。框架的著作權人是 Live2D Inc.（Copyright(c) Live2D Inc. All rights reserved.），框架倉庫的授權說明原文在 `vendor/pixi-live2d-display/CUBISM-FRAMEWORK-LICENSE.md`。來源、怎麼重做、已知限制寫在 `vendor/pixi-live2d-display/NOTICE.md`。
+- **Live2D Cubism Core 不在這個倉庫裡。** 它是 Live2D Inc. 的專有軟體（Live2D Proprietary Software License，
+  https://www.live2d.com/eula/live2d-proprietary-software-license-agreement_en.html）。使用者同意之後，瀏覽器每次從 Live2D 官方網址載入；餘溫不散布、不快取它。
+  另外，最近一個會計年度營收達一千萬日圓以上的事業，發行使用 Cubism SDK 的內容前要另外取得 Cubism SDK Release License。
+- **`os/yw-stage-drivers.js`**：部分改寫自 moeru-ai/airi（MIT，Copyright © 2024-PRESENT Neko Ayaka），出處逐項列在檔頭。
+- **fflate 0.8.2**（`vendor/fflate/fflate.umd.js`）：MIT，Copyright © 2023 Arjun Barrett。只有在瀏覽器沒有 `DecompressionStream` 時才載入。
+- **大肥魚的 Live2D 模型**（`assets/live2d/dafeiyu/`）：由網站擁有者提供，她於 2026-12-02 確認模型作者允許商用與轉載／二次配布；作者名待補。
+  這裡放的是網頁最佳化版（縮小的貼圖、gzip 預壓的 moc3），拿掉了服裝／體型類的開關；細節在該資料夾的 `README.md`。
+  角色是 DeepSeek 藍鯨標誌的民間二創擬人，不是 DeepSeek 官方角色，沒有使用 DeepSeek 的商標圖。作者若不同意在這裡使用，刪掉那個資料夾即可。
 
 ## kazuhikoarase/qrcode-generator（vendor/qrcode-generator/qrcode.js）
 
