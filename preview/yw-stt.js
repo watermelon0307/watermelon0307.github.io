@@ -222,13 +222,20 @@
     return headset();
   }
 
+  // 同時有兩個地方要開麥克風（例如第一次開、權限視窗還沒按，又按了一次）：共用同一個請求，不會開出兩條、留下一條關不掉的
+  var opening = null;
   function openMic() {
     users++;
     if (stream && stream.active) return Promise.resolve(stream);
+    if (!opening) opening = openNew().then(function (s) { opening = null; return s; }, function (e) { opening = null; throw e; });
+    return opening.catch(function (e) { users = Math.max(0, users - 1); throw e; });
+  }
+  function openNew() {
     return askMic().catch(function (e) {
       if (!e || e.name !== 'InvalidStateError') throw e;
       return new Promise(function (res) { setTimeout(res, 320); }).then(askMic);   // 音訊模式剛切換：等一下再試一次
     }).then(function (s) {
+      if (!users) { s.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* 略過 */ } }); return s; }   // 開好之前大家都已經不要了：直接關，不留一條亮著的麥克風
       stream = s;
       setTimeout(headCheck, 0);
       try { Object.defineProperty(s, '__ywstt', { value: true }); } catch (e) { /* 略過 */ }
@@ -243,7 +250,7 @@
         }
       } catch (e) { an = null; }
       return s;
-    }, function (e) { users = Math.max(0, users - 1); throw e; });
+    });
   }
   function closeMic() {
     users = Math.max(0, users - 1);
