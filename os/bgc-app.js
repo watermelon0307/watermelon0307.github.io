@@ -1,0 +1,426 @@
+/* 餘溫・桌遊俱樂部 — 大廳開機（os/bgc-app.js）
+ * 一般 <script>，最後載入。掛在 window.BGClub（app.refresh()、app.detail(id)、app.tab(id)）。
+ *
+ * 四個分頁（ARCH g.4）：
+ *   遊戲  首頁：陳列櫃（九大類）→ AI 狀態 → 推薦對局 → 最近存檔 → 角色邀請 → 桌遊工坊 → 遊戲庫（每一類、每一款、老實狀態）
+ *   房間  草稿、進行中、暫停、已完成（可搜尋、過濾、刪除、繼續、看重播）；狼人殺與大富翁原型的存檔只顯示公開的進度
+ *   工坊  桌遊工坊的入口與真實進度
+ *   成就  只來自 BGStore.profiles（BGPlay 在對局結束、用種子重跑驗證過才寫）；沒有資料就是空狀態，不放假數字
+ */
+(function (root) {
+  'use strict';
+  var doc = root.document;
+  var BG = root.BG, U = root.BGUI, CLUB = root.BGClub, ART = CLUB.art, LOOK = CLUB.CATEGORY_LOOK || {}, u = CLUB.u, room = CLUB.room;
+  function A() { return root.BGAI || null; }
+  function S() { return root.BGStore || null; }
+  var esc = U.esc, icon = U.icon;
+  var R = doc.getElementById('bgc');
+  R.classList.add('bgc-root');
+  var $ = function (s) { return R.querySelector(s); };
+  var M = { games: $('#bgc-games'), rooms: $('#bgc-rooms'), workshop: $('#bgc-workshop'), trophy: $('#bgc-trophy') };
+  var cast = [], current = 'games', firstHome = true;
+
+  // ───────── 外部 App 的公開進度（只挑公開欄位，其餘立刻丟掉） ─────────
+  var WW_BOARD = { b6: '初夜村莊', b9: '經典推理', b12: '預女獵白', b12g: '狼王守衛' };
+  var WW_PHASE = { setup: '準備', night: '夜晚', sheriff: '競選警長', dawn: '天亮', discussion: '白天討論', vote: '投票', pk: 'PK', exile: '放逐' };
+  var TY_WORLD = { rose: '薔薇夜宴', ocean: '深海夢遊', neon: '新霓市' };
+  function externalSaves() {
+    var out = [];
+    try {
+      var w = JSON.parse(localStorage.getItem('warmth.werewolf.live') || 'null');
+      if (w && w.cfg) {
+        var cfg = w.cfg, board = (cfg.engineCfg && cfg.engineCfg.boardId) || cfg.boardId || '', day = +w.day || 0, ph = String(w.phase || '');
+        out.push({ ext: 'werewolf', id: 'ext:werewolf', title: '狼人殺', sub: (WW_BOARD[board] || '自訂板子') + (day ? '・第 ' + day + ' 天' : '') + (WW_PHASE[ph] ? '・' + WW_PHASE[ph] : ''), at: (w.ui && +w.ui.startedAt) || 0, href: 'Werewolf.html#lobby', category: 'deduction' });
+      }
+    } catch (e) { /* 讀不懂就當沒有 */ }
+    try {
+      var t = JSON.parse(localStorage.getItem('tycoon-save') || 'null'), G = t && t.G;
+      if (G && !G.over) out.push({ ext: 'tycoon', id: 'ext:tycoon', title: '餘溫大富翁（原型）', sub: (TY_WORLD[G.wk] || '世界地圖') + (G.round ? '・第 ' + G.round + (G.maxRounds ? ' / ' + G.maxRounds : '') + ' 輪' : '') + (Array.isArray(G.players) ? '・' + G.players.length + ' 人' : ''), at: +G.t0 || 0, href: 'Tycoon.html', category: 'economy' });
+    } catch (e) { /* 讀不懂就當沒有 */ }
+    return out;
+  }
+
+  // ───────── 資料 ─────────
+  function playables() {
+    var list = BG.catalog.list().filter(function (e) { return e.playable; });
+    list.sort(function (a, b) { return (a.id === 'gomoku' ? -1 : 0) - (b.id === 'gomoku' ? -1 : 0); });
+    return list;
+  }
+  function matchRows(all) {
+    if (!S()) return Promise.resolve([]);
+    return S().matches.list(all ? {} : { status: ['RUNNING', 'PAUSED'] }).then(function (l) { return (l || []).sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); }); });
+  }
+  function draftRow() {
+    var d = room.draft(); if (!d) return null;
+    var e = BG.catalog.get(d.gameId); if (!e) return null;
+    return { draft: d, id: 'draft', title: e.name, gameId: d.gameId, category: e.category, at: d.updatedAt || 0, status: 'DRAFT' };
+  }
+  var ST_ZH = { RUNNING: '進行中', PAUSED: '暫停', COMPLETED: '已完成', CANCELLED: '已放棄', DRAFT: '草稿', EXTERNAL: '在自己的頁面' };
+  function statusHTML(s) { return '<span class="bgc-status" data-s="' + esc(s) + '"><i aria-hidden="true"></i>' + esc(ST_ZH[s] || s) + '</span>'; }
+  function seatFaces(seats) {
+    if (!seats || !seats.length || !A()) return '';
+    return '<span class="bgc-faces" aria-hidden="true">' + seats.slice(0, 4).map(function (s) {
+      var p = s.controller === 'human' ? A().USER : (cast.filter(function (c) { return c.id === s.characterId; })[0] || { name: s.name });
+      return A().face(p, 22);
+    }).join('') + '</span>';
+  }
+  function rowHTML(r) {
+    var cat = r.category || u.catOf(r.gameId), sub = '', act = '';
+    if (r.ext) {
+      sub = statusHTML('EXTERNAL') + '<span>' + esc(r.sub) + '</span>';
+      act = '<button type="button" class="bgc-go" data-a="ext" data-href="' + esc(r.href) + '">打開' + icon('chevron') + '</button>';
+    } else if (r.draft) {
+      sub = statusHTML('DRAFT') + '<span>停在「' + esc(['規則', '席位', '設定', '預覽'][r.draft.step | 0] || '規則') + '」・' + esc(u.ago(r.at)) + '</span>';
+      act = '<button type="button" class="bgc-go" data-a="draft">繼續設定</button><button type="button" class="bgc-x" data-a="del-draft" aria-label="刪除草稿">' + icon('trash') + '</button>';
+    } else {
+      var m = r.m, cur = (m.current || [])[0], curName = cur && (m.seats || []).filter(function (s) { return s.seatId === cur; })[0];
+      var info = m.status === 'COMPLETED' ? (m.result && m.result.winners && m.result.winners.length ? nameOfSeat(m, m.result.winners[0]) + ' 贏' : '和局') : (curName ? '輪到 ' + curName.name : '');
+      sub = seatFaces(m.seats) + statusHTML(m.status) + '<span>' + esc([info, (m.accepted || 0) + ' 手', u.ago(m.updatedAt)].filter(Boolean).join('・')) + '</span>';
+      var canPlay = BG.games.get(m.gameId) && root.BGPlay;
+      if (m.status === 'RUNNING' || m.status === 'PAUSED') act = canPlay ? '<button type="button" class="bgc-go" data-a="resume" data-id="' + esc(m.id) + '" data-game="' + esc(m.gameId) + '">繼續' + icon('chevron') + '</button>' : U.tag('building', '暫時不能續玩');
+      else if (m.status === 'COMPLETED') act = root.BGPlay && root.BGPlay.replay ? '<button type="button" class="bgc-go" data-a="replay" data-id="' + esc(m.id) + '">' + icon('replay') + '重播</button>' : '';
+      act += '<button type="button" class="bgc-x" data-a="del-match" data-id="' + esc(m.id) + '" aria-label="刪除這局：' + esc(m.title || m.gameName || '') + '">' + icon('trash') + '</button>';
+    }
+    return '<li><span class="bgc-row-ic">' + ART.object(cat) + '</span><div class="bgc-row-main"><b>' + esc(r.title) + '</b><div class="bgc-row-sub">' + sub + '</div></div><div class="bgc-row-act">' + act + '</div></li>';
+  }
+  function nameOfSeat(m, id) { var s = (m.seats || []).filter(function (x) { return x.seatId === id; })[0]; return s ? s.name : id; }
+  function toRow(m) { var e = BG.catalog.get(m.gameId); return { m: m, id: m.id, title: m.title || m.gameName || (e && e.name) || m.gameId, gameId: m.gameId, category: m.category || (e && e.category), at: m.updatedAt, status: m.status }; }
+
+  // ═════════════ 遊戲（首頁） ═════════════
+  function renderHome() {
+    var cats = BG.catalog.summary(), total = BG.catalog.list().length, nPlay = playables().length;
+    var nOpen = BG.catalog.list().filter(function (e) { return e.playable || e.status === 'external' || e.status === 'prototype'; }).length;
+    var shelves = [[], [], []];
+    cats.forEach(function (c) { var L = LOOK[c.id] || { shelf: 2, w: 1 }; shelves[L.shelf].push(c); });
+    var cab = shelves.map(function (row) {
+      return '<div class="bgc-shelf">' + row.map(function (c) {
+        var L = LOOK[c.id] || {};
+        return '<button type="button" class="bgc-item" data-cat="' + c.id + '" data-a="cat" style="--w:' + (L.w || 1) + '" aria-label="' + esc(c.zh + '：' + c.total + ' 款，' + c.playable + ' 款可以玩。' + (L.line || '')) + '">' +
+          ART.object(c.id) +
+          '<span class="bgc-plaque' + (c.playable ? ' is-lit' : '') + '">' + esc(c.zh) + '<small>' + c.playable + '/' + c.total + '</small></span></button>';
+      }).join('') + '</div>';
+    }).join('');
+    var h = '<div class="bgc-home' + (firstHome ? ' bg-enter' : '') + '">' +
+      '<div class="bgc-sign"><p class="bgc-kicker">Warmth game room</p><h1 class="bgc-title">今晚，開哪一桌？</h1>' +
+        '<p class="bgc-lede">櫃子裡有 <b>' + total + '</b> 款遊戲，其中 <b>' + nOpen + '</b> 款已經能玩（含獨立頁面與原型）。其餘照實寫著研究中或尚未接入。</p>' +
+        '<p class="bgc-hand" aria-hidden="true">點櫃子裡的東西<svg viewBox="0 0 34 30"><path d="M28 3C30 14 22 22 8 25M8 25l5-5M8 25l6 3"/></svg></p></div>' +
+      '<div class="bgc-cab"><i class="bgc-rivet l" aria-hidden="true"></i><i class="bgc-rivet r" aria-hidden="true"></i><div class="bgc-cab-in">' + cab + '</div>' +
+        '<div class="bgc-cab-foot"><span class="bgc-legend"><i aria-hidden="true"></i>名牌亮著＝有可以直接開桌的遊戲</span><span>數字：可玩／全部</span></div></div>' +
+      '<div id="bgc-notice"></div>' +
+      '<div class="bg-sect"><h2 class="bg-h2">推薦對局</h2></div><div id="bgc-feature"></div>' +
+      '<div class="bg-sect"><h2 class="bg-h2">最近存檔</h2><button type="button" class="bg-link bgc-sect-link" data-a="tab" data-tab="rooms">全部房間</button></div><div id="bgc-recent">' + U.state({ kind: 'loading', title: '正在翻存檔' }) + '</div>' +
+      '<div class="bg-sect"><h2 class="bg-h2">角色邀請</h2></div><div id="bgc-cast"></div>' +
+      '<div class="bg-sect"><h2 class="bg-h2">桌遊工坊</h2></div>' + blueprint() +
+      '<div class="bg-sect" style="margin-top:34px"><h2 class="bg-h2">遊戲庫</h2><span class="bg-small">九大類・' + total + ' 款</span></div>' +
+      '<div id="bgc-lib">' + library() + '</div></div>';
+    M.games.innerHTML = h;
+    firstHome = false;
+    renderNotice(); renderFeature(); renderRecent(); renderCast();
+  }
+  function blueprint() {
+    return '<button type="button" class="bgc-blueprint" data-a="workshop"><span><b>設計你自己的桌遊</b><span>棋盤、卡牌與規則節點，做好的遊戲會擺進這座櫃子。</span>' + U.tag('building', '編輯器製作中') + '</span>' + ART.object('workshop') + '</button>';
+  }
+  function library() {
+    var all = BG.catalog.list();
+    return BG.catalog.categories().map(function (c) {
+      var mine = all.filter(function (e) { return e.category === c.id; }), L = LOOK[c.id] || {};
+      var np = mine.filter(function (e) { return e.playable; }).length;
+      return '<section class="bgc-cat" id="bgc-cat-' + c.id + '" aria-labelledby="bgc-cath-' + c.id + '"><div class="bgc-cat-head"><span class="bgc-cat-emb">' + ART.object(c.id) + '</span><div><h2 id="bgc-cath-' + c.id + '">' + esc(c.zh) + '</h2><small>' + esc(c.en) + '</small></div>' +
+        '<div class="bgc-cat-n"><b>' + np + '<span style="font-size:13px;color:var(--bg-dim)"> / ' + mine.length + '</span></b>可遊玩</div></div>' +
+        (L.note ? '<p class="bgc-cat-line">' + esc(L.note) + '</p>' : '') +
+        '<ul class="bg-list bgc-games">' + mine.map(function (e) {
+          return '<li><button type="button" class="bgc-game' + (e.playable ? ' is-playable' : '') + '" data-a="detail" data-id="' + esc(e.id) + '"><span class="bgc-game-main"><b>' + esc(e.name) + '</b><span>' + esc(e.blurb || e.statusNote) + '</span></span>' + U.tag(e.status) + '<svg class="bg-i bgc-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button></li>';
+        }).join('') + '</ul></section>';
+    }).join('');
+  }
+  function renderNotice() {
+    var el = $('#bgc-notice'); if (!el) return;
+    var ai = A();
+    if (!ai) { el.innerHTML = ''; return; }
+    var n = ai.notice();
+    if (n.state === 'unknown') { el.innerHTML = ''; return; }
+    el.innerHTML = '<div class="bg-notice bgc-notice">' + (n.state === 'ai' ? U.tag('ai', 'AI') : U.tag('demo', '示範模式')) + '<div class="bg-notice-main"><b>' + esc(n.title) + '</b><span>' + esc(n.text) + '</span></div>' +
+      (n.canSetup && n.action ? '<button type="button" class="bg-btn is-small is-ghost" data-a="ai-setup">' + esc(n.action) + '</button>' : '') + '</div>';
+  }
+  function invitee() { return cast.length ? cast[Math.floor(Date.now() / 864e5) % cast.length] : null; }
+  function renderFeature() {
+    var el = $('#bgc-feature'); if (!el) return;
+    var list = playables(), e = list[0];
+    if (!e) {
+      var ww = BG.catalog.get('werewolf');
+      el.innerHTML = '<div class="bg-plate bgc-feature"><div class="bgc-board">' + ART.object('deduction') + '</div><div class="bgc-feature-main"><h3>狼人殺</h3><span class="bgc-en">Werewolf</span>' +
+        '<p>俱樂部自己的牌桌還在製作中。現在最完整的是狼人殺：它在自己的頁面裡，有 AI 角色陪你玩。</p><div class="bgc-meta">' + U.tag('external') + '</div></div>' +
+        (ww && ww.href ? '<div class="bgc-feature-act"><button type="button" class="bg-btn is-primary" data-a="ext" data-href="' + esc(ww.href) + '">打開狼人殺</button></div>' : '') + '</div>';
+      return;
+    }
+    var p = invitee(), pe = p ? u.persona(p) : null;
+    el.innerHTML = '<div class="bg-plate bgc-feature"><div class="bgc-board">' + ART.board(e.id, { category: e.category }) + '</div><div class="bgc-feature-main"><h3>' + esc(e.name) + '</h3><span class="bgc-en">' + esc(e.en) + '</span>' +
+      '<p>' + esc(e.blurb) + '</p><div class="bgc-meta"><span>' + icon('seat') + esc(u.range(e.seats)) + ' 人</span><span>' + icon('clock') + esc(u.range(e.minutes)) + ' 分</span><span aria-label="難度 ' + (e.difficulty || 0) + ' / 5">難度 ' + u.pips(e.difficulty || 0) + '</span></div></div>' +
+      (p ? '<div class="bgc-invite">' + A().face(p, 40) + '<p class="bgc-invite-txt"><b>' + esc(p.name) + '</b>今晚有空' + (pe ? '，<span class="bgc-best">' + esc(pe.zh) + '</span>：' + esc(pe.note) : '') + '。</p></div>' : '') +
+      '<div class="bgc-feature-act"><button type="button" class="bg-btn" data-a="detail" data-id="' + esc(e.id) + '">看規則</button><button type="button" class="bg-btn is-primary" data-a="new-room" data-id="' + esc(e.id) + '"' + (p ? ' data-invite="' + esc(p.id) + '"' : '') + '>' + (p ? '邀 ' + esc(p.name) + ' 開一桌' : '開一桌') + '</button></div>' +
+      (list.length > 1 ? '' : '') + '</div>';
+    if (A()) A().hydrate(el);
+  }
+  function renderRecent() {
+    var el = $('#bgc-recent'); if (!el) return;
+    matchRows(false).then(function (ms) {
+      var rows = ms.map(toRow), d = draftRow();
+      if (d) rows.push(d);
+      rows = rows.concat(externalSaves());
+      rows.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+      if (!rows.length) { el.innerHTML = U.state({ kind: 'empty', title: '還沒有下到一半的對局', text: '開一桌之後，每一步都會自動存檔；離開再回來可以從這裡接著下。', art: 'empty' }); return; }
+      el.innerHTML = '<ul class="bg-list bgc-rows">' + rows.slice(0, 3).map(rowHTML).join('') + '</ul>';
+      if (A()) A().hydrate(el);
+    });
+  }
+  function renderCast() {
+    var el = $('#bgc-cast'); if (!el) return;
+    if (!cast.length) { el.innerHTML = U.state({ kind: 'loading', title: '正在請角色們過來' }); return; }
+    el.innerHTML = '<div class="bgc-cast" role="list">' + cast.map(function (p) {
+      var pe = u.persona(p);
+      return '<button type="button" class="bgc-person" role="listitem" data-a="person" data-id="' + esc(p.id) + '">' + A().face(p, 52) + '<b>' + esc(p.name) + '</b><span>' + esc(pe ? pe.zh : '') + '</span></button>';
+    }).join('') + '</div>' + (A().castInfo.fallback ? '<p class="bgc-cast-note">沒有讀到你的角色庫（可能是單獨打開這一頁），先請六位內建角色。</p>' : '');
+    A().hydrate(el);
+  }
+
+  // ───────── 遊戲詳情 ─────────
+  function detail(id) {
+    var e = BG.catalog.get(id); if (!e) return;
+    var g = BG.games.get(id), L = LOOK[e.category] || {}, cat = BG.category(e.category) || { zh: '' };
+    var na = '<span class="bgc-na">尚未接入</span>';
+    var spec = [
+      ['人數範圍', e.seats ? u.range(e.seats) + ' 人' : na],
+      ['預計時長', e.minutes ? u.range(e.minutes) + ' 分鐘' : na],
+      ['難度', e.difficulty ? e.difficulty + ' / 5' : na],
+      ['規則版本', e.rulesVersion ? esc(e.rulesVersion) : (e.status === 'external' || e.status === 'prototype' ? '在自己的頁面裡' : na)],
+      ['語音', e.manifest ? (e.voice ? '支援' : '尚未接入（文字）') : na],
+      ['AI 接入', e.manifest ? esc(e.aiLevel + '・' + e.aiLabel) : (e.status === 'external' ? '在自己的頁面裡有 AI 角色' : '尚未支援 AI 操作')],
+      ['公開資訊', e.publicInfo.length ? esc(e.publicInfo.join('、')) : na],
+      ['私人資訊', e.manifest ? (e.privateInfo.length ? esc(e.privateInfo.join('、')) : '沒有') : na]
+    ];
+    var body = '<div class="bgc-det-head">' + ART.object(e.category) + '<div><small>' + esc(cat.zh) + (e.en ? '・' + esc(e.en) : '') + '</small><h3>' + esc(e.name) + '</h3>' + U.tag(e.status) + '</div></div>' +
+      '<p class="bg-body bgc-det-blurb">' + esc(e.blurb) + '</p>' + (e.hint ? '<p class="bgc-det-hint">' + esc(e.statusNote) + '。' + esc(e.hint) + '</p>' : '<p class="bgc-det-hint">' + esc(e.statusNote) + '。</p>') +
+      '<div class="bg-paper bgc-spec"><div class="bgc-spec-title"><b>遊戲資料</b><small>' + (e.manifest ? 'From manifest' : 'Not yet') + '</small></div><dl>' + spec.map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>'; }).join('') + '</dl></div>' +
+      (e.dice === 'weighted' ? '<p class="bgc-ref">這款遊戲用了非均等骰子。</p>' : '') +
+      (g && g.rules && g.rules.length ? '<div class="bg-sect"><h2 class="bg-h2">規則</h2></div><ul class="bgc-rules">' + g.rules.map(function (r) { return '<li><b>' + esc(r.title) + '</b><p>' + esc(r.text) + '</p></li>'; }).join('') + '</ul>' : '') +
+      (/類|style/i.test(e.name + e.en) && !e.manifest ? '<p class="bgc-ref">「' + esc(e.name) + '」是類型參考：只借用玩法的類型，名稱、牌面與美術都會是原創的。</p>' : '');
+    var foot = '';
+    if (e.playable) foot = '<button type="button" class="bg-btn is-primary" data-d="new">' + icon('play') + '開一桌</button>';
+    else if (e.href) foot = '<button type="button" class="bg-btn is-primary" data-d="ext">' + (e.status === 'prototype' ? '打開原型' : e.id === 'workshop' ? '打開桌遊工坊' : '打開' + esc(e.name)) + '</button>';
+    var dr = U.drawer(R, { title: '', label: e.name + '的詳細資料', body: body, foot: foot || null, felt: false });
+    if (dr.foot) dr.foot.addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-d]'); if (!b) return;
+      dr.close('go');
+      if (b.dataset.d === 'new') room.open(id);
+      else u.go(e.href, b);
+    });
+  }
+
+  // ───────── 角色 ─────────
+  function person(id) {
+    var p = cast.filter(function (c) { return c.id === id; })[0]; if (!p) return;
+    var pe = u.persona(p), e = playables()[0];
+    var body = '<div class="bgc-det-head">' + A().face(p, 72) + '<div><small>' + esc(p.occupation || '角色') + '</small><h3>' + esc(p.name) + '</h3>' + (pe ? '<span class="bg-tag" data-s="ai">' + esc(pe.zh) + '</span>' : '') + '</div></div>' +
+      (pe ? '<p class="bg-body bgc-det-blurb">' + esc(pe.note) + '。</p>' : '') +
+      '<p class="bgc-det-hint">遊戲人格是從角色的設定推導出來的，只影響在合法行動之間的偏好、想多深、反應快慢與說話；不影響骰子、發牌、起始資源，也看不到別人的私人資訊。</p><div id="bgc-prec"></div>';
+    var dr = U.drawer(R, { title: '', label: p.name, body: body, foot: e ? '<button type="button" class="bg-btn is-primary" data-d="invite">邀 ' + esc(p.name) + ' 下' + esc(e.name) + '</button>' : null });
+    A().hydrate(dr.body);
+    if (!e) dr.body.insertAdjacentHTML('beforeend', '<p class="bgc-ref">' + U.tag('building') + ' 目前還沒有可以直接開桌的遊戲，牌桌接上之後就能邀請。</p>');
+    if (S()) S().profiles.get(p.id).then(function (rec) {
+      var box = dr.body.querySelector('#bgc-prec'); if (!box) return;
+      box.innerHTML = rec && rec.total && rec.total.played ? '<ul class="bgc-summary"><li><span>對局</span><span>' + rec.total.played + ' 局・' + rec.total.wins + ' 勝 ' + rec.total.draws + ' 和 ' + rec.total.losses + ' 負</span></li>' + (bestGame(rec) ? '<li><span>擅長</span><span class="bgc-best">' + esc(bestGame(rec)) + '</span></li>' : '') + '</ul>' : '<p class="bgc-ref">還沒有和' + esc(p.name) + '下完的對局。</p>';
+    });
+    if (dr.foot) dr.foot.addEventListener('click', function (ev) { if (ev.target.closest('[data-d="invite"]')) { dr.close('go'); room.open(e.id, { invite: p.id }); } });
+  }
+  function bestGame(rec) {
+    var best = null, bv = -1;
+    Object.keys(rec.games || {}).forEach(function (gid) {
+      var g = rec.games[gid]; if (!g.played) return;
+      var v = g.wins * 10 + g.wins / g.played; if (v > bv) { bv = v; best = gid; }
+    });
+    if (!best || !rec.games[best].wins) return '';
+    var e = BG.catalog.get(best);
+    return (e ? e.name : best) + '（' + rec.games[best].wins + ' 勝 / ' + rec.games[best].played + ' 局）';
+  }
+
+  // ═════════════ 房間 ═════════════
+  var roomFilter = 'all', roomQuery = '';
+  function renderRooms() {
+    var el = M.rooms;
+    if (!el.querySelector('.bgc-page-head')) {
+      el.innerHTML = '<div class="bgc-page-head"><h1>房間</h1><p>草稿、下到一半的、暫停的、已經下完的對局。每一步都會自動存檔。</p></div>' +
+        '<div class="bgc-search">' + icon('search') + '<input class="bg-input" type="search" id="bgc-q" placeholder="找遊戲或角色" aria-label="搜尋房間" autocomplete="off"></div>' +
+        '<div class="bg-seg bgc-filter" role="tablist" aria-label="篩選房間">' + [['all', '全部'], ['live', '進行中'], ['PAUSED', '暫停'], ['COMPLETED', '已完成'], ['DRAFT', '草稿']].map(function (f) {
+          return '<button type="button" class="bg-seg-tab" role="tab" data-f="' + f[0] + '" aria-selected="' + (f[0] === roomFilter) + '">' + f[1] + '</button>';
+        }).join('') + '</div><div id="bgc-room-list"></div><p class="bgc-store-note" id="bgc-store-note"></p>';
+      el.querySelector('#bgc-q').addEventListener('input', function (e) { roomQuery = e.target.value.trim(); listRooms(); });
+      el.querySelector('.bgc-filter').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-f]'); if (!b) return; roomFilter = b.dataset.f;
+        Array.prototype.forEach.call(el.querySelectorAll('[data-f]'), function (x) { x.setAttribute('aria-selected', String(x === b)); });
+        listRooms();
+      });
+    }
+    listRooms();
+  }
+  function listRooms() {
+    var box = $('#bgc-room-list'); if (!box) return;
+    if (!box.firstChild) box.innerHTML = U.state({ kind: 'loading', title: '正在翻存檔' });
+    matchRows(true).then(function (ms) {
+      var rows = ms.filter(function (m) { return m.status !== 'CANCELLED' || roomFilter === 'all'; }).map(toRow), d = draftRow();
+      if (d) rows.push(d);
+      rows = rows.concat(externalSaves().map(function (x) { x.status = 'EXTERNAL'; return x; }));
+      rows.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+      var all = rows.length;
+      rows = rows.filter(function (r) {
+        if (roomFilter === 'live' && !(r.status === 'RUNNING' || r.status === 'EXTERNAL')) return false;
+        if (roomFilter !== 'all' && roomFilter !== 'live' && r.status !== roomFilter) return false;
+        if (!roomQuery) return true;
+        var hay = [r.title, r.sub || ''].concat(r.m ? (r.m.seats || []).map(function (s) { return s.name; }) : []).join(' ');
+        return hay.toLowerCase().indexOf(roomQuery.toLowerCase()) >= 0;
+      });
+      if (!all) box.innerHTML = U.state({ kind: 'empty', title: '還沒有任何房間', text: '從遊戲庫挑一款可以玩的遊戲，邀角色入座，就會在這裡留下一間房。', action: playables().length ? '去開一桌' : '', actionId: 'tab-games' });
+      else if (!rows.length) box.innerHTML = U.state({ kind: 'empty', title: '沒有符合的房間', text: roomQuery ? '換個關鍵字，或清除篩選。' : '這個分類現在是空的。', art: 'empty' });
+      else box.innerHTML = '<ul class="bg-list bgc-rows">' + rows.map(rowHTML).join('') + '</ul>';
+      if (A()) A().hydrate(box);
+    }, function () { box.innerHTML = U.state({ kind: 'error', title: '存檔讀不出來', text: '這台裝置的儲存空間可能被擋住了。', action: '重試', actionId: 'retry-rooms' }); });
+    var note = $('#bgc-store-note');
+    if (note && S()) S().open().then(function (r) { note.textContent = r.mode === 'memory' ? '這台裝置不能長期存資料（可能是無痕模式）：這次的房間關掉就沒了。' : '房間存在這台裝置上。公開房間與真人聯機：籌備中。'; });
+  }
+
+  // ═════════════ 工坊分頁 ═════════════
+  function renderWorkshop() {
+    var tpl = BG.games.list().filter(function (g) { return g.source === 'project'; });
+    var items = [
+      ['企劃與模板', tpl.length ? '模板「' + tpl.map(function (g) { return g.manifest.name; }).join('、') + '」的規則已經用節點接上引擎' : '模板還沒載入', tpl.length ? 'building' : 'planned'],
+      ['3D 棋盤編輯器', '環形道路、8 種地塊、建築成長', 'building'],
+      ['卡牌編輯', '14 個欄位、三種材質、八種動畫', 'building'],
+      ['規則節點', '十二個家族，不寫程式也能讓卡牌與棋盤動起來', 'building'],
+      ['測試室', '固定種子、一步一步看、AI 批次對局報告', 'building'],
+      ['發布到俱樂部', '做好的遊戲擺進陳列櫃', 'planned'],
+      ['雲端與分享', '目前企劃只存在這台裝置，可以匯出檔案備份', 'planned']
+    ];
+    M.workshop.innerHTML = '<div class="bgc-page-head"><h1>桌遊工坊</h1><p>設計自己的棋盤、卡牌與規則。工坊是另一個頁面，從這裡進去。</p></div><div style="margin-top:18px">' + blueprint() + '</div>' +
+      '<div class="bg-sect"><h2 class="bg-h2">目前的進度</h2><span class="bg-small" id="bgc-prj"></span></div><ul class="bg-list bgc-ws-list">' +
+      items.map(function (x) { return '<li><div class="bg-row-main"><b>' + esc(x[0]) + '</b><span>' + esc(x[1]) + '</span></div>' + U.tag(x[2]) + '</li>'; }).join('') + '</ul>';
+    if (S()) S().projects.list().then(function (l) { var el = $('#bgc-prj'); if (el) el.textContent = '這台裝置上有 ' + (l || []).length + ' 份企劃'; });
+  }
+
+  // ═════════════ 成就 ═════════════
+  function renderTrophy() {
+    var el = M.trophy;
+    el.innerHTML = '<div class="bgc-page-head"><h1>成就</h1><p>只記真的下完、而且用種子重跑驗證過的對局；認輸、中途離開的不算。</p></div><div id="bgc-tro">' + U.state({ kind: 'loading', title: '正在算戰績' }) + '</div>';
+    if (!S()) { $('#bgc-tro').innerHTML = U.state({ kind: 'error', title: '戰績讀不出來', text: '儲存層沒有載入。' }); return; }
+    S().profiles.list().then(function (list) {
+      list = list || [];
+      var me = list.filter(function (p) { return p.id === 'user'; })[0], others = list.filter(function (p) { return p.id !== 'user' && p.total && p.total.played; });
+      var box = $('#bgc-tro'); if (!box) return;
+      if (!(me && me.total.played) && !others.length) {
+        box.innerHTML = '<div class="bgc-trophy-empty"><div class="bgc-shelf-empty" aria-hidden="true"><i class="bgc-ghost"></i><i class="bgc-ghost"></i><i class="bgc-ghost"></i></div>' +
+          U.state({ kind: 'empty', art: false, title: '獎盃櫃還是空的', text: '下完第一局，結果驗證過之後，戰績、每位角色的對局紀錄與擅長的遊戲會擺在這裡。', action: playables().length ? '去開一桌' : '', actionId: 'tab-games' }) + '</div>';
+        return;
+      }
+      var h = '';
+      if (me && me.total.played) {
+        var t = me.total, pct = function (n) { return (n / t.played * 100).toFixed(1) + '%'; };
+        h += '<div class="bg-plate bgc-record"><div class="bgc-record-big"><div><b>' + t.played + '</b><span>局</span></div><div class="is-win"><b>' + t.wins + '</b><span>勝</span></div><div><b>' + t.draws + '</b><span>和</span></div><div><b>' + t.losses + '</b><span>負</span></div></div>' +
+          '<div class="bgc-record-bar" aria-hidden="true"><i class="w" style="width:' + pct(t.wins) + '"></i><i class="d" style="width:' + pct(t.draws) + '"></i><i class="l" style="width:' + pct(t.losses) + '"></i></div>' +
+          '<div class="bgc-record-legend"><span class="w">勝</span><span class="d">和</span><span class="l">負</span></div>' +
+          (bestGame(me) ? '<p class="bgc-ref">你最常贏的：<span class="bgc-best">' + esc(bestGame(me)) + '</span></p>' : '') + '</div>';
+        var games = Object.keys(me.games || {});
+        if (games.length) h += '<div class="bg-sect"><h2 class="bg-h2">每款遊戲</h2></div><ul class="bg-list">' + games.map(function (gid) {
+          var g = me.games[gid], e = BG.catalog.get(gid);
+          return '<li><span class="bgc-row-ic">' + ART.object(e ? e.category : 'workshop') + '</span><div class="bg-row-main"><b>' + esc(e ? e.name : gid) + '</b><span>' + g.played + ' 局・' + g.wins + ' 勝 ' + g.draws + ' 和 ' + g.losses + ' 負</span></div></li>';
+        }).join('') + '</ul>';
+      }
+      if (others.length) {
+        others.sort(function (a, b) { return b.total.played - a.total.played; });
+        h += '<div class="bg-sect"><h2 class="bg-h2">角色們的戰績</h2></div><ul class="bg-list">' + others.map(function (p) {
+          var person = cast.filter(function (c) { return c.id === p.id; })[0] || { name: p.name || p.id }, b = bestGame(p);
+          return '<li>' + (A() ? A().face(person, 40) : '') + '<div class="bg-row-main"><b>' + esc(person.name) + '</b><span>' + p.total.played + ' 局・' + p.total.wins + ' 勝 ' + p.total.draws + ' 和 ' + p.total.losses + ' 負' + (b ? '・擅長 ' + esc(b) : '') + '</span></div></li>';
+        }).join('') + '</ul>';
+      }
+      box.innerHTML = h;
+      if (A()) A().hydrate(box);
+    });
+  }
+
+  // ═════════════ 事件 ═════════════
+  R.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-a]'); if (!b || !R.contains(b) || b.closest('.bgc-layer') || b.closest('.bg-layer')) return;
+    var a = b.getAttribute('data-a');
+    if (a === 'cat') return showCat(b.getAttribute('data-cat'));
+    if (a === 'detail') return detail(b.getAttribute('data-id'));
+    if (a === 'new-room') return room.open(b.getAttribute('data-id'), { invite: b.getAttribute('data-invite') || null });
+    if (a === 'person') return person(b.getAttribute('data-id'));
+    if (a === 'ext') return u.go(b.getAttribute('data-href'), b);
+    if (a === 'workshop' || a === 'open-workshop') return u.go('BoardWorkshop.html', b);
+    if (a === 'ai-setup') { if (!(A() && A().setup())) U.toast(R, '請從 WARMTH 裡打開這一頁，才能設定 AI。'); return; }
+    if (a === 'tab') return page.tab(b.getAttribute('data-tab'));
+    if (a === 'tab-games') return page.tab('games');
+    if (a === 'resume') return room.resume(b.getAttribute('data-id'), b.getAttribute('data-game'));
+    if (a === 'replay') return room.replay(b.getAttribute('data-id'));
+    if (a === 'draft') { var d = room.draft(); if (d) room.open(d.gameId, { draft: d }); return; }
+    if (a === 'retry-rooms') return listRooms();
+    if (a === 'del-draft') { U.confirm(R, { title: '刪除這份草稿？', text: '還沒開始的房間設定會被清掉。', ok: '刪除', danger: true }).then(function (ok) { if (ok) { room.clearDraft(); U.toast(R, '草稿已刪除'); } }); return; }
+    if (a === 'del-match') {
+      var id = b.getAttribute('data-id');
+      U.confirm(R, { title: '刪除這一局？', text: '存檔與重播都會一起刪掉；已經記進成就的戰績不會改。', ok: '刪除', danger: true }).then(function (ok) {
+        if (!ok || !S()) return;
+        S().matches.remove(id).then(function () { U.toast(R, '已刪除'); refresh(); });
+      });
+    }
+  });
+  function showCat(id) {
+    var sec = $('#bgc-cat-' + id), sc = $('#bgc-scroll'); if (!sec || !sc) return;
+    var item = R.querySelector('.bgc-item[data-cat="' + id + '"]'); if (item) { item.classList.add('is-hot'); setTimeout(function () { item.classList.remove('is-hot'); }, 500); }
+    var s = (R.getBoundingClientRect().width / R.offsetWidth) || 1;
+    var top = sc.scrollTop + (sec.getBoundingClientRect().top - sc.getBoundingClientRect().top) / s - 8;
+    sc.scrollTo({ top: top, behavior: U.reduced() ? 'auto' : 'smooth' });
+    sec.classList.remove('is-flash'); void sec.offsetWidth; sec.classList.add('is-flash');
+    var first = sec.querySelector('.bgc-game'); if (first) setTimeout(function () { try { first.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, U.reduced() ? 0 : 420);
+  }
+
+  function refresh(why) {
+    if (current === 'games') { if (why === 'catalog') renderHome(); else { renderRecent(); renderFeature(); } }
+    if (current === 'rooms') listRooms();
+    if (current === 'trophy') renderTrophy();
+  }
+  function onTab(id) {
+    current = id;
+    if (id === 'games') { if (!M.games.querySelector('.bgc-home')) renderHome(); else refresh(); }
+    else if (id === 'rooms') renderRooms();
+    else if (id === 'workshop') renderWorkshop();
+    else if (id === 'trophy') renderTrophy();
+  }
+
+  // ═════════════ 開機 ═════════════
+  Array.prototype.forEach.call(R.querySelectorAll('[data-icon]'), function (el) { el.insertAdjacentHTML('afterbegin', icon(el.getAttribute('data-icon'))); el.removeAttribute('data-icon'); });
+  M.games.innerHTML = U.state({ kind: 'loading', title: '正在打開遊戲室' });
+  var page = U.page(R, {
+    storeKey: 'warmth.boardgame.club.tab', initial: (location.hash || '').replace('#', '') || undefined,
+    onTab: function (id) { if (booted) onTab(id); else current = id; },
+    onBack: function () { return room.back(); },
+    onPark: function () { R.classList.add('is-parked'); room.park(); },
+    onUnpark: function () { R.classList.remove('is-parked'); room.unpark(); if (!room.isPlaying()) refresh(); }
+  });
+  var booted = false, rr = 0;
+  function later() { clearTimeout(rr); rr = setTimeout(function () { if (booted) refresh('catalog'); }, 60); }
+  BG.on('games:change', later); BG.on('catalog:change', later);
+  room.onChange(function (why) { if (booted && !room.isPlaying()) refresh(why); });
+  root.addEventListener('storage', function (e) { if (e && /^(warmth\.werewolf\.live|tycoon-save)$/.test(e.key || '')) refresh(); });
+
+  var castP = A() && A().cast ? A().cast().catch(function () { return []; }) : Promise.resolve([]);
+  var detP = A() && A().detect ? A().detect().catch(function () { return null; }) : Promise.resolve(null);
+  Promise.all([BG.ready(), castP]).then(function (r) {
+    cast = r[1] || [];
+    booted = true;
+    onTab(page.current() || 'games');
+  }, function (e) {
+    M.games.innerHTML = U.state({ kind: 'error', title: '遊戲室打不開', text: (e && e.message) || '載入失敗', action: '重新整理', actionId: 'reload' });
+  });
+  detP.then(function () { renderNotice(); });
+  if (A() && A().watch) A().watch(function () { renderNotice(); });
+  R.addEventListener('click', function (e) { if (e.target.closest('[data-a="reload"]')) location.reload(); });
+
+  CLUB.app = { refresh: function () { refresh('catalog'); }, detail: detail, tab: function (id) { return page.tab(id); }, showCat: showCat };
+})(window);

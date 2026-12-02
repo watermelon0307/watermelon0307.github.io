@@ -8,7 +8,9 @@
 <link rel="stylesheet" href="bridge.css">
 <script src="bridge.js" data-page="BoardClub"></script>
 <link rel="stylesheet" href="bg.css">
-<!-- 這一頁自己的樣式放在這裡（擁有者見 ARCH.md a 節） -->
+<link rel="stylesheet" href="bg-cards.css">
+<link rel="stylesheet" href="bg-play.css">
+<link rel="stylesheet" href="bgc.css">
 </head>
 <body>
 <div id="bgc" class="bg-root" data-wos-root>
@@ -49,27 +51,23 @@
 <script src="tabletop-ai.js"></script>
 <script src="bg-ai-core.js"></script>
 <script src="bg-ui.js"></script>
-<!-- 俱樂部（club 建置者）：bg-catalog.js、bgc-*.js 放在這裡；遊戲（games 建置者）：bg-games/*.js、bg-play.js 也在這裡載入 -->
-<script>
-/* 骨架階段的開機：之後由這一頁的擁有者換成自己的開機檔（見 ARCH.md g 節）。
-   每個分頁的掛載點是 #bgc-<分頁 id>（data-mount），內容還沒做好之前老實顯示「製作中」。 */
-(function () {
-  'use strict';
-  var U = window.BGUI, R = document.getElementById('bgc');
-  Array.prototype.forEach.call(R.querySelectorAll('[data-icon]'), function (el) { el.insertAdjacentHTML('afterbegin', U.icon(el.getAttribute('data-icon'))); });
-  var NOTE = { games: ['遊戲庫還在布置', '九大類、每一款遊戲的老實狀態與開房流程會放在這裡。'], rooms: ['房間還在布置', '進行中、暫停與已完成的對局會列在這裡。'], workshop: ['桌遊工坊', '設計自己的棋盤、卡牌與規則。工坊的內容還在製作中。', '打開桌遊工坊', 'open-workshop'], trophy: ['成就還在布置', '只有真的下完、驗證過的對局才會記成戰績。'] };
-  Array.prototype.forEach.call(R.querySelectorAll('[data-mount]'), function (m) {
-    if (m.childElementCount) return;
-    var id = m.getAttribute('data-mount'), n = NOTE[id] || ['製作中', ''];
-    m.innerHTML = U.state({ kind: 'building', title: n[0], text: n[1], action: n[2] || '', actionId: n[3] || '' });
-  });
-  var hash = (location.hash || '').replace('#', '');
-  U.page(R, { storeKey: 'warmth.boardgame.club.tab', initial: hash || undefined });
-  R.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-a="open-workshop"]');
-    if (b && window.WOS && WOS.go) WOS.go('BoardWorkshop.html', b);
-  });
-})();
-</script>
+<!-- 卡牌 -->
+<script src="bg-cards.js"></script>
+<!-- 規則引擎與模板（BGRules 載入後，模板檔自己向 BG.games 登錄） -->
+<script src="bg-nodes.js"></script>
+<script src="bg-validate.js"></script>
+<script src="bg-rules.js"></script>
+<script src="bg-ai.js"></script>
+<script src="bg-templates/rose-nocturne.js"></script>
+<!-- 原生遊戲與執行器 -->
+<script src="bg-games/gomoku.js"></script>
+<script src="bg-games/othello.js"></script>
+<script src="bg-games/emberline.js"></script>
+<script src="bg-play.js"></script>
+<!-- 俱樂部（最後：目錄與開機） -->
+<script src="bg-catalog.js"></script>
+<script src="bgc-art.js"></script>
+<script src="bgc-room.js"></script>
+<script src="bgc-app.js"></script>
 </body>
 </html>
