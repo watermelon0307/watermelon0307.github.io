@@ -284,6 +284,7 @@
       return askModel(sys, prompt, quick ? 500 : 900, quick, quick ? 25000 : 60000, opt.signal).then(function (r) {
         var s = r.text ? fromText(r) : null;
         if (s) return { song: s, source: 'ai', why: '', note: '' };
+        if (opt.signal && opt.signal.aborted) throw singError('cancelled');           // 已經取消了：不要再問一次
         return askModel(sys, prompt, 500, true, quick ? 20000 : 25000, opt.signal).then(function (r2) {   // 再問一次（快一點的那個）
           var s2 = r2.text ? fromText(r2) : null;
           return s2 ? { song: s2, source: 'ai', why: '', note: '' } : { song: null, source: '', why: 'fail', note: '', err: r2.err || r.err || '回覆裡找不到歌詞' };
@@ -567,7 +568,7 @@
   // 卡片關著時的輕提示（背景做好了、沒做成）：一行字＋一個動作，幾秒後自己收起來；通話中不打擾（歌照樣存好）
   var PILL = null;
   function hidePill() { var n = PILL; if (!n) return; PILL = null; n.classList.remove('on'); setTimeout(function () { n.remove(); }, 320); }
-  function pill(text, act) {
+  function pill(text, act, ms) {
     try {
       if (document.documentElement.classList.contains('wos-oncall')) return;
       if (PILL) { PILL.remove(); PILL = null; }
@@ -575,8 +576,8 @@
       n.innerHTML = '<span>' + esc(text) + '</span>' + (act ? '<button type="button">' + esc(act.label) + '</button>' : '');
       if (act) n.querySelector('button').addEventListener('click', function () { hidePill(); act.fn(); });
       document.body.appendChild(n); PILL = n;
-      requestAnimationFrame(function () { requestAnimationFrame(function () { n.classList.add('on'); }); });
-      clearTimeout(pill.t); pill.t = setTimeout(hidePill, act ? 8000 : 4200);
+      void n.offsetWidth; n.classList.add('on');            // 先排版一次再加 class：過場一定會跑（不靠 requestAnimationFrame，背景分頁時它會停）
+      clearTimeout(pill.t); pill.t = setTimeout(hidePill, ms || (act ? 8000 : 4200));
     } catch (e) { /* 略過 */ }
   }
 
@@ -643,7 +644,7 @@
       var label = step === 'record' ? (jm === 'voice' ? 'TA 在試唱' : '錄音中') : step === 'load' ? '讀取中' : 'TA 在寫歌';
       h += '<div class="yws-body yws-make" data-step="' + esc(step) + '"><div class="yws-orb" aria-hidden="true"><i></i><i></i><i></i></div><p class="yws-step" role="status">' + esc(label) + '<span class="yws-dots" aria-hidden="true"><i></i><i></i><i></i></span></p>' +
         '<div class="yws-bar"><i style="width:' + pct().toFixed(1) + '%"></i></div>' + (S.song ? '<p class="yws-title-s">《' + esc(S.song.title) + '》</p><div class="yws-pre" aria-hidden="true">' + S.song.lines.slice(0, 2).map(function (l) { return '<p>' + esc(l.text) + '</p>'; }).join('') + '</div>' : '') +
-        (j ? '<p class="yws-bgnote">關掉卡片也會繼續做，好了會存進「TA 唱過的歌」。</p><button type="button" class="yws-ghost" data-y="cancel">取消這首</button>' : '') + '</div>';
+        (j ? '<button type="button" class="yws-ghost" data-y="cancel">取消這首</button>' : '') + '</div>';
     } else if (st === 'play') {
       var R = S.res, voice = R.mode === 'voice', old = R.mode === 'hum' || !!R.legacy;
       h += '<div class="yws-body yws-stage"><p class="yws-title">《' + esc(S.song.title) + '》</p>' +
@@ -987,6 +988,6 @@
     syllables: syllables, lrc: lrc, why: function (code) { var w = WHY[code]; return w ? { plain: w[0], fix: w[1], say: w[2] } : null; },
     get state() { return S ? { state: S.state, playing: !!S.playing, needTap: !!S.needTap, mode: S.res ? S.res.mode : S.mode, source: S.source || '', note: S.note || '', time: S.off || 0, title: S.song ? S.song.title : '', take: S.take || 0, takes: S.res && S.res.takes ? S.res.takes.length : 0, fail: S.fail ? { code: S.fail.code, plain: S.fail.plain, fix: S.fail.fix, say: S.fail.say } : null, reading: !!(S.reading || S.readSys), calls: S.calls, ask: S.askText || '' } : null; },
     get jobs() { return JOBS.map(function (j) { return { id: j.id, step: j.step, mode: j.mode, title: j.song ? j.song.title : '', charId: j.c && j.c.id }; }); },
-    _compose: compose, _attempts: attemptsFor, _timeline: timelineOf, _parseLyrics: parseLyrics, _plan: planOf, _singerEn: singerEn, _cleanStyle: cleanStyle, _sexOf: sexOf
+    _compose: compose, _attempts: attemptsFor, _timeline: timelineOf, _parseLyrics: parseLyrics, _plan: planOf, _singerEn: singerEn, _cleanStyle: cleanStyle, _sexOf: sexOf, _pill: pill
   };
 })();

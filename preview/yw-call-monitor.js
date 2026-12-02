@@ -463,7 +463,8 @@
     if (wantSing && midSong && !again) wantSing = null;     // 正在唱時說的話（「想聽你唱」）是在回應這首歌，不是要新的；「再一首、換一首」才是
     if (wantSing && !again && G.doneAt && Date.now() - G.doneAt < 60000 && SING_PRAISE.test(text)) wantSing = null;   // 剛唱完的稱讚、感謝：不是要新歌（每一首都是一次付費作曲）
     // 歌還在做（或做好了在等 TA 說完）時又說「唱給我聽嘛」「快點唱啦」：沿用這首，只讓 TA 回一句；說了「再、換、另一首」才重做
-    if (wantSing && G.on && (G.st === "prep" || G.st === "ready") && !again) { dbg("sing keep", G.st, text); wantSing = null; }
+    // （同一句話再送一次——剛才被雜音蓋掉、重新接起來——也是沿用，不重做）
+    if (wantSing && G.on && (G.st === "prep" || G.st === "ready") && (!again || G.ask === text)) { dbg("sing keep", G.st, text); wantSing = null; }
     S.songCut = 0;
     songAfterOff();
     if (G.on && (idleMin || wantSing || G.st === "play" || singStopWord(text))) songStop();
