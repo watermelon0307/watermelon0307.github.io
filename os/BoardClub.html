@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16211D">
+<title>桌遊俱樂部</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="BoardClub"></script>
+<link rel="stylesheet" href="bg.css">
+<link rel="stylesheet" href="bg-cards.css">
+<link rel="stylesheet" href="bg-play.css">
+<link rel="stylesheet" href="bgc.css">
+</head>
+<body>
+<div id="bgc" class="bg-root" data-wos-root>
+  <div class="bg-felt" aria-hidden="true"></div>
+  <div class="bg-page">
+    <header class="bg-top">
+      <button type="button" class="bg-ic" data-a="exit" aria-label="返回主畫面" data-icon="back"></button>
+      <div class="bg-top-title"><b>桌遊俱樂部</b><small>Board game club</small></div>
+      <div class="bg-top-act" id="bgc-actions"></div>
+    </header>
+    <main class="bg-scroll" id="bgc-scroll">
+      <section id="bgc-p-games" class="bg-panel" role="tabpanel" aria-labelledby="bgc-t-games" data-panel="games">
+        <div class="bg-mount" id="bgc-games" data-mount="games"></div>
+      </section>
+      <section id="bgc-p-rooms" class="bg-panel" role="tabpanel" aria-labelledby="bgc-t-rooms" data-panel="rooms">
+        <div class="bg-mount" id="bgc-rooms" data-mount="rooms"></div>
+      </section>
+      <section id="bgc-p-workshop" class="bg-panel" role="tabpanel" aria-labelledby="bgc-t-workshop" data-panel="workshop">
+        <div class="bg-mount" id="bgc-workshop" data-mount="workshop"></div>
+      </section>
+      <section id="bgc-p-trophy" class="bg-panel" role="tabpanel" aria-labelledby="bgc-t-trophy" data-panel="trophy">
+        <div class="bg-mount" id="bgc-trophy" data-mount="trophy"></div>
+      </section>
+    </main>
+    <nav class="bg-tabbar" role="tablist" aria-label="桌遊俱樂部分頁">
+      <button type="button" class="bg-tab" role="tab" id="bgc-t-games" data-tab="games" aria-controls="bgc-p-games" data-icon="games"><span>遊戲</span></button>
+      <button type="button" class="bg-tab" role="tab" id="bgc-t-rooms" data-tab="rooms" aria-controls="bgc-p-rooms" data-icon="rooms"><span>房間</span></button>
+      <button type="button" class="bg-tab" role="tab" id="bgc-t-workshop" data-tab="workshop" aria-controls="bgc-p-workshop" data-icon="workshop"><span>工坊</span></button>
+      <button type="button" class="bg-tab" role="tab" id="bgc-t-trophy" data-tab="trophy" aria-controls="bgc-p-trophy" data-icon="trophy"><span>成就</span></button>
+    </nav>
+  </div>
+  <div class="bg-toast" role="status" aria-live="polite"></div>
+</div>
+<!-- 底座（架構師）：順序不能換 -->
+<script src="bg-engine.js"></script>
+<script src="bg-registry.js"></script>
+<script src="bg-store.js"></script>
+<script src="tabletop-ai.js"></script>
+<script src="bg-ai-core.js"></script>
+<script src="bg-ui.js"></script>
+<!-- 卡牌 -->
+<script src="bg-cards.js"></script>
+<!-- 規則引擎與模板（BGRules 載入後，模板檔自己向 BG.games 登錄） -->
+<script src="bg-nodes.js"></script>
+<script src="bg-validate.js"></script>
+<script src="bg-rules.js"></script>
+<script src="bg-ai.js"></script>
+<script src="bg-templates/rose-nocturne.js"></script>
+<!-- 原生遊戲與執行器 -->
+<script src="bg-games/gomoku.js"></script>
+<script src="bg-games/othello.js"></script>
+<script src="bg-games/emberline.js"></script>
+<script src="bg-play.js"></script>
+<!-- 俱樂部（最後：目錄與開機） -->
+<script src="bg-catalog.js"></script>
+<script src="bgc-art.js"></script>
+<script src="bgc-room.js"></script>
+<script src="bgc-app.js"></script>
+</body>
+</html>

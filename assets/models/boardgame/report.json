@@ -1,0 +1,6390 @@
+{
+ "bld_theatre": {
+  "objects": [
+   {
+    "name": "SM_Theatre_S1",
+    "tris": 1086,
+    "verts": 643,
+    "faces": 532,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 24,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.052511,
+    "size_m": [
+     0.594,
+     0.583,
+     0.251
+    ],
+    "min": [
+     -0.297,
+     -0.336,
+     0.0
+    ],
+    "max": [
+     0.297,
+     0.247,
+     0.251
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_rose",
+     "marble_white",
+     "brass_trim",
+     "velvet_wine",
+     "lacquer_black",
+     "emissive_lamp",
+     "emissive_window",
+     "canvas_marquee",
+     "canvas_poster",
+     "concrete_dark",
+     "iron_black",
+     "lacquer_wine",
+     "wax_leaf",
+     "pearl_rose"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Theatre_S2",
+    "tris": 2140,
+    "verts": 1278,
+    "faces": 989,
+    "non_manifold_edges": 16,
+    "boundary_edges": 16,
+    "ngons": 44,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.168301,
+    "size_m": [
+     0.712,
+     0.663,
+     0.6803
+    ],
+    "min": [
+     -0.356,
+     -0.376,
+     0.0
+    ],
+    "max": [
+     0.356,
+     0.287,
+     0.6803
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_rose",
+     "plaster_wine",
+     "ceramic_roofSlate",
+     "concrete_dark",
+     "lacquer_cream",
+     "emissive_window",
+     "marble_white",
+     "brass_trim",
+     "velvet_wine",
+     "lacquer_black",
+     "emissive_lamp",
+     "canvas_marquee",
+     "canvas_poster",
+     "iron_black",
+     "lacquer_wine",
+     "wax_leaf",
+     "pearl_rose"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Theatre_S3",
+    "tris": 2900,
+    "verts": 1674,
+    "faces": 1288,
+    "non_manifold_edges": 16,
+    "boundary_edges": 16,
+    "ngons": 68,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.266895,
+    "size_m": [
+     0.832,
+     0.7628,
+     0.7578
+    ],
+    "min": [
+     -0.416,
+     -0.426,
+     0.0
+    ],
+    "max": [
+     0.416,
+     0.3368,
+     0.7578
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_rose",
+     "plaster_wine",
+     "ceramic_roofSlate",
+     "concrete_dark",
+     "lacquer_cream",
+     "emissive_window",
+     "marble_white",
+     "brass_trim",
+     "velvet_wine",
+     "canvas_marquee",
+     "canvas_poster",
+     "copper_roof",
+     "gold_leaf",
+     "iron_black",
+     "emissive_lamp",
+     "lacquer_wine",
+     "wax_leaf",
+     "pearl_rose"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "檔案 402 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "bld_theatre.glb",
+   "bytes": 411368,
+   "kb": 401.7,
+   "tris": 6126,
+   "verts": 10579,
+   "meshes": 3,
+   "primitives": 52,
+   "materials": [
+    "concrete_stone",
+    "plaster_rose",
+    "marble_white",
+    "brass_trim",
+    "velvet_wine",
+    "lacquer_black",
+    "emissive_lamp",
+    "emissive_window",
+    "canvas_marquee",
+    "canvas_poster",
+    "concrete_dark",
+    "iron_black",
+    "lacquer_wine",
+    "wax_leaf",
+    "pearl_rose",
+    "plaster_wine",
+    "ceramic_roofSlate",
+    "lacquer_cream",
+    "copper_roof",
+    "gold_leaf"
+   ],
+   "nodes": [
+    "SM_Theatre_S1",
+    "SM_Theatre_S2",
+    "SM_Theatre_S3"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.416,
+    0,
+    -0.3368
+   ],
+   "bbox_yup_max": [
+    0.416,
+    0.7578,
+    0.426
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 4.35
+ },
+ "bld_antique": {
+  "objects": [
+   {
+    "name": "SM_Antique_S1",
+    "tris": 1008,
+    "verts": 625,
+    "faces": 555,
+    "non_manifold_edges": 12,
+    "boundary_edges": 12,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.074421,
+    "size_m": [
+     0.446,
+     0.557,
+     0.392
+    ],
+    "min": [
+     -0.226,
+     -0.291,
+     0.0
+    ],
+    "max": [
+     0.22,
+     0.266,
+     0.392
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_sage",
+     "lacquer_green",
+     "brass_trim",
+     "emissive_window",
+     "emissive_lamp",
+     "iron_black",
+     "lacquer_teal",
+     "lacquer_black",
+     "canvas_sign",
+     "canvas_hang",
+     "lacquer_cream",
+     "ceramic_roofSlate",
+     "concrete_dark",
+     "concrete_brickDark",
+     "wax_leaf",
+     "pearl_white",
+     "oak_frame"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Antique_S2",
+    "tris": 1822,
+    "verts": 1187,
+    "faces": 1017,
+    "non_manifold_edges": 48,
+    "boundary_edges": 48,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.138471,
+    "size_m": [
+     0.512,
+     0.597,
+     0.592
+    ],
+    "min": [
+     -0.256,
+     -0.311,
+     0.0
+    ],
+    "max": [
+     0.256,
+     0.286,
+     0.592
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_sage",
+     "lacquer_green",
+     "brass_trim",
+     "emissive_window",
+     "emissive_lamp",
+     "iron_black",
+     "lacquer_teal",
+     "lacquer_black",
+     "canvas_sign",
+     "canvas_hang",
+     "lacquer_cream",
+     "wax_leaf",
+     "pearl_rose",
+     "pearl_white",
+     "ceramic_roofSlate",
+     "concrete_dark",
+     "concrete_brickDark",
+     "oak_frame"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Antique_S3",
+    "tris": 2732,
+    "verts": 1808,
+    "faces": 1518,
+    "non_manifold_edges": 88,
+    "boundary_edges": 88,
+    "ngons": 7,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.252348,
+    "size_m": [
+     0.624,
+     0.657,
+     0.792
+    ],
+    "min": [
+     -0.306,
+     -0.341,
+     0.0
+    ],
+    "max": [
+     0.318,
+     0.316,
+     0.792
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_sage",
+     "lacquer_green",
+     "brass_trim",
+     "emissive_window",
+     "emissive_lamp",
+     "iron_black",
+     "lacquer_teal",
+     "lacquer_black",
+     "canvas_sign",
+     "canvas_hang",
+     "lacquer_cream",
+     "wax_leaf",
+     "pearl_rose",
+     "pearl_white",
+     "ceramic_roofSlate",
+     "concrete_dark",
+     "concrete_brickDark",
+     "gold_leaf",
+     "oak_frame"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "檔案 417 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "bld_antique.glb",
+   "bytes": 426924,
+   "kb": 416.9,
+   "tris": 5562,
+   "verts": 11069,
+   "meshes": 3,
+   "primitives": 57,
+   "materials": [
+    "concrete_stone",
+    "plaster_sage",
+    "lacquer_green",
+    "brass_trim",
+    "emissive_window",
+    "emissive_lamp",
+    "iron_black",
+    "lacquer_teal",
+    "lacquer_black",
+    "canvas_sign",
+    "canvas_hang",
+    "lacquer_cream",
+    "ceramic_roofSlate",
+    "concrete_dark",
+    "concrete_brickDark",
+    "wax_leaf",
+    "pearl_white",
+    "oak_frame",
+    "pearl_rose",
+    "gold_leaf"
+   ],
+   "nodes": [
+    "SM_Antique_S1",
+    "SM_Antique_S2",
+    "SM_Antique_S3"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.306,
+    0,
+    -0.316
+   ],
+   "bbox_yup_max": [
+    0.318,
+    0.792,
+    0.341
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 10.07
+ },
+ "bld_manor": {
+  "objects": [
+   {
+    "name": "SM_Manor_S1",
+    "tris": 1954,
+    "verts": 1236,
+    "faces": 1019,
+    "non_manifold_edges": 44,
+    "boundary_edges": 44,
+    "ngons": 18,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.072525,
+    "size_m": [
+     0.62,
+     0.565,
+     0.3994
+    ],
+    "min": [
+     -0.31,
+     -0.295,
+     -0.0024
+    ],
+    "max": [
+     0.31,
+     0.27,
+     0.397
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_ivory",
+     "lacquer_cream",
+     "emissive_window",
+     "lacquer_green",
+     "marble_white",
+     "walnut_door",
+     "brass_trim",
+     "emissive_lamp",
+     "iron_black",
+     "canvas_sign",
+     "ceramic_roofSlate",
+     "concrete_brick",
+     "wax_leafDark",
+     "wax_leaf",
+     "pearl_white",
+     "wax_cypress"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Manor_S2",
+    "tris": 3672,
+    "verts": 2398,
+    "faces": 1993,
+    "non_manifold_edges": 104,
+    "boundary_edges": 104,
+    "ngons": 26,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.151713,
+    "size_m": [
+     0.72,
+     0.605,
+     0.5714
+    ],
+    "min": [
+     -0.36,
+     -0.315,
+     -0.0024
+    ],
+    "max": [
+     0.36,
+     0.29,
+     0.569
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_ivory",
+     "lacquer_cream",
+     "emissive_window",
+     "lacquer_green",
+     "wax_leaf",
+     "pearl_rose",
+     "pearl_white",
+     "marble_white",
+     "walnut_door",
+     "brass_trim",
+     "emissive_lamp",
+     "iron_black",
+     "canvas_sign",
+     "ceramic_roofSlate",
+     "concrete_brick",
+     "wax_leafDark",
+     "wax_cypress"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Manor_S3",
+    "tris": 4748,
+    "verts": 3046,
+    "faces": 2536,
+    "non_manifold_edges": 120,
+    "boundary_edges": 120,
+    "ngons": 38,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.228324,
+    "size_m": [
+     1.04,
+     0.665,
+     0.6929
+    ],
+    "min": [
+     -0.52,
+     -0.345,
+     -0.0024
+    ],
+    "max": [
+     0.52,
+     0.32,
+     0.6905
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_ivory",
+     "lacquer_cream",
+     "emissive_window",
+     "lacquer_green",
+     "wax_leaf",
+     "pearl_rose",
+     "pearl_white",
+     "marble_white",
+     "walnut_door",
+     "brass_trim",
+     "emissive_lamp",
+     "iron_black",
+     "canvas_sign",
+     "ceramic_roofSlate",
+     "concrete_brick",
+     "copper_roof",
+     "gold_leaf",
+     "wax_leafDark",
+     "wax_cypress"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "檔案 731 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "bld_manor.glb",
+   "bytes": 748120,
+   "kb": 730.6,
+   "tris": 10374,
+   "verts": 20231,
+   "meshes": 3,
+   "primitives": 55,
+   "materials": [
+    "concrete_stone",
+    "plaster_ivory",
+    "lacquer_cream",
+    "emissive_window",
+    "lacquer_green",
+    "marble_white",
+    "walnut_door",
+    "brass_trim",
+    "emissive_lamp",
+    "iron_black",
+    "canvas_sign",
+    "ceramic_roofSlate",
+    "concrete_brick",
+    "wax_leafDark",
+    "wax_leaf",
+    "pearl_white",
+    "wax_cypress",
+    "pearl_rose",
+    "copper_roof",
+    "gold_leaf"
+   ],
+   "nodes": [
+    "SM_Manor_S1",
+    "SM_Manor_S2",
+    "SM_Manor_S3"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.52,
+    -0.0024,
+    -0.32
+   ],
+   "bbox_yup_max": [
+    0.52,
+    0.6905,
+    0.345
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 17.31
+ },
+ "bld_gallery": {
+  "objects": [
+   {
+    "name": "SM_Gallery_S1",
+    "tris": 1850,
+    "verts": 1055,
+    "faces": 741,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 42,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.059092,
+    "size_m": [
+     0.539,
+     0.5665,
+     0.29
+    ],
+    "min": [
+     -0.2695,
+     -0.307,
+     0.0
+    ],
+    "max": [
+     0.2695,
+     0.2595,
+     0.29
+    ],
+    "materials": [
+     "concrete_stone",
+     "marble_white",
+     "brass_trim",
+     "lacquer_black",
+     "emissive_window",
+     "canvas_sign",
+     "iron_black",
+     "felt_navy",
+     "felt_rose",
+     "concrete_dark",
+     "clearGlass_green",
+     "darkWood_beam",
+     "wax_leafDark"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Gallery_S2",
+    "tris": 1902,
+    "verts": 1091,
+    "faces": 769,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 42,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.110274,
+    "size_m": [
+     0.639,
+     0.6265,
+     0.4274
+    ],
+    "min": [
+     -0.3195,
+     -0.337,
+     0.0
+    ],
+    "max": [
+     0.3195,
+     0.2895,
+     0.4274
+    ],
+    "materials": [
+     "concrete_stone",
+     "marble_white",
+     "brass_trim",
+     "lacquer_black",
+     "emissive_window",
+     "canvas_sign",
+     "iron_black",
+     "felt_navy",
+     "felt_rose",
+     "concrete_dark",
+     "clearGlass_green",
+     "darkWood_beam",
+     "wax_leafDark"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Gallery_S3",
+    "tris": 2510,
+    "verts": 1419,
+    "faces": 1039,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 54,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.184893,
+    "size_m": [
+     0.779,
+     0.7065,
+     0.6585
+    ],
+    "min": [
+     -0.3895,
+     -0.377,
+     0.0
+    ],
+    "max": [
+     0.3895,
+     0.3295,
+     0.6585
+    ],
+    "materials": [
+     "concrete_stone",
+     "marble_white",
+     "brass_trim",
+     "lacquer_black",
+     "emissive_window",
+     "canvas_sign",
+     "iron_black",
+     "felt_navy",
+     "felt_rose",
+     "concrete_dark",
+     "clearGlass_green",
+     "copper_roof",
+     "gold_leaf",
+     "darkWood_beam",
+     "wax_leafDark"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "檔案 361 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "bld_gallery.glb",
+   "bytes": 369240,
+   "kb": 360.6,
+   "tris": 6262,
+   "verts": 9617,
+   "meshes": 3,
+   "primitives": 41,
+   "materials": [
+    "concrete_stone",
+    "marble_white",
+    "brass_trim",
+    "lacquer_black",
+    "emissive_window",
+    "canvas_sign",
+    "iron_black",
+    "felt_navy",
+    "felt_rose",
+    "concrete_dark",
+    "clearGlass_green",
+    "darkWood_beam",
+    "wax_leafDark",
+    "copper_roof",
+    "gold_leaf"
+   ],
+   "nodes": [
+    "SM_Gallery_S1",
+    "SM_Gallery_S2",
+    "SM_Gallery_S3"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.3895,
+    0,
+    -0.3295
+   ],
+   "bbox_yup_max": [
+    0.3895,
+    0.6585,
+    0.377
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 1.8
+ },
+ "bld_teahouse": {
+  "objects": [
+   {
+    "name": "SM_Teahouse_S1",
+    "tris": 1178,
+    "verts": 755,
+    "faces": 569,
+    "non_manifold_edges": 24,
+    "boundary_edges": 24,
+    "ngons": 26,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.049845,
+    "size_m": [
+     0.5616,
+     0.61,
+     0.2864
+    ],
+    "min": [
+     -0.2808,
+     -0.31,
+     -0.0024
+    ],
+    "max": [
+     0.2808,
+     0.3,
+     0.284
+    ],
+    "materials": [
+     "oak_frame",
+     "plaster_blush",
+     "darkWood_beam",
+     "emissive_window",
+     "brass_trim",
+     "concrete_stone",
+     "ceramic_roofTeal",
+     "emissive_lamp",
+     "canvas_sign",
+     "felt_navy",
+     "iron_black",
+     "felt_rose",
+     "felt_cream",
+     "wax_blossom"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Teahouse_S2",
+    "tris": 1568,
+    "verts": 1025,
+    "faces": 777,
+    "non_manifold_edges": 44,
+    "boundary_edges": 44,
+    "ngons": 30,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.089937,
+    "size_m": [
+     0.6416,
+     0.65,
+     0.4794
+    ],
+    "min": [
+     -0.3208,
+     -0.33,
+     -0.0024
+    ],
+    "max": [
+     0.3208,
+     0.32,
+     0.477
+    ],
+    "materials": [
+     "oak_frame",
+     "plaster_blush",
+     "darkWood_beam",
+     "emissive_window",
+     "brass_trim",
+     "concrete_stone",
+     "ceramic_roofTeal",
+     "emissive_lamp",
+     "canvas_sign",
+     "felt_navy",
+     "iron_black",
+     "felt_rose",
+     "felt_cream",
+     "wax_blossom"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Teahouse_S3",
+    "tris": 1828,
+    "verts": 1199,
+    "faces": 918,
+    "non_manifold_edges": 52,
+    "boundary_edges": 52,
+    "ngons": 36,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.128574,
+    "size_m": [
+     0.7416,
+     0.71,
+     0.6994
+    ],
+    "min": [
+     -0.3708,
+     -0.36,
+     -0.0024
+    ],
+    "max": [
+     0.3708,
+     0.35,
+     0.697
+    ],
+    "materials": [
+     "oak_frame",
+     "plaster_blush",
+     "darkWood_beam",
+     "emissive_window",
+     "brass_trim",
+     "concrete_stone",
+     "ceramic_roofTeal",
+     "emissive_lamp",
+     "gold_leaf",
+     "canvas_sign",
+     "felt_navy",
+     "iron_black",
+     "felt_rose",
+     "felt_cream",
+     "wax_blossom"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "檔案 327 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "bld_teahouse.glb",
+   "bytes": 334652,
+   "kb": 326.8,
+   "tris": 4574,
+   "verts": 8694,
+   "meshes": 3,
+   "primitives": 43,
+   "materials": [
+    "oak_frame",
+    "plaster_blush",
+    "darkWood_beam",
+    "emissive_window",
+    "brass_trim",
+    "concrete_stone",
+    "ceramic_roofTeal",
+    "emissive_lamp",
+    "canvas_sign",
+    "felt_navy",
+    "iron_black",
+    "felt_rose",
+    "felt_cream",
+    "wax_blossom",
+    "gold_leaf"
+   ],
+   "nodes": [
+    "SM_Teahouse_S1",
+    "SM_Teahouse_S2",
+    "SM_Teahouse_S3"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.3708,
+    -0.0024,
+    -0.35
+   ],
+   "bbox_yup_max": [
+    0.3708,
+    0.697,
+    0.36
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 3.4
+ },
+ "bld_clocktower": {
+  "objects": [
+   {
+    "name": "SM_Clocktower_S1",
+    "tris": 1810,
+    "verts": 1058,
+    "faces": 819,
+    "non_manifold_edges": 12,
+    "boundary_edges": 12,
+    "ngons": 35,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.049688,
+    "size_m": [
+     0.5101,
+     0.477,
+     0.6728
+    ],
+    "min": [
+     -0.236,
+     -0.251,
+     -0.0028
+    ],
+    "max": [
+     0.2741,
+     0.226,
+     0.67
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_ochre",
+     "ceramic_roofRed",
+     "lacquer_cream",
+     "walnut_door",
+     "emissive_window",
+     "brass_trim",
+     "emissive_lamp",
+     "iron_black",
+     "oak_frame",
+     "wax_leaf",
+     "pearl_rose",
+     "pearl_white",
+     "pearl_yellow",
+     "lacquer_black",
+     "canvas_sign",
+     "concrete_brick",
+     "canvas_clock",
+     "ceramic_roofSlate",
+     "gold_leaf"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Clocktower_S2",
+    "tris": 2488,
+    "verts": 1450,
+    "faces": 1064,
+    "non_manifold_edges": 16,
+    "boundary_edges": 16,
+    "ngons": 53,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.083703,
+    "size_m": [
+     0.5901,
+     0.503,
+     1.0888
+    ],
+    "min": [
+     -0.276,
+     -0.251,
+     -0.0028
+    ],
+    "max": [
+     0.3141,
+     0.252,
+     1.086
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_ochre",
+     "ceramic_roofRed",
+     "lacquer_cream",
+     "walnut_door",
+     "emissive_window",
+     "brass_trim",
+     "emissive_lamp",
+     "iron_black",
+     "oak_frame",
+     "wax_leaf",
+     "pearl_rose",
+     "pearl_white",
+     "pearl_yellow",
+     "lacquer_black",
+     "canvas_sign",
+     "concrete_brick",
+     "canvas_clock",
+     "ceramic_roofSlate",
+     "gold_leaf"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Clocktower_S3",
+    "tris": 3532,
+    "verts": 2030,
+    "faces": 1418,
+    "non_manifold_edges": 16,
+    "boundary_edges": 16,
+    "ngons": 89,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.133678,
+    "size_m": [
+     0.6901,
+     0.5296,
+     1.4488
+    ],
+    "min": [
+     -0.326,
+     -0.251,
+     -0.0028
+    ],
+    "max": [
+     0.3641,
+     0.2786,
+     1.446
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_ochre",
+     "ceramic_roofRed",
+     "lacquer_cream",
+     "walnut_door",
+     "emissive_window",
+     "brass_trim",
+     "emissive_lamp",
+     "iron_black",
+     "oak_frame",
+     "wax_leaf",
+     "pearl_rose",
+     "pearl_white",
+     "pearl_yellow",
+     "lacquer_black",
+     "canvas_sign",
+     "concrete_brick",
+     "canvas_clock",
+     "ceramic_roofSlate",
+     "gold_leaf"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "檔案 453 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "bld_clocktower.glb",
+   "bytes": 463696,
+   "kb": 452.8,
+   "tris": 7830,
+   "verts": 11996,
+   "meshes": 3,
+   "primitives": 60,
+   "materials": [
+    "concrete_stone",
+    "plaster_ochre",
+    "ceramic_roofRed",
+    "lacquer_cream",
+    "walnut_door",
+    "emissive_window",
+    "brass_trim",
+    "emissive_lamp",
+    "iron_black",
+    "oak_frame",
+    "wax_leaf",
+    "pearl_rose",
+    "pearl_white",
+    "pearl_yellow",
+    "lacquer_black",
+    "canvas_sign",
+    "concrete_brick",
+    "canvas_clock",
+    "ceramic_roofSlate",
+    "gold_leaf"
+   ],
+   "nodes": [
+    "SM_Clocktower_S1",
+    "SM_Clocktower_S2",
+    "SM_Clocktower_S3"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.326,
+    -0.0028,
+    -0.2786
+   ],
+   "bbox_yup_max": [
+    0.3641,
+    1.446,
+    0.251
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 4.27
+ },
+ "bld_workshop": {
+  "objects": [
+   {
+    "name": "SM_Workshop_S1",
+    "tris": 1416,
+    "verts": 908,
+    "faces": 708,
+    "non_manifold_edges": 32,
+    "boundary_edges": 32,
+    "ngons": 14,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.053166,
+    "size_m": [
+     0.585,
+     0.542,
+     0.3722
+    ],
+    "min": [
+     -0.309,
+     -0.286,
+     -0.0032
+    ],
+    "max": [
+     0.276,
+     0.256,
+     0.369
+    ],
+    "materials": [
+     "concrete_dark",
+     "concrete_brick",
+     "concrete_stone",
+     "oak_crate",
+     "brass_trim",
+     "emissive_lamp",
+     "iron_black",
+     "lacquer_navy",
+     "emissive_window",
+     "ceramic_roofSlate",
+     "concrete_brickDark",
+     "canvas_sign",
+     "wax_leaf",
+     "pearl_yellow",
+     "wax_leafDark"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Workshop_S2",
+    "tris": 2252,
+    "verts": 1378,
+    "faces": 995,
+    "non_manifold_edges": 32,
+    "boundary_edges": 32,
+    "ngons": 38,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.095237,
+    "size_m": [
+     0.685,
+     0.602,
+     0.5172
+    ],
+    "min": [
+     -0.359,
+     -0.316,
+     -0.0032
+    ],
+    "max": [
+     0.326,
+     0.286,
+     0.514
+    ],
+    "materials": [
+     "concrete_dark",
+     "concrete_brick",
+     "concrete_stone",
+     "oak_crate",
+     "brass_trim",
+     "emissive_lamp",
+     "iron_black",
+     "lacquer_navy",
+     "emissive_window",
+     "ceramic_roofSlate",
+     "concrete_brickDark",
+     "canvas_sign",
+     "wax_leaf",
+     "pearl_yellow",
+     "wax_leafDark"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Workshop_S3",
+    "tris": 2402,
+    "verts": 1469,
+    "faces": 1061,
+    "non_manifold_edges": 32,
+    "boundary_edges": 32,
+    "ngons": 49,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.153221,
+    "size_m": [
+     0.805,
+     0.662,
+     0.6452
+    ],
+    "min": [
+     -0.419,
+     -0.346,
+     -0.0032
+    ],
+    "max": [
+     0.386,
+     0.316,
+     0.642
+    ],
+    "materials": [
+     "concrete_dark",
+     "concrete_brick",
+     "concrete_stone",
+     "oak_crate",
+     "brass_trim",
+     "emissive_lamp",
+     "iron_black",
+     "lacquer_navy",
+     "emissive_window",
+     "ceramic_roofSlate",
+     "concrete_brickDark",
+     "canvas_sign",
+     "wax_leaf",
+     "pearl_yellow",
+     "wax_leafDark"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "檔案 389 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "bld_workshop.glb",
+   "bytes": 398772,
+   "kb": 389.4,
+   "tris": 6070,
+   "verts": 10683,
+   "meshes": 3,
+   "primitives": 45,
+   "materials": [
+    "concrete_dark",
+    "concrete_brick",
+    "concrete_stone",
+    "oak_crate",
+    "brass_trim",
+    "emissive_lamp",
+    "iron_black",
+    "lacquer_navy",
+    "emissive_window",
+    "ceramic_roofSlate",
+    "concrete_brickDark",
+    "canvas_sign",
+    "wax_leaf",
+    "pearl_yellow",
+    "wax_leafDark"
+   ],
+   "nodes": [
+    "SM_Workshop_S1",
+    "SM_Workshop_S2",
+    "SM_Workshop_S3"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.419,
+    -0.0032,
+    -0.316
+   ],
+   "bbox_yup_max": [
+    0.386,
+    0.642,
+    0.346
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 2.52
+ },
+ "bld_greenhouse": {
+  "objects": [
+   {
+    "name": "SM_Greenhouse_S1",
+    "tris": 1748,
+    "verts": 1024,
+    "faces": 815,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 22,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.029404,
+    "size_m": [
+     0.5192,
+     0.477,
+     0.321
+    ],
+    "min": [
+     -0.2792,
+     -0.257,
+     0.0
+    ],
+    "max": [
+     0.24,
+     0.22,
+     0.321
+    ],
+    "materials": [
+     "concrete_brick",
+     "clearGlass_green",
+     "lacquer_white",
+     "wax_leafLight",
+     "pearl_rose",
+     "wax_leaf",
+     "pearl_lilac",
+     "pearl_yellow",
+     "emissive_lamp",
+     "brass_trim",
+     "canvas_sign",
+     "wax_soil",
+     "pearl_white",
+     "pearl_coral",
+     "concrete_stone",
+     "darkWood_beam",
+     "wax_leafDark"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Greenhouse_S2",
+    "tris": 2110,
+    "verts": 1237,
+    "faces": 977,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 28,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.05024,
+    "size_m": [
+     0.6392,
+     0.537,
+     0.375
+    ],
+    "min": [
+     -0.3392,
+     -0.287,
+     0.0
+    ],
+    "max": [
+     0.3,
+     0.25,
+     0.375
+    ],
+    "materials": [
+     "concrete_brick",
+     "clearGlass_green",
+     "lacquer_white",
+     "wax_leafLight",
+     "pearl_rose",
+     "wax_leaf",
+     "pearl_lilac",
+     "pearl_yellow",
+     "darkWood_beam",
+     "emissive_lamp",
+     "brass_trim",
+     "canvas_sign",
+     "wax_soil",
+     "pearl_white",
+     "pearl_coral",
+     "concrete_stone",
+     "wax_leafDark"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Greenhouse_S3",
+    "tris": 2778,
+    "verts": 1621,
+    "faces": 1295,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 44,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.090285,
+    "size_m": [
+     1.03,
+     0.597,
+     0.429
+    ],
+    "min": [
+     -0.515,
+     -0.317,
+     0.0
+    ],
+    "max": [
+     0.515,
+     0.28,
+     0.429
+    ],
+    "materials": [
+     "concrete_brick",
+     "clearGlass_green",
+     "lacquer_white",
+     "wax_leafLight",
+     "pearl_rose",
+     "wax_leaf",
+     "pearl_lilac",
+     "pearl_yellow",
+     "darkWood_beam",
+     "emissive_lamp",
+     "brass_trim",
+     "canvas_sign",
+     "wax_soil",
+     "pearl_white",
+     "pearl_coral",
+     "concrete_stone",
+     "wax_leafDark"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "檔案 415 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "bld_greenhouse.glb",
+   "bytes": 424692,
+   "kb": 414.7,
+   "tris": 6636,
+   "verts": 10944,
+   "meshes": 3,
+   "primitives": 51,
+   "materials": [
+    "concrete_brick",
+    "clearGlass_green",
+    "lacquer_white",
+    "wax_leafLight",
+    "pearl_rose",
+    "wax_leaf",
+    "pearl_lilac",
+    "pearl_yellow",
+    "emissive_lamp",
+    "brass_trim",
+    "canvas_sign",
+    "wax_soil",
+    "pearl_white",
+    "pearl_coral",
+    "concrete_stone",
+    "darkWood_beam",
+    "wax_leafDark"
+   ],
+   "nodes": [
+    "SM_Greenhouse_S1",
+    "SM_Greenhouse_S2",
+    "SM_Greenhouse_S3"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.515,
+    0,
+    -0.28
+   ],
+   "bbox_yup_max": [
+    0.515,
+    0.429,
+    0.317
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 2.23
+ },
+ "bld_bookshop": {
+  "objects": [
+   {
+    "name": "SM_Bookshop_S1",
+    "tris": 1186,
+    "verts": 748,
+    "faces": 565,
+    "non_manifold_edges": 12,
+    "boundary_edges": 12,
+    "ngons": 18,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.038764,
+    "size_m": [
+     0.466,
+     0.522,
+     0.362
+    ],
+    "min": [
+     -0.236,
+     -0.266,
+     0.0
+    ],
+    "max": [
+     0.23,
+     0.256,
+     0.362
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_cream",
+     "lacquer_navy",
+     "brass_trim",
+     "emissive_window",
+     "canvas_books",
+     "canvas_sign",
+     "felt_green",
+     "felt_cream",
+     "lacquer_cream",
+     "ceramic_roofPlum",
+     "concrete_brick",
+     "oak_frame",
+     "felt_rose",
+     "felt_navy",
+     "felt_ochre",
+     "felt_plum",
+     "iron_black",
+     "emissive_lamp"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Bookshop_S2",
+    "tris": 2092,
+    "verts": 1370,
+    "faces": 1099,
+    "non_manifold_edges": 48,
+    "boundary_edges": 48,
+    "ngons": 18,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.092164,
+    "size_m": [
+     0.552,
+     0.562,
+     0.532
+    ],
+    "min": [
+     -0.276,
+     -0.286,
+     0.0
+    ],
+    "max": [
+     0.276,
+     0.276,
+     0.532
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_lilac",
+     "lacquer_navy",
+     "brass_trim",
+     "emissive_window",
+     "canvas_books",
+     "canvas_sign",
+     "felt_green",
+     "felt_cream",
+     "lacquer_cream",
+     "wax_leaf",
+     "pearl_rose",
+     "pearl_white",
+     "ceramic_roofPlum",
+     "concrete_brick",
+     "oak_frame",
+     "felt_rose",
+     "felt_navy",
+     "felt_ochre",
+     "felt_plum",
+     "iron_black",
+     "emissive_lamp"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Bookshop_S3",
+    "tris": 3320,
+    "verts": 2151,
+    "faces": 1623,
+    "non_manifold_edges": 84,
+    "boundary_edges": 84,
+    "ngons": 37,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.189854,
+    "size_m": [
+     0.6615,
+     0.622,
+     0.75
+    ],
+    "min": [
+     -0.326,
+     -0.316,
+     0.0
+    ],
+    "max": [
+     0.3355,
+     0.306,
+     0.75
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_lilac",
+     "lacquer_navy",
+     "brass_trim",
+     "emissive_window",
+     "canvas_books",
+     "canvas_sign",
+     "felt_green",
+     "felt_cream",
+     "lacquer_cream",
+     "wax_leaf",
+     "pearl_rose",
+     "pearl_white",
+     "ceramic_roofPlum",
+     "concrete_brick",
+     "oak_frame",
+     "felt_rose",
+     "felt_navy",
+     "felt_ochre",
+     "felt_plum",
+     "iron_black",
+     "emissive_lamp"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "檔案 468 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "bld_bookshop.glb",
+   "bytes": 479436,
+   "kb": 468.2,
+   "tris": 6598,
+   "verts": 12412,
+   "meshes": 3,
+   "primitives": 63,
+   "materials": [
+    "concrete_stone",
+    "plaster_cream",
+    "lacquer_navy",
+    "brass_trim",
+    "emissive_window",
+    "canvas_books",
+    "canvas_sign",
+    "felt_green",
+    "felt_cream",
+    "lacquer_cream",
+    "ceramic_roofPlum",
+    "concrete_brick",
+    "oak_frame",
+    "felt_rose",
+    "felt_navy",
+    "felt_ochre",
+    "felt_plum",
+    "iron_black",
+    "emissive_lamp",
+    "plaster_lilac",
+    "wax_leaf",
+    "pearl_rose",
+    "pearl_white"
+   ],
+   "nodes": [
+    "SM_Bookshop_S1",
+    "SM_Bookshop_S2",
+    "SM_Bookshop_S3"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.326,
+    0,
+    -0.306
+   ],
+   "bbox_yup_max": [
+    0.3355,
+    0.75,
+    0.316
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 4.43
+ },
+ "bld_inn": {
+  "objects": [
+   {
+    "name": "SM_Inn_S1",
+    "tris": 1378,
+    "verts": 891,
+    "faces": 755,
+    "non_manifold_edges": 32,
+    "boundary_edges": 32,
+    "ngons": 12,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.059806,
+    "size_m": [
+     0.524,
+     0.5328,
+     0.4242
+    ],
+    "min": [
+     -0.262,
+     -0.266,
+     -0.0022
+    ],
+    "max": [
+     0.262,
+     0.2668,
+     0.422
+    ],
+    "materials": [
+     "concrete_stone",
+     "darkWood_beam",
+     "walnut_door",
+     "brass_trim",
+     "emissive_lamp",
+     "iron_black",
+     "emissive_window",
+     "oak_frame",
+     "wax_leaf",
+     "pearl_rose",
+     "pearl_white",
+     "pearl_yellow",
+     "ceramic_roofRed",
+     "concrete_dark",
+     "canvas_hang",
+     "oak_crate"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Inn_S2",
+    "tris": 2984,
+    "verts": 1969,
+    "faces": 1647,
+    "non_manifold_edges": 68,
+    "boundary_edges": 68,
+    "ngons": 12,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.140548,
+    "size_m": [
+     0.654,
+     0.6076,
+     0.6142
+    ],
+    "min": [
+     -0.327,
+     -0.296,
+     -0.0022
+    ],
+    "max": [
+     0.327,
+     0.3116,
+     0.612
+    ],
+    "materials": [
+     "concrete_stone",
+     "darkWood_beam",
+     "walnut_door",
+     "brass_trim",
+     "emissive_lamp",
+     "iron_black",
+     "emissive_window",
+     "oak_frame",
+     "wax_leaf",
+     "pearl_rose",
+     "pearl_white",
+     "pearl_yellow",
+     "plaster_cream",
+     "ceramic_roofRed",
+     "concrete_dark",
+     "canvas_hang",
+     "oak_crate"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Inn_S3",
+    "tris": 4574,
+    "verts": 3037,
+    "faces": 2532,
+    "non_manifold_edges": 104,
+    "boundary_edges": 104,
+    "ngons": 12,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.264287,
+    "size_m": [
+     0.8587,
+     0.6675,
+     0.8042
+    ],
+    "min": [
+     -0.377,
+     -0.326,
+     -0.0022
+    ],
+    "max": [
+     0.4817,
+     0.3415,
+     0.802
+    ],
+    "materials": [
+     "concrete_stone",
+     "darkWood_beam",
+     "walnut_door",
+     "brass_trim",
+     "emissive_lamp",
+     "iron_black",
+     "emissive_window",
+     "oak_frame",
+     "wax_leaf",
+     "pearl_rose",
+     "pearl_white",
+     "pearl_yellow",
+     "plaster_cream",
+     "ceramic_roofRed",
+     "concrete_dark",
+     "canvas_hang",
+     "oak_crate"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "檔案 641 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "bld_inn.glb",
+   "bytes": 656792,
+   "kb": 641.4,
+   "tris": 8936,
+   "verts": 17688,
+   "meshes": 3,
+   "primitives": 50,
+   "materials": [
+    "concrete_stone",
+    "darkWood_beam",
+    "walnut_door",
+    "brass_trim",
+    "emissive_lamp",
+    "iron_black",
+    "emissive_window",
+    "oak_frame",
+    "wax_leaf",
+    "pearl_rose",
+    "pearl_white",
+    "pearl_yellow",
+    "ceramic_roofRed",
+    "concrete_dark",
+    "canvas_hang",
+    "oak_crate",
+    "plaster_cream"
+   ],
+   "nodes": [
+    "SM_Inn_S1",
+    "SM_Inn_S2",
+    "SM_Inn_S3"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.377,
+    -0.0022,
+    -0.3415
+   ],
+   "bbox_yup_max": [
+    0.4817,
+    0.802,
+    0.326
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 10.52
+ },
+ "bld_station": {
+  "objects": [
+   {
+    "name": "SM_Station_S1",
+    "tris": 2780,
+    "verts": 1612,
+    "faces": 1178,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 66,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.075219,
+    "size_m": [
+     0.7185,
+     0.572,
+     0.4138
+    ],
+    "min": [
+     -0.3592,
+     -0.315,
+     0.0
+    ],
+    "max": [
+     0.3592,
+     0.257,
+     0.4138
+    ],
+    "materials": [
+     "concrete_stone",
+     "concrete_brick",
+     "iron_black",
+     "ceramic_roofGreen",
+     "lacquer_cream",
+     "emissive_window",
+     "ceramic_roofSlate",
+     "concrete_dark",
+     "brass_trim",
+     "canvas_clock",
+     "lacquer_green",
+     "canvas_sign",
+     "wax_leaf",
+     "pearl_rose",
+     "darkWood_beam",
+     "wax_leafDark",
+     "oak_frame"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Station_S2",
+    "tris": 3580,
+    "verts": 2044,
+    "faces": 1426,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 86,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.112028,
+    "size_m": [
+     0.8185,
+     0.8767,
+     0.4648
+    ],
+    "min": [
+     -0.4092,
+     -0.335,
+     0.0
+    ],
+    "max": [
+     0.4092,
+     0.5417,
+     0.4648
+    ],
+    "materials": [
+     "concrete_stone",
+     "concrete_brick",
+     "iron_black",
+     "ceramic_roofGreen",
+     "lacquer_cream",
+     "emissive_window",
+     "ceramic_roofSlate",
+     "concrete_dark",
+     "brass_trim",
+     "canvas_clock",
+     "lacquer_green",
+     "canvas_sign",
+     "clearGlass_green",
+     "wax_leaf",
+     "pearl_rose",
+     "darkWood_beam",
+     "wax_leafDark",
+     "oak_frame"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Station_S3",
+    "tris": 4160,
+    "verts": 2366,
+    "faces": 1648,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 98,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.168388,
+    "size_m": [
+     0.9385,
+     0.9882,
+     0.541
+    ],
+    "min": [
+     -0.4692,
+     -0.365,
+     0.0
+    ],
+    "max": [
+     0.4692,
+     0.6232,
+     0.541
+    ],
+    "materials": [
+     "concrete_stone",
+     "concrete_brick",
+     "iron_black",
+     "ceramic_roofGreen",
+     "lacquer_cream",
+     "emissive_window",
+     "ceramic_roofSlate",
+     "concrete_dark",
+     "brass_trim",
+     "canvas_clock",
+     "lacquer_green",
+     "canvas_sign",
+     "clearGlass_green",
+     "wax_leaf",
+     "pearl_rose",
+     "darkWood_beam",
+     "wax_leafDark",
+     "oak_frame"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "檔案 600 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "bld_station.glb",
+   "bytes": 614596,
+   "kb": 600.2,
+   "tris": 10520,
+   "verts": 16264,
+   "meshes": 3,
+   "primitives": 53,
+   "materials": [
+    "concrete_stone",
+    "concrete_brick",
+    "iron_black",
+    "ceramic_roofGreen",
+    "lacquer_cream",
+    "emissive_window",
+    "ceramic_roofSlate",
+    "concrete_dark",
+    "brass_trim",
+    "canvas_clock",
+    "lacquer_green",
+    "canvas_sign",
+    "wax_leaf",
+    "pearl_rose",
+    "darkWood_beam",
+    "wax_leafDark",
+    "oak_frame",
+    "clearGlass_green"
+   ],
+   "nodes": [
+    "SM_Station_S1",
+    "SM_Station_S2",
+    "SM_Station_S3"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.4692,
+    0,
+    -0.6232
+   ],
+   "bbox_yup_max": [
+    0.4692,
+    0.541,
+    0.365
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 4.97
+ },
+ "bld_bank": {
+  "objects": [
+   {
+    "name": "SM_Bank_S1",
+    "tris": 1674,
+    "verts": 1060,
+    "faces": 794,
+    "non_manifold_edges": 36,
+    "boundary_edges": 36,
+    "ngons": 34,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.071891,
+    "size_m": [
+     0.552,
+     0.593,
+     0.314
+    ],
+    "min": [
+     -0.276,
+     -0.327,
+     0.0
+    ],
+    "max": [
+     0.276,
+     0.266,
+     0.314
+    ],
+    "materials": [
+     "concrete_stone",
+     "concrete_dark",
+     "marble_white",
+     "gold_leaf",
+     "brass_trim",
+     "emissive_window",
+     "iron_black",
+     "canvas_sign",
+     "emissive_lamp",
+     "darkWood_beam",
+     "wax_leafDark"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Bank_S2",
+    "tris": 2032,
+    "verts": 1285,
+    "faces": 959,
+    "non_manifold_edges": 44,
+    "boundary_edges": 44,
+    "ngons": 42,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.133739,
+    "size_m": [
+     0.652,
+     0.653,
+     0.464
+    ],
+    "min": [
+     -0.326,
+     -0.357,
+     0.0
+    ],
+    "max": [
+     0.326,
+     0.296,
+     0.464
+    ],
+    "materials": [
+     "concrete_stone",
+     "concrete_dark",
+     "marble_white",
+     "gold_leaf",
+     "brass_trim",
+     "emissive_window",
+     "iron_black",
+     "canvas_sign",
+     "copper_roof",
+     "emissive_lamp",
+     "darkWood_beam",
+     "wax_leafDark"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Bank_S3",
+    "tris": 2334,
+    "verts": 1444,
+    "faces": 1114,
+    "non_manifold_edges": 44,
+    "boundary_edges": 44,
+    "ngons": 46,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.214918,
+    "size_m": [
+     0.772,
+     0.713,
+     0.6799
+    ],
+    "min": [
+     -0.386,
+     -0.387,
+     0.0
+    ],
+    "max": [
+     0.386,
+     0.326,
+     0.6799
+    ],
+    "materials": [
+     "concrete_stone",
+     "concrete_dark",
+     "marble_white",
+     "gold_leaf",
+     "brass_trim",
+     "emissive_window",
+     "iron_black",
+     "canvas_sign",
+     "copper_roof",
+     "emissive_lamp",
+     "darkWood_beam",
+     "wax_leafDark"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "檔案 413 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "bld_bank.glb",
+   "bytes": 422756,
+   "kb": 412.8,
+   "tris": 6040,
+   "verts": 11327,
+   "meshes": 3,
+   "primitives": 35,
+   "materials": [
+    "concrete_stone",
+    "concrete_dark",
+    "marble_white",
+    "gold_leaf",
+    "brass_trim",
+    "emissive_window",
+    "iron_black",
+    "canvas_sign",
+    "emissive_lamp",
+    "darkWood_beam",
+    "wax_leafDark",
+    "copper_roof"
+   ],
+   "nodes": [
+    "SM_Bank_S1",
+    "SM_Bank_S2",
+    "SM_Bank_S3"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.386,
+    0,
+    -0.326
+   ],
+   "bbox_yup_max": [
+    0.386,
+    0.6799,
+    0.387
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 1.82
+ },
+ "bld_theatre_l1": {
+  "objects": [
+   {
+    "name": "SM_Theatre_S1_L1",
+    "tris": 692,
+    "verts": 396,
+    "faces": 272,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 20,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.052471,
+    "size_m": [
+     0.594,
+     0.52,
+     0.251
+    ],
+    "min": [
+     -0.297,
+     -0.273,
+     0.0
+    ],
+    "max": [
+     0.297,
+     0.247,
+     0.251
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_rose",
+     "marble_white",
+     "brass_trim",
+     "velvet_wine",
+     "lacquer_black",
+     "emissive_lamp",
+     "emissive_window",
+     "canvas_marquee",
+     "concrete_dark"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Theatre_S2_L1",
+    "tris": 1388,
+    "verts": 806,
+    "faces": 523,
+    "non_manifold_edges": 16,
+    "boundary_edges": 16,
+    "ngons": 40,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.168187,
+    "size_m": [
+     0.712,
+     0.6,
+     0.6803
+    ],
+    "min": [
+     -0.356,
+     -0.313,
+     0.0
+    ],
+    "max": [
+     0.356,
+     0.287,
+     0.6803
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_rose",
+     "plaster_wine",
+     "ceramic_roofSlate",
+     "concrete_dark",
+     "lacquer_cream",
+     "emissive_window",
+     "marble_white",
+     "brass_trim",
+     "velvet_wine",
+     "lacquer_black",
+     "emissive_lamp",
+     "canvas_marquee"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Theatre_S3_L1",
+    "tris": 2172,
+    "verts": 1224,
+    "faces": 870,
+    "non_manifold_edges": 16,
+    "boundary_edges": 16,
+    "ngons": 64,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.266823,
+    "size_m": [
+     0.832,
+     0.6818,
+     0.7578
+    ],
+    "min": [
+     -0.416,
+     -0.345,
+     0.0
+    ],
+    "max": [
+     0.416,
+     0.3368,
+     0.7578
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_rose",
+     "plaster_wine",
+     "ceramic_roofSlate",
+     "concrete_dark",
+     "lacquer_cream",
+     "emissive_window",
+     "marble_white",
+     "brass_trim",
+     "velvet_wine",
+     "canvas_marquee",
+     "copper_roof",
+     "gold_leaf"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "bld_theatre_l1.glb",
+   "bytes": 261208,
+   "kb": 255.1,
+   "tris": 4252,
+   "verts": 6547,
+   "meshes": 3,
+   "primitives": 36,
+   "materials": [
+    "concrete_stone",
+    "plaster_rose",
+    "marble_white",
+    "brass_trim",
+    "velvet_wine",
+    "lacquer_black",
+    "emissive_lamp",
+    "emissive_window",
+    "canvas_marquee",
+    "concrete_dark",
+    "plaster_wine",
+    "ceramic_roofSlate",
+    "lacquer_cream",
+    "copper_roof",
+    "gold_leaf"
+   ],
+   "nodes": [
+    "SM_Theatre_S1_L1",
+    "SM_Theatre_S2_L1",
+    "SM_Theatre_S3_L1"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.416,
+    0,
+    -0.3368
+   ],
+   "bbox_yup_max": [
+    0.416,
+    0.7578,
+    0.345
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.6
+ },
+ "bld_antique_l1": {
+  "objects": [
+   {
+    "name": "SM_Antique_S1_L1",
+    "tris": 382,
+    "verts": 254,
+    "faces": 195,
+    "non_manifold_edges": 12,
+    "boundary_edges": 12,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.074416,
+    "size_m": [
+     0.446,
+     0.497,
+     0.392
+    ],
+    "min": [
+     -0.226,
+     -0.231,
+     0.0
+    ],
+    "max": [
+     0.22,
+     0.266,
+     0.392
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_sage",
+     "lacquer_green",
+     "brass_trim",
+     "emissive_window",
+     "lacquer_black",
+     "canvas_sign",
+     "iron_black",
+     "canvas_hang",
+     "lacquer_cream",
+     "ceramic_roofSlate",
+     "concrete_dark",
+     "concrete_brickDark"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Antique_S2_L1",
+    "tris": 644,
+    "verts": 452,
+    "faces": 327,
+    "non_manifold_edges": 48,
+    "boundary_edges": 48,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.138098,
+    "size_m": [
+     0.512,
+     0.537,
+     0.592
+    ],
+    "min": [
+     -0.256,
+     -0.251,
+     0.0
+    ],
+    "max": [
+     0.256,
+     0.286,
+     0.592
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_sage",
+     "lacquer_green",
+     "brass_trim",
+     "emissive_window",
+     "lacquer_black",
+     "canvas_sign",
+     "iron_black",
+     "canvas_hang",
+     "lacquer_cream",
+     "ceramic_roofSlate",
+     "concrete_dark",
+     "concrete_brickDark"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Antique_S3_L1",
+    "tris": 978,
+    "verts": 693,
+    "faces": 486,
+    "non_manifold_edges": 88,
+    "boundary_edges": 88,
+    "ngons": 5,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.251614,
+    "size_m": [
+     0.624,
+     0.597,
+     0.792
+    ],
+    "min": [
+     -0.306,
+     -0.281,
+     0.0
+    ],
+    "max": [
+     0.318,
+     0.316,
+     0.792
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_sage",
+     "lacquer_green",
+     "brass_trim",
+     "emissive_window",
+     "lacquer_black",
+     "canvas_sign",
+     "iron_black",
+     "canvas_hang",
+     "lacquer_cream",
+     "ceramic_roofSlate",
+     "concrete_dark",
+     "concrete_brickDark",
+     "gold_leaf"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "bld_antique_l1.glb",
+   "bytes": 165824,
+   "kb": 161.9,
+   "tris": 2004,
+   "verts": 3935,
+   "meshes": 3,
+   "primitives": 40,
+   "materials": [
+    "concrete_stone",
+    "plaster_sage",
+    "lacquer_green",
+    "brass_trim",
+    "emissive_window",
+    "lacquer_black",
+    "canvas_sign",
+    "iron_black",
+    "canvas_hang",
+    "lacquer_cream",
+    "ceramic_roofSlate",
+    "concrete_dark",
+    "concrete_brickDark",
+    "gold_leaf"
+   ],
+   "nodes": [
+    "SM_Antique_S1_L1",
+    "SM_Antique_S2_L1",
+    "SM_Antique_S3_L1"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.306,
+    0,
+    -0.316
+   ],
+   "bbox_yup_max": [
+    0.318,
+    0.792,
+    0.281
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 1.65
+ },
+ "bld_manor_l1": {
+  "objects": [
+   {
+    "name": "SM_Manor_S1_L1",
+    "tris": 886,
+    "verts": 576,
+    "faces": 415,
+    "non_manifold_edges": 44,
+    "boundary_edges": 44,
+    "ngons": 12,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.071699,
+    "size_m": [
+     0.62,
+     0.565,
+     0.397
+    ],
+    "min": [
+     -0.31,
+     -0.295,
+     0.0
+    ],
+    "max": [
+     0.31,
+     0.27,
+     0.397
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_ivory",
+     "lacquer_cream",
+     "emissive_window",
+     "marble_white",
+     "walnut_door",
+     "brass_trim",
+     "canvas_sign",
+     "iron_black",
+     "ceramic_roofSlate",
+     "concrete_brick"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Manor_S2_L1",
+    "tris": 1440,
+    "verts": 972,
+    "faces": 672,
+    "non_manifold_edges": 104,
+    "boundary_edges": 104,
+    "ngons": 20,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.150072,
+    "size_m": [
+     0.72,
+     0.605,
+     0.569
+    ],
+    "min": [
+     -0.36,
+     -0.315,
+     0.0
+    ],
+    "max": [
+     0.36,
+     0.29,
+     0.569
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_ivory",
+     "lacquer_cream",
+     "emissive_window",
+     "marble_white",
+     "walnut_door",
+     "brass_trim",
+     "canvas_sign",
+     "iron_black",
+     "ceramic_roofSlate",
+     "concrete_brick"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Manor_S3_L1",
+    "tris": 2116,
+    "verts": 1366,
+    "faces": 980,
+    "non_manifold_edges": 120,
+    "boundary_edges": 120,
+    "ngons": 32,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.226607,
+    "size_m": [
+     1.04,
+     0.665,
+     0.6905
+    ],
+    "min": [
+     -0.52,
+     -0.345,
+     0.0
+    ],
+    "max": [
+     0.52,
+     0.32,
+     0.6905
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_ivory",
+     "lacquer_cream",
+     "emissive_window",
+     "marble_white",
+     "walnut_door",
+     "brass_trim",
+     "canvas_sign",
+     "iron_black",
+     "ceramic_roofSlate",
+     "concrete_brick",
+     "copper_roof",
+     "gold_leaf"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "檔案 303 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "bld_manor_l1.glb",
+   "bytes": 310288,
+   "kb": 303.0,
+   "tris": 4442,
+   "verts": 8087,
+   "meshes": 3,
+   "primitives": 35,
+   "materials": [
+    "concrete_stone",
+    "plaster_ivory",
+    "lacquer_cream",
+    "emissive_window",
+    "marble_white",
+    "walnut_door",
+    "brass_trim",
+    "canvas_sign",
+    "iron_black",
+    "ceramic_roofSlate",
+    "concrete_brick",
+    "copper_roof",
+    "gold_leaf"
+   ],
+   "nodes": [
+    "SM_Manor_S1_L1",
+    "SM_Manor_S2_L1",
+    "SM_Manor_S3_L1"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.52,
+    0,
+    -0.32
+   ],
+   "bbox_yup_max": [
+    0.52,
+    0.6905,
+    0.345
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 1.69
+ },
+ "bld_gallery_l1": {
+  "objects": [
+   {
+    "name": "SM_Gallery_S1_L1",
+    "tris": 1308,
+    "verts": 724,
+    "faces": 456,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 36,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.058739,
+    "size_m": [
+     0.5364,
+     0.5062,
+     0.29
+    ],
+    "min": [
+     -0.2682,
+     -0.248,
+     0.0
+    ],
+    "max": [
+     0.2682,
+     0.2582,
+     0.29
+    ],
+    "materials": [
+     "concrete_stone",
+     "marble_white",
+     "brass_trim",
+     "lacquer_black",
+     "emissive_window",
+     "canvas_sign",
+     "iron_black",
+     "felt_navy",
+     "felt_rose",
+     "concrete_dark",
+     "clearGlass_green"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Gallery_S2_L1",
+    "tris": 1360,
+    "verts": 760,
+    "faces": 484,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 36,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.109833,
+    "size_m": [
+     0.6364,
+     0.5662,
+     0.4274
+    ],
+    "min": [
+     -0.3182,
+     -0.278,
+     0.0
+    ],
+    "max": [
+     0.3182,
+     0.2882,
+     0.4274
+    ],
+    "materials": [
+     "concrete_stone",
+     "marble_white",
+     "brass_trim",
+     "lacquer_black",
+     "emissive_window",
+     "canvas_sign",
+     "iron_black",
+     "felt_navy",
+     "felt_rose",
+     "concrete_dark",
+     "clearGlass_green"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Gallery_S3_L1",
+    "tris": 1920,
+    "verts": 1056,
+    "faces": 730,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 48,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.184424,
+    "size_m": [
+     0.7764,
+     0.6462,
+     0.6585
+    ],
+    "min": [
+     -0.3882,
+     -0.318,
+     0.0
+    ],
+    "max": [
+     0.3882,
+     0.3282,
+     0.6585
+    ],
+    "materials": [
+     "concrete_stone",
+     "marble_white",
+     "brass_trim",
+     "lacquer_black",
+     "emissive_window",
+     "canvas_sign",
+     "iron_black",
+     "felt_navy",
+     "felt_rose",
+     "concrete_dark",
+     "clearGlass_green",
+     "copper_roof",
+     "gold_leaf"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "bld_gallery_l1.glb",
+   "bytes": 255240,
+   "kb": 249.3,
+   "tris": 4588,
+   "verts": 6449,
+   "meshes": 3,
+   "primitives": 35,
+   "materials": [
+    "concrete_stone",
+    "marble_white",
+    "brass_trim",
+    "lacquer_black",
+    "emissive_window",
+    "canvas_sign",
+    "iron_black",
+    "felt_navy",
+    "felt_rose",
+    "concrete_dark",
+    "clearGlass_green",
+    "copper_roof",
+    "gold_leaf"
+   ],
+   "nodes": [
+    "SM_Gallery_S1_L1",
+    "SM_Gallery_S2_L1",
+    "SM_Gallery_S3_L1"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.3882,
+    0,
+    -0.3282
+   ],
+   "bbox_yup_max": [
+    0.3882,
+    0.6585,
+    0.318
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 1.61
+ },
+ "bld_teahouse_l1": {
+  "objects": [
+   {
+    "name": "SM_Teahouse_S1_L1",
+    "tris": 504,
+    "verts": 330,
+    "faces": 221,
+    "non_manifold_edges": 24,
+    "boundary_edges": 24,
+    "ngons": 8,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.049537,
+    "size_m": [
+     0.56,
+     0.5,
+     0.284
+    ],
+    "min": [
+     -0.28,
+     -0.2,
+     0.0
+    ],
+    "max": [
+     0.28,
+     0.3,
+     0.284
+    ],
+    "materials": [
+     "oak_frame",
+     "plaster_blush",
+     "darkWood_beam",
+     "concrete_stone",
+     "emissive_window",
+     "ceramic_roofTeal",
+     "canvas_sign"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Teahouse_S2_L1",
+    "tris": 602,
+    "verts": 408,
+    "faces": 271,
+    "non_manifold_edges": 44,
+    "boundary_edges": 44,
+    "ngons": 8,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.089606,
+    "size_m": [
+     0.64,
+     0.54,
+     0.477
+    ],
+    "min": [
+     -0.32,
+     -0.22,
+     0.0
+    ],
+    "max": [
+     0.32,
+     0.32,
+     0.477
+    ],
+    "materials": [
+     "oak_frame",
+     "plaster_blush",
+     "darkWood_beam",
+     "concrete_stone",
+     "emissive_window",
+     "ceramic_roofTeal",
+     "canvas_sign"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Teahouse_S3_L1",
+    "tris": 678,
+    "verts": 462,
+    "faces": 308,
+    "non_manifold_edges": 52,
+    "boundary_edges": 52,
+    "ngons": 10,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.128276,
+    "size_m": [
+     0.74,
+     0.6,
+     0.697
+    ],
+    "min": [
+     -0.37,
+     -0.25,
+     0.0
+    ],
+    "max": [
+     0.37,
+     0.35,
+     0.697
+    ],
+    "materials": [
+     "oak_frame",
+     "plaster_blush",
+     "darkWood_beam",
+     "concrete_stone",
+     "emissive_window",
+     "ceramic_roofTeal",
+     "gold_leaf",
+     "canvas_sign"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "bld_teahouse_l1.glb",
+   "bytes": 126920,
+   "kb": 123.9,
+   "tris": 1784,
+   "verts": 3144,
+   "meshes": 3,
+   "primitives": 22,
+   "materials": [
+    "oak_frame",
+    "plaster_blush",
+    "darkWood_beam",
+    "concrete_stone",
+    "emissive_window",
+    "ceramic_roofTeal",
+    "canvas_sign",
+    "gold_leaf"
+   ],
+   "nodes": [
+    "SM_Teahouse_S1_L1",
+    "SM_Teahouse_S2_L1",
+    "SM_Teahouse_S3_L1"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.37,
+    0,
+    -0.35
+   ],
+   "bbox_yup_max": [
+    0.37,
+    0.697,
+    0.25
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 1.45
+ },
+ "bld_clocktower_l1": {
+  "objects": [
+   {
+    "name": "SM_Clocktower_S1_L1",
+    "tris": 1176,
+    "verts": 665,
+    "faces": 435,
+    "non_manifold_edges": 12,
+    "boundary_edges": 12,
+    "ngons": 31,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.049551,
+    "size_m": [
+     0.472,
+     0.417,
+     0.67
+    ],
+    "min": [
+     -0.236,
+     -0.191,
+     0.0
+    ],
+    "max": [
+     0.236,
+     0.226,
+     0.67
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_ochre",
+     "ceramic_roofRed",
+     "lacquer_cream",
+     "walnut_door",
+     "emissive_window",
+     "lacquer_black",
+     "canvas_sign",
+     "concrete_brick",
+     "brass_trim",
+     "canvas_clock",
+     "ceramic_roofSlate",
+     "gold_leaf"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Clocktower_S2_L1",
+    "tris": 1770,
+    "verts": 1001,
+    "faces": 638,
+    "non_manifold_edges": 16,
+    "boundary_edges": 16,
+    "ngons": 49,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.083578,
+    "size_m": [
+     0.552,
+     0.443,
+     1.086
+    ],
+    "min": [
+     -0.276,
+     -0.191,
+     0.0
+    ],
+    "max": [
+     0.276,
+     0.252,
+     1.086
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_ochre",
+     "ceramic_roofRed",
+     "lacquer_cream",
+     "walnut_door",
+     "emissive_window",
+     "lacquer_black",
+     "canvas_sign",
+     "concrete_brick",
+     "brass_trim",
+     "canvas_clock",
+     "ceramic_roofSlate",
+     "gold_leaf"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Clocktower_S3_L1",
+    "tris": 2718,
+    "verts": 1517,
+    "faces": 944,
+    "non_manifold_edges": 16,
+    "boundary_edges": 16,
+    "ngons": 85,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.133586,
+    "size_m": [
+     0.652,
+     0.4696,
+     1.446
+    ],
+    "min": [
+     -0.326,
+     -0.191,
+     0.0
+    ],
+    "max": [
+     0.326,
+     0.2786,
+     1.446
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_ochre",
+     "ceramic_roofRed",
+     "lacquer_cream",
+     "walnut_door",
+     "emissive_window",
+     "lacquer_black",
+     "canvas_sign",
+     "concrete_brick",
+     "brass_trim",
+     "canvas_clock",
+     "ceramic_roofSlate",
+     "gold_leaf"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "bld_clocktower_l1.glb",
+   "bytes": 296508,
+   "kb": 289.6,
+   "tris": 5664,
+   "verts": 7556,
+   "meshes": 3,
+   "primitives": 39,
+   "materials": [
+    "concrete_stone",
+    "plaster_ochre",
+    "ceramic_roofRed",
+    "lacquer_cream",
+    "walnut_door",
+    "emissive_window",
+    "lacquer_black",
+    "canvas_sign",
+    "concrete_brick",
+    "brass_trim",
+    "canvas_clock",
+    "ceramic_roofSlate",
+    "gold_leaf"
+   ],
+   "nodes": [
+    "SM_Clocktower_S1_L1",
+    "SM_Clocktower_S2_L1",
+    "SM_Clocktower_S3_L1"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.326,
+    0,
+    -0.2786
+   ],
+   "bbox_yup_max": [
+    0.326,
+    1.446,
+    0.191
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 2.44
+ },
+ "bld_workshop_l1": {
+  "objects": [
+   {
+    "name": "SM_Workshop_S1_L1",
+    "tris": 624,
+    "verts": 406,
+    "faces": 294,
+    "non_manifold_edges": 32,
+    "boundary_edges": 32,
+    "ngons": 8,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.052806,
+    "size_m": [
+     0.585,
+     0.4903,
+     0.3722
+    ],
+    "min": [
+     -0.309,
+     -0.2343,
+     -0.0032
+    ],
+    "max": [
+     0.276,
+     0.256,
+     0.369
+    ],
+    "materials": [
+     "concrete_dark",
+     "concrete_brick",
+     "concrete_stone",
+     "oak_crate",
+     "lacquer_navy",
+     "emissive_window",
+     "ceramic_roofSlate",
+     "concrete_brickDark",
+     "iron_black",
+     "brass_trim",
+     "canvas_sign",
+     "wax_leaf",
+     "wax_leafDark"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Workshop_S2_L1",
+    "tris": 1316,
+    "verts": 780,
+    "faces": 509,
+    "non_manifold_edges": 32,
+    "boundary_edges": 32,
+    "ngons": 32,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.094884,
+    "size_m": [
+     0.685,
+     0.5503,
+     0.5172
+    ],
+    "min": [
+     -0.359,
+     -0.2643,
+     -0.0032
+    ],
+    "max": [
+     0.326,
+     0.286,
+     0.514
+    ],
+    "materials": [
+     "concrete_dark",
+     "concrete_brick",
+     "concrete_stone",
+     "oak_crate",
+     "lacquer_navy",
+     "emissive_window",
+     "ceramic_roofSlate",
+     "concrete_brickDark",
+     "iron_black",
+     "brass_trim",
+     "canvas_sign",
+     "wax_leaf",
+     "wax_leafDark"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Workshop_S3_L1",
+    "tris": 1466,
+    "verts": 871,
+    "faces": 575,
+    "non_manifold_edges": 32,
+    "boundary_edges": 32,
+    "ngons": 43,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.1529,
+    "size_m": [
+     0.805,
+     0.6103,
+     0.6452
+    ],
+    "min": [
+     -0.419,
+     -0.2943,
+     -0.0032
+    ],
+    "max": [
+     0.386,
+     0.316,
+     0.642
+    ],
+    "materials": [
+     "concrete_dark",
+     "concrete_brick",
+     "concrete_stone",
+     "oak_crate",
+     "lacquer_navy",
+     "emissive_window",
+     "ceramic_roofSlate",
+     "concrete_brickDark",
+     "iron_black",
+     "brass_trim",
+     "canvas_sign",
+     "wax_leaf",
+     "wax_leafDark"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "bld_workshop_l1.glb",
+   "bytes": 210364,
+   "kb": 205.4,
+   "tris": 3406,
+   "verts": 5247,
+   "meshes": 3,
+   "primitives": 39,
+   "materials": [
+    "concrete_dark",
+    "concrete_brick",
+    "concrete_stone",
+    "oak_crate",
+    "lacquer_navy",
+    "emissive_window",
+    "ceramic_roofSlate",
+    "concrete_brickDark",
+    "iron_black",
+    "brass_trim",
+    "canvas_sign",
+    "wax_leaf",
+    "wax_leafDark"
+   ],
+   "nodes": [
+    "SM_Workshop_S1_L1",
+    "SM_Workshop_S2_L1",
+    "SM_Workshop_S3_L1"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.419,
+    -0.0032,
+    -0.316
+   ],
+   "bbox_yup_max": [
+    0.386,
+    0.642,
+    0.2943
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 1.42
+ },
+ "bld_greenhouse_l1": {
+  "objects": [
+   {
+    "name": "SM_Greenhouse_S1_L1",
+    "tris": 1338,
+    "verts": 769,
+    "faces": 528,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 18,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.02904,
+    "size_m": [
+     0.48,
+     0.372,
+     0.4187
+    ],
+    "min": [
+     -0.24,
+     -0.152,
+     0.0
+    ],
+    "max": [
+     0.24,
+     0.22,
+     0.4187
+    ],
+    "materials": [
+     "concrete_brick",
+     "clearGlass_green",
+     "lacquer_white",
+     "wax_leafLight",
+     "wax_leaf",
+     "emissive_lamp",
+     "canvas_sign"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Greenhouse_S2_L1",
+    "tris": 1676,
+    "verts": 964,
+    "faces": 666,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 24,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.049878,
+    "size_m": [
+     0.6,
+     0.432,
+     0.4732
+    ],
+    "min": [
+     -0.3,
+     -0.182,
+     0.0
+    ],
+    "max": [
+     0.3,
+     0.25,
+     0.4732
+    ],
+    "materials": [
+     "concrete_brick",
+     "clearGlass_green",
+     "lacquer_white",
+     "wax_leafLight",
+     "wax_leaf",
+     "darkWood_beam",
+     "emissive_lamp",
+     "canvas_sign"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Greenhouse_S3_L1",
+    "tris": 2296,
+    "verts": 1312,
+    "faces": 936,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 40,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.089921,
+    "size_m": [
+     1.03,
+     0.492,
+     0.5277
+    ],
+    "min": [
+     -0.515,
+     -0.212,
+     0.0
+    ],
+    "max": [
+     0.515,
+     0.28,
+     0.5277
+    ],
+    "materials": [
+     "concrete_brick",
+     "clearGlass_green",
+     "lacquer_white",
+     "wax_leafLight",
+     "wax_leaf",
+     "darkWood_beam",
+     "emissive_lamp",
+     "canvas_sign"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "bld_greenhouse_l1.glb",
+   "bytes": 297436,
+   "kb": 290.5,
+   "tris": 5310,
+   "verts": 7782,
+   "meshes": 3,
+   "primitives": 23,
+   "materials": [
+    "concrete_brick",
+    "clearGlass_green",
+    "lacquer_white",
+    "wax_leafLight",
+    "wax_leaf",
+    "emissive_lamp",
+    "canvas_sign",
+    "darkWood_beam"
+   ],
+   "nodes": [
+    "SM_Greenhouse_S1_L1",
+    "SM_Greenhouse_S2_L1",
+    "SM_Greenhouse_S3_L1"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.515,
+    0,
+    -0.28
+   ],
+   "bbox_yup_max": [
+    0.515,
+    0.5277,
+    0.212
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.43
+ },
+ "bld_bookshop_l1": {
+  "objects": [
+   {
+    "name": "SM_Bookshop_S1_L1",
+    "tris": 610,
+    "verts": 388,
+    "faces": 265,
+    "non_manifold_edges": 12,
+    "boundary_edges": 12,
+    "ngons": 14,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.038673,
+    "size_m": [
+     0.466,
+     0.4975,
+     0.362
+    ],
+    "min": [
+     -0.236,
+     -0.2415,
+     0.0
+    ],
+    "max": [
+     0.23,
+     0.256,
+     0.362
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_cream",
+     "lacquer_navy",
+     "brass_trim",
+     "canvas_books",
+     "emissive_window",
+     "canvas_sign",
+     "felt_green",
+     "felt_cream",
+     "lacquer_cream",
+     "ceramic_roofPlum",
+     "concrete_brick"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Bookshop_S2_L1",
+    "tris": 880,
+    "verts": 592,
+    "faces": 400,
+    "non_manifold_edges": 48,
+    "boundary_edges": 48,
+    "ngons": 14,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.091711,
+    "size_m": [
+     0.552,
+     0.5375,
+     0.532
+    ],
+    "min": [
+     -0.276,
+     -0.2615,
+     0.0
+    ],
+    "max": [
+     0.276,
+     0.276,
+     0.532
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_lilac",
+     "lacquer_navy",
+     "brass_trim",
+     "canvas_books",
+     "emissive_window",
+     "canvas_sign",
+     "felt_green",
+     "felt_cream",
+     "lacquer_cream",
+     "ceramic_roofPlum",
+     "concrete_brick"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Bookshop_S3_L1",
+    "tris": 1652,
+    "verts": 1069,
+    "faces": 696,
+    "non_manifold_edges": 84,
+    "boundary_edges": 84,
+    "ngons": 33,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.189232,
+    "size_m": [
+     0.658,
+     0.5975,
+     0.75
+    ],
+    "min": [
+     -0.326,
+     -0.2915,
+     0.0
+    ],
+    "max": [
+     0.332,
+     0.306,
+     0.75
+    ],
+    "materials": [
+     "concrete_stone",
+     "plaster_lilac",
+     "lacquer_navy",
+     "brass_trim",
+     "canvas_books",
+     "emissive_window",
+     "canvas_sign",
+     "felt_green",
+     "felt_cream",
+     "lacquer_cream",
+     "ceramic_roofPlum",
+     "concrete_brick"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "bld_bookshop_l1.glb",
+   "bytes": 217996,
+   "kb": 212.9,
+   "tris": 3142,
+   "verts": 5428,
+   "meshes": 3,
+   "primitives": 36,
+   "materials": [
+    "concrete_stone",
+    "plaster_cream",
+    "lacquer_navy",
+    "brass_trim",
+    "canvas_books",
+    "emissive_window",
+    "canvas_sign",
+    "felt_green",
+    "felt_cream",
+    "lacquer_cream",
+    "ceramic_roofPlum",
+    "concrete_brick",
+    "plaster_lilac"
+   ],
+   "nodes": [
+    "SM_Bookshop_S1_L1",
+    "SM_Bookshop_S2_L1",
+    "SM_Bookshop_S3_L1"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.326,
+    0,
+    -0.306
+   ],
+   "bbox_yup_max": [
+    0.332,
+    0.75,
+    0.2915
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 1.47
+ },
+ "bld_inn_l1": {
+  "objects": [
+   {
+    "name": "SM_Inn_S1_L1",
+    "tris": 472,
+    "verts": 322,
+    "faces": 215,
+    "non_manifold_edges": 32,
+    "boundary_edges": 32,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.059389,
+    "size_m": [
+     0.524,
+     0.4928,
+     0.422
+    ],
+    "min": [
+     -0.262,
+     -0.226,
+     0.0
+    ],
+    "max": [
+     0.262,
+     0.2668,
+     0.422
+    ],
+    "materials": [
+     "concrete_stone",
+     "darkWood_beam",
+     "walnut_door",
+     "emissive_window",
+     "ceramic_roofRed",
+     "concrete_dark",
+     "iron_black",
+     "canvas_hang",
+     "brass_trim"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Inn_S2_L1",
+    "tris": 1090,
+    "verts": 758,
+    "faces": 524,
+    "non_manifold_edges": 68,
+    "boundary_edges": 68,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.13965,
+    "size_m": [
+     0.654,
+     0.5676,
+     0.612
+    ],
+    "min": [
+     -0.327,
+     -0.256,
+     0.0
+    ],
+    "max": [
+     0.327,
+     0.3116,
+     0.612
+    ],
+    "materials": [
+     "concrete_stone",
+     "darkWood_beam",
+     "walnut_door",
+     "emissive_window",
+     "plaster_cream",
+     "ceramic_roofRed",
+     "concrete_dark",
+     "iron_black",
+     "canvas_hang",
+     "brass_trim"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Inn_S3_L1",
+    "tris": 1764,
+    "verts": 1232,
+    "faces": 862,
+    "non_manifold_edges": 104,
+    "boundary_edges": 104,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.26295,
+    "size_m": [
+     0.8587,
+     0.6275,
+     0.802
+    ],
+    "min": [
+     -0.377,
+     -0.286,
+     0.0
+    ],
+    "max": [
+     0.4817,
+     0.3415,
+     0.802
+    ],
+    "materials": [
+     "concrete_stone",
+     "darkWood_beam",
+     "walnut_door",
+     "emissive_window",
+     "plaster_cream",
+     "ceramic_roofRed",
+     "concrete_dark",
+     "iron_black",
+     "canvas_hang",
+     "brass_trim",
+     "oak_crate"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "bld_inn_l1.glb",
+   "bytes": 246752,
+   "kb": 241.0,
+   "tris": 3326,
+   "verts": 6408,
+   "meshes": 3,
+   "primitives": 30,
+   "materials": [
+    "concrete_stone",
+    "darkWood_beam",
+    "walnut_door",
+    "emissive_window",
+    "ceramic_roofRed",
+    "concrete_dark",
+    "iron_black",
+    "canvas_hang",
+    "brass_trim",
+    "plaster_cream",
+    "oak_crate"
+   ],
+   "nodes": [
+    "SM_Inn_S1_L1",
+    "SM_Inn_S2_L1",
+    "SM_Inn_S3_L1"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.377,
+    0,
+    -0.3415
+   ],
+   "bbox_yup_max": [
+    0.4817,
+    0.802,
+    0.286
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 1.21
+ },
+ "bld_station_l1": {
+  "objects": [
+   {
+    "name": "SM_Station_S1_L1",
+    "tris": 2056,
+    "verts": 1152,
+    "faces": 772,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 66,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.075284,
+    "size_m": [
+     0.7185,
+     0.478,
+     0.4138
+    ],
+    "min": [
+     -0.3592,
+     -0.221,
+     0.0
+    ],
+    "max": [
+     0.3592,
+     0.257,
+     0.4138
+    ],
+    "materials": [
+     "concrete_stone",
+     "concrete_brick",
+     "iron_black",
+     "ceramic_roofGreen",
+     "lacquer_cream",
+     "emissive_window",
+     "ceramic_roofSlate",
+     "concrete_dark",
+     "brass_trim",
+     "canvas_clock",
+     "lacquer_green",
+     "canvas_sign",
+     "wax_leaf",
+     "darkWood_beam",
+     "wax_leafDark"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Station_S2_L1",
+    "tris": 2808,
+    "verts": 1552,
+    "faces": 996,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 86,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.112111,
+    "size_m": [
+     0.8185,
+     0.7827,
+     0.4648
+    ],
+    "min": [
+     -0.4092,
+     -0.241,
+     0.0
+    ],
+    "max": [
+     0.4092,
+     0.5417,
+     0.4648
+    ],
+    "materials": [
+     "concrete_stone",
+     "concrete_brick",
+     "iron_black",
+     "ceramic_roofGreen",
+     "lacquer_cream",
+     "emissive_window",
+     "ceramic_roofSlate",
+     "concrete_dark",
+     "brass_trim",
+     "canvas_clock",
+     "lacquer_green",
+     "canvas_sign",
+     "clearGlass_green",
+     "wax_leaf",
+     "darkWood_beam",
+     "wax_leafDark"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Station_S3_L1",
+    "tris": 3276,
+    "verts": 1810,
+    "faces": 1154,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 98,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.1686,
+    "size_m": [
+     0.9385,
+     0.8942,
+     0.541
+    ],
+    "min": [
+     -0.4692,
+     -0.271,
+     0.0
+    ],
+    "max": [
+     0.4692,
+     0.6232,
+     0.541
+    ],
+    "materials": [
+     "concrete_stone",
+     "concrete_brick",
+     "iron_black",
+     "ceramic_roofGreen",
+     "lacquer_cream",
+     "emissive_window",
+     "ceramic_roofSlate",
+     "concrete_dark",
+     "brass_trim",
+     "canvas_clock",
+     "lacquer_green",
+     "canvas_sign",
+     "clearGlass_green",
+     "wax_leaf",
+     "darkWood_beam",
+     "wax_leafDark"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "檔案 427 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "bld_station_l1.glb",
+   "bytes": 437544,
+   "kb": 427.3,
+   "tris": 8140,
+   "verts": 11224,
+   "meshes": 3,
+   "primitives": 47,
+   "materials": [
+    "concrete_stone",
+    "concrete_brick",
+    "iron_black",
+    "ceramic_roofGreen",
+    "lacquer_cream",
+    "emissive_window",
+    "ceramic_roofSlate",
+    "concrete_dark",
+    "brass_trim",
+    "canvas_clock",
+    "lacquer_green",
+    "canvas_sign",
+    "wax_leaf",
+    "darkWood_beam",
+    "wax_leafDark",
+    "clearGlass_green"
+   ],
+   "nodes": [
+    "SM_Station_S1_L1",
+    "SM_Station_S2_L1",
+    "SM_Station_S3_L1"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.4692,
+    0,
+    -0.6232
+   ],
+   "bbox_yup_max": [
+    0.4692,
+    0.541,
+    0.271
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 4.59
+ },
+ "bld_bank_l1": {
+  "objects": [
+   {
+    "name": "SM_Bank_S1_L1",
+    "tris": 846,
+    "verts": 546,
+    "faces": 384,
+    "non_manifold_edges": 36,
+    "boundary_edges": 36,
+    "ngons": 16,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.067232,
+    "size_m": [
+     0.552,
+     0.539,
+     0.314
+    ],
+    "min": [
+     -0.276,
+     -0.273,
+     0.0
+    ],
+    "max": [
+     0.276,
+     0.266,
+     0.314
+    ],
+    "materials": [
+     "concrete_stone",
+     "marble_white",
+     "brass_trim",
+     "iron_black",
+     "emissive_window",
+     "concrete_dark",
+     "canvas_sign"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Bank_S2_L1",
+    "tris": 1076,
+    "verts": 691,
+    "faces": 481,
+    "non_manifold_edges": 44,
+    "boundary_edges": 44,
+    "ngons": 24,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.124557,
+    "size_m": [
+     0.652,
+     0.599,
+     0.464
+    ],
+    "min": [
+     -0.326,
+     -0.303,
+     0.0
+    ],
+    "max": [
+     0.326,
+     0.296,
+     0.464
+    ],
+    "materials": [
+     "concrete_stone",
+     "marble_white",
+     "brass_trim",
+     "iron_black",
+     "emissive_window",
+     "concrete_dark",
+     "canvas_sign",
+     "copper_roof"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Bank_S3_L1",
+    "tris": 1386,
+    "verts": 850,
+    "faces": 644,
+    "non_manifold_edges": 44,
+    "boundary_edges": 44,
+    "ngons": 28,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.198732,
+    "size_m": [
+     0.772,
+     0.659,
+     0.6799
+    ],
+    "min": [
+     -0.386,
+     -0.333,
+     0.0
+    ],
+    "max": [
+     0.386,
+     0.326,
+     0.6799
+    ],
+    "materials": [
+     "concrete_stone",
+     "marble_white",
+     "brass_trim",
+     "iron_black",
+     "emissive_window",
+     "concrete_dark",
+     "canvas_sign",
+     "copper_roof",
+     "gold_leaf"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "bld_bank_l1.glb",
+   "bytes": 232748,
+   "kb": 227.3,
+   "tris": 3308,
+   "verts": 6107,
+   "meshes": 3,
+   "primitives": 24,
+   "materials": [
+    "concrete_stone",
+    "marble_white",
+    "brass_trim",
+    "iron_black",
+    "emissive_window",
+    "concrete_dark",
+    "canvas_sign",
+    "copper_roof",
+    "gold_leaf"
+   ],
+   "nodes": [
+    "SM_Bank_S1_L1",
+    "SM_Bank_S2_L1",
+    "SM_Bank_S3_L1"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.386,
+    0,
+    -0.326
+   ],
+   "bbox_yup_max": [
+    0.386,
+    0.6799,
+    0.333
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 1.35
+ },
+ "tiles": {
+  "objects": [
+   {
+    "name": "SM_PlateLawn",
+    "tris": 152,
+    "verts": 80,
+    "faces": 80,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.057638,
+    "size_m": [
+     0.92,
+     0.92,
+     0.067
+    ],
+    "min": [
+     -0.46,
+     -0.46,
+     -0.06
+    ],
+    "max": [
+     0.46,
+     0.46,
+     0.007
+    ],
+    "materials": [
+     "concrete_stone",
+     "wax_lawn"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_PlatePaved",
+    "tris": 152,
+    "verts": 80,
+    "faces": 80,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.057638,
+    "size_m": [
+     0.92,
+     0.92,
+     0.067
+    ],
+    "min": [
+     -0.46,
+     -0.46,
+     -0.06
+    ],
+    "max": [
+     0.46,
+     0.46,
+     0.007
+    ],
+    "materials": [
+     "concrete_dark",
+     "concrete_stone"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_PlateMosaic",
+    "tris": 152,
+    "verts": 80,
+    "faces": 80,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.057638,
+    "size_m": [
+     0.92,
+     0.92,
+     0.067
+    ],
+    "min": [
+     -0.46,
+     -0.46,
+     -0.06
+    ],
+    "max": [
+     0.46,
+     0.46,
+     0.007
+    ],
+    "materials": [
+     "concrete_stone",
+     "marble_white"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_TileStart",
+    "tris": 1104,
+    "verts": 614,
+    "faces": 674,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.004826,
+    "size_m": [
+     0.715,
+     0.405,
+     0.508
+    ],
+    "min": [
+     -0.39,
+     -0.36,
+     0.0
+    ],
+    "max": [
+     0.325,
+     0.045,
+     0.508
+    ],
+    "materials": [
+     "concrete_stone",
+     "marble_white",
+     "gold_leaf",
+     "iron_black",
+     "wax_leafDark",
+     "pearl_rose",
+     "brass_trim",
+     "canvas_sign"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_TileShop",
+    "tris": 740,
+    "verts": 468,
+    "faces": 449,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.01037,
+    "size_m": [
+     0.48,
+     0.2448,
+     0.3029
+    ],
+    "min": [
+     -0.24,
+     -0.074,
+     0.0
+    ],
+    "max": [
+     0.24,
+     0.1708,
+     0.3029
+    ],
+    "materials": [
+     "oak_frame",
+     "walnut_door",
+     "felt_cream",
+     "felt_rose",
+     "oak_crate",
+     "pearl_coral",
+     "pearl_yellow",
+     "pearl_rose",
+     "wax_leafLight",
+     "pearl_lilac",
+     "emissive_lamp",
+     "canvas_sign"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_TileEvent",
+    "tris": 390,
+    "verts": 229,
+    "faces": 183,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 17,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.018418,
+    "size_m": [
+     0.572,
+     0.416,
+     0.5
+    ],
+    "min": [
+     -0.286,
+     -0.216,
+     0.0
+    ],
+    "max": [
+     0.286,
+     0.2,
+     0.5
+    ],
+    "materials": [
+     "concrete_stone",
+     "velvet_wine",
+     "ceramic_roofPlum",
+     "gold_leaf",
+     "lacquer_black",
+     "emissive_portal",
+     "canvas_sign",
+     "iron_black",
+     "emissive_lamp"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_TileChest",
+    "tris": 540,
+    "verts": 306,
+    "faces": 213,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 22,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.007761,
+    "size_m": [
+     0.3152,
+     0.266,
+     0.2153
+    ],
+    "min": [
+     -0.1652,
+     -0.156,
+     0.0
+    ],
+    "max": [
+     0.15,
+     0.11,
+     0.2153
+    ],
+    "materials": [
+     "oak_crate",
+     "iron_black",
+     "emissive_lamp",
+     "gold_leaf",
+     "brass_trim",
+     "concrete_stone"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_TileStation",
+    "tris": 444,
+    "verts": 284,
+    "faces": 216,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 10,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.009581,
+    "size_m": [
+     0.82,
+     0.475,
+     0.252
+    ],
+    "min": [
+     -0.41,
+     -0.195,
+     0.0
+    ],
+    "max": [
+     0.41,
+     0.28,
+     0.252
+    ],
+    "materials": [
+     "concrete_stone",
+     "pearl_yellow",
+     "darkWood_beam",
+     "iron_black",
+     "ceramic_roofGreen",
+     "clearGlass_green",
+     "oak_frame",
+     "lacquer_green",
+     "canvas_sign",
+     "emissive_lamp"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_TileRest",
+    "tris": 558,
+    "verts": 341,
+    "faces": 349,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 17,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.014059,
+    "size_m": [
+     0.7477,
+     0.5855,
+     0.3896
+    ],
+    "min": [
+     -0.3739,
+     -0.2905,
+     -0.0036
+    ],
+    "max": [
+     0.3739,
+     0.295,
+     0.386
+    ],
+    "materials": [
+     "concrete_stone",
+     "lacquer_white",
+     "ceramic_roofGreen",
+     "gold_leaf",
+     "emissive_lamp",
+     "oak_frame",
+     "iron_black",
+     "wax_leaf",
+     "pearl_rose",
+     "pearl_lilac",
+     "pearl_white",
+     "pearl_yellow"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_TilePortal",
+    "tris": 636,
+    "verts": 348,
+    "faces": 306,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.011739,
+    "size_m": [
+     0.65,
+     0.14,
+     0.505
+    ],
+    "min": [
+     -0.325,
+     -0.07,
+     0.0
+    ],
+    "max": [
+     0.325,
+     0.07,
+     0.505
+    ],
+    "materials": [
+     "concrete_stone",
+     "emissive_portal",
+     "gold_leaf",
+     "concrete_dark"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_TileStart_L1",
+    "tris": 396,
+    "verts": 218,
+    "faces": 193,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.004418,
+    "size_m": [
+     0.715,
+     0.405,
+     0.508
+    ],
+    "min": [
+     -0.39,
+     -0.36,
+     0.0
+    ],
+    "max": [
+     0.325,
+     0.045,
+     0.508
+    ],
+    "materials": [
+     "concrete_stone",
+     "marble_white",
+     "gold_leaf",
+     "iron_black",
+     "brass_trim",
+     "canvas_sign"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_TileShop_L1",
+    "tris": 216,
+    "verts": 144,
+    "faces": 108,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.009716,
+    "size_m": [
+     0.48,
+     0.2417,
+     0.3029
+    ],
+    "min": [
+     -0.24,
+     -0.0708,
+     0.0
+    ],
+    "max": [
+     0.24,
+     0.1708,
+     0.3029
+    ],
+    "materials": [
+     "oak_frame",
+     "walnut_door",
+     "felt_cream",
+     "felt_rose",
+     "canvas_sign"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_TileEvent_L1",
+    "tris": 262,
+    "verts": 149,
+    "faces": 127,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 9,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.01838,
+    "size_m": [
+     0.36,
+     0.365,
+     0.5
+    ],
+    "min": [
+     -0.18,
+     -0.165,
+     0.0
+    ],
+    "max": [
+     0.18,
+     0.2,
+     0.5
+    ],
+    "materials": [
+     "concrete_stone",
+     "velvet_wine",
+     "ceramic_roofPlum",
+     "gold_leaf",
+     "lacquer_black",
+     "emissive_portal",
+     "canvas_sign"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_TileChest_L1",
+    "tris": 116,
+    "verts": 74,
+    "faces": 53,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.007775,
+    "size_m": [
+     0.3,
+     0.22,
+     0.2153
+    ],
+    "min": [
+     -0.15,
+     -0.11,
+     0.0
+    ],
+    "max": [
+     0.15,
+     0.11,
+     0.2153
+    ],
+    "materials": [
+     "oak_crate",
+     "iron_black",
+     "emissive_lamp",
+     "brass_trim",
+     "concrete_stone"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_TileStation_L1",
+    "tris": 412,
+    "verts": 268,
+    "faces": 196,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 10,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.009616,
+    "size_m": [
+     0.82,
+     0.475,
+     0.252
+    ],
+    "min": [
+     -0.41,
+     -0.195,
+     0.0
+    ],
+    "max": [
+     0.41,
+     0.28,
+     0.252
+    ],
+    "materials": [
+     "concrete_stone",
+     "pearl_yellow",
+     "darkWood_beam",
+     "iron_black",
+     "ceramic_roofGreen",
+     "clearGlass_green",
+     "oak_frame",
+     "lacquer_green",
+     "canvas_sign",
+     "emissive_lamp"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_TileRest_L1",
+    "tris": 294,
+    "verts": 177,
+    "faces": 141,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 17,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.013135,
+    "size_m": [
+     0.4157,
+     0.48,
+     0.386
+    ],
+    "min": [
+     -0.2078,
+     -0.21,
+     0.0
+    ],
+    "max": [
+     0.2078,
+     0.27,
+     0.386
+    ],
+    "materials": [
+     "concrete_stone",
+     "lacquer_white",
+     "ceramic_roofGreen",
+     "gold_leaf",
+     "emissive_lamp",
+     "oak_frame",
+     "iron_black"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_TilePortal_L1",
+    "tris": 292,
+    "verts": 152,
+    "faces": 106,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.010155,
+    "size_m": [
+     0.44,
+     0.14,
+     0.49
+    ],
+    "min": [
+     -0.22,
+     -0.07,
+     0.0
+    ],
+    "max": [
+     0.22,
+     0.07,
+     0.49
+    ],
+    "materials": [
+     "concrete_stone",
+     "emissive_portal"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [
+   "檔案 460 KB 超過 300 KB"
+  ],
+  "glb": {
+   "file": "tiles.glb",
+   "bytes": 470808,
+   "kb": 459.8,
+   "tris": 6856,
+   "verts": 11360,
+   "meshes": 17,
+   "primitives": 109,
+   "materials": [
+    "concrete_stone",
+    "wax_lawn",
+    "marble_white",
+    "concrete_dark",
+    "oak_crate",
+    "iron_black",
+    "emissive_lamp",
+    "gold_leaf",
+    "brass_trim",
+    "velvet_wine",
+    "ceramic_roofPlum",
+    "lacquer_black",
+    "emissive_portal",
+    "canvas_sign",
+    "lacquer_white",
+    "ceramic_roofGreen",
+    "oak_frame",
+    "wax_leaf",
+    "pearl_rose",
+    "pearl_lilac",
+    "pearl_white",
+    "pearl_yellow",
+    "walnut_door",
+    "felt_cream",
+    "felt_rose",
+    "pearl_coral",
+    "wax_leafLight",
+    "wax_leafDark",
+    "darkWood_beam",
+    "clearGlass_green",
+    "lacquer_green"
+   ],
+   "nodes": [
+    "SM_PlateLawn",
+    "SM_PlateMosaic",
+    "SM_PlatePaved",
+    "SM_TileChest",
+    "SM_TileChest_L1",
+    "SM_TileEvent",
+    "SM_TileEvent_L1",
+    "SM_TilePortal",
+    "SM_TilePortal_L1",
+    "SM_TileRest",
+    "SM_TileRest_L1",
+    "SM_TileShop",
+    "SM_TileShop_L1",
+    "SM_TileStart",
+    "SM_TileStart_L1",
+    "SM_TileStation",
+    "SM_TileStation_L1"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.46,
+    -0.06,
+    -0.46
+   ],
+   "bbox_yup_max": [
+    0.46,
+    0.508,
+    0.46
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 2.24
+ },
+ "props": {
+  "objects": [
+   {
+    "name": "SM_Lamp",
+    "tris": 152,
+    "verts": 92,
+    "faces": 74,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000204,
+    "size_m": [
+     0.152,
+     0.1245,
+     0.382
+    ],
+    "min": [
+     -0.076,
+     -0.0622,
+     0.0
+    ],
+    "max": [
+     0.076,
+     0.0622,
+     0.382
+    ],
+    "materials": [
+     "iron_black",
+     "emissive_lamp"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_TreeRound",
+    "tris": 340,
+    "verts": 180,
+    "faces": 200,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.007818,
+    "size_m": [
+     0.255,
+     0.23,
+     0.343
+    ],
+    "min": [
+     -0.12,
+     -0.12,
+     0.0
+    ],
+    "max": [
+     0.135,
+     0.11,
+     0.343
+    ],
+    "materials": [
+     "darkWood_beam",
+     "wax_leaf"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_TreeCypress",
+    "tris": 48,
+    "verts": 30,
+    "faces": 26,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.002591,
+    "size_m": [
+     0.14,
+     0.14,
+     0.45
+    ],
+    "min": [
+     -0.07,
+     -0.07,
+     0.0
+    ],
+    "max": [
+     0.07,
+     0.07,
+     0.45
+    ],
+    "materials": [
+     "darkWood_beam",
+     "wax_cypress"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_TreeBlossom",
+    "tris": 420,
+    "verts": 222,
+    "faces": 248,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.006397,
+    "size_m": [
+     0.27,
+     0.23,
+     0.311
+    ],
+    "min": [
+     -0.13,
+     -0.11,
+     0.0
+    ],
+    "max": [
+     0.14,
+     0.12,
+     0.311
+    ],
+    "materials": [
+     "darkWood_beam",
+     "wax_blossom"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Bench",
+    "tris": 48,
+    "verts": 32,
+    "faces": 24,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000183,
+    "size_m": [
+     0.154,
+     0.0528,
+     0.1012
+    ],
+    "min": [
+     -0.077,
+     -0.0242,
+     0.0
+    ],
+    "max": [
+     0.077,
+     0.0286,
+     0.1012
+    ],
+    "materials": [
+     "oak_frame",
+     "iron_black"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Hedge",
+    "tris": 108,
+    "verts": 56,
+    "faces": 54,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.001807,
+    "size_m": [
+     0.4,
+     0.07,
+     0.07
+    ],
+    "min": [
+     -0.2,
+     -0.035,
+     0.0
+    ],
+    "max": [
+     0.2,
+     0.035,
+     0.07
+    ],
+    "materials": [
+     "wax_leafDark"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Flowerbed",
+    "tris": 448,
+    "verts": 256,
+    "faces": 305,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.001554,
+    "size_m": [
+     0.3,
+     0.12,
+     0.082
+    ],
+    "min": [
+     -0.15,
+     -0.06,
+     0.0
+    ],
+    "max": [
+     0.15,
+     0.06,
+     0.082
+    ],
+    "materials": [
+     "concrete_stone",
+     "wax_soil",
+     "wax_leaf",
+     "pearl_rose",
+     "pearl_white",
+     "pearl_lilac"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Signpost",
+    "tris": 44,
+    "verts": 28,
+    "faces": 20,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.00017,
+    "size_m": [
+     0.156,
+     0.018,
+     0.26
+    ],
+    "min": [
+     -0.008,
+     -0.01,
+     0.0
+    ],
+    "max": [
+     0.148,
+     0.008,
+     0.26
+    ],
+    "materials": [
+     "iron_black",
+     "lacquer_green",
+     "canvas_street"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Bush",
+    "tris": 66,
+    "verts": 41,
+    "faces": 52,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000547,
+    "size_m": [
+     0.117,
+     0.1141,
+     0.096
+    ],
+    "min": [
+     -0.0585,
+     -0.0541,
+     -0.0048
+    ],
+    "max": [
+     0.0585,
+     0.06,
+     0.0912
+    ],
+    "materials": [
+     "wax_leaf",
+     "pearl_rose"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Fountain",
+    "tris": 1572,
+    "verts": 828,
+    "faces": 946,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.125151,
+    "size_m": [
+     1.4575,
+     1.455,
+     0.66
+    ],
+    "min": [
+     -0.7287,
+     -0.725,
+     -0.01
+    ],
+    "max": [
+     0.7287,
+     0.73,
+     0.65
+    ],
+    "materials": [
+     "concrete_stone",
+     "lacquer_teal",
+     "marble_white",
+     "gold_leaf",
+     "wax_leafDark",
+     "pearl_rose"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_RoseArch",
+    "tris": 624,
+    "verts": 352,
+    "faces": 390,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.001843,
+    "size_m": [
+     0.372,
+     0.0648,
+     0.41
+    ],
+    "min": [
+     -0.186,
+     -0.0348,
+     0.0
+    ],
+    "max": [
+     0.186,
+     0.03,
+     0.41
+    ],
+    "materials": [
+     "lacquer_white",
+     "wax_leafDark",
+     "pearl_rose"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "props.glb",
+   "bytes": 197116,
+   "kb": 192.5,
+   "tris": 3870,
+   "verts": 5049,
+   "meshes": 11,
+   "primitives": 31,
+   "materials": [
+    "oak_frame",
+    "iron_black",
+    "wax_leaf",
+    "pearl_rose",
+    "concrete_stone",
+    "wax_soil",
+    "pearl_white",
+    "pearl_lilac",
+    "lacquer_teal",
+    "marble_white",
+    "gold_leaf",
+    "wax_leafDark",
+    "emissive_lamp",
+    "lacquer_white",
+    "lacquer_green",
+    "canvas_street",
+    "darkWood_beam",
+    "wax_blossom",
+    "wax_cypress"
+   ],
+   "nodes": [
+    "SM_Bench",
+    "SM_Bush",
+    "SM_Flowerbed",
+    "SM_Fountain",
+    "SM_Hedge",
+    "SM_Lamp",
+    "SM_RoseArch",
+    "SM_Signpost",
+    "SM_TreeBlossom",
+    "SM_TreeCypress",
+    "SM_TreeRound"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.7287,
+    -0.01,
+    -0.73
+   ],
+   "bbox_yup_max": [
+    0.7287,
+    0.65,
+    0.725
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.53
+ },
+ "pawns": {
+  "objects": [
+   {
+    "name": "SM_PawnCat",
+    "tris": 1044,
+    "verts": 560,
+    "faces": 600,
+    "non_manifold_edges": 40,
+    "boundary_edges": 40,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.002438,
+    "size_m": [
+     0.18,
+     0.18,
+     0.2708
+    ],
+    "min": [
+     -0.09,
+     -0.09,
+     0.0
+    ],
+    "max": [
+     0.09,
+     0.09,
+     0.2708
+    ],
+    "materials": [
+     "brass_trim",
+     "ceramic_pawn",
+     "ceramic_pawnDark",
+     "lacquer_rose"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_PawnRabbit",
+    "tris": 862,
+    "verts": 449,
+    "faces": 523,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 1,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.002416,
+    "size_m": [
+     0.18,
+     0.18,
+     0.3364
+    ],
+    "min": [
+     -0.09,
+     -0.09,
+     0.0
+    ],
+    "max": [
+     0.09,
+     0.09,
+     0.3364
+    ],
+    "materials": [
+     "brass_trim",
+     "ceramic_pawn",
+     "ceramic_pawnDark",
+     "pearl_white",
+     "pearl_coral"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_PawnBear",
+    "tris": 1180,
+    "verts": 612,
+    "faces": 694,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.002671,
+    "size_m": [
+     0.18,
+     0.18,
+     0.258
+    ],
+    "min": [
+     -0.09,
+     -0.09,
+     0.0
+    ],
+    "max": [
+     0.09,
+     0.09,
+     0.258
+    ],
+    "materials": [
+     "brass_trim",
+     "ceramic_pawn",
+     "ceramic_pawnDark",
+     "pearl_white",
+     "lacquer_navy"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_PawnFox",
+    "tris": 908,
+    "verts": 476,
+    "faces": 544,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.002428,
+    "size_m": [
+     0.18,
+     0.2161,
+     0.2563
+    ],
+    "min": [
+     -0.09,
+     -0.099,
+     0.0
+    ],
+    "max": [
+     0.09,
+     0.1171,
+     0.2563
+    ],
+    "materials": [
+     "brass_trim",
+     "ceramic_pawn",
+     "ceramic_pawnDark",
+     "pearl_white"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_PawnTrain",
+    "tris": 548,
+    "verts": 298,
+    "faces": 254,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 12,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.001962,
+    "size_m": [
+     0.18,
+     0.18,
+     0.178
+    ],
+    "min": [
+     -0.09,
+     -0.09,
+     0.0
+    ],
+    "max": [
+     0.09,
+     0.09,
+     0.178
+    ],
+    "materials": [
+     "brass_trim",
+     "lacquer_black",
+     "ceramic_pawn",
+     "emissive_window",
+     "emissive_lamp"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_PawnAirship",
+    "tris": 596,
+    "verts": 320,
+    "faces": 336,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.001722,
+    "size_m": [
+     0.18,
+     0.2125,
+     0.238
+    ],
+    "min": [
+     -0.09,
+     -0.1,
+     0.0
+    ],
+    "max": [
+     0.09,
+     0.1125,
+     0.238
+    ],
+    "materials": [
+     "brass_trim",
+     "ceramic_pawn",
+     "oak_frame",
+     "emissive_window",
+     "lacquer_rose"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "pawns.glb",
+   "bytes": 147060,
+   "kb": 143.6,
+   "tris": 5138,
+   "verts": 3635,
+   "meshes": 6,
+   "primitives": 28,
+   "materials": [
+    "brass_trim",
+    "ceramic_pawn",
+    "oak_frame",
+    "emissive_window",
+    "lacquer_rose",
+    "ceramic_pawnDark",
+    "pearl_white",
+    "lacquer_navy",
+    "pearl_coral",
+    "lacquer_black",
+    "emissive_lamp"
+   ],
+   "nodes": [
+    "SM_PawnAirship",
+    "SM_PawnBear",
+    "SM_PawnCat",
+    "SM_PawnFox",
+    "SM_PawnRabbit",
+    "SM_PawnTrain"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.09,
+    0,
+    -0.1171
+   ],
+   "bbox_yup_max": [
+    0.09,
+    0.3364,
+    0.1
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.46
+ },
+ "growth": {
+  "objects": [
+   {
+    "name": "SM_Lot",
+    "tris": 680,
+    "verts": 452,
+    "faces": 338,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.005111,
+    "size_m": [
+     0.66,
+     0.607,
+     0.218
+    ],
+    "min": [
+     -0.33,
+     -0.28,
+     0.0
+    ],
+    "max": [
+     0.33,
+     0.327,
+     0.218
+    ],
+    "materials": [
+     "wax_soil",
+     "oak_frame",
+     "canvas_lot",
+     "lacquer_rose",
+     "concrete_brick"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Scaffold",
+    "tris": 360,
+    "verts": 240,
+    "faces": 180,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.002565,
+    "size_m": [
+     0.66,
+     0.71,
+     1.004
+    ],
+    "min": [
+     -0.33,
+     -0.355,
+     0.0
+    ],
+    "max": [
+     0.33,
+     0.355,
+     1.004
+    ],
+    "materials": [
+     "oak_frame",
+     "oak_crate"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Flag",
+    "tris": 164,
+    "verts": 88,
+    "faces": 88,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 7.7e-05,
+    "size_m": [
+     0.1374,
+     0.0223,
+     0.376
+    ],
+    "min": [
+     -0.0105,
+     -0.0105,
+     0.0
+    ],
+    "max": [
+     0.1269,
+     0.0118,
+     0.376
+    ],
+    "materials": [
+     "brass_trim",
+     "gold_leaf",
+     "felt_flag"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_RoofGarden",
+    "tris": 244,
+    "verts": 146,
+    "faces": 172,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.001064,
+    "size_m": [
+     0.2,
+     0.12,
+     0.08
+    ],
+    "min": [
+     -0.1,
+     -0.06,
+     0.0
+    ],
+    "max": [
+     0.1,
+     0.06,
+     0.08
+    ],
+    "materials": [
+     "oak_frame",
+     "wax_soil",
+     "wax_leafLight",
+     "pearl_rose",
+     "wax_leaf",
+     "pearl_yellow",
+     "pearl_white"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Bunting",
+    "tris": 84,
+    "verts": 62,
+    "faces": 51,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 1.9e-05,
+    "size_m": [
+     0.516,
+     0.003,
+     0.061
+    ],
+    "min": [
+     -0.258,
+     -0.0015,
+     -0.06
+    ],
+    "max": [
+     0.258,
+     0.0015,
+     0.001
+    ],
+    "materials": [
+     "felt_rose",
+     "felt_cream",
+     "felt_ochre",
+     "felt_green",
+     "iron_black"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Crown",
+    "tris": 108,
+    "verts": 60,
+    "faces": 36,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 6,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 9.1e-05,
+    "size_m": [
+     0.0856,
+     0.06,
+     0.175
+    ],
+    "min": [
+     -0.0428,
+     -0.03,
+     0.0
+    ],
+    "max": [
+     0.0428,
+     0.03,
+     0.175
+    ],
+    "materials": [
+     "gold_leaf"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_Spotlight",
+    "tris": 68,
+    "verts": 40,
+    "faces": 26,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 3.6e-05,
+    "size_m": [
+     0.03,
+     0.0505,
+     0.0474
+    ],
+    "min": [
+     -0.015,
+     -0.0355,
+     0.0
+    ],
+    "max": [
+     0.015,
+     0.015,
+     0.0474
+    ],
+    "materials": [
+     "iron_black",
+     "emissive_lamp"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "growth.glb",
+   "bytes": 123344,
+   "kb": 120.5,
+   "tris": 1708,
+   "verts": 3224,
+   "meshes": 7,
+   "primitives": 25,
+   "materials": [
+    "felt_rose",
+    "felt_cream",
+    "felt_ochre",
+    "felt_green",
+    "iron_black",
+    "gold_leaf",
+    "brass_trim",
+    "felt_flag",
+    "wax_soil",
+    "oak_frame",
+    "canvas_lot",
+    "lacquer_rose",
+    "concrete_brick",
+    "wax_leafLight",
+    "pearl_rose",
+    "wax_leaf",
+    "pearl_yellow",
+    "pearl_white",
+    "oak_crate",
+    "emissive_lamp"
+   ],
+   "nodes": [
+    "SM_Bunting",
+    "SM_Crown",
+    "SM_Flag",
+    "SM_Lot",
+    "SM_RoofGarden",
+    "SM_Scaffold",
+    "SM_Spotlight"
+   ],
+   "extensions": [
+    "KHR_materials_emissive_strength"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.33,
+    -0.06,
+    -0.355
+   ],
+   "bbox_yup_max": [
+    0.33,
+    1.004,
+    0.355
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43"
+  },
+  "seconds": 0.28
+ }
+}

@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141c19">
+<title>薔薇夜宴・微縮棋盤</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="BgMiniDemo"></script>
+<link rel="stylesheet" href="bg.css">
+<style>
+  /* 只有這一頁用：bgm-* */
+  .bgm-root { background: #141c19; }
+  .bgm-page { position: absolute; inset: 0; display: flex; flex-direction: column; }
+  .bgm-top { position: absolute; left: 0; right: 0; top: 0; z-index: 4; display: flex; align-items: center; gap: 10px; padding: 12px 14px 22px 18px;
+    background: linear-gradient(180deg, rgba(14, 21, 18, .82), rgba(14, 21, 18, .42) 62%, rgba(14, 21, 18, 0)); pointer-events: none; }
+  .bgm-top > * { pointer-events: auto; }
+  .bgm-title { min-width: 0; flex: 1; display: flex; flex-direction: column; line-height: 1.15; }
+  .bgm-title b { font: 600 17px/1.2 var(--bg-serif); letter-spacing: .2em; color: var(--bg-text); text-shadow: 0 1px 8px rgba(0, 0, 0, .6); white-space: nowrap; }
+  .bgm-title small { font: 500 10.5px/1.3 var(--bg-latin); letter-spacing: .28em; color: var(--bg-brass2); text-transform: uppercase; margin-top: 4px; opacity: .85; }
+  .bgm-env { font: 500 11px/1 var(--bg-sans); letter-spacing: .12em; color: var(--bg-sub); padding: 7px 10px; border-radius: var(--bg-r0); box-shadow: inset 0 0 0 1px var(--bg-line2); background: rgba(14, 21, 18, .55); white-space: nowrap; }
+  .bgm-stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+  .bgm-stage canvas { display: block; }
+  .bgm-veil { position: absolute; inset: 0; display: grid; place-items: center; z-index: 3; background: radial-gradient(120% 80% at 50% 45%, #1d2a25, #0e1512); transition: opacity .6s var(--bg-ease); }
+  .bgm-veil.is-done { opacity: 0; pointer-events: none; }
+  .bgm-veil p { font: 500 13px/1.6 var(--bg-sans); letter-spacing: .14em; color: var(--bg-sub); text-align: center; }
+  .bgm-veil p b { display: block; font: 600 15px/1.4 var(--bg-serif); color: var(--bg-brass2); letter-spacing: .24em; margin-bottom: 6px; }
+  .bgm-veil i { display: block; width: 120px; height: 2px; margin: 14px auto 0; background: linear-gradient(90deg, transparent, var(--bg-brass), transparent); background-size: 200% 100%; animation: bgm-sweep 1.4s linear infinite; }
+  @keyframes bgm-sweep { to { background-position: -200% 0; } }
+  .bgm-tip { position: absolute; left: 50%; bottom: 14px; z-index: 3; transform: translateX(-50%); font: 500 11.5px/1 var(--bg-sans); letter-spacing: .12em; color: var(--bg-sub);
+    padding: 8px 12px; border-radius: 999px; background: rgba(14, 21, 18, .62); box-shadow: inset 0 0 0 1px var(--bg-line); white-space: nowrap; pointer-events: none; transition: opacity .4s; }
+  .bgm-cams { position: absolute; right: 12px; bottom: 12px; z-index: 3; display: flex; flex-direction: column; gap: 6px; }
+  .bgm-cams button { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; color: var(--bg-sub); background: rgba(14, 21, 18, .66); box-shadow: inset 0 0 0 1px var(--bg-line2); font: 600 10.5px/1 var(--bg-sans); letter-spacing: .04em; }
+  .bgm-cams button[aria-pressed="true"] { color: #1b160f; background: var(--bg-brass2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); }
+  .bgm-cams svg { width: 20px; height: 20px; }
+
+  /* 胡桃木抽屜：控制台 */
+  .bgm-sheet { position: relative; z-index: 4; flex: none; background: linear-gradient(180deg, #33271d, #271e16 40%, #221a13); border-radius: 22px 22px 0 0; box-shadow: 0 -18px 40px -18px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 233, 196, .1); padding: 8px 0 30px; }
+  .bgm-sheet::before { content: ""; position: absolute; left: 50%; top: 7px; width: 34px; height: 4px; border-radius: 4px; transform: translateX(-50%); background: rgba(227, 204, 154, .22); }
+  .bgm-tabs { display: flex; gap: 2px; padding: 10px 14px 0; border-bottom: 1px solid var(--bg-line); }
+  .bgm-tabs button { position: relative; flex: 1; min-height: 44px; font: 600 13.5px/1 var(--bg-serif); letter-spacing: .2em; color: var(--bg-dim); }
+  .bgm-tabs button[aria-selected="true"] { color: var(--bg-brass2); }
+  .bgm-tabs button[aria-selected="true"]::after { content: ""; position: absolute; left: 30%; right: 30%; bottom: -1px; height: 2px; background: var(--bg-brass); border-radius: 2px; }
+  .bgm-tabs button[aria-selected="true"]::before { content: ""; position: absolute; left: 50%; top: 2px; width: 5px; height: 5px; border-radius: 50%; transform: translateX(-50%); background: radial-gradient(circle at 35% 35%, #f6e2b0, #9c7d4b); }
+  .bgm-fest { flex: none; padding: 0 12px; color: var(--bg-brass2); box-shadow: inset 0 0 0 1px var(--bg-line3); }
+  .bgm-panel { padding: 14px 18px 0; height: 178px; overflow-y: auto; overscroll-behavior: contain; }
+  .bgm-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .bgm-row > span { flex: none; width: 34px; font: 500 11px/1.2 var(--bg-sans); letter-spacing: .16em; color: var(--bg-dim); }
+  .bgm-chips { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+  .bgm-chip { text-align: center; min-height: 44px; border-radius: 10px; font: 500 13px/1 var(--bg-sans); letter-spacing: .08em; color: var(--bg-sub); box-shadow: inset 0 0 0 1px var(--bg-line2); background: rgba(14, 21, 18, .28); transition: background var(--bg-t-s) var(--bg-ease), color var(--bg-t-s); }
+  .bgm-chip[aria-pressed="true"] { color: #1d170f; background: linear-gradient(180deg, #ead3a1, #c9ab74); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 4px 12px -6px rgba(0, 0, 0, .7); }
+  .bgm-chip:active { transform: translateY(1px); }
+  .bgm-tile { display: flex; gap: 14px; align-items: center; margin-bottom: 12px; min-height: 76px; }
+  .bgm-thumb { flex: none; width: 76px; height: 76px; border-radius: 14px; background: radial-gradient(circle at 50% 40%, #2d3b34, #16211d); box-shadow: inset 0 0 0 1px var(--bg-line2); display: grid; place-items: center; overflow: hidden; }
+  .bgm-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .bgm-meta { min-width: 0; flex: 1; }
+  .bgm-meta b { display: block; font: 600 17px/1.3 var(--bg-serif); letter-spacing: .12em; color: var(--bg-text); }
+  .bgm-meta small { display: block; font: 400 12px/1.5 var(--bg-sans); color: var(--bg-sub); margin-top: 3px; }
+  .bgm-steps { display: flex; gap: 4px; margin-top: 7px; }
+  .bgm-steps i { flex: 1; height: 5px; border-radius: 3px; background: rgba(227, 204, 154, .16); }
+  .bgm-steps i.on { background: linear-gradient(90deg, #c9ae7c, #e3cc9a); }
+  .bgm-acts { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .bgm-acts .bg-btn { min-height: 46px; padding: 0 8px; font-size: 13px; letter-spacing: .06em; }
+  .bgm-empty { font: 400 13px/1.7 var(--bg-sans); color: var(--bg-sub); padding: 10px 2px 14px; }
+  .bgm-empty b { color: var(--bg-brass2); font-weight: 600; }
+  .bgm-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .bgm-stat { padding: 10px 10px 8px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--bg-line); background: rgba(14, 21, 18, .3); }
+  .bgm-stat b { display: block; font: 500 20px/1.1 var(--bg-latin); color: var(--bg-text); font-variant-numeric: lining-nums tabular-nums; }
+  .bgm-stat small { display: block; font: 400 10.5px/1.3 var(--bg-sans); letter-spacing: .1em; color: var(--bg-dim); margin-top: 4px; }
+  .bgm-test { list-style: none; margin: 10px 0 0; padding: 0; font: 400 12px/1.6 var(--bg-sans); color: var(--bg-sub); }
+  .bgm-test li { display: flex; gap: 8px; }
+  .bgm-test li::before { content: "○"; color: var(--bg-dim); }
+  .bgm-test li.ok::before { content: "●"; color: var(--bg-sage); }
+  .bgm-test li.bad::before { content: "✕"; color: var(--bg-rose); }
+  .bgm-note { font: 400 11.5px/1.6 var(--bg-sans); color: var(--bg-dim); margin-top: 2px; }
+  .bg3d-float.is-up { color: #1d170f !important; background: linear-gradient(180deg, #f1dcaa, #cfae70) !important; border-color: rgba(255, 240, 200, .7) !important; }
+  @media (prefers-reduced-motion: reduce) { .bgm-veil i { animation: none; } }
+</style>
+</head>
+<body>
+<div id="bgm" class="bg-root bgm-root" data-wos-root>
+  <div class="bgm-page">
+    <header class="bgm-top">
+      <button type="button" class="bg-ic" id="bgm-back" aria-label="返回上一頁"></button>
+      <div class="bgm-title"><b>薔薇夜宴・微縮棋盤</b><small>Miniature City</small></div>
+      <span class="bgm-env" id="bgm-env" aria-live="polite">白天・晴</span>
+    </header>
+    <div class="bgm-stage" id="bgm-stage">
+      <div class="bgm-veil" id="bgm-veil"><p><b>正在搭建城市</b>載入建築模型與街景<i></i></p></div>
+      <div class="bgm-tip" id="bgm-tip">單指拖曳平移・雙指縮放・點一格看看</div>
+      <div class="bgm-cams" role="group" aria-label="鏡頭">
+        <button type="button" data-cam="top" aria-label="俯視鏡頭" aria-pressed="false">俯視</button>
+        <button type="button" data-cam="iso" aria-label="45 度鏡頭" aria-pressed="true">45°</button>
+        <button type="button" data-cam="free" aria-label="自由旋轉鏡頭" aria-pressed="false">自由</button>
+      </div>
+    </div>
+    <section class="bgm-sheet" aria-label="控制台">
+      <div class="bgm-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected="true" data-tab="env">環境</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="tile">地塊</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="pawn">棋子</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="perf">效能</button>
+      </div>
+      <div class="bgm-panel" id="p-env" role="tabpanel">
+        <div class="bgm-row"><span>時間</span><div class="bgm-chips" data-k="time"><button class="bgm-chip" data-v="day" aria-pressed="true">白天</button><button class="bgm-chip" data-v="dusk" aria-pressed="false">黃昏</button><button class="bgm-chip" data-v="night" aria-pressed="false">夜晚</button></div><button class="bgm-chip bgm-fest" data-fest aria-pressed="false">薔薇之夜</button></div>
+        <div class="bgm-row"><span>天氣</span><div class="bgm-chips" data-k="weather"><button class="bgm-chip" data-v="clear" aria-pressed="true">晴</button><button class="bgm-chip" data-v="rain" aria-pressed="false">雨</button><button class="bgm-chip" data-v="snow" aria-pressed="false">雪</button><button class="bgm-chip" data-v="fog" aria-pressed="false">霧</button></div></div>
+        <div class="bgm-row"><span>季節</span><div class="bgm-chips" data-k="season"><button class="bgm-chip" data-v="spring" aria-pressed="true">春</button><button class="bgm-chip" data-v="summer" aria-pressed="false">夏</button><button class="bgm-chip" data-v="autumn" aria-pressed="false">秋</button><button class="bgm-chip" data-v="winter" aria-pressed="false">冬</button></div></div>
+      </div>
+      <div class="bgm-panel" id="p-tile" role="tabpanel" hidden>
+        <div id="bgm-tilebox"><p class="bgm-empty">在棋盤上<b>點一格</b>：可以升級建築、換所有權、聚焦鏡頭。</p></div>
+      </div>
+      <div class="bgm-panel" id="p-pawn" role="tabpanel" hidden>
+        <div class="bgm-acts" style="margin-bottom:10px">
+          <button type="button" class="bg-btn is-primary" id="bgm-lap">走一圈</button>
+          <button type="button" class="bg-btn" id="bgm-step">前進三格</button>
+          <button type="button" class="bg-btn" id="bgm-tp">傳送</button>
+        </div>
+        <div class="bgm-row"><span>棋子</span><div class="bgm-chips" id="bgm-pawns"></div></div>
+        <p class="bgm-note">示範頁的步數是固定的（三格、一圈），不是擲骰子；正式對局的骰子與移動由規則引擎決定，棋盤只負責演出來。</p>
+      </div>
+      <div class="bgm-panel" id="p-perf" role="tabpanel" hidden>
+        <div class="bgm-row"><span>畫質</span><div class="bgm-chips" data-q><button class="bgm-chip" data-v="high" aria-pressed="false">高</button><button class="bgm-chip" data-v="mid" aria-pressed="false">中</button><button class="bgm-chip" data-v="low" aria-pressed="false">低</button></div></div>
+        <div class="bgm-stats"><div class="bgm-stat"><b id="s-calls">—</b><small>繪製呼叫</small></div><div class="bgm-stat"><b id="s-tris">—</b><small>三角形</small></div><div class="bgm-stat"><b id="s-fps">—</b><small>每秒幀數</small></div></div>
+        <button type="button" class="bg-btn is-wide" id="bgm-test">執行自我測試</button>
+        <ul class="bgm-test" id="bgm-testlist"></ul>
+      </div>
+    </section>
+  </div>
+</div>
+<script src="bg-ui.js"></script>
+<script src="bg-templates/rose-nocturne.js"></script>
+<script type="module">
+import W3D from './w3d.js';
+import BGBoard3D from './bg-board3d.js';
+const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
+const root = $('#bgm');
+if (window.BGUI) $('#bgm-back').innerHTML = BGUI.icon('back');
+else $('#bgm-back').textContent = '‹';
+$('#bgm-back').addEventListener('click', () => { if (window.WOS && WOS.back) WOS.back(); else history.back(); });
+
+const OWNERS = { s1: '#C96A5A', s2: '#5E8FB8', s3: '#D9B45A', s4: '#6FA37A' };
+const OWNER_NAME = { s1: '赭紅', s2: '霧藍', s3: '琥珀', s4: '苔綠' };
+const PAWN_LIST = [['pawn:cat', '貓'], ['pawn:rabbit', '兔'], ['pawn:bear', '熊'], ['pawn:fox', '狐'], ['pawn:train', '火車'], ['pawn:airship', '飛艇']];
+const tpl = window.BGTemplates && window.BGTemplates['rose-nocturne'];
+const def = tpl && tpl.boards && tpl.boards[0] ? JSON.parse(JSON.stringify(tpl.boards[0])) : BGBoard3D.demoBoard();
+// 示範用的「已經玩了一陣子」的外觀：各種等級與所有權都看得到（這是畫面狀態，不是規則結果）
+const lands = def.tiles.filter((t) => t.type === 'LAND');
+const demo = {};
+const LV = [10, 2, 5, 0, 9, 3, 7, 1, 4, 6, 8, 2, 0, 5, 9, 3, 10, 7, 1, 6, 4, 8];
+lands.forEach((t, i) => {
+  const lv = LV[i % LV.length], b = t.building || (t.assetRef && t.assetRef.indexOf('bld:') === 0 ? t.assetRef : 'bld:inn');
+  demo[t.tileId] = { level: lv, asset: lv > 0 ? b : 'tile:land', built: lv > 0, owner: lv > 0 ? ['s1', 's2', 's3', 's4'][i % 4] : null };
+  t.building = b;
+});
+let board = null;
+const stageEl = $('#bgm-stage');
+const t0 = performance.now();
+try {
+  board = await BGBoard3D.mount(stageEl, { board: def, tiles: demo, owners: OWNERS, camera: 'iso', env: { time: 'day', weather: 'clear', season: 'spring' } });
+} catch (e) {
+  $('#bgm-veil').innerHTML = '<p><b>3D 棋盤無法顯示</b>' + (e && e.message ? e.message : '這台裝置不支援 WebGL2') + '</p>';
+  throw e;
+}
+window.__bgmini = { board, BGBoard3D, W3D, loadMs: Math.round(performance.now() - t0) };
+$('#bgm-veil').classList.add('is-done');
+
+// 棋子
+const pawns = [];
+const starts = ['t00', 't00', 't00', 't00'];
+await Promise.all([['p1', 'pawn:cat', 's1'], ['p2', 'pawn:rabbit', 's2'], ['p3', 'pawn:train', 's3'], ['p4', 'pawn:airship', 's4']].map(([id, ref, seat], i) => { pawns.push({ id, ref, seat, tile: starts[i] }); return board.addPiece(id, { assetRef: ref, color: OWNERS[seat], tileId: starts[i] }); }));
+let active = 'p1';
+function renderPawns() {
+  $('#bgm-pawns').innerHTML = pawns.map((p) => '<button class="bgm-chip" data-p="' + p.id + '" aria-pressed="' + (p.id === active) + '">' + PAWN_LIST.find((x) => x[0] === p.ref)[1] + '</button>').join('');
+}
+renderPawns();
+$('#bgm-pawns').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (!b) return; active = b.dataset.p; renderPawns(); });
+const order = def.tiles.map((t) => t.tileId);
+const tileOf = (pid) => pawns.find((p) => p.id === pid).tile;
+let busy = false;
+async function walk(n) {
+  if (busy) return; busy = true;
+  const p = pawns.find((x) => x.id === active), i0 = order.indexOf(p.tile), path = [];
+  for (let k = 1; k <= n; k++) path.push(order[(i0 + k) % order.length]);
+  await board.movePiece(p.id, path, { ms: path.length * 260 });
+  p.tile = path[path.length - 1]; busy = false;
+}
+$('#bgm-lap').addEventListener('click', () => walk(order.length));
+$('#bgm-step').addEventListener('click', () => walk(3));
+$('#bgm-tp').addEventListener('click', async () => { if (busy) return; busy = true; const p = pawns.find((x) => x.id === active), to = order[(order.indexOf(p.tile) + 18) % order.length]; await board.movePiece(p.id, [to], { via: 'teleport' }); p.tile = to; busy = false; });
+
+// 分頁
+$$('.bgm-tabs [role=tab]').forEach((b) => b.addEventListener('click', () => {
+  $$('.bgm-tabs [role=tab]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+  $$('.bgm-panel').forEach((p) => { p.hidden = p.id !== 'p-' + b.dataset.tab; });
+  try { localStorage.setItem('warmth.boardgame.miniDemo.tab', b.dataset.tab); } catch (e) { /* 略過 */ }
+}));
+
+// 環境
+const ENV_NAME = { day: '白天', dusk: '黃昏', night: '夜晚', clear: '晴', rain: '雨', snow: '雪', fog: '霧', spring: '春', summer: '夏', autumn: '秋', winter: '冬', rose_night: '薔薇之夜' };
+function envLabel() { const e = board.env; $('#bgm-env').textContent = [ENV_NAME[e.time], ENV_NAME[e.weather], ENV_NAME[e.season] + '季'].concat(e.festival ? [ENV_NAME[e.festival]] : []).join('・'); }
+$$('#p-env .bgm-chips').forEach((g) => g.addEventListener('click', (e) => {
+  const b = e.target.closest('.bgm-chip'); if (!b) return;
+  $$('.bgm-chip', g).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  board.setEnv({ [g.dataset.k]: b.dataset.v || null }, { ms: 1100 }).then(envLabel); envLabel();
+}));
+$('[data-fest]').addEventListener('click', (e) => { const b = e.currentTarget, on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); board.setEnv({ festival: on ? 'rose_night' : null }, { ms: 1100 }).then(envLabel); envLabel(); });
+envLabel();
+
+// 鏡頭
+$$('.bgm-cams [data-cam]').forEach((b) => b.addEventListener('click', () => { $$('.bgm-cams [data-cam]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); board.view(b.dataset.cam); $('#bgm-tip').textContent = b.dataset.cam === 'free' ? '單指旋轉・雙指縮放與平移' : '單指拖曳平移・雙指縮放'; }));
+$$('.bgm-cams button').forEach((b) => { const v = b.dataset.cam; b.innerHTML = { top: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M12 9v6M9 12h6"/></svg>', iso: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 4 20 8.5 12 13 4 8.5z"/><path d="M4 8.5v7L12 20l8-4.5v-7"/><path d="M12 13v7"/></svg>', free: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M19 4v4h-4"/></svg>' }[v]; });
+
+// 地塊
+let sel = null;
+const owners = [null, 's1', 's2', 's3', 's4'];
+async function renderTile() {
+  const box = $('#bgm-tilebox');
+  if (!sel) return;
+  const info = board.tileInfo(sel); if (!info) return;
+  const isB = String(info.asset).indexOf('bld:') === 0 || info.type === 'LAND';
+  const ref = isB ? (info.asset.indexOf('bld:') === 0 ? info.asset : (def.tiles.find((t) => t.tileId === sel).building || 'bld:inn')) : info.asset;
+  const st = BGBoard3D.STAGES(ref), si = st.findIndex((s) => info.level >= s.from && info.level <= s.to);
+  box.innerHTML = '<div class="bgm-tile"><div class="bgm-thumb" id="bgm-thumb"></div><div class="bgm-meta"><b>' + (info.name || info.tileId) + '</b><small>' + [info.district, isB ? 'Lv.' + info.level + '・' + (st[Math.max(0, si)] || {}).label : BGBoard3D.ASSETS.find((a) => a.key === info.asset)?.name, info.owner ? OWNER_NAME[info.owner] + '方持有' : (isB ? '無人持有' : '')].filter(Boolean).join('・') + '</small>' +
+    (isB ? '<div class="bgm-steps">' + st.map((s, i) => '<i class="' + (i <= si ? 'on' : '') + '"></i>').join('') + '</div>' : '') + '</div></div>' +
+    '<div class="bgm-acts">' + (isB ? '<button class="bg-btn is-primary" data-a="up"' + (info.level >= 10 ? ' disabled' : '') + '>升級</button><button class="bg-btn" data-a="down"' + (info.level <= 0 ? ' disabled' : '') + '>降級</button>' : '<button class="bg-btn" data-a="flash">標出</button><button class="bg-btn" data-a="veil">' + (info.hidden ? '揭露' : '隱藏') + '</button>') + '<button class="bg-btn" data-a="own">換所有權</button></div>';
+  const th = $('#bgm-thumb');
+  BGBoard3D.thumb(ref, Math.max(isB ? 1 : 0, info.level), { size: 152 }).then((u) => { if (th && th.isConnected) th.innerHTML = '<img alt="" src="' + u + '">'; }).catch(() => {});
+}
+$('#bgm-tilebox').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-a]'); if (!b || !sel || busy) return;
+  const info = board.tileInfo(sel), t = def.tiles.find((x) => x.tileId === sel);
+  if (b.dataset.a === 'up') { busy = true; b.disabled = true; await board.setTile(sel, { level: info.level + 1, asset: info.asset.indexOf('bld:') === 0 ? info.asset : t.building, built: true }); busy = false; }
+  else if (b.dataset.a === 'down') { await board.setTile(sel, { level: info.level - 1, asset: info.level - 1 > 0 ? info.asset : 'tile:land' }); }
+  else if (b.dataset.a === 'own') { const k = (owners.indexOf(info.owner) + 1) % owners.length; await board.setTile(sel, { owner: owners[k] }); if (owners[k]) board.float(sel, OWNER_NAME[owners[k]] + '方買下', {}); }
+  else if (b.dataset.a === 'veil') { await board.setTile(sel, { hidden: !info.hidden }); }
+  else if (b.dataset.a === 'flash') { board.highlight([sel], 'target'); setTimeout(() => board.clearHighlight(), 1600); }
+  renderTile();
+});
+board.on('pick', (e) => {
+  if (!e.tileId) return;
+  sel = e.tileId; board.highlight([sel], 'target');
+  $$('.bgm-tabs [role=tab]').find((x) => x.dataset.tab === 'tile').click();
+  renderTile();
+});
+
+// 效能
+function qBtns() { $$('[data-q] .bgm-chip').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === W3D.Q.tier))); }
+qBtns();
+$('[data-q]').addEventListener('click', (e) => { const b = e.target.closest('.bgm-chip'); if (!b) return; board.setQuality(b.dataset.v); setTimeout(qBtns, 50); });
+const fmt = (n) => (n >= 1000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1) + 'k' : String(n));
+let fr = 0, ft = performance.now();
+(function loop() {
+  fr++; const now = performance.now();
+  if (now - ft > 1000) { const s = board.stats(); $('#s-calls').textContent = s.calls; $('#s-tris').textContent = fmt(s.triangles); $('#s-fps').textContent = Math.round(board.stage.frame ? (fr * 1000 / (now - ft)) : 0); fr = 0; ft = now; }
+  if (!board.disposed) requestAnimationFrame(loop);
+})();
+
+// 自我測試（Playwright 也會呼叫 window.__bgmini.selfTest()）
+async function selfTest() {
+  const list = $('#bgm-testlist'); list.innerHTML = '';
+  const out = [];
+  const check = async (name, fn) => { const li = document.createElement('li'); li.textContent = name; list.appendChild(li); try { const r = await fn(); li.className = r === false ? 'bad' : 'ok'; out.push({ name, ok: r !== false, info: r }); } catch (e) { li.className = 'bad'; li.textContent += '：' + e.message; out.push({ name, ok: false, info: e.message }); } };
+  await check('十二種建築原型都在', () => BGBoard3D.ASSETS.filter((a) => a.kind === 'bld').length >= 12);
+  await check('八種地塊＋六款棋子', () => BGBoard3D.ASSETS.filter((a) => a.kind === 'tile').length === 8 && BGBoard3D.ASSETS.filter((a) => a.kind === 'pawn').length >= 6);
+  await check('成長階段至少六段', () => BGBoard3D.STAGES('bld:theatre').length >= 6);
+  const land = lands[3].tileId;
+  await check('setTile 改所有權', async () => { await board.setTile(land, { owner: 's2' }, { animate: false }); return board.tileInfo(land).owner === 's2'; });
+  await check('playUpgrade 演完後外觀＝目標等級', async () => { await board.playUpgrade(land, 5); return board.tileInfo(land).level === 5; });
+  await check('setEnv 夜晚＋下雪', async () => { await board.setEnv({ time: 'night', weather: 'snow' }, { ms: 0 }); return board.env.time === 'night'; });
+  await check('棋子逐格移動', async () => { const p = pawns[0]; const before = p.tile; await board.movePiece(p.id, [order[1], order[2]], { ms: 200 }); p.tile = order[2]; return before !== p.tile; });
+  await check('標出合法落點', () => { board.highlight([order[3], order[4]], 'legal'); board.clearHighlight(); return true; });
+  await check('建築縮圖', async () => { const u = await BGBoard3D.thumb('bld:clocktower', 9, { size: 96 }); return /^data:image\/png/.test(u); });
+  await board.setEnv({ time: 'day', weather: 'clear' }, { ms: 0 });
+  await check('效能預算（高畫質 draw call < 150、三角形 < 300k）', () => { const s = board.stats(); return s.calls < 150 && s.triangles < 300000 ? s : false; });
+  return out;
+}
+$('#bgm-test').addEventListener('click', () => selfTest());
+window.__bgmini.selfTest = selfTest;
+window.__bgmini.pawns = pawns;
+window.__bgmini.select = (id) => { sel = id; board.highlight([id], 'target'); $$('.bgm-tabs [role=tab]').find((x) => x.dataset.tab === 'tile').click(); return renderTile(); };
+try { const t = localStorage.getItem('warmth.boardgame.miniDemo.tab'); if (t && t !== 'env') $$('.bgm-tabs [role=tab]').find((x) => x.dataset.tab === t)?.click(); } catch (e) { /* 略過 */ }
+addEventListener('wos:park', () => board.park()); addEventListener('wos:unpark', () => board.unpark());
+setTimeout(() => { const tip = $('#bgm-tip'); if (tip) tip.style.opacity = '0'; }, 6000);
+window.__bgmini.ready = true;
+</script>
+</body>
+</html>

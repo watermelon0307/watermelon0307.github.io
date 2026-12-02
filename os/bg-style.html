@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16211D">
+<title>桌遊・樣式樣本</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="BgStyle"></script>
+<link rel="stylesheet" href="bg.css">
+<style>
+  /* 只有樣本頁用的排版 */
+  .sw { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .sw i { display: block; height: 44px; border-radius: var(--bg-r1); box-shadow: inset 0 0 0 1px var(--bg-line2); }
+  .sw span { display: block; margin-top: 5px; font: 400 10.5px/1.3 var(--bg-mono); color: var(--bg-dim); }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; }
+  .hero { position: relative; padding: 14px 0 8px; }
+  .hero .bg-display { margin-top: 6px; }
+  .hero .bg-hand { position: absolute; right: 6px; top: 28px; }
+  .mt { margin-top: 12px; }
+  .paper-demo { margin-top: 14px; transform: rotate(-1.2deg); }
+  .faces { display: flex; gap: 14px; align-items: center; }
+  .scale { display: grid; gap: 6px; }
+  .scale div { display: flex; align-items: center; gap: 12px; }
+  .scale b { width: 34px; height: 14px; background: rgba(227, 204, 154, .2); box-shadow: inset 0 0 0 1px var(--bg-line2); }
+</style>
+</head>
+<body>
+<div id="bgs" class="bg-root" data-wos-root>
+  <div class="bg-felt" aria-hidden="true"></div>
+  <div class="bg-page">
+    <header class="bg-top">
+      <button type="button" class="bg-ic" data-a="exit" aria-label="返回上一頁"></button>
+      <div class="bg-top-title"><b>樣式樣本</b><small>Board game · tokens</small></div>
+      <div class="bg-top-act"><button type="button" class="bg-ic" data-a="drawer" aria-label="打開抽屜樣本"></button></div>
+    </header>
+    <main class="bg-scroll" id="bgs-scroll">
+      <section id="p-base" class="bg-panel" role="tabpanel" aria-labelledby="t-base">
+        <div class="hero bg-enter">
+          <p class="bg-eyebrow">Warmth · game room</p>
+          <p class="bg-display">Felt &amp; Brass</p>
+          <h1 class="bg-h1 mt">古董遊戲室</h1>
+          <p class="bg-body mt">深綠絨布、胡桃木、黃銅細線與象牙紙。俱樂部與工坊共用的 token 與基礎元件。</p>
+          <span class="bg-hand" aria-hidden="true">一冷一暖</span>
+        </div>
+
+        <div class="bg-sect"><h2 class="bg-h2">色票</h2><span class="bg-small">tokens</span></div>
+        <div class="sw" id="sw"></div>
+
+        <div class="bg-sect"><h2 class="bg-h2">按鈕</h2></div>
+        <div class="row">
+          <button type="button" class="bg-btn is-primary" data-a="toast">開一桌</button>
+          <button type="button" class="bg-btn" data-a="confirm">繼續上一局</button>
+        </div>
+        <div class="row mt">
+          <button type="button" class="bg-btn is-ghost">看規則</button>
+          <button type="button" class="bg-btn is-danger" data-a="confirm-danger">刪除存檔</button>
+          <button type="button" class="bg-btn is-small" aria-pressed="true">語音</button>
+          <button type="button" class="bg-btn is-small" disabled>匯出</button>
+        </div>
+
+        <div class="bg-sect"><h2 class="bg-h2">狀態標籤</h2><span class="bg-small">形狀＋文字，不只靠顏色</span></div>
+        <div class="tags" id="tags"></div>
+
+        <div class="bg-sect"><h2 class="bg-h2">頁內分頁</h2></div>
+        <div class="bg-seg" role="tablist" id="seg" aria-label="分類">
+          <button type="button" class="bg-seg-tab" role="tab" data-tab="all">全部</button>
+          <button type="button" class="bg-seg-tab" role="tab" data-tab="card">卡牌</button>
+          <button type="button" class="bg-seg-tab" role="tab" data-tab="abstract">棋類</button>
+          <button type="button" class="bg-seg-tab" role="tab" data-tab="economy">經營競爭</button>
+          <button type="button" class="bg-seg-tab" role="tab" data-tab="party" aria-disabled="true">派對遊戲</button>
+        </div>
+
+        <div class="bg-sect"><h2 class="bg-h2">板子與清單</h2></div>
+        <div class="bg-plate">
+          <ul class="bg-list" id="list"></ul>
+        </div>
+        <div class="bg-paper paper-demo">
+          <p class="bg-eyebrow" style="color:#7A6342">Rules · v1</p>
+          <h3 class="bg-h2" style="margin-top:6px">薔薇夜宴・規則摘要</h3>
+          <p class="bg-body" style="margin-top:8px">擲兩顆骰子前進。停在無主的地產可以買下；停在別人的地產要付租金。骰子的點數由規則引擎決定，動畫只負責演出。</p>
+        </div>
+
+        <div class="bg-sect"><h2 class="bg-h2">示範模式</h2></div>
+        <div class="bg-notice" id="notice"></div>
+
+        <div class="bg-sect"><h2 class="bg-h2">頭像</h2></div>
+        <div class="faces" id="faces"></div>
+
+        <div class="bg-sect"><h2 class="bg-h2">表單</h2></div>
+        <label class="bg-field"><span>企劃名稱</span><input class="bg-input" type="text" value="薔薇夜宴・改" autocomplete="off"></label>
+        <div class="bg-row" style="border:0"><div class="bg-row-main"><b>允許 AI 角色說話</b><span>沒有設定 AI 時會用固定句子並標示</span></div><button type="button" class="bg-switch" role="switch" aria-checked="true" aria-label="允許 AI 角色說話" data-a="switch"></button></div>
+
+        <div class="bg-sect"><h2 class="bg-h2">空、載入、錯誤</h2></div>
+        <div class="bg-plate" id="states"></div>
+
+        <div class="bg-sect"><h2 class="bg-h2">間距與圓角</h2></div>
+        <div class="scale" id="scale"></div>
+      </section>
+    </main>
+    <nav class="bg-tabbar" role="tablist" aria-label="樣本分頁" id="bar"></nav>
+  </div>
+</div>
+<script src="tabletop-ai.js"></script>
+<script src="bg-ai-core.js"></script>
+<script src="bg-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  var U = window.BGUI, R = document.getElementById('bgs'), $ = function (s) { return R.querySelector(s); };
+  $('[data-a="exit"]').innerHTML = U.icon('back');
+  $('[data-a="drawer"]').innerHTML = U.icon('more');
+  var tabs = [['games', '遊戲'], ['rooms', '房間'], ['workshop', '工坊'], ['trophy', '成就']];
+  $('#bar').innerHTML = tabs.map(function (t, i) { return '<button type="button" class="bg-tab" role="tab" data-tab="' + t[0] + '">' + U.icon(t[0]) + '<span>' + t[1] + '</span></button>'; }).join('');
+  var cs = getComputedStyle(R);
+  $('#sw').innerHTML = ['ink', 'felt', 'felt2', 'felt3', 'walnut', 'walnut2', 'paper', 'text', 'sub', 'dim', 'brass', 'brass2', 'sage', 'sage2', 'rose', 'brass3'].map(function (k) {
+    return '<div><i style="background:var(--bg-' + k + ')"></i><span>' + k + '<br>' + cs.getPropertyValue('--bg-' + k).trim() + '</span></div>';
+  }).join('');
+  $('#tags').innerHTML = ['playable', 'external', 'prototype', 'building', 'research', 'planned', 'demo', 'ai'].map(function (s) { return U.tag(s); }).join('');
+  U.tabs($('#seg'), {});
+  $('#list').innerHTML = [
+    ['dice', '薔薇夜宴', '地產經營・2–4 人・40 分鐘', 'playable'],
+    ['pawn', '五子棋', '棋類・2 人・10 分鐘', 'building'],
+    ['cards', '花札', '卡牌・2 人', 'research'],
+    ['seat', '餘溫大富翁', '經營競爭・在自己的頁面裡玩', 'prototype']
+  ].map(function (r) { return '<li><span style="color:var(--bg-brass)">' + U.icon(r[0]) + '</span><div class="bg-row-main"><b>' + r[1] + '</b><span>' + r[2] + '</span></div>' + U.tag(r[3]) + '</li>'; }).join('');
+  var N = window.BGAI ? BGAI.notice() : null;
+  BGAI.detect().then(function () {
+    var n = BGAI.notice();
+    $('#notice').innerHTML = U.tag(n.state === 'ai' ? 'ai' : 'demo', n.tag) + '<div class="bg-notice-main"><b>' + U.esc(n.title) + '</b><span>' + U.esc(n.text) + '</span></div>';
+    return BGAI.cast();
+  }).then(function (list) {
+    $('#faces').innerHTML = [BGAI.USER].concat(list.slice(0, 4)).map(function (p, i) { return BGAI.face(p, i === 1 ? 52 : 44, i === 1 ? 'is-turn' : ''); }).join('');
+    BGAI.hydrate($('#faces'));
+  });
+  $('#states').innerHTML = U.state({ kind: 'empty', title: '還沒有存檔', text: '開一桌之後，沒下完的對局會出現在這裡。', action: '開一桌', actionId: 'toast' }) +
+    U.state({ kind: 'loading', title: '正在擺棋盤…' }) +
+    U.state({ kind: 'error', title: '讀不到存檔', text: '這台裝置的儲存空間打不開。可以再試一次，或先開新的一局。', action: '重試', actionId: 'toast' });
+  $('#scale').innerHTML = [['r0', '3px 標籤'], ['r1', '8px 輸入框'], ['r2', '14px 板子'], ['r3', '22px 大面板'], ['r4', '28px 抽屜']].map(function (r) { return '<div><b style="border-radius:var(--bg-' + r[0] + ')"></b><span class="bg-small">' + r[1] + '</span></div>'; }).join('');
+  U.page(R, { storeKey: 'warmth.boardgame.style.tab' });
+  R.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-a]'); if (!b) return;
+    var a = b.getAttribute('data-a');
+    if (a === 'toast') U.toast(R, '已經幫你留好位子了');
+    if (a === 'switch') b.setAttribute('aria-checked', b.getAttribute('aria-checked') === 'true' ? 'false' : 'true');
+    if (a === 'confirm') U.confirm(R, { title: '繼續上一局？', text: '薔薇夜宴・第 12 回合，輪到你。', ok: '繼續' }).then(function (y) { U.toast(R, y ? '回到牌桌' : '先不要'); });
+    if (a === 'confirm-danger') U.confirm(R, { title: '刪除這個存檔？', text: '刪除之後不能復原。', ok: '刪除', danger: true }).then(function (y) { if (y) U.toast(R, '已刪除'); });
+    if (a === 'drawer') U.drawer(R, { title: '遊戲詳情', body: '<p class="bg-body">人數 2–4・約 40 分鐘・難度 ★★☆・規則 rose.v1</p><ul class="bg-list" style="margin-top:10px"><li><div class="bg-row-main"><b>公開資訊</b><span>棋盤、每個人的金幣、地產所有權</span></div></li><li><div class="bg-row-main"><b>私人資訊</b><span>自己的手牌</span></div></li><li><div class="bg-row-main"><b>AI 接入</b><span>L3：AI 可以獨立下完整局、存檔與重播</span></div></li></ul>', foot: '<button type="button" class="bg-btn is-ghost" data-close>關閉</button><button type="button" class="bg-btn is-primary" data-close>開一桌</button>' });
+  });
+})();
+</script>
+</body>
+</html>

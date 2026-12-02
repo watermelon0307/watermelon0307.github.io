@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16211D">
+<title>桌遊・卡牌樣張</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="BgCards"></script>
+<link rel="stylesheet" href="bg.css">
+<link rel="stylesheet" href="bg-cards.css">
+<style>
+  /* 只有樣張頁用的排版（bgcd- 前綴） */
+  .bgcd-hero { position: relative; margin: 2px -20px 0; padding: 18px 20px 10px; overflow: hidden; }
+  .bgcd-hero::before {        /* 展示台：一圈黃銅刻線＋聚光 */
+    content: ""; position: absolute; left: 50%; top: 46%; width: 420px; height: 420px; margin: -210px 0 0 -210px; border-radius: 50%; pointer-events: none;
+    background:
+      radial-gradient(closest-side, rgba(236, 214, 160, .16), rgba(236, 214, 160, 0) 70%),
+      repeating-radial-gradient(circle, rgba(201, 174, 124, 0) 0 21px, rgba(201, 174, 124, .12) 21px 22px);
+    -webkit-mask: radial-gradient(closest-side, #000 55%, transparent); mask: radial-gradient(closest-side, #000 55%, transparent);
+  }
+  .bgcd-hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--bg-line2), transparent); }
+  .bgcd-stage { position: relative; width: 64%; max-width: 252px; margin: 6px auto 0; }
+  .bgcd-cap { position: relative; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 18px; }
+  .bgcd-cap b { font: 600 15px/1.3 var(--bg-serif); letter-spacing: .16em; color: var(--bg-text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bgcd-cap span { font: 400 11px/1.3 var(--bg-latin); letter-spacing: .2em; color: var(--bg-dim); text-transform: uppercase; white-space: nowrap; }
+  .bgcd-note { position: absolute; right: 8px; top: 64px; transform: rotate(6deg); font: 400 13px/1.2 var(--bg-hand); color: var(--bg-brass); pointer-events: none; text-align: right; }
+  .bgcd-note svg { display: block; margin: 2px 0 0 auto; width: 34px; height: 22px; fill: none; stroke: var(--bg-brass); stroke-width: 1.2; stroke-linecap: round; }
+  .bgcd-looks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .bgcd-look { min-height: 52px; padding: 7px 6px 6px; border-radius: var(--bg-r1); border: 0; background: rgba(14, 21, 18, .55); box-shadow: inset 0 0 0 1px var(--bg-line2), inset 0 1px 0 var(--bg-hi, rgba(255,255,255,.06)); color: var(--bg-sub); font: 600 13px/1.2 var(--bg-serif); letter-spacing: .12em; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .bgcd-look small { font: 400 10px/1 var(--bg-latin); letter-spacing: .18em; color: var(--bg-dim); text-transform: uppercase; }
+  .bgcd-look i { display: block; width: 26px; height: 3px; border-radius: 2px; margin-bottom: 2px; }
+  .bgcd-look[data-look="foil-holo"] i { background: linear-gradient(90deg, #ff8fb8, #ffd98a, #9af0c8, #8fd2ff, #c59cff); }
+  .bgcd-look[data-look="emboss-gold"] i { background: linear-gradient(90deg, #94743f, #f6e7bd, #b8944f); }
+  .bgcd-look[data-look="glass"] i { background: linear-gradient(90deg, rgba(255,255,255,.2), rgba(255,255,255,.85), rgba(190,226,255,.4)); box-shadow: 0 0 0 1px rgba(255,255,255,.3); }
+  .bgcd-look[aria-pressed="true"] { color: var(--bg-text); box-shadow: inset 0 0 0 1px var(--bg-brass), inset 0 1px 0 rgba(255,255,255,.1); background: rgba(43, 33, 25, .7); }
+  .bgcd-look:focus-visible, .bgcd-thumb:focus-visible, .bgcd-anim:focus-visible { outline: 2px solid var(--bg-brass2); outline-offset: 2px; }
+  .bgcd-deck { display: flex; gap: 10px; overflow-x: auto; overflow-y: hidden; padding: 12px 20px 14px; margin: 4px -20px 0; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: 20px; overscroll-behavior-x: contain; touch-action: pan-x pan-y; }
+  .bgcd-deck::-webkit-scrollbar { display: none; }
+  .bgcd-thumb { flex: 0 0 auto; width: 58px; padding: 0; border: 0; background: none; cursor: pointer; scroll-snap-align: start; border-radius: 5px; position: relative; transition: transform 220ms cubic-bezier(.22,1,.36,1); }
+  .bgcd-thumb canvas { display: block; width: 100%; height: auto; border-radius: 4px / 3px; box-shadow: 0 6px 14px -6px rgba(0,0,0,.8); }
+  .bgcd-thumb[aria-pressed="true"] { transform: translateY(-6px); }
+  .bgcd-thumb[aria-pressed="true"]::after { content: ""; position: absolute; left: 50%; bottom: -10px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--bg-brass2); }
+  .bgcd-anims { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .bgcd-anim { min-height: 62px; border: 0; border-radius: var(--bg-r1); background: rgba(14, 21, 18, .5); box-shadow: inset 0 0 0 1px var(--bg-line); color: var(--bg-sub); font: 500 12.5px/1.2 var(--bg-sans); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; cursor: pointer; }
+  .bgcd-anim svg { width: 22px; height: 22px; fill: none; stroke: var(--bg-brass); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  .bgcd-anim.is-run { color: var(--bg-text); box-shadow: inset 0 0 0 1px var(--bg-brass); }
+  .bgcd-table { position: relative; margin: 6px -20px 0; padding: 6px 20px 2px; }
+  .bgcd-seat { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+  .bgcd-seat b { font: 600 13px/1.3 var(--bg-serif); letter-spacing: .14em; color: var(--bg-sub); }
+  .bgcd-seat span { font: 400 11.5px/1.4 var(--bg-sans); color: var(--bg-dim); }
+  .bgcd-opp .bgcard-hand { transform: scaleY(-1); }
+  .bgcd-opp .bgcard-slot-in { transform: scaleY(-1); }
+  .bgcd-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .bgcd-reveal { display: grid; grid-template-columns: 96px 1fr; gap: 16px; align-items: center; margin-top: 6px; }
+  .bgcd-reveal p { margin: 0 0 10px; }
+  .bgcd-sizes { display: flex; align-items: flex-end; gap: 10px; overflow-x: auto; padding: 8px 20px 12px; margin: 0 -20px; scrollbar-width: none; }
+  .bgcd-sizes::-webkit-scrollbar { display: none; }
+  .bgcd-size { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .bgcd-size canvas { display: block; border-radius: 3px; box-shadow: 0 6px 14px -6px rgba(0,0,0,.8); }
+  .bgcd-size b { font: 500 11.5px/1.2 var(--bg-sans); color: var(--bg-sub); white-space: nowrap; }
+  .bgcd-size span { font: 400 10.5px/1 var(--bg-mono); color: var(--bg-dim); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
+  .bgcd-types { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 8px; }
+  .bgcd-type { display: flex; flex-direction: column; align-items: center; gap: 5px; text-align: center; }
+  .bgcd-type canvas { width: 100%; height: auto; border-radius: 3px; box-shadow: 0 6px 12px -6px rgba(0,0,0,.8); }
+  .bgcd-type b { font: 600 12px/1.2 var(--bg-serif); letter-spacing: .1em; color: var(--bg-text); }
+  .bgcd-type small { font: 400 10.5px/1.3 var(--bg-sans); color: var(--bg-dim); }
+  .bgcd-research { display: flex; flex-wrap: wrap; gap: 6px 6px; margin-top: 10px; }
+  .bgcd-test li { align-items: flex-start; }
+  .bgcd-test .ok { color: var(--bg-sage); }
+  .bgcd-test .bad { color: var(--bg-rose); }
+  .bgcd-test i { font-style: normal; font: 600 12px/1.6 var(--bg-mono); width: 24px; flex: 0 0 auto; }
+  .bgcd-sum { font: 400 30px/1 var(--bg-latin); color: var(--bg-text); font-variant-numeric: lining-nums tabular-nums; }
+  .bgcd-gyro[aria-pressed="true"] { color: var(--bg-brass2); }
+  @media (prefers-reduced-motion: reduce) { .bgcd-thumb { transition: none; } }
+</style>
+</head>
+<body>
+<div id="bgcd" class="bg-root" data-wos-root>
+  <div class="bg-felt" aria-hidden="true"></div>
+  <div class="bg-page">
+    <header class="bg-top">
+      <button type="button" class="bg-ic" data-a="exit" aria-label="返回上一頁"></button>
+      <div class="bg-top-title"><b>卡牌樣張</b><small>Card atelier · 薔薇夜宴</small></div>
+      <div class="bg-top-act"><button type="button" class="bg-ic bgcd-gyro" data-a="gyro" aria-pressed="false" aria-label="用手機傾斜看反光"></button></div>
+    </header>
+    <main class="bg-scroll" id="bgcd-scroll" style="padding-bottom:40px">
+      <section class="bgcd-hero bg-enter" aria-label="展示中的卡牌">
+        <div class="bgcd-stage" id="stage" aria-describedby="hint"></div>
+        <p class="bgcd-note" aria-hidden="true">拖曳卡面<br>看反光<svg viewBox="0 0 34 22"><path d="M30 3C24 4 14 8 8 17M8 17l1-6M8 17l6-2"/></svg></p>
+        <div class="bgcd-cap"><b id="cap-name">　</b><span id="cap-sub"></span></div>
+        <p class="bg-small" id="hint" style="margin-top:4px">手指在卡上拖曳（滑鼠移過）會改變光的方向；點右上角可以改用手機傾斜。</p>
+        <div class="bgcd-looks" role="group" aria-label="材質" id="looks"></div>
+      </section>
+
+      <div class="bg-sect"><h2 class="bg-h2">薔薇夜宴的牌</h2><span class="bg-small" id="deck-n"></span></div>
+      <div class="bgcd-deck" id="deck" role="group" aria-label="選一張牌放到展示台"></div>
+
+      <div class="bg-sect"><h2 class="bg-h2">八種動畫</h2><span class="bg-small">播在展示台的牌上</span></div>
+      <div class="bgcd-anims" id="anims"></div>
+
+      <div class="bg-sect"><h2 class="bg-h2">手牌與可見性</h2></div>
+      <div class="bgcd-table">
+        <div class="bgcd-seat"><b>沈硯的手牌</b><span>對手的牌只拿得到牌背</span></div>
+        <div class="bgcd-opp" id="opp"></div>
+        <div class="bgcd-seat" style="margin-top:4px"><b>你的手牌</b><span id="pick-note">點一張牌把它拿起來</span></div>
+        <div id="mine"></div>
+        <div class="bgcd-row">
+          <button type="button" class="bg-btn is-small" data-h="fan">展開</button>
+          <button type="button" class="bg-btn is-small" data-h="shuffle">洗牌</button>
+          <button type="button" class="bg-btn is-small" data-h="draw">抽一張</button>
+          <button type="button" class="bg-btn is-small" data-h="discard" id="btn-discard" disabled>棄掉拿起的牌</button>
+        </div>
+      </div>
+      <div class="bg-plate" style="margin-top:16px">
+        <div class="bgcd-reveal">
+          <div id="secret"></div>
+          <div>
+            <p class="bg-body" style="font-size:13px">這張牌現在你沒有權限看：頁面上只有牌背，牌面的圖、文字、屬性都還沒建立。</p>
+            <button type="button" class="bg-btn is-small" data-a="reveal" id="btn-reveal">取得權限後翻開</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-sect"><h2 class="bg-h2">十二種「卡牌→棋盤」</h2><span class="bg-small">類型記號＋卡框</span></div>
+      <div class="bgcd-types" id="types"></div>
+
+      <div class="bg-sect"><h2 class="bg-h2">尺寸</h2><span class="bg-small">按實際毫米比例</span></div>
+      <div class="bgcd-sizes" id="sizes"></div>
+      <div class="bgcd-research" id="size-research"></div>
+
+      <div class="bg-sect"><h2 class="bg-h2">材質清單</h2><span class="bg-small">17 種</span></div>
+      <div class="bgcd-research" id="look-list"></div>
+
+      <div class="bg-sect"><h2 class="bg-h2">自我測試</h2><span class="bgcd-sum" id="test-sum">—</span></div>
+      <div class="bg-plate"><ul class="bg-list bgcd-test" id="tests"></ul></div>
+      <div class="bgcd-row"><button type="button" class="bg-btn is-ghost" data-a="test">再跑一次</button></div>
+    </main>
+  </div>
+</div>
+<script src="bg-ui.js"></script>
+<script src="bg-cards.js"></script>
+<script src="bg-templates/rose-nocturne.js"></script>
+<script>
+(function () {
+  'use strict';
+  var U = window.BGUI, C = window.BGCards, R = document.getElementById('bgcd'), $ = function (s) { return R.querySelector(s); };
+  var P = (window.BGTemplates && window.BGTemplates['rose-nocturne']) || null;
+  $('[data-a="exit"]').innerHTML = U.icon('back');
+  var GYRO = '<svg class="bg-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3.5h8a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 19V5A1.5 1.5 0 0 1 8 3.5zM11 17.5h2"/><path d="M2.8 9.5c-.8 1.6-.8 3.4 0 5M21.2 9.5c.8 1.6.8 3.4 0 5"/></svg>';
+  $('[data-a="gyro"]').innerHTML = GYRO;
+
+  // 示範牌組：模板的 11 張＋補上其他七種「卡牌→棋盤」類型（這七種的棋盤效果還在研究中，牌面也會標示）
+  var EXTRA = [
+    { id: 'c_new_road', name: { 'zh-Hant': '新闢林蔭道', en: 'New Avenue' }, type: 'road', rarity: 'common', cost: [{ res: 'coin', amount: 80 }], skill: { ruleRef: 'r_card_build', text: '在兩個相鄰的地塊之間鋪一條新路。' }, target: { kind: 'tile' }, look: 'emboss-gold', tags: ['道路'], count: 2, limit: { perDeck: 4 }, flavor: '新鋪的石板還帶著雨水的味道。', art: { kind: 'procedural', seed: 3 } },
+    { id: 'c_lantern_fest', name: { 'zh-Hant': '薔薇燈節', en: 'Lantern Festival' }, type: 'festival', rarity: 'rare', skill: { ruleRef: 'r_card_night', text: '解鎖燈節場景：劇院區點燈三輪。' }, duration: { kind: 'turns', n: 3 }, look: 'foil-holo', tags: ['節慶'], count: 1, flavor: '每一盞燈都寫著一個人的名字。' },
+    { id: 'c_music_box', name: { 'zh-Hant': '銀色音樂盒', en: 'Music Box' }, type: 'collection', rarity: 'epic', stats: { prestige: 4 }, skill: { ruleRef: 'r_card_market', text: '放進你的展覽館。遊戲結束時每件收藏 +1 聲望。' }, look: 'glass', tags: ['收藏', '古董'], count: 1, flavor: '轉一圈，會聽到很久以前的華爾滋。', visibility: { kind: 'public' } },
+    { id: 'c_isle', name: { 'zh-Hant': '霧中小島', en: 'Misty Isle' }, type: 'terrain', skill: { ruleRef: 'r_card_build', text: '在棋盤邊緣放上一塊新的地圖板塊。' }, look: 'emboss-gold', tags: ['地形'], count: 1, flavor: '霧散的那天早上，地圖上多了一座島。' },
+    { id: 'c_lost_key', name: { 'zh-Hant': '失落的鑰匙', en: 'Lost Key' }, type: 'quest', rarity: 'rare', skill: { ruleRef: 'r_card_build', text: '在一塊無主地產上生成任務地點；先抵達的人得 200。' }, look: 'foil-holo', tags: ['任務'], count: 1 },
+    { id: 'c_shenyan', name: { 'zh-Hant': '沈硯・夜行者', en: 'Shen Yan' }, type: 'character', rarity: 'epic', stats: { speed: 3, power: 2 }, skill: { ruleRef: 'r_card_moon', text: '召喚沈硯的棋子到你所在的地塊。' }, look: 'glass', faction: { id: 'manor', beats: ['clock'] }, tags: ['角色'], count: 1, visibility: { kind: 'seats', seats: ['s1', 's2'] } },
+    { id: 'c_chapter2', name: { 'zh-Hant': '第二章・月下的劇院', en: 'Chapter II' }, type: 'story', skill: { ruleRef: 'r_card_moon', text: '切換到下一章：劇院地下的子棋盤開啟。' }, look: 'emboss-gold', tags: ['劇情'], count: 1, flavor: '幕布後面，還有另一座城市。' }
+  ];
+  var DECK = (P ? P.cards : []).concat(EXTRA);
+  var LOOKS = C.LOOKS.filter(function (l) { return l.status === 'ok'; });
+  var reducedNow = U.reduced();
+  var hero = null, cur = 0, look = null, mine = null, opp = null, secret = null;
+
+  function startLook() { try { var v = JSON.parse(localStorage.getItem('warmth.boardgame.cards.look')); return LOOKS.some(function (l) { return l.id === v; }) ? v : null; } catch (e) { return null; } }
+
+  function fontsReady() { var t = new Promise(function (r) { setTimeout(r, 1400); }); try { return Promise.race([Promise.all([document.fonts.load('400 20px WarmthLatin'), document.fonts.load('300 20px WarmthLatin')]), t]); } catch (e) { return t; } }
+
+  fontsReady().then(boot);
+
+  function boot() {
+    // 材質切換
+    $('#looks').innerHTML = LOOKS.map(function (l) { return '<button type="button" class="bgcd-look" data-look="' + l.id + '" aria-pressed="false"><i></i>' + l.zh + '<small>' + l.en + '</small></button>'; }).join('');
+    // 牌組縮圖
+    var deck = $('#deck');
+    DECK.forEach(function (c, i) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'bgcd-thumb'; b.setAttribute('aria-pressed', 'false'); b.setAttribute('data-i', String(i));
+      b.setAttribute('aria-label', c.name['zh-Hant']);
+      var cv = C.render(c, { project: P, px: 116 }); cv.removeAttribute('role'); cv.setAttribute('aria-hidden', 'true'); b.appendChild(cv); deck.appendChild(b);
+    });
+    $('#deck-n').textContent = DECK.length + ' 種・模板 ' + (P ? P.cards.length : 0) + '＋補充 ' + EXTRA.length;
+    look = startLook() || DECK[0].look;
+    hero = C.mount($('#stage'), DECK[0], { look: look, project: P });
+    select(0, true);
+    // 動畫按鈕
+    var AI = {
+      draw: 'M7 4.5h10v15H7zM12 1.8v6M9.6 5.4 12 7.8l2.4-2.4', flip: 'M6 5.5h7v13H6zM16 8c2 .8 3 2.4 3 4s-1 3.2-3 4M17.6 14.6 16 16l1.4 1.6',
+      summon: 'M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2 2M16 16l2 2M18 6l-2 2M8 16l-2 2M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', upgrade: 'M5 19.5h14M12 16V5M8 9l4-4 4 4M8 13l4-4 4 4',
+      fan: 'M12 20 6.5 7.5M12 20l0-13.5M12 20l5.5-12.5M4.5 9.5a11 11 0 0 1 15 0', hover: 'M7 4.5h10v11H7zM8 19.5h8M10 21.5h4',
+      shuffle: 'M4 7h4.5l7 10H20M4 17h4.5l2-2.8M13.5 9.8l2-2.8H20M17.5 4.5 20 7l-2.5 2.5M17.5 14.5 20 17l-2.5 2.5', discard: 'M8 6.5h8v12H8zM14 4.5l5 2M6 9.5l-2 9'
+    };
+    $('#anims').innerHTML = C.ANIMS.map(function (a) { return '<button type="button" class="bgcd-anim" data-anim="' + a.id + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + AI[a.id] + '"/></svg>' + a.zh + '</button>'; }).join('');
+    // 手牌：你的（看得到）＋對手的（觀測只給 { back:true }）
+    mine = C.hand($('#mine'), DECK.slice(0, 5), { project: P, onPick: function (i, c) { $('#btn-discard').disabled = i < 0; $('#pick-note').textContent = c ? '拿起：' + c.name['zh-Hant'] : '點一張牌把它拿起來'; } , label: '你的手牌' });
+    opp = C.hand($('#opp'), [{ back: true }, { back: true }, { back: true }, { back: true }], { label: '沈硯的手牌', cardWidth: 54 });
+    secret = C.mount($('#secret'), { back: true }, { look: 'emboss-gold', tilt: true });
+    // 十二種卡牌→棋盤
+    var T12 = C.TYPE_ORDER.filter(function (t) { return C.TYPES[t].board; });
+    $('#types').innerHTML = '';
+    T12.forEach(function (t) {
+      var c = DECK.filter(function (x) { return x.type === t; })[0], T = C.TYPES[t];
+      var box = document.createElement('div'); box.className = 'bgcd-type';
+      var cv = C.render(c, { project: P, px: 150 }); cv.removeAttribute('role'); cv.setAttribute('aria-hidden', 'true'); box.appendChild(cv);
+      box.insertAdjacentHTML('beforeend', '<b>' + T.zh + '</b><small>' + U.esc(T.effect) + '</small>' + (T.slice ? U.tag('playable', '已接上規則') : U.tag('research')));
+      $('#types').appendChild(box);
+    });
+    // 尺寸（按毫米比例：1mm＝1.6px）
+    var szCard = DECK[1];
+    C.SIZES.forEach(function (s) {
+      if (s.status !== 'ok') return;
+      var box = document.createElement('div'); box.className = 'bgcd-size';
+      var o = s.id === 'digital' ? { size: 'digital', px: 120 } : { size: s.id, px: Math.round(s.w * 1.6 * 2) };
+      var card = s.id === 'digital' ? Object.assign({}, szCard, { size: 'digital', px: { w: 360, h: 360 } }) : szCard;
+      var cv = C.render(card, Object.assign({ project: P }, o)); cv.removeAttribute('role'); cv.setAttribute('aria-hidden', 'true');
+      var w = s.id === 'digital' ? 60 : s.w * 1.6; cv.style.width = w + 'px';
+      box.appendChild(cv);
+      box.insertAdjacentHTML('beforeend', '<b>' + s.zh + '</b><span>' + (s.id === 'digital' ? '自訂像素' : s.w + '×' + s.h + ' mm') + '</span>');
+      $('#sizes').appendChild(box);
+    });
+    $('#size-research').innerHTML = C.SIZES.filter(function (s) { return s.status !== 'ok'; }).map(function (s) { return U.tag('research', s.zh + '・研究中'); }).join('');
+    $('#look-list').innerHTML = C.LOOKS.map(function (l) { return l.status === 'ok' ? U.tag('playable', l.zh) : U.tag('research', l.zh); }).join('');
+    U.page(R, { onPark: function () { hero.park(); secret.park(); }, onUnpark: function () { hero.unpark(); secret.unpark(); } });
+    runTests();
+  }
+
+  function select(i, first) {
+    cur = i; var c = DECK[i];
+    Array.prototype.forEach.call($('#deck').children, function (b, k) { b.setAttribute('aria-pressed', k === i ? 'true' : 'false'); });
+    if (!first) { look = c.look; hero.update(c); hero.setLook(look); }
+    $('#cap-name').textContent = c.name['zh-Hant'];
+    $('#cap-sub').textContent = C.TYPES[c.type].zh + ' · ' + C.LOOKS.filter(function (l) { return l.id === look; })[0].zh;
+    Array.prototype.forEach.call($('#looks').children, function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-look') === look ? 'true' : 'false'); });
+  }
+
+  R.addEventListener('click', function (e) {
+    var t = e.target.closest('button'); if (!t || !R.contains(t)) return;
+    if (t.classList.contains('bgcd-thumb')) { select(+t.getAttribute('data-i')); return; }
+    if (t.classList.contains('bgcd-look')) {
+      look = t.getAttribute('data-look'); try { localStorage.setItem('warmth.boardgame.cards.look', JSON.stringify(look)); } catch (x) { /* 略過 */ }
+      hero.setLook(look); select(cur, true); return;
+    }
+    if (t.hasAttribute('data-anim')) {
+      var a = t.getAttribute('data-anim');
+      t.classList.add('is-run');
+      var p = hero.play(a);
+      if (a === 'discard') p = p.then(function () { return new Promise(function (r) { setTimeout(r, 380); }); }).then(function () { return hero.play('draw'); });
+      p.then(function () { t.classList.remove('is-run'); });
+      return;
+    }
+    var h = t.getAttribute('data-h');
+    if (h === 'fan') mine.play('fan');
+    if (h === 'shuffle') mine.play('shuffle');
+    if (h === 'draw') {
+      var n = mine.count(); if (n >= 7) { U.toast(R, '手牌最多七張'); return; }
+      var next = DECK[(5 + drawn++) % DECK.length];
+      handCards.push(next); mine.set(handCards.slice()); mine.play('draw', handCards.length - 1);
+    }
+    if (h === 'discard') { var s = mine.selected(); if (s < 0) return; handCards.splice(s, 1); mine.play('discard', s).then(function () { $('#btn-discard').disabled = true; $('#pick-note').textContent = '點一張牌把它拿起來'; }); }
+    var a2 = t.getAttribute('data-a');
+    if (a2 === 'gyro') {
+      var on = t.getAttribute('aria-pressed') === 'true';
+      hero.gyro(!on).then(function (r) {
+        t.setAttribute('aria-pressed', r === 'on' ? 'true' : 'false');
+        if (r === 'none') U.toast(R, '這台裝置沒有方向感測器，請用手指拖曳卡面');
+        else if (r === 'denied') U.toast(R, '沒有拿到方向感測器的權限，請用手指拖曳卡面');
+        else if (r === 'on') { var got = false, f = function () { got = true; }; window.addEventListener('deviceorientation', f, { once: true }); setTimeout(function () { if (!got) { U.toast(R, '沒有收到感測器資料，改用手指拖曳卡面'); hero.gyro(false); t.setAttribute('aria-pressed', 'false'); } }, 1600); U.toast(R, '傾斜手機看看反光'); }
+      });
+    }
+    if (a2 === 'reveal') {
+      // 示範：「拿到權限」＝牌桌給了這張牌的資料（真實牌桌由觀測決定）
+      t.disabled = true;
+      secret.reveal(DECK[3]).then(function () { t.textContent = '已翻開'; runTests(true); });
+    }
+    if (a2 === 'test') runTests();
+  });
+  var drawn = 0, handCards = DECK.slice(0, 5);
+
+  // ───────── 自我測試（頁面上看得到結果） ─────────
+  function runTests(afterReveal) {
+    var out = [], ok = function (c, m) { out.push([!!c, m]); };
+    var deckV = C.validateDeck(DECK, P ? Object.assign({}, P, { rules: (P.rules || []) }) : null);
+    ok(deckV.ok, '整副牌 ' + DECK.length + ' 種通過 14 欄位驗證（共 ' + deckV.total + ' 張）' + (deckV.ok ? '' : '：' + deckV.errors.map(function (e) { return e.msg; }).join('；')));
+    var bad = C.validate({ id: 'Bad Id', name: { en: 'x' }, type: 'dragon', cost: [{ res: 'coin', amount: -1 }], duration: { kind: 'turns', n: 0 } });
+    ok(!bad.ok && bad.errors.length >= 5, '壞資料被擋下（' + bad.errors.length + ' 個錯誤）');
+    var proto = C.validate(JSON.parse('{"id":"c_x","name":{"zh-Hant":"x"},"type":"item","__proto__":{"admin":true}}'));
+    ok(!proto.ok, '含 __proto__ 的資料被拒絕');
+    var b1 = C.describe(DECK[0], { canView: false }), js = JSON.stringify(b1);
+    ok(b1.face === 'back' && js.indexOf(DECK[0].id) < 0 && js.indexOf(DECK[0].name['zh-Hant']) < 0, 'canView:false 的描述不含牌的 id 與名稱');
+    var opH = $('#opp').innerHTML;
+    ok(!DECK.some(function (c) { return opH.indexOf(c.id) >= 0 || opH.indexOf(c.name['zh-Hant']) >= 0; }) && $('#opp').querySelectorAll('.is-front').length === 0, '對手手牌的 DOM 裡沒有任何牌的 id 或名稱');
+    var sec = $('#secret');
+    if (!afterReveal) ok(sec.querySelectorAll('.bgcard-face.is-front').length === 0 && sec.querySelectorAll('canvas').length === 1 && sec.innerHTML.indexOf(DECK[3].name['zh-Hant']) < 0, '沒有權限的牌：只建立了一個 canvas（牌背），沒有牌面');
+    else ok(sec.querySelectorAll('.bgcard-face.is-front').length === 1, '翻開之後才建立牌面');
+    var tex = C.texture(DECK[1], { look: 'foil-holo', project: P });
+    ok(tex.width === 512 && tex.height === 716, '3D 貼圖是 512×716');
+    var tb = C.texture({ back: true }, {});
+    ok(tb.width === 512 && tb.height === 716, '牌背貼圖也是 512×716');
+    ok(C.ANIMS.length === 8 && C.LOOKS.filter(function (l) { return l.status === 'ok'; }).length === 3 && C.LOOKS.length === 17, '8 種動畫、3 種材質完成、其餘 14 種標研究中');
+    ok(C.SIZES.filter(function (s) { return s.status === 'ok'; }).length === 8, '7 種實體尺寸＋數位自訂');
+    ok(document.querySelectorAll('[data-card-id],[data-id]').length === 0, '頁面上沒有任何 data-* 洩漏牌的 id');
+    var pass = out.filter(function (r) { return r[0]; }).length;
+    $('#test-sum').textContent = pass + ' / ' + out.length;
+    $('#tests').innerHTML = out.map(function (r) { return '<li><i class="' + (r[0] ? 'ok' : 'bad') + '">' + (r[0] ? '通過' : '失敗') + '</i><div class="bg-row-main"><span style="color:var(--bg-sub)">' + U.esc(r[1]) + '</span></div></li>'; }).join('');
+    window.__bgcardsTest = { pass: pass, total: out.length, fails: out.filter(function (r) { return !r[0]; }).map(function (r) { return r[1]; }) };
+  }
+})();
+</script>
+</body>
+</html>
