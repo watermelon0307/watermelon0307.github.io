@@ -297,7 +297,7 @@
   // 「家人／孩子」可以補一句是哪一種家人；「自訂」則是整句自己寫
   function relTextField(d) {
     if (d.rel === 'custom') return F('你們是什麼關係', inp('relText', '例如：在同一間咖啡店打工的夜班同事', { max: 60 }));
-    if (d.rel === 'family') return F('是哪一種家人', inp('relText', '例如：我的女兒、弟弟、奶奶（不填就是「孩子」）', { max: 40 }));
+    if (d.rel === 'family') return F('是哪一種家人', inp('relText', '例如：我的女兒、弟弟、奶奶', { max: 40 }), { em: '不填就是「孩子」' });
     return '';
   }
   function relWarn() {
