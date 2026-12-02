@@ -122,8 +122,9 @@
   }
   function route(url) {
     if (!url || typeof setTimeout !== "function") return;
-    // pwa 若公開了開畫面的函式就用它（同一套規則），沒有就用上面的
-    whenOS(function () { try { if (W.YWPushSched && typeof W.YWPushSched.open === "function" && W.YWPushSched.open(url)) return; } catch (e) { /* 改用自己的 */ } openTarget(url); });
+    // 頁面排的通知（/chat/<id> 這類）：pwa 若公開了開畫面的函式就用它（同一套規則）；App 自己的連結（…warmth://）它不認得，一律自己開
+    var own = /^[a-z][\w.+-]*:/i.test(String(url));
+    whenOS(function () { try { if (!own && W.YWPushSched && typeof W.YWPushSched.open === "function" && W.YWPushSched.open(url)) return; } catch (e) { /* 改用自己的 */ } openTarget(url); });
   }
 
   /* ---------- 「看別的 App 的通知」：把她的選擇和開關告訴原生 ---------- */
