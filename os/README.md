@@ -182,17 +182,19 @@
   `https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js` 載入；不快取它。沒同意、離線、官方連不上 → 畫面留 `poster.webp` 並說明原因。
 
 **角色資料**：`data.stage = { type:'live2d', model:'assets/live2d/dafeiyu/dafeiyu.model3.json', profile:'…/profile.json', poster:'…/poster.webp' }`（路徑相對網站根目錄）。
+**`stage.profile` 引擎不採用**：設定檔一律是模型同一個資料夾的 `profile.json`（不然一張角色卡就能把內建模型配上一份不鎖服裝的設定）。
 `data.voiceSamples`（字串陣列）是形象頁「讓她說一句」唸的台詞，沒有就用 `profile.json` 的 `lines.samples`。
 
 **對外介面**（引擎載在要顯示她的那個畫面裡，不放最上層）
 ```js
-var h = YWLive2D.mount(el, {            // 立刻回傳把手；h.ready 是 Promise，狀態看 onState／h.on('state')
+var h = YWLive2D.mount(el, {            // 立刻回傳把手；狀態看 onState／h.on('state')
+                                        // h.ready：Promise，就緒、失敗、被拒絕、destroy 都會 resolve（值是 h，看 h.state／h.reason）；retry 之後換新的一個
   characterId, stage, name,             // name 用在說明文字（「正在把大肥魚接過來」）
   framing: 'full' | 'half' | 'face' | [左,上,右,下],  view: { x, y, zoom },  inset: { top, bottom, left, right },   // 比例
   quality: 'auto' | 'lite' | 'std' | 'hi',  interactive: true,  bubbles: true,  idle: true,
   ui: true,                             // false＝同意畫面、進度、失敗說明都由呼叫端自己畫（聽 onState／onProgress，同意後呼叫 h.answerConsent(true)）
   maxFps: 60, idleFps: 30, maxDpr: 2, releaseAfterMs: 45000,
-  onState: function ({ state, reason, message }) {},   // loading｜consent｜ready｜paused｜error｜lost｜destroyed；reason：declined｜core｜offline｜unsupported｜lost｜load｜released
+  onState: function ({ state, reason, message }) {},   // loading｜consent｜ready｜paused｜error｜lost｜destroyed；reason：declined｜core｜offline｜missing（網站回 4xx／5xx）｜unsupported｜lost｜load｜released
   onProgress: function ({ loaded, total, net, file }) {}
 });
 h.setEmotion('happy', { intensity: 1, hold: 4000 });   // 15 種＋別名＋中文；hold 毫秒後回底色，0＝維持
@@ -205,9 +207,11 @@ h.attachAnalyser(node);                                 // 桌機可用；iPad �
 h.on('touch', function ({ region, kind:'tap'|'pet', stage, line }) {});   // 另有 'bubble' 'emotion' 'speak' 'state' 'quality' 'view' 'progress' 'ready'
 h.say('氣泡文字');  h.lookAt(clientX, clientY);  h.hitTest(clientX, clientY);  h.pointOf(畫布x, 畫布y);
 h.setFraming('face', { zoom: 1.1 });  h.setQuality('std');  h.setInteractive(bool);  h.setBubbles(bool);  h.setParam('key11', 1);   // 只收白名單
+h.on('quality', function ({ quality, setting, failed, reason }) {});   // failed＝想換卻沒換成的那一級（離線、還沒下載過），quality 是實際的
+h.profile;                                              // 唯讀、凍結的設定檔（要改著玩用 YWLive2D.profile() 拿拷貝，改了不影響引擎）
 h.setActive(false);  h.pause();  h.resume();  h.resize();  h.retry();  h.stats();  h.destroy();
 
-YWLive2D.supported();  YWLive2D.isLive2D(stage);  YWLive2D.canUse(stage);  YWLive2D.poster(stage);  YWLive2D.profile(stage);
+YWLive2D.supported();  YWLive2D.isLive2D(stage);  YWLive2D.canUse(stage);  YWLive2D.poster(stage);  YWLive2D.profile(stage);   // supported／canUse 只探測一次 WebGL，可以常呼叫；profile() 回傳拷貝
 YWLive2D.consent.given() / .ask(el, { name, bytes }) / .grant() / .revoke();
 YWLive2D.preload(stage, { quality, onProgress });  YWLive2D.cache.usage(stage) / .has(stage) / .clear(stage);
 YWLive2D.emotionFromText(text);                         // { emotion, intensity, cues }；沒有線索 emotion 是 null
@@ -217,16 +221,26 @@ YWLive2D.takeTouchContext(characterId);                 // 「（使用者剛剛
 **幾個實作上的決定**
 - 兩個寫入點：物理之前（函式庫的 `afterMotionUpdate`：頭與身體的控制器、眉、嘴形、開關鍵，每幀都寫、不驅動時寫 0）；物理之後（`beforeModelUpdate`：眼睛開闔、嘴的開合、尾巴／耳朵／呆毛的加值）。
   函式庫內建的眨眼、呼吸、視線跟隨都關掉。
-- 只寫 `profile.json` 白名單（`pre`、`rig`）裡的參數；`fixed`（服裝、體型）每幀寫回固定值，`blocked` 的任何介面都不收。動作檔只用 `idle`（特效的時鐘，一直循環）與手勢過場（狗尾草、豎食指）。
+- 只寫 `profile.json` 白名單（`pre`、`rig`）裡的參數；`fixed`（服裝、體型）每幀寫回固定值（物理前後各一次、最後寫），`blocked` 的任何介面都不收。動作檔只用 `idle`（特效的時鐘，一直循環）與手勢過場（狗尾草、豎食指）。
+- **服裝鎖放在外面碰不到的地方**：設定檔讀進來就遞迴凍結；`fixed`／`blocked` 拷進模組內部的 WeakMap（不掛在把手上）；`setParam` 對內部清單再檢查一次；
+  模型本身帶著這一系列的服裝參數（`Clothes3`、`Movement2`、`LeanInput` 都在）時，引擎內建的保守值（`GUARD`：長裙、領口拉上、穿鞋、不前傾、不撫胸）一定蓋在最上面，
+  就算同資料夾的設定檔沒寫 `fixed`。**限制**：瀏覽器裡的程式擋不住有心人從主控台（console）直接改 WebGL 或 Cubism Core；真正的根治是用使用者手上的工程檔
+  重新輸出一個不含那些部件的 moc（之後重跑 `tools/live2d/pack.py` 就好）。
 - 嘴型：先把音檔解碼成每 40 ms 一格的音量與過零率，播放時用播放器的 `currentTime` 對時間（不接 Web Audio：iPad 上接了就要手勢才出聲、靜音模式會被消音）。
   `play()` 被 iPad 擋住時，最上層的 `YWVoiceOut` 會接手代播，`currentTime` 照樣讀得到。說完一定閉嘴（300 ms 後再保險寫一次 0）。
 - 觸碰：模型沒有 HitAreas。看得到的網格由前到後做三角形測試，再用貼圖的透明度確認（點到網格裡透明的地方不算），沿父部件對到 `profile.hit` 的觸碰區。
   只有 `profile.touch` 列的區域有專屬反應，其他一律是一般的「欸？」（有冷卻）。
-- 載入：`profile.json` 有每個檔的大小 → 進度條的分母。檔案存 Cache Storage（`warmth-l2d-v1`；沒有就 IndexedDB `warmth-l2d`；都沒有就每次下載），網址帶 `?v=<模型版本>`，模型更新自動換新。
+- 載入：`profile.json` 有每個檔的大小 → 進度條的分母，也拿來核對：下載到的大小對不上（Wi-Fi 登入頁、錯誤頁也會回 200）就不存、當成失敗；快取裡大小不對的丟掉重抓；模型解不開時把那一級的快取丟掉。
+  檔案存 Cache Storage（`warmth-l2d-v1`；沒有就 IndexedDB `warmth-l2d`；都沒有就每次下載），網址帶 `?v=<模型版本>`，模型更新自動換新。`poster.webp` 也存（`?p=<sha>`），離線重新整理時用快取那一張。
+  localStorage 寫不進去時，用量與「清除已下載的模型」直接看 Cache Storage。
   moc3 是 gzip 預壓的，用 `DecompressionStream` 解（沒有就載 fflate）。
-- 效能：每幀的成本大多在 Cubism Core 的更新。待機 30 fps、說話／觸碰／換表情時 60 fps；每幀超過 14 ms 自動鎖 30、超過 28 ms 鎖 20；畫面不可見（`wos:hidden`、分頁隱藏）完全停；
-  離開 45 秒釋放模型與 WebGL，回來從快取重建；`webglcontextlost` → 顯示靜態圖，重試時降一級貼圖。畫布像素＝螢幕上的實際大小 × min(dpr, 2)，上限 240 萬。
-  貼圖等級自動挑「一個螢幕像素至少有 0.9 個貼圖像素」的最小一級；手機最多到標準。系統設了「減少動態效果」：不跳、待機晃動減半以下。
+- 效能：每幀的成本大多在 Cubism Core 的更新。待機 30 fps（累積時鐘，60 Hz 螢幕上隔一格畫一格）、說話／觸碰／換表情時 60 fps；每幀超過 14 ms 自動鎖 30、超過 28 ms 鎖 20；
+  畫面不可見（`wos:hidden`、分頁隱藏、被別的 App 蓋住 `wos:covered`）完全停；收到背景（不含被蓋住）45 秒釋放模型與 WebGL，回來從快取重建——載入途中就被收到背景的，建好後照樣排定釋放；
+  `webglcontextlost` → 顯示靜態圖，重試時降一級貼圖。WebGL 能力只探測一次（探測完立刻 `loseContext`；WebKit 一個程序最多 16 個 context，多了會收掉別的畫面的）。
+  畫布像素＝螢幕上的實際大小 × min(dpr, 2)，上限 240 萬。貼圖等級自動挑「一個螢幕像素至少有 0.9 個貼圖像素」的最小一級，平板再往上一級；手機最多到標準。
+  系統設了「減少動態效果」：不跳、待機晃動與游移帶動的頭收到四成左右（跟著手指看照常）。
+- 摸頭：手真的在頭上、而且在動才舒服；手停住慢慢退；滑離頭（到身體、衣服上）0.4 秒就安靜結束這次（不說收尾、不給開心）；放手時要還在頭上才有收尾那句。
+- 表情：`eat`（說話時的吃白飯）只有月牙眼、嚼、尾巴晃；鋼盆只給「餵白飯」（`feed`）與護食（`guard`）。生氣與鼓臉頭頂會冒一個向量畫的💢（`mark: "anger"`）。
 - 親情鎖：引擎不產生任何給模型的文字，只有 `takeTouchContext` 的那一句（寫在 `profile.json` 的 `touch.*.context`，只有頭、呆毛、臉頰、鯨鰭、尾巴、手、飯盆）。
 
 **還沒接的（下一輪）**
@@ -234,5 +248,9 @@ YWLive2D.takeTouchContext(characterId);                 // 「（使用者剛剛
 - 聊天朗讀／視覺小說的嘴型要「真的音量」的話，`yw-voice-out.js` 的 `speak()` 需要一個唯讀的小介面把 blob 或播放器交出來（例：`onaudio(blob, el)`）；沒有之前可以先用 `h.speak({ text })` 的假節奏。
 - 通話畫面：`h.speakStart()`，每幀 `h.speakLevel(__ywCallMonitor.level)`（`drawSource==='out'` 才餵），掛斷 `h.speakEnd()`。
 - 匯入別的模型（選 zip → 解開 → 存本機）：載入器已經是「路徑 → Blob」的查表，存放層也有了，缺的是匯入介面與沒有 `profile.json` 時的預設對應。
+  注意：引擎現在只認模型同資料夾的 `profile.json`；匯入的模型要把它自己的設定檔放在同一處（或由匯入流程產生一份）。
 
-**測試**：`node tools/live2d/l2d-emotion.test.js`（67 項）、`node tools/live2d/yw-stage-drivers.test.js`（55 項）。
+- 形象頁單獨在平板／電腦打開（寬 ≥ 600）時舞台鋪滿畫面、控制列維持手機寬置中；在外殼裡跟其他 App 一樣是手機框（要讓它在平板上跳出手機框，得改外殼 `warmth-os.js` 的版面，這一輪沒做）。
+  開發資訊（每秒幾格、核心版本）只在 `L2D.html?dev=1` 或 `localStorage['warmth.dev']='1'` 時顯示。
+
+**測試**：`node tools/live2d/l2d-emotion.test.js`（87 項：含她原文的簡體動作、否定句、白飯降權、嘴硬）、`node tools/live2d/yw-stage-drivers.test.js`（55 項）。

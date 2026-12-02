@@ -80,7 +80,7 @@ SOFTWARE.
 - **PixiJS 6.5.10**（`vendor/pixi/pixi.min.js`）：MIT，Copyright © 2013–2017 Mathew Groves, Chad Engler。授權全文在 `vendor/pixi/LICENSE`。
 - **pixi-live2d-display 0.4.0**（`vendor/pixi-live2d-display/cubism4.patched.min.js`）：MIT，Copyright © 2020 Guan；套上 moeru-ai/airi 的乘色／屏幕色修補
   （MIT，Copyright © 2024-PRESENT Neko Ayaka）。這個檔案裡編進了 **Live2D Cubism Web Framework**，它的授權是 **Live2D Open Software License**
-  （https://www.live2d.com/eula/live2d-open-software-license-agreement_en.html），不是 MIT。來源、怎麼重做、已知限制寫在 `vendor/pixi-live2d-display/NOTICE.md`。
+  （https://www.live2d.com/eula/live2d-open-software-license-agreement_en.html），不是 MIT。框架的著作權人是 Live2D Inc.（Copyright(c) Live2D Inc. All rights reserved.），框架倉庫的授權說明原文在 `vendor/pixi-live2d-display/CUBISM-FRAMEWORK-LICENSE.md`。來源、怎麼重做、已知限制寫在 `vendor/pixi-live2d-display/NOTICE.md`。
 - **Live2D Cubism Core 不在這個倉庫裡。** 它是 Live2D Inc. 的專有軟體（Live2D Proprietary Software License，
   https://www.live2d.com/eula/live2d-proprietary-software-license-agreement_en.html）。使用者同意之後，瀏覽器每次從 Live2D 官方網址載入；餘溫不散布、不快取它。
   另外，最近一個會計年度營收達一千萬日圓以上的事業，發行使用 Cubism SDK 的內容前要另外取得 Cubism SDK Release License。

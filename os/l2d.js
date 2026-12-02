@@ -1086,7 +1086,7 @@
       var lastCT = -1, lastAt = 0;
       sp.time = function () {      // currentTime 有的瀏覽器一格一格跳：兩次變化之間用時鐘補（收到 playing 之後才補，嘴不會比聲音早）
         var ct = a.currentTime || 0, t = now();
-        if (ct !== lastCT) { lastCT = ct; lastAt = t; return ct; }
+        if (ct !== lastCT) { lastCT = ct; lastAt = t; if (ct > 0) sp.started = true; return ct; }
         return a.paused || a.ended || !sp.started ? ct : ct + Math.min(0.25, (t - lastAt) / 1000) * (a.playbackRate || 1);
       };
       sp.done = function () { return a.ended || (sp.started && a.paused && (a.currentTime || 0) > 0.05 && a.currentTime >= (a.duration || 1e9) - 0.05); };
