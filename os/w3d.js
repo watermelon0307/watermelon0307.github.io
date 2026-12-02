@@ -213,8 +213,10 @@ const TIERS = {
   low: { tier: 'low', pixelRatio: 1.25, shadows: false, shadowSize: 512, transmission: false, transmissionScale: 0.5, envSize: 128, reflect: false, reflectScale: 0.5, density: 0.35, aa: false, lights: 3, texSize: 256, anisotropy: 2 }
 };
 let gpu = null;
+const GPU_KEY = 'warmth.3d.gpu';   // 這個分頁已經測過的顯示卡資訊：之後打開的 3D App 不用再開一個暫時的 WebGL 來測
 function probe() {
   if (gpu) return gpu;
+  try { const o = JSON.parse(sessionStorage.getItem(GPU_KEY) || 'null'); if (o && typeof o.ok === 'boolean' && typeof o.renderer === 'string') { gpu = { ok: o.ok, renderer: o.renderer, soft: !!o.soft, maxTex: +o.maxTex || 0 }; return gpu; } } catch (e) { /* 略過 */ }
   gpu = { ok: false, renderer: '', soft: false, maxTex: 0 };
   try {
     const c = document.createElement('canvas');
@@ -228,9 +230,13 @@ function probe() {
       const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
     }
   } catch (e) { gpu.ok = false; }
+  if (gpu.ok) try { sessionStorage.setItem(GPU_KEY, JSON.stringify(gpu)); } catch (e) { /* 略過 */ }
   return gpu;
 }
+// 流暢優先（設定裡的開關，localStorage warmth.lowpower）
+function lowPower() { try { return localStorage.getItem('warmth.lowpower') === '1'; } catch (e) { return false; } }
 function detectTier() {
+  if (lowPower()) return 'low';   // 流暢優先：自動畫質一律用省力的
   const g = probe(), nav = typeof navigator !== 'undefined' ? navigator : {};
   if (!g.ok || g.soft) return 'low';
   const cores = nav.hardwareConcurrency || 4, mem = nav.deviceMemory;
@@ -240,6 +246,9 @@ function detectTier() {
   if (/Apple|Adreno \(TM\) [67]\d\d|Mali-G7\d|Mali-G[6-9]1\d|Immortalis|RTX|GTX|Radeon|Iris|Arc\b/i.test(g.renderer)) s += 1;
   if (/Mali-4|Mali-T|Adreno \(TM\) [2-5]\d\d|PowerVR|HD Graphics [2-5]\d{3}/i.test(g.renderer)) s -= 2;
   const sw = (typeof screen !== 'undefined' && Math.min(screen.width || 0, screen.height || 0)) || 0;
+  // 平板（iPad 等）：螢幕大、像素多，又常常同時開著背景場景，自動畫質最高到 mid
+  const tablet = nav.maxTouchPoints > 1 && sw >= 600 && sw <= 1100;
+  if (tablet) return s >= 2 ? 'mid' : 'low';
   const phone = sw > 0 && sw < 600 || (nav.maxTouchPoints > 1 && sw < 900);
   if (phone) return s >= 4 ? 'high' : s >= 2 ? 'mid' : 'low';
   return s >= 3 ? 'high' : s >= 1 ? 'mid' : 'low';
@@ -270,6 +279,17 @@ Object.defineProperty(W3D, 'quality', {
   }
 });
 W3D.Q = Q;
+// 別的畫面（設定）切了流暢優先或 3D 畫質：這一頁的場景跟著換
+try {
+  window.addEventListener('storage', (e) => {
+    if (e.key !== 'warmth.lowpower' && e.key !== QKEY) return;
+    if (e.key === QKEY) { const v = e.newValue || 'auto'; if (v === 'high' || v === 'mid' || v === 'low' || v === 'auto') qSetting = v; }
+    const prev = Q.tier;
+    resolveQ();
+    if (Q.tier !== prev) { stages.forEach((st) => st._applyQuality()); qBus.emit('q', Q, prev); assets.sweep(); }
+    else qBus.emit('setting', Q);
+  });
+} catch (e) { /* 略過 */ }
 W3D.onQuality = (cb) => qBus.on('q', cb);
 W3D.tiers = TIERS;
 const reduceMQ = (() => { try { return window.matchMedia('(prefers-reduced-motion: reduce)'); } catch (e) { return null; } })();

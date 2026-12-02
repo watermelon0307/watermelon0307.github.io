@@ -337,13 +337,46 @@
       return introSettings().intro !== "off";
     } catch { return false; }
   }
-  function dreamFrameEl() {
+  function dreamFrameEl(front) {
     const fr = document.createElement("iframe");
     fr.className = "wos-opening-frame";
     fr.title = "開場";
     fr.allow = "autoplay; fullscreen";
-    fr.src = urlOf("Abyss");
+    // 平板上留在手機後面當背景（不是開場）：大部分被手機擋住、App 開著時也停著，用省力畫質就好
+    fr.src = urlOf("Abyss") + (!front && geom().tablet ? "?q=low" : "");
     return fr;
+  }
+  // 平板的背景：自己關掉動態桌布或開了流暢優先（省電）時不載 3D 場景，放這個主題的靜態圖（只看使用者自己的選擇，減少動態效果的既有行為不變）
+  function tabletStill() {
+    let v = null, low = false;
+    try { v = localStorage.getItem(LIVE_KEY); low = localStorage.getItem("warmth.lowpower") === "1"; } catch { /* 略過 */ }
+    return v === "off" || low;
+  }
+  // 平板開機：主畫面先好、主執行緒閒下來，才載背景場景（場景很重，不讓它跟主畫面搶）；這段時間背景是靜態主題圖
+  let dreamHold = false;
+  function holdDream(h) {
+    dreamHold = true;
+    const go = () => { if (!dreamHold) return; dreamHold = false; if (booted) syncDream(); else setTimeout(() => { if (booted) syncDream(); }, 1200); };
+    waitReady(h, 12000).then(() => {
+      if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 2500 }); else setTimeout(go, 600);
+    });
+  }
+  // 靜態主題圖（平板背景）：場景還沒載、還沒畫出第一格、或不載場景時鋪在場景前面；場景畫出來就淡掉
+  let still = null;
+  function paintStill() {
+    const want = !!layer && geom().tablet && !dreamFront && (!dream || !dreamLive);
+    if (want) {
+      const th = dreamTheme();
+      if (!still) { still = document.createElement("div"); still.className = "wos-stillwall"; still.setAttribute("aria-hidden", "true"); }
+      if (still.dataset.th !== th) { still.dataset.th = th; still.style.backgroundImage = 'url("' + OS_BASE + "dream-wall/" + th + '.webp")'; }
+      still.classList.remove("gone");
+      if (dream) { if (still.previousSibling !== dream) dream.after(still); }
+      else if (layer.firstChild !== still) layer.insertBefore(still, layer.firstChild);
+    } else if (still && still.isConnected && !still.classList.contains("gone")) {
+      const el = still;
+      el.classList.add("gone");
+      setTimeout(() => { if (el.classList.contains("gone")) el.remove(); }, reduced() ? 0 : 900);
+    }
   }
   function makeDream(front) {
     if (dream || !layer) return;
@@ -351,7 +384,7 @@
     // .wall 要在 iframe 載入前就加上：開場層一開始就用桌布的視角、不出聲
     dream.className = "wos-opening" + (front ? " front" : liveWall() ? " wall" : "");
     dream.setAttribute("aria-label", "開場");
-    const fr = dreamFrameEl();
+    const fr = dreamFrameEl(front);
     dream.appendChild(fr);
     layer.insertBefore(dream, layer.firstChild);
     dreamFrame = fr;
@@ -373,7 +406,7 @@
     dreamLive = false;
     paintLive();
     try { sessionStorage.setItem("warmth.intro.session", "1"); } catch { /* 略過 */ }
-    const old = dreamFrame, fr = dreamFrameEl();
+    const old = dreamFrame, fr = dreamFrameEl(false);
     try { old.src = "about:blank"; } catch { /* 略過 */ }
     old.replaceWith(fr);
     dreamFrame = fr;
@@ -385,14 +418,15 @@
     const on = wall && dreamLive, wait = wall && !dreamLive;
     if (html.classList.contains("wos-livewall") !== on) html.classList.toggle("wos-livewall", on);
     if (html.classList.contains("wos-livewall-wait") !== wait) html.classList.toggle("wos-livewall-wait", wait);
+    paintStill();
   }
   // 平板：手機上面開著 App 時背景暫停繪製；手機：桌布是開場主題的就留著當動態桌布（App 蓋滿主畫面時暫停），否則收掉省電
   function syncDream() {
     if (!layer || dreamFront) return;
-    const tab = geom().tablet, wall = !tab && liveWall();
+    const tab = geom().tablet, wall = !tab && liveWall(), tabStill = tab && tabletStill();
     const h = wins[0], homeHidden = !h || h.el.classList.contains("hid");
-    if (dream && !tab && !wall) { dropDream(); return; }
-    if (!dream && booted && wins.length && (tab || (wall && !homeHidden))) makeDream(false);
+    if (dream && ((!tab && !wall) || tabStill)) { dropDream(); return; }
+    if (!dream && booted && wins.length && ((tab && !tabStill && !dreamHold) || (wall && !homeHidden))) makeDream(false);
     if (!dream) { paintLive(); return; }
     dream.classList.toggle("wall", wall);
     const cov = (wall ? homeHidden : wins.length > 1) || (busy > 0 && wins.length > 1);   // 開關 App 的動畫期間，動態桌布先停在這一格
@@ -1042,7 +1076,9 @@
       if (due) h.el.classList.add("wos-held");
       wins.push(h);
       layer.appendChild(h.el);
-      if (due) makeDream(true); else if (geom().tablet || liveWall()) makeDream(false);
+      if (due) makeDream(true);
+      else if (geom().tablet) { if (tabletStill()) paintStill(); else makeDream(false); }
+      else if (liveWall()) makeDream(false);
       markTop();
     }
     const was = visible;
