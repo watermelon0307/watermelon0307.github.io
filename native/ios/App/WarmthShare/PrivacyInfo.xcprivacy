@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- 隱私清單（App Store Connect 上傳會檢查）。分享擴充「給 TA 看」（WarmthShare）：把分享進來的圖、網址、文字存進 App Group 的收件匣，餘溫打開時交給頁面。
+     這個擴充編進了共用的 Shared/WarmthCore.swift：清理 App Group 收件匣時看檔案的修改時間（attributesOfItem 的 modificationDate），
+     只看餘溫自己 App Group 容器裡的檔案（原因 C617.1）。沒有收集資料、沒有追蹤。 -->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>C617.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

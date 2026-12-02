@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- 隱私清單（App Store Connect 上傳會檢查）。這個 bundle 自己的程式碼用到的「要說明原因的 API」：
      UserDefaults(suiteName: group.io.github.watermelon0307.warmth)——主 App 與螢幕廣播擴充用同一個 App Group 交換心跳與暫存畫面清單（原因 1C8F.1）。
+     檔案時間（attributesOfItem 的 modificationDate）——「這台手機」（WarmthDevice）清理 App Group 收件匣裡超過 72 小時的分享時看檔案的修改時間，
+     只看餘溫自己 App Group 容器裡的檔案（原因 C617.1）。
      Capacitor 框架自己的用途由它附的隱私清單說明。
      收集的資料類型（NSPrivacyCollectedDataTypes）：餘溫不把資料送到開發者的伺服器；聊天、語音、螢幕畫面是送到她自己設定的 AI 服務商。
      上架前要依 Apple 的定義重新確認這一欄，並在 App Store Connect 照實填 App 隱私（見 docs/app/store-policy.md）。 -->
@@ -21,6 +23,14 @@
 			<key>NSPrivacyAccessedAPITypeReasons</key>
 			<array>
 				<string>1C8F.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>C617.1</string>
 			</array>
 		</dict>
 	</array>
