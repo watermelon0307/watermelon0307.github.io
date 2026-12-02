@@ -884,6 +884,9 @@
     songAfterOff(true);
     G.after = { perf: { song: l.song, res: { mode: "unsung", why: l.fail.code || "", timeline: null }, source: "" }, unsung: true, fail: l.fail, saved: false, t: setTimeout(() => songAfterOff(), SING_LYR_MS) };
     songPanel();
+    // 需要你處理的原因（金鑰、方案、額度、被拒、瀏覽器擋下…）白話寫一次怎麼解決；太忙、等太久、對方出錯這種等一下再試就好，不打擾
+    const f = l.fail || {};
+    if (S.x && f.plain && f.fix && !/^(busy|timeout|server|cancelled)$/.test(f.code || "")) { try { S.x.toast({ title: f.plain, body: f.fix }); } catch { /* 略過 */ } }
   }
   /** 唱完或停了：字幕不要回到唱之前的那句（「好啊，等我想一下」看起來像又要唱了），安靜地回到聆聽 */
   function songClearSubs() { S.said = []; S.lineAll = ""; if (S.x) { try { S.x.line(""); S.x.mine(""); } catch { /* 略過 */ } } }
