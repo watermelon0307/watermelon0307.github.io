@@ -9,7 +9,7 @@
   "scope": "./",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
-  "background_color": "#050817",
+  "background_color": "#070d1f",
   "theme_color": "#070d1f",
   "categories": ["games", "entertainment", "lifestyle"],
   "prefer_related_applications": false,

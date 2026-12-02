@@ -371,7 +371,7 @@
       })
       .catch(function (e) {
         if (e && e.message === 'none') {
-          el.textContent = '第一版還在準備中，下載連結暫時打不開；先用網頁版，好了之後這裡會顯示版本。';
+          el.textContent = '第一版還在準備中：先用網頁版（加入主畫面），好了之後這裡會顯示版本。';
           // 還沒有版本：拿掉下載連結（不然點了會下載到 GitHub 的錯誤頁）
           var b = document.getElementById('ipa'); b.setAttribute('aria-disabled', 'true'); b.style.opacity = '.55'; b.removeAttribute('href');
           b.addEventListener('click', function (ev) { ev.preventDefault(); el.textContent = '第一版還在準備中：先用網頁版，好了之後這裡會顯示版本。'; });
