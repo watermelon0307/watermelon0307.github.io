@@ -84,7 +84,12 @@
     LANE = p.catch(() => {});
     return p;
   }
+  let INF = 0, PEAK = 0;          // 這一頁同時在等的請求（測試用來確認一次只有一個）
   async function call0(op, o) {
+    INF++; PEAK = Math.max(PEAK, INF);
+    try { return await call1(op, o); } finally { INF--; }
+  }
+  async function call1(op, o) {
     const out = { op, ok: false, status: 0, up: o.upBytes || 0, at: Date.now() };
     if (!HOST || !HOST.fetch) { out.lab = 'nohost'; return out; }
     const sig = o.signal;
@@ -147,6 +152,7 @@
     if (s === 429) return (QUOTA.test(both) || /quota/i.test(d.status)) ? { code: 'quota', reason: d.status } : { code: 'busy', reason: d.status || '429' };
     if (s === 401 || s === 403) {
       if (QUOTA.test(both)) return { code: 'quota', reason: d.status };
+      if (/invalid[_ ]api[_ ]key|api key is invalid|invalid key/i.test(both)) return { code: 'auth', reason: d.status || 'invalid_api_key' };
       if (PERM_RE.test(both)) { const p = PERMS.find((x) => (r.text || '').indexOf(x) >= 0); return { code: 'perm', perm: p || PERM_OF[r.op] || '', reason: d.status }; }
       if (s === 403 && /plan|tier|subscription|upgrade|paid/i.test(both)) return { code: 'plan', reason: d.status };
       return { code: 'auth?', reason: d.status };
@@ -187,30 +193,37 @@
 
   // ---------- 額度（免費） ----------
   async function credits(signal) {
-    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 20000);
+    let late = false;
+    const ac = new AbortController(), tm = setTimeout(() => { late = true; ac.abort(); }, TL ? Math.min(TL, 20000) : 20000);
     const sig = ac.signal;
     if (signal) signal.addEventListener('abort', () => ac.abort());
     try {
-      let r = await call('sub', { signal: sig }), sub = null, src = '/v1/user/subscription';
-      logReq('額度', r, '讀額度（/v1/user/subscription）');
-      if (r.ok && r.json) sub = r.json;
-      else if (r.lab !== 'cancelled') {
-        const u = await call('user', { signal: sig });
-        logReq('額度', u, '讀額度（/v1/user）');
-        if (u.ok && u.json && u.json.subscription) { sub = u.json.subscription; src = '/v1/user'; }
-        else if (u.status === 401 && r.status !== 401) r = u;
-      }
-      if (!sub) {
-        const k = classify(r);
-        return { ok: false, code: k.code === 'auth?' ? 'perm' : k.code, status: r.status, reason: k.reason || '', perm: 'user_read', at: Date.now() };
-      }
-      const used = +sub.character_count, limit = +sub.character_limit, ext = sub.max_credit_limit_extension;
-      if (!isFinite(used) || !isFinite(limit)) return { ok: false, code: 'other', status: r.status, reason: '欄位不對', at: Date.now() };
-      const enabled = ext === 'unlimited' || (+ext > 0) || (ext == null && sub.allowed_to_extend_character_limit === true);
-      let cur = sub.current_overage;
-      if (cur && typeof cur === 'object') cur = cur.amount != null ? cur.amount + (cur.currency ? ' ' + cur.currency : '') : JSON.stringify(cur).slice(0, 60);
-      return { ok: true, used, limit, remaining: Math.max(0, limit - used), over: { enabled, cap: ext == null ? null : ext, current: cur == null ? null : cur }, reset: +sub.next_character_count_reset_unix || 0, tier: String(sub.tier || ''), src, at: Date.now() };
+      const c = await credits0(sig);
+      if (!c.ok && c.code === 'cancelled' && late) { c.code = 'timeout'; c.reason = '超過 20 秒'; }
+      return c;
     } finally { clearTimeout(tm); }
+  }
+  async function credits0(sig) {
+    let r = await call('sub', { signal: sig }), sub = null, src = '/v1/user/subscription';
+    logReq('額度', r, '讀額度（/v1/user/subscription）');
+    if (r.ok && r.json) sub = r.json;
+    else if (r.lab !== 'cancelled') {
+      const u = await call('user', { signal: sig });
+      logReq('額度', u, '讀額度（/v1/user）');
+      if (u.ok && u.json && u.json.subscription) { sub = u.json.subscription; src = '/v1/user'; }
+      else if (u.status === 401 && r.status !== 401) r = u;
+    }
+    if (!sub) {
+      // 兩個都讀不到：401 認不出原因時不亂猜是金鑰錯還是沒權限（兩個端點都要 User 權限），照實說兩種可能
+      const k = classify(r);
+      return { ok: false, code: k.code, status: r.status, reason: k.reason || '', perm: 'user_read', at: Date.now() };
+    }
+    const used = +sub.character_count, limit = +sub.character_limit, ext = sub.max_credit_limit_extension;
+    if (!isFinite(used) || !isFinite(limit)) return { ok: false, code: 'other', status: r.status, reason: '欄位不對', at: Date.now() };
+    const enabled = ext === 'unlimited' || (+ext > 0) || (ext == null && sub.allowed_to_extend_character_limit === true);
+    let cur = sub.current_overage;
+    if (cur && typeof cur === 'object') cur = cur.amount != null ? cur.amount + (cur.currency ? ' ' + cur.currency : '') : JSON.stringify(cur).slice(0, 60);
+    return { ok: true, used, limit, remaining: Math.max(0, limit - used), over: { enabled, cap: ext == null ? null : ext, current: cur == null ? null : cur }, reset: +sub.next_character_count_reset_unix || 0, tier: String(sub.tier || ''), src, at: Date.now() };
   }
 
   // ---------- 一個請求：逾時、429 退避、401 分辨 ----------
@@ -587,11 +600,11 @@
     E1: { ab: [['E1.song', 'E1 原曲']], rate: [['E1.song', '這首歌', '']] },
     E2: { ab: [['E1.song', '原曲'], ['E2.vocals', '人聲'], ['E2.inst', '伴奏']], rate: [['E2.vocals', '分出來的人聲乾不乾淨', '']] },
     E2c: { ab: [['E2.vocals', 'MP3 分的'], ['E2c.vocals', 'AAC 分的']], rate: [['E2c.vocals', 'AAC 分出來的人聲', '']] },
-    E2L: { ab: [['E2L.vocals', '長檔的人聲']] },
+    E2L: { ab: [['E2.vocals', '20 秒的'], ['E2L.vocals', '長檔的人聲']], rate: [['E2L.vocals', '長檔分出來的人聲', '']] },
     E3: { ab: [['E2.vocals', 'AI 歌手'], ['E3.off', 'TA・降噪關'], ['E3.on', 'TA・降噪開']], rate: [['E3.off', 'TA・降噪關', 'sing'], ['E3.on', 'TA・降噪開', 'sing']] },
     E3b: { ab: [['E3b.me', '你的原聲'], ['E3b.ta', 'TA 學的']], rate: [['E3b.ta', 'TA 學你唱', 'sing']] },
     E3c: { ab: [['E3b.ta', '一般檔'], ['E3c.ta', '16 kHz 小檔']], rate: [['E3c.ta', '16 kHz 版的音質', 'q']] },
-    E3d: { ab: [['E3d.ta', '從紀錄撿回來的']] },
+    E3d: { ab: [['E3d.ta', '從紀錄撿回來的']], rate: [['E3d.ta', '撿回來的這一段', '']] },
     E4: { ab: [['E4.dlg', '兩人清唱']], rate: [['E4.dlg', '兩人清唱', 'sing']] },
     E5: { ab: [['E5.song', 'AI 歌手對唱']], rate: [['E5.song', '有沒有換人唱', 'swap']] },
   };
@@ -775,10 +788,11 @@
       const known = new Set(S.log.map((s) => s.hist).filter(Boolean));
       const want = vcCost(Math.min(10, secOf('E3b.me', 10)));
       const charge = (it) => (+it.character_count_change_to || 0) - (+it.character_count_change_from || 0);
+      // 紀錄沒有扣款欄位（或是 0）時不拿扣款來篩，只看時間——不確定換聲的紀錄會不會寫扣款，寧可多撿一筆讓她聽
       const cand = items.filter((it) => it.history_item_id && !known.has(it.history_item_id))
-        .map((it) => ({ it, dt: (+it.date_unix || 0) - sentAt, dc: Math.abs(charge(it) - want) }))
-        .filter((c) => Math.abs(c.dt) <= 20 && c.dc <= Math.max(40, want * 0.4))
-        .sort((a, b) => (Math.abs(a.dt) + a.dc / 20) - (Math.abs(b.dt) + b.dc / 20));
+        .map((it) => { const ch = charge(it); return { it, dt: (+it.date_unix || 0) - sentAt, dc: ch > 0 ? Math.abs(ch - want) : null }; })
+        .filter((c) => Math.abs(c.dt) <= 45 && (c.dc == null || c.dc <= Math.max(40, want * 0.4)))
+        .sort((a, b) => (Math.abs(a.dt) + (a.dc || 0) / 20) - (Math.abs(b.dt) + (b.dc || 0) / 20));
       const mine = cand.map((c) => c.it);
       x.data.hist = { total: items.length, known: items.filter((it) => known.has(it.history_item_id)).length, found: mine.length, want, items: cand.slice(0, 3).map((c) => ({ id: String(c.it.history_item_id || '').slice(0, 40), dt: c.dt, charge: charge(c.it), model: c.it.model_id || '', src: c.it.source || '' })) };
       if (mine[0] && mine[0].history_item_id) {
@@ -823,7 +837,7 @@
       catch (e) {
         if (['path', 'invalid', 'other'].indexOf(e.code) < 0) throw e;
         x.data.used = 'music';
-        x.data.detailedFail = (e.r ? e.r.status : '?') + ' ' + ((e.k && (e.k.reason || e.k.msg)) || e.code);
+        x.data.detailedFail = ((e.r ? e.r.status : '?') + ' ' + ((e.k && [e.k.reason, e.k.msg].filter(Boolean).join(' ')) || e.code)).slice(0, 160);
         const b2 = { model_id: 'music_v2_5', composition_plan: { chunks } };
         r = await req(x, '對唱作曲（改打 /v1/music）', 'music', { q: { output_format: 'mp3_44100_128' }, json: b2 }, 360000);
       }
@@ -849,6 +863,13 @@
   };
 
   // ---------- 跑一個實驗（整頁一次一個） ----------
+  // 共同的前提（不在餘溫裡、後端沒裝、沒存金鑰）先擋，再看各實驗自己的
+  function needOf(id) {
+    if (!HOST) return '要從餘溫裡打開這一頁';
+    if (ready.api === false) return '這一版的餘溫還沒有試唱實驗的後端，重新整理整個 App';
+    if (id !== 'E0' && ready.key === false) return '先到「AI 與語音」填好 ElevenLabs 金鑰';
+    return EX[id].needs();
+  }
   let RUN = null;
   function ctxFor(id) {
     const x = { id, ac: new AbortController(), data: {}, cur: null, waitMsg: '' };
@@ -873,7 +894,7 @@
   async function start(id, ctx) {
     if (RUN) { toast('另一個實驗正在跑，一次只做一個'); return; }
     if (REC.on) { toast('先把錄音停下來'); return; }
-    const E = EX[id], need = E.needs();
+    const E = EX[id], need = needOf(id);
     if (need) { toast(need); return; }
     const est = E.est();
     const prev = S.runs[id] || {};
@@ -890,10 +911,11 @@
       if (est > 0) {
         x.live('先讀你的剩餘額度（免費）…');
         const c = await credits(x.ac.signal);
-        if (c.ok) { S.usage = c; if (!S.first) S.first = c; }
+        if (x.ac.signal.aborted) throw stop('cancelled');
+        if (c.ok) { S.usage = c; if (!S.first) S.first = c; } else S.usage = c;
         paintMeter();
         const go = await gate(id, est, c, x);
-        if (!go) { gone = true; S.runs[id] = Object.assign({}, prev, { blocked: x.lowcredit ? { code: 'lowcredit', est, left: c.remaining, at: Date.now() } : null }); return; }
+        if (!go) { gone = true; S.runs[id] = Object.assign({}, prev, { blocked: x.lowcredit ? { code: 'lowcredit', est, left: c.remaining, at: Date.now() } : x.block || null }); return; }
         R.before = c.ok ? c.used : null;
         x.live('');
       }
@@ -908,17 +930,20 @@
     } finally {
       clearInterval(tickT); tickT = 0;
       RUN = null; wake.release();
-      if (!gone) {
-        R.end = Date.now();
-        if (est > 0) {
-          try { const c2 = await credits(); if (c2.ok) { S.usage = c2; if (R.before != null) R.used = c2.used - R.before; } } catch (e) { /* 讀不到就不顯示 */ }
-        }
-      }
-      save(); paintExp(id); paintMeter(); paintBar(); paintList();
+      if (!gone) R.end = Date.now();
+      save(); paintExp(id); paintBar(); paintList();          // 結果先畫出來，再去讀用了多少
       if (!gone && openId === id) prep(id);
+      if (!gone && est > 0) {
+        AFTER++;
+        try { const c2 = await credits(); if (c2.ok) { S.usage = c2; if (R.before != null) R.used = c2.used - R.before; } } catch (e) { /* 讀不到就不顯示 */ }
+        AFTER--;
+        save(); paintExp(id); paintBar(); paintList();
+        if (openId === id) prep(id);
+      }
+      paintMeter();
     }
   }
-  let tickT = 0;
+  let tickT = 0, AFTER = 0;
   function errOf(e) {
     const k = e.k || {}, r = e.r || {};
     const o = { code: e.code || 'other', st: r.status || 0, reason: k.reason || r.lab || '', perm: k.perm || '', guess: !!k.guess, hint: k.hint || '', msg: (k.msg || '').slice(0, 200), detail: String(e.detail || (e.code ? '' : e.message) || '').slice(0, 200), body: mask((r.text || '').slice(0, 300)) };
@@ -930,8 +955,9 @@
   async function gate(id, est, c, x) {
     const lbl = '<b class="sl-num">' + fmtN(est) + '</b> credits（估計）';
     if (!c.ok) {
-      const why = c.code === 'perm' ? '這把金鑰可能沒開「User（讀取帳號）」權限' : c.code === 'nokey' ? '這台裝置還沒存金鑰' : c.code === 'network' ? '連不上 ElevenLabs' : '狀態 ' + (c.status || c.code);
-      return ask({ title: '讀不到剩多少額度', body: '讀不到你的 ElevenLabs 剩餘額度（' + esc(why) + '）。這一項大約要花 ' + lbl + '，還是要跑嗎？', yes: '還是要跑', no: '先不要' });
+      // 金鑰被拒絕、沒存金鑰：跑了也一定失敗，不送
+      if (c.code === 'auth' || c.code === 'nokey') { x.block = { code: c.code, st: c.status || 0, reason: c.reason || '', at: Date.now() }; toast(c.code === 'auth' ? '金鑰被拒絕了，這一項沒有跑' : '還沒存金鑰，這一項沒有跑'); return false; }
+      return ask({ title: '讀不到剩多少額度', body: '讀不到你的 ElevenLabs 剩餘額度（' + esc(credWhy(c)) + '）。這一項大約要花 ' + lbl + '，還是要跑嗎？', yes: '還是要跑', no: '先不要' });
     }
     if (est > c.remaining) {
       if (!c.over.enabled) {
@@ -1178,7 +1204,7 @@
     }
   }
   let meterShown = false;
-  function credWhy(u) { return u.code === 'perm' ? '金鑰可能沒開「User（讀取帳號）」權限' : u.code === 'nokey' ? '還沒存金鑰' : u.code === 'network' ? '連不上 ElevenLabs' : u.code === 'auth' ? '金鑰被拒絕' : '狀態 ' + (u.status || u.code || '?'); }
+  function credWhy(u) { return u.code === 'perm' ? '金鑰沒開「User（讀取帳號）」權限' : u.code === 'auth?' ? '金鑰被拒絕，或沒開「User（讀取帳號）」權限' : u.code === 'nokey' ? '還沒存金鑰' : u.code === 'network' ? '連不上 ElevenLabs' : u.code === 'auth' ? '金鑰被拒絕' : u.code === 'timeout' ? '等太久沒回來' : '狀態 ' + (u.status || u.code || '?'); }
   function meterLine(u, plan) {
     if (!u) return '開始前先讀你的剩餘額度（不花錢）。';
     if (!u.ok) return '還是可以做實驗，每一項開始前會先問你。';
@@ -1236,7 +1262,7 @@
   function paintBody(id) {
     const body = $('#x-' + id);
     if (!body) return;
-    const E = EX[id], R = run(id), need = E.needs(), busy = !!RUN, mine = RUN && RUN.id === id;
+    const E = EX[id], R = run(id), need = needOf(id), busy = !!RUN, mine = RUN && RUN.id === id;
     let h = '<p class="sl-what">' + esc(E.what) + '</p><p class="sl-logs">會記下：' + esc(E.logs) + '</p>';
     if (id === 'E3b') h += recBox();
     h += '<div class="sl-act">';
@@ -1299,6 +1325,7 @@
       if (d.got) L.push('回來的是 ' + esc(d.got.ct || '?') + '・' + fmtB(d.got.size) + '・等了 ' + fmtMs(d.got.ms));
       if (d.files) L.push('ZIP 裡：' + d.files.map((f) => esc(f.name) + '（' + (f.sec ? f.sec.toFixed(1) + ' 秒' : fmtB(f.size)) + '）').join('、'));
       if (d.sure === false && d.pick && d.pick.length) L.push('<b>認不出哪一軌是人聲</b>，請你聽了選一軌。');
+      else if (d.sure === 'picked' && d.picked) L.push('你選了 <b>' + esc(d.picked) + '</b> 當人聲');
     }
     if (id === 'E3' && d.off) L.push('降噪關：等了 ' + fmtMs(d.off.ms) + (d.off.pc ? '・' + pcText(d.off.pc) : '') + (d.on ? '<br>降噪開：等了 ' + fmtMs(d.on.ms) + (d.on.pc ? '・' + pcText(d.on.pc) : '') : '') + (S.vc === 'legacy' ? '<br>新路徑不行，用的是舊路徑 speech-to-speech' : ''));
     if (id === 'E3b' && d.ms) L.push('等了 ' + fmtMs(d.ms) + '・上傳 ' + fmtB(d.size) + (d.pc ? '・' + pcText(d.pc) : ''));
@@ -1454,7 +1481,7 @@
     switch (id) {
       case 'E1': return d.sec ? d.voice + '・' + d.sec.toFixed(1) + ' 秒・' + fmtB(d.size) + '・' + d.ct : '';
       case 'E2': case 'E2c': case 'E2L':
-        return [d.longSec ? '接成 ' + d.longSec + ' 秒 ' + fmtB(d.longSize) : '', d.aacSize ? 'AAC ' + fmtB(d.aacSize) : '', d.got ? '回 ' + d.got.ct + ' ' + fmtB(d.got.size) + ' 檔頭 ' + d.got.head : '', d.files ? 'ZIP：' + d.files.map((f) => f.name + '（' + f.method + '，' + (f.sec ? f.sec.toFixed(1) + ' 秒' : fmtB(f.size)) + '）').join('、') : '', d.sure === false ? '認不出人聲軌' + (d.picked ? '，她選了 ' + d.picked : '') : ''].filter(Boolean).join('・');
+        return [d.longSec ? '接成 ' + d.longSec + ' 秒 ' + fmtB(d.longSize) : '', d.aacSize ? 'AAC ' + fmtB(d.aacSize) : '', d.got ? '回 ' + d.got.ct + ' ' + fmtB(d.got.size) + ' 檔頭 ' + d.got.head : '', d.files ? 'ZIP：' + d.files.map((f) => f.name + '（' + f.method + '，' + (f.sec ? f.sec.toFixed(1) + ' 秒' : fmtB(f.size)) + '）').join('、') : '', d.sure === false || d.sure === 'picked' ? '認不出人聲軌' + (d.picked ? '，她選了 ' + d.picked : '，她還沒選') : ''].filter(Boolean).join('・');
       case 'E3': return [d.off ? '降噪關 ' + fmtMs(d.off.ms) + ' ' + pc(d.off.pc) + ' ' + (d.off.path || '') : '', d.on ? '降噪開 ' + fmtMs(d.on.ms) + ' ' + pc(d.on.pc) : ''].filter(Boolean).join('；');
       case 'E3b': return [d.rec ? '錄音 ' + d.rec.sec + ' 秒・' + d.rec.rate + ' Hz・' + d.rec.how + '・峰值 ' + d.rec.peak + (d.rec.cut ? '・' + d.rec.cut : '') : '', d.ms ? '換聲 ' + fmtMs(d.ms) + '・上 ' + fmtB(d.size) + '・' + pc(d.pc) : ''].filter(Boolean).join('・');
       case 'E3c': return d.ms ? '16 kHz PCM ' + d.sec + ' 秒 ' + fmtB(d.size) + '・' + fmtMs(d.ms) + (d.vs ? '（E3b ' + fmtMs(d.vs) + '）' : '') : '';
@@ -1686,6 +1713,6 @@
   }
 
   // 測試用（只讀的純函式）
-  window.SingLabTest = { adtsHeader, unzip, multipart, wav, loopMp3, frameLen, stripId3, classify, corrAt, pickStems, summary, state: () => S, get run() { return RUN ? RUN.id : null; }, get rec() { return REC.on; } };
+  window.SingLabTest = { adtsHeader, unzip, multipart, wav, loopMp3, frameLen, stripId3, classify, corrAt, pickStems, summary, state: () => S, get peak() { return PEAK; }, get run() { return RUN ? RUN.id : AFTER ? 'after' : null; }, get rec() { return REC.on; } };
   init();
 })();

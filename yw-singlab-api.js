@@ -151,7 +151,7 @@
       const t = setInterval(() => {
         tries++;
         const OS = window.WarmthOS, html = document.documentElement;
-        if (tries > 120) { clearInterval(t); return; }
+        if (tries > 600) { clearInterval(t); return; }   // 最多等 5 分鐘（手機慢、或還停在開場）
         if (!OS || !OS.visible || html.classList.contains("wos-boot") || OS.legacy) return;
         clearInterval(t);
         try { OS.nav(new URL("os/SingLab.html", document.baseURI).href, {}); } catch { /* 外殼還沒準備好就算了 */ }
