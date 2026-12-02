@@ -345,7 +345,7 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden) later(); });
   // 外殼的 YWDevice 活得比這一頁久：離開時把聽眾拿掉
   var offs = [];
-  try { var dv = D(); if (dv && dv.on) { offs.push(dv.on('privacy', later), dv.on('log', later)); } } catch (e) { /* 略過 */ }
+  try { var dv = D(); if (dv && dv.on) { offs.push(dv.on('privacy', later), dv.on('log', later), dv.on('caps', later)); } } catch (e) { /* 略過 */ }
   window.addEventListener('pagehide', function () { offs.forEach(function (f) { try { f(); } catch (e) { /* 略過 */ } }); offs = []; });
   render();
 })();

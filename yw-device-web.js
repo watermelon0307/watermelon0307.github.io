@@ -150,13 +150,13 @@
   }
 
   /* ---------- 轉接檔 ---------- */
-  var emitShare = null;   // 核心的 emit（init 時拿到）：分享進來時發 share 事件
+  var emitShare = null, emitCore = null;   // 核心的 emit（init 時拿到）：分享進來時發 share、推播後端問完發 caps
   var adapter = {
     id: "web",
     owner: "pwa",
     priority: 10,
     match: function (info) { return !info.native; },
-    init: function (ctx) { emitShare = ctx.emit; },
+    init: function (ctx) { emitShare = ctx.emit; emitCore = ctx.emit; },
     caps: function (info) {
       var t = {};
       var s = pushSupport(info), perm = permission(), st = state();
@@ -170,11 +170,14 @@
         else t.push = { level: "setup", how: s.why, needs: info.inApp ? ["install"] : ["install", "notifications"] };
         return t;
       }
-      return server(false).then(function (srv) {
+      // 推播後端的狀態：有十分鐘內的結果就用；沒有就先不等網路（能力表不能卡住別的畫面），背景問完再通知大家重讀
+      var c = ssGet(SS_SRV), srvNow = c && Date.now() - c.at < 10 * 60000 ? c : null;
+      if (!srvNow) server(false).then(function () { if (emitCore) emitCore("caps", null); });
+      return Promise.resolve(srvNow || { ready: true, pending: true, key: "" }).then(function (srv) {
         if (perm === "denied") t.push = { level: "setup", how: "", needs: ["notifications"], note: deniedText(info) };
         else if (!loggedIn()) t.push = { level: "setup", how: "登入餘溫帳號，再打開通知", needs: ["login", "notifications"] };
         else if (!srv.ready) t.push = { level: "setup", how: "", needs: ["notifications"], note: srv.offline ? "現在連不到推播後端" : "推播後端還沒架好" + (srv.why ? "（" + srv.why + "）" : "") };
-        else if (perm === "granted" && st.sub && st.key === srv.key) t.push = { level: "yes", how: "已經開通：TA 想找妳時，這台會跳通知", needs: [] };
+        else if (perm === "granted" && st.sub && (srv.pending || st.key === srv.key)) t.push = { level: "yes", how: "已經開通：TA 想找妳時，這台會跳通知", needs: [] };
         else t.push = { level: "setup", how: "打開通知；餘溫關著時，TA 想找妳就會跳通知", needs: ["notifications"] };
         if (info.os === "android") t.push.note = (t.push.note ? t.push.note + "。" : "") + "有些品牌會關掉瀏覽器的背景，通知可能晚一點到";
         if (info.os === "harmony" && t.push.level !== "yes") { t.push.level = "unknown"; t.push.note = (t.push.note ? t.push.note + "。" : "") + "華為瀏覽器的網頁推播沒在真機試過，打開了才知道收不收得到"; }
@@ -419,7 +422,7 @@
     if (Upd.shown || document.getElementById("yw-upd")) return;
     Upd.shown = true;
     var css = document.createElement("style");
-    css.textContent = "#yw-upd{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 40px);z-index:10060;display:flex;align-items:center;gap:10px;min-height:46px;padding:0 6px 0 18px;border-radius:23px;" +
+    css.textContent = "#yw-upd{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 40px);z-index:10060;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 32px);white-space:nowrap;min-height:46px;padding:0 6px 0 18px;border-radius:23px;" +
       "font:600 14px/1.2 -apple-system,BlinkMacSystemFont,\"PingFang TC\",\"Noto Sans TC\",sans-serif;color:#EAF1FF;background:rgba(18,26,52,.82);-webkit-backdrop-filter:blur(22px) saturate(130%);backdrop-filter:blur(22px) saturate(130%);" +
       "box-shadow:inset 0 0 0 1px rgba(190,215,255,.18),inset 0 1px 0 rgba(255,255,255,.08),0 18px 40px -18px rgba(0,0,0,.8);transform:translate(-50%,8px);opacity:0;transition:transform .42s cubic-bezier(.22,1,.36,1),opacity .3s}" +
       "#yw-upd.on{transform:translate(-50%,0);opacity:1}#yw-upd button{min-height:36px;padding:0 14px;border:0;border-radius:18px;font:inherit;cursor:pointer}" +

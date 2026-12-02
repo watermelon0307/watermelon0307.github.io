@@ -96,8 +96,13 @@ module.exports = async function (t) {
     c = await D.capability('push');
     t.eq(c.needs, ['login', 'notifications'], '沒登入：要先登入');
     ({ D } = device({ ua: 'iphone', standalone: true, server: 'notready' }));
+    let capsEv = 0;
+    D.on('caps', () => capsEv++);
     c = await D.capability('push');
-    t.ok(/推播後端還沒架好/.test(c.note), '後端沒架好：照實寫');
+    t.ok(!/後端/.test(c.note || ''), '第一次讀能力表不等網路（不卡住別的畫面）');
+    await settle();
+    c = (await D.capabilities({ fresh: true })).push;
+    t.ok(/推播後端還沒架好/.test(c.note) && capsEv > 0, '問完後端發 caps 事件，再讀就照實寫「後端沒架好」');
     ({ D } = device({ ua: 'iphoneOld', standalone: true }));
     c = await D.capability('push');
     t.eq(c.level, 'no', 'iOS 16.3：做不到');
