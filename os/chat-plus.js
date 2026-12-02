@@ -289,7 +289,14 @@
         // 快捷鈕最前面加「請 TA 唱歌」（真的角色才有）
         var chS = chOf(who);
         if (W.live && chS && v && Array.isArray(v.chips) && v.chips.length && !v.chips.some(function (c) { return c && c.__sing; })) {
-          var hl = v.chips[0];
+          var hl = v.chips[0], LN = (function () { try { return window.top.YWLen; } catch (e) { return null; } })(), OFF = (function () { try { return window.top.YWOfficial; } catch (e) { return null; } })();
+          if (window.WarmthBond && !v.chips.some(function (c) { return c && c.__bond; })) {
+            v.chips = [{ __bond: true, name: '💞 ' + window.WarmthBond.label(chS), run: function () { window.WarmthBond.open(chS); }, bg: hl.bg, ring: hl.ring, ink: hl.ink }].concat(v.chips);
+          }
+          if (LN && OFF && OFF.base && !v.chips.some(function (c) { return c && c.__len; })) {
+            var cl = LN.by(LN.get());
+            v.chips = [{ __len: true, name: '≡ ' + cl.name + ' · ' + cl.rc + ' RC', run: function () { LN.sheet(); }, bg: hl.bg, ring: hl.ring, ink: hl.ink }].concat(v.chips);
+          }
           v.chips = [{ __sing: true, name: '🎤 請 TA 唱歌', run: function () { singFor(who); }, bg: hl.bg, ring: hl.ring, ink: hl.ink },
             { __watch: true, name: '🎬 一起看影片', run: function () { try { sessionStorage.setItem('warmth.watch.char', chS.id); } catch (er) { /* 略過 */ } W.go('Watch.html'); }, bg: hl.bg, ring: hl.ring, ink: hl.ink }].concat(v.chips);
         }

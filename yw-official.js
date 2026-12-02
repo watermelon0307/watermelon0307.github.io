@@ -25,6 +25,25 @@
   function emit(name, detail) { try { window.dispatchEvent(new CustomEvent(name, { detail: detail })); } catch (e) { /* 略過 */ } }
 
   // 打到官方端點的請求：換上登入憑證
+  // 一對一聊天的請求（body 裡有 warmth 標記）：補上「聊天長度」，以及這次要不要用虹幣（pay）
+  function tune(init, pay) {
+    if (!init || typeof init.body !== 'string' || init.body.indexOf('"warmth"') < 0) return init;
+    try {
+      var j = JSON.parse(init.body); if (!j.warmth || typeof j.warmth !== 'object') return init;
+      var L = window.YWLen; if (L && j.warmth.k === 'chat') { j.warmth.len = L.get(); var m = pay || L.modeFor(); if (m) j.warmth.pay = m; else delete j.warmth.pay; }
+      return Object.assign({}, init, { body: JSON.stringify(j) });
+    } catch (e) { return init; }
+  }
+  // 串流最後有一行 ": warmth-rc 實收 餘額"（SSE 註解，App 會略過）：讀出來告訴使用者這句收了多少
+  function watchRc(r) {
+    if (!r.body || !r.headers.get('x-warmth-rc') || !window.TransformStream || !window.YWLen) return r;
+    var dec = new TextDecoder(), tail = '';
+    var ts = new TransformStream({
+      transform: function (chunk, ctl) { ctl.enqueue(chunk); try { tail = (tail + dec.decode(chunk, { stream: true })).slice(-200); } catch (e) { /* 略過 */ } },
+      flush: function () { var m = /: warmth-rc (\d+) (\d*)/.exec(tail); if (m) { try { window.YWLen.paid(+m[1], m[2] === '' ? null : +m[2]); } catch (e) { /* 略過 */ } state.quotaAt = 0; } }
+    });
+    return new Response(r.body.pipeThrough(ts), { status: r.status, statusText: r.statusText, headers: r.headers });
+  }
   window.fetch = function (input, init) {
     var url = typeof input === 'string' ? input : (input && input.url) || '';
     if (!is(url)) return nativeFetch(input, init);
@@ -32,17 +51,27 @@
       var h = new Headers((init && init.headers) || (typeof input !== 'string' && input.headers) || {});
       if (t) h.set('authorization', 'Bearer ' + t); else h['delete']('authorization');
       if (APIKEY) h.set('apikey', APIKEY);
-      var req = typeof input === 'string' ? nativeFetch(input, Object.assign({}, init, { headers: h })) : nativeFetch(new Request(input, Object.assign({}, init, { headers: h })));
-      return req.then(function (r) {
+      function send(ini) { return typeof input === 'string' ? nativeFetch(input, Object.assign({}, ini, { headers: h })) : nativeFetch(new Request(input, Object.assign({}, ini, { headers: h }))); }
+      function handle(r, again) {
         var used = r.headers.get('x-warmth-used');
         if (used != null) {
           state.usage = { cat: r.headers.get('x-warmth-cat'), used: +used, limit: +r.headers.get('x-warmth-limit'), cost: +r.headers.get('x-warmth-cost'), at: Date.now() };
           if (state.quota && state.quota.used) state.quota.used[state.usage.cat] = state.usage.used;
           emit('yw-official-usage', state.usage);
         }
-        if (r.status === 402) r.clone().json().then(function (j) { outOfQuota(j); }, function () {});
-        return r;
-      });
+        if (r.status !== 402) return watchRc(r);
+        return r.clone().json().then(function (j) {
+          var offer = j && j.warmth && j.warmth.pay;
+          // 免費額度用完、但可以用虹幣：問使用者；同意就把同一句帶著 pay 重送一次，聊天不中斷
+          if (offer && !again && window.YWLen && typeof init === 'object' && init && typeof init.body === 'string' && (j.error && (j.error.code === 'quota' || j.error.code === 'coins'))) {
+            emit('yw-official-quota', j.warmth);
+            return window.YWLen.ask(offer).then(function (c) { return c ? send(tune(init, 'once')).then(function (r2) { return handle(r2, true); }) : r; });
+          }
+          outOfQuota(j);
+          return r;
+        }, function () { return r; });
+      }
+      return send(tune(init)).then(function (r) { return handle(r, false); });
     });
   };
   function outOfQuota(j) {

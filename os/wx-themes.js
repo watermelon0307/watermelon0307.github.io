@@ -470,9 +470,9 @@
     }];
   }
 
-  // ---------- 解鎖：24 套裡 5 套免費（跟著開場主題的那五套），其他在餘溫商城買（¥3／1,500 虹幣），買了永久解鎖 ----------
+  // ---------- 解鎖：24 套裡 20 套免費，另外 4 套在餘溫商城買（¥3／1,500 虹幣），買了永久解鎖 ----------
   // 網站沒有接上官方後端（沒有商城）時不鎖。已擁有的清單快取在 localStorage 的 warmth.owned（商城買完也會更新）。
-  var FREE = ['moonlake', 'vapor', 'winter', 'choco', 'velvet'], OWN = 'warmth.owned';
+  var FREE = ['dune', 'moonlake', 'neonrain', 'sakura', 'seoul', 'y2k', 'strawberry', 'midnight', 'angel', 'velvet', 'archive', 'pixel', 'ocean', 'vapor', 'winter', 'choco', 'forest', 'aurora', 'ink', 'harbor'], OWN = 'warmth.owned';
   function official() { try { return (window.top && window.top.YWOfficial) || window.YWOfficial || null; } catch (e) { return window.YWOfficial || null; } }
   function ownedList() { try { var l = JSON.parse(localStorage.getItem(OWN) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
   function locked(id) { var o = official(); return !!(o && o.base && BY[id] && FREE.indexOf(id) < 0 && ownedList().indexOf('chat-' + id) < 0); }

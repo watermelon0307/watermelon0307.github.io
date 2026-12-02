@@ -26,7 +26,7 @@
     packs: [[6, 0], [30, 0], [68, 5], [98, 6], [128, 8], [198, 10], [328, 12], [648, 15]].map(function (c) { return { sku: 'c' + c[0], cny: c[0], coins: c[0] * 500, pct: c[1], bonus: Math.round(c[0] * 500 * c[1] / 100), first: c[0] !== 6 }; }),
     lens: [['minimal', '極簡模式', 'MINIMAL', 1, 50, 30], ['short', '簡短模式', 'SHORT', 51, 150, 50], ['daily', '日常模式', 'DAILY', 151, 300, 70], ['detailed', '細膩模式', 'DETAILED', 301, 600, 90], ['immersive', '沉浸模式', 'IMMERSIVE', 601, 1000, 150], ['story', '劇情模式', 'STORY', 1001, 2000, 300], ['novel', '長篇小說', 'NOVEL', 2001, 4000, 600]].map(function (l) { return { id: l[0], name: l[1], en: l[2], min: l[3], max: l[4], rc: l[5] }; }),
     bundles: { starter: { title: '餘溫新手禮包', price: 12, coins: 5000, vouchers: 3, items: ['frame-halo', 'frame-stardust', 'widget-aurora'], desc: '5,000 虹幣＋聊天主題 ×3（任選）＋動態頭像框 ×2＋Widget 套裝 ×1' } },
-    callRc: 600, welcome: 3000, firstMode: 'tier', freeThemes: ['moonlake', 'vapor', 'winter', 'choco', 'velvet'], minor: { single: 50, month: 200 },
+    callRc: 600, welcome: 3000, firstMode: 'tier', freeThemes: ['dune', 'moonlake', 'neonrain', 'sakura', 'seoul', 'y2k', 'strawberry', 'midnight', 'angel', 'velvet', 'archive', 'pixel', 'ocean', 'vapor', 'winter', 'choco', 'forest', 'aurora', 'ink', 'harbor'], minor: { single: 50, month: 200 },
     plans: [
       { id: 'free', name: '初見', en: 'FREE', rank: 0, month: 0, quarter: 0, year: 0, limits: L(30, 0, 3, 2, 1, 3, 0, 0, false, false) },
       { id: 'lite', name: '晨曦', en: 'LITE', rank: 1, month: 20, quarter: 58, year: 220, limits: L(50, 2, 5, 2, 1, 5, 1, 0, false, true) },
@@ -36,7 +36,7 @@
       { id: 'infinity', name: '無垠', en: 'INFINITY', rank: 5, month: 168, quarter: 480, year: 1848, limits: L(500, 60, 100, 40, 20, 80, 8, 3, true, true) }
     ],
     shop: [
-      { id: 'chat', name: '聊天主題', en: 'CHAT THEME', preview: '免費預覽', tiers: [[3, '完整聊天主題：聊天室、消息列表、朋友圈一起換（另有 5 套免費主題可自選）']] },
+      { id: 'chat', name: '聊天主題', en: 'CHAT THEME', preview: '免費預覽', tiers: [[3, '完整聊天主題：聊天室、消息列表、朋友圈一起換（另有 20 套免費主題可自選）']] },
       { id: 'desk', name: '桌面主題', en: 'WARMTH OS', preview: '免費預覽', tiers: [[6, '基礎桌面主題'], [12, '圖標與 Widget 套裝'], [18, '動態桌面及 Dock 動畫'], [28, '全系統沉浸式主題']] },
       { id: 'furniture', name: '3D 家具套裝', en: 'FURNITURE', preview: '3D 互動預覽', tiers: [[6, '小型家具套裝'], [12, '標準家具套裝'], [18, '完整房間家具'], [28, '大型主題家具及互動動畫']] },
       { id: 'board', name: '大型桌遊地圖', en: 'BOARD WORLD', preview: '地圖預覽', tiers: [[12, '標準主題地圖'], [18, '特殊事件地圖'], [22, '大型互動地圖'], [28, '完整世界地圖及專屬玩法']] },
@@ -63,8 +63,8 @@
       { sku: 'motion-basic', cat: 'motion', name: '動畫工作室素材包', en: 'Motion Kit', price: 30, desc: '粒子、動作模板、骨骼預設、轉場、運鏡、物理參數' }
     ]
   };
-  // 聊天主題（os/wx-themes.js 的 24 套）：5 套免費，其他每套 ¥3
-  var PAID_THEMES = [['dune', '夜沙丘', 'Night Dune', '暗夜'], ['neonrain', '霓虹雨夜', 'Neon Rain', '賽博'], ['sakura', '櫻花信箋', 'Sakura Letter', '可愛'], ['seoul', '首爾奶油', 'Soft Seoul', '極簡'], ['y2k', 'Y2K 星光', 'Y2K Popstar', '潮流'], ['strawberry', '草莓牛奶', 'Strawberry Debut', '甜美'], ['midnight', '午夜偶像', 'Midnight Idol', '舞台'], ['angel', '天使舞台', 'Angel Stage', '夢幻'], ['archive', '拍立得檔案', 'Dream Archive', '復古'], ['pixel', '像素掌機', 'Pixel Idol', '像素'], ['ocean', '深海夢', 'Ocean Dream', '海洋'], ['forest', '森林晨霧', 'Forest Mist', '自然'], ['aurora', '極光', 'Aurora', '星空'], ['ink', '墨韻', 'Ink Wash', '國風'], ['harbor', '星港夕照', 'Harbor Sunset', '溫暖'], ['candy', '糖果果凍', 'Digital Candy', '糖果'], ['crystal', '水晶訊號', 'Crystal Signal', '全息'], ['backstage', '後台通行證', 'Backstage', '工作證'], ['cherry', '櫻桃日記', 'Cherry Diary', '手帳']];
+  // 聊天主題（os/wx-themes.js 的 24 套）：20 套免費，另外 4 套每套 ¥3
+  var PAID_THEMES = [['candy', '糖果果凍', 'Digital Candy', '糖果'], ['crystal', '水晶訊號', 'Crystal Signal', '全息'], ['backstage', '後台通行證', 'Backstage', '工作證'], ['cherry', '櫻桃日記', 'Cherry Diary', '手帳']];
   FALLBACK.items = PAID_THEMES.map(function (t) { return { sku: 'chat-' + t[0], cat: 'chat', name: t[1], en: t[2], price: 3, desc: t[3] + ' · 聊天室、消息、朋友圈一起換' }; }).concat(FALLBACK.items);
   var EXTRA = { 'bundle-starter': ['餘溫新手禮包', '已購買'], 'frame-halo': ['月暈流光', '動態頭像框'], 'frame-stardust': ['星塵環', '動態頭像框'], 'widget-aurora': ['極光玻璃', 'Widget 套裝'] };
   function vouchers() { return Object.keys(S.owned).filter(function (k) { return /^voucher-chat-/.test(k); }).length; }
@@ -895,7 +895,7 @@
       b.disabled = true; b.textContent = '儲存中…';
       OF.limits(body).then(function (L) { drawLimits(L); toast(L.pending ? '調低的部分已生效；調高的 24 小時後生效' : '設定好了'); }, function (e) { b.disabled = false; b.textContent = '儲存'; toast(e && e.message ? e.message : '沒有儲存成功'); });
     }
-    else if (a === 'length') W.go('Length.html');
+    else if (a === 'length') { try { TOP.YWLen.sheet(); } catch (er) { toast('聊天長度暫時打不開'); } }
     else if (a === 'local') W.go('Wallet.dc.html#local');
     else if (a === 'welcome') {
       b.disabled = true; b.textContent = '領取中…';

@@ -146,22 +146,18 @@ export const lenPoints = (l: Len) => Math.max(1, Math.round(l.rc / 70));
 // 未成年保護：單筆、每月最多花多少錢（人民幣）
 export const MINOR = { single: 50, month: 200 };
 export const SHOP = [
-  { id: "chat", name: "聊天主題", en: "CHAT THEME", preview: "免費預覽", tiers: [[3, "完整聊天主題：聊天室、消息列表、朋友圈一起換（另有 5 套免費主題可自選）"]] },
+  { id: "chat", name: "聊天主題", en: "CHAT THEME", preview: "免費預覽", tiers: [[3, "完整聊天主題：聊天室、消息列表、朋友圈一起換（另有 20 套免費主題可自選）"]] },
   { id: "desk", name: "桌面主題", en: "WARMTH OS", preview: "免費預覽", tiers: [[6, "基礎桌面主題"], [12, "圖標與 Widget 套裝"], [18, "動態桌面及 Dock 動畫"], [28, "全系統沉浸式主題"]] },
   { id: "furniture", name: "3D 家具套裝", en: "FURNITURE", preview: "3D 互動預覽", tiers: [[6, "小型家具套裝"], [12, "標準家具套裝"], [18, "完整房間家具"], [28, "大型主題家具及互動動畫"]] },
   { id: "board", name: "大型桌遊地圖", en: "BOARD WORLD", preview: "地圖預覽", tiers: [[12, "標準主題地圖"], [18, "特殊事件地圖"], [22, "大型互動地圖"], [28, "完整世界地圖及專屬玩法"]] },
   { id: "brush", name: "繪畫筆刷", en: "BRUSH STUDIO", preview: "試用 24 小時", tiers: [[6, "基礎材質筆刷"], [8, "進階仿真筆刷"], [10, "特殊效果筆刷"], [12, "高精度複合材質筆刷"]] },
   { id: "motion", name: "動畫素材包", en: "MOTION STUDIO", preview: "素材展示", tiers: [[30, "粒子特效、動作模板、骨骼預設、轉場動畫、攝影機運鏡、物理參數預設"]] },
 ] as const;
-// 聊天主題（os/wx-themes.js 的 24 套）：跟著開場主題的 5 套免費，其他每套 ¥3（1,500 虹幣），稀有主題日後可能提高售價。
+// 聊天主題（os/wx-themes.js 的 24 套）：開放 20 套免費，另外 4 套每套 ¥3（1,500 虹幣），稀有主題日後可能提高售價。
 // 14 套基本配色與 Liquid 不在這裡（一直免費）。
-export const FREE_THEMES = ["moonlake", "vapor", "winter", "choco", "velvet"];
+export const FREE_THEMES = ["dune", "moonlake", "neonrain", "sakura", "seoul", "y2k", "strawberry", "midnight", "angel", "velvet", "archive", "pixel", "ocean", "vapor", "winter", "choco", "forest", "aurora", "ink", "harbor"];
 const PAID_THEMES: [string, string, string, string][] = [
-  ["dune", "夜沙丘", "Night Dune", "暗夜"], ["neonrain", "霓虹雨夜", "Neon Rain", "賽博"], ["sakura", "櫻花信箋", "Sakura Letter", "可愛"], ["seoul", "首爾奶油", "Soft Seoul", "極簡"],
-  ["y2k", "Y2K 星光", "Y2K Popstar", "潮流"], ["strawberry", "草莓牛奶", "Strawberry Debut", "甜美"], ["midnight", "午夜偶像", "Midnight Idol", "舞台"], ["angel", "天使舞台", "Angel Stage", "夢幻"],
-  ["archive", "拍立得檔案", "Dream Archive", "復古"], ["pixel", "像素掌機", "Pixel Idol", "像素"], ["ocean", "深海夢", "Ocean Dream", "海洋"], ["forest", "森林晨霧", "Forest Mist", "自然"],
-  ["aurora", "極光", "Aurora", "星空"], ["ink", "墨韻", "Ink Wash", "國風"], ["harbor", "星港夕照", "Harbor Sunset", "溫暖"], ["candy", "糖果果凍", "Digital Candy", "糖果"],
-  ["crystal", "水晶訊號", "Crystal Signal", "全息"], ["backstage", "後台通行證", "Backstage", "工作證"], ["cherry", "櫻桃日記", "Cherry Diary", "手帳"],
+  ["candy", "糖果果凍", "Digital Candy", "糖果"], ["crystal", "水晶訊號", "Crystal Signal", "全息"], ["backstage", "後台通行證", "Backstage", "工作證"], ["cherry", "櫻桃日記", "Cherry Diary", "手帳"],
 ];
 // 商品：sku＝分類-編號。價格以這裡為準（前端只是顯示）。
 export const ITEMS: { sku: string; cat: string; name: string; en?: string; price: number; desc: string }[] = [
