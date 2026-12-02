@@ -219,7 +219,11 @@
     if (m.from === 'sys') out = [mk('narr', String(m.text || ''), 0)];
     else if (m.pic || m.picGrad || m.picCap) out = [mk('pic', m.from === 'me' ? '你傳了一張照片' : who + '傳來一張照片', 0)];
     else if (m.stk) out = [mk('stk', (m.from === 'me' ? '你傳了貼圖' : who + '傳來貼圖') + (m.stk.name ? '「' + m.stk.name + '」' : ''), 0)];
-    else if (m.voice) out = [mk('voice', m.voice.tx || '（語音）', 0)];
+    else if (m.voice) {
+      // 語音訊息的逐字稿裡也可能帶著（動作）：一樣拆成旁白頁，說出口的部分才掛名牌、配播放鈕
+      var vps = split && m.from === 'npc' ? splitActs(m.voice.tx || '') : [];
+      out = vps.some(function (p) { return !p.a; }) ? vps.map(function (p, k) { return mk(p.a ? 'act' : 'voice', p.a ? p.s : noEmoji(p.s), k); }) : [mk('voice', noEmoji(m.voice.tx || '') || '（語音）', 0)];
+    }
     else if (m.money) out = [mk('money', m.from === 'me' ? '你傳了一個' + (m.money.type === 'rp' ? '紅包' : '轉帳') + (m.money.note ? '「' + m.money.note + '」' : '') : (m.money.type === 'rp' ? who + '傳來一個紅包' : who + '轉帳 ' + m.money.amt + ' 給你') + (m.money.note ? '「' + m.money.note + '」' : ''), 0)];
     else if (m.card) out = [mk('narr', who + ' ' + cardText(m.card), 0)];
     else {
@@ -837,7 +841,7 @@
     tw.cs = v.sayEl.querySelectorAll('.c'); tw.i = 0; tw.done = false;
     paintCue();
     // 每一頁念自己那一頁（自動播放時聲音和畫面對得上）；動作旁白、照片說明不念
-    if (voice && line.from === 'npc' && (line.kind === 'say' || (line.kind === 'voice' && v.page === 0)) && !v.skip && !v.review && voiceOn()) speak(line, line.kind === 'voice' ? null : text);
+    if (voice && line.from === 'npc' && (line.kind === 'say' || line.kind === 'voice') && !v.skip && !v.review && voiceOn()) speak(line, text);
     var ms = SPEED[prefs().speed];
     if (how === 'fast') ms = Math.min(ms || 12, 12);
     if (how === 'now' || !ms || v.skip) { finishType(); return; }
@@ -1130,7 +1134,7 @@
   function slotX(k, n) {
     var v = V;
     if (n <= 1) return figX();
-    if (v.land) return [0.74, 0.27, 0.5][k] || 0.5;
+    if (v.land) return [0.78, 0.34, 0.56][k] || 0.56;   // 橫向：三扇窗往右靠，左邊留給路燈、窗、夕陽
     return [0.7, 0.3][k] || 0.5;
   }
   function place() {
@@ -1147,7 +1151,7 @@
         h = H0 * (v.land ? 0.94 : v.tab ? 0.86 : 0.84) * (n > 1 ? 0.92 : 1) * ps.s; w = h * s.ar;
         bottom = -H0 * 0.03 - ps.y / 100 * H0;
       } else {
-        h = v.land ? H0 * (n > 1 ? 0.6 : 0.68) : v.tab ? H0 * (n > 1 ? 0.42 : 0.5) : H0 * (n > 1 ? 0.4 : 0.47);
+        h = v.land ? H0 * (n > 1 ? 0.54 : 0.68) : v.tab ? H0 * (n > 1 ? 0.42 : 0.5) : H0 * (n > 1 ? 0.4 : 0.47);
         w = h * 0.66;
         var maxW = W0 * (n > 1 ? (v.land ? 0.27 : 0.47) : (v.land ? 0.34 : 0.62));
         if (w > maxW) { w = maxW; h = w / 0.66; }

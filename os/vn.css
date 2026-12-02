@@ -4,7 +4,7 @@
    動畫只動 transform／opacity；沒有大面積毛玻璃；prefers-reduced-motion 時粒子、呼吸、運鏡都停。 */
 
 .vn {
-  --vn-serif: 'Noto Serif TC', 'Songti TC', 'STSong', 'Source Han Serif TC', 'PMingLiU', serif;
+  --vn-serif: 'Noto Serif TC', 'Songti TC', 'STSong', 'Source Han Serif TC', 'Noto Serif CJK TC', 'PMingLiU', 'PingFang TC', 'Noto Sans TC', serif;
   --vn-latin: 'WarmthLatin', 'Cormorant Garamond', 'Noto Serif TC', Georgia, serif;
   --vn-script: 'Pinyon Script', 'WarmthLatin', 'Cormorant Garamond', Georgia, serif;
   --vn-font: var(--vn-serif);
