@@ -2,4 +2,4 @@
 <!-- Android 12 起系統啟動畫面的圖示：288dp 畫布裡看得到中間 192dp 的圓 -->
 <inset xmlns:android="http://schemas.android.com/apk/res/android"
     android:drawable="@drawable/splash_art"
-    android:inset="18%" />
+    android:inset="52dp" />
