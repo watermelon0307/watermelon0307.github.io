@@ -684,7 +684,13 @@
             pri: 1, hints: hintsOf(who, Y),
             onText: function (parts, cur) { if (ses !== me) return; me.segs = parts; me.cur = ''; me.live = cur; me.err = ''; paintMic(); },
             // 只有收音真的停了（麥克風權限、金鑰不能用…）才會來這裡；分段辨識失敗不會，放開時整段重新辨識
-            onError: function (code) { if (ses !== me) return; me.err = micErrText(code); me.fatal = true; me.live = ''; paintMic(); }
+            onError: function (code) {
+              if (ses !== me) return;
+              me.err = micErrText(code); me.fatal = true; me.live = '';
+              var hn = me.el && me.el.querySelector('.xp-mic-hint');   // 收音停了：放開不會送出，提示跟著改
+              if (hn) hn.textContent = me.segs.length ? '鬆開 放進輸入框　·　上滑 取消' : '鬆開 關閉';
+              paintMic();
+            }
           });
         } else {
           var rec = Y.record({ hints: hintsOf(who, Y), pri: 1 });
