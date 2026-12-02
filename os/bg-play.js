@@ -431,7 +431,8 @@
         var id = res && typeof res === 'object' ? res.legalActionId : res;
         var la = L.actions.filter(function (a) { return a.legalActionId === id; })[0] || L.actions.filter(function (a) { return a.isDefault; })[0] || L.actions[0];
         var n = L.actions.length;
-        setStatus('提示：' + la.label + (n > 1 ? '（你有 ' + n + ' 種走法）' : '（現在只有這一種走法）'));
+        var msg = '提示：' + la.label + (n > 1 ? '（你有 ' + n + ' 種走法）' : '（現在只有這一種走法）');
+        setStatus(msg); toast(msg);
         if (ctl && typeof ctl.hint === 'function') try { ctl.hint(la); } catch (e) { /* 畫面沒有標示提示也沒關係 */ }
       }, function () { toast('這一步想不出提示。'); });
     }
@@ -537,7 +538,7 @@
       pause: pause, resume: resume, save: saveNow, park: park, unpark: unpark, dispose: dispose, ready: ready,
       speed: setSpeed, takeover: takeover,
       /** 測試用：主持端的唯讀資訊（不給畫面） */
-      _debug: function () { return { matchId: match && match.id, over: match && match.isOver(), stateVersion: match && match.stateVersion(), controller: humanCtl(), seats: match && match.seats() }; }
+      _debug: function () { return { matchId: match && match.id, over: match && match.isOver(), stateVersion: match && match.stateVersion(), controller: humanCtl(), seats: match && match.seats(), personas: Object.keys(profiles).reduce(function (o, k) { var A = AI(); o[k] = A && profiles[k] ? A.persona(profiles[k]).zh : null; return o; }, {}) }; }
     });
     // 不讓除錯程式碼直接摸到 match（隱藏資訊）：只在測試頁明確打開時才給
     if (opts._exposeMatch) { session._match = function () { return match; }; session._ctl = function () { return ctl; }; }

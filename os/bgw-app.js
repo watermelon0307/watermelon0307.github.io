@@ -415,7 +415,9 @@
       app.save().then(function () { return S().versions.publish(app.rec.id, root.BGEngine.hashOf(app.H.project), note); }).then(function (ver) {
         d.close();
         if (!ver) { app.toast('凍結失敗：存不進這台裝置。', 'error'); return; }
-        app.rec.published = ver.n; app.toast('已凍結 v' + ver.n + '（規則雜湊 ' + ver.hash.slice(0, 8) + '）'); render();
+        app.rec.published = ver.n; app.toast('已凍結 v' + ver.n + '（規則雜湊 ' + ver.hash.slice(0, 8) + '），俱樂部的遊戲庫可以用這一版開桌'); render();
+        // 通知同一台裝置上開著的俱樂部頁：有新的凍結版本（俱樂部收到就登錄成遊戲）
+        try { if (root.BroadcastChannel) { var bc = new root.BroadcastChannel('warmth-boardgame'); bc.postMessage({ type: 'version:published', projectId: app.rec.id, n: ver.n }); bc.close(); } } catch (e) { /* 舊瀏覽器：俱樂部回到前景時也會再查一次 */ }
       });
     });
   }

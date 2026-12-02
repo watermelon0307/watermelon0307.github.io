@@ -115,7 +115,7 @@
     }).join('');
     var h = '<div class="bgc-home' + (firstHome ? ' bg-enter' : '') + '">' +
       '<div class="bgc-sign"><p class="bgc-kicker">Warmth game room</p><h1 class="bgc-title">今晚，開哪一桌？</h1>' +
-        '<p class="bgc-lede">櫃子裡有 <b>' + total + '</b> 款遊戲：<b>' + nPlay + '</b> 款可以在這裡直接開桌' + (nOwn ? '，另有 <b>' + nOwn + '</b> 款在自己的頁面（含原型）' : '') + '。其餘照實寫著製作中、研究中或尚未接入。</p>' +
+        '<p class="bgc-lede">櫃子裡有 <b>' + total + '</b> 款遊戲：<b>' + nPlay + '</b> 款能在這裡開桌' + (nOwn ? '，<b>' + nOwn + '</b> 款在自己的頁面' : '') + '。其餘照實標著製作中、研究中或尚未接入。</p>' +
         '<p class="bgc-hand" aria-hidden="true">點櫃子裡的東西<svg viewBox="0 0 34 30"><path d="M28 3C30 14 22 22 8 25M8 25l5-5M8 25l6 3"/></svg></p></div>' +
       '<div class="bgc-cab"><i class="bgc-rivet l" aria-hidden="true"></i><i class="bgc-rivet r" aria-hidden="true"></i><div class="bgc-cab-in">' + cab + '</div>' +
         '<div class="bgc-cab-foot"><span class="bgc-legend"><i aria-hidden="true"></i>名牌亮著＝有可以直接開桌的遊戲</span><span>數字：能開桌／全部</span></div></div>' +
@@ -306,14 +306,14 @@
   function renderWorkshop() {
     var tpl = BG.games.list().filter(function (g) { return g.source === 'project'; });
     var tplOnly = tpl.filter(function (g) { return !isVersion(g.manifest.id); }), vers = tpl.filter(function (g) { return isVersion(g.manifest.id); });
-    var ok = function (x) { return U.tag('playable', '可以用'); };
+    var ok = function () { return '<span class="bgc-ok">' + icon('check') + '可以用</span>'; };
     var items = [
       ['企劃與模板', tplOnly.length ? '從模板「' + tplOnly.map(function (g) { return g.manifest.name; }).join('、') + '」複製、新增空白企劃、匯出匯入' : '模板還沒載入', tplOnly.length ? ok() : U.tag('planned')],
       ['3D 棋盤', '環形道路、8 種地塊（其餘 7 種尚未接入）、建築成長、日夜與天氣預覽', ok()],
       ['卡牌編輯', '14 個欄位、三種材質（其餘研究中）、即時反光預覽', ok()],
       ['規則節點', '積木與節點圖兩種檢視，十二個家族，錯誤標在節點上', ok()],
       ['測試室', '固定種子、一步一步看、AI 批次對局報告、開 3D 牌桌試玩', ok()],
-      ['凍結版本到俱樂部', vers.length ? '櫃子裡有 ' + vers.length + ' 款你凍結的版本：' + vers.map(function (g) { return g.manifest.name; }).join('、') : '在工坊按「凍結」之後，那個版本會出現在遊戲庫，可以直接開桌', vers.length ? ok() : U.tag('playable', '可以用')],
+      ['凍結版本到俱樂部', vers.length ? '櫃子裡有 ' + vers.length + ' 款你凍結的版本：' + vers.map(function (g) { return g.manifest.name; }).join('、') : '在工坊按「凍結」之後，那個版本會出現在遊戲庫，可以直接開桌', ok()],
       ['新增地塊、其他棋盤形狀、上傳卡圖', '目前只能編輯環形棋盤的既有地塊', U.tag('research')],
       ['雲端與分享', '目前企劃只存在這台裝置，可以匯出檔案備份', U.tag('planned')]
     ];
@@ -424,12 +424,17 @@
     onUnpark: function () {
       R.classList.remove('is-parked'); room.unpark();
       // 從工坊回來：可能多了凍結的版本、企劃數也變了
-      syncVersions().then(function (ids) { if (booted && !room.isPlaying()) refresh(ids.length ? 'catalog' : undefined); });
+      syncVersions().then(function () { if (booted && !room.isPlaying()) refresh(); });
     }
   });
   var booted = false, rr = 0;
   function later() { clearTimeout(rr); rr = setTimeout(function () { if (booted) refresh('catalog'); }, 60); }
   BG.on('games:change', later); BG.on('catalog:change', later);
+  // 工坊凍結了新版本：工坊頁用 BroadcastChannel 通知；外殼沒有停放俱樂部時（工坊疊在上面）也收得到。回到前景時再保險查一次。
+  function resync() { syncVersions(); }   // 新登錄的版本會發 games:change → 上面的 later() 重畫
+  try { if (root.BroadcastChannel) { var bc = new root.BroadcastChannel('warmth-boardgame'); bc.onmessage = function (e) { if (e && e.data && e.data.type === 'version:published') resync(); }; } } catch (e) { /* 略過 */ }
+  doc.addEventListener('wos:shown', resync);
+  doc.addEventListener('visibilitychange', function () { if (!doc.hidden) resync(); });
   room.onChange(function (why) { if (booted && !room.isPlaying()) refresh(why); });
   root.addEventListener('storage', function (e) { if (e && /^(warmth\.werewolf\.live|tycoon-save)$/.test(e.key || '')) refresh(); });
 

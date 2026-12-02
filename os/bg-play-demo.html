@@ -96,7 +96,7 @@
       var e = BG.games.get(id);
       return '<li><button type="button" class="bgp-game" data-g="' + id + '" aria-pressed="' + (state.game === id) + '">' + (ART[id] || '') + '<span><b>' + BGUI.esc(e.manifest.name) + '</b><em>' + BGUI.esc(e.manifest.nameEn || '') + '</em><span>' + BGUI.esc(e.blurb) + '</span></span></button></li>';
     }).join('');
-    $('mode').innerHTML = [['play', '我來下'], ['watch', '看 AI 對局']].map(function (m) { return '<button type="button" class="bg-btn is-small" data-m="' + m[0] + '" aria-pressed="' + (state.mode === m[0]) + '">' + m[1] + '</button>'; }).join('');
+    $('mode').innerHTML = [['play', '我來下'], ['practice', '練習'], ['watch', '看 AI 對局']].map(function (m) { return '<button type="button" class="bg-btn is-small" data-m="' + m[0] + '" aria-pressed="' + (state.mode === m[0]) + '">' + m[1] + '</button>'; }).join('');
     $('diff').innerHTML = [['easy', '新手'], ['normal', '普通'], ['hard', '困難'], ['expert', '專家']].map(function (m) { return '<button type="button" class="bg-btn is-small" data-d="' + m[0] + '" aria-pressed="' + (state.diff === m[0]) + '">' + m[1] + '</button>'; }).join('');
     var M = BG.games.get(state.game).manifest;
     $('seatsRow').hidden = M.minSeats === M.maxSeats;
@@ -121,12 +121,12 @@
       var bots = cast.filter(function (p) { return !p.user; });
       var seats = [];
       for (var i = 0; i < n; i++) {
-        var human = state.mode === 'play' && i === 0;
+        var human = state.mode !== 'watch' && i === 0;
         var p = human ? BGAI.USER : bots[(i + (state.game.length)) % Math.max(1, bots.length)];
-        seats.push({ seatId: 's' + (i + 1), name: human ? '你' : p.name, controller: human ? 'human' : 'bot', ownerId: human ? 'user' : undefined, person: p, characterId: p.id, difficulty: state.diff });
+        seats.push({ seatId: 's' + (i + 1), name: human ? '你' : p.name, controller: human ? 'human' : 'bot', ownerId: human ? 'user' : undefined, person: p, characterId: p.id, difficulty: state.mode === 'practice' ? 'easy' : state.diff });
       }
       $('play').hidden = false;
-      session = BGPlay.start($('play'), { gameId: state.game, seats: seats, humanSeat: state.mode === 'play' ? 's1' : null, mode: state.mode, seed: q.get('seed') || undefined, _exposeMatch: q.has('test') });
+      session = BGPlay.start($('play'), { gameId: state.game, seats: seats, humanSeat: state.mode !== 'watch' ? 's1' : null, mode: state.mode, seed: q.get('seed') || undefined, _exposeMatch: q.has('test') });
       window.__session = session; window.__stats = function () { var c = session && session._ctl && session._ctl(); return c && c.stats ? c.stats() : null; };
       session.on('exit', function () { session.dispose(); session = null; $('play').hidden = true; });
       session.on('error', function (e) { BGUI.toast(root, e.message, { kind: 'error' }); });

@@ -31,7 +31,7 @@
 .bgt-seat { flex: 1 1 0; height: 48px; }
 
 /* ── 上方：資訊條＋紀錄 ── */
-.bgt-top { position: absolute; left: 20px; right: 64px; z-index: 3; pointer-events: none; }
+.bgt-top { position: absolute; left: 20px; right: 64px; z-index: 2; pointer-events: none; }
 .bgt-info { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
 .bgt-info > * { height: 20px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: var(--bg-r0); font-size: 11px; letter-spacing: .08em; color: var(--bg-sub); background: rgba(11, 17, 14, .62); box-shadow: inset 0 0 0 1px var(--bg-line); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
 .bgt-info b { font-weight: 600; color: var(--bg-text); }
@@ -42,7 +42,7 @@
 @keyframes bgt-in { from { opacity: 0; transform: translateY(4px); } }
 
 /* ── 右邊：鏡頭鈕 ── */
-.bgt-cam { position: absolute; right: 8px; z-index: 3; display: grid; gap: 4px; }
+.bgt-cam { position: absolute; right: 8px; z-index: 2; display: grid; gap: 4px; }
 .bgt-cb { width: 48px; height: 48px; display: grid; place-items: center; align-content: center; gap: 1px; padding: 0; border: 0; border-radius: var(--bg-r2); cursor: pointer; color: var(--bg-sub); font: inherit; font-size: 10px; letter-spacing: .1em;
   background: rgba(11, 17, 14, .55); box-shadow: inset 0 0 0 1px var(--bg-line), inset 0 1px 0 var(--bg-hi); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: color var(--bg-t-s) var(--bg-ease), box-shadow var(--bg-t-s) var(--bg-ease); }
 .bgt-cb svg { width: 18px; height: 18px; }
@@ -201,3 +201,4 @@
   .bgt-banner.is-in { opacity: 1; transition: opacity .16s linear; }
   .bgt-worth b { transition-duration: .16s; }
 }
+/* 整合：.bgt-top／.bgt-cam 降到 z-index 2，和 BGPlay 的 HUD 同層、DOM 順序在前，所以角色的話（.bgp-say，含「示範回覆」標籤）蓋在資訊列上面，不被擋住 */

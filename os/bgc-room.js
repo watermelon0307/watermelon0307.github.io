@@ -359,6 +359,8 @@
       return back();
     },
     isOpen: function () { return !!wiz; }, isPlaying: function () { return !!play; },
+    /** 測試用：牌桌的公開除錯資訊（席位、人格；不含任何私人資訊） */
+    _debug: function () { return play && play.session && play.session._debug ? play.session._debug() : null; },
     park: function () { if (play && play.session && play.session.park) play.session.park(); },
     unpark: function () { if (play && play.session && play.session.unpark) play.session.unpark(); },
     onChange: function (fn) { listeners.push(fn); },

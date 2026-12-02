@@ -324,3 +324,12 @@
 .bgc-also > span { font-size: 12px; letter-spacing: .12em; color: var(--bg-dim); margin-right: 2px; }
 .bgc-also-b { min-height: 44px; padding: 0 14px; border-radius: var(--bg-r0); background: transparent; color: var(--bg-sub); font: 500 13px/1 var(--bg-sans); letter-spacing: .06em; box-shadow: inset 0 0 0 1px var(--bg-line2); cursor: pointer; transition: box-shadow var(--bg-t-s) var(--bg-ease), color var(--bg-t-s) var(--bg-ease); }
 .bgc-also-b:hover, .bgc-also-b:focus-visible { color: var(--bg-text); box-shadow: inset 0 0 0 1px var(--bg-brass3); }
+/* 房間列：副標可以折到第二行（「輪到 誰・幾手・多久前」不要被截成「輪到 …」） */
+.bgc-rows .bgc-row-main .bgc-row-sub { flex-wrap: wrap; row-gap: 2px; white-space: normal; }
+.bgc-rows .bgc-row-main .bgc-row-sub > span:last-child { flex-basis: 100%; white-space: nowrap; }
+/* 工坊分頁的進度：說明可以折行；「可以用」是安靜的鼠尾草勾，不是一整排黃銅牌（研究中、尚未接入照舊用狀態標籤） */
+.bgc-ws-list .bg-row-main span { white-space: normal; line-height: 1.55; margin-top: 2px; }
+.bgc-ws-list li { align-items: flex-start; }
+.bgc-ws-list li > .bg-tag, .bgc-ws-list li > .bgc-ok { margin-top: 2px; }
+.bgc-ok { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; letter-spacing: .08em; color: var(--bg-sage); }
+.bgc-ok svg { width: 14px; height: 14px; }
