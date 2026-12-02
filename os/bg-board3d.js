@@ -6,6 +6,8 @@
      tiles          { tileId: { owner, level, built, asset, hidden, flags } }（可省略）
      env            { time:'day'|'dusk'|'night', weather:'clear'|'rain'|'snow'|'fog', season, festival }
      owners         { seatId: '#C96A5A' }
+   setTile 的 flags：{ boost:true }＝MOD_ADDED（商業加成：地塊外圈多一圈金色光帶）；hidden:true＝隱藏區（罩一層霧幕）。
+   movePiece(id, path, { ms, hop=true, via:'teleport' })：teleport 直接閃現＋光；onStep(tileId) 每落一格回呼一次。
    方法：setTile／setTiles／playUpgrade／setOwners／setEnv／addPiece／removePiece／movePiece／highlight／clearHighlight／
          focusTile／view／on('pick'|'ready'|'error'|'camera')／float／setQuality／resize／park／unpark／dispose／stats
    靜態：BGBoard3D.ASSETS、STAGES(assetRef)、thumb(assetRef, level, { size })、demoBoard()（示範資料，d.5 格式）
@@ -19,15 +21,16 @@ const T = W3D.T, U = BGMini.U, tween = W3D.anim.tween, PI = Math.PI;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, k) => a + (b - a) * k;
 const hash = (s) => { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100000) / 100000; };
 const OWNER_DEF = ['#C96A5A', '#5E8FB8', '#D9B45A', '#6FA37A', '#9C6FB8', '#D98A4E', '#4FA3A0', '#C25F8C'];
+const PS = 1.55;              // 棋子放大倍率（手機上看得清楚比尺寸寫實重要）
 const PLOT = 0.78;           // 地塊中心離路中心的距離（格）
 const ROAD_W = 0.56;
 const TYPE_ASSET = { START: 'tile:start', LAND: 'tile:land', SHOP: 'tile:shop', EVENT: 'tile:event', CHEST: 'tile:chest', STATION: 'tile:station', REST: 'tile:rest', PORTAL: 'tile:portal' };
 const TYPE_PLATE = { START: 'mosaic', LAND: 'lawn', SHOP: 'paved', EVENT: 'paved', CHEST: 'mosaic', STATION: 'paved', REST: 'lawn', PORTAL: 'mosaic' };
 const HL = { legal: '#B9C8A8', target: '#E3CC9A', danger: '#D69D8E' };
 const ENV_LIGHT = {
-  day:   { sky: '#fff4e2', ground: '#4a5848', fill: 1.05, sun: '#fff0da', sunI: 2.7, sunPos: [6, 11, 7], exp: 1.0, bg: '#1b2521', env: 0.55, lit: 0 },
-  dusk:  { sky: '#ffcfb0', ground: '#3c3346', fill: 0.62, sun: '#ffab6e', sunI: 1.9, sunPos: [-9, 4.2, 6], exp: 1.0, bg: '#1d1a20', env: 0.38, lit: 0.55 },
-  night: { sky: '#6f86c8', ground: '#141822', fill: 0.36, sun: '#a9bcff', sunI: 0.55, sunPos: [-5, 10, -6], exp: 0.95, bg: '#0b0f14', env: 0.16, lit: 1 }
+  day:   { sky: '#fff4e2', ground: '#4a5848', fill: 1.0, sun: '#fff0da', sunI: 2.7, sunPos: [6, 11, 7], exp: 1.0, bg: '#1b2521', env: 0.9, lit: 0 },
+  dusk:  { sky: '#ffb796', ground: '#3a2c44', fill: 0.5, sun: '#ff9a5c', sunI: 2.1, sunPos: [-9, 3.4, 5], exp: 0.98, bg: '#21181f', env: 0.42, lit: 0.6 },
+  night: { sky: '#7790d4', ground: '#1c2030', fill: 0.62, sun: '#a9bcff', sunI: 0.8, sunPos: [-5, 10, -6], exp: 1.0, bg: '#0b0f14', env: 0.22, lit: 1 }
 };
 
 function demoBoard() {
@@ -241,13 +244,13 @@ async function mount(el, opts) {
     const items = [], P = (name, x, z, ry, s, y) => { const p = BGMini.piece(name); if (p) items.push({ piece: p, m: new T.Matrix4().compose(new T.Vector3(x, y || baseTop, z), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), ry || 0), new T.Vector3(s || 1, s || 1, s || 1)), lit: 0.02 }); };
     const dens = Q().density;
     if (hasPlaza) {
-      P('prop/fountain', ic.x, ic.z, 0, Math.min(1.25, plazaR / 0.75));
+      P('prop/fountain', ic.x, ic.z, 0, Math.min(1.7, plazaR / 0.62));
       const k = plazaR + 0.32;
       for (let i = 0; i < 4; i++) {
         const a = PI / 4 + i * PI / 2, x = ic.x + Math.cos(a) * k, z = ic.z + Math.sin(a) * k;
         P('prop/flowerbed', x, z, -a + PI / 2, 1.3);
         P('prop/bench', ic.x + Math.cos(a) * (plazaR - 0.12), ic.z + Math.sin(a) * (plazaR - 0.12), -a - PI / 2, 1.0);
-        const lx = ic.x + Math.cos(a + PI / 4) * (plazaR + 0.15), lz = ic.z + Math.sin(a + PI / 4) * (plazaR + 0.15);
+        const ax = a + PI / 4 + Math.asin(Math.min(0.9, 0.36 / (plazaR + 0.08))), lx = ic.x + Math.cos(ax) * (plazaR + 0.08), lz = ic.z + Math.sin(ax) * (plazaR + 0.08);
         P('prop/lamp', lx, lz, a, 1.1); lampPos.push([lx - Math.sin(a) * 0.0, baseTop + 0.36 * 1.1, lz]);
         const ra = i * PI / 2;
         P('prop/rosearch', ic.x + Math.cos(ra) * (plazaR + 0.55), ic.z + Math.sin(ra) * (plazaR + 0.55), -ra + PI / 2, 1.25);
@@ -257,17 +260,29 @@ async function mount(el, opts) {
       let s = 1;
       for (let qi = 0; qi < 4; qi++) {
         const sx = qi % 2 ? 1 : -1, sz = qi < 2 ? 1 : -1;
-        const n = Math.max(2, Math.round(5 * dens));
+        const n = Math.max(3, Math.round(10 * dens));
         for (let i = 0; i < n; i++) {
           s = (s * 16807) % 2147483647; const r1 = s / 2147483647; s = (s * 16807) % 2147483647; const r2 = s / 2147483647;
           const x = ic.x + sx * (0.45 + r1 * (qx - 0.75)), z = ic.z + sz * (0.45 + r2 * (qz - 0.75));
           if (Math.hypot(x - ic.x, z - ic.z) < plazaR + 0.9) continue;
           if (Math.abs(x - ic.x) < 0.42 || Math.abs(z - ic.z) < 0.42) continue;
-          P(i % 3 === 0 ? 'prop/blossom' : i % 3 === 1 ? 'prop/tree' : 'prop/cypress', x, z, r1 * 6, 1.2 + r2 * 0.5);
+          P(i % 3 === 0 ? 'prop/blossom' : i % 3 === 1 ? 'prop/tree' : 'prop/cypress', x, z, r1 * 6, 1.55 + r2 * 0.7);
         }
         P('prop/hedge', ic.x + sx * (qx - 0.35), ic.z + sz * 0.62, 0, 1.4);
         P('prop/hedge', ic.x + sx * 0.62, ic.z + sz * (qz - 0.35), PI / 2, 1.4);
         P('prop/bush', ic.x + sx * (qx - 0.3), ic.z + sz * (qz - 0.3), 0, 1.3);
+        // 步道兩側的花圃與燈
+        for (let k = 0; k < 2; k++) {
+          const d = plazaR + 0.75 + k * 0.85;
+          if (d > Math.min(qx, qz) - 0.4) break;
+          P('prop/flowerbed', ic.x + sx * 0.4, ic.z + sz * d, PI / 2, 1.1);
+          P('prop/flowerbed', ic.x + sx * d, ic.z + sz * 0.4, 0, 1.1);
+        }
+      }
+      // 廣場外圈一圈矮樹籬（留出四條步道的開口）
+      for (let i = 0; i < 4; i++) for (const off of [-0.45, 0.45]) {
+        const a = i * PI / 2 + PI / 4 + off * 0.6, rr = plazaR + 0.66;
+        P('prop/hedge', ic.x + Math.cos(a) * rr, ic.z + Math.sin(a) * rr, -a, 0.9);
       }
     }
     // 沿內側路緣：每隔幾格一盞路燈、中間一棵行道樹
@@ -290,13 +305,19 @@ async function mount(el, opts) {
     g.traverse((o) => { if (o.isMesh) o.userData.noPick = true; });
     staticG.add(g);
     if (hasPlaza && !water) {
-      const wr = Math.min(1.25, plazaR / 0.75) * 0.56;
+      const fs = Math.min(1.7, plazaR / 0.62), wr = fs * 0.56;
       water = new T.Mesh(new T.CircleGeometry(wr, 40), W3D.mat.water({ color: '#2f6f7a' })); water.material.userData.w3dKeep = true;
-      water.rotation.x = -PI / 2; water.position.set(ic.x, baseTop + 0.081 * Math.min(1.25, plazaR / 0.75) + 0.002, ic.z); groundG.add(water);
+      water.rotation.x = -PI / 2; water.position.set(ic.x, baseTop + 0.081 * fs + 0.002, ic.z); groundG.add(water);
     }
     halos.geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(lampPos.flat()), 3));
   }
-  const halos = particles(1, '#ffd79a', 0.5, { add: true }); root.add(halos);
+  const halos = particles(1, '#ffc274', 1.5, { add: true }); root.add(halos);
+  const bglow = particles(1, '#ffb060', 2.2, { add: true }); root.add(bglow);
+  function refreshGlow() {
+    const a = [];
+    V.forEach((v, id) => { if (v.hidden) return; const isB = String(v.asset).indexOf('bld:') === 0 && v.level > 0; const isT = v.asset && v.asset !== 'tile:land' && v.asset.indexOf('tile:') === 0; if (!isB && !isT) return; const l = L.get(id); a.push(l.plot.x - l.out.x * 0.22, 0.14, l.plot.z - l.out.z * 0.22); });
+    bglow.geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(a), 3));
+  }
 
   // —— 每一格要畫的零件 —— //
   const tileMatrix = (id) => { const l = L.get(id); return new T.Matrix4().compose(l.plot, new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), l.yaw), new T.Vector3(1, 1, 1)); };
@@ -312,6 +333,7 @@ async function mount(el, opts) {
     const parts = BGMini.compose(ref, level, { lod });
     const tint = isB ? [1 + (hash(id + 'r') - 0.5) * 0.08, 1 + (hash(id + 'g') - 0.5) * 0.06, 1 + (hash(id + 'b') - 0.5) * 0.08] : null;
     parts.forEach((p) => out.push({ piece: p.piece, m: m.clone().multiply(p.m), lit, tint }));
+    if (v.flags && (v.flags.boost || v.flags.mod)) out.push({ piece: ownerPieces('#F2D58A').band, m: m.clone().multiply(new T.Matrix4().makeScale(1.06, 1, 1.06)), lit: -1 });   // MOD_ADDED：商業加成的金色光帶
     if (v.owner) {
       const op = ownerPieces(ownerColor(v.owner));
       out.push({ piece: op.band, m, lit: -1 });
@@ -325,7 +347,7 @@ async function mount(el, opts) {
     if (Q().tier === 'low' || forceLod === 1) return 1;
     if (forceLod === 0) return 0;
     const d = stage.camera.position.distanceTo(z.center);
-    return d > Math.max(12, span * 1.7) ? 1 : 0;
+    return d > Math.max(10, span * (Q().tier === 'high' ? 3.2 : 1.6)) ? 1 : 0;
   }
   let forceLod = null, l1Ready = false, l1Loading = null;
   function ensureL1() {
@@ -343,6 +365,7 @@ async function mount(el, opts) {
   }
   const zonesG = new T.Group(); zonesG.name = 'zones'; root.add(zonesG);
   function refreshZones(force) {
+    if (zonesDirty()) refreshGlow();
     zones.forEach((z) => {
       const want = zoneLod(z);
       if (!z.dirty && !force && z.lod === want && z.group) return;
@@ -377,8 +400,8 @@ async function mount(el, opts) {
   }
 
   // —— 標記（合法落點／目標／危險）與棋子 —— //
-  const ringGeo = new T.RingGeometry(0.36, 0.44, 40); ringGeo.rotateX(-PI / 2);
-  const hlMat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide });
+  const ringGeo = new T.RingGeometry(0.4, 0.45, 48); ringGeo.rotateX(-PI / 2);
+  const hlMat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide });
   hlMat.userData.w3dKeep = true;
   const hl = new T.InstancedMesh(ringGeo, hlMat, Math.max(1, tiles.length)); hl.count = 0; hl.frustumCulled = false; hl.userData.noPick = true; hl.renderOrder = 3; root.add(hl);
   let hlIds = [];
@@ -465,9 +488,21 @@ async function mount(el, opts) {
     }
     // 廣場的燈串：發光點
     const g = BGMini.meshes(BGMini.bake(items), { shadows: false }); festG.add(g);
-    const n = 48, lp = new Float32Array(n * 3);
-    for (let k = 0; k < n; k++) { const a = k / n * PI * 2; lp[k * 3] = ic.x + Math.cos(a) * (plazaR + 0.05); lp[k * 3 + 1] = baseTop + 0.5 + Math.sin(k * 1.7) * 0.03; lp[k * 3 + 2] = ic.z + Math.sin(a) * (plazaR + 0.05); }
-    const bulbs = particles(n, '#ffcf8a', 0.12, { add: true }); bulbs.geometry.setAttribute('position', new T.BufferAttribute(lp, 3)); bulbs.material.opacity = 0.9; festG.add(bulbs);
+    const pts = [];
+    if (hasPlaza) {   // 廣場：一圈燈串＋從噴泉頂拉到外圈的八條放射燈串
+      const top = new T.Vector3(ic.x, 1.05, ic.z);
+      for (let k = 0; k < 72; k++) { const a = k / 72 * PI * 2; pts.push(ic.x + Math.cos(a) * (plazaR + 0.04), 0.42 + 0.03 * Math.sin(k * 0.9), ic.z + Math.sin(a) * (plazaR + 0.04)); }
+      for (let r = 0; r < 8; r++) { const a = r / 8 * PI * 2 + PI / 8, e = new T.Vector3(ic.x + Math.cos(a) * (plazaR + 0.04), 0.42, ic.z + Math.sin(a) * (plazaR + 0.04)); for (let k = 1; k < 12; k++) { const u = k / 12, q = top.clone().lerp(e, u); q.y -= Math.sin(u * PI) * 0.12; pts.push(q.x, q.y, q.z); } }
+    }
+    // 環城道路：沿內側路緣一串燈
+    const seen2 = new Set();
+    for (const e of edges) {
+      const k2 = [e.a, e.b].sort().join('|'); if (seen2.has(k2)) continue; seen2.add(k2);
+      const A = L.get(e.a).road, Bv = L.get(e.b).road, d = Bv.clone().sub(A); if (d.length() > 3.5) continue;
+      const side = new T.Vector3(d.z, 0, -d.x).normalize(); const mid = A.clone().add(Bv).multiplyScalar(0.5); if (side.dot(mid) > 0) side.negate();
+      for (let k = 0; k < 5; k++) { const u = k / 5, q = A.clone().lerp(Bv, u).addScaledVector(side, ROAD_W / 2 + 0.05); pts.push(q.x, 0.3 + 0.05 * Math.abs(Math.sin(u * PI)), q.z); }
+    }
+    const bulbs = particles(pts.length / 3, '#ffc98a', 0.42, { add: true }); bulbs.geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(pts), 3)); bulbs.material.opacity = 0.9; festG.add(bulbs);
   }
   let envTw = null;
   function applyEnv() {
@@ -489,7 +524,7 @@ async function mount(el, opts) {
     U.uLit.value = Math.max(mix.lit, mix.fest * 0.6, mix.rain * 0.35 + mix.fog * 0.3);
     U.uSnow.value = mix.snow; U.uBloom.value = mix.bloom; U.uAutumn.value = mix.autumn; U.uNight.value = mix.night + mix.dusk * 0.4; U.uWet.value = mix.rain;
     lampL.intensity = (mix.night * 6 + mix.dusk * 2) * (Q().tier === 'low' ? 0 : 1); lampL.position.set(ic.x, 2.4, ic.z);
-    halos.material.opacity = clamp(U.uLit.value * 1.2, 0, 0.9);
+    halos.material.opacity = clamp(U.uLit.value * 1.2, 0, 0.9); bglow.material.opacity = clamp((U.uLit.value - 0.3) * 1.1, 0, 0.75);
     snowP.material.opacity = mix.snow * 0.95; rainP.material.opacity = mix.rain * 0.55; petalP.material.opacity = mix.fest * 0.9;
     festG.visible = mix.fest > 0.02;
     festG.traverse((o) => { if (o.isPoints) o.material.opacity = mix.fest; });
@@ -521,7 +556,7 @@ async function mount(el, opts) {
     if (fly) { fly.t += dt; const k = Math.min(1, fly.t / fly.dur), e = 1 - Math.pow(1 - k, 3); for (const key in fly.to) cam[key] = lerp(fly.from[key], fly.to[key], e); Object.assign(goal, cam); if (k >= 1) { const r = fly.res; fly = null; r(true); emit('camera', { mode }); } }
     else { const a = 1 - Math.exp(-10 * dt); for (const key of ['tx', 'tz', 'dist', 'polar', 'az', 'fov']) cam[key] += (goal[key] - cam[key]) * a; }
     applyCam();
-    if (++lodTick % 12 === 0 || zonesDirty()) refreshZones(false);
+    const nowT = performance.now(); if (nowT - lodTick > 350 || zonesDirty()) { lodTick = nowT; refreshZones(false); }
     // 粒子
     const fall = (p, sp, sway) => { if (p.material.opacity < 0.01) return; const a = p.geometry.attributes.position, arr = a.array; for (let i = 0; i < a.count; i++) { arr[i * 3 + 1] -= sp * dt * (0.7 + (i % 7) * 0.06); arr[i * 3] += Math.sin(t * 1.3 + i) * sway * dt; if (arr[i * 3 + 1] < baseTop) { arr[i * 3 + 1] = 3.5 + Math.random(); arr[i * 3] = lerp(bounds.x0, bounds.x1, Math.random()); arr[i * 3 + 2] = lerp(bounds.z0, bounds.z1, Math.random()); } } a.needsUpdate = true; };
     fall(snowP, 0.45, 0.25); fall(rainP, 4.5, 0); fall(petalP, 0.3, 0.5);
@@ -533,7 +568,7 @@ async function mount(el, opts) {
       a.needsUpdate = true; p.material.opacity = Math.max(0, p.userData.life);
     }
     // 標記閃動
-    if (hl.count) hlMat.opacity = 0.55 + 0.35 * Math.sin(t * 4);
+    if (hl.count) hlMat.opacity = 0.42 + 0.22 * Math.sin(t * 4);
     // 飄字
     floats.forEach((f) => { f.t += dt; const k = f.t / f.dur; const s = stage.toScreen(f.pos); f.el.style.transform = 'translate(' + s.x.toFixed(1) + 'px,' + (s.y - k * 46).toFixed(1) + 'px) translate(-50%,-100%)'; f.el.style.opacity = String(k < 0.15 ? k / 0.15 : k > 0.7 ? Math.max(0, (1 - k) / 0.3) : 1); if (k >= 1) { f.el.remove(); floats.delete(f); } });
   });
@@ -583,7 +618,7 @@ async function mount(el, opts) {
   function slotPos(id, k, n) {
     const l = L.get(id); if (!l) return new T.Vector3();
     if (n <= 1) return l.road.clone().setY(roadY + 0.008);
-    const a = (k / n) * PI * 2 + PI / 4, r = n > 4 ? 0.19 : 0.15;
+    const a = (k / n) * PI * 2 + PI / 4, r = n > 4 ? 0.23 : 0.2;
     return l.road.clone().add(new T.Vector3(Math.cos(a) * r, roadY + 0.008, Math.sin(a) * r));
   }
   function relayout(id, ms) {
@@ -595,7 +630,7 @@ async function mount(el, opts) {
     const g = BGMini.pieceMeshes(BGMini.piece(name) ? name : 'pawn/cat', { shadows: Q().shadows });
     if (!g) return new T.Group();
     g.traverse((o) => { if (o.isMesh && o.userData.fam === 'pawn') { o.material = BGMini.pawnMaterial(color); } });
-    const outer = new T.Group(); outer.add(g); outer.scale.setScalar(1.35);
+    const outer = new T.Group(); outer.add(g); outer.scale.setScalar(PS);
     return outer;
   }
   async function addPiece(pid, o) {
@@ -610,7 +645,7 @@ async function mount(el, opts) {
     pieces.set(pid, rec);
     const l = L.get(o.tileId); if (l) g.rotation.y = l.yaw + PI;
     relayout(o.tileId, 0);
-    if (!W3D.reduced) { g.scale.setScalar(0.01); tween(g.scale, [1.35, 1.35, 1.35], 420, { ease: 'outBack' }); }
+    if (!W3D.reduced) { g.scale.setScalar(0.01); tween(g.scale, [PS, PS, PS], 420, { ease: 'outBack' }); }
     return true;
   }
   function removePiece(pid) { const p = pieces.get(pid); if (!p) return false; piecesG.remove(p.group); W3D.disposeTree(p.group); pieces.delete(pid); relayout(p.tileId, 200); return true; }
@@ -625,7 +660,7 @@ async function mount(el, opts) {
     if (o.via === 'teleport' || o.hop === false && o.teleport) {
       if (!W3D.reduced) { puff(burst, g.position.clone().setY(0.2), '#bfe3ff', 0, 0.4, 0.8); await tween(g.scale, [0.01, 2.2, 0.01], 320, { ease: 'in' }); }
       const to = slotPos(p.tileId, 0, 1); g.position.copy(to);
-      if (!W3D.reduced) { puff(burst, to.clone().setY(0.2), '#bfe3ff', 0, 0.4, 0.8); await tween(g.scale, [1.35, 1.35, 1.35], 420, { ease: 'outBack' }); }
+      if (!W3D.reduced) { puff(burst, to.clone().setY(0.2), '#bfe3ff', 0, 0.4, 0.8); await tween(g.scale, [PS, PS, PS], 420, { ease: 'outBack' }); }
       p.moving = false; relayout(p.tileId, 220); return true;
     }
     const per = clamp((o.ms || steps.length * 300) / steps.length, 120, 600);
@@ -634,11 +669,11 @@ async function mount(el, opts) {
       if (d.lengthSq() > 1e-6) { const yaw = Math.atan2(d.x, d.z); const dy = Math.atan2(Math.sin(yaw - g.rotation.y), Math.cos(yaw - g.rotation.y)); g.rotation.y += dy; }
       if (W3D.reduced) { g.position.copy(b); continue; }
       const st = { k: 0 }, hgt = o.hop === false ? 0 : 0.28;
-      await tween(st, { k: 1 }, per, { ease: 'linear', onUpdate: () => { const k = st.k; g.position.set(lerp(a.x, b.x, k), lerp(a.y, b.y, k) + 4 * hgt * k * (1 - k), lerp(a.z, b.z, k)); const sq = k > 0.85 ? 1 - (k - 0.85) * 1.1 : 1; g.scale.set(1.35 * (2 - sq) * 0.5 + 0.675 * sq, 1.35 * sq, 1.35 * (2 - sq) * 0.5 + 0.675 * sq); } });
-      g.scale.setScalar(1.35);
+      await tween(st, { k: 1 }, per, { ease: 'linear', onUpdate: () => { const k = st.k; g.position.set(lerp(a.x, b.x, k), lerp(a.y, b.y, k) + 4 * hgt * k * (1 - k), lerp(a.z, b.z, k)); const sq = k > 0.85 ? 1 - (k - 0.85) * 1.1 : 1; g.scale.set(PS * (1 + (1 - sq) * 0.5), PS * sq, PS * (1 + (1 - sq) * 0.5)); } });
+      g.scale.setScalar(PS);
       if (o.onStep) try { o.onStep(id); } catch (e) { /* 略過 */ }
     }
-    if (!W3D.reduced) { const s0 = g.scale.x; await tween(g.scale, [s0 * 1.08, s0 * 0.86, s0 * 1.08], 90, { ease: 'out' }); await tween(g.scale, [1.35, 1.35, 1.35], 220, { ease: 'outBack' }); }
+    if (!W3D.reduced) { const s0 = g.scale.x; await tween(g.scale, [s0 * 1.08, s0 * 0.86, s0 * 1.08], 90, { ease: 'out' }); await tween(g.scale, [PS, PS, PS], 220, { ease: 'outBack' }); }
     p.moving = false; relayout(p.tileId, 220);
     return true;
   }
@@ -684,6 +719,7 @@ async function mount(el, opts) {
   const api = {
     stage, root, board: def,
     get mode() { return mode; },
+    get disposed() { return disposed; },
     setTile(id, patch, o) {
       const v = V.get(id); if (!v || !patch) return false;
       const animate = !(o && o.animate === false);

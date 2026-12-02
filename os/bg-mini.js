@@ -70,7 +70,7 @@ function stageOf(ref, level) {
 // ───────────────────────── 共用 uniform 與材質 ─────────────────────────
 const U = {
   uLit: { value: 0 }, uSnow: { value: 0 }, uBloom: { value: 1 }, uAutumn: { value: 0 }, uTime: { value: 0 },
-  uGlow: { value: 2.4 }, uNight: { value: 0 }, uWet: { value: 0 }
+  uGlow: { value: 1.6 }, uNight: { value: 0 }, uWet: { value: 0 }
 };
 const TEX_FAMS = ['wall', 'brick', 'stone', 'roof', 'wood'];
 const FAMS = ['wall', 'brick', 'stone', 'roof', 'wood', 'plain', 'glow', 'sign', 'glass', 'pawn'];
@@ -92,11 +92,11 @@ function family(n) {
 /** 素面家族的 [粗糙度, 金屬度, 種類]：種類 1＝花、2＝葉、3＝花樹、4＝草地、5＝土 */
 function meta(n) {
   const k = n.split('_')[0];
-  if (k === 'iron') return [0.55, 0.75, 0];
-  if (k === 'brass') return [0.32, 1, 0];
-  if (k === 'gold') return [0.22, 1, 0];
-  if (k === 'copper') return [0.42, 0.85, 0];
-  if (k === 'silver' || k === 'chrome') return [0.18, 1, 0];
+  if (k === 'iron') return [0.5, 0.45, 0];
+  if (k === 'brass') return [0.34, 0.62, 0];
+  if (k === 'gold') return [0.26, 0.66, 0];
+  if (k === 'copper') return [0.45, 0.5, 0];
+  if (k === 'silver' || k === 'chrome') return [0.2, 0.7, 0];
   if (k === 'lacquer') return [0.3, 0, 0];
   if (k === 'ceramic') return [0.22, 0, 0];
   if (k === 'felt') return [0.95, 0, 0];
@@ -145,7 +145,7 @@ function patch(mat, kind) {
         float lit = smoothstep( vLit, vLit + 0.07, uLit );
         lit *= 0.9 + 0.1 * sin( uTime * 2.1 + vLit * 61.0 );
         diffuseColor.rgb = mix( vec3( 0.075, 0.09, 0.12 ), gC * 0.3, clamp( lit, 0.0, 1.0 ) );`)
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += gC * lit * uGlow;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += gC * lit * uGlow * ( vLit < 0.05 ? 0.7 : 1.45 );')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ float sn = smoothstep( 0.6, 0.9, dot( normal, normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) ) ) * uSnow; diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.92, 0.95, 1.0 ), sn ); }');
     } else if (kind === 'sign') {
       fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float lit = smoothstep( vLit, vLit + 0.07, uLit ); totalEmissiveRadiance += diffuseColor.rgb * lit * 0.55; }');
@@ -400,6 +400,7 @@ function pieceName(node, file) {
   if (file === 'growth') { const g = Object.keys(GROWTH).find((k) => GROWTH[k] === b); return { name: 'growth/' + (g || b.toLowerCase()), key: 'lot' }; }
   return { name: file + '/' + b.toLowerCase() + lod, key: '*' };
 }
+const GLOW_COL = { emissive_window: '#ffbf6e', emissive_lamp: '#ffae55' };
 function splitPiece(node, key) {
   const fams = {}, box = new T.Box3(), tmp = new T.Box3();
   const parts = [];
@@ -410,7 +411,7 @@ function splitPiece(node, key) {
     let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     g.applyMatrix4(o.matrixWorld);
     const n = g.attributes.position.count;
-    const col = new Float32Array(n * 3), c = o.material && o.material.color ? o.material.color : new T.Color(1, 1, 1);
+    const col = new Float32Array(n * 3), c = GLOW_COL[mn] ? new T.Color(GLOW_COL[mn]) : o.material && o.material.color ? o.material.color : new T.Color(1, 1, 1);
     for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
     const out = new T.BufferGeometry();
     out.setAttribute('position', g.attributes.position); out.setAttribute('normal', g.attributes.normal); out.setAttribute('color', new T.BufferAttribute(col, 3));

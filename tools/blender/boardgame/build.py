@@ -47,7 +47,7 @@ COL = {
     'wax_blossom': '#E7B6C2', 'wax_cypress': '#2F4B35',
     'pearl_rose': '#D94F6A', 'pearl_white': '#F4EFE6', 'pearl_yellow': '#E9C55B', 'pearl_lilac': '#B58BD1', 'pearl_coral': '#E58A6A',
     'emissive_window': '#FFD9A0', 'emissive_lamp': '#FFE2B0', 'emissive_portal': '#9FD8FF',
-    'canvas_sign': '#3D4F9A', 'canvas_clock': '#F1EADB', 'canvas_poster': '#7B2030', 'canvas_books': '#6C4A3A',
+    'canvas_sign': '#3D4F9A', 'canvas_clock': '#F1EADB', 'canvas_poster': '#7B2030', 'canvas_books': '#6C4A3A', 'canvas_hang': '#3D4F9A', 'canvas_marquee': '#7B2030', 'canvas_lot': '#EFE5CF', 'canvas_street': '#2F4B3D',
     'clearGlass_green': '#DCEFE6',
     'ceramic_pawn': '#E9E2D4', 'ceramic_pawnDark': '#2A2A2E',
 }
@@ -210,7 +210,7 @@ def sign_board(w, h, mat='canvas_sign', frame='lacquer_black', depth=0.012):
     return [fr, pl]
 
 
-def hang_sign(w, h, mat='canvas_sign'):
+def hang_sign(w, h, mat='canvas_hang'):
     """牆上伸出的掛牌（鐵臂＋雙面牌），原點在牆面上的掛點、伸向 -Y。"""
     out = [bx((0.006, 0.07, 0.006), (0, -0.035, 0), 'iron_black', uv=None),
            bx((0.004, 0.004, 0.012), (0, -0.065, -0.01), 'iron_black', uv=None)]
@@ -502,7 +502,7 @@ def b_theatre(t):
     # 直立招牌（劇院一眼認得的東西）
     sz0 = z0 + (0.1, 0.2, 0.28)[t - 1]
     sh = (0.12, 0.18, 0.22)[t - 1]
-    vs = B.box('vs', (0.012, 0.05, sh), (w / 2 - 0.05, cy - d / 2 - 0.035, sz0 + sh / 2), M('canvas_sign')); B.uv_fit(vs, axis='X'); o.append(vs)
+    vs = B.box('vs', (0.012, 0.05, sh), (w / 2 - 0.05, cy - d / 2 - 0.035, sz0 + sh / 2), M('canvas_marquee')); B.uv_fit(vs, axis='X'); o.append(vs)
     o.append(bx((0.018, 0.058, sh + 0.012), (w / 2 - 0.05 + 0.0005, cy - d / 2 - 0.035, sz0 + sh / 2), 'brass_trim', uv=None))
     # 海報框
     if B.lod0():
@@ -610,6 +610,12 @@ def b_manor(t):
     o += pediment(pw + 0.05, pz + 0.016, 0.05, cy - d / 2 - 0.035, depth=0.06)
     o += facade('F', 0, cy, w, d, z0, 0, [(0, 0, door(0.075, 0.13, leaf='walnut_door', frame='marble_white', style='arch', step=False))])
     o += steps(pw + 0.04, 3, cy - d / 2 - 0.0, 0.012, 0.03)
+    # 門前的莊園名牌（石柱上的黃銅銘板）
+    for s_ in (-1, 1):
+        o.append(bx((0.03, 0.03, 0.07), (s_ * (pw / 2 + 0.06), cy - d / 2 - 0.16, 0.035), 'concrete_stone', bev=0.003))
+        o.append(ball(0.012, (s_ * (pw / 2 + 0.06), cy - d / 2 - 0.16, 0.08), 'brass_trim', 6, 4))
+    o += place(sign_board(0.1, 0.03, 'canvas_sign', 'brass_trim', 0.008), (pw / 2 + 0.06 + 0.07, cy - d / 2 - 0.16, 0.05))
+    o.append(bx((0.006, 0.006, 0.05), (pw / 2 + 0.06 + 0.07, cy - d / 2 - 0.155, 0.025), 'iron_black', uv=None))
     o += hip(w, d, z0 + h, 0.12 + 0.02 * t, 'ceramic_roofSlate', o=0.03, cy=cy)
     o.append(cornice(w, d, z0 + h - 0.02, 0, cy, 'marble_white'))
     o += chimney(-w * 0.32, cy, z0 + h + 0.03, 0.13)
@@ -652,6 +658,7 @@ def b_gallery(t):
     o += windows_row('L', 0, cy, w, d, z0, 2, 0.06, h * 0.5, h * 0.5, style='arch', frame='brass_trim', sill=False)
     o += windows_row('R', 0, cy, w, d, z0, 2, 0.06, h * 0.5, h * 0.5, style='arch', frame='brass_trim', sill=False)
     o += windows_row('B', 0, cy, w, d, z0, 2, 0.06, h * 0.5, h * 0.5, style='arch', frame='brass_trim', sill=False)
+    o += facade('F', 0, cy, w, d, z0, 0, [(0, min(h - 0.03, 0.16), sign_board(0.16, 0.026, 'canvas_sign', 'brass_trim', 0.008))])
     # 壁柱
     if B.lod0():
         for i in range(5):
@@ -861,6 +868,8 @@ def b_workshop(t):
         o += [cyl(0.006, 0.08, (sx * 0.04 - w * 0.25, cy + sy * 0.04, z0 + h + 0.07), 'iron_black', 5, uv=None) for sx in (-1, 1) for sy in (-1, 1)]
         o.append(cyl(0.06, 0.08, (-w * 0.25, cy, z0 + h + 0.15), 'oak_crate', 12))
         o.append(cyl(0.065, 0.04, (-w * 0.25, cy, z0 + h + 0.23), 'ceramic_roofSlate', 12, r2=0.0))
+    o += planter(w * 0.06, cy - d / 2 - 0.06, 0.06, 'oak_crate', 'pearl_yellow')
+    o += shrub(-w / 2 - 0.02, cy + d * 0.2, 0.04, 'wax_leafDark')
     if B.lod0():   # 木箱、桶、推車
         o.append(bx((0.045, 0.045, 0.045), (w / 2 - 0.05, cy - d / 2 - 0.08, 0.0225), 'oak_crate'))
         o.append(bx((0.035, 0.035, 0.035), (w / 2 - 0.1, cy - d / 2 - 0.07, 0.0175), 'oak_crate'))
@@ -1100,6 +1109,9 @@ def b_station(t):
         for s in (-1, 1):
             o.append(body(0.08, 0.08, h + 0.14, 'concrete_brick', z0, s * (w / 2 - 0.02), cy - d / 2 + 0.03))
             o += hip(0.08, 0.08, z0 + h + 0.14, 0.08, 'ceramic_roofSlate', o=0.01, cx=s * (w / 2 - 0.02), cy=cy - d / 2 + 0.03, ridge=0)
+    for s_ in (-1, 1):   # 月台花箱
+        o += planter(s_ * (w / 2 - 0.06), cy - d / 2 - 0.035, 0.06, 'lacquer_green', 'pearl_rose')
+        o += potted_tree(s_ * (w / 2 + 0.02), cy + 0.02, 0.08)
     # 鐵軌（地面上兩條軌道＋枕木）
     if B.lod0():
         for i in range(10):
@@ -1261,7 +1273,7 @@ def t_chest():
     # 寶箱：木箱、鐵條、弧形蓋、半開露出金光
     o.append(bx((0.24, 0.16, 0.1), (0, 0, 0.07), 'oak_crate', bev=0.006))
     lid = B.extrude_outline('ld', [(math.cos(a) * 0.08, math.sin(a) * 0.05) for a in [PI * i / 8 for i in range(9)]], 0.24, M('oak_crate'))
-    B.move(lid, rot_deg=(0, 0, 90)); B.move(lid, rot_deg=(-28, 0, 0)); B.move(lid, loc=(0, 0.02, 0.135))
+    B.move(lid, rot_deg=(0, 0, 90)); B.move(lid, loc=(0, -0.08, 0)); B.move(lid, rot_deg=(-28, 0, 0)); B.move(lid, loc=(0, 0.08, 0.12))
     B.uv_box(lid, UV); o.append(lid)
     for x in (-0.09, 0, 0.09):
         o.append(bx((0.016, 0.166, 0.104), (x, 0, 0.07), 'iron_black', uv=None))
@@ -1395,7 +1407,7 @@ def build_props():
         fb.append(ball(0.012, (x, 0.012 * (1 if i % 2 else -1) - 0.008, 0.07), ('pearl_rose', 'pearl_white', 'pearl_rose', 'pearl_lilac')[i % 4], 5, 3))
     objs.append(fin(B.join(fb, 'SM_Flowerbed')))
     # 路牌
-    sp = [cyl(0.008, 0.26, (0, 0, 0), 'iron_black', 6, uv=None)] + place(sign_board(0.14, 0.04, 'canvas_sign', 'lacquer_green'), (0.07, 0, 0.23))
+    sp = [cyl(0.008, 0.26, (0, 0, 0), 'iron_black', 6, uv=None)] + place(sign_board(0.14, 0.04, 'canvas_street', 'lacquer_green'), (0.07, 0, 0.23))
     objs.append(fin(B.join(sp, 'SM_Signpost')))
     # 灌木
     objs.append(fin(B.join(shrub(0, 0, 0.06, 'wax_leaf', 'pearl_rose', 0.8), 'SM_Bush'), 60))
@@ -1531,7 +1543,7 @@ def build_growth():
         for x in (-0.32, 0.32):
             g.append(bx((0.008, 0.56, 0.012), (x, 0.04, z), 'oak_frame', uv=None))
     g += [cyl(0.006, 0.18, (0.0, -0.26, 0), 'oak_frame', 6, uv=None)]
-    g += place(sign_board(0.16, 0.08, 'canvas_sign', 'oak_frame'), (0, -0.27, 0.17))
+    g += place(sign_board(0.16, 0.08, 'canvas_lot', 'oak_frame'), (0, -0.27, 0.17))
     for (x, y) in ((-0.2, -0.1), (0.2, 0.2), (-0.2, 0.2), (0.2, -0.1)):
         g.append(bx((0.008, 0.008, 0.05), (x, y, 0.025), 'oak_frame', uv=None))
         g.append(bx((0.012, 0.003, 0.01), (x, y - 0.005, 0.045), 'lacquer_rose', uv=None))
