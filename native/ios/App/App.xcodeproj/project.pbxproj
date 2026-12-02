@@ -7,7 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		04D6C72AEB97836DDD20A94E /* WarmthDevicePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF0C215CE841C859086E3587 /* WarmthDevicePlugin.swift */; };
+		0A7C99ABF4422E304F126BD8 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6607F05FDDC0AC88D1B7822D /* ShareViewController.swift */; };
+		156A83635C6B3C93EE02A661 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16E6B73BB1D18C2CA96A776D /* MainViewController.swift */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
+		313B21F2F8B7AF8EB6125866 /* WarmthIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21C39FE2E4C381DDE60DEA7D /* WarmthIntents.swift */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
@@ -15,10 +19,70 @@
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
+		5593327E74ABE499233D9091 /* SampleHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0FD956CF8A40F5E388E5678 /* SampleHandler.swift */; };
+		602D39998D5EBF2481BFAE31 /* WarmthKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 332470E3A3519CAEA6DA0123 /* WarmthKit.swift */; };
+		693DF08769EA17B74A8E514C /* BroadcastSheetController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9E6BB8B2883ABDB762D1DF8 /* BroadcastSheetController.swift */; };
+		7D7D2AFC80BF4BE9F839120B /* WarmthCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3099B9681ED42400E6171A5C /* WarmthCore.swift */; };
+		9389B688CB17EFBA7A55E263 /* WarmthCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3099B9681ED42400E6171A5C /* WarmthCore.swift */; };
+		95FE7D7CF37B497B958E2DFF /* WarmthShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 44A0FA8F5240E536D84D85E4 /* WarmthShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A95F936115E0C33A86B086F1 /* WarmthBroadcast.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 28D389EF280503C24CFB0D2A /* WarmthBroadcast.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B3641F1AE5559FEA72F26A38 /* WarmthWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 54A28223520DC6D0E97D304F /* WarmthWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B68BEF4FADB415CC34C00611 /* WarmthKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 332470E3A3519CAEA6DA0123 /* WarmthKit.swift */; };
+		C57B2A098A39F4476A4442C4 /* WarmthWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = D99FAAE0C0384012A090AACA /* WarmthWidget.swift */; };
+		D287EBB22CBA85C3B148160B /* WarmthCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3099B9681ED42400E6171A5C /* WarmthCore.swift */; };
+		E21F8830F1CDF0A6845E3E9B /* WarmthCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3099B9681ED42400E6171A5C /* WarmthCore.swift */; };
+		F608C9981F880FA6216EF65A /* WarmthKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 332470E3A3519CAEA6DA0123 /* WarmthKit.swift */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		34E4DE810F352084D81C4AB4 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = BB9E8443EDE0EB3DE5B81C77;
+			remoteInfo = WarmthShare;
+		};
+		425B1F48713041BF56FCB9A2 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 897256A416DA2B67FB9951B0;
+			remoteInfo = WarmthWidget;
+		};
+		8D562DDF9049C13C158C3A9E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 2D88290C25CA458C1986E8F8;
+			remoteInfo = WarmthBroadcast;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		D26B74888A215EEE3D0F67D3 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				95FE7D7CF37B497B958E2DFF /* WarmthShare.appex in Embed Foundation Extensions */,
+				A95F936115E0C33A86B086F1 /* WarmthBroadcast.appex in Embed Foundation Extensions */,
+				B3641F1AE5559FEA72F26A38 /* WarmthWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		16E6B73BB1D18C2CA96A776D /* MainViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
+		21C39FE2E4C381DDE60DEA7D /* WarmthIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WarmthIntents.swift; sourceTree = "<group>"; };
+		28D389EF280503C24CFB0D2A /* WarmthBroadcast.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = WarmthBroadcast.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		2EAAF5E055A796C1B805E600 /* App.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
+		3099B9681ED42400E6171A5C /* WarmthCore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WarmthCore.swift; sourceTree = "<group>"; };
+		332470E3A3519CAEA6DA0123 /* WarmthKit.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WarmthKit.swift; sourceTree = "<group>"; };
+		44A0FA8F5240E536D84D85E4 /* WarmthShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = WarmthShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -27,10 +91,29 @@
 		504EC3111FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		504EC3131FED79650016851F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
+		54A28223520DC6D0E97D304F /* WarmthWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = WarmthWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		6607F05FDDC0AC88D1B7822D /* ShareViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
+		774E2205AB2AB3E162F8D98E /* WarmthBroadcast.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = WarmthBroadcast.entitlements; sourceTree = "<group>"; };
+		7A2955020E753C4477E0DCDE /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		9E47DD918B0B8DAD0198612D /* WarmthShare.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = WarmthShare.entitlements; sourceTree = "<group>"; };
+		A9A2B37019AE7F4D03CF0F49 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B0FD956CF8A40F5E388E5678 /* SampleHandler.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SampleHandler.swift; sourceTree = "<group>"; };
+		B9E6BB8B2883ABDB762D1DF8 /* BroadcastSheetController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BroadcastSheetController.swift; sourceTree = "<group>"; };
+		D99FAAE0C0384012A090AACA /* WarmthWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WarmthWidget.swift; sourceTree = "<group>"; };
+		DF0C215CE841C859086E3587 /* WarmthDevicePlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WarmthDevicePlugin.swift; sourceTree = "<group>"; };
+		DF3489CC164DA67D2273B42B /* WarmthWidget.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = WarmthWidget.entitlements; sourceTree = "<group>"; };
+		E55095A8734CBE92F7AE21FB /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		104C8EC46CF03E68773E53A3 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		504EC3011FED79650016851F /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -39,15 +122,65 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5AB207796C4CDA31EBEEE553 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F140B5EA25FED69288AA7615 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		061C526A4A76DB05E0A9C2B8 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				3099B9681ED42400E6171A5C /* WarmthCore.swift */,
+				332470E3A3519CAEA6DA0123 /* WarmthKit.swift */,
+			);
+			name = Shared;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		1E6B6CD4162671F3D23732A0 /* WarmthShare */ = {
+			isa = PBXGroup;
+			children = (
+				6607F05FDDC0AC88D1B7822D /* ShareViewController.swift */,
+				7A2955020E753C4477E0DCDE /* Info.plist */,
+				9E47DD918B0B8DAD0198612D /* WarmthShare.entitlements */,
+			);
+			name = WarmthShare;
+			path = WarmthShare;
+			sourceTree = "<group>";
+		};
+		4C7DA4FBD5F106C81833E129 /* WarmthWidget */ = {
+			isa = PBXGroup;
+			children = (
+				D99FAAE0C0384012A090AACA /* WarmthWidget.swift */,
+				A9A2B37019AE7F4D03CF0F49 /* Info.plist */,
+				DF3489CC164DA67D2273B42B /* WarmthWidget.entitlements */,
+			);
+			name = WarmthWidget;
+			path = WarmthWidget;
+			sourceTree = "<group>";
+		};
 		504EC2FB1FED79650016851F = {
 			isa = PBXGroup;
 			children = (
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
 				504EC3051FED79650016851F /* Products */,
+				061C526A4A76DB05E0A9C2B8 /* Shared */,
+				1E6B6CD4162671F3D23732A0 /* WarmthShare */,
+				7226189F83A0DE04C0A34430 /* WarmthBroadcast */,
+				4C7DA4FBD5F106C81833E129 /* WarmthWidget */,
 			);
 			sourceTree = "<group>";
 		};
@@ -55,6 +188,9 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				44A0FA8F5240E536D84D85E4 /* WarmthShare.appex */,
+				28D389EF280503C24CFB0D2A /* WarmthBroadcast.appex */,
+				54A28223520DC6D0E97D304F /* WarmthWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -70,13 +206,46 @@
 				504EC3131FED79650016851F /* Info.plist */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
+				16E6B73BB1D18C2CA96A776D /* MainViewController.swift */,
+				DF0C215CE841C859086E3587 /* WarmthDevicePlugin.swift */,
+				B9E6BB8B2883ABDB762D1DF8 /* BroadcastSheetController.swift */,
+				21C39FE2E4C381DDE60DEA7D /* WarmthIntents.swift */,
+				2EAAF5E055A796C1B805E600 /* App.entitlements */,
 			);
 			path = App;
+			sourceTree = "<group>";
+		};
+		7226189F83A0DE04C0A34430 /* WarmthBroadcast */ = {
+			isa = PBXGroup;
+			children = (
+				B0FD956CF8A40F5E388E5678 /* SampleHandler.swift */,
+				E55095A8734CBE92F7AE21FB /* Info.plist */,
+				774E2205AB2AB3E162F8D98E /* WarmthBroadcast.entitlements */,
+			);
+			name = WarmthBroadcast;
+			path = WarmthBroadcast;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		2D88290C25CA458C1986E8F8 /* WarmthBroadcast */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7A8AFB9B9D5BE0E3E94A307F /* Build configuration list for PBXNativeTarget "WarmthBroadcast" */;
+			buildPhases = (
+				8F9B29E412389E005C6032F6 /* Sources */,
+				104C8EC46CF03E68773E53A3 /* Frameworks */,
+				4BF735268B5D0E5DCA9FB69D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = WarmthBroadcast;
+			productName = WarmthBroadcast;
+			productReference = 28D389EF280503C24CFB0D2A /* WarmthBroadcast.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		504EC3031FED79650016851F /* App */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 504EC3161FED79650016851F /* Build configuration list for PBXNativeTarget "App" */;
@@ -84,10 +253,14 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				D26B74888A215EEE3D0F67D3 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				86819F1DE279603F78B9C479 /* PBXTargetDependency */,
+				598C200E1EFDAF744B86126C /* PBXTargetDependency */,
+				3A3A93E48EB92BFED63BC6F6 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -96,6 +269,40 @@
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
+		};
+		897256A416DA2B67FB9951B0 /* WarmthWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AAEA17CBF643837070AC58C3 /* Build configuration list for PBXNativeTarget "WarmthWidget" */;
+			buildPhases = (
+				9192A5A3912ED4AB851247F7 /* Sources */,
+				F140B5EA25FED69288AA7615 /* Frameworks */,
+				6BCEB4536210540A9A3A7488 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = WarmthWidget;
+			productName = WarmthWidget;
+			productReference = 54A28223520DC6D0E97D304F /* WarmthWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		BB9E8443EDE0EB3DE5B81C77 /* WarmthShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 779A01A05407B5A23466D276 /* Build configuration list for PBXNativeTarget "WarmthShare" */;
+			buildPhases = (
+				0DE653B737C55836814BCCAF /* Sources */,
+				5AB207796C4CDA31EBEEE553 /* Frameworks */,
+				800AB1648A84F0E0AB675F5C /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = WarmthShare;
+			productName = WarmthShare;
+			productReference = 44A0FA8F5240E536D84D85E4 /* WarmthShare.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -130,11 +337,21 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				BB9E8443EDE0EB3DE5B81C77 /* WarmthShare */,
+				2D88290C25CA458C1986E8F8 /* WarmthBroadcast */,
+				897256A416DA2B67FB9951B0 /* WarmthWidget */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		4BF735268B5D0E5DCA9FB69D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		504EC3021FED79650016851F /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -148,18 +365,88 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		6BCEB4536210540A9A3A7488 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		800AB1648A84F0E0AB675F5C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		0DE653B737C55836814BCCAF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0A7C99ABF4422E304F126BD8 /* ShareViewController.swift in Sources */,
+				7D7D2AFC80BF4BE9F839120B /* WarmthCore.swift in Sources */,
+				602D39998D5EBF2481BFAE31 /* WarmthKit.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		504EC3001FED79650016851F /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
+				156A83635C6B3C93EE02A661 /* MainViewController.swift in Sources */,
+				04D6C72AEB97836DDD20A94E /* WarmthDevicePlugin.swift in Sources */,
+				693DF08769EA17B74A8E514C /* BroadcastSheetController.swift in Sources */,
+				313B21F2F8B7AF8EB6125866 /* WarmthIntents.swift in Sources */,
+				E21F8830F1CDF0A6845E3E9B /* WarmthCore.swift in Sources */,
+				B68BEF4FADB415CC34C00611 /* WarmthKit.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8F9B29E412389E005C6032F6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5593327E74ABE499233D9091 /* SampleHandler.swift in Sources */,
+				9389B688CB17EFBA7A55E263 /* WarmthCore.swift in Sources */,
+				F608C9981F880FA6216EF65A /* WarmthKit.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9192A5A3912ED4AB851247F7 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C57B2A098A39F4476A4442C4 /* WarmthWidget.swift in Sources */,
+				D287EBB22CBA85C3B148160B /* WarmthCore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		3A3A93E48EB92BFED63BC6F6 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = WarmthWidget;
+			target = 897256A416DA2B67FB9951B0 /* WarmthWidget */;
+			targetProxy = 425B1F48713041BF56FCB9A2 /* PBXContainerItemProxy */;
+		};
+		598C200E1EFDAF744B86126C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = WarmthBroadcast;
+			target = 2D88290C25CA458C1986E8F8 /* WarmthBroadcast */;
+			targetProxy = 8D562DDF9049C13C158C3A9E /* PBXContainerItemProxy */;
+		};
+		86819F1DE279603F78B9C479 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = WarmthShare;
+			target = BB9E8443EDE0EB3DE5B81C77 /* WarmthShare */;
+			targetProxy = 34E4DE810F352084D81C4AB4 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		504EC30B1FED79650016851F /* Main.storyboard */ = {
@@ -181,6 +468,88 @@
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
+		0752A5A3B6B39154AC6047F4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = WarmthWidget/WarmthWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = WarmthWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.watermelon0307.warmth.Widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		2090AA0F191658E965E4B8AA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = WarmthShare/WarmthShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = WarmthShare/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.watermelon0307.warmth.Share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		3506FEBB4382CDBCBD7273F8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = WarmthBroadcast/WarmthBroadcast.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = WarmthBroadcast/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.watermelon0307.warmth.Broadcast;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		504EC3141FED79650016851F /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 958DCC722DB07C7200EA8C5F /* debug.xcconfig */;
@@ -230,7 +599,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				MTL_ENABLE_DEBUG_INFO = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
@@ -281,7 +650,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -295,10 +664,11 @@
 			baseConfigurationReference = 958DCC722DB07C7200EA8C5F /* debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = App/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -317,10 +687,11 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = App/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -331,6 +702,89 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		74DF8FC67D0FA441BAC9E764 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = WarmthWidget/WarmthWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = WarmthWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.watermelon0307.warmth.Widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		AB5E8B4E4BD014FA99CB9134 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = WarmthShare/WarmthShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = WarmthShare/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.watermelon0307.warmth.Share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		CCBB68C9EF2E49806858793C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = WarmthBroadcast/WarmthBroadcast.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = WarmthBroadcast/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.watermelon0307.warmth.Broadcast;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;
 		};
@@ -351,6 +805,33 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		779A01A05407B5A23466D276 /* Build configuration list for PBXNativeTarget "WarmthShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2090AA0F191658E965E4B8AA /* Release */,
+				AB5E8B4E4BD014FA99CB9134 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7A8AFB9B9D5BE0E3E94A307F /* Build configuration list for PBXNativeTarget "WarmthBroadcast" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CCBB68C9EF2E49806858793C /* Release */,
+				3506FEBB4382CDBCBD7273F8 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AAEA17CBF643837070AC58C3 /* Build configuration list for PBXNativeTarget "WarmthWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				74DF8FC67D0FA441BAC9E764 /* Release */,
+				0752A5A3B6B39154AC6047F4 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
