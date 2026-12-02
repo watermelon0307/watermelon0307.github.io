@@ -521,8 +521,6 @@
     abox.className = 'gc';
     abox.style.cssText = 'border-radius:24px;overflow:hidden';
     abox.innerHTML =
-      row('voice', T('set.voice', '語音'), T('set.voice.sub', '語音辨識、麥克風測試、每個角色的聲音'), ['#B6C7F2', '#7C8FD0'], 'M12 3.5a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v3.5') + '<div class="dv"></div>' +
-      row('ring', T('set.ring', '鈴聲'), T('set.ring.sub', '打給 TA 時的回鈴、TA 打來的鈴聲，也可以用自己的音檔'), ['#FFC9A8', '#E58A8A'], 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2 2 0 0 0 4 0') + '<div class="dv"></div>' +
       row('phone', T('set.phone', 'TA 與手機'), T('set.phone.sub', '讓 TA 幫你操作或鎖住餘溫裡的手機、夜間門禁（預設關閉）'), ['#A8E6D8', '#4C9BD8'], 'M7.5 3.5h9v17h-9zM11 17.5h2M10 7.5h4') + '<div class="dv"></div>' +
       row('lang', T('lang.name', '語言'), (I18 ? I18.labelOf(I18.lang()) + ' · ' : '') + T('lang.sub', '介面語言（接進多語的畫面會跟著切換）'), ['#8FD3FF', '#6F8BFF'], 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.5 12h17M12 3.5c2.5 2.3 3.8 5.3 3.8 8.5S14.5 18.2 12 20.5M12 3.5C9.5 5.8 8.2 8.8 8.2 12s1.3 6.2 3.8 8.5') + '<div class="dv"></div>' +
       row('logout', T('settings.logout', '退出登入'), T('settings.logout.sub', '登出這個帳號，回到登入畫面'), ['#C0C7D6', '#7E8AA6'], 'M15 4.5H6.5v15H15M10 12h9M16 8.5 19.5 12 16 15.5');
@@ -544,8 +542,6 @@
         W.toast(nx === 'veil' ? T('set.trans.on', '已換成光幕轉場') : nx === 'classic' ? T('set.trans.off', '已換成經典轉場') : T('set.trans.noned', '已關閉轉場動畫'));
         return;
       }
-      if (id === 'voice') { W.go('Voice.html', b); return; }
-      if (id === 'ring') { W.go('Voice.html#ring', b); return; }
       if (id === 'phone') { W.go('PhoneAgent.html', b); return; }
       if (id === 'fav') { W.go('Favorites.html', b); return; }
       if (id === 'read') { W.go('Read.html', b); return; }

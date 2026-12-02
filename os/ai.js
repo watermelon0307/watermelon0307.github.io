@@ -6,7 +6,7 @@
    模型名稱也換成那邊的寫法（Ollama 標籤或 Hugging Face 名稱）。VL2 Ollama 沒有收錄，只能自架。
    豆包：火山方舟（中國大陸）與 BytePlus ModelArk（國際站，台灣可以註冊），也可以填自己建立的接入點 ID（ep-…）。
    圖示是原創的（不是各家的官方 logo）；每一家都可以換成自己的圖片，存在這台裝置的 localStorage warmth.ai.icons。
-   另外兩區：TA 傳的照片（OpenAI Images 相容服務）、聲音克隆的金鑰。 */
+   另外一區：TA 傳的照片（OpenAI Images 相容服務）。聲音的金鑰在「設定 → 聲音與通話 → 聲音服務」（Voice.html#services），這裡只留一列連過去。 */
 (function () {
   'use strict';
   var W = window.WOS;
@@ -251,14 +251,9 @@
         field('im-base', '服務網址', im.baseUrl, 'https://api.openai.com/v1', 'url') + field('im-key', 'API Key', im.apiKey, '', 'text', true) + field('im-model', '模型', im.model, 'gpt-image-1') +
         '<div class="row2"><button type="button" class="btn" data-act="im-test">測試生成一張</button><button type="button" class="btn p" data-act="im-save">儲存</button></div><div id="im-res" aria-live="polite"></div></div>';
     } else h += '<div class="gc empty">讀不到照片設定。</div>';
-    // 聲音
-    var vo = data.voice;
-    h += sec('聲音克隆（選填）', 'VOICE');
-    if (vo) {
-      h += '<div class="gc form">' + field('vo-el', 'ElevenLabs API Key' + (vo.env && vo.env.elevenlabs ? '<em>（伺服器已設定）</em>' : ''), vo.elevenlabsKey, '', 'text', true) +
-        field('vo-fish', 'Fish Audio API Key<em>中文聲音效果好</em>' + (vo.env && vo.env.fish ? '<em>（伺服器已設定）</em>' : ''), vo.fishKey, '', 'text', true) +
-        '<button type="button" class="btn p block" style="margin-top:14px" data-act="vo-save">儲存</button></div>';
-    } else h += '<div class="gc empty">讀不到聲音設定。</div>';
+    // 聲音：金鑰搬到「設定 → 聲音與通話 → 聲音服務」（那裡可以連接、更換、移除，也能用名字挑聲音）；這裡只留一條路過去
+    h += sec('聲音', 'VOICE');
+    h += '<div class="gc list"><button type="button" class="prow" data-act="go-voice"><span class="t"><b>聲音服務</b><span class="s">ElevenLabs、Fish Audio 的金鑰改在「聲音與通話」設定</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>';
     // 圖片文字辨識（OCR）：先用後端（金鑰在 Supabase，瀏覽器拿不到）；後端不能用時才用這台裝置的金鑰或內建辨識
     var OC = window.WarmthOCR, oc = OC ? OC.config() : { key: '', mode: 'auto' };
     var OCM = [['auto', '自動', '建議'], ['server', '只用後端', ''], ['key', '這台裝置的金鑰', ''], ['local', '離線辨識', '較慢']];
@@ -622,9 +617,7 @@
         paintOcrServer();
       }).catch(function (er) { resO.innerHTML = '<div class="result bad">' + esc(er && er.message || '辨識失敗') + '</div>'; paintOcrServer(); });
     }
-    else if (a === 'vo-save') {
-      api('/api/settings/voice', { method: 'PUT', body: { elevenlabsKey: $('#vo-el').value, fishKey: $('#vo-fish').value } }).then(function () { toast('已儲存聲音克隆的金鑰'); bump(); return load(); }).catch(function (er) { toast(er.message); });
-    }
+    else if (a === 'go-voice') W.go('Voice.html#services', b);
   });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
