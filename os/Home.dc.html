@@ -52,6 +52,8 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
 @keyframes dot{0%,60%,100%{opacity:.25}30%{opacity:1}}
 @keyframes bob{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-4px) rotate(-3deg)}}
 @keyframes tw{0%,100%{opacity:.2}50%{opacity:1}}
+/* 來電層藏著的時候（visibility:hidden）裡面的漂浮、呼吸動畫也停（Safari 會照跑看不見的動畫） */
+#cvroot[style*="visibility: hidden"] *,#cvroot[style*="visibility:hidden"] *{animation-play-state:paused!important}
 @keyframes jig{0%{transform:rotate(-1.6deg)}50%{transform:rotate(1.6deg) translateY(-.6px)}100%{transform:rotate(-1.6deg)}}
 @keyframes popin{from{transform:scale(0)}to{transform:scale(1)}}
 @keyframes drift{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(18px,-14px) scale(1.08)}}
@@ -3737,5 +3739,36 @@ class Component extends DCLogic {
 }
 </script>
 
+<script>
+/* 主畫面的小裝飾（三顆閃爍的星星 .tw、晃動的信封 .bob）：主畫面閒著不動時，這幾個 2–3px 的小動畫會讓整個畫面
+   （含所有圖示的毛玻璃）每秒重新合成幾十次，平板上主畫面又常駐，等於一直在耗電、發熱。
+   改成「有動靜才動」：剛回到主畫面、被點、從背景回來後動 12 秒（約三輪），之後定格——
+   星星在其中一顆最亮的那一刻一起停（彼此錯開的節奏保留），信封晃回原本的角度才停，不會半路卡住；再碰一下就接著動。減少動態的既有行為不變。 */
+(function () {
+  var AMB = 12000, until = 0, T = 0, T2 = 0;
+  var all = function (sel, f) { var l = document.querySelectorAll(sel); for (var i = 0; i < l.length; i++) f(l[i]); };
+  var pause = function (e) { e.style.animationPlayState = 'paused'; };
+  function wake() {
+    until = Date.now() + AMB;
+    clearTimeout(T); clearTimeout(T2);
+    all('.tw,.bob', function (e) { if (e.style.animationPlayState) e.style.animationPlayState = ''; });
+    T = setTimeout(settle, AMB);
+  }
+  // 三顆星一起「定格」（彼此錯開的節奏保留下來，再動時接著閃），挑第一顆剛好最亮的那一刻
+  function settle() {
+    var t = document.querySelector('.tw'), a = t && t.getAnimations ? t.getAnimations()[0] : null, wait = 0;
+    if (a && a.currentTime != null) wait = ((1700 - a.currentTime % 3400) + 3400) % 3400;
+    T2 = setTimeout(function () { if (Date.now() >= until) all('.tw', pause); }, wait);
+  }
+  document.addEventListener('animationiteration', function (ev) {   // 信封晃完這一輪（回到原本的角度）才停
+    if (ev.animationName === 'bob' && Date.now() >= until && ev.target && ev.target.style) pause(ev.target);
+  }, true);
+  document.addEventListener('pointerdown', wake, true);
+  document.addEventListener('wos:shown', wake);
+  document.addEventListener('wos:uncovered', wake);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) wake(); });
+  wake();
+})();
+</script>
 
 </body></html>
