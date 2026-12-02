@@ -222,8 +222,13 @@
       if (!ID.test(key)) throw fail('FIELD', '數值名稱只能用小寫英數字與底線');
       t.props = t.props || {};
       if (value === null || value === undefined) { delete t.props[key]; return; }
-      if (Array.isArray(value)) { if (!value.length || value.length > 11 || !value.every(function (x) { return Number.isInteger(x) && x >= 0 && x <= 9999999; })) throw fail('RANGE', '依等級的數值要是 1…11 個非負整數'); t.props[key] = value.slice(); return; }
-      if (!Number.isInteger(value) || value < 0 || value > 9999999) throw fail('RANGE', '要是 0 以上的整數');
+      if (Array.isArray(value)) {
+        if (value.some(function (x) { return Number.isInteger(x) && x > 9999999; })) throw fail('RANGE', '最多 9,999,999');
+        if (!value.length || value.length > 11 || !value.every(function (x) { return Number.isInteger(x) && x >= 0; })) throw fail('RANGE', '要是 0 以上的整數');
+        t.props[key] = value.slice(); return;
+      }
+      if (Number.isInteger(value) && value > 9999999) throw fail('RANGE', '最多 9,999,999');
+      if (!Number.isInteger(value) || value < 0) throw fail('RANGE', '要是 0 以上的整數');
       t.props[key] = value;
     },
     cardAdd: function (p, base) {
@@ -778,16 +783,34 @@
     r._seatGames = {}; if (r.stats.finished) r._seatGames[nSeats] = 1;
     return r;
   }
-  /** 把凍結版本登錄成俱樂部可以開桌的遊戲（俱樂部頁載入本檔與規則引擎後呼叫）→ Promise<[gameId]> */
+  /** 把凍結版本登錄成俱樂部可以開桌的遊戲（俱樂部頁載入本檔與規則引擎後呼叫）→ Promise<[gameId]>
+   *  每份企劃最新的版本：遊戲庫可以開新桌。比較舊、但還有存檔（進行中或已結束）引用的版本：也登錄，標 archived——
+   *  遊戲庫不列，但房間可以續玩、可以重播（凍結的承諾：之後再改企劃，不會改到用這一版開的對局與存檔）。 */
   function registerVersions(store, rules, BG) {
     if (!store || !rules || !BG) return Promise.resolve([]);
-    return store.projects.list().then(function (list) {
-      return Promise.all((list || []).filter(function (p) { return p.published > 0; }).map(function (p) {
-        return store.versions.get(p.id + '@' + p.published).then(function (v) {
+    var ml = store.matches && typeof store.matches.list === 'function' ? store.matches.list({}) : Promise.resolve([]);
+    return Promise.all([store.projects.list(), ml]).then(function (r) {
+      var list = r[0] || [], saved = {}, want = [];
+      (r[1] || []).forEach(function (m) { if (m && /\.v\d+$/.test(m.gameId || '')) saved[m.gameId] = 1; });
+      list.forEach(function (p) {
+        for (var n = 1; n <= (p.published | 0); n++) {
+          var gid = gameIdFor(p.id, n), latest = n === p.published;
+          if (latest || saved[gid]) want.push({ pid: p.id, n: n, gid: gid, latest: latest });
+          delete saved[gid];
+        }
+      });
+      // 企劃已經刪掉、但還有存檔的版本：用 gameId 反推（版本表不會跟著企劃刪）
+      Object.keys(saved).forEach(function (gid) { var mm = /^(.*)\.v(\d+)$/.exec(gid); if (mm) want.push({ pid: mm[1], n: +mm[2], gid: gid, latest: false }); });
+      return Promise.all(want.map(function (w) {
+        var have = BG.games.get(w.gid);
+        if (have) {
+          var arch = !!(have.extra && have.extra.archived);
+          if (arch === w.latest) try { BG.games.attach(w.gid, { extra: { archived: !w.latest } }); } catch (e) { /* 略過 */ }
+          return w.gid;
+        }
+        return store.versions.get(w.pid + '@' + w.n).then(function (v) {
           if (!v || !v.data) return null;
-          var gid = gameIdFor(p.id, v.n);
-          if (BG.games.get(gid)) return gid;
-          try { rules.register(asGame(v.data, gid, v.name + ' v' + v.n)); return gid; } catch (e) { return null; }
+          try { rules.register(asGame(v.data, w.gid, v.name + ' v' + v.n), { archived: !w.latest }); return w.gid; } catch (e) { return null; }
         });
       }));
     }).then(function (ids) { return ids.filter(Boolean); });

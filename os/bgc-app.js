@@ -61,7 +61,8 @@
   }
   function matchRows(all) {
     if (!S()) return Promise.resolve([]);
-    return S().matches.list(all ? {} : { status: ['RUNNING', 'PAUSED'] }).then(function (l) { return (l || []).sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); }); });
+    // 工坊的試玩局（gameId 含 .draft-）不算房間：試玩不留存檔，舊版本留下的也不列
+    return S().matches.list(all ? {} : { status: ['RUNNING', 'PAUSED'] }).then(function (l) { return (l || []).filter(function (m) { return !/\.draft-/.test(m.gameId || ''); }).sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); }); });
   }
   function draftRow() {
     var d = room.draft(); if (!d) return null;
@@ -87,7 +88,8 @@
       act = '<button type="button" class="bgc-go" data-a="draft">繼續設定</button><button type="button" class="bgc-x" data-a="del-draft" aria-label="刪除草稿">' + icon('trash') + '</button>';
     } else {
       var m = r.m, cur = (m.current || [])[0], curName = cur && (m.seats || []).filter(function (s) { return s.seatId === cur; })[0];
-      var info = m.status === 'COMPLETED' ? (m.result && m.result.winners && m.result.winners.length ? nameOfSeat(m, m.result.winners[0]) + ' 贏' : '和局') : (curName ? '輪到 ' + curName.name : '');
+      var rs = m.result || {}, forced = rs.forced || rs.reason === 'RESIGNED' || rs.reason === 'ABANDONED';
+      var info = m.status === 'COMPLETED' ? (forced ? (rs.reason === 'RESIGNED' ? '認輸・不計勝負' : '中途結束・不計勝負') : rs.winners && rs.winners.length ? nameOfSeat(m, rs.winners[0]) + ' 贏' : '和局') : (curName ? '輪到 ' + curName.name : '');
       sub = seatFaces(m.seats) + statusHTML(m.status) + '<span>' + esc([info, (m.accepted || 0) + ' 手', u.ago(m.updatedAt)].filter(Boolean).join('・')) + '</span>';
       var canPlay = BG.games.get(m.gameId) && root.BGPlay;
       if (m.status === 'RUNNING' || m.status === 'PAUSED') act = canPlay ? '<button type="button" class="bgc-go" data-a="resume" data-id="' + esc(m.id) + '" data-game="' + esc(m.gameId) + '">繼續' + icon('chevron') + '</button>' : U.tag('building', '暫時不能續玩');
@@ -305,7 +307,7 @@
 
   // ═════════════ 工坊分頁 ═════════════
   function renderWorkshop() {
-    var tpl = BG.games.list().filter(function (g) { return g.source === 'project'; });
+    var tpl = BG.games.list().filter(function (g) { return g.source === 'project' && !(g.extra && g.extra.archived); });
     var tplOnly = tpl.filter(function (g) { return !isVersion(g.manifest.id); }), vers = tpl.filter(function (g) { return isVersion(g.manifest.id); });
     var ok = function () { return '<span class="bgc-ok">' + icon('check') + '可以用</span>'; };
     var items = [

@@ -1294,7 +1294,7 @@
       seatNames: (P.seats.list || []).map(function (s) { return s.name; }),
       blurb: P.manifest.blurb || '', rules: (P.meta && Array.isArray(P.meta.howto) ? P.meta.howto : []).map(function (r) { return { title: String(r.title || ''), text: String(r.text || '') }; }),
       mountTable: typeof extra.mountTable === 'function' ? extra.mountTable : undefined,
-      extra: { project: P, projectHash: ad.compiled.hash, templateId: P.meta && P.meta.templateId || null }
+      extra: { project: P, projectHash: ad.compiled.hash, templateId: P.meta && P.meta.templateId || null, archived: !!extra.archived }
     });
   }
 

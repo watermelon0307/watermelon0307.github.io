@@ -300,7 +300,8 @@
     var ul = el0.querySelector('#bgw-vlist'); if (!ul) return;
     if (!vs.length) { ul.innerHTML = '<li class="bgw-empty-row"><span>還沒有凍結過。凍結＝把現在這份存成一個不會再變的版本，之後開的對局都照它跑。</span></li>'; return; }
     ul.innerHTML = vs.map(function (v) {
-      return '<li><span class="bgw-vbadge">v' + v.n + '</span><div class="bg-row-main"><b>' + esc(v.note || v.name) + '</b><span>規則雜湊 ' + esc(String(v.hash).slice(0, 8)) + '・俱樂部開桌' + '</span></div>' + U.tag('building', '接上俱樂部製作中') +
+      var latest = v.n === vs[0].n;
+      return '<li><span class="bgw-vbadge">v' + v.n + '</span><div class="bg-row-main"><b>' + esc(v.note || v.name) + '</b><span>' + esc(when(v.createdAt)) + '・' + (latest ? '俱樂部可以用這一版開新桌' : '留給用這一版開的對局：續玩、重播') + '</span></div>' + (latest ? U.tag('playable', '可以開桌') : '') +
         '<button type="button" class="bg-ic" data-a="export-v" data-v="' + esc(v.id) + '" aria-label="匯出 v' + v.n + ' 的檔案">' + icon('export') + '</button></li>';
     }).join('');
   }
@@ -412,10 +413,17 @@
       foot: '<button type="button" class="bg-btn is-ghost" data-close>取消</button><button type="button" class="bg-btn is-primary" id="bgw-pub-ok">' + icon('lock') + '凍結</button>' });
     d.foot.querySelector('#bgw-pub-ok').addEventListener('click', function () {
       var note = d.body.querySelector('#bgw-vnote').value;
-      app.save().then(function () { return S().versions.publish(app.rec.id, root.BGEngine.hashOf(app.H.project), note); }).then(function (ver) {
+      var btn = d.foot.querySelector('#bgw-pub-ok'); if (btn.disabled) return; btn.disabled = true;
+      // 先存；存不進去就不凍結（版本是從裝置上存好的企劃複製的，雜湊也要照存好的那一份算）
+      app.save().then(function (ok) {
+        if (!ok) return { fail: '企劃存不進這台裝置，所以沒有凍結。等「已存」出現再試一次。' };
+        if (app.H.dirty()) return { fail: '還有剛改的東西在存，等「已存」出現再凍結。' };
+        return S().versions.publish(app.rec.id, root.BGEngine.hashOf(app.H.peek()), note);
+      }).then(function (ver) {
         d.close();
+        if (ver && ver.fail) { app.toast(ver.fail, 'error'); return; }
         if (!ver) { app.toast('凍結失敗：存不進這台裝置。', 'error'); return; }
-        app.rec.published = ver.n; app.toast('已凍結 v' + ver.n + '（規則雜湊 ' + ver.hash.slice(0, 8) + '），俱樂部的遊戲庫可以用這一版開桌'); render();
+        app.rec.published = ver.n; app.toast('已凍結第 ' + ver.n + ' 版。俱樂部的遊戲庫可以用這一版開桌'); render();
         // 通知同一台裝置上開著的俱樂部頁：有新的凍結版本（俱樂部收到就登錄成遊戲）
         try { if (root.BroadcastChannel) { var bc = new root.BroadcastChannel('warmth-boardgame'); bc.postMessage({ type: 'version:published', projectId: app.rec.id, n: ver.n }); bc.close(); } } catch (e) { /* 舊瀏覽器：俱樂部回到前景時也會再查一次 */ }
       });

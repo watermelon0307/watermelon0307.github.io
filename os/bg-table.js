@@ -541,6 +541,7 @@
       function ctlr() { var s = (obs.seats || []).filter(function (x) { return x.seatId === me; })[0]; return s ? s.controller : null; }
       function mineTurn() { return !!me && !obs.over && !obs.paused && ctlr() === 'human' && cur.count > 0; }
       function refreshLegal() {
+        busyAct = false;
         legalList = me ? (port.legal().actions || []) : [];
         cur = plan(ctlr() === 'human' ? legalList : [], obs, me);
         var tids = Object.keys(cur.tiles);
@@ -716,7 +717,9 @@
           });
         }
         Q.push({ type: '__COMMIT' });
-        busyAct = false; tray.hidden = true; b.clearHighlight();
+        // 局面變了：舊的合法行動全部作廢（連點同一格的第二下、3D 點選、2D 地圖都不能再拿舊的 id 送出）。
+        // busyAct 留到佇列演完、refreshLegal 拿到新的合法行動才放開。
+        legalList = []; cur = plan([], obs, me); tray.hidden = true; b.clearHighlight();
         pump();
       });
       function pump() {

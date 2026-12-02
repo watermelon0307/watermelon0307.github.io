@@ -480,7 +480,7 @@ export function mount(container, port, ctx) {
 
   return {
     park() { stage.stop(); },
-    unpark() { stage.start(); refresh(false); },
+    unpark() { if (!show2d) stage.start(); refresh(false); },
     resize() { stage.resize(); fit(false); draw2d(); },
     speed(x) { speed = x || 1; },
     view2d: set2d,

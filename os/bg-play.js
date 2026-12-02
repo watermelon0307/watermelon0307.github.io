@@ -158,7 +158,7 @@
         });
         if (!seats.length) seats = E.seats(M.minSeats).map(function (s, i) { return { seatId: s.seatId, name: entry.seatNames ? entry.seatNames[i] : s.seatId, controller: 'bot', difficulty: 'normal' }; });
         seats.forEach(function (s) { if (s.ownerId === undefined) delete s.ownerId; });
-        match = E.create(adapter, { seed: opts.seed || (S() ? S().id('seed') : 'seed-' + Math.floor(Math.random() * 1e9)), seats: seats, options: entry.cleanOptions(opts.options || {}), matchId: S() ? S().id('m') : undefined, meta: { title: opts.title || M.name } });
+        match = E.create(adapter, { seed: opts.seed != null && opts.seed !== '' ? opts.seed : (S() ? S().id('seed') : 'seed-' + Math.floor(Math.random() * 1e9)), seats: seats, options: entry.cleanOptions(opts.options || {}), matchId: S() ? S().id('m') : undefined, meta: { title: opts.title || M.name } });
       }
       var given = {}; (opts.seats || []).forEach(function (s, i) { given[s.seatId || 's' + (i + 1)] = s; });
       match.seats().forEach(function (s) {
@@ -488,10 +488,10 @@
     }
 
     // ── 存檔 ──
-    function saveSoon() { if (!S() || !match) return; clearTimeout(saveTimer); saveTimer = later(saveNow, 120); }
+    function saveSoon() { if (!S() || !match || opts.ephemeral) return; clearTimeout(saveTimer); saveTimer = later(saveNow, 120); }
     function saveNow() {
       clearTimeout(saveTimer);
-      if (!S() || !match) return Promise.resolve(null);
+      if (!S() || !match || opts.ephemeral) return Promise.resolve(null);   // 試玩（工坊）：不寫存檔
       return S().matches.save(match, { humanSeat: humanSeat, title: opts.title || M.name, options: opts.options || undefined, demo: AI() ? AI().state() !== 'ai' : true, mode: mode, undos: undos }).then(function (r) { B.emit('save', { matchId: match.id }); return r; });
     }
 

@@ -295,9 +295,10 @@
         if (!T.attachProject(gid) && !(root.BG.games.get(gid) || {}).mountTable) throw new Error('牌桌接不上這份企劃');
         var layer = document.createElement('div'); layer.className = 'bgw-tablelayer'; app.root.appendChild(layer);
         var n = cfg.seats.length, seats = cfg.seats.map(function (s, i) { return { seatId: 's' + (i + 1), name: i === 0 ? '你' : seatName('s' + (i + 1)), controller: i === 0 ? 'human' : 'bot', ownerId: 'user', difficulty: s.difficulty || 'normal' }; });
-        var ses = root.BGPlay.start(layer, { gameId: gid, seats: seats.slice(0, n), humanSeat: 's1', mode: 'practice', seed: String(cfg.seed), title: p.manifest.name + '（試玩）' });
+        // 種子用跟測試室同一個型別（數字）：同一個「種子 20261201」在兩邊是同一局；ephemeral＝試玩不寫進存檔
+        var ses = root.BGPlay.start(layer, { gameId: gid, seats: seats.slice(0, n), humanSeat: 's1', mode: 'practice', seed: cfg.seed, ephemeral: true, title: p.manifest.name + '（試玩）' });
         // 試玩不留存檔：離開時把這一局從對局清單拿掉（不然俱樂部的房間會出現一局續不了的草稿遊戲）
-        table = { ses: ses, layer: layer, close: function () { var mid = ses.matchId; try { ses.dispose(); } catch (e) { /* 略過 */ } layer.remove(); table = null; if (mid && root.BGStore) [600, 2500].forEach(function (ms) { setTimeout(function () { root.BGStore.matches.remove(mid); }, ms); }); } };
+        table = { ses: ses, layer: layer, close: function () { var mid = ses.matchId; try { ses.dispose(); } catch (e) { /* 略過 */ } layer.remove(); table = null; if (mid && root.BGStore) root.BGStore.matches.remove(mid); } };
         ses.on('exit', function () { if (table) table.close(); });
         return;
       } catch (e) { app.toast('3D 牌桌開不起來：' + String(e.message || e).slice(0, 80) + '。先用下面的 2D 地圖試玩。', 'error'); }

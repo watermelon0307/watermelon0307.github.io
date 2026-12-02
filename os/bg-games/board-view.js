@@ -449,11 +449,13 @@ export function mount(container, port, ctx) {
   function refocus() { const el = flat.querySelector('[data-k="' + focusKey + '"]'); if (el) el.focus(); }
 
   sync();
-  if (!stage) draw2d();
+  if (!stage || show2d) draw2d();
+  // 一開始就是 2D（上次選了 2D、或重播）：3D 不要在不透明的平面圖後面每幀畫
+  if (stage && show2d) stage.stop();
 
   return {
     park() { if (stage) stage.stop(); },
-    unpark() { if (stage) stage.start(); sync(); },
+    unpark() { if (stage && !show2d) stage.start(); sync(); },
     resize() { if (stage) { stage.resize(); fit(false); } draw2d(); },
     speed(x) { speed = x || 1; },
     view2d(on) { show2d = !!on || !stage; flat.hidden = !show2d; if (stage) { if (show2d) stage.stop(); else { stage.start(); sync(); } } if (show2d) draw2d(); },

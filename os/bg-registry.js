@@ -153,7 +153,8 @@
     list: function (q) {
       q = q || {};
       var ids = entryOrder.slice();
-      order.forEach(function (id) { if (ids.indexOf(id) < 0) ids.push(id); });
+      // archived（工坊比較舊的凍結版本）：只為了續玩與重播而登錄，遊戲庫不列
+      order.forEach(function (id) { if (ids.indexOf(id) < 0 && !(games[id].extra && games[id].extra.archived)) ids.push(id); });
       return ids.map(C.get).filter(function (e) { return e && (!q.category || e.category === q.category) && (!q.status || e.status === q.status); });
     },
     get: function (id) {

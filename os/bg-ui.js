@@ -247,6 +247,19 @@
       else if (root.history && root.history.length > 1) root.history.back();
     }
     rootEl.addEventListener('click', function (e) { var b = e.target.closest('[data-a="exit"]'); if (b && rootEl.contains(b)) back(); });
+    // 外殼的返回（WarmthOS.back：外殼返回鍵、回到上一頁）會先問 WOS.handleBack：跟頁內左上的返回鍵一樣一步一步退
+    // （先關抽屜、再退出牌桌／精靈的子畫面），頁面沒有東西可退時才讓外殼把整頁收掉。
+    if (W && typeof W.handleBack === 'function' && !W.__bgBack) {
+      var orig = W.handleBack;
+      try {
+        W.handleBack = function () {
+          if (orig.apply(this, arguments)) return true;
+          if (drawer.closeTop()) return true;
+          return typeof o.onBack === 'function' && o.onBack() === true;
+        };
+        W.__bgBack = true;
+      } catch (e) { /* 唯讀就算了：頁內返回鍵照樣可以用 */ }
+    }
     // 停放：外殼在 window 發 wos:park／wos:unpark，在 document 發 wos:hidden／wos:shown；兩種都接，回呼只叫一次
     var parked = false;
     function park() { if (parked) return; parked = true; if (typeof o.onPark === 'function') o.onPark(); }

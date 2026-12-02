@@ -290,7 +290,7 @@
   function hint(t) { var h = el.querySelector('#bgw-ghint'); if (h) { h.textContent = t || ''; h.classList.toggle('is-on', !!t); } }
 
   function bindGraph() {
-    var box = G.box, ptrs = {}, mode = null, start = null, moved = false, dragId = null, dragFrom = null, pinch0 = null;
+    var box = G.box, ptrs = {}, mode = null, start = null, moved = false, dragId = null, dragFrom = null, pinch0 = null, downWire = null;
     box.addEventListener('pointerdown', function (e) {
       if (e.target.closest('.bgw-gtools')) return;
       try { box.setPointerCapture(e.pointerId); } catch (x) { /* 略過 */ }
@@ -302,6 +302,9 @@
       if (port) { mode = 'wire'; dragFrom = { node: port.getAttribute('data-from'), port: port.getAttribute('data-port') }; }
       else if (head || node) { mode = 'node'; dragId = (head || node).getAttribute('data-drag') || node.getAttribute('data-node-id'); dragFrom = { x: G.pos[dragId][0], y: G.pos[dragId][1] }; }
       else mode = 'pan', dragFrom = { x: cam.x, y: cam.y };
+      // 按下時就記住點到哪一條線：setPointerCapture 之後 pointerup 的 target 會變成圖框本身
+      var wg = mode === 'pan' && e.target.closest && e.target.closest('.bgw-wire'), wh = wg && wg.querySelector('.bgw-wire-hit');
+      downWire = wh ? { from: wh.getAttribute('data-edge-from'), port: wh.getAttribute('data-edge-port') } : null;
     });
     box.addEventListener('pointermove', function (e) {
       if (!ptrs[e.pointerId]) return;
@@ -342,11 +345,10 @@
         if (moved) { var over = doc.elementFromPoint(e.clientX, e.clientY), tn = over && over.closest('.bgw-node'); if (tn) connect(dragFrom, tn.getAttribute('data-node-id')); else hint('線放在空白處：沒有接上。'); }
         else arm(dragFrom);
       } else if (mode === 'pan' && !moved) {
-        var hit = e.target.closest && e.target.closest('.bgw-wire-hit');
-        if (hit) { selEdge = { from: hit.getAttribute('data-edge-from'), port: hit.getAttribute('data-edge-port') }; sel = null; armed = null; drawWires(); markSel(); inspector(); }
+        if (downWire) { selEdge = downWire; sel = null; armed = null; drawWires(); markSel(); inspector(); }
         else { if (armed) { armed = null; hint(''); markPorts(); } sel = null; selEdge = null; drawWires(); markSel(); inspector(); }
       }
-      mode = null;
+      mode = null; downWire = null;
     }
     box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
     box.addEventListener('wheel', function (e) { e.preventDefault(); var pt = local(e); zoom(e.deltaY < 0 ? 1.12 : 1 / 1.12, pt[0], pt[1]); }, { passive: false });

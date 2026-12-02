@@ -220,7 +220,8 @@
   }
 
   // ───────── 事件 ─────────
-  function edit(label, fn) { var id = sel; return app.edit(label, function (q) { fn(q, id); }); }
+  // 企劃拒絕（數字超出範圍之類）：把檢查器重畫回真正的值，輸入框不要停在被拒絕的數字上
+  function edit(label, fn) { var id = sel, r = app.edit(label, function (q) { fn(q, id); }); if (r === undefined) paintInspector(); return r; }
   function onClick(e) {
     var b = e.target.closest('button'); if (!b || !el.contains(b)) return;
     var a = b.getAttribute('data-a');
@@ -258,7 +259,7 @@
     else if (f === 'districtId') edit('改分區', function (q, id) { W.ops.tile(q, id, { districtId: t.value || null }); });
     else if (f === 'blurb') edit('改地塊說明', function (q, id) { W.ops.tile(q, id, { blurb: t.value }); });
     else if (f === 'maxLevel') { var m = intOf(t.value); edit('改最高等級', function (q, id) { W.ops.tile(q, id, { maxLevel: m }); }); }
-    else if (t.hasAttribute('data-prop')) { var k = t.getAttribute('data-prop'), v = intOf(t.value); if (Number.isNaN(v)) { app.toast('要是整數', 'error'); return; } edit('改' + (t.closest('label').querySelector('span').firstChild.textContent || k), function (q, id) { W.ops.tileProp(q, id, k, v); }); }
+    else if (t.hasAttribute('data-prop')) { var k = t.getAttribute('data-prop'), v = intOf(t.value); if (Number.isNaN(v)) { app.toast('要是整數', 'error'); paintInspector(); return; } edit('改' + (t.closest('label').querySelector('span').firstChild.textContent || k), function (q, id) { W.ops.tileProp(q, id, k, v); }); }
     else if (t.hasAttribute('data-rent')) {
       var i = t.getAttribute('data-rent'), n = intOf(t.value), tl = W.model.tile(app.project(), sel), cur = tl.props && tl.props.rent;
       if (n == null || Number.isNaN(n)) { app.toast('租金要是 0 以上的整數', 'error'); paintInspector(); return; }

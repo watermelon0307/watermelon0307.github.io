@@ -102,15 +102,15 @@
       seats: [2, 6], minutes: [30, 90],
       blurb: '餘溫大富翁：薔薇夜宴、深海夢遊、新霓市三張世界地圖。現在是早期原型。',
       hint: '原型在自己的頁面裡玩；規則與 3D 微縮棋盤正在用新引擎重做。' },
-    { id: 'economy-city', category: 'economy', name: '城市開發', en: 'City building', status: 'building',
+    { id: 'economy-city', category: 'economy', name: '城市開發', en: 'City building', status: 'research',
       blurb: '買地、蓋房、用卡牌改變整座城市：升級、天氣、節慶都是規則決定的。',
-      hint: '模板「薔薇夜宴・城市夜話」的規則已經接上引擎，3D 牌桌還在製作中。' },
+      hint: '想玩城市經營，先開「薔薇夜宴・城市夜話」（3D 牌桌可以玩）。城市開發自己的規則（分區、交通、人口）還在研究。' },
     { id: 'economy-trade', category: 'economy', name: '資源交易', en: 'Trading', status: 'planned',
       blurb: '用手上的資源和別人談條件、交換，湊出自己要的組合。', hint: '需要交易流程，排在第二階段。' },
     // ── 原創工坊 ──
-    { id: 'workshop', category: 'workshop', name: '自訂規則、卡牌能力、棋盤地形與勝利條件', en: 'Your own game', status: 'building', href: 'BoardWorkshop.html',
+    { id: 'workshop', category: 'workshop', name: '自訂規則、卡牌能力、棋盤地形與勝利條件', en: 'Your own game', status: 'external', href: 'BoardWorkshop.html',
       blurb: '在桌遊工坊裡設計自己的棋盤、卡牌與規則，做好的遊戲會出現在這裡。',
-      hint: '桌遊工坊的頁面已經建好，編輯器還在製作中。' }
+      hint: '桌遊工坊可以用了：從模板複製一份，改棋盤與卡牌、用節點接規則、在測試室讓 AI 對打，凍結之後就能回到這裡開桌。新增地塊、其他棋盤形狀還在研究。' }
   ];
 
   /** 九大類各自的視覺識別：陳列櫃上的物件（art）、一句話、在櫃子上的位置（shelf）與寬度（w）。圖在 bgc-art.js。 */

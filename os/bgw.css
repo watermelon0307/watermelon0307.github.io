@@ -225,7 +225,7 @@ li[data-k="warn"] .bgw-errjump > svg:first-child { color: var(--bg-brass); }
 .bgw-graph.is-arming { cursor: crosshair; }
 .bgw-sheet { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
 .bgw-wires { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; }
-.bgw-wire-line { fill: none; stroke: var(--bgw-thread); stroke-width: 1.6; stroke-linecap: round; opacity: .85; filter: drop-shadow(0 2px 1.5px rgba(0, 0, 0, .55)); }
+.bgw-wire-line { pointer-events: none; fill: none; stroke: var(--bgw-thread); stroke-width: 1.6; stroke-linecap: round; opacity: .85; filter: drop-shadow(0 2px 1.5px rgba(0, 0, 0, .55)); }
 .bgw-wire-hit { fill: none; stroke: transparent; stroke-width: 18; pointer-events: stroke; cursor: pointer; }
 .bgw-wire circle { fill: var(--bg-brass2); }
 .bgw-wire.is-sel .bgw-wire-line { stroke: var(--bg-rose); stroke-width: 2.6; opacity: 1; }
