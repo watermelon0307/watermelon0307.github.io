@@ -38,10 +38,12 @@ npx supabase functions deploy inbox --project-ref lsgxrixqabdtlabjqyuz --no-veri
 
 | 項目 | 上限 |
 | --- | --- |
-| 一張圖 | 3 MB（捷徑先「調整影像大小」寬 1080、「轉換影像」JPEG，通常只有幾百 KB）；HEIC 不收（模型多半看不了），請先轉 JPEG |
+| 一張圖 | 1.5 MB（捷徑先「調整影像大小」寬 1080、「轉換影像」JPEG，通常只有幾百 KB）；要是完整的圖（檔頭、檔尾都對）；HEIC 不收（模型多半看不了），請先轉 JPEG |
 | 文字 | 4000 字；網址 2000 字 |
 | 每把權杖 | 每分鐘 30 次、每天 300 次（`INBOX_PER_MIN`、`INBOX_PER_DAY` 可改） |
-| 還沒拉的 | 最多 60 件，其中圖最多 20 張；滿了會回「先打開餘溫讓 TA 收一收」 |
+| 還沒拉的 | 最多 60 件，其中圖最多 20 張、合計 16 MB；滿了會回「先打開餘溫讓 TA 收一收」 |
+| 全部帳號加起來 | 還沒拉的圖合計 96 MB（`INBOX_TOTAL_MB` 可改）；任何人都能註冊帳號，這個上限讓資料庫（免費方案 500 MB）不會被塞滿 |
+| 只給自己用 | Secrets 加 `WARMTH_USERS`＝妳的 Supabase 使用者 id（Authentication → Users 那一列的 UID，多個用逗號分隔），其他帳號就產生不了權杖、也送不進來。push 函式看同一個設定 |
 | 一次拉下去 | 最多 8 件、圖合計約 12 MB，剩下的頁面會接著拉 |
 
 ## 資料

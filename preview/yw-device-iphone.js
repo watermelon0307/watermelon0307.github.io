@@ -303,7 +303,7 @@
     var where = it.app && APPNAME[it.app] ? APPNAME[it.app] : "";
     if (it.kind === "image" && it.source === "broadcast") return { text: "（一起看的時候截到的畫面）" };
     if (it.kind === "image") return { text: (it.source === "backtap" || it.source === "overlay" ? (where ? "（我在" + where + "，把現在的畫面截給你看）" : "（我把現在的畫面截給你看）") : "（給你看這張）") + (it.text ? "\n" + it.text : "") };
-    if (it.kind === "url") return { text: (it.text ? it.text.trim() + "\n" : "給你看這個：\n") + it.url };
+    if (it.kind === "url") return { text: it.text && it.url && it.text.indexOf(it.url) >= 0 ? it.text.trim() : (it.text ? it.text.trim() + "\n" : "給你看這個：\n") + it.url };
     if (it.kind === "message") return { text: "「" + (it.from || "有人") + "」傳了一則訊息給我：\n「" + it.text + "」\n幫我想想怎麼回比較好？給我兩三種說法，我自己去回。" };
     return { text: String(it.text || "") };
   }

@@ -36,6 +36,9 @@ npx supabase functions deploy push --project-ref lsgxrixqabdtlabjqyuz --no-verif
 | `VAPID_SUBJECT` | 預設 `https://watermelon0307.github.io` |
 | `PUSH_ORIGINS` | 允許呼叫的網站，逗號分隔（預設 `https://watermelon0307.github.io`；`localhost` 一律允許，方便測試） |
 | `PUSH_HOSTS` | 額外允許的推播服務主機（預設只送 Google、Apple、Mozilla、Microsoft 的推播服務，不替人打任意網址） |
+| `WARMTH_USERS`（或 `PUSH_USERS`） | 只讓這些帳號用（Supabase 使用者 id，逗號分隔）。沒填＝任何登入的帳號都能用。inbox 函式看同一個設定 |
+
+防灌爆（任何人都能註冊帳號）：每個帳號最多 10 台裝置的訂閱（多的刪最舊的）、每台最多排 30 則；`tick` 一輪最多送 100 則，其餘下一分鐘再送；推播服務回 401／403、或連續失敗 5 次的訂閱會刪掉。推播的 `Topic` 標頭不加密，所以只送雜湊。
 
 ## 資料
 
