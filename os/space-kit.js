@@ -123,7 +123,7 @@ export async function buildRoom(ctx, cfg) {
   const roof = new T.Group(); roof.position.y = 3.2; roof.visible = false; roof.userData.noPick = true; arch.add(roof);
   if (cfg.roofGable) {   // 山形屋頂（閣樓小屋）：兩片斜玻璃＋脊樑與簷樑
     const g = cfg.roofGable, tint = new T.Color(cfg.roofTint || '#e8f0ff'), ang = Math.atan2(g.ridge - g.eave, g.half), L = Math.hypot(g.half, g.ridge - g.eave), yc = (g.ridge + g.eave) / 2 - 3.2;
-    const gm = new T.MeshPhysicalMaterial({ color: tint, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.22, envMapIntensity: 1.6, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false, side: T.DoubleSide });
+    const gm = new T.MeshPhysicalMaterial({ color: tint, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.22, envMapIntensity: 1.6, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false, side: T.DoubleSide, forceSinglePass: true });
     const rib = new T.MeshStandardMaterial({ color: cfg.roofRib || '#d9b86a', metalness: 0.5, roughness: 0.35, emissive: new T.Color(cfg.roofRib || '#d9b86a'), emissiveIntensity: 0.3 });
     const panes = [], bars = [];   // 兩片玻璃一個 mesh、所有樑一個 mesh：開屋頂只多 2 個 draw call
     for (const sd of [-1, 1]) { panes.push({ size: [L, 0.03, 6.4], pos: [sd * g.half / 2, yc, 0], rz: -sd * ang });
@@ -133,7 +133,7 @@ export async function buildRoom(ctx, cfg) {
     const pm = mergeBoxes(T, panes, gm); pm.renderOrder = 4; roof.add(pm, mergeBoxes(T, bars, rib));
   } else { // 透明屋頂：半透明玻璃面板＋細銅框＋邊緣亮線，正中一道脊樑
     const tint = new T.Color(cfg.roofTint || '#e8f0ff');
-    const gl = new T.Mesh(new T.BoxGeometry(7.6, 0.03, 6.3), new T.MeshPhysicalMaterial({ color: tint, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.2, envMapIntensity: 1.6, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false, side: T.DoubleSide })); gl.userData.noPick = true; gl.renderOrder = 4; roof.add(gl);
+    const gl = new T.Mesh(new T.BoxGeometry(7.6, 0.03, 6.3), new T.MeshPhysicalMaterial({ color: tint, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.2, envMapIntensity: 1.6, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false, side: T.DoubleSide, forceSinglePass: true })); gl.userData.noPick = true; gl.renderOrder = 4; roof.add(gl);
     const rib = new T.MeshStandardMaterial({ color: cfg.roofRib || '#d9b86a', metalness: 0.5, roughness: 0.35, emissive: new T.Color(cfg.roofRib || '#d9b86a'), emissiveIntensity: 0.3 });
     const bars = [], bar = (w, h, d, x, z) => bars.push({ size: [w, h, d], pos: [x, 0.03, z] });
     bar(7.7, 0.06, 0.06, 0, 3.15); bar(7.7, 0.06, 0.06, 0, -3.15); bar(0.06, 0.06, 6.3, 3.8, 0); bar(0.06, 0.06, 6.3, -3.8, 0);

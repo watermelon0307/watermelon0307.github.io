@@ -126,7 +126,7 @@ export default {
     // 透明屋頂（玻璃＋銅骨）：預設不顯示，HUD 的屋頂鈕打開
     const roof = new T.Group(); roof.position.y = 3.2; roof.visible = false; roof.userData.noPick = true; arch.add(roof);
     { const tint = new T.Color('#bfe6ff');
-      const gl = new T.Mesh(new T.BoxGeometry(7.6, 0.03, 6.3), new T.MeshPhysicalMaterial({ color: tint, roughness: 0.06, transparent: true, opacity: 0.2, envMapIntensity: 1.6, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false, side: T.DoubleSide })); gl.userData.noPick = true; gl.renderOrder = 4; roof.add(gl);
+      const gl = new T.Mesh(new T.BoxGeometry(7.6, 0.03, 6.3), new T.MeshPhysicalMaterial({ color: tint, roughness: 0.06, transparent: true, opacity: 0.2, envMapIntensity: 1.6, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false, side: T.DoubleSide, forceSinglePass: true })); gl.userData.noPick = true; gl.renderOrder = 4; roof.add(gl);
       const rib = new T.MeshStandardMaterial({ color: '#d9c48c', metalness: 0.5, roughness: 0.35, emissive: new T.Color('#d9c48c'), emissiveIntensity: 0.3 });
       const bars = [], bar = (w, h, d, x, z) => bars.push({ size: [w, h, d], pos: [x, 0.03, z] });
       bar(7.7, 0.06, 0.06, 0, 3.15); bar(7.7, 0.06, 0.06, 0, -3.15); bar(0.06, 0.06, 6.3, 3.8, 0); bar(0.06, 0.06, 6.3, -3.8, 0); bar(0.04, 0.05, 6.3, 0, 0); bar(7.6, 0.04, 0.04, 0, 0); bar(0.03, 0.04, 6.3, -1.9, 0); bar(0.03, 0.04, 6.3, 1.9, 0);
@@ -206,7 +206,7 @@ export default {
       act: async () => { if (doorLeaf) { tw(doorLeaf.rotation, { y: 1.5 }, 700, { ease: 'out' }); audio && audio.sfx('door'); await sleep(750); } ctx.openRooms && ctx.openRooms(); if (doorLeaf) setTimeout(() => tw(doorLeaf.rotation, { y: 0 }, 600, { ease: 'out' }), 1400); return false; } });
     const jellyFx = [];
     for (let i = 0; i < 3; i++) {
-      const g = new T.Group(); g.name = 'f:jelly' + i; const m = await ld('jelly'); g.add(m); const s = [0.62, 0.5, 0.55][i]; g.scale.setScalar(s); root.add(g);
+      const g = new T.Group(); g.name = 'f:jelly' + i; const m = await ld('jelly'); g.add(m); m.traverse((o) => { if (o.isMesh) o.castShadow = false; });   /* 會發光的水母不投影（原本三顆發光的核各佔陰影那一趟一個 draw call） */ const s = [0.62, 0.5, 0.55][i]; g.scale.setScalar(s); root.add(g);
       const hp = [[-2.3, 2.75, -1.7], [0.9, 2.85, -1.9], [3.1, 2.8, 0.4]][i]; g.position.set(...hp);
       { const hl = W3D.fx.halo(['#ff9ede', '#9ee8ff', '#ffb8f0'][i], 2.4, 0.42); hl.position.set(0, 0.1, 0); hl.userData.noPick = true; g.add(hl); }
       const j = { id: 'jelly' + i, name: ['水母燈', '小水母', '粉紅水母'][i], kind: 'fixed', fixed: true, group: g, footprint: [0, 0], home: { x: hp[0], y: hp[1], z: hp[2], ry: 0 }, tip: '漂浮的水母燈，點一下它會亮起來、往上游一小段。', focusDist: 5, ph: i * 2.1, s,

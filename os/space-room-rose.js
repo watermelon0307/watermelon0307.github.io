@@ -112,7 +112,7 @@ const CFG = {
   scale: { wardrobe: 1.05, sofa: 1.03, kitchen: 0.95, cabinet: 1.04 },
   drop: ['aquarium'],
   audioHero: 'candelabra',
-  async outside({ ctx, W3D, T }) {
+  async outside({ ctx, W3D, T, baker }) {
     const g = new T.Group(); g.name = 'outside'; g.userData.noPick = true; ctx.scene.add(g);
     const sky = makeSky(T, g, { day: ['#3a0f2e', '#a8324a', '#f2905c'], night: ['#03020a', '#120a1e', '#2a0f26'], stars: 1 });
     const halo = makeHalo(T, g, { inner: '#7a2a40', outer: '#12060c', radius: 46, y: -1.2 });
@@ -130,6 +130,7 @@ const CFG = {
     const dark = new T.MeshStandardMaterial({ color: '#0d060c', roughness: 1 });
     const towers = ring(T, g, spire, dark, 26, { r0: 34, r1: 64, y: -0.5, s0: 0.8, s1: 2.2, sy: 1.0, seed: 11 });
     const hall = ring(T, g, new T.BoxGeometry(5, 4, 3), dark, 14, { r0: 26, r1: 50, y: 1.2, s0: 0.8, s1: 2.0, seed: 5 });
+    if (baker) baker.flatten(g, [plinth, prim, towers, hall], { name: 'rose-outside', receive: false });   // 舞台底座、金邊、尖塔與山牆剪影都不會動：壓成一個 mesh（省 3 個 draw call）
     const petals = drift(T, g, { count: Math.round(70 * Math.max(0.5, W3D.Q.density)), box: [14, 9, 8], center: [-0.9, 0, -8], map: dotMap(T, 'petal'), color: '#c8324e', size: 0.2, fall: 0.5, sway: 0.9, opacity: 0.85, seed: 8 });
     const vs = vista(T, W3D, g, { size: [1024, 820], panels: [{ pos: [-0.9, 1.75, -3.55], w: 3.0, h: 2.4 }, { pos: [-4.2, 1.9, -1.6], ry: PI / 2, w: 3.0, h: 2.4 }], paintDay: (c, w, h) => spires(c, w, h, false), paintNight: (c, w, h) => spires(c, w, h, true) });
     const fogDay = new T.Color('#3a1018'), fogNight = new T.Color('#0a0610'), fc = new T.Color();

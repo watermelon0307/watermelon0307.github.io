@@ -161,12 +161,12 @@ const CFG = {
     socks.forEach((p, i) => { balls.setColorAt(i, BC[i % BC.length]); }); balls.frustumCulled = false; balls.userData.noPick = true; tmdl.add(balls);
     const ballK = socks.map(() => 0);
     // 燈串：沿樹螺旋（three.js 是 Y 朝上；原本寫成 Z 朝上，燈串橫著伸出樹外）
-    const NL = 70, lightsG = new T.InstancedMesh(new T.SphereGeometry(0.034, 8, 6), new T.MeshBasicMaterial({ color: '#ffffff' }), NL), lpos = [];
-    for (let i = 0; i < NL; i++) { const k = i / NL, a = k * PI * 2 * 5.5, r = 1.45 * (1 - k * 0.88) * 0.92, h = 0.78 + k * 2.4; lpos.push(new T.Vector3(Math.cos(a) * r, h, Math.sin(a) * r)); lightsG.setColorAt(i, new T.Color('#fff')); m4.setPosition(lpos[i]); lightsG.setMatrixAt(i, m4); }
+    const NL = 70, lpos = [];
+    for (let i = 0; i < NL; i++) { const k = i / NL, a = k * PI * 2 * 5.5, r = 1.45 * (1 - k * 0.88) * 0.92, h = 0.78 + k * 2.4; lpos.push(new T.Vector3(Math.cos(a) * r, h, Math.sin(a) * r)); }
+    // 小燈＋光暈合成一個 Points（每顆是一個亮心加一圈暖光的小光點，顏色逐顆閃）：比「一顆顆小球」省一個 draw call，夜裡樹也不會只剩幾個小色點
+    const glowGeo = new T.BufferGeometry(), lcol = new Float32Array(NL * 3).fill(1); glowGeo.setAttribute('position', new T.BufferAttribute(new Float32Array(lpos.flatMap((p) => [p.x * 1.03, p.y, p.z * 1.03])), 3)); glowGeo.setAttribute('color', new T.BufferAttribute(lcol, 3));
+    const lightsG = new T.Points(glowGeo, new T.PointsMaterial({ map: env.dotTex, size: 0.24, vertexColors: true, transparent: true, opacity: 1, depthWrite: false, blending: T.AdditiveBlending, sizeAttenuation: true }));
     lightsG.frustumCulled = false; lightsG.userData.noPick = true; lightsG.visible = false; tmdl.add(lightsG);
-    // 燈串的光暈（一個 Points）：夜裡每顆小燈有一圈暖光，樹才不會只剩幾個小色點
-    const glowGeo = new T.BufferGeometry(); glowGeo.setAttribute('position', new T.BufferAttribute(new Float32Array(lpos.flatMap((p) => [p.x * 1.04, p.y, p.z * 1.04])), 3));
-    const glowPts = new T.Points(glowGeo, new T.PointsMaterial({ map: env.dotTex, color: '#ffcf8a', size: 0.36, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, sizeAttenuation: true })); glowPts.frustumCulled = false; glowPts.userData.noPick = true; glowPts.visible = false; tmdl.add(glowPts);
     // 枝葉：夜裡留一點自己的綠（材質是這棵樹專用的一份，不影響別的毛氈）
     const leafMats = new Set();
     const markLeaves = () => { leafMats.clear(); tmdl.traverse((o) => { if (!o.isMesh || !o.material || !o.material.emissive || !/^(pine|felt_green)/.test(o.userData.mn || '')) return; if (!o.material.userData.treeLeaf) { o.material = o.material.clone(); o.material.userData.treeLeaf = true; o.material.userData.w3dKeep = true; } o.material.emissive.set('#1f5c36'); leafMats.add(o.material); }); };
@@ -241,9 +241,9 @@ const CFG = {
         let ch = false; for (let i = 0; i < ballK.length; i++) { const tgt = stage3 >= 1 ? 1 : 0, cur = ballK[i]; if (cur > 0 && cur < 1 && stage3 >= 1) { ballK[i] = Math.min(1, cur + dt * 3.2); ch = true; } else if (stage3 === 0 && cur > 0) { ballK[i] = Math.max(0, cur - dt * 4); ch = true; } }
         if (ch || !balls._init) { balls._init = 1; socks.forEach((p, i) => { const k = ballK[i], s = Math.max(0.001, k < 1 ? 1 + Math.pow(k - 1, 3) * 2.0 + 0.4 * Math.sin(k * PI) * 0.5 : 1) * (k > 0 ? 1 : 0.001); m4.compose(v3.copy(p), q, new T.Vector3(s, s, s)); balls.setMatrixAt(i, m4); }); balls.instanceMatrix.needsUpdate = true; }
         // 燈串閃爍
-        glowPts.visible = lightsG.visible; if (glowPts.visible) glowPts.material.opacity = (0.16 + 0.5 * night) * aw;
+        if (lightsG.visible) { lightsG.material.opacity = (0.6 + 0.4 * night) * aw; lightsG.material.size = 0.2 + 0.16 * night; }
         leafMats.forEach((m) => { m.emissiveIntensity = (0.1 + 0.6 * night) * aw; });
-        if (lightsG.visible && (!calm || !lightsG.userData.posed)) { lightsG.userData.posed = 1; twk += calm ? 0 : dt; const col = new T.Color(); for (let i = 0; i < NL; i++) { const ph = Math.sin(twk * 3 + i * 0.9) * 0.5 + 0.5; col.setHSL(((i % 5) * 0.17 + 0.02) % 1, 0.9, 0.35 + ph * 0.35); lightsG.setColorAt(i, col); } lightsG.instanceColor.needsUpdate = true; }
+        if (lightsG.visible && (!calm || !lightsG.userData.posed)) { lightsG.userData.posed = 1; twk += calm ? 0 : dt; const col = new T.Color(); for (let i = 0; i < NL; i++) { const ph = Math.sin(twk * 3 + i * 0.9) * 0.5 + 0.5; col.setHSL(((i % 5) * 0.17 + 0.02) % 1, 0.9, 0.42 + ph * 0.3); lcol[i * 3] = col.r; lcol[i * 3 + 1] = col.g; lcol[i * 3 + 2] = col.b; } glowGeo.attributes.color.needsUpdate = true; }
         if (star && star.material && star.material.emissiveIntensity != null) star.material.emissiveIntensity = (stage3 >= 3 ? 3 : 1.2) * (0.85 + 0.15 * Math.sin(t * 3)) * (0.7 + night * 0.9);
         // 雪球
         shake += (0 - shake) * (1 - Math.exp(-dt * 0.9)); if (calm && shake < 0.02) dt = 0; { const pa = sgeo.attributes.position; for (let i = 0; i < SN; i++) { const s = sseed[i]; s.y -= dt * 0.05 * s.v * (1 - shake * 0.6); const rr = s.r; if (s.y < -0.1) s.y += 0.28; const ang = s.a + t * 0.4 + shake * Math.sin(t * 6 + i) * 3; pa.setXYZ(i, Math.cos(ang) * rr * (1 + shake * 0.9) * Math.sin(s.b), 0.26 + s.y + shake * Math.sin(t * 4 + i) * 0.05, Math.sin(ang) * rr * (1 + shake * 0.9) * Math.sin(s.b)); } pa.needsUpdate = true; snowPts.material.opacity = 0.7 + shake * 0.3; }
@@ -252,7 +252,7 @@ const CFG = {
       applyExtra(rsx, quiet, m) { if (!m) return; L.fill.color.set(m.fill); L.sun.color.set(m.sun); },
       audio(a) { a.attach('hero', fire.group, {}); },
       onQuality() { markLeaves(); },
-      dispose() { embers.dispose(); glowGeo.dispose(); glowPts.material.dispose(); }
+      dispose() { embers.dispose(); glowGeo.dispose(); lightsG.material.dispose(); }
     };
   }
 };
