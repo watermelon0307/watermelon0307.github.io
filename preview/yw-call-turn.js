@@ -211,12 +211,16 @@
   }
   var SING_LINES = ['好，等我想一下。', '嗯……那我唱給你聽。', '好啊，你等我一下。'];
   function singLine() { return SING_LINES[Math.floor(Math.random() * SING_LINES.length)]; }
+  // 只說原文的角色（yw-nl.js 的「說話語言」段落在人設那邊，排在這些規則前面）：標記的限制不包括字幕，緊接著再說一次，免得模型把字幕也省掉
+  var ZH_SUBS = '上面說不要寫的標記，不包括字幕 [[zh …]]：照「說話語言」那一段，每一句原文後面都要附 [[zh 中文字幕]]（只用這個寫法，不要用括號附中文）。';
   var NIGHT = '現在是深夜：聲音放輕，句子更短，停頓多一點，結尾往下落；氣氛安靜的時候，換了話題也不要突然亮起來。';
-  /** 接在角色人設後面的通話規則（語氣標記依這個角色實際的聲音決定） */
+  /** 接在角色人設後面的通話規則（語氣標記依這個角色實際的聲音決定）。o.zh：只說原文、要附中文字幕的角色 */
   function callRules(o) {
     o = o || {};
     var st = tagStyle(o.voice);
-    return [st === 'eleven' ? VOICE_TAGS : st === 'minimax' ? MINIMAX_TAGS : NO_TAGS, HANGUP, o.sing === false ? '' : SING, o.night ? NIGHT : ''].filter(Boolean).join('\n\n');
+    var tags = st === 'eleven' ? VOICE_TAGS : st === 'minimax' ? MINIMAX_TAGS : NO_TAGS;
+    if (o.zh) tags = (st ? tags : NO_TAGS.replace('不要寫任何方括號或圓括號的標記', '不要寫任何語氣或動作的方括號、圓括號標記')) + '\n' + ZH_SUBS;
+    return [tags, HANGUP, o.sing === false ? '' : SING, o.night ? NIGHT : ''].filter(Boolean).join('\n\n');
   }
   var MAYBE_UNFINISHED = '\n[對方只停了一下，這可能只是想說的話的一部分。] 如果這句話明顯還沒說完（講到一半被切斷、正在列舉、正在鋪陳），就只回覆 [[wait]] 這幾個字，其他什麼都不要寫，你會接著聽到後半段。' +
     '如果已經是一個完整的意思、對方在等你回應，就正常回答。不確定的時候，正常回答。';

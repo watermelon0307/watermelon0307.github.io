@@ -43,7 +43,7 @@
     var out = [], word = '';
     String(text || '').split('').forEach(function (ch) {
       if (CJK.test(ch)) { if (word) { out.push(word); word = ''; } out.push(ch); }
-      else if (/[A-Za-z0-9'’]/.test(ch)) word += ch;
+      else if (/[A-Za-z0-9'’À-ÖØ-öø-ÿ]/.test(ch)) word += ch;
       else if (word) { out.push(word); word = ''; }
     });
     if (word) out.push(word);
@@ -141,6 +141,7 @@
     var quick = !!o.quick || raw.intro === 2;
     var song = {
       title: String(raw.title || fallbackTitle || '無題').replace(/[《》「」]/g, '').slice(0, 20),
+      titleZh: raw.titleZh ? String(raw.titleZh).replace(/[《》「」]/g, '').trim().slice(0, 20) : '',
       bpm: quick ? clamp(Math.round(Number(raw.bpm) || 96), 92, 108) : clamp(Math.round(Number(raw.bpm) || 84), 64, 128),
       key: KEY_PC[raw.key] != null ? raw.key : 'C',
       scale: raw.scale === 'minor' ? 'minor' : 'major',
@@ -162,7 +163,8 @@
         return { midi: snap(clamp(Math.round(Number(n.midi)), 50, 79), keyPc, sc), beats: b };
       });
       else { out = ruleMelody(syl.length, i, keyPc, sc, hash(text) + i, quick ? 8 : 0); song.repaired++; }
-      song.lines.push({ text: text, syl: syl, notes: out });
+      var zh = ln && typeof ln.zh === 'string' ? ln.zh.trim().slice(0, 60) : '';
+      song.lines.push(zh ? { text: text, syl: syl, notes: out, zh: zh } : { text: text, syl: syl, notes: out });
     });
     // 和弦：每小節一個；沒給或看不懂就照調性自動配
     var bars = 1 + song.lines.reduce(function (a, l) { var b = l.notes.reduce(function (s, n) { return s + n.beats; }, 0); return a + Math.ceil(b / 4); }, 0) + 1;
@@ -196,7 +198,9 @@
     { title: '早安', theme: /早|打氣|加油/, key: 'G', bpm: 96, lines: ['陽光爬上枕頭', '鬧鐘還沒有響', '今天也要好好的', '我在路口等你'] },
     { title: '小小的心情', theme: /./, key: 'C', bpm: 88, lines: ['今天有一點累', '也有一點開心', '說給你聽的時候', '心就亮了'] }
   ];
-  function demoSong(theme, quick) {
+  function demoSong(theme, quick, c) {
+    var nd = null; try { nd = window.ywNL && window.ywNL.song ? window.ywNL.song(c) : null; } catch (e) { nd = null; }
+    if (nd) return normalize({ title: nd.title, titleZh: nd.titleZh, key: nd.key, scale: nd.scale, bpm: quick ? Math.max(92, nd.bpm) : nd.bpm, lines: nd.lines }, '', { quick: quick });
     var d = DEMO.filter(function (x) { return x.theme.test(theme || ''); })[0] || DEMO[3];
     return normalize({ title: d.title, key: d.key, scale: d.scale, bpm: quick ? Math.max(92, d.bpm) : d.bpm, lines: d.lines.map(function (t) { return { text: t }; }) }, '', { quick: quick });
   }
@@ -226,20 +230,27 @@
     return bits.join('\n');
   }
   // 模型只給了歌詞（或通話版本來就只要歌詞）：挑出歌名與一句一句的詞
-  function parseLyrics(t) {
-    var title = '', lines = [];
+  // nat：只說原文的角色——每句後面的 [[zh 中文]]（或另起一行的括號中文）是那句的意思，拆出來放在 zh
+  var ZHL = /\[\[\s*(?:zh(?:-[A-Za-z]{2,4})?(?![a-z])|中文|字幕)\s*(?:text\s*=|[:：=])?\s*([^\]\n]*?)\s*(?:\]\]?|$)/i;
+  function parseLyrics(t, nat) {
+    var title = '', titleZh = '', lines = [], zhs = [];
     String(t || '').replace(/```[a-z]*/gi, '').split(/\r?\n/).forEach(function (raw) {
-      var s = raw.trim().replace(/^[-*・•]+\s*/, '').replace(/^\d+\s*[.、)）:：]\s*/, '').trim();
+      var s = raw.trim().replace(/^[-*・•]+\s*/, '').replace(/^\d+\s*[.、)）:：]\s*/, '').trim(), z = '';
       if (!s) return;
+      var zm = ZHL.exec(s);
+      if (zm) { z = zm[1].replace(/^["「『]+|["」』]+$/g, '').trim(); s = (s.slice(0, zm.index) + s.slice(zm.index + zm[0].length)).trim(); }
+      if (!s && z) { if (lines.length && !zhs[lines.length - 1]) zhs[lines.length - 1] = z; else if (title && !lines.length && !titleZh) titleZh = z; return; }
+      var pz = nat && /^[（(]([^（）()]{1,40})[）)]$/.exec(s);
+      if (pz && /[㐀-鿿]/.test(pz[1]) && lines.length && !zhs[lines.length - 1]) { zhs[lines.length - 1] = pz[1].trim(); return; }
       var m = /^(?:歌名|曲名|標題|title)\s*[:：]\s*(.+)$/i.exec(s) || /^《([^》]{1,20})》$/.exec(s);
-      if (m) { if (!title) title = m[1].replace(/[《》「」"']/g, '').trim(); return; }
+      if (m) { if (!title) { title = m[1].replace(/[《》「」"']/g, '').trim(); if (z) titleZh = z; } return; }
       if (/[:：]$/.test(s) || /^[（(\[【].*[）)\]】]$/.test(s) || /[{}\[\]]/.test(s) || /^"?(?:title|bpm|key|scale|chords|lines|text|notes|midi|beats)"?\s*:/i.test(s)) return;
       s = s.replace(/^["「『]+|["」』]+$/g, '').replace(/[，。！？、,.!?~～…；;\s]+$/, '').trim();
       var n = syllables(s).length;
       if (n < 2 || n > 14) return;
-      lines.push(s);
+      lines.push(s); zhs[lines.length - 1] = z;
     });
-    return { title: title, lines: lines };
+    return { title: title, titleZh: titleZh, lines: lines, zh: zhs };
   }
   function askModel(sys, prompt, maxTokens, fast, timeoutMs, signal) {
     return apiFetch('/api/ai/design', { system: sys, prompt: prompt, maxTokens: maxTokens, fast: fast || undefined, timeoutMs: timeoutMs || undefined }, null, signal).then(function (r) {
@@ -249,42 +260,48 @@
   // 有沒有接上真的模型（沒有的話後端回的是固定的示範內容，不是歌）
   function hasAI() { return apiJson('/api/providers').then(function (j) { return !j || !Array.isArray(j.providers) || j.providers.length > 0; }, function () { return true; }); }
   var NOTE_NOAI = '還沒有接上 AI，所以這首是現成的示範歌。到「設定 → AI 與語音」接上模型之後，TA 會照主題自己寫。';
-  function demoResult(theme, quick, why) {
-    return { song: demoSong(theme, quick), source: 'demo', why: why ? 'fail' : 'noai', note: why ? 'AI 這次沒有寫出歌，先唱一首示範歌。原因：' + String(why).split(/[。\n]/)[0].slice(0, 60) + '。' : NOTE_NOAI };
+  function demoResult(theme, quick, why, c) {
+    return { song: demoSong(theme, quick, c), source: 'demo', why: why ? 'fail' : 'noai', note: why ? 'AI 這次沒有寫出歌，先唱一首示範歌。原因：' + String(why).split(/[。\n]/)[0].slice(0, 60) + '。' : NOTE_NOAI };
   }
   function fromLyrics(lyr, theme, quick, c) {
+    var zh = lyr.zh || [];
     var mood = /晚安|睡|夜/.test(theme) ? { key: 'F', bpm: quick ? 92 : 76 } : /雨/.test(theme) ? { key: 'D', scale: 'minor', bpm: quick ? 94 : 82 } : /打氣|生日/.test(theme) ? { key: 'G', bpm: quick ? 104 : 98 } : { key: 'C', bpm: quick ? 98 : 88 };
-    return normalize({ title: lyr.title || (c ? '給你的歌' : '小小的歌'), key: mood.key, scale: mood.scale, bpm: mood.bpm, lines: lyr.lines.map(function (t) { return { text: t }; }) }, '', { quick: quick });
+    return normalize({ title: lyr.title || (c ? '給你的歌' : '小小的歌'), titleZh: lyr.titleZh || '', key: mood.key, scale: mood.scale, bpm: mood.bpm, lines: lyr.lines.map(function (t, i) { return { text: t, zh: zh[i] || '' }; }) }, '', { quick: quick });
   }
   /** 寫歌。opt：character、theme、extra（使用者補充的話）、quick（通話版：只請模型寫歌名＋四句歌詞，旋律照規則譜，快很多）
       回傳 { song, source: 'ai'|'demo', note, why }——不會失敗：寫不出來就退回示範歌，note 說清楚原因 */
   function compose(opt) {
     var c = opt.character, theme = opt.theme || '隨意', quick = !!opt.quick, lang = (c && c.data && c.data.voice && c.data.voice.language) || 'zh-TW';
     var langName = /^ja/.test(lang) ? '日文' : /^ko/.test(lang) ? '韓文' : /^en/.test(lang) ? '英文' : /CN/.test(lang) ? '簡體中文' : '繁體中文';
+    var nat = null; try { nat = window.ywNL && window.ywNL.of ? window.ywNL.of(c) : null; } catch (e) { nat = null; }
+    if (nat) langName = nat.name;
+    // 只說原文的角色：歌照樣用原文唱，但對方看不懂——每句後面附中文意思，只顯示在畫面上、不會唱出來
+    var natQuick = nat ? '- 只輸出五行：第一行寫「歌名：」加上' + langName + '歌名，後面接 [[zh 中文歌名]]；接著四行各是一句' + langName + '歌詞，每句後面接 [[zh 這句的台灣繁體中文意思]]。中文只顯示在畫面上，不會唱出來。歌詞本身不要標點、編號、引號、和弦或任何說明。' : '';
+    var natFull = nat ? '\n- 歌詞用' + langName + '寫；每一句多一個 "zh" 欄位寫這句的台灣繁體中文意思，另外多一個 "titleZh" 寫中文歌名（只顯示在畫面上，不會唱出來）。' : '';
     var who = c ? c.name : 'TA';
     var ORIGINAL = '歌詞必須是你自己新寫的，不可以引用、改寫或模仿任何現有歌曲的歌詞；對方點了現成的歌，也只寫一首同樣心情的新歌。';
     var prompt = '角色資料：\n' + (personaOf(c) || '（沒有）') + '\n\n主題：' + theme + (opt.extra ? '\n對方說的話：' + String(opt.extra).slice(0, 200) : '') + '\n請寫歌。';
     var quickSys = '你是作詞人，替虛構角色「' + who + '」寫一首要唱給對方聽的原創短歌的歌詞。\n' +
       '規則：\n- ' + ORIGINAL + '\n- 用' + langName + '，剛好 4 句，每句 5 到 8 個字，口語、溫柔、有畫面，符合角色個性；不要露骨或親密的內容。\n' +
-      '- 只輸出五行：第一行寫「歌名：」加上歌名（8 個字以內），接著四行各是一句歌詞。不要標點、編號、引號、和弦或任何說明。';
+      (natQuick || '- 只輸出五行：第一行寫「歌名：」加上歌名（8 個字以內），接著四行各是一句歌詞。不要標點、編號、引號、和弦或任何說明。');
     var fullSys = '你是作詞作曲人，替虛構角色「' + who + '」寫一首要唱給使用者聽的原創短歌。\n' +
       '規則：\n- ' + ORIGINAL + '\n- 用' + langName + '，4 到 6 句，每句 5 到 10 個字，口語、溫柔、有畫面，符合角色個性；不要露骨或親密的內容。\n' +
       '- 每句的 notes 數量必須等於這句的字數（不算標點與空白；英文以詞計）。\n- midi 介於 55 到 76，用歌曲調性內的音；beats 只能是 0.5、1、1.5、2；每句最後一個音 1.5 到 3 拍。\n' +
       '- bpm 70 到 110；key 用 C、D、E、F、G、A、Bb 之一；scale 是 major 或 minor；chords 每小節一個，用這個調常見的和弦（例如 C、Am、F、G）。\n' +
-      '- 只輸出一個 JSON 物件，不要其他文字。格式：{"title":"","bpm":84,"key":"C","scale":"major","chords":["C","Am","F","G"],"lines":[{"text":"","notes":[{"midi":60,"beats":1}]}]}';
+      '- 只輸出一個 JSON 物件，不要其他文字。格式：{"title":"","bpm":84,"key":"C","scale":"major","chords":["C","Am","F","G"],"lines":[{"text":"","notes":[{"midi":60,"beats":1}]}]}' + natFull;
     function lyricsOnly(r, note) {
-      var j = extractJson(r.text), lyr = j && Array.isArray(j.lines) && j.lines.length ? { title: String(j.title || ''), lines: j.lines.map(function (l) { return String(l && (l.text != null ? l.text : l) || ''); }) } : parseLyrics(r.text);
+      var j = extractJson(r.text), lyr = j && Array.isArray(j.lines) && j.lines.length ? { title: String(j.title || ''), titleZh: String(j.titleZh || ''), lines: j.lines.map(function (l) { return String(l && (l.text != null ? l.text : l) || ''); }), zh: j.lines.map(function (l) { return l && typeof l.zh === 'string' ? l.zh : ''; }) } : parseLyrics(r.text, !!nat);
       if (lyr.lines.length < 2) return null;
       var song = fromLyrics(lyr, theme, quick, c);
       return song.lines.length >= 2 ? { song: song, source: 'ai', note: note || '' } : null;
     }
     function askQuick(note) {
       return askModel(quickSys, prompt, 320, true, 25000, opt.signal).then(function (r) {
-        return lyricsOnly(r, note) || demoResult(theme, quick, r.err || '回覆裡找不到歌詞');
+        return lyricsOnly(r, note) || demoResult(theme, quick, r.err || '回覆裡找不到歌詞', c);
       });
     }
     return hasAI().then(function (ok) {
-      if (!ok) return demoResult(theme, quick, '');
+      if (!ok) return demoResult(theme, quick, '', c);
       if (quick) return askQuick('');
       return askModel(fullSys, prompt, 1800, false, 90000, opt.signal).then(function (r) {
         var j = extractJson(r.text);
@@ -619,7 +636,7 @@
       if (none) return null;
       requests++;
       // 字與字之間放逗號：請它一個字一個字唸，中間有停頓才切得開（英文用半形逗號）
-      var ascii = line.syl.every(function (sy) { return /^[\x00-\x7f]+$/.test(sy); });
+      var ascii = line.syl.every(function (sy) { return /^[\x00-\x7fÀ-ÖØ-öø-ÿ]+$/.test(sy); });
       return run({ text: line.syl.join(ascii ? ', ' : '，') + (ascii ? '.' : '。'), characterId: id, align: true }).then(function (r) {
         if (!r.ok) { if (r.none) none = true; if (r.status !== -1) lastFail = r; return null; }
         return decode(r.ab).then(function (x) {

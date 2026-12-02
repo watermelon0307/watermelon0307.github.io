@@ -128,7 +128,7 @@
         '- 這通電話你只用' + L + '（' + n.self + '）說話：口語、自然、短句，語氣照' + nm + '的人設；不要夾中文，也不要念羅馬拼音。\n' +
         '- 對方說中文，你完全聽得懂，自然接話就好，不用提到語言的事。\n' +
         '- 每一句' + L + '後面緊接著附上台灣繁體中文字幕，格式：' + L + '一句 [[zh 中文字幕]]。字幕不會被念出來，只顯示在對方的畫面上，要口語、保留語氣。' +
-        '[[zh …]] 是字幕，不是語氣標記：後面的通話規則就算說不要寫方括號標記，字幕也照樣每一句都要附。\n' +
+        '[[zh …]] 是字幕，不是語氣標記：後面的通話規則就算說不要寫方括號標記，字幕也照樣每一句都要附。字幕只用 [[zh …]]，不要用括號附中文。\n' +
         '例：' + ex(n, 0) + ' ' + ex(n, 1);
     }
     if (mode === 'prose') {
@@ -376,6 +376,7 @@
   /** 存好一則訊息之後：需要補字幕就排程（等這一輪的字幕標記、另起一行的字幕都來了再說） */
   function et1(e, m, pa, ea, wait) {
     try {
+      if (m && m.kind === 'call') { callFill(e, m, pa); return; }
       if (!m || !need(e, m)) return;
       clearTimeout(timers[m.id]);
       timers[m.id] = setTimeout(function () { delete timers[m.id]; run(e, m.id, pa, ea); }, wait == null ? 6000 : wait);
@@ -531,6 +532,79 @@
     }
   };
   Object.keys(MORE).forEach(function (c) { Object.keys(MORE[c]).forEach(function (k) { DEMO[c][k] = MORE[c][k]; }); });
+  // 通話中唱歌前交代原因（哼唱版／示範歌）：六種語言的原文＋中文（yw-call-monitor.js 的 songWhy 用 alt(…, 'humwhy_…'／'demowhy_…')）
+  var WHY = {
+    ko: {
+      humwhy_browser: [['지금은 기기 목소리라서 제대로 부를 수가 없어요. 대신 흥얼거려 줄게요.', '我現在用的是裝置的聲音，沒辦法真的唱，先哼給你聽喔。']],
+      humwhy_nokey: [['아직 목소리 설정이 안 돼 있어서, 오늘은 흥얼거려 줄게요.', '我的聲音還沒設定好，今天先哼給你聽。']],
+      humwhy_ratelimit: [['목소리 쪽이 지금 너무 바빠요. 일단 흥얼거려 주고, 이따 제대로 불러 줄게요.', '我的聲音那邊現在太忙了，先哼給你聽，等一下再好好唱。']],
+      humwhy_auth: [['목소리가 연결이 안 되나 봐요. 일단 흥얼거려 줄게요.', '我的聲音好像連不上，先哼給你聽喔。']],
+      humwhy_failed: [['이번엔 목소리가 잘 안 나오네요. 일단 흥얼거려 줄게요.', '我的聲音這次出不太來，先哼給你聽喔。']],
+      demowhy_noai: [['아직 직접 곡을 못 써요. 내가 아는 노래 하나 불러 줄게요.', '我還不會自己寫歌，先唱一首我會的給你聽。']],
+      demowhy_fail: [['새 노래가 지금은 잘 안 떠오르네요. 아는 노래 하나 불러 줄게요.', '新的歌我一時寫不出來，先唱一首我會的給你聽。']]
+    },
+    ja: {
+      humwhy_browser: [['今は端末の声だから、ちゃんとは歌えないんだ。ハミングで聞かせるね。', '我現在用的是裝置的聲音，沒辦法真的唱，先哼給你聽喔。']],
+      humwhy_nokey: [['まだ声の設定ができてないから、今日はハミングで聞かせるね。', '我的聲音還沒設定好，今天先哼給你聽。']],
+      humwhy_ratelimit: [['声のほうが今すごく混んでるみたい。先にハミングして、あとでちゃんと歌うね。', '我的聲音那邊現在太忙了，先哼給你聽，等一下再好好唱。']],
+      humwhy_auth: [['声がつながらないみたい。とりあえずハミングするね。', '我的聲音好像連不上，先哼給你聽喔。']],
+      humwhy_failed: [['今回は声がうまく出ないや。とりあえずハミングするね。', '我的聲音這次出不太來，先哼給你聽喔。']],
+      demowhy_noai: [['まだ自分で曲は作れないんだ。知ってる歌を一曲歌うね。', '我還不會自己寫歌，先唱一首我會的給你聽。']],
+      demowhy_fail: [['新しい歌がすぐには浮かばないや。知ってる歌を歌うね。', '新的歌我一時寫不出來，先唱一首我會的給你聽。']]
+    },
+    en: {
+      humwhy_browser: [['I\'m on the device voice right now, so I can\'t really sing. I\'ll hum it for you.', '我現在用的是裝置的聲音，沒辦法真的唱，先哼給你聽喔。']],
+      humwhy_nokey: [['My voice isn\'t set up yet, so I\'ll just hum for you today.', '我的聲音還沒設定好，今天先哼給你聽。']],
+      humwhy_ratelimit: [['My voice is swamped right now. I\'ll hum first and sing properly later.', '我的聲音那邊現在太忙了，先哼給你聽，等一下再好好唱。']],
+      humwhy_auth: [['My voice can\'t seem to connect. I\'ll hum it for you.', '我的聲音好像連不上，先哼給你聽喔。']],
+      humwhy_failed: [['My voice isn\'t coming through this time. I\'ll hum it for you.', '我的聲音這次出不太來，先哼給你聽喔。']],
+      demowhy_noai: [['I can\'t write my own songs yet, so I\'ll sing one I know.', '我還不會自己寫歌，先唱一首我會的給你聽。']],
+      demowhy_fail: [['A new song isn\'t coming to me right now, so I\'ll sing one I know.', '新的歌我一時寫不出來，先唱一首我會的給你聽。']]
+    },
+    yue: {
+      humwhy_browser: [['我而家用緊部機嘅聲，唱唔到，哼俾你聽先。', '我現在用的是裝置的聲音，沒辦法真的唱，先哼給你聽喔。']],
+      humwhy_nokey: [['我把聲仲未設定好，今日哼俾你聽先。', '我的聲音還沒設定好，今天先哼給你聽。']],
+      humwhy_ratelimit: [['我把聲嗰邊而家好忙，哼俾你聽先，遲啲再好好唱。', '我的聲音那邊現在太忙了，先哼給你聽，等一下再好好唱。']],
+      humwhy_auth: [['我把聲好似連唔到，哼俾你聽先。', '我的聲音好像連不上，先哼給你聽喔。']],
+      humwhy_failed: [['我把聲今次出唔到，哼俾你聽先。', '我的聲音這次出不太來，先哼給你聽喔。']],
+      demowhy_noai: [['我仲未識自己寫歌，唱首我識嘅俾你聽先。', '我還不會自己寫歌，先唱一首我會的給你聽。']],
+      demowhy_fail: [['新歌一時諗唔到，唱首我識嘅俾你聽先。', '新的歌我一時寫不出來，先唱一首我會的給你聽。']]
+    },
+    fr: {
+      humwhy_browser: [['J\'ai juste la voix de l\'appareil, je ne peux pas vraiment chanter. Je te la fredonne.', '我現在用的是裝置的聲音，沒辦法真的唱，先哼給你聽喔。']],
+      humwhy_nokey: [['Ma voix n\'est pas encore réglée, alors aujourd\'hui je fredonne.', '我的聲音還沒設定好，今天先哼給你聽。']],
+      humwhy_ratelimit: [['Ma voix est débordée en ce moment. Je fredonne d\'abord, je chanterai mieux plus tard.', '我的聲音那邊現在太忙了，先哼給你聽，等一下再好好唱。']],
+      humwhy_auth: [['Ma voix n\'arrive pas à se connecter. Je te la fredonne.', '我的聲音好像連不上，先哼給你聽喔。']],
+      humwhy_failed: [['Ma voix ne passe pas cette fois. Je te la fredonne.', '我的聲音這次出不太來，先哼給你聽喔。']],
+      demowhy_noai: [['Je ne sais pas encore écrire mes chansons, alors je t\'en chante une que je connais.', '我還不會自己寫歌，先唱一首我會的給你聽。']],
+      demowhy_fail: [['Aucune nouvelle chanson ne me vient, alors je t\'en chante une que je connais.', '新的歌我一時寫不出來，先唱一首我會的給你聽。']]
+    },
+    es: {
+      humwhy_browser: [['Ahora tengo la voz del dispositivo y no puedo cantar de verdad. Te la tarareo.', '我現在用的是裝置的聲音，沒辦法真的唱，先哼給你聽喔。']],
+      humwhy_nokey: [['Mi voz todavía no está configurada, así que hoy te la tarareo.', '我的聲音還沒設定好，今天先哼給你聽。']],
+      humwhy_ratelimit: [['Mi voz está muy ocupada ahora. Te la tarareo y luego la canto bien.', '我的聲音那邊現在太忙了，先哼給你聽，等一下再好好唱。']],
+      humwhy_auth: [['Mi voz no logra conectarse. Te la tarareo.', '我的聲音好像連不上，先哼給你聽喔。']],
+      humwhy_failed: [['Mi voz no sale bien esta vez. Te la tarareo.', '我的聲音這次出不太來，先哼給你聽喔。']],
+      demowhy_noai: [['Todavía no sé escribir mis canciones, así que te canto una que conozco.', '我還不會自己寫歌，先唱一首我會的給你聽。']],
+      demowhy_fail: [['No me sale una canción nueva, así que te canto una que conozco.', '新的歌我一時寫不出來，先唱一首我會的給你聽。']]
+    }
+  };
+  Object.keys(WHY).forEach(function (c) { Object.keys(WHY[c]).forEach(function (k) { DEMO[c][k] = WHY[c][k]; }); });
+  // 示範歌（沒有 AI、或 AI 這次寫不出歌時）：只說原文的角色唱原文的歌，每句附中文（原創歌詞）
+  var SONGS = {
+    ko: { title: ['비 오는 오후', '下雨的午後'], key: 'D', scale: 'minor', bpm: 92, lines: [['빗소리가 창을 두드려', '雨聲輕輕敲著窗'], ['따뜻한 차 한 잔 놓고', '放一杯熱茶在旁邊'], ['네 얘기를 기다려', '等你說說今天'], ['천천히 와도 괜찮아', '慢慢來也沒關係']] },
+    ja: { title: ['帰り道', '回家的路'], key: 'F', bpm: 92, lines: [['あかりがともる帰り道', '燈亮起來的回家路'], ['今日もおつかれさま', '今天也辛苦了'], ['となりで歩こう', '我陪你一起走'], ['ゆっくりでいいよ', '慢慢來就好']] },
+    en: { title: ['Porch Light', '門廊的燈'], key: 'G', bpm: 96, lines: [['The porch light is on for you', '門廊的燈為你亮著'], ['Leave the long day at the door', '把漫長的一天留在門外'], ['Sit with me and breathe a while', '坐下來陪我喘口氣'], ['I\'ll be right here all night', '我整晚都在這裡']] },
+    yue: { title: ['落雨天', '下雨天'], key: 'D', scale: 'minor', bpm: 92, lines: [['窗外細雨輕輕落', '窗外小雨輕輕下'], ['杯茶仲係暖暖', '那杯茶還是暖的'], ['你慢慢講我聽緊', '你慢慢說，我在聽'], ['今晚有我陪住你', '今晚有我陪著你']] },
+    fr: { title: ['Petite lumière', '小小的燈'], key: 'F', bpm: 92, lines: [['La lampe brille pour toi', '燈為你亮著'], ['Pose ta journée ici', '把今天放在這裡'], ['Je reste près de toi', '我會待在你身邊'], ['Doucement on respire', '慢慢地，深呼吸']] },
+    es: { title: ['Luz de la ventana', '窗邊的光'], key: 'G', bpm: 96, lines: [['La luz se queda contigo', '光留在你身邊'], ['Deja el día en la puerta', '把今天留在門口'], ['Respira aquí estoy yo', '深呼吸，我在這裡'], ['Despacio sin prisa', '慢慢來，不用急']] }
+  };
+  /** 示範歌（yw-sing.js 用）：{ title, titleZh, key, scale, bpm, lines: [{ text, zh }] }；說中文的角色回 null */
+  function song(ch) {
+    var n = of(ch), S0 = n && SONGS[n.code];
+    if (!S0) return null;
+    return { title: S0.title[0], titleZh: S0.title[1], key: S0.key, scale: S0.scale, bpm: S0.bpm, lines: S0.lines.map(function (l) { return { text: l[0], zh: l[1] }; }) };
+  }
   function pick0(arr, rnd) { return arr[Math.floor((rnd ? rnd() : Math.random()) * arr.length) % arr.length]; }
   /** 寫死的中文台詞：只說原文的角色換成同樣意思的原文＋字幕（「原文 [[zh 字幕]]」，存訊息時會拆開）；其他角色照舊 */
   function alt(ch, zh, kind, rnd) {
@@ -624,12 +698,129 @@
     return n.opening;
   }
 
+  // ---------- 通話 ----------
+  /** 通話回覆裡用括號附的中文（「밥은 먹었어요? (吃飯了嗎？)」、或另起一行「（嗯，剛到家。）」）：
+      跟聊天的規則一樣——緊接在還沒配到字幕的原文後面、括號裡看起來是中文翻譯，就當字幕，換成 [[zh …]]（不然會被當成括號動作刪掉）。
+      pend：這段字前面已經有還沒配到字幕的原文（通話畫面的分句器一段一段收字時用）；fin：串流結束，沒關起來的括號也算 */
+  var PAREN = /\[\[(?:(?!\]\]|\[\[)[^\n])*\]\]|[（(]([^（）()\n]{1,300})[)）]/g;
+  var ACT = /^(?:輕輕?|小聲|低聲|苦|微|冷|乾|偷)?(?:笑|嘆氣|嘆|哭|咳嗽?|哼|停頓|沉默|搖頭|點頭|打哈欠|吸鼻子)(?:了|著|一下|一聲|起來){0,2}$/;   // 括號裡的中文動作（（笑）、（嘆氣））不是字幕
+  var ZHM = /^\[\[\s*(?:zh(?:-[A-Za-z]{2,4})?(?![a-z])|中文|字幕)/i;
+  function paren(t, who, pend, fin) {
+    var s = String(t == null ? '' : t), n = langOf(who);
+    if (!n || !n.test || !/[（(]/.test(s)) return s;
+    var out = '', at = 0, orig = !!pend, m;
+    PAREN.lastIndex = 0;
+    while ((m = PAREN.exec(s))) {
+      if (n.test.test(s.slice(at, m.index))) orig = true;
+      var rep = m[0];
+      if (m[1] == null) { if (ZHM.test(m[0])) orig = false; }
+      else if (orig && zhLike(m[1], n) && !ACT.test(m[1].trim())) { rep = (/\s$/.test(s.slice(at, m.index) || out) ? '' : ' ') + '[[zh ' + unq(m[1]) + ']]'; orig = false; }
+      out += s.slice(at, m.index) + rep; at = m.index + m[0].length;
+    }
+    var rest = s.slice(at);
+    if (fin) {
+      var u = /[（(]([^（）()\n]{1,300})$/.exec(rest);
+      if (u && (orig || n.test.test(rest.slice(0, u.index))) && zhLike(u[1], n) && !ACT.test(u[1].trim())) rest = rest.slice(0, u.index) + ' [[zh ' + unq(u[1]) + ']]';
+    }
+    return out + rest;
+  }
+  /** 通話畫面分句器：還沒關起來的括號會不會是字幕（裡面目前只有中文）——是的話先別在括號裡切句 */
+  function parenOpen(t, who) {
+    var n = langOf(who), s = String(t || '');
+    if (!n || !n.test) return -1;
+    var i = Math.max(s.lastIndexOf('('), s.lastIndexOf('（'));
+    if (i < 0 || /[)）]/.test(s.slice(i)) || s.length - i > 120 || n.test.test(s.slice(i + 1))) return -1;
+    return i;
+  }
+  // 通話裡模型沒附字幕：用聊天的補翻譯（purpose task、tag subtitle）補。同一段字只翻一次
+  var memo = {};
+  function tr1(e, ch, n, text) {
+    var k = ch.id + '\u0001' + text;
+    if (!memo[k]) memo[k] = translate(e, { sender: ch.id, content: text }, { ch: ch, n: n }).then(function (z) { if (!z) delete memo[k]; return z ? unq(z) : ''; }, function () { delete memo[k]; return ''; });
+    return memo[k];
+  }
+  /** 字幕寫回通話中的紀錄：插在那句原文後面（「原文 [[zh 字幕]]」，掛斷時 callRec 會拆開） */
+  function callPut(tr, parts, z) {
+    var last = String(parts[parts.length - 1] || '').trim();
+    for (var i = tr.length - 1; i >= 0 && i >= tr.length - 4; i--) {
+      var x = tr[i];
+      if (!x || x.who !== 'char' || typeof x.text !== 'string' || !last) continue;
+      var at = x.text.lastIndexOf(last);
+      if (at < 0) continue;
+      var end = at + last.length, rest = x.text.slice(end);
+      if (ZHM.test(rest.trim())) return false;
+      x.text = x.text.slice(0, end) + ' [[zh ' + z + ']]' + rest;
+      return true;
+    }
+    for (var j = tr.length - 1; j >= 0; j--) {
+      var y = tr[j];
+      if (!y || y.who !== 'char') continue;
+      if (typeof y.text !== 'string' || has(y.text) || /^（/.test(y.text)) return false;
+      y.text = y.text.replace(/\s+$/, '') + ' [[zh ' + z + ']]';
+      return true;
+    }
+    return false;
+  }
+  /** POST /api/calls/:id/subtitle { text, parts, keep }：通話畫面這一輪有句子沒有字幕 → 回 { sub }，並寫回通話紀錄（keep:false 不寫，例如歌詞） */
+  function callSub(e, id, b, ou, ru) {
+    var c0 = null; try { c0 = ou(e, id); } catch (er) { c0 = null; }
+    var text = String(b && b.text || '').trim().slice(0, 1500);
+    if (!c0 || !text) return Promise.resolve({ sub: '' });
+    var ch = rowChar(e, c0.characterId), n = of(ch);
+    if (!n || !n.subs) return Promise.resolve({ sub: '' });
+    return tr1(e, ch, n, text).then(function (z) {
+      if (z && b.keep !== false) {
+        try {
+          var c = ou(e, id), parts = Array.isArray(b.parts) && b.parts.length ? b.parts.map(String) : [text];
+          if (c && Array.isArray(c.transcript) && callPut(c.transcript, parts, z)) ru(e, c);
+        } catch (er) { /* 略過 */ }
+      }
+      return { sub: z || '' };
+    });
+  }
+  /** 掛斷後存好的通話紀錄：TA 說的話還有沒字幕的（模型沒附、通話中還沒補到就掛了），補翻譯寫回 meta.transcript */
+  var cfill = {};
+  function callFill(e, m, pa) {
+    if (!m || m.kind !== 'call' || cfill[m.id] || !pa) return;
+    var t = metaOf(m).transcript;
+    if (!Array.isArray(t)) return;
+    var cv = null; try { cv = e.db.get('SELECT members FROM conversations WHERE id = ?', m.conversationId); } catch (er) { cv = null; }
+    var mem = parse(cv && cv.members, []), ch = rowChar(e, Array.isArray(mem) ? mem[0] : null), n = of(ch);
+    if (!n || !n.subs) return;
+    var miss = [];
+    t.forEach(function (x, i) {
+      if (!x || x.who !== 'char' || typeof x.text !== 'string' || x.sub) return;
+      var q = x.text.replace(/——$/, '').trim();
+      if (q && !/^（/.test(q) && (!n.test || n.test.test(q))) miss.push([i, q]);
+    });
+    if (!miss.length) return;
+    var llm = null; try { llm = e.llm.get({ characterId: ch.id }); } catch (er) { llm = null; }
+    if (!llm || llm.name === 'mock') return;
+    cfill[m.id] = 1;
+    miss = miss.slice(-12);
+    var got = {}, k = 0;
+    var next = function () {
+      if (k >= miss.length) return Promise.resolve();
+      var it = miss[k++];
+      return tr1(e, ch, n, it[1]).then(function (z) { if (z) got[it[0]] = z; return next(); });
+    };
+    next().then(function () {
+      if (!Object.keys(got).length) return;
+      var cur = readMsg(e, m.id); if (!cur) return;
+      var cm = metaOf(cur), ct = Array.isArray(cm.transcript) ? cm.transcript.slice() : null, hit = false;
+      if (!ct) return;
+      Object.keys(got).forEach(function (i) { var x = ct[i]; if (x && x.who === 'char' && !x.sub) { ct[i] = Object.assign({}, x, { sub: got[i] }); hit = true; } });
+      if (hit) pa(e, m.id, String(cur.content), Object.assign({}, cm, { transcript: ct }));
+    }).catch(function () { /* 略過 */ });
+  }
+
   var api = {
     LANGS: LANGS, ORDER: ORDER, MARK: MARK, norm: norm, of: of, code: code, has: has, cut: cut, strip: strip,
     rule: rule, zl: zl, grp: grp, subOf: subOf, pv: pv, txt: txt,
     et0: et0, pa0: pa0, more: more, orphan: orphan, need: need, et1: et1, flush: flush, retry: retry, bind: bind,
     inline: inline, show: show, alt: alt, regret: regret, wdemo: wdemo, gk: gk, gl: gl, tailSub: tailSub, zhLike: zhLike,
-    wants: wants, demo: demo, topic: topic, mig: mig, open: open, _DEMO: DEMO
+    wants: wants, demo: demo, topic: topic, mig: mig, open: open, _DEMO: DEMO,
+    paren: paren, parenOpen: parenOpen, callSub: callSub, callFill: callFill, song: song
   };
   root.ywNL = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
