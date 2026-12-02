@@ -890,6 +890,15 @@
   },
   "note": "只有這幾個健康的區域有專屬反應。臉＝戳臉頰會鼓起來；手＝擊掌（模型沒有舉手姿勢，用豎食指＋小跳）；飯盆只有戴著的時候（吃白飯）才摸得到。"
  },
+ "actions": [
+  {
+   "id": "feed",
+   "label": "餵白飯",
+   "emotion": "eat",
+   "hold": 10000,
+   "lines": "feed"
+  }
+ ],
  "lines": {
   "greet": [
    "唔……你來啦！",
@@ -1163,6 +1172,12 @@
    "bytes": 541520,
    "sha256": "668257f4cddb5ea7",
    "role": "texture"
+  },
+  {
+   "path": "poster.webp",
+   "bytes": 171968,
+   "sha256": "df305a8e6e4f3e44",
+   "role": "poster"
   }
  ],
  "version": "8027730a666d"

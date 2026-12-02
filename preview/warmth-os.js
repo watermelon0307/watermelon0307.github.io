@@ -23,7 +23,7 @@
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
-  const PLAIN = new Set(["IconStudio", "Anima", "AI", "Abyss", "Frames", "Pet", "NeonEntry", "Gashapon", "Eats", "OST", "Create", "Camera", "Favorites", "Read", "Memory", "Group", "Voice", "Gallery", "Debate", "Library", "Tycoon", "Embroidery", "GameCreator", "Watch", "RoundTable", "Werewolf", "Ledger", "PhoneAgent", "Space", "BoardClub", "BoardWorkshop"]);   // 不是 .dc.html 的畫面
+  const PLAIN = new Set(["IconStudio", "Anima", "AI", "Abyss", "Frames", "Pet", "NeonEntry", "Gashapon", "Eats", "OST", "Create", "Camera", "Favorites", "Read", "Memory", "Group", "Voice", "Gallery", "Debate", "Library", "Tycoon", "Embroidery", "GameCreator", "Watch", "RoundTable", "Werewolf", "Ledger", "PhoneAgent", "Space", "BoardClub", "BoardWorkshop", "L2D"]);   // 不是 .dc.html 的畫面
   // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html，五個主題，設定存在 warmth.intro.settings）在主畫面上面一層播，
   // 播完淡出、露出手機；平板上它留在手機後面當背景，手機上它留在主畫面後面當動態桌布（可以在設定關掉）。
   // 手機的桌布與圖示跟著開場主題（在桌布或 Icon 工坊另外選了就以使用者的為準）
@@ -41,7 +41,7 @@
     Me: "我的", Photos: "相簿", Music: "音樂", Cycle: "月汐", NeonCity: "新霓市", Notes: "備忘錄", Wallet: "虹幣錢包",
     Clock: "時鐘", Settings: "設定", Favorites: "收藏夾", Read: "一起看書", Diary: "手帳", Keyboard: "鍵盤", Components: "組件", Studio: "介面工作室",
     StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 與語音", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市入境", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建", Memory: "記憶館", Group: "群聊", Voice: "語音", Gallery: "心象美術館", Debate: "辯論社", Library: "角色庫", Tycoon: "餘溫大富翁", Embroidery: "刺繡物語", GameCreator: "遊戲工坊", Watch: "一起看", RoundTable: "圓桌會議", Werewolf: "狼人殺", Ledger: "歲序簿", PhoneAgent: "TA 與手機", Space: "3D 房間", BoardClub: "桌遊俱樂部", BoardWorkshop: "桌遊工坊",
-    Abyss: "開場",
+    Abyss: "開場", L2D: "形象",
   };
   const IOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>';
@@ -496,6 +496,7 @@
     Werewolf: { a: "#D5BD94", b: "#211B29", d: "M12 3.5a6 6 0 1 0 6 8.2 5 5 0 0 1-6-8.2zM6 18l2.5-2.5M18 18l-2.5-2.5M9 21h6" },
     Ledger: { a: "#6C86E6", b: "#1B37A8", d: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM11.3 7.2l5.3 8-9.3-.9zM12 1.8V4M12 20v2.2M1.8 12H4M20 12h2.2M12 11.4a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z" },
     Space: { a: "#8FE3FF", b: "#0B3A7A", d: "M3.5 10.2 12 4l8.5 6.2V19a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1zM9 20v-5.5h6V20" },
+    L2D: { a: "#BFE2FF", b: "#12408A", d: "M12 4.4a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6zM5.6 20c.6-3.5 3.1-5.7 6.4-5.7s5.8 2.2 6.4 5.7M12 4.4c.1-1.3.9-2.1 2.3-2.1M18.6 6.2v2.6M17.3 7.5h2.6" },
     BoardClub: { a: "#D9C79C", b: "#1E2B26", d: "M12 3.6a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4zM10.2 9.4h3.6M10.7 9.4l-1.2 6.1h5l-1.2-6.1M3.6 17.4 12 13.9l8.4 3.5L12 20.9z" },
     BoardWorkshop: { a: "#D9C79C", b: "#23302B", d: "M12 3.4l7.5 4.3v8.6L12 20.6l-7.5-4.3V7.7zM9.2 15.4l.8-2.6 4.6-4.6 1.8 1.8-4.6 4.6z" },
     Pet: { a: "#FFC7DE", b: "#9C7BEA", d: "M8 9.5a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zM16 9.5a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zM5 13.5a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zM19 13.5a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zM12 12c3 0 5 3.4 5 5.4S15 20 12 20s-5-.6-5-2.6S9 12 12 12z" },

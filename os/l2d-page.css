@@ -1,0 +1,117 @@
+/* 餘溫 WARMTH · 形象頁（os/L2D.html）：深海藍白的舞台，她站在中間，介面退到上下兩條
+   390 寬的設計稿（bridge.js 會等比縮放）；不用毛玻璃，背景的光與氣泡只動 transform／opacity。 */
+#lp { position: relative; width: 390px; height: 844px; overflow: hidden; background: #071634; color: #EEF5FF;
+  font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; -webkit-font-smoothing: antialiased;
+  --ink: #EEF5FF; --dim: rgba(214, 229, 255, .7); --line: rgba(190, 215, 255, .2); --accent: #9CD0FF; --navy: #0C2B55; --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px); }
+:where(#lp) button { -webkit-appearance: none; appearance: none; border: 0; background: none; color: inherit; font: inherit; padding: 0; cursor: pointer; }
+#lp button:focus-visible, #lp input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:where(#lp) svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; display: block; }
+
+/* ── 海 ── */
+.lp-sea { position: absolute; inset: 0; background:
+  radial-gradient(130% 62% at 50% -6%, #3F8AD6 0%, #1F5CA8 26%, #123E80 48%, rgba(10, 36, 82, 0) 74%),
+  linear-gradient(180deg, #0F3672 0%, #0A2553 46%, #061738 78%, #040E26 100%); }
+.lp-ray { position: absolute; top: -8%; width: 120px; height: 86%; transform-origin: 50% 0; background: linear-gradient(180deg, rgba(206, 234, 255, .2), rgba(206, 234, 255, .05) 55%, rgba(206, 234, 255, 0)); clip-path: polygon(34% 0, 66% 0, 100% 100%, 0 100%); animation: lp-ray 9s ease-in-out infinite alternate; will-change: opacity, transform; }
+.lp-ray.r1 { left: 18px; transform: rotate(13deg); }
+.lp-ray.r2 { left: 132px; width: 150px; transform: rotate(4deg); animation-duration: 11s; animation-delay: -4s; }
+.lp-ray.r3 { left: 250px; transform: rotate(-11deg); animation-duration: 13s; animation-delay: -7s; }
+@keyframes lp-ray { 0% { opacity: .35; } 100% { opacity: .95; } }
+.lp-bub { position: absolute; bottom: -20px; width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 1.2px rgba(214, 238, 255, .5); background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 46%); animation: lp-rise 12s linear infinite; will-change: transform, opacity; opacity: 0; }
+.lp-bub.b1 { left: 44px; animation-duration: 13s; }
+.lp-bub.b2 { left: 318px; width: 6px; height: 6px; animation-duration: 10s; animation-delay: -3s; }
+.lp-bub.b3 { left: 96px; width: 5px; height: 5px; animation-duration: 15s; animation-delay: -8s; }
+.lp-bub.b4 { left: 352px; width: 11px; height: 11px; animation-duration: 17s; animation-delay: -11s; }
+.lp-bub.b5 { left: 268px; width: 7px; height: 7px; animation-duration: 12s; animation-delay: -6s; }
+@keyframes lp-rise { 0% { transform: translate3d(0, 0, 0); opacity: 0; } 8% { opacity: .9; } 50% { transform: translate3d(9px, -430px, 0); } 92% { opacity: .5; } 100% { transform: translate3d(-5px, -900px, 0); opacity: 0; } }
+.lp-floor { position: absolute; left: 50%; top: 82%; width: 300px; height: 54px; margin: -27px 0 0 -150px; border-radius: 50%; background: radial-gradient(closest-side, rgba(150, 208, 255, .36), rgba(120, 190, 255, .12) 58%, rgba(120, 190, 255, 0)); opacity: 0; transition: opacity .6s ease; }
+#lp.ready .lp-floor { opacity: 1; }
+
+.lp-stage { position: absolute; inset: 0; --l2d-veil-bottom: calc(150px + var(--safe-b)); }
+
+/* ── 上面一條 ── */
+.lp-top { position: absolute; left: 0; right: 0; top: 0; z-index: 3; display: flex; align-items: center; gap: 10px; padding: calc(var(--safe-t) + 12px) 14px 10px; pointer-events: none; }
+.lp-top > * { pointer-events: auto; }
+.lp-round { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; background: rgba(6, 22, 52, .46); box-shadow: inset 0 0 0 1px var(--line); }
+.lp-title { flex: 1; min-width: 0; text-align: center; pointer-events: none; }
+.lp-title b { display: block; font-size: 17px; font-weight: 750; letter-spacing: .04em; line-height: 1.25; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-shadow: 0 1px 10px rgba(4, 16, 44, .5); }
+.lp-title span { display: block; margin-top: 1px; font-size: 11.5px; color: var(--dim); letter-spacing: .08em; }
+
+/* ── 第一次的提示：一句，互動過就不再出現 ── */
+.lp-hint { position: absolute; left: 0; right: 0; bottom: calc(124px + var(--safe-b)); z-index: 2; margin: 0; text-align: center; font-size: 13px; color: var(--dim); letter-spacing: .04em; pointer-events: none; opacity: 0; transition: opacity .5s ease; }
+.lp-hint.on { opacity: 1; }
+
+/* ── 她說的那句話 ── */
+.lp-caption { position: absolute; left: 16px; right: 16px; bottom: calc(112px + var(--safe-b)); z-index: 2; padding: 13px 18px 14px; border-radius: 20px; background: rgba(5, 18, 44, .84); box-shadow: inset 0 0 0 1px var(--line), 0 12px 30px rgba(1, 8, 24, .35); text-align: left; pointer-events: none; opacity: 0; translate: 0 10px; transition: opacity .28s ease, translate .32s cubic-bezier(.2, .85, .25, 1); }
+.lp-caption.on { opacity: 1; translate: 0 0; }
+.lp-caption p { margin: 0; font-size: 15.5px; line-height: 1.62; font-weight: 600; letter-spacing: .02em; text-wrap: pretty; }
+.lp-caption small { display: block; margin-top: 7px; padding-top: 7px; box-shadow: inset 0 1px 0 rgba(190, 215, 255, .12); font-size: 12px; line-height: 1.5; color: var(--dim); }
+.lp-caption small:empty { display: none; }
+
+/* ── 表情列 ── */
+.lp-tray { position: absolute; left: 0; right: 0; bottom: calc(118px + var(--safe-b)); z-index: 3; display: flex; gap: 8px; padding: 6px 16px 10px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; opacity: 0; translate: 0 10px; transition: opacity .22s ease, translate .26s cubic-bezier(.2, .85, .25, 1); }
+.lp-tray::-webkit-scrollbar { display: none; }
+.lp-tray.on { opacity: 1; translate: 0 0; }
+.lp-chip { flex: none; min-height: 44px; padding: 0 16px; border-radius: 22px; background: rgba(6, 22, 52, .62); box-shadow: inset 0 0 0 1px var(--line); font-size: 14px; font-weight: 600; letter-spacing: .03em; white-space: nowrap; transition: background .18s, color .18s, box-shadow .18s; }
+.lp-chip[aria-pressed="true"] { background: #EAF4FF; color: var(--navy); box-shadow: none; }
+#lp.tray .lp-caption, #lp.tray .lp-hint { opacity: 0; }
+
+/* ── 下面的互動列 ── */
+.lp-dock { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; align-items: flex-start; justify-content: center; gap: 14px; padding: 18px 20px calc(22px + var(--safe-b)); background: linear-gradient(180deg, rgba(4, 14, 38, 0), rgba(4, 14, 38, .78) 46%, rgba(4, 14, 38, .92)); }
+.lp-side { width: 64px; display: grid; justify-items: center; gap: 6px; }
+.lp-ico { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: rgba(120, 170, 235, .16); box-shadow: inset 0 0 0 1px var(--line); transition: background .18s, color .18s; }
+.lp-side em { font-style: normal; font-size: 12px; color: var(--dim); letter-spacing: .04em; }
+.lp-side[aria-expanded="true"] .lp-ico, .lp-side.on .lp-ico { background: #EAF4FF; color: var(--navy); box-shadow: none; }
+.lp-main { flex: 1; max-width: 190px; height: 52px; border-radius: 26px; display: flex; align-items: center; justify-content: center; gap: 8px; background: #EAF4FF; color: var(--navy); font-size: 16px; font-weight: 750; letter-spacing: .04em; box-shadow: 0 10px 26px rgba(40, 120, 220, .28); transition: background .2s, box-shadow .2s, opacity .2s; }
+.lp-main .i-stop { display: none; }
+.lp-main.speaking { background: #0C2B55; color: #EAF4FF; box-shadow: inset 0 0 0 1.5px rgba(190, 215, 255, .55); }
+.lp-main.speaking .i-say { display: none; }
+.lp-main.speaking .i-stop { display: block; fill: currentColor; stroke: none; }
+.lp-main.busy { opacity: .72; }
+#lp:not(.ready) .lp-dock button { opacity: .38; pointer-events: none; }
+#lp:not(.ready) .lp-tray { display: none; }
+
+/* ── 調整形象（底部面板）── */
+.lp-scrim { position: absolute; inset: 0; z-index: 6; background: rgba(2, 8, 22, 0); transition: background .28s ease; }
+.lp-scrim.on { background: rgba(2, 8, 22, .22); }
+.lp-sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 7; max-height: 58%; display: flex; flex-direction: column; border-radius: 26px 26px 0 0; background: #0D2142; box-shadow: 0 -1px 0 var(--line), 0 -18px 50px rgba(1, 6, 18, .5); translate: 0 104%; transition: translate .36s cubic-bezier(.2, .85, .25, 1); }
+.lp-sheet.on { translate: 0 0; }
+.lp-grab { width: 38px; height: 4px; border-radius: 4px; background: rgba(214, 229, 255, .3); margin: 9px auto 2px; flex: none; }
+.lp-sh-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 20px 8px; flex: none; }
+.lp-sh-head h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: .03em; }
+.lp-text { min-height: 44px; padding: 0 4px; color: var(--accent); font-size: 15px; font-weight: 650; }
+.lp-sh-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 2px 20px calc(26px + var(--safe-b)); }
+.lp-row { display: flex; align-items: center; gap: 14px; min-height: 54px; }
+.lp-row + .lp-row, .lp-help + .lp-row { box-shadow: inset 0 1px 0 rgba(190, 215, 255, .09); }
+.lp-row.end { min-height: 0; justify-content: flex-end; box-shadow: none; margin-top: -6px; }
+.lp-lab { flex: none; width: 56px; font-size: 15px; font-weight: 600; letter-spacing: .02em; }
+.lp-row.sw .lp-lab { flex: 1; width: auto; }
+.lp-lab small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--dim); letter-spacing: .01em; }
+.lp-seg { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 3px; border-radius: 14px; background: rgba(3, 12, 32, .5); }
+.lp-seg.four { grid-template-columns: repeat(4, 1fr); }
+.lp-seg button { min-height: 44px; border-radius: 11px; font-size: 14px; font-weight: 600; color: var(--dim); transition: background .18s, color .18s; }
+.lp-seg button[aria-checked="true"] { background: #EAF4FF; color: var(--navy); }
+.lp-help { margin: -4px 0 10px 70px; font-size: 12px; line-height: 1.55; color: var(--dim); }
+#lp input[type="range"] { flex: 1; -webkit-appearance: none; appearance: none; height: 44px; margin: 0; background: transparent; }
+#lp input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: rgba(190, 215, 255, .26); }
+#lp input[type="range"]::-moz-range-track { height: 4px; border-radius: 4px; background: rgba(190, 215, 255, .26); }
+#lp input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -11px; border-radius: 50%; background: #EAF4FF; box-shadow: 0 2px 8px rgba(0, 0, 0, .35); }
+#lp input[type="range"]::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: #EAF4FF; box-shadow: 0 2px 8px rgba(0, 0, 0, .35); }
+.lp-switch { flex: none; width: 52px; height: 44px; position: relative; }
+.lp-switch::before { content: ""; position: absolute; left: 0; top: 7px; width: 52px; height: 30px; border-radius: 15px; background: rgba(190, 215, 255, .22); transition: background .2s; }
+.lp-switch i { position: absolute; left: 3px; top: 10px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 5px rgba(0, 0, 0, .3); transition: translate .22s cubic-bezier(.2, .85, .25, 1); }
+.lp-switch[aria-checked="true"]::before { background: #5BAAF5; }
+.lp-switch[aria-checked="true"] i { translate: 22px 0; }
+.lp-pill { flex: none; min-height: 44px; padding: 0 16px; border-radius: 22px; box-shadow: inset 0 0 0 1px var(--line); font-size: 14px; font-weight: 600; color: var(--ink); }
+.lp-pill:disabled { opacity: .4; }
+.lp-credit { margin-top: 14px; padding-top: 14px; box-shadow: inset 0 1px 0 rgba(190, 215, 255, .09); }
+.lp-credit b { display: block; font-size: 13px; font-weight: 700; letter-spacing: .04em; color: var(--dim); }
+.lp-credit p { margin: 6px 0 0; font-size: 12.5px; line-height: 1.65; color: var(--dim); }
+.lp-credit .lp-perf { font-variant-numeric: tabular-nums; color: rgba(214, 229, 255, .5); }
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-ray, .lp-bub { animation: none; }
+  .lp-bub { display: none; }
+  .lp-sheet, .lp-tray, .lp-caption, .lp-scrim { transition-duration: .01s; }
+}
+/* 被外殼收起來時不要再動 */
+#lp.parked .lp-ray, #lp.parked .lp-bub { animation-play-state: paused; }
