@@ -253,11 +253,25 @@ li[data-k="warn"] .bgw-errjump > svg:first-child { color: var(--bg-brass); }
 .bgw-port::after { content: ""; position: absolute; inset: -9px -4px; }
 .bgw-port.is-armed { color: #FFF6E2; background: #8E7650; box-shadow: 0 0 0 2px var(--bg-brass2); }
 .bgw-gtools { position: absolute; right: 10px; top: 14px; z-index: 3; display: flex; flex-direction: column; gap: 10px; }
-.bgw-ghint { position: absolute; left: 12px; right: 64px; bottom: 14px; z-index: 3; padding: 8px 12px; border-radius: 10px; font-size: 12.5px; line-height: 1.5; color: var(--bg-text); background: var(--bg-glass); box-shadow: inset 0 0 0 1px var(--bg-line2); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity var(--bg-t-s) var(--bg-ease), transform var(--bg-t-s) var(--bg-ease); }
+.bgw-ghint { position: absolute; left: 12px; right: 66px; top: 14px; z-index: 5; padding: 8px 12px; border-radius: 10px; font-size: 12.5px; line-height: 1.5; color: var(--bg-text); background: var(--bg-glass); box-shadow: inset 0 0 0 1px var(--bg-line2); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity var(--bg-t-s) var(--bg-ease), transform var(--bg-t-s) var(--bg-ease); }
 .bgw-ghint.is-on { opacity: 1; transform: none; }
-.bgw-ginsp { padding: 12px var(--bg-gutter) 0; min-height: 76px; }
-.bgw-ginsp-tip { font-size: 12.5px; line-height: 1.7; color: var(--bg-dim); }
-.bgw-ginsp-in { display: flex; flex-direction: column; gap: 10px; padding-left: 12px; box-shadow: inset 3px 0 0 var(--c); }
+.bgw-ginsp { position: absolute; left: 10px; right: 66px; bottom: 12px; z-index: 4; cursor: default; touch-action: manipulation; }
+.bgw-ginsp:empty { display: none; }
+.bgw-ginsp-tip { font-size: 12.5px; line-height: 1.65; color: var(--bg-sub); }
+.bgw-ginsp-in { display: flex; flex-direction: column; gap: 8px; padding: 10px 10px 10px 14px; border-radius: 14px; background: rgba(14, 21, 18, .86); box-shadow: inset 3px 0 0 var(--c), inset 0 0 0 1px var(--bg-line2), 0 14px 30px -14px rgba(0, 0, 0, .95); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.bgw-ginsp-in.is-tip { --c: var(--bg-brass3); }
+.bgw-ginsp-t b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13.5px; }
+.bgw-ginsp .bgw-ginsp-a { flex-wrap: nowrap; gap: 6px; }
+.bgw-ginsp .bgw-ginsp-a .bg-btn { flex: 1 1 auto; min-width: 0; padding: 0 10px; white-space: nowrap; }
+.bgw-ghelp { font: 600 17px/1 var(--bg-serif); color: var(--bg-brass2); }
+/* 遠看模式（縮小到 0.8 以下）：只留標題、標題放大到螢幕上 13px 以上 */
+.bgw-graph.is-far .bgw-node-txt, .bgw-graph.is-far .bgw-node-head small { display: none; }
+.bgw-graph.is-far .bgw-node-head { padding: 12px 12px 10px; }
+.bgw-graph.is-far .bgw-node-head b { font-size: calc(13.5px / var(--k, 1)); line-height: 1.2; letter-spacing: .02em; }
+.bgw-graph.is-far .bgw-ports { padding: 4px 6px 6px; }
+.bgw-graph.is-far .bgw-port { font-size: 0; min-width: 22px; padding: 0 6px; }
+.bgw-graph.is-far .bgw-port::before { margin-right: 0; }
+.bgw-graph.is-far .bgw-ports.is-end span { font-size: calc(11px / var(--k, 1)); }
 .bgw-ginsp-t small { display: block; font-size: 11px; color: var(--bg-dim); letter-spacing: .08em; }
 .bgw-ginsp-t b { display: block; font-weight: 500; font-size: 14px; line-height: 1.55; color: var(--bg-text); }
 .bgw-ginsp-a { display: flex; flex-wrap: wrap; gap: 8px; }

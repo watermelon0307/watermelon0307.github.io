@@ -216,13 +216,28 @@
       '<div class="bgw-sheet" id="bgw-sheet"><svg class="bgw-wires" id="bgw-wires" aria-hidden="true"></svg>' +
       (r.nodes || []).map(function (n) { return nodeHtml(p, r, n, pos[n.id] || [0, 0], nm); }).join('') + '</div>' +
       '<div class="bgw-gtools"><button type="button" class="bg-ic" data-a="g-add" aria-label="加節點">' + icon('plus') + '</button><button type="button" class="bg-ic" data-a="g-fit" aria-label="整條規則放進畫面">' + fitIcon() + '</button>' +
-      '<button type="button" class="bg-ic" data-a="g-zin" aria-label="放大">' + zoomIcon(1) + '</button><button type="button" class="bg-ic" data-a="g-zout" aria-label="縮小">' + zoomIcon(0) + '</button><button type="button" class="bg-ic" data-a="g-tidy" aria-label="自動排列（由上往下）">' + tidyIcon() + '</button></div>' +
-      '<div class="bgw-ghint" id="bgw-ghint" aria-live="polite"></div></div><div class="bgw-ginsp" id="bgw-ginsp"></div></div>';
-    G = { box: body.querySelector('#bgw-graph'), sheet: body.querySelector('#bgw-sheet'), svg: body.querySelector('#bgw-wires'), pos: pos, r: r };
+      '<button type="button" class="bg-ic" data-a="g-zin" aria-label="放大">' + zoomIcon(1) + '</button><button type="button" class="bg-ic" data-a="g-zout" aria-label="縮小">' + zoomIcon(0) + '</button><button type="button" class="bg-ic" data-a="g-tidy" aria-label="自動排列（由上往下）">' + tidyIcon() + '</button>' +
+      '<button type="button" class="bg-ic bgw-ghelp" data-a="g-help" aria-label="節點圖怎麼用">?</button></div>' +
+      '<div class="bgw-ghint" id="bgw-ghint" aria-live="polite"></div>' +
+      // 選取後的操作列：浮在圖的底部（不放在圖下面，矮螢幕才不會被分頁列蓋住）
+      '<div class="bgw-ginsp" id="bgw-ginsp"></div></div></div>';
+    G = { box: body.querySelector('#bgw-graph'), sheet: body.querySelector('#bgw-sheet'), svg: body.querySelector('#bgw-wires'), pos: pos, r: r, far: null };
+    sizeGraph();
     if (pristine(r)) { G.pos = pos = autoLayout(r, heights()); Object.keys(pos).forEach(function (id) { var ne = nodeEl(id); if (ne) ne.style.transform = 'translate(' + pos[id][0] + 'px,' + pos[id][1] + 'px)'; }); }
     if (camFor !== r.id) { camFor = r.id; fit(false, true); } else applyCam();
     drawWires(); bindGraph(); inspector(); paintMarks();
   }
+  /** 圖區撐滿：從圖的頂端到分頁列上緣（頁面捲到最上面時），最少 300px */
+  function sizeGraph() {
+    if (!G) return;
+    var sc = G.box.closest('.bg-scroll'), tb = app.root.querySelector('.bg-tabbar'), s = scaleOf();
+    if (!sc) return;
+    var scR = sc.getBoundingClientRect(), bxR = G.box.getBoundingClientRect();
+    var topIn = (bxR.top - scR.top) / s + sc.scrollTop, bottom = tb ? (tb.getBoundingClientRect().top - scR.top) / s : sc.clientHeight;
+    var h = Math.max(300, Math.round(bottom - topIn - 10));
+    if (Math.abs(h - G.box.offsetHeight) > 2) G.box.style.height = h + 'px';
+  }
+  var FAR = 0.8;   // 縮到比這個小：節點只留標題（放大字），內文與小字收起來，免得變成讀不到的 5px 字
   function fitIcon() { return '<svg class="bg-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15"/></svg>'; }
   function zoomIcon(inn) { return '<svg class="bg-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 15l4.5 4.5M7.8 10.5h5.4' + (inn ? 'M10.5 7.8v5.4' : '') + '"/></svg>'; }
   function tidyIcon() { return '<svg class="bg-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3.5h5v4h-5zM4 16.5h5v4H4zM15 16.5h5v4h-5zM12 7.5v4.5M6.5 16.5V12h11v4.5"/></svg>'; }
@@ -262,7 +277,12 @@
     out += '<path class="bgw-wire-temp" id="bgw-wtemp" d=""/>';
     G.svg.innerHTML = out;
   }
-  function applyCam() { if (!G) return; G.sheet.style.transform = 'translate(' + cam.x + 'px,' + cam.y + 'px) scale(' + cam.k + ')'; G.box.style.backgroundPosition = cam.x + 'px ' + cam.y + 'px'; G.box.style.backgroundSize = (24 * cam.k) + 'px ' + (24 * cam.k) + 'px, ' + (24 * cam.k) + 'px ' + (24 * cam.k) + 'px, ' + (120 * cam.k) + 'px ' + (120 * cam.k) + 'px, ' + (120 * cam.k) + 'px ' + (120 * cam.k) + 'px, auto'; }
+  function applyCam() {
+    if (!G) return;
+    var far = cam.k < FAR;
+    G.box.style.setProperty('--k', cam.k.toFixed(3));
+    if (far !== G.far) { G.far = far; G.box.classList.toggle('is-far', far); drawWires(); }
+    G.sheet.style.transform = 'translate(' + cam.x + 'px,' + cam.y + 'px) scale(' + cam.k + ')'; G.box.style.backgroundPosition = cam.x + 'px ' + cam.y + 'px'; G.box.style.backgroundSize = (24 * cam.k) + 'px ' + (24 * cam.k) + 'px, ' + (24 * cam.k) + 'px ' + (24 * cam.k) + 'px, ' + (120 * cam.k) + 'px ' + (120 * cam.k) + 'px, ' + (120 * cam.k) + 'px ' + (120 * cam.k) + 'px, auto'; }
   function bounds() {
     var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     Object.keys(G.pos).forEach(function (id) { var p = G.pos[id], ne = nodeEl(id), h = ne ? ne.offsetHeight : 120; x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0] + NW); y1 = Math.max(y1, p[1] + h); });
@@ -273,7 +293,8 @@
     if (!G) return;
     var b = bounds(), W0 = G.box.clientWidth || 350, H0 = G.box.clientHeight || 440, pad = 28;
     var kw = (W0 - pad * 2 - 44) / (b.x1 - b.x0), kh = (H0 - pad * 2) / (b.y1 - b.y0);
-    var k = readable ? Math.max(0.72, Math.min(1, kw)) : Math.min(1.1, Math.max(0.35, Math.min(kw, kh)));
+    // 放進畫面也有最小縮放（0.5：遠看模式的標題還有 13px 以上）；放不下就從觸發節點開始，往下拖著看
+    var k = readable ? Math.max(FAR, Math.min(1, kw)) : Math.min(1.1, Math.max(0.5, Math.min(kw, kh)));
     cam.k = k; cam.x = (W0 - 44 - (b.x1 - b.x0) * k) / 2 - b.x0 * k; cam.y = pad - b.y0 * k;
     if ((b.x1 - b.x0) * k > W0 - 44 && G.pos[G.r.trigger]) cam.x = (W0 - 44) / 2 - (G.pos[G.r.trigger][0] + NW / 2) * k;
     if (anim && !U.reduced()) { G.sheet.style.transition = 'transform 360ms var(--bg-ease)'; setTimeout(function () { if (G) G.sheet.style.transition = ''; }, 380); }
@@ -292,7 +313,7 @@
   function bindGraph() {
     var box = G.box, ptrs = {}, mode = null, start = null, moved = false, dragId = null, dragFrom = null, pinch0 = null, downWire = null;
     box.addEventListener('pointerdown', function (e) {
-      if (e.target.closest('.bgw-gtools')) return;
+      if (e.target.closest('.bgw-gtools, .bgw-ginsp')) return;   // 工具列與浮動操作列是一般按鈕，不是拖曳圖面
       try { box.setPointerCapture(e.pointerId); } catch (x) { /* 略過 */ }
       ptrs[e.pointerId] = local(e);
       var ids = Object.keys(ptrs);
@@ -370,7 +391,14 @@
   function tapNode(id) {
     if (armed) { var a = armed; armed = null; markPorts(); connect(a, id); return; }
     if (sel === id) { editNode(id); return; }
-    sel = id; selEdge = null; markSel(); drawWires(); inspector();
+    sel = id; selEdge = null; markSel(); drawWires(); inspector(); keepAboveBar(id);
+  }
+  /** 選到的節點如果被底部的操作列蓋住，把圖面往上挪到看得見（第二下點得到它） */
+  function keepAboveBar(id) {
+    var ne = nodeEl(id), bar = el.querySelector('#bgw-ginsp'); if (!ne || !bar || !G.pos[id]) return;
+    var bottom = G.pos[id][1] * cam.k + cam.y + ne.offsetHeight * cam.k, limit = G.box.clientHeight - 12 - bar.offsetHeight - 10;
+    var top = G.pos[id][1] * cam.k + cam.y;
+    if (bottom > limit) { cam.y -= Math.min(bottom - limit, Math.max(0, top - 16)); applyCam(); }
   }
   function arm(from) {
     if (armed && armed.node === from.node && armed.port === from.port) { armed = null; hint(''); markPorts(); return; }
@@ -386,21 +414,26 @@
     var rid = cur, ok = app.edit('接線', function (q) { W.ops.edgeAdd(q, rid, from.node, from.port, to); });
     if (ok) app.toast('接好了：' + T.port(W.model.node(W.model.rule(app.project(), rid), from.node), from.port) + ' → ' + to);
   }
+  var inspAt = 0;
+  function now() { return root.performance && root.performance.now ? root.performance.now() : Date.now(); }
   function inspector() {
     var box = el && el.querySelector('#bgw-ginsp'); if (!box) return;
+    inspAt = now();   // 剛換內容的操作列：同一下觸控補發的 click 不能點到它（onClick 擋掉 350ms 內的）
     var r = W.model.rule(app.project(), cur); if (!r) { box.innerHTML = ''; return; }
     if (sel && W.model.node(r, sel)) {
       var n = W.model.node(r, sel), d = N.get(n.type) || {}, ports = N.ports(n), free = ports.filter(function (pt) { return !(r.edges || []).some(function (e) { return e.from === n.id && e.port === pt; }); });
       box.innerHTML = '<div class="bgw-ginsp-in" style="--c:' + FAM_COLOR[d.family] + '"><div class="bgw-ginsp-t"><small>' + esc(FAM_ZH[d.family] || '') + '・' + esc(n.id) + '</small><b>' + esc(T.node(n, app.project(), app.names())) + '</b></div>' +
         '<div class="bgw-ginsp-a"><button type="button" class="bg-btn is-small" data-a="node-edit" data-node="' + esc(n.id) + '">' + icon('settings') + '參數</button>' +
-        (free.length ? '<button type="button" class="bg-btn is-small is-ghost" data-a="node-add" data-from="' + esc(n.id) + '" data-port="' + esc(free[0]) + '">' + icon('plus') + '接一個新節點</button>' : '') +
+        (free.length ? '<button type="button" class="bg-btn is-small is-ghost" data-a="node-add" data-from="' + esc(n.id) + '" data-port="' + esc(free[0]) + '" aria-label="從這裡接一個新節點">' + icon('plus') + '接新節點</button>' : '') +
         (n.id !== r.trigger ? '<button type="button" class="bg-btn is-small is-danger" data-a="node-del" data-node="' + esc(n.id) + '">' + icon('trash') + '刪除</button>' : '') + '</div></div>';
     } else if (selEdge) {
       var fn = W.model.node(r, selEdge.from);
       box.innerHTML = '<div class="bgw-ginsp-in" style="--c:var(--bg-brass)"><div class="bgw-ginsp-t"><small>連線</small><b>' + esc((N.get(fn.type) || {}).zh) + ' 的「' + esc(T.port(fn, selEdge.port)) + '」 → ' + esc((r.edges.filter(function (e) { return e.from === selEdge.from && e.port === selEdge.port; })[0] || {}).to || '') + '</b></div>' +
         '<div class="bgw-ginsp-a"><button type="button" class="bg-btn is-small is-danger" data-a="edge-del">' + icon('trash') + '刪除這條連線</button></div></div>';
-    } else box.innerHTML = '<p class="bgw-ginsp-tip">點節點選取，再點一次改參數。從節點下方的輸出埠拉線（或點一下埠，再點目標節點）來接線。</p>';
+    } else box.innerHTML = tipSeen() ? '' : '<div class="bgw-ginsp-in is-tip"><p class="bgw-ginsp-tip">' + TIP + '</p><div class="bgw-ginsp-a"><button type="button" class="bg-btn is-small is-ghost" data-a="g-tipok">知道了</button></div></div>';
   }
+  var TIP = '點節點選取，再點一次改參數。從節點下方的輸出埠拉線（或點一下埠，再點目標節點）來接線；點一條線可以刪掉它。';
+  function tipSeen() { try { return !!root.BGStore.prefs.get('workshop.graphTip', false); } catch (e) { return false; } }
   function delSel() {
     var rid = cur;
     if (sel) { var id = sel; if (app.edit('刪除節點', function (q) { W.ops.nodeRemove(q, rid, id, false); })) { sel = null; app.toast('刪掉了節點 ' + id); } }
@@ -416,6 +449,7 @@
   // ═════════════════════════════ 點擊與改動 ═════════════════════════════
   function onClick(e) {
     var b = e.target.closest('[data-a]'); if (!b || !el.contains(b)) return;
+    if (b.closest('.bgw-ginsp') && now() - inspAt < 350) return;
     var a = b.getAttribute('data-a'), p = app.project();
     if (a === 'go-project') app.page.tab('project');
     else if (a === 'rule-open') { cur = b.getAttribute('data-id'); sel = null; selEdge = null; armed = null; render(); el.closest('.bg-scroll').scrollTop = 0; }
@@ -432,6 +466,8 @@
     else if (a === 'edge-del') delSel();
     else if (a === 'g-add') palette(sel ? (function () { var r = W.model.rule(p, cur), n = W.model.node(r, sel), free = N.ports(n).filter(function (pt) { return !(r.edges || []).some(function (x) { return x.from === n.id && x.port === pt; }); }); return free.length ? { node: n.id, port: free[0] } : null; })() : null);
     else if (a === 'g-fit') fit(true);
+    else if (a === 'g-help') hint(TIP);
+    else if (a === 'g-tipok') { try { root.BGStore.prefs.set('workshop.graphTip', true); } catch (x) { /* 略過 */ } inspector(); }
     else if (a === 'g-zin') zoom(1.2);
     else if (a === 'g-zout') zoom(1 / 1.2);
     else if (a === 'g-tidy') { var rr = W.model.rule(p, cur), pos = autoLayout(rr, heights()), rid = cur; app.edit('自動排列', function (q) { W.ops.layout(q, rid, pos); }); camFor = null; render(); }
