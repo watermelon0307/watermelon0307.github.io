@@ -20,7 +20,7 @@
     -webkit-mask: radial-gradient(closest-side, #000 55%, transparent); mask: radial-gradient(closest-side, #000 55%, transparent);
   }
   .bgcd-hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--bg-line2), transparent); }
-  .bgcd-stage { position: relative; width: 58%; max-width: 236px; margin: 6px auto 0; }
+  .bgcd-stage { position: relative; width: 64%; max-width: 252px; margin: 6px auto 0; }
   .bgcd-cap { position: relative; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 18px; }
   .bgcd-cap b { font: 600 15px/1.3 var(--bg-serif); letter-spacing: .16em; color: var(--bg-text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bgcd-cap span { font: 400 11px/1.3 var(--bg-latin); letter-spacing: .2em; color: var(--bg-dim); text-transform: uppercase; white-space: nowrap; }
@@ -35,7 +35,7 @@
   .bgcd-look[data-look="glass"] i { background: linear-gradient(90deg, rgba(255,255,255,.2), rgba(255,255,255,.85), rgba(190,226,255,.4)); box-shadow: 0 0 0 1px rgba(255,255,255,.3); }
   .bgcd-look[aria-pressed="true"] { color: var(--bg-text); box-shadow: inset 0 0 0 1px var(--bg-brass), inset 0 1px 0 rgba(255,255,255,.1); background: rgba(43, 33, 25, .7); }
   .bgcd-look:focus-visible, .bgcd-thumb:focus-visible, .bgcd-anim:focus-visible { outline: 2px solid var(--bg-brass2); outline-offset: 2px; }
-  .bgcd-deck { display: flex; gap: 10px; overflow-x: auto; overflow-y: hidden; padding: 12px 20px 14px; margin: 4px -20px 0; scrollbar-width: none; scroll-snap-type: x proximity; overscroll-behavior-x: contain; touch-action: pan-x pan-y; }
+  .bgcd-deck { display: flex; gap: 10px; overflow-x: auto; overflow-y: hidden; padding: 12px 20px 14px; margin: 4px -20px 0; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: 20px; overscroll-behavior-x: contain; touch-action: pan-x pan-y; }
   .bgcd-deck::-webkit-scrollbar { display: none; }
   .bgcd-thumb { flex: 0 0 auto; width: 58px; padding: 0; border: 0; background: none; cursor: pointer; scroll-snap-align: start; border-radius: 5px; position: relative; transition: transform 220ms cubic-bezier(.22,1,.36,1); }
   .bgcd-thumb canvas { display: block; width: 100%; height: auto; border-radius: 4px / 3px; box-shadow: 0 6px 14px -6px rgba(0,0,0,.8); }

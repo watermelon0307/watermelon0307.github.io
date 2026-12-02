@@ -54,8 +54,8 @@
   ];
   // f.3 材質
   var LOOKS = [
-    { id: 'foil-holo', zh: '全息雷射', en: 'Holographic foil', status: 'ok' },
-    { id: 'emboss-gold', zh: '浮雕燙金', en: 'Embossed gilt', status: 'ok' },
+    { id: 'foil-holo', zh: '全息雷射', en: 'Holo foil', status: 'ok' },
+    { id: 'emboss-gold', zh: '浮雕燙金', en: 'Gilt relief', status: 'ok' },
     { id: 'glass', zh: '透明琉璃', en: 'Clear glass', status: 'ok' },
     { id: 'parchment', zh: '古董羊皮紙', status: 'research' }, { id: 'velvet-silver', zh: '絲絨銀雕', status: 'research' },
     { id: 'pearl-candy', zh: '珠光糖果', status: 'research' }, { id: 'stardust', zh: '碎星', status: 'research' },
@@ -998,7 +998,7 @@
 
       // 卡身
       var bg = x.createLinearGradient(0, 0, W * 0.35, H);
-      if (glass) { bg.addColorStop(0, hexA(c[1], 0.34)); bg.addColorStop(1, hexA(c[0], 0.5)); }
+      if (glass) { bg.addColorStop(0, 'rgba(226,238,246,.16)'); bg.addColorStop(0.5, hexA(c[1], 0.12)); bg.addColorStop(1, hexA(c[0], 0.3)); }
       else { bg.addColorStop(0, c[1]); bg.addColorStop(0.55, c[0]); bg.addColorStop(1, mix(c[0], '#05070A', 0.35)); }
       x.fillStyle = bg; x.fillRect(0, 0, W, H);
       var glow = x.createRadialGradient(W / 2, L.art.t + (L.art.b - L.art.t) * 0.4, 4, W / 2, L.art.t + (L.art.b - L.art.t) * 0.4, W * 0.9); glow.addColorStop(0, c[2]); glow.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = glow; x.fillRect(0, 0, W, H);
@@ -1019,8 +1019,9 @@
 
       // 標題帶（琺瑯底＋燙金字）
       var TB = L.title, tcx = (TB.l + TB.r) / 2;
-      titlePath(x, frame, TB, u); x.fillStyle = glass ? 'rgba(10,16,22,.42)' : mix(c[0], '#06080A', 0.25); x.fill();
+      titlePath(x, frame, TB, u); x.fillStyle = glass ? 'rgba(8,14,20,.5)' : mix(c[0], '#06080A', 0.25); x.fill();
       x.save(); titlePath(x, frame, TB, u); x.clip(); var tg = x.createLinearGradient(0, TB.t, 0, TB.b); tg.addColorStop(0, 'rgba(255,255,255,.1)'); tg.addColorStop(0.5, 'rgba(255,255,255,0)'); x.fillStyle = tg; x.fillRect(TB.l, TB.t, TB.r - TB.l, TB.b - TB.t); x.restore();
+      if (mx) { mx.save(); mx.globalAlpha = 0.45; mx.fillStyle = '#fff'; titlePath(mx, frame, TB, u); mx.fill(); mx.restore(); }   // 標題帶微微隆起（浮雕的斜面會反光）
       both(function (X, m) { X.strokeStyle = M(X, m, TB.t, TB.b); X.lineWidth = Math.max(1, 0.5 * u); titlePath(X, frame, TB, u); X.stroke(); });
       var nm = d.name, maxW = (TB.r - TB.l) - (frame === 'ticket' ? 8 : 5) * u, fs = 6.1 * u, gap = 0.9 * u;
       x.font = '700 ' + fs + 'px ' + SERIF;
@@ -1061,7 +1062,7 @@
       // 說明框（象牙紙；琉璃時是霧面）
       var TX = L.text, tw = TX.r - TX.l, th = TX.b - TX.t;
       x.save(); rr(x, TX.l, TX.t, tw, th, 1.6 * u);
-      if (glass) { x.fillStyle = 'rgba(232,240,246,.13)'; x.fill(); }
+      if (glass) { var fg = x.createLinearGradient(0, TX.t, 0, TX.b); fg.addColorStop(0, 'rgba(14,22,30,.62)'); fg.addColorStop(1, 'rgba(14,22,30,.5)'); x.fillStyle = fg; x.fill(); }
       else { var pg = x.createLinearGradient(0, TX.t, 0, TX.b); pg.addColorStop(0, '#F3ECDA'); pg.addColorStop(1, '#E4D8BC'); x.fillStyle = pg; x.fill(); x.clip(); grain(x, W, H, 0.07, hash(d.id) + 3); var ps = x.createLinearGradient(0, TX.t, 0, TX.t + 3 * u); ps.addColorStop(0, 'rgba(60,40,20,.22)'); ps.addColorStop(1, 'rgba(60,40,20,0)'); x.fillStyle = ps; x.fillRect(TX.l, TX.t, tw, 3 * u); }
       x.restore();
       both(function (X, m) { X.strokeStyle = M(X, m, TX.t, TX.b); X.lineWidth = Math.max(0.8, 0.4 * u); rr(X, TX.l, TX.t, tw, th, 1.6 * u); X.stroke(); });
@@ -1198,11 +1199,11 @@
     function embossMaps(mask, u) {
       var W = mask.width, H = mask.height, src = mask.getContext('2d').getImageData(0, 0, W, H).data, n = W * H, h = new Float32Array(n), t = new Float32Array(n), i, xx, yy;
       for (i = 0; i < n; i++) h[i] = src[i * 4 + 3] / 255 * (src[i * 4] / 255);
-      var r = Math.max(1, Math.round(u * 0.32));
+      var r = Math.max(1, Math.round(u * 0.42));
       function blurH(a, b) { for (yy = 0; yy < H; yy++) { var row = yy * W, acc = 0, cnt = 0; for (xx = -r; xx < W; xx++) { if (xx + r < W) { acc += a[row + xx + r]; cnt++; } if (xx - r - 1 >= 0) { acc -= a[row + xx - r - 1]; cnt--; } if (xx >= 0) b[row + xx] = acc / cnt; } } }
       function blurV(a, b) { for (xx = 0; xx < W; xx++) { var acc = 0, cnt = 0; for (yy = -r; yy < H; yy++) { if (yy + r < H) { acc += a[(yy + r) * W + xx]; cnt++; } if (yy - r - 1 >= 0) { acc -= a[(yy - r - 1) * W + xx]; cnt--; } if (yy >= 0) b[yy * W + xx] = acc / cnt; } } }
       blurH(h, t); blurV(t, h); blurH(h, t); blurV(t, h);
-      var X = mk(W, H), Y = mk(W, H), ix = X.getContext('2d').createImageData(W, H), iy = Y.getContext('2d').createImageData(W, H), k = 420;
+      var X = mk(W, H), Y = mk(W, H), ix = X.getContext('2d').createImageData(W, H), iy = Y.getContext('2d').createImageData(W, H), k = 1150 / Math.max(1, r) * 1.6;
       for (yy = 1; yy < H - 1; yy++) for (xx = 1; xx < W - 1; xx++) {
         i = yy * W + xx;
         var gx = h[i + 1] - h[i - 1], gy = h[i + W] - h[i - W], a = Math.min(1, h[i] * 2.2 + (Math.abs(gx) + Math.abs(gy)) * 6);
@@ -1221,7 +1222,7 @@
       var d = describe(card, opts), out;
       if (d.face === 'back') { out = paintBack(d, opts).canvas; out.setAttribute('aria-label', '牌背'); }
       else { out = paintFront(d, { art: opts.art }).canvas; out.setAttribute('aria-label', d.name + '・' + d.type.zh); }
-      out.className = 'bgcard-canvas';
+      out.className = 'bgcard-img';
       out.setAttribute('role', 'img');
       return out;
     }
@@ -1280,7 +1281,14 @@
       if (look === 'foil-holo') {
         var hm = mk(res.mask.width, res.mask.height), hx = hm.getContext('2d');
         hx.drawImage(res.mask, 0, 0);
-        if (isFront) { hx.globalAlpha = 0.55; hx.fillStyle = '#fff'; artPath(hx, d.frame, res.L.art, res.L.u); hx.fill(); hx.globalAlpha = 0.22; rr(hx, 0, 0, hm.width, hm.height, res.L.R); hx.fill(); }
+        if (isFront) {
+          // 卡圖上的全息：放射狀的光芒條紋（經典的雷射膜紋路），不是一整片彩虹
+          var A = res.L.art, acx = (A.l + A.r) / 2, acy = A.t + (A.b - A.t) * 0.42, far = Math.max(hm.width, hm.height);
+          hx.save(); artPath(hx, d.frame, A, res.L.u); hx.clip(); hx.fillStyle = '#fff';
+          for (var ri = 0; ri < 48; ri++) { var a0 = ri / 48 * Math.PI * 2, a1 = a0 + Math.PI / 48 * (ri % 3 ? 0.7 : 1.2); hx.globalAlpha = ri % 2 ? 0.34 : 0.12; hx.beginPath(); hx.moveTo(acx, acy); hx.lineTo(acx + Math.cos(a0) * far, acy + Math.sin(a0) * far); hx.lineTo(acx + Math.cos(a1) * far, acy + Math.sin(a1) * far); hx.closePath(); hx.fill(); }
+          hx.restore();
+          hx.globalAlpha = 0.14; hx.fillStyle = '#fff'; rr(hx, 0, 0, hm.width, hm.height, res.L.R); hx.fill();
+        }
         else { hx.globalAlpha = 0.25; hx.fillStyle = '#fff'; hx.fillRect(0, 0, hm.width, hm.height); }
         var holo = el('div', 'bgcard-holo', face), spark = el('div', 'bgcard-spark', face);
         out.layers.holo = holo;
@@ -1473,6 +1481,7 @@
       }
       if (red) {
         if (name === 'discard') return fade(root, false).then(function () { root.style.opacity = '0'; done(); });
+        if (name === 'draw') ctl._setFace(o.faceUp !== false && !!st.front);
         root.style.opacity = ''; return fade(root, true).then(done);
       }
       if (name === 'draw') {
@@ -1533,8 +1542,10 @@
       function vis(c, i) { if (!c || c.back) return false; return typeof opts.canView === 'function' ? !!opts.canView(c, i) : opts.canView !== false; }
       function cardW() { var W = host.clientWidth || 340; return opts.cardWidth || Math.max(64, Math.min(132, W * (items.length > 6 ? 0.24 : 0.28))); }
       function geom(i, n) {
-        var spread = Math.min(56, Math.max(0, n - 1) * 9), a = n > 1 ? -spread / 2 + i * spread / (n - 1) : 0, cw = cardW(), R = cw * 3.4;
-        var rad = a * Math.PI / 180, W = host.clientWidth || 340, step = n > 1 ? Math.min(cw * 0.62, (W - cw - 16) / (n - 1)) : 0;
+        var spread = Math.min(36, Math.max(0, n - 1) * 7.5), a = n > 1 ? -spread / 2 + i * spread / (n - 1) : 0, cw = cardW(), ch = cw * 1.4, R = cw * 3.4;
+        // 旋轉之後卡的上角會往外多出 ch·sin(角度)：扣掉這段，整把牌才不會超出容器
+        var rad = a * Math.PI / 180, W = host.clientWidth || 340, over = ch * 1.1 * Math.sin(spread / 2 * Math.PI / 180);
+        var step = n > 1 ? Math.max(cw * 0.18, Math.min(cw * 0.62, (W - cw - over * 2 - 8) / (n - 1))) : 0;
         return { x: (i - (n - 1) / 2) * step, y: (1 - Math.cos(rad)) * R * 0.55, r: a };
       }
       function layout(animate) {
