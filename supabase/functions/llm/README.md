@@ -46,6 +46,9 @@ npx supabase functions deploy llm --project-ref lsgxrixqabdtlabjqyuz --no-verify
 | `ALIPAY_APP_ID`、`ALIPAY_PRIVATE_KEY`、`ALIPAY_PUBLIC_KEY`、`ALIPAY_SANDBOX`、`ALIPAY_MODE` |  | 支付寶官方（見第四節 A） |
 | `WECHAT_MCH_ID`、`WECHAT_APP_ID`、`WECHAT_API_V3_KEY`、`WECHAT_PRIVATE_KEY`、`WECHAT_CERT_SERIAL`、`WECHAT_PAY_PUBLIC_KEY`、`WECHAT_PAY_PUBLIC_KEY_ID`、`WECHAT_H5` |  | 微信支付官方（見第四節 B） |
 | `WARMTH_NOTIFY_URL` |  | 有人付款等確認、有新回報時通知你 |
+| `WARMTH_WELCOME` |  | 初見新人禮（贈送虹幣，預設 3000；0＝不送） |
+| `WARMTH_FIRST_DOUBLE` |  | 首充雙倍：`tier`（預設，每個檔位第一次）／`once`／`off` |
+| `WARMTH_TIP_CODES` |  | `off`＝不用程式裡的微信個人收款碼 |
 
 設好不用重新部署。用瀏覽器打開 <https://lsgxrixqabdtlabjqyuz.supabase.co/functions/v1/llm>：看到 `"ready":true` 就好了。
 
@@ -110,6 +113,13 @@ npx supabase functions deploy llm --project-ref lsgxrixqabdtlabjqyuz --no-verify
 - 「我付好了，檢查一下」會直接去問支付寶／微信這筆付了沒（通知沒送到也不會卡住）。
 - QR Code 過期按「重新產生」、或按「換一種付款方式」時，會先問一次付款平台：已經付了就直接開通，沒付才取消舊訂單。
 
+### E. 微信個人收款碼（目前用的）
+
+`index.ts` 的 `TIP_CODES` 已經放了 13 個固定金額收款碼（¥6、30、68、98、128、198、648 充值，¥12 新手禮包，晨曦 ¥20／微光 ¥48／星語 ¥68／星環 ¥108／無垠 ¥168 月費），商城照商品顯示對應的那一張。
+- 個人收款碼付完，**微信不會通知系統**：使用者按「我付好了」→ 營運後台「待確認」出現這筆 → 你在微信收款紀錄對到款項就按「確認收款」，才會開通。建議設 `WARMTH_NOTIFY_URL`，有人付款手機馬上收到通知。
+- 沒有收款碼的（¥328、季費、年費、素材）商城不會給微信選項：可以先充值虹幣再用虹幣開通。
+- 換收款碼：改 `TIP_CODES` 後重新部署；不想用了設 `WARMTH_TIP_CODES` = `off`。有了微信支付商戶號（B）之後，商城會優先顯示官方掃碼（付完自動到帳）。
+
 ## 五、營運後台 /ops/
 
 `https://watermelon0307.github.io/ops/`（不在 App 裡，也不會被搜尋引擎收錄；代碼只存在那個分頁）：
@@ -152,8 +162,14 @@ curl -X POST https://lsgxrixqabdtlabjqyuz.supabase.co/functions/v1/llm/admin/gra
 4. 有 Google Ad Manager 的話也可以用它的網頁獎勵廣告：`provider: 'gam'`、`gamAdUnit` 填廣告單元路徑（主要支援手機瀏覽器）。
 5. 使用者在歐洲經濟區、英國的話，Google 要求同意管理平台（CMP）；還沒有的話先把 `nonPersonalized` 設成 `true`。
 
+## 八、官方公告
+
+營運後台「公告」分頁發布公告、活動、維護通知（可以置頂、下架）。使用者登入後會跳出沒看過的；版本更新的內容寫在 `yw-notice.js` 的 `BUILT`，每次改版跟著程式上線。設定 →「公告與更新」可以再打開。
+
 ## 正式販售前要做的
 
+- **SQL**：這一版加了第五批（贈送虹幣、退回、新人禮、消費上限），在 SQL Editor 重新執行整個 `20261202_warmth_billing.sql` 即可（可以重複執行）。
+- 新人禮 3,000 虹幣：一個人開很多帳號就能一直領；量大了要加手機驗證之類的限制。
 - **算成本**：用你選的模型，實際聊滿一天（尤其無垠日卡的 500 點）看花多少錢。點數規則和額度在 `index.ts` 頂端，改完重新部署即可。
 - 退款：在支付寶／微信／Stripe 退款後，記得到 Table Editor 把對應的會員、虹幣改回來（目前不會自動扣回）。
 - 商城裡的支付寶、微信支付標誌是照營運方提供的商標圖描成向量（在 `os/store.js` 的 `PAYMARK`）；正式上線前可以換成兩家官方品牌資源的標誌檔，並照它們的品牌規範使用。

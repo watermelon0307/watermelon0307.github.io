@@ -1,7 +1,7 @@
 /* 餘溫營運後台（/ops/，不在 App 裡、不會被搜尋引擎收錄）
  * 用管理員代碼（Supabase Secrets 的 WARMTH_ADMIN_TOKEN）登入；代碼只存在這個分頁（sessionStorage），關掉就忘記。
  * 待確認：打賞的訂單（使用者按了「我付好了」）→ 核對收款後「確認收款」就開通；沒收到就「退回」。
- * 訂單、錯誤回報（看截圖與診斷資訊、回覆）、打賞收款碼（上傳圖片）、送禮（會員、日卡、虹幣、素材）。
+ * 訂單、錯誤回報（看截圖與診斷資訊、回覆）、公告、打賞收款碼（上傳圖片）、送禮（會員、虹幣、素材）。
  */
 (function () {
   'use strict';
@@ -64,10 +64,31 @@
   }
   function tabs() {
     var s = S.stats || {}, el = document.getElementById('optabs'); if (!el) return;
-    var T = [['review', '待確認', s.review], ['orders', '訂單'], ['feedback', '回報', s.feedback_new], ['tip', '收款碼'], ['grant', '送禮']];
+    var T = [['review', '待確認', s.review], ['orders', '訂單'], ['feedback', '回報', s.feedback_new], ['notice', '公告'], ['tip', '收款碼'], ['grant', '送禮']];
     el.innerHTML = T.map(function (t) { return '<button type="button" data-o="tab" data-t="' + t[0] + '" aria-pressed="' + (S.tab === t[0]) + '">' + t[1] + (t[2] ? '<i>' + t[2] + '</i>' : '') + '</button>'; }).join('');
   }
-  function show() { var t = S.tab; if (t === 'review' || t === 'orders') orders(); else if (t === 'feedback') feedback(); else if (t === 'tip') tip(); else grant(); }
+  function show() { var t = S.tab; if (t === 'review' || t === 'orders') orders(); else if (t === 'feedback') feedback(); else if (t === 'tip') tip(); else if (t === 'notice') notices(); else grant(); }
+  // ---------- 公告：發布後，使用者登入時會看到沒看過的 ----------
+  var NT = [];
+  function notices() {
+    var box = document.getElementById('optab');
+    box.innerHTML = '<section class="op-card"><h2>發布公告</h2><p>登入餘溫時會跳出沒看過的公告；版本更新的內容寫在程式裡（yw-notice.js），這裡發的是官方公告、活動、維護通知。</p>' +
+      '<label class="op-lab">類型</label><select class="op-sel" id="nkind"><option value="notice">公告</option><option value="event">活動</option><option value="maint">維護</option><option value="update">版本更新</option></select>' +
+      '<label class="op-lab">標題</label><input class="op-in" id="ntitle" maxlength="60">' +
+      '<label class="op-lab">內容</label><textarea class="op-ta" id="nbody" maxlength="3000" placeholder="一行一點，例如：・12/10 凌晨 2 點維護 30 分鐘"></textarea>' +
+      '<label class="op-lab"><input type="checkbox" id="npin"> 置頂</label>' +
+      '<div class="op-row"><button type="button" class="op-btn pri" data-o="nadd">發布</button></div></section><div id="nlist"><div class="op-empty">讀取中…</div></div>';
+    api('/admin/notices').then(function (r) { NT = r.list || []; drawNotices(); }, function (e) { toast(e.message); });
+  }
+  function drawNotices() {
+    var el = document.getElementById('nlist'); if (!el) return;
+    el.innerHTML = NT.length ? NT.map(function (n, i) {
+      return '<div class="op-item"><header><span class="op-tag ' + (n.hidden ? 'cancelled' : n.kind === 'maint' ? 'bug' : n.kind === 'event' ? 'paid' : 'review') + '">' + ({ notice: '公告', event: '活動', maint: '維護', update: '更新' }[n.kind] || n.kind) + '</span><b>' + esc(n.title) + '</b></header>' +
+        '<div class="op-meta"><span>' + new Date(n.at).toLocaleString() + '</span>' + (n.pin ? '<span>置頂</span>' : '') + (n.hidden ? '<span>已下架</span>' : '') + '</div><div class="op-body">' + esc(n.body) + '</div>' +
+        '<div class="op-row"><button type="button" class="op-btn" data-o="npin" data-i="' + i + '">' + (n.pin ? '取消置頂' : '置頂') + '</button><button type="button" class="op-btn" data-o="nhide" data-i="' + i + '">' + (n.hidden ? '重新上架' : '下架') + '</button><button type="button" class="op-btn no" data-o="ndel" data-i="' + i + '">刪除</button></div></div>';
+    }).join('') : '<div class="op-empty">還沒有發布過公告。</div>';
+  }
+  function saveNotices(msg) { return api('/admin/notices', { list: NT }).then(function (r) { NT = r.list || []; drawNotices(); toast(msg); }, function (e) { toast(e.message); }); }
 
   // ---------- 訂單 ----------
   function orders() {
@@ -145,9 +166,9 @@
   // ---------- 送禮 ----------
   function grant() {
     var box = document.getElementById('optab');
-    box.innerHTML = '<section class="op-card"><h2>送會員、日卡、虹幣或素材</h2><p>給特定帳號（用他登入餘溫的郵箱）。例如補償、活動獎品、合作夥伴。</p>' +
+    box.innerHTML = '<section class="op-card"><h2>送會員、虹幣或素材</h2><p>給特定帳號（用他登入餘溫的郵箱）。例如補償、活動獎品、合作夥伴。</p>' +
       '<label class="op-lab">帳號郵箱</label><input class="op-in" id="gmail" type="email" autocomplete="off">' +
-      '<label class="op-lab">送什麼</label><select class="op-sel" id="gkind"><option value="member">會員（天數）</option><option value="pass">24 小時日卡</option><option value="coins">虹幣</option><option value="item">素材</option></select>' +
+      '<label class="op-lab">送什麼</label><select class="op-sel" id="gkind"><option value="member">會員（天數）</option><option value="coins">虹幣</option><option value="item">素材</option></select>' +
       '<div id="gmore"></div><label class="op-lab">備註（會記在紀錄裡）</label><input class="op-in" id="gnote" maxlength="100">' +
       '<div class="op-row"><button type="button" class="op-btn pri" data-o="grant">送出</button></div></section>';
     var k = document.getElementById('gkind'); k.addEventListener('change', more); more();
@@ -199,6 +220,16 @@
     }
     else if (a === 'qdel') { TIP[b.getAttribute('data-k')] = null; drawTip(); toast('按「儲存」才會生效'); }
     else if (a === 'grant') doGrant(b);
+    else if (a === 'nadd') {
+      var nt = document.getElementById('ntitle').value.trim(); if (!nt) { toast('要有標題'); return; }
+      NT.unshift({ kind: document.getElementById('nkind').value, title: nt, body: document.getElementById('nbody').value, pin: document.getElementById('npin').checked, at: new Date().toISOString() });
+      saveNotices('發布了，使用者下次登入會看到').then(function () { document.getElementById('ntitle').value = ''; document.getElementById('nbody').value = ''; });
+    }
+    else if (a === 'npin' || a === 'nhide' || a === 'ndel') {
+      var ni = +b.getAttribute('data-i'); if (!NT[ni]) return;
+      if (a === 'ndel') { if (!confirm('刪除「' + NT[ni].title + '」？')) return; NT.splice(ni, 1); } else if (a === 'npin') NT[ni].pin = !NT[ni].pin; else NT[ni].hidden = !NT[ni].hidden;
+      saveNotices('更新了');
+    }
   });
 
   if (!BASE) { view.innerHTML = '<p class="op-empty">找不到後端網址（yowen-auth-config.js 沒有 supabaseUrl）。</p>'; return; }

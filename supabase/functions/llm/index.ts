@@ -60,7 +60,8 @@
 //   POST /llm/admin/fulfill           { code }  把訂單標成已付款並開通                        標頭 x-admin-token
 //   POST /llm/order/claim             { code, payer } 打賞付完了（等營運方確認）
 //   POST /llm/order/check             { code } 問支付寶／微信這筆付了沒（付了就開通）
-//   GET  /llm/pay/tip                 打賞收款碼圖片
+//   GET  /llm/pay/tip                 打賞收款碼圖片、微信固定金額收款碼
+//   GET  /llm/notices                 官方公告（公開）；營運後台 GET／POST /llm/admin/notices { list }
 //   POST /llm/pay/alipay/notify       支付寶非同步通知（驗簽章）
 //   POST /llm/pay/wechat/notify       微信支付通知（驗簽章、解密）
 //   POST /llm/feedback                { kind, title, body, contact, page, diag, shot } 錯誤回報與建議（要登入）
@@ -870,6 +871,28 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
 
   // ---------- 打賞收款碼、通知營運方 ----------
   let tipCache: { at: number; v: any } | null = null;
+  // ---------- 官方公告（營運後台發布；App 登入後顯示沒看過的） ----------
+  let noticeCache: { at: number; v: any[] } | null = null;
+  async function noticesAll(): Promise<any[]> {
+    if (noticeCache && Date.now() - noticeCache.at < 60_000) return noticeCache.v;
+    const rows = await db("warmth_config?key=eq.notices&select=value");
+    const v = rows && rows[0] && Array.isArray(rows[0].value) ? rows[0].value : [];
+    noticeCache = { at: Date.now(), v };
+    return v;
+  }
+  // 公開的：沒下架、沒過期；置頂的在前，其餘新的在前
+  async function noticesPublic() {
+    const now = Date.now();
+    return (await noticesAll()).filter((n) => !n.hidden && (!n.until || Date.parse(n.until) > now))
+      .sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || String(b.at).localeCompare(String(a.at)));
+  }
+  function cleanNotice(x: any) {
+    const kind = ["notice", "update", "event", "maint"].includes(x && x.kind) ? x.kind : "notice";
+    const title = String(x && x.title || "").trim().slice(0, 60), body = String(x && x.body || "").trim().slice(0, 3000);
+    if (!title) return null;
+    return { id: /^[A-Za-z0-9_-]{4,40}$/.test(String(x.id || "")) ? String(x.id) : "n" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind, title, body,
+      at: x.at && !isNaN(Date.parse(x.at)) ? new Date(x.at).toISOString() : new Date().toISOString(), pin: !!x.pin, hidden: !!x.hidden, until: x.until && !isNaN(Date.parse(x.until)) ? new Date(x.until).toISOString() : null };
+  }
   async function tipConf() {
     if (tipCache && Date.now() - tipCache.at < 60_000) return tipCache.v;
     const rows = await db("warmth_config?key=eq.tip&select=value");
@@ -917,6 +940,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (path === "/admin/feedback") return json(req, 200, { list: await rpc("warmth_admin_feedback", { p_status: u.searchParams.get("status") || "", p_limit: Number(u.searchParams.get("limit")) || 60 }) });
       if (path === "/admin/feedback/shot") { const r = await db("warmth_feedback?id=eq." + Number(u.searchParams.get("id")) + "&select=shot"); return json(req, 200, { shot: r && r[0] ? r[0].shot : null }); }
       if (path === "/admin/tip") return json(req, 200, { tip: await tipConf().catch(() => null) });
+      if (path === "/admin/notices") return json(req, 200, { list: await noticesAll() });
       return json(req, 404, { error: "沒有這個管理功能" });
     }
     if (req.method !== "POST") return json(req, 405, { error: "不支援" });
@@ -946,6 +970,13 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (typeof b.reply === "string") { patch.reply = b.reply.trim().slice(0, 2000) || null; patch.replied_at = patch.reply ? new Date().toISOString() : null; }
       const rows = await db("warmth_feedback?id=eq." + Number(b.id), { method: "PATCH", body: JSON.stringify(patch) });
       return rows && rows.length ? json(req, 200, { ok: true }) : json(req, 404, { error: "找不到這則回報" });
+    }
+    if (path === "/admin/notices") {
+      if (!Array.isArray(b.list) || b.list.length > 60) return json(req, 400, { error: "公告清單格式不對（最多 60 則）" });
+      const list = b.list.map(cleanNotice).filter(Boolean);
+      await db("warmth_config", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=representation" }, body: JSON.stringify({ key: "notices", value: list, updated_at: new Date().toISOString() }) });
+      noticeCache = null;
+      return json(req, 200, { ok: true, list });
     }
     if (path === "/admin/tip") {
       const cur = (await tipConf().catch(() => null)) || {};
@@ -1079,6 +1110,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (req.method === "POST" && path === "/stripe-webhook") return await stripeHook(req);
       if (req.method === "POST" && path === "/pay/alipay/notify") return await alipayNotify(req);
       if (req.method === "POST" && path === "/pay/wechat/notify") return await wechatNotify(req);
+      if (req.method === "GET" && path === "/notices") return json(req, 200, { list: await noticesPublic().catch(() => []) }, { "Cache-Control": "public, max-age=60" });
       if (req.method === "GET" && path === "/pay/tip") { const t = await tipConf().catch(() => null); return json(req, 200, { alipay: t && t.alipay || null, wechat: t && t.wechat || null, name: t && t.name || "", codes: { wechat: tipCodesOn() ? TIP_CODES : {} } }, { "Cache-Control": "public, max-age=300" }); }
       if (path.startsWith("/admin/")) {
         if (!admin(req)) return json(req, 403, { error: "管理員代碼不對" });

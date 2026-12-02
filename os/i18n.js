@@ -30,6 +30,8 @@
     'account':            { 'zh-Hant': '帳號', 'zh-Hans': '账号', ja: 'アカウント', ko: '계정', en: 'Account' },
     'set.store':          { 'zh-Hant': '會員與充值', 'zh-Hans': '会员与充值', ja: 'メンバーシップとチャージ', ko: '멤버십과 충전', en: 'Membership & Top-up' },
     'set.store.sub':      { 'zh-Hant': '餘溫商城：今天的對話額度、會員卡、虹幣、素材', 'zh-Hans': '余温商城：今天的对话额度、会员卡、虹币、素材', ja: 'WARMTH STORE：今日の会話枠・会員カード・虹コイン・素材', ko: 'WARMTH STORE: 오늘의 대화 한도, 멤버십 카드, 무지개 코인, 소재', en: 'WARMTH Store: today\'s chat quota, member card, coins and assets' },
+    'set.notice':         { 'zh-Hant': '公告與更新', 'zh-Hans': '公告与更新', ja: 'お知らせとアップデート', ko: '공지 및 업데이트', en: 'News & Updates' },
+    'set.notice.sub':     { 'zh-Hant': '官方公告、活動與每一次的版本更新內容', 'zh-Hans': '官方公告、活动与每一次的版本更新内容', ja: '公式のお知らせ、イベント、各バージョンの更新内容', ko: '공식 공지, 이벤트, 버전별 업데이트 내용', en: 'Official announcements, events and release notes' },
     'set.feedback':       { 'zh-Hant': '錯誤回報與建議', 'zh-Hans': '错误反馈与建议', ja: '不具合の報告とご意見', ko: '오류 신고와 제안', en: 'Report a Problem & Suggestions' },
     'set.feedback.sub':   { 'zh-Hant': '遇到問題或有想法，直接告訴我們；回覆會出現在「我的回報」', 'zh-Hans': '遇到问题或有想法，直接告诉我们；回复会出现在“我的反馈”', ja: '困ったことやアイデアを直接お送りください。返信は「送った報告」に届きます', ko: '문제나 아이디어를 바로 알려 주세요. 답변은 「내 신고」에 표시돼요', en: 'Tell us about problems or ideas; replies appear under "My reports"' },
     'set.voice':          { 'zh-Hant': '語音', 'zh-Hans': '语音', ja: '音声', ko: '음성', en: 'Voice' },
