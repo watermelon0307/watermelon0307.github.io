@@ -139,7 +139,7 @@
   // ───────── 積木檢視 ─────────
   function renderBlocks(p, r) {
     var b = T.blocks(r, p, app.names()), body = el.querySelector('#bgw-rbody');
-    var lastOf = function (steps, fallback) { var s = steps[steps.length - 1]; return s && !s.branches.length && s.kind !== 'ref' && s.kind !== 'end' ? { node: s.id, port: N.ports(W.model.node(r, s.id))[0] } : fallback; };
+    var lastOf = function (steps, fallback) { var s = steps[steps.length - 1]; return s && s.kind !== 'ref' && s.kind !== 'end' && !(s.branches || []).length ? { node: s.id, port: N.ports(W.model.node(r, s.id))[0] } : fallback; };
     function stepHtml(s, i, list, ctxFrom) {
       if (s.kind === 'ref') return '<li class="bgw-blk is-ref"><span class="bgw-kw">接到</span><p>' + esc(s.text.replace(/^接到/, '')) + '</p></li>';
       var n = W.model.node(r, s.id), fam = s.family, d = N.get(n.type);
@@ -154,7 +154,7 @@
         }).join('') + unusedPorts(n, s) + '</div>';
       }
       h += '</li>';
-      if (!s.branches.length && s.kind !== 'end' && mainPort && list[i + 1] && list[i + 1].kind !== 'ref') h += addBtn({ node: s.id, port: mainPort, insert: true }, '在這裡插入一步', true);
+      if (!(s.branches || []).length && s.kind !== 'end' && mainPort && list[i + 1] && list[i + 1].kind !== 'ref') h += addBtn({ node: s.id, port: mainPort, insert: true }, '在這裡插入一步', true);
       return h;
     }
     function unusedPorts(n, s) {
@@ -181,7 +181,8 @@
   // ───────── 節點圖檢視 ─────────
   var NW = 184, LAYER = 168, GAP = 26;
   function pristine(r) { return (r.nodes || []).every(function (n) { return !n.y; }) && (r.nodes || []).length > 1; }
-  function autoLayout(r) {
+  function heights() { var o = {}; if (G) Array.prototype.forEach.call(G.sheet.querySelectorAll('.bgw-node'), function (n) { o[n.getAttribute('data-node-id')] = n.offsetHeight; }); return o; }
+  function autoLayout(r, H) {
     var adj = {}, indeg = {}, depth = {}, pos = {};
     (r.nodes || []).forEach(function (n) { adj[n.id] = []; indeg[n.id] = 0; });
     (r.edges || []).forEach(function (e) { if (adj[e.from] && indeg[e.to] !== undefined) { adj[e.from].push({ to: e.to, port: e.port }); indeg[e.to]++; } });
@@ -192,14 +193,15 @@
     (r.nodes || []).forEach(function (n) { if (order.indexOf(n.id) < 0) order.push(n.id); });
     order.forEach(function (id) { depth[id] = depth[id] || 0; adj[id].forEach(function (x) { depth[x.to] = Math.max(depth[x.to] || 0, depth[id] + 1); }); });
     var layers = []; order.forEach(function (id) { (layers[depth[id]] = layers[depth[id]] || []).push(id); });
-    var xOf = {};
+    var xOf = {}, ys = [0];
+    layers.forEach(function (L, li) { var mh = 0; (L || []).forEach(function (id) { mh = Math.max(mh, (H && H[id]) || 118); }); ys[li + 1] = ys[li] + mh + 58; });
     layers.forEach(function (L, li) {
       if (li > 0) {
         var parent = {}; (r.edges || []).forEach(function (e, ei) { if (L.indexOf(e.to) >= 0 && xOf[e.from] !== undefined) { var pi = N.ports(W.model.node(r, e.from) || {}).indexOf(e.port); parent[e.to] = parent[e.to] === undefined ? xOf[e.from] + pi * 0.01 : Math.min(parent[e.to], xOf[e.from] + pi * 0.01); } });
         L.sort(function (a, b) { return (parent[a] === undefined ? 1e9 : parent[a]) - (parent[b] === undefined ? 1e9 : parent[b]); });
       }
       var w = L.length * NW + (L.length - 1) * GAP;
-      L.forEach(function (id, i) { xOf[id] = i - (L.length - 1) / 2; pos[id] = [Math.round(-w / 2 + i * (NW + GAP)), li * LAYER]; });
+      L.forEach(function (id, i) { xOf[id] = i - (L.length - 1) / 2; pos[id] = [Math.round(-w / 2 + i * (NW + GAP)), ys[li]]; });
     });
     return pos;
   }
@@ -217,6 +219,7 @@
       '<button type="button" class="bg-ic" data-a="g-zin" aria-label="放大">' + zoomIcon(1) + '</button><button type="button" class="bg-ic" data-a="g-zout" aria-label="縮小">' + zoomIcon(0) + '</button><button type="button" class="bg-ic" data-a="g-tidy" aria-label="自動排列（由上往下）">' + tidyIcon() + '</button></div>' +
       '<div class="bgw-ghint" id="bgw-ghint" aria-live="polite"></div></div><div class="bgw-ginsp" id="bgw-ginsp"></div></div>';
     G = { box: body.querySelector('#bgw-graph'), sheet: body.querySelector('#bgw-sheet'), svg: body.querySelector('#bgw-wires'), pos: pos, r: r };
+    if (pristine(r)) { G.pos = pos = autoLayout(r, heights()); Object.keys(pos).forEach(function (id) { var ne = nodeEl(id); if (ne) ne.style.transform = 'translate(' + pos[id][0] + 'px,' + pos[id][1] + 'px)'; }); }
     if (camFor !== r.id) { camFor = r.id; fit(false, true); } else applyCam();
     drawWires(); bindGraph(); inspector(); paintMarks();
   }
@@ -231,7 +234,8 @@
       '<p class="bgw-node-txt">' + esc(T.node(n, p, nm)) + '</p>' +
       (ports.length ? '<div class="bgw-ports">' + ports.map(function (pt) {
         var used = (r.edges || []).some(function (e) { return e.from === n.id && e.port === pt; });
-        return '<button type="button" class="bgw-port' + (used ? ' is-used' : '') + (armed && armed.node === n.id && armed.port === pt ? ' is-armed' : '') + '" data-port="' + esc(pt) + '" data-from="' + esc(n.id) + '" aria-label="從「' + esc(d.zh) + '」的「' + esc(T.port(n, pt)) + '」接線">' + esc(T.port(n, pt)) + '</button>';
+        var short = n.type === 'rand.branch' ? pt : n.type === 'choice.options' ? ((n.params.options || []).filter(function (o) { return o.id === pt; })[0] || {}).label || pt : T.port(n, pt);
+        return '<button type="button" class="bgw-port' + (used ? ' is-used' : '') + (armed && armed.node === n.id && armed.port === pt ? ' is-armed' : '') + '" data-port="' + esc(pt) + '" data-from="' + esc(n.id) + '" aria-label="從「' + esc(d.zh) + '」的「' + esc(T.port(n, pt)) + '」接線">' + esc(short) + '</button>';
       }).join('') + '</div>' : '<div class="bgw-ports is-end"><span>' + (d.family === 'victory' ? '對局結束' : d.isBreak ? '跳出迴圈' : '到這裡為止') + '</span></div>') + '</div>';
   }
   function nodeEl(id) { return G && G.sheet.querySelector('.bgw-node[data-node-id="' + (root.CSS && CSS.escape ? CSS.escape(id) : id) + '"]'); }
@@ -428,7 +432,7 @@
     else if (a === 'g-fit') fit(true);
     else if (a === 'g-zin') zoom(1.2);
     else if (a === 'g-zout') zoom(1 / 1.2);
-    else if (a === 'g-tidy') { var rr = W.model.rule(p, cur), pos = autoLayout(rr), rid = cur; app.edit('自動排列', function (q) { W.ops.layout(q, rid, pos); }); camFor = null; render(); }
+    else if (a === 'g-tidy') { var rr = W.model.rule(p, cur), pos = autoLayout(rr, heights()), rid = cur; app.edit('自動排列', function (q) { W.ops.layout(q, rid, pos); }); camFor = null; render(); }
   }
   function onChange() { /* 參數表單在抽屜裡自己處理 */ }
 

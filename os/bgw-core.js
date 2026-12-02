@@ -548,6 +548,9 @@
     if (k === 'top') return setText(v[0], nm, d) + '最上面 ' + exprText(v[1], nm, d) + ' 張';
     return exprText(e, nm, d);
   }
+  var TPL_ZH = { actor: '行動的人', tile: '這一格', card: '這張牌', amount: '數量', target: '目標', picked: '選中的', it: '這一位', round: '第幾輪', seat: '那位玩家', owner: '擁有者' };
+  /** 規則文字裡的 {actor} 之類換成看得懂的〈行動的人〉（只是顯示；存的還是原文） */
+  function tplText(s) { return String(s == null ? '' : s).replace(/\{([a-z]+)\}/g, function (m, k) { return TPL_ZH[k] ? '〈' + TPL_ZH[k] + '〉' : m; }); }
   /** 一個節點的一句話（不含「當／如果／就」） */
   function nodeText(n, p, nm) {
     nm = nm || names(p);
@@ -561,7 +564,7 @@
       case 'on.roundEnd': return '每一輪結束時';
       case 'on.turnStart': return '輪到某人時';
       case 'on.turnEnd': return '某人結束回合時';
-      case 'on.action': return '玩家按下' + q(P.label || P.actionId || '行動') + (P.phases && P.phases.length ? '（' + P.phases.map(function (ph) { return (nm.phases[ph] || ph); }).join('、') + '階段）' : '') + (P.cost && P.cost.length ? '，付 ' + P.cost.map(function (c) { return exprText(c.amount, nm) + ' ' + (nm.resources[c.res] || c.res); }).join('、') : '');
+      case 'on.action': return '玩家按下' + q(tplText(P.label || P.actionId || '行動')) + (P.phases && P.phases.length ? '（' + P.phases.map(function (ph) { return (nm.phases[ph] || ph); }).join('、') + '階段）' : '') + (P.cost && P.cost.length ? '，付 ' + P.cost.map(function (c) { return exprText(c.amount, nm) + ' ' + (nm.resources[c.res] || c.res); }).join('、') : '');
       case 'on.diceRolled': return P.match === 'doubles' ? '擲出相同點數時' : '擲骰之後';
       case 'on.pieceEnter': return '棋子' + ({ land: '停在', pass: '經過', any: '經過或停在' }[P.mode || 'land']) + (P.tileId ? r('tileId') : P.district ? r('district') + '的地塊' : P.tileType ? (TILE_ZH[P.tileType] || P.tileType) : '任何地塊') + '時';
       case 'on.cardPlayed': return '打出' + (P.cardId ? r('cardId') : P.cardType ? (CARDTYPE_ZH[P.cardType] || P.cardType) : '卡牌') + (P.byRef ? '（綁定這條規則的卡）' : '') + '時';
@@ -603,11 +606,11 @@
       case 'turn.extra': return x('seat') + '再行動一回合';
       case 'phase.go': return '進入' + r('phase') + '階段';
       case 'seat.out': return x('seat') + '出局';
-      case 'log.write': return '寫進紀錄：' + q(P.text || '');
+      case 'log.write': return '寫進紀錄：' + q(tplText(P.text));
       case 'event.emit': return '發出事件 ' + q(P.name || '');
       case 'choice.options': return '讓' + x('seat') + '選：' + q(P.prompt || '') + '（' + (P.options || []).map(function (o) { return o.label; }).join('／') + '）';
       case 'choice.pick': return '讓' + x('seat') + '從' + setText(P.from, nm) + '選 ' + (P.max || 1) + ' 個';
-      case 'choice.confirm': return '問' + x('seat') + '：' + q(P.prompt || '');
+      case 'choice.confirm': return '問' + x('seat') + '：' + q(tplText(P.prompt));
       case 'choice.number': return '讓' + x('seat') + '選一個數字（' + x('min') + '…' + x('max') + '）';
       case 'rand.roll': return '擲 ' + (P.n || 2) + ' 顆' + r('die') + (P.bonus && P.bonus.lit ? '，加 ' + x('bonus') : '');
       case 'rand.branch': return '隨機抽一條分支（' + (P.branches || []).map(function (b) { return b.id + ' ×' + b.weight; }).join('、') + '）';
@@ -635,7 +638,7 @@
       case 'fx.anim': return '在' + x('target') + '播放動畫';
       case 'fx.sound': return '播放音效';
       case 'fx.camera': return '鏡頭移到' + (P.to === undefined ? '全景' : x('to'));
-      case 'fx.banner': return '畫面出現一句：' + q(P.text || '');
+      case 'fx.banner': return '畫面出現一句：' + q(tplText(P.text));
       case 'fx.wait': return '停一下';
       case 'end.win': return setText(P.winners || { list: [{ ctx: 'actor' }] }, nm) + '獲勝（' + (P.reason || '達成勝利條件') + '）';
       case 'end.draw': return '平局（' + (P.reason || '平局') + '）';
@@ -648,6 +651,8 @@
     if (n && n.type === 'choice.options') { var o = (n.params.options || []).filter(function (x) { return x.id === port; })[0]; if (o) return '選了' + q(o.label); }
     if (n && n.type === 'rand.branch') return '抽到 ' + port;
     if (n && n.type === 'choice.confirm') return port === 'yes' ? '說好' : '說不要';
+    var SP = { 'res.pay': { next: '付得起', short: '錢不夠', fail: '付不起' }, 'card.draw': { next: '抽到了', empty: '牌抽完了' }, 'choice.pick': { next: '選好了', none: '沒有可選的' }, 'item.use': { next: '有', fail: '沒有' }, 'timer.delay': { next: '先往下', later: '時間到了' }, 'rand.pick': { next: '抽到了', none: '沒有可抽的' } };
+    if (n && SP[n.type] && SP[n.type][port]) return SP[n.type][port];
     return PORT_ZH[port] || port;
   }
   /** 一條規則 → 積木（當／如果／就）的樹。分支以外的直線鏈攤平成一句接一句。 */
