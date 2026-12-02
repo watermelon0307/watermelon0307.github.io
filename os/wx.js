@@ -81,10 +81,10 @@
       if (m.type === 'rp') return '[紅包] ' + (m.note || '');
       if (m.type === 'tf') return '[轉帳] ' + (m.amt || 0) + ' 虹幣';
       if (m.type === 'stk') return '[貼圖] ' + (m.stkName || '');
-      if (m.voice) return '[語音] ' + (m.voice.dur || 1) + '″';
+      if (m.voice) return '[語音] ' + (m.voice.dur || 1) + '″' + (m.sub ? ' ' + m.sub : '');   // 只說原文的角色：預覽給中文字幕，一眼看得懂
       if (m.pic || m.picGrad || m.picCap) return '[照片]' + (m.text || m.picCap ? ' ' + (m.text || m.picCap) : '');
       if (m.card) return ({ music: '[歌曲] ', location: '[位置] ', order: '[外賣] ', remind: '[提醒] ', poke: '' })[m.card.kind] + (m.card.title || m.card.place || (m.card.items || []).join('、') || m.card.note || m.card.content || '');
-      return String(m.text || '');
+      return String(m.sub || m.text || '');
     }
     function preview(c) {
       if (c.typing) return { t: '輸入中…', ty: true };

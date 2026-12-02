@@ -20,6 +20,8 @@
      iPhone／iPad 不用再點一次。唱的時候不算安靜、不找話說；喇叭傳回來的歌聲不會被當成你說話；
      點一下聲波、頭像或歌詞，或開口說話就停；掛斷就停；唱完回到聆聽，通話紀錄記下唱了哪首，歌自動收進「TA 唱過的歌」。
    - 控制標記與語氣標記不會被唸出來，也不會出現在字幕和通話紀錄（兩邊用同一套清理：YWTurn.caption）；語氣標記只送給聽得懂的聲音。
+   - 只說原文的角色（yw-nl.js）：回覆是「原文 [[zh 中文]]」。後端的清理留著字幕標記（YWTurn 的 {zh:true}），分句器在這裡拆開：
+     聲音只念原文，畫面字幕顯示中文；通話紀錄存原始標記，掛斷時 ywNL 拆成原文＋字幕。寫死的中文台詞改用 ywNL.alt 的原文版。
    YWCall.sing(text)：畫面上的按鈕請 TA 唱歌（等於說了一句「唱首歌給我聽」）。YWCall.state.song：{ st, title, mode, why, source, time, prepMs }。
    畫面原則：聆聽的時候不出現說明文字。狀態只用頭像外圈、麥克風鍵外環與一條很輕的聲波表現；你說的話是一行淡淡的字幕。
      暫時性的問題安靜重試；只有需要你處理時才說一次，並直接切到打字讓通話繼續。
@@ -36,9 +38,11 @@
   const T = window.YWTurn || null;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const core = (t) => String(t || "").replace(/[\s，。、,.!?！？…~～—\-：:；;「」『』"'“”（）()]/g, "");
-  const stripCtrl = (t) => String(t || "").replace(/\[\[[^\]]*\]\]/g, "");
+  const stripAll = (t) => String(t || "").replace(/\[\[[^\]]*\]\]/g, "");
+  // 餵給分句器之前：控制標記照刪，字幕標記 [[zh …]] 留著（只說原文的角色回「原文 [[zh 中文]]」，分句器拆開：聲音只念原文、畫面顯示中文）
+  const stripCtrl = (t) => String(t || "").replace(/\[\[(?!\s*(?:zh(?![a-z])|中文|字幕))[^\]]*\]\]/gi, "");
   // 給人看的字：控制標記、語氣標記、括號動作、表情符號都拿掉
-  const clean = (t) => (T ? T.caption(t) : stripCtrl(t).replace(/[（(][^）)]{0,40}[）)]/g, "").replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "")).replace(/[ \t]+/g, " ").replace(/ +([，。！？、…；：～」』）])/g, "$1").trim();
+  const clean = (t) => (T ? T.caption(t) : stripAll(t).replace(/[（(][^）)]{0,40}[）)]/g, "").replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "")).replace(/[ \t]+/g, " ").replace(/ +([，。！？、…；：～」』）])/g, "$1").trim();
   // 把句子接成一行字幕：前一句沒有標點收尾（模型用換行分句）就補一個空格，英文單字之間也補
   const glue = (a, b) => (!a ? b : a + (/[。！？!?，、…；;：:~～」』”）)\s]$/.test(a) ? (/[,.!?]$/.test(a) && /^[A-Za-z0-9]/.test(b) ? " " : "") : " ") + b);
   const join = (a, b) => (T ? T.joinSaid(a, b) : !a ? b : !b ? a : a.replace(/[，,。.\s]+$/, "") + "，" + b);
@@ -251,7 +255,7 @@
     }
   }
   function enqueue(raw, o) {
-    raw = stripCtrl(raw);
+    raw = stripAll(raw);
     if (S.carry) { raw = S.carry + raw; S.carry = ""; }
     const text = clean(raw), st = style();
     if (!core(text)) { if (st && /[\[(<]/.test(raw)) S.carry = raw.trim() + " "; return; }     // 只有語氣標記（例如單獨一個 [sighs]）：併到下一句前面
@@ -259,6 +263,7 @@
     const it = { text, say: st ? raw.trim() : text, prev: S.lineAll, quiet: !!(o && o.quiet), first: !S.lineAll && !!turn && turn.t.seg1 == null, state: "", prep: null, env: null };
     if (it.first) mark("seg1");
     S.lineAll = glue(S.lineAll, text);
+    if (!it.quiet) (S.zq || (S.zq = [])).push(it);     // 等字幕標記（只說原文的角色）
     Q.items.push(it); prefetch(); pump();
   }
   async function pump() {
@@ -298,8 +303,8 @@
       const me = cur = { it, resolve, kind: "", env: null, done: false, gone: false };
       if (!it.quiet) {
         songAfterOff();
-        S.said.push(it.text);
-        if (S.x) S.x.line(S.said.reduce(glue, ""));          // 字幕跟著唸到的句子出現
+        S.said.push(it.text); S.sit = S.said.length === 1 ? [it] : (S.sit || []).concat(it);
+        capLine();                                            // 字幕跟著唸到的句子出現（只說原文的角色：顯示中文字幕）
       }
       setPhase("speak");
       playback(true);
@@ -360,7 +365,7 @@
     const active = !!cur || Q.items.length > 0 || !S.genDone;
     // 最後一句已經快講完才插話：當成 TA 講完了，通話紀錄不用改
     const nearEnd = S.genDone && Q.items.length <= 1 && !!cur && !cur.done && cur.kind === "el" && cur.a.duration > 0 && cur.a.currentTime > cur.a.duration - 0.35;
-    const heard = active && !nearEnd ? S.said.reduce(glue, "") : null;
+    const heard = active && !nearEnd ? saidRaw() : null;
     Q.gen++; Q.items = []; Q.busy = false;
     S.turnNo++;                                   // 還在讀的串流從這裡失效（不然剩下的半句會在被打斷之後才冒出來）
     clearTimeout(S.holdT); S.held = false;
@@ -374,12 +379,35 @@
     return heard;
   }
 
+  // ---------- 只說原文的角色：字幕 ----------
+  // 回覆是「原文 [[zh 中文]]」（yw-nl.js 的格式）。分句器把字幕標記拆出來：前面還沒配到字幕的句子（S.zq）第一句拿整段中文、其他留空；
+  // 聲音只念原文（it.text／it.say），畫面字幕換成中文（capLine）。通話紀錄由後端存原始標記，掛斷時 ywNL 拆成原文＋字幕。
+  const ZH_MARK = /\[\[\s*(?:zh(?:-[A-Za-z]{2,4})?(?![a-z])|中文|字幕)\s*(?:text\s*=|[:：=])?\s*((?:(?!\]\]|\[\[)[^\n])*?)\s*\]\]/i;
+  const PAIR = { "「": "」", "『": "』", '"': '"', "“": "”" };
+  const unq = (z) => { z = String(z || "").trim(); const c = z.charAt(0), e = PAIR[c], m = z.slice(1, -1); return e && z.length > 1 && z.slice(-1) === e && m.indexOf(c) < 0 && m.indexOf(e) < 0 ? m.trim() : z; };
+  const capLine = () => { if (S.x) S.x.line((S.sit || []).map((o) => (o.sub != null ? o.sub : o.text)).filter(Boolean).reduce(glue, "")); };
+  const subFor = (z) => { const q = S.zq || []; S.zq = []; z = clean(unq(z)); if (!q.length || !z) return; q.forEach((o, k) => { o.sub = k === 0 ? z : ""; }); if (q.some((o) => (S.sit || []).indexOf(o) >= 0)) capLine(); };
+  /** TA 已經說出口的話（被打斷時交給後端改通話紀錄）：有字幕的句子帶著字幕標記，紀錄裡才留得住中文 */
+  const saidRaw = () => (S.sit && S.sit.length === S.said.length ? S.sit.map((o) => o.text + (o.sub ? " [[zh " + o.sub + "]]" : "")) : S.said).reduce(glue, "");
+  const nat = () => { try { return !!(window.ywNL && S.ch && window.ywNL.code(S.ch)); } catch { return false; } };
+  /** 寫死的中文台詞：只說原文的角色換成同樣意思的「原文 [[zh 中文]]」（ywNL.alt；沒有 yw-nl.js 就照舊） */
+  const alt = (zh, kind) => { try { return window.ywNL && window.ywNL.alt && S.ch ? window.ywNL.alt(S.ch, zh, kind) : zh; } catch { return zh; } };
+  /** 現成的一句（可能帶字幕標記）：走分句器，聲音只念原文、字幕顯示中文 */
+  function sayLine(line, o) {
+    if (!ZH_MARK.test(String(line || ""))) { enqueue(line, o); return; }        // 沒有字幕標記（說中文的角色）：照原本整句一次
+    const sp = splitter((seg) => enqueue(seg, o)); sp.feed(stripCtrl(line)); sp.end();
+  }
+  /** 小動靜：只說原文的角色不要冒出中文的自言自語（「好安靜喔……」），只留語氣標記和哼一聲 */
+  const soundText = (t) => { if (!nat()) return t; const m = /^((?:\[[^\]]*\]|\([^)]*\)|\s)*)([\s\S]*)$/.exec(String(t || "")); return m && /[^嗯唔哈啊咳噠啦—…、，。！？\s]/.test(m[2]) ? m[1] + "嗯——嗯……" : t; };
+
   // ---------- 分句：邊收字邊切，第一句盡量早點出來 ----------
   function splitter(onSeg) {
-    let buf = "", n = 0;
+    let buf = "", n = 0; S.zq = [];
     const HARD = "。！？!?；;\n", SOFT = "，、,：:", CLOSE = "」』”’）)》】";
     function scan(final) {
       for (;;) {
+        const zm = ZH_MARK.exec(buf);                  // 字幕標記：前面的原文先成一句（不等標點），字幕配給還沒配到的句子
+        if (zm) { const pre = stripAll(buf.slice(0, zm.index)).trim(); if (core(pre)) { n++; onSeg(pre); } subFor(zm[1]); buf = buf.slice(zm.index + zm[0].length); continue; }
         buf = buf.replace(/\[\[[^\]]*\]\]/g, "");
         const open = buf.lastIndexOf("[[");
         const lim = open >= 0 ? open : buf.length;   // [[ 還沒關起來：等它
@@ -482,8 +510,8 @@
     const failLine = () => {
       if (my !== S.turnNo) return;
       S.genDone = true; clearTimeout(F.t1); songStop();
-      if (bye && T) enqueue(T.byeLine(bye));                      // 道別句生不出來：用現成的
-      else if (!idleMin) enqueue("喂？訊號好像不太好。");
+      if (bye && T) sayLine(alt(T.byeLine(bye), bye === "asleep" ? "byenight" : "bye"));   // 道別句生不出來：用現成的（只說原文的角色說原文）
+      else if (!idleMin) sayLine(alt("喂？訊號好像不太好。", "signal"));
       if (!Q.items.length && !Q.busy) idle();
     };
     let res = null;
@@ -860,7 +888,7 @@
   function songFail() {
     songStop();
     S.said = []; S.lineAll = ""; S.genDone = true; S.lastEnd = 0; turn = null;
-    enqueue("唔……我一時想不出來。等一下再唱給你聽，好不好？");
+    sayLine(alt("唔……我一時想不出來。等一下再唱給你聽，好不好？", "singfail"));
     if (!Q.items.length && !Q.busy) idle();
   }
   /** 唱完或停了：字幕不要回到唱之前的那句（「好啊，等我想一下」看起來像又要唱了），安靜地回到聆聽 */
@@ -986,7 +1014,7 @@
     if (step) S.idleT = setTimeout(() => {
       if (!quietNow()) return;
       S.idleStage++; S.still = true; dbg("idle", step.kind, step.minute || step.level);
-      if (step.kind === "sound") sound(S.lastIdle = T.idleSound(S.lastIdle, opt.night(), step.level, style()));
+      if (step.kind === "sound") sound(soundText(S.lastIdle = T.idleSound(S.lastIdle, opt.night(), step.level, style())));
       else ask("", { idle: step.minute });
     }, left(step.at));
     if (p.bye) S.byeT = setTimeout(() => {

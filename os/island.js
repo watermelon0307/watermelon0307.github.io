@@ -56,7 +56,7 @@
     if (charsLoading) return charsLoading;
     if (!force && chars.size && Date.now() - charsAt < 60000) return Promise.resolve();
     charsLoading = window.fetch("/api/characters", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((list) => {
-      if (Array.isArray(list)) { chars.clear(); for (const c of list) if (c && c.id) chars.set(c.id, { name: String(c.name || ""), avatar: safeImg(c.avatar) }); charsAt = Date.now(); }
+      if (Array.isArray(list)) { chars.clear(); for (const c of list) if (c && c.id) { const nl = c.data && c.data.nativeLang, code = nl && (typeof nl === "string" ? nl : nl.code); chars.set(c.id, { name: String(c.name || ""), avatar: safeImg(c.avatar), nl: !!code && code !== "zh" && !(nl && nl.subs === false) }); } charsAt = Date.now(); }
     }).catch(() => {}).finally(() => { charsLoading = null; });
     return charsLoading;
   }
@@ -633,13 +633,27 @@
     try { sessionStorage.setItem("wos.openConv", convId); } catch { /* 略過 */ }
     O.nav(PAGE_URL("Main"));
   }
-  function onMessage(m) {
+  // 只說原文的角色：字幕還沒補好（模型沒照格式、正在補翻譯）的訊息，通知先等一下字幕，最多 8 秒
+  const subWait = new Map();
+  function onMessage(m, upd, late) {
     if (!m || !srcOn("msg") || m.sender === "user" || m.sender === "system") return;
     if (!/^(text|voice|image|sticker)$/.test(String(m.kind))) return;
-    if (document.hidden || viewingConv() === m.conversationId) return;
     const meta = m.meta || {};
-    let text = String(m.content || "").replace(/\[\[[^\]]*\]\]/g, "").trim();
-    if (m.kind === "voice") text = "語音訊息" + (meta.transcript ? "：" + String(meta.transcript) : "");
+    if (upd) { if (!subWait.has(m.id) || !meta.sub) return; clearTimeout(subWait.get(m.id)); subWait.delete(m.id); }
+    else if (!late && !meta.sub && (m.kind === "text" || m.kind === "voice") && !subWait.has(m.id)) {
+      // 角色名單可能還沒有這位（剛加入）：先重抓一次再判斷
+      subWait.set(m.id, 0);
+      loadChars(!chars.has(m.sender)).then(() => {
+        if (!subWait.has(m.id)) return;                     // 等的時候字幕已經來了
+        const c = chars.get(m.sender);
+        if (c && c.nl) subWait.set(m.id, setTimeout(() => { subWait.delete(m.id); onMessage(m, false, true); }, 8000));
+        else { subWait.delete(m.id); onMessage(m, false, true); }
+      });
+      return;
+    }
+    if (document.hidden || viewingConv() === m.conversationId) return;
+    let text = String(meta.sub || m.content || "").replace(/\[\[[^\]]*\]\]/g, "").trim();   // 只說原文的角色：通知顯示中文字幕
+    if (m.kind === "voice") { const vt = meta.sub || meta.transcript; text = "語音訊息" + (vt ? "：" + String(vt) : ""); }
     else if (m.kind === "image") text = "傳了一張圖片" + (meta.caption ? "：" + String(meta.caption) : "");
     else if (m.kind === "sticker") text = "傳了貼圖" + (meta.name ? "「" + String(meta.name) + "」" : "");
     if (!text) return;
@@ -895,6 +909,7 @@
     if (!ev || !ev.type) return;
     if (ev.type === "call") { if (srcOn("call") && enabled()) ringIn(ev); }
     else if (ev.type === "message") onMessage(ev.message);
+    else if (ev.type === "message_update") onMessage(ev.message, true);
     else if (ev.type === "refresh" && (ev.scope === "characters" || ev.scope === "all")) loadChars(true).then(render);
   }
   let started = false;

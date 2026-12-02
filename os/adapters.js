@@ -170,6 +170,9 @@
     if (!out) return null;
     if (!String(out.text || '').trim() && !out.pic && !out.picGrad && !out.picCap && !out.voice && !out.type && !out.card) return null;
     if (meta.quote && meta.quote.text) out.quote = String(meta.quote.text);
+    // 只說原文的角色：中文字幕跟著訊息存（meta.sub）；補翻譯失敗時 meta.subErr，畫面上可以點一下重試
+    out.sub = from === 'npc' && typeof meta.sub === 'string' ? meta.sub : '';
+    out.subErr = from === 'npc' && !!meta.subErr;
     return out;
   }
 
