@@ -10,6 +10,7 @@
        · 太短或不像人聲的聲音不送出；辨識結果只有標點或是常見的幻聽字幕就丟掉
    - YWSTT.record()：按住說話用，{ stop() → Promise<文字>, cancel() }
    - 同一條麥克風串流給通話畫面的聲波用（YWSTT.stream、YWSTT.level()），不會開第二個麥克風
+   - YWSTT.voice：雲端辨識正在聽的這一段聲音 { on 有沒有在說、ms 已經出聲多久、quiet 安靜了多久 }（通話用它分辨「真的在接著說」和短促雜音）
    - 繁體：雲端回簡體時轉成台灣常用的繁體字
    狀態用 yw-asr-status 事件通知（listening／speaking／ended／error；error 帶 soft:true 的是「已經自己處理、不用告訴使用者」）。 */
 (function () {
@@ -318,6 +319,7 @@
   function playback(on) { playing = !!on; if (!on) echo = 0; }
 
   // ---------- 雲端辨識：一直聽，一句話講完就送去辨識 ----------
+  var live = null;                     // 正在聽的那一個（給 YWSTT.voice 讀）
   var FR = 320, FR_MS = 20;            // 16kHz 下每 20ms 一格
   var PRE = 20;                        // 預錄 0.4 秒
   var END_MS = 620, SPLIT_MS = 12000, SPLIT_GAP = 220, CAP_MS = 20000, TAIL = 12;
@@ -421,6 +423,7 @@
     function stop(internal) {
       if (stopped) return;
       stopped = true;
+      if (live === me) live = null;
       clearTimeout(wd);
       var i = capSubs.indexOf(feed); if (i >= 0) capSubs.splice(i, 1);
       if (legacyStop) { try { legacyStop(); } catch (e) { /* 略過 */ } legacyStop = null; return; }
@@ -460,6 +463,7 @@
       }, 1400);
      }, function (e) { if (!stopped) { stopped = true; say('error', errCode(e), rawOf(e)); } });
     }
+    var me = live = { get on() { return speaking; }, get ms() { return speaking ? voiced * FR_MS : 0; }, get quiet() { return speaking ? Math.max(0, uLen - 1 - lastVoice) * FR_MS : 0; } };
     say('listening');
     start();
     return function () { stop(false); };
@@ -618,6 +622,7 @@
     get supported() { return HAS_REC; },
     get ios() { return IOS; },
     level: rms,
+    get voice() { return live ? { on: live.on, ms: live.ms, quiet: live.quiet } : null; },
     auto: auto,
     listen: listen,
     listenBrowser: listenBrowser,
