@@ -927,6 +927,7 @@
       R.data = Object.assign(R.data || {}, x.data);
       R.st = e.code === 'cancelled' ? 'cancel' : 'fail';
       R.err = errOf(e);
+      if (x.hid) R.err.hid = true;
     } finally {
       clearInterval(tickT); tickT = 0;
       RUN = null; wake.release();
@@ -1186,7 +1187,8 @@
     }
     const arcA = pt(0, RR), arcB = pt(1, RR);
     const ang = f1 * 180;
-    const read = !u ? '<b class="na">讀取中…</b><small>剩餘 credits</small>' : u.ok ? '<b>' + fmtN(u.remaining) + '</b><small>剩餘 credits</small>' : '<b class="na">讀不到額度</b><small>' + esc(credWhy(u)) + '</small>';
+    const nokey = !u && (!HOST || ready.key === false || ready.api === false);
+    const read = nokey ? '<b class="na">' + (!HOST ? '要在餘溫裡打開' : ready.api === false ? '後端還沒裝好' : '還沒存金鑰') + '</b><small>剩餘 credits</small>' : !u ? '<b class="na">讀取中…</b><small>剩餘 credits</small>' : u.ok ? '<b>' + fmtN(u.remaining) + '</b><small>剩餘 credits</small>' : '<b class="na">讀不到額度</b><small>' + esc(credWhy(u)) + '</small>';
     el.innerHTML = '<svg class="sl-dial" viewBox="0 0 350 166" role="img" aria-label="' + (u && u.ok ? '剩餘 ' + fmtN(u.remaining) + ' credits，上限 ' + fmtN(u.limit) : '還沒讀到額度') + '">' +
       '<defs><radialGradient id="slFace" cx="50%" cy="100%" r="100%"><stop offset="0" stop-color="#1B2438" stop-opacity=".9"/><stop offset=".7" stop-color="#121A2A" stop-opacity=".75"/><stop offset="1" stop-color="#0D1320" stop-opacity=".2"/></radialGradient></defs>' +
       '<path class="face" d="M' + (CX - RR - 18) + ' ' + CY + ' A' + (RR + 18) + ' ' + (RR + 18) + ' 0 0 1 ' + (CX + RR + 18) + ' ' + CY + ' Z"/>' +
@@ -1195,7 +1197,7 @@
       '<text class="lab" x="' + (CX + RR - 2) + '" y="' + (CY + 14) + '" text-anchor="end">' + (u && u.ok ? '上限 ' + fmtN(u.limit) : '上限') + '</text>' +
       '<g class="needle" style="transform:rotate(' + (meterShown ? ang : 0) + 'deg)"><line x1="' + (CX - 10) + '" y1="' + CY + '" x2="' + (CX - RR + 16) + '" y2="' + CY + '"/><path class="tip" d="M' + (CX - RR + 10) + ' ' + CY + ' l9 -2.6 v5.2z"/><circle cx="' + CX + '" cy="' + CY + '" r="6"/></g>' +
       '</svg><div class="sl-read">' + read + '</div>' +
-      '<div class="sl-mfoot"><p>' + meterLine(u, plan) + '</p><button type="button" class="sl-link" data-act="credits">' + (u ? '重新讀取' : '讀取額度') + '</button></div>';
+      '<div class="sl-mfoot"><p>' + meterLine(u, plan) + '</p>' + (nokey ? '' : '<button type="button" class="sl-link" data-act="credits">' + (u ? '重新讀取' : '讀取額度') + '</button>') + '</div>';
     if (!meterShown && u && u.ok) {
       meterShown = true;
       const n = $('.needle', el);
@@ -1206,13 +1208,14 @@
   let meterShown = false;
   function credWhy(u) { return u.code === 'perm' ? '金鑰沒開「User（讀取帳號）」權限' : u.code === 'auth?' ? '金鑰被拒絕，或沒開「User（讀取帳號）」權限' : u.code === 'nokey' ? '還沒存金鑰' : u.code === 'network' ? '連不上 ElevenLabs' : u.code === 'auth' ? '金鑰被拒絕' : u.code === 'timeout' ? '等太久沒回來' : '狀態 ' + (u.status || u.code || '?'); }
   function meterLine(u, plan) {
+    if (!u && (!HOST || ready.key === false || ready.api === false)) return '填好金鑰後，每一項開始前都會先讀你的剩餘額度（不花錢）。';
     if (!u) return '開始前先讀你的剩餘額度（不花錢）。';
     if (!u.ok) return '還是可以做實驗，每一項開始前會先問你。';
     const parts = [];
     if (plan > 0) parts.push('黃銅那一段＝還沒做的必做項目約 <em class="sl-num">' + fmtN(plan) + '</em>');
     else parts.push('必做的都做完了');
-    if (u.reset) { try { parts.push(new Intl.DateTimeFormat('zh-TW', { month: 'numeric', day: 'numeric' }).format(new Date(u.reset * 1000)) + ' 重置'); } catch (e) { /* 略過 */ } }
-    parts.push('超額付費' + (u.over.enabled ? '<span class="bad">開著</span>' : '關'));
+    if (u.reset) { try { parts.push('<span class="nw">' + new Intl.DateTimeFormat('zh-TW', { month: 'numeric', day: 'numeric' }).format(new Date(u.reset * 1000)) + ' 重置</span>'); } catch (e) { /* 略過 */ } }
+    parts.push('<span class="nw">超額付費' + (u.over.enabled ? '<span class="bad">開著</span>' : '關') + '</span>');
     return parts.join('・');
   }
 
@@ -1310,6 +1313,7 @@
     let extra = '';
     if (e.code === 'perm' && e.guess) extra = '（金鑰本身是好的：/v1/user 讀得到。也可能是你的方案不含這個功能。）';
     if (e.code === 'rejected' && e.hint) extra = '它建議：' + e.hint;
+    if (e.hid && ['network', 'timeout', 'cancelled', 'other'].indexOf(e.code) >= 0) extra = '跑的時候畫面被收起來過（切到別的 App 或鎖了螢幕），iPhone 可能因此把連線切斷。下次跑的時候讓畫面停在這裡。';
     const tech = [e.st ? '狀態 ' + e.st : '', e.reason, e.msg, e.detail, e.got ? JSON.stringify(e.got).slice(0, 160) : ''].filter(Boolean).join('・');
     return '<div class="sl-err"><b>' + esc(w[0]) + '</b><p>' + esc(next) + esc(extra ? ' ' + extra : '') + '</p>' + (tech || e.body ? '<code>' + esc(tech + (e.body ? '\n' + e.body : '')) + '</code>' : '') + '</div>';
   }
@@ -1464,7 +1468,7 @@
       if (R.est) line += '（估 ' + fmtN(R.est) + '）';
       if (R.at && R.end) line += '・共 ' + fmtMs(R.end - R.at);
       L.push(line);
-      if (R.err) L.push('  錯誤：' + R.err.code + (R.err.st ? ' ' + R.err.st : '') + (R.err.reason ? ' ' + R.err.reason : '') + (R.err.perm ? ' 權限 ' + R.err.perm : '') + (R.err.msg ? ' ' + R.err.msg : '') + (R.err.detail ? ' ' + R.err.detail : '') + (R.err.body ? '\n  主體：' + R.err.body.replace(/\s+/g, ' ') : ''));
+      if (R.err) L.push('  錯誤：' + R.err.code + (R.err.st ? ' ' + R.err.st : '') + (R.err.reason ? ' ' + R.err.reason : '') + (R.err.perm ? ' 權限 ' + R.err.perm : '') + (R.err.msg ? ' ' + R.err.msg : '') + (R.err.detail ? ' ' + R.err.detail : '') + (R.err.hid ? '・跑的時候畫面被收起來過' : '') + (R.err.body ? '\n  主體：' + R.err.body.replace(/\s+/g, ' ') : ''));
       const info = sumInfo(id, dd);
       if (info) L.push('  ' + info);
       ((OUT[id] && OUT[id].rate) || []).forEach((r) => { const v = S.rate[r[0]]; if (v && (v.s || v.f || v.n)) L.push('  她的評分［' + r[1] + '］：' + (v.s ? v.s + '/5' : '—') + (v.f ? '・' + ((FEEL[r[2]] || []).find((x) => x[0] === v.f) || [0, v.f])[1] : '') + (v.n ? '・「' + v.n + '」' : '')); });
@@ -1679,7 +1683,7 @@
   }
   // 畫面被收起來或關掉：停播放、停錄音；離開這一頁就取消還在跑的請求
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { if (REC.on) recEnd('interrupted'); stopAll(); }
+    if (document.hidden) { if (RUN) RUN.hid = true; if (REC.on) recEnd('interrupted'); stopAll(); }
     else if (wake.want) wake.hold();
   });
   window.addEventListener('wos:park', () => { if (REC.on) recEnd('interrupted'); stopAll(); });
