@@ -168,7 +168,7 @@
       return head(true) + '<div class="sub"><div class="req">' +
         '<div class="rq me"><small class="k">INVITATION · 邀請函</small><b>想和你建立<br><i>' + esc(name) + '</i>關係</b><p>專屬權益等你解鎖</p>' + (pending.state === 'wait' ? '<span class="pl"><i></i><i></i><i></i>等待 TA 回應</span>' : '<span class="pl">' + (pending.ok ? '已同意' : 'TA 還在想') + '</span>') + '</div>' +
         (pending.state === 'done' ? (pending.ok
-          ? '<div class="rq ta"><span class="ava">' + mini(ch.avatar, ch.name) + mini(me.av, me.name) + '</span><small class="k">ACCEPTED · 已同意</small><b>我們成為<i>' + esc(name) + '</i>啦</b><p>慢慢相處，親密度會一起長大</p><button type="button" class="go" data-b="back">查看權益</button></div><div class="sparks"></div>'
+          ? '<div class="rq ta"><span class="ava">' + mini(ch.avatar, ch.name) + mini(me.av, me.name) + '</span><small class="k">ACCEPTED · 已同意</small><b>我們成為<i>' + esc(name) + '</i>啦</b><p>慢慢相處，親密度會一起長大</p><button type="button" class="go" data-b="back">查看關係</button></div><div class="sparks"></div>'
           : '<div class="rq ta"><small class="k">NOT YET · 還沒準備好</small><b>我還想多認識你一點…</b><p>再多聊幾句，到「熟人」就能綁定。</p><button type="button" class="go" data-b="back">好</button></div>') : '') +
         '</div></div>';
     }
