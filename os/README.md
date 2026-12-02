@@ -156,3 +156,72 @@
 - `Werewolf.html`＋`werewolf-engine.js`（規則引擎 `window.WWEngine`）／`werewolf-ai.js`（AI 玩家 `window.WWAI`，只拿得到自己該知道的資訊）／`werewolf.js`（介面）／`werewolf-sfx.js`／`werewolf.css`。
   hash `#quick #create #watch #roles #academy #history` 可直接開到某頁；localStorage `warmth.werewolf.settings`／`history`／`career`／`live`。測試：`node tools/werewolf-test/run.js [每種板子×難度的局數]`。
 
+
+## 2026-12 新增（Live2D 引擎、形象頁）
+
+讓角色的 Live2D 模型動起來：說話嘴巴會動、表情跟著情緒換、點她有反應與氣泡、按住來回摸會瞇眼搖尾巴。第一位是大肥魚。
+
+**檔案**
+- `l2d.js`（`window.YWLive2D`，通用引擎）、`l2d.css`（靜態圖、氣泡、進度、同意畫面、失敗說明）、`l2d-emotion.js`（`window.YWL2DEmotion`：從一句話看情緒的純函式）、
+  `yw-stage-drivers.js`（`window.YWStageDrivers`：眨眼、呼吸、視線、嘴型閘門、彈簧、假的說話節奏；airi 衍生，MIT）。
+- `L2D.html`＋`l2d-page.js`／`l2d-page.css`：形象頁。網址 `L2D.html?c=<角色代號>`；沒帶就找第一位有 Live2D 形象的角色，都沒有就展示內建的模型。主畫面第三頁的「形象」。
+- 模型：`assets/live2d/<代號>/`（`*.model3.json`、`*.moc3.gz`、貼圖三級、`profile.json`、`poster.webp`、`README.md`）。打包：`tools/live2d/pack.py`、`poster.js`。
+- 函式庫：`vendor/pixi/`（PixiJS 6.5.10）、`vendor/pixi-live2d-display/`（0.4.0 cubism4＋airi 的乘色修補，見裡面的 NOTICE.md）、`vendor/fflate/`（舊瀏覽器解 gzip 才載）。
+- **Live2D Cubism Core 不在倉庫裡**：Live2D 公司的專有程式。使用者第一次要先同意（`warmth.l2d.core`），之後每次從
+  `https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js` 載入；不快取它。沒同意、離線、官方連不上 → 畫面留 `poster.webp` 並說明原因。
+
+**角色資料**：`data.stage = { type:'live2d', model:'assets/live2d/dafeiyu/dafeiyu.model3.json', profile:'…/profile.json', poster:'…/poster.webp' }`（路徑相對網站根目錄）。
+`data.voiceSamples`（字串陣列）是形象頁「讓她說一句」唸的台詞，沒有就用 `profile.json` 的 `lines.samples`。
+
+**對外介面**（引擎載在要顯示她的那個畫面裡，不放最上層）
+```js
+var h = YWLive2D.mount(el, {            // 立刻回傳把手；h.ready 是 Promise，狀態看 onState／h.on('state')
+  characterId, stage, name,             // name 用在說明文字（「正在把大肥魚接過來」）
+  framing: 'full' | 'half' | 'face' | [左,上,右,下],  view: { x, y, zoom },  inset: { top, bottom, left, right },   // 比例
+  quality: 'auto' | 'lite' | 'std' | 'hi',  interactive: true,  bubbles: true,  idle: true,
+  ui: true,                             // false＝同意畫面、進度、失敗說明都由呼叫端自己畫（聽 onState／onProgress，同意後呼叫 h.answerConsent(true)）
+  maxFps: 60, idleFps: 30, maxDpr: 2, releaseAfterMs: 45000,
+  onState: function ({ state, reason, message }) {},   // loading｜consent｜ready｜paused｜error｜lost｜destroyed；reason：declined｜core｜offline｜unsupported｜lost｜load｜released
+  onProgress: function ({ loaded, total, net, file }) {}
+});
+h.setEmotion('happy', { intensity: 1, hold: 4000 });   // 15 種＋別名＋中文；hold 毫秒後回底色，0＝維持
+h.setBaseEmotion('neutral');  h.react(text);            // react＝讀一句話決定表情（emotionFromText）
+h.speak({ text, blob });                                // 引擎解碼算音量、自己播；回傳 { done, stop(), mode }
+h.speak({ text, el, env });                             // 別人在播（el＝那個 <audio>），引擎照 currentTime 對時；env 用 YWLive2D.decodeEnvelope(blob) 算
+h.speak({ text });                                      // 沒有聲音：照字數造假的說話節奏（系統朗讀、靜音）
+h.speakStart(); h.speakLevel(0~1); h.speakEnd();        // 逐幀餵音量（通話：__ywCallMonitor.level）
+h.attachAnalyser(node);                                 // 桌機可用；iPad 不要把播放器接進 Web Audio
+h.on('touch', function ({ region, kind:'tap'|'pet', stage, line }) {});   // 另有 'bubble' 'emotion' 'speak' 'state' 'quality' 'view' 'progress' 'ready'
+h.say('氣泡文字');  h.lookAt(clientX, clientY);  h.hitTest(clientX, clientY);  h.pointOf(畫布x, 畫布y);
+h.setFraming('face', { zoom: 1.1 });  h.setQuality('std');  h.setInteractive(bool);  h.setBubbles(bool);  h.setParam('key11', 1);   // 只收白名單
+h.setActive(false);  h.pause();  h.resume();  h.resize();  h.retry();  h.stats();  h.destroy();
+
+YWLive2D.supported();  YWLive2D.isLive2D(stage);  YWLive2D.canUse(stage);  YWLive2D.poster(stage);  YWLive2D.profile(stage);
+YWLive2D.consent.given() / .ask(el, { name, bytes }) / .grant() / .revoke();
+YWLive2D.preload(stage, { quality, onProgress });  YWLive2D.cache.usage(stage) / .has(stage) / .clear(stage);
+YWLive2D.emotionFromText(text);                         // { emotion, intensity, cues }；沒有線索 emotion 是 null
+YWLive2D.takeTouchContext(characterId);                 // 「（使用者剛剛摸了摸你的頭）」：三分鐘內的才回、取走就清；{ peek:true } 只看
+```
+
+**幾個實作上的決定**
+- 兩個寫入點：物理之前（函式庫的 `afterMotionUpdate`：頭與身體的控制器、眉、嘴形、開關鍵，每幀都寫、不驅動時寫 0）；物理之後（`beforeModelUpdate`：眼睛開闔、嘴的開合、尾巴／耳朵／呆毛的加值）。
+  函式庫內建的眨眼、呼吸、視線跟隨都關掉。
+- 只寫 `profile.json` 白名單（`pre`、`rig`）裡的參數；`fixed`（服裝、體型）每幀寫回固定值，`blocked` 的任何介面都不收。動作檔只用 `idle`（特效的時鐘，一直循環）與手勢過場（狗尾草、豎食指）。
+- 嘴型：先把音檔解碼成每 40 ms 一格的音量與過零率，播放時用播放器的 `currentTime` 對時間（不接 Web Audio：iPad 上接了就要手勢才出聲、靜音模式會被消音）。
+  `play()` 被 iPad 擋住時，最上層的 `YWVoiceOut` 會接手代播，`currentTime` 照樣讀得到。說完一定閉嘴（300 ms 後再保險寫一次 0）。
+- 觸碰：模型沒有 HitAreas。看得到的網格由前到後做三角形測試，再用貼圖的透明度確認（點到網格裡透明的地方不算），沿父部件對到 `profile.hit` 的觸碰區。
+  只有 `profile.touch` 列的區域有專屬反應，其他一律是一般的「欸？」（有冷卻）。
+- 載入：`profile.json` 有每個檔的大小 → 進度條的分母。檔案存 Cache Storage（`warmth-l2d-v1`；沒有就 IndexedDB `warmth-l2d`；都沒有就每次下載），網址帶 `?v=<模型版本>`，模型更新自動換新。
+  moc3 是 gzip 預壓的，用 `DecompressionStream` 解（沒有就載 fflate）。
+- 效能：每幀的成本大多在 Cubism Core 的更新。待機 30 fps、說話／觸碰／換表情時 60 fps；每幀超過 14 ms 自動鎖 30、超過 28 ms 鎖 20；畫面不可見（`wos:hidden`、分頁隱藏）完全停；
+  離開 45 秒釋放模型與 WebGL，回來從快取重建；`webglcontextlost` → 顯示靜態圖，重試時降一級貼圖。畫布像素＝螢幕上的實際大小 × min(dpr, 2)，上限 240 萬。
+  貼圖等級自動挑「一個螢幕像素至少有 0.9 個貼圖像素」的最小一級；手機最多到標準。系統設了「減少動態效果」：不跳、待機晃動減半以下。
+- 親情鎖：引擎不產生任何給模型的文字，只有 `takeTouchContext` 的那一句（寫在 `profile.json` 的 `touch.*.context`，只有頭、呆毛、臉頰、鯨鰭、尾巴、手、飯盆）。
+
+**還沒接的（下一輪）**
+- 聊天送訊息前接 `YWLive2D.takeTouchContext(id)`；視覺小說（`vn.js`）把 `data.stage.type==='live2d'` 的角色掛 `YWLive2D.mount`，`setEmo` → `h.setEmotion`、台詞 → `h.react`。
+- 聊天朗讀／視覺小說的嘴型要「真的音量」的話，`yw-voice-out.js` 的 `speak()` 需要一個唯讀的小介面把 blob 或播放器交出來（例：`onaudio(blob, el)`）；沒有之前可以先用 `h.speak({ text })` 的假節奏。
+- 通話畫面：`h.speakStart()`，每幀 `h.speakLevel(__ywCallMonitor.level)`（`drawSource==='out'` 才餵），掛斷 `h.speakEnd()`。
+- 匯入別的模型（選 zip → 解開 → 存本機）：載入器已經是「路徑 → Blob」的查表，存放層也有了，缺的是匯入介面與沒有 `profile.json` 時的預設對應。
+
+**測試**：`node tools/live2d/l2d-emotion.test.js`（67 項）、`node tools/live2d/yw-stage-drivers.test.js`（55 項）。

@@ -28,7 +28,9 @@
   "breath": "ParamBreath",
   "eyeOpen": ["ParamEyeLOpen", "ParamEyeROpen"],
   "eyeBall": ["ParamEyeBallX", "ParamEyeBallY"],
-  "eyeBallSign": [1, 1],
+  "eyeBallSign": [-1, 1],
+  "headSign": [-1, 1],
+  "signNote": "這個模型的眼珠 X 與頭控制器 X 是反的（正值往畫面左邊）：看向手指時要乘 −1。實際截圖驗過。",
   "mouthOpen": "ParamMouthOpenY",
   "jaw": "JawOpen",
   "jawGain": 0.5,
@@ -175,7 +177,7 @@
  "hit": {
   "order": ["ahoge", "ears", "basin", "tail", "hand", "face", "head", "hair"],
   "regions": {
-   "ahoge": { "parts": ["Part3"] },
+   "ahoge": { "parts": ["Part3"], "box": { "from": ["head"], "margin": 30, "top": 0.4 } },
    "ears": { "parts": ["Part156", "Part159"] },
    "basin": { "parts": ["Part80"], "when": { "param": "key10", "min": 0.5 } },
    "tail": { "parts": ["Part136"] },

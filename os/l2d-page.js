@@ -130,10 +130,10 @@
       u.lang = vo.language || 'zh-TW'; u.rate = +vo.rate || 1; u.pitch = +vo.pitch || 1.15;
       u.onstart = function () { if (s.dead || started) return; started = true; begin(h.speak({ text: text, rate: u.rate }), note); };
       u.onend = function () { if (speech === s) stopSpeech(); };
-      u.onerror = function () { if (!started && !s.dead) { started = true; silent('聲音被瀏覽器擋住了，先看她的嘴型。'); } };
+      u.onerror = function () { if (!started && !s.dead) { started = true; silent('這台裝置的語音沒有出聲，先看她的嘴型。'); } };
       s.sys = true;
       try { S.cancel(); S.speak(u); } catch (e) { silent('這台裝置沒有可用的語音，先看她的嘴型。'); return; }
-      setTimeout(function () { if (!started && !s.dead) { started = true; try { S.cancel(); } catch (e) { /* 略過 */ } silent('聲音沒有出來，先看她的嘴型。'); } }, 2500);
+      setTimeout(function () { if (!started && !s.dead) { started = true; try { S.cancel(); } catch (e) { /* 略過 */ } silent('這台裝置的語音沒有出聲，先看她的嘴型。'); } }, 2500);
     }
     // 先試她自己的聲音（跟聊天朗讀同一條路：後端的 /api/tts）；沒有就退到系統語音
     var host = W.host;

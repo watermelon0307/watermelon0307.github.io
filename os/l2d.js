@@ -38,6 +38,8 @@
   var CONSENT_KEY = 'warmth.l2d.core', TOUCH_KEY = 'warmth.l2d.touch', INDEX_KEY = 'warmth.l2d.cache', CACHE_NAME = 'warmth-l2d-v1';
   var MAX_PIXELS = 2400000;     // 畫布總像素上限（約 1050×2280）
   var instances = [];
+  var REDUCED = false;      // 系統設了「減少動態效果」：不跳、待機晃動減半以下（說話、表情、眨眼照常）
+  try { var mq = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)'); if (mq) { REDUCED = mq.matches; if (mq.addEventListener) mq.addEventListener('change', function (e) { REDUCED = e.matches; }); } } catch (e) { /* 略過 */ }
 
   function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
   function lerp(a, b, t) { return a + (b - a) * t; }
@@ -649,7 +651,7 @@
     var im = model.internalModel, um = im.update;
     h._perf = { upd: 0, frame: 0, n: 0, fps: 0, fpsT: now(), fpsN: 0, cap: 0, slow: 0, fast: 0 };
     im.update = function (dt, t) { var a = now(); um.call(im, dt, t); h._perf.updLast = now() - a; };
-    canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); if (h._alive && h.state !== 'destroyed') h._fail('lost'); });
+    canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); if (h._alive && h._canvas === canvas) h._fail('lost'); });   // 自己釋放的（_teardown 先把 h._canvas 清掉）不算
     h._bindPointer();
     h.resize();
     // 先畫一幀再把靜態圖淡掉
@@ -754,7 +756,7 @@
     }
     for (id in h._over) if (h._preSet[id]) T[id] = h._over[id];
     // 待機微動、呼吸、視線
-    var sw = h._idle ? h._sway.sample(t) : { x: 0, y: 0, rot: 0 }, calm = E.circle ? 0.3 : 1;
+    var sw = h._idle ? h._sway.sample(t) : { x: 0, y: 0, rot: 0 }, calm = (E.circle ? 0.3 : 1) * (REDUCED ? 0.4 : 1);
     var head = rig.head || [], body = rig.body || [];
     var gz = { x: 0, y: 0 };
     if (h._idle) {
@@ -764,8 +766,9 @@
     var eb = rig.eyeBall || [], sg = rig.eyeBallSign || [1, 1], useGaze = E.gaze !== false || !!h._look || c > 0.5;
     if (eb[0] && h._preSet[eb[0]] && useGaze) { T[eb[0]] = lerp(T[eb[0]] || 0, gz.x * sg[0], h._look ? 1 : 0.9); T[eb[1]] = lerp(T[eb[1]] || 0, gz.y * sg[1], h._look ? 1 : 0.9); }
     if (head[0] && h._preSet[head[0]]) {
-      T[head[0]] = (T[head[0]] || 0) + sw.x * 3.2 * calm + gz.x * (h._look ? 14 : 5);
-      T[head[1]] = (T[head[1]] || 0) + sw.y * 2.2 * calm + gz.y * (h._look ? 10 : 4);
+      var hs = rig.headSign || [1, 1];
+      T[head[0]] = (T[head[0]] || 0) + sw.x * 3.2 * calm + gz.x * hs[0] * (h._look ? 14 : 5);
+      T[head[1]] = (T[head[1]] || 0) + sw.y * 2.2 * calm + gz.y * hs[1] * (h._look ? 10 : 4);
       T[head[2]] = (T[head[2]] || 0) + sw.rot * 3.6 * calm;
       if (E.circle) { T[head[0]] += Math.sin(t * 6.283 * E.circle.hz) * E.circle.x * k; T[head[2]] += Math.cos(t * 6.283 * E.circle.hz) * E.circle.z * k; }
       if (E.nod) T[head[1]] += (Math.sin(t * 6.283 * E.nod.hz) - 0.6) * E.nod.amp * k;
@@ -878,7 +881,7 @@
     var h = this, tm = now();
     if (h._blink) h._blink.suppress(450);
     if (!fresh) return;
-    if (E.hop) h._kicks.hop = { t0: tm, n: E.hop, k: 1 };
+    if (E.hop && !REDUCED) h._kicks.hop = { t0: tm, n: E.hop, k: 1 };
     if (E.tailKick) h._kicks.tail = { t0: tm, v: E.tailKick };
     if (E.mark) h._showMark(E.mark);
   };
@@ -1119,6 +1122,15 @@
           }
           var name = h._reg ? h._reg[i] : 'body', cfg = regs[name];
           if (cfg && cfg.when && !(h._cur[cfg.when.param] >= (cfg.when.min || 0.5))) name = 'head';     // 例：飯盆沒戴著就不算
+          // 很細的區域（呆毛）放寬：點在它的外框裡、而且命中的是指定的鄰近區域，就算它
+          for (var bn in regs) {
+            var bx = regs[bn].box;
+            if (!bx || bn === name || (bx.from || []).indexOf(name) < 0) continue;
+            var x0 = 1e9, y0 = 1e9, x1b = -1e9, y1b = -1e9, mg = (bx.margin || 0) / ci.PixelsPerUnit;
+            for (var di = 0; di < n; di++) { if (h._reg[di] !== bn || !(D.dynamicFlags[di] & 1)) continue; var vv = D.vertexPositions[di]; for (var vi = 0; vi < vv.length; vi += 2) { if (vv[vi] < x0) x0 = vv[vi]; if (vv[vi] > x1b) x1b = vv[vi]; if (vv[vi + 1] < y0) y0 = vv[vi + 1]; if (vv[vi + 1] > y1b) y1b = vv[vi + 1]; } }
+            if (bx.top) y0 = y1b - (y1b - y0) * bx.top;      // 只取外框上面那一段（呆毛有一撮垂到瀏海）
+            if (x >= x0 - mg && x <= x1b + mg && y >= y0 - mg && y <= y1b + mg) { name = bn; break; }
+          }
           return name;
         }
       }
