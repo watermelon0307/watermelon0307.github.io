@@ -635,9 +635,11 @@
       }
       var tl = timeline(song, transpose);
       var Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-      var len = Math.ceil((tl.total + (song.intro === 2 ? 1.5 : 2.6)) * SR), ctx = new Ctx(2, len, SR);
+      // 通話版用 24kHz 算（電話裡聽不出差別，混音快一倍、檔案小一半）
+      var quick = song.intro === 2, rate = quick ? 24000 : SR;
+      var len = Math.ceil((tl.total + (quick ? 1.5 : 2.6)) * rate), ctx = new Ctx(2, len, rate);
       var master = ctx.createDynamicsCompressor(); master.threshold.value = -16; master.ratio.value = 3; master.connect(ctx.destination);
-      var verb = ctx.createConvolver(); verb.buffer = impulse(ctx, 2.4); var wet = ctx.createGain(); wet.gain.value = 0.28; verb.connect(wet); wet.connect(master);
+      var verb = ctx.createConvolver(); verb.buffer = impulse(ctx, quick ? 1.6 : 2.4); var wet = ctx.createGain(); wet.gain.value = 0.28; verb.connect(wet); wet.connect(master);
       var dry = ctx.createGain(); dry.gain.value = 1; dry.connect(master);
       var voiceBus = ctx.createGain(); voiceBus.gain.value = st.mode === 'voice' ? 0.95 : 0.55; voiceBus.connect(dry); voiceBus.connect(verb);
       var pad = ctx.createBiquadFilter(); pad.type = 'lowpass'; pad.frequency.value = 1500; pad.connect(dry); pad.connect(verb);

@@ -64,10 +64,14 @@
 .yc-song{width:min(340px,86vw);margin:18px auto 0;text-align:center;color:#fff;opacity:0;transform:translateY(8px);transition:opacity .42s ease,transform .5s cubic-bezier(.2,.8,.2,1);-webkit-tap-highlight-color:transparent}
 .yc-song.in{opacity:1;transform:none}
 .yc-song-t{display:flex;align-items:center;justify-content:center;gap:10px;min-height:22px;margin:0 0 8px;font-size:12.5px;letter-spacing:.22em;color:rgba(255,255,255,.62)}
+.yc-note{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
+.yc-note ellipse{fill:currentColor;stroke:none}
+.yc-song[data-st="prep"] .yc-note{animation:ycNote 2.6s ease-in-out infinite}
+@keyframes ycNote{0%,100%{transform:translateY(1.5px) rotate(-5deg);opacity:.55}50%{transform:translateY(-2px) rotate(5deg);opacity:1}}
 .yc-song-t b{font-weight:500;transition:opacity .5s ease}
 .yc-song-t b:empty{display:none}
-.yc-song-t i{display:none;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:-10px 0 0 #fff,10px 0 0 #fff;margin:0 10px;opacity:.5;animation:ycDots 1.3s ease-in-out infinite}
-.yc-song[data-st="prep"] .yc-song-t i{display:block}
+.yc-song-t i{display:none;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:-10px 0 0 #fff,10px 0 0 #fff;margin:0 12px;opacity:.5;animation:ycDots 1.3s ease-in-out infinite}
+.yc-song[data-st="prep"]:not([data-named]) .yc-song-t i{display:block}
 .yc-song-l{height:96px;overflow:hidden;-webkit-mask:linear-gradient(#000 58%,transparent);mask:linear-gradient(#000 58%,transparent)}
 .yc-song-r{transition:transform .6s cubic-bezier(.22,.8,.24,1);will-change:transform}
 .yc-ln{height:48px;margin:0;display:flex;align-items:center;justify-content:center;font-family:var(--serif,"Noto Serif TC","Songti TC",Georgia,serif);font-size:16px;letter-spacing:.1em;white-space:nowrap;color:rgba(255,255,255,.42);transform-origin:50% 50%;transition:transform .5s cubic-bezier(.22,.8,.24,1),color .4s ease,opacity .4s ease}
@@ -92,7 +96,7 @@
 @media(max-width:480px){.ywa-callviz{margin-top:12px}.yc-song{margin-top:14px}}
 @media(prefers-reduced-motion:reduce){
   .yc-song,.yc-song-r,.yc-ln,.yc-song-b,.yc-song-t b{transition:none;animation:none}
-  .yc-song-t i,.call.yc-sing .top>div:first-child::after,.call.yc-singing .top>div:first-child::before{animation:none}
+  .yc-note,.yc-song-t i,.call.yc-sing .top>div:first-child::after,.call.yc-singing .top>div:first-child::before{animation:none}
   .call.yc-singing .top>div:first-child::after{transform:none}
   .yc-ln.on{transform:none;font-size:20px}
   .call .top>div:first-child::after,.call.yc-on .ctrls>.row3:first-of-type>button.cbtn:first-of-type>.c,.call.yc-on .top>div:first-child,.call.yc-on .ywa-callviz canvas,.call.yc-leave .subs{transition:none}

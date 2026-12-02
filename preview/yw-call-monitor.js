@@ -860,7 +860,7 @@
     }
     if (!el) {
       el = G.panel = document.createElement("div"); el.className = "yc-song";
-      el.innerHTML = '<p class="yc-song-t"><i aria-hidden="true"></i><b></b></p><div class="yc-song-l"><div class="yc-song-r"></div></div><button type="button" class="yc-song-b" hidden></button>';
+      el.innerHTML = '<p class="yc-song-t"><svg class="yc-note" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 17.5V5.2l9-2v11.6"/><ellipse cx="7" cy="17.6" rx="2.6" ry="2.1"/><ellipse cx="16" cy="14.9" rx="2.6" ry="2.1"/></svg><i aria-hidden="true"></i><b></b></p><div class="yc-song-l"><div class="yc-song-r"></div></div><button type="button" class="yc-song-b" hidden></button>';
       top.appendChild(el);
       el.addEventListener("click", onSongClick);
       requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("in")));
@@ -868,6 +868,7 @@
     call.classList.add("yc-song-on");
     const song = af ? af.perf.song : G.song, st = af ? (af.saved ? "saved" : "done") : G.needTap ? "tap" : G.st === "play" ? "play" : "prep";
     el.dataset.st = st;
+    if (song) el.dataset.named = "1"; else delete el.dataset.named;
     $(".yc-song-t b", el).textContent = song ? "《" + song.title + "》" : "";
     if (el._song !== song) {
       el._song = song; G.li = -2;
