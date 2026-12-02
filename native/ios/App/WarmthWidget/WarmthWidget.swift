@@ -81,6 +81,9 @@ struct WarmthWidgetView: View {
         return "傳了一則訊息"
     }
 
+    /// 鎖定畫面那一格一律不帶 TA 說的話（不用解鎖就看得到）
+    private var lockWords: String { entry.snap == nil ? "打開餘溫" : "傳了一則訊息" }
+
     private var ago: String {
         guard let at = entry.snap?.at, at > 0 else { return "" }
         let f = RelativeDateTimeFormatter()
@@ -105,7 +108,7 @@ struct WarmthWidgetView: View {
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(.system(size: 14, weight: .semibold, design: .serif)).lineLimit(1)
-                Text(words).font(.system(size: 13)).lineLimit(2)
+                Text(lockWords).font(.system(size: 13)).lineLimit(2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         case .systemMedium:
@@ -117,7 +120,7 @@ struct WarmthWidgetView: View {
                         Spacer(minLength: 6)
                         Text(ago).font(.system(size: 11)).foregroundColor(Tone.sub).lineLimit(1)
                     }
-                    Text(words).font(.system(size: 15)).foregroundColor(Tone.ink.opacity(0.92)).lineLimit(3)
+                    Text(words).font(.system(size: 15)).foregroundColor(Tone.ink.opacity(0.92)).lineLimit(3).privacySensitive()
                     Spacer(minLength: 0)
                 }
             }
@@ -127,7 +130,7 @@ struct WarmthWidgetView: View {
                     Avatar(image: entry.avatar, name: name, size: 34)
                     Text(name).font(.system(size: 15, weight: .semibold, design: .serif)).foregroundColor(Tone.ink).lineLimit(1)
                 }
-                Text(words).font(.system(size: 13.5)).foregroundColor(Tone.ink.opacity(0.92)).lineLimit(4)
+                Text(words).font(.system(size: 13.5)).foregroundColor(Tone.ink.opacity(0.92)).lineLimit(4).privacySensitive()
                 Spacer(minLength: 0)
                 Text(ago).font(.system(size: 10.5)).foregroundColor(Tone.sub).lineLimit(1)
             }

@@ -170,7 +170,7 @@
       var LN = localN(ctx);
       if (!LN) return { ok: false, code: "pass" };
       return ensureChannel(LN).then(function () {
-        return LN.schedule({ notifications: [{ id: intId("show:" + (args.tag || Date.now())), title: clip(args.title || "餘溫", 60), body: clip(args.body || "", 120), channelId: CHANNEL, smallIcon: "ic_stat_warmth", iconColor: "#AEC8F5", autoCancel: true, extra: { src: "yw-now", url: args.url || "", tag: args.tag || "" } }] });
+        return LN.schedule({ notifications: [{ id: intId("show:" + (args.tag || Date.now())), title: clip(args.title || "餘溫", 60), body: clip(args.body || "", 120), channelId: CHANNEL, smallIcon: "ic_stat_warmth", iconColor: "#AEC8F5", autoCancel: true, isExactNotification: false, extra: { src: "yw-now", url: args.url || "", tag: args.tag || "" } }] });
       }).then(function () { return { ok: true }; }, function (e) { return fail("error", "通知沒有跳出來：" + ((e && e.message) || e)); });
     },
     /** 整批取代：先把我們排過、還沒跳的清掉，再排新的（只收 1 分鐘後～48 小時內，最多 30 則） */
@@ -191,6 +191,8 @@
               id: intId(x.id), title: clip(x.title || "餘溫", 60), body: clip(x.body || "", 120),
               schedule: { at: new Date(Number(x.at)), allowWhileIdle: true },
               channelId: CHANNEL, smallIcon: "ic_stat_warmth", iconColor: "#AEC8F5", autoCancel: true,
+              // 不要精確鬧鐘：外掛預設會要，沒權限時每次排都會跳去系統的「鬧鐘與提醒」設定頁（App 也沒宣告這個權限）
+              isExactNotification: false,
               group: "warmth", extra: { src: "yw", itemId: String(x.id), url: x.url || "", tag: x.tag || "", kind: x.kind || "message", characterId: x.characterId || "" },
             };
           });

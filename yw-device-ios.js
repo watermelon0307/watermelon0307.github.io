@@ -13,7 +13,8 @@
    - 事件：share（分享擴充、捷徑動作）、watch（一起看：state／frames／frame／line）、deeplink（warmth:// 連結）。
      頁面還沒準備好時先收著：YWDevice.share.pending()、YWDevice.call('screen.watch.pending') 拿得到。
    - 點通知、點小工具、捷徑「打開聊天」：打開對的畫面。
-   - 小工具「TA 的最後一句」：TA 傳訊息時更新（localStorage yw.ios.widgetLine = "0" 就只寫「傳了一則訊息」）。
+   - 小工具「TA 的最後一句」：TA 傳訊息時更新。預設只寫「某某傳了一則訊息」（鎖定畫面看得到）；
+     她在「這台手機」打開「小工具顯示 TA 說的話」（YWDevice.call('widget.prefs', {line:true})）才帶那句話，鎖定畫面那一格一律不帶。
    - 「捷徑」裡挑角色用的名單：開機與回到前景時同步（只有 id 與名字）。
    - B 版（一起看時 TA 用通知說話）：YWDevice.call('ios.live.enable', {consent:true, characterId}) ——一定要她看過
      YWDevice.call('ios.live.consent') 的說明並同意；金鑰從頁內後端拿到就交給原生存進鑰匙圈，不留在 JS。 */
@@ -271,6 +272,17 @@
     });
   };
 
+  /** 小工具要不要顯示 TA 說的話（預設不要：鎖定畫面、借手機的人都看得到）。{line} 有給就改，回目前的設定 */
+  var lastWidget = null;
+  function widgetLineOn() { return String(lsGet(LS_WIDGET_LINE, 0)) === "1"; }
+  methods["widget.prefs"] = function (args, ctx) {
+    if (args && typeof args.line === "boolean") {
+      lsSet(LS_WIDGET_LINE, args.line ? 1 : 0);
+      if (lastWidget) { var w = {}; for (var k in lastWidget) w[k] = lastWidget[k]; if (!args.line) w.line = ""; methods["widget.update"](w, ctx); }
+    }
+    return { ok: true, line: widgetLineOn() };
+  };
+
   /** share.pending：原生排著的＋這裡收過、頁面可能還沒拿的（同一個 id 只給一次） */
   var shareBuf = [], shareSeen = {};
   methods["share.pending"] = function (args, ctx) {
@@ -426,9 +438,10 @@
         var c = null;
         for (var i = 0; i < list.length; i++) if (list[i].id === String(msg.sender)) c = list[i];
         if (!c) return null;
-        var showLine = String(lsGet(LS_WIDGET_LINE, 1)) !== "0";
+        var showLine = widgetLineOn();
         return avatarData(c.avatar).then(function (av) {
-          return methods["widget.update"]({ characterId: c.id, name: c.name, line: showLine ? messageText(msg) : "", at: Number(msg.createdAt || msg.at) || Date.now(), avatar: av }, ctx);
+          lastWidget = { characterId: c.id, name: c.name, line: messageText(msg), at: Number(msg.createdAt || msg.at) || Date.now(), avatar: av };
+          return methods["widget.update"]({ characterId: c.id, name: c.name, line: showLine ? lastWidget.line : "", at: lastWidget.at, avatar: av }, ctx);
         });
       }).catch(function () { /* 小工具更新失敗不影響聊天 */ });
     }, 1500);

@@ -301,11 +301,15 @@ module.exports = async function (t) {
     sub({ type: 'message', message: { sender: 'official_shenyan', kind: 'text', content: '[[mood:happy]]今天也辛苦了', createdAt: 99 } });
     sub({ type: 'message', message: { sender: 'user', kind: 'text', content: '嗯' } });
     await run();
-    t.eq(fp.last('widgetUpdate'), { characterId: 'official_shenyan', name: '沈硯', line: '今天也辛苦了', mood: '', at: 99, avatar: undefined }, 'TA 傳訊息：更新小工具（去掉標記）');
-    env.localStorage.setItem('yw.ios.widgetLine', '0');
+    t.eq(fp.last('widgetUpdate'), { characterId: 'official_shenyan', name: '沈硯', line: '', mood: '', at: 99, avatar: undefined }, 'TA 傳訊息：更新小工具；預設不帶 TA 說的話（鎖定畫面看得到）');
+    t.eq((await D.call('widget.prefs', {})).line, false, '「小工具顯示 TA 說的話」預設關');
+    await D.call('widget.prefs', { line: true });
+    t.eq(fp.last('widgetUpdate').line, '今天也辛苦了', '她打開之後：小工具馬上帶上最後一句（去掉標記）');
     sub({ type: 'message', message: { sender: 'official_shenyan', kind: 'voice', content: '', meta: { transcript: '晚安' } } });
     await run();
-    t.eq(fp.last('widgetUpdate').line, '', '她設定不顯示內容：小工具只寫「傳了一則訊息」');
+    t.eq(fp.last('widgetUpdate').line, '語音訊息：晚安', '打開時：新訊息帶上那句話');
+    await D.call('widget.prefs', { line: false });
+    t.eq(fp.last('widgetUpdate').line, '', '關掉：小工具馬上改回只寫「傳了一則訊息」');
     const r = await D.call('widget.update', { characterId: 'x', name: 'X', line: '嗨', avatar: '/avatars/x.svg' });
     t.eq([r.ok, fp.last('widgetUpdate').avatar], [true, undefined], '頭像只收 data: 圖');
   }

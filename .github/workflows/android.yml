@@ -5,8 +5,10 @@
 # - 每次都上傳成 Actions 的 artifact（要登入 GitHub 才能下載，是 zip）
 # - main 另外更新一個「android-latest」預先發行版，手機瀏覽器直接點就能下載 .apk：
 #   https://github.com/watermelon0307/watermelon0307.github.io/releases/download/android-latest/warmth-android.apk
-# - 簽章：倉庫 Secrets 有 ANDROID_KEYSTORE_BASE64 等四項就建正式簽章的 release 版；沒有就建 debug 版，
-#   debug 簽章存在 Actions 快取裡（7 天沒建會被清掉，之後的新版要先解除安裝舊版才裝得上——裝之前先在餘溫「設定 → 備份到檔案」）
+# - 簽章：一律建 release 版（不是 debuggable：別人不能用 chrome://inspect 連進 App 的網頁、也不能用 run-as 讀 App 的資料）。
+#   倉庫 Secrets 有 ANDROID_KEYSTORE_BASE64 等四項就用正式簽章；沒有就用存在 Actions 快取裡的那把 debug 金鑰簽
+#   （7 天沒建會被清掉，之後的新版要先解除安裝舊版才裝得上——裝之前先在餘溫「設定 → 備份到檔案」）。
+#   debug 金鑰的密碼是公開的 android，能在這個倉庫跑 workflow 的人拿得到快取，就能簽出蓋過她 App 的「更新」：長期用請設正式簽章（native/android/SIGNING.md）
 # - 版本號＝這個 workflow 的第幾次執行（越新越大，才能覆蓋安裝）
 # - 不會影響 GitHub Pages：Pages 是「從分支部署」，跟這個 workflow 無關
 name: Android APK
@@ -25,6 +27,10 @@ on:
 concurrency:
   group: android-${{ github.ref }}-${{ github.event_name == 'schedule' && 'keep' || 'apk' }}
   cancel-in-progress: true
+
+# 預設只能讀；要發 Release 的那個工作自己再要 contents: write
+permissions:
+  contents: read
 
 jobs:
   keep-key:
@@ -83,12 +89,22 @@ jobs:
           if [ ! -d android ]; then npx cap add android; fi
           npx cap sync android
 
-      - name: debug 簽章（固定用同一把，更新才裝得上）
+      - name: debug 金鑰（沒有正式簽章時用；固定用同一把，更新才裝得上）
         if: env.HAS_KEYSTORE != 'true'
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
           key: warmth-android-debug-keystore-v1
+
+      - name: 第一次建：產生 debug 金鑰（跟 Android SDK 自己產生的一樣：密碼 android、別名 androiddebugkey）
+        if: env.HAS_KEYSTORE != 'true'
+        working-directory: .
+        run: |
+          if [ ! -f ~/.android/debug.keystore ]; then
+            mkdir -p ~/.android
+            keytool -genkeypair -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
 
       - name: 正式簽章（從倉庫 Secrets 還原，不寫進倉庫）
         if: env.HAS_KEYSTORE == 'true'
@@ -110,17 +126,16 @@ jobs:
           WARMTH_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           WARMTH_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ "$HAS_KEYSTORE" = "true" ]; then
-            ./gradlew --no-daemon assembleRelease \
-              -Pandroid.injected.signing.store.file="$WARMTH_KEYSTORE" \
-              -Pandroid.injected.signing.store.password="$WARMTH_KEYSTORE_PASSWORD" \
-              -Pandroid.injected.signing.key.alias="$WARMTH_KEY_ALIAS" \
-              -Pandroid.injected.signing.key.password="$WARMTH_KEY_PASSWORD"
-            cp app/build/outputs/apk/release/*.apk "$RUNNER_TEMP/warmth.apk"
-          else
-            ./gradlew --no-daemon assembleDebug
-            cp app/build/outputs/apk/debug/*.apk "$RUNNER_TEMP/warmth.apk"
+          # 一律 release（不是 debuggable）；沒有正式簽章就用 debug 金鑰簽
+          if [ "$HAS_KEYSTORE" != "true" ]; then
+            WARMTH_KEYSTORE="$HOME/.android/debug.keystore"; WARMTH_KEYSTORE_PASSWORD=android; WARMTH_KEY_ALIAS=androiddebugkey; WARMTH_KEY_PASSWORD=android
           fi
+          ./gradlew --no-daemon assembleRelease \
+            -Pandroid.injected.signing.store.file="$WARMTH_KEYSTORE" \
+            -Pandroid.injected.signing.store.password="$WARMTH_KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$WARMTH_KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$WARMTH_KEY_PASSWORD"
+          cp app/build/outputs/apk/release/*.apk "$RUNNER_TEMP/warmth.apk"
           ls -l "$RUNNER_TEMP/warmth.apk"
 
       - name: 檢查 APK（套件名、版本、權限）
@@ -128,9 +143,10 @@ jobs:
         run: |
           AAPT=$(ls -1 "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
           if [ -n "$AAPT" ]; then
-            "$AAPT" dump badging "$RUNNER_TEMP/warmth.apk" | grep -E "^package:|^application-label|uses-permission" | tee "$RUNNER_TEMP/apk-info.txt"
+            "$AAPT" dump badging "$RUNNER_TEMP/warmth.apk" | grep -E "^package:|^application-label|uses-permission|application-debuggable" | tee "$RUNNER_TEMP/apk-info.txt"
             grep -q "name='io.github.watermelon0307.warmth'" "$RUNNER_TEMP/apk-info.txt"
-            if grep -q "QUERY_ALL_PACKAGES\|BIND_ACCESSIBILITY_SERVICE" "$RUNNER_TEMP/apk-info.txt"; then echo "不該要的權限跑進來了"; exit 1; fi
+            if grep -q "QUERY_ALL_PACKAGES\|BIND_ACCESSIBILITY_SERVICE\|SCHEDULE_EXACT_ALARM\|USE_EXACT_ALARM" "$RUNNER_TEMP/apk-info.txt"; then echo "不該要的權限跑進來了"; exit 1; fi
+            if grep -q "application-debuggable" "$RUNNER_TEMP/apk-info.txt"; then echo "APK 不能是 debuggable（別人能連進 WebView、讀 App 的資料）"; exit 1; fi
           else
             echo "找不到 aapt2，略過檢查"
           fi

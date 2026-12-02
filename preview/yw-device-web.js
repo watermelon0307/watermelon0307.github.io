@@ -74,6 +74,7 @@
         });
       }, function () { return fail("error", "連不到推播後端，等一下再試"); });
     };
+    if (opt && opt.token) return go(opt.token);   // 登出那一刻：用登出前那一把（還沒過期）
     // 關掉頁面時（keepalive）不能等換新的登入憑證：用手上這一把
     if (keep) return go(lastToken || storedToken());
     return token().then(go);
@@ -143,6 +144,25 @@
       return fail("error", "訂閱推播失敗：" + String((e && e.message) || e).slice(0, 80));
     });
   }
+  /** 退訂：這台的瀏覽器訂閱取消、伺服器上的訂閱與還沒送的排程刪掉（關掉通知、全部暫停、登出時） */
+  var unsubbing = null;
+  function unsubscribe(why, tok) {
+    if (unsubbing) return unsubbing;
+    var st = state();
+    if (!st.sub && !st.endpoint) return Promise.resolve({ ok: true, skipped: true });
+    var local = swReg().then(function (reg) {
+      if (!reg || !reg.pushManager) return null;
+      return reg.pushManager.getSubscription().then(function (sub) { return sub ? sub.unsubscribe() : null; });
+    }).catch(function () { return null; });
+    // 登出之後沒有登入憑證：只取消瀏覽器的訂閱（推播網址失效，伺服器下次送就會收到 410 自己刪掉）
+    var remote = tok || loggedIn() ? call("POST", "/unsubscribe", { deviceId: deviceId() }, { keepalive: isHidden(), token: tok || "" }) : Promise.resolve({ ok: true, local: true });
+    unsubbing = Promise.all([local, remote]).then(function (a) {
+      setState({ sub: false, endpoint: "", key: "", scheduled: 0, items: [], next: null, dirty: false, offAt: Date.now(), offWhy: why || "" });
+      unsubbing = null;
+      return a[1] && a[1].ok === false ? a[1] : { ok: true };
+    }, function () { unsubbing = null; return fail("error", "退訂沒有完成"); });
+    return unsubbing;
+  }
   function deniedText(info) {
     if (info.os === "ios") return "通知被關掉了：到 iPhone「設定 → 通知 → 餘溫」打開「允許通知」";
     if (info.os === "android") return "通知被擋了：長按主畫面的餘溫圖示 →「應用程式資訊 → 通知」打開；或在 Chrome 網址列左邊的圖示 → 權限 → 通知";
@@ -157,9 +177,10 @@
     priority: 10,
     match: function (info) { return !info.native; },
     init: function (ctx) { emitShare = ctx.emit; emitCore = ctx.emit; },
-    caps: function (info) {
+    caps: function (info, ctx) {
       var t = {};
       var s = pushSupport(info), perm = permission(), st = state();
+      var D = ctx && ctx.core, paused = !!(D && D.privacy && D.privacy.paused), chosen = !!(D && D.privacy && D.privacy.chosen("push"));
       // 安裝
       if (info.inApp) t.install = { level: "setup", how: "先點右上角「⋯」→「在瀏覽器中打開」，再加入主畫面", needs: ["install"], note: "在 App 裡面打開的網頁不能加入主畫面" };
       else if (info.os === "android" && info.browser === "huawei") t.install = { level: info.standalone ? "yes" : "setup", how: info.standalone ? "已經加入主畫面" : "華為瀏覽器：右下角「≡」→「添加到」→「桌面」", needs: info.standalone ? [] : ["install"] };
@@ -177,7 +198,10 @@
         if (perm === "denied") t.push = { level: "setup", how: "", needs: ["notifications"], note: deniedText(info) };
         else if (!loggedIn()) t.push = { level: "setup", how: "登入餘溫帳號，再打開通知", needs: ["login", "notifications"] };
         else if (!srv.ready) t.push = { level: "setup", how: "", needs: ["notifications"], note: srv.offline ? "現在連不到推播後端" : "推播後端還沒架好" + (srv.why ? "（" + srv.why + "）" : "") };
+        else if (perm === "granted" && st.sub && (srv.pending || st.key === srv.key) && paused) t.push = { level: "setup", how: "全部暫停中：恢復之後這台才會再跳通知", needs: [] };
+        else if (perm === "granted" && st.sub && (srv.pending || st.key === srv.key) && !chosen) t.push = { level: "setup", how: "已經關掉：餘溫關著時這台不會跳通知", needs: ["notifications"] };
         else if (perm === "granted" && st.sub && (srv.pending || st.key === srv.key)) t.push = { level: "yes", how: "已經開通：TA 想找妳時，這台會跳通知", needs: [] };
+        else if (perm === "granted" && paused) t.push = { level: "setup", how: "全部暫停中：恢復之後會自動重新開通", needs: [] };
         else t.push = { level: "setup", how: "打開通知；餘溫關著時，TA 想找妳就會跳通知", needs: ["notifications"] };
         if (info.os === "android") t.push.note = (t.push.note ? t.push.note + "。" : "") + "有些品牌會關掉瀏覽器的背景，通知可能晚一點到";
         if (info.os === "harmony" && t.push.level !== "yes") { t.push.level = "unknown"; t.push.note = (t.push.note ? t.push.note + "。" : "") + "華為瀏覽器的網頁推播沒在真機試過，打開了才知道收不收得到"; }
@@ -264,10 +288,15 @@
   /** 後端列出來的 → 通知的字（只有角色名字與固定的話；提醒開了預覽才帶她自己設的提醒文字） */
   function compose(x, preview) {
     var n = String(x.name || "TA").slice(0, 20), body;
+    if (/[A-Za-z0-9]$/.test(n)) n += " ";   // 英文名字後面空一格：「Leo 傳了一則訊息」
     if (x.kind === "call") body = n + "打電話來叫妳";
     else if (x.kind === "reminder") body = preview && x.label ? (n + "提醒妳：" + x.label).slice(0, 120) : n + "有件事要提醒妳";
     else body = n + "傳了一則訊息";
     return { id: String(x.id), at: Number(x.at), kind: x.kind || "message", characterId: x.characterId || "", title: "餘溫", body: body, url: String(x.url || "/"), tag: String(x.tag || "") };
+  }
+  /** 告訴頁內後端哪些主動訊息真的排上推播了（空物件＝清掉） */
+  function promise(P, keep) {
+    try { return fetch("/api/push/promise", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ promise: P || {} }), keepalive: !!keep }).catch(function () { return null; }); } catch (e) { return Promise.resolve(null); }
   }
   var Sched = {
     running: false, again: false, timer: 0, lastKey: "", lastAt: 0, last: null,
@@ -278,8 +307,9 @@
       if (Sched.running) { Sched.again = true; return Promise.resolve(null); }
       var on = D.privacy && D.privacy.enabled("push"), set = pushSettings();
       if (!on || !set.notify) {
-        // 關掉了：只在伺服器上還有排程時清空（核心允許空陣列不受開關限制）
+        // 關掉了：只在伺服器上還有排程時清空（核心允許空陣列不受開關限制）；「排過」的帳本也清掉（不然之後打開會跳過時間閘門補上）
         Sched.lastKey = "";
+        promise({});
         return D.notify.sync([]).then(function (r) { Sched.last = r; return r; });
       }
       Sched.running = true;
@@ -290,10 +320,15 @@
           var raw = j && Array.isArray(j.items) ? j.items : [];
           var items = raw.filter(function (x) { return x.kind !== "message" || !inDnd(x.at); }).map(function (x) { NAMES[x.characterId] = x.name; return compose(x, set.preview); });
           var key = JSON.stringify(items.map(function (x) { return [x.id, x.at, x.body]; }));
+          // 真的排上去的主動訊息才記進「排過」的帳本（勿擾時段濾掉的、排程失敗的都不算）
+          var P = {}, want = {}, P0 = (j && j.promise) || {};
+          items.forEach(function (x) { if (x.kind === "message" && x.characterId) want[x.characterId] = 1; });
+          Object.keys(P0).forEach(function (k) { if (want[k]) P[k] = P0[k]; });
           // 一樣的排程、半小時內同步過：不用再打一次網路（切到背景時一律送，確保關掉前是最新的）
           if (!hidden && why !== "manual" && key === Sched.lastKey && Date.now() - Sched.lastAt < 30 * 60000) return { ok: true, same: true, scheduled: items.length };
           return D.notify.sync(items).then(function (r) {
             if (r && r.ok) { Sched.lastKey = key; Sched.lastAt = Date.now(); }
+            promise(r && r.ok ? P : {}, hidden);
             return r;
           });
         })
@@ -323,15 +358,27 @@
       var tries = 0;
       (function wait() { if (!hook() && ++tries < 40) setTimeout(wait, 1500); })();
       var D = dev();
-      if (D && D.on) D.on("privacy", function (e) { if (e && (e.feature === "push" || e.paused !== undefined)) Sched.soon("privacy", 300); });
+      if (D && D.on) D.on("privacy", function (e) {
+        if (!e || !(e.feature === "push" || e.paused !== undefined)) return;
+        Sched.soon("privacy", 300);
+        if (D.info.native) return;
+        // 網頁推播：關掉或全部暫停 → 退訂（不然 iPhone 捷徑排的「放下手機」還是會送到這台）；恢復 → 通知已允許就自己重新訂閱
+        if (!D.privacy.enabled("push")) unsubscribe(e.paused ? "paused" : "off").then(function () { if (emitCore) emitCore("caps", null); });
+        else Promise.resolve(unsubbing).then(function () {
+          if (!D.privacy.enabled("push") || permission() !== "granted" || state().sub || !hasPushAPI() || !loggedIn()) return null;
+          return server(false).then(function (srv) { return srv.ready ? subscribe(srv) : null; }).then(function () { if (emitCore) emitCore("caps", null); Sched.soon("resub", 600); });
+        });
+      });
     },
   };
-  W.YWPushSched = { run: function () { return Sched.run("manual"); }, get last() { return Sched.last; }, compose: compose, setPreview: function (on) { setState({ preview: !!on }); Sched.lastKey = ""; return Sched.run("manual"); }, get preview() { return !!state().preview; }, test: function () { return call("POST", "/test", { deviceId: deviceId() }); }, server: server, deviceId: deviceId };
+  W.YWPushSched = { unsubscribe: unsubscribe, run: function () { return Sched.run("manual"); }, get last() { return Sched.last; }, compose: compose, setPreview: function (on) { setState({ preview: !!on }); Sched.lastKey = ""; return Sched.run("manual"); }, get preview() { return !!state().preview; }, test: function () { return call("POST", "/test", { deviceId: deviceId() }); }, server: server, deviceId: deviceId };
 
   /* --- 開機時：訂閱還在不在（推播服務會換網址；sw.js 的 pushsubscriptionchange 只能在本機重新訂閱） --- */
   function recheck() {
     var D = dev(), st = state();
-    if (!D || !st.sub || D.info.native || permission() !== "granted" || !hasPushAPI()) return;
+    if (!D || !st.sub || D.info.native || !hasPushAPI()) return;
+    // 登出了、或開關關著／全部暫停（例如上次關掉時沒網路）：把訂閱收回
+    if (!loggedIn() || !D.privacy.enabled("push") || permission() !== "granted") { unsubscribe(!loggedIn() ? "logout" : "off"); return; }
     swReg().then(function (reg) {
       if (!reg || !reg.pushManager) return;
       return reg.pushManager.getSubscription().then(function (sub) {
@@ -448,6 +495,10 @@
     readLaunch();
     Sched.start();
     setTimeout(recheck, 8000);
+    // 登出（登入憑證被清掉）：把這台的推播訂閱收回
+    W.addEventListener("storage", function (e) { if (e && e.key === "yowen_supabase_auth_v1" && !storedToken()) { lastToken = ""; setTimeout(recheck, 500); } });
+    document.addEventListener("yowen:logout", function () { var t = lastToken; lastToken = ""; if (state().sub) unsubscribe("logout", t); });
+    document.addEventListener("visibilitychange", function () { if (!isHidden()) setTimeout(recheck, 1500); });
     // 新版提示：開機兩分鐘後記下現在的版本；之後每小時、或在背景超過 20 分鐘回來時比一次
     setTimeout(checkUpdate, 120000);
     setInterval(checkUpdate, 60 * 60000);

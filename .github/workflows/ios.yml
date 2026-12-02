@@ -35,6 +35,10 @@ concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: true
 
+# 預設只能讀；要發 Release 的工作自己再要 contents: write
+permissions:
+  contents: read
+
 jobs:
   ipa:
     runs-on: macos-26
@@ -171,20 +175,22 @@ jobs:
       run:
         shell: bash
         working-directory: native
+    # Apple 的金鑰只放在要用的那兩步（npm ci、cap sync 這些跑第三方套件程式的步驟拿不到）
     env:
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
       BUILD_NO: ${{ github.run_number }}
     steps:
-      - name: 檢查 Secrets
+      - name: 檢查 Secrets（只看有沒有設，不讀內容）
         id: check
         working-directory: .
+        env:
+          HAS_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID != '' }}
+          HAS_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID != '' }}
+          HAS_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID != '' }}
+          HAS_ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 != '' }}
         run: |
           missing=""
           for k in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
-            [ -n "${!k}" ] || missing="$missing $k"
+            v="HAS_$k"; [ "${!v}" = "true" ] || missing="$missing $k"
           done
           if [ -n "$missing" ]; then
             echo "::notice::還沒設定 TestFlight 要的 Secrets：$missing。到 GitHub 倉庫 Settings → Secrets and variables → Actions 加上去再跑一次。"
@@ -211,6 +217,11 @@ jobs:
 
       - name: 用 App Store Connect API 金鑰簽章並封存
         if: steps.check.outputs.ready == 'true'
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           set -o pipefail
           KEY="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
@@ -238,6 +249,10 @@ jobs:
 
       - name: 匯出並上傳到 App Store Connect（TestFlight）
         if: steps.check.outputs.ready == 'true'
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
           set -o pipefail
           KEY="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"

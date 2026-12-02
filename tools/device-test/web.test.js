@@ -61,7 +61,8 @@ module.exports = async function (t) {
       calls.push({ url, method, body, headers: init.headers || {}, keepalive: !!init.keepalive });
       order.push('fetch ' + method + ' ' + url.replace(FN, 'FN'));
       const J = (status, b) => Promise.resolve({ ok: status < 300, status, json: () => Promise.resolve(b), text: () => Promise.resolve(JSON.stringify(b)), headers: { get: () => '' } });
-      if (url === '/api/push/prepare') return J(200, { ok: true, items: env.__prep });
+      if (url === '/api/push/prepare') return J(200, { ok: true, items: env.__prep, promise: env.__promise || {} });
+      if (url === '/api/push/promise') return J(200, { ok: true });
       if (url.startsWith(FN)) {
         const path = url.slice(FN.length);
         if (o.server === 'down') return Promise.reject(new Error('offline'));
@@ -70,6 +71,7 @@ module.exports = async function (t) {
         if (path === '/subscribe') return o.badHost ? J(400, { ok: false, code: 'endpoint_host', error: 'x' }) : J(200, { ok: true });
         if (path === '/schedule') return J(200, { ok: true, scheduled: (body.items || []).length, subscribed: true });
         if (path === '/test') return J(200, { ok: true });
+        if (path === '/unsubscribe') return J(200, { ok: true });
       }
       return J(404, {});
     };
@@ -143,7 +145,25 @@ module.exports = async function (t) {
     t.eq(subCall.headers.Authorization, 'Bearer tok-a', '帶登入憑證');
     const st = await D.notify.status();
     t.eq([st.permission, st.channel], ['granted', 'webpush'], 'status：已訂閱');
-    t.eq((await D.capability('push')).level, 'yes', '開通後能力表變成「能用」');
+    t.eq((await D.capability('push')).level, 'setup', '允許了、訂閱了，但開關還沒打開：還不算「能用」');
+    D.privacy.set('push', true);
+    t.eq((await D.capabilities({ fresh: true })).push.level, 'yes', '開通（開關打開）後能力表變成「能用」');
+    D.privacy.pauseAll(true);
+    const cp = (await D.capabilities({ fresh: true })).push;
+    t.eq([cp.level, /全部暫停/.test(cp.how)], ['setup', true], '全部暫停時不說「已經開通」');
+    D.privacy.pauseAll(false);
+    await settle(12);
+    // 退訂：關掉開關 → 瀏覽器的訂閱取消＋伺服器刪掉
+    let unsubbed = false;
+    const reg = await env.navigator.serviceWorker.getRegistration();
+    const s0 = await reg.pushManager.getSubscription();
+    if (s0) s0.unsubscribe = () => { unsubbed = true; return Promise.resolve(true); };
+    D.privacy.set('push', false);
+    await settle(12);
+    const co = (await D.capabilities({ fresh: true })).push;
+    t.eq(co.level, 'setup', '開關關掉時不說「已經開通」');
+    const uc = env.__calls.filter((c) => c.url === FN + '/unsubscribe');
+    t.eq([unsubbed, uc.length >= 1, uc.length && uc[uc.length - 1].body.deviceId === subCall.body.deviceId, (await D.notify.status()).channel], [true, true, true, 'local'], '關掉通知：瀏覽器取消訂閱、伺服器刪掉這台（之後收件匣排的提醒也不會送到這台）');
   }
   {
     const { env, D } = device({ ua: 'iphone' });
@@ -216,11 +236,15 @@ module.exports = async function (t) {
       { id: 'p_j4', at: now + 9500e3, characterId: 'b', name: '江嶼', url: '/chat/c2', kind: 'call', tag: 'call-j4', label: '' },
     ];
     const { env, D } = device({ ua: 'iphone', standalone: true, prep });
+    env.__promise = { a: { job: 'j1', at: now + 3600e3 }, b: { job: 'j2', at: now + 7200e3 } };
     env.YWRing = { inDnd: (d) => d.getTime() === now + 7200e3 || d.getTime() === now + 9500e3 };   // 江嶼的訊息與叫醒電話在勿擾時段
     await D.notify.enable();
     D.privacy.set('push', true);
     await settle();
     await env.YWPushSched.run();
+    await settle();
+    const pm = env.__calls.filter((c) => c.url === '/api/push/promise').pop();
+    t.eq(pm && Object.keys(pm.body.promise), ['a'], '「排過」帳本：排程送上去之後才寫，而且只寫真的排上的（勿擾濾掉的江嶼不算）');
     const prepCall = env.__calls.filter((c) => c.url === '/api/push/prepare').pop();
     t.eq([prepCall.body.hours, prepCall.body.max, prepCall.body.minLeadSec], [24, 3, 600], '看得到畫面時：10 分鐘內的不排（頁面自己會說）');
     const put = env.__calls.filter((c) => c.method === 'PUT').pop();
@@ -255,6 +279,10 @@ module.exports = async function (t) {
     await settle();
     const last = env.__calls.filter((c) => c.method === 'PUT').pop();
     t.ok(!last || last.body.items.length === 0, '全部暫停：排程清空');
+    await env.YWPushSched.run();
+    await settle();
+    const pm = env.__calls.filter((c) => c.url === '/api/push/promise').pop();
+    t.ok(pm && Object.keys(pm.body.promise).length === 0, '全部暫停：「排過」帳本也清掉（之後打開不會跳過時間閘門補上）');
   }
 
   t.section('點通知打開那段聊天、主畫面捷徑、分享進來');

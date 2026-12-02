@@ -7,9 +7,11 @@
     "errorPath": "offline.html",
     "cleartext": false
   },
+  "loggingBehavior": "none",
   "android": {
     "allowMixedContent": false,
-    "captureInput": false
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false
   },
   "ios": {
     "contentInset": "never",
