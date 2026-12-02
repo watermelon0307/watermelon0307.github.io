@@ -313,13 +313,15 @@
       var userCamUntil = 0;
       function offset() {
         var w = bhost.clientWidth || 390, h = bhost.clientHeight || 760, I = ins();
-        var bottom = I.bottom + (me ? 92 : 0), shift = (I.top - bottom) / 2;
-        stage.camera.setViewOffset(w, h, 0, -shift, w, h); stage.camera.updateProjectionMatrix();
+        var bottom = I.bottom + (me ? 92 : 0), shift = (I.top - bottom) / 2, k = w / h < 0.62 ? 1.32 : 1.08;
+        // 視窗比鏡頭的全畫面大 k 倍＝稍微拉遠（直式手機上 45 度的方形棋盤左右才不會被切）；再往上挪，讓棋盤落在上下 HUD 中間
+        var fw = w / k, fh = h / k;
+        stage.camera.setViewOffset(fw, fh, -(w - fw) / 2, -(h - fh) / 2 - shift, w, h); stage.camera.updateProjectionMatrix();
       }
       stage.on('resize', offset); offset();
       stage.on('down', function () { userCamUntil = Date.now() + 9000; });
       function cam(fn) { if (!follow || flat || parked || Date.now() < userCamUntil) return Promise.resolve(); return capped(fn(), 2400); }
-      function focus(id, ms) { return cam(function () { return b.focusTile(id, { dist: 6.2, ms: ms == null ? 800 / speed : ms }); }); }
+      function focus(id, ms, dist) { return cam(function () { return b.focusTile(id, { dist: dist || 8.2, ms: ms == null ? 800 / speed : ms }); }); }
 
       // ── 3D 骰子：點數由引擎給，這裡只演出來 ──
       var diceG = new T.Group(); diceG.name = 'bgt-dice'; b.root.add(diceG);
@@ -374,9 +376,9 @@
         var steps = red ? Promise.resolve().then(function () { c.faceUp = true; c.position.set(0, 0.02, -1.05); c.scale.setScalar(0.95); return sleep(500 / sp); })
           : TT.move(c, { pos: [0, 0.02, -1.0], quat: stand, scale: 0.95, ms: 520 / sp, arc: 0.04 })
             .then(function () { return fromMe ? null : c.flip(380 / sp, { lift: 0.02 }); })
-            .then(function () { return sleep(900 / sp); })
+            .then(function () { return sleep(Math.max(900, 1500 / sp)); })
             .then(function () { return TT.move(c, { pos: [0, 0.16, -1.9], quat: stand, scale: 0.05, ms: 480 / sp, arc: 0 }); });
-        return capped(steps, 4200).then(function () {
+        return capped(steps, 9000).then(function () {
           stage.camera.remove(c);
           if (c.userData.dispose) c.userData.dispose();
           W3D.disposeTree(c); front.dispose();
@@ -396,7 +398,7 @@
       tray.hidden = true; tray.setAttribute('role', 'group'); tray.setAttribute('aria-label', '你的選擇');
       if (!me) handWrap.hidden = true;
       var map2d = div('bgt-2d', el); map2d.hidden = true;
-      function layout() { var I = ins(); top.style.top = (I.top + 2) + 'px'; camEl.style.top = (I.top + 6) + 'px'; dock.style.bottom = (I.bottom - 6) + 'px'; map2d.style.paddingTop = (I.top + 8) + 'px'; map2d.style.paddingBottom = (I.bottom + (me ? 100 : 12)) + 'px'; }
+      function layout() { var I = ins(); top.style.top = (I.top + 2) + 'px'; camEl.style.top = (I.top + 6) + 'px'; dock.style.bottom = (I.bottom - 2) + 'px'; map2d.style.paddingTop = (I.top + 8) + 'px'; map2d.style.paddingBottom = (I.bottom + (me ? 100 : 12)) + 'px'; }
       layout();
 
       // 席位名牌：BGPlay 的名牌裡加上金幣、手牌（牌背＋張數）、資產條；沒有 BGPlay 就自己畫一排
@@ -428,9 +430,8 @@
         var goal = model.goal || Math.max.apply(null, model.seats.map(function (s) { return s.worth || 0; }).concat([1]));
         model.seats.forEach(function (s) {
           var P = plateFor(s.id), d = disp[s.id] || s;
-          var backs = ''; for (var i = 0; i < Math.min(d.hand, 5); i++) backs += '<i></i>';
           P.meta.innerHTML = '<span class="bgt-coin" aria-label="' + esc(model.currency) + ' ' + num(d.coin) + '">' + num(d.coin) + '</span>' +
-            '<span class="bgt-backs" aria-label="手牌 ' + d.hand + ' 張">' + backs + (d.hand > 5 ? '…' : '') + '<em>' + d.hand + '</em></span>';
+            '<span class="bgt-backs" aria-label="手牌 ' + d.hand + ' 張"><i></i><em>' + d.hand + '</em></span>';
           P.bar.style.width = Math.max(3, Math.min(100, (d.worth || 0) / goal * 100)).toFixed(1) + '%';
           P.li.title = s.name + '・總資產 ' + num(d.worth) + (model.goal ? ' / ' + num(model.goal) : '');
           P.btn.setAttribute('aria-label', s.name + '：' + model.currency + ' ' + num(d.coin) + '、總資產 ' + num(d.worth) + '、手牌 ' + d.hand + ' 張、地產 ' + s.props + ' 塊' + (s.out ? '、已離開' : '') + (s.turn ? '、輪到他' : ''));
@@ -696,7 +697,13 @@
         else {
           var L = lines(list, N), at = {};
           L.forEach(function (x) { (at[x.at] = at[x.at] || []).push(x); });
-          list.forEach(function (e, i) { Q.push(e); (at[i] || []).forEach(function (x) { Q.push({ type: '__LOG', x: x }); }); });
+          // 紀錄跟著演出走：骰子、走路演完才寫；其他（打牌、買地、變天）一開始演就寫
+          list.forEach(function (e, i) {
+            var mine = at[i] || [], after = mine.filter(function (x) { return x.kind === 'dice' || x.kind === 'move'; });
+            mine.forEach(function (x) { if (after.indexOf(x) < 0) Q.push({ type: '__LOG', x: x }); });
+            Q.push(e);
+            after.forEach(function (x) { Q.push({ type: '__LOG', x: x }); });
+          });
         }
         Q.push({ type: '__COMMIT' });
         busyAct = false; tray.hidden = true; b.clearHighlight();
@@ -709,7 +716,7 @@
           if (!Q.length) { running = false; settle(); return; }
           var e = Q.shift();
           var p; try { p = handle(e); } catch (er) { if (root.console) console.error(er); p = null; }
-          capped(p, 6000).then(next);
+          capped(p, 12000).then(next);
         })();
       }
       function busyNow() { return running || Q.length > 0; }

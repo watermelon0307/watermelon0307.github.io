@@ -17,17 +17,15 @@
 .bgt-meta { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 11px; line-height: 1; color: var(--bg-sub); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; min-width: 0; }
 .bgt-coin { position: relative; padding-left: 11px; color: var(--bg-brass2); font-weight: 600; letter-spacing: .02em; }
 .bgt-coin::before { content: ""; position: absolute; left: 0; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #F4E2B4, #C9AE7C 55%, #8E7650); box-shadow: 0 0 0 .5px rgba(0, 0, 0, .4); }
-.bgt-backs { display: inline-flex; align-items: center; gap: 1px; color: var(--bg-dim); }
+.bgt-backs { position: absolute; left: 2px; bottom: 3px; z-index: 1; display: inline-flex; align-items: center; gap: 2px; height: 14px; padding: 0 4px 0 3px; border-radius: 7px; font-size: 10px; color: var(--bg-text); background: rgba(11, 17, 14, .88); box-shadow: inset 0 0 0 .5px var(--bg-line2); }
 .bgt-backs i { width: 5px; height: 8px; border-radius: 1px; background: linear-gradient(160deg, #2E4A3E, #1A2A23); box-shadow: inset 0 0 0 .7px rgba(201, 174, 124, .75); }
-.bgt-backs i + i { margin-left: -2px; }
-.bgt-backs em { font-style: normal; margin-left: 3px; }
-.bgt-worth { position: absolute; left: 10px; right: 10px; bottom: 4px; height: 2px; border-radius: 1px; background: rgba(255, 244, 220, .08); overflow: hidden; pointer-events: none; }
+.bgt-backs em { font-style: normal; }
+.bgt-worth { position: absolute; left: 40px; right: 8px; bottom: 4px; height: 2px; border-radius: 1px; background: rgba(255, 244, 220, .08); overflow: hidden; pointer-events: none; }
 .bgt-worth b { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--bgt-c); box-shadow: 0 0 6px var(--bgt-c); transition: width var(--bg-t-sheet) var(--bg-ease); }
 .bgt-seatbtn { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .bgt-seatbtn:focus-visible { outline: 1.5px solid var(--bg-brass); outline-offset: 1px; }
 .bgt-plate.bgt-out { opacity: .5; filter: saturate(.3); }
 .bgp-seats[data-n="4"] .bgt-meta { gap: 4px; font-size: 10px; }
-.bgp-seats[data-n="4"] .bgt-backs i:nth-child(n+3) { display: none; }
 /* 沒有 BGPlay 時自己的一排名牌 */
 .bgt-seats { position: absolute; left: 0; right: 0; top: 8px; z-index: 3; display: flex; gap: 6px; padding: 0 12px 0 20px; }
 .bgt-seat { flex: 1 1 0; height: 48px; }
@@ -39,7 +37,7 @@
 .bgt-info b { font-weight: 600; color: var(--bg-text); }
 .bgt-info .is-gold { color: #241D12; background: linear-gradient(180deg, var(--bg-brass2), var(--bg-brass)); box-shadow: none; }
 .bgt-log { margin-top: 6px; display: grid; gap: 2px; }
-.bgt-log p { margin: 0; max-width: 100%; font-size: 12px; line-height: 1.45; color: var(--bg-dim); text-shadow: 0 1px 3px rgba(0, 0, 0, .9), 0 0 10px rgba(0, 0, 0, .6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bgt-log p { justify-self: start; margin: 0; max-width: 100%; padding: 1px 7px; border-radius: var(--bg-r0); background: rgba(11, 17, 14, .42); font-size: 12px; line-height: 1.45; color: var(--bg-dim); text-shadow: 0 1px 3px rgba(0, 0, 0, .9), 0 0 10px rgba(0, 0, 0, .6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bgt-log p.is-new { color: var(--bg-text); animation: bgt-in var(--bg-t-m) var(--bg-ease) both; }
 @keyframes bgt-in { from { opacity: 0; transform: translateY(4px); } }
 
@@ -75,6 +73,8 @@
 /* ── 下方：操作區＋手牌 ── */
 .bgt-dock { position: absolute; left: 0; right: 0; z-index: 3; display: flex; flex-direction: column; align-items: stretch; pointer-events: none; }
 .bgt-dock > * { pointer-events: auto; }
+.bgt-dock::before { content: ""; position: absolute; left: 0; right: 0; top: -36px; bottom: 6px; z-index: -1; pointer-events: none; background: linear-gradient(0deg, rgba(11, 17, 14, .9) 0%, rgba(11, 17, 14, .72) 55%, rgba(11, 17, 14, 0) 100%); }
+.bgt-dock.is-quiet::before { opacity: .55; }
 .bgt-tray { margin: 0 16px 6px 22px; display: grid; gap: 8px; animation: bgt-in var(--bg-t-m) var(--bg-ease) both; }
 .bgt-tray[hidden] { display: none; }
 .bgt-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
