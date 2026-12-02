@@ -377,7 +377,7 @@
       if (d.id) shareSeen["e" + d.id] = 1;
       shareBuf.push(d);
       if (shareBuf.length > 10) shareBuf.shift();
-      if (d.from === "overlay") ctx.log({ feature: "screen.capture", what: "從小泡泡給 TA 看了一張畫面", preview: "（螢幕截圖）" });
+      // 「TA 讀過什麼」等外殼真的交給 TA 之後才記（yw-device-iphone.js 的 YWShareIn）
       ctx.emit("share", d);
     });
     on("watch", function (d) {

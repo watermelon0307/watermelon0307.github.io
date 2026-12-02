@@ -543,7 +543,29 @@ public class WarmthDevicePlugin extends Plugin {
             call.reject("這則通知沒有「回覆」按鈕，只能妳自己打開「" + it.appName + "」回", "UNSUPPORTED");
             return;
         }
-        Notification.Action a = (Notification.Action) it.reply;
+        final Notification.Action a = (Notification.Action) it.reply;
+        final NotifStore.Item item = it;
+        // 頁面帶 confirmed:true 只代表頁面問過她；原生這邊自己再跳一次系統視窗，她按「送出」才真的送
+        // （頁面裡任何程式都叫得到這個外掛，不能只信一個布林值）
+        Activity act = getActivity();
+        if (act == null || act.isFinishing()) {
+            call.reject("餘溫不在前景，沒辦法先給妳看過；打開餘溫再送", "BUSY");
+            return;
+        }
+        final String msg = "用「" + it.appName + "」回給「" + it.title + "」：\n\n" + NotifStore.clip(text, 500);
+        act.runOnUiThread(() -> {
+            final boolean[] done = { false };
+            new android.app.AlertDialog.Builder(act)
+                .setTitle("要送出這則回覆嗎？")
+                .setMessage(msg)
+                .setNegativeButton("取消", (d, w) -> { if (!done[0]) { done[0] = true; call.reject("沒有送出", "CANCEL"); } })
+                .setPositiveButton("送出", (d, w) -> { if (!done[0]) { done[0] = true; sendReply(call, a, item, text); } })
+                .setOnCancelListener((d) -> { if (!done[0]) { done[0] = true; call.reject("沒有送出", "CANCEL"); } })
+                .show();
+        });
+    }
+
+    private void sendReply(PluginCall call, Notification.Action a, NotifStore.Item it, String text) {
         try {
             RemoteInput[] inputs = a.getRemoteInputs();
             Intent fill = new Intent();
@@ -573,6 +595,11 @@ public class WarmthDevicePlugin extends Plugin {
     /** {mode:'behind'(預設：截下她上一個畫面)｜'self'(截餘溫自己)} */
     @PluginMethod
     public void screenCapture(PluginCall call) {
+        if (ScreenCaptureService.watching && ScreenCaptureService.paused) {
+            // 一起看暫停中：說好了暫停就不看，不偷拿分享中的畫面
+            call.reject("一起看暫停中：在通知或小泡泡上按「繼續」，或先結束一起看再截圖", "CANCEL");
+            return;
+        }
         if (ScreenCaptureService.watching) {
             // 一起看正在進行：直接用分享中的畫面，不用再問
             String req = "cap-" + UUID.randomUUID();

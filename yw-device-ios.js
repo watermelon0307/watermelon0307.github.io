@@ -112,7 +112,7 @@
     var path = m[1].toLowerCase();
     if (path === "chat" || path === "ask" || path === "nudge") return { page: "Main", character: q.character || "" };
     if (path === "watch") return { page: "Watch" };
-    if (path === "share") return { page: "Watch", share: true };
+    if (path === "share") return { page: "Main", share: true };   // 分享進來的東西由外殼交給 TA（yw-device-iphone.js），交完打開那段聊天
     if (path === "device") return { page: "Device" };
     return null;
   }

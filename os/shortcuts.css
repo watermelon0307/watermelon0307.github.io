@@ -103,7 +103,7 @@ i.ok svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-w
 .sc-cp .k { flex: none; font-size: 11px; font-weight: 700; color: var(--sub); letter-spacing: .04em; }
 #airoot.sc .sc-cp code { flex: 1; min-width: 0; padding: 0; background: none; font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .sc-cp code i { font-style: normal; font-family: inherit; color: var(--dim); }
-.cpb { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 12px; border-radius: 12px; font-size: 12.5px; font-weight: 700; color: var(--glow); background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--glow) 35%, transparent); }
+.cpb { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px; border-radius: 12px; font-size: 12.5px; font-weight: 700; color: var(--glow); background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--glow) 35%, transparent); }
 .cpb svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .cpb[disabled] { opacity: .45; }
 .sc-form { margin: 8px 0 2px; padding: 4px 12px; list-style: none; border-radius: 14px; background: rgba(4, 8, 22, .35); box-shadow: inset 0 0 0 1px var(--line); }
@@ -132,6 +132,11 @@ i.ok svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-w
 .sc-al li { display: flex; align-items: center; gap: 8px; min-height: 58px; padding: 6px 0; }
 .sc-al li + li { box-shadow: inset 0 1px 0 var(--line); }
 details.sc-more { margin-top: 2px; box-shadow: inset 0 1px 0 var(--line); }
+/* iPhone App 版：放下手機的步驟＋設定；網頁版用的收件匣收在最下面 */
+.gc.sc-native { margin-top: 2px; padding: 14px 16px 16px; }
+.gc.sc-native.sc-rc > :not(summary) { margin-left: 0; margin-right: 0; }
+details.sc-webbox { margin-top: 22px; padding: 0 4px; }
+details.sc-webbox > .sc-hero { margin-top: 8px; }
 details.sc-more > summary { display: flex; align-items: center; gap: 8px; min-height: 52px; list-style: none; cursor: pointer; font-size: 13px; font-weight: 700; color: var(--sub); }
 details.sc-more > summary::-webkit-details-marker { display: none; }
 details.sc-more > summary svg.chev { margin-left: auto; width: 15px; height: 15px; fill: none; stroke: var(--dim); stroke-width: 1.8; stroke-linecap: round; transition: transform .28s var(--ease); }

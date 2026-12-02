@@ -39,7 +39,7 @@
   .hero { position: relative; height: 330px; margin: 4px -20px 6px; overflow: hidden; }
   .phone {
     position: absolute; left: 50%; top: 22px; width: 172px; height: 300px; margin-left: -96px; border-radius: 30px;
-    transform: rotate(-7deg);
+    rotate: -7deg;
     background: linear-gradient(160deg, rgba(36,46,78,.9), rgba(12,18,34,.95));
     box-shadow: inset 0 0 0 1px rgba(226,234,255,.20), inset 0 1.5px 0 rgba(255,255,255,.22), 0 40px 70px -30px rgba(0,0,0,.9), 0 0 0 6px rgba(10,14,28,.9), 0 0 0 7px rgba(174,200,245,.16);
   }
@@ -60,10 +60,10 @@
   .bubble::after { content: ""; position: absolute; right: 1px; top: 1px; width: 11px; height: 11px; border-radius: 50%; background: var(--glow); box-shadow: 0 0 0 2px rgba(11,18,34,.95), 0 0 10px var(--glow); animation: breathe 7s ease-in-out infinite; }
   .say { position: absolute; left: calc(50% - 128px); top: 160px; width: 190px; padding: 11px 14px 12px; border-radius: 18px;
     background: rgba(19,27,43,.9); -webkit-backdrop-filter: blur(18px) saturate(130%); backdrop-filter: blur(18px) saturate(130%);
-    box-shadow: inset 0 0 0 1px var(--line2), inset 0 1px 0 rgba(255,255,255,.08), 0 24px 40px -20px rgba(0,0,0,.85); transform: rotate(2deg); }
+    box-shadow: inset 0 0 0 1px var(--line2), inset 0 1px 0 rgba(255,255,255,.08), 0 24px 40px -20px rgba(0,0,0,.85); rotate: 2deg; }
   .say small { display: block; font-size: 11px; letter-spacing: .08em; color: var(--sub); }
   .say p { margin: 3px 0 0; font-size: 14px; line-height: 1.45; }
-  .hand { position: absolute; right: 18px; top: 26px; font: 400 15px/1.3 "Iansui","Hannotate TC","Kaiti TC","BiauKai",cursive; color: var(--gold); transform: rotate(6deg); text-align: right; }
+  .hand { position: absolute; right: 18px; top: 26px; font: 400 15px/1.3 "Iansui","Hannotate TC","Kaiti TC","BiauKai",cursive; color: var(--gold); rotate: 6deg; text-align: right; }
   .hand svg { display: block; margin: 4px 0 0 auto; }
   @keyframes breathe { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
   @keyframes rise { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
@@ -131,7 +131,8 @@
   footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--dim); }
   footer a { color: var(--sub); }
 
-  @media (max-width: 360px) { h1 { font-size: 26px; } .hero { transform: scale(.92); transform-origin: 50% 0; height: 306px; } }
+  /* 360 寬：整個開場縮成 0.92（高度不剪，用負的下邊距把下面的內容拉上來，手機底部才不會被切掉） */
+  @media (max-width: 360px) { h1 { font-size: 26px; } .hero { transform: scale(.92); transform-origin: 50% 0; margin-bottom: -20px; } }
   @media (prefers-reduced-motion: reduce) {
     .hero > * { animation: fade .16s linear both !important; }
     .bubble::after { animation: none; opacity: 1; }
@@ -170,7 +171,7 @@
       <li><b>用手機的瀏覽器按上面的「下載 APK」</b><p>Chrome 會說「這類檔案可能會損害裝置」，選「仍要下載」。</p></li>
       <li><b>允許瀏覽器安裝 App</b><p>打開下載好的檔案，系統會說「基於安全考量，你的手機目前不允許安裝這個來源的不明應用程式」→ 按「設定」→ 打開「允許這個來源的應用程式」→ 返回。</p></li>
       <li><b>安裝</b><p>Play 安全防護如果說「未知的應用程式」或「無法辨識的開發人員」，按「更多詳細資料」→「仍要安裝」。餘溫只要它需要的權限，下面一項一項寫清楚。</p></li>
-      <li><b>打開餘溫，把資料搬過來</b><p>App 版和網頁版的聊天、設定是分開存的。在網頁版「設定 → 備份到檔案」，再到 App 裡「從備份還原」；登入同一個帳號也可以。</p></li>
+      <li><b>打開餘溫，把資料搬過來</b><p>App 版和網頁版的聊天、設定是分開存的。在網頁版「設定 → 備份到檔案」，再到 App 裡「從備份還原」。</p></li>
     </ol>
   </section>
 
@@ -211,6 +212,7 @@
         <p class="for">很多手機會把背景的 App 關掉，TA 的訊息和提醒就會晚到。照下面妳手機的品牌設定一次。</p>
         <ul class="how"><li class="path"><span>設定 → 應用程式 → 餘溫 → 電池</span> → 選「不受限制」</li></ul>
       </div>
+      <p class="for">另外有幾個系統自動給、不用妳開的：連網、開機後把排好的提醒排回去、讓手機在排好的通知時間短暫醒著（本機通知外掛要的）。餘溫沒有要「精確鬧鐘」：提醒晚幾分鐘沒關係。</p>
     </div>
   </section>
 
@@ -276,7 +278,9 @@
       .catch(function (e) {
         if (e && e.message === 'none') {
           el.textContent = '第一版還在準備中，下載連結暫時打不開；先用網頁版，好了之後這裡會顯示版本。';
-          var b = document.getElementById('apk'); b.setAttribute('aria-disabled', 'true'); b.style.opacity = '.55';
+          // 還沒有版本：拿掉下載連結（不然點了會下載到 GitHub 的錯誤頁）
+          var b = document.getElementById('apk'); b.setAttribute('aria-disabled', 'true'); b.style.opacity = '.55'; b.removeAttribute('href');
+          b.addEventListener('click', function (ev) { ev.preventDefault(); el.textContent = '第一版還在準備中：先用網頁版，好了之後這裡會顯示版本。'; });
         }
       });
   })();

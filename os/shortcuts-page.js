@@ -165,7 +165,7 @@
     var dis = !(st.ready && st.loggedIn) || S.busy;
     var def = S.info && S.info.device === 'tablet' ? '我的 iPad' : S.info && S.info.os === 'ios' ? '我的 iPhone' : '我的手機';
     h += '<div class="sc-new"><label class="lb" for="scLabel">新的權杖叫什麼</label><div class="sc-row"><input id="scLabel" maxlength="40" value="' + esc(def) + '" autocomplete="off"' + (dis ? ' disabled' : '') + '><button type="button" class="btn p" data-act="newtoken"' + (dis ? ' disabled' : '') + '>產生權杖</button></div></div>';
-    h += '<p class="sc-fine">權杖<b>只能把東西送進收件匣</b>，看不到妳任何東西；伺服器只存它的雜湊。撤銷後立刻失效。</p></div>';
+    h += '<p class="sc-fine">權杖<b>只能把東西送進收件匣</b>，看不到妳任何東西；伺服器上只留一個認不出原文的指紋。撤銷後立刻失效。</p></div>';
     return h;
   }
   function recipeHTML(r, pad) {
@@ -226,12 +226,29 @@
     return h + '</ul></div>';
   }
 
+  /* iPhone App 版：不用自己建「給 TA 看」「問 TA」（App 自己帶了）；放下手機用 App 的捷徑動作在手機上計時，不經過伺服器 */
+  function nativeHTML(pad) {
+    var h = sec('提醒妳放下手機', 'sc-nudge', 'NUDGE');
+    h += '<div class="gc sc-rc sc-native"><ol class="sc-steps">' + [
+      '打開「捷徑」App → 下方「自動化」→ 右上角「＋」→ 選「App」',
+      '「App」選抖音、小紅書（想讓 TA 管的都勾）→ 只勾「已打開」→ 選「立即執行」→ 下一步 →「新增空白捷徑」',
+      '加入動作：搜尋「餘溫」→ 選「開始放下手機計時」（幾分鐘填 0＝照下面的設定）',
+      '再新增一個一模一樣的自動化，這次只勾「已關閉」，動作選「取消放下手機計時」',
+      '回到這裡，選幾分鐘、誰來提醒，按「開始提醒」',
+    ].map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>' + nudgeHTML() + '</div>';
+    h += sec('從別的 App 丟給 TA', 'sc-give', 'SHARE');
+    h += '<div class="gc sc-w"><div class="sc-wr"><span class="ic">' + I.share + '</span><p><b>分享選單「給 TA 看」</b>在抖音、小紅書、照片按「分享」→ 餘溫。第一次找不到：分享選單最右邊「更多」→「編輯」把餘溫打開。</p></div>' +
+      '<div class="sc-wr"><span class="ic">' + I.tap + '</span><p><b>' + (pad ? '輔助觸控' : '背面輕點') + '截圖給 TA</b>' + (pad ? '設定 → 輔助使用 → 觸控 → 輔助觸控 → 自訂動作 →「點兩下」' : '設定 → 輔助使用 → 觸控 → 背面輕點 →「點兩下」') + ' → 選捷徑「把畫面給 TA 看」（「捷徑」App 搜尋「餘溫」就有）。</p></div>' +
+      '<div class="sc-wr"><span class="ic">' + I.msg + '</span><p><b>問 TA 一句話</b>「捷徑」App 裡的「問 TA」：說一句話就打開餘溫，TA 接著回。</p></div></div>';
+    return h;
+  }
   function render() {
     var d = D(), info = S.info;
     if (!d || !info) { $('#main').innerHTML = '<p class="sc-empty">要在 WARMTH OS 裡打開這一頁。</p>'; return; }
-    var ios = info.os === 'ios' && !info.native, pad = info.device === 'tablet';
-    var h = heroHTML();
-    h += tokensHTML();
+    var ios = info.os === 'ios' && !info.native, pad = info.device === 'tablet', nat = info.os === 'ios' && info.native;
+    var h = '';
+    if (nat) h += '<section class="sc-hero' + (S.first ? ' sc-in' : '') + '"><div class="sc-tray">' + trayArt(true) + '</div><div class="sc-id"><p class="ey">SHORTCUTS</p><h2>App 版的捷徑，<br>不用自己建</h2><p class="st">「捷徑」App 搜尋「餘溫」就有：問 TA、把畫面給 TA 看、放下手機計時。</p></div></section>';
+    else { h += heroHTML(); h += tokensHTML(); }
     if (ios) {
       h += sec(pad ? '在 iPad 上建捷徑' : '在 iPhone 上建捷徑', 'sc-rcs', 'SHORTCUTS');
       h += '<p class="sc-lead">照著一步一步做，每個捷徑只要建一次。動作名稱是 iOS 繁體中文介面上的字，括號裡是英文介面的名字。</p>';
@@ -239,13 +256,14 @@
       h += '<p class="sc-fine pad">沒有現成的 iCloud 連結可以一鍵加入：捷徑裡要放妳自己的權杖，做成公開連結等於把權杖交給每個拿到連結的人。照步驟建一次就好；同一個 Apple ID 的' + (pad ? ' iPhone ' : ' iPad ') + '會透過 iCloud 自動同步這些捷徑（自動化不會同步，要在那台再建一次）。</p>';
       h += watchHTML(pad);
     } else if (info.os === 'ios' && info.native) {
-      h += '<p class="sc-lead">App 版的「捷徑」裡已經有「問 TA」「把畫面給 TA 看」，分享選單有「給 TA 看」，不用自己建。收件匣留給還在用網頁版的裝置。</p>';
+      h += nativeHTML(pad);
     } else {
       h += '<p class="sc-lead">「捷徑」是 iPhone、iPad 才有的。' + (info.os === 'android' ? 'Android 把餘溫裝成 App 之後，在別的 App 按「分享」就能直接丟給 TA。' : '') + '收件匣這裡一樣可以產生權杖，給會送 HTTP 請求的工具用。</p>';
     }
     if (S.apps && S.apps.length) h += appsHTML(S.apps);
     h += recentHTML();
-    h += '<p class="sc-fine end">網頁控制不了妳的手機：捷徑是妳自己建、妳自己按；TA 只會在妳打開餘溫時收到東西。收件匣存在妳自己的 Supabase，只有登入妳帳號的餘溫拿得到。</p>';
+    if (nat) h += '<details class="sc-more sc-webbox"' + (S.open.webbox ? ' open' : '') + ' data-rc="webbox"><summary>給還在用網頁版的裝置：收件匣與權杖' + I.chev + '</summary>' + heroHTML() + tokensHTML() + '</details>';
+    h += '<p class="sc-fine end">' + (nat ? 'App 的捷徑動作只在這支手機上做事：放下手機的提醒是這支手機自己排的通知，不經過伺服器。' : '網頁控制不了妳的手機：捷徑是妳自己建、妳自己按；TA 只會在妳打開餘溫時收到東西。收件匣存在妳自己的雲端資料庫（Supabase），只有登入妳帳號的餘溫拿得到。') + '</p>';
     var m = $('#main'), y = m.scrollTop;
     m.innerHTML = h;
     m.scrollTop = y;
@@ -257,7 +275,8 @@
     var d = D();
     if (!d) { render(); return Promise.resolve(); }
     S.info = d.info;
-    var ios = S.info.os === 'ios' && !S.info.native;
+    var ios = S.info.os === 'ios' && !S.info.native, nat = S.info.os === 'ios' && S.info.native;
+    if (nat) d.nudge.status().then(function (x) { if (x && x.ok) { S.nudge = { rules: x.rules || (x.rule ? [x.rule] : []), preview: !!x.preview }; render(); } });
     return Promise.all([
       d.inbox.status({ fresh: !!fresh }),
       W.api('/api/characters').catch(function () { return []; }),
@@ -317,7 +336,7 @@
     var lines = ['滑很久了，眼睛休息一下好不好？', '放下手機陪我說說話？', '時間差不多了，先停一下吧'];
     var t = top_(), ib = IB();
     Promise.resolve(ib && ib.target ? ib.target({ to: who }) : null).catch(function () { return null; }).then(function (tg) {
-      var rule = { app: 'video', afterMin: mins, characterId: who, name: name, lines: lines, url: tg && tg.conv ? '/chat/' + tg.conv.id : '/' };
+      var rule = { app: S.info && S.info.native ? 'any' : 'video', afterMin: mins, characterId: who, name: name, lines: lines, url: tg && tg.conv ? '/chat/' + tg.conv.id : '/' };
       return d.nudge.set({ rules: [rule], preview: !!(pv && pv.checked) }).then(function (r) {
         if (!r.ok) { toast(r.text || '沒有存起來'); return; }
         S.nudge = { rules: [rule], preview: !!(pv && pv.checked) };

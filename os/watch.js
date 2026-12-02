@@ -535,7 +535,11 @@
       var bili = src.kind === 'bili', site = bili ? ' B 站' : src.kind === 'yt' ? ' YouTube ' : src.site ? siteOf(src) : '原本的網站';
       var why = R.compWhy || (src.site ? siteOf(src) + '的影片放不進來播' : bili ? (src.sub === 'short' ? '短網址放不進來播' : src.sub === 'bangumi' ? '番劇有版權限制，不能站外播放' : src.sub === 'paid' ? '課程影片不能站外播放' : '改成陪看了') : src.kind === 'yt' ? '改成陪看了' : '這個網站的影片放不進來播');
       // 老實說：手機上跳去別的 App，這一頁就停住了，TA 說不了話
-      var how = PAD ? '在' + site + '打開來看，這邊照樣聊。用分割畫面或子母畫面，就能一邊播一邊聊。'
+      // App 版正在分享畫面：Android 的 TA 用小泡泡浮在別的 App 上說；iPhone 的螢幕廣播看完回來一次說
+      var andLive = R.extLive && DEV && DEV.platform === 'android-native', iosLive = R.extLive && DEV && DEV.platform === 'ios-native';
+      var how = andLive ? '切去' + site + '也沒關係：' + esc(S.ch.name) + ' 每 20 秒看一眼畫面，用小泡泡跟妳說。'
+        : iosLive ? '去' + site + '看吧：' + esc(S.ch.name) + ' 每 20 秒看一眼畫面，看完回到餘溫，' + esc(S.ch.name) + ' 一次說給妳聽。'
+        : PAD ? '在' + site + '打開來看，這邊照樣聊。用分割畫面或子母畫面，就能一邊播一邊聊。'
         : MOBILE ? '在' + site + '打開來看。離開這個畫面的時候 ' + esc(S.ch.name) + ' 說不了話，回來會接著聊。'
         : '在' + site + '打開來看，這邊照樣聊。';
       h = '<div class="wt-comp"><b>' + esc(why) + '</b><p>' + how + (bili && src.sub === 'short' ? '想放進來播，改貼 bilibili.com/video/BV… 的完整網址。' : '') + '</p><div class="acts">' +
@@ -1543,7 +1547,8 @@
   // 一個連結：還沒開始 → 填進連結欄並認出來
   function extLink(it) {
     if (S.room) return false;
-    var raw = [it.text, it.url].filter(Boolean).join(' ').trim(); if (!raw || !parse(raw)) return false;
+    // 分享文案裡已經有那個網址了就不要再接一次（不然連結欄會整段重複）
+    var raw = (it.url && it.text && it.text.indexOf(it.url) >= 0 ? it.text : [it.text, it.url].filter(Boolean).join(' ')).trim(); if (!raw || !parse(raw)) return false;
     var ui = document.getElementById('wturl'); if (!ui) { extQ.push(it); return true; }   // 準備畫面還沒畫好：畫好再填
     ui.value = raw; recog();
     var src = parse(raw);
@@ -1556,20 +1561,16 @@
     (items || []).forEach(function (it) {
       if (!it) return;
       var k = extKey(it); if (seenExt[k]) { if (it.id) done.push(it.id); return; }
-      if (it.kind === 'image' && it.image && S.room) { seenExt[k] = 1; wait.push(extShot(it.image, it.source === 'backtap' ? '（我現在畫面上的樣子）' : '（給你看這張）').then(function (ok) { if (ok && it.id) done.push(it.id); })); }
+      if (it.kind === 'image' && it.image && S.room) { seenExt[k] = 1; wait.push(extShot(it.image, it.source === 'broadcast' ? '（一起看的時候截到的畫面）' : it.source === 'backtap' || it.source === 'overlay' ? '（我現在畫面上的樣子）' : '（給你看這張）').then(function (ok) { if (ok && it.id) done.push(it.id); })); }
       else if ((it.kind === 'url' || it.kind === 'text') && extLink(it)) { seenExt[k] = 1; if (it.id) done.push(it.id); }
     });
     return Promise.all(wait).then(function () { return done; });
   }
-  function onShare(it) {
-    if (!it || seenExt[extKey(it)]) return;
-    if (it.kind === 'image' && it.image && !S.room) { toast('收到一張圖：開始一起看之後再分享，' + (S.ch ? S.ch.name : 'TA') + ' 就看得到'); return; }
-    extTake([it]);
-  }
+  // 分享進來的（share 事件）由外殼統一收（yw-device-iphone.js 的 YWShareIn）：這一頁開著時經 YWInbox.claim 交給 extTake，其他用聊天交給 TA
   function onWatch(d) {
     var R = S.room; if (!d) return;
     if (d.type === 'frame' && d.image) { if (R) R.ext = { data: d.image, at: d.at || Date.now(), used: false }; return; }
-    if (d.type === 'frames' && Array.isArray(d.frames) && d.frames.length) { var f = d.frames[d.frames.length - 1]; if (R && f && f.image) extShot(f.image, '（一起看的時候截到的畫面）'); return; }
+    if (d.type === 'frames') return;   // iPhone 廣播的畫面也由外殼收（開著一起看就經 claim 回到這裡）
     if (d.type === 'line' && d.text && R) { sysLine((S.ch ? S.ch.name : 'TA') + '：' + String(d.text).slice(0, 200)); return; }
     if (d.type === 'state' && R) { R.extLive = !!d.running; sysLine(d.running ? '手機開始分享畫面了，' + S.ch.name + ' 會隔一陣子看一眼' : '手機停止分享畫面了'); if (R.comp) renderScreen(); }
   }
@@ -1581,10 +1582,9 @@
   }
   function extOn() {
     nwCheck();
-    if (DEV && DEV.on) { extUn.push(DEV.on('share', onShare)); extUn.push(DEV.on('watch', onWatch)); }
+    if (DEV && DEV.on) extUn.push(DEV.on('watch', onWatch));
     // 一起看開著（例如 iPad 分割畫面）：每 15 秒收一次收件匣；計時器跟著這一頁，頁面不在了就自己停
     if (IBX) { extUn.push(IBX.claim(extTake)); IBX.pull(); extTimer = setInterval(function () { if (document.visibilityState !== 'hidden') IBX.pull(); }, 15000); }
-    if (DEV && DEV.share && DEV.share.pending) setTimeout(function () { DEV.share.pending().then(function (r) { if (r && r.ok && r.items && r.items.length) r.items.forEach(onShare); }); }, 1200);
   }
   // App 版（Android 螢幕錄製、iPhone 螢幕廣播）：陪看時讓 TA 隔一陣子看一眼畫面。網頁版沒有這個按鈕（做不到）
   function nwCheck() {

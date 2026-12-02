@@ -229,6 +229,7 @@
           const D = dev(), ra = realApp(p.app);
           if (!D || !ra) return { ok: false, text: "打不開「" + p.app + "」" };
           return D.apps.open(ra.id, { by, byName: nm }).then((r) => {
+            if (r && r.ok && r.via === "web") return { ok: true, title: "打開「" + ra.name + "」的網頁版了", text: "在新的分頁；回到這一頁，" + nm + " 還在" };
             if (r && r.ok) return { ok: true, title: "打開「" + ra.name + "」了", text: "回來的時候，" + nm + " 還在這裡" };
             if (r && r.code === "off") return { ok: false, title: "還沒打開這個功能", text: "到「設定 › 這台手機」打開「幫妳打開別的 App」，" + nm + " 才能幫妳開", tap: () => { const O = OS(); if (O) O.nav(new URL("os/Device.html", document.baseURI).href, {}); } };
             const link = (r && (r.store || r.web)) || "";
@@ -755,7 +756,7 @@
           `<h4>TA 與手機</h4><div class="ywp-grp">` +
           `<label class="ywp-row"><span><b>允許 TA 操作手機</b><small>開 App、寫備忘、設鬧鐘、放歌…${S.confirm === "ask" ? "每次都會先問你" : "會直接執行"}</small></span><input type="checkbox" class="ywp-sw" data-p="operate"${pm.operate ? " checked" : ""}></label>` +
           `<label class="ywp-row"><span><b>允許 TA 鎖手機</b><small>一次最多 ${S.lockMax} 分鐘、一天最多 ${S.lockPerDay} 次，永遠可以緊急解鎖</small></span><input type="checkbox" class="ywp-sw" data-p="lock"${pm.lock ? " checked" : ""}></label></div>` +
-          `<p class="ywp-note">這裡控制的是餘溫裡的手機，不會碰到你真的手機。</p>` +
+          `<p class="ywp-note">這裡控制的是餘溫裡的手機，不會碰到你真的手機。唯一的例外是「打開手機上的 App」：要你在「設定 › 這台手機」打開才會出現，而且每次都要你按「打開」。</p>` +
           `<div class="ywp-two"><button type="button" class="ywp-b ghost" data-k="ring">全部鈴聲</button><button type="button" class="ywp-b ghost" data-k="more">TA 與手機設定</button></div></div>`;
       };
       paint();

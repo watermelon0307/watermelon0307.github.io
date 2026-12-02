@@ -222,7 +222,7 @@ module.exports = async function (t) {
     env.__native.fire('share', { id: 'ov-1', kind: 'image', image: 'data:image/jpeg;base64,DDDD', from: 'overlay', at: 4 });
     env.__native.fire('share', { id: 'ov-1', kind: 'image', image: 'data:image/jpeg;base64,DDDD', from: 'overlay', at: 4 });
     t.eq(shares.length, 1, '同一張分享只轉一次');
-    t.ok(D.privacy.entries().some((e) => e.what === '從小泡泡給 TA 看了一張畫面'), '從泡泡截的也記紀錄');
+    t.ok(!D.privacy.entries().some((e) => e.what === '從小泡泡給 TA 看了一張畫面'), '泡泡截的還沒交給 TA 之前不記「TA 讀過什麼」（外殼交完才記）');
     const pend = await D.share.pending();
     t.eq(pend.items.map((x) => x.id), ['ov-1', 'sh-1'], 'share.pending：這裡收過的＋原生排著的');
     const pend2 = await D.share.pending();

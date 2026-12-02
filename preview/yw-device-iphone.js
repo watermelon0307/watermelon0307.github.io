@@ -8,7 +8,8 @@
       apps.open   用 URL scheme 打開，**一定要在她點的那一下裡呼叫**；之後 2.6 秒內頁面沒有被切到背景，就照實回「沒有打開」，
                   附上 App Store 與網頁版連結（store、web）。apps.try 一樣，但不經過「幫妳打開別的 App」開關（她自己在對照表按的）。
       nudge.*     「放下手機」的規則存到收件匣（PUT /inbox/nudge）：捷徑「打開抖音時」送 app.open，伺服器排推播；原生 App 由 ios 轉接檔自己排本機通知。
-   3. 交給 TA（只在有畫面的瀏覽器裡跑；window.YWInbox）
+   3. 交給 TA（只在有畫面的瀏覽器裡跑；window.YWInbox）——收件匣、也包括從別的 App 進來的東西（分享選單、捷徑「問 TA」、
+      Android 小泡泡「給 TA 看這個畫面」、iPhone 螢幕廣播看到的畫面、網頁的分享目標）：每個平台同一個出口
       開機、回到前景、一起看頁開著時每 15 秒拉一次收件匣；拉到的東西：
         一起看頁開著 → 先交給一起看（YWInbox.claim）；其他 → 用聊天交給 TA（圖走 /api/upload，TA 用原本的模型看圖）。
         iMessage → 請 TA 幫忙想怎麼回（她自己複製去回，不代發）；打開／關閉 App 的事件 → 只記在這台裝置（「捷徑與收件匣」頁看得到）。
@@ -300,7 +301,8 @@
   /** 一件東西 → 聊天裡她說的一句話（＋圖） */
   function asMessage(it) {
     var where = it.app && APPNAME[it.app] ? APPNAME[it.app] : "";
-    if (it.kind === "image") return { text: (it.source === "backtap" ? (where ? "（我在" + where + "，把現在的畫面截給你看）" : "（我把現在的畫面截給你看）") : "（給你看這張）") + (it.text ? "\n" + it.text : "") };
+    if (it.kind === "image" && it.source === "broadcast") return { text: "（一起看的時候截到的畫面）" };
+    if (it.kind === "image") return { text: (it.source === "backtap" || it.source === "overlay" ? (where ? "（我在" + where + "，把現在的畫面截給你看）" : "（我把現在的畫面截給你看）") : "（給你看這張）") + (it.text ? "\n" + it.text : "") };
     if (it.kind === "url") return { text: (it.text ? it.text.trim() + "\n" : "給你看這個：\n") + it.url };
     if (it.kind === "message") return { text: "「" + (it.from || "有人") + "」傳了一則訊息給我：\n「" + it.text + "」\n幫我想想怎麼回比較好？給我兩三種說法，我自己去回。" };
     return { text: String(it.text || "") };
@@ -312,8 +314,9 @@
     l = evs.map(function (x) { return { at: x.at || now(), app: x.app || "", text: String(x.text || "").slice(0, 80) }; }).concat(Array.isArray(l) ? l : []).slice(0, 30);
     lsSet(LS_EVENTS, l);
   }
-  /** 用聊天交給 TA；回傳交成功的 id */
-  function handoff(items) {
+  /** 用聊天交給 TA；回傳交成功的 id（交成功的那件會記下 conv、ch：之後打開那段聊天、等 TA 回話用） */
+  function handoff(items, opts) {
+    var label = opts && opts.share ? "" : "收件匣：";
     var ok = [], evs = items.filter(function (x) { return x.kind === "event"; }), rest = items.filter(function (x) { return x.kind !== "event"; });
     logEvents(evs);
     evs.forEach(function (x) { ok.push(x.id); });
@@ -329,13 +332,13 @@
             var body = { text: m.text, fast: true };
             if (url) body.image = url;
             return api("/api/conversations/" + encodeURIComponent(tg.conv.id) + "/messages", body);
-          }).then(function () { ok.push(it.id); });
+          }).then(function () { ok.push(it.id); it.conv = tg.conv.id; it.ch = { id: tg.ch.id, name: tg.ch.name }; });
         }).catch(function (e) { try { console.warn("[inbox] 沒有交給 TA：", e && e.message); } catch (e2) { /* 略過 */ } });
       });
     });
     return chain.then(function () {
       var n = rest.filter(function (x) { return ok.indexOf(x.id) >= 0; }).length;
-      if (n) tell("收件匣：交給 " + who + " 了（" + summary(rest.filter(function (x) { return ok.indexOf(x.id) >= 0; })).replace(/：.*$/, "") + "）");
+      if (n && !(opts && opts.quiet)) tell(label + "交給 " + who + " 了（" + summary(rest.filter(function (x) { return ok.indexOf(x.id) >= 0; })).replace(/：.*$/, "") + "）");
       return ok;
     });
   }
@@ -395,9 +398,112 @@
     get busy() { return !!S.pulling; },
   });
 
+  /* ============================================================
+     從別的 App 進來的東西 → 交給 TA（原本只有一起看頁開著才收；外殼停在別頁時分享、問 TA、泡泡截圖都會掉）
+     一起看頁開著 → 先給它（同一個 YWInbox.claim）；其他 → 用聊天交給 TA，交完才記「TA 讀過什麼」、打開那段聊天。
+     ============================================================ */
+  var SH = { q: [], seen: {}, timer: 0, busy: false, ovw: null, ovSub: null };
+  function shKey(it) { return "sh:" + (it.id ? it.id : (it.kind || "") + "|" + (it.url || "") + "|" + String(it.text || "").slice(0, 40) + "|" + (it.at || "")); }
+  function shapeIn(it) {
+    var src = it.from === "overlay" ? "overlay" : it.from === "broadcast" ? "broadcast" : it.intent === "ask" ? "ask" : String(it.from || "share");
+    return { id: shKey(it), kind: it.intent === "ask" ? "text" : it.kind, text: String(it.text || ""), url: String(it.url || ""), image: String(it.image || ""), app: String(it.app || ""), source: src, to: String(it.characterId || it.to || ""), at: Number(it.at) || now(), tries: 0,
+      waitClaim: it.from === "share-target" ? now() + 12000 : 0 };   // 網頁的分享目標會先打開一起看頁：等它接手
+  }
+  function shareIn(raw) {
+    if (!raw || !/^(image|url|text|ask)$/.test(String(raw.kind || "")) || (raw.kind === "image" && !raw.image)) return;
+    var it = shapeIn(raw);
+    if (SH.seen[it.id] || done()[it.id]) return;
+    SH.seen[it.id] = 1;
+    SH.q.push(it);
+    kick(it.waitClaim ? 2500 : 1200);
+  }
+  function framesIn(d) {   // iPhone 螢幕廣播：一批畫面只交最後一張（太多張 TA 也看不完）
+    var fr = d && Array.isArray(d.frames) ? d.frames : [];
+    var f = fr[fr.length - 1];
+    if (f && f.image) shareIn({ id: "bc-" + (f.at || d.at || now()), kind: "image", image: f.image, from: "broadcast", at: f.at || d.at, characterId: d.characterId || "" });
+  }
+  function kick(ms) { if (SH.timer) { try { W.clearTimeout(SH.timer); } catch (e) { /* 略過 */ } } SH.timer = later(drainShares, ms); }
+  function drainShares() {
+    SH.timer = 0;
+    if (SH.busy || !SH.q.length) return;
+    if (!W.WarmthOS) { kick(2000); return; }
+    if (!S.claim && SH.q.some(function (x) { return x.waitClaim && now() < x.waitClaim; })) { kick(1000); return; }
+    SH.busy = true;
+    var items = SH.q.splice(0);
+    chars().then(function (cs) {
+      if (!cs.length) throw new Error("還沒準備好");   // 頁內後端還沒起來：等一下再交
+      var fn = S.claim;
+      var first = fn ? Promise.resolve().then(function () { return fn(items.slice()); }).catch(function () { if (S.claim === fn) S.claim = null; return []; }) : Promise.resolve([]);
+      return first.then(function (ids) {
+        var claimed = Array.isArray(ids) ? ids : [];
+        var rest = items.filter(function (x) { return claimed.indexOf(x.id) < 0; });
+        return handoff(rest, { share: true }).then(function (ok) {
+          markDone(claimed.concat(ok));
+          var good = rest.filter(function (x) { return ok.indexOf(x.id) >= 0; });
+          retry(rest.filter(function (x) { return ok.indexOf(x.id) < 0; }));
+          afterShare(good);
+        });
+      });
+    }).catch(function () { retry(items); }).then(function () { SH.busy = false; if (SH.q.length && !SH.timer) kick(800); });
+  }
+  function retry(list) {
+    var back = list.filter(function (x) { return ++x.tries <= 4; });
+    if (!back.length) return;
+    SH.q = SH.q.concat(back);
+    kick(3000 * back[0].tries);
+  }
+  var LOGWHAT = { overlay: "從小泡泡給 TA 看了一張畫面", broadcast: "一起看結束後，把畫面交給 TA", ask: "從「捷徑」問 TA 一句話" };
+  function afterShare(good) {
+    var D = dev();
+    if (!good.length || !D) return;
+    good.forEach(function (x) {
+      // Android 的分享與泡泡截圖交完才記（iPhone App 收到時已經記了「分享進來」）
+      if (D.info.platform === "android-native" || x.source === "share-target") D.privacy.log({ feature: x.source === "overlay" ? "screen.capture" : "share.in", by: x.ch ? x.ch.id : "", byName: x.ch ? x.ch.name : "", what: LOGWHAT[x.source] || ("從分享選單給 TA 看了" + (x.kind === "image" ? "一張圖" : x.kind === "url" ? "一個連結" : "一段文字")), preview: x.kind === "image" ? "（圖片）" : String(x.text || x.url).slice(0, 300) });
+    });
+    var last = good[good.length - 1];
+    if (last.source === "overlay") { replyToBubble(last); return; }   // 她人在別的 App：不把餘溫拉到前面，TA 的回話浮在泡泡上
+    if (doc.visibilityState === "visible" && last.conv) openChat(last.conv);
+  }
+  function openChat(conv) {
+    try { if (W.YWPushSched && typeof W.YWPushSched.open === "function") { W.YWPushSched.open("/chat/" + conv); return; } } catch (e) { /* 略過 */ }
+  }
+  /** 泡泡截圖交給 TA 之後：兩分鐘內 TA 在那段聊天回的話，浮在泡泡旁邊（Android；「小泡泡」開關要開著） */
+  function replyToBubble(it) {
+    SH.ovw = { conv: it.conv, name: it.ch ? it.ch.name : "TA", until: now() + 120000 };
+    if (SH.ovSub || !W.WarmthOS || typeof W.WarmthOS.subscribe !== "function") return;
+    try {
+      SH.ovSub = W.WarmthOS.subscribe(function (ev) {
+        var w = SH.ovw, m = ev && ev.type === "message" ? ev.message : null, D = dev();
+        if (!w || !m || now() > w.until || String(m.conversationId || m.conversation_id || "") !== String(w.conv)) return;
+        if (m.sender === "user" || m.sender === "system" || m.kind !== "text" || !D || !D.privacy.enabled("overlay")) return;
+        var t = String(m.content || "").replace(/\[\[[^\]]*\]\]/g, "").replace(/\s+/g, " ").trim();
+        if (t) D.overlay.show({ text: t.slice(0, 140), name: w.name, ttlSec: 14 });
+      });
+    } catch (e) { SH.ovSub = null; }
+  }
+  /** 開機、回到前景：App 被分享叫起來時先收著的、廣播結束後的畫面 */
+  function drainPending() {
+    var D = dev();
+    if (!D) return;
+    try { D.share.pending().then(function (r) { if (r && r.ok && Array.isArray(r.items)) r.items.forEach(shareIn); }); } catch (e) { /* 略過 */ }
+    if (D.info.platform === "ios-native") {
+      try { D.call("screen.watch.pending").then(function (r) { (r && r.ok && Array.isArray(r.items) ? r.items : []).forEach(function (d) { if (d && d.type === "frames") framesIn(d); }); }); } catch (e) { /* 略過 */ }
+    }
+  }
+  W.YWShareIn = Object.freeze({ take: shareIn, get queued() { return SH.q.length; } });
+
   // 開機後拉一次；回到前景（離上次超過 20 秒）再拉
   function boot() {
     later(function () { pullNow("boot"); }, 6000);
+    try {
+      var D0 = dev();
+      if (D0 && D0.on) {
+        D0.on("share", shareIn);
+        D0.on("watch", function (d) { if (d && d.type === "frames") framesIn(d); });
+      }
+    } catch (e) { /* 略過 */ }
+    later(drainPending, 4000);
+    doc.addEventListener("visibilitychange", function () { if (doc.visibilityState === "visible") later(drainPending, 1200); });
     doc.addEventListener("visibilitychange", function () {
       if (doc.visibilityState === "visible" && now() - S.lastPull > 20000) later(function () { pullNow("resume"); }, 800);
     });

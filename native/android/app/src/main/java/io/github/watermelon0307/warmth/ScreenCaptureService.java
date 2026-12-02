@@ -181,7 +181,7 @@ public class ScreenCaptureService extends Service {
     /** 一起看時，泡泡上按「給 TA 看這個畫面」：直接用正在分享的畫面，不用再問一次 */
     static boolean grabNow(String req) {
         ScreenCaptureService s = self;
-        if (s == null || !watching || s.handler == null) return false;
+        if (s == null || !watching || paused || s.handler == null) return false;   // 暫停中不看
         s.handler.post(() -> {
             Image img = null;
             try {

@@ -371,7 +371,7 @@
       });
     },
   };
-  W.YWPushSched = { unsubscribe: unsubscribe, run: function () { return Sched.run("manual"); }, get last() { return Sched.last; }, compose: compose, setPreview: function (on) { setState({ preview: !!on }); Sched.lastKey = ""; return Sched.run("manual"); }, get preview() { return !!state().preview; }, test: function () { return call("POST", "/test", { deviceId: deviceId() }); }, server: server, deviceId: deviceId };
+  W.YWPushSched = { open: function (url) { whenOS(function () { openTarget(url); }); return true; }, unsubscribe: unsubscribe, run: function () { return Sched.run("manual"); }, get last() { return Sched.last; }, compose: compose, setPreview: function (on) { setState({ preview: !!on }); Sched.lastKey = ""; return Sched.run("manual"); }, get preview() { return !!state().preview; }, test: function () { return call("POST", "/test", { deviceId: deviceId() }); }, server: server, deviceId: deviceId };
 
   /* --- 開機時：訂閱還在不在（推播服務會換網址；sw.js 的 pushsubscriptionchange 只能在本機重新訂閱） --- */
   function recheck() {
@@ -429,7 +429,8 @@
     if (st != null || sx != null || su != null) {
       // 從別的 App 分享進來（Android Chrome 安裝後的分享選單）：網址常常藏在 text 裡
       var text = String(sx || ""), url = String(su || "");
-      if (!url) { var m = /https?:\/\/\S+/.exec(text); if (m) url = m[0]; }
+      // 網址停在全形標點前（小紅書的分享文案是「…https://xhslink.com/a/xxx，复制本条信息…」）
+      if (!url) { var m = /https?:\/\/[^\s，。、；：！？「」『』【】（）<>"']+/.exec(text); if (m) url = m[0].replace(/[,.;!?)]+$/, ""); }
       var item = { kind: url ? "url" : "text", url: url || undefined, text: [st, text].filter(Boolean).join("\n").slice(0, 2000) || undefined, from: "share-target", at: Date.now() };
       ssSet(SS_SHARE, item);
       whenOS(function () { try { if (emitShare) emitShare("share", item); } catch (e) { /* 略過 */ } openTarget("watch"); });
@@ -469,16 +470,16 @@
     if (Upd.shown || document.getElementById("yw-upd")) return;
     Upd.shown = true;
     var css = document.createElement("style");
-    css.textContent = "#yw-upd{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 40px);z-index:10060;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 32px);white-space:nowrap;min-height:46px;padding:0 6px 0 18px;border-radius:23px;" +
+    css.textContent = "#yw-upd{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 40px);z-index:10060;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 32px);white-space:nowrap;min-height:54px;padding:0 5px 0 18px;border-radius:27px;" +
       "font:600 14px/1.2 -apple-system,BlinkMacSystemFont,\"PingFang TC\",\"Noto Sans TC\",sans-serif;color:#EAF1FF;background:rgba(18,26,52,.82);-webkit-backdrop-filter:blur(22px) saturate(130%);backdrop-filter:blur(22px) saturate(130%);" +
       "box-shadow:inset 0 0 0 1px rgba(190,215,255,.18),inset 0 1px 0 rgba(255,255,255,.08),0 18px 40px -18px rgba(0,0,0,.8);transform:translate(-50%,8px);opacity:0;transition:transform .42s cubic-bezier(.22,1,.36,1),opacity .3s}" +
-      "#yw-upd.on{transform:translate(-50%,0);opacity:1}#yw-upd button{min-height:36px;padding:0 14px;border:0;border-radius:18px;font:inherit;cursor:pointer}" +
-      "#yw-upd .go{color:#07102B;background:#8FB8FF}#yw-upd .x{width:36px;padding:0;background:transparent;color:#9AA9CF;font-size:18px;line-height:1}" +
+      "#yw-upd.on{transform:translate(-50%,0);opacity:1}#yw-upd button{min-height:44px;padding:0 16px;border:0;border-radius:22px;font:inherit;cursor:pointer}" +
+      "#yw-upd .go{color:#07102B;background:#8FB8FF}#yw-upd .x{width:44px;padding:0;display:grid;place-items:center;background:transparent;color:#9AA9CF}#yw-upd .x svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}" +
       "#yw-upd button:focus-visible{outline:2px solid #8FB8FF;outline-offset:2px}@media (prefers-reduced-motion:reduce){#yw-upd{transition:opacity .16s;transform:translate(-50%,0)}}";
     document.head.appendChild(css);
     var el = document.createElement("div");
     el.id = "yw-upd"; el.setAttribute("role", "status");
-    el.innerHTML = "<span>餘溫更新了</span><button type=\"button\" class=\"go\">重新整理</button><button type=\"button\" class=\"x\" aria-label=\"先不要\">×</button>";
+    el.innerHTML = "<span>餘溫更新了</span><button type=\"button\" class=\"go\">重新整理</button><button type=\"button\" class=\"x\" aria-label=\"先不要\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6.5 6.5l11 11M17.5 6.5l-11 11\"/></svg></button>";
     el.addEventListener("click", function (e) {
       var b = e.target.closest && e.target.closest("button");
       if (!b) return;

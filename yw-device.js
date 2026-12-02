@@ -164,7 +164,7 @@
       t["screen.watch"] = C("setup", "妳開始後，TA 每隔一陣子看一眼畫面，在小泡泡裡說一句；狀態列會一直顯示正在分享", { needs: ["screenCapture", "overlay", "notifications"] });
     } else if (os === "ios" && nat) {
       t["screen.capture"] = C("partial", "用分享選單、「捷徑」的截圖動作或背面輕點，把畫面給 TA", { needs: ["shortcuts"] });
-      t["screen.watch"] = C("setup", "從控制中心開始「螢幕廣播」，TA 每隔一陣子看一眼，用通知說一句", { needs: ["broadcast"], note: "要 App 帶廣播擴充；要即時說話得讓這支手機直接用妳的模型金鑰（要妳同意）" });
+      t["screen.watch"] = C("setup", "從控制中心開始「螢幕廣播」，TA 每隔一陣子看一眼，看完回到餘溫一次說給妳聽", { needs: ["broadcast"], note: "要 App 帶廣播擴充" });
     } else if (os === "ios") {
       t["screen.capture"] = C("partial", info.device === "tablet" ? "用輔助觸控跑捷徑截圖，送進收件匣；或從相簿選" : "背面輕點跑捷徑截圖，送進收件匣；或從相簿選", { needs: ["shortcuts", "inbox"] });
       t["screen.watch"] = C("partial", info.device === "tablet" ? "分割畫面：一邊看、一邊開餘溫，截圖送進來 TA 就回" : "看的時候截圖送進收件匣，回到餘溫 TA 就會說", { note: "網頁看不到別的 App 正在播什麼" });
@@ -461,15 +461,19 @@
       return nav.share({ title: args.title, text: args.text, url: args.url }).then(function () { return { ok: true }; }, function (e) { return fail(e && e.name === "AbortError" ? "cancel" : "error", "沒有分享出去"); });
     }
     // 用連結開 App：iPhone 走 URL scheme，Android Chrome 走 intent 連結；沒有就開網頁版。一定要在她點的那一下裡呼叫。
+    // 網頁版一律開新分頁（不能把整個餘溫換成那個網站）；intent 連結不帶 browser_fallback_url（沒裝時 Chrome 會去 Play 商店，不會把這一頁換掉）
     function openByLink(args) {
       var app = appById(args && args.id);
       if (!app) return Promise.resolve(fail("unsupported", "不認得這個 App"));
-      var inf = getInfo(), href = "";
+      var inf = getInfo(), href = "", web = "";
       if (inf.os === "ios" && app.ios && app.ios.scheme) href = app.ios.scheme;
-      else if (inf.os === "android" && app.android && app.android.pkg) {
-        var fb = app.web ? ";S.browser_fallback_url=" + encodeURIComponent(app.web) : "";
-        href = app.android.scheme ? "intent://#Intent;scheme=" + app.android.scheme + ";package=" + app.android.pkg + fb + ";end" : (app.web ? app.web : "");
-      } else href = app.web || "";
+      else if (inf.os === "android" && app.android && app.android.pkg && app.android.scheme) href = "intent://#Intent;scheme=" + app.android.scheme + ";package=" + app.android.pkg + ";end";
+      else web = app.web || "";
+      if (web) {
+        var w = null;
+        try { w = env.open ? env.open(web, "_blank", "noopener") : null; } catch (e) { w = null; }
+        return Promise.resolve({ ok: true, text: "在新的分頁打開了「" + app.name + "」的網頁版", via: "web", web: web });
+      }
       if (!href) return Promise.resolve(fail("unsupported", "這台裝置開不了「" + app.name + "」"));
       try { env.location.href = href; } catch (e) { return Promise.resolve(fail("error", "打不開「" + app.name + "」")); }
       return Promise.resolve({ ok: true, text: "已請系統打開「" + app.name + "」", via: "link", unverified: true });
@@ -551,7 +555,7 @@
     }
     function nativeCall(name, fn, args) {
       var p = nativePlugin(name);
-      if (!p || typeof p[fn] !== "function") return Promise.resolve(fail("unsupported", "這一版 App 還沒有這個功能，請更新 App"));
+      if (!p || typeof p[fn] !== "function") return Promise.resolve(fail("unsupported", "這一版 App 還沒有這個功能，請更新 App（「設定 → 這台手機」有怎麼更新）"));
       return Promise.resolve().then(function () { return p[fn](args || {}); }).then(function (r) {
         r = r && typeof r === "object" ? r : {};
         if (r.ok === undefined) r.ok = true;

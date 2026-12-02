@@ -1,5 +1,6 @@
 /* 這台手機（os/Device.html）：跟設定頁同一套深夜藍玻璃（ai.css＋phone-theme.css），這裡只放這一頁自己的東西。
-   主角是畫面最上面那支「這台裝置」：螢幕裡 14 個小燈＝14 件事，實心＝能用、空心圈＝要先設定、半圈＝只做得到一部分、小點＝做不到。 */
+   主角是畫面最上面那支「這台裝置」：螢幕裡 14 個小燈＝14 件事，實心＝能用、空心圈＝要先設定、半圈＝只做得到一部分、
+   虛線圈＝這一版還沒做、點線圈＝還不確定、小點＝做不到。 */
 #airoot.dv { --glow: var(--accent, #8FB8FF); --ease: cubic-bezier(.22, 1, .36, 1); --line2: rgba(190, 215, 255, .2); }
 #airoot.dv .scroll { padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px)); scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 #airoot.dv .scroll::-webkit-scrollbar { display: none; }
@@ -21,7 +22,9 @@
 .dv-l.partial { fill: none; stroke: var(--glow); stroke-width: 1.1; }
 .dv-l.half { fill: var(--glow); opacity: .75; }
 .dv-l.later { fill: none; stroke: var(--sub); stroke-width: 1; stroke-dasharray: 1.6 1.6; opacity: .8; }
+.dv-l.unk { fill: none; stroke: var(--sub); stroke-width: 1; stroke-dasharray: .5 1.7; stroke-linecap: round; opacity: .85; }
 .dv-l.no { fill: var(--dim); opacity: .55; }
+#airoot.dv .btn { min-height: 46px; }
 .dv-in .dv-l { animation: dvLight .5s var(--ease) both; animation-delay: calc(var(--i) * 18ms + 120ms); }
 @keyframes dvLight { from { opacity: 0; transform: scale(.4); } }
 
@@ -87,8 +90,22 @@
 .dv-row .t small { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.6; color: var(--sub); overflow-wrap: anywhere; }
 .dv-row .t small.nd { color: var(--dim); }
 .dv-row .t small.nt { color: var(--dim); }
-.dv-row .go { flex: none; align-self: center; min-height: 36px; padding: 0 12px; border-radius: 18px; font-size: 12.5px; font-weight: 700; color: var(--glow); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--glow) 40%, transparent); position: relative; }
-.dv-row .go::after { content: ""; position: absolute; inset: -5px -2px; }
+.dv-row .t small.pv { color: var(--dim); }
+.dv-row > .sw { align-self: flex-start; margin-top: 2px; }
+.ra { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.go { flex: none; min-height: 44px; padding: 0 14px; border-radius: 22px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 700; color: var(--glow); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--glow) 40%, transparent); position: relative; }
+
+/* 全部暫停：比每一項高一層的總開關（帶一點警示的細框）；暫停時下面整張表降下來 */
+.dv-pause { display: flex; align-items: center; gap: 12px; min-height: 64px; margin: 0 0 4px; padding: 10px 16px; border-radius: 22px; background: rgba(255, 193, 94, .045); box-shadow: inset 0 0 0 1px rgba(255, 193, 94, .22); }
+.dv-pause .ic { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1px rgba(255, 210, 150, .38); }
+.dv-pause .ic svg { width: 16px; height: 16px; fill: none; stroke: #FFD9A0; stroke-width: 1.8; stroke-linecap: round; }
+.dv-pause .t { flex: 1; min-width: 0; }
+.dv-pause b { display: block; font-size: 14.5px; font-weight: 750; }
+.dv-pause small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.5; color: var(--sub); }
+.dv-pause.on { background: rgba(255, 193, 94, .1); box-shadow: inset 0 0 0 1px rgba(255, 193, 94, .5); }
+.dv-pause.on small { color: #FFD9A0; }
+.dv-list { transition: opacity .25s var(--ease); }
+.dv-list.paused { opacity: .45; }
 details.dv-no { margin-top: 10px; }
 details.dv-no > summary { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 4px; list-style: none; cursor: pointer; font-size: 13px; font-weight: 700; color: var(--sub); }
 details.dv-no > summary::-webkit-details-marker { display: none; }
@@ -107,12 +124,14 @@ details.dv-no .gc .dv-row .t b { color: var(--sub); }
 .dv-inst p { margin: 6px 0 0; font-size: 13px; line-height: 1.75; color: var(--sub); }
 .dv-inst .ok { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; }
 .dv-inst .ok svg { width: 22px; height: 22px; fill: none; stroke: var(--glow); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.dv-inst .ok .ver { margin-left: auto; font-size: 12px; font-weight: 650; color: var(--sub); font-variant-numeric: tabular-nums; }
+.dv-inst .lnk { display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; font-size: 13.5px; font-weight: 700; color: var(--glow); text-decoration: none; }
 .dv-apps { margin-top: 12px; display: grid; gap: 10px; }
 .dv-app { display: grid; grid-template-columns: 30px 1fr; gap: 12px; padding: 13px 14px; border-radius: 18px; background: rgba(255, 255, 255, .035); box-shadow: inset 0 0 0 1px var(--line); }
 .dv-app svg { width: 26px; height: 26px; fill: none; stroke: var(--sub); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; margin-top: 2px; }
 .dv-app b { display: block; font-size: 14px; }
 .dv-app span { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.65; color: var(--sub); }
-.dv-app a { display: inline-flex; align-items: center; min-height: 40px; margin-top: 6px; font-size: 13px; font-weight: 700; color: var(--glow); text-decoration: none; }
+.dv-app a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; font-size: 13.5px; font-weight: 700; color: var(--glow); text-decoration: none; }
 
 /* ---------- 捷徑入口、紀錄 ---------- */
 .dv-link { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 16px; text-align: left; }
@@ -128,8 +147,56 @@ details.dv-no .gc .dv-row .t b { color: var(--sub); }
 .dv-foot { display: flex; gap: 8px; margin: 12px 0 0; }
 .dv-foot .btn { flex: 1; }
 
-#airoot.dv .toast { bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
+/* ---------- Android App 版的小面板（由下往上） ---------- */
+.dv-sheet { position: absolute; inset: 0; z-index: 40; }
+.dv-sheet[hidden] { display: none; }
+.dv-scrim { position: absolute; inset: 0; background: rgba(4, 7, 14, .55); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); opacity: 0; transition: opacity .3s var(--ease); }
+.dv-pan { position: absolute; left: 0; right: 0; bottom: 0; max-height: 86%; display: flex; flex-direction: column; border-radius: 28px 28px 0 0;
+  background: linear-gradient(180deg, rgba(30, 40, 72, .9), rgba(14, 20, 40, .96)); -webkit-backdrop-filter: blur(30px) saturate(130%); backdrop-filter: blur(30px) saturate(130%);
+  box-shadow: inset 0 0 0 1px var(--line2), inset 0 1px 0 rgba(255, 255, 255, .1), 0 -20px 50px -20px rgba(0, 0, 0, .8); transform: translateY(104%); transition: transform .42s cubic-bezier(.32, .72, 0, 1); }
+.dv-sheet.on .dv-scrim { opacity: 1; }
+.dv-sheet.on .dv-pan { transform: none; }
+.dv-pan header { display: flex; align-items: center; gap: 10px; padding: 14px 12px 6px 20px; }
+.dv-pan header h3 { flex: 1; margin: 0; font: 600 17px/1.4 var(--serif); letter-spacing: .06em; }
+.dv-pan .x { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; }
+.dv-pan .x svg { width: 18px; height: 18px; fill: none; stroke: var(--sub); stroke-width: 1.6; stroke-linecap: round; }
+.dv-pbody { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 4px 20px calc(24px + env(safe-area-inset-bottom, 0px)); }
+.dv-pbody::-webkit-scrollbar { display: none; }
+.dv-pbody .lb { margin: 6px 2px 10px; font-size: 12.5px; font-weight: 700; color: var(--sub); letter-spacing: .04em; }
+.dv-pbody .lb.top { margin-top: 22px; }
+.dv-pbody .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.dv-pbody .chip { min-height: 44px; padding: 0 14px; border-radius: 22px; font-size: 13.5px; font-weight: 650; color: var(--sub); background: transparent; box-shadow: inset 0 0 0 1px var(--line); transition: color .2s, background .2s, box-shadow .2s; }
+.dv-pbody .chip.on { color: var(--ink); background: color-mix(in srgb, var(--glow) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--glow) 60%, transparent); }
+.dv-pbody .dv-sw { margin-top: 14px; }
+.dv-pnote { padding: 14px 16px; border-radius: 18px; background: rgba(255, 255, 255, .035); box-shadow: inset 0 0 0 1px var(--line); }
+.dv-pnote p { margin: 0 0 12px; font-size: 13px; line-height: 1.7; color: var(--sub); }
+.dv-pnote .btn { width: 100%; }
+.dv-nl { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.dv-nl li { padding: 12px 14px; border-radius: 18px; background: rgba(255, 255, 255, .035); box-shadow: inset 0 0 0 1px var(--line); }
+.dv-nl .m { display: flex; gap: 8px; margin: 0; font-size: 11.5px; color: var(--dim); }
+.dv-nl .m b { color: var(--sub); font-weight: 700; }
+.dv-nl .tt { margin: 4px 0 0; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.dv-nl .tx { margin: 2px 0 0; font-size: 13.5px; line-height: 1.6; color: var(--ink); opacity: .9; overflow-wrap: anywhere; }
+.dv-rl { display: block; margin-top: 12px; }
+.dv-rl span { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 700; color: var(--sub); }
+.dv-rl textarea { width: 100%; box-sizing: border-box; min-height: 88px; padding: 12px 14px; border-radius: 16px; border: 0; resize: vertical; font: 16px/1.5 var(--sans, -apple-system, sans-serif); color: var(--ink); background: rgba(4, 8, 20, .5); box-shadow: inset 0 0 0 1px var(--line2); }
+.dv-rl textarea:focus-visible { outline: 2px solid var(--glow); outline-offset: 2px; }
+.dv-rc { margin-top: 12px; }
+.dv-rc p { margin: 0; font-size: 12.5px; color: var(--sub); }
+.dv-rc blockquote { margin: 8px 0 0; padding: 10px 14px; border-radius: 14px; font-size: 14px; line-height: 1.6; background: color-mix(in srgb, var(--glow) 10%, transparent); box-shadow: inset 2px 0 0 var(--glow); overflow-wrap: anywhere; }
+.dv-ul { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.dv-ul li { display: grid; grid-template-columns: 88px 1fr auto; gap: 12px; align-items: center; font-size: 13.5px; }
+.dv-ul li span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dv-ul li i { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .06); position: relative; overflow: hidden; }
+.dv-ul li i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w); border-radius: 3px; background: linear-gradient(90deg, color-mix(in srgb, var(--glow) 55%, transparent), var(--glow)); }
+.dv-ul li b { font: 400 17px/1 "WarmthLatin", "Cormorant Garamond", Georgia, serif; font-variant-numeric: lining-nums tabular-nums; min-width: 3ch; text-align: right; }
+.dv-ul li b small { font: 600 11px/1 var(--sans, sans-serif); color: var(--sub); }
+
+#airoot.dv .toast { bottom: calc(28px + env(safe-area-inset-bottom, 0px)); z-index: 60; }
 @media (prefers-reduced-motion: reduce) {
   .dv-in .dv-l { animation: none; }
   details.dv-no > summary svg.chev { transition: none; }
+  .dv-pan { transition: none; }
+  .dv-scrim, .dv-list { transition: opacity .16s; }
+  .dv-pbody .chip { transition: none; }
 }

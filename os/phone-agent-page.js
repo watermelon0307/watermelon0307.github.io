@@ -42,7 +42,7 @@
     var names = state.chars.filter(function (c) { var p = S.chars[c.id]; return p && (p.operate || p.lock); }).map(function (c) { return c.name; });
     h += '<section class="phero">' +
       '<h2>讓 TA 幫你照顧手機</h2>' +
-      '<p>這裡控制的是<b>餘溫裡的手機</b>，不會碰到你真的手機。全部預設關閉，每位角色分開授權，隨時可以關掉。</p>' +
+      '<p>這裡控制的是<b>餘溫裡的手機</b>，不會碰到你真的手機。唯一的例外是「打開手機上的 App」：要你在「設定 › 這台手機」打開才會出現，而且每次都要你按「打開」。全部預設關閉，每位角色分開授權，隨時可以關掉。</p>' +
       '<svg class="pdraw" viewBox="0 0 342 74" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 62c28 0 36-34 62-34s30 22 54 22 26-30 52-30 22 24 50 24 30-20 56-20 22 10 38 10" opacity=".55"/><rect x="238" y="12" width="34" height="54" rx="8"/><path d="M249 18h12M255 56h.01"/><circle cx="62" cy="30" r="9"/><path d="M62 39v8M52 62c2-9 8-14 10-14s8 5 10 14" /></svg>' +
       '<p class="pnow">' + (names.length ? esc(names.join('、')) + ' 已經被你授權。' : '現在還沒有授權任何角色。') + (S.curfew.on ? '夜間門禁 ' + esc(S.curfew.from) + ' 起，' : '夜間門禁關閉，') + '今天鎖了 ' + today + '／' + S.lockPerDay + ' 次。</p>' +
       (S.lock ? '<div class="plocked"><span>手機正鎖著，' + esc(when(S.lock.until)) + ' 自動打開</span><button type="button" class="btn" data-pa="unlock">現在解鎖</button></div>' : '') +

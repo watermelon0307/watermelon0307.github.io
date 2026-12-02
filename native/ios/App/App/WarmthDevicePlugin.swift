@@ -220,7 +220,7 @@ public class WarmthDevicePlugin: CAPPlugin, CAPBridgedPlugin {
                     caps["screen.watch"] = self.cap(watching ? "yes" : "setup",
                                                     watching ? "正在一起看" : "從這裡或控制中心開始「螢幕廣播」，TA 每隔一陣子看一眼畫面",
                                                     needs: ["broadcast"],
-                                                    note: live ? "TA 會用通知說一句（直接用妳的模型金鑰，妳同意過）" : "看完回到餘溫，TA 一次說給妳聽；想邊看邊聽 TA 說，要先同意讓這支手機直接用妳的模型金鑰")
+                                                    note: live ? "TA 會用通知說一句（直接用妳的模型金鑰，妳同意過）" : "看完回到餘溫，TA 一次說給妳聽")
                 } else {
                     caps["screen.watch"] = self.cap("no", "", note: hasCast ? noGroup : freeNote + "；可以改用分享連結或截圖")
                 }
@@ -246,6 +246,8 @@ public class WarmthDevicePlugin: CAPPlugin, CAPBridgedPlugin {
                     "notifications": perm,
                     "live": live,
                     "watching": watching,
+                    "appVersion": (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "",
+                    "build": (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "",
                 ]
                 call.resolve(["caps": caps, "ios": ios])
             }
