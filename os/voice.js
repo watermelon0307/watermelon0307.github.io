@@ -361,7 +361,8 @@
   // ============================================================
   function castRow(c, i) {
     var v = voiceOf(c), why = fallbackWhy(v);
-    var sub = why ? '<small class="warn">' + I.alert + '<span>先用裝置的聲音代替</span></small>' : '<small><span>' + esc(voiceLabel(c, v)) + '</span></small>';
+    var own = (v.provider || 'browser') !== 'browser';   // 有自己的（雲端）聲音：名字前面一個小聲波，一眼分得出來
+    var sub = why ? '<small class="warn">' + I.alert + '<span>先用裝置的聲音代替</span></small>' : '<small' + (own ? ' class="own"' : '') + '>' + (own ? I.wave : '') + '<span>' + esc(voiceLabel(c, v)) + '</span></small>';
     return '<div class="vc" data-speak="hub:' + i + '"><button type="button" class="vc-main" data-act="char" data-i="' + i + '" aria-label="' + esc(c.name) + '的聲音：' + esc(why ? '先用裝置的聲音代替' : voiceLabel(c, v)) + '">' + avatar(c, '', 'hub:' + i) +
       '<span class="t"><b>' + esc(c.name) + '</b>' + sub + '</span>' + I.chev + '</button>' + playBtn('hub:' + i, '試聽' + c.name + '的聲音') + '</div>';
   }
