@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>餘溫</title>
+<style>
+  :root { --bg: #070d1f; --ink: #E8EDF6; --sub: #9AAAC3; --glow: #AEC8F5; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: -apple-system, "PingFang TC", "Noto Sans TC", system-ui, sans-serif; }
+  main { min-height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: max(24px, env(safe-area-inset-top)) 28px max(32px, env(safe-area-inset-bottom)); }
+  h1 { margin: 0; font-family: "Songti TC", "Noto Serif TC", serif; font-weight: 500; font-size: 26px; letter-spacing: .02em; }
+  p { margin: 0; font-size: 15px; line-height: 1.8; color: var(--sub); }
+  button { align-self: flex-start; min-height: 48px; margin-top: 10px; padding: 0 22px; border: 0; border-radius: 24px; font: inherit; font-size: 15px; font-weight: 700; color: #0b1226; background: var(--glow); }
+  button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>現在連不上餘溫</h1>
+  <p>App 版每次都會打開最新的餘溫，所以需要網路。連上 Wi-Fi 或行動網路之後再試一次；妳的聊天和設定都還在這支手機裡。</p>
+  <button type="button" id="retry">再試一次</button>
+</main>
+<script>
+  document.getElementById('retry').addEventListener('click', function () { location.href = 'https://watermelon0307.github.io/'; });
+  window.addEventListener('online', function () { location.href = 'https://watermelon0307.github.io/'; });
+</script>
+</body>
+</html>

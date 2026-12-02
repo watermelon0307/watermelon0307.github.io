@@ -1,0 +1,109 @@
+# 餘溫 Android App：建 APK（GitHub 的 Ubuntu 機器已經裝好 Android SDK，這個倉庫的工作機器下載不到 SDK）
+# - 推到 wt-app 或 main、而且動到 native/ 或這個檔時才建（網站本身的更新不用重建：App 每次打開都載入線上網站）
+# - 每次都上傳成 Actions 的 artifact（要登入 GitHub 才能下載，是 zip）
+# - main 另外更新一個「android-latest」預先發行版，手機瀏覽器直接點就能下載 .apk
+# - 簽章：倉庫 Secrets 有 ANDROID_KEYSTORE_BASE64 等四項就建正式簽章的 release 版；沒有就建 debug 版，
+#   debug 簽章存在 Actions 快取裡（7 天沒建會被清掉，之後的新版要先解除安裝舊版才裝得上——裝之前先在餘溫「設定 → 備份到檔案」）
+# - 不會影響 GitHub Pages：Pages 是「從分支部署」，跟這個 workflow 無關
+name: Android APK
+
+on:
+  push:
+    branches: [wt-app, main]
+    paths:
+      - "native/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: native
+    env:
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: 安裝套件
+        run: npm ci --no-audit --no-fund
+
+      - name: 沒有 Android 專案就先用範本產生（android 建置者提交 native/android 之後就用提交的）
+        run: |
+          if [ ! -d android ]; then npx cap add android; fi
+          npx cap sync android
+
+      - name: debug 簽章（固定用同一把，更新才裝得上）
+        if: env.HAS_KEYSTORE != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: warmth-android-debug-keystore-v1
+
+      - name: 正式簽章（從倉庫 Secrets 還原，不寫進倉庫）
+        if: env.HAS_KEYSTORE == 'true'
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/warmth-release.jks"
+
+      - name: 建 APK
+        working-directory: native/android
+        env:
+          WARMTH_KEYSTORE: ${{ runner.temp }}/warmth-release.jks
+          WARMTH_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          WARMTH_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          WARMTH_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          if [ "$HAS_KEYSTORE" = "true" ]; then
+            ./gradlew --no-daemon assembleRelease \
+              -Pandroid.injected.signing.store.file="$WARMTH_KEYSTORE" \
+              -Pandroid.injected.signing.store.password="$WARMTH_KEYSTORE_PASSWORD" \
+              -Pandroid.injected.signing.key.alias="$WARMTH_KEY_ALIAS" \
+              -Pandroid.injected.signing.key.password="$WARMTH_KEY_PASSWORD"
+            cp app/build/outputs/apk/release/*.apk "$RUNNER_TEMP/warmth.apk"
+          else
+            ./gradlew --no-daemon assembleDebug
+            cp app/build/outputs/apk/debug/*.apk "$RUNNER_TEMP/warmth.apk"
+          fi
+          ls -l "$RUNNER_TEMP/warmth.apk"
+
+      - name: 上傳成 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: warmth-android-${{ github.ref_name }}-${{ github.run_number }}
+          path: ${{ runner.temp }}/warmth.apk
+          retention-days: 30
+
+      - name: 更新「android-latest」預先發行版（只有 main）
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp "$RUNNER_TEMP/warmth.apk" "$RUNNER_TEMP/warmth-android.apk"
+          NOTES="餘溫 Android App（第 ${{ github.run_number }} 次建置，${GITHUB_SHA::7}）。用手機瀏覽器下載 warmth-android.apk，允許「安裝未知應用程式」後安裝。純鴻蒙（HarmonyOS NEXT）裝不了 APK，請用網頁版。"
+          if gh release view android-latest >/dev/null 2>&1; then
+            gh release upload android-latest "$RUNNER_TEMP/warmth-android.apk" --clobber
+            gh release edit android-latest --notes "$NOTES"
+          else
+            gh release create android-latest "$RUNNER_TEMP/warmth-android.apk" --prerelease --target "$GITHUB_SHA" --title "餘溫 Android（最新）" --notes "$NOTES"
+          fi

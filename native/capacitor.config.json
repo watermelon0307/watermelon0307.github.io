@@ -1,0 +1,23 @@
+{
+  "appId": "io.github.watermelon0307.warmth",
+  "appName": "餘溫",
+  "webDir": "www",
+  "server": {
+    "url": "https://watermelon0307.github.io/",
+    "errorPath": "offline.html",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": false
+  },
+  "ios": {
+    "contentInset": "never",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "plugins": {
+    "CapacitorHttp": { "enabled": false },
+    "CapacitorCookies": { "enabled": false },
+    "LocalNotifications": { "iconColor": "#AEC8F5" }
+  }
+}

@@ -1,0 +1,91 @@
+# 餘溫 iPhone App：在 GitHub 的 macOS 機器上建「未簽名」的 .ipa 與 .xcarchive，證明編譯得過
+# - 這個倉庫的工作機器不能跑 Xcode，所以 iOS 一律在這裡建
+# - 簽名與安裝靠她自己的 Apple 帳號（AltStore／SideStore／Sideloadly 會用她的 Apple ID 重新簽名；
+#   付費帳號走 TestFlight 時，ios 建置者會另外加一個要 Secrets 的工作）
+# - 推到 wt-app 或 main、而且動到 native/ 或這個檔時才建；main 另外更新「ios-latest」預先發行版
+# - 不會影響 GitHub Pages
+name: iOS build (unsigned)
+
+on:
+  push:
+    branches: [wt-app, main]
+    paths:
+      - "native/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+
+      - name: 安裝套件
+        run: npm ci --no-audit --no-fund
+
+      - name: 沒有 iOS 專案就先用範本產生（ios 建置者提交 native/ios 之後就用提交的）
+        run: |
+          if [ ! -d ios ]; then npx cap add ios; fi
+          npx cap sync ios
+
+      - name: Xcode 版本
+        run: xcodebuild -version
+
+      - name: 封存（不簽名）
+        run: |
+          xcodebuild archive \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/Warmth.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            | tail -n 40
+          test -d "$RUNNER_TEMP/Warmth.xcarchive/Products/Applications/App.app"
+
+      - name: 打包成未簽名的 .ipa
+        run: |
+          cd "$RUNNER_TEMP"
+          rm -rf Payload && mkdir Payload
+          cp -R Warmth.xcarchive/Products/Applications/App.app Payload/
+          zip -qry warmth-ios-unsigned.ipa Payload
+          ditto -c -k --keepParent Warmth.xcarchive warmth-ios.xcarchive.zip
+          ls -l warmth-ios-unsigned.ipa warmth-ios.xcarchive.zip
+
+      - name: 上傳成 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: warmth-ios-${{ github.ref_name }}-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/warmth-ios-unsigned.ipa
+            ${{ runner.temp }}/warmth-ios.xcarchive.zip
+          retention-days: 30
+
+      - name: 更新「ios-latest」預先發行版（只有 main）
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="餘溫 iPhone App 未簽名版（第 ${{ github.run_number }} 次建置，${GITHUB_SHA::7}）。不能直接安裝：用 AltStore、SideStore 或 Sideloadly 以妳的 Apple ID 簽名後安裝。"
+          if gh release view ios-latest >/dev/null 2>&1; then
+            gh release upload ios-latest "$RUNNER_TEMP/warmth-ios-unsigned.ipa" --clobber
+            gh release edit ios-latest --notes "$NOTES"
+          else
+            gh release create ios-latest "$RUNNER_TEMP/warmth-ios-unsigned.ipa" --prerelease --target "$GITHUB_SHA" --title "餘溫 iPhone（未簽名，最新）" --notes "$NOTES"
+          fi

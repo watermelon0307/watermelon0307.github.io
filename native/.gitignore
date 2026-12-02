@@ -1,0 +1,6 @@
+node_modules/
+# 原生專案各自的建置產物（android／ios 資料夾裡另有 Capacitor 產生的 .gitignore）
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
