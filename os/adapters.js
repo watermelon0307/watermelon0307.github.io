@@ -561,14 +561,14 @@
       var t = (b.querySelector('.rt') || {}).textContent || '';
       if (/^備份到檔案/.test(t)) { e.preventDefault(); e.stopPropagation(); backup(); return; }
       if (/^從備份還原/.test(t)) { e.preventDefault(); e.stopPropagation(); restore(); return; }
-      if (/^AI 與語音/.test(t)) { e.preventDefault(); e.stopPropagation(); W.go('AI.html', b); return; }
+      if (/^AI (服務|與語音)/.test(t)) { e.preventDefault(); e.stopPropagation(); W.go('AI.html', b); return; }
       var map = [[/^外部服務/, '#/me/mcp'], [/^連線診斷/, '#/me/diagnostics']];
       for (var i = 0; i < map.length; i++) {
         if (map[i][0].test(t)) { e.preventDefault(); e.stopPropagation(); W.openApp(map[i][1]); return; }
       }
     }, true);
 
-    // 「AI 與語音」那一列的說明：換成真的預設服務與聲音設定（原型顯示的是本機假資料）
+    // 「AI 服務」那一列的說明：換成真的預設服務（原型顯示的是本機假資料）。聲音的設定在「聲音與通話」（Voice.html）
     if (W.live && inst && typeof inst.renderVals === 'function') {
       var aiRow = null;
       var origVals = inst.renderVals;

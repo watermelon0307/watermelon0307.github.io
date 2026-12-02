@@ -248,7 +248,7 @@
   }
   // 有沒有接上真的模型（沒有的話後端回的是固定的示範內容，不是歌）
   function hasAI() { return apiJson('/api/providers').then(function (j) { return !j || !Array.isArray(j.providers) || j.providers.length > 0; }, function () { return true; }); }
-  var NOTE_NOAI = '還沒有接上 AI，所以這首是現成的示範歌。到「設定 → AI 與語音」接上模型之後，TA 會照主題自己寫。';
+  var NOTE_NOAI = '還沒有接上 AI，所以這首是現成的示範歌。到「設定 → AI 服務」接上模型之後，TA 會照主題自己寫。';
   function demoResult(theme, quick, why) {
     return { song: demoSong(theme, quick), source: 'demo', why: why ? 'fail' : 'noai', note: why ? 'AI 這次沒有寫出歌，先唱一首示範歌。原因：' + String(why).split(/[。\n]/)[0].slice(0, 60) + '。' : NOTE_NOAI };
   }
@@ -594,9 +594,9 @@
   function whyHum(fail, voice) {
     var name = VOICE_NAME[voice && voice.provider] || '雲端語音';
     if (!fail) return { why: 'failed', warn: '雲端語音這次沒有成功，先唱哼唱版。' };
-    if (fail.none) return { why: 'nokey', warn: 'TA 的聲音用的是 ' + name + '，這台裝置還沒填好它的金鑰和聲音，先哼給你聽。到「設定 → 語音」補上，就能聽 TA 自己的聲音唱。' };
+    if (fail.none) return { why: 'nokey', warn: 'TA 的聲音用的是 ' + name + '，這台裝置還沒連上它，先哼給你聽。到「設定 → 聲音與通話」連上聲音服務、替 TA 挑好聲音，就能聽 TA 自己的聲音唱。' };
     if (fail.status === 429) return { why: 'ratelimit', warn: name + ' 這會兒太忙，先哼給你聽。等一下再請 TA 唱一次。' };
-    if (fail.status === 401 || fail.status === 403) return { why: 'auth', warn: name + ' 不接受這把金鑰（可能填錯，或額度用完了），先哼給你聽。到「設定 → AI 與語音」檢查一下。' };
+    if (fail.status === 401 || fail.status === 403) return { why: 'auth', warn: name + ' 不接受這把金鑰（可能填錯，或額度用完了），先哼給你聽。到「設定 → 聲音與通話 → 聲音服務」檢查一下。' };
     return { why: 'failed', warn: name + (fail.status > 0 ? ' 這次沒有成功' : ' 這次連不上') + '，先哼給你聽。' };
   }
   /** 錄好每個字。回傳 { mode:'voice', map:{ '行:第幾個字': { x, info } }, voiceMid, requests } 或 { mode:'hum', why, warn } */
@@ -794,7 +794,7 @@
       h += '<div class="yws-body"><p class="yws-lead">想聽 TA 唱什麼？TA 會寫一首新的短歌，用' + (S.cloud ? '<b>自己的聲音</b>' : '<b>哼唱</b>') + '唱給你聽。</p>' +
         '<div class="yws-chips" role="group" aria-label="主題">' + THEMES.map(function (t, i) { return '<button type="button" class="yws-chip" data-y="theme" data-i="' + i + '" aria-pressed="' + (S.themeI === i) + '">' + esc(t[0]) + '</button>'; }).join('') + '</div>' +
         '<label class="yws-fld"><span>想補充的話（選填）</span><input type="text" maxlength="60" data-y="extra" placeholder="例如：今天考試考完了" value="' + esc(S.extra || '') + '"></label>' +
-        (S.cloud ? '' : '<p class="yws-note">TA 目前用瀏覽器朗讀，唱出來會是「哼唱版」。到「設定 → 語音」替 TA 選雲端聲音，就能聽 TA 用自己的聲音唱。</p>') +
+        (S.cloud ? '' : '<p class="yws-note">TA 目前用瀏覽器朗讀，唱出來會是「哼唱版」。到「設定 → 聲音與通話」替 TA 挑一個雲端聲音，就能聽 TA 用自己的聲音唱。</p>') +
         '<button type="button" class="yws-go" data-y="go">請 TA 唱</button>';
       if (S.lib && S.lib.length) h += '<h4 class="yws-sub">TA 唱過的歌<em>' + S.lib.length + '</em></h4><div class="yws-lib">' + S.lib.slice(0, 12).map(function (s) {
         return '<button type="button" class="yws-libi" data-y="replay" data-id="' + esc(s.id) + '"><b>' + esc(s.title) + '</b><span>' + (s.mode === 'voice' ? 'TA 的聲音' : '哼唱版') + ' · ' + new Date(s.createdAt).toLocaleDateString() + '</span></button>';

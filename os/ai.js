@@ -1,4 +1,4 @@
-/* AI 與語音（WARMTH OS）
+/* AI 服務（WARMTH OS；原本叫「AI 與語音」，聲音的設定已經搬到「聲音與通話」）
    對話模型：從服務商清單挑，先測試連線，成功才存進 App 後端（/api/providers）。
    DeepSeek：官方 API 只剩 V4 Pro（deepseek-v4-pro）與 V4.1 Flash（deepseek-flash）；
    舊的 deepseek-chat、deepseek-reasoner 已在 2026/7/24 停用，清單裡不再出現，存著的設定會提示換掉。

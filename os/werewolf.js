@@ -1573,7 +1573,7 @@
     if (MIC.mode === 'on' && (MIC.rec || MIC.stop)) { micPaint(); return; }
     if (!window.isSecureContext) { toast(micHint('insecure'), 3800); return; }
     var Y = sttCloud();
-    if (!Y && !SR) { toast(micHint('unsupported') + ' 可以到「設定 → 語音」改用雲端辨識，或直接打字。', 4400); return; }
+    if (!Y && !SR) { toast(micHint('unsupported') + ' 可以到「設定 → 聲音與通話 → 麥克風與聽寫」改用雲端聽寫，或直接打字。', 4400); return; }
     micStop(); MIC.mode = 'on'; MIC.fail = 0; MIC.pend = 0;
     var gen = MIC.gen;
     if (el && document.activeElement === el) el.blur();          // 收起鍵盤

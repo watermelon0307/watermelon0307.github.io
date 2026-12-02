@@ -939,7 +939,7 @@
     el.setAttribute("role", "group");
     el.setAttribute("aria-label", st === "prep" ? "TA 正在準備一首歌" + (song ? "《" + song.title + "》" : "") : st === "play" ? "TA 正在唱《" + song.title + "》，點一下可以打斷" : st === "tap" ? "歌準備好了" : "TA 唱了《" + (song ? song.title : "") + "》");
   }
-  /** 歌詞那一塊放在聲波正下方（「音色與唱歌」那顆的位置），疊在字幕上面 */
+  /** 歌詞那一塊放在聲波正下方，疊在字幕上面（唱歌時字幕區會留出它的高度：yw-call-monitor.css 的 .call.yc-song-on .subs） */
   function songPlace() {
     const el = G.panel, call = $(".call"), cv = call && $(".ywa-callviz canvas", call);
     if (!el || !cv) return;
@@ -964,7 +964,7 @@
     }
     if (G.on && S.phase === "sing") interrupt();               // 點歌詞也能打斷
   }
-  /** 畫面上的按鈕請 TA 唱（「音色與唱歌」裡的「請 TA 唱一首新歌」在通話中走這裡）：等於你說了一句想聽歌 */
+  /** 用程式請 TA 唱（一起聽面板的「請 TA 唱歌」在通話中走這裡；通話畫面本身沒有這顆按鈕，想聽歌用說的或打字）：等於你說了一句想聽歌 */
   function sing(text) {
     if (!S.id || !S.x) return false;
     unlock(); heard();

@@ -657,7 +657,7 @@
       if (ses) return;
       var Y = cloudSTT();
       if (!window.isSecureContext) { flash(hintText('insecure')); return; }
-      if (!SR && !Y) { flash(hintText('unsupported') + ' 也可以到「設定 → 語音」改用雲端辨識。'); return; }
+      if (!SR && !Y) { flash(hintText('unsupported') + ' 也可以到「設定 → 聲音與通話 → 麥克風與聽寫」改用雲端聽寫。'); return; }
       try { var TT = window.top; if (TT && TT.YWAudioUnlock) TT.YWAudioUnlock(); } catch (er) { /* 略過 */ }
       var who = inst.state.who;
       if (!convOf(who)) { flash('這段聊天還沒有接上'); return; }

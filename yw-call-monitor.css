@@ -36,10 +36,6 @@
 .ywa-callviz{width:min(300px,76vw);margin:18px auto 0;padding:0;border:0;text-align:center}
 .ywa-callviz canvas{width:100%;height:44px;display:block}
 .ywa-callviz-label,.ywa-asr-status{display:none}
-.ywa-sing-call{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin:8px auto 0;padding:0 16px;border:1px solid rgba(255,255,255,.2);border-radius:22px;background:transparent;color:rgba(255,255,255,.76);font-size:12.5px;letter-spacing:.08em;text-decoration:none;cursor:pointer;transition:border-color .18s ease,color .18s ease,background-color .18s ease,opacity .4s ease .12s,visibility 0s linear 0s}
-@media(hover:hover) and (pointer:fine){.ywa-sing-call:hover{border-color:rgba(255,255,255,.46);color:#fff}}
-.ywa-sing-call:active{background:rgba(255,255,255,.1)}
-.ywa-sing-call:focus-visible{outline:2px solid #fff;outline-offset:3px}
 
 /* 麥克風鍵：開著時外環輕輕呼吸，聽到你的聲音就跟著音量撐開 */
 .call.yc-on .ctrls>.row3:first-of-type>button.cbtn:first-of-type>.c{transition:box-shadow .16s ease-out,background-color .2s ease}
@@ -64,8 +60,8 @@
    字幕那一格在唱歌時稍微撐高一點（有過渡），歌詞不會壓到下面的按鈕 */
 .call.yc-on .top{position:relative}
 .call.yc-on .subs{transition:opacity .4s ease .12s,visibility 0s linear 0s,min-height .5s cubic-bezier(.2,.8,.2,1)}
-.call.yc-song-on .subs,.call.yc-song-on .ywa-sing-call{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .22s ease,visibility 0s linear .22s,min-height .5s cubic-bezier(.2,.8,.2,1)}
-.call.yc-song-on .subs{min-height:112px}
+.call.yc-song-on .subs{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .22s ease,visibility 0s linear .22s,min-height .5s cubic-bezier(.2,.8,.2,1)}
+.call.yc-song-on .subs{min-height:164px}
 .call.yc-on.yc-leave .subs{transition:opacity 3s linear}
 .yc-song{position:absolute;left:0;right:0;top:var(--yc-song-y,250px);z-index:1;width:min(340px,86vw);margin:0 auto;text-align:center;color:#fff;opacity:0;transform:translateY(8px);transition:opacity .42s ease,transform .5s cubic-bezier(.2,.8,.2,1);-webkit-tap-highlight-color:transparent}
 .yc-song.in{opacity:1;transform:none}
@@ -102,7 +98,7 @@
 
 @media(max-width:480px){.ywa-callviz{margin-top:12px}}
 @media(prefers-reduced-motion:reduce){
-  .yc-song,.yc-song-r,.yc-ln,.yc-song-b,.yc-song-t b,.yc-song-l,.call.yc-on .subs,.call.yc-song-on .subs,.ywa-sing-call,.call.yc-song-on .ywa-sing-call{transition:none;animation:none}
+  .yc-song,.yc-song-r,.yc-ln,.yc-song-b,.yc-song-t b,.yc-song-l,.call.yc-on .subs,.call.yc-song-on .subs{transition:none;animation:none}
   .yc-note,.yc-song-t i,.call.yc-sing .top>div:first-child::after,.call.yc-singing .top>div:first-child::before{animation:none}
   .call.yc-singing .top>div:first-child::after{transform:none}
   .yc-ln.on{font-size:20px}
