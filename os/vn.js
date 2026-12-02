@@ -1,11 +1,12 @@
 /* 餘溫 · 視覺小說模式（window.WarmthVN）
-   聊天室換一種呈現：全螢幕場景＋角色立繪＋底部對話框。對話框同時是輸入框——輪到你時，同一個框換成你的名牌，直接在裡面打字。
+   聊天室換一種呈現：全螢幕場景＋角色肖像／立繪＋底部對話框。對話框同時是輸入框——輪到你時，同一個框換成你的名牌，直接在裡面打字。
    原則（同 neon-galgame.js）：舞台只是呈現層。訊息、送出、打字中、記憶、AI、存檔都還是原本那一套：
      ・一對一：讀 Main 的 inst.state.threads／typing，送出呼叫 inst.send(文字)；長按選單、紅包、通話等照樣在一般聊天裡
      ・群聊：讀 group.js 的 GR.S.msgs／typing，送出呼叫 GR.send(文字)
      ・回檔＝聊天原本的「回溯」（POST /api/messages/:id/rollback），一定先確認；存檔＝這段對話裡的書籤（存在對話設定 vnSaves）
      ・角色語音照原本的「自動播放語音」開關（對話設定 autoVoice）；有雲端聲音的角色用 window.top.YWVoiceOut.speak
      ・戀愛／親密內容的門檻由後端照舊把關，這裡不經手任何判定
+   敘事語法：TA 訊息開頭或結尾的（動作）拆成旁白頁（不掛名牌），其餘是台詞頁（掛名牌）；設置裡可以關掉。
    每個聊天室各自記住開或關，也可以設成預設（localStorage warmth.vn.v1）。平板上可以把舞台撐滿整個畫面（只加一個 class 在外殼的視窗上）。 */
 (function () {
   'use strict';
@@ -20,6 +21,8 @@
   function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
   function hm(ts) { var d = new Date(ts || Date.now()); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); }
   function md(ts) { var d = new Date(ts || Date.now()); return (d.getMonth() + 1) + '月' + d.getDate() + '日'; }
+  function dayNo(ts) { var d = new Date(ts || 0); return d.getFullYear() * 400 + d.getMonth() * 32 + d.getDate(); }
+  function period(ts) { var h = new Date(ts).getHours(); return h >= 5 && h < 8 ? '清晨' : h < 12 && h >= 8 ? '上午' : h >= 12 && h < 16 ? '午後' : h >= 16 && h < 19 ? '黃昏' : '夜'; }
   function topWin() { try { return window.top; } catch (e) { return null; } }
   function hostFetch(path, init) { var h = W.host; return h && h.fetch ? h.fetch(path, init) : fetch(path, init); }
   function icon(d, cls) { return '<svg class="ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="' + d + '"/></svg>'; }
@@ -30,7 +33,8 @@
     close: 'M6 6l12 12M18 6 6 18', play: 'M8 5.5v13l10-6.5z', dots: 'M5 12h.01M12 12h.01M19 12h.01', plus: 'M12 5v14M5 12h14',
     story: 'M3.5 9.5h17v9.5h-17zM5.5 9.5V6.8h6.2v2.7M7 13.5h10M7 16.3h6',
     chat: 'M4 12a8 7 0 1 1 3.5 5.8L4 19l1-3.6A6.8 6.8 0 0 1 4 12z', rewind: 'M3.5 12a8.5 8.5 0 1 0 2.5-6M3.5 4.5V9H8', image: 'M4.5 5.5h15v13h-15zM8.5 10a1.5 1.5 0 1 0 0-.01M19.5 15l-4.5-4.5-7.5 8',
-    choice: 'M5 7h14M5 12h14M5 17h9', person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6'
+    choice: 'M5 7h14M5 12h14M5 17h9', person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6',
+    camera: 'M4 8.5h3l1.6-2.5h6.8L17 8.5h3v10H4zM12 16.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z'
   };
   var DOTS = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
   var CHEV = '<svg viewBox="0 0 8 12" aria-hidden="true"><path d="M1.5 1.5 6 6l-4.5 4.5"/></svg>';
@@ -42,19 +46,21 @@
     o = o && typeof o === 'object' ? o : {};
     var obj = function (x) { return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; };
     return {
-      def: o.def === true, on: obj(o.on), seen: obj(o.seen),
+      def: o.def === true, on: obj(o.on), seen: obj(o.seen), tip: obj(o.tip),
       speed: ['slow', 'mid', 'fast', 'now'].indexOf(o.speed) >= 0 ? o.speed : 'mid',
       dwell: ['short', 'mid', 'long'].indexOf(o.dwell) >= 0 ? o.dwell : 'mid',
       box: ['light', 'mid', 'dense'].indexOf(o.box) >= 0 ? o.box : 'mid',
       scene: ['auto', 'night', 'dusk', 'day', 'dawn'].indexOf(o.scene) >= 0 ? o.scene : 'auto',
-      wide: o.wide !== false, hint: o.hint === true
+      amb: ['off', 'low', 'mid'].indexOf(o.amb) >= 0 ? o.amb : 'off',
+      wide: o.wide !== false, hint: o.hint === true, split: o.split !== false, raw: o.raw === true
     };
   }
   function setPrefs(fn) { var p = prefs(); fn(p); try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) { /* 空間不夠就算了 */ } return p; }
   function isOn(convId) { var p = prefs(); return convId && Object.prototype.hasOwnProperty.call(p.on, convId) ? !!p.on[convId] : p.def; }
-  var SPEED = { slow: 62, mid: 36, fast: 18, now: 0 }, DWELL = { short: 0.7, mid: 1, long: 1.5 }, BOXA = { light: 0.6, mid: 0.8, dense: 0.92 };
+  var SPEED = { slow: 62, mid: 36, fast: 18, now: 0 }, DWELL = { short: 0.7, mid: 1, long: 1.5 }, BOXA = { light: 0.76, mid: 0.9, dense: 0.96 }, AMB = { off: 0, low: 0.22, mid: 0.45 };
+  var MINE_MS = 1600;   // 自己說的話至少停留這麼久（或等你點一下）
 
-  // ---------- 載入：樣式一開始就要（群聊標題列的切換鈕），美術等第一次進舞台再載 ----------
+  // ---------- 載入：樣式一開始就要（群聊標題列的切換鈕、一對一的快捷鈕），美術等第一次進舞台再載 ----------
   function loadCss(href, id) {
     if (document.getElementById(id)) return;
     var l = document.createElement('link'); l.id = id; l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l);
@@ -66,10 +72,10 @@
     if (artP) return artP;
     artP = new Promise(function (res) {
       var s = document.createElement('script'); s.src = 'vn-art.js';
-      s.onload = function () { res(!!window.VNArt); }; s.onerror = function () { res(false); };
+      s.onload = function () { res(!!window.VNArt); }; s.onerror = function () { artP = null; res(false); };
       document.head.appendChild(s);
     });
-    // 字：對白用宋體／明體（Noto Serif TC 400），裝飾字用書寫體；讀不到就用系統的宋體
+    // 字：對白用宋體／明體（Noto Serif TC 400、500），裝飾字用書寫體；讀不到就用系統的宋體
     loadCss('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500&family=Pinyon+Script&display=swap', 'vn-fonts');
     return artP;
   }
@@ -88,9 +94,11 @@
       .catch(function () { e.err = true; });
     return '';
   }
+  function absURL(u) { try { return new URL(u, (topWin() || window).location.href).href; } catch (e) { return u; } }
 
   // ---------- 立繪存在哪裡：每位角色自己那段一對一聊天的設定（vnArt），一對一和群聊共用；沒有一對一聊天的角色存在這台裝置 ----------
   var ART = {}, ART_CONV = {}, ART_LS = 'warmth.vn.art';
+  var EMO_ZH = [['normal', '平常'], ['happy', '開心'], ['shy', '害羞'], ['sad', '難過'], ['angry', '生氣'], ['surprised', '驚訝']];
   function artLocal() { try { var o = JSON.parse(localStorage.getItem(ART_LS) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
   function loadArtMap() {
     var loc = artLocal();
@@ -102,18 +110,28 @@
     }).catch(function () {});
   }
   function artOf(id) { var a = ART[id]; return a && typeof a === 'object' ? a : {}; }
+  function hasArt(id) { var a = artOf(id); return EMO_ZH.some(function (e) { return !!a[e[0]]; }); }
+  function artPos(id) { var p = artOf(id).pos || {}; return { y: clamp(+p.y || 0, -25, 25), s: clamp(+p.s || 1, 0.7, 1.4) }; }
 
-  // ---------- 文字：動作（括號、星號）淡一點；朗讀時拿掉 ----------
+  // ---------- 文字 ----------
+  // 夾在句子裡的動作（括號、星號）淡一點；朗讀時拿掉
   var ACT_RE = /（[^（）\n]{1,90}）|\([^()\n]{1,90}\)|\*[^*\n]{1,90}\*|【[^【】\n]{1,40}】/g;
+  var ACT1 = '（[^（）\\n]{1,160}）|\\([^()\\n]{1,160}\\)|\\*[^*\\n]{1,160}\\*|【[^【】\\n]{1,80}】';
+  var LEAD_RE = new RegExp('^\\s*(' + ACT1 + ')[\\s。．]*'), TAIL_RE = new RegExp('\\s*(' + ACT1 + ')[\\s。．.]*$'), ONLY_RE = new RegExp('^\\s*(?:' + ACT1 + ')\\s*$');
+  var EMOJI_RE = null; try { EMOJI_RE = new RegExp('(?:\\p{Extended_Pictographic}|\\p{Regional_Indicator})(?:\\uFE0F|\\u200D\\p{Extended_Pictographic}|[\\u{1F3FB}-\\u{1F3FF}])*\\uFE0F?', 'gu'); } catch (e) { EMOJI_RE = null; }
+  var SEG = null; try { SEG = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('zh', { granularity: 'grapheme' }) : null; } catch (e) { SEG = null; }
+  function chars(s) { if (SEG) { var a = []; var it = SEG.segment(s); for (var x of it) a.push(x.segment); return a; } return Array.from(s); }
   function segs(text) {
     var out = [], last = 0, m; text = String(text || '');
     ACT_RE.lastIndex = 0;
-    while ((m = ACT_RE.exec(text))) { if (m.index > last) out.push({ a: false, s: text.slice(last, m.index) }); out.push({ a: true, s: m[0].replace(/^\*|\*$/g, '') }); last = m.index + m[0].length; }
+    while ((m = ACT_RE.exec(text))) {
+      if (m.index > last) out.push({ a: false, s: text.slice(last, m.index) });
+      out.push({ a: true, s: /^\*/.test(m[0]) ? '（' + m[0].replace(/^\*|\*$/g, '') + '）' : m[0] });
+      last = m.index + m[0].length;
+    }
     if (last < text.length) out.push({ a: false, s: text.slice(last) });
     return out;
   }
-  var SEG = null; try { SEG = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('zh', { granularity: 'grapheme' }) : null; } catch (e) { SEG = null; }
-  function chars(s) { if (SEG) { var a = []; var it = SEG.segment(s); for (var x of it) a.push(x.segment); return a; } return Array.from(s); }
   function fmt(text, spans) {   // spans：每個字一個 <span class="c">（打字機用）
     return segs(text).map(function (g) {
       var body = spans ? chars(g.s).map(function (c) { return c === '\n' ? '<br>' : '<span class="c">' + esc(c) + '</span>'; }).join('') : esc(g.s).replace(/\n/g, '<br>');
@@ -121,10 +139,28 @@
     }).join('');
   }
   function plain(text) { return String(text || '').replace(ACT_RE, ' ').replace(/\s+/g, ' ').trim(); }
+  function noEmoji(t) { if (!EMOJI_RE) return t; var s = String(t || '').replace(EMOJI_RE, '').replace(/[ \t]{2,}/g, ' ').trim(); return s || t; }
   function voiceText(t) {
     var T = topWin(), raw = String(t || '');
     try { if (T && T.YWVoiceOut && T.YWVoiceOut.clean) return T.YWVoiceOut.clean(raw); } catch (e) { /* 略過 */ }
     return plain(raw);
+  }
+  // 動作拆成旁白：開頭或結尾的（動作）、*動作*、【內心】；太短的（例如（笑））或夾在句子中間的留在台詞裡
+  function actInner(a) { return a.replace(/^[（(*【]\s*|\s*[）)*】]$/g, '').trim(); }
+  function unwrapAct(a) { var s = actInner(a); if (s && !/[。！？!?…～~」』）)—]$/.test(s)) s += '。'; return s; }
+  function splitActs(text) {
+    var out = [];
+    String(text || '').split(/\n+/).forEach(function (ln) {
+      ln = ln.trim(); if (!ln) return;
+      if (ONLY_RE.test(ln)) { out.push({ a: true, s: unwrapAct(ln.trim()) }); return; }
+      var head = [], tail = [], m, n = 0;
+      while (n++ < 12 && (m = LEAD_RE.exec(ln))) { if (chars(actInner(m[1])).length < 4) break; head.push(unwrapAct(m[1])); ln = ln.slice(m[0].length); }
+      while (n++ < 24 && ln && (m = TAIL_RE.exec(ln))) { if (chars(actInner(m[1])).length < 4 || !ln.slice(0, m.index).trim()) break; tail.unshift(unwrapAct(m[1])); ln = ln.slice(0, m.index); }
+      if (head.length) out.push({ a: true, s: head.join('') });
+      if (ln.trim()) out.push({ a: false, s: ln.trim() });
+      if (tail.length) out.push({ a: true, s: tail.join('') });
+    });
+    return out.reduce(function (acc, p) { var l = acc[acc.length - 1]; if (l && l.a && p.a) l.s += p.s; else acc.push(p); return acc; }, []);
   }
 
   // ---------- 情緒：動作標記（加倍）、表情符號、關鍵字；都沒有就看情緒引擎的底色 ----------
@@ -143,7 +179,6 @@
     });
     return score ? best : (base || 'normal');
   }
-  var EMO_ZH = [['normal', '平常'], ['happy', '開心'], ['shy', '害羞'], ['sad', '難過'], ['angry', '生氣'], ['surprised', '驚訝']];
 
   // ---------- 後端訊息 → 舞台的格式（群聊、回想載入更早的對話用） ----------
   var PIC_RE = /^(\/uploads\/[\w.-]+|https?:\/\/\S+|data:image\/[\w.+-]+;base64,\S+)$/i;
@@ -167,7 +202,7 @@
     return o;
   }
 
-  // ---------- 訊息 → 一句一句的台詞 ----------
+  // ---------- 訊息 → 一頁一頁的台詞 ----------
   function cardText(c) {
     if (!c) return '';
     if (c.kind === 'music') return '分享了一首歌〈' + (c.title || (c.song && c.song.name) || c.content || '') + '〉' + (c.artist ? '　' + c.artist : '');
@@ -176,28 +211,48 @@
     if (c.kind === 'remind') return '提醒：' + (c.note || c.content || '');
     return String(c.content || '');
   }
-  function lineOf(m, nameOf, base) {
-    var L = { key: m.key, sid: m.sid || null, id: m.id, from: m.from, speaker: m.speaker || null, ts: m.ts, m: m, kind: 'say', text: String(m.text || ''), emo: 'normal' };
+  // kind：say 台詞（掛名牌）｜act 動作旁白（不掛名牌，靠左）｜narr 系統旁白（置中）｜pic、stk、money 事件旁白（置中）｜voice 語音（掛名牌）
+  function linesOf(m, nameOf, base, split) {
     var who = m.from === 'me' ? '你' : nameOf(m.speaker);
-    if (m.from === 'sys') { L.kind = 'narr'; return L; }
-    if (m.pic || m.picGrad || m.picCap) { L.kind = 'pic'; L.text = m.picCap || m.text || (m.from === 'me' ? '（你傳了一張照片）' : '（傳來一張照片）'); }
-    else if (m.stk) { L.kind = 'stk'; L.text = '（' + (m.stk.name ? m.stk.name : '貼圖') + '）'; }
-    else if (m.voice) { L.kind = 'voice'; L.text = m.voice.tx || '（語音）'; }
-    else if (m.money) { L.kind = 'money'; L.text = m.from === 'me' ? '（你傳了一個' + (m.money.type === 'rp' ? '紅包' : '轉帳') + '）' + (m.money.note ? '「' + m.money.note + '」' : '') : (m.money.type === 'rp' ? '（傳來一個紅包）' : '（轉帳 ' + m.money.amt + ' 給你）') + (m.money.note ? '「' + m.money.note + '」' : ''); }
-    else if (m.card) { L.kind = 'narr'; L.text = who + ' ' + cardText(m.card); }
-    if (m.from === 'npc') L.emo = emoOf(L.text, base);
-    if (m.failed) L.failed = true;
-    return L;
+    var mk = function (kind, text, k) { return { key: m.key + '#' + k, sid: m.sid || null, id: m.id, from: m.from, speaker: m.speaker || null, ts: m.ts, m: m, kind: kind, text: text, emo: 'normal', part: k }; };
+    var out;
+    if (m.from === 'sys') out = [mk('narr', String(m.text || ''), 0)];
+    else if (m.pic || m.picGrad || m.picCap) out = [mk('pic', m.from === 'me' ? '你傳了一張照片' : who + '傳來一張照片', 0)];
+    else if (m.stk) out = [mk('stk', (m.from === 'me' ? '你傳了貼圖' : who + '傳來貼圖') + (m.stk.name ? '「' + m.stk.name + '」' : ''), 0)];
+    else if (m.voice) out = [mk('voice', m.voice.tx || '（語音）', 0)];
+    else if (m.money) out = [mk('money', m.from === 'me' ? '你傳了一個' + (m.money.type === 'rp' ? '紅包' : '轉帳') + (m.money.note ? '「' + m.money.note + '」' : '') : (m.money.type === 'rp' ? who + '傳來一個紅包' : who + '轉帳 ' + m.money.amt + ' 給你') + (m.money.note ? '「' + m.money.note + '」' : ''), 0)];
+    else if (m.card) out = [mk('narr', who + ' ' + cardText(m.card), 0)];
+    else {
+      var text = String(m.text || '');
+      var parts = split ? splitActs(text) : [{ a: false, s: text }];
+      if (!parts.length) parts = [{ a: false, s: text }];
+      out = parts.map(function (p, k) { return mk(p.a ? 'act' : 'say', p.a ? p.s : noEmoji(p.s), k); });
+    }
+    var emo = m.from === 'npc' ? emoOf(m.text || (m.voice && m.voice.tx) || '', base) : 'normal';
+    out.forEach(function (L, k) { L.emo = emo; L.last = k === out.length - 1; if (m.failed) L.failed = true; });
+    return out;
   }
 
   // ============================================================
   // 來源：一對一（Main）
   // ============================================================
   function MainSource(inst) {
-    var me = { name: '', av: '' };
+    var me = { name: '' }, memo = typeof WeakMap === 'function' ? new WeakMap() : null;
     try { var se = JSON.parse(localStorage.getItem('yowen_session') || 'null'); if (se && se.nick) me.name = se.nick; } catch (e) { /* 略過 */ }
     W.api('/api/bootstrap').then(function (d) { var u = d && d.user; if (u && (u.nickname || u.name)) me.name = u.nickname || u.name; }).catch(function () {});
     function L() { return inst.__live || { convOf: {}, charOf: {} }; }
+    function sigOf(m) { return [m.text, m.sid, m.pic, m.picSrv, m.picCap, m.type, m.failed ? 1 : 0, m.voice ? m.voice.tx : '', m.st, m.img ? 1 : 0, m.card ? 1 : 0, m.stkUrl, m.inv ? 1 : 0].join('\u0001'); }
+    function mapOne(m, ch, who) {
+      var o = { key: m.sid ? 's:' + m.sid : 'l:' + m.id, sid: m.sid || null, id: m.id, from: m.from === 'me' ? 'me' : m.from === 'sys' ? 'sys' : 'npc', speaker: ch ? ch.id : who, ts: m.ts, text: String(m.text || ''), failed: !!m.failed };
+      if (m.voice) o.voice = { tx: String(m.voice.tx || ''), dur: m.voice.dur || 1 };
+      if (m.pic || m.picGrad || m.picCap) { o.pic = /^blob:/.test(m.pic || '') ? m.pic : (m.picSrv || m.pic || ''); o.picCap = m.picCap || ''; o.picGrad = m.picGrad || null; }
+      if (m.type === 'stk') { var st = null; try { st = inst.stkGet ? inst.stkGet(m.stkId || m.sid) : null; } catch (e) { st = null; } o.stk = { url: m.stkUrl || (st && st.u) || '', name: m.stkName || (st && st.n) || '' }; o.text = ''; }
+      if (m.type === 'rp' || m.type === 'tf') o.money = { type: m.type, amt: m.amt, note: m.note || '', st: m.st || '', mid: m.id };
+      if (m.card) o.card = m.card;
+      if (m.img && !o.pic) { o.picGrad = ['#7B86B8', '#3B4470']; o.picCap = ''; }
+      if (m.type === 'inv' || m.inv) { o.from = m.from === 'me' ? 'me' : 'npc'; o.text = o.text || '（一起聽的邀請）'; }
+      return o;
+    }
     var src = {
       kind: 'main', group: false,
       who: function () { return inst.state.who; },
@@ -209,18 +264,14 @@
       chars: function () { var c = L().charOf[inst.state.who]; return c ? [c] : []; },
       nameOf: function (id) { var c = src.char(id) || src.char(); return (c && c.name) || 'TA'; },
       meName: function () { return me.name || '我'; },
+      // 每則訊息只在內容變了才重新換算（長對話、串流時不會每次整段重算）
       messages: function () {
         var who = inst.state.who, ch = L().charOf[who], list = (inst.state.threads && inst.state.threads[who]) || [];
         return list.map(function (m) {
-          var o = { key: m.sid ? 's:' + m.sid : 'l:' + m.id, sid: m.sid || null, id: m.id, from: m.from === 'me' ? 'me' : m.from === 'sys' ? 'sys' : 'npc', speaker: ch ? ch.id : who, ts: m.ts, text: String(m.text || ''), failed: !!m.failed };
-          if (m.voice) o.voice = { tx: String(m.voice.tx || ''), dur: m.voice.dur || 1 };
-          if (m.pic || m.picGrad || m.picCap) { o.pic = /^blob:/.test(m.pic || '') ? m.pic : (m.picSrv || m.pic || ''); o.picCap = m.picCap || ''; o.picGrad = m.picGrad || null; }
-          if (m.type === 'stk') { var st = null; try { st = inst.stkGet ? inst.stkGet(m.stkId || m.sid) : null; } catch (e) { st = null; } o.stk = { url: m.stkUrl || (st && st.u) || '', name: m.stkName || (st && st.n) || '' }; o.text = ''; }
-          if (m.type === 'rp' || m.type === 'tf') o.money = { type: m.type, amt: m.amt, note: m.note || '', st: m.st || '', mid: m.id };
-          if (m.card) o.card = m.card;
-          if (m.img && !o.pic) { o.picGrad = ['#7B86B8', '#3B4470']; o.picCap = ''; }
-          if (m.type === 'inv' || m.inv) { o.from = m.from === 'me' ? 'me' : 'npc'; o.text = o.text || '（一起聽的邀請）'; }
-          return o;
+          if (!memo) return mapOne(m, ch, who);
+          var sig = sigOf(m), c = memo.get(m);
+          if (c && c.sig === sig && c.ch === ch) return c.o;
+          var o = mapOne(m, ch, who); memo.set(m, { sig: sig, ch: ch, o: o }); return o;
         });
       },
       typing: function () { var c = src.char(); return inst.state.typing && inst.state.typing === inst.state.who ? [c ? c.id : inst.state.who] : []; },
@@ -235,12 +286,16 @@
         });
       },
       reload: function () { return inst.__loadThread ? inst.__loadThread(inst.state.who) : Promise.resolve(); },
+      // 一般聊天的捲動區：微信風外觀用 .wx-scroll，原型用 #msglist；兩個都捲到底
+      toBottom: function () { try { var r = W.root() || document; Array.prototype.forEach.call(r.querySelectorAll('#msglist, .wx-scroll'), function (el) { el.scrollTop = el.scrollHeight; }); if (inst.toBottom) inst.toBottom(); } catch (e) { /* 略過 */ } },
       under: function () {
         var s = inst.state || {};
         if (s.call || s.prof || s.side || s.lkOn || s.stkMgr || s.stkDet || s.rpv || s.tfv || s.pay || s.sheet || s.ctPv) return true;
         var r = W.root();
         return !!(r && r.querySelector('.xp-ov, .xm-sheet'));
       },
+      // 主題換了（聊天背景、配色、深淺）：拿這幾個參照比對，不必每次算樣式
+      lookRefs: function () { var s = inst.state || {}; return [s.look, s.theme, document.documentElement.classList.contains('wos-skin')]; },
       openMoney: function (m) { if (typeof inst.openMoney === 'function' && m && m.money) { inst.openMoney(inst.state.who, m.money.mid); return true; } return false; },
       openTools: function () { inst.setState({ sheet: 'more' }); },
       prepare: function () { try { if (inst.state.replyTo) inst.setState({ replyTo: null }); } catch (e) { /* 略過 */ } },
@@ -267,7 +322,7 @@
   // 來源：群聊（Group.html，group.js 的 window.GR）
   // ============================================================
   function GroupSource(GR) {
-    var S = GR.S, sess = '';
+    var S = GR.S, sess = '', memo = typeof WeakMap === 'function' ? new WeakMap() : null;
     try { var se = JSON.parse(localStorage.getItem('yowen_session') || 'null'); if (se && se.nick) sess = se.nick; } catch (e) { /* 略過 */ }
     var src = {
       kind: 'group', group: true,
@@ -279,7 +334,16 @@
       chars: function () { return ((S.conv && S.conv.members) || []).map(function (id) { return S.byId[id]; }).filter(Boolean); },
       nameOf: function (id) { try { return GR.nameOf(id); } catch (e) { var c = S.byId[id]; return (c && c.name) || '角色'; } },
       meName: function () { var s = (S.conv && S.conv.settings) || {}; return s.myNick || sess || '我'; },
-      messages: function () { return (S.msgs || []).map(function (m) { var o = fromRaw(m); if (o && m.local) { o.key = 'l:' + m.id; o.sid = null; } return o; }).filter(Boolean); },
+      messages: function () {
+        return (S.msgs || []).map(function (m) {
+          var sig = m && (String(m.content) + '|' + m.kind + '|' + (m.local ? 1 : 0) + '|' + JSON.stringify(m.meta || {}).length);
+          var c = memo && m && memo.get(m);
+          if (c && c.sig === sig) return c.o;
+          var o = fromRaw(m); if (o && m.local) { o.key = 'l:' + m.id; o.sid = null; }
+          if (memo && m) memo.set(m, { sig: sig, o: o });
+          return o;
+        }).filter(Boolean);
+      },
       typing: function () { return Object.keys(S.typing || {}).filter(function (k) { return S.typing[k]; }); },
       send: function (text) { GR.send(text); },
       getDraft: function () { var d = document.getElementById('gdraft'); return d ? d.value : String(S.draft || ''); },
@@ -287,7 +351,9 @@
       settings: function () { return (S.conv && S.conv.settings) || {}; },
       saveSettings: function (patch) { return GR.saveSettings(patch).then(function () { return src.settings(); }); },
       reload: function () { return GR.loadMsgs().then(function () { GR.repaintMsgs(); }); },
+      toBottom: function () { var b = document.getElementById('gmsgs'); if (b) b.scrollTop = b.scrollHeight; },
       under: function () { var sh = document.getElementById('gsheet'); return !!(sh && !sh.hidden); },
+      lookRefs: function () { var t = null; try { t = GR.theme(S.conv); } catch (e) { t = null; } return [t && t.id]; },
       openMoney: function () { return false; },
       openTools: null,
       look: function () {
@@ -308,7 +374,9 @@
     if (V) { if (V.src === src && V.conv === src.convId()) return; close({ quick: true }); }
     var conv = src.convId();
     if (!conv) return;
-    Promise.all([loadArt(), loadArtMap()]).then(function (r) { var ok = r[0];
+    // 頭像徽章先讀好（肖像窗要用它的顏色、字、圖案；插畫頭像要換成照片肖像），最多等 1.5 秒
+    var badges = new Promise(function (res) { var cs = src.chars(), n = cs.length; if (!n) { res(); return; } cs.forEach(function (ch) { badgeInfo(ch, function () { if (--n <= 0) res(); }); }); setTimeout(res, 1500); });
+    Promise.all([loadArt(), loadArtMap(), badges]).then(function (r) { var ok = r[0];
       if (!ok) { W.toast('視覺小說模式載入失敗，先用一般聊天'); return; }
       if (!src.active() || src.convId() !== conv || (V && V.conv === conv)) return;
       build(src, opts);
@@ -326,21 +394,24 @@
       '<div class="vn-scene"><div class="vn-bg"></div><div class="vn-photo" hidden></div><div class="vn-tint" hidden></div><div class="vn-shade"></div><div class="vn-grain"></div><div class="vn-fx"></div></div>' +
       '<div class="vn-deco" aria-hidden="true"><div class="vn-word"></div><div class="vn-tag"></div></div>' +
       '<div class="vn-cast" aria-hidden="true"></div>' +
+      '<div class="vn-floor" aria-hidden="true"></div>' +
       '<div class="vn-cg"><figure></figure></div>' +
+      '<div class="vn-chap" aria-hidden="true"><span></span></div>' +
       '<div class="vn-top"><button type="button" class="vn-back" data-a="exit" aria-label="回到一般聊天">' + icon(IC.back) + '<span>聊天</span></button><span class="sp"></span>' +
-        '<button type="button" class="vn-chip" data-a="mock" hidden>示範回覆</button>' +
+        '<button type="button" class="vn-chip" data-a="mock" hidden><span>示範回覆</span></button>' +
         '<button type="button" class="vn-ib" data-a="bare" aria-label="隱藏介面，只看場景">' + icon(IC.eyeOff) + '</button></div>' +
-      '<div class="vn-review" hidden><span data-r="t">回顧中</span><button type="button" data-a="now">回到現在</button></div>' +
+      '<button type="button" class="vn-tip" data-a="tipcast" hidden></button>' +
+      '<div class="vn-review" hidden><span data-r="t">回顧中</span><button type="button" data-a="now"><span>回到現在</span></button></div>' +
       '<div class="vn-choices" hidden role="group" aria-label="回覆選項"></div>' +
       '<section class="vn-box" aria-label="對話框">' +
-        '<div class="vn-name"><span class="np" aria-hidden="true"><span class="br">【</span><span class="nm"></span><span class="br">】</span></span><i class="ln" aria-hidden="true"></i><span class="vn-nmx"></span></div>' +
+        '<div class="vn-name"><span class="np" aria-hidden="true"><span class="br">【</span><span class="nm"></span><span class="br">】</span></span><i class="ln" aria-hidden="true"></i><span class="vn-nmx"></span><button type="button" class="vn-rc" data-a="recap" hidden></button></div>' +
         '<button type="button" class="vn-more" data-a="more" aria-label="更多：隱藏介面、選項、回檔、立繪、回到一般聊天" aria-haspopup="menu">' + DOTS + '</button>' +
         '<div class="vn-main">' +
-          '<div class="vn-say" aria-hidden="true"></div>' +
-          '<div class="vn-in"><label class="sr" for="vn-ta-' + conv + '">想說的話</label><textarea id="vn-ta-' + conv + '" rows="2" maxlength="2000" enterkeyhint="send" autocomplete="off"></textarea>' +
+          '<div class="vn-say" aria-hidden="true"></div><div class="vn-say vn-meas" aria-hidden="true"></div>' +
+          '<div class="vn-in"><div class="vn-ctx" aria-live="off"></div><label class="sr" for="vn-ta-' + esc(conv) + '">想說的話</label><textarea id="vn-ta-' + esc(conv) + '" rows="2" enterkeyhint="send" autocomplete="off"></textarea>' +
             '<div class="vn-inbar"><button type="button" class="vn-tbtn" data-a="opts">給我選項</button><span class="grow"></span>' +
             '<button type="button" class="vn-ib vn-mic" data-a="mic" aria-label="用說的輸入" aria-pressed="false" hidden>' + icon(IC.mic) + '</button>' +
-            '<button type="button" class="vn-send" data-a="send" aria-label="送出" disabled>' + icon(IC.send) + '</button></div></div>' +
+            '<button type="button" class="vn-send" data-a="send" aria-label="送出" disabled><span>' + icon(IC.send) + '</span></button></div></div>' +
           '<div class="vn-cue" aria-hidden="true"></div>' +
         '</div>' +
         '<nav class="vn-menu" aria-label="故事選單">' +
@@ -355,19 +426,23 @@
     var q = function (s) { return el.querySelector(s); };
     var v = V = {
       src: src, conv: conv, el: el, q: q, A: A,
-      sayEl: q('.vn-say'), nameEl: q('.vn-name'), ta: q('textarea'), cue: q('.vn-cue'), cast: q('.vn-cast'),
+      sayEl: q('.vn-say:not(.vn-meas)'), measEl: q('.vn-meas'), nameEl: q('.vn-name'), ta: q('textarea'), cue: q('.vn-cue'), cast: q('.vn-cast'),
       lines: [], idx: -1, page: 0, pages: [], cur: null, mode: 'play',
       tw: { t: 0, i: 0, cs: null, done: true }, timers: [], auto: false, skip: false, bare: false, review: false,
-      sprites: {}, order: [], base: 'normal', pal: null, voice: null, offs: [], typingAt: 0, waitT: 0, panel: null, pop: null
+      sprites: {}, slots: [], spoke: {}, front: null, base: 'normal', pal: null, voice: null, offs: [], typingAt: 0, waitT: 0, panel: null, pop: null,
+      lineMemo: typeof WeakMap === 'function' ? new WeakMap() : null, sceneTs: 0, amb: A.ambient ? A.ambient() : null, split: p.split
     };
     // 草稿：一般聊天裡打到一半的字接著用
     v.ta.value = src.getDraft();
     v.ta.placeholder = src.group ? '想對大家說的話……' : '想對' + src.title() + '說的話……';
+    el.style.setProperty('--vn-arch', A.archMask());
     document.body.appendChild(el);
+    v.lookRefs = src.lookRefs ? src.lookRefs() : null;
     layout(); look(); updateSend();
     v.lines = buildAll();
     bind();
     if (src.prepare) src.prepare();
+    if (src.group) hookBanner(true);
     checkMock();
     loadBase();
     // 進場：平板撐滿畫面時先用一層幕遮住，換好尺寸再拉開；手機直接淡入
@@ -378,7 +453,8 @@
       requestAnimationFrame(function () { el.style.opacity = ''; });
       later(1800, function () { el.classList.remove('enter'); });
       document.documentElement.classList.add('vn-on');
-      if (!p.hint) { setPrefs(function (x) { x.hint = true; }); later(2400, function () { toast('點畫面或對話框，看下一句；輪到你時直接在框裡打字'); }); }
+      if (!p.hint) { setPrefs(function (x) { x.hint = true; }); later(2400, function () { toast('點一下看下一句，輪到你時直接在框裡打字'); }); }
+      later(3400, tipCast);
     };
     if (wide) {
       el.style.opacity = '1'; el.querySelector('.vn-veil').classList.add('on');
@@ -387,10 +463,10 @@
     syncToggle();
   }
 
-  function later(ms, fn) { if (!V) return 0; var t = setTimeout(fn, ms); V.timers.push(t); return t; }
+  function later(ms, fn) { if (!V) return 0; var t = setTimeout(fn, ms); V.timers.push(t); if (V.timers.length > 80) V.timers = V.timers.slice(-40); return t; }
   function toast(t) {
     if (!V) return;
-    var el = V.q('.vn-toast'); el.textContent = t; el.classList.add('on');
+    var el = V.q('.vn-toast'); el.textContent = t; el.classList.toggle('low', !!V.panel); el.classList.add('on');
     clearTimeout(V.toastT); V.toastT = setTimeout(function () { el.classList.remove('on'); }, 2600);
   }
 
@@ -398,22 +474,48 @@
     opts = opts || {};
     var v = V; if (!v) return;
     V = null;
-    clearTimeout(v.tw.t); clearTimeout(v.waitT); clearTimeout(v.autoT); clearTimeout(v.toastT);
+    clearTimeout(v.tw.t); clearTimeout(v.waitT); clearTimeout(v.autoT); clearTimeout(v.toastT); clearTimeout(v.idleT); clearTimeout(v.holdT); clearTimeout(v.chapT);
     v.timers.forEach(clearTimeout);
     v.offs.forEach(function (f) { try { f(); } catch (e) { /* 略過 */ } });
     stopVoice(v); stopMic(v);
+    if (v.amb) v.amb.stop();
+    if (v.src.group) hookBanner(false);
     // 打到一半的字放回一般聊天
     try { if (v.ta && v.src.active()) v.src.setDraft(v.ta.value); } catch (e) { /* 略過 */ }
     document.documentElement.classList.remove('vn-on');
-    var done = function () { if (v.el.parentNode) v.el.parentNode.removeChild(v.el); syncToggle(); };
-    if (opts.quick) { if (isWide()) setWide(false); done(); return; }
+    var done = function () {
+      if (v.el.parentNode) v.el.parentNode.removeChild(v.el);
+      syncToggle();
+      // 回到一般聊天時停在最新的訊息（舞台開著時一般聊天沒有在捲動）
+      requestAnimationFrame(function () { try { if (v.src.active() && v.src.toBottom) v.src.toBottom(); } catch (e) { /* 略過 */ } });
+    };
+    if (opts.quick) { if (isWide()) setWide(false, null, true); done(); return; }
     if (isWide()) {
-      var veil = v.el.querySelector('.vn-veil'); veil.classList.add('on');
-      setTimeout(function () { setWide(false, function () { v.el.classList.add('leave'); setTimeout(done, 400); }); }, 280);
+      // 平板：幕很快蓋上（約 0.2 秒），外框立刻開始縮回手機大小；縮到大半時舞台就開始淡出，不留全黑的停頓
+      var veil = v.el.querySelector('.vn-veil'); veil.classList.add('quick', 'on');
+      setTimeout(function () {
+        setWide(false, null, false, 420);
+        setTimeout(function () { v.el.classList.add('leave', 'quick'); setTimeout(done, 300); }, 220);
+      }, 170);
       return;
     }
     v.el.classList.add('leave');
     setTimeout(done, REDUCE ? 160 : 420);
+  }
+
+  // 群聊時外殼的訊息橫幅：同一段聊天就不跳（下一句不會先被橫幅講出來）
+  var prevViewing = null;
+  function hookBanner(on) {
+    if (on) {
+      if (window.__vnViewing) return;
+      prevViewing = typeof window.__wosViewingConv === 'function' ? window.__wosViewingConv : null;
+      window.__vnViewing = true;
+      window.__wosViewingConv = function () { if (V && V.src.group) return V.conv; return prevViewing ? prevViewing() : null; };
+    } else if (window.__vnViewing) {
+      window.__vnViewing = false;
+      if (prevViewing) window.__wosViewingConv = prevViewing; else { try { delete window.__wosViewingConv; } catch (e) { window.__wosViewingConv = undefined; } }
+      prevViewing = null;
+    }
   }
 
   // ---------- 版面 ----------
@@ -424,14 +526,18 @@
     v.el.setAttribute('data-orient', land ? 'land' : 'port');
     v.el.setAttribute('data-size', tab ? 'tab' : 'phone');
     v.w = w; v.h = h; v.land = land; v.tab = tab;
-    var box = v.q('.vn-box');
-    if (box) later(0, function () { if (!V) return; var r = box.getBoundingClientRect(); v.el.style.setProperty('--vn-boxh', Math.round(h - r.top) + 'px'); v.el.style.setProperty('--vn-cgb', Math.round(h - r.top + 40) + 'px'); });
+    var box = v.q('.vn-box'), r = box.getBoundingClientRect();
+    v.boxTop = r.top > 0 && r.top < h ? Math.round(r.top) : Math.round(h * 0.76);
+    v.el.style.setProperty('--vn-boxh', Math.round(h - v.boxTop) + 'px');
+    v.el.style.setProperty('--vn-cgb', Math.round(h - v.boxTop + 40) + 'px');
   }
+  // 人物站的位置（給場景決定道具放哪一側）：一對一靠右三分之一；群聊大家分散
+  function figX() { var v = V; return v.src.group ? 0.62 : v.land ? 0.7 : 0.64; }
   function look() {
     var v = V; if (!v) return;
     var A = v.A, L = v.src.look(), C = A.color, el = v.el;
     var pal = v.pal = A.palette({ dark: L.dark, accent: L.accent });
-    var p = prefs(), a = BOXA[p.box], pick = v.pick = A.pick(Date.now(), p.scene === 'auto' ? '' : p.scene);
+    var p = prefs(), a = BOXA[p.box];
     el.setAttribute('data-tone', pal.tone);
     var set = function (k, val) { el.style.setProperty(k, val); };
     set('--vn-deep', pal.deep); set('--vn-mid', pal.mid); set('--vn-light', pal.light); set('--vn-glow', pal.glow);
@@ -439,36 +545,61 @@
     set('--vn-warn', pal.dark ? '#F2B8C0' : '#9C3044');
     if (pal.dark) {
       set('--vn-sub', C.rgba(pal.sub, 0.86)); set('--vn-line', C.rgba(pal.glow, 0.6)); set('--vn-line2', C.rgba(pal.glow, 0.17));
-      set('--vn-boxbg', 'linear-gradient(180deg, ' + C.rgba(pal.deep, a) + ', ' + C.rgba(C.mix(pal.deep, pal.mid, 0.6), a - 0.06) + ')');
-      set('--vn-scrim', C.rgba(C.mix(pal.deep, '#000000', 0.2), 0.985)); set('--vn-ac', C.mix(pal.glow, pal.light, 0.3)); set('--vn-chbg', 'linear-gradient(180deg, ' + C.rgba(pal.deep, 0.9) + ', ' + C.rgba(C.mix(pal.deep, pal.mid, 0.6), 0.86) + ')');
+      set('--vn-boxbg', 'linear-gradient(180deg, ' + C.rgba(C.mix(pal.deep, pal.mid, 0.12), a) + ', ' + C.rgba(C.mix(pal.deep, pal.mid, 0.5), a - 0.04) + ')');
+      set('--vn-floorc', C.rgba(pal.deep, 0.62));
+      set('--vn-scrim', C.mix(pal.deep, '#000000', 0.18)); set('--vn-ac', C.mix(pal.glow, pal.light, 0.3)); set('--vn-chbg', 'linear-gradient(180deg, ' + C.rgba(pal.deep, 0.92) + ', ' + C.rgba(C.mix(pal.deep, pal.mid, 0.6), 0.9) + ')');
     } else {
       set('--vn-sub', C.rgba(pal.ink, 0.64)); set('--vn-line', 'rgba(255,255,255,.96)'); set('--vn-line2', C.rgba(pal.ink, 0.16));
-      set('--vn-boxbg', 'linear-gradient(180deg, ' + C.rgba('#FFFFFF', a + 0.02) + ', ' + C.rgba(C.mix(pal.light, '#FFFFFF', 0.35), a - 0.04) + ')');
-      set('--vn-scrim', C.rgba(C.mix(pal.light, '#FFFFFF', 0.6), 0.99)); set('--vn-ac', C.mix(pal.deep, pal.ink, 0.3)); set('--vn-chbg', 'linear-gradient(180deg, rgba(255,255,255,.94), ' + C.rgba(C.mix(pal.light, '#FFFFFF', 0.4), 0.9) + ')');
+      set('--vn-boxbg', 'linear-gradient(180deg, ' + C.rgba('#FFFFFF', Math.min(0.97, a + 0.02)) + ', ' + C.rgba(C.mix(pal.light, '#FFFFFF', 0.35), a - 0.03) + ')');
+      set('--vn-floorc', C.rgba(C.mix(pal.light, '#FFFFFF', 0.3), 0.58));
+      set('--vn-scrim', C.mix(pal.light, '#FFFFFF', 0.62)); set('--vn-ac', C.mix(pal.deep, pal.ink, 0.25)); set('--vn-chbg', 'linear-gradient(180deg, rgba(255,255,255,.95), ' + C.rgba(C.mix(pal.light, '#FFFFFF', 0.4), 0.92) + ')');
     }
     if (L.font) set('--vn-font', L.font); else el.style.removeProperty('--vn-font');
-    // 場景
+    v.photo = L.img || '';
+    paintScene(false);
+  }
+  // 場景：依這一句說出的時間（或現在）畫；換時段時交叉淡化
+  function paintScene(fade) {
+    var v = V; if (!v) return;
+    var A = v.A, pal = v.pal, p = prefs(), el = v.el;
+    var pick = v.pick = A.pick(v.sceneTs || Date.now(), p.scene === 'auto' ? '' : p.scene);
     var bg = v.q('.vn-bg'), ph = v.q('.vn-photo'), tint = v.q('.vn-tint');
-    if (L.img) {
+    if (v.photo) {
       bg.innerHTML = ''; ph.hidden = false; tint.hidden = false;
-      ph.style.backgroundImage = 'url("' + L.img.replace(/"/g, '%22') + '")';
-      set('--vn-pb', pal.dark ? '.72' : '1.05');
+      ph.style.backgroundImage = 'url("' + v.photo.replace(/"/g, '%22') + '")';
+      el.style.setProperty('--vn-pb', pal.dark ? '.74' : '1.05');
     } else {
       ph.hidden = true; tint.hidden = true;
-      bg.innerHTML = A.scene(pick.kind, v.w, v.h, pal, v.conv);
+      var lay = document.createElement('div'); lay.className = 'vn-bgl';
+      lay.innerHTML = A.scene(pick.kind, v.w, v.h, pal, v.conv, { g: groundAt(), f: figX() });
+      var olds = Array.prototype.slice.call(bg.children);
+      if (fade && !REDUCE && olds.length) {
+        lay.style.opacity = '0'; bg.appendChild(lay);
+        requestAnimationFrame(function () { requestAnimationFrame(function () { lay.style.opacity = '1'; }); });
+        setTimeout(function () { olds.forEach(function (o) { if (o.parentNode) o.parentNode.removeChild(o); }); }, 900);
+      } else { bg.innerHTML = ''; bg.appendChild(lay); }
     }
+    v.sceneKind = pick.kind;
     var fx = v.q('.vn-fx');
-    if (!REDUCE) { fx.setAttribute('data-k', pick.fx); fx.innerHTML = A.fx(pick.fx, v.tab ? 46 : 30, v.conv); } else fx.innerHTML = '';
+    if (!REDUCE) { if (fx.getAttribute('data-k') !== pick.fx || !fx.firstChild) { fx.setAttribute('data-k', pick.fx); fx.innerHTML = A.fx(pick.fx, v.tab ? 46 : 30, v.conv); } } else fx.innerHTML = '';
     v.q('.vn-word').textContent = pick.word;
-    var ch = v.src.chars()[0], d = (ch && ch.data) || {};
-    var tg = v.src.group ? v.src.title() : String(d.tagline || d.occupation || '').slice(0, 26);
-    v.q('.vn-tag').innerHTML = tg ? '<b>' + esc(v.src.group ? '群聊' : ch ? ch.name : '') + '</b>' + esc(tg) : '';
-    el.style.setProperty('--wx', v.land ? '40%' : '6%'); el.style.setProperty('--wy', v.land ? '24%' : '28%');
+    var right = figX() > 0.5;
+    el.style.setProperty('--wx', right ? (v.land ? '7%' : '5%') : 'auto'); el.style.setProperty('--wxr', right ? 'auto' : '5%');
+    el.style.setProperty('--wy', v.land ? '19%' : '20%');
+    if (v.amb) v.amb.set(pick.sound, AMB[p.amb]);
+  }
+  // 地面線：名牌上方留一段空（名牌、對話框那一帶不放直立的道具）
+  function groundAt() { var v = V, plate = v.boxTop - 50; return clamp((plate - (v.land ? 70 : 64)) / v.h, 0.5, 0.8); }
+  function sceneFor(ts) {
+    var v = V; if (!v || v.photo || prefs().scene !== 'auto') return;
+    var k = v.A.pick(ts || Date.now()).kind;
+    v.sceneTs = ts || 0;
+    if (k !== v.sceneKind) paintScene(true);
   }
   var rsT = 0;
   function onResize() {
     clearTimeout(rsT);
-    rsT = setTimeout(function () { if (!V) return; var ow = V.w, oh = V.h; layout(); if (Math.abs(ow - V.w) > 40 || Math.abs(oh - V.h) > 80) { look(); rebuildCast(); } showCurrent(true); }, 160);
+    rsT = setTimeout(function () { if (!V) return; var ow = V.w, oh = V.h; layout(); if (Math.abs(ow - V.w) > 40 || Math.abs(oh - V.h) > 80) { look(); rebuildCast(); } else place(); showCurrent(true); }, 160);
   }
 
   // ---------- 平板：把聊天的視窗撐滿整個畫面 ----------
@@ -480,7 +611,7 @@
     return !!(lay && lay.classList && lay.classList.contains('wos-tab'));
   }
   function isWide() { var w = winEl(); return !!(w && w.classList.contains('vn-wide')); }
-  function setWide(on, cb) {
+  function setWide(on, cb, instant, dur) {
     var w = winEl(), T = topWin();
     if (!w || !T) { if (cb) cb(); return; }
     var doc = w.ownerDocument;
@@ -493,39 +624,60 @@
     var r0 = w.getBoundingClientRect();
     w.classList.toggle('vn-wide', on);
     var r1 = w.getBoundingClientRect();
-    if (REDUCE || !r1.width || !r1.height) { if (cb) setTimeout(cb, 60); return; }
+    if (instant || REDUCE || !r1.width || !r1.height) { if (cb) setTimeout(cb, 60); return; }
     // 只動 transform：先擺回原本的大小，再放開讓它長到新的大小（裡面是一層幕，拉伸看不出來）
+    var ms = dur || 500;
     w.style.transition = 'none';
     w.style.transformOrigin = '0 0';
     w.style.transform = 'translate(' + (r0.left - r1.left) + 'px,' + (r0.top - r1.top) + 'px) scale(' + (r0.width / r1.width) + ',' + (r0.height / r1.height) + ')';
     void w.offsetWidth;
-    w.style.transition = 'transform .5s cubic-bezier(.22,1,.36,1)';
+    w.style.transition = 'transform ' + ms + 'ms cubic-bezier(.22,1,.36,1)';
     w.style.transform = 'none';
     var fin = function () { w.style.transition = ''; w.style.transform = ''; w.style.transformOrigin = ''; if (cb) cb(); cb = null; };
-    setTimeout(fin, 540);
+    setTimeout(fin, ms + 40);
   }
 
   // ---------- 台詞 ----------
+  // 每則訊息算一次（訊息物件沒變就直接用上次的結果），再補上跨訊息的資訊：日期轉場、照片要不要提早亮出來
   function buildAll() {
-    var v = V, src = v.src;
-    return src.messages().map(function (m) { return lineOf(m, src.nameOf, v.base); });
+    var v = V, src = v.src, split = v.split, base = v.base, memo = v.lineMemo, out = [], prev = null, prevDay = 0;
+    var msgs = src.messages();
+    for (var i = 0; i < msgs.length; i++) {
+      var m = msgs[i], c = memo && memo.get(m), ls;
+      if (!c || c.split !== split || c.base !== base) { c = { split: split, base: base, ls: linesOf(m, src.nameOf, base, split), day: dayNo(m.ts) }; if (memo) memo.set(m, c); }
+      ls = c.ls;
+      // 隔了一天、或隔了三個小時以上：這則訊息的第一頁帶一個日期轉場
+      ls[0].tc = prev && (prevDay !== c.day || m.ts - prev.ts >= 3 * 3600e3) ? md(m.ts) + '・' + period(m.ts) : '';
+      for (var k = 0; k < ls.length; k++) { ls[k].cgm = null; out.push(ls[k]); }
+      prev = m; prevDay = c.day;
+    }
+    // 照片：同一個人前一句說「給你看」之類的，說那句時就把照片一起亮出來；照片之後緊接的那一句也留著照片
+    for (var j = 0; j < out.length; j++) {
+      var L = out[j]; if (L.kind !== 'pic' || L.from !== 'npc') continue;
+      var pv = out[j - 1], nx = out[j + 1];
+      if (pv && pv.speaker === L.speaker && pv.from === 'npc' && (pv.kind === 'say' || pv.kind === 'act') && L.ts - pv.ts < 60e3 && /給你看|你看|看看|拍了|拍的|照片|這張/.test(pv.text)) pv.cgm = L.m;
+      if (nx && nx.speaker === L.speaker && nx.from === 'npc' && (nx.kind === 'say' || nx.kind === 'act') && nx.ts - L.ts < 60e3) nx.cgm = L.m;
+    }
+    return out;
   }
   function findIdx(cur) {
     if (!cur || !V) return -1;
-    var ls = V.lines;
-    for (var i = ls.length - 1; i >= 0; i--) {
-      if (cur.sid && ls[i].sid === cur.sid) return i;
-      if (ls[i].id === cur.id && (!cur.sid || !ls[i].sid)) return i;
+    var ls = V.lines, i;
+    for (i = ls.length - 1; i >= 0; i--) if (ls[i].key === cur.key) return i;
+    for (i = ls.length - 1; i >= 0; i--) {
+      if (cur.sid && ls[i].sid === cur.sid && ls[i].part === cur.part) return i;
+      if (ls[i].id === cur.id && ls[i].part === cur.part && (!cur.sid || !ls[i].sid)) return i;
     }
+    for (i = ls.length - 1; i >= 0; i--) if ((cur.sid && ls[i].sid === cur.sid) || ls[i].id === cur.id) return i;
     return -1;
   }
   // 進來時從哪一句開始：上次看到哪裡（這台裝置記得）之後的；都看過了就停在最後一句，等你開口
-  // 一進來就先讓人站上舞台（群聊：最近說過話的幾位，沒有的話就是前幾位成員），還沒說話的都先退在後面
   function castInit() {
-    var v = V, ids = [];
-    for (var i = v.lines.length - 1; i >= 0 && ids.length < 3; i--) { var sp = v.lines[i].from === 'npc' && v.lines[i].speaker; if (sp && ids.indexOf(sp) < 0 && v.src.char(sp)) ids.push(sp); }
-    v.src.chars().forEach(function (c) { if (ids.length < 3 && ids.indexOf(c.id) < 0) ids.push(c.id); });
-    ids.reverse().forEach(function (id) { if (!v.sprites[id]) makeSprite(id); v.order = [id].concat(v.order.filter(function (x) { return x !== id; })); });
+    var v = V, ids = [], max = slotMax();
+    for (var i = v.lines.length - 1; i >= 0 && ids.length < max; i--) { var sp = v.lines[i].from === 'npc' && v.lines[i].speaker; if (sp && ids.indexOf(sp) < 0 && v.src.char(sp)) ids.push(sp); }
+    v.src.chars().forEach(function (c) { if (ids.length < max && ids.indexOf(c.id) < 0) ids.push(c.id); });
+    ids.forEach(function (id, k) { v.spoke[id] = -k; if (ensureSlot(id, true) >= 0 && !v.sprites[id]) makeSprite(id); });
+    v.front = ids[0] || null;
     place();
   }
   function entryPoint() {
@@ -537,45 +689,56 @@
     if (at < 0) {
       // 第一次用：從最後一段 TA 說的話開始播
       var j = ls.length - 1;
-      while (j > 0 && ls[j - 1].from !== 'me' && ls.length - j < 6) j--;
+      while (j > 0 && ls[j - 1].from !== 'me' && ls.length - j < 10) j--;
       show(j);
       return;
     }
-    show(ls.length - 1, { instant: true });
+    show(ls.length - 1, { instant: true, voice: false });
     if (ls[ls.length - 1].from !== 'npc' || v.src.typing().length) later(500, function () { if (V === v && v.tw.done && v.idx === v.lines.length - 1) caughtUp(); });
   }
   function markSeen(line) {
-    if (!line || !line.sid || !V || V.review) return;
+    if (!line || !line.sid || !line.last || !V || V.review) return;
     var c = V.conv;
     setPrefs(function (p) { p.seen[c] = line.sid; var ks = Object.keys(p.seen); if (ks.length > 300) delete p.seen[ks[0]]; });
   }
 
-  // 一句太長：照標點切成幾頁，一頁剛好放進框裡
-  function paginate(text, rows) {
-    var v = V, say = v.sayEl;
+  // 一句太長：切成幾頁，一頁剛好放進框裡。先找句號類的斷點，沒有就找逗號類的，最後才逐字切；用二分法量，不逐字改版面
+  var STRONG = /[。！？!?…～~\n」』]/, WEAK = /[，、；：,;:—）)]/;
+  function paginate(text, rows, cls) {
+    var v = V, me = v.measEl;
     if (!text) return [''];
-    say.style.setProperty('--vn-rows', rows);
-    var fits = function (t) { say.innerHTML = fmt(t, false); return say.scrollHeight <= say.clientHeight + 2; };
+    me.className = 'vn-say vn-meas' + (cls ? ' ' + cls : '');
+    me.style.setProperty('--vn-rows', rows);
+    var fits = function (t) { me.innerHTML = wrapNarr(fmt(t, false) + '<span class="vn-caret"></span>', cls); return me.scrollHeight <= me.clientHeight + 2; };
     if (fits(text)) return [text];
-    var parts = String(text).match(/[^。！？!?…～~\n]+[。！？!?…～~」』）)"]*\n?|[。！？!?…～~\n]+/g) || [text], pages = [], cur = '';
-    parts.forEach(function (s) {
-      if (fits(cur + s)) { cur += s; return; }
-      if (cur) pages.push(cur.replace(/\n+$/, ''));
-      cur = '';
-      if (fits(s)) { cur = s; return; }
-      var cs = chars(s), buf = '';
-      cs.forEach(function (c) { if (!fits(buf + c)) { pages.push(buf); buf = ''; } buf += c; });
-      cur = buf;
-    });
-    if (cur.trim()) pages.push(cur.replace(/\n+$/, ''));
+    var cs = chars(text), pages = [], at = 0, guard = 0;
+    while (at < cs.length && guard++ < 200) {
+      var rest = cs.slice(at);
+      if (fits(rest.join(''))) { pages.push(rest.join('')); break; }
+      var lo = 1, hi = rest.length - 1;
+      while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (fits(rest.slice(0, mid).join(''))) lo = mid; else hi = mid - 1; }
+      var n = lo, cut = -1, k;
+      for (k = n; k > n * 0.45; k--) if (STRONG.test(rest[k - 1]) && !STRONG.test(rest[k] || '')) { cut = k; break; }
+      if (cut < 0) for (k = n; k > n * 0.5; k--) if (WEAK.test(rest[k - 1])) { cut = k; break; }
+      if (cut < 0) cut = n;
+      // 下一頁開頭不要是標點
+      while (cut < rest.length && /[，。、！？!?,.；;：:」』）)…～]/.test(rest[cut]) && cut < n) cut++;
+      pages.push(rest.slice(0, cut).join('').replace(/\n+$/, ''));
+      at += cut;
+      while (at < cs.length && cs[at] === '\n') at++;
+    }
     return pages.length ? pages : [text];
   }
+  // 置中的旁白：字包在一個行內區塊裡，兩側的細線貼著字
+  function wrapNarr(html, cls) { return cls === 'narr' ? '<span class="nw">' + html + '</span>' : html; }
+  function sayClass(line) { return line.kind === 'act' ? 'act' : (line.kind === 'narr' || line.kind === 'pic' || line.kind === 'stk' || line.kind === 'money') ? 'narr' : ''; }
 
   function setMode(m) {
     var v = V; if (!v) return;
     v.mode = m;
     v.el.setAttribute('data-mode', m === 'input' ? 'input' : m);
     clearTimeout(v.waitT);
+    if (m === 'input' || m === 'wait') sceneFor(0);
     if (m === 'input') renderInput();
     else if (m === 'wait') renderWait();
     paintCue();
@@ -587,16 +750,17 @@
     o = o || {};
     var line = v.lines[i]; if (!line) return;
     hideChoices(); hideNewer();
-    v.idx = i; v.cur = { sid: line.sid, id: line.id }; v.page = 0;
+    v.idx = i; v.cur = { key: line.key, sid: line.sid, id: line.id, part: line.part }; v.page = 0;
     v.mode = 'play'; v.el.setAttribute('data-mode', 'play');
-    var rows = 3;
-    v.rows = rows;
-    v.pages = paginate(line.text, rows);
+    v.rows = 3;
+    v.pages = paginate(line.text, v.rows, sayClass(line));
     v.shownSig = line.kind + '|' + line.text + '|' + (line.m.pic || '');
+    if (line.tc && line.part === 0 && !v.skip) chapter(line.tc);
+    sceneFor(line.ts);
     stage(line);
-    typePage(o.instant || (line.from === 'me' && v.mode !== 'review' && !v.review) ? 'fast' : '');
-    if (line.from === 'npc' && !v.skip && (o.voice !== false) && !v.review && voiceOn()) speak(line);
-    var live = v.q('.vn-live'); live.textContent = (line.from === 'me' ? v.src.meName() : line.from === 'npc' ? v.src.nameOf(line.speaker) : '') + (line.from === 'sys' ? '' : '：') + plain(line.text);
+    typePage(o.instant || (line.from === 'me' && !v.review) ? 'fast' : '', o.voice !== false);
+    var live = v.q('.vn-live'), who = line.kind === 'say' || line.kind === 'voice' ? (line.from === 'me' ? v.src.meName() : v.src.nameOf(line.speaker)) + '：' : '';
+    live.textContent = who + plain(line.text);
     paintMenu();
   }
   function showCurrent(keepPage) {
@@ -605,40 +769,56 @@
     if (v.mode === 'wait') { renderWait(); return; }
     var line = v.lines[v.idx]; if (!line) return;
     var pg = v.page;
-    v.pages = paginate(line.text, v.rows || 3);
+    v.pages = paginate(line.text, v.rows || 3, sayClass(line));
     v.page = keepPage ? Math.min(pg, v.pages.length - 1) : 0;
     stage(line, true);
-    typePage('now');
+    typePage('now', false);
+  }
+  // 日期轉場：畫面上方淡淡出現一行，幾秒後淡出
+  function chapter(t) {
+    var v = V; if (!v) return;
+    var c = v.q('.vn-chap'); c.querySelector('span').textContent = t;
+    c.classList.remove('on'); void c.offsetWidth; c.classList.add('on');
+    clearTimeout(v.chapT); v.chapT = setTimeout(function () { c.classList.remove('on'); }, 2800);
   }
 
   // 名牌、立繪、CG、貼圖
   function stage(line, quiet) {
     var v = V, src = v.src;
-    var nm = v.nameEl, me = line.from === 'me', narr = line.kind === 'narr';
-    nm.classList.toggle('off', narr);
+    var nm = v.nameEl, me = line.from === 'me', plate = line.kind === 'say' || line.kind === 'voice';
+    nm.classList.toggle('off', !plate);
     nm.classList.toggle('me', me);
-    nm.querySelector('.nm').textContent = me ? src.meName() : narr ? '' : src.nameOf(line.speaker);
-    v.sayEl.classList.toggle('narr', narr);
-    // 立繪：說話的人在前面；自己說話時 TA 安靜地聽
+    nm.querySelector('.nm').textContent = plate ? (me ? src.meName() : src.nameOf(line.speaker)) : '';
+    v.q('.vn-rc').hidden = true;
+    v.sayEl.className = 'vn-say' + (sayClass(line) ? ' ' + sayClass(line) : '') + (me && plate ? ' me' : '');
+    // 立繪：說話的人亮起來，其他人暗一點；自己說話時 TA 安靜地聽
     if (line.from === 'npc' && line.speaker) focusSprite(line.speaker, line.emo, quiet);
-    else Object.keys(v.sprites).forEach(function (k) { var s = v.sprites[k]; s.el.classList.remove('talk'); });
-    // 照片＝CG
-    var cg = v.q('.vn-cg'), fig = cg.querySelector('figure'), m = line.m;
-    if (line.kind === 'pic') {
-      var url = m.pic ? mediaURL(m.pic, function () { if (V === v && v.lines[v.idx] === line) stage(line, true); }) : '';
-      if (url) fig.innerHTML = '<img alt="' + esc(plain(line.text) || '照片') + '" src="' + esc(url) + '"><button type="button" class="vn-zoombtn" data-a="zoom" aria-label="放大看這張照片">' + icon('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5') + '</button>';
-      else if (m.picGrad) fig.innerHTML = '<div class="grad" style="background:linear-gradient(160deg,' + m.picGrad.map(esc).join(',') + ')">' + esc(m.picCap || '') + '</div>';
-      else fig.innerHTML = '<div class="grad" style="background:linear-gradient(160deg,var(--vn-mid),var(--vn-deep))">' + esc(m.picCap || '照片載入中') + '</div>';
+    else Object.keys(v.sprites).forEach(function (k) { v.sprites[k].el.classList.remove('talk'); });
+    // 照片＝CG（說「給你看」的那句就先亮出來）
+    var cg = v.q('.vn-cg'), fig = cg.querySelector('figure'), cm = line.kind === 'pic' ? line.m : line.cgm;
+    if (cm) {
+      if (v.cgFor !== cm || !quiet) {
+        v.cgFor = cm;
+        var cap = String(cm.picCap || cm.text || '').trim();
+        var url = cm.pic ? mediaURL(cm.pic, function () { if (V === v && (v.lines[v.idx] || {}).m === line.m) { v.cgFor = null; stage(line, true); } }) : '';
+        if (url) fig.innerHTML = '<img alt="' + esc(cap || '照片') + '" src="' + esc(url) + '"><button type="button" class="vn-zoombtn" data-a="zoom" aria-label="放大看這張照片">' + icon('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5') + '</button>' + (cap ? '<figcaption>' + esc(cap) + '</figcaption>' : '');
+        else {
+          // 沒有圖（沒有生圖服務、或還在生）：一張用場景色調沖洗中的相紙，說明只寫在相紙上
+          var grad = cm.picGrad && cm.picGrad.length ? 'linear-gradient(160deg,' + cm.picGrad.map(esc).join(',') + ')' : 'linear-gradient(160deg,var(--vn-light),var(--vn-mid) 55%,var(--vn-deep))';
+          fig.innerHTML = '<div class="vn-print"><div class="img" style="background:' + grad + '"><i class="ht"></i>' + icon(IC.camera, 'cam') + '</div><p>' + esc(cap || (cm.pic ? '照片載入中' : '沒有附上畫面的照片')) + '</p></div>';
+        }
+      }
       cg.classList.add('on');
-    } else cg.classList.remove('on');
-    // 貼圖：小插圖浮在框的右上
+    } else { cg.classList.remove('on'); v.cgFor = null; }
+    // 貼圖：一張小小的拍立得，貼在框的右上
     var old = v.el.querySelector('.vn-stk'); if (old) old.remove();
-    if (line.kind === 'stk' && m.stk && m.stk.url) {
-      var su = mediaURL(m.stk.url, function () { if (V === v && v.lines[v.idx] === line) stage(line, true); });
-      if (su) { var im = document.createElement('img'); im.className = 'vn-stk'; im.alt = ''; im.src = su; v.el.appendChild(im); }
+    if (line.kind === 'stk' && line.m.stk && line.m.stk.url) {
+      var su = mediaURL(line.m.stk.url, function () { if (V === v && v.lines[v.idx] === line) stage(line, true); });
+      if (su) { var sw = document.createElement('div'); sw.className = 'vn-stk'; sw.innerHTML = '<img alt="" src="' + esc(su) + '">'; v.el.appendChild(sw); }
     }
     // 語音、紅包：名牌旁邊多一顆小按鈕
     var slot = v.q('.vn-nmx'); slot.innerHTML = '';
+    var m = line.m;
     if (line.kind === 'voice' || (line.kind === 'money' && line.from === 'npc' && src.openMoney)) {
       var b = document.createElement('button'); b.type = 'button'; b.className = 'vn-media';
       if (line.kind === 'voice') { b.setAttribute('data-a', 'voice'); b.setAttribute('aria-pressed', v.voice && v.voice.line === line ? 'true' : 'false'); b.setAttribute('aria-label', '播放語音 ' + (m.voice.dur || 1) + ' 秒'); b.innerHTML = '<span class="pill"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>語音 ' + (m.voice.dur || 1) + '″</span>'; }
@@ -648,18 +828,20 @@
   }
 
   // 打字機：一個字一個字出來，標點停一下；點一下就整句出現
-  function typePage(how) {
+  function typePage(how, voice) {
     var v = V, tw = v.tw, line = v.lines[v.idx]; if (!line) return;
     clearTimeout(tw.t); clearTimeout(v.autoT);
     var text = v.pages[v.page] || '';
     v.sayEl.style.setProperty('--vn-rows', v.rows || 3);
-    v.sayEl.innerHTML = fmt(text, true);
+    v.sayEl.innerHTML = wrapNarr(fmt(text, true), sayClass(line));
     tw.cs = v.sayEl.querySelectorAll('.c'); tw.i = 0; tw.done = false;
     paintCue();
+    // 每一頁念自己那一頁（自動播放時聲音和畫面對得上）；動作旁白、照片說明不念
+    if (voice && line.from === 'npc' && (line.kind === 'say' || (line.kind === 'voice' && v.page === 0)) && !v.skip && !v.review && voiceOn()) speak(line, line.kind === 'voice' ? null : text);
     var ms = SPEED[prefs().speed];
     if (how === 'fast') ms = Math.min(ms || 12, 12);
     if (how === 'now' || !ms || v.skip) { finishType(); return; }
-    var sp = v.sprites[line.speaker]; if (sp && line.from === 'npc') sp.el.classList.add('talk');
+    var sp = v.sprites[line.speaker]; if (sp && line.from === 'npc' && line.kind === 'say') sp.el.classList.add('talk');
     var step = function () {
       if (V !== v) return;
       if (tw.i >= tw.cs.length) { finishType(); return; }
@@ -679,20 +861,22 @@
     Object.keys(v.sprites).forEach(function (k) { v.sprites[k].el.classList.remove('talk'); });
     var line = v.lines[v.idx];
     var lastPage = v.page >= v.pages.length - 1;
-    if (lastPage && !v.sayEl.querySelector('.vn-caret')) v.sayEl.insertAdjacentHTML('beforeend', '<span class="vn-caret" aria-hidden="true"></span>');
+    var oc = v.sayEl.querySelector('.vn-caret'); if (oc) oc.remove();
+    if (lastPage) (v.sayEl.querySelector('.nw') || v.sayEl).insertAdjacentHTML('beforeend', '<span class="vn-caret" aria-hidden="true"></span>');
     if (lastPage) markSeen(line);
     paintCue();
     if (v.skip) { v.autoT = setTimeout(advance, 110); return; }
     if (v.auto) scheduleAuto();
-    // 自己說的話：TA 已經回了就直接接下去；還在打字就換成「……」
-    if (line && line.from === 'me' && lastPage) { v.meAt = Date.now(); later(700, function () { afterMine(v); }); }
+    // 自己說的話：至少停 1.6 秒（或等你點一下），再接 TA 的下一句或「……」
+    if (line && line.from === 'me' && lastPage) { v.meAt = Date.now(); later(line.kind === 'say' ? MINE_MS : 1100, function () { afterMine(v); }); }
   }
   function afterMine(v) {
     if (V !== v || !v.tw.done || v.mode !== 'play' || v.review) return;
     var line = v.lines[v.idx]; if (!line || line.from !== 'me' || v.page < v.pages.length - 1) return;
+    if (Date.now() - (v.meAt || 0) < (line.kind === 'say' ? MINE_MS : 1100) - 30) return;
     var nx = v.lines[v.idx + 1];
-    if (nx && nx.from !== 'me') show(v.idx + 1);
-    else if (!nx && v.src.typing().length) setMode('wait');
+    if (nx) show(v.idx + 1, nx.from === 'me' ? { instant: true } : {});
+    else if (v.src.typing().length) setMode('wait');
   }
   function scheduleAuto() {
     var v = V; if (!v || !v.auto || !v.tw.done) return;
@@ -709,7 +893,7 @@
     if (v.mode === 'input') return;
     if (v.mode === 'wait') return;
     if (!v.tw.done) { finishType(); return; }
-    if (v.page < v.pages.length - 1) { v.page++; typePage(v.skip ? 'now' : ''); return; }
+    if (v.page < v.pages.length - 1) { v.page++; typePage(v.skip ? 'now' : '', true); return; }
     if (v.idx < v.lines.length - 1) { show(v.idx + 1); return; }
     caughtUp();
   }
@@ -725,11 +909,12 @@
     var v = V, ids = v.src.typing(), id = ids[0], nm = v.nameEl;
     nm.classList.remove('off', 'me');
     nm.querySelector('.nm').textContent = id ? v.src.nameOf(id) : v.src.title();
-    v.sayEl.classList.remove('narr');
+    v.q('.vn-rc').hidden = true;
+    v.sayEl.className = 'vn-say';
     v.sayEl.style.setProperty('--vn-rows', 3);
     v.sayEl.innerHTML = '<span class="vn-wait" role="img" aria-label="' + esc((id ? v.src.nameOf(id) : 'TA') + ' 正在輸入') + '"><i></i><i></i><i></i><i></i><i></i><i></i></span>';
     v.q('.vn-nmx').innerHTML = '';
-    v.q('.vn-cg').classList.remove('on');
+    v.q('.vn-cg').classList.remove('on'); v.cgFor = null;
     var st = v.el.querySelector('.vn-stk'); if (st) st.remove();
     if (id) focusSprite(id, v.base, true);
     v.typingAt = v.typingAt || Date.now();
@@ -737,29 +922,41 @@
     v.waitT = setTimeout(function () {
       if (V !== v || v.mode !== 'wait') return;
       var w = v.sayEl.querySelector('.vn-wait'); if (w) w.classList.add('slow');
-      v.sayEl.insertAdjacentHTML('beforeend', '<span class="vn-wait-t">' + esc((id ? v.src.nameOf(id) : 'TA') + ' 還在想怎麼說') + '<button type="button" class="vn-stop" data-a="stop">停止回覆</button></span>');
+      v.sayEl.insertAdjacentHTML('beforeend', '<span class="vn-wait-t">' + esc((id ? v.src.nameOf(id) : 'TA') + ' 還在想怎麼說') + '<button type="button" class="vn-stop" data-a="stop"><span>停止回覆</span></button></span>');
     }, 8000);
   }
+  // 輪到你：名牌換成你，名牌右邊淡淡一行 TA 剛說的最後一句（點一下看整句）
+  function lastNpc() { var v = V; for (var i = v.lines.length - 1; i >= 0; i--) { var l = v.lines[i]; if (l.from === 'npc' && l.kind !== 'pic') return l; if (l.from === 'me' && l.kind === 'say') return null; } return null; }
   function renderInput() {
     var v = V, nm = v.nameEl;
     nm.classList.remove('off'); nm.classList.add('me');
     nm.querySelector('.nm').textContent = v.src.meName();
     v.q('.vn-nmx').innerHTML = '';
-    v.q('.vn-cg').classList.remove('on');
+    v.q('.vn-cg').classList.remove('on'); v.cgFor = null;
     var st = v.el.querySelector('.vn-stk'); if (st) st.remove();
-    Object.keys(v.sprites).forEach(function (k) { v.sprites[k].el.classList.remove('talk'); });
+    Object.keys(v.sprites).forEach(function (k) { var s = v.sprites[k]; s.el.classList.remove('talk'); var em = s.el.querySelector('.vn-emote'); if (em) em.classList.remove('on'); });
+    var l = lastNpc(), rc = v.q('.vn-rc');
+    if (l) { rc.hidden = false; rc.innerHTML = (l.kind === 'act' ? '' : '<b>' + esc(v.src.nameOf(l.speaker)) + '</b>') + '<span>' + esc(plain(l.text)) + '</span>'; rc.setAttribute('aria-label', '剛剛' + v.src.nameOf(l.speaker) + '說：' + plain(l.text) + '（點一下看整句）'); }
+    else rc.hidden = true;
     v.typingAt = 0;
     autosize(); updateSend();
     v.q('.vn-mic').hidden = !micOK();
     if (FINE && !v.panel) try { v.ta.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }
   }
+  function showRecap() {
+    var v = V, l = lastNpc(); if (!v || !l) return;
+    var ctx = v.q('.vn-ctx');
+    ctx.innerHTML = (l.kind === 'act' ? '' : '<b>' + esc(v.src.nameOf(l.speaker)) + '</b>') + '<p class="' + (l.kind === 'act' ? 'act' : '') + '">' + esc(plain(l.text)) + '</p>';
+    v.el.classList.toggle('recap', !v.el.classList.contains('recap'));
+  }
 
-  // 右下角的小提示：還有下一句（〉〉〉）、TA 正在輸入（typing 〉〉〉）
+  // 右下角的小提示：還有下一句（〉〉〉）、TA 正在輸入（沈硯 輸入中 〉〉〉）
   function paintCue() {
     var v = V; if (!v) return;
     var c = v.cue, more = v.mode === 'play' && v.tw.done && (v.page < v.pages.length - 1 || v.idx < v.lines.length - 1);
-    var typing = v.mode === 'play' && v.tw.done && !more && v.src.typing().length;
-    c.innerHTML = more ? CHEV + CHEV + CHEV : typing ? '<em>typing</em>' + CHEV + CHEV + CHEV : '';
+    var ids = v.src.typing(), typing = v.mode === 'play' && v.tw.done && !more && ids.length;
+    var html = more ? CHEV + CHEV + CHEV : typing ? '<em>' + esc(v.src.nameOf(ids[0])) + ' 輸入中</em>' + CHEV + CHEV + CHEV : '';
+    if (c.__h !== html) { c.innerHTML = html; c.__h = html; }
     c.classList.toggle('on', !!(more || typing));
   }
   function paintMenu() {
@@ -768,8 +965,8 @@
     v.q('[data-a="skip"]').setAttribute('aria-pressed', v.skip ? 'true' : 'false');
   }
 
-  // ---------- 立繪 ----------
-  var tintCache = {};
+  // ---------- 角色：肖像窗（沒有立繪）、照片肖像窗（插畫頭像）、立繪（使用者上傳） ----------
+  var badgeCache = {};
   function avatarKind(ch) {
     var a = String((ch && ch.avatar) || '').trim();
     if (!a) return { k: 'none' };
@@ -779,61 +976,94 @@
     if (/^(https?:|\.?\/)/i.test(a)) return { k: 'img', url: a };
     return { k: 'none' };
   }
-  // 頭像徽章（SVG）：拿它的漸層色當剪影的色調；裡面包著插畫的（例如顧聞舟）當作肖像
+  // 頭像徽章（SVG）：讀出漸層色、那一個字、小圖案（只留下幾何圖形，換成自己的顏色）；裡面包著插畫的（例如顧聞舟）當照片肖像
+  var SHAPES = { path: ['d'], circle: ['cx', 'cy', 'r'], ellipse: ['cx', 'cy', 'rx', 'ry'], line: ['x1', 'y1', 'x2', 'y2'], polyline: ['points'], polygon: ['points'], g: [] };
+  var COMMON = ['transform', 'opacity', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'fill-opacity', 'stroke-opacity'];
+  function motifOf(root) {
+    var out = '';
+    var walk = function (el, depth) {
+      Array.prototype.forEach.call(el.children, function (c) {
+        var tag = String(c.tagName || '').toLowerCase().replace(/^.*:/, '');
+        if (!SHAPES[tag] || depth > 4) return;
+        var at = SHAPES[tag].concat(COMMON).map(function (k) { var x = c.getAttribute(k); return x != null && /^[\w\s.,#%()\-+]*$/.test(x) ? ' ' + k + '="' + x + '"' : ''; }).join('');
+        var fill = c.getAttribute('fill'), stroke = c.getAttribute('stroke');
+        at += fill === 'none' ? ' fill="none"' : fill ? ' fill="currentColor"' : '';
+        at += stroke && stroke !== 'none' ? ' stroke="currentColor"' : '';
+        if (tag === 'g') { var inner = ''; var keep = out; out = ''; walk(c, depth + 1); inner = out; out = keep + '<g' + at + '>' + inner + '</g>'; }
+        else out += '<' + tag + at + '/>';
+      });
+    };
+    walk(root, 0);
+    return out.length > 12000 ? '' : out;
+  }
+  // 小圖案的範圍（拿來把它縮成肖像窗拱頂下的一枚徽記）
+  function bboxOf(markup) {
+    try {
+      var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      s.setAttribute('width', '240'); s.setAttribute('height', '240'); s.setAttribute('viewBox', '0 0 240 240');
+      s.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;pointer-events:none';
+      s.innerHTML = '<g>' + markup + '</g>'; document.body.appendChild(s);
+      var b = s.firstChild.getBBox(); s.parentNode.removeChild(s);
+      return b && b.width > 0 && b.height > 0 ? { x: b.x, y: b.y, w: b.width, h: b.height } : null;
+    } catch (e) { return null; }
+  }
   function badgeInfo(ch, cb) {
     var ak = avatarKind(ch), url = ak.url;
     if (ak.k !== 'svg' || !url) { cb(null); return; }
-    if (tintCache[url] !== undefined) { cb(tintCache[url]); return; }
+    if (badgeCache[url] !== undefined) { cb(badgeCache[url]); return; }
     var got = function (txt) {
-      var t = String(txt || ''), m = /stop-color="(#[0-9a-f]{3,6})"/i.exec(t);
-      var info = { tint: m ? m[1] : null, pic: /<image[\s>]/i.test(t) };
-      tintCache[url] = info; cb(info);
+      var t = String(txt || ''), info = { colors: [], glyph: '', motif: '', pic: /<image[\s>]/i.test(t) };
+      try {
+        var doc = new DOMParser().parseFromString(t, 'image/svg+xml'), svg = doc.documentElement;
+        if (svg && !doc.querySelector('parsererror')) {
+          var lg0 = svg.querySelector('linearGradient');
+          if (lg0) info.colors = Array.prototype.map.call(lg0.querySelectorAll('stop'), function (s) { return s.getAttribute('stop-color'); }).filter(function (c) { return /^#[0-9a-f]{3,6}$/i.test(c || ''); });
+          var tx = svg.querySelector('text'); info.glyph = tx ? String(tx.textContent || '').trim().slice(0, 2) : '';
+          var holder = svg.cloneNode(true);
+          Array.prototype.slice.call(holder.querySelectorAll('defs, text, rect, image, style, script, foreignObject')).forEach(function (x) { x.parentNode.removeChild(x); });
+          info.motif = motifOf(holder);
+          info.mbox = info.motif ? bboxOf(info.motif) : null;
+        }
+      } catch (e) { /* 讀不懂就用名字 */ }
+      badgeCache[url] = info; cb(info);
     };
-    if (/^data:/i.test(url)) { try { got(decodeURIComponent(url.split(',')[1] || '')); } catch (e) { got(''); } return; }
-    fetch(new URL(url, (topWin() || window).location.href).href).then(function (r) { return r.ok ? r.text() : ''; }).then(got, function () { got(''); });
+    if (/^data:/i.test(url)) { try { var body = url.split(',')[1] || ''; got(/;base64,/i.test(url) ? atob(body) : decodeURIComponent(body)); } catch (e) { got(''); } return; }
+    fetch(absURL(url)).then(function (r) { return r.ok ? r.text() : ''; }).then(got, function () { got(''); });
   }
-  function spriteHtml(ch, emo) {
-    var v = V, A = v.A, d = (ch && ch.data) || {}, art = ch ? artOf(ch.id) : null;
-    var name = (ch && ch.name) || '？', glyph = Array.from(name).slice(-1)[0];
-    var inner = '';
-    if (art && Object.keys(art).some(function (k) { return art[k]; })) {
-      inner = EMO_ZH.map(function (e) { var u = art[e[0]]; return u ? '<img class="vn-art" data-e="' + e[0] + '" alt="" src="">' : ''; }).join('');
-      return { kind: 'art', html: '<div class="mv"><div class="br"><div class="tk">' + inner + '<i class="blush"></i></div></div></div>' };
-    }
-    var ak = avatarKind(ch), bi = tintCache[ak.url];
-    if (ak.k === 'img' || (ak.k === 'svg' && bi && bi.pic)) {
-      return { kind: 'arch', html: '<div class="mv"><div class="br"><div class="tk"><div class="vn-arch"><img alt="" src=""><i class="tone"></i></div></div></div></div>' };
-    }
-    var sil = A.silhouette({ pal: v.pal, hair: A.hairOf(d.gender), glyph: glyph, tint: bi && bi.tint ? bi.tint : null });
-    return { kind: 'sil', html: '<div class="mv"><div class="br"><div class="tk">' + sil + '<i class="blush"></i></div></div></div>' };
+  function kindOf(ch) {
+    if (hasArt(ch.id)) return 'art';
+    var ak = avatarKind(ch), bi = badgeCache[ak.url];
+    if (ak.k === 'img' || (ak.k === 'svg' && bi && bi.pic)) return 'arch';
+    return 'card';
   }
   function makeSprite(id) {
     var v = V, ch = v.src.char(id); if (!ch) return null;
     var s = v.sprites[id];
-    var h = spriteHtml(ch);
     if (!s) {
       var el = document.createElement('div'); el.className = 'vn-sp gone'; el.setAttribute('data-id', id);
       v.cast.appendChild(el);
-      s = v.sprites[id] = { id: id, el: el, kind: '', emo: 'normal' };
-      requestAnimationFrame(function () { el.classList.remove('gone'); });
+      s = v.sprites[id] = { id: id, el: el, kind: '', emo: 'normal', imgs: {}, ar: 0.62 };
     }
-    s.kind = h.kind;
-    s.el.innerHTML = h.html + '<div class="vn-emote" aria-hidden="true"></div>';
-    var d = ch.data || {};
-    if (h.kind === 'art') {
-      Array.prototype.forEach.call(s.el.querySelectorAll('.vn-art'), function (im) {
-        var u = artOf(ch.id)[im.getAttribute('data-e')];
-        var set = function (x) { im.src = x; im.onload = function () { if (im.getAttribute('data-e') === 'normal' || !s.ar) { s.ar = im.naturalWidth / Math.max(1, im.naturalHeight); s.el.style.setProperty('--sa', String(clamp(s.ar, 0.3, 1.4))); } }; };
-        var x = mediaURL(u, set); if (x) set(x);
-      });
-    } else if (h.kind === 'arch') {
-      var im = s.el.querySelector('.vn-arch img'), ak = avatarKind(ch);
-      var x2 = mediaURL(ak.url, function (u) { im.src = u; }); if (x2) im.src = x2;
-      s.el.style.setProperty('--sa', '.75');
+    var k = kindOf(ch), pal = v.pal, A = v.A;
+    s.kind = k; s.imgs = {}; s.ready = false;
+    s.el.setAttribute('data-k', k);
+    var ak = avatarKind(ch), bi = badgeCache[ak.url];
+    if (k === 'card') {
+      var name = ch.name || '', glyph = (bi && bi.glyph) || Array.from(name).slice(-1)[0] || '？';
+      s.el.innerHTML = '<div class="win">' + A.card({ pal: pal, colors: bi ? bi.colors : [], motif: bi ? bi.motif : '', mbox: bi ? bi.mbox : null, glyph: glyph, name: name, seed: id }) +
+        '<div class="mv"><span class="cgl">' + esc(glyph) + '</span></div><i class="tint"></i><i class="dim"></i>' + A.frame(pal) + '</div><div class="vn-emote" aria-hidden="true"></div>';
+      s.ready = true;
+      if (ak.k === 'svg' && bi === undefined) badgeInfo(ch, function () { if (V === v && v.sprites[id] === s) { makeSprite(id); place(); setEmo(s, s.emo, true); } });
+    } else if (k === 'arch') {
+      s.el.innerHTML = '<div class="win"><div class="mv"><div class="br"><img class="por" alt="" draggable="false"></div></div><i class="tint"></i><i class="dim"></i>' + A.frame(pal) + '</div><div class="vn-emote" aria-hidden="true"></div>';
+      var im = s.el.querySelector('.por');
+      var put = function (u) {
+        A.bake(u, pal, { tone: pal.dark ? 0.56 : 0.44, rim: pal.dark ? 0.3 : 0.4, shade: pal.dark ? 0.42 : 0.2, side: 'l', max: 900 }).then(function (b) { if (V !== v || v.sprites[id] !== s) return; im.onload = function () { im.classList.add('on'); }; im.src = b; });
+      };
+      var x2 = ak.k === 'svg' ? absURL(ak.url) : mediaURL(ak.url, put); if (x2) put(x2);
+      s.ready = true;
     } else {
-      s.el.style.removeProperty('--sa');
-      var ak2 = avatarKind(ch);
-      if (ak2.k === 'svg' && tintCache[ak2.url] === undefined) badgeInfo(ch, function () { if (V === v && v.sprites[id] === s) { makeSprite(id); place(); setEmo(s, s.emo, true); } });
+      s.el.innerHTML = '<div class="mv"><div class="br"><div class="tk"><i class="dim"></i></div></div></div><div class="vn-emote" aria-hidden="true"></div>';
     }
     setEmo(s, s.emo, true);
     return s;
@@ -843,42 +1073,125 @@
     Object.keys(v.sprites).forEach(function (id) { makeSprite(id); });
     place();
   }
+  // 立繪：這個表情的圖（沒有就用平常那張）先壓進色調，好了才換上
+  function artImg(s, emo) {
+    var v = V, art = artOf(s.id), url = art[emo] || art.normal || EMO_ZH.map(function (e) { return art[e[0]]; }).filter(Boolean)[0];
+    if (!url) return null;
+    if (s.imgs[url]) return s.imgs[url];
+    var tk = s.el.querySelector('.tk'); if (!tk) return null;
+    var im = document.createElement('img'); im.className = 'vn-art'; im.alt = ''; im.draggable = false;
+    tk.insertBefore(im, tk.querySelector('.dim'));
+    s.imgs[url] = im;
+    var raw = prefs().raw, pal = v.pal;
+    var set = function (u) {
+      var p = raw ? Promise.resolve(u) : v.A.bake(u, pal, { tone: pal.dark ? 0.32 : 0.24, rim: pal.dark ? 0.22 : 0.3, shade: pal.dark ? 0.3 : 0.12, side: 'l', alpha: true });
+      p.then(function (b) {
+        if (V !== v) return;
+        im.onload = function () {
+          im.dataset.ready = '1';
+          var ar = im.naturalWidth / Math.max(1, im.naturalHeight);
+          if (ar && Math.abs(ar - s.ar) > 0.01 && (url === art.normal || !s.arSet)) { s.ar = clamp(ar, 0.3, 1.4); s.arSet = true; place(); }
+          if (s.want === im) showArt(s, im);
+        };
+        im.src = b;
+      });
+    };
+    var x = mediaURL(url, set); if (x) set(x);
+    return im;
+  }
+  function showArt(s, im) {
+    Array.prototype.forEach.call(s.el.querySelectorAll('.vn-art'), function (x) { x.classList.toggle('on', x === im); });
+    if (im.src) s.el.style.setProperty('--art', 'url("' + im.src + '")');
+    s.ready = true;
+    if (s.el.classList.contains('wait')) { s.el.classList.remove('wait'); }
+  }
   function focusSprite(id, emo, quiet) {
     var v = V; if (!v) return;
     if (!v.sprites[id]) makeSprite(id);
     var s = v.sprites[id]; if (!s) return;
-    v.order = [id].concat(v.order.filter(function (x) { return x !== id; }));
+    v.spoke[id] = Date.now();
+    ensureSlot(id);
+    v.front = id;
     place();
     setEmo(s, emo || v.base, quiet);
   }
-  // 位置：說話的人在主位；群聊最多同時三位（手機兩位），其他人退到旁邊、暗一點
+  // 站位：群聊每個人有固定的位置（第一次出場時分配），只用亮暗表示誰在說話；手機最多兩位、橫向三位，第四位上場才換掉最久沒說話的那位
+  function slotMax() { var v = V; return v.src.group ? (v.land ? 3 : 2) : 1; }
+  // 每位成員有自己的「家」：成員順序決定站哪一格（人比格子多時，同一格的人輪流上場），所以同一個人永遠站在同一邊
+  function homeOf(id) { var v = V, ids = v.src.chars().map(function (c) { return c.id; }), i = ids.indexOf(id); return (i < 0 ? 0 : i) % slotMax(); }
+  function ensureSlot(id, soft) {
+    var v = V, max = slotMax(), i = v.slots.indexOf(id);
+    if (i >= 0 && i < max) return i;
+    var k = v.src.group ? homeOf(id) : 0;
+    if (soft && v.slots[k] && v.sprites[v.slots[k]]) return -1;
+    v.slots[k] = id;
+    return k;
+  }
+  function slotX(k, n) {
+    var v = V;
+    if (n <= 1) return figX();
+    if (v.land) return [0.74, 0.27, 0.5][k] || 0.5;
+    return [0.7, 0.3][k] || 0.5;
+  }
   function place() {
     var v = V; if (!v) return;
-    var max = v.src.group ? (v.land ? 3 : 2) : 1, slots;
-    if (v.land) slots = [{ x: 70, h: 96 }, { x: 38, h: 86 }, { x: 14, h: 80 }];
-    else if (v.tab) slots = [{ x: 60, h: 84 }, { x: 18, h: 72 }];
-    else slots = [{ x: 60, h: 76 }, { x: 8, h: 62 }];
-    var shown = v.order.slice(0, max);
+    var max = slotMax(), shown = v.slots.slice(0, max).filter(function (id) { return id && v.sprites[id]; }), n = v.src.group ? Math.max(2, shown.length) : 1;
+    var W0 = v.w, H0 = v.h, top0 = 64, tagDone = false;
     Object.keys(v.sprites).forEach(function (id) {
-      var s = v.sprites[id], k = shown.indexOf(id);
-      if (k < 0) { s.el.classList.add('gone'); return; }
-      var sl = slots[k] || slots[slots.length - 1];
-      // 拱形肖像窗：比較矮，往畫面中間靠
-      s.el.style.setProperty('--sx', sl.x + '%');
-      s.el.style.setProperty('--sh', sl.h + '%');
-      s.el.style.zIndex = String(10 - k);
+      var s = v.sprites[id], k = v.slots.indexOf(id);
+      if (k < 0 || k >= max) { s.el.classList.add('gone'); s.el.classList.remove('back'); return; }
+      var front = !v.src.group || id === v.front || shown.length === 1;
+      var x = slotX(k, n) * W0, w, h, bottom, sc = front ? 1 : 0.93, dy = front ? 0 : 8;
+      if (s.kind === 'art') {
+        var ps = artPos(id);
+        h = H0 * (v.land ? 0.94 : v.tab ? 0.86 : 0.84) * (n > 1 ? 0.92 : 1) * ps.s; w = h * s.ar;
+        bottom = -H0 * 0.03 - ps.y / 100 * H0;
+      } else {
+        h = v.land ? H0 * (n > 1 ? 0.6 : 0.68) : v.tab ? H0 * (n > 1 ? 0.42 : 0.5) : H0 * (n > 1 ? 0.4 : 0.47);
+        w = h * 0.66;
+        var maxW = W0 * (n > 1 ? (v.land ? 0.27 : 0.47) : (v.land ? 0.34 : 0.62));
+        if (w > maxW) { w = maxW; h = w / 0.66; }
+        // 群聊的窗比較小：整個往上提一點，窗底的名字才不會被名牌壓住
+        var sink = n > 1 ? 6 : 30, room = v.boxTop + sink - top0;
+        if (h > room) { h = room; w = h * 0.66; }
+        bottom = H0 - (v.boxTop + sink);
+        x = clamp(x, w / 2 + 10, W0 - w / 2 - 10);
+      }
+      s.el.style.width = Math.round(w) + 'px'; s.el.style.height = Math.round(h) + 'px'; s.el.style.bottom = Math.round(bottom) + 'px';
+      s.el.style.setProperty('--cw', Math.round(w) + 'px');
+      s.el.style.transform = 'translate3d(' + Math.round(x - w / 2) + 'px,' + dy + 'px,0) scale(' + sc + ')';
+      s.el.style.zIndex = String(front ? 10 : 6 - k);
       s.el.classList.remove('gone');
-      s.el.classList.toggle('back', k > 0);
+      s.el.classList.toggle('back', !front);
+      // 直排的角色簽名：一對一時貼在肖像窗的左邊，只排一欄，放不下就截短
+      if (!v.src.group && !tagDone) { tagDone = true; placeTag(s, x - w / 2, H0 - bottom - h, h); }
     });
+    if (v.src.group || !shown.length) placeTag(null);
+  }
+  function placeTag(s, left, top, h) {
+    var v = V, tag = v.q('.vn-tag'), ch = v.src.chars()[0], d = (ch && ch.data) || {};
+    var name = v.src.group ? '群聊' : ch ? ch.name : '', tg = v.src.group ? v.src.title() : String(d.tagline || d.occupation || '');
+    var fs = v.land || v.tab ? 12 : 10.5, adv = fs * 1.46, gap = fs * 1.2;
+    var x, y, maxH;
+    if (s && s.kind !== 'art' && left > 40) { x = left - (v.land ? 34 : 26); y = top + h * 0.1; maxH = h * 0.62; }
+    else { x = v.w - (v.land ? 32 : 22); y = v.h * 0.15; maxH = v.h * 0.4; }
+    var room = Math.floor((maxH - chars(name).length * adv - gap) / adv);
+    var t = (/^[^。！？!?]*[。！？!?]?/.exec(String(tg)) || [''])[0] || String(tg);
+    if (chars(t).length > room) t = room > 3 ? chars(t).slice(0, room - 1).join('').replace(/[，、,]$/, '') + '…' : '';
+    tag.innerHTML = name || t ? '<b>' + esc(name) + '</b>' + esc(t) : '';
+    tag.style.left = Math.round(x - fs) + 'px'; tag.style.top = Math.round(y) + 'px'; tag.style.right = 'auto'; tag.style.fontSize = fs + 'px';
   }
   function setEmo(s, emo, quiet) {
     var v = V; if (!v || !s) return;
     emo = emo || 'normal';
     var changed = s.emo !== emo;
     s.emo = emo;
+    var hasVariant = false;
     if (s.kind === 'art') {
-      var imgs = s.el.querySelectorAll('.vn-art'), want = s.el.querySelector('.vn-art[data-e="' + emo + '"]') || s.el.querySelector('.vn-art[data-e="normal"]') || imgs[0];
-      Array.prototype.forEach.call(imgs, function (im) { im.classList.toggle('on', im === want); });
+      var art = artOf(s.id);
+      hasVariant = !!art[emo];
+      var im = artImg(s, emo); s.want = im;
+      if (im && im.dataset.ready) showArt(s, im);
     }
     // 動作：重新觸發一次（同一種情緒連著出現也會動）
     s.el.removeAttribute('data-emo');
@@ -886,7 +1199,6 @@
     var em = s.el.querySelector('.vn-emote');
     if (em) {
       clearTimeout(s.emT);
-      var hasVariant = s.kind === 'art' && s.el.querySelector('.vn-art[data-e="' + emo + '"]');
       if (emo !== 'normal' && !hasVariant && (changed || !quiet)) {
         em.innerHTML = v.A.emote(emo); em.classList.add('on');
         s.emT = setTimeout(function () { em.classList.remove('on'); }, 2600);
@@ -904,8 +1216,20 @@
       v.base = b;
     }).catch(function () {});
   }
+  // 第一次看到某位角色用肖像窗出場：給一次很淡的提示，可以替 TA 換上立繪
+  function tipCast() {
+    var v = V; if (!v || v.panel) return;
+    var ids = Object.keys(v.sprites).filter(function (id) { return v.sprites[id].kind !== 'art' && !prefs().tip[id]; });
+    if (!ids.length) return;
+    var id = ids[0], b = v.q('.vn-tip');
+    b.textContent = '可以為 ' + v.src.nameOf(id) + ' 換上立繪'; b.setAttribute('data-id', id); b.hidden = false;
+    requestAnimationFrame(function () { b.classList.add('on'); });
+    setPrefs(function (x) { x.tip[id] = 1; });
+    later(6500, function () { b.classList.remove('on'); later(500, function () { b.hidden = true; }); });
+  }
 
   // ---------- 和資料同步：新訊息、打字中、離開聊天室 ----------
+  function sameRefs(a, b) { if (!a || !b || a.length !== b.length) return false; for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }
   function sync() {
     var v = V; if (!v) return;
     var src = v.src;
@@ -914,8 +1238,19 @@
     if (under !== !!v.under) {
       v.under = under; v.el.classList.toggle('under', under);
       document.documentElement.classList.toggle('vn-on', !under);
-      if (under) { stopVoice(v); v.auto = false; v.skip = false; paintMenu(); }
+      if (under) {
+        stopVoice(v); v.auto = false; v.skip = false; paintMenu(); if (v.amb) v.amb.duck(true);
+        // 平板撐滿時叫出一般聊天的面板：先收回手機外框，面板才不會浮在一整片黑底上
+        if (isWide()) { v.wideUnder = true; setWide(false, null, true); }
+      } else {
+        if (v.amb) v.amb.duck(false);
+        var back = function () { if (V !== v) return; layout(); v.lookRefs = src.lookRefs ? src.lookRefs() : null; look(); rebuildCast(); showCurrent(true); };
+        if (v.wideUnder && canWide()) { v.wideUnder = false; var veil = v.el.querySelector('.vn-veil'); veil.classList.add('on'); setWide(true, function () { back(); veil.classList.remove('on'); }); }
+        else { v.wideUnder = false; back(); }
+      }
     }
+    // 主題、聊天背景換了：舞台跟著換
+    if (!under && src.lookRefs) { var refs = src.lookRefs(); if (!sameRefs(refs, v.lookRefs)) { v.lookRefs = refs; look(); rebuildCast(); showCurrent(true); } }
     var prevLast = v.lines.length ? v.lines[v.lines.length - 1].key : '', prevLen = v.lines.length;
     v.lines = buildAll();
     var i = findIdx(v.cur);
@@ -939,17 +1274,17 @@
         else if (!draft()) { try { v.ta.blur(); } catch (e) { /* 略過 */ } show(v.idx + 1); }
         else showNewer(v.lines.length - 1 - v.idx);
       } else if (v.mode === 'play' && v.tw.done && v.idx === prevLen - 1 && v.page >= v.pages.length - 1) {
-        // 停在最後一句：自己說的話一送出就換上；TA 的下一句等你點（自動播放開著就自己往下）
-        if (nx.from === 'me') show(v.idx + 1, { instant: true });
-        else if (v.lines[v.idx].from === 'me') later(Math.max(0, 700 - (Date.now() - (v.meAt || 0))), function () { afterMine(v); });
+        // 停在最後一句：自己說的話一送出就換上；自己的話至少停一下；TA 的下一句等你點（自動播放開著就自己往下）
+        var cur = v.lines[v.idx];
+        if (nx.from === 'me' && cur.from !== 'me') show(v.idx + 1, { instant: true });
+        else if (cur.from === 'me') later(Math.max(0, (cur.kind === 'say' ? MINE_MS : 1100) - (Date.now() - (v.meAt || 0))), function () { afterMine(v); });
         else if (v.auto || v.skip) scheduleAuto();
       }
     }
     if (v.idx < 0 && v.lines.length && v.mode !== 'input') show(0);
-    // 打字中的變化
+    // 打字中的變化：自己的話停留期間不切走（afterMine 會接手）
     if (typing) {
       if (v.mode === 'input' && !draft() && document.activeElement !== v.ta && !v.q('.vn-choices:not([hidden])')) setMode('wait');
-      if (v.mode === 'play' && v.tw.done && v.idx === v.lines.length - 1 && v.lines[v.idx] && v.lines[v.idx].from === 'me') setMode('wait');
     } else if (v.mode === 'wait' && !hasNext) {
       // 打字中斷掉、又沒有新訊息（停止回覆、出錯）：稍等一下再換回輸入
       clearTimeout(v.idleT);
@@ -976,9 +1311,11 @@
     stopMic(v);
     if (text == null) v.ta.value = '';
     autosize(); updateSend(); hideChoices(); hideNewer();
+    v.el.classList.remove('recap');
     v.typingAt = 0;
     v.src.send(t);
     try { v.src.setDraft(''); } catch (e) { /* 略過 */ }
+    setTimeout(function () { if (V === v) sync(); }, 30);
   }
 
   // ---------- 語音 ----------
@@ -987,6 +1324,7 @@
     var T = topWin();
     try { if (T && T.YWAudioUnlock) T.YWAudioUnlock(); } catch (e) { /* 略過 */ }
     try { if (T && T.YWVoiceOut && T.YWVoiceOut.unlock) T.YWVoiceOut.unlock(); } catch (e) { /* 略過 */ }
+    try { if (V && V.amb) V.amb.unlock(); } catch (e) { /* 略過 */ }
   }
   function stopVoice(v) {
     v = v || V; if (!v || !v.voice) return;
@@ -994,15 +1332,17 @@
     try { if (h.h && h.h.stop) h.h.stop(); } catch (e) { /* 略過 */ }
     try { if (h.sys && window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* 略過 */ }
     var b = v.q('.vn-media[data-a="voice"]'); if (b) b.setAttribute('aria-pressed', 'false');
+    if (v.amb) v.amb.duck(false);
   }
-  function speak(line) {
+  function speak(line, pageText) {
     var v = V; if (!v) return;
     stopVoice(v);
-    var ch = v.src.char(line.speaker) || v.src.char(), text = voiceText(line.kind === 'voice' && line.m.voice ? line.m.voice.tx : line.text);
+    var ch = v.src.char(line.speaker) || v.src.char(), text = voiceText(pageText != null ? pageText : line.kind === 'voice' && line.m.voice ? line.m.voice.tx : line.text);
     if (!ch || !text) return;
     var h = v.voice = { line: line, playing: true, h: null, sys: false };
     var b = v.q('.vn-media[data-a="voice"]'); if (b) b.setAttribute('aria-pressed', 'true');
-    var end = function () { if (V !== v || v.voice !== h) return; h.playing = false; v.voice = null; var bb = v.q('.vn-media[data-a="voice"]'); if (bb) bb.setAttribute('aria-pressed', 'false'); };
+    if (v.amb) v.amb.duck(true);
+    var end = function () { if (V !== v || v.voice !== h) return; h.playing = false; v.voice = null; var bb = v.q('.vn-media[data-a="voice"]'); if (bb) bb.setAttribute('aria-pressed', 'false'); if (v.amb) v.amb.duck(false); };
     var vo = (ch.data && ch.data.voice) || {}, T = topWin();
     var browser = function () {
       var S = window.speechSynthesis;
@@ -1042,16 +1382,25 @@
     });
   }
 
-  // ---------- 選項（按下才請 AI 想；示範模式會說明） ----------
-  function hideChoices() { var c = V && V.q('.vn-choices'); if (c) { c.hidden = true; c.innerHTML = ''; } }
+  // ---------- 選項（按下才請 AI 想；示範模式會說明）。選項出現時，框裡改回 TA 剛說的那一句 ----------
+  function hideChoices() {
+    var v = V, c = v && v.q('.vn-choices'); if (c) { c.hidden = true; c.innerHTML = ''; }
+    if (v && v.el.classList.contains('choosing')) { v.el.classList.remove('choosing'); if (v.mode === 'input') renderInput(); }
+  }
   function genChoices() {
     var v = V; if (!v) return;
     var box = v.q('.vn-choices'), seq = v.optSeq = (v.optSeq || 0) + 1;
     box.hidden = false;
+    var l = lastNpc(), ctx = v.q('.vn-ctx');
+    // 選項出現時，框裡改回 TA 剛說的那一句（名牌也換回 TA）
+    if (l) {
+      ctx.innerHTML = '<p class="' + (l.kind === 'act' ? 'act' : '') + '">' + esc(plain(l.text)) + '</p>'; v.el.classList.add('choosing'); v.el.classList.remove('recap');
+      var nm = v.nameEl; nm.classList.remove('me'); nm.classList.toggle('off', l.kind === 'act'); nm.querySelector('.nm').textContent = v.src.nameOf(l.speaker); v.q('.vn-rc').hidden = true;
+    }
     box.innerHTML = '<button type="button" class="vn-ch wait" aria-busy="true" disabled>想幾個說法……</button><button type="button" class="vn-ch ghost" data-a="optx">不用了，我自己說</button>';
     W.api('/api/providers').then(function (r) {
       if (r && r.active && r.active.provider === 'mock') throw new Error('mock');
-      var recent = v.lines.slice(-14).filter(function (l) { return l.kind !== 'narr'; }).map(function (l) { return (l.from === 'me' ? '我' : v.src.nameOf(l.speaker)) + '：' + plain(l.text); }).join('\n');
+      var recent = v.lines.slice(-18).filter(function (x) { return x.kind !== 'narr'; }).map(function (x) { return (x.from === 'me' ? '我' : v.src.nameOf(x.speaker)) + '：' + plain(x.text); }).join('\n');
       var who = v.src.group ? '群組裡的大家' : '「' + v.src.title() + '」';
       return W.api('/api/ai/design', { body: {
         system: '你在幫使用者想聊天時的回覆。根據對話，寫 3 句使用者接下來可能想對' + who + '說的話，方向要不同（例如：溫柔接話、俏皮一點、追問細節）。每句 6 到 30 個字，第一人稱、口語、自然，用台灣繁體中文，不要加引號或編號。保持和原本對話相同的分寸，不要寫露骨或性暗示的內容。只輸出 JSON 陣列，例如 ["……","……","……"]。',
@@ -1066,7 +1415,7 @@
       if (!arr.length) { box.innerHTML = '<button type="button" class="vn-ch wait" disabled>這次沒有想出來，再按一次試試</button><button type="button" class="vn-ch ghost" data-a="optx">我自己說</button>'; return; }
       box.innerHTML = arr.map(function (x, i) { return '<button type="button" class="vn-ch" data-a="pick" data-i="' + i + '">' + esc(x) + '</button>'; }).join('') + '<button type="button" class="vn-ch ghost" data-a="optx">我自己說</button>';
       box.__opts = arr;
-      var f = box.querySelector('.vn-ch'); if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }
+      var f = box.querySelector('.vn-ch'); if (f && FINE) try { f.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }
     }).catch(function (e) {
       if (V !== v || v.optSeq !== seq) return;
       box.innerHTML = '<button type="button" class="vn-ch wait" disabled>' + (e && e.message === 'mock' ? '給選項要用 AI。現在是示範回覆，到「設定 → AI 與語音」設好就能用' : '沒有想出選項：' + esc((e && e.message) || '連線失敗')) + '</button><button type="button" class="vn-ch ghost" data-a="optx">知道了</button>';
@@ -1101,30 +1450,34 @@
 
   // ---------- 存檔（書籤）、回檔（回溯） ----------
   function saves() { var s = V ? V.src.settings().vnSaves : null; return Array.isArray(s) ? s.slice() : []; }
-  function quickSave() {
+  function quickSave(after) {
     var v = V; if (!v) return;
     var line = v.mode === 'play' ? v.lines[v.idx] : v.lines[v.lines.length - 1];
     if (!line || !line.sid) { toast('這一句還在送出，等一下再存'); return; }
-    var list = saves().filter(function (x) { return x.sid !== line.sid; });
-    list.unshift({ id: 'v' + Date.now().toString(36), sid: line.sid, at: Date.now(), ts: line.ts, who: line.from === 'me' ? v.src.meName() : line.from === 'npc' ? v.src.nameOf(line.speaker) : '', text: plain(line.text).slice(0, 80), scene: v.pick ? v.pick.kind : '' });
-    v.src.saveSettings({ vnSaves: list.slice(0, 40) }).then(function () { toast('已存檔：「' + plain(line.text).slice(0, 14) + (plain(line.text).length > 14 ? '…' : '') + '」'); }, function (e) { toast('沒有存成功：' + ((e && e.message) || '')); });
+    var list = saves().filter(function (x) { return !(x.sid === line.sid && (x.part || 0) === (line.part || 0)); });
+    list.unshift({ id: 'v' + Date.now().toString(36), sid: line.sid, part: line.part || 0, at: Date.now(), ts: line.ts, who: line.kind === 'say' || line.kind === 'voice' ? (line.from === 'me' ? v.src.meName() : v.src.nameOf(line.speaker)) : '', sp: line.speaker || '', text: plain(line.text).slice(0, 80), scene: v.sceneKind || (v.pick ? v.pick.kind : ''), emo: line.emo || '' });
+    v.src.saveSettings({ vnSaves: list.slice(0, 40) }).then(function () { if (after) after(); toast('已存檔：「' + plain(line.text).slice(0, 14) + (plain(line.text).length > 14 ? '…' : '') + '」'); }, function (e) { toast('沒有存成功：' + ((e && e.message) || '')); });
   }
   function rollbackTo(line) {
     var v = V; if (!v || !line) return;
     if (!line.sid) { toast('這一句還在送出，等一下再回檔'); return; }
-    var i = v.lines.indexOf(line), n = i >= 0 ? v.lines.length - 1 - i : 0;
-    if (n <= 0) { toast('這已經是最後一句，沒有可以回檔的'); return; }
-    confirmDlg('回檔到這一句？', '這句之後的 ' + n + ' 則訊息會刪掉，' + (v.src.group ? '大家' : 'TA') + '也會忘記之後聊過、記下的事。這句和之前的都會留著。', '回檔', function () {
+    // 以訊息為單位：這則訊息（含它拆出來的旁白）之後的訊息都會刪掉
+    var i = -1; v.lines.forEach(function (l, j) { if (l.sid === line.sid) i = j; });
+    var after = {}; v.lines.slice(i + 1).forEach(function (l) { after[l.id] = 1; });
+    var n = Object.keys(after).length;
+    if (i < 0 || n <= 0) { toast('這已經是最後一句，沒有可以回檔的'); return; }
+    confirmDlg('回檔到這一句？', '這句之後的 ' + n + ' 則訊息會刪掉，' + (v.src.group ? '大家' : 'TA') + ' 也會忘記之後聊過、記下的事。這句和之前的都會留著。', '回檔', function () {
       W.api('/api/messages/' + encodeURIComponent(line.sid) + '/rollback', { body: {} }).then(function (r) {
         return v.src.reload().then(function () {
           if (V !== v) return;
           closePanel();
           v.review = false; paintReview();
           v.lines = buildAll();
-          var j = findIdx({ sid: line.sid, id: line.id });
+          var j = findIdx({ key: line.key, sid: line.sid, id: line.id, part: line.part });
           show(j >= 0 ? j : v.lines.length - 1, { instant: true, voice: false });
           later(350, function () { if (V === v) caughtUp(); });
-          toast('已回檔' + (r && r.removed ? '，移除了 ' + r.removed + ' 則' : ''));
+          var cnt = r && r.removed != null ? (Array.isArray(r.removed) ? r.removed.length : +r.removed || 0) : 0;
+          toast('已回檔' + (cnt ? '，移除了 ' + cnt + ' 則' : ''));
         });
       }).catch(function (e) { toast('沒有回檔成功：' + ((e && e.message) || '')); });
     });
@@ -1143,11 +1496,13 @@
     v.el.appendChild(dim); v.el.appendChild(d);
     setTimeout(function () { var b = d.querySelector('[data-d="no"]'); if (b) b.focus(); }, 40);
   }
-  function openPanel(title, en, body, onClick) {
+  function openPanel(title, en, body, onClick, keepScroll) {
     var v = V; if (!v) return null;
+    var oldTop = keepScroll && v.panel ? v.panel.querySelector('.vn-pb').scrollTop : 0;
     closePanel(true); closePop();
     stopAutoSkip();
     var el = document.createElement('div'); el.className = 'vn-panel'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', title);
+    if (keepScroll) el.style.animation = 'none';
     el.innerHTML = '<div class="vn-ph"><h2>' + esc(title) + (en ? '<small>' + esc(en) + '</small>' : '') + '</h2><button type="button" class="vn-ib" data-p="close" aria-label="關閉' + esc(title) + '">' + icon(IC.close) + '</button></div><div class="vn-pb"><div class="vn-wrap">' + body + '</div></div>';
     el.addEventListener('click', function (e) {
       e.stopPropagation();
@@ -1155,13 +1510,15 @@
       if (b.getAttribute('data-p') === 'close') { closePanel(); return; }
       onClick(b.getAttribute('data-p'), b, e);
     });
-    v.el.appendChild(el); v.panel = el;
+    v.el.appendChild(el); v.panel = el; v.el.classList.add('paneled');
+    if (oldTop) el.querySelector('.vn-pb').scrollTop = oldTop;
     setTimeout(function () { var c = el.querySelector('[data-p="close"]'); if (c && FINE) c.focus(); }, 40);
     return el;
   }
   function closePanel(instant) {
     var v = V; if (!v || !v.panel) return;
     var el = v.panel; v.panel = null;
+    v.el.classList.remove('paneled');
     if (instant || REDUCE) { el.remove(); return; }
     el.classList.add('out'); setTimeout(function () { el.remove(); }, 220);
   }
@@ -1169,12 +1526,13 @@
 
   // 回想
   function lineLi(l, i, cur) {
-    var v = V, me = l.from === 'me', sys = l.kind === 'narr';
-    var who = me ? v.src.meName() : sys ? '' : v.src.nameOf(l.speaker);
-    return '<li class="' + (me ? 'me' : sys ? 'sys' : 'npc') + (cur ? ' cur' : '') + '" data-i="' + i + '">' +
-      (sys ? '' : '<span class="who">' + esc(who) + '<time>' + hm(l.ts) + '</time></span>') +
+    var v = V, me = l.from === 'me', plate = l.kind === 'say' || l.kind === 'voice', sys = !plate && l.from !== 'npc' && l.from !== 'me';
+    var who = plate ? (me ? v.src.meName() : v.src.nameOf(l.speaker)) : '';
+    var cls = sys || l.kind === 'narr' || l.kind === 'pic' || l.kind === 'stk' || l.kind === 'money' ? 'sys' : l.kind === 'act' ? 'act' : me ? 'me' : 'npc';
+    return (l.tc ? '<li class="tc"><span>' + esc(l.tc) + '</span></li>' : '') + '<li class="' + cls + (cur ? ' cur' : '') + '" data-i="' + i + '">' +
+      (who ? '<span class="who">' + esc(who) + '<time>' + hm(l.ts) + '</time></span>' : '') +
       '<p>' + fmt(l.text, false) + '</p>' +
-      (i >= 0 && !sys ? '<span class="acts"><button type="button" class="vn-ib" data-p="li" data-i="' + i + '" aria-label="這一句的動作：重看、朗讀、回檔">' + icon(IC.dots) + '</button></span>' : '') + '</li>';
+      (i >= 0 && cls !== 'sys' ? '<span class="acts"><button type="button" class="vn-ib" data-p="li" data-i="' + i + '" aria-label="這一句的動作：重看、朗讀、回檔">' + icon(IC.dots) + '</button></span>' : '') + '</li>';
   }
   function openLog() {
     var v = V; if (!v) return;
@@ -1196,7 +1554,8 @@
     btn.textContent = '載入中…'; btn.disabled = true;
     W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=50&before=' + encodeURIComponent(first.ts)).then(function (rows) {
       if (V !== v || !v.panel) return;
-      var got = (Array.isArray(rows) ? rows : []).map(fromRaw).filter(Boolean).filter(function (m) { return m.ts < first.ts; }).map(function (m) { return lineOf(m, v.src.nameOf, 'normal'); });
+      var split = prefs().split, got = [];
+      (Array.isArray(rows) ? rows : []).map(fromRaw).filter(Boolean).filter(function (m) { return m.ts < first.ts; }).forEach(function (m) { got = got.concat(linesOf(m, v.src.nameOf, 'normal', split)); });
       v.older = got.concat(v.older || []);
       var ul = v.panel.querySelector('.vn-log'), pb = v.panel.querySelector('.vn-pb'), h0 = pb.scrollHeight;
       ul.insertAdjacentHTML('afterbegin', got.map(function (l) { return lineLi(l, -1, false); }).join(''));
@@ -1207,8 +1566,9 @@
   function lineActs(i) {
     var v = V, l = v.lines[i]; if (!l) return;
     var acts = [['again', '從這一句開始重看']];
-    if (l.from === 'npc') acts.push(['read', '朗讀這一句']);
-    if (l.sid && i < v.lines.length - 1) acts.push(['back', '回檔到這一句']);
+    if (l.from === 'npc' && (l.kind === 'say' || l.kind === 'voice')) acts.push(['read', '朗讀這一句']);
+    var lastI = -1; v.lines.forEach(function (x, j) { if (x.sid && x.sid === l.sid) lastI = j; });
+    if (l.sid && lastI < v.lines.length - 1) acts.push(['back', '回檔到這一句']);
     popMenu(acts, function (k) {
       if (k === 'again') { closePanel(); startReview(i); }
       else if (k === 'read') { unlockAudio(); speak(l); }
@@ -1216,27 +1576,30 @@
     }, true);
   }
 
-  // 讀檔
-  function openSaves() {
+  // 讀檔：存檔格（場景縮圖＋肖像字＋日期＋那一句）
+  function saveIdx(s) { var v = V, i = -1, any = -1; v.lines.forEach(function (l, j) { if (l.sid === s.sid) { if (any < 0) any = j; if ((l.part || 0) === (s.part || 0)) i = j; } }); return i >= 0 ? i : any; }
+  function openSaves(keep) {
     var v = V; if (!v) return;
-    var list = saves();
+    var list = saves(), pal = v.pal, A = v.A;
     var html = '<button type="button" class="vn-btn p wide" data-p="savenow">存下目前這一句</button>' +
       (list.length ? list.map(function (s) {
-        return '<div class="vn-save"><span class="when"><b>' + esc(s.who || '旁白') + '</b>' + md(s.ts || s.at) + '　' + hm(s.ts || s.at) + '</span><p>' + esc(s.text || '') + '</p>' +
-          '<div class="row"><button type="button" class="vn-btn" data-p="go" data-id="' + esc(s.id) + '">從這裡重看</button><button type="button" class="vn-btn warn" data-p="rb" data-id="' + esc(s.id) + '">回檔到這裡</button><button type="button" class="vn-btn q" data-p="del" data-id="' + esc(s.id) + '">刪除書籤</button></div></div>';
+        var ch = s.sp ? v.src.char(s.sp) : v.src.chars()[0], g = ch ? ((badgeCache[avatarKind(ch).url] || {}).glyph || Array.from(ch.name || '').slice(-1)[0] || '') : '';
+        var th = A.thumb(s.scene && A.kinds.indexOf(s.scene) >= 0 ? s.scene : 'night', pal);
+        return '<div class="vn-save"><span class="th" aria-hidden="true" style="background-image:' + esc(th) + '"><b>' + esc(g) + '</b></span><div class="sv"><span class="when"><b>' + esc(s.who || '旁白') + '</b>' + md(s.ts || s.at) + '　' + hm(s.ts || s.at) + '</span><p>' + esc(s.text || '') + '</p>' +
+          '<div class="row"><button type="button" class="vn-btn" data-p="go" data-id="' + esc(s.id) + '">從這裡重看</button><button type="button" class="vn-btn warn" data-p="rb" data-id="' + esc(s.id) + '">回檔到這裡</button><button type="button" class="vn-btn q" data-p="del" data-id="' + esc(s.id) + '">刪除書籤</button></div></div></div>';
       }).join('') : '<p class="vn-empty">還沒有存檔。看到想留下的一句，按框裡的「存檔」，之後就能從這裡回來重看。</p>');
     openPanel('讀檔', 'Bookmarks', html, function (k, b) {
       var id = b.getAttribute('data-id'), s = saves().filter(function (x) { return x.id === id; })[0];
-      if (k === 'savenow') { quickSave(); setTimeout(function () { if (V && V.panel) openSaves(); }, 400); return; }
+      if (k === 'savenow') { quickSave(function () { if (V && V.panel) openSaves(true); }); return; }
       if (!s) return;
-      var i = -1; v.lines.forEach(function (l, j) { if (l.sid === s.sid) i = j; });
+      var i = saveIdx(s);
       if (k === 'go') { if (i < 0) { toast('這段比較早，到「回想」往上載入就能看到'); return; } closePanel(); startReview(i); }
       else if (k === 'rb') { if (i < 0) { toast('這段比較早，回想裡找得到的那幾句才能回檔'); return; } rollbackTo(v.lines[i]); }
       else if (k === 'del') {
         if (b.getAttribute('data-sure') !== '1') { b.setAttribute('data-sure', '1'); b.textContent = '再按一次刪除'; return; }
-        v.src.saveSettings({ vnSaves: saves().filter(function (x) { return x.id !== id; }) }).then(function () { if (V && V.panel) openSaves(); });
+        v.src.saveSettings({ vnSaves: saves().filter(function (x) { return x.id !== id; }) }).then(function () { if (V && V.panel) openSaves(true); });
       }
-    });
+    }, keep);
   }
 
   // 設置
@@ -1248,12 +1611,16 @@
     var html = '<div class="vn-sec">文字速度</div>' + seg('speed', [['slow', '慢'], ['mid', '適中'], ['fast', '快'], ['now', '立即']], p.speed) +
       '<div class="vn-sec">自動播放時停留<em>依每句的字數停留，這是整體的快慢</em></div>' + seg('dwell', [['short', '短'], ['mid', '適中'], ['long', '長']], p.dwell) +
       '<div class="vn-sec">對話框濃淡</div>' + seg('box', [['light', '淡'], ['mid', '適中'], ['dense', '濃']], p.box) +
-      '<div class="vn-sec">場景<em>聊天背景是照片時用那張照片；不是的話用這裡的場景</em></div>' + seg('scene', [['auto', '依時段'], ['night', '夜'], ['dusk', '黃昏'], ['day', '午後'], ['dawn', '清晨']], p.scene) +
+      '<div class="vn-sec">場景<em>聊天背景是照片時用那張照片；不是的話用這裡的場景。「依時段」會照每一句說出的時間換</em></div>' + seg('scene', [['auto', '依時段'], ['night', '夜'], ['dusk', '黃昏'], ['day', '窗邊'], ['dawn', '清晨']], p.scene) +
+      '<div class="vn-sec">環境音<em>風雪、雨、海浪、室內的聲音，跟著場景換；角色說話時會自動放低</em></div>' + seg('amb', [['off', '關'], ['low', '小聲'], ['mid', '適中']], p.amb) +
+      '<div class="vn-sec">敘事</div>' +
+      sw('split', '動作顯示為旁白', 'TA 訊息開頭或結尾的（動作）另外成一頁，不掛名牌', p.split) +
+      sw('raw', '保留立繪原色', '關掉時，上傳的立繪會壓進場景的色調，和背景融在一起', p.raw) +
       '<div class="vn-sec">聲音與模式</div>' +
       sw('voice', '角色語音', '新的台詞用 TA 的聲音念出來。和聊天設定的「自動播放語音」是同一個開關', voiceOn()) +
       sw('here', '這段聊天用視覺小說模式', '關掉就回到一般聊天，下次打開也是一般聊天', true) +
       sw('def', '其他聊天也預設用視覺小說模式', '沒有自己設定過的聊天室，打開就是這個模式', p.def) +
-      (wideOK ? sw('wide', '平板上用滿整個畫面', '舞台超出手機外框，場景和立繪鋪滿整個平板', p.wide) : '') +
+      (wideOK ? sw('wide', '平板上用滿整個畫面', '舞台超出手機外框，場景和人物鋪滿整個平板', p.wide) : '') +
       '<div class="vn-sec">角色立繪</div><button type="button" class="vn-btn wide" data-p="cast">上傳立繪與表情</button>' +
       '<button type="button" class="vn-btn q wide" data-p="exit">回到一般聊天</button>';
     openPanel('設置', 'Settings', html, function (k, b) {
@@ -1261,7 +1628,8 @@
         var key = b.getAttribute('data-k'), val = b.getAttribute('data-v');
         setPrefs(function (x) { x[key] = val; });
         Array.prototype.forEach.call(b.parentNode.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); });
-        if (key === 'box' || key === 'scene') look();
+        if (key === 'box' || key === 'scene') { v.sceneTs = 0; look(); }
+        if (key === 'amb') { if (val !== 'off') { if (v.amb) { v.amb.set(v.pick.sound, AMB[val]); v.amb.unlock(); } } else if (v.amb) v.amb.set(v.pick.sound, 0); }
       } else if (k === 'sw') {
         var on = b.getAttribute('aria-checked') !== 'true', key2 = b.getAttribute('data-k');
         var paint = function (x) { b.setAttribute('aria-checked', String(x)); b.querySelector('.vn-sw').setAttribute('aria-checked', String(x)); };
@@ -1269,43 +1637,87 @@
         if (key2 === 'voice') { if (on) unlockAudio(); else stopVoice(v); v.src.saveSettings({ autoVoice: on }).then(function () { toast(on ? '角色語音開了' : '角色語音關了'); }, function (e) { paint(!on); toast('沒有改成功：' + ((e && e.message) || '')); }); }
         else if (key2 === 'here') { if (!on) { setPrefs(function (x) { x.on[v.conv] = false; }); closePanel(true); close(); } }
         else if (key2 === 'def') setPrefs(function (x) { x.def = on; });
+        else if (key2 === 'split') { setPrefs(function (x) { x.split = on; }); v.split = on; relines(); }
+        else if (key2 === 'raw') { setPrefs(function (x) { x.raw = on; }); rebuildCast(); }
         else if (key2 === 'wide') { setPrefs(function (x) { x.wide = on; }); var veil = v.el.querySelector('.vn-veil'); veil.classList.add('on'); setTimeout(function () { setWide(on && canWide(), function () { layout(); look(); rebuildCast(); showCurrent(true); veil.classList.remove('on'); }); }, 300); }
       } else if (k === 'cast') openCast();
       else if (k === 'exit') { closePanel(true); exitMode(); }
     });
   }
-
-  // 立繪管理：每位角色六種表情，各一張；沒有的表情用「平常」那張
-  function openCast() {
+  // 台詞的切法換了：重新換算，停在同一則訊息
+  function relines() {
     var v = V; if (!v) return;
-    var cs = v.src.chars();
-    var html = cs.map(function (ch) {
-      var art = artOf(ch.id);
-      return '<div class="vn-cast-who">' + esc(ch.name) + '</div><div class="vn-tiles">' + EMO_ZH.map(function (e) {
+    var cur = v.lines[v.idx];
+    v.lineMemo = typeof WeakMap === 'function' ? new WeakMap() : null;
+    v.lines = buildAll();
+    if (v.mode === 'play' && cur) { var j = findIdx({ key: cur.key, sid: cur.sid, id: cur.id, part: 0 }); if (j >= 0) show(j, { instant: true, voice: false }); }
+  }
+
+  // 立繪管理：每位角色六種表情，各一張；沒有的表情用「平常」那張。可以一次選好幾張（依檔名對應），可以調位置與大小
+  var FILE_EMO = [['normal', /normal|default|neutral|平常|預設|一般|普通/i], ['happy', /happy|smile|joy|開心|笑|高興/i], ['shy', /shy|blush|害羞|臉紅/i], ['sad', /sad|cry|tear|難過|哭|傷心/i], ['angry', /angry|mad|生氣|怒/i], ['surprised', /surpris|shock|驚訝|吃驚|驚/i]];
+  function castHtml(ch) {
+    var v = V, art = artOf(ch.id), has = hasArt(ch.id), ps = artPos(ch.id), th = v.A.thumb(v.sceneKind || 'night', v.pal);
+    var pv = art.normal || EMO_ZH.map(function (e) { return art[e[0]]; }).filter(Boolean)[0];
+    return '<div class="vn-cast-who">' + esc(ch.name) + '</div>' +
+      '<div class="vn-cast-row"><div class="vn-pv" style="background-image:' + esc(th) + '" aria-hidden="true">' + (pv ? '<img alt="" data-u="' + esc(pv) + '" style="height:' + Math.round(ps.s * 92) + '%;bottom:' + (-ps.y - 2) + '%">' : '<span class="g">' + esc(((badgeCache[avatarKind(ch).url] || {}).glyph) || Array.from(ch.name || '').slice(-1)[0] || '') + '</span>') + '</div>' +
+      '<div class="vn-tiles">' + EMO_ZH.map(function (e) {
         var u = art[e[0]];
         return '<button type="button" class="vn-tile' + (u ? ' has' : '') + '" data-p="tile" data-c="' + esc(ch.id) + '" data-e="' + e[0] + '" aria-label="' + esc(ch.name + ' ' + e[1] + '的立繪' + (u ? '，點一下更換或移除' : '，點一下上傳')) + '">' +
           (u ? '<img alt="" data-u="' + esc(u) + '">' : icon(IC.plus, 'plus')) + '<span>' + e[1] + '</span></button>';
-      }).join('') + '</div>';
-    }).join('') + '<p class="vn-note">建議用去背的直式 PNG，人物站在圖片下緣。立繪存在這位角色的聊天資料裡，一對一和群聊都會用到。沒有上傳的表情會用「平常」那張；一張都沒有的話，舞台上是依頭像畫的剪影或肖像窗。</p>';
-    var el = openPanel('角色立繪', 'Portraits', html, function (k, b) {
-      if (k !== 'tile') return;
-      var ch = v.src.char(b.getAttribute('data-c')) || cs.filter(function (c) { return c.id === b.getAttribute('data-c'); })[0], e = b.getAttribute('data-e');
-      if (!ch) return;
-      var has = artOf(ch.id)[e];
-      if (has) popMenu([['re', '換一張'], ['rm', '移除這張']], function (a) { if (a === 're') pickArt(ch, e, b); else saveArt(ch, e, null, b); }, true);
-      else pickArt(ch, e, b);
-    });
-    Array.prototype.forEach.call(el.querySelectorAll('img[data-u]'), function (im) { var x = mediaURL(im.getAttribute('data-u'), function (u) { im.src = u; }); if (x) im.src = x; });
+      }).join('') + '</div></div>' +
+      '<button type="button" class="vn-btn q wide" data-p="multi" data-c="' + esc(ch.id) + '">一次選好幾張（依檔名對應表情）</button>' +
+      (has ? '<div class="vn-sliders"><label><span>上下</span><input type="range" min="-25" max="25" step="1" value="' + ps.y + '" data-pos="y" data-c="' + esc(ch.id) + '" aria-label="' + esc(ch.name) + ' 立繪上下位置"></label><label><span>大小</span><input type="range" min="70" max="140" step="1" value="' + Math.round(ps.s * 100) + '" data-pos="s" data-c="' + esc(ch.id) + '" aria-label="' + esc(ch.name) + ' 立繪大小"></label></div>' : '');
   }
-  function pickArt(ch, e, tile) {
+  function openCast() {
+    var v = V; if (!v) return;
+    var cs = v.src.chars();
+    var html = cs.map(castHtml).join('') + '<p class="vn-note">建議用去背的直式 PNG，人物站在圖片下緣。檔名有「happy、開心、shy、害羞……」的話，一次選好幾張會自動放進對的表情。立繪存在這位角色的聊天資料裡，一對一和群聊都會用到。沒有上傳的表情會用「平常」那張；一張都沒有的話，舞台上是依頭像畫的肖像窗。</p>';
+    var keep = v.panel && v.panel.getAttribute('aria-label') === '角色立繪';
+    var el = openPanel('角色立繪', 'Portraits', html, function (k, b) {
+      var cid = b.getAttribute('data-c'), ch = v.src.char(cid) || cs.filter(function (c) { return c.id === cid; })[0];
+      if (!ch) return;
+      if (k === 'multi') { pickArt(ch, null, b, true); return; }
+      if (k !== 'tile') return;
+      var e = b.getAttribute('data-e'), has = artOf(ch.id)[e];
+      if (has) popMenu([['re', '換一張'], ['rm', '移除這張']], function (a) { if (a === 're') pickArt(ch, e, b); else saveArt(ch, function (art) { delete art[e]; }, b); }, true);
+      else pickArt(ch, e, b, true);
+    }, keep);
+    Array.prototype.forEach.call(el.querySelectorAll('img[data-u]'), function (im) { var x = mediaURL(im.getAttribute('data-u'), function (u) { im.src = u; }); if (x) im.src = x; });
+    var posT = 0;
+    el.addEventListener('input', function (e) {
+      var r = e.target; if (!r || !r.getAttribute || !r.getAttribute('data-pos')) return;
+      var ch = v.src.char(r.getAttribute('data-c')) || cs.filter(function (c) { return c.id === r.getAttribute('data-c'); })[0]; if (!ch) return;
+      var art = Object.assign({}, artOf(ch.id)), ps = Object.assign({ y: 0, s: 1 }, art.pos || {});
+      if (r.getAttribute('data-pos') === 'y') ps.y = +r.value; else ps.s = +r.value / 100;
+      art.pos = ps; ART[ch.id] = art;
+      var pv = r.closest('.vn-wrap').querySelector('.vn-pv img'); if (pv) { pv.style.height = Math.round(ps.s * 92) + '%'; pv.style.bottom = (-ps.y - 2) + '%'; }
+      place();
+      clearTimeout(posT); posT = setTimeout(function () { saveArt(ch, function (a) { a.pos = ps; }, null, true); }, 700);
+    });
+  }
+  function pickArt(ch, e, tile, multi) {
     var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.style.display = 'none';
+    if (multi) inp.multiple = true;
     document.body.appendChild(inp);
     inp.addEventListener('change', function () {
-      var f = inp.files && inp.files[0]; inp.remove();
-      if (!f) return;
-      if (f.size > 20 * 1024 * 1024) { toast('這張太大了，請選 20MB 以內的圖'); return; }
-      tile.setAttribute('aria-busy', 'true');
-      shrink(f).then(upload).then(function (url) { return saveArt(ch, e, url, tile); }).catch(function (er) { tile.removeAttribute('aria-busy'); toast('沒有上傳成功：' + ((er && er.message) || '')); });
+      var fs = Array.prototype.slice.call(inp.files || []); inp.remove();
+      if (!fs.length) return;
+      if (fs.some(function (f) { return f.size > 20 * 1024 * 1024; })) { toast('有一張太大了，請選 20MB 以內的圖'); return; }
+      // 對應：一張就放在點的那一格；好幾張就看檔名，對不上的依序放進還空著的格子
+      var art = artOf(ch.id), plan = {}, empty = EMO_ZH.map(function (x) { return x[0]; }).filter(function (k) { return !art[k]; });
+      if (fs.length === 1 && e) plan[e] = fs[0];
+      else {
+        var rest = [];
+        fs.forEach(function (f) { var hit = FILE_EMO.filter(function (x) { return x[1].test(f.name) && !plan[x[0]]; })[0]; if (hit) plan[hit[0]] = f; else rest.push(f); });
+        var order = (e ? [e] : []).concat(empty).concat(EMO_ZH.map(function (x) { return x[0]; }));
+        rest.forEach(function (f) { var k = order.filter(function (x) { return !plan[x]; })[0]; if (k) plan[k] = f; });
+      }
+      if (tile) tile.setAttribute('aria-busy', 'true');
+      toast('上傳中……');
+      var keys = Object.keys(plan);
+      Promise.all(keys.map(function (k) { return shrink(plan[k]).then(upload); })).then(function (urls) {
+        return saveArt(ch, function (a) { keys.forEach(function (k, i) { a[k] = urls[i]; }); }, tile);
+      }).catch(function (er) { if (tile) tile.removeAttribute('aria-busy'); toast('沒有上傳成功：' + ((er && er.message) || '')); });
     });
     inp.click();
   }
@@ -1329,9 +1741,9 @@
       return r.text().then(function (t) { var d = null; try { d = JSON.parse(t); } catch (e) { d = null; } if (!r.ok || !d || !d.url) throw new Error((d && d.error) || '上傳沒有成功'); return d.url; });
     });
   }
-  function saveArt(ch, e, url, tile) {
+  function saveArt(ch, edit, tile, silent) {
     var art = Object.assign({}, artOf(ch.id));
-    if (url) art[e] = url; else delete art[e];
+    edit(art);
     var cid = ART_CONV[ch.id];
     var save = cid ? W.api('/api/conversations/' + encodeURIComponent(cid), { method: 'PUT', body: { settings: { vnArt: art } } }).then(function (r) {
       // 一對一聊天室的對話物件也跟著更新（之後存別的設定才不會蓋掉）
@@ -1339,8 +1751,8 @@
     }) : new Promise(function (res) { var loc = artLocal(); loc[ch.id] = art; try { localStorage.setItem(ART_LS, JSON.stringify(loc)); } catch (er) { /* 略過 */ } res(); });
     return save.then(function () {
       ART[ch.id] = art;
-      if (!V) return;
-      toast(url ? '立繪已更新' : '已移除這張立繪');
+      if (!V || silent) return;
+      toast('立繪已更新');
       if (V.sprites[ch.id]) { makeSprite(ch.id); place(); }
       if (V.panel) openCast();
     }, function (er) { if (tile) tile.removeAttribute('aria-busy'); toast('沒有存成功：' + ((er && er.message) || '')); });
@@ -1366,9 +1778,10 @@
     var v = V; if (!v) return;
     var line = v.mode === 'play' ? v.lines[v.idx] : v.lines[v.lines.length - 1];
     var items = [['bare', '隱藏介面，只看場景', IC.eyeOff], ['opts', '給我幾個選項', IC.choice]];
-    if (line && line.sid && v.lines.indexOf(line) < v.lines.length - 1) items.push(['back', '回檔到這一句', IC.rewind]);
+    var lastI = -1; if (line) v.lines.forEach(function (x, j) { if (x.sid && x.sid === line.sid) lastI = j; });
+    if (line && line.sid && lastI < v.lines.length - 1) items.push(['back', '回檔到這一句', IC.rewind]);
     items.push(['cast', '上傳立繪與表情', IC.person]);
-    if (v.src.openTools) items.push(['tools', '照片、紅包、通話（一般聊天的功能）', IC.image]);
+    if (v.src.openTools) items.push(['tools', '照片・紅包・通話', IC.image]);
     items.push('-', ['exit', '回到一般聊天', IC.chat]);
     popMenu(items, function (k) {
       if (k === 'bare') setBare(true);
@@ -1393,7 +1806,7 @@
       case 'now': endReview(false); break;
       case 'more': openMore(); break;
       case 'log': openLog(); break;
-      case 'auto': v.auto = !v.auto; v.skip = false; paintMenu(); if (v.auto) { unlockAudio(); if (v.tw.done) { if (v.mode === 'play') scheduleAuto(); } } else clearTimeout(v.autoT); toast(v.auto ? '自動播放：依字數停留後換下一句' : '自動播放關了'); break;
+      case 'auto': v.auto = !v.auto; v.skip = false; paintMenu(); if (v.auto) { unlockAudio(); if (v.tw.done && v.mode === 'play') scheduleAuto(); } else clearTimeout(v.autoT); break;
       case 'skip':
         v.skip = !v.skip; v.auto = false; paintMenu();
         if (v.skip) { stopVoice(v); if (v.mode === 'play') advance(); else { v.skip = false; paintMenu(); toast('已經是最新的一句了'); } }
@@ -1405,6 +1818,8 @@
       case 'mic': toggleMic(); break;
       case 'opts': genChoices(); break;
       case 'optx': hideChoices(); break;
+      case 'recap': showRecap(); break;
+      case 'tipcast': { b.classList.remove('on'); b.hidden = true; openCast(); break; }
       case 'pick': { var c = v.q('.vn-choices'), t = c.__opts && c.__opts[+b.getAttribute('data-i')]; if (t) { v.ta.value = ''; send(t); } break; }
       case 'newer': hideNewer(); show(v.idx + 1); break;
       case 'stop': W.api('/api/generation/stop', { body: {} }).then(function (r) { toast(r && r.stopped ? '已停止，這次回覆到這裡' : '已經回完了'); }).catch(function () { toast('停不下來，請再試一次'); }); break;
@@ -1414,19 +1829,41 @@
     }
   }
   function bind() {
-    var v = V, el = v.el;
+    var v = V, el = v.el, box = v.q('.vn-box');
     el.addEventListener('pointerdown', function () { unlockAudio(); }, true);
     el.addEventListener('click', function (e) {
       if (V !== v) return;
+      if (v.eatClick) { v.eatClick = false; e.preventDefault(); return; }
       var b = e.target.closest('[data-a]');
       if (b && el.contains(b)) { e.preventDefault(); act(b.getAttribute('data-a'), b, e); return; }
       if (v.bare) { setBare(false); return; }
       if (e.target.closest('textarea, .vn-panel, .vn-pop, .vn-dlg, .vn-choices, button, a, input, .vn-zoom')) return;
+      if (v.el.classList.contains('recap')) { v.el.classList.remove('recap'); return; }
       if (v.mode === 'input') { if (e.target.closest('.vn-box')) try { v.ta.focus(); } catch (er) { /* 略過 */ } return; }
       if (v.mode === 'wait') return;
       if (v.skip) { v.skip = false; paintMenu(); }
       advance();
     });
+    // 手勢（只在對話框上）：按住暫時快進、放開就停；往下滑打開回想
+    var g = null;
+    box.addEventListener('pointerdown', function (e) {
+      if (v.mode !== 'play' || v.panel || e.button > 0 || e.target.closest('button, textarea, input, a')) return;
+      g = { x: e.clientX, y: e.clientY, id: e.pointerId, hold: false };
+      clearTimeout(v.holdT);
+      v.holdT = setTimeout(function () { if (!g || V !== v) return; g.hold = true; v.skip = true; v.auto = false; stopVoice(v); paintMenu(); v.el.classList.add('holding'); advance(); }, 420);
+    });
+    box.addEventListener('pointermove', function (e) {
+      if (!g || e.pointerId !== g.id) return;
+      var dx = e.clientX - g.x, dy = e.clientY - g.y;
+      if (!g.hold && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) clearTimeout(v.holdT);
+      if (!g.hold && dy > 40 && Math.abs(dy) > Math.abs(dx) * 1.4) { g = null; v.eatClick = true; setTimeout(function () { v.eatClick = false; }, 400); openLog(); }
+    });
+    var up = function () {
+      clearTimeout(v.holdT);
+      if (g && g.hold) { v.skip = false; paintMenu(); v.el.classList.remove('holding'); v.eatClick = true; setTimeout(function () { v.eatClick = false; }, 400); }
+      g = null;
+    };
+    box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up); box.addEventListener('pointerleave', up);
     v.ta.addEventListener('input', function () { autosize(); updateSend(); });
     v.ta.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send(); }
@@ -1438,6 +1875,7 @@
         if (v.pop) { closePop(); return; }
         if (v.panel) { closePanel(); return; }
         if (v.bare) { setBare(false); return; }
+        if (v.el.classList.contains('recap')) { v.el.classList.remove('recap'); return; }
         return;
       }
       if (document.activeElement === v.ta || v.panel || v.pop || v.dlg) return;
@@ -1452,9 +1890,9 @@
       VV.addEventListener('resize', kb); VV.addEventListener('scroll', kb);
       v.offs.push(function () { VV.removeEventListener('resize', kb); VV.removeEventListener('scroll', kb); });
     }
-    var park = function () { if (V !== v) return; stopVoice(v); stopMic(v); stopAutoSkip(); if (isWide()) setWide(false); v.parked = true; };
-    var unpark = function () { if (V !== v || !v.parked) return; v.parked = false; if (canWide()) { var veil = el.querySelector('.vn-veil'); veil.classList.add('on'); setWide(true, function () { layout(); look(); rebuildCast(); showCurrent(true); veil.classList.remove('on'); }); } };
-    var vis = function () { if (document.hidden) stopVoice(v); };
+    var park = function () { if (V !== v) return; stopVoice(v); stopMic(v); stopAutoSkip(); if (v.amb) v.amb.stop(); if (isWide()) setWide(false, null, true); v.parked = true; };
+    var unpark = function () { if (V !== v || !v.parked) return; v.parked = false; if (v.amb) v.amb.set(v.pick.sound, AMB[prefs().amb]); if (canWide()) { var veil = el.querySelector('.vn-veil'); veil.classList.add('on'); setWide(true, function () { layout(); look(); rebuildCast(); showCurrent(true); veil.classList.remove('on'); }); } };
+    var vis = function () { if (document.hidden) { stopVoice(v); if (v.amb) v.amb.stop(); } else if (v.amb && v.pick) v.amb.set(v.pick.sound, AMB[prefs().amb]); };
     window.addEventListener('wos:park', park); window.addEventListener('wos:unpark', unpark); window.addEventListener('pagehide', park);
     document.addEventListener('visibilitychange', vis);
     v.offs.push(function () {
@@ -1465,7 +1903,15 @@
     // 後端事件來得比畫面更新早：稍等一下再對一次（打字中、新訊息）
     var off = W.on(function () { setTimeout(function () { if (V === v) sync(); }, 40); });
     if (typeof off === 'function') v.offs.push(off);
-    if (v.src.group) { var iv = setInterval(function () { if (V === v) sync(); }, 450); v.offs.push(function () { clearInterval(iv); }); }
+    // 群聊：訊息區重畫時（本機送出、出錯的提示）也對一次；不輪詢
+    if (v.src.group && window.MutationObserver) {
+      var gv = document.getElementById('gview'), raf = 0;
+      if (gv) {
+        var mo = new MutationObserver(function () { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; if (V === v) sync(); }); });
+        mo.observe(gv, { childList: true, subtree: true });
+        v.offs.push(function () { mo.disconnect(); if (raf) cancelAnimationFrame(raf); });
+      }
+    }
   }
 
   // ============================================================
@@ -1496,18 +1942,37 @@
     return b;
   }
 
+  var CHIP_NAME = '視覺小說模式';
   function mainHook(inst) {
     if (!W.live || !inst || inst.__vn) return;
     inst.__vn = true;
-    var src = MainSource(inst), root = W.root();
+    var src = MainSource(inst), root = null, mo = null;
     curSrc = src;
+    // 聊天頁的根節點可能比這個掛點晚出現：用到時才拿；一般聊天疊出來的東西（紅包、照片檢視、長按選單）出現時舞台先讓開
+    function rootEl() {
+      var r = W.root();
+      if (r && r !== root) { root = r; if (mo) mo.disconnect(); if (window.MutationObserver) { mo = new MutationObserver(function () { if (V && V.src === src) sync(); }); mo.observe(root, { childList: true }); } }
+      return root;
+    }
     // 切換放在輸入框上面那排快捷鈕的第一個（聊天室標題列已經很滿，再塞一顆會把名字擠成「沈…」）
-    var autoFor = null;   // 這次進聊天室已經自動打開過（離開聊天室才重新算）
+    var autoFor = null, lastCid = '';   // 這次進聊天室已經自動打開過（換了聊天室就重新算）
     function tick() {
       var s = inst.state || {}, cid = s.view === 'chat' ? src.convId() : '';
       if (V && V.src === src) sync();
-      if (!cid) autoFor = null;
-      else if (!V && cid !== autoFor && isOn(cid) && !src.under()) { autoFor = cid; open(src); }
+      if (cid !== lastCid) { lastCid = cid; autoFor = null; }
+      if (cid && !V && cid !== autoFor && isOn(cid) && !src.under()) { autoFor = cid; open(src); }
+      markChip();
+    }
+    // 快捷鈕：換成細線圖示（和舞台同一套線條），點擊範圍撐到 44px（外觀不變）
+    var chipEl = null, rows = null;
+    function markChip() {
+      if (chipEl && chipEl.isConnected && chipEl.classList.contains('vn-chipbtn') && chipEl.textContent === CHIP_NAME) return;
+      var r = rootEl(); if (!r) return;
+      rows = rows || r.getElementsByClassName('ns');   // 即時集合，不必每次掃整棵樹
+      for (var i = 0; i < rows.length; i++) {
+        var b = rows[i].firstElementChild;
+        if (rows[i].id !== 'msglist' && b && b.tagName === 'BUTTON' && b.textContent.trim() === CHIP_NAME) { chipEl = b; b.classList.add('vn-chipbtn'); b.setAttribute('aria-label', '切換成視覺小說模式'); return; }
+      }
     }
     var oCdu = inst.componentDidUpdate;
     inst.componentDidUpdate = function () { if (oCdu) oCdu.apply(this, arguments); try { tick(); } catch (e) { console.warn('[vn]', e); } };
@@ -1518,14 +1983,12 @@
       try {
         if (W.live && src.conv() && v && Array.isArray(v.chips) && v.chips.length && !v.chips.some(function (c) { return c && c.__vn; })) {
           var hl = v.chips[0];
-          v.chips = [{ __vn: true, name: '📖 視覺小說模式', run: function () { toggleFor(src); }, bg: hl.bg, ring: hl.ring, ink: hl.ink }].concat(v.chips);
+          v.chips = [{ __vn: true, name: CHIP_NAME, run: function () { toggleFor(src); }, bg: hl.bg, ring: hl.ring, ink: hl.ink }].concat(v.chips);
         }
         if (v && Array.isArray(v.tools) && !v.tools.some(function (t) { return t && t.__vn; })) v.tools = v.tools.concat([{ __vn: true, n: '視覺小說', icon: IC.story, bg: 'linear-gradient(135deg, rgba(178,190,255,.3), rgba(120,132,200,.22))', ic: '#DCE2FF', btn: true, link: false, href: '', run: function () { inst.setState({ sheet: '' }); setTimeout(function () { toggleFor(src); }, 260); } }]);
       } catch (e) { /* 略過 */ }
       return v;
     };
-    // 一般聊天疊出來的東西（紅包、照片檢視、長按選單）：舞台先讓開，關掉再回來
-    if (root && window.MutationObserver) new MutationObserver(function () { if (V && V.src === src) sync(); }).observe(root, { childList: true });
     tick();
   }
 
@@ -1542,19 +2005,19 @@
       bar.insertBefore(b, anchor);
       syncToggle();
     }
-    var autoFor = null;
+    var autoFor = null, lastCid = '';
     function tick() {
       placeToggle();
       var S = GR.S, cid = S.view === 'room' && S.conv ? S.conv.id : '';
       if (V && V.src === src) sync();
-      if (!cid) autoFor = null;
-      else if (!V && cid !== autoFor && isOn(cid) && !src.under()) { autoFor = cid; open(src); }
+      if (cid !== lastCid) { lastCid = cid; autoFor = null; }
+      if (cid && !V && cid !== autoFor && isOn(cid) && !src.under()) { autoFor = cid; open(src); }
     }
+    // 群組頁換畫面時整個 #gview 重畫：看它的子節點就知道（不輪詢）
     if (view && window.MutationObserver) new MutationObserver(tick).observe(view, { childList: true });
     var sh = document.getElementById('gsheet');
     if (sh && window.MutationObserver) new MutationObserver(function () { if (V && V.src === src) sync(); }).observe(sh, { attributes: true, attributeFilter: ['hidden'] });
     tick();
-    setInterval(function () { if (!V) tick(); }, 1200);
     return true;
   }
 
@@ -1565,7 +2028,7 @@
     open: function () { if (curSrc) { setPrefs(function (x) { x.on[curSrc.convId()] = true; }); open(curSrc); } },
     close: function () { exitMode(); },
     get active() { return !!V; },
-    get state() { return V ? { mode: V.mode, idx: V.idx, lines: V.lines.length, auto: V.auto, skip: V.skip, review: V.review, wide: isWide(), page: V.page, pages: V.pages.length, typed: V.tw.done } : null; },
+    get state() { return V ? { mode: V.mode, idx: V.idx, lines: V.lines.length, auto: V.auto, skip: V.skip, review: V.review, wide: isWide(), page: V.page, pages: V.pages.length, typed: V.tw.done, kind: (V.lines[V.idx] || {}).kind, scene: V.sceneKind, amb: !!(V.amb && V.amb.running) } : null; },
     advance: function () { advance(); },
     prefs: prefs
   };
