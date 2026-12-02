@@ -73,7 +73,7 @@
   }
   function onState(d) {
     root.classList.toggle('ready', d.state === 'ready');
-    if (d.state === 'ready') { placeFloor(); showHint(); refreshSheet(); if (profile && profile.lines && profile.lines.greet) setTimeout(function () { if (h && h.state === 'ready' && !speech) h.say(new Bag(profile.lines.greet.slice().sort(function () { return Math.random() - 0.5; })).next()); }, 900); }
+    if (d.state === 'ready') { placeFloor(); showHint(); refreshSheet(); var E0 = profile && profile.emotions && h ? profile.emotions[h.emotion()] : null; if (E0 && E0.label && !E0.hidden && !$('lp-sub').textContent) $('lp-sub').textContent = E0.label; if (profile && profile.lines && profile.lines.greet) setTimeout(function () { if (h && h.state === 'ready' && !speech) h.say(new Bag(profile.lines.greet.slice().sort(function () { return Math.random() - 0.5; })).next()); }, 900); }
     else { stopSpeech(); closeTray(); }
   }
   function placeFloor() {
