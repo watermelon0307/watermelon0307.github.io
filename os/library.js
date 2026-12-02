@@ -44,7 +44,7 @@
       if (S.cat === 'fav' && fv.indexOf(c.id) < 0) return false;
       if (S.cat !== 'all' && S.cat !== 'met' && S.cat !== 'fav' && c.cat !== S.cat) return false;
       if (q) {
-        var hay = [c.name, c.occupation, c.tagline, c.district, c.nation, c.persona, (c.tags && c.tags.core || []).join(' '), (c.likes || []).join(' ')].join(' ').toLowerCase();
+        var hay = [c.name, (c.aliases || []).join(' '), c.occupation, c.tagline, c.district, c.nation, c.persona, c.background, (c.tags && c.tags.core || []).join(' '), (c.likes || []).join(' ')].join(' ').toLowerCase();
         if (hay.indexOf(q) < 0) return false;
       }
       return true;
@@ -89,19 +89,25 @@
     var c = S.list.filter(function (x) { return x.id === id; })[0]; if (!c) return;
     cur = c;
     var k = catOf(c), fv = favs().indexOf(c.id) >= 0;
-    var meta = [c.age ? c.age + (/[歲岁]/.test(c.age) ? '' : ' 歲') : '', c.gender, c.zodiac, c.nation].filter(Boolean).join(' · ');
+    var bd = /^(\d{2})-(\d{2})$/.exec(c.birthday || '');
+    var meta = [c.age ? c.age + (/[歲岁]/.test(c.age) ? '' : ' 歲') : '', c.gender, bd ? (+bd[1]) + ' 月 ' + (+bd[2]) + ' 日生' : '', c.zodiac, c.nation].filter(Boolean).join(' · ');
     var h = '<div class="lb-cover" style="--c:' + k.c + '"><button class="lb-ic x" data-a="close" aria-label="關閉">' + ic('close') + '</button><img src="' + esc(av(c)) + '" alt=""><span class="w">' + esc(k.en || '') + '<br>' + esc(c.district || '') + '</span></div>';
     h += '<div class="lb-name" style="--c:' + k.c + '"><h2>' + esc(c.name) + '</h2><div class="m">' + esc(c.occupation || '') + (meta ? '<br>' + esc(meta) : '') + '</div>' + (c.tagline ? '<q>' + esc(c.tagline) + '</q>' : '') + '</div>';
     if (c.relation) h += blk('YOU & ' + (c.gender === '女' ? 'HER' : 'THEM'), '你們的關係', '<p>' + esc(c.relation) + '</p>' + (c.family ? '<p class="lb-kin">親情線：' + (c.gender === '女' ? '她' : 'TA') + '永遠是家人，不會發展成戀愛關係，這一點沒辦法更改。</p>' : ''));
     if (c.persona) h += blk('PERSONA', '個性', '<p>' + esc(c.persona) + '</p>');
     if (c.appearance) h += blk('APPEARANCE', '外貌', '<p>' + esc(c.appearance) + '</p>');
-    if (c.personality) {
+    var SC = c.showcase || {};
+    if (Array.isArray(SC.traits) && SC.traits.length) {
+      // 角色自己寫的性格數值（例如大肥魚的軟萌 95、內心戲 100）：比遊戲通用的五條更像 TA
+      h += blk('TRAITS', '性格', '<div class="lb-bars" style="--c:' + k.c + '">' + SC.traits.slice(0, 12).map(function (r) { return '<span>' + esc(r[0]) + '</span><i style="--v:' + Math.max(0, Math.min(100, +r[1] || 0)) + '%" aria-label="' + esc(r[0]) + ' ' + (+r[1] || 0) + '"></i>'; }).join('') + '</div>');
+    } else if (c.personality) {
       var P = c.personality, rows = [['理性', P.rational], ['幽默', P.humor], ['同理', P.empathy], ['黏人', P.clingy], ['直率', P.candor]];
       h += blk('TRAITS', '性格傾向（遊戲初始值）', '<div class="lb-bars" style="--c:' + k.c + '">' + rows.map(function (r) { return '<span>' + r[0] + '</span><i style="--v:' + (r[1] || 0) + '%"></i>'; }).join('') + '</div>');
     }
     if (c.likes && c.likes.length) h += blk('LIKES', '喜歡', '<div class="lb-pills">' + c.likes.slice(0, 10).map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div>');
     if (c.dislikes && c.dislikes.length) h += blk('DISLIKES', '不喜歡', '<div class="lb-pills no">' + c.dislikes.slice(0, 8).map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div>');
     if (c.speech && c.speech.catchphrases && c.speech.catchphrases.length) h += blk('VOICE', '說話的樣子', '<div class="lb-pills">' + c.speech.catchphrases.map(function (x) { return '<span>「' + esc(x) + '」</span>'; }).join('') + '</div>');
+    if (Array.isArray(SC.lexicon) && SC.lexicon.length) h += blk('HER WORDS', (c.gender === '女' ? '她' : 'TA') + '的說法', '<dl class="lb-lex">' + SC.lexicon.slice(0, 20).map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join('') + '</dl>');
     if (c.opening) h += blk('FIRST MESSAGE', 'TA 會先傳來', '<div class="lb-bub">' + esc(c.opening) + '</div>');
     if (c.circle && c.circle.length) {
       h += blk('CIRCLE', '身邊的人', '<div class="lb-circle">' + c.circle.map(function (p) {

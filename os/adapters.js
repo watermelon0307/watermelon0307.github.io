@@ -1325,6 +1325,25 @@
     try {
       Object.defineProperty(inst, 'LV', { configurable: true, get: function () { var ch = charOf[inst.state.who]; return ch && ch.data && ch.data.familyLock ? LV_KIN : LV_LOVE; } });
     } catch (e) { /* 換不了就維持原本的名稱 */ }
+    // 心情與好感面板的稱呼：女生「她」、男生「他」、沒填「TA」；親情線的角色把「好感度」叫「親近度」（Main.dc.html 的 himOf／affWordOf）
+    inst.himOf = function (k) { var ch = charOf[k]; if (!ch) return ''; var g = String(ch.data && ch.data.gender || ''); return /女/.test(g) ? '她' : /男/.test(g) ? '他' : 'TA'; };
+    inst.affWordOf = function (k) { var ch = charOf[k]; return ch && ch.data && ch.data.familyLock ? '親近度' : ''; };
+    // 「認識了幾天」：設計稿給每位角色的假天數（31 天、「那天也在下雨」）換成真的——從加入那天算起
+    function realDays(v) {
+      var who = inst.state.who, ch = charOf[who], t0 = ch && Number(ch.createdAt);
+      if (!ch || !v || !v.af || !v.pf) return;
+      var DAY = 86400000, today = new Date(); today.setHours(0, 0, 0, 0);
+      if (!(t0 > 0)) { v.pf.since = ''; return; }
+      var st = new Date(t0); st.setHours(0, 0, 0, 0);
+      var days = Math.max(1, Math.round((today.getTime() - st.getTime()) / DAY) + 1);
+      var MS = [30, 50, 64, 100, 120, 150, 180, 200, 300, 365, 500, 520, 1000];
+      var nx = MS.filter(function (m) { return m > days; })[0] || days + 100, pv = [0].concat(MS).filter(function (m) { return m <= days; }).pop();
+      var nd = new Date(st.getTime() + (nx - 1) * DAY);
+      v.af.days = days; v.pf.days = days;
+      v.pf.since = days === 1 ? '今天剛認識。' : '從 ' + st.getFullYear() + ' 年 ' + (st.getMonth() + 1) + ' 月 ' + st.getDate() + ' 日開始。';
+      v.pf.barT = 'scaleX(' + (inst.state.prof ? ((days - pv) / Math.max(1, nx - pv)).toFixed(3) : '0') + ')';
+      v.pf.nextTxt = '再 ' + (nx - days) + ' 天，就是第 ' + nx + ' 天'; v.pf.nextDate = (nd.getMonth() + 1) + ' 月 ' + nd.getDate() + ' 日';
+    }
     // 有真的頭像圖的角色（例如大肥魚；內建那批「一個大字」的 SVG 和 /uploads 的不算）：聊天室原本畫「底色＋一個字」的地方改放真的頭像
     function faceOf(ch) {
       var a = ch && typeof ch.avatar === 'string' ? ch.avatar.trim() : '';
@@ -1348,6 +1367,7 @@
           [v.rows, v.stories, v.newOpts].forEach(function (L) { if (Array.isArray(L)) L.forEach(fix); });
         }
       } catch (e) { /* 維持原本的字 */ }
+      try { realDays(v); } catch (e) { /* 維持原本的天數 */ }
       return v;
     };
     function openPending() {
