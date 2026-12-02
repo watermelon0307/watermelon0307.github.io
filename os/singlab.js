@@ -25,6 +25,7 @@
   const NF = (() => { try { return new Intl.NumberFormat('zh-TW'); } catch (e) { return { format: (n) => String(n) }; } })();
   const fmtN = (n) => (n == null || !isFinite(n)) ? '—' : NF.format(Math.round(n));
   const fmtB = (b) => !b ? '0 KB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+  const fmtG = (b) => b >= 1073741824 ? (b / 1073741824).toFixed(1) + ' GB' : fmtB(b);
   const fmtMs = (ms) => ms == null ? '—' : ms < 10000 ? (ms / 1000).toFixed(1) + ' 秒' : Math.round(ms / 1000) + ' 秒';
   const mmss = (s) => (!isFinite(s) || s < 0) ? '--:--' : Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -170,25 +171,26 @@
     quota: ['額度不夠了', '已經做好的結果都留著。補了額度再跑這一項。'],
     perm: ['這把金鑰沒有開這個功能的權限', '到 ElevenLabs → API Keys，把這把金鑰的「%s」打開，再跑一次。'],
     auth: ['金鑰被拒絕了', '可能填錯了或已經刪掉。到「AI 與語音」重新填一次 ElevenLabs 金鑰。'],
-    plan: ['你的方案不能用這個功能', '照實記下來就好，結果摘要會帶回給我。'],
-    path: ['這個端點不存在', 'ElevenLabs 可能改了路徑。照實記下來，結果摘要會帶回給我。'],
+    plan: ['你的方案不能用這個功能', '已經記在結果摘要裡：按「結果摘要」複製，貼回給 Claude 就好。'],
+    path: ['這個功能的網址不對', 'ElevenLabs 可能改了路徑。已經記在結果摘要裡，貼回給 Claude 就好。'],
     toobig: ['檔案太大', 'ElevenLabs 不收這麼大的檔案。照實記下來。'],
-    invalid: ['ElevenLabs 不接受這個請求', '下面是它回的原因，結果摘要會帶回給我。'],
+    invalid: ['ElevenLabs 不接受這個請求', '它回的原因已經記在結果摘要裡，貼回給 Claude 就好。'],
     rejected: ['ElevenLabs 擋下了這次作曲', '這裡用的都是原創歌詞；它回的原因照實記下來。'],
     server: ['ElevenLabs 那邊出錯了', '這一步可能已經扣了 credits。要不要再跑一次由你決定（可能再扣一次）。'],
     network: ['連不上 ElevenLabs', '檢查網路；如果一直這樣，可能是瀏覽器擋了這個請求。'],
+    'auth?': ['ElevenLabs 拒絕了這個請求', '可能是金鑰被拒絕，也可能是這把金鑰沒開這個功能的權限；剛剛想分辨的時候也沒連上。等一下再跑一次，它會再分辨一次。'],
     timeout: ['等太久了', '超過時限還沒回來，先停在這裡。這一步可能已經扣了 credits。'],
     cancelled: ['已經停了', '已經送出的那一步，ElevenLabs 那邊可能照樣做完、照樣扣 credits。'],
     nokey: ['這台裝置還沒存 ElevenLabs 金鑰', '到「AI 與語音」填好金鑰再回來。'],
     novoice: ['這個角色沒有 ElevenLabs 的聲音', '到「語音」幫角色選 ElevenLabs、填好 Voice ID。'],
-    nohost: ['要在餘溫裡打開', '這一頁要從餘溫 App 打開（網址後面加 ?singlab）。'],
+    nohost: ['要在餘溫裡打開', '從餘溫的「設定 → 語音」最下面的「唱歌實驗」打開這一頁。'],
     notaudio: ['回來的不是音訊', '大小或格式不對（只有幾 KB 的通常是錯誤訊息），照實記下來。'],
     notzip: ['回來的不是分好的音軌', '它回的格式照實記下來。'],
     unzip: ['分好的音軌打不開', '這台裝置解不開這個 ZIP（或檔案壞了），照實記下來。'],
     nodecode: ['這個音檔解不開', '照實記下來。'],
     lowcredit: ['額度不夠，沒有跑', '這一項約 %s credits，你只剩 %s。補了額度再跑。'],
     mic: ['沒拿到麥克風', '到 iPhone 的「設定」允許這個瀏覽器使用麥克風，再錄一次。'],
-    other: ['出了沒預料到的錯', '照實記下來，結果摘要會帶回給我。'],
+    other: ['出了沒預料到的錯', '已經記在結果摘要裡：按「結果摘要」複製，貼回給 Claude 就好。'],
   };
 
   // ---------- 額度（免費） ----------
@@ -259,7 +261,12 @@
       if (k.code === 'auth?') {
         const u = await call('user', { signal: x.ac.signal });
         logReq(x.id, u, '分辨金鑰（/v1/user，免費）');
-        k = u.ok ? { code: 'perm', perm: PERM_OF[op] || '', reason: k.reason, guess: true } : { code: 'auth', reason: k.reason };
+        // /v1/user 讀得到：金鑰是好的，是這個功能沒權限。/v1/user 自己也 401：金鑰被拒。
+        // 斷線、逾時、5xx：分辨不出來，維持「兩種可能」，不叫她去換一把可能是好的金鑰
+        const uk = u.ok ? null : classify(u);
+        k = u.ok ? { code: 'perm', perm: PERM_OF[op] || '', reason: k.reason, guess: true }
+          : (u.status === 401 || u.status === 403) && uk.code !== 'quota' ? (uk.code === 'perm' ? { code: 'perm', perm: PERM_OF[op] || '', reason: k.reason, guess: true } : { code: 'auth', reason: k.reason })
+          : { code: 'auth?', reason: k.reason, check: u.lab || String(u.status || '') };
       }
       throw stop(k.code, { r, k });
     }
@@ -552,6 +559,9 @@
   const dat = (id) => run(id).data || {};
   const secOf = (key, d) => { const f = (S.files || {})[key]; return f && f.sec ? f.sec : d; };
   const vcCost = (sec) => Math.round(sec * 1000 / 60);
+  // E3 的第一版（降噪關）已經付過錢、做好了，而且用的是同一份 E2 人聲：重跑只補缺的那一版
+  const srcAt = (key) => ((S.files || {})[key] || {}).at || 0;
+  const e3Half = () => { const R = run('E3'), d = R.data || {}; return R.st !== 'done' && R.st !== 'run' && !!d.off && !d.on && has('E3.off') && !!d.src && d.src === srcAt('E2.vocals'); };
   const EX = {
     E0: { t: '裝置檢查', note: '免費',
       what: '看這台 iPhone／iPad 的版本與聲音能力：音訊模式、延遲、AudioWorklet、能不能存成 AAC、螢幕常亮、儲存空間。最後請你把側邊的靜音鍵切到靜音，聽聽看還有沒有聲音。',
@@ -573,7 +583,7 @@
       logs: '上傳大小、延遲、有沒有逾時或斷線、額度差。', est: () => 1350, needs: () => !has('E1.song') ? '先做 E1' : '' },
     E3: { t: 'TA 換聲（AI 歌手）',
       what: '把 E2 的人聲直接送去換聲（Voice Changer），用 TA 的聲音唱。做兩版：去背景雜音關、開。這一項最關鍵：聽聽 TA 是在唱，還是在念。',
-      logs: '用的是新路徑還是舊路徑、延遲、音高相關（粗估）、你的評分。', est: () => vcCost(secOf('E2.vocals', 20)) * 2,
+      logs: '用的是新路徑還是舊路徑、延遲、音高相關（粗估）、你的評分。', est: () => vcCost(secOf('E2.vocals', 20)) * (e3Half() ? 1 : 2),
       needs: () => !S.cast.ta ? '先在上面選 TA' : !has('E2.vocals') ? '先做 E2' : '' },
     E3b: { t: '你清唱給 TA 學',
       what: '用這台清唱 10–15 秒（唱什麼都可以，最好是你熟的旋律），送去換成 TA 的聲音。這是「你唱一句、TA 照著唱」的品質依據。你的錄音會傳到 ElevenLabs，換聲結果會留在你帳號的紀錄裡。',
@@ -607,6 +617,12 @@
     E3d: { ab: [['E3d.ta', '從紀錄撿回來的']], rate: [['E3d.ta', '撿回來的這一段', '']] },
     E4: { ab: [['E4.dlg', '兩人清唱']], rate: [['E4.dlg', '兩人清唱', 'sing']] },
     E5: { ab: [['E5.song', 'AI 歌手對唱']], rate: [['E5.song', '有沒有換人唱', 'swap']] },
+  };
+  // 1 和 5 各代表什麼（數字要貼回來當閘門依據，不寫端點就讀不懂）
+  const ENDS = {
+    'E1.song': ['不好聽', '很好聽'], 'E2.vocals': ['很髒、混著伴奏', '很乾淨'], 'E2c.vocals': ['很髒、混著伴奏', '很乾淨'], 'E2L.vocals': ['很髒、混著伴奏', '很乾淨'],
+    'E3.off': ['完全不像 TA', '就是 TA 在唱'], 'E3.on': ['完全不像 TA', '就是 TA 在唱'], 'E3b.ta': ['完全不像 TA', '就是 TA 在唱'],
+    'E3c.ta': ['差很多', '跟一般檔一樣好'], 'E3d.ta': ['很糟', '很好'], 'E4.dlg': ['不能聽', '很好聽'], 'E5.song': ['不能聽', '很好聽'],
   };
   const FEEL = { sing: [['sing', '像在唱'], ['speak', '像在念'], ['off', '走音']], q: [['same', '差不多'], ['worse', '變差了'], ['better', '更好']], swap: [['yes', '有換人'], ['no', '沒換人'], ['unsure', '分不清']] };
 
@@ -731,15 +747,21 @@
     async E3(x) {
       const voc = await blobOf('E2.vocals');
       if (!voc) throw stop('nodecode', { detail: 'E2 的人聲不在這台裝置了' });
-      x.data = {};
-      const a = await vc(x, '換聲・降噪關（/v1/voice-changer）', voc, 'vocals.mp3', { noise: false });
-      const A = asAudio(a, 8000); await keep('E3.off', A); mark('E3.off', { sec: await durOf(A) });
-      x.data.off = { ms: Math.round(a.total), size: A.size, path: a.path };
+      x.data = { src: srcAt('E2.vocals') };
+      let A;
+      if (x.reuse && (A = await blobOf('E3.off'))) {
+        x.data.off = x.reuse; x.data.reused = true;   // 第一版上次已經付過錢：不再送
+        x.live('降噪關那一版上次做好了，只補做降噪開…');
+      } else {
+        const a = await vc(x, '換聲・降噪關（/v1/voice-changer）', voc, 'vocals.mp3', { noise: false });
+        A = asAudio(a, 8000); await keep('E3.off', A); mark('E3.off', { sec: await durOf(A) });
+        x.data.off = { ms: Math.round(a.total), size: A.size, path: a.path };
+      }
       const b = await vc(x, '換聲・降噪開（/v1/voice-changer）', voc, 'vocals.mp3', { noise: true });
       const B = asAudio(b, 8000); await keep('E3.on', B); mark('E3.on', { sec: await durOf(B) });
       x.data.on = { ms: Math.round(b.total), size: B.size, path: b.path };
       x.live('比較音高（在這台算，不花錢）…');
-      x.data.off.pc = await pitchMatch(voc, A);
+      if (!x.data.off.pc) x.data.off.pc = await pitchMatch(voc, A);
       x.data.on.pc = await pitchMatch(voc, B);
     },
     async E3b(x) {
@@ -771,21 +793,26 @@
       fd.append('audio', clip, 'me10.wav'); fd.append('model_id', 'eleven_multilingual_sts_v2'); fd.append('file_format', 'other'); fd.append('remove_background_noise', 'false');
       const sentAt = Math.floor(Date.now() / 1000), rc = new AbortController(), onAbort = () => rc.abort();
       x.ac.signal.addEventListener('abort', onAbort);
-      x.sending('換聲（送出 1 秒後故意取消）', 1, clip.size);
-      const t = setTimeout(() => rc.abort(), 1000);
+      // 上一次 1 秒內就回來了（沒取消到）：這次 0.3 秒就取消
+      const prevD = (x.prev && x.prev.data) || {}, delay = prevD.cancel && prevD.cancel.tooLate ? 300 : 1000;
+      x.data.delay = delay;
+      const lbl = '換聲（送出 ' + (delay / 1000) + ' 秒後故意取消）';
+      x.sending(lbl, 1, clip.size);
+      const t = setTimeout(() => rc.abort(), delay);
       const r = await call(S.vc === 'legacy' ? 'vclegacy' : 'vc', { cid: S.cast.ta, q: { output_format: 'mp3_44100_128' }, form: fd, upBytes: clip.size, signal: rc.signal });
       clearTimeout(t); x.sending(null); x.ac.signal.removeEventListener('abort', onAbort);
-      logReq('E3d', r, '換聲（送出 1 秒後故意取消）');
+      logReq('E3d', r, lbl);
       if (x.ac.signal.aborted) throw stop('cancelled');
       x.data.sentAt = sentAt;
       x.data.cancel = { lab: r.lab || '', st: r.status, ms: Math.round(r.total || 0) };
-      if (r.ok && r.blob) { x.data.cancel.tooLate = true; await keep('E3d.direct', r.blob); }
+      if (r.ok && r.blob) { x.data.cancel.tooLate = true; x.data.cancel.self = r.histId || ''; await keep('E3d.direct', r.blob); }
       await x.wait(30000 * TS, '等 30 秒，讓 ElevenLabs 那邊做完，再去紀錄找');
       // 時間窗放寬到 60 秒（手機和 ElevenLabs 的時鐘可能差幾秒），再用三件事挑：不是前面實驗已經拿到的那幾筆（回應標頭的 history-item-id）、
       // 時間最接近送出的那一刻、扣的 credits 最接近這段長度（10 秒約 167）
       const h = await req(x, '查換聲紀錄（/v1/history）', 'history', { cid: S.cast.ta, q: { source: 'STS', date_after_unix: sentAt - 60, page_size: 30 } }, 60000);
       const items = (h.json && Array.isArray(h.json.history)) ? h.json.history : [];
       const known = new Set(S.log.map((s) => s.hist).filter(Boolean));
+      if (x.data.cancel.self) known.delete(x.data.cancel.self);   // 沒取消到的那一筆是這次自己的，不是前面實驗留下的
       const want = vcCost(Math.min(10, secOf('E3b.me', 10)));
       const charge = (it) => (+it.character_count_change_to || 0) - (+it.character_count_change_from || 0);
       // 紀錄沒有扣款欄位（或是 0）時不拿扣款來篩，只看時間——不確定換聲的紀錄會不會寫扣款，寧可多撿一筆讓她聽
@@ -800,6 +827,8 @@
         const A = asAudio(a, 2000); await keep('E3d.ta', A); mark('E3d.ta', { sec: await durOf(A) });
         x.data.recovered = true;
       } else x.data.recovered = false;
+      // 換聲在取消之前就回來了：根本沒測到「取消後撿不撿得回來」
+      if (x.data.cancel.tooLate) x.data.untested = true;
     },
     async E4(x) {
       const A = S.cast.ta, B = S.cast.tb || S.cast.ta;
@@ -899,6 +928,8 @@
     const est = E.est();
     const prev = S.runs[id] || {};
     const x = ctxFor(id);
+    x.prev = prev;
+    if (id === 'E3' && e3Half()) x.reuse = (prev.data || {}).off;
     RUN = x;
     const R = { st: 'run', at: Date.now(), steps: [], data: {}, est };
     if (prev.data && prev.data.rec) R.data.rec = prev.data.rec;
@@ -922,12 +953,14 @@
       await RUNS[id](x, ctx);
       R.data = Object.assign(R.data || {}, x.data);
       R.st = 'done';
-      clearRates(id);
+      if (x.reuse) delete S.rate['E3.on']; else clearRates(id);
+      staleDown(id);
     } catch (e) {
       R.data = Object.assign(R.data || {}, x.data);
       R.st = e.code === 'cancelled' ? 'cancel' : 'fail';
       R.err = errOf(e);
       if (x.hid) R.err.hid = true;
+      if (est > 0 && R.err.code === 'network' && R.steps.some((s) => s.op !== 'sub' && s.op !== 'user' && (s.up > 0 || s.ms > 1500))) R.err.paid = true;
     } finally {
       clearInterval(tickT); tickT = 0;
       RUN = null; wake.release();
@@ -945,6 +978,19 @@
     }
   }
   let tickT = 0, AFTER = 0;
+  // 上游重做了：下游的結果是用舊的歌做的，A/B 會拿新的原曲比舊的人聲。回到「還沒做」，舊紀錄留一行在摘要裡
+  const DOWN = { E1: ['E2', 'E2c', 'E2L', 'E3'], E2: ['E3'] };
+  function staleDown(id) {
+    (DOWN[id] || []).forEach((d) => {
+      const R = S.runs[d];
+      if (!R || !R.st || R.st === 'idle') return;
+      S.runs[d] = { st: 'idle', stale: { from: id, st: R.st, used: R.used == null ? null : R.used, at: R.end || R.at || Date.now(), n: (R.steps || []).length } };
+      ((OUT[d] && OUT[d].ab) || []).forEach((a) => { if (a[0].indexOf(d + '.') === 0) { if (S.files) delete S.files[a[0]]; dropPlayer(a[0]); BL.delete(a[0]); } });
+      Object.keys(S.files || {}).forEach((k) => { if (k.indexOf(d + '.') === 0) { delete S.files[k]; dropPlayer(k); BL.delete(k); } });
+      clearRates(d);
+      staleDown(d);
+    });
+  }
   function errOf(e) {
     const k = e.k || {}, r = e.r || {};
     const o = { code: e.code || 'other', st: r.status || 0, reason: k.reason || r.lab || '', perm: k.perm || '', guess: !!k.guess, hint: k.hint || '', msg: (k.msg || '').slice(0, 200), detail: String(e.detail || (e.code ? '' : e.message) || '').slice(0, 200), body: mask((r.text || '').slice(0, 300)) };
@@ -1163,7 +1209,7 @@
 
   function paintNotes() {
     const el = $('#notes'), out = [];
-    if (!HOST) out.push('<div class="sl-note"><b>要在餘溫裡打開。</b>這一頁要從餘溫 App 打開：在網址後面加 <b>?singlab</b> 再開一次。</div>');
+    if (!HOST) out.push('<div class="sl-note"><b>要在餘溫裡打開。</b>從餘溫的「設定 → 語音」，捲到最下面按「唱歌實驗」。</div>');
     else if (ready.api === false) out.push('<div class="sl-note"><b>這一版的餘溫還沒有試唱實驗的後端。</b>重新整理整個 App 再進來一次。</div>');
     else if (ready.key === false) out.push('<div class="sl-note"><b>這台裝置還沒存 ElevenLabs 金鑰。</b>先到「AI 與語音」填好金鑰，再回來做實驗。<br><button type="button" class="sl-btn sm" data-act="go-ai">去填金鑰</button></div>');
     if (HOST && ready.api && CH.loaded && !CH.length) out.push('<div class="sl-note"><b>還沒有角色用 ElevenLabs 的聲音。</b>到「語音」幫角色選 ElevenLabs、填好 Voice ID，換聲和對唱才有 TA 的聲音可以用。<br><button type="button" class="sl-btn sm" data-act="go-voice">去語音設定</button></div>');
@@ -1271,9 +1317,11 @@
     h += '<div class="sl-act">';
     if (mine) h += '<button type="button" class="sl-btn stop" data-act="stop">停</button>';
     else {
-      const label = id === 'E0' ? (R.st === 'done' ? '再檢查一次' : '開始檢查（免費）') : (R.st === 'done' ? '再跑一次' : id === 'E3b' ? '送去換聲' : '跑 ' + id) + '<b>（' + costText(id).replace(/^約 /, '約 ') + '）</b>';
+      const again = id === 'E3' && e3Half() ? '補做降噪開' : id === 'E3d' && R.st === 'done' && dat('E3d').untested ? '再測一次（0.3 秒就取消）' : R.st === 'done' ? '再跑一次' : id === 'E3b' ? '送去換聲' : R.st === 'fail' || R.st === 'cancel' ? '再跑一次' : '跑 ' + id;
+      const label = id === 'E0' ? (R.st === 'done' ? '再檢查一次' : '開始檢查（免費）') : again + '<b>（' + costText(id).replace(/^約 /, '約 ') + '）</b>';
       h += '<button type="button" class="sl-btn pri" data-act="run" data-id="' + id + '"' + (need || busy || REC.on ? ' disabled' : '') + '>' + label + '</button>';
       if (need) h += '<p class="sl-why">' + esc(need) + '</p>';
+      else if (id === 'E3' && e3Half()) h += '<p class="sl-why">降噪關那一版上次已經做好（付過了），這次只送缺的降噪開。</p>';
       else if (busy) h += '<p class="sl-why">' + esc(RUN.id) + ' 正在跑，一次只做一個</p>';
     }
     h += '</div><div class="sl-live" data-live role="status" aria-live="polite"></div>';
@@ -1291,17 +1339,18 @@
     const x = RUN;
     let s = '';
     if (x.waitMsg) s = esc(x.waitMsg);
-    else if (x.cur) s = esc(x.cur.label) + (x.cur.attempt > 1 ? '（第 ' + x.cur.attempt + ' 次）' : '') + '：' + (x.cur.up ? '上傳約 ' + fmtB(x.cur.up) + '，' : '') + '等 ElevenLabs 回來…<span class="t">已經 ' + Math.floor((Date.now() - x.cur.at) / 1000) + ' 秒</span>';
+    else if (x.cur) s = esc(x.cur.label.replace(/（\/v1[^）]*）/g, '').replace(/（(?:file_format|帶 language_code)[^）]*）/g, '')) + (x.cur.attempt > 1 ? '（第 ' + x.cur.attempt + ' 次）' : '') + '：' + (x.cur.up ? '上傳約 ' + fmtB(x.cur.up) + '，' : '') + '等 ElevenLabs 回來…<span class="t">已經 ' + Math.floor((Date.now() - x.cur.at) / 1000) + ' 秒</span>';
     else if (x.msg) s = esc(x.msg);
     el.innerHTML = s;
   }
   function resultHtml(id) {
     const R = run(id), d = R.data || {};
     let h = '';
+    if (R.stale && R.st === 'idle') h += '<p class="sl-ok">上次的結果是用舊的 ' + esc(R.stale.from) + ' 做的，' + esc(R.stale.from) + ' 重做之後就收起來了（紀錄還在結果摘要裡）。要比較新的，再跑一次。</p>';
     if (R.blocked && R.st !== 'run') h += errHtml(R.blocked);
     if (R.st === 'fail' || R.st === 'cancel') h += errHtml(R.err || { code: 'other' });
     if (R.st === 'done' || ((R.st === 'fail' || R.st === 'cancel') && Object.keys(d).length)) h += okHtml(id, d, R);
-    if (R.steps && R.steps.length) h += '<ul class="sl-steps" aria-label="請求紀錄">' + R.steps.slice(-8).map((s) => '<li class="' + (s.ok ? '' : 'bad') + '">' + esc((s.path || s.op) + ' → ' + (s.st || s.lab || '?') + '・' + fmtMs(s.ms) + (s.up ? '・上傳 ' + fmtB(s.up) : '') + (s.down && s.ok ? '・回 ' + fmtB(s.down) : '') + (s.reason ? '・' + s.reason : '')) + '</li>').join('') + '</ul>';
+    if (R.steps && R.steps.length) h += '<details class="sl-log"><summary>請求紀錄（' + R.steps.length + ' 筆，結果摘要裡也有）</summary><ul class="sl-steps">' + R.steps.slice(-8).map((s) => '<li class="' + (s.ok ? '' : 'bad') + '">' + esc((s.path || s.op) + ' → ' + (s.st || s.lab || '?') + '・' + fmtMs(s.ms) + (s.up ? '・上傳 ' + fmtB(s.up) : '') + (s.down && s.ok ? '・回 ' + fmtB(s.down) : '') + (s.reason ? '・' + s.reason : '')) + '</li>').join('') + '</ul></details>';
     return h;
   }
   function errHtml(e) {
@@ -1313,7 +1362,8 @@
     let extra = '';
     if (e.code === 'perm' && e.guess) extra = '（金鑰本身是好的：/v1/user 讀得到。也可能是你的方案不含這個功能。）';
     if (e.code === 'rejected' && e.hint) extra = '它建議：' + e.hint;
-    if (e.hid && ['network', 'timeout', 'cancelled', 'other'].indexOf(e.code) >= 0) extra = '跑的時候畫面被收起來過（切到別的 App 或鎖了螢幕），iPhone 可能因此把連線切斷。下次跑的時候讓畫面停在這裡。';
+    if (e.code === 'network' && e.paid) extra = '請求已經送出了：ElevenLabs 那邊可能照樣做完、照樣扣 credits。重跑之前先看一下上面的額度有沒有少。';
+    if (e.hid && ['network', 'timeout', 'cancelled', 'other'].indexOf(e.code) >= 0) extra = (extra ? extra + ' ' : '') + '跑的時候畫面被收起來過（切到別的 App 或鎖了螢幕），iPhone 可能因此把連線切斷。下次跑的時候讓畫面停在這裡。';
     const tech = [e.st ? '狀態 ' + e.st : '', e.reason, e.msg, e.detail, e.got ? JSON.stringify(e.got).slice(0, 160) : ''].filter(Boolean).join('・');
     return '<div class="sl-err"><b>' + esc(w[0]) + '</b><p>' + esc(next) + esc(extra ? ' ' + extra : '') + '</p>' + (tech || e.body ? '<code>' + esc(tech + (e.body ? '\n' + e.body : '')) + '</code>' : '') + '</div>';
   }
@@ -1335,7 +1385,9 @@
     if (id === 'E3b' && d.ms) L.push('等了 ' + fmtMs(d.ms) + '・上傳 ' + fmtB(d.size) + (d.pc ? '・' + pcText(d.pc) : ''));
     if (id === 'E3c' && d.ms) L.push('上傳 ' + fmtB(d.size) + '（' + d.sec + ' 秒）・等了 ' + fmtMs(d.ms) + (d.vs ? '（E3b 是 ' + fmtMs(d.vs) + '）' : ''));
     if (id === 'E3d' && d.cancel) {
-      L.push('取消：' + (d.cancel.tooLate ? '1 秒內就回來了，沒取消到' : '送出 1 秒後取消了（' + esc(d.cancel.lab || d.cancel.st) + '）'));
+      const dl = (d.delay || 1000) / 1000;
+      L.push('取消：' + (d.cancel.tooLate ? dl + ' 秒內就回來了，沒取消到' : '送出 ' + dl + ' 秒後取消了（' + esc(d.cancel.lab || d.cancel.st) + '）'));
+      if (d.untested) L.push('<b>這次沒測到</b>：換聲太快回來，取消來不及。按下面「再測一次」會改成 0.3 秒就取消。');
       if (d.hist) L.push('紀錄裡找到 <b class="n">' + d.hist.found + '</b> 筆' + (d.hist.items[0] ? '，最接近的那筆扣了 <b class="n">' + fmtN(d.hist.items[0].charge) + '</b> credits' : '') + '・' + (d.recovered ? '下載回來了' : '沒有可以下載的'));
     }
     if (id === 'E4' && d.segs) L.push('language_code：' + esc(d.lang || '?') + (d.same ? '・搭檔跟 TA 是同一個聲音' : '') + '<br>' + d.segs.map((s) => s.who + ' ' + s.t0.toFixed(1) + '–' + s.t1.toFixed(1) + ' 秒').join('、'));
@@ -1351,16 +1403,20 @@
       const row = (k, v, cls) => '<li><span>' + k + '</span><b class="' + (cls || '') + '">' + esc(v) + '</b></li>';
       h += '<ul class="sl-checks">' +
         row('裝置', d.dev + '・iOS ' + d.ios) + row('瀏覽器', d.br + (d.standalone ? '・主畫面 App' : '・瀏覽器分頁')) +
-        row('音訊模式（audioSession）', d.session, /^有/.test(d.session) ? 'ok' : 'no') +
-        row('取樣率／延遲', (d.rate || '?') + ' Hz・base ' + (d.base != null ? d.base : '—') + '・output ' + (d.outL != null ? d.outL : '—')) +
-        row('AudioWorklet', d.worklet, d.worklet === '可以' ? 'ok' : 'no') +
-        row('存成 AAC', d.aac && d.aac.sup ? '可以' : '不行' + (d.aac && d.aac.why ? '（' + d.aac.why + '）' : ''), d.aac && d.aac.sup ? 'ok' : 'no') +
-        (d.adts ? row('ADTS 用 <audio> 播', d.adts.ok ? '可以（' + d.adts.dur + ' 秒）' : '不行（' + (d.adts.why || '') + '）', d.adts.ok ? 'ok' : 'no') : '') +
-        row('螢幕常亮', d.wake, d.wake === '拿得到' ? 'ok' : 'no') +
-        row('儲存空間', d.store ? fmtB(d.store.used) + '／' + fmtB(d.store.quota) + (d.persisted ? '・已保留' : '・未保留') : '讀不到') +
-        row('MediaRecorder', d.mr) + row('解 ZIP（deflate-raw）', d.inflate ? '可以' : '不行', d.inflate ? 'ok' : 'no') +
-        (d.voice ? row('TA 的聲音類別', d.voice.err ? '讀不到（' + d.voice.err + '）' : (d.voice.category || '?') + (d.voice.owner ? '・你自己的' : '')) : '') +
-        '</ul>';
+        row('錄音用的音訊模式', /^有/.test(d.session) ? '可以' : '沒有（照樣能錄）', /^有/.test(d.session) ? 'ok' : 'na') +
+        row('錄音（AudioWorklet）', d.worklet === '可以' ? '可以' : /可以|mp4|webm/.test(d.mr || '') ? '不行，改用備用錄法' : '不行', d.worklet === '可以' ? 'ok' : /可以|mp4|webm/.test(d.mr || '') ? 'na' : 'no') +
+        row('存成 AAC（比較小）', d.aac && d.aac.sup ? '可以' : '不行（存成 WAV，比較大）', d.aac && d.aac.sup ? 'ok' : 'na') +
+        (d.adts ? row('AAC 播得出來', d.adts.ok ? '可以' : '不行', d.adts.ok ? 'ok' : 'na') : '') +
+        row('螢幕常亮', d.wake === '拿得到' ? '可以' : '不行（跑的時候別鎖螢幕）', d.wake === '拿得到' ? 'ok' : 'na') +
+        row('儲存空間', d.store ? fmtG(d.store.used) + '／' + fmtG(d.store.quota) + (d.persisted ? '・已保留' : '') : '讀不到', '') +
+        row('解開分好的音軌', d.inflate ? '可以' : '不行（E2 可能打不開）', d.inflate ? 'ok' : 'no') +
+        (d.voice ? row('TA 的聲音', d.voice.err ? '讀不到' : d.voice.owner ? '你自己做的' : '可以用', d.voice.err ? 'na' : 'ok') : '') +
+        '</ul>' +
+        '<details class="sl-log"><summary>技術細節（結果摘要裡也有）</summary><ul class="sl-steps">' +
+        ['audioSession：' + d.session, '取樣率 ' + (d.rate || '?') + ' Hz・base ' + (d.base != null ? d.base : '—') + '・output ' + (d.outL != null ? d.outL : '—'), 'AudioWorklet：' + d.worklet,
+          'AAC 編碼：' + (d.aac && d.aac.sup ? '可以' : '不行' + (d.aac && d.aac.why ? '（' + d.aac.why + '）' : '')), d.adts ? 'ADTS 播放：' + (d.adts.ok ? '可以（' + d.adts.dur + ' 秒）' : '不行（' + (d.adts.why || '') + '）') : '',
+          '螢幕常亮：' + d.wake, 'MediaRecorder：' + d.mr, '儲存：' + (d.store ? fmtB(d.store.used) + '／' + fmtB(d.store.quota) : '讀不到') + '・persisted ' + d.persisted,
+          d.voice ? 'TA 的聲音類別：' + (d.voice.err || (d.voice.category || '?')) : ''].filter(Boolean).map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul></details>';
     }
     const s = d && d.silent;
     h += '<div class="sl-recbox"><p><b>靜音鍵測試</b>：把 iPhone 側邊的靜音鍵切到靜音（看得到橘色），再按「播一聲」。這是在錄音用的音訊模式（play-and-record）下，用 Web Audio 播 1 秒的「嗶」。</p>' +
@@ -1425,7 +1481,9 @@
     const r = S.rate[key] || {};
     let h = '<div class="sl-rate" data-rate="' + key + '"><b>' + esc(label) + '</b>';
     if (kind && FEEL[kind]) h += '<div class="sl-chips" role="radiogroup" aria-label="' + esc(label) + '聽起來">' + FEEL[kind].map((f) => '<button type="button" role="radio" data-feel="' + f[0] + '" aria-checked="' + (r.f === f[0]) + '">' + f[1] + '</button>').join('') + '</div>';
-    h += '<div class="sl-score" role="radiogroup" aria-label="' + esc(label) + '的分數，1 到 5">' + [1, 2, 3, 4, 5].map((n) => '<button type="button" role="radio" data-score="' + n + '" aria-checked="' + (r.s === n) + '" class="' + (r.s && n < r.s ? 'lit' : '') + '" aria-label="' + n + ' 分">' + n + '</button>').join('') + '</div>';
+    const en = ENDS[key] || ['很差', '很好'];
+    h += '<div class="sl-score" role="radiogroup" aria-label="' + esc(label) + '的分數，1＝' + esc(en[0]) + '，5＝' + esc(en[1]) + '">' + [1, 2, 3, 4, 5].map((n) => '<button type="button" role="radio" data-score="' + n + '" aria-checked="' + (r.s === n) + '" class="' + (r.s && n < r.s ? 'lit' : '') + '" aria-label="' + n + ' 分">' + n + '</button>').join('') + '</div>' +
+      '<div class="sl-ends" aria-hidden="true"><span>1＝' + esc(en[0]) + '</span><span>5＝' + esc(en[1]) + '</span></div>';
     h += '<input class="sl-say" type="text" maxlength="80" enterkeyhint="done" autocomplete="off" placeholder="一句感想（選填）" aria-label="' + esc(label) + '的一句感想" data-say value="' + esc(r.n || '') + '"></div>';
     return h;
   }
@@ -1464,11 +1522,12 @@
       if (id === 'E0') return;
       const st = R.st || 'idle';
       let line = id + ' ' + E.t + '：' + ST_ZH[st];
+      if (R.stale) line += '（之前' + ST_ZH[R.stale.st] + (R.stale.used != null ? '、額度差 ' + fmtN(R.stale.used) : '') + '，' + R.stale.from + ' 重做後重設）';
       if (R.used != null) line += '・額度差 ' + fmtN(R.used);
       if (R.est) line += '（估 ' + fmtN(R.est) + '）';
       if (R.at && R.end) line += '・共 ' + fmtMs(R.end - R.at);
       L.push(line);
-      if (R.err) L.push('  錯誤：' + R.err.code + (R.err.st ? ' ' + R.err.st : '') + (R.err.reason ? ' ' + R.err.reason : '') + (R.err.perm ? ' 權限 ' + R.err.perm : '') + (R.err.msg ? ' ' + R.err.msg : '') + (R.err.detail ? ' ' + R.err.detail : '') + (R.err.hid ? '・跑的時候畫面被收起來過' : '') + (R.err.body ? '\n  主體：' + R.err.body.replace(/\s+/g, ' ') : ''));
+      if (R.err) L.push('  錯誤：' + R.err.code + (R.err.paid ? '（請求已送出，可能照樣扣了）' : '') + (R.err.st ? ' ' + R.err.st : '') + (R.err.reason ? ' ' + R.err.reason : '') + (R.err.perm ? ' 權限 ' + R.err.perm : '') + (R.err.msg ? ' ' + R.err.msg : '') + (R.err.detail ? ' ' + R.err.detail : '') + (R.err.hid ? '・跑的時候畫面被收起來過' : '') + (R.err.body ? '\n  主體：' + R.err.body.replace(/\s+/g, ' ') : ''));
       const info = sumInfo(id, dd);
       if (info) L.push('  ' + info);
       ((OUT[id] && OUT[id].rate) || []).forEach((r) => { const v = S.rate[r[0]]; if (v && (v.s || v.f || v.n)) L.push('  她的評分［' + r[1] + '］：' + (v.s ? v.s + '/5' : '—') + (v.f ? '・' + ((FEEL[r[2]] || []).find((x) => x[0] === v.f) || [0, v.f])[1] : '') + (v.n ? '・「' + v.n + '」' : '')); });
@@ -1489,7 +1548,7 @@
       case 'E3': return [d.off ? '降噪關 ' + fmtMs(d.off.ms) + ' ' + pc(d.off.pc) + ' ' + (d.off.path || '') : '', d.on ? '降噪開 ' + fmtMs(d.on.ms) + ' ' + pc(d.on.pc) : ''].filter(Boolean).join('；');
       case 'E3b': return [d.rec ? '錄音 ' + d.rec.sec + ' 秒・' + d.rec.rate + ' Hz・' + d.rec.how + '・峰值 ' + d.rec.peak + (d.rec.cut ? '・' + d.rec.cut : '') : '', d.ms ? '換聲 ' + fmtMs(d.ms) + '・上 ' + fmtB(d.size) + '・' + pc(d.pc) : ''].filter(Boolean).join('・');
       case 'E3c': return d.ms ? '16 kHz PCM ' + d.sec + ' 秒 ' + fmtB(d.size) + '・' + fmtMs(d.ms) + (d.vs ? '（E3b ' + fmtMs(d.vs) + '）' : '') : '';
-      case 'E3d': return d.cancel ? '取消：' + (d.cancel.tooLate ? '1 秒內就回來了' : (d.cancel.lab || d.cancel.st)) + '・紀錄（60 秒內）共 ' + (d.hist ? d.hist.total + ' 筆，其中 ' + (d.hist.known || 0) + ' 筆是前面實驗的，對得上的 ' + d.hist.found + ' 筆' + (d.hist.items[0] ? '（差 ' + d.hist.items[0].dt + ' 秒、扣 ' + d.hist.items[0].charge + '，預期約 ' + d.hist.want + '、' + d.hist.items[0].model + '）' : '') : '沒查到') + '・' + (d.recovered ? '下載回來了' : '沒下載') : '';
+      case 'E3d': return d.cancel ? (d.untested ? '沒測到（太快回來了，' + ((d.delay || 1000) / 1000) + ' 秒內就做完）・' : '') + '取消：' + (d.cancel.tooLate ? ((d.delay || 1000) / 1000) + ' 秒內就回來了' : (d.cancel.lab || d.cancel.st)) + '・紀錄（60 秒內）共 ' + (d.hist ? d.hist.total + ' 筆，其中 ' + (d.hist.known || 0) + ' 筆是前面實驗的，對得上的 ' + d.hist.found + ' 筆' + (d.hist.items[0] ? '（差 ' + d.hist.items[0].dt + ' 秒、扣 ' + d.hist.items[0].charge + '，預期約 ' + d.hist.want + '、' + d.hist.items[0].model + '）' : '') : '沒查到') + '・' + (d.recovered ? '下載回來了' : '沒下載') : '';
       case 'E4': return d.segs ? 'language_code ' + d.lang + '・' + d.chars + ' 字' + (d.same ? '・同一個聲音' : '') + '・段落 ' + d.segs.map((s) => s.who + s.t0 + '–' + s.t1).join(' ') : '';
       case 'E5': return d.used ? '用 ' + d.used + (d.detailedFail ? '（detailed 失敗：' + d.detailedFail + '）' : '') + '・逐字時間 ' + (d.words || 0) + ' 個' + (d.sample && d.sample.length ? '：' + d.sample.join(' ') : '') + (d.parts ? '・multipart ' + d.parts.join('、') : '') + (d.parseErr ? '・解析：' + d.parseErr : '') : '';
       default: return '';
@@ -1504,7 +1563,8 @@
     if (sing3b) out.push('E3b 像在唱 → 可以開「我唱一段給 TA 學」與回聲接唱');
     if (f('E3c.ta') === 'same' || f('E3c.ta') === 'better') out.push('16 kHz 音質沒掉 → 回聲接唱用 16 kHz PCM');
     if (run('E2').st === 'done') out.push('分離可用'); else if (run('E2').st === 'fail') out.push('分離失敗 → 一起唱改純伴奏、翻唱只收清唱');
-    if (dat('E3d').recovered) out.push('取消後從紀錄撿得回來 → 中斷時自動撿回'); else if (run('E3d').st === 'done') out.push('撿不回來 → 中斷時直接問要不要重送');
+    if (dat('E3d').untested) out.push('取消後撿不撿得回來：還不能判斷（換聲太快回來，沒取消到；再測一次）');
+    else if (dat('E3d').recovered) out.push('取消後從紀錄撿得回來 → 中斷時自動撿回'); else if (run('E3d').st === 'done') out.push('撿不回來 → 中斷時直接問要不要重送');
     if (run('E5').st === 'done') out.push((dat('E5').words ? '有逐字時間 → 卡拉 OK 用逐字時間' : '沒有逐字時間 → 用段落時間平均分') + (S.rate['E5.song'] && S.rate['E5.song'].f ? '；她說「' + ((FEEL.swap.find((x) => x[0] === S.rate['E5.song'].f) || [0, ''])[1]) + '」' : ''));
     return out.length ? out.join('；') : '還不夠判斷';
   }
@@ -1571,7 +1631,14 @@
   let toastT = 0;
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
 
-  function paintAll() { paintNotes(); paintMeter(); paintCast(); paintList(); paintBar(); if (openId) paintBody(openId); }
+  function paintMore() {
+    const el = $('#more');
+    let ok = false;
+    try { ok = !!(TOP && TOP.YWPCStudio && TOP.YWPCStudio.open); } catch (e) { ok = false; }
+    el.hidden = !ok;
+    if (ok) el.innerHTML = '<p><b>翻唱你自己的歌</b>家裡的電腦開機時，用它把整首歌換成 TA 的聲音（品質比較好；只有第一次念 TA 的參考音會花一點 credits）。</p><button type="button" class="sl-btn sm" data-act="pcstudio">家裡的錄音室</button>';
+  }
+  function paintAll() { paintNotes(); paintMeter(); paintCast(); paintList(); paintBar(); paintMore(); if (openId) paintBody(openId); }
   function toggle(id) {
     const was = openId;
     openId = was === id ? null : id;
@@ -1625,6 +1692,7 @@
       case 'play': playTap(openId); break;
       case 'go-ai': if (W.go) W.go('AI.html'); break;
       case 'go-voice': if (W.go) W.go('Voice.html'); break;
+      case 'pcstudio': try { TOP.YWPCStudio.open({ characterId: S.cast.ta || '' }); } catch (err) { toast('這一版的餘溫還沒有家裡的錄音室，重新整理整個 App'); } break;
       default: break;
     }
   });

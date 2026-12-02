@@ -10,7 +10,7 @@
 2. 電腦**哪天開機**、錄音室開著，就會自己去信箱拿，做好放回信箱。
 3. 你下次打開餘溫，就看得到「做好了」，按播放、存起來。
 
-電腦很少開也沒關係：信箱會等（最多 7 天）。急著聽的話，餘溫也有「改用雲端（ElevenLabs）」的做法（會花 credits）。
+電腦很少開也沒關係：信箱會等（最多 7 天）。在 iPhone 上直接用 ElevenLabs 翻唱的「雲端」做法還在做；現在可以先在餘溫的「試唱實驗」聽聽 TA 換聲唱起來怎麼樣（用的是實驗自己的歌，不是你選的歌）。
 你也可以直接坐在電腦前，用瀏覽器的「錄音室頁面」選歌做；做好的同樣可以放進信箱，iPhone 拿得到。
 
 做好的歌**只給你自己聽**：只存在你的 iPhone（或電腦的暫存資料夾），不能分享、不能下載；信箱裡的檔案存好就刪、7 天後全部刪。
@@ -31,26 +31,35 @@
 | 網路 | 第一次安裝要下載 8–12 GB |
 | 帳號 | 你的**餘溫帳號**（email）；電腦和 iPhone 用同一個 |
 | iPhone | 什麼都不用裝 |
-| 時間 | 架信箱 5 分鐘＋安裝 30–60 分鐘（大多在下載，可以去做別的事） |
+| 時間 | 架信箱 5–10 分鐘＋安裝 30–60 分鐘（大多在下載，可以去做別的事） |
 
 ---
 
-## 第 1 步：架好雲端信箱（只做一次，約 5 分鐘）
+## 第 1 步：架好雲端信箱（只做一次，約 5–10 分鐘）
 
-信箱放在餘溫用的 Supabase 專案裡（`lsgxrixqabdtlabjqyuz`）。用電腦或 iPad 的瀏覽器做：
+信箱放在餘溫用的 Supabase 專案裡（`lsgxrixqabdtlabjqyuz`）。**建議用電腦的瀏覽器做**（要複製整個檔案貼上，iPad 上手動選取很容易漏掉頭尾）。
+
+> **怎麼一次複製整個檔案**：在 GitHub 的檔案頁，程式碼框右上角有一個「兩個方框」的圖示（滑鼠移上去寫 **Copy raw file**），按一下就把整個檔案複製好了，不用自己選取。
 
 1. 打開 [Supabase 後台](https://supabase.com/dashboard)，登入，點餘溫的專案。
-2. **建表**：左邊的 **SQL Editor** → 右上 **New query** → 打開 [`supabase/functions/studio/setup.sql`](../../supabase/functions/studio/setup.sql)，把內容**整個**複製貼上 → 右下 **Run**。看到 `Success. No rows returned` 就好。
+2. **建表**：左邊的 **SQL Editor** → 右上 **New query** → 打開 [`supabase/functions/studio/setup.sql`](../../supabase/functions/studio/setup.sql)，按右上角的〔**Copy raw file**〕（兩個方框的圖示）整個複製，回到 Supabase 貼上 → 右下 **Run**。看到 `Success. No rows returned` 就好。
 3. **部署信箱函式**：左邊的 **Edge Functions** → **Deploy a new function** → **Via Editor**
    - 名稱填 `studio`
-   - 打開 [`supabase/functions/studio/index.ts`](../../supabase/functions/studio/index.ts)，內容整個貼上（把編輯器裡原本的範例刪掉）
+   - 打開 [`supabase/functions/studio/index.ts`](../../supabase/functions/studio/index.ts)，按右上角的〔**Copy raw file**〕整個複製（大約 570 行，第一行是 `// 餘溫 WARMTH OS`、最後一行是 `}`），回到 Supabase 先把編輯器裡原本的範例全部刪掉，再貼上
    - 按 **Deploy function**
 4. 部署好後，在函式的頁面打開 **Details**（或 Settings），把 **Enforce JWT Verification**（驗證 JWT）**關掉**，存檔。登入會在函式裡自己檢查。
-5. **檢查**：用瀏覽器打開 <https://lsgxrixqabdtlabjqyuz.supabase.co/functions/v1/studio>，看到 `"ready":true` 就好了。
+5. **設定誰能用**：左邊 **Edge Functions** → **Secrets**（或 Manage secrets）→ 新增一個：
+   - Name（名字）填 `STUDIO_USERS`
+   - Value（值）填**你登入餘溫的 email**
+   - 按 **Save**。不用重新部署。
+
+   為什麼要這一步：餘溫的網站開放註冊，只檢查「有沒有登入」的話，陌生人註冊一個帳號也能把檔案塞進你的 Supabase、把免費額度用光。設了之後，只有這個 email 的帳號能用信箱；沒設的話信箱什麼都不收。
+6. **檢查**：用瀏覽器打開 <https://lsgxrixqabdtlabjqyuz.supabase.co/functions/v1/studio>，看到 `"ready":true` 就好了。
    - 看到 `"code":"no_table"`：第 2 步沒有跑成功，再跑一次。
+   - 看到 `"code":"no_users"`：第 5 步的 `STUDIO_USERS` 還沒存好。
    - 找不到（404）：第 3 步的名稱不是 `studio`，或還沒部署好。
 
-> 不用設定任何金鑰或 Secrets。信箱只有你的餘溫帳號讀得到（每次都確認登入）；表和檔案夾都是私人的。
+> 除了 `STUDIO_USERS` 之外不用設定任何金鑰。信箱只有你的餘溫帳號讀得到（每次都確認登入）；表和檔案夾都是私人的。
 
 ---
 
@@ -99,9 +108,11 @@ iwr https://watermelon0307.github.io/tools/pc-studio/install.ps1 -UseBasicParsin
 
 ## 第 4 步：在 iPhone 上做一首翻唱
 
-在 iPhone 打開 **`https://watermelon0307.github.io/?pcstudio`**（用你平常開餘溫的方式；加到主畫面的話，可以在餘溫裡打開這個網址），會直接打開「**家裡的錄音室**」。
+在 iPhone 的餘溫裡：**設定 → 語音 → 捲到最下面「唱歌實驗」→〔家裡的錄音室〕**（試唱實驗頁面最下面也有一顆〔家裡的錄音室〕）。
+用 Safari 分頁開餘溫的話，也可以直接打開 `https://watermelon0307.github.io/?pcstudio`。
+要用你登入的餘溫帳號（不是示範帳號），而且跟電腦上登入的是同一個。
 
-最上面會老實寫電腦現在的狀態：「**電腦開著**」、「**電腦上次開機：3 天前**」，或「還沒有電腦來過信箱」。
+最上面會老實寫電腦現在的狀態：「**家裡的電腦開著**」、「**電腦上次開機：3 天前**」，或「還沒有電腦來過信箱」。
 
 1. 〔**選一首歌**〕：從「檔案」App 選（mp3、m4a、wav、flac…，最大 50 MB）。Apple Music、Spotify 裡的歌拿不到檔案（有保護）。
 2. **選角色**：列出有雲端聲音（ElevenLabs）的角色。
@@ -191,6 +202,7 @@ iwr https://watermelon0307.github.io/tools/pc-studio/install.ps1 -UseBasicParsin
 - 歌和 TA 的參考音只放進**你自己的 Supabase**（私人 Storage，只有你的帳號讀得到，傳輸都是 https），再由**你自己的電腦**拿去做。電腦做完就刪掉歌和參考音；做好的歌在 iPhone 存好就刪；不管怎樣，信箱 7 天後全部刪。
 - 電腦上：工作檔做完就只留結果、放回信箱後立刻刪（電腦上直接做的，最多留 6 小時）；錄音室重開也會清掉。TA 的參考音會留一份在 `%LOCALAPPDATA%\WarmthStudio\refs`，給錄音室頁面重用（錄音室頁面可以聽；要刪就刪那個資料夾）。
 - 參考音是用 TA 的 ElevenLabs 聲音（你自己做的聲音）念出來的；只在你的電腦和你自己的信箱裡、只給你自己聽。
+- 有一件事先讓你知道：參考音是 ElevenLabs 做出來的聲音，拿它去給別的換聲程式（Seed-VC、RVC）當參考，ElevenLabs 的使用條款怎麼看，我們還沒查證到原文。所以只建議自己聽、不要外流。
 
 ---
 

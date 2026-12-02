@@ -165,6 +165,19 @@
 .sl-checks li b { font-weight: 500; text-align: right; color: var(--ink); overflow-wrap: anywhere; max-width: 180px; }
 .sl-checks li b.ok { color: var(--ok); }
 .sl-checks li b.no { color: var(--bad); }
+.sl-checks li b.na { color: var(--sub); }
+/* 請求紀錄、技術細節：預設收起來 */
+.sl-log { margin-top: 10px; }
+.sl-log summary { display: flex; align-items: center; min-height: 44px; font-size: 12px; color: var(--sub); cursor: pointer; list-style: none; }
+.sl-log summary::-webkit-details-marker { display: none; }
+.sl-log summary::before { content: ""; flex: none; width: 6px; height: 6px; margin: 0 10px 0 2px; border-right: 1.3px solid var(--sub); border-bottom: 1.3px solid var(--sub); transform: rotate(-45deg); transition: transform .2s cubic-bezier(.22, 1, .36, 1); }
+.sl-log[open] summary::before { transform: rotate(45deg); }
+.sl-log .sl-steps { margin-top: 0; }
+/* 測試單最下面：家裡的錄音室 */
+.sl-more { display: flex; align-items: center; gap: 14px; margin: 22px 0 6px; padding: 16px 0 0; border-top: 1px solid var(--line); }
+.sl-more p { flex: 1; min-width: 0; margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--sub); text-wrap: pretty; }
+.sl-more p b { display: block; color: var(--ink); font-weight: 600; font-size: 13.5px; }
+.sl-more .sl-btn { flex: none; }
 
 /* 錄音（E3b） */
 .sl-recbox { margin-top: 12px; padding: 14px; border-radius: 16px; background: rgba(0, 0, 0, .22); box-shadow: inset 0 0 0 1px var(--line); }
@@ -191,10 +204,11 @@
 /* 評分 */
 .sl-rate { margin-top: 14px; padding-top: 12px; border-top: 1px dashed rgba(174, 200, 245, .16); }
 .sl-rate > b { display: block; font-size: 12.5px; font-weight: 600; color: var(--ink); letter-spacing: .04em; }
-.sl-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.sl-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .sl-chips button { min-height: 44px; padding: 0 14px; border-radius: 22px; font-size: 13px; color: var(--sub); box-shadow: inset 0 0 0 1px var(--line2); transition: background-color .2s, color .2s, box-shadow .2s; }
 .sl-chips button[aria-checked="true"] { color: var(--ink); background: rgba(174, 200, 245, .13); box-shadow: inset 0 0 0 1.5px rgba(174, 200, 245, .6); }
-.sl-score { display: flex; gap: 6px; margin-top: 8px; }
+.sl-score { display: flex; gap: 8px; margin-top: 8px; }
+.sl-ends { display: flex; justify-content: space-between; width: 252px; max-width: 100%; margin-top: 5px; font-size: 11.5px; line-height: 1.4; color: var(--sub); }
 .sl-score button { width: 44px; height: 44px; border-radius: 22px; font: 400 18px/1 var(--latin); color: var(--sub); font-variant-numeric: lining-nums tabular-nums; box-shadow: inset 0 0 0 1px var(--line2); transition: background-color .2s, color .2s; }
 .sl-score button[aria-checked="true"] { color: #121826; background: linear-gradient(180deg, #E3D2AC, #C7AD7C); box-shadow: none; }
 .sl-score button.lit { color: var(--brass); box-shadow: inset 0 0 0 1px rgba(205, 181, 138, .55); }
