@@ -327,6 +327,11 @@
     if (b.hasAttribute('data-speed')) { speed = +b.getAttribute('data-speed'); try { root.BGStore.prefs.set('workshop.speed', speed); } catch (x) { /* 略過 */ } paintPlay(); return; }
     if (b.hasAttribute('data-act')) { stop(); stepOnce(b.getAttribute('data-act')); paintPlay(); return; }
     if (b.hasAttribute('data-rule')) { app.go('rules', { ruleId: b.getAttribute('data-rule') }); return; }
+    if (b.hasAttribute('data-tile') && lab) {
+      var tid = b.getAttribute('data-tile'), tp = obsFor(viewer).public.tiles[tid] || {}, td = W.model.tile(lab.project, tid) || {};
+      app.toast('「' + (td.name || tid) + '」' + (tp.owner ? seatName(tp.owner) + '的' : '沒人擁有') + (tp.level ? '・' + tp.level + ' 級' : '') + (tp.rent ? '・租金 ' + tp.rent : '') + (tp.income ? '・收入 ' + tp.income : ''));
+      return;
+    }
     if (b.hasAttribute('data-jump')) { var pa = b.getAttribute('data-jump').split('/'); app.go('rules', { ruleId: pa[0], nodeId: pa[1] || null }); return; }
     if (b.hasAttribute('data-repro')) { cfg.seed = +b.getAttribute('data-repro'); cfg.seats.forEach(function (s) { s.controller = 'bot'; }); el.querySelector('.bgw-tsetup').innerHTML = setupHtml(); start(); var pl = el.querySelector('#bgw-tplay'); if (pl) pl.scrollIntoView({ block: 'start' }); app.toast('用種子 ' + cfg.seed + ' 開了一局：按「連續播放」看它在哪裡出錯'); return; }
     if (a === 'batch') { runBatch(); return; }
