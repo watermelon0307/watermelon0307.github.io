@@ -60,7 +60,7 @@
   function copyRow(kind) {
     var v = vals();
     if (kind === 'url') return '<div class="sc-cp"><span class="k">網址</span><code>' + esc(v.url || '（還沒設定 Supabase）') + '</code><button type="button" class="cpb" data-copy="url"' + (v.url ? '' : ' disabled') + '>' + I.copy + '拷貝</button></div>';
-    return '<div class="sc-cp"><span class="k">Authorization</span><code>' + (v.auth ? esc(v.auth) : '<i>Bearer＋妳的權杖（先在上面產生一把）</i>') + '</code>' +
+    return '<div class="sc-cp"><span class="k">Authorization</span><code>' + (v.auth ? esc(v.auth) : '<i>Bearer＋妳的通行碼（先在上面產生一組）</i>') + '</code>' +
       (v.auth ? '<button type="button" class="cpb" data-copy="auth">' + I.copy + '拷貝</button>' : '<button type="button" class="cpb" data-act="totoken">去產生</button>') + '</div>';
   }
   function form(rows) {
@@ -147,12 +147,12 @@
     return h;
   }
   function tokensHTML() {
-    var st = S.st || {}, h = sec('權杖', 'sc-token', 'TOKEN');
+    var st = S.st || {}, h = sec('捷徑通行碼', 'sc-token', 'PASS');
     h += '<div class="gc sc-tok">';
     if (S.fresh) {
-      h += '<div class="sc-fresh" role="status"><p class="lb">「' + esc(S.fresh.label) + '」的權杖（只顯示這一次）</p><code class="tk">' + esc(S.fresh.token) + '</code>' +
-        '<div class="sc-row"><button type="button" class="btn p" data-copy="auth">' + I.copy + '拷貝「Bearer＋權杖」</button></div>' +
-        '<p class="sc-fine">貼進捷徑「取得 URL 內容」的標頭 Authorization。離開這一頁就看不到了；忘了就撤銷、再產生一把。<b>不要把裝了權杖的捷徑分享給別人。</b></p></div>';
+      h += '<div class="sc-fresh" role="status"><p class="lb">「' + esc(S.fresh.label) + '」的通行碼（只顯示這一次）</p><code class="tk">' + esc(S.fresh.token) + '</code>' +
+        '<div class="sc-row"><button type="button" class="btn p" data-copy="auth">' + I.copy + '拷貝「Bearer＋通行碼」</button></div>' +
+        '<p class="sc-fine">貼進捷徑「取得 URL 內容」的標頭 Authorization。離開這一頁就看不到了；忘了就撤銷、再產生一組。<b>不要把裝了通行碼的捷徑分享給別人。</b></p></div>';
     }
     if (S.devs && S.devs.length) {
       h += '<ul class="sc-devs">' + S.devs.map(function (d) {
@@ -161,11 +161,11 @@
           '<button type="button" class="go' + (c ? ' bad' : '') + '" data-rv="' + esc(d.id) + '">' + (c ? '確定撤銷' : '撤銷') + '</button></li>';
       }).join('') + '</ul>';
     } else if (S.devErr) h += '<p class="sc-empty">' + esc(S.devErr) + '</p>';
-    else if (S.devs) h += '<p class="sc-empty">還沒有權杖。' + (S.info && S.info.os === 'ios' ? '每台要用捷徑的裝置產生一把（iPhone、iPad 各一把）。' : '') + '</p>';
+    else if (S.devs) h += '<p class="sc-empty">還沒有通行碼。' + (S.info && S.info.os === 'ios' ? '每台要用捷徑的裝置產生一組（iPhone、iPad 各一組）。' : '') + '</p>';
     var dis = !(st.ready && st.loggedIn) || S.busy;
     var def = S.info && S.info.device === 'tablet' ? '我的 iPad' : S.info && S.info.os === 'ios' ? '我的 iPhone' : '我的手機';
-    h += '<div class="sc-new"><label class="lb" for="scLabel">新的權杖叫什麼</label><div class="sc-row"><input id="scLabel" maxlength="40" value="' + esc(def) + '" autocomplete="off"' + (dis ? ' disabled' : '') + '><button type="button" class="btn p" data-act="newtoken"' + (dis ? ' disabled' : '') + '>產生權杖</button></div></div>';
-    h += '<p class="sc-fine">權杖<b>只能把東西送進收件匣</b>，看不到妳任何東西；伺服器上只留一個認不出原文的指紋。撤銷後立刻失效。</p></div>';
+    h += '<div class="sc-new"><label class="lb" for="scLabel">新的通行碼叫什麼</label><div class="sc-row"><input id="scLabel" maxlength="40" value="' + esc(def) + '" autocomplete="off"' + (dis ? ' disabled' : '') + '><button type="button" class="btn p" data-act="newtoken"' + (dis ? ' disabled' : '') + '>產生通行碼</button></div></div>';
+    h += '<p class="sc-fine">通行碼<b>只能把東西送進收件匣</b>，看不到妳任何東西；伺服器上只留一個認不出原文的指紋。撤銷後立刻失效。</p></div>';
     return h;
   }
   function recipeHTML(r, pad) {
@@ -253,16 +253,16 @@
       h += sec(pad ? '在 iPad 上建捷徑' : '在 iPhone 上建捷徑', 'sc-rcs', 'SHORTCUTS');
       h += '<p class="sc-lead">照著一步一步做，每個捷徑只要建一次。動作名稱是 iOS 繁體中文介面上的字，括號裡是英文介面的名字。</p>';
       h += RECIPES.map(function (r) { return recipeHTML(r, pad); }).join('');
-      h += '<p class="sc-fine pad">沒有現成的 iCloud 連結可以一鍵加入：捷徑裡要放妳自己的權杖，做成公開連結等於把權杖交給每個拿到連結的人。照步驟建一次就好；同一個 Apple ID 的' + (pad ? ' iPhone ' : ' iPad ') + '會透過 iCloud 自動同步這些捷徑（自動化不會同步，要在那台再建一次）。</p>';
+      h += '<p class="sc-fine pad">沒有現成的 iCloud 連結可以一鍵加入：捷徑裡要放妳自己的通行碼，做成公開連結等於把通行碼交給每個拿到連結的人。照步驟建一次就好；同一個 Apple ID 的' + (pad ? ' iPhone ' : ' iPad ') + '會透過 iCloud 自動同步這些捷徑（自動化不會同步，要在那台再建一次）。</p>';
       h += watchHTML(pad);
     } else if (info.os === 'ios' && info.native) {
       h += nativeHTML(pad);
     } else {
-      h += '<p class="sc-lead">「捷徑」是 iPhone、iPad 才有的。' + (info.os === 'android' ? 'Android 把餘溫裝成 App 之後，在別的 App 按「分享」就能直接丟給 TA。' : '') + '收件匣這裡一樣可以產生權杖，給會送 HTTP 請求的工具用。</p>';
+      h += '<p class="sc-lead">「捷徑」是 iPhone、iPad 才有的。' + (info.os === 'android' ? 'Android 把餘溫裝成 App 之後，在別的 App 按「分享」就能直接丟給 TA。' : '') + '收件匣這裡一樣可以產生通行碼，給會送網路請求的工具用。</p>';
     }
     if (S.apps && S.apps.length) h += appsHTML(S.apps);
     h += recentHTML();
-    if (nat) h += '<details class="sc-more sc-webbox"' + (S.open.webbox ? ' open' : '') + ' data-rc="webbox"><summary>給還在用網頁版的裝置：收件匣與權杖' + I.chev + '</summary>' + heroHTML() + tokensHTML() + '</details>';
+    if (nat) h += '<details class="sc-more sc-webbox"' + (S.open.webbox ? ' open' : '') + ' data-rc="webbox"><summary>給還在用網頁版的裝置：收件匣與通行碼' + I.chev + '</summary>' + heroHTML() + tokensHTML() + '</details>';
     h += '<p class="sc-fine end">' + (nat ? 'App 的捷徑動作只在這支手機上做事：放下手機的提醒是這支手機自己排的通知，不經過伺服器。' : '網頁控制不了妳的手機：捷徑是妳自己建、妳自己按；TA 只會在妳打開餘溫時收到東西。收件匣存在妳自己的雲端資料庫（Supabase），只有登入妳帳號的餘溫拿得到。') + '</p>';
     var m = $('#main'), y = m.scrollTop;
     m.innerHTML = h;
@@ -384,7 +384,7 @@
       S.confirm = '';
       d.inbox.revokeDevice({ id: rv }).then(function (r) {
         if (!r.ok) { toast(r.text); return; }
-        toast('撤銷了，那把權杖已經不能用');
+        toast('撤銷了，那組通行碼已經不能用');
         if (S.fresh) S.fresh = null;
         return d.inbox.devices().then(function (x) { if (x.ok) S.devs = x.devices; render(); });
       });

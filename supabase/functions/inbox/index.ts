@@ -376,7 +376,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
     if (!dbReady()) return fail(req, 503, "no_db", "收件匣還沒設定好");
     const dev = await deviceOf(req);
     if (dev === "db") return fail(req, 503, "db", "收件匣還沒架好：到 Supabase 的 SQL Editor 執行 inbox.sql");
-    if (!dev) return fail(req, 401, "token", "權杖不對或已經撤銷：到餘溫的「捷徑與收件匣」重新產生一把，貼進捷徑");
+    if (!dev) return fail(req, 401, "token", "通行碼不對或已經撤銷：到餘溫的「捷徑與收件匣」重新產生一組，貼進捷徑");
     if (!userOk(dev.user_id)) return fail(req, 403, "not_allowed", "這個收件匣只開放給指定的帳號");
     const why = tokenLimited(dev.id) || await tokenLimitedDb(dev.id);
     if (why) return fail(req, 429, "rate", why);
@@ -516,7 +516,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
     if (r0 === "devices") {
       if (!seg[1] && req.method === "GET") {
         const l = await db("warmth_inbox_devices?user_id=eq." + q(uid) + "&select=id,label,created_at,last_used_at&order=created_at.asc");
-        if (!l.ok) return fail(req, noTable(l) ? 503 : 502, "db", noTable(l) ? "還沒建資料表：到 SQL Editor 執行 supabase/sql/inbox.sql" : "讀不到權杖清單（" + l.status + "）");
+        if (!l.ok) return fail(req, noTable(l) ? 503 : 502, "db", noTable(l) ? "還沒建資料表：到 SQL Editor 執行 supabase/sql/inbox.sql" : "讀不到通行碼清單（" + l.status + "）");
         return json(req, 200, { ok: true, devices: (Array.isArray(l.data) ? l.data : []).map((d: Row) => ({ id: d.id, label: d.label, createdAt: Date.parse(d.created_at) || 0, lastUsedAt: d.last_used_at ? Date.parse(d.last_used_at) : 0 })) });
       }
       if (!seg[1] && req.method === "POST") {
@@ -524,17 +524,17 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
         const b = (await jbody(req)) || {};
         const label = clip(b.label, 40) || "iPhone";
         const l = await db("warmth_inbox_devices?user_id=eq." + q(uid) + "&select=id&limit=" + (MAX_DEVICES + 1));
-        if (!l.ok) return fail(req, noTable(l) ? 503 : 502, "db", noTable(l) ? "還沒建資料表：到 SQL Editor 執行 supabase/sql/inbox.sql" : "讀不到權杖清單（" + l.status + "）");
-        if ((Array.isArray(l.data) ? l.data.length : 0) >= MAX_DEVICES) return fail(req, 409, "too_many", "最多 " + MAX_DEVICES + " 把權杖：先撤銷不用的");
+        if (!l.ok) return fail(req, noTable(l) ? 503 : 502, "db", noTable(l) ? "還沒建資料表：到 SQL Editor 執行 supabase/sql/inbox.sql" : "讀不到通行碼清單（" + l.status + "）");
+        if ((Array.isArray(l.data) ? l.data.length : 0) >= MAX_DEVICES) return fail(req, 409, "too_many", "最多 " + MAX_DEVICES + " 組通行碼：先撤銷不用的");
         const token = newToken();
         const w = await db("warmth_inbox_devices", { method: "POST", body: { user_id: uid, label, token_hash: await sha256hex(token) }, prefer: "return=representation" });
         const row = w.ok && Array.isArray(w.data) ? w.data[0] : null;
-        if (!row) return fail(req, 502, "db", "權杖沒有存進去（" + w.status + "）");
+        if (!row) return fail(req, 502, "db", "通行碼沒有存進去（" + w.status + "）");
         return json(req, 200, { ok: true, id: row.id, label, token, createdAt: Date.parse(row.created_at) || now() });
       }
       if (seg[1] && req.method === "DELETE") {
         const id = seg[1];
-        if (!/^[0-9a-f-]{36}$/i.test(id)) return fail(req, 400, "id", "權杖代號不對");
+        if (!/^[0-9a-f-]{36}$/i.test(id)) return fail(req, 400, "id", "通行碼代號不對");
         const d = await db("warmth_inbox_devices?user_id=eq." + q(uid) + "&id=eq." + q(id), { method: "DELETE", prefer: "return=representation" });
         if (!d.ok) return fail(req, 502, "db", "沒有撤銷（" + d.status + "）");
         return json(req, 200, { ok: true, revoked: Array.isArray(d.data) ? d.data.length : 0 });

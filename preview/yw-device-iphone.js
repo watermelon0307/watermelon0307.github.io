@@ -149,7 +149,7 @@
   };
   M["inbox.revokeDevice"] = function (args) {
     var id = String((args && args.id) || "");
-    if (!/^[0-9a-f-]{36}$/i.test(id)) return fail("error", "權杖代號不對");
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return fail("error", "通行碼代號不對");
     return req("DELETE", "/devices/" + id);
   };
   M["inbox.pull"] = function (args, ctx) {
@@ -215,13 +215,13 @@
   /* ---------- 能力表 ---------- */
   function caps(info, ctx) {
     var t = {};
-    if (fnURL() && !loggedIn()) return { inbox: { level: "setup", how: "登入餘溫，替這台裝置產生一把權杖", needs: ["login"], note: "" } };
+    if (fnURL() && !loggedIn()) return { inbox: { level: "setup", how: "登入餘溫，替這台裝置產生一組捷徑通行碼", needs: ["login"], note: "" } };
     return server(false).then(function (s) {
       var on = ctx.enabled("inbox");
       if (!fnURL()) t.inbox = { level: "no", how: "", needs: [], note: "這個版本沒有設定 Supabase" };
-      else if (!loggedIn()) t.inbox = { level: "setup", how: "登入餘溫，替這台裝置產生一把權杖", needs: ["login"], note: "" };
+      else if (!loggedIn()) t.inbox = { level: "setup", how: "登入餘溫，替這台裝置產生一組捷徑通行碼", needs: ["login"], note: "" };
       else if (!s.ready) t.inbox = { level: "setup", how: "收件匣後端還沒架好", needs: [], note: s.why || "到 Supabase 部署 inbox 函式、執行 inbox.sql" };
-      else t.inbox = on ? { level: "yes", how: "捷徑送來的東西，打開餘溫時交給 TA", needs: [], note: "" } : { level: "setup", how: "到「捷徑與收件匣」打開，產生一把權杖", needs: ["inbox"], note: "" };
+      else t.inbox = on ? { level: "yes", how: "捷徑送來的東西，打開餘溫時交給 TA", needs: [], note: "" } : { level: "setup", how: "到「捷徑與收件匣」打開，產生一組捷徑通行碼", needs: ["inbox"], note: "" };
       if (iosWeb(info)) {
         var built = lsGet(LS_BUILT, {}), names = { share: "給 TA 看", backtap: "把畫面給 TA 看", nudge: "放下手機", message: "收到訊息時" };
         var have = Object.keys(names).filter(function (k) { return built[k]; });

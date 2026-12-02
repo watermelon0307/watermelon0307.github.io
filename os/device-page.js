@@ -17,7 +17,7 @@
   var GROUP = { yes: 'yes', setup: 'setup', partial: 'partial', planned: 'later', unknown: 'unk', no: 'no' };
   var GNAME = { yes: '現在就能用', setup: '要先設定', partial: '只做得到一部分', later: '這一版還沒做', unk: '還不確定，打開了才知道' };
   var KEY = { yes: '現在就能用', setup: '要先設定', partial: '只做得到一部分', later: '這一版還沒做', unk: '還不確定', no: '這台做不到' };
-  var NEED = { notifications: '通知權限', install: '加入主畫面', login: '登入餘溫帳號', inbox: '收件匣權杖', shortcuts: '「捷徑」App', notificationAccess: '通知存取權', restrictedSettings: '允許受限制的設定', usageAccess: '使用情況存取權', overlay: '顯示在其他應用程式上層', screenCapture: '螢幕錄製', batteryOptimization: '不限制耗電', broadcast: '螢幕廣播' };
+  var NEED = { notifications: '通知權限', install: '加入主畫面', login: '登入餘溫帳號', inbox: '捷徑通行碼', shortcuts: '「捷徑」App', notificationAccess: '通知存取權', restrictedSettings: '允許受限制的設定', usageAccess: '使用情況存取權', overlay: '顯示在其他應用程式上層', screenCapture: '螢幕錄製', batteryOptimization: '不限制耗電', broadcast: '螢幕廣播' };
   // 開關打開時 TA 能做到哪裡（同一列的第二行，名字就用能力本身的名字）
   var PROMISE = {
     'apps.open': 'TA 只能提議，每次都要妳按「打開」',
