@@ -57,8 +57,9 @@
 @keyframes bgp-pop { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
 
 /* ── 下方：狀態列＋操作列（避開外殼的主畫面橫條） ── */
-.bgp-bottom { padding: 26px 12px 30px 20px; background: linear-gradient(0deg, rgba(11, 17, 14, .95) 0%, rgba(11, 17, 14, .82) 58%, rgba(11, 17, 14, 0) 100%); }
-.bgp-status { margin: 0 0 8px; min-height: 20px; text-align: center; font-size: 13px; letter-spacing: .08em; color: var(--bg-sub); }
+.bgp-bottom { position: relative; padding: 22px 12px 30px 20px; background: linear-gradient(0deg, rgba(11, 17, 14, .98) 0%, rgba(11, 17, 14, .95) 62%, rgba(11, 17, 14, .7) 84%, rgba(11, 17, 14, 0) 100%); }
+.bgp-status { width: fit-content; max-width: 100%; margin: 0 auto 8px; min-height: 20px; padding: 3px 12px; border-radius: 12px; text-align: center; font-size: 13px; letter-spacing: .08em; color: var(--bg-text); background: rgba(11, 17, 14, .86); box-shadow: inset 0 0 0 1px var(--bg-line); }
+.bgp-status:empty { background: none; box-shadow: none; }
 .bgp-dock { display: flex; justify-content: space-between; gap: 4px; padding: 0 2px; }
 .bgp-btn { flex: 1 1 0; min-width: 0; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0; border-radius: var(--bg-r1);
   background: transparent; color: var(--bg-sub); font: inherit; font-size: 11px; letter-spacing: .1em; cursor: pointer; transition: color var(--bg-t-s) var(--bg-ease), background var(--bg-t-s) var(--bg-ease); }

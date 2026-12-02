@@ -358,7 +358,7 @@
           } });
         });
         diceShown = true;
-        return Promise.all(jobs).then(function () { if (tid && !flat) b.float(tid, values.join('＋') + '＝' + values.reduce(function (a, c) { return a + c; }, 0), { cls: 'bgt-f-dice' }); });
+        return Promise.all(jobs).then(function () { if (tid && !flat) hudFloat(tid, values.join('＋') + '＝' + values.reduce(function (a, c) { return a + c; }, 0), { cls: 'bgt-f-dice' }); });
       }
       function hideDice() {
         if (!diceShown) return; diceShown = false;
@@ -400,7 +400,9 @@
         '<button type="button" class="bgt-cb" data-cam="log" aria-label="看完整紀錄">' + icon('rules') + '<span>紀錄</span></button>');
       var tileCard = div('bgt-tile', el); tileCard.hidden = true; tileCard.setAttribute('role', 'status');
       var banner = div('bgt-banner', el); banner.hidden = true;
-      var dock = div('bgt-dock', el), tray = div('bgt-tray', dock), handWrap = div('bgt-hand', dock);
+      var dock = div('bgt-dock', el), tray = div('bgt-tray', dock), handWrap = div('bgt-hand', dock), rollEl = div('bgt-rollbox', dock);
+      rollEl.hidden = true;
+      rollEl.addEventListener('click', function (e) { var bt = e.target.closest('[data-i]'); if (bt) act(+bt.dataset.i); });
       tray.hidden = true; tray.setAttribute('role', 'group'); tray.setAttribute('aria-label', '你的選擇');
       if (!me) handWrap.hidden = true;
       var map2d = div('bgt-2d', el); map2d.hidden = true;
@@ -484,6 +486,15 @@
         } else if (t.blurb) rows.push('<span class="bgt-blurb">' + esc(t.blurb) + '</span>');
         return '<b>' + esc(t.name || id) + '</b><small>' + (d ? '<i class="bgt-dot" style="--c:' + col(d.color, '#C9AE7C') + '"></i>' + esc(d.name) + '・' : '') + esc(ZH.TYPE[t.type] || t.type) + '</small><div class="bgt-tile-rows">' + rows.join('') + '</div>';
       }
+      // 飄字（+200、−160、租金×2）只在地塊本身附近、而且不在 HUD 帶（上方紀錄、下方操作區）裡才飄；落在 HUD 裡的就不飄（紀錄已經寫了）
+      function hudFloat(id, text, o) {
+        var s = b.tileScreen ? b.tileScreen(id) : null;
+        if (s) {
+          var band = (top.offsetTop || 0) + (top.offsetHeight || 0) + 40, low = (el.clientHeight || 760) - ins().bottom - (dock.offsetHeight || 0) - 8;
+          if (!s.visible || s.y < band || s.y > low) return;
+        }
+        b.float(id, text, o);
+      }
       function showTile(id, ms) {
         if (!byTile[id] || flat) { tileCard.hidden = true; tileShow = null; return; }
         tileShow = id; tileCard.innerHTML = tileHtml(id); tileCard.hidden = false; placeTile();
@@ -518,8 +529,15 @@
           var fresh = ks.filter(function (k) { return handKs.indexOf(k) < 0; }).length;
           handKs = ks; selK = null;
           var defs = list.map(function (c) { return cardDefs[c.id] || { back: true }; });
-          if (!hand) hand = root.BGCards.hand(handWrap, defs, { project: project, cardWidth: 60, label: '你的手牌', onPick: function (i) { pickCard(i); } });
+          if (!hand) hand = root.BGCards.hand(handWrap, defs, { project: project, cardWidth: 84, label: '你的手牌', onPick: function (i) { pickCard(i); } });
           else hand.set(defs);
+          // 牌名用 HTML 字放在卡的上緣（卡面上的字在手機上太小，讀不到）
+          var sl = hand.el.querySelectorAll('.bgcard-slot');
+          for (var j = 0; j < sl.length; j++) {
+            var d0 = defs[j] || {}, nm = d0.back ? '' : (d0.name && (d0.name['zh-Hant'] || d0.name.en)) || d0.name || '';
+            var lab = sl[j].querySelector('.bgt-cname'); if (!lab) { lab = doc.createElement('span'); lab.className = 'bgt-cname'; lab.setAttribute('aria-hidden', 'true'); sl[j].appendChild(lab); }
+            lab.textContent = typeof nm === 'string' ? nm.replace(/・.*$/, '') : '';
+          }
           if (fresh && hand.play && !reduced() && !flat) hand.play('draw', ks.length - 1);
         }
         var slots = hand ? hand.el.querySelectorAll('.bgcard-slot') : [];
@@ -558,6 +576,7 @@
         return parts.join('・');
       }
       function renderTray() {
+        rollEl.hidden = true; rollEl.innerHTML = ''; dock.classList.remove('has-roll');
         if (!me || !mineTurn() || busyAct) { tray.hidden = true; tray.innerHTML = ''; return; }
         var h = '';
         var selActs = selK && cur.cards[selK] ? cur.cards[selK] : null, selDef = selK ? cardDefs[(myHand().filter(function (c) { return c.k === selK; })[0] || {}).id] : null;
@@ -574,9 +593,14 @@
           var pos = (obs.public.seats[me] || {}).pos;
           h += '<div class="bgt-ask bg-paper">' + (pos && byTile[pos] && /「/.test(cur.prompt) ? '<div class="bgt-ask-tile">' + tileHtml(pos) + '</div>' : '') + '<p class="bgt-prompt">' + esc(cur.prompt || '要怎麼做？') + '</p><div class="bgt-row">' + cur.buttons.map(btnHtml).join('') + '</div></div>';
         } else {
-          var main = cur.buttons.filter(function (x) { return x.tone !== 'ghost'; }), rest = cur.buttons.filter(function (x) { return x.tone === 'ghost'; });
-          h += '<div class="bgt-row">' + main.concat(rest).map(btnHtml).join('') + '</div>';
-          if (Object.keys(cur.cards).length) h += '<p class="bgt-tip">手牌裡發亮的可以打（每回合一張）</p>';
+          // 擲骰：手牌右邊一顆骰子形狀的圓鈕（不蓋在棋盤中央）；「發亮的牌可以打」由手牌本身的光暈表達，不再寫一行字
+          var roll = cur.buttons.filter(function (x) { return x.type === 'ROLL_DICE'; }), others = cur.buttons.filter(function (x) { return x.type !== 'ROLL_DICE'; });
+          var main = others.filter(function (x) { return x.tone !== 'ghost'; }), rest = others.filter(function (x) { return x.tone === 'ghost'; });
+          if (main.length + rest.length) h += '<div class="bgt-row">' + main.concat(rest).map(btnHtml).join('') + '</div>';
+          if (roll.length) {
+            rollEl.innerHTML = roll.map(function (x) { return '<button type="button" class="bgt-roll" data-i="' + x.i + '" aria-label="' + esc(x.label) + '"><i aria-hidden="true">' + icon('dice') + '</i><span>' + esc(x.label) + '</span></button>'; }).join('');
+            rollEl.hidden = false; dock.classList.add('has-roll');
+          }
         }
         cur.inputs.forEach(function (i) { h += inputHtml(i); });
         tray.innerHTML = h; tray.hidden = !h;
@@ -584,7 +608,7 @@
       function btnHtml(x) {
         var a = legalList[x.i], c = costText(a), ht = hintText(x);
         var cls = x.tone === 'primary' ? 'bg-btn is-primary' : x.tone === 'ghost' ? 'bg-btn is-ghost' : 'bg-btn';
-        return '<button type="button" class="' + cls + (x.type === 'ROLL_DICE' ? ' bgt-roll' : '') + '" data-i="' + x.i + '">' + (x.type === 'ROLL_DICE' ? icon('dice') : '') + '<span>' + esc(x.label) + '</span>' + (c || ht ? '<small>' + esc(c || ht) + '</small>' : '') + '</button>';
+        return '<button type="button" class="' + cls + '" data-i="' + x.i + '">' + (x.type === 'ROLL_DICE' ? icon('dice') : '') + '<span>' + esc(x.label) + '</span>' + (c || ht ? '<small>' + esc(c || ht) + '</small>' : '') + '</button>';
       }
       function inputHtml(i) {
         var a = legalList[i], inp = a.input;
@@ -772,7 +796,7 @@
             if (!disp[p.seatId] || (e.vis && e.vis !== 'public')) return null;
             if (p.res === model.currencyId) { disp[p.seatId].coin = p.value; renderSeats(); }
             var pos = pieceAt[pieceOf(p.seatId)];
-            if (!inst && pos && p.res === model.currencyId) b.float(pos, (p.delta > 0 ? '+' : '−') + num(Math.abs(p.delta)), { cls: p.delta > 0 ? 'bgt-f-gain' : 'bgt-f-loss' });
+            if (!inst && pos && p.res === model.currencyId) hudFloat(pos, (p.delta > 0 ? '+' : '−') + num(Math.abs(p.delta)), { cls: p.delta > 0 ? 'bgt-f-gain' : 'bgt-f-loss' });
             return inst ? null : sleep(180 / speed);
           }
           case 'TILE_OWNER_CHANGED': {
@@ -807,7 +831,7 @@
           case 'MOD_ADDED': {
             var ids = boostTiles(p, tileDefs); modTiles[p.id] = ids;
             ids.forEach(function (id) { shown[id] = Object.assign({}, shown[id], { flags: { boost: true } }); b.setTile(id, { flags: { boost: true } }, { animate: !inst }); });
-            if (ids.length && !inst) { if (ids.length > 2) cam(function () { return b.view('iso', 800 / speed); }); ids.slice(0, 4).forEach(function (id) { b.float(id, (p.stat === 'income' ? '收入 ' : '租金 ') + (p.op === 'mul' ? '×' + (p.value / 1000) : '+' + p.value), { cls: 'bgt-f-gold' }); }); return sleep(900 / speed); }
+            if (ids.length && !inst) { if (ids.length > 2) cam(function () { return b.view('iso', 800 / speed); }); ids.slice(0, 4).forEach(function (id) { hudFloat(id, (p.stat === 'income' ? '收入 ' : '租金 ') + (p.op === 'mul' ? '×' + (p.value / 1000) : '+' + p.value), { cls: 'bgt-f-gold' }); }); return sleep(900 / speed); }
             return null;
           }
           case 'MOD_REMOVED': (modTiles[p.id] || []).forEach(function (id) { shown[id] = Object.assign({}, shown[id], { flags: {} }); b.setTile(id, { flags: {} }, { animate: false }); }); delete modTiles[p.id]; return null;
@@ -821,7 +845,7 @@
           case 'CARD_SEEN': obs = port.observe(); renderHand(); return null;
           case 'BANNER': if (!inst) showBanner(p.text, p.ms); return null;
           case 'CAMERA': return p.to && byTile[p.to] ? focus(p.to, (p.ms || 700) / speed) : null;
-          case 'FX': if (!inst && p.anim === 'sparkle' && byTile[p.target]) b.float(p.target, '✦', { cls: 'bgt-f-spark' }); return null;
+          case 'FX': if (!inst && p.anim === 'sparkle' && byTile[p.target]) hudFloat(p.target, '✦', { cls: 'bgt-f-spark' }); return null;
           case 'SEAT_OUT': talkOn(p.seatId, 'bad'); showBanner(N.seat(p.seatId) + ' 離開了牌局', 1800); return inst ? null : sleep(600 / speed);
           case 'TURN_STARTED': return null;
           case 'MATCH_COMPLETED': return onOver(p);

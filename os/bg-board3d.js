@@ -511,11 +511,11 @@ async function mount(el, opts) {
     const C = (k) => { const out = new T.Color(0, 0, 0); [a, b, c].forEach((p, i) => out.add(new T.Color(p[k]).multiplyScalar(w[i] / s))); return out; };
     const N = (k) => (a[k] * w[0] + b[k] * w[1] + c[k] * w[2]) / s;
     const cold = mix.snow * 0.35 + mix.rain * 0.3 + mix.fog * 0.25;
-    fill.color.copy(C('sky')).lerp(new T.Color('#dfe8ff'), cold * 0.5); fill.groundColor.copy(C('ground')); fill.intensity = N('fill') * (1 + mix.snow * 0.25);
+    fill.color.copy(C('sky')).lerp(new T.Color('#dfe8ff'), cold * 0.5); fill.groundColor.copy(C('ground')); fill.intensity = N('fill') * (1 - mix.snow * 0.08);   // 雪不加亮整個場景（以前 ×1.25 會過曝成一片白）
     sun.color.copy(C('sun')); sun.intensity = N('sunI') * (1 - cold * 0.45);
     const sp = [0, 1, 2].map((i) => (a.sunPos[i] * w[0] + b.sunPos[i] * w[1] + c.sunPos[i] * w[2]) / s);
     sun.position.set(ic.x + sp[0], sp[1], ic.z + sp[2]); sun.target.position.set(ic.x, 0, ic.z); sun.target.updateMatrixWorld();
-    stage.exposure = N('exp');
+    stage.exposure = N('exp') * (1 - mix.snow * 0.1);
     stage.scene.background = C('bg').lerp(new T.Color('#c7ccd2'), mix.fog * 0.15);
     stage.scene.environmentIntensity = N('env');
     const fogC = C('bg').lerp(new T.Color('#9aa3ab'), mix.fog * 0.6);

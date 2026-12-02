@@ -33,11 +33,15 @@
 /* ── 上方：資訊條＋紀錄 ── */
 .bgt-top { position: absolute; left: 20px; right: 64px; z-index: 2; pointer-events: none; }
 .bgt-info { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
-.bgt-info > * { height: 20px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: var(--bg-r0); font-size: 11px; letter-spacing: .08em; color: var(--bg-sub); background: rgba(11, 17, 14, .62); box-shadow: inset 0 0 0 1px var(--bg-line); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
+.bgt-info > * { height: 20px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: var(--bg-r0); font-size: 11px; letter-spacing: .08em; color: var(--bg-sub); background: rgba(11, 17, 14, .84); box-shadow: inset 0 0 0 1px var(--bg-line); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
 .bgt-info b { font-weight: 600; color: var(--bg-text); }
 .bgt-info .is-gold { color: #241D12; background: linear-gradient(180deg, var(--bg-brass2), var(--bg-brass)); box-shadow: none; }
-.bgt-log { margin-top: 6px; display: grid; gap: 2px; }
-.bgt-log p { justify-self: start; margin: 0; max-width: 100%; padding: 1px 7px; border-radius: var(--bg-r0); background: rgba(11, 17, 14, .42); font-size: 12px; line-height: 1.45; color: var(--bg-dim); text-shadow: 0 1px 3px rgba(0, 0, 0, .9), 0 0 10px rgba(0, 0, 0, .6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 紀錄：一塊統一的深色玻璃面板（不是每行一個半透明小框；桌緣的黃銅線不會從字中間穿過） */
+.bgt-log { margin-top: 6px; display: grid; gap: 1px; width: fit-content; max-width: 100%; padding: 5px 10px 6px; border-radius: var(--bg-r1); background: rgba(14, 21, 18, .8); box-shadow: inset 0 0 0 1px var(--bg-line), 0 8px 18px -12px rgba(0, 0, 0, .9); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: opacity var(--bg-t-s) var(--bg-ease); }
+.bgt-log:empty { display: none; }
+.bgt-log p { margin: 0; max-width: 100%; font-size: 12px; line-height: 1.5; color: var(--bg-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 地塊說明泡泡出現時，紀錄先淡出（兩層字不疊在一起） */
+.bgt-root:has(.bgt-tile:not([hidden])) .bgt-log { opacity: 0; }
 .bgt-log p.is-new { color: var(--bg-text); animation: bgt-in var(--bg-t-m) var(--bg-ease) both; }
 @keyframes bgt-in { from { opacity: 0; transform: translateY(4px); } }
 
@@ -73,7 +77,7 @@
 /* ── 下方：操作區＋手牌 ── */
 .bgt-dock { position: absolute; left: 0; right: 0; z-index: 3; display: flex; flex-direction: column; align-items: stretch; pointer-events: none; }
 .bgt-dock > * { pointer-events: auto; }
-.bgt-dock::before { content: ""; position: absolute; left: 0; right: 0; top: -40px; bottom: -14px; z-index: -1; pointer-events: none; background: linear-gradient(0deg, rgba(11, 17, 14, 0) 0%, rgba(11, 17, 14, .62) 22%, rgba(11, 17, 14, .55) 62%, rgba(11, 17, 14, 0) 100%); }
+.bgt-dock::before { content: ""; position: absolute; left: 0; right: 0; top: -36px; bottom: -14px; z-index: -1; pointer-events: none; background: linear-gradient(0deg, rgba(11, 17, 14, .94) 0%, rgba(11, 17, 14, .86) 45%, rgba(11, 17, 14, .55) 78%, rgba(11, 17, 14, 0) 100%); }
 .bgt-dock.is-quiet::before { opacity: .55; }
 .bgt-tray { margin: 0 16px 6px 22px; display: grid; gap: 8px; animation: bgt-in var(--bg-t-m) var(--bg-ease) both; }
 .bgt-tray[hidden] { display: none; }
@@ -83,9 +87,16 @@
 .bgt-row .bg-btn small { display: block; font-size: 11px; font-weight: 500; letter-spacing: .06em; opacity: .78; font-variant-numeric: lining-nums tabular-nums; }
 .bgt-row .bg-btn:not(.is-primary) { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .bgt-row .bg-btn.is-ghost { background: rgba(11, 17, 14, .6); }
-.bgt-roll { flex-direction: row !important; gap: 10px !important; min-height: 54px !important; max-width: 240px !important; font-size: 16px !important; letter-spacing: .3em !important; }
-.bgt-roll svg { width: 22px; height: 22px; }
-.bgt-roll small { display: none !important; }
+/* 擲骰：手牌右邊一顆骰子形狀的黃銅圓鈕 */
+.bgt-rollbox { position: absolute; right: 12px; bottom: 6px; z-index: 2; }
+.bgt-rollbox[hidden] { display: none; }
+.bgt-roll { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 76px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--bg-brass2); font: 600 12px/1 var(--bg-sans); letter-spacing: .3em; text-indent: .3em; -webkit-tap-highlight-color: transparent; }
+.bgt-roll i { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 18px; color: #241D12; background: radial-gradient(120% 100% at 30% 20%, #F6E7BE, var(--bg-brass2) 45%, var(--bg-brass) 75%, var(--bg-brass3)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -3px 0 rgba(0, 0, 0, .18), 0 10px 20px -8px rgba(0, 0, 0, .9), 0 0 0 1px rgba(142, 118, 80, .6); transform: rotate(-8deg); transition: transform var(--bg-t-press) var(--bg-ease); }
+.bgt-roll i svg { width: 30px; height: 30px; stroke-width: 1.8; }
+.bgt-roll:active i { transform: rotate(-8deg) scale(.94); }
+.bgt-roll:focus-visible i { outline: 2px solid var(--bg-brass2); outline-offset: 3px; }
+.bgt-dock.has-roll .bgt-hand { margin-right: 92px; }
+.bgt-dock.has-roll .bgt-hand.is-empty + .bgt-rollbox { position: relative; right: auto; bottom: auto; align-self: center; margin-bottom: 8px; }
 .bgt-tip { margin: 0; text-align: center; font-size: 11px; letter-spacing: .08em; color: var(--bg-dim); text-shadow: 0 1px 3px rgba(0, 0, 0, .9); }
 .bgt-prompt { margin: 0; text-align: center; font-size: 14px; line-height: 1.5; letter-spacing: .06em; color: var(--bg-text); text-shadow: 0 1px 4px rgba(0, 0, 0, .9); }
 .bgt-prompt small { display: block; margin-top: 2px; font-size: 11px; color: var(--bg-dim); }
@@ -109,7 +120,7 @@
 .bgt-input input[type="number"] { width: 96px; }
 .bgt-input label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
 
-.bgt-hand { position: relative; height: 92px; overflow: hidden; margin: 0 10px 0 18px; -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent 100%); mask-image: linear-gradient(180deg, #000 70%, transparent 100%); }
+.bgt-hand { position: relative; height: 112px; overflow: hidden; margin: 0 10px 0 18px; -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent 100%); mask-image: linear-gradient(180deg, #000 70%, transparent 100%); }
 .bgt-hand[hidden], .bgt-hand.is-empty { display: none; }
 .bgt-hand .bgcard-hand { position: absolute; left: 0; right: 0; top: 0; }
 .bgt-hand .bgcard-slot { bottom: auto; top: 14px; }
@@ -202,3 +213,8 @@
   .bgt-worth b { transition-duration: .16s; }
 }
 /* 整合：.bgt-top／.bgt-cam 降到 z-index 2，和 BGPlay 的 HUD 同層、DOM 順序在前，所以角色的話（.bgp-say，含「示範回覆」標籤）蓋在資訊列上面，不被擋住 */
+
+/* 手牌牌名：HTML 字放在卡的上緣 */
+.bgt-cname { position: absolute; left: 3px; right: 3px; top: 4px; z-index: 2; padding: 2px 4px; border-radius: 4px; font: 600 11px/1.3 var(--bg-sans); letter-spacing: .04em; text-align: center; color: var(--bg-text); background: rgba(14, 21, 18, .82); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.bgt-hand .bgcard-slot.bgt-cannot .bgt-cname { color: var(--bg-dim); }
+.bgt-tray > .bgt-prompt { justify-self: center; padding: 6px 14px; border-radius: 14px; background: rgba(11, 17, 14, .86); box-shadow: inset 0 0 0 1px var(--bg-line); text-shadow: none; }
