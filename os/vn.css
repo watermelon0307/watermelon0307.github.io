@@ -454,3 +454,11 @@ html.vn-on .wos-fit, html.vn-on .wos-fit * { animation-play-state: paused !impor
 .vn-chipbtn::before { content: ''; flex: none; width: 16px; height: 16px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 9.5h17v9.5h-17zM5.5 9.5V6.8h6.2v2.7M7 13.5h10M7 16.3h6'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 9.5h17v9.5h-17zM5.5 9.5V6.8h6.2v2.7M7 13.5h10M7 16.3h6'/%3E%3C/svg%3E") center / contain no-repeat; }
 .vn-chipbtn::after { content: ''; position: absolute; left: -2px; right: -2px; top: -4px; bottom: -4px; }
 .ns:has(> .vn-chipbtn) { padding-top: 4px !important; padding-bottom: 4px !important; margin-top: -4px !important; margin-bottom: 4px !important; }
+
+/* 語音：右上角喇叭開關、名牌旁「再聽一次」 */
+.vn-vt[aria-pressed="false"] { opacity: .62; }
+.vn-replay .pill { width: 30px; padding: 0; justify-content: center; }
+.vn-replay svg { width: 16px; height: 16px; }
+.vn-replay[aria-pressed="true"] .pill { animation: vn-rp 1.2s ease-in-out infinite; }
+@keyframes vn-rp { 50% { box-shadow: inset 0 0 0 1px var(--vn-glow), 0 0 12px color-mix(in srgb, var(--vn-glow) 45%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .vn-replay[aria-pressed="true"] .pill { animation: none; } }

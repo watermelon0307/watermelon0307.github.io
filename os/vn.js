@@ -34,6 +34,7 @@
     story: 'M3.5 9.5h17v9.5h-17zM5.5 9.5V6.8h6.2v2.7M7 13.5h10M7 16.3h6',
     chat: 'M4 12a8 7 0 1 1 3.5 5.8L4 19l1-3.6A6.8 6.8 0 0 1 4 12z', rewind: 'M3.5 12a8.5 8.5 0 1 0 2.5-6M3.5 4.5V9H8', image: 'M4.5 5.5h15v13h-15zM8.5 10a1.5 1.5 0 1 0 0-.01M19.5 15l-4.5-4.5-7.5 8',
     choice: 'M5 7h14M5 12h14M5 17h9', person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6',
+    spk: 'M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11', spkOff: 'M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9.5l5 5M21 9.5l-5 5',
     camera: 'M4 8.5h3l1.6-2.5h6.8L17 8.5h3v10H4zM12 16.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z'
   };
   var DOTS = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
@@ -52,7 +53,7 @@
       box: ['light', 'mid', 'dense'].indexOf(o.box) >= 0 ? o.box : 'mid',
       scene: ['auto', 'night', 'dusk', 'day', 'dawn'].indexOf(o.scene) >= 0 ? o.scene : 'auto',
       amb: ['off', 'low', 'mid'].indexOf(o.amb) >= 0 ? o.amb : 'off',
-      wide: o.wide !== false, hint: o.hint === true, split: o.split !== false, raw: o.raw === true
+      voice: o.voice !== false, wide: o.wide !== false, hint: o.hint === true, split: o.split !== false, raw: o.raw === true
     };
   }
   function setPrefs(fn) { var p = prefs(); fn(p); try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) { /* 空間不夠就算了 */ } return p; }
@@ -403,6 +404,7 @@
       '<div class="vn-chap" aria-hidden="true"><span></span></div>' +
       '<div class="vn-top"><button type="button" class="vn-back" data-a="exit" aria-label="回到一般聊天">' + icon(IC.back) + '<span>聊天</span></button><span class="sp"></span>' +
         '<button type="button" class="vn-chip" data-a="mock" hidden><span>示範回覆</span></button>' +
+        '<button type="button" class="vn-ib vn-vt" data-a="vtoggle" aria-pressed="true" aria-label="角色語音">' + icon(IC.spk) + '</button>' +
         '<button type="button" class="vn-ib" data-a="bare" aria-label="隱藏介面，只看場景">' + icon(IC.eyeOff) + '</button></div>' +
       '<button type="button" class="vn-tip" data-a="tipcast" hidden></button>' +
       '<div class="vn-review" hidden><span data-r="t">回顧中</span><button type="button" data-a="now"><span>回到現在</span></button></div>' +
@@ -823,6 +825,11 @@
     // 語音、紅包：名牌旁邊多一顆小按鈕
     var slot = v.q('.vn-nmx'); slot.innerHTML = '';
     var m = line.m;
+    if (line.kind === 'say' && line.from === 'npc' && voiceOn()) {
+      var rb = document.createElement('button'); rb.type = 'button'; rb.className = 'vn-media vn-replay'; rb.setAttribute('data-a', 'voice');
+      rb.setAttribute('aria-pressed', v.voice && v.voice.line === line ? 'true' : 'false'); rb.setAttribute('aria-label', '再聽一次');
+      rb.innerHTML = '<span class="pill">' + icon(IC.spk) + '</span>'; slot.appendChild(rb);
+    }
     if (line.kind === 'voice' || (line.kind === 'money' && line.from === 'npc' && src.openMoney)) {
       var b = document.createElement('button'); b.type = 'button'; b.className = 'vn-media';
       if (line.kind === 'voice') { b.setAttribute('data-a', 'voice'); b.setAttribute('aria-pressed', v.voice && v.voice.line === line ? 'true' : 'false'); b.setAttribute('aria-label', '播放語音 ' + (m.voice.dur || 1) + ' 秒'); b.innerHTML = '<span class="pill"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>語音 ' + (m.voice.dur || 1) + '″</span>'; }
@@ -967,6 +974,7 @@
     var v = V; if (!v) return;
     v.q('[data-a="auto"]').setAttribute('aria-pressed', v.auto ? 'true' : 'false');
     v.q('[data-a="skip"]').setAttribute('aria-pressed', v.skip ? 'true' : 'false');
+    paintVoiceBtn(v);
   }
 
   // ---------- 角色：肖像窗（沒有立繪）、照片肖像窗（插畫頭像）、立繪（使用者上傳） ----------
@@ -1323,7 +1331,19 @@
   }
 
   // ---------- 語音 ----------
-  function voiceOn() { var v = V; return !!(v && v.src.settings().autoVoice); }
+  // 視覺小說模式有自己的語音開關（預設開）：跟一般聊天的「自動播放語音」分開
+  function voiceOn() { return prefs().voice; }
+  function paintVoiceBtn(v) {
+    v = v || V; if (!v) return; var b = v.q('.vn-vt'); if (!b) return; var on = voiceOn();
+    b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', on ? '角色語音：開（點一下關掉）' : '角色語音：關（點一下打開）');
+    b.innerHTML = icon(on ? IC.spk : IC.spkOff);
+  }
+  function setVoice(on) {
+    var v = V; setPrefs(function (x) { x.voice = on; }); paintVoiceBtn(v);
+    if (on) { unlockAudio(); var l = v && v.lines[v.idx]; if (l && l.from === 'npc' && (l.kind === 'say' || l.kind === 'voice') && v.mode === 'play') speak(l, v.pages[v.page]); }
+    else stopVoice(v);
+    toast(on ? '角色語音開了' : '角色語音關了');
+  }
   function unlockAudio() {
     var T = topWin();
     try { if (T && T.YWAudioUnlock) T.YWAudioUnlock(); } catch (e) { /* 略過 */ }
@@ -1621,7 +1641,7 @@
       sw('split', '動作顯示為旁白', 'TA 訊息開頭或結尾的（動作）另外成一頁，不掛名牌', p.split) +
       sw('raw', '保留立繪原色', '關掉時，上傳的立繪會壓進場景的色調，和背景融在一起', p.raw) +
       '<div class="vn-sec">聲音與模式</div>' +
-      sw('voice', '角色語音', '新的台詞用 TA 的聲音念出來。和聊天設定的「自動播放語音」是同一個開關', voiceOn()) +
+      sw('voice', '角色語音', 'TA 的台詞用 TA 自己的聲音念出來。右上角的喇叭也能開關', voiceOn()) +
       sw('here', '這段聊天用視覺小說模式', '關掉就回到一般聊天，下次打開也是一般聊天', true) +
       sw('def', '其他聊天也預設用視覺小說模式', '沒有自己設定過的聊天室，打開就是這個模式', p.def) +
       (wideOK ? sw('wide', '平板上用滿整個畫面', '舞台超出手機外框，場景和人物鋪滿整個平板', p.wide) : '') +
@@ -1638,7 +1658,7 @@
         var on = b.getAttribute('aria-checked') !== 'true', key2 = b.getAttribute('data-k');
         var paint = function (x) { b.setAttribute('aria-checked', String(x)); b.querySelector('.vn-sw').setAttribute('aria-checked', String(x)); };
         paint(on);
-        if (key2 === 'voice') { if (on) unlockAudio(); else stopVoice(v); v.src.saveSettings({ autoVoice: on }).then(function () { toast(on ? '角色語音開了' : '角色語音關了'); }, function (e) { paint(!on); toast('沒有改成功：' + ((e && e.message) || '')); }); }
+        if (key2 === 'voice') setVoice(on);
         else if (key2 === 'here') { if (!on) { setPrefs(function (x) { x.on[v.conv] = false; }); closePanel(true); close(); } }
         else if (key2 === 'def') setPrefs(function (x) { x.def = on; });
         else if (key2 === 'split') { setPrefs(function (x) { x.split = on; }); v.split = on; relines(); }
@@ -1827,7 +1847,8 @@
       case 'pick': { var c = v.q('.vn-choices'), t = c.__opts && c.__opts[+b.getAttribute('data-i')]; if (t) { v.ta.value = ''; send(t); } break; }
       case 'newer': hideNewer(); show(v.idx + 1); break;
       case 'stop': W.api('/api/generation/stop', { body: {} }).then(function (r) { toast(r && r.stopped ? '已停止，這次回覆到這裡' : '已經回完了'); }).catch(function () { toast('停不下來，請再試一次'); }); break;
-      case 'voice': { var l = v.lines[v.idx]; unlockAudio(); if (v.voice && v.voice.line === l) stopVoice(v); else if (l) speak(l); break; }
+      case 'vtoggle': setVoice(!voiceOn()); break;
+      case 'voice': { var l = v.lines[v.idx]; unlockAudio(); if (v.voice && v.voice.line === l) stopVoice(v); else if (l) speak(l, l.kind === 'say' ? v.pages[v.page] : null); break; }
       case 'money': { var lm = v.lines[v.idx]; if (lm && !v.src.openMoney(lm.m)) toast('到一般聊天裡就能打開'); break; }
       case 'zoom': { var img = v.q('.vn-cg img'); if (!img) break; var z = document.createElement('div'); z.className = 'vn-zoom'; z.setAttribute('role', 'dialog'); z.setAttribute('aria-label', '照片，點一下關閉'); z.innerHTML = '<img alt="" src="' + esc(img.src) + '">'; z.addEventListener('click', function (ev) { ev.stopPropagation(); z.remove(); }); v.el.appendChild(z); break; }
     }
