@@ -57,9 +57,6 @@
 .lb-card .cat { position: absolute; z-index: 1; left: 10px; top: 10px; height: 20px; padding: 0 8px; border-radius: 10px; font: 600 9.5px/20px var(--mono); letter-spacing: .14em; color: #0B1020; background: var(--c); }
 .lb-card .met { position: absolute; z-index: 1; right: 10px; top: 10px; height: 20px; padding: 0 8px; border-radius: 10px; font-size: 10px; line-height: 20px; color: var(--ink); background: rgba(7, 10, 20, .6); }
 .lb-card .fav { position: absolute; z-index: 1; right: 10px; bottom: 10px; color: #F4D58D; font-size: 13px; }
-/* 民間二創的標示：照片左下角兩行小字，壓在原本就有的漸層上 */
-.lb-card .fan { position: absolute; z-index: 1; left: 11px; bottom: 9px; display: flex; flex-direction: column; font-size: 10px; line-height: 1.5; letter-spacing: .1em; color: rgba(238, 241, 248, .94); text-shadow: 0 1px 8px rgba(7, 10, 20, .7); }
-.lb-card .fan i { font-style: normal; }
 .lb-card .tx { padding: 10px 12px 13px; }
 .lb-card b { display: block; font: 600 15.5px var(--serif); letter-spacing: .08em; }
 .lb-card .oc { display: block; margin-top: 2px; font-size: 11.5px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -90,7 +87,6 @@
 .lb-name h2 { margin: 0; font: 600 26px var(--serif); letter-spacing: .14em; }
 .lb-name .m { margin-top: 4px; font-size: 12.5px; color: var(--sub); letter-spacing: .04em; }
 .lb-name q { display: block; margin-top: 14px; padding-left: 12px; border-left: 2px solid var(--c); font: italic 400 15px/1.85 var(--serif); color: #E4E8F2; quotes: "「" "」"; }
-.lb-fan { margin: 14px 0 0; padding: 10px 12px; border-radius: 14px; font-size: 12px; line-height: 1.75; color: var(--sub); background: rgba(255, 255, 255, .035); box-shadow: inset 0 0 0 1px var(--line); }
 .lb-blk p.lb-kin { margin-top: 8px; font-size: 12px; line-height: 1.7; color: var(--dim); }
 .lb-blk { margin: 18px 22px 0; }
 .lb-blk h3 { margin: 0 0 8px; font: 500 10px var(--mono); letter-spacing: .26em; color: var(--dim); }

@@ -68,7 +68,7 @@
     h += '<nav class="lb-cats" aria-label="分類">' + CATS.map(function (c) { return '<button class="lb-chip' + (S.cat === c.k ? ' on' : '') + '" style="--c:' + c.c + '" data-a="cat" data-v="' + c.k + '">' + c.zh + '<b>' + count(c.k) + '</b></button>'; }).join('') + '</nav>';
     if (S.loading) return view.innerHTML = h + '<p class="lb-empty">讀取中…</p>';
     var sp = S.cat === 'all' && !S.q ? spotlight() : null;
-    if (sp) h += '<button class="lb-spot" style="--c:' + catOf(sp).c + '" data-a="open" data-id="' + esc(sp.id) + '"><img src="' + esc(av(sp)) + '" alt=""><span><span class="k">TODAY · 今日推薦 · ' + esc(catOf(sp).zh) + (sp.fan ? ' · 民間二創' : '') + '</span><b>' + esc(sp.name) + '</b><q>' + esc(sp.tagline || sp.relation) + '</q></span></button>';
+    if (sp) h += '<button class="lb-spot" style="--c:' + catOf(sp).c + '" data-a="open" data-id="' + esc(sp.id) + '"><img src="' + esc(av(sp)) + '" alt=""><span><span class="k">TODAY · 今日推薦 · ' + esc(catOf(sp).zh) + '</span><b>' + esc(sp.name) + '</b><q>' + esc(sp.tagline || sp.relation) + '</q></span></button>';
     var list = filtered();
     h += '<div class="lb-sec"><h2>' + (S.cat === 'all' ? 'All Characters' : esc(CBY[S.cat].en || CBY[S.cat].zh)) + '</h2><small>' + list.length + ' 位</small></div>';
     if (!list.length) h += '<p class="lb-empty">' + (S.cat === 'fav' ? '還沒有收藏。打開角色檔案按 ☆ 收藏。' : S.cat === 'met' ? '還沒有認識任何角色。' : '沒有符合的角色。') + '</p>';
@@ -78,15 +78,10 @@
   }
   function cardHtml(c) {
     var k = catOf(c), fv = favs().indexOf(c.id) >= 0, tags = (c.tags && c.tags.core) || [];
-    return '<button class="lb-card" style="--c:' + k.c + '" data-a="open" data-id="' + esc(c.id) + '"><span class="pic"><img src="' + esc(av(c)) + '" alt="" loading="lazy"><span class="cat">' + esc(k.en || '') + '</span>' + (c.added ? '<span class="met">已認識</span>' : '') + (fv ? '<span class="fav" aria-label="已收藏">★</span>' : '') + (c.fan ? fanCap(c) : '') + '</span>' +
+    return '<button class="lb-card" style="--c:' + k.c + '" data-a="open" data-id="' + esc(c.id) + '"><span class="pic"><img src="' + esc(av(c)) + '" alt="" loading="lazy"><span class="cat">' + esc(k.en || '') + '</span>' + (c.added ? '<span class="met">已認識</span>' : '') + (fv ? '<span class="fav" aria-label="已收藏">★</span>' : '') + '</span>' +
       '<span class="tx"><b>' + esc(c.name) + '</b><span class="oc">' + esc(c.occupation || c.nation || '') + '</span>' + (tags.length ? '<span class="tg">' + tags.slice(0, 3).map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</span>' : '') + '</span></button>';
   }
 
-  // 民間二創的角色：卡片照片左下角用兩行小字寫明（「民間二創擬人」／「非官方看板娘」），不跟分類籤搶位置
-  function fanCap(c) {
-    var t = String(c.nation || '民間二創・非官方').split('・');
-    return '<span class="fan">' + t.map(function (x) { return '<i>' + esc(x) + '</i>'; }).join('') + '</span>';
-  }
 
   // ---------- 角色檔案 ----------
   var cur = null;
@@ -96,7 +91,7 @@
     var k = catOf(c), fv = favs().indexOf(c.id) >= 0;
     var meta = [c.age ? c.age + (/[歲岁]/.test(c.age) ? '' : ' 歲') : '', c.gender, c.zodiac, c.nation].filter(Boolean).join(' · ');
     var h = '<div class="lb-cover" style="--c:' + k.c + '"><button class="lb-ic x" data-a="close" aria-label="關閉">' + ic('close') + '</button><img src="' + esc(av(c)) + '" alt=""><span class="w">' + esc(k.en || '') + '<br>' + esc(c.district || '') + '</span></div>';
-    h += '<div class="lb-name" style="--c:' + k.c + '"><h2>' + esc(c.name) + '</h2><div class="m">' + esc(c.occupation || '') + (meta ? '<br>' + esc(meta) : '') + '</div>' + (c.tagline ? '<q>' + esc(c.tagline) + '</q>' : '') + (c.fan && c.note ? '<p class="lb-fan">' + esc(c.note) + '</p>' : '') + '</div>';
+    h += '<div class="lb-name" style="--c:' + k.c + '"><h2>' + esc(c.name) + '</h2><div class="m">' + esc(c.occupation || '') + (meta ? '<br>' + esc(meta) : '') + '</div>' + (c.tagline ? '<q>' + esc(c.tagline) + '</q>' : '') + '</div>';
     if (c.relation) h += blk('YOU & ' + (c.gender === '女' ? 'HER' : 'THEM'), '你們的關係', '<p>' + esc(c.relation) + '</p>' + (c.family ? '<p class="lb-kin">親情線：' + (c.gender === '女' ? '她' : 'TA') + '永遠是家人，不會發展成戀愛關係，這一點沒辦法更改。</p>' : ''));
     if (c.persona) h += blk('PERSONA', '個性', '<p>' + esc(c.persona) + '</p>');
     if (c.appearance) h += blk('APPEARANCE', '外貌', '<p>' + esc(c.appearance) + '</p>');
