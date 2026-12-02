@@ -72,7 +72,7 @@ def studio_env(tmp_path, monkeypatch):
     monkeypatch.delenv("FAKE_FAIL", raising=False)
 
     def make(**over):
-        o = {"engine": "fake", "work": str(work), "public_url": "https://studio-pc.tail1234.ts.net"}
+        o = {"engine": "fake", "work": str(work), "cloud": False}
         o.update(over)
         cfg = server.load_config(str(home), o)
         return cfg
@@ -109,7 +109,7 @@ def submit(c, song, ref=None, **fields):
     files = {"song": (os.path.basename(song), open(song, "rb"), "audio/wav")}
     if ref:
         files["reference"] = ("ref.wav", open(ref, "rb"), "audio/wav")
-    data = {"mode": "preview", "semitones": "0"}
+    data = {"mode": "preview", "semitones": "0", "private": "1"}
     data.update({k: str(v) for k, v in fields.items()})
     return c.post("/jobs", headers=c.H, files=files, data=data)
 

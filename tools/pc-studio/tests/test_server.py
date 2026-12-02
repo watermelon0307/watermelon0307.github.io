@@ -9,7 +9,6 @@ import socket
 import subprocess
 import sys
 import time
-import urllib.parse
 
 import numpy as np
 import pytest
@@ -38,7 +37,9 @@ def test_token_check_is_lenient_about_format(studio_env):
 
 
 def test_every_request_needs_token(client):
-    for method, path in [("get", "/health"), ("get", "/jobs"), ("get", "/jobs/abc"), ("delete", "/jobs/abc"), ("delete", "/cache"), ("get", "/jobs/abc/result")]:
+    for method, path in [("get", "/health"), ("get", "/jobs"), ("get", "/jobs/abc"), ("delete", "/jobs/abc"), ("delete", "/cache"), ("get", "/jobs/abc/result"),
+                         ("get", "/account"), ("post", "/account/login"), ("post", "/account/logout"), ("post", "/cloud/check"), ("get", "/refs"),
+                         ("post", "/token/reset"), ("post", "/clear")]:
         r = getattr(client, method)(path)
         assert r.status_code == 401, (path, r.status_code)
         assert r.json()["app"] == "warmth-studio" and r.json()["error"] == "token"
@@ -50,6 +51,14 @@ def test_every_request_needs_token(client):
     assert r.status_code == 200
 
 
+def test_page_itself_needs_no_token_and_has_no_secrets(client):
+    for path, ct in [("/", "text/html"), ("/app.js", "text/javascript"), ("/app.css", "text/css")]:
+        r = client.get(path)
+        assert r.status_code == 200 and r.headers["content-type"].startswith(ct), path
+        assert client.studio.pair.token not in r.text
+        assert r.headers["x-frame-options"] == "DENY" and "frame-ancestors 'none'" in r.headers["content-security-policy"]
+
+
 def test_too_many_wrong_tokens_slow_down(client):
     for _ in range(31):
         client.get("/health", headers={"Authorization": "Bearer nope"})
@@ -59,46 +68,45 @@ def test_too_many_wrong_tokens_slow_down(client):
 
 def test_reset_token_invalidates_old(client):
     old = dict(client.H)
-    r = client.post("/pair/reset")
-    assert r.status_code == 403                       # 沒有本機標頭：擋（跨站偽造也擋）
-    r = client.post("/pair/reset", headers={"X-Studio-Local": "1"})
+    r = client.post("/token/reset", headers=old)
     assert r.status_code == 200
     new = r.json()["token"]
     assert client.get("/health", headers=old).status_code == 401
     assert client.get("/health", headers={"Authorization": "Bearer " + new}).status_code == 200
 
 
-# ------------------------------------------------------------------ CORS
+# ------------------------------------------------------------------ 只給這台電腦（Host、Origin），沒有 CORS
 
-def preflight(c, origin, extra=None):
-    h = {"Origin": origin, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization,content-type"}
-    h.update(extra or {})
-    return c.options("/jobs", headers=h)
-
-
-@pytest.mark.parametrize("origin", [SITE, "http://localhost:5173", "http://127.0.0.1:9016", "https://localhost"])
-def test_cors_allows_site_and_localhost(client, origin):
-    r = preflight(client, origin)
-    assert r.status_code == 200, r.text
-    assert r.headers["access-control-allow-origin"] == origin
-    assert "authorization" in r.headers["access-control-allow-headers"].lower()
-    assert "DELETE" in r.headers["access-control-allow-methods"]
-
-
-@pytest.mark.parametrize("origin", ["https://evil.example", "https://watermelon0307.github.io.evil.com", "http://watermelon0307.github.io",
-                                    "https://other.github.io", "null", "http://192.168.1.5:9016"])
-def test_cors_blocks_other_sites(client, origin):
-    r = preflight(client, origin)
-    assert "access-control-allow-origin" not in r.headers
+@pytest.mark.parametrize("origin", [SITE, "https://evil.example", "http://localhost:5173", "http://127.0.0.1:9016", "null", "http://192.168.1.5:9011"])
+def test_other_sites_are_refused(client, origin):
+    """餘溫網站本身也不能直接叫電腦（iPhone 走雲端信箱）；其他網站更不行。預檢一律擋、不給 CORS 標頭。"""
+    r = client.options("/jobs", headers={"Origin": origin, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization"})
+    assert r.status_code == 403 and "access-control-allow-origin" not in r.headers
     r = client.get("/health", headers=dict(client.H, Origin=origin))
-    assert "access-control-allow-origin" not in r.headers
+    assert r.status_code == 403 and r.json()["error"] == "origin" and "access-control-allow-origin" not in r.headers
+    r = client.post("/token/reset", headers=dict(client.H, Origin=origin))
+    assert r.status_code == 403
 
 
-def test_cors_headers_on_errors_and_private_network(client):
-    r = client.get("/health", headers={"Origin": SITE, "Authorization": "Bearer nope"})
-    assert r.status_code == 401 and r.headers["access-control-allow-origin"] == SITE   # 網頁讀得到「配對碼不對」
-    r = preflight(client, SITE, {"Access-Control-Request-Private-Network": "true"})
-    assert r.headers.get("access-control-allow-private-network") == "true"
+def test_own_page_origin_is_fine(client):
+    for o in ("http://127.0.0.1:9011", "http://localhost:9011"):
+        assert client.get("/health", headers=dict(client.H, Origin=o)).status_code == 200
+
+
+@pytest.mark.parametrize("host", ["evil.example", "evil.example:9011", "192.168.1.5:9011", "studio-pc.tail1234.ts.net"])
+def test_dns_rebinding_host_is_refused(client, host):
+    r = client.get("/health", headers=dict(client.H, Host=host))
+    assert r.status_code == 403 and r.json()["error"] == "not_local"
+    assert client.get("/", headers={"Host": host}).status_code == 403
+
+
+def test_remote_client_is_refused(studio_env):
+    from fastapi.testclient import TestClient
+    cfg = studio_env["make"]()
+    st = server.Studio(cfg)
+    with TestClient(server.create_app(cfg, st), base_url="http://127.0.0.1:9011", client=("100.101.102.103", 5000)) as c:
+        assert c.get("/health", headers={"Authorization": "Bearer " + st.pair.token}).status_code == 403
+        assert c.get("/").status_code == 403
 
 
 # ------------------------------------------------------------------ 健康狀態
@@ -111,7 +119,9 @@ def test_health_fields(client):
     assert h["engines"]["rvc"]["models"] == []
     assert h["queue"] == {"running": 0, "waiting": 0, "max": 5}
     assert h["limits"]["previewSeconds"] == 30 and h["limits"]["maxSeconds"] == 600
-    assert h["publicUrl"] == "https://studio-pc.tail1234.ts.net"
+    assert h["account"] == {"loggedIn": False, "expired": False, "email": "", "userId": "", "since": None}
+    assert h["cloud"]["enabled"] is False and h["cloud"]["pcId"].startswith("pc-")
+    assert "publicUrl" not in h
 
 
 def test_health_real_mode_not_ready_until_prepared(studio_env):
@@ -401,7 +411,7 @@ def test_bad_requests(client, studio_env):
     assert submit(client, song, ref, mode="all").json()["error"] == "bad_mode"
     assert submit(client, song, None).json()["error"] == "no_ref"
     assert submit(client, song, ref, engine="rvc", rvcModel="x").status_code in (400, 503)
-    r = client.post("/jobs", headers=client.H, data={"mode": "preview"})
+    r = client.post("/jobs", headers=client.H, data={"mode": "preview", "private": "1"})
     assert r.json()["error"] == "no_song"
     assert client.get("/jobs/nope", headers=client.H).json()["error"] == "no_job"
 
@@ -416,7 +426,7 @@ def test_upload_too_big(client, studio_env):
     with TestClient(app, base_url="http://127.0.0.1:9011", client=("127.0.0.1", 1)) as c:
         big = studio_env["tmp"] / "big.wav"
         tone_song(str(big), seconds=60)                      # 約 10 MB
-        r = c.post("/jobs", headers={"Authorization": "Bearer " + st.pair.token}, files={"song": ("big.wav", open(big, "rb"), "audio/wav")}, data={"mode": "full"})
+        r = c.post("/jobs", headers={"Authorization": "Bearer " + st.pair.token}, files={"song": ("big.wav", open(big, "rb"), "audio/wav")}, data={"mode": "full", "private": "1"})
         assert r.status_code == 413 and r.json()["error"] == "too_big"
 
 
@@ -447,35 +457,29 @@ def test_rvc_models_listed_and_used(client, studio_env):
     assert rec[-1]["engine"] == "rvc:小雨" and rec[-1]["semitones"] == 12
 
 
-# ------------------------------------------------------------------ 只在本機的配對頁
+# ------------------------------------------------------------------ 只供個人聆聽、iPhone 傳來過的參考音
 
-def test_pair_page_local_only(client):
-    r = client.get("/")
-    assert r.status_code == 200 and client.studio.pair.token in r.text
-    assert "studio-pc.tail1234.ts.net" in r.text and "<svg" in r.text
-    assert r.headers["x-frame-options"] == "DENY"
-    for h in ({"X-Forwarded-For": "100.64.0.2"}, {"Tailscale-User-Login": "me@example.com"}, {"Host": "studio-pc.tail1234.ts.net"},
-              {"X-Forwarded-Host": "studio-pc.tail1234.ts.net"}):
-        r = client.get("/", headers=h)
-        assert r.status_code == 404, h
-        assert client.studio.pair.token not in r.text
-    assert client.get("/pair/qr.svg").headers["content-type"].startswith("image/svg")
-    assert client.get("/pair/qr.svg", headers={"X-Forwarded-For": "1.2.3.4"}).status_code == 404
+def test_private_checkbox_is_required(client, studio_env):
+    song = tone_song(str(studio_env["tmp"] / "song.wav"), seconds=3)
+    ref = tone_ref(str(studio_env["tmp"] / "ref.wav"))
+    r = submit(client, song, ref, private="0")
+    assert r.status_code == 400 and r.json()["error"] == "private"
 
 
-def test_deep_link_has_url_and_token(client):
-    link = server.deep_link(client.studio)
-    assert link.startswith("https://watermelon0307.github.io/#pcstudio?")
-    q = urllib.parse.parse_qs(link.split("?", 1)[1])
-    assert q["u"] == ["https://studio-pc.tail1234.ts.net"] and q["t"] == [client.studio.pair.token]
-
-
-def test_pair_page_from_remote_client_is_hidden(studio_env):
-    from fastapi.testclient import TestClient
-    cfg = studio_env["make"]()
-    st = server.Studio(cfg)
-    with TestClient(server.create_app(cfg, st), base_url="http://127.0.0.1:9011", client=("100.64.0.7", 1234)) as c:
-        assert c.get("/").status_code == 404
+def test_saved_reference_from_phone_is_reused(client, studio_env):
+    st = client.studio
+    ref = tone_ref(str(studio_env["tmp"] / "ref.wav"), hz=150)
+    st.keep_ref(ref, "char_abc", "韓瑞俊", ".wav")
+    r = client.get("/refs", headers=client.H).json()["refs"]
+    assert r == [{"charId": "char_abc", "name": "韓瑞俊", "at": r[0]["at"]}]
+    a = client.get("/refs/char_abc/audio", headers=client.H)
+    assert a.status_code == 200 and a.content[:4] == b"RIFF"
+    song = tone_song(str(studio_env["tmp"] / "song.wav"), seconds=8)
+    j = wait_job(client, submit(client, song, None, refChar="char_abc", semitones="auto").json()["id"])
+    assert j["state"] == "done" and j["charName"] == "韓瑞俊" and j["semitonesUsed"] == -12, j
+    assert submit(client, song, None, refChar="nobody").json()["error"] == "no_ref"
+    assert client.delete("/refs/char_abc", headers=client.H).json()["deleted"]
+    assert client.get("/refs", headers=client.H).json()["refs"] == []
 
 
 # ------------------------------------------------------------------ pipeline 小工具
@@ -560,8 +564,7 @@ def _free(port):
 @pytest.mark.skipif(not _free(9011), reason="埠 9011 被佔用")
 def test_real_http_server_on_9011(tmp_path):
     import httpx
-    env = dict(os.environ, STUDIO_ENGINE="fake", STUDIO_HOME=str(tmp_path / "home"), STUDIO_WORK=str(tmp_path / "work"),
-               STUDIO_PUBLIC_URL="https://pc.example.ts.net")
+    env = dict(os.environ, STUDIO_ENGINE="fake", STUDIO_HOME=str(tmp_path / "home"), STUDIO_WORK=str(tmp_path / "work"), STUDIO_CLOUD="0")
     env.pop("FAKE_SLEEP", None)
     env.pop("FAKE_FAIL", None)
     tok = subprocess.run([sys.executable, os.path.join(ROOT, "server.py"), "--show-token"], env=env, capture_output=True, text=True).stdout.strip()
@@ -574,14 +577,14 @@ def test_real_http_server_on_9011(tmp_path):
                     break
             except Exception:
                 time.sleep(0.1)
-        H = {"Authorization": "Bearer " + tok, "Origin": SITE}
+        H = {"Authorization": "Bearer " + tok, "Origin": "http://127.0.0.1:9011"}
         r = httpx.options(base + "/jobs", headers={"Origin": SITE, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization"})
-        assert r.status_code == 200 and r.headers["access-control-allow-origin"] == SITE
+        assert r.status_code == 403 and "access-control-allow-origin" not in r.headers
         h = httpx.get(base + "/health", headers=H).json()
-        assert h["ready"] and h["publicUrl"] == "https://pc.example.ts.net"
+        assert h["ready"] and h["account"]["loggedIn"] is False
         song = tone_song(str(tmp_path / "s.wav"), seconds=8)
         ref = tone_ref(str(tmp_path / "r.wav"))
-        r = httpx.post(base + "/jobs", headers=H, files={"song": open(song, "rb"), "reference": open(ref, "rb")}, data={"mode": "full", "semitones": "-12"})
+        r = httpx.post(base + "/jobs", headers=H, files={"song": open(song, "rb"), "reference": open(ref, "rb")}, data={"mode": "full", "semitones": "-12", "private": "1"})
         assert r.status_code == 202, r.text
         jid = r.json()["id"]
         for _ in range(300):
@@ -591,13 +594,14 @@ def test_real_http_server_on_9011(tmp_path):
             time.sleep(0.1)
         assert j["state"] == "done", j
         r = httpx.get(base + "/jobs/%s/result?part=mix" % jid, headers=H)
-        assert r.status_code == 200 and r.content[4:8] == b"ftyp" and r.headers["access-control-allow-origin"] == SITE
+        assert r.status_code == 200 and r.content[4:8] == b"ftyp" and "access-control-allow-origin" not in r.headers
         assert httpx.delete(base + "/jobs/" + jid, headers=H).json()["deleted"]
         assert httpx.get(base + "/jobs/" + jid, headers=H).status_code == 404
         assert not os.listdir(tmp_path / "work" / "jobs")
-        # 配對頁：本機打得開；假裝經過 tailscale serve 就不行
-        assert tok in httpx.get(base + "/").text
-        assert httpx.get(base + "/", headers={"X-Forwarded-For": "100.100.1.2"}).status_code == 404
+        # 錄音室頁面：本機打得開（頁面裡沒有配對碼）；別的 Host 不行
+        page = httpx.get(base + "/")
+        assert page.status_code == 200 and "餘溫錄音室" in page.text and tok not in page.text
+        assert httpx.get(base + "/", headers={"Host": "evil.example:9011"}).status_code == 403
     finally:
         proc.terminate()
         try:

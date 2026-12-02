@@ -501,6 +501,11 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, now: () => numbe
       return fail(req, 404, "not_found", "沒有這個路徑");
     } catch (e) {
       console.error("[studio] failed:", (e as Error).message);
+      const up = e as Up;
+      if (up instanceof Up && String(up.message).startsWith("資料庫") && (up.status === 404 || /PGRST205|42P01/.test(JSON.stringify(up.body || "")))) {
+        state.setup = "";   // 表不見了（被刪掉？）：下一次重新檢查，現在老實說
+        return fail(req, 503, "no_table", SETUP_MSG.no_table);
+      }
       return fail(req, 502, "upstream", "雲端信箱這次出了問題，等一下再試", { detail: String((e as Error).message || e).slice(0, 200) });
     }
   };
