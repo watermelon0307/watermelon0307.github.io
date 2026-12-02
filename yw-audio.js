@@ -374,7 +374,11 @@
     if(b.dataset.preset){const inp=$("#ywaVoiceName");if(inp)inp.value=b.dataset.preset;$$(".ywm-chip",root).forEach(c=>c.classList.toggle("on",c===b));return;}
     if(b.dataset.musicExample!=null){syncComposeForm();const x=MUSIC_EXAMPLES[+b.dataset.musicExample];S.compose={...S.compose,title:x.title,prompt:x.prompt,instrumental:x.instrumental};S.composeStatus=null;render();return;}
     if(b.hasAttribute("data-compose-music"))return composeMusic();if(b.dataset.playGenerated)return playTrack(b.dataset.playGenerated);
-    if(b.hasAttribute("data-sing-new")){if(window.YWSing){window.YWSing.open({characterId:S.voiceChar?.id});}else toast("唱歌功能還沒載入",true);return;}if(b.dataset.sing!=null)return startSing(+b.dataset.sing);if(b.hasAttribute("data-stop-sing"))return stopSing();
+    if(b.hasAttribute("data-sing-new")){
+      // 正在通話、而且就是這個角色：直接在電話裡唱（TA 先回一句，接著唱；歌詞出現在通話畫面上）
+      const yc=window.YWCall,st=yc&&yc.state;
+      if(st&&st.id&&yc.sing&&document.querySelector(".call.yc-on")&&(!S.voiceChar||!st.charId||st.charId===S.voiceChar.id)){close(false);yc.sing();return;}
+      if(window.YWSing){window.YWSing.open({characterId:S.voiceChar?.id});}else toast("唱歌功能還沒載入",true);return;}if(b.dataset.sing!=null)return startSing(+b.dataset.sing);if(b.hasAttribute("data-stop-sing"))return stopSing();
     if(b.hasAttribute("data-mini-open")){S.open=true;S.mini=false;settings.mini=false;persist();render();return;}if(b.hasAttribute("data-mini-close")){S.mini=false;settings.mini=false;persist();render();return;}
   };
     root.oninput=e=>{if(e.target.dataset.slider){const out=$(`#yw_${e.target.dataset.slider}_val`);if(out)out.textContent=(+e.target.value).toFixed(2);}if(e.target.id==="ywmSeek"){audio.currentTime=+e.target.value;}

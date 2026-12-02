@@ -2,8 +2,10 @@
    - 麥克風狀態：權限、安全連線、目前會用哪一種辨識
    - 測試麥克風：音量條＋實際辨識一句話（走跟聊天、通話一樣的路徑）
    - 辨識方式：自動／瀏覽器／雲端（localStorage yw_asr_mode）、雲端服務（yw_asr_provider）、辨識語言（yw_asr_lang）
-   - 通話：通話低延遲（yw_call_fast，預設開；關掉＝"off"）、ElevenLabs 辨識時帶上名字（yw_asr_keyterms＝"on"，會另外計費所以預設關）
-   - 角色的聲音：每個角色的 data.voice（provider、voiceId、browserVoice、language、rate、pitch），可試聽再存（PUT /api/characters/:id）
+   - 通話：通話低延遲（yw_call_fast，預設開；關掉＝"off"）、ElevenLabs 辨識時帶上名字（yw_asr_keyterms＝"on"，會另外計費所以預設關）、
+     開口就能打斷（yw_call_barge）、話沒說完時等我（yw_call_wait）、回答慢時先應一聲（yw_call_hum）、安靜時 TA 會自己找話說（yw_call_idle）——
+     這四個預設開，關掉＝"off"；找話說的頻率（yw_call_idle_pace：""＝少一點｜"more"）、安靜多久後道別（yw_call_bye：分鐘數，""＝10，"off"＝不自動掛斷）
+   - 角色的聲音：每個角色的 data.voice（provider、voiceId、model、browserVoice、language、rate、pitch），可試聽再存（PUT /api/characters/:id）
    - 鈴聲（#ring）：撥出的回鈴音、TA 打來的來電鈴聲、開關、音量、十種系統鈴聲試聽、自訂鈴聲（上傳／從歌單挑、改名、裁一段循環、刪除）、
      每位角色的專屬鈴聲（外殼的 yw-ring.js：top.YWRing）
    雲端金鑰（ElevenLabs、Fish、OpenAI）仍在「AI 與語音」設定，這裡只顯示狀態並提供捷徑。 */
@@ -28,6 +30,9 @@
     { id: 'fish', label: 'Fish Audio', sub: '中文好', key: 'fish' },
     { id: 'openai', label: 'OpenAI', sub: 'TTS', key: 'openai' }
   ];
+  // ElevenLabs 模型：只列確定存在的代號（其他的讓使用者自己從 ElevenLabs 後台貼）
+  var EL_MODELS = [['eleven_multilingual_v2', '預設・穩定'], ['eleven_flash_v2_5', '最快'], ['eleven_turbo_v2_5', '快'], ['eleven_v3', '有表情・聽得懂語氣標記・較慢']];
+  function elTags(model) { try { return !!(TOP.YWTurn && TOP.YWTurn.tagStyle({ provider: 'elevenlabs', model: model || '' })); } catch (e) { return false; } }
   var SAMPLE = { zh: '今天過得怎麼樣？我一直在等你回來。', en: 'How was your day? I was waiting for you.', ja: '今日はどうだった？ずっと待ってたよ。', ko: '오늘 하루 어땠어? 계속 기다리고 있었어.', yue: '今日過成點呀？我一直等緊你返嚟。' };
   function sampleFor(lang) { lang = String(lang || 'zh-TW'); return /^ja/.test(lang) ? SAMPLE.ja : /^ko/.test(lang) ? SAMPLE.ko : /^en/.test(lang) ? SAMPLE.en : /HK|yue/.test(lang) ? SAMPLE.yue : SAMPLE.zh; }
 
@@ -77,6 +82,7 @@
       return '<option value="' + esc(it[0]) + '"' + (it[0] === cur ? ' selected' : '') + '>' + esc(it[1]) + '</option>';
     }).join('') + '</select></div>';
   }
+  function byeVal() { var v = lsGet('yw_call_bye'); return v === 'off' || v === '7' || v === '15' || v === '30' ? v : ''; }
   function csw(name, label, sub, on) {
     return '<label class="rsw"><span><b>' + esc(label) + '</b><small>' + esc(sub) + '</small></span><input type="checkbox" class="sw" data-csw="' + name + '"' + (on ? ' checked' : '') + '></label>';
   }
@@ -132,8 +138,18 @@
 
     h += sec('通話', 'CALL');
     h += '<div class="gc rset">' +
-      csw('fast', '通話低延遲', 'TA 的回覆邊生成邊說，雲端語音改用反應快的模型，等待會短很多；音色的細節會少一點。想要最完整的音色就關掉。', lsGet('yw_call_fast') !== 'off') +
-      (state.stt && state.stt.elevenlabs ? csw('kt', 'ElevenLabs 辨識時帶上名字', '把角色名字和你的暱稱交給辨識服務，名字比較不會聽錯。這個功能 ElevenLabs 會另外計費；用 OpenAI 辨識時本來就會帶，不用開。', lsGet('yw_asr_keyterms') === 'on') : '') +
+      csw('fast', '通話低延遲', '回得更快，音色細節少一點', lsGet('yw_call_fast') !== 'off') +
+      (state.stt && state.stt.elevenlabs ? csw('kt', 'ElevenLabs 辨識時帶上名字', '名字比較不會聽錯（另外計費）', lsGet('yw_asr_keyterms') === 'on') : '') +
+      csw('barge', '開口就能打斷', '你一開口，TA 就停下來聽', lsGet('yw_call_barge') !== 'off') +
+      csw('wait', '話沒說完時等我', '你停一下，TA 會等你說完', lsGet('yw_call_wait') !== 'off') +
+      csw('hum', '回答慢時先應一聲', '想比較久時，先輕輕嗯一聲', lsGet('yw_call_hum') !== 'off') +
+      csw('idle', '安靜時 TA 會自己找話說', '安靜時，偶爾說一兩句', lsGet('yw_call_idle') !== 'off') +
+    '</div>';
+    h += '<div class="gc form" style="margin-top:10px">' +
+      '<label class="fld"><span>找話說的頻率</span>' + seg('pace', [['', '少一點', '建議'], ['more', '多一點']], lsGet('yw_call_idle_pace') === 'more' ? 'more' : '') + '</label>' +
+      '<label class="fld"><span>安靜多久後道別</span>' + select('bye', [['7', '7 分鐘'], ['', '10 分鐘'], ['15', '15 分鐘'], ['30', '30 分鐘'], ['off', '不要自動掛斷']], byeVal()) + '</label>' +
+      '<p class="note" style="text-wrap:pretty">TA 說完再見的 3 秒內，出聲或點一下就不會掛。</p>' +
+      '<p class="note" style="text-wrap:pretty">外放時 TA 常被自己的聲音打斷，可以關掉「開口就能打斷」，點頭像或聲波一樣能打斷。「嗯」只有雲端聲音的角色才有。TA 自己找話說會用到一點 AI 額度，夜裡（23–6 點）更少；你說「等一下」TA 就安靜等。</p>' +
     '</div>';
 
     h += sec('角色的聲音', 'CHARACTER VOICES');
@@ -524,6 +540,11 @@
       var ph = p === 'openai' ? '例如 alloy、nova、shimmer' : p === 'fish' ? 'Fish Audio 的 reference_id' : 'ElevenLabs 的 Voice ID';
       body += '<label class="fld"><span>' + (p === 'openai' ? '聲音名稱' : 'Voice ID') + '</span><div class="inp"><input type="text" data-in="voiceId" value="' + esc(v.voiceId || '') + '" placeholder="' + esc(ph) + '" autocomplete="off" spellcheck="false"></div></label>';
       if (p === 'elevenlabs') body += '<label class="fld"><span>日文用的 Voice ID<em>選填：句子有假名時改用這個</em></span><div class="inp"><input type="text" data-in="voiceIdJa" value="' + esc(v.voiceIdJa || '') + '" autocomplete="off" spellcheck="false"></div></label>';
+      if (p === 'elevenlabs') body += '<label class="fld"><span>模型<em>選填</em></span><div class="inp"><input type="text" data-in="model" list="elModels" value="' + esc(v.model || '') + '" placeholder="留空用預設" autocomplete="off" autocapitalize="off" spellcheck="false"></div>' +
+        '<datalist id="elModels">' + EL_MODELS.map(function (m) { return '<option value="' + m[0] + '">' + esc(m[1]) + '</option>'; }).join('') + '</datalist></label>' +
+        '<p class="note">' + (elTags(v.model) ? '這個模型聽得懂語氣標記：通話時 TA 會自己寫 [chuckles]、[sighs] 這類標記讓聲音有表情（字幕不會顯示）。它比較慢，通話的等待會變長。'
+          : v.model ? '這個模型不認語氣標記，TA 通話時不會寫標記。'
+          : '留空：平常用 multilingual v2；開著「通話低延遲」時，通話自動換成反應最快的模型。想讓 TA 的聲音有笑、嘆氣這些表情，填 eleven_v3 這類聽得懂語氣標記的模型（比較慢）。') + '</p>';
       var pk = PROVIDERS.filter(function (x) { return x.id === p; })[0];
       if (pk && pk.key && !state.keys[pk.key]) body += '<p class="note"><b>還沒有填 ' + esc(pk.label) + ' 的金鑰。</b>沒有金鑰時，TA 會改用瀏覽器朗讀。</p>';
     }
@@ -580,6 +601,7 @@
         render(); return;
       }
       if (name === 'prov') { lsSet('yw_asr_provider', val); render(); return; }
+      if (name === 'pace') { lsSet('yw_call_idle_pace', val === 'more' ? 'more' : ''); toast(val === 'more' ? '安靜的時候 TA 會多說幾句' : '安靜的時候 TA 只會偶爾開口'); render(); return; }
       if (name === 'prov2' && ed) { ed.v.provider = val; renderEditor(); return; }
       return;
     }
@@ -618,6 +640,10 @@
       var ck = s.getAttribute('data-csw');
       if (ck === 'fast') { lsSet('yw_call_fast', s.checked ? '' : 'off'); toast(s.checked ? '通話低延遲已開啟，下一句開始生效' : '通話低延遲已關閉，改用原本的語音模型'); }
       if (ck === 'kt') { lsSet('yw_asr_keyterms', s.checked ? 'on' : ''); toast(s.checked ? '辨識時會帶上角色名字與你的暱稱' : '辨識時不再帶上名字'); }
+      if (ck === 'barge') { lsSet('yw_call_barge', s.checked ? '' : 'off'); toast(s.checked ? '通話時開口就能打斷 TA' : '開口不會打斷 TA 了；點一下頭像或聲波可以打斷'); }
+      if (ck === 'wait') { lsSet('yw_call_wait', s.checked ? '' : 'off'); toast(s.checked ? '話沒說完時 TA 會等你' : 'TA 不再判斷你說完沒有，停頓就會回答'); }
+      if (ck === 'hum') { lsSet('yw_call_hum', s.checked ? '' : 'off'); toast(s.checked ? '回答慢的時候 TA 會先應一聲' : 'TA 不會先應聲了'); }
+      if (ck === 'idle') { lsSet('yw_call_idle', s.checked ? '' : 'off'); toast(s.checked ? '安靜的時候 TA 會自己找話說' : '安靜的時候 TA 會安靜陪著，不主動開口'); }
       return;
     }
     if (s.matches('[data-rsw]')) { var R = RG(); if (R) { var o = {}; o[s.getAttribute('data-rsw')] = s.checked; R.save(o); } return; }
@@ -630,6 +656,7 @@
       return;
     }
     if (s.matches('[data-sel="asrlang"]')) { lsSet('yw_asr_lang', s.value); toast('辨識語言：' + s.options[s.selectedIndex].text); return; }
+    if (s.matches('[data-sel="bye"]')) { lsSet('yw_call_bye', s.value); toast(s.value === 'off' ? 'TA 不會因為安靜而掛電話' : '安靜 ' + s.options[s.selectedIndex].text + '後，TA 會道別再掛'); return; }
     if (!ed) return;
     if (s.matches('[data-sel="vlang"]')) {
       var old = ed.v.language; ed.v.language = s.value;
@@ -638,6 +665,7 @@
       renderEditor(); return;
     }
     if (s.matches('[data-sel="bvoice"]')) { ed.v.browserVoice = s.value; return; }
+    if (s.matches('[data-in="model"]')) { ed.v.model = s.value.trim(); renderEditor(); return; }   // 改完模型：下面那行說明跟著換
   });
   document.addEventListener('input', function (e) {
     var s = e.target;

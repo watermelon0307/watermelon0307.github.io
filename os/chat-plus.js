@@ -253,17 +253,22 @@
       Y.open({ characterId: c && c.id });
     }
 
-    // 在聊天裡請 TA 唱歌（「唱首歌給我聽」「sing me a song」）：訊息照常送出，接著打開唱歌，直接開始寫歌
+    // 在聊天裡請 TA 唱歌（「唱首歌給我聽」「想聽你唱」「sing me a song」）：訊息照常送出，接著打開唱歌，照那句話直接開始寫歌。
+    // 判斷跟通話共用外殼的 YWSing.wants（「你會唱歌嗎」「我今天去唱歌」這種不算）；外殼還沒載入時用這裡的簡單版。
     var SING_ASK = /(唱|哼).{0,6}(歌|曲|一段)|sing (me )?(a )?song/i;
+    function singAsk(text) {
+      var Y = null; try { Y = window.top.YWSing; } catch (e) { Y = null; }
+      return Y && typeof Y.wants === 'function' ? !!Y.wants(text) : SING_ASK.test(text);
+    }
     if (typeof inst.send === 'function') {
       var prevSend = inst.send;
       inst.send = function (override, cmd) {
         var s0 = inst.state || {}, who0 = s0.who, text = typeof override === 'string' ? override : String(s0.draft || '').trim();
         var r = prevSend.apply(this, arguments);
-        if (W.live && !cmd && text && SING_ASK.test(text) && chOf(who0)) {
+        if (W.live && !cmd && text && chOf(who0) && singAsk(text)) {
           setTimeout(function () {
             var Y = null; try { Y = window.top.YWSing; } catch (e) { Y = null; }
-            if (Y && inst.state.who === who0) { stopVoice(); stopSong(); Y.open({ characterId: chOf(who0).id, autoTheme: 5 }); }
+            if (Y && inst.state.who === who0) { stopVoice(); stopSong(); Y.open({ characterId: chOf(who0).id, ask: text, autoTheme: 5 }); }
           }, 1400);
         }
         return r;
