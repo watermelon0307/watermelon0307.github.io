@@ -40,7 +40,7 @@
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function mmss(s) { s = Math.max(0, Math.round(+s || 0)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
   function mb(n) { return (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB'; }
-  function took(s) { s = Math.round(+s || 0); return s < 60 ? s + ' 秒' : Math.floor(s / 60) + ' 分' + (s % 60 ? ' ' + (s % 60) + ' 秒' : ''); }
+  function took(s) { s = Math.max(0, Math.round(+s || 0)); return s < 60 ? s + ' 秒' : Math.floor(s / 60) + ' 分' + (s % 60 ? ' ' + (s % 60) + ' 秒' : ''); }
   var skew = 0;   // 信箱的時鐘 − 這台裝置的時鐘（手機時間不準也不會說錯「上次開機」）
   function nowS() { return Date.now() + skew; }
   function ago(ms) {
@@ -671,7 +671,8 @@
       if (S.job.status === 'done') { paintJob(); fetchResult(); return; }
       if (S.job.status === 'failed') { lsSet({ job: undefined }); render(); return; }
       paintJob();
-      if (S.job.status === 'queued' && !pcOf(S.st).online) box('/status', { timeout: 10000 }).then(function (x) { if (S) { S.st = x.j; paintJob(); } }, function () {});
+      // 電腦狀態可能跟著變了（剛開機、剛拿走）：順便更新上面那行
+      if (!pcOf(S.st).online && (S.job.status === 'queued' || S.job.status === 'running')) box('/status', { timeout: 10000 }).then(function (x) { if (S && S.view === 'job') { S.st = x.j; setSub(pcLine(S.st)); paintJob(); } }, function () {});
       S.poll = setTimeout(poll, pollDelay(S.job));
     }, function (e) {
       if (!S) return;
