@@ -41,9 +41,11 @@
   function mmss(s) { s = Math.max(0, Math.round(+s || 0)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
   function mb(n) { return (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB'; }
   function took(s) { s = Math.round(+s || 0); return s < 60 ? s + ' 秒' : Math.floor(s / 60) + ' 分' + (s % 60 ? ' ' + (s % 60) + ' 秒' : ''); }
+  var skew = 0;   // 信箱的時鐘 − 這台裝置的時鐘（手機時間不準也不會說錯「上次開機」）
+  function nowS() { return Date.now() + skew; }
   function ago(ms) {
     if (!ms) return '';
-    var s = Math.max(0, (Date.now() - ms) / 1000);
+    var s = Math.max(0, (nowS() - ms) / 1000);
     if (s < 90) return '剛剛';
     if (s < 3600) return Math.round(s / 60) + ' 分鐘前';
     if (s < 86400) return Math.round(s / 3600) + ' 小時前';
@@ -482,6 +484,7 @@
     box('/status', { timeout: 12000 }).then(function (r) {
       if (!S || g !== S.gen) return;
       S.st = r.j; S.err = null;
+      if (r.j.now) skew = r.j.now - Date.now();
       if (S.view === 'check' || S.view === 'setup' || S.view === 'offline') { S.view = 'home'; loadChars(); resume(); }
       render();
       // 主畫面開著就慢慢更新（電腦可能剛開機）；做好了的會出現在「信箱」
@@ -885,7 +888,7 @@
     var e = S.err || {}, out = pathSvg('bad');
     if (e.kind === 'nologin') {
       out += '<p class="ypc-state"><span class="bad">要先登入餘溫帳號</span></p>' +
-        '<div class="ypc-note">雲端信箱放在你自己的 Supabase 專案裡，只有你的帳號讀得到，所以要先登入（不是示範帳號）。電腦上的錄音室也要用<b>同一個帳號</b>登入一次。' + (e.msg ? '<br>' + esc(e.msg) : '') + '</div>';
+        '<div class="ypc-note">雲端信箱放在你自己的 Supabase 專案裡，只有你的帳號讀得到，所以要先登入（不是示範帳號）。電腦上的錄音室也要用<b>同一個帳號</b>登入一次。' + (e.msg ? '<br>信箱說這台裝置的登入不能用了（可能過期）：登出再登入一次。' : '') + '</div>';
     } else {
       out += '<p class="ypc-state"><span class="bad">雲端信箱還沒架好</span></p>' +
         '<div class="ypc-note">' + (e.msg ? esc(e.msg) + '<br>' : '') + '要在你的 Supabase 做兩件事（大約 5 分鐘，只要做一次）：<ol><li>SQL Editor 貼上 <b>setup.sql</b>、按 Run。</li><li>Edge Functions 部署 <b>studio</b> 函式（關掉 JWT 驗證）。</li></ol>步驟寫在安裝說明裡。</div>' +
@@ -1076,7 +1079,7 @@
       else if (j.status === 'queued') { text = online ? '在信箱裡，電腦馬上會來拿' : '在信箱裡，等電腦開機'; subText = online ? '' : pcOf(S.st).seen ? '電腦上次開機：' + ago(pcOf(S.st).lastSeen) : '還沒有電腦來過信箱'; }
       else {
         text = (STAGE_NOW[cur] || '處理中') + '…';
-        subText = (j.startedAt ? '電腦已經做了 ' + took((Date.now() - j.startedAt) / 1000) : '') + (pg.eta ? '　大約還要 ' + took(pg.eta) : '');
+        subText = (j.startedAt ? '電腦已經做了 ' + took((nowS() - j.startedAt) / 1000) : '') + (pg.eta ? '　大約還要 ' + took(pg.eta) : '');
         if (pg.frac != null) { showBar = true; frac = pg.frac; }
       }
     }
