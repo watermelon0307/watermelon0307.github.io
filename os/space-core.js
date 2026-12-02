@@ -9,7 +9,7 @@ import { createAudio } from './space-audio.js';
 import { createPhoto } from './space-photo.js';
 import * as Collect from './space-collect.js';
 import { createThumbs } from './space-thumb.js';
-import { loadModel } from './space-merge.js';
+import { loadModel, loadStat } from './space-merge.js';
 
 const T = W3D.T;
 const $ = (s) => document.querySelector(s);
@@ -74,11 +74,13 @@ async function boot() {
   setTime(S.time, true); setWeather(S.weather, true); setRoof(S.roof, true);
   audio && audio.setMuted(!S.sound);
   stage.add((dt, t) => frame(dt, t)); stage.start();
+  stage.on('resize', () => refit());
   stage.on('quality', (Qn, swap) => { fixVelvet(swap); room.onQuality && room.onQuality(); applyDecor(true); applyUltra(); });
   applyUltra();
   window.addEventListener('pagehide', () => dispose());
-  window.__space = { stage, room, ctx, W3D, store: Store, state: S, furn, live, weather, audio: () => audio, setWeather, setTime, intro, openApp, shake: (id) => shakeF(byId.get(id)) };
+  window.__space = { stage, room, ctx, W3D, store: Store, state: S, furn, live, weather, audio: () => audio, setWeather, setTime, intro, openApp, shake: (id) => shakeF(byId.get(id)), fitPose, blocked: (id, x, z, ry) => { const f = byId.get(id); return f ? blocked(f, x, z, ry == null ? f.group.rotation.y : ry) : null; } };
   await intro();
+  if (room.skipped && room.skipped.length) say('有 ' + room.skipped.length + ' 件家具沒有載到，重新整理後會再試一次', 4200);
 }
 /** 構圖：五間房用同一個規則——房子（def.camera.fit.box，預設是整個牆殼）水平置中、佔畫面寬度 fit.width（預設 78%）、垂直中心在 fit.cy。
     各房間只挑自己的方位與仰角（home 的 pos→look 方向），距離與注視點由這裡算，所以每一間的大小與位置一致。 */
@@ -100,11 +102,25 @@ function fitPose(pose, fit, aspect) {
   look.addScaledVector(dir, -t);
   return { pos: cam.toArray(), look: look.toArray(), fov, dist: cam.distanceTo(look) };
 }
+/** 房間自己挑的預設視角：view＝{ az 方位角, pol 與鉛直的夾角 }（度）。每一間的主角朝向不同，所以方位與俯仰各自挑；距離與置中仍由 fitPose 算。 */
+function viewPose(v, fov) {
+  const a = v.az * Math.PI / 180, ph = v.pol * Math.PI / 180, look = v.look || [0, 0.8, 0];
+  return { pos: [look[0] + Math.sin(a) * Math.sin(ph) * 20, look[1] + Math.cos(ph) * 20, look[2] + Math.cos(a) * Math.sin(ph) * 20], look, fov };
+}
 function fitCamera() {
   const C = def.camera, fit = C.fit; if (fit === false) return;
-  const asp = stage.camera.aspect || 390 / 844, f = Object.assign({ width: 0.78, cy: 0.04 }, fit || {});
+  if (C.view && !C.home0) C.home0 = viewPose(C.view, C.fov);
+  const asp = stage.camera.aspect || 390 / 844, f = Object.assign({ width: 0.78, cy: 0.04 }, fit || {}); fitAsp = asp;
   C.home = fitPose(C.home0 || (C.home0 = C.home), f, asp); C.homeDist = C.home.dist;
   if (C.deco) { const dp = fitPose(Object.assign({ fov: C.fov }, C.deco0 || (C.deco0 = C.deco)), Object.assign({}, f, { width: f.decoWidth || 0.9, cy: f.decoCy == null ? 0.34 : f.decoCy }), asp); C.deco = { pos: dp.pos, look: dp.look }; }
+}
+/** 畫面比例變了（Safari 工具列收合、轉向、分割畫面）：重算預設鏡頭；使用者沒在操作而且人就在預設位置時，順便移到新的構圖。 */
+let fitAsp = 0;
+function refit() {
+  const asp = stage.camera.aspect; if (!asp || Math.abs(asp - fitAsp) < 0.004) return;
+  const C = def.camera, old = C.home, pose = stage.rig.pose(), atHome = old && live.mode !== 'intro' && !stage.rig.interacting && Math.hypot(pose.pos[0] - old.pos[0], pose.pos[1] - old.pos[1], pose.pos[2] - old.pos[2]) < 0.6;
+  fitCamera(); stage.rig.define('home', C.home);
+  if (atHome) stage.rig.flyTo(C.home, reduced() ? 1 : 500).catch(() => {});
 }
 /** 引擎的 velvet 會把顏色乘 0.4 再存進參數，每次換畫質重建都再乘一次 → 越切越黑。這裡用原色重建。 */
 function fixVelvet(swap) {
@@ -129,7 +145,12 @@ function theme(p) {
   document.querySelector('meta[name=theme-color]').setAttribute('content', p.night);
   $('#spveil').style.background = p.night;
 }
-function fail(t, m) { const f = $('#spfail'); f.hidden = false; f.innerHTML = `<div><b>${t}</b>${m}<br><br><button class="sp-skip-btn" style="height:44px;padding:0 24px;border-radius:22px;background:rgba(255,255,255,.1)" onclick="window.WOS&&WOS.back()">回到桌面</button></div>`; $('#spveil').classList.add('off'); }
+function fail(t, m, retry) {
+  const f = $('#spfail'); f.hidden = false;
+  f.innerHTML = `<div><b>${t}</b><p>${m}</p><div class="acts">${retry ? '<button class="pri" data-f="retry">再試一次</button>' : ''}<button data-f="home">回到桌面</button></div></div>`;
+  f.onclick = (e) => { const b = e.target.closest('[data-f]'); if (!b) return; if (b.dataset.f === 'retry') { b.disabled = true; b.textContent = '載入中…'; location.reload(); } else back(); };
+  $('#spveil').classList.add('off');
+}
 
 /* ───────────────────────── 每幀 ───────────────────────── */
 let lastRead = '', frameN = 0;
@@ -139,6 +160,7 @@ function frame(dt, t) {
   weather.update(dt, t);
   // 日夜緩動
   live.night += (live.nightTarget - live.night) * (1 - Math.exp(-dt * 2.2));
+  live.calm = reduced();                          // 減少動態效果：房間裡持續的擺動、漂浮、游動停在靜止姿勢（只留使用者觸發的互動）
   room.update && room.update(dt, t, live, weather.state);
   // 面對鏡頭的牆降低（剖面屋的做法）
   const p = stage.camera.position;
@@ -166,6 +188,8 @@ const lvl = (x, z) => (room && room.levelAt ? room.levelAt(x, z) : 0);
 /** 舊存檔：房間格局改版過（def.layoutV 不同）→ 內建家具回到新的預設位置（混搭擺件留著）；座標壞掉、跑出房間、放在已經不存在的家具上 → 回到預設。 */
 function sanitizeLayout() {
   const B = room.bounds, lv = def.layoutV || 1; let dirty = false;
+  if (!rs.layout || typeof rs.layout !== 'object' || Array.isArray(rs.layout)) { rs.layout = {}; dirty = true; }     // 存檔壞掉（layout 不是物件）→ 當成沒擺過
+  if (rs.mix != null && !Array.isArray(rs.mix)) { rs.mix = []; dirty = true; }
   if ((rs.lv || 1) !== lv) { for (const id in rs.layout) if (id.indexOf('mix:') !== 0) { delete rs.layout[id]; dirty = true; } rs.lv = lv; dirty = true; }
   for (const id in rs.layout) {
     const L = rs.layout[id], f = byId.get(id); if (!f && id.indexOf('mix:') !== 0) { delete rs.layout[id]; dirty = true; continue; }
@@ -237,10 +261,12 @@ function showTag(f) {
 }
 
 /* —— 資訊卡（長按） —— */
-function showCard(f) {
+/** deco＝裝修模式：家具直接拖就能移動，卡片只留一排小按鈕（旋轉、搖一搖、收回），不擋住房間。 */
+function showCard(f, deco) {
   selected = f; const el = $('#spcard');
-  const can = !f.fixed;
-  el.innerHTML = `<h3>${f.name}</h3><p>${f.tip || ''}</p><div class="row">${f.app ? `<button class="pri" data-c="open">${f.app.soon ? '查看' : '打開'}</button>` : ''}${(f.actions || []).map((a) => `<button data-c="x:${a.id}">${a.n}</button>`).join('')}${can ? '<button data-c="move">移動</button><button data-c="rot">旋轉</button><button data-c="shake">搖一搖</button>' : '<button data-c="focus">聚焦</button>'}</div>`;
+  const can = !f.fixed; el.classList.toggle('mini', !!deco);
+  if (deco) el.innerHTML = `<h3>${f.name}</h3><div class="row"><button data-c="rot">旋轉</button><button data-c="shake">搖一搖</button>${(f.actions || []).filter((a) => a.id === 'rm').map((a) => `<button data-c="x:${a.id}">${a.n}</button>`).join('')}</div>`;
+  else el.innerHTML = `<h3>${f.name}</h3><p>${f.tip || ''}</p><div class="row">${f.app ? `<button class="pri" data-c="open">${f.app.soon ? '查看' : '打開'}</button>` : ''}${(f.actions || []).map((a) => `<button data-c="x:${a.id}">${a.n}</button>`).join('')}${can ? '<button data-c="move">移動</button><button data-c="rot">旋轉</button><button data-c="shake">搖一搖</button>' : '<button data-c="focus">聚焦</button>'}</div>`;
   el.hidden = false; placeCard(); requestAnimationFrame(() => el.classList.add('on'));
   audio && audio.sfx('tap');
 }
@@ -248,7 +274,7 @@ function placeCard() {
   const el = $('#spcard'); if (!selected || el.hidden) return;
   const b = new T.Box3().setFromObject(selected.group), c = new T.Vector3(); b.getCenter(c);
   const s = stage.toScreen(new T.Vector3(c.x, b.max.y + 0.15, c.z));
-  el.style.setProperty('--x', clamp(s.x - 107, 8, 390 - 214 - 8) + 'px'); el.style.setProperty('--y', clamp(s.y - el.offsetHeight - 14, 106, 700) + 'px');
+  const cw = el.offsetWidth || 214; el.style.setProperty('--x', clamp(s.x - cw / 2, 8, 390 - cw - 8) + 'px'); el.style.setProperty('--y', clamp(s.y - el.offsetHeight - 14, 106, 700) + 'px');
   el.style.left = '0px'; el.style.top = '0px';
 }
 function hideCard() { const el = $('#spcard'); el.classList.remove('on'); selected = null; setTimeout(() => { if (!selected) el.hidden = true; }, 320); }
@@ -270,6 +296,7 @@ function halfExt(f, ry) { const w = (f.footprint || [0.6, 0.6])[0] / 2, d = (f.f
 function blocked(f, x, z, ry) {
   const [hx, hz] = halfExt(f, ry), B = room.bounds;
   if (x - hx < B.minX || x + hx > B.maxX || z - hz < B.minZ || z + hz > B.maxZ) return true;
+  if (f.kind === 'floor' && room.blockAt && room.blockAt(x, z, hx, hz, f)) return true;   // 房間自己的障礙：平台邊緣、隔屏、落地的靜態擺設
   for (const o of furn) {
     if (o === f || o.kind !== 'floor' || f.kind !== 'floor' || o.fixed && f.fixed) continue;
     const [ox, oz] = halfExt(o, o.group.rotation.y);
@@ -377,17 +404,14 @@ function floorTap(e) {
 /* ───────────────────────── 裝修 ───────────────────────── */
 let decoTab = 'wall';
 function pickDeco(f) {
-  if (!f || f.fixed) { selected = null; hideCard(); hint('拖動家具改位置　點一下選取', 2200); return; }
-  selected = f; audio && audio.sfx('tap');
-  hint(`${f.name}：拖動移動，右下旋轉`, 2400);
-  showCard(f);
+  if (!f || f.fixed) { selected = null; hideCard(); return; }
+  audio && audio.sfx('tap'); showCard(f, true);
 }
 function openDeco(on) {
   const tray = $('#sptray');
   if (on) {
     hideCard(); setMode('deco'); $('#spdeco').setAttribute('aria-pressed', 'true');
     tray.hidden = false; renderTray(); requestAnimationFrame(() => tray.classList.add('on'));
-    hint('拖動家具到想要的位置', 2800);
     stage.rig.shot && stage.rig.flyTo({ pos: def.camera.deco.pos, look: def.camera.deco.look }, reduced() ? 1 : 900);
   } else {
     setMode('live'); $('#spdeco').setAttribute('aria-pressed', 'false'); tray.classList.remove('on'); setTimeout(() => { tray.hidden = true; }, 500); hideCard(); hint('', 0);
@@ -427,7 +451,7 @@ function setTime(mode, quiet) {
   room && room.setNight && room.setNight(n, quiet);
 }
 function setWeather(name, quiet) {
-  S.weather = name; Store.save(); live.weather = name; weather.set(name); $('#spwic').innerHTML = svg(name === 'clear' ? 'sun' : name).replace(/^<svg[^>]*>|<\/svg>$/g, '');
+  S.weather = name; Store.save(); live.weather = name; weather.set(name); $('#spwic').innerHTML = svg(name === 'clear' ? 'fair' : name).replace(/^<svg[^>]*>|<\/svg>$/g, '');
   room && room.setWeather && room.setWeather(name, quiet);
   if (!quiet) { say('天氣：' + wxName(name)); audio && audio.sfx(name === 'storm' ? 'whoosh' : 'switch'); }
 }
@@ -447,7 +471,7 @@ function weatherSheet() {
   if (live.mode === 'deco') openDeco(false);
   const cur = S.weather, tm = S.time, t = WXT[roomId] || WXT.ocean;
   const s = sheet(`<h2>天氣與時間</h2><p class="sub">${t.sub}</p>
-    <div class="chips">${WEATHER.map(([k]) => `<button data-w="${k}" class="${cur === k ? 'on' : ''}" aria-label="${wxName(k)}">${svg(k === 'clear' ? 'sun' : k)}${wxName(k)}</button>`).join('')}</div>
+    <div class="chips">${WEATHER.map(([k]) => `<button data-w="${k}" class="${cur === k ? 'on' : ''}" aria-label="${wxName(k)}">${svg(k === 'clear' ? 'fair' : k)}${wxName(k)}</button>`).join('')}</div>
     <div class="seg"><button data-t="day" class="${tm === 'day' ? 'on' : ''}">日間</button><button data-t="auto" class="${tm === 'auto' ? 'on' : ''}">跟著時間</button><button data-t="night" class="${tm === 'night' ? 'on' : ''}">夜間</button></div>`);
   let closeT = 0;
   s.el.addEventListener('click', (e) => {
@@ -459,7 +483,7 @@ function weatherSheet() {
 }
 function roomsSheet() {
   const ids = Object.keys(ROOMS), cur = roomId;
-  const s = sheet(`<h2>切換房間</h2><p class="sub">五個開場對應五個房間；擺設與天氣各自存檔。</p>
+  const s = sheet(`<h2>切換房間</h2><p class="sub">五個開場對應五個房間。擺設每間各自存檔，天氣與時間五間共用。</p>
     <div class="rooms">${ids.map((id, i) => { const r = ROOMS[id]; return `<button class="room ${id === cur ? 'cur' : ''}" data-r="${id}" ${r.ready ? '' : 'disabled'} style="--i:${i};background:linear-gradient(150deg, ${r.g[0]}, ${r.g[1]})"><em>${id === cur ? '目前' : r.ready ? '前往' : '即將開放'}</em><b>${r.zh}</b><small>${r.en}</small><span>${r.note}</span></button>`; }).join('')}</div>`);
   s.el.addEventListener('click', (e) => { const b = e.target.closest('[data-r]'); if (!b || b.disabled) return; if (b.dataset.r === cur) { closeSheet(); return; } switchRoom(b.dataset.r); });
 }
@@ -532,11 +556,13 @@ function openPhoto() {
 function closePhoto() { setMode('live'); photo && photo.close(); }
 
 /* ───────────────────────── 開場銜接 ───────────────────────── */
+/** 操作提示只在第一次進 3D 房間時出現一次（之後換房間、重進都不再跳）。 */
+function firstHint() { if (S.hinted) return; S.hinted = 1; Store.save(true); hint('拖曳旋轉　雙指縮放　點家具互動', 4200); }
 async function intro(force, replay) {
   const mode = force || q.get('intro') || (reduced() ? 'none' : 'short');
   const veil = $('#spveil'), skip = $('#spskip');
   const ease = (a) => a;
-  if (mode === 'none' || reduced()) { room.reveal && room.reveal(1, 1); veil.classList.add('off'); setMode('live'); hint('拖曳旋轉　雙指縮放　點家具互動', 4200); return; }
+  if (mode === 'none' || reduced()) { room.reveal && room.reveal(1, 1); veil.classList.add('off'); setMode('live'); firstHint(); return; }
   introRunning = true; setMode('intro'); const full = mode === 'full';
   let done = false; const timers = [];
   const wait = (ms) => new Promise((r) => { const h = setTimeout(r, ms); timers.push(h); });
@@ -544,7 +570,7 @@ async function intro(force, replay) {
     if (done) return; done = true; introRunning = false; timers.forEach(clearTimeout); skip.hidden = true; introSkip = null;
     room.reveal && room.reveal(1, 1); room.awake && room.awake(1); veil.classList.add('off'); stage.rig.lock(false);
     stage.rig.flyTo(def.camera.home, 600).catch(() => {}); setMode('live'); audio && audio.start();
-    hint('拖曳旋轉　雙指縮放　點家具互動', 4200);
+    firstHint();
   };
   introSkip = finish; skip.hidden = !full;
   if (replay) veil.classList.remove('off');
@@ -589,17 +615,25 @@ async function loadMixModel(theme, item) {
   m.traverse((o) => { if (o.isMesh) o.castShadow = item.kind !== 'surface'; });
   return m;
 }
+/** 混搭擺件放進房間前：依材質家族合併成幾個 mesh（和內建家具同一套機制），陰影交給房間重新分配（整間房仍然最多 8 個投影物）。 */
+function adoptMix(f, model) { try { room.adopt && room.adopt(f, model, furn); } catch (e) { console.warn('[space] adopt', f.id, e); } }
 function freeSpot(f) {
-  const B = room.bounds;
-  for (let r = 0; r <= 3.2; r += 0.5) for (let a = 0; a < 12; a++) { const ang = a * Math.PI / 6 + r, x = clamp(Math.cos(ang) * r * 1.2 - 0.2, B.minX + 0.5, B.maxX - 0.5), z = clamp(Math.sin(ang) * r * 0.9 + 0.2, B.minZ + 0.5, B.maxZ - 0.5); if (!blocked(f, x, z, 0)) return { x, z }; }
+  // 整間房掃一遍（每 0.2 公尺一格），從房間中間偏前往外找第一個放得下的位置
+  const B = room.bounds, [hx, hz] = halfExt(f, 0), cands = [];
+  for (let x = B.minX + hx; x <= B.maxX - hx + 1e-6; x += 0.2) for (let z = B.minZ + hz; z <= B.maxZ - hz + 1e-6; z += 0.2) cands.push([+x.toFixed(2), +z.toFixed(2), Math.hypot(x - 0.2, (z - 0.8) * 1.3)]);
+  cands.sort((a, b) => a[2] - b[2]);
+  for (const c of cands) if (!blocked(f, c[0], c[1], 0)) return { x: c[0], z: c[1] };
+  // 房間已經擺滿：至少不要跨在平台邊上或插進靜態擺設裡（會和別的家具疊在一起，再拖開就好）
+  for (const c of cands) if (!(room.blockAt && room.blockAt(c[0], c[1], hx, hz, f))) return { x: c[0], z: c[1] };
   return { x: 0, z: 0 };
 }
 async function spawnMix(rec, fresh) {
   const isCol = rec.theme === 'collect', item = isCol ? Collect.COLLECT.find((c) => c.id === rec.item) : (Collect.MIX[rec.theme] || []).find((x) => x.id === rec.item);
   if (!item) return null;
   const g = new T.Group(); g.name = 'f:' + rec.id;
+  let mixModel = null;
   if (isCol) { g.add(Collect.buildProp(T, W3D, item.id)); }
-  else { g.add(await loadMixModel(rec.theme, item)); }
+  else { mixModel = await loadMixModel(rec.theme, item); g.add(mixModel); }
   const sc = isCol ? 2.2 : item.scale || 0.6, kind = isCol ? 'surface' : item.kind || 'floor';
   g.scale.setScalar(sc); ctx.root.add(g);
   const fp = isCol ? item.fp * 1.2 : (item.fp || [0.8, 0.8]);
@@ -611,6 +645,7 @@ async function spawnMix(rec, fresh) {
   f.actions = [{ id: 'rm', n: '收回', fn: () => removeMix(f) }];
   f.group.userData.fid = f.id; f.group.traverse((o) => { o.userData.fidRoot = f.id; });
   furn.push(f); byId.set(f.id, f);
+  if (mixModel) adoptMix(f, mixModel);
   applyLayout(f);
   if (fresh) { g.scale.setScalar(0.01); W3D.anim.tween(g.scale, sc, 500, { ease: 'outBack' }); saveLayout(f); }
   return f;
@@ -665,4 +700,9 @@ function collectSheet(tab = 'mix') {
 
 function dispose() { try { audio && audio.dispose(); weather && weather.dispose(); room && room.dispose && room.dispose(); stage && stage.dispose(); } catch (e) { /* 略過 */ } }
 
-boot().catch((er) => { console.error('[space] boot', er); fail('房間打不開', (er && er.message) || '請回到桌面再試一次。'); });
+boot().catch((er) => {
+  console.error('[space] boot', er);
+  const net = loadStat.failed > 0 || !navigator.onLine || /fetch|network|load|HTTP|import|module|abort/i.test((er && (er.name + ' ' + er.message)) || '');
+  if (net) fail('房間還沒載完', '有幾個模型沒有抓到，多半是網路不穩。已經抓到的會留著，再試一次通常就好。', true);
+  else fail('房間打不開', '這間房間在佈置的時候出了問題。可以再試一次，或先回到桌面。', true);
+});

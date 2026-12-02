@@ -14,7 +14,7 @@ const DECK = { x: 0, z: -1.75, r: 1.85, h: 0.2 };   // 懸浮圓台（和 tools/
 const WALLS = [
   { id: 'lilac', name: '暮光紫', css: '#3d2c96' }, { id: 'pearl', name: '珍珠白', css: '#d6ccec' }, { id: 'peach', name: '莓果', css: '#b83a78' }, { id: 'mint', name: '潟湖', css: '#1d7f86' }, { id: 'sky', name: '午夜藍', css: '#243a9a' }
 ];
-const tiles = (pal, o = {}) => (W) => { const T = W.T, tx = TX.mirrorTiles(T, W, { pal }); const m = new T.MeshPhysicalMaterial({ map: tx.map, bumpMap: tx.bump, bumpScale: 0.4, roughness: 0.14, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.5, iridescence: 0.6, iridescenceIOR: 1.5, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 480, color: o.color || '#ffffff' }); m.userData.w3dKeep = true; return m; };
+const tiles = (pal, o = {}) => (W) => { const T = W.T, tx = TX.mirrorTiles(T, W, { pal }); const m = new T.MeshPhysicalMaterial({ map: tx.map, bumpMap: tx.bump, bumpScale: 0.4, roughness: 0.3, metalness: 0.25, clearcoat: 0.6, clearcoatRoughness: 0.14, envMapIntensity: 0.55, iridescence: 0.35, iridescenceIOR: 1.5, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 480, color: o.color || '#ffffff' }); m.userData.w3dKeep = true; return m; };
 const FLOORS = [
   { id: 'pearl', name: '暮光鏡面', css: '#2a2078', make: tiles(['#30268a', '#150b48', '#b8a8ff']) },
   { id: 'rose', name: '玫瑰鏡面', css: '#c8508a', make: tiles(['#d86a9a', '#6a1e5a', '#ffd8ec']) },
@@ -40,11 +40,16 @@ const CFG = {
     window: { pos: [0, 1.95, -2.9], size: [2.2, 2.0] }, door: { pos: [2.6, 1.05, -2.96], size: [1.2, 2.2, 0.3], wall: 'back', leaf: 'SM_WallC_door' }
   },
   levelAt: (x, z) => (Math.hypot(x - DECK.x, z - DECK.z) < DECK.r - 0.02 && z > -3.05 ? DECK.h : 0),
-  env: 'studio', envIntensity: 0.9, exposure: 1.12, exposureNight: 0.3, envNight: 0.75, ringCol: '#f0e0ff', puffCol: '#f0e0ff', starCol: '#f0e0ff', mirrorGlow: '#fff0ff', roofTint: '#f0e0ff', roofRib: '#eef1f5',
+  /** 圓台邊緣：家具的佔地要嘛整個在台上、要嘛整個在台下（連踏階一起讓開），不能跨在邊上——跨著的話桌腳會插進檯面與隔屏。 */
+  blockAt(x, z, hx, hz) {
+    const dx = Math.abs(x - DECK.x), dz = Math.abs(z - DECK.z), far = Math.hypot(dx + hx, dz + hz), near = Math.hypot(Math.max(0, dx - hx), Math.max(0, dz - hz));
+    return !(far <= DECK.r - 0.03 || near >= DECK.r + 0.12);
+  },
+  env: 'studio', envIntensity: 0.9, exposure: 1.06, exposureNight: 0.24, envNight: 0.75, ringCol: '#f0e0ff', puffCol: '#f0e0ff', starCol: '#f0e0ff', mirrorGlow: '#fff0ff', roofTint: '#f0e0ff', roofRib: '#eef1f5',
   clothCols: ['#d8a0ff', '#80f0d0', '#ffd0e0', '#a0c8ff', '#fff0c0', '#ffb0a0'], foodCols: ['#ff9ac8', '#fff', '#80f0d0', '#c8b0ff'],
   fog: { day: '#b890e8', night: '#140a2a', d: 0.008, dn: 0.008 },
   light: {
-    fill: 0.8, sun: 1.9, spot: 16, sunDay: '#ffd8f0', sunNight: '#9a88ff', sunNightK: 0.35, fillNight: 0.6, nbDay: 1.0, nbNight: 1.4,
+    fill: 0.8, sun: 1.65, spot: 16, sunDay: '#ffd8f0', sunNight: '#9a88ff', sunNightK: 0.35, fillNight: 0.6, nbDay: 1.0, nbNight: 1.4,
     fillCfg: { sky: '#d8c4ff', ground: '#3a2a78', intensity: 0.85 }, sunCfg: { color: '#ffd8f0', intensity: 1.9 }, spotCfg: { color: '#ffe0ff', intensity: 20, angle: 0.5 },
     points: {
       fluid: { pos: [2.8, 1.6, 0.2], color: '#ff9ae0', intensity: 5, distance: 6, base: 4.6 },
@@ -94,14 +99,14 @@ const CFG = {
   drop: ['aquarium'],
   heroes: [
     { id: 'fluid', glb: 'fluid', name: '流體雕塑', kind: 'floor', fp: [1.9, 1.9], home: { x: 2.8, z: 0.2, ry: 0 }, tip: '碗裡的虹彩流體。點一下觸碰它，漣漪會散開、顏色也跟著變。', focus: 8 },
-    { id: 'sculpt', glb: 'sculpt', name: '懸浮雕塑', kind: 'floor', fp: [1.0, 1.0], home: { x: 1.1, z: 0.95, ry: 0 }, tip: '三個互鎖的鉻環。點一下，讓它們轉起來。', focus: 6.5 }
+    { id: 'sculpt', glb: 'sculpt', name: '懸浮雕塑', kind: 'floor', fp: [1.0, 1.0], home: { x: 1.3, z: 0.95, ry: 0 }, tip: '三個互鎖的鉻環。點一下，讓它們轉起來。', focus: 6.5 }
   ],
   // 格局：圓台上是沙發與茶几；門在後牆右側、郵筒在門邊；左牆由後往前是展示櫃、電視、梳妝台；電腦桌是前面的中島；吧台在右前
   home: {
     sofa: { x: 0, z: -2.42 }, coffee: { x: 0, z: -0.98 }, wardrobe: { x: -2.75, z: -2.67 }, mailbox: { x: 3.32, z: -2.5, ry: 0 },
     cabinet: { x: -3.4, z: -1.6, ry: PI / 2 }, tv: { x: -3.38, z: 0, ry: PI / 2 }, vanity: { x: -3.38, z: 1.9, ry: PI / 2 }, vstool: { x: -2.62, z: 1.9, ry: -PI / 2 },
     desk: { x: -1.2, z: 1.75, ry: 0 }, chair: { x: -1.2, z: 2.5, ry: PI }, easel: { x: -1.95, z: 0.35, ry: 0.5 }, toybox: { x: -0.6, z: 0.78, ry: 0.2 },
-    petbed: { x: 0.25, z: 2.2, ry: -0.2 }, cstool: { x: 0.3, z: 0.72 }, kitchen: { x: 2.3, z: 2.15, ry: 0.3 }
+    petbed: { x: 0.25, z: 1.98, ry: -0.2 }, cstool: { x: 0.3, z: 0.72 }, kitchen: { x: 2.3, z: 2.15, ry: 0.3 }
   },
   scale: { tv: 0.92, wardrobe: 1.04, kitchen: 0.96, cabinet: 1.05 },
   // 同一套模型，每件家具自己的重點色（GLB 材質名 → 這個房間的材質）
@@ -118,8 +123,8 @@ const CFG = {
     const sky = makeSky(T, g, { day: ['#a888e8', '#f0a8e0', '#ffe0f0'], night: ['#120a2a', '#2a1450', '#5a2a78'], stars: 1, irid: 1 });
     const halo = makeHalo(T, g, { inner: '#f0c8f8', outer: '#6a4a98', radius: 46, y: -1.2, irid: 1 });
     const sun = glow(T, g, { pos: [-18, 30, -90], size: 44, color: '#fff0f8', opacity: 0.9, additive: true });
-    const orbs = ring(T, g, new T.SphereGeometry(1, 24, 16), W3D.mat.pearl(), 36, { r0: 16, r1: 58, y: 1, yr: 22, s0: 0.6, s1: 2.6, seed: 41 });
-    const rings = ring(T, g, new T.TorusGeometry(1.4, 0.07, 10, 40), W3D.mat.chrome(), 14, { r0: 20, r1: 60, y: 3, yr: 22, s0: 0.8, s1: 2.2, seed: 77 });
+    const orbs = ring(T, g, new T.SphereGeometry(1, 24, 16), W3D.mat.pearl(), 36, { r0: 42, r1: 78, y: 1, yr: 24, s0: 0.9, s1: 3.4, seed: 41 });
+    const rings = ring(T, g, new T.TorusGeometry(1.4, 0.07, 10, 40), W3D.mat.chrome(), 14, { r0: 42, r1: 78, y: 3, yr: 24, s0: 1.0, s1: 2.8, seed: 77 });
     rings.rotation.x = 0.5;
     const bubbles = drift(T, g, { count: Math.round(50 * Math.max(0.5, W3D.Q.density)), box: [18, 12, 10], center: [-0.9, 0, -9], map: dotMap(T, 'ring'), color: '#f4e0ff', size: 0.5, fall: -0.3, sway: 0.9, opacity: 0.7, additive: true, seed: 5 });
     const vs = vista(T, W3D, g, { size: [1024, 640], panels: [{ pos: [0, 1.58, -3.27], w: 7.5, h: 3.1 }, { pos: [-3.97, 1.58, 0], ry: PI / 2, w: 6.2, h: 3.1 }], paintDay: (c, w, h) => TX.vaporScape(c, w, h, false), paintNight: (c, w, h) => TX.vaporScape(c, w, h, true) });
@@ -192,12 +197,13 @@ const CFG = {
     let beamK = 0, beamT = 0, beamAng = 0.3;
     ACT.crystal = async (f) => { beamT = 6; beamAng += 0.9; stat('prism'); audio && audio.sfx('chime'); env.glowBall(f); await ctx.focusOn(f, { dist: 4.4 }); await sleep(1100); };
     return {
-      update(dt, t, live, wx, aw, night) {
+      update(dt, t, live, wx, aw, night, calm) {
         amp += (0 - amp) * (1 - Math.exp(-dt * 1.6)); for (let i = ripple.length - 1; i >= 0; i--) { ripple[i].t += dt; if (ripple[i].t > 2.2) ripple.splice(i, 1); }
-        if (Math.floor(t * 20) % 2 === 0) paintBlob(t); blob.rotation.y += dt * 0.12;
-        spinT = Math.max(0, spinT - dt); spin += ((spinT > 0 ? 1 : 0.18) - spin) * (1 - Math.exp(-dt * 1.5));
-        if (rr[0]) { rr[0].rotation.z += dt * 0.5 * (0.4 + spin * 2.2); rr[1] && (rr[1].rotation.x += dt * 0.42 * (0.4 + spin * 2.4)); rr[2] && (rr[2].rotation.y += dt * 0.6 * (0.4 + spin * 2.6)); }
-        if (orb) { orb.rotation.y += dt * 0.4; orb.position.y = 0.04 * Math.sin(t * 1.2); const s = 1 + spin * 0.12; orb.scale.setScalar(s); }
+        // 減少動態效果：流體與鉻環平常不動，碰了才動一下
+        if (calm) { if (amp > 0.01 || ripple.length || !blob.userData.posed) { blob.userData.posed = 1; paintBlob(t); } } else { if (Math.floor(t * 20) % 2 === 0) paintBlob(t); blob.rotation.y += dt * 0.12; }
+        spinT = Math.max(0, spinT - dt); spin += ((spinT > 0 ? 1 : calm ? 0 : 0.18) - spin) * (1 - Math.exp(-dt * 1.5)); const ds = calm ? dt * Math.min(1, spin * 4) : dt;
+        if (rr[0]) { rr[0].rotation.z += ds * 0.5 * (0.4 + spin * 2.2); rr[1] && (rr[1].rotation.x += ds * 0.42 * (0.4 + spin * 2.4)); rr[2] && (rr[2].rotation.y += ds * 0.6 * (0.4 + spin * 2.6)); }
+        if (orb) { orb.rotation.y += ds * 0.4; orb.position.y = 0.04 * Math.sin(t * 1.2); const s = 1 + spin * 0.12; orb.scale.setScalar(s); }
         if (sc.mdl) sc.mdl.position.y = 0.05 * Math.sin(t * 0.9);
         beamT = Math.max(0, beamT - dt); beamK += ((beamT > 0 ? 1 : 0) - beamK) * (1 - Math.exp(-dt * 3));
         beams.visible = beamK > 0.01; bm.forEach((b) => { b.m.material.opacity = 0.55 * beamK; b.piv.rotation.z = beamAng * 0.0 + (b.k - 3) * 0.045; b.piv.rotation.y = beamAng + Math.sin(t * 0.5) * 0.1; });
@@ -218,6 +224,7 @@ export default {
   shake: { say: '搖出了幾顆彩色泡泡', make: (W, T) => new T.Mesh(new T.SphereGeometry(0.075, 20, 14), W.mat.pearl({ color: '#ffe0f4' })) },
   camera: {
     fov: 44, minDist: 6.5, maxDist: 40, homeDist: 27,
+    view: { az: -32, pol: 54 }, fit: { width: 0.84 },   // 預設視角：從左前看，後牆大拱窗與懸浮圓台在正中，流體雕塑在右
     home: { pos: [10.5, 21, 15.2], look: [0, 0.8, -0.2], fov: 44 },
     deco: { pos: [4.5, 23.4, 18.1], look: [0.1, 0.2, 4.2] },
     bounds: { min: [-4, 0, -3.6], max: [4, 2.6, 3.6] },

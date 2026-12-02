@@ -11,7 +11,7 @@
      levelAt(x,z) → 地面高度（錯層／平台；不給＝全部 0）, 第五面牆可以用 shell.walls 再加一筆（n＝朝外的法線，鏡頭轉到那一側就降下）,
      outside(env) → { update(dt,t,live,wx), fogColor, dispose }（窗外）, setup(env) → { update, audio, onQuality, applyExtra, dispose, … }（專屬互動）, act{id: async (f, env)} }
    env＝給 cfg 各 hook 用的工具箱（見 build() 結尾）。 */
-import { loadModel, createBaker, shadowLite as shadowOne } from './space-merge.js';
+import { loadModel, createBaker, shadowLite as shadowOne, occupancy, mergeBoxes } from './space-merge.js';
 const PI = Math.PI, FOLD_WALL = new Set(['wax', 'paper']), FOLD_DECO = new Set(['leather', 'paper', 'wax']), FOLD_FURN = new Set(['concrete', 'brass', 'brushedMetal']);
 
 /** 預設家具（與深海夢遊同樣的十六個位置）；房間用 cfg.names／tips／home／drop 與 heroes 改。 */
@@ -29,7 +29,7 @@ const D0 = [
   { id: 'easel', glb: 'easel', name: '畫架', kind: 'floor', fp: [1.0, 0.9], home: { x: -2.0, z: 1.5, ry: 0.5 }, app: { label: '繪畫工作室', soon: '畫架上的畫布會展開，之後可以在這裡畫畫、存進相簿。' }, tip: '畫布展開。繪畫工作室準備中。', focus: 6.5 },
   { id: 'mailbox', glb: 'mailbox', name: '郵筒', kind: 'floor', fp: [0.5, 0.5], home: { x: -3.42, z: 0.0, ry: PI / 2 }, app: { href: 'Letters.dc.html', label: '信件與通知' }, tip: '旗子升起、信封彈出來。', focus: 6 },
   { id: 'toybox', glb: 'toybox', name: '玩具箱', kind: 'floor', fp: [0.95, 0.62], home: { x: -0.9, z: 2.2, ry: 0.2 }, app: { label: 'ASMR 解壓', soon: '打開箱蓋，玩具會一個一個彈出來。ASMR 解壓正在準備，之後從這裡進入。' }, tip: '箱蓋掀開，玩具彈出。ASMR 解壓準備中。', focus: 6 },
-  { id: 'petbed', glb: 'petbed', name: '寵物窩', kind: 'floor', fp: [1.2, 1.2], home: { x: 0.5, z: 1.85, ry: -0.3 }, app: { href: 'Pet.html', label: '寵物小屋' }, tip: '蓋子打開，寵物探出頭。', focus: 6 },
+  { id: 'petbed', glb: 'petbed', name: '寵物窩', kind: 'floor', fp: [1.2, 1.64], shift: [0, 0, -0.26], home: { x: 0.5, z: 1.85, ry: -0.3 }, app: { href: 'Pet.html', label: '寵物小屋' }, tip: '蓋子打開，寵物探出頭。', focus: 6 },
   { id: 'cstool', glb: 'stool', name: '底座圓凳', kind: 'floor', fp: [0.7, 0.7], scale: 1.4, home: { x: 0.9, z: 0.35, ry: 0 }, tip: '放水晶球的圓凳。', top: { r: 0.3, y: 0.66 } }
 ];
 const S0 = [
@@ -97,7 +97,8 @@ export async function buildRoom(ctx, cfg) {
     m.traverse((o) => { if (o.isMesh) { o.userData.noPick = true; if (o.material && (o.material.transmission > 0 || o.material.transparent)) o.castShadow = false; if (!keepArch.has(o.userData.mn) && !/door/i.test(o.name + (o.parent ? o.parent.name : ''))) detail.push(o); } });
     const w = { group: g, n: [n[0], n[1], 0.1], id, mdl: m, detail }; walls.push(w); return w;
   }
-  const SH = cfg.shell, statics = []; let wl = null;
+  const SH = cfg.shell, statics = []; let wl = null, occGrid = null, staticsRaw = null;
+  const BOUNDS = cfg.bounds || { minX: -3.58, maxX: 3.58, minZ: -2.88, maxZ: 2.88 }, level = (x, z) => (cfg.levelAt ? cfg.levelAt(x, z) : 0);
   let floor, rug;
   if (SH) {   // 房間自己的建築：牆、地板、地毯與預先合併的靜態擺設（Blender 腳本 tools/blender/space/<房間>/arch.py）
     for (const w of SH.walls) { const x = await wall(w.glb, w.pos, w.ry, w.n, w.id); if (w.id === (SH.door && SH.door.wall)) wl = x; if (w.nz != null) x.n[2] = w.nz; }
@@ -107,6 +108,7 @@ export async function buildRoom(ctx, cfg) {
     rug = SH.rug ? await ld(SH.rug, wallCache, false) : new T.Group(); rug.position.set(...(SH.rugAt || [0, 0.012, 0])); if (SH.rugRy) rug.rotation.y = SH.rugRy; ground.add(rug);
     for (const s of SH.statics || []) { const m = await ld(s.glb, wallCache, false); if (s.pos) m.position.set(...s.pos); if (s.ry) m.rotation.y = s.ry; ground.add(m); statics.push(m); }
     ground.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.userData.noPick = true; o.castShadow = false; } });
+    staticsRaw = statics.map((m) => m.clone(true));   // 合併之後就分不出哪些是擺設了：先留一份（幾何共用），家具都建好之後拿來量「哪些地板被擺設佔住」
     baker.bake(ground, { noMerge: NO_MERGE, keep: keepArch, scope: 'arch', foldKinds: FOLD_DECO, deep: true });
     floor = ground;
   } else {
@@ -121,19 +123,22 @@ export async function buildRoom(ctx, cfg) {
   const roof = new T.Group(); roof.position.y = 3.2; roof.visible = false; roof.userData.noPick = true; arch.add(roof);
   if (cfg.roofGable) {   // 山形屋頂（閣樓小屋）：兩片斜玻璃＋脊樑與簷樑
     const g = cfg.roofGable, tint = new T.Color(cfg.roofTint || '#e8f0ff'), ang = Math.atan2(g.ridge - g.eave, g.half), L = Math.hypot(g.half, g.ridge - g.eave), yc = (g.ridge + g.eave) / 2 - 3.2;
-    const gm = new T.MeshPhysicalMaterial({ color: tint, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.22, envMapIntensity: 1.6, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false, side: T.DoubleSide });
+    const gm = new T.MeshPhysicalMaterial({ color: tint, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.22, envMapIntensity: 1.6, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false, side: T.DoubleSide, forceSinglePass: true });
     const rib = new T.MeshStandardMaterial({ color: cfg.roofRib || '#d9b86a', metalness: 0.5, roughness: 0.35, emissive: new T.Color(cfg.roofRib || '#d9b86a'), emissiveIntensity: 0.3 });
-    for (const sd of [-1, 1]) { const p = new T.Mesh(new T.BoxGeometry(L, 0.03, 6.4), gm); p.position.set(sd * g.half / 2, yc, 0); p.rotation.z = -sd * ang; p.userData.noPick = true; p.renderOrder = 4; roof.add(p);
-      for (const zz of [-3.2, 3.2, 0]) { const b = new T.Mesh(new T.BoxGeometry(L, 0.06, 0.06), rib); b.position.set(sd * g.half / 2, yc + 0.03, zz); b.rotation.z = -sd * ang; b.userData.noPick = true; roof.add(b); }
-      const eb = new T.Mesh(new T.BoxGeometry(0.06, 0.06, 6.4), rib); eb.position.set(sd * g.half, g.eave - 3.2, 0); eb.userData.noPick = true; roof.add(eb); }
-    const rb = new T.Mesh(new T.BoxGeometry(0.1, 0.1, 6.4), rib); rb.position.set(0, g.ridge - 3.2, 0); rb.userData.noPick = true; roof.add(rb);
+    const panes = [], bars = [];   // 兩片玻璃一個 mesh、所有樑一個 mesh：開屋頂只多 2 個 draw call
+    for (const sd of [-1, 1]) { panes.push({ size: [L, 0.03, 6.4], pos: [sd * g.half / 2, yc, 0], rz: -sd * ang });
+      for (const zz of [-3.2, 3.2, 0]) bars.push({ size: [L, 0.06, 0.06], pos: [sd * g.half / 2, yc + 0.03, zz], rz: -sd * ang });
+      bars.push({ size: [0.06, 0.06, 6.4], pos: [sd * g.half, g.eave - 3.2, 0] }); }
+    bars.push({ size: [0.1, 0.1, 6.4], pos: [0, g.ridge - 3.2, 0] });
+    const pm = mergeBoxes(T, panes, gm); pm.renderOrder = 4; roof.add(pm, mergeBoxes(T, bars, rib));
   } else { // 透明屋頂：半透明玻璃面板＋細銅框＋邊緣亮線，正中一道脊樑
     const tint = new T.Color(cfg.roofTint || '#e8f0ff');
-    const gl = new T.Mesh(new T.BoxGeometry(7.6, 0.03, 6.3), new T.MeshPhysicalMaterial({ color: tint, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.2, envMapIntensity: 1.6, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false, side: T.DoubleSide })); gl.userData.noPick = true; gl.renderOrder = 4; roof.add(gl);
+    const gl = new T.Mesh(new T.BoxGeometry(7.6, 0.03, 6.3), new T.MeshPhysicalMaterial({ color: tint, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.2, envMapIntensity: 1.6, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false, side: T.DoubleSide, forceSinglePass: true })); gl.userData.noPick = true; gl.renderOrder = 4; roof.add(gl);
     const rib = new T.MeshStandardMaterial({ color: cfg.roofRib || '#d9b86a', metalness: 0.5, roughness: 0.35, emissive: new T.Color(cfg.roofRib || '#d9b86a'), emissiveIntensity: 0.3 });
-    const bar = (w, h, d, x, z) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), rib); b.position.set(x, 0.03, z); b.userData.noPick = true; roof.add(b); };
+    const bars = [], bar = (w, h, d, x, z) => bars.push({ size: [w, h, d], pos: [x, 0.03, z] });
     bar(7.7, 0.06, 0.06, 0, 3.15); bar(7.7, 0.06, 0.06, 0, -3.15); bar(0.06, 0.06, 6.3, 3.8, 0); bar(0.06, 0.06, 6.3, -3.8, 0);
-    bar(0.04, 0.05, 6.3, 0, 0); bar(7.6, 0.04, 0.04, 0, 0); bar(0.03, 0.04, 6.3, -1.9, 0); bar(0.03, 0.04, 6.3, 1.9, 0); }
+    bar(0.04, 0.05, 6.3, 0, 0); bar(7.6, 0.04, 0.04, 0, 0); bar(0.03, 0.04, 6.3, -1.9, 0); bar(0.03, 0.04, 6.3, 1.9, 0);
+    roof.add(mergeBoxes(T, bars, rib)); }   // 樑併成一個 mesh
   if (cfg.dust !== false) { const dz = W3D.fx.dust(Math.round(120 * Math.max(0.5, Q.density)), [7, 3.4, 5.8], Object.assign({ color: '#fff', size: 0.03, opacity: 0.4 }, cfg.dust || {})); dz.position.set(0, 1.7, 0); dz.userData.noPick = true; root.add(dz); }
   tr('arch');
 
@@ -146,12 +151,14 @@ export async function buildRoom(ctx, cfg) {
     if (k != null && k !== 1) { o.scale = (d.scale || 1) * k; if (d.fp) o.fp = [d.fp[0] * k, d.fp[1] * k]; if (d.top) o.top = Object.assign({}, d.top, { y: d.top.y * k }); }
     return o;
   };
-  const level = (x, z) => (cfg.levelAt ? cfg.levelAt(x, z) : 0);
   const drop = new Set(cfg.drop || []);
   const D = D0.filter((d) => !drop.has(d.id)).map(merge).concat((cfg.heroes || []).map(merge)), S = S0.filter((d) => !drop.has(d.id)).map(merge).concat((cfg.surfaces || []).map(merge));
   const resolve = (d) => { if (!d.on) return d.home; const p = byId[d.on]; const pr = p.home, ps = (p.def && p.def.scale) || 1; const o = rel(pr, d.at[0] * (p.kScale || 1), 0, d.at[2] * (p.kScale || 1)); return { x: o.x, z: o.z, y: (p.topY || 0) + level(pr.x, pr.z) + (d.lift || 0), ry: (pr.ry || 0) + d.ry, on: d.on }; };
+  const skipped = [];   // 沒載到的家具（網路不穩）：跳過那一件，房間照開
   for (const d of D) {
-    const g = new T.Group(); g.name = 'f:' + d.id; const m = await ld(d.glb, null, true, { tint: cfg.tint && cfg.tint[d.id] }); g.add(m); g.scale.setScalar(d.scale || 1); root.add(g);
+    let m; try { m = await ld(d.glb, null, true, { tint: cfg.tint && cfg.tint[d.id] }); } catch (e) { console.warn('[space] 家具沒載到', d.id, e); skipped.push(d.id); continue; }
+    const g = new T.Group(); g.name = 'f:' + d.id; g.add(m); g.scale.setScalar(d.scale || 1); root.add(g);
+    if (d.shift) m.position.set(...d.shift);   // 模型的中心不在原點（寵物窩後半的小屋）：移到佔地的正中央，才不會伸進牆裡
     const f = { id: d.id, name: d.name, kind: d.kind, fixed: !!d.fixed, group: g, footprint: d.fp, home: d.home, app: d.app, tip: d.tip, focusDist: d.focus, mdl: m, def: d, kScale: (cfg.scale && cfg.scale[d.id]) || 1 };
     if (d.top) {
       const geo = d.top.r ? new T.CircleGeometry(d.top.r, 20) : new T.PlaneGeometry(d.top.w, d.top.d);
@@ -160,7 +167,9 @@ export async function buildRoom(ctx, cfg) {
     byId[d.id] = f; fu.push(f);
   }
   for (const d of S) {
-    const g = new T.Group(); g.name = 'f:' + d.id; const m = await ld(d.glb, null, true, { tint: cfg.tint && cfg.tint[d.id], bake: { flat: true } }); g.add(m); g.scale.setScalar(d.scale); root.add(g);
+    if (d.on && !byId[d.on]) { skipped.push(d.id); continue; }
+    let m; try { m = await ld(d.glb, null, true, { tint: cfg.tint && cfg.tint[d.id], bake: { flat: true } }); } catch (e) { console.warn('[space] 小物沒載到', d.id, e); skipped.push(d.id); continue; }
+    const g = new T.Group(); g.name = 'f:' + d.id; g.add(m); g.scale.setScalar(d.scale); root.add(g);
     const f = { id: d.id, name: d.name, kind: 'surface', group: g, footprint: [0.4 * d.scale / 2.4, 0.4 * d.scale / 2.4], home: null, app: d.app, tip: d.tip, focusDist: d.focus, mdl: m, def: d };
     f.home = resolve(d); byId[d.id] = f; fu.push(f);
     m.traverse((o) => { if (o.isMesh && o.userData.screen) o.userData.sup = true; });
@@ -168,7 +177,7 @@ export async function buildRoom(ctx, cfg) {
   fu.forEach((f) => { if (f.kind === 'surface') { f.group.traverse((o) => { if (o.isMesh) o.castShadow = false; }); f.home = resolve(f.def); } });
   walls.forEach((w) => w.mdl.traverse((o) => { if (o.isMesh) o.castShadow = false; }));
   rug.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-  const shadowLite = (list) => shadowOne(T, list, NO_MERGE); W3D.shadowLite = shadowLite; shadowLite(fu);   // 陰影：每件大家具只留一個投影的 mesh
+  const shadowLite = (list) => shadowOne(T, list, NO_MERGE); shadowLite(fu);   // 陰影：每件大家具只留一個投影的 mesh（整間房最多 8 個）
   tr('furniture');
 
   // —— 固定物：窗、門 —— //
@@ -181,6 +190,10 @@ export async function buildRoom(ctx, cfg) {
   fu.push({ id: 'door', name: '門', kind: 'fixed', fixed: true, group: doorG, footprint: [0, 0], home: { x: 0, y: 0, z: 0, ry: 0 }, tip: '點一下，去別的主題房間。', focusDist: 8,
     act: async () => { if (doorLeaf) { tw(doorLeaf.rotation, { y: 1.5 }, 700, { ease: 'out' }); audio && audio.sfx('door'); await sleep(750); } ctx.openRooms && ctx.openRooms(); if (doorLeaf) setTimeout(() => tw(doorLeaf.rotation, { y: 0 }, 600, { ease: 'out' }), 1400); return false; } });
   fu.forEach((f) => { byId[f.id] = f; });
+  if (staticsRaw && staticsRaw.length) {
+    const rects = fu.filter((f) => f.kind === 'floor' && f.home).map((f) => { const w = f.footprint[0] / 2, d = f.footprint[1] / 2, c = Math.abs(Math.cos(f.home.ry || 0)), sn = Math.abs(Math.sin(f.home.ry || 0)); return { x: f.home.x, z: f.home.z, hx: c * w + sn * d, hz: sn * w + c * d }; });
+    try { occGrid = occupancy(T, staticsRaw, BOUNDS, rects, { level }); } catch (e) { occGrid = null; } staticsRaw = null;
+  }
 
   // —— 螢幕 —— //
   const scrOn = {};
@@ -205,9 +218,9 @@ export async function buildRoom(ctx, cfg) {
   }
   function stepPuffs(dt) { for (let i = puffs.length - 1; i >= 0; i--) { const p = puffs[i]; p.t += dt; if (p.t < 0) continue; const k = p.t / p.life; if (k >= 1) { dust.remove(p.sp); p.sp.material.dispose(); puffs.splice(i, 1); continue; } p.sp.position.y += dt * p.rise / p.life; p.sp.position.x += p.x * dt; p.sp.position.z += p.z * dt; p.sp.scale.setScalar(p.size * (0.4 + k * 1.1)); p.sp.material.opacity = Math.sin(k * PI) * 0.5; } }
   const wp = (f, ox = 0, oy = 0, oz = 0) => f.group.localToWorld(new T.Vector3(ox, oy, oz));
-  let aw = 1, night = 0, wxs = null, roofOn = false, vanBoost = 0;
+  let aw = 1, night = 0, wxs = null, roofOn = false, vanBoost = 0, calm = false;
   const mats2 = { paper: () => W3D.mat.paper({ color: '#fffdf2' }) };
-  const env = { ctx, W3D, T, root, stage, rs, audio, level, baker, tw, sleep, node, pop, puff, wp, puffs, dotTex, dust, screens, screenOn, scrOn, L, pts, lightBase, fu, byId, ld, table, arch, walls, floor, rug, roof, cfg, say: ctx.say, stat: ctx.stat, focusOn: ctx.focusOn, outside, base: BASE, get aw() { return aw; }, get night() { return night; }, get wx() { return wxs; }, vanBoost: (v) => { vanBoost = v; } };
+  const env = { ctx, W3D, T, root, stage, rs, audio, level, baker, tw, sleep, node, pop, puff, wp, puffs, dotTex, dust, screens, screenOn, scrOn, L, pts, lightBase, fu, byId, ld, table, arch, walls, floor, rug, roof, cfg, say: ctx.say, stat: ctx.stat, focusOn: ctx.focusOn, outside, base: BASE, get aw() { return aw; }, get night() { return night; }, get wx() { return wxs; }, get calm() { return calm; }, vanBoost: (v) => { vanBoost = v; } };
 
   // —— 各家具的互動動畫（節點名稱由 furn.py 決定） —— //
   const ACT = {
@@ -275,10 +288,10 @@ export async function buildRoom(ctx, cfg) {
     baker.bake(g, { flat: true });   // 身體＋耳朵、眼睛＋腮紅烘成一個 mesh
       g.scale.setScalar(1.3); g.visible = false; let petCast = false; g.traverse((o) => { o.userData.noPick = true; if (o.isMesh) { o.castShadow = !petCast; petCast = true; } }); root.add(g);
     petObj = { g, tx: 0, tz: 0, walking: false, name: pd.name || '寵物', phase: 0 };
-    { const bh = byId.petbed.home; g.position.set(bh.x + 0.1, level(bh.x + 0.1, bh.z + 0.95), bh.z + 0.95); g.visible = true; }
+    { const bh = byId.petbed.home; g.position.set(bh.x + 0.1, level(bh.x + 0.1, bh.z + 0.72), bh.z + 0.72); g.visible = true; }
   }
   function showPet(f) {
-    if (!petObj) return; const g = petObj.g; const p = f.group.localToWorld(new T.Vector3(0, 0.15, 0.1)); g.position.copy(p); g.visible = true; g.scale.setScalar(0.01);
+    if (!petObj) return; const g = petObj.g; const p = f.group.localToWorld(new T.Vector3(0, 0.15, -0.16)); g.position.copy(p); g.visible = true; g.scale.setScalar(0.01);
     tw(g.scale, 1.3, 450, { ease: 'outBack' }); tw(g.position, [p.x, p.y + 0.6, p.z + 0.2], 320, { ease: 'out' }).then(() => tw(g.position, [p.x, p.y + 0.12, p.z + 0.5], 380, { ease: 'in' }));
   }
   function stepPet(dt, t) {
@@ -319,6 +332,7 @@ export async function buildRoom(ctx, cfg) {
 
   // —— 日夜・天氣 —— //
   const emis = []; fu.forEach((f) => { f.group.traverse((o) => { if (o.isMesh && o.userData.mn && /^emissive_/.test(o.userData.mn)) emis.push(o); }); });
+  emis.forEach((o) => { if (o.material && o.material.emissiveIntensity != null) { const u = o.material.userData; if (u.ei0 == null) u.ei0 = o.material.emissiveIntensity; o.userData.ei0 = u.ei0; } });   // 原始亮度現在就記（同一支材質好幾件家具共用，等 update 才記會連乘成 0）
   const tmpC = new T.Color(), fogC = new T.Color(), fogN = new T.Color(FG.night), fogD = new T.Color(FG.day);
   const sunDay = new T.Color(LC.sunDay || '#ffffff'), sunNight = new T.Color(LC.sunNight || '#7c93ff');
   function update(dt, t, live, wx) {
@@ -334,10 +348,12 @@ export async function buildRoom(ctx, cfg) {
     stage.exposure = ((cfg.exposure || 1.1) - night * (cfg.exposureNight == null ? 0.2 : cfg.exposureNight)) * (0.8 + 0.2 * aw) * (1 - d * 0.1);
     if (fog) { fogC.copy(fogD).lerp(fogN, night); if (outside && outside.fogColor) fogC.copy(outside.fogColor); fog.color.copy(fogC); fog.density = (FG.d + night * (FG.dn - FG.d) + wx.fog * 0.03) * (0.6 + 0.4 * aw); }
     emis.forEach((o) => { if (o.material && o.material.emissiveIntensity != null) { if (o.userData.ei0 == null) o.userData.ei0 = o.material.emissiveIntensity; o.material.emissiveIntensity = o.userData.ei0 * (0.7 + night * 1.0) * aw; } });
-    outside && outside.update && outside.update(dt, t, live, wx, aw);
-    stepScreens(dt, t); stepPuffs(dt); stepBall(dt); stepPet(dt, t);
-    extra.update && extra.update(dt, t, live, wx, aw, night);
-    const rf = byId.radio; if (rf && audio && audio.radioOn && !rf.dragging && !(cfg.noRadioShake)) rf.group.position.y = (rf.home.y || 0) + Math.abs(Math.sin(t * 9)) * 0.006;
+    // 減少動態效果（live.calm）：持續的擺動、漂浮、閃爍停在靜止姿勢——給房間的時間凍結在 0、窗外不前進；使用者觸發的互動（dt）照常
+    calm = !!live.calm; const ta = calm ? 0 : t;
+    outside && outside.update && outside.update(calm ? 0 : dt, ta, live, wx, aw);
+    stepScreens(dt, t); stepPuffs(dt); stepBall(dt); stepPet(dt, ta);
+    extra.update && extra.update(dt, ta, live, wx, aw, night, calm);
+    const rf = byId.radio; if (rf && audio && audio.radioOn && !calm && !rf.dragging && !(cfg.noRadioShake)) rf.group.position.y = (rf.home.y || 0) + Math.abs(Math.sin(t * 9)) * 0.006;
     if (screens.phone && !scrOn.phone && frameMin !== (new Date().getMinutes())) { frameMin = new Date().getMinutes(); screens.phone.redraw(t); }
   }
   let frameMin = -1;
@@ -358,7 +374,11 @@ export async function buildRoom(ctx, cfg) {
   }
 
   const room = {
-    furniture: fu, walls, supports: supportsAll, floor: floorPick, bounds: cfg.bounds || { minX: -3.58, maxX: 3.58, minZ: -2.88, maxZ: 2.88 },
+    furniture: fu, walls, supports: supportsAll, floor: floorPick, bounds: BOUNDS, skipped,
+    /** 這個位置能不能放（房間自己的障礙）：平台邊緣／隔屏（cfg.blockAt）＋落地的靜態擺設。 */
+    blockAt(x, z, hx, hz, f) { return !!((cfg.blockAt && cfg.blockAt(x, z, hx, hz, f)) || (occGrid && occGrid.hit(x, z, hx, hz))); },
+    /** 混搭擺件進房：依材質家族合併（不留會動的零件），陰影重新分配（整間房仍最多 8 個投影物）。 */
+    adopt(f, model, all) { baker.bake(model, { scope: 'furn', foldKinds: FOLD_FURN, deep: true }); model.traverse((o) => { if (o.isMesh) o.userData.fidRoot = f.id; }); shadowLite(all || fu); },
     decor: cfg.decor, update, applyDecor, reveal,
     awake(v) { aw = v; extra.awake && extra.awake(v); },
     setNight() { }, setWeather(name, quiet) { extra.setWeather && extra.setWeather(name, quiet); outside && outside.setWeather && outside.setWeather(name, quiet); },

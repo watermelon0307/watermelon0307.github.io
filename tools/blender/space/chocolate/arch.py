@@ -489,4 +489,8 @@ ASSETS = {
     'floor': ('floor', build_floor), 'rug': ('rug', build_rug), 'deco': ('deco', build_deco),
 }
 if __name__ == '__main__':
-    sys.exit(1 if B.run(ASSETS, OUT, sys.argv[1:]) else 0)
+    rc = 1 if B.run(ASSETS, OUT, sys.argv[1:]) else 0
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+    import quantize                      # 建完直接量化（檔案約剩一半），並把 report.json 的大小改成量化後的
+    quantize.after_build(OUT)
+    sys.exit(rc)

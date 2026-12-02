@@ -124,9 +124,34 @@ def quantize(path, room):
     js['accessors'], js['bufferViews'] = nacc, nviews
     js['buffers'] = [{'byteLength': len(nbin)}]
     js.setdefault('extras', {})['wq'] = 1
-    used = set(js.get('extensionsUsed', [])) | {'KHR_mesh_quantization'}
-    js['extensionsUsed'] = sorted(used)
+    # 不宣告 KHR_mesh_quantization：這裡的佈局不是標準的（還原參數在 extras.wq、int16 的 VEC3 每頂點 6 位元組），宣告了別的檢視器反而會誤判
     return write_glb(path, js, nbin)
+
+
+def after_build(out_dir):
+    """各房間 build.py／arch.py 建完模型後呼叫：把 out_dir 裡還沒量化的 GLB 量化，並把 report.json 裡每個檔案的大小改成量化後的實際大小。"""
+    room = os.path.basename(os.path.normpath(out_dir))
+    done = 0
+    for f in sorted(glob.glob(os.path.join(out_dir, '*.glb'))):
+        if quantize(f, room) is not None:
+            done += 1
+    rp = os.path.join(out_dir, 'report.json')
+    if os.path.exists(rp):
+        try:
+            rep = json.load(open(rp, encoding='utf-8'))
+            for name, e in rep.items():
+                f = os.path.join(out_dir, name + '.glb')
+                if isinstance(e, dict) and os.path.exists(f):
+                    g = e.setdefault('glb', {})
+                    if isinstance(g, dict):
+                        g['bytes'] = os.path.getsize(f)
+                        g['kb'] = round(os.path.getsize(f) / 1024, 1)
+                        g['quantized'] = True
+            json.dump(rep, open(rp, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        except Exception as ex:   # 報告壞了不影響模型
+            print('report.json 沒更新：', ex)
+    print('量化：%s 這次處理 %d 個檔案' % (room, done))
+    return done
 
 
 def main(argv):

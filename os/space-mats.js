@@ -22,7 +22,7 @@ export function oceanTable(W3D) {
     brass: () => W3D.mat.gold({ color: '#e3c487' }),
     blackStone_navy: { color: '#0e2140', polish: 0.5, repeat: [4, 4] },
     marble_floor: () => { const pt = TX.pearlTiles(T, W3D); return new T.MeshPhysicalMaterial({ color: '#cfe6f6', map: pt.map, bumpMap: pt.bump, bumpScale: 1.2, roughness: 0.28, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.12, iridescence: 1, iridescenceIOR: 1.45, iridescenceThicknessMinimum: 200, iridescenceThicknessMaximum: 520, envMapIntensity: 1.3 }); },
-    art_rug_wave: () => new T.MeshStandardMaterial({ map: TX.rugWave(T, W3D), roughness: 0.95 }),
+    art_rug_wave: () => new T.MeshStandardMaterial({ map: TX.rugWave(T, W3D), color: '#a9b8c8', roughness: 1, envMapIntensity: 0.3 }),   // 壓深一階、不反光：日間頂光下花紋才看得到
     pearl: {}, pearl_blue: { color: '#cfe3ff' }, pearl_inlay: { color: '#f2f6ff' },
     felt_sand: { color: '#e5d5b0', repeat: 5 }, felt_coral: { color: '#ff8e84', repeat: 5 },
     velvet_teal: { color: '#1b8a90', repeat: 5 }, velvet_coral: { color: '#f2766f', repeat: 5 },

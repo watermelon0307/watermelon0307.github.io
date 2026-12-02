@@ -188,6 +188,7 @@ export default {
   shake: { say: '搖出了幾顆巧克力球', make: (W, T) => new T.Mesh(new T.SphereGeometry(0.07, 16, 12), W.mat.lacquer({ color: '#4a2412' })) },
   camera: {
     fov: 44, minDist: 6.5, maxDist: 40, homeDist: 27,
+    view: { az: 36, pol: 53 }, fit: { width: 0.84 },   // 預設視角：從右前看，後牆的信件格與櫃台、左牆的遮陽篷都入鏡
     home: { pos: [10.5, 21, 15.2], look: [0, 0.8, -0.2], fov: 44 },
     deco: { pos: [4.5, 23.4, 18.1], look: [0.1, 0.2, 4.2] },
     bounds: { min: [-4, 0, -3.6], max: [4, 2.6, 3.6] },

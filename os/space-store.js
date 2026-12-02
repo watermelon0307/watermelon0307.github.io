@@ -12,7 +12,7 @@ let state = null, timer = 0;
 function read() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (s && typeof s === 'object') return Object.assign({}, DEF, s, { rooms: s.rooms && typeof s.rooms === 'object' ? s.rooms : {} });
+    if (s && typeof s === 'object') return Object.assign({}, DEF, s, { rooms: s.rooms && typeof s.rooms === 'object' && !Array.isArray(s.rooms) ? s.rooms : {} });
   } catch (e) { /* 壞掉的存檔就當沒有 */ }
   return JSON.parse(JSON.stringify(DEF));
 }
@@ -25,7 +25,7 @@ export function save(now) {
 export function set(patch) { Object.assign(get(), patch); save(); return state; }
 export function roomState(id) {
   const s = get();
-  if (!s.rooms[id]) s.rooms[id] = { layout: {}, wall: '', floor: '', frame: '', light: true, fed: 0 };
+  if (!s.rooms[id] || typeof s.rooms[id] !== 'object') s.rooms[id] = { layout: {}, wall: '', floor: '', frame: '', light: true, fed: 0 };
   return s.rooms[id];
 }
 export function resetRoom(id) { get().rooms[id] = { layout: {}, wall: '', floor: '', frame: '', light: true, fed: 0 }; save(); return roomState(id); }

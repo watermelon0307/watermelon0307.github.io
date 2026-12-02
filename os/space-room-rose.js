@@ -47,11 +47,11 @@ const CFG = {
     floor: 'floor', rug: 'rug', rugAt: [0.05, 0.01, -0.15], statics: [{ glb: 'deco' }],
     window: { pos: [-0.9, 1.95, -2.9], size: [1.6, 1.9] }, door: { pos: [-3.66, 1.05, 0.9], size: [0.3, 2.2, 1.2], wall: 'left', leaf: 'SM_WallC_door' }
   },
-  env: 'candle', exposure: 1.32, exposureNight: 0.26, envIntensity: 0.85, envNight: 0.7, ringCol: '#ffd9a0', puffCol: '#ffd9b0', starCol: '#ffd9a0', mirrorGlow: '#ffe2c0',
+  env: 'candle', exposure: 1.62, exposureNight: 0.6, envIntensity: 1.1, envNight: 0.8, ringCol: '#ffd9a0', puffCol: '#ffd9b0', starCol: '#ffd9a0', mirrorGlow: '#ffe2c0',
   clothCols: ['#7a1230', '#1a1014', '#c9a24a', '#5a1d4a', '#b23a56', '#2a3a2c'], foodCols: ['#b23a56', '#f1e6d6', '#c9a24a', '#7a1230'],
   fog: { day: '#3a1018', night: '#0a0610', d: 0.011, dn: 0.008 },
   light: {
-    fill: 0.9, sun: 2.0, spot: 22, sunDay: '#ffc08e', sunNight: '#8a9cff', sunNightK: 0.35, fillNight: 0.6, nbDay: 1.2, nbNight: 1.6,
+    fill: 2.3, sun: 3.6, spot: 22, sunDay: '#ffb48a', sunNight: '#8a9cff', sunNightK: 0.15, fillNight: 0.9, nbDay: 0.75, nbNight: 1.05,   // 日間＝玫瑰色黃昏（窗光與天光為主）；夜間只留燭火與壁燈的光池
     fillCfg: { sky: '#8a3a56', ground: '#241016', intensity: 1.0 }, sunCfg: { color: '#ffc9a0', intensity: 2.0 }, spotCfg: { color: '#ffcf9a', intensity: 26, angle: 0.5 },
     points: {
       candle: { pos: [-1.7, 1.9, 0.45], color: '#ffa850', intensity: 9, distance: 7.5, base: 11 },
@@ -108,11 +108,11 @@ const CFG = {
   ],
   // 格局（夜宴沙龍）：玻璃薔薇在房間正中央的地毯上、吊燈正下方；茶几、留聲機與水晶球移到右側成一個角落；吧台貼著右牆
   home: { coffee: { x: 2.5, z: -0.72 }, cstool: { x: 2.1, z: 0.55 }, kitchen: { x: 3.18, z: 1.66, ry: -PI / 2 }, wardrobe: { x: -2.8, z: -2.67 },
-    toybox: { x: -1.6, z: 2.3, ry: 0.15 }, petbed: { x: 0.95, z: 2.15, ry: -0.2 }, easel: { x: -1.8, z: 1.5, ry: 0.35 } },
+    toybox: { x: -1.6, z: 2.3, ry: 0.15 }, petbed: { x: 0.95, z: 2.0, ry: -0.2 }, easel: { x: -1.8, z: 1.5, ry: 0.35 } },
   scale: { wardrobe: 1.05, sofa: 1.03, kitchen: 0.95, cabinet: 1.04 },
   drop: ['aquarium'],
   audioHero: 'candelabra',
-  async outside({ ctx, W3D, T }) {
+  async outside({ ctx, W3D, T, baker }) {
     const g = new T.Group(); g.name = 'outside'; g.userData.noPick = true; ctx.scene.add(g);
     const sky = makeSky(T, g, { day: ['#3a0f2e', '#a8324a', '#f2905c'], night: ['#03020a', '#120a1e', '#2a0f26'], stars: 1 });
     const halo = makeHalo(T, g, { inner: '#7a2a40', outer: '#12060c', radius: 46, y: -1.2 });
@@ -122,7 +122,7 @@ const CFG = {
         c.lineWidth = 2; for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12; c.beginPath(); c.moveTo(cx + Math.cos(a) * w * 0.36, cy + Math.sin(a) * w * 0.36); c.lineTo(cx + Math.cos(a) * w * 0.455, cy + Math.sin(a) * w * 0.455); c.stroke(); }
         c.fillStyle = 'rgba(214,173,82,.55)'; for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8; c.save(); c.translate(cx, cy); c.rotate(a); c.beginPath(); c.moveTo(w * 0.31, 0); c.lineTo(w * 0.36, 8); c.lineTo(w * 0.36, -8); c.fill(); c.restore(); }
         c.globalAlpha = 0.18; c.fillStyle = '#c8324e'; for (let k = 0; k < 90; k++) { const a = k * 2.4, rr = (k * 37 % 100) / 100 * w * 0.3 + 30; c.beginPath(); c.arc(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, 5 + k % 7, 0, 7); c.fill(); } c.globalAlpha = 1; }, { clamp: true });
-      const top = new T.Mesh(new T.CircleGeometry(6.88, 64), new T.MeshPhysicalMaterial({ map: tex, roughness: 0.32, metalness: 0.1, clearcoat: 0.8, clearcoatRoughness: 0.25 })); top.rotation.x = -Math.PI / 2; top.position.y = -0.345; top.userData.noPick = true; g.add(top); }
+      const top = new T.Mesh(new T.CircleGeometry(6.88, 64), new T.MeshPhysicalMaterial({ map: tex, roughness: 0.62, metalness: 0.05, clearcoat: 0.3, clearcoatRoughness: 0.5, envMapIntensity: 0.35 })); top.rotation.x = -Math.PI / 2; top.position.y = -0.345; top.userData.noPick = true; g.add(top); }
     const prim = new T.Mesh(new T.TorusGeometry(6.95, 0.05, 8, 96), W3D.mat.gold({ color: '#d6ad52' })); prim.rotation.x = Math.PI / 2; prim.position.y = -0.36; prim.userData.noPick = true; g.add(prim);
     const moon = glow(T, g, { pos: [-26, 34, -90], size: 36, color: '#ffe9c8', opacity: 0.9 }), moonDisc = new T.Mesh(new T.CircleGeometry(5.2, 40), new T.MeshBasicMaterial({ color: '#fff0d6', fog: false })); moonDisc.position.set(-26, 34, -89); moonDisc.lookAt(0, 0, 0); moonDisc.userData.noPick = true; g.add(moonDisc);
     // 哥德尖塔與山牆剪影
@@ -130,6 +130,7 @@ const CFG = {
     const dark = new T.MeshStandardMaterial({ color: '#0d060c', roughness: 1 });
     const towers = ring(T, g, spire, dark, 26, { r0: 34, r1: 64, y: -0.5, s0: 0.8, s1: 2.2, sy: 1.0, seed: 11 });
     const hall = ring(T, g, new T.BoxGeometry(5, 4, 3), dark, 14, { r0: 26, r1: 50, y: 1.2, s0: 0.8, s1: 2.0, seed: 5 });
+    if (baker) baker.flatten(g, [plinth, prim, towers, hall], { name: 'rose-outside', receive: false });   // 舞台底座、金邊、尖塔與山牆剪影都不會動：壓成一個 mesh（省 3 個 draw call）
     const petals = drift(T, g, { count: Math.round(70 * Math.max(0.5, W3D.Q.density)), box: [14, 9, 8], center: [-0.9, 0, -8], map: dotMap(T, 'petal'), color: '#c8324e', size: 0.2, fall: 0.5, sway: 0.9, opacity: 0.85, seed: 8 });
     const vs = vista(T, W3D, g, { size: [1024, 820], panels: [{ pos: [-0.9, 1.75, -3.55], w: 3.0, h: 2.4 }, { pos: [-4.2, 1.9, -1.6], ry: PI / 2, w: 3.0, h: 2.4 }], paintDay: (c, w, h) => spires(c, w, h, false), paintNight: (c, w, h) => spires(c, w, h, true) });
     const fogDay = new T.Color('#3a1018'), fogNight = new T.Color('#0a0610'), fc = new T.Color();
@@ -186,14 +187,14 @@ const CFG = {
     const sit = (k) => { if (cL) cL.scale.x = k; if (cR) cR.scale.x = k; };
     sit(drawn);
     // 長按資訊卡的「靠近看」
-    let shedT = 0, mood = null;
+    let shedT = 0, mood = null, cuShown = true; const backWall = (env.walls || []).find((w) => w.id === 'back');
     const moodC = { fill: new T.Color(), sun: new T.Color() };
     return {
-      update(dt, t, live, wx, aw, night) {
+      update(dt, t, live, wx, aw, night, calm) {
         bloomT += (bloom - bloomT) * (1 - Math.exp(-dt * 2.2)); if (Math.abs(bloomT - bloom) > 0.002 || !dome._b) { applyBloom(bloomT); dome._b = 1; }
         // 薔薇微微呼吸、花瓣
         if (layers[0]) layers.forEach((l, i) => { if (l) l.position.z = 0; });
-        shedT += dt; if (bloom && shedT > 5.5) { shedT = 0; shed(1); }
+        if (!calm) shedT += dt; if (bloom && shedT > 5.5) { shedT = 0; shed(1); }
         for (let i = fall.length - 1; i >= 0; i--) { const p = fall[i]; p.life += dt; const y = p.m.position.y; p.m.position.y = Math.max(p.y0, y - p.vy * dt); p.m.position.x += Math.sin(t * 2 + p.ph) * dt * 0.1; p.m.rotation.x += dt * 1.4; p.m.rotation.z += dt * 0.9; if (p.m.position.y <= p.y0 + 0.001) { p.vy = 0; if (p.life > 7) { root.remove(p.m); fall.splice(i, 1); } } }
         // 燭火
         let sum = 0; flames.forEach((f) => { f.on += (f.tgt - f.on) * (1 - Math.exp(-dt * 6)); const fl = 0.85 + 0.15 * Math.sin(t * 13 + f.ph) * Math.sin(t * 7.3 + f.ph * 2); f.sp.material.opacity = Math.min(1, f.on * 1.2); f.sp.scale.set(0.12 * f.on * (0.9 + fl * 0.2), 0.24 * f.on * fl, 1); f.sp.position.y = 0.06 * f.on; sum += f.on; });
@@ -201,13 +202,14 @@ const CFG = {
         // 唱片
         const on = audio && audio.radioOn; spin += ((on ? 3.6 : 0) - spin) * (1 - Math.exp(-dt * 2)); if (rec) rec.rotation.z += dt * spin;
         // 窗簾
+        if (backWall) cu.visible = cuShown && backWall.cur > 0.36;   // 後牆降下（鏡頭轉到背面）時窗簾與窗簾桿跟著收起，不留在半空
         drawn += (drawT - drawn) * (1 - Math.exp(-dt * 3.2)); sit(Math.max(0.05, drawn)); if (cL) cL.rotation.z = Math.sin(t * 0.6) * 0.004 * (1 - drawn * 0.5);
         if (mood) { L.fill.color.lerp(moodC.fill, 0.05); }
       },
-      pointK(k) { return k === 'candle' ? 0.1 + 0.9 * (pts.candle.userData.k || 0) * (0.93 + 0.07 * Math.sin(performance.now() / 90)) : k === 'dome' ? 0.5 + 0.5 * bloomT : 1; },
+      pointK(k) { return k === 'candle' ? 0.1 + 0.9 * (pts.candle.userData.k || 0) * (env.calm ? 1 : 0.93 + 0.07 * Math.sin(performance.now() / 90)) : k === 'dome' ? 0.5 + 0.5 * bloomT : 1; },
       applyExtra(rsx, quiet, m) { if (!m) return; mood = m; moodC.fill.set(m.fill); moodC.sun.set(m.sun); if (quiet) L.fill.color.copy(moodC.fill); env.L.sun.color.set(m.sun); },
       audio(a) { a.attach('hero', cand.group, {}); },
-      reveal(v) { cu.visible = v > 0.5; }
+      reveal(v) { cuShown = v > 0.5; cu.visible = cuShown && (!backWall || backWall.cur == null || backWall.cur > 0.36); }
     };
   }
 };
@@ -218,6 +220,7 @@ export default {
   env: 'candle', exposure: 1.05,
   camera: {
     fov: 44, minDist: 6.5, maxDist: 40, homeDist: 27,
+    view: { az: 26, pol: 58 }, fit: { width: 0.84 },   // 預設視角：放低，尖拱窗與正中央的玻璃薔薇是焦點
     home: { pos: [10.5, 21, 15.2], look: [0, 0.8, -0.2], fov: 44 },
     deco: { pos: [4.5, 23.4, 18.1], look: [0.1, 0.2, 4.2] },
     bounds: { min: [-4, 0, -3.6], max: [4, 2.6, 3.6] },
