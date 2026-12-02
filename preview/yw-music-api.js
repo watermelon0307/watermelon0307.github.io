@@ -42,43 +42,67 @@
   // 作曲的端點有的文件寫 /v1/music、有的寫 /v1/music/compose：先用上次成功的那個，404／405 就換另一個
   let musicPath = "/v1/music";
   const paths = () => [musicPath, musicPath === "/v1/music" ? "/v1/music/compose" : "/v1/music"];
-  /** 把 ElevenLabs 的錯誤分成白話的幾類。code：auth plan quota busy rejected invalid path server */
+  /** 把 ElevenLabs 的錯誤分成白話的幾類。code：auth perm plan quota busy rejected invalid path server
+      先看 detail.status（invalid_api_key、missing_permissions、quota_exceeded、bad_prompt…），訊息文字只當補充；
+      欄位名稱（composition_plan）不算「方案」，「character limit」（歌詞太長）不算額度。 */
   function classify(status, text) {
     let j = null; try { j = JSON.parse(text); } catch (e) { j = null; }
     const det = j && (j.detail != null ? j.detail : j);
-    let msg = "";
+    let msg = "", st = "";
     if (typeof det === "string") msg = det;
     else if (Array.isArray(det)) msg = det.map((x) => (x && (x.msg || x.message)) || "").filter(Boolean).join("; ");
-    else if (det && typeof det === "object") msg = [det.status, det.message || det.msg].filter(Boolean).join(": ");
-    if (!msg) msg = String(text || "").slice(0, 200);
-    const s = msg.toLowerCase();
-    const quota = /quota|credit|insufficient|character limit|exceeds your/.test(s);
-    const plan = /plan|subscri|tier|upgrade|paid|not available for your|only available/.test(s);
-    const reject = /copyright|copyrighted|artist|protected|trademark|bad_prompt|bad_composition|harmful|policy|terms of service|violat|not allowed|guideline|inappropriate|moderation/.test(s);
+    else if (det && typeof det === "object") { st = String(det.status || det.code || det.type || ""); msg = String(det.message || det.msg || ""); }
+    if (!msg && !st) msg = String(text || "").slice(0, 200);
+    const s = (st + " " + msg).toLowerCase().replace(/composition[_ .]?plans?|plan_id|planned/g, " ");
+    const keyBad = /invalid_api_key|invalid api key|api key (?:is )?invalid|invalid_key/.test(s);
+    const perm = /missing_permission|permission|not have access|no access|access_denied|access denied/.test(s);
+    const quota = /quota|\bcredits?\b|insufficient_|insufficient credit|exceeds your/.test(s);
+    const plan = /\b(?:plan|tier|subscription|subscribe|upgrade|paid)\b|payment_required|not available (?:on|for) your|only available/.test(s);
+    const reject = /copyright|\bartists?\b|protected|trademark|bad_prompt|bad_composition|harmful|\bpolicy\b|terms of service|violat|guideline|inappropriate|moderation|prompt_suggestion/.test(s);
     let code = "server";
-    if (status === 401) code = quota ? "quota" : "auth";
+    if (status === 401) code = quota ? "quota" : keyBad ? "auth" : perm || plan ? "perm" : "auth";
     else if (status === 402) code = quota ? "quota" : "plan";
-    else if (status === 403) code = quota ? "quota" : plan ? "plan" : "auth";
+    else if (status === 403) code = quota ? "quota" : plan ? "plan" : "perm";
     else if (status === 429) code = quota ? "quota" : "busy";
     else if (status === 404 || status === 405) code = "path";
     else if (status === 400 || status === 409 || status === 413 || status === 422) code = reject ? "rejected" : quota ? "quota" : plan ? "plan" : "invalid";
     else if (status >= 500) code = "server";
-    return { code, msg: msg.slice(0, 240), status };
+    return { code, msg: [st, msg].filter(Boolean).join(": ").slice(0, 240), status };
   }
-  async function elFetch(key, path, body, ac, accept) {
+  /** 回來的是不是音檔（看開頭幾個位元組）：幾 KB 的錯誤網頁或文字不能當成唱好的歌 */
+  function looksAudio(u) {
+    if (!u || u.length < 4) return false;
+    const a = u[0], b = u[1], c = u[2], d = u[3], tag = String.fromCharCode(a, b, c, d);
+    if (tag.slice(0, 3) === "ID3" || tag === "RIFF" || tag === "OggS" || tag === "fLaC") return true;
+    if (a === 0xff && (b & 0xe0) === 0xe0) return true;                       // MP3／AAC 的 frame sync
+    if (u.length > 12 && String.fromCharCode(u[4], u[5], u[6], u[7]) === "ftyp") return true;
+    return false;
+  }
+  async function elFetch(key, path, body, ac, accept, minBytes) {
     const r = await fetch("https://api.elevenlabs.io" + path, { method: "POST", headers: { "content-type": "application/json", "xi-api-key": key, accept: accept || "*/*" }, body: JSON.stringify(body), signal: ac.signal });
     if (!r.ok) return Object.assign({ ok: false }, classify(r.status, await r.text().catch(() => "")));
-    const type = String(r.headers.get("content-type") || "");
+    const type = String(r.headers.get("content-type") || ""), min = minBytes || 2048;
+    const bad = (why) => ({ ok: false, code: "badaudio", msg: why, status: r.status });
+    let u;
     if (/json/.test(type)) {   // 有的版本回 JSON（音檔放在 base64 欄位裡）
-      const j = await r.json().catch(() => null), b64 = j && (j.audio_base64 || j.audio);
-      if (!b64) return { ok: false, code: "server", msg: "回應裡沒有音檔", status: r.status };
-      const bin = atob(String(b64)), u = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-      return { ok: true, bytes: u, type: "audio/mpeg" };
+      let j = null;
+      try { j = await r.json(); } catch (e) { if (ac.signal.aborted) throw e; return { ok: false, code: "dropped", msg: "讀到一半連線斷了", status: r.status }; }
+      const b64 = j && (j.audio_base64 || j.audio);
+      if (!b64) return bad("回應裡沒有音檔");
+      try { const bin = atob(String(b64)); u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); } catch (e) { return bad("回應裡的音檔解不開"); }
+    } else {
+      try { u = new Uint8Array(await r.arrayBuffer()); } catch (e) { if (ac.signal.aborted) throw e; return { ok: false, code: "dropped", msg: "讀到一半連線斷了", status: r.status }; }
+      if (type && !/^audio\/|octet-stream/i.test(type)) return bad("回來的是 " + type.split(";")[0] + "（" + Math.round(u.length / 1024) + " KB），不是音檔");
     }
-    const bytes = new Uint8Array(await r.arrayBuffer());
-    if (bytes.length < 512) return { ok: false, code: "server", msg: "回傳的音檔是空的", status: r.status };
-    return { ok: true, bytes, type: /audio|octet/.test(type) ? (/octet/.test(type) ? "audio/mpeg" : type) : "audio/mpeg" };
+    if (u.length < min || !looksAudio(u)) return bad("回來的檔案只有 " + (u.length < 1024 ? u.length + " 位元組" : Math.round(u.length / 1024) + " KB") + (looksAudio(u) ? "" : "，而且不是音檔"));
+    return { ok: true, bytes: u, type: /^audio\//i.test(type) ? type.split(";")[0] : "audio/mpeg" };
+  }
+  /** 請求丟出例外（沒有拿到任何回應）時分類：一送出就被擋（幾秒內）而且 ElevenLabs 其他端點連得到＝瀏覽器擋下（CORS）；
+      等了一陣子才斷＝連線中斷（iPad 鎖螢幕、切到別的 App、網路切換），不是做不到 */
+  async function thrownCode(key, e, t0) {
+    const quick = Date.now() - t0 < 6000 && (!e || e.name === "TypeError" || /fetch|network|load/i.test(String(e && e.message)));
+    if (!quick) return "dropped";
+    return (await probe(key)) ? "cors" : "network";
   }
   /** ElevenLabs 其他端點連得到嗎（作曲那一下被瀏覽器擋掉時，用來分辨 CORS 與網路） */
   async function probe(key) {
@@ -143,6 +167,8 @@
     // ---------- 唱歌（yw-sing.js）：完整歌曲（ElevenLabs Music）與 TA 的聲音清唱（eleven_v3＋[sings]） ----------
     const elKey = () => { const saved = ctx.db.getSetting("voice_keys", {}); return ctx.box.decrypt(saved.elevenlabsKey) || ctx.cfg.tts.elevenlabsKey || ""; };
     const singErr = (c, code, msg, status, extra) => c.json(Object.assign({ code, msg: String(msg || "").slice(0, 240), status: status || 0 }, extra || {}), code === "nokey" || code === "novoice" ? 400 : 502);
+    // 這台裝置有沒有 ElevenLabs 金鑰（唱不成時的說明要分「沒接 AI」與「沒接 AI 也沒有金鑰」）；不回金鑰本身
+    app.get("/api/sing/status", (c) => c.json({ key: !!elKey() }));
 
     app.post("/api/sing/music", async (c) => {
       const body = await c.req.json().catch(() => ({}));
@@ -156,27 +182,31 @@
       if (outer) { if (outer.aborted) ac.abort(); else outer.addEventListener("abort", onAbort); }
       const timer = setTimeout(() => { ac.timedOut = true; ac.abort(); }, ms);
       const tried = [];
+      let t0 = Date.now(), last = null, promptErr = null;
       try {
         for (const at of attempts) {
           let r = null;
           for (const p of paths()) {
-            r = await elFetch(key, p + "?output_format=" + encodeURIComponent(String(body.outputFormat || "mp3_44100_128")), at.body, ac, "audio/mpeg");
+            t0 = Date.now();
+            r = await elFetch(key, p + "?output_format=" + encodeURIComponent(String(body.outputFormat || "mp3_44100_128")), at.body, ac, "audio/mpeg", 8192);
             if (r.code !== "path") { musicPath = p; break; }
           }
           tried.push(String(at.fmt || "") + ":" + (r.ok ? "ok" : r.code + (r.status ? " " + r.status : "")));
           if (r.ok) {
             return new Response(r.bytes, { status: 200, headers: { "content-type": r.type || "audio/mpeg", "cache-control": "no-store", "x-sing-fmt": String(at.fmt || ""), "x-sing-tried": tried.join(",") } });
           }
-          // 換下一種寫法只對「格式不被接受」有用；金鑰、方案、額度、被拒、連不上：換寫法也一樣，直接老實回報
-          if (r.code !== "invalid") return singErr(c, r.code, r.msg, r.status, { tried });
+          last = r; if (at.fmt === "prompt") promptErr = r;
+          // 金鑰錯、額度不夠、太忙、斷線、回了 200 卻不是音檔（可能已經扣了額度）：換寫法也一樣，直接老實回報。
+          // 其他的（格式不收、這個模型不能用、被擋…）一律換下一種寫法：使用者確認能用的是 prompt 寫法，一定要試到它
+          if (r.code === "auth" || r.code === "quota" || r.code === "busy" || r.code === "dropped" || r.code === "badaudio" || r.status === 401) return singErr(c, r.code, r.msg, r.status, { tried });
         }
-        return singErr(c, "invalid", "ElevenLabs 不接受這次的作曲請求", 0, { tried });
+        const e = promptErr || last || { code: "invalid", msg: "ElevenLabs 不接受這次的作曲請求", status: 0 };
+        return singErr(c, e.code === "path" ? "invalid" : e.code, e.msg, e.status, { tried });
       } catch (e) {
         if (ac.signal.aborted && !ac.timedOut) return singErr(c, "cancelled", "取消了", 0, { tried });
         if (ac.timedOut) return singErr(c, "timeout", "等太久了", 0, { tried });
-        // 瀏覽器直接擋下（沒有任何回應）：分辨是作曲這個端點被擋（CORS），還是整個 ElevenLabs 都連不上
-        const reach = await probe(key);
-        return singErr(c, reach ? "cors" : "network", String((e && e.message) || e), 0, { tried });
+        // 沒有拿到任何回應：一送出就被擋＝瀏覽器擋下（CORS）；等了一陣子才斷＝連線中斷（可以再試）
+        return singErr(c, await thrownCode(key, e, t0), String((e && e.message) || e), 0, { tried });
       } finally {
         clearTimeout(timer);
         if (outer) outer.removeEventListener("abort", onAbort);
@@ -198,16 +228,17 @@
       const onAbort = () => ac.abort();
       if (outer) { if (outer.aborted) ac.abort(); else outer.addEventListener("abort", onAbort); }
       const timer = setTimeout(() => { ac.timedOut = true; ac.abort(); }, Math.min(120000, Math.max(10000, Number(body.timeoutMs) || 60000)));
+      const t0 = Date.now();
       try {
         const req = { text, model_id: "eleven_v3", voice_settings: { stability: 0, similarity_boost: typeof v.similarity === "number" ? v.similarity : 0.8 } };
         if (Number.isInteger(body.seed)) req.seed = body.seed;
-        const r = await elFetch(key, "/v1/text-to-speech/" + encodeURIComponent(v.voiceId) + "?output_format=mp3_44100_128", req, ac, "audio/mpeg");
-        if (!r.ok) return singErr(c, r.code === "invalid" && /model|v3/i.test(r.msg) ? "model" : r.code, r.msg, r.status);
+        const r = await elFetch(key, "/v1/text-to-speech/" + encodeURIComponent(v.voiceId) + "?output_format=mp3_44100_128", req, ac, "audio/mpeg", 2048);
+        if (!r.ok) return singErr(c, (r.code === "invalid" || r.code === "perm" || r.code === "plan") && /model|v3/i.test(r.msg) ? "model" : r.code, r.msg, r.status);
         return new Response(r.bytes, { status: 200, headers: { "content-type": r.type || "audio/mpeg", "cache-control": "no-store" } });
       } catch (e) {
         if (ac.signal.aborted && !ac.timedOut) return singErr(c, "cancelled", "取消了");
         if (ac.timedOut) return singErr(c, "timeout", "等太久了");
-        return singErr(c, (await probe(key)) ? "cors" : "network", String((e && e.message) || e));
+        return singErr(c, await thrownCode(key, e, t0), String((e && e.message) || e));
       } finally {
         clearTimeout(timer);
         if (outer) outer.removeEventListener("abort", onAbort);
@@ -266,5 +297,5 @@
     });
   }
 
-  return { install };
+  return { install, _classify: classify, _looksAudio: looksAudio };
 });

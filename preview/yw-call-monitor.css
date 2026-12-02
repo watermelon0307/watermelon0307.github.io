@@ -91,11 +91,12 @@
 .yc-song[data-st="play"],.yc-song[data-st="prep"]{cursor:pointer}
 /* 唱完、已存、請點一下：歌詞留在原位淡下來（高度不變，按鈕在下面淡入，不會滑動） */
 .yc-song[data-st="done"] .yc-song-l,.yc-song[data-st="saved"] .yc-song-l,.yc-song[data-st="tap"] .yc-song-l{opacity:.45}
-/* 唱不成：TA 說完原因，寫好的歌詞整首留在畫面上（安安靜靜，沒有說明字），下面一顆「念給我聽」 */
-.yc-song[data-st="lyrics"] .yc-song-l{height:auto;-webkit-mask:none;mask:none}
+/* 唱不成：TA 說完原因，寫好的歌詞整首留在畫面上（安安靜靜，沒有說明字），下面一顆「念給我聽」。
+   歌詞區跟唱完時一樣高（96px）：四句排緊一點、主歌副歌之間留一點空，整塊不會長高壓到下面的打字列 */
+.yc-song[data-st="lyrics"] .yc-song-l{height:96px;-webkit-mask:none;mask:none}
 .yc-song[data-st="lyrics"] .yc-song-r{transform:none!important}
-.yc-song[data-st="lyrics"] .yc-ln{height:auto;min-height:28px;margin:2px 0;opacity:1;font-size:15px;color:rgba(255,255,255,.74)}
-.yc-song[data-st="lyrics"] .yc-ln:nth-child(3){margin-top:12px}
+.yc-song[data-st="lyrics"] .yc-ln{height:22px;margin:0;flex-wrap:nowrap;overflow:hidden;white-space:nowrap;opacity:1;font-size:14.5px;line-height:22px;letter-spacing:.08em;color:rgba(255,255,255,.74)}
+.yc-song[data-st="lyrics"] .yc-ln:nth-child(3){margin-top:8px}
 .yc-song-b{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin:6px auto 0;padding:0 22px;border:1px solid rgba(255,255,255,.3);border-radius:22px;background:rgba(255,255,255,.08);color:#fff;font-size:13.5px;letter-spacing:.1em;cursor:pointer;transition:background-color .18s ease,border-color .18s ease,opacity .3s ease,transform .14s ease-out;animation:ycSongB .5s cubic-bezier(.2,.8,.2,1) both}
 .yc-song-b[hidden]{display:none}
 @media(hover:hover) and (pointer:fine){.yc-song-b:hover{border-color:rgba(255,255,255,.56)}}

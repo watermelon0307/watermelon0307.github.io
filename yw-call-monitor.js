@@ -459,13 +459,15 @@
     // 想聽歌：這一輪 TA 只要自然地回一句，歌同時開始準備。歌還在準備時對方又說了別的：照常回話，回完再唱（說不要了就不唱）
     const Y = YS(), midSong = (G.on && G.st === "play") || (S.songCut && Date.now() - S.songCut < 5000);
     let wantSing = !idleMin && Y && Y.wants ? Y.wants(text) : null;
-    if (wantSing && midSong && !SING_AGAIN.test(text)) wantSing = null;     // 正在唱時說的話（「想聽你唱」）是在回應這首歌，不是要新的；「再一首、換一首」才是
+    const again = SING_AGAIN.test(text);
+    if (wantSing && midSong && !again) wantSing = null;     // 正在唱時說的話（「想聽你唱」）是在回應這首歌，不是要新的；「再一首、換一首」才是
+    if (wantSing && !again && G.doneAt && Date.now() - G.doneAt < 60000 && SING_PRAISE.test(text)) wantSing = null;   // 剛唱完的稱讚、感謝：不是要新歌（每一首都是一次付費作曲）
+    // 歌還在做（或做好了在等 TA 說完）時又說「唱給我聽嘛」「快點唱啦」：沿用這首，只讓 TA 回一句；說了「再、換、另一首」才重做
+    if (wantSing && G.on && (G.st === "prep" || G.st === "ready") && !again) { dbg("sing keep", G.st, text); wantSing = null; }
     S.songCut = 0;
     songAfterOff();
-    if (!(wantSing && G.on && G.st !== "play" && G.ask === text)) {         // 同一句話再問一次（剛才被雜音蓋掉）：歌已經在準備了，不用重來
-      if (G.on && (idleMin || wantSing || G.st === "play" || singStopWord(text))) songStop();
-      if (wantSing) songPrep(text, wantSing);
-    }
+    if (G.on && (idleMin || wantSing || G.st === "play" || singStopWord(text))) songStop();
+    if (wantSing) songPrep(text, wantSing);
     if (G.on && G.entered) { G.entered = false; songPanel(); }               // 先回話，回完再唱
     const singing = G.on ? (wantSing ? true : "soon") : false;
     const may = !idleMin && !!o.byVoice && !S.patient && opt.wait() && !singing;     // 這一截可能只是一部分：讓模型判斷說完沒有（要歌的話就是說完了）
@@ -741,7 +743,8 @@
   //   G.st：prep 準備中／ready 準備好了、等 TA 把話說完／play 在唱／fail 沒準備成；唱完後 G.after 留一下讓你存進歌單
   const SING_MAX_MS = (() => { try { const v = +localStorage.getItem("yw_call_sing_max") || 0; return v ? Math.max(8000, v) : 100000; } catch { return 100000; } })();   // 準備超過這麼久：不唱了，老實說一聲（作曲本身早 10 秒放棄）。yw_call_sing_max＝測試用
   const SING_FILL = [11000, 34000];                              // 輪到歌、歌還沒好：這麼久之後 TA 說一句「等我一下」（最多兩次，不要一直講）
-  const SING_FILL_LINES = [["快好了，再等我一下。", "嗯……再等我一下下。", "等我一下，快錄好了。"], ["這首歌比較花時間，再給我一點點時間。", "還在錄，再等我一下就好。"]];
+  const SING_FILL_LINES = [["還在錄，等我一下。", "嗯……再等我一下下。", "歌還在錄，等我一下喔。"], ["這首歌比較花時間，再給我一點時間。", "還在錄……再陪我等一下。"]];
+  const SING_PRAISE = /謝|好聽|喜歡|剛剛|剛才|那首|唱得|真好|厲害|感動|哭了|讚/;
   const SING_LYR_MS = 26000;                                     // 唱不成：歌詞留在畫面上這麼久
   const SING_KEEP_MS = 12000;                                    // 唱完後「存進歌單」留這麼久
   // 不唱了：整句明顯是在叫停或拒絕唱歌才算（「不要太晚睡喔」「我等一下要去洗澡」不算）
@@ -750,7 +753,9 @@
   const SING_AGAIN = /再|換|另一首|下一首|another|one more|again/i;
   const singStopWord = (t) => SING_STOP.test(core(t)) || SING_CANCEL.test(String(t || ""));
   const SING_NOISE = /^[啦拉喇啊阿哦喔嗚嗯哼唔呀lLaAoOhHmMuUnN♪～~]+$|字幕|謝謝(?:觀看|收看|大家)|訂閱|點[贊讚]|音樂|music|thank(?:s| you) for watching/i;    // 哼唱版從喇叭傳回來辨識出的字，以及辨識模型聽到音樂時常編出來的句子
-  const G = { on: false, st: "", tok: 0, job: null, perf: null, song: null, fail: null, entered: false, needTap: false, started: 0, li: -2, t: 0, prepT: 0, fillT: 0, fills: 0, waitAt: 0, askAt: 0, readyAt: 0, panel: null, after: null, lyr: null };
+  const G = { on: false, st: "", tok: 0, job: null, perf: null, song: null, fail: null, entered: false, needTap: false, started: 0, li: -2, t: 0, prepT: 0, fillT: 0, fills: 0, waitAt: 0, askAt: 0, readyAt: 0, doneAt: 0, panel: null, after: null, lyr: null };
+  /** 存進「TA 唱過的歌」（同一首只存一次） */
+  function songKeep(p) { if (!p || p.kept) return; p.kept = true; try { const Y = YS(); if (Y && Y.keep) Y.keep(p).then((o) => { p.libId = o && o.id; }, () => { p.kept = false; }); } catch { p.kept = false; } }
   const YS = () => window.YWSing || null;
   const escH = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const dropUrl = (p) => { if (p && p.url) { const u = p.url; setTimeout(() => { try { URL.revokeObjectURL(u); } catch { /* 略過 */ } }, 1500); } };
@@ -763,6 +768,7 @@
     dbg("sing prep", text);
     const job = G.job = Y.perform({ characterId: S.ch.id, theme: w && w.theme, extra: (w && w.extra) || text, quick: true, timeoutMs: SING_MAX_MS - 10000, on: (k, d) => { if (tok === G.tok && k === "song") { G.song = d.song; songPanel(); } } });
     job.promise.then((p) => {
+      songKeep(p);                                                // 做好就存進「TA 唱過的歌」：已經用掉額度，還沒唱就被停掉、掛斷也不能丟
       if (tok !== G.tok) { dropUrl(p); return; }
       G.perf = p; G.song = p.song; G.st = "ready"; G.readyAt = Date.now(); clearTimeout(G.prepT); clearTimeout(G.fillT);
       dbg("sing ready", p.song.title, p.res.mode, p.res.fmt || "", p.source, G.readyAt - G.askAt + "ms");
@@ -814,7 +820,7 @@
     S.lineAll = p.song.lines.map((l) => l.text).join("，");      // 喇叭傳回來的歌詞：當成 TA 自己的聲音，不算你在說話
     playback(true);
     const a = player();
-    a.onplaying = () => { if (tok !== G.tok) return; unlocked = true; G.needTap = false; if (!G.started) { G.started = Date.now(); songLog(false); dbg("sing start", p.song.title); try { const Y = YS(); if (Y && Y.keep) Y.keep(p).catch(() => {}); } catch { /* 略過 */ } } songPanel(); paint(); };
+    a.onplaying = () => { if (tok !== G.tok) return; unlocked = true; G.needTap = false; if (!G.started) { G.started = Date.now(); songLog(false); dbg("sing start", p.song.title); } songPanel(); paint(); };
     a.onended = () => { if (tok === G.tok) songDone(); };
     a.onerror = () => { if (tok !== G.tok || G.st !== "play") return; if (G.started) songStop(); else songTap(); };
     try { a.muted = false; a.src = p.url; } catch { /* 略過 */ }
@@ -843,7 +849,7 @@
     const p = G.perf; if (!G.on || !p) return;
     dbg("sing done", p.song.title);
     const a = player(); a.onended = null; a.onerror = null; a.onplaying = null;
-    clearTimeout(G.prepT); clearTimeout(G.fillT); G.tok++; G.on = false; G.st = ""; G.job = null; G.perf = null; G.entered = false;
+    clearTimeout(G.prepT); clearTimeout(G.fillT); G.tok++; G.on = false; G.st = ""; G.job = null; G.perf = null; G.entered = false; G.doneAt = Date.now();
     playback(false); S.lineAll = "";
     G.after = { perf: p, saved: false, t: setTimeout(() => songAfterOff(), SING_KEEP_MS) };
     songClearSubs();
@@ -874,7 +880,8 @@
     const say = e.say ? (song ? e.say : e.say.replace(/歌詞先.*$/, "").replace(/，$/, "。")) : "唔……這次沒唱成。等一下再唱給你聽，好不好？";
     if (song && S.id) {
       G.lyr = { song, fail: e };
-      fetch("/api/calls/" + encodeURIComponent(S.id) + "/sang", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: song.title, lines: song.lines.map((l) => l.text), mode: "unsung", note: e.plain || "這次沒唱成" }) }).catch(() => {});
+      const note = (e.plain || "這次沒唱成") + (e.fix ? "。" + e.fix : "");
+      fetch("/api/calls/" + encodeURIComponent(S.id) + "/sang", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: song.title, lines: song.lines.map((l) => l.text), mode: "unsung", source: e.source || "", note }) }).catch(() => {});
     }
     enqueue(say);
     if (!Q.items.length && !Q.busy) idle();
@@ -884,9 +891,7 @@
     songAfterOff(true);
     G.after = { perf: { song: l.song, res: { mode: "unsung", why: l.fail.code || "", timeline: null }, source: "" }, unsung: true, fail: l.fail, saved: false, t: setTimeout(() => songAfterOff(), SING_LYR_MS) };
     songPanel();
-    // 需要你處理的原因（金鑰、方案、額度、被拒、瀏覽器擋下…）白話寫一次怎麼解決；太忙、等太久、對方出錯這種等一下再試就好，不打擾
-    const f = l.fail || {};
-    if (S.x && f.plain && f.fix && !/^(busy|timeout|server|cancelled)$/.test(f.code || "")) { try { S.x.toast({ title: f.plain, body: f.fix }); } catch { /* 略過 */ } }
+    // 通話中不跳提示：TA 已經用自己的話說了原因；白話的原因與怎麼解決寫在通話紀錄那一筆，打開唱歌卡片也看得到
   }
   /** 唱完或停了：字幕不要回到唱之前的那句（「好啊，等我想一下」看起來像又要唱了），安靜地回到聆聽 */
   function songClearSubs() { S.said = []; S.lineAll = ""; if (S.x) { try { S.x.line(""); S.x.mine(""); } catch { /* 略過 */ } } }

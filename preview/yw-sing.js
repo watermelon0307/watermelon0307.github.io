@@ -11,9 +11,10 @@
    後端：/api/sing/music、/api/sing/voice（yw-music-api.js，跑在頁面裡；用這台裝置存的 ElevenLabs 金鑰直接呼叫 api.elevenlabs.io）。
    出聲：一台 <audio> 播放器（點卡片時啟動；不是由點擊開始的由外殼的 YWVoiceOut 接手；真的被擋就顯示「點一下」，不假裝在播）。
    做好的歌存進這台裝置的「TA 唱過的歌」（IndexedDB），重播、存進歌單都不會再花額度。
+   作曲中關掉卡片：歌在背景繼續做，做好照樣存起來；只有「取消這首」才真的中止。
 
    介面：
-     YWSing.open({ characterId, ask })     打開唱歌卡片；ask＝使用者說的那句話（有的話直接開始寫歌）
+     YWSing.open({ characterId, ask })     打開唱歌卡片；ask＝使用者在聊天裡說的那句話（帶進選主題畫面，按「請 TA 唱」才開始：每首都會用掉額度）
      YWSing.wants(text)                    這句話是不是在請 TA 唱歌（聊天與通話共用）→ null 或 { theme, extra }
      YWSing.perform({ characterId, ... })  不開介面：寫歌＋錄好，回傳 { promise, cancel() }。通話用它，歌由通話自己的播放器播。
                                            失敗時 promise 會 reject，錯誤上有 code／song（寫好的歌詞）／say（TA 說的話）／plain／fix
@@ -68,8 +69,14 @@
     /我(?:在|去|要去|想去|剛|剛剛|昨天|今天|也|會|很|最|就|常|有在)?(?:去|在|也)?(?:唱歌|唱了|唱過|唱給(?:你|妳)|來唱|想唱|要唱)/,
     /[他她](?:們)?(?:在|又|都|也|再|就)?.{0,2}(?:唱|哼)/,
     /來一?首(?:詩|詞)/,
-    /\bI (?:can|will|could|wanna|want to|am going to|'ll)\b.{0,10}sing|\bstop sing|\bnot sing|\bdon'?t sing|\bno more sing/i
+    /\bI (?:can|will|could|wanna|want to|am going to|'ll)\b.{0,10}sing|\bstop sing|\bnot sing|\bdon'?t sing|\bno more sing/i,
+    // 現在每次認成要歌都是一首付費作曲：評論唱過的歌、使用者自己要唱、問問題，都不算
+    /(?:唱|哼).{0,5}□聽?(?:的|那|過)|(?:唱|哼)歌的/,                     // 「好喜歡你唱給我聽的歌」「你剛剛唱給我聽那首」「可以唱歌的地方」
+    /(?:唱|哼).{0,6}給(?:你|妳|別人|大家|他|她|朋友)們?聽|我(?:能|可以|可不可以|先|也|換)(?:來)?(?:唱|哼)|換我/,   // 「我能唱歌給你聽嗎」「你要不要唱歌給別人聽」
+    /多久|很久|多高|多低|多少|幾分鐘|怎麼唱/                              // 「唱一首歌要很久嗎」「你能唱多高」
   ];
+  // 感謝、回顧剛剛唱過的（「謝謝你唱歌給我聽」「上次你唱給我聽…」）：除非同時說了「再、換、另一首」
+  var RETRO = /謝謝|謝啦|感謝|剛剛|剛才|上次|昨天|之前|前幾天|那天|你又|又(?:唱|哼)|唱過/, AGAIN = /再|換一?首|另一首|下一首|one more|another|again/i;
   function themeOf(t) {
     if (/晚安|睡|失眠|夜/.test(t)) return '晚安曲';
     if (/雨/.test(t)) return '下雨天';
@@ -83,6 +90,7 @@
     if (!t || t.length > 80 || !ASK_RES.some(function (r) { return r.test(t); })) return null;
     var u = t.replace(/[幫給為替跟對]我/g, '□').replace(/要不要|可不可以|能不能|願不願意|會不會/g, '‹問›');
     if (NOT_RES.some(function (r) { return r.test(u); })) return null;
+    if (RETRO.test(t) && !AGAIN.test(t)) return null;
     return { theme: themeOf(t), extra: t };
   }
 
@@ -91,22 +99,62 @@
   var CFG_KEY = 'warmth.sing.cfg', CREDIT_KEY = 'warmth.sing.credit', FMT_KEY = 'warmth.sing.fmt';
   var CHAT_SECS = [45, 60, 90], CALL_SECS = [20, 30, 45];
   function cfgAll() { try { var o = JSON.parse(lsGet(CFG_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
-  function autoSinger(c) {
-    var d = (c && c.data) || {}, g = String(d.gender || ''), p = String(d.persona || '') + String(d.tagline || '') + String(d.occupation || '');
-    var age = parseInt(d.age, 10);
-    var male = /男|male|^m$/i.test(g), female = /女|female|^f$/i.test(g);
+  /** 歌手的性別：語音設定頁選的 → 角色資料的性別（先認「女／female」，"female" 裡也有 male）→ 人設裡的「她／他」→ 不知道（''） */
+  function sexOf(c, o) {
+    if (o && (o.sex === 'male' || o.sex === 'female')) return o.sex;
+    var d = (c && c.data) || {}, g = String(d.gender || '').trim();
+    if (/^(?:f|female|woman|girl)\b|女/i.test(g)) return 'female';
+    if (/^(?:m|male|man|boy)\b|男/i.test(g)) return 'male';
+    var p = String(d.persona || '') + String(d.tagline || ''), he = (p.match(/他/g) || []).length, she = (p.match(/她/g) || []).length;
+    if (she >= 2 && she > he) return 'female';
+    if (he >= 2 && he > she) return 'male';
+    return '';
+  }
+  /** 自動的歌手描述（中文，給人看；送給 ElevenLabs 時由 singerEn 轉成英文） */
+  function autoSinger(c, sexIn) {
+    var d = (c && c.data) || {}, p = String(d.persona || '') + String(d.tagline || '') + String(d.occupation || '');
+    var age = parseInt(d.age, 10), sex = sexIn || sexOf(c) || 'female';
+    var male = sex === 'male', female = !male;
     var calm = /沉穩|冷靜|穩重|理性|成熟|低沉|內斂|寡言|冷淡|嚴肅/.test(p), bright = /開朗|活潑|陽光|元氣|熱情|天真|調皮|可愛/.test(p), soft = /溫柔|體貼|細心|溫和|安靜|害羞/.test(p);
     var tone = calm ? '沉穩' : bright ? '明亮' : soft ? '溫柔' : '溫暖';
-    var who = male ? (age && age < 22 ? '少年感的男聲' : '男聲') : female ? (age && age < 22 ? '清甜的女聲' : '女聲') : '人聲';
+    var who = male ? (age && age < 22 ? '少年感的男聲' : '男聲') : (age && age < 22 ? '清甜的女聲' : '女聲');
     var reg = male ? (calm ? '，中低音' : '，中音') : female ? (bright ? '，明亮' : '，輕柔帶氣音') : '';
     return tone + '的' + who + reg + '，貼近耳邊、咬字清楚';
   }
+  // 歌手描述 → 送給 ElevenLabs 的英文（它只聽得懂英文的風格描述；人聲性別一定要明寫，沒寫它多半用女聲）
+  var SING_EN = [[/溫暖/, 'warm', 1], [/溫柔|柔和|溫和/, 'gentle', 1], [/沉穩|穩重/, 'calm', 1], [/明亮|陽光/, 'bright', 1], [/清甜|甜美/, 'sweet', 1], [/輕柔/, 'soft', 1], [/氣音/, 'breathy', 1],
+    [/少年/, 'youthful', 1], [/成熟/, 'mature', 1], [/沙啞|煙嗓/, 'husky', 1], [/慵懶/, 'laid-back', 1], [/磁性/, 'velvety', 1], [/空靈/, 'airy', 1], [/有力|宏亮/, 'powerful', 1],
+    [/低沉|渾厚/, 'deep', 1], [/中低音/, 'baritone', 1], [/中音/, 'mid-range', 1], [/高音|清亮/, 'high clear', 1],          // 音域放最後：gentle mid-range voice
+    [/貼近耳邊|耳語|悄悄/, 'intimate close-mic', 0], [/咬字清楚/, 'clear diction', 0], [/假音/, 'falsetto', 0], [/抒情/, 'lyrical', 0]];
+  function singerEn(cfg) {
+    var txt = String(cfg.singer || cfg.singerAuto || ''), sex = cfg.sex || cfg.sexAuto || 'female';
+    if (/女|female|woman/i.test(txt) && !/男|\bmale\b|\bman\b/i.test(txt)) sex = 'female';
+    else if (/男|\bmale\b|\bman\b/i.test(txt) && !/女|female|woman/i.test(txt)) sex = 'male';
+    var duet = /對唱|合唱|duet/i.test(txt), head = duet ? 'duet, male and female vocals' : sex === 'male' ? 'male vocal' : 'female vocal';
+    if (/^[\x00-\x7f]*$/.test(txt) && txt.trim()) {   // 自己用英文寫的：照寫（拿掉真實歌手）；沒寫性別就補在最前面
+      var t = cleanStyle(txt);
+      return /\b(?:male|female|duet)\b/i.test(t) ? t : head + (t ? ', ' + t : '');
+    }
+    var tim = [], dl = [];
+    SING_EN.forEach(function (m) { if (m[0].test(txt)) (m[2] ? tim : dl).push(m[1]); });
+    if (!tim.length) tim = sex === 'male' ? ['warm', 'deep'] : ['soft', 'clear'];
+    return [head, tim.join(' ') + ' voice'].concat(dl).join(', ');
+  }
+  /** 模型寫的曲風／情緒、使用者寫的歌手描述：拿掉「像某某」「in the style of 某某」這類指名真實歌手的寫法（ElevenLabs 會拒絕） */
+  function cleanStyle(s) {
+    return String(s == null ? '' : s).replace(/[\n\r]+/g, ' ')
+      .replace(/\b(?:in the (?:style|vein) of|style of|inspired by|influenced by|reminiscent of|sounds? like|similar to|à la|a la|feat\.?|featuring|ft\.)\s+[^,;:()]*/gi, ' ')
+      .replace(/(?:^|[\s,])(?:like|by)\s+[A-Z][^,;:()]*/g, ' ')
+      .replace(/像[^，,、。；;\s]{1,16}?(?:那樣|一樣|的風格|的感覺|的聲音)的?/g, ' ')
+      .split(/\s*[,，、]\s*/).map(function (x) { return x.replace(/\s{2,}/g, ' ').trim(); }).filter(Boolean).join(', ');
+  }
   function settings(c) {
     var id = c && typeof c === 'object' ? c.id : c, o = (id && cfgAll()[id]) || {};
-    var auto = c && typeof c === 'object' ? autoSinger(c) : '';
+    var isC = c && typeof c === 'object', sexSet = o.sex === 'male' || o.sex === 'female' ? o.sex : '', sexAuto = isC ? (sexOf(c) || '') : '';
     return {
       mode: o.mode === 'voice' ? 'voice' : 'song',
-      singer: String(o.singer || '').slice(0, 80), singerAuto: auto,
+      singer: String(o.singer || '').slice(0, 80), singerAuto: isC ? autoSinger(c, sexSet || sexAuto || 'female') : '',
+      sex: sexSet, sexAuto: sexAuto || 'female', sexKnown: !!(sexSet || sexAuto),
       chatSec: CHAT_SECS.indexOf(+o.chatSec) >= 0 ? +o.chatSec : 60,
       callSec: CALL_SECS.indexOf(+o.callSec) >= 0 ? +o.callSec : 30
     };
@@ -186,6 +234,7 @@
     }, function (e) { if (e && e.name === 'AbortError') throw e; return { text: '', err: '連不到 AI' }; });
   }
   function hasAI() { return apiJson('/api/providers').then(function (j) { return !j || !Array.isArray(j.providers) || j.providers.length > 0; }, function () { return true; }); }
+  function hasKey() { return apiJson('/api/sing/status').then(function (j) { return !!(j && j.key); }, function () { return true; }); }
   /** 把寫好的詞整理成一首歌：{ title, style, mood, bpm, sections:[{ name, lines }], lines:[{ text, syl, sec }] } */
   function shape(raw, quick) {
     var vMax = quick ? 2 : 4, cMax = quick ? 2 : 4;
@@ -229,18 +278,15 @@
         : parseLyrics(r.text);
       return shape(raw, quick);
     }
-    function demo(why, err) {
-      return { song: demoSong(theme), source: 'demo', why: why, note: why === 'noai' ? '還沒有接上 AI，這是現成的示範歌詞。' : '這次 AI 沒有寫出歌詞' + (err ? '（' + String(err).split(/[。\n]/)[0].slice(0, 40) + '）' : '') + '，先用現成的示範歌詞。' };
-    }
+    // 沒接 AI：給一首現成的詞讓她看（不會拿去作曲）。接了 AI 卻寫不出來：老實說，不拿現成的詞去花作曲的額度
     return hasAI().then(function (ok) {
-      if (!ok) return demo('noai');
+      if (!ok) return { song: demoSong(theme), source: 'demo', why: 'noai', note: '還沒有接上 AI，這是現成的示範歌詞。' };
       return askModel(sys, prompt, quick ? 500 : 900, quick, quick ? 25000 : 60000, opt.signal).then(function (r) {
         var s = r.text ? fromText(r) : null;
         if (s) return { song: s, source: 'ai', why: '', note: '' };
-        if (quick) return demo('fail', r.err || '回覆裡找不到歌詞');
-        return askModel(sys, prompt, 500, true, 25000, opt.signal).then(function (r2) {   // 再問一次（快一點的那個）
+        return askModel(sys, prompt, 500, true, quick ? 20000 : 25000, opt.signal).then(function (r2) {   // 再問一次（快一點的那個）
           var s2 = r2.text ? fromText(r2) : null;
-          return s2 ? { song: s2, source: 'ai', why: '', note: '' } : demo('fail', r2.err || r.err || '回覆裡找不到歌詞');
+          return s2 ? { song: s2, source: 'ai', why: '', note: '' } : { song: null, source: '', why: 'fail', note: '', err: r2.err || r.err || '回覆裡找不到歌詞' };
         });
       });
     });
@@ -256,18 +302,22 @@
     out.push({ name: 'Outro', ms: outro, lines: [] });
     return out;
   }
-  function stylesOf(song, singer, lang) {
-    var pos = [song.style || 'warm acoustic pop ballad', song.mood || 'tender', song.bpm + ' bpm', 'lead vocals: ' + singer, 'sung in ' + lang.en, 'clear diction, intimate, original song'].filter(Boolean);
-    var neg = ['instrumental only', 'spoken word', 'rap', 'harsh distortion', 'heavy autotune', 'screaming'];
-    return { pos: pos, neg: neg };
+  /** 送給 ElevenLabs 的風格：人聲（英文、性別明寫）排第一；曲風與情緒先拿掉真實歌手 */
+  function stylesOf(song, cfg, lang) {
+    var style = cleanStyle(song.style) || 'warm acoustic pop ballad', mood = cleanStyle(song.mood) || 'tender', voice = singerEn(cfg);
+    return { style: style, mood: mood, voice: voice,
+      pos: [voice, style, mood, song.bpm + ' bpm', 'sung in ' + lang.en, 'original song'],
+      inst: [style, mood, song.bpm + ' bpm'],                                   // 前奏、尾奏（沒有歌詞）：只有曲風，不寫人聲
+      neg: ['spoken word', 'rap', 'harsh distortion', 'heavy autotune', 'screaming'] };
   }
-  /** 三種寫法（不確定 ElevenLabs 現在收哪一種）：上次成功的排第一 */
+  /** 三種寫法（不確定 ElevenLabs 現在收哪一種）：上次成功的排第一。使用者確認能用的是 prompt 寫法，後端一定會試到它 */
   function attemptsFor(song, cfg, totalMs, quick, lang) {
-    var plan = planOf(song, totalMs, quick), st = stylesOf(song, cfg.singer || cfg.singerAuto, lang);
+    var plan = planOf(song, totalMs, quick), st = stylesOf(song, cfg, lang);
     var chunks = {
       fmt: 'chunks', body: { model_id: 'music_v2_5', composition_plan: { chunks: plan.map(function (p) {
-        return { text: '[' + p.name + ']' + (p.lines.length ? '\n' + p.lines.join('\n') : ''), duration_ms: p.ms,
-          positive_styles: st.pos.concat(p.lines.length ? [] : ['instrumental ' + p.name.toLowerCase()]), negative_styles: p.lines.length ? st.neg : st.neg.filter(function (x) { return x !== 'instrumental only'; }).concat(['vocals']) };
+        var sung = p.lines.length > 0;
+        return { text: '[' + p.name + ']' + (sung ? '\n' + p.lines.join('\n') : ''), duration_ms: p.ms,
+          positive_styles: sung ? st.pos : st.inst.concat(['instrumental ' + p.name.toLowerCase()]), negative_styles: sung ? st.neg.concat(['instrumental only']) : st.neg.concat(['vocals']) };
       }) } }
     };
     var sections = {
@@ -275,40 +325,54 @@
         return { section_name: p.name, positive_local_styles: p.lines.length ? [] : ['instrumental'], negative_local_styles: p.lines.length ? [] : ['vocals'], duration_ms: p.ms, lines: p.lines };
       }) } }
     };
-    var lyr = song.sections.map(function (s) { return '[' + (s.name === 'Verse' ? 'Verse' : s.name) + ']\n' + s.lines.join('\n'); }).join('\n');
+    var lyr = song.sections.map(function (s) { return '[' + (s.name === 'Chorus' ? 'chorus' : 'verse') + ']\n' + s.lines.join('\n'); }).join('\n');
+    // 照使用者實際用過的寫法：{ prompt: 人聲＋風格＋歌詞, music_length_ms }，人聲寫在最前面
     var prompt = {
-      fmt: 'prompt', body: { prompt: ('An original ' + (song.style || 'warm acoustic pop ballad') + ', ' + (song.mood || 'tender') + ', around ' + song.bpm + ' BPM. Lead vocals: ' + (cfg.singer || cfg.singerAuto) +
-        '. Sung in ' + lang.en + '. Structure: short instrumental intro, verse, chorus, short outro. Sing exactly these lyrics, nothing else:\n' + lyr).slice(0, 1900), music_length_ms: totalMs, force_instrumental: false }
+      fmt: 'prompt', body: { prompt: (st.voice.charAt(0).toUpperCase() + st.voice.slice(1) + '. An original ' + st.style + ', ' + st.mood + ', around ' + song.bpm + ' BPM, sung in ' + lang.en +
+        '. Short instrumental intro, verse, chorus, short outro. Sing exactly these lyrics, nothing else:\n' + lyr).slice(0, 1900), music_length_ms: totalMs }
     };
     var all = [chunks, sections, prompt], last = lsGet(FMT_KEY);
     all.sort(function (a, b) { return (b.fmt === last) - (a.fmt === last); });
     return { attempts: all, plan: plan };
   }
-  /** 錯誤：code＋白話的原因＋怎麼解決＋TA 說的話 */
+  /** 錯誤：code＋白話的原因＋怎麼解決＋TA 說的話（說的話不講「今天」：多半不是明天就會好的事） */
+  var VOICE_HINT = ['改用「TA 的聲音清唱」（「設定 → 語音」也能改）。','到「設定 → 語音」替 TA 選一個 ElevenLabs 的聲音，就能改用 TA 的聲音清唱。'];
   var WHY = {
-    nokey: ['還沒有 ElevenLabs 金鑰', '到「設定 → AI 與語音」填 ElevenLabs 金鑰；作曲要 ElevenLabs 付費方案，每首都會用掉額度。', '今天唱不出來……我還沒有能錄歌的地方。歌詞先寫給你看。'],
-    auth: ['ElevenLabs 不接受這把金鑰（可能填錯了，或這把金鑰沒有開作曲權限）', '到「設定 → AI 與語音」重新填一次 ElevenLabs 金鑰。', '錄音那邊不認得我們的鑰匙，今天唱不了。歌詞先寫給你看。'],
-    plan: ['你的 ElevenLabs 方案不能用作曲（Music 要付費方案）', '到 ElevenLabs 網站升級方案；或到「設定 → 語音」把 TA 的唱歌方式改成「TA 的聲音清唱」。', '這首歌我錄不起來——錄音那邊說要升級方案。歌詞先給你看。'],
-    quota: ['ElevenLabs 的額度不夠了', '到 ElevenLabs 網站看一下用量，或等額度重置之後再請 TA 唱。', '今天的錄音額度用完了，唱不出來。歌詞先寫給你看。'],
-    busy: ['ElevenLabs 現在同時處理太多請求', '等一下再請 TA 唱一次。', '錄音那邊現在太忙了，等一下再唱給你聽。歌詞先給你看。'],
+    nokey: ['還沒有 ElevenLabs 金鑰', '到「設定 → AI 與語音」填 ElevenLabs 金鑰；作曲要 ElevenLabs 付費方案，每首都會用掉額度。', '我還沒有能錄歌的地方……歌詞先寫給你看。'],
+    auth: ['ElevenLabs 不接受這把金鑰（可能貼錯了，或已經停用）', '到「設定 → AI 與語音」重新貼一次 ElevenLabs 金鑰。', '錄音那邊不認得我們的鑰匙，這次唱不了。歌詞先寫給你看。'],
+    perm: ['這把金鑰沒有開 Music 權限，或帳號是免費方案', '到 ElevenLabs 網站的 API Keys，替這把金鑰打開 Music（音樂）權限；免費帳號要升級付費方案才能作曲。', '錄音那邊說我們的鑰匙不能作曲……歌詞先給你看。'],
+    plan: ['你的 ElevenLabs 方案不能用作曲（Music 要付費方案）', '到 ElevenLabs 網站升級方案；或者', '這首歌我錄不起來——錄音那邊說要升級方案。歌詞先給你看。'],
+    quota: ['ElevenLabs 的額度不夠了', '到 ElevenLabs 網站看一下用量，或等額度重置之後再請 TA 唱。', '錄音的額度用完了，唱不出來。歌詞先寫給你看。'],
+    busy: ['ElevenLabs 現在同時處理太多請求', '等一下再錄一次。', '錄音那邊現在太忙了，等一下再唱給你聽。歌詞先給你看。'],
     rejected: ['ElevenLabs 拒絕了這首歌（它會擋下太像現有歌曲、或寫了真實歌手名字的內容）', '換個主題再請 TA 唱一次；歌手描述裡不要寫真實歌手的名字。', '錄音那邊說這首歌不能錄……歌詞先給你看，下次我換一首新的。'],
-    invalid: ['ElevenLabs 不接受這次的作曲請求', '再試一次；一直這樣的話，到「設定 → 語音」把歌的長度調短一點。', '錄音那邊出了點狀況，這次沒唱成。歌詞先寫給你看。'],
-    cors: ['瀏覽器不讓這個網頁直接呼叫 ElevenLabs 的作曲功能', '這是網頁版目前的限制，在這裡沒辦法作曲；可以到「設定 → 語音」改成「TA 的聲音清唱」。', '我連不上錄音的地方……今天唱不了，歌詞先給你看。'],
-    network: ['連不上 ElevenLabs', '檢查一下網路，再請 TA 唱一次。', '我連不上錄音的地方……今天唱不了，歌詞先給你看。'],
-    timeout: ['等了太久，歌還沒做好', '再試一次；或到「設定 → 語音」把歌的長度調短一點。', '錄了好久都沒好，今天先不唱了。歌詞先給你看。'],
-    server: ['ElevenLabs 那邊暫時出錯了', '等一下再請 TA 唱一次。', '錄音那邊出了點狀況，這次沒唱成。歌詞先寫給你看。'],
+    invalid: ['ElevenLabs 不接受這次的作曲請求（幾種寫法都試過了）', '再錄一次；一直這樣的話，到「設定 → 語音」把歌的長度調短一點。', '錄音那邊出了點狀況，這次沒唱成。歌詞先寫給你看。'],
+    cors: ['瀏覽器不讓這個網頁直接呼叫 ElevenLabs 的作曲功能', '網頁版目前做不到完整歌曲；', '這個網頁版沒辦法幫我錄完整的歌……歌詞先給你看。'],
+    network: ['連不上 ElevenLabs', '檢查一下網路，再錄一次。', '我連不上錄音的地方……歌詞先給你看，等一下再唱給你聽。'],
+    dropped: ['錄到一半連線斷了，歌沒有傳回來', '再錄一次就好；作曲要等一陣子，等的時候 iPad 別鎖螢幕、別切到別的 App。', '錄到一半斷線了……歌詞先給你看，等一下再唱給你聽。'],
+    badaudio: ['ElevenLabs 傳回來的不是一首歌（檔案太小，或不是音檔）', '再錄一次；一直這樣的話，到 ElevenLabs 網站看看帳號與用量。', '錄音那邊傳回來的東西打不開，這次沒唱成。歌詞先給你看。'],
+    timeout: ['等了太久，歌還沒做好', '再錄一次；或到「設定 → 語音」把歌的長度調短一點。', '錄了好久都沒好，這次先不唱了。歌詞先給你看。'],
+    server: ['ElevenLabs 那邊暫時出錯了', '等一下再錄一次。', '錄音那邊出了點狀況，這次沒唱成。歌詞先寫給你看。'],
     novoice: ['TA 的聲音不是 ElevenLabs 的聲音，沒辦法用 TA 自己的聲音唱', '到「設定 → 語音」替 TA 選 ElevenLabs 的聲音，或把唱歌方式改回「完整歌曲」。', '我現在的聲音沒辦法唱歌……歌詞先寫給你看。'],
-    model: ['你的 ElevenLabs 帳號不能用 eleven_v3（TA 的聲音清唱要用它）', '到「設定 → 語音」把唱歌方式改回「完整歌曲」。', '我的聲音今天唱不起來……歌詞先寫給你看。'],
+    model: ['你的 ElevenLabs 帳號不能用 eleven_v3（TA 的聲音清唱要用它）', '到「設定 → 語音」把唱歌方式改回「完整歌曲」。', '我的聲音唱不起來……歌詞先寫給你看。'],
+    nolyrics: ['TA 這次沒寫出歌詞（模型沒有回應，或回得不完整）', '再試一次；一直這樣的話，到「設定 → AI 與語音」看看模型的狀態。這次沒有作曲，沒有用到 ElevenLabs 的額度。', '我一時寫不出詞來……等一下再唱給你聽，好不好？'],
     cancelled: ['取消了', '', ''],
-    noai: ['還沒有接上 AI，TA 沒辦法自己寫歌，也還沒有地方錄音', '到「設定 → AI 與語音」接上模型；要唱出來還要填 ElevenLabs 金鑰（作曲要付費方案）。', '我還不會自己寫歌……這是一首現成的詞，先念給你聽好嗎？']
+    noai: ['還沒有接上 AI，TA 沒辦法自己寫歌', '到「設定 → AI 與語音」接上模型，TA 就能寫新歌，再交給 ElevenLabs 唱。', '我還不會自己寫歌……這是一首現成的詞，放在這裡給你看。'],
+    noaikey: ['還沒有接上 AI，也還沒有 ElevenLabs 金鑰', '到「設定 → AI 與語音」接上模型、填 ElevenLabs 金鑰（作曲要付費方案）。', '我還不會自己寫歌……這是一首現成的詞，放在這裡給你看。']
   };
-  function singError(code, msg, extra) {
-    var w = WHY[code] || WHY.server, e = new Error(code);
-    e.code = WHY[code] ? code : 'server'; e.plain = w[0]; e.fix = w[1]; e.say = w[2];
-    e.detail = /^(rejected|invalid|plan)$/.test(e.code) && msg ? String(msg).slice(0, 160) : '';
-    if (extra) Object.keys(extra).forEach(function (k) { e[k] = extra[k]; });
-    return e;
+  /** 依角色調整的白話：方案不支援、瀏覽器擋下的解法，看 TA 能不能用自己的聲音清唱（不能的話那顆按鈕是停用的，不要叫她去按） */
+  function whyText(code, c) {
+    var w = WHY[code] || WHY.server, fix = w[1];
+    if (code === 'plan' || code === 'cors') fix = fix + (canVoice(c) ? VOICE_HINT[0] : VOICE_HINT[1]);
+    return [w[0], fix, w[2]];
   }
+  function singError(code, msg, extra) {
+    var e = new Error(code);
+    e.code = WHY[code] ? code : 'server';
+    e.detail = /^(rejected|invalid|plan|perm|auth|quota|model|badaudio)$/.test(e.code) && msg ? String(msg).slice(0, 160) : '';
+    if (extra) Object.keys(extra).forEach(function (k) { e[k] = extra[k]; });
+    return dress(e, extra && extra.c);
+  }
+  function dress(e, c) { var w = whyText(e.code, c); e.plain = w[0]; e.fix = w[1]; e.say = w[2]; return e; }
   function readErr(r) {
     return r.json().catch(function () { return {}; }).then(function (j) { return singError((j && j.code) || 'server', j && j.msg); });
   }
@@ -367,9 +431,9 @@
       for (var i = 0; i < d.length; i += step) { var s = 0, e = Math.min(d.length, i + step); for (var k = i; k < e; k += 4) s += d[k] * d[k]; var v = Math.sqrt(s / Math.max(1, (e - i) / 4)); env.push(v); if (v > peak) peak = v; }
       if (peak > 0) for (var j = 0; j < env.length; j++) env[j] = Math.min(1, env[j] / peak);
       return { dur: buf.duration, env: env };
-    }).catch(function () {   // 解不開（少見的格式）：用播放器讀長度，聲波用平均的起伏
+    }).catch(function () {   // 解不開（少見的格式）：用播放器讀長度，聲波用平均的起伏；播放器也讀不到長度＝不是音檔（make 會當成失敗）
       return new Promise(function (res) {
-        var a = new Audio(), u = URL.createObjectURL(blob), done = function (d) { try { URL.revokeObjectURL(u); } catch (e) { /* 略過 */ } res({ dur: d || 0, env: null }); };
+        var fin = false, a = new Audio(), u = URL.createObjectURL(blob), done = function (d) { if (fin) return; fin = true; try { URL.revokeObjectURL(u); } catch (e) { /* 略過 */ } res({ dur: d || 0, env: null }); };
         a.preload = 'metadata'; a.onloadedmetadata = function () { done(isFinite(a.duration) ? a.duration : 0); }; a.onerror = function () { done(0); }; a.src = u;
         setTimeout(function () { done(0); }, 6000);
       });
@@ -381,10 +445,12 @@
   function make(opt) {
     var c = opt.character, on = opt.on || function () {}, cfg = settings(c), mode = opt.mode || modeFor(c);
     var quick = !!opt.quick, totalMs = (quick ? cfg.callSec : cfg.chatSec) * 1000;
-    on('write');
-    return compose({ character: c, theme: opt.theme, extra: opt.extra, quick: quick, signal: opt.signal }).then(function (r) {
+    // opt.song：同一份歌詞再錄一次（「再錄一次」「改用 TA 的聲音清唱」），不重寫詞
+    var lyr = opt.song ? Promise.resolve({ song: opt.song, source: opt.source || 'ai', why: '', note: '' }) : (on('write'), compose({ character: c, theme: opt.theme, extra: opt.extra, quick: quick, signal: opt.signal }));
+    return lyr.then(function (r) {
+      if (r.why === 'fail') throw singError('nolyrics', r.err, { song: null, source: '', c: c });
       on('song', r);
-      if (r.why === 'noai') throw singError('noai', '', { song: r.song, source: r.source });
+      if (r.why === 'noai') return hasKey().then(function (k) { throw singError(k ? 'noai' : 'noaikey', '', { song: r.song, source: r.source, c: c }); });
       on('record', { mode: mode });
       var job = mode === 'voice' ? recordVoice(r.song, { character: c, signal: opt.signal, takes: quick ? 1 : 2 }) : recordSong(r.song, { character: c, cfg: cfg, totalMs: totalMs, quick: quick, signal: opt.signal, timeoutMs: opt.timeoutMs });
       return job.then(function (got) {
@@ -392,13 +458,20 @@
         // 清唱只唱副歌：這首歌（畫面上的歌詞、通話紀錄、歌單）就是唱出來的那幾句，行號才對得上
         if (mode === 'voice') song = Object.assign({}, r.song, { sections: [{ name: 'Chorus', lines: got.part.slice() }], lines: got.part.map(function (t) { return { text: t, syl: syllables(t), sec: 0 }; }) });
         return decode(blob).then(function (m) {
-          var dur = m.dur || totalMs / 1000;
+          // 解不開、讀不到長度：不是一首歌（不用設定的歌長頂替、不存、不假裝唱成）
+          if (!(m.dur > 0.5)) throw singError('badaudio', '回來的檔案（' + Math.round(blob.size / 1024) + ' KB）播放器打不開');
+          var dur = m.dur;
           var tl = mode === 'voice' ? timelineOf([{ ms: dur * 1000, lines: got.part }], dur) : timelineOf(got.plan || got.guess, dur);
           return { character: c, song: song, source: r.source, note: r.note, why: r.why,
             res: { timeline: tl, mode: mode, why: '', warn: '', env: m.env, takes: got.takes || null, part: got.part || null, fmt: got.fmt || '', singer: mode === 'song' ? (cfg.singer || cfg.singerAuto) : '' },
             blob: blob, seconds: dur };
         });
-      }, function (e) { e.song = r.song; e.source = r.source; throw e; });
+      }).then(null, function (e) {
+        if (!e || !e.code) e = singError('server', e && e.message);
+        if (e.song === undefined) e.song = r.song;
+        if (!e.source) e.source = r.source;
+        throw dress(e, c);
+      });
     });
   }
 
@@ -449,65 +522,116 @@
   function outWire() {
     if (OUT.wired) return; OUT.wired = true;
     var a = outEl();
-    a.addEventListener('playing', function () { if (!mine()) return; OUT.ok = true; S.playing = true; S.needTap = false; clearTimeout(S.watch); syncCtl(); duckOst(true); announce(true); cancelAnimationFrame(S.raf); tick(); });
-    a.addEventListener('pause', function () { if (!mine()) return; S.playing = false; try { S.off = a.ended ? 0 : a.currentTime || 0; } catch (e) { /* 略過 */ } cancelAnimationFrame(S.raf); syncCtl(); paint(); duckOst(false); announce(false); });
-    a.addEventListener('ended', function () { if (!mine()) return; S.playing = false; S.off = 0; cancelAnimationFrame(S.raf); syncCtl(); paint(); duckOst(false); announce(false); });
+    a.addEventListener('playing', function () { if (!mine()) return; OUT.ok = true; S.playing = true; S.needTap = false; clearTimeout(S.watch); syncCtl(); duckOst(true); announce(true); stopTick(); tick(); });
+    a.addEventListener('pause', function () { if (!mine()) return; S.playing = false; try { S.off = a.ended ? 0 : a.currentTime || 0; } catch (e) { /* 略過 */ } stopTick(); syncCtl(); paint(); duckOst(false); announce(false); });
+    a.addEventListener('ended', function () { if (!mine()) return; S.playing = false; S.off = 0; stopTick(); syncCtl(); paint(); duckOst(false); announce(false); });
     a.addEventListener('error', function () { if (!mine()) return; S.playing = false; S.needTap = true; syncCtl(); duckOst(false); announce(false); });
   }
 
   // ---------- 唱歌卡片 ----------
   var THEMES = [['晚安曲', '晚安曲'], ['今天的心情', '今天的心情'], ['關於我們', '關於我們之間的小事（溫柔、不露骨）'], ['下雨天', '下雨天'], ['打氣歌', '替使用者打氣'], ['隨便唱', '隨意，你想唱什麼都可以']];
   var S = null;
+  // 做歌的工作：每按一次「請 TA 唱」就是一個新的 job（自己的 AbortController、自己的狀態），回呼只認自己的 job，
+  // 取消後馬上再按一次也不會互相蓋掉。卡片關掉（✕、Esc）時 job 不停：在背景做完存進「TA 唱過的歌」並輕輕說一聲；
+  // 只有「取消」才真的中止（作曲送出去就會用掉額度）。作曲中點到卡片外面不會關。
+  var JOBS = [], jobSeq = 0, LAST_FAIL = {};
+  function jobFor(c) { return (c && JOBS.filter(function (j) { return j.c && j.c.id === c.id; })[0]) || null; }
+  function dropJob(job) { var i = JOBS.indexOf(job); if (i >= 0) JOBS.splice(i, 1); }
+  function abortJob(job) { if (!job || job.cancel) return; job.cancel = true; try { if (job.ac) job.ac.abort(); } catch (e) { /* 略過 */ } job.ac = null; dropJob(job); }
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   function stopRead() { if (S && S.reading) { try { S.reading.stop(); } catch (e) { /* 略過 */ } S.reading = null; } try { if (S && S.readSys) speechSynthesis.cancel(); } catch (e) { /* 略過 */ } if (S) S.readSys = false; }
+  function stopTick() { if (!S) return; cancelAnimationFrame(S.raf); clearTimeout(S.rafT); S.raf = 0; S.rafT = 0; }
   function stopAudio() {
     if (!S) return;
     clearTimeout(S.watch);
     if (S.url && OUT.url === S.url) { try { outEl().pause(); } catch (e) { /* 略過 */ } }
     if (S.playing) { duckOst(false); announce(false); }
     S.playing = false; S.needTap = false;
-    cancelAnimationFrame(S.raf);
+    stopTick();
   }
+  function stopProg() { if (S) { clearInterval(S.progT); S.progT = 0; } }
   function dropUrls(me) { var us = (me && me.urls) || []; if (me) { me.urls = []; me.url = ''; } setTimeout(function () { us.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) { /* 略過 */ } }); }, 1500); }
   function close() {
     if (!S) return;
-    stopAudio(); stopRead(); abortJob(S);
-    var me = S, root = S.root; S = null;
+    var me = S, root = S.root, bg = me.job && !me.job.cancel ? me.job : null;
+    stopAudio(); stopRead(); stopProg();
+    S = null;
     dropUrls(me);
     root.classList.add('out');
     setTimeout(function () { root.remove(); }, 320);
     document.removeEventListener('keydown', onKey, true);
+    if (bg) pill(bg.song ? '《' + bg.song.title + '》還在錄，做好會存進「TA 唱過的歌」' : 'TA 還在寫歌，做好會存進「TA 唱過的歌」');
   }
-  function abortJob(me) { me.cancel = true; clearInterval(me.progT); if (me.ac) { try { me.ac.abort(); } catch (e) { /* 略過 */ } me.ac = null; } }
   function onKey(e) { if (e.key === 'Escape' && S) { e.preventDefault(); close(); } }
+
+  // 卡片關著時的輕提示（背景做好了、沒做成）：一行字＋一個動作，幾秒後自己收起來；通話中不打擾（歌照樣存好）
+  var PILL = null;
+  function hidePill() { var n = PILL; if (!n) return; PILL = null; n.classList.remove('on'); setTimeout(function () { n.remove(); }, 320); }
+  function pill(text, act) {
+    try {
+      if (document.documentElement.classList.contains('wos-oncall')) return;
+      if (PILL) { PILL.remove(); PILL = null; }
+      var n = el('div', 'yws-pill'); n.setAttribute('role', 'status');
+      n.innerHTML = '<span>' + esc(text) + '</span>' + (act ? '<button type="button">' + esc(act.label) + '</button>' : '');
+      if (act) n.querySelector('button').addEventListener('click', function () { hidePill(); act.fn(); });
+      document.body.appendChild(n); PILL = n;
+      requestAnimationFrame(function () { requestAnimationFrame(function () { n.classList.add('on'); }); });
+      clearTimeout(pill.t); pill.t = setTimeout(hidePill, act ? 8000 : 4200);
+    } catch (e) { /* 略過 */ }
+  }
+
   function avatarHtml(c, cls) { var n = String(c && c.name || '?').slice(0, 1); return '<span class="' + (cls || 'yws-av') + '">' + (c && c.avatar ? '<img src="' + esc(c.avatar) + '" alt="">' : esc(n)) + '</span>'; }
   function head() {
     var c = S.c;
     return '<header class="yws-head">' + avatarHtml(c) + '<div class="yws-who"><small>SUNG FOR YOU</small><b>' + esc(c ? c.name : 'TA') + ' 為你唱</b></div>' +
-      '<button type="button" class="yws-x" data-y="close" aria-label="關閉"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>';
+      '<button type="button" class="yws-x" data-y="close" aria-label="' + (S.state === 'make' && S.job ? '關閉（歌會在背景繼續做）' : '關閉') + '"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>';
   }
   var ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>', ICON_PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>';
-  function lyricsHtml(song, sync) {
+  function lyricsHtml(song) {
     var i = 0;
     return song.sections.map(function (s) {
       return '<div class="yws-sec">' + s.lines.map(function (t) { var k = i++; return '<p class="yws-ln" data-ln="' + k + '">' + esc(t) + '</p>'; }).join('') + '</div>';
     }).join('');
   }
-  function modeNote(mode, c) {
-    if (mode === 'voice') return '用 TA 自己的聲音清唱一段副歌。<b>實驗功能</b>，有時會念出來而不是唱。';
+  function modeNote(mode) {
+    if (mode === 'voice') return '用 TA 自己的聲音清唱一段副歌，一次錄兩版給你挑。<b>實驗功能</b>，有時會念出來而不是唱。';
     return 'TA 寫詞，ElevenLabs 作曲、編曲，由 AI 歌手演唱——不是 TA 本人的聲音。';
+  }
+  function creditNote(mode) {
+    return mode === 'voice' ? '清唱用 TA 的 ElevenLabs 聲音，<b>一次錄兩版，會用掉兩次語音額度</b>；錄好的會存在這台裝置，重聽不用再花。'
+      : '作曲要 <b>ElevenLabs 付費方案</b>，每唱一首都會用掉額度（歌越長用越多）；做好的歌會存在這台裝置，重聽不用再花。';
+  }
+  /** 唱不成時下面的按鈕：依原因給「真的有用」的那一個（不會自己好的錯誤不給「再試一次」） */
+  function failActs(e, mode, c) {
+    var code = e.code || 'server', a = [];
+    if (/^(busy|network|dropped|timeout|server|invalid|badaudio)$/.test(code) && S.song) a.push(['rerec', '再錄一次']);
+    else if (code === 'nolyrics') a.push(['retry', '再試一次']);
+    else if (code === 'rejected') a.push(['again', '換一首']);
+    else if (/^(plan|cors)$/.test(code) && mode === 'song' && canVoice(c) && S.song) a.push(['tovoice', '改用 TA 的聲音清唱']);
+    else if (/^(plan|cors|novoice|model)$/.test(code)) a.push(['goset', '到語音設定', 'Voice']);
+    else if (/^(nokey|auth|noai|noaikey)$/.test(code)) a.push(['goset', '到設定看看', 'AI']);
+    return a;
+  }
+  function pct() {
+    var j = S && S.job, p = S && S.prog; if (!S) return 0;
+    if (p && p.step === 'load') return 90;
+    if (!j) return 4;
+    var now = Date.now(), expect = j.mode === 'voice' ? 14 : 20 + (j.cfg ? j.cfg.chatSec : 60) * 0.6;
+    return j.step === 'record' ? 22 + 70 * (1 - Math.exp(-((now - (j.tr || now)) / 1000) / expect)) : 4 + 16 * (1 - Math.exp(-((now - j.t0) / 1000) / 8));
   }
   function draw() {
     if (!S) return;
-    var h = head(), st = S.state, c = S.c;
+    var card = S.card, h = head(), st = S.state, c = S.c, prevSt = card.getAttribute('data-st'), h0 = prevSt ? card.offsetHeight : 0;
+    var fe = document.activeElement, keep = fe && card.contains(fe) && fe.getAttribute ? [fe.getAttribute('data-y'), fe.getAttribute('data-i')] : null;
     if (st === 'pick') {
       var mode = S.mode, cv = canVoice(c);
-      h += '<div class="yws-body"><p class="yws-lead">想聽 TA 唱什麼？</p>' +
+      h += '<div class="yws-body">' +
+        (S.askText ? '<div class="yws-ask"><small>你剛剛說</small><p>「' + esc(S.askText) + '」</p></div><p class="yws-lead">照這句話寫一首；也可以換個主題：</p>' : '<p class="yws-lead">想聽 TA 唱什麼？</p>') +
         '<div class="yws-chips" role="group" aria-label="主題">' + THEMES.map(function (t, i) { return '<button type="button" class="yws-chip" data-y="theme" data-i="' + i + '" aria-pressed="' + (S.themeI === i) + '">' + esc(t[0]) + '</button>'; }).join('') + '</div>' +
         '<label class="yws-fld"><span>想補充的話（選填）</span><input type="text" maxlength="60" data-y="extra" placeholder="例如：今天考試考完了" value="' + esc(S.extra || '') + '"></label>' +
         (cv ? '<div class="yws-seg" role="group" aria-label="唱歌方式"><button type="button" data-y="mode" data-m="song" aria-pressed="' + (mode === 'song') + '">完整歌曲</button><button type="button" data-y="mode" data-m="voice" aria-pressed="' + (mode === 'voice') + '">TA 的聲音清唱</button></div>' : '') +
-        '<p class="yws-how">' + modeNote(mode, c) + '</p>' +
-        (lsGet(CREDIT_KEY) ? '' : '<div class="yws-credit" role="note"><p>作曲要 <b>ElevenLabs 付費方案</b>，每唱一首都會用掉額度；做好的歌會存在這台裝置，重聽不用再花。</p><button type="button" data-y="credit">知道了</button></div>') +
+        '<p class="yws-how">' + modeNote(mode) + '</p>' +
+        (lsGet(CREDIT_KEY) ? '' : '<div class="yws-credit" role="note"><p>' + creditNote(mode) + '</p><button type="button" data-y="credit">知道了</button></div>') +
         '<button type="button" class="yws-go" data-y="go">請 TA 唱</button>';
       if (S.lib && S.lib.length) h += '<h4 class="yws-sub">TA 唱過的歌<em>' + S.lib.length + '</em></h4><div class="yws-lib">' + S.lib.slice(0, 12).map(function (s) {
         var kind = s.mode === 'song' ? '完整歌曲' : s.mode === 'voice' ? (s.v === 2 ? 'TA 的聲音' : 'TA 的聲音（舊版）') : '哼唱（舊版）';
@@ -515,45 +639,61 @@
       }).join('') + '</div>';
       h += '</div>';
     } else if (st === 'make') {
-      var p = S.prog || {}, label = p.step === 'record' ? (S.mode === 'voice' ? 'TA 在試唱' : '錄音中') : p.step === 'load' ? '讀取中' : 'TA 在寫歌';
-      h += '<div class="yws-body yws-make" data-step="' + esc(p.step || 'write') + '"><div class="yws-orb" aria-hidden="true"><i></i><i></i><i></i></div><p class="yws-step" role="status">' + esc(label) + '<span class="yws-dots" aria-hidden="true"><i></i><i></i><i></i></span></p>' +
-        '<div class="yws-bar"><i></i></div>' + (S.song ? '<p class="yws-title-s">《' + esc(S.song.title) + '》</p><div class="yws-pre" aria-hidden="true">' + S.song.lines.slice(0, 2).map(function (l) { return '<p>' + esc(l.text) + '</p>'; }).join('') + '</div>' : '') +
-        '<button type="button" class="yws-ghost" data-y="cancel">取消</button></div>';
+      var j = S.job, step = S.prog && S.prog.step === 'load' ? 'load' : j ? j.step : 'write', jm = j ? j.mode : S.mode;
+      var label = step === 'record' ? (jm === 'voice' ? 'TA 在試唱' : '錄音中') : step === 'load' ? '讀取中' : 'TA 在寫歌';
+      h += '<div class="yws-body yws-make" data-step="' + esc(step) + '"><div class="yws-orb" aria-hidden="true"><i></i><i></i><i></i></div><p class="yws-step" role="status">' + esc(label) + '<span class="yws-dots" aria-hidden="true"><i></i><i></i><i></i></span></p>' +
+        '<div class="yws-bar"><i style="width:' + pct().toFixed(1) + '%"></i></div>' + (S.song ? '<p class="yws-title-s">《' + esc(S.song.title) + '》</p><div class="yws-pre" aria-hidden="true">' + S.song.lines.slice(0, 2).map(function (l) { return '<p>' + esc(l.text) + '</p>'; }).join('') + '</div>' : '') +
+        (j ? '<p class="yws-bgnote">關掉卡片也會繼續做，好了會存進「TA 唱過的歌」。</p><button type="button" class="yws-ghost" data-y="cancel">取消這首</button>' : '') + '</div>';
     } else if (st === 'play') {
       var R = S.res, voice = R.mode === 'voice', old = R.mode === 'hum' || !!R.legacy;
       h += '<div class="yws-body yws-stage"><p class="yws-title">《' + esc(S.song.title) + '》</p>' +
-        '<p class="yws-tags">' + (R.mode === 'song' ? '<span class="v">完整歌曲</span>' + (R.singer ? '<span>' + esc(R.singer.split('，')[0]) + '</span>' : '') : voice && !old ? '<span class="v">TA 的聲音</span><span>實驗</span>' : '<span>舊版合成</span>') +
+        '<p class="yws-tags">' + (R.mode === 'song' ? '<span class="v">完整歌曲</span>' + (R.singer ? '<span>' + esc(R.singer.split('，')[0]) + '</span>' : '') : voice && !old ? '<span class="v">TA 的聲音</span>' : '<span>舊版合成</span>') +
         (S.source === 'demo' ? '<span>示範歌詞</span>' : '<span>原創</span>') + '</p>' +
         (S.note ? '<p class="yws-note">' + esc(S.note) + '</p>' : '') +
         (voice && !old ? '<p class="yws-how">實驗功能，有時會念出來而不是唱。</p>' : R.mode === 'song' ? '<p class="yws-how">AI 歌手演唱，不是 TA 本人的聲音。</p>' : '') +
         '<div class="yws-vizbox"><canvas class="yws-viz" width="640" height="96" aria-hidden="true"></canvas>' +
         '<button type="button" class="yws-tap" data-y="tapplay" hidden><span>點一下，聽 TA 唱</span></button></div>' +
         '<div class="yws-lyr" aria-live="off">' + S.tl.lines.map(function (l, i) { return '<p class="yws-ln" data-ln="' + i + '">' + esc(l.text) + '</p>'; }).join('') + '</div>' +
-        '<div class="yws-time"><span data-y="cur">0:00</span><div class="yws-prog"><i></i></div><span>' + fmt(S.tl.total) + '</span></div>' +
+        '<div class="yws-time"><span data-y="cur">0:00</span><div class="yws-prog"><i></i></div><span data-y="tot">' + fmt(S.tl.total) + '</span></div>' +
         (R.takes && R.takes.length > 1 ? '<div class="yws-takes" role="group" aria-label="版本">' + R.takes.map(function (b, i) { return '<button type="button" data-y="take" data-i="' + i + '" aria-pressed="' + (S.take === i) + '">第 ' + (i + 1) + ' 版</button>'; }).join('') + '</div>' : '') +
         '<div class="yws-ctl"><button type="button" class="yws-ghost" data-y="again">換一首</button><button type="button" class="yws-play" data-y="toggle" aria-label="播放"></button><button type="button" class="yws-ghost" data-y="save"' + (S.saved ? ' disabled' : '') + '>' + (S.saved ? '已存進歌單' : '存進歌單') + '</button></div></div>';
     } else if (st === 'unsung') {
-      var E = S.fail || {};
+      var E = S.fail || {}, acts = failActs(E, S.failMode || S.mode, c);
       h += '<div class="yws-body yws-unsung">' + (S.song ? '<p class="yws-title">《' + esc(S.song.title) + '》</p>' : '') +
-        '<blockquote class="yws-say">' + avatarHtml(c, 'yws-av yws-av-s') + '<p>' + esc(E.say || '今天唱不出來……') + '</p></blockquote>' +
+        '<blockquote class="yws-say"><p>' + esc(E.say || '這次唱不出來……') + '</p></blockquote>' +
         (S.song ? '<div class="yws-lyr yws-lyr-still">' + lyricsHtml(S.song) + '</div>' : '') +
-        '<div class="yws-why" role="note"><b>' + esc(E.plain || '這次沒有唱成') + '</b><span>' + esc(E.fix || '') + '</span>' + (E.detail ? '<small>ElevenLabs：' + esc(E.detail) + '</small>' : '') + '</div>' +
+        '<div class="yws-why" role="note"><b>' + esc(E.plain || '這次沒有唱成') + '</b><span>' + esc(E.fix || '') + '</span>' + (E.detail ? '<small>ElevenLabs 的原話：' + esc(E.detail) + '</small>' : '') + '</div>' +
         '<div class="yws-ctl">' + (S.song ? '<button type="button" class="yws-ghost" data-y="read" aria-pressed="' + (!!S.reading || !!S.readSys) + '">' + (S.reading || S.readSys ? '停' : '念給我聽') + '</button>' : '') +
-        '<button type="button" class="yws-ghost" data-y="retry">再試一次</button></div></div>';
+        acts.map(function (a) { return '<button type="button" class="yws-ghost" data-y="' + a[0] + '"' + (a[2] ? ' data-page="' + a[2] + '"' : '') + '>' + esc(a[1]) + '</button>'; }).join('') +
+        (S.song || acts.length ? '' : '<button type="button" class="yws-ghost" data-y="again">回到選主題</button>') + '</div></div>';
     } else if (st === 'error') {
-      h += '<div class="yws-body"><p class="yws-lead">' + esc(S.err || '沒有唱成功') + '</p><button type="button" class="yws-go" data-y="again">再試一次</button></div>';
+      h += '<div class="yws-body"><p class="yws-lead">' + esc(S.err || '沒有唱成功') + '</p><button type="button" class="yws-go" data-y="again">回到選主題</button></div>';
     }
-    S.card.innerHTML = h;
-    S.card.setAttribute('data-st', st);
-    if (st === 'make') progress();
+    card.style.height = ''; card.style.transition = ''; clearTimeout(S.morphT);
+    card.innerHTML = h;
+    card.setAttribute('data-st', st);
+    if (h0) morph(card, h0);
+    if (keep && keep[0]) {                                   // 重畫後焦點留在同一顆按鈕（鍵盤、輔助功能不跳位）
+      var back = card.querySelector('[data-y="' + keep[0] + '"]' + (keep[1] != null ? '[data-i="' + keep[1] + '"]' : ''));
+      if (back && back.focus) try { back.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }
+    }
     if (st === 'play') { S.canvas = S.card.querySelector('.yws-viz'); S.li = -2; syncCtl(); paint(); if (!S.playing) showAt(S.off || 0); }
   }
-  /** 準備中的進度條：作曲要多久不知道，照經過的時間慢慢往前（不會到底） */
+  /** 換畫面時抽屜的高度用過場接起來，不要瞬間跳幾百 px；內容淡入。減少動態效果：只淡入 */
+  function morph(card, h0) {
+    var h1 = card.offsetHeight, body = card.querySelector('.yws-body');
+    if (Math.abs(h1 - h0) < 4) return;
+    if (body && body.animate) try { body.animate([{ opacity: 0 }, { opacity: 1 }], { duration: REDUCED ? 160 : 220, easing: 'ease-out' }); } catch (e) { /* 略過 */ }
+    if (REDUCED) return;
+    card.style.height = h0 + 'px'; card.style.overflowY = 'hidden';
+    void card.offsetHeight;
+    card.style.transition = 'height .3s cubic-bezier(.22, 1, .36, 1)'; card.style.height = h1 + 'px';
+    S.morphT = setTimeout(function () { card.style.height = ''; card.style.transition = ''; card.style.overflowY = ''; }, 340);
+  }
+  /** 準備中的進度條：作曲要多久不知道，照經過的時間慢慢往前（不會到底）。只改寬度，不重建 */
   function progress() {
     var bar = S && S.card.querySelector('.yws-bar i'); if (!bar) return;
-    var p = S.prog || {}, t = (Date.now() - (S.t0 || Date.now())) / 1000, expect = S.mode === 'voice' ? 14 : 20 + (S.cfg ? S.cfg.chatSec : 60) * 0.6;
-    var pct = p.step === 'record' ? 22 + 70 * (1 - Math.exp(-((Date.now() - (S.tr || Date.now())) / 1000) / expect)) : p.step === 'load' ? 90 : 4 + 16 * (1 - Math.exp(-t / 8));
-    bar.style.width = pct.toFixed(1) + '%';
+    bar.style.width = pct().toFixed(1) + '%';
   }
   /** 播放鍵與「點一下，開始播放」照播放器真正的狀態顯示 */
   function syncCtl() {
@@ -605,19 +745,20 @@
     S.off = t;
     showAt(t);
     paint(t);
-    S.raf = requestAnimationFrame(tick);
+    if (REDUCED) S.rafT = setTimeout(tick, 250); else S.raf = requestAnimationFrame(tick);   // 減少動態效果：聲波只照音量每 250ms 更新一次
   }
   function paint(t) {
     var cv = S && S.canvas; if (!cv) return;
     var g = cv.getContext('2d'), w = cv.width, hh = cv.height; g.clearRect(0, 0, w, hh);
     var n = 48, env = S.res && S.res.env, lv = 0;
     if (S.playing && t != null) lv = env && env.length ? env[Math.min(env.length - 1, Math.floor(t / 0.04))] || 0 : 0.5;
+    var grd = g.createLinearGradient(0, hh, 0, 0); grd.addColorStop(0, 'rgba(143,184,255,.85)'); grd.addColorStop(1, 'rgba(255,159,207,.85)');
+    g.fillStyle = grd;
     for (var i = 0; i < n; i++) {
-      var edge = Math.sin(Math.PI * (i + 0.5) / n), wob = 0.5 + 0.5 * Math.sin(i * 0.9 + (t || 0) * 7) * Math.sin(i * 0.37 - (t || 0) * 3.1);
+      var edge = Math.sin(Math.PI * (i + 0.5) / n), wob = REDUCED ? 0.8 : 0.5 + 0.5 * Math.sin(i * 0.9 + (t || 0) * 7) * Math.sin(i * 0.37 - (t || 0) * 3.1);
       var v = lv ? Math.pow(lv, 0.7) * edge * (0.3 + 0.7 * Math.abs(wob)) : 0.06;
       var bh = Math.max(3, v * hh * 0.9), x = i * (w / n) + 2;
-      var grd = g.createLinearGradient(0, hh, 0, hh - bh); grd.addColorStop(0, 'rgba(143,184,255,.85)'); grd.addColorStop(1, 'rgba(255,159,207,.85)');
-      g.fillStyle = grd; g.fillRect(x, (hh - bh) / 2, w / n - 4, bh);
+      g.fillRect(x, (hh - bh) / 2, w / n - 4, bh);
     }
   }
   function setPerf(me, p) {
@@ -625,58 +766,89 @@
     me.urls = (p.res.takes || [p.blob]).map(function (b) { return URL.createObjectURL(b); });
     me.url = me.urls[0];
   }
-  function start() {
-    if (!S) return;
-    var th = THEMES[S.themeI] || THEMES[5];
-    stopAudio(); stopRead(); dropUrls(S); abortJob(S);
-    S.state = 'make'; S.prog = { step: 'write' }; S.song = null; S.res = null; S.saved = false; S.cancel = false; S.off = 0; S.want = false; S.fail = null; S.t0 = Date.now(); S.tr = 0;
-    S.cfg = settings(S.c); S.mode = S.pickMode || modeFor(S.c);
-    var me = S;
-    try { me.ac = window.AbortController ? new AbortController() : null; } catch (e) { me.ac = null; }
-    me.progT = setInterval(function () { if (S === me && me.state === 'make') progress(); }, 400);
+  /** 卡片接上一個 job（剛按「請 TA 唱」、或重新打開卡片時這個角色的歌還在背景做） */
+  function attach(job) {
+    S.job = job; S.state = 'make'; S.prog = null; S.mode = job.mode;
+    S.song = job.song; S.source = job.source; S.note = job.note; S.res = null; S.saved = false; S.off = 0; S.want = false; S.fail = null;
+    stopProg();
+    S.progT = setInterval(function () { if (S && S.state === 'make') progress(); }, 400);
     draw();
-    make({ character: S.c, theme: S.askTheme || th[1], extra: S.extra, mode: S.mode, signal: me.ac ? me.ac.signal : undefined, on: function (k, d) {
-      if (S !== me || me.cancel) return;
-      if (k === 'song') { me.song = d.song; me.source = d.source; me.note = d.note; draw(); }
-      if (k === 'record') { me.prog = { step: 'record' }; me.tr = Date.now(); draw(); }
+  }
+  /** 開始做一首歌。o.song：用同一份歌詞再錄（不重寫詞）；o.mode：這次的唱法 */
+  function start(o) {
+    if (!S) return;
+    o = o || {};
+    var c = S.c, th = THEMES[S.themeI] || THEMES[5];
+    stopAudio(); stopRead(); dropUrls(S);
+    if (S.job) abortJob(S.job);
+    abortJob(jobFor(c));                                      // 同一個角色同時只做一首
+    var mode = o.mode || S.pickMode || modeFor(c);
+    var job = { id: ++jobSeq, c: c, cancel: false, ac: null, step: o.song ? 'record' : 'write', song: o.song || null, source: o.source || '', note: '', t0: Date.now(), tr: o.song ? Date.now() : 0, mode: mode, cfg: settings(c) };
+    try { job.ac = window.AbortController ? new AbortController() : null; } catch (e) { job.ac = null; }
+    JOBS.push(job);
+    S.failMode = mode;
+    attach(job);
+    var extra = [S.askText, S.extra].filter(Boolean).join('；').slice(0, 120);
+    make({ character: c, theme: S.askTheme || th[1], extra: extra, mode: mode, song: o.song, source: o.source, signal: job.ac ? job.ac.signal : undefined, on: function (k, d) {
+      if (job.cancel) return;
+      if (k === 'song') { job.song = d.song; job.source = d.source; job.note = d.note; }
+      if (k === 'record') { job.step = 'record'; job.tr = Date.now(); }
+      if (S && S.job === job && (k === 'song' || k === 'record')) { S.song = job.song; S.source = job.source; S.note = job.note; draw(); }
     } }).then(function (p) {
-      if (S !== me || me.cancel) return;
-      clearInterval(me.progT); me.ac = null; me.calls++;
-      setPerf(me, p);
-      me.state = 'play'; me.li = -2; draw(); play(0);
-      var rec = record(p);
-      dbPut(rec).then(function (o) { me.libId = o.id; return dbPrune(me.c && me.c.id); }).then(function () { return dbAll(me.c && me.c.id); }).then(function (l) { if (S === me) me.lib = l; }).catch(function () {});
-    }).catch(function (e) {
-      if (S !== me || me.cancel) return;
-      clearInterval(me.progT); me.ac = null;
-      if (e && e.code === 'cancelled') return;
-      if (e && e.code) { me.calls++; me.state = 'unsung'; me.fail = e; me.song = e.song || me.song; me.source = e.source || me.source; draw(); return; }
-      me.state = 'error'; me.err = '這次沒有唱成功：' + (e && e.message ? e.message : '請再試一次'); draw();
+      if (job.cancel) return;
+      dropJob(job);
+      // 做好就存進「TA 唱過的歌」（已經用掉額度：卡片關著也要存）
+      var saved = dbPut(record(p)).then(function (o2) { dbPrune(c && c.id); return o2; }, function () { return null; });
+      if (S && S.job === job) {
+        var me = S; me.job = null; stopProg(); me.calls++;
+        setPerf(me, p); me.state = 'play'; me.li = -2; draw(); play(0);
+        saved.then(function (o2) { if (o2 && S === me) me.libId = o2.id; return dbAll(c && c.id); }).then(function (l) { if (S === me && l) me.lib = l; });
+      } else {
+        saved.then(function (o2) { pill('《' + p.song.title + '》做好了，存在「TA 唱過的歌」', o2 ? { label: '聽', fn: function () { open({ characterId: c && c.id, songId: o2.id }); } } : null); });
+      }
+    }, function (e) {
+      if (job.cancel || (e && e.code === 'cancelled')) return;
+      dropJob(job);
+      if (!(e && e.code)) e = dress(singError('server', e && e.message), c);
+      if (e.song === undefined) e.song = job.song;
+      if (S && S.job === job) {
+        S.job = null; stopProg(); S.calls++;
+        S.state = 'unsung'; S.fail = e; S.failMode = mode; S.song = e.song || null; S.source = e.source || ''; draw();
+      } else {
+        if (c) LAST_FAIL[c.id] = { e: e, mode: mode };
+        pill('這首歌沒做成：' + e.plain, { label: '看看', fn: function () { open({ characterId: c && c.id, showFail: true }); } });
+      }
     });
   }
   function replay(id) {
-    var item = (S.lib || []).filter(function (s) { return s.id === id; })[0]; if (!item) return;
+    var item = (S.lib || []).filter(function (s) { return s.id === id; })[0]; if (!item) { draw(); return; }
     stopAudio(); stopRead(); dropUrls(S);
     S.song = item.song; S.source = item.source; S.note = ''; S.saved = false; S.off = 0; S.res = null;
-    S.state = 'make'; S.prog = { step: 'load' }; S.t0 = Date.now(); draw();
-    var me = S, blob = item.blob;
+    S.state = 'make'; S.prog = { step: 'load' }; draw();
+    var me = S, blob = item.blob, tok = me.loadTok = (me.loadTok || 0) + 1;
     // 存起來的是做好的音檔：直接交給播放器（不會再呼叫 ElevenLabs）；長度與聲波的起伏另外解一次
     decode(blob).then(function (m) {
-      if (S !== me) return;
+      if (S !== me || me.loadTok !== tok || me.state !== 'make') return;
       var song = item.song || { title: item.title, lines: [], sections: [] };
       if (!song.sections) song.sections = [{ name: 'Verse', lines: (song.lines || []).map(function (l) { return l.text; }) }];
       var tl = item.tl || timelineOf([{ ms: (m.dur || 30) * 1000, lines: song.sections[0].lines }], m.dur || 30);
-      me.song = song;
+      me.song = song; me.prog = null;
       setPerf(me, { song: song, source: item.source, note: '', blob: blob, res: { timeline: tl, mode: item.mode, env: m.env, takes: item.takes || null, part: item.tl ? item.tl.lines.map(function (l) { return l.text; }) : null, singer: item.singer || '', legacy: item.v !== 2 } });
       me.state = 'play'; me.li = -2; draw(); play(0);
-    }).catch(function () { if (S === me) { me.state = 'error'; me.err = '這首歌讀不出來了'; draw(); } });
+    }).catch(function () { if (S === me && me.loadTok === tok) { me.prog = null; me.state = 'error'; me.err = '這首歌讀不出來了'; draw(); } });
   }
   function switchTake(i) {
     if (!S || !S.res || !S.urls || !S.urls[i] || S.take === i) return;
     stopAudio();
     S.take = i; S.url = S.urls[i]; S.blob = S.res.takes[i]; S.off = 0;
-    decode(S.blob).then(function (m) { if (!S || S.take !== i) return; S.res.env = m.env; if (m.dur) { S.tl = timelineOf([{ ms: m.dur * 1000, lines: S.res.part || S.tl.lines.map(function (l) { return l.text; }) }], m.dur); S.res.timeline = S.tl; } draw(); });
-    draw(); play(0);
+    // 只更新版本按鈕、時間與聲波，不重畫整張卡（焦點留在按鈕上）
+    S.card.querySelectorAll('[data-y="take"]').forEach(function (b) { b.setAttribute('aria-pressed', String(+b.getAttribute('data-i') === i)); });
+    decode(S.blob).then(function (m) {
+      if (!S || S.take !== i || S.state !== 'play') return;
+      S.res.env = m.env;
+      if (m.dur) { S.tl = timelineOf([{ ms: m.dur * 1000, lines: S.res.part || S.tl.lines.map(function (l) { return l.text; }) }], m.dur); S.res.timeline = S.tl; var tot = S.card.querySelector('[data-y="tot"]'); if (tot) tot.textContent = fmt(S.tl.total); S.li = -2; showAt(S.off || 0); }
+    });
+    showAt(0); paint(); play(0);
   }
   function readAloud() {
     if (!S || !S.song) return;
@@ -706,9 +878,15 @@
     var n = S.root.querySelector('.yws-toast'); if (!n) { n = el('div', 'yws-toast'); n.setAttribute('role', 'status'); S.root.appendChild(n); }
     n.textContent = t; n.classList.add('on'); clearTimeout(S.toastT); S.toastT = setTimeout(function () { n.classList.remove('on'); }, 2600);
   }
+  function goSettings(page) {
+    var W = window.WarmthOS;
+    close();
+    try { if (W && W.nav && W.nav(page + '.html')) return; } catch (e) { /* 略過 */ }
+    pill(page === 'AI' ? '到「設定 → AI 與語音」看看' : '到「設定 → 語音」看看');
+  }
   function onClick(e) {
     if (!S) return;
-    if (e.target === S.root) { close(); return; }
+    if (e.target === S.root) { if (!(S.state === 'make' && S.job)) close(); return; }   // 作曲中點到外面不關（一首要等一陣子，誤觸就白等）
     var b = e.target.closest && e.target.closest('[data-y]');
     outUnlock();                                   // 卡片上的任何一次點擊都順便把播放器啟動好
     if (!b) return;
@@ -719,9 +897,12 @@
     else if (y === 'mode') { S.mode = S.pickMode = b.getAttribute('data-m') === 'voice' ? 'voice' : 'song'; if (S.c) saveSettings(S.c.id, { mode: S.mode }); draw(); }
     else if (y === 'credit') { lsSet(CREDIT_KEY, '1'); draw(); }
     else if (y === 'go') { lsSet(CREDIT_KEY, '1'); start(); }
-    else if (y === 'cancel') { abortJob(S); S.state = 'pick'; draw(); }
-    else if (y === 'again') { stopAudio(); stopRead(); S.state = 'pick'; S.askTheme = ''; dbAll(S.c && S.c.id).then(function (l) { if (S) { S.lib = l; draw(); } }); draw(); }
+    else if (y === 'cancel') { abortJob(S.job); S.job = null; stopProg(); S.state = 'pick'; draw(); }
+    else if (y === 'again') { stopAudio(); stopRead(); S.state = 'pick'; S.askTheme = ''; S.askText = ''; dbAll(S.c && S.c.id).then(function (l) { if (S && S.state === 'pick') { S.lib = l; draw(); } }); draw(); }
     else if (y === 'retry') { stopRead(); start(); }
+    else if (y === 'rerec') { stopRead(); start({ song: S.song, source: S.source, mode: S.failMode || S.mode }); }
+    else if (y === 'tovoice') { stopRead(); S.pickMode = 'voice'; start({ song: S.song, source: S.source, mode: 'voice' }); }
+    else if (y === 'goset') goSettings(b.getAttribute('data-page') || 'AI');
     else if (y === 'read') readAloud();
     else if (y === 'toggle') { if (S.playing) { S.want = false; stopAudio(); syncCtl(); } else play(S.off && S.off < S.tl.total - 0.3 ? S.off : 0); }
     else if (y === 'tapplay') play(S.off && S.off < S.tl.total - 0.3 ? S.off : 0);
@@ -731,18 +912,21 @@
   }
   function onInput(e) { if (S && e.target.matches('[data-y="extra"]')) S.extra = e.target.value; }
 
-  /** 打開唱歌卡片。opt：characterId；ask＝使用者說的那句話（例如「唱首晚安曲給我聽」）→ 不用再選，直接照那句話寫歌 */
+  /** 打開唱歌卡片。opt：characterId；ask＝使用者在聊天裡說的那句話（例如「唱首晚安曲給我聽」）→ 帶進選主題畫面，
+      按「請 TA 唱」才開始（每一首都會用掉 ElevenLabs 額度，不因為一句話就自動花錢）；songId＝直接播「TA 唱過的歌」裡的那首；
+      showFail＝顯示剛剛在背景沒做成的那首 */
   function open(opt) {
     opt = opt || {};
     if (S) close();
+    hidePill();
     var root = el('div', 'yws-root'); root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'TA 為你唱');
     var card = el('div', 'yws-card'); root.appendChild(card);
     document.body.appendChild(root);
-    S = { root: root, card: card, state: 'pick', themeI: 0, c: null, lib: [], url: '', urls: [], off: 0, mode: 'song', calls: 0 };
+    S = { root: root, card: card, state: 'pick', themeI: 0, c: null, lib: [], url: '', urls: [], off: 0, mode: 'song', calls: 0, job: null };
     root.addEventListener('click', onClick); root.addEventListener('input', onInput);
     document.addEventListener('keydown', onKey, true);
     card.innerHTML = '<p class="yws-lead" style="padding:40px 0;text-align:center">讀取中…</p>';
-    var me = S, auto = opt.ask ? (wants(opt.ask) || { theme: themeOf(String(opt.ask)), extra: String(opt.ask) }) : opt.autoTheme != null ? { i: opt.autoTheme } : null;
+    var me = S, ask = opt.ask ? String(opt.ask).trim() : '', w = ask ? (wants(ask) || { theme: themeOf(ask), extra: ask }) : null;
     var pc = opt.characterId ? apiJson('/api/characters/' + encodeURIComponent(opt.characterId)).catch(function () { return null; }) : Promise.resolve(null);
     pc.then(function (c) {
       if (S !== me) return;
@@ -750,8 +934,16 @@
       return dbAll(c && c.id).then(function (l) { me.lib = l; });
     }).then(function () {
       if (S !== me) return;
-      if (auto) { if (auto.i != null) me.themeI = auto.i; else { me.themeI = 5; me.askTheme = auto.theme; me.extra = String(auto.extra || '').slice(0, 60); } start(); }
-      else draw();
+      var running = jobFor(me.c), lf = me.c && LAST_FAIL[me.c.id];
+      if (running) { attach(running); return; }
+      if (opt.songId) { replay(opt.songId); return; }
+      if (opt.showFail && lf) { delete LAST_FAIL[me.c.id]; me.state = 'unsung'; me.fail = lf.e; me.failMode = lf.mode; me.song = lf.e.song || null; me.source = lf.e.source || ''; draw(); return; }
+      if (w) {
+        me.askText = ask.slice(0, 60); me.askTheme = w.theme;
+        var ti = -1; THEMES.forEach(function (t, i) { if (t[1] === w.theme) ti = i; });
+        me.themeI = ti;
+      } else if (opt.autoTheme != null) me.themeI = +opt.autoTheme;
+      draw();
     });
   }
 
@@ -793,7 +985,8 @@
     open: open, close: close, wants: wants, perform: perform, keep: keep, toPlaylist: toPlaylist,
     settings: settings, saveSettings: saveSettings, autoSinger: autoSinger, canVoice: canVoice, CHAT_SECS: CHAT_SECS, CALL_SECS: CALL_SECS,
     syllables: syllables, lrc: lrc, why: function (code) { var w = WHY[code]; return w ? { plain: w[0], fix: w[1], say: w[2] } : null; },
-    get state() { return S ? { state: S.state, playing: !!S.playing, needTap: !!S.needTap, mode: S.res ? S.res.mode : S.mode, source: S.source || '', note: S.note || '', time: S.off || 0, title: S.song ? S.song.title : '', take: S.take || 0, takes: S.res && S.res.takes ? S.res.takes.length : 0, fail: S.fail ? { code: S.fail.code, plain: S.fail.plain, fix: S.fail.fix, say: S.fail.say } : null, reading: !!(S.reading || S.readSys), calls: S.calls } : null; },
-    _compose: compose, _attempts: attemptsFor, _timeline: timelineOf, _parseLyrics: parseLyrics, _plan: planOf
+    get state() { return S ? { state: S.state, playing: !!S.playing, needTap: !!S.needTap, mode: S.res ? S.res.mode : S.mode, source: S.source || '', note: S.note || '', time: S.off || 0, title: S.song ? S.song.title : '', take: S.take || 0, takes: S.res && S.res.takes ? S.res.takes.length : 0, fail: S.fail ? { code: S.fail.code, plain: S.fail.plain, fix: S.fail.fix, say: S.fail.say } : null, reading: !!(S.reading || S.readSys), calls: S.calls, ask: S.askText || '' } : null; },
+    get jobs() { return JOBS.map(function (j) { return { id: j.id, step: j.step, mode: j.mode, title: j.song ? j.song.title : '', charId: j.c && j.c.id }; }); },
+    _compose: compose, _attempts: attemptsFor, _timeline: timelineOf, _parseLyrics: parseLyrics, _plan: planOf, _singerEn: singerEn, _cleanStyle: cleanStyle, _sexOf: sexOf
   };
 })();

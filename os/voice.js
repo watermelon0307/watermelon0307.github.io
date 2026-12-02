@@ -558,22 +558,33 @@
       '<div class="vbody">' + body + '</div>' +
       '<div class="vfoot"><button type="button" class="btn" data-act="try" id="tryBtn">試聽</button><button type="button" class="btn" data-act="sing">請 TA 唱</button><button type="button" class="btn p" data-act="save">儲存</button></div></div>';
   }
-  // ---------- 角色的唱歌設定（存在這台裝置，改了就生效；跟「儲存」聲音分開） ----------
+  // ---------- 角色的唱歌設定（存在這台裝置，改了就生效；跟「儲存」聲音分開，改了會輕輕顯示「已套用」） ----------
   function YS() { try { return TOP.YWSing && TOP.YWSing.settings ? TOP.YWSing : null; } catch (e) { return null; } }
   function singBlock() {
     var Ys = YS(); if (!Ys || !ed) return '';
-    var cfg = Ys.settings(ed.c), v = ed.v, cv = v.provider === 'elevenlabs' && !!v.voiceId, mode = cfg.mode === 'voice' && cv ? 'voice' : 'song';
-    var secs = function (name, list, cur) { return '<div class="vseg" role="group" data-seg="' + name + '">' + list.map(function (x) { return '<button type="button" data-v="' + x + '" aria-pressed="' + (x === cur) + '">' + x + ' 秒</button>'; }).join('') + '</div>'; };
-    return '<div class="vsing"><h4 class="vsing-h">唱歌<em>SING</em></h4>' +
+    var cfg = Ys.settings(ed.c), v = ed.v, cv = v.provider === 'elevenlabs' && !!v.voiceId, mode = cfg.mode === 'voice' && cv ? 'voice' : 'song', vm = mode === 'voice';
+    var sex = cfg.sex || cfg.sexAuto;
+    var secs = function (name, list, cur) { return '<div class="vseg" role="group" data-seg="' + name + '">' + list.map(function (x) { return '<button type="button" data-v="' + x + '" aria-pressed="' + (!vm && x === cur) + '"' + (vm ? ' disabled' : '') + '>' + x + ' 秒</button>'; }).join('') + '</div>'; };
+    return '<div class="vsing"><h4 class="vsing-h">唱歌<span class="vsing-ok" aria-live="polite"></span></h4>' +
       '<label class="fld"><span>唱歌方式</span><div class="vseg" role="group" data-seg="singmode">' +
       '<button type="button" data-v="song" aria-pressed="' + (mode === 'song') + '">完整歌曲<small>有編曲・AI 歌手</small></button>' +
-      '<button type="button" data-v="voice" aria-pressed="' + (mode === 'voice') + '"' + (cv ? '' : ' disabled') + '>TA 的聲音清唱<small>實驗</small></button></div></label>' +
-      '<p class="note">' + (mode === 'voice' ? '用 TA 的 ElevenLabs 聲音（eleven_v3 的 [sings]）清唱一段副歌，一次錄兩版讓你換。<b>實驗功能</b>，有時會念出來而不是唱。'
+      '<button type="button" data-v="voice" aria-pressed="' + vm + '"' + (cv ? '' : ' disabled') + '>TA 的聲音清唱<small>實驗</small></button></div></label>' +
+      '<p class="note">' + (vm ? '用 TA 自己的 ElevenLabs 聲音清唱一段副歌，一次錄兩版讓你挑（會用掉兩次語音額度）。<b>實驗功能</b>，有時會念出來而不是唱。'
         : 'TA 寫詞，ElevenLabs Music 作曲、編曲，由 AI 歌手演唱——不是 TA 本人的聲音。' + (cv ? '' : '想聽 TA 自己的聲音唱，TA 的聲音要選 ElevenLabs。')) + '</p>' +
-      '<label class="fld"><span>歌手描述<em>完整歌曲用・留空自動</em></span><div class="inp"><input type="text" data-sing="singer" maxlength="80" value="' + esc(cfg.singer) + '" placeholder="' + esc(cfg.singerAuto) + '" autocomplete="off"></div></label>' +
+      '<div class="vsing-song"' + (vm ? ' data-off="1"' : '') + '>' +
+      '<label class="fld"><span>歌手<em>' + (cfg.sex ? '你選的' : cfg.sexKnown ? '照角色的性別' : '角色沒有設定性別，先用女聲') + '</em></span><div class="vseg" role="group" data-seg="singsex">' +
+      '<button type="button" data-v="male" aria-pressed="' + (sex === 'male') + '"' + (vm ? ' disabled' : '') + '>男聲</button><button type="button" data-v="female" aria-pressed="' + (sex === 'female') + '"' + (vm ? ' disabled' : '') + '>女聲</button></div></label>' +
+      '<label class="fld"><span>歌手描述<em>留空自動</em></span><div class="inp"><input type="text" data-sing="singer" maxlength="80" value="' + esc(cfg.singer) + '" placeholder="' + esc(cfg.singerAuto) + '" autocomplete="off"' + (vm ? ' disabled' : '') + '></div></label>' +
       '<label class="fld"><span>聊天裡的歌長</span>' + secs('singchat', Ys.CHAT_SECS, cfg.chatSec) + '</label>' +
       '<label class="fld"><span>通話中的歌長</span>' + secs('singcall', Ys.CALL_SECS, cfg.callSec) + '</label>' +
+      (vm ? '<p class="note">清唱只唱一段副歌，不看歌長與歌手設定；換回「完整歌曲」才會用到。</p>' : '') + '</div>' +
       '<p class="note"><b>額度：</b>作曲要 ElevenLabs 付費方案，每唱一首都會用掉額度（歌越長用越多）；做好的歌存在這台裝置，重聽不用再花。</p></div>';
+  }
+  /** 唱歌設定改了：標題旁輕輕顯示「已套用」 */
+  function singApplied() {
+    var n = $('.vsing-ok'); if (!n) return;
+    n.textContent = '已套用'; n.classList.add('on');
+    clearTimeout(singApplied.t); singApplied.t = setTimeout(function () { var m = $('.vsing-ok'); if (m) m.classList.remove('on'); }, 1600);
   }
   function saveEditor() {
     if (!ed) return;
@@ -623,11 +634,13 @@
       if (name === 'prov') { lsSet('yw_asr_provider', val); render(); return; }
       if (name === 'pace') { lsSet('yw_call_idle_pace', val === 'more' ? 'more' : ''); toast(val === 'more' ? '安靜的時候 TA 會多說幾句' : '安靜的時候 TA 只會偶爾開口'); render(); return; }
       if (name === 'prov2' && ed) { ed.v.provider = val; renderEditor(); return; }
-      if (/^sing(mode|chat|call)$/.test(name) && ed && YS()) {
-        var patch = {}; patch[name === 'singmode' ? 'mode' : name === 'singchat' ? 'chatSec' : 'callSec'] = name === 'singmode' ? val : Number(val);
+      if (/^sing(mode|chat|call|sex)$/.test(name) && ed && YS()) {
+        var patch = {}; patch[{ singmode: 'mode', singchat: 'chatSec', singcall: 'callSec', singsex: 'sex' }[name]] = name === 'singchat' || name === 'singcall' ? Number(val) : val;
         var sc = $('.vbody'), top0 = sc ? sc.scrollTop : 0;
         YS().saveSettings(ed.c.id, patch); renderEditor();
         sc = $('.vbody'); if (sc) sc.scrollTop = top0;
+        var again = $('[data-seg="' + name + '"] button[data-v="' + val + '"]'); if (again) try { again.focus({ preventScroll: true }); } catch (er) { /* 略過 */ }
+        singApplied();
         return;
       }
       return;
@@ -710,7 +723,7 @@
     if (!ed) return;
     if (s.matches('[data-rng]')) { var k = s.getAttribute('data-rng'); ed.v[k] = Number(s.value); var o = s.parentNode.querySelector('output'); if (o) o.textContent = Number(s.value).toFixed(2); return; }
     if (s.matches('[data-in="sample"]')) { ed.sample = s.value; return; }
-    if (s.matches('[data-sing="singer"]')) { if (YS()) YS().saveSettings(ed.c.id, { singer: s.value.trim().slice(0, 80) }); return; }
+    if (s.matches('[data-sing="singer"]')) { if (YS()) { YS().saveSettings(ed.c.id, { singer: s.value.trim().slice(0, 80) }); singApplied(); } return; }
     if (s.matches('[data-in]')) { ed.v[s.getAttribute('data-in')] = s.value.trim(); }
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (ed) closeEditor(); else if (!$('#sheet').hidden) closeSheetEl(); } });
