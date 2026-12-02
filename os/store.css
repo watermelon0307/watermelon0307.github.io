@@ -378,43 +378,90 @@ a.st-btn { color: inherit; text-decoration: none; }
 .st-sheet .st-rules { margin-top: 12px; padding: 12px 14px 12px 30px; font-size: 12px; }
 .st-sheet .st-rules b { color: var(--ink); }
 
+/* ---------- 3D 虹幣 ---------- */
+.rc3 { --s: 48px; --t: calc(var(--s) * .085); display: inline-block; flex: none; width: var(--s); height: var(--s); perspective: calc(var(--s) * 9); vertical-align: middle; }
+.rc3-in { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transform: rotateX(12deg) rotateY(-24deg); animation: rc3Sway 5.6s cubic-bezier(.45, 0, .55, 1) infinite; }
+.rc3.still .rc3-in { animation: none; transform: rotateX(14deg) rotateY(-28deg); }
+.rc3-in > i { position: absolute; inset: 0; display: block; border-radius: 50%; backface-visibility: hidden; }
+.rc3 .ed { backface-visibility: visible; transform: translateZ(calc(var(--t) * var(--k))); }
+.rc3 .fa { transform: translateZ(calc(var(--t) * .5 + .3px)); overflow: hidden; }
+.rc3 .ba { transform: rotateY(180deg) translateZ(calc(var(--t) * .5 + .3px)); overflow: hidden; }
+.rc3 .fa svg, .rc3 .ba svg { position: absolute; inset: 0; width: 100% !important; height: 100% !important; fill: initial; stroke: none; }
+/* 虹彩邊（只留一圈）＋掃過的亮光 */
+.rc3 .fa::before, .rc3 .ba::before { content: ""; position: absolute; inset: 0; border-radius: 50%; padding: calc(var(--s) * .055); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.rc3 .fa::after, .rc3 .ba::after { content: ""; position: absolute; inset: -20%; background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, .75) 47%, rgba(255, 255, 255, .15) 52%, transparent 60%); background-size: 260% 100%; background-position: 140% 0; mix-blend-mode: soft-light; animation: rc3Shine 5.6s ease-in-out infinite; }
+.rc3.still .fa::after, .rc3.still .ba::after { animation: none; background-position: 70% 0; opacity: .6; }
+/* 充值虹幣：金幣 */
+.rc3.paid .fa, .rc3.paid .ba { background: radial-gradient(circle at 32% 26%, #FFF8E0 0%, #F6DE98 18%, #E2B65A 45%, #B8842E 72%, #7E5517 100%); box-shadow: inset 0 0 0 calc(var(--s) * .07) rgba(160, 110, 35, .55), inset 0 calc(var(--s) * -.05) calc(var(--s) * .1) rgba(90, 55, 5, .45), inset 0 calc(var(--s) * .04) calc(var(--s) * .06) rgba(255, 250, 225, .7); }
+.rc3.paid .fa::before, .rc3.paid .ba::before { background: conic-gradient(from 20deg, #FFB3C1, #FFD58A, #FFF2A6, #A8F0D4, #A6D2FF, #CDB3FF, #FFB3C1); opacity: .9; }
+.rc3.paid .ed { background: linear-gradient(90deg, #6E4712, #C89640 30%, #F3D98E 50%, #B07A26 70%, #6E4712); }
+/* 贈送虹幣：珍珠月光幣 */
+.rc3.free .fa, .rc3.free .ba { background: radial-gradient(circle at 32% 26%, #FFFFFF 0%, #EEF1FF 20%, #CDD3F4 48%, #9EA4D6 76%, #6F73A8 100%); box-shadow: inset 0 0 0 calc(var(--s) * .07) rgba(120, 112, 190, .45), inset 0 calc(var(--s) * -.05) calc(var(--s) * .1) rgba(60, 55, 120, .35), inset 0 calc(var(--s) * .04) calc(var(--s) * .06) rgba(255, 255, 255, .85); }
+.rc3.free .fa::before, .rc3.free .ba::before { background: conic-gradient(from 200deg, #FFD9F0, #E3E9FF, #C9F5EC, #E9DCFF, #FFD9F0); opacity: .95; }
+.rc3.free .ed { background: linear-gradient(90deg, #5E6296, #AEB4E2 30%, #F0F2FF 50%, #9AA0D6 70%, #5E6296); }
+.rc3-hero { display: grid; place-items: center; filter: drop-shadow(0 14px 24px rgba(205, 160, 70, .45)); }
+.rc3-hero .rc3-in { animation: rc3Flip 2.4s cubic-bezier(.3, 1.3, .5, 1) both, rc3Sway 5.6s 2.4s cubic-bezier(.45, 0, .55, 1) infinite; }
+@keyframes rc3Sway { 0%, 100% { transform: rotateX(12deg) rotateY(-26deg); } 50% { transform: rotateX(8deg) rotateY(26deg); } }
+@keyframes rc3Shine { 0%, 30% { background-position: 140% 0; } 70%, 100% { background-position: -40% 0; } }
+@keyframes rc3Flip { from { transform: rotateX(12deg) rotateY(-720deg) scale(.4); } to { transform: rotateX(12deg) rotateY(-26deg) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .rc3-in, .rc3 .fa::after, .rc3 .ba::after { animation: none !important; } }
+
 /* ---------- 錢包（WARMTH WALLET）---------- */
-.st-wallet { position: relative; padding: 16px 18px 16px; border-radius: 28px; overflow: hidden; background: radial-gradient(120% 100% at 85% 0%, rgba(233, 215, 174, .2), transparent 60%), linear-gradient(160deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .02)); box-shadow: inset 0 0 0 1px var(--line); }
+.st-wallet { position: relative; padding: 18px 18px 16px; border-radius: 30px; overflow: hidden; isolation: isolate;
+  background: radial-gradient(90% 70% at 100% 0%, rgba(233, 215, 174, .24), transparent 60%), radial-gradient(80% 70% at 0% 100%, rgba(185, 165, 255, .2), transparent 60%), linear-gradient(160deg, #1A2236, #0E1424 70%);
+  box-shadow: inset 0 0 0 1px rgba(233, 215, 174, .22), inset 0 1px 0 rgba(255, 255, 255, .08), 0 24px 50px -24px rgba(0, 0, 0, .8); }
+.st-wsky { position: absolute; inset: 0; z-index: -1; opacity: .7; background-image: radial-gradient(1px 1px at 12% 22%, #fff, transparent), radial-gradient(1px 1px at 72% 14%, #fff, transparent), radial-gradient(1.5px 1.5px at 86% 38%, #F6EBD0, transparent), radial-gradient(1px 1px at 40% 8%, #fff, transparent), radial-gradient(1px 1px at 58% 30%, #C9B6FF, transparent), radial-gradient(1px 1px at 24% 46%, #fff, transparent); }
+.st-wallet::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .06) 45%, transparent 55%); background-size: 300% 100%; animation: rc3Shine 9s ease-in-out infinite; }
 .st-wallet header { display: flex; align-items: center; justify-content: space-between; }
-.st-wallet header small { font: 600 10.5px var(--mono); letter-spacing: .3em; color: var(--gold); }
-.st-wallet header svg { color: var(--gold2); }
-.st-wbal { margin-top: 12px; padding: 14px 16px; border-radius: 20px; background: rgba(255, 255, 255, .04); }
-.st-wbal > small { font-size: 12px; color: var(--sub); }
-.st-wbal .v { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
-.st-wbal .v .st-coin { width: 34px; height: 34px; font-size: 15px; }
-.st-wbal b.n { font: 400 40px/1.1 var(--latin); }
-.st-wbal em { display: block; margin-top: 4px; font: 500 10.5px var(--mono); font-style: normal; letter-spacing: .2em; color: var(--dim); }
-.st-wsplit { display: grid; grid-template-columns: 1fr 1fr; margin-top: 10px; padding: 0 4px; }
-.st-wsplit small { display: block; font-size: 11.5px; color: var(--sub); }
-.st-wsplit b { font: 600 18px var(--mono); }
-.st-wsplit div + div { padding-left: 14px; box-shadow: inset 1px 0 0 var(--line); }
+.st-wallet header small { font: 600 10.5px var(--mono); letter-spacing: .34em; color: var(--gold); }
+.st-wallet .pill { height: 22px; padding: 0 10px; border-radius: 11px; font: 600 9.5px/22px var(--mono); letter-spacing: .16em; color: var(--gold2); box-shadow: inset 0 0 0 1px rgba(233, 215, 174, .28); }
+.st-wtotal { margin-top: 14px; }
+.st-wtotal small { font-size: 12px; color: var(--sub); letter-spacing: .08em; }
+.st-wtotal b.n { display: block; margin-top: 2px; font: 400 46px/1.05 var(--latin); letter-spacing: .01em; background: linear-gradient(180deg, #FFF8E6 10%, #E9D7AE 55%, #B8955A); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.st-wpair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.st-wpair > div { display: flex; align-items: center; gap: 10px; padding: 12px 10px; border-radius: 20px; background: linear-gradient(160deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .02)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); }
+.st-wpair > .paid { box-shadow: inset 0 0 0 1px rgba(233, 200, 130, .3); background: linear-gradient(160deg, rgba(233, 200, 130, .14), rgba(255, 255, 255, .02)); }
+.st-wpair > .free { box-shadow: inset 0 0 0 1px rgba(190, 185, 255, .3); background: linear-gradient(160deg, rgba(190, 185, 255, .14), rgba(255, 255, 255, .02)); }
+.st-wpair span { min-width: 0; }
+.st-wpair small { display: block; font-size: 11.5px; color: var(--sub); }
+.st-wpair b { display: block; font: 600 18px/1.25 var(--mono); }
+.st-wpair > .paid b { color: #F6DFA6; } .st-wpair > .free b { color: #DAD6FF; }
+.st-wpair em { display: block; font-size: 10.5px; font-style: normal; color: var(--dim); white-space: nowrap; }
+.st-wbar { height: 6px; margin: 12px 2px 2px; border-radius: 3px; overflow: hidden; background: linear-gradient(90deg, #C9C3FF, #9EA4D6); }
+.st-wbar i { display: block; height: 100%; width: var(--p); border-radius: 3px; background: linear-gradient(90deg, #B8842E, #F6DE98); box-shadow: 0 0 10px rgba(246, 222, 152, .5); transition: width .8s var(--ease); }
 .st-wwhy { margin: 10px 4px 0; font-size: 12px; color: var(--sub); }
-.st-wallet.pop .st-coin { animation: stCoin .9s var(--spring); }
+.st-wallet.pop .rc3-in { animation: rc3Flip 1.6s cubic-bezier(.3, 1.3, .5, 1) both; }
 .st-wbtns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
-.st-wbtns button { display: grid; justify-items: center; gap: 6px; padding: 14px 4px 12px; border-radius: 18px; font-size: 12.5px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line2); }
+.st-wbtns button { display: grid; justify-items: center; gap: 6px; padding: 14px 4px 12px; border-radius: 20px; font-size: 12.5px; letter-spacing: .04em; background: linear-gradient(170deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .02)); box-shadow: inset 0 0 0 1px var(--line2), inset 0 1px 0 rgba(255, 255, 255, .06); transition: transform .2s var(--ease); }
+.st-wbtns button:active { transform: scale(.96); }
 .st-wbtns svg { width: 22px !important; height: 22px !important; color: var(--gold2); }
-.st-wtag { margin: 10px 4px 0; font-size: 11px; letter-spacing: .06em; color: var(--dim); text-align: center; }
+.st-wtag { margin: 10px 4px 0; font: italic 400 12.5px var(--latin); letter-spacing: .06em; color: var(--dim); text-align: center; }
 
 /* ---------- 充值檔位 ---------- */
 .st-tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.st-tier { position: relative; display: grid; justify-items: center; gap: 2px; padding: 14px 4px 10px; border-radius: 18px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line2); transition: transform .2s var(--ease), box-shadow .2s; }
+.st-tier { position: relative; display: grid; justify-items: center; align-content: start; gap: 3px; padding: 16px 4px 10px; border-radius: 22px; overflow: hidden;
+  background: linear-gradient(170deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .015) 60%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07), inset 0 1px 0 rgba(255, 255, 255, .08); transition: transform .25s var(--ease), box-shadow .25s, background .25s; }
+.st-tier::before { content: ""; position: absolute; left: 50%; top: -30%; width: 120%; height: 70%; transform: translateX(-50%); background: radial-gradient(closest-side, rgba(246, 222, 152, .16), transparent); pointer-events: none; }
 .st-tier:active { transform: scale(.97); }
-.st-tier[aria-pressed="true"] { background: linear-gradient(150deg, rgba(233, 215, 174, .16), rgba(255, 255, 255, .03)); box-shadow: inset 0 0 0 1.5px var(--gold); }
+.st-tier[aria-pressed="true"] { transform: translateY(-2px); background: linear-gradient(170deg, rgba(246, 222, 152, .2), rgba(255, 255, 255, .03) 65%); box-shadow: inset 0 0 0 1.5px var(--gold), 0 14px 30px -14px rgba(246, 222, 152, .55); }
 .st-tier.wide { grid-column: span 2; }
-.st-tier .st-coin.sm, .st-starter .st-coin.sm { width: 26px; height: 26px; font-size: 12px; }
-.st-tier b { margin-top: 6px; font: 600 17px var(--mono); }
-.st-tier small { font-size: 11px; color: var(--sub); }
-.st-tier.first small { color: var(--gold2); font-weight: 600; }
-.st-tier i { width: 70%; height: 1px; margin: 6px 0 4px; background: var(--line); }
-.st-tier .y { font: 700 15px var(--mono); }
-.st-tier .rb { position: absolute; top: 6px; right: 6px; height: 17px; padding: 0 6px; border-radius: 9px; font: 700 10px/17px var(--mono); color: #14110A; background: var(--gold2); }
-.st-tier .rb.off { color: var(--ink); background: rgba(255, 255, 255, .12); }
-.st-tier.off { opacity: .45; }
+.st-tier > b { margin-top: 6px; font: 600 17px var(--mono); letter-spacing: -.01em; color: #FFF3D6; }
+.st-tier .bn { display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 7px 0 3px; border-radius: 9px; font: 600 10px var(--mono); color: #DAD6FF; background: rgba(190, 185, 255, .14); }
+.st-tier .bn.plain { padding: 0 7px; color: var(--dim); background: none; font-weight: 500; }
+.st-tier > small { font-size: 11px; color: var(--sub); }
+.st-tier.first > small { color: var(--gold2); font-weight: 700; }
+.st-tier .y { margin-top: 6px; min-width: 62%; height: 26px; padding: 0 10px; border-radius: 13px; font: 700 14px/26px var(--mono); color: var(--ink); background: rgba(255, 255, 255, .07); }
+.st-tier[aria-pressed="true"] .y { color: #14110A; background: linear-gradient(120deg, #F6EBD0, var(--gold)); }
+.st-tier .rb { position: absolute; top: 8px; right: -22px; width: 76px; height: 16px; transform: rotate(38deg); font: 800 9.5px/16px var(--mono); letter-spacing: .1em; text-align: center; color: #14110A; background: linear-gradient(90deg, #FFE6A8, #F6C770); box-shadow: 0 2px 6px rgba(0, 0, 0, .3); }
+.st-tier .rb.off { color: var(--ink); background: rgba(255, 255, 255, .16); }
+.st-tier.off { opacity: .42; filter: saturate(.4); }
+
+/* 明細裡的幣 */
+.st-li.tx .rc3 { margin-right: 2px; }
+.st-li.tx .pair { position: relative; flex: none; width: 30px; height: 26px; }
+.st-li.tx .pair .rc3.paid { position: absolute; left: 0; top: 0; }
+.st-li.tx .pair .rc3.free { position: absolute; right: 0; bottom: -2px; }
+.st-li.tx > div { flex: 1; min-width: 0; }
 
 /* ---------- 新手禮包 ---------- */
 .st-starter { margin-top: 16px; padding: 16px; border-radius: 24px; background: radial-gradient(120% 90% at 0% 0%, rgba(185, 165, 255, .22), transparent 60%), linear-gradient(160deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .02)); box-shadow: inset 0 0 0 1px rgba(185, 165, 255, .35); }
@@ -484,3 +531,4 @@ a.st-btn { color: inherit; text-decoration: none; }
 .st-btn.pri.wxg { color: #fff; background: linear-gradient(120deg, #3BC36A, #2CB14D); }
 .st-starter .st-buy { display: block; width: 100%; height: 44px; border-radius: 22px; font-size: 14px; font-weight: 700; color: #14110A; background: linear-gradient(120deg, #E5DDFF, var(--vio)); box-shadow: 0 8px 22px -10px rgba(185, 165, 255, .8); }
 .st-starter.got .st-buy { color: var(--ink); background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px var(--line); }
+#stroot .rc3 svg { stroke: none; fill: none; }

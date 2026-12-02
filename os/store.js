@@ -662,13 +662,32 @@
       return;
     }
     var bdl = o.kind === 'bundle' ? (DATA.bundles || FALLBACK.bundles)[o.sku] : null;
-    openSheet('<div class="st-grab"></div><div class="st-ok"><span class="st-coin">虹</span><b>' + (o.kind === 'coins' ? '充值完成' : '開通了') + '</b><p>' + esc(o.title) + (bdl ? '<br>' + esc(bdl.desc) : '') + (o.kind === 'coins' && S.coins != null ? '<br>餘額 ' + S.coins.toLocaleString('en-US') + ' 虹幣' : '') + '</p></div><button type="button" class="st-btn pri" data-s="close">好</button>', '付款完成');
+    openSheet('<div class="st-grab"></div><div class="st-ok">' + (o.kind === 'coins' ? '<span class="rc3-hero">' + coin3d('paid', 84) + '</span>' : '<span class="st-coin">虹</span>') + '<b>' + (o.kind === 'coins' ? '充值完成' : '開通了') + '</b><p>' + esc(o.title) + (bdl ? '<br>' + esc(bdl.desc) : '') + (o.kind === 'coins' && S.coins != null ? '<br>餘額 ' + S.coins.toLocaleString('en-US') + ' 虹幣' : '') + '</p></div><button type="button" class="st-btn pri" data-s="close">好</button>', '付款完成');
     refreshQuota();
     if (S.tab === 'topup' || S.tab === 'me') setTab(S.tab);
   }
   function refreshQuota() {
     if (!OF || !OF.quota || !(S.st && S.st.ready)) return;
     OF.quota(true).then(function (q) { S.q = q; if (S.tab === 'member' && sheetWrap.hidden) { var y = view.scrollTop; renderMember(); view.scrollTop = y; } }, function () {});
+  }
+
+  // ---------- 3D 虹幣：充值虹幣（付費）＝金幣＋虹彩邊、刻「虹」；贈送虹幣（免費）＝珍珠月光幣＋星芒、刻「贈」 ----------
+  // 一枚幣＝正面＋背面＋十一層邊（疊出厚度）；會慢慢擺動，亮光掃過。still＝不動（清單裡的小幣）。
+  var FACE = {
+    paid: '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="33" fill="none" stroke="rgba(120,78,16,.45)" stroke-width="1.2"/><circle cx="50" cy="50" r="35.5" fill="none" stroke="rgba(255,246,214,.55)" stroke-width=".8" stroke-dasharray="1.4 2.2"/>' +
+      '<text x="50" y="51.5" text-anchor="middle" dominant-baseline="middle" font-family="Noto Serif TC,Songti TC,serif" font-weight="900" font-size="38" fill="rgba(255,244,210,.7)" transform="translate(.9 1.2)">虹</text>' +
+      '<text x="50" y="51.5" text-anchor="middle" dominant-baseline="middle" font-family="Noto Serif TC,Songti TC,serif" font-weight="900" font-size="38" fill="#8A5A14">虹</text>' +
+      '<text x="50" y="80" text-anchor="middle" font-family="Cinzel,Georgia,serif" font-weight="700" font-size="7.5" letter-spacing="2.4" fill="rgba(110,70,15,.75)">RC</text></svg>',
+    free: '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="33" fill="none" stroke="rgba(80,72,150,.35)" stroke-width="1.2"/><circle cx="50" cy="50" r="35.5" fill="none" stroke="rgba(255,255,255,.7)" stroke-width=".8" stroke-dasharray="1.4 2.2"/>' +
+      '<path d="M50 17.5l2.2 7.3 7.3 2.2-7.3 2.2L50 36.5l-2.2-7.3-7.3-2.2 7.3-2.2z" fill="#FFFFFF" opacity=".9"/>' +
+      '<text x="50" y="55" text-anchor="middle" dominant-baseline="middle" font-family="Noto Serif TC,Songti TC,serif" font-weight="900" font-size="31" fill="rgba(255,255,255,.75)" transform="translate(.9 1.2)">贈</text>' +
+      '<text x="50" y="55" text-anchor="middle" dominant-baseline="middle" font-family="Noto Serif TC,Songti TC,serif" font-weight="900" font-size="31" fill="#5A4E9A">贈</text>' +
+      '<text x="50" y="81" text-anchor="middle" font-family="Cinzel,Georgia,serif" font-weight="700" font-size="7" letter-spacing="2.2" fill="rgba(80,70,150,.7)">FREE</text></svg>'
+  };
+  function coin3d(kind, size, still) {
+    kind = kind === 'free' ? 'free' : 'paid';
+    var L = '', n = 11; for (var i = 0; i < n; i++) L += '<i class="ed" style="--k:' + (i / (n - 1) - 0.5).toFixed(3) + '"></i>';
+    return '<span class="rc3 ' + kind + (still ? ' still' : '') + '" style="--s:' + size + 'px" aria-hidden="true"><span class="rc3-in">' + L + '<i class="fa">' + FACE[kind] + '</i><i class="ba">' + FACE[kind] + '</i></span></span>';
   }
 
   // ---------- 充值：錢包＋充值中心 ----------
@@ -678,9 +697,12 @@
   function walletHtml() {
     var w = S.wallet, signed = OF && OF.base && OF.signedIn;
     var num = function (v) { return v == null ? '—' : Number(v).toLocaleString('en-US'); };
-    return '<section class="st-wallet" id="stbal"><header><small>WARMTH WALLET</small>' + svg('<rect x="3.5" y="6" width="17" height="13" rx="3"/><path d="M3.5 9.5h17M16 14h1.5"/>') + '</header>' +
-      '<div class="st-wbal"><small>我的虹幣餘額</small><div class="v"><span class="st-coin">虹</span><b class="n num">' + num(S.coins) + '</b></div><em>RAINBOW COIN · RC</em></div>' +
-      '<div class="st-wsplit"><div><small>充值虹幣</small><b class="num">' + num(w ? w.paid : null) + '</b></div><div><small>贈送虹幣</small><b class="num">' + num(w ? w.bonus : null) + '</b></div></div>' +
+    var paid = w ? Number(w.paid) : 0, free = w ? Number(w.bonus) : 0, pct = paid + free ? Math.round(paid / (paid + free) * 100) : 50;
+    return '<section class="st-wallet" id="stbal"><i class="st-wsky" aria-hidden="true"></i><header><small>WARMTH WALLET</small><span class="pill">RAINBOW COIN · RC</span></header>' +
+      '<div class="st-wtotal"><small>我的虹幣餘額</small><b class="n num">' + num(S.coins) + '</b></div>' +
+      '<div class="st-wpair"><div class="paid">' + coin3d('paid', 54) + '<span><small>充值虹幣</small><b class="num">' + num(w ? w.paid : null) + '</b><em>付費取得</em></span></div>' +
+      '<div class="free">' + coin3d('free', 54) + '<span><small>贈送虹幣</small><b class="num">' + num(w ? w.bonus : null) + '</b><em>免費 · 先用這個</em></span></div></div>' +
+      '<div class="st-wbar" role="img" aria-label="充值虹幣佔 ' + pct + '%"><i style="--p:' + pct + '%"></i></div>' +
       (!signed ? '<p class="st-wwhy">' + (!OF || !OF.base ? '這個網站沒有設定官方後端。' : '登入餘溫之後才能充值。') + '</p>' : '') + '</section>' +
       '<div class="st-wbtns"><button type="button" data-s="jump" data-k="stcenter">' + svg('<rect x="3.5" y="6" width="17" height="13" rx="3"/><path d="M3.5 9.5h17M16 14h1.5"/>') + '<span>充值中心</span></button>' +
       '<button type="button" data-s="txlist">' + svg('<path d="M7 3.5h10v17l-2.5-1.6L12 20.5l-2.5-1.6L7 20.5z"/><path d="M9.5 8h5M9.5 11.5h5"/>') + '<span>消費明細</span></button>' +
@@ -693,14 +715,16 @@
     return '<div class="st-tiers" role="group" aria-label="充值檔位">' + packs.map(function (p, i) {
       var off = !payable('coins', p.sku), f = first(p.sku), lab = off ? '暫時無法付款' : f ? '首充雙倍' : p.pct ? '贈送 ' + p.pct + '%' : '基礎充值';
       return '<button type="button" class="st-tier' + (i === packs.length - 1 && packs.length % 3 === 2 ? ' wide' : '') + (f ? ' first' : '') + (off ? ' off' : '') + '" data-s="pack" data-sku="' + p.sku + '" aria-pressed="' + (S.pack === p.sku) + '"' + (off ? ' title="這個檔位暫時還不能付款"' : '') + '>' + (f && !off ? '<span class="rb">首充</span>' : off ? '<span class="rb off">暫停</span>' : '') +
-        '<span class="st-coin sm">虹</span><b class="num">' + arrive(p).toLocaleString('en-US') + '</b><small>' + lab + '</small><i></i><span class="y num">¥' + p.cny + '</span></button>';
+        coin3d('paid', 40, i % 3 !== 1) + '<b class="num">' + arrive(p).toLocaleString('en-US') + '</b>' +
+        (!off && arrive(p) > p.coins ? '<span class="bn">' + coin3d('free', 13, true) + '贈 ' + (arrive(p) - p.coins).toLocaleString('en-US') + '</span>' : '<span class="bn plain">' + p.coins.toLocaleString('en-US') + ' 充值虹幣</span>') +
+        '<small>' + lab + '</small><span class="y num">¥' + p.cny + '</span></button>';
     }).join('') + '</div>';
   }
   function starterHtml() {
     var bd = (DATA.bundles || FALLBACK.bundles).starter; if (!bd) return '';
     var got = !!S.owned['bundle-starter'];
     return '<section class="st-starter' + (got ? ' got' : '') + '"><div class="t"><small>STARTER PACK · 限購一次</small><b>' + esc(bd.title) + '</b></div>' +
-      '<ul><li><span class="st-coin sm">虹</span>' + bd.coins.toLocaleString('en-US') + ' 虹幣</li><li><i class="g th"></i>聊天主題 ×' + bd.vouchers + '<small>任選</small></li><li><i class="g fr"></i>動態頭像框 ×2</li><li><i class="g wg"></i>Widget 套裝 ×1</li></ul>' +
+      '<ul><li>' + coin3d('paid', 24, true) + bd.coins.toLocaleString('en-US') + ' 虹幣</li><li><i class="g th"></i>聊天主題 ×' + bd.vouchers + '<small>任選</small></li><li><i class="g fr"></i>動態頭像框 ×2</li><li><i class="g wg"></i>Widget 套裝 ×1</li></ul>' +
       '<button type="button" class="st-buy" data-s="' + (got ? 'shopthemes' : 'buy') + '" data-kind="bundle" data-sku="starter">' + (got ? '已購買 · 去用兌換券選主題' : '¥' + bd.price + ' 購買') + '</button></section>';
   }
   function buyLabel() { var p = pack(S.pack); return '充值 ¥' + p.cny + ' · 到帳 ' + arrive(p).toLocaleString('en-US') + ' 虹幣'; }
@@ -757,7 +781,8 @@
       var el = document.getElementById('sttxl'); if (!el) return;
       el.innerHTML = list.length ? list.map(function (x) {
         var bo = Number(x.bonus || 0);
-        return '<div class="st-li"><div><b>' + esc(TXK[x.kind] || x.kind) + (x.note ? ' · ' + esc(x.note) : '') + '</b><small>' + fmtTime(x.created_at) + (x.ref && x.kind !== 'welcome' && !/^chat:/.test(x.ref) ? ' · ' + esc(x.ref) : '') + (bo ? ' · 其中贈送 ' + (bo > 0 ? '+' : '−') + Math.abs(bo).toLocaleString('en-US') : '') + ' · 餘額 ' + Number(x.balance).toLocaleString('en-US') + '</small></div><span class="tx ' + (x.amount > 0 ? 'in' : 'out') + '">' + (x.amount > 0 ? '+' : '−') + Math.abs(x.amount).toLocaleString('en-US') + '</span></div>';
+        var fr = bo !== 0 && Math.abs(bo) >= Math.abs(x.amount) / 2;
+        return '<div class="st-li tx">' + (bo !== 0 && Math.abs(bo) < Math.abs(x.amount) ? '<span class="pair">' + coin3d('paid', 24, true) + coin3d('free', 16, true) + '</span>' : coin3d(fr ? 'free' : 'paid', 24, true)) + '<div><b>' + esc(TXK[x.kind] || x.kind) + (x.note && x.note !== TXK[x.kind] ? ' · ' + esc(x.note) : '') + '</b><small>' + fmtTime(x.created_at) + (x.ref && x.kind !== 'welcome' && !/^chat:/.test(x.ref) ? ' · ' + esc(x.ref) : '') + (bo ? ' · 其中贈送 ' + (bo > 0 ? '+' : '−') + Math.abs(bo).toLocaleString('en-US') : '') + ' · 餘額 ' + Number(x.balance).toLocaleString('en-US') + '</small></div><span class="tx ' + (x.amount > 0 ? 'in' : 'out') + '">' + (x.amount > 0 ? '+' : '−') + Math.abs(x.amount).toLocaleString('en-US') + '</span></div>';
       }).join('') : '<div class="st-empty">' + (filter === 'all' ? '還沒有紀錄。' : '這一類還沒有紀錄。') + '</div>';
     };
     openSheet('<div class="st-grab"></div><h2>消費明細</h2><p class="sub">充值、扣款、退款與餘額變動（最近 200 筆）</p>' +
