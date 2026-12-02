@@ -251,7 +251,7 @@
       try { head = headOf(match, extra); over = match.isOver(); } catch (e) { return Promise.resolve(null); }
       var body = over ? { id: match.id, kind: 'log', log: match.host.log(), resultHash: head.result && head.result.resultHash } : { id: match.id, kind: 'snapshot', snapshot: match.host.snapshot({ lite: true }) };
       return get('matches', match.id).then(function (old) {
-        if (old) { head.createdAt = old.createdAt; ['humanSeat', 'demo', 'summary', 'projectVersionId', 'options', 'title'].forEach(function (k) { if (head[k] === undefined && old[k] !== undefined) head[k] = old[k]; }); }
+        if (old) { head.createdAt = old.createdAt; ['humanSeat', 'demo', 'summary', 'projectVersionId', 'options', 'title', 'mode', 'undos'].forEach(function (k) { if (head[k] === undefined && old[k] !== undefined) head[k] = old[k]; }); }
         return put('saves', body).then(function (b) { return b ? put('matches', head) : null; });
       });
     },

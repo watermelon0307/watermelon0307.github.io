@@ -477,9 +477,15 @@
         fx: function (tag) { return fxRng(tag); }
       };
     }
+    /** seq 大於 a 的事件（S.events 照 seq 遞增排；用二分搜尋找起點，只切需要的那一段，不掃整條事件史） */
+    function eventsAfter(a) {
+      var ev = S.events, lo = 0, hi = ev.length;
+      a = a > 0 ? a : 0;
+      while (lo < hi) { var mid = (lo + hi) >> 1; if (ev[mid].seq > a) hi = mid; else lo = mid + 1; }
+      return lo ? ev.slice(lo) : ev.slice();
+    }
     function eventsFor(viewer, afterSeq) {
-      var vw = viewerOf(viewer), a = afterSeq > 0 ? afterSeq : 0;
-      return project(S.events.filter(function (e) { return e.seq > a; }), vw);
+      return project(eventsAfter(afterSeq), viewerOf(viewer));
     }
 
     // ── 另外兩條亂數流（都不會動到引擎那一條） ──
@@ -581,7 +587,9 @@
         lease: function (seatId) { return hasSeat(seatId) ? S.leases[seatId].id : null; },
         snapshot: snapshot, log: exportLog, hash: stateHash,
         observe: function () { return observe(GOD); },
-        events: function (afterSeq) { var a = afterSeq > 0 ? afterSeq : 0; return clone(S.events.filter(function (e) { return e.seq > a; })); },
+        events: function (afterSeq) { return clone(eventsAfter(afterSeq)); },
+        /** 只要目前的規則狀態（複本）：給稽核用，不像 snapshot 會連行動紀錄一起複製 */
+        state: function () { return clone(S.state); },
         subscribe: hostSubscribe,
         pause: function () { return setPaused(true); }, resume: function () { return setPaused(false); },
         end: forceEnd,
@@ -663,10 +671,20 @@
   function leaks(match, opts) {
     var out = [], ad = match.host.adapter, god = match.host.observe();
     if (god.over) return out;
-    var state = match.host.snapshot({ lite: true }).state;
+    var state = match.host.state ? match.host.state() : match.host.snapshot({ lite: true }).state;
     var ids = god.seats.map(function (s) { return s.seatId; }), viewers = ids.concat([SPECTATOR]);
     var priv = {}, custom = typeof ad.secrets === 'function', sinceSeq = 0;
-    if (!(opts && opts.allEvents)) { var hv = match.host.events(0); for (var i = hv.length - 1; i >= 0 && hv[i].v === god.stateVersion; i--) sinceSeq = hv[i].seq - 1; if (!hv.length || hv[hv.length - 1].v !== god.stateVersion) sinceSeq = god.eventSeq; }
+    if (!(opts && opts.allEvents)) {
+      // 只看最近一次提交（v＝現在的 stateVersion）的事件：從事件史的尾巴往前取，取到 v 不同為止——不再每次複製整條事件史（以前是局長的平方）
+      var k = 16, hv, i;
+      for (;;) {
+        hv = match.host.events(Math.max(0, god.eventSeq - k));
+        if (!hv.length || hv[0].v !== god.stateVersion || god.eventSeq - k <= 0) break;
+        k *= 4;
+      }
+      sinceSeq = god.eventSeq;
+      for (i = hv.length - 1; i >= 0 && hv[i].v === god.stateVersion; i--) sinceSeq = hv[i].seq - 1;
+    }
     ids.forEach(function (id) { priv[id] = match.observe(id).private; });
     viewers.forEach(function (vw) {
       var tokens;

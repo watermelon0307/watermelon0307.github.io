@@ -145,7 +145,8 @@ export function mount(container, port, ctx) {
   // 對手排在後半圈（從畫面左邊到右邊），自己在最前面
   const opp = [];
   for (let j = 0; j < n - 1; j++) {
-    const deg = n === 2 ? 270 : 224 + (92 / (n - 2)) * j, a = deg * PI / 180, R = 1.2;
+    // 對手排成收窄的弧（三人 ±33°、四人以上 ±36°），兩側的人不貼著畫面邊緣
+    const span = n <= 3 ? 66 : 72, deg = n === 2 ? 270 : 270 - span / 2 + (span / (n - 2)) * j, a = deg * PI / 180, R = 1.2;
     const pos = new T.Vector3(Math.cos(a) * R, 0, Math.sin(a) * R);
     opp.push({ pos, out: pos.clone().normalize() });
   }
@@ -308,7 +309,7 @@ export function mount(container, port, ctx) {
   const pickEl = document.createElement('div'); pickEl.className = 'bgp-colors'; pickEl.hidden = true; pickEl.setAttribute('role', 'dialog'); pickEl.setAttribute('aria-label', '指定燈色'); container.appendChild(pickEl);
   function bar() {
     const ins = (ctx.insets && ctx.insets.bottom) || 136, hh = host.clientHeight || 760, pos = ins + Math.min(150, Math.max(104, hh * 0.16)) * 1.12 + 6;
-    barEl.style.bottom = pos + 'px'; pickEl.style.bottom = (pos + 4) + 'px';
+    barEl.style.bottom = pos + 'px'; pickEl.style.bottom = (ins + 14) + 'px';   // 選色面板蓋在手牌下半（選色時不用看手牌），不擋桌心的牌堆
     if (!mineTurn) { barEl.hidden = true; return; }
     const draw = legal.find((a) => a.type === 'DRAW_CARD'), end = legal.find((a) => a.type === 'END_TURN');
     let h = '';

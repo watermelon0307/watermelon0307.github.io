@@ -60,7 +60,7 @@ export function mount(container, port, ctx) {
 
     // 棋盤本體
     const board = new T.Group(); board.name = 'bg:board';
-    const woodMat = isGo ? M.oak({ color: '#a8885e', repeat: [2.2, 2.2] }) : M.walnut({ color: '#5a3a24' });
+    const woodMat = isGo ? M.oak({ color: '#c3c6c8', repeat: [3.4, 3.4] }) : M.walnut({ color: '#5a3a24' });
     const block = shadow(new T.Mesh(G.roundedBox(B, thick, B, isGo ? 0.012 : 0.02, 3, { uv: 'world', uvUnit: 0.9 }), woodMat));
     block.position.y = top + legH + thick / 2; board.add(block);
     if (isGo) {

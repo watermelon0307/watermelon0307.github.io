@@ -40,10 +40,16 @@
     },
     go: function (href, el) { if (root.WOS && typeof root.WOS.go === 'function') { root.WOS.go(href, el); return true; } location.href = href; return true; },
     catOf: function (id) { var e = BG.catalog.get(id); return e ? e.category : 'workshop'; },
-    persona: function (person, diff, salt) {
+    /** 和牌桌（BGPlay）用同一個 salt 推人格：精靈上看到的＝牌桌上的 */
+    salt: function () { return (root.BGPlay && root.BGPlay.SALT) || 'club'; },
+    profile: function (person, diff) {
       var a = A();
       if (!a || !person || person.user) return null;
-      try { return a.persona(a.profile(person, diff || 'normal', salt || 'club')); } catch (e) { return null; }
+      try { return a.profile(person, diff || 'normal', u.salt()); } catch (e) { return null; }
+    },
+    persona: function (person, diff) {
+      var a = A(), pr = u.profile(person, diff);
+      return a && pr ? a.persona(pr) : null;
     }
   };
   var DIFF = [
@@ -55,7 +61,7 @@
   var MODES = [
     { id: 'play', zh: '共同遊玩', note: '你和 AI 角色同桌' },
     { id: 'watch', zh: 'AI 對局', note: '全部由 AI 角色下，你在旁邊觀戰' },
-    { id: 'practice', zh: '練習', note: '對手固定入門難度，慢慢熟悉規則' },
+    { id: 'practice', zh: '練習', note: '對手入門難度；可以看提示、悔棋，不記入戰績' },
     { id: 'host', zh: '主持人模式', note: '你主持、角色們玩', research: true }
   ];
   var SPEEDS = [{ v: 1, zh: '從容', note: 'AI 想一下再下' }, { v: 2, zh: '輕快', note: '兩倍速' }, { v: 4, zh: '飛快', note: '四倍速' }];
@@ -322,7 +328,7 @@
     var seats = d.seats.map(function (s, i) {
       var p = personOf(s), you = s.kind === 'user';
       var o = { seatId: 's' + (i + 1), name: p.name, controller: you ? 'human' : 'bot', person: p, difficulty: d.mode === 'practice' ? 'easy' : d.diff };
-      if (you) o.ownerId = 'user'; else o.characterId = p.id;
+      if (you) o.ownerId = 'user'; else { o.characterId = p.id; var pr = u.profile(p, o.difficulty); if (pr) o.profile = pr; }
       return o;
     });
     var opts = { gameId: e.id, options: e.cleanOptions(d.options), seats: seats, mode: d.mode, speed: d.speed, talk: d.talk, title: M.name };
