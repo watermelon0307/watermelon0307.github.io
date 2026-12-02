@@ -68,10 +68,14 @@
 .yws-vizbox { position: relative; margin: 8px 0 4px; }
 .yws-viz { display: block; width: 100%; height: 48px; transition: opacity .3s ease; }
 /* 平台擋住了自動播放：不假裝在播，請使用者點一下 */
-.yws-tap { position: absolute; inset: -4px 0; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; border-radius: 26px; font-size: 14.5px; font-weight: 750; letter-spacing: .04em; color: #0B0A24 !important; background: linear-gradient(110deg, #fff, #D9CEFF 60%, #FFD2EA) !important; box-shadow: 0 12px 28px -12px rgba(180, 156, 255, .95); animation: ywsTap .5s cubic-bezier(.2, .8, .2, 1) both; }
+.yws-tap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; min-height: 48px; border: 0; border-radius: 14px; font-size: 13.5px; font-weight: 600; letter-spacing: .1em; color: #DCE6FF !important; background: transparent !important; box-shadow: none; animation: ywsTap .5s cubic-bezier(.2, .8, .2, 1) both; -webkit-tap-highlight-color: transparent; }
+/* 被擋下來時只留一個動作：▶ 外圈輕輕呼吸，聲波的位置換成一行淡淡的字（整塊也點得動） */
+.yws-need-tap .yws-vizbox { margin-top: 14px; }
+.yws-need-tap .yws-play { animation: ywsRing 2.4s ease-in-out infinite; }
+@keyframes ywsRing { 0% { box-shadow: 0 10px 26px -10px rgba(180, 156, 255, .95), 0 0 0 0 rgba(220, 230, 255, .32); } 70%, 100% { box-shadow: 0 10px 26px -10px rgba(180, 156, 255, .95), 0 0 0 10px rgba(220, 230, 255, 0); } }
 .yws-tap[hidden] { display: none; }
-.yws-tap svg { width: 18px; height: 18px; fill: currentColor; }
-.yws-tap:active { transform: scale(.98); }
+.yws-tap:active { background: rgba(255, 255, 255, .06) !important; }
+.yws-tap:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .yws-need-tap .yws-viz { opacity: 0; }
 @keyframes ywsTap { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
 .yws-play svg { width: 22px; height: 22px; fill: currentColor; display: block; margin: auto; }
@@ -99,5 +103,5 @@
 @keyframes ywsRing { 0%, 100% { transform: scale(.94); opacity: .5; } 50% { transform: scale(1.04); opacity: 1; } }
 @keyframes ywsPulse { 0%, 100% { transform: scale(.96); } 50% { transform: scale(1.04); } }
 @media (prefers-reduced-motion: reduce) {
-  .yws-root, .yws-card, .yws-orb i, .yws-ln, .yws-tap, .yws-viz { animation: none !important; transition: none !important; }
+  .yws-root, .yws-card, .yws-orb i, .yws-ln, .yws-tap, .yws-viz, .yws-need-tap .yws-play { animation: none !important; transition: none !important; }
 }

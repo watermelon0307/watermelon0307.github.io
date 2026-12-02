@@ -36,8 +36,8 @@
 .ywa-callviz{width:min(300px,76vw);margin:18px auto 0;padding:0;border:0;text-align:center}
 .ywa-callviz canvas{width:100%;height:44px;display:block}
 .ywa-callviz-label,.ywa-asr-status{display:none}
-.ywa-sing-call{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin:8px auto 0;padding:0 16px;border:1px solid rgba(255,255,255,.2);border-radius:22px;background:transparent;color:rgba(255,255,255,.76);font-size:12.5px;letter-spacing:.08em;text-decoration:none;cursor:pointer;transition:border-color .18s ease,color .18s ease,background-color .18s ease}
-.ywa-sing-call:hover{border-color:rgba(255,255,255,.46);color:#fff}
+.ywa-sing-call{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin:8px auto 0;padding:0 16px;border:1px solid rgba(255,255,255,.2);border-radius:22px;background:transparent;color:rgba(255,255,255,.76);font-size:12.5px;letter-spacing:.08em;text-decoration:none;cursor:pointer;transition:border-color .18s ease,color .18s ease,background-color .18s ease,opacity .4s ease .12s,visibility 0s linear 0s}
+@media(hover:hover) and (pointer:fine){.ywa-sing-call:hover{border-color:rgba(255,255,255,.46);color:#fff}}
 .ywa-sing-call:active{background:rgba(255,255,255,.1)}
 .ywa-sing-call:focus-visible{outline:2px solid #fff;outline-offset:3px}
 
@@ -60,10 +60,16 @@
 .call.yc-sing .top>div:first-child::after{border-color:rgba(255,255,255,.6);animation:ycWait 3.2s ease-in-out infinite}
 .call.yc-singing .top>div:first-child::after{border-color:rgba(255,255,255,.6);transform:scale(calc(1 + var(--yc-lv) * .06));animation:none}
 .call.yc-singing .top>div:first-child::before{border-color:rgba(255,255,255,.34);animation:ycRipple 3.2s cubic-bezier(.2,.6,.3,1) infinite}
-.call.yc-song-on .subs,.call.yc-song-on .ywa-sing-call{display:none}
-.yc-song{width:min(340px,86vw);margin:18px auto 0;text-align:center;color:#fff;opacity:0;transform:translateY(8px);transition:opacity .42s ease,transform .5s cubic-bezier(.2,.8,.2,1);-webkit-tap-highlight-color:transparent}
+/* 歌詞那一塊疊在「音色與唱歌」與字幕的位置上（絕對定位，不擠動別的東西）：字幕淡出、歌詞淡入；唱完反過來。
+   字幕那一格在唱歌時稍微撐高一點（有過渡），歌詞不會壓到下面的按鈕 */
+.call.yc-on .top{position:relative}
+.call.yc-on .subs{transition:opacity .4s ease .12s,visibility 0s linear 0s,min-height .5s cubic-bezier(.2,.8,.2,1)}
+.call.yc-song-on .subs,.call.yc-song-on .ywa-sing-call{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .22s ease,visibility 0s linear .22s,min-height .5s cubic-bezier(.2,.8,.2,1)}
+.call.yc-song-on .subs{min-height:112px}
+.call.yc-on.yc-leave .subs{transition:opacity 3s linear}
+.yc-song{position:absolute;left:0;right:0;top:var(--yc-song-y,250px);z-index:1;width:min(340px,86vw);margin:0 auto;text-align:center;color:#fff;opacity:0;transform:translateY(8px);transition:opacity .42s ease,transform .5s cubic-bezier(.2,.8,.2,1);-webkit-tap-highlight-color:transparent}
 .yc-song.in{opacity:1;transform:none}
-.yc-song-t{display:flex;align-items:center;justify-content:center;gap:10px;min-height:22px;margin:0 0 8px;font-size:12.5px;letter-spacing:.22em;color:rgba(255,255,255,.62)}
+.yc-song-t{display:flex;align-items:center;justify-content:center;gap:10px;min-height:22px;margin:0 0 8px;font-size:13.5px;letter-spacing:.2em;color:rgba(255,255,255,.84)}
 .yc-note{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
 .yc-note ellipse{fill:currentColor;stroke:none}
 .yc-song[data-st="prep"] .yc-note{animation:ycNote 2.6s ease-in-out infinite}
@@ -72,33 +78,33 @@
 .yc-song-t b:empty{display:none}
 .yc-song-t i{display:none;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:-10px 0 0 #fff,10px 0 0 #fff;margin:0 12px;opacity:.5;animation:ycDots 1.3s ease-in-out infinite}
 .yc-song[data-st="prep"]:not([data-named]) .yc-song-t i{display:block}
-.yc-song-l{height:96px;overflow:hidden;-webkit-mask:linear-gradient(#000 58%,transparent);mask:linear-gradient(#000 58%,transparent)}
+.yc-song-l{height:96px;max-height:96px;overflow:hidden;transition:max-height .5s cubic-bezier(.22,.8,.24,1),opacity .3s ease;-webkit-mask:linear-gradient(#000 58%,transparent);mask:linear-gradient(#000 58%,transparent)}
 .yc-song-r{transition:transform .6s cubic-bezier(.22,.8,.24,1);will-change:transform}
-.yc-ln{height:48px;margin:0;display:flex;align-items:center;justify-content:center;font-family:var(--serif,"Noto Serif TC","Songti TC",Georgia,serif);font-size:16px;letter-spacing:.1em;white-space:nowrap;color:rgba(255,255,255,.42);transform-origin:50% 50%;transition:transform .5s cubic-bezier(.22,.8,.24,1),color .4s ease,opacity .4s ease}
+.yc-ln{height:48px;margin:0;display:flex;flex-wrap:wrap;align-content:center;align-items:center;justify-content:center;font-family:var(--serif,"Noto Serif TC","Songti TC",Georgia,serif);font-size:16px;line-height:1.2;letter-spacing:.1em;color:rgba(255,255,255,.42);transition:font-size .45s cubic-bezier(.22,.8,.24,1),color .4s ease,opacity .4s ease}
 .yc-ln span{--f:0%}
 .yc-ln span.w{margin:0 .2em}
-.yc-song[data-st="prep"] .yc-ln{color:rgba(255,255,255,.3)}
+.yc-song[data-st="prep"] .yc-ln{color:rgba(255,255,255,.5)}
 .yc-song[data-st="prep"] .yc-ln:nth-child(n+3){opacity:0}
 .yc-ln.past{opacity:0}
-.yc-ln.on{transform:scale(1.3);color:rgba(255,255,255,.5)}
+.yc-ln.on{font-size:20px;color:rgba(255,255,255,.5)}
 .yc-ln.on span{background:linear-gradient(90deg,#fff 0,#fff var(--f),rgba(255,255,255,.44) var(--f));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 .yc-song[data-st="play"],.yc-song[data-st="prep"]{cursor:pointer}
-.yc-song[data-st="done"] .yc-song-l,.yc-song[data-st="saved"] .yc-song-l,.yc-song[data-st="tap"] .yc-song-l{display:none}
+.yc-song[data-st="done"] .yc-song-l,.yc-song[data-st="saved"] .yc-song-l,.yc-song[data-st="tap"] .yc-song-l{max-height:0;opacity:0}
 .yc-song-b{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin:6px auto 0;padding:0 22px;border:1px solid rgba(255,255,255,.3);border-radius:22px;background:rgba(255,255,255,.08);color:#fff;font-size:13.5px;letter-spacing:.1em;cursor:pointer;transition:background-color .18s ease,border-color .18s ease,opacity .3s ease,transform .14s ease-out;animation:ycSongB .5s cubic-bezier(.2,.8,.2,1) both}
 .yc-song-b[hidden]{display:none}
-.yc-song-b:hover{border-color:rgba(255,255,255,.56)}
+@media(hover:hover) and (pointer:fine){.yc-song-b:hover{border-color:rgba(255,255,255,.56)}}
 .yc-song-b:active{background:rgba(255,255,255,.18);transform:scale(.97)}
 .yc-song-b:disabled{opacity:.6;cursor:default;border-color:rgba(255,255,255,.16);background:transparent}
 .yc-song-b:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .yc-song[data-st="tap"] .yc-song-b{background:#fff;color:#1d1715;border-color:#fff;font-weight:600}
 @keyframes ycSongB{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
-@media(max-width:480px){.ywa-callviz{margin-top:12px}.yc-song{margin-top:14px}}
+@media(max-width:480px){.ywa-callviz{margin-top:12px}}
 @media(prefers-reduced-motion:reduce){
-  .yc-song,.yc-song-r,.yc-ln,.yc-song-b,.yc-song-t b{transition:none;animation:none}
+  .yc-song,.yc-song-r,.yc-ln,.yc-song-b,.yc-song-t b,.yc-song-l,.call.yc-on .subs,.call.yc-song-on .subs,.ywa-sing-call,.call.yc-song-on .ywa-sing-call{transition:none;animation:none}
   .yc-note,.yc-song-t i,.call.yc-sing .top>div:first-child::after,.call.yc-singing .top>div:first-child::before{animation:none}
   .call.yc-singing .top>div:first-child::after{transform:none}
-  .yc-ln.on{transform:none;font-size:20px}
+  .yc-ln.on{font-size:20px}
   .call .top>div:first-child::after,.call.yc-on .ctrls>.row3:first-of-type>button.cbtn:first-of-type>.c,.call.yc-on .top>div:first-child,.call.yc-on .ywa-callviz canvas,.call.yc-leave .subs{transition:none}
   .call.yc-listen .top>div:first-child::after,.call.yc-listen .ctrls>.row3:first-of-type>button.cbtn:first-of-type>.c.on,.call.yc-think .subs>div:first-child:empty::after,
   .call.yc-wait .top>div:first-child::after,.call.yc-still .top>div:first-child::after,.call.yc-hum .top>div:first-child::after,.call.yc-leave .top>div:first-child::after,.call.yc-speak .top>div:first-child::before{animation:none}

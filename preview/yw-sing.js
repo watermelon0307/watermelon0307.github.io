@@ -51,21 +51,33 @@
   }
 
   // ---------- 這句話是不是在請 TA 唱歌（聊天與通話共用；通話是語音轉的字，所以口語說法都收） ----------
-  // 只認「請求」的說法。「你唱歌好好聽」「你會唱歌嗎」「我今天去唱歌」不算——在通話裡認錯的代價是 TA 突然唱起來。
+  // 只認「請 TA 唱」的說法。「你唱歌好好聽」「你會唱歌嗎」「我今天去唱歌」「明天想聽你唱」「唱小聲一點」不算——在通話裡認錯的代價是 TA 突然唱起來。
+  // 舊版聊天用的寬鬆判斷（/(唱|哼).{0,6}(歌|曲|一段)/）會打開唱歌的請求說法，這裡都要收（「唱個歌」「哼個歌」「能唱歌嗎」「唱支歌」）。
   var ASK_RES = [
-    /(?:唱|哼)(?:一?[首段曲個點]|幾句|兩句)?(?:歌|曲)?.{0,4}(?:給|讓)我們?聽?/,          // 唱歌給我聽、唱首歌給我聽、哼一段給我聽、唱給我聽
-    /(?:想|要|想要|好想)聽(?:你|妳|您|他|她|TA)?.{0,3}(?:唱|哼)/i,                        // 想聽你唱歌
-    /(?:幫|給|為|替)我們?(?:唱|哼)/,                                                      // 幫我唱首歌、給我唱一首
-    /(?:唱|哼)一?[首段](?!歌?[的是叫])/,                                                  // 唱一首、唱首歌吧、哼一段、再唱一首
-    /(?:可以|可不可以|能不能|要不要|願不願意).{0,3}(?:唱|哼)/,                            // 可以唱歌給我聽嗎
-    /(?:再)?來一首|來首歌|再唱一/,                                                        // 來一首、再來一首
-    /(?:唱|哼)(?:歌|首歌|一下)(?:吧|啦|嘛|好不好|好嗎|可以嗎)/,                           // 唱歌嘛、唱歌好不好
-    /(?:唱|哼)(?:一?[首段個])?(?:晚安曲|搖籃曲|安眠曲|情歌)/,                             // 唱晚安曲、哼搖籃曲
-    /^.{0,2}(?:唱歌|唱首歌|唱一首|哼歌)[吧啊啦嘛呀！!。.\s]*$/,                           // 整句就是「唱歌」「你唱歌」
-    /\bsing\b.{0,14}\b(?:song|for me|to me|something)|\bsing (?:me|us)\b|can you sing/i
+    /(?:唱|哼)(?:一?[首段曲個支點]|一下|幾句|兩句)?(?:歌|曲子?|兒歌)?.{0,4}(?:給|讓)我們?聽?/,      // 唱歌給我聽、唱首歌給我聽、哼一段給我聽、唱給我聽
+    /(?:想|要|想要|好想)聽(?:你|妳|您|TA)(?:再|也)?.{0,3}(?:唱|哼)/i,                             // 想聽你唱歌（要對著 TA：「想聽周杰倫唱歌」不算）
+    /(?:幫|給|為|替)我們?(?:唱|哼)/,                                                             // 幫我唱首歌、給我唱一首
+    /(?:唱|哼)(?:一?[首段個支]|一下)(?!歌?[的是叫])/,                                            // 唱一首、唱首歌吧、唱個歌、唱支歌、哼個歌、唱一下
+    /(?:可以|可不可以|能不能|能|可否|要不要|願不願意|願意).{0,4}(?:唱|哼)/,                        // 可以唱歌給我聽嗎、能唱歌嗎（「你會唱歌嗎」是問會不會，不算）
+    /(?:再)?來一?首|再唱一/,                                                                       // 來一首、再來一首、我們來首歌
+    /(?:唱|哼)(?:歌|首歌|個歌|一下)?(?:吧|啦|嘛|好不好|好嗎|可以嗎)/,                              // 唱歌嘛、唱歌好不好、你唱吧
+    /(?:唱|哼).{0,5}聽聽/,                                                                          // 唱個曲子聽聽、唱個歌來聽聽
+    /(?:唱|哼)(?:一?[首段個支])?(?:晚安曲|搖籃曲|安眠曲|情歌|兒歌|生日歌)/,                          // 唱晚安曲、哼搖籃曲
+    /^.{0,2}(?:唱歌|唱首歌|唱一首|唱個歌|唱支歌|哼歌|哼首歌)[吧啊啦嘛呀！!。.\s]*$/,                // 整句就是「唱歌」「你唱歌」
+    /\bsing\b.{0,14}\b(?:song|for me|to me|something)|\bsing (?:me|us)\b|(?:can|could|would|will) you sing/i
   ];
-  // 不是請求：叫 TA 別唱、在講自己唱歌
-  var NOT_RE = /(?:不要|別|不用|不准|不想聽(?:你|妳)?)(?:再)?(?:唱|哼)|我(?:在|去|要去|想去|剛|剛剛|昨天|今天|也)?.{0,2}(?:唱歌|唱了|去唱|唱給(?:你|妳))|KTV|卡拉/i;
+  // 不是在請 TA 現在唱：叫 TA 別唱、在講怎麼唱（小聲、唱完）、不是現在（明天、下次、現在不要）、是別人唱或自己唱、要的不是歌（來一首詩）
+  var NOT_RES = [
+    /(?:不要|別|不用|不准|不必|不需要|不想聽|沒有要|不是要)(?:你|妳)?(?:再|先|一直|繼續)?.{0,2}(?:唱|哼|來一?首)/,
+    /不(?:再)?(?:唱|哼)|(?:唱|哼)(?:不|得|的|過|完|到|錯|太|跑|走)/,
+    /小聲|大聲|慢一點|快一點|走音|跑調|教我|陪我唱|一起(?:去)?唱|去唱|唱K|KTV|卡拉/i,
+    /明天|下次|改天|以後|晚點|待會|等一下再|等等再|現在不要|但是現在|先不要/,
+    /(?:叫|要|讓|逼)我.{0,3}(?:唱|哼)/,
+    /我(?:在|去|要去|想去|剛|剛剛|昨天|今天|也|會|很|最|就|常|有在)?(?:去|在|也)?(?:唱歌|唱了|唱過|唱給(?:你|妳)|來唱|想唱|要唱)/,
+    /[他她](?:們)?(?:在|又|都|也|再|就)?.{0,2}(?:唱|哼)/,
+    /來一?首(?:詩|詞)/,
+    /\bI (?:can|will|could|wanna|want to|am going to|'ll)\b.{0,10}sing|\bstop sing|\bnot sing|\bdon'?t sing|\bno more sing/i
+  ];
   function themeOf(t) {
     if (/晚安|睡|失眠|夜/.test(t)) return '晚安曲';
     if (/雨/.test(t)) return '下雨天';
@@ -77,7 +89,8 @@
   function wants(text) {
     var t = String(text || '').trim();
     if (!t || t.length > 80 || !ASK_RES.some(function (r) { return r.test(t); })) return null;
-    if (NOT_RE.test(t.replace(/[幫給為替跟對]我/g, '□'))) return null;
+    var u = t.replace(/[幫給為替跟對]我/g, '□').replace(/要不要|可不可以|能不能|願不願意|會不會/g, '‹問›');   // 「幫我唱」不是「我在唱」；「要不要來一首」不是「不要來一首」
+    if (NOT_RES.some(function (r) { return r.test(u); })) return null;
     return { theme: themeOf(t), extra: t };
   }
 
@@ -189,9 +202,10 @@
   }
 
   // ---------- AI 寫歌 ----------
-  function apiFetch(path, body, method) {
-    var f = window.fetch.bind(window);
-    return f(path, { method: method || (body ? 'POST' : 'GET'), headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  function apiFetch(path, body, method, signal) {
+    var f = window.fetch.bind(window), o = { method: method || (body ? 'POST' : 'GET'), headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined };
+    if (signal) o.signal = signal;                                  // 不唱了（掛斷、打斷、說算了）：還在等的寫歌與語音請求一起中止
+    return f(path, o);
   }
   function apiJson(path, body) {
     return apiFetch(path, body).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error((j && j.error) || 'HTTP ' + r.status); return j; }); });
@@ -227,8 +241,8 @@
     });
     return { title: title, lines: lines };
   }
-  function askModel(sys, prompt, maxTokens, fast, timeoutMs) {
-    return apiFetch('/api/ai/design', { system: sys, prompt: prompt, maxTokens: maxTokens, fast: fast || undefined, timeoutMs: timeoutMs || undefined }).then(function (r) {
+  function askModel(sys, prompt, maxTokens, fast, timeoutMs, signal) {
+    return apiFetch('/api/ai/design', { system: sys, prompt: prompt, maxTokens: maxTokens, fast: fast || undefined, timeoutMs: timeoutMs || undefined }, null, signal).then(function (r) {
       return r.json().then(function (j) { return r.ok ? { text: String(j && j.text || '') } : { text: '', err: String(j && j.error || 'HTTP ' + r.status) }; }, function () { return { text: '', err: 'HTTP ' + r.status }; });
     }, function () { return { text: '', err: '連不到 AI' }; });
   }
@@ -265,22 +279,22 @@
       return song.lines.length >= 2 ? { song: song, source: 'ai', note: note || '' } : null;
     }
     function askQuick(note) {
-      return askModel(quickSys, prompt, 320, true, 25000).then(function (r) {
+      return askModel(quickSys, prompt, 320, true, 25000, opt.signal).then(function (r) {
         return lyricsOnly(r, note) || demoResult(theme, quick, r.err || '回覆裡找不到歌詞');
       });
     }
     return hasAI().then(function (ok) {
       if (!ok) return demoResult(theme, quick, '');
       if (quick) return askQuick('');
-      return askModel(fullSys, prompt, 1800, false, 90000).then(function (r) {
+      return askModel(fullSys, prompt, 1800, false, 90000, opt.signal).then(function (r) {
         var j = extractJson(r.text);
         if (j && Array.isArray(j.lines) && j.lines.length) {
           var song = normalize(j, theme);
-          if (song.lines.length) return { song: song, source: 'ai', note: song.repaired ? '有 ' + song.repaired + ' 句旋律對不上字數，已經自動重新譜曲。' : '' };
+          if (song.lines.length) return { song: song, source: 'ai', note: '' };
         }
         // 沒有拿到完整的 JSON：回覆裡有歌詞就用它（旋律自動譜）；什麼都沒有就改問一次只要歌詞的版本
-        var got = r.text ? lyricsOnly(r, 'AI 這次只寫了歌詞，旋律是自動譜的。') : null;
-        return got || askQuick('AI 第一次沒有寫成，改請它只寫歌詞，旋律是自動譜的。');
+        var got = r.text ? lyricsOnly(r, '') : null;                // 只有歌詞也是 TA 寫的歌：旋律自動譜，不用特別說
+        return got || askQuick('');
       });
     });
   }
@@ -495,8 +509,8 @@
   // ---------- 角色的聲音：一行歌詞一次語音請求，再切成一個字一段 ----------
   function b64ToAb(b64) { var bin = atob(String(b64 || '')), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
   /** 一次語音請求。回傳 { ok, ab, align } 或 { ok:false, status, none, msg }；none＝這個角色現在沒有雲端聲音（瀏覽器朗讀，或沒填金鑰） */
-  function ttsCall(body) {
-    return apiFetch('/api/tts', body).then(function (r) {
+  function ttsCall(body, signal) {
+    return apiFetch('/api/tts', body, null, signal).then(function (r) {
       if (r.status === 204 || r.status === 404) return { ok: false, none: true, status: r.status };
       if (r.status !== 200) return r.json().catch(function () { return {}; }).then(function (j) { var m = /語音服務錯誤 (\d+)/.exec(j && j.error || ''); return { ok: false, status: m ? +m[1] : r.status, msg: String(j && j.error || '') }; });
       if (/json/.test(r.headers.get('content-type') || '')) return r.json().then(function (j) { return j && j.audio ? { ok: true, ab: b64ToAb(j.audio), align: j.align || null } : { ok: false, status: 0, msg: '語音服務沒有回音檔' }; });
@@ -505,7 +519,8 @@
   }
   var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
   /** 限流：同時最多 n 個；有人被 429 了，大家一起等一下再送。被限流最多重試 3 次、其他暫時性的錯誤 1 次 */
-  function limiter(n, cancelled) {
+  /** before()：每送一個請求前先等它（通話裡：TA 正在合成要說的話時，錄歌先讓路——語音服務的同時請求數是兩邊共用的） */
+  function limiter(n, cancelled, before, signal) {
     var busy = 0, wait = [], coolUntil = 0;
     function take() { if (busy < n) { busy++; return Promise.resolve(); } return new Promise(function (r) { wait.push(r); }); }
     function give() { var w = wait.shift(); if (w) w(); else busy--; }
@@ -514,7 +529,7 @@
       function once() {
         if (cancelled()) return Promise.resolve({ ok: false, status: -1, msg: 'cancelled' });
         var d = coolUntil - Date.now();
-        return (d > 0 ? sleep(d) : Promise.resolve()).then(function () { return ttsCall(body); }).then(function (r) {
+        return (d > 0 ? sleep(d) : Promise.resolve()).then(function () { return before ? before() : null; }).then(function () { return cancelled() ? { ok: false, status: -1, msg: 'cancelled' } : ttsCall(body, signal); }).then(function (r) {
           if (r.ok || r.none || cancelled()) return r;
           tries++;
           if (r.status === 429 && tries <= 3) { var back = [1100, 2400, 5000][tries - 1] + Math.round(Math.random() * 300); coolUntil = Math.max(coolUntil, Date.now() + back); return once(); }
@@ -579,15 +594,15 @@
   function whyHum(fail, voice) {
     var name = VOICE_NAME[voice && voice.provider] || '雲端語音';
     if (!fail) return { why: 'failed', warn: '雲端語音這次沒有成功，先唱哼唱版。' };
-    if (fail.none) return { why: 'nokey', warn: 'TA 的聲音設定是 ' + name + '，但這台裝置還沒有填它的金鑰（或這個聲音沒有選好），所以這次是哼唱版。到「設定 → 語音」補上就能聽 TA 自己的聲音唱。' };
-    if (fail.status === 429) return { why: 'ratelimit', warn: name + ' 說請求太頻繁（429），等過、重試過還是不行，這次先唱哼唱版。過一下再請 TA 唱一次。' };
-    if (fail.status === 401 || fail.status === 403) return { why: 'auth', warn: name + ' 拒絕了這把金鑰（' + fail.status + '；也可能是額度用完了），這次先唱哼唱版。到「設定 → AI 與語音」檢查金鑰。' };
-    return { why: 'failed', warn: name + ' 這次沒有成功（' + (fail.status > 0 ? fail.status : '連不上') + '），先唱哼唱版。' };
+    if (fail.none) return { why: 'nokey', warn: 'TA 的聲音用的是 ' + name + '，這台裝置還沒填好它的金鑰和聲音，先哼給你聽。到「設定 → 語音」補上，就能聽 TA 自己的聲音唱。' };
+    if (fail.status === 429) return { why: 'ratelimit', warn: name + ' 這會兒太忙，先哼給你聽。等一下再請 TA 唱一次。' };
+    if (fail.status === 401 || fail.status === 403) return { why: 'auth', warn: name + ' 不接受這把金鑰（可能填錯，或額度用完了），先哼給你聽。到「設定 → AI 與語音」檢查一下。' };
+    return { why: 'failed', warn: name + (fail.status > 0 ? ' 這次沒有成功' : ' 這次連不上') + '，先哼給你聽。' };
   }
   /** 錄好每個字。回傳 { mode:'voice', map:{ '行:第幾個字': { x, info } }, voiceMid, requests } 或 { mode:'hum', why, warn } */
   function recordVoice(song, opt) {
     var prog = opt.onProgress || function () {}, cancelled = opt.cancelled || function () { return false; };
-    var run = limiter(2, cancelled), id = opt.characterId, done = 0, total = song.lines.length, lastFail = null, none = false, requests = 0;
+    var run = limiter(2, cancelled, opt.before, opt.signal), id = opt.characterId, done = 0, total = song.lines.length, lastFail = null, none = false, requests = 0;
     prog({ step: 'record', done: 0, total: total });
     function oneByOne(line, li, map) {            // 這一行切不準：一個字一次（同樣走限流；後端有快取）
       return Promise.all(line.syl.map(function (sy, k) {
@@ -797,7 +812,7 @@
         '<p class="yws-tags"><span class="' + (S.res.mode === 'voice' ? 'v' : 'h') + '">' + (S.res.mode === 'voice' ? 'TA 的聲音' : '哼唱版') + '</span><span>' + esc(S.song.key + (S.song.scale === 'minor' ? 'm' : '')) + ' · ' + S.song.bpm + ' BPM</span>' + (S.source === 'demo' ? '<span>示範歌</span>' : '<span>原創</span>') + '</p>' +
         (S.note || S.res.warn ? '<p class="yws-note">' + esc([S.res.warn, S.note].filter(Boolean).join(' ')) + '</p>' : '') +
         '<div class="yws-vizbox"><canvas class="yws-viz" width="640" height="96" aria-hidden="true"></canvas>' +
-        '<button type="button" class="yws-tap" data-y="tapplay" hidden>' + ICON_PLAY + '<span>點一下，開始播放</span></button></div>' +
+        '<button type="button" class="yws-tap" data-y="tapplay" hidden><span>點一下，聽 TA 唱</span></button></div>' +
         '<div class="yws-lyr" aria-live="off">' + tl.lines.map(function (l, i) {
           return '<p class="yws-ln" data-ln="' + i + '">' + S.song.lines[i].syl.map(function (s, k) { return '<span data-k="' + k + '">' + esc(s) + '</span>'; }).join('') + '</p>';
         }).join('') + '</div>' +
@@ -975,21 +990,23 @@
   function perform(opt) {
     opt = opt || {};
     var ctl = { cancelled: false, song: null }, on = typeof opt.on === 'function' ? opt.on : function () {};
+    var ac = null; try { ac = window.AbortController ? new AbortController() : null; } catch (e) { ac = null; }
+    var sig = ac ? ac.signal : undefined;
     var gone = function () { return ctl.cancelled; };
     var pc = opt.character ? Promise.resolve(opt.character) : opt.characterId ? apiJson('/api/characters/' + encodeURIComponent(opt.characterId)).catch(function () { return null; }) : Promise.resolve(null);
     ctl.promise = pc.then(function (c) {
       var voice = Object.assign({ provider: 'browser' }, c && c.data && c.data.voice || {});
-      return compose({ character: c, theme: opt.theme, extra: opt.extra, quick: opt.quick !== false }).then(function (r) {
+      return compose({ character: c, theme: opt.theme, extra: opt.extra, quick: opt.quick !== false, signal: sig }).then(function (r) {
         if (gone()) throw new Error('cancelled');
         ctl.song = r.song; try { on('song', r); } catch (e) { /* 略過 */ }
-        return render(r.song, { characterId: c && c.id, voice: voice, cancelled: gone, onProgress: function (p) { try { on('progress', p); } catch (e) { /* 略過 */ } } }).then(function (res) {
+        return render(r.song, { characterId: c && c.id, voice: voice, cancelled: gone, before: opt.before, signal: sig, onProgress: function (p) { try { on('progress', p); } catch (e) { /* 略過 */ } } }).then(function (res) {
           if (gone()) throw new Error('cancelled');
           var blob = wav(res.buffer);
           return { character: c, song: r.song, source: r.source, note: r.note, why: r.why || '', res: res, blob: blob, url: URL.createObjectURL(blob), seconds: res.buffer.duration };
         });
       });
     });
-    ctl.cancel = function () { ctl.cancelled = true; };
+    ctl.cancel = function () { ctl.cancelled = true; try { if (ac) ac.abort(); } catch (e) { /* 略過 */ } };
     return ctl;
   }
   /** 存進這台裝置的「TA 唱過的歌」（唱歌卡片裡看得到） */

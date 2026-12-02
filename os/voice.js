@@ -138,17 +138,18 @@
 
     h += sec('通話', 'CALL');
     h += '<div class="gc rset">' +
-      csw('fast', '通話低延遲', 'TA 的回覆邊生成邊說，雲端語音改用反應快的模型，等待會短很多；音色的細節會少一點。想要最完整的音色就關掉。', lsGet('yw_call_fast') !== 'off') +
-      (state.stt && state.stt.elevenlabs ? csw('kt', 'ElevenLabs 辨識時帶上名字', '把角色名字和你的暱稱交給辨識服務，名字比較不會聽錯。這個功能 ElevenLabs 會另外計費；用 OpenAI 辨識時本來就會帶，不用開。', lsGet('yw_asr_keyterms') === 'on') : '') +
-      csw('barge', '開口就能打斷', 'TA 說話時，你一開口 TA 就停下來聽。用喇叭外放、TA 常被自己的聲音打斷時可以關掉；關掉以後，點一下 TA 的頭像或聲波一樣能打斷。', lsGet('yw_call_barge') !== 'off') +
-      csw('wait', '話沒說完時等我', '你停頓一下的時候，由 TA 判斷你是不是還沒說完；沒說完就先不回答、繼續聽。覺得 TA 常常等太久才回話，可以關掉。', lsGet('yw_call_wait') !== 'off') +
-      csw('hum', '回答慢時先應一聲', 'TA 想比較久的時候，先用自己的聲音輕輕「嗯」一聲。用雲端聲音的角色才有，小聲音只會合成一次、存在這台裝置。', lsGet('yw_call_hum') !== 'off') +
-      csw('idle', '安靜時 TA 會自己找話說', '你一陣子沒出聲，TA 會有一點小動靜，或自己說一兩句；夜裡（23 點到早上 6 點）更輕、更少。你說「等一下」TA 就安靜等你。TA 每次自己開口都會用到一點 AI 額度。', lsGet('yw_call_idle') !== 'off') +
+      csw('fast', '通話低延遲', '回得更快，音色細節少一點', lsGet('yw_call_fast') !== 'off') +
+      (state.stt && state.stt.elevenlabs ? csw('kt', 'ElevenLabs 辨識時帶上名字', '名字比較不會聽錯（另外計費）', lsGet('yw_asr_keyterms') === 'on') : '') +
+      csw('barge', '開口就能打斷', '你一開口，TA 就停下來聽', lsGet('yw_call_barge') !== 'off') +
+      csw('wait', '話沒說完時等我', '你停一下，TA 會等你說完', lsGet('yw_call_wait') !== 'off') +
+      csw('hum', '回答慢時先應一聲', '想比較久時，先輕輕嗯一聲', lsGet('yw_call_hum') !== 'off') +
+      csw('idle', '安靜時 TA 會自己找話說', '安靜時，偶爾說一兩句', lsGet('yw_call_idle') !== 'off') +
     '</div>';
     h += '<div class="gc form" style="margin-top:10px">' +
       '<label class="fld"><span>找話說的頻率</span>' + seg('pace', [['', '少一點', '建議'], ['more', '多一點']], lsGet('yw_call_idle_pace') === 'more' ? 'more' : '') + '</label>' +
       '<label class="fld"><span>安靜多久後道別</span>' + select('bye', [['7', '7 分鐘'], ['', '10 分鐘'], ['15', '15 分鐘'], ['30', '30 分鐘'], ['off', '不要自動掛斷']], byeVal()) + '</label>' +
-      '<p class="note">TA 說完再見後的 3 秒內，你出聲或點一下 TA，就不會掛。</p>' +
+      '<p class="note" style="text-wrap:pretty">TA 說完再見的 3 秒內，出聲或點一下就不會掛。</p>' +
+      '<p class="note" style="text-wrap:pretty">外放時 TA 常被自己的聲音打斷，可以關掉「開口就能打斷」，點頭像或聲波一樣能打斷。「嗯」只有雲端聲音的角色才有。TA 自己找話說會用到一點 AI 額度，夜裡（23–6 點）更少；你說「等一下」TA 就安靜等。</p>' +
     '</div>';
 
     h += sec('角色的聲音', 'CHARACTER VOICES');
@@ -539,11 +540,11 @@
       var ph = p === 'openai' ? '例如 alloy、nova、shimmer' : p === 'fish' ? 'Fish Audio 的 reference_id' : 'ElevenLabs 的 Voice ID';
       body += '<label class="fld"><span>' + (p === 'openai' ? '聲音名稱' : 'Voice ID') + '</span><div class="inp"><input type="text" data-in="voiceId" value="' + esc(v.voiceId || '') + '" placeholder="' + esc(ph) + '" autocomplete="off" spellcheck="false"></div></label>';
       if (p === 'elevenlabs') body += '<label class="fld"><span>日文用的 Voice ID<em>選填：句子有假名時改用這個</em></span><div class="inp"><input type="text" data-in="voiceIdJa" value="' + esc(v.voiceIdJa || '') + '" autocomplete="off" spellcheck="false"></div></label>';
-      if (p === 'elevenlabs') body += '<label class="fld"><span>模型<em>選填：留空用預設</em></span><div class="inp"><input type="text" data-in="model" list="elModels" value="' + esc(v.model || '') + '" placeholder="留空＝eleven_multilingual_v2" autocomplete="off" autocapitalize="off" spellcheck="false"></div>' +
+      if (p === 'elevenlabs') body += '<label class="fld"><span>模型<em>選填</em></span><div class="inp"><input type="text" data-in="model" list="elModels" value="' + esc(v.model || '') + '" placeholder="留空用預設" autocomplete="off" autocapitalize="off" spellcheck="false"></div>' +
         '<datalist id="elModels">' + EL_MODELS.map(function (m) { return '<option value="' + m[0] + '">' + esc(m[1]) + '</option>'; }).join('') + '</datalist></label>' +
         '<p class="note">' + (elTags(v.model) ? '這個模型聽得懂語氣標記：通話時 TA 會自己寫 [chuckles]、[sighs] 這類標記讓聲音有表情（字幕不會顯示）。它比較慢，通話的等待會變長。'
           : v.model ? '這個模型不認語氣標記，TA 通話時不會寫標記。'
-          : '留空時通話用反應最快的模型。想讓 TA 的聲音有笑、嘆氣這些表情，填 eleven_v3 這類聽得懂語氣標記的模型（比較慢）；也可以貼上 ElevenLabs 後台顯示的其他模型代號。') + '</p>';
+          : '留空：平常用 multilingual v2；開著「通話低延遲」時，通話自動換成反應最快的模型。想讓 TA 的聲音有笑、嘆氣這些表情，填 eleven_v3 這類聽得懂語氣標記的模型（比較慢）。') + '</p>';
       var pk = PROVIDERS.filter(function (x) { return x.id === p; })[0];
       if (pk && pk.key && !state.keys[pk.key]) body += '<p class="note"><b>還沒有填 ' + esc(pk.label) + ' 的金鑰。</b>沒有金鑰時，TA 會改用瀏覽器朗讀。</p>';
     }
