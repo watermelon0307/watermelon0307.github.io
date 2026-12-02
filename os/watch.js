@@ -787,10 +787,10 @@
         R.vidVol = v.volume;
         var want = Math.max(0.05, v.volume * 0.3);
         v.volume = want;
-        if (Math.abs(v.volume - want) > 0.02 && !v.muted) duckFailed();
+        if (Math.abs(v.volume - want) > 0.02 && !v.muted && R.playing) duckFailed();   // 影片在播才算數（開場那兩句時還沒開播）
       } else if (typeof R.vidVol === 'number') v.volume = R.vidVol;
-    } catch (e) { duckFailed(); }
-    else if (on && R.src.kind === 'yt' && !R.comp && IOS) duckFailed();   // iPhone／iPad 的音量只有實體鍵，播放器不理音量指令
+    } catch (e) { if (R.playing) duckFailed(); }
+    else if (on && R.playing && R.src.kind === 'yt' && !R.comp && IOS) duckFailed();   // iPhone／iPad 的音量只有實體鍵，播放器不理音量指令
   }
   function duckFailed() {
     var R = S.room; if (!R || R.noDuck) return;
