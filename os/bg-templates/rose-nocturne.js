@@ -36,7 +36,7 @@
     { id: 'd_manor', name: '永夜玫瑰莊園', color: '#7A3E66', theme: 'garden', blurb: '玫瑰在這裡從不凋謝，溫室的燈整夜亮著。' },
     { id: 'd_gallery', name: '午夜美術館區', color: '#5B4A7A', theme: 'ink', blurb: '閉館後的展間，畫框裡的人會輕輕轉過頭來。' }
   ];
-  var RENT = [100, 160, 250, 350, 480, 620, 780, 950, 1150, 1380, 1650];   // 千分比 × 地價：等級 0…10 的租金
+  var RENT = [250, 400, 600, 850, 1150, 1500, 1900, 2400, 3000, 3700, 4500];   // 千分比 × 地價：等級 0…10 的租金（蓋得越高，停下來的人付得越多）
   function land(name, d, price, bld) {
     var rent = RENT.map(function (pm) { return Math.round(price * pm / 1000); });
     return { type: 'LAND', name: name, d: d, building: bld, props: { price: price, rent: rent, build: Math.round(price / 20) * 10 } };

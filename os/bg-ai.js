@@ -111,11 +111,12 @@
   function score(a, obs, A, Sx, L, o) {
     var h = a.hint || {}, prim = A.primary;
     var dCoin = prim && h[prim] ? h[prim] : 0, asset = h.asset | 0, s = 0;
-    var reserve = Math.max(60, Sx.maxRent * (1.05 - 0.6 * L.risk)) * (Sx.roundsLeft <= 2 ? 0.3 : 1);
+    // 現金水位：至少付得起場上最貴的那筆租金（冒險型留得少、保守型留得多）；破產會失去全部，所以低於水位扣分很重
+    var reserve = Math.max(120, Sx.maxRent * (1.4 - 0.6 * L.risk)) * (Sx.roundsLeft <= 2 ? 0.3 : 1);
     var after = Sx.coin + dCoin;
     s += (h.worth | 0);
-    s += asset * (0.45 + 0.25 * L.depth / 2 - 0.15 * L.risk * 0 + (Sx.roundsLeft <= 3 ? -0.3 : 0));   // 地能生租金：值得拿現金去換（最後幾輪就不值了）
-    if (after < reserve) s -= (reserve - after) * (0.8 - 0.4 * L.risk);
+    s += asset * (0.9 + 0.25 * L.depth / 2 - 0.15 * L.risk * 0 + (Sx.roundsLeft <= 3 ? -0.3 : 0));   // 地能生租金：值得拿現金去換（最後幾輪就不值了）
+    if (after < reserve) s -= (reserve - after) * (1.6 - 0.5 * L.risk);
     if (h.cards) s += h.cards * 35;
     if (a.type === 'PLAY_CARD' && a.target) {
       var c = cardOf(obs, A, a.target.id);
