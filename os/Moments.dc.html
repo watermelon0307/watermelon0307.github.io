@@ -155,7 +155,11 @@ body{margin:0}
 .fx-snow .fxl{background:radial-gradient(2px 2px at 20px 30px,#fff,rgba(255,255,255,0)),radial-gradient(1.5px 1.5px at 90px 80px,#fff,rgba(255,255,255,0)),radial-gradient(2.5px 2.5px at 150px 20px,#fff,rgba(255,255,255,0)),radial-gradient(1.5px 1.5px at 60px 140px,#fff,rgba(255,255,255,0));background-size:180px 160px;animation:snow 9s linear infinite}
 .fx-petal .fxl{background:radial-gradient(4px 2.5px at 30px 40px,rgba(255,190,220,.9),rgba(255,190,220,0)),radial-gradient(3px 2px at 120px 110px,rgba(255,220,235,.9),rgba(255,220,235,0)),radial-gradient(3.5px 2px at 170px 30px,rgba(255,170,205,.8),rgba(255,170,205,0));background-size:200px 170px;animation:petal 12s linear infinite}
 .fx-ash .fxl{background:radial-gradient(1.5px 1.5px at 40px 50px,rgba(255,200,170,.7),rgba(255,200,170,0)),radial-gradient(1px 1px at 130px 120px,rgba(255,255,255,.5),rgba(255,255,255,0));background-size:180px 170px;animation:ash 16s linear infinite}
-.fx-stars .fxl{background:radial-gradient(1.2px 1.2px at 30px 40px,#fff,rgba(255,255,255,0)),radial-gradient(1px 1px at 140px 90px,#fff,rgba(255,255,255,0)),radial-gradient(1.6px 1.6px at 90px 150px,#FFF0C8,rgba(255,240,200,0));background-size:190px 180px;animation:twinkle 4s ease-in-out infinite}
+.fx-stars .fxl{background:radial-gradient(1.2px 1.2px at 30px 40px,#fff,rgba(255,255,255,0)),radial-gradient(1px 1px at 140px 90px,#fff,rgba(255,255,255,0)),radial-gradient(1.6px 1.6px at 90px 150px,#FFF0C8,rgba(255,240,200,0));background-size:190px 180px;opacity:var(--mm-tw,.6)}
+/* 星光閃爍：星空鋪在整片毛玻璃底下，連續的 opacity 動畫會讓每一格都重算 13 塊 28px 模糊。
+   改由頁尾小計時器每 0.35 秒換一階亮度（12 階、一輪約 4.2 秒，亮度範圍同原本 .35～.85），
+   兩次換階之間畫面完全靜止，合成器不用出新的一格。減少動態：固定 .8（同原本動畫跑完後的值）。 */
+.MM.rm.fx-stars .fxl{opacity:.8}
 @keyframes rain{from{transform:translate(0,-26px)}to{transform:translate(-6px,0)}}
 @keyframes snow{from{transform:translateY(-160px)}to{transform:translateY(0)}}
 @keyframes petal{from{transform:translate(-40px,-170px)}to{transform:translate(0,0)}}
@@ -226,7 +230,7 @@ body{margin:0}
 .gbody{padding:0 8px 10px;animation:gExp .32s cubic-bezier(.2,1.2,.4,1) both}
 @keyframes gExp{from{opacity:0;transform:translateY(-8px) scaleY(.96)}}
 /* ---------- cards ---------- */
-.card{margin-top:var(--gap);padding:14px 14px 12px;animation:cIn .45s cubic-bezier(.2,.9,.25,1) both}
+.card{margin-top:var(--gap);padding:14px 14px 12px;animation:cIn .45s cubic-bezier(.2,.9,.25,1) both;content-visibility:auto;contain-intrinsic-size:auto 320px}
 .card.out{opacity:0;transform:scale(.96);transition:opacity .45s,transform .45s}
 @keyframes cIn{from{opacity:0;transform:translateY(14px)}}
 .ch{display:flex;align-items:center;gap:10px}
@@ -2224,5 +2228,16 @@ class Component extends DCLogic {
 
 </script>
 
+<script>
+/* 星光閃爍（見 .fx-stars .fxl）：離散 12 階，App 收到背景、被蓋住或分頁隱藏時不動 */
+(function () {
+  var N = 12, k = 0, de = document.documentElement;
+  setInterval(function () {
+    if (document.hidden || /\bwos-(parked|covered)\b/.test(de.className) || !document.querySelector('.fx-stars')) return;
+    k = (k + 1) % N;
+    de.style.setProperty('--mm-tw', (0.6 + 0.25 * Math.cos(2 * Math.PI * k / N)).toFixed(3));
+  }, 350);
+})();
+</script>
 
 </body></html>
