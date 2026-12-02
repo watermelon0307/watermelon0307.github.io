@@ -22,9 +22,12 @@
 
 /* ---------- 星空背景 ---------- */
 .mm-space { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 60% at 50% -10%, #142039 0%, rgba(9, 14, 25, 0) 60%), linear-gradient(180deg, #0B1120 0%, #090E19 55%, #070B14 100%); }
-.mm-neb { position: absolute; border-radius: 50%; filter: blur(50px); opacity: .55; }
-.mm-neb.a { width: 300px; height: 300px; left: -90px; top: 120px; background: radial-gradient(circle, rgba(66, 105, 157, .45), transparent 70%); animation: mmDrift 18s ease-in-out infinite alternate; }
-.mm-neb.b { width: 260px; height: 260px; right: -110px; top: 420px; background: radial-gradient(circle, rgba(205, 181, 138, .16), transparent 70%); animation: mmDrift 22s ease-in-out infinite alternate-reverse; }
+/* 星雲：原本是 300／260px 的漸層圓再 filter:blur(50px)（每一格漂移都要重算整片模糊）。
+   改成直接畫「模糊後的樣子」：盒子放大到模糊的範圍、中心不變，漸層停止點是對原圖做 σ=50 高斯模糊後的剖面
+   （scratchpad/perf/fix-paint/blurfit.py 算的，誤差 < 峰值的 1%）。只剩 transform 動畫，不再有濾鏡。 */
+.mm-neb { position: absolute; opacity: .55; }
+.mm-neb.a { width: 488px; height: 488px; left: -184px; top: 26px; background: radial-gradient(closest-side, rgba(66, 105, 157, 0.2612) 0%, rgba(66, 105, 157, 0.2566) 6.25%, rgba(66, 105, 157, 0.244) 12.5%, rgba(66, 105, 157, 0.2243) 18.75%, rgba(66, 105, 157, 0.1991) 25%, rgba(66, 105, 157, 0.1705) 31.25%, rgba(66, 105, 157, 0.1404) 37.5%, rgba(66, 105, 157, 0.1109) 43.75%, rgba(66, 105, 157, 0.0837) 50%, rgba(66, 105, 157, 0.0602) 56.25%, rgba(66, 105, 157, 0.041) 62.5%, rgba(66, 105, 157, 0.0263) 68.75%, rgba(66, 105, 157, 0.0159) 75%, rgba(66, 105, 157, 0.009) 81.25%, rgba(66, 105, 157, 0.0047) 87.5%, rgba(66, 105, 157, 0.0023) 93.75%, rgba(66, 105, 157, 0) 100%); animation: mmDrift 18s ease-in-out infinite alternate; }
+.mm-neb.b { width: 454px; height: 454px; right: -207px; top: 323px; background: radial-gradient(closest-side, rgba(205, 181, 138, 0.083) 0%, rgba(205, 181, 138, 0.0815) 6.25%, rgba(205, 181, 138, 0.0773) 12.5%, rgba(205, 181, 138, 0.0707) 18.75%, rgba(205, 181, 138, 0.0624) 25%, rgba(205, 181, 138, 0.053) 31.25%, rgba(205, 181, 138, 0.0432) 37.5%, rgba(205, 181, 138, 0.0338) 43.75%, rgba(205, 181, 138, 0.0253) 50%, rgba(205, 181, 138, 0.0181) 56.25%, rgba(205, 181, 138, 0.0123) 62.5%, rgba(205, 181, 138, 0.0079) 68.75%, rgba(205, 181, 138, 0.0048) 75%, rgba(205, 181, 138, 0.0027) 81.25%, rgba(205, 181, 138, 0.0015) 87.5%, rgba(205, 181, 138, 0.0007) 93.75%, rgba(205, 181, 138, 0) 100%); animation: mmDrift 22s ease-in-out infinite alternate-reverse; }
 @keyframes mmDrift { to { transform: translate(30px, -24px) scale(1.08); } }
 #mstars { position: absolute; inset: 0; width: 100%; height: 100%; }
 
