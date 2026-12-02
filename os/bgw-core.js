@@ -500,7 +500,15 @@
     return '…';
   }
   function ofText(of, nm) { return of === 'ctx:tile' ? '這一格' : of === 'ctx:card' ? '這張牌' : exprText(of, nm); }
+  /** 中文句子裡不要半形空格夾著中文（「前進 〈骰子點數和〉 步」→「前進〈骰子點數和〉步」）；數字兩邊的空格留著（「走 3 步」） */
+  var CJK = '[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]';
+  var SP_RE = new RegExp('(' + CJK + ')\\s+(?=' + CJK + ')', 'g');
+  function tidy(s) { return String(s).replace(SP_RE, '$1'); }
   function exprText(e, nm, d) {
+    if (!d) return tidy(exprText0(e, nm, 0));
+    return exprText0(e, nm, d);
+  }
+  function exprText0(e, nm, d) {
     d = (d || 0) + 1;
     if (d > 8) return '…';
     if (e === undefined) return '（預設）';
@@ -508,7 +516,7 @@
     var k = Object.keys(e)[0], v = e[k];
     switch (k) {
       case 'lit': return litText(v, nm);
-      case 'ctx': return CTX_ZH[v] || v;
+      case 'ctx': return '〈' + (CTX_ZH[v] || v) + '〉';   // 情境值像嵌在句子裡的小晶片
       case 'var': return (v[0] === 'seat' ? ofText(v[1], nm, d) + '的' : v[0] === 'tile' ? ofText(v[1], nm, d) + '的' : '') + q((nm && nm.variables[v[2]]) || v[2]);
       case 'res': return ofText(v[0], nm, d) + '的' + ((nm && nm.resources[v[1]]) || v[1]);
       case 'prop': { var pn = String(v[1]); var pz = pn.indexOf('prop:') === 0 ? pn.slice(5) : pn.indexOf('stat:') === 0 ? '數值 ' + pn.slice(5) : pn.indexOf('cost:') === 0 ? '費用（' + ((nm && nm.resources[pn.slice(5)]) || pn.slice(5)) + '）' : pn.indexOf('flag:') === 0 ? '標記 ' + pn.slice(5) : pn.indexOf('tag:') === 0 ? '標籤 ' + pn.slice(4) : (PROP_ZH[pn] || pn);
@@ -523,7 +531,7 @@
       case 'if': return '如果 ' + exprText(v[0], nm, d) + ' 就是 ' + exprText(v[1], nm, d) + '，否則 ' + exprText(v[2], nm, d);
       case 'has': return ofText(v[0], nm, d) + '有至少 ' + exprText(v[2], nm, d) + ' ' + ((nm && nm.resources[v[1]]) || v[1]);
       case 'env': return '目前的' + (ENV_ZH[v] || v);
-      case 'sys': return SYS_ZH[v] || v;
+      case 'sys': return '〈' + (SYS_ZH[v] || v) + '〉';
       case 'count': return setText(v, nm, d) + '的數量';
       case 'sum': return setText(v[0], nm, d) + '的' + (PROP_ZH[v[1]] || v[1]) + '總和';
       case 'first': return setText(v, nm, d) + '的第一個';
@@ -557,7 +565,9 @@
   /** 規則文字裡的 {actor} 之類換成看得懂的〈行動的人〉（只是顯示；存的還是原文） */
   function tplText(s) { return String(s == null ? '' : s).replace(/\{([a-z]+)\}/g, function (m, k) { return TPL_ZH[k] ? '〈' + TPL_ZH[k] + '〉' : m; }); }
   /** 一個節點的一句話（不含「當／如果／就」） */
-  function nodeText(n, p, nm) {
+  function nodeText(n, p, nm) { return tidy(nodeText0(n, p, nm)); }
+  function isActorPiece(e) { return isObj(e) && Array.isArray(e.prop) && isObj(e.prop[0]) && e.prop[0].ctx === 'actor' && e.prop[1] === 'piece'; }
+  function nodeText0(n, p, nm) {
     nm = nm || names(p);
     var d = N().get(n.type); if (!d) return '不認得的節點「' + n.type + '」';
     var P = n.params || {};
@@ -590,7 +600,9 @@
       case 'card.play': return '把' + x('card') + '打出到' + r('to');
       case 'card.move': return '把' + setText(P.cards, nm) + '移到' + r('to');
       case 'card.shuffle': return '洗' + r('zone');
-      case 'piece.move': return P.to !== undefined ? x('piece') + (P.via === 'teleport' ? '傳送到 ' : '走到 ') + x('to') : x('piece') + '前進 ' + x('steps') + ' 步';
+      case 'piece.move': {
+        var who = P.piece === undefined || isActorPiece(P.piece) ? '〈行動的人〉' : x('piece');
+        return P.to !== undefined ? who + (P.via === 'teleport' ? '傳送到 ' : '走到 ') + x('to') : who + '往前走 ' + x('steps') + ' 步'; }
       case 'res.add': return x('seat') + (P.amount && P.amount.lit < 0 ? '失去 ' : '得到 ') + x('amount') + ' ' + (nm.resources[P.res] || P.res || '');
       case 'res.pay': return x('from') + '付 ' + x('amount') + ' ' + (nm.resources[P.res] || P.res || '') + ' 給' + (P.to && !(isObj(P.to) && P.to.lit === null) ? x('to') : '銀行');
       case 'item.give': return '給' + x('seat') + ' ' + x('n') + ' 個' + r('item');

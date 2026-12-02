@@ -112,16 +112,14 @@
         var L = LOOK[c.id] || {};
         return '<button type="button" class="bgc-item" data-cat="' + c.id + '" data-a="cat" style="--w:' + (L.w || 1) + '" aria-label="' + esc(c.zh + '：' + c.total + ' 款，' + (c.playable ? c.playable + ' 款可以在這裡直接開桌' : '還沒有能在這裡直接開桌的') + (c.external + c.prototype ? '，另有 ' + (c.external + c.prototype) + ' 款在自己的頁面' : '') + '。' + (L.line || '')) + '">' +
           ART.object(c.id) +
-          '<span class="bgc-plaque' + (c.playable ? ' is-lit' : '') + '">' + esc(c.zh) + '<small>' + c.playable + '/' + c.total + '</small></span></button>';
+          '<span class="bgc-plaque' + (c.playable ? ' is-lit' : '') + '">' + esc(c.zh) + '</span></button>';
       }).join('') + '</div>';
     }).join('');
     var h = '<div class="bgc-home' + (firstHome ? ' bg-enter' : '') + '">' +
-      '<div class="bgc-sign"><p class="bgc-kicker">Warmth game room</p><h1 class="bgc-title">今晚，開哪一桌？</h1>' +
-        '<p class="bgc-lede">櫃子裡有 <b>' + total + '</b> 款遊戲：<b>' + nPlay + '</b> 款能在這裡開桌' + (nOwn ? '，<b>' + nOwn + '</b> 款在自己的頁面' : '') + '。其餘照實標著製作中、研究中或尚未接入。</p>' +
-        '<p class="bgc-hand" aria-hidden="true">點櫃子裡的東西<svg viewBox="0 0 34 30"><path d="M28 3C30 14 22 22 8 25M8 25l5-5M8 25l6 3"/></svg></p></div>' +
-      '<div class="bgc-cab"><i class="bgc-rivet l" aria-hidden="true"></i><i class="bgc-rivet r" aria-hidden="true"></i><div class="bgc-cab-in">' + cab + '</div>' +
-        '<div class="bgc-cab-foot"><span class="bgc-legend"><i aria-hidden="true"></i>名牌亮著＝有可以直接開桌的遊戲</span><span>數字：能開桌／全部</span></div></div>' +
-      '<div id="bgc-notice"></div>' +
+      // 第一屏：一句招牌、陳列櫃、馬上可以開的一桌（解釋文字收掉：名牌亮暗本身就說明了；示範模式在頂列一個小標籤）
+      '<div class="bgc-sign"><p class="bgc-kicker">Warmth game room</p><h1 class="bgc-title">今晚，開哪一桌？</h1></div>' +
+      '<div class="bgc-cab" aria-label="陳列櫃：九大類，' + total + ' 款，' + nPlay + ' 款可以在這裡開桌' + (nOwn ? '，' + nOwn + ' 款在自己的頁面' : '') + '"><i class="bgc-rivet l" aria-hidden="true"></i><i class="bgc-rivet r" aria-hidden="true"></i><div class="bgc-cab-in">' + cab + '</div></div>' +
+      '<div id="bgc-quick"></div>' +
       '<div class="bg-sect"><h2 class="bg-h2">推薦對局</h2></div><div id="bgc-feature"></div>' +
       '<div class="bg-sect"><h2 class="bg-h2">最近存檔</h2><button type="button" class="bg-link bgc-sect-link" data-a="tab" data-tab="rooms">全部房間</button></div><div id="bgc-recent">' + U.state({ kind: 'loading', title: '正在翻存檔' }) + '</div>' +
       '<div class="bg-sect"><h2 class="bg-h2">角色邀請</h2></div><div id="bgc-cast"></div>' +
@@ -148,14 +146,26 @@
         }).join('') + '</ul></section>';
     }).join('');
   }
+  // AI 狀態：頂列右邊一個小標籤（示範模式／AI）；點了才展開完整說明與「去設定」
   function renderNotice() {
-    var el = $('#bgc-notice'); if (!el) return;
+    var el = $('#bgc-actions'); if (!el) return;
     var ai = A();
     if (!ai) { el.innerHTML = ''; return; }
     var n = ai.notice();
     if (n.state === 'unknown') { el.innerHTML = ''; return; }
-    el.innerHTML = '<div class="bg-notice bgc-notice">' + (n.state === 'ai' ? U.tag('ai', 'AI') : U.tag('demo', '示範模式')) + '<div class="bg-notice-main"><b>' + esc(n.title) + '</b><span>' + esc(n.text) + '</span></div>' +
-      (n.canSetup && n.action ? '<button type="button" class="bg-btn is-small is-ghost" data-a="ai-setup">' + esc(n.action) + '</button>' : '') + '</div>';
+    el.innerHTML = '<button type="button" class="bgc-aitag" data-a="ai-note" aria-label="' + esc((n.state === 'ai' ? 'AI 已接上' : '示範模式') + '：' + n.title) + '">' + (n.state === 'ai' ? U.tag('ai', 'AI') : U.tag('demo', '示範模式')) + '</button>';
+  }
+  function aiNote() {
+    var ai = A(); if (!ai) return;
+    var n = ai.notice();
+    var d = U.drawer(R, { title: n.title || 'AI 狀態', body: '<div class="bgc-ainote">' + (n.state === 'ai' ? U.tag('ai', 'AI') : U.tag('demo', '示範模式')) + '<p class="bg-body">' + esc(n.text || '') + '</p></div>',
+      foot: (n.canSetup && n.action ? '<button type="button" class="bg-btn is-primary is-wide" data-a="ai-setup">' + esc(n.action) + '</button>' : '<button type="button" class="bg-btn is-wide" data-close>知道了</button>') });
+    d.layer.addEventListener('click', function (e) { if (e.target.closest('[data-a="ai-setup"]')) { d.close(); if (!(A() && A().setup())) U.toast(R, '請從 WARMTH 裡打開這一頁，才能設定 AI。'); } });
+  }
+  /** 「薔薇夜宴・城市夜話」：在「・」後面才換行（不要斷成「城市夜／話」只剩一個字） */
+  function nameHTML(name) {
+    var parts = String(name || '').split('・');
+    return parts.map(function (x, i) { return '<span class="bgc-nb">' + esc(x) + (i < parts.length - 1 ? '・' : '') + '</span>'; }).join('');
   }
   function invitee() { return cast.length ? cast[Math.floor(Date.now() / 864e5) % cast.length] : null; }
   function renderFeature() {
@@ -170,7 +180,10 @@
     }
     var p = invitee(), pe = p ? u.persona(p) : null;
     var more = list.slice(1, 5);
-    el.innerHTML = '<div class="bg-plate bgc-feature"><div class="bgc-board">' + ART.board(e.id, { category: e.category, ring: isProject(e.id) }) + '</div><div class="bgc-feature-main"><h3>' + esc(e.name) + '</h3><span class="bgc-en">' + esc(e.en) + '</span>' +
+    var qk = $('#bgc-quick');
+    if (qk) qk.innerHTML = '<div class="bgc-quick"><span class="bgc-quick-t"><small>今晚推薦</small><b>' + nameHTML(e.name) + '</b></span>' +
+      '<button type="button" class="bg-btn is-primary is-small" data-a="new-room" data-id="' + esc(e.id) + '"' + (p ? ' data-invite="' + esc(p.id) + '"' : '') + '>開一桌</button></div>';
+    el.innerHTML = '<div class="bg-plate bgc-feature"><div class="bgc-board">' + ART.board(e.id, { category: e.category, ring: isProject(e.id) }) + '</div><div class="bgc-feature-main"><h3>' + nameHTML(e.name) + '</h3><span class="bgc-en">' + esc(e.en) + '</span>' +
       '<p>' + esc(e.blurb) + '</p><div class="bgc-meta"><span>' + icon('seat') + esc(u.range(e.seats)) + ' 人</span><span>' + icon('clock') + esc(u.range(e.minutes)) + ' 分</span><span aria-label="難度 ' + (e.difficulty || 0) + ' / 5">難度 ' + u.pips(e.difficulty || 0) + '</span></div></div>' +
       (p ? '<div class="bgc-invite">' + A().face(p, 40) + '<p class="bgc-invite-txt"><b>' + esc(p.name) + '</b>今晚有空' + (pe ? '，<span class="bgc-best">' + esc(pe.zh) + '</span>：' + esc(pe.note) : '') + '。</p></div>' : '') +
       '<div class="bgc-feature-act"><button type="button" class="bg-btn" data-a="detail" data-id="' + esc(e.id) + '">看規則</button><button type="button" class="bg-btn is-primary" data-a="new-room" data-id="' + esc(e.id) + '"' + (p ? ' data-invite="' + esc(p.id) + '"' : '') + '>' + (p ? '邀 ' + esc(p.name) + ' 開一桌' : '開一桌') + '</button></div>' +
@@ -204,21 +217,23 @@
   function detail(id) {
     var e = BG.catalog.get(id); if (!e) return;
     var g = BG.games.get(id), L = LOOK[e.category] || {}, cat = BG.category(e.category) || { zh: '' };
-    var na = '<span class="bgc-na">尚未接入</span>';
+    var na = '<span class="bgc-na">—</span>';
     var spec = [
       ['人數範圍', e.seats ? u.range(e.seats) + ' 人' : na],
       ['預計時長', e.minutes ? u.range(e.minutes) + ' 分鐘' : na],
       ['難度', e.difficulty ? e.difficulty + ' / 5' : na],
-      ['規則版本', e.rulesVersion ? esc(e.rulesVersion) : (e.status === 'external' || e.status === 'prototype' ? '在自己的頁面裡' : na)],
+      ['規則版本', e.manifest ? esc(u.ver(e.manifest)) : (e.status === 'external' || e.status === 'prototype' ? '在自己的頁面裡' : na)],
       ['語音', e.manifest ? (e.voice ? '支援' : '尚未接入（文字）') : na],
-      ['AI 接入', e.manifest ? esc(e.aiLevel + '・' + e.aiLabel) : (e.status === 'external' ? '在自己的頁面裡有 AI 角色' : '尚未支援 AI 操作')],
+      ['AI 接入', e.manifest ? esc(e.aiLabel) : (e.status === 'external' ? '在自己的頁面裡有 AI 角色' : '尚未支援 AI 操作')],
       ['公開資訊', e.publicInfo.length ? esc(e.publicInfo.join('、')) : na],
       ['私人資訊', e.manifest ? (e.privateInfo.length ? esc(e.privateInfo.join('、')) : '沒有') : na]
     ];
     var body = '<div class="bgc-det-head">' + ART.object(e.category) + '<div><small>' + esc(cat.zh) + (e.en ? '・' + esc(e.en) : '') + '</small><h3>' + esc(e.name) + '</h3>' + U.tag(e.status) + '</div></div>' +
       '<p class="bg-body bgc-det-blurb">' + esc(e.blurb) + '</p>' +
       (isVersion(id) ? '<p class="bgc-det-hint">這是你在桌遊工坊凍結的第 ' + esc(id.replace(/^.*\.v/, '')) + ' 版。之後再改企劃，不會改到這一版，也不會改到用這一版開的對局與存檔。</p>' : '') + (e.hint ? '<p class="bgc-det-hint">' + esc(e.statusNote) + '。' + esc(e.hint) + '</p>' : '<p class="bgc-det-hint">' + esc(e.statusNote) + '。</p>') +
-      '<div class="bg-paper bgc-spec"><div class="bgc-spec-title"><b>遊戲資料</b><small>' + (e.manifest ? 'From manifest' : 'Not yet') + '</small></div><dl>' + spec.map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>'; }).join('') + '</dl></div>' +
+      // 有接上引擎（有 manifest）才畫「遊戲資料」紙卡；還沒接的不畫一整面「尚未接入」，改成一句老實的狀態＋預計的人數與時長
+      (e.manifest ? '<div class="bg-paper bgc-spec"><div class="bgc-spec-title"><b>遊戲資料</b></div><dl>' + spec.map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>'; }).join('') + '</dl></div>'
+        : ((e.seats || e.minutes) ? '<p class="bgc-det-facts">' + [e.seats ? '預計 ' + esc(u.range(e.seats)) + ' 人' : '', e.minutes ? esc(u.range(e.minutes)) + ' 分鐘' : ''].filter(Boolean).join('・') + '</p>' : '')) +
       (e.dice === 'weighted' ? '<p class="bgc-ref">這款遊戲用了非均等骰子。</p>' : '') +
       (g && g.rules && g.rules.length ? '<div class="bg-sect"><h2 class="bg-h2">規則</h2></div><ul class="bgc-rules">' + g.rules.map(function (r) { return '<li><b>' + esc(r.title) + '</b><p>' + esc(r.text) + '</p></li>'; }).join('') + '</ul>' : '') +
       (/類|style/i.test(e.name + e.en) && !e.manifest ? '<p class="bgc-ref">「' + esc(e.name) + '」是類型參考：只借用玩法的類型，名稱、牌面與美術都會是原創的。</p>' : '');
@@ -376,6 +391,7 @@
     if (a === 'person') return person(b.getAttribute('data-id'));
     if (a === 'ext') return u.go(b.getAttribute('data-href'), b);
     if (a === 'workshop' || a === 'open-workshop') return u.go('BoardWorkshop.html', b);
+    if (a === 'ai-note') { aiNote(); return; }
     if (a === 'ai-setup') { if (!(A() && A().setup())) U.toast(R, '請從 WARMTH 裡打開這一頁，才能設定 AI。'); return; }
     if (a === 'tab') return page.tab(b.getAttribute('data-tab'));
     if (a === 'tab-games') return page.tab('games');

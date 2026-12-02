@@ -54,7 +54,7 @@
   function paintHead() {
     var box = el && el.querySelector('#bgw-thead'), ver = el && el.querySelector('#bgw-tver'); if (!box) return;
     var v = app.validation;
-    if (ver) ver.textContent = '用現在的企劃（還沒凍結的修改也算）。規則雜湊 ' + root.BGEngine.hashOf(project()).slice(0, 8);
+    if (ver) ver.textContent = '用現在的企劃（還沒凍結的修改也算）。';
     box.innerHTML = v && v.errors.length ? '<button type="button" class="bgw-rerr" data-a="fix">' + icon('warn') + '<span>還有 ' + v.errors.length + ' 個錯誤，修好才能開局。點這裡看第一個：' + esc(v.errors[0].msg) + '</span>' + icon('chevron') + '</button>' :
       (lab && lab.stale ? '<p class="bgw-stale">' + icon('info') + '企劃在開局之後改過了：這一局還是照舊的規則跑。要用新規則，按「重新開始」。</p>' : '');
   }

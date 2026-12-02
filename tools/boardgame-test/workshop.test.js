@@ -202,7 +202,8 @@ module.exports = async function (t) {
   t.ok(be.loose.length === 0, '隨機事件：每個節點都接得到');
   t.ok(W.text.node(M.rule(tp, 'r_card_snow').nodes[2], tp).indexOf('× 1.25') >= 0, '修正值寫成看得懂的倍率');
   t.ok(W.text.expr({ prop: ['ctx:tile', 'rent'] }, W.text.names(tp)) === '這一格的租金', '運算式：這一格的租金');
-  t.ok(W.text.expr({ cmp: ['ge', { res: [{ ctx: 'actor' }, 'coin'] }, { lit: 300 }] }, W.text.names(tp)) === '行動的人的金幣 至少 300', '運算式：比較');
+  t.ok(W.text.expr({ cmp: ['ge', { res: [{ ctx: 'actor' }, 'coin'] }, { lit: 300 }] }, W.text.names(tp)) === '〈行動的人〉的金幣至少 300', '運算式：比較（情境值是〈〉晶片、中文之間不夾半形空格）');
+  t.eq(W.text.node({ id: 'x', type: 'piece.move', params: { steps: { ctx: 'sum' } } }, tp), '〈行動的人〉往前走〈骰子點數和〉步', '積木句子：沒有「的的」、運算式不被空格夾住');
   let allOk = true;
   tp.rules.forEach((r) => { const b = W.text.blocks(r, tp); [b.trigger].concat(b.flow).forEach((s) => { if (!s || !s.text || /undefined|\[object/.test(s.text)) allOk = false; }); });
   t.ok(allOk, '模板的每一條規則都讀得成句子（沒有 undefined）');

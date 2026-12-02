@@ -5,7 +5,7 @@
 /* ───────── 首頁標頭 ───────── */
 .bgc-home { position: relative; }
 .bgc-sign { position: relative; padding: 6px 2px 22px; }
-.bgc-kicker { font: 400 10.5px/1.3 var(--bg-latin); letter-spacing: .3em; text-transform: uppercase; color: var(--bg-brass); }
+.bgc-kicker { font: 400 10.5px/1.3 var(--bg-latin); font-variant-numeric: lining-nums tabular-nums; letter-spacing: .3em; text-transform: uppercase; color: var(--bg-brass); }
 .bgc-title { margin-top: 8px; font: 600 30px/1.18 var(--bg-serif); letter-spacing: .1em; margin-right: -.1em; color: var(--bg-text); text-wrap: balance; }
 .bgc-lede { margin-top: 8px; max-width: 262px; font-size: 13px; line-height: 1.7; color: var(--bg-sub); }
 .bgc-lede b { font: 500 14px/1 var(--bg-sans); color: var(--bg-brass2); padding: 0 2px; }
@@ -85,7 +85,7 @@
 .bgc-feature .bgc-board svg { width: 100%; height: 100%; display: block; }
 .bgc-feature-main { min-width: 0; }
 .bgc-feature h3 { font: 600 20px/1.25 var(--bg-serif); letter-spacing: .14em; color: var(--bg-text); }
-.bgc-feature .bgc-en { display: block; margin-top: 2px; font: 400 11px/1.3 var(--bg-latin); letter-spacing: .24em; text-transform: uppercase; color: var(--bg-dim); }
+.bgc-feature .bgc-en { display: block; margin-top: 2px; font: 400 11px/1.3 var(--bg-latin); font-variant-numeric: lining-nums tabular-nums; letter-spacing: .24em; text-transform: uppercase; color: var(--bg-dim); }
 .bgc-feature p { margin-top: 8px; font-size: 13px; line-height: 1.65; color: var(--bg-sub); }
 .bgc-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 12px; color: var(--bg-dim); }
 .bgc-meta span { display: inline-flex; align-items: center; gap: 4px; }
@@ -144,7 +144,7 @@
 .bgc-cat-emb { flex: none; width: 58px; height: 48px; display: grid; place-items: end center; }
 .bgc-cat-emb .bgc-obj { width: 58px; height: 48px; filter: drop-shadow(0 4px 4px rgba(0, 0, 0, .5)); }
 .bgc-cat-head h2 { font: 600 17px/1.25 var(--bg-serif); letter-spacing: .2em; color: var(--bg-text); }
-.bgc-cat-head small { display: block; margin-top: 3px; font: 400 10.5px/1.3 var(--bg-latin); letter-spacing: .26em; text-transform: uppercase; color: var(--bg-dim); }
+.bgc-cat-head small { display: block; margin-top: 3px; font: 400 10.5px/1.3 var(--bg-latin); font-variant-numeric: lining-nums tabular-nums; letter-spacing: .26em; text-transform: uppercase; color: var(--bg-dim); }
 .bgc-cat-n { margin-left: auto; text-align: right; font-size: 11.5px; color: var(--bg-dim); line-height: 1.35; }
 .bgc-cat-n b { display: block; font: 300 19px/1 var(--bg-sans); color: var(--bg-brass2); }
 .bgc-cat-line { margin: 8px 0 2px 70px; font-size: 12px; color: var(--bg-dim); }
@@ -163,7 +163,7 @@
 .bgc-det-head { display: flex; gap: 14px; align-items: flex-end; }
 .bgc-det-head .bgc-obj { width: 96px; height: 80px; flex: none; filter: drop-shadow(0 8px 8px rgba(0, 0, 0, .5)); }
 .bgc-det-head h3 { font: 600 22px/1.25 var(--bg-serif); letter-spacing: .12em; color: var(--bg-text); overflow-wrap: anywhere; }
-.bgc-det-head small { display: block; margin: 2px 0 8px; font: 400 11px/1.3 var(--bg-latin); letter-spacing: .24em; text-transform: uppercase; color: var(--bg-dim); }
+.bgc-det-head small { display: block; margin: 2px 0 8px; font: 400 11px/1.3 var(--bg-latin); font-variant-numeric: lining-nums tabular-nums; letter-spacing: .24em; text-transform: uppercase; color: var(--bg-dim); }
 .bgc-det-blurb { margin-top: 14px; }
 .bgc-det-hint { margin-top: 8px; font-size: 12.5px; line-height: 1.6; color: var(--bg-dim); }
 .bgc-spec { margin-top: 16px; }
@@ -174,7 +174,7 @@
 .bgc-spec dt:nth-last-child(2), .bgc-spec dd:last-child { border-bottom: 0; }
 .bgc-spec .bgc-spec-title { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
 .bgc-spec .bgc-spec-title b { font: 600 13px/1.3 var(--bg-serif); letter-spacing: .2em; color: var(--bg-paper-ink); }
-.bgc-spec .bgc-spec-title small { font: 400 10.5px/1 var(--bg-latin); letter-spacing: .22em; color: var(--bg-paper-sub); text-transform: uppercase; }
+.bgc-spec .bgc-spec-title small { font: 400 10.5px/1 var(--bg-latin); font-variant-numeric: lining-nums tabular-nums; letter-spacing: .22em; color: var(--bg-paper-sub); text-transform: uppercase; }
 .bgc-spec .bgc-na { color: var(--bg-paper-sub); }
 .bgc-rules { margin-top: 16px; }
 .bgc-rules li { padding: 10px 0; border-bottom: 1px solid var(--bg-line); }
@@ -229,7 +229,7 @@
 .bgc-fixed code { font: 400 12px/1.4 var(--bg-mono); color: var(--bg-brass2); overflow-wrap: anywhere; }
 /* 人數 */
 .bgc-count { display: flex; align-items: center; gap: 14px; }
-.bgc-count output { min-width: 56px; text-align: center; font: 300 34px/1 var(--bg-latin); color: var(--bg-text); }
+.bgc-count output { min-width: 56px; text-align: center; font: 300 34px/1 var(--bg-latin); font-variant-numeric: lining-nums tabular-nums; color: var(--bg-text); }
 .bgc-count small { font-size: 12px; color: var(--bg-dim); }
 /* 席位：圍著一張小圓桌 */
 .bgc-seats { position: relative; }
@@ -241,9 +241,9 @@
 .bgc-seat-main b { display: block; font: 500 14.5px/1.3 var(--bg-sans); color: var(--bg-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bgc-seat-main span { display: block; margin-top: 2px; font-size: 12px; line-height: 1.5; color: var(--bg-dim); }
 .bgc-seat-main .bgc-persona { display: inline; margin: 0; color: var(--bg-brass2); }
-.bgc-seat-act { flex: none; display: flex; flex-direction: column; gap: 2px; align-items: flex-end; }
-.bgc-seat-act .bg-link { min-height: 36px; font-size: 12.5px; }
-.bgc-seat-act .bg-link + .bg-link { margin-top: -2px; }
+.bgc-seat-act { flex: none; display: flex; flex-direction: row; gap: 8px; align-items: center; }
+/* 兩顆並排、各自 44px 觸控高，中間 8px：上下疊的 36px 很容易點錯 */
+.bgc-seat-act .bg-link { min-height: 44px; min-width: 44px; padding: 0 6px; justify-content: center; font-size: 12.5px; border-radius: var(--bg-r1); box-shadow: inset 0 0 0 1px var(--bg-line2); }
 .bgc-seat.is-you-badge .bgc-seat-main b::after { content: "你"; margin-left: 8px; padding: 1px 6px; border-radius: 3px; font: 500 10.5px/1.5 var(--bg-sans); color: #241D12; background: var(--bg-brass); vertical-align: 2px; }
 /* 角色挑選抽屜 */
 .bgc-pick { display: grid; grid-template-columns: 1fr; }
@@ -290,7 +290,7 @@
 .bgc-record { position: relative; margin-top: 18px; padding: 20px 18px 18px; }
 .bgc-record-big { display: flex; align-items: flex-end; gap: 18px; }
 .bgc-record-big > div { display: flex; flex-direction: column; }
-.bgc-record-big b { font: 300 46px/.95 var(--bg-latin); color: var(--bg-text); letter-spacing: -.01em; }
+.bgc-record-big b { font: 300 46px/.95 var(--bg-latin); font-variant-numeric: lining-nums tabular-nums; color: var(--bg-text); letter-spacing: -.01em; }
 .bgc-record-big span { margin-top: 6px; font-size: 11.5px; letter-spacing: .14em; color: var(--bg-dim); }
 .bgc-record-big .is-win b { color: var(--bg-brass2); }
 .bgc-record-bar { display: flex; height: 6px; margin-top: 16px; border-radius: 3px; overflow: hidden; background: rgba(10, 16, 13, .5); box-shadow: inset 0 0 0 1px var(--bg-line); }
@@ -336,3 +336,16 @@
 /* 成就：大數字用等高數字（Cormorant 預設是舊式數字，1 和 0 會像 I 和 O）；角色戰績的副標可以折行 */
 .bgc-record-big b { font-variant-numeric: lining-nums tabular-nums; font-feature-settings: "lnum" 1, "tnum" 1; }
 #bgc-tro .bg-row-main span { white-space: normal; line-height: 1.5; }
+
+/* ── 收尾：第一屏、名字斷行、AI 標籤 ── */
+.bgc-nb { display: inline-block; }
+.bgc-feature h3 { text-wrap: balance; letter-spacing: .1em; }
+.bgc-quick { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 10px 10px 10px 16px; border-radius: var(--bg-r2); background: linear-gradient(180deg, rgba(43, 33, 25, .82), rgba(29, 22, 17, .9)); box-shadow: inset 0 1px 0 var(--bg-hi), inset 0 0 0 1px rgba(142, 118, 80, .38), 0 10px 22px -16px rgba(0, 0, 0, .9); }
+.bgc-quick-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bgc-quick-t small { font-size: 11px; letter-spacing: .2em; color: var(--bg-brass); }
+.bgc-quick-t b { font: 600 15px/1.35 var(--bg-serif); letter-spacing: .08em; color: var(--bg-text); }
+.bgc-quick .bg-btn { flex: none; min-width: 92px; }
+.bgc-aitag { display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px; background: none; border: 0; cursor: pointer; }
+.bgc-ainote { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.bgc-sign { padding-bottom: 16px; }
+.bgc-det-facts { margin-top: 12px; font-size: 13px; letter-spacing: .06em; color: var(--bg-sub); }

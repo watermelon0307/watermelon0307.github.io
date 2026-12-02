@@ -113,11 +113,20 @@
     if (group === 'who') {
       var types = Object.keys(TY).map(function (k) { var t = TY[k]; return [k, t.zh + (t.board ? (t.slice ? '・會改變棋盤' : '・棋盤效果研究中') : '')]; });
       var fac = c.faction || {};
+      // 相剋用點選的（這副牌裡出現過的陣營），不叫人打 id
+      var facs = []; (p.cards || []).forEach(function (x) { var f = x && x.faction && x.faction.id; if (f && facs.indexOf(f) < 0) facs.push(f); });
+      (fac.beats || []).concat(fac.weakTo || []).forEach(function (f) { if (facs.indexOf(f) < 0) facs.push(f); });
+      var others = facs.filter(function (f) { return f !== fac.id; });
+      var facChips = function (key, list) {
+        list = list || [];
+        return others.length ? '<div class="bgw-chips">' + others.map(function (f) { var on = list.indexOf(f) >= 0; return '<button type="button" class="bgw-chip' + (on ? ' is-on' : '') + '" data-a="fac-toggle" data-k="' + key + '" data-f="' + esc(f) + '" aria-pressed="' + on + '">' + esc(f) + '</button>'; }).join('') + '</div>'
+          : '<p class="bgw-hint">別張卡設了陣營之後，這裡就能點選。</p>';
+      };
       return F('① 卡牌 ID', inp('id', c.id, { max: 48 }), { hint: '小寫英數字與底線', err: errFor('id') }) +
         '<div class="bgw-2col">' + F('② 卡名（中文）', inp('name.zh-Hant', isObj(c.name) ? c.name['zh-Hant'] : c.name, { max: 80 }), { err: errFor('name') }) + F('卡名（English）', inp('name.en', isObj(c.name) ? c.name.en : '', { max: 80, ph: '可以不填' })) + '</div>' +
         F('③ 類型', '<select class="bg-input bgw-select" data-cf="type" data-t="text">' + opts(types, c.type) + '</select>', { err: errFor('type'), hint: (TY[c.type] && TY[c.type].effect) || '' }) +
-        '<div class="bgw-2col">' + F('④ 陣營', inp('faction.id', fac.id || '', { max: 48, ph: 'rose' }), { err: errFor('faction') }) + F('⑤ 稀有度', '<select class="bg-input bgw-select" data-cf="rarity" data-t="text">' + opts([['', '（不設）']].concat((p.rarities || []).map(function (r) { return [r.id, r.name + (r.weight ? '・權重 ' + r.weight : '')]; })), c.rarity || '') + '</select>', { err: errFor('rarity') }) + '</div>' +
-        '<div class="bgw-2col">' + F('剋制（陣營 id，逗號分隔）', inp('faction.beats', (fac.beats || []).join('、'), { ids: true, ph: 'clock' })) + F('被剋（陣營 id）', inp('faction.weakTo', (fac.weakTo || []).join('、'), { ids: true })) + '</div>' +
+        '<div class="bgw-2col">' + F('④ 陣營', inp('faction.id', fac.id || '', { max: 48, ph: 'rose' }), { err: errFor('faction'), hint: '小寫英文，同陣營的卡寫一樣的' }) + F('⑤ 稀有度', '<select class="bg-input bgw-select" data-cf="rarity" data-t="text">' + opts([['', '（不設）']].concat((p.rarities || []).map(function (r) { return [r.id, r.name + (r.weight ? '・權重 ' + r.weight : '')]; })), c.rarity || '') + '</select>', { err: errFor('rarity') }) + '</div>' +
+        F('剋制哪些陣營', facChips('beats', fac.beats)) + F('被哪些陣營剋', facChips('weakTo', fac.weakTo)) +
         '<p class="bgw-hint">稀有度只是這副牌裡的出現權重，不是付費抽獎。</p>';
     }
     if (group === 'cost') {
@@ -195,6 +204,7 @@
     else if (a === 'cost-del') { var cs = clone(c.cost || []); cs.splice(+b.getAttribute('data-i'), 1); setF(['cost'], cs, '拿掉費用'); }
     else if (a === 'stat-add') { var st = clone(c.stats || {}), k = 'power', i = 2; while (st[k] !== undefined) k = 'stat' + (i++); st[k] = 1; setF(['stats'], st, '加數值'); }
     else if (a === 'stat-del') { var st2 = clone(c.stats || {}); delete st2[b.getAttribute('data-k')]; setF(['stats'], st2, '拿掉數值'); }
+    else if (a === 'fac-toggle') { var fk = b.getAttribute('data-k'), ff = b.getAttribute('data-f'), fc = clone(c.faction || {}); fc[fk] = (fc[fk] || []).slice(); var fi = fc[fk].indexOf(ff); if (fi >= 0) fc[fk].splice(fi, 1); else fc[fk].push(ff); setF(['faction'], fc, fk === 'beats' ? '改剋制' : '改被剋'); }
     else if (a === 'vis-seat') { var vv = clone(c.visibility || { kind: 'seats', seats: [] }), s = b.getAttribute('data-s'), ix = (vv.seats || []).indexOf(s); vv.seats = vv.seats || []; if (ix >= 0) vv.seats.splice(ix, 1); else vv.seats.push(s); setF(['visibility'], vv, '改可見的玩家'); }
     else if (a === 'reroll') setF(['art', 'seed'], ((c.art && c.art.seed) || 1) % 999 + 1, '換插畫');
     else if (a === 'rule-open') { if (c.skill && c.skill.ruleRef) app.go('rules', { ruleId: c.skill.ruleRef }); }
