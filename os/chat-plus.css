@@ -263,3 +263,11 @@
 .xp-stopgen:focus-visible { outline: 2px solid #8FB8FF; outline-offset: 2px; }
 @keyframes xpStopIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @media (prefers-reduced-motion: reduce) { .xp-stopgen { animation: none; } }
+
+/* TA 的關係邀請卡 */
+.xp-card.xp-bond { width: 244px; box-shadow: inset 0 0 0 1px rgba(205, 181, 138, .5), 0 14px 26px -18px rgba(0, 0, 0, .55); }
+.xp-card.xp-bond .xp-cart { border-radius: 50%; background: radial-gradient(circle at 35% 28%, #26354F, #101827); box-shadow: inset 0 0 0 1px rgba(205, 181, 138, .75), 0 0 14px -2px rgba(205, 181, 138, .55); color: #E9D7AE; }
+.xp-card.xp-bond .xp-cic { fill: none; stroke: #E9D7AE; stroke-width: 1.6; }
+.xp-card.xp-bond .xp-ctx b { font-family: "Noto Serif TC", "Songti TC", serif; letter-spacing: .04em; }
+.xp-card.xp-bond .xp-cft { padding: 4px 11px; border-radius: 12px; font-size: 11.5px; font-weight: 700; color: #14110A !important; background: linear-gradient(120deg, #F6EBD0, #CDB58A) !important; }
+.xp-card.xp-bond.xp-b-accepted .xp-cft, .xp-card.xp-bond.xp-b-declined .xp-cft { color: #E9D7AE !important; background: rgba(205, 181, 138, .1) !important; box-shadow: inset 0 0 0 1px rgba(205, 181, 138, .4); font-weight: 500; }

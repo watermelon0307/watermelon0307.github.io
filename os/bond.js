@@ -74,11 +74,7 @@
     if (!cache[ch.id]) {
       cache[ch.id] = { at: 0, v: null };
       load(ch).then(function (r) {
-        var inv = rollInvite(ch, r);
-        if (inv && inv.st === 'pending' && !inv.seen) {
-          inv.seen = true; lsSet(invKey(ch), inv);                                   // 只自動跳出來一次；之後在聊天室的按鈕上看得到
-          setTimeout(function () { if (!document.getElementById('wbd') && !document.hidden) open(ch, 'inv'); }, 1400);
-        }
+        rollInvite(ch, r);                                                               // 擲到了就存起來；聊天室會把它當成 TA 傳來的一張卡片（chat-plus.js）
         try { if (W.refresh) W.refresh(); } catch (e) { /* 略過 */ }
       }, function () { /* 讀不到就只顯示天數 */ });
     }
@@ -270,5 +266,7 @@
     });
     el.addEventListener('keydown', function (e) { if (e.key === 'Escape') { timers.forEach(clearTimeout); close(); } });
   }
-  window.WarmthBond = { open: open, label: label, chipText: chipText, days: days, bound: bound, load: load, rollInvite: rollInvite, pending: pendingInv };
+  // 最近一次的邀請（待回應、已同意、再想想都留著，聊天室用它畫那張卡片）
+  function inv(ch) { var v = ch && lsGet(invKey(ch)); return v && v.t && v.at ? v : null; }
+  window.WarmthBond = { open: open, label: label, chipText: chipText, inv: inv, days: days, bound: bound, load: load, rollInvite: rollInvite, pending: pendingInv };
 })();

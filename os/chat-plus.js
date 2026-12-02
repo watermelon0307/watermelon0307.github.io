@@ -163,6 +163,7 @@
     // ============================================================
     var vstate = { id: null, st: '' }, song = { id: null }, txOpen = {};
     var IC = {
+      heart: 'M12 20.5C5 15.4 3.5 12 3.5 9a4.5 4.5 0 0 1 8.5-2 4.5 4.5 0 0 1 8.5 2c0 3-1.5 6.4-8.5 11.5z',
       music: 'M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z',
       pin: 'M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 1 1 13 0c0 4.9-6.5 11-6.5 11zM12 12.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4z',
       bag: 'M5 8h14l-1.2 12H6.2zM9 8V6.5a3 3 0 0 1 6 0V8',
@@ -175,6 +176,11 @@
         var sg = cd.song || {}, art = sg.artwork ? mediaURL(sg.artwork) : '', on = song.id === m.id;
         return { xCardCls: 'xp-music' + (on ? ' xp-on' : ''), xCardIc: on ? IC.pause : (sg.previewUrl ? IC.play : IC.music), xCardArt: art ? cssURL(art) + ' center/cover' : 'linear-gradient(135deg, #FF8FB1, #9D8CFF)',
           xCardT: cd.title || '一首歌', xCardS: cd.artist || '分享了一首歌', xCardF: on ? '試聽中 · 點一下停止' : sg.previewUrl ? '點一下試聽' : '音樂', xCardAria: '歌曲：' + (cd.title || '') + (cd.artist ? '，' + cd.artist : '') };
+      }
+      if (k === 'bond') {
+        var bs = cd.st || 'pending', bt = cd.t || '好友';
+        return { xCardCls: 'xp-bond xp-b-' + bs, xCardIc: IC.heart, xCardArt: '', xCardT: '想和你建立' + bt + '關係', xCardS: bs === 'pending' ? '專屬權益等你解鎖 ›' : bs === 'accepted' ? '你們成為' + bt + '了' : '你說想再想想', xCardF: bs === 'pending' ? '回應' : bs === 'accepted' ? '已同意' : '再想想',
+          xCardAria: nm + ' 想和你建立' + bt + '關係，' + (bs === 'pending' ? '點一下回應' : bs === 'accepted' ? '已同意' : '你說再想想') };
       }
       if (k === 'location') return { xCardCls: 'xp-loc', xCardIc: IC.pin, xCardArt: '', xCardT: cd.place || '位置', xCardS: cd.note || nm + ' 傳來的位置', xCardF: '位置', xCardAria: '位置：' + (cd.place || '') };
       if (k === 'order') {
@@ -278,7 +284,20 @@
     // ---------- 畫面資料 ----------
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
     var origVals = inst.renderVals;
+    // TA 的關係邀請：當成一則 TA 傳來的卡片放進這段對話（依時間排，重新載入對話後下一次畫面更新會補回來）
+    function injectBond() {
+      var B = window.WarmthBond, s = inst.state, who = s && s.who, ch = who && chOf(who);
+      if (!B || !B.inv || !ch) return;
+      var inv = B.inv(ch), th = s.threads && s.threads[who];
+      if (!inv || !th) return;
+      var id = 'bond-' + inv.at;
+      for (var i = 0; i < th.length; i++) if (String(th[i].id) === id) { th[i].card = { kind: 'bond', t: inv.t, st: inv.st }; return; }
+      var rest = th.filter(function (m) { return !/^bond-/.test(String(m.id)); }), msg = { id: id, from: 'npc', type: 'bond', text: '', ts: inv.at, card: { kind: 'bond', t: inv.t, st: inv.st } }, k = rest.length;
+      while (k > 0 && (rest[k - 1].ts || 0) > msg.ts) k--;
+      rest.splice(k, 0, msg); s.threads[who] = rest;
+    }
     inst.renderVals = function () {
+      try { injectBond(); } catch (e) { console.warn('[chat-plus] bond', e); }
       var v = origVals.apply(this, arguments);
       try {
         var s = inst.state, who = s.who, list = (s.threads && s.threads[who]) || [];
@@ -327,6 +346,7 @@
     function cardTap(m, who) {
       var cd = m.card || {};
       if (cd.kind === 'music') { if (cd.song && cd.song.previewUrl) playSong(m); else if (host && host.music) { if (host.music.configured) host.music.open(); else host.music.setup(); } else flash('打開音樂一起聽'); }
+      else if (cd.kind === 'bond') { var cb = chOf(who); if (cb && window.WarmthBond) window.WarmthBond.open(cb); }
       else if (cd.kind === 'order') W.go('Eats.html');
       else if (cd.kind === 'location') flash(nameOf(who) + ' 在「' + (cd.place || '') + '」' + (cd.note ? '：' + cd.note : ''));
       else if (cd.kind === 'remind') flash((cd.kind === 'call' ? '到時候會打電話給你' : '到時候會提醒你') + (cd.note ? '：' + cd.note : ''));
