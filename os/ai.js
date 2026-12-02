@@ -151,7 +151,7 @@
   function toast(t) { var el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, 2600); }
   function api(path, opts) { return W.api(path, opts); }
   function hostOf(u) { try { return new URL(u).host; } catch (e) { return ''; } }
-  // 改了設定就留個記號：設定頁（另一個畫面）收到 storage 事件會更新「AI 與語音」那一列
+  // 改了設定就留個記號：設定頁（另一個畫面）收到 storage 事件會更新「AI 服務」那一列
   function bump() { try { localStorage.setItem('warmth.ai.rev', String(Date.now())); } catch (e) {} }
 
   // ---------- 讀取與主畫面 ----------

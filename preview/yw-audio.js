@@ -143,7 +143,7 @@
   function close(mini=true) { S.open=false; S.chatOpen=false; if(mini && (S.current||audio.src)){settings.mini=true;S.mini=true;} persist(); render(); }
   function rootHtml() {
     if(S.open) return `<div class="ywm" role="dialog" aria-label="一起聽">
-      <div class="ywm-head"><button data-close title="縮成漂浮窗">⌄</button><span class="ywm-head-title">一起聽</span><button class="ywm-back" data-back title="${inOS()?"關閉":"關閉並返回聊天"}">${inOS()?"✕ 關閉":"✕ 返回聊天"}</button>
+      <div class="ywm-head"><button data-close title="縮成漂浮窗">⌄</button><span class="ywm-head-title">一起聽</span><button class="ywm-back" data-back title="${inOS()?"關閉，回到剛才的畫面":"關閉並返回聊天"}">${inOS()?"✕ 返回":"✕ 返回聊天"}</button>
       <div class="ywm-head-tabs">${[["now","播放"],["list","歌單"],["compose","創作"]].map(([k,n])=>`<button data-tab="${k}" class="${S.tab===k?"on":""}">${n}</button>`).join("")}</div></div>
       <div class="ywm-body">${S.tab==="list"?listHtml():S.tab==="compose"?composeHtml():nowHtml()}</div>${dockHtml()}${S.chatOpen?chatHtml():""}</div>`;
     if(S.mini && S.current) return miniHtml();
