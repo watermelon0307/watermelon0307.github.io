@@ -48,6 +48,8 @@
   function outOfQuota(j) {
     var msg = (j && j.error && j.error.message) || '今天的對話額度用完了';
     emit('yw-official-quota', j && j.warmth);
+    var cat = j && j.warmth && j.warmth.cat;
+    if (cat && cat !== 'chat' && cat !== 'adv') return;          // 背景工作（記憶整理、社交生成…）撞到上限：安靜跳過，不打擾
     if (Date.now() - state.warnedAt < 60000) return;            // 背景工作也可能一直撞上限：一分鐘只提醒一次
     state.warnedAt = Date.now();
     try { if (window.WarmthOS && window.WarmthOS.toast) window.WarmthOS.toast(msg); } catch (e) { /* 略過 */ }
@@ -105,9 +107,25 @@
   }
   setTimeout(autoProvide, 5000);
 
+  // 從 Stripe 付款頁回來（網址帶 ?paid=訂單代碼）：記下來，外殼開好之後打開商城等開通
+  (function back() {
+    var m = /[?&](paid|unpaid)=([A-Z0-9]{6,12})(?:&|$)/.exec(location.search || '');
+    if (!m) return;
+    try { sessionStorage.setItem('warmth.store.return', JSON.stringify({ code: m[2], ok: m[1] === 'paid', at: Date.now() })); } catch (e) { /* 略過 */ }
+    try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* 略過 */ }
+    var tries = 0;
+    (function open() {
+      if (window.WarmthOS && window.WarmthOS.nav && window.WarmthOS.visible !== false) { try { window.WarmthOS.nav(new URL('os/Store.html#topup', location.href).href); } catch (e) { /* 略過 */ } return; }
+      if (++tries < 40) setTimeout(open, 500);
+    })();
+  })();
+
   window.YWOfficial = {
     base: BASE, v1: BASE ? BASE + '/v1' : '', provider: PROV, is: is, status: status, quota: quota, plans: plans,
     order: function (kind, sku) { return api('/order', { body: { kind: kind, sku: sku } }); },
+    cancel: function (code) { return api('/order/cancel', { body: { code: code } }); },
+    spend: function (kind, sku) { return api('/spend', { body: { kind: kind, sku: sku } }).then(function (r) { state.quotaAt = 0; return r; }); },
+    wallet: function () { return api('/wallet'); },
     orders: function () { return api('/orders'); },
     addProvider: addProvider,
     get usage() { return state.usage; },

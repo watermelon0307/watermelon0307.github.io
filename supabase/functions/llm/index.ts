@@ -15,6 +15,11 @@
 //   WARMTH_ADMIN_TOKEN   選填：管理員代碼（24 字以上）。有設定才開放 /admin/*（手動開通會員、完成訂單）
 //   WARMTH_PAY_NOTE      選填：付款方式說明（付款管道接上之前，顯示在訂單畫面，例如「加客服微信 xxx，備註訂單代碼」）
 //   WARMTH_PER_MIN       選填：每個帳號每分鐘最多幾次請求（預設 20，防止程式迴圈把額度一次打光）
+//   STRIPE_SECRET_KEY    選填：Stripe 的 Secret key（sk_live_…）。有設定就用 Stripe Checkout 線上付款（卡、支付寶、微信支付），付完自動開通
+//   STRIPE_WEBHOOK_SECRET 選填：Stripe Webhook 的簽章密鑰（whsec_…），Webhook 網址填 …/functions/v1/llm/stripe-webhook
+//   STRIPE_METHODS       選填：付款方式，逗號分隔（預設 card,alipay,wechat_pay；你的 Stripe 帳號沒開的要拿掉）
+//   STRIPE_CURRENCY      選填：收款幣別（預設 cny）。不是人民幣時要設 STRIPE_RATE（1 元人民幣＝多少這個幣別，例如 cad 設 0.19）
+//   WARMTH_SITE_URL      選填：付款完回到哪裡（預設 https://watermelon0307.github.io/）
 //   WARMTH_ORIGINS       選填：允許呼叫的網站，逗號分隔（預設 https://watermelon0307.github.io）
 //   SUPABASE_URL、SUPABASE_SERVICE_ROLE_KEY：Supabase 自動提供，不用設
 //
@@ -27,12 +32,16 @@
 //   GET  /llm/quota                   目前等級、今天各類用了多少、什麼時候重置（要登入）
 //   GET  /llm/v1/models               warmth-basic、warmth-advanced
 //   POST /llm/v1/chat/completions     OpenAI 相容（要登入）；請求裡可以帶 warmth: { p: purpose, k: kind, id: 請求編號 }
-//   POST /llm/order                   { kind, sku } → 建立待付款訂單（要登入）
+//   POST /llm/order                   { kind: member|pass|item|coins, sku } → 建立待付款訂單；有 Stripe 就回付款網址（要登入）
+//   POST /llm/order/cancel            { code } 取消自己還沒付款的訂單
+//   POST /llm/spend                   { kind: member|pass|item, sku } 用虹幣買（要登入）
+//   GET  /llm/wallet                  虹幣餘額、最近的進出、充值方案（要登入）
+//   POST /llm/stripe-webhook          Stripe 付款成功的通知（驗簽章）
 //   GET  /llm/orders                  自己的訂單與已解鎖的素材（要登入）
 //   POST /llm/admin/grant             { email|user, tier, days } 或 { email|user, pass: tier }   標頭 x-admin-token
 //   POST /llm/admin/fulfill           { code }  把訂單標成已付款並開通                        標頭 x-admin-token
 
-const VERSION = 1;
+const VERSION = 2;
 
 // ---------- 等級與額度 ----------
 // 每天的額度（點）。日卡＝那個等級的一天，24 小時一組，不因跨過午夜重置。
@@ -58,6 +67,9 @@ const TERMS: Record<string, number> = { month: 30, quarter: 90, year: 365 };
 
 // 商城：分類與價位（¥1＝500 虹幣）。每個價位一個 sku；永久解鎖。
 export const RATE = 500;
+// 虹幣充值方案（人民幣）：1 元＝500 虹幣，沒有加贈
+export const PACKS = [1, 6, 30, 68, 128, 328, 648].map((cny) => ({ sku: "c" + cny, cny, coins: cny * RATE }));
+const PACK = Object.fromEntries(PACKS.map((p) => [p.sku, p]));
 export const SHOP = [
   { id: "chat", name: "聊天主題", en: "CHAT THEME", preview: "免費預覽", tiers: [[3, "靜態背景、聊天氣泡"], [6, "完整聊天介面、字體與圖標"], [9, "動態背景、特殊訊息動畫"], [12, "完整主題及專屬互動特效"]] },
   { id: "desk", name: "桌面主題", en: "WARMTH OS", preview: "免費預覽", tiers: [[6, "基礎桌面主題"], [12, "圖標與 Widget 套裝"], [18, "動態桌面及 Dock 動畫"], [28, "全系統沉浸式主題"]] },
@@ -132,7 +144,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   const allowed = (o: string) => !!o && (origins().includes(o) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o));
   function cors(req: Request) {
     const o = req.headers.get("origin") || "";
-    const h: Record<string, string> = { "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-admin-token", "Access-Control-Expose-Headers": "x-warmth-used, x-warmth-limit, x-warmth-cat, x-warmth-cost", "Access-Control-Max-Age": "86400" };
+    const h: Record<string, string> = { "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-admin-token, stripe-signature", "Access-Control-Expose-Headers": "x-warmth-used, x-warmth-limit, x-warmth-cat, x-warmth-cost", "Access-Control-Max-Age": "86400" };
     if (allowed(o)) h["Access-Control-Allow-Origin"] = o;
     return h;
   }
@@ -274,35 +286,159 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     });
   }
 
+  // 商品的名稱與價格（以這裡為準，前端只是顯示）
+  async function priceOf(kind: string, sku: string, uid: string): Promise<{ title: string; amount: number } | { error: string; status: number }> {
+    if (kind === "member") {
+      const [pid, term] = sku.split(":"), p = PLAN[pid];
+      if (!p || !p.rank || !TERMS[term]) return { error: "沒有這個方案", status: 400 };
+      return { amount: (p as any)[term], title: `${p.name} ${p.en} · ${{ month: "月費", quarter: "季費", year: "年費" }[term as "month"]}` };
+    }
+    if (kind === "pass") {
+      const p = PLAN[sku];
+      if (!p || !p.rank) return { error: "沒有這個日卡", status: 400 };
+      return { amount: p.day, title: `${p.name} ${p.en} · 24 小時日卡` };
+    }
+    if (kind === "item") {
+      const it = ITEM[sku];
+      if (!it) return { error: "沒有這個商品", status: 400 };
+      const own = await db("warmth_entitlements?user_id=eq." + uid + "&sku=eq." + encodeURIComponent(sku) + "&select=sku");
+      if (own && own.length) return { error: "你已經擁有這個素材了", status: 409 };
+      return { amount: it.price, title: it.name };
+    }
+    if (kind === "coins") {
+      const p = PACK[sku];
+      if (!p) return { error: "沒有這個充值方案", status: 400 };
+      return { amount: p.cny, title: `虹幣 ${p.coins.toLocaleString("en-US")}` };
+    }
+    return { error: "沒有這種訂單", status: 400 };
+  }
+  const stripeOn = () => !!get("STRIPE_SECRET_KEY");
   async function order(req: Request, who: { uid: string }) {
     const b = await req.json().catch(() => ({}));
     const kind = String(b.kind || ""), sku = String(b.sku || "");
-    let title = "", amount = 0;
-    if (kind === "member") {
-      const [pid, term] = sku.split(":"), p = PLAN[pid];
-      if (!p || !p.rank || !TERMS[term]) return json(req, 400, { error: "沒有這個方案" });
-      amount = (p as any)[term]; title = `${p.name} ${p.en} · ${{ month: "月費", quarter: "季費", year: "年費" }[term as "month"]}`;
-    } else if (kind === "pass") {
-      const p = PLAN[sku];
-      if (!p || !p.rank) return json(req, 400, { error: "沒有這個日卡" });
-      amount = p.day; title = `${p.name} ${p.en} · 24 小時日卡`;
-    } else if (kind === "item") {
-      const it = ITEM[sku];
-      if (!it) return json(req, 400, { error: "沒有這個商品" });
-      const own = await db("warmth_entitlements?user_id=eq." + who.uid + "&sku=eq." + encodeURIComponent(sku) + "&select=sku");
-      if (own && own.length) return json(req, 409, { error: "你已經擁有這個素材了" });
-      amount = it.price; title = it.name;
-    } else return json(req, 400, { error: "沒有這種訂單" });
+    const pr = await priceOf(kind, sku, who.uid);
+    if ("error" in pr) return json(req, pr.status, { error: pr.error });
     const pend = await db("warmth_orders?user_id=eq." + who.uid + "&status=eq.pending&select=id");
-    if (pend && pend.length >= 5) return json(req, 429, { error: "還有 5 筆訂單等待付款，先完成或取消再下單" });
-    const rows = await db("warmth_orders", { method: "POST", body: JSON.stringify({ code: genCode(), user_id: who.uid, kind, sku, title, amount_cny: amount }) });
+    if (pend && pend.length >= 5) return json(req, 429, { error: "還有 5 筆訂單等待付款，先付款或取消再下單" });
+    const rows = await db("warmth_orders", { method: "POST", body: JSON.stringify({ code: genCode(), user_id: who.uid, kind, sku, title: pr.title, amount_cny: pr.amount, method: stripeOn() ? "stripe" : "manual" }) });
     const o = rows && rows[0];
-    return json(req, 200, { order: { code: o.code, title, amount, status: "pending", created_at: o.created_at }, pay: get("WARMTH_PAY_NOTE") || "" });
+    let url = "";
+    if (stripeOn()) {
+      try { url = await stripeCheckout({ code: o.code, title: pr.title, amount: pr.amount }); }
+      catch (e: any) {
+        console.error("[llm] stripe:", e && e.message);
+        await db("warmth_orders?code=eq." + o.code, { method: "PATCH", body: JSON.stringify({ status: "cancelled", note: "付款頁面建立失敗" }) }).catch(() => null);
+        return json(req, 502, { error: "付款頁面沒有建立成功，請稍後再試" });
+      }
+    }
+    return json(req, 200, { order: { code: o.code, kind, sku, title: pr.title, amount: pr.amount, status: "pending", created_at: o.created_at }, pay: { url, note: get("WARMTH_PAY_NOTE") || "" } });
+  }
+  async function cancelOrder(req: Request, who: { uid: string }) {
+    const b = await req.json().catch(() => ({}));
+    const rows = await db("warmth_orders?code=eq." + encodeURIComponent(String(b.code || "")) + "&user_id=eq." + who.uid + "&status=eq.pending", { method: "PATCH", body: JSON.stringify({ status: "cancelled" }) });
+    return rows && rows.length ? json(req, 200, { ok: true }) : json(req, 404, { error: "這筆訂單不能取消（已經付款或不存在）" });
+  }
+  async function walletOf(uid: string) {
+    const w = await db("warmth_wallets?user_id=eq." + uid + "&select=coins");
+    return w && w[0] ? Number(w[0].coins) : 0;
+  }
+  async function wallet(req: Request, who: { uid: string }) {
+    const tx = await db("warmth_coin_tx?user_id=eq." + who.uid + "&select=amount,balance,kind,ref,note,created_at&order=id.desc&limit=40");
+    return json(req, 200, { coins: await walletOf(who.uid), tx: tx || [], packs: PACKS, rate: RATE, online: stripeOn(), pay: get("WARMTH_PAY_NOTE") || "" });
+  }
+  // 用虹幣買：先扣（餘額夠才扣），開通失敗就退回
+  async function spend(req: Request, who: { uid: string }) {
+    const b = await req.json().catch(() => ({}));
+    const kind = String(b.kind || ""), sku = String(b.sku || "");
+    if (kind === "coins") return json(req, 400, { error: "不能用虹幣買虹幣" });
+    const pr = await priceOf(kind, sku, who.uid);
+    if ("error" in pr) return json(req, pr.status, { error: pr.error });
+    const cost = pr.amount * RATE, code = genCode();
+    const r = await rpc("warmth_coins_spend", { p_user: who.uid, p_amount: cost, p_kind: "spend", p_ref: code, p_note: pr.title });
+    if (!r || !r.ok) return json(req, 402, { error: `虹幣不夠：要 ${cost.toLocaleString("en-US")}，你有 ${Number(r && r.coins || 0).toLocaleString("en-US")}`, coins: r && r.coins || 0, need: cost });
+    try {
+      await grant(who.uid, kind, sku);
+    } catch (e: any) {
+      await rpc("warmth_coins_add", { p_user: who.uid, p_amount: cost, p_kind: "refund", p_ref: code, p_note: "開通失敗，退回" });
+      throw e;
+    }
+    await db("warmth_orders", { method: "POST", body: JSON.stringify({ code, user_id: who.uid, kind, sku, title: pr.title, amount_cny: pr.amount, method: "coins", status: "paid", paid_at: new Date().toISOString() }) });
+    return json(req, 200, { ok: true, code, title: pr.title, coins: r.coins });
   }
   async function orders(req: Request, who: { uid: string }) {
-    const list = await db("warmth_orders?user_id=eq." + who.uid + "&select=code,kind,sku,title,amount_cny,status,created_at,paid_at&order=created_at.desc&limit=30");
+    const list = await db("warmth_orders?user_id=eq." + who.uid + "&select=code,kind,sku,title,amount_cny,status,method,created_at,paid_at&order=created_at.desc&limit=30");
     const items = await db("warmth_entitlements?user_id=eq." + who.uid + "&select=sku,created_at");
-    return json(req, 200, { orders: list || [], items: items || [], pay: get("WARMTH_PAY_NOTE") || "" });
+    return json(req, 200, { orders: list || [], items: items || [], coins: await walletOf(who.uid), online: stripeOn(), pay: get("WARMTH_PAY_NOTE") || "" });
+  }
+
+  // ---------- 開通（管理員確認收款、Stripe 付款成功都走這裡） ----------
+  // 先把訂單從 pending 改成 paid（只有一個請求改得成功），再開通；開通失敗就改回 pending
+  async function fulfillOrder(code: string, note: string) {
+    const rows = await db("warmth_orders?code=eq." + encodeURIComponent(code) + "&status=eq.pending", { method: "PATCH", body: JSON.stringify({ status: "paid", paid_at: new Date().toISOString(), note: note ? note.slice(0, 200) : null }) });
+    const o = rows && rows[0];
+    if (!o) {
+      const ex = await db("warmth_orders?code=eq." + encodeURIComponent(code) + "&select=status");
+      return { ok: false, already: !!(ex && ex[0] && ex[0].status === "paid"), missing: !(ex && ex[0]) };
+    }
+    try { await grant(o.user_id, o.kind, o.sku, undefined, o.code); }
+    catch (e) { await db("warmth_orders?id=eq." + o.id, { method: "PATCH", body: JSON.stringify({ status: "pending", paid_at: null }) }).catch(() => null); throw e; }
+    return { ok: true, order: o };
+  }
+
+  // ---------- Stripe ----------
+  async function stripeCheckout(o: { code: string; title: string; amount: number }) {
+    const site = (get("WARMTH_SITE_URL") || "https://watermelon0307.github.io/").replace(/\/?$/, "/");
+    const cur = (get("STRIPE_CURRENCY") || "cny").toLowerCase(), rate = cur === "cny" ? 1 : Number(get("STRIPE_RATE"));
+    if (!(rate > 0)) throw new Error("STRIPE_CURRENCY 不是 cny 時要設定 STRIPE_RATE");
+    const methods = (get("STRIPE_METHODS") || "card,alipay,wechat_pay").split(",").map((x) => x.trim()).filter(Boolean);
+    const f = new URLSearchParams();
+    f.set("mode", "payment");
+    f.set("success_url", site + "?paid=" + o.code);
+    f.set("cancel_url", site + "?unpaid=" + o.code);
+    f.set("client_reference_id", o.code);
+    f.set("metadata[code]", o.code);
+    f.set("payment_intent_data[metadata][code]", o.code);
+    f.set("line_items[0][quantity]", "1");
+    f.set("line_items[0][price_data][currency]", cur);
+    f.set("line_items[0][price_data][unit_amount]", String(Math.round(o.amount * rate * 100)));
+    f.set("line_items[0][price_data][product_data][name]", "餘溫 WARMTH · " + o.title);
+    methods.forEach((m, i) => f.set(`payment_method_types[${i}]`, m));
+    if (methods.includes("wechat_pay")) f.set("payment_method_options[wechat_pay][client]", "web");
+    f.set("expires_at", String(Math.floor(Date.now() / 1000) + 3600));
+    f.set("locale", "auto");
+    const r = await fx("https://api.stripe.com/v1/checkout/sessions", { method: "POST", headers: { Authorization: "Bearer " + get("STRIPE_SECRET_KEY"), "Content-Type": "application/x-www-form-urlencoded" }, body: f.toString() });
+    const j: any = await r.json().catch(() => null);
+    if (!r.ok || !j || !j.url) throw new Error((j && j.error && j.error.message) || "HTTP " + r.status);
+    await db("warmth_orders?code=eq." + o.code, { method: "PATCH", body: JSON.stringify({ pay_ref: j.id }) });
+    return String(j.url);
+  }
+  const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+  function sameStr(a: string, b: string) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
+  async function stripeHook(req: Request) {
+    const secret = get("STRIPE_WEBHOOK_SECRET");
+    if (!secret) return json(req, 503, { error: "沒有設定 STRIPE_WEBHOOK_SECRET" });
+    const raw = await req.text(), sig = req.headers.get("stripe-signature") || "";
+    let t = 0; const v1: string[] = [];
+    for (const kv of sig.split(",")) { const [k, v] = kv.split("="); if (k === "t") t = Number(v); else if (k === "v1" && v) v1.push(v.trim()); }
+    if (!t || Math.abs(Date.now() / 1000 - t) > 300 || !v1.length) return json(req, 400, { error: "簽章不對" });
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const mac = hex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(t + "." + raw)));
+    if (!v1.some((v) => sameStr(v, mac))) return json(req, 400, { error: "簽章不對" });
+    let ev: any; try { ev = JSON.parse(raw); } catch { return json(req, 400, { error: "格式不對" }); }
+    if (ev.type !== "checkout.session.completed" && ev.type !== "checkout.session.async_payment_succeeded") return json(req, 200, { received: true });
+    const ss = ev.data && ev.data.object || {};
+    if (ss.payment_status !== "paid") return json(req, 200, { received: true, waiting: true });   // 非同步付款：等 async_payment_succeeded
+    const code = String(ss.metadata && ss.metadata.code || ss.client_reference_id || "");
+    const rows = await db("warmth_orders?code=eq." + encodeURIComponent(code) + "&select=amount_cny,status");
+    const o = rows && rows[0];
+    if (!o) { console.error("[llm] stripe: 找不到訂單", code); return json(req, 200, { received: true, missing: true }); }
+    const cur = (get("STRIPE_CURRENCY") || "cny").toLowerCase(), rate = cur === "cny" ? 1 : Number(get("STRIPE_RATE")) || 1;
+    if (String(ss.currency || "").toLowerCase() !== cur || Number(ss.amount_total) !== Math.round(Number(o.amount_cny) * rate * 100)) {
+      console.error("[llm] stripe: 金額對不上", code, ss.amount_total, ss.currency);
+      return json(req, 200, { received: true, mismatch: true });
+    }
+    const r = await fulfillOrder(code, "stripe " + String(ss.id || ""));
+    return json(req, 200, { received: true, ...r, order: undefined });
   }
 
   // ---------- 管理員 ----------
@@ -315,8 +451,13 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     if (b.email) { const id = await rpc("warmth_user_by_email", { p_email: String(b.email) }); return id ? String(id) : null; }
     return null;
   }
-  async function grant(uid: string, kind: string, sku: string, days?: number) {
+  async function grant(uid: string, kind: string, sku: string, days?: number, ref?: string) {
     const now = Date.now();
+    if (kind === "coins") {
+      const p = PACK[sku]; if (!p) throw new Error("沒有這個充值方案");
+      await rpc("warmth_coins_add", { p_user: uid, p_amount: p.coins, p_kind: "topup", p_ref: ref || null, p_note: "充值 ¥" + p.cny });
+      return;
+    }
     const rows = await db("warmth_members?user_id=eq." + uid + "&select=*");
     const m = rows && rows[0] || { user_id: uid, tier: "free" };
     if (kind === "pass") {
@@ -347,26 +488,26 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const ready = !!(get("WARMTH_LLM_BASE") && get("WARMTH_LLM_KEY") && get("WARMTH_MODEL_BASIC"));
     try {
       if (req.method === "GET" && path === "/") return json(req, 200, { ok: true, ready, adv: !!get("WARMTH_MODEL_ADV"), v: VERSION });
-      if (req.method === "GET" && path === "/plans") return json(req, 200, { plans: PLANS, cats: CATS, shop: SHOP, items: ITEMS, rate: RATE, adv: !!get("WARMTH_MODEL_ADV") });
+      if (req.method === "GET" && path === "/plans") return json(req, 200, { plans: PLANS, cats: CATS, shop: SHOP, items: ITEMS, rate: RATE, packs: PACKS, online: stripeOn(), adv: !!get("WARMTH_MODEL_ADV") });
       if (req.method === "GET" && path === "/v1/models") return json(req, 200, { object: "list", data: [{ id: "warmth-basic", object: "model", owned_by: "warmth" }, ...(get("WARMTH_MODEL_ADV") ? [{ id: "warmth-advanced", object: "model", owned_by: "warmth" }] : [])] });
 
+      if (req.method === "POST" && path === "/stripe-webhook") return await stripeHook(req);
       if (path.startsWith("/admin/")) {
         if (req.method !== "POST" || !admin(req)) return json(req, 403, { error: "沒有權限" });
         const b = await req.json().catch(() => ({}));
         if (path === "/admin/grant") {
           const uid = await resolveUser(b); if (!uid) return json(req, 404, { error: "找不到這個帳號" });
+          if (b.coins) { const n = Math.floor(Number(b.coins)); if (!(n > 0)) return json(req, 400, { error: "虹幣數量不對" }); await rpc("warmth_coins_add", { p_user: uid, p_amount: n, p_kind: "grant", p_ref: null, p_note: b.note ? String(b.note).slice(0, 100) : "營運方贈送" }); return json(req, 200, { ok: true, user: uid, coins: await walletOf(uid) }); }
           if (b.pass) await grant(uid, "pass", String(b.pass));
           else if (b.item) await grant(uid, "item", String(b.item));
           else await grant(uid, "member", String(b.tier || "") + ":" + String(b.term || "month"), Number(b.days) || undefined);
           return json(req, 200, { ok: true, user: uid });
         }
         if (path === "/admin/fulfill") {
-          const rows = await db("warmth_orders?code=eq." + encodeURIComponent(String(b.code || "")) + "&select=*");
-          const o = rows && rows[0]; if (!o) return json(req, 404, { error: "找不到這筆訂單" });
-          if (o.status === "paid") return json(req, 200, { ok: true, already: true });
-          await grant(o.user_id, o.kind, o.sku);
-          await db("warmth_orders?id=eq." + o.id, { method: "PATCH", body: JSON.stringify({ status: "paid", paid_at: new Date().toISOString(), note: b.note ? String(b.note).slice(0, 200) : null }) });
-          return json(req, 200, { ok: true, order: o.code, title: o.title });
+          const r = await fulfillOrder(String(b.code || ""), b.note ? String(b.note) : "manual");
+          if (r.missing) return json(req, 404, { error: "找不到這筆訂單" });
+          if (!r.ok) return r.already ? json(req, 200, { ok: true, already: true }) : json(req, 409, { error: "這筆訂單已經取消了，不能開通；請使用者重新下單，或用 /admin/grant 直接送" });
+          return json(req, 200, { ok: true, order: r.order.code, title: r.order.title });
         }
         return json(req, 404, { error: "沒有這個管理功能" });
       }
@@ -378,6 +519,9 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (req.method === "GET" && path === "/quota") return await quota(req, who);
       if (req.method === "POST" && path === "/order") return await order(req, who);
       if (req.method === "GET" && path === "/orders") return await orders(req, who);
+      if (req.method === "POST" && path === "/order/cancel") return await cancelOrder(req, who);
+      if (req.method === "POST" && path === "/spend") return await spend(req, who);
+      if (req.method === "GET" && path === "/wallet") return await wallet(req, who);
       return json(req, 404, { error: "沒有這個路徑" });
     } catch (e: any) {
       console.error("[llm] failed:", e && e.message);

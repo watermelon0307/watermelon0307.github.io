@@ -122,3 +122,64 @@ revoke all on function public.warmth_user_by_email(text) from public, anon, auth
 grant execute on function public.warmth_consume(uuid, text, text, integer, integer, text) to service_role;
 grant execute on function public.warmth_refund(text) to service_role;
 grant execute on function public.warmth_user_by_email(text) to service_role;
+
+-- ===================== 虹幣錢包（12/02 加入：充值） =====================
+-- 付款方式：manual（營運方確認收款）｜stripe（Stripe Checkout 自動開通）｜coins（用虹幣買）
+alter table public.warmth_orders add column if not exists method text not null default 'manual';
+alter table public.warmth_orders add column if not exists pay_ref text;          -- 金流那邊的編號（Stripe Checkout Session id）
+
+create table if not exists public.warmth_wallets (
+  user_id     uuid primary key references auth.users(id) on delete cascade,
+  coins       bigint not null default 0 check (coins >= 0),
+  updated_at  timestamptz not null default now()
+);
+create table if not exists public.warmth_coin_tx (
+  id          bigserial primary key,
+  user_id     uuid not null references auth.users(id) on delete cascade,
+  amount      bigint not null,                      -- 正＝進帳，負＝花掉
+  balance     bigint not null,                      -- 這筆之後的餘額
+  kind        text not null,                        -- topup | spend | refund | grant
+  ref         text,                                 -- 訂單代碼
+  note        text,
+  created_at  timestamptz not null default now()
+);
+create index if not exists warmth_coin_tx_user on public.warmth_coin_tx(user_id, created_at desc);
+alter table public.warmth_wallets enable row level security;
+alter table public.warmth_coin_tx enable row level security;
+drop policy if exists "own wallet" on public.warmth_wallets;
+create policy "own wallet" on public.warmth_wallets for select using (auth.uid() = user_id);
+drop policy if exists "own coin tx" on public.warmth_coin_tx;
+create policy "own coin tx" on public.warmth_coin_tx for select using (auth.uid() = user_id);
+
+-- 進帳（充值、退款、贈送）
+create or replace function public.warmth_coins_add(p_user uuid, p_amount bigint, p_kind text, p_ref text, p_note text)
+returns bigint language plpgsql security definer set search_path = public as $$
+declare v bigint;
+begin
+  if p_amount <= 0 then raise exception 'amount must be positive'; end if;
+  insert into warmth_wallets(user_id, coins) values (p_user, p_amount)
+    on conflict (user_id) do update set coins = warmth_wallets.coins + p_amount, updated_at = now()
+    returning coins into v;
+  insert into warmth_coin_tx(user_id, amount, balance, kind, ref, note) values (p_user, p_amount, v, p_kind, p_ref, p_note);
+  return v;
+end $$;
+
+-- 花費：餘額夠才扣（原子操作）
+create or replace function public.warmth_coins_spend(p_user uuid, p_amount bigint, p_kind text, p_ref text, p_note text)
+returns json language plpgsql security definer set search_path = public as $$
+declare v bigint;
+begin
+  if p_amount <= 0 then raise exception 'amount must be positive'; end if;
+  update warmth_wallets set coins = coins - p_amount, updated_at = now() where user_id = p_user and coins >= p_amount returning coins into v;
+  if v is null then
+    select coins into v from warmth_wallets where user_id = p_user;
+    return json_build_object('ok', false, 'coins', coalesce(v, 0));
+  end if;
+  insert into warmth_coin_tx(user_id, amount, balance, kind, ref, note) values (p_user, -p_amount, v, p_kind, p_ref, p_note);
+  return json_build_object('ok', true, 'coins', v);
+end $$;
+
+revoke all on function public.warmth_coins_add(uuid, bigint, text, text, text) from public, anon, authenticated;
+revoke all on function public.warmth_coins_spend(uuid, bigint, text, text, text) from public, anon, authenticated;
+grant execute on function public.warmth_coins_add(uuid, bigint, text, text, text) to service_role;
+grant execute on function public.warmth_coins_spend(uuid, bigint, text, text, text) to service_role;
