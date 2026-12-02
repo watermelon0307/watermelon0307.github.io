@@ -388,11 +388,13 @@
       on('record', { mode: mode });
       var job = mode === 'voice' ? recordVoice(r.song, { character: c, signal: opt.signal, takes: quick ? 1 : 2 }) : recordSong(r.song, { character: c, cfg: cfg, totalMs: totalMs, quick: quick, signal: opt.signal, timeoutMs: opt.timeoutMs });
       return job.then(function (got) {
-        var blob = mode === 'voice' ? got.takes[0] : got.blob;
+        var blob = mode === 'voice' ? got.takes[0] : got.blob, song = r.song;
+        // 清唱只唱副歌：這首歌（畫面上的歌詞、通話紀錄、歌單）就是唱出來的那幾句，行號才對得上
+        if (mode === 'voice') song = Object.assign({}, r.song, { sections: [{ name: 'Chorus', lines: got.part.slice() }], lines: got.part.map(function (t) { return { text: t, syl: syllables(t), sec: 0 }; }) });
         return decode(blob).then(function (m) {
           var dur = m.dur || totalMs / 1000;
           var tl = mode === 'voice' ? timelineOf([{ ms: dur * 1000, lines: got.part }], dur) : timelineOf(got.plan || got.guess, dur);
-          return { character: c, song: r.song, source: r.source, note: r.note, why: r.why,
+          return { character: c, song: song, source: r.source, note: r.note, why: r.why,
             res: { timeline: tl, mode: mode, why: '', warn: '', env: m.env, takes: got.takes || null, part: got.part || null, fmt: got.fmt || '', singer: mode === 'song' ? (cfg.singer || cfg.singerAuto) : '' },
             blob: blob, seconds: dur };
         });
