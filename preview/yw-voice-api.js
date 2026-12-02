@@ -7,6 +7,8 @@
    POST /api/voices/resolve  { provider, voiceId }
         → { ok:true, name, desc, preview }
         → { ok:false, reason:"notfound"|"nokey"|"denied"|"noperm"|"busy"|"network"|"unsupported" }
+   POST /api/voices/check  { provider, key }
+        → { ok:true, count } ／ { ok:false, reason }　存金鑰之前先試（不儲存）
    GET  /api/voices/builtin
         → { ok:true, chars:{ <角色 id>:{ cloud:true|false, same:true|false } } }
           官方角色有沒有內建的雲端聲音、現在用的是不是那一個（比對在這裡做，內建的代碼不用送到畫面）
@@ -160,6 +162,21 @@
     app.post("/api/voices/resolve", async (c) => {
       const body = await c.req.json().catch(() => ({}));
       try { return c.json(await resolve(ctx, String(body && body.provider || ""), body && body.voiceId)); } catch (e) { return c.json({ ok: false, reason: "network" }); }
+    });
+
+    // 存金鑰之前先試一次：{ provider, key } → 用這把金鑰讀清單（不儲存、不回顯）
+    app.post("/api/voices/check", async (c) => {
+      const body = await c.req.json().catch(() => ({}));
+      const provider = String(body && body.provider || ""), key = String(body && body.key || "").trim();
+      if (!key || key.length > 400) return c.json({ ok: false, reason: "denied" });
+      try {
+        const probe = Object.create(ctx);
+        probe.db = { getSetting: () => ({}) };
+        probe.box = { decrypt: () => "" };
+        probe.cfg = { tts: provider === "fish" ? { fishKey: key } : { elevenlabsKey: key } };
+        const r = await list(probe, provider);
+        return c.json(r.ok ? { ok: true, count: r.voices.length } : { ok: false, reason: r.reason });
+      } catch (e) { return c.json({ ok: false, reason: "network" }); }
     });
 
     app.get("/api/voices/builtin", (c) => {
