@@ -332,7 +332,8 @@
     if (!W || !W.api) return Promise.reject(new Error('沒有連上 WARMTH'));
     var maxT = (LEN_TOK[M.rules.length] || 650) + (step.kind === 'close' ? 300 : 0);
     var x = mem(step.id);
-    return withTimeout(W.api('/api/ai/design', { body: { system: systemFor(step), prompt: promptFor(step), maxTokens: Math.min(2000, maxT) } }), 90000).then(function (r) {
+    // timeoutMs：90 秒到了後端會取消對供應商的請求並回一句原因（顯示在「這次發言沒有成功：…」）；前端多等 6 秒只是保險
+    return withTimeout(W.api('/api/ai/design', { body: { system: systemFor(step), prompt: promptFor(step), maxTokens: Math.min(2000, maxT), timeoutMs: 90000 } }), 96000).then(function (r) {
       var t = clean(r && r.text, x);
       if (!t) throw new Error('沒有得到發言內容');
       return { text: t };
@@ -378,7 +379,8 @@
     var pr = ('會議主題：' + m.topic + '\n\n已有的觀點（id：內容）：\n' + known + '\n\n新的發言（編號：發言者：內容）：\n' + lines +
       '\n\n請從「新的發言」中抽出核心觀點：每則發言最多 1 個；主持人的引導通常不算觀點，除非提出了新的問題。\n輸出 JSON 陣列，每個元素：{"text":"觀點，12–28 字","by":"提出者名字","from":"發言編號","quote":"原話中最關鍵的一句","type":"support 或 extend 或 open","rel":["相關的既有觀點 id，最多 2 個"]}\n' +
       'type：support＝支持或強化相關觀點；extend＝延伸出新角度；open＝提出疑問、反駁或尚待討論。').slice(0, 3990);
-    return withTimeout(W.api('/api/ai/design', { body: { system: sys, prompt: pr, maxTokens: 900 } }), 60000).then(function (r) {
+    // 整理觀點是機械性的摘要：請模型少想一點（fast）；60 秒到了後端就取消對供應商的請求
+    return withTimeout(W.api('/api/ai/design', { body: { system: sys, prompt: pr, maxTokens: 900, fast: true, timeoutMs: 60000 } }), 66000).then(function (r) {
       var arr = parseJSON(r && r.text, 'arr');
       if (!Array.isArray(arr)) throw new Error('bad json');
       arr.slice(0, 8).forEach(function (o) {
@@ -599,7 +601,7 @@
     var sys = '你是一位安靜、精準的會議記錄員，替一場圓桌會議整理成果。只輸出一個 JSON 物件，不要任何其他文字。';
     var pr = ('會議主題：' + m.topic + '\n形式：' + RT.fmtOf(m.format).zh + '\n與會者：' + m.members.map(function (x) { return x.name; }).join('、') + '\n觀點：' + m.points.slice(0, 12).map(function (p) { return p.text; }).join('；') + '\n\n逐字稿：\n' + lines.join('\n') +
       '\n\n請輸出：{"titleZh":"4–8 字的中文短標題","titleEn":"2–4 個英文單字的標題，例如 Memory & Identity","conclusion":"核心結論，80–160 字，繁體中文，寫出大家走到哪裡、還有什麼分歧","consensus":["共識，最多 3 條"],"open":["仍待討論的問題，最多 3 條"],"todos":["若是專案或可執行的討論就列出下一步，否則空陣列"]}').slice(0, 3990);
-    return withTimeout(W.api('/api/ai/design', { body: { system: sys, prompt: pr, maxTokens: 900 } }), 90000).then(function (r) {
+    return withTimeout(W.api('/api/ai/design', { body: { system: sys, prompt: pr, maxTokens: 900, timeoutMs: 90000 } }), 96000).then(function (r) {
       var o = parseJSON(r && r.text, 'obj');
       if (!o || !o.conclusion) throw new Error('bad summary');
       var arr = function (a) { return Array.isArray(a) ? a.map(function (x) { return clip(x, 80); }).filter(Boolean).slice(0, 4) : []; };
@@ -637,7 +639,7 @@
   }
   function resummarize(m) {
     RT.toast('正在重新整理結論…');
-    summarize(m).then(function (s) { m.summary = s; m.summaryFailed = false; RT.saveNow(m); RT.render(true); RT.toast('結論已更新'); }, function () { RT.toast('還是沒有成功，稍後再試'); });
+    summarize(m).then(function (s) { m.summary = s; m.summaryFailed = false; RT.saveNow(m); RT.render(true); RT.toast('結論已更新'); }, function (e) { var why = e && e.data && e.data.why ? clip(e.message, 40) : ''; RT.toast(why ? '還是沒有成功：' + why : '還是沒有成功，稍後再試'); });
   }
 
   // ---------- 畫面 ----------
@@ -806,7 +808,7 @@
     }
     if (E.phase === 'error' && E.err) {
       var es = E.err.step;
-      return '<div class="rt-speech err"><div class="rt-sp-h">' + av(mem(es.id), 'sm') + '<b>' + esc(nm(es.id)) + '</b><span class="st">沒有說出口</span></div><p class="rt-quiet">這次發言沒有成功：' + esc(clip(E.err.msg, 60)) + '</p><div class="rt-sh-row"><button type="button" class="rt-btn" data-a="r-skip">跳過這位</button><button type="button" class="rt-btn p" data-a="r-retry">重試</button></div></div>';
+      return '<div class="rt-speech err"><div class="rt-sp-h">' + av(mem(es.id), 'sm') + '<b>' + esc(nm(es.id)) + '</b><span class="st">沒有說出口</span></div><p class="rt-quiet">這次發言沒有成功：' + esc(clip(E.err.msg, 96)) + '</p><div class="rt-sh-row"><button type="button" class="rt-btn" data-a="r-skip">跳過這位</button><button type="button" class="rt-btn p" data-a="r-retry">重試</button></div></div>';
     }
     if ((E.phase === 'thinking' || E.phase === 'held') && pendingStep()) {
       var s = pendingStep(), w = waitState();

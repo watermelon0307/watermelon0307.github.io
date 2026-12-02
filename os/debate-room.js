@@ -208,6 +208,9 @@
     return { text, claims: j && Array.isArray(j.claims) ? j.claims : null };
   }
 
+  // 寫到一半被切斷的發言：只留下說完整的句子（沒有任何一句說完就回空字串）
+  function wholeSentences(t) { const m = String(t || '').match(/^[\s\S]*[。！？!?」』]/); return m ? m[0].trim() : ''; }
+
   // 產生一個步驟的發言
   R.genStep = async function (s, st, segIx) {
     const seg = s.plan[segIx], p = R.who(s, st.seat);
@@ -223,8 +226,22 @@
       return r;
     }
     const quick = st.kind === 'free' || st.kind === 'poi-a';   // 一句話的快問快答：請模型少想一點，先出字
-    const raw = await DC.ai.call(speakerSys(s, st.seat, segIx), speechPrompt(s, st, segIx), quick ? 500 : 1100, { fast: quick });
-    const r = speechFrom(raw, p && p.name);
+    let raw, cut = false, late = null;
+    try {
+      raw = await DC.ai.call(speakerSys(s, st.seat, segIx), speechPrompt(s, st, segIx), quick ? 500 : 1100, { fast: quick });
+      cut = !!DC.ai.lastTruncated;
+    } catch (e) {
+      // 等到逾時、但模型已經寫出一大半：留下說完整的句子讓比賽繼續；太短就照實回報「等太久」
+      if (!(e && e.why === 'timeout' && e.partial)) throw e;
+      raw = e.partial; cut = true; late = e;
+    }
+    let r;
+    try { r = speechFrom(raw, p && p.name); } catch (e) { throw late || e; }
+    if (cut && !/[。！？!?」』…]\s*$/.test(r.text)) {
+      const w = wholeSentences(r.text);
+      if (late) { if (w.length < (quick ? 20 : 80)) throw late; r.text = w; }
+      else r.text = w.length >= r.text.length * 0.5 ? w : r.text.replace(/[，、；：,;:\s]+$/, '') + '……';
+    }
     if (!r.claims) r.claims = heurClaims(s, st.seat.slice(0, 3), r.text);
     return r;
   };
