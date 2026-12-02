@@ -1050,6 +1050,8 @@
   function codeChoose(held, name, preview) {
     var row = { kind: 'cloud', prov: held.prov, id: held.id, name: name, desc: '剛用代碼加入的', preview: preview || '' };
     pk.pasted = row; pk.choice = row; pk.tab = 'cloud'; pk.filter = ''; pk.q = '';
+    // 代碼已經收進變數：先把欄位清掉再重畫（重畫時會把欄位裡還在的字當成草稿留著）
+    var ci = $('#codeIn'); if (ci) ci.value = '';
     pk.code = newCode();
     renderPicker(false);
     toast('找到了：' + name);
