@@ -20,7 +20,7 @@
      BGMini.pawnMaterial(color) → Material                      棋子主體（玩家色）
      BGMini.ground(kind) → Material                             地面材質：'cobble' 石板路、'paving' 廣場鋪面、'lawn' 草地、'felt' 桌面絨布、'walnut' 底座
      BGMini.piece(name) → { fams, box }                         已載入的零件（name 例：'theatre/2'、'theatre/2/l1'、'tile/start'、'prop/lamp'、'pawn/cat'、'growth/lot'）
-     BGMini.thumb(assetRef, level, { size }) → Promise<dataURL> 單棟縮圖（建築卡、升級卡用；和棋盤同一套模型）
+     BGMini.thumb(assetRef, level, { size, night }) → Promise<dataURL> 單棟縮圖（建築卡、升級卡用；和棋盤同一套模型；night:true 窗戶全亮）
    ───────────────────────────────────────────────────────────────────────────────────────────── */
 import W3D from './w3d.js';
 const T = W3D.T;
@@ -581,7 +581,7 @@ function pieceMeshes(name, opt) {
 const thumbs = new Map();
 let thumbR = null;
 async function thumb(ref, level, opt) {
-  const size = (opt && opt.size) || 256, key = ref + '@' + level + '@' + size;
+  const size = (opt && opt.size) || 256, night = !!(opt && opt.night), key = ref + '@' + level + '@' + size + (night ? '@n' : '');
   if (thumbs.has(key)) return thumbs.get(key);
   const job = (async () => {
     await load([ref]);
@@ -589,13 +589,13 @@ async function thumb(ref, level, opt) {
     const items = compose(ref, level, {}).map((it) => ({ piece: it.piece, m: it.m, lit: 0.5 }));
     const g = meshes(bake(items), { shadows: false }); sc.add(g);
     const plate = PIECES.get('plate/lawn'); if (plate) sc.add(meshes(bake([{ piece: plate, m: new T.Matrix4() }]), { shadows: false }));
-    sc.add(new T.HemisphereLight('#fff6e6', '#3a3a44', 1.4));
-    const sun = new T.DirectionalLight('#fff1dc', 2.6); sun.position.set(2, 4, 3); sc.add(sun);
+    sc.add(new T.HemisphereLight(night ? '#6f84c4' : '#fff6e6', night ? '#141826' : '#3a3a44', night ? 0.55 : 1.4));
+    const sun = new T.DirectionalLight(night ? '#9fb2ff' : '#fff1dc', night ? 0.5 : 2.6); sun.position.set(2, 4, 3); sc.add(sun);
     const box = new T.Box3().setFromObject(g), c = box.getCenter(new T.Vector3()), r = Math.max(0.5, box.getSize(new T.Vector3()).length() * 0.62);
     const cam = new T.PerspectiveCamera(30, 1, 0.01, 50);
     cam.position.set(c.x + r * 1.3, c.y + r * 1.15, c.z + r * 1.9); cam.lookAt(c.x, c.y * 0.85, c.z);
     const prev = { lit: U.uLit.value, snow: U.uSnow.value, bloom: U.uBloom.value, autumn: U.uAutumn.value };
-    U.uLit.value = 0; U.uSnow.value = 0; U.uBloom.value = 1; U.uAutumn.value = 0;
+    U.uLit.value = night ? 1 : 0; U.uSnow.value = 0; U.uBloom.value = 1; U.uAutumn.value = 0;
     let r0 = null, own = false;
     const st = [...(W3D.stages || [])].find((s) => !s.disposed);
     if (st) r0 = st.renderer; else { r0 = thumbR = thumbR || new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); own = true; r0.outputColorSpace = T.SRGBColorSpace; r0.toneMapping = T.ACESFilmicToneMapping; }
@@ -622,6 +622,7 @@ const BGMini = {
   version: '1.0.0', ASSETS, BUILDINGS: BKEYS, TILES: TILES.map((t) => t[0]), PROPS: PROPS.map((p) => p[0]), PAWNS: PAWNS.map((p) => p[0]),
   NAME, STAGES, stageOf, U, FAMS, load, piece, compose, bake, meshes, pieceMeshes, material, ground, pawnMaterial, thumb, atlas: () => atlas(),
   materials: () => Object.fromEntries(FAMS.map((f) => [f, material(f)])),
+  pieceNames: () => [...PIECES.keys()],
   /** 畫質切換或頁面離開時：清掉不再用的縮圖快取 */
   clearThumbs() { thumbs.clear(); if (thumbR) { thumbR.dispose(); thumbR.forceContextLoss(); thumbR = null; } }
 };

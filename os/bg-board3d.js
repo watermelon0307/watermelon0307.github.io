@@ -550,13 +550,13 @@ async function mount(el, opts) {
   }
 
   // —— 每幀 —— //
-  let lodTick = 0, stepping = false;
+  let lodTick = 0, loaded = false;
   const off0 = stage.add((dt, t) => {
     U.uTime.value = t;
     if (fly) { fly.t += dt; const k = Math.min(1, fly.t / fly.dur), e = 1 - Math.pow(1 - k, 3); for (const key in fly.to) cam[key] = lerp(fly.from[key], fly.to[key], e); Object.assign(goal, cam); if (k >= 1) { const r = fly.res; fly = null; r(true); emit('camera', { mode }); } }
     else { const a = 1 - Math.exp(-10 * dt); for (const key of ['tx', 'tz', 'dist', 'polar', 'az', 'fov']) cam[key] += (goal[key] - cam[key]) * a; }
     applyCam();
-    const nowT = performance.now(); if (nowT - lodTick > 350 || zonesDirty()) { lodTick = nowT; refreshZones(false); }
+    const nowT = performance.now(); if (loaded && (nowT - lodTick > 350 || zonesDirty())) { lodTick = nowT; refreshZones(false); }
     // 粒子
     const fall = (p, sp, sway) => { if (p.material.opacity < 0.01) return; const a = p.geometry.attributes.position, arr = a.array; for (let i = 0; i < a.count; i++) { arr[i * 3 + 1] -= sp * dt * (0.7 + (i % 7) * 0.06); arr[i * 3] += Math.sin(t * 1.3 + i) * sway * dt; if (arr[i * 3 + 1] < baseTop) { arr[i * 3 + 1] = 3.5 + Math.random(); arr[i * 3] = lerp(bounds.x0, bounds.x1, Math.random()); arr[i * 3 + 2] = lerp(bounds.z0, bounds.z1, Math.random()); } } a.needsUpdate = true; };
     fall(snowP, 0.45, 0.25); fall(rainP, 4.5, 0); fall(petalP, 0.3, 0.5);
@@ -703,6 +703,8 @@ async function mount(el, opts) {
   try {
     await BGMini.load([...needRefs]);
   } catch (e) { emit('error', e); throw e; }
+  loaded = true;
+  zones.forEach((z) => { z.dirty = true; });
   buildStatic(0);
   if (Q().tier === 'low') { await BGMini.load([...needRefs], { lod: 1 }).then(() => { l1Ready = true; }).catch(() => {}); }
   applyCam();
