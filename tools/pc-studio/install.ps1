@@ -11,7 +11,8 @@
          seedvc ：Seed-VC 歌聲換聲（GPL-3.0，從 GitHub 下載固定版本，不在餘溫的倉庫裡）
          rvc    ：RVC 換聲（選用，加 -WithRVC；infer-rvc-python，MIT）
     5. 下載模型並各試跑一次（第一次要下載好幾 GB）
-    6. 設定 Tailscale：用 tailscale serve 拿到 https://<電腦名>.<tailnet>.ts.net
+    6. 雲端信箱：不用任何網路設定（不用 Tailscale）。第一次啟動時在錄音室頁面用餘溫的帳號登入一次，
+       之後電腦一開機，錄音室就自己去她 Supabase 裡的信箱拿 iPhone 放進來的歌
     7. 桌面捷徑「餘溫錄音室」；要的話也可以開機自動啟動
 
   用法（在 PowerShell 裡）：
@@ -50,11 +51,12 @@ $RVC_PKG       = 'infer-rvc-python==1.3.1'
 $SEEDVC_DEPS   = @('scipy==1.13.1', 'librosa==0.10.2', 'huggingface-hub>=0.28.1,<1.0', 'munch==4.0.0', 'einops==0.8.0',
                    'descript-audio-codec==1.0.0', 'transformers==4.46.3', 'soundfile==0.12.1', 'numpy==1.26.4',
                    'hydra-core==1.3.2', 'pyyaml', 'python-dotenv', 'matplotlib', 'tqdm', 'pydub==0.25.1')
-$APP_FILES     = @('server.py', 'pipeline.py', 'requirements-server.txt', 'start-studio.ps1', 'README.md', 'THIRD_PARTY.md',
+$BAT_START     = "$([char]0x555F)$([char]0x52D5)$([char]0x9304)$([char]0x97F3)$([char]0x5BA4).bat"   # 啟動錄音室.bat
+$BAT_RESET     = "$([char]0x91CD)$([char]0x8A2D)$([char]0x914D)$([char]0x5C0D)$([char]0x78BC).bat"   # 重設配對碼.bat
+# （.bat 檔名用字碼寫，避免不同語系的 Windows 讀錯檔名）
+$APP_FILES     = @('server.py', 'pipeline.py', 'cloudbox.py', 'requirements-server.txt', 'start-studio.ps1', 'README.md', 'THIRD_PARTY.md',
                    'engines/separate.py', 'engines/rvc_convert.py', 'engines/fake.py',
-                   "$([char]0x555F)$([char]0x52D5)$([char]0x9304)$([char]0x97F3)$([char]0x5BA4).bat",
-                   "$([char]0x91CD)$([char]0x8A2D)$([char]0x914D)$([char]0x5C0D)$([char]0x78BC).bat")
-# 上面兩個 .bat 是「啟動錄音室.bat」「重設配對碼.bat」（用字碼寫，避免不同語系的 Windows 讀錯檔名）
+                   'web/index.html', 'web/app.js', 'web/app.css', 'web/favicon.svg', $BAT_START, $BAT_RESET)
 
 $App    = Join-Path $InstallDir 'app'
 $Bin    = Join-Path $InstallDir 'bin'
@@ -332,22 +334,11 @@ if ($SkipModels) {
   if ($LASTEXITCODE -ne 0) { Warn '有模型沒有準備好（看上面的訊息）。網路問題的話，重新執行安裝就會接著下載。' } else { Good '模型都準備好了' }
 }
 
-# ---------------------------------------------------------------- 8. Tailscale 與捷徑
-Step '8/8' 'Tailscale 與捷徑'
-$ts = $null
-foreach ($p in @((Join-Path $env:ProgramFiles 'Tailscale\tailscale.exe'), (Join-Path ${env:ProgramFiles(x86)} 'Tailscale\tailscale.exe'))) {
-  if ($p -and (Test-Path $p)) { $ts = $p; break }
-}
-if (-not $ts) { $c = Get-Command tailscale -ErrorAction SilentlyContinue; if ($c) { $ts = $c.Source } }
-if (-not $ts) {
-  Warn '這台電腦還沒有裝 Tailscale。我幫你打開下載頁：裝好後，在右下角的 Tailscale 圖示按 Log in，用跟 iPhone 同一個帳號登入。'
-  Start-Process 'https://tailscale.com/download/windows'
-} else {
-  Good 'Tailscale 已經裝了（每次啟動錄音室時會自動設定 https 網址）'
-}
-
+# ---------------------------------------------------------------- 8. 捷徑
+Step '8/8' '捷徑'
+Say '    不用設定網路：錄音室只聽這台電腦（127.0.0.1），跟 iPhone 之間經過你自己 Supabase 的雲端信箱。'
 $desk = [Environment]::GetFolderPath('Desktop')
-$bat = Join-Path $App $APP_FILES[9]
+$bat = Join-Path $App $BAT_START
 $shell = New-Object -ComObject WScript.Shell
 $lnkName = "$([char]0x9918)$([char]0x6EAB)$([char]0x9304)$([char]0x97F3)$([char]0x5BA4).lnk"   # 餘溫錄音室.lnk
 $lnk = $shell.CreateShortcut((Join-Path $desk $lnkName))
@@ -369,10 +360,10 @@ if ($want) {
   $l2 = $shell.CreateShortcut($auto)
   $l2.TargetPath = $bat
   $l2.WorkingDirectory = $App
-  $l2.Arguments = '-NoBrowser'
+  $l2.Arguments = '-AtLogon'
   $l2.WindowStyle = 7
   $l2.Save()
-  Good '開機後會自動啟動（縮小在工作列）'
+  Good '開機後會自動啟動（縮小在工作列；還沒登入時才會打開錄音室頁面）'
 } elseif (Test-Path $auto) {
   Remove-Item -Force $auto
   Say '    已經取消開機自動啟動。'
@@ -381,8 +372,9 @@ if ($want) {
 Say ''
 Say '  ─────────────────────────────────────────────'
 Say '  裝好了。'
-Say "  ・雙擊桌面的「$($lnkName -replace '\.lnk$', '')」啟動；第一次會在瀏覽器打開配對頁（配對碼、QR 碼）。"
-Say '  ・iPhone 打開 Tailscale（Connected），再到餘溫的「家裡的錄音室」輸入網址和配對碼，或用相機掃 QR 碼。'
+Say "  ・雙擊桌面的「$($lnkName -replace '\.lnk$', '')」啟動；瀏覽器會打開錄音室頁面。"
+Say '  ・第一次：在頁面右邊「雲端信箱」用餘溫的帳號登入一次（跟 iPhone 上同一個帳號）。'
+Say '  ・之後只要電腦開機、錄音室開著，iPhone 放進信箱的歌就會自己拿來做。'
 Say "  ・安裝紀錄：$Log"
 try { Stop-Transcript | Out-Null } catch { }
 $go = Read-Host '現在就啟動錄音室嗎？（直接按 Enter＝好；輸入 N＝先不要）'

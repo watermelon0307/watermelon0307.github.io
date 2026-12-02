@@ -1055,6 +1055,10 @@
         if (prep && prep.state === 'run') st.separate = 'run';
         if (j.status === 'running' && (!pg.stages || !pg.stages.length)) st.separate = 'run';
         if (j.status === 'running') cur = pg.stage && pg.stage !== 'queue' ? pg.stage : 'separate';
+        if (j.status === 'running' && !STEPS.some(function (s) { return st[s[0]] === 'run'; })) {   // 電腦拿到了，還在準備：下一步亮起來
+          var nx = ['separate', 'convert', 'mix'].filter(function (k) { return st[k] !== 'done' && st[k] !== 'skip'; })[0];
+          if (nx) st[nx] = 'run';
+        }
         if (j.status === 'failed') STEPS.forEach(function (s) { if (st[s[0]] === 'run') st[s[0]] = 'fail'; });
         if (j.status === 'done') { cur = ''; STEPS.forEach(function (s) { if (!st[s[0]] || st[s[0]] === 'run') st[s[0]] = 'done'; }); }
       }

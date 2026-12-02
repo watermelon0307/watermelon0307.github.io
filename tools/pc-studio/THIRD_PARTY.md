@@ -18,7 +18,7 @@
 | uv（Astral） | 安裝 Python、建虛擬環境 | MIT 或 Apache-2.0 | GitHub releases `0.13.8` |
 | Python | 執行環境 | PSF | uv 管理的 CPython 3.10、3.11 |
 | FFmpeg（gyan.dev essentials 版） | 解碼、切片、移調、AAC 編碼 | GPL-3.0（該版本含 GPL 元件） | `https://www.gyan.dev/ffmpeg/builds/`（退路：BtbN GitHub 版） |
-| FastAPI、Starlette、uvicorn、python-multipart、numpy、soundfile、qrcode | 錄音室伺服器 | MIT／BSD／Apache-2.0 | PyPI（版本見 `requirements-server.txt`） |
+| FastAPI、Starlette、uvicorn、python-multipart、numpy、soundfile | 錄音室伺服器 | MIT／BSD／Apache-2.0 | PyPI（版本見 `requirements-server.txt`） |
 | librosa、scipy、transformers、huggingface-hub、descript-audio-codec 等 | Seed-VC 需要的套件 | 各自授權（ISC、BSD、Apache-2.0、MIT…） | PyPI（版本見 `install.ps1` 的 `$SEEDVC_DEPS`） |
 
 ## 使用上的提醒
