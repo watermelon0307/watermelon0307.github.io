@@ -1,0 +1,138 @@
+/* 餘溫・桌遊俱樂部 — 遊戲庫目錄（os/bg-catalog.js）
+ * 一般 <script>，要先載入 bg-registry.js（window.BG）。不另設全域：載入時呼叫一次 BG.catalog.define(LIST)。
+ * Node 可以 require：module.exports = { LIST, CATEGORY_LOOK, define(BG) }（測試用）。
+ *
+ * 內容：使用者原文「遊戲庫分類」的九大類、每一款遊戲（原文照錄，共 31 款）＋原創工坊一項。
+ * 狀態一律老實（ARCH g.1）：
+ *   - 這裡只能寫 research（研究中）｜planned（尚未接入）｜building（製作中）｜prototype（原型）｜external（獨立頁面）。
+ *   - 「可遊玩」不是這裡寫的：只有 BG.games 真的登錄、而且有牌桌畫面的遊戲才會變成可遊玩。
+ *     所以五子棋、黑白棋的 id 用遊戲登錄的 id（gomoku、othello）：遊戲檔還沒載入時老實顯示「製作中」，載入後自動變成「可遊玩」。
+ *   - 現有商業桌遊的名稱只當「類型參考」（原文就寫「UNO 類玩法」「阿瓦隆類玩法」），不用它們的商標、美術或規則書文字。
+ * 狼人殺 → Werewolf.html#lobby（獨立頁面）；大富翁類棋盤 → Tycoon.html（原型）。只開頁面，不讀它們的秘密存檔。
+ */
+(function (root) {
+  'use strict';
+
+  // status：research 研究中｜planned 尚未接入｜building 製作中｜prototype 原型｜external 獨立頁面
+  // seats／minutes 只有「已經有東西」的條目才寫（沒有引擎的不編人數與時長）
+  var LIST = [
+    // ── 卡牌 ──
+    { id: 'card-shedding', category: 'card', name: 'UNO 類玩法', en: 'Shedding', status: 'research',
+      blurb: '顏色或數字對得上就出牌，功能牌改變出牌方向與順序，先出完手牌的人贏。',
+      hint: '第一款用規則節點做的卡牌模板（手牌競技），排在第二階段。' },
+    { id: 'card-hanafuda', category: 'card', name: '花札', en: 'Hanafuda', status: 'planned',
+      blurb: '十二個月份的花牌，配對收牌、湊成役。',
+      hint: '需要專門的「役」計分器，還沒開始做。' },
+    { id: 'card-rummy', category: 'card', name: '拉密', en: 'Rummy tiles', status: 'planned',
+      blurb: '數字牌組成順子或同點，桌上的組合可以重新拆組。',
+      hint: '需要專門的組合驗證器，還沒開始做。' },
+    { id: 'card-letter', category: 'card', name: '情書類推理', en: 'One-card deduction', status: 'research',
+      blurb: '手上只有一張牌，用每張牌的能力推理別人手上是什麼。',
+      hint: '要用到隱藏手牌與回應時機，排在第二階段。' },
+    { id: 'card-kitten', category: 'card', name: '爆炸貓類派對', en: 'Exploding-deck party', status: 'planned',
+      blurb: '一直抽牌直到有人抽到炸彈；拆除、跳過、偷看都是保命手段。',
+      hint: '需要「回應視窗」（別人可以在你出牌後插手），還沒開始做。' },
+    // ── 身份推理 ──
+    { id: 'werewolf', category: 'deduction', name: '狼人殺', en: 'Werewolf', status: 'external', href: 'Werewolf.html#lobby',
+      seats: [6, 12], minutes: [15, 40],
+      blurb: '長夜之宴：狼人在夜裡行動，村民在白天推理、投票放逐。已經是一個完整的獨立 App。',
+      hint: '在狼人殺自己的頁面裡玩；俱樂部只顯示公開的進度（板子、第幾天、階段）。' },
+    { id: 'deduction-avalon', category: 'deduction', name: '阿瓦隆類玩法', en: 'Mission votes', status: 'planned',
+      blurb: '組隊出任務、投票贊成或否決，忠誠與否藏在每個人心裡。',
+      hint: '排在第三階段。' },
+    { id: 'deduction-undercover', category: 'deduction', name: '誰是臥底', en: 'Undercover', status: 'research',
+      blurb: '大家拿到相近的兩個詞，輪流描述，找出拿到不同詞的人。',
+      hint: '描述要靠模型；沒有設定 AI 時會老實標示示範模式。' },
+    { id: 'deduction-spy', category: 'deduction', name: '間諜猜詞', en: 'Spy words', status: 'planned',
+      blurb: '間諜不知道答案，要從大家的問答裡猜出來，又不能被識破。',
+      hint: '玩法細節還要再確認，暫時列在清單上。' },
+    // ── 派對遊戲 ──
+    { id: 'party-heart', category: 'party', name: '大心臟', en: 'Steady nerve', status: 'research',
+      blurb: '比誰沉得住氣的派對反應遊戲。',
+      hint: '規則還沒定案，先放在研究中。' },
+    { id: 'party-draw', category: 'party', name: '傳情畫意', en: 'Draw relay', status: 'research',
+      blurb: '畫 → 猜 → 再畫，一路傳下去，看最後變成什麼。',
+      hint: '需要會畫畫、也看得懂畫的 AI，還在研究。' },
+    { id: 'party-words', category: 'party', name: '字詞聯想', en: 'Word links', status: 'planned',
+      blurb: '用一個提示詞，讓隊友聯想到桌上的好幾個詞。',
+      hint: '排在第三階段。' },
+    { id: 'party-truth', category: 'party', name: '真假問答', en: 'True or false', status: 'planned',
+      blurb: '說三件事，其中一件是假的；猜中的人得分。',
+      hint: '需要題庫，還沒開始做。' },
+    // ── 心理博弈 ──
+    { id: 'bluff-tavern', category: 'bluff', name: '騙子酒館類虛擬卡牌', en: 'Liar tavern', status: 'planned',
+      blurb: '牌面朝下打出並宣稱它是什麼，別人可以選擇相信或拆穿。',
+      hint: '所有籌碼與懲罰都是遊戲內的虛擬資源，不能兌換。' },
+    { id: 'bluff-dice', category: 'bluff', name: '虛張聲勢', en: 'Bluffing', status: 'planned',
+      blurb: '藏在杯底的骰子，一路往上喊，喊破了就開杯。',
+      hint: '玩法細節還要再確認。' },
+    { id: 'bluff-identity', category: 'bluff', name: '秘密身份', en: 'Secret identity', status: 'planned',
+      blurb: '每個人藏著一張身份牌，靠說服與欺瞞達成自己的目標。',
+      hint: '玩法細節還要再確認。' },
+    // ── 棋類 ──
+    { id: 'chess-western', category: 'abstract', name: '西洋棋', en: 'Chess', status: 'planned',
+      blurb: '王車易位、吃過路兵、升變，完整規則。', hint: '需要專門的走法引擎，排在第三階段。' },
+    { id: 'chess-xiangqi', category: 'abstract', name: '象棋', en: 'Xiangqi', status: 'planned',
+      blurb: '楚河漢界，將帥不見面。', hint: '排在第三階段。' },
+    { id: 'chess-go', category: 'abstract', name: '圍棋', en: 'Go', status: 'planned',
+      blurb: '提子、打劫、雙方虛手後數地。', hint: '在瀏覽器裡做不出很強的圍棋 AI，會先做弱一點的對手。' },
+    { id: 'chess-shogi', category: 'abstract', name: '將棋', en: 'Shogi', status: 'planned',
+      blurb: '吃來的棋子可以打回棋盤，走到敵陣可以升變。', hint: '排在第三階段。' },
+    { id: 'gomoku', category: 'abstract', name: '五子棋', en: 'Gomoku', status: 'building',
+      blurb: '十五路棋盤，黑白輪流落子，先連成五顆的人贏。', hint: '第一批接上規則引擎的遊戲。' },
+    { id: 'othello', category: 'abstract', name: '黑白棋', en: 'Reversi', status: 'building',
+      blurb: '夾住對方的棋子就翻成自己的顏色，最後棋子多的人贏。', hint: '第一批接上規則引擎的遊戲。' },
+    // ── 劇情推理 ──
+    { id: 'mystery-soup', category: 'mystery', name: '海龜湯', en: 'Lateral puzzle', status: 'research',
+      blurb: '主持人只回答「是、不是、無關」，大家拼出故事的真相。',
+      hint: '主持人要靠模型；沒有 AI 時不會假裝有。' },
+    { id: 'mystery-script', category: 'mystery', name: '劇本殺', en: 'Murder script', status: 'research',
+      blurb: '每人一份私人劇本與線索，最後投票指認兇手。', hint: '內容量很大，還在研究。' },
+    { id: 'mystery-puzzle', category: 'mystery', name: '懸疑解謎', en: 'Mystery puzzle', status: 'planned',
+      blurb: '一道接一道的謎題，線索會隨著進度解鎖。', hint: '排在第三階段。' },
+    // ── 角色扮演 ──
+    { id: 'rpg-trpg', category: 'rpg', name: 'TRPG', en: 'Tabletop RPG', status: 'planned',
+      blurb: 'AI 主持人說故事，檢定用引擎擲的骰子決定。', hint: '排在第三階段。' },
+    { id: 'rpg-world', category: 'rpg', name: '原創世界冒險', en: 'Original worlds', status: 'planned',
+      blurb: '在自己寫的世界裡，和角色們一起冒險。', hint: '排在第三階段。' },
+    { id: 'rpg-coop', category: 'rpg', name: '合作劇情', en: 'Co-op story', status: 'planned',
+      blurb: '大家共享資源、一起做決定，把故事推到結局。', hint: '排在第三階段。' },
+    // ── 經營競爭 ──
+    { id: 'tycoon', category: 'economy', name: '大富翁類棋盤', en: 'Property board', status: 'prototype', href: 'Tycoon.html',
+      seats: [2, 6], minutes: [30, 90],
+      blurb: '餘溫大富翁：薔薇夜宴、深海夢遊、新霓市三張世界地圖。現在是早期原型。',
+      hint: '原型在自己的頁面裡玩；規則與 3D 微縮棋盤正在用新引擎重做。' },
+    { id: 'economy-city', category: 'economy', name: '城市開發', en: 'City building', status: 'building',
+      blurb: '買地、蓋房、用卡牌改變整座城市：升級、天氣、節慶都是規則決定的。',
+      hint: '模板「薔薇夜宴・城市夜話」的規則已經接上引擎，3D 牌桌還在製作中。' },
+    { id: 'economy-trade', category: 'economy', name: '資源交易', en: 'Trading', status: 'planned',
+      blurb: '用手上的資源和別人談條件、交換，湊出自己要的組合。', hint: '需要交易流程，排在第二階段。' },
+    // ── 原創工坊 ──
+    { id: 'workshop', category: 'workshop', name: '自訂規則、卡牌能力、棋盤地形與勝利條件', en: 'Your own game', status: 'building', href: 'BoardWorkshop.html',
+      blurb: '在桌遊工坊裡設計自己的棋盤、卡牌與規則，做好的遊戲會出現在這裡。',
+      hint: '桌遊工坊的頁面已經建好，編輯器還在製作中。' }
+  ];
+
+  /** 九大類各自的視覺識別：陳列櫃上的物件（art）、一句話、在櫃子上的位置（shelf）與寬度（w）。圖在 bgc-art.js。 */
+  var CATEGORY_LOOK = {
+    card: { art: 'card', shelf: 0, w: 1.05, line: '一副攤開的牌', note: '出牌、抽牌、湊組合' },
+    deduction: { art: 'deduction', shelf: 0, w: .92, line: '一張半臉面具', note: '藏起身份，找出說謊的人' },
+    party: { art: 'party', shelf: 0, w: .9, line: '沙漏與速寫本', note: '人多熱鬧、規則輕巧' },
+    bluff: { art: 'bluff', shelf: 0, w: .95, line: '骰盅與兩顆骰子', note: '虛張聲勢、看穿或被看穿' },
+    abstract: { art: 'abstract', shelf: 1, w: 1.5, line: '棋盤上的騎士', note: '沒有運氣，只有下一步' },
+    mystery: { art: 'mystery', shelf: 1, w: 1, line: '燭台與封蠟信', note: '線索一條一條拼起來' },
+    rpg: { art: 'rpg', shelf: 2, w: .95, line: '二十面骰與地圖卷軸', note: '一起把故事說下去' },
+    economy: { art: 'economy', shelf: 2, w: 1.15, line: '小洋樓與一疊籌碼', note: '買地、蓋房、做生意' },
+    workshop: { art: 'workshop', shelf: 2, w: 1, line: '藍圖與圓規', note: '自己設計一款遊戲' }
+  };
+
+  function define(BG) {
+    if (!BG || !BG.catalog || typeof BG.catalog.define !== 'function') return false;
+    BG.catalog.define(LIST);
+    return true;
+  }
+  define(root && root.BG);
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = { LIST: LIST, CATEGORY_LOOK: CATEGORY_LOOK, define: define };
+  if (root && root.document) { root.BGClub = root.BGClub || {}; root.BGClub.CATEGORY_LOOK = CATEGORY_LOOK; }
+})(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
