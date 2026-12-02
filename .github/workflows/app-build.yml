@@ -8,6 +8,11 @@
 #   網站其他檔案（index.html、os/ 等）改了不會自動跑——另一個帳號在 main 上常改網站，不要每次都觸發 App 編譯。
 #   要用最新的網站重新包一次 App：Actions 頁面手動按「Run workflow」（工作流程檔進了預設分支 main 才有這顆鈕）。
 #   推 tag 不會跑（branches 寫了 "**"、tags 沒寫 → tag 推送不觸發）。
+# - 編之前先跑測試：「這台手機」的轉接檔（tools/device-test，Node）、Android 原生的 JUnit（device/core）、iOS 的 WarmthCore 單元測試（swiftc）。
+# - iOS 另外封存一份不簽章的 .ipa（擴充各自 ad-hoc 簽上 App Group 權限）：給 SideStore／AltStore 用她的 Apple ID 重簽安裝（見 docs/app/ios.md）。
+# - main 上的這個工作流程成功後，把 APK 與 .ipa 更新到「android-latest」「ios-latest」預先發行版：網站的 /android/、/ios/ 安裝頁
+#   直接連到那裡（手機瀏覽器點了就下載，不用登入 GitHub）。只有這兩個發佈工作要 contents: write。
+#   （原本 wt-app 的 android.yml、ios.yml 併進這裡，不再另外跑。）
 # - 任何金鑰都只從 GitHub Secrets 讀，不會印出來；沒有設定也照樣編得出來。
 name: 餘溫 App 編譯
 
@@ -22,6 +27,10 @@ on:
       - "yw-screen.js"
       - "yw-screen.css"
       - "os/screen-chat.js"
+      - "yw-device.js"
+      - "yw-device-android.js"
+      - "yw-device-ios.js"
+      - "tools/device-test/**"
 
 permissions:
   contents: read
@@ -65,6 +74,9 @@ jobs:
         working-directory: native
         run: npm ci --no-audit --no-fund
 
+      - name: 「這台手機」轉接檔的測試（Node，不用手機）
+        run: node tools/device-test/run.js
+
       - name: 把網站複製進 App，並同步 Android 專案
         working-directory: native
         run: |
@@ -82,6 +94,10 @@ jobs:
           else
             echo "沒有設定固定簽章：這次用這台雲端機器一次性的金鑰，裝新版前要先移除舊版（見 docs/app/android.md）。"
           fi
+
+      - name: 原生外掛的單元測試（JUnit：通知暫存、使用時間、放下手機）
+        working-directory: native/android
+        run: ./gradlew testDebugUnitTest --no-daemon
 
       # 給她裝的是 release（不可偵錯）：可偵錯的 App，拿到 USB 偵錯權限的人就能讀出 App 資料（包括本機存的 AI 金鑰）
       - name: 編譯 App（release，不可偵錯）
@@ -102,6 +118,9 @@ jobs:
           grep -E "^(package|sdkVersion|targetSdkVersion)" "$RUNNER_TEMP/badging.txt"
           grep -q "targetSdkVersion:'37'" "$RUNNER_TEMP/badging.txt" || { echo "targetSdk 不是 37"; exit 1; }
           if grep -q "application-debuggable" "$RUNNER_TEMP/badging.txt"; then echo "APK 是可偵錯的，不能給她裝"; exit 1; fi
+          # 不該要的權限：看全部套件、精確鬧鐘（本機通知外掛會合併進來，manifest 已經拿掉）
+          grep -E "^uses-permission" "$RUNNER_TEMP/badging.txt" | sed "s/^/  /"
+          if grep -E "^uses-permission" "$RUNNER_TEMP/badging.txt" | grep -qE "QUERY_ALL_PACKAGES|SCHEDULE_EXACT_ALARM|USE_EXACT_ALARM"; then echo "不該要的權限跑進來了"; exit 1; fi
           # 只印憑證的 SHA-256 指紋（公開資訊，用來確認每次是不是同一把固定金鑰），不印任何金鑰內容
           "$BT/apksigner" verify --print-certs "$APK" | grep -E "certificate SHA-256" || true
 
@@ -135,6 +154,12 @@ jobs:
         working-directory: native
         run: npm ci --no-audit --no-fund
 
+      - name: 共用規則的 Swift 單元測試（WarmthCore：收件匣、提醒、連結）
+        working-directory: native/ios
+        run: |
+          swiftc -o "$RUNNER_TEMP/warmth-core-tests" App/Shared/WarmthCore.swift Tests/CoreTests/main.swift
+          "$RUNNER_TEMP/warmth-core-tests"
+
       - name: 把網站複製進 App，並同步 iOS 專案
         working-directory: native
         run: |
@@ -153,25 +178,119 @@ jobs:
             build | tee "$RUNNER_TEMP/xcodebuild.log" | grep -E "error:|warning: .*(Screen|Broadcast|Warmth)|BUILD (SUCCEEDED|FAILED)|\*\* " || true
           grep -q "BUILD SUCCEEDED" "$RUNNER_TEMP/xcodebuild.log"
 
-      - name: 確認螢幕廣播擴充與隱私清單有包進去
+      - name: 確認三個擴充、捷徑動作與隱私清單有包進去
         run: |
           APP="$RUNNER_TEMP/dd/Build/Products/Debug-iphoneos/App.app"
           ls "$APP/PlugIns"
-          test -d "$APP/PlugIns/WarmthBroadcast.appex"
-          /usr/libexec/PlistBuddy -c "Print :NSExtension:NSExtensionPointIdentifier" "$APP/PlugIns/WarmthBroadcast.appex/Info.plist"
-          # 隱私清單（App Store Connect 上傳會檢查）：主 App 與擴充各一份
+          # 螢幕廣播（螢幕感知）、分享「給 TA 看」、小工具；隱私清單（App Store Connect 上傳會檢查）：主 App 與每個擴充各一份
           test -f "$APP/PrivacyInfo.xcprivacy"
-          test -f "$APP/PlugIns/WarmthBroadcast.appex/PrivacyInfo.xcprivacy"
-          echo "隱私清單都在"
+          for X in WarmthBroadcast WarmthShare WarmthWidget; do
+            test -d "$APP/PlugIns/$X.appex" || { echo "少了擴充 $X"; exit 1; }
+            echo "$X：$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/PlugIns/$X.appex/Info.plist")  $(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$APP/PlugIns/$X.appex/Info.plist")"
+            test -f "$APP/PlugIns/$X.appex/PrivacyInfo.xcprivacy" || { echo "$X 少了隱私清單"; exit 1; }
+          done
+          /usr/libexec/PlistBuddy -c "Print :LSApplicationQueriesSchemes" "$APP/Info.plist" > /dev/null
+          test -d "$APP/Metadata.appintents" || { echo "沒有 App Intents 的資料，「捷徑」裡不會出現餘溫的動作"; exit 1; }
+          echo "擴充、捷徑動作、隱私清單都在"
+
+      # 給 SideStore／AltStore 用的 .ipa：不簽章封存，再用 ad-hoc（-）由內往外簽上每個擴充自己的 App Group 權限
+      # （重簽工具看這些權限決定要幫她註冊哪些 App Group）。不能直接點開安裝。
+      - name: 封存（Release、不簽章）並打包 .ipa
+        working-directory: native/ios/App
+        run: |
+          set -o pipefail
+          xcodebuild archive -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Warmth.xcarchive" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            > "$RUNNER_TEMP/archive.log" 2>&1 || { grep -E "error:|ARCHIVE FAILED" "$RUNNER_TEMP/archive.log" | head -n 80; exit 1; }
+          cd "$RUNNER_TEMP"
+          rm -rf Payload && mkdir Payload
+          cp -R Warmth.xcarchive/Products/Applications/App.app Payload/
+          APP="$RUNNER_TEMP/Payload/App.app"
+          SRC="$GITHUB_WORKSPACE/native/ios/App"
+          if [ -d "$APP/Frameworks" ]; then
+            find "$APP/Frameworks" -maxdepth 1 \( -name "*.framework" -o -name "*.dylib" \) -exec codesign -f -s - {} \;
+          fi
+          for X in WarmthBroadcast WarmthShare WarmthWidget; do
+            codesign -f -s - --entitlements "$SRC/$X/$X.entitlements" "$APP/PlugIns/$X.appex"
+          done
+          codesign -f -s - --entitlements "$SRC/App/App.entitlements" "$APP"
+          codesign -d --entitlements - --xml "$APP" 2>/dev/null | grep -q "group.io.github.watermelon0307.warmth" || { echo "主程式沒有簽上 App Group"; exit 1; }
+          zip -qry warmth-ios-unsigned.ipa Payload
+          ls -l warmth-ios-unsigned.ipa
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: warmth-ios-${{ github.run_number }}
+          path: ${{ runner.temp }}/warmth-ios-unsigned.ipa
+          retention-days: 30
+          if-no-files-found: error
 
       - name: 失敗時保留編譯紀錄
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: warmth-ios-build-log-${{ github.run_number }}
-          path: ${{ runner.temp }}/xcodebuild.log
+          path: |
+            ${{ runner.temp }}/xcodebuild.log
+            ${{ runner.temp }}/archive.log
           retention-days: 7
           if-no-files-found: ignore
+
+  # main 上成功編出來的版本：更新預先發行版，網站的 /android/、/ios/ 安裝頁直接連到這裡
+  publish-android:
+    name: 更新 android-latest（只有 main）
+    needs: android
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: warmth-android-${{ github.run_number }}
+          path: out
+      - name: 上傳 warmth-android.apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cp out/*.apk warmth-android.apk
+          NOTES="餘溫 Android App（第 ${{ github.run_number }} 次建置，${GITHUB_SHA::7}）。用手機瀏覽器下載後點開安裝，步驟：https://watermelon0307.github.io/android/"
+          if gh release view android-latest >/dev/null 2>&1; then
+            gh release upload android-latest warmth-android.apk --clobber
+            gh release edit android-latest --notes "$NOTES"
+          else
+            gh release create android-latest warmth-android.apk --prerelease --target "$GITHUB_SHA" --title "餘溫 Android（最新）" --notes "$NOTES"
+          fi
+
+  publish-ios:
+    name: 更新 ios-latest（只有 main）
+    needs: ios
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: warmth-ios-${{ github.run_number }}
+          path: out
+      - name: 上傳 warmth-ios-unsigned.ipa
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          NOTES="餘溫 iPhone／iPad App（第 ${{ github.run_number }} 次建置，${GITHUB_SHA::7}）。這個檔不能直接點開安裝：用 SideStore 或 AltStore 以妳的 Apple ID 簽名後安裝（免費帳號 7 天要重簽）。步驟：https://watermelon0307.github.io/ios/"
+          if gh release view ios-latest >/dev/null 2>&1; then
+            gh release upload ios-latest out/warmth-ios-unsigned.ipa --clobber
+            gh release edit ios-latest --notes "$NOTES"
+          else
+            gh release create ios-latest out/warmth-ios-unsigned.ipa --prerelease --target "$GITHUB_SHA" --title "餘溫 iPhone（最新）" --notes "$NOTES"
+          fi
 
 # ──────────────────────────────────────────────────────────────
 # 之後：iOS 簽章＋上傳 TestFlight（要她先加入 Apple Developer Program，並把下面這些放進 GitHub Secrets）
@@ -179,10 +298,12 @@ jobs:
 #   IOS_DIST_CERT_PASSWORD        .p12 的密碼
 #   IOS_PROFILE_APP_BASE64        主 App（io.github.watermelon0307.warmth）的 App Store 描述檔 base64
 #   IOS_PROFILE_EXT_BASE64        廣播擴充（io.github.watermelon0307.warmth.broadcast）的描述檔 base64
+#   IOS_PROFILE_SHARE_BASE64      分享擴充（io.github.watermelon0307.warmth.share）的描述檔 base64
+#   IOS_PROFILE_WIDGET_BASE64     小工具（io.github.watermelon0307.warmth.widget）的描述檔 base64
 #   IOS_KEYCHAIN_PASSWORD         CI 暫時 keychain 的密碼（隨便一串）
 #   ASC_KEY_ID / ASC_ISSUER_ID / ASC_KEY_P8_BASE64   App Store Connect API 的 Team key（.p8 只能下載一次）
 # 大致步驟（照 GitHub 官方「sign Xcode applications」範例）：
-#   1. security create-keychain → import .p12 → 把兩份描述檔放進 ~/Library/Developer/Xcode/UserData/Provisioning Profiles
+#   1. security create-keychain → import .p12 → 把四份描述檔放進 ~/Library/Developer/Xcode/UserData/Provisioning Profiles
 #   2. xcodebuild archive -project App.xcodeproj -scheme App -configuration Release -archivePath …
 #      DEVELOPMENT_TEAM=<她的 Team ID> CODE_SIGN_STYLE=Manual MARKETING_VERSION=… CURRENT_PROJECT_VERSION=${{ github.run_number }}
 #   3. xcodebuild -exportArchive -exportOptionsPlist（method app-store-connect，destination upload）

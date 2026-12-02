@@ -186,7 +186,7 @@
   </div>
 
   <h1>餘溫 iPhone 版</h1>
-  <p class="lead">裝成 App 之後，在抖音、小紅書、相簿按分享就能交給 TA；「捷徑」裡有問 TA、把畫面給 TA 看的動作；從控制中心開始螢幕廣播，TA 陪妳一起看；桌面放一個 TA 的小工具。每一項都要妳自己打開，隨時可以全部暫停。iPad 也一樣。</p>
+  <p class="lead">裝成 App 之後，在抖音、小紅書、相簿按分享就能交給 TA；「捷徑」裡有問 TA、把畫面給 TA 看的動作；開始螢幕廣播，回到餘溫時 TA 看一眼妳剛剛的畫面；桌面放一個 TA 的小工具。每一項都要妳自己打開，隨時可以全部暫停。iPad 也一樣。</p>
 
   <div class="dl" id="download">
     <a class="btn" href="#h-which">
@@ -211,10 +211,10 @@
       <div class="k" role="rowheader">花費</div><div class="meh">US$99／年</div><div class="good">免費</div><div class="good">免費</div>
       <div class="k" role="rowheader">電腦</div><div class="good">不用</div><div class="meh">第一次要</div><div class="meh">每次都要 Mac</div>
       <div class="k" role="rowheader">多久</div><div class="good">每版 90 天，會自動更新</div><div class="meh">7 天要重簽</div><div class="meh">7 天要重裝</div>
-      <div class="k" role="rowheader">擴充</div><div class="good">分享、一起看、小工具都有</div><div class="meh">最多留 1 個</div><div class="meh">最多留 2 個</div>
+      <div class="k" role="rowheader">擴充</div><div class="good">分享、螢幕廣播、小工具都有</div><div class="meh">最多留 1 個</div><div class="meh">最多留 2 個</div>
       <div class="k" role="rowheader">適合</div><div>想長期用</div><div>想先免費試</div><div>家裡有 Mac</div>
     </div>
-    <p class="pick"><b>建議的順序：</b>先用網頁版（Safari 分享 →「加入主畫面」）加上「捷徑」，大部分的事就做得到；想要分享選單、一起看，再用 SideStore 免費試；覺得好用、不想每 7 天重簽，就加入 Apple 開發者計畫改用 TestFlight。<br>「捷徑」動作（問 TA、把畫面給 TA 看、放下手機計時）在主程式裡，三種裝法都有，不佔擴充名額。</p>
+    <p class="pick"><b>建議的順序：</b>先用網頁版（Safari 分享 →「加入主畫面」）加上「捷徑」，大部分的事就做得到；想要分享選單、螢幕廣播，再用 SideStore 免費試；覺得好用、不想每 7 天重簽，就加入 Apple 開發者計畫改用 TestFlight。<br>「捷徑」動作（問 TA、把畫面給 TA 看、放下手機計時）在主程式裡，三種裝法都有，不佔擴充名額。</p>
   </section>
 
   <section aria-labelledby="h-steps">
@@ -261,7 +261,7 @@
       <p class="intro">直接從原始碼裝到手機。免費帳號一樣 7 天要重裝；付費帳號一年。</p>
       <ol class="steps">
         <li><b>準備</b><p>Mac App Store 裝 Xcode（很大，要一陣子）；到 <span class="path">nodejs.org</span> 裝 Node.js 22 版。</p></li>
-        <li><b>拿到原始碼</b><p>GitHub 倉庫 → 綠色「Code」→ Download ZIP → 解壓縮。打開「終端機」，輸入 <code>cd </code>（後面有空白）再把解壓縮出來的資料夾裡的 <code>native</code> 資料夾拖進終端機、按 Return，然後依序輸入 <code>npm ci</code>、<code>npx cap sync ios</code>、<code>open ios/App/App.xcodeproj</code>。</p></li>
+        <li><b>拿到原始碼</b><p>GitHub 倉庫 → 綠色「Code」→ Download ZIP → 解壓縮。打開「終端機」，輸入 <code>cd </code>（後面有空白）再把解壓縮出來的資料夾裡的 <code>native</code> 資料夾拖進終端機、按 Return，然後依序輸入 <code>npm ci</code>、<code>npm run sync:ios</code>（把網站打包進 App）、<code>open ios/App/App.xcodeproj</code>。</p></li>
         <li><b>登入 Apple ID</b><p><span class="path">Xcode → 設定（Settings）→ Accounts → 左下「＋」→ Apple ID</span>。</p></li>
         <li><b>設定簽名</b><p>左邊點最上面的「App」→ 中間 TARGETS 依序點 App、WarmthShare、WarmthBroadcast、WarmthWidget → 每一個的 <span class="path">Signing &amp; Capabilities</span> 勾「Automatically manage signing」、Team 選妳的名字（Personal Team）。如果說 ID 已經被用走，四個 Bundle Identifier 後面一起加同一段字（例如 <code>.mia</code>，擴充要接在主程式的後面），App Groups 也改成同樣的新名字。</p></li>
         <li><b>免費帳號：最多留兩個擴充</b><p>不要的擴充：<span class="path">TARGETS → App → Build Phases → Embed Foundation Extensions</span> 裡選它 →「－」。</p></li>
@@ -291,8 +291,8 @@
         <p>打開「捷徑」App → 新增捷徑 → 搜尋「餘溫」：<b>問 TA 一句話</b>、<b>把畫面給 TA 看</b>（接在「截圖」後面，再到 <span class="path">設定 → 輔助使用 → 觸控 → 背面輕點 → 點兩下</span> 選這個捷徑）、<b>打開餘溫的聊天</b>、<b>開始／取消放下手機計時</b>（<span class="path">捷徑 → 自動化 →「＋」→ App → 選抖音 →「已打開」→ 立即執行</span>；再建一個「已關閉」接取消）。iPad 沒有背面輕點，可以用 <span class="path">輔助使用 → 觸控 → 輔助觸控</span> 的自訂動作。</p>
       </div>
       <div class="use">
-        <h4><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></svg>一起看（螢幕廣播）</h4>
-        <p>先在 <span class="path">這台手機</span> 打開「一起看」。從餘溫的一起看按開始，或 <span class="path">控制中心 → 長按螢幕錄製 → 選「餘溫」→ 開始直播</span>，倒數三秒後切去抖音。TA 每 20 秒看一眼，看完回到餘溫 TA 一次說給妳聽；左上角紅色時間點一下就停。iPad 可以分割畫面一邊看一邊聊。<br>想要邊看邊用通知說話：要妳同意讓這支 iPhone 直接用妳的模型金鑰（只存在手機的鑰匙圈，不送到伺服器），費用算在妳的帳號。</p>
+        <h4><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></svg>給 TA 看畫面（螢幕廣播）</h4>
+        <p>聊天 → 左下 <span class="path">＋ → 給 TA 看畫面 → 開始</span>，系統的廣播選單已經選好「餘溫」，按「開始廣播」（沒跳出來就從 <span class="path">控制中心 → 長按螢幕錄製 → 選「餘溫」</span>）。切去抖音、小紅書，回到餘溫時面板會拿妳回來之前那一幕，在手機上認出畫面上的字、把卡號和驗證碼塗黑，妳看過預覽按「傳給 TA」才會傳。一起看時也一樣：回到餘溫，TA 看一眼再說。<br>餘溫在背景時 iPhone 會把它暫停，所以 TA 不能邊看邊說；左上角紅色時間點一下、或在餘溫按「停止」就不看了。</p>
       </div>
       <div class="use">
         <h4><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="17" height="7" rx="2"/></svg>桌面小工具</h4>
@@ -307,7 +307,7 @@
     <ul class="cant">
       <li><b>讀別的 App 的通知、替妳回 LINE／微信。</b>iMessage 可以用「捷徑」的「收到訊息時」自動化轉給 TA，TA 幫妳想好回覆，妳自己傳。</li>
       <li><b>知道妳今天用了多久手機。</b>螢幕使用時間的數字只有系統看得到；可以把「螢幕使用時間」截圖丟給 TA。</li>
-      <li><b>浮在抖音上面說話、替妳點螢幕。</b>一起看時 TA 改用通知橫幅。</li>
+      <li><b>浮在抖音上面說話、替妳點螢幕。</b>也看不出妳正在用哪個 App：要看銀行、密碼之前，先停止廣播。</li>
       <li><b>在妳沒點的時候自己打開別的 App。</b>TA 會提議，妳點一下才開。</li>
     </ul>
   </section>
@@ -316,7 +316,7 @@
     <h2 id="h-faq">常見問題</h2>
     <dl class="faq">
       <dt>網站更新了，App 要重裝嗎？</dt>
-      <dd>不用。App 每次打開都載入最新的餘溫；只有手機的原生功能（分享、一起看、小工具、捷徑動作）有改才要裝新版。沒有網路時會顯示「現在連不上餘溫」。</dd>
+      <dd>要。網站是打包在 App 裡的（App Store 不收只是連到網站的 App），網站改了要重新編一版 App 才會帶到；上面的「下載」永遠是最新編好的那一版。跟 TA 聊天、語音一樣要網路。</dd>
       <dt>新版要怎麼裝？</dt>
       <dd>TestFlight 會自己更新。SideStore／AltStore：下載新的 .ipa 再裝一次，會蓋過舊版，資料都在。</dd>
       <dt>語音輸入、通話不能用？</dt>
@@ -328,7 +328,7 @@
     </dl>
   </section>
 
-  <footer>餘溫 WARMTH・iPhone App 是一個很薄的外殼，打開就是線上的餘溫；原生功能全都用 Apple 正式給的方式（分享選單、捷徑、螢幕廣播、小工具、本機通知），不需要越獄。</footer>
+  <footer>餘溫 WARMTH・iPhone App 把網站打包在 App 裡；原生功能全都用 Apple 正式給的方式（分享選單、捷徑、螢幕廣播、小工具、本機通知），不需要越獄。</footer>
 </main>
 <script>
   // 分頁：有 JS 才變成分頁（沒有 JS 三段都顯示）；左右鍵切換

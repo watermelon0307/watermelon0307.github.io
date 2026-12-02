@@ -7,23 +7,26 @@
 | 出口 | 原生外掛名稱 | 網站這邊的接點 | 狀態 |
 |---|---|---|---|
 | 螢幕感知 | `WarmthScreen` | `yw-screen.js` | 已實作（見 [screen-sense.md](screen-sense.md)） |
-| 鎖機、使用時間、打開別的 App | `WarmthPhone` | `YWPhoneActions.useNative()`（`os/phone-agent.js`） | 介面 |
+| 打開別的 App、使用時間、放下手機提醒、看通知與回覆、懸浮泡泡、分享進來、捷徑動作、小工具 | `WarmthDevice` | `window.YWDevice`（`yw-device*.js`）；TA 的「打開手機上的 App」動作在 `os/phone-agent.js`（`openRealApp`） | 已實作（見 [device.md](device.md)） |
+| 本機通知 | `LocalNotifications`（官方 `@capacitor/local-notifications` 9.0.0） | `YWDevice.notify.sync`（`yw-device-android.js`／`yw-device-ios.js` 排成本機通知） | 已實作 |
+| 鎖機 | `WarmthPhone` | `YWPhoneActions.useNative()`（`os/phone-agent.js`） | 介面 |
 | 原生來電鈴聲 | `WarmthRing` | `YWRing.useAdapter()`（`yw-ring.js`） | 介面 |
-| 本機通知 | `LocalNotifications`（官方 `@capacitor/local-notifications`） | 之後在 `yw-native-runtime.js` 接 | 介面 |
 | 微信／QQ 登入 | `WarmthSocial` | 之後在 `yowen-id.js` 的登入選項接 | 介面 |
 | App 內 Google 登入 | 官方 `@capacitor/browser`＋`@capacitor/app` | `yowen-supabase.js` 的 `loginGoogle` | 網址 scheme 已註冊 |
 
 ## 本機通知
 
-目標：「餘溫關著也收得到 TA 的訊息」。
+目標：「餘溫關著也收得到 TA 的訊息」。**已接上**（2026-12-02 整合）：頁面開著時頁內後端先把接下來的 1～3 則寫好，`YWDevice.notify.sync` 排成本機通知，她點開時那則訊息已經在聊天裡；細節見 [device.md](device.md)。下面是當初的分析，限制仍然成立。
 
-- 官方外掛 `@capacitor/local-notifications`：`npm i @capacitor/local-notifications` → `npx cap sync`。Android 13 起要 `POST_NOTIFICATIONS` 權限（螢幕感知已經宣告），iOS 第一次會問。
+- 官方外掛 `@capacitor/local-notifications`（已裝）。Android 13 起要 `POST_NOTIFICATIONS` 權限（螢幕感知已經宣告），iOS 第一次會問；Android 拿掉了外掛合併進來的精確鬧鐘權限（晚幾分鐘可以接受）。
 - **要先知道的限制**：本機通知只能「排好時間跳出已經寫好的內容」。TA 的訊息是 AI 當下生成的，而餘溫的後端跑在 App 的網頁裡——App 被關掉時沒有東西能生成新訊息。所以：
   - 做得到：App 開著或剛在背景時，TA 的新訊息變成系統通知；排程好的提醒（鬧鐘、計時、紀念日）。
   - 要真的「關著也收得到 TA 主動傳的訊息」：需要一台雲端伺服器在背景替 TA 生成訊息，再用推播（Android 的 FCM、iOS 的 APNs）送到手機。這需要：伺服器（例如 Supabase Edge Functions＋排程）、Firebase 專案（`google-services.json`，不能進倉庫）、Apple 的推播金鑰（付費開發者帳號），以及「她的 AI 金鑰要放到伺服器上」這個隱私決定——要先問過她。
 - Android 也可以用 WorkManager 定時喚醒 App 生成訊息，但系統會限制頻率、很耗電，不建議。
 
 ## 鎖機與使用時間
+
+打開別的 App、讀使用時間、用過頭提醒已經在 `WarmthDevice` 做好（[device.md](device.md)）；這一節剩下的是**鎖機**。
 
 接點：`YWPhoneActions.useNative({ supports(id), run(id, params) })`。原生外掛 `WarmthPhone` 要提供 `supported() → { ids: [...] }` 與 `run({ id, params }) → { ok, text }`；`yw-native-runtime.js` 會自動接上，外掛沒說支援的動作照舊操作「餘溫裡的虛擬手機」。權限開關、每次詢問、緊急解鎖這些網站都已經做好，原生與網頁共用。
 
