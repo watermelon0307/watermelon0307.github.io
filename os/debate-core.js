@@ -284,7 +284,13 @@
         if (!t) { const e = new Error('模型沒有輸出任何內容。請再試一次；一直這樣的話請換一個模型。'); e.why = 'empty'; throw e; }
         AI.lastTruncated = !!(r && r.truncated);
         return t;
-      }, (e) => { clearTimeout(timer); throw AI.explain(e, sec); });
+      }, (e) => {
+        clearTimeout(timer);
+        const x = AI.explain(e, sec);
+        // 等到逾時、但模型已經寫了一部分：後端會把那一段放在 partial（發言可以留下說完整的句子；要 JSON 的就當作沒寫完）
+        if (x.why === 'timeout' && e && e.data && typeof e.data.partial === 'string') x.partial = e.data.partial;
+        throw x;
+      });
     };
     const t0 = Date.now();
     return once().catch((e) => {
@@ -294,6 +300,7 @@
     });
   };
   // 要 JSON 的呼叫：讀不出來（或被截斷）就自動再要一次，第二次把額度放寬、把話說死
+  // 等到逾時的不再要一次（AI.call 會直接丟「等了幾秒還沒寫完」）：再等一輪只會讓人多等一倍
   AI.callJSON = async function (system, prompt, maxTokens, read, opts) {
     opts = opts || {};
     for (let i = 0; i < 2; i++) {

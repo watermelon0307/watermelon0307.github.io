@@ -462,7 +462,8 @@
       if (needBase()) h += field('ed-base', '服務網址<em>必填</em>', ed.base, (e && e.basePh) || p.basePh || 'https://…/v1', 'url');
       else h += '<details class="adv"' + (ed.base ? ' open' : '') + '><summary>進階：自訂服務網址</summary>' + field('ed-base', '服務網址', ed.base, baseNow() || '用預設', 'url') + '</details>';
       // 思考模式：OpenAI 相容的服務都可以設。轉接層會用各家模型自己的參數去開關（Gemini、GPT、DeepSeek、Qwen、豆包、GLM、Kimi、本機模型…）；
-      // 模型不支援就照常回覆。Claude 走自己的設定（角色的「深度思考」），不在這裡。
+      // 模型不支援就照常回覆（被供應商拒絕的參數會自動拿掉並記住）。Claude 走自己的設定（角色的「深度思考」），不在這裡。
+      // 一般文字聊天預設帶 fast（把思考降到最低）；角色開「深度思考」或這裡選「一律開」時不帶。
       if (ed.kind !== 'anthropic') {
         var tk = ed.think == null ? (e && e.id === 'ling' ? 'auto' : 'none') : String(ed.think);
         h += '<label class="fld"><span>思考模式<em>會先思考再回答的模型才有作用；關掉回覆比較快</em></span><div class="chips" role="group" aria-label="思考模式">' +

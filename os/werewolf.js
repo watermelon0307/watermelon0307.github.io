@@ -250,7 +250,8 @@
     return Promise.all([p1, p2]).then(function () { DATA.loaded = true; return DATA; });
   }
   function llmCall(system, prompt, maxTokens) {
-    return W.api('/api/ai/design', { body: { system: system, prompt: prompt, maxTokens: maxTokens } }).then(function (r) { return (r && typeof r.text === 'string') ? r.text : ''; });
+    // fast：請模型少想一點、先出字（這裡只等 8 秒就退回內建台詞）；timeoutMs：時間到後端會取消對供應商的請求，不讓它在背景白跑
+    return W.api('/api/ai/design', { body: { system: system, prompt: prompt, maxTokens: maxTokens, fast: true, timeoutMs: 10000 } }).then(function (r) { return (r && typeof r.text === 'string') ? r.text : ''; });
   }
 
   // ---------- 路由 ----------
