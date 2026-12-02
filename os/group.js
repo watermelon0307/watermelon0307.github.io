@@ -252,6 +252,9 @@
   // ---------- 聊天室 ----------
   function dayLabel(ts) { var d = new Date(ts), n = new Date(); if (d.toDateString() === n.toDateString()) return '今天'; var y = new Date(n.getTime() - 864e5); if (d.toDateString() === y.toDateString()) return '昨天'; return (d.getMonth() + 1) + '月' + d.getDate() + '日'; }
   function hm(ts) { var d = new Date(ts); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  var NLTAG = { ko: 'ko', ja: 'ja', en: 'en', yue: 'yue', fr: 'fr', es: 'es' };
+  function nlTag(c) { var v = c && c.data && c.data.nativeLang, k = v && (typeof v === 'string' ? v : v.code); return NLTAG[k] || ''; }
+  function subsHidden(id) { try { var o = JSON.parse(localStorage.getItem('warmth.subs.hide') || '{}'); return !!(o && o[id]); } catch (e) { return false; } }
   function msgHtml(m, prev) {
     var g = S.conv, s = st(g), meta = m.meta || {};
     var head = '';
@@ -265,8 +268,10 @@
     else if (m.kind === 'sticker' && meta.sticker && meta.sticker.url) body = '<img class="g-stk" src="' + esc(meta.sticker.url) + '" alt="' + esc(meta.sticker.name || '表情') + '">';
     else if (m.kind === 'voice') body = '<span class="g-voice">' + ico('M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2') + esc(meta.transcript || m.content) + '</span>';
     else body = esc(m.content).replace(/@([^\s@，。！？,.!?]{1,12})/g, '<span class="g-at">@$1</span>').replace(/^［轉發自「([^」]+)」］/, '<span class="g-fw">轉發自「$1」</span>');
-    // 只說原文的成員：泡泡裡第二行是中文字幕（跟私聊一樣的樣子）
-    if (!mine && (m.kind === 'text' || m.kind === 'voice') && typeof meta.sub === 'string' && meta.sub) body += '<span class="xs-sub g-sub" lang="zh-Hant-TW">' + esc(meta.sub) + '</span>';
+    // 只說原文的成員：原文標上語言（字形、斷行），泡泡裡第二行是中文字幕（跟私聊一樣；私聊長按「只看原文」的開關這裡也照用）
+    var nlc = !mine && (m.kind === 'text' || m.kind === 'voice') ? nlTag(c) : '';
+    if (nlc) body = '<span class="xs-orig" lang="' + nlc + '">' + body + '</span>';
+    if (nlc && typeof meta.sub === 'string' && meta.sub && !subsHidden(m.sender)) body += '<span class="xs-sub g-sub" lang="zh-Hant-TW">' + esc(meta.sub) + '</span>';
     var q = meta.quote && meta.quote.text ? '<span class="g-q">' + esc(meta.quote.text) + '</span>' : '';
     var reacts = meta.reactions ? Object.keys(meta.reactions).map(function (k) { return meta.reactions[k]; }).filter(Boolean) : [];
     var foot = (reacts.length || meta.edited) ? '<span class="g-mfoot">' + esc(reacts.join(' ')) + (meta.edited ? (reacts.length ? ' · ' : '') + '已編輯' : '') + '</span>' : '';

@@ -386,6 +386,8 @@
 @keyframes gUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .g-scard, .g-dim, .g-bub, .g-chosen-i, .g-mention, .g-tools { transition: none; animation: none; } .g-typing .dots i { animation: none; } }
 
-/* 只說原文的成員：泡泡裡的中文字幕（跟私聊同一種樣子） */
-.g-bub .xs-sub { display: block; font-size: .84em; line-height: 1.5; letter-spacing: .01em; opacity: .74; font-weight: 400; }
+/* 只說原文的成員：原文照那個語言斷行與字形，泡泡裡的中文字幕（跟私聊同一種樣子） */
+.g-bub .xs-orig:lang(ko) { word-break: keep-all; overflow-wrap: anywhere; }
+.g-bub .xs-orig:lang(ja) { font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; }
+.g-bub .xs-sub { display: block; font-size: .9em; line-height: 1.55; letter-spacing: .01em; opacity: .8; font-weight: 400; }
 .g-bub .xs-sub::before { content: ""; display: block; height: 1px; margin: 6px 0 5px; background: currentColor; opacity: .16; }

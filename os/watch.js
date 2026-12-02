@@ -822,6 +822,8 @@
       else if (mins >= 1 && !R.live && !R.demoUsed['time:0'] && Math.random() < 0.3) key = 'time';
       else if (R.n - R.lastAskN >= 3 && R.n > 0 && Math.random() < 0.4) { key = 'ask'; R.lastAskN = R.n; }
     }
+    // 只說原文的角色（例如韓瑞俊）：示範台詞也說原文，附中文字幕（「原文 [[zh 字幕]]」，後端存訊息時會拆開）
+    try { var NL = TOP.ywNL, nd = NL && NL.wdemo ? NL.wdemo(S.ch, key) : ''; if (nd) return nd; } catch (e) { /* 照舊用中文 */ }
     var idx = [];
     P[key].forEach(function (x, i) { if (!R.demoUsed[key + ':' + i]) idx.push(i); });
     if (!idx.length) { P[key].forEach(function (x, i) { delete R.demoUsed[key + ':' + i]; idx.push(i); }); }
@@ -1048,6 +1050,7 @@
     var body;
     if (m.kind === 'image') { var u = /^\/uploads\//.test(txt) ? txt : (meta.url || meta.image) || ''; var cap = meta.caption || meta.text || ''; body = (u ? '<img class="shot" ' + (u.charAt(0) === '/' ? 'data-u="' : 'src="') + esc(u) + '" alt="影片截圖">' : '') + esc(cap); }
     else body = esc(mine ? txt : showText(txt));
+    if (!mine && m.kind !== 'image') body = nlWrap(body, meta);
     var el = document.getElementById(id), stick = mine || nearBottom();
     if (el) { var bb = el.querySelector('.b'); if (bb && bb.innerHTML !== body) bb.innerHTML = body; }
     else {
@@ -1071,6 +1074,15 @@
         var hold = R.typoHold = { id: m.id, text: txt, said: false, tm: setTimeout(function () { if (S.room === R && !hold.said) { hold.said = true; say(hold.id, hold.text); } }, 2500) };
       } else say(m.id, txt);
     }
+  }
+  // 只說原文的角色：原文標上語言（字形、斷行用那個語言的），下面一行是中文字幕（跟聊天室一樣；「只看原文」的開關也一樣）
+  var NLB = { ko: 'ko', ja: 'ja', en: 'en', yue: 'yue', fr: 'fr', es: 'es' };
+  function nlCode() { try { var N = TOP.ywNL, n = N && N.of ? N.of(S.ch) : null; return n ? n.code : ''; } catch (e) { return ''; } }
+  function subsHidden() { try { var o = JSON.parse(localStorage.getItem('warmth.subs.hide') || '{}'); return !!(o && S.ch && o[S.ch.id]); } catch (e) { return false; } }
+  function nlWrap(body, meta) {
+    var c = nlCode(); if (!c) return body;
+    var sub = typeof meta.sub === 'string' && meta.sub && !subsHidden() ? '<span class="xs-sub" lang="zh-Hant-TW">' + esc(meta.sub) + '</span>' : '';
+    return '<span class="xs-orig" lang="' + NLB[c] + '">' + body + '</span>' + sub;
   }
   // /uploads/… 的圖要經過外殼裡的後端才拿得到（直接放進 <img> 會破圖）
   function loadShots(el) {
@@ -1184,7 +1196,8 @@
       var v = (S.ch.data && S.ch.data.voice) || {}, u = new SpeechSynthesisUtterance(text), over = false;
       var end = function () { if (over) return; over = true; clearTimeout(wd); done(); };
       var wd = setTimeout(end, 5000 + text.length * 380);
-      u.lang = v.language || 'zh-TW'; u.rate = +v.rate || 1; u.pitch = +v.pitch || 1;
+      var nb = { ko: 'ko-KR', ja: 'ja-JP', en: 'en-US', yue: 'zh-HK', fr: 'fr-FR', es: 'es-ES' }[nlCode()];
+      u.lang = nb || v.language || 'zh-TW'; u.rate = +v.rate || 1; u.pitch = +v.pitch || 1;
       var pick = (window.speechSynthesis.getVoices() || []).filter(function (x) { return x.name === v.browserVoice; })[0]; if (pick) u.voice = pick;
       u.onend = u.onerror = end;
       VO.utt = u;   // 留著，不然有些瀏覽器唸到一半就被回收、收不到結束事件

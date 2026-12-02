@@ -33,6 +33,7 @@
     // ---------- 只說原文＋中文字幕（角色資料 data.nativeLang；字幕在訊息的 sub） ----------
     var NLN = { ko: ['韓文', 'ko-KR'], ja: ['日文', 'ja-JP'], en: ['英文', 'en-US'], yue: ['粵語', 'zh-HK'], fr: ['法文', 'fr-FR'], es: ['西班牙文', 'es-ES'] };
     var NLO = ['ko', 'ja', 'en', 'yue', 'fr', 'es'];
+    var NLTAG = { ko: 'ko', ja: 'ja', en: 'en', yue: 'yue', fr: 'fr', es: 'es' };
     function nlOf(ch) {
       var v = ch && ch.data && ch.data.nativeLang, c = v && (typeof v === 'string' ? v : v.code);
       return c && NLN[c] ? { code: c, name: NLN[c][0], bcp: NLN[c][1], subs: !(v && v.subs === false) } : null;
@@ -51,9 +52,12 @@
       var v = prevVals.apply(this, arguments);
       try {
         var s = inst.state, who = s.who, list = thread(who), chNow = chOf(who), nlNow = nlOf(chNow), hideSubs = subsHidden(chNow), waitUntil = 0;
+        var runErr = false;   // 這一串（連續的 TA 的訊息）裡有沒有字幕沒出來的
         if (v && Array.isArray(v.msgs)) v.msgs.forEach(function (vm, i) {
           var m = list[i];
+          if (vm) vm.xLang = 'zh-Hant-TW';
           if (!vm || !m) return;
+          if (m.from === 'npc' && nlNow) vm.xLang = NLTAG[nlNow.code];
           var bits = [];
           if (m.reacts) Object.keys(m.reacts).forEach(function (k) { if (m.reacts[k]) bits.push(m.reacts[k]); });
           if (m.edited) bits.push('已編輯');
@@ -67,18 +71,23 @@
           vm.xSub = m.sub || ''; vm.xSubOn = false; vm.xSubErr = false; vm.xSubV = false; vm.xSubCls = '';
           if (m.from === 'npc' && !hideSubs) {
             if (m.sub) { vm.xSubOn = plain; vm.xSubV = !!m.voice && !!vm.xVoiceTxOn; }
-            else if (plain && nlNow && m.subErr && !subBusy[m.sid]) vm.xSubErr = true;
+            else if (plain && nlNow && m.subErr && !subBusy[m.sid]) runErr = true;
             else if (plain && nlNow && nlNow.subs && m.srv && (subBusy[m.sid] || (Date.now() - (m.ts || 0) < 45000 && foreign(chNow, m.text)))) {
               vm.xSubOn = true; vm.xSubCls = 'xs-wait'; waitUntil = Math.max(waitUntil, (m.ts || 0) + 45500);
             }
           }
+          // 字幕沒出來：整串只在最後一則下面放一個「重試」，一次補整串（不要每顆泡泡各一個）
+          var nx = list[i + 1];
+          if (m.from !== 'npc' || !nx || nx.from !== 'npc') { if (runErr && m.from === 'npc') vm.xSubErr = true; runErr = false; }
           if (typeof vm.pick === 'function' && !vm.__xmPick) {
             var orig = vm.pick;
             vm.pick = function () {
               if (suppressUntil > Date.now()) return;
               orig();
               var r = inst.state.replyTo;
-              if (r && m.sid) inst.setState({ replyTo: Object.assign({}, r, { sid: m.sid }) });
+              // 引用只說原文的角色：輸入框上方的預覽、自己泡泡裡的引用框都用中文字幕，才看得出引用的是哪一句
+              var zh = m.from === 'npc' && m.sub && !subsHidden(chOf(inst.state.who)) ? String(m.sub) : '';
+              if (r && (m.sid || zh)) inst.setState({ replyTo: Object.assign({}, r, m.sid ? { sid: m.sid } : {}, zh ? { text: zh } : {}) });
             };
             vm.__xmPick = true;
           }
@@ -127,13 +136,22 @@
     root.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('.xs-retry'); if (!b || !root.contains(b)) return;
       e.stopPropagation(); e.preventDefault();
-      var who = inst.state.who, m = msgById(who, b.getAttribute('data-xs'));
-      if (!m || !m.sid || subBusy[m.sid]) return;
-      var sid = m.sid, done = function () { delete subBusy[sid]; try { inst.setState({}); } catch (er) { /* 略過 */ } };
-      subBusy[sid] = true; try { inst.setState({}); } catch (er) { /* 略過 */ }
-      api('/api/messages/' + encodeURIComponent(sid) + '/subtitle', { body: {} }).then(function (r) {
-        done(); if (r && r.failed) flash('字幕還是出不來，等一下再試一次');
-      }, function (er) { done(); flash('字幕還是出不來：' + er.message); });
+      var who = inst.state.who, list = thread(who), at = -1, id = b.getAttribute('data-xs');
+      for (var i = 0; i < list.length; i++) if (String(list[i].id) === String(id)) at = i;
+      if (at < 0) return;
+      var todo = [];
+      for (var j = at; j >= 0 && list[j].from === 'npc'; j--) if (list[j].subErr && !list[j].sub && list[j].sid && !subBusy[list[j].sid]) todo.unshift(list[j].sid);
+      if (!todo.length) return;
+      todo.forEach(function (sid) { subBusy[sid] = true; });
+      try { inst.setState({}); } catch (er) { /* 略過 */ }
+      var bad = 0;
+      Promise.all(todo.map(function (sid) {
+        return api('/api/messages/' + encodeURIComponent(sid) + '/subtitle', { body: {} }).then(function (r) { if (!r || r.failed || r.error) bad++; }, function () { bad++; })
+          .then(function () { delete subBusy[sid]; });
+      })).then(function () {
+        try { inst.setState({}); } catch (er) { /* 略過 */ }
+        if (bad) flash('字幕還是出不來，等一下再試一次');
+      });
     });
 
     // ---------- 抽屜 ----------
@@ -182,7 +200,7 @@
       if (txt) acts.push(act('copy', '複製', IC.copy));
       if (txt && !mine) acts.push(act('speak', '朗讀', IC.speak));
       if (txt) acts.push(act('tr', '翻譯', IC.tr));
-      if (!mine && (m.sub || nlOf(ch))) acts.push(act('subs', subsHidden(ch) ? '顯示字幕' : '只看原文', IC.subs));
+      if (!mine && (m.sub || nlOf(ch))) acts.push(act('subs', subsHidden(ch) ? '顯示中文字幕' : '只看原文', IC.subs));
       if (txt) acts.push(act('fwd', '轉發', IC.fwd));
       if (txt) acts.push(act('fav', '收藏', IC.fav));
       if (sid && txt) acts.push(act('pin', isPinned(who, sid) ? '取消置頂' : '置頂', IC.pin));
@@ -196,7 +214,8 @@
       if (sid) acts.push(act('back', '回溯到這裡', IC.back));
       if (sid) acts.push(act('del', '刪除', IC.del, 'bad'));
       var mineReact = m.reacts && m.reacts.user;
-      var html = '<div class="xm-peek"><b>' + esc(name) + '</b><p>' + esc(String(txt || (m.pic ? '［照片］' : m.type === 'stk' ? '［表情］' : '［訊息］')).slice(0, 160)) + '</p>' + (m.sub && !mine ? '<p class="xm-sub" lang="zh-Hant-TW">' + esc(String(m.sub).slice(0, 160)) + '</p>' : '') + '</div>' +
+      var pk = !mine && nlOf(ch) ? ' lang="' + NLTAG[nlOf(ch).code] + '"' : '';
+      var html = '<div class="xm-peek"><b>' + esc(name) + '</b><p' + pk + '>' + esc(String(txt || (m.pic ? '［照片］' : m.type === 'stk' ? '［表情］' : '［訊息］')).slice(0, 160)) + '</p>' + (m.sub && !mine ? '<p class="xm-sub" lang="zh-Hant-TW">' + esc(String(m.sub).slice(0, 160)) + '</p>' : '') + '</div>' +
         (sid ? '<div class="xm-reacts" role="group" aria-label="表情回應">' + REACTS.map(function (r, i) { return '<button type="button" data-xm="react" data-r="' + r + '" aria-pressed="' + (mineReact === r) + '"' + (i === 0 ? ' data-first' : '') + '>' + r + '</button>'; }).join('') + '</div>' : '') +
         '<div class="xm-variants" hidden></div>' +
         '<div class="xm-acts">' + acts.join('') + '</div>' +
@@ -275,7 +294,7 @@
       if (k === 'tr') { translate(txt, m.sub); return; }
       if (k === 'subs') {
         closeSheet(); var off = !subsHidden(ch); setSubsHidden(ch, off);
-        flash(off ? '只看原文：字幕先收起來，長按可以再打開' : '顯示中文字幕');
+        flash(off ? (ch && ch.name ? ch.name + '的訊息' : 'TA 的訊息') + '先只看原文；長按訊息或到聊天設定可以再打開' : '顯示中文字幕');
         try { inst.setState({}); } catch (e) { /* 略過 */ }
         return;
       }
@@ -463,7 +482,7 @@
       if (!ch || !conv) { flash('這段聊天還沒有接上'); return; }
       providers().then(function (pr) {
         var st = conv.settings || {}, d = ch.data || {}, mm = d.model || {};
-        var nl0 = nlOf(ch), draft = { mode: st.mode || 'chat', ctx: Number(st.contextSize) || 40, prov: mm.providerId || '', model: mm.model || '', pro: proLevel(d), nl: nl0 ? nl0.code : 'zh' };
+        var nl0 = nlOf(ch), draft = { mode: st.mode || 'chat', ctx: Number(st.contextSize) || 40, prov: mm.providerId || '', model: mm.model || '', pro: proLevel(d), nl: nl0 ? nl0.code : 'zh', subs: subsHidden(ch) ? 'off' : 'on' };
         var NLS = [['zh', '中文']].concat(NLO.map(function (c) { return [c, NLN[c][0]]; }));
         var list = (pr && pr.providers) || [];
         var chips = function (name, items, cur) { return '<div class="xm-chips" role="group">' + items.map(function (x) { return '<button type="button" class="xm-chip" data-xm="set" data-k="' + name + '" data-v="' + x[0] + '" aria-pressed="' + (String(x[0]) === String(cur)) + '">' + esc(x[1]) + (x[2] ? '<small>' + esc(x[2]) + '</small>' : '') + '</button>'; }).join('') + '</div>'; };
@@ -476,7 +495,8 @@
             '<div class="xm-sec">記得多少對話<em>越多越懂上下文，也越花用量</em></div>' + chips('ctx', CTX, draft.ctx) +
             '<div class="xm-sec">主動找你<em>可隨時改；深夜與你說晚安後不會打擾</em></div>' + chips('pro', PRO, draft.pro) +
             '<div class="xm-sec">說話語言<em>' + (draft.nl === 'zh' ? '用中文跟你聊' : '只說' + NLN[draft.nl][0] + '，畫面附中文字幕') + '</em></div>' + chips('nl', NLS, draft.nl) +
-            (draft.nl !== 'zh' ? '<p class="xm-nlnote">你照樣用中文跟 TA 說話。字幕由 AI 翻譯，偶爾會跟原文有點出入；朗讀和通話只念' + NLN[draft.nl][0] + '。</p>' : '') +
+            (draft.nl !== 'zh' ? '<p class="xm-nlnote">你照樣用中文跟 TA 說話。字幕由 AI 翻譯，偶爾會跟原文有點出入；朗讀和通話只念' + NLN[draft.nl][0] + '。</p>' +
+              '<div class="xm-sec">畫面附中文字幕<em>只影響這台裝置；長按訊息也可以切換</em></div>' + chips('subs', [['on', '開'], ['off', '關，只看原文']], draft.subs) : '') +
             '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close">取消</button><button type="button" class="xm-btn p" data-xm="save">儲存</button></div>';
         };
         var el = openSheet(paint(), '聊天設定', function (k, b) {
@@ -500,6 +520,7 @@
               if (!lang || /^zh/i.test(lang) || (nl0 && lang === nl0.bcp)) { vo.language = NLN[draft.nl][1]; cdata.voice = vo; }
             }
           }
+          if (draft.nl !== 'zh') setSubsHidden(ch, draft.subs === 'off');
           closeSheet();
           Promise.all([
             api('/api/conversations/' + encodeURIComponent(conv.id), { method: 'PUT', body: { settings: { mode: draft.mode, contextSize: draft.ctx } } }),
