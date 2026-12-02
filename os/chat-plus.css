@@ -77,6 +77,15 @@
 .xp-pv-empty b { font-size: 14px; }
 .xp-pv-empty small { font-size: 12px; color: #8C9BC2; }
 .xp-pv-x { position: absolute; right: 8px; top: 8px; width: 32px; height: 32px; border: 0; border-radius: 16px; display: grid; place-items: center; background: rgba(0, 0, 0, .55); }
+.xp-pv-x::after { content: ""; position: absolute; inset: -6px; border-radius: inherit; }
+/* 轉檔中、這張傳不了（HEIC 解不開之類）：講真話，點一下換一張 */
+.xp-pv-spin { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(190, 215, 255, .18); border-top: 2px solid rgba(159, 202, 255, .85); box-sizing: border-box; animation: xpPvSpin .9s linear infinite; }
+@keyframes xpPvSpin { to { transform: rotate(360deg); } }
+.xp-pv.xp-bad { background: rgba(255, 142, 162, .06); box-shadow: inset 0 0 0 1px rgba(255, 170, 185, .3); }
+.xp-pv.xp-bad .xp-pv-empty { padding: 0 22px; text-align: center; color: #FFD9E0; }
+.xp-pv.xp-bad .xp-pv-empty small { color: #E8B9C3; line-height: 1.5; }
+.xp-pv.xp-bad .xp-pv-again { margin-top: 2px; color: #A9C8FF; text-decoration: underline; text-underline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .xp-pv-spin { animation: none; border-top-color: rgba(159, 202, 255, .5); } }
 .xp-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
 .xp-modes button { height: 44px; border: 0; border-radius: 15px; display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 13.5px; font-weight: 700; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .14); }
 .xp-modes button[aria-checked="true"] { background: linear-gradient(135deg, rgba(127, 227, 189, .26), rgba(111, 180, 255, .22)); box-shadow: inset 0 0 0 1.5px rgba(160, 235, 215, .7); color: #fff; }

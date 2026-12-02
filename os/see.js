@@ -3,6 +3,7 @@
    - sniff(blob)：看檔頭判斷格式（不信 file.type：iPad 有時給空字串，HEIC 也可能被標成 image/jpeg）
    - prep(圖, { purpose })：一律重新編碼（JPEG 白底；表情包保留透明），順便拿掉 EXIF（包含 GPS）
        purpose：chat（長邊 1600）、doc（2400，讀字用）、sticker（320；GIF 1.5MB 以內保留動畫）、frame（768）
+       也可以自己給 maxSide、quality、type、alpha（舊版聊天的縮圖用）
        回 { ok:true, blob, w, h, bytes, from, type, ext } 或 { ok:false, code, text }（text 是給她看的真話）
    - frame(video, { maxSide })：從 <video> 截一張（不鏡像），附 sig（32×32 灰階簽名）、luma（平均亮度）、sharp（清楚程度）
    - diff(sigA, sigB)：0–1 的畫面變化量
@@ -129,7 +130,7 @@
   function prep(file, opt) {
     opt = opt || {};
     var P = PURPOSE[opt.purpose] || PURPOSE.chat;
-    var max = +opt.maxSide || P.max, q = +opt.quality || P.q, want = opt.type || '';
+    var max = +opt.maxSide || P.max, q = +opt.quality || P.q, want = opt.type || '', alpha = 'alpha' in opt ? !!opt.alpha : !!P.alpha;
     if (!file || typeof file.slice !== 'function' || !file.size) return Promise.resolve(err('empty', '沒有選到圖片'));
     if (file.size > MAX_BYTES) return Promise.resolve(err('big', '這張圖太大了（超過 60MB），請先縮小再傳'));
     var fmt = 'unknown';
@@ -148,9 +149,9 @@
       if (r.stop) return r.stop;
       if (r.keep) return { ok: true, blob: file, w: 0, h: 0, bytes: file.size, from: fmt, type: 'image/gif', ext: 'gif' };
       var d = r.d, c;
-      try { c = draw(d, max, P.alpha ? null : '#FFFFFF'); } finally { d.done(); }
+      try { c = draw(d, max, alpha ? null : '#FFFFFF'); } finally { d.done(); }
       var type = want || 'image/jpeg', qq = q;
-      if (!want && P.alpha && fmt !== 'jpeg' && hasAlpha(c)) type = 'image/webp';
+      if (!want && alpha && fmt !== 'jpeg' && hasAlpha(c)) type = 'image/webp';
       return toBlob(c, type, qq).then(function (b) {
         // 不支援 WebP 輸出（舊 Safari 會默默給 PNG）就用 PNG
         if (type === 'image/webp' && !/webp/.test(b.type)) return toBlob(c, 'image/png');
