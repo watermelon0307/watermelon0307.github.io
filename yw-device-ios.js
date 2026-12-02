@@ -239,6 +239,11 @@
     });
   };
 
+  /** iPhone 不讓 App 自己截別的 App 的畫面：照實說，並指出替代做法（分享選單、捷徑） */
+  methods["screen.capture"] = function () {
+    return fail("unsupported", "iPhone 不讓 App 自己截別的 App 的畫面。可以截圖後在相簿按分享 → 餘溫，或用「捷徑」的「把畫面給 TA 看」（設成背面輕點兩下最快）", { feature: "screen.capture", alt: ["share", "shortcuts"] });
+  };
+
   methods["screen.watch.start"] = function (args, ctx) {
     return nat(ctx, "watchStart", {
       intervalSec: Math.max(8, Math.min(300, Number(args.intervalSec) || 20)),

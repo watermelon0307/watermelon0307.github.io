@@ -103,6 +103,12 @@ module.exports = async function (t) {
     t.eq([c.widget.level, c.widget.note], ['no', '這次安裝沒有帶這個擴充'], '小工具沒帶：做不到＋原因');
     t.eq([c['notifications.read'].level, c.usage.level, c.overlay.level], ['no', 'no', 'no'], 'iPhone 做不到的照實寫');
     t.ok(/iPhone 不讓/.test(c['notifications.read'].note), '讀通知：寫出原因');
+    D.privacy.set('notifications.read', true); D.privacy.set('usage', true); D.privacy.set('overlay', true); D.privacy.set('screen.capture', true);
+    for (const [m, re] of [['notifications.recent', /iPhone 不讓任何 App 讀別的 App 的通知/], ['usage.today', /螢幕使用時間/], ['overlay.show', /iPhone 不讓 App 浮在別的 App 上/], ['screen.capture', /分享 → 餘溫.*把畫面給 TA 看/]]) {
+      const r = await D.call(m, {});
+      t.eq([r.ok, r.code], [false, 'unsupported'], m + '：iPhone App 照實回做不到');
+      t.ok(re.test(r.text), m + '：附上原因與替代做法（' + r.text + '）');
+    }
     const info = await D.call('ios.info');
     t.eq([info.ok, info.info.group, info.info.extensions], [true, true, ['WarmthShare', 'WarmthBroadcast']], 'ios.info 帶回這次安裝的擴充');
     const old = boot(t, { bare: true });
