@@ -703,6 +703,8 @@
   }
   function dbAll(charId) { return db().then(function (d) { return new Promise(function (res) { var q = d.transaction(STN).objectStore(STN).getAll(); q.onsuccess = function () { res((q.result || []).filter(function (s) { return !charId || s.characterId === charId; }).sort(function (a, b) { return b.createdAt - a.createdAt; })); }; q.onerror = function () { res([]); }; }); }).catch(function () { return []; }); }
   function dbPut(o) { return db().then(function (d) { return new Promise(function (res, rej) { var q = d.transaction(STN, 'readwrite').objectStore(STN).put(o); q.onsuccess = function () { res(o); }; q.onerror = function () { rej(q.error); }; }); }); }
+  // 每個角色只留最近 30 首（每首一兩 MB）
+  function dbPrune(charId) { return dbAll(charId).then(function (l) { return Promise.all(l.slice(30).map(function (o) { return dbDel(o.id); })); }).catch(function () {}); }
   function dbDel(id) { return db().then(function (d) { return new Promise(function (res) { var q = d.transaction(STN, 'readwrite').objectStore(STN).delete(id); q.onsuccess = q.onerror = function () { res(); }; }); }); }
 
   // ---------- 出聲：一台播放器 ----------
@@ -892,7 +894,7 @@
       me.res = res; me.blob = wav(res.buffer); me.url = URL.createObjectURL(me.blob);
       me.state = 'play'; me.li = -2; draw(); play(0);
       dbPut({ id: 'song_' + Date.now().toString(36), characterId: me.c && me.c.id, title: me.song.title, song: me.song, mode: res.mode, source: me.source, createdAt: Date.now(), blob: me.blob })
-        .then(function (o) { me.libId = o.id; return dbAll(me.c && me.c.id); }).then(function (l) { if (S === me) me.lib = l; }).catch(function () {});
+        .then(function (o) { me.libId = o.id; return dbPrune(me.c && me.c.id); }).then(function () { return dbAll(me.c && me.c.id); }).then(function (l) { if (S === me) me.lib = l; }).catch(function () {});
     }).catch(function (e) {
       if (S !== me || me.cancel) return;
       me.state = 'error'; me.err = '這次沒有唱成功：' + (e && e.message ? e.message : '請再試一次'); draw();
@@ -992,7 +994,8 @@
   }
   /** 存進這台裝置的「TA 唱過的歌」（唱歌卡片裡看得到） */
   function keep(p) {
-    return dbPut({ id: 'song_' + Date.now().toString(36), characterId: p.character && p.character.id, title: p.song.title, song: p.song, mode: p.res.mode, source: p.source, createdAt: Date.now(), blob: p.blob });
+    return dbPut({ id: 'song_' + Date.now().toString(36), characterId: p.character && p.character.id, title: p.song.title, song: p.song, mode: p.res.mode, source: p.source, createdAt: Date.now(), blob: p.blob })
+      .then(function (o) { dbPrune(p.character && p.character.id); return o; });
   }
   /** 存進「一起聽」的私人歌單 */
   function toPlaylist(p) {
