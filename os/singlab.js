@@ -30,6 +30,9 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const reduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
   const mask = (s) => String(s == null ? '' : s).replace(/sk_[A-Za-z0-9]{6,}/g, 'sk_［已遮］');
+  // 自動測試用：把等待（429 退避、E3d 的 30 秒）縮短；平常沒有這個值
+  const TS = (() => { try { const v = +localStorage.getItem('warmth.sing.lab.testscale'); return v > 0 && v <= 1 ? v : 1; } catch (e) { return 1; } })();
+  const TL = (() => { try { const v = +localStorage.getItem('warmth.sing.lab.testlimit'); return v >= 1000 && v < 60000 ? v : 0; } catch (e) { return 0; } })();
 
   // ---------- 紀錄（localStorage）與音檔（IndexedDB） ----------
   const LS = 'warmth.sing.lab';
@@ -215,7 +218,7 @@
   async function req(x, label, op, o, limit) {
     let wait = 5000, attempt = 0;
     const t0 = Date.now();
-    limit = limit || 180000;
+    limit = TL || limit || 180000;
     for (;;) {
       attempt++;
       if (x.ac.signal.aborted) throw stop('cancelled');
@@ -234,7 +237,7 @@
       if (timedOut) throw stop('timeout', { r, min: Math.round(limit / 60000) });
       let k = classify(r);
       if (k.code === 'busy') {
-        let ms = /^\d+(\.\d+)?$/.test(r.retryAfter) ? Math.min(60, +r.retryAfter) * 1000 : wait * (0.8 + Math.random() * 0.4);
+        let ms = (/^\d+(\.\d+)?$/.test(r.retryAfter) ? Math.min(60, +r.retryAfter) * 1000 : wait * (0.8 + Math.random() * 0.4)) * TS;
         wait = Math.min(60000, wait * 2);
         if (Date.now() - t0 + ms > limit) throw stop('busy', { r, k });
         await x.countdown(ms, attempt + 1);
@@ -764,11 +767,20 @@
       x.data.sentAt = sentAt;
       x.data.cancel = { lab: r.lab || '', st: r.status, ms: Math.round(r.total || 0) };
       if (r.ok && r.blob) { x.data.cancel.tooLate = true; await keep('E3d.direct', r.blob); }
-      await x.wait(30000, '等 30 秒，讓 ElevenLabs 那邊做完，再去紀錄找');
-      const h = await req(x, '查換聲紀錄（/v1/history）', 'history', { cid: S.cast.ta, q: { source: 'STS', date_after_unix: sentAt - 5, page_size: 20 } }, 60000);
+      await x.wait(30000 * TS, '等 30 秒，讓 ElevenLabs 那邊做完，再去紀錄找');
+      // 時間窗放寬到 60 秒（手機和 ElevenLabs 的時鐘可能差幾秒），再用三件事挑：不是前面實驗已經拿到的那幾筆（回應標頭的 history-item-id）、
+      // 時間最接近送出的那一刻、扣的 credits 最接近這段長度（10 秒約 167）
+      const h = await req(x, '查換聲紀錄（/v1/history）', 'history', { cid: S.cast.ta, q: { source: 'STS', date_after_unix: sentAt - 60, page_size: 30 } }, 60000);
       const items = (h.json && Array.isArray(h.json.history)) ? h.json.history : [];
-      const mine = items.filter((it) => (+it.date_unix || 0) >= sentAt - 5).sort((a, b) => Math.abs(a.date_unix - sentAt) - Math.abs(b.date_unix - sentAt));
-      x.data.hist = { total: items.length, found: mine.length, items: mine.slice(0, 3).map((it) => ({ id: String(it.history_item_id || '').slice(0, 40), dt: (+it.date_unix || 0) - sentAt, charge: (+it.character_count_change_to || 0) - (+it.character_count_change_from || 0), model: it.model_id || '', src: it.source || '' })) };
+      const known = new Set(S.log.map((s) => s.hist).filter(Boolean));
+      const want = vcCost(Math.min(10, secOf('E3b.me', 10)));
+      const charge = (it) => (+it.character_count_change_to || 0) - (+it.character_count_change_from || 0);
+      const cand = items.filter((it) => it.history_item_id && !known.has(it.history_item_id))
+        .map((it) => ({ it, dt: (+it.date_unix || 0) - sentAt, dc: Math.abs(charge(it) - want) }))
+        .filter((c) => Math.abs(c.dt) <= 20 && c.dc <= Math.max(40, want * 0.4))
+        .sort((a, b) => (Math.abs(a.dt) + a.dc / 20) - (Math.abs(b.dt) + b.dc / 20));
+      const mine = cand.map((c) => c.it);
+      x.data.hist = { total: items.length, known: items.filter((it) => known.has(it.history_item_id)).length, found: mine.length, want, items: cand.slice(0, 3).map((c) => ({ id: String(c.it.history_item_id || '').slice(0, 40), dt: c.dt, charge: charge(c.it), model: c.it.model_id || '', src: c.it.source || '' })) };
       if (mine[0] && mine[0].history_item_id) {
         const a = await req(x, '下載那一筆（/v1/history/…/audio）', 'histaudio', { q: { id: mine[0].history_item_id } }, 60000);
         const A = asAudio(a, 2000); await keep('E3d.ta', A); mark('E3d.ta', { sec: await durOf(A) });
@@ -1446,7 +1458,7 @@
       case 'E3': return [d.off ? '降噪關 ' + fmtMs(d.off.ms) + ' ' + pc(d.off.pc) + ' ' + (d.off.path || '') : '', d.on ? '降噪開 ' + fmtMs(d.on.ms) + ' ' + pc(d.on.pc) : ''].filter(Boolean).join('；');
       case 'E3b': return [d.rec ? '錄音 ' + d.rec.sec + ' 秒・' + d.rec.rate + ' Hz・' + d.rec.how + '・峰值 ' + d.rec.peak + (d.rec.cut ? '・' + d.rec.cut : '') : '', d.ms ? '換聲 ' + fmtMs(d.ms) + '・上 ' + fmtB(d.size) + '・' + pc(d.pc) : ''].filter(Boolean).join('・');
       case 'E3c': return d.ms ? '16 kHz PCM ' + d.sec + ' 秒 ' + fmtB(d.size) + '・' + fmtMs(d.ms) + (d.vs ? '（E3b ' + fmtMs(d.vs) + '）' : '') : '';
-      case 'E3d': return d.cancel ? '取消：' + (d.cancel.tooLate ? '1 秒內就回來了' : (d.cancel.lab || d.cancel.st)) + '・紀錄共 ' + (d.hist ? d.hist.total + ' 筆、時間窗內 ' + d.hist.found + ' 筆' + (d.hist.items[0] ? '（差 ' + d.hist.items[0].dt + ' 秒、扣 ' + d.hist.items[0].charge + '、' + d.hist.items[0].model + '）' : '') : '沒查到') + '・' + (d.recovered ? '下載回來了' : '沒下載') : '';
+      case 'E3d': return d.cancel ? '取消：' + (d.cancel.tooLate ? '1 秒內就回來了' : (d.cancel.lab || d.cancel.st)) + '・紀錄（60 秒內）共 ' + (d.hist ? d.hist.total + ' 筆，其中 ' + (d.hist.known || 0) + ' 筆是前面實驗的，對得上的 ' + d.hist.found + ' 筆' + (d.hist.items[0] ? '（差 ' + d.hist.items[0].dt + ' 秒、扣 ' + d.hist.items[0].charge + '，預期約 ' + d.hist.want + '、' + d.hist.items[0].model + '）' : '') : '沒查到') + '・' + (d.recovered ? '下載回來了' : '沒下載') : '';
       case 'E4': return d.segs ? 'language_code ' + d.lang + '・' + d.chars + ' 字' + (d.same ? '・同一個聲音' : '') + '・段落 ' + d.segs.map((s) => s.who + s.t0 + '–' + s.t1).join(' ') : '';
       case 'E5': return d.used ? '用 ' + d.used + (d.detailedFail ? '（detailed 失敗：' + d.detailedFail + '）' : '') + '・逐字時間 ' + (d.words || 0) + ' 個' + (d.sample && d.sample.length ? '：' + d.sample.join(' ') : '') + (d.parts ? '・multipart ' + d.parts.join('、') : '') + (d.parseErr ? '・解析：' + d.parseErr : '') : '';
       default: return '';
