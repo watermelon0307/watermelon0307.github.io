@@ -1,0 +1,142 @@
+/* 餘溫・桌遊工坊（os/bgw.css）
+ * 方向：「製圖桌」。底是俱樂部同一張深綠絨布；工坊自己的主視覺是：
+ *   企劃＝象牙紙的企劃書（墨線平面圖、印章），規則＝綠色切割墊（格線、刻度）上釘著的紙標籤節點、黃銅細線連線，
+ *   棋盤＝胡桃木框裡的 3D 微縮模型＋紙上的 2D 平面圖，卡牌＝一排真的卡面，測試室＝一條收據紙的事件紀錄。
+ * 只加 bgw-* class；不改寫 bg.css 的 .bg-* 規則。
+ */
+.bgw-root { --bgw-mat: #1B2A23; --bgw-mat2: #22342B; --bgw-grid: rgba(185, 200, 168, .07); --bgw-grid2: rgba(185, 200, 168, .14); --bgw-ink: #2A241B; --bgw-thread: #C9AE7C; }
+
+/* ───────── 頂列 ───────── */
+.bgw-title small { display: flex; align-items: center; gap: 8px; min-width: 0; text-transform: none; letter-spacing: .06em; font: 400 11.5px/1.3 var(--bg-sans); color: var(--bg-dim); }
+.bgw-title small span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#bgw-save { flex: none; font-style: normal; display: inline-flex; align-items: center; gap: 5px; color: var(--bg-dim); }
+#bgw-save:empty { display: none; }
+#bgw-save::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--bg-sage2); }
+#bgw-save[data-s="dirty"]::before, #bgw-save[data-s="saving"]::before { background: var(--bg-brass); }
+#bgw-save[data-s="failed"] { color: var(--bg-rose); }
+#bgw-save[data-s="failed"]::before { background: var(--bg-rose); }
+.bgw-top .bg-ic:disabled { opacity: .35; cursor: default; }
+.bgw-top .bg-ic svg path { stroke-width: 1.5; }
+
+/* ───────── 共用：段落、表單、晶片 ───────── */
+.bgw-h3 { font: 600 13.5px/1.4 var(--bg-serif); letter-spacing: .16em; color: var(--bg-text); margin: 18px 0 8px; }
+.bgw-field > span { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.bgw-field > span small { font-size: 11px; letter-spacing: .04em; color: var(--bg-dim); }
+.bgw-err { font-style: normal; font-size: 12px; line-height: 1.5; color: var(--bg-rose); }
+.bgw-select { appearance: none; -webkit-appearance: none; padding-right: 36px; background-image: linear-gradient(45deg, transparent 50%, var(--bg-brass) 50%), linear-gradient(135deg, var(--bg-brass) 50%, transparent 50%); background-position: calc(100% - 19px) 21px, calc(100% - 14px) 21px; background-size: 5px 5px; background-repeat: no-repeat; background-color: rgba(10, 16, 13, .5); }
+.bgw-ta { min-height: 84px; padding: 12px 14px; resize: vertical; line-height: 1.6; }
+.bgw-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.bgw-chip { position: relative; min-height: 44px; padding: 0 14px; border-radius: 22px; display: inline-flex; align-items: center; gap: 8px; font: 500 13.5px/1 var(--bg-sans); letter-spacing: .06em; color: var(--bg-sub); box-shadow: inset 0 0 0 1px var(--bg-line2); transition: color var(--bg-t-s) var(--bg-ease), box-shadow var(--bg-t-s) var(--bg-ease), background-color var(--bg-t-s) var(--bg-ease); }
+.bgw-chip.is-on { color: var(--bg-brass2); background: rgba(201, 174, 124, .1); box-shadow: inset 0 0 0 1.5px var(--bg-brass); }
+.bgw-chip[aria-disabled="true"] { color: var(--bg-faint); box-shadow: inset 0 0 0 1px var(--bg-line); cursor: not-allowed; }
+.bgw-chip[aria-disabled="true"] .bg-tag { height: 18px; font-size: 10px; padding: 0 5px; }
+.bgw-empty-row { min-height: 0 !important; padding: 12px 2px 14px !important; }
+.bgw-empty-row span { font-size: 13px; line-height: 1.7; color: var(--bg-dim); }
+.bgw-skel { color: var(--bg-dim); font-size: 13px; }
+.bgw-notes { display: flex; flex-direction: column; gap: 10px; margin-top: 26px; }
+.bgw-notes .bg-notice > svg { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--bg-sage); }
+
+/* ───────── 企劃：象牙紙企劃書 ───────── */
+.bgw-proj { padding-top: 6px; }
+.bgw-folio { padding: 20px 20px 16px; border-radius: 4px 4px 4px 14px; transform: rotate(-.4deg); }
+.bgw-folio::before { content: ""; position: absolute; top: -7px; left: 26px; width: 74px; height: 18px; background: rgba(227, 214, 180, .55); box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transform: rotate(-3deg); }   /* 紙膠帶 */
+.bgw-eyebrow-ink { display: block; font: 500 11px/1.4 var(--bg-sans); letter-spacing: .14em; color: var(--bg-paper-sub); }
+.bgw-folio-name { margin-top: 6px; font: 600 25px/1.22 var(--bg-serif); letter-spacing: .1em; color: var(--bg-paper-ink); text-wrap: balance; overflow-wrap: anywhere; }
+.bgw-folio-blurb { margin-top: 8px; font-size: 13px; line-height: 1.75; color: var(--bg-paper-sub); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.bgw-folio-body { position: relative; display: grid; grid-template-columns: 104px 1fr; gap: 16px; align-items: center; margin-top: 16px; padding-top: 14px; border-top: 1px dashed rgba(42, 36, 27, .28); }
+.bgw-sketch { width: 104px; height: 104px; stroke: var(--bgw-ink); stroke-width: .7; fill: none; opacity: .85; }
+.bgw-sketch rect { stroke: rgba(42, 36, 27, .75); }
+.bgw-folio-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin: 0; }
+.bgw-folio-stats div { min-width: 0; }
+.bgw-folio-stats dt { font-size: 11px; letter-spacing: .12em; color: var(--bg-paper-sub); }
+.bgw-folio-stats dd { margin: 2px 0 0; font: 400 24px/1 var(--bg-latin); color: var(--bg-paper-ink); white-space: nowrap; }
+.bgw-folio-stats dd small { display: block; margin-top: 3px; font: 400 11px/1.3 var(--bg-sans); color: var(--bg-paper-sub); letter-spacing: .02em; }
+.bgw-stamp { position: absolute; right: -4px; top: 2px; padding: 4px 9px; border: 1.5px solid rgba(150, 52, 44, .72); border-radius: 3px; font: 600 12px/1 var(--bg-serif); letter-spacing: .16em; color: rgba(150, 52, 44, .82); transform: rotate(8deg); mix-blend-mode: multiply; box-shadow: inset 0 0 0 2px rgba(239, 231, 211, .8), inset 0 0 0 3px rgba(150, 52, 44, .45); }
+.bgw-stamp.is-draft { border-color: rgba(94, 85, 68, .55); color: rgba(94, 85, 68, .7); box-shadow: none; border-style: dashed; }
+.bgw-check { position: relative; z-index: 1; width: 100%; display: flex; align-items: center; gap: 10px; min-height: 48px; margin-top: 14px; padding: 8px 10px; border-radius: 8px; text-align: left; color: var(--bg-paper-ink); background: rgba(42, 36, 27, .05); box-shadow: inset 0 0 0 1px rgba(42, 36, 27, .14); }
+.bgw-check svg { flex: none; width: 18px; height: 18px; }
+.bgw-check svg:last-child { width: 16px; height: 16px; opacity: .5; }
+.bgw-check span { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.5; color: var(--bg-paper-sub); }
+.bgw-check b { color: var(--bg-paper-ink); font-weight: 600; }
+.bgw-check[data-s="ok"] svg:first-child { color: #4E6B45; }
+.bgw-check[data-s="warn"] svg:first-child { color: #7B6436; }
+.bgw-check[data-s="error"] { background: rgba(150, 52, 44, .07); box-shadow: inset 0 0 0 1px rgba(150, 52, 44, .3); }
+.bgw-check[data-s="error"] svg:first-child, .bgw-check[data-s="error"] b { color: #8E3A30; }
+.bgw-folio-foot { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.bgw-folio-foot .bg-btn { flex: 1 1 auto; }
+.bgw-folio-foot .bg-btn.is-primary { flex: 1 1 100%; }
+.bgw-ink-btn { color: var(--bg-paper-ink); background: transparent; box-shadow: inset 0 0 0 1px rgba(42, 36, 27, .3); }
+.bgw-vbadge { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; font: 400 17px/1 var(--bg-latin); color: var(--bg-brass2); box-shadow: inset 0 0 0 1px var(--bg-brass3), inset 0 0 0 4px rgba(14, 21, 18, .6), inset 0 0 0 5px rgba(142, 118, 80, .5); }
+.bgw-vlist .bg-tag { flex: none; }
+.bgw-prow { padding: 0 !important; gap: 4px !important; }
+.bgw-prow-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 2px; text-align: left; }
+.bgw-prow-ic { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 10px; color: var(--bg-brass); box-shadow: inset 0 0 0 1px var(--bg-line2); }
+.bgw-prow-ic svg { width: 20px; height: 20px; }
+.bgw-prow.is-cur .bgw-prow-ic { color: #231C12; background: linear-gradient(180deg, var(--bg-brass2), var(--bg-brass)); box-shadow: none; }
+.bgw-intro { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 18px 8px 8px; }
+.bgw-intro-art svg { width: 220px; height: 120px; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.bgw-ea-ruler path { stroke: var(--bg-brass); stroke-width: 1.2; fill: rgba(201, 174, 124, .08); }
+.bgw-ea-paper path { stroke: var(--bg-paper); stroke-width: 1.2; fill: rgba(239, 231, 211, .06); }
+.bgw-ea-pin { fill: var(--bg-rose); }
+.bgw-intro .bg-body { max-width: 320px; }
+.bgw-starters { display: flex; flex-direction: column; gap: 12px; }
+.bgw-tpl { position: relative; display: grid; grid-template-columns: 84px 1fr; gap: 14px; align-items: center; padding: 14px; border-radius: var(--bg-r2); text-align: left; background: linear-gradient(180deg, rgba(58, 44, 33, .55), rgba(43, 33, 25, .5)); box-shadow: inset 0 0 0 1px var(--bg-line2), inset 0 1px 0 var(--bg-hi), 0 16px 30px -22px rgba(0, 0, 0, .9); }
+.bgw-tpl-art { width: 84px; height: 84px; display: grid; place-items: center; border-radius: 4px; background: radial-gradient(120% 90% at 20% 0%, #F6EFDD, var(--bg-paper) 60%, #E3D8BF 100%); box-shadow: 0 6px 14px -8px rgba(0, 0, 0, .8); transform: rotate(-2deg); }
+.bgw-tpl-art .bgw-sketch { width: 70px; height: 70px; }
+.bgw-tpl-main { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.bgw-tpl-main small { font-size: 11px; letter-spacing: .14em; color: var(--bg-brass); }
+.bgw-tpl-main b { font: 600 16px/1.35 var(--bg-serif); letter-spacing: .08em; color: var(--bg-text); }
+.bgw-tpl-main > span { font-size: 12px; line-height: 1.6; color: var(--bg-dim); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.bgw-tpl-main em { font-style: normal; margin-top: 6px; font: 500 13px/1 var(--bg-sans); letter-spacing: .08em; color: var(--bg-brass2); }
+.bgw-tpl-main em::after { content: " →"; }
+.bgw-starters-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.bgw-errlist { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.bgw-errlist > li { padding: 10px 12px; border-radius: 8px; background: rgba(214, 157, 142, .06); box-shadow: inset 0 0 0 1px rgba(214, 157, 142, .25); }
+.bgw-errlist > li b { display: block; font-weight: 500; font-size: 13.5px; line-height: 1.55; color: var(--bg-text); }
+.bgw-errlist code { display: block; margin-top: 4px; font: 400 11px/1.4 var(--bg-mono); color: var(--bg-dim); overflow-wrap: anywhere; }
+.bgw-errlist.is-jump > li { padding: 0; }
+.bgw-errlist.is-jump > li[data-k="warn"] { background: rgba(201, 174, 124, .05); box-shadow: inset 0 0 0 1px var(--bg-line2); }
+.bgw-errjump { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; text-align: left; }
+.bgw-errjump > svg { flex: none; width: 18px; height: 18px; color: var(--bg-rose); }
+li[data-k="warn"] .bgw-errjump > svg:first-child { color: var(--bg-brass); }
+.bgw-errjump > svg:last-child { width: 15px; height: 15px; color: var(--bg-dim); }
+.bgw-errjump span { flex: 1; min-width: 0; }
+.bgw-errjump small { display: block; font-size: 11.5px; color: var(--bg-dim); margin-top: 2px; }
+.bgw-menu { display: flex; flex-direction: column; }
+.bgw-menu-row { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 8px 2px; border-bottom: 1px solid var(--bg-line); text-align: left; }
+.bgw-menu-row:last-child { border-bottom: 0; }
+.bgw-menu-row svg { flex: none; width: 20px; height: 20px; color: var(--bg-brass); }
+.bgw-menu-row b { display: block; font-weight: 500; }
+.bgw-menu-row small { display: block; font-size: 12px; color: var(--bg-dim); }
+.bgw-menu-row.is-danger svg, .bgw-menu-row.is-danger b { color: var(--bg-rose); }
+
+/* ───────── 2D 環形圖（棋盤分頁、測試室共用） ───────── */
+.bgw-ring { position: relative; display: grid; grid-template-columns: repeat(var(--cols), 1fr); grid-template-rows: repeat(var(--rows), auto); gap: 3px; padding: 10px; border-radius: 6px;
+  background:
+    linear-gradient(var(--bgw-grid) 1px, transparent 1px) 0 0 / 12px 12px,
+    linear-gradient(90deg, var(--bgw-grid) 1px, transparent 1px) 0 0 / 12px 12px,
+    linear-gradient(180deg, var(--bgw-mat2), var(--bgw-mat));
+  box-shadow: inset 0 0 0 1px var(--bg-line), inset 0 1px 0 var(--bg-hi), 0 18px 34px -22px rgba(0, 0, 0, .9); }
+.bgw-cell { position: relative; aspect-ratio: 1; min-width: 0; display: grid; place-items: center; border-radius: 4px; color: var(--bg-text); background: linear-gradient(180deg, rgba(239, 231, 211, .13), rgba(239, 231, 211, .06)); box-shadow: inset 0 0 0 1px rgba(239, 231, 211, .14); overflow: hidden; transition: box-shadow var(--bg-t-s) var(--bg-ease), background-color var(--bg-t-s) var(--bg-ease); }
+.bgw-cell::after { content: ""; position: absolute; inset: -1.5px; border-radius: 5px; }   /* 觸控區連到格子之間的縫 */
+.bgw-cell b { position: relative; font: 600 12.5px/1 var(--bg-serif); letter-spacing: 0; color: var(--bg-sub); }
+.bgw-cell-band { position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--d); opacity: .9; }
+.bgw-cell em { position: absolute; right: 2px; bottom: 1px; font: 400 10.5px/1 var(--bg-latin); font-style: normal; color: var(--bg-brass2); }
+.bgw-cell[data-type="START"] { background: linear-gradient(180deg, rgba(227, 204, 154, .3), rgba(201, 174, 124, .14)); }
+.bgw-cell[data-type="START"] b, .bgw-cell[data-type="PORTAL"] b { color: var(--bg-brass2); }
+.bgw-cell[data-type="EVENT"] b, .bgw-cell[data-type="CHEST"] b { color: var(--bg-sage); }
+.bgw-cell.is-owned { box-shadow: inset 0 0 0 1.5px var(--o), inset 0 0 12px -2px var(--o); }
+.bgw-cell.is-sel { background: rgba(227, 204, 154, .28); box-shadow: inset 0 0 0 2px var(--bg-brass2), 0 0 14px rgba(227, 204, 154, .45); z-index: 1; }
+.bgw-cell.is-sel b { color: var(--bg-text); }
+.bgw-cell.has-mark::before { content: ""; position: absolute; left: 3px; bottom: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--bg-rose); }
+.bgw-cell-pcs { position: absolute; left: 2px; bottom: 2px; display: flex; gap: 1px; }
+.bgw-cell-pcs i { width: 7px; height: 7px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(14, 21, 18, .8); }
+.bgw-ring-center { min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; padding: 6px; }
+
+@media (hover: hover) and (pointer: fine) {
+  .bgw-cell:hover { background: rgba(239, 231, 211, .18); }
+  .bgw-chip:not([aria-disabled="true"]):hover { color: var(--bg-text); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bgw-folio { transform: none; }
+}
