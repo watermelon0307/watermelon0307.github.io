@@ -156,6 +156,9 @@
     return { steps: steps, bye: bye(end), reason: o.night ? 'asleep' : 'idle' };
   }
   var BYE = { idle: ['那我先掛囉，想聊了隨時再打給我。', '你好像在忙，我先掛了，回來再叫我。'], asleep: ['睡著了嗎？晚安，我先掛了。', '晚安……明天再聊。'] };
+  // 示範模式（沒有接 AI）安靜時說的話：現成的幾句，不問「你還在嗎」
+  var IDLE_LINES = { 1: ['……我在喔。', '好安靜。沒關係，我在。'], 3: ['在忙嗎？不急，我等你。', '不說話也可以，我陪著。'], 5: ['我在這裡，你慢慢來。', '不用回我，我在。'], night: ['……我在。', '睏了就睡，我在。'] };
+  function idleLine(minute, night, pick) { var a = night ? IDLE_LINES.night : IDLE_LINES[minute <= 1 ? 1 : minute <= 3 ? 3 : 5]; return a[Math.floor((pick || Math.random)() * a.length) % a.length]; }
   function byeLine(reason, pick) { var a = BYE[reason] || BYE.idle; return a[Math.floor((pick || Math.random)() * a.length) % a.length]; }
 
   // ───────── 回答慢時先應一聲（Earshot server/fillers.js）─────────
@@ -206,7 +209,7 @@
     QUICK_PAUSE_MS: QUICK_PAUSE_MS, PATIENT_PAUSE_MS: PATIENT_PAUSE_MS, PATIENT_GIVE_UP_MS: PATIENT_GIVE_UP_MS,
     segmentPause: segmentPause, hasSpeech: hasSpeech,
     tagStyle: tagStyle, display: display, forTts: forTts, filter: filter, strip: strip,
-    GRACE_MS: GRACE_MS, idlePlan: idlePlan, idleSound: idleSound, askedToWait: askedToWait, isNight: isNight, byeLine: byeLine,
+    GRACE_MS: GRACE_MS, idlePlan: idlePlan, idleSound: idleSound, askedToWait: askedToWait, isNight: isNight, byeLine: byeLine, idleLine: idleLine,
     fillerLines: fillerLines,
     callRules: callRules, MAYBE_UNFINISHED: MAYBE_UNFINISHED, idleNote: idleNote, byeNote: byeNote,
     steps: { day: DAY_STEPS, night: NIGHT_STEPS, calmDay: CALM_DAY, calmNight: CALM_NIGHT }

@@ -194,7 +194,7 @@
     idbReq("readonly", (st) => st.getAllKeys()).then((ks) => { (ks || []).forEach((k) => { if (String(k).indexOf(id + "|") === 0 && String(k).indexOf(key + "|") !== 0) idbReq("readwrite", (st) => st.delete(k)); }); });
   }
   function hum(my) {
-    if (my !== S.turnNo || F.playing || !F.items.length || !opt.hum() || cur || S.userVoice || S.gate || S.held || S.leaving) return false;
+    if (my !== S.turnNo || F.playing || !F.items.length || !opt.hum() || (cur && !cur.done) || S.userVoice || S.gate || S.held || S.leaving) return false;   // cur 播完了還會留著，要看 done
     const now = performance.now();
     if (F.at && now - F.at < HUM_SPACING_MS) return false;
     const pool = F.items.filter((x, i) => i !== F.last), f = pool[Math.floor(Math.random() * pool.length)] || F.items[0];
