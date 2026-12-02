@@ -32,7 +32,8 @@
     // 舊版（沒有 when）：用哪一種辨識照舊（預設離線）；什麼時候讀看 main 的「warmth.ocr.auto」，沒有就用預設
     var mode = o.mode === 'need' ? 'auto' : MODES.indexOf(o.mode) >= 0 ? o.mode : 'local';
     var when = WHENS.indexOf(o.when) >= 0 ? o.when : o.mode === 'need' ? 'need' : legacyAuto() ? 'all' : DEFAULT_WHEN;
-    return { v: 2, when: when, mode: mode, key: String(o.key || '').trim(), engine: o.engine === 'gemini' || o.engine === 'vision' ? o.engine : '', model: String(o.model || ''), local: o.local !== false, server: String(o.server || '').trim() };
+    // modeAuto：選「需要時」「每張都讀」時，從離線辨識自動換成「自動」；改回「只在我按的時候讀」會換回離線（她自己選過辨識方式就不動）
+    return { v: 2, when: when, mode: mode, modeAuto: o.modeAuto === 1 && mode === 'auto' ? 1 : 0, key: String(o.key || '').trim(), engine: o.engine === 'gemini' || o.engine === 'vision' ? o.engine : '', model: String(o.model || ''), local: o.local !== false, server: String(o.server || '').trim() };
   }
   function legacyAuto() { try { return localStorage.getItem('warmth.ocr.auto') === '1'; } catch (e) { return false; } }
   /** main 的介面：自動讀字開了沒（when 不是 tap）；setAuto(true) ＝每張都讀、false ＝只在按的時候 */
@@ -45,11 +46,15 @@
       if ('engine' in p) c.engine = p.engine || '';
       if ('model' in p) c.model = p.model || '';
       if ('local' in p) c.local = p.local !== false;
-      if ('mode' in p && p.mode === 'need') { c.when = 'need'; if (c.mode === 'local') c.mode = 'auto'; }   // 舊的寫法：mode 'need'＝需要時讀
-      else if ('mode' in p && MODES.indexOf(p.mode) >= 0) c.mode = p.mode;
+      if ('mode' in p && p.mode === 'need') { c.when = 'need'; if (c.mode === 'local') { c.mode = 'auto'; c.modeAuto = 1; } }   // 舊的寫法：mode 'need'＝需要時讀
+      else if ('mode' in p && MODES.indexOf(p.mode) >= 0) { c.mode = p.mode; c.modeAuto = 0; }   // 她自己選的辨識方式：之後換「什麼時候讀」都不動它
       if ('when' in p && WHENS.indexOf(p.when) >= 0) {
         c.when = p.when;
-        if (c.when !== 'tap' && c.mode === 'local' && !('mode' in p)) c.mode = 'auto';   // 自動讀不會偷偷用離線辨識，改回自動
+        if (!('mode' in p)) {
+          // 自動讀不用離線辨識（要下載、很慢），所以從離線換成「自動」；改回「只在我按的時候讀」就換回離線，按的時候照舊不出這台裝置
+          if (c.when !== 'tap' && c.mode === 'local') { c.mode = 'auto'; c.modeAuto = 1; }
+          else if (c.when === 'tap' && c.modeAuto && c.mode === 'auto') { c.mode = 'local'; c.modeAuto = 0; }
+        }
         try { localStorage.setItem('warmth.ocr.auto', c.when === 'tap' ? '0' : '1'); } catch (e) { /* 略過 */ }   // 跟 main 的記號一致
       }
       if ('server' in p) c.server = String(p.server || '').trim();
@@ -321,6 +326,7 @@
         return w.recognize(canvas).then(function (r) {
           tessIdle = setTimeout(function () { var x = tess; tess = null; Promise.resolve(x).then(function (y) { try { y.terminate(); } catch (e) { /* 略過 */ } }); }, 90000);
           var d = (r && r.data) || {};
+          try { localStorage.setItem('warmth.ocr.tess', '1'); } catch (e) { /* 略過 */ }   // 辨識資料已經在瀏覽器裡（下次不用再提醒要下載）
           var conf = typeof d.confidence === 'number' ? d.confidence : 60;
           var t = String(d.text || '');
           return conf < 35 ? '' : t;   // 太沒把握的多半是雜訊
@@ -450,6 +456,8 @@
     auto: auto,
     setAuto: setAuto,
     nativeReady: function () { return !!nativeOcr(); },
+    /** 離線辨識的資料下載過沒（下載過就不用再說「第一次要下載」） */
+    localWarm: function () { try { return localStorage.getItem('warmth.ocr.tess') === '1'; } catch (e) { return false; } },
     DEFAULT_WHEN: DEFAULT_WHEN,
     /** 後端現在能不能用：Promise<{ state: ok｜nokey｜missing｜down｜auth｜off, engine }> */
     serverStatus: serverStatus,

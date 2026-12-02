@@ -175,7 +175,27 @@
       data.voice = r[2];
       data.policy = (r[3] && r[3].note) || '';
       renderMain();
+      visMigrate();
     });
+  }
+  // 自己填模型的服務（中轉站、開源與聚合）：以前的版本一律存成「看不懂圖片」，也沒有實測過。
+  // 打開這頁時，對還沒決定過的那幾個在背景用兩張純色圖實測一次，結果存回去（之後她自己切、或測試連線，都算決定過）
+  var VIS_KEY = 'warmth.vis.chk', visTried = {};
+  function visMarks() { try { var o = JSON.parse(localStorage.getItem(VIS_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+  function visMark(id) { if (!id) return; var o = visMarks(); o[id] = Date.now(); try { localStorage.setItem(VIS_KEY, JSON.stringify(o)); } catch (e) { /* 略過 */ } }
+  function visMigrate() {
+    var M = visMarks(), todo = data.list.filter(function (sv) {
+      return sv && sv.id && !sv.fromEnv && sv.vision === false && !M[sv.id] && !visTried[sv.id] && !catOfSaved(sv).p.groups;
+    });
+    if (!todo.length) return;
+    var sv = todo[0];
+    visTried[sv.id] = 1;
+    api('/api/providers/test-vision', { body: { id: sv.id } }).then(function (v) {
+      if (!v || !v.ok || typeof v.vision !== 'boolean') return;   // 這次測不了（沒網路、金鑰錯）：下次打開這頁再試
+      visMark(sv.id);
+      if (v.vision) { bump(); return load(); }
+      visMigrate();
+    }).catch(function () { /* 下次再試 */ });
   }
   function catOfSaved(sv) {
     var pre = sv.preset || '', b = sv.baseUrl || '';
@@ -266,15 +286,15 @@
     } else h += '<div class="gc empty">讀不到聲音設定。</div>';
     // 圖片文字辨識（OCR）：什麼時候讀（預設只在按的時候：她的模型自己看得懂圖）＋用哪一種辨識（進階：後端的金鑰在 Supabase，瀏覽器拿不到）
     var OC = window.WarmthOCR, oc = OC ? OC.config() : { key: '', mode: 'local', when: 'tap' };
-    var OCM = [['auto', '自動', '建議'], ['server', '只用後端', ''], ['key', '這台裝置的金鑰', ''], ['local', '離線辨識', '較慢']];
+    var OCM = [['auto', '自動', ''], ['server', '只用後端', ''], ['key', '這台裝置的金鑰', ''], ['local', '離線辨識', '不出這台裝置']];
     h += sec('圖片文字辨識', 'OCR');
-    h += '<div class="gc form"><p class="note" style="margin:0 2px 12px">把照片和表情包上的字讀出來：TA 的模型自己看得懂圖；要讀字時按「讀出圖片文字」，或在下面改成自動讀（上傳的表情包會用讀到的字取名）。</p>' +
+    h += '<div class="gc form"><p class="note" style="margin:0 2px 12px">把照片和表情包上的字抄出來。TA 的模型看得懂圖時，照片直接給它看，不用等讀字。</p>' +
       '<div class="oc-srv" id="oc-srv" aria-live="polite"><i class="d"></i><span><b>後端辨識</b><small>檢查中…</small></span></div>' +
       '<h3 class="oc-h" id="oc-when-t">什麼時候讀</h3><div class="oc-when" role="radiogroup" aria-labelledby="oc-when-t">' + OCW.map(function (x) {
         var on = oc.when === x[0];
         return '<button type="button" role="radio" data-act="oc-when" data-v="' + x[0] + '" aria-checked="' + on + '" tabindex="' + (on ? 0 : -1) + '"><i aria-hidden="true"></i><span><b>' + esc(x[1]) + '</b><small>' + esc(x[2]) + '</small></span></button>';
       }).join('') + '</div>' +
-      '<p class="note" id="oc-when-note" style="margin:10px 2px 0">' + esc(ocWhenNote(oc.when)) + '</p>' +
+      '<p class="note" id="oc-when-note" style="margin:10px 2px 0">' + esc(ocWhenNote(oc.when, oc)) + '</p>' +
       '<details class="adv"><summary>進階：用哪一種辨識</summary>' +
       '<div class="chips" role="radiogroup" aria-label="用哪一種辨識" style="margin:6px 0 4px">' + OCM.map(function (x) {
         return '<button type="button" class="chip" role="radio" data-act="oc-mode" data-v="' + x[0] + '" aria-pressed="' + (oc.mode === x[0]) + '" aria-checked="' + (oc.mode === x[0]) + '">' + esc(x[1]) + (x[2] ? '<i>' + esc(x[2]) + '</i>' : '') + '</button>';
@@ -287,10 +307,17 @@
     m.innerHTML = h;
     paintOcrServer();
   }
-  var OCW = [['tap', '只在我按的時候讀', '按「讀出圖片文字」才讀；照片直接給 TA 的模型看'], ['need', '需要時自動讀', 'TA 的模型看不到圖、上傳表情包時才讀'], ['all', '每張都讀', '你傳的每張照片、上傳的表情包都讀一次']];
-  function ocWhenNote(w) {
-    return w === 'tap' ? '照片不會自動送去讀字。按「讀出圖片文字」時，照「用哪一種辨識」的順序讀。'
-      : '自動讀字會把照片經過餘溫的 Supabase 函式送到 Google（Vision 或 Gemini）；要先登入餘溫。Gemini 的免費層金鑰，內容可能被 Google 拿去改進產品，私人照片建議用付費層。';
+  var OCW = [['tap', '只在我按的時候讀', '按「讀出圖片文字」才讀'], ['need', '需要時自動讀', 'TA 的模型看不到圖、上傳表情包時才讀'], ['all', '每張都讀', '你傳的每張照片、上傳的表情包都讀一次']];
+  // 「什麼時候讀」下面那一行：照「用哪一種辨識」講照片實際送去哪裡
+  function ocWhenNote(w, c) {
+    if (w === 'tap') return '照片不會自動送去讀字。';
+    c = c || {};
+    var OC = window.WarmthOCR, nat = OC && OC.nativeReady && OC.nativeReady(), free = 'Gemini 的免費層金鑰，內容可能被 Google 拿去改進產品，私人照片建議用付費層。';
+    var head = nat ? '先用這台裝置內建的讀字（不出手機）；不能用時，' : '';
+    if (c.mode === 'local') return nat ? '只用這台裝置內建的讀字（不出手機）。' : '離線辨識不會自動讀。要自動讀，請在下面的進階改成「自動」。';
+    if (c.mode === 'key') return head + (c.key ? '會用這台裝置的 Google 金鑰，直接把照片送到 Google（Vision 或 Gemini），不經過餘溫。' + free : '要先在下面貼這台裝置的 Google 金鑰才會自動讀。');
+    if (c.server) return head + '會把照片送到你填的自建後端' + (c.mode === 'auto' && c.key ? '；連不到時改用這台裝置的 Google 金鑰直接送到 Google。' : '。');
+    return head + '會把照片經過餘溫的 Supabase 函式送到 Google（Vision 或 Gemini）；要先登入餘溫。' + (c.mode === 'auto' && c.key ? '後端不能用時，改用這台裝置的 Google 金鑰直接送。' : '') + free;
   }
   function ocModeNote(m) {
     return m === 'server' ? '只用後端：後端不能用時會直接告訴你原因。'
@@ -518,11 +545,16 @@
     if (ed.vis && ed.vis.by === 'guess') ed.vis.on = VISION_RE.test(ed.model || '');
   }
   // 「看得懂圖片」：猜的、實測的、她自己切的，各有一句話
+  // 看不到圖時，照片實際上會送出什麼（讀字設定允許自動讀、而且有馬上能用的辨識，才有圖上的字）
+  function blindTail() {
+    var O = window.WarmthOCR, ocr = !!O && O.ready && O.ready('novision');
+    return ocr ? '照片會改送你寫的話和圖上的字' : '照片只會送出你寫的話';
+  }
   function visNote() {
     var v = ed && ed.vis;
     if (!v) return '';
     if (ed.visBusy) return '實測中：給它看兩張純色圖，請它說顏色…';
-    if (v.by === 'test') return v.on ? '實測過：兩種顏色都答對，照片會直接給它看' : '實測過：認不出顏色。這個模型（或中轉站）看不到圖，照片會改用說明和讀到的字';
+    if (v.by === 'test') return v.on ? '實測過：兩種顏色都答對，照片會直接給它看' : '實測過：認不出顏色，' + blindTail();
     if (v.by === 'testfail') return '這次沒辦法實測' + (v.err ? '（' + String(v.err).slice(0, 40) + '）' : '') + '，先照模型名稱判斷';
     if (v.by === 'guess') return (v.on ? '照模型名稱猜：看得懂' : '照模型名稱猜：只看得懂文字') + '。測試連線時會用兩張純色圖實測';
     return '測試連線時會用兩張純色圖實測';
@@ -587,7 +619,12 @@
       b.vision = ed.p.groups ? !!(m && m.vision) : !!ed.vis.on;
       b.tools = !(e && e.local);
       b.makeDefault = ed.makeDef;
+      var visBy = ed.vis && ed.vis.by, custom = !ed.p.groups;
       return api('/api/providers', { body: b }).then(function (res) {
+        if (res && res.id && custom) {
+          visMark(res.id);
+          if (b.vision && (visBy === 'user' || visBy === 'test')) api('/api/providers/' + encodeURIComponent(res.id) + '/vision-ok', { body: {} }).catch(function () { /* 清不掉就等 7 天自己失效 */ });
+        }
         if (ed.makeDef && res && res.id && res.defaultId !== res.id) return api('/api/providers/' + encodeURIComponent(res.id) + '/default', { body: {} });
         return res;
       }).then(function () {
@@ -625,7 +662,7 @@
         box.insertAdjacentHTML('beforeend', '<div class="result wait vis-r">實測看不看得懂圖片…</div>');
         return api('/api/providers/test-vision', { body: { id: id } }).then(function (v) {
           var el = box.querySelector('.vis-r'); if (!el) return;
-          if (v && v.ok && typeof v.vision === 'boolean') { el.className = 'result ' + (v.vision ? 'ok' : 'bad') + ' vis-r'; el.textContent = v.vision ? '看得懂圖片：兩種顏色都答對' : '看不到圖片：認不出顏色，照片會改用說明和讀到的字'; bump(); load(); }
+          if (v && v.ok && typeof v.vision === 'boolean') { el.className = 'result ' + (v.vision ? 'ok' : 'bad') + ' vis-r'; el.textContent = v.vision ? '看得懂圖片：兩種顏色都答對' : '看不到圖片：認不出顏色，' + blindTail(); visMark(id); bump(); load(); }
           else { el.className = 'result bad vis-r'; el.textContent = '這次沒辦法實測看圖' + (v && v.error ? '：' + String(v.error).slice(0, 60) : ''); }
         });
       }).catch(function (er) { box.innerHTML = resultHtml({ ok: false, error: { message: er.message } }); });
@@ -664,6 +701,7 @@
       OCm.setConfig({ mode: v });
       Array.prototype.forEach.call(document.querySelectorAll('[data-act=oc-mode]'), function (x) { var on = x.getAttribute('data-v') === v; x.setAttribute('aria-pressed', String(on)); x.setAttribute('aria-checked', String(on)); });
       var nt = $('#oc-mode-note'); if (nt) nt.textContent = ocModeNote(v);
+      var wn = $('#oc-when-note'), cw = OCm.config(); if (wn) wn.textContent = ocWhenNote(cw.when, cw);
     }
     else if (a === 'oc-save' || a === 'oc-test') {
       var OCR = window.WarmthOCR, resO = $('#oc-res');
@@ -672,7 +710,7 @@
       if (kv && !/^AIza[0-9A-Za-z_\-]{20,}$/.test(kv)) { resO.innerHTML = '<div class="result bad">這看起來不像 Google 的 API Key（應該是 AIza 開頭）</div>'; return; }
       var uv = String(($('#oc-url') || {}).value || '').trim().replace(/\/$/, '');
       if (uv && !/^https?:\/\//i.test(uv)) { resO.innerHTML = '<div class="result bad">自建後端網址要以 http(s):// 開頭</div>'; return; }
-      OCR.setConfig({ key: kv, server: uv });
+      var cs = OCR.setConfig({ key: kv, server: uv }), wn2 = $('#oc-when-note'); if (wn2) wn2.textContent = ocWhenNote(cs.when, cs);
       if (a === 'oc-save') { resO.innerHTML = '<div class="result ok">' + (kv ? '已儲存：後端不能用時，這台裝置會用這把金鑰讀字' : '已儲存（沒有這台裝置的金鑰：後端不能用時改用離線辨識）') + '</div>'; return; }
       resO.innerHTML = resultHtml('wait');
       OCR.test().then(function (r) {
@@ -697,8 +735,8 @@
     if (!OCw || ['all', 'need', 'tap'].indexOf(v) < 0) return;
     var c = OCw.setConfig({ when: v });
     Array.prototype.forEach.call(document.querySelectorAll('[data-act=oc-when]'), function (x) { var on = x.getAttribute('data-v') === v; x.setAttribute('aria-checked', String(on)); x.tabIndex = on ? 0 : -1; if (on && focus) x.focus(); });
-    var nt = $('#oc-when-note'); if (nt) nt.textContent = ocWhenNote(v);
-    // 自動讀字不會用離線辨識：原本選離線的，換回自動（跟 ocr.js 的 setConfig 一致）
+    var nt = $('#oc-when-note'); if (nt) nt.textContent = ocWhenNote(v, c);
+    // 自動讀字不用離線辨識：原本是離線的換成自動；改回「只在我按的時候讀」再換回離線（跟 ocr.js 的 setConfig 一致）
     Array.prototype.forEach.call(document.querySelectorAll('[data-act=oc-mode]'), function (x) { var on = x.getAttribute('data-v') === c.mode; x.setAttribute('aria-pressed', String(on)); x.setAttribute('aria-checked', String(on)); });
     var mn = $('#oc-mode-note'); if (mn) mn.textContent = ocModeNote(c.mode);
   }

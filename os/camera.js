@@ -412,8 +412,11 @@
   function sendSheet(s) {
     if (needServer(s)) return;
     openSheet('<h2 id="cm-sh-title">傳給誰</h2><p>照片會出現在你們的聊天裡，TA 看得到照片時會回你。</p>' +
-      '<label class="cm-say"><span class="sr">想說的話</span><input id="cm-say" maxlength="300" autocomplete="off" enterkeyhint="send" placeholder="想說的話（可以不填）"></label>' +
+      '<label class="cm-say"><span class="sr">想說的話</span><input id="cm-say" maxlength="300" autocomplete="off" enterkeyhint="done" placeholder="想說的話（可以不填）"></label>' +
       '<div class="cm-who" id="cm-who"><span style="grid-column:1/-1;color:#A3B0D4;font-size:13px">讀取聊天…</span></div>');
+    // 鍵盤的「完成」：收起鍵盤，接著點下面的頭像傳出去（還沒選人，所以不叫「傳送」）
+    var say0 = $('#cm-say');
+    if (say0) say0.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); say0.blur(); } });
     Promise.all([api('/api/conversations'), api('/api/characters').catch(function () { return []; })]).then(function (rs) {
       var conv = (rs[0] || []).filter(function (c) { return c && c.type === 'direct' && c.members && c.members.length; });
       var chars = {}; (rs[1] || []).forEach(function (c) { if (c && c.id) chars[c.id] = c; });
