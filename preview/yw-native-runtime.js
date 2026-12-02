@@ -11,6 +11,9 @@
   document.documentElement.classList.add("yw-native-app", `yw-native-${platform}`);
   document.documentElement.dataset.nativePlatform = platform;
 
+  // 已經是 App 了：外殼的「加入主畫面」小卡不要出現（warmth-os.js 看 warmth.install.hint 有值就不提示）
+  try { if (!localStorage.getItem("warmth.install.hint")) localStorage.setItem("warmth.install.hint", "done"); } catch { /* 存不了就算了 */ }
+
   // 深色畫面配淺色狀態列字（SystemBars 是 Capacitor 8 內建的）
   try { capacitor.Plugins?.SystemBars?.setStyle?.({ style: "DARK" })?.catch?.(() => {}); } catch { /* 舊版沒有就算了 */ }
 
