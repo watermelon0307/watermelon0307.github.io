@@ -57,20 +57,64 @@
   function code(ch) { var n = of(ch); return n ? n.code : undefined; }
 
   // ---------- 標記 ----------
-  var MARK = /\[\[\s*(?:zh(?![a-z])|中文|字幕)\s*(?:text\s*=|[:：=])?\s*([^\]]*?)\s*\]\]/gi;
-  var OPEN = /\[\[\s*(?:zh(?![a-z])|中文|字幕)\s*(?:text\s*=|[:：=])?\s*([^\]]*)$/i;
+  // 語言碼可以是 zh、zh-TW、zh-Hant；字幕裡可以有單一個 ]（例如「他說[笑]了」），但不跨行、不吃進下一個 [[
+  var ZH = '(?:zh(?:-[A-Za-z]{2,4})?(?![a-z])|中文|字幕)\\s*(?:text\\s*=|[:：=])?\\s*';
+  var MARK = new RegExp('\\[\\[\\s*' + ZH + '((?:(?!\\]\\]|\\[\\[)[^\\n])*?)\\s*\\]\\]', 'gi');
+  var MARKS = new RegExp('[ \\t]*' + MARK.source, 'gi');
+  var OPEN = new RegExp('\\[\\[\\s*' + ZH + '([^\\n]*)', 'i');          // 沒有關起來的 [[zh（串流被截斷）：只算到這一行結尾
+  var OPENG = new RegExp(OPEN.source, 'gi');
+  var HAN = /[㐀-鿿]/;
   function has(t) { MARK.lastIndex = 0; var r = MARK.test(String(t || '')); MARK.lastIndex = 0; return r || OPEN.test(String(t || '')); }
   function tidy(t) { return String(t || '').replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n[ \t]+/g, '\n').trim(); }
-  function unq(z) { return String(z || '').trim().replace(/^[「『"“]+|[」』"”]+$/g, '').trim(); }
-  /** 把一段文字裡的字幕標記拆出來：{ text: 原文, sub: 字幕（好幾個就接起來） } */
-  function cut(t) {
+  var PAIR = { '「': '」', '『': '』', '"': '"', '“': '”' };
+  /** 去掉字幕頭尾成對的引號（「好」他說 這種不成對的不動） */
+  function unq(z) {
+    z = String(z || '').trim();
+    var c = z.charAt(0), e = PAIR[c];
+    if (e && z.length > 1 && z.charAt(z.length - 1) === e && z.slice(1, -1).indexOf(c) < 0 && z.slice(1, -1).indexOf(e) < 0) z = z.slice(1, -1).trim();
+    return z;
+  }
+  /** 這段括號裡的字像不像給這個語言的中文字幕（日文的「（笑）」「（苦笑）」不算） */
+  function zhLike(inner, n) {
+    inner = String(inner || '').trim();
+    if (!n || !n.test || !inner || !HAN.test(inner) || n.test.test(inner)) return false;
+    if (n.code === 'ja') return /[，的嗎呢這們吧啊喔嗯沒誰]/.test(inner) || inner.length >= 6;
+    return true;
+  }
+  /** 同一行最後用括號附的中文：「응, 방금 들어왔어요. (嗯，剛到家。)」→ ['응, 방금 들어왔어요.', '嗯，剛到家。'] */
+  function tailSub(s, n) {
+    if (!n || !n.test) return null;
+    var m = /[（(]([^（）()\n]{1,300})[)）]\s*$/.exec(s);
+    if (!m) return null;
+    var before = s.slice(0, m.index).trim();
+    if (!before || !n.test.test(before) || !zhLike(m[1], n)) return null;
+    return [before, m[1].trim()];
+  }
+  /** who：角色、of() 的結果、或帶 ctx／sender 的東西（IRA）；拿來判斷「同一行括號中文」 */
+  function langOf(who) {
+    if (!who) return null;
+    if (who.code && who.name && 'test' in who) return who;
+    if (who.ctx && who.sender) { if (who.ywN === undefined) who.ywN = of(rowChar(who.ctx, who.sender)) || null; return who.ywN; }
+    return of(who);
+  }
+  /** 把一段文字裡的字幕標記拆出來：{ text: 原文, sub: 字幕（好幾個就接起來） }。給 who 時，同一行最後的括號中文也當字幕 */
+  function cut(t, who) {
     var s = String(t == null ? '' : t), subs = [];
     s = s.replace(MARK, function (m, z) { z = unq(z); if (z) subs.push(z); return ' '; });
-    var o = s.match(OPEN);                               // 串流被截斷：[[zh 沒有關起來
-    if (o) { var z = unq(o[1]); if (z) subs.push(z); s = s.slice(0, o.index); }
+    s = s.replace(OPENG, function (m, z) { z = unq(z); if (z) subs.push(z); return ''; });   // 串流被截斷：[[zh 沒有關起來
+    if (!subs.length && who && /[)）]\s*$/.test(s)) {
+      var b = tailSub(tidy(s), langOf(who));
+      if (b) { s = b[0]; subs.push(b[1]); }
+    }
     return { text: tidy(s), sub: subs.join(' ').replace(/\s+/g, ' ').trim() };
   }
   function strip(t) { return cut(t).text; }
+  /** 小說／面對面這類整段文字：字幕標記換成緊跟在原文後面的（中文），不要刪掉 */
+  function inline(t) {
+    return String(t == null ? '' : t).replace(MARKS, function (m, z) { z = unq(z); return z ? '（' + z + '）' : ''; }).replace(OPENG, '');
+  }
+  /** 只給畫面看的一段話（例如舊畫面的看手機回覆）：原文（中文） */
+  function show(t) { var c = cut(t); return c.sub ? (c.text ? c.text + '（' + c.sub + '）' : c.sub) : c.text || String(t || ''); }
 
   // ---------- 提示詞 ----------
   function ex(n, k) { var e = n.ex[k || 0]; return e[0] + ' [[zh ' + e[1] + ']]'; }
@@ -89,7 +133,7 @@
     if (mode === 'prose') {
       return head +
         '- ' + nm + '說出口的對白只用' + L + '；旁白、動作、神情的描寫用台灣繁體中文。\n' +
-        '- 每一句' + L + '對白後面緊接著用全形括號附上中文意思，例如：「' + n.ex[0][0] + '」（' + n.ex[0][1] + '）\n' +
+        '- 對白寫在「」裡，中文意思放在同一個「」裡面、緊接在' + L + '後面，用全形括號，例如：「' + n.ex[0][0] + '（' + n.ex[0][1] + '）」——這樣跟寫在「」外面的動作括號分得開。\n' +
         '- 對方用中文跟你說話，你聽得懂。';
     }
     if (mode === 'post') {
@@ -138,10 +182,41 @@
   }
   function parse(x, d) { if (x && typeof x === 'object') return x; try { var v = JSON.parse(x); return v && typeof v === 'object' ? v : d; } catch (er) { return d; } }
   /** Et 開頭：內容裡有字幕標記就拆開；整行只有字幕（模型把字幕另起一行）就補到同一個人上一則訊息 */
-  var keep = { pa: null, ea: null };   // 路由（重試）那裡拿不到後端的 pa／ea：存訊息時記下來
+  var keep = { pa: null, ea: null };   // 路由（重試）那裡拿不到後端的 pa／ea：開機（mig）和存訊息時記下來
+  function bind(pa, ea) { if (pa) { keep.pa = pa; keep.ea = ea; } }
+  /** 這個對話是不是「一行一泡泡」的聊天（私聊的閒聊模式、群組）：小說／面對面不算 */
+  function chatConv(e, cid) {
+    try {
+      var cv = e.db.get('SELECT type, settings FROM conversations WHERE id = ?', cid);
+      if (!cv || cv.type === 'story') return false;
+      return cv.type !== 'direct' || (parse(cv.settings, {}).mode || 'chat') === 'chat';
+    } catch (er) { return false; }
+  }
+  /** 通話紀錄（kind call 的 meta.transcript）：每句拆成原文 text＋字幕 sub，不留原始標記 */
+  function callRec(A) {
+    var t = A.meta && A.meta.transcript;
+    if (!Array.isArray(t) || !t.some(function (x) { return x && typeof x.text === 'string' && has(x.text); })) return A;
+    return Object.assign({}, A, { meta: Object.assign({}, A.meta, { transcript: t.map(function (x) {
+      if (!x || typeof x.text !== 'string' || !has(x.text)) return x;
+      var c = cut(x.text), o = Object.assign({}, x, { text: c.text });
+      if (c.sub) o.sub = c.sub;
+      return o;
+    }) }) });
+  }
   function et0(e, A, pa, ea) {
-    if (pa) { keep.pa = pa; keep.ea = ea; }
-    if (!A || typeof A.content !== 'string' || A.sender === 'user' || A.sender === 'system' || !has(A.content)) return A;
+    bind(pa, ea);
+    if (!A) return A;
+    if (A.kind === 'call') return callRec(A);
+    if (typeof A.content !== 'string' || A.sender === 'user' || A.sender === 'system') return A;
+    if (!has(A.content)) {
+      // 同一行最後用括號附中文（「응… (嗯…)」）：只在一行一泡泡的聊天裡拆，小說的動作括號不動
+      var k0 = A.kind || 'text';
+      if ((k0 === 'text' || k0 === 'voice') && !(A.meta && A.meta.sub) && /[)）]\s*$/.test(A.content) && chatConv(e, A.conversationId)) {
+        var b = tailSub(A.content.trim(), of(rowChar(e, A.sender)));
+        if (b) return Object.assign({}, A, { content: b[0], meta: Object.assign({}, A.meta || {}, { sub: b[1] }) });
+      }
+      return A;
+    }
     var k = A.kind || 'text', c = cut(A.content);
     if (k !== 'text' && k !== 'voice') return Object.assign({}, A, { content: c.text || A.content });
     if (!c.text && c.sub && pa) {
@@ -160,7 +235,16 @@
   }
   /** pa 開頭：更新內容時一樣拆字幕；回傳 [內容, meta 或 undefined] */
   function pa0(e, id, t, i) {
-    if (typeof t !== 'string' || !has(t)) return [t, i];
+    if (typeof t !== 'string' || !has(t)) {
+      // 帶著舊的 meta 覆寫（例如一輪結尾把心聲加到最後一則）：內容沒變、又沒說要清掉字幕，就保留資料庫裡已經補好的字幕
+      if (i && typeof i === 'object' && !('sub' in i)) {
+        try {
+          var r0 = e.db.get('SELECT content, meta FROM messages WHERE id = ?', id), m0 = r0 && parse(r0.meta, {});
+          if (m0 && m0.sub && (t === undefined || String(r0.content) === String(t))) { i = Object.assign({}, i, { sub: m0.sub }); delete i.subErr; }
+        } catch (er) { /* 略過 */ }
+      }
+      return [t, i];
+    }
     var c = cut(t), meta = i;
     if (!meta) { try { var r = e.db.get('SELECT content, meta FROM messages WHERE id = ?', id); meta = parse(r && r.meta, {}); var old = r ? String(r.content) : ''; if (meta.sub && old && c.text.indexOf(old) === 0 && c.text.length > old.length) c.sub = meta.sub + ' ' + c.sub; } catch (er) { meta = {}; } }
     meta = Object.assign({}, meta);
@@ -174,26 +258,58 @@
     m.sub = m.sub ? m.sub + ' ' + sub : sub;
     return m;
   }
-  /** IRA.push：整行只有字幕（或整行是括號包住的中文翻譯）→ 補到上一則，不另開泡泡 */
+  /** IRA.push：整行只有字幕（或整行是括號包住的中文翻譯）→ 補到對應的那一則，不另開泡泡。
+      ira.ywL 記著這一輪收下的每一行（k：第幾顆泡泡、s：有沒有字幕了）。
+      - 單獨一行的字幕：接到「最後一串還沒有字幕的行」裡最早的那一行（原文1、原文2、字幕1、字幕2 → 依序配對）；沒有可以接的就丟掉，交給補翻譯。
+      - 括號行：只在緊接在一則還沒有字幕的原文後面、而且看起來是中文翻譯時才算字幕；不然照常當一顆泡泡。 */
   function orphan(ira, t, sub, pa) {
-    var z = '';
-    if (!t && sub) z = sub;
-    else if (t && !sub && ira && ira.lines && ira.lines.length) {   // 上一行可能還在排隊（打字延遲），用已收下的行數判斷
+    var L = ira.ywL || (ira.ywL = []), last = L[L.length - 1], z = '', tgt = null;
+    if (!t && sub) {
+      z = sub;
+      for (var i = L.length - 1; i >= 0 && !L[i].s; i--) tgt = L[i];
+      if (!tgt) return true;
+    } else if (t && !sub && last && !last.s) {
       var p = /^[（(]([^（）()]{1,200})[)）]$/.exec(t);
-      if (p) {
-        var ch = rowChar(ira.ctx, ira.sender), n = of(ch);
-        if (n && n.test && !n.test.test(p[1])) z = p[1].trim();
-      }
+      if (p && zhLike(p[1], langOf(ira))) { z = p[1].trim(); tgt = last; }
     }
-    if (!z) return false;
+    if (!z) {
+      if (t && !/^[-—–_*]+$/.test(t)) L.push({ k: Math.min(ira.lines.length, Math.max(0, (ira.max || 1) - 1)), s: !!sub });
+      return false;
+    }
+    tgt.s = true;
     ira.chain = ira.chain.then(function () {
-      var s = ira.out[ira.out.length - 1]; if (!s) return;
+      var s = ira.out[tgt.k]; if (!s) return;
       var a = ira.latest.get(s.id) || s;
       if (a.meta && a.meta.sub) return;
       var r = pa(ira.ctx, a.id, a.content, Object.assign({}, a.meta || {}, { sub: z }));
-      ira.out[ira.out.length - 1] = r; ira.latest.set(r.id, r);
+      ira.out[tgt.k] = r; ira.latest.set(r.id, r);
     });
     return true;
+  }
+
+  /** 群組：每一則【名字】內容收下時記一筆（G.last），存好的訊息放在回傳的 slot.msg */
+  function gk(G, sid, s, text) {
+    var slot = {};
+    if (text) G.last = { sid: sid, s: !!(s && s.sub), slot: slot };
+    return slot;
+  }
+  /** 群組：沒有【名字】的一行，如果只是字幕（[[zh …]] 或括號中文），補到上一位說原文的成員那一則。
+      回傳要接在群組佇列後面執行的函式；不是字幕就回 null（照舊交給原本的解析，會被丟掉） */
+  function gl(e, G, raw, pa) {
+    var a = String(raw || '').trim(), L = G && G.last;
+    if (!a || !L || L.s || /^【/.test(a)) return null;
+    var c = cut(a), z = '';
+    if (!c.text && c.sub) z = c.sub;
+    else if (!c.sub) { var p = /^[（(]([^（）()]{1,200})[)）]$/.exec(a); if (p && zhLike(p[1], of(rowChar(e, L.sid)))) z = p[1].trim(); }
+    if (!z || !of(rowChar(e, L.sid))) return null;
+    L.s = true;
+    var slot = L.slot;
+    return function () {
+      var m = slot.msg; if (!m) return;
+      var cur = readMsg(e, m.id), cm = metaOf(cur);
+      if (!cur || cm.sub) return;
+      pa(e, m.id, String(cur.content), Object.assign({}, cm, { sub: z }));
+    };
   }
 
   // ---------- 補翻譯 ----------
@@ -207,11 +323,7 @@
     var ch = rowChar(e, m.sender), n = of(ch);
     if (!n || !n.subs) return null;
     if (n.test && !n.test.test(text)) return null;      // 本來就是中文（例如開場白）：不用翻
-    try {
-      var cv = e.db.get('SELECT type, settings FROM conversations WHERE id = ?', m.conversationId);
-      if (!cv || cv.type === 'story') return null;
-      if (cv.type === 'direct' && (parse(cv.settings, {}).mode || 'chat') !== 'chat') return null;   // 小說／面對面：對白後面已經用括號附中文
-    } catch (er) { return null; }
+    if (!chatConv(e, m.conversationId)) return null;    // 小說／面對面：對白後面已經用括號附中文
     return { ch: ch, n: n };
   }
   function sys(ch, n) {
@@ -270,7 +382,12 @@
   }
   /** 一輪聊天說完：這一輪還沒有字幕的，馬上補 */
   function flush(e, list, pa, ea) {
-    (list || []).forEach(function (m) { if (m && timers[m.id]) { clearTimeout(timers[m.id]); delete timers[m.id]; run(e, m.id, pa, ea); } });
+    (list || []).forEach(function (m) {
+      if (!m) return;
+      // 這一輪說到一半字幕就補好了：手上這份訊息是舊的，換上資料庫裡的字幕（後面加心聲、改成語音訊息都是拿它的 meta 去寫）
+      if (m.meta && !m.meta.sub) { try { var r = e.db.get('SELECT meta FROM messages WHERE id = ?', m.id), dm = r && parse(r.meta, {}); if (dm && dm.sub) { m.meta = Object.assign({}, m.meta, { sub: dm.sub }); delete m.meta.subErr; } } catch (er) { /* 略過 */ } }
+      if (timers[m.id]) { clearTimeout(timers[m.id]); delete timers[m.id]; run(e, m.id, pa, ea); }
+    });
   }
   /** 重試：POST /api/messages/:id/subtitle */
   function retry(e, id, pa, ea) {
@@ -333,6 +450,84 @@
       call: [['¿Hola?', '喂？'], ['Sí, te escucho.', '嗯，聽得到。']], pro: [['¿Qué haces?', '在做什麼？']]
     }
   };
+  // 其他寫死中文台詞的地方（撤回後補一句、通話出錯、看手機的預設回覆、朋友圈留言、一起看的示範）：只說原文的角色改用這些
+  var MORE = {
+    ko: {
+      regret: [['아, 아니에요.', '啊，沒事。'], ['됐어요, 잊어요.', '算了，忘了吧。'], ['…말이 많았네요.', '……我話太多了。']],
+      typo: [['잘못 보냈어요.', '傳錯了。'], ['손이 미끄러졌어요.', '手滑了。']],
+      here: [['응, 듣고 있어요.', '嗯，我在聽。']], refuse: [['…다른 얘기 해요.', '……我們聊點別的吧。']], signal: [['여보세요? 잘 안 들려요…', '喂？聽不太清楚……']],
+      yes: [['…알았어요. 보여 줄게요. 오래 보진 말고요.', '……好吧，給你看。別看太久。']], no: [['지금은 좀… 나중에요.', '現在有點……晚點吧。']],
+      cmt: [['좋네요.', '不錯欸。'], ['부럽다.', '好羨慕。'], ['빛 좋다.', '光線真好。']],
+      wstart: [['좋아요, 같이 봐요.', '好啊，一起看。'], ['왔어요. 옆에 있을게요.', '來了，我在旁邊。']],
+      widle: [['이렇게 같이 보는 거, 좋네요.', '像這樣一起看，挺好的。'], ['조용히 보는 것도 좋아요.', '安靜地看也很好。'], ['하고 싶은 말 있으면 해요.', '有想說的就說。']],
+      wreply: [['응, 듣고 있어요.', '嗯，我在聽。'], ['그래요? 더 말해 줘요.', '是嗎？再多說一點。']],
+      wend: [['다 봤네요. 같이 봐서 좋았어요.', '看完了。跟你一起看很好。']]
+    },
+    ja: {
+      regret: [['あ、やっぱなんでもない。', '啊，還是算了。'], ['気にしないで。', '別在意。']], typo: [['ごめん、送り間違えた。', '抱歉，傳錯了。']],
+      here: [['うん、聞いてるよ。', '嗯，我在聽。']], refuse: [['……別の話しよ。', '……聊點別的吧。']], signal: [['もしもし？電波悪いかも……', '喂？訊號好像不太好……']],
+      yes: [['……いいよ、見せる。あんまり長く見ないでね。', '……好啦，給你看。不要看太久喔。']], no: [['今はちょっと……また今度ね。', '現在有點……下次吧。']],
+      cmt: [['いいね。', '不錯耶。'], ['うらやましい。', '好羨慕。']],
+      wstart: [['いいよ、一緒に見よう。', '好啊，一起看。'], ['隣にいるから、始めて。', '我在旁邊，開始吧。']],
+      widle: [['こうやって一緒に見るの、いいね。', '像這樣一起看真好。'], ['なにか思ったら言ってね。', '想到什麼就說喔。']],
+      wreply: [['うん、聞いてるよ。', '嗯，我在聽。'], ['そうなんだ。もっと聞かせて。', '原來如此，再多說一點。']],
+      wend: [['終わっちゃったね。一緒に見られてよかった。', '結束了呢。能一起看真好。']]
+    },
+    en: {
+      regret: [['Never mind.', '算了。'], ['Forget I said that.', '當我沒說。']], typo: [['Oops, wrong chat.', '哎呀，傳錯了。']],
+      here: [['I\'m here.', '我在。']], refuse: [['…Let\'s talk about something else.', '……聊點別的吧。']], signal: [['Hello? You\'re breaking up…', '喂？訊號斷斷續續的……']],
+      yes: [['…Fine. Just don\'t take too long.', '……好吧。別看太久。']], no: [['Not right now. Maybe later.', '現在不行，晚點吧。']],
+      cmt: [['Love this.', '好喜歡。'], ['Jealous.', '好羨慕。']],
+      wstart: [['Okay, let\'s watch.', '好，一起看。'], ['I\'m right here. Hit play.', '我在旁邊，開始吧。']],
+      widle: [['This is nice, watching together.', '這樣一起看真好。'], ['Tell me if anything catches your eye.', '有什麼想說的就跟我說。']],
+      wreply: [['Yeah, I hear you.', '嗯，我聽到了。'], ['Really? Tell me more.', '真的嗎？再多說一點。']],
+      wend: [['That\'s it. I liked watching it with you.', '看完了。跟你一起看很開心。']]
+    },
+    yue: {
+      regret: [['算啦，冇嘢。', '算了，沒事。']], typo: [['打錯字，唔好理。', '打錯了，別理它。']],
+      here: [['我喺度。', '我在。']], refuse: [['……講第樣啦。', '……聊點別的吧。']], signal: [['喂？收得唔係幾好……', '喂？收訊不太好……']],
+      yes: [['……好啦，俾你睇，唔好睇太耐。', '……好啦，給你看，別看太久。']], no: [['而家唔得住，遲啲先。', '現在還不行，晚點再說。']],
+      cmt: [['正呀。', '讚耶。']], wstart: [['好呀，一齊睇。', '好啊，一起看。']], widle: [['咁樣一齊睇，幾好。', '像這樣一起看，挺好的。']],
+      wreply: [['嗯，我聽緊。', '嗯，我在聽。']], wend: [['睇完喇，同你一齊睇好開心。', '看完了，跟你一起看很開心。']]
+    },
+    fr: {
+      regret: [['Laisse tomber.', '算了。'], ['Oublie ce que j\'ai dit.', '當我沒說。']], typo: [['Oups, mauvais message.', '哎呀，傳錯了。']],
+      here: [['Je suis là.', '我在。']], refuse: [['…Parlons d\'autre chose.', '……聊點別的吧。']], signal: [['Allô ? Ça coupe…', '喂？斷斷續續的……']],
+      yes: [['…D\'accord. Pas trop longtemps.', '……好吧。別看太久。']], no: [['Pas maintenant. Plus tard.', '現在不行，晚點吧。']],
+      cmt: [['J\'adore.', '好喜歡。'], ['Trop bien.', '太棒了。']], wstart: [['D\'accord, on regarde ensemble.', '好，一起看。']],
+      widle: [['C\'est bien, de regarder ensemble.', '一起看真好。']], wreply: [['Oui, je t\'écoute.', '嗯，我在聽。']],
+      wend: [['C\'est fini. J\'ai aimé le regarder avec toi.', '看完了。很喜歡跟你一起看。']]
+    },
+    es: {
+      regret: [['Olvídalo.', '算了。'], ['No importa.', '沒事。']], typo: [['Uy, me equivoqué.', '哎呀，傳錯了。']],
+      here: [['Aquí estoy.', '我在。']], refuse: [['…Hablemos de otra cosa.', '……聊點別的吧。']], signal: [['¿Hola? Se corta…', '喂？斷斷續續的……']],
+      yes: [['…Está bien. No tardes mucho.', '……好吧。別看太久。']], no: [['Ahora no. Luego.', '現在不行，晚點。']],
+      cmt: [['Me encanta.', '好喜歡。'], ['Qué envidia.', '好羨慕。']], wstart: [['Vale, veámosla juntos.', '好，一起看。']],
+      widle: [['Me gusta ver esto contigo.', '喜歡跟你一起看。']], wreply: [['Sí, te escucho.', '嗯，我在聽。']],
+      wend: [['Se acabó. Me gustó verla contigo.', '看完了。很喜歡跟你一起看。']]
+    }
+  };
+  Object.keys(MORE).forEach(function (c) { Object.keys(MORE[c]).forEach(function (k) { DEMO[c][k] = MORE[c][k]; }); });
+  function pick0(arr, rnd) { return arr[Math.floor((rnd ? rnd() : Math.random()) * arr.length) % arr.length]; }
+  /** 寫死的中文台詞：只說原文的角色換成同樣意思的原文＋字幕（「原文 [[zh 字幕]]」，存訊息時會拆開）；其他角色照舊 */
+  function alt(ch, zh, kind, rnd) {
+    try { var n = of(ch), D = n && DEMO[n.code], b = D && (D[kind] || D.any); return b ? line(pick0(b, rnd)) : zh; } catch (er) { return zh; }
+  }
+  /** 撤回後補的那一句（EhA 的結果）：只說原文的角色改說原文 */
+  function regret(e, cid, res) {
+    try {
+      if (!res || !Array.isArray(res.messages) || (res.behavior !== 'text' && res.behavior !== 'typo_admit')) return res;
+      var ch = rowChar(e, cid); if (!of(ch)) return res;
+      return { behavior: res.behavior, messages: [alt(ch, res.messages[0], res.behavior === 'text' ? 'regret' : 'typo', e.rand)] };
+    } catch (er) { return res; }
+  }
+  /** 一起看的示範模式（沒有 AI）：watch.js 的情境 → 原文＋字幕的一句 */
+  var WMAP = { start: 'wstart', end: 'wend', reply: 'wreply', said: 'wreply', ask: 'ask', idle: 'widle', soft: 'widle', time: 'widle' };
+  function wdemo(ch, ev) {
+    var n = of(ch); if (!n) return '';
+    var D = DEMO[n.code], b = D[WMAP[ev] || 'any'] || D.any;
+    return line(pick0(b));
+  }
   function topic(a) {
     a = String(a || '');
     if (/早安|早啊|起床|醒了/.test(a)) return 'morning';
@@ -345,11 +540,19 @@
     return 'any';
   }
   function line(p) { return p[0] + ' [[zh ' + p[1] + ']]'; }
-  function wants(A) { return !!(A && !A.ywRaw && (A.nl && DEMO[A.nl] && /^(chat|call|proactive)$/.test(A.kind) || A.kind === 'group' && Array.isArray(A.members) && A.members.some(function (m) { return m && m.nl && DEMO[m.nl]; }))); }
+  function wants(A) { return !!(A && !A.ywRaw && (A.nl && DEMO[A.nl] && /^(chat|call|proactive|post|comment)$/.test(A.kind) || A.kind === 'group' && Array.isArray(A.members) && A.members.some(function (m) { return m && m.nl && DEMO[m.nl]; }))); }
   /** 示範回覆（mock 供應商的 generate 前面先問這裡） */
   function demo(gen, A, t) {
     var rnd = function () { return gen && typeof gen.rand === 'function' ? gen.rand() : Math.random(); };
     var pick = function (arr) { return arr[Math.floor(rnd() * arr.length) % arr.length]; };
+    // 朋友圈：原文寫完另起一行，用括號附中文（跟有 AI 時要求的格式一樣）
+    if (A.kind === 'post') { var P = LANGS[A.nl].post; return P[0] + '\n（' + P[1] + '）'; }
+    if (A.kind === 'comment') { var c = pick(DEMO[A.nl].cmt || DEMO[A.nl].any); return c[0] + '\n（' + c[1] + '）'; }
+    // 小說／面對面：對白寫在「」裡，中文意思緊跟在原文後面
+    if (A.kind === 'chat' && A.nlMode && A.nlMode !== 'chat') {
+      var Dp = DEMO[A.nl], bp = Dp[topic(A.lastUser)] || Dp.any, q = function (p) { return '「' + p[0] + '（' + p[1] + '）」'; };
+      return q(bp[0]) + '\n' + q(pick(Dp.any));
+    }
     if (A.kind === 'group') {
       var raw = gen.generate(Object.assign({}, A, { ywRaw: true }), t), names = {};
       A.members.forEach(function (m) { if (m && m.nl && DEMO[m.nl]) names[m.name] = DEMO[m.nl]; });
@@ -374,7 +577,8 @@
 
   // ---------- 遷移：已經加入聊天的官方角色補上設定（不蓋掉使用者自己改過的） ----------
   var MIG = 'officials_nativelang_v1';
-  function mig(e, zA, sc) {
+  function mig(e, zA, sc, pa, ea) {
+    bind(pa, ea);                                   // 重新整理後還沒有新訊息就按「重試」也找得到存訊息的函式
     try {
       if (e.db.getSetting(MIG, false)) return 0;
       var n = 0;
@@ -400,7 +604,8 @@
   var api = {
     LANGS: LANGS, ORDER: ORDER, MARK: MARK, norm: norm, of: of, code: code, has: has, cut: cut, strip: strip,
     rule: rule, zl: zl, grp: grp, subOf: subOf, pv: pv, txt: txt,
-    et0: et0, pa0: pa0, more: more, orphan: orphan, need: need, et1: et1, flush: flush, retry: retry,
+    et0: et0, pa0: pa0, more: more, orphan: orphan, need: need, et1: et1, flush: flush, retry: retry, bind: bind,
+    inline: inline, show: show, alt: alt, regret: regret, wdemo: wdemo, gk: gk, gl: gl, tailSub: tailSub, zhLike: zhLike,
     wants: wants, demo: demo, topic: topic, mig: mig, open: open, _DEMO: DEMO
   };
   root.ywNL = api;
