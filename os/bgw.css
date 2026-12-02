@@ -309,6 +309,54 @@ li[data-k="warn"] .bgw-errjump > svg:first-child { color: var(--bg-brass); }
 .bgw-stepper output { min-width: 36px; text-align: center; font: 400 22px/1 var(--bg-latin); }
 .bgw-switchrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; font-size: 14px; color: var(--bg-sub); }
 
+/* ───────── 棋盤：胡桃木框裡的 3D 預覽＋紙上的平面圖 ───────── */
+.bgw-board { display: flex; flex-direction: column; gap: 14px; padding-top: 4px; }
+.bgw-stage { position: relative; margin: 0 calc(-1 * var(--bg-gutter) + 8px); height: 268px; border-radius: 16px; overflow: hidden;
+  background: #141C19; box-shadow: inset 0 0 0 1px rgba(255, 240, 210, .1), 0 0 0 6px #2E2218, 0 0 0 7px var(--bg-brass3), 0 22px 40px -18px rgba(0, 0, 0, .95); }
+.bgw-stage-in { position: absolute; inset: 0; touch-action: none; }
+.bgw-stage-in canvas { display: block; }
+.bgw-stage-state { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(90% 80% at 50% 40%, #22322B, #141C19); }
+.bgw-stage-state .bg-state { padding: 10px 20px; }
+.bgw-stage-cap { position: absolute; left: 12px; right: 12px; bottom: 10px; display: flex; justify-content: space-between; pointer-events: none; font: 400 10.5px/1 var(--bg-latin); letter-spacing: .24em; color: rgba(236, 229, 211, .7); text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
+.bgw-env { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.bgw-env-g { display: inline-flex; border-radius: 22px; box-shadow: inset 0 0 0 1px var(--bg-line2); }
+.bgw-env-b { min-height: 44px; padding: 0 11px; font: 500 12.5px/1 var(--bg-sans); letter-spacing: .04em; color: var(--bg-dim); border-radius: 22px; transition: color var(--bg-t-s) var(--bg-ease), background-color var(--bg-t-s) var(--bg-ease); }
+.bgw-env-b.is-on { color: #231C12; background: linear-gradient(180deg, var(--bg-brass2), var(--bg-brass)); }
+.bgw-env-note { flex: 1 1 100%; font-size: 11.5px; color: var(--bg-dim); }
+.bgw-plaque { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 10px 8px; border-radius: 4px; color: var(--bg-paper-ink); background: radial-gradient(120% 90% at 20% 0%, #F6EFDD, var(--bg-paper) 60%, #E3D8BF 100%); box-shadow: 0 12px 24px -14px rgba(0, 0, 0, .9); }
+.bgw-plaque small { font-size: 11px; letter-spacing: .12em; color: var(--bg-paper-sub); }
+.bgw-plaque b { font: 600 17px/1.3 var(--bg-serif); letter-spacing: .08em; text-wrap: balance; }
+.bgw-plaque > span { font-size: 11.5px; color: var(--bg-paper-sub); }
+.bgw-plaque-nav { display: flex; gap: 18px; margin-top: 6px; }
+.bgw-plaque-nav .bg-ic { color: var(--bg-paper-ink); background: rgba(42, 36, 27, .06); box-shadow: inset 0 0 0 1px rgba(42, 36, 27, .25); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.bgw-insp .bg-sect:first-child { margin-top: 10px; }
+.bgw-form { display: flex; flex-direction: column; gap: 14px; }
+.bgw-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.bgw-seg2 { display: flex; gap: 8px; }
+.bgw-seg2 .bgw-chip { flex: 1; justify-content: center; }
+.bgw-rentgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.bgw-rentgrid label { display: flex; flex-direction: column; gap: 2px; }
+.bgw-rentgrid small { font-size: 10.5px; color: var(--bg-dim); }
+.bgw-rentgrid .bg-input { padding: 0 8px; }
+.bgw-assets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.bgw-asset { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 2px 8px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--bg-line); min-height: 44px; }
+.bgw-asset b { font-weight: 500; font-size: 11.5px; color: var(--bg-sub); }
+.bgw-asset.is-on { background: rgba(201, 174, 124, .12); box-shadow: inset 0 0 0 1.5px var(--bg-brass); }
+.bgw-asset.is-on b { color: var(--bg-brass2); }
+.bgw-asset-th { width: 64px; height: 64px; border-radius: 8px; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, rgba(239, 231, 211, .1), transparent 70%); }
+.bgw-asset-th:empty::after { content: ""; width: 26px; height: 26px; border-radius: 50%; border: 1px dashed var(--bg-line3); }
+.bgw-asset-th img { width: 64px; height: 64px; }
+.bgw-planned { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.bgw-chip.is-planned { min-height: 44px; padding: 0 11px; font-size: 12.5px; color: var(--bg-dim); box-shadow: none; background-image: linear-gradient(90deg, var(--bg-line2) 50%, transparent 50%), linear-gradient(90deg, var(--bg-line2) 50%, transparent 50%), linear-gradient(0deg, var(--bg-line2) 50%, transparent 50%), linear-gradient(0deg, var(--bg-line2) 50%, transparent 50%); background-size: 6px 1px, 6px 1px, 1px 6px, 1px 6px; background-repeat: repeat-x, repeat-x, repeat-y, repeat-y; background-position: 0 0, 0 100%, 0 0, 100% 0; border-radius: 6px; cursor: not-allowed; }
+.bgw-grow { margin-top: 14px; padding: 14px; border-radius: var(--bg-r2); box-shadow: inset 0 0 0 1px var(--bg-line); }
+.bgw-grow-h { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--bg-sub); }
+.bgw-grow-h b { font: 500 14px/1 var(--bg-sans); color: var(--bg-brass2); }
+.bgw-range { width: 100%; height: 44px; margin: 6px 0; accent-color: var(--bg-brass); background: transparent; }
+.bgw-grow-a { display: flex; gap: 12px; align-items: flex-end; }
+.bgw-grow-a .bg-btn { flex: 1; }
+.bgw-maxlv { flex: 0 0 110px; }
+.bgw-grow .bgw-hint { margin-top: 10px; display: block; }
+
 @media (hover: hover) and (pointer: fine) {
   .bgw-cell:hover { background: rgba(239, 231, 211, .18); }
   .bgw-chip:not([aria-disabled="true"]):hover { color: var(--bg-text); }

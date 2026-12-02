@@ -28,7 +28,11 @@
     ROLL_DICE: '擲骰', PLAY_CARD: '出牌', BUY: '購買', BUILD: '建造', UPGRADE: '升級', MOVE: '移動', TRADE: '交易', USE: '使用', END_TURN: '結束回合', PASS: '跳過', ACT: '其他',
     perTurn: '每個回合一次', perRound: '每輪一次', perGame: '整局一次'
   };
-  function vz(v) { return T.ENV_ZH[v] || T.CMP_ZH[v] || VAL_ZH[v] || ((N.TILE_TYPES.filter(function (t) { return t.id === v; })[0] || {}).zh) || ((N.CARD_TYPES.filter(function (t) { return t.id === v; })[0] || {}).zh) || ((N.STATS.filter(function (t) { return t.id === v; })[0] || {}).zh) || v; }
+  var SOUND_ZH = { coin: '金幣聲', bell: '鈴聲', dice: '骰子聲', build: '施工聲', card: '翻牌聲', rain: '雨聲', magic: '魔法', fail: '失敗' };
+  function vz(v, k) {
+    if (k === 'stat') return ((N.STATS.filter(function (t) { return t.id === v; })[0] || {}).zh) || v;
+    if (k === 'id' && SOUND_ZH[v]) return SOUND_ZH[v];
+    return T.ENV_ZH[v] || T.CMP_ZH[v] || VAL_ZH[v] || ((N.TILE_TYPES.filter(function (t) { return t.id === v; })[0] || {}).zh) || ((N.CARD_TYPES.filter(function (t) { return t.id === v; })[0] || {}).zh) || ((N.STATS.filter(function (t) { return t.id === v; })[0] || {}).zh) || v; }
 
   var R = W.tabs.rules = { keepScroll: false };
   var app, el, cur = null, view = 'blocks', sel = null, selEdge = null, armed = null, cam = { x: 20, y: 20, k: 1 }, camFor = null;
@@ -572,7 +576,7 @@
       var opts = (p.env && p.env.options && p.env.options[n.params.key || 'time']) || [];
       inner = '<select class="bg-input bgw-select" data-f="p"' + specAttr({ k: k, role: 'envval' }) + '>' + opts.map(function (o) { return '<option value="' + esc(o) + '"' + (o === v ? ' selected' : '') + '>' + esc(vz(o)) + '</option>'; }).join('') + (opts.indexOf(v) < 0 ? '<option value="' + esc(v || '') + '" selected>' + esc(v || '（未選）') + '</option>' : '') + '</select>';
     } else if (s.k === 'enum') {
-      var vals = s.values.map(function (x) { var tt = N.TILE_TYPES.filter(function (t) { return t.id === x; })[0]; return { id: x, zh: vz(x), off: tt && !tt.slice }; });
+      var vals = s.values.map(function (x) { var tt = N.TILE_TYPES.filter(function (t) { return t.id === x; })[0]; return { id: x, zh: vz(x, k), off: tt && !tt.slice }; });
       if (!s.req && s.def === undefined) vals.unshift({ id: '', zh: '不限' });
       var cv = v === undefined ? (s.def === undefined ? '' : s.def) : v;
       inner = vals.length <= 5 ? '<div class="bgw-chips">' + vals.map(function (x) { return '<button type="button" class="bgw-chip' + (x.id === cv ? ' is-on' : '') + '" data-pf="chip" data-v="' + esc(x.id) + '"' + specAttr({ k: k }) + ' aria-pressed="' + (x.id === cv) + '"' + (x.off ? ' disabled' : '') + '>' + esc(x.zh) + '</button>'; }).join('') + '</div>'
