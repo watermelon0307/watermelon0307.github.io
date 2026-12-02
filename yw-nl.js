@@ -138,7 +138,9 @@
   }
   function parse(x, d) { if (x && typeof x === 'object') return x; try { var v = JSON.parse(x); return v && typeof v === 'object' ? v : d; } catch (er) { return d; } }
   /** Et 開頭：內容裡有字幕標記就拆開；整行只有字幕（模型把字幕另起一行）就補到同一個人上一則訊息 */
+  var keep = { pa: null, ea: null };   // 路由（重試）那裡拿不到後端的 pa／ea：存訊息時記下來
   function et0(e, A, pa, ea) {
+    if (pa) { keep.pa = pa; keep.ea = ea; }
     if (!A || typeof A.content !== 'string' || A.sender === 'user' || A.sender === 'system' || !has(A.content)) return A;
     var k = A.kind || 'text', c = cut(A.content);
     if (k !== 'text' && k !== 'voice') return Object.assign({}, A, { content: c.text || A.content });
@@ -176,7 +178,7 @@
   function orphan(ira, t, sub, pa) {
     var z = '';
     if (!t && sub) z = sub;
-    else if (t && !sub && ira && ira.out && ira.out.length) {
+    else if (t && !sub && ira && ira.lines && ira.lines.length) {   // 上一行可能還在排隊（打字延遲），用已收下的行數判斷
       var p = /^[（(]([^（）()]{1,200})[)）]$/.exec(t);
       if (p) {
         var ch = rowChar(ira.ctx, ira.sender), n = of(ch);
@@ -272,6 +274,8 @@
   }
   /** 重試：POST /api/messages/:id/subtitle */
   function retry(e, id, pa, ea) {
+    pa = pa || keep.pa; ea = ea || keep.ea;
+    if (!pa) return Promise.resolve({ error: 'not ready' });
     var m = readMsg(e, id, ea);
     if (!m) return Promise.resolve({ error: 'not found' });
     return run(e, id, pa, ea, true).then(function (x) { var r = x || readMsg(e, id, ea); return r ? { message: r, sub: subOf(r), failed: !!metaOf(r).subErr } : { error: 'not found' }; });
