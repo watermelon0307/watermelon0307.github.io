@@ -702,7 +702,7 @@
     return '<section class="st-wallet" id="stbal"><i class="st-wsky" aria-hidden="true"></i><header><small>WARMTH WALLET</small><span class="pill">RAINBOW COIN · RC</span></header>' +
       '<div class="st-wtotal"><small>我的虹幣餘額</small><b class="n num">' + num(S.coins) + '</b></div>' +
       '<div class="st-wpair"><div class="paid">' + coin3d('paid', 54) + '<span><small>充值虹幣</small><b class="num">' + num(w ? w.paid : null) + '</b><em>付費取得</em></span></div>' +
-      '<div class="free">' + coin3d('free', 54) + '<span><small>贈送虹幣</small><b class="num">' + num(w ? w.bonus : null) + '</b><em>免費 · 先用這個</em></span></div></div>' +
+      '<div class="free">' + coin3d('free', 54) + '<span><small>贈送虹幣</small><b class="num">' + num(w ? w.bonus : null) + '</b><em>免費</em></span></div></div>' +
       '<div class="st-wbar" role="img" aria-label="充值虹幣佔 ' + pct + '%"><i style="--p:' + pct + '%"></i></div>' +
       (!signed ? '<p class="st-wwhy">' + (!OF || !OF.base ? '這個網站沒有設定官方後端。' : '登入餘溫之後才能充值。') + '</p>' : '') + '</section>' +
       (gift ? '<section class="st-gift" id="stgift"><span class="gl" aria-hidden="true"></span>' + coin3d('free', 50) + '<div><small>WELCOME GIFT · 初見新人禮</small><b>' + gift.toLocaleString('en-US') + ' 贈送虹幣</b><em>每個帳號一次，領了馬上能用</em></div><button type="button" data-s="welcome">領取</button></section>' : '') +
