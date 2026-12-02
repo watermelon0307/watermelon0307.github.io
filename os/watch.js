@@ -125,9 +125,9 @@
   function parse(raw) {
     raw = String(raw || '').replace(/[​‎‏﻿]/g, '').trim();
     if (!raw) return null;
-    var m = raw.match(/https?:\/\/[^\s<>"'「」『』【】（）]+/i), found = m ? m[0] : '', url = found;
+    var m = raw.match(/https?:\/\/[^\s<>"'「」『』【】（），。、；：！？]+/i), found = m ? m[0] : '', url = found;
     if (!url) {
-      m = raw.match(/(?:^|[\s】」』）:：])((?:[\w-]+\.)*(?:bilibili\.com|b23\.tv|bili2233\.cn|youtube\.com|youtube-nocookie\.com|youtu\.be)\/[^\s<>"'「」『』【】（）]*)/i);
+      m = raw.match(/(?:^|[\s】」』）:：])((?:[\w-]+\.)*(?:bilibili\.com|b23\.tv|bili2233\.cn|youtube\.com|youtube-nocookie\.com|youtu\.be)\/[^\s<>"'「」『』【】（），。、；：！？]*)/i);
       if (m) { found = m[1]; url = 'https://' + found; }
     }
     var src = null;
