@@ -27,7 +27,7 @@
  *   { env: 'weather' }                  全場環境：time｜weather｜season｜festival
  *   { sys: 'round' }                    內建唯讀值：round turn seatCount alive activeSeat phase maxRounds
  *   { count: 集合 } { sum: [集合, 屬性] } { first: 集合 }
- *   { eval: [名稱, …參數] }             固定清單的原生計算（EVALS）：netWorth、handCount、ownedCount、distance
+ *   { eval: [名稱, …參數] }             固定清單的原生計算（EVALS）：netWorth、handCount、ownedCount、distance、nextOfType
  *   集合：{ tiles: 篩選 } { seats: 篩選 } { zone: [區域 id, 席位?] } { pieces: 篩選 } { list: [運算式…] } { top: [集合, n] }
  *     地塊篩選：{ type, district, owner:'self'|'other'|'none'|'any'|運算式, built, levelMin, levelMax, ids:[], flag, notIds:[] }（self＝情境的 actor）
  *     席位篩選：{ alive, notActor, not:運算式 }    棋子篩選：{ owner, tile }
@@ -42,7 +42,7 @@
  * ── 節點定義（DEFS[type]）──
  *   { type, family, zh, help, in:bool, out:[埠…], params:{ 名稱: 參數 schema }, provides:{ ctx 鍵: 型別 }, cost, slice:1|0, run(rt, P, node) }
  *   參數 schema：{ k: 種類, zh, help?, req?, def?, values?, min?, max?, ref? }
- *     種類：int bool seat tile card piece id（運算式，執行前先算好）、set（集合運算式 → id 陣列）、
+ *     種類：int bool seat tile card piece id val（運算式，執行前先算好；val＝任何值）、set（集合運算式 → id 陣列）、
  *          enum（字面值，values 之一）、ref（字面值，指向 project[ref] 宣告的 id）、num（整數字面值）、text（≤200 字）、
  *          raw（不先算：條件／清單要在節點裡逐項算）、ids（字面 id 陣列）
  *   run 回傳下一個輸出埠的名稱；選擇節點回傳 { wait: 請求 }，迴圈節點由解譯器特別處理（loop()）。
@@ -119,7 +119,8 @@
     netWorth: { zh: '總資產', args: ['seat'], out: 'int', help: '資源（主要貨幣）＋擁有地塊的價值' },
     handCount: { zh: '手牌數', args: ['seat'], out: 'int' },
     ownedCount: { zh: '擁有地塊數', args: ['seat'], out: 'int' },
-    distance: { zh: '前進距離', args: ['tile', 'tile'], out: 'int', help: '沿著道路往前走幾格會到' }
+    distance: { zh: '前進距離', args: ['tile', 'tile'], out: 'int', help: '沿著道路往前走幾格會到' },
+    nextOfType: { zh: '前方最近的某類地塊', args: ['tile', 'id'], out: 'tile', help: '從這格往前走，第一個遇到的指定類型地塊（不含自己）' }
   };
   var SYS = { round: 'int', turn: 'int', seatCount: 'int', alive: 'int', activeSeat: 'seat', phase: 'str', maxRounds: 'int' };
   var OPS = ['add', 'sub', 'mul', 'div', 'mod', 'min', 'max', 'neg', 'abs', 'clamp', 'permille'];
@@ -204,7 +205,7 @@
 
   // 2 條件 Condition（純函式：不寫狀態、不抽亂數）
   def('if', 'condition', { zh: '如果', help: '條件成立走「是」，否則走「否」。', params: { cond: p('bool', '條件', { req: true }) }, run: function (rt, P) { return P.cond ? 'yes' : 'no'; } });
-  def('cmp', 'condition', { zh: '數值比較', help: 'a 和 b 比大小（也可以比 id 是否相同）。', params: { a: p('id', 'a', { req: true }), op: p('enum', '比較', { values: CMPS, def: 'eq' }), b: p('id', 'b', { req: true }) }, run: function (rt, P) { return rt.compare(P.op || 'eq', P.a, P.b) ? 'yes' : 'no'; } });
+  def('cmp', 'condition', { zh: '數值比較', help: 'a 和 b 比大小（也可以比 id 是否相同）。', params: { a: p('val', 'a', { req: true }), op: p('enum', '比較', { values: CMPS, def: 'eq' }), b: p('val', 'b', { req: true }) }, run: function (rt, P) { return rt.compare(P.op || 'eq', P.a, P.b) ? 'yes' : 'no'; } });
   def('has', 'condition', { zh: '持有物件', help: '這位玩家有沒有至少這麼多的資源或道具。', params: { seat: seatP('誰'), res: p('ref', '資源／道具', { ref: 'resources', req: true }), amount: p('int', '至少', { def: { lit: 1 } }) }, run: function (rt, P) { return rt.resGet(P.seat, P.res) >= P.amount ? 'yes' : 'no'; } });
   def('tile.is', 'condition', { zh: '地塊判斷', help: '地塊符不符合條件（類型、擁有者、是否有建築、等級）。', params: { tile: p('tile', '地塊', { def: { ctx: 'tile' } }), filter: p('raw', '條件', { req: true, help: '地塊篩選（同集合的 tiles 篩選）' }) }, run: function (rt, P, node) { return rt.tileMatches(P.tile, node.params.filter) ? 'yes' : 'no'; } });
   def('is.turnOf', 'condition', { zh: '身分判斷：是不是輪到他', help: '這位玩家是不是現在行動的人。', params: { seat: seatP('誰') }, run: function (rt, P) { return P.seat && P.seat === rt.activeSeat() ? 'yes' : 'no'; } });
@@ -279,7 +280,7 @@
 
   // 6 變數 Variable
   var VARP = { scope: p('enum', '範圍', { values: ['game', 'seat', 'tile'], def: 'game' }), of: p('id', '對象（玩家或地塊）'), name: p('ref', '變數', { ref: 'variables', req: true }) };
-  def('var.set', 'variable', { zh: '設定變數', help: '把變數設成一個值（會被宣告的上下限夾住）。', params: Object.assign({ value: p('id', '值', { req: true }) }, VARP), run: function (rt, P) { rt.varSet(P.scope || 'game', P.of, P.name, P.value); return 'next'; } });
+  def('var.set', 'variable', { zh: '設定變數', help: '把變數設成一個值（會被宣告的上下限夾住）。', params: Object.assign({ value: p('val', '值', { req: true }) }, VARP), run: function (rt, P) { rt.varSet(P.scope || 'game', P.of, P.name, P.value); return 'next'; } });
   def('var.add', 'variable', { zh: '變數加減', help: '整數變數加上一個值（負的就是減）。', params: Object.assign({ value: p('int', '加多少', { req: true }) }, VARP), run: function (rt, P) { rt.varSet(P.scope || 'game', P.of, P.name, (rt.varGet(P.scope || 'game', P.of, P.name) | 0) + P.value); return 'next'; } });
   def('var.toggle', 'variable', { zh: '開關變數', help: '真假變數反過來。', params: VARP, run: function (rt, P) { rt.varSet(P.scope || 'game', P.of, P.name, !rt.varGet(P.scope || 'game', P.of, P.name)); return 'next'; } });
 
