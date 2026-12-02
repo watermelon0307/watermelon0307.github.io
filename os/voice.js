@@ -147,7 +147,8 @@
     '</div>';
     h += '<div class="gc form" style="margin-top:10px">' +
       '<label class="fld"><span>找話說的頻率</span>' + seg('pace', [['', '少一點', '建議'], ['more', '多一點']], lsGet('yw_call_idle_pace') === 'more' ? 'more' : '') + '</label>' +
-      '<label class="fld"><span>安靜多久後道別<em>TA 說完再見後 3 秒內，你出聲或點一下 TA 就不會掛</em></span>' + select('bye', [['7', '7 分鐘'], ['', '10 分鐘'], ['15', '15 分鐘'], ['30', '30 分鐘'], ['off', '不要自動掛斷']], byeVal()) + '</label>' +
+      '<label class="fld"><span>安靜多久後道別</span>' + select('bye', [['7', '7 分鐘'], ['', '10 分鐘'], ['15', '15 分鐘'], ['30', '30 分鐘'], ['off', '不要自動掛斷']], byeVal()) + '</label>' +
+      '<p class="note">TA 說完再見後的 3 秒內，你出聲或點一下 TA，就不會掛。</p>' +
     '</div>';
 
     h += sec('角色的聲音', 'CHARACTER VOICES');

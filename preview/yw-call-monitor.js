@@ -766,7 +766,8 @@
   function outLevel() {
     const me = cur;
     if (!me || me.done || S.held) return 0;
-    if (me.kind === "el" && me.a && !me.a.paused) { const e = me.it.env; if (e && e.length) return e[Math.min(e.length - 1, Math.floor(me.a.currentTime / 0.04))] || 0; return 0.32 + 0.2 * Math.sin(performance.now() / 130) * Math.sin(performance.now() / 47); }
+    if (me.kind === "el" && me.a && !me.a.paused) { const e = me.it.env; if (e && e.length) { const v = e[Math.min(e.length - 1, Math.floor(me.a.currentTime / 0.04))] || 0; return v > 0.01 ? Math.min(1, Math.pow(v, 0.6) * 1.5) : 0; }   // 小聲的地方撐開一點：TA 說話時聲波要是活的（點它就能打斷）
+      return 0.32 + 0.2 * Math.sin(performance.now() / 130) * Math.sin(performance.now() / 47); }
     if (me.kind === "ss") return 0.3 + 0.2 * Math.sin(performance.now() / 140) * Math.sin(performance.now() / 53);
     return 0;
   }
@@ -806,7 +807,7 @@
       const ripple = quiet && waiting && !reduced.matches ? Math.max(0, Math.sin(phaseT * 2.1 - i * 0.3)) * edge : 0;
       const bh = Math.max(2, bars[i] * h * 0.9, 2 + ripple * 5), x = i * gap + gap / 2;
       let a;
-      if (!quiet) a = (src === "mic" ? 0.92 : 0.62) * (0.45 + 0.55 * edge);
+      if (!quiet) a = (src === "mic" ? 0.92 : 0.76) * (0.45 + 0.55 * edge);
       else if (waiting) a = 0.3 + ripple * 0.42;
       else if (still) a = 0.12;
       else a = 0.2 + (S.micOn && !reduced.matches ? 0.07 * Math.sin(phaseT * 1.6 + i * 0.3) : 0);
