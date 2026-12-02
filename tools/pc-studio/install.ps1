@@ -39,11 +39,12 @@ $Host.UI.RawUI.WindowTitle = '安裝餘溫錄音室'
 $SITE          = 'https://watermelon0307.github.io/tools/pc-studio'
 $UV_VERSION    = '0.13.8'
 $UV_ZIP        = "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-x86_64-pc-windows-msvc.zip"
-$UV_PS1        = "https://astral.sh/uv/$UV_VERSION/install.ps1"
+$UV_SHA256     = '529e78a9cec6cd7e3e014f7ecd8bda0c113969d4ed0f2efeedb85c30943325b8'   # 官方 release 附的 .sha256（12/02 核對）
 $FFMPEG_ZIP    = 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip'
 $FFMPEG_ZIP2   = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip'
 $SEEDVC_COMMIT = '51383efd921027683c89e5348211d93ff12ac2a8'
 $SEEDVC_ZIP    = "https://github.com/Plachtaa/seed-vc/archive/$SEEDVC_COMMIT.zip"
+$SEEDVC_INFER_SHA256 = '58f97976804a8eb8bb4d33e73beeab792f86a5ab2ca83c1319a23da1e71e80a6'   # 這個 commit 的 inference.py（GitHub 的 zip 本身不保證每次一樣，所以核對裡面的主程式）
 $TORCH         = '2.7.1'
 $TORCHVISION   = '0.22.1'
 $SEPARATOR     = 'audio-separator[cpu]==0.48.0'
@@ -90,6 +91,20 @@ function Fetch([string]$url, [string]$out) {
     if ($LASTEXITCODE -eq 0 -and (Test-Path $out)) { return }
   }
   Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $out
+}
+
+# 下載的檔案核對 SHA-256（不一樣就不用）
+function HashOf([string]$file) { return (Get-FileHash -Algorithm SHA256 -Path $file).Hash.ToLowerInvariant() }
+function HashOk([string]$file, [string]$want) { return ((HashOf $file) -eq $want.ToLowerInvariant()) }
+# 從同一個來源附的 .sha256 清單找這個檔的雜湊（找不到回空字串）
+function ListedHash([string]$listUrl, [string]$name) {
+  $tmpList = Join-Path $env:TEMP 'warmth-sha256.txt'
+  try { Fetch $listUrl $tmpList } catch { return '' }
+  foreach ($line in (Get-Content $tmpList)) {
+    $parts = ($line.Trim() -split '\s+')
+    if ($parts.Count -ge 1 -and $parts[0] -match '^[0-9a-fA-F]{64}$' -and ($parts.Count -eq 1 -or $parts[-1].TrimStart('*') -eq $name)) { return $parts[0].ToLowerInvariant() }
+  }
+  return ''
 }
 
 function Run([string]$what, [string]$exe, [string[]]$argv) {
@@ -183,23 +198,17 @@ $uvOk = $false
 if (Test-Path $uv) { $v = (& $uv --version 2>$null); if ($v -match [regex]::Escape($UV_VERSION)) { $uvOk = $true } }
 if (-not $uvOk) {
   $zip = Join-Path $env:TEMP "uv-$UV_VERSION.zip"
-  try {
-    Fetch $UV_ZIP $zip
-    $tmp = Join-Path $env:TEMP "uv-$UV_VERSION"
-    if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
-    Expand-Archive -Force $zip $tmp
-    $found = Get-ChildItem -Recurse -Path $tmp -Filter 'uv.exe' | Select-Object -First 1
-    Copy-Item -Force $found.FullName $uv
-  } catch {
-    Warn '從 GitHub 下載 uv 失敗，改用官方安裝程式。'
-    $env:UV_INSTALL_DIR = $Bin
-    $env:UV_NO_MODIFY_PATH = '1'
-    try { Invoke-RestMethod -UseBasicParsing $UV_PS1 | Invoke-Expression } catch { Quit "下載 uv 失敗：$($_.Exception.Message)" }
-    if (-not (Test-Path $uv)) {
-      $found = Get-ChildItem -Recurse -Path $Bin -Filter 'uv.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-      if ($found) { Copy-Item -Force $found.FullName $uv }
-    }
+  try { Fetch $UV_ZIP $zip } catch { Quit "下載 uv 失敗：$($_.Exception.Message)。網路不穩的話，重新執行一次安裝。" }
+  if (-not (HashOk $zip $UV_SHA256)) {
+    Remove-Item -Force $zip -ErrorAction SilentlyContinue
+    Quit '下載的 uv 跟官方公布的檔案對不上（可能下載壞了）。重新執行一次安裝；一直這樣的話，把 install-log.txt 傳給 Claude。'
   }
+  $tmp = Join-Path $env:TEMP "uv-$UV_VERSION"
+  if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
+  Expand-Archive -Force $zip $tmp
+  $found = Get-ChildItem -Recurse -Path $tmp -Filter 'uv.exe' | Select-Object -First 1
+  if ($found) { Copy-Item -Force $found.FullName $uv }
+  Remove-Item -Recurse -Force $tmp, $zip -ErrorAction SilentlyContinue
 }
 if (-not (Test-Path $uv)) { Quit '找不到 uv.exe。' }
 Good ("uv " + ((& $uv --version) -replace '^uv\s+', ''))
@@ -214,7 +223,21 @@ if (-not (Test-Path $ffmpeg)) {
     if (Test-Path $probe) { Copy-Item -Force $probe (Join-Path $FFDir 'ffprobe.exe') }
   } else {
     $zip = Join-Path $env:TEMP 'warmth-ffmpeg.zip'
-    try { Fetch $FFMPEG_ZIP $zip } catch { Warn 'gyan.dev 下載失敗，改從 GitHub 下載。'; try { Fetch $FFMPEG_ZIP2 $zip } catch { Quit "下載 ffmpeg 失敗：$($_.Exception.Message)" } }
+    # ffmpeg 兩個來源都是「最新版」，沒辦法事先寫死雜湊：改成跟來源自己附的 .sha256 核對（防下載壞掉）
+    $ffOk = $false
+    try {
+      Fetch $FFMPEG_ZIP $zip
+      $want = ListedHash ($FFMPEG_ZIP + '.sha256') 'ffmpeg-release-essentials.zip'
+      if (-not $want) { Warn 'gyan.dev 沒有附核對碼，這個 ffmpeg 沒有核對。'; $ffOk = $true }
+      elseif (HashOk $zip $want) { $ffOk = $true }
+      else { Warn 'gyan.dev 的 ffmpeg 跟它附的核對碼對不上，改從 GitHub 下載。' }
+    } catch { Warn 'gyan.dev 下載失敗，改從 GitHub 下載。' }
+    if (-not $ffOk) {
+      try { Fetch $FFMPEG_ZIP2 $zip } catch { Quit "下載 ffmpeg 失敗：$($_.Exception.Message)" }
+      $want = ListedHash 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/checksums.sha256' 'ffmpeg-master-latest-win64-gpl.zip'
+      if ($want -and -not (HashOk $zip $want)) { Remove-Item -Force $zip -ErrorAction SilentlyContinue; Quit '下載的 ffmpeg 跟 GitHub 附的核對碼對不上（可能下載壞了）。重新執行一次安裝。' }
+      if (-not $want) { Warn 'GitHub 的 ffmpeg 沒拿到核對碼，這個 ffmpeg 沒有核對。' }
+    }
     $tmp = Join-Path $env:TEMP 'warmth-ffmpeg'
     if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
     Expand-Archive -Force $zip $tmp
@@ -270,6 +293,11 @@ if (-not (Test-Path $svInfer) -or $have -ne $SEEDVC_COMMIT) {
   if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
   Expand-Archive -Force $zip $tmp
   $inner = Get-ChildItem -Path $tmp -Directory | Select-Object -First 1
+  $innerInfer = Join-Path $inner.FullName 'inference.py'
+  if (-not (Test-Path $innerInfer) -or -not (HashOk $innerInfer $SEEDVC_INFER_SHA256)) {
+    Remove-Item -Recurse -Force $tmp, $zip -ErrorAction SilentlyContinue
+    Quit '下載的 Seed-VC 跟指定的版本對不上（可能下載壞了）。重新執行一次安裝；一直這樣的話，把 install-log.txt 傳給 Claude。'
+  }
   # 保留已經下載的模型（checkpoints），只換程式
   $keep = Join-Path $SeedVC 'checkpoints'
   $keepTmp = Join-Path $InstallDir 'checkpoints.keep'

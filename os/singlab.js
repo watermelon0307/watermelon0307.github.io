@@ -960,7 +960,8 @@
       R.st = e.code === 'cancelled' ? 'cancel' : 'fail';
       R.err = errOf(e);
       if (x.hid) R.err.hid = true;
-      if (est > 0 && R.err.code === 'network' && R.steps.some((s) => s.op !== 'sub' && s.op !== 'user' && (s.up > 0 || s.ms > 1500))) R.err.paid = true;
+      // 要錢的請求斷線：看不出它到底送出去了沒，所以只要這一步打過要錢的端點，就照實提醒可能已經扣了
+      if (est > 0 && R.err.code === 'network' && R.steps.some((s) => PAID_OPS.indexOf(s.op) >= 0)) R.err.paid = true;
     } finally {
       clearInterval(tickT); tickT = 0;
       RUN = null; wake.release();
@@ -978,6 +979,7 @@
     }
   }
   let tickT = 0, AFTER = 0;
+  const PAID_OPS = ['music', 'detailed', 'stems', 'vc', 'vclegacy', 'dialogue'];
   // 上游重做了：下游的結果是用舊的歌做的，A/B 會拿新的原曲比舊的人聲。回到「還沒做」，舊紀錄留一行在摘要裡
   const DOWN = { E1: ['E2', 'E2c', 'E2L', 'E3'], E2: ['E3'] };
   function staleDown(id) {
@@ -1362,7 +1364,7 @@
     let extra = '';
     if (e.code === 'perm' && e.guess) extra = '（金鑰本身是好的：/v1/user 讀得到。也可能是你的方案不含這個功能。）';
     if (e.code === 'rejected' && e.hint) extra = '它建議：' + e.hint;
-    if (e.code === 'network' && e.paid) extra = '請求已經送出了：ElevenLabs 那邊可能照樣做完、照樣扣 credits。重跑之前先看一下上面的額度有沒有少。';
+    if (e.code === 'network' && e.paid) extra = '如果請求已經送出，ElevenLabs 那邊可能照樣做完、照樣扣 credits。重跑之前先看一下上面的額度有沒有少。';
     if (e.hid && ['network', 'timeout', 'cancelled', 'other'].indexOf(e.code) >= 0) extra = (extra ? extra + ' ' : '') + '跑的時候畫面被收起來過（切到別的 App 或鎖了螢幕），iPhone 可能因此把連線切斷。下次跑的時候讓畫面停在這裡。';
     const tech = [e.st ? '狀態 ' + e.st : '', e.reason, e.msg, e.detail, e.got ? JSON.stringify(e.got).slice(0, 160) : ''].filter(Boolean).join('・');
     return '<div class="sl-err"><b>' + esc(w[0]) + '</b><p>' + esc(next) + esc(extra ? ' ' + extra : '') + '</p>' + (tech || e.body ? '<code>' + esc(tech + (e.body ? '\n' + e.body : '')) + '</code>' : '') + '</div>';
@@ -1527,7 +1529,7 @@
       if (R.est) line += '（估 ' + fmtN(R.est) + '）';
       if (R.at && R.end) line += '・共 ' + fmtMs(R.end - R.at);
       L.push(line);
-      if (R.err) L.push('  錯誤：' + R.err.code + (R.err.paid ? '（請求已送出，可能照樣扣了）' : '') + (R.err.st ? ' ' + R.err.st : '') + (R.err.reason ? ' ' + R.err.reason : '') + (R.err.perm ? ' 權限 ' + R.err.perm : '') + (R.err.msg ? ' ' + R.err.msg : '') + (R.err.detail ? ' ' + R.err.detail : '') + (R.err.hid ? '・跑的時候畫面被收起來過' : '') + (R.err.body ? '\n  主體：' + R.err.body.replace(/\s+/g, ' ') : ''));
+      if (R.err) L.push('  錯誤：' + R.err.code + (R.err.paid ? '（要錢的請求斷線，可能照樣扣了）' : '') + (R.err.st ? ' ' + R.err.st : '') + (R.err.reason ? ' ' + R.err.reason : '') + (R.err.perm ? ' 權限 ' + R.err.perm : '') + (R.err.msg ? ' ' + R.err.msg : '') + (R.err.detail ? ' ' + R.err.detail : '') + (R.err.hid ? '・跑的時候畫面被收起來過' : '') + (R.err.body ? '\n  主體：' + R.err.body.replace(/\s+/g, ' ') : ''));
       const info = sumInfo(id, dd);
       if (info) L.push('  ' + info);
       ((OUT[id] && OUT[id].rate) || []).forEach((r) => { const v = S.rate[r[0]]; if (v && (v.s || v.f || v.n)) L.push('  她的評分［' + r[1] + '］：' + (v.s ? v.s + '/5' : '—') + (v.f ? '・' + ((FEEL[r[2]] || []).find((x) => x[0] === v.f) || [0, v.f])[1] : '') + (v.n ? '・「' + v.n + '」' : '')); });

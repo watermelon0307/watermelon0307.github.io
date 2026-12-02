@@ -227,6 +227,9 @@ tools/pc-studio/
 
 信箱的介面見 [supabase/functions/studio/README.md](../../supabase/functions/studio/README.md)。
 
+下載核對（install.ps1）：uv 的 zip 跟官方 release 附的 SHA-256 比（寫死在腳本裡）；Seed-VC 是固定 commit 的 zip，GitHub 打包的 zip 不保證每次位元組一樣，所以核對裡面 `inference.py` 的 SHA-256；ffmpeg 兩個來源（gyan.dev `release-essentials`、BtbN `latest`）都是會更新的最新版，沒辦法事先寫死，只跟來源自己附的 `.sha256` 比（防下載壞掉，不防來源本身被換掉），拿不到核對碼時會在畫面上說「沒有核對」。不再用 `irm … | iex` 的備用安裝。
+本機 API 的配對碼：帶了 Authorization 卻錯的，一分鐘超過 30 次就回 `slow_down`；對的配對碼一律放行；沒帶的不算次數（別的網站放一張指向 127.0.0.1 的圖，不會把她的頁面鎖住）。
+
 本機 API（只聽 127.0.0.1；Host 必須是 127.0.0.1／localhost；帶 Origin 就必須是 `http://127.0.0.1:9011`；每個請求帶 `Authorization: Bearer <配對碼>`，頁面本身的 `/`、`/app.js`、`/app.css` 除外）：
 
 | 方法 | 路徑 | 說明 |
