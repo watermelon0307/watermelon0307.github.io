@@ -1,0 +1,87 @@
+apply plugin: 'com.android.application'
+
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def junitVersion = rootProject.ext.junitVersion
+def androidxJunitVersion = rootProject.ext.androidxJunitVersion
+def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+def androidxCoreVersion = rootProject.ext.androidxCoreVersion
+def androidxActivityVersion = rootProject.ext.androidxActivityVersion
+
+// 版本號與簽章都從外面帶進來（GitHub Actions 用環境變數 ORG_GRADLE_PROJECT_*），金鑰不進倉庫。
+// 沒有帶簽章時，debug 版用建置工具自己產生的 debug 金鑰（每台機器不一樣，見 docs/app/build.md）。
+def warmthVersionCode = Integer.parseInt((project.findProperty('warmthVersionCode') ?: '1').toString())
+def warmthVersionName = (project.findProperty('warmthVersionName') ?: '0.1.0').toString()
+def warmthKeystore = project.findProperty('warmthKeystore')
+
+android {
+    namespace = "io.github.watermelon0307.warmth"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "io.github.watermelon0307.warmth"
+        minSdkVersion rootProject.ext.minSdkVersion
+        versionCode warmthVersionCode
+        versionName warmthVersionName
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        if (warmthKeystore) {
+            create('warmth') {
+                storeFile file(warmthKeystore.toString())
+                storePassword project.findProperty('warmthKeystorePassword')?.toString()
+                keyAlias project.findProperty('warmthKeyAlias')?.toString()
+                keyPassword project.findProperty('warmthKeyPassword')?.toString()
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            if (warmthKeystore) {
+                signingConfig signingConfigs.getByName('warmth')
+            }
+        }
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (warmthKeystore) {
+                signingConfig signingConfigs.getByName('warmth')
+            }
+        }
+    }
+}
+
+// 螢幕感知的外掛是 Kotlin（app/src/main/java/.../screen/）：AGP 9 內建 Kotlin，不用再套 kotlin-android，
+// 跟官方 @capacitor/filesystem 一樣只指定 JDK 21。
+kotlin {
+    jvmToolchain(21)
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.core:core:$androidxCoreVersion"
+    implementation "androidx.activity:activity:$androidxActivityVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 只讀：讀目前 App 與畫面文字。沒有 canPerformGestures、canTakeScreenshot，不能點擊或操作；
+     isAccessibilityTool 照實是 false（不是協助身心障礙的工具），系統會定期提醒使用者這個服務的隱私影響。 -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/screen_a11y_desc"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewScrolled"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault"
+    android:canRetrieveWindowContent="true"
+    android:isAccessibilityTool="false"
+    android:notificationTimeout="1000" />

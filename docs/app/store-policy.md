@@ -1,0 +1,37 @@
+# 上架商店要注意的政策
+
+自己裝（Android 側載 APK、iOS 用 Xcode 或 TestFlight 內部測試）不用經過商店審核。真的要上架 Google Play 或 App Store 之前，請先讀這頁，再上官方網站讀一次最新全文——**政策常改**，下面標了每一條的來源可信度。
+
+## 共同的
+
+- **隱私權政策網頁**：兩個商店都要求。要寫清楚收集什麼（聊天、語音、螢幕畫面…）、送去哪裡（她設定的 AI 服務商、Supabase 登入）、保存多久、怎麼刪除、怎麼撤回同意。
+- **送給第三方 AI 要先揭露並取得同意**：餘溫的聊天、語音、螢幕畫面都會送到她自己設定的 AI 服務商。App Store 審核指南 5.1.2(i) 明寫：分享個人資料給第三方（包括第三方 AI）前要清楚揭露並取得明確同意。【官方】
+- **年齡分級與親密內容**：餘溫的戀愛／親密內容維持 18+ 門檻，這點上架也不能降低。Apple 審核指南 1.1.4 禁止露骨的性內容、4.7 要求聊天機器人有依年齡限制的機制【官方】；上 App Store 的版本可能需要把親密內容再收斂，或完全關閉。Google Play 也要填內容分級問卷。
+
+## Google Play
+
+- **開發者帳號**：她本人的 Google Play Console 帳號（一次性註冊費，金額以官網為準），新的個人帳號上架前還有封閉測試的人數與天數要求【未查證：play.google.com 這次連不上】。
+- **無障礙 API（讀別的 App 文字）**：【官方摘錄】
+  - 不是協助身心障礙的工具就不能宣告 `isAccessibilityTool=true`（餘溫照實是 false）。
+  - 要在商店頁說明用途、在 App 內做「顯著揭露」並取得同意（不能只寫在隱私權政策）、在 Play Console 填無障礙聲明並附上示範影片。
+  - **2025-10 起，用無障礙 API 讓 App 自己發起、規劃、執行動作是禁止的**——「讓 TA 操作手機」這類功能不能靠它做。
+  - 違規可能下架、甚至停用開發者帳號。審核風險高，建議 Play 版先**拿掉** `ScreenTextService`，只留 MediaProjection 螢幕分享。
+- **前景服務類型**：用了 `mediaProjection` 類型的前景服務，Play Console 要填前景服務聲明（用途說明＋影片）【推論：依 Android 14 起的前景服務規定】。
+- **資料安全表單**：螢幕畫面、語音、聊天內容都要照實填。
+- **自己裝的 APK 不受 Play 政策管**，但 Google 2027 年起的「開發者驗證」會影響側載（見 [android.md](android.md)）。
+
+## App Store
+
+- **錄製螢幕要明確同意、要有清楚的提示**：審核指南 2.5.14【官方】。餘溫：第一次說明頁＋她自己按「開始廣播」＋iOS 的錄影標示＋餘溫畫面上一直有的「TA 正在看」。
+- **只能用公開 API、不能讀寫自己範圍以外的資料**：2.5.1、2.5.2【官方】。所以 iOS 版不做（也做不到）讀別的 App 的文字。
+- **不能只是包裝網站**：4.2 最低功能【官方】。餘溫有原生的螢幕廣播擴充、Vision 文字辨識，比單純包網站多；但審核看的是整體體驗，不保證通過。
+- **不能下載會改變功能的程式**：2.5.2【官方】。網站檔案是打包在 App 裡的（沒有用 `server.url` 連到 GitHub Pages），所以網站更新要重新送審。
+- **TestFlight**：內部測試（最多 100 人）不用審核；外部測試（最多 10,000 人）第一個版本要先過審核【官方】。
+- 匯出合規：`Info.plist` 已經設定 `ITSAppUsesNonExemptEncryption = false`（只用系統的 HTTPS），上傳時不用每次回答加密問題。
+
+## 來源
+
+- Apple App Store 審核指南（2026-10-16 版）：https://developer.apple.com/app-store/review/guidelines/
+- Google Play 無障礙 API 政策：https://support.google.com/googleplay/android-developer/answer/10964491 （這次只讀到搜尋摘錄）
+- Android 開發者驗證：https://developer.android.com/developer-verification
+- 完整查證紀錄：協作時的研究報告（不在倉庫裡）

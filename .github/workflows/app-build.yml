@@ -1,0 +1,178 @@
+# 餘溫 App：在 GitHub 的雲端機器上編譯 Android 與 iOS（說明：docs/app/build.md）
+#
+# - Android：Ubuntu，編出 debug APK，放在這次執行的「Artifacts」裡給你下載安裝。
+# - iOS：Xcode 27 的 macOS，不簽章，只確認編得過（不簽章的版本裝不到 iPad／iPhone）。
+#   簽章＋上傳 TestFlight 需要你的 Apple Developer 帳號，步驟寫在最下面的註解與 docs/app/ios.md，現在沒有啟用。
+# - 只在 App 專案（native/）或網站檔案改了的時候跑；也可以在 Actions 頁面手動按「Run workflow」。
+# - 任何金鑰都只從 GitHub Secrets 讀，不會印出來；沒有設定也照樣編得出來。
+name: 餘溫 App 編譯
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "native/**"
+      - ".github/workflows/app-build.yml"
+      - "index.html"
+      - "*.js"
+      - "*.css"
+      - "manifest.webmanifest"
+      - "os/**"
+      - "assets/**"
+      - "icons/**"
+      - "avatars/**"
+      - "media/**"
+      - "intro/**"
+      - "vendor/**"
+      - "theme-studio/**"
+      - "design-system/**"
+      - "ncm_web/**"
+      - "cyber-life-neon-city/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-build-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  android:
+    name: Android（debug APK）
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          cache-dependency-path: |
+            native/android/*.gradle*
+            native/android/app/*.gradle*
+            native/android/gradle/wrapper/gradle-wrapper.properties
+
+      - name: 安裝 Capacitor
+        working-directory: native
+        run: npm ci --no-audit --no-fund
+
+      - name: 把網站複製進 App，並同步 Android 專案
+        working-directory: native
+        run: |
+          node scripts/copy-web.mjs
+          npx cap sync android
+
+      - name: 固定簽章（有在 Secrets 設定才會用）
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/warmth.keystore"
+            echo "ORG_GRADLE_PROJECT_warmthKeystore=$RUNNER_TEMP/warmth.keystore" >> "$GITHUB_ENV"
+            echo "使用 Secrets 裡的固定簽章：新版可以直接覆蓋安裝舊版。"
+          else
+            echo "沒有設定固定簽章：這次用一次性的 debug 金鑰，裝新版前要先移除舊版（見 docs/app/android.md）。"
+          fi
+
+      - name: 編譯 debug APK
+        working-directory: native/android
+        env:
+          ORG_GRADLE_PROJECT_warmthVersionCode: ${{ github.run_number }}
+          ORG_GRADLE_PROJECT_warmthVersionName: 0.1.${{ github.run_number }}
+          ORG_GRADLE_PROJECT_warmthKeystorePassword: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_warmthKeyAlias: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_warmthKeyPassword: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: 整理 APK
+        run: |
+          mkdir -p out
+          cp native/android/app/build/outputs/apk/debug/app-debug.apk "out/warmth-${{ github.run_number }}-debug.apk"
+          ls -lh out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: warmth-android-debug-${{ github.run_number }}
+          path: out/*.apk
+          retention-days: 30
+          if-no-files-found: error
+
+  ios:
+    name: iOS（不簽章，確認編得過）
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+
+      - name: 安裝 Capacitor（iOS 的 SPM 會從 node_modules 編 Capacitor 原始碼）
+        working-directory: native
+        run: npm ci --no-audit --no-fund
+
+      - name: 把網站複製進 App，並同步 iOS 專案
+        working-directory: native
+        run: |
+          node scripts/copy-web.mjs
+          npx cap sync ios
+
+      - name: Xcode 版本
+        run: xcodebuild -version
+
+      - name: 編譯（實機架構、不簽章）
+        working-directory: native/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tee "$RUNNER_TEMP/xcodebuild.log" | grep -E "error:|warning: .*(Screen|Broadcast|Warmth)|BUILD (SUCCEEDED|FAILED)|\*\* " || true
+          grep -q "BUILD SUCCEEDED" "$RUNNER_TEMP/xcodebuild.log"
+
+      - name: 確認螢幕廣播擴充有包進去
+        run: |
+          APP="$RUNNER_TEMP/dd/Build/Products/Debug-iphoneos/App.app"
+          ls "$APP/PlugIns"
+          test -d "$APP/PlugIns/WarmthBroadcast.appex"
+          /usr/libexec/PlistBuddy -c "Print :NSExtension:NSExtensionPointIdentifier" "$APP/PlugIns/WarmthBroadcast.appex/Info.plist"
+
+      - name: 失敗時保留編譯紀錄
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: warmth-ios-build-log-${{ github.run_number }}
+          path: ${{ runner.temp }}/xcodebuild.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+# ──────────────────────────────────────────────────────────────
+# 之後：iOS 簽章＋上傳 TestFlight（要她先加入 Apple Developer Program，並把下面這些放進 GitHub Secrets）
+#   IOS_DIST_CERT_P12_BASE64      Apple Distribution 憑證（.p12）的 base64
+#   IOS_DIST_CERT_PASSWORD        .p12 的密碼
+#   IOS_PROFILE_APP_BASE64        主 App（io.github.watermelon0307.warmth）的 App Store 描述檔 base64
+#   IOS_PROFILE_EXT_BASE64        廣播擴充（io.github.watermelon0307.warmth.broadcast）的描述檔 base64
+#   IOS_KEYCHAIN_PASSWORD         CI 暫時 keychain 的密碼（隨便一串）
+#   ASC_KEY_ID / ASC_ISSUER_ID / ASC_KEY_P8_BASE64   App Store Connect API 的 Team key（.p8 只能下載一次）
+# 大致步驟（照 GitHub 官方「sign Xcode applications」範例）：
+#   1. security create-keychain → import .p12 → 把兩份描述檔放進 ~/Library/Developer/Xcode/UserData/Provisioning Profiles
+#   2. xcodebuild archive -project App.xcodeproj -scheme App -configuration Release -archivePath …
+#      DEVELOPMENT_TEAM=<她的 Team ID> CODE_SIGN_STYLE=Manual MARKETING_VERSION=… CURRENT_PROJECT_VERSION=${{ github.run_number }}
+#   3. xcodebuild -exportArchive -exportOptionsPlist（method app-store-connect，destination upload）
+#      -authenticationKeyPath/-authenticationKeyID/-authenticationKeyIssuerID 直接上傳到 TestFlight
+#   4. 收尾刪掉 keychain 與描述檔
+# 這一段要等她的帳號與 Secrets 都準備好、第一次實際跑過才啟用，現在不放任何憑證。

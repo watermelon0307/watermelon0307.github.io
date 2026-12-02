@@ -1,0 +1,30 @@
+{
+  "name": "warmth-native",
+  "version": "0.1.0",
+  "private": true,
+  "description": "餘溫 WARMTH 的 Android／iOS App 外殼（Capacitor）。網站本體在倉庫根目錄，這裡只負責把它包進 App。",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "copy-web": "node scripts/copy-web.mjs",
+    "check": "node scripts/check-native.mjs",
+    "sync": "node scripts/copy-web.mjs && cap sync",
+    "sync:android": "node scripts/copy-web.mjs && cap sync android",
+    "sync:ios": "node scripts/copy-web.mjs && cap sync ios",
+    "open:android": "cap open android",
+    "open:ios": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.0.0",
+    "@capacitor/app": "9.0.2",
+    "@capacitor/core": "9.0.0",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/ios": "9.0.0",
+    "@capacitor/share": "9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.0.0"
+  }
+}
