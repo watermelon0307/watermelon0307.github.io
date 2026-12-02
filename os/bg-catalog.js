@@ -29,7 +29,7 @@
     { id: 'card-letter', category: 'card', name: '情書類推理', en: 'One-card deduction', status: 'research',
       blurb: '手上只有一張牌，用每張牌的能力推理別人手上是什麼。',
       hint: '要用到隱藏手牌與回應時機，排在第二階段。' },
-    { id: 'card-kitten', category: 'card', name: '爆炸貓類派對', en: 'Exploding-deck party', status: 'planned',
+    { id: 'card-kitten', category: 'card', name: '爆炸貓類派對', en: 'Bomb-deck party', status: 'planned',
       blurb: '一直抽牌直到有人抽到炸彈；拆除、跳過、偷看都是保命手段。',
       hint: '需要「回應視窗」（別人可以在你出牌後插手），還沒開始做。' },
     // ── 身份推理 ──
