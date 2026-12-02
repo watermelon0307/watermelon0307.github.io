@@ -363,12 +363,14 @@
       });
     }
     // TA 的模型看不看得懂圖（後端照角色用的模型、以及「這個服務看不到圖」的記號判斷）；問不到就當看得懂（不等讀字）
+    // 記 20 秒；在「AI 與語音」改了服務（那頁會寫 warmth.ai.rev）就馬上重問
     var seesC = {};
+    window.addEventListener('storage', function (e) { if (e && e.key === 'warmth.ai.rev') seesC = {}; });
     function sees(who) {
       var c = chOf(who);
       if (!c) return Promise.resolve(true);
       var h = seesC[c.id];
-      if (h && Date.now() - h.at < 60000) return Promise.resolve(h.v);
+      if (h && Date.now() - h.at < 20000) return Promise.resolve(h.v);
       return W.api('/api/characters/' + encodeURIComponent(c.id) + '/sees').then(function (r) { var v = !r || r.vision !== false; seesC[c.id] = { v: v, at: Date.now() }; return v; }, function () { return true; });
     }
     function shrink(file, max, q) {

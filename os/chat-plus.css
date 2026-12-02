@@ -81,7 +81,7 @@
 /* 轉檔中、這張傳不了（HEIC 解不開之類）：講真話，點一下換一張 */
 .xp-pv-spin { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(190, 215, 255, .18); border-top: 2px solid rgba(159, 202, 255, .85); box-sizing: border-box; animation: xpPvSpin .9s linear infinite; }
 @keyframes xpPvSpin { to { transform: rotate(360deg); } }
-.xp-pv.xp-bad { background: rgba(255, 142, 162, .06); box-shadow: inset 0 0 0 1px rgba(255, 170, 185, .3); }
+.xp-pv.xp-bad { background: linear-gradient(rgba(255, 142, 162, .08), rgba(255, 142, 162, .04)), rgb(30, 34, 54); box-shadow: inset 0 0 0 1px rgba(255, 170, 185, .3); }
 .xp-pv.xp-bad .xp-pv-empty { padding: 0 22px; text-align: center; color: #FFD9E0; }
 .xp-pv.xp-bad .xp-pv-empty small { color: #E8B9C3; line-height: 1.5; }
 .xp-pv.xp-bad .xp-pv-again { margin-top: 2px; color: #A9C8FF; text-decoration: underline; text-underline-offset: 3px; }
