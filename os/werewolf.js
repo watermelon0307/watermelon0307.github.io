@@ -1497,10 +1497,10 @@
     var h = null; try { var T = window.top || window.parent; h = T && T.YWVoiceHint ? T.YWVoiceHint(code) : null; } catch (e) { h = null; }
     return h ? h.title + '：' + h.body : ({ 'not-allowed': '麥克風沒有開放權限，請到瀏覽器或系統設定允許', 'service-not-allowed': '麥克風沒有開放權限，請到瀏覽器或系統設定允許', 'audio-capture': '找不到麥克風', network: '語音辨識連不上', unsupported: '這個瀏覽器不支援語音辨識', insecure: '要在 https 底下才能用麥克風' }[code] || '語音輸入無法使用');
   }
-  // 名字提示：這一局所有玩家的名字（辨識比較不會把名字聽錯）
+  // 名字提示：這一局其他玩家的名字（辨識比較不會把名字聽錯）。她自己的座位（名字是「你」）和代名詞不帶，免得占名額又讓辨識偏向「你」
   function micNames() {
     var r = S.run, out = [];
-    try { if (r && r.game && r.game.state) r.game.state.players.forEach(function (p) { var n = String(p && p.name || '').trim(); if (n && out.indexOf(n) < 0) out.push(n); }); } catch (e) { /* 略過 */ }
+    try { if (r && r.game && r.game.state) r.game.state.players.forEach(function (p) { var n = String(p && p.name || '').trim(); if (!p || p.human || (r.humanId != null && p.id === r.humanId) || /^(你|妳|您|我|他|她|它)$/.test(n)) return; if (n && out.indexOf(n) < 0) out.push(n); }); } catch (e) { /* 略過 */ }
     return out;
   }
   function micLang() { var v = ''; try { v = localStorage.getItem('yw_asr_lang') || ''; } catch (e) { v = ''; } return v || 'zh-TW'; }

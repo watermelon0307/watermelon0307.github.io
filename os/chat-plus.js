@@ -597,10 +597,17 @@
       try { var T = window.top || window.parent; h = T && T.YWVoiceHint ? T.YWVoiceHint(code) : null; } catch (e) { h = null; }
       return h ? h.title + '：' + h.body : '語音辨識發生問題（' + code + '）';
     }
+    // 按住說話自己的說明：通話用的雲端辨識文案（「這通電話先用打字」「先幫你切到打字」）在聊天裡不成立
+    var CHAT_ERR = {
+      'cloud-key': '雲端辨識的金鑰不能用：到「設定 → AI 與語音」重新貼一次金鑰，這次先打字。',
+      'cloud-quota': '雲端辨識的額度用完或用得太密集：等一下再按住說，或先打字。',
+      'cloud-fail': '這段沒有辨識成功：網路好一點再說一次，或先打字。'
+    };
+    function micErrText(code) { return CHAT_ERR[code] || hintText(code); }
     function paintMic() {
       if (!ses || !ses.el) return;
       var t = ses.el.querySelector('.xp-mic-tx'), all = tidy(ses.segs.concat([ses.cur]), ses.lang);
-      t.innerHTML = all || ses.live ? esc(all) + (ses.live ? '<i>' + esc((all ? ' ' : '') + ses.live) + '</i>' : '') : '<span class="ph">' + (ses.err ? esc(ses.err) : '正在聽…') + '</span>';
+      t.innerHTML = all || ses.live ? esc(all) + (ses.live ? '<i>' + esc((all ? ' ' : '') + ses.live) + '</i>' : '') + (ses.fatal && ses.err ? '<span class="ph" style="display:block;margin-top:6px;font-size:14px;line-height:20px">' + esc(ses.err) + '</span>' : '') : '<span class="ph">' + (ses.err ? esc(ses.err) : '正在聽…') + '</span>';   // 收音已經停了：字留著，下面說原因
       t.scrollTop = t.scrollHeight;
       ses.el.classList.toggle('xp-zc', ses.zone === 'cancel');
       ses.el.classList.toggle('xp-zt', ses.zone === 'text');
@@ -676,7 +683,8 @@
           me.dict = Y.dictate({
             pri: 1, hints: hintsOf(who, Y),
             onText: function (parts, cur) { if (ses !== me) return; me.segs = parts; me.cur = ''; me.live = cur; me.err = ''; paintMic(); },
-            onError: function (code) { if (ses !== me) return; me.err = hintText(code); me.fatal = true; paintMic(); }
+            // 只有收音真的停了（麥克風權限、金鑰不能用…）才會來這裡；分段辨識失敗不會，放開時整段重新辨識
+            onError: function (code) { if (ses !== me) return; me.err = micErrText(code); me.fatal = true; me.live = ''; paintMic(); }
           });
         } else {
           var rec = Y.record({ hints: hintsOf(who, Y), pri: 1 });
@@ -698,13 +706,20 @@
         clearInterval(s.lvT);
         var dur0 = Math.max(1, Math.min(60, Math.round((Date.now() - s.t0) / 1000)));
         closeOv(s.el);
-        if (how === 'cancel' || s.fatal) { s.dict.cancel(); if (s.fatal && s.err) flash(s.err); return; }
-        var slowT = setTimeout(function () { flash('辨識中…'); }, 700);   // 最後一段通常一秒內就回來；久一點才說
         var toDraft = function (text) {
           var d1 = String(inst.state.draft || '');
           inst.setState({ draft: (d1 ? d1 + ' ' : '') + text });
           setTimeout(function () { var inp = document.getElementById('draft'); if (inp) { inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (er) { /* 略過 */ } } }, 60);
         };
+        if (how === 'cancel') { s.dict.cancel(); return; }
+        if (s.fatal) {   // 收音中途停了：已經聽出來的字放進輸入框，不送出少一截的話，也不整個丟掉
+          var got = finish(tidy(s.dict.parts || s.segs || [], s.lang), s.lang);
+          s.dict.cancel();
+          if (got) toDraft(got);
+          if (s.err) flash(got ? '已經聽到的先放進輸入框。' + s.err : s.err);
+          return;
+        }
+        var slowT = setTimeout(function () { flash('辨識中…'); }, 700);   // 最後一段通常一秒內就回來；久一點才說
         s.dict.stop().then(function (r) {
           clearTimeout(slowT);
           var text = finish(tidy(r.parts, s.lang), s.lang);
@@ -717,7 +732,7 @@
           var part = finish(tidy((er && er.parts) || [], s.lang), s.lang);
           if (part) { toDraft(part); flash('有一段沒聽清楚，先放進輸入框，改好再送'); return; }
           var code = er && er.code;
-          flash(code && code !== 'partial' ? hintText(code) : '語音沒有辨識成功：' + (er && er.message ? er.message : '連線失敗'));
+          flash(code && code !== 'partial' ? micErrText(code) : '語音沒有辨識成功：' + (er && er.message ? er.message : '連線失敗'));
         });
         return;
       }
