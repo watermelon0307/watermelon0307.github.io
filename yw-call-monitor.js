@@ -29,7 +29,7 @@
    設定（localStorage，語音設定頁「通話」可以改）：
      yw_call_fast="off" 關掉低延遲／yw_call_barge="off" 開口不打斷／yw_call_wait="off" 不讓模型判斷說完沒有／yw_call_hum="off" 不要「嗯」
      yw_call_idle="off" 安靜時不自己找話說／yw_call_idle_pace="more" 多一點（預設少一點）／yw_call_bye="7|10|15|30|off" 安靜幾分鐘後道別（預設 10）
-   除錯與測試：yw_call_debug="1" 把時間標記印在 console；yw_call_idle_scale="0.02" 把安靜時間表加速；yw_call_night="1|0" 強制夜裡／白天。
+   除錯與測試：yw_call_sing_max="毫秒" 唱歌準備的上限；yw_call_debug="1" 把時間標記印在 console；yw_call_idle_scale="0.02" 把安靜時間表加速；yw_call_night="1|0" 強制夜裡／白天。
    時間標記（講完 → 辨識回來 → 送出 → 模型第一個字 → 第一段語音開始播）記在 YWCall.turns。 */
 (() => {
   "use strict";
@@ -739,7 +739,7 @@
   // ---------- 在電話裡唱歌 ----------
   // 歌由 YWSing.perform() 準備（寫歌詞 → 用 TA 的聲音一行一行合成 → 混音），這裡負責時機、播放、歌詞與打斷。
   //   G.st：prep 準備中／ready 準備好了、等 TA 把話說完／play 在唱／fail 沒準備成；唱完後 G.after 留一下讓你存進歌單
-  const SING_MAX_MS = 100000;                                    // 準備超過這麼久：不唱了，老實說一聲（作曲本身另外在 90 秒時放棄）
+  const SING_MAX_MS = (() => { try { const v = +localStorage.getItem("yw_call_sing_max") || 0; return v ? Math.max(8000, v) : 100000; } catch { return 100000; } })();   // 準備超過這麼久：不唱了，老實說一聲（作曲本身早 10 秒放棄）。yw_call_sing_max＝測試用
   const SING_FILL = [11000, 34000];                              // 輪到歌、歌還沒好：這麼久之後 TA 說一句「等我一下」（最多兩次，不要一直講）
   const SING_FILL_LINES = [["快好了，再等我一下。", "嗯……再等我一下下。", "等我一下，快錄好了。"], ["這首歌比較花時間，再給我一點點時間。", "還在錄，再等我一下就好。"]];
   const SING_LYR_MS = 26000;                                     // 唱不成：歌詞留在畫面上這麼久
@@ -754,14 +754,6 @@
   const YS = () => window.YWSing || null;
   const escH = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const dropUrl = (p) => { if (p && p.url) { const u = p.url; setTimeout(() => { try { URL.revokeObjectURL(u); } catch { /* 略過 */ } }, 1500); } };
-  /** 錄歌的每個語音請求送出前先等：TA 正在想或正在合成要說的話時讓路（語音服務的同時請求數是共用的，搶了 TA 的話會被退回裝置的聲音）。最多等 8 秒 */
-  function songYield() {
-    const t0 = Date.now();
-    return new Promise((res) => {
-      const chk = () => { if (Date.now() - t0 > 8000 || !(Q.items.some((it) => it.state !== "ready") || (!S.genDone && S.phase === "think"))) res(); else setTimeout(chk, 120); };
-      chk();
-    });
-  }
   /** 開始準備一首歌（不出聲）。text＝對方說的那句話 */
   function songPrep(text, w) {
     const Y = YS(); if (!Y || !Y.perform || !S.ch || !S.id) return false;

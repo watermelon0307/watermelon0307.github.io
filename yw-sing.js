@@ -97,7 +97,7 @@
     var male = /男|male|^m$/i.test(g), female = /女|female|^f$/i.test(g);
     var calm = /沉穩|冷靜|穩重|理性|成熟|低沉|內斂|寡言|冷淡|嚴肅/.test(p), bright = /開朗|活潑|陽光|元氣|熱情|天真|調皮|可愛/.test(p), soft = /溫柔|體貼|細心|溫和|安靜|害羞/.test(p);
     var tone = calm ? '沉穩' : bright ? '明亮' : soft ? '溫柔' : '溫暖';
-    var who = male ? (age && age < 22 ? '少年感的男聲' : '男聲') : female ? (age && age < 22 ? '清甜的女聲' : '女聲') : '中性的人聲';
+    var who = male ? (age && age < 22 ? '少年感的男聲' : '男聲') : female ? (age && age < 22 ? '清甜的女聲' : '女聲') : '人聲';
     var reg = male ? (calm ? '，中低音' : '，中音') : female ? (bright ? '，明亮' : '，輕柔帶氣音') : '';
     return tone + '的' + who + reg + '，貼近耳邊、咬字清楚';
   }
@@ -322,7 +322,7 @@
       return r.blob().then(function (b) { return { blob: b.type ? b : new Blob([b], { type: 'audio/mpeg' }), fmt: fmt, plan: fmt === 'prompt' ? null : A.plan, guess: A.plan }; });
     }, function (e) { if (e && e.name === 'AbortError') throw singError('cancelled'); throw singError('network', e && e.message); });
   }
-  /** TA 的聲音清唱：副歌（短），一次錄兩版（[sings] 不穩定，給你換）。回傳 { takes:[blob…], part:[句子] } */
+  /** TA 的聲音清唱：副歌（短），卡片一次錄兩版（[sings] 不穩定，給你換；通話只錄一版，不跟 TA 說話的語音搶同時請求數）。回傳 { takes:[blob…], part:[句子] } */
   function recordVoice(song, o) {
     var ch = song.sections.filter(function (s) { return s.name === 'Chorus'; })[0], part = (ch && ch.lines.length ? ch.lines : song.lines.map(function (l) { return l.text; })).slice(0, 4);
     var text = part.map(function (l) { return '[sings] ' + l; }).join('\n');
@@ -386,7 +386,7 @@
       on('song', r);
       if (r.why === 'noai') throw singError('noai', '', { song: r.song, source: r.source });
       on('record', { mode: mode });
-      var job = mode === 'voice' ? recordVoice(r.song, { character: c, signal: opt.signal }) : recordSong(r.song, { character: c, cfg: cfg, totalMs: totalMs, quick: quick, signal: opt.signal, timeoutMs: opt.timeoutMs });
+      var job = mode === 'voice' ? recordVoice(r.song, { character: c, signal: opt.signal, takes: quick ? 1 : 2 }) : recordSong(r.song, { character: c, cfg: cfg, totalMs: totalMs, quick: quick, signal: opt.signal, timeoutMs: opt.timeoutMs });
       return job.then(function (got) {
         var blob = mode === 'voice' ? got.takes[0] : got.blob;
         return decode(blob).then(function (m) {

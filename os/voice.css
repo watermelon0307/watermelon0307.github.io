@@ -63,6 +63,11 @@
 .vsheet .vfoot .btn { flex: 1; width: auto; margin: 0; justify-content: center; min-height: 48px; }
 .vsheet .x { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .07); }
 .vsheet .x svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+/* 角色的唱歌設定：一條細線隔開，跟聲音本身分清楚 */
+.vsing { margin-top: 22px; padding-top: 16px; box-shadow: 0 -1px 0 var(--line); }
+.vsing-h { display: flex; align-items: baseline; gap: 8px; margin: 0 2px 4px; font-size: 14px; font-weight: 800; letter-spacing: .14em; color: #E8EDF6; }
+.vsing-h em { font-style: normal; font-size: 10px; font-weight: 600; letter-spacing: .3em; color: var(--dim); }
+.vsing .note { margin: 8px 4px 0; }
 .vsample { width: 100%; min-height: 64px; padding: 10px 14px; border: 0; border-radius: 14px; resize: none; background: rgba(0, 0, 0, .3); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .16); color: var(--ink); font: inherit; font-size: 14px; line-height: 1.55; outline: none; }
 .vsample:focus { box-shadow: inset 0 0 0 1.5px rgba(143, 184, 255, .7); }
 
