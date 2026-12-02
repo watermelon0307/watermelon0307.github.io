@@ -11,6 +11,17 @@
   document.documentElement.classList.add("yw-native-app", `yw-native-${platform}`);
   document.documentElement.dataset.nativePlatform = platform;
 
+  // App 版不用 service worker：通知用手機的本機通知、連不上時 App 自己有離線頁。
+  // 而且由 service worker 送來的頁面（例如 navigation preload）可能沒經過 Capacitor 注入原生橋，第二次打開就會變回網頁版。
+  // 所以不讓它註冊，已經註冊的也拿掉——每次打開都跟第一次一樣，直接從網路拿到注入好原生橋的頁面。
+  try {
+    const sw = navigator.serviceWorker;
+    if (sw) {
+      sw.register = () => Promise.reject(new Error("App 版不用 service worker"));
+      sw.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
+    }
+  } catch { /* 略過 */ }
+
   // 已經是 App 了：外殼的「加入主畫面」小卡不要出現（warmth-os.js 看 warmth.install.hint 有值就不提示）
   try { if (!localStorage.getItem("warmth.install.hint")) localStorage.setItem("warmth.install.hint", "done"); } catch { /* 存不了就算了 */ }
 
