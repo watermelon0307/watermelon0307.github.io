@@ -453,7 +453,7 @@
           chips.push('<span class="' + (isBoost(m) ? 'is-gold' : '') + '">' + esc(what + ' ' + how) + (m.left != null && m.until === 'rounds' ? '・剩 ' + m.left + ' 輪' : '') + '</span>');
         });
         info.innerHTML = chips.join('');
-        if (subEl) subEl.textContent = '第 ' + model.round + ' 輪' + (model.goal ? '・先到 ' + num(model.goal) : '') + (ctx.mode === 'watch' ? '・觀戰' : '') + (speed !== 1 ? '・×' + speed : '');
+        if (subEl) subEl.textContent = '第 ' + model.round + ' 輪' + (model.goal ? '・先到 ' + num(model.goal) : '') + (ctx.mode === 'watch' ? '・觀戰' : ctx.mode === 'practice' ? '・練習' : '') + (speed !== 1 ? '・×' + speed : '');
       }
 
       // 紀錄
