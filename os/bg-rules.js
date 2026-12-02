@@ -944,6 +944,43 @@
   }
 
   // ───────── 合法行動 ─────────
+  /** 預覽：從某個節點往下走（只算確定的部分：條件照實際狀態判斷，遇到選擇、隨機、迴圈就停），
+   *  估計這一步對 actor 的資源、總資產、手牌數的影響。純函式。給 AI 與測試室的「條件預覽」用。 */
+  function preview(rt, rid, start, cx, extra) {
+    var C = rt.C, R = C.ruleById[rid], out = { res: {}, worth: 0, asset: 0, cards: 0, moves: 0, env: 0, open: false };
+    if (extra) Object.keys(extra).forEach(function (k) { out.res[k] = (out.res[k] || 0) + extra[k]; });
+    var save = rt.ctx; rt.ctx = clone(cx);
+    var actor = rt.ctx.actor, n = start, guard = 0;
+    try {
+      while (n && R && guard++ < 32) {
+        var node = R.nodes[n], D = node && N.get(node.type);
+        if (!D) break;
+        var Pm = rt.params(node, D), port = 'next';
+        if (D.family === 'condition') port = D.run(rt, Pm, node);
+        else if (node.type === 'res.pay') {
+          var have = rt.resGet(Pm.from, Pm.res) + (Pm.from === actor ? (out.res[Pm.res] || 0) : 0), amt = Math.max(0, Pm.amount), paid = Math.min(Math.max(0, have), amt);
+          if (Pm.onShort !== 'allIn' && have < amt) port = 'fail';
+          else { if (Pm.from === actor) out.res[Pm.res] = (out.res[Pm.res] || 0) - paid; if (Pm.to === actor && Pm.from !== actor) out.res[Pm.res] = (out.res[Pm.res] || 0) + paid; if (paid < amt) port = 'short'; }
+        } else if (node.type === 'res.add' || node.type === 'item.give') { var rs = node.type === 'res.add' ? Pm.res : Pm.item, am = node.type === 'res.add' ? Pm.amount : Pm.n; if (Pm.seat === actor) out.res[rs] = (out.res[rs] || 0) + am; }
+        else if (node.type === 'tile.setOwner') { var v = rt.prop(Pm.tile, 'value') || 0, was = rt.prop(Pm.tile, 'owner'); if (Pm.seat === actor && was !== actor) out.asset += v; else if (was === actor && Pm.seat !== actor) out.asset -= v; rt.ctx.tile = Pm.tile; }
+        else if (node.type === 'tile.build' || node.type === 'tile.setLevel') {
+          var cur = rt.prop(Pm.tile, 'level') || 0, mx = rt.prop(Pm.tile, 'maxLevel') || 10, bu = rt.tileStat(Pm.tile, 'build');
+          var to = node.type === 'tile.build' ? Math.max(cur, Math.max(1, Pm.level)) : (Pm.mode === 'set' ? Pm.value : cur + Pm.value);
+          to = Math.max(0, Math.min(mx, to));
+          if (rt.prop(Pm.tile, 'owner') === actor) out.asset += (to - cur) * bu;
+        } else if (node.type === 'card.draw' || node.type === 'zone.deal') { if (Pm.seat === actor || node.type === 'zone.deal') out.cards += Math.max(0, Pm.n); }
+        else if (node.type === 'piece.move') { out.moves++; out.open = true; break; }
+        else if (node.type === 'env.set' || node.type === 'mod.add') out.env++;
+        else if (D.family === 'variable' || D.family === 'visual' || node.type === 'log.write' || node.type === 'phase.go' || node.type === 'card.play' || node.type === 'card.move') { /* 不影響估計 */ }
+        else { out.open = true; break; }
+        n = port == null ? null : (R.edges[n] && has(R.edges[n], port) ? R.edges[n][port] : null);
+      }
+    } catch (e) { out.open = true; }
+    rt.ctx = save;
+    var prim = C.primary;
+    out.worth = (prim ? (out.res[prim] || 0) : 0) + out.asset;
+    return out;
+  }
   function actionCost(rt, R) {
     var c = (R.tnode.params || {}).cost;
     return Array.isArray(c) ? c.slice(0, 8).map(function (x) { return { res: x && x.res, amount: Math.max(0, int(rt.ev(x && x.amount))) }; }).filter(function (x) { return has(rt.C.res, x.res); }) : [];
@@ -959,15 +996,17 @@
       var top = q.stack[q.stack.length - 1];
       rt.ctx = top ? top.ctx : {};
       var out = [];
-      if (q.kind === 'options') q.options.forEach(function (o) { out.push({ legalActionId: 'opt_' + slug(o.id), type: N.CHOOSE, payload: { c: o.id }, label: o.label, isDefault: o.id === q.default, group: '選擇' }); });
-      else if (q.kind === 'confirm') { out.push({ legalActionId: 'yes', type: N.CHOOSE, payload: { c: 'yes' }, label: q.yes, isDefault: q.default === 'yes', group: '選擇' }); out.push({ legalActionId: 'no', type: N.CHOOSE, payload: { c: 'no' }, label: q.no, isDefault: q.default !== 'yes', group: '選擇' }); }
+      var R0 = top ? C.ruleById[top.r] : null;
+      function hint(port, add) { if (!R0) return undefined; var to = R0.edges[top.n] && has(R0.edges[top.n], port) ? R0.edges[top.n][port] : null; var cx = Object.assign(clone(top.ctx), add || {}); return compact(preview(rt, top.r, to, cx)); }
+      if (q.kind === 'options') q.options.forEach(function (o) { out.push({ legalActionId: 'opt_' + slug(o.id), type: N.CHOOSE, payload: { c: o.id }, label: o.label, isDefault: o.id === q.default, group: '選擇', hint: hint(o.id, { picked: o.id }) }); });
+      else if (q.kind === 'confirm') { out.push({ legalActionId: 'yes', type: N.CHOOSE, payload: { c: 'yes' }, label: q.yes, isDefault: q.default === 'yes', group: '選擇', hint: hint('yes', { answer: true }) }); out.push({ legalActionId: 'no', type: N.CHOOSE, payload: { c: 'no' }, label: q.no, isDefault: q.default !== 'yes', group: '選擇', hint: hint('no', { answer: false }) }); }
       else if (q.kind === 'pick') {
         if (q.max <= 1) {
-          q.from.forEach(function (id, i) { var kind = rt.kindOf(id); out.push({ legalActionId: 'pick_' + slug(id), type: N.CHOOSE, payload: { c: id }, label: q.labels[i], isDefault: id === q.default, target: kind ? { kind: kind === 'tile' ? 'tile' : kind, id: id } : undefined, group: '選擇' }); });
+          q.from.forEach(function (id, i) { var kind = rt.kindOf(id); out.push({ legalActionId: 'pick_' + slug(id), type: N.CHOOSE, payload: { c: id }, label: q.labels[i], isDefault: id === q.default, target: kind ? { kind: kind === 'tile' ? 'tile' : kind, id: id } : undefined, group: '選擇', hint: hint('next', { picked: id, pickedAll: [id] }) }); });
           if (q.min === 0) out.push({ legalActionId: 'pick_none', type: N.CHOOSE, payload: { c: null }, label: '都不要', isDefault: q.default == null, group: '選擇' });
         } else out.push({ legalActionId: 'pick', type: N.CHOOSE, payload: {}, label: q.prompt, input: { kind: 'pick', from: q.from.slice(), min: q.min, max: Math.min(q.max, q.from.length), default: q.from.slice(0, Math.max(q.min, 0)) }, isDefault: true, group: '選擇' });
       } else if (q.kind === 'number') out.push({ legalActionId: 'num', type: N.CHOOSE, payload: {}, label: q.prompt, input: { kind: 'int', min: q.min, max: q.max, step: q.step, default: q.default }, isDefault: true, group: '選擇' });
-      return out.map(function (a) { if (a.target === undefined) delete a.target; return a; });
+      return out.map(function (a) { if (a.target === undefined) delete a.target; if (a.hint === undefined) delete a.hint; return a; });
     }
     if (rt.activeSeat() !== seat || !has(S.seats, seat) || S.seats[seat].out) return [];
     var list = [];
@@ -989,6 +1028,8 @@
         var label = String(P.label || P.actionId || R.name).slice(0, 80).replace(/\{target\}/g, t !== null ? rt.display(t, seat) : '');
         var la = { legalActionId: id, type: P.type || 'ACT', payload: { r: R.id, t: t }, label: label, group: P.group || undefined, cost: cost.length ? cost : undefined };
         if (t !== null) la.target = { kind: rt.kindOf(t) || 'zone', id: t };
+        var costRes = {}; cost.forEach(function (c) { costRes[c.res] = (costRes[c.res] || 0) - c.amount; });
+        la.hint = compact(preview(rt, R.id, (R.edges[R.trigger] || {}).then || null, rt.ctx, costRes));
         if (P.isDefault) la.isDefault = true;
         Object.keys(la).forEach(function (k) { if (la[k] === undefined) delete la[k]; });
         list.push(la);
@@ -996,6 +1037,13 @@
     });
     if (list.length && !list.some(function (a) { return a.isDefault; })) list[list.length - 1].isDefault = true;
     return list;
+  }
+  /** 預覽縮成給合法行動帶的小物件（只有數字，沒有任何 id） */
+  function compact(pv) {
+    var o = { worth: pv.worth, asset: pv.asset };
+    Object.keys(pv.res).forEach(function (k) { if (pv.res[k]) o[k] = pv.res[k]; });
+    if (pv.cards) o.cards = pv.cards; if (pv.moves) o.moves = pv.moves; if (pv.env) o.env = pv.env; if (pv.open) o.open = 1;
+    return o;
   }
   function truthyV(v) { return v === true || (typeof v === 'number' && v !== 0) || (typeof v === 'string' && v.length > 0); }
 
@@ -1215,7 +1263,7 @@
     });
   }
 
-  var API = { version: '1.0.0', compile: compile, adapter: adapter, manifestOf: function (p) { return manifestOf(prepare(p)); }, evaluate: evaluate, register: register, legalFor: legalFor, _runtime: runtime };
+  var API = { version: '1.0.0', compile: compile, preview: function (C, S, rid, start, cx) { return preview(runtime(C, S, null, 'pure'), rid, start, cx); }, adapter: adapter, manifestOf: function (p) { return manifestOf(prepare(p)); }, evaluate: evaluate, register: register, legalFor: legalFor, _runtime: runtime };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   if (root) root.BGRules = API;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));

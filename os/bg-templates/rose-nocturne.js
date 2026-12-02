@@ -43,7 +43,7 @@
   }
   /* 36 格環形道路：四個角是起點、噴泉、鐘樓密門、夜鶯長廊；每一邊一個分區。 */
   var RING = [
-    { type: 'START', name: '玫瑰門', props: { salary: 200 }, assetRef: 'tile:start', blurb: '每次經過或停下，領取薪水 200。' },
+    { type: 'START', name: '玫瑰門', props: { salary: 300 }, assetRef: 'tile:start', blurb: '每次經過或停下，領取薪水 300。' },
     // 薔薇劇院區
     land('皇家歌劇院', 'd_opera', 120, 'bld:theatre'),
     land('古典音樂廳', 'd_opera', 130, 'bld:theatre'),
@@ -354,7 +354,7 @@
     resources: [{ id: 'coin', name: '金幣', icon: 'coin', init: 1500, min: 0, max: 999999, visible: 'public', kind: 'currency' }],
     variables: [
       { id: 'played', name: '本回合已出牌', scope: 'seat', type: 'int', init: 0, min: 0, max: 9, visible: 'public' },
-      { id: 'goal', name: '目標總資產', scope: 'game', type: 'int', init: 5000, min: 1000, max: 99999, visible: 'public' }
+      { id: 'goal', name: '目標總資產', scope: 'game', type: 'int', init: 3000, min: 1000, max: 99999, visible: 'public' }
     ],
     zones: [
       { id: 'deck', name: '牌庫', kind: 'deck', owner: 'shared', visibility: 'hidden', ordered: true, capacity: 200 },
@@ -380,7 +380,7 @@
         { title: '每一回合', text: '先擲兩顆骰子前進；停下的那一格會發生事情。之後可以出一張牌，再結束回合。每回合最多出一張牌（擲骰前後都可以）。' },
         { title: '地產與建築', text: '停在沒人的地產可以買下；停在自己的地產可以花錢擴建（升 2 級）。建築有六個看得出來的階段，等級越高，別人停下時付的租金越多。' },
         { title: '卡牌改變城市', text: '建築卡在你的空地蓋房子、升級卡讓建築升級、天氣卡讓全城下雪或入夜（租金與商店收入跟著變）、傳送卡把你送到車站或莊園、商業卡讓商店收入翻倍。' },
-        { title: '怎麼贏', text: '回合結束時總資產（金幣＋你擁有的地與建築）先到 5,000 的人獲勝；或其他人都付不出租金離開；或第 20 輪結束時總資產最高。' }
+        { title: '怎麼贏', text: '回合結束時總資產（金幣＋你擁有的地與建築）先到 3,000 的人獲勝；或其他人都付不出租金離開；或第 20 輪結束時總資產最高。' }
       ]
     }
   };
