@@ -1,0 +1,116 @@
+/* 餘溫：螢幕感知（yw-screen.js）——「TA 正在看」指示、給 TA 看畫面、設定。只在用到時載入。 */
+.yw-scr-pill, .yw-scr-sheet {
+  --scr-ink: #EEF2FF;
+  --scr-mute: #A9B6D6;
+  --scr-mint: #7FE3BD;
+  --scr-sky: #9FCAFF;
+  --scr-warn: #FF8FA3;
+  --scr-line: rgba(190, 215, 255, .16);
+  font-family: inherit;
+  color: var(--scr-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 「TA 正在看」：外殼最上層，任何畫面都看得到；停止鍵永遠在旁邊 */
+.yw-scr-pill {
+  position: fixed; z-index: 2147483000;
+  right: calc(env(safe-area-inset-right, 0px) + 8px);
+  top: calc(env(safe-area-inset-top, 0px) + 22vh);
+  touch-action: none; -webkit-user-select: none; user-select: none;
+  display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 4px 0 0;
+  border-radius: 20px; background: rgba(10, 14, 30, .9);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, .35), inset 0 0 0 1px rgba(127, 227, 189, .45);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3);
+  opacity: 0; transform: translateY(-8px) scale(.96); transition: opacity .24s ease, transform .24s ease;
+}
+.yw-scr-pill.on { opacity: 1; transform: none; }
+.yw-scr-pill.moved { right: auto; }
+.yw-scr-pill[hidden] { display: none; }
+.yw-scr-pill button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.yw-scr-pill-main { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 8px 0 12px; font-size: 12.5px; font-weight: 700; letter-spacing: .02em; white-space: nowrap; max-width: 62vw; overflow: hidden; text-overflow: ellipsis; }
+.yw-scr-pill-main svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--scr-mint); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.yw-scr-pill-t { overflow: hidden; text-overflow: ellipsis; }
+.yw-scr-pill-stop { position: relative; height: 32px; min-width: 56px; padding: 0 14px; border-radius: 16px; font-size: 13px; font-weight: 800; color: #1A0B12 !important; background: var(--scr-warn) !important; touch-action: manipulation; }
+/* 「停止」看起來小小的，但可以按到的範圍至少 44×44（觸控建議）；從這裡按下去不會被當成拖動 */
+.yw-scr-pill-stop::before { content: ""; position: absolute; inset: -6px -4px; border-radius: 22px; }
+.yw-scr-pill-stop:focus-visible, .yw-scr-pill-main:focus-visible { outline: 2px solid var(--scr-sky); outline-offset: 2px; border-radius: 16px; }
+.yw-scr-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--scr-mint); box-shadow: 0 0 0 0 rgba(127, 227, 189, .6); animation: yw-scr-pulse 1.8s ease-out infinite; }
+@keyframes yw-scr-pulse { 0% { box-shadow: 0 0 0 0 rgba(127, 227, 189, .55); } 70% { box-shadow: 0 0 0 7px rgba(127, 227, 189, 0); } 100% { box-shadow: 0 0 0 0 rgba(127, 227, 189, 0); } }
+
+/* 面板 */
+.yw-scr-sheet { position: fixed; inset: 0; z-index: 2147482900; }
+.yw-scr-scrim { position: absolute; inset: 0; background: rgba(3, 6, 16, .55); opacity: 0; transition: opacity .28s; }
+.yw-scr-sheet.in .yw-scr-scrim { opacity: 1; }
+.yw-scr-panel {
+  position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+  width: min(520px, calc(100% - 16px)); max-height: calc(100% - env(safe-area-inset-top, 0px) - 24px); overflow-y: auto; overscroll-behavior: contain;
+  box-sizing: border-box; padding: 8px 18px 18px; border-radius: 28px;
+  background: linear-gradient(180deg, #1A223E, #0E1428);   /* 完全不透明：底下聊天的亮字不會透上來 */
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, .45), inset 0 0 0 1px var(--scr-line);
+  transform: translate(-50%, 105%); transition: transform .34s cubic-bezier(.2, .9, .25, 1);
+}
+.yw-scr-sheet.in .yw-scr-panel { transform: translate(-50%, 0); }
+.yw-scr-sheet.out .yw-scr-panel { transform: translate(-50%, 105%); transition-duration: .26s; }
+.yw-scr-grab { width: 38px; height: 5px; margin: 2px auto 10px; border-radius: 3px; background: rgba(255, 255, 255, .22); }
+.yw-scr-body h3 { margin: 0 0 12px; font-size: 16px; font-weight: 800; text-align: center; letter-spacing: .02em; }
+.yw-scr-body h4 { margin: 16px 2px 8px; font-size: 13px; font-weight: 800; color: var(--scr-sky); letter-spacing: .03em; }
+.yw-scr-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.yw-scr-list li { padding: 10px 12px; border-radius: 16px; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--scr-line); font-size: 13px; line-height: 19px; color: #D5DDF2; }
+.yw-scr-list b { display: block; margin-bottom: 2px; font-size: 13.5px; color: var(--scr-ink); }
+.yw-scr-list b.in { display: inline; margin: 0; font-size: inherit; color: var(--scr-warn); }
+
+.yw-scr-pv { position: relative; height: 220px; border-radius: 20px; overflow: hidden; background: #05070D; box-shadow: inset 0 0 0 1px var(--scr-line); display: grid; place-items: center; }
+.yw-scr-pv img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.yw-scr-empty { background: rgba(255, 255, 255, .04); padding: 18px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.yw-scr-empty svg { width: 34px; height: 34px; fill: none; stroke: var(--scr-mint); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.yw-scr-empty b { font-size: 14.5px; }
+.yw-scr-empty small { font-size: 12.5px; line-height: 18px; color: var(--scr-mute); max-width: 34em; }
+.yw-scr-meta { margin: 8px 2px 0; font-size: 12px; color: var(--scr-mute); }
+.yw-scr-ok { margin: 8px 2px 0; font-size: 12.5px; line-height: 18px; color: var(--scr-mint); }
+
+.yw-scr-txt { margin-top: 10px; border-radius: 16px; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--scr-line); }
+.yw-scr-txt summary { padding: 11px 14px; font-size: 13px; font-weight: 700; cursor: pointer; color: #D5DDF2; }
+.yw-scr-txt textarea { display: block; width: calc(100% - 16px); box-sizing: border-box; margin: 0 8px 8px; padding: 10px 12px; border: 0; border-radius: 12px; resize: vertical; min-height: 96px; font: inherit; font-size: 13.5px; line-height: 20px; color: var(--scr-ink); background: rgba(0, 0, 0, .28); outline: 0; }
+.yw-scr-txt textarea:focus { box-shadow: inset 0 0 0 1.5px rgba(159, 202, 255, .7); }
+
+.yw-scr-field { display: block; margin-top: 10px; }
+.yw-scr-field.grow { flex: 1; margin-top: 0; }
+.yw-scr-field input { width: 100%; box-sizing: border-box; height: 46px; padding: 0 14px; border: 0; border-radius: 15px; outline: 0; font: inherit; font-size: 15px; color: var(--scr-ink); background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--scr-line); }
+.yw-scr-field input:focus { box-shadow: inset 0 0 0 1.5px rgba(159, 202, 255, .7); }
+.yw-scr-sw { display: flex; align-items: flex-start; gap: 10px; margin-top: 10px; font-size: 13.5px; line-height: 20px; color: #D5DDF2; cursor: pointer; }
+.yw-scr-sw input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--scr-mint); }
+.yw-scr-sw.warn { padding: 10px 12px; border-radius: 16px; color: #FFD9E0; background: rgba(255, 143, 163, .1); box-shadow: inset 0 0 0 1px rgba(255, 143, 163, .35); }
+.yw-scr-sw.warn input { accent-color: var(--scr-warn); }
+/* iOS：系統的廣播鈕（原生元件）疊在這一格上 */
+.yw-scr-pickrow { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 12px; border-radius: 16px; font-size: 13px; line-height: 19px; color: #D5DDF2; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--scr-line); }
+.yw-scr-picker { flex: none; width: 56px; height: 56px; border-radius: 50%; background: rgba(127, 227, 189, .14); box-shadow: inset 0 0 0 2px var(--scr-mint); }
+
+.yw-scr-row { display: flex; gap: 8px; margin-top: 14px; align-items: center; }
+.yw-scr-b1, .yw-scr-b2 { flex: 1; min-height: 46px; border: 0; border-radius: 15px; padding: 0 14px; font: inherit; font-size: 14.5px; font-weight: 800; cursor: pointer; }
+.yw-scr-b1 { color: #06261C; background: linear-gradient(135deg, var(--scr-mint), var(--scr-sky)); box-shadow: 0 6px 18px rgba(127, 227, 189, .25); }
+.yw-scr-b1[disabled] { opacity: .55; cursor: default; }
+.yw-scr-b2 { color: var(--scr-ink); background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px var(--scr-line); }
+.yw-scr-b2.sm { flex: none; min-height: 34px; padding: 0 14px; font-size: 13px; border-radius: 12px; }
+.yw-scr-b1:focus-visible, .yw-scr-b2:focus-visible, .yw-scr-link:focus-visible, .yw-scr-seg button:focus-visible { outline: 2px solid var(--scr-sky); outline-offset: 2px; }
+
+.yw-scr-seg { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 4px; border-radius: 15px; background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px var(--scr-line); }
+.yw-scr-seg button { min-height: 36px; border: 0; border-radius: 11px; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--scr-mute); background: none; cursor: pointer; }
+.yw-scr-seg button[aria-checked="true"] { color: #06261C; background: var(--scr-mint); }
+.yw-scr-state { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 16px; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--scr-line); font-size: 13.5px; font-weight: 700; }
+.yw-scr-state .yw-scr-dot { animation: none; background: rgba(255, 255, 255, .3); }
+.yw-scr-state .yw-scr-dot.live { background: var(--scr-mint); animation: yw-scr-pulse 1.8s ease-out infinite; }
+.yw-scr-state button { margin-left: auto; }
+.yw-scr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.yw-scr-chip { display: inline-flex; align-items: center; gap: 0; height: 36px; padding: 0 0 0 12px; border-radius: 18px; font-size: 12.5px; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--scr-line); }
+.yw-scr-chip button { width: 36px; height: 36px; border: 0; border-radius: 18px; font-size: 16px; line-height: 1; color: var(--scr-mute); background: none; cursor: pointer; }
+.yw-scr-hint { margin: 8px 2px 0; font-size: 12px; line-height: 18px; color: var(--scr-mute); }
+.yw-scr-note { margin: 10px 2px 0; min-height: 0; font-size: 12.5px; line-height: 18px; color: var(--scr-warn); }
+.yw-scr-note:empty { display: none; }
+.yw-scr-foot { margin: 12px 2px 0; font-size: 11.5px; line-height: 18px; color: var(--scr-mute); text-align: center; }
+.yw-scr-link { border: 0; background: none; padding: 0 0 0 8px; font: inherit; font-weight: 700; color: var(--scr-sky); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.yw-scr-sheet .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .yw-scr-pill, .yw-scr-panel, .yw-scr-scrim { transition: none; }
+  .yw-scr-dot, .yw-scr-state .yw-scr-dot.live { animation: none; }
+}

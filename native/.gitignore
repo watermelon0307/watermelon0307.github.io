@@ -1,0 +1,39 @@
+# 餘溫 App 專案：建置產物、套件、任何金鑰一律不進倉庫
+
+# 套件與複製進來的網站（scripts/copy-web.mjs 每次重新產生）
+node_modules/
+www/
+
+# Android 建置產物（android/.gitignore 也有一份）
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/capacitor-cordova-android-plugins/build/
+*.apk
+*.aab
+*.idsig
+
+# iOS 建置產物（ios/.gitignore 也有一份）
+ios/App/build/
+ios/DerivedData/
+**/xcuserdata/
+*.ipa
+*.dSYM.zip
+*.xcarchive/
+
+# 簽章與金鑰：只放在 GitHub Secrets 或你自己的電腦，絕不提交
+*.jks
+*.keystore
+*.p12
+*.p8
+*.pem
+*.mobileprovision
+*.provisionprofile
+*.cer
+keystore.properties
+signing.properties
+google-services.json
+GoogleService-Info.plist
+.env
+.env.*

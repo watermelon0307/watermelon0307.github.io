@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 備份：關掉。WebView 的資料（聊天、你在本機存的 AI 金鑰、傳給 TA 之後只是從聊天拿掉的畫面）不進 Google 雲端備份，
+         Android 12 起的換機轉移也排除（data_extraction_rules.xml）。換手機請用餘溫的「設定 → 備份到檔案」。 -->
+    <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme">
+
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:name=".MainActivity"
+            android:label="@string/title_activity_main"
+            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:launchMode="singleTask"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- 自訂網址 io.github.watermelon0307.warmth://…：之後 App 內 Google 登入的回跳用（見 docs/app/native-exits.md） -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="@string/custom_url_scheme" />
+            </intent-filter>
+
+        </activity>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths"></meta-data>
+        </provider>
+
+        <!-- 螢幕感知：「TA 正在看你的螢幕」。每次開始都要你在系統視窗同意；通知上有「停止」。 -->
+        <!-- stopWithTask：從「最近使用的 App」把餘溫滑掉就停（沒有人看得到「TA 正在看」的指示了） -->
+        <service
+            android:name=".screen.ScreenSenseService"
+            android:exported="false"
+            android:stopWithTask="true"
+            android:foregroundServiceType="mediaProjection" />
+
+        <!-- 選用：讀畫面上的文字與目前的 App（你要自己到系統的無障礙設定打開）。只讀、不操作。 -->
+        <service
+            android:name=".screen.ScreenTextService"
+            android:exported="true"
+            android:label="@string/screen_a11y_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/screen_text_service" />
+        </service>
+    </application>
+
+    <!-- 排除名單要比對 App 的中文名稱（「銀行」「支付」…）：Android 11 起要宣告想看到哪些 App 才查得到名稱。
+         只要「有桌面圖示的 App」，不要 QUERY_ALL_PACKAGES。 -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <!-- Permissions -->
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- 通話、按住說話（網頁的麥克風）；拍照傳給 TA、新霓市拍照（網頁的相機） -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!-- 螢幕感知：mediaProjection 類型的前景服務與它的通知 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- target 37 起連區網裝置要這個權限；執行期詢問還沒做。另外 App 頁面在 https://localhost，連 http:// 的區網位址會被當成混合內容擋下，
+         見 docs/app/native-exits.md「區網裡的模型」 -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+</manifest>
