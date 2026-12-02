@@ -132,4 +132,34 @@ module.exports = async function (t) {
   }
   const tpl = t.load('os/bg-templates/rose-nocturne.js');
   t.ok(V.project(tpl).ok, '模板（全部是 #hex）照樣通過');
+
+  // ───────── 4. 舊的凍結版本 ─────────
+  t.section('凍結 v2 之後，用 v1 開的存檔還能續玩、重播（v1 登錄成 archived，遊戲庫不列）');
+  const BG = t.load('os/bg-registry.js'); global.BG = BG;
+  const S = t.load('os/bg-store.js');
+  {
+    const p = W.model.blank('舊版測試');
+    const rec = await S.projects.save({ name: '舊版測試', data: p, origin: 'new' });
+    await S.versions.publish(rec.id, E.hashOf(p), 'v1');
+    let ids = await W.lab.registerVersions(S, R, BG);
+    const g1 = BG.games.get(ids[0]);
+    const m = E.create(g1.adapter({}), { seed: 7, seats: E.seats(2) });
+    for (let i = 0; i < 4; i++) { const sid = m.host.observe().current[0]; const L = m.legal(sid); m.port(sid).act(L.actions[0].legalActionId, { stateVersion: L.stateVersion }); }
+    await S.matches.save(m, { humanSeat: 's1' });
+    const p2 = JSON.parse(JSON.stringify(p)); p2.manifest.maxRounds = 20;
+    const cur = await S.projects.get(rec.id);
+    await S.projects.save(Object.assign({}, cur, { data: p2 }));
+    await S.versions.publish(rec.id, E.hashOf(p2), 'v2');
+    BG._reset(); global.BG = BG;   // 新開的俱樂部頁：登錄表是空的
+    ids = await W.lab.registerVersions(S, R, BG);
+    const v1 = W.model.gameIdFor(rec.id, 1), v2 = W.model.gameIdFor(rec.id, 2);
+    t.ok(ids.indexOf(v1) >= 0 && ids.indexOf(v2) >= 0, '兩版都登錄（' + ids.join('、') + '）');
+    t.ok(BG.games.get(v1) && BG.games.get(v1).extra.archived === true, 'v1 標成 archived');
+    t.ok(BG.games.get(v2) && !BG.games.get(v2).extra.archived, 'v2 是可以開新桌的那一版');
+    const lib = BG.catalog.list().map((e) => e.id);
+    t.ok(lib.indexOf(v2) >= 0 && lib.indexOf(v1) < 0, '遊戲庫只列 v2');
+    const saved = await S.matches.load(m.id);
+    const m2 = E.restore(BG.games.get(v1).adapter({}), saved.snapshot);
+    t.eq(m2.host.observe().stateVersion, m.host.observe().stateVersion, 'v1 的存檔用 v1 的規則接著玩');
+  }
 };
