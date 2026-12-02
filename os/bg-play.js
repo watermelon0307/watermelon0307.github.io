@@ -443,7 +443,7 @@
       resultEl.innerHTML =
         '<div class="bgp-card bg-paper" role="dialog" aria-modal="false" aria-label="對局結果">' +
           '<p class="bgp-kicker">RESULT</p><h2 class="bg-h1">' + esc(head) + '</h2>' +
-          '<p class="bgp-why">' + esc(REASON_ZH[res.reason] || res.reason || '') + '・' + esc(String(match.host.observe().stateVersion)) + ' 個版本</p>' +
+          '<p class="bgp-why">' + esc(REASON_ZH[res.reason] || res.reason || '') + '・共 ' + esc(String(match.host.counts().accepted)) + ' 步</p>' +
           '<ul class="bgp-scores">' + rows + '</ul>' +
           '<p class="bgp-verify">' + (v.ok ? '<span class="bgp-ok">' + icon('check') + '已用種子重跑驗證</span>' : '<span class="bgp-bad">' + icon('warn') + '重跑驗證沒有通過（' + esc(v.error || '') + '）</span>') + (forced ? '・不計入戰績' : v.ok ? '・已記入戰績' : '') + '</p>' +
           '<div class="bgp-actions"><button class="bg-btn" type="button" data-r="replay">' + icon('replay') + '看重播</button><button class="bg-btn" type="button" data-r="board">' + icon('eye') + '看棋盤</button><button class="bg-btn is-primary" type="button" data-r="exit">離開牌桌</button></div>' +
