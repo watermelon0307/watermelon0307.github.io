@@ -125,6 +125,8 @@
     ['Tycoon', '餘溫大富翁', 'play', I.gacha, '#FFE7A8', '#F2A65A', 'none'],
     ['Embroidery', '刺繡物語', 'play', I.gacha, '#FFD3E2', '#C98FB8', 'none'],
     ['GameCreator', '遊戲工坊', 'play', I.gacha, '#D9CCFF', '#8F7BFF', 'none'],
+    ['BoardClub', '桌遊俱樂部', 'play', 'M12 3.6a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4zM10.2 9.4h3.6M10.7 9.4l-1.2 6.1h5l-1.2-6.1M3.6 17.4 12 13.9l8.4 3.5L12 20.9z', '#D9C79C', '#3F6152', 'none'],
+    ['BoardWorkshop', '桌遊工坊', 'make', 'M12 3.4l7.5 4.3v8.6L12 20.6l-7.5-4.3V7.7zM9.2 15.4l.8-2.6 4.6-4.6 1.8 1.8-4.6 4.6z', '#D9C79C', '#3F6152', 'none'],
   ].map(([page, name, group, d, a, b, def]) => Object.freeze({ page, name, group, d, a, b, def }));
   const APP = Object.fromEntries(APPS.map((a) => [a.page, a]));
   const QUIET = new Set(['Abyss']);   // 開場：用它自己的音樂
