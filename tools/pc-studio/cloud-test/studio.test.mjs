@@ -248,3 +248,99 @@ test('太頻繁就擋（STUDIO_PER_MIN）', async () => {
     assert.equal(r.status, 429); assert.equal(r.j.code, 'rate');
   } finally { await a.f.close(); }
 });
+
+test('只有 STUDIO_USERS 裡的帳號能用：沒設就算還沒架好；別人註冊了也進不來', async () => {
+  const none = await setup({ env: { STUDIO_USERS: '' } });
+  try {
+    let r = await none.call('GET', '/', { token: '' });
+    assert.equal(r.j.ready, false); assert.equal(r.j.code, 'no_users'); assert.match(r.j.error, /STUDIO_USERS/);
+    r = await none.call('GET', '/status');
+    assert.equal(r.status, 503); assert.equal(r.j.code, 'no_users');
+  } finally { await none.f.close(); }
+  const users = [{ email: 'me@example.com', password: 'p1' }, { email: 'other@example.com', password: 'p2' }, { email: 'stranger@example.com', password: 'p3' }];
+  const a = await setup({ users, env: { STUDIO_USERS: ' Me@Example.com ' } });
+  try {
+    assert.equal((await a.call('GET', '/status')).status, 200, 'email 不分大小寫');
+    const s = a.f.session('stranger@example.com').access_token;
+    let r = await a.call('GET', '/status', { token: s });
+    assert.equal(r.status, 403); assert.equal(r.j.code, 'not_allowed');
+    r = await a.call('POST', '/jobs', { token: s, body: { private: true, song: { name: 'a.mp3', size: 1000 }, ref: { name: 'r.mp3', size: 100 } } });
+    assert.equal(r.status, 403, '陌生帳號不能放檔案');
+    assert.equal((await a.state()).jobs.length, 0);
+  } finally { await a.f.close(); }
+  // 也可以填使用者 ID
+  const b = await setup({ users: [{ id: '11111111-2222-3333-4444-555555555555', email: 'me@example.com', password: 'p1' }, { email: 'other@example.com', password: 'p2' }], env: { STUDIO_USERS: '11111111-2222-3333-4444-555555555555' } });
+  try {
+    assert.equal((await b.call('GET', '/status')).status, 200);
+    assert.equal((await b.call('GET', '/status', { token: b.other })).status, 403);
+  } finally { await b.f.close(); }
+});
+
+test('電腦一直在同一首重開：第三次就算失敗、檔案刪掉，後面那首照做', async () => {
+  const a = await setup();
+  try {
+    const bad = await a.newJob({ title: '壞掉的歌' });
+    const good = await a.newJob({ title: '下一首' });
+    for (let i = 1; i <= 3; i++) {
+      const p = await a.call('POST', '/pc/poll', { body: { pc: a.pc, want: true, active: [] } });
+      assert.equal(p.j.job.id, bad); assert.equal(p.j.job.attempts, i);
+    }
+    // 第三次也是做到一半就重開：這次不再放回去
+    const p = await a.call('POST', '/pc/poll', { body: { pc: a.pc, want: true, active: [] } });
+    const g = await a.call('GET', '/jobs/' + bad);
+    assert.equal(g.j.job.status, 'failed'); assert.equal(g.j.job.error.code, 'restart'); assert.match(g.j.job.error.msg, /三次/);
+    assert.equal(p.j.job.id, good, '後面那首不會一直被卡住');
+    const left = (await a.state()).objects.map((o) => o.path);
+    assert.ok(!left.some((k) => String(k).includes(bad)), '壞掉那首的檔案刪掉了：' + JSON.stringify(left));
+  } finally { await a.f.close(); }
+});
+
+test('排隊前看實際傳上來的大小：比說的大、或超過上限就不收', async () => {
+  const a = await setup();
+  try {
+    const c = await a.call('POST', '/jobs', { body: { private: true, title: 'x', song: { name: 's.mp3', size: 1000 }, ref: { name: 'r.mp3', size: 100 } } });
+    assert.equal(c.status, 201);
+    await a.put(c.j.upload.song, Buffer.alloc(1000));
+    await a.put(c.j.upload.ref, Buffer.alloc(11 * 1024 * 1024));
+    const q = await a.call('POST', '/jobs/' + c.j.job.id + '/queue');
+    assert.equal(q.status, 413); assert.equal(q.j.code, 'too_big'); assert.match(q.j.error, /參考音/);
+    const st = await a.state();
+    assert.equal(st.objects.length, 0, '檔案刪掉了'); assert.equal(st.jobs.length, 0, '工作也拿掉了');
+    // 說的跟傳的差很多（沒超過上限）也不收
+    const c2 = await a.call('POST', '/jobs', { body: { private: true, title: 'y', song: { name: 's.mp3', size: 1000 }, ref: { name: 'r.mp3', size: 100 } } });
+    await a.put(c2.j.upload.song, Buffer.alloc(3 * 1024 * 1024));
+    await a.put(c2.j.upload.ref, Buffer.alloc(100));
+    const q2 = await a.call('POST', '/jobs/' + c2.j.job.id + '/queue');
+    assert.equal(q2.status, 413); assert.match(q2.j.error, /大小不一樣/);
+  } finally { await a.f.close(); }
+});
+
+test('一個帳號在信箱裡最多放 300 MB', async () => {
+  const a = await setup();
+  try {
+    for (let i = 0; i < 6; i++) {
+      const c = await a.call('POST', '/jobs', { body: { private: true, title: 'n' + i, song: { name: 's.mp3', size: 45 * 1024 * 1024 }, ref: { name: 'r.mp3', size: 5 * 1024 * 1024 } } });
+      assert.equal(c.status, 201, 'i=' + i + ' ' + JSON.stringify(c.j));
+    }
+    const c = await a.call('POST', '/jobs', { body: { private: true, title: 'over', song: { name: 's.mp3', size: 1024 * 1024 }, ref: { name: 'r.mp3', size: 1000 } } });
+    assert.equal(c.status, 429); assert.equal(c.j.code, 'box_full');
+  } finally { await a.f.close(); }
+});
+
+test('電腦正要放回結果時她剛好在 iPhone 取消：不會「復活」成做好了', async () => {
+  const a = await setup();
+  try {
+    const id = await a.newJob();
+    const p = await a.call('POST', '/pc/poll', { body: { pc: a.pc, want: true, active: [] } });
+    assert.equal(p.j.job.id, id);
+    const u = await a.call('POST', '/pc/jobs/' + id + '/upload', { body: { pc: a.pc, parts: { mix: { size: 50 } } } });
+    await a.put(u.j.upload.mix, Buffer.alloc(50), 'audio/mp4');
+    // 在 pcDone 讀完狀態、還沒寫回之前取消：用 fake 的鉤子在刪輸入檔那一下插進 DELETE
+    await fetch(a.f.url + '/__test/hook', { method: 'POST', body: JSON.stringify({ onRemove: '/jobs/' + id, token: a.me }) });
+    const d = await a.call('POST', '/pc/jobs/' + id + '/done', { body: { pc: a.pc, result: {} } });
+    assert.equal(d.status, 409); assert.equal(d.j.canceled, true);
+    const g = await a.call('GET', '/jobs/' + id);
+    assert.equal(g.status, 404, '取消的工作不會變成「做好了」');
+    assert.equal((await a.state()).objects.length, 0, '結果檔也刪了');
+  } finally { await a.f.close(); }
+});

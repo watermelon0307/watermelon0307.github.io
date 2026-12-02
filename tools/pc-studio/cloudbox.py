@@ -358,7 +358,7 @@ class Cloud:
             raise AuthExpired("auth", j.get("error") or "雲端信箱說這個登入不能用了：重新登入一次。", st)
         if st == 404 and not j.get("code"):
             raise CloudError("missing", "雲端信箱還沒架好（Supabase 上找不到「studio」函式）。", st)
-        if st >= 500 and j.get("code") in ("no_table", "no_bucket", "no_service"):
+        if st >= 500 and j.get("code") in ("no_table", "no_bucket", "no_service", "no_users"):
             raise CloudError(j["code"], j.get("error") or "雲端信箱還沒架好。", st)
         if st >= 400 and not (st == 409 and j.get("canceled")):
             raise CloudError(j.get("code") or "server", j.get("error") or "雲端信箱回了錯誤（%s）。" % st, st)
@@ -389,7 +389,7 @@ class Cloud:
 
     def _err(self, e):
         self.state.update({"error": e.msg, "code": e.code, "lastPoll": time.time()})
-        if e.code in ("no_table", "no_bucket", "no_service", "missing"):
+        if e.code in ("no_table", "no_bucket", "no_service", "no_users", "missing"):
             self.state["setup"] = e.code
 
     def pc_info(self, busy):

@@ -10,9 +10,11 @@
 // 要先在 SQL Editor 跑一次同資料夾的 setup.sql（兩張表＋私人 bucket）。兩張表開了 RLS、沒有任何政策：
 // 網頁的公開金鑰讀不到，只有這個函式（用 Supabase 自動提供的 service role）讀寫。
 //
-// Secrets（都選填）
-//   STUDIO_ORIGINS   允許哪些網站呼叫（逗號分隔），預設 https://watermelon0307.github.io（本機 localhost 一律允許）
-//   STUDIO_PER_MIN   每個帳號每分鐘最多幾個請求（預設 300）
+// Secrets
+//   STUDIO_USERS     必填：誰能用這個信箱（逗號分隔的 email 或使用者 ID）。網站開放註冊，不設的話誰註冊都能塞檔案進她的 Storage；
+//                    沒設就當「還沒架好」，什麼都不收。
+//   STUDIO_ORIGINS   選填：   允許哪些網站呼叫（逗號分隔），預設 https://watermelon0307.github.io（本機 localhost 一律允許）
+//   STUDIO_PER_MIN   選填：每個帳號每分鐘最多幾個請求（預設 300）
 //
 // 部署：supabase functions deploy studio --no-verify-jwt（登入在函式裡自己檢查），或在 Supabase 後台的編輯器貼上這個檔案。
 // 標頭：Authorization: Bearer <餘溫的登入 token>、apikey: <publishable key>
@@ -43,6 +45,7 @@ const CANCELED_MS = 3600_000;
 const ONLINE_MS = 90_000;              // 電腦 90 秒內來過＝開著
 const MAX_OPEN = 12;                   // 一個帳號同時在信箱裡沒做完的工作
 const MAX_ATTEMPTS = 3;
+const MAX_USER_BYTES = 300 * MB;       // 一個帳號在信箱裡同時最多放多少（歌、參考音、結果加起來）
 const SIGN_DOWN_SEC = 3600;
 const PARTS = ["mix", "vocals", "inst"] as const;
 const OPEN = ["uploading", "queued", "running"];
@@ -53,7 +56,7 @@ type Use = { min: number[] };
 
 export function makeHandler(env: Env, fx: typeof fetch = fetch, now: () => number = Date.now) {
   const get = (k: string) => String(env.get(k) ?? "").trim();
-  const tokens = new Map<string, { uid: string; exp: number }>();   // 登入 token → 使用者：五分鐘內不用再問 Supabase Auth
+  const tokens = new Map<string, { uid: string; exp: number; ok: boolean }>();   // 登入 token → 使用者：五分鐘內不用再問 Supabase Auth
   const usage = new Map<string, Use>();
   const state = { setupAt: 0, setup: "" as string, sweptAt: 0 };
 
@@ -92,12 +95,19 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, now: () => numbe
     return h;
   }
 
+  // 誰能用：STUDIO_USERS（email 或使用者 ID，逗號分隔）。網站本身開放註冊，所以「有登入」不等於「是她」。
+  const allowList = () => get("STUDIO_USERS").split(/[,\s]+/).map((x: string) => x.trim().toLowerCase()).filter(Boolean);
+  const allowedUser = (u: { id?: unknown; email?: unknown }) => {
+    const l = allowList();
+    return l.includes(String(u.id || "").toLowerCase()) || (!!u.email && l.includes(String(u.email).toLowerCase()));
+  };
+  /** 回使用者 ID；登入不對回 null；登入對但不在 STUDIO_USERS 裡回 ""。 */
   async function userOf(req: Request): Promise<string | null> {
     const m = /^Bearer\s+(.+)$/i.exec(req.headers.get("authorization") || "");
     if (!m) return null;
     const token = m[1].trim();
     const hit = tokens.get(token);
-    if (hit && hit.exp > now()) return hit.uid;
+    if (hit && hit.exp > now()) return hit.ok ? hit.uid : "";
     const apikey = publishable() || req.headers.get("apikey") || "";
     if (!base() || !apikey) return null;
     let r: Response;
@@ -106,8 +116,9 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, now: () => numbe
     const u = await r.json().catch(() => null);
     if (!u || !u.id) return null;
     if (tokens.size > 500) tokens.clear();
-    tokens.set(token, { uid: String(u.id), exp: now() + 5 * 60_000 });
-    return String(u.id);
+    const ok = allowedUser(u);
+    tokens.set(token, { uid: String(u.id), exp: now() + 5 * 60_000, ok });
+    return ok ? String(u.id) : "";
   }
 
   function limited(uid: string) {
@@ -175,6 +186,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, now: () => numbe
 
   // ---------------------------------------------------------------- 架好了沒
   async function setup(): Promise<string> {
+    if (!allowList().length) return "no_users";
     if (state.setup === "ok" && now() - state.setupAt < 10 * 60_000) return "ok";
     if (!base() || !serviceKey()) return "no_service";
     try {
@@ -198,6 +210,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, now: () => numbe
     return "ok";
   }
   const SETUP_MSG: Record<string, string> = {
+    no_users: "還沒設定誰能用雲端信箱：到 Supabase → Edge Functions → Secrets 加一個 STUDIO_USERS，值填你登入餘溫的 email",
     no_service: "函式拿不到 Supabase 的 service role（請在 Supabase 後台重新部署這個函式）",
     no_table: "雲端信箱還沒建好：到 Supabase → SQL Editor 貼上 setup.sql 按 Run",
     db_down: "雲端信箱的資料庫現在連不上，等一下再試",
@@ -223,8 +236,8 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, now: () => numbe
       const stale: Row[] = await rest("GET", "studio_jobs?select=id,files,attempts,origin&status=eq.running&updated_at=lt." + enc(iso(t - STALE_RUN_MS)) + "&limit=200");
       for (const r of stale) {
         if (r.origin === "pc" || (r.attempts || 0) >= MAX_ATTEMPTS) {
-          await rest("PATCH", "studio_jobs?id=eq." + enc(r.id), { status: "failed", error: { code: "stale", msg: "電腦做到一半就沒有消息了（可能關機或睡著了）。" }, finished_at: iso(t), updated_at: iso(t) });
-          await removeFiles(inputFiles(r));
+          const l = await rest("PATCH", "studio_jobs?id=eq." + enc(r.id) + "&status=eq.running", { status: "failed", files: {}, error: { code: "stale", msg: "電腦做到一半就沒有消息了（可能關機或睡著了）。" }, finished_at: iso(t), updated_at: iso(t) }, "return=representation");
+          if (Array.isArray(l) && l[0]) await removeFiles(allFiles(r));
         } else {
           await rest("PATCH", "studio_jobs?id=eq." + enc(r.id) + "&status=eq.running", { status: "queued", pc_id: null, progress: {}, updated_at: iso(t) });
         }
@@ -246,6 +259,18 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, now: () => numbe
     if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
     const l = await rest("GET", "studio_jobs?select=*&id=eq." + enc(id) + "&user_id=eq." + enc(uid) + "&limit=1");
     return Array.isArray(l) && l[0] ? l[0] : null;
+  }
+  /** 這個帳號在信箱裡還留著的檔案大概多大（送出時說的大小＋做好的結果） */
+  async function bytesUsed(uid: string) {
+    const l: Row[] = await rest("GET", "studio_jobs?select=opts,result,files&user_id=eq." + enc(uid) + "&limit=200");
+    let n = 0;
+    for (const r of Array.isArray(l) ? l : []) {
+      const f = r.files || {}, b = (r.opts && r.opts.bytes) || {}, z = (r.result && r.result.sizes) || {};
+      if (f.song) n += Number(b.song) || 0;
+      if (f.ref) n += Number(b.ref) || 0;
+      for (const p of PARTS) if (f[p]) n += Number(z[p]) || 0;
+    }
+    return n;
   }
   async function openCount(uid: string) {
     const l = await rest("GET", "studio_jobs?select=id&user_id=eq." + enc(uid) + "&status=in.(" + OPEN.join(",") + ")&limit=50");
@@ -297,9 +322,12 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, now: () => numbe
     if (refSize > MAX_REF) return fail(req, 413, "too_big", "參考音太大了（最多 10 MB）");
     if (v.o.engine === "rvc" && !v.o.rvcModel) return fail(req, 400, "rvc_missing", "沒有選 RVC 模型");
     if (await openCount(uid) >= MAX_OPEN) return fail(req, 429, "queue_full", "信箱裡還有 " + MAX_OPEN + " 首沒做完：等電腦做完一些，或刪掉幾首再送");
+    const used = await bytesUsed(uid);
+    if (used + songSize + refSize > MAX_USER_BYTES) return fail(req, 429, "box_full", "信箱裡的檔案已經有 " + Math.round(used / MB) + " MB 了（最多 " + MAX_USER_BYTES / MB + " MB）：先把做好的存起來，或刪掉幾首再送");
     const id = crypto.randomUUID(), t = now(), dir = uid + "/" + id + "/";
     const files: Row = { song: dir + "song." + extOf(str(song.name, 120), str(song.type, 60)) };
     if (refSize > 0) files.ref = dir + "ref." + extOf(str(ref.name, 120), str(ref.type, 60));
+    v.o.bytes = { song: songSize, ref: refSize };   // 送出時說的大小：排隊前跟實際傳上來的比
     const row = { id, user_id: uid, origin: "phone", status: "uploading", title: str(b?.title, 80) || "沒有名字的歌", opts: v.o, files, progress: {}, attempts: 0,
       created_at: iso(t), updated_at: iso(t), expires_at: iso(t + KEEP_MS) };
     const ins = await rest("POST", "studio_jobs", row, "return=representation");
@@ -314,6 +342,17 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, now: () => numbe
     const have = await listFolder(uid + "/" + id);
     const name = (p?: string) => (p ? p.slice(p.lastIndexOf("/") + 1) : "");
     if (!have[name(r.files?.song)] || (r.files?.ref && !have[name(r.files.ref)])) return fail(req, 409, "upload_missing", "檔案還沒傳完整，再送一次");
+    // 實際傳上來的大小：簽名網址只管路徑，不管大小，所以這裡再看一次
+    const songBytes = have[name(r.files?.song)] || 0, refBytes = r.files?.ref ? have[name(r.files.ref)] || 0 : 0;
+    const said = (r.opts && r.opts.bytes) || {};
+    const off = (a: number, b: unknown) => b != null && Math.abs(a - Number(b)) > Math.max(64 * 1024, Number(b) * 0.05);
+    const why = songBytes > MAX_SONG ? "歌檔太大了（雲端信箱一個檔案最多 50 MB）" : refBytes > MAX_REF ? "參考音太大了（最多 10 MB）"
+      : off(songBytes, said.song) || (r.files?.ref && off(refBytes, said.ref)) ? "傳上來的檔案跟送出時說的大小不一樣，再送一次" : "";
+    if (why) {
+      await removeFiles(allFiles(r));
+      await rest("DELETE", "studio_jobs?id=eq." + enc(id) + "&user_id=eq." + enc(uid) + "&status=eq.uploading");
+      return fail(req, 413, "too_big", why);
+    }
     const t = now();
     const l = await rest("PATCH", "studio_jobs?id=eq." + enc(id) + "&user_id=eq." + enc(uid) + "&status=eq.uploading", { status: "queued", updated_at: iso(t) }, "return=representation");
     return json(req, 200, { job: view(Array.isArray(l) && l[0] ? l[0] : { ...r, status: "queued" }) });
@@ -370,17 +409,21 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, now: () => numbe
     }, "resolution=merge-duplicates,return=minimal");
     // 電腦重開過：它說自己沒在做、信箱卻記著「這台在做」的，放回排隊
     const active = Array.isArray(b?.active) ? b.active.map((x: unknown) => String(x)) : [];
-    const mine: Row[] = await rest("GET", "studio_jobs?select=id,origin,files&user_id=eq." + enc(uid) + "&status=eq.running&pc_id=eq." + enc(pc) + "&limit=20");
+    const mine: Row[] = await rest("GET", "studio_jobs?select=id,origin,files,attempts&user_id=eq." + enc(uid) + "&status=eq.running&pc_id=eq." + enc(pc) + "&limit=20");
     for (const r of mine || []) {
       if (active.includes(r.id)) continue;
       if (r.origin === "pc") {
-        await rest("PATCH", "studio_jobs?id=eq." + enc(r.id), { status: "failed", error: { code: "restart", msg: "錄音室重新開過，這首沒有做完。" }, finished_at: iso(t), updated_at: iso(t) });
+        await rest("PATCH", "studio_jobs?id=eq." + enc(r.id) + "&status=eq.running", { status: "failed", error: { code: "restart", msg: "錄音室重新開過，這首沒有做完。" }, finished_at: iso(t), updated_at: iso(t) });
+      } else if ((r.attempts || 0) >= MAX_ATTEMPTS) {
+        // 同一首已經讓電腦重開（或當掉）三次：大概是這首本身有問題，不再放回去，免得卡住後面的每一首
+        const l = await rest("PATCH", "studio_jobs?id=eq." + enc(r.id) + "&status=eq.running", { status: "failed", files: {}, error: { code: "restart", msg: "電腦試了三次都沒做完（每次做到一半錄音室就重新開了）。這首可能太長或檔案有問題，換一個版本再送。" }, finished_at: iso(t), updated_at: iso(t) }, "return=representation");
+        if (Array.isArray(l) && l[0]) await removeFiles(inputFiles(r));
       } else {
         await rest("PATCH", "studio_jobs?id=eq." + enc(r.id) + "&status=eq.running", { status: "queued", pc_id: null, progress: {}, updated_at: iso(t) });
       }
     }
     if (!b?.want) return json(req, 200, { ok: true, now: t, job: null });
-    const next: Row[] = await rest("GET", "studio_jobs?select=*&user_id=eq." + enc(uid) + "&status=eq.queued&order=created_at.asc&limit=1");
+    const next: Row[] = await rest("GET", "studio_jobs?select=*&user_id=eq." + enc(uid) + "&status=eq.queued&attempts=lt." + MAX_ATTEMPTS + "&order=created_at.asc&limit=1");
     if (!next || !next[0]) return json(req, 200, { ok: true, now: t, job: null });
     const n = next[0];
     const got: Row[] = await rest("PATCH", "studio_jobs?id=eq." + enc(n.id) + "&status=eq.queued", {
@@ -428,7 +471,8 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, now: () => numbe
       up[p] = await signUpload(files[p]);
     }
     if (!up.mix) return fail(req, 400, "no_mix", "少了混好的檔");
-    await rest("PATCH", "studio_jobs?id=eq." + enc(id), { files, updated_at: iso(now()) });
+    const l = await rest("PATCH", "studio_jobs?id=eq." + enc(id) + "&status=eq.running", { files, updated_at: iso(now()) }, "return=representation");
+    if (!Array.isArray(l) || !l[0]) return fail(req, 409, "canceled", "這個工作已經取消了", { canceled: true });   // 剛好在 iPhone 上取消了
     return json(req, 200, { upload: up });
   }
   async function pcDone(req: Request, uid: string, id: string, b: any) {
@@ -447,12 +491,16 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, now: () => numbe
     for (const p of PARTS) if (have[p + ".m4a"]) files[p] = uid + "/" + id + "/" + p + ".m4a";
     const t = now();
     await removeFiles(inputFiles(r));   // 歌檔和參考音用完了
-    const l = await rest("PATCH", "studio_jobs?id=eq." + enc(id), {
+    const l = await rest("PATCH", "studio_jobs?id=eq." + enc(id) + "&status=eq.running", {
       status: "done", files, finished_at: iso(t), updated_at: iso(t), progress: { stage: "done" },
       result: { seconds: Number(res.seconds) || null, semitonesUsed: res.semitonesUsed == null ? null : Number(res.semitonesUsed), note: str(res.note, 120), songSeconds: Number(res.songSeconds) || null,
         previewStart: res.previewStart == null ? null : Number(res.previewStart), engine: str(res.engine, 10), sizes, pcName: str(res.pcName, 60) },
     }, "return=representation");
-    return json(req, 200, { job: view(Array.isArray(l) && l[0] ? l[0] : r) });
+    if (!Array.isArray(l) || !l[0]) {   // 讀的時候還在做、寫的時候已經在 iPhone 上取消了：結果也不留
+      await removeFiles(PARTS.map((p) => uid + "/" + id + "/" + p + ".m4a"));
+      return fail(req, 409, "canceled", "這個工作已經取消了", { canceled: true });
+    }
+    return json(req, 200, { job: view(l[0]) });
   }
   async function pcFail(req: Request, uid: string, id: string, b: any) {
     const pc = pcIdOf(b);
@@ -461,7 +509,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, now: () => numbe
     await removeFiles(allFiles(r));
     if (r.status === "running") {
       const e = b?.error || {}, t = now();
-      await rest("PATCH", "studio_jobs?id=eq." + enc(id), { status: "failed", files: {}, error: { code: str(e.code, 30) || "failed", msg: str(e.msg, 200) || "電腦這次沒有做出來。" }, finished_at: iso(t), updated_at: iso(t) });
+      await rest("PATCH", "studio_jobs?id=eq." + enc(id) + "&status=eq.running", { status: "failed", files: {}, error: { code: str(e.code, 30) || "failed", msg: str(e.msg, 200) || "電腦這次沒有做出來。" }, finished_at: iso(t), updated_at: iso(t) });
     }
     return json(req, 200, { ok: true });
   }
@@ -476,7 +524,9 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, now: () => numbe
       return json(req, 200, { ok: true, v: VERSION, ready: s === "ok", ...(s === "ok" ? {} : { code: s, error: SETUP_MSG[s] || s }) });
     }
     const uid = await userOf(req);
-    if (!uid) return fail(req, 401, "auth", "要先登入餘溫才能用雲端信箱（登入可能過期了，重新登入一次）");
+    if (uid === null) return fail(req, 401, "auth", "要先登入餘溫才能用雲端信箱（登入可能過期了，重新登入一次）");
+    if (!allowList().length) return fail(req, 503, "no_users", SETUP_MSG.no_users);
+    if (!uid) return fail(req, 403, "not_allowed", "這個餘溫帳號不能用這個雲端信箱：換成架信箱時填在 STUDIO_USERS 的那個帳號登入");
     if (limited(uid)) return fail(req, 429, "rate", "請求太頻繁了，等一下再試");
     const s = await setup();
     if (s !== "ok") return fail(req, 503, s, SETUP_MSG[s] || s);

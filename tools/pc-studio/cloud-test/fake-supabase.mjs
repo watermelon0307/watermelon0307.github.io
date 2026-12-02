@@ -5,7 +5,8 @@
 //   import { start } from './fake-supabase.mjs'; const f = await start({ port: 0 });
 //
 // 測試用的路：GET /__test/state、POST /__test/clock {offsetMs}、POST /__test/expire-access、POST /__test/revoke-refresh、
-//            GET /__test/otp?email=、POST /__test/down {on}（信箱壞掉：函式回 503）、POST /__test/reset
+//            GET /__test/otp?email=、POST /__test/down {on}（信箱壞掉：函式回 503）、POST /__test/reset、
+//            POST /__test/hook {onRemove, token}（下一次刪檔前先替 iPhone 送 DELETE /studio<onRemove>：測取消競態）
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { makeHandler } from '../../../supabase/functions/studio/index.ts';
@@ -105,8 +106,8 @@ export async function start(o = {}) {
       const v = row[col];
       if (op === 'eq') return String(v) === val;
       if (op === 'neq') return String(v) !== val;
-      if (op === 'lt') return v != null && String(v) < val;
-      if (op === 'gt') return v != null && String(v) > val;
+      if (op === 'lt') return v != null && (typeof v === 'number' ? v < Number(val) : String(v) < val);
+      if (op === 'gt') return v != null && (typeof v === 'number' ? v > Number(val) : String(v) > val);
       if (op === 'in') return val.replace(/^\(|\)$/g, '').split(',').map(decodeURIComponent).includes(String(v));
       if (op === 'is') return val === 'null' ? v == null : String(v) === val;
       throw new Error('op ' + op);
@@ -228,6 +229,10 @@ export async function start(o = {}) {
     }
     if (req.method === 'DELETE' && p === 'object/studio') {
       if (!isService(req)) return send(res, 400, { statusCode: '403', error: 'Unauthorized' });
+      if (st.hook) {   // 測試競態：在函式刪檔的那一下，先讓 iPhone 取消
+        const h = st.hook; st.hook = null;
+        await fetch(base + '/functions/v1/studio' + h.onRemove, { method: 'DELETE', headers: { apikey: PUB, Authorization: 'Bearer ' + h.token } });
+      }
       const b = JSON.parse((await readBody(req)).toString() || '{}');
       const out = [];
       for (const k of b.prefixes || []) if (st.objects.delete(k)) out.push({ name: k });
@@ -262,6 +267,7 @@ export async function start(o = {}) {
     if (path === '/__test/clock') { st.offset = Number(b.offsetMs) || 0; return send(res, 200, { offset: st.offset }); }
     if (path === '/__test/expire-access') { for (const a of st.access.values()) a.exp = 0; return send(res, 200, {}); }
     if (path === '/__test/revoke-refresh') { st.refresh.clear(); for (const a of st.access.values()) a.exp = 0; return send(res, 200, {}); }
+    if (path === '/__test/hook') { st.hook = b.onRemove ? { onRemove: String(b.onRemove), token: String(b.token || '') } : null; return send(res, 200, {}); }
     if (path === '/__test/down') { st.down = !!b.on; return send(res, 200, { down: st.down }); }
     if (path === '/__test/session') { const u = st.users.get(b.email || 'me@example.com'); return send(res, 200, session(u)); }
     if (path === '/__test/tables') { st.tables = b.on ? (st.tables || { studio_jobs: [], studio_pcs: [] }) : null; return send(res, 200, {}); }
@@ -286,7 +292,8 @@ export async function start(o = {}) {
   });
   await new Promise((r) => server.listen(port, '127.0.0.1', r));
   base = 'http://127.0.0.1:' + server.address().port;
-  const env = { SUPABASE_URL: base, SUPABASE_SERVICE_ROLE_KEY: SERVICE, SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({ default: PUB }), ...(o.env || {}) };
+  // STUDIO_USERS：真的部署時她自己填（只有她的 email）；測試預設兩個測試帳號都能用（「別人看不到她的工作」那一項要用到第二個）
+  const env = { SUPABASE_URL: base, SUPABASE_SERVICE_ROLE_KEY: SERVICE, SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({ default: PUB }), STUDIO_USERS: 'me@example.com,other@example.com', ...(o.env || {}) };
   handler = makeHandler({ get: (k) => env[k] }, fetch, now);
   return {
     url: base, fn: base + '/functions/v1/studio', publishable: PUB, serviceKey: SERVICE, state: st,
