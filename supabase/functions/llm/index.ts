@@ -2,6 +2,7 @@
 //
 // 營運方自己的模型金鑰放在 Supabase Secrets，瀏覽器拿不到；每個登入的帳號照會員等級有每天的額度：
 //   免費（初見）每天 30 點「對話」，一句 1 點，長訊息多扣一點；開了會員額度更多（等級表見 PLANS）。
+//   每天的免費額度用完後，使用者同意就改用虹幣繼續聊：照「聊天長度」每句 30～600 虹幣（見 LENS），先扣上限、照實際字數退回多的。
 // 對外是一個 OpenAI 相容的端點（/llm/v1/chat/completions），餘溫的 App 後端把它當成一個服務商「餘溫官方」來用。
 //
 // Secrets（Supabase → Edge Functions → Secrets）
@@ -11,7 +12,10 @@
 //   WARMTH_MODEL_ADV     選填：「進階聊天」用的模型（沒有設定就不提供進階）
 //   WARMTH_VISION        選填：1＝一般模型看得懂圖（預設 0：圖會換成一句「（對方傳了一張圖片）」）
 //   WARMTH_VISION_ADV    選填：1＝進階模型看得懂圖
-//   WARMTH_MAX_TOKENS    選填：每次回覆最多幾個 token（預設 1200，防止被拿去寫長文）
+//   WARMTH_MAX_TOKENS    選填：每次回覆最多幾個 token（預設 1200，防止被拿去寫長文）；選了「聊天長度」的聊天照長度另外算（最多 WARMTH_MAX_TOKENS_LONG，預設 8000）
+//   WARMTH_WELCOME       選填：初見新人禮（贈送虹幣，預設 3000；0＝不送）
+//   WARMTH_FIRST_DOUBLE  選填：首充雙倍——tier（預設：每個充值檔位第一次）｜once（帳號第一次充值）｜off
+//   WARMTH_TIP_CODES     選填：off＝不用程式裡的微信個人收款碼（TIP_CODES，固定金額、人工確認）
 //   WARMTH_ADMIN_TOKEN   選填：管理員代碼（24 字以上）。有設定才開放 /admin/*（手動開通會員、完成訂單）
 //   WARMTH_PAY_NOTE      選填：付款方式說明（付款管道接上之前，顯示在訂單畫面，例如「加客服微信 xxx，備註訂單代碼」）
 //   WARMTH_PER_MIN       選填：每個帳號每分鐘最多幾次請求（預設 20，防止程式迴圈把額度一次打光）
@@ -43,11 +47,13 @@
 //   GET  /llm/plans                   { plans, items, rate }                 等級與價格（公開）
 //   GET  /llm/quota                   目前等級、今天各類用了多少、什麼時候重置（要登入）
 //   GET  /llm/v1/models               warmth-basic、warmth-advanced
-//   POST /llm/v1/chat/completions     OpenAI 相容（要登入）；請求裡可以帶 warmth: { p: purpose, k: kind, id: 請求編號 }
-//   POST /llm/order                   { kind: member|pass|item|coins, sku } → 建立待付款訂單；有 Stripe 就回付款網址（要登入）
+//   POST /llm/v1/chat/completions     OpenAI 相容（要登入）；請求裡可以帶 warmth: { p: purpose, k: kind, id: 請求編號, len: 聊天長度, pay: once|auto（額度用完時用虹幣）}
+//   POST /llm/order                   { kind: member|item|coins|bundle, sku } → 建立待付款訂單；有 Stripe 就回付款網址（要登入）。日卡已停售
 //   POST /llm/order/cancel            { code } 取消自己還沒付款的訂單
-//   POST /llm/spend                   { kind: member|pass|item, sku } 用虹幣買（要登入）
-//   GET  /llm/wallet                  虹幣餘額、最近的進出、充值方案（要登入）
+//   POST /llm/spend                   { kind: member|item, sku } 用虹幣買（要登入）
+//   GET  /llm/wallet                  虹幣餘額（充值／贈送分開）、最近的進出、充值檔位與還能首充雙倍的檔位（要登入）
+//   GET  /llm/limits、POST /llm/limits  消費上限與未成年保護（調低馬上生效，調高或關掉 24 小時後生效）
+//   POST /llm/redeem                  { sku } 用聊天主題兌換券換一套付費主題
 //   POST /llm/stripe-webhook          Stripe 付款成功的通知（驗簽章）
 //   GET  /llm/orders                  自己的訂單與已解鎖的素材（要登入）
 //   POST /llm/admin/grant             { email|user, tier, days } 或 { email|user, pass: tier }   標頭 x-admin-token
@@ -62,49 +68,102 @@
 //   GET  /llm/admin/ping｜stats｜orders?status=｜feedback?status=｜feedback/shot?id=   營運後台（標頭 x-admin-token）
 //   POST /llm/admin/reject｜feedback/reply｜tip
 
-const VERSION = 4;
+const VERSION = 5;
 
 // ---------- 等級與額度 ----------
-// 每天的額度（點）。日卡＝那個等級的一天，24 小時一組，不因跨過午夜重置。
+// 每天的額度（點），台北時間 0 點重置。日卡已停售（之前買的日卡照樣用到到期，見 planOf）。
 // voice（語音分鐘）、image（AI 生圖）先列出來給商城顯示，這個函式還沒有計量（語音與生圖走別的服務）。
 export const CATS = {
   chat: "基礎聊天", adv: "進階聊天", multi: "多角色回覆", memory: "記憶整理", proactive: "主動訊息", social: "AI 社交生成", other: "其他背景工作",
 } as const;
 type Cat = keyof typeof CATS;
 type Limits = Record<Cat, number> & { voice: number; image: number; ownApi: boolean; noAds: boolean };
-type Plan = { id: string; name: string; en: string; rank: number; day: number; month: number; quarter: number; year: number; limits: Limits; coins: number };
+type Plan = { id: string; name: string; en: string; rank: number; month: number; quarter: number; year: number; limits: Limits; coins: number };
 const L = (chat: number, adv: number, multi: number, memory: number, proactive: number, social: number, voice: number, image: number, ownApi: boolean, noAds: boolean): Limits =>
   ({ chat, adv, multi, memory, proactive, social, other: Math.max(40, chat * 2), voice, image, ownApi, noAds });
 export const PLANS: Plan[] = [
-  { id: "free", name: "初見", en: "FREE", rank: 0, day: 0, month: 0, quarter: 0, year: 0, coins: 0, limits: L(30, 0, 3, 2, 1, 3, 0, 0, false, false) },
-  { id: "lite", name: "晨曦", en: "LITE", rank: 1, day: 2, month: 20, quarter: 58, year: 220, coins: 0, limits: L(50, 2, 5, 2, 1, 5, 1, 0, false, true) },
-  { id: "plus", name: "微光", en: "PLUS", rank: 2, day: 3, month: 42, quarter: 120, year: 462, coins: 0, limits: L(80, 5, 10, 5, 3, 10, 2, 0, false, true) },
-  { id: "premium", name: "星語", en: "PREMIUM", rank: 3, day: 5, month: 68, quarter: 194, year: 748, coins: 0, limits: L(150, 15, 20, 10, 5, 20, 3, 1, false, true) },
-  { id: "pro", name: "星環", en: "PRO", rank: 4, day: 8, month: 108, quarter: 308, year: 1188, coins: 0, limits: L(300, 30, 50, 20, 10, 40, 5, 2, true, true) },
-  { id: "infinity", name: "無垠", en: "INFINITY", rank: 5, day: 12, month: 188, quarter: 536, year: 2068, coins: 0, limits: L(500, 60, 100, 40, 20, 80, 8, 3, true, true) },
+  { id: "free", name: "初見", en: "FREE", rank: 0, month: 0, quarter: 0, year: 0, coins: 0, limits: L(30, 0, 3, 2, 1, 3, 0, 0, false, false) },
+  { id: "lite", name: "晨曦", en: "LITE", rank: 1, month: 20, quarter: 58, year: 220, coins: 0, limits: L(50, 2, 5, 2, 1, 5, 1, 0, false, true) },
+  { id: "plus", name: "微光", en: "PLUS", rank: 2, month: 48, quarter: 138, year: 528, coins: 0, limits: L(80, 5, 10, 5, 3, 10, 2, 0, false, true) },
+  { id: "premium", name: "星語", en: "PREMIUM", rank: 3, month: 68, quarter: 194, year: 748, coins: 0, limits: L(150, 15, 20, 10, 5, 20, 3, 1, false, true) },
+  { id: "pro", name: "星環", en: "PRO", rank: 4, month: 108, quarter: 308, year: 1188, coins: 0, limits: L(300, 30, 50, 20, 10, 40, 5, 2, true, true) },
+  { id: "infinity", name: "無垠", en: "INFINITY", rank: 5, month: 168, quarter: 480, year: 1848, coins: 0, limits: L(500, 60, 100, 40, 20, 80, 8, 3, true, true) },
 ];
 const PLAN = Object.fromEntries(PLANS.map((p) => [p.id, p]));
 const TERMS: Record<string, number> = { month: 30, quarter: 90, year: 365 };
 
 // 商城：分類與價位（¥1＝500 虹幣）。每個價位一個 sku；永久解鎖。
 export const RATE = 500;
-// 虹幣充值方案（人民幣）：1 元＝500 虹幣，沒有加贈
-export const PACKS = [1, 6, 30, 68, 128, 328, 648].map((cny) => ({ sku: "c" + cny, cny, coins: cny * RATE }));
+// 虹幣充值檔位（人民幣，最低 ¥6）：1 元＝500 虹幣（充值虹幣）＋常規加贈（贈送虹幣，照檔位）。
+// 首充雙倍：每個檔位第一次充值，加贈改成「基礎虹幣一樣多」（不再疊常規加贈）。虹幣永久有效。
+export const PACKS = ([[6, 0], [30, 0], [68, 5], [98, 6], [128, 8], [198, 10], [328, 12], [648, 15]] as const)
+  .map(([cny, pct]) => ({ sku: "c" + cny, cny, coins: cny * RATE, pct, bonus: Math.round(cny * RATE * pct / 100) }));
 const PACK = Object.fromEntries(PACKS.map((p) => [p.sku, p]));
+
+// 營運方的微信個人收款碼（固定金額）：「種類:商品」→ 收款碼內容（wxp://…，商城畫成 QR Code）。
+// 個人收款碼付完，微信不會通知系統：使用者按「我付好了」後，要營運方在後台核對微信收款紀錄、按「確認收款」才開通。
+// 沒有對應收款碼的（¥328、季費、年費、素材）可以用虹幣買，或等官方付款開放。WARMTH_TIP_CODES=off 可以整個關掉。
+export const TIP_CODES: Record<string, string> = {
+  "coins:c6": "wxp://f2f1RKLi7ENv7PrR4vjFL-FiSfpJZJuMHqXkYPfp_ocnIzEeT01Q-n3iOCduJBsibZYx",
+  "coins:c30": "wxp://f2f1LLi5Q3JkxYfmZv7VtmElTZXaKhm-sh6NL4eEGW8r6R85BtNTmmD5SZdmZF--nGN9",
+  "coins:c68": "wxp://f2f136wFXTj-1E1HOX-cpT6uG0yr7YRaSwq4vgA72YYPsORocEggR5T09q2Pymm61k8U",
+  "coins:c98": "wxp://f2f1FRd1StjtBiGHHZQKHEiaaocFbqAIuaFNrmGLS2pNixKryIfd2Y5tjfRzp4D80II-",
+  "coins:c128": "wxp://f2f1cyH3MeWbxpXDMFIf6ZZOXZn8rjWyqea_gnR9jdA_t_wlSTTxRPI-z6jPczlk4SE_",
+  "coins:c198": "wxp://f2f15jSQ3Asz5yV4KutGE8PWQgAmTAXeq_uLJhrXhYZDZCghR55ywHrMOGQLMf9BUGSC",
+  "coins:c648": "wxp://f2f1fVvKTppX75LOxcq6PwJclHfoK642FNICYzssevtJoCGXK4w71F-AEe3BnG93Fz_9",
+  "bundle:starter": "wxp://f2f1bziF3h8dmr2EzkrnhocvhJ6cD4B7OQZyLOSuQjgXujxHlgLvgH9v_2Oc1-ddoTt4",
+  "member:lite:month": "wxp://f2f1HUCE0n1v7MbE5TUaxiPt21TAkUsJQQx9aWBe6YMHnqRGeZEWL27grp-KcnDZD042",
+  "member:plus:month": "wxp://f2f1sBscl0tcVLCLZ6YEcIQomhLMfRcoRqKWaEi9KVUON8qMkVev8r1As4jc7koU-TRY",
+  "member:premium:month": "wxp://f2f1Z_UcEUP3fZGkxDeliT8l8gt_49iarzb-xQAU_hUNKxPNQSyeftnnOIsMMsmtLAUU",
+  "member:pro:month": "wxp://f2f1bLT17S1aUqumhPvNu8ClYxyFF_fiuyrfFUcs02UbAKFG2EM6tGIg9eaBPaC-F_jV",
+  "member:infinity:month": "wxp://f2f1IsSA_hfF16UBHdEYa-SI_3pZbf2otDMdyijqODnqpYLOSDrRuy5VaycmDfGIk_uE"
+};
+// 禮包：每個帳號只能買一次。coins＝充值虹幣；vouchers＝聊天主題兌換券（任選付費主題）；items＝一起解鎖的素材
+export const BUNDLES: Record<string, { title: string; price: number; coins: number; vouchers: number; items: string[]; desc: string }> = {
+  starter: { title: "餘溫新手禮包", price: 12, coins: 5000, vouchers: 3, items: ["frame-halo", "frame-stardust", "widget-aurora"], desc: "5,000 虹幣＋聊天主題 ×3（任選）＋動態頭像框 ×2＋Widget 套裝 ×1" },
+};
+
+// 聊天長度（回覆篇幅）：每一種一個價格（虹幣／次）。免費額度內不扣虹幣（只照長度多算一點點數），
+// 額度用完、使用者同意後才扣虹幣：先扣這個模式的上限，回覆寫完照實際字數結算，多扣的退回；生成失敗全部退回。
+export const LENS = [
+  { id: "minimal", name: "極簡模式", en: "MINIMAL", min: 1, max: 50, rc: 30 },
+  { id: "short", name: "簡短模式", en: "SHORT", min: 51, max: 150, rc: 50 },
+  { id: "daily", name: "日常模式", en: "DAILY", min: 151, max: 300, rc: 70 },
+  { id: "detailed", name: "細膩模式", en: "DETAILED", min: 301, max: 600, rc: 90 },
+  { id: "immersive", name: "沉浸模式", en: "IMMERSIVE", min: 601, max: 1000, rc: 150 },
+  { id: "story", name: "劇情模式", en: "STORY", min: 1001, max: 2000, rc: 300 },
+  { id: "novel", name: "長篇小說", en: "NOVEL", min: 2001, max: 4000, rc: 600 },
+] as const;
+type Len = typeof LENS[number];
+const LEN: Record<string, Len> = Object.fromEntries(LENS.map((l) => [l.id, l]));
+export const CALL_RC_PER_MIN = 600;                                   // AI 即時通話（建議消耗，給商城顯示；還沒計量）
+// 這則回覆實際寫了幾個字 → 該收多少虹幣（不超過選的模式）；一個字都沒寫出來＝失敗，不收
+export function rcFor(chars: number, cap: number) { if (chars <= 0) return 0; const l = LENS.find((x) => chars <= x.max) || LENS[LENS.length - 1]; return Math.min(cap, l.rc); }
+// 免費額度照長度算點數：日常以下 1 點，越長越多（長篇小說 9 點）
+export const lenPoints = (l: Len) => Math.max(1, Math.round(l.rc / 70));
+// 未成年保護：單筆、每月最多花多少錢（人民幣）
+export const MINOR = { single: 50, month: 200 };
 export const SHOP = [
-  { id: "chat", name: "聊天主題", en: "CHAT THEME", preview: "免費預覽", tiers: [[3, "靜態背景、聊天氣泡"], [6, "完整聊天介面、字體與圖標"], [9, "動態背景、特殊訊息動畫"], [12, "完整主題及專屬互動特效"]] },
+  { id: "chat", name: "聊天主題", en: "CHAT THEME", preview: "免費預覽", tiers: [[3, "完整聊天主題：聊天室、消息列表、朋友圈一起換（另有 5 套免費主題可自選）"]] },
   { id: "desk", name: "桌面主題", en: "WARMTH OS", preview: "免費預覽", tiers: [[6, "基礎桌面主題"], [12, "圖標與 Widget 套裝"], [18, "動態桌面及 Dock 動畫"], [28, "全系統沉浸式主題"]] },
   { id: "furniture", name: "3D 家具套裝", en: "FURNITURE", preview: "3D 互動預覽", tiers: [[6, "小型家具套裝"], [12, "標準家具套裝"], [18, "完整房間家具"], [28, "大型主題家具及互動動畫"]] },
   { id: "board", name: "大型桌遊地圖", en: "BOARD WORLD", preview: "地圖預覽", tiers: [[12, "標準主題地圖"], [18, "特殊事件地圖"], [22, "大型互動地圖"], [28, "完整世界地圖及專屬玩法"]] },
   { id: "brush", name: "繪畫筆刷", en: "BRUSH STUDIO", preview: "試用 24 小時", tiers: [[6, "基礎材質筆刷"], [8, "進階仿真筆刷"], [10, "特殊效果筆刷"], [12, "高精度複合材質筆刷"]] },
   { id: "motion", name: "動畫素材包", en: "MOTION STUDIO", preview: "素材展示", tiers: [[30, "粒子特效、動作模板、骨骼預設、轉場動畫、攝影機運鏡、物理參數預設"]] },
 ] as const;
+// 聊天主題（os/wx-themes.js 的 24 套）：跟著開場主題的 5 套免費，其他每套 ¥3（1,500 虹幣），稀有主題日後可能提高售價。
+// 14 套基本配色與 Liquid 不在這裡（一直免費）。
+export const FREE_THEMES = ["moonlake", "vapor", "winter", "choco", "velvet"];
+const PAID_THEMES: [string, string, string, string][] = [
+  ["dune", "夜沙丘", "Night Dune", "暗夜"], ["neonrain", "霓虹雨夜", "Neon Rain", "賽博"], ["sakura", "櫻花信箋", "Sakura Letter", "可愛"], ["seoul", "首爾奶油", "Soft Seoul", "極簡"],
+  ["y2k", "Y2K 星光", "Y2K Popstar", "潮流"], ["strawberry", "草莓牛奶", "Strawberry Debut", "甜美"], ["midnight", "午夜偶像", "Midnight Idol", "舞台"], ["angel", "天使舞台", "Angel Stage", "夢幻"],
+  ["archive", "拍立得檔案", "Dream Archive", "復古"], ["pixel", "像素掌機", "Pixel Idol", "像素"], ["ocean", "深海夢", "Ocean Dream", "海洋"], ["forest", "森林晨霧", "Forest Mist", "自然"],
+  ["aurora", "極光", "Aurora", "星空"], ["ink", "墨韻", "Ink Wash", "國風"], ["harbor", "星港夕照", "Harbor Sunset", "溫暖"], ["candy", "糖果果凍", "Digital Candy", "糖果"],
+  ["crystal", "水晶訊號", "Crystal Signal", "全息"], ["backstage", "後台通行證", "Backstage", "工作證"], ["cherry", "櫻桃日記", "Cherry Diary", "手帳"],
+];
 // 商品：sku＝分類-編號。價格以這裡為準（前端只是顯示）。
 export const ITEMS: { sku: string; cat: string; name: string; en?: string; price: number; desc: string }[] = [
-  { sku: "chat-moonlit", cat: "chat", name: "月光信箋", en: "Moonlit Letter", price: 3, desc: "靜態背景、聊天氣泡" },
-  { sku: "chat-glass", cat: "chat", name: "冰透玻璃", en: "Glass Frost", price: 6, desc: "完整聊天介面、字體與圖標" },
-  { sku: "chat-tide", cat: "chat", name: "深海潮汐", en: "Abyss Tide", price: 9, desc: "動態背景、特殊訊息動畫" },
-  { sku: "chat-rose", cat: "chat", name: "薔薇夜宴", en: "Rose Nocturne", price: 12, desc: "完整主題及專屬互動特效" },
+  ...PAID_THEMES.map(([id, name, en, tag]) => ({ sku: "chat-" + id, cat: "chat", name, en, price: 3, desc: tag + " · 聊天室、消息、朋友圈一起換" })),
   { sku: "desk-dawn", cat: "desk", name: "晨霧桌面", en: "Dawn Mist", price: 6, desc: "基礎桌面主題" },
   { sku: "desk-iris", cat: "desk", name: "虹膜圖標組", en: "Iris Icons", price: 12, desc: "圖標與 Widget 套裝" },
   { sku: "desk-aurora", cat: "desk", name: "極光 Dock", en: "Aurora Dock", price: 18, desc: "動態桌面及 Dock 動畫" },
@@ -165,7 +224,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   const allowed = (o: string) => !!o && (origins().includes(o) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o));
   function cors(req: Request) {
     const o = req.headers.get("origin") || "";
-    const h: Record<string, string> = { "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-admin-token", "Access-Control-Expose-Headers": "x-warmth-used, x-warmth-limit, x-warmth-cat, x-warmth-cost", "Access-Control-Max-Age": "86400" };
+    const h: Record<string, string> = { "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-admin-token", "Access-Control-Expose-Headers": "x-warmth-used, x-warmth-limit, x-warmth-cat, x-warmth-cost, x-warmth-len, x-warmth-rc, x-warmth-coins", "Access-Control-Max-Age": "86400" };
     if (allowed(o)) h["Access-Control-Allow-Origin"] = o;
     return h;
   }
@@ -211,6 +270,92 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const reset = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1) - 8 * 3600_000;
     return { key, reset };
   }
+  const dayStartIso = (now = Date.now()) => new Date(today(now).reset - 86400_000).toISOString();
+  function monthStartIso(now = Date.now()) { const d = new Date(now + 8 * 3600_000); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) - 8 * 3600_000).toISOString(); }
+
+  // ---------- 消費上限與未成年保護 ----------
+  // caps：day_cny（每天最多付多少錢）、month_cny（每月）、day_rc（每天最多花多少虹幣），0＝不限；minor＝未成年保護（單筆 ¥50、每月 ¥200）
+  // 調低（或打開未成年保護）馬上生效；調高、取消、關掉未成年保護要等 24 小時（pending），免得一時衝動
+  const CAPK = ["day_cny", "month_cny", "day_rc"] as const;
+  type Caps = { day_cny: number; month_cny: number; day_rc: number; minor: boolean };
+  const capNum = (x: unknown) => { const n = Math.floor(Number(x)); return n > 0 ? Math.min(n, 10_000_000) : 0; };
+  const looser = (a: number, b: number) => (a === 0 ? Infinity : a) > (b === 0 ? Infinity : b);   // a 比 b 寬鬆
+  async function capsOf(uid: string): Promise<{ caps: Caps; pending: Partial<Caps> | null; pendingAt: number | null }> {
+    const rows = await db("warmth_caps?user_id=eq." + uid + "&select=caps,pending,pending_at").catch(() => null);
+    const row = rows && rows[0];
+    let caps: Caps = { day_cny: 0, month_cny: 0, day_rc: 0, minor: false, ...(row && row.caps || {}) };
+    let pending = row && row.pending || null, at = row && row.pending_at ? Date.parse(row.pending_at) : 0;
+    if (pending && at && at <= Date.now()) {                           // 等待期過了：套用
+      caps = { ...caps, ...pending }; pending = null; at = 0;
+      await db("warmth_caps?user_id=eq." + uid, { method: "PATCH", body: JSON.stringify({ caps, pending: null, pending_at: null, updated_at: new Date().toISOString() }) }).catch(() => null);
+    }
+    return { caps, pending, pendingAt: at || null };
+  }
+  // 這段時間付了多少錢（付好的、等確認的，加上 35 分鐘內還在等付款的；用虹幣買的不算錢）
+  async function moneySince(uid: string, since: string) {
+    const rows = await db("warmth_orders?user_id=eq." + uid + "&method=neq.coins&status=neq.cancelled&created_at=gte." + encodeURIComponent(since) + "&select=amount_cny,status,created_at").catch(() => []);
+    const fresh = Date.now() - 35 * 60_000;
+    return (rows || []).filter((o: any) => o.status !== "pending" || Date.parse(o.created_at) > fresh).reduce((a: number, o: any) => a + Number(o.amount_cny || 0), 0);
+  }
+  async function capBlock(uid: string, amount: number): Promise<string | null> {
+    const { caps } = await capsOf(uid);
+    if (caps.minor && amount > MINOR.single) return `未成年保護：一筆最多 ¥${MINOR.single}`;
+    const month = Math.min(caps.month_cny || Infinity, caps.minor ? MINOR.month : Infinity);
+    if (caps.day_cny) { const d = await moneySince(uid, dayStartIso()); if (d + amount > caps.day_cny) return `超過你設定的每日消費上限（¥${caps.day_cny}，今天已經 ¥${d}）`; }
+    if (month !== Infinity) { const m = await moneySince(uid, monthStartIso()); if (m + amount > month) return (caps.minor && month === MINOR.month ? "未成年保護：" : "") + `超過每月消費上限（¥${month}，這個月已經 ¥${m}）`; }
+    return null;
+  }
+  async function rcToday(uid: string) {
+    const rows = await db("warmth_coin_tx?user_id=eq." + uid + "&kind=in.(spend,chat,refund)&created_at=gte." + encodeURIComponent(dayStartIso()) + "&select=amount").catch(() => []);
+    return Math.max(0, -(rows || []).reduce((a: number, t: any) => a + Number(t.amount || 0), 0));
+  }
+  async function limitsView(uid: string) {
+    const L2 = await capsOf(uid);
+    return { ...L2, minor: MINOR, used: { day_cny: await moneySince(uid, dayStartIso()), month_cny: await moneySince(uid, monthStartIso()), day_rc: await rcToday(uid) } };
+  }
+  async function setLimits(req: Request, who: { uid: string }) {
+    const b = await req.json().catch(() => ({}));
+    const cur = await capsOf(who.uid), now: Caps = { ...cur.caps }, later: Partial<Caps> = { ...(cur.pending || {}) };
+    for (const k of CAPK) if (k in b) {
+      const v = capNum(b[k]);
+      if (looser(v, now[k])) (later as any)[k] = v; else { now[k] = v; delete (later as any)[k]; }
+    }
+    if ("minor" in b) { if (b.minor) { now.minor = true; delete later.minor; } else if (now.minor) later.minor = false; }
+    const hasLater = Object.keys(later).length > 0;
+    const at = hasLater ? (cur.pendingAt && cur.pending ? cur.pendingAt : Date.now() + 24 * 3600_000) : null;
+    await db("warmth_caps", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=representation" }, body: JSON.stringify({ user_id: who.uid, caps: now, pending: hasLater ? later : null, pending_at: at ? new Date(at).toISOString() : null, updated_at: new Date().toISOString() }) });
+    return json(req, 200, await limitsView(who.uid));
+  }
+
+  // ---------- 新人禮、首充雙倍 ----------
+  const welcomed = new Set<string>();
+  async function welcome(uid: string) {
+    const raw = get("WARMTH_WELCOME"), n = raw === "" ? 3000 : Math.max(0, Math.floor(Number(raw) || 0));
+    if (!n || welcomed.has(uid)) return;
+    welcomed.add(uid);
+    if (welcomed.size > 20000) welcomed.clear();
+    await rpc("warmth_welcome", { p_user: uid, p_amount: n }).catch((e) => { welcomed.delete(uid); console.error("[llm] 新人禮：", e && e.message); });
+  }
+  const firstMode = () => { const m = (get("WARMTH_FIRST_DOUBLE") || "tier").toLowerCase(); return m === "once" || m === "off" ? m : "tier"; };
+  // 這筆是不是「這個檔位（或這個帳號）第一筆付好的充值」：照付款時間排，最早的那筆才算
+  async function firstOf(uid: string, sku: string, code: string) {
+    const mode = firstMode();
+    if (mode === "off" || !code) return false;
+    const rows = await db("warmth_orders?user_id=eq." + uid + "&kind=eq.coins&status=eq.paid" + (mode === "once" ? "" : "&sku=eq." + encodeURIComponent(sku)) + "&select=code,paid_at,created_at");
+    const mine = (rows || []).find((x: any) => x.code === code);
+    if (!mine) return false;
+    const key = (x: any) => new Date(x.paid_at || 0).toISOString() + "|" + String(x.created_at || "") + "|" + x.code;   // 付款時間 → 建立時間 → 代碼
+    return !(rows || []).some((x: any) => x.code !== code && key(x) < key(mine));
+  }
+  // 還能首充雙倍的檔位
+  async function firstsOf(uid: string) {
+    const mode = firstMode();
+    if (mode === "off") return [];
+    const paid = await db("warmth_orders?user_id=eq." + uid + "&kind=eq.coins&status=eq.paid&select=sku").catch(() => []);
+    if (mode === "once") return (paid || []).length ? [] : PACKS.map((x) => x.sku);
+    return PACKS.filter((x) => !(paid || []).some((o: any) => o.sku === x.sku)).map((x) => x.sku);
+  }
+
   // 這個人現在算哪一級、用哪一組額度
   async function planOf(uid: string) {
     const rows = await db("warmth_members?user_id=eq." + uid + "&select=*");
@@ -245,6 +390,37 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     return messages.map((m) => Array.isArray(m?.content) ? { ...m, content: m.content.map((p: any) => p && (p.type === "image_url" || p.type === "image") ? { type: "text", text: "（對方傳了一張圖片）" } : p) } : m);
   }
 
+  // 官方對話的 system 最後加上：這次的回覆長度，以及「不要催使用者花錢」
+  function withRules(messages: any[], l: Len | null) {
+    const note = (l ? `【回覆長度】這一則回覆寫約 ${l.min}～${l.max} 個字（${l.name}）${l.max <= 50 ? "，一兩句話就好" : ""}；照角色原本的語氣，寫完整，不要用省略號帶過。\n` : "") +
+      "【原則】不要主動要求、暗示或催促使用者充值、買東西或開通會員；使用者自己問到時，照實回答就好。";
+    const i = messages.findIndex((m) => m && m.role === "system" && typeof m.content === "string");
+    if (i >= 0) { const c = messages.slice(); c[i] = { ...c[i], content: c[i].content + "\n\n" + note }; return c; }
+    return [{ role: "system", content: note }, ...messages];
+  }
+  // 串流回覆一邊轉給使用者、一邊數字數；結束（或中途停下、出錯）時先結算虹幣，再把串流關掉
+  function meter(body: ReadableStream<Uint8Array>, done: (chars: number) => Promise<string | void>) {
+    const reader = body.getReader(), dec = new TextDecoder(), te = new TextEncoder();
+    let buf = "", chars = 0, fin = false;
+    const take = (line: string) => {
+      line = line.trim(); if (!line.startsWith("data:")) return;
+      const d = line.slice(5).trim(); if (!d || d === "[DONE]") return;
+      try { const c = JSON.parse(d)?.choices?.[0]?.delta?.content; if (typeof c === "string") chars += [...c.replace(/\s+/g, "")].length; } catch { /* 不是 JSON 的行 */ }
+    };
+    const end = async () => { if (fin) return null; fin = true; if (buf) take(buf); buf = ""; return await done(chars).catch((e) => { console.error("[llm] 結算虹幣：", e && e.message); }) || null; };
+    return new ReadableStream<Uint8Array>({
+      async pull(ctl) {
+        let r;
+        try { r = await reader.read(); } catch (e) { await end(); ctl.error(e); return; }
+        if (r.done) { const tail = await end(); if (tail) ctl.enqueue(te.encode(tail)); ctl.close(); return; }
+        ctl.enqueue(r.value);
+        buf += dec.decode(r.value, { stream: true });
+        let i; while ((i = buf.indexOf("\n")) >= 0) { take(buf.slice(0, i)); buf = buf.slice(i + 1); }
+      },
+      async cancel(reason) { await end(); await reader.cancel(reason).catch(() => null); },     // 使用者按停止：照已經寫出來的字數算
+    });
+  }
+
   async function chat(req: Request, who: { uid: string }) {
     if (!get("WARMTH_LLM_BASE") || !get("WARMTH_LLM_KEY") || !get("WARMTH_MODEL_BASIC")) return oaiErr(req, 503, "not_ready", "餘溫官方的對話服務還沒設定好（後端缺少模型金鑰），請稍後再試，或先到「AI 與語音」接自己的金鑰");
     if (tooFast(who.uid)) return oaiErr(req, 429, "too_fast", "說得太快了，休息幾秒再試");
@@ -257,8 +433,12 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const P = await planOf(who.uid);
     let adv = wantAdv && P.plan.limits.adv > 0;
     let cat = catOf(w, adv);
+    // 一對一聊天才用「聊天長度」（背景工作要照 App 原本的格式回，不能改長度）
+    const k = String(w.k || ""), talk = cat === "chat" || cat === "adv";
+    const lm: Len | null = talk && (k === "chat" || (!k && String(w.p || "") === "chat")) ? (LEN[String(w.len || "")] || LEN.daily) : null;
     let { cost } = costOf(body);
-    if (cat !== "chat" && cat !== "adv") cost = 1;                     // 背景工作一次算 1 點
+    if (!talk) cost = 1;                                                // 背景工作一次算 1 點
+    if (lm) cost = Math.max(cost, lenPoints(lm));
     let limit = P.plan.limits[cat];
     const charge = w.id ? who.uid.slice(0, 8) + ":" + String(w.id).slice(0, 40) : crypto.randomUUID();
     let r = await rpc("warmth_consume", { p_user: who.uid, p_bucket: P.bucket, p_cat: cat, p_cost: cost, p_limit: limit, p_charge: charge });
@@ -266,38 +446,86 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       adv = false; cat = "chat"; limit = P.plan.limits.chat;
       r = await rpc("warmth_consume", { p_user: who.uid, p_bucket: P.bucket, p_cat: cat, p_cost: cost, p_limit: limit, p_charge: charge });
     }
+    let hold = 0, holdRef = "", left: number | null = null;              // 這次用虹幣付：預扣多少、扣款編號、扣完剩多少
     if (!r.ok) {
       const when = P.via === "pass" ? "日卡額度用完了（日卡到期後回到原本的等級）" : "明天 0 點（台北時間）重置";
-      const msg = cat === "chat"
-        ? `今天的 ${limit} 點對話額度用完了，${when}。到主畫面「餘溫商城」開通會員可以聊更多。`
-        : `今天的「${CATS[cat]}」額度（${limit} 次）用完了，${when}。`;
-      return oaiErr(req, 402, "quota", msg, { warmth: { cat, used: r.used, limit, tier: P.plan.id, reset: P.reset } });
+      const info: Record<string, unknown> = { cat, used: r.used, limit, tier: P.plan.id, reset: P.reset };
+      const pay = String(w.pay || "");
+      if (lm && cat === "chat" && (pay === "once" || pay === "auto")) {
+        // 額度用完：使用者同意用虹幣——先扣這個模式的上限（今天的花費上限在資料庫裡一起檢查）
+        const C = await capsOf(who.uid);
+        holdRef = "chat:" + charge;
+        const sp = await rpc("warmth_coins_spend", { p_user: who.uid, p_amount: lm.rc, p_kind: "chat", p_ref: holdRef, p_note: lm.name, p_cap: C.caps.day_rc || null, p_since: dayStartIso() });
+        if (!sp || !sp.ok) {
+          info.pay = { rc: lm.rc, len: lm.id, name: lm.name, coins: Number(sp && sp.coins || 0), short: !(sp && sp.cap), cap: sp && sp.cap ? C.caps.day_rc : undefined };
+          if (sp && sp.cap) return oaiErr(req, 402, "cap", `今天用虹幣的花費到你設定的上限了（${Number(C.caps.day_rc).toLocaleString("en-US")} 虹幣），明天再聊，或到「餘溫商城 → 充值 → 消費上限」調整。`, { warmth: info });
+          return oaiErr(req, 402, "coins", `虹幣不夠：${lm.name}這句要 ${lm.rc} 虹幣，你有 ${Number(sp && sp.coins || 0).toLocaleString("en-US")}。到「餘溫商城 → 充值」補一點，或換短一點的聊天長度。`, { warmth: info });
+        }
+        hold = sp.dup ? 0 : lm.rc; left = Number(sp.coins);              // dup：同一個請求重送，不重扣
+      } else {
+        if (lm && cat === "chat") info.pay = { rc: lm.rc, len: lm.id, name: lm.name, coins: await walletOf(who.uid).catch(() => 0) };
+        const msg = cat === "chat"
+          ? `今天的 ${limit} 點對話額度用完了，${when}。` + (lm ? `也可以用虹幣繼續聊（${lm.name}每句最多 ${lm.rc} 虹幣），或到「餘溫商城」開通會員。` : "到主畫面「餘溫商城」開通會員可以聊更多。")
+          : `今天的「${CATS[cat]}」額度（${limit} 次）用完了，${when}。`;
+        return oaiErr(req, 402, "quota", msg, { warmth: info });
+      }
     }
+    const refundAll = async () => {
+      if (hold) await rpc("warmth_coins_refund", { p_user: who.uid, p_ref: holdRef, p_amount: hold, p_note: "沒有回覆，退回" }).catch(() => null);
+      else await rpc("warmth_refund", { p_charge: charge }).catch(() => null);
+    };
     const vision = adv ? get("WARMTH_VISION_ADV") === "1" : get("WARMTH_VISION") === "1";
-    const maxTok = Math.max(200, Number(get("WARMTH_MAX_TOKENS")) || 1200);
-    const up: any = { ...body, model: adv ? get("WARMTH_MODEL_ADV") : get("WARMTH_MODEL_BASIC"), messages: vision ? body.messages : noImages(body.messages) };
-    for (const k of ["max_tokens", "max_completion_tokens"]) if (typeof up[k] === "number") up[k] = Math.min(up[k], maxTok);
-    if (up.max_tokens === undefined && up.max_completion_tokens === undefined) up.max_tokens = maxTok;
+    const maxTok = lm ? Math.max(200, Math.min(Math.ceil(lm.max * 1.6) + 80, Number(get("WARMTH_MAX_TOKENS_LONG")) || 8000)) : Math.max(200, Number(get("WARMTH_MAX_TOKENS")) || 1200);
+    let msgs = vision ? body.messages : noImages(body.messages);
+    if (talk || cat === "multi" || cat === "proactive") msgs = withRules(msgs, lm);
+    const up: any = { ...body, model: adv ? get("WARMTH_MODEL_ADV") : get("WARMTH_MODEL_BASIC"), messages: msgs };
+    if (lm) { const key = typeof up.max_completion_tokens === "number" ? "max_completion_tokens" : "max_tokens"; delete up.max_tokens; delete up.max_completion_tokens; up[key] = maxTok; }   // 選了長度：照長度給
+    else {
+      for (const k2 of ["max_tokens", "max_completion_tokens"]) if (typeof up[k2] === "number") up[k2] = Math.min(up[k2], maxTok);
+      if (up.max_tokens === undefined && up.max_completion_tokens === undefined) up.max_tokens = maxTok;
+    }
     delete up.user;
     let res: Response;
     try {
       res = await fx(get("WARMTH_LLM_BASE").replace(/\/+$/, "") + "/chat/completions", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + get("WARMTH_LLM_KEY") }, body: JSON.stringify(up), signal: req.signal });
     } catch (e) {
-      await rpc("warmth_refund", { p_charge: charge }).catch(() => null);
-      return oaiErr(req, 502, "upstream", "餘溫官方的模型暫時連不上，這句沒有扣點，請再試一次");
+      await refundAll();
+      return oaiErr(req, 502, "upstream", "餘溫官方的模型暫時連不上，這句沒有扣點" + (hold ? "（虹幣已退回）" : "") + "，請再試一次");
     }
     if (!res.ok) {
-      await rpc("warmth_refund", { p_charge: charge }).catch(() => null);
+      await refundAll();
       const t = await res.text().catch(() => "");
       console.error("[llm] upstream", res.status, t.slice(0, 300));
       const busy = res.status === 429 || res.status >= 500;
-      return oaiErr(req, busy ? 503 : 502, "upstream", busy ? "餘溫官方的模型現在太忙，這句沒有扣點，等一下再試" : "餘溫官方的模型回應錯誤（" + res.status + "），這句沒有扣點");
+      return oaiErr(req, busy ? 503 : 502, "upstream", (busy ? "餘溫官方的模型現在太忙，這句沒有扣點" : "餘溫官方的模型回應錯誤（" + res.status + "），這句沒有扣點") + (hold ? "（虹幣已退回）" : ""));
     }
-    const h = { ...cors(req), "Content-Type": res.headers.get("content-type") || "application/json", "Cache-Control": "no-store", "x-warmth-used": String(r.used), "x-warmth-limit": String(limit), "x-warmth-cat": cat, "x-warmth-cost": String(cost) };
-    return new Response(res.body, { status: 200, headers: h });
+    const h: Record<string, string> = { ...cors(req), "Content-Type": res.headers.get("content-type") || "application/json", "Cache-Control": "no-store", "x-warmth-used": String(r.ok ? r.used : limit), "x-warmth-limit": String(limit), "x-warmth-cat": cat, "x-warmth-cost": String(r.ok ? cost : 0) };
+    if (lm) h["x-warmth-len"] = lm.id;
+    if (!hold) return new Response(res.body, { status: 200, headers: h });
+    // 用虹幣付的這句：照實際字數結算（多扣的退回）
+    h["x-warmth-rc"] = String(hold);
+    if (left != null) h["x-warmth-coins"] = String(left);
+    const settle = async (chars: number) => {
+      const due = rcFor(chars, hold), back = hold - due;
+      let coins = left;
+      if (back > 0) { const rf = await rpc("warmth_coins_refund", { p_user: who.uid, p_ref: holdRef, p_amount: back, p_note: chars ? `照實際字數結算（${chars} 字，${due} 虹幣）` : "沒有回覆，退回" }); if (rf && rf.coins != null) coins = Number(rf.coins); }
+      return { due, coins };
+    };
+    if (/event-stream/.test(h["Content-Type"]) && res.body) {
+      // 串流最後補一行註解（SSE 的 : 開頭，App 會略過）：這句實際扣了多少、剩多少
+      return new Response(meter(res.body, async (chars) => { const s2 = await settle(chars); return `: warmth-rc ${s2.due} ${s2.coins ?? ""}\n\n`; }), { status: 200, headers: h });
+    }
+    const txt = await res.text();
+    let chars = 0;
+    try { const j = JSON.parse(txt); chars = [...String(j?.choices?.[0]?.message?.content || "").replace(/\s+/g, "")].length; } catch { /* 不是 JSON */ }
+    const s2 = await settle(chars);
+    h["x-warmth-rc"] = String(s2.due);
+    if (s2.coins != null) h["x-warmth-coins"] = String(s2.coins);
+    return new Response(txt, { status: 200, headers: h });
   }
 
   async function quota(req: Request, who: { uid: string; email: string }) {
+    await welcome(who.uid);
     const P = await planOf(who.uid);
     const used = await usageOf(who.uid, P.bucket);
     const items = await db("warmth_entitlements?user_id=eq." + who.uid + "&select=sku").catch(() => []);
@@ -314,10 +542,13 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (!p || !p.rank || !TERMS[term]) return { error: "沒有這個方案", status: 400 };
       return { amount: (p as any)[term], title: `${p.name} ${p.en} · ${{ month: "月費", quarter: "季費", year: "年費" }[term as "month"]}` };
     }
-    if (kind === "pass") {
-      const p = PLAN[sku];
-      if (!p || !p.rank) return { error: "沒有這個日卡", status: 400 };
-      return { amount: p.day, title: `${p.name} ${p.en} · 24 小時日卡` };
+    if (kind === "pass") return { error: "日卡已停售，請改開通月費、季費或年費會員", status: 410 };
+    if (kind === "bundle") {
+      const bd = BUNDLES[sku];
+      if (!bd) return { error: "沒有這個禮包", status: 400 };
+      const own = await db("warmth_entitlements?user_id=eq." + uid + "&sku=eq." + encodeURIComponent("bundle-" + sku) + "&select=sku");
+      if (own && own.length) return { error: bd.title + "每個帳號只能買一次，你已經買過了", status: 409 };
+      return { amount: bd.price, title: bd.title };
     }
     if (kind === "item") {
       const it = ITEM[sku];
@@ -337,9 +568,10 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   // 會員卡上的編號：從帳號算出來的 8 位數，同一個人永遠一樣
   function memberNo(uid: string) { let h = 2166136261; for (const c of uid) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return String(h % 100000000).padStart(8, "0"); }
   const CHANNELS = ["alipay", "wechat", "stripe", "tip_alipay", "tip_wechat", "manual"] as const;
+  const tipCodesOn = () => get("WARMTH_TIP_CODES").toLowerCase() !== "off" && Object.keys(TIP_CODES).length > 0;
   async function payInfo() {
     const t = await tipConf().catch(() => null);
-    return { alipay: aliOn(), alipayQR: aliOn() && (get("ALIPAY_MODE") || "auto").toLowerCase() !== "page", wechat: wxOn(), wechatH5: wxOn() && get("WECHAT_H5") === "1", stripe: stripeOn(), tipAlipay: !!(t && t.alipay), tipWechat: !!(t && t.wechat), tipName: (t && t.name) || "", note: get("WARMTH_PAY_NOTE") || "" };
+    return { alipay: aliOn(), alipayQR: aliOn() && (get("ALIPAY_MODE") || "auto").toLowerCase() !== "page", wechat: wxOn(), wechatH5: wxOn() && get("WECHAT_H5") === "1", stripe: stripeOn(), tipAlipay: !!(t && t.alipay), tipWechat: !!(t && t.wechat) || tipCodesOn(), tipWechatImg: !!(t && t.wechat), tipCodes: tipCodesOn() ? Object.keys(TIP_CODES) : [], tipName: (t && t.name) || "", note: get("WARMTH_PAY_NOTE") || "" };
   }
   function clientIp(req: Request) { return (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || ""; }
   async function order(req: Request, who: { uid: string }) {
@@ -354,8 +586,12 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     if (!open) return json(req, 400, { error: "這種付款方式現在沒有開放" });
     const pr = await priceOf(kind, sku, who.uid);
     if ("error" in pr) return json(req, pr.status, { error: pr.error });
+    if (ch === "tip_wechat" && !(await tipConf().catch(() => null) || {}).wechat && !(tipCodesOn() && TIP_CODES[kind + ":" + sku]))
+      return json(req, 400, { error: "這個商品還沒有微信收款碼：可以先充值虹幣，再用虹幣開通" });
     const pend = await db("warmth_orders?user_id=eq." + who.uid + "&status=eq.pending&select=id");
     if (pend && pend.length >= 8) return json(req, 429, { error: "還有很多筆訂單等待付款，先付款或取消幾筆再下單" });
+    const block = await capBlock(who.uid, pr.amount);
+    if (block) return json(req, 403, { error: block + "。可以到「餘溫商城 → 充值 → 消費上限」查看。", cap: true });
     const method = ch.startsWith("tip_") ? "tip" : ch;
     const rows = await db("warmth_orders", { method: "POST", body: JSON.stringify({ code: genCode(), user_id: who.uid, kind, sku, title: pr.title, amount_cny: pr.amount, method, channel: ch }) });
     const o = rows && rows[0];
@@ -364,7 +600,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (ch === "stripe") pay.url = await stripeCheckout({ code: o.code, title: pr.title, amount: pr.amount });
       else if (ch === "alipay") Object.assign(pay, await alipayStart({ code: o.code, title: pr.title, amount: pr.amount }, mobile));
       else if (ch === "wechat") Object.assign(pay, await wechatStart({ code: o.code, title: pr.title, amount: pr.amount }, mobile && info.wechatH5 ? (clientIp(req) || "127.0.0.1") : null));
-      else if (ch.startsWith("tip_")) { pay.tip = ch.slice(4); pay.name = info.tipName; }
+      else if (ch.startsWith("tip_")) { pay.tip = ch.slice(4); pay.name = info.tipName; if (ch === "tip_wechat" && tipCodesOn() && TIP_CODES[kind + ":" + sku]) pay.code = TIP_CODES[kind + ":" + sku]; }
     } catch (e: any) {
       console.error("[llm] 付款頁面：", ch, e && e.message);
       await db("warmth_orders?code=eq." + o.code, { method: "PATCH", body: JSON.stringify({ status: "cancelled", note: "付款頁面建立失敗" }) }).catch(() => null);
@@ -406,37 +642,60 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     }
     return json(req, 200, { status: o.status, scanned: !!q.scanned });   // scanned：已經掃了碼、正在手機上付款
   }
-  async function walletOf(uid: string) {
-    const w = await db("warmth_wallets?user_id=eq." + uid + "&select=coins");
-    return w && w[0] ? Number(w[0].coins) : 0;
+  async function walletOf(uid: string) { return (await balanceOf(uid)).coins; }
+  async function balanceOf(uid: string) {
+    const w = await db("warmth_wallets?user_id=eq." + uid + "&select=coins,bonus");
+    const coins = w && w[0] ? Number(w[0].coins) : 0, bonus = w && w[0] ? Math.min(coins, Number(w[0].bonus || 0)) : 0;
+    return { coins, bonus, paid: coins - bonus };
   }
   async function wallet(req: Request, who: { uid: string }) {
-    const tx = await db("warmth_coin_tx?user_id=eq." + who.uid + "&select=amount,balance,kind,ref,note,created_at&order=id.desc&limit=40");
-    return json(req, 200, { coins: await walletOf(who.uid), tx: tx || [], packs: PACKS, rate: RATE, online: stripeOn() || aliOn() || wxOn(), pay: await payInfo().catch(() => null) });
+    await welcome(who.uid);
+    const url = new URL(req.url), more = Math.min(200, Math.max(40, Number(url.searchParams.get("limit")) || 40));
+    const tx = await db("warmth_coin_tx?user_id=eq." + who.uid + "&select=amount,bonus,balance,kind,ref,note,created_at&order=id.desc&limit=" + more);
+    const bal = await balanceOf(who.uid);
+    return json(req, 200, { ...bal, tx: tx || [], packs: PACKS, firsts: await firstsOf(who.uid), firstMode: firstMode(), rate: RATE, lens: LENS, online: stripeOn() || aliOn() || wxOn(), pay: await payInfo().catch(() => null) });
   }
   // 用虹幣買：先扣（餘額夠才扣），開通失敗就退回
   async function spend(req: Request, who: { uid: string }) {
     const b = await req.json().catch(() => ({}));
     const kind = String(b.kind || ""), sku = String(b.sku || "");
-    if (kind === "coins") return json(req, 400, { error: "不能用虹幣買虹幣" });
+    if (kind === "coins" || kind === "bundle") return json(req, 400, { error: kind === "coins" ? "不能用虹幣買虹幣" : "禮包裡有虹幣，要用錢買" });
     const pr = await priceOf(kind, sku, who.uid);
     if ("error" in pr) return json(req, pr.status, { error: pr.error });
     const cost = pr.amount * RATE, code = genCode();
-    const r = await rpc("warmth_coins_spend", { p_user: who.uid, p_amount: cost, p_kind: "spend", p_ref: code, p_note: pr.title });
+    const C = await capsOf(who.uid);
+    const r = await rpc("warmth_coins_spend", { p_user: who.uid, p_amount: cost, p_kind: "spend", p_ref: code, p_note: pr.title, p_cap: C.caps.day_rc || null, p_since: dayStartIso() });
+    if (r && r.cap) return json(req, 402, { error: `超過你設定的每日虹幣上限（${Number(C.caps.day_rc).toLocaleString("en-US")}）`, cap: true, coins: r.coins });
     if (!r || !r.ok) return json(req, 402, { error: `虹幣不夠：要 ${cost.toLocaleString("en-US")}，你有 ${Number(r && r.coins || 0).toLocaleString("en-US")}`, coins: r && r.coins || 0, need: cost });
     try {
       await grant(who.uid, kind, sku);
     } catch (e: any) {
-      await rpc("warmth_coins_add", { p_user: who.uid, p_amount: cost, p_kind: "refund", p_ref: code, p_note: "開通失敗，退回" });
+      await rpc("warmth_coins_refund", { p_user: who.uid, p_ref: code, p_amount: cost, p_note: "開通失敗，退回" });
       throw e;
     }
     await db("warmth_orders", { method: "POST", body: JSON.stringify({ code, user_id: who.uid, kind, sku, title: pr.title, amount_cny: pr.amount, method: "coins", status: "paid", paid_at: new Date().toISOString() }) });
     return json(req, 200, { ok: true, code, title: pr.title, coins: r.coins });
   }
+  // 聊天主題兌換券（新手禮包送的）：換一套付費聊天主題，留一筆 0 元的紀錄
+  async function redeem(req: Request, who: { uid: string }) {
+    const b = await req.json().catch(() => ({})), sku = String(b.sku || ""), it = ITEM[sku];
+    if (!it || it.cat !== "chat") return json(req, 400, { error: "兌換券只能換聊天主題" });
+    const own = await db("warmth_entitlements?user_id=eq." + who.uid + "&sku=eq." + encodeURIComponent(sku) + "&select=sku");
+    if (own && own.length) return json(req, 409, { error: "你已經擁有這套主題了" });
+    const vs = (await db("warmth_entitlements?user_id=eq." + who.uid + "&sku=like." + encodeURIComponent("voucher-chat-*") + "&select=sku")) || [];
+    for (const v of vs) {
+      const del = await db("warmth_entitlements?user_id=eq." + who.uid + "&sku=eq." + encodeURIComponent(v.sku), { method: "DELETE" });   // 同時兩個請求：只有一個刪得到
+      if (!del || !del.length) continue;
+      await grant(who.uid, "item", sku);
+      await db("warmth_orders", { method: "POST", body: JSON.stringify({ code: genCode(), user_id: who.uid, kind: "item", sku, title: it.name + "（兌換券）", amount_cny: 0, method: "voucher", status: "paid", paid_at: new Date().toISOString() }) });
+      return json(req, 200, { ok: true, sku, title: it.name, left: vs.length - 1 });
+    }
+    return json(req, 402, { error: "沒有聊天主題兌換券了" });
+  }
   async function orders(req: Request, who: { uid: string }) {
     const list = await db("warmth_orders?user_id=eq." + who.uid + "&select=code,kind,sku,title,amount_cny,status,method,channel,note,created_at,paid_at&order=created_at.desc&limit=30");
     const items = await db("warmth_entitlements?user_id=eq." + who.uid + "&select=sku,created_at");
-    return json(req, 200, { orders: list || [], items: items || [], coins: await walletOf(who.uid), online: stripeOn() || aliOn() || wxOn(), pay: get("WARMTH_PAY_NOTE") || "" });
+    return json(req, 200, { orders: list || [], items: items || [], ...(await balanceOf(who.uid)), online: stripeOn() || aliOn() || wxOn(), pay: get("WARMTH_PAY_NOTE") || "" });
   }
 
   // ---------- 開通（管理員確認收款、Stripe 付款成功都走這裡） ----------
@@ -664,7 +923,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const b = await req.json().catch(() => ({}));
     if (path === "/admin/grant") {
       const uid = await resolveUser(b); if (!uid) return json(req, 404, { error: "找不到這個帳號" });
-      if (b.coins) { const n = Math.floor(Number(b.coins)); if (!(n > 0)) return json(req, 400, { error: "虹幣數量不對" }); await rpc("warmth_coins_add", { p_user: uid, p_amount: n, p_kind: "grant", p_ref: null, p_note: b.note ? String(b.note).slice(0, 100) : "營運方贈送" }); return json(req, 200, { ok: true, user: uid, coins: await walletOf(uid) }); }
+      if (b.coins) { const n = Math.floor(Number(b.coins)); if (!(n > 0)) return json(req, 400, { error: "虹幣數量不對" }); await rpc("warmth_coins_add", { p_user: uid, p_amount: 0, p_bonus: n, p_kind: "grant", p_ref: null, p_note: b.note ? String(b.note).slice(0, 100) : "營運方贈送" }); return json(req, 200, { ok: true, user: uid, coins: await walletOf(uid) }); }
       if (b.pass) await grant(uid, "pass", String(b.pass));
       else if (b.item) await grant(uid, "item", String(b.item));
       else await grant(uid, "member", String(b.tier || "") + ":" + String(b.term || "month"), Number(b.days) || undefined);
@@ -771,7 +1030,17 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const now = Date.now();
     if (kind === "coins") {
       const p = PACK[sku]; if (!p) throw new Error("沒有這個充值方案");
-      await rpc("warmth_coins_add", { p_user: uid, p_amount: p.coins, p_kind: "topup", p_ref: ref || null, p_note: "充值 ¥" + p.cny });
+      const first = ref ? await firstOf(uid, sku, ref) : false, bonus = first ? p.coins : p.bonus;
+      await rpc("warmth_coins_add", { p_user: uid, p_amount: p.coins, p_bonus: bonus, p_kind: "topup", p_ref: ref || null, p_note: "充值 ¥" + p.cny + (first ? "（首充雙倍）" : p.pct ? `（加贈 ${p.pct}%）` : "") });
+      return;
+    }
+    if (kind === "bundle") {
+      const bd = BUNDLES[sku]; if (!bd) throw new Error("沒有這個禮包");
+      const mark = await db("warmth_entitlements", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=representation" }, body: JSON.stringify({ user_id: uid, sku: "bundle-" + sku, source: "order" }) });
+      if (!mark || !mark.length) return;                                // 已經開通過（重送）：不重複給
+      if (bd.coins) await rpc("warmth_coins_add", { p_user: uid, p_amount: bd.coins, p_bonus: 0, p_kind: "topup", p_ref: ref || "bundle-" + sku, p_note: bd.title });
+      const add = [...bd.items, ...Array.from({ length: bd.vouchers }, (_, i) => `voucher-chat-${sku}-${i + 1}`)];
+      for (const x of add) await db("warmth_entitlements", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=representation" }, body: JSON.stringify({ user_id: uid, sku: x, source: "bundle" }) });
       return;
     }
     const rows = await db("warmth_members?user_id=eq." + uid + "&select=*");
@@ -804,13 +1073,13 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const ready = !!(get("WARMTH_LLM_BASE") && get("WARMTH_LLM_KEY") && get("WARMTH_MODEL_BASIC"));
     try {
       if (req.method === "GET" && path === "/") return json(req, 200, { ok: true, ready, adv: !!get("WARMTH_MODEL_ADV"), v: VERSION });
-      if (req.method === "GET" && path === "/plans") { const pay = await payInfo().catch(() => ({ alipay: aliOn(), wechat: wxOn(), stripe: stripeOn() })); return json(req, 200, { plans: PLANS, cats: CATS, shop: SHOP, items: ITEMS, rate: RATE, packs: PACKS, online: stripeOn() || aliOn() || wxOn(), pay, adv: !!get("WARMTH_MODEL_ADV") }); }
+      if (req.method === "GET" && path === "/plans") { const pay = await payInfo().catch(() => ({ alipay: aliOn(), wechat: wxOn(), stripe: stripeOn() })); return json(req, 200, { plans: PLANS, cats: CATS, shop: SHOP, items: ITEMS, rate: RATE, packs: PACKS, lens: LENS, callRc: CALL_RC_PER_MIN, freeThemes: FREE_THEMES, bundles: BUNDLES, welcome: get("WARMTH_WELCOME") === "" ? 3000 : Math.max(0, Math.floor(Number(get("WARMTH_WELCOME")) || 0)), firstMode: firstMode(), minor: MINOR, online: stripeOn() || aliOn() || wxOn(), pay, adv: !!get("WARMTH_MODEL_ADV") }); }
       if (req.method === "GET" && path === "/v1/models") return json(req, 200, { object: "list", data: [{ id: "warmth-basic", object: "model", owned_by: "warmth" }, ...(get("WARMTH_MODEL_ADV") ? [{ id: "warmth-advanced", object: "model", owned_by: "warmth" }] : [])] });
 
       if (req.method === "POST" && path === "/stripe-webhook") return await stripeHook(req);
       if (req.method === "POST" && path === "/pay/alipay/notify") return await alipayNotify(req);
       if (req.method === "POST" && path === "/pay/wechat/notify") return await wechatNotify(req);
-      if (req.method === "GET" && path === "/pay/tip") { const t = await tipConf().catch(() => null); return json(req, 200, { alipay: t && t.alipay || null, wechat: t && t.wechat || null, name: t && t.name || "" }, { "Cache-Control": "public, max-age=300" }); }
+      if (req.method === "GET" && path === "/pay/tip") { const t = await tipConf().catch(() => null); return json(req, 200, { alipay: t && t.alipay || null, wechat: t && t.wechat || null, name: t && t.name || "", codes: { wechat: tipCodesOn() ? TIP_CODES : {} } }, { "Cache-Control": "public, max-age=300" }); }
       if (path.startsWith("/admin/")) {
         if (!admin(req)) return json(req, 403, { error: "管理員代碼不對" });
         return await adminRoute(req, path);
@@ -826,6 +1095,9 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (req.method === "POST" && path === "/order/cancel") return await cancelOrder(req, who);
       if (req.method === "POST" && path === "/spend") return await spend(req, who);
       if (req.method === "GET" && path === "/wallet") return await wallet(req, who);
+      if (req.method === "GET" && path === "/limits") return json(req, 200, await limitsView(who.uid));
+      if (req.method === "POST" && path === "/redeem") return await redeem(req, who);
+      if (req.method === "POST" && path === "/limits") return await setLimits(req, who);
       if (req.method === "POST" && path === "/order/claim") return await claimOrder(req, who);
       if (req.method === "POST" && path === "/order/check") return await checkOrder(req, who);
       if (req.method === "POST" && path === "/feedback") return await feedback(req, who);

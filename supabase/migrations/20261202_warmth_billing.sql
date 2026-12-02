@@ -274,3 +274,107 @@ revoke all on function public.warmth_admin_stats() from public, anon, authentica
 grant execute on function public.warmth_admin_orders(text, integer) to service_role;
 grant execute on function public.warmth_admin_feedback(text, integer) to service_role;
 grant execute on function public.warmth_admin_stats() to service_role;
+
+-- ===================== 充值檔位、贈送虹幣、新人禮、聊天扣虹幣、消費上限（12/02 第五批，可以重複執行） =====================
+-- 虹幣分兩種：充值虹幣（付錢買的）與贈送虹幣（首充加贈、檔位加贈、新人禮、營運方贈送）。
+-- coins＝兩種加起來；bonus＝其中贈送的部分。花的時候先用贈送虹幣；退回時照當初扣的還回去。
+alter table public.warmth_wallets add column if not exists bonus bigint not null default 0;
+do $$ begin
+  alter table public.warmth_wallets add constraint warmth_wallets_bonus_ok check (bonus >= 0 and bonus <= coins);
+exception when duplicate_object then null; end $$;
+alter table public.warmth_coin_tx add column if not exists bonus bigint not null default 0;   -- 這筆裡「贈送虹幣」的變動（正＝進、負＝出）
+create index if not exists warmth_coin_tx_ref on public.warmth_coin_tx(user_id, ref);
+create unique index if not exists warmth_coin_tx_welcome on public.warmth_coin_tx(user_id) where kind = 'welcome';
+
+-- 舊的函式換成新的參數
+drop function if exists public.warmth_coins_add(uuid, bigint, text, text, text);
+drop function if exists public.warmth_coins_spend(uuid, bigint, text, text, text);
+
+-- 進帳：p_amount＝充值虹幣、p_bonus＝贈送虹幣
+create or replace function public.warmth_coins_add(p_user uuid, p_amount bigint, p_kind text, p_ref text, p_note text, p_bonus bigint default 0)
+returns bigint language plpgsql security definer set search_path = public as $$
+declare v bigint;
+begin
+  if p_amount < 0 or p_bonus < 0 or p_amount + p_bonus <= 0 then raise exception 'amount must be positive'; end if;
+  insert into warmth_wallets(user_id, coins, bonus) values (p_user, p_amount + p_bonus, p_bonus)
+    on conflict (user_id) do update set coins = warmth_wallets.coins + p_amount + p_bonus, bonus = warmth_wallets.bonus + p_bonus, updated_at = now()
+    returning coins into v;
+  insert into warmth_coin_tx(user_id, amount, bonus, balance, kind, ref, note) values (p_user, p_amount + p_bonus, p_bonus, v, p_kind, p_ref, p_note);
+  return v;
+end $$;
+
+-- 花費：餘額夠才扣（鎖住這個錢包，同時進來的請求排隊），先用贈送虹幣。
+-- p_cap／p_since：今天（p_since 之後）用虹幣的花費上限（用掉的減掉退回的）；同一個 p_ref 已經扣過就不重扣（請求重送）
+create or replace function public.warmth_coins_spend(p_user uuid, p_amount bigint, p_kind text, p_ref text, p_note text, p_cap bigint default null, p_since timestamptz default null)
+returns json language plpgsql security definer set search_path = public as $$
+declare c bigint; b bigint; used bigint; take_b bigint; v bigint;
+begin
+  if p_amount <= 0 then raise exception 'amount must be positive'; end if;
+  select coins, bonus into c, b from warmth_wallets where user_id = p_user for update;
+  if c is null then return json_build_object('ok', false, 'coins', 0); end if;
+  if p_ref is not null and exists (select 1 from warmth_coin_tx where user_id = p_user and ref = p_ref and amount < 0) then
+    return json_build_object('ok', true, 'dup', true, 'coins', c);
+  end if;
+  if c < p_amount then return json_build_object('ok', false, 'coins', c); end if;
+  if p_cap is not null and p_cap > 0 then
+    select coalesce(-sum(amount), 0) into used from warmth_coin_tx
+      where user_id = p_user and kind in ('spend', 'chat', 'refund') and created_at >= coalesce(p_since, date_trunc('day', now()));
+    if used + p_amount > p_cap then return json_build_object('ok', false, 'cap', true, 'coins', c, 'used', used); end if;
+  end if;
+  take_b := least(b, p_amount);
+  update warmth_wallets set coins = coins - p_amount, bonus = bonus - take_b, updated_at = now() where user_id = p_user returning coins into v;
+  insert into warmth_coin_tx(user_id, amount, bonus, balance, kind, ref, note) values (p_user, -p_amount, -take_b, v, p_kind, p_ref, p_note);
+  return json_build_object('ok', true, 'coins', v, 'bonus_used', take_b);
+end $$;
+
+-- 退回（某一筆花費的一部分或全部）：先還充值虹幣、再還贈送虹幣（花的時候它們是倒過來扣的）；同一筆不會退超過扣的
+create or replace function public.warmth_coins_refund(p_user uuid, p_ref text, p_amount bigint, p_note text)
+returns json language plpgsql security definer set search_path = public as $$
+declare spent bigint; spent_b bigint; back bigint; back_b bigint; r bigint; rb bigint; v bigint;
+begin
+  if p_amount <= 0 or p_ref is null then raise exception 'bad refund'; end if;
+  perform 1 from warmth_wallets where user_id = p_user for update;
+  select coalesce(-sum(amount), 0), coalesce(-sum(bonus), 0) into spent, spent_b from warmth_coin_tx where user_id = p_user and ref = p_ref and amount < 0;
+  select coalesce(sum(amount), 0), coalesce(sum(bonus), 0) into back, back_b from warmth_coin_tx where user_id = p_user and ref = p_ref and kind = 'refund';
+  r := least(p_amount, spent - back);
+  if r <= 0 then select coins into v from warmth_wallets where user_id = p_user; return json_build_object('ok', false, 'refunded', 0, 'coins', coalesce(v, 0)); end if;
+  rb := least(greatest(0, r - ((spent - spent_b) - (back - back_b))), spent_b - back_b);
+  update warmth_wallets set coins = coins + r, bonus = bonus + rb, updated_at = now() where user_id = p_user returning coins into v;
+  insert into warmth_coin_tx(user_id, amount, bonus, balance, kind, ref, note) values (p_user, r, rb, v, 'refund', p_ref, p_note);
+  return json_build_object('ok', true, 'refunded', r, 'coins', v);
+end $$;
+
+-- 初見新人禮：每個帳號一次（贈送虹幣）
+create or replace function public.warmth_welcome(p_user uuid, p_amount bigint)
+returns json language plpgsql security definer set search_path = public as $$
+declare v bigint;
+begin
+  if p_amount <= 0 then return json_build_object('ok', false); end if;
+  insert into warmth_wallets(user_id, coins, bonus) values (p_user, 0, 0) on conflict (user_id) do nothing;
+  perform 1 from warmth_wallets where user_id = p_user for update;
+  if exists (select 1 from warmth_coin_tx where user_id = p_user and kind = 'welcome') then return json_build_object('ok', false); end if;
+  update warmth_wallets set coins = coins + p_amount, bonus = bonus + p_amount, updated_at = now() where user_id = p_user returning coins into v;
+  insert into warmth_coin_tx(user_id, amount, bonus, balance, kind, ref, note) values (p_user, p_amount, p_amount, v, 'welcome', 'welcome', '初見新人禮');
+  return json_build_object('ok', true, 'coins', v);
+end $$;
+
+revoke all on function public.warmth_coins_add(uuid, bigint, text, text, text, bigint) from public, anon, authenticated;
+revoke all on function public.warmth_coins_spend(uuid, bigint, text, text, text, bigint, timestamptz) from public, anon, authenticated;
+revoke all on function public.warmth_coins_refund(uuid, text, bigint, text) from public, anon, authenticated;
+revoke all on function public.warmth_welcome(uuid, bigint) from public, anon, authenticated;
+grant execute on function public.warmth_coins_add(uuid, bigint, text, text, text, bigint) to service_role;
+grant execute on function public.warmth_coins_spend(uuid, bigint, text, text, text, bigint, timestamptz) to service_role;
+grant execute on function public.warmth_coins_refund(uuid, text, bigint, text) to service_role;
+grant execute on function public.warmth_welcome(uuid, bigint) to service_role;
+
+-- 消費上限與未成年保護（後端讀寫；使用者只能看自己的）
+create table if not exists public.warmth_caps (
+  user_id     uuid primary key references auth.users(id) on delete cascade,
+  caps        jsonb not null default '{}'::jsonb,   -- { day_cny, month_cny, day_rc, minor }
+  pending     jsonb,                                -- 調高的設定：pending_at 之後才生效
+  pending_at  timestamptz,
+  updated_at  timestamptz not null default now()
+);
+alter table public.warmth_caps enable row level security;
+drop policy if exists "own caps" on public.warmth_caps;
+create policy "own caps" on public.warmth_caps for select using (auth.uid() = user_id);
