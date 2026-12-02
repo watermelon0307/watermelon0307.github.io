@@ -52,6 +52,7 @@
   var nativeRaf = window.requestAnimationFrame, nativeCaf = window.cancelAnimationFrame;
   var rafQ = new Map(), rafSeq = 0;   // 排隊中的回呼：假 id（負數）→ 回呼
   var gated = function () { return parkedNow || coveredNow; };
+  var gateTick = function () {};   // 下面的根元素檢查計時器接上
   if (nativeRaf) {
     window.requestAnimationFrame = function (cb) {
       if (!gated()) return nativeRaf.call(window, cb);
@@ -82,6 +83,7 @@
     HTML.classList.toggle('wos-covered', v);
     try { document.dispatchEvent(new CustomEvent(v ? 'wos:covered' : 'wos:uncovered')); } catch (e) {}
     nestSync();
+    gateTick();
     flushRaf();
   }
   function setParked(v) {
@@ -89,6 +91,7 @@
     parkedNow = v;
     HTML.classList.toggle('wos-parked', v);
     nestSync();
+    gateTick();
     flushRaf();
   }
   window.addEventListener('wos:cover', function () { setCovered(true); });
@@ -163,7 +166,13 @@
   if (document.body) watch(); else document.addEventListener('DOMContentLoaded', watch);
 
   // 根元素的 class 會被 React 重新寫入（例如主畫面的 {{wall.cls}}），補回來
-  setInterval(function () { if (parkedNow || coveredNow) return; if (root && root.isConnected && !root.classList.contains('wos-fit')) root.classList.add('wos-fit'); else if (root && !root.isConnected) { root = null; findRoot(); } }, 400);
+  // 看不見的時候（蓋住／收到背景）不用檢查：計時器停掉，露出來再開（gateTick）
+  var fitTick = function () { if (root && root.isConnected && !root.classList.contains('wos-fit')) root.classList.add('wos-fit'); else if (root && !root.isConnected) { root = null; findRoot(); } };
+  var fitIv = setInterval(fitTick, 400);
+  gateTick = function () {
+    if (gated()) { if (fitIv) { clearInterval(fitIv); fitIv = 0; } }
+    else if (!fitIv) { fitTick(); fitIv = setInterval(fitTick, 400); }
+  };
 
   // ---------- 小提示 ----------
   var toastEl = null, toastT = 0;
