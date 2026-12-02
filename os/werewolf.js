@@ -1591,7 +1591,7 @@
         if (d.state === 'speaking') MIC.live = '…';
         else if (d.state === 'listening') { if (MIC.live === '…') { MIC.pend++; MIC.live = ''; } }
         else if (d.state === 'error') {
-          if (d.soft) { if (d.error === 'network') toast('語音辨識連不上，這一句沒有收到'); }   // 已經自己處理的（某一句沒收到、收音被來電打斷）：不關麥
+          if (d.soft || d.error === 'network') { if (d.error === 'network') toast('語音辨識連不上，這一句沒有收到'); }   // 已經自己處理的（某一句沒收到、收音被來電打斷）：不關麥
           else { micFail(d.error); return; }
         }
         micPaint();
