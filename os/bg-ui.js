@@ -62,6 +62,7 @@
     play: 'M8 5.8v12.4L18 12z',
     pause: 'M8.5 5.5v13M15.5 5.5v13',
     replay: 'M5 12a7 7 0 1 0 2.1-5M5 4.5V8h3.5',
+    flag: 'M6.5 20.5v-16M6.5 5.2c2.6-1.4 5 .9 7.6-.2 1.6-.7 3-.8 4.4-.2v8.4c-1.4-.6-2.8-.5-4.4.2-2.6 1.1-5-1.2-7.6.2',   // 白旗（認輸）
     trash: 'M5 7h14M10 7V4.8h4V7M7 7l.8 12.5h8.4L17 7M10.5 10.5v6M13.5 10.5v6',
     warn: 'M12 4.5 20.5 19h-17zM12 10v4M12 16.8h.01',
     info: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM12 11v5.5M12 7.8h.01',
@@ -149,6 +150,13 @@
       if (e.shiftKey && (doc.activeElement === a || doc.activeElement === sheet)) { e.preventDefault(); b.focus(); }
       else if (!e.shiftKey && doc.activeElement === b) { e.preventDefault(); a.focus(); }
     }
+    // 觸控：抽屜常在 pointerup 裡打開，緊接著瀏覽器補發的 click 會落在剛蓋上來的遮罩或按鈕上（一開就關、或誤按確定）。
+    // 打開後 350ms 內的 click 一律吃掉（抽屜自己的進場動畫也還沒走完，不會擋到真正的點擊）。
+    var openedAt = (root.performance && root.performance.now) ? root.performance.now() : Date.now();
+    layer.addEventListener('click', function (e) {
+      var t = (root.performance && root.performance.now) ? root.performance.now() : Date.now();
+      if (t - openedAt < 350) { e.stopPropagation(); e.preventDefault(); }
+    }, true);
     layer.addEventListener('click', function (e) { var c = e.target.closest('[data-close]'); if (c && layer.contains(c) && o.dismissible !== false) close('dismiss'); });
     doc.addEventListener('keydown', onKey, true);
     // 往下拉關閉（只在抓手與標頭上；內容區留給捲動）

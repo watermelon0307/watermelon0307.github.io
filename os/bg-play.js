@@ -129,6 +129,7 @@
     var speed = opts.speed || prefGet('play.speed', 1), talkOn = opts.talk !== false && prefGet('play.talk', true) !== false;
     var view2d = !!prefGet('play.view2d', false);
     var disposed = false, parked = false, busy = {}, tokens = {}, saveTimer = 0, ended = false, unsub = null;
+    var mountGen = 0, mounting = false, child = null;   // mount 的世代號（悔棋連點）、結果卡開的重播（由這個 session 負責收）
     var talkBudget = AI() ? AI().budget(24) : null, lastTalk = {}, talkN = 0, statusOverride = '', bubbleTimers = {}, undos = 0, hintN = 0;
 
     function toast(text, kind) { var U = UI(); if (U) U.toast(el, text, { kind: kind || 'info' }); }
@@ -203,15 +204,21 @@
         status: setStatus, insets: insets(), view2d: view2d, replay: false
       };
       unsub = match.host.subscribe(onCommit);
+      var gen = ++mountGen; mounting = true;
       Promise.resolve().then(function () { return entry.mountTable(stageEl, proxyPort(), ctx); }).then(function (c) {
-        if (disposed) { if (c && c.dispose) c.dispose(); return; }
+        // 已經關掉，或在載入中又悔了一次棋（換了新的世代）：這個牌桌不要了
+        if (disposed || gen !== mountGen) { if (c && c.dispose) try { c.dispose(); } catch (e) { /* 略過 */ } return; }
+        mounting = false;
         ctl = c || {};
         render();
+        if (mode === 'practice') renderDock();
         B.emit('ready', { matchId: match.id });
         greet();
         if (match.isOver()) finish(); else pump();
         saveSoon();
       }, function (e) {
+        if (disposed || gen !== mountGen) return;
+        mounting = false;
         stageEl.innerHTML = UI() ? UI().state({ kind: 'error', title: '牌桌載入失敗', text: (e && e.message) || String(e) }) : '';
         B.emit('error', { code: 'MOUNT_FAILED', message: (e && e.message) || String(e) });
       });
@@ -257,7 +264,9 @@
         profile: profiles[id], rng: match.rng.bot(id), gameId: M.id, source: entry.source, token: tk, speed: speed,
         thinkMs: think, llm: seat.controller === 'llm' && M.category !== 'abstract' ? { topK: 3 } : false
       }).then(function (r) {
-        busy[id] = false; if (tokens[id] === tk) delete tokens[id];
+        // 被取消（暫停、悔棋、託管切換）之後晚回來的舊回合：busy／tokens 已經交給新的回合，什麼都不要動
+        if (tokens[id] !== tk) return;
+        busy[id] = false; delete tokens[id];
         if (disposed) return;
         if (!r.ok && ['CANCELLED', 'LEASE', 'MATCH_ENDED', 'PAUSED', 'NOT_MY_TURN'].indexOf(r.reason) < 0) {
           // 策略出錯也不能卡住：用保底那一步
@@ -354,15 +363,24 @@
       if (!match) return;
       var god = match.host.observe();
       var h = '';
+      if (god.over) {
+        // 對局結束：只留還有作用的（不放按了沒反應的暫停、託管、認輸）
+        h += btn('view2d', 'board', view2d ? '3D' : '2D', ' aria-pressed="' + (view2d ? 'true' : 'false') + '" aria-label="' + (view2d ? '切回 3D 牌桌' : '切到 2D 平面圖') + '"');
+        if (ended) h += btn('result', 'trophy', '結果', ' aria-label="再看一次結果"');
+        h += btn('replay', 'replay', '看重播');
+        h += btn('leave', 'back', '離開', ' aria-label="離開牌桌"');
+        dockEl.innerHTML = h;
+        return;
+      }
       h += god.paused ? btn('resume', 'play', '繼續') : btn('pause', 'pause', '暫停');
       h += btn('speed', 'clock', '×' + speed, ' aria-label="倍速，現在 ' + speed + ' 倍"');
       h += btn('view2d', 'board', view2d ? '3D' : '2D', ' aria-pressed="' + (view2d ? 'true' : 'false') + '" aria-label="' + (view2d ? '切回 3D 牌桌' : '切到 2D 平面圖') + '"');
       if (mode === 'practice') {
         var mine = humanSeat && !god.over && god.current.indexOf(humanSeat) >= 0;
         h += btn('hint', 'info', '提示', ' aria-label="提示：看 AI 會怎麼走（不會替你走）"' + (mine ? '' : ' disabled'));
-        h += btn('undo', 'replay', '悔棋', ' aria-label="悔棋：回到你上一次行動之前"' + (lastHumanAt() >= 0 && !god.over ? '' : ' disabled'));
+        h += btn('undo', 'replay', '悔棋', ' aria-label="悔棋：回到你上一次行動之前"' + (lastHumanAt() >= 0 && !god.over && !mounting ? '' : ' disabled'));
       } else if (humanSeat) h += btn('auto', 'ai', humanCtl() === 'human' ? '託管' : '接回', ' aria-pressed="' + (humanCtl() !== 'human') + '" aria-label="' + (humanCtl() === 'human' ? '把我的席位交給 AI 託管' : '取回我的席位') + '"');
-      h += btn('resign', 'close', humanSeat ? '認輸' : '結束');
+      // 認輸／結束觀戰收在「…」選單裡（第一層不放會被誤認成「關閉」的按鈕）
       dockEl.innerHTML = h;
     }
     dockEl.addEventListener('click', function (e) {
@@ -376,6 +394,9 @@
       else if (a === 'hint') hint();
       else if (a === 'undo') undo();
       else if (a === 'resign') resign();
+      else if (a === 'result') { if (resultEl.innerHTML) { resultEl.hidden = false; requestAnimationFrame(function () { resultEl.classList.add('is-in'); }); } }
+      else if (a === 'replay') openReplay();
+      else if (a === 'leave') exit();
     });
     $('.bgp-exit').addEventListener('click', function () { exit(); });
     $('.bgp-more').addEventListener('click', function () { menu(); });
@@ -386,7 +407,7 @@
     function takeover() {
       if (!humanSeat || match.isOver()) return;
       var to = humanCtl() === 'human' ? 'bot' : 'human';
-      if (tokens[humanSeat]) { tokens[humanSeat].cancel(); }
+      if (tokens[humanSeat]) { tokens[humanSeat].cancel(); delete tokens[humanSeat]; }
       var r = match.setController(humanSeat, to, 'user');
       if (!r.ok) { toast(CODE_ZH[r.code] || '沒辦法切換', 'error'); return; }
       busy[humanSeat] = false;
@@ -403,6 +424,7 @@
     }
     function undo() {
       if (mode !== 'practice' || !match || disposed) return;
+      if (mounting) return;   // 上一次悔棋的牌桌還在擺：不要疊兩個
       var cut = lastHumanAt();
       if (cut < 0) { toast('你還沒有下過任何一步，沒有可以悔的。'); return; }
       if (match.isOver()) { toast('這局已經結束，不能悔棋了。'); return; }
@@ -437,6 +459,7 @@
       }, function () { toast('這一步想不出提示。'); });
     }
     function resign() {
+      if (!match || match.isOver()) return;
       var U = UI();
       var go = function () { if (match.isOver()) return; cancelBots(); match.host.end(humanSeat ? 'RESIGNED' : 'ABANDONED'); };
       if (!U) return go();
@@ -452,12 +475,14 @@
           '<button class="bg-btn" type="button" data-m="save">' + icon('save') + '存檔</button>' +
           '<button class="bg-btn" type="button" data-m="talk" aria-pressed="' + talkOn + '">' + icon('voice') + (talkOn ? '角色說話：開' : '角色說話：關') + '</button>' +
         '</div>' +
+        (match.isOver() ? '' : '<div class="bgp-menu-row"><button class="bg-btn is-danger" type="button" data-m="resign">' + icon('flag') + (humanSeat ? (mode === 'practice' ? '結束練習' : '認輸（這局不算勝負）') : '結束這場觀戰') + '</button></div>') +
         '<div class="bgp-menu-meta"><span>規則版本 ' + esc(M.rulesVersion) + '</span><span>種子 ' + esc(String(match.host.snapshot({ lite: true }).cfg.seed)) + '</span><span>' + (S() && S().mode && S().mode() === 'memory' ? '這次的存檔關掉就沒了' : '每一步自動存檔') + '</span></div>' +
         '<h3 class="bg-h2">規則</h3>' + rules + '</div>';
       var d = U.drawer(el, { title: M.name + '・對局選單', body: body });
       d.body.addEventListener('click', function (e) {
         var b = e.target.closest('[data-m]'); if (!b) return;
         if (b.dataset.m === 'save') { saveNow().then(function () { toast('已存檔'); }); }
+        if (b.dataset.m === 'resign') { if (d && d.close) d.close(); resign(); }
         if (b.dataset.m === 'talk') { talkOn = !talkOn; prefSet('play.talk', talkOn); b.setAttribute('aria-pressed', String(talkOn)); b.lastChild.textContent = talkOn ? '角色說話：開' : '角色說話：關'; }
       });
     }
@@ -512,20 +537,34 @@
         var b = e.target.closest('[data-r]'); if (!b) return;
         if (b.dataset.r === 'exit') exit();
         if (b.dataset.r === 'board') { resultEl.classList.remove('is-in'); resultEl.hidden = true; }
-        if (b.dataset.r === 'replay') { var log = match.host.log(), c = container; session.dispose(); var r = BGPlay.replay(c, { log: log, title: opts.title }); r.on('exit', function () { B.emit('exit', {}); }); }
+        if (b.dataset.r === 'replay') openReplay();
       };
       var first = resultEl.querySelector('.is-primary'); if (first) first.focus({ preventScroll: true });
     }
     function exit() { saveNow(); B.emit('exit', { matchId: match && match.id }); }
+    function openReplay() {
+      if (!match || !match.isOver() || child) return;
+      // 牌桌收掉、在同一個容器開重播；重播 session 由這個 session 負責：外層 dispose／park／unpark 都轉過去
+      var log = match.host.log(), c = container;
+      disposeSelf();
+      child = BGPlay.replay(c, { log: log, title: opts.title });
+      child.on('exit', function () { B.emit('exit', {}); });
+      PARK_EV.forEach(function (x) { x[0].addEventListener(x[1], x[2]); });   // 外殼停放照樣轉給重播
+    }
 
     // ── 停放 ──
-    function park() { if (parked || disposed) return; parked = true; cancelBots(); if (ctl && ctl.park) ctl.park(); }
-    function unpark() { if (!parked || disposed) return; parked = false; if (ctl && ctl.unpark) ctl.unpark(); if (match) { render(); renderDock(); pump(); } }
+    function park() { if (child) { child.park(); return; } if (parked || disposed) return; parked = true; cancelBots(); if (ctl && ctl.park) ctl.park(); }
+    function unpark() { if (child) { child.unpark(); return; } if (!parked || disposed) return; parked = false; if (ctl && ctl.unpark) ctl.unpark(); if (match) { render(); renderDock(); pump(); } }
     // 外殼：window 上的 wos:park／wos:unpark、document 上的 wos:hidden／wos:shown（bridge.js 收到前者會再發後者）——兩種都接，parked 旗標讓重複的只做一次
     var onPark = function () { park(); }, onUnpark = function () { unpark(); };
     var PARK_EV = [[root, 'wos:park', onPark], [root, 'wos:unpark', onUnpark], [doc, 'wos:hidden', onPark], [doc, 'wos:shown', onUnpark], [doc, 'wos:park', onPark], [doc, 'wos:unpark', onUnpark]];
     PARK_EV.forEach(function (x) { x[0].addEventListener(x[1], x[2]); });
     function dispose() {
+      if (child) { var ch = child; child = null; try { ch.dispose(); } catch (e) { /* 略過 */ } }
+      disposeSelf();
+      PARK_EV.forEach(function (x) { x[0].removeEventListener(x[1], x[2]); });
+    }
+    function disposeSelf() {
       if (disposed) return; disposed = true;
       cancelBots(); clearTimeout(saveTimer);
       Object.keys(bubbleTimers).forEach(function (k) { clearTimeout(bubbleTimers[k]); });
@@ -567,7 +606,9 @@
     }).catch(function (e) { stageEl.innerHTML = UI() ? UI().state({ kind: 'error', title: '沒辦法重播', text: e.message }) : esc(e.message); });
 
     var acts = function () { return log.entries.filter(function (e) { return e.k === 'A' || e.k === 'E'; }); };
+    var buildGen = 0;
     function build(upto) {
+      var gen = ++buildGen;
       if (ctl && ctl.dispose) ctl.dispose(); ctl = null;
       if (unsub) unsub();
       stageEl.innerHTML = '';
@@ -585,7 +626,10 @@
         humanSeat: null, mode: 'watch', game: entry.manifest.id, host: { pause: function () {}, resume: function () {}, resign: function () {}, save: function () {}, speed: function () {}, canUndo: false },
         say: function () {}, quality: root.W3D ? root.W3D.quality : null, reduced: reduced(), toast: function (t) { if (UI()) UI().toast(el, t); }, onExit: function () { B.emit('exit', {}); },
         status: function () {}, insets: { top: $('.bgp-top').offsetHeight + seatsEl.offsetHeight || 118, bottom: $('.bgp-bottom').offsetHeight || 120 }, view2d: view2d, replay: true
-      })).then(function (c) { ctl = c || {}; renderAll(); schedule(); });
+      })).then(function (c) {
+        if (disposed || gen !== buildGen) { if (c && c.dispose) try { c.dispose(); } catch (e) { /* 略過 */ } return; }
+        ctl = c || {}; renderAll(); schedule();
+      });
     }
     function countA(upto) { var n = 0; for (var i = 0; i < upto; i++) if (log.entries[i].k === 'A') n++; return n; }
     function step(silent) {
