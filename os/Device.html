@@ -3,41 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
 <title>這台手機</title>
 <link rel="stylesheet" href="bridge.css">
 <script src="bridge.js" data-page="Device"></script>
 <link rel="stylesheet" href="ai.css">
-<link rel="stylesheet" href="voice.css">
 <link rel="stylesheet" href="phone-theme.css">
-<style>
-/* 這台手機（App 線底座，pwa 會重新設計）：能力表、隱私開關、TA 讀過什麼。資料都來自外殼的 top.YWDevice */
-.dhero { padding: 6px 4px 2px; }
-.dhero h2 { margin: 0; font-family: var(--serif); font-size: 24px; font-weight: 500; line-height: 1.4; }
-.dhero p { margin: 8px 0 0; font-size: 13.5px; line-height: 1.75; color: var(--sub); }
-.dcap { display: flex; gap: 12px; padding: 13px 16px; min-height: 56px; }
-.dcap + .dcap { box-shadow: inset 0 1px 0 var(--line); }
-.dcap .dn { flex: 1; min-width: 0; }
-.dcap .dn b { display: block; font-size: 14.5px; font-weight: 750; }
-.dcap .dn small { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.55; color: var(--sub); }
-.dcap .dn small.no { color: var(--dim); }
-.dcap .lv { flex: none; align-self: flex-start; margin-top: 2px; font-size: 11.5px; font-weight: 750; letter-spacing: .04em; color: var(--dim); }
-.dcap .lv.yes { color: var(--mint); }
-.dcap .lv.setup, .dcap .lv.partial { color: var(--accent); }
-.dsw { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 16px; cursor: pointer; }
-.dsw + .dsw { box-shadow: inset 0 1px 0 var(--line); }
-.dsw span { flex: 1; min-width: 0; }
-.dsw b { display: block; font-size: 14px; font-weight: 700; }
-.dsw small { display: block; font-size: 12px; color: var(--dim); line-height: 1.45; }
-.dlog { margin: 0; padding: 4px 16px; list-style: none; }
-.dlog li { padding: 11px 0; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
-.dlog li + li { box-shadow: inset 0 1px 0 var(--line); }
-.dlog time { display: block; font-size: 11.5px; font-weight: 700; color: var(--dim); font-variant-numeric: tabular-nums; }
-.dfoot { display: flex; gap: 8px; margin: 12px 0 28px; }
-.dfoot .btn { flex: 1; min-height: 44px; }
-</style>
+<link rel="stylesheet" href="device.css">
 </head>
 <body>
-<div id="airoot" class="vroot" data-wos-root>
+<div id="airoot" class="vroot dv" data-wos-root>
   <div class="sky" aria-hidden="true"></div>
   <header class="bar">
     <button type="button" class="pill back" data-act="back" aria-label="返回設定"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>設定</button>

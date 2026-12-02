@@ -85,7 +85,7 @@
     if (srvWait) return srvWait;
     if (!fnURL()) return Promise.resolve({ ready: false, key: "", why: "沒有設定 Supabase", at: Date.now() });
     var ctl = typeof AbortController === "function" ? new AbortController() : null;
-    var to = setTimeout(function () { if (ctl) ctl.abort(); }, 6000);
+    var to = setTimeout(function () { if (ctl) ctl.abort(); }, 10000);
     srvWait = fetch(fnURL(""), { cache: "no-store", headers: apikey() ? { apikey: apikey() } : {}, signal: ctl ? ctl.signal : undefined }).then(function (r) {
       if (r.status === 404) return { ready: false, key: "", why: "推播後端還沒部署" };
       return r.json().then(function (j) { return { ready: !!(j && j.ready && j.vapidPublicKey), key: (j && j.vapidPublicKey) || "", why: (j && j.why) || "" }; });
@@ -177,6 +177,7 @@
         else if (perm === "granted" && st.sub && st.key === srv.key) t.push = { level: "yes", how: "已經開通：TA 想找妳時，這台會跳通知", needs: [] };
         else t.push = { level: "setup", how: "打開通知；餘溫關著時，TA 想找妳就會跳通知", needs: ["notifications"] };
         if (info.os === "android") t.push.note = (t.push.note ? t.push.note + "。" : "") + "有些品牌會關掉瀏覽器的背景，通知可能晚一點到";
+        if (info.os === "harmony" && t.push.level !== "yes") { t.push.level = "unknown"; t.push.note = (t.push.note ? t.push.note + "。" : "") + "華為瀏覽器的網頁推播沒在真機試過，打開了才知道收不收得到"; }
         return t;
       });
     },

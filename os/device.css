@@ -1,0 +1,135 @@
+/* 這台手機（os/Device.html）：跟設定頁同一套深夜藍玻璃（ai.css＋phone-theme.css），這裡只放這一頁自己的東西。
+   主角是畫面最上面那支「這台裝置」：螢幕裡 14 個小燈＝14 件事，實心＝能用、空心圈＝要先設定、半圈＝只做得到一部分、小點＝做不到。 */
+#airoot.dv { --glow: var(--accent, #8FB8FF); --ease: cubic-bezier(.22, 1, .36, 1); --line2: rgba(190, 215, 255, .2); }
+#airoot.dv .scroll { padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px)); scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+#airoot.dv .scroll::-webkit-scrollbar { display: none; }
+#airoot.dv .sec { scroll-margin-top: 84px; }
+
+/* ---------- 主角：這台裝置 ---------- */
+.dv-hero { display: grid; grid-template-columns: 112px 1fr; gap: 18px; align-items: center; padding: 8px 4px 4px; }
+.dv-dev { position: relative; width: 112px; height: 196px; display: grid; place-items: center; }
+.dv-dev svg { width: 100%; height: 100%; overflow: visible; }
+.dv-dev::before { content: ""; position: absolute; inset: 18% 6% 10%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--glow) 22%, transparent), transparent); filter: blur(10px); pointer-events: none; }
+.dv-body { fill: url(#dvGlass); stroke: rgba(214, 228, 255, .42); stroke-width: 1.1; }
+.dv-screen { fill: rgba(6, 12, 32, .55); stroke: rgba(190, 215, 255, .14); stroke-width: .8; }
+.dv-edge { fill: none; stroke: rgba(255, 255, 255, .5); stroke-width: 1; stroke-linecap: round; opacity: .55; }
+.dv-cam { fill: rgba(2, 4, 12, .9); stroke: rgba(190, 215, 255, .22); stroke-width: .6; }
+.dv-l { transform-box: fill-box; transform-origin: center; }
+.dv-l.yes { fill: var(--glow); }
+.dv-l.halo { fill: var(--glow); opacity: .28; filter: blur(2.4px); }
+.dv-l.setup { fill: none; stroke: var(--glow); stroke-width: 1.2; }
+.dv-l.partial { fill: none; stroke: var(--glow); stroke-width: 1.1; }
+.dv-l.half { fill: var(--glow); opacity: .75; }
+.dv-l.later { fill: none; stroke: var(--sub); stroke-width: 1; stroke-dasharray: 1.6 1.6; opacity: .8; }
+.dv-l.no { fill: var(--dim); opacity: .55; }
+.dv-in .dv-l { animation: dvLight .5s var(--ease) both; animation-delay: calc(var(--i) * 18ms + 120ms); }
+@keyframes dvLight { from { opacity: 0; transform: scale(.4); } }
+
+.dv-id { min-width: 0; }
+.dv-id .ey { margin: 0; font-size: 11.5px; font-weight: 650; letter-spacing: .08em; color: var(--sub); font-variant-numeric: lining-nums tabular-nums; }
+.dv-id h2 { margin: 6px 0 0; font: 600 22px/1.32 var(--serif); letter-spacing: .06em; text-wrap: balance; }
+.dv-key { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 7px; }
+.dv-key li { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--sub); }
+.dv-key li b { margin-left: auto; min-width: 2ch; text-align: right; font: 400 17px/1 "WarmthLatin", "Cormorant Garamond", Georgia, serif; color: var(--ink); font-variant-numeric: lining-nums tabular-nums; }
+.dv-key svg { width: 12px; height: 12px; flex: none; overflow: visible; }
+.dv-lead { margin: 16px 4px 0; font-size: 13px; line-height: 1.75; color: var(--sub); text-wrap: pretty; }
+
+/* ---------- 在 App 裡面打開的網頁 ---------- */
+.dv-warn { margin: 18px 0 0; padding: 14px 16px; border-radius: 20px; background: rgba(255, 193, 94, .07); box-shadow: inset 0 0 0 1px rgba(255, 193, 94, .3); }
+.dv-warn b { display: block; font-size: 14px; color: #FFE2B0; }
+.dv-warn p { margin: 6px 0 12px; font-size: 13px; line-height: 1.7; color: var(--sub); }
+
+/* ---------- 關著也收得到：通知長什麼樣子（實際會跳的那一則） ---------- */
+.dv-push { position: relative; padding: 16px; border-radius: 26px; background: var(--glass); box-shadow: var(--glass-sh); }
+.dv-ban { display: grid; grid-template-columns: 38px 1fr auto; gap: 11px; align-items: center; padding: 11px 13px; border-radius: 20px;
+  background: linear-gradient(118deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .05) 40%, rgba(255, 255, 255, .02)), rgba(30, 40, 72, .6);
+  -webkit-backdrop-filter: blur(20px) saturate(130%); backdrop-filter: blur(20px) saturate(130%);
+  box-shadow: inset 0 0 0 1px rgba(226, 234, 255, .22), inset 0 1px 0 rgba(255, 255, 255, .3), 0 14px 30px -18px rgba(0, 0, 0, .9); }
+.dv-ban img { width: 38px; height: 38px; border-radius: 9px; }
+.dv-ban .bt { min-width: 0; }
+.dv-ban .bt b { display: block; font-size: 13.5px; font-weight: 700; }
+.dv-ban .bt span { display: block; font-size: 13.5px; color: var(--ink); opacity: .92; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dv-ban time { align-self: start; font-size: 11.5px; color: var(--sub); }
+.dv-cap { margin: 8px 6px 0; font-size: 11.5px; color: var(--dim); text-align: center; letter-spacing: .04em; }
+.dv-st { display: flex; align-items: baseline; gap: 10px; margin: 16px 2px 0; }
+.dv-st h3 { flex: 1; margin: 0; font: 600 16px/1.4 var(--serif); letter-spacing: .06em; }
+.dv-st em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--sub); white-space: nowrap; }
+.dv-st em.yes { color: var(--glow); }
+.dv-push p { margin: 8px 2px 0; font-size: 13px; line-height: 1.75; color: var(--sub); text-wrap: pretty; }
+.dv-push p.dv-why { color: #FFD9A0; }
+.dv-steps { margin: 12px 0 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 10px; }
+.dv-steps li { position: relative; padding-left: 30px; font-size: 13.5px; line-height: 1.65; counter-increment: s; }
+.dv-steps li::before { content: counter(s); position: absolute; left: 0; top: 1px; width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center;
+  font: 400 13px/1 "WarmthLatin", "Cormorant Garamond", Georgia, serif; font-variant-numeric: lining-nums; color: var(--glow); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--glow) 55%, transparent); }
+.dv-steps i { display: inline-grid; place-items: center; width: 22px; height: 22px; margin: 0 2px; vertical-align: -6px; border-radius: 6px; background: rgba(255, 255, 255, .08); }
+.dv-steps i svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.dv-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.dv-acts .btn { flex: 1 1 140px; }
+.dv-sw { display: flex; align-items: center; gap: 12px; min-height: 54px; margin: 0 -2px; padding: 6px 2px; cursor: pointer; }
+.dv-sw + .dv-sw { box-shadow: inset 0 1px 0 var(--line); }
+.dv-sw span { flex: 1; min-width: 0; }
+.dv-sw b { display: block; font-size: 14px; font-weight: 700; }
+.dv-sw small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.5; color: var(--sub); }
+.dv-swbox { margin-top: 12px; padding-top: 4px; box-shadow: inset 0 1px 0 var(--line); }
+.dv-next { display: flex; align-items: baseline; gap: 8px; margin: 12px 2px 0; font-size: 12.5px; color: var(--sub); }
+.dv-next b { font-weight: 650; color: var(--ink); }
+.dv-fine { margin: 12px 2px 0; font-size: 12px; line-height: 1.7; color: var(--dim); }
+
+/* ---------- 能做的事 ---------- */
+.dv-grp { margin: 0; padding: 0; list-style: none; }
+.dv-gh { display: flex; align-items: center; gap: 8px; margin: 18px 4px 8px; font-size: 12.5px; font-weight: 700; color: var(--sub); letter-spacing: .04em; }
+.dv-gh svg { width: 12px; height: 12px; overflow: visible; }
+.dv-gh span { margin-left: auto; font: 400 15px/1 "WarmthLatin", "Cormorant Garamond", Georgia, serif; color: var(--sub); font-variant-numeric: lining-nums tabular-nums; }
+.dv-row { display: flex; gap: 12px; align-items: flex-start; padding: 13px 16px; }
+.dv-row + .dv-row { box-shadow: inset 0 1px 0 var(--line); }
+.dv-row .t { flex: 1; min-width: 0; }
+.dv-row .t b { display: block; font-size: 14.5px; font-weight: 700; line-height: 1.45; }
+.dv-row .t small { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.6; color: var(--sub); overflow-wrap: anywhere; }
+.dv-row .t small.nd { color: var(--dim); }
+.dv-row .t small.nt { color: var(--dim); }
+.dv-row .go { flex: none; align-self: center; min-height: 36px; padding: 0 12px; border-radius: 18px; font-size: 12.5px; font-weight: 700; color: var(--glow); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--glow) 40%, transparent); position: relative; }
+.dv-row .go::after { content: ""; position: absolute; inset: -5px -2px; }
+details.dv-no { margin-top: 10px; }
+details.dv-no > summary { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 4px; list-style: none; cursor: pointer; font-size: 13px; font-weight: 700; color: var(--sub); }
+details.dv-no > summary::-webkit-details-marker { display: none; }
+details.dv-no > summary > svg:not(.chev) { width: 12px; height: 12px; flex: none; overflow: visible; }
+details.dv-no > summary svg.chev { width: 14px; height: 14px; margin-left: auto; fill: none; stroke: var(--dim); stroke-width: 1.8; stroke-linecap: round; transition: transform .28s var(--ease); }
+details.dv-no[open] > summary svg.chev { transform: rotate(90deg); }
+details.dv-no .gc .dv-row .t b { color: var(--sub); }
+
+/* ---------- 讓 TA 做的事（開關） ---------- */
+.dv-priv .dv-sw { padding: 6px 16px; margin: 0; }
+.dv-priv .dv-sw.pause b { color: var(--ink); }
+
+/* ---------- 安裝 ---------- */
+.dv-inst { padding: 16px; border-radius: 24px; background: var(--glass); box-shadow: var(--glass-sh); }
+.dv-inst h4 { margin: 0; font-size: 14.5px; font-weight: 750; }
+.dv-inst p { margin: 6px 0 0; font-size: 13px; line-height: 1.75; color: var(--sub); }
+.dv-inst .ok { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; }
+.dv-inst .ok svg { width: 22px; height: 22px; fill: none; stroke: var(--glow); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.dv-apps { margin-top: 12px; display: grid; gap: 10px; }
+.dv-app { display: grid; grid-template-columns: 30px 1fr; gap: 12px; padding: 13px 14px; border-radius: 18px; background: rgba(255, 255, 255, .035); box-shadow: inset 0 0 0 1px var(--line); }
+.dv-app svg { width: 26px; height: 26px; fill: none; stroke: var(--sub); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; margin-top: 2px; }
+.dv-app b { display: block; font-size: 14px; }
+.dv-app span { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.65; color: var(--sub); }
+.dv-app a { display: inline-flex; align-items: center; min-height: 40px; margin-top: 6px; font-size: 13px; font-weight: 700; color: var(--glow); text-decoration: none; }
+
+/* ---------- 捷徑入口、紀錄 ---------- */
+.dv-link { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 16px; text-align: left; }
+.dv-link .t { flex: 1; min-width: 0; }
+.dv-link b { display: block; font-size: 14.5px; font-weight: 700; }
+.dv-link small { display: block; font-size: 12.5px; color: var(--sub); }
+.dv-link svg { width: 16px; height: 16px; fill: none; stroke: var(--dim); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.dv-log { margin: 0; padding: 4px 16px; list-style: none; }
+.dv-log li { padding: 11px 0; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.dv-log li + li { box-shadow: inset 0 1px 0 var(--line); }
+.dv-log time { display: block; font-size: 11.5px; font-weight: 700; color: var(--dim); font-variant-numeric: tabular-nums; }
+.dv-empty { margin: 0; padding: 16px; font-size: 13px; line-height: 1.7; color: var(--sub); }
+.dv-foot { display: flex; gap: 8px; margin: 12px 0 0; }
+.dv-foot .btn { flex: 1; }
+
+#airoot.dv .toast { bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
+@media (prefers-reduced-motion: reduce) {
+  .dv-in .dv-l { animation: none; }
+  details.dv-no > summary svg.chev { transition: none; }
+}
