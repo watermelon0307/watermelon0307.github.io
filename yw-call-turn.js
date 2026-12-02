@@ -93,13 +93,14 @@
   function hasSpeech(text) { return !!display(text).replace(STAGE, '').replace(/[\s\p{P}\p{S}]/gu, ''); }
 
   // 控制標記過濾（Earshot server/tags.js）。回覆是一小段一小段來的，標記可能被切成兩半（"[[hang" + "up]]"）：可疑的尾巴先扣住。
-  //   [[hangup]]  說完這句就掛電話      [[stay]]  不要因為安靜而掛
+  //   [[hangup]]  說完這句就掛電話      [[stay]]  不要因為安靜而掛      [[sing]]  說完這句就唱一首歌（餘溫加的）
   function filter() {
     var held = '', flags = {};
     var tail = function (s) { var i = s.lastIndexOf('[['); if (i >= 0 && s.slice(i).indexOf(']]') < 0) return i; return s.charAt(s.length - 1) === '[' ? s.length - 1 : -1; };
     var take = function (s) {
       if (/\[\[\s*hangup\s*\]\]/i.test(s)) flags.hangup = true;
       if (/\[\[\s*stay\s*\]\]/i.test(s)) flags.stay = true;
+      if (/\[\[\s*sing\b[^\]]*\]\]/i.test(s)) flags.sing = true;
       return s.replace(CTRL, '');
     };
     return {
@@ -110,12 +111,12 @@
         return take(s);
       },
       flush: function () { var s = take(held); held = ''; return s.replace(/\[\[[^\]]*$/, '').replace(/\[$/, ''); },
-      flags: function () { return { hangup: !!flags.hangup, stay: !!flags.stay }; }
+      flags: function () { return { hangup: !!flags.hangup, stay: !!flags.stay, sing: !!flags.sing }; }
     };
   }
   function strip(text) {
     var f = filter(), out = f.push(text) + f.flush(), fl = f.flags();
-    return { text: out.trim(), hangup: fl.hangup, stay: fl.stay };
+    return { text: out.trim(), hangup: fl.hangup, stay: fl.stay, sing: fl.sing };
   }
 
   // ───────── 安靜的時候（Earshot web/lib/idle.mjs）─────────
@@ -184,12 +185,26 @@
   var HANGUP = '## 掛電話\n' +
     '預設不要掛。只有對方清楚而且認真地要結束通話（例如「我真的要去忙了」「晚安，掰掰」），才好好道別，並在最後單獨一行寫 [[hangup]]。' +
     '打情罵俏、賭氣說的「掛了啦」「不理你了」不算。對方請你不要掛、要你陪著，或是對方正在難過，就在最後單獨一行寫 [[stay]]，電話就不會因為安靜而結束。這些標記不會被唸出來。';
+  // 餘溫加的：電話裡可以唱歌。歌由另一段程式寫、用角色的聲音合成，模型只要自然地答應，不要自己把歌詞寫出來
+  var SING = '## 唱歌\n' +
+    '你可以在電話裡唱歌給對方聽——唱的是你當下自己新寫的一首短歌，不是現成的歌。對方想聽你唱（或氣氛剛好、你自己想唱）時：' +
+    '先用你的口吻短短回一句（例如答應、害羞一下、說等你想一下），然後在最後單獨一行寫 [[sing]]，接著你就會唱。' +
+    '不要把歌詞寫出來，不要用文字模仿唱歌（不要寫「啦啦啦」「♪」），也不要說自己不會唱。對方點了現成的歌，就說那首你不會，但可以唱一首自己寫的。' +
+    '通話紀錄裡括號寫的「（唱了一首歌《…》）」是你剛才真的唱過的歌，可以聊它，但不要自己寫這種括號。這個標記不會被唸出來。';
+  /** 對方這句話是在請 TA 唱歌（前端已經在準備歌了）：告訴模型這一輪只要自然地回一句。kind：true＝這一句剛點的歌／'soon'＝歌還在準備、對方又說了別的 */
+  function singNote(kind) {
+    return kind === 'soon'
+      ? '\n[這不是對方說的話。] 你答應要唱的歌還在準備，馬上就會開始唱。先照常短短回應對方剛說的話，不要把歌詞寫出來，也不用再寫 [[sing]]。'
+      : '\n[這不是對方說的話。] 對方想聽你唱歌，你等一下就會唱（一首你自己新寫的短歌，正在準備）。現在只要用你的口吻短短回一句——答應、害羞、說等你想一下都可以——不要把歌詞寫出來，不要用文字模仿唱歌，也不要說自己不會唱。';
+  }
+  var SING_LINES = ['好，等我想一下。', '嗯……那我唱給你聽。', '好啊，你等我一下。'];
+  function singLine() { return SING_LINES[Math.floor(Math.random() * SING_LINES.length)]; }
   var NIGHT = '現在是深夜：聲音放輕，句子更短，停頓多一點，結尾往下落；氣氛安靜的時候，換了話題也不要突然亮起來。';
   /** 接在角色人設後面的通話規則（語氣標記依這個角色實際的聲音決定） */
   function callRules(o) {
     o = o || {};
     var st = tagStyle(o.voice);
-    return [st === 'eleven' ? VOICE_TAGS : st === 'minimax' ? MINIMAX_TAGS : NO_TAGS, HANGUP, o.night ? NIGHT : ''].filter(Boolean).join('\n\n');
+    return [st === 'eleven' ? VOICE_TAGS : st === 'minimax' ? MINIMAX_TAGS : NO_TAGS, HANGUP, o.sing === false ? '' : SING, o.night ? NIGHT : ''].filter(Boolean).join('\n\n');
   }
   var MAYBE_UNFINISHED = '\n[對方只停了一下，這可能只是想說的話的一部分。] 如果這句話明顯還沒說完（講到一半被切斷、正在列舉、正在鋪陳），就只回覆 [[wait]] 這幾個字，其他什麼都不要寫，你會接著聽到後半段。' +
     '如果已經是一個完整的意思、對方在等你回應，就正常回答。不確定的時候，正常回答。';
@@ -216,7 +231,7 @@
     tagStyle: tagStyle, display: display, caption: caption, forTts: forTts, filter: filter, strip: strip,
     GRACE_MS: GRACE_MS, idlePlan: idlePlan, idleSound: idleSound, askedToWait: askedToWait, isNight: isNight, byeLine: byeLine, idleLine: idleLine,
     fillerLines: fillerLines,
-    callRules: callRules, MAYBE_UNFINISHED: MAYBE_UNFINISHED, idleNote: idleNote, byeNote: byeNote,
+    callRules: callRules, MAYBE_UNFINISHED: MAYBE_UNFINISHED, idleNote: idleNote, byeNote: byeNote, singNote: singNote, singLine: singLine,
     steps: { day: DAY_STEPS, night: NIGHT_STEPS, calmDay: CALM_DAY, calmNight: CALM_NIGHT }
   };
 })();
