@@ -547,18 +547,19 @@
         track = s && s.getAudioTracks && s.getAudioTracks()[0];
         if (track && track.addEventListener) { track.addEventListener('ended', onTrackEnd); track.addEventListener('mute', onMute); track.addEventListener('unmute', onUnmute); }
       } catch (e) { /* 略過 */ }
-      var f0 = capFrames;
-      // 極少數情況拿不到 PCM（音訊環境沒有啟動）：再叫一次，還是沒有就改用舊的錄音方式，不讓通話停擺
-      wd = setTimeout(function () {
+      var f0 = capFrames, t0 = Date.now();
+      // 極少數情況拿不到 PCM（音訊環境沒有啟動）：再叫一次，還是沒有就改用舊的錄音方式，不讓通話停擺。
+      // 收音節點還在載入（裝置很忙時 AudioWorklet 要好幾秒）就多等，最多 9 秒；音訊環境在跑、只是還沒收到就等到 6 秒。舊方式沒有預錄、被打斷的處理與整段錄音
+      var watch = function (first) {
         if (stopped || capFrames !== f0) return;
-        try { if (actx && actx.state !== 'running') actx.resume().catch(function () {}); } catch (e) { /* 略過 */ }
-        wd = setTimeout(function () {
-          if (stopped || capFrames !== f0) return;
-          var i = capSubs.indexOf(feed); if (i >= 0) capSubs.splice(i, 1);
-          detach(); opened = false; closeMic();
-          legacyStop = listenLegacy(onFinal, onInterim, continuous, function (st, err, raw, soft) { say(st, err, raw, soft); if (st === 'ended') settle(); }, opts);
-        }, 1600);
-      }, 1400);
+        if (first) try { if (actx && actx.state !== 'running') actx.resume().catch(function () {}); } catch (e) { /* 略過 */ }
+        var waited = Date.now() - t0, limit = !capNode ? 9000 : actx && actx.state === 'running' ? 6000 : 3000;
+        if (first || waited < limit) { wd = setTimeout(function () { watch(false); }, first ? 1600 : 800); return; }
+        var i = capSubs.indexOf(feed); if (i >= 0) capSubs.splice(i, 1);
+        detach(); opened = false; closeMic();
+        legacyStop = listenLegacy(onFinal, onInterim, continuous, function (st, err, raw, soft) { say(st, err, raw, soft); if (st === 'ended') settle(); }, opts);
+      };
+      wd = setTimeout(function () { watch(true); }, 1400);
      }, function (e) { if (!stopped) { stopped = true; say('error', errCode(e), rawOf(e)); settle(); } });
     }
     var me = live = { get on() { return speaking; }, get ms() { return speaking ? voiced * FR_MS : 0; }, get quiet() { return speaking ? Math.max(0, uLen - 1 - lastVoice) * FR_MS : 0; } };
@@ -799,6 +800,7 @@
     listen: listen,
     listenBrowser: listenBrowser,
     playback: playback,
+    get gate() { return { playback: playing, headset: headset(), raised: playing && !headset() }; },   // TA 說話時有沒有提高門檻（戴耳機就不提高）
     get engine() { return use() ? 'cloud' : (HAS_SR && mode() !== 'cloud' ? 'browser' : ((HAS_REC || HAS_PCM) && configured() && mode() !== 'browser' ? 'cloud' : '')); },
     get canListen() { return ((HAS_REC || HAS_PCM) && configured() && mode() !== 'browser') || (HAS_SR && mode() !== 'cloud'); },
     cleanFinal: cleanFinal,
