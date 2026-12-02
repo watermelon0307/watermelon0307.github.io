@@ -350,7 +350,8 @@
         if (!r || !r.ok || !r.items.length) return r;
         D.privacy.log({ feature: "inbox", what: "收下了收件匣的 " + r.items.length + " 件東西", preview: summary(r.items) });
         var items = r.items, claimed = [];
-        var first = S.claim ? Promise.resolve().then(function () { return S.claim(items.slice()); }).catch(function () { return []; }) : Promise.resolve([]);
+        var fn = S.claim;   // 一起看頁接手；那一頁已經不在了（丟錯）就不再交給它
+        var first = fn ? Promise.resolve().then(function () { return fn(items.slice()); }).catch(function () { if (S.claim === fn) S.claim = null; return []; }) : Promise.resolve([]);
         return first.then(function (ids) {
           claimed = Array.isArray(ids) ? ids : [];
           return handoff(items.filter(function (x) { return claimed.indexOf(x.id) < 0; }));
@@ -375,7 +376,7 @@
     pull: function () { return pullNow("manual"); },
     /** 一起看頁開著時接手：fn(items) → 回傳它處理掉的 id（剩下的照常用聊天交給 TA） */
     claim: function (fn) { S.claim = typeof fn === "function" ? fn : null; return function () { if (S.claim === fn) S.claim = null; }; },
-    /** 一起看頁開著：每 15 秒拉一次（iPad 分割畫面：一邊看一邊截圖送進來，TA 就回） */
+    /** （另一種用法）頁面請外殼每 15 秒拉一次；一起看頁用自己的計時器呼叫 pull()，頁面關掉就自然停 */
     watching: function (on) { S.watching = Math.max(0, S.watching + (on ? 1 : -1)); schedule(); if (on) pullNow("watch"); },
     /** 用聊天交給 TA（一起看頁不處理的東西也可以丟回來） */
     handoff: handoff,

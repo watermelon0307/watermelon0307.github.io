@@ -1522,7 +1522,7 @@
   // 頁面只認 YWDevice 的事件，不管是哪個平台送的：
   //   share（Android 分享選單、iPhone 分享擴充、網頁的分享目標）、inbox（捷徑收件匣，YWInbox.claim 先交給這裡）、watch（App 版正在分享畫面）。
   // 連結 → 填進連結欄（還沒開始時）；圖 → 開始一起看了就當作「這一幕」給 TA 看；其他的交回去用聊天交給 TA。
-  var DEV = null, IBX = null, extUn = [], extQ = [];
+  var DEV = null, IBX = null, extUn = [], extQ = [], extTimer = 0;
   try { DEV = TOP.YWDevice || null; IBX = TOP.YWInbox || null; } catch (e) { DEV = null; IBX = null; }
   function extFresh(R) { return !!(R && R.ext && !R.ext.used && Date.now() - R.ext.at < 90000); }
   function dataBlob(d) {
@@ -1582,7 +1582,8 @@
   function extOn() {
     nwCheck();
     if (DEV && DEV.on) { extUn.push(DEV.on('share', onShare)); extUn.push(DEV.on('watch', onWatch)); }
-    if (IBX) { extUn.push(IBX.claim(extTake)); IBX.watching(true); }
+    // 一起看開著（例如 iPad 分割畫面）：每 15 秒收一次收件匣；計時器跟著這一頁，頁面不在了就自己停
+    if (IBX) { extUn.push(IBX.claim(extTake)); IBX.pull(); extTimer = setInterval(function () { if (document.visibilityState !== 'hidden') IBX.pull(); }, 15000); }
     if (DEV && DEV.share && DEV.share.pending) setTimeout(function () { DEV.share.pending().then(function (r) { if (r && r.ok && r.items && r.items.length) r.items.forEach(onShare); }); }, 1200);
   }
   // App 版（Android 螢幕錄製、iPhone 螢幕廣播）：陪看時讓 TA 隔一陣子看一眼畫面。網頁版沒有這個按鈕（做不到）
@@ -1601,7 +1602,7 @@
     });
   }
   var extOffDone = false;
-  function extOff() { if (extOffDone) return; extOffDone = true; extUn.forEach(function (f) { try { f(); } catch (e) { /* 略過 */ } }); extUn = []; if (IBX) IBX.watching(false); }
+  function extOff() { if (extOffDone) return; extOffDone = true; clearInterval(extTimer); extUn.forEach(function (f) { try { f(); } catch (e) { /* 略過 */ } }); extUn = []; }
 
   // ---------- 啟動 ----------
   if (!W || !W.live) { view.innerHTML = '<div class="wt-setup"><p class="wt-note">一起看要在 WARMTH OS 裡打開。</p></div>'; return; }
