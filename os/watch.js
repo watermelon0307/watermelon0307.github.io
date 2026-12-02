@@ -18,7 +18,8 @@
  *
  * 分寸（照「不冷場」的規則）：夜裡（23–06 點）間隔拉長、句子更輕；對方說「等一下／先別說話」就安靜五分鐘；
  * 每次帶給後端：這是第幾句、這次是短反應／小感想／小問題、對方多久沒出聲、是不是深夜、會不會被唸出來。
- * 你在放映廳自己說話之前，會先記一筆「播到哪、這一段的台詞」（watch_mark，不觸發回覆、離開就清掉），TA 才答得出「剛剛那句」。
+ * 你在放映廳說的話也走 watch_tick（帶 text）：後端先記一筆「播到哪、這一段的台詞」（離開就清掉），再交給一般聊天的流程，
+ * 所以 TA 答得出「剛剛那句」，回覆也跟主動搭話一樣快。截圖給 TA 看則是先送 watch_mark，再照原本的方式傳圖。
  *
  * 本機：warmth.watch.hist（最近看過的，最多 12 筆）、warmth.watch.voice／talk／freq／look／ptalk（設定）、
  *      warmth.watch.bilisb（B 站播放器在這台裝置上要不要用另一種方式載入）、
@@ -52,7 +53,7 @@
   var tT = null;
   function toast(m) { toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(tT); tT = setTimeout(function () { toastEl.classList.remove('on'); }, 2800); }
   function untoast() { clearTimeout(tT); toastEl.classList.remove('on'); }
-  function isNight() { var h = new Date().getHours(); return h >= 23 || h < 6; }
+  function isNight() { var h = window.__wt && typeof window.__wt.hour === 'number' ? window.__wt.hour : new Date().getHours(); return h >= 23 || h < 6; }   // __wt.hour：測試用
   function av(c) { var a = (c && c.avatar) || ''; return a.charAt(0) === '/' ? '..' + a : a; }
   function svg(d, cls) { return '<svg viewBox="0 0 24 24" aria-hidden="true"' + (cls ? ' class="' + cls + '"' : '') + '>' + d + '</svg>'; }
   function hist() { try { return JSON.parse(localStorage.getItem('warmth.watch.hist') || '[]') || []; } catch (e) { return []; } }
@@ -491,7 +492,8 @@
       else if (R.pausedAt && now - R.pausedAt > 45000 && !R.ended) queueEv('resume', 2500);
       if (R.ev && R.ev.type === 'pause') R.ev = null;
       R.holdUntil = Math.max(R.holdUntil, now + 8000);
-      if (R.ended) { R.ended = false; R.nearEnd = false; if (R.endSent) { R.endSent = false; var dn = document.getElementById('wtdone'); if (dn) dn.remove(); } }   // 播完又重播
+      if (R.ended) { R.ended = false; R.nearEnd = false; }
+      if (R.endSent) { R.endSent = false; var dn = document.getElementById('wtdone'); if (dn) dn.remove(); }   // 說了看完又接著看（或播完重播）：這一場繼續
       R.pausedAt = 0;
     } else {
       R.pausedAt = now;
@@ -526,7 +528,7 @@
     if (S.talk && !R.endSent && !R.holdFail) finish();
   }
   // 這一頁停住了一陣子（切去別的 App、鎖螢幕、分頁被凍住）又回來
-  function woke(gone) {
+  function woke(gone, tHidden) {
     var R = S.room; if (!R || gone < 5000) return;
     var now = Date.now();
     R.prevT = -1; R.lastTick = now;
@@ -534,25 +536,24 @@
     if (R.manual && R.playing) {
       if (!R.comp && MOBILE) {
         // 嵌在這裡的播放器：手機／平板切走時影片多半被系統暫停，這段時間不算進去（不然時鐘超前，TA 會講到還沒播的地方）
-        if (R.tHidden != null) R.t = R.tHidden;
+        if (tHidden != null) R.t = tHidden;
         R.extClock = now;
         if (gone > 30000) R.hint = { text: '時間不準就點這裡', until: now + 45000 };
-      } else if (R.comp && gone > 45000) queueEv('return', 2500);   // 陪看：影片在另一邊照播，時間照算；回來了輕輕接一句
+      } else if (R.comp && gone > 45000 && S.freq !== 'quiet' && now >= R.shush) queueEv('return', 2500, true);   // 陪看：影片在另一邊照播，時間照算；回來了輕輕接一句
     }
-    R.tHidden = null;
     touch();
     paint();
   }
   document.addEventListener('visibilitychange', function () {
     var R = S.room; if (!R) return;
     if (document.hidden) { R.hiddenAt = Date.now(); R.tHidden = R.t; }
-    else if (R.hiddenAt) { var g = Date.now() - R.hiddenAt; R.hiddenAt = 0; woke(g); }
+    else if (R.hiddenAt) { var g = Date.now() - R.hiddenAt, th = R.tHidden; R.hiddenAt = 0; R.tHidden = null; woke(g, th); }
   });
   function tick() {
     var R = S.room; if (!R) return;
     var now = Date.now(), dt = now - (R.lastTick || now);
     R.lastTick = now;
-    if (dt > 5000 && !document.hidden) { if (R.tHidden == null && R.manual && R.playing && !R.comp && MOBILE) R.extClock = now; woke(dt); }   // 沒收到 visibilitychange 也接得住
+    if (dt > 5000 && !document.hidden) woke(dt, null);         // 沒收到 visibilitychange（計時器被凍住）也接得住
     if (R.manual && R.playing && R.extClock) { R.t += (now - R.extClock) / 1000; R.extClock = now; }
     // 安全網：手動計時的來源，進來半分鐘還沒開始，就當作開始了（不能因為少按一下，TA 就整場不開口）
     if (R.manual && !R.everPlayed && !R.ended && now >= R.autoAt && onTop() && !document.hidden && sheetWrap.hidden) manualSet(true, 'auto');
@@ -868,12 +869,16 @@
     inp.value = ''; R.typedAt = 0;
     heard(t);
     userSpoke(t);
-    if (S.mock) {
-      // 示範模式（沒有 AI）：一般聊天那條路只會回跟片子無關的罐頭話，改由這裡帶一句接得上的（後端遇到危機字眼仍會走原本的路）
-      var b = ctx({ text: t, demo: demoLine('reply', t) }); b.type = 'watch_tick';
+    if (S.tagged) {
+      // 走一起看自己的那條路：後端先記一筆「播到哪、這一段的台詞」，再交給一般聊天（危機偵測、情緒、記憶照舊），回覆跟主動搭話一樣快。
+      // 示範模式（沒有 AI）另外帶一句接得上的台詞，不然只會回跟片子無關的罐頭話。
+      var b = ctx({ text: t, sub: subNear(), desc: R.note, demo: S.mock ? demoLine('reply', t) : undefined }); b.type = 'watch_tick';
+      R.marked = true;
+      if (S.mock) R.lastUser.used = true;                      // 已經接過這句了，下一次主動開口不要再複述一遍
       W.api(convPath('action'), { body: b }).catch(sendFail(R));
       return;
     }
+    // 後端還是舊版（外殼還沒更新到）：照原本的路送
     mark().then(function () { return W.api(convPath('messages'), { body: { text: t, fast: true } }); }).catch(sendFail(R));
   }
   function nearBottom() { var f = document.getElementById('wtfeed'); return !f || f.scrollHeight - f.scrollTop - f.clientHeight < 90; }
@@ -885,7 +890,7 @@
   // 模型偶爾會寫 markdown 或語氣標記：畫面上不顯示標記（表情符號、括號留著）
   function showText(t) {
     var o = String(t || '').replace(/\[\[[^\]]*\]\]/g, '').replace(/\[[A-Za-z][A-Za-z ,'-]{1,28}\]/g, '').replace(/<#[\d.]+#>/g, '')
-      .replace(/(\*\*|__|~~|`)/g, '').replace(/(^|\n)\s{0,3}(?:[-*+>]|#{1,6})\s+/g, '$1').replace(/\*([^*\n]+)\*/g, '$1').replace(/[ \t]+\n/g, '\n').replace(/[ \t]{2,}/g, ' ').trim();
+      .replace(/(\*\*|__|~~|`)/g, '').replace(/(^|\n)\s{0,3}(?:[-*+>]|#{1,6})\s+/g, '$1').replace(/\*([^*\n]+)\*/g, '$1').replace(/[ \t]*\n[ \t]*/g, '\n').replace(/\n{3,}/g, '\n\n').replace(/[ \t]{2,}/g, ' ').trim();
     return o || String(t || '').trim();
   }
   // 「模擬打錯字」的更正（*想）：不另外冒一顆泡泡，直接把上一顆裡的錯字改回來；還沒唸的話，唸的也是改好的
@@ -901,7 +906,7 @@
     var good = h ? unTypo(h.text, fix) : '';
     if (h) { clearTimeout(h.tm); R.typoHold = null; }
     if (good && bb) bb.textContent = showText(good);
-    if (h) say(h.id, good || h.text);
+    if (h && !h.said) say(h.id, good || h.text);
   }
   function addMsg(m) {
     var R = S.room, feed = document.getElementById('wtfeed'); if (!R || !feed) return;
@@ -942,8 +947,8 @@
       R.lastAct = Date.now();
       if (meta.typo && !VO.seen[m.id]) {
         // 這句有「打錯字」：等更正來了再唸（最多等兩秒半），不然唸出來的是錯字
-        if (R.typoHold) { clearTimeout(R.typoHold.tm); say(R.typoHold.id, R.typoHold.text); }
-        var hold = R.typoHold = { id: m.id, text: txt, tm: setTimeout(function () { if (S.room === R && R.typoHold === hold) { R.typoHold = null; say(hold.id, hold.text); } }, 2500) };
+        if (R.typoHold && !R.typoHold.said) { clearTimeout(R.typoHold.tm); say(R.typoHold.id, R.typoHold.text); }
+        var hold = R.typoHold = { id: m.id, text: txt, said: false, tm: setTimeout(function () { if (S.room === R && !hold.said) { hold.said = true; say(hold.id, hold.text); } }, 2500) };
       } else say(m.id, txt);
     }
   }
@@ -1127,7 +1132,10 @@
   // 看完了：跟 TA 說一聲，留在放映廳聽 TA 的感想（會唸出來）；輸入列上方多一條「離開放映廳」
   function finish() {
     var R = S.room; if (!R || R.endSent) return;
+    if (R.manual && R.playing) { R.extClock = 0; setPlaying(false, true); }   // 手動計時的：鐘停在這裡
+    if (R.manual) R.ended = true;
     R.endSent = true; R.ev = null; R.marked = false;          // 後端收到 watch_end 會把「播到哪」的記號清掉
+    paint();
     action('watch_end', ctx({ note: recentLines(), demo: S.mock ? demoLine('end') : undefined }));
     var inp = view.querySelector('.wt-input');
     if (inp && !document.getElementById('wtdone')) inp.insertAdjacentHTML('beforebegin', '<div class="wt-done" id="wtdone"><span>看完了</span><button type="button" data-w="exit">離開放映廳</button></div>');
@@ -1219,17 +1227,18 @@
     var sw = sheetWrap.querySelector('.wt-shead .wt-sw'); if (sw) sw.setAttribute('aria-checked', String(S.talk));
     d.textContent = S.talk ? FQ[S.freq][1] : S.ch.name + ' 不會自己開口；你說話，' + S.ch.name + ' 還是會回。';
   }
+  function unshush(R) { var now = Date.now(); if (R.shush > now) { R.shush = 0; R.holdUntil = Math.min(R.holdUntil, now + 3000); } }   // 自己動了搭話設定＝可以說話了
   function setTalk(on) {
     S.talk = !!on; lsSet('warmth.watch.talk', S.talk ? 'on' : 'off');
     var R = S.room;
-    if (R) { R.ev = null; if (S.talk) { R.unanswered = 0; R.holdFail = false; R.fails = 0; R.lastAct = Math.max(R.lastAct, Date.now() - R.gapMs + 12000); } }
+    if (R) { R.ev = null; if (S.talk) { R.unanswered = 0; R.holdFail = false; R.fails = 0; unshush(R); R.lastAct = Math.max(R.lastAct, Date.now() - R.gapMs + 12000); } }
     paintTalk(); paintSheetTalk();
   }
   function setFreq(f) {
     if (!FQ[f]) return;
     S.freq = f; lsSet('warmth.watch.freq', f);
     if (!S.talk) setTalk(true);
-    var R = S.room; if (R) { R.unanswered = 0; if (R.everPlayed) R.gapMs = gap(!R.firstDone); }
+    var R = S.room; if (R) { R.unanswered = 0; unshush(R); if (R.everPlayed) R.gapMs = gap(!R.firstDone); }
     paintTalk(); paintSheetTalk();
   }
   function syncSheet() {
@@ -1356,5 +1365,5 @@
   // 一起看的時候，TA 的回覆就在畫面上，不用再跳通知
   window.__wosViewingConv = function () { return S.room && S.conv ? S.conv.id : null; };
   // 給測試用：看得到狀態、可以把下一次開口提前（不影響平常使用）
-  window.__wt = { S: S, parse: parse, describe: describe, parseSubs: parseSubs, decodeSub: decodeSub, biliEmbed: biliEmbed, sayText: sayText, showText: showText, unTypo: unTypo, gap: gap, demoLine: demoLine, soon: function (ms) { var R = S.room; if (R) { R.lastAct = Date.now() - R.gapMs + (ms || 0); R.holdUntil = 0; } }, VO: VO };
+  window.__wt = { addMsg: addMsg, S: S, parse: parse, describe: describe, parseSubs: parseSubs, decodeSub: decodeSub, biliEmbed: biliEmbed, sayText: sayText, showText: showText, unTypo: unTypo, gap: gap, demoLine: demoLine, soon: function (ms) { var R = S.room; if (R) { R.lastAct = Date.now() - R.gapMs + (ms || 0); R.holdUntil = 0; } }, VO: VO };
 })();
