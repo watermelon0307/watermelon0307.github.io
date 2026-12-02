@@ -34,7 +34,7 @@ create table if not exists public.warmth_inbox_items (
   source text check (char_length(source) <= 24),
   to_name text check (char_length(to_name) <= 40),
   mime text check (mime in ('image/jpeg', 'image/png', 'image/webp', 'image/gif')),
-  image_b64 text check (char_length(image_b64) <= 4200000),   -- 3 MB 的圖用 base64 存
+  image_b64 text check (char_length(image_b64) <= 2100000),   -- 1.5 MB 的圖用 base64 存
   bytes int not null default 0,
   created_at timestamptz not null default now(),
   expires_at timestamptz not null default now() + interval '72 hours',
@@ -56,6 +56,14 @@ alter table public.warmth_inbox_devices enable row level security;
 alter table public.warmth_inbox_items enable row level security;
 alter table public.warmth_inbox_nudge enable row level security;
 revoke all on public.warmth_inbox_devices, public.warmth_inbox_items, public.warmth_inbox_nudge from anon, authenticated;
+
+-- 全部帳號還沒拉的圖加起來多大（函式用它擋「有人灌爆資料庫」；只有服務金鑰叫得動）
+create or replace function public.warmth_inbox_bytes() returns bigint
+  language sql stable security definer set search_path = public
+  as $fn$ select coalesce(sum(bytes), 0)::bigint from public.warmth_inbox_items $fn$;
+revoke all on function public.warmth_inbox_bytes() from public, anon, authenticated;
+grant execute on function public.warmth_inbox_bytes() to service_role;
+create index if not exists warmth_inbox_items_dev on public.warmth_inbox_items (device_id, created_at);
 
 -- 每小時清掉過期的（72 小時沒被拉走的）
 select cron.unschedule(jobid) from cron.job where jobname = 'warmth-inbox-clean';

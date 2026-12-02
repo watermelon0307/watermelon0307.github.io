@@ -3,7 +3,7 @@
 //   deno run supabase/functions/push/push_test.ts  （有 Deno 也可以）
 // 內容：RFC 8291 附錄 A 的加密範例逐位元組比對、自己當瀏覽器解密、VAPID 簽章驗證、
 //       假的 PostgREST＋假的推播服務跑一遍每個路由（訂閱、排程、到點送、404/410 刪訂閱、登入與密語檢查）。
-import { b64u, unb64u, encrypt, ephemeralFrom, vapidHeader, newVapid, cleanItems, pushHostOk, makeHandler } from "./index.ts";
+import { b64u, unb64u, encrypt, ephemeralFrom, vapidHeader, newVapid, cleanItems, pushHostOk, makeHandler, topicOf } from "./index.ts";
 
 let pass = 0, failN = 0;
 const fails: string[] = [];
@@ -113,6 +113,7 @@ function fakeSupabase(o: { now: () => number }) {
   const pushes: { url: string; headers: Record<string, string>; body: Uint8Array }[] = [];
   const reply: Record<string, number> = {};   // endpoint → 推播服務要回的狀態碼
   let cronSecret = "c".repeat(48);
+  let seq = 0;
   const users: Record<string, string> = { "tok-a": "u-a", "tok-b": "u-b" };
   const iso = (ms: number) => new Date(ms).toISOString();
   function match(row: Row, filters: [string, string][]) {
@@ -143,12 +144,16 @@ function fakeSupabase(o: { now: () => number }) {
       const rows = T[name];
       if (!rows) return J(404, { code: "PGRST205", message: "Could not find the table" });
       const filters: [string, string][] = [];
-      let sel = "", conflict = "";
-      url.searchParams.forEach((v, k) => { if (k === "select") sel = v; else if (k === "on_conflict") conflict = v; else filters.push([k, v]); });
+      let sel = "", conflict = "", order = "", limit = Infinity;
+      url.searchParams.forEach((v, k) => { if (k === "select") sel = v; else if (k === "on_conflict") conflict = v; else if (k === "order") order = v; else if (k === "limit") limit = Number(v); else filters.push([k, v]); });
       const method = init.method || "GET";
       const prefer = h.get("prefer") || "";
       const pick = (r: Row) => { if (!sel) return { ...r }; const o: Row = {}; sel.split(",").forEach((c) => (o[c] = r[c])); return o; };
-      if (method === "GET") return J(200, rows.filter((r) => match(r, filters)).map(pick));
+      if (method === "GET") {
+        let hit = rows.filter((r) => match(r, filters));
+        if (order) { const [col, dir] = order.split("."); hit = hit.map((r, i) => [r, i] as [Row, number]).sort((a, b) => ((String(a[0][col] ?? "") < String(b[0][col] ?? "") ? -1 : String(a[0][col] ?? "") > String(b[0][col] ?? "") ? 1 : a[1] - b[1]) * (dir === "desc" ? -1 : 1))).map((x) => x[0]); }
+        return J(200, hit.slice(0, limit).map(pick));
+      }
       if (method === "DELETE") { const keep = rows.filter((r) => !match(r, filters)); T[name] = keep; return new Response(null, { status: 204 }); }
       if (method === "PATCH") {
         const b = JSON.parse(String(init.body)); const hit = rows.filter((r) => match(r, filters));
@@ -161,6 +166,7 @@ function fakeSupabase(o: { now: () => number }) {
         for (const b of list as Row[]) {
           const row: Row = { ...b };
           if (name === "warmth_push_subs" && !row.id) row.id = "s" + Math.random().toString(36).slice(2, 9);
+          if (name === "warmth_push_subs" && !row.created_at) row.created_at = iso(o.now() + (seq++));
           if (name === "warmth_push_subs") { const dup = T[name].find((r) => r.endpoint === row.endpoint && !(r.user_id === row.user_id && r.device_id === row.device_id)); if (dup) return J(409, { message: "endpoint unique" }); }
           const ex = T[name].find((r) => keys.every((k) => r[k] === row[k]));
           if (ex) { if (/ignore-duplicates/.test(prefer)) continue; if (/merge-duplicates/.test(prefer)) { Object.assign(ex, row, { id: ex.id }); continue; } return J(409, { message: "dup" }); }
@@ -256,7 +262,8 @@ try {
   eq([r.j.due, r.j.sent], [1, 1], "到點：送一則給那台 iPhone");
   eq(S.pushes.length, 1, "只送給排程的那台（不送 iPad）");
   const p = S.pushes[0];
-  eq([p.url, p.headers["content-encoding"], p.headers["ttl"], p.headers["topic"]], ["https://web.push.apple.com/x1", "aes128gcm", "14400", "msg-shenyan"], "加密方式、TTL、Topic");
+  eq([p.url, p.headers["content-encoding"], p.headers["ttl"], p.headers["topic"]], ["https://web.push.apple.com/x1", "aes128gcm", "14400", await topicOf("msg-shenyan")], "加密方式、TTL、Topic");
+  ok(/^[A-Za-z0-9_-]{22}$/.test(p.headers["topic"]) && !/shenyan|msg/.test(p.headers["topic"]), "Topic 標頭只送雜湊（推播服務看不出是哪位角色）");
   ok(/^vapid t=.+, k=/.test(p.headers["authorization"]), "帶 VAPID");
   const got = JSON.parse(await uaDecrypt(ua, p.body));
   eq([got.title, got.body, got.url, got.kind, got.id], ["餘溫", "沈硯傳了一則訊息", "/chat/c1", "message", "p_j1"], "推播內容只有標題、「沈硯傳了一則訊息」與要打開的聊天");
@@ -293,6 +300,48 @@ try {
   eq(r.status, 404, "沒有的路徑");
   r = await call("/subscribe", "POST", { deviceId: "../x", subscription: {} }, A);
   eq(r.j.code, "device", "裝置代號要合法");
+
+  /* ---------- 防灌爆 ---------- */
+  // 每個帳號最多 10 台訂閱：第 11 台進來刪最舊的
+  const B = { authorization: "Bearer tok-b" };
+  for (let i = 0; i < 12; i++) {
+    const u = await newUA();
+    NOW += 1000;
+    await call("/subscribe", "POST", { deviceId: "dev-b-" + i, subscription: { endpoint: "https://fcm.googleapis.com/fcm/send/b" + i, keys: { p256dh: u.p256dh, auth: u.authB64 } } }, B);
+  }
+  const bs = S.T.warmth_push_subs.filter((x) => x.user_id === "u-b").map((x) => x.device_id);
+  eq([bs.length, bs.includes("dev-b-0"), bs.includes("dev-b-1"), bs.includes("dev-b-11")], [10, false, false, true], "每個帳號最多 10 台訂閱，多的刪最舊的");
+  // tick 一輪最多 100 則
+  const before2 = S.pushes.length;
+  for (let i = 0; i < 150; i++) S.T.warmth_push_queue.push({ id: "u-b:dev-b-11:f" + i, user_id: "u-b", device_id: "dev-b-11", kind: "message", title: "餘溫", body: "x", url: "/", tag: null, due_at: S.iso(NOW - 60_000 + i), sent_at: null, cancelled_at: null });
+  r = await call("/tick", "POST", {}, { "x-warmth-cron": S.cronSecret() });
+  eq([r.j.due, r.j.more, S.pushes.length - before2], [100, true, 100], "一輪最多認領並送 100 則（最早到點的先）");
+  eq(S.T.warmth_push_queue.filter((x) => x.user_id === "u-b" && x.sent_at == null && x.cancelled_at == null).length, 50, "沒輪到的還沒被標成送過");
+  r = await call("/tick", "POST", {}, { "x-warmth-cron": S.cronSecret() });
+  eq([r.j.due, r.j.more], [50, false], "下一輪送剩下的");
+  // 推播服務回 403：訂閱刪掉；一直回 400：第 5 次刪掉
+  S.reply["https://fcm.googleapis.com/fcm/send/b11"] = 403;
+  S.T.warmth_push_queue.push({ id: "u-b:dev-b-11:g1", user_id: "u-b", device_id: "dev-b-11", kind: "message", title: "餘溫", body: "x", url: "/", tag: null, due_at: S.iso(NOW), sent_at: null, cancelled_at: null });
+  r = await call("/tick", "POST", {}, { "x-warmth-cron": S.cronSecret() });
+  eq([r.j.gone, S.T.warmth_push_subs.some((x) => x.device_id === "dev-b-11")], [1, false], "推播服務回 403 的訂閱刪掉");
+  S.reply["https://fcm.googleapis.com/fcm/send/b10"] = 400;
+  for (let i = 0; i < 5; i++) {
+    NOW += 60_000;
+    S.T.warmth_push_queue.push({ id: "u-b:dev-b-10:h" + i, user_id: "u-b", device_id: "dev-b-10", kind: "message", title: "餘溫", body: "x", url: "/", tag: null, due_at: S.iso(NOW), sent_at: null, cancelled_at: null });
+    await call("/tick", "POST", {}, { "x-warmth-cron": S.cronSecret() });
+  }
+  eq(S.T.warmth_push_subs.some((x) => x.device_id === "dev-b-10"), false, "一直送不出去（400）的訂閱第 5 次刪掉");
+  // 名單：WARMTH_USERS 有填就只讓名單上的帳號用
+  const envL = { get: (k: string) => ({ SUPABASE_URL: "https://proj.supabase.co", SUPABASE_SECRET_KEYS: '{"default":"sb_secret_TEST"}', SUPABASE_PUBLISHABLE_KEYS: '{"default":"sb_publishable_TEST"}', WARMTH_USERS: "u-a" } as Record<string, string>)[k] };
+  const HL = makeHandler(envL, S.fx as typeof fetch, { now: () => NOW });
+  const callL = async (path: string, hdr: Record<string, string>, b: unknown) => { const x = await HL(new Request(BASE + path, { method: "POST", headers: { "content-type": "application/json", origin: "https://watermelon0307.github.io", ...hdr }, body: JSON.stringify(b) })); return { status: x.status, j: await x.json() }; };
+  const ub = await newUA();
+  r = await callL("/subscribe", B, { deviceId: "dev-b-x", subscription: { endpoint: "https://fcm.googleapis.com/fcm/send/bx", keys: { p256dh: ub.p256dh, auth: ub.authB64 } } });
+  eq([r.status, r.j.code], [403, "not_allowed"], "WARMTH_USERS 以外的帳號不能訂閱");
+  r = await callL("/unsubscribe", B, { deviceId: "dev-b-x" });
+  eq(r.status, 200, "退訂不受名單限制");
+  r = await callL("/subscribe", A, { deviceId: "dev-a-x", subscription: { endpoint: "https://fcm.googleapis.com/fcm/send/ax", keys: { p256dh: ub.p256dh, auth: ub.authB64 } } });
+  eq(r.status, 200, "名單上的帳號照常訂閱");
 } catch (e) { failN++; fails.push("路由測試丟錯：" + String((e as Error)?.stack || e)); }
 
 console.log((failN ? "✗ " : "✓ ") + "push 函式  " + pass + " 過" + (failN ? "、" + failN + " 失敗" : ""));

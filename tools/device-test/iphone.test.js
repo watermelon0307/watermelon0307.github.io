@@ -47,6 +47,7 @@ function fakeSupabase(o = {}) {
     if (!url.pathname.startsWith('/rest/v1/')) return J(404, {});
     if (h.get('apikey') !== 'sb_secret_TEST') return J(401, { message: 'no key' });
     const name = url.pathname.slice(9);
+    if (name === 'rpc/warmth_inbox_bytes') return o.noRpc ? J(404, { code: 'PGRST202' }) : J(200, T.warmth_inbox_items.reduce((n, r) => n + (Number(r.bytes) || 0), 0) + (o.extraBytes ? o.extraBytes() : 0));
     const rows = T[name];
     if (!rows) return J(404, { code: 'PGRST205', message: 'Could not find the table public.' + name });
     const filters = []; let sel = '', conflict = '', limit = Infinity, order = '';
@@ -98,7 +99,7 @@ function fakeSupabase(o = {}) {
 const ENV = { SUPABASE_URL: 'https://proj.supabase.co', SUPABASE_SECRET_KEYS: '{"default":"sb_secret_TEST"}', SUPABASE_PUBLISHABLE_KEYS: '{"default":"sb_publishable_TEST"}' };
 // 小 JPEG／PNG／HEIC 檔頭（內容不用是真的圖，函式只看檔頭）
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xd9]);
-const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82]);
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]);
 const HEIC = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63, 0, 0, 0, 0]);
 
 module.exports = async function (t) {
@@ -181,9 +182,14 @@ module.exports = async function (t) {
   fd = new FormData(); fd.append('kind', 'image'); fd.append('file', new Blob([HEIC], { type: 'image/heic' }), 'IMG.HEIC');
   r = await call('', 'POST', fd, T);
   t.eq([r.status, r.j.code, /JPEG/.test(r.j.message)], [415, 'heic', true], 'HEIC 不收，告訴她在捷徑裡先轉 JPEG');
-  fd = new FormData(); fd.append('kind', 'image'); fd.append('file', new Blob([new Uint8Array(3 * 1024 * 1024 + 10)]), 'big.jpg');
+  fd = new FormData(); fd.append('kind', 'image'); fd.append('file', new Blob([new Uint8Array(1536 * 1024 + 10)]), 'big.jpg');
   r = await call('', 'POST', fd, T);
-  t.eq([r.status, /調整影像大小/.test(r.j.message)], [413, true], '超過 3 MB 不收，告訴她先調整影像大小');
+  t.eq([r.status, /調整影像大小/.test(r.j.message)], [413, true], '超過 1.5 MB 不收，告訴她先調整影像大小');
+  const junk = new Uint8Array(4096); junk.set([0xff, 0xd8, 0xff, 0xe0]); junk[4095] = 7;
+  fd = new FormData(); fd.append('kind', 'image'); fd.append('file', new Blob([junk], { type: 'image/jpeg' }), 'junk.jpg');
+  r = await call('', 'POST', fd, T);
+  t.eq([r.status, r.j.code], [415, 'broken'], '只有 JPEG 檔頭、後面是亂塞的：不收');
+  t.eq([M.whole(JPEG, 'image/jpeg'), M.whole(PNG, 'image/png'), M.whole(junk, 'image/jpeg'), M.whole(PNG.slice(0, 16), 'image/png')], [true, true, false, false], '檢查檔尾：完整的圖才收');
   r = await call('', 'POST', new URLSearchParams({ kind: 'url', text: '【測試標題】 https://v.douyin.com/abc123/ 複製此鏈接，打開Dou音搜索', app: '抖音' }), T);
   t.eq([r.status, S.T.warmth_inbox_items[2].url, S.T.warmth_inbox_items[2].app, /測試標題/.test(S.T.warmth_inbox_items[2].text)], [200, 'https://v.douyin.com/abc123/', 'douyin', true], '分享連結（x-www-form-urlencoded）：網址抓出來、分享文案留著');
   r = await call('', 'POST', new URLSearchParams({ kind: 'message', from: '小安', text: '晚上要不要一起吃飯？' }), T);
@@ -258,6 +264,39 @@ module.exports = async function (t) {
   await call('/items', 'DELETE', undefined, A);
   NOW += 61e3;
 
+  t.section('防灌爆：每個帳號、全部帳號的容量上限、帳號名單');
+  const BIG = new Uint8Array(1400 * 1024); BIG.set([0xff, 0xd8, 0xff, 0xe0]); BIG.set([0xff, 0xd9], BIG.length - 2);
+  const sendBig = (hdr) => { const f = new FormData(); f.append('kind', 'image'); f.append('file', new Blob([BIG], { type: 'image/jpeg' }), 'big.jpg'); return call('', 'POST', f, hdr); };
+  let okN = 0;
+  for (let i = 0; i < 13; i++) { r = await sendBig(T); if (r.status === 200) okN++; else break; }
+  t.eq([okN, r.status, r.j.code], [11, 429, 'full'], '每個帳號還沒拉的圖合計 16 MB：第 12 張 1.4 MB 的不收');
+  await call('/items', 'DELETE', undefined, A);
+  NOW += 61e3;
+  const SG = fakeSupabase({ now: () => NOW, extraBytes: () => 95 * 1024 * 1024 });
+  const HG = M.makeHandler({ get: (k) => ENV[k] }, SG.fx, { now: () => NOW });
+  const tg = await (await HG(new Request(BASE + '/devices', { method: 'POST', headers: { ...A, origin: ORIGIN, 'content-type': 'application/json' }, body: '{"label":"g"}' }))).json();
+  const fg = new FormData(); fg.append('kind', 'image'); fg.append('file', new Blob([BIG], { type: 'image/jpeg' }), 'big.jpg');
+  const rg = await HG(new Request(BASE, { method: 'POST', headers: { authorization: 'Bearer ' + tg.token, origin: ORIGIN }, body: fg }));
+  t.eq([rg.status, (await rg.json()).code], [507, 'server_full'], '全部帳號加起來超過 96 MB（INBOX_TOTAL_MB）：先不收');
+  const fg2 = new FormData(); fg2.append('kind', 'text'); fg2.append('text', '文字還是收');
+  t.eq((await HG(new Request(BASE, { method: 'POST', headers: { authorization: 'Bearer ' + tg.token, origin: ORIGIN }, body: fg2 }))).status, 200, '滿了也照收文字（很小）');
+  const SN = fakeSupabase({ now: () => NOW, noRpc: true });
+  const HN = M.makeHandler({ get: (k) => ENV[k] }, SN.fx, { now: () => NOW });
+  const tn = await (await HN(new Request(BASE + '/devices', { method: 'POST', headers: { ...A, origin: ORIGIN, 'content-type': 'application/json' }, body: '{"label":"n"}' }))).json();
+  const fn = new FormData(); fn.append('kind', 'image'); fn.append('file', new Blob([JPEG], { type: 'image/jpeg' }), 'a.jpg');
+  t.eq((await HN(new Request(BASE, { method: 'POST', headers: { authorization: 'Bearer ' + tn.token, origin: ORIGIN }, body: fn }))).status, 200, '舊版 inbox.sql 沒有總量函式：照常收（不因為這個壞掉）');
+  const ENVL = { ...ENV, WARMTH_USERS: U1 };
+  const HL = M.makeHandler({ get: (k) => ENVL[k] }, S.fx, { now: () => NOW });
+  const rl = await HL(new Request(BASE + '/devices', { method: 'POST', headers: { ...B, origin: ORIGIN, 'content-type': 'application/json' }, body: '{"label":"x"}' }));
+  t.eq([rl.status, (await rl.json()).code], [403, 'not_allowed'], 'WARMTH_USERS 有填：名單外的帳號不能產生權杖');
+  const tokBx = (await call('/devices', 'POST', { label: 'bx' }, B)).j;
+  const rl2 = await HL(new Request(BASE, { method: 'POST', headers: { authorization: 'Bearer ' + tokBx.token, origin: ORIGIN }, body: new URLSearchParams({ text: 'x' }) }));
+  t.eq(rl2.status, 403, '名單外帳號的舊權杖也不能送');
+  const rl3 = await HL(new Request(BASE, { method: 'POST', headers: { ...T, origin: ORIGIN }, body: new URLSearchParams({ text: '名單上的' }) }));
+  t.eq(rl3.status, 200, '名單上的帳號照常送');
+  await call('/items', 'DELETE', undefined, A);
+  await call('/devices/' + tokBx.id, 'DELETE', undefined, B);
+
   t.section('撤銷');
   r = await call('/devices/' + devA, 'DELETE', undefined, B);
   t.eq(r.j.revoked, 0, '別的帳號撤銷不了她的權杖');
@@ -297,6 +336,15 @@ module.exports = async function (t) {
   t.ok(!!S.T.warmth_push_queue[0].cancelled_at, '規則清空：還沒送的提醒一起取消');
   r = await call('', 'POST', new URLSearchParams({ kind: 'event', event: 'app.jump', app: 'douyin' }), C);
   t.eq(r.status, 400, '不認得的事件不收');
+  // 帳號沒有任何一台開通知：照實說到時候不會跳
+  S.T.warmth_push_subs = [];
+  await call('/nudge', 'PUT', { rules: [{ app: 'douyin', afterMin: 30, name: '沈硯' }], preview: false }, B);
+  r = await call('', 'POST', new URLSearchParams({ kind: 'event', event: 'app.open', app: 'douyin' }), C);
+  t.ok(/還沒有一台裝置打開/.test(r.j.message) && !/分鐘後/.test(r.j.message), '沒有裝置開通知：不說「30 分鐘後會提醒妳」，照實說到時候不會跳');
+  S.T.warmth_push_subs.push({ id: 's1', user_id: U2, device_id: 'd1' });
+  r = await call('', 'POST', new URLSearchParams({ kind: 'event', event: 'app.open', app: 'douyin' }), C);
+  t.ok(/30 分鐘後 沈硯/.test(r.j.message), '有一台開了通知：照常說幾分鐘後提醒');
+  delete S.T.warmth_push_subs;
   const SP = fakeSupabase({ now: () => NOW, noPush: true });
   const HP = M.makeHandler({ get: (k) => ENV[k] }, SP.fx, { now: () => NOW });
   const tokP = (await (await HP(new Request(BASE + '/devices', { method: 'POST', headers: { ...A, 'content-type': 'application/json' }, body: '{}' }))).json()).token;

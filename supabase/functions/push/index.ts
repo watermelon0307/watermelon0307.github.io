@@ -21,12 +21,20 @@
 //   VAPID_SUBJECT                         預設 https://watermelon0307.github.io
 //   PUSH_ORIGINS                          允許哪些網站呼叫（逗號分隔），預設 https://watermelon0307.github.io
 //   PUSH_HOSTS                            額外允許的推播服務主機（逗號分隔；開頭是 . 代表整個網域）
+//   WARMTH_USERS（或 PUSH_USERS）          只讓這些帳號用（Supabase 使用者 id，逗號分隔）。沒填＝任何登入的帳號都能用（朋友也能用網頁版）
+//
+// 防灌爆（任何人都能註冊帳號，所以每個帳號都有上限）：每個帳號最多 10 台裝置的訂閱（多的刪最舊的）、
+//   每台最多排 30 則；tick 一輪最多送 100 則（其餘下一分鐘再送）；推播服務回 401／403、或連續失敗 5 次的訂閱刪掉。
+//   推播的 Topic 標頭不加密，所以只送雜湊（推播服務看不出是哪位角色、哪個 App）。
 
 const VERSION = 1;
 const MAX_ITEMS = 30;
 const MAX_AHEAD = 48 * 3600_000;          // 只收 48 小時內
 const LATE_OK = 30 * 60_000;              // 到點後 30 分鐘內還沒送出去的照送；更久就算了
 const KINDS = ["message", "call", "reminder", "nudge"];
+const MAX_SUBS = 10;                      // 每個帳號最多幾台裝置的訂閱
+const TICK_MAX = 100;                     // 一輪最多送幾則（函式有執行時間上限）
+const MAX_FAILS = 5;                      // 連續失敗幾次就當作訂閱壞了
 const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^android\.googleapis\.com$/, /(^|\.)push\.apple\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)notify\.windows\.com$/];
 
 type Env = { get(k: string): string | undefined };
@@ -161,6 +169,12 @@ export function cleanItems(raw: unknown, nowMs: number): { items: Item[]; droppe
   return { items, dropped };
 }
 
+/** 推播的 Topic 標頭（不加密）：tag 的 SHA-256 取 base64url 前 22 字，推播服務看不出原本的字 */
+export async function topicOf(tag: string): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode("warmth-topic:" + tag)));
+  return b64u(d).slice(0, 22);
+}
+
 /* ============================================================ */
 export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () => number } = {}) {
   const get = (k: string) => String(env.get(k) ?? "").trim();
@@ -191,6 +205,11 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
   const secret = () => keyFrom("SUPABASE_SECRET_KEYS") || get("SUPABASE_SERVICE_ROLE_KEY");
   const publishable = () => keyFrom("SUPABASE_PUBLISHABLE_KEYS") || get("SUPABASE_ANON_KEY");
   const dbReady = () => !!(base() && secret());
+  /** WARMTH_USERS／PUSH_USERS 有填就只讓名單上的帳號用 */
+  const userOk = (uid: string) => {
+    const l = (get("PUSH_USERS") || get("WARMTH_USERS")).split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+    return !l.length || l.includes(String(uid).toLowerCase());
+  };
 
   /* --- 資料庫（PostgREST，用服務金鑰；資料表開了 RLS 而且沒有任何 policy，瀏覽器碰不到） --- */
   async function db(path: string, init: { method?: string; body?: unknown; prefer?: string } = {}): Promise<{ ok: boolean; status: number; data: any }> {
@@ -270,17 +289,20 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
     let body: Uint8Array;
     try { body = await encrypt(enc.encode(JSON.stringify(msg)), sub.p256dh, sub.auth); } catch (e) { return { ok: false, status: 0, gone: true, text: "訂閱的金鑰壞了：" + String((e as Error).message) }; }
     const headers: Record<string, string> = { "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: String(o.ttl ?? 4 * 3600), Urgency: o.urgency || "normal", Authorization: await vapidHeader(v, sub.endpoint, now()) };
-    const topic = String(o.topic || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32);
-    if (topic) headers.Topic = topic;
+    // Topic 標頭不加密：只送雜湊，同一個 tag 一樣會取代舊的那則，但推播服務看不出是誰、哪個 App
+    if (o.topic) headers.Topic = await topicOf(String(o.topic));
     let r: Response;
     try { r = await fx(sub.endpoint, { method: "POST", headers, body }); } catch (e) { return { ok: false, status: 0, gone: false, text: String((e as Error).message || e) }; }
     const text = r.ok ? "" : (await r.text().catch(() => "")).slice(0, 200);
-    return { ok: r.ok, status: r.status, gone: r.status === 404 || r.status === 410, text };
+    // 404／410＝訂閱沒了；401／403＝這個訂閱不認我們的 VAPID 金鑰（或被推播服務封了），重送也不會好
+    return { ok: r.ok, status: r.status, gone: r.status === 404 || r.status === 410 || r.status === 401 || r.status === 403, text };
   }
   async function afterSend(sub: Sub, r: { ok: boolean; gone: boolean }) {
-    if (r.gone) { await db("warmth_push_subs?id=eq." + q(sub.id), { method: "DELETE" }); return; }
+    const fails = (Number(sub.fail_count) || 0) + 1;
+    if (r.gone || (!r.ok && fails >= MAX_FAILS)) { await db("warmth_push_subs?id=eq." + q(sub.id), { method: "DELETE" }); return; }
     if (r.ok) await db("warmth_push_subs?id=eq." + q(sub.id), { method: "PATCH", body: { last_ok_at: iso(now()), fail_count: 0 } });
-    else await db("warmth_push_subs?id=eq." + q(sub.id), { method: "PATCH", body: { fail_count: (Number(sub.fail_count) || 0) + 1 } });
+    else await db("warmth_push_subs?id=eq." + q(sub.id), { method: "PATCH", body: { fail_count: fails } });
+    sub.fail_count = r.ok ? 0 : fails;
   }
   const wire = (row: { id: string; kind: string; title: string; body: string; url?: string | null; tag?: string | null; due_at?: string }) =>
     ({ v: 1, id: row.id.split(":").pop(), kind: row.kind, title: row.title, body: row.body, url: row.url || "/", tag: row.tag || "", at: row.due_at ? Date.parse(row.due_at) : now() });
@@ -297,8 +319,13 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
     const t = now();
     // 太久沒送出去的就不送了（例如函式停過）：標成取消
     await db("warmth_push_queue?sent_at=is.null&cancelled_at=is.null&due_at=lt." + q(iso(t - LATE_OK)), { method: "PATCH", body: { cancelled_at: iso(t) }, prefer: "return=minimal" });
-    // 先「認領」到點的（把 sent_at 填上，只拿回真的被自己改到的那些），兩個 tick 重疊也不會送兩次
-    const c = await db("warmth_push_queue?sent_at=is.null&cancelled_at=is.null&due_at=lte." + q(iso(t)), { method: "PATCH", body: { sent_at: iso(t) }, prefer: "return=representation" });
+    // 一輪最多送 TICK_MAX 則（每則都要加密簽章，函式有執行時間上限）：先挑最早到點的幾筆 id，
+    // 再「認領」那幾筆（把 sent_at 填上，只拿回真的被自己改到的），兩個 tick 重疊也不會送兩次；沒挑到的下一分鐘再送
+    const pick = await db("warmth_push_queue?sent_at=is.null&cancelled_at=is.null&due_at=lte." + q(iso(t)) + "&select=id&order=due_at.asc&limit=" + TICK_MAX);
+    if (!pick.ok) return { ok: false, error: "db " + pick.status };
+    const ids: string[] = (Array.isArray(pick.data) ? pick.data : []).map((x: any) => String(x.id));
+    if (!ids.length) return { ok: true, due: 0, sent: 0, failed: 0, gone: 0, nosub: 0 };
+    const c = await db("warmth_push_queue?id=in.(" + q(ids.map((x) => '"' + x.replace(/"/g, "") + '"').join(",")) + ")&sent_at=is.null&cancelled_at=is.null", { method: "PATCH", body: { sent_at: iso(t) }, prefer: "return=representation" });
     if (!c.ok) return { ok: false, error: "db " + c.status };
     const rows: any[] = Array.isArray(c.data) ? c.data : [];
     let sent = 0, failed = 0, gone = 0, nosub = 0;
@@ -307,19 +334,20 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
       const key = row.user_id + "|" + (row.device_id || "");
       let subs = subsCache.get(key);
       if (!subs) {
-        const r = await db("warmth_push_subs?user_id=eq." + q(row.user_id) + (row.device_id ? "&device_id=eq." + q(row.device_id) : "") + "&select=id,user_id,device_id,endpoint,p256dh,auth,fail_count");
+        const r = await db("warmth_push_subs?user_id=eq." + q(row.user_id) + (row.device_id ? "&device_id=eq." + q(row.device_id) : "") + "&select=id,user_id,device_id,endpoint,p256dh,auth,fail_count&order=created_at.desc&limit=" + MAX_SUBS);
         subs = r.ok && Array.isArray(r.data) ? r.data : [];
         subsCache.set(key, subs);
       }
       if (!subs.length) { nosub++; continue; }
       for (const s of subs) {
+        if (Number(s.fail_count) >= MAX_FAILS) continue;   // 這一輪已經刪掉了
         const res = await send(s, wire(row), { ttl: row.kind === "message" || row.kind === "nudge" ? 4 * 3600 : 1800, urgency: row.kind === "call" || row.kind === "reminder" ? "high" : "normal", topic: row.tag || "" });
         if (res.ok) sent++; else if (res.gone) gone++; else failed++;
         if (!res.ok) console.error("[push] send", res.status, res.text);
         await afterSend(s, res);
       }
     }
-    return { ok: true, due: rows.length, sent, failed, gone, nosub };
+    return { ok: true, due: rows.length, sent, failed, gone, nosub, more: ids.length >= TICK_MAX };
   }
 
   function route(req: Request): string {
@@ -351,6 +379,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
     if (!dbReady()) return fail(req, 503, "no_db", "推播後端還沒設定好");
     const uid = await userOf(req);
     if (!uid) return fail(req, 401, "auth", "請先登入餘溫");
+    if (r !== "/unsubscribe" && !userOk(uid)) return fail(req, 403, "not_allowed", "這個推播後端只開放給指定的帳號");
     if (limited(uid)) return fail(req, 429, "rate", "太頻繁了，等一下再試");
     const b = await body(req);
     if (!b || typeof b !== "object") return fail(req, 400, "body", "內容看不懂");
@@ -367,7 +396,14 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
       await db("warmth_push_subs?endpoint=eq." + q(endpoint), { method: "DELETE" });   // 同一個推播網址只留一筆（換帳號登入時搬過來）
       const w = await db("warmth_push_subs?on_conflict=user_id,device_id", { method: "POST", body: { user_id: uid, device_id: dev, endpoint, p256dh, auth, ua: String(req.headers.get("user-agent") || "").slice(0, 200), fail_count: 0 }, prefer: "resolution=merge-duplicates,return=minimal" });
       if (!w.ok) return fail(req, 502, "db", "存不進訂閱（" + w.status + "）");
-      return json(req, 200, { ok: true });
+      // 每個帳號最多 MAX_SUBS 台：多的刪最舊的（還沒送的排程一起刪）
+      const all = await db("warmth_push_subs?user_id=eq." + q(uid) + "&select=id,device_id,created_at&order=created_at.desc");
+      const old = (all.ok && Array.isArray(all.data) ? all.data : []).filter((x: any) => x.device_id !== dev).slice(MAX_SUBS - 1);
+      for (const x of old) {
+        await db("warmth_push_queue?user_id=eq." + q(uid) + "&device_id=eq." + q(String(x.device_id)) + "&sent_at=is.null", { method: "DELETE" });
+        await db("warmth_push_subs?id=eq." + q(String(x.id)), { method: "DELETE" });
+      }
+      return json(req, 200, { ok: true, removed: old.length });
     }
     if (r === "/unsubscribe") {
       await db("warmth_push_queue?user_id=eq." + q(uid) + "&device_id=eq." + q(dev) + "&sent_at=is.null", { method: "DELETE" });

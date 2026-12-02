@@ -32,15 +32,21 @@
 // Secrets（全部選填；Supabase 自己會給 SUPABASE_URL 與服務金鑰）
 //   INBOX_ORIGINS        允許哪些網站呼叫（逗號分隔），預設 https://watermelon0307.github.io
 //   INBOX_PER_MIN / INBOX_PER_DAY  每把權杖每分鐘／每天最多送幾次（預設 30／300）
+//   WARMTH_USERS（或 INBOX_USERS）  只讓這些帳號用（Supabase 使用者 id，逗號分隔）。沒填＝任何登入的帳號都能用
+//   INBOX_TOTAL_MB       整個收件匣（所有帳號加起來）還沒拉的圖最多幾 MB（預設 96）
+//
+// 防灌爆（任何人都能註冊帳號）：一張圖 1.5 MB 內、而且要是完整的圖（檔頭檔尾都對）；每個帳號還沒拉的圖合計 16 MB、
+//   全部帳號合計 INBOX_TOTAL_MB；送的次數同時用記憶體與資料庫算（換一台執行個體也算得到）。
 
 const VERSION = 1;
-const MAX_IMAGE = 3 * 1024 * 1024;          // 一張圖最多 3 MB（捷徑先「調整影像大小」就遠小於這個）
+const MAX_IMAGE = 1536 * 1024;              // 一張圖最多 1.5 MB（捷徑先「調整影像大小」到寬 1080～1280 就遠小於這個）
 const MAX_BODY = MAX_IMAGE + 256 * 1024;    // 表單本身的上限
 const MAX_TEXT = 4000;
 const MAX_URL = 2000;
 const MAX_DEVICES = 10;
 const MAX_PENDING = 60;                     // 還沒拉的最多幾件
 const MAX_PENDING_IMAGES = 20;
+const MAX_PENDING_BYTES = 16 * 1024 * 1024; // 每個帳號還沒拉的圖合計
 const PULL_MAX = 8;
 const PULL_BYTES = 12 * 1024 * 1024;        // 一次拉下去的圖（base64）合計上限
 const KINDS = ["image", "url", "text", "message", "event"];
@@ -93,6 +99,22 @@ export function sniff(a: Uint8Array): string {
   const ftyp = String.fromCharCode(a[4], a[5], a[6], a[7]), brand = String.fromCharCode(a[8], a[9], a[10], a[11]);
   if (ftyp === "ftyp" && /^(heic|heix|hevc|heim|heis|mif1|msf1|avif)$/.test(brand)) return "heic";
   return "";
+}
+/** 圖是不是完整的（檔尾也要對）：只有檔頭、後面亂塞的不收 */
+export function whole(a: Uint8Array, mime: string): boolean {
+  const n = a.length;
+  if (mime === "image/jpeg") {                       // 結尾是 FF D9（後面允許幾個 0 補齊）
+    let e = n - 1;
+    while (e > 2 && a[e] === 0 && n - e < 64) e--;
+    return a[e - 1] === 0xff && a[e] === 0xd9;
+  }
+  if (mime === "image/png") {                        // 最後一塊是 IEND
+    for (let i = Math.max(8, n - 16); i <= n - 4; i++) if (a[i] === 0x49 && a[i + 1] === 0x45 && a[i + 2] === 0x4e && a[i + 3] === 0x44) return true;
+    return false;
+  }
+  if (mime === "image/gif") return a[n - 1] === 0x3b;
+  if (mime === "image/webp") { const sz = a[4] | (a[5] << 8) | (a[6] << 16) | (a[7] << 24); return sz + 8 === n || sz + 9 === n; }
+  return false;
 }
 function clip(v: unknown, n: number): string {
   return String(v == null ? "" : v).replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").trim().slice(0, n);
@@ -166,6 +188,11 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
   const secret = () => keyFrom("SUPABASE_SECRET_KEYS") || get("SUPABASE_SERVICE_ROLE_KEY");
   const publishable = () => keyFrom("SUPABASE_PUBLISHABLE_KEYS") || get("SUPABASE_ANON_KEY");
   const dbReady = () => !!(base() && secret());
+  /** WARMTH_USERS／INBOX_USERS 有填就只讓名單上的帳號用 */
+  const userOk = (uid: string) => {
+    const l = (get("INBOX_USERS") || get("WARMTH_USERS")).split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+    return !l.length || l.includes(String(uid).toLowerCase());
+  };
 
   /* --- 資料庫（PostgREST，用服務金鑰；資料表開了 RLS 而且沒有任何 policy，瀏覽器碰不到） --- */
   async function db(path: string, init: { method?: string; body?: unknown; prefer?: string } = {}): Promise<{ ok: boolean; status: number; data: any }> {
@@ -228,6 +255,16 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
     if (usage.size > 2000) usage.clear();
     return "";
   }
+  /** 資料庫裡這把權杖最近送了幾件（記憶體的計數在換執行個體、重啟時會歸零，這個不會） */
+  async function tokenLimitedDb(id: string): Promise<string> {
+    const perMin = Number(get("INBOX_PER_MIN")) || 30, perDay = Number(get("INBOX_PER_DAY")) || 300;
+    const t = now();
+    const m = await db("warmth_inbox_items?device_id=eq." + q(id) + "&created_at=gt." + q(iso(t - 60_000)) + "&select=id&limit=" + (perMin + 1));
+    if (m.ok && Array.isArray(m.data) && m.data.length >= perMin) return "送得太快了，等一分鐘再試";
+    const d = await db("warmth_inbox_items?device_id=eq." + q(id) + "&created_at=gt." + q(iso(t - 864e5)) + "&select=id&limit=" + (perDay + 1));
+    if (d.ok && Array.isArray(d.data) && d.data.length >= perDay) return "今天送太多次了，明天再試";
+    return "";
+  }
   function userLimited(uid: string, perMin = 60) {
     const t = now(), a = (userRate.get(uid) || []).filter((x) => t - x < 60_000);
     if (a.length >= perMin) return true;
@@ -259,7 +296,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
   /** 捷徑送來的東西 → 欄位（表單、JSON、純文字都收）；圖片回 bytes */
   async function parseIn(req: Request): Promise<{ f: Record<string, string>; img: Uint8Array | null; imgType: string } | { error: string; status: number }> {
     const raw = await readBody(req, MAX_BODY);
-    if (!raw) return { error: "太大了（圖要小於 3 MB）：在捷徑裡先加「調整影像大小」，寬度 1080", status: 413 };
+    if (!raw) return { error: "太大了（圖要小於 1.5 MB）：在捷徑裡先加「調整影像大小」，寬度 1080", status: 413 };
     const ct = String(req.headers.get("content-type") || "").toLowerCase();
     const f: Record<string, string> = {};
     let img: Uint8Array | null = null, imgType = "";
@@ -319,6 +356,9 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
         id: qid, user_id: uid, device_id: null, kind: "nudge", title: "餘溫", body, url: String(rule.url || "/"), tag: "nudge-" + app,
         due_at: iso(t + Number(rule.afterMin) * 60_000), sent_at: null, cancelled_at: null } });
       if (!w.ok) return { message: noTable(w) ? "記下了，但推播還沒設定好（要先執行 push.sql），到時候不會跳通知" : "記下了，但提醒沒有排進去（" + w.status + "）" };
+      // 這個帳號沒有任何一台開了通知：照實說，到點也不會跳
+      const subs = await db("warmth_push_subs?user_id=eq." + q(uid) + "&select=id&limit=1");
+      if (subs.ok && Array.isArray(subs.data) && !subs.data.length) return { message: "記下了，但妳還沒有一台裝置打開餘溫的通知，到時候不會跳：到餘溫「這台手機」打開通知" };
       return { message: rule.afterMin + " 分鐘後 " + who + " 會提醒妳" };
     }
     // app.close：取消還沒送的提醒，記一筆用了多久（給 TA 知道，不貼進聊天）
@@ -337,7 +377,8 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
     const dev = await deviceOf(req);
     if (dev === "db") return fail(req, 503, "db", "收件匣還沒架好：到 Supabase 的 SQL Editor 執行 inbox.sql");
     if (!dev) return fail(req, 401, "token", "權杖不對或已經撤銷：到餘溫的「捷徑與收件匣」重新產生一把，貼進捷徑");
-    const why = tokenLimited(dev.id);
+    if (!userOk(dev.user_id)) return fail(req, 403, "not_allowed", "這個收件匣只開放給指定的帳號");
+    const why = tokenLimited(dev.id) || await tokenLimitedDb(dev.id);
     if (why) return fail(req, 429, "rate", why);
     const p = await parseIn(req);
     if ("error" in p) return fail(req, p.status, "body", p.error);
@@ -359,10 +400,11 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
       msg = r.message;
     } else if (kind === "image") {
       if (!p.img || !p.img.length) return fail(req, 400, "file", "沒有收到圖片：捷徑「取得 URL 內容」的表單要有一欄 file，類型選「檔案」");
-      if (p.img.length > MAX_IMAGE) return fail(req, 413, "too_big", "圖片太大了（要小於 3 MB）：在捷徑裡先加「調整影像大小」，寬度 1080");
+      if (p.img.length > MAX_IMAGE) return fail(req, 413, "too_big", "圖片太大了（要小於 1.5 MB）：在捷徑裡先加「調整影像大小」，寬度 1080");
       const mime = sniff(p.img);
       if (mime === "heic") return fail(req, 415, "heic", "這張是 HEIC：在捷徑裡先加「轉換影像」→ JPEG 再送");
       if (!mime) return fail(req, 415, "not_image", "這不是圖片（只收 JPEG、PNG、WebP、GIF）");
+      if (!whole(p.img, mime)) return fail(req, 415, "broken", "這張圖不完整（可能沒傳完），再送一次");
       row.mime = mime; row.image_b64 = b64(p.img); row.bytes = p.img.length;
       row.text = clip(f.text, MAX_TEXT) || null; row.app = appId(f.app) || null;
     } else if (kind === "url") {
@@ -383,11 +425,19 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
       row.text = t; row.app = appId(f.app) || null;
     }
     // 收件匣上限：太多沒拉的就先不收
-    const pend = await db("warmth_inbox_items?user_id=eq." + q(dev.user_id) + "&select=kind&limit=" + (MAX_PENDING + 1));
+    const pend = await db("warmth_inbox_items?user_id=eq." + q(dev.user_id) + "&select=kind,bytes&limit=" + (MAX_PENDING + 1));
     if (!pend.ok) return fail(req, 503, "db", noTable(pend) ? "收件匣還沒架好：到 Supabase 的 SQL Editor 執行 inbox.sql" : "收件匣暫時存不進去，等一下再試");
     const list: Row[] = Array.isArray(pend.data) ? pend.data : [];
     if (list.length >= MAX_PENDING) return fail(req, 429, "full", "收件匣滿了（" + MAX_PENDING + " 件），先打開餘溫讓 TA 收一收");
     if (kind === "image" && list.filter((x) => x.kind === "image").length >= MAX_PENDING_IMAGES) return fail(req, 429, "full", "收件匣裡的圖滿了（" + MAX_PENDING_IMAGES + " 張），先打開餘溫讓 TA 看一看");
+    if (kind === "image") {
+      const mine = list.reduce((n, x) => n + (Number(x.bytes) || 0), 0);
+      if (mine + Number(row.bytes) > MAX_PENDING_BYTES) return fail(req, 429, "full", "收件匣裡的圖太多了，先打開餘溫讓 TA 看一看");
+      // 全部帳號加起來的上限（資料庫免費方案只有 500 MB，滿了整個專案會變唯讀）；inbox.sql 舊版沒有這個函式就略過
+      const tot = await db("rpc/warmth_inbox_bytes", { method: "POST", body: {} });
+      const cap = (Number(get("INBOX_TOTAL_MB")) || 96) * 1024 * 1024;
+      if (tot.ok && Number(tot.data) + Number(row.bytes) > cap) return fail(req, 507, "server_full", "收件匣的空間暫時滿了，等她打開餘溫收一收再送");
+    }
     const w = await db("warmth_inbox_items", { method: "POST", body: row, prefer: "return=minimal" });
     if (!w.ok) return fail(req, 502, "db", "沒有存進去（" + w.status + "），等一下再試");
     await db("warmth_inbox_devices?id=eq." + q(dev.id), { method: "PATCH", body: { last_used_at: iso(now()) }, prefer: "return=minimal" });
@@ -470,6 +520,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
         return json(req, 200, { ok: true, devices: (Array.isArray(l.data) ? l.data : []).map((d: Row) => ({ id: d.id, label: d.label, createdAt: Date.parse(d.created_at) || 0, lastUsedAt: d.last_used_at ? Date.parse(d.last_used_at) : 0 })) });
       }
       if (!seg[1] && req.method === "POST") {
+        if (!userOk(uid)) return fail(req, 403, "not_allowed", "這個收件匣只開放給指定的帳號");
         const b = (await jbody(req)) || {};
         const label = clip(b.label, 40) || "iPhone";
         const l = await db("warmth_inbox_devices?user_id=eq." + q(uid) + "&select=id&limit=" + (MAX_DEVICES + 1));
