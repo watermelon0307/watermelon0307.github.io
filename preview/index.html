@@ -485,7 +485,7 @@ setBlind(k,on){const s=ywMem.get(k);on?s.ni=Date.now():delete s.ni;delete s.n4;y
 bump(k){const s=ywMem.get(k),now=Date.now();s.n4=(s.n4||[]).filter(t=>now-t<6e5);s.n4.push(now);if(s.n4.length>=2)return this.setBlind(k,1),1;ywMem.put(s);return 0},
 why(m){m=String(m||"");return/safety|content[ _-]?(policy|filter|management)|moderation|prohibited|inappropriate|violat|sexual|harmful|審核|安全|違規|违规|敏感/i.test(m)?"safety":/too large|exceed|maximum|dimension|could not process|invalid image|corrupt|decode|unsupported image format|image format/i.test(m)?"bad":/image|vision|multi-?modal|圖片|图片|圖像|图像|視覺|视觉/i.test(m)?"cap":"other"},
 src:new Map,ctx:null,no:null,
-sig(d){return d.length+":"+d.slice(0,48)+d.slice(-48)},
+sig(d){const h=d.length>>1;return d.length+":"+d.slice(0,48)+d.slice(h,h+64)+d.slice(-48)},
 seen(d,u,c){c&&(this.ctx=c);this.src.set(this.sig(d),u);this.src.size>80&&this.src.delete(this.src.keys().next().value)},
 list(){if(!this.no){this.no=new Set;try{for(const u of JSON.parse(globalThis.localStorage?.getItem("warmth.noimg")||"[]"))typeof u=="string"&&this.no.add(u)}catch{}}return this.no},
 has(u){return this.list().has(u)},

@@ -687,6 +687,10 @@
   document.addEventListener('change', function (e) {
     if (e.target && e.target.id === 'ed-vis' && ed) { ed.vis = { on: !!e.target.checked, by: 'user' }; paintVis(); }
   });
+  // 打模型名稱時，「看得懂圖片」跟著猜（還沒實測、也沒自己切過才會跟）
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.id === 'ed-model' && ed && ed.vis && ed.vis.by === 'guess') { ed.vis.on = VISION_RE.test(e.target.value || ''); paintVis(); }
+  });
   // 讀字「什麼時候讀」：單選；方向鍵移動（radiogroup 的慣例）
   function setWhen(v, focus) {
     var OCw = window.WarmthOCR;
