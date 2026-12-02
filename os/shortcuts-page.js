@@ -161,7 +161,7 @@
           '<button type="button" class="go' + (c ? ' bad' : '') + '" data-rv="' + esc(d.id) + '">' + (c ? '確定撤銷' : '撤銷') + '</button></li>';
       }).join('') + '</ul>';
     } else if (S.devErr) h += '<p class="sc-empty">' + esc(S.devErr) + '</p>';
-    else if (S.devs) h += '<p class="sc-empty">還沒有權杖。每台要用捷徑的裝置產生一把（iPhone、iPad 各一把）。</p>';
+    else if (S.devs) h += '<p class="sc-empty">還沒有權杖。' + (S.info && S.info.os === 'ios' ? '每台要用捷徑的裝置產生一把（iPhone、iPad 各一把）。' : '') + '</p>';
     var dis = !(st.ready && st.loggedIn) || S.busy;
     var def = S.info && S.info.device === 'tablet' ? '我的 iPad' : S.info && S.info.os === 'ios' ? '我的 iPhone' : '我的手機';
     h += '<div class="sc-new"><label class="lb" for="scLabel">新的權杖叫什麼</label><div class="sc-row"><input id="scLabel" maxlength="40" value="' + esc(def) + '" autocomplete="off"' + (dis ? ' disabled' : '') + '><button type="button" class="btn p" data-act="newtoken"' + (dis ? ' disabled' : '') + '>產生權杖</button></div></div>';
@@ -236,7 +236,7 @@
       h += sec(pad ? '在 iPad 上建捷徑' : '在 iPhone 上建捷徑', 'sc-rcs', 'SHORTCUTS');
       h += '<p class="sc-lead">照著一步一步做，每個捷徑只要建一次。動作名稱是 iOS 繁體中文介面上的字，括號裡是英文介面的名字。</p>';
       h += RECIPES.map(function (r) { return recipeHTML(r, pad); }).join('');
-      h += '<p class="sc-fine pad">沒有現成的 iCloud 連結可以一鍵加入：捷徑裡要放妳自己的權杖，做成公開連結等於把權杖交給每個拿到連結的人。照步驟建一次就好；同一個 Apple ID 的' + (pad ? ' iPhone' : ' iPad') + '會透過 iCloud 自動同步這些捷徑（自動化不會同步，要在那台再建一次）。</p>';
+      h += '<p class="sc-fine pad">沒有現成的 iCloud 連結可以一鍵加入：捷徑裡要放妳自己的權杖，做成公開連結等於把權杖交給每個拿到連結的人。照步驟建一次就好；同一個 Apple ID 的' + (pad ? ' iPhone ' : ' iPad ') + '會透過 iCloud 自動同步這些捷徑（自動化不會同步，要在那台再建一次）。</p>';
       h += watchHTML(pad);
     } else if (info.os === 'ios' && info.native) {
       h += '<p class="sc-lead">App 版的「捷徑」裡已經有「問 TA」「把畫面給 TA 看」，分享選單有「給 TA 看」，不用自己建。收件匣留給還在用網頁版的裝置。</p>';

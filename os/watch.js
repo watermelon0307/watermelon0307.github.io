@@ -167,8 +167,9 @@
     var t = String(raw || '').replace(found, ' '), by = '', m;
     if ((m = t.match(/【([^【】]{1,40}?)的作品】/))) { by = m[1]; t = t.replace(m[0], ' '); }
     if ((m = t.match(/【([^【】]+?)\s+-\s+([^【】|｜]+?)\s*[|｜]\s*小[红紅]书[^【】]*】/))) { t = m[1]; by = by || m[2]; }
-    t = t.replace(/(复制|複製)(此|本条|本條)?(链接|鏈接|連結|信息|訊息)[\s\S]*$/, '')
-      .replace(/打[开開]\s*(Dou音|抖音|【?小[红紅]书】?)[\s\S]*$/i, '')
+    t = t.replace(/(复制|複製)(此|本条|本條)(链接|鏈接|連結|信息|訊息)[\s\S]*$/, '')
+      .replace(/[，,]?\s*打[开開]\s*(Dou音|抖音)\s*搜索[\s\S]*$/i, '')
+      .replace(/(复制|複製)?\s*打[开開]\s*(Dou音|抖音|【?小[红紅]书】?)\s*(App)?[，,]?\s*(看看)?/gi, ' ')
       .replace(/^\s*\d+(\.\d+)?\s+/, '').replace(/[A-Za-z0-9]{2,6}:\/\s*/g, ' ').replace(/\b\d{2}\/\d{2}\b/g, ' ').replace(/\b[\w]+@[\w]+\.[\w]+\b/g, ' ')
       .replace(/^[\s【】「」\-|｜,，。:：]+|[\s【】「」\-|｜,，。:：]+$/g, '').replace(/\s+/g, ' ').trim();
     if (t.length > 60) t = t.slice(0, 60) + '…';
@@ -416,7 +417,7 @@
     h += '<button type="button" class="wt-what" data-w="what" aria-expanded="false" aria-controls="wtwhat">' + nm + ' 看得到什麼' + svg(IC.chev) + '</button>' +
       '<div class="wt-fold" id="wtwhat"><p class="wt-note">片名、播到哪、你說的話；有字幕檔還讀得到台詞。YouTube 和 B 站的畫面看不到；手機裡的影片，開口前會先看一眼畫面（AI 模型要會看圖）。</p></div>';
     if (S.mock) h += '<p class="wt-note demo">示範模式：還沒設定 AI，' + nm + ' 的話會比較簡單。</p>';
-    if (IOS) h += '<p class="wt-note">' + (PAD ? 'iPad 可以分割畫面：一邊開抖音、小紅書，一邊開這裡；看的時候用捷徑截圖送進收件匣，' + nm + ' 就看得到、說一句。' : '抖音、小紅書按「分享 →複製連結」貼上來；看的時候用捷徑截圖送進收件匣，回來 ' + nm + ' 就看得到。') + '<button type="button" class="wt-link" data-w="shortcuts">捷徑怎麼建</button></p>';
+    if (IOS) h += '<div class="wt-ios"><p class="wt-note">' + (PAD ? 'iPad 可以分割畫面：一邊開抖音、小紅書，一邊開這裡。看的時候用捷徑截圖，' + nm + ' 就看得到、說一句。' : '抖音、小紅書按「分享」→「複製連結」貼上來。看的時候用捷徑截圖，回來 ' + nm + ' 就看得到。') + '</p><button type="button" class="wt-link" data-w="shortcuts">捷徑怎麼建</button></div>';
     var hs = hist();
     if (hs.length) h += '<div class="wt-hist"><h3>Recently</h3>' + hs.map(function (x, i) { return '<button type="button" class="wt-hi" data-w="again" data-i="' + i + '"><span class="th" style="' + (x.thumb ? 'background-image:url(' + esc(x.thumb) + ')' : '') + '">' + (x.thumb ? '' : svg(IC.play)) + '</span><span><b>' + esc(x.title || x.url || '影片') + '</b><small>和 ' + esc(x.who || '') + '，' + new Date(x.at).toLocaleDateString() + '</small></span></button>'; }).join('') + '</div>';
     h += '</div>';
@@ -539,7 +540,8 @@
         : '在' + site + '打開來看，這邊照樣聊。';
       h = '<div class="wt-comp"><b>' + esc(why) + '</b><p>' + how + (bili && src.sub === 'short' ? '想放進來播，改貼 bilibili.com/video/BV… 的完整網址。' : '') + '</p><div class="acts">' +
         '<a class="wt-open" href="' + esc(src.url) + '" target="_blank" rel="noopener noreferrer" data-w="open">' + svg(IC.ext) + '在' + site + '打開</a>' +
-        ((bili && src.embed) || src.kind === 'yt' ? '<button type="button" class="wt-link" data-w="embed">放回這裡播</button>' : '') + '</div></div>';
+        ((bili && src.embed) || src.kind === 'yt' ? '<button type="button" class="wt-link" data-w="embed">放回這裡播</button>' : '') +
+        (S.nw ? '<button type="button" class="wt-link" data-w="nwatch" aria-pressed="' + !!R.extLive + '">' + (R.extLive ? '停止分享畫面' : '讓 ' + esc(S.ch.name) + ' 看著畫面') + '</button>' : '') + '</div></div>';
     } else if (src.kind === 'yt') {
       h = ph + '<iframe id="wtfr" src="https://www.youtube-nocookie.com/embed/' + esc(src.id) + '?enablejsapi=1&playsinline=1&rel=0' + (R.t > 1 ? '&start=' + Math.floor(R.t) : src.start ? '&start=' + src.start : '') + '&origin=' + encodeURIComponent(location.origin) +
         '" title="' + esc(R.title) + '" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
@@ -1485,6 +1487,7 @@
     else if (a === 'send') sendText();
     else if (a === 'shot') shot();
     else if (a === 'shortcuts') { try { W.go('Shortcuts.html'); } catch (e) { /* 略過 */ } }
+    else if (a === 'nwatch') nativeWatch();
     else if (a === 'mic') mic();
     else if (a === 'tobottom') scrollFeed(true);
     else if (a === 'who') pickChar();
@@ -1568,7 +1571,7 @@
     if (d.type === 'frame' && d.image) { if (R) R.ext = { data: d.image, at: d.at || Date.now(), used: false }; return; }
     if (d.type === 'frames' && Array.isArray(d.frames) && d.frames.length) { var f = d.frames[d.frames.length - 1]; if (R && f && f.image) extShot(f.image, '（一起看的時候截到的畫面）'); return; }
     if (d.type === 'line' && d.text && R) { sysLine((S.ch ? S.ch.name : 'TA') + '：' + String(d.text).slice(0, 200)); return; }
-    if (d.type === 'state' && R) { R.extLive = !!d.running; sysLine(d.running ? '手機開始分享畫面了，' + S.ch.name + ' 會隔一陣子看一眼' : '手機停止分享畫面了'); }
+    if (d.type === 'state' && R) { R.extLive = !!d.running; sysLine(d.running ? '手機開始分享畫面了，' + S.ch.name + ' 會隔一陣子看一眼' : '手機停止分享畫面了'); if (R.comp) renderScreen(); }
   }
   // App 版正在分享畫面時（或這一頁在背景），TA 的話用小泡泡浮在別的 App 上（Android；開關在「這台手機」）
   function overlayLine(t) {
@@ -1577,9 +1580,25 @@
     try { DEV.overlay.show({ text: String(t).slice(0, 140), name: S.ch.name, avatar: av(S.ch), ttlSec: 12 }); } catch (e) { /* 略過 */ }
   }
   function extOn() {
+    nwCheck();
     if (DEV && DEV.on) { extUn.push(DEV.on('share', onShare)); extUn.push(DEV.on('watch', onWatch)); }
     if (IBX) { extUn.push(IBX.claim(extTake)); IBX.watching(true); }
     if (DEV && DEV.share && DEV.share.pending) setTimeout(function () { DEV.share.pending().then(function (r) { if (r && r.ok && r.items && r.items.length) r.items.forEach(onShare); }); }, 1200);
+  }
+  // App 版（Android 螢幕錄製、iPhone 螢幕廣播）：陪看時讓 TA 隔一陣子看一眼畫面。網頁版沒有這個按鈕（做不到）
+  function nwCheck() {
+    S.nw = false;
+    if (!DEV || !/-native$/.test(DEV.platform || '')) return;
+    DEV.capability('screen.watch').then(function (c) { S.nw = !!(c && (c.level === 'yes' || c.level === 'setup')); if (S.room && S.room.comp) renderScreen(); }).catch(function () { /* 略過 */ });
+  }
+  function nativeWatch() {
+    var R = S.room; if (!R || !DEV) return;
+    if (R.extLive) { DEV.screen.watch.stop().then(function () { if (S.room === R) { R.extLive = false; renderScreen(); } }); return; }
+    DEV.screen.watch.start({ intervalSec: 20, characterId: S.ch.id }).then(function (r) {
+      if (r && r.ok) return;
+      toast((r && r.text) || '沒有開始');
+      if (r && r.code === 'off') setTimeout(function () { try { W.go('Device.html'); } catch (e) { /* 略過 */ } }, 1600);
+    });
   }
   var extOffDone = false;
   function extOff() { if (extOffDone) return; extOffDone = true; extUn.forEach(function (f) { try { f(); } catch (e) { /* 略過 */ } }); extUn = []; if (IBX) IBX.watching(false); }
@@ -1595,7 +1614,7 @@
     if (!c) { view.innerHTML = '<div class="wt-setup"><p class="wt-note">還沒有角色。先去角色庫認識一位吧。</p></div>'; return; }
     setChar(c);
   });
-  window.addEventListener('pagehide', function () { unmark(S.room); stopRoom(); extOff(); });
+  window.addEventListener('pagehide', function () { if (S.room && S.room.extLive && DEV) { try { DEV.screen.watch.stop(); } catch (e) { /* 略過 */ } } unmark(S.room); stopRoom(); extOff(); });
   extOn();
   // 一起看的時候，TA 的回覆就在畫面上，不用再跳通知
   window.__wosViewingConv = function () { return S.room && S.conv ? S.conv.id : null; };

@@ -75,6 +75,9 @@
 .wt-note { margin: 0 2px; font-size: 11.5px; line-height: 1.8; color: var(--dim); }
 .wt-fold .wt-note { text-align: center; text-wrap: pretty; }
 .wt-note.demo { margin-top: 2px; text-align: center; }
+.wt-ios { display: flex; align-items: center; gap: 12px; margin: 2px 2px 0; }
+.wt-ios .wt-note { flex: 1; min-width: 0; margin: 0; text-wrap: pretty; }
+.wt-ios .wt-link { flex: none; }
 .wt-hist { margin-top: 26px; }
 .wt-hist h3 { margin: 0 0 10px; font: 400 18px var(--latin); font-style: italic; color: var(--sub); }
 .wt-hi { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; margin-bottom: 8px; border-radius: 16px; text-align: left; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }

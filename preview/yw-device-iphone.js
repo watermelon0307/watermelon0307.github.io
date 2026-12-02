@@ -65,7 +65,7 @@
   }
   var srvCache = null, srvWait = null;
   function server(fresh) {
-    if (!fresh && srvCache && now() - srvCache.at < 5 * 60000) return Promise.resolve(srvCache);
+    if (!fresh && srvCache && now() - srvCache.at < (srvCache.offline ? 60000 : 5 * 60000)) return Promise.resolve(srvCache);
     if (srvWait) return srvWait;
     if (!fnURL()) return Promise.resolve({ ready: false, why: "沒有設定 Supabase", at: now() });
     srvWait = Promise.resolve().then(function () {
@@ -75,7 +75,7 @@
       return r.json().then(function (j) { return { ready: !!(j && j.ready), why: (j && j.why) || "" }; });
     }).catch(function () { return { ready: false, why: "連不到收件匣", offline: true }; }).then(function (x) {
       srvWait = null; x.at = now();
-      if (!x.offline) srvCache = x;
+      srvCache = x;                                  // 連不到的也記一分鐘，不要每次讀能力表都再打一次
       return x;
     });
     return srvWait;
@@ -214,6 +214,7 @@
   /* ---------- 能力表 ---------- */
   function caps(info, ctx) {
     var t = {};
+    if (fnURL() && !loggedIn()) return { inbox: { level: "setup", how: "登入餘溫，替這台裝置產生一把權杖", needs: ["login"], note: "" } };
     return server(false).then(function (s) {
       var on = ctx.enabled("inbox");
       if (!fnURL()) t.inbox = { level: "no", how: "", needs: [], note: "這個版本沒有設定 Supabase" };
