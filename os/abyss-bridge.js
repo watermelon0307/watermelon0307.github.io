@@ -239,7 +239,7 @@
       var chars = Array.isArray(r[1]) ? r[1] : [], c = chars[0] || null;
       real.pill = d ? (d.name || 'AI') + ' · ' + (d.model || '') : '尚未連結 AI';
       real.name = c ? c.name : (d ? 'AI 陪伴' : '尚未連結 AI');
-      real.sub = d ? 'TA 在月光下等你說話' : '在「設定 → AI 與語音」連結你的 AI';
+      real.sub = d ? 'TA 在月光下等你說話' : '在「設定 → AI 服務」連結你的 AI';
       real.avatar = c && typeof c.avatar === 'string' && /^(https?:|data:image\/|blob:|\/)/.test(c.avatar) ? c.avatar : '';
       apply();
     });

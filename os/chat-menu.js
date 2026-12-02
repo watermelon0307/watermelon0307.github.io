@@ -419,7 +419,7 @@
         var me = sheet, name = (TL.filter(function (l) { return l[0] === target; })[0] || TL[0])[1];
         if (sub && target === 'zh-Hant') { result = String(sub); me.querySelector('.xm-tr').textContent = result; return; }   // 已經有中文字幕：不用再花一次翻譯
         noAI().then(function (mock) {
-          if (mock) { if (sheet === me) me.querySelector('.xm-tr').innerHTML = '<span class="xm-wait">翻譯要用 AI。目前還沒設定 AI，到「設定 → AI 與語音」設好就能翻譯。</span>'; return; }
+          if (mock) { if (sheet === me) me.querySelector('.xm-tr').innerHTML = '<span class="xm-wait">翻譯要用 AI。目前還沒設定 AI，到「設定 → AI 服務」設好就能翻譯。</span>'; return; }
           return api('/api/ai/design', { body: { system: '你是專業翻譯。把使用者給的聊天訊息翻譯成' + name + '，保留語氣、表情符號與口語感。只輸出譯文，不要解釋，不要加引號。', prompt: txt.slice(0, 2000), maxTokens: 900 } }).then(function (r) {
             result = String(r && r.text || '').trim();
             if (sheet === me) me.querySelector('.xm-tr').textContent = result || '（沒有翻出來，再試一次）';
@@ -446,7 +446,7 @@
     var bannerOff = false; try { bannerOff = sessionStorage.getItem('xm.banner.off') === '1'; } catch (e) { bannerOff = false; }
     banner.addEventListener('click', function (e) {
       var b = e.target.closest('[data-ban]'); if (!b) return;
-      if (b.getAttribute('data-ban') === 'go') { try { W.go('AI.html'); } catch (er) { flash('到「設定 → AI 與語音」設定'); } }
+      if (b.getAttribute('data-ban') === 'go') { try { W.go('AI.html'); } catch (er) { flash('到「設定 → AI 服務」設定'); } }
       else { bannerOff = true; banner.hidden = true; try { sessionStorage.setItem('xm.banner.off', '1'); } catch (er) { /* 略過 */ } }
     });
     function checkBanner() {
@@ -491,7 +491,7 @@
             '<div class="xm-sec">回覆風格</div>' + chips('mode', MODES, draft.mode) +
             '<div class="xm-sec">TA 用哪個模型</div>' +
             (list.length ? '<label class="xm-fld"><select data-in="prov">' + [['', '跟著預設（' + ((list.filter(function (x) { return x.id === pr.defaultId; })[0] || {}).name || '預設') + '）']].concat(list.map(function (x) { return [x.id, (x.name || 'AI') + ' · ' + (x.model || '')]; })).map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === draft.prov ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>'
-              : '<p class="xm-wait">還沒有設定任何 AI。到「設定 → AI 與語音」新增後就能讓 TA 用指定的模型。</p>') +
+              : '<p class="xm-wait">還沒有設定任何 AI。到「設定 → AI 服務」新增後就能讓 TA 用指定的模型。</p>') +
             '<div class="xm-sec">記得多少對話<em>越多越懂上下文，也越花用量</em></div>' + chips('ctx', CTX, draft.ctx) +
             '<div class="xm-sec">主動找你<em>可隨時改；深夜與你說晚安後不會打擾</em></div>' + chips('pro', PRO, draft.pro) +
             '<div class="xm-sec">說話語言<em>' + (draft.nl === 'zh' ? '用中文跟你聊' : '只說' + NLN[draft.nl][0] + '，畫面附中文字幕') + '</em></div>' + chips('nl', NLS, draft.nl) +

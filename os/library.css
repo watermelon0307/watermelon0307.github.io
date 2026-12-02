@@ -94,7 +94,12 @@
 .lb-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .lb-pills span { height: 26px; padding: 0 10px; border-radius: 13px; font-size: 12px; line-height: 26px; color: var(--sub); background: rgba(255, 255, 255, .05); }
 .lb-pills.no span { color: #C99AA8; background: rgba(201, 154, 168, .08); }
-.lb-bub { display: inline-block; max-width: 86%; padding: 10px 14px; border-radius: 18px 18px 18px 6px; background: rgba(255, 255, 255, .07); font-size: 14px; line-height: 1.7; white-space: pre-line; }
+.lb-bub { display: inline-block; max-width: 86%; padding: 10px 14px; border-radius: 18px 18px 18px 6px; background: rgba(255, 255, 255, .07); font-size: 14px; line-height: 1.7; white-space: pre-line; text-wrap: pretty; }
+/* 角色自己的說法（趣味說法＝真正的名詞） */
+.lb-lex { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+.lb-lex div { display: flex; flex-direction: column; gap: 1px; padding: 8px 11px; border-radius: 12px; background: rgba(255, 255, 255, .045); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .08); }
+.lb-lex dt { font-size: 13.5px; color: #E4E8F2; }
+.lb-lex dd { margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--sub); }
 .lb-circle { display: flex; flex-direction: column; gap: 8px; }
 .lb-person { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 14px; background: rgba(255, 255, 255, .03); text-align: left; width: 100%; }
 .lb-person img { width: 34px; height: 34px; border-radius: 11px; object-fit: cover; }

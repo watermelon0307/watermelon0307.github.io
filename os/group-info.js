@@ -160,7 +160,7 @@
     });
   }
   function distill() {
-    if (S.mock) { G.toast('整理群組記憶要用 AI，先到「設定 → AI 與語音」設定'); return; }
+    if (S.mock) { G.toast('整理群組記憶要用 AI，先到「設定 → AI 服務」設定'); return; }
     var c = g(), lines = S.msgs.filter(function (m) { return m.kind === 'text' || m.kind === 'voice'; }).slice(-70).map(function (m) { return (m.sender === 'user' ? '群主' : G.realName(m.sender)) + '：' + String(m.content).slice(0, 160); }).join('\n');
     if (!lines) { G.toast('還沒有可以整理的聊天'); return; }
     G.toast('整理中…');

@@ -1495,7 +1495,7 @@
   function sttCloud() { try { var Y = (window.top && window.top.YWSTT) || (window.parent && window.parent.YWSTT); return Y && Y.use() ? Y : null; } catch (e) { return null; } }
   function micHint(code) {
     var h = null; try { var T = window.top || window.parent; h = T && T.YWVoiceHint ? T.YWVoiceHint(code) : null; } catch (e) { h = null; }
-    return h ? h.title + '：' + h.body : ({ 'not-allowed': '麥克風沒有開放權限，請到瀏覽器或系統設定允許', 'service-not-allowed': '麥克風沒有開放權限，請到瀏覽器或系統設定允許', 'audio-capture': '找不到麥克風', network: '語音辨識連不上', unsupported: '這個瀏覽器不支援語音辨識', insecure: '要在 https 底下才能用麥克風' }[code] || '語音輸入無法使用');
+    return h ? h.title + '：' + h.body : ({ 'not-allowed': '麥克風沒有開放權限，請到瀏覽器或系統設定允許', 'service-not-allowed': '麥克風沒有開放權限，請到瀏覽器或系統設定允許', 'audio-capture': '找不到麥克風', network: '聽寫連不上', unsupported: '這個瀏覽器不能聽寫', insecure: '要在 https 底下才能用麥克風' }[code] || '語音輸入無法使用');
   }
   // 名字提示：這一局其他玩家的名字（辨識比較不會把名字聽錯）。她自己的座位（名字是「你」）和代名詞不帶，免得占名額又讓辨識偏向「你」
   function micNames() {
@@ -1579,7 +1579,7 @@
     if (MIC.mode === 'on' && (MIC.rec || MIC.stop)) { micPaint(); return; }
     if (!window.isSecureContext) { toast(micHint('insecure'), 3800); return; }
     var Y = sttCloud();
-    if (!Y && !SR) { toast(micHint('unsupported') + ' 可以到「設定 → 語音」改用雲端辨識，或直接打字。', 4400); return; }
+    if (!Y && !SR) { toast(micHint('unsupported') + ' 可以到「設定 → 聲音與通話 → 麥克風與聽寫」改用雲端聽寫，或直接打字。', 4400); return; }
     micStop(); MIC.mode = 'on'; MIC.fail = 0; MIC.pend = 0;
     var gen = MIC.gen;
     if (el && document.activeElement === el) el.blur();          // 收起鍵盤

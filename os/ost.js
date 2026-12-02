@@ -86,7 +86,7 @@
     ['Notes', '備忘錄', 'sys', I.notes, '#FFEC9E', '#FFB46B', 'afternoon-tea'],
     ['Photos', '相簿', 'sys', I.photos, '#FFE9A8', '#FF9FCF', 'dusty-memory'],
     ['Music', '音樂', 'sys', I.music, '#C9B8FF', '#FF9AD5', 'none'],
-    ['AI', 'AI 與語音', 'sys', I.ai, '#9FB4FF', '#5A6BD8', 'none'],
+    ['AI', 'AI 服務', 'sys', I.ai, '#9FB4FF', '#5A6BD8', 'none'],
     ['Camera', '相機', 'sys', I.camera, '#E4EEFF', '#8FBEFF', 'none'],
     ['Main', '聊天', 'chat', I.chat, '#8FD3FF', '#A68FFF', 'weightless-blue'],
     ['Messages', '短信', 'chat', I.sms, '#9BFFD6', '#2FD39A', 'cool-blue'],

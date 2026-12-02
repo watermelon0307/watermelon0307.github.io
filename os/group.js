@@ -494,7 +494,7 @@
     var go = function (to) {
       var box = $('.g-trres'); if (!box) return;
       $$('[data-sx="to"]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === to)); });
-      if (S.mock) { box.innerHTML = '<span class="g-hint">翻譯要用 AI。到「設定 → AI 與語音」設好就能翻譯。</span>'; return; }
+      if (S.mock) { box.innerHTML = '<span class="g-hint">翻譯要用 AI。到「設定 → AI 服務」設好就能翻譯。</span>'; return; }
       box.innerHTML = '<span class="g-hint">翻譯中…</span>';
       var name = (TL.filter(function (l) { return l[0] === to; })[0] || TL[0])[1];
       api('/api/ai/design', { body: { system: '你是專業翻譯。把使用者給的聊天訊息翻譯成' + name + '，保留語氣與表情符號。只輸出譯文。', prompt: txt.slice(0, 2000), maxTokens: 900 } }).then(function (r) { result = String(r && r.text || '').trim(); var bx = $('.g-trres'); if (bx) bx.textContent = result || '（沒有翻出來）'; }, function (e) { var bx = $('.g-trres'); if (bx) bx.textContent = '翻譯失敗：' + e.message; });

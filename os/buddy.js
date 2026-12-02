@@ -1111,7 +1111,7 @@
       '<select class="bd-sel" id="bdsink" aria-label="' + nm + ' 的聲音輸出到"><option value="">預設（只有你聽得到）</option></select>' +
       sw('both', '同時從我的耳機播', '送進虛擬線的同時，自己也聽得到') +
       '<div class="bd-tip">網頁不能直接把聲音塞進麥克風。做法是：裝一條<b>虛擬音訊線</b>（Windows 用 VB-CABLE、Mac 用 BlackHole），在上面選它的<b>輸入端</b>（例如 CABLE Input），再到 Discord／遊戲語音把<b>麥克風</b>選成它的輸出端（CABLE Output）。想同時讓隊友聽到你，用 Voicemeeter 把真麥克風和虛擬線混在一起。' +
-      (tts ? '' : '<br><b>注意：</b>' + nm + ' 現在用的是瀏覽器內建朗讀，這種聲音送不過去。到「AI 與語音」幫 TA 設一個語音服務才行。') + '</div>' +
+      (tts ? '' : '<br><b>注意：</b>' + nm + ' 現在用的是瀏覽器內建朗讀，這種聲音送不過去。到「設定 → 聲音與通話」替 TA 挑一個雲端聲音才行。') + '</div>' +
       '<div class="bd-btns"><button type="button" data-b="close">好</button><button type="button" class="danger" data-b="end">結束這一場</button></div>', '陪玩設定');
     var sel = document.getElementById('bdsink');
     if (sel && VO.el && typeof VO.el.setSinkId === 'function') {
@@ -1159,7 +1159,7 @@
       return;
     }
     if (a === 'close') { closeSheet(); return; }
-    if (a === 'ai') { try { W.go('AI.html'); } catch (er) { toast('到「設定 → AI 與語音」檢查'); } return; }
+    if (a === 'ai') { try { W.go('AI.html'); } catch (er) { toast('到「設定 → AI 服務」檢查'); } return; }
     if (!R) return;
     if (a === 'send') sendText();
     else if (a === 'mic') micToggle();

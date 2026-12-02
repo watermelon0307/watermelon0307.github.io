@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>形象</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="L2D"></script>
+<link rel="stylesheet" href="l2d.css">
+<link rel="stylesheet" href="l2d-page.css">
+</head>
+<body>
+<div id="lp" data-wos-root>
+  <div class="lp-sea" aria-hidden="true">
+    <i class="lp-ray r1"></i><i class="lp-ray r2"></i><i class="lp-ray r3"></i>
+    <i class="lp-bub b1"></i><i class="lp-bub b2"></i><i class="lp-bub b3"></i><i class="lp-bub b4"></i><i class="lp-bub b5"></i>
+    <i class="lp-floor" id="lp-floor"></i>
+  </div>
+
+  <div id="lp-stage" class="lp-stage"></div>
+
+  <header class="lp-top">
+    <button type="button" class="lp-round" id="lp-back" aria-label="返回">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+    </button>
+    <div class="lp-title"><b id="lp-name">形象</b><span id="lp-sub"></span></div>
+    <button type="button" class="lp-round" id="lp-open" aria-label="調整形象" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h8M16 7h4M4 12h3M11 12h9M4 17h10M18 17h2"/><circle cx="14" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="16" cy="17" r="2"/></svg>
+    </button>
+  </header>
+
+  <p class="lp-hint" id="lp-hint" hidden>摸摸她的頭，或戳戳臉頰</p>
+
+  <div class="lp-caption" id="lp-caption" aria-live="polite"><p id="lp-line"></p><small id="lp-note"></small></div>
+
+  <div class="lp-tray" id="lp-tray" role="group" aria-label="表情" hidden></div>
+
+  <nav class="lp-dock" aria-label="互動">
+    <button type="button" class="lp-side" id="lp-emo" aria-expanded="false" aria-controls="lp-tray">
+      <span class="lp-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8.6 14.2c.9 1.3 2 1.9 3.4 1.9s2.5-.6 3.4-1.9M9 9.8h.01M15 9.8h.01"/></svg></span>
+      <em>表情</em>
+    </button>
+    <button type="button" class="lp-main" id="lp-say">
+      <svg viewBox="0 0 24 24" aria-hidden="true" class="i-say"><path d="M4.5 10v4h3l4.5 3.8V6.2L7.5 10zM15.5 9.2a4 4 0 0 1 0 5.6M18 6.8a7.4 7.4 0 0 1 0 10.4"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true" class="i-stop"><rect x="7.5" y="7.5" width="9" height="9" rx="2"/></svg>
+      <span id="lp-say-t">讓她說一句</span>
+    </button>
+    <button type="button" class="lp-side" id="lp-act" hidden>
+      <span class="lp-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5h16a8 8 0 0 1-16 0zM9.5 8c0-1.1 1-1.5 1-2.6M13.5 8c0-1.1 1-1.5 1-2.6M9 20.5h6"/></svg></span>
+      <em id="lp-act-t">餵白飯</em>
+    </button>
+  </nav>
+
+  <div class="lp-scrim" id="lp-scrim" hidden></div>
+  <section class="lp-sheet" id="lp-sheet" role="dialog" aria-modal="true" aria-labelledby="lp-sh-t" hidden>
+    <div class="lp-grab" aria-hidden="true"></div>
+    <div class="lp-sh-head"><h2 id="lp-sh-t">調整形象</h2><button type="button" class="lp-text" id="lp-close">完成</button></div>
+    <div class="lp-sh-body">
+      <div class="lp-row">
+        <span class="lp-lab" id="l-fr">取景</span>
+        <div class="lp-seg" role="radiogroup" aria-labelledby="l-fr" id="lp-framing">
+          <button type="button" role="radio" data-v="full">全身</button><button type="button" role="radio" data-v="half">半身</button><button type="button" role="radio" data-v="face">特寫</button>
+        </div>
+      </div>
+      <div class="lp-row">
+        <label class="lp-lab" for="lp-zoom">大小</label>
+        <input type="range" id="lp-zoom" min="0.7" max="1.6" step="0.01" value="1">
+      </div>
+      <div class="lp-row">
+        <label class="lp-lab" for="lp-y">高低</label>
+        <input type="range" id="lp-y" min="-0.22" max="0.22" step="0.005" value="0">
+      </div>
+      <div class="lp-row end"><button type="button" class="lp-text" id="lp-reset">回到預設位置</button></div>
+
+      <div class="lp-row">
+        <span class="lp-lab" id="l-q">畫質</span>
+        <div class="lp-seg four" role="radiogroup" aria-labelledby="l-q" id="lp-quality">
+          <button type="button" role="radio" data-v="auto">自動</button><button type="button" role="radio" data-v="lite">輕量</button><button type="button" role="radio" data-v="std">標準</button><button type="button" role="radio" data-v="hi">高</button>
+        </div>
+      </div>
+      <p class="lp-help" id="lp-qnote"></p>
+
+      <div class="lp-row sw"><span class="lp-lab" id="l-touch">點她、摸她有反應</span><button type="button" class="lp-switch" role="switch" aria-labelledby="l-touch" id="lp-touch"><i></i></button></div>
+      <div class="lp-row sw"><span class="lp-lab" id="l-bub">顯示她的氣泡</span><button type="button" class="lp-switch" role="switch" aria-labelledby="l-bub" id="lp-bubbles"><i></i></button></div>
+
+      <div class="lp-row sw"><span class="lp-lab">已下載的模型<small id="lp-cache">—</small></span><button type="button" class="lp-pill" id="lp-clear">清除</button></div>
+      <div class="lp-row sw"><span class="lp-lab">Live2D 核心<small id="lp-consent">—</small></span><button type="button" class="lp-pill" id="lp-revoke">撤回同意</button></div>
+
+      <div class="lp-credit">
+        <b>模型來源</b>
+        <p id="lp-credit"></p>
+        <p>動態由 Live2D Cubism 驅動。Cubism Core © Live2D Inc.，每次從 Live2D 官方網站載入，不存放在餘溫。</p>
+        <p class="lp-perf" id="lp-perf"></p>
+      </div>
+    </div>
+  </section>
+</div>
+<script src="l2d.js"></script>
+<script src="l2d-page.js"></script>
+</body>
+</html>

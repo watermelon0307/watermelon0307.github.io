@@ -163,21 +163,21 @@
         return { title: '麥克風暫時開不了', body: '系統的音訊模式還沒切換過來。請再按一次麥克風；還是不行的話，到「設定 → App 配樂」先把配樂關掉再試。' };
       case 'no-start':
         // iPhone／iPad：WebKit 的內建辨識只有 Safari 本身能用（第三方瀏覽器、加到主畫面、App 版都不行），雲端辨識是唯一到處都能用的路
-        return { title: '瀏覽器的語音辨識沒有回應', body: (IOS ? dev + ' 上只有 Safari 本身能用內建辨識（也要在系統的「鍵盤」設定打開「啟用聽寫」）。在其他 App 或主畫面開的餘溫，請到「設定 → AI 與語音」填 ElevenLabs 或 OpenAI 金鑰改用雲端辨識，或先打字。' : '這個瀏覽器可能沒有提供語音辨識（例如 Firefox、Brave）。可以先打字，或到「設定 → AI 與語音」填 ElevenLabs 或 OpenAI 金鑰改用雲端辨識。') };
+        return { title: '瀏覽器的語音辨識沒有回應', body: (IOS ? dev + ' 上只有 Safari 本身能用內建辨識（也要在系統的「鍵盤」設定打開「啟用聽寫」）。在其他 App 或主畫面開的餘溫，請到「設定 → 聲音與通話 → 聲音服務」連上 ElevenLabs 或 OpenAI改用雲端辨識，或先打字。' : '這個瀏覽器可能沒有提供語音辨識（例如 Firefox、Brave）。可以先打字，或到「設定 → 聲音與通話 → 聲音服務」連上 ElevenLabs 或 OpenAI改用雲端辨識。') };
       case 'network': case 'network-repeat':
-        return { title: '語音辨識連不上', body: '瀏覽器內建的辨識需要網路（Chrome 會送到 Google）。請檢查網路，或在「設定 → 語音」改用雲端辨識。' };
+        return { title: '聽寫連不上', body: '瀏覽器內建的聽寫需要網路（Chrome 會送到 Google）。請檢查網路，或到「設定 → 聲音與通話 → 麥克風與聽寫」改用雲端聽寫。' };
       case 'language-not-supported':
-        return { title: '不支援這個辨識語言', body: '請在「設定 → 語音」換一個辨識語言。' };
+        return { title: '不支援這個聽寫語言', body: '請到「設定 → 聲音與通話 → 麥克風與聽寫」換一個語言。' };
       case 'unsupported':
-        return { title: '這個瀏覽器不能用說的', body: '這個瀏覽器沒有內建語音辨識，先幫你切到打字。想用說的，到「設定 → AI 與語音」填 ElevenLabs 或 OpenAI 金鑰，就會改用雲端辨識。' };
+        return { title: '這個瀏覽器不能用說的', body: '這個瀏覽器沒有內建聽寫，先幫你切到打字。想用說的，到「設定 → 聲音與通話 → 聲音服務」連上 ElevenLabs 或 OpenAI，就會改用雲端聽寫。' };
       case 'cloud-key':
-        return { title: '雲端辨識的金鑰不能用', body: '辨識服務說這把金鑰無效或沒有權限。到「設定 → AI 與語音」重新貼一次金鑰；這通電話可以先用打字。' };
+        return { title: '雲端聽寫的金鑰不能用', body: '聽寫服務說這把金鑰無效或沒有權限。到「設定 → 聲音與通話 → 聲音服務」重新連接一次；這通電話可以先用打字。' };
       case 'cloud-quota':
-        return { title: '雲端辨識的額度用完了', body: '辨識服務回報額度不足或用量太密集。可以到服務商的後台看一下用量；這通電話先用打字。' };
+        return { title: '雲端聽寫的額度用完了', body: '聽寫服務回報額度不足或用量太密集。可以到服務商的後台看一下用量；這通電話先用打字。' };
       case 'cloud-fail':
-        return { title: '雲端辨識一直連不上', body: '試了幾次都沒有成功，先幫你切到打字。確認網路沒問題後，再按一次麥克風就可以繼續用說的。' };
+        return { title: '雲端聽寫一直連不上', body: '試了幾次都沒有成功，先幫你切到打字。確認網路沒問題後，再按一次麥克風就可以繼續用說的。' };
       default:
-        return { title: '語音辨識發生問題', body: '請再試一次。如果一直失敗，可以到「設定 → 語音 → 測試麥克風」檢查。' + (lastErr && lastErr.raw && Date.now() - lastErr.at < 15000 ? '（' + lastErr.raw + '）' : '') };
+        return { title: '聽寫發生問題', body: '請再試一次。如果一直失敗，可以到「設定 → 聲音與通話 → 麥克風與聽寫」測試麥克風。' + (lastErr && lastErr.raw && Date.now() - lastErr.at < 15000 ? '（' + lastErr.raw + '）' : '') };
     }
   }
   // iPhone／iPad：頁面的音訊模式（navigator.audioSession.type）如果是 playback（App 配樂為了在靜音模式出聲會這樣設），
@@ -304,7 +304,7 @@
     return fetch('/api/stt', { method: 'POST', body: fd }).then(function (r) {
       return r.text().then(function (t) {
         var j = null; try { j = JSON.parse(t); } catch (e) { j = null; }
-        if (!r.ok) { var er = new Error((j && j.error) || '辨識失敗（' + r.status + '）'); er.status = r.status; throw er; }
+        if (!r.ok) { var er = new Error((j && j.error) || '聽寫失敗（' + r.status + '）'); er.status = r.status; throw er; }
         return fixText(j && j.text);
       });
     });

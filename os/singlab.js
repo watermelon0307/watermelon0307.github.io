@@ -170,7 +170,7 @@
     busy: ['ElevenLabs 一直很忙', '同時太多請求（聊天的語音也會佔名額）。已經自動等了再試還是不行，等一下再按一次。'],
     quota: ['額度不夠了', '已經做好的結果都留著。補了額度再跑這一項。'],
     perm: ['這把金鑰沒有開這個功能的權限', '到 ElevenLabs → API Keys，把這把金鑰的「%s」打開，再跑一次。'],
-    auth: ['金鑰被拒絕了', '可能填錯了或已經刪掉。到「AI 與語音」重新填一次 ElevenLabs 金鑰。'],
+    auth: ['金鑰被拒絕了', '可能填錯了或已經刪掉。到「設定 → 聲音與通話 → 聲音服務」重新連接 ElevenLabs。'],
     plan: ['你的方案不能用這個功能', '已經記在結果摘要裡：按「結果摘要」複製，貼回給 Claude 就好。'],
     path: ['這個功能的網址不對', 'ElevenLabs 可能改了路徑。已經記在結果摘要裡，貼回給 Claude 就好。'],
     toobig: ['檔案太大', 'ElevenLabs 不收這麼大的檔案。照實記下來。'],
@@ -181,9 +181,9 @@
     'auth?': ['ElevenLabs 拒絕了這個請求', '可能是金鑰被拒絕，也可能是這把金鑰沒開這個功能的權限；剛剛想分辨的時候也沒連上。等一下再跑一次，它會再分辨一次。'],
     timeout: ['等太久了', '超過時限還沒回來，先停在這裡。這一步可能已經扣了 credits。'],
     cancelled: ['已經停了', '已經送出的那一步，ElevenLabs 那邊可能照樣做完、照樣扣 credits。'],
-    nokey: ['這台裝置還沒存 ElevenLabs 金鑰', '到「AI 與語音」填好金鑰再回來。'],
+    nokey: ['這台裝置還沒存 ElevenLabs 金鑰', '到「設定 → 聲音與通話 → 聲音服務」連接 ElevenLabs 再回來。'],
     novoice: ['這個角色沒有 ElevenLabs 的聲音', '到「語音」幫角色選 ElevenLabs、填好 Voice ID。'],
-    nohost: ['要在餘溫裡打開', '從餘溫的「設定 → 語音」最下面的「唱歌實驗」打開這一頁。'],
+    nohost: ['要在餘溫裡打開', '從餘溫的「設定 → 聲音與通話 → 唱歌」裡的「試唱實驗」打開這一頁。'],
     notaudio: ['回來的不是音訊', '大小或格式不對（只有幾 KB 的通常是錯誤訊息），照實記下來。'],
     notzip: ['回來的不是分好的音軌', '它回的格式照實記下來。'],
     unzip: ['分好的音軌打不開', '這台裝置解不開這個 ZIP（或檔案壞了），照實記下來。'],
@@ -896,7 +896,7 @@
   function needOf(id) {
     if (!HOST) return '要從餘溫裡打開這一頁';
     if (ready.api === false) return '這一版的餘溫還沒有試唱實驗的後端，重新整理整個 App';
-    if (id !== 'E0' && ready.key === false) return '先到「AI 與語音」填好 ElevenLabs 金鑰';
+    if (id !== 'E0' && ready.key === false) return '先到「設定 → 聲音與通話 → 聲音服務」連接 ElevenLabs';
     return EX[id].needs();
   }
   let RUN = null;
@@ -1211,9 +1211,9 @@
 
   function paintNotes() {
     const el = $('#notes'), out = [];
-    if (!HOST) out.push('<div class="sl-note"><b>要在餘溫裡打開。</b>從餘溫的「設定 → 語音」，捲到最下面按「唱歌實驗」。</div>');
+    if (!HOST) out.push('<div class="sl-note"><b>要在餘溫裡打開。</b>從餘溫的「設定 → 聲音與通話 → 唱歌」，按「試唱實驗」。</div>');
     else if (ready.api === false) out.push('<div class="sl-note"><b>這一版的餘溫還沒有試唱實驗的後端。</b>重新整理整個 App 再進來一次。</div>');
-    else if (ready.key === false) out.push('<div class="sl-note"><b>這台裝置還沒存 ElevenLabs 金鑰。</b>先到「AI 與語音」填好金鑰，再回來做實驗。<br><button type="button" class="sl-btn sm" data-act="go-ai">去填金鑰</button></div>');
+    else if (ready.key === false) out.push('<div class="sl-note"><b>這台裝置還沒存 ElevenLabs 金鑰。</b>先到「設定 → 聲音與通話 → 聲音服務」填好金鑰，再回來做實驗。<br><button type="button" class="sl-btn sm" data-act="go-ai">去填金鑰</button></div>');
     if (HOST && ready.api && CH.loaded && !CH.length) out.push('<div class="sl-note"><b>還沒有角色用 ElevenLabs 的聲音。</b>到「語音」幫角色選 ElevenLabs、填好 Voice ID，換聲和對唱才有 TA 的聲音可以用。<br><button type="button" class="sl-btn sm" data-act="go-voice">去語音設定</button></div>');
     el.innerHTML = out.join('');
   }
