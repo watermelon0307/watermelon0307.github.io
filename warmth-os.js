@@ -43,6 +43,7 @@
     StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 與語音", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市入境", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建", Memory: "記憶館", Group: "群聊", Voice: "語音", Gallery: "心象美術館", Debate: "辯論社", Library: "角色庫", Tycoon: "餘溫大富翁", Embroidery: "刺繡物語", GameCreator: "遊戲工坊", Watch: "一起看", RoundTable: "圓桌會議", Werewolf: "狼人殺", Ledger: "歲序簿", PhoneAgent: "TA 與手機", Space: "3D 房間", BoardClub: "桌遊俱樂部", BoardWorkshop: "桌遊工坊",
     Abyss: "開場",
   };
+  PLAIN.add("Device").add("Shortcuts"); NAMES.Device = "這台手機"; NAMES.Shortcuts = "捷徑與收件匣";   // App 線：設定裡的「這台手機」（os/Device.html）與「捷徑與收件匣」（os/Shortcuts.html）
   const IOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>';
   const CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';

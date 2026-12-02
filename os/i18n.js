@@ -85,6 +85,8 @@
     'fav.remove':         { 'zh-Hant': '移除', 'zh-Hans': '移除', ja: '削除', ko: '삭제', en: 'Remove' },
     'fav.unavailable':    { 'zh-Hant': '收藏夾還沒載入', 'zh-Hans': '收藏夹还没载入', ja: 'お気に入りを読み込めません', ko: '즐겨찾기를 불러오지 못했어요', en: 'Favorites not loaded' },
     'fav.reopen':         { 'zh-Hant': '請從主畫面重新打開。', 'zh-Hans': '请从主画面重新打开。', ja: 'ホームから開き直してください。', ko: '홈에서 다시 열어 주세요.', en: 'Please reopen from the home screen.' },
+    'set.device':         { 'zh-Hant': '這台手機', 'zh-Hans': '这台手机', ja: 'この端末', ko: '이 기기', en: 'This device' },
+    'set.device.sub':     { 'zh-Hant': '這台能做什麼、關著也收得到 TA 的訊息、讓 TA 讀什麼都在這裡', 'zh-Hans': '这台能做什么、关着也收得到 TA 的消息、让 TA 读什么都在这里', ja: 'この端末でできること、閉じていても届く通知、相手に見せるものの設定', ko: '이 기기로 할 수 있는 일, 앱을 닫아도 받는 알림, 상대가 볼 수 있는 것', en: 'What this device can do, notifications while closed, and what TA may read' },
     'set.install':        { 'zh-Hant': '加入主畫面', 'zh-Hans': '添加到主屏幕', ja: 'ホーム画面に追加', ko: '홈 화면에 추가', en: 'Add to Home Screen' },
     'set.install.on':     { 'zh-Hant': '已經從主畫面打開 · 全螢幕，也收得到通知', 'zh-Hans': '已从主屏幕打开 · 全屏，也收得到通知', ja: 'ホーム画面から起動中 · 全画面表示、通知も届きます', ko: '홈 화면에서 실행 중 · 전체 화면, 알림도 받아요', en: 'Opened from Home Screen · full screen, notifications on' },
     'set.install.off':    { 'zh-Hant': '從主畫面打開是全螢幕、沒有網址列，TA 的通知也收得到', 'zh-Hans': '从主屏幕打开是全屏、没有地址栏，TA 的通知也收得到', ja: 'ホーム画面から開くと全画面・アドレスバーなしで、相手からの通知も届きます', ko: '홈 화면에서 열면 전체 화면에 주소창이 없고, 상대의 알림도 받을 수 있어요', en: 'Opening from the Home Screen gives full screen, no address bar, and notifications' },

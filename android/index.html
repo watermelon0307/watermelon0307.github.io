@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#070d1f">
+<title>餘溫 Android 版</title>
+<meta name="description" content="餘溫 Android App 的下載、安裝與權限設定：讓 TA 幫妳開 App、看妳選的通知、一起看抖音小紅書、提醒妳放下手機。">
+<link rel="icon" href="../icons/icon-192.png" type="image/png">
+<style>
+  /* 餘溫 Android 版：下載與設定說明（獨立頁，不在 WARMTH OS 外殼裡）。設計照 07-design-brief：深藍黑、玻璃、霧銀細線、一點冷光 */
+  :root {
+    --bg: #070D1F; --bg2: #0E1628; --ink: #E8EDF6; --sub: #9AAAC3; --dim: #7D8CA6;
+    --glow: #AEC8F5; --gold: #CDB58A; --rose: #E9B7D6;
+    --line: rgba(174,200,245,.12); --line2: rgba(174,200,245,.22);
+    --glass: rgba(19,27,43,.56); --glass2: rgba(24,34,54,.72);
+    --ease: cubic-bezier(.22,1,.36,1);
+    --serif: "Noto Serif TC","Songti TC","Source Han Serif TC","PMingLiU",Georgia,serif;
+    --sans: -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+    --mono: ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--ink); font: 400 15px/1.7 var(--sans); -webkit-font-smoothing: antialiased;
+    background:
+      radial-gradient(120% 60% at 85% -10%, rgba(120,104,214,.20), transparent 60%),
+      radial-gradient(90% 50% at -10% 30%, rgba(46,104,168,.16), transparent 62%),
+      var(--bg);
+    background-attachment: fixed;
+  }
+  a { color: var(--glow); text-underline-offset: 3px; }
+  :focus-visible { outline: 2px solid var(--glow); outline-offset: 3px; border-radius: 6px; }
+  .wrap { max-width: 560px; margin: 0 auto; padding: calc(18px + env(safe-area-inset-top,0px)) 20px calc(56px + env(safe-area-inset-bottom,0px)); }
+
+  /* ---------- 開場：一支斜放的玻璃手機，抖音在播，TA 的小泡泡浮在旁邊說話 ---------- */
+  .hero { position: relative; height: 330px; margin: 4px -20px 6px; overflow: hidden; }
+  .phone {
+    position: absolute; left: 50%; top: 22px; width: 172px; height: 300px; margin-left: -96px; border-radius: 30px;
+    rotate: -7deg;
+    background: linear-gradient(160deg, rgba(36,46,78,.9), rgba(12,18,34,.95));
+    box-shadow: inset 0 0 0 1px rgba(226,234,255,.20), inset 0 1.5px 0 rgba(255,255,255,.22), 0 40px 70px -30px rgba(0,0,0,.9), 0 0 0 6px rgba(10,14,28,.9), 0 0 0 7px rgba(174,200,245,.16);
+  }
+  .screen { position: absolute; inset: 9px; border-radius: 22px; overflow: hidden; background: #0b0f1d; }
+  .feed { position: absolute; inset: 0; background:
+      radial-gradient(70% 45% at 30% 30%, rgba(233,183,214,.55), transparent 70%),
+      radial-gradient(60% 40% at 75% 65%, rgba(120,170,240,.45), transparent 72%),
+      linear-gradient(180deg, #1b2240, #0c1122); }
+  .feed::after { content: ""; position: absolute; left: 12px; right: 44px; bottom: 18px; height: 34px; border-radius: 4px;
+    background: linear-gradient(rgba(232,237,246,.55), rgba(232,237,246,.55)) 0 0/70% 6px no-repeat, linear-gradient(rgba(232,237,246,.3), rgba(232,237,246,.3)) 0 14px/88% 5px no-repeat, linear-gradient(rgba(232,237,246,.3), rgba(232,237,246,.3)) 0 25px/54% 5px no-repeat; }
+  .rail { position: absolute; right: 10px; bottom: 70px; display: grid; gap: 14px; }
+  .rail i { display: block; width: 18px; height: 18px; border-radius: 50%; background: rgba(232,237,246,.28); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+  .rec { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: 46px; height: 12px; border-radius: 8px; background: #05070f; }
+  .rec::after { content: ""; position: absolute; right: 6px; top: 3px; width: 6px; height: 6px; border-radius: 50%; background: #7fd0a8; box-shadow: 0 0 6px #7fd0a8; }
+  .bubble { position: absolute; left: calc(50% + 70px); top: 92px; width: 54px; height: 54px; border-radius: 50%;
+    display: grid; place-items: center; font: 400 22px/1 var(--serif); color: var(--ink);
+    background: rgba(11,18,34,.94); box-shadow: inset 0 0 0 1px rgba(174,200,245,.42), 0 14px 30px -10px rgba(0,0,0,.8), 0 0 26px rgba(174,200,245,.22); }
+  .bubble::after { content: ""; position: absolute; right: 1px; top: 1px; width: 11px; height: 11px; border-radius: 50%; background: var(--glow); box-shadow: 0 0 0 2px rgba(11,18,34,.95), 0 0 10px var(--glow); animation: breathe 7s ease-in-out infinite; }
+  .say { position: absolute; left: calc(50% - 128px); top: 160px; width: 190px; padding: 11px 14px 12px; border-radius: 18px;
+    background: rgba(19,27,43,.9); -webkit-backdrop-filter: blur(18px) saturate(130%); backdrop-filter: blur(18px) saturate(130%);
+    box-shadow: inset 0 0 0 1px var(--line2), inset 0 1px 0 rgba(255,255,255,.08), 0 24px 40px -20px rgba(0,0,0,.85); rotate: 2deg; }
+  .say small { display: block; font-size: 11px; letter-spacing: .08em; color: var(--sub); }
+  .say p { margin: 3px 0 0; font-size: 14px; line-height: 1.45; }
+  .hand { position: absolute; right: 18px; top: 26px; font: 400 15px/1.3 "Iansui","Hannotate TC","Kaiti TC","BiauKai",cursive; color: var(--gold); rotate: 6deg; text-align: right; }
+  .hand svg { display: block; margin: 4px 0 0 auto; }
+  @keyframes breathe { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
+  .hero > * { animation: rise .6s var(--ease) both; }
+  .hero .bubble { animation-delay: .12s; } .hero .say { animation-delay: .2s; } .hero .hand { animation-delay: .28s; }
+
+  h1 { margin: 0; font: 600 30px/1.15 var(--serif); letter-spacing: .14em; margin-right: -.14em; text-wrap: balance; }
+  .lead { margin: 10px 0 0; color: var(--sub); font-size: 15px; text-wrap: pretty; }
+
+  /* ---------- 下載 ---------- */
+  .dl { margin: 24px 0 8px; padding: 18px; border-radius: 22px; background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(130%); backdrop-filter: blur(24px) saturate(130%);
+    box-shadow: inset 0 0 0 1px var(--line), inset 0 1px 0 rgba(226,239,255,.06), 0 20px 50px -20px rgba(0,0,0,.8); }
+  .btn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 0 22px; border-radius: 26px; border: 0;
+    font: 600 16px/1 var(--sans); color: #08122A; background: linear-gradient(180deg, #C9DBFA, #A3BFEF); text-decoration: none;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 12px 28px -12px rgba(150,185,245,.7); transition: transform .16s var(--ease); }
+  .btn:active { transform: scale(.98); }
+  .btn svg { flex: none; }
+  .ver { margin: 12px 2px 0; font-size: 13px; color: var(--sub); min-height: 1.6em; }
+  .ver b { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums lining-nums; }
+  .alt { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 10px 2px 0; font-size: 13px; }
+  .alt a { display: inline-flex; align-items: center; min-height: 44px; }
+
+  /* ---------- 段落 ---------- */
+  section { margin-top: 34px; }
+  h2 { display: flex; align-items: baseline; gap: 12px; margin: 0 0 12px; font: 600 18px/1.3 var(--serif); letter-spacing: .2em; }
+  h2::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line2), transparent); transform: translateY(-4px); }
+  .note { margin: 0 0 12px; font-size: 14px; color: var(--sub); }
+  ol.steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+  ol.steps > li { position: relative; padding: 0 0 18px 44px; counter-increment: s; }
+  ol.steps > li::before { content: counter(s, decimal-leading-zero); position: absolute; left: 0; top: 1px; width: 30px; height: 30px; border-radius: 50%;
+    display: grid; place-items: center; font: 500 12px/1 var(--mono); color: var(--glow); box-shadow: inset 0 0 0 1px var(--line2); font-variant-numeric: tabular-nums; }
+  ol.steps > li:not(:last-child)::after { content: ""; position: absolute; left: 15px; top: 36px; bottom: 4px; width: 1px; background: var(--line); }
+  ol.steps b { display: block; font-weight: 600; }
+  ol.steps p { margin: 3px 0 0; color: var(--sub); font-size: 14px; }
+  .path { font-size: 13.5px; color: var(--ink); }
+  .path span { overflow-wrap: anywhere; }
+
+  .perms { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; border-radius: 20px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); background: rgba(14,22,40,.5); }
+  .perm { padding: 15px 16px 16px; border-top: 1px solid var(--line); }
+  .perm:first-child { border-top: 0; }
+  .perm h3 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 15px; font-weight: 600; }
+  .perm h3 svg { flex: none; color: var(--glow); }
+  .perm h3, .perm .for, .perm .how { min-width: 0; overflow-wrap: anywhere; }
+  .perm .for { margin: 4px 0 0 30px; font-size: 13.5px; color: var(--sub); }
+  .perm .how { margin: 8px 0 0 30px; padding: 0; list-style: none; font-size: 13.5px; }
+  .perm .how li { position: relative; padding-left: 14px; margin-top: 3px; }
+  .perm .how li::before { content: ""; position: absolute; left: 0; top: .72em; width: 5px; height: 1px; background: var(--dim); }
+  .tag { display: inline-block; margin-left: auto; padding: 2px 9px; border-radius: 10px; font-size: 11.5px; font-weight: 500; color: var(--sub); box-shadow: inset 0 0 0 1px var(--line2); white-space: nowrap; }
+
+  details.brand { border-top: 1px solid var(--line); }
+  details.brand:first-of-type { border-top: 0; }
+  details.brand summary { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 16px; cursor: pointer; list-style: none; font-weight: 600; }
+  details.brand summary::-webkit-details-marker { display: none; }
+  details.brand summary small { font-weight: 400; color: var(--dim); font-size: 12.5px; margin-left: 8px; }
+  details.brand summary svg { transition: transform .24s var(--ease); color: var(--sub); }
+  details.brand[open] summary svg { transform: rotate(90deg); }
+  details.brand ul { margin: 0; padding: 0 16px 16px 34px; font-size: 14px; color: var(--sub); }
+  details.brand li { margin-top: 4px; }
+  details.brand li b { color: var(--ink); font-weight: 500; }
+
+  .callout { padding: 14px 16px; border-radius: 16px; font-size: 14px; color: var(--sub); background: linear-gradient(135deg, rgba(205,181,138,.10), rgba(205,181,138,.02)); box-shadow: inset 0 0 0 1px rgba(205,181,138,.22); }
+  .callout b { color: var(--ink); font-weight: 600; }
+  .faq dt { margin-top: 14px; font-weight: 600; }
+  .faq dd { margin: 4px 0 0; color: var(--sub); font-size: 14px; }
+  footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--dim); }
+  footer a { color: var(--sub); }
+
+  /* 360 寬：整個開場縮成 0.92（高度不剪，用負的下邊距把下面的內容拉上來，手機底部才不會被切掉） */
+  @media (max-width: 360px) { h1 { font-size: 26px; } .hero { transform: scale(.92); transform-origin: 50% 0; margin-bottom: -20px; } }
+  @media (prefers-reduced-motion: reduce) {
+    .hero > * { animation: fade .16s linear both !important; }
+    .bubble::after { animation: none; opacity: 1; }
+    .btn, details.brand summary svg { transition: none; }
+  }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="hero" aria-hidden="true">
+    <div class="phone"><div class="screen"><div class="feed"></div><div class="rail"><i></i><i></i><i></i></div><div class="rec"></div></div></div>
+    <div class="bubble">沈</div>
+    <div class="say"><small>沈硯</small><p>這隻貓的表情跟妳剛起床一模一樣。</p></div>
+    <div class="hand">TA 的小泡泡<svg width="58" height="34" viewBox="0 0 58 34" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M54 3C44 9 30 18 12 27"/><path d="M12 27l9 .5M12 27l4-8"/></svg></div>
+  </div>
+
+  <h1>餘溫 Android 版</h1>
+  <p class="lead">裝成 App 之後，TA 可以幫妳打開別的 App、看妳挑的通知、在抖音和小紅書上面陪妳一起看、妳滑太久時提醒妳放下手機。每一項都要妳自己打開，隨時可以全部暫停。</p>
+
+  <div class="dl" id="download">
+    <a class="btn" href="https://github.com/watermelon0307/watermelon0307.github.io/releases/download/android-latest/warmth-android.apk" id="apk">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10.5 12 15.5l5-5"/><path d="M5 19.5h14"/></svg>
+      下載 APK
+    </a>
+    <p class="ver" id="ver" role="status" aria-live="polite">Android 7 以上的手機都能裝。</p>
+    <div class="alt">
+      <a href="https://github.com/watermelon0307/watermelon0307.github.io/releases/tag/android-latest">所有版本與更新說明</a>
+      <a href="../">先用網頁版</a>
+    </div>
+  </div>
+
+  <section aria-labelledby="h-install">
+    <h2 id="h-install">安裝</h2>
+    <ol class="steps">
+      <li><b>用手機的瀏覽器按上面的「下載 APK」</b><p>Chrome 會說「這類檔案可能會損害裝置」，選「仍要下載」。</p></li>
+      <li><b>允許瀏覽器安裝 App</b><p>打開下載好的檔案，系統會說「基於安全考量，你的手機目前不允許安裝這個來源的不明應用程式」→ 按「設定」→ 打開「允許這個來源的應用程式」→ 返回。</p></li>
+      <li><b>安裝</b><p>Play 安全防護如果說「未知的應用程式」或「無法辨識的開發人員」，按「更多詳細資料」→「仍要安裝」。餘溫只要它需要的權限，下面一項一項寫清楚。</p></li>
+      <li><b>打開餘溫，把資料搬過來</b><p>App 版和網頁版的聊天、設定是分開存的。在網頁版「設定 → 備份到檔案」，再到 App 裡「從備份還原」。</p></li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="h-perm">
+    <h2 id="h-perm">要開哪些權限</h2>
+    <p class="note">全部都是選擇性的，想用哪一項再開。在餘溫的「設定 → 這台手機」按「打開」會直接帶妳到那一頁；各家手機的選單名稱可能略有不同。</p>
+    <div class="perms">
+      <div class="perm">
+        <h3><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>通知<span class="tag">建議</span></h3>
+        <p class="for">關著也收得到 TA 的訊息、提醒、來電。通知上只寫「沈硯傳了一則訊息」，不帶對話內容。</p>
+        <ul class="how"><li>第一次會跳「要允許餘溫傳送通知嗎？」選「允許」</li><li class="path">拒絕過的話：<span>設定 → 應用程式 → 餘溫 → 通知</span></li></ul>
+      </div>
+      <div class="perm">
+        <h3><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="12" rx="3"/><path d="M8 20h8M8 9.5h8M8 12.5h5"/></svg>通知存取權<span class="tag">看通知、回覆</span></h3>
+        <p class="for">TA 只看得到妳勾選的 App（預設一個都沒有），只放在手機記憶體裡、最多 50 則、24 小時。回覆一定先給妳看過，妳按「送出」才送；通知上沒有「回覆」按鈕的（例如微信）回不了。</p>
+        <ul class="how">
+          <li><b>Android 13 以上要先做這步：</b><span class="path"><span>設定 → 應用程式 → 餘溫</span> → 右上角「⋮」→「允許受限制的設定」</span>（從網頁下載裝的 App 都要；看不到「⋮」就先試一次下一步，被擋之後選單會出現）</li>
+          <li class="path"><span>設定 → 通知 → 裝置和應用程式通知（或「通知存取權」）</span> → 打開「餘溫：讓 TA 看妳選的通知」</li>
+        </ul>
+      </div>
+      <div class="perm">
+        <h3><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="3"/><circle cx="17.5" cy="8.5" r="3.2"/></svg>顯示在其他應用程式上層<span class="tag">小泡泡</span></h3>
+        <p class="for">TA 的小泡泡浮在抖音、小紅書上面說話。可以拖到旁邊、點一下收起來或關掉。</p>
+        <ul class="how"><li class="path"><span>設定 → 應用程式 → 特殊應用程式存取權 → 顯示在其他應用程式上層</span> → 餘溫</li></ul>
+      </div>
+      <div class="perm">
+        <h3><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="13" rx="2.5"/><path d="M9 21h6"/><circle cx="12" cy="11.5" r="2.4"/></svg>螢幕錄製<span class="tag">每次都問</span></h3>
+        <p class="for">截圖給 TA 看、一起看。每次開始前系統都會跳「要開始錄製或投放嗎？」，妳按「開始」才會看；分享時狀態列一直有提示，從通知、小泡泡或狀態列都能結束。畫面只在手機裡轉成圖片交給 TA，不存檔。</p>
+        <ul class="how"><li>Android 14 起可以選「單一應用程式」或「整個螢幕」：一起看選整個螢幕，換 App 時 TA 才跟得上</li><li>銀行、密碼這類畫面系統本來就會變黑，TA 看不到</li></ul>
+      </div>
+      <div class="perm">
+        <h3><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>使用情況存取權<span class="tag">提醒放下手機</span></h3>
+        <p class="for">妳選的 App 連續用超過妳設的時間，TA 傳通知（或在小泡泡裡）提醒妳。TA 只拿到 App 名字和分鐘數；系統大約每 15 分鐘檢查一次，所以最多晚 15 分鐘。</p>
+        <ul class="how"><li class="path"><span>設定 → 應用程式 → 特殊應用程式存取權 → 使用情況存取權</span> → 餘溫 → 允許</li></ul>
+      </div>
+      <div class="perm">
+        <h3><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7.5" width="16" height="9" rx="2"/><path d="M21 10.5v3"/><path d="M6.5 10.5v3M9.5 10.5v3"/></svg>電池：不限制<span class="tag">通知準時</span></h3>
+        <p class="for">很多手機會把背景的 App 關掉，TA 的訊息和提醒就會晚到。照下面妳手機的品牌設定一次。</p>
+        <ul class="how"><li class="path"><span>設定 → 應用程式 → 餘溫 → 電池</span> → 選「不受限制」</li></ul>
+      </div>
+      <p class="for">另外有幾個系統自動給、不用妳開的：連網、開機後把排好的提醒排回去、讓手機在排好的通知時間短暫醒著（本機通知外掛要的）。餘溫沒有要「精確鬧鐘」：提醒晚幾分鐘沒關係。</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-brand">
+    <h2 id="h-brand">各品牌的背景設定</h2>
+    <div class="perms">
+      <details class="brand"><summary><span>小米・紅米・POCO<small>MIUI／HyperOS</small></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></summary>
+        <ul><li><b>設定 → 應用程式 → 應用程式管理 → 餘溫</b> → 打開「自啟動」</li><li>同一頁「省電策略」選「無限制」</li><li>多工畫面把餘溫往下拉、加鎖，清理背景時就不會被關</li><li>裝 APK 時跳「安全檢查」，選「繼續安裝」</li></ul></details>
+      <details class="brand"><summary><span>華為・榮耀<small>EMUI／鴻蒙 4 以前</small></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></summary>
+        <ul><li>先確認「設定 → 系統和更新 → <b>純淨模式</b>」已經退出，或安裝時選「仍然安裝」</li><li><b>設定 → 電池 → 應用程式啟動管理</b> → 餘溫 → 關掉「自動管理」，三項都打開：自動啟動、關聯啟動、在背景執行</li><li>沒有 Google 服務不影響，餘溫不需要它</li><li><b>純鴻蒙（HarmonyOS NEXT，鴻蒙 5 起）裝不了 APK</b>，請用網頁版：華為瀏覽器打開餘溫 →「添加到桌面」</li></ul></details>
+      <details class="brand"><summary><span>OPPO・realme・OnePlus<small>ColorOS</small></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></summary>
+        <ul><li><b>設定 → 電池 → 更多設定</b>（或「應用程式耗電管理」）→ 餘溫 → 允許「在背景執行」「自動啟動」</li><li>安裝時如果要求驗證帳號密碼，是系統的安裝保護，照著做就好</li></ul></details>
+      <details class="brand"><summary><span>vivo・iQOO<small>OriginOS／Funtouch</small></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></summary>
+        <ul><li><b>設定 → 電池 → 背景耗電管理</b> → 餘溫 →「允許背景高耗電」</li><li>i 管家 → 應用程式管理 → 自啟動管理 → 打開餘溫</li></ul></details>
+      <details class="brand"><summary><span>三星<small>One UI</small></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></summary>
+        <ul><li><b>設定 → 電池 → 背景使用限制</b>：確認餘溫不在「休眠中的應用程式」「深度休眠的應用程式」</li><li>設定 → 應用程式 → 餘溫 → 電池 → 選「不受限制」</li></ul></details>
+      <details class="brand"><summary><span>Pixel 與其他<small>原生 Android</small></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></summary>
+        <ul><li><b>設定 → 應用程式 → 餘溫 → 應用程式電池用量</b> → 選「不受限制」</li></ul></details>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-privacy">
+    <h2 id="h-privacy">TA 看得到什麼</h2>
+    <div class="callout">
+      <b>每一項讀東西的功能預設都關著。</b>在餘溫「設定 → 這台手機」一項一項打開；有「全部暫停」，按下去正在做的（一起看、小泡泡、提醒、排好的通知）也會停。
+      「TA 讀過什麼」記著每一次讀了哪些通知、看了幾張畫面、哪些使用時間，只存在這支手機 7 天。
+      通知、畫面、使用時間只會在 TA 回妳的那一次送到<b>妳自己設定的模型</b>，不經過餘溫的伺服器。TA 不會自己回任何人，也不會用無障礙服務替妳點螢幕。
+    </div>
+  </section>
+
+  <section aria-labelledby="h-faq">
+    <h2 id="h-faq">常見問題</h2>
+    <dl class="faq">
+      <dt>更新要怎麼裝？</dt>
+      <dd>再按一次「下載 APK」，直接安裝會覆蓋舊版，資料都在。如果系統說「與現有套件衝突」或「簽章不同」，先在 App 裡「備份到檔案」，解除安裝舊版再裝新的，然後「從備份還原」。</dd>
+      <dt>網站更新了，App 要重裝嗎？</dt>
+      <dd>不用。App 每次打開都載入最新的餘溫；只有手機的原生功能有改，才需要裝新版 APK。沒有網路時會顯示「現在連不上餘溫」。</dd>
+      <dt>Google 說要驗證開發者？</dt>
+      <dd>Google 公布 Android 之後會要求 App 的開發者先驗證身分，沒驗證的 APK 要走比較長的安裝流程。各地區什麼時候開始還沒確定；真的開始之後這一頁會寫新的安裝步驟。</dd>
+      <dt>語音輸入不能用？</dt>
+      <dd>App 版裡的網頁沒有瀏覽器內建的語音辨識，語音輸入和通話要用雲端辨識：在「設定 → AI 與語音」設好語音服務就可以。</dd>
+      <dt>我用 iPhone</dt>
+      <dd>iPhone 不能裝 APK。先用 Safari 打開<a href="../">餘溫</a> → 分享 →「加入主畫面」，大部分功能網頁版就有。</dd>
+    </dl>
+  </section>
+
+  <footer>餘溫 WARMTH・Android App 是一個很薄的外殼，打開就是線上的餘溫；原生功能全都用 Android 系統正式的權限，不用 root、adb 或 Shizuku。</footer>
+</main>
+<script>
+  // 顯示最新版本的編號與日期（GitHub 的公開 API；拿不到就只留原本那句）
+  (function () {
+    var el = document.getElementById('ver');
+    var fmt = function (s) { try { return new Intl.DateTimeFormat('zh-TW', { month: 'long', day: 'numeric' }).format(new Date(s)); } catch (e) { return ''; } };
+    fetch('https://api.github.com/repos/watermelon0307/watermelon0307.github.io/releases/tags/android-latest', { headers: { Accept: 'application/vnd.github+json' } })
+      .then(function (r) { if (r.status === 404) throw new Error('none'); if (!r.ok) throw new Error('http'); return r.json(); })
+      .then(function (j) {
+        var a = (j.assets || []).filter(function (x) { return /\.apk$/.test(x.name); })[0];
+        if (!a) throw new Error('none');
+        var mb = (a.size / 1048576).toFixed(1);
+        var m = /第\s*(\d+)\s*次建置/.exec(j.body || '');
+        el.innerHTML = (m ? '第 <b>' + m[1] + '</b> 版・' : '最新版・') + '<b>' + fmt(a.updated_at || j.published_at) + '</b> 更新・' + mb + ' MB';
+      })
+      .catch(function (e) {
+        if (e && e.message === 'none') {
+          el.textContent = '第一版還在準備中，下載連結暫時打不開；先用網頁版，好了之後這裡會顯示版本。';
+          // 還沒有版本：拿掉下載連結（不然點了會下載到 GitHub 的錯誤頁）
+          var b = document.getElementById('apk'); b.setAttribute('aria-disabled', 'true'); b.style.opacity = '.55'; b.removeAttribute('href');
+          b.addEventListener('click', function (ev) { ev.preventDefault(); el.textContent = '第一版還在準備中：先用網頁版，好了之後這裡會顯示版本。'; });
+        }
+      });
+  })();
+</script>
+</body>
+</html>
