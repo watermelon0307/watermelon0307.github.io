@@ -840,7 +840,10 @@
       if (FX.liquid && W.fxFlag('liquid')) { liq = FX.liquid(nav, { tabs: '[data-wx-tab]', pad: 3, inset: 3, onPick: function (i) { setTab(ORDER[i]); } }); nav.classList.add('wx-liq'); liq.set(Math.max(0, ORDER.indexOf(tab)), true); }
       if (FX.light && W.fxFlag('light')) FX.light(layer, '.wx-pane button, .wx-pane a, .wx-sheet button', {});
     });
-    if (host && host.music && host.music.on) host.music.on(function () { if (tab === 'inbox') paint(false); });
+    if (host && host.music && host.music.on) {
+      var offMusic = host.music.on(function () { if (tab === 'inbox') paint(false); });
+      window.addEventListener('pagehide', function () { if (offMusic) { try { offMusic(); } catch (e) {} offMusic = null; } });   // 頁面關掉就退訂，外殼才不會一直抓著這一頁
+    }
     var css2 = document.createElement('style');
     css2.textContent = '.wx-chat > .wx-nav, .wx-chat > .wx-pane, .wx-chat > .wx-floor{visibility:hidden!important}';
     document.head.appendChild(css2);

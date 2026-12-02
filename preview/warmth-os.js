@@ -52,6 +52,9 @@
   let visible = false, booted = false, busy = 0, ignorePop = 0, queued = null, layerTok = 0, backHash = null;
   const wins = [];                      // 視窗堆疊：wins[0] 永遠是主畫面
   const subs = new Set();
+  // 訂閱者連續丟例外三次（多半是已經關掉的頁面留下的回呼）就不再通知，外殼才不會一直抓著那一頁
+  const subFails = new WeakMap();
+  const dropFailing = (set, fn) => { const n = (subFails.get(fn) || 0) + 1; subFails.set(fn, n); if (n < 3) return false; set.delete(fn); return true; };
   let es = null, esTimer = 0, esRetry = 0;
 
   const readMode = () => "os";
@@ -1126,7 +1129,7 @@
       let ev = null;
       try { ev = JSON.parse(e.data); } catch { return; }
       esRetry = 0;
-      for (const fn of [...subs]) { try { fn(ev); } catch (err) { console.warn("[WarmthOS] subscriber", err); } }
+      for (const fn of [...subs]) { try { fn(ev); subFails.delete(fn); } catch (err) { if (dropFailing(subs, fn)) subFails.delete(fn); console.warn("[WarmthOS] subscriber", err); } }
       maybeSurfaceCall(ev);
     });
     es.addEventListener("error", () => {
@@ -1214,7 +1217,7 @@
       return null;
     };
     const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-    const emit = () => { for (const fn of [...listeners]) { try { fn(state); } catch { /* 略過 */ } } renderPill(); };
+    const emit = () => { for (const fn of [...listeners]) { try { fn(state); subFails.delete(fn); } catch { if (dropFailing(listeners, fn)) subFails.delete(fn); } } renderPill(); };
 
     function css() {
       if (document.getElementById("wosMusicCss")) return;

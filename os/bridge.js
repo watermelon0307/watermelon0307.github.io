@@ -180,7 +180,13 @@
   }
 
   // 畫面自己換頁時（少數沒經過外殼的情況）讓外殼先淡出，避免看到半畫好的畫面
-  window.addEventListener('pagehide', function () { if (host && host.navStart) try { host.navStart(window); } catch (e) {} });
+  // 頁面要走了：退掉向外殼訂的即時事件（不退的話外殼一直抓著這一頁的回呼，關掉的 App 整頁留在記憶體裡）
+  var offs = [];
+  window.addEventListener('pagehide', function () {
+    var q = offs; offs = [];
+    q.forEach(function (f) { try { f(); } catch (e) {} });
+    if (host && host.navStart) try { host.navStart(window); } catch (e) {}
+  });
 
   // ---------- 換畫面：交給外殼做轉場 ----------
   var DIR = location.pathname.replace(/[^/]*$/, '');
@@ -439,7 +445,13 @@
     root: function () { return findRoot(); },
     hasBack: hasBack,
     /** 訂閱後端即時事件（message／typing／refresh…），回傳取消函式 */
-    on: function (fn) { return host && host.subscribe ? host.subscribe(fn) : function () {}; },
+    on: function (fn) {
+      if (!(host && host.subscribe)) return function () {};
+      var off = host.subscribe(fn), done = false;
+      var once = function () { if (done) return; done = true; var i = offs.indexOf(once); if (i >= 0) offs.splice(i, 1); try { off(); } catch (e) {} };
+      offs.push(once);
+      return once;
+    },
     /** 跳到舊版 App 的某個路由（例：'#/chat/xxx'），外層會收起桌面 */
     openApp: function (route) { if (host && host.openApp) host.openApp(route); else toast('請從 /preview/ 打開完整 App'); },
     /** 改用舊介面（之後開 App 直接是舊介面，右下角可再回來） */
