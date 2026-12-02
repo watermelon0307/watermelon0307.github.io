@@ -16,7 +16,8 @@
  *   BGCards.render(card, { look, size, face:'front'|'back', canView, scale, px, project, art, back }) → HTMLCanvasElement
  *       canView:false（或 face:'back'，或 card 是 { back:true }）只畫牌背：牌面的 canvas、文字、data-* 根本不建立。
  *       opts.art：上傳的圖（HTMLImageElement／ImageBitmap／canvas），蓋掉程序化插畫。opts.back：{ tone:'felt'|'wine'|'navy', mark } 全副牌同一個。
- *   BGCards.texture(card, { look, canView, project }) → 512×716 的 canvas（給 W3DTabletop.card({ front }) 當正面；材質的反光烘焙成靜態）
+ *   BGCards.texture(card, { look, canView, project }) → 512×716 的 canvas（3D 牌桌的正面；材質的反光烘焙成靜態）
+ *   BGCards.threeTexture(card, opts, W3D.T) → THREE.CanvasTexture（直接給 W3DTabletop.card({ front, back })）
  *   BGCards.mount(el, card, { look, size, canView, tilt:true, gyro:false, project, art, back }) → ctl
  *       ctl.setTilt(x, y)   -1…1（指標位置或陀螺儀；外部也可以直接餵）
  *       ctl.play(anim, opts) → Promise      八種：draw flip summon upgrade fan hover shuffle discard
@@ -567,7 +568,7 @@
       L.cost = { x: 12.6 * u, y: 11 * u, r: 7.6 * u };
       L.typeMark = { x: 88 * u, y: 11 * u, r: 7 * u };
       var footer = hu > 118 ? 10 : 8.5, gap = 9;
-      var avail = hu - 19 - footer - gap, share = hu < 110 ? 0.46 : hu > 200 ? 0.6 : 0.585;
+      var avail = hu - 19 - footer - gap, share = hu < 110 ? 0.46 : hu > 200 ? 0.68 : 0.585;
       var artH = Math.max(26, avail * share);
       L.art = { l: 7 * u, r: 93 * u, t: 19 * u, b: (19 + artH) * u };
       L.text = { l: 7 * u, r: 93 * u, t: L.art.b + gap * u, b: H - footer * u };
@@ -1250,8 +1251,18 @@
       var sh = x.createLinearGradient(0, 0, W, H); sh.addColorStop(0, 'rgba(255,255,255,.12)'); sh.addColorStop(0.4, 'rgba(255,255,255,0)'); x.fillStyle = sh; x.fillRect(0, 0, W, H);
       return cv;
     }
+    // 直接給 three：W3DTabletop.card({ front: BGCards.threeTexture(card, { look }, W3D.T) })
+    // （TT.card 的 front 收「貼圖」；不要用 (ctx,W,H)=>… 函式包，TT 會用函式原始碼當快取鍵，每張牌會撞成同一張）
+    function threeTexture(card, opts, T) {
+      if (!T || !T.CanvasTexture) throw new Error('threeTexture 需要傳入 three（W3D.T）');
+      var tex = new T.CanvasTexture(texture(card, opts));
+      if (T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace;
+      tex.anisotropy = 4;
+      return tex;
+    }
     API.render = render;
     API.texture = texture;
+    API.threeTexture = threeTexture;
     API._paint = { front: paintFront, back: paintBack, emboss: embossMaps, layout: layout };
 
     // ═════════════════════════════════ 互動卡（mount） ═════════════════════════════════
