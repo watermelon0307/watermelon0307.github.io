@@ -60,7 +60,7 @@ export function mount(container, port, ctx) {
 
     // 棋盤本體
     const board = new T.Group(); board.name = 'bg:board';
-    const woodMat = isGo ? M.oak({ color: '#b99561', repeat: [2.2, 2.2] }) : M.walnut({ color: '#5a3a24' });
+    const woodMat = isGo ? M.oak({ color: '#a8885e', repeat: [2.2, 2.2] }) : M.walnut({ color: '#5a3a24' });
     const block = shadow(new T.Mesh(G.roundedBox(B, thick, B, isGo ? 0.012 : 0.02, 3, { uv: 'world', uvUnit: 0.9 }), woodMat));
     block.position.y = top + legH + thick / 2; board.add(block);
     if (isGo) {
@@ -408,7 +408,7 @@ export function mount(container, port, ctx) {
   flat.className = 'bgp-2d'; flat.hidden = true; flat.setAttribute('role', 'grid'); flat.setAttribute('aria-label', (isGo ? '五子棋' : '黑白棋') + '平面圖');
   container.appendChild(flat);
   let show2d = !!ctx.view2d || !stage, focusKey = null;
-  flat.hidden = !show2d; host.style.visibility = show2d ? 'hidden' : '';
+  flat.hidden = !show2d;
   function draw2d() {
     if (flat.hidden) return;
     const ins = insets(), W = host.clientWidth || container.clientWidth || 390, H = (container.clientHeight || 700) - ins.top - ins.bottom - 10;
@@ -456,7 +456,7 @@ export function mount(container, port, ctx) {
     unpark() { if (stage) stage.start(); sync(); },
     resize() { if (stage) { stage.resize(); fit(false); } draw2d(); },
     speed(x) { speed = x || 1; },
-    view2d(on) { show2d = !!on || !stage; flat.hidden = !show2d; host.style.visibility = show2d ? 'hidden' : ''; if (show2d) draw2d(); },
+    view2d(on) { show2d = !!on || !stage; flat.hidden = !show2d; if (stage) { if (show2d) stage.stop(); else { stage.start(); sync(); } } if (show2d) draw2d(); },
     dispose() { off(); clearTimeout(sayTimer); if (stage) stage.dispose(); host.remove(); flat.remove(); },
     /** 測試用：目前的 3D 統計 */
     stats() { return stage ? { calls: stage.stats.calls, triangles: stage.stats.triangles, quality: W3D.quality } : null; },

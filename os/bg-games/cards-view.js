@@ -247,7 +247,7 @@ export function mount(container, port, ctx) {
         else handG.add(c);
       }
       const sl = slots[i], ok = legalIds.has(cd.id), isSel = sel === cd.id;
-      const p = sl.pos.clone(); if (mineTurn && ok) p.y += sl.lift * 0.35; if (isSel) p.y += sl.lift;
+      const p = sl.pos.clone(); if (mineTurn && ok) p.y += sl.lift * 0.35; if (isSel) { p.y += sl.lift; p.z += 0.02; }
       dim(c, mineTurn && !ok);
       c.highlight(isSel ? '#e3cc9a' : null);
       if (anim && !reduced()) TT.move(c, { pos: p, quat: sl.quat, scale: sl.k, ms: (fresh ? 520 : 300) / speed, arc: 0 });
@@ -468,7 +468,7 @@ export function mount(container, port, ctx) {
   const css = document.createElement('style');
   css.textContent = '.bgp-2d-cards{display:block;overflow:auto}.bgp-2d-wrap{padding-left:22px;padding-right:16px}.bgp-2d-line{margin:14px 0 8px;font-size:14px;color:var(--bg-sub)}.bgp-2d-seats{list-style:none;margin:0;padding:0;display:grid;gap:6px}.bgp-2d-seats li{display:flex;justify-content:space-between;padding:10px 12px;border-radius:var(--bg-r1);box-shadow:inset 0 0 0 1px var(--bg-line)}.bgp-2d-seats li.is-turn{box-shadow:inset 0 0 0 1px var(--bg-brass)}.bgp-2d-hand{display:flex;flex-wrap:wrap;gap:8px}.bgp-c2{display:inline-grid;place-items:center;min-width:34px;height:46px;padding:0 6px;border-radius:6px;background:#F1E9D6;color:var(--c);font:600 18px var(--bg-serif);box-shadow:inset 0 0 0 3px var(--c)}.bgp-c2b{min-width:46px;min-height:52px;border-radius:8px}.bgp-c2b[aria-disabled="true"]{opacity:.45}.bgp-c2b[aria-pressed="true"] .bgp-c2{transform:translateY(-6px);box-shadow:inset 0 0 0 3px var(--c),0 0 0 2px var(--bg-brass2)}';
   container.appendChild(css);
-  function set2d(on) { show2d = !!on; flat.hidden = !show2d; host.style.visibility = show2d ? 'hidden' : ''; draw2d(); }
+  function set2d(on) { show2d = !!on; flat.hidden = !show2d; if (show2d) stage.stop(); else stage.start(); draw2d(); }
 
   initPile();
   refresh(false);
@@ -487,7 +487,7 @@ export function mount(container, port, ctx) {
     stats() { return { calls: stage.stats.calls, triangles: stage.stats.triangles, quality: W3D.quality }; },
     _stage: stage,
     /** 測試用：自己某張手牌、牌庫在螢幕上的位置（client 座標） */
-    _screen(what) { const o = what === 'deck' ? deck : myCards.get(what); if (!o) return null; const v = o.getWorldPosition(new T.Vector3()); if (what !== 'deck') v.add(new T.Vector3(0, 0.05 * o.scale.x, 0).applyQuaternion(o.getWorldQuaternion(new T.Quaternion()))); const p = stage.toScreen(v), r = host.getBoundingClientRect(); return { x: r.left + p.x, y: r.top + p.y }; }
+    _screen(what) { const o = what === 'deck' ? deck : myCards.get(what); if (!o) return null; const v = o.getWorldPosition(new T.Vector3()); if (what !== 'deck') v.add(new T.Vector3(-0.065 * o.scale.x, 0, -0.09 * o.scale.x).applyQuaternion(o.getWorldQuaternion(new T.Quaternion()))); const p = stage.toScreen(v), r = host.getBoundingClientRect(); return { x: r.left + p.x, y: r.top + p.y }; }
   };
 }
 export default { mount };
