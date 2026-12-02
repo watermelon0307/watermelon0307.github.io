@@ -466,7 +466,7 @@
   function paint() {
     var R = S.room; if (!R) return;
     var now = Date.now(), hint = R.hint && now < R.hint.until && R.playing ? R.hint.text : '';
-    var st = R.ended ? '播完了' : !R.everPlayed ? '還沒開始' : R.playing ? (hint || S.ch.name + ' 在看') : '暫停中';
+    var st = R.ended ? (R.manual ? '看完了' : '播完了') : !R.everPlayed ? '還沒開始' : R.playing ? (hint || S.ch.name + ' 在看') : '暫停中';
     setText(document.getElementById('wtclock'), mmss(R.t));
     setText(document.getElementById('wtstate'), st);
     var lv = document.getElementById('wtlive'); if (lv) lv.classList.toggle('on', R.playing);
@@ -790,7 +790,7 @@
         if (Math.abs(v.volume - want) > 0.02 && !v.muted) duckFailed();
       } else if (typeof R.vidVol === 'number') v.volume = R.vidVol;
     } catch (e) { duckFailed(); }
-    else if (on && R.src.kind === 'yt' && !R.comp && MOBILE) duckFailed();   // 手機上的 YouTube 播放器不理音量指令
+    else if (on && R.src.kind === 'yt' && !R.comp && IOS) duckFailed();   // iPhone／iPad 的音量只有實體鍵，播放器不理音量指令
   }
   function duckFailed() {
     var R = S.room; if (!R || R.noDuck) return;
@@ -1273,7 +1273,11 @@
     else if (a === 'ptalk' || a === 'ptalk-on') {
       S.ptalk = a === 'ptalk-on' ? true : !S.ptalk; lsSet('warmth.watch.ptalk', S.ptalk ? 'on' : 'off');
       if (a === 'ptalk') b.setAttribute('aria-checked', String(S.ptalk)); else { var row = b.closest('.wt-sys'); if (row) row.textContent = S.ch.name + ' 開口時會先暫停影片，說完接著播'; }
-      if (!S.ptalk && R && R.heldByTalk) duck(false);
+      if (R && R.ducked) {                                     // 正在說話時切換：先把影片恢復原狀，下一句開始才用新的做法
+        var pv = document.getElementById('wtvid');
+        if (!S.ptalk) { S.ptalk = true; duck(false); S.ptalk = false; }
+        else { if (pv && typeof R.vidVol === 'number') try { pv.volume = R.vidVol; } catch (er2) { /* 略過 */ } ytCmd('setVolume', [R.ytVol || 100]); R.ducked = false; }
+      }
     }
     else if (a === 'file') document.getElementById('wtfile').click();
     else if (a === 'sub') { var sf = document.getElementById('wtsubf'); sf.value = ''; sf.click(); }

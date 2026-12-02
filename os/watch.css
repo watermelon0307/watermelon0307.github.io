@@ -73,6 +73,7 @@
 .wt-fold > * { min-height: 0; overflow: hidden; visibility: hidden; transition: visibility 0s .32s; }
 .wt-fold.on > * { visibility: visible; transition-delay: 0s; }
 .wt-note { margin: 0 2px; font-size: 11.5px; line-height: 1.8; color: var(--dim); }
+.wt-fold .wt-note { text-align: center; text-wrap: pretty; }
 .wt-note.demo { margin-top: 2px; text-align: center; }
 .wt-hist { margin-top: 26px; }
 .wt-hist h3 { margin: 0 0 10px; font: 400 18px var(--latin); font-style: italic; color: var(--sub); }
