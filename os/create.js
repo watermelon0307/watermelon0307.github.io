@@ -47,6 +47,8 @@
     { k: 'bestie', n: '死黨', s: '什麼都能聊、互損也互挺', start: '', text: '死黨，什麼都能聊、互損也互挺的摯友' },
     { k: 'soulmate', n: '知己', s: '最懂彼此、不用解釋', start: '', text: '知己，最懂彼此的摯友' },
     { k: 'sibling', n: '兄弟姐妹', s: '家人，一起長大', start: '', text: '兄弟姐妹（家人）' },
+    // 親情線：建立時帶 familyLock，引擎從此只走親情（關係階段、提示詞、示範回覆都是家人版），建立之後不能改回戀愛
+    { k: 'family', n: '家人／孩子', s: '永遠是親情，不會變成戀愛', start: '', text: '家人：TA 是你的孩子', family: true },
     { k: 'crush', n: '戀人未滿', s: '有點曖昧（角色要滿 18 歲）', start: 'acquaintance', text: '有點曖昧、戀人未滿', romance: true },
     { k: 'lover', n: '戀人', s: '正在交往（角色要滿 18 歲）', start: '', text: '戀人，正在交往', romance: true },
     { k: 'custom', n: '自訂故事關係', s: '自己寫你們是什麼關係', start: 'acquaintance', text: '' }
@@ -281,6 +283,7 @@
     return '<div class="cr-av"><button type="button" data-act="avatar" data-img="' + esc(d.avatar) + '" aria-label="' + (d.avatar ? '換一張頭像' : '選角色頭像') + '">' + svg(IC.img) + '</button><b>角色頭像</b><small>' + (S.busy === 'avatar' ? '上傳中…' : d.avatar ? '點一下換一張' : '從相簿選一張，會裁成正方形') + '</small></div>';
   }
   function ageNum(a) { var m = String(a || '').match(/\d{1,3}/); return m ? Number(m[0]) : null; }
+  var RT_RE = /男友|女友|男朋友|女朋友|戀人|情人|愛人|伴侶|交往|曖昧|暗戀|喜歡的人|老公|老婆|夫妻|結婚|心動|前任|相親|追求者|初戀|未婚[夫妻]|crush/i;   // 戀愛向的稱呼（跟後端的判斷對齊）
   // 分級與互動閘門（單一判斷來源，見 rating.js）；沒載到就用等效的內嵌版，確保前後一致
   var RT = window.WarmthRating || (function () {
     var RE = /男友|女友|男朋友|女朋友|戀人|情人|愛人|伴侶|交往|曖昧|暗戀|喜歡的人|老公|老婆|夫妻|結婚/;
@@ -291,8 +294,15 @@
     function stamp(o) { return { v: 1, charBand: ageNum((o || {}).age) === null ? 'unknown' : adult(o.age) ? 'adult' : 'minor', track: resolveTrack(o), romance: adult((o || {}).age) }; }
     return { adult: adult, resolveTrack: resolveTrack, blockReason: blockReason, stamp: stamp };
   })();
+  // 「家人／孩子」可以補一句是哪一種家人；「自訂」則是整句自己寫
+  function relTextField(d) {
+    if (d.rel === 'custom') return F('你們是什麼關係', inp('relText', '例如：在同一間咖啡店打工的夜班同事', { max: 60 }));
+    if (d.rel === 'family') return F('是哪一種家人', inp('relText', '例如：我的女兒、弟弟、奶奶', { max: 40 }), { em: '不填就是「孩子」' });
+    return '';
+  }
   function relWarn() {
     var d = S.d, r = REL[d.rel] || REL.friend;
+    if (r.family) return RT_RE.test(d.relText || '') ? '<p class="cr-warn">家人線的關係不能寫戀愛向的稱呼，換一個說法吧。</p>' : '<p class="cr-hint">選了就固定：TA 永遠是家人，只有親情，建立之後也不能改成戀愛路線。想保留彈性就選別的關係。</p>';
     var why = RT.blockReason({ romance: r.romance, relText: d.rel === 'custom' ? d.relText : '', age: d.age });
     if (why === 'need_age') return '<p class="cr-warn">走戀愛路線的角色要填年齡，而且要滿 18 歲。</p>';
     if (why === 'minor') return '<p class="cr-warn">走戀愛路線的角色必須年滿 18 歲。請把年齡改成 18 以上，或換一種關係。</p>';
@@ -407,7 +417,7 @@
         F('身份／職業', inp('occupation', '例如：學生、畫家、仿生人', { max: 60 })) +
         F('人格標籤・可複選', chipsMulti('tags', TAGS, 5), { div: true, em: '最多 5 個' }) + '</div>' +
         '<div class="cr-card">' + F('初始關係', radios('rel', RELS, 'rel', 'two'), { div: true }) +
-        (d.rel === 'custom' ? F('你們是什麼關係', inp('relText', '例如：在同一間咖啡店打工的夜班同事', { max: 60 })) : '') + '<div data-relwarn>' + relWarn() + '</div>' +
+        relTextField(d) + '<div data-relwarn>' + relWarn() + '</div>' +
         sw('growth', '養成模式', d.growth ? '開著：親密度慢慢累積，關係一階一階往前走，通話、紅包等功能跟著解鎖' : '關了：通話、視訊、紅包、看手機都直接全開，不計親密度') + '</div>';
     } else if (st === 1) {
       h += '<div class="cr-card">' + F('角色簡介', area('intro', 'TA 是怎樣的人？寫一兩句也可以，按「AI 幫我寫」會幫你補完…', { rows: 4, max: 800 })) +
@@ -551,7 +561,7 @@
         '<p class="cr-hint">這裡是瀏覽器朗讀的聲音。想要更像真人：建好之後到「設定 → 聲音與通話」連上聲音服務，替 TA 挑一個雲端聲音。</p></div>';
     } else if (k === 'rel') {
       h += '<div class="cr-card">' + F('你們的關係', radios('rel', RELS, 'rel', 'two'), { div: true }) +
-        (d.rel === 'custom' ? F('你們是什麼關係', inp('relText', '例如：在同一間咖啡店打工的夜班同事', { max: 60 })) : '') + '<div data-relwarn>' + relWarn() + '</div>' +
+        relTextField(d) + '<div data-relwarn>' + relWarn() + '</div>' +
         sw('growth', '養成模式', d.growth ? '開著：親密度慢慢累積，關係一階一階往前走，通話、紅包等功能跟著解鎖' : '關了：通話、視訊、紅包、看手機都直接全開，不計親密度') + '</div>' +
         '<div class="cr-card">' + sec('身邊的人', 'CIRCLE') + listEd('circle', [['name', '名字'], ['role', '和 TA 的關係（媽媽、好友、同事…）'], ['line', '一句話：這個人怎樣、怎麼相處']], '新增一個人', 6) + '</div>';
     } else if (k === 'habit') {
@@ -901,7 +911,8 @@
     var notes = [d.style !== '自然日常' && d.style, d.tone && '語氣' + d.tone, d.emoji === '禁用' ? '不用 emoji' : d.emoji === '大量' ? '很常用 emoji' : '', d.msgForm === '連續多則' ? '習慣一次連發好幾則' : d.msgForm === '單則' ? '一次只傳一則' : '', d.kaomoji && '常用 ' + d.kaomoji, d.action === '關閉' ? '不寫括號動作' : ''].filter(Boolean).join('，');
     var cap = d.proactive === 'off' ? 0 : d.proactive === 'low' ? 2 : d.proactive === 'custom' ? clamp(Math.round(+d.cap || 3), 1, 12) : 4;
     var data = {
-      relation: rel.k === 'custom' ? (d.relText.trim() || '一段自己的故事關係') : rel.text,
+      relation: rel.k === 'custom' ? (d.relText.trim() || '一段自己的故事關係') : rel.family && d.relText.trim() ? '家人：' + d.relText.trim() : rel.text,
+      familyLock: rel.family ? true : undefined,
       gender: d.gender && d.gender !== '未設定' ? d.gender : '',
       age: String(d.age || '').trim() || undefined,
       occupation: d.occupation.trim() || undefined,
@@ -912,7 +923,7 @@
       opening: d.opening.trim(),
       proactiveOff: d.proactive === 'off', proactiveDailyCap: cap,
       activeness: d.proactive === 'off' ? 0 : d.proactive === 'low' ? 30 : d.proactive === 'custom' ? 65 : 55,
-      growth: { enabled: !!d.growth, startRelation: rel.start || undefined, track: RT.resolveTrack({ romance: rel.romance, relText: rel.k === 'custom' ? d.relText : '', age: d.age }) },
+      growth: { enabled: !!d.growth, startRelation: rel.start || undefined, track: rel.family ? 'bond' : RT.resolveTrack({ romance: rel.romance, relText: rel.k === 'custom' ? d.relText : '', age: d.age }) },
       rating: RT.stamp({ romance: rel.romance, relText: rel.k === 'custom' ? d.relText : '', age: d.age }),
       neverDo: d.neverDo.map(function (x) { return String(x || '').trim(); }).filter(Boolean).slice(0, 3),
       birthday: mmdd(d.birthday), district: d.city.trim() || undefined,
@@ -934,6 +945,7 @@
   function validate(d) {
     if (!d.name.trim()) return '先幫角色取個名字（第一步或「基本資料」）';
     var rel = REL[d.rel] || REL.friend;
+    if (rel.family && RT_RE.test(d.relText || '')) return '家人線的關係不能寫戀愛向的稱呼：請改掉「是哪一種家人」那一欄';
     var why = RT.blockReason({ romance: rel.romance, relText: rel.k === 'custom' ? d.relText : '', age: d.age });
     if (why) return '走戀愛路線的角色要滿 18 歲：請填 18 以上的年齡，或換一種關係';
     return '';
@@ -1175,7 +1187,7 @@
       case 'sec': d.sec = v; saveDraft(); render(); break;
       case 'multi': { var L = (get(f) || []).slice(), i = L.indexOf(v), mx = +b.getAttribute('data-max') || 99; if (i >= 0) L.splice(i, 1); else if (L.length < mx) L.push(v); else { toast('最多選 ' + mx + ' 個'); break; } set(f, L); saveDraft(); render(); break; }
       case 'one': set(f, v); saveDraft(); render(); break;
-      case 'rel': d.rel = v; saveDraft(); render(); break;
+      case 'rel': if ((v === 'family') !== (d.rel === 'family')) d.relText = ''; d.rel = v; saveDraft(); render(); break;   // 「家人」那一欄跟「自訂」的整句不是同一種東西，切換時清掉
       case 'voice': d.voice = v; if (v === 'auto') { var g = d.gender, auto = /女/.test(g) ? (d.style === '冷淡簡短' ? 'clear' : 'sweet') : /男/.test(g) ? (d.style === '溫柔細膩' ? 'soft' : d.style === '活潑多話' || d.style === '元氣中二' ? 'bright' : 'cool') : 'clear', av = VOICES.find(function (q) { return q.k === auto; }); d.voicePreset = auto; d.rate = av.rate; d.pitch = av.pitch; } saveDraft(); render(); break;
       case 'vpre': { var vv = VOICES.find(function (q) { return q.k === v; }); if (vv) { d.voicePreset = v; d.rate = vv.rate; d.pitch = vv.pitch; if (d.voice !== 'lib') d.voice = 'lib'; saveDraft(); render(); speak(); } break; }
       case 'vplay': speak(); break;

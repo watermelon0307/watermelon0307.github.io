@@ -392,7 +392,12 @@ function mount(el, hall, snap, opts, cb) {
   const pause = () => { if (paused) return; paused = true; cancelAnimationFrame(raf); };
   const resume = () => { if (!paused || !alive || frozenImg) return; paused = false; clock.getDelta(); frame(); };
   const onVis = () => { if (document.hidden) pause(); else resume(); };
+  // 被別的 App 整個蓋住（bridge.js 的 wos:covered）：停止算圖，露出來再接著畫
+  const onCover = () => pause();
+  const onUncover = () => { if (!document.hidden && !document.documentElement.classList.contains('wos-parked')) resume(); };
   document.addEventListener('visibilitychange', onVis); window.addEventListener('wos:park', pause); window.addEventListener('wos:unpark', resume);
+  document.addEventListener('wos:covered', onCover); document.addEventListener('wos:uncovered', onUncover);
+  if (document.documentElement.classList.contains('wos-covered')) paused = true;
   // 靜態模式：畫好一張藝術快照就停下來，用圖片顯示；不持續執行 3D
   const freezeToImage = () => {
     if (!alive || frozenImg) return;
@@ -457,6 +462,7 @@ function mount(el, hall, snap, opts, cb) {
     stop() {
       alive = false; cancelAnimationFrame(raf); ro.disconnect(); clearTimeout(longT);
       document.removeEventListener('visibilitychange', onVis); window.removeEventListener('wos:park', pause); window.removeEventListener('wos:unpark', resume);
+      document.removeEventListener('wos:covered', onCover); document.removeEventListener('wos:uncovered', onUncover);
       if (frozenImg) frozenImg.remove();
       if (mod && mod.stop) mod.stop();
       disposeTree(scene);

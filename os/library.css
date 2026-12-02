@@ -87,6 +87,7 @@
 .lb-name h2 { margin: 0; font: 600 26px var(--serif); letter-spacing: .14em; }
 .lb-name .m { margin-top: 4px; font-size: 12.5px; color: var(--sub); letter-spacing: .04em; }
 .lb-name q { display: block; margin-top: 14px; padding-left: 12px; border-left: 2px solid var(--c); font: italic 400 15px/1.85 var(--serif); color: #E4E8F2; quotes: "「" "」"; }
+.lb-blk p.lb-kin { margin-top: 8px; font-size: 12px; line-height: 1.7; color: var(--dim); }
 .lb-blk { margin: 18px 22px 0; }
 .lb-blk h3 { margin: 0 0 8px; font: 500 10px var(--mono); letter-spacing: .26em; color: var(--dim); }
 .lb-blk p { margin: 0; font-size: 13.5px; line-height: 1.9; color: #D7DDEA; }

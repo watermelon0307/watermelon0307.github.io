@@ -186,11 +186,12 @@ h1.dc-hero, .dc-hero { padding-top: 16px; }
 .lob-np small { font-size: 10px; letter-spacing: .2em; color: var(--dc-muted); }
 .lob-np b { font-family: var(--serif); font-style: italic; font-size: 15px; font-weight: 500; color: var(--dc-text); letter-spacing: .02em; }
 .lob-eq { display: flex; align-items: flex-end; gap: 2px; height: 14px; width: 14px; }
-.lob-eq i { flex: 1; height: 3px; background: var(--dc-accent); opacity: .6; }
+/* 只動 transform（不觸發版面）：條固定 13px 高，靜止時縮成 3px（scaleY 3/13），從底部長起 */
+.lob-eq i { flex: 1; height: 13px; background: var(--dc-accent); opacity: .6; transform: scaleY(.2308); transform-origin: 50% 100%; }
 .lob-eq.on i { animation: eq 1.4s var(--ease) infinite; }
 .lob-eq.on i:nth-child(2) { animation-delay: .3s; }
 .lob-eq.on i:nth-child(3) { animation-delay: .6s; }
-@keyframes eq { 0%, 100% { height: 3px; } 50% { height: 13px; } }
+@keyframes eq { 0%, 100% { transform: scaleY(.2308); } 50% { transform: scaleY(1); } }
 .dc-boot { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
 .dc-boot small { font-size: 10px; letter-spacing: .26em; color: var(--dc-accent); }
 .dc-boot b { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 34px; }

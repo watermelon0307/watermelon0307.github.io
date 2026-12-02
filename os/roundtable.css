@@ -169,7 +169,12 @@
 .rt-tinlay.in { stroke: rgba(203, 214, 228, .1); }
 .rt-trim { fill: none; stroke: rgba(241, 240, 237, .42); stroke-width: 1; }
 .rt-trim.back { stroke: rgba(203, 214, 228, .16); }
-.rt-orb-glow { transform-box: fill-box; transform-origin: center; animation: rtOrb 7s ease-in-out infinite; opacity: .75; transition: opacity var(--rt-mid); }
+/* 光球光暈與亮椅光環：動畫加在疊上去的整張 <svg>（roundtable.js fxSVG），只動 transform/opacity，交給合成器；
+   原本加在 SVG 內的 circle/ellipse 上，Chromium 每一格都會重排版面（大廳閒置 Layout 97～166 次/3 秒）。 */
+.rt-orbfx, .rt-hhalofx { pointer-events: none; }
+.rt-hero-art > .rt-hero-svg { position: relative; }
+.rt-hero-art > .rt-orbfx, .rt-hero-art > .rt-hhalofx { position: absolute; left: 0; top: 0; }
+.rt-orbfx { animation: rtOrb 7s ease-in-out infinite; opacity: .75; transition: opacity var(--rt-mid); }
 @keyframes rtOrb { 50% { opacity: .45; transform: scale(.9); } }
 .rt-hbeam { opacity: .7; }
 .rt-hring { fill: none; stroke: rgba(241, 240, 237, .6); stroke-width: 1; }
@@ -178,7 +183,8 @@
 .rt-hhead { fill: rgba(203, 214, 228, .16); stroke: rgba(203, 214, 228, .3); stroke-width: .7; }
 .rt-hchair.lit .rt-hhead { fill: rgba(241, 240, 237, .75); stroke: none; }
 .rt-hchair.lit .rt-hseat { stroke: rgba(241, 240, 237, .6); }
-.rt-hhalo { fill: none; stroke: rgba(241, 240, 237, .4); stroke-width: .8; transform-box: fill-box; transform-origin: center; animation: rtHalo 4.8s ease-in-out infinite; }
+.rt-hhalo { fill: none; stroke: rgba(241, 240, 237, .4); stroke-width: .8; }
+.rt-hhalofx { animation: rtHalo 4.8s ease-in-out infinite; }
 @keyframes rtHalo { 50% { opacity: .35; transform: scale(1.18); } }
 
 /* ---------- 建立會議 ---------- */
@@ -461,8 +467,8 @@
 .rt-vtabs [aria-selected="true"] { color: var(--rt-warm); }
 .rt-stage { position: relative; z-index: 2; flex: none; height: 268px; transition: height .45s var(--rt-ease), opacity .45s var(--rt-ease); }
 .v-focus .rt-stage, .v-transcript .rt-stage, .v-atlas .rt-stage, .v-listen .rt-stage { height: 0; opacity: 0; pointer-events: none; }
-.rt-stage .rt-orb-glow { opacity: .55; }
-.rt-stage.lit .rt-orb-glow { opacity: 1; }
+.rt-stage .rt-orbfx { opacity: .55; }
+.rt-stage.lit .rt-orbfx { opacity: 1; }
 .rt-stage .rt-tpool { transition: opacity .4s; opacity: .8; }
 .rt-stage.lit .rt-tpool { opacity: 1; }
 .rt-stage .rt-table-svg.l-floor { z-index: 0; }

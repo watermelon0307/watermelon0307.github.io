@@ -126,6 +126,10 @@ html.wos-on, html.wos-on body { overflow: hidden !important; overscroll-behavior
 .wos-opening:not(.front) .wos-opening-frame { pointer-events: none; }
 .wos-tab .wos-opening:not(.front) .wos-opening-frame { pointer-events: auto; }
 .wos-opening.covered .wos-opening-frame { pointer-events: none; }
+/* 平板背景的靜態主題圖：場景載好、畫出第一格前，或流暢優先時（不載場景） */
+.wos-stillwall { position: absolute; inset: 0; z-index: 0; background: var(--wos-boot-bg, #010208) center / cover no-repeat; pointer-events: none; transition: opacity .8s cubic-bezier(.2,.8,.2,1); }
+.wos-stillwall.gone { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .wos-stillwall { transition: none; } }
 /* 開場播完之前，手機主畫面先藏著（已經在後面載好了） */
 .wos-win.wos-held { opacity: 0 !important; pointer-events: none !important; }
 /* 手機的動態桌布：開場層（.wall）留在主畫面後面繼續動，主畫面的卡片與畫面本身都變透明（畫面裡的靜態桌布淡掉，見 os/adapters.js） */

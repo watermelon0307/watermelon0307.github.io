@@ -1077,6 +1077,8 @@
         C.nicks = [ch.name]; C.status = '在線'; C.chip = ''; C.deco = ''; C.dot = '#5FE0B0';
         var sig = ch.data && (ch.data.signature || ch.data.tagline || ch.data.occupation);
         C.sigs = [sig ? String(sig).slice(0, 24) : '在新霓市'];
+        // 親情線的角色：心情小記不沿用範本角色那幾句（裡面有「有點想你，店裡好安靜」這種），換成家人之間的版本；順序對應 想念／平靜／開心／疲倦
+        if (ch.data && ch.data.familyLock && inst.NOTES) inst.NOTES[key] = ['想到你，不知道你今天過得好不好。', '今天過得很平常，很安心。', '今天學到一件新的事。', '有點睏，想早點睡。'];
       } else if (inst.CH[key].name !== ch.name) {
         inst.CH[key].name = ch.name;
       }
@@ -1306,6 +1308,36 @@
     inst.__openConv = function (id) { var k = keyOfConv[id]; if (!k) return false; inst.openChat(k); return true; };
     // 微信風格（wx.js）用：真的對話、角色與對應表
     inst.__live = { convOf: convOf, charOf: charOf, keyOfConv: keyOfConv, reload: function () { return load(); } };
+    // 親情線的角色（data.familyLock，例如大肥魚）：聊天室頂端好感度的等級名稱用親情版；原本那組的「心動／摯愛」是戀愛向
+    var LV_LOVE = inst.LV, LV_KIN = ['初識', '熟悉', '親近', '信任', '依賴', '家人'];
+    try {
+      Object.defineProperty(inst, 'LV', { configurable: true, get: function () { var ch = charOf[inst.state.who]; return ch && ch.data && ch.data.familyLock ? LV_KIN : LV_LOVE; } });
+    } catch (e) { /* 換不了就維持原本的名稱 */ }
+    // 有真的頭像圖的角色（例如大肥魚；內建那批「一個大字」的 SVG 和 /uploads 的不算）：聊天室原本畫「底色＋一個字」的地方改放真的頭像
+    function faceOf(ch) {
+      var a = ch && typeof ch.avatar === 'string' ? ch.avatar.trim() : '';
+      if (!/^(https?:|data:image\/|blob:|\.?\/(?!uploads\/))/.test(a) || /\.svg(?:[?#]|$)/i.test(a)) return '';
+      try { return 'url("' + new URL(a, window.top.location.href).href.replace(/["\\\n\r]/g, '') + '") center / cover no-repeat'; } catch (e) { return ''; }
+    }
+    var faceRV = inst.renderVals;
+    inst.renderVals = function () {
+      var v = faceRV.apply(this, arguments);
+      try {
+        var look = null;
+        Object.keys(charOf).forEach(function (k) {
+          var f = faceOf(charOf[k]), C = inst.CH[k];
+          if (!f || !C || !Array.isArray(C.av)) return;
+          look = look || {};
+          C.av.forEach(function (c) { look[C.mark + '|' + c] = f; });
+        });
+        if (look && v) {
+          var fix = function (o) { var f = o && typeof o.bg === 'string' && look[o.mark + '|' + o.bg]; if (f) { o.bg = f; o.mark = ''; } };
+          fix(v.npc); fix(v.cn);
+          [v.rows, v.stories, v.newOpts].forEach(function (L) { if (Array.isArray(L)) L.forEach(fix); });
+        }
+      } catch (e) { /* 維持原本的字 */ }
+      return v;
+    };
     function openPending() {
       var id = null;
       try { id = sessionStorage.getItem('wos.openConv'); sessionStorage.removeItem('wos.openConv'); } catch (e) { id = null; }
@@ -1352,8 +1384,11 @@
     if (!LIVE || document.getElementById('xp-css')) return;
     var l = document.createElement('link'); l.id = 'xp-css'; l.rel = 'stylesheet'; l.href = 'chat-plus.css'; document.head.appendChild(l);
     var l2 = document.createElement('link'); l2.rel = 'stylesheet'; l2.href = 'chat-menu.css'; document.head.appendChild(l2);
-    loadScript('wx-themes.js').then(function () { return loadScript('ocr.js'); }).then(function () { return loadScript('chat-plus.js'); }).then(function () { return loadScript('stk-plus.js'); }).then(function () { return loadScript('char-plus.js'); }).then(function () { return loadScript('favorites.js'); }).then(function () { return loadScript('chat-menu.js'); }).then(function () { return loadScript('state-engine.js'); }).then(function () { if (window.WarmthState) window.WarmthState.watch(W); });
+    loadScript('wx-themes.js').then(function () { return loadScript('ocr.js'); }).then(function () { return loadScript('chat-plus.js'); }).then(function () { return loadScript('stk-plus.js'); }).then(function () { return loadScript('char-plus.js'); }).then(function () { return loadScript('favorites.js'); }).then(function () { return loadScript('chat-menu.js'); }).then(function () { return loadScript('vn.js'); }).then(function () { return loadScript('state-engine.js'); }).then(function () { if (window.WarmthState) window.WarmthState.watch(W); });
   });
+
+  // 螢幕感知（screen-chat.js）：加號面板「給 TA 看畫面」；畫面與傳送在外殼的 yw-screen.js（docs/app/screen-sense.md）
+  W.adapt('Main', function () { if (LIVE) loadScript('screen-chat.js'); });
 
   // 朋友圈：聊天主題也有朋友圈的版本，跟著消息列表的主題一起換
   W.adapt('Moments', function () {

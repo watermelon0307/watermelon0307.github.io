@@ -162,9 +162,20 @@
   其他網站用「外部播放」只負責聊。聊天走真的對話：後端新增動作 `watch_start`／`watch_tick`（播放中安靜一陣子讓 TA 自然開口，不新增使用者訊息）／`watch_end`。
   TA 的回覆會念出來（瀏覽器語音，依角色 `data.voice`），念的時候影片音量自動壓低。入口：聊天室快捷鈕「🎬 一起看影片」。
   其他畫面可以定義 `window.__wosViewingConv()` 告訴靈動島「我正在看這段聊天」，就不會再跳那段聊天的通知。
-- 官方角色 31 位（`index.html` 內的 official-characters 資料）：原本 6 位照舊自動加入；新增 24 位（現代都市 10、古風 7、幻想 4、科幻 3）標 `library: true`，
+- 內建角色 32 位（`index.html` 內的 official-characters 資料）：原本 6 位照舊自動加入；新增 24 位（現代都市 10、古風 7、幻想 4、科幻 3）標 `library: true`，
   只出現在角色庫，使用者按「認識 TA」才加入（`POST /api/officials/:id/add`）。角色之間 66 條關係在 `wosLibRel`，兩邊都加入後自動建立。
-  第 31 位韓瑞俊（`official_hanseojun`，首爾的底片攝影師）是使用者自己給的人設，聲音用她給的 ElevenLabs Voice ID；也收在角色庫。之後要加角色：把 JSON 放進暫存區的 `chars/`，跑 `patch-official.py`（交接包裡有）。
+  第 31 位韓瑞俊（`official_hanseojun`，首爾的底片攝影師）是使用者自己給的人設，聲音用她給的 ElevenLabs Voice ID；也收在角色庫。之後要加角色：照 `official_dafeiyu` 那一筆的欄位寫一筆資料，併進 `index.html` 的 `ZdA`（base64 的 JSON 陣列）即可，角色庫的數量是算出來的。
+  第 32 位大肥魚（`official_dafeiyu`）是使用者給的人設：DeepSeek 藍鯨標誌的**民間二創擬人，不是官方看板娘**（資料最上層 `fan: true`＋`fanNote`，角色庫卡片與檔案頁都會寫明；不使用 DeepSeek 的商標圖）。
+  她是使用者的「虛擬女兒」，所以帶**親情鎖**，年齡留空。頭像是使用者給的圖（`avatars/dafeiyu.jpg`，640、去掉 EXIF）。
+- **親情鎖（`data.familyLock: true`）**：這位角色永遠只有親情，不走戀愛線，也沒有任何親密內容；官方角色另有 id 白名單（`ywKinIds`），資料庫被改、備份還原都洗不掉，API 也關不掉。做法集中在兩處：
+  （1）讀角色的唯一入口 `Q7()`／`BS()` 強制 `growth.track = "bond"`（關係階段是陌生／熟人／朋友／摯友／至親／家人，告白一律「家人，溫和帶開」）、戀愛向的關係文字改回「家人」；
+  （2）模型轉接層 `LdA.get({ characterId })` 回傳包一層的 provider：system 最後一定接「【親情設定】」段落，情境最後再提醒一次；示範模式（沒接 AI）改用親情版的罐頭回覆與心聲。
+  不帶角色 id 的兩個地方另外補：群聊（每人一段加一行＋「修羅場」規則後面排除她）、`/api/ai/design`（圓桌、辯論、狼人殺、桌遊、唱歌…共用；system 或 prompt 出現鎖定角色的名字就接上短句）。
+  其餘不看路線的提示詞也換了親情版：日記、冰箱便條、沒回訊息的追問、貼文留言、情人節／520 紅包（自創鎖定角色不排）、性格句裡的「吃醋」。
+  自創角色：建立時「你們的關係」選「家人／孩子」就會帶鎖（單向，建立後不能解開）；之後加戀愛向的新功能，請先看 `familyLock`。聊天室頂端好感度的等級名稱對鎖住的角色換成親情版（`adapters.js`）。
+- 角色資料另外四個新欄位（都過 `BS()` 白名單）：`virtualSelf`（清楚自己是虛擬角色：Layer 0 的「你是真實的人、不要說自己是 AI」換成「清楚自己是虛擬角色的數位生命」，也不因對方沒回而覺得被冷落）、
+  `proactiveCallOff`（不主動來電）、`voiceSamples`（試音台詞，字串陣列；聲音頁的試聽用，沒有就用通用台詞）、`stage`（形象：`{ type: 'live2d', model, profile, poster }`，給形象頁、視覺小說、通話用）。
+  `/api/officials` 多回 `family`、`fan`、`note`、`voiceSamples`、`stage`（不含任何聲音代碼）。
   古風 7 位共用的世界規則：雲州的「傳字鏡」經玄月山靈泉裡的「泉中匣」中繼，和新霓市的手機互通（只能傳字、聲音、照片；朔月那晚收不到）。頭像在 `avatars/`。
 - `RoundTable.html`＋`roundtable*.js`／`roundtable.css`：圓桌會議（大廳、四步建立、會議室五種視圖、觀點地圖、WARMTH ARCHIVE 成果與封存、紀錄、收藏）。localStorage `warmth.roundtable.*`。
 - `Werewolf.html`＋`werewolf-engine.js`（規則引擎 `window.WWEngine`）／`werewolf-ai.js`（AI 玩家 `window.WWAI`，只拿得到自己該知道的資訊）／`werewolf.js`（介面）／`werewolf-sfx.js`／`werewolf.css`。

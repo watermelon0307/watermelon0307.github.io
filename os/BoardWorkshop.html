@@ -8,18 +8,24 @@
 <link rel="stylesheet" href="bridge.css">
 <script src="bridge.js" data-page="BoardWorkshop"></script>
 <link rel="stylesheet" href="bg.css">
-<!-- 這一頁自己的樣式放在這裡（擁有者見 ARCH.md a 節） -->
+<link rel="stylesheet" href="bg-cards.css">
+<link rel="stylesheet" href="bg-play.css">
+<link rel="stylesheet" href="bg-table.css">
+<link rel="stylesheet" href="bgw.css">
 </head>
 <body>
-<div id="bgw" class="bg-root" data-wos-root>
+<div id="bgw" class="bg-root bgw-root" data-wos-root>
   <div class="bg-felt" aria-hidden="true"></div>
   <div class="bg-page">
-    <header class="bg-top">
-      <button type="button" class="bg-ic" data-a="exit" aria-label="返回上一頁" data-icon="back"></button>
-      <div class="bg-top-title"><b>桌遊工坊</b><small>Board game workshop</small></div>
-      <div class="bg-top-act" id="bgw-actions"></div>
+    <header class="bg-top bgw-top">
+      <button type="button" class="bg-ic" data-a="exit" aria-label="返回桌遊俱樂部" data-icon="back"></button>
+      <div class="bg-top-title bgw-title"><b>桌遊工坊</b><small id="bgw-sub"><span id="bgw-pname">還沒打開企劃</span><i id="bgw-save" data-s="idle"></i></small></div>
+      <div class="bg-top-act" id="bgw-actions">
+        <button type="button" class="bg-ic" data-a="undo" id="bgw-undo" aria-label="復原" disabled><svg class="bg-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7.5 5 11.5l4 4M5.5 11.5h8.5a4.5 4.5 0 0 1 0 9H11"/></svg></button>
+        <button type="button" class="bg-ic" data-a="redo" id="bgw-redo" aria-label="重做" disabled><svg class="bg-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7.5l4 4-4 4M18.5 11.5H10a4.5 4.5 0 0 0 0 9h3"/></svg></button>
+      </div>
     </header>
-    <main class="bg-scroll" id="bgw-scroll">
+    <main class="bg-scroll bgw-scroll" id="bgw-scroll">
       <section id="bgw-p-project" class="bg-panel" role="tabpanel" aria-labelledby="bgw-t-project" data-panel="project">
         <div class="bg-mount" id="bgw-project" data-mount="project"></div>
       </section>
@@ -46,34 +52,31 @@
   </div>
   <div class="bg-toast" role="status" aria-live="polite"></div>
 </div>
-<!-- 底座（架構師）：順序不能換 -->
+<!-- 底座：順序不能換 -->
 <script src="bg-engine.js"></script>
 <script src="bg-registry.js"></script>
 <script src="bg-store.js"></script>
 <script src="tabletop-ai.js"></script>
 <script src="bg-ai-core.js"></script>
 <script src="bg-ui.js"></script>
-<!-- 工坊（第二階段 workshop 建置者）：bg-nodes.js、bg-validate.js、bg-rules.js、bg-cards.js、bgw-*.js 放在這裡 -->
-<script>
-/* 骨架階段的開機：之後由這一頁的擁有者換成自己的開機檔（見 ARCH.md g 節）。
-   每個分頁的掛載點是 #bgw-<分頁 id>（data-mount），內容還沒做好之前老實顯示「製作中」。 */
-(function () {
-  'use strict';
-  var U = window.BGUI, R = document.getElementById('bgw');
-  Array.prototype.forEach.call(R.querySelectorAll('[data-icon]'), function (el) { el.insertAdjacentHTML('afterbegin', U.icon(el.getAttribute('data-icon'))); });
-  var NOTE = { project: ['企劃還在布置', '你的桌遊企劃、從模板複製、匯入與匯出會放在這裡。'], board: ['棋盤編輯器製作中', '地塊類型、名稱、數值與建築會在這裡編輯。'], cards: ['卡牌編輯器製作中', '卡牌的十四個欄位、尺寸與材質會在這裡編輯。'], rules: ['規則編輯器製作中', '用觸發、條件、行動等節點把卡牌與棋盤接起來。'], test: ['測試室製作中', '固定種子、逐步執行、AI 自動對局與測試報告會放在這裡。'] };
-  Array.prototype.forEach.call(R.querySelectorAll('[data-mount]'), function (m) {
-    if (m.childElementCount) return;
-    var id = m.getAttribute('data-mount'), n = NOTE[id] || ['製作中', ''];
-    m.innerHTML = U.state({ kind: 'building', title: n[0], text: n[1], action: n[2] || '', actionId: n[3] || '' });
-  });
-  var hash = (location.hash || '').replace('#', '');
-  U.page(R, { storeKey: 'warmth.boardgame.workshop.tab', initial: hash || undefined });
-  R.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-a="open-workshop"]');
-    if (b && window.WOS && WOS.go) WOS.go('BoardWorkshop.html', b);
-  });
-})();
-</script>
+<!-- 卡牌 -->
+<script src="bg-cards.js"></script>
+<!-- 規則引擎與模板 -->
+<script src="bg-nodes.js"></script>
+<script src="bg-validate.js"></script>
+<script src="bg-rules.js"></script>
+<script src="bg-ai.js"></script>
+<script src="bg-templates/rose-nocturne.js"></script>
+<!-- 牌桌：開桌試玩用（BGPlay 執行器＋規則圖專案的 3D 牌桌；工坊偵測 window.BGTable，沒有就留在 2D） -->
+<script src="bg-play.js"></script>
+<script src="bg-table.js"></script>
+<!-- 工坊 -->
+<script src="bgw-core.js"></script>
+<script src="bgw-app.js"></script>
+<script src="bgw-board.js"></script>
+<script src="bgw-cards.js"></script>
+<script src="bgw-rules.js"></script>
+<script src="bgw-test.js"></script>
+<script>BGWorkshop.boot(document.getElementById('bgw'));</script>
 </body>
 </html>
