@@ -289,7 +289,14 @@
         // 快捷鈕最前面加「請 TA 唱歌」（真的角色才有）
         var chS = chOf(who);
         if (W.live && chS && v && Array.isArray(v.chips) && v.chips.length && !v.chips.some(function (c) { return c && c.__sing; })) {
-          var hl = v.chips[0];
+          var hl = v.chips[0], LN = (function () { try { return window.top.YWLen; } catch (e) { return null; } })(), OFF = (function () { try { return window.top.YWOfficial; } catch (e) { return null; } })();
+          if (window.WarmthBond && !v.chips.some(function (c) { return c && c.__bond; })) {
+            v.chips = [{ __bond: true, name: window.WarmthBond.chipText(chS), run: function () { window.WarmthBond.open(chS); }, bg: hl.bg, ring: hl.ring, ink: hl.ink }].concat(v.chips);
+          }
+          if (LN && OFF && OFF.base && !v.chips.some(function (c) { return c && c.__len; })) {
+            var cl = LN.by(LN.get());
+            v.chips = [{ __len: true, name: '≡ ' + cl.name + ' · ' + cl.rc + ' RC', run: function () { LN.sheet(); }, bg: hl.bg, ring: hl.ring, ink: hl.ink }].concat(v.chips);
+          }
           v.chips = [{ __sing: true, name: '🎤 請 TA 唱歌', run: function () { singFor(who); }, bg: hl.bg, ring: hl.ring, ink: hl.ink },
             { __watch: true, name: '🎬 一起看影片', run: function () { try { sessionStorage.setItem('warmth.watch.char', chS.id); } catch (er) { /* 略過 */ } W.go('Watch.html'); }, bg: hl.bg, ring: hl.ring, ink: hl.ink }].concat(v.chips);
         }
@@ -801,7 +808,7 @@
           setTimeout(function () { el.classList.add('xp-page'); var bk = el.querySelector('.xp-rpd-back'); if (bk) bk.focus({ preventScroll: true }); }, REDUCE ? 260 : 1700);
         } else if (x === 'close') { if (el.classList.contains('xp-spin') && !el.classList.contains('xp-page')) return; closeOv(el); }
         else if (x === 'reply') { closeOv(el); setTimeout(function () { inst.setState({ stkOn: true }); }, 200); }
-        else if (x === 'wallet') { closeOv(el); W.go('Wallet'); }
+        else if (x === 'wallet') { closeOv(el); W.go('Wallet.dc.html#local'); }
       });
       el.__esc = function () { if (el.classList.contains('xp-spin') && !el.classList.contains('xp-page')) return; closeOv(el); };
     }
@@ -829,7 +836,7 @@
         var b = e.target.closest('[data-x]'); if (!b) return;
         var x = b.getAttribute('data-x');
         if (x === 'close') closeOv(el);
-        else if (x === 'wallet') { closeOv(el); W.go('Wallet'); }
+        else if (x === 'wallet') { closeOv(el); W.go('Wallet.dc.html#local'); }
         else if (x === 'accept') {
           mark(opened, OPENED, key);
           inst.msgUpd(who, m.id, { st: 'got' }, [{ from: 'sys', text: '你已收款 ' + shown(m.amt) + ' ' + cur.name, icon: 'tf' }]);

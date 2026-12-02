@@ -360,7 +360,7 @@
       };
       var tiles = tile(' mono', 'th-mono', '', c.mono, '', '單色玻璃', 'LiquidUI · 黑白', null) +
         tile(' follow', 'th-follow', '', follow, X.art(fid), '跟著開場主題', '現在是' + ft.n, ft) +
-        X.list.map(function (t) { return tile('', 'th-pick', t.id, c.id === t.id, X.art(t.id), t.n, t.en + ' · ' + t.tag, t); }).join('');
+        X.list.map(function (t) { return tile('', 'th-pick', t.id, c.id === t.id, X.art(t.id), t.n, t.en + ' · ' + (X.locked && X.locked(t.id) ? '¥3 · 可預覽' : t.tag), t); }).join('');
       return '<div class="card wxt-gal" role="dialog" aria-modal="true" aria-label="聊天主題"><div class="hd"><span style="flex:1;min-width:0"><b>聊天主題</b><small>消息列表、聊天室、朋友圈一起換 · ' + X.list.length + ' 套</small></span><button type="button" class="x" data-wx="th-close" aria-label="關閉">' + svg('M6 6l12 12M18 6L6 18') + '</button></div>' +
         (LQ ? LQ.gallery() : '') + '<div class="wxt-grid ns">' + tiles + '</div><div class="wxt-opts">' +
         toggleRow('th-chat', '聊天室也換', '氣泡、聊天背景跟著主題', c.chat) + toggleRow('th-mom', '朋友圈也換', '朋友圈的配色跟著主題', c.moments) +
@@ -738,7 +738,7 @@
       else if (a === 'wt-tab') { wtab = b.getAttribute('data-f'); paint(true); }
       else if (a === 'groups') { W.go('Group.html', b); }
       else if (a === 'themes') openGallery();
-      else if (a === 'th-pick') { X.set({ id: b.getAttribute('data-p'), mono: false }); afterTheme(true); }
+      else if (a === 'th-pick') { var pid = b.getAttribute('data-p'); if (X.locked && X.locked(pid)) { X.ask(pid, W); return; } X.set({ id: pid, mono: false }); afterTheme(true); }
       else if (a === 'th-follow') { X.set({ id: '', mono: false }); afterTheme(true); }
       else if (a === 'th-mono') { X.set({ id: '', mono: true }); chatClear(); afterTheme(false); }
       else if (a === 'th-chat') { var on1 = !X.current().chat; X.set({ chat: on1 }); if (on1) afterTheme(true); else { chatClear(); afterTheme(false); } }

@@ -2,6 +2,7 @@
 <html lang="zh-Hant"><head>
 <meta charset="utf-8">
 <title>虹幣錢包</title>
+<script>/* 虹幣錢包＝餘溫商城的錢包；送角色紅包、轉帳用的零錢包在 #local */ if (!/local/.test(location.hash)) location.replace('Store.html#wallet');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="bridge.css">
 <script src="lib/react.production.min.js"></script>
@@ -429,7 +430,7 @@ class Component extends DCLogic {
       pops: s.pops,
       burst: s.burst ? Array.from({ length: 12 }, (_, i) => { const a = i / 12 * Math.PI * 2; return { dx: (Math.cos(a) * (90 + (i % 3) * 30)).toFixed(0), dy: (Math.sin(a) * (60 + (i % 2) * 30)).toFixed(0), d: (i * 0.02).toFixed(2) }; }) : [],
       acts: [
-        { n: '儲值', c: '#9FCAFF', icon: 'M12 5v14M5 12h14', go: () => this.setState({ sheet: 'top', tp: { pick: 3, ph: 'pick' } }) },
+        { n: '儲值', c: '#9FCAFF', icon: 'M12 5v14M5 12h14', go: () => { let O = null; try { O = window.top.YWOfficial; } catch (x) { O = null; } if (O && O.base && O.signedIn && window.WOS && window.WOS.go) { window.WOS.go('Store.html#topup'); return; } this.setState({ sheet: 'top', tp: { pick: 3, ph: 'pick' } }); } },
         { n: '轉贈', c: '#FF9FCF', icon: 'M4 11h16v9H4zM3 7.5h18V11H3zM12 7.5V20M12 7.5c-1.5-3.5-5.5-3.5-5.5-1S9.5 8 12 7.5zM12 7.5c1.5-3.5 5.5-3.5 5.5-1S14.5 8 12 7.5z', go: () => this.setState({ sheet: 'gift', gf: Object.assign({}, this.state.gf, { amt: '', msg: '', ph: 'form', bad: false }) }) },
         { n: '收款', c: '#7FE3BD', icon: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2', go: () => this.setState({ sheet: 'recv', qrLeft: 30 }) },
         { n: '兌換', c: '#FFC98A', icon: 'M4 8.5h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4zM10 8.5v10', go: () => this.setState({ sheet: 'redeem', rd: { code: '', msg: '', bad: false, ok: false } }) }

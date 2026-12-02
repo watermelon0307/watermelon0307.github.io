@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>錯誤回報與建議</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Feedback"></script>
+<link rel="stylesheet" href="feedback.css?v=20261202a">
+</head>
+<body>
+<div id="fbroot" data-wos-root>
+  <header class="fb-top">
+    <button type="button" class="fb-ic" data-f="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="fb-tt"><small>FEEDBACK</small><b>錯誤回報與建議</b></div>
+    <span></span>
+  </header>
+  <nav class="fb-tabs" role="tablist" aria-label="回報分頁">
+    <button type="button" role="tab" data-f="tab" data-t="write" aria-selected="true">寫給我們</button>
+    <button type="button" role="tab" data-f="tab" data-t="mine" aria-selected="false">我的回報<i id="fbbadge" hidden></i></button>
+    <i class="fb-ink" aria-hidden="true"></i>
+  </nav>
+  <main id="fbview" class="fb-view"></main>
+  <div id="fbtoast" class="fb-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="feedback.js?v=20261202a"></script>
+</body>
+</html>

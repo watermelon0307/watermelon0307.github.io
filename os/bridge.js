@@ -8,8 +8,16 @@
 (function () {
   'use strict';
   var script = document.currentScript;
+  // 簡體中文：這個 App 視窗也載入 yw-hans.js（畫面上的字轉成簡體）
+  try { if (localStorage.getItem('warmth.lang') === 'zh-Hans' && !window.YWHans) { var hs = document.createElement('script'); hs.src = new URL('../yw-hans.js', script && script.src ? script.src : location.href).href; (document.head || document.documentElement).appendChild(hs); } } catch (e) { /* 略過 */ }
   var PAGE = (script && script.getAttribute('data-page')) || (location.pathname.split('/').pop() || '').replace(/\.dc\.html$|\.html$/, '');
   var DESIGN_W = 390, DESIGN_H = 844, MIN_H = 640;
+  // 錯誤回報的診斷資訊：這一頁的程式錯誤也記到外殼（yw-diag.js），使用者回報時才會附上
+  (function () {
+    function diag() { try { return window.top !== window && window.top.YWDiag ? window.top.YWDiag : null; } catch (e) { return null; } }
+    window.addEventListener('error', function (e) { var D = diag(); if (D) try { D.push({ m: e.message || '資源載入失敗', s: e.filename || (e.target && (e.target.src || e.target.href)) || '', l: e.lineno, p: PAGE }); } catch (er) { /* 略過 */ } }, true);
+    window.addEventListener('unhandledrejection', function (e) { var D = diag(), r = e.reason; if (D) try { D.push({ m: 'Promise：' + (r && (r.message || r)), p: PAGE }); } catch (er) { /* 略過 */ } });
+  })();
 
   // ---------- 外層 App ----------
   var host = null, NEST = null;
