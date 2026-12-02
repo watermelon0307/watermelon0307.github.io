@@ -982,7 +982,7 @@
       var av = u.av ? ' style="background-image:url(\'' + u.av.replace(/'/g, '%27') + '\')"' : '';
       return head('我', 'ME // PROFILE') +
         '<a class="gc wos-mecard" href="Me.dc.html"><span class="av"' + av + '>' + (u.av ? '' : esc(u.ini)) + '</span><span style="flex:1;min-width:0"><b>' + esc(u.name) + '</b><small>WARMTH ID：' + esc(u.id) + '</small><small>' + (u.about ? esc(u.about) : '點這裡編輯個人資料') + '</small></span>' + CH + '</a>' +
-        '<div class="gc wos-rows">' + row({ n: '虹幣錢包', s: u.coins != null ? u.coins.toLocaleString('zh-TW') + ' 虹幣' : '紅包、轉帳與紀錄', href: 'Wallet.dc.html', bg: 'linear-gradient(135deg,#7ED957,#2FBF71)', d: 'M4 7h16v12H4zM4 7l2-3h12l2 3M16 13h.01' }) + '</div>' +
+        '<div class="gc wos-rows">' + row({ n: '虹幣錢包', s: '充值虹幣、贈送虹幣與消費明細', href: 'Wallet.dc.html', bg: 'linear-gradient(135deg,#7ED957,#2FBF71)', d: 'M4 7h16v12H4zM4 7l2-3h12l2 3M16 13h.01' }) + '</div>' +
         '<div class="gc wos-rows">' +
           row({ n: '朋友圈', s: '我的動態', href: 'Moments.dc.html', bg: 'conic-gradient(from 20deg,#FF8FA3,#FFC36B,#7ED957,#4FC3F7,#B49CFF,#FF8FA3)', d: AP }) +
           row({ n: '相簿', href: 'Photos.dc.html', bg: 'linear-gradient(135deg,#6FB4FF,#9D8CFF)', d: 'M4.5 5.5h15v13h-15zM8.5 10a1.5 1.5 0 1 0 0-.01M19.5 15l-4.5-4.5-7.5 8' }) +

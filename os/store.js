@@ -23,7 +23,7 @@
   var L = function (chat, adv, multi, memory, proactive, social, voice, image, ownApi, noAds) { return { chat: chat, adv: adv, multi: multi, memory: memory, proactive: proactive, social: social, voice: voice, image: image, ownApi: ownApi, noAds: noAds }; };
   var FALLBACK = {
     rate: 500,
-    packs: [[6, 0], [30, 0], [68, 5], [98, 6], [128, 8], [198, 10], [328, 12], [648, 15]].map(function (c) { return { sku: 'c' + c[0], cny: c[0], coins: c[0] * 500, pct: c[1], bonus: Math.round(c[0] * 500 * c[1] / 100) }; }),
+    packs: [[6, 0], [30, 0], [68, 5], [98, 6], [128, 8], [198, 10], [328, 12], [648, 15]].map(function (c) { return { sku: 'c' + c[0], cny: c[0], coins: c[0] * 500, pct: c[1], bonus: Math.round(c[0] * 500 * c[1] / 100), first: c[0] !== 6 }; }),
     lens: [['minimal', '極簡模式', 'MINIMAL', 1, 50, 30], ['short', '簡短模式', 'SHORT', 51, 150, 50], ['daily', '日常模式', 'DAILY', 151, 300, 70], ['detailed', '細膩模式', 'DETAILED', 301, 600, 90], ['immersive', '沉浸模式', 'IMMERSIVE', 601, 1000, 150], ['story', '劇情模式', 'STORY', 1001, 2000, 300], ['novel', '長篇小說', 'NOVEL', 2001, 4000, 600]].map(function (l) { return { id: l[0], name: l[1], en: l[2], min: l[3], max: l[4], rc: l[5] }; }),
     bundles: { starter: { title: '餘溫新手禮包', price: 12, coins: 5000, vouchers: 3, items: ['frame-halo', 'frame-stardust', 'widget-aurora'], desc: '5,000 虹幣＋聊天主題 ×3（任選）＋動態頭像框 ×2＋Widget 套裝 ×1' } },
     callRc: 600, welcome: 3000, firstMode: 'tier', freeThemes: ['moonlake', 'vapor', 'winter', 'choco', 'velvet'], minor: { single: 50, month: 200 },
@@ -673,16 +673,16 @@
 
   // ---------- 3D 虹幣：充值虹幣（付費）＝金幣＋虹彩邊、刻「虹」；贈送虹幣（免費）＝珍珠月光幣＋星芒、刻「贈」 ----------
   // 一枚幣＝正面＋背面＋十一層邊（疊出厚度）；會慢慢擺動，亮光掃過。still＝不動（清單裡的小幣）。
+  // 幣面只放浮雕圖示，不放字：充值虹幣＝三道彩虹弧＋小星光；贈送虹幣＝四芒星＋兩顆小星
   var FACE = {
-    paid: '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="33" fill="none" stroke="rgba(120,78,16,.45)" stroke-width="1.2"/><circle cx="50" cy="50" r="35.5" fill="none" stroke="rgba(255,246,214,.55)" stroke-width=".8" stroke-dasharray="1.4 2.2"/>' +
-      '<text x="50" y="51.5" text-anchor="middle" dominant-baseline="middle" font-family="Noto Serif TC,Songti TC,serif" font-weight="900" font-size="38" fill="rgba(255,244,210,.7)" transform="translate(.9 1.2)">虹</text>' +
-      '<text x="50" y="51.5" text-anchor="middle" dominant-baseline="middle" font-family="Noto Serif TC,Songti TC,serif" font-weight="900" font-size="38" fill="#8A5A14">虹</text>' +
-      '<text x="50" y="80" text-anchor="middle" font-family="Cinzel,Georgia,serif" font-weight="700" font-size="7.5" letter-spacing="2.4" fill="rgba(110,70,15,.75)">RC</text></svg>',
-    free: '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="33" fill="none" stroke="rgba(80,72,150,.35)" stroke-width="1.2"/><circle cx="50" cy="50" r="35.5" fill="none" stroke="rgba(255,255,255,.7)" stroke-width=".8" stroke-dasharray="1.4 2.2"/>' +
-      '<path d="M50 17.5l2.2 7.3 7.3 2.2-7.3 2.2L50 36.5l-2.2-7.3-7.3-2.2 7.3-2.2z" fill="#FFFFFF" opacity=".9"/>' +
-      '<text x="50" y="55" text-anchor="middle" dominant-baseline="middle" font-family="Noto Serif TC,Songti TC,serif" font-weight="900" font-size="31" fill="rgba(255,255,255,.75)" transform="translate(.9 1.2)">贈</text>' +
-      '<text x="50" y="55" text-anchor="middle" dominant-baseline="middle" font-family="Noto Serif TC,Songti TC,serif" font-weight="900" font-size="31" fill="#5A4E9A">贈</text>' +
-      '<text x="50" y="81" text-anchor="middle" font-family="Cinzel,Georgia,serif" font-weight="700" font-size="7" letter-spacing="2.2" fill="rgba(80,70,150,.7)">FREE</text></svg>'
+    paid: '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="34" fill="none" stroke="rgba(120,78,16,.42)" stroke-width="1.3"/><circle cx="50" cy="50" r="36.5" fill="none" stroke="rgba(255,246,214,.55)" stroke-width=".8" stroke-dasharray="1.3 2.3"/>' +
+      '<g fill="none" stroke-linecap="round" transform="translate(.9 1.3)" stroke="rgba(255,246,214,.75)"><path d="M27 62a23 23 0 0 1 46 0" stroke-width="6"/><path d="M35 62a15 15 0 0 1 30 0" stroke-width="6"/><path d="M43 62a7 7 0 0 1 14 0" stroke-width="6"/></g>' +
+      '<g fill="none" stroke-linecap="round"><path d="M27 62a23 23 0 0 1 46 0" stroke="#9A6516" stroke-width="6"/><path d="M35 62a15 15 0 0 1 30 0" stroke="#B37A22" stroke-width="6"/><path d="M43 62a7 7 0 0 1 14 0" stroke="#C8902E" stroke-width="6"/></g>' +
+      '<path d="M70 26l1.6 4.4 4.4 1.6-4.4 1.6L70 38l-1.6-4.4-4.4-1.6 4.4-1.6z" fill="#FFF6DA"/><circle cx="30" cy="31" r="1.8" fill="#FFF6DA" opacity=".85"/></svg>',
+    free: '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="34" fill="none" stroke="rgba(80,72,150,.32)" stroke-width="1.3"/><circle cx="50" cy="50" r="36.5" fill="none" stroke="rgba(255,255,255,.7)" stroke-width=".8" stroke-dasharray="1.3 2.3"/>' +
+      '<path d="M50 24 55.5 44.5 76 50 55.5 55.5 50 76 44.5 55.5 24 50 44.5 44.5z" fill="rgba(255,255,255,.85)" transform="translate(.9 1.3)"/>' +
+      '<path d="M50 24 55.5 44.5 76 50 55.5 55.5 50 76 44.5 55.5 24 50 44.5 44.5z" fill="#6E63B8"/><path d="M50 24 55.5 44.5 50 50z M76 50 55.5 55.5 50 50z M50 76 44.5 55.5 50 50z M24 50 44.5 44.5 50 50z" fill="#8D84D6"/>' +
+      '<path d="M70 27l1.3 3.6 3.6 1.3-3.6 1.3L70 36.8l-1.3-3.6-3.6-1.3 3.6-1.3z" fill="#FFFFFF"/><path d="M31 66l1 2.7 2.7 1-2.7 1-1 2.7-1-2.7-2.7-1 2.7-1z" fill="#FFFFFF" opacity=".85"/></svg>'
   };
   function coin3d(kind, size, still) {
     kind = kind === 'free' ? 'free' : 'paid';
@@ -691,21 +691,24 @@
   }
 
   // ---------- 充值：錢包＋充值中心 ----------
-  function first(sku) { var f = S.wallet && S.wallet.firsts; return f ? f.indexOf(sku) >= 0 : (DATA.firstMode || 'tier') !== 'off'; }
+  function first(sku) { var p = pack(sku); if (p.first === false) return false; var f = S.wallet && S.wallet.firsts; return f ? f.indexOf(sku) >= 0 : (DATA.firstMode || 'tier') !== 'off'; }
   function arrive(p) { return p.coins + (first(p.sku) ? p.coins : (p.bonus || 0)); }
   function payNote() { return online() ? '支付寶、微信支付等官方付款，付完自動到帳。' : '線上付款還沒開放：下單後拿到訂單代碼，照指示付款，營運方確認後到帳。'; }
   function walletHtml() {
     var w = S.wallet, signed = OF && OF.base && OF.signedIn;
     var num = function (v) { return v == null ? '—' : Number(v).toLocaleString('en-US'); };
     var paid = w ? Number(w.paid) : 0, free = w ? Number(w.bonus) : 0, pct = paid + free ? Math.round(paid / (paid + free) * 100) : 50;
+    var gift = w && w.welcome && w.welcome.amount && !w.welcome.claimed ? w.welcome.amount : 0;
     return '<section class="st-wallet" id="stbal"><i class="st-wsky" aria-hidden="true"></i><header><small>WARMTH WALLET</small><span class="pill">RAINBOW COIN · RC</span></header>' +
       '<div class="st-wtotal"><small>我的虹幣餘額</small><b class="n num">' + num(S.coins) + '</b></div>' +
       '<div class="st-wpair"><div class="paid">' + coin3d('paid', 54) + '<span><small>充值虹幣</small><b class="num">' + num(w ? w.paid : null) + '</b><em>付費取得</em></span></div>' +
       '<div class="free">' + coin3d('free', 54) + '<span><small>贈送虹幣</small><b class="num">' + num(w ? w.bonus : null) + '</b><em>免費 · 先用這個</em></span></div></div>' +
       '<div class="st-wbar" role="img" aria-label="充值虹幣佔 ' + pct + '%"><i style="--p:' + pct + '%"></i></div>' +
       (!signed ? '<p class="st-wwhy">' + (!OF || !OF.base ? '這個網站沒有設定官方後端。' : '登入餘溫之後才能充值。') + '</p>' : '') + '</section>' +
+      (gift ? '<section class="st-gift" id="stgift"><span class="gl" aria-hidden="true"></span>' + coin3d('free', 50) + '<div><small>WELCOME GIFT · 初見新人禮</small><b>' + gift.toLocaleString('en-US') + ' 贈送虹幣</b><em>每個帳號一次，領了馬上能用</em></div><button type="button" data-s="welcome">領取</button></section>' : '') +
       '<div class="st-wbtns"><button type="button" data-s="jump" data-k="stcenter">' + svg('<rect x="3.5" y="6" width="17" height="13" rx="3"/><path d="M3.5 9.5h17M16 14h1.5"/>') + '<span>充值中心</span></button>' +
       '<button type="button" data-s="txlist">' + svg('<path d="M7 3.5h10v17l-2.5-1.6L12 20.5l-2.5-1.6L7 20.5z"/><path d="M9.5 8h5M9.5 11.5h5"/>') + '<span>消費明細</span></button>' +
+      '<button type="button" data-s="local">' + svg('<path d="M5 9h14v10H5z"/><path d="M9 9V7a3 3 0 0 1 6 0v2M12 13v2"/>') + '<span>零錢包</span></button>' +
       '<button type="button" data-s="exchange">' + svg('<rect x="4" y="9" width="16" height="11" rx="2"/><path d="M12 9v11M4 13h16M12 9c-1.5-3-5-3.5-5-1s3 1 5 1c2 0 5 1.5 5-1s-3.5-2-5 1"/>') + '<span>兌換中心</span></button></div>' +
       '<p class="st-wtag">WARMTH · 每一份微光，都有自己的價值。</p>';
   }
@@ -739,7 +742,7 @@
       '<p class="st-note" style="text-align:center">所有金額均為人民幣 · 虹幣與會員訂閱分開計算' + (welcome ? ' · 初見新人禮 ' + welcome.toLocaleString('en-US') + ' 虹幣（登入就送一次）' : '') + '</p>' +
       '<div class="st-h"><b>House <i>rules.</i></b><small>充值與消費規則</small></div>' +
       '<ol class="st-rules"><li>1 元人民幣＝' + rate + ' 虹幣，最低充值 ¥' + ((DATA.packs || FALLBACK.packs)[0].cny) + '；虹幣永久有效。</li>' +
-        '<li>首充雙倍：每個檔位第一次充值，基礎虹幣雙倍（不再疊加常規贈送）；之後照檔位的常規贈送。</li>' +
+        '<li>首充雙倍：¥30 以上每個檔位第一次充值，基礎虹幣雙倍（不再疊加常規贈送）；之後照檔位的常規贈送。¥6 沒有首充雙倍。</li>' +
         '<li>虹幣與會員權益分開計算。會員每天的免費額度用完後，可以選擇用虹幣繼續聊。</li>' +
         '<li>付費的充值虹幣和贈送虹幣（首充、加贈、新人禮、活動）分開記帳；花的時候先用贈送虹幣。</li>' +
         '<li>每次用虹幣聊天前都會先告訴你這句最多扣多少；生成失敗會自動退回。</li>' +
@@ -764,8 +767,9 @@
     var wb = document.getElementById('stbal'), tg = view.querySelector('.st-tiers'), bt = view.querySelector('[data-s="buy"][data-kind="coins"]');
     if (!wb || !tg) return;
     var tmp = document.createElement('div'); tmp.innerHTML = walletHtml();
-    var nb = tmp.querySelector('#stbal'), nbtn = tmp.querySelector('.st-wbtns'), ob = view.querySelector('.st-wbtns');
+    var nb = tmp.querySelector('#stbal'), nbtn = tmp.querySelector('.st-wbtns'), ob = view.querySelector('.st-wbtns'), ng = tmp.querySelector('#stgift'), og = document.getElementById('stgift');
     wb.parentNode.replaceChild(nb, wb);
+    if (og && !ng) og.remove(); else if (og && ng) og.parentNode.replaceChild(ng, og); else if (ng) nb.parentNode.insertBefore(ng, nb.nextSibling);
     if (ob && nbtn) ob.parentNode.replaceChild(nbtn, ob);
     tmp.innerHTML = tiersHtml(); tg.parentNode.replaceChild(tmp.firstChild, tg);
     if (bt) { bt.setAttribute('data-sku', S.pack); bt.textContent = buyLabel(); }
@@ -892,6 +896,16 @@
       OF.limits(body).then(function (L) { drawLimits(L); toast(L.pending ? '調低的部分已生效；調高的 24 小時後生效' : '設定好了'); }, function (e) { b.disabled = false; b.textContent = '儲存'; toast(e && e.message ? e.message : '沒有儲存成功'); });
     }
     else if (a === 'length') W.go('Length.html');
+    else if (a === 'local') W.go('Wallet.dc.html#local');
+    else if (a === 'welcome') {
+      b.disabled = true; b.textContent = '領取中…';
+      OF.welcome().then(function (r) {
+        S.coins = r.coins; if (S.wallet) { S.wallet.coins = r.coins; S.wallet.paid = r.paid; S.wallet.bonus = r.bonus; S.wallet.welcome = { amount: r.amount, claimed: true }; }
+        var g = document.getElementById('stgift'); if (g) g.classList.add('got');
+        toast('領到 ' + r.amount.toLocaleString('en-US') + ' 贈送虹幣');
+        setTimeout(function () { var y = view.scrollTop; renderTopupSoft(); var g2 = document.getElementById('stgift'); if (g2) g2.remove(); view.scrollTop = y; var bl = document.getElementById('stbal'); if (bl) { bl.classList.remove('pop'); void bl.offsetWidth; bl.classList.add('pop'); } }, 900);
+      }, function (e) { b.disabled = false; b.textContent = '領取'; toast(e && e.message ? e.message : '沒有領到'); });
+    }
     else if (a === 'shopthemes') { closeSheet(); S.cat = 'theme'; setTab('shop'); }
     else if (a === 'redeem') {
       var rs = b.getAttribute('data-sku'); b.disabled = true; b.textContent = '兌換中…';
@@ -930,7 +944,8 @@
   var ret = null; try { ret = JSON.parse(sessionStorage.getItem('warmth.store.return') || 'null'); sessionStorage.removeItem('warmth.store.return'); } catch (e) { ret = null; }
   loadName();
   var itemHash = /item=([\w-]+)/.exec(location.hash || '');
-  setTab(itemHash ? 'shop' : /topup/.test(location.hash) || ret ? 'topup' : 'member');
+  if (/wallet/.test(location.hash)) { var tt = root.querySelector('.st-tt'); if (tt) tt.innerHTML = '<small>WARMTH WALLET</small><b>虹幣錢包</b>'; }
+  setTab(itemHash ? 'shop' : /topup|wallet/.test(location.hash) || ret ? 'topup' : 'member');
   if (itemHash && item(itemHash[1])) setTimeout(function () { openItem(itemHash[1]); }, 250);
   if (ret && OF && OF.signedIn) {
     if (ret.ok) { toast('付款完成，確認中…'); watchOrder(ret.code); }

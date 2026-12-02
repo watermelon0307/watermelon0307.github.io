@@ -801,7 +801,7 @@
           setTimeout(function () { el.classList.add('xp-page'); var bk = el.querySelector('.xp-rpd-back'); if (bk) bk.focus({ preventScroll: true }); }, REDUCE ? 260 : 1700);
         } else if (x === 'close') { if (el.classList.contains('xp-spin') && !el.classList.contains('xp-page')) return; closeOv(el); }
         else if (x === 'reply') { closeOv(el); setTimeout(function () { inst.setState({ stkOn: true }); }, 200); }
-        else if (x === 'wallet') { closeOv(el); W.go('Wallet'); }
+        else if (x === 'wallet') { closeOv(el); W.go('Wallet.dc.html#local'); }
       });
       el.__esc = function () { if (el.classList.contains('xp-spin') && !el.classList.contains('xp-page')) return; closeOv(el); };
     }
@@ -829,7 +829,7 @@
         var b = e.target.closest('[data-x]'); if (!b) return;
         var x = b.getAttribute('data-x');
         if (x === 'close') closeOv(el);
-        else if (x === 'wallet') { closeOv(el); W.go('Wallet'); }
+        else if (x === 'wallet') { closeOv(el); W.go('Wallet.dc.html#local'); }
         else if (x === 'accept') {
           mark(opened, OPENED, key);
           inst.msgUpd(who, m.id, { st: 'got' }, [{ from: 'sys', text: '你已收款 ' + shown(m.amt) + ' ' + cur.name, icon: 'tf' }]);

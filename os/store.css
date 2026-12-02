@@ -532,3 +532,18 @@ a.st-btn { color: inherit; text-decoration: none; }
 .st-starter .st-buy { display: block; width: 100%; height: 44px; border-radius: 22px; font-size: 14px; font-weight: 700; color: #14110A; background: linear-gradient(120deg, #E5DDFF, var(--vio)); box-shadow: 0 8px 22px -10px rgba(185, 165, 255, .8); }
 .st-starter.got .st-buy { color: var(--ink); background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px var(--line); }
 #stroot .rc3 svg { stroke: none; fill: none; }
+
+/* ---------- 初見新人禮（錢包裡領）---------- */
+.st-gift { position: relative; display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 14px 14px 14px 12px; border-radius: 24px; overflow: hidden; isolation: isolate;
+  background: linear-gradient(120deg, rgba(190, 185, 255, .2), rgba(255, 217, 240, .1) 60%, rgba(201, 245, 236, .12)); box-shadow: inset 0 0 0 1px rgba(205, 200, 255, .38), 0 18px 36px -22px rgba(150, 140, 255, .6); }
+.st-gift .gl { position: absolute; inset: 0; z-index: -1; background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .16) 45%, transparent 58%); background-size: 280% 100%; animation: rc3Shine 4.5s ease-in-out infinite; }
+.st-gift > div { flex: 1; min-width: 0; }
+.st-gift small { display: block; font: 600 9.5px var(--mono); letter-spacing: .22em; color: #C9C3FF; }
+.st-gift b { display: block; margin-top: 2px; font: 600 17px var(--serif); letter-spacing: .04em; color: #F2F0FF; }
+.st-gift em { display: block; font-size: 11px; font-style: normal; color: var(--sub); }
+.st-gift button { flex: none; height: 38px; padding: 0 18px; border-radius: 19px; font-size: 14px; font-weight: 700; color: #1B1640; background: linear-gradient(120deg, #FFFFFF, #D9D4FF); box-shadow: 0 8px 18px -8px rgba(190, 185, 255, .9); }
+.st-gift.got { animation: stGiftOut .9s var(--ease) forwards; }
+.st-gift.got .rc3-in { animation: rc3Flip 1s cubic-bezier(.3, 1.3, .5, 1) reverse both; }
+@keyframes stGiftOut { 60% { opacity: 1; transform: scale(1.02); } to { opacity: 0; transform: translateY(-10px) scale(.96); } }
+.st-wbtns { grid-template-columns: repeat(4, 1fr); }
+.st-wbtns button { padding: 13px 2px 11px; font-size: 12px; }

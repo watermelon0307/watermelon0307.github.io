@@ -13,7 +13,7 @@
 //   WARMTH_VISION        選填：1＝一般模型看得懂圖（預設 0：圖會換成一句「（對方傳了一張圖片）」）
 //   WARMTH_VISION_ADV    選填：1＝進階模型看得懂圖
 //   WARMTH_MAX_TOKENS    選填：每次回覆最多幾個 token（預設 1200，防止被拿去寫長文）；選了「聊天長度」的聊天照長度另外算（最多 WARMTH_MAX_TOKENS_LONG，預設 8000）
-//   WARMTH_WELCOME       選填：初見新人禮（贈送虹幣，預設 3000；0＝不送）
+//   WARMTH_WELCOME       選填：初見新人禮（贈送虹幣，預設 3000，在錢包按「領取」；0＝不送）
 //   WARMTH_FIRST_DOUBLE  選填：首充雙倍——tier（預設：每個充值檔位第一次）｜once（帳號第一次充值）｜off
 //   WARMTH_TIP_CODES     選填：off＝不用程式裡的微信個人收款碼（TIP_CODES，固定金額、人工確認）
 //   WARMTH_ADMIN_TOKEN   選填：管理員代碼（24 字以上）。有設定才開放 /admin/*（手動開通會員、完成訂單）
@@ -54,6 +54,7 @@
 //   GET  /llm/wallet                  虹幣餘額（充值／贈送分開）、最近的進出、充值檔位與還能首充雙倍的檔位（要登入）
 //   GET  /llm/limits、POST /llm/limits  消費上限與未成年保護（調低馬上生效，調高或關掉 24 小時後生效）
 //   POST /llm/redeem                  { sku } 用聊天主題兌換券換一套付費主題
+//   POST /llm/welcome                 領初見新人禮（每個帳號一次）
 //   POST /llm/stripe-webhook          Stripe 付款成功的通知（驗簽章）
 //   GET  /llm/orders                  自己的訂單與已解鎖的素材（要登入）
 //   POST /llm/admin/grant             { email|user, tier, days } 或 { email|user, pass: tier }   標頭 x-admin-token
@@ -96,9 +97,9 @@ const TERMS: Record<string, number> = { month: 30, quarter: 90, year: 365 };
 // 商城：分類與價位（¥1＝500 虹幣）。每個價位一個 sku；永久解鎖。
 export const RATE = 500;
 // 虹幣充值檔位（人民幣，最低 ¥6）：1 元＝500 虹幣（充值虹幣）＋常規加贈（贈送虹幣，照檔位）。
-// 首充雙倍：每個檔位第一次充值，加贈改成「基礎虹幣一樣多」（不再疊常規加贈）。虹幣永久有效。
-export const PACKS = ([[6, 0], [30, 0], [68, 5], [98, 6], [128, 8], [198, 10], [328, 12], [648, 15]] as const)
-  .map(([cny, pct]) => ({ sku: "c" + cny, cny, coins: cny * RATE, pct, bonus: Math.round(cny * RATE * pct / 100) }));
+// 首充雙倍：每個檔位第一次充值，加贈改成「基礎虹幣一樣多」（不再疊常規加贈）；¥6 沒有首充雙倍。虹幣永久有效。
+export const PACKS = ([[6, 0, false], [30, 0, true], [68, 5, true], [98, 6, true], [128, 8, true], [198, 10, true], [328, 12, true], [648, 15, true]] as const)
+  .map(([cny, pct, first]) => ({ sku: "c" + cny, cny, coins: cny * RATE, pct, bonus: Math.round(cny * RATE * pct / 100), first }));
 const PACK = Object.fromEntries(PACKS.map((p) => [p.sku, p]));
 
 // 營運方的微信個人收款碼（固定金額）：「種類:商品」→ 收款碼內容（wxp://…，商城畫成 QR Code）。
@@ -329,19 +330,26 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   }
 
   // ---------- 新人禮、首充雙倍 ----------
-  const welcomed = new Set<string>();
-  async function welcome(uid: string) {
-    const raw = get("WARMTH_WELCOME"), n = raw === "" ? 3000 : Math.max(0, Math.floor(Number(raw) || 0));
-    if (!n || welcomed.has(uid)) return;
-    welcomed.add(uid);
-    if (welcomed.size > 20000) welcomed.clear();
-    await rpc("warmth_welcome", { p_user: uid, p_amount: n }).catch((e) => { welcomed.delete(uid); console.error("[llm] 新人禮：", e && e.message); });
+  // 初見新人禮：在錢包裡按「領取」（每個帳號一次，贈送虹幣）
+  const welcomeAmount = () => { const raw = get("WARMTH_WELCOME"); return raw === "" ? 3000 : Math.max(0, Math.floor(Number(raw) || 0)); };
+  async function welcomeState(uid: string) {
+    const n = welcomeAmount();
+    if (!n) return { amount: 0, claimed: true };
+    const got = await db("warmth_coin_tx?user_id=eq." + uid + "&kind=eq.welcome&select=id&limit=1").catch(() => []);
+    return { amount: n, claimed: !!(got && got.length) };
+  }
+  async function claimWelcome(req: Request, who: { uid: string }) {
+    const n = welcomeAmount();
+    if (!n) return json(req, 404, { error: "現在沒有新人禮" });
+    const r = await rpc("warmth_welcome", { p_user: who.uid, p_amount: n });
+    if (!r || !r.ok) return json(req, 409, { error: "新人禮已經領過了" });
+    return json(req, 200, { ok: true, amount: n, ...(await balanceOf(who.uid)) });
   }
   const firstMode = () => { const m = (get("WARMTH_FIRST_DOUBLE") || "tier").toLowerCase(); return m === "once" || m === "off" ? m : "tier"; };
   // 這筆是不是「這個檔位（或這個帳號）第一筆付好的充值」：照付款時間排，最早的那筆才算
   async function firstOf(uid: string, sku: string, code: string) {
     const mode = firstMode();
-    if (mode === "off" || !code) return false;
+    if (mode === "off" || !code || !(PACK[sku] && PACK[sku].first)) return false;
     const rows = await db("warmth_orders?user_id=eq." + uid + "&kind=eq.coins&status=eq.paid" + (mode === "once" ? "" : "&sku=eq." + encodeURIComponent(sku)) + "&select=code,paid_at,created_at");
     const mine = (rows || []).find((x: any) => x.code === code);
     if (!mine) return false;
@@ -353,8 +361,8 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const mode = firstMode();
     if (mode === "off") return [];
     const paid = await db("warmth_orders?user_id=eq." + uid + "&kind=eq.coins&status=eq.paid&select=sku").catch(() => []);
-    if (mode === "once") return (paid || []).length ? [] : PACKS.map((x) => x.sku);
-    return PACKS.filter((x) => !(paid || []).some((o: any) => o.sku === x.sku)).map((x) => x.sku);
+    if (mode === "once") return (paid || []).length ? [] : PACKS.filter((x) => x.first).map((x) => x.sku);
+    return PACKS.filter((x) => x.first && !(paid || []).some((o: any) => o.sku === x.sku)).map((x) => x.sku);
   }
 
   // 這個人現在算哪一級、用哪一組額度
@@ -526,7 +534,6 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   }
 
   async function quota(req: Request, who: { uid: string; email: string }) {
-    await welcome(who.uid);
     const P = await planOf(who.uid);
     const used = await usageOf(who.uid, P.bucket);
     const items = await db("warmth_entitlements?user_id=eq." + who.uid + "&select=sku").catch(() => []);
@@ -650,11 +657,10 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     return { coins, bonus, paid: coins - bonus };
   }
   async function wallet(req: Request, who: { uid: string }) {
-    await welcome(who.uid);
     const url = new URL(req.url), more = Math.min(200, Math.max(40, Number(url.searchParams.get("limit")) || 40));
     const tx = await db("warmth_coin_tx?user_id=eq." + who.uid + "&select=amount,bonus,balance,kind,ref,note,created_at&order=id.desc&limit=" + more);
     const bal = await balanceOf(who.uid);
-    return json(req, 200, { ...bal, tx: tx || [], packs: PACKS, firsts: await firstsOf(who.uid), firstMode: firstMode(), rate: RATE, lens: LENS, online: stripeOn() || aliOn() || wxOn(), pay: await payInfo().catch(() => null) });
+    return json(req, 200, { ...bal, tx: tx || [], packs: PACKS, firsts: await firstsOf(who.uid), firstMode: firstMode(), welcome: await welcomeState(who.uid), rate: RATE, lens: LENS, online: stripeOn() || aliOn() || wxOn(), pay: await payInfo().catch(() => null) });
   }
   // 用虹幣買：先扣（餘額夠才扣），開通失敗就退回
   async function spend(req: Request, who: { uid: string }) {
@@ -1104,7 +1110,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const ready = !!(get("WARMTH_LLM_BASE") && get("WARMTH_LLM_KEY") && get("WARMTH_MODEL_BASIC"));
     try {
       if (req.method === "GET" && path === "/") return json(req, 200, { ok: true, ready, adv: !!get("WARMTH_MODEL_ADV"), v: VERSION });
-      if (req.method === "GET" && path === "/plans") { const pay = await payInfo().catch(() => ({ alipay: aliOn(), wechat: wxOn(), stripe: stripeOn() })); return json(req, 200, { plans: PLANS, cats: CATS, shop: SHOP, items: ITEMS, rate: RATE, packs: PACKS, lens: LENS, callRc: CALL_RC_PER_MIN, freeThemes: FREE_THEMES, bundles: BUNDLES, welcome: get("WARMTH_WELCOME") === "" ? 3000 : Math.max(0, Math.floor(Number(get("WARMTH_WELCOME")) || 0)), firstMode: firstMode(), minor: MINOR, online: stripeOn() || aliOn() || wxOn(), pay, adv: !!get("WARMTH_MODEL_ADV") }); }
+      if (req.method === "GET" && path === "/plans") { const pay = await payInfo().catch(() => ({ alipay: aliOn(), wechat: wxOn(), stripe: stripeOn() })); return json(req, 200, { plans: PLANS, cats: CATS, shop: SHOP, items: ITEMS, rate: RATE, packs: PACKS, lens: LENS, callRc: CALL_RC_PER_MIN, freeThemes: FREE_THEMES, bundles: BUNDLES, welcome: welcomeAmount(), firstMode: firstMode(), minor: MINOR, online: stripeOn() || aliOn() || wxOn(), pay, adv: !!get("WARMTH_MODEL_ADV") }); }
       if (req.method === "GET" && path === "/v1/models") return json(req, 200, { object: "list", data: [{ id: "warmth-basic", object: "model", owned_by: "warmth" }, ...(get("WARMTH_MODEL_ADV") ? [{ id: "warmth-advanced", object: "model", owned_by: "warmth" }] : [])] });
 
       if (req.method === "POST" && path === "/stripe-webhook") return await stripeHook(req);
@@ -1129,6 +1135,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (req.method === "GET" && path === "/wallet") return await wallet(req, who);
       if (req.method === "GET" && path === "/limits") return json(req, 200, await limitsView(who.uid));
       if (req.method === "POST" && path === "/redeem") return await redeem(req, who);
+      if (req.method === "POST" && path === "/welcome") return await claimWelcome(req, who);
       if (req.method === "POST" && path === "/limits") return await setLimits(req, who);
       if (req.method === "POST" && path === "/order/claim") return await claimOrder(req, who);
       if (req.method === "POST" && path === "/order/check") return await checkOrder(req, who);

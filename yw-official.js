@@ -132,6 +132,7 @@
     spend: function (kind, sku) { return api('/spend', { body: { kind: kind, sku: sku } }).then(function (r) { state.quotaAt = 0; return r; }); },
     wallet: function (n) { return api('/wallet' + (n ? '?limit=' + n : '')); },
     limits: function (b) { return b ? api('/limits', { body: b }) : api('/limits'); },
+    welcome: function () { return api('/welcome', { body: {} }); },
     redeem: function (sku) { return api('/redeem', { body: { sku: sku } }).then(function (r) { state.quotaAt = 0; return r; }); },
     orders: function () { return api('/orders'); },
     addProvider: addProvider,
