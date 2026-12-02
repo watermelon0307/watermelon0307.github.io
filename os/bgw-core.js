@@ -109,6 +109,28 @@
     return q;
   }
 
+  /** 每個節點「這裡有哪些情境值可以用」：{ nodeId: { key: 型別 } }（與 bg-validate 同樣的算法：沿著拓撲順序取交集） */
+  function scope(r) {
+    var byId = {}, adj = {}, out = {};
+    (r.nodes || []).forEach(function (n) { byId[n.id] = n; });
+    (r.edges || []).forEach(function (e) { (adj[e.from] = adj[e.from] || {})[e.port] = e.to; });
+    var tn = byId[r.trigger], td = tn && N().get(tn.type); if (!td) return out;
+    var order = [], seen = {}, onStack = {};
+    (function topo(id) { if (seen[id] || onStack[id]) return; onStack[id] = 1; var o = adj[id] || {}; Object.keys(o).forEach(function (pt) { if (byId[o[pt]]) topo(o[pt]); }); onStack[id] = 0; seen[id] = 1; order.unshift(id); })(r.trigger);
+    out[r.trigger] = Object.assign({}, td.provides);
+    order.forEach(function (id) {
+      var cur = out[id] || {}, d = byId[id] && N().get(byId[id].type), give = Object.assign({}, cur, d ? d.provides : {});
+      if (d && d.type === 'rand.roll') { give.dice = 'list'; give.sum = 'int'; }
+      var o = adj[id] || {};
+      Object.keys(o).forEach(function (pt) {
+        var to = o[pt], g2 = give;
+        if (d && d.family === 'loop' && pt === 'done') { g2 = Object.assign({}, give); delete g2.it; delete g2.index; }
+        if (!out[to]) out[to] = Object.assign({}, g2); else Object.keys(out[to]).forEach(function (k) { if (!has(g2, k)) delete out[to][k]; });
+      });
+    });
+    return out;
+  }
+
   // ═════════════════════════════ 預設參數 ═════════════════════════════
   function firstRef(p, ref) {
     var b = board(p) || {};
@@ -768,7 +790,7 @@
 
   var API = {
     version: '1.0.0',
-    model: { fromTemplate: fromTemplate, blank: blank, summary: summary, board: board, tile: tile, card: card, rule: rule, node: node, defaultParams: defaultParams, gameIdFor: gameIdFor, asGame: asGame, nameOf: nameOf, TYPE_ASSET: TYPE_ASSET },
+    model: { scope: scope, fromTemplate: fromTemplate, blank: blank, summary: summary, board: board, tile: tile, card: card, rule: rule, node: node, defaultParams: defaultParams, gameIdFor: gameIdFor, asGame: asGame, nameOf: nameOf, TYPE_ASSET: TYPE_ASSET },
     ops: ops, history: history, locate: locate, marks: marks,
     text: { expr: exprText, set: setText, filter: filterText, node: nodeText, blocks: blocks, port: portLabel, names: names, CTX_ZH: CTX_ZH, PROP_ZH: PROP_ZH, CMP_ZH: CMP_ZH, ENV_ZH: ENV_ZH, PORT_ZH: PORT_ZH, OP_ZH: OP_ZH, SYS_ZH: SYS_ZH },
     lab: { start: start, step: step, current: current, aiPick: aiPick, runToEnd: runToEnd, merge: merge, batchOne: batchOne, registerVersions: registerVersions, DIFF: DIFF, payloadFor: payloadFor }
