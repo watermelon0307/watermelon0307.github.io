@@ -311,14 +311,19 @@
 
       // ── 鏡頭：避開上下的 HUD；自動跟著輪到的人；手動拖過就先不搶鏡頭 ──
       var userCamUntil = 0;
+      var shiftNow = null;
+      function wantShift() { var I = ins(), dh = dock && !dock.hidden ? dock.offsetHeight : 0; return (I.top - (I.bottom + Math.max(me ? 92 : 0, dh))) / 2; }
       function offset() {
-        var w = bhost.clientWidth || 390, h = bhost.clientHeight || 760, I = ins();
-        var bottom = I.bottom + (me ? 92 : 0), shift = (I.top - bottom) / 2, k = w / h < 0.62 ? 1.32 : 1.08;
+        var w = bhost.clientWidth || 390, h = bhost.clientHeight || 760, k = w / h < 0.62 ? 1.32 : 1.08;
+        if (shiftNow == null) shiftNow = wantShift();
+        var shift = shiftNow;
         // 視窗比鏡頭的全畫面大 k 倍＝稍微拉遠（直式手機上 45 度的方形棋盤左右才不會被切）；再往上挪，讓棋盤落在上下 HUD 中間
         var fw = w / k, fh = h / k;
         stage.camera.setViewOffset(fw, fh, -(w - fw) / 2, -(h - fh) / 2 - shift, w, h); stage.camera.updateProjectionMatrix();
       }
       stage.on('resize', offset); offset();
+      // 操作區打開／收起時，棋盤的中心跟著慢慢挪（不跳）
+      var offShift = stage.add(function (dt) { var t = wantShift(); if (Math.abs(t - shiftNow) < 0.5) return; shiftNow += (t - shiftNow) * Math.min(1, dt * 6); offset(); });
       stage.on('down', function () { userCamUntil = Date.now() + 9000; });
       function cam(fn) { if (!follow || flat || parked || Date.now() < userCamUntil) return Promise.resolve(); return capped(fn(), 2400); }
       function focus(id, ms, dist) { return cam(function () { return b.focusTile(id, { dist: dist || 8.2, ms: ms == null ? 800 / speed : ms }); }); }
@@ -671,8 +676,12 @@
             '</g>';
         }).join('');
         var legend = model.seats.map(function (s) { return '<li' + (s.turn ? ' class="is-turn"' : '') + '><i class="bgt-dot" style="--c:' + esc(s.color) + '"></i><b>' + esc(s.name) + '</b><span>' + num(s.coin) + '</span><span>資產 ' + num(s.worth) + '</span><span>' + s.hand + ' 張</span></li>'; }).join('');
-        map2d.innerHTML = '<div class="bgt-2d-in"><svg viewBox="0 0 100 ' + (rows * W).toFixed(2) + '" role="group" aria-label="平面地圖：' + esc(boardDef.name || '') + '">' + cells + '</svg>' +
-          '<ul class="bgt-2d-seats" aria-label="席位">' + legend + '</ul>' + (tileShow && byTile[tileShow] ? '<div class="bgt-2d-tile">' + tileHtml(tileShow) + '</div>' : '') + '</div>';
+        // 環形棋盤：中間的空地放席位帳、選中的那一格、最近的紀錄；其他形狀放在地圖下面
+        var ring = (boardDef.shape || 'ring') === 'ring' && cols >= 6 && rows >= 6;
+        var e = model.env, side = '<p class="bgt-2d-env"><b>第 ' + model.round + (model.maxRounds ? ' / ' + model.maxRounds : '') + ' 輪</b><span>' + esc((ZH.WEATHER[e.weather] || e.weather) + '・' + (ZH.TIME[e.time] || e.time)) + '</span></p>' +
+          '<ul class="bgt-2d-seats" aria-label="席位">' + legend + '</ul>' + (tileShow && byTile[tileShow] ? '<div class="bgt-2d-tile">' + tileHtml(tileShow) + '</div>' : '<ol class="bgt-2d-log" aria-label="最近的事">' + logAll.slice(-4).reverse().filter(function (x) { return x.kind !== 'round'; }).map(function (x) { return '<li>' + esc(x.text) + '</li>'; }).join('') + '</ol>');
+        map2d.innerHTML = '<div class="bgt-2d-in' + (ring ? ' is-ring' : '') + '"><div class="bgt-2d-map"><svg viewBox="0 0 100 ' + (rows * W).toFixed(2) + '" role="group" aria-label="平面地圖：' + esc(boardDef.name || '') + '">' + cells + '</svg>' +
+          (ring ? '<div class="bgt-2d-center" style="inset:' + (100 / rows + 0.6).toFixed(2) + '% ' + (100 / cols + 0.6).toFixed(2) + '%">' + side + '</div>' : '') + '</div>' + (ring ? '' : side) + '</div>';
       }
       map2d.addEventListener('click', function (e) { var g = e.target.closest('[data-tile]'); if (g) tap2d(g.dataset.tile); });
       map2d.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset && e.target.dataset.tile) { e.preventDefault(); tap2d(e.target.dataset.tile); } });
@@ -911,7 +920,7 @@
         view2d: set2d,
         dispose: function () {
           if (disposed) return; disposed = true;
-          offPort(); offTalk(); offPick(); offFrame();
+          offPort(); offTalk(); offPick(); offFrame(); offShift();
           waiters.splice(0).forEach(function (f) { f(); });
           clearTimeout(bannerT); clearTimeout(tileTimer);
           if (resultObs) resultObs.disconnect();
