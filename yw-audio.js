@@ -228,49 +228,12 @@
     <div class="ywm-card"><div class="ywm-field"><span>我的語音辨識語言（打電話時辨識你說的話）</span><select id="ywaAsrLang">${LANGS.map(([k,n])=>`<option value="${k}" ${asrLang()===k?"selected":""}>${n}</option>`).join("")}</select></div>
       <label class="ywm-field ywm-check"><input id="ywaCallMem" type="checkbox" ${callMemOn()?"checked":""}><span>通話結束後，把你說過的話摘要記進 TA 的記憶（可隨時關掉）</span></label>
       <p class="ywm-note">麥克風權限由瀏覽器在第一次辨識時詢問；通話中麥克風開啟時會顯示「聆聽中」。語音辨識由瀏覽器提供，若你的瀏覽器連不上辨識服務，通話畫面會顯示提示，可以改用「打字」。</p></div>`}
-    <div class="ywm-section-title">讓 TA 唱歌給你聽<span>原創短歌</span></div>
-    <div class="ywm-sing-grid"><button class="ywm-songcard" data-sing-new><b>🎤 請 TA 唱一首新歌</b><small>TA 依你選的主題寫歌詞與旋律，用自己的聲音唱（沒有雲端聲音時是哼唱版）</small></button></div><p class="ywm-note">歌詞與旋律由 AI 原創，聲音是 TA 設定的語音逐字變調合成，不是真人演唱，也不會翻唱現有的歌。</p></div>`;}
+    <div class="ywm-section-title">讓 TA 唱歌給你聽<span>原創歌曲</span></div>
+    <div class="ywm-sing-grid"><button class="ywm-songcard" data-sing-new><b>🎤 請 TA 唱一首新歌</b><small>TA 寫詞，ElevenLabs 作曲、AI 歌手演唱（也可以在語音設定改成 TA 的聲音清唱）</small></button></div><p class="ywm-note">歌詞由 TA 原創，不會翻唱現有的歌；完整歌曲唱的是 AI 歌手，不是 TA 本人的聲音。作曲要 ElevenLabs 付費方案，每首都會用掉額度。</p></div>`;}
   function slider(id,name,val,min=0,max=1,step=.05){return `<label class="ywm-field"><span>${name}<b id="yw_${id}_val">${Number(val).toFixed(2)}</b></span><input id="yw_${id}" data-slider="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${val}"></label>`;}
-  function singStageHtml(){return `<div class="ywm-card ywm-sing-stage"><div>🎤 ${esc(S.singSong?.title)}</div><div class="ywm-sing-bars">${"<i></i>".repeat(12)}</div><div class="ywm-sing-lyric">${esc(S.singLine||"前奏…")}</div><button class="ywm-btn" data-stop-sing>停止演唱</button></div>`;}
 
-  /* ---------- 原創旋律與歌詞 ---------- */
-  const SONGS=[
-    {title:"霓虹雨",desc:"給新霓市的雨夜，一段慢慢亮起來的歌",beat:.42,lines:[
-      {text:"雨落在霓虹的窗邊",notes:[60,62,64,67,64,62,60]},
-      {text:"你把晚安留在我耳邊",notes:[62,64,65,67,69,67,65,64]},
-      {text:"城市再亮也有陰影",notes:[60,60,62,64,65,64,62]},
-      {text:"我陪你走到天亮以前",notes:[62,64,67,69,67,65,64,62,60]}]},
-    {title:"留一盞燈",desc:"累了的時候，總有人替你留一點溫度",beat:.46,lines:[
-      {text:"如果今天有點疲倦",notes:[60,62,64,62,60,57,60]},
-      {text:"就把心事放在我身邊",notes:[62,64,65,64,62,60,59,60]},
-      {text:"不用急著變得堅強",notes:[64,64,65,67,65,64,62]},
-      {text:"我會為你留一盞燈光",notes:[62,64,67,65,64,62,60,60]}]},
-    {title:"晚安信號",desc:"一段很輕、很短的睡前旋律",beat:.5,lines:[
-      {text:"把今天的喧嘩關小",notes:[60,62,64,65,64,62,60]},
-      {text:"讓月光蓋住你的眼角",notes:[62,64,65,67,65,64,62]},
-      {text:"夢裡不需要趕路",notes:[60,60,62,64,65,64]},
-      {text:"晚安我在這裡陪你",notes:[62,64,65,64,62,60,59,60]}]}
-  ];
-  let singCancel=null;
-  async function startSing(i){if(S.singing)return;stopSing();audio.pause();const song=SONGS[i];S.singing=true;S.singSong=song;S.singLine="前奏…";render();
-    const cfg=S.voiceCfg||S.voiceChar?.data?.voice||{provider:"browser"};let cancelled=false;let lineAudio=null;let oscillators=[];
-    const ctx=ensureCtx();if(!ctx)return;await ctx.resume().catch(()=>{});
-    const stop=()=>{cancelled=true;window.speechSynthesis?.cancel();lineAudio?.pause();oscillators.forEach(o=>{try{o.stop()}catch{}});};singCancel=stop;
-    try{
-      for(const line of song.lines){if(cancelled)return;S.singLine=line.text;const lyric=$(".ywm-sing-lyric");if(lyric)lyric.textContent=line.text;
-        // 雲端音色先取得音訊，再同時啟動旋律與人聲，避免前奏播完人聲才到。
-        const cloud=cfg.provider&&cfg.provider!=="browser"&&S.voiceChar;
-        const blob=cloud?await ttsBlob(line.text,S.voiceChar.id):null;if(cancelled)return;
-        const start=ctx.currentTime+.05,beat=song.beat;line.notes.forEach((midi,j)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";o.frequency.value=440*Math.pow(2,(midi-69)/12);const at=start+j*beat;g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(.055,at+.035);g.gain.exponentialRampToValueAtTime(.001,at+beat*.9);o.connect(g);g.connect(ctx.destination);o.start(at);o.stop(at+beat);oscillators.push(o);});
-        if(blob){const url=URL.createObjectURL(blob);lineAudio=new Audio(url);hookMedia(lineAudio);await new Promise(res=>{lineAudio.onended=lineAudio.onerror=()=>{URL.revokeObjectURL(url);res()};lineAudio.play().catch(res);});}
-        else await browserSpeak(line.text,line.notes,cfg);
-        if(cancelled)return;await new Promise(r=>setTimeout(r,180));
-      }
-      if(!cancelled){S.singLine="唱完了。希望你喜歡 ♪";toast("演唱結束");}
-    }finally{if(!cancelled){S.singing=false;render();}singCancel=null;}
-  }
   function browserSpeak(text,notes,cfg){return new Promise(resolve=>{if(!("speechSynthesis"in window))return resolve();const u=new SpeechSynthesisUtterance(text);u.lang=cfg.language||"zh-TW";u.rate=Math.min(.92,cfg.rate||.82);const avg=notes.reduce((a,b)=>a+b,0)/notes.length;u.pitch=Math.max(.6,Math.min(1.8,(cfg.pitch||1)+(avg-64)*.035));const voices=speechSynthesis.getVoices();const chosen=voices.find(v=>v.name===cfg.browserVoice)||voices.find(v=>v.lang?.startsWith("zh"));if(chosen)u.voice=chosen;u.onend=u.onerror=()=>resolve();speechSynthesis.speak(u);setTimeout(()=>{if(!u.ended){/* onend 為主，超時只作保險 */}},12000);});}
-  function stopSing(){singCancel?.();singCancel=null;if(S.singing){S.singing=false;S.singLine="";render();}}
+  function stopSing(){if(S.singing){S.singing=false;S.singLine="";}}   // 舊的「逐句唸＋合成旋律」唱歌已經拿掉；唱歌改由外殼的 YWSing（ElevenLabs）
 
   /* ---------- 語言與本機偏好 ---------- */
   const LANGS=[["zh-TW","中文（台灣）"],["zh-CN","中文（普通話）"],["zh-HK","中文（廣東話）"],["ja","日本語"],["en","English"],["ko","한국어"]];
@@ -378,7 +341,7 @@
       // 正在通話、而且就是這個角色：直接在電話裡唱（TA 先回一句，接著唱；歌詞出現在通話畫面上）
       const yc=window.YWCall,st=yc&&yc.state;
       if(st&&st.id&&yc.sing&&document.querySelector(".call.yc-on")&&(!S.voiceChar||!st.charId||st.charId===S.voiceChar.id)){close(false);yc.sing();return;}
-      if(window.YWSing){window.YWSing.open({characterId:S.voiceChar?.id});}else toast("唱歌功能還沒載入",true);return;}if(b.dataset.sing!=null)return startSing(+b.dataset.sing);if(b.hasAttribute("data-stop-sing"))return stopSing();
+      if(window.YWSing){window.YWSing.open({characterId:S.voiceChar?.id});}else toast("唱歌功能還沒載入",true);return;}
     if(b.hasAttribute("data-mini-open")){S.open=true;S.mini=false;settings.mini=false;persist();render();return;}if(b.hasAttribute("data-mini-close")){S.mini=false;settings.mini=false;persist();render();return;}
   };
     root.oninput=e=>{if(e.target.dataset.slider){const out=$(`#yw_${e.target.dataset.slider}_val`);if(out)out.textContent=(+e.target.value).toFixed(2);}if(e.target.id==="ywmSeek"){audio.currentTime=+e.target.value;}

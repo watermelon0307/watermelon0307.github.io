@@ -35,9 +35,11 @@
     radial-gradient(120% 55% at 50% -8%, rgba(120, 40, 62, .34), transparent 62%),
     radial-gradient(90% 50% at 50% 108%, rgba(96, 30, 48, .42), transparent 66%),
     linear-gradient(180deg, #1A1420 0%, #141119 46%, #110E16 100%); }
-.ww-glow { position: absolute; border-radius: 50%; filter: blur(46px); transition: opacity 1.6s var(--ease), background 1.6s var(--ease); }
-.ww-glow.a { width: 340px; height: 260px; left: 25px; top: 300px; background: radial-gradient(circle, rgba(226, 160, 92, .17), transparent 68%); animation: wwCandle 5.5s ease-in-out infinite alternate; }
-.ww-glow.b { width: 260px; height: 260px; right: -120px; top: -40px; background: radial-gradient(circle, rgba(159, 141, 193, .14), transparent 70%); }
+/* 燭光與月光暈：原本是漸層圓再 filter:blur(46px)。改成直接畫模糊後的剖面（中心不變、盒子放大到模糊範圍；
+   停止點由 scratchpad/perf/fix-paint/blurfit.py 對原圖做 σ=46 高斯模糊算出，誤差 < 峰值的 1%），不再有濾鏡。 */
+.ww-glow { position: absolute; transition: opacity 1.6s var(--ease), background 1.6s var(--ease); }
+.ww-glow.a { width: 464px; height: 456px; left: -37px; top: 202px; background: radial-gradient(closest-side, rgba(226, 160, 92, 0.1029) 0%, rgba(226, 160, 92, 0.1012) 6.25%, rgba(226, 160, 92, 0.0963) 12.5%, rgba(226, 160, 92, 0.0887) 18.75%, rgba(226, 160, 92, 0.0791) 25%, rgba(226, 160, 92, 0.068) 31.25%, rgba(226, 160, 92, 0.0563) 37.5%, rgba(226, 160, 92, 0.0447) 43.75%, rgba(226, 160, 92, 0.0339) 50%, rgba(226, 160, 92, 0.0245) 56.25%, rgba(226, 160, 92, 0.0167) 62.5%, rgba(226, 160, 92, 0.0108) 68.75%, rgba(226, 160, 92, 0.0065) 75%, rgba(226, 160, 92, 0.0036) 81.25%, rgba(226, 160, 92, 0.0019) 87.5%, rgba(226, 160, 92, 0.0009) 93.75%, rgba(226, 160, 92, 0) 100%); animation: wwCandle 5.5s ease-in-out infinite alternate; }
+.ww-glow.b { width: 436px; height: 436px; right: -208px; top: -128px; background: radial-gradient(closest-side, rgba(159, 141, 193, 0.0778) 0%, rgba(159, 141, 193, 0.0764) 6.25%, rgba(159, 141, 193, 0.0725) 12.5%, rgba(159, 141, 193, 0.0665) 18.75%, rgba(159, 141, 193, 0.0588) 25%, rgba(159, 141, 193, 0.0501) 31.25%, rgba(159, 141, 193, 0.0411) 37.5%, rgba(159, 141, 193, 0.0323) 43.75%, rgba(159, 141, 193, 0.0242) 50%, rgba(159, 141, 193, 0.0173) 56.25%, rgba(159, 141, 193, 0.0118) 62.5%, rgba(159, 141, 193, 0.0075) 68.75%, rgba(159, 141, 193, 0.0046) 75%, rgba(159, 141, 193, 0.0026) 81.25%, rgba(159, 141, 193, 0.0014) 87.5%, rgba(159, 141, 193, 0.0007) 93.75%, rgba(159, 141, 193, 0) 100%); }
 @keyframes wwCandle { 0% { opacity: .75; transform: scale(1); } 40% { opacity: 1; transform: scale(1.05); } 70% { opacity: .82; } 100% { opacity: .95; transform: scale(.98); } }
 .ww-grain { position: absolute; inset: -50%; opacity: .09; mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .9 0'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>"); }
@@ -46,14 +48,14 @@
     radial-gradient(110% 50% at 50% -10%, rgba(64, 70, 128, .30), transparent 62%),
     radial-gradient(90% 50% at 50% 110%, rgba(56, 22, 44, .45), transparent 66%),
     linear-gradient(180deg, #0F0D17 0%, #0C0A12 60%, #09070D 100%); }
-#ww[data-scene="night"] .ww-glow.a { opacity: .55; background: radial-gradient(circle, rgba(226, 150, 82, .16), transparent 66%); }
-#ww[data-scene="night"] .ww-glow.b { background: radial-gradient(circle, rgba(130, 150, 220, .16), transparent 70%); }
+#ww[data-scene="night"] .ww-glow.a { opacity: .55; background: radial-gradient(closest-side, rgba(226, 150, 82, 0.095) 0%, rgba(226, 150, 82, 0.0934) 6.25%, rgba(226, 150, 82, 0.0888) 12.5%, rgba(226, 150, 82, 0.0818) 18.75%, rgba(226, 150, 82, 0.0728) 25%, rgba(226, 150, 82, 0.0625) 31.25%, rgba(226, 150, 82, 0.0516) 37.5%, rgba(226, 150, 82, 0.0409) 43.75%, rgba(226, 150, 82, 0.031) 50%, rgba(226, 150, 82, 0.0224) 56.25%, rgba(226, 150, 82, 0.0153) 62.5%, rgba(226, 150, 82, 0.0098) 68.75%, rgba(226, 150, 82, 0.0059) 75%, rgba(226, 150, 82, 0.0033) 81.25%, rgba(226, 150, 82, 0.0018) 87.5%, rgba(226, 150, 82, 0.0008) 93.75%, rgba(226, 150, 82, 0) 100%); }
+#ww[data-scene="night"] .ww-glow.b { background: radial-gradient(closest-side, rgba(130, 150, 220, 0.0889) 0%, rgba(130, 150, 220, 0.0873) 6.25%, rgba(130, 150, 220, 0.0828) 12.5%, rgba(130, 150, 220, 0.076) 18.75%, rgba(130, 150, 220, 0.0672) 25%, rgba(130, 150, 220, 0.0573) 31.25%, rgba(130, 150, 220, 0.047) 37.5%, rgba(130, 150, 220, 0.0369) 43.75%, rgba(130, 150, 220, 0.0277) 50%, rgba(130, 150, 220, 0.0198) 56.25%, rgba(130, 150, 220, 0.0134) 62.5%, rgba(130, 150, 220, 0.0086) 68.75%, rgba(130, 150, 220, 0.0052) 75%, rgba(130, 150, 220, 0.0029) 81.25%, rgba(130, 150, 220, 0.0016) 87.5%, rgba(130, 150, 220, 0.0008) 93.75%, rgba(130, 150, 220, 0) 100%); }
 #ww[data-scene="day"] .ww-bg { background:
     radial-gradient(120% 55% at 50% -12%, rgba(230, 172, 112, .26), transparent 62%),
     radial-gradient(90% 50% at 50% 110%, rgba(110, 42, 56, .36), transparent 66%),
     linear-gradient(180deg, #2A1E24 0%, #1E161D 48%, #150F15 100%); }
-#ww[data-scene="day"] .ww-glow.a { opacity: 1; background: radial-gradient(circle, rgba(240, 186, 120, .2), transparent 68%); }
-#ww[data-scene="day"] .ww-glow.b { background: radial-gradient(circle, rgba(240, 200, 150, .14), transparent 70%); }
+#ww[data-scene="day"] .ww-glow.a { opacity: 1; background: radial-gradient(closest-side, rgba(240, 186, 120, 0.1211) 0%, rgba(240, 186, 120, 0.119) 6.25%, rgba(240, 186, 120, 0.1133) 12.5%, rgba(240, 186, 120, 0.1044) 18.75%, rgba(240, 186, 120, 0.093) 25%, rgba(240, 186, 120, 0.08) 31.25%, rgba(240, 186, 120, 0.0662) 37.5%, rgba(240, 186, 120, 0.0526) 43.75%, rgba(240, 186, 120, 0.0399) 50%, rgba(240, 186, 120, 0.0288) 56.25%, rgba(240, 186, 120, 0.0197) 62.5%, rgba(240, 186, 120, 0.0127) 68.75%, rgba(240, 186, 120, 0.0076) 75%, rgba(240, 186, 120, 0.0043) 81.25%, rgba(240, 186, 120, 0.0022) 87.5%, rgba(240, 186, 120, 0.0011) 93.75%, rgba(240, 186, 120, 0) 100%); }
+#ww[data-scene="day"] .ww-glow.b { background: radial-gradient(closest-side, rgba(240, 200, 150, 0.0778) 0%, rgba(240, 200, 150, 0.0764) 6.25%, rgba(240, 200, 150, 0.0725) 12.5%, rgba(240, 200, 150, 0.0665) 18.75%, rgba(240, 200, 150, 0.0588) 25%, rgba(240, 200, 150, 0.0501) 31.25%, rgba(240, 200, 150, 0.0411) 37.5%, rgba(240, 200, 150, 0.0323) 43.75%, rgba(240, 200, 150, 0.0242) 50%, rgba(240, 200, 150, 0.0173) 56.25%, rgba(240, 200, 150, 0.0118) 62.5%, rgba(240, 200, 150, 0.0075) 68.75%, rgba(240, 200, 150, 0.0046) 75%, rgba(240, 200, 150, 0.0026) 81.25%, rgba(240, 200, 150, 0.0014) 87.5%, rgba(240, 200, 150, 0.0007) 93.75%, rgba(240, 200, 150, 0) 100%); }
 
 /* ---------- 共用 ---------- */
 .ww-view { position: absolute; inset: 0; z-index: 2; overflow: hidden; overflow: clip; }
@@ -351,9 +353,11 @@ button.ww-chip::before { content: ""; position: absolute; inset: -5px -3px; }
 @keyframes wwSpeak { 50% { box-shadow: 0 0 0 1.5px var(--gold-hi), 0 0 32px 6px rgba(240, 205, 150, .35); } }
 .ww-seat .wave { position: absolute; right: -11px; top: 50%; transform: translateY(-50%); display: none; gap: 2px; align-items: center; height: 16px; }
 .ww-seat.speaking .wave { display: flex; }
-.ww-seat .wave i { width: 2px; height: 6px; border-radius: 1px; background: var(--gold-hi); animation: wwWave .9s ease-in-out infinite; }
+.ww-seat .wave i { width: 2px; height: 15px; border-radius: 1px; background: var(--gold-hi); transform: scaleY(.4); animation: wwWaveT .9s ease-in-out infinite; }
 .ww-seat .wave i:nth-child(2) { animation-delay: .15s; } .ww-seat .wave i:nth-child(3) { animation-delay: .3s; }
 @keyframes wwWave { 50% { height: 15px; } }
+/* 座位說話的聲波：只動 transform（6px ↔ 15px 等於 scaleY .4 ↔ 1，以中心縮放） */
+@keyframes wwWaveT { 50% { transform: scaleY(1); } }
 .ww-seat.thinking .ring::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 1px solid transparent; border-top-color: var(--gold); animation: wwSpin 1s linear infinite; }
 @keyframes wwSpin { to { transform: rotate(360deg); } }
 .ww-seat.sel .ring { box-shadow: 0 0 0 1px rgba(213, 189, 148, .7), 0 0 0 4px rgba(213, 189, 148, .12); }

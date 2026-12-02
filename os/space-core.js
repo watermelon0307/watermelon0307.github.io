@@ -74,6 +74,8 @@ async function boot() {
   setTime(S.time, true); setWeather(S.weather, true); setRoof(S.roof, true);
   audio && audio.setMuted(!S.sound);
   stage.add((dt, t) => frame(dt, t)); stage.start();
+  // 房間大多時候是靜的：平常每秒畫 30 格就夠（照圓桌的做法）；轉鏡頭、鏡頭飛過去、拖家具、開場運鏡時不限，停手 2.5 秒再回 30
+  { let calmAt = 0; stage.fps = 0; stage.add(() => { const now = performance.now(), rg = stage.rig; if (introRunning || drag || rg.interacting || rg.busy) { calmAt = now + 2500; if (stage.fps) stage.fps = 0; } else if (now > calmAt && stage.fps !== 30) stage.fps = 30; }); }
   stage.on('resize', () => refit());
   stage.on('quality', (Qn, swap) => { fixVelvet(swap); room.onQuality && room.onQuality(); applyDecor(true); applyUltra(); });
   applyUltra();

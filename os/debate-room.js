@@ -609,8 +609,14 @@
     }
     if (now - E.lastPaint > 90) { E.lastPaint = now; DC.views.chamber.paintTick(); }
   }
-  document.addEventListener('wos:hidden', () => { if (DC.ui && DC.ui.view === 'chamber' && !E.paused) { R.pause(true); E.autoPaused = true; } });
-  document.addEventListener('wos:shown', () => { if (E.autoPaused && DC.ui.view === 'chamber') { E.autoPaused = false; DC.toast('辯論暫停中，按 ▶ 繼續'); if (DC.views.chamber) DC.views.chamber.paintPanel(); } });
+  // 收到背景（wos:hidden）或被別的 App 蓋住（wos:covered）：辯論的進度靠 rAF 推，看不見時本來就會停（bridge.js），
+  // 所以明著暫停、回來時提示按 ▶ 繼續，不讓它無聲地卡在半路
+  const autoPause = () => { if (DC.ui && DC.ui.view === 'chamber' && !E.paused) { R.pause(true); E.autoPaused = true; } };
+  const autoBack = () => { if (E.autoPaused && DC.ui.view === 'chamber') { E.autoPaused = false; DC.toast('辯論暫停中，按 ▶ 繼續'); if (DC.views.chamber) DC.views.chamber.paintPanel(); } };
+  document.addEventListener('wos:hidden', autoPause);
+  document.addEventListener('wos:covered', autoPause);
+  document.addEventListener('wos:shown', autoBack);
+  document.addEventListener('wos:uncovered', autoBack);
   R.run = function () { if (!E.raf) { E.last = 0; E.raf = requestAnimationFrame(frame); } };
   R.halt = function () { if (E.raf) cancelAnimationFrame(E.raf); E.raf = 0; E.ttsTok++; E.ttsOn = false; DC.tts.stop(); DC.snd.duck(1); };
   R.pause = function (on) {

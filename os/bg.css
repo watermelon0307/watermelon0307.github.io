@@ -74,6 +74,8 @@
   color: var(--bg-text); background: var(--bg-felt); color-scheme: dark;
   font: 400 14px/1.6 var(--bg-sans); -webkit-font-smoothing: antialiased; font-synthesis: none;
   font-variant-numeric: lining-nums tabular-nums;
+  /* font 簡寫會把 font-variant-numeric 重設回 normal（Cormorant 退回舊式數字：30 像 3o）；font-feature-settings 不會被簡寫重設，一路繼承下去 */
+  font-feature-settings: "lnum" 1, "tnum" 1;
 }
 :where(.bg-root) *, :where(.bg-root) *::before, :where(.bg-root) *::after { box-sizing: border-box; }
 :where(.bg-root) button { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; text-align: inherit; }
@@ -109,7 +111,7 @@
 }
 .bg-top-title { min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
 .bg-top-title b { font: 600 17px/1.2 var(--bg-serif); letter-spacing: .2em; margin-right: -.2em; color: var(--bg-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bg-top-title small { font: 400 10.5px/1.3 var(--bg-latin); letter-spacing: .26em; color: var(--bg-dim); text-transform: uppercase; margin-top: 3px; }
+.bg-top-title small { font: 400 10.5px/1.3 var(--bg-latin); font-variant-numeric: lining-nums tabular-nums; letter-spacing: .26em; color: var(--bg-dim); text-transform: uppercase; margin-top: 3px; }
 .bg-top-act { display: flex; gap: 8px; }
 .bg-scroll {
   position: relative; z-index: 1; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;
@@ -124,10 +126,10 @@
 .bg-mount { position: relative; min-height: 120px; }
 
 /* ───────── 字級（最多四層） ───────── */
-.bg-display { font: 300 54px/.92 var(--bg-latin); letter-spacing: -.015em; color: var(--bg-text); }
+.bg-display { font: 300 54px/.92 var(--bg-latin); font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.015em; color: var(--bg-text); }
 .bg-h1 { font: 600 28px/1.15 var(--bg-serif); letter-spacing: .16em; margin-right: -.16em; text-wrap: balance; }
 .bg-h2 { font: 600 15px/1.3 var(--bg-serif); letter-spacing: .2em; color: var(--bg-text); text-wrap: balance; }
-.bg-eyebrow { font: 400 10.5px/1.3 var(--bg-latin); letter-spacing: .28em; text-transform: uppercase; color: var(--bg-brass); }
+.bg-eyebrow { font: 400 10.5px/1.3 var(--bg-latin); font-variant-numeric: lining-nums tabular-nums; letter-spacing: .28em; text-transform: uppercase; color: var(--bg-brass); }
 .bg-body { font: 400 14px/1.7 var(--bg-sans); color: var(--bg-sub); text-wrap: pretty; }
 .bg-small { font: 400 12px/1.55 var(--bg-sans); color: var(--bg-dim); }
 .bg-num { font-family: var(--bg-latin); font-variant-numeric: lining-nums tabular-nums; }
