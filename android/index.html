@@ -158,7 +158,7 @@
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10.5 12 15.5l5-5"/><path d="M5 19.5h14"/></svg>
       下載 APK
     </a>
-    <p class="ver" id="ver" role="status" aria-live="polite">Android 7 以上的手機都能裝。</p>
+    <p class="ver" id="ver" role="status" aria-live="polite">Android 8 以上的手機都能裝。</p>
     <div class="alt">
       <a href="https://github.com/watermelon0307/watermelon0307.github.io/releases/tag/android-latest">所有版本與更新說明</a>
       <a href="../">先用網頁版</a>
@@ -237,7 +237,7 @@
   <section aria-labelledby="h-privacy">
     <h2 id="h-privacy">TA 看得到什麼</h2>
     <div class="callout">
-      <b>每一項讀東西的功能預設都關著。</b>在餘溫「設定 → 這台手機」一項一項打開；有「全部暫停」，按下去正在做的（一起看、小泡泡、提醒、排好的通知）也會停。
+      <b>每一項讀東西的功能預設都關著。</b>在餘溫「設定 → 這台手機」一項一項打開；給 TA 看畫面則是每次由妳按開始、系統再問一次。有「全部暫停」，按下去正在做的（給 TA 看畫面、一起看、小泡泡、提醒、排好的通知）也會停，暫停中也不能重新開始。
       「TA 讀過什麼」記著每一次讀了哪些通知、看了幾張畫面、哪些使用時間，只存在這支手機 7 天。
       通知、畫面、使用時間只會在 TA 回妳的那一次送到<b>妳自己設定的模型</b>，不經過餘溫的伺服器。TA 不會自己回任何人，也不會用無障礙服務替妳點螢幕。
     </div>
@@ -247,7 +247,7 @@
     <h2 id="h-faq">常見問題</h2>
     <dl class="faq">
       <dt>更新要怎麼裝？</dt>
-      <dd>再按一次「下載 APK」，直接安裝會覆蓋舊版，資料都在。如果系統說「與現有套件衝突」或「簽章不同」，先在 App 裡「備份到檔案」，解除安裝舊版再裝新的，然後「從備份還原」。</dd>
+      <dd id="upd"><b>先在 App 裡「設定 → 備份到檔案」，再更新。</b>現在的版本是雲端機器臨時簽的，新版不能直接蓋過舊版：要解除安裝舊版、再裝新的，然後「從備份還原」。不先備份，解除安裝會清掉聊天和存在 App 裡的金鑰。等設定好固定簽章，就能直接安裝覆蓋（換過去的那一次還是要先移除一次）。</dd>
       <dt>網站更新了，App 要重裝嗎？</dt>
       <dd>要。網站是打包在 APK 裡的，網站改了要重新編一版 App 才會帶到；上面的「下載 APK」永遠是最新編好的那一版。跟 TA 聊天、語音一樣要網路。</dd>
       <dt>Google 說要驗證開發者？</dt>
@@ -274,6 +274,9 @@
         var mb = (a.size / 1048576).toFixed(1);
         var m = /第\s*(\d+)\s*次建置/.exec(j.body || '');
         el.innerHTML = (m ? '第 <b>' + m[1] + '</b> 版・' : '最新版・') + '<b>' + fmt(a.updated_at || j.published_at) + '</b> 更新・' + mb + ' MB';
+        // 版本說明寫了「臨時簽章」就照預設那段說（先備份、移除再裝）；只寫「固定簽章」才說可以直接覆蓋
+        var body = String(j.body || ''), upd = document.getElementById('upd');
+        if (upd && body.indexOf('臨時簽章') < 0 && body.indexOf('固定簽章') >= 0) upd.innerHTML = '再按一次「下載 APK」，直接安裝就會覆蓋舊版，資料都在。如果系統說「與現有套件衝突」或「簽章不同」（例如剛換成固定簽章的那一次），先在 App 裡「設定 → 備份到檔案」，解除安裝舊版再裝新的，然後「從備份還原」。';
       })
       .catch(function (e) {
         if (e && e.message === 'none') {

@@ -73,7 +73,7 @@
       '</li><li>點「顯示更多」：方法選「POST」；標頭按「新增新的標頭」，鍵填 <code>Authorization</code>，值貼上：' + copyRow('auth');
   }
   var RECIPES = [
-    { id: 'backtap', icon: I.tap, title: '背面輕點兩下，把畫面給 TA 看', sub: '截圖送進收件匣，打開餘溫時 TA 看了說一句',
+    { id: 'backtap', icon: I.tap, title: '背面輕點兩下，把畫面給 TA 看', sub: '截圖送進收件匣；打開餘溫時先給妳看預覽、塗黑卡號和驗證碼，妳按傳送 TA 才看',
       steps: function (pad) {
         return [
           '打開「捷徑」App → 右上角「＋」新增捷徑，名字取「把畫面給 TA 看」',
@@ -83,7 +83,7 @@
           getURL(),
           '「要求主體」選「表單」，新增三個欄位：' + form([['文字', 'kind', 'image'], ['文字', 'src', 'backtap'], ['檔案', 'file', '「轉換的影像」', 1]]),
           '加入「取得字典值」（Get Dictionary Value）：取得「<code>message</code>」的值，字典選「URL 的內容」',
-          '加入「顯示通知」（Show Notification），內容選「字典值」——成功會顯示「已交給 TA」，失敗會說原因',
+          '加入「顯示通知」（Show Notification），內容選「字典值」——成功會顯示「收到了」，失敗會說原因',
           '在捷徑 App 裡先按一次這個捷徑：第一次會問能不能連到 supabase.co、能不能截圖，都選「一律允許」',
           pad ? 'iPad 沒有背面輕點：設定 → 輔助使用 → 觸控 → 輔助觸控 → 打開 → 自訂動作 →「點兩下」→ 選「把畫面給 TA 看」（螢幕上的小圓鈕點兩下就截圖）'
               : '設定 → 輔助使用 → 觸控 → 背面輕點 →「點兩下」→ 選「把畫面給 TA 看」',

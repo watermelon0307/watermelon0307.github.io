@@ -129,7 +129,7 @@ struct AskTAIntent: AppIntent {
 
 struct GiveScreenIntent: AppIntent {
     static var title: LocalizedStringResource = "把畫面給 TA 看"
-    static var description = IntentDescription("把截圖或任何圖片交給 TA，下次打開餘溫時 TA 會看。可以接在「截圖」後面，再到「設定 → 輔助使用 → 觸控 → 背面輕點」設成點兩下。")
+    static var description = IntentDescription("把截圖或任何圖片交給餘溫：下次打開餘溫時先給妳看預覽、塗黑卡號和驗證碼，妳按傳送 TA 才看。可以接在「截圖」後面，再到「設定 → 輔助使用 → 觸控 → 背面輕點」設成點兩下。")
 
     @Parameter(title: "圖片", supportedTypeIdentifiers: ["public.image"], inputConnectionBehavior: .connectToPreviousIntentResult)
     var image: IntentFile
@@ -148,7 +148,7 @@ struct GiveScreenIntent: AppIntent {
         try InboxStore(store).add(InboxItem(id: InboxStore.newID(now: now), kind: "image", text: nil, url: nil, imageFile: nil, w: jpg.w, h: jpg.h,
                                             from: "intent", at: now, characterId: character?.id, app: nil), image: jpg.data)
         let who = character?.name ?? "TA"
-        return .result(dialog: IntentDialog(stringLiteral: "交給\(who)了，打開餘溫就會看"))
+        return .result(dialog: IntentDialog(stringLiteral: "收到了：打開餘溫，看過預覽再傳給\(who)"))
     }
 }
 

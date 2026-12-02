@@ -170,7 +170,7 @@ final class ShareViewController: UIViewController {
         privacy.numberOfLines = 0
         privacy.font = .systemFont(ofSize: 12)
         privacy.textColor = Palette.sub
-        privacy.text = "只交給這支手機裡的餘溫；打開餘溫時 TA 才會看。"
+        privacy.text = "只交給這支手機裡的餘溫；圖片會在餘溫裡先給妳看預覽、塗黑卡號和驗證碼，妳按傳送 TA 才看。"
 
         let stack = UIStackView(arrangedSubviews: [top, card, whoBlock, note, send, status, privacy])
         stack.axis = .vertical
@@ -328,7 +328,8 @@ final class ShareViewController: UIViewController {
         }
         if let c = chosen { store.write(c, "share-last.json") }
         let who = characters.first(where: { $0.id == chosen })?.name ?? "TA"
-        Notifier.post(id: "yw-share-\(now)", title: "交給\(who)了", body: "點這裡回餘溫，\(who)會接著跟妳聊", url: LinkMath.make("share"), kind: "share")
+        let hasPic = items.contains { $0.image != nil }
+        Notifier.post(id: "yw-share-\(now)", title: "交給\(who)了", body: hasPic ? "點這裡回餘溫，看過預覽再傳給\(who)" : "點這裡回餘溫，\(who)會接著跟妳聊", url: LinkMath.make("share"), kind: "share")
         status.text = "交給\(who)了"
         status.isHidden = false
         UIAccessibility.post(notification: .announcement, argument: status.text)

@@ -173,7 +173,7 @@ module.exports = async function (t) {
   let fd = new FormData();
   fd.append('kind', 'image'); fd.append('src', 'backtap'); fd.append('file', new Blob([JPEG], { type: 'image/jpeg' }), 'IMG_0001.jpeg');
   r = await call('', 'POST', fd, T);
-  t.eq([r.status, r.j.ok, r.j.message], [200, true, '已交給 TA'], '背面輕點截圖（multipart 表單、file 欄）→ 已交給 TA');
+  t.eq([r.status, r.j.ok, r.j.message], [200, true, '收到了：打開餘溫，看過預覽再交給 TA'], '背面輕點截圖（multipart 表單、file 欄）→ 收到了，打開餘溫看過預覽才交給 TA');
   t.eq([S.T.warmth_inbox_items.length, S.T.warmth_inbox_items[0].mime, S.T.warmth_inbox_items[0].source, S.T.warmth_inbox_items[0].bytes], [1, 'image/jpeg', 'backtap', JPEG.length], '存成一件圖（base64）');
   t.ok(S.T.warmth_inbox_devices[0].last_used_at, '記下權杖最後一次用的時間');
   fd = new FormData(); fd.append('file', new Blob([PNG], { type: 'image/png' }), 'Screenshot.png');

@@ -27,9 +27,9 @@ on:
       - "yw-screen.js"
       - "yw-screen.css"
       - "os/screen-chat.js"
-      - "yw-device.js"
-      - "yw-device-android.js"
-      - "yw-device-ios.js"
+      - "yw-device*.js"
+      - "os/Device.html"
+      - "os/device-page.js"
       - "tools/device-test/**"
 
 permissions:
@@ -48,6 +48,9 @@ jobs:
     name: Android（release APK）
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    outputs:
+      # 有沒有用 Secrets 裡的固定簽章：發佈到 android-latest 時照實寫在版本說明（沒有的話更新要先備份、移除舊版）
+      signed: ${{ steps.keystore.outputs.signed }}
     steps:
       - uses: actions/checkout@v7
 
@@ -84,6 +87,7 @@ jobs:
           npx cap sync android
 
       - name: 固定簽章（有在 Secrets 設定才會用）
+        id: keystore
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
@@ -91,8 +95,10 @@ jobs:
             printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/warmth.keystore"
             echo "ORG_GRADLE_PROJECT_warmthKeystore=$RUNNER_TEMP/warmth.keystore" >> "$GITHUB_ENV"
             echo "使用 Secrets 裡的固定簽章：新版可以直接覆蓋安裝舊版。"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
           else
             echo "沒有設定固定簽章：這次用這台雲端機器一次性的金鑰，裝新版前要先移除舊版（見 docs/app/android.md）。"
+            echo "signed=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: 原生外掛的單元測試（JUnit：通知暫存、使用時間、放下手機）
@@ -258,9 +264,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          SIGNED: ${{ needs.android.outputs.signed }}
         run: |
           cp out/*.apk warmth-android.apk
-          NOTES="餘溫 Android App（第 ${{ github.run_number }} 次建置，${GITHUB_SHA::7}）。用手機瀏覽器下載後點開安裝，步驟：https://watermelon0307.github.io/android/"
+          # 網站的 /android/ 頁讀「固定簽章」「臨時簽章」這兩個字決定怎麼說更新（臨時簽章：先備份、移除舊版再裝）
+          if [ "$SIGNED" = "true" ]; then
+            SIGN="固定簽章：已經裝過的直接安裝就會覆蓋舊版，資料都在。"
+          else
+            SIGN="臨時簽章（還沒設定固定簽章）：已經裝過的，先在 App 裡「設定 → 備份到檔案」，解除安裝舊版再裝這一版，然後「從備份還原」；不先備份，解除安裝會清掉聊天和存在 App 裡的金鑰。"
+          fi
+          NOTES="餘溫 Android App（第 ${{ github.run_number }} 次建置，${GITHUB_SHA::7}）。${SIGN} 用手機瀏覽器下載後點開安裝，步驟：https://watermelon0307.github.io/android/"
           if gh release view android-latest >/dev/null 2>&1; then
             gh release upload android-latest warmth-android.apk --clobber
             gh release edit android-latest --notes "$NOTES"

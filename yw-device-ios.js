@@ -391,7 +391,8 @@
       if (x.id) shareSeen["e" + x.id] = 1;
       shareBuf.push(x);
       if (shareBuf.length > 10) shareBuf.shift();
-      ctx.log({ feature: "share.in", by: x.characterId || "", what: x.intent === "ask" ? "從「捷徑」問 TA 一句話" : x.kind === "image" ? "從分享選單給 TA 看了一張圖" : "從分享選單給 TA 看了" + (x.kind === "url" ? "一個連結" : "一段文字"), preview: clip(x.text || x.url || "（圖片）", 300) });
+      // 圖片要她看過預覽、按了傳送才算給 TA 看（yw-device-iphone.js 的面板傳出去時才記）
+      if (x.kind !== "image") ctx.log({ feature: "share.in", by: x.characterId || "", what: x.intent === "ask" ? "從「捷徑」問 TA 一句話" : "從分享選單給 TA 看了" + (x.kind === "url" ? "一個連結" : "一段文字"), preview: clip(x.text || x.url, 300) });
       ctx.emit("share", x);
     });
     // 螢幕感知開始／停止 → 一起看頁

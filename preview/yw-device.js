@@ -167,7 +167,7 @@
       t["screen.capture"] = C("partial", "聊天的加號 →「給 TA 看畫面」開始螢幕廣播；或在相簿、任何 App 按分享 → 餘溫", { needs: ["broadcast"] });
       t["screen.watch"] = C("setup", "開始螢幕廣播後去看；回到餘溫時 TA 看一眼妳回來之前的畫面", { needs: ["broadcast"], note: "餘溫在背景時 iPhone 會暫停它，所以不能定時看" });
     } else if (os === "ios") {
-      t["screen.capture"] = C("partial", info.device === "tablet" ? "用輔助觸控跑捷徑截圖，送進收件匣；或從相簿選" : "背面輕點跑捷徑截圖，送進收件匣；或從相簿選", { needs: ["shortcuts", "inbox"] });
+      t["screen.capture"] = C("partial", (info.device === "tablet" ? "聊天的加號 →「給 TA 看畫面」選一張截圖；或用輔助觸控跑捷徑截圖送進收件匣" : "聊天的加號 →「給 TA 看畫面」選一張截圖；或背面輕點跑捷徑截圖送進收件匣") + "。傳之前都先給妳看預覽、塗黑卡號和驗證碼", { needs: ["shortcuts", "inbox"] });
       t["screen.watch"] = C("partial", info.device === "tablet" ? "分割畫面：一邊看、一邊開餘溫，截圖送進來 TA 就回" : "看的時候截圖送進收件匣，回到餘溫 TA 就會說", { note: "網頁看不到別的 App 正在播什麼" });
     } else if (os === "desktop") {
       t["screen.capture"] = C("partial", "選一個視窗分享給 TA");
@@ -271,7 +271,12 @@
     /* --- 隱私：開關、全部暫停、TA 讀過什麼 --- */
     var privacy = {
       features: PRIVACY.slice(),
-      enabled: function (f) { return !store().paused && !!store().enabled[f]; },
+      enabled: function (f) {
+        if (store().paused) return false;
+        // 截圖、一起看交給螢幕感知（聊天的「給 TA 看畫面」）：它每次開始自己問同意（App 版系統也會問），不再多一道開關，只聽「全部暫停」
+        if ((f === "screen.capture" || f === "screen.watch") && screenSense.own) return true;
+        return !!store().enabled[f];
+      },
       chosen: function (f) { return !!store().enabled[f]; },   // 她選的開關（不管有沒有全部暫停）
       set: function (f, on2) {
         if (PRIVACY.indexOf(f) < 0) return false;
@@ -280,7 +285,11 @@
         return true;
       },
       get paused() { return store().paused; },
-      pauseAll: function (on2) { store().paused = !!on2; save(); emit("privacy", { paused: !!on2 }); if (on2) PRIVACY.forEach(stopFeature); return true; },
+      pauseAll: function (on2) {
+        store().paused = !!on2; save(); emit("privacy", { paused: !!on2 });
+        if (on2) { PRIVACY.forEach(stopFeature); screenSense.stop("paused"); }   // 螢幕感知（App 的廣播／錄製、電腦分享的視窗）也停；暫停中它不能重新開始
+        return true;
+      },
       /** 記一筆：{ feature, by（角色 id）, byName, what（做了什麼）, preview（TA 看到的內容摘要，最多 300 字） } */
       log: function (e) {
         if (!e || typeof e !== "object") return;
@@ -583,6 +592,10 @@
     function screenRuntime() {
       try { var N = env.YWNative; return N && N.native && typeof N.screen === "function" && N.hasPlugin && N.hasPlugin("WarmthScreen") ? N : null; } catch (e) { return null; }
     }
+    /** 「給 TA 看畫面」的面板（yw-screen.js）：App 版要有 WarmthScreen 外掛；網頁版也有（選一張截圖、電腦分享視窗） */
+    function panelRuntime() {
+      try { var N = env.YWNative; if (!N || typeof N.screen !== "function") return null; return N.native ? screenRuntime() : N; } catch (e) { return null; }
+    }
     function jget(path) {
       if (typeof env.fetch !== "function") return Promise.reject(new Error("no fetch"));
       return env.fetch(path).then(function (r) { return r.json(); });
@@ -609,19 +622,43 @@
           .then(function (r2) { var cv = direct(listOf(r2, "conversations"), c.id); return cv ? { ch: c, conv: cv } : null; });
       });
     }
+    var stopping = null;
     var NO_SCREEN = "這一版 App 沒有螢幕感知，請更新 App（「設定 → 這台手機」有怎麼更新）";
     var screenSense = {
       get available() { return !!screenRuntime(); },
-      load: function () { var N = screenRuntime(); return N ? N.screen() : Promise.reject(new Error(NO_SCREEN)); },
+      /** 有沒有面板可以開（網頁版也有） */
+      get panel() { return !!panelRuntime(); },
+      /** 截圖、一起看由螢幕感知自己問同意（不用「這台手機」的開關，只聽全部暫停） */
+      get own() { return !!panelRuntime(); },
+      load: function () { var N = panelRuntime(); return N ? N.screen() : Promise.reject(new Error(NO_SCREEN)); },
       /** 打開「給 TA 看畫面」的面板（同聊天加號裡那一格）：正在看就拿她回來之前那一幕，還沒開始就有「開始讓 TA 看」 */
       openPanel: function (args) {
         args = args || {};
-        if (!screenRuntime()) return Promise.resolve(fail("unsupported", NO_SCREEN));
+        if (!panelRuntime()) return Promise.resolve(fail("unsupported", NO_SCREEN));
         return screenTarget(args.characterId).then(function (t) {
           if (!t) return fail("need-setup", "還沒有角色，先去角色庫認識一位吧");
           return screenSense.load().then(function (S) {
             S.openShare({ characterId: t.ch.id, conversationId: t.conv.id, name: t.ch.name || "TA" });
             return { ok: true, panel: true, characterId: t.ch.id, conversationId: t.conv.id, text: "打開了「給 TA 看畫面」" };
+          });
+        }).catch(function (e) { return fail("error", String((e && e.message) || e).slice(0, 160)); });
+      },
+      /** 別的 App 分享進來、捷徑截圖送進來的圖：不直接交給 TA，打開同一個面板，先在裝置上辨識、塗黑卡號驗證碼、給她看預覽，她按傳送才送。
+          args：{ image（dataURL）, characterId, caption（她分享時帶的字）, head（訊息開頭，例如「（給你看這張）」） }
+          面板打開就回 { ok, panel:true, characterId, conversationId, closed }；closed 是 Promise<{ sent }>（她關掉面板時） */
+      review: function (args) {
+        args = args || {};
+        if (store().paused) return Promise.resolve(fail("off", "已經全部暫停了，到「這台手機」打開才會做", { feature: "share.in" }));
+        if (!panelRuntime()) return Promise.resolve(fail("unsupported", NO_SCREEN));
+        if (!/^data:image\//.test(String(args.image || ""))) return Promise.resolve(fail("bad-args", "沒有圖片"));
+        return screenTarget(args.characterId).then(function (t) {
+          if (!t) return fail("need-setup", "還沒有角色，先去角色庫認識一位吧");
+          return screenSense.load().then(function (S) {
+            var closed = new Promise(function (resolve) {
+              Promise.resolve(S.openShare({ characterId: t.ch.id, conversationId: t.conv.id, name: t.ch.name || "TA", shot: { image: String(args.image), at: args.at }, caption: args.caption || "", head: args.head || "", onClose: resolve }))
+                .then(function (el) { if (el === null) resolve({ sent: false }); }, function () { resolve({ sent: false }); });
+            });
+            return { ok: true, panel: true, characterId: t.ch.id, name: t.ch.name || "TA", conversationId: t.conv.id, closed: closed };
           });
         }).catch(function (e) { return fail("error", String((e && e.message) || e).slice(0, 160)); });
       },
@@ -632,8 +669,11 @@
         }, function (e) { return fail(e && (e.code === "declined" || e.code === "consent") ? "cancel" : e && e.code === "notifications" ? "need-setup" : "error", String((e && e.message) || e).slice(0, 200)); });
       },
       stop: function (reason) {
-        if (!screenRuntime() || !env.YWScreen) return Promise.resolve({ ok: true, running: false });
-        return Promise.resolve(env.YWScreen.stop(reason || "user")).then(function () { return { ok: true, running: false }; }, function () { return { ok: true, running: false }; });
+        if (!panelRuntime() || !env.YWScreen) return Promise.resolve({ ok: true, running: false });
+        if (stopping) return stopping;   // 全部暫停會從兩條路同時停（關掉一起看＋停螢幕感知）：只停一次
+        var done = function () { stopping = null; return { ok: true, running: false }; };
+        stopping = Promise.resolve().then(function () { return env.YWScreen.stop(reason || "user"); }).then(done, done);
+        return stopping;
       },
       status: function () {
         if (!screenRuntime()) return Promise.resolve(fail("unsupported", NO_SCREEN));

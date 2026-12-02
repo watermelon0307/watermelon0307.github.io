@@ -6,6 +6,7 @@
 
 **最簡單**：手機瀏覽器打開 <https://watermelon0307.github.io/android/>，按「下載 APK」（不用登入 GitHub）。
 那顆鈕連到倉庫 Releases 的 `android-latest`，`main` 上每次 App 編譯成功就會換成最新那一版（見 [build.md](build.md)）。
+還沒在 Secrets 設定固定簽章時，每一版都是雲端機器臨時簽的：版本說明會寫「臨時簽章」，`/android/` 頁的「更新要怎麼裝？」會先說「備份到檔案 → 解除安裝舊版 → 裝新的 → 從備份還原」（不先備份，解除安裝會清掉資料）。
 
 也可以從 GitHub Actions 拿（要登入）：
 1. 用手機或電腦的瀏覽器打開 GitHub 倉庫 → **Actions** → 「餘溫 App 編譯」→ 點最新一次**綠色勾**的執行。

@@ -30,6 +30,11 @@
     overlay: '可以拖、可以關',
     inbox: '收件匣只存 72 小時，收下就刪',
   };
+  // 螢幕感知那兩列沒有開關：說清楚由誰控制
+  var SCR_PROMISE = {
+    'screen.capture': '每次都由妳開始：先給妳看預覽、塗黑卡號和驗證碼，妳按傳送才傳',
+    'screen.watch': '妳按開始才看，畫面上一直有「TA 正在看」和停止；全部暫停時也會停',
+  };
   var PANEL = { 'notifications.read': ['notif', '選 App、看通知'], usage: ['usage', '看今天'], nudge: ['nudge', '設定提醒'] };
   var BR = { safari: 'Safari', chrome: 'Chrome', edge: 'Edge', firefox: 'Firefox', samsung: '三星網際網路', huawei: '華為瀏覽器', xiaomi: '小米瀏覽器', other: '瀏覽器' };
   var BRAND = { huawei: '華為', xiaomi: '小米', oppo: 'OPPO', vivo: 'vivo', samsung: '三星', google: 'Pixel' };
@@ -190,19 +195,21 @@
   function rowHTML(c, info) {
     var dev = D(), P = dev.privacy, g = groupOf(c), f = c.id, sub = '', needs = '', acts = [];
     sub = g === 'no' ? (c.note || '') : [c.how, c.note].filter(Boolean).join('。');
-    var scr = info.native && (f === 'screen.capture' || f === 'screen.watch');   // App 版的截圖、一起看＝螢幕感知：系統每次開始時才問，不在這裡要權限
+    // 截圖、一起看＝螢幕感知（聊天的「給 TA 看畫面」）：每次開始它自己問同意（App 版系統也會問），這裡不要權限、不放開關，只聽「全部暫停」
+    var scr = (f === 'screen.capture' || f === 'screen.watch') && !!(dev.screenSense && dev.screenSense.own);
     var sys = info.native && !scr && g === 'setup' && c.needs && c.needs.length;   // 還要先給系統權限
     if (g === 'setup' && !scr && c.needs && c.needs.length) needs = '要先：' + c.needs.map(function (n) { return NEED[n] || n; }).join('、');
     if (f === 'install' && g !== 'yes' && g !== 'no') acts.push('<button type="button" class="go" data-act="jump" data-to="install">加入主畫面的步驟</button>');
     else if (f === 'push' && g !== 'no') acts.push('<button type="button" class="go" data-act="jump" data-to="push">' + (g === 'yes' ? '通知設定' : '開通') + '</button>');
-    else if ((f === 'inbox' || f === 'shortcuts' || (info.os === 'ios' && (f === 'share.in' || f === 'nudge' || (f === 'screen.capture' && !info.native)))) && g !== 'no' && shortcutsOK) acts.push('<button type="button" class="go" data-act="shortcuts">' + (info.os === 'ios' ? '捷徑與收件匣' : '收件匣') + '</button>');
+    else if ((f === 'inbox' || f === 'shortcuts' || (info.os === 'ios' && (f === 'share.in' || f === 'nudge' || (f === 'screen.capture' && !info.native && !scr)))) && g !== 'no' && shortcutsOK) acts.push('<button type="button" class="go" data-act="shortcuts">' + (info.os === 'ios' ? '捷徑與收件匣' : '收件匣') + '</button>');
     else if (sys) acts.push('<button type="button" class="go" data-act="grant" data-need="' + esc(c.needs[0]) + '">去打開' + esc(NEED[c.needs[0]] ? '：' + NEED[c.needs[0]] : '') + '</button>');
     if (info.platform === 'android-native' && PANEL[f] && (g === 'yes' || g === 'partial')) acts.push('<button type="button" class="go" data-panel="' + PANEL[f][0] + '">' + PANEL[f][1] + '</button>');
-    if (info.native && f === 'screen.capture' && g !== 'no' && P.enabled('screen.capture')) acts.push('<button type="button" class="go" data-act="capture">給 TA 看畫面</button>');
+    if (scr && f === 'screen.capture' && g !== 'no') acts.push('<button type="button" class="go" data-act="capture">給 TA 看畫面</button>');
+    if (scr && f === 'screen.capture' && g !== 'no' && info.os === 'ios' && !info.native && shortcutsOK) acts.push('<button type="button" class="go" data-act="shortcuts">捷徑與收件匣</button>');
     var sw = '';
-    if (PROMISE[f] && g !== 'no' && !sys) sw = '<input type="checkbox" class="sw" data-feat="' + esc(f) + '" aria-label="' + esc(c.name) + '"' + (P.chosen(f) ? ' checked' : '') + (P.paused ? ' disabled' : '') + '>';
+    if (PROMISE[f] && g !== 'no' && !sys && !scr) sw = '<input type="checkbox" class="sw" data-feat="' + esc(f) + '" aria-label="' + esc(c.name) + '"' + (P.chosen(f) ? ' checked' : '') + (P.paused ? ' disabled' : '') + '>';
     if (f === 'widget' && info.platform === 'ios-native' && g !== 'no') sw = '<input type="checkbox" class="sw" data-widget-line aria-label="小工具顯示 TA 說的話"' + (widgetLine ? ' checked' : '') + '>';
-    var promise = sw && PROMISE[f] ? PROMISE[f] : f === 'widget' && sw ? '打開才在小工具上顯示 TA 說的話；鎖定畫面那一格一律只寫「傳了一則訊息」' : '';
+    var promise = scr && g !== 'no' ? (P.paused ? '全部暫停中：不能開始，恢復後才能用' : f === 'screen.watch' && !info.native && info.os !== 'desktop' ? '網頁只看得到妳自己送進來的截圖；傳之前一樣先給妳看預覽' : SCR_PROMISE[f]) : sw && PROMISE[f] ? PROMISE[f] : f === 'widget' && sw ? '打開才在小工具上顯示 TA 說的話；鎖定畫面那一格一律只寫「傳了一則訊息」' : '';
     return '<div class="dv-row' + (sw ? ' has-sw' : '') + '"><span class="t"><b>' + esc(c.name) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + (needs ? '<small class="nd">' + esc(needs) + '</small>' : '') +
       (promise ? '<small class="pv">' + esc(promise) + '</small>' : '') + (acts.length ? '<span class="ra">' + acts.join('') + '</span>' : '') + '</span>' + sw + '</div>';
   }
@@ -227,7 +234,7 @@
     var h = '<div class="dv-inst">';
     if (info.native) {
       var v = nativeInfo && nativeInfo.appVersion ? '版本 ' + esc(nativeInfo.appVersion) + (nativeInfo.build ? '（第 ' + esc(nativeInfo.build) + ' 次建置）' : '') : '';
-      h += '<p class="ok">' + ICON.check + '這是 App 版' + (v ? '<span class="ver">' + v + '</span>' : '') + '</p><p>網站更新不用重新安裝：App 打開就是最新的餘溫。只有新增手機功能時才要更新 App——看到「請更新 App」就是這個時候。</p>' +
+      h += '<p class="ok">' + ICON.check + '這是 App 版' + (v ? '<span class="ver">' + v + '</span>' : '') + '</p><p>網站打包在 App 裡：網站有新功能、或看到「請更新 App」時，要裝新版 App（照下面「有新版時怎麼更新」）。</p>' +
         '<a class="lnk" href="' + (info.os === 'ios' ? GUIDE_IOS : GUIDE_ANDROID + '#download') + '" target="_blank" rel="noopener">有新版時怎麼更新</a>';
     }
     else if (info.standalone) h += '<p class="ok">' + ICON.check + '已經是從主畫面打開的版本</p><p>全螢幕、沒有網址列。網站更新了會在下方提示「重新整理」。</p>';
@@ -244,7 +251,7 @@
     var androidOK = info.os === 'android' || info.os === 'desktop';
     if (androidOK && !info.native) apps += '<div class="dv-app">' + ICON.android + '<div><b>Android App 版</b><span>比網頁版多：幫妳打開別的 App、看妳勾的 App 的通知幫妳想回覆、截圖給 TA、一起看時 TA 的小泡泡浮在抖音上、用過頭提醒妳放下手機。' + (info.brand === 'huawei' ? '華為鴻蒙 4 以前裝得了（先把「純淨模式」關掉）。' : '') + '</span><a href="' + GUIDE_ANDROID + '" target="_blank" rel="noopener">Android 版怎麼裝</a></div></div>';
     if (info.os === 'harmony') apps += '<div class="dv-app">' + ICON.android + '<div><b>沒有 App 版</b><span>純鴻蒙（HarmonyOS NEXT）不能安裝 Android 的 APK，請用網頁版（添加到桌面）。</span></div></div>';
-    if ((info.os === 'ios' || info.os === 'desktop') && !info.native) apps += '<div class="dv-app">' + ICON.apple + '<div><b>iPhone App 版</b><span>比網頁版多：分享選單裡的「給 TA 看」、「捷徑」裡的「問 TA」、螢幕廣播一起看、桌面小工具。iPhone 要用 TestFlight（Apple 開發者帳號一年 US$99）或免費的 SideStore／AltStore（每 7 天要重新簽一次）安裝。還沒決定之前，主畫面版就有大部分功能。</span><a href="' + GUIDE_IOS + '" target="_blank" rel="noopener">iPhone 版怎麼裝</a></div></div>';
+    if ((info.os === 'ios' || info.os === 'desktop') && !info.native) apps += '<div class="dv-app">' + ICON.apple + '<div><b>iPhone App 版</b><span>比網頁版多：分享選單裡的「給 TA 看」、「捷徑」裡的「問 TA」、螢幕廣播一起看、桌面小工具。iPhone 現在用免費的 SideStore／AltStore（每 7 天要重新簽一次）或 Mac 的 Xcode 安裝；TestFlight（Apple 開發者帳號一年 US$99）要等妳加入後我們一起接好。還沒決定之前，主畫面版就有大部分功能。</span><a href="' + GUIDE_IOS + '" target="_blank" rel="noopener">iPhone 版怎麼裝</a></div></div>';
     apps += '<div class="dv-app">' + ICON.globe + '<div><b>資料各存各的</b><span>App 版、主畫面版、瀏覽器版的角色和聊天不會自動同步。要搬：到「設定 → 備份到檔案」，再到另一邊「從備份還原」。</span></div></div>';
     return h + '<div class="dv-apps">' + apps + '</div>';
   }
@@ -477,8 +484,8 @@
     }
     if (act === 'capture') {
       t.disabled = true;
-      // 跟聊天加號裡的「給 TA 看畫面」同一個面板（螢幕感知）：開始讓 TA 看、預覽、塗黑後她按送出才傳
-      dev.screen.capture({}).then(function (r) {
+      // 跟聊天加號裡的「給 TA 看畫面」同一個面板（螢幕感知）：開始讓 TA 看、預覽、塗黑後她按送出才傳（網頁版是選一張截圖）
+      dev.screenSense.openPanel({}).then(function (r) {
         t.disabled = false;
         if (!r || !r.ok) { if (r && r.code !== 'cancel') toast((r && r.text) || '打不開「給 TA 看畫面」'); return; }
         if (r.image) handTo({ id: 'cap:' + Date.now(), kind: 'image', image: r.image, source: 'backtap', text: '' }, null);

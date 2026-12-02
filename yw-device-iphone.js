@@ -11,7 +11,9 @@
    3. 交給 TA（只在有畫面的瀏覽器裡跑；window.YWInbox）——收件匣、也包括從別的 App 進來的東西（分享選單、捷徑「問 TA」、
       Android 小泡泡「給 TA 看這個畫面」、iPhone 螢幕廣播看到的畫面、網頁的分享目標）：每個平台同一個出口
       開機、回到前景、一起看頁開著時每 15 秒拉一次收件匣；拉到的東西：
-        一起看頁開著 → 先交給一起看（YWInbox.claim）；其他 → 用聊天交給 TA（圖走 /api/upload，TA 用原本的模型看圖）。
+        圖片（分享進來的、捷徑截圖、背面輕點）→ 不直接交給 TA：打開「給 TA 看畫面」的面板（yw-screen.js，YWDevice.screenSense.review），
+          先在這台裝置上辨識、塗黑卡號和驗證碼、給她看預覽，她按傳送才傳。全部暫停時先收著，恢復後再給她看。
+        其他：一起看頁開著 → 先交給一起看（YWInbox.claim）；再其他 → 用聊天交給 TA。
         iMessage → 請 TA 幫忙想怎麼回（她自己複製去回，不代發）；打開／關閉 App 的事件 → 只記在這台裝置（「捷徑與收件匣」頁看得到）。
       交給 TA 之後叫伺服器刪掉（ack）。交給誰：捷徑帶 to＝角色名字 → 她在「捷徑與收件匣」選的 → 最近聊過的那位。
    規格：scratchpad/app/arch/APP-ARCH.md §1.2、§5.2、§7.2。 */
@@ -352,7 +354,9 @@
       return D.call("inbox.pull", { silent: true }).then(function (r) {
         if (!r || !r.ok || !r.items.length) return r;
         D.privacy.log({ feature: "inbox", what: "收下了收件匣的 " + r.items.length + " 件東西", preview: summary(r.items) });
-        var items = r.items, claimed = [];
+        var imgs = r.items.filter(isImg), items = r.items.filter(function (x) { return !isImg(x); }), claimed = [];
+        // 圖片：給她看過預覽才傳；面板打開了就從伺服器收件匣刪掉（之後由她決定傳不傳）
+        imgs.forEach(function (it) { review(it, function (shown) { if (shown) D.call("inbox.ack", { ids: [it.id] }); }); });
         var fn = S.claim;   // 一起看頁接手；那一頁已經不在了（丟錯）就不再交給它
         var first = fn ? Promise.resolve().then(function () { return fn(items.slice()); }).catch(function () { if (S.claim === fn) S.claim = null; return []; }) : Promise.resolve([]);
         return first.then(function (ids) {
@@ -414,6 +418,7 @@
     var it = shapeIn(raw);
     if (SH.seen[it.id] || done()[it.id]) return;
     SH.seen[it.id] = 1;
+    if (isImg(it)) { review(it, function (shown) { if (shown) markDone([it.id]); }); return; }
     SH.q.push(it);
     kick(it.waitClaim ? 2500 : 1200);
   }
@@ -422,6 +427,7 @@
     SH.timer = 0;
     if (SH.busy || !SH.q.length) return;
     if (!W.WarmthOS) { kick(2000); return; }
+    if (paused()) { heldNote(); return; }   // 全部暫停：先收著，恢復時（privacy 事件）再交
     if (!S.claim && SH.q.some(function (x) { return x.waitClaim && now() < x.waitClaim; })) { kick(1000); return; }
     SH.busy = true;
     var items = SH.q.splice(0);
@@ -482,7 +488,39 @@
     if (!D) return;
     try { D.share.pending().then(function (r) { if (r && r.ok && Array.isArray(r.items)) r.items.forEach(shareIn); }); } catch (e) { /* 略過 */ }
   }
-  W.YWShareIn = Object.freeze({ take: shareIn, get queued() { return SH.q.length; } });
+  /* ---------- 圖片：打開「給 TA 看畫面」的面板（一次一張） ---------- */
+  var RV = { q: [], busy: false, timer: 0, told: 0 };
+  function isImg(it) { return !!(it && it.kind === "image" && it.image); }
+  function paused() { var D = dev(); return !!(D && D.privacy && D.privacy.paused); }
+  function heldNote() { if (now() - RV.told > 60000) { RV.told = now(); tell("全部暫停中：分享進來的東西先收著，到「這台手機」恢復後再交給 TA"); } }
+  function review(it, after) { RV.q.push({ it: it, after: after, tries: 0 }); rvKick(600); }
+  function rvKick(ms) { if (RV.timer) { try { W.clearTimeout(RV.timer); } catch (e) { /* 略過 */ } } RV.timer = later(rvDrain, ms); }
+  function headOf(it) { var t = asMessage(Object.assign({}, it, { text: "" })).text; return String(t || "").split("\n")[0]; }
+  function rvDrain() {
+    RV.timer = 0;
+    if (RV.busy || !RV.q.length) return;
+    var D = dev();
+    if (!D || !D.screenSense || !W.WarmthOS) { rvKick(2000); return; }
+    if (paused()) { heldNote(); return; }
+    if (hasDoc() && doc.visibilityState === "hidden") return;   // 她人在別的 App：回來（visibilitychange）再給她看
+    RV.busy = true;
+    var x = RV.q.shift(), it = x.it;
+    Promise.resolve(D.screenSense.review({ image: it.image, characterId: it.to || lsGet(LS_TO, ""), caption: it.text || "", head: headOf(it), at: it.at })).then(function (r) {
+      if (!r || !r.ok) {
+        if (r && r.code === "off") { RV.q.unshift(x); return; }   // 剛好按了全部暫停：收回去等恢復
+        if (r && r.code === "error" && ++x.tries <= 3) { RV.q.push(x); return; }
+        try { x.after && x.after(false); } catch (e) { /* 略過 */ }
+        tell("這張圖沒有交給 TA：" + ((r && r.text) || "預覽打不開"));
+        return;
+      }
+      try { x.after && x.after(true); } catch (e) { /* 略過 */ }
+      return r.closed.then(function (c) {
+        if (!c || !c.sent) return;
+        D.privacy.log({ feature: it.source === "backtap" ? "screen.capture" : "share.in", by: r.characterId, byName: r.name, what: it.source === "backtap" ? "用捷徑截了一張畫面給 TA 看" : "從分享選單給 TA 看了一張圖", preview: "（圖片，傳之前給妳看過預覽）" });
+      });
+    }).catch(function () { /* 略過 */ }).then(function () { RV.busy = false; if (RV.q.length) rvKick(700); });
+  }
+  W.YWShareIn = Object.freeze({ take: shareIn, get queued() { return SH.q.length + RV.q.length; } });
 
   // 開機後拉一次；回到前景（離上次超過 20 秒）再拉
   function boot() {
@@ -498,8 +536,9 @@
     doc.addEventListener("visibilitychange", function () {
       if (doc.visibilityState === "visible" && now() - S.lastPull > 20000) later(function () { pullNow("resume"); }, 800);
     });
-    // 關掉「捷徑收件匣」或全部暫停：停止拉
-    try { dev() && dev().on("privacy", function () { schedule(); }); } catch (e) { /* 略過 */ }
+    // 關掉「捷徑收件匣」或全部暫停：停止拉；恢復時把先收著的交出去
+    try { dev() && dev().on("privacy", function (e) { schedule(); if (e && e.paused === false) { kick(800); rvKick(900); } }); } catch (e) { /* 略過 */ }
+    doc.addEventListener("visibilitychange", function () { if (doc.visibilityState === "visible" && RV.q.length) rvKick(900); });
   }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", boot, { once: true });
   else boot();

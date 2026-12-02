@@ -3,7 +3,7 @@
 // iPhone 的「捷徑」App 不能直接叫醒網頁版餘溫（網頁在背景不會跑），所以捷徑把東西先丟到這裡：
 //   背面輕點兩下 → 截圖送進來；分享選單「給 TA 看」→ 圖、連結、文字送進來；
 //   收到 iMessage → 把那則訊息送進來，讓 TA 幫忙想怎麼回；打開／關閉抖音 → 記時間，用太久就推播提醒放下手機。
-// 妳打開餘溫時，頁面把收件匣拉下來交給 TA（TA 用妳原本的模型看圖），拉完就刪。沒拉的 72 小時後自動刪。
+// 妳打開餘溫時，頁面把收件匣拉下來交給 TA（圖片先給妳看預覽、塗黑卡號驗證碼，妳按傳送才給 TA），拉完就刪。沒拉的 72 小時後自動刪。
 //
 // **這裡沒有模型金鑰、不叫模型、不看內容。** 只存東西到妳打開餘溫為止。
 //
@@ -407,6 +407,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
       if (!whole(p.img, mime)) return fail(req, 415, "broken", "這張圖不完整（可能沒傳完），再送一次");
       row.mime = mime; row.image_b64 = b64(p.img); row.bytes = p.img.length;
       row.text = clip(f.text, MAX_TEXT) || null; row.app = appId(f.app) || null;
+      msg = "收到了：打開餘溫，看過預覽再交給 TA";
     } else if (kind === "url") {
       const t = clip(f.url || f.text, MAX_URL + MAX_TEXT);
       const m = /https?:\/\/[^\s<>"'「」『』【】（）]+/i.exec(t);
