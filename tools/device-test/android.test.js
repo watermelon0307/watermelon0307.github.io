@@ -22,11 +22,6 @@ function fakePlugin(over = {}) {
     notificationsAllow: rec('notificationsAllow', (a) => ({ apps: a.apps.length, enabled: a.enabled })),
     notificationsRecent: rec('notificationsRecent', { items: [{ key: 'k1', app: 'line', appName: 'LINE', title: '小安', text: '晚上要不要一起吃飯？', at: 5, canReply: true }] }),
     notificationsReply: rec('notificationsReply', { text: '已用「LINE」回覆', logPreview: 'LINE｜回覆 小安：好啊' }),
-    screenCapture: rec('screenCapture', { image: 'data:image/jpeg;base64,AAAA', w: 720, h: 1600, source: 'capture', logPreview: '（螢幕截圖 720×1600）' }),
-    watchStart: rec('watchStart', { running: true, since: 10 }),
-    watchStop: rec('watchStop', { running: false }),
-    watchStatus: rec('watchStatus', { running: false }),
-    watchPause: rec('watchPause', { running: true, paused: true }),
     overlayShow: rec('overlayShow', { showing: true }),
     overlayHide: rec('overlayHide', {}),
     overlayStatus: rec('overlayStatus', { showing: false, permission: 'denied' }),
@@ -61,10 +56,32 @@ function boot(t, opt = {}) {
   const env = t.env({ ua: opt.ua || 'androidXiaomi', native: opt.native === undefined ? 'android' : opt.native, plugin: fp.p });
   let LN = null;
   if (env.Capacitor && opt.ln !== false) { LN = fakeLN(); env.Capacitor.Plugins.LocalNotifications = LN; }
+  const scr = opt.screen === false ? null : fakeScreen(env, opt.screen || {});
+  if (opt.routes) env.fetch = async (url) => { const k = Object.keys(opt.routes).find((x) => String(url) === x); return { ok: !!k, status: k ? 200 : 404, json: async () => (k ? opt.routes[k] : { error: 'not found' }) }; };
   const D = t.boot(env, FILES);
-  return { D, fp, env, LN };
+  return { D, fp, env, LN, scr };
 }
 const tick = () => new Promise((r) => setTimeout(r, 0));
+
+/** 假的螢幕感知：YWNative（main 的 yw-native-runtime.js）＋YWScreen（yw-screen.js） */
+function fakeScreen(env, opt = {}) {
+  const st = { mode: 'idle', since: 0, calls: [], listeners: [] };
+  const set = (m) => { st.mode = m; st.since = m === 'live' ? 5 : 0; st.listeners.forEach((fn) => fn({ mode: m, since: st.since })); };
+  const S = {
+    get status() { return { mode: st.mode, since: st.since }; },
+    start: async () => { st.calls.push(['start']); if (opt.fail) throw Object.assign(new Error(opt.fail.text), { code: opt.fail.code }); set('live'); return { mode: 'live', since: 5 }; },
+    stop: async (why) => { st.calls.push(['stop', why]); set('idle'); },
+    openShare: (ctx) => { st.calls.push(['openShare', ctx]); },
+    snapshot: async (o) => { st.calls.push(['snapshot', o]); return opt.shot || { blob: { fake: 1 }, at: 9, width: 10, height: 20 }; },
+    release: () => {},
+    on: (type, fn) => { if (type === 'state') st.listeners.push(fn); return () => {}; },
+  };
+  env.YWScreen = S;
+  env.YWNative = { native: true, hasPlugin: (n) => n === 'WarmthScreen' || !!(env.Capacitor && env.Capacitor.Plugins[n]), plugin: (n) => (env.Capacitor && env.Capacitor.Plugins[n]) || null, screen: async () => S };
+  env.FileReader = class { readAsDataURL() { this.result = 'data:image/jpeg;base64,QUJD'; setTimeout(() => this.onload && this.onload(), 0); } };
+  st.set = set;
+  return st;
+}
 
 module.exports = async function (t) {
   t.section('只在 Android App 版啟用');
@@ -183,32 +200,40 @@ module.exports = async function (t) {
     t.eq(got.length, 1, '暫停時進來的通知不轉');
   }
 
-  t.section('截圖、一起看、泡泡');
+  t.section('截圖、一起看（交給螢幕感知）、泡泡');
   {
-    const { D, fp, env } = boot(t);
+    const routes = { '/api/conversations': [{ id: 'c_2', type: 'direct', members: ['official_linjian'], lastMessageAt: 9 }], '/api/characters': [{ id: 'official_linjian', name: '林見' }] };
+    const { D, fp, env, scr } = boot(t, { routes });
     D.privacy.set('screen.capture', true);
     let r = await D.screen.capture({ by: 'official_shenyan', byName: '沈硯' });
-    t.eq([r.ok, fp.last('screenCapture').mode], [true, 'behind'], '截圖預設截她上一個畫面');
-    t.eq(D.privacy.entries()[0].preview, '（螢幕截圖 720×1600）', '截圖記紀錄（不存圖）');
+    const os = scr.calls.find((c) => c[0] === 'openShare');
+    t.eq([r.ok, r.panel, os && os[1].conversationId, os && os[1].name], [true, true, 'c_2', '林見'], '截一張給 TA 看：打開螢幕感知的面板（同聊天加號那一格）');
+    t.eq(D.privacy.entries().length, 0, '只是打開面板：不記「TA 讀過」');
     D.privacy.set('screen.watch', true);
-    r = await D.screen.watch.start({ intervalSec: 2, characterId: 'official_shenyan', name: '沈硯', app: 'xhs', avatar: 'https://example.com/a.png' });
-    const ws = fp.last('watchStart');
-    t.eq([r.ok, ws.intervalSec, ws.pkg, ws.avatar, ws.capture], [true, 8, 'com.xingin.xhs', '', true], '一起看：最少 8 秒、順便打開小紅書、頭像只收 data URL、泡泡上可以截圖');
-    t.ok(D.privacy.entries().some((e) => e.what === '開始一起看（小紅書）'), '開始一起看記一筆');
-    const frames = [];
-    D.on('watch', (d) => frames.push(d));
-    env.__native.fire('watch', { type: 'frame', image: 'data:image/jpeg;base64,BBBB', at: 2 });
-    t.eq(frames.length, 1, '畫面轉給頁面');
+    const states = [];
+    D.on('watch', (d) => states.push(d));
+    r = await D.screen.watch.start({ intervalSec: 2, characterId: 'official_shenyan', name: '沈硯', app: 'xhs' });
+    t.eq([r.ok, r.running, scr.mode], [true, true, 'live'], '一起看：開始螢幕感知（系統視窗由它問）');
+    t.ok(D.privacy.entries().some((e) => e.feature === 'screen.watch' && /讓 TA 看螢幕/.test(e.what)), '開始一起看記一筆');
+    t.eq(fp.last('appsOpen') && fp.last('appsOpen').pkg, 'com.xingin.xhs', '順便打開小紅書');
+    t.eq(states.map((x) => [x.type, x.running]), [['state', true]], '螢幕感知開始 → 一起看頁收到 state');
+    const fr = await D.call('screen.watch.frame', {});
+    t.eq([fr.ok, fr.image.slice(0, 10)], [true, 'data:image'], '一起看要一張畫面：螢幕感知塗黑過的那張');
     D.privacy.set('screen.watch', false);
-    await tick();
-    t.ok(fp.count('watchStop') >= 1, '關掉「一起看」：核心叫停');
-    const before = fp.count('watchStop');
-    env.__native.fire('watch', { type: 'frame', image: 'data:image/jpeg;base64,CCCC', at: 3 });
-    await tick();
-    t.eq([frames.length, fp.count('watchStop')], [1, before + 1], '關掉之後還在送的畫面：丟掉並再叫一次停');
-    env.__native.fire('watch', { type: 'state', running: false, frames: 6 });
-    t.ok(D.privacy.entries().some((e) => e.what === '一起看結束' && /6 眼/.test(e.preview)), '結束時記 TA 看了幾眼');
+    await tick(); await tick();
+    t.ok(scr.calls.some((c) => c[0] === 'stop'), '關掉「一起看」：螢幕感知停');
+    t.eq(states[states.length - 1].running, false, '停了 → 一起看頁收到');
+    const off = await D.call('screen.watch.frame', {});
+    t.eq([off.ok, off.code], [false, 'off'], '一起看關著：不給畫面');
+    const old = boot(t, { screen: false });
+    old.D.privacy.set('screen.capture', true);
+    r = await old.D.screen.capture({});
+    t.eq([r.ok, r.code], [false, 'unsupported'], '沒有螢幕感知的舊版 App：照實回做不到');
+    t.ok(/更新 App/.test(r.text), '請她更新');
+    const c = await D.capabilities({ fresh: true });
+    t.eq([c['screen.capture'].by, c['screen.watch'].needs], ['android', ['screenCapture', 'notifications']], '能力表依螢幕感知回報');
     D.privacy.set('overlay', true);
+    D.privacy.set('screen.capture', true);
     r = await D.overlay.show({ text: '這個好好笑', name: '沈硯', ttlSec: 6 });
     t.eq([r.ok, fp.last('overlayShow').capture, fp.last('overlayShow').text], [true, true, '這個好好笑'], '泡泡說話；截圖開著才有「給 TA 看這個畫面」');
     D.privacy.set('screen.capture', false);
@@ -304,7 +329,7 @@ module.exports = async function (t) {
     const ev = [];
     ['share', 'deeplink', 'caps', 'overlay', 'nudge'].forEach((k) => D.on(k, (d) => ev.push([k, d])));
     env.__native.fire('share', { id: 'sh-9', kind: 'url', url: 'https://www.xiaohongshu.com/x', from: 'intent' });
-    env.__native.fire('deeplink', { url: 'warmth://watch' });
+    env.__native.fire('deeplink', { url: 'io.github.watermelon0307.warmth://watch' });
     env.__native.fire('resume', { at: 1 });
     env.__native.fire('overlay', { type: 'back' });
     env.__native.fire('nudge', { app: 'douyin', minutes: 40, line: '看很久了' });
@@ -319,25 +344,34 @@ module.exports = async function (t) {
   {
     const codes = { UNSUPPORTED: 'unsupported', DENIED: 'denied', NEED_SETUP: 'need-setup', NEED_CONFIRM: 'need-confirm', CANCEL: 'cancel', BUSY: 'busy', WHATEVER: 'error' };
     for (const [nc, want] of Object.entries(codes)) {
-      const { D } = boot(t, { over: { screenCapture: async () => { throw nerr('原生說明：' + nc, nc); } } });
-      D.privacy.set('screen.capture', true);
-      const r = await D.screen.capture({});
+      const { D } = boot(t, { over: { usageToday: async () => { throw nerr('原生說明：' + nc, nc); } } });
+      D.privacy.set('usage', true);
+      const r = await D.usage.today({});
       t.eq([r.ok, r.code, r.text], [false, want, '原生說明：' + nc], nc + ' → ' + want);
     }
     const { D } = boot(t);
-    D.privacy.set('screen.capture', true);
-    const r = await D.screen.capture({});
+    D.privacy.set('usage', true);
+    const r = await D.usage.today({});
     t.eq(r.by, 'android', '成功的結果標明是 android 轉接檔做的');
+    const dec = boot(t, { screen: { fail: { code: 'declined', text: '這次沒有開始：系統視窗沒有按同意' } } });
+    dec.D.privacy.set('screen.watch', true);
+    const r2 = await dec.D.screen.watch.start({});
+    t.eq([r2.ok, r2.code], [false, 'cancel'], '螢幕感知：系統視窗沒同意 → cancel');
+    const nt = boot(t, { screen: { fail: { code: 'notifications', text: '要先允許餘溫的通知' } } });
+    nt.D.privacy.set('screen.watch', true);
+    const r3 = await nt.D.screen.watch.start({});
+    t.eq([r3.ok, r3.code], [false, 'need-setup'], '螢幕感知：通知沒開 → need-setup');
   }
 
   t.section('全部暫停：正在做的都停');
   {
-    const { D, fp, LN } = boot(t);
+    const { D, fp, LN, scr } = boot(t);
     ['push', 'screen.watch', 'overlay', 'nudge', 'notifications.read'].forEach((f) => D.privacy.set(f, true));
+    scr.set('live');
     await D.notify.sync([{ id: 'p1', at: Date.now() + 600000, title: '餘溫', body: '沈硯傳了一則訊息' }]);
     D.privacy.pauseAll(true);
     await tick(); await tick();
-    t.ok(fp.count('watchStop') >= 1 && fp.count('overlayHide') >= 1 && fp.count('nudgeClear') >= 1, '一起看、泡泡、提醒都停');
+    t.ok(scr.calls.some((c) => c[0] === 'stop') && fp.count('overlayHide') >= 1 && fp.count('nudgeClear') >= 1, '一起看（螢幕感知）、泡泡、提醒都停');
     t.eq(LN.st.pending.length, 0, '排好的通知取消');
     t.eq(fp.last('notificationsAllow').enabled, false, '通知不再收');
   }

@@ -537,8 +537,8 @@
       // 老實說：手機上跳去別的 App，這一頁就停住了，TA 說不了話
       // App 版正在分享畫面：Android 的 TA 用小泡泡浮在別的 App 上說；iPhone 的螢幕廣播看完回來一次說
       var andLive = R.extLive && DEV && DEV.platform === 'android-native', iosLive = R.extLive && DEV && DEV.platform === 'ios-native';
-      var how = andLive ? '切去' + site + '也沒關係：' + esc(S.ch.name) + ' 每 20 秒看一眼畫面，用小泡泡跟妳說。'
-        : iosLive ? '去' + site + '看吧：' + esc(S.ch.name) + ' 每 20 秒看一眼畫面，看完回到餘溫，' + esc(S.ch.name) + ' 一次說給妳聽。'
+      var how = andLive ? '切去' + site + '也沒關係：' + esc(S.ch.name) + ' 開口前會看一眼畫面，用小泡泡跟妳說。'
+        : iosLive ? '去' + site + '看吧：回到餘溫時，' + esc(S.ch.name) + ' 看一眼妳回來之前的畫面再說。'
         : PAD ? '在' + site + '打開來看，這邊照樣聊。用分割畫面或子母畫面，就能一邊播一邊聊。'
         : MOBILE ? '在' + site + '打開來看。離開這個畫面的時候 ' + esc(S.ch.name) + ' 說不了話，回來會接著聊。'
         : '在' + site + '打開來看，這邊照樣聊。';
@@ -804,7 +804,13 @@
   // TA 開口前看一眼畫面（只有手機裡的影片、模型會看圖、設定開著）
   function grabFrame() {
     var R = S.room, v = document.getElementById('wtvid');
-    if (R && extFresh(R) && S.look && S.vision && !S.mock) {   // 手機正在分享畫面（Android App 的一起看）：用最新的那一張
+    if (R && R.extLive && DEV && S.look && S.vision && !S.mock) {   // App 版正在讓 TA 看螢幕（螢幕感知）：拿她回來之前那一張（塗黑過；排除名單、認不出卡號位置的那一眼略過）
+      return DEV.call('screen.watch.frame', { characterId: S.ch && S.ch.id }).then(function (r) {
+        var b = r && r.ok ? dataBlob(r.image) : null;
+        return b ? upload(b).then(function (u) { return u || ''; }, function () { return ''; }) : '';
+      }, function () { return ''; });
+    }
+    if (R && extFresh(R) && S.look && S.vision && !S.mock) {
       var b = dataBlob(R.ext.data); R.ext.used = true;
       return b ? upload(b).then(function (u) { return u || ''; }, function () { return ''; }) : Promise.resolve('');
     }
@@ -1572,7 +1578,7 @@
     if (d.type === 'frame' && d.image) { if (R) R.ext = { data: d.image, at: d.at || Date.now(), used: false }; return; }
     if (d.type === 'frames') return;   // iPhone 廣播的畫面也由外殼收（開著一起看就經 claim 回到這裡）
     if (d.type === 'line' && d.text && R) { sysLine((S.ch ? S.ch.name : 'TA') + '：' + String(d.text).slice(0, 200)); return; }
-    if (d.type === 'state' && R) { R.extLive = !!d.running; sysLine(d.running ? '手機開始分享畫面了，' + S.ch.name + ' 會隔一陣子看一眼' : '手機停止分享畫面了'); if (R.comp) renderScreen(); }
+    if (d.type === 'state' && R && R.extLive !== !!d.running) { R.extLive = !!d.running; sysLine(d.running ? '手機開始分享畫面了，' + S.ch.name + ' 開口前會看一眼' : '手機停止分享畫面了'); if (R.comp) renderScreen(); }
   }
   // App 版正在分享畫面時（或這一頁在背景），TA 的話用小泡泡浮在別的 App 上（Android；開關在「這台手機」）
   function overlayLine(t) {
@@ -1595,8 +1601,9 @@
   function nativeWatch() {
     var R = S.room; if (!R || !DEV) return;
     if (R.extLive) { DEV.screen.watch.stop().then(function () { if (S.room === R) { R.extLive = false; renderScreen(); } }); return; }
-    DEV.screen.watch.start({ intervalSec: 20, characterId: S.ch.id }).then(function (r) {
-      if (r && r.ok) return;
+    DEV.screen.watch.start({ intervalSec: 20, characterId: S.ch.id, name: S.ch.name }).then(function (r) {
+      if (r && r.ok) { if (r.running && !R.extLive) onWatch({ type: 'state', running: true }); return; }
+      if (r && r.code === 'cancel') return;
       toast((r && r.text) || '沒有開始');
       if (r && r.code === 'off') setTimeout(function () { try { W.go('Device.html'); } catch (e) { /* 略過 */ } }, 1600);
     });

@@ -1,4 +1,5 @@
-/* iPhone 原生轉接檔（yw-device-ios.js）：對外掛的對應、參數整理、錯誤碼、隱私開關、事件、本機通知、B 版同意流程
+/* iPhone 原生轉接檔（yw-device-ios.js）：對外掛的對應、參數整理、錯誤碼、隱私開關、事件、本機通知、
+   截圖與一起看交給螢幕感知（假的 YWNative＋YWScreen）
    用假的 Capacitor（t.env({native:'ios', plugin})）跑，不需要 iPhone。原生那一邊的 Swift 另有單元測試（native/ios/Tests/CoreTests）。 */
 'use strict';
 
@@ -11,27 +12,20 @@ function fakePlugin(over = {}) {
   const calls = [];
   const rec = (name, ret) => async (a) => { calls.push([name, a]); return typeof ret === 'function' ? ret(a) : ret; };
   const p = {
-    capabilities: rec('capabilities', { caps: { 'share.in': { level: 'yes', how: '分享 → 餘溫', needs: [], note: '' }, 'screen.watch': { level: 'setup', how: '螢幕廣播', needs: ['broadcast'], note: '' }, widget: { level: 'no', how: '', needs: [], note: '這次安裝沒有帶這個擴充' } }, ios: { system: '18.5', device: 'phone', group: true, extensions: ['WarmthShare', 'WarmthBroadcast'], notifications: 'prompt', live: false } }),
+    capabilities: rec('capabilities', { caps: { 'share.in': { level: 'yes', how: '分享 → 餘溫', needs: [], note: '' }, widget: { level: 'no', how: '', needs: [], note: '這次安裝沒有帶這個擴充' } }, ios: { system: '18.5', device: 'phone', group: true, extensions: ['WarmthShare', 'WarmthBroadcast'], notifications: 'prompt' } }),
     permissionStatus: rec('permissionStatus', (a) => ({ state: a.id === 'shortcuts' ? 'granted' : 'prompt' })),
     permissionRequest: rec('permissionRequest', { state: 'granted' }),
     openSettings: rec('openSettings', { opened: true }),
     appsList: rec('appsList', (a) => ({ apps: a.apps.map((x) => ({ id: x.id, name: x.name, installed: x.id === 'douyin' || x.id === 'xhs' })) })),
     appsOpen: rec('appsOpen', (a) => { if (a.id === 'netflix') throw nerr('這支手機好像沒有裝「Netflix」', 'NEED_SETUP'); return { text: '已打開「' + a.name + '」', via: 'native' }; }),
     sharePending: rec('sharePending', { items: [{ id: 'in-1', kind: 'url', url: 'https://v.douyin.com/abc/', text: '好好笑 https://v.douyin.com/abc/', from: 'share-extension', at: 1, characterId: 'official_shenyan', app: 'douyin' }] }),
-    linksPending: rec('linksPending', { links: ['warmth://watch'] }),
-    watchStart: rec('watchStart', { running: false, pending: true, text: '按「開始直播」' }),
-    watchStop: rec('watchStop', { running: false, requested: true }),
-    watchStatus: rec('watchStatus', { running: false, frames: 0 }),
-    watchAllow: rec('watchAllow', (a) => ({ allowed: a.allowed })),
+    linksPending: rec('linksPending', { links: ['io.github.watermelon0307.warmth://watch'] }),
     nudgeSet: rec('nudgeSet', (a) => ({ rules: a.rules.length })),
     nudgeClear: rec('nudgeClear', { cancelled: 0 }),
     nudgeStatus: rec('nudgeStatus', { rules: [], pending: [] }),
     widgetUpdate: rec('widgetUpdate', { ok: true }),
     widgetClear: rec('widgetClear', { ok: true }),
     charactersSet: rec('charactersSet', (a) => ({ count: a.characters.length })),
-    liveSet: rec('liveSet', (a) => ({ enabled: true, kind: a.pack.kind, model: a.pack.model })),
-    liveClear: rec('liveClear', { enabled: false }),
-    liveStatus: rec('liveStatus', { enabled: false, today: 0 }),
   };
   Object.assign(p, over);
   return { p, calls, last: (n) => { for (let i = calls.length - 1; i >= 0; i--) if (calls[i][0] === n) return calls[i][1]; return undefined; }, count: (n) => calls.filter((c) => c[0] === n).length };
@@ -49,6 +43,26 @@ function fakeLN() {
     cancel: async (o) => { const ids = o.notifications.map((n) => n.id); st.cancelled.push(...ids); st.pending = st.pending.filter((n) => !ids.includes(n.id)); },
     addListener: (ev, fn) => { (st.listeners[ev] = st.listeners[ev] || []).push(fn); return { remove() {} }; },
   };
+}
+
+/** 假的螢幕感知：YWNative（main 的 yw-native-runtime.js）＋YWScreen（yw-screen.js）。記下 start／stop／openShare／snapshot */
+function fakeScreen(env, opt = {}) {
+  const st = { mode: 'idle', since: 0, calls: [], listeners: [] };
+  const set = (m) => { st.mode = m; st.since = m === 'live' ? 5 : 0; st.listeners.forEach((fn) => fn({ mode: m, since: st.since })); };
+  const S = {
+    get status() { return { mode: st.mode, since: st.since }; },
+    start: async () => { st.calls.push(['start']); if (opt.decline) throw Object.assign(new Error('這次沒有開始：系統視窗沒有按同意'), { code: 'declined' }); set('live'); return { mode: 'live', since: 5 }; },
+    stop: async (why) => { st.calls.push(['stop', why]); set('idle'); },
+    openShare: (ctx) => { st.calls.push(['openShare', ctx]); },
+    snapshot: async (o) => { st.calls.push(['snapshot', o]); return opt.shot || { blob: { fake: 1 }, at: 9, width: 10, height: 20 }; },
+    release: () => {},
+    on: (type, fn) => { if (type === 'state') st.listeners.push(fn); return () => {}; },
+  };
+  env.YWScreen = S;
+  env.YWNative = { native: true, hasPlugin: (n) => n === 'WarmthScreen' || !!(env.Capacitor && env.Capacitor.Plugins[n]), plugin: (n) => (env.Capacitor && env.Capacitor.Plugins[n]) || null, screen: async () => S };
+  env.FileReader = class { readAsDataURL() { this.result = 'data:image/jpeg;base64,QUJD'; setTimeout(() => this.onload && this.onload(), 0); } };
+  st.set = set;
+  return st;
 }
 
 /** 假的頁內後端（頁面裡的 fetch('/api/…') 會被它接走） */
@@ -73,9 +87,10 @@ function boot(t, opt = {}) {
   env.URL = URL;
   const fetchLog = [];
   env.fetch = fakeFetch(opt.routes || {}, fetchLog);
+  const scr = opt.screen === false ? null : fakeScreen(env, opt.screen || {});
   const D = t.boot(env, FILES);
   const run = async (rounds = 6) => { for (let r = 0; r < rounds; r++) { const a = timers.splice(0); for (const x of a) x.fn(); await tick(); } };
-  return { D, fp, env, LN, timers, run, fetchLog };
+  return { D, fp, env, LN, timers, run, fetchLog, scr };
 }
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -99,21 +114,23 @@ module.exports = async function (t) {
     await run();
     const c = await D.capabilities({ fresh: true });
     t.eq([c['share.in'].level, c['share.in'].by], ['yes', 'ios'], '分享擴充在：能用');
-    t.eq(c['screen.watch'].needs, ['broadcast'], '一起看要螢幕廣播');
+    t.eq([c['screen.watch'].needs, c['screen.watch'].by], [['broadcast'], 'ios'], '一起看：螢幕感知的螢幕廣播');
+    t.ok(/不能定時看/.test(c['screen.watch'].note), '一起看：照實說 iPhone 在背景會暫停餘溫');
     t.eq([c.widget.level, c.widget.note], ['no', '這次安裝沒有帶這個擴充'], '小工具沒帶：做不到＋原因');
     t.eq([c['notifications.read'].level, c.usage.level, c.overlay.level], ['no', 'no', 'no'], 'iPhone 做不到的照實寫');
     t.ok(/iPhone 不讓/.test(c['notifications.read'].note), '讀通知：寫出原因');
     D.privacy.set('notifications.read', true); D.privacy.set('usage', true); D.privacy.set('overlay', true); D.privacy.set('screen.capture', true);
-    for (const [m, re] of [['notifications.recent', /iPhone 不讓任何 App 讀別的 App 的通知/], ['usage.today', /螢幕使用時間/], ['overlay.show', /iPhone 不讓 App 浮在別的 App 上/], ['screen.capture', /分享 → 餘溫.*把畫面給 TA 看/]]) {
+    for (const [m, re] of [['notifications.recent', /iPhone 不讓任何 App 讀別的 App 的通知/], ['usage.today', /螢幕使用時間/], ['overlay.show', /iPhone 不讓 App 浮在別的 App 上/]]) {
       const r = await D.call(m, {});
       t.eq([r.ok, r.code], [false, 'unsupported'], m + '：iPhone App 照實回做不到');
       t.ok(re.test(r.text), m + '：附上原因與替代做法（' + r.text + '）');
     }
     const info = await D.call('ios.info');
     t.eq([info.ok, info.info.group, info.info.extensions], [true, true, ['WarmthShare', 'WarmthBroadcast']], 'ios.info 帶回這次安裝的擴充');
-    const old = boot(t, { bare: true });
+    const old = boot(t, { bare: true, screen: false });
     const c2 = await old.D.capabilities({ fresh: true });
-    t.eq([c2['screen.watch'].level, c2['screen.watch'].note], ['no', '這一版 App 還沒有一起看，請更新 App'], '舊版 App（沒有外掛）：一起看做不到');
+    t.eq(c2['screen.watch'].level, 'no', '舊版 App（沒有螢幕感知）：一起看做不到');
+    t.ok(/更新 App/.test(c2['screen.watch'].note), '舊版 App：一起看寫請她更新');
     const r = await old.D.screen.watch.status();
     t.eq([r.ok, r.code], [false, 'unsupported'], '舊版 App：方法回 unsupported');
     t.ok(/更新 App/.test(r.text), '舊版 App：請她更新');
@@ -196,34 +213,47 @@ module.exports = async function (t) {
     t.eq([r.ok, r.channel], [true, 'local'], '沒有本機通知外掛也能用原生要權限');
   }
 
-  t.section('一起看：開關、開始、隱私同步');
+  t.section('截圖、一起看：交給螢幕感知（同一個面板、同一個開始／停止）');
   {
-    const { D, fp, run } = boot(t);
+    const routes = {
+      '/api/conversations': [{ id: 'c_1', type: 'direct', members: '["official_shenyan"]', last_message_at: 5 }],
+      '/api/characters': [{ id: 'official_shenyan', kind: 'official', name: '沈硯' }],
+    };
+    const { D, scr, run } = boot(t, { routes });
     await run();
-    t.eq(fp.last('watchAllow'), { allowed: false }, '開機時告訴原生：一起看沒打開');
-    let r = await D.screen.watch.start({ intervalSec: 2, characterId: 'official_shenyan', name: '沈硯' });
+    let r = await D.screen.watch.start({ characterId: 'official_shenyan', name: '沈硯' });
     t.eq([r.ok, r.code], [false, 'off'], '一起看沒打開：不開始');
     D.privacy.set('screen.watch', true);
-    await tick();
-    t.eq(fp.last('watchAllow'), { allowed: true }, '打開一起看：原生知道');
-    r = await D.screen.watch.start({ intervalSec: 2, characterId: 'official_shenyan', name: '沈硯' });
-    t.eq([r.ok, r.pending], [true, true], '開始：跳出系統的廣播視窗');
-    t.eq(fp.last('watchStart'), { intervalSec: 8, characterId: 'official_shenyan', name: '沈硯', live: true }, '間隔至少 8 秒');
-    t.ok(D.privacy.entries().some((e) => e.feature === 'screen.watch' && /一起看/.test(e.what)), '記進「TA 讀過什麼」');
+    r = await D.screen.watch.start({ characterId: 'official_shenyan', name: '沈硯' });
+    t.eq([r.ok, r.running, scr.calls[0][0]], [true, true, 'start'], '開始：交給螢幕感知（系統的廣播視窗由它叫出來）');
+    t.ok(D.privacy.entries().some((e) => e.feature === 'screen.watch' && /螢幕廣播/.test(e.what)), '記進「TA 讀過什麼」');
+    const fr = await D.call('screen.watch.frame', {});
+    t.eq([fr.ok, fr.image.slice(0, 10), scr.calls.find((c) => c[0] === 'snapshot')[1].when], [true, 'data:image', 'beforeApp'], '一起看要一張畫面：她回來之前那一張（螢幕感知塗黑過的）');
+    D.privacy.set('screen.capture', true);
+    r = await D.screen.capture({});
+    const os = scr.calls.find((c) => c[0] === 'openShare');
+    t.eq([r.ok, r.panel, os && os[1].conversationId, os && os[1].characterId], [true, true, 'c_1', 'official_shenyan'], '截圖給 TA 看：打開螢幕感知的面板（最近聊過的那一位）');
+    t.ok(!D.privacy.entries().some((e) => e.feature === 'screen.capture'), '只是打開面板：不記「TA 讀過」（真的傳了才算）');
     D.privacy.pauseAll(true);
     await tick(); await tick();
-    t.eq([fp.last('watchAllow'), fp.count('liveClear')], [{ allowed: false }, 0], '全部暫停：叫原生停，但不刪 B 版金鑰');
+    t.ok(scr.calls.some((c) => c[0] === 'stop'), '全部暫停：螢幕感知也停');
     D.privacy.pauseAll(false);
-    await tick();
-    D.privacy.set('screen.watch', false);
-    await tick(); await tick();
-    t.eq([fp.last('watchAllow'), fp.count('liveClear')], [{ allowed: false }, 1], '關掉一起看：叫原生停，並刪掉 B 版金鑰');
-    t.ok(fp.count('watchStop') >= 1, '關掉一起看：正在廣播的也停');
+    const declined = boot(t, { screen: { decline: true } });
+    declined.D.privacy.set('screen.watch', true);
+    r = await declined.D.screen.watch.start({});
+    t.eq([r.ok, r.code], [false, 'cancel'], '她在系統視窗沒有同意：cancel（安靜結束）');
+    const skip = boot(t, { screen: { shot: { excluded: true } } });
+    skip.D.privacy.set('screen.watch', true);
+    skip.scr.set('live');
+    r = await skip.D.call('screen.watch.frame', {});
+    t.eq([r.ok, r.code], [false, 'cancel'], '排除名單裡的 App：這一眼略過');
+    const b = await D.call('ios.live.enable', { consent: true, characterId: 'official_shenyan' });
+    t.eq([b.ok, b.code], [false, 'unsupported'], 'wt-app 的 B 版（金鑰交給廣播擴充）沒有接：照實回做不到');
   }
 
-  t.section('事件：分享進來、捷徑問 TA、一起看的畫面、連結');
+  t.section('事件：分享進來、捷徑問 TA、螢幕感知的狀態、連結');
   {
-    const { D, fp, env, run } = boot(t);
+    const { D, env, run, scr } = boot(t);
     await run();
     const got = [];
     D.on('share', (x) => got.push(x));
@@ -240,19 +270,8 @@ module.exports = async function (t) {
     t.eq(pend.items.map((x) => x.id), ['in-9', 'in-10', 'in-1'], 'share.pending：事件收過的＋原生排著的');
     t.eq((await D.share.pending()).items.length, 0, '拿過就沒有');
 
-    env.__native.fire('watch', { type: 'frames', frames: [{ image: 'data:image/jpeg;base64,AA', at: 1 }], characterId: 'official_shenyan', name: '沈硯' });
-    t.eq(got.filter((x) => x[0] === 'watch').length, 0, '一起看沒打開：畫面不轉給頁面');
-    t.eq(fp.last('watchAllow'), { allowed: false }, '並叫原生停下來、刪掉畫面');
-    D.privacy.set('screen.watch', true);
-    env.__native.fire('watch', { type: 'state', running: true });
-    env.__native.fire('watch', { type: 'frames', frames: [{ image: 'data:image/jpeg;base64,AA', at: 1 }, { image: 'data:image/jpeg;base64,BB', at: 2 }], characterId: 'official_shenyan', name: '沈硯' });
-    env.__native.fire('watch', { type: 'line', text: '這隻貓好胖', at: 3, characterId: 'official_shenyan' });
-    env.__native.fire('watch', { type: 'frame', image: 'data:image/jpeg;base64,CC', at: 4 });
-    t.eq(got.filter((x) => x[0] === 'watch').map((x) => x[1]), ['state', 'frames', 'line', 'frame'], '一起看打開：都轉給頁面');
-    const wp = await D.call('screen.watch.pending');
-    t.eq(wp.items.map((x) => x.type), ['frames', 'line'], 'screen.watch.pending：看完那一批與說過的話（即時畫面不收著）');
-    t.ok(D.privacy.entries().some((e) => /看了 2 張畫面/.test(e.what)), '記下 TA 看了幾張');
-    t.ok(D.privacy.entries().some((e) => e.preview === '這隻貓好胖'), '記下 TA 用通知說過的話');
+    scr.set('live');
+    t.eq(got.filter((x) => x[0] === 'watch'), [['watch', 'state']], '螢幕感知開始了：一起看頁收到 state');
 
     env.__native.fire('deeplink', { url: 'warmth://watch', from: 'intent' });
     t.eq(got.filter((x) => x[0] === 'link').map((x) => x[1]), ['warmth://watch'], '連結事件');
@@ -265,7 +284,7 @@ module.exports = async function (t) {
       '/api/conversations': [{ id: 'c_9', type: 'group', members: ['official_shenyan', 'x'] }, { id: 'c_1', type: 'direct', members: '["official_shenyan"]' }],
       '/api/characters': [{ id: 'official_shenyan', kind: 'official', name: '沈硯', avatar: '' }, { id: 'npc_1', kind: 'npc', name: '路人' }],
     };
-    const { env, run, LN } = boot(t, { routes });
+    const { env, run, LN, scr } = boot(t, { routes });
     const ss = new Map();
     env.sessionStorage = { getItem: (k) => ss.get(k) || null, setItem: (k, v) => ss.set(k, v), removeItem: (k) => ss.delete(k) };
     env.document = { querySelector: (q) => (q === '.wos-win' ? {} : null), baseURI: 'https://watermelon0307.github.io/' };
@@ -283,6 +302,10 @@ module.exports = async function (t) {
     LN.st.listeners.localNotificationActionPerformed[0]({ notification: { extra: { src: 'other', url: 'warmth://watch' } } });
     await run();
     t.eq(navs.length, 0, '別的外掛排的通知不管');
+    env.__native.fire('deeplink', { url: 'io.github.watermelon0307.warmth://screen?character=official_shenyan' });
+    await run();
+    const os = scr.calls.find((c) => c[0] === 'openShare');
+    t.eq([os && os[1].characterId, os && os[1].conversationId], ['official_shenyan', 'c_1'], '…://screen → 螢幕感知的「給 TA 看畫面」面板（App 的 scheme）');
     env.__native.fire('deeplink', { url: 'warmth://ask?character=nobody&text=hi' });
     await run();
     t.eq(navs.pop(), 'os/Main.dc.html', '找不到聊天就打開聊天列表');
@@ -328,42 +351,5 @@ module.exports = async function (t) {
     D.privacy.set('nudge', false);
     await tick();
     t.ok(fp.count('nudgeClear') >= 1, '關掉提醒：原生清掉規則與排好的提醒');
-  }
-
-  t.section('B 版：一定要她同意；金鑰只經過一次、交給原生就丟');
-  {
-    const routes = {
-      '/api/characters/official_shenyan': { id: 'official_shenyan', name: '沈硯', kind: 'official', data: { persona: '二十八歲的建築師，安靜、細心。', speech: { notes: '話不多，偶爾冷幽默' }, model: { providerId: 'pv_2', model: 'vision-model' } } },
-      '/api/native/watch-pack': (init) => { const b = JSON.parse(init.body); return b.consent === true ? { ok: true, provider: { kind: 'openai', baseUrl: 'https://api.example.com/v1', model: 'default-model', apiKey: 'test-key', name: '我的 AI' } } : { __status: 400, ok: false, code: 'need-confirm' }; },
-    };
-    const { D, fp, fetchLog } = boot(t, { routes });
-    let r = await D.call('ios.live.enable', { characterId: 'official_shenyan' });
-    t.eq([r.ok, r.code], [false, 'need-confirm'], '沒有同意：不拿金鑰');
-    t.ok(/鑰匙圈/.test(r.text) && /不會送到任何伺服器/.test(r.text), '回說明給她看');
-    const c = await D.call('ios.live.consent');
-    t.eq([c.ok, c.lines.length], [true, 5], '說明文字');
-    r = await D.call('ios.live.enable', { consent: true, characterId: 'official_shenyan' });
-    t.eq([r.ok, r.code], [false, 'off'], '一起看沒打開：不做');
-    t.eq(fetchLog.length, 0, '還沒同意、沒打開時沒有去拿金鑰');
-    D.privacy.set('screen.watch', true);
-    r = await D.call('ios.live.enable', { consent: true, characterId: 'official_shenyan' });
-    t.eq([r.ok, r.model], [true, 'vision-model'], '同意後：交給原生');
-    t.eq(fetchLog.find((x) => x[0] === '/api/native/watch-pack')[1], { consent: true, providerId: 'pv_2' }, '照角色自己的 AI 設定拿');
-    const req = fp.last('liveSet');
-    t.eq([req.consent, req.pack.kind, req.pack.baseUrl, req.pack.characterId, req.pack.minGapSec, req.pack.maxPerDay], [true, 'openai', 'https://api.example.com/v1', 'official_shenyan', 45, 40], '交給原生的設定');
-    t.ok(/二十八歲的建築師/.test(req.pack.system) && /冷幽默/.test(req.pack.system), '提示詞帶人設與說話方式');
-    t.ok(/不要有任何戀愛、曖昧、調情、親密或性暗示的內容/.test(req.pack.system), '提示詞：一起看一律不說戀愛或親密的話');
-    t.ok(/略過/.test(req.pack.system) && /帳號密碼/.test(req.pack.system), '提示詞：私人資訊不複述、沒話說就略過');
-    t.eq(req.apiKey, null, '交給原生之後 JS 這邊把金鑰清掉');
-    t.ok(!JSON.stringify(D.privacy.entries()).includes('test-key'), '紀錄裡沒有金鑰');
-    t.ok(D.privacy.entries().some((e) => /同意讓這支 iPhone 直接用妳的模型金鑰/.test(e.what)), '記下她同意了');
-    const bad = boot(t, { routes: { '/api/characters/x': { id: 'x', name: 'X', data: {} }, '/api/native/watch-pack': { ok: false, code: 'need-setup', text: '現在是離線示範模式，還沒連上 AI' } } });
-    bad.D.privacy.set('screen.watch', true);
-    r = await bad.D.call('ios.live.enable', { consent: true, characterId: 'x' });
-    t.eq([r.ok, r.code, r.text], [false, 'need-setup', '現在是離線示範模式，還沒連上 AI'], '示範模式：照實說');
-    r = await bad.D.call('ios.live.enable', { consent: true, characterId: 'missing' });
-    t.eq([r.ok, r.code], [false, 'error'], '找不到角色：error（不丟錯）');
-    r = await D.call('ios.live.clear');
-    t.eq([r.ok, r.enabled], [true, false], '一鍵清除');
   }
 };

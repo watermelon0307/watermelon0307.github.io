@@ -190,14 +190,15 @@
   function rowHTML(c, info) {
     var dev = D(), P = dev.privacy, g = groupOf(c), f = c.id, sub = '', needs = '', acts = [];
     sub = g === 'no' ? (c.note || '') : [c.how, c.note].filter(Boolean).join('。');
-    var sys = info.native && g === 'setup' && c.needs && c.needs.length;   // 還要先給系統權限
-    if (g === 'setup' && c.needs && c.needs.length) needs = '要先：' + c.needs.map(function (n) { return NEED[n] || n; }).join('、');
+    var scr = info.native && (f === 'screen.capture' || f === 'screen.watch');   // App 版的截圖、一起看＝螢幕感知：系統每次開始時才問，不在這裡要權限
+    var sys = info.native && !scr && g === 'setup' && c.needs && c.needs.length;   // 還要先給系統權限
+    if (g === 'setup' && !scr && c.needs && c.needs.length) needs = '要先：' + c.needs.map(function (n) { return NEED[n] || n; }).join('、');
     if (f === 'install' && g !== 'yes' && g !== 'no') acts.push('<button type="button" class="go" data-act="jump" data-to="install">加入主畫面的步驟</button>');
     else if (f === 'push' && g !== 'no') acts.push('<button type="button" class="go" data-act="jump" data-to="push">' + (g === 'yes' ? '通知設定' : '開通') + '</button>');
-    else if ((f === 'inbox' || f === 'shortcuts' || (info.os === 'ios' && (f === 'share.in' || f === 'nudge' || f === 'screen.capture'))) && g !== 'no' && shortcutsOK) acts.push('<button type="button" class="go" data-act="shortcuts">' + (info.os === 'ios' ? '捷徑與收件匣' : '收件匣') + '</button>');
+    else if ((f === 'inbox' || f === 'shortcuts' || (info.os === 'ios' && (f === 'share.in' || f === 'nudge' || (f === 'screen.capture' && !info.native)))) && g !== 'no' && shortcutsOK) acts.push('<button type="button" class="go" data-act="shortcuts">' + (info.os === 'ios' ? '捷徑與收件匣' : '收件匣') + '</button>');
     else if (sys) acts.push('<button type="button" class="go" data-act="grant" data-need="' + esc(c.needs[0]) + '">去打開' + esc(NEED[c.needs[0]] ? '：' + NEED[c.needs[0]] : '') + '</button>');
     if (info.platform === 'android-native' && PANEL[f] && (g === 'yes' || g === 'partial')) acts.push('<button type="button" class="go" data-panel="' + PANEL[f][0] + '">' + PANEL[f][1] + '</button>');
-    if (info.platform === 'android-native' && f === 'screen.capture' && g === 'yes' && P.enabled('screen.capture')) acts.push('<button type="button" class="go" data-act="capture">截一張給 TA 看</button>');
+    if (info.native && f === 'screen.capture' && g !== 'no' && P.enabled('screen.capture')) acts.push('<button type="button" class="go" data-act="capture">給 TA 看畫面</button>');
     var sw = '';
     if (PROMISE[f] && g !== 'no' && !sys) sw = '<input type="checkbox" class="sw" data-feat="' + esc(f) + '" aria-label="' + esc(c.name) + '"' + (P.chosen(f) ? ' checked' : '') + (P.paused ? ' disabled' : '') + '>';
     if (f === 'widget' && info.platform === 'ios-native' && g !== 'no') sw = '<input type="checkbox" class="sw" data-widget-line aria-label="小工具顯示 TA 說的話"' + (widgetLine ? ' checked' : '') + '>';
@@ -476,10 +477,11 @@
     }
     if (act === 'capture') {
       t.disabled = true;
-      dev.screen.capture({ mode: 'behind' }).then(function (r) {
+      // 跟聊天加號裡的「給 TA 看畫面」同一個面板（螢幕感知）：開始讓 TA 看、預覽、塗黑後她按送出才傳
+      dev.screen.capture({}).then(function (r) {
         t.disabled = false;
-        if (!r || !r.ok) { if (r && r.code !== 'cancel') toast((r && r.text) || '沒有截到'); return; }
-        handTo({ id: 'cap:' + Date.now(), kind: 'image', image: r.image, source: 'backtap', text: '' }, null);
+        if (!r || !r.ok) { if (r && r.code !== 'cancel') toast((r && r.text) || '打不開「給 TA 看畫面」'); return; }
+        if (r.image) handTo({ id: 'cap:' + Date.now(), kind: 'image', image: r.image, source: 'backtap', text: '' }, null);
       });
       return;
     }

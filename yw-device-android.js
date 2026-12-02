@@ -8,6 +8,8 @@
    - App 清單：把核心的 App id（douyin…）換成套件名交給原生；原生回來的套件名再換回 id。
    - 隱私：原生事件進來先過核心的開關——「看別的 App 的通知」關著就不轉通知、而且叫原生把收著的丟掉；
      「一起看」被關掉時，還在送的畫面直接丟、並叫原生停。
+   - 截圖、一起看：交給螢幕感知（main 的 WarmthScreen＋yw-screen.js，經核心的 screenSense）。「截一張給 TA 看」、
+     泡泡上的「給 TA 看這個畫面」都打開同一個面板（聊天加號的「給 TA 看畫面」）；這裡不另外錄螢幕。
    - notify.*（關著也收得到 TA 的訊息）：用 Capacitor 的 LocalNotifications 排成這支手機的本機通知（不經過伺服器）。
    - 點通知、點泡泡回來（warmth:// 連結）：打開對的畫面。
    - YWDevice.call('android.guide', {id}) 回各權限在這個品牌上怎麼開（頁面顯示步驟用），也掛在 window.YWAndroidGuide。 */
@@ -24,7 +26,6 @@
     "permission.status": "permissionStatus", "permission.request": "permissionRequest", "permission.openSettings": "openSettings",
     "apps.list": "appsList", "apps.open": "appsOpen", "share.pending": "sharePending",
     "notifications.status": "notificationsStatus", "notifications.recent": "notificationsRecent", "notifications.reply": "notificationsReply", "notifications.allow": "notificationsAllow",
-    "screen.capture": "screenCapture", "screen.watch.start": "watchStart", "screen.watch.stop": "watchStop", "screen.watch.status": "watchStatus", "screen.watch.pause": "watchPause",
     "overlay.show": "overlayShow", "overlay.hide": "overlayHide", "overlay.status": "overlayStatus",
     "usage.today": "usageToday", "usage.range": "usageRange",
     "nudge.set": "nudgeSet", "nudge.clear": "nudgeClear", "nudge.status": "nudgeStatus", "nudge.check": "nudgeCheck",
@@ -90,9 +91,10 @@
     var O = W.WarmthOS;
     if (!O || typeof O.nav !== "function") return false;
     var u = String(url || "");
-    if (/^warmth:/.test(u)) {
-      var path = u.replace(/^warmth:\/\//, "").split(/[?#]/)[0];
-      u = path === "watch" || path === "capture" ? "watch" : path === "nudge" ? "chat" : path === "device" ? "device" : "";
+    if (/^(io\.github\.watermelon0307\.)?warmth:/.test(u)) {
+      var path = u.replace(/^(io\.github\.watermelon0307\.)?warmth:\/\//, "").split(/[?#]/)[0];
+      if (path === "screen" || path === "capture") { W.YWDevice && W.YWDevice.screenSense.openPanel({}); return true; }   // 泡泡的「給 TA 看這個畫面」
+      u = path === "watch" ? "watch" : path === "nudge" ? "chat" : path === "device" ? "device" : "";
     }
     var m = /^\/chat\/([\w-]+)/.exec(u);
     var page = m ? "Main" : u === "chat" ? "Main" : u === "watch" ? "Watch" : u === "device" ? "Device" : "";
@@ -291,21 +293,25 @@
     return nat(ctx, "notificationsReply", { key: args.key, text: String(args.text || ""), confirmed: true });
   };
 
-  methods["screen.capture"] = function (args, ctx) {
-    return nat(ctx, "screenCapture", { mode: args.mode === "self" ? "self" : "behind" });
-  };
-
+  /* 截圖、一起看：螢幕感知（同一個擷取、同一個面板）。畫面真的傳給 TA 時由面板（YWScreen.send）處理 */
+  methods["screen.capture"] = function (args, ctx) { return ctx.core.screenSense.openPanel({ characterId: args.characterId }); };
   methods["screen.watch.start"] = function (args, ctx) {
-    var app = args.app ? ctx.core.apps.find(args.app) : null;
-    return nat(ctx, "watchStart", {
-      intervalSec: Math.max(8, Math.min(300, Number(args.intervalSec) || 20)),
-      characterId: args.characterId || "", name: clip(args.name || "TA", 20), avatar: /^data:image\//.test(args.avatar || "") ? args.avatar : "",
-      pkg: app && app.android ? app.android.pkg : "", hello: args.hello ? clip(args.hello, 80) : undefined,
-      capture: ctx.enabled("screen.capture"),
-    }).then(function (r) {
-      if (r.ok) ctx.log({ feature: "screen.watch", by: args.characterId, byName: args.name, what: "開始一起看" + (app ? "（" + app.name + "）" : ""), preview: "每 " + (Number(args.intervalSec) || 20) + " 秒看一眼畫面" });
+    return ctx.core.screenSense.start().then(function (r) {
+      if (r.ok) ctx.log({ feature: "screen.watch", by: args.characterId, byName: args.name, what: "開始讓 TA 看螢幕（一起看）", preview: "TA 開口前看一眼畫面；排除名單裡的 App 不看" });
+      // 順便幫她打開要看的 App
+      var app = r.ok && args.app ? ctx.core.apps.find(args.app) : null;
+      if (app && app.android && app.android.pkg) {
+        var go = function () { nat(ctx, "appsOpen", { pkg: app.android.pkg, alt: app.android.alt || [], name: app.name }); };
+        if (typeof setTimeout === "function") setTimeout(go, 600); else go();
+      }
       return r;
     });
+  };
+  methods["screen.watch.stop"] = function (args, ctx) { return ctx.core.screenSense.stop("user"); };
+  methods["screen.watch.status"] = function (args, ctx) { return ctx.core.screenSense.status(); };
+  methods["screen.watch.frame"] = function (args, ctx) {
+    if (!ctx.enabled("screen.watch")) return fail("off", "「一起看」還沒打開，到「這台手機」打開才會做", { feature: "screen.watch" });
+    return ctx.core.screenSense.frame();
   };
 
   methods["overlay.show"] = function (args, ctx) {
@@ -380,11 +386,8 @@
       // 「TA 讀過什麼」等外殼真的交給 TA 之後才記（yw-device-iphone.js 的 YWShareIn）
       ctx.emit("share", d);
     });
-    on("watch", function (d) {
-      if (d.type === "frame" && !ctx.enabled("screen.watch")) { nat(ctx, "watchStop", {}); return; }
-      if (d.type === "state" && d.running === false && d.frames) ctx.log({ feature: "screen.watch", what: "一起看結束", preview: "這次 TA 看了 " + d.frames + " 眼" });
-      ctx.emit("watch", d);
-    });
+    // 螢幕感知開始／停止（包括通知列、狀態列、鎖螢幕停止）→ 一起看頁
+    ctx.core.screenSense.onState(function (st) { ctx.emit("watch", { type: "state", running: st.running }); });
     on("deeplink", function (d) { ctx.emit("deeplink", d); route(d.url); });
     on("overlay", function (d) { ctx.emit("overlay", d); });
     on("nudge", function (d) { ctx.emit("nudge", d); });
@@ -422,10 +425,11 @@
     },
     caps: function (info, ctx) {
       // 原生外掛回 { caps: { 功能 id: { level, how, needs, note } }, android: {…} }；外掛還沒做好就沿用核心的底稿
-      return nat(ctx, "capabilities", {}).then(function (r) {
-        if (!r.ok || !r.caps) return {};
-        if (r.android) lastInfo = r.android;
-        return r.caps;
+      return Promise.all([nat(ctx, "capabilities", {}), ctx.core.screenSense.caps(info)]).then(function (a) {
+        var r = a[0], out = {};
+        if (r.ok && r.caps) { if (r.android) lastInfo = r.android; for (var k in r.caps) out[k] = r.caps[k]; }
+        for (var j in a[1]) out[j] = a[1][j];
+        return out;
       });
     },
     methods: methods,

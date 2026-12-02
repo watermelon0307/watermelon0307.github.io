@@ -417,11 +417,6 @@
     SH.q.push(it);
     kick(it.waitClaim ? 2500 : 1200);
   }
-  function framesIn(d) {   // iPhone 螢幕廣播：一批畫面只交最後一張（太多張 TA 也看不完）
-    var fr = d && Array.isArray(d.frames) ? d.frames : [];
-    var f = fr[fr.length - 1];
-    if (f && f.image) shareIn({ id: "bc-" + (f.at || d.at || now()), kind: "image", image: f.image, from: "broadcast", at: f.at || d.at, characterId: d.characterId || "" });
-  }
   function kick(ms) { if (SH.timer) { try { W.clearTimeout(SH.timer); } catch (e) { /* 略過 */ } } SH.timer = later(drainShares, ms); }
   function drainShares() {
     SH.timer = 0;
@@ -481,14 +476,11 @@
       });
     } catch (e) { SH.ovSub = null; }
   }
-  /** 開機、回到前景：App 被分享叫起來時先收著的、廣播結束後的畫面 */
+  /** 開機、回到前景：App 被分享叫起來時先收著的（螢幕廣播的畫面由螢幕感知的面板處理，不走這裡） */
   function drainPending() {
     var D = dev();
     if (!D) return;
     try { D.share.pending().then(function (r) { if (r && r.ok && Array.isArray(r.items)) r.items.forEach(shareIn); }); } catch (e) { /* 略過 */ }
-    if (D.info.platform === "ios-native") {
-      try { D.call("screen.watch.pending").then(function (r) { (r && r.ok && Array.isArray(r.items) ? r.items : []).forEach(function (d) { if (d && d.type === "frames") framesIn(d); }); }); } catch (e) { /* 略過 */ }
-    }
   }
   W.YWShareIn = Object.freeze({ take: shareIn, get queued() { return SH.q.length; } });
 
@@ -499,7 +491,6 @@
       var D0 = dev();
       if (D0 && D0.on) {
         D0.on("share", shareIn);
-        D0.on("watch", function (d) { if (d && d.type === "frames") framesIn(d); });
       }
     } catch (e) { /* 略過 */ }
     later(drainPending, 4000);

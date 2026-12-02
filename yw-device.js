@@ -159,12 +159,13 @@
       t["notifications.reply"] = C("no", "", { note: "TA 可以幫妳想好回覆，妳複製之後自己傳" });
     }
     // 截圖、一起看
+    // App 版的截圖、一起看都是螢幕感知（yw-screen.js）：轉接檔再依它回報的狀態覆寫
     if (os === "android" && nat) {
-      t["screen.capture"] = C("setup", "每次都會跳系統視窗，妳同意才截", { needs: ["screenCapture"] });
-      t["screen.watch"] = C("setup", "妳開始後，TA 每隔一陣子看一眼畫面，在小泡泡裡說一句；狀態列會一直顯示正在分享", { needs: ["screenCapture", "overlay", "notifications"] });
+      t["screen.capture"] = C("setup", "聊天的加號 →「給 TA 看畫面」：每次都會跳系統視窗，妳同意才看；傳之前先給妳看過", { needs: ["screenCapture", "notifications"] });
+      t["screen.watch"] = C("setup", "開始讓 TA 看之後，一起看時 TA 開口前會看一眼畫面，用小泡泡跟妳說；通知列一直有「停止」", { needs: ["screenCapture", "notifications"] });
     } else if (os === "ios" && nat) {
-      t["screen.capture"] = C("partial", "用分享選單、「捷徑」的截圖動作或背面輕點，把畫面給 TA", { needs: ["shortcuts"] });
-      t["screen.watch"] = C("setup", "從控制中心開始「螢幕廣播」，TA 每隔一陣子看一眼，看完回到餘溫一次說給妳聽", { needs: ["broadcast"], note: "要 App 帶廣播擴充" });
+      t["screen.capture"] = C("partial", "聊天的加號 →「給 TA 看畫面」開始螢幕廣播；或在相簿、任何 App 按分享 → 餘溫", { needs: ["broadcast"] });
+      t["screen.watch"] = C("setup", "開始螢幕廣播後去看；回到餘溫時 TA 看一眼妳回來之前的畫面", { needs: ["broadcast"], note: "餘溫在背景時 iPhone 會暫停它，所以不能定時看" });
     } else if (os === "ios") {
       t["screen.capture"] = C("partial", info.device === "tablet" ? "用輔助觸控跑捷徑截圖，送進收件匣；或從相簿選" : "背面輕點跑捷徑截圖，送進收件匣；或從相簿選", { needs: ["shortcuts", "inbox"] });
       t["screen.watch"] = C("partial", info.device === "tablet" ? "分割畫面：一邊看、一邊開餘溫，截圖送進來 TA 就回" : "看的時候截圖送進收件匣，回到餘溫 TA 就會說", { note: "網頁看不到別的 App 正在播什麼" });
@@ -385,7 +386,7 @@
         });
       }
       return next().then(function (r) {
-        if (r && r.ok && LOGGED[method] && !internal && !(args && args.silent)) {
+        if (r && r.ok && !r.panel && LOGGED[method] && !internal && !(args && args.silent)) {
           privacy.log({ feature: gate || featureOf(method), by: args.by, byName: args.byName, what: r.logWhat || whatOf(method, args), preview: r.logPreview || "" });
         }
         return r;
@@ -545,6 +546,8 @@
 
     /* --- 原生外掛（Capacitor）呼叫：兩個原生轉接檔共用 --- */
     function nativePlugin(name) {
+      // App 版的外掛一律從 yw-native-runtime.js 的 window.YWNative 拿（同一個外掛只登記一次，跟螢幕感知共用）
+      try { var N = env.YWNative; if (N && typeof N.plugin === "function" && N.native) { var p0 = N.plugin(name); if (p0) return p0; } } catch (e) { /* 改用下面的做法 */ }
       var cap = env.Capacitor;
       if (!cap) return null;
       try {
@@ -573,6 +576,102 @@
       return true;
     }
 
+    /* --- 截圖、一起看（App 版）：一律交給螢幕感知 YWScreen（main 上的 yw-screen.js，由 YWNative.screen() 載入）---
+       同一時間只有一套螢幕擷取、一個「給 TA 看畫面」的面板（聊天加號裡的那一格，os/screen-chat.js）；
+       這裡只是讓「這台手機」頁、一起看、懸浮泡泡也能叫出同一個面板、同一個開始／停止。
+       傳給 TA 一律走面板（預覽、在裝置上辨識文字、塗黑卡號驗證碼、圖片訊息），這裡不另外把畫面塞進聊天。 */
+    function screenRuntime() {
+      try { var N = env.YWNative; return N && N.native && typeof N.screen === "function" && N.hasPlugin && N.hasPlugin("WarmthScreen") ? N : null; } catch (e) { return null; }
+    }
+    function jget(path) {
+      if (typeof env.fetch !== "function") return Promise.reject(new Error("no fetch"));
+      return env.fetch(path).then(function (r) { return r.json(); });
+    }
+    function listOf(r, key) { var l = (r && (r[key] || r)) || []; return Array.isArray(l) ? l : []; }
+    /** 要給哪一位 TA 看：指定的 → 最近聊過的 → 第一位；沒有聊天室就讀一次記憶（會順便建立，跟一起看一樣） */
+    function screenTarget(characterId) {
+      var mem = function (c) { var m = c.members; if (typeof m === "string") { try { m = JSON.parse(m); } catch (e) { m = []; } } return Array.isArray(m) ? m : []; };
+      var direct = function (list, cid) { return list.filter(function (c) { return c.type === "direct" && mem(c)[0] === cid; })[0] || null; };
+      return Promise.all([jget("/api/characters"), jget("/api/conversations")]).then(function (r) {
+        var cs = listOf(r[0], "characters").filter(function (c) { return c && c.id && c.kind !== "npc"; }), list = listOf(r[1], "conversations"), c = null;
+        if (characterId) c = cs.filter(function (x) { return x.id === characterId; })[0] || null;
+        if (!c) {
+          var recent = list.filter(function (x) { return x.type === "direct" && Number(x.last_message_at || x.lastMessageAt) > 0; })
+            .sort(function (a, b) { return Number(b.last_message_at || b.lastMessageAt) - Number(a.last_message_at || a.lastMessageAt); })[0];
+          if (recent) c = cs.filter(function (x) { return x.id === mem(recent)[0]; })[0] || null;
+        }
+        if (!c) c = cs[0] || null;
+        if (!c) return null;
+        var conv = direct(list, c.id);
+        if (conv) return { ch: c, conv: conv };
+        return jget("/api/characters/" + encodeURIComponent(c.id) + "/memories").catch(function () { return null; })
+          .then(function () { return jget("/api/conversations"); })
+          .then(function (r2) { var cv = direct(listOf(r2, "conversations"), c.id); return cv ? { ch: c, conv: cv } : null; });
+      });
+    }
+    var NO_SCREEN = "這一版 App 沒有螢幕感知，請更新 App（「設定 → 這台手機」有怎麼更新）";
+    var screenSense = {
+      get available() { return !!screenRuntime(); },
+      load: function () { var N = screenRuntime(); return N ? N.screen() : Promise.reject(new Error(NO_SCREEN)); },
+      /** 打開「給 TA 看畫面」的面板（同聊天加號裡那一格）：正在看就拿她回來之前那一幕，還沒開始就有「開始讓 TA 看」 */
+      openPanel: function (args) {
+        args = args || {};
+        if (!screenRuntime()) return Promise.resolve(fail("unsupported", NO_SCREEN));
+        return screenTarget(args.characterId).then(function (t) {
+          if (!t) return fail("need-setup", "還沒有角色，先去角色庫認識一位吧");
+          return screenSense.load().then(function (S) {
+            S.openShare({ characterId: t.ch.id, conversationId: t.conv.id, name: t.ch.name || "TA" });
+            return { ok: true, panel: true, characterId: t.ch.id, conversationId: t.conv.id, text: "打開了「給 TA 看畫面」" };
+          });
+        }).catch(function (e) { return fail("error", String((e && e.message) || e).slice(0, 160)); });
+      },
+      start: function () {
+        if (!screenRuntime()) return Promise.resolve(fail("unsupported", NO_SCREEN));
+        return screenSense.load().then(function (S) { return S.start(); }).then(function (st) {
+          return { ok: true, running: !!(st && st.mode === "live"), starting: !!(st && st.mode === "starting"), since: (st && st.since) || 0 };
+        }, function (e) { return fail(e && (e.code === "declined" || e.code === "consent") ? "cancel" : e && e.code === "notifications" ? "need-setup" : "error", String((e && e.message) || e).slice(0, 200)); });
+      },
+      stop: function (reason) {
+        if (!screenRuntime() || !env.YWScreen) return Promise.resolve({ ok: true, running: false });
+        return Promise.resolve(env.YWScreen.stop(reason || "user")).then(function () { return { ok: true, running: false }; }, function () { return { ok: true, running: false }; });
+      },
+      status: function () {
+        if (!screenRuntime()) return Promise.resolve(fail("unsupported", NO_SCREEN));
+        var st = env.YWScreen ? env.YWScreen.status : null;
+        return Promise.resolve({ ok: true, running: !!(st && st.mode === "live"), since: (st && st.since) || 0, available: !!screenRuntime() });
+      },
+      /** 一起看的 TA 開口前要一張畫面：她回來之前（或最新）那一張，塗黑過；排除名單、黑畫面、認不出卡號位置的那一張都不給 */
+      frame: function () {
+        var S = env.YWScreen;
+        if (!S || !S.status || S.status.mode !== "live") return Promise.resolve(fail("need-setup", "還沒有開始讓 TA 看"));
+        return Promise.resolve(S.snapshot({ when: "beforeApp", maxSide: 1024 })).then(function (shot) {
+          if (!shot || shot.excluded || shot.blank || shot.risk || !shot.blob) { try { if (shot) S.release(shot); } catch (e) { /* 略過 */ } return fail("cancel", "這一眼略過"); }
+          return new Promise(function (resolve) {
+            var fr = new env.FileReader();
+            fr.onload = function () { try { S.release(shot); } catch (e) { /* 略過 */ } resolve({ ok: true, image: String(fr.result || ""), at: shot.at || now(), w: shot.width || 0, h: shot.height || 0 }); };
+            fr.onerror = function () { try { S.release(shot); } catch (e) { /* 略過 */ } resolve(fail("error", "畫面讀不出來")); };
+            fr.readAsDataURL(shot.blob);
+          });
+        }, function (e) { return fail("cancel", String((e && e.message) || e).slice(0, 120)); });
+      },
+      /** 能力表：依螢幕感知回報（沒有 WarmthScreen 外掛的舊版 App 照實說） */
+      caps: function (info) {
+        if (!screenRuntime()) return Promise.resolve({ "screen.capture": { level: "no", how: "", needs: [], note: NO_SCREEN }, "screen.watch": { level: "no", how: "", needs: [], note: NO_SCREEN } });
+        var ios = info.os === "ios";
+        var live = !!(env.YWScreen && env.YWScreen.status && env.YWScreen.status.mode === "live");
+        return Promise.resolve({
+          "screen.capture": { level: live ? "yes" : "setup", how: ios ? "聊天的加號 →「給 TA 看畫面」：開始螢幕廣播，回到餘溫時預覽妳回來之前那一幕、塗黑卡號驗證碼再傳；也可以在相簿或任何 App 按分享 → 餘溫" : "聊天的加號 →「給 TA 看畫面」：開始讓 TA 看（系統每次都會問），回到餘溫時預覽那一幕、塗黑卡號驗證碼再傳；在別的 App 裡也可以點 TA 的小泡泡", needs: ios ? ["broadcast"] : ["screenCapture", "notifications"], note: "" },
+          "screen.watch": { level: live ? "yes" : "setup", how: ios ? "開始螢幕廣播後去看；回到餘溫時 TA 看一眼妳回來之前的畫面" : "開始讓 TA 看之後，一起看時 TA 開口前會看一眼畫面，用小泡泡跟妳說；「陪我做事」可以設定隔幾分鐘看一眼", needs: ios ? ["broadcast"] : ["screenCapture", "notifications"], note: ios ? "餘溫在背景時 iPhone 會暫停它，所以不能定時看" : "排除名單裡的 App（銀行、支付、密碼…）一出現就整個不看" },
+        });
+      },
+      /** 開始／停止（包括從通知、狀態列停止）→ fn({ running }) */
+      onState: function (fn) {
+        var off = null, dead = false;
+        screenSense.load().then(function (S) { if (!dead) off = S.on("state", function (st) { fn({ running: !!(st && st.mode === "live"), starting: !!(st && st.mode === "starting") }); }); }, function () { /* 沒有螢幕感知 */ });
+        return function () { dead = true; if (off) off(); };
+      },
+    };
+
     /* --- 公開介面 --- */
     var M = function (name) { return function (args) { return call(name, args); }; };
     var api = {
@@ -599,6 +698,7 @@
       share: { out: M("share.out"), pending: M("share.pending") },   // pending：App 剛被分享叫起來、頁面還沒載好時先收著的東西
       privacy: privacy,
       native: { plugin: nativePlugin, call: nativeCall, listen: nativeListen },
+      screenSense: screenSense,
       __test: {
         fake: function (on2) { store().fake = !!on2; save(); refresh(); return true; },
         force: function (patch) { forced = patch && typeof patch === "object" ? patch : null; refresh(); return api.info; },
