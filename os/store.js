@@ -411,7 +411,7 @@
     wechat: { n: '微信支付', s: '微信官方付款，付完自動開通', i: 'wx', g: '微' },
     stripe: { n: '信用卡', s: '卡、支付寶、微信支付（Stripe）', i: 'card', g: '卡' },
     tip_alipay: { n: '支付寶打賞', s: '掃營運方的收款碼，確認後開通（通常 24 小時內）', i: 'ali', g: '支' },
-    tip_wechat: { n: '微信支付', s: '掃營運方的固定金額收款碼；付完按「我付好了」，營運方確認後開通', i: 'wx', g: '微' },
+    tip_wechat: { n: '微信支付', s: '掃營運方的收款碼，自己輸入金額、備註填訂單代碼；營運方確認後開通', i: 'wx', g: '微' },
     manual: { n: '先建立訂單', s: '線上付款還沒開放：先拿到訂單代碼', i: 'doc', g: '單' }
   };
   // 支付寶、微信支付的標誌：照營運方提供的商標圖描成向量（白色圖形；底色是外框的品牌色）
@@ -427,7 +427,7 @@
     if (c === 'wechat') return MOBILE && p.wechatH5 ? '跳到微信付款，付完自動開通' : '用微信掃 QR Code，付完自動開通';
     return CH[c].s;
   }
-  function tipOk(kind, sku) { var p = payInfo(); return !!p.tipWechat && (p.tipWechatImg || !p.tipCodes || p.tipCodes.indexOf(kind + ':' + sku) >= 0); }
+  function tipOk(kind, sku) { var p = payInfo(); return !!p.tipWechat; }   // 個人收款碼不能照商品設定價格：所有商品共用一個，付款人自己輸入金額
   function channels(kind, sku) {
     var p = payInfo(), l = [];
     if (kind !== 'coins' && kind !== 'bundle') l.push('coins');
@@ -463,7 +463,7 @@
       }).join('') + '</div>' +
       '<button type="button" class="st-btn pri" id="stpaybtn" data-s="pay">' + esc(payLabel(def, pr, cost)) + '</button>' +
       (list.indexOf('coins') >= 0 && !can('coins') ? '<button type="button" class="st-btn" data-s="tab" data-t="topup">虹幣不夠，去充值</button>' : '') +
-      (list.length === 1 && list[0] === 'coins' ? '<p class="st-note">這個方案目前只能用虹幣開通（微信收款碼只有固定金額的那幾個）。先充值虹幣，再回來開通。</p>' : '') +
+      (list.length === 1 && list[0] === 'coins' ? '<p class="st-note">這個方案目前只能用虹幣開通。先充值虹幣，再回來開通。</p>' : '') +
       '<button type="button" class="st-btn" data-s="close">先不要</button>' +
       '<p class="st-note">未成年人請在監護人同意下購買。' + (list.indexOf('tip_alipay') >= 0 || list.indexOf('tip_wechat') >= 0 ? '微信收款碼是營運方的個人收款碼：付完要營運方核對到款項才會開通，不會自動到帳。' : '') + '</p>', '確認購買');
   }
@@ -562,15 +562,15 @@
       return OF.cancel(code).catch(function () {}).then(then);
     });
   }
-  // 營運方的微信個人收款碼（金額已經固定）：付完按「我付好了」，營運方在後台核對後開通——不是自動到帳
+  // 營運方的微信個人收款碼（不能預設金額）：付款人自己輸入金額、備註填訂單代碼；付完按「我付好了」，營運方在後台核對後開通——不是自動到帳
   function codeSheet(o, payload) {
     var c = esc(o.code), m = QRM.wechat;
     openSheet('<div class="st-grab"></div>' +
       '<div class="st-qhead">' + chip(m) + '<div><h2>微信掃碼付款</h2><p class="sub">' + esc(o.title) + '</p></div><span class="st-official manual">人工確認</span></div>' +
       '<div class="st-scan wx" id="stscan" data-k="wait"><div class="st-qrwrap">' + qrImg(payload, 196, PAYMARK.wx) + '</div>' +
-        '<div class="st-scanamt"><small>請付</small><b class="num">¥' + Number(o.amount).toFixed(2) + '</b></div>' +
-        '<div class="st-scanmeta"><span>訂單 ' + c + '</span><span>金額已固定</span></div></div>' +
-      '<ol class="st-rules"><li>用微信「掃一掃」掃上面的碼' + (MOBILE ? '（這支手機：長按 QR Code 存圖，再在掃一掃右上角選相簿）' : '') + '，金額已經固定好了。</li><li>付款頁如果有「添加備註」，填 <b>' + c + '</b>（方便對帳，可以不填）。</li><li>付完按「我付好了」，營運方核對到款項就開通（通常幾分鐘內，最晚 24 小時）。</li></ol>' +
+        '<div class="st-scanamt"><small>掃碼後輸入（要一模一樣）</small><b class="num">¥' + Number(o.amount).toFixed(2) + '</b></div>' +
+        '<div class="st-scanmeta"><span>訂單 ' + c + '</span><span>金額自己輸入</span></div></div>' +
+      '<ol class="st-rules"><li>用微信「掃一掃」掃上面的碼' + (MOBILE ? '（這支手機：長按 QR Code 存圖，再在掃一掃右上角選相簿）' : '') + '。</li><li>金額輸入 <b>¥' + Number(o.amount).toFixed(2) + '</b>，要一模一樣。</li><li>按「添加備註」填 <b>' + c + '</b>（營運方靠這個代碼對帳，請一定要填）<button type="button" class="st-mini" data-s="copy" data-v="' + c + '">複製</button></li><li>付完按「我付好了」，營運方核對到款項就開通（通常幾分鐘內，最晚 24 小時）。</li></ol>' +
       '<label class="st-field"><span>付款的微信暱稱或付款時間（選填，方便對帳）</span><input id="stpayer" maxlength="40" autocomplete="off" placeholder="例如：小晴、23:45"></label>' +
       '<button type="button" class="st-btn pri wxg" data-s="claim" data-v="' + c + '">我付好了</button>' +
       '<button type="button" class="st-btn" data-s="cancel" data-v="' + c + '">還沒付，取消這筆</button>' +

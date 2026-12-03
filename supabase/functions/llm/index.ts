@@ -15,7 +15,8 @@
 //   WARMTH_MAX_TOKENS    選填：每次回覆最多幾個 token（預設 1200，防止被拿去寫長文）；選了「聊天長度」的聊天照長度另外算（最多 WARMTH_MAX_TOKENS_LONG，預設 8000）
 //   WARMTH_WELCOME       選填：初見新人禮（贈送虹幣，預設 3000，在錢包按「領取」；0＝不送）
 //   WARMTH_FIRST_DOUBLE  選填：首充雙倍——tier（預設：每個充值檔位第一次）｜once（帳號第一次充值）｜off
-//   WARMTH_TIP_CODES     選填：off＝不用程式裡的微信個人收款碼（TIP_CODES，固定金額、人工確認）
+//   WARMTH_TIP_CODES     選填：off＝不用程式裡的微信個人收款碼（TIP_WECHAT_CODE，付款人自己輸入金額、人工確認）
+//   WARMTH_TIP_WECHAT_CODE 選填：換一個微信收款碼內容（wxp://…）；營運後台上傳的收款碼圖片優先
 //   WARMTH_ADMIN_TOKEN   選填：管理員代碼（24 字以上）。有設定才開放 /admin/*（手動開通會員、完成訂單）
 //   WARMTH_PAY_NOTE      選填：付款方式說明（付款管道接上之前，顯示在訂單畫面，例如「加客服微信 xxx，備註訂單代碼」）
 //   WARMTH_PER_MIN       選填：每個帳號每分鐘最多幾次請求（預設 20，防止程式迴圈把額度一次打光）
@@ -61,7 +62,7 @@
 //   POST /llm/admin/fulfill           { code }  把訂單標成已付款並開通                        標頭 x-admin-token
 //   POST /llm/order/claim             { code, payer } 打賞付完了（等營運方確認）
 //   POST /llm/order/check             { code } 問支付寶／微信這筆付了沒（付了就開通）
-//   GET  /llm/pay/tip                 打賞收款碼圖片、微信固定金額收款碼
+//   GET  /llm/pay/tip                 打賞收款碼圖片、微信收款碼內容
 //   GET  /llm/notices                 官方公告（公開）；營運後台 GET／POST /llm/admin/notices { list }
 //   POST /llm/pay/alipay/notify       支付寶非同步通知（驗簽章）
 //   POST /llm/pay/wechat/notify       微信支付通知（驗簽章、解密）
@@ -102,24 +103,11 @@ export const PACKS = ([[6, 0, false], [30, 0, true], [68, 5, true], [98, 6, true
   .map(([cny, pct, first]) => ({ sku: "c" + cny, cny, coins: cny * RATE, pct, bonus: Math.round(cny * RATE * pct / 100), first }));
 const PACK = Object.fromEntries(PACKS.map((p) => [p.sku, p]));
 
-// 營運方的微信個人收款碼（固定金額）：「種類:商品」→ 收款碼內容（wxp://…，商城畫成 QR Code）。
-// 個人收款碼付完，微信不會通知系統：使用者按「我付好了」後，要營運方在後台核對微信收款紀錄、按「確認收款」才開通。
-// 沒有對應收款碼的（¥328、季費、年費、素材）可以用虹幣買，或等官方付款開放。WARMTH_TIP_CODES=off 可以整個關掉。
-export const TIP_CODES: Record<string, string> = {
-  "coins:c6": "wxp://f2f1RKLi7ENv7PrR4vjFL-FiSfpJZJuMHqXkYPfp_ocnIzEeT01Q-n3iOCduJBsibZYx",
-  "coins:c30": "wxp://f2f1LLi5Q3JkxYfmZv7VtmElTZXaKhm-sh6NL4eEGW8r6R85BtNTmmD5SZdmZF--nGN9",
-  "coins:c68": "wxp://f2f136wFXTj-1E1HOX-cpT6uG0yr7YRaSwq4vgA72YYPsORocEggR5T09q2Pymm61k8U",
-  "coins:c98": "wxp://f2f1FRd1StjtBiGHHZQKHEiaaocFbqAIuaFNrmGLS2pNixKryIfd2Y5tjfRzp4D80II-",
-  "coins:c128": "wxp://f2f1cyH3MeWbxpXDMFIf6ZZOXZn8rjWyqea_gnR9jdA_t_wlSTTxRPI-z6jPczlk4SE_",
-  "coins:c198": "wxp://f2f15jSQ3Asz5yV4KutGE8PWQgAmTAXeq_uLJhrXhYZDZCghR55ywHrMOGQLMf9BUGSC",
-  "coins:c648": "wxp://f2f1fVvKTppX75LOxcq6PwJclHfoK642FNICYzssevtJoCGXK4w71F-AEe3BnG93Fz_9",
-  "bundle:starter": "wxp://f2f1bziF3h8dmr2EzkrnhocvhJ6cD4B7OQZyLOSuQjgXujxHlgLvgH9v_2Oc1-ddoTt4",
-  "member:lite:month": "wxp://f2f1HUCE0n1v7MbE5TUaxiPt21TAkUsJQQx9aWBe6YMHnqRGeZEWL27grp-KcnDZD042",
-  "member:plus:month": "wxp://f2f1sBscl0tcVLCLZ6YEcIQomhLMfRcoRqKWaEi9KVUON8qMkVev8r1As4jc7koU-TRY",
-  "member:premium:month": "wxp://f2f1Z_UcEUP3fZGkxDeliT8l8gt_49iarzb-xQAU_hUNKxPNQSyeftnnOIsMMsmtLAUU",
-  "member:pro:month": "wxp://f2f1bLT17S1aUqumhPvNu8ClYxyFF_fiuyrfFUcs02UbAKFG2EM6tGIg9eaBPaC-F_jV",
-  "member:infinity:month": "wxp://f2f1IsSA_hfF16UBHdEYa-SI_3pZbf2otDMdyijqODnqpYLOSDrRuy5VaycmDfGIk_uE"
-};
+// 營運方的微信個人收款碼：個人收款碼不能照商品各自設定價格，所以全部商品共用這一個，
+// 付款人掃碼後自己輸入金額、備註填訂單代碼。付完微信不會通知系統：使用者按「我付好了」後，
+// 要營運方在後台核對微信收款紀錄（金額＋備註）、按「確認收款」才開通。
+// 營運後台「收款碼」分頁上傳的微信收款碼圖片優先；WARMTH_TIP_WECHAT_CODE 可以換內容；WARMTH_TIP_CODES=off 整個關掉。
+export const TIP_WECHAT_CODE = "wxp://f2f1RKLi7ENv7PrR4vjFL-FiSfpJZJuMHqXkYPfp_ocnIzEeT01Q-n3iOCduJBsibZYx";
 // 禮包：每個帳號只能買一次。coins＝充值虹幣；vouchers＝聊天主題兌換券（任選付費主題）；items＝一起解鎖的素材
 export const BUNDLES: Record<string, { title: string; price: number; coins: number; vouchers: number; items: string[]; desc: string }> = {
   starter: { title: "餘溫新手禮包", price: 12, coins: 5000, vouchers: 3, items: ["frame-halo", "frame-stardust", "widget-aurora"], desc: "5,000 虹幣＋聊天主題 ×3（任選）＋動態頭像框 ×2＋Widget 套裝 ×1" },
@@ -572,10 +560,11 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   // 會員卡上的編號：從帳號算出來的 8 位數，同一個人永遠一樣
   function memberNo(uid: string) { let h = 2166136261; for (const c of uid) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return String(h % 100000000).padStart(8, "0"); }
   const CHANNELS = ["alipay", "wechat", "stripe", "tip_alipay", "tip_wechat", "manual"] as const;
-  const tipCodesOn = () => get("WARMTH_TIP_CODES").toLowerCase() !== "off" && Object.keys(TIP_CODES).length > 0;
+  const tipWxCode = () => get("WARMTH_TIP_CODES").toLowerCase() === "off" ? "" : (get("WARMTH_TIP_WECHAT_CODE") || TIP_WECHAT_CODE);
+  const tipCodesOn = () => !!tipWxCode();
   async function payInfo() {
     const t = await tipConf().catch(() => null);
-    return { alipay: aliOn(), alipayQR: aliOn() && (get("ALIPAY_MODE") || "auto").toLowerCase() !== "page", wechat: wxOn(), wechatH5: wxOn() && get("WECHAT_H5") === "1", stripe: stripeOn(), tipAlipay: !!(t && t.alipay), tipWechat: !!(t && t.wechat) || tipCodesOn(), tipWechatImg: !!(t && t.wechat), tipCodes: tipCodesOn() ? Object.keys(TIP_CODES) : [], tipName: (t && t.name) || "", note: get("WARMTH_PAY_NOTE") || "" };
+    return { alipay: aliOn(), alipayQR: aliOn() && (get("ALIPAY_MODE") || "auto").toLowerCase() !== "page", wechat: wxOn(), wechatH5: wxOn() && get("WECHAT_H5") === "1", stripe: stripeOn(), tipAlipay: !!(t && t.alipay), tipWechat: !!(t && t.wechat) || tipCodesOn(), tipWechatImg: !!(t && t.wechat), tipName: (t && t.name) || "", note: get("WARMTH_PAY_NOTE") || "" };
   }
   function clientIp(req: Request) { return (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || ""; }
   async function order(req: Request, who: { uid: string }) {
@@ -590,8 +579,6 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     if (!open) return json(req, 400, { error: "這種付款方式現在沒有開放" });
     const pr = await priceOf(kind, sku, who.uid);
     if ("error" in pr) return json(req, pr.status, { error: pr.error });
-    if (ch === "tip_wechat" && !(await tipConf().catch(() => null) || {}).wechat && !(tipCodesOn() && TIP_CODES[kind + ":" + sku]))
-      return json(req, 400, { error: "這個商品還沒有微信收款碼：可以先充值虹幣，再用虹幣開通" });
     const pend = await db("warmth_orders?user_id=eq." + who.uid + "&status=eq.pending&select=id");
     if (pend && pend.length >= 8) return json(req, 429, { error: "還有很多筆訂單等待付款，先付款或取消幾筆再下單" });
     const block = await capBlock(who.uid, pr.amount);
@@ -604,7 +591,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (ch === "stripe") pay.url = await stripeCheckout({ code: o.code, title: pr.title, amount: pr.amount });
       else if (ch === "alipay") Object.assign(pay, await alipayStart({ code: o.code, title: pr.title, amount: pr.amount }, mobile));
       else if (ch === "wechat") Object.assign(pay, await wechatStart({ code: o.code, title: pr.title, amount: pr.amount }, mobile && info.wechatH5 ? (clientIp(req) || "127.0.0.1") : null));
-      else if (ch.startsWith("tip_")) { pay.tip = ch.slice(4); pay.name = info.tipName; if (ch === "tip_wechat" && tipCodesOn() && TIP_CODES[kind + ":" + sku]) pay.code = TIP_CODES[kind + ":" + sku]; }
+      else if (ch.startsWith("tip_")) { pay.tip = ch.slice(4); pay.name = info.tipName; if (ch === "tip_wechat" && !info.tipWechatImg && tipCodesOn()) pay.code = tipWxCode(); }
     } catch (e: any) {
       console.error("[llm] 付款頁面：", ch, e && e.message);
       await db("warmth_orders?code=eq." + o.code, { method: "PATCH", body: JSON.stringify({ status: "cancelled", note: "付款頁面建立失敗" }) }).catch(() => null);
@@ -1113,7 +1100,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (req.method === "POST" && path === "/pay/alipay/notify") return await alipayNotify(req);
       if (req.method === "POST" && path === "/pay/wechat/notify") return await wechatNotify(req);
       if (req.method === "GET" && path === "/notices") return json(req, 200, { list: await noticesPublic().catch(() => []) }, { "Cache-Control": "public, max-age=60" });
-      if (req.method === "GET" && path === "/pay/tip") { const t = await tipConf().catch(() => null); return json(req, 200, { alipay: t && t.alipay || null, wechat: t && t.wechat || null, name: t && t.name || "", codes: { wechat: tipCodesOn() ? TIP_CODES : {} } }, { "Cache-Control": "public, max-age=300" }); }
+      if (req.method === "GET" && path === "/pay/tip") { const t = await tipConf().catch(() => null); return json(req, 200, { alipay: t && t.alipay || null, wechat: t && t.wechat || null, name: t && t.name || "", wechatCode: t && t.wechat ? null : tipWxCode() || null }, { "Cache-Control": "public, max-age=300" }); }
       if (path.startsWith("/admin/")) {
         if (!admin(req)) return json(req, 403, { error: "管理員代碼不對" });
         return await adminRoute(req, path);
