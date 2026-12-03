@@ -24,7 +24,7 @@
     spring: { name: '春', trees: ['#A9BE9C', '#B6C8A6', '#9DB394'], blossom: '#E3C4CC', blossomRate: 0.16, bare: 0, petal: '#EFD6DC' },
     summer: { name: '夏', trees: ['#8FA888', '#9BB092', '#86A081'], blossom: null, blossomRate: 0, bare: 0, petal: null },
     autumn: { name: '秋', trees: ['#C9B37E', '#C2A777', '#B7AE85'], blossom: '#C59A7A', blossomRate: 0.22, bare: 0.05, petal: '#D1B273' },
-    winter: { name: '冬', trees: ['#B4AE9A', '#A9A897', '#BAB29C'], blossom: null, blossomRate: 0, bare: 0.32, petal: '#C9B98C' }
+    winter: { name: '冬', trees: ['#B4AE9A', '#97A892', '#A3AE98'], blossom: null, blossomRate: 0, bare: 0.28, petal: '#C9B98C' }
   };
 
   var L = function (v, cls, name) { return { v: v, cls: cls, name: name || '' }; };
@@ -199,7 +199,7 @@
       { id: 'lujiagreen', n: '陸家嘴中心綠地', k: 'park', zone: 'lujiagreen', tags: ['walk', 'quiet'], desc: '高樓圍著的一塊草地。' },
       { id: 'pudongprom', n: '濱江大道', k: 'view', zone: 'pudongprom', look: 'customs', spots: [[604, -300], [604, -160], [604, -20], [604, 120], [604, 260]], tags: ['view', 'walk'], desc: '從東岸回望外灘的萬國建築。' },
       { id: 'aquarium', n: '海洋水族館', k: 'aquarium', zone: 'aquarium', h: [9, 18], c: 160, tags: ['cute', 'quiet'], desc: '海底隧道與水母牆。' },
-      { id: 'themepark', n: '雲雀樂園', k: 'themepark', zone: 'themepark', h: [9.5, 21], c: 120, tags: ['cute', 'thrill'], desc: '湖邊的小樂園，摩天輪轉一圈二十分鐘。' },
+      { id: 'themepark', n: '雲雀樂園', k: 'themepark', zone: 'themepark', h: [9.5, 21], c: 120, tags: ['cute', 'thrill'], desc: '湖心島上有一座雲雀堡的童話樂園：商店街、旋轉木馬、摩天輪，晚上八點城堡後面放煙火。' },
       { id: 'century', n: '世紀綠洲公園', k: 'park', zone: 'century', h: [6, 21], tags: ['walk', 'quiet'], desc: '浦東的大湖與草坪。' },
       { id: 'cruise', n: '十六鋪碼頭・浦江夜遊', short: '浦江夜遊', k: 'cruise', lp: [290, 520], h: [18, 21.5], c: 120, tags: ['view'], desc: '入夜後沿江繞一圈的遊船。' },
       { id: 'pierW', n: '金陵東路渡口', k: 'pier', lp: [297, 150], desc: '過江輪渡，一趟兩塊錢。' },
