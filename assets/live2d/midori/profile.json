@@ -30,6 +30,20 @@
 			"exp": "outfit"
 		}
 	],
+	"hidden": [
+		{
+			"k": "bear",
+			"n": "天使小熊",
+			"hide": [
+				{
+					"Id": "Paramcloth8",
+					"Value": 1
+				}
+			],
+			"chance": 0.01,
+			"line": "……欸。牠今天自己飄出來了。\n平常我不給人看的，所以——算你運氣好吧。"
+		}
+	],
 	"groups": [
 		{
 			"k": "day",

@@ -152,6 +152,8 @@
   **換衣與「變小隻」不走表情管理員**（那邊一次只能有一個），改用 `overlay()` 每一幀蓋參數，所以換表情不會把衣服換回去；
   拿掉時會把碰過的參數還原成模型的預設值。選過的衣服記在 `warmth.stage.fit.<角色 id>`。
   **待機**：`profile.json` 的 `sleep.after` 秒沒人理他就播睡著的動作（模型自己會畫 Z z z），畫面暗下來並出現一句旁白；碰一下、按任何鈕就醒。
+  **彩蛋**：`profile.json` 的 `hidden` 裡的東西平常是藏起來的（每一幀蓋上 `hide` 的參數），每次打開形象頁擲一次骰子，中了（`chance`，齋田綠的天使小熊是 1%）才會出現，TA 會自己提一句。
+  藏的那層用 `lock:` 開頭的 overlay 名字，所以最後才蓋上去，換衣服搶不走它。
   模型資料夾（`assets/live2d/<角色>/`）：`*.model3.json`、`*.moc3`、`*.physics3.json`、`*.cdi3.json`、`tex/`（2048² WebP）、
   `exp/`、`motion/`、`poster.webp`（沒有 WebGL 時顯示的定裝照）、`profile.json`（中文表情分組、換衣、鏡頭、幾句台詞——這個檔是餘溫自己的格式，不是 Live2D 規格）。
 - `Watch.html`＋`watch.js`／`watch.css`：一起看。YouTube（嵌入播放器，用 postMessage 讀播放時間）、bilibili（嵌入，手動「播放中」計時）、直接的影片網址與手機裡的影片（`<video>`，可截圖給 TA 看）；

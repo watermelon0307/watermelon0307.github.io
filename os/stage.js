@@ -20,7 +20,7 @@
   var bodyEl = document.getElementById('sgbody');
   var lineEl = document.getElementById('sgline');
   var toastEl = document.getElementById('sgtoast');
-  var S = { ch: null, stage: null, prof: null, view: null, exp: '', fit: '', lineI: -1, lineT: 0, expCache: {} };
+  var S = { ch: null, stage: null, prof: null, view: null, exp: '', fit: '', egg: '', lineI: -1, lineT: 0, expCache: {} };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   var tmr = 0;
@@ -95,7 +95,8 @@
         bindStage();
         if (S.prof && S.prof.idle) S.view.motion(S.prof.idle, 0, 1);
         restoreFit();
-        say(0);
+        rollEggs();
+        if (!S.egg) say(0);
       });
     }).catch(function (e) { fallback('形象載入失敗（' + (e && e.message ? e.message : '不明原因') + '），先給你一張定裝照。'); });
   }
@@ -147,6 +148,28 @@
     try { k = localStorage.getItem(wearKey()) || ''; } catch (e) { k = ''; }
     if (!outs.some(function (x) { return x.k === k; })) k = outs[0].k;
     wear(k, true);
+  }
+
+  /* ---------- 彩蛋 ----------
+     profile.json 的 hidden：平常把這些東西藏起來（hide 的參數每一幀蓋上去），
+     每次打開形象頁擲一次骰子，中了（chance，預設 1%）才不藏，TA 會自己提一句。
+     蓋參數用 lock: 開頭的名字，這樣換衣服也搶不走。 */
+  function rollEggs() {
+    var list = (S.prof && S.prof.hidden) || [];
+    if (!list.length || !S.view) return;
+    list.forEach(function (h) {
+      var hit = Math.random() < (Number(h.chance) || 0.01);
+      if (hit) { S.egg = h.k; setTimeout(function () { show(h.line, 9000); }, 1400); }
+      else S.view.overlay('lock:' + h.k, h.hide || null);
+    });
+  }
+  // 直接把某個彩蛋叫出來（測試和之後的「解鎖」用）
+  function egg(k, on) {
+    var h = ((S.prof && S.prof.hidden) || []).filter(function (x) { return x.k === k; })[0];
+    if (!h || !S.view) return false;
+    if (on === false) { S.view.overlay('lock:' + h.k, h.hide || null); S.egg = ''; return true; }
+    S.view.overlay('lock:' + h.k, null); S.egg = h.k; show(h.line, 9000);
+    return true;
   }
 
   function buildPanel(flat) {
@@ -300,8 +323,10 @@
     get char() { return S.ch; },
     get profile() { return S.prof; },
     get view() { return S.view; },
+    get egg() { return S.egg; },
     wear: wear,
-    say: say
+    say: say,
+    showEgg: egg
   };
   start();
 })();

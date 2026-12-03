@@ -126,15 +126,17 @@
       return true;
     }
     // 每一幀：先把碰過的參數放回預設，再蓋上現在生效的那幾組
+    // 名稱以 lock: 開頭的最後才蓋，誰都搶不走（藏起來的彩蛋用這個）
     function applyOverlays() {
       if (!model) return;
-      var core = model.internalModel.coreModel, id;
+      var core = model.internalModel.coreModel, id, k;
       for (id in touched) { try { core.setParameterValueById(id, touched[id]); } catch (e) { /* 沒這個參數就跳過 */ } }
-      for (var k in overlays) {
-        var list = overlays[k];
-        for (var i = 0; i < list.length; i++) {
-          try { core.setParameterValueById(list[i].Id, list[i].Value); } catch (e) { /* 同上 */ }
-        }
+      for (k in overlays) if (k.slice(0, 5) !== 'lock:') put(core, overlays[k]);
+      for (k in overlays) if (k.slice(0, 5) === 'lock:') put(core, overlays[k]);
+    }
+    function put(core, list) {
+      for (var i = 0; i < list.length; i++) {
+        try { core.setParameterValueById(list[i].Id, list[i].Value); } catch (e) { /* 沒這個參數就跳過 */ }
       }
     }
 
