@@ -677,7 +677,7 @@ body{margin:0}
 
     <!-- friend groups (top; the chip row sticks under the top bar) -->
     <sc-if value="{{isTime}}" hint-placeholder-val="{{true}}">
-      <div class="lab" style="display: flex; align-items: center">好友分組<span style="flex: 1"></span><button sc-camel-on-click="{{gMan}}" style="font-size: 11px; letter-spacing: .04em; color: var(--acc)">管理</button></div>
+      <div class="lab" style="display: flex; align-items: center">好友分組<span style="flex: 1"></span><button class="yw-hit" sc-camel-on-click="{{gMan}}" style="font-size: 11px; letter-spacing: .04em; color: var(--acc)">管理</button></div>
     </sc-if>
     <div id="mgbar" class="{{gbarCls}}">
       <div class="gch ns"><sc-for list="{{gchips}}" as="g" hint-placeholder-count="5"><button class="chip" aria-pressed="{{g.on}}" sc-camel-on-click="{{g.go}}" sc-camel-on-pointer-down="{{g.lp}}" sc-camel-on-pointer-up="{{g.lpE}}" sc-camel-on-pointer-leave="{{g.lpE}}"><svg width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{g.ic}}"></path></svg>{{g.n}}<sc-if value="{{g.hasNw}}" hint-placeholder-val="{{false}}"><span class="nw">{{g.nw}}</span></sc-if></button></sc-for><button class="chip" sc-camel-on-click="{{gAdd}}" aria-label="建立自訂分組"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 5v14M5 12h14"></path></svg></button></div>
@@ -685,7 +685,7 @@ body{margin:0}
 
     <!-- group browsing mode: list at the top -->
     <sc-if value="{{isGroup}}" hint-placeholder-val="{{false}}">
-      <div class="lab" style="display: flex; align-items: center">好友分組 · 點擊展開，長按編輯，左滑管理<span style="flex: 1"></span><button sc-camel-on-click="{{gMan}}" style="font-size: 11px; letter-spacing: .04em; color: var(--acc)">排序</button></div>
+      <div class="lab" style="display: flex; align-items: center">好友分組 · 點擊展開，長按編輯，左滑管理<span style="flex: 1"></span><button class="yw-hit" sc-camel-on-click="{{gMan}}" style="font-size: 11px; letter-spacing: .04em; color: var(--acc)">排序</button></div>
       <sc-for list="{{glist}}" as="g" hint-placeholder-count="4">
         <div class="gbox gl" style="{{g.tint}}">
           <sc-if value="{{g.sw}}" hint-placeholder-val="{{false}}"><div class="gacts"><button sc-camel-on-click="{{g.aMute}}">{{g.muteT}}</button><button sc-camel-on-click="{{g.aHide}}">隱藏</button><button class="d" sc-camel-on-click="{{g.aMan}}">管理</button></div></sc-if>

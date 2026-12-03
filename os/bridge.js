@@ -12,6 +12,13 @@
   try { if (localStorage.getItem('warmth.lang') === 'zh-Hans' && !window.YWHans) { var hs = document.createElement('script'); hs.src = new URL('../yw-hans.js', script && script.src ? script.src : location.href).href; (document.head || document.documentElement).appendChild(hs); } } catch (e) { /* 略過 */ }
   var PAGE = (script && script.getAttribute('data-page')) || (location.pathname.split('/').pop() || '').replace(/\.dc\.html$|\.html$/, '');
   var DESIGN_W = 390, DESIGN_H = 844, MIN_H = 640;
+  // 手機上太小、不好按的連結：用看不見的延伸範圍把可按區域放大（外觀不變）
+  try {
+    var hit = document.createElement('style');
+    hit.textContent = 'a.os[aria-label],a[aria-label="回到主畫面"]:not(.gls),.yw-hit{position:relative}' +
+      'a.os[aria-label]::after,a[aria-label="回到主畫面"]:not(.gls)::after,.yw-hit::after{content:"";position:absolute;inset:-12px -8px}';
+    (document.head || document.documentElement).appendChild(hit);
+  } catch (e) { /* 略過 */ }
   // 錯誤回報的診斷資訊：這一頁的程式錯誤也記到外殼（yw-diag.js），使用者回報時才會附上
   (function () {
     function diag() { try { return window.top !== window && window.top.YWDiag ? window.top.YWDiag : null; } catch (e) { return null; } }
