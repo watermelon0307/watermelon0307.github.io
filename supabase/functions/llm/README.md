@@ -49,7 +49,7 @@ npx supabase functions deploy llm --project-ref lsgxrixqabdtlabjqyuz --no-verify
 | `WARMTH_WELCOME` |  | 初見新人禮（贈送虹幣，預設 3000；0＝不送） |
 | `WARMTH_FIRST_DOUBLE` |  | 首充雙倍：`tier`（預設，每個檔位第一次）／`once`／`off` |
 | `WARMTH_TIP_CODES` |  | `off`＝不用程式裡的微信個人收款碼 |
-| `WARMTH_TIP_WECHAT_CODE` |  | 換微信收款碼內容（`wxp://…`）；營運後台上傳的圖片優先 |
+| `WARMTH_TIP_WECHAT_CODE` |  | 換微信收款碼內容（掃碼得到的網址）；營運後台上傳的圖片優先 |
 
 設好不用重新部署。用瀏覽器打開 <https://lsgxrixqabdtlabjqyuz.supabase.co/functions/v1/llm>：看到 `"ready":true` 就好了。
 
@@ -120,7 +120,7 @@ npx supabase functions deploy llm --project-ref lsgxrixqabdtlabjqyuz --no-verify
 - 個人收款碼付完，**微信不會通知系統**：使用者按「我付好了」→ 營運後台「待確認」出現這筆 → 你在微信收款紀錄對到**金額和備註裡的訂單代碼**就按「確認收款」，才會開通。建議設 `WARMTH_NOTIFY_URL`，有人付款手機馬上收到通知。
 - 金額不對（少付）或沒有備註對不上的，不要按確認；請使用者到「設定 → 錯誤回報與建議」說明。
 - 因為不用固定金額，所有商品（含 ¥328、季費、年費、素材）都能選微信。
-- 換收款碼：在營運後台「收款碼」分頁上傳微信收款碼圖片（優先用這張），或設 Secret `WARMTH_TIP_WECHAT_CODE`＝收款碼內容（`wxp://…`）；不想用了設 `WARMTH_TIP_CODES` = `off`。有了微信支付商戶號（B）之後，商城會優先顯示官方掃碼（付完自動到帳）。
+- 換收款碼：在營運後台「收款碼」分頁上傳微信收款碼圖片（優先用這張），或設 Secret `WARMTH_TIP_WECHAT_CODE`＝收款碼內容（掃碼得到的網址）；不想用了設 `WARMTH_TIP_CODES` = `off`。有了微信支付商戶號（B）之後，商城會優先顯示官方掃碼（付完自動到帳）。
 
 ## 五、營運後台 /ops/
 

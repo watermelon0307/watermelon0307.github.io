@@ -16,7 +16,7 @@
 //   WARMTH_WELCOME       選填：初見新人禮（贈送虹幣，預設 3000，在錢包按「領取」；0＝不送）
 //   WARMTH_FIRST_DOUBLE  選填：首充雙倍——tier（預設：每個充值檔位第一次）｜once（帳號第一次充值）｜off
 //   WARMTH_TIP_CODES     選填：off＝不用程式裡的微信個人收款碼（TIP_WECHAT_CODE，付款人自己輸入金額、人工確認）
-//   WARMTH_TIP_WECHAT_CODE 選填：換一個微信收款碼內容（wxp://…）；營運後台上傳的收款碼圖片優先
+//   WARMTH_TIP_WECHAT_CODE 選填：換一個微信收款碼內容（掃收款碼得到的網址）；營運後台上傳的收款碼圖片優先
 //   WARMTH_ADMIN_TOKEN   選填：管理員代碼（24 字以上）。有設定才開放 /admin/*（手動開通會員、完成訂單）
 //   WARMTH_PAY_NOTE      選填：付款方式說明（付款管道接上之前，顯示在訂單畫面，例如「加客服微信 xxx，備註訂單代碼」）
 //   WARMTH_PER_MIN       選填：每個帳號每分鐘最多幾次請求（預設 20，防止程式迴圈把額度一次打光）
@@ -107,7 +107,8 @@ const PACK = Object.fromEntries(PACKS.map((p) => [p.sku, p]));
 // 付款人掃碼後自己輸入金額、備註填訂單代碼。付完微信不會通知系統：使用者按「我付好了」後，
 // 要營運方在後台核對微信收款紀錄（金額＋備註）、按「確認收款」才開通。
 // 營運後台「收款碼」分頁上傳的微信收款碼圖片優先；WARMTH_TIP_WECHAT_CODE 可以換內容；WARMTH_TIP_CODES=off 整個關掉。
-export const TIP_WECHAT_CODE = "wxp://f2f1RKLi7ENv7PrR4vjFL-FiSfpJZJuMHqXkYPfp_ocnIzEeT01Q-n3iOCduJBsibZYx";
+// 營運方提供的「余温app」微信經營收款碼（2026-12 換上）
+export const TIP_WECHAT_CODE = "https://payapp.wechatpay.cn/sjt/qr/AQHgxNOEsxnJNl_lSYS_UfIJ";
 // 禮包：每個帳號只能買一次。coins＝充值虹幣；vouchers＝聊天主題兌換券（任選付費主題）；items＝一起解鎖的素材
 export const BUNDLES: Record<string, { title: string; price: number; coins: number; vouchers: number; items: string[]; desc: string }> = {
   starter: { title: "餘溫新手禮包", price: 12, coins: 5000, vouchers: 3, items: ["frame-halo", "frame-stardust", "widget-aurora"], desc: "5,000 虹幣＋聊天主題 ×3（任選）＋動態頭像框 ×2＋Widget 套裝 ×1" },
