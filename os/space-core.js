@@ -298,6 +298,7 @@ function activate(f) {
     if (token !== actToken) return;
     if (r === false) return;
     if (f.app && f.app.href) { pendingOpen = setTimeout(() => { pendingOpen = 0; openApp(f); setTimeout(restore, 900); }, f.app.delay == null ? 380 : f.app.delay); }
+    else if (f.app && f.app.soon) { say((f.app.label || f.name) + '・準備中（長按可看說明）', 2200); setTimeout(restore, 2400); }   // 不跳說明卡蓋住家具的動畫
     else if (f.app) { openApp(f, restore); }
     else restore();
   }).catch((er) => console.warn('[space] act', f.id, er));
