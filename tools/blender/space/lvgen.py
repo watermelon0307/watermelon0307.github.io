@@ -333,12 +333,12 @@ def cellar_wall(axis, sign):
 def arches_back():
     """後牆三個拱龕（巧克力酒窖、古董室）：拱形的框，裡面深一點的顏色。"""
     ps = []
-    for x in (-2.2, 0.0, 2.2):
-        o = rarch(x, 1.5, 0.0, 1.75, 0.75)
+    for x in th('c_arch_x', (-1.45, 0.0, 1.45)):
+        o = rarch(x, 1.25, 0.0, 1.95, 0.62)
         fr = B.molding('afr', o, [(-0.08, -0.06), (0.08, -0.06), (0.08, 0.06), (-0.08, 0.06)], z=0.0, material=th('c_trim', th('c_beam')), closed=False)
         B.move(fr, rot_deg=(90, 0, 0), loc=(0, CD - 0.02, 0))
         ps.append(fr)
-        bk = B.extrude_outline('aback', rarch(x, 1.44, 0.0, 1.75, 0.72), 0.02, th('c_alcove', th('c_wain')))
+        bk = B.extrude_outline('aback', rarch(x, 1.19, 0.0, 1.95, 0.6), 0.02, th('c_alcove', th('c_wain')))
         B.move(bk, loc=(0, CD - 0.035, 0))
         ps.append(bk)
     return ps

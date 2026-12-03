@@ -57,6 +57,8 @@ export function emitter(env, parent, at, o = {}) {
   const mat = new T.PointsMaterial({ map: spriteTex(T, o.tex || 'bubble'), color: o.color || '#ffffff', size: o.size || 0.06, transparent: true, depthWrite: false, sizeAttenuation: true, opacity: o.opacity == null ? 0.9 : o.opacity });
   if (o.blend === 'add') mat.blending = T.AdditiveBlending;
   const pts = new T.Points(geo, mat);
+  // 還沒生出來的粒子停在 y＝-999：給一個空的包圍盒，才不會把家具的範圍（鏡頭對焦、標籤、碰撞）撐到地底下
+  geo.boundingBox = new T.Box3(); pts.raycast = () => {};
   pts.frustumCulled = false; pts.userData.noPick = true; pts.userData.noSnap = true; pts.position.set(at[0], at[1], at[2]); parent.add(pts);
   let acc = 0, k = 0; const H = o.h || 2.4, rate = o.rate == null ? 2.5 : o.rate, sp = o.spread || 0.12, v0 = o.speed || [0.35, 0.7], dn = o.fall ? -1 : 1, wob = o.wob == null ? 0.04 : o.wob;
   const spawn = () => { const s = st[k++ % N]; s.y = 0; s.v = v0[0] + Math.random() * (v0[1] - v0[0]); s.x = (Math.random() - 0.5) * sp; s.z = (Math.random() - 0.5) * sp; };

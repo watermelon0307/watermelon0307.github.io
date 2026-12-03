@@ -185,6 +185,8 @@ export default {
   id: 'valentine', zh: '巧克力信屋', en: 'CHOCOLATE LETTERS', ambLabel: '信屋環境音', ambSub: '巧克力冒泡、午後的風與音樂盒', audioTheme: 'valentine',
   palette: { bg: '#120908', night: '#120908', ac: '255,184,196', g1: '90,44,40', g2: '30,14,12', rain: '#f4d4dc', snow: '#fff4f4' },
   env: 'warm-room', exposure: 1.2, dir: 'chocolate', matTable: CFG.mats, canon: CFG.canon, layoutV: 2,
+  levels: () => import('./space-lv-chocolate.js'),     // 信件閣樓、可可酒窖、糖果花園露台（第三輪）
+  house: { sky: { day: ['#f2a8bc', '#fbd4d4', '#fff0e4'], night: ['#140818', '#2e1430', '#0e0610'] }, fillSky: '#ffe4ec', fillGround: '#8a5a4a', bg: '#f6d4d8', bgN: '#0e0610', fog: '#f6d4d8', fogN: '#160a14', mote: '#ffd6e0', az: -28, pol: 62 },
   shake: { say: '搖出了幾顆巧克力球', make: (W, T) => new T.Mesh(new T.SphereGeometry(0.07, 16, 12), W.mat.lacquer({ color: '#4a2412' })) },
   camera: {
     fov: 44, minDist: 6.5, maxDist: 40, homeDist: 27,
