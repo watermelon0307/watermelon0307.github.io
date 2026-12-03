@@ -8,8 +8,13 @@
    離開畫面時模擬不佔用裝置：回來時才把這段時間一次算完（wander-sim.js 的 catchUp），不播動畫。 */
 (function () {
   'use strict';
-  var W = window.WOS || null, D = window.WanderData, TX = window.WanderText, City = window.WanderCity, Sim = window.WanderSim;
-  var LS = 'warmth.wander.v1', LSS = 'warmth.wander.shots', root = document.getElementById('wd');
+  var W = window.WOS || null, D = window.WanderData, City = window.WanderCity, Sim = window.WanderSim;
+  /* 目前在哪座城市：記在 localStorage（warmth.wander.city）。每座城市是各自獨立的一趟旅行，存檔分開放；
+     上海沿用原本的 key（舊存檔不用搬），其他城市是 warmth.wander.v1.<城市 id>。換城市＝存檔、改這個 key、重新載入這一頁 */
+  var CKEY = 'warmth.wander.city', LSC = 'warmth.wander.crew', cityId = 'shanghai';
+  try { var c0 = localStorage.getItem(CKEY); if (c0 && D.cities[c0]) cityId = c0; } catch (e) { /* 略過 */ }
+  var CDEF = D.cities[cityId], TX = window.WanderText.forCity ? window.WanderText.forCity(cityId) : window.WanderText;
+  var LS = cityId === 'shanghai' ? 'warmth.wander.v1' : 'warmth.wander.v1.' + cityId, LSS = 'warmth.wander.shots', root = document.getElementById('wd');
   var city = null, cityDetail = 1, sim = null, S = null, V = null, lastReal = Date.now(), frameN = 0, hudT = 0, tickSig = '', marks = {}, labels = [], evDots = [], photoCache = {}, photoQ = [], shots = [];
   var ui = { sel: null, mode: 'follow', speed: 4, paused: false, tab: null, sub: 'album', day: 0, who: null, replay: null, wx: 'auto', season: 'auto', offline: 'real',
     layers: { buildings: true, avatars: true, trails: true, names: true, transit: false, shops: true, weather: true, history: false, crowd: true } };
@@ -56,7 +61,7 @@
 
   // ---------- 存檔 ----------
   /* at＝模擬最後一次真的有在走的時刻（不是存檔當下）：畫面被外殼收到背景時計時器還會跑，但旅行沒有在走，回來要從那一刻補算 */
-  function save() { if (!sim) return; try { localStorage.setItem(LS, JSON.stringify({ v: 1, at: lastReal, ui: { sel: ui.sel, mode: ui.mode, speed: ui.speed, paused: ui.paused, layers: ui.layers, wx: ui.wx, season: ui.season, offline: ui.offline }, S: S })); } catch (e) { /* 空間不夠就算了 */ } }
+  function save() { if (!sim) return; try { localStorage.setItem(LSC, JSON.stringify(S.chars.map(function (c) { return c.id; }))); } catch (e0) { /* 略過 */ } try { localStorage.setItem(LS, JSON.stringify({ v: 1, at: lastReal, ui: { sel: ui.sel, mode: ui.mode, speed: ui.speed, paused: ui.paused, layers: ui.layers, wx: ui.wx, season: ui.season, offline: ui.offline }, S: S })); } catch (e) { /* 空間不夠就算了 */ } }
   function loadSave() { try { var o = JSON.parse(localStorage.getItem(LS) || 'null'); return o && o.v === 1 && o.S ? o : null; } catch (e) { return null; } }
   try { shots = JSON.parse(localStorage.getItem(LSS) || '[]') || []; } catch (e) { shots = []; }
 
@@ -73,7 +78,7 @@
     var sel = {}, ld = $('wd-load'), li = ld && ld.querySelector('i'); list.slice(0, 4).forEach(function (c) { sel[c.id] = 1; });
     if (li) li.textContent = '';   // 選旅伴時城市還沒搭，載入畫面先不說「正在搭」
     function draw() {
-      pop('<h2>誰要一起去旅行<small>WANDER · SHANGHAI</small></h2><p>選一到四位。出發之後你只是看著：他們會自己醒來、吃早餐、分頭去逛、黃昏在江邊會合。</p><div class="wd-crewpick">' +
+      pop('<h2>誰要一起去旅行<small>WANDER · ' + esc(CDEF.en) + '</small></h2><p>選一到四位。出發之後你只是看著：他們會自己醒來、吃早餐、分頭去逛、' + esc(CDEF.meet || '黃昏再會合') + '。</p><div class="wd-crewpick">' +
         list.slice(0, 24).map(function (c) { return '<button type="button" data-id="' + esc(c.id) + '" class="' + (sel[c.id] ? 'on' : '') + '"><span class="av">' + face({ name: c.name, avatar: c.avatar, color: sel[c.id] ? '#CDB58A' : '#9AA4B0' }) + '</span><span>' + esc(c.name) + '</span></button>'; }).join('') +
         '</div><div class="wd-btns"><button class="wd-btn pri" data-go type="button"' + (Object.keys(sel).length ? '' : ' disabled') + '>出發</button></div>', { mid: true, lock: true }, function (b) {
         if (b.dataset.id) { var id = b.dataset.id; if (sel[id]) delete sel[id]; else if (Object.keys(sel).length < 4) sel[id] = 1; else toast('最多四位'); draw(); }
@@ -101,13 +106,13 @@
   }
   function detailOf() { var t = 'high'; try { t = window.Wander3D.W3D.Q.tier; } catch (e) { /* 略過 */ } return t === 'high' ? 1 : t === 'mid' ? 0.5 : 0; }
   function run(chars) {
-    var seasonOpt = boot.saved ? boot.saved.S.season : D.seasonOf(new Date().getMonth(), D.cities.shanghai.lat);
-    cityDetail = detailOf(); city = City.build(D.cities.shanghai, { season: seasonOpt, detail: cityDetail });
+    var seasonOpt = boot.saved ? boot.saved.S.season : D.seasonOf(new Date().getMonth(), CDEF.lat);
+    cityDetail = detailOf(); city = City.build(CDEF, { season: seasonOpt, detail: cityDetail });
     if (boot.saved) { sim = Sim.load(city, boot.saved.S); if (sim) { var u = boot.saved.ui || {}; ['sel', 'mode', 'speed', 'paused', 'wx', 'season', 'offline'].forEach(function (k) { if (u[k] != null) ui[k] = u[k]; }); if (u.layers) for (var k in u.layers) ui.layers[k] = u.layers[k]; boot.gap = Math.max(0, (Date.now() - boot.saved.at) / 1000); } }
     if (!sim) {
-      /* 新的旅行：日期與時刻對上現實的上海時間（UTC+8）。白天打開，就把今天早上到現在這一段先算完，一進來看到的是「現在」的上海；
+      /* 新的旅行：日期與時刻對上那座城市現實的時間（上海、北京都是 UTC+8）。白天打開，就把今天早上到現在這一段先算完，一進來看到的是「現在」的城市；
          深夜到清晨打開，就從第一個人醒來那一刻開始看 */
-      var sh = new Date(Date.now() + 8 * 3600000), nowMin = sh.getUTCHours() * 60 + sh.getUTCMinutes();
+      var sh = new Date(Date.now() + (CDEF.tz == null ? 8 : CDEF.tz) * 3600000), nowMin = sh.getUTCHours() * 60 + sh.getUTCMinutes();
       sim = Sim.create(city, { chars: chars && chars.length ? chars : DEMO, start: new Date(sh.getUTCFullYear(), sh.getUTCMonth(), sh.getUTCDate()) });
       if (nowMin > 430 && nowMin < 1400) sim.advance(nowMin - (sim.S.t % 1440));
       for (var g0 = 0; g0 < 240 && sim.S.chars.every(function (c) { return c.st === 'sleep'; }); g0++) sim.advance(1);
@@ -129,7 +134,12 @@
   function fail() { var l = $('wd-load'); if (l) l.querySelector('i').textContent = '這台裝置開不了 3D 場景，旅行沒辦法顯示。'; }
   (function start() {
     if (boot.saved) { begin(null); return; }
-    fetchChars().then(function (list) { if (list.length > 4) pickCrew(list, begin); else begin(list.length ? list : null); });
+    fetchChars().then(function (list) {
+      /* 換到一座還沒去過的城市：同一群旅人一起去，不用再選一次 */
+      var crew = []; try { crew = JSON.parse(localStorage.getItem(LSC) || '[]') || []; } catch (e) { crew = []; }
+      var same = list.filter(function (c) { return crew.indexOf(c.id) >= 0; });
+      if (same.length) begin(same.slice(0, 4)); else if (list.length > 4) pickCrew(list, begin); else begin(list.length ? list : null);
+    });
   })();
   function showAway(sum, gap) {
     var rows = sum.keys.slice(-5).map(function (e) { return '<div class="wd-row"><i class="dot" style="--k:' + TYC[e.ty] + '"></i><div class="t">' + esc(e.text) + '<small>' + dayName(e.d) + ' ' + sim.fmt(e.t) + '</small></div></div>'; }).join('');
@@ -363,6 +373,43 @@
     draw();
   });
 
+  // ---------- 區域地圖：換城市 ----------
+  function readyNames() { var o = []; D.WORLD.forEach(function (r) { r.cities.forEach(function (c) { if (c.ready && D.cities[c.id]) o.push(c.name); }); }); return o; }
+  /* 區域地圖（企劃的 LEVEL 02）：只畫海岸線和幾條大河當底圖，城市照經緯度落點。建好的城市可以點；還沒建的標「製作中」、點了沒有反應。
+     底圖資料在 wander-data.js 的 WORLD[區域].map（view＝經緯度範圍、land／isles＝陸地輪廓、rivers＝河） */
+  function openRegion(rid) {
+    var R = D.WORLD.filter(function (r) { return r.id === rid; })[0]; if (!R || !R.map) return;
+    var m = R.map, v = m.view, kx = Math.cos((v[2] + v[3]) / 2 * Math.PI / 180), Wd = (v[1] - v[0]) * kx * 10, Ht = (v[3] - v[2]) * 10;
+    function X(lon) { return ((lon - v[0]) * kx * 10).toFixed(1); } function Y(lat) { return ((v[3] - lat) * 10).toFixed(1); }
+    function path(pts, close) { return 'M' + pts.map(function (p) { return X(p[0]) + ' ' + Y(p[1]); }).join('L') + (close ? 'Z' : ''); }
+    var svg = '<svg viewBox="0 0 ' + Wd.toFixed(0) + ' ' + Ht.toFixed(0) + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path class="land" d="' + path(m.land, true) + (m.isles || []).map(function (q) { return path(q, true); }).join('') + '"/>' +
+      (m.rivers || []).map(function (q) { return '<path class="river" d="' + path(q, false) + '"/>'; }).join('') + '</svg>';
+    var pins = R.cities.filter(function (c) { return c.ll; }).map(function (c) {
+      var ok = c.ready && D.cities[c.id], here = c.id === cityId;
+      return '<button type="button" class="wd-pin' + (ok ? ' ok' : '') + (here ? ' here' : '') + ' l' + (c.lb || 'r') + '" style="left:' + (X(c.ll[0]) / Wd * 100).toFixed(2) + '%;top:' + (Y(c.ll[1]) / Ht * 100).toFixed(2) + '%"' + (ok && !here ? ' data-city="' + esc(c.id) + '"' : ' data-nocity="' + esc(c.name) + '"') + '><i></i><b>' + esc(c.name) + '</b></button>';
+    }).join('');
+    var rows = R.cities.map(function (c) {
+      var ok = c.ready && D.cities[c.id], here = c.id === cityId, has = false; try { has = ok && !!localStorage.getItem(c.id === 'shanghai' ? 'warmth.wander.v1' : 'warmth.wander.v1.' + c.id); } catch (e) { /* 略過 */ }
+      var inner = '<span class="t">' + esc(c.name) + (c.tag ? '<small>' + esc(c.tag) + '</small>' : '') + '</span><em' + (ok ? ' class="go"' : '') + '>' + (here ? '現在在這裡' : ok ? (has ? '接著上次 ›' : '出發 ›') : '製作中') + '</em>';
+      return ok && !here ? '<button type="button" class="wd-opt" data-city="' + esc(c.id) + '">' + inner + '</button>' : '<div class="wd-opt' + (ok ? '' : ' wip') + '">' + inner + '</div>';
+    }).join('');
+    pop('<h2>' + esc(R.name) + '<small>' + esc(R.en) + ' · 選一座城市</small></h2><div class="wd-map">' + svg + pins + '</div><p class="wd-hint">底圖只有海岸線和幾條大河。亮著的點是已經建好的城市，其餘標「製作中」。</p>' + rows +
+      '<p class="wd-hint" style="margin-top:8px">每座城市是各自獨立的一趟旅行。換城市的時候，現在這一趟會先存起來，之後回來可以接著看。</p><div class="wd-btns"><button class="wd-btn pri" data-x type="button">好</button></div>', {}, function (b) {
+      if (b.dataset.city) { goCity(b.dataset.city); return; }
+      if (b.dataset.nocity) { toast(b.classList.contains('here') ? '現在就在' + b.dataset.nocity : b.dataset.nocity + '還在製作中'); return; }
+      closePop();
+    });
+  }
+  function goCity(id) {
+    var def = D.cities[id]; if (!def || id === cityId) return;
+    var has = false; try { has = !!localStorage.getItem(id === 'shanghai' ? 'warmth.wander.v1' : 'warmth.wander.v1.' + id); } catch (e) { /* 略過 */ }
+    pop('<h2>去' + esc(def.name) + '？<small>' + esc(CDEF.en) + ' → ' + esc(def.en) + '</small></h2><p>' + esc(CDEF.name) + '這一趟會先存起來。' + (has ? esc(def.name) + '上次的旅行還在，會從離開的地方接著看。' : '到' + esc(def.name) + '是一趟新的旅行：同一群旅人，從收行李、去機場開始。') + '</p><div class="wd-btns"><button class="wd-btn" data-no type="button">先不要</button><button class="wd-btn pri" data-yes type="button">出發</button></div>', { mid: true }, function (b) {
+      if (!b.hasAttribute('data-yes')) { closePop(); return; }
+      save(); try { localStorage.setItem(CKEY, id); } catch (e) { toast('這台裝置存不了設定，換不了城市'); return; }
+      sim = null; location.reload();
+    });
+  }
+
   // ---------- 相機 ----------
   var camS = { fl: 35, ev: 0, f: 'natural', back: 'follow' };
   function fovOf(fl) { return 2 * Math.atan(12 / fl) * 180 / Math.PI * 1.25; }
@@ -504,12 +551,17 @@
       '<div class="wd-h">離開畫面的時候</div><div class="wd-pick">' + [['real', '跟現實時間一起走'], ['speed', '照目前倍速繼續'], ['pause', '暫停']].map(function (x) { return '<button type="button" data-off="' + x[0] + '"' + (ui.offline === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div><p class="wd-hint">離開時不會佔用裝置。回來才把這段時間一次算完，最多補三天。</p>' +
       '<div class="wd-h">畫質</div><div class="wd-pick">' + [['auto', '自動'], ['high', '高'], ['mid', '中'], ['low', '低']].map(function (x) { return '<button type="button" data-q="' + x[0] + '"' + (q === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>' +
       '<div class="wd-h">畫面後製</div><div class="wd-pick">' + [['auto', '自動'], ['on', '開'], ['off', '關']].map(function (x) { return '<button type="button" data-fx="' + x[0] + '"' + (fxs === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div><p class="wd-hint">環境光遮蔽（牆角、屋簷下、樓與樓之間的陰影）、邊緣受光、夜裡燈光的光暈、遠景的景深、調色。會多吃一些效能；覺得卡就關掉。' + fxNote + '</p>' +
-      '<div class="wd-h">上海 16 區</div>' + (city.def.admin || []).map(function (a) { return '<div class="wd-opt' + (a[3].length ? '' : ' wip') + '"><span class="t">' + esc(a[0]) + '<small>' + esc(a[1]) + (a[3].length ? '：' + esc(a[3].slice(0, 6).join('、')) + (a[3].length > 6 ? '…' : '') : '') + '</small></span><em>' + (a[3].length ? '已建 ' + a[3].length + ' 處' : '製作中') + '</em></div>'; }).join('') +
-      '<p class="wd-hint" style="margin-top:8px">這一版是壓縮還原的中心城區（外灘、陸家嘴、老城廂、衡復、武康路一帶）。其餘各區、可以走進去的室內、公車／計程車／磁浮都還沒建。</p>' +
-      '<div class="wd-h">世界</div>' + D.WORLD.map(function (r) { var ready = r.cities.filter(function (c) { return c.ready; }); return '<div class="wd-opt' + (ready.length ? '' : ' wip') + '"><span class="t">' + esc(r.name) + '<small>' + r.cities.map(function (c) { return c.name; }).join('、') + '</small></span><em>' + (ready.length ? ready[0].name + ' 可以去' : '製作中') + '</em></div>'; }).join('') +
-      '<p class="wd-hint" style="margin-top:8px">目前只有上海建好了。地球儀、其他城市、建築剖面、環境音、行李與機場的互動、平行世界存檔都還沒做，做好之前不會出現假的按鈕。</p>' +
+      '<div class="wd-h">' + esc(CDEF.name) + ' ' + (CDEF.admin || []).length + ' 區</div>' + (city.def.admin || []).map(function (a) { return '<div class="wd-opt' + (a[3].length ? '' : ' wip') + '"><span class="t">' + esc(a[0]) + '<small>' + esc(a[1]) + (a[3].length ? '：' + esc(a[3].slice(0, 6).join('、')) + (a[3].length > 6 ? '…' : '') : '') + '</small></span><em>' + (a[3].length ? '已建 ' + a[3].length + ' 處' : '製作中') + '</em></div>'; }).join('') +
+      '<p class="wd-hint" style="margin-top:8px">' + esc(CDEF.note || '') + '</p>' +
+      '<div class="wd-h">世界</div>' + D.WORLD.map(function (r) {
+        var ready = r.cities.filter(function (c) { return c.ready && D.cities[c.id]; }), nm = r.cities.map(function (c) { return c.name; }).join('、');
+        if (ready.length && r.map) return '<button type="button" class="wd-opt" data-region="' + esc(r.id) + '"><span class="t">' + esc(r.name) + '<small>' + nm + '</small></span><em class="go">' + ready.map(function (c) { return c.name; }).join('、') + ' 可以去 ›</em></button>';
+        return '<div class="wd-opt wip"><span class="t">' + esc(r.name) + '<small>' + nm + '</small></span><em>製作中</em></div>';
+      }).join('') +
+      '<p class="wd-hint" style="margin-top:8px">目前建好的城市：' + readyNames().join('、') + '。點「中國」可以在地圖上換城市。地球儀、其他城市、建築剖面、環境音、行李與機場的互動、平行世界存檔都還沒做，做好之前不會出現假的按鈕。</p>' +
       '<div class="wd-btns"><button class="wd-btn" data-new type="button">重新開始一趟旅行</button><button class="wd-btn pri" data-x type="button">好</button></div>';
     pop(h, {}, function (b) {
+      if (b.dataset.region) { openRegion(b.dataset.region); return; }
       if (b.dataset.ly) { var k = b.dataset.ly; ui.layers[k] = !ui.layers[k]; b.classList.toggle('on', ui.layers[k]); if (V) V.layer(k, ui.layers[k]); if (k === 'trails' && V) S.chars.forEach(function (c) { V.trail(c.id, c.color, sim.track(c.id), c.id === ui.sel); }); return; }
       if (b.dataset.wx) { ui.wx = b.dataset.wx; sim.forceWeather(ui.wx === 'auto' ? null : ui.wx); [].forEach.call(b.parentNode.children, function (x) { x.classList.toggle('on', x === b); }); toast(ui.wx === 'auto' ? '天氣交還給模擬' : '接下來是' + b.textContent); return; }
       if (b.dataset.off) { ui.offline = b.dataset.off; [].forEach.call(b.parentNode.children, function (x) { x.classList.toggle('on', x === b); }); return; }

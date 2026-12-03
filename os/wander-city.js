@@ -412,9 +412,9 @@
     // ---------- 水域 ----------
     function isWater(px, pz) {
       var f = def.fillet, t = def.tip;
-      if (px > f.x && px < f.x + f.r && pz > f.z && pz < f.z + f.r) return Math.hypot(px - (f.x + f.r), pz - (f.z + f.r)) < f.r;
-      if (px > t.x && px < t.x + t.r && pz > t.z && pz < t.z + t.r) return Math.hypot(px - (t.x + t.r), pz - (t.z + t.r)) > t.r;
-      for (var i = 0; i < def.water.length; i++) { var w = def.water[i]; if (px > w[0] && px < w[2] && pz > w[1] && pz < w[3]) return true; }
+      if (f && px > f.x && px < f.x + f.r && pz > f.z && pz < f.z + f.r) return Math.hypot(px - (f.x + f.r), pz - (f.z + f.r)) < f.r;
+      if (t && px > t.x && px < t.x + t.r && pz > t.z && pz < t.z + t.r) return Math.hypot(px - (t.x + t.r), pz - (t.z + t.r)) > t.r;
+      for (var i = 0; i < (def.water || []).length; i++) { var w = def.water[i]; if (px > w[0] && px < w[2] && pz > w[1] && pz < w[3]) return true; }
       return false;
     }
 
@@ -1462,33 +1462,35 @@
     };
 
     // ---------- 地面、水岸 ----------
+    /* 地面是一格一格的路面色方塊，挖掉水域（def.water 的矩形，加上可有可無的兩個圓角 fillet／tip）；岸壁照 def.banks 畫。
+       沒有大河的城市（北京）water 是空的，湖與護城河由分區自己鋪在地面上 */
     (function ground() {
       var O = def.outer, t = def.tip, f = def.fillet, cut = {}, xs = [], zs = [], i, j, v;
       for (v = -O; v <= O; v += 100) { cut['x' + v] = 1; cut['z' + v] = 1; }
-      [300, 580, t.x + t.r, f.x + f.r].forEach(function (x) { cut['x' + x] = 1; }); [-560, -880, -640, -590, t.z + t.r, f.z + f.r].forEach(function (z) { cut['z' + z] = 1; });
+      (def.water || []).forEach(function (w) { [w[0], w[2]].forEach(function (x) { if (x > -O && x < O) cut['x' + x] = 1; }); [w[1], w[3]].forEach(function (z) { if (z > -O && z < O) cut['z' + z] = 1; }); });
+      if (t) { cut['x' + (t.x + t.r)] = 1; cut['z' + (t.z + t.r)] = 1; } if (f) { cut['x' + (f.x + f.r)] = 1; cut['z' + (f.z + f.r)] = 1; }
       Object.keys(cut).forEach(function (k) { (k[0] === 'x' ? xs : zs).push(+k.slice(1)); }); xs.sort(function (a, b) { return a - b; }); zs.sort(function (a, b) { return a - b; });
       var mr = m4(ST.road, 0, 0, 0);
       for (i = 0; i + 1 < xs.length; i++) for (j = 0; j + 1 < zs.length; j++) {
         var cx = (xs[i] + xs[i + 1]) / 2, cz = (zs[j] + zs[j + 1]) / 2;
-        if (cx > t.x && cx < t.x + t.r && cz > t.z && cz < t.z + t.r) continue;
-        if (cx > f.x && cx < f.x + f.r && cz > f.z && cz < f.z + f.r) continue;
+        if (t && cx > t.x && cx < t.x + t.r && cz > t.z && cz < t.z + t.r) continue;
+        if (f && cx > f.x && cx < f.x + f.r && cz > f.z && cz < f.z + f.r) continue;
         if (isWater(cx, cz)) continue;
         pquad(xs[i], zs[j], xs[i + 1], zs[j + 1], 0, C.road, mr, (xs[i + 1] - xs[i]) / 4, (zs[j + 1] - zs[j]) / 4);
       }
-      // 外彎補地：角點到圓弧的扇形（綠地）
-      var n = 14, pts = [wp(f.x, f.z)]; for (i = 0; i <= n; i++) { var a = Math.PI + i / n * Math.PI / 2; pts.push(wp(f.x + f.r + Math.cos(a) * f.r, f.z + f.r + Math.sin(a) * f.r)); }
-      var g0 = M.v(pts[0][0], 0, pts[0][1], 0, 1, 0, shade(C.green, 0.98), 0, 0, m4(ST.grass, 0, 0, 0)); for (i = 1; i + 1 < pts.length; i++) { var g1 = M.v(pts[i][0], 0, pts[i][1], 0, 1, 0, shade(C.green, 0.98), 0, 0, m4(ST.grass, 0, 0, 0)), g2 = M.v(pts[i + 1][0], 0, pts[i + 1][1], 0, 1, 0, shade(C.green, 0.98), 0, 0, m4(ST.grass, 0, 0, 0)); M.t(g0, g1, g2); M.t(g0, g2, g1); }
-      var rr = rng(99); for (i = 0; i < 40; i++) { var an = Math.PI + rr() * Math.PI / 2, rd = f.r + 6 + rr() * (f.r * 0.38), tx = f.x + f.r + Math.cos(an) * rd, tz = f.z + f.r + Math.sin(an) * rd; if (tx > f.x + 4 && tz > f.z + 4) ptree(tx, tz, 7 + rr() * 4, 2.8); }
-      // 岸壁（兩面都畫，省得推繞向）
+      if (f) {   // 外彎補地：角點到圓弧的扇形（綠地）
+        var n = 14, pts = [wp(f.x, f.z)]; for (i = 0; i <= n; i++) { var a = Math.PI + i / n * Math.PI / 2; pts.push(wp(f.x + f.r + Math.cos(a) * f.r, f.z + f.r + Math.sin(a) * f.r)); }
+        var g0 = M.v(pts[0][0], 0, pts[0][1], 0, 1, 0, shade(C.green, 0.98), 0, 0, m4(ST.grass, 0, 0, 0)); for (i = 1; i + 1 < pts.length; i++) { var g1 = M.v(pts[i][0], 0, pts[i][1], 0, 1, 0, shade(C.green, 0.98), 0, 0, m4(ST.grass, 0, 0, 0)), g2 = M.v(pts[i + 1][0], 0, pts[i + 1][1], 0, 1, 0, shade(C.green, 0.98), 0, 0, m4(ST.grass, 0, 0, 0)); M.t(g0, g1, g2); M.t(g0, g2, g1); }
+        var rr = rng(99); for (i = 0; i < 40; i++) { var an = Math.PI + rr() * Math.PI / 2, rd = f.r + 6 + rr() * (f.r * 0.38), tx = f.x + f.r + Math.cos(an) * rd, tz = f.z + f.r + Math.sin(an) * rd; if (tx > f.x + 4 && tz > f.z + 4) ptree(tx, tz, 7 + rr() * 4, 2.8); }
+      }
+      // 岸壁（兩面都畫，省得推繞向）。def.banks(O) 回傳幾條折線，點是 [x, z] 或 { arc: [圓心 x, z, 半徑, 起角, 終角, 分段] }
       function bank(pl) {
         for (var k = 0; k + 1 < pl.length; k++) {
           var A = pl[k], B = pl[k + 1], len = Math.hypot(B[0] - A[0], B[1] - A[1]), seg = Math.max(1, Math.round(len / 60));
           for (var s = 0; s < seg; s++) { var p = wp(A[0] + (B[0] - A[0]) * s / seg, A[1] + (B[1] - A[1]) * s / seg), q = wp(A[0] + (B[0] - A[0]) * (s + 1) / seg, A[1] + (B[1] - A[1]) * (s + 1) / seg); M.q(p[0], -2.4, p[1], q[0], -2.4, q[1], q[0], 0.01, q[1], p[0], 0.01, p[1], C.bank, 0, 0, 1, 1, M0); M.q(q[0], -2.4, q[1], p[0], -2.4, p[1], p[0], 0.01, p[1], q[0], 0.01, q[1], C.bank, 0, 0, 1, 1, M0); }
         }
       }
-      function arc(cx, cz, rad, a0, a1, n2) { var o = []; for (var k = 0; k <= n2; k++) { var a = a0 + (a1 - a0) * k / n2; o.push([cx + Math.cos(a) * rad, cz + Math.sin(a) * rad]); } return o; }
-      bank([[300, O], [300, -590], [-O, -590]]); bank([[-O, -640], [300, -640], [300, f.z + f.r]].concat(arc(f.x + f.r, f.z + f.r, f.r, Math.PI, Math.PI * 1.5, 12)).concat([[O, -880]]));
-      bank([[O, -560], [t.x + t.r, -560]].concat(arc(t.x + t.r, t.z + t.r, t.r, Math.PI * 1.5, Math.PI, 14)).concat([[580, O]]));
+      (def.banks ? def.banks(O) : []).forEach(function (pl) { var o = []; pl.forEach(function (q) { if (q.arc) { var c = q.arc; for (var k = 0; k <= c[5]; k++) { var a = c[3] + (c[4] - c[3]) * k / c[5]; o.push([c[0] + Math.cos(a) * c[2], c[1] + Math.sin(a) * c[2]]); } } else o.push(q); }); bank(o); });
     })();
 
     mark('ground');
@@ -1496,7 +1498,7 @@
     function sidesOf(c) { return { N: inList(def.commercial, 'z', c.lines.N, (c.x0 + c.x1) / 2), S: inList(def.commercial, 'z', c.lines.S, (c.x0 + c.x1) / 2), W: inList(def.commercial, 'x', c.lines.W, (c.z0 + c.z1) / 2), E: inList(def.commercial, 'x', c.lines.E, (c.z0 + c.z1) / 2) }; }
     cells.forEach(function (c) {
       var P = c.P; if (P.x1 - P.x0 < 12 || P.z1 - P.z0 < 12) return;
-      var cx = (c.x0 + c.x1) / 2, cz = (c.z0 + c.z1) / 2, dk = c.zone ? c.zone.type : def.district(cx, cz), d = def.districts[dk] || def.districts.huangpu, r = rng(hash3(c.x0, c.z0, def.seed));
+      var cx = (c.x0 + c.x1) / 2, cz = (c.z0 + c.z1) / 2, dk = c.zone ? c.zone.type : def.district(cx, cz), d = def.districts[dk] || def.districts[def.fallbackDistrict || 'huangpu'], r = rng(hash3(c.x0, c.z0, def.seed));
       pslab(P.x0, P.z0, P.x1, P.z1, 0.15, dk === 'bazaar' || dk === 'xintiandi' || dk === 'lanes' ? shade(C.plaza, 0.98) : C.walk);
       var B = inset(P, 3), res = [];
       c.pois.forEach(function (p) {
@@ -1524,7 +1526,7 @@
       else P = { x0: R[0] + halfW('x', R[0], (R[1] + R[3]) / 2), x1: R[2] - halfW('x', R[2], (R[1] + R[3]) / 2), z0: R[1] + halfW('z', R[1], (R[0] + R[2]) / 2), z1: R[3] - halfW('z', R[3], (R[0] + R[2]) / 2) };
       z.P = P; z.info = ZG[z.type] ? ZG[z.type](z, P, r) : null;
     });
-    def.links.forEach(function (l) { if (l.type === 'bridge') bridge(l); });
+    (def.links || []).forEach(function (l) { if (l.type === 'bridge') bridge(l); });
     mark('zones');
     // 界外：低細節的街廓，讓城市一路延伸到霧裡
     (function outskirts() {
@@ -1749,7 +1751,7 @@
     function districtAt(x, z) { var p = toPlan(x, z); return def.districts[def.district(p[0], p[1])].name; }
     function nearestPoi(x, z, maxD) { var best = null, bd = maxD || 1e9; pois.forEach(function (p) { var d = Math.hypot(p.pos[0] - x, p.pos[1] - z); if (d < bd) { bd = d; best = p; } }); return best; }
 
-    var river = def.riverPath.map(function (p) { return wp(p[0], p[1]); });
+    var river = (def.riverPath || []).map(function (p) { return wp(p[0], p[1]); });
     /* 導航圖的簽名：節點的位置與邊的接法算出來的一個數。存檔裡記著節點編號，圖一改（多一個門口、換一條接法）編號就全變了，
        模擬讀檔時比對這個簽名，不一樣就把每一隊重新掛到最近的節點上（wander-sim.js 的 load） */
     var sigH = 2166136261; function sigAdd(v) { sigH = Math.imul(sigH ^ (v | 0), 16777619) >>> 0; }

@@ -219,6 +219,20 @@
   function names(list) { if (!list.length) return ''; if (list.length === 1) return list[0]; if (list.length === 2) return list[0] + '和' + list[1]; return list.slice(0, -1).join('、') + '和' + list[list.length - 1]; }
 
   var api = { T: T, TONES: TONES, MENU: MENU, GOODS: GOODS, FORGET: FORGET, PACK: PACK, WX: WX, WIND: WIND, SKYLINE: SKYLINE, TYPE: TYPE, KIND: KIND, ACTS: ACTS, say: say, fill: fill, pick: pick, names: names };
+
+  /* 城市別的文字：CITY[城市 id] 只寫跟上面（上海）不一樣的句子、菜單、商品，其餘沿用。
+     WanderText.forCity('beijing') 回傳一份介面相同的文字庫；沒有登記的城市（含上海）就是 api 本身。 */
+  var CITY = {};
+  function mix(base, over) { if (!over) return base; var o = {}, k; for (k in base) o[k] = base[k]; for (k in over) o[k] = over[k]; return o; }
+  function forCity(id) {
+    var c = CITY[id]; if (!c) return api; if (c._api) return c._api;
+    var T2 = mix(T, c.T), a = mix(api, { T: T2, MENU: mix(MENU, c.MENU), GOODS: mix(GOODS, c.GOODS), ACTS: mix(ACTS, c.ACTS), SKYLINE: mix(SKYLINE, c.SKYLINE), KIND: mix(KIND, c.KIND), PACK: c.PACK || PACK });
+    a.fill = function (s, vars, rnd) { return s.replace(/\{(\w+)\}/g, function (m, k) { if (vars && vars[k] != null) return vars[k]; if (Array.isArray(T2[k])) return pick(T2[k], rnd); return ''; }); };
+    a.say = function (key, vars, rnd) { var arr = T2[key]; if (!arr) return ''; return a.fill(pick(arr, rnd), vars, rnd); };
+    Object.defineProperty(c, '_api', { value: a });
+    return a;
+  }
+  api.CITY = CITY; api.forCity = forCity;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.WanderText = api;
 })(typeof window !== 'undefined' ? window : globalThis);

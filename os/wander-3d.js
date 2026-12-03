@@ -472,11 +472,11 @@ function mount(el, city, opts) {
   }
   const ferryB = boat(26, 8.4, '#e6e4dc', '#f1efe8', 3.4); { const roof = new T.Mesh(new T.BoxGeometry(7.4, 0.4, 15), new T.MeshLambertMaterial({ color: '#8fa596' })); roof.position.set(0, 4.5, -2); ferryB.add(roof); } scene.add(ferryB);
   const tourB = boat(30, 8, '#f3f0e8', '#ffffff', 4.4); tourB.visible = false; scene.add(tourB);
-  const pw = city.piers.pierW, pe = city.piers.pierE, ferryS = { u: 0, h: 0, lastU: 0 };
+  const pw = city.piers.pierW, pe = city.piers.pierE, ferryS = { u: 0, h: 0, lastU: 0 }; if (!(pw && pe)) ferryB.visible = false;   // 沒有輪渡的城市（北京）就不放船
   const amb = []; // 沿河道來回的船
   const riverLen = []; { let L = 0; for (let i = 0; i + 1 < city.river.length; i++) { const a = city.river[i], b = city.river[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); riverLen.push(l); L += l; } riverLen.total = L; }
   function riverAt(s, lat, out) { s = ((s % riverLen.total) + riverLen.total) % riverLen.total; for (let i = 0; i < riverLen.length; i++) { if (s <= riverLen[i]) { const a = city.river[i], b = city.river[i + 1], t = s / riverLen[i], dx = (b[0] - a[0]) / riverLen[i], dz = (b[1] - a[1]) / riverLen[i]; out.x = a[0] + (b[0] - a[0]) * t - dz * lat; out.z = a[1] + (b[1] - a[1]) * t + dx * lat; out.h = Math.atan2(dx, dz); return out; } s -= riverLen[i]; } return out; }
-  [[58, 11, '#7d8690', '#c9c4b8', 2.6, 60, 3.2, 1], [44, 9, '#8a8f8c', '#d6d2c6', 2.2, -64, 3.6, -1], [30, 7.6, '#efece4', '#f6f3ea', 4.2, 28, 4.4, 1], [52, 10, '#6f7a84', '#beb8ac', 2.4, -40, 2.9, -1]].forEach((b, i) => { const g = boat(b[0], b[1], b[2], b[3], b[4]); scene.add(g); amb.push({ g, lat: b[5], v: b[6], dir: b[7], s: riverLen.total * (0.13 + i * 0.24) }); });
+  (riverLen.total > 0 ? [[58, 11, '#7d8690', '#c9c4b8', 2.6, 60, 3.2, 1], [44, 9, '#8a8f8c', '#d6d2c6', 2.2, -64, 3.6, -1], [30, 7.6, '#efece4', '#f6f3ea', 4.2, 28, 4.4, 1], [52, 10, '#6f7a84', '#beb8ac', 2.4, -40, 2.9, -1]] : []).forEach((b, i) => { const g = boat(b[0], b[1], b[2], b[3], b[4]); scene.add(g); amb.push({ g, lat: b[5], v: b[6], dir: b[7], s: riverLen.total * (0.13 + i * 0.24) }); });
 
   // ---------- 鐘面指針、摩天輪 ----------
   const hands = city.clocks.map((c) => {
@@ -594,7 +594,7 @@ function mount(el, city, opts) {
   // ---------- 鏡頭 ----------
   const anchor = new T.Object3D(); scene.add(anchor);
   let mode = 'city', focusSet = false, panAcc = 0, evBias = 0;
-  const HOME = { look: [80, 0, -40], pos: [-1750, 2050, 2350], fov: 30 };
+  const HOME = city.def.home || { look: [80, 0, -40], pos: [-1750, 2050, 2350], fov: 30 };   // 俯瞰全城的鏡頭位置：每座城市自己給（wander-data.js 的 home）
   rig.jump(HOME);
   let followD = 0;   // 跟拍時使用者最後停在的距離（轉場途中的距離不算），切回跟拍或鏡頭自動繞位時用這個
   /* 街景鏡頭不穿牆：從主角往鏡頭的方向一路量過去，碰到房子就停在牆前（主角自己在屋裡時不管，免得鏡頭被吸到身上） */

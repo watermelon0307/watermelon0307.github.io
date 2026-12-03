@@ -1,4 +1,4 @@
-/* 餘溫・平行漫遊 WANDER — 穿模檢查：node tools/wander-test/qa.js [-v]
+/* 餘溫・平行漫遊 WANDER — 穿模檢查：node tools/wander-test/qa.js [-v] [--mid|--low] [--city=beijing]
    產生城市（debug 模式會多回傳建築外框、樹、路邊小物的位置），然後直接量成品：
      1. 樹：樹幹有沒有種在房子裡或貼著牆；樹冠的頂點有沒有插進牆裡
      2. 路燈：有沒有立在房子裡
@@ -9,7 +9,9 @@
 const path = require('path'), os = path.join(__dirname, '..', '..', 'os');
 const D = require(path.join(os, 'wander-data.js')), City = require(path.join(os, 'wander-city.js'));
 const verbose = process.argv.includes('-v'), detail = process.argv.includes('--low') ? 0 : process.argv.includes('--mid') ? 0.5 : 1;
-const city = City.build(D.cities.shanghai, { season: 'winter', debug: true, detail }), G = city.dbg, B = G.boxes, BS = 9, NB = B.length / BS, ST = City.ST;   // 外框每筆 9 格：x, z, cos, sin, 半寬, 半深, 牆頂, 底, 剪切
+const cityArg = (process.argv.find((a) => a.startsWith('--city=')) || '--city=shanghai').slice(7);
+if (!D.cities[cityArg]) { console.log('沒有這座城市：' + cityArg); process.exit(2); }
+const city = City.build(D.cities[cityArg], { season: 'winter', debug: true, detail }), G = city.dbg, B = G.boxes, BS = 9, NB = B.length / BS, ST = City.ST;   // 外框每筆 9 格：x, z, cos, sin, 半寬, 半深, 牆頂, 底, 剪切
 let fail = 0; const where = (x, z) => { const p = city.toPlan(x, z); return city.districtAt(x, z) + ' 平面(' + p[0].toFixed(0) + ',' + p[1].toFixed(0) + ')'; };
 function report(name, list, note) { const n = list.length; if (n) fail++; console.log((n ? '  ✗ ' : '  ✓ ') + name + '：' + n + (note ? '　' + note : '')); if (n && verbose) list.slice(0, 14).forEach((l) => console.log('        ' + l)); }
 
