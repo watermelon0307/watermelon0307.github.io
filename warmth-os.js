@@ -320,13 +320,17 @@
   let dream = null, dreamFrame = null, dreamFront = false, dreamLive = false, idleT = 0, holdLive = false;
   const DREAM_NIGHT = { abyss: "#010208", vapor: "#180E26", christmas: "#05070B", valentine: "#120908", gothic: "#060407" };
   const LIVE_KEY = "warmth.livewall";
+  const LIVE_AUTO = "warmth.livewall.auto";   // 這台裝置畫不動動態桌布時自動記下 "off"（watchWall）；自己再打開（LIVE_KEY＝"on"）就以自己選的為準
   // 動態桌布開著：沒有自己關掉、沒開省電模式；裝置要求減少動態效果時預設關（開場設定裡關掉「減少動態效果」或自己打開就照開）
   function liveOn() {
-    let v = null, low = false;
-    try { v = localStorage.getItem(LIVE_KEY); low = localStorage.getItem("warmth.lowpower") === "1"; } catch { /* 略過 */ }
+    let v = null, low = false, auto = null;
+    try { v = localStorage.getItem(LIVE_KEY); low = localStorage.getItem("warmth.lowpower") === "1"; auto = localStorage.getItem(LIVE_AUTO); } catch { /* 略過 */ }
     if (v === "off" || low) return false;
-    return v === "on" || !reduced() || introSettings().reduce === false;
+    if (v === "on") return true;
+    if (auto === "off") return false;
+    return !reduced() || introSettings().reduce === false;
   }
+  function liveForced() { try { return localStorage.getItem(LIVE_KEY) === "on"; } catch { return false; } }
   function wallIsDream() {   // 主畫面的桌布還是開場主題的那張（自己選了別的桌布就不用動態的）
     try { const w = JSON.parse(localStorage.getItem("warmth.wallpaper") || "null"); return !!(w && w.id === "dream:" + dreamTheme()); } catch { return false; }
   }
@@ -355,6 +359,7 @@
     try { v = localStorage.getItem(LIVE_KEY); low = localStorage.getItem("warmth.lowpower") === "1"; } catch { /* 略過 */ }
     return v === "off" || low;
   }
+  // 手機的動態桌布（沒有開場要播時）也一樣：不在開機時跟主畫面一起載，等主畫面好了、停手、閒下來才載，這段時間是靜態桌布。
   // 平板的背景場景很重（載入時主執行緒會整段卡住），所以不跟使用者搶：
   // 只在主畫面真的露出來（沒開著 App、沒在轉場）、使用者停手 DREAM_QUIET 毫秒（開機時從主畫面出現起算）、主執行緒也閒下來時才載；
   // 開著 App 就先不載，回到主畫面再排。開機時另外先等主畫面好（holdDream）。這段時間背景是靜態主題圖（paintStill）
@@ -371,10 +376,10 @@
     if (dreamHold || dreamArmT || dream) return;
     dreamArmT = setTimeout(checkDream, 500);
   }
-  function dreamQuiet() { return booted && wins.length === 1 && busy === 0 && !dreamFront && Date.now() - lastPoke >= DREAM_QUIET; }
+  function dreamQuiet() { return booted && wins.length === 1 && busy === 0 && !dreamFront && Date.now() - lastPoke >= DREAM_QUIET && !document.getElementById("ywn"); }   // 公告開著時也不載（正要按「我知道了」）
   function checkDream() {
     dreamArmT = 0;
-    if (dream || !layer || !geom().tablet || tabletStill()) return;
+    if (dream || !layer || (geom().tablet ? tabletStill() : !liveWall())) return;
     if (!booted) { dreamArmT = setTimeout(checkDream, 1200); return; }
     if (wins.length !== 1) return;   // 開著 App：回到主畫面時 syncDream 會再排
     if (!dreamQuiet()) { dreamArmT = setTimeout(checkDream, Math.max(500, DREAM_QUIET - (Date.now() - lastPoke))); return; }
@@ -447,7 +452,48 @@
     if (html.classList.contains("wos-livewall") !== on) html.classList.toggle("wos-livewall", on);
     if (html.classList.contains("wos-livewall-wait") !== wait) html.classList.toggle("wos-livewall-wait", wait);
     paintStill();
+    if (on) watchWall();
   }
+  // 動態桌布畫不畫得動：場景畫出來、主畫面露著的時候數外殼的 rAF。先讓場景自己降畫質（前 WALL_WARM 毫秒不算），
+  // 之後連續 WALL_BAD 個 2 秒的區間都不到 WALL_FPS 格，就當這台裝置畫不動：收掉場景、改用靜態桌布，並記下來（之後開機不再載）。
+  // 使用者自己打開「動態桌布」（LIVE_KEY＝"on"）就不再自動關。連續 WALL_GOOD 個區間都順就不再量。
+  const WALL_WARM = 3000, WALL_WIN = 2000, WALL_FPS = 20, WALL_BAD = 4, WALL_GOOD = 10;
+  let wallRaf = 0, wallT0 = 0, wallN = 0, wallBad = 0, wallGood = 0, wallFor = null, wallDone = false;
+  function wallSeen() {
+    return !!dream && !dreamFront && dreamLive && !holdLive && !document.hidden && busy === 0 && wins.length === 1 &&
+      dream.classList.contains("wall") && !dream.classList.contains("covered");
+  }
+  function watchWall() {
+    if (wallFor !== dreamFrame) { wallFor = dreamFrame; wallBad = 0; wallGood = 0; wallDone = false; }
+    if (wallRaf || wallDone || liveForced()) return;
+    wallT0 = 0; wallN = 0;
+    let skip = WALL_WARM;
+    const step = (t) => {
+      wallRaf = 0;
+      if (wallDone || liveForced() || !wallSeen() || wallFor !== dreamFrame) { wallBad = 0; return; }   // 被蓋住、轉場中、分頁在背景：停止，露出來時 paintLive 會再開始
+      if (!wallT0) { wallT0 = t; wallN = 0; }
+      else {
+        wallN++;
+        const dt = t - wallT0;
+        if (skip) { if (dt >= skip) { skip = 0; wallT0 = t; wallN = 0; } }
+        else if (dt >= WALL_WIN) {
+          const fps = wallN * 1000 / dt;
+          wallT0 = t; wallN = 0;
+          if (fps < WALL_FPS) { wallGood = 0; wallBad++; } else { wallBad = 0; wallGood++; }
+          if (wallBad >= WALL_BAD) { wallDone = true; wallTooSlow(); return; }
+          if (wallGood >= WALL_GOOD) { wallDone = true; return; }
+        }
+      }
+      wallRaf = requestAnimationFrame(step);
+    };
+    wallRaf = requestAnimationFrame(step);
+  }
+  function wallTooSlow() {
+    try { localStorage.setItem(LIVE_AUTO, "off"); } catch { /* 略過 */ }
+    syncDream();   // liveWall() 變成 false：收掉場景，主畫面回到靜態桌布
+    toast("這台裝置跑動態桌布會卡，已改用靜態桌布。想再打開：設定 → 動效、靈動島與開場 → 動態桌布");
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && dream && !dreamFront) paintLive(); });   // 回到這個分頁：接著量
   // 平板：手機上面開著 App 時背景暫停繪製；手機：桌布是開場主題的就留著當動態桌布（App 蓋滿主畫面時暫停），否則收掉省電
   function syncDream() {
     if (!layer || dreamFront) return;
@@ -456,8 +502,9 @@
     if (dream && ((!tab && !wall) || tabStill)) { dropDream(); return; }
     // 平板：場景還在載入（還沒畫出第一格）時使用者就開了 App：先收掉，別讓後面的載入卡住剛開的 App；回到主畫面、停手後再載
     if (dream && tab && !dreamLive && wins.length > 1) { dropDream(); return; }
-    if (!dream && booted && wins.length && ((tab && !tabStill && dreamGo) || (wall && !homeHidden))) makeDream(false);
-    if (!dream && tab && !tabStill) armDream();
+    const want = (tab && !tabStill) || (wall && !homeHidden);
+    if (!dream && booted && wins.length && want && dreamGo) makeDream(false);
+    if (!dream && want) armDream();
     if (!dream) { paintLive(); return; }
     dream.classList.toggle("wall", wall);
     const cov = (wall ? homeHidden : wins.length > 1) || (busy > 0 && wins.length > 1);   // 開關 App 的動畫期間，動態桌布先停在這一格
@@ -1116,7 +1163,7 @@
       layer.appendChild(h.el);
       if (due) makeDream(true);
       else if (geom().tablet) { holdDream(h); paintStill(); }
-      else if (liveWall()) makeDream(false);
+      else if (liveWall()) holdDream(h);   // 手機的動態桌布：等主畫面好了、停手之後才載（開機時一起載會整段卡住）
       markTop();
     }
     const was = visible;
@@ -1572,9 +1619,13 @@
     /** 手機的動態桌布：開場的場景留在主畫面後面繼續動、點桌布空白處有反應（桌布要是開場主題的那張；省電模式時不動） */
     get liveWall() { return liveOn(); },
     get liveWallActive() { return html.classList.contains("wos-livewall"); },
+    /** 主畫面載好了沒（公告等它好了才跳） */
+    get homeReady() { return !!(wins[0] && wins[0].ready); },
     setLiveWall(on) {
       try { localStorage.setItem(LIVE_KEY, on ? "on" : "off"); } catch { /* 略過 */ }
-      if (booted) syncDream();
+      if (!booted) return;
+      dreamGo = !!on;   // 自己打開的：馬上載，不用等停手
+      try { syncDream(); } finally { dreamGo = false; }
     },
     /** 主畫面桌布空白處的觸控（type：down｜move｜up｜cancel；x、y 是整個畫面的座標）轉給後面的場景；有轉過去回傳 true */
     wallTouch(type, x, y, id) {

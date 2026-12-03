@@ -54,8 +54,8 @@
 
   // ---------- 畫面 ----------
   var css = '#ywn{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:18px;font:400 14px/1.7 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif;color:#E8EDF6;-webkit-font-smoothing:antialiased;--gold:#CDB58A;--gold2:#E9D7AE;--sub:#9AAAC3;--dim:#6C7A93;--mint:#8FD9C0;--line:rgba(205,181,138,.2);--serif:"Noto Serif TC","Songti TC",Georgia,serif;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace}' +
-    '#ywn .dim{position:absolute;inset:0;background:radial-gradient(70% 45% at 50% 28%,rgba(205,181,138,.14),transparent 70%),rgba(4,7,14,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);animation:ywnF .35s both}' +
-    '#ywn .nc{position:relative;width:min(390px,100%);max-height:min(660px,88vh);display:flex;flex-direction:column;border-radius:32px;overflow:hidden;background:radial-gradient(120% 40% at 50% -6%,rgba(205,181,138,.16),transparent 62%),linear-gradient(180deg,rgba(18,26,42,.97),rgba(9,14,26,.99));box-shadow:inset 0 0 0 1px var(--line),inset 0 1px 0 rgba(255,255,255,.07),0 34px 80px rgba(0,0,0,.65);animation:ywnU .55s cubic-bezier(.22,1,.36,1) both}' +
+    '#ywn .dim{position:absolute;inset:0;background:radial-gradient(70% 45% at 50% 28%,rgba(205,181,138,.14),transparent 70%),rgba(4,7,14,.86);animation:ywnF .35s both}' +
+    '#ywn .nc{position:relative;width:min(390px,100%);max-height:min(660px,88vh);max-height:min(660px,calc(100dvh - 36px));display:flex;flex-direction:column;border-radius:32px;overflow:hidden;background:radial-gradient(120% 40% at 50% -6%,rgba(205,181,138,.16),transparent 62%),linear-gradient(180deg,rgba(18,26,42,.97),rgba(9,14,26,.99));box-shadow:inset 0 0 0 1px var(--line),inset 0 1px 0 rgba(255,255,255,.07),0 34px 80px rgba(0,0,0,.65);animation:ywnU .55s cubic-bezier(.22,1,.36,1) both}' +
     '#ywn header{position:relative;padding:22px 20px 0}' +
     '#ywn header small{display:block;font:500 9.5px var(--mono);letter-spacing:.36em;color:var(--gold)}' +
     '#ywn header b{display:block;margin-top:3px;font:600 22px var(--serif);letter-spacing:.2em}' +
@@ -74,7 +74,8 @@
     '#ywn p{margin:0;font-size:13px;color:#BAC6DA;white-space:pre-wrap}#ywn p.gap{height:8px}' +
     '#ywn h4{margin:14px 0 4px;padding-left:10px;font:600 13.5px var(--serif);letter-spacing:.1em;color:var(--gold2);box-shadow:inset 2px 0 0 var(--gold)}#ywn h5{margin:10px 0 2px;font:600 12.5px var(--serif);letter-spacing:.12em;color:#AEC8F5}' +
     '#ywn .empty{padding:34px 0;text-align:center;color:var(--dim);font-size:13px}' +
-    '#ywn footer{padding:12px 20px 20px}' +
+    '#ywn footer{flex:none;padding:12px 20px 20px}#ywn header{flex:none}#ywn .nl{min-height:0}' +
+    '#ywn footer button,#ywn .x,#ywn .tabs button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}#ywn footer button:active{transform:scale(.98);filter:brightness(.92)}' +
     '#ywn footer button{width:100%;height:46px;border:0;border-radius:23px;font:700 14.5px inherit;font-family:inherit;letter-spacing:.14em;color:#14110A;background:linear-gradient(120deg,#F6EBD0,var(--gold));box-shadow:0 10px 24px -12px rgba(205,181,138,.8);cursor:pointer}' +
     '#ywn :focus-visible{outline:1.5px solid var(--gold);outline-offset:2px}' +
     '@keyframes ywnF{from{opacity:0}}@keyframes ywnU{from{opacity:0;transform:translateY(20px) scale(.97)}}@media (prefers-reduced-motion:reduce){#ywn *{animation:none!important;transition:none!important}}';
@@ -108,16 +109,36 @@
       var f = el.querySelector('footer button'); if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }
     });
   }
-  // 有沒看過的才自動跳（登入後、開場動畫之後；同一次開啟只跳一次）
+  // 有沒看過的才自動跳（登入後；同一次開啟只跳一次）。
+  // 不看時間硬跳：開機遮罩、開場動畫還在，或畫面還在忙著載入（主執行緒卡住）時跳出來，按鈕會點不動。
+  // 等外殼開好、開場播完、主畫面露出來，而且畫面連續幾次都跟得上才跳；主畫面出來後最多再等 MAX_WAIT（裝置一直很忙也不會永遠不跳）。
+  var MAX_WAIT = 15000, clear0 = 0, calm = 0;
+  function blocked() {
+    var h = document.documentElement.classList;
+    if (h.contains('wos-boot') || h.contains('wos-dreaming')) return true;          // 開機遮罩、開場動畫
+    if (document.getElementById('wos-splash') || document.querySelector('.wos-opening.front, .yid-gate')) return true;
+    var os = window.WarmthOS;
+    if (os && h.contains('wos-on') && os.homeReady === false) return true;           // 主畫面還沒好
+    return false;
+  }
+  // 主執行緒忙不忙：排一個 120 毫秒的計時器，看它晚了多久
+  function probe(cb) { var t = Date.now(); setTimeout(function () { cb(Date.now() - t - 120); }, 120); }
   function auto() {
     try { if (sessionStorage.getItem('warmth.notice.shown')) return; } catch (e) { /* 略過 */ }
-    if (!signedIn() || document.hidden) { setTimeout(auto, 4000); return; }
-    all().then(function (d) {
-      var s = seen(), n = d.notice.concat(d.update).filter(function (x) { return s.indexOf(x.id) < 0; }).length;
-      try { sessionStorage.setItem('warmth.notice.shown', '1'); } catch (e) { /* 略過 */ }
-      if (n) open();
+    if (!signedIn() || document.hidden) { calm = 0; setTimeout(auto, 2000); return; }
+    if (blocked()) { calm = 0; clear0 = 0; setTimeout(auto, 600); return; }
+    if (!clear0) clear0 = Date.now();
+    probe(function (late) {
+      calm = late < 90 ? calm + 1 : 0;
+      if (calm < 4 && Date.now() - clear0 < MAX_WAIT) { auto(); return; }
+      if (blocked()) { auto(); return; }
+      all().then(function (d) {
+        var s = seen(), n = d.notice.concat(d.update).filter(function (x) { return s.indexOf(x.id) < 0; }).length;
+        try { sessionStorage.setItem('warmth.notice.shown', '1'); } catch (e) { /* 略過 */ }
+        if (n && !document.getElementById('ywn')) open();
+      });
     });
   }
-  setTimeout(auto, 4500);
+  setTimeout(auto, 2500);
   window.YWNotice = { open: open, list: all, built: BUILT };
 })();
