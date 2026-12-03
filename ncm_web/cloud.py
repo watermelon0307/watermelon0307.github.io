@@ -7,7 +7,7 @@ ncm_web 雲端唯讀版（給餘溫網站的「雲端音樂」公開播放器用
 
 和本機版 server.py 的差別
   - 聽 0.0.0.0:$PORT，放在雲端平台（Render、Zeabur、Railway、自己的主機＋Docker）後面
-  - 接口：/api/health、/api/status、/api/search、/api/playurl、/api/lyric，
+  - 接口：/api/health、/api/status、/api/search、/api/playurl、/api/lyric、/api/pal（封面取色），
     以及各自登入用的 /api/unikey、/api/check（掃碼）、/api/cookie（貼 Cookie 備援）
     沒有遙控、目前播放——這些只在本機版
   - 只回應白名單網站（NCM_ALLOW_ORIGINS）的跨來源請求；每個 IP、整台各有頻率上限；相同查詢短暫快取
@@ -186,7 +186,7 @@ def _rate_ok(ip):
 # ───────────── 短暫快取：少打上游，也降低被風控的機會 ─────────────
 _cache_lock = threading.Lock()
 _cache = {}       # key -> (到期時間, 結果)
-_TTL = {"/api/search": 120, "/api/lyric": 6 * 3600, "/api/playurl": 240}   # 播放地址本身約二十分鐘過期
+_TTL = {"/api/search": 120, "/api/lyric": 6 * 3600, "/api/playurl": 240, "/api/pal": 7 * 86400}   # 播放地址本身約二十分鐘過期
 
 
 def _cached(path, key, fn):
@@ -197,7 +197,7 @@ def _cached(path, key, fn):
         if hit and hit[0] > now:
             return hit[1]
     out = fn()
-    ok = not (path == "/api/playurl" and not out.get("url"))   # 取不到地址的不存，下一次再問
+    ok = not (path == "/api/playurl" and not out.get("url")) and not (path == "/api/pal" and not out.get("c"))   # 取不到的不存，下一次再問
     if ok:
         with _cache_lock:
             if len(_cache) > 2000:
@@ -229,6 +229,11 @@ def _lyric(q):
     if not sid.isdigit() or len(sid) > 14:
         return {"lrc": "", "tlyric": ""}
     return _cached("/api/lyric", sid, lambda: S.api_lyric({"id": sid}))
+
+
+def _pal(q):
+    u = str(q.get("u", "")).strip()[:200]
+    return _cached("/api/pal", u, lambda: S.api_pal({"u": u}))
 
 
 def _status(q):
@@ -289,6 +294,7 @@ ROUTES = {
     "/api/search": _search,
     "/api/playurl": _playurl,
     "/api/lyric": _lyric,
+    "/api/pal": _pal,
 }
 OPEN_PATHS = ("/api/health", "/health", "/")   # 不用白名單來源也能看（平台的健康檢查、自己用瀏覽器確認）
 
