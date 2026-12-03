@@ -828,6 +828,25 @@
       row('logout', T('settings.logout', '退出登入'), T('settings.logout.sub', '登出這個帳號，回到登入畫面'), ['#C0C7D6', '#7E8AA6'], 'M15 4.5H6.5v15H15M10 12h9M16 8.5 19.5 12 16 15.5');
     sc.insertBefore(ahead, before);
     sc.insertBefore(abox, before);
+    // 自稱未成年 → 戀愛線與 18+ 暫停；已滿 18 的人可以在這裡自己重新確認（不用證明、不問原因）
+    function ageChk() {
+      if (!W.live) return;
+      W.api('/api/safety').then(function (sf) {
+        var cur = abox.querySelector('[data-wos="agechk"]');
+        if (sf && sf.minor) {
+          if (cur) return;
+          var tmp = document.createElement('div');
+          tmp.innerHTML = row('agechk', T('set.agechk', '年齡需要重新確認'), T('set.agechk.sub', '你之前提過自己未滿 18 歲，戀愛與 18+ 先暫停了。如果你已經成年，點這裡重新確認'), ['#FFE3B8', '#D9894A'], 'M12 3.5 20.5 19H3.5zM12 9.5v4.5M12 16.6h.01') + '<div class="dv"></div>';
+          while (tmp.lastChild) abox.insertBefore(tmp.lastChild, abox.firstChild);
+        } else if (cur) {   // 已經在別處解除：把這一列收掉
+          var nx = cur.nextElementSibling; if (nx && nx.classList.contains('dv')) nx.remove();
+          cur.remove();
+        }
+      }).catch(function () { /* 讀不到就不動 */ });
+    }
+    ageChk();
+    document.addEventListener('wos:shown', ageChk);   // 設定頁會留在背景（或被別的畫面蓋住），回來時再看一次
+    window.addEventListener('wos:uncover', ageChk);
     sc.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('button.row');
       if (!b || !sc.contains(b)) return;
@@ -843,6 +862,16 @@
         var subEl = b.querySelector('.rs');
         if (subEl) subEl.textContent = transSub();
         W.toast(nx === 'veil' ? T('set.trans.on', '已換成光幕轉場') : nx === 'classic' ? T('set.trans.off', '已換成經典轉場') : T('set.trans.noned', '已關閉轉場動畫'));
+        return;
+      }
+      if (id === 'agechk') {
+        e.preventDefault(); e.stopPropagation();
+        if (!window.confirm('確認你已經年滿 18 歲嗎？\n確認後，戀愛向角色和 18+ 模式會恢復可用（18+ 模式仍然要你自己再打開）。')) return;
+        W.api('/api/safety/minor', { body: { clear: true } }).then(function (sf) {
+          if (sf && sf.minor) { W.toast('沒有改成功，等一下再試一次'); return; }
+          var nx = b.nextElementSibling; if (nx && nx.classList.contains('dv')) nx.remove();
+          b.remove(); W.toast('已重新確認，謝謝你');
+        }, function () { W.toast('沒有改成功，等一下再試一次'); });
         return;
       }
       if (id === 'store') { W.go('Store.html', b); return; }
