@@ -585,6 +585,34 @@ def api_comments(q):
     }
 
 
+def api_songstat(q):
+    """一首歌的數字：紅心數（有多少人把它加進「我喜歡的音樂」）、評論數、分享數。
+    紅心數就是網易雲自己在歌曲頁顯示的那個數字，不是估的。"""
+    sid = str(q.get("id", "")).strip()
+    if not sid.isdigit():
+        return {"error": "沒給歌曲 id"}
+    out = {"id": int(sid), "red": None, "redDesc": "", "comment": None, "share": None}
+    try:
+        r = ncm_post("/weapi/song/red/count", {"songId": int(sid)})
+        d = r.get("data") or {}
+        if r.get("code") == 200:
+            out["red"] = d.get("count")
+            out["redDesc"] = d.get("countDesc") or ""
+    except UpstreamError:
+        pass                                    # 單獨一項拿不到就留空，不要整個壞掉
+    try:
+        r = ncm_post("/weapi/resource/commentInfo/list", {
+            "resourceType": 4,                  # 4 = 歌曲
+            "resourceIds": json.dumps([sid]),
+        })
+        row = (r.get("data") or [{}])[0] or {}
+        out["comment"] = row.get("commentCount")
+        out["share"] = row.get("shareCount")
+    except UpstreamError:
+        pass
+    return out
+
+
 def api_playlists(q):
     """我自己的歌單（要先登入）。specialType == 5 的那個就是「我喜歡的音樂」。"""
     st = api_status({})
@@ -716,6 +744,7 @@ GET_ROUTES = {
     "/api/playurl": api_playurl,
     "/api/lyric": api_lyric,
     "/api/comments": api_comments,
+    "/api/songstat": api_songstat,
     "/api/playlists": api_playlists,
     "/api/nowplaying": api_nowplaying_get,
     "/api/remote": api_remote_get,

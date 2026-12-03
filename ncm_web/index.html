@@ -129,8 +129,11 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
 /* 評論與收藏 */
 .info .ic.hot{color:var(--accent)}
 .info .ic.hot svg{fill:currentColor}
-.info .n{position:absolute;top:-2px;right:-4px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--accent);color:var(--ink);font-size:10px;line-height:16px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
-.info .wrap{position:relative;flex:none}
+.stat{display:flex;align-items:center;gap:12px;margin-top:5px;font-size:12.5px;line-height:17px;color:var(--text3);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+.stat i{display:inline-flex;align-items:center;gap:4px;font-style:normal}
+.stat svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.stat .red{color:var(--accent)}
+.stat .red svg{fill:currentColor;stroke:none}
 .cmtbar{display:flex;align-items:center;gap:8px;margin:2px 0 14px}
 .cmtbar .tot{flex:1;min-width:0;font-size:13px;color:var(--text2)}
 .cmtbar button{min-height:34px;padding:0 12px;border-radius:12px;font-size:13px;color:var(--text2)}
@@ -228,10 +231,11 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
     <div style="min-width:0">
       <h1 id="title"></h1>
       <div class="s" id="artist"></div>
+      <div class="stat" id="songStat" hidden></div>
     </div>
     <button class="ic" id="likeBtn" aria-label="紅心這首歌" aria-pressed="false" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-9.2A4.1 4.1 0 0 1 12 8a4.1 4.1 0 0 1 7 2.8C19 15.6 12 20 12 20z"/></svg></button>
     <button class="ic" id="collectBtn" aria-label="收藏進我的歌單" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-3.4L6 20V5a1 1 0 0 1 1-1z"/></svg></button>
-    <span class="wrap"><button class="ic" id="cmtBtn" aria-label="歌曲評論"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12.5c0 3.6-3.6 6.5-8 6.5-.9 0-1.8-.1-2.6-.4L5 20.5l1.2-3A6.3 6.3 0 0 1 4 12.5C4 8.9 7.6 6 12 6s8 2.9 8 6.5z"/></svg><em class="n" id="cmtN" hidden></em></button></span>
+    <button class="ic" id="cmtBtn" aria-label="歌曲評論"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12.5c0 3.6-3.6 6.5-8 6.5-.9 0-1.8-.1-2.6-.4L5 20.5l1.2-3A6.3 6.3 0 0 1 4 12.5C4 8.9 7.6 6 12 6s8 2.9 8 6.5z"/></svg></button>
     <button class="ic" id="lyricBtn" aria-label="歌詞" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h9M5 17h12"/></svg></button>
   </div>
   <div class="seek">
@@ -658,7 +662,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
   );
   // 本機模式就打本機這一台（登入、歌單、收藏都只存在本機）；只有公開模式才改打雲端唯讀 API
   if (!publicMode) apiBase = '';
-  var PUBLIC_GET_PATHS = { '/api/health': true, '/api/status': true, '/api/search': true, '/api/playurl': true, '/api/lyric': true, '/api/comments': true };
+  var PUBLIC_GET_PATHS = { '/api/health': true, '/api/status': true, '/api/search': true, '/api/playurl': true, '/api/lyric': true, '/api/comments': true, '/api/songstat': true };
   if (publicMode) {
     $('loginBtn').hidden = true;
     document.querySelector('.tag').textContent = '雲端音樂・搜尋、播放與歌詞';
@@ -685,6 +689,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
     cmtSort: 'hot',   // hot＝最熱（讚最多的那批）／new＝最新
     cmtOffset: 0,
     cmtId: null,
+    statId: null,
     cmtBusy: false,
     liked: {},        // {songId: true} 這次開著期間按過紅心的
     playlists: null   // 我的歌單，拿過就先留著
@@ -883,7 +888,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
     setImg($('miniCover'), cover(s.cover, 80));
     $('mini').hidden = false;
     document.title = s.name + ' — ' + artist;
-    if (state.cmtId !== s.id) { $('cmtN').hidden = true; $('cmtN').textContent = ''; }
+    if (state.statId !== s.id) { state.statId = s.id; $('songStat').hidden = true; $('songStat').innerHTML = ''; loadStat(s.id); }
     if (!$('comments').hidden) openComments();
     renderActBtns();
     if ('mediaSession' in navigator && window.MediaMetadata) {
@@ -963,8 +968,6 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
       if (state.cmtId !== id || $('comments').hidden) return;
       if (!append) $('cmtList').innerHTML = '';
       $('cmtTot').textContent = '共 ' + nnum(d.total) + ' 條評論';
-      $('cmtN').textContent = nnum(d.total);
-      $('cmtN').hidden = !d.total;
       var list = d.comments || [];
       if (!list.length && !append) {
         $('cmtList').appendChild(el('div', 'cmtnone', '這首還沒有人留言'));
@@ -985,6 +988,34 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
         toast(e.message);
       }
     });
+  }
+
+  // 歌曲的數字：紅心數（網易雲歌曲頁顯示的那個「喜歡」人數）、評論數、分享數。
+  // 這三個都是網易雲自己回的，不是算出來的。
+  var HEART_FULL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3s-7.4-4.6-7.4-9.7A4.3 4.3 0 0 1 12 7.7a4.3 4.3 0 0 1 7.4 2.9c0 5.1-7.4 9.7-7.4 9.7z"/></svg>';
+  var BUBBLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12.5c0 3.6-3.6 6.5-8 6.5-.9 0-1.8-.1-2.6-.4L5 20.5l1.2-3A6.3 6.3 0 0 1 4 12.5C4 8.9 7.6 6 12 6s8 2.9 8 6.5z"/></svg>';
+  var SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.8 8.2 12 4l4.2 4.2M5.5 14v4.5A1.5 1.5 0 0 0 7 20h10a1.5 1.5 0 0 0 1.5-1.5V14"/></svg>';
+
+  function statPart(cls, icon, n, label) {
+    var i = el('i', cls);
+    i.innerHTML = icon;
+    i.appendChild(el('span', null, nnum(n)));
+    i.title = Number(n).toLocaleString('zh-Hant') + ' ' + label;
+    return i;
+  }
+
+  function loadStat(id) {
+    var box = $('songStat');
+    api.get('/api/songstat', { id: id }).then(function (d) {
+      if (!state.song || state.song.id !== id) return;
+      box.innerHTML = '';
+      if (d.red != null) box.appendChild(statPart('red', HEART_FULL, d.red, '人把這首加進「我喜歡的音樂」'));
+      if (d.comment != null) {
+        box.appendChild(statPart('', BUBBLE, d.comment, '條評論'));
+      }
+      if (d.share != null) box.appendChild(statPart('', SHARE, d.share, '次分享'));
+      box.hidden = !box.children.length;
+    }).catch(function () { box.hidden = true; });
   }
 
   function openComments() {
@@ -1098,6 +1129,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
       if (d.ok) {
         state.liked[s.id] = want;
         renderLikeBtn();
+        if (state.statId === s.id) loadStat(s.id);   // 紅心數跟著動
         toast(want ? '已加進「我喜歡的音樂」' : '已取消紅心');
         state.playlists = null;   // 歌單數量變了，下次重新拿
         return;

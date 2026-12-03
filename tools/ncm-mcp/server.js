@@ -8,9 +8,9 @@
  *     用的是「你自己掃碼登入」留下的 Cookie，不是官方給開發者的 API。
  *     官方那套（@music163/ncm-cli）要去 developer.music.163.com 申請 appId，個人也能申請，
  *     但它沒有公開「評論」這一塊，所以做不到你要的三件事。
- *   · 網易雲沒有「一首歌有幾個讚」這個數字。真正有的是：
- *       評論數（total）、熱度（pop，0–100）、每一條評論自己的讚數（likedCount）。
- *     所以 get_song_comments 回來的 likedCount 是「這條評論被讚幾次」，是真的數字，不是估的。
+ *   · 一首歌的「點讚量」＝紅心數：有多少人把它加進「我喜歡的音樂」。
+ *     網易雲自己的 /api/song/red/count 回這個數字（海闊天空 1062 萬），get_song 會一起回來。
+ *     另外還有評論數、分享數，以及每一條評論自己的讚數（likedCount）。全部都是網易雲回的真實數字。
  *   · 收藏（加進歌單）和紅心都會真的動到你的帳號，所以它們標成要你先開權限的那一類。
  *   · 不繞 CAPTCHA、不繞登入驗證。登入只有一條路：你自己拿手機掃碼。
  *
@@ -98,6 +98,21 @@ function comment(c) {
   };
 }
 
+/* ---- 一首歌的三個數字 ---- */
+async function stats(id) {
+  const out = { red: null, comment: null, share: null };
+  try {
+    const r = await call('song_red_count', { id });
+    if (r && r.code === 200 && r.data) out.red = r.data.count;
+  } catch (e) { /* 單獨一項拿不到就留空 */ }
+  try {
+    const r = await call('comment_info_list', { ids: String(id), type: 0 });
+    const row = (r && r.data && r.data[0]) || null;
+    if (row) { out.comment = row.commentCount; out.share = row.shareCount; }
+  } catch (e) { /* 同上 */ }
+  return out;
+}
+
 /* ---- 工具 ---- */
 const RO = { readOnlyHint: true, destructiveHint: false, openWorldHint: true };
 const RW = { readOnlyHint: false, destructiveHint: false, openWorldHint: true };
@@ -127,7 +142,7 @@ const TOOLS = [
   {
     name: 'get_song',
     title: '看一首歌',
-    description: '用歌曲 id 看這首歌的詳細資料：歌名、歌手、專輯、時長、熱度（0–100）、評論數。注意：網易雲沒有「一首歌有幾個讚」這個欄位，有讚數的是評論。',
+    description: '用歌曲 id 看這首歌的詳細資料：歌名、歌手、專輯、時長、點讚量（紅心數，也就是有多少人把它加進「我喜歡的音樂」）、評論數、分享數、熱度（0–100）。',
     annotations: Object.assign({ title: '看一首歌' }, RO),
     inputSchema: { type: 'object', properties: { id: { type: 'string', description: '歌曲 id' } }, required: ['id'] },
     run: async (a) => {
@@ -136,18 +151,18 @@ const TOOLS = [
       const s = (b && b.songs && b.songs[0]) || null;
       if (!s) return { 說明: '找不到這個 id 的歌' };
       const out = song(s);
-      try {
-        const c = await call('comment_music', { id, limit: 1 });
-        if (c && typeof c.total === 'number') out.評論數 = c.total;
-      } catch (e) { /* 評論拿不到就算了，歌的資料照回 */ }
-      out.說明 = '熱度是網易雲自己給的 0–100，不是點讚數；網易雲沒有公開「歌曲點讚數」。';
+      const st = await stats(id);
+      if (st.red != null) out.點讚量 = st.red;          // 紅心數：多少人把它加進「我喜歡的音樂」
+      if (st.comment != null) out.評論數 = st.comment;
+      if (st.share != null) out.分享數 = st.share;
+      out.說明 = '點讚量＝紅心數（加進「我喜歡的音樂」的人數），是網易雲自己回的數字。熱度是另一個 0–100 的指標。';
       return out;
     },
   },
   {
     name: 'get_song_comments',
     title: '看歌曲評論',
-    description: '看一首歌的評論，每一條都附它自己被讚幾次（likedCount，真的數字）。可以挑熱度排序或時間排序，也會回總評論數。',
+    description: '看一首歌的評論，每一條都附它自己被讚幾次（likedCount，真的數字）。可以挑熱度排序或時間排序，也會回總評論數。歌本身的點讚量（紅心數）在 get_song。',
     annotations: Object.assign({ title: '看歌曲評論' }, RO),
     inputSchema: {
       type: 'object',
