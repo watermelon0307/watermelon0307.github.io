@@ -12,6 +12,8 @@
   try { if (localStorage.getItem('warmth.lang') === 'zh-Hans' && !window.YWHans) { var hs = document.createElement('script'); hs.src = new URL('../yw-hans.js', script && script.src ? script.src : location.href).href; (document.head || document.documentElement).appendChild(hs); } } catch (e) { /* 略過 */ }
   var PAGE = (script && script.getAttribute('data-page')) || (location.pathname.split('/').pop() || '').replace(/\.dc\.html$|\.html$/, '');
   var DESIGN_W = 390, DESIGN_H = 844, MIN_H = 640;
+  // data-fit="flex"：這一頁自己會排版（手機／平板／電腦各有版面），不要把 390 的設計稿等比放大
+  var FLEX = !!(script && script.getAttribute('data-fit') === 'flex');
   // 錯誤回報的診斷資訊：這一頁的程式錯誤也記到外殼（yw-diag.js），使用者回報時才會附上
   (function () {
     function diag() { try { return window.top !== window && window.top.YWDiag ? window.top.YWDiag : null; } catch (e) { return null; } }
@@ -118,7 +120,12 @@
   var root = null;
   function fit() {
     var W = window.innerWidth || DESIGN_W, H = window.innerHeight || DESIGN_H, s, h, x = 0;
-    if (W >= 600) { // 平板／電腦（單獨打開時）：維持手機比例置中
+    // 螢幕屬於哪一類：頁面可以用 html[data-wos-size="desk"] 這樣寫自己的版面
+    document.documentElement.setAttribute('data-wos-size', W >= 1024 ? 'desk' : W >= 600 ? 'tab' : 'phone');
+    if (FLEX) {                       // 自己排版：不縮放，整個視窗就是畫布
+      document.documentElement.classList.add('wos-flex');
+      s = 1; h = H; x = 0;
+    } else if (W >= 600) { // 平板／電腦（單獨打開時）：維持手機比例置中
       s = Math.min(W / DESIGN_W, H / DESIGN_H); h = DESIGN_H; x = (W - DESIGN_W * s) / 2;
     } else {
       s = W / DESIGN_W; h = H / s;

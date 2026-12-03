@@ -190,3 +190,17 @@
 - `Werewolf.html`＋`werewolf-engine.js`（規則引擎 `window.WWEngine`）／`werewolf-ai.js`（AI 玩家 `window.WWAI`，只拿得到自己該知道的資訊）／`werewolf.js`（介面）／`werewolf-sfx.js`／`werewolf.css`。
   hash `#quick #create #watch #roles #academy #history` 可直接開到某頁；localStorage `warmth.werewolf.settings`／`history`／`career`／`live`。測試：`node tools/werewolf-test/run.js [每種板子×難度的局數]`。
 
+- `Connect.html`＋`connect.js`／`connect.css`／`mcp.js`：**萬物互聯（WARMTH CONNECT）**。讓 TA 透過 MCP 去做現實裡的事。
+  **mcp.js（`window.WMCP`）**：MCP 用戶端。Streamable HTTP（JSON-RPC 2.0，`initialize` → `notifications/initialized` → `tools/list` → `tools/call`），
+  `Mcp-Session-Id` 會接回來再帶出去，SSE 回應解得開。七項權限 `search/read/cart/plan/order/pay/post`（預設只開 `search`、`read` 兩項唯讀的）；
+  `order/pay/post` **就算開了也每次都要使用者點頭**（`ALWAYS`）。`needOf(tool)` 從工具名字、說明和 `annotations.readOnlyHint/destructiveHint` 判權限，
+  **認不出來的一律當成要你點頭**。任務六態 `wait_auth/running/confirm/done/failed/cancelled`，每一次呼叫（含被擋下來的）都進紀錄。
+  localStorage `warmth.connect.servers|perms|tasks|log`；金鑰只存在這台裝置，呼叫時才交給轉送函式。
+  **轉送函式**：`supabase/functions/mcp/index.ts`（靜態站連不了別人的 MCP Server——沒有 CORS，金鑰也不該放瀏覽器裡）。
+  擋內網與保留位址（含 `169.254.169.254`）、只放行 MCP 真的會用到的方法、每個登入者每分鐘有上限；**部署時「Verify JWT」要開著**。
+  Secrets：`MCP_ORIGINS`／`MCP_PER_MIN`／`MCP_HOSTS`／`MCP_MAX_KB`。測試 `node scratchpad/mcpt/t.mjs`（20 項）。
+  **服務清單是誠實的**：每一項標現在真正的狀態（已連接／可自己接／只能跳轉／需要官方授權／服務不可用），不做只能看的假功能，也不繞過平台的登入或年齡限制。
+- **適配電腦與平板**：`bridge.js` 的 `data-fit="flex"`——這一頁自己排版，不把 390×844 的設計稿等比放大；
+  `html[data-wos-size]` 會是 `phone`／`tab`／`desk`（<600／600–1023／≥1024），頁面用自己的 media query 決定版面。
+  外殼 `warmth-os.js` 的 `WIDE` 集合列出「有自己版面」的畫面：這些視窗在 ≥600px 的螢幕上改成整張桌面大的卡片（最寬 1240px），其餘畫面照舊是置中的手機比例卡片。
+  目前只有 `Connect` 在 `WIDE` 裡：手機是「清單→整頁」，平板是「側欄＋兩欄」，電腦是「側欄＋三欄」。要讓別的畫面也適配，就是加進 `WIDE`、在它的 `bridge.js` 加 `data-fit="flex"`，再補它自己的 media query。
