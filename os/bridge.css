@@ -10,6 +10,9 @@ html.wos-press .tap:active, html.wos-press label.tap:active { transform: none; }
   transform: translateX(var(--wos-x, 0px)) scale(var(--wos-s, 1)) !important;
   height: var(--wos-h, 844px) !important;
   min-height: 0 !important;
+  /* 平板、電腦：設計稿往兩邊加寬（bridge.js 算 --wos-dw），手機是 390 */
+  width: var(--wos-dw, 390px) !important;
+  max-width: none !important;
 }
 .wos-loading { position: fixed; inset: 0; display: grid; place-items: center; color: rgba(220, 230, 255, .55); font: 500 12px/1.4 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; letter-spacing: .3em; pointer-events: none; }
 .wos-toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); transform: translateX(-50%); z-index: 2147483000; max-width: 80vw; padding: 10px 16px; border-radius: 14px; background: rgba(14, 18, 40, .92); color: #EAF1FF; font: 500 13px/1.45 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; box-shadow: 0 10px 30px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(200, 215, 255, .16); pointer-events: none; opacity: 0; transition: opacity .25s; }

@@ -272,12 +272,14 @@
     }, 4200);
   }
 
-  // ---------- 版面：手機＝滿版；平板／電腦＝置中的手機比例卡片 ----------
+  // ---------- 版面：手機、平板、電腦都滿版 ----------
+  // 平板／電腦以前是「置中的手機比例卡片」，橫拿時只剩中間一小條；現在整個螢幕都是畫面，
+  // 每個 App 自己把設計稿加寬（os/bridge.js 的 sizing()，比例照螢幕高度）。s 和 bridge.js 算法一樣。
   function geom() {
     const W = window.innerWidth || 390, H = window.innerHeight || 844;
     if (W < 600) return { x: 0, y: 0, w: W, h: H, s: W / 390, r: 0, tablet: false };
-    const m = Math.round(clamp(H * 0.022, 10, 22)), h = H - m * 2, w = Math.min(W - m * 2, h * 390 / 844);
-    return { x: (W - w) / 2, y: m, w, h, s: w / 390, r: Math.round(30 * w / 390), tablet: true };
+    const s = clamp(H / 844, Math.min(1, H / 640), 1.5);
+    return { x: 0, y: 0, w: W, h: H, s, r: 0, tablet: true };
   }
   // 電腦／平板有自己版面的畫面：視窗不再是放大的手機，而是整張桌面大的卡片
   const WIDE = new Set(["Connect"]);

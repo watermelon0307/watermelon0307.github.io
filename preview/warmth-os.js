@@ -23,7 +23,7 @@
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
-  const PLAIN = new Set(["IconStudio", "Anima", "AI", "Abyss", "Frames", "Pet", "NeonEntry", "Gashapon", "Eats", "OST", "Create", "Camera", "Favorites", "Read", "Memory", "Group", "Voice", "Gallery", "Debate", "Library", "Tycoon", "Embroidery", "GameCreator", "Watch", "RoundTable", "Werewolf", "Ledger", "PhoneAgent", "Space", "BoardClub", "BoardWorkshop", "Buddy", "Store", "Paint", "Feedback"]);   // 不是 .dc.html 的畫面
+  const PLAIN = new Set(["IconStudio", "Anima", "AI", "Abyss", "Frames", "Pet", "NeonEntry", "Gashapon", "Eats", "OST", "Create", "Camera", "Favorites", "Read", "Memory", "Group", "Voice", "Gallery", "Debate", "Library", "Tycoon", "Embroidery", "GameCreator", "Watch", "RoundTable", "Werewolf", "Ledger", "PhoneAgent", "Space", "BoardClub", "BoardWorkshop", "Buddy", "Store", "Paint", "Feedback", "Connect"]);   // 不是 .dc.html 的畫面
   // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html，五個主題，設定存在 warmth.intro.settings）在主畫面上面一層播，
   // 播完淡出、露出手機；平板上它留在手機後面當背景，手機上它留在主畫面後面當動態桌布（可以在設定關掉）。
   // 手機的桌布與圖示跟著開場主題（在桌布或 Icon 工坊另外選了就以使用者的為準）
@@ -40,7 +40,7 @@
     Home: "主畫面", Main: "聊天", Messages: "短信", Moments: "朋友圈", Forum: "ANGEL TALK", Closet: "衣櫃", Mood: "心情日曆",
     Me: "我的", Photos: "相簿", Music: "音樂", Cycle: "月汐", NeonCity: "新霓市", Notes: "備忘錄", Wallet: "虹幣錢包",
     Clock: "時鐘", Settings: "設定", Favorites: "收藏夾", Read: "一起看書", Diary: "手帳", Keyboard: "鍵盤", Components: "組件", Studio: "介面工作室",
-    StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 與語音", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市入境", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建", Memory: "記憶館", Group: "群聊", Voice: "語音", Gallery: "心象美術館", Debate: "辯論社", Library: "角色庫", Tycoon: "餘溫大富翁", Embroidery: "刺繡物語", GameCreator: "遊戲工坊", Watch: "一起看", Buddy: "遊戲搭子", Store: "餘溫商城", Paint: "畫室", Feedback: "錯誤回報與建議", RoundTable: "圓桌會議", Werewolf: "狼人殺", Ledger: "歲序簿", PhoneAgent: "TA 與手機", Space: "3D 房間", BoardClub: "桌遊俱樂部", BoardWorkshop: "桌遊工坊",
+    StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 與語音", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市入境", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建", Memory: "記憶館", Group: "群聊", Voice: "語音", Gallery: "心象美術館", Debate: "辯論社", Library: "角色庫", Tycoon: "餘溫大富翁", Embroidery: "刺繡物語", GameCreator: "遊戲工坊", Watch: "一起看", Buddy: "遊戲搭子", Store: "餘溫商城", Paint: "畫室", Feedback: "錯誤回報與建議", RoundTable: "圓桌會議", Werewolf: "狼人殺", Ledger: "歲序簿", PhoneAgent: "TA 與手機", Space: "3D 房間", BoardClub: "桌遊俱樂部", BoardWorkshop: "桌遊工坊", Connect: "萬物互聯",
     Abyss: "開場",
   };
   // 試唱實驗（唱歌第三階段 Phase 0）：不放主畫面，從網址 ?singlab 或語音設定進來
@@ -272,13 +272,36 @@
     }, 4200);
   }
 
-  // ---------- 版面：手機＝滿版；平板／電腦＝置中的手機比例卡片 ----------
+  // ---------- 版面：手機、平板、電腦都滿版 ----------
+  // 平板／電腦以前是「置中的手機比例卡片」，橫拿時只剩中間一小條；現在整個螢幕都是畫面，
+  // 每個 App 自己把設計稿加寬（os/bridge.js 的 sizing()，比例照螢幕高度）。s 和 bridge.js 算法一樣。
   function geom() {
     const W = window.innerWidth || 390, H = window.innerHeight || 844;
     if (W < 600) return { x: 0, y: 0, w: W, h: H, s: W / 390, r: 0, tablet: false };
-    const m = Math.round(clamp(H * 0.022, 10, 22)), h = H - m * 2, w = Math.min(W - m * 2, h * 390 / 844);
-    return { x: (W - w) / 2, y: m, w, h, s: w / 390, r: Math.round(30 * w / 390), tablet: true };
+    const s = clamp(H / 844, Math.min(1, H / 640), 1.5);
+    return { x: 0, y: 0, w: W, h: H, s, r: 0, tablet: true };
   }
+  // 電腦／平板有自己版面的畫面：視窗不再是放大的手機，而是整張桌面大的卡片
+  const WIDE = new Set(["Connect"]);
+  function wideGeom() {
+    const W = window.innerWidth || 390, H = window.innerHeight || 844;
+    const m = Math.round(clamp(Math.min(W, H) * 0.024, 12, 28));
+    const w = Math.min(W - m * 2, 1240), h = H - m * 2;
+    return { x: Math.round((W - w) / 2), y: Math.round((H - h) / 2), w, h, r: 26 };
+  }
+  const WVARS = ["--wx", "--wy", "--ww", "--wh", "--wr", "--ds"];
+  function sizeWin(w) {                   // 每個視窗自己的大小；沒設就跟著整層的（手機比例卡片）
+    if (!w || !w.el) return;
+    const big = WIDE.has(w.page) && (window.innerWidth || 0) >= 600;
+    const st = w.el.style;
+    if (!big) { WVARS.forEach((k) => st.removeProperty(k)); w.el.classList.remove("wos-wide"); return; }
+    const g = wideGeom();
+    st.setProperty("--wx", g.x + "px"); st.setProperty("--wy", g.y + "px");
+    st.setProperty("--ww", g.w + "px"); st.setProperty("--wh", g.h + "px");
+    st.setProperty("--wr", g.r + "px"); st.setProperty("--ds", "1");
+    w.el.classList.add("wos-wide");
+  }
+
   function layout() {
     if (!layer) return;
     const g = geom(), st = layer.style;
@@ -290,6 +313,8 @@
     const hs = html.style;
     hs.setProperty("--wos-x", g.x + "px"); hs.setProperty("--wos-y", g.y + "px");
     hs.setProperty("--wos-w", g.w + "px"); hs.setProperty("--wos-s", String(g.s));
+ 
+    wins.forEach(sizeWin);
   }
 
   function build() {
@@ -607,6 +632,7 @@
     body.appendChild(fr);
     if (!isHome) body.appendChild(launchEl(page));
     el.append(body, shade);
+    sizeWin(w);
     if (!isHome) chrome(w);
     fr.addEventListener("load", () => {
       if (w.unloaded) return;
@@ -614,7 +640,7 @@
       if (w.cov) try { fr.contentWindow.dispatchEvent(new CustomEvent("wos:cover")); } catch { /* 略過 */ }
       let p = "";
       try { p = pageOf(fr.contentWindow.location.href); } catch { p = ""; }
-      if (p && p !== w.page) { w.page = p; w.url = urlOf(p); el.setAttribute("data-page", p); fr.title = NAMES[p] || p; relabel(); }
+      if (p && p !== w.page) { w.page = p; w.url = urlOf(p); el.setAttribute("data-page", p); fr.title = NAMES[p] || p; sizeWin(w); relabel(); }
       clearTimeout(w.loadT);
       w.loadT = setTimeout(() => ready(w), 1500);   // bridge 沒回報也一定顯示
     });

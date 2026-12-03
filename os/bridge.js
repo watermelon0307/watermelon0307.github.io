@@ -118,24 +118,43 @@
 
   // ---------- 等比縮放 ----------
   var root = null;
+  // 螢幕大小 → 畫面比例與設計稿寬度（外殼 warmth-os.js 的 geom() 用同一套算法，兩邊要一起改）
+  //   手機直拿（寬 < 600）：寬度對齊，等比放大，高度往下延伸（原本的做法）
+  //   平板、電腦、手機橫拿：照螢幕高度決定比例，設計稿往兩邊加寬填滿螢幕（最寬 DW_MAX），不再是置中的小手機
+  var DW_MAX = 820, S_MAX = 1.5;
+  // 主畫面是一頁一頁 390 寬的格子（圖示、小工具用 390 座標擺），不能拉寬：平板、電腦改成一次顯示兩頁（像 iPad）
+  var PAGED = { Home: 1 }[PAGE] === 1;
+  function sizing(W, H) {
+    if (W < 600) {
+      var s0 = W / DESIGN_W, h0 = H / s0, x0 = 0;
+      if (h0 < MIN_H) { s0 = H / MIN_H; h0 = MIN_H; x0 = (W - DESIGN_W * s0) / 2; }
+      return { s: s0, h: h0, x: x0, dw: DESIGN_W };
+    }
+    var sMin = Math.min(1, H / MIN_H);
+    var s = Math.max(sMin, Math.min(H / DESIGN_H, S_MAX));
+    if (PAGED) {                      // 主畫面的 Dock 擺在 844 高的位置：整頁高度要放得下，比例照高度算
+      s = Math.min(H / DESIGN_H, S_MAX);
+      var k = Math.max(1, Math.min(2, Math.floor(W / s / DESIGN_W)));
+      return { s: s, h: H / s, x: Math.max(0, (W - k * DESIGN_W * s) / 2), dw: k * DESIGN_W };
+    }
+    var dw = Math.max(DESIGN_W, Math.min(W / s, DW_MAX));
+    return { s: s, h: H / s, x: Math.max(0, (W - dw * s) / 2), dw: dw };
+  }
   function fit() {
-    var W = window.innerWidth || DESIGN_W, H = window.innerHeight || DESIGN_H, s, h, x = 0;
+    var W = window.innerWidth || DESIGN_W, H = window.innerHeight || DESIGN_H, g;
     // 螢幕屬於哪一類：頁面可以用 html[data-wos-size="desk"] 這樣寫自己的版面
     document.documentElement.setAttribute('data-wos-size', W >= 1024 ? 'desk' : W >= 600 ? 'tab' : 'phone');
     if (FLEX) {                       // 自己排版：不縮放，整個視窗就是畫布
       document.documentElement.classList.add('wos-flex');
-      s = 1; h = H; x = 0;
-    } else if (W >= 600) { // 平板／電腦（單獨打開時）：維持手機比例置中
-      s = Math.min(W / DESIGN_W, H / DESIGN_H); h = DESIGN_H; x = (W - DESIGN_W * s) / 2;
-    } else {
-      s = W / DESIGN_W; h = H / s;
-      if (h < MIN_H) { s = H / MIN_H; h = MIN_H; x = (W - DESIGN_W * s) / 2; }
-    }
+      g = { s: 1, h: H, x: 0, dw: W };
+    } else g = sizing(W, H);
     var st = document.documentElement.style;
-    st.setProperty('--wos-s', String(s));
-    st.setProperty('--wos-h', h.toFixed(2) + 'px');
-    st.setProperty('--wos-x', x.toFixed(2) + 'px');
-    st.setProperty('--wos-vh', h.toFixed(2));
+    st.setProperty('--wos-s', String(g.s));
+    st.setProperty('--wos-h', g.h.toFixed(2) + 'px');
+    st.setProperty('--wos-x', g.x.toFixed(2) + 'px');
+    st.setProperty('--wos-vh', g.h.toFixed(2));
+    st.setProperty('--wos-dw', g.dw.toFixed(2) + 'px');
+    document.documentElement.classList.toggle('wos-wide', !FLEX && g.dw > DESIGN_W + 1);
   }
   function findRoot() {
     if (root && root.isConnected) return root;
