@@ -224,6 +224,44 @@ const WORLD = {
 };
 void OCEAN_ICON;
 
+/* 擲骰：骰盤的外觀用 TT.diceTray，物理自己來（圍欄照骰盤的世界座標擺：addWalls 的 center 是 [x, z]），
+   骰子只會在盤子裡滾。點數由規則引擎決定（want），物理只負責「怎麼滾到那一面」。 */
+function roller(tray, dopt) {
+  const FLOOR = 0.007, world = new T.Group(); world.matrixAutoUpdate = false; world.name = 'ty:dice'; tray.add(world);
+  let P = null, busy = false, off = null; const dice = [], shadows = [];
+  const sync = () => { tray.updateWorldMatrix(true, false); world.matrix.copy(tray.matrixWorld).invert(); world.matrixWorldNeedsUpdate = true; };
+  return {
+    async roll(r) {
+      if (busy) return null; busy = true;
+      try {
+        sync();
+        const c = tray.localToWorld(new T.Vector3(0, FLOOR, 0)), Wd = tray.size[0], Dd = tray.size[1], n = r.want ? r.want.length : 2;
+        if (!P) {
+          P = await W3D.physics({ gravity: [0, -9.81, 0] });
+          P.addGround({ y: c.y, size: 2, friction: 0.8, restitution: 0.2 });
+          P.addWalls({ width: Wd, depth: Dd, height: 0.4, y: c.y, center: [c.x, c.z], thickness: 0.1, restitution: 0.4, roof: true });
+        }
+        while (dice.length < n) { const d = W3D.dice.mesh(dopt), sh = W3D.fx.contactShadow(dopt.size * 2.2, { opacity: 0.4 }); world.add(d, sh); dice.push(d); shadows.push(sh); }
+        dice.forEach((d, i) => { d.visible = i < n; shadows[i].visible = i < n; });
+        const seed = r.seed == null ? (Math.random() * 1e9) | 0 : r.seed, rnd = U.rng(seed + 17), sx = rnd() < 0.5 ? 1 : -1, sz = rnd() < 0.5 ? 1 : -1;
+        const res = W3D.dice.throw(P, {
+          count: n, size: dopt.size, want: r.want, seed,
+          from: [c.x + sx * Wd * 0.3, c.y + 0.11, c.z + sz * Dd * 0.22],
+          impulse: [-sx * (0.55 + rnd() * 0.3) * Wd * 4.2, 0.15, -sz * (0.45 + rnd() * 0.3) * Dd * 4.2], spin: 13
+        });
+        const live = dice.slice(0, n);
+        if (!off) {
+          const stg = [...W3D.stages].find((st) => { let q = tray; while (q.parent) q = q.parent; return q === st.scene; });
+          if (stg) off = stg.add(() => dice.forEach((d, i) => { if (!d.visible) return; const k = Math.min(1, Math.max(0, 1 - (d.position.y - c.y - dopt.size / 2) * 6)); shadows[i].position.set(d.position.x, c.y + 0.001, d.position.z); shadows[i].material.opacity = 0.45 * k; }));
+        }
+        await res.play(live, { speed: r.speed || 1, onContact: (ct) => { if (r.onContact && ct.strength > 0.04) r.onContact(ct.strength); } });
+        return { results: res.results.slice(), sum: res.results.reduce((a, b) => a + b, 0) };
+      } finally { busy = false; }
+    },
+    dispose() { if (off) off(); off = null; if (P) { P.dispose(); P = null; } }
+  };
+}
+
 /* 城市地面（canvas 貼圖）：整個內圈（地塊環＋城市），地塊畫成淡淡的地基 */
 function groundTex(kind, seed, W) {
   return W3D.assets.canvasTex('ty-ground-' + W.wk, 1024, 1024, (x, Wd, H) => {
@@ -307,22 +345,41 @@ function create(el, o) {
 
   const fitCam = new T.PerspectiveCamera();
   /** 找一個距離，讓 look 周圍半徑 R 的方塊（看得到的那一層）剛好塞進「上下扣掉 HUD」的畫面 */
-  function fitPose(R, pitch, look, fov, lift) {
-    fov = fov || 34;
+  function fitPose(R, pitch, look, fov, lift, theta) {
+    fov = fov || 34; theta = theta || 0;
+    const cs = Math.cos(theta), sn = Math.sin(theta);
     fitCam.copy(cam); fitCam.fov = fov; fitCam.updateProjectionMatrix();
     const pts = [];
-    [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => [0, lift || 0].forEach((dy) => pts.push(new T.Vector3(look[0] + sx * R, look[1] + dy, look[2] + sz * R)))));
+    [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => [0, lift || 0].forEach((dy) => pts.push(new T.Vector3(look[0] + sx * R * cs + sz * R * sn, look[1] + dy, look[2] - sx * R * sn + sz * R * cs)))));
     const yTop = 1 - 2 * (insets.top + 8) / Math.max(1, stage.height), yBot = -1 + 2 * (insets.bottom + 8) / Math.max(1, stage.height), mx = 1 - 16 / Math.max(1, stage.width) * 2;
     let lo = 0.05, hi = 12;
     for (let it = 0; it < 24; it++) {
       const d = (lo + hi) / 2;
-      fitCam.position.set(look[0], look[1] + Math.sin(pitch) * d, look[2] + Math.cos(pitch) * d); fitCam.lookAt(look[0], look[1], look[2]); fitCam.updateMatrixWorld();
+      fitCam.position.set(look[0] + sn * Math.cos(pitch) * d, look[1] + Math.sin(pitch) * d, look[2] + cs * Math.cos(pitch) * d); fitCam.lookAt(look[0], look[1], look[2]); fitCam.updateMatrixWorld();
       const ok = pts.every((p) => { const v = p.clone().project(fitCam); return v.z < 1 && Math.abs(v.x) <= mx && v.y <= yTop && v.y >= yBot; });
       if (ok) hi = d; else lo = d;
     }
     const d = hi;
-    return { pos: [look[0], look[1] + Math.sin(pitch) * d, look[2] + Math.cos(pitch) * d], look, fov };
+    return { pos: [look[0] + sn * Math.cos(pitch) * d, look[1] + Math.sin(pitch) * d, look[2] + cs * Math.cos(pitch) * d], look, fov };
   }
+  /** 棋子在哪一邊，鏡頭就從那一邊的桌外往內看（角落斜看），跟著棋子繞桌子轉 */
+  function sideTheta(wp) {
+    const ax = Math.sign(wp.x) * Math.pow(Math.abs(wp.x), 4), az = Math.sign(wp.z) * Math.pow(Math.abs(wp.z), 4);
+    return Math.abs(ax) + Math.abs(az) < 1e-9 ? 0 : Math.atan2(ax, az);
+  }
+  /** 看的點往棋盤中央挪多少（棋子落在畫面下方，後面是城市）；直式畫面上下比較空，挪多一點 */
+  function lookIn() { const a = stage.width / Math.max(1, stage.height - insets.top - insets.bottom); return Math.min(0.42, 0.26 + Math.max(0, 1 - a) * 0.45); }
+  function followPose(wp, R) {
+    const k = 1 - lookIn(), look = [wp.x * k, wp.y, wp.z * k];
+    R = Math.max(R || W.B * 0.19, Math.hypot(wp.x - look[0], wp.z - look[2]) + 0.05);
+    return fitPose(R, 0.78, look, 34, 0.06, sideTheta(wp));
+  }
+  function followOff(wp, R) { const p = followPose(wp, R); return [p.pos[0] - p.look[0], p.pos[1] - p.look[1], p.pos[2] - p.look[2]]; }
+  const camProxy = new T.Object3D(); let camPid = -1;                // 鏡頭跟著的是這個點（棋子往中央挪一點），不是棋子本身
+  let camK = 0.74;
+  stage.add(() => { if (camPid >= 0 && W && W.pawns[camPid]) { const p = pawnWorld(camPid); camProxy.position.set(p.x * camK, p.y, p.z * camK); camProxy.updateMatrixWorld(); } });
+  function followPawn(pid, R, lerp, ms) { camPid = pid; camK = 1 - lookIn(); const p = pawnWorld(pid); camProxy.position.set(p.x * camK, p.y, p.z * camK); camProxy.updateMatrixWorld(); rig.follow(camProxy, { offset: followOff(p, R), lerp: lerp || 4.5, ms }); }
+  function stopFollow() { camPid = -1; rig.unfollow(); }
   const topY = () => (W ? W.top : 0.8);
   function overview(kind, ms) {
     if (!W) return Promise.resolve();
@@ -331,12 +388,12 @@ function create(el, o) {
     return ms === 0 ? Promise.resolve(rig.jump(p)) : rig.flyTo(p, ms == null ? 900 : ms);
   }
   api.setView = (v) => {
-    api.view = v; rig.unfollow(); rig.spin(0);
+    api.view = v; stopFollow(); rig.spin(0);
     if (v === 'tilt' || v === 'top') overview(v);
     else if (v === 'follow' && W) focusPawn(W.cur, 800);
   };
   const auto = () => api.view === 'follow' && !userBusy();
-  function focusAt(wp, R, ms, pitch) { const p = fitPose(R, pitch || 0.9, [wp.x, wp.y, wp.z]); return rig.flyTo(p, ms); }
+  function focusAt(wp, R, ms, pitch, theta) { const p = fitPose(R, pitch || 0.9, [wp.x, wp.y, wp.z], 34, 0, theta == null ? sideTheta(wp) : theta); return rig.flyTo(p, ms); }
 
   /* ───── 桌子 ───── */
   const SURF = {
@@ -399,7 +456,7 @@ function create(el, o) {
   function unload() {
     if (!W) return;
     W.anim.forEach((f) => f()); W.anim = [];
-    if (W.tray) { try { W.tray.reset(); } catch (e) { /* 略過 */ } }
+    if (W.roller) { try { W.roller.dispose(); } catch (e) { /* 略過 */ } }
     [W.table, W.tray, W.root, W.lights].forEach((x) => { if (x) stage.remove(x); });
     W = null;
   }
@@ -621,9 +678,10 @@ function create(el, o) {
   /* ───── 骰盤、牌堆、金幣 ───── */
   function buildTray() {
     const { cfg } = W, u = W.u;
-    const tray = TT.diceTray({ size: [0.2, 0.15], wall: 0.018, color: cfg.felt, rim: cfg.trayRim, dice: Object.assign({ size: 0.024 }, cfg.dice) });
+    const dopt = Object.assign({ size: 0.024 }, cfg.dice);
+    const tray = TT.diceTray({ size: [0.2, 0.15], wall: 0.022, color: cfg.felt, rim: cfg.trayRim, dice: dopt });
     tray.position.set(0, W.H + 0.014 + 0.03 * u, 0);
-    stage.scene.add(tray); W.tray = tray;
+    stage.scene.add(tray); W.tray = tray; W.roller = roller(tray, dopt);
     const deck = TT.deck({ w: 0.05, h: 0.07, count: 26, back: TT.face.back({ tone: cfg.cardTone, accent: cfg.cardAccent, pattern: cfg.cardPattern }) });
     deck.position.set(0.15, W.H + 0.016, 0.0); deck.rotation.y = -0.25; W.root.add(deck); W.deck = deck;
   }
@@ -657,11 +715,21 @@ function create(el, o) {
     });
   }
   api.setPlayers = (players) => { setPlayers(players); };
+  const seatV = new T.Vector3();
   function seatTick() {
     W.anim.push(stage.add((dt, t) => {
       if (!W || !W.seats) return;
+      const h = Math.max(1, stage.height), th = 2 * Math.tan(cam.fov * PI / 360);
+      const yTop = 1 - 2 * insets.top / h, yBot = -1 + 2 * insets.bottom / h, m = 0.14;
       W.seats.forEach((s, i) => {
         s.pl.rotation.y = Math.atan2(cam.position.x - s.g.position.x, cam.position.z - s.g.position.z);
+        const fr = 0.092 / Math.max(0.05, cam.position.distanceTo(s.g.position)) / th;         // 立牌占畫面高度的比例
+        seatV.copy(s.g.position); seatV.y += 0.06; seatV.project(cam);
+        // 鏡頭貼近（立牌太大）、躲在上下面板後面、或快出畫面，就收起來，不擋畫面
+        let k = Math.min((0.066 - fr) / 0.018, (yTop - seatV.y) / m - 0.4, (seatV.y - yBot) / m - 0.1, (0.97 - Math.abs(seatV.x)) / m);
+        k = seatV.z > 1 ? 0 : Math.min(1, Math.max(0, k));
+        s.k = s.k == null ? k : s.k + (k - s.k) * Math.min(1, dt * 7);
+        s.g.scale.setScalar(Math.max(0.001, s.k * s.k * (3 - 2 * s.k))); s.g.visible = s.k > 0.01;
         const target = s.on ? 0.022 + Math.sin(t * 3 + i) * 0.004 : 0;
         s.pl.position.y += (target - s.pl.position.y) * Math.min(1, dt * 6);
         s.bm.emissiveIntensity += ((s.on ? 0.9 : 0.1) - s.bm.emissiveIntensity) * Math.min(1, dt * 5);
@@ -739,7 +807,7 @@ function create(el, o) {
   function tileWorld(i) { const X = W.tiles[i]; return W.BG.localToWorld(new T.Vector3(X.x, X.top, X.z)); }
   function lotWorld(i) { const L = W.tiles[i].lot; return W.BG.localToWorld(new T.Vector3(L.x, 0.4, L.z)); }
   function pawnWorld(pid) { const q = W.pawns[pid]; return q ? q.o.getWorldPosition(new T.Vector3()).add(new T.Vector3(0, 0.05, 0)) : new T.Vector3(0, W.top, 0); }
-  function focusPawn(pid, ms) { if (!W || !W.pawns[pid] || !W.pawns[pid].o.visible) return overview('tilt', ms); return focusAt(pawnWorld(pid), W.B * 0.24, ms, 0.92); }
+  function focusPawn(pid, ms) { if (!W || !W.pawns[pid] || !W.pawns[pid].o.visible) return overview('tilt', ms); return rig.flyTo(followPose(pawnWorld(pid)), ms == null ? 800 : ms); }
   function ringAt(i, color) {
     if (!W) return;
     if (i == null || i < 0) { W.ring.visible = false; return; }
@@ -748,7 +816,12 @@ function create(el, o) {
   }
 
   /* ───── 事件演出 ───── */
-  const floatAt = (pos, text, cls, ms) => labels.float(pos, text, { cls: 'ty-f ' + (cls || ''), ms: ms || 1400, rise: 46 });
+  const recentF = [];
+  const floatAt = (pos, text, cls, ms) => {
+    const now = performance.now(); while (recentF.length && now - recentF[0].t > 1100) recentF.shift();
+    const dy = recentF.filter((f) => f.p.distanceTo(pos) < 0.06).length * 26; recentF.push({ t: now, p: pos.clone() });
+    return labels.float(pos, text, { cls: 'ty-f ' + (cls || ''), ms: ms || 1400, rise: 46, dy });
+  };
   api.float = (pid, text, cls) => { if (W && W.pawns[pid] && W.pawns[pid].o.visible) floatAt(pawnWorld(pid), text, cls); else if (W) floatAt(seatPos(pid), text, cls); };
   api.emote = (pid, text) => { if (!W) return; const p = W.pawns[pid] && W.pawns[pid].o.visible ? pawnWorld(pid).add(new T.Vector3(0, 0.04, 0)) : seatPos(pid).add(new T.Vector3(0, 0.05, 0)); labels.float(p, text, { cls: 'ty-emo', ms: 1800, rise: 60 }); };
   api.play = async (evs, S, opt) => {
@@ -775,8 +848,8 @@ function create(el, o) {
         break;
       }
       case 'dice': {
-        if (auto()) focusAt(W.tray.getWorldPosition(new T.Vector3()), W.B * 0.17, sp(520), 1.02);
-        const r = await W.tray.roll({ want: e.d, seed: (S.seed + S.log.length * 31 + e.pid * 7) | 0, speed: api.speed > 1.5 ? 1.6 : 1, onContact: (k) => { if (api.onSound) api.onSound('dice', k); } });
+        if (auto()) focusAt(W.tray.getWorldPosition(new T.Vector3()), W.B * 0.17, sp(520), 1.02, Math.round(rig.pose().azimuth / (PI / 4)) * (PI / 4));
+        const r = await W.roller.roll({ want: e.d, seed: (S.seed + S.log.length * 31 + e.pid * 7) | 0, speed: api.speed > 1.5 ? 1.6 : 1, onContact: (k) => { if (api.onSound) api.onSound('dice', k); } });
         const sum = e.d[0] + e.d[1];
         floatAt(W.tray.getWorldPosition(new T.Vector3()).add(new T.Vector3(0, 0.06, 0)), (e.dbl ? '雙骰 ' : '') + sum, 'ty-f-dice', 1300);
         void r;
@@ -817,10 +890,15 @@ function create(el, o) {
       const dir = e.kind === 'back' || e.steps < 0 ? -1 : 1, steps = Math.abs(e.steps) || ((to - from) * dir + n) % n, pts = [];
       for (let s = 1, i = from; s <= steps; s++) { i = (i + dir + n) % n; pts.push(slotPos(i, 0, 1)); }
       q.tile = -1; q.base = 0.92; settle(sp(200));
-      const off = W.B / 1.32;
-      if (auto()) rig.follow(q.o, { offset: [0, 0.3 * off, 0.36 * off], lerp: 4.5, ms: sp(450) });
-      await TT.hop(q.o, pts, { ms: sp(steps > 10 ? 170 : 240), height: 0.55, onStep: () => { if (api.onSound) api.onSound('step'); } });
-      rig.unfollow();
+      let th = sideTheta(pawnWorld(e.pid));
+      if (auto()) followPawn(e.pid, null, 4.5, sp(500));
+      await TT.hop(q.o, pts, { ms: sp(steps > 10 ? 170 : 240), height: 0.55, onStep: () => {
+        if (api.onSound) api.onSound('step');
+        if (!auto()) return;
+        const wp = pawnWorld(e.pid), t2 = sideTheta(wp);
+        if (Math.abs(Math.atan2(Math.sin(t2 - th), Math.cos(t2 - th))) > 0.3) { th = t2; followPawn(e.pid, null, 4.5, sp(900)); }
+      } });
+      stopFollow();
     } else {
       // 搭車／密道／傳送：飛過去
       q.tile = -1; settle(sp(200));
@@ -831,10 +909,10 @@ function create(el, o) {
         q.o.position.copy(p);
         await TT.move(q.o, { scale: 1, ms: sp(420), ease: 'outBack' });
       } else {
-        if (auto()) rig.follow(q.o, { offset: [0, 0.5 * W.B / 1.32, 0.6 * W.B / 1.32], lerp: 3, ms: sp(500) });
+        if (auto()) followPawn(e.pid, W.B * 0.36, 3, sp(500));
         await TT.move(q.o, { pos: mid, ms: sp(650), ease: 'in' });
         await TT.move(q.o, { pos: p, ms: sp(650), ease: 'out' });
-        rig.unfollow();
+        stopFollow();
       }
     }
     q.tile = to; settle(sp(220));
@@ -996,7 +1074,7 @@ function create(el, o) {
     void S;
   }
 
-  api.roll = (want) => (W ? W.tray.roll({ want }) : Promise.resolve(null));
+  api.roll = (want) => (W ? W.roller.roll({ want }) : Promise.resolve(null));
   api.stats = () => ({ calls: stage.stats.calls, tris: stage.stats.triangles, fps: stage.stats.fps, ms: stage.stats.ms, geometries: stage.stats.geometries, textures: stage.stats.textures });
   api.overview = overview;
   api.focusPawn = (pid, ms) => focusPawn(pid, ms);
@@ -1059,7 +1137,7 @@ const ANIM = {
     if (W.K.TRAIN) { const tr = instSet(bake(W.K.TRAIN), W.mats, 3, S); out.push(tr); W.train = tr; }
     if (W.K.JELLY) W.jelly = instSet(bake(W.K.JELLY), W.mats, 7, S);
     if (W.K.FISH) W.fish = instSet(bake(W.K.FISH), W.mats, 18, S);
-    const caus = W3D.fx.caustics((W.h - 1.9) * 2, { color: '#a6ecff', scale: 9, speed: 0.45, intensity: 0.011, radial: false, chroma: 0.006 }); caus.position.y = 0.05; S.add(caus);
+    const caus = W3D.fx.caustics((W.h - 1.9) * 2, { color: '#a6ecff', scale: 6, speed: 0.4, intensity: 0.007, radial: false, chroma: 0.006 }); caus.position.y = 0.05; S.add(caus);
     const shafts = [[-0.25, -0.2], [0.3, 0.1]].map(([x, z]) => { const s = W3D.fx.lightShaft({ length: W.S * 0.9, radius: W.S * 0.16, top: W.S * 0.05, color: '#bdf0ff', intensity: 0.07 }); s.position.set(x * W.S, W.S * 0.85, z * W.S); s.rotation.z = x * 0.6; S.add(s); return s; });
     const dust = W3D.fx.dust(140, [W.S, W.S * 0.3, W.S], { color: '#d8f6ff', size: 0.0035, opacity: 0.5, speed: 0.5 }); dust.position.y = W.S * 0.17; S.add(dust);
     void shafts;
