@@ -963,6 +963,9 @@
       '<div class="ttl"><small>' + esc(b.en) + '</small><b>' + esc(b.zh) + '</b><span>' + n + ' 人 · ' + AI.DIFFICULTY[run.cfg.diff].zh + '難度 · ' + HOSTS[run.cfg.host].zh + '主持</span></div>' +
       '<div class="ld"><i><b id="wwthbar"></b></i><span>劇場佈景中</span></div><div class="cap" id="wwthcap" aria-live="polite"></div><div class="reveal" id="wwrev"></div></div>', 'deal thop');
     var box = over.querySelector('.ww-thop'), skip = false, flipT = 0, capT = 0, seatsEls = [];
+    // 平面開場在點「開始」後不到一秒就有發牌聲，iPhone／iPad 的音訊就是那時解鎖的；劇場要先佈景，第一個聲音晚了好幾秒，
+    // 所以趁還在點擊的手勢裡先把音訊解鎖（只解鎖，不出聲）
+    if (SFX.unlock) { try { SFX.unlock(); } catch (e) { /* 略過 */ } }
     // 每一段的字幕（場景名稱淡出以後）
     var CAPS = { seat: n + ' 位賓客依序入座', spread: '身份牌在桌心攤開', shuffle: '洗牌', deal: '一人一張　只有自己看得到', mine: '翻開你的身份牌' };
     var caption = function (name) {

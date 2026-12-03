@@ -1511,7 +1511,7 @@ function mount(host, opts) {
   function voteClear() { rec('voteClear'); if (built) clearTokens(400); vote = null; }
 
   /* ───────── 開場發牌（企劃 4.1）───────── */
-  let dealing = null, ownCard = null;
+  let dealing = null, ownCard = null, dealTok = 0;
   async function waitBuilt(ms) { const t0 = performance.now(); while (!built && !dead && performance.now() - t0 < (ms || 15000)) await sleep(60); return built && !dead; }
   // 劇場正門：在預設鏡頭後方 1.6 公尺；尖拱門洞（半寬、直邊高、拱再往上的高度）
   const DOOR = { hw: 0.86, hh: 2.05, rise: 1.45 };
@@ -1620,7 +1620,9 @@ function mount(host, opts) {
     rec('deal', { mode: o.mode || 'full', mine: !!o.mine });
     if (!(await waitBuilt(15000))) return false;
     const mode = o.mode === 'skip' ? 'skip' : o.mode === 'fast' ? 'fast' : 'full';
-    const D = dealing = { skip: mode === 'skip' || reduced(), k: mode === 'fast' ? 0.45 : 1 };
+    const D = dealing = { skip: mode === 'skip' || reduced(), k: mode === 'fast' ? 0.45 : 1, tok: ++dealTok };
+    // 自己那張牌的圖先開始準備（卡面要畫、要壓縮），完整開場時走到翻牌那一步早就好了
+    const ownTex = o.mine && seatOf(o.mine.id) ? ownCardTex(o.mine.role) : null;
     const step = (name) => { if (o.onStep) try { o.onStep(name); } catch (e) { /* 略過 */ } };
     const W = (ms) => (D.skip ? Promise.resolve() : sleep(ms * D.k));
     const lit = (i) => { const s = seats[i]; s.st.litT = 1; s.st.appearT = 1; if (o.onLit) try { o.onLit(i); } catch (e) { /* 略過 */ } };
@@ -1687,14 +1689,24 @@ function mount(host, opts) {
     }
     placeCards(true);
     // 15–18：玩家翻開自己的牌（觀戰沒有這一步）
-    if (o.mine && seatOf(o.mine.id)) { step('mine'); await showOwnCard(o.mine, D); }
+    if (ownTex) {
+      step('mine');
+      // 跳過／減少動態：不等卡面，牌準備好就直接出現在面前
+      const shown = showOwnCard(o.mine, D, ownTex);
+      if (!D.skip) await shown;
+    }
     step('done');
     return true;
   }
-  async function showOwnCard(mine, D) {
-    const s = seatOf(mine.id), WC = opts.cards || window.WWCards;
-    const [front, backT] = await Promise.all([WC && WC.url ? WC.url(mine.role).then(loadTex) : Promise.resolve(null), WC && WC.url ? WC.url('back').then(loadTex) : Promise.resolve(null)]);
-    if (dead) return;
+  function ownCardTex(role) {
+    const WC = opts.cards || window.WWCards;
+    const get = (id) => (WC && WC.url ? WC.url(id).then(loadTex) : Promise.resolve(null)).catch(() => null);
+    return Promise.all([get(role), get('back')]);
+  }
+  async function showOwnCard(mine, D, texP) {
+    const s = seatOf(mine.id);
+    const [front, backT] = await texP;
+    if (dead || D.tok !== dealTok || ownCard) return;            // 開場已經結束（dealEnd）就不再出現
     if (backT) { R.backMat.map = backT; R.backMat.needsUpdate = true; }
     const card = TT.card({ w: CW, h: CH, front: front || backTexFallback(), back: backT || backTexFallback(), faceUp: false });
     card.traverse((m) => { if (m.isMesh) { m.castShadow = false; m.userData.noReflect = true; } });
@@ -1716,7 +1728,7 @@ function mount(host, opts) {
   }
   function dealSkip() { rec('dealSkip'); if (dealing) dealing.skip = true; busy(2000); }
   async function dealEnd() {
-    rec('dealEnd');
+    rec('dealEnd'); dealTok++;
     if (!built) return;
     busy(4000);
     const own = ownCard; ownCard = null;
@@ -1788,6 +1800,28 @@ function mount(host, opts) {
     return { x, y, r, vis: pv.z < 1 };
   }
 
+  /* ───────── 載入的最後：分批先畫一次 ─────────
+     沒有平行編譯著色器的瀏覽器（Safari、軟體繪圖）會在第一次把整個場景畫出來時一口氣連結所有著色器，主執行緒卡住好幾秒，
+     而那一刻正是開場動畫的第一秒。趁載入畫面還在，把場景分成幾批、一次只讓一批看得見各畫一張，批與批之間讓出主執行緒。
+     燈一直留著（燈的數量會改變著色器），畫布這時還是透明的，看不到半成品。 */
+  async function warmShaders() {
+    const r = S.renderer, kids = sc.children.slice(), vis = kids.map((o) => o.visible);
+    const objs = kids.map((o, j) => j).filter((j) => !kids[j].isLight && vis[j]);
+    const per = Math.max(1, Math.ceil(objs.length / 8));
+    try {
+      for (let i = 0; i < objs.length; i += per) {
+        const on = new Set(objs.slice(i, i + per));
+        kids.forEach((o, j) => { o.visible = vis[j] && (o.isLight || on.has(j)); });
+        r.render(sc, cam);
+        progress(0.92 + 0.07 * Math.min(1, (i + per) / objs.length), '點燈');
+        await tick();
+        if (dead) return;
+      }
+    } catch (e) { /* 略過：真的畫的時候再編 */ } finally { kids.forEach((o, j) => { o.visible = vis[j]; }); }
+    try { r.render(sc, cam); } catch (e) { /* 略過 */ }
+    await tick();
+  }
+
   /* ───────── 跑不動：降解析度 → 再降並關掉倒影 → 交給呼叫端退回平面 ───────── */
   let gt = 0, gn = 0, warm = false, bad = 0, lv = 0;
   function slowCheck(dt) {
@@ -1833,6 +1867,8 @@ function mount(host, opts) {
     if (pendingSync) { const p = pendingSync; pendingSync = null; sync(p); }
     update(0, 0);
     try { if (S.renderer.compileAsync) await S.renderer.compileAsync(sc, cam); } catch (e) { /* 略過 */ }
+    await warmShaders();
+    if (dead) throw new Error('disposed');
     // 卡背換成正式的那一張
     const WC = opts.cards || window.WWCards;
     if (WC && WC.url) WC.url('back').then(loadTex).then((t) => { if (t && !dead) { R.backMat.map = t; R.backMat.needsUpdate = true; } });
