@@ -579,6 +579,9 @@ html[data-light] .lyrics p{opacity:.55}
       <div class="fxrow" id="eqRoom"></div>
       <button class="tg raised" id="eq8d" aria-pressed="false"><span>8D 環繞<i>　聲音繞著頭轉，戴耳機聽</i></span><span class="box2"></span></button>
       <div class="fxrow" id="eq8dSpeed"></div>
+      <button class="tg raised" id="eqOcean" aria-pressed="false"><span>海洋模式<i>　海浪聲，音樂像潮水起伏</i></span><span class="box2"></span></button>
+      <div class="lab">浪聲 <output id="eqWaveV"></output></div>
+      <input class="rng" id="eqWave" type="range" min="0" max="100" step="1" aria-label="浪聲大小">
       <button class="tg raised" id="eqNight" aria-pressed="false"><span>夜間模式<i>　大聲的壓下來、小聲的拉上來</i></span><span class="box2"></span></button>
     </div>
     <div class="acts"><button class="raised" data-close>關閉</button></div>
@@ -1892,15 +1895,17 @@ html[data-light] .lyrics p{opacity:.55}
   // 一旦把 <audio> 接進 Web Audio 就拆不回來；關掉等化器時改成全部歸零（等於直通）。
   var EQF = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
   var EQP = [
+    // 頻段：31 62 125 250 500 1k 2k 4k 8k 16k
     { k: 'flat', n: '原聲', g: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-    { k: 'pop', n: '流行', g: [-1, 1, 3, 4, 2, 0, -1, -1, 1, 2] },
-    { k: 'rock', n: '搖滾', g: [5, 4, 3, 1, -1, -1, 1, 3, 4, 5] },
-    { k: 'jazz', n: '爵士', g: [4, 3, 1, 2, -1, -1, 0, 1, 3, 4] },
-    { k: 'classical', n: '古典', g: [4, 3, 2, 1, -1, -1, 0, 2, 3, 4] },
-    { k: 'edm', n: '電子', g: [6, 5, 2, 0, -2, 1, 1, 2, 5, 6] },
-    { k: 'hiphop', n: '嘻哈', g: [6, 5, 2, 3, -1, -1, 1, 0, 2, 3] },
+    { k: 'smile', n: 'V 型', g: [5, 5, 3, 0, -2, -3, -2, 1, 4, 5] },          // 低高一起拉、中頻往下：最有動感，人聲會退後一點
+    { k: 'pop', n: '流行', g: [1, 3, 3, 1, 0, 0, 0, 1, 3, 3] },              // 60–150Hz 鼓點、10–15k 亮感
+    { k: 'rock', n: '搖滾', g: [3, 4, 4, 1, -1, -1, 0, 2, 3, 4] },
+    { k: 'hiphop', n: '嘻哈', g: [5, 6, 3, 0, -3, -1, 0, 1, 2, 2] },         // 60Hz 下潛、400Hz 收斂免得糊、高頻微提
+    { k: 'edm', n: '電子', g: [6, 6, 3, 0, -3, -1, 0, 2, 3, 4] },
+    { k: 'jazz', n: '爵士', g: [1, 1, 0, 0, 0, 1, 2, 2, 1, 1] },             // 溫和，1–4k 微提讓主奏出來
+    { k: 'classical', n: '古典', g: [0, 0, 0, 0, 0, 0, 0, 1, 1, 1] },        // 幾乎平直，保留樂器原音和空間
+    { k: 'vocal', n: '人聲', g: [-3, -3, -2, 0, 3, 4, 4, 3, 0, -1] },        // 500Hz–4k 強化、壓低頻，人聲／Podcast
     { k: 'acg', n: '動漫', g: [3, 2, 0, -1, 1, 3, 4, 3, 2, 3] },
-    { k: 'vocal', n: '人聲', g: [-2, -3, -2, 1, 4, 5, 4, 2, 0, -1] },
     { k: 'ballad', n: '抒情', g: [2, 2, 1, 0, 1, 2, 2, 1, 2, 3] },
     { k: 'bass', n: '重低音', g: [8, 7, 5, 2, 0, 0, 0, 0, 0, 0] },
     { k: 'treble', n: '高音', g: [0, 0, 0, 0, 0, 1, 3, 5, 7, 8] },
@@ -1917,7 +1922,7 @@ html[data-light] .lyrics p{opacity:.55}
 
   function eqSet() {
     if (eset) return eset;
-    var d = { on: false, preset: 'flat', gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], bass: 0, width: 100, reverb: 0, room: 'hall', d8: false, d8speed: 'mid', night: false };
+    var d = { on: false, preset: 'flat', gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], bass: 0, width: 100, reverb: 0, room: 'hall', d8: false, d8speed: 'mid', night: false, ocean: false, wave: 40 };
     try {
       var j = JSON.parse(localStorage.getItem(EKEY) || 'null');
       if (j && typeof j === 'object') { Object.keys(d).forEach(function (k) { if (k in j) d[k] = j[k]; }); }
@@ -1953,6 +1958,12 @@ html[data-light] .lyrics p{opacity:.55}
       b.Q.value = 1.41;
       return b;
     });
+    // 海洋模式：低通濾波的截止頻率跟著潮汐慢慢起落，聲音一陣近一陣遠
+    var tide = ctx.createBiquadFilter(); tide.type = 'lowpass'; tide.Q.value = 0.5; tide.frequency.value = ctx.sampleRate / 2;
+    var tlfo = ctx.createOscillator(), tdepth = ctx.createGain();
+    tlfo.frequency.value = 0.075; tdepth.gain.value = 0;
+    tlfo.connect(tdepth); tdepth.connect(tide.frequency); tlfo.start();
+    var waves = ctx.createGain(); waves.gain.value = 0;
     var split = ctx.createChannelSplitter(2), merge = ctx.createChannelMerger(2);
     var ll = ctx.createGain(), rl = ctx.createGain(), lr = ctx.createGain(), rr = ctx.createGain();
     var pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
@@ -1964,7 +1975,7 @@ html[data-light] .lyrics p{opacity:.55}
     src.connect(up); up.connect(pre); pre.connect(bass);
     var last = bass;
     bands.forEach(function (b) { last.connect(b); last = b; });
-    last.connect(split);
+    last.connect(tide); tide.connect(split);
     split.connect(ll, 0); split.connect(lr, 0); split.connect(rl, 1); split.connect(rr, 1);
     ll.connect(merge, 0, 0); rl.connect(merge, 0, 0); lr.connect(merge, 0, 1); rr.connect(merge, 0, 1);
     var tail = merge;
@@ -1973,9 +1984,9 @@ html[data-light] .lyrics p{opacity:.55}
       lfo.connect(depth); depth.connect(pan.pan); lfo.start();
     }
     tail.connect(dry); tail.connect(conv); conv.connect(wet);
-    dry.connect(mix); wet.connect(mix);
+    dry.connect(mix); wet.connect(mix); waves.connect(mix);
     mix.connect(comp); comp.connect(makeup); makeup.connect(an); an.connect(ctx.destination);
-    eq = { ctx: ctx, pre: pre, bass: bass, bands: bands, ll: ll, rl: rl, lr: lr, rr: rr, lfo: lfo, depth: depth, dry: dry, wet: wet, conv: conv, comp: comp, makeup: makeup, an: an, roomBuilt: '' };
+    eq = { ctx: ctx, pre: pre, bass: bass, bands: bands, ll: ll, rl: rl, lr: lr, rr: rr, lfo: lfo, depth: depth, dry: dry, wet: wet, conv: conv, comp: comp, makeup: makeup, an: an, roomBuilt: '', tide: tide, tdepth: tdepth, waves: waves, waveSrc: null };
     return eq;
   }
 
@@ -1986,6 +1997,38 @@ html[data-light] .lyrics p{opacity:.55}
       var ch = buf.getChannelData(c);
       for (var i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2);
     }
+    return buf;
+  }
+
+  // 海浪聲：自己合成，不用外部音檔。24 秒循環，四道長短不一的浪，左右聲道錯開一點像站在岸邊
+  function waveBuf(ctx) {
+    var sr = ctx.sampleRate, n = Math.floor(sr * 24), buf = ctx.createBuffer(2, n, sr);
+    var k = 4, w = [], sum = 0, i, j;
+    for (i = 0; i < k; i++) { w.push(0.7 + Math.random() * 0.6); sum += w[i]; }
+    var starts = [], acc = 0;
+    for (i = 0; i < k; i++) { starts.push(Math.floor(acc / sum * n)); acc += w[i]; }
+    starts.push(n);
+    var env = new Float32Array(n);
+    for (i = 0; i < k; i++) {
+      var a = starts[i], len = starts[i + 1] - a, peak = 0.6 + Math.random() * 0.4;
+      for (j = 0; j < len; j++) {
+        var p = j / len;   // 前 40% 湧上來，後面退下去
+        var e = p < 0.4 ? Math.pow(Math.sin(p / 0.4 * Math.PI / 2), 2) : Math.exp(-(p - 0.4) * 6);
+        env[a + j] = 0.12 + peak * e;
+      }
+    }
+    var shift = Math.floor(sr * 0.7), top = 1e-6;
+    for (var c = 0; c < 2; c++) {
+      var ch = buf.getChannelData(c), br = 0, lp = 0;
+      for (j = 0; j < n; j++) {
+        var e2 = env[(j + c * shift) % n], wh = Math.random() * 2 - 1;
+        br = (br + 0.02 * wh) / 1.02;                 // 低沉的水聲
+        lp += (wh - lp) * (0.05 + 0.25 * e2);         // 浪頭碎開的白沫，越高越亮
+        ch[j] = (br * 2.1 + lp * 0.9) * e2;
+        if (Math.abs(ch[j]) > top) top = Math.abs(ch[j]);
+      }
+    }
+    for (c = 0; c < 2; c++) { var d2 = buf.getChannelData(c); for (j = 0; j < n; j++) d2[j] *= 0.5 / top; }
     return buf;
   }
 
@@ -2014,6 +2057,16 @@ html[data-light] .lyrics p{opacity:.55}
       if (eq.roomBuilt !== room.k) { eq.conv.buffer = impulse(eq.ctx, room.t); eq.roomBuilt = room.k; }
     }
     set(eq.wet.gain, r * 0.55);
+    var oc = on && d.ocean, nyq = eq.ctx.sampleRate / 2;
+    if (oc && !eq.waveSrc) {
+      eq.waveSrc = eq.ctx.createBufferSource();
+      eq.waveSrc.buffer = waveBuf(eq.ctx); eq.waveSrc.loop = true;
+      eq.waveSrc.connect(eq.waves); eq.waveSrc.start();
+    }
+    set(eq.tide.frequency, oc ? 9000 : nyq);           // 潮汐：4k–14k 之間慢慢來回
+    set(eq.tdepth.gain, oc ? 5000 : 0);
+    var wl = Math.max(0, Math.min(100, Number(d.wave)));
+    set(eq.waves.gain, oc && !audio.paused ? (isFinite(wl) ? wl : 40) / 100 * 0.6 : 0);   // 暫停時浪聲也停
     set(eq.dry.gain, 1 - r * 0.25);
     var c = eq.comp;
     if (on && d.night) {          // 夜間：壓得重，再補回音量
@@ -2097,6 +2150,8 @@ html[data-light] .lyrics p{opacity:.55}
     $('eq8d').setAttribute('aria-pressed', d.d8 ? 'true' : 'false');
     pickRow($('eq8dSpeed'), EQ8D, d.d8speed, function (k) { eqTouch({ d8speed: k }); });
     $('eqNight').setAttribute('aria-pressed', d.night ? 'true' : 'false');
+    $('eqOcean').setAttribute('aria-pressed', d.ocean ? 'true' : 'false');
+    $('eqWave').value = d.wave; $('eqWaveV').textContent = d.wave + '%';
   }
   function markEqPreset() {
     Array.prototype.forEach.call($('eqPresets').children, function (b, i) {
@@ -2608,6 +2663,11 @@ html[data-light] .lyrics p{opacity:.55}
     });
   });
   $('eq8d').addEventListener('click', function () { eqTouch({ d8: !eqSet().d8 }, true); });
+  $('eqOcean').addEventListener('click', function () { eqTouch({ ocean: !eqSet().ocean }, true); });
+  $('eqWave').addEventListener('input', function () { $('eqWaveV').textContent = this.value + '%'; eqTouch({ wave: +this.value }, false); });
+  // 浪聲跟著播放／暫停
+  audio.addEventListener('play', function () { if (eq) applyEq(); });
+  audio.addEventListener('pause', function () { if (eq) applyEq(); });
   $('eqNight').addEventListener('click', function () { eqTouch({ night: !eqSet().night }, true); });
   // 瀏覽器要求聲音要等使用者碰過頁面才能出來：每次點擊都順手叫醒
   document.addEventListener('pointerdown', function () {
