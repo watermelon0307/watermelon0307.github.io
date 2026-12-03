@@ -37,7 +37,8 @@ services:
     plan: free
     region: singapore
     healthCheckPath: /health
-    autoDeploy: false
+    # ncm_web/ 有改動、推上 main 就自動部署（rootDir 以外的改動不會觸發），不用每次到 Render 按 Manual Deploy
+    autoDeploy: true
     envVars:
       - key: NCM_ALLOW_ORIGINS
         value: https://watermelon0307.github.io
