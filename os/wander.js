@@ -10,7 +10,7 @@
   'use strict';
   var W = window.WOS || null, D = window.WanderData, TX = window.WanderText, City = window.WanderCity, Sim = window.WanderSim;
   var LS = 'warmth.wander.v1', LSS = 'warmth.wander.shots', root = document.getElementById('wd');
-  var city = null, sim = null, S = null, V = null, lastReal = Date.now(), frameN = 0, hudT = 0, tickSig = '', marks = {}, labels = [], evDots = [], photoCache = {}, photoQ = [], shots = [];
+  var city = null, cityDetail = 1, sim = null, S = null, V = null, lastReal = Date.now(), frameN = 0, hudT = 0, tickSig = '', marks = {}, labels = [], evDots = [], photoCache = {}, photoQ = [], shots = [];
   var ui = { sel: null, mode: 'follow', speed: 4, paused: false, tab: null, sub: 'album', day: 0, who: null, replay: null, wx: 'auto', season: 'auto', offline: 'real',
     layers: { buildings: true, avatars: true, trails: true, names: true, transit: false, shops: true, weather: true, history: false, crowd: true } };
   var SPEEDS = [1, 4, 10, 60, 360], QN = '零一二三四五六七八九十';
@@ -94,9 +94,15 @@
 
   // ---------- 啟動 ----------
   var boot = { saved: loadSave(), gap: 0 };
+  /* 先把 3D 引擎載進來（要知道這台裝置的畫質等級，城市的細節量跟著它走），再搭城市、開始旅行 */
   function begin(chars) {
+    var imp; try { imp = new Function('u', 'return import(u)')('./wander-3d.js'); } catch (e) { fail(); return; }
+    imp.then(function () { if (!window.Wander3D || !window.Wander3D.supported) throw new Error('unsupported'); }).then(function () { run(chars); }, fail);
+  }
+  function detailOf() { var t = 'high'; try { t = window.Wander3D.W3D.Q.tier; } catch (e) { /* 略過 */ } return t === 'high' ? 1 : t === 'mid' ? 0.5 : 0; }
+  function run(chars) {
     var seasonOpt = boot.saved ? boot.saved.S.season : D.seasonOf(new Date().getMonth(), D.cities.shanghai.lat);
-    city = City.build(D.cities.shanghai, { season: seasonOpt });
+    cityDetail = detailOf(); city = City.build(D.cities.shanghai, { season: seasonOpt, detail: cityDetail });
     if (boot.saved) { sim = Sim.load(city, boot.saved.S); if (sim) { var u = boot.saved.ui || {}; ['sel', 'mode', 'speed', 'paused', 'wx', 'season', 'offline'].forEach(function (k) { if (u[k] != null) ui[k] = u[k]; }); if (u.layers) for (var k in u.layers) ui.layers[k] = u.layers[k]; boot.gap = Math.max(0, (Date.now() - boot.saved.at) / 1000); } }
     if (!sim) {
       /* 新的旅行：日期與時刻對上現實的上海時間（UTC+8）。白天打開，就把今天早上到現在這一段先算完，一進來看到的是「現在」的上海；
@@ -112,14 +118,12 @@
     ui.day = sim.dayOf(); buildCrew(); syncCtl(); hud(true);
     sim.on('menu', function (P, ord) { if (P.m.indexOf(ui.sel) >= 0 && ui.speed <= 60 && !ui.replay) showOrderChip(P); });
     sim.on('event', function (e) { if (ui.tab === 'line' && e.d === ui.day && !ui.replay) appendEv(e); if (e.who.indexOf(ui.sel) >= 0 && (e.key || e.photo != null)) hop(ui.sel); });
-    var imp; try { imp = new Function('u', 'return import(u)')('./wander-3d.js'); } catch (e) { fail(); return; }
-    imp.then(function () {
-      if (!window.Wander3D || !window.Wander3D.supported) throw new Error('unsupported');
+    try {
       V = window.Wander3D.mount($('wd-stage'), city, { onTap: onTap, onFree: function () { ui.mode = 'free'; syncCtl(); }, onFrame: frame });
       buildLabels(); pushEnv(true); var c = sim.char(ui.sel); V.focus(c.x, c.y, c.z); V.setMode(ui.mode === 'free' ? 'follow' : ui.mode, { ms: 0 }); if (ui.mode === 'free') ui.mode = 'follow';
       for (var k in ui.layers) V.layer(k, ui.layers[k]); syncCtl();
       setTimeout(function () { var l = $('wd-load'); if (l) { l.classList.add('off'); setTimeout(function () { l.remove(); }, 900); } if (boot.sum && boot.sum.n > 4) showAway(boot.sum, boot.gap); }, 450);
-    }).catch(fail);
+    } catch (e) { try { console.error(e); } catch (e2) { /* 略過 */ } fail(); return; }
     setInterval(save, 20000); window.addEventListener('pagehide', save); document.addEventListener('visibilitychange', function () { if (document.hidden) save(); });
   }
   function fail() { var l = $('wd-load'); if (l) l.querySelector('i').textContent = '這台裝置開不了 3D 場景，旅行沒辦法顯示。'; }
@@ -499,7 +503,10 @@
       if (b.dataset.ly) { var k = b.dataset.ly; ui.layers[k] = !ui.layers[k]; b.classList.toggle('on', ui.layers[k]); if (V) V.layer(k, ui.layers[k]); if (k === 'trails' && V) S.chars.forEach(function (c) { V.trail(c.id, c.color, sim.track(c.id), c.id === ui.sel); }); return; }
       if (b.dataset.wx) { ui.wx = b.dataset.wx; sim.forceWeather(ui.wx === 'auto' ? null : ui.wx); [].forEach.call(b.parentNode.children, function (x) { x.classList.toggle('on', x === b); }); toast(ui.wx === 'auto' ? '天氣交還給模擬' : '接下來是' + b.textContent); return; }
       if (b.dataset.off) { ui.offline = b.dataset.off; [].forEach.call(b.parentNode.children, function (x) { x.classList.toggle('on', x === b); }); return; }
-      if (b.dataset.q) { try { window.Wander3D.W3D.quality = b.dataset.q; } catch (e) { /* 略過 */ } [].forEach.call(b.parentNode.children, function (x) { x.classList.toggle('on', x === b); }); toast('畫質已調整'); return; }
+      if (b.dataset.q) { try { window.Wander3D.W3D.quality = b.dataset.q; } catch (e) { /* 略過 */ } [].forEach.call(b.parentNode.children, function (x) { x.classList.toggle('on', x === b); });
+        /* 城市的細節量（屋頂設備、路邊的車、燈頭…）是搭城市時決定的：等級換了就存檔、重新搭一次 */
+        if (detailOf() !== cityDetail) { toast('畫質已調整，重新搭建場景…'); setTimeout(function () { save(); location.reload(); }, 650); } else toast('畫質已調整');
+        return; }
       if (b.hasAttribute('data-new')) { pop('<h2>重新開始？</h2><p>現在這趟旅行的時間線、照片與手帳都會清掉，旅人回到出發前。</p><div class="wd-btns"><button class="wd-btn" data-no type="button">先不要</button><button class="wd-btn pri" data-yes type="button">重新開始</button></div>', { mid: true }, function (b2) { if (b2.hasAttribute('data-yes')) { try { localStorage.removeItem(LS); } catch (e) { /* 略過 */ } sim = null; location.reload(); } else closePop(); }); return; }
       closePop(); save();
     });

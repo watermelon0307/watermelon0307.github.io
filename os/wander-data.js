@@ -24,7 +24,7 @@
     spring: { name: '春', trees: ['#A9BE9C', '#B6C8A6', '#9DB394'], blossom: '#E3C4CC', blossomRate: 0.16, bare: 0, petal: '#EFD6DC' },
     summer: { name: '夏', trees: ['#8FA888', '#9BB092', '#86A081'], blossom: null, blossomRate: 0, bare: 0, petal: null },
     autumn: { name: '秋', trees: ['#C9B37E', '#C2A777', '#B7AE85'], blossom: '#C59A7A', blossomRate: 0.22, bare: 0.05, petal: '#D1B273' },
-    winter: { name: '冬', trees: ['#B4AE9A', '#A9A897', '#BAB29C'], blossom: null, blossomRate: 0, bare: 0.32, petal: '#C9B98C' }
+    winter: { name: '冬', trees: ['#B4AE9A', '#97A892', '#A3AE98'], blossom: null, blossomRate: 0, bare: 0.28, petal: '#C9B98C' }
   };
 
   var L = function (v, cls, name) { return { v: v, cls: cls, name: name || '' }; };
