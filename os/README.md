@@ -204,7 +204,7 @@
 **`stage.profile` 引擎不採用**：設定檔一律是模型同一個資料夾的 `profile.json`（不然一張角色卡就能把內建模型配上一份不鎖服裝的設定）。
 `data.voiceSamples`（字串陣列）是形象頁「讓她說一句」唸的台詞，沒有就用 `profile.json` 的 `lines.samples`。
 
-**對外介面**（引擎載在要顯示她的那個畫面裡，不放最上層）
+**對外介面**（引擎載在要顯示她的那個畫面裡；通話畫面本身就在最上層，所以通話時載在最上層，掛斷就 destroy）
 ```js
 var h = YWLive2D.mount(el, {            // 立刻回傳把手；狀態看 onState／h.on('state')
                                         // h.ready：Promise，就緒、失敗、被拒絕、destroy 都會 resolve（值是 h，看 h.state／h.reason）；retry 之後換新的一個
@@ -269,6 +269,18 @@ YWLive2D.takeTouchContext(characterId);                 // 「（使用者剛剛
 - 前端：`adapters.js` 的 `inst.send`（一般聊天與視覺小說都走這裡）送出前取走 `warmth.l2d.touch` 裡這位角色三分鐘內的那一句（有 `YWLive2D` 就用 `takeTouchContext`，沒有就直接讀 localStorage，格式相同），放進 `body.touch`；送失敗長按重送也帶著。
 - 後端（`index.html`＋`preview/index.html`）：`POST /api/conversations/:id/messages` 多收 `touch`，`ywTouchCtx` 消毒（要是「（…）」、去掉開頭的「使用者／對方」「剛剛」、最多 40 字、不收程式符號）後存在使用者那則的 `meta.touch`（畫面不顯示）。
   歷史裡那則前面加「（剛剛摸了摸你的頭）」——之後重新生成、忙碌延遲回覆也看得到；這一輪的情境另外加一句「【剛剛發生的事｜只有你知道】……自然地帶一句你的感覺或反應」（只在一對一、不是故事章節、不是危機時）。
+
+**已接上：通話畫面（`yw-call-l2d.js`／`yw-call-l2d.css`，在最上層，12/03）**
+- 條件：接通了（`YWCall.state.id`）、角色有 `data.stage.type==='live2d'`、`yw_call_l2d` 沒關（聲音設定 → 通話「會動的形象」）。響鈴時不載。
+- 掛法：`framing:'half'`、`ui:false`、`bubbles:true`；畫布鋪滿 `.call`（插在 `.blur-bg` 後面、其他東西下面），`inset` 依手機／直平板／橫平板留出上方一行與下方字幕、按鍵。
+- 版面（`.call.ycl`）：圓頭像收起來（它帶行內 `display`，要 `!important`），名字、狀態、聲波變成上方一小行；字幕移到按鍵上方、加一層柔和的深色底；
+  上方那行、字幕、按鍵列的空白不接手指（聲波、歌詞、按鍵例外），她身上點得到、摸得到；外殼「回桌面」膠囊（`html.ycl-call`）移到最上面那行。
+- 嘴：每格讀 `__ywCallMonitor`，`drawSource==='out'` 時 `speakLevel(level×1.15)`，不是就 `speakEnd()`——TA 說話、「嗯」、唱歌都對嘴。
+- 表情：在想 → `think`；每說一句 `react(那句)`；唱歌 `happy`；回到聆聽 2.6 秒後回 `neutral`。
+- 同意：沒同意過 → 靜態圖＋名字下方的小膠囊「讓她動起來」→ 同一張同意說明（`.ycl-consent`）；載入中膠囊顯示進度；失敗、被拒絕都安靜地留靜態圖。
+- 賽博主題：`.app::before` 那層每 13 秒一閃的故障色偏（`backdrop-filter: hue-rotate(85deg)`）在通話時關掉（`:root[data-ui=cyber] .app:has(.call)::before{display:none}`，寫在 `yw-call-l2d.css`）——平板把畫面放進外框時 Chromium 會整片套上，頭像與她被染成粉紫。
+- 觸碰：`yw-call-monitor.js` 送 `/api/calls/:id/say` 時加 `body.touch = YWCallL2D.touch(角色 id, may)`（可能只說了半句時先不清，TA 開口回話才清；道別那輪不帶）；
+  後端 `ywCallSay` 用同一個 `ywTouchCtx` 消毒，接在這一輪導演提示的後面。剛才在視覺小說、形象頁摸過再打電話，第一句也會帶到。
 
 **已接上：視覺小說（`vn.js`，12/02）**
 - 一對一聊天、角色有 `data.stage.type==='live2d'`、設置裡「會動的形象」開著（`warmth.vn.v1` 的 `l2d`，預設開）：舞台上的她就是 Live2D，取代肖像窗與上傳的立繪。群聊照舊用肖像窗／立繪。

@@ -1156,6 +1156,7 @@
       swRow('barge', '開口就能打斷', '你一開口，TA 就停下來聽。外放時容易誤觸，可以關掉，改成點頭像或聲波打斷', lsGet('yw_call_barge') !== 'off') +
       swRow('wait', '話沒說完時等我', '你停一下，TA 會等你說完', lsGet('yw_call_wait') !== 'off') +
       swRow('hum', '回答慢時先應一聲', '想比較久時先輕輕嗯一聲；雲端聲音的角色才有', lsGet('yw_call_hum') !== 'off') +
+      swRow('l2d', '會動的形象', '有會動形象的角色（像大肥魚），通話時換成她的半身：說話時嘴巴跟著動、表情跟著話、摸得到', lsGet('yw_call_l2d') !== 'off') +
       '</div>' + sec('安靜的時候') + '<div class="gc">' +
       swRow('idle', 'TA 會自己找話說', '偶爾說一兩句，夜裡更少；會用到一點 AI 額度。你說「等一下」TA 就安靜等', idle) +
       '<div class="vblock' + (idle ? '' : ' off') + '" id="paceBlock"><div class="lab"><span>找話說的頻率</span></div>' + seg('pace', [['', '少一點'], ['more', '多一點']], lsGet('yw_call_idle_pace') === 'more' ? 'more' : '') + '</div>' +
@@ -1643,6 +1644,7 @@
       if (k === 'barge') lsSet('yw_call_barge', on ? '' : 'off');
       if (k === 'wait') lsSet('yw_call_wait', on ? '' : 'off');
       if (k === 'hum') lsSet('yw_call_hum', on ? '' : 'off');
+      if (k === 'l2d') lsSet('yw_call_l2d', on ? '' : 'off');
       if (k === 'idle') { lsSet('yw_call_idle', on ? '' : 'off'); var pb = $('#paceBlock'); if (pb) pb.classList.toggle('off', !on); }
       if (k === 'mem') lsSet('yw_call_memory', on ? '' : 'off');
       if (k === 'kt') lsSet('yw_asr_keyterms', on ? 'on' : '');

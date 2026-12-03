@@ -534,6 +534,8 @@
     if (idleMin) { body.idle = idleMin; if (bye) body.bye = bye; } else { body.text = text; if (may) body.mayContinue = true; if (rejoin) body.join = true; }
     if (heardTxt != null) body.heard = heardTxt;
     if (singing) body.sing = singing;
+    // 剛才在 TA 會動的形象上摸過（通話畫面上或別處）：這一輪帶著，TA 會提到（yw-call-l2d.js；可能只說了半句時先不清）
+    if (!bye && window.YWCallL2D) { const tc = window.YWCallL2D.touch(S.ch && S.ch.id, may); if (tc) body.touch = tc; }
     const failLine = () => {
       if (my !== S.turnNo) return;
       S.genDone = true; clearTimeout(F.t1); songStop();
