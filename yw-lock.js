@@ -7,13 +7,18 @@
  *   3. iPhone Safari 換頁時會把整頁暫存起來（連鎖一起留著，同一個分頁登入回來會卡住自己）：
  *      暫存前先存檔、停止寫入、放掉鎖；被叫回來時重新載入
  * 主程式（index.html）呼叫：ywLock.held(release, flushAll, stopWrites)、ywLock.busy()
- * 不會強制搶鎖：另一個分頁沒回應（例如在背景被暫停）時，只請使用者切過去或關掉它，資料不會被舊分頁蓋掉。
+ *   4. 拿不到鎖時先問一聲（ping）：開著的分頁會馬上回答（pong）。
+ *      沒人回答＝握著鎖的是 iPhone 凍結在記憶體裡的上一頁、或已經不會動的殘留頁面 → 直接把鎖收回（steal）並打開，
+ *      使用者不用看任何說明（以前這種情況會一直顯示「已經在另一個分頁開著」，但其實沒有別的分頁）。
+ *      有人回答但那個分頁在背景（使用者沒在看）→ 自動請它讓出來，換到眼前這頁。
+ *   5. 鎖被收回的分頁（ywLock.lost）：馬上停止寫入，舊的這份不會蓋掉新的資料。
  */
 (function () {
   'use strict';
   if (window.ywLock) return;
   var NAME = 'yuwen-html-app', TAKE = 'yw.lock.take', MOVED = 'yw.lock.moved';
-  var ch = null, release = null, yielded = false;
+  var ch = null, release = null, yielded = false, stop = null, giveUpFn = null;
+  var PING_MS = 1200;
   try { ch = new BroadcastChannel(NAME); } catch (e) { ch = null; }
 
   function css() {
@@ -58,21 +63,22 @@
   }
 
   // 等鎖空出來（另一個分頁關掉、或讓出來了）就重新載入，這次就能拿到
-  var waiting = false;
+  var waiting = false, leaving = false;
   function waitFree() {
     if (waiting || !('locks' in navigator)) return;
     waiting = true;
-    navigator.locks.request(NAME, function () { setTimeout(function () { location.reload(); }, 60); return Promise.resolve(); }).catch(function () { waiting = false; });
+    navigator.locks.request(NAME, function () { leaving = true; setTimeout(function () { location.reload(); }, 60); return Promise.resolve(); }).catch(function () { waiting = false; });
   }
 
   // 主程式拿到鎖了
   function held(rel, flushAll, stopWrites) {
     release = rel;
+    stop = stopWrites;
     function giveUp(why) {
       if (yielded) return;
       yielded = true;
-      var p;
-      try { p = flushAll && flushAll(); } catch (e) { p = null; }   // 這一刻就開始寫（寫入的交易同步建立），不等寫完
+      var p = null;
+      if (why !== 'lost') { try { p = flushAll && flushAll(); } catch (e) { p = null; } }   // 被收回時不存：新分頁已經在寫了   // 這一刻就開始寫（寫入的交易同步建立），不等寫完
       try { stopWrites && stopWrites(); } catch (e) { /* 略過 */ }   // 之後不再寫，舊的這份不會蓋掉新分頁的資料
       var done = function () { try { release && release(); } catch (e) { /* 略過 */ } release = null; };
       if (why === 'hide') { done(); return; }   // 頁面正要被暫存：不能等
@@ -82,10 +88,12 @@
       var ui = card('餘溫換到另一個分頁了', '你在另一個分頁按了「在這裡使用」。這個分頁的資料已經存好，不會再寫入。', '想回到這裡用，按下面的按鈕（另一個分頁會讓出來）。', '在這裡繼續使用');
       ui.btn.addEventListener('click', function () { try { sessionStorage.setItem(TAKE, '1'); } catch (e) { /* 略過 */ } location.reload(); });
     }
+    giveUpFn = giveUp;
     if (ch) {
       ch.onmessage = function (ev) {
         var t = ev && ev.data && ev.data.t;
-        if (t === 'takeover') giveUp('other');
+        if (t === 'ping') { if (!yielded) { try { ch.postMessage({ t: 'pong', hidden: document.visibilityState === 'hidden' }); } catch (e) { /* 略過 */ } } }
+        else if (t === 'takeover') giveUp('other');
         else if (t === 'took' && yielded) { try { sessionStorage.setItem(MOVED, '1'); } catch (e) { /* 略過 */ } location.reload(); }
       };
       try { ch.postMessage({ t: 'took' }); } catch (e) { /* 略過 */ }   // 告訴讓出來的分頁：這裡開好了
@@ -116,18 +124,60 @@
       t = setTimeout(function () {
         // 還在這裡＝另一個分頁沒回應：多半在背景被暫停了，或是更新前就開著的舊版本
         ui.btn.disabled = false;
-        ui.btn.textContent = '再試一次';
+        ui.btn.textContent = '直接在這裡使用';
+        stealMode = true;
         ui.warn.hidden = false;
-        ui.warn.textContent = '另一個分頁沒有回應（可能在背景被暫停了，或是更新前就開著的舊版）。請切到那個分頁一下再回來，或直接把它關掉。';
+        ui.warn.textContent = '另一個分頁沒有回應（可能在背景被暫停了）。按上面的按鈕就直接在這裡使用；那個分頁之後會停止存檔，不會蓋掉這裡的資料。';
       }, 5000);
     }
-    ui.btn.addEventListener('click', ask);
-    waitFree();
+    ui.btn.addEventListener('click', function () { if (stealMode) steal(); else ask(); });
     var take = false;
     try { take = sessionStorage.getItem(TAKE) === '1'; sessionStorage.removeItem(TAKE); } catch (e) { take = false; }
-    if (take) ask();   // 從「在這裡繼續使用」回來的：直接請另一個分頁讓出
+
+    // 收回鎖：握著它的頁面已經不會回應（凍結的上一頁、殘留頁面），收回後重新載入就能正常打開
+    var stealMode = false, stealing = false;
+    function steal() {
+      if (stealing || leaving || !('locks' in navigator)) return;
+      stealing = true;
+      ui.btn.disabled = true;
+      ui.btn.textContent = '正在打開…';
+      navigator.locks.request(NAME, { steal: true }, function () { setTimeout(function () { location.reload(); }, 60); return Promise.resolve(); })
+        .catch(function () { location.reload(); });
+    }
+    // 先問一聲有沒有正在用的分頁
+    if (!ch) { waitFree(); if (take) ask(); return asked; }
+    ui.box.hidden = true;   // 確認期間（約 1 秒）繼續顯示開機畫面，不閃說明卡
+    var answered = false;
+    var prev = ch.onmessage;
+    ch.onmessage = function (ev) {
+      var d = ev && ev.data;
+      if (d && d.t === 'pong' && !answered) {
+        answered = true;
+        ui.box.hidden = false;
+        waitFree();                              // 另一個分頁關掉就自動打開
+        if (take || d.hidden) ask();             // 對方在背景（沒在看）→ 直接請它讓出來，換到這裡
+      }
+      if (prev) prev.call(ch, ev);
+    };
+    try { ch.postMessage({ t: 'ping' }); } catch (e) { /* 略過 */ }
+    setTimeout(function () {
+      if (answered) return;
+      // 沒有任何分頁回答：握著鎖的多半不是一個開著的分頁。
+      // 先送「請讓出來」（更新前的版本不會回答 ping，但會照這個存檔、停止寫入、讓出），等一下；還是沒空出來才收回
+      try { ch.postMessage({ t: 'takeover' }); } catch (e) { /* 略過 */ }
+      waitFree();
+      setTimeout(steal, 1000);
+    }, PING_MS);
     return asked;
   }
 
-  window.ywLock = { real: true, held: held, busy: busy };
+  // 鎖被別的分頁收回了（這頁之前沒回應，例如被凍結）：馬上停止寫入，說明已經換到別的分頁
+  function lost() {
+    if (yielded || !release) return;
+    try { stop && stop(); } catch (e) { /* 略過 */ }
+    release = null;
+    if (giveUpFn) giveUpFn('lost');
+  }
+
+  window.ywLock = { real: true, held: held, busy: busy, lost: lost };
 })();
