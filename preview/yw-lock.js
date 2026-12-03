@@ -12,6 +12,8 @@
  *      使用者不用看任何說明（以前這種情況會一直顯示「已經在另一個分頁開著」，但其實沒有別的分頁）。
  *      有人回答但那個分頁在背景（使用者沒在看）→ 自動請它讓出來，換到眼前這頁。
  *   5. 鎖被收回的分頁（ywLock.lost）：馬上停止寫入，舊的這份不會蓋掉新的資料。
+ *   6. 收回鎖之後直接在這一頁繼續開機（ywLock.check），不重新整理：
+ *      以前收回後重新整理，iPhone 上殘留的頁面可能趁空檔又拿回鎖，結果一直重新整理、一直「載入中」。
  */
 (function () {
   'use strict';
@@ -144,8 +146,9 @@
       navigator.locks.request(NAME, { steal: true }, function () { setTimeout(function () { location.reload(); }, 60); return Promise.resolve(); })
         .catch(function () { location.reload(); });
     }
-    // 先問一聲有沒有正在用的分頁
-    if (!ch) { waitFree(); if (take) ask(); return asked; }
+    // check() 已經問過、有分頁回答：直接顯示說明卡；對方在背景就請它讓出來
+    if (pong || !ch) { waitFree(); if (take || (pong && pong.hidden)) ask(); return asked; }
+    // （舊的流程：沒有先 check 的情況）先問一聲有沒有正在用的分頁
     ui.box.hidden = true;   // 確認期間（約 1 秒）繼續顯示開機畫面，不閃說明卡
     var answered = false;
     var prev = ch.onmessage;
@@ -171,6 +174,36 @@
     return asked;
   }
 
+  // 主程式拿不到鎖時先呼叫這個：問有沒有開著的分頁。
+  // 有人回答 → 'busy'（主程式接著呼叫 busy() 顯示說明卡）
+  // 沒人回答 → 收回鎖、直接在這一頁拿著它（呼叫 held），回傳 'ok'，主程式照常開機
+  var pong = null;
+  function check(flushAll, stopWrites) {
+    return new Promise(function (resolve) {
+      if (!ch || !('locks' in navigator)) { resolve('busy'); return; }
+      var done = false;
+      function fin(v) { if (done) return; done = true; try { ch.removeEventListener('message', onMsg); } catch (e) { /* 略過 */ } resolve(v); }
+      function onMsg(ev) { var d = ev && ev.data; if (d && d.t === 'pong') { pong = d; fin('busy'); } }
+      ch.addEventListener('message', onMsg);
+      try { ch.postMessage({ t: 'ping' }); } catch (e) { /* 略過 */ }
+      setTimeout(function () {
+        if (done) return;
+        // 先送「請讓出來」（更新前的版本不會回答 ping，但會照這個存檔、停止寫入、讓出），稍等再收回
+        try { ch.postMessage({ t: 'takeover' }); } catch (e) { /* 略過 */ }
+        setTimeout(function () {
+          if (done) return;
+          try {
+            navigator.locks.request(NAME, { steal: true }, function () {
+              if (done) { setTimeout(function () { location.reload(); }, 60); return Promise.resolve(); }   // 已經退回說明卡了：放掉、重新來
+              return new Promise(function (rel) { try { held(rel, flushAll, stopWrites); } catch (e) { /* 略過 */ } fin('ok'); });
+            }).catch(function () { if (done) lost(); else fin('busy'); });
+          } catch (e) { fin('busy'); }
+          setTimeout(function () { fin('busy'); }, 3000);   // 收回也沒回應：退回說明卡
+        }, 700);
+      }, PING_MS);
+    });
+  }
+
   // 鎖被別的分頁收回了（這頁之前沒回應，例如被凍結）：馬上停止寫入，說明已經換到別的分頁
   function lost() {
     if (yielded || !release) return;
@@ -179,5 +212,5 @@
     if (giveUpFn) giveUpFn('lost');
   }
 
-  window.ywLock = { real: true, held: held, busy: busy, lost: lost };
+  window.ywLock = { real: true, held: held, busy: busy, lost: lost, check: check };
 })();
