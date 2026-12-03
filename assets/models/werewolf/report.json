@@ -268,15 +268,15 @@
    },
    {
     "name": "SM_BayClock",
-    "tris": 1912,
+    "tris": 1916,
     "verts": 974,
-    "faces": 810,
+    "faces": 856,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
-    "ngons": 27,
+    "ngons": 25,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 6.6089,
+    "signed_volume": 6.255239,
     "size_m": [
      2.1997,
      0.79,
@@ -335,10 +335,10 @@
   "issues": [],
   "glb": {
    "file": "ww_hall.glb",
-   "bytes": 88932,
-   "kb": 86.8,
-   "tris": 3864,
-   "verts": 4490,
+   "bytes": 90308,
+   "kb": 88.2,
+   "tris": 3868,
+   "verts": 4594,
    "meshes": 3,
    "primitives": 6,
    "materials": [
@@ -379,7 +379,7 @@
    "generator": "Khronos glTF Blender I/O v5.3.43",
    "quantized": true
   },
-  "seconds": 0.69
+  "seconds": 0.63
  },
  "ww_curtain": {
   "objects": [
