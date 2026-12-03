@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>哥德劇場測試台</title>
+<!-- 月夜狼人 3D 哥德劇場（os/werewolf-theater.js）的獨立測試台：不跑遊戲，直接用假座位呼叫劇場的 API。
+     網址參數：n＝人數（預設 6）、me＝自己的座號（0＝觀戰）、phase＝night|day、cam＝theater|first|top、auto＝1 載入後自動跑一輪示範。
+     Playwright 用 window.ctl（劇場的控制介面）與 window.H（下面的示範動作）。 -->
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0910; color: #e8dcc4; font: 13px/1.4 "Noto Serif TC", serif; }
+  #frame { position: relative; width: 390px; height: 844px; margin: 0 auto; overflow: hidden; background: #0e0b12; }
+  #host { position: absolute; left: 0; right: 0; top: 0; height: 532px; }
+  #top { position: absolute; left: 0; right: 0; top: 0; height: 64px; background: linear-gradient(180deg, rgba(14, 11, 18, .9), rgba(14, 11, 18, 0)); display: flex; align-items: center; justify-content: center; pointer-events: none; letter-spacing: .3em; color: #d5bd94; }
+  #plates { position: absolute; left: 0; right: 0; top: 0; height: 532px; pointer-events: none; }
+  #plates b { position: absolute; transform: translate(-50%, 0); font: 500 11px/1 "Noto Serif TC", serif; color: #f2e6cc; text-shadow: 0 1px 2px #000, 0 0 6px #000; white-space: nowrap; }
+  #plates i { position: absolute; border: 1px dashed rgba(255, 220, 150, .0); }
+  #panel { position: absolute; left: 0; right: 0; bottom: 0; height: 352px; padding: 10px 12px 20px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; }
+  #panel::before { content: ""; position: absolute; inset: -40px 0 0; z-index: -1; background: linear-gradient(180deg, rgba(16, 13, 20, 0), rgba(16, 13, 20, .9) 46px, rgba(16, 13, 20, .96)); pointer-events: none; }
+  #panel button { font: inherit; font-size: 12px; padding: 6px 9px; border-radius: 8px; border: 1px solid rgba(213, 189, 148, .35); background: rgba(40, 28, 36, .9); color: #ecdcbc; }
+  #log { width: 100%; height: 64px; overflow: auto; font: 11px/1.35 ui-monospace, monospace; color: #b8a888; white-space: pre-wrap; }
+  #prog { position: absolute; left: 50%; top: 240px; transform: translateX(-50%); width: 180px; text-align: center; color: #d5bd94; font-size: 12px; letter-spacing: .2em; }
+  #prog i { display: block; height: 2px; margin-top: 8px; background: linear-gradient(90deg, #d5bd94 var(--p, 0%), rgba(213, 189, 148, .15) var(--p, 0%)); }
+  body.shot #panel button, body.shot #log { visibility: hidden; }
+</style>
+</head>
+<body>
+<div id="frame">
+  <div id="host"></div>
+  <div id="plates"></div>
+  <div id="top">NIGHT 01</div>
+  <div id="prog">佈置劇場<i></i></div>
+  <div id="panel"><div id="log"></div></div>
+</div>
+<script src="../../os/werewolf-cards.js"></script>
+<script type="module">
+import '../../os/werewolf-theater.js';
+const Q = new URLSearchParams(location.search);
+if (Q.get('q')) WWTheater.W3D.quality = Q.get('q');            // 測試用：強制畫質 high｜mid｜low
+if (Q.get('rm')) WWTheater.W3D.reduced = Q.get('rm') === '1';  // 測試用：減少動態
+const N = Math.max(4, Math.min(16, +Q.get('n') || 6)), ME = Q.has('me') ? +Q.get('me') : 1;
+const NAMES = ['沈硯', '江逾白', '顧聞舟', '江嶼', '玄', '零號', '林晚', '陸沉', '白芷', '阿九', '蘇念', '許諾', '阿光', '小滿', '青禾', '墨'];
+// 幾個假的自訂頭像（程式畫的半身剪影），其餘用姓名首字
+function fakeAvatar(i) {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), h = (i * 47) % 360;
+  const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, 'hsl(' + h + ',40%,62%)'); g.addColorStop(1, 'hsl(' + ((h + 40) % 360) + ',45%,28%)');
+  x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+  x.fillStyle = 'hsl(' + ((h + 180) % 360) + ',25%,18%)'; x.beginPath(); x.ellipse(128, 250, 96, 70, 0, Math.PI, 0); x.fill();
+  x.fillStyle = '#f0d2b8'; x.beginPath(); x.arc(128, 116, 52, 0, Math.PI * 2); x.fill();
+  x.fillStyle = 'hsl(' + ((h + 200) % 360) + ',30%,14%)'; x.beginPath(); x.arc(128, 100, 56, Math.PI * 1.05, Math.PI * 1.95); x.fill();
+  return c.toDataURL('image/png');
+}
+const seats = Array.from({ length: N }, (_, i) => ({ id: 'p' + (i + 1), seat: i + 1, name: i + 1 === ME ? '你' : NAMES[i % NAMES.length], avatar: i % 3 === 1 ? fakeAvatar(i) : '', me: i + 1 === ME }));
+const host = document.getElementById('host'), plates = document.getElementById('plates'), log = document.getElementById('log'), prog = document.getElementById('prog');
+const say = (s) => { log.textContent = (s + '\n' + log.textContent).slice(0, 2000); };
+const state = seats.map((s) => ({ id: s.id, alive: true, sheriff: false }));
+let ui = {};
+const ctl = window.ctl = WWTheater.mount(host, {
+  phase: Q.get('phase') === 'day' ? 'day' : 'night', seats, viewer: ME ? 'p' + ME : null, cards: window.WWCards,
+  cam: Q.get('cam') || 'theater', follow: true,
+  onProgress: (f, label) => { prog.style.setProperty('--p', Math.round(f * 100) + '%'); prog.firstChild.textContent = label || '佈置劇場'; },
+  onLayout: () => drawPlates(),
+  onTap: (id) => { say('tap ' + id); ctl.focus(ctl.debug().focus === id ? null : id); },
+  onSlow: () => say('onSlow')
+});
+function drawPlates() {
+  const list = ctl.seatScreen();
+  plates.innerHTML = list.map((r) => r.vis ? '<b style="left:' + r.x.toFixed(1) + 'px;top:' + (r.y + r.h + 2).toFixed(1) + 'px">' + seats.find((s) => s.id === r.id).name + '</b>' : '').join('');
+}
+function push() { ctl.sync(state.map((p) => Object.assign({}, p, { speaking: ui.speaking === p.id, sel: (ui.sel || []).includes(p.id), picked: ui.picked === p.id, wolfPick: !!ui.wolfPick, target: ui.target === p.id, awake: (ui.awake || []).includes(p.id), dying: ui.dying === p.id, cand: (ui.cand || []).includes(p.id), pk: (ui.pk || []).includes(p.id), wolfaim: (ui.wolfaim || []).includes(p.id), dim: !!(ui.sel && ui.dimOthers && !ui.sel.includes(p.id)) }))); }
+const id = (k) => 'p' + k;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// 示範動作（每一個都只用「這位觀看者看得到的」資料）
+const H = window.H = {
+  push, ui: () => ui, set(o) { ui = Object.assign({}, ui, o); push(); },
+  night() { document.getElementById('top').textContent = 'NIGHT'; ctl.phase('night'); ctl.event({ type: 'night', day: 1 }); ui = {}; push(); },
+  day(d) { document.getElementById('top').textContent = 'DAY'; ctl.phase('day'); ctl.event({ type: 'dawn', day: d || 1 }); },
+  async die(k) { ui.dying = id(k); push(); await wait(900); state[k - 1].alive = false; ui.dying = null; push(); },
+  speak(k) { ui.speaking = k ? id(k) : null; push(); },
+  async vote(o) {
+    o = o || {};
+    const alive = state.filter((p) => p.alive).map((p) => p.id);
+    ctl.voteBegin({ sheriff: !!o.sheriff, pk: !!o.pk });
+    const targets = o.targets || [alive[1], alive[2]];
+    const counts = {};
+    for (let i = 0; i < alive.length; i++) {
+      const v = alive[i]; if (o.cands && o.cands.includes(v)) continue;
+      const t = i % 5 === 4 ? null : targets[i % targets.length];
+      const w = state.find((p) => p.id === v).sheriff && !o.sheriff ? 1.5 : 1;
+      ctl.voteCast(v, t, w); if (t) counts[t] = (counts[t] || 0) + w;
+      await wait(140);
+    }
+    await wait(700);
+    const top = Object.keys(counts).sort((a, b) => counts[b] - counts[a]); const best = counts[top[0]];
+    ctl.voteEnd({ counts, top: top.filter((k) => counts[k] === best) });
+    return counts;
+  },
+  async sheriff() { ui.cand = [id(2), id(4)]; push(); await H.vote({ sheriff: true, cands: ui.cand, targets: [id(2), id(4)] }); await wait(500); ui.cand = []; push(); state[1].sheriff = true; await ctl.event({ type: 'sheriff_elected', day: 1, actor: id(2) }, {}); },
+  async pk() { ui.pk = [id(3), id(5)]; push(); await H.vote({ pk: true, targets: [id(3), id(5)] }); },
+  seer(k, wolf) { return ctl.event({ type: 'seer_result', day: 1, actor: id(ME || 1), target: id(k), wolf: !!wolf }, { rate: 1, close: true }); },
+  witch(save, poison) { return ctl.event({ type: 'witch_act', day: 1, save: save ? id(save) : null, poison: poison ? id(poison) : null }, { rate: 1, close: true }); },
+  guard(k) { return ctl.event({ type: 'guard_act', day: 1, target: id(k) }, { rate: 1, close: true }); },
+  wolf(k) { const votes = {}; votes[id(3)] = id(k); votes[id(6)] = id(k); return ctl.event({ type: 'wolf_kill', day: 1, target: id(k), votes }, { rate: 1, close: true }); },
+  shoot(a, k, role) { return ctl.event({ type: 'shoot', day: 1, actor: id(a), target: id(k), role: role || 'hunter' }, { rate: 1 }); },
+  idiot(k) { return ctl.event({ type: 'idiot_flip', day: 1, actor: id(k) }, { rate: 1 }); },
+  finale() { const roles = seats.map((s, i) => ({ id: s.id, role: ['wolf', 'seer', 'villager', 'witch', 'wolf', 'hunter', 'villager', 'guard', 'idiot', 'wolf', 'villager', 'wolfking'][i % 12] })); return ctl.finale({ roles, winner: 'good' }); },
+  look(pos, look, fov) { ctl.stage.rig.jump({ pos, look, fov: fov || 34 }); },
+  deal(mode) { return ctl.deal({ mode: mode || 'full', mine: ME ? { id: id(ME), role: 'seer' } : null, onStep: (s) => say('deal ' + s) }); }
+};
+const B = [
+  ['夜', () => H.night()], ['日', () => H.day()], ['發牌', () => H.deal('full').then(() => ctl.dealEnd())], ['快發', () => H.deal('fast').then(() => ctl.dealEnd())], ['略過', () => H.deal('skip').then(() => ctl.dealEnd())],
+  ['發言3', () => H.speak(3)], ['停', () => H.speak(0)], ['投票', () => H.vote()], ['警長', () => H.sheriff()], ['PK', () => H.pk()], ['清票', () => ctl.voteClear()],
+  ['查驗', () => H.seer(4, true)], ['救', () => H.witch(2, 0)], ['毒', () => H.witch(0, 5)], ['守', () => H.guard(2)], ['刀', () => H.wolf(4)], ['槍', () => H.shoot(6, 3)], ['白痴', () => H.idiot(5)],
+  ['死4', () => H.die(4)], ['結局', () => H.finale()], ['劇場', () => ctl.camera('theater')], ['第一人稱', () => ctl.camera('first')], ['俯視', () => ctl.camera('top')], ['計時', () => { let f = 0; const t = setInterval(() => { f += 0.02; ctl.timer(f); if (f >= 1) { clearInterval(t); ctl.timer(null); } }, 100); }]
+];
+const panel = document.getElementById('panel');
+B.forEach(([t, f]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { say(t); f(); }; panel.insertBefore(b, log); });
+ctl.ready.then(() => { prog.remove(); say('ready ' + JSON.stringify(ctl.debug().stats)); push(); drawPlates(); window.__ready = true; }, (e) => { prog.textContent = '失敗：' + e.message; window.__fail = e.message; });
+</script>
+</body>
+</html>

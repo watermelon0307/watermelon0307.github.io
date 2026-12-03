@@ -1,0 +1,713 @@
+{
+ "ww_table": {
+  "objects": [
+   {
+    "name": "SM_TableTheatre",
+    "tris": 9456,
+    "verts": 4876,
+    "faces": 4556,
+    "non_manifold_edges": 192,
+    "boundary_edges": 192,
+    "ngons": 148,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.537157,
+    "size_m": [
+     2.0,
+     2.0,
+     0.7816
+    ],
+    "min": [
+     -1.0,
+     -1.0,
+     0.0
+    ],
+    "max": [
+     1.0,
+     1.0,
+     0.7816
+    ],
+    "materials": [
+     "darkWood",
+     "brass",
+     "leather_inlay"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "ww_table.glb",
+   "bytes": 184068,
+   "kb": 179.8,
+   "tris": 9456,
+   "verts": 9530,
+   "meshes": 1,
+   "primitives": 3,
+   "materials": [
+    "darkWood",
+    "brass",
+    "leather_inlay"
+   ],
+   "nodes": [
+    "SM_TableTheatre",
+    "SOCKET_table_center"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0",
+    "TEXCOORD_1"
+   ],
+   "bbox_yup_min": [
+    -1,
+    0,
+    -1
+   ],
+   "bbox_yup_max": [
+    1,
+    0.7816,
+    1
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
+  },
+  "seconds": 0.45
+ },
+ "ww_chair": {
+  "objects": [
+   {
+    "name": "SM_ChairGothic",
+    "tris": 4376,
+    "verts": 2258,
+    "faces": 2244,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 25,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.052141,
+    "size_m": [
+     0.51,
+     0.6057,
+     1.569
+    ],
+    "min": [
+     -0.2552,
+     -0.2504,
+     0.0
+    ],
+    "max": [
+     0.2549,
+     0.3552,
+     1.569
+    ],
+    "materials": [
+     "darkWood",
+     "brass",
+     "velvet_red"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "ww_chair.glb",
+   "bytes": 86212,
+   "kb": 84.2,
+   "tris": 4376,
+   "verts": 4339,
+   "meshes": 1,
+   "primitives": 3,
+   "materials": [
+    "darkWood",
+    "brass",
+    "velvet_red"
+   ],
+   "nodes": [
+    "SM_ChairGothic",
+    "SOCKET_seat"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.2552,
+    0,
+    -0.3552
+   ],
+   "bbox_yup_max": [
+    0.2549,
+    1.569,
+    0.2504
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
+  },
+  "seconds": 0.29
+ },
+ "ww_standee": {
+  "objects": [
+   {
+    "name": "SM_Standee",
+    "tris": 1130,
+    "verts": 573,
+    "faces": 465,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 11,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.003601,
+    "size_m": [
+     0.34,
+     0.2038,
+     0.5864
+    ],
+    "min": [
+     -0.17,
+     -0.035,
+     0.0
+    ],
+    "max": [
+     0.17,
+     0.1688,
+     0.5864
+    ],
+    "materials": [
+     "gold_frame",
+     "canvas_portrait",
+     "lacquer_base"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "ww_standee.glb",
+   "bytes": 19020,
+   "kb": 18.6,
+   "tris": 1130,
+   "verts": 978,
+   "meshes": 1,
+   "primitives": 3,
+   "materials": [
+    "gold_frame",
+    "canvas_portrait",
+    "lacquer_base"
+   ],
+   "nodes": [
+    "SM_Standee"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.17,
+    0,
+    -0.1688
+   ],
+   "bbox_yup_max": [
+    0.17,
+    0.5864,
+    0.035
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
+  },
+  "seconds": 0.18
+ },
+ "ww_hall": {
+  "objects": [
+   {
+    "name": "SM_BayWindow",
+    "tris": 1544,
+    "verts": 788,
+    "faces": 622,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 24,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 4.748288,
+    "size_m": [
+     2.1491,
+     0.79,
+     6.7732
+    ],
+    "min": [
+     -1.1397,
+     -0.34,
+     0.0
+    ],
+    "max": [
+     1.0095,
+     0.45,
+     6.7732
+    ],
+    "materials": [
+     "concrete_stone",
+     "darkWood_panel",
+     "canvas_glass"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_BayClock",
+    "tris": 1916,
+    "verts": 974,
+    "faces": 856,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 25,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 6.255239,
+    "size_m": [
+     2.1997,
+     0.79,
+     6.7732
+    ],
+    "min": [
+     -1.1397,
+     -0.34,
+     0.0
+    ],
+    "max": [
+     1.06,
+     0.45,
+     6.7732
+    ],
+    "materials": [
+     "concrete_stone",
+     "darkWood_panel"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_HallEnds",
+    "tris": 408,
+    "verts": 214,
+    "faces": 216,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 19.876217,
+    "size_m": [
+     9.7033,
+     3.4501,
+     6.7
+    ],
+    "min": [
+     -4.8517,
+     -2.2644,
+     0.0
+    ],
+    "max": [
+     4.8517,
+     1.1857,
+     6.7
+    ],
+    "materials": [
+     "concrete_stone"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "ww_hall.glb",
+   "bytes": 90308,
+   "kb": 88.2,
+   "tris": 3868,
+   "verts": 4594,
+   "meshes": 3,
+   "primitives": 6,
+   "materials": [
+    "concrete_stone",
+    "darkWood_panel",
+    "canvas_glass"
+   ],
+   "nodes": [
+    "SM_BayClock",
+    "SM_BayWindow",
+    "SM_HallEnds",
+    "SOCKET_bay_0",
+    "SOCKET_bay_1",
+    "SOCKET_bay_2",
+    "SOCKET_bay_3",
+    "SOCKET_bay_4",
+    "SOCKET_bay_5",
+    "SOCKET_bay_6",
+    "SOCKET_clock"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -4.8517,
+    0,
+    -1.1857
+   ],
+   "bbox_yup_max": [
+    4.8517,
+    6.7732,
+    2.2644
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
+  },
+  "seconds": 0.63
+ },
+ "ww_curtain": {
+  "objects": [
+   {
+    "name": "SM_CurtainTied",
+    "tris": 3872,
+    "verts": 2051,
+    "faces": 1956,
+    "non_manifold_edges": 220,
+    "boundary_edges": 220,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.086503,
+    "size_m": [
+     1.3336,
+     0.346,
+     5.4014
+    ],
+    "min": [
+     -0.6825,
+     -0.2609,
+     -0.0013
+    ],
+    "max": [
+     0.6511,
+     0.085,
+     5.4001
+    ],
+    "materials": [
+     "velvet_curtain",
+     "gold_tassel"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "ww_curtain.glb",
+   "bytes": 56120,
+   "kb": 54.8,
+   "tris": 3872,
+   "verts": 2651,
+   "meshes": 1,
+   "primitives": 2,
+   "materials": [
+    "velvet_curtain",
+    "gold_tassel"
+   ],
+   "nodes": [
+    "SM_CurtainTied"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.6825,
+    -0.0013,
+    -0.085
+   ],
+   "bbox_yup_max": [
+    0.6511,
+    5.4001,
+    0.2609
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
+  },
+  "seconds": 0.12
+ },
+ "ww_clock": {
+  "objects": [
+   {
+    "name": "SM_ClockBody",
+    "tris": 3840,
+    "verts": 1983,
+    "faces": 2096,
+    "non_manifold_edges": 72,
+    "boundary_edges": 72,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.058533,
+    "size_m": [
+     1.7119,
+     0.095,
+     1.7119
+    ],
+    "min": [
+     -0.8559,
+     -0.095,
+     -0.8559
+    ],
+    "max": [
+     0.8559,
+     0.0,
+     0.8559
+    ],
+    "materials": [
+     "brass_clock",
+     "canvas_clockFace"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_ClockHour",
+    "tris": 32,
+    "verts": 18,
+    "faces": 11,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000131,
+    "size_m": [
+     0.08,
+     0.008,
+     0.5
+    ],
+    "min": [
+     -0.04,
+     -0.034,
+     -0.08
+    ],
+    "max": [
+     0.04,
+     -0.026,
+     0.42
+    ],
+    "materials": [
+     "gold_hand"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_ClockMinute",
+    "tris": 32,
+    "verts": 18,
+    "faces": 11,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000146,
+    "size_m": [
+     0.06,
+     0.008,
+     0.74
+    ],
+    "min": [
+     -0.03,
+     -0.044,
+     -0.1
+    ],
+    "max": [
+     0.03,
+     -0.036,
+     0.64
+    ],
+    "materials": [
+     "gold_hand"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_ClockTimer",
+    "tris": 32,
+    "verts": 18,
+    "faces": 11,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 8.6e-05,
+    "size_m": [
+     0.032,
+     0.008,
+     0.82
+    ],
+    "min": [
+     -0.016,
+     -0.054,
+     -0.12
+    ],
+    "max": [
+     0.016,
+     -0.046,
+     0.7
+    ],
+    "materials": [
+     "gold_hand"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "ww_clock.glb",
+   "bytes": 67140,
+   "kb": 65.6,
+   "tris": 3936,
+   "verts": 3028,
+   "meshes": 4,
+   "primitives": 5,
+   "materials": [
+    "brass_clock",
+    "canvas_clockFace",
+    "gold_hand"
+   ],
+   "nodes": [
+    "SM_ClockBody",
+    "SM_ClockHour",
+    "SM_ClockMinute",
+    "SM_ClockTimer"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.8559,
+    -0.8559,
+    -0.0
+   ],
+   "bbox_yup_max": [
+    0.8559,
+    0.8559,
+    0.095
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
+  },
+  "seconds": 1.22
+ },
+ "ww_candelabra": {
+  "objects": [
+   {
+    "name": "SM_CandelabraFloor",
+    "tris": 5008,
+    "verts": 2545,
+    "faces": 2708,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.005438,
+    "size_m": [
+     0.5653,
+     0.546,
+     1.672
+    ],
+    "min": [
+     -0.2826,
+     -0.222,
+     -0.002
+    ],
+    "max": [
+     0.2826,
+     0.324,
+     1.67
+    ],
+    "materials": [
+     "iron_candelabra",
+     "brass",
+     "wax"
+    ],
+    "uv": true,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "ww_candelabra.glb",
+   "bytes": 97012,
+   "kb": 94.7,
+   "tris": 5008,
+   "verts": 5008,
+   "meshes": 1,
+   "primitives": 3,
+   "materials": [
+    "iron_candelabra",
+    "brass",
+    "wax"
+   ],
+   "nodes": [
+    "SM_CandelabraFloor",
+    "SOCKET_flame_0",
+    "SOCKET_flame_1",
+    "SOCKET_flame_2",
+    "SOCKET_flame_3",
+    "SOCKET_flame_4"
+   ],
+   "extensions": [],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0"
+   ],
+   "bbox_yup_min": [
+    -0.2826,
+    -0.002,
+    -0.324
+   ],
+   "bbox_yup_max": [
+    0.2826,
+    1.67,
+    0.222
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
+  },
+  "seconds": 0.14
+ }
+}
