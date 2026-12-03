@@ -173,6 +173,11 @@
       if (din === lunch) an[2].poi = din = 'snack';
       var w = wxSlot(d * 8 + 6);
       if (rnd() < 0.62 && WXV[w.k][1] < 0.3) { var np = pick(travel(POI[din].door, 'cruise').min < 22 ? ['cruise', 'bund', 'nanjing'] : ['nanjing', 'bund', 'dessert_nj']); if (np !== vw || np === 'bund') an.push({ id: 'night', t: dinT + 82, poi: np, act: np === 'cruise' ? 'cruise' : LIGHT[POI[np].k] ? 'meal' : 'night' }); }
+      /* 有些晚上改去雲雀樂園看八點的煙火：晚飯吃完趕得上、沒下雨、每個人都付得起門票才排 */
+      var tpk = POI.themepark, t20 = base + FW.h0 * 60;
+      if (tpk && WXV[w.k][1] < 0.3 && dinT + 52 + travel(POI[din].door, 'themepark').min <= t20 - 30 && S.chars.every(function (c) { return c.money >= (tpk.c || 0) + 200; }) && S.used.themepark !== d - 1 && rnd() < 0.45) {
+        an = an.filter(function (a) { return a.id !== 'night'; }); an.push({ id: 'night', t: t20 - 24, poi: 'themepark', act: 'fireworks' });
+      }
       an.push({ id: 'home', t: base + 21 * 60 + 25 + ri(0, 45), poi: 'inn', act: 'home' });
       an.forEach(function (a) { S.used[a.poi] = d; });
       S.plan = { d: d, an: an, sunset: sunset, rise: sr.rise };
@@ -278,6 +283,15 @@
     }
 
     // ---------- 背包、錢、照片 ----------
+    /* 樂園的煙火（3D 那邊照同一個時間放）：每晚 20:00 起十八分鐘；下大雨就不放 */
+    var FW = { h0: 20, h1: 20.3 };
+    function fwOn() { var h = hod(), w = wxAt(); return POI.themepark && h >= FW.h0 && h < FW.h1 && w.rain < 0.5; }
+    function fwSee(P, near) {   // 這一隊看見煙火了：在樂園裡的拍一張、心情大好；遠遠看見的只記一句
+      var c = C(P.m.map(C).sort(function (a, b) { return b.traits.photo - a.traits.photo; })[0].id), d = dayOf();
+      if (!fwOn() || P.fwDay === d) return; P.fwDay = d;
+      if (near) { setSt(P, 'view'); emit(P.m, { ty: 'photo', text: TX.say('fwStart', vars(P, { a: c.name }), rnd), poi: 'themepark', photo: snap(c, 'themepark', '雲雀堡的煙火'), q: quote(c, 'night', 0.8), key: 1 }); P.m.forEach(function (id) { var x = C(id); x.needs.mood = clamp(x.needs.mood + 14, 0, 100); }); bond(P.m, 5); }
+      else { var who = C(P.m[Math.floor(rnd() * P.m.length)]); who.fwFar = (who.fwFar || 0) + 1; if (who.fwFar <= 2) emit(P.m, { ty: 'sys', text: TX.say('fwFar', vars(P, { a: who.name }), rnd), poi: P.at || null }); }   // 遠遠看見的：同一個人最多記兩次，不然每天晚上都是同一句
+    }
     function pay(c, amt, what, kind) { amt = Math.round(amt); c.money -= amt; c.spent += amt; c.daySpend += amt; if (what) S.receipts.push({ t: S.t, d: dayOf(), by: c.id, n: what, p: amt, poi: c.at || null, k: kind || 'pay' }); }
     function give(c, it) { it.id = S.nid++; it.t = S.t; c.inv.push(it); return it; }
     function has(c, k) { for (var i = 0; i < c.inv.length; i++) if (c.inv[i].k === k) return c.inv[i]; return null; }
@@ -325,6 +339,7 @@
       else if (k === 'garden') { var dg = ri(DUR.garden[0], DUR.garden[1]); sc.push({ d: 2, op: 'ticket' }); sc.push({ d: dg * 0.4, op: 'say', ty: 'explore', key: 'gardenWalk', st: 'walk' }); sc.push({ d: dg * 0.25, op: 'photo' }); sc.push({ d: dg * 0.35, op: 'say', ty: 'explore', key: 'gardenWalk', st: 'walk' }); }
       else if (k === 'deck') { var dd = ri(DUR.deck[0], DUR.deck[1]); sc.push({ d: 3, op: 'ticket' }); sc.push({ d: dd * 0.3, op: 'say', ty: 'explore', key: 'deckUp', st: 'wait' }); sc.push({ d: dd * 0.4, op: 'deck' }); sc.push({ d: dd * 0.3, op: 'photo', look: p.look, high: p.top * 0.72 }); }
       else if (k === 'aquarium') { var da = ri(DUR.aquarium[0], DUR.aquarium[1]); sc.push({ d: 3, op: 'ticket' }); for (var j = 0; j < 3; j++) sc.push({ d: da / 3, op: 'say', ty: 'explore', key: 'aquarium', st: 'think' }); }
+      else if (k === 'themepark' && act === 'fireworks') { sc.push({ d: 2, op: 'ticket' }); sc.push({ d: 0, op: 'fwWait' }); sc.push({ d: 4, op: 'fwShow' }); sc.push({ d: 0, op: 'fwStay' }); sc.push({ d: 4, op: 'fwEnd' }); }   // 晚上專程來看八點的煙火
       else if (k === 'themepark') { var dt2 = ri(DUR.themepark[0], DUR.themepark[1]); sc.push({ d: 3, op: 'ticket' }); sc.push({ d: dt2 * 0.2, op: 'say', ty: 'explore', key: 'parkRide', st: 'walk' }); sc.push({ d: 0, op: 'queue', n: ri(8, 22), key: 'ferrisQueue' }); sc.push({ d: 20, op: 'ferris' }); sc.push({ d: dt2 * 0.3, op: 'say', ty: 'explore', key: 'parkRide', st: 'walk' }); sc.push({ d: dt2 * 0.2, op: 'photo' }); }
       else if (k === 'cruise') { sc.push({ d: 4, op: 'ticket' }); sc.push({ d: 0, op: 'cruise' }); }
       else if (k === 'stay') { if (act === 'home') sc = [{ d: 2, op: 'home' }, { d: 0, op: 'evening' }]; else sc.push({ d: ri(DUR.stay[0], DUR.stay[1]), op: 'stayin' }); }
@@ -430,6 +445,15 @@
       exhibit: function (P) { var p = POI[P.at], c = C(P.m[Math.floor(rnd() * P.m.length)]), key = p.id === 'modelhall' ? 'modelLook' : 'museumLook'; setSt(P, 'think'); emit(P.m.length > 2 ? [c.id] : P.m, { ty: 'explore', text: TX.say(key, { a: c.name, ex: TX.pick(TX.T[p.k === 'gallery' ? 'ex_gallery' : 'ex_museum'], rnd) }, rnd), poi: p.id, key: p.id === 'modelhall' }); P.m.forEach(function (id) { var x = C(id); x.needs.explore = clamp(x.needs.explore - 10, 0, 100); x.needs.mood = clamp(x.needs.mood + x.traits.artsy * 6, 0, 100); }); },
       giftshop: function (P) { var p = POI[P.at], c = C(P.m[Math.floor(rnd() * P.m.length)]), it = pick(TX.GOODS.museum); setSt(P, 'shop'); if (c.traits.shopper + rnd() > 0.95 && c.money > 300 && !c.inv.some(function (x) { return x.n === it[0]; })) { pay(c, it[1], it[0], 'buy'); give(c, { k: 'bag', n: it[0], st: '還在紙袋裡', from: p.id, p: it[1] }); emit([c.id], { ty: 'shop', text: TX.say('buy', { a: c.name, item: it[0], p: it[1], cur: def.currency }, rnd), poi: p.id, cost: it[1], item: it[0] }); } },
       deck: function (P) { var p = POI[P.at], c = C(P.m[Math.floor(rnd() * P.m.length)]); setSt(P, 'view'); emit(P.m, { ty: 'explore', text: TX.say('deckLook', vars(P, { a: c.name }), rnd), poi: p.id, q: quote(c, 'view', 0.8), key: 1 }); P.m.forEach(function (id) { var x = C(id); x.needs.mood = clamp(x.needs.mood + 8, 0, 100); x.needs.explore = clamp(x.needs.explore - 20, 0, 100); }); },
+      /* 八點的煙火：到得早就在湖邊等到八點；開始時記一筆（附照片），一刻鐘後放完 */
+      fwWait: function (P) {
+        var t20 = dayOf() * DAY + FW.h0 * 60;
+        if (S.t < t20 - 0.4) { if (!P.fwSaid) { P.fwSaid = 1; var c = C(P.m[Math.floor(rnd() * P.m.length)]); setSt(P, 'wait'); emit(P.m, { ty: 'rest', text: TX.say('fwBefore', vars(P, { a: c.name }), rnd), poi: P.at }); } P.sc.splice(P.si, 0, { d: Math.min(12, t20 - S.t), op: 'nop', st: 'view' }, { d: 0, op: 'fwWait' }); }
+        else P.fwSaid = 0;
+      },
+      fwShow: function (P) { fwSee(P, true); },
+      fwStay: function (P) { var tEnd = dayOf() * DAY + FW.h1 * 60 - 3; if (S.t < tEnd) P.sc.splice(P.si, 0, { d: Math.min(8, tEnd - S.t), op: 'nop', st: 'view' }, { d: 0, op: 'fwStay' }); },   // 一直看到快放完
+      fwEnd: function (P) { var c = C(P.m[Math.floor(rnd() * P.m.length)]); setSt(P, 'view'); if (P.fwDay === dayOf() && hod() < FW.h1 + 0.2) emit(P.m, { ty: 'sys', text: TX.say('fwEnd', vars(P, { a: c.name }), rnd), poi: P.at, key: 1 }); },
       ferris: function (P) { var p = POI[P.at], c = C(P.m[Math.floor(rnd() * P.m.length)]); setSt(P, 'view'); emit(P.m, { ty: 'explore', text: TX.say('ferrisTop', vars(P, { a: c.name }), rnd), poi: p.id, q: quote(c, 'view', 0.7), photo: c.traits.photo > 0.4 ? snap(c, 'shtower', '摩天輪上') : undefined, key: 1 }); bond(P.m, 4); },
       cruise: function (P) { // 遊船：沿江開出去再回來，角色跟著船走
         var b = city.piers.cruise ? city.piers.cruise.berth : [P.x, P.z], me = [P.x, P.z], pts = [me, b, city.warp(430, 380), city.warp(440, 60), city.warp(440, -260), city.warp(456, -470), city.warp(440, -260), city.warp(440, 60), city.warp(430, 380), b, me], len = 0, i;
@@ -460,7 +484,7 @@
         var p = POI[P.at], a = st.act; S.plan.an.forEach(function (x) { if (x.id === st.an) x.done = 1; });
         emit(P.m, { ty: 'talk', text: TX.say('meet', vars(P, { poi: p.short || p.n }), rnd), poi: p.id, key: 1 }); bond(P.m, 2);
         if (a === 'sunset') P.m.forEach(function (id) { var c = C(id); c.visited[p.id] = (c.visited[p.id] || 0) + 1; c.today[p.id] = 1; c.places++; });
-        var sc = a === 'sunset' ? [{ d: 14, op: 'view' }, { d: 10, op: 'photo', look: p.look }, { d: 0, op: 'duskWait' }] : a === 'night' ? script(P, p, 'night') : a === 'home' ? [{ d: 2, op: 'home' }, { d: 0, op: 'evening' }] : script(P, p, a);
+        var sc = a === 'sunset' ? [{ d: 14, op: 'view' }, { d: 10, op: 'photo', look: p.look }, { d: 0, op: 'duskWait' }] : a === 'night' ? script(P, p, 'night') : a === 'fireworks' ? script(P, p, 'fireworks') : a === 'home' ? [{ d: 2, op: 'home' }, { d: 0, op: 'evening' }] : script(P, p, a);
         P.sc.splice.apply(P.sc, [P.si, 0].concat(sc));
       },
       duskWait: function (P) { // 等到太陽下山、燈亮起來
@@ -565,6 +589,11 @@
       if (snowing !== S.fSnow) { S.fSnow = snowing; if (snowing) S.parties.forEach(function (P) { if (P.mode !== 'sleep' && (!P.at || OUT[(POI[P.at] || {}).k])) sayEv(P, 'sys', 'snowStart', null, { q: quote(C(P.m[0]), 'snow', 0.8) }); }); }
       // 整點：海關鐘聲（附近醒著的人聽得到）
       var hr = Math.floor(h); if (hr !== S.fHour) { S.fHour = hr; if (hr >= 7 && hr <= 22 && POI.customs) { var near = []; S.chars.forEach(function (c) { if (c.st !== 'sleep' && Math.hypot(c.x - POI.customs.pos[0], c.z - POI.customs.pos[1]) < 520) near.push(c.id); }); if (near.length) emit(near, { ty: 'sys', text: TX.say('chime', { n: hr > 12 ? hr - 12 : hr }, rnd), poi: 'customs' }); } fire('hour', hr); }
+      var fwNow = fwOn(); if (fwNow && !S.fFw) S.parties.forEach(function (P) {   // 八點整：人在樂園裡的都看得到；在附近戶外的，有一半的機會抬頭看見
+        if (P.mode === 'sleep' || P.mode === 'ride' || P.fs) return; var tp = POI.themepark, dist = Math.hypot(P.x - tp.pos[0], P.z - tp.pos[1]);
+        if (P.at === 'themepark') { if (P.mode === 'act' && !(P.sc || []).some(function (st) { return st.op === 'fwShow'; })) fwSee(P, true); }
+        else if (dist < 1500 && (!P.at || OUT[(POI[P.at] || {}).k]) && rnd() < 0.4) fwSee(P, false);
+      }); S.fFw = fwNow ? 1 : 0;
       var ps = S.parties.slice();
       for (var i = 0; i < ps.length; i++) {
         var P = ps[i]; if (S.parties.indexOf(P) < 0) continue;
@@ -656,7 +685,7 @@
   function create(city, opts) {
     opts = opts || {};
     var start = opts.start || new Date(), seed = String(opts.seed == null ? Math.floor(Math.random() * 1e9) : opts.seed), TX = opts.text || TX0;
-    var S = { v: 1, city: city.def.id, seed: seed, rs: hashStr(seed), t: 6 * 60 + 20, day0: [start.getFullYear(), start.getMonth(), start.getDate()], season: opts.season || DATA.seasonOf(start.getMonth(), city.def.lat), wx: {}, wet: 0, cover: 0,
+    var S = { v: 1, gsig: city.sig, city: city.def.id, seed: seed, rs: hashStr(seed), t: 6 * 60 + 20, day0: [start.getFullYear(), start.getMonth(), start.getDate()], season: opts.season || DATA.seasonOf(start.getMonth(), city.def.lat), wx: {}, wet: 0, cover: 0,
       chars: [], ci: {}, parties: [], pid: 1, nid: 1, events: [], photos: [], receipts: [], meals: [], sent: [], tracks: {}, prevTracks: {}, journal: {}, rel: {}, used: {}, plan: null, fRain: false, fSnow: false, fHour: -1, made: Date.now() };
     (opts.chars || []).slice(0, 6).forEach(function (ch, i) {
       var c = defaults(ch, i); c.needs = { energy: 86, satiety: 44, mood: 68, explore: 78, social: 62, comfort: 80 };
@@ -689,6 +718,21 @@
     var S = typeof data === 'string' ? JSON.parse(data) : data;
     if (!S || S.v !== 1 || S.city !== city.def.id || !S.chars || !S.chars.length) return null;
     S.ci = {}; S.chars.forEach(function (c, i) { S.ci[c.id] = i; });
+    /* 導航圖和存檔時不是同一張（城市改過：多了門口、路線換了接法——或是沒有簽名的舊存檔）：節點編號對不上了。
+       每一隊照「人在哪個地點／站在哪裡」重新掛到現在這張圖上；正在走的那一段照原本的路線走完，目的地換成現在的節點 */
+    if (S.gsig !== city.sig) {
+      var near = function (x, z, list) { var best = list[0], bd = 1e18; list.forEach(function (n) { var N = city.nodes[n]; if (!N) return; var d = (N.x - x) * (N.x - x) + (N.z - z) * (N.z - z); if (d < bd) { bd = d; best = n; } }); return best; };
+      var street = function (x, z) { return city.nearestNode(x, z, function (n) { return n.kind === 'x' || n.kind === 'm'; }); };
+      var nodesOf = function (pid) { var p = city.poi[pid]; return p ? [p.door].concat(p.spotN || []) : null; };
+      (S.parties || []).forEach(function (P) {
+        var at = P.at && nodesOf(P.at);
+        P.node = at ? near(P.x, P.z, at) : street(P.x, P.z);
+        if (P.legs && P.legs.length && P.plan && city.poi[P.plan.poi]) { var L = P.legs[P.legs.length - 1], tn = nodesOf(P.plan.poi), p = city.poi[P.plan.poi]; P.target = Math.hypot(L.b[0] - p.pos[0], L.b[1] - p.pos[1]) < 2 ? p.door : near(L.b[0], L.b[1], tn); }
+        else if (P.legs && P.legs.length) { P.legs = null; P.mode = 'idle'; P.think = 0.5; }
+        if (P.inner) { var I = P.inner, il = I.legs && I.legs[I.legs.length - 1]; I.node = at && il ? near(il.b[0], il.b[1], at) : P.node; }
+      });
+      S.gsig = city.sig;
+    }
     return build(city, S, opts);
   }
 

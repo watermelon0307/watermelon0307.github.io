@@ -68,7 +68,7 @@ vWPos = transformed; vWN = normal;
 `;
 const FRAG_HEAD = `
 varying vec2 vUv2; varying vec4 vMat; varying vec3 vWPos; varying vec3 vWN;
-uniform sampler2D uHeight; uniform float uHSize, uNight, uTimeW, uWet, uSnow, uGlow; uniform vec4 uLit; uniform vec3 uLampCol, uSkyCol, uRoadCol, uSunDir, uSunCol; uniform vec2 uRot;
+uniform sampler2D uHeight; uniform float uHSize, uNight, uTimeW, uWet, uSnow, uGlow; uniform vec4 uLit; uniform vec3 uLampCol, uSkyCol, uRoadCol, uSunDir, uSunCol, uFwPos, uFwCol; uniform vec2 uRot, uNearFade;
 float wHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float wNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wHash(i), wHash(i + vec2(1.0, 0.0)), f.x), mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), f.x), f.y); }
 float wBox(vec2 f, vec2 lo, vec2 hi, vec2 aa) { vec2 a = smoothstep(lo - aa, lo + aa, f) * (1.0 - smoothstep(hi - aa, hi + aa, f)); return a.x * a.y; }
@@ -89,6 +89,10 @@ vec3 wAccent(float h) { vec3 c = h < 0.167 ? vec3(0.78, 0.66, 0.63) : h < 0.333 
    屋頂：平屋頂的防水層分格（st 16）、斜屋頂的瓦（st 17）；地面：人行道的地磚、柏油的顆粒、草地的深淺。 */
 const FRAG_COLOR = `
 vec3 wEmis = vec3(0.0);
+{ // 貼近鏡頭的面：用抖動慢慢消掉，不讓近平面在牆上、樹冠上切出一條硬邊
+  float cd = length(vViewPosition);
+  if (cd < uNearFade.y && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(uNearFade.x, uNearFade.y, cd)) discard;
+}
 {
   float st = floor(vMat.x + 0.5), seed = floor(vMat.y + 0.5), cls = floor(vMat.z + 0.5), upf = vWN.y, winM = 0.0;
   vec2 aa = fwidth(vUv2) * 0.8;
@@ -275,6 +279,11 @@ vec3 wEmis = vec3(0.0);
     float gl2 = texture2D(uHeight, vWPos.xz / uHSize + 0.5).b;
     wEmis += uLampCol * diffuseColor.rgb * uNight * (0.04 + 0.5 * smoothstep(0.02, 0.4, gl2)) * inb;
   }
+  if (uFwCol.r + uFwCol.g + uFwCol.b > 0.003) {   // 煙火炸開的那一下：朝著煙火的面被照亮，越遠越淡；湖面多一層碎碎的反光
+    vec3 fd = uFwPos - vWPos; float fl = length(fd), ff = max(0.0, 1.0 - fl / 420.0), fn2 = clamp(dot(normalize(vWN), fd / max(fl, 1.0)) * 0.62 + 0.38, 0.0, 1.0);
+    wEmis += diffuseColor.rgb * uFwCol * ff * ff * fn2;
+    if (st > 13.5 && st < 14.5) wEmis += uFwCol * ff * ff * 0.9 * pow(wNoise(vWPos.xz * vec2(0.5, 1.5) + vec2(uTimeW * 0.5, uTimeW * 0.2)), 3.0);
+  }
 }
 `;
 
@@ -302,7 +311,9 @@ function mount(el, city, opts) {
   const htex = new T.DataTexture(hdata, hn, hn, T.RGBAFormat, T.UnsignedByteType); htex.magFilter = T.LinearFilter; htex.minFilter = T.LinearFilter; htex.wrapS = htex.wrapT = T.ClampToEdgeWrapping; htex.colorSpace = T.NoColorSpace; htex.needsUpdate = true;
   const UN = {
     uTimeW: { value: 0 }, uWind: { value: 0.5 }, uHeight: { value: htex }, uHSize: { value: hm.size }, uNight: { value: 0 }, uWet: { value: 0 }, uSnow: { value: 0 }, uGlow: { value: 1 },
-    uLit: { value: new T.Vector4(0.3, 0.3, 0.8, 1) }, uRot: { value: new T.Vector2(Math.cos(def.warp.rot), Math.sin(def.warp.rot)) }, uLampCol: { value: hexc(PAL.lamp) }, uSkyCol: { value: new T.Color(0.6, 0.7, 0.8) }, uRoadCol: { value: hexc(PAL.road) }
+    uLit: { value: new T.Vector4(0.3, 0.3, 0.8, 1) }, uRot: { value: new T.Vector2(Math.cos(def.warp.rot), Math.sin(def.warp.rot)) }, uLampCol: { value: hexc(PAL.lamp) }, uSkyCol: { value: new T.Color(0.6, 0.7, 0.8) }, uRoadCol: { value: hexc(PAL.road) },
+    uFwPos: { value: new T.Vector3() }, uFwCol: { value: new T.Color(0, 0, 0) },   // 煙火炸開時照在城堡、湖面上的光（位置、顏色×亮度）
+    uNearFade: { value: new T.Vector2(0.5, 1.5) }   // 貼近鏡頭的面在這段距離裡用抖動慢慢消掉（鏡頭掠過樹冠、牆角時不是被近平面一刀切開）
   };
 
   // ---------- 城市網格 ----------
@@ -321,7 +332,7 @@ function mount(el, city, opts) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_HEAD + '#include <common>').replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = pow(vColor.rgb, vec3(2.2));').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_BODY);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', FRAG_HEAD + '#include <common>').replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOR).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += wEmis;');
   };
-  cmat.customProgramCacheKey = () => 'wander-city-4';
+  cmat.customProgramCacheKey = () => 'wander-city-5';
   const cityMesh = new T.Mesh(geo, cmat); cityMesh.castShadow = true; cityMesh.receiveShadow = true; cityMesh.frustumCulled = false; cityMesh.matrixAutoUpdate = false; scene.add(cityMesh);
 
   // ---------- 光 ----------
@@ -486,39 +497,56 @@ function mount(el, city, opts) {
     wheel.userData = { spin, cabs, r: f.r }; wheel.traverse((o) => { if (o.isMesh) o.castShadow = true; }); scene.add(wheel);
   }
 
-  // ---------- 樂園的煙火：每晚八點起一刻鐘，從城堡後面升空再炸開（每顆火星的位置都在頂點著色器裡算，不佔 CPU）----------
-  let fw = null; const fwU = { uT: { value: 0 }, uOn: { value: 0 }, uPx: glowU.uPx };
+  // ---------- 樂園的煙火 ----------
+  /* 每晚 20:00 起十八分鐘（最後三分鐘是連發的終場），從城堡後面升空再炸開；下大雨、起大霧就看不到。
+     一輪 12 秒、18 發，五種花型：牡丹（圓球）、環、垂柳（金色、拖得長）、棕櫚（幾道粗的光束）、雙色（外圈＋花心）；每顆火星後面跟兩顆拖尾。
+     位置全在頂點著色器裡用時間算，CPU 只做一件事：照同一張時刻表算出「現在炸開的光有多亮、什麼顏色」，拿去照亮城堡和湖面（UN.uFwCol）。 */
+  let fw = null; const fwU = { uT: { value: 0 }, uOn: { value: 0 }, uRate: { value: 1 }, uPx: glowU.uPx }, FW = { h0: 20, h1: 20.3, per: 12, rise: 1.25, shells: [], prev: 0 };
   if (city.show) {
-    const SH = city.show, NB = 10, PER = 84, n = NB * PER, fp = new Float32Array(n * 3), fd = new Float32Array(n * 3), fi = new Float32Array(n * 4), fc = new Float32Array(n * 3), fr = U.rng(2026);
-    const FC = [[1.0, 0.72, 0.38], [1.0, 0.44, 0.54], [0.54, 0.74, 1.0], [0.78, 0.58, 1.0], [0.52, 1.0, 0.78], [1.0, 0.90, 0.68]];
-    for (let b = 0; b < NB; b++) {
-      const a = fr() * TAU, rr = SH.r * (0.1 + 0.9 * fr()), bx = SH.x + Math.cos(a) * rr, bz = SH.z + Math.sin(a) * rr * 0.55, by = SH.y + fr() * 36, t0 = b / NB * 8 + fr() * 0.6, R = 15 + fr() * 14, c = FC[b % FC.length];
-      for (let i = 0; i < PER; i++) {
-        const o = b * PER + i, u = fr() * 2 - 1, th = fr() * TAU, sq = Math.sqrt(1 - u * u), sp = (0.8 + fr() * 0.32) * R, w = fr() < 0.16 ? 0.55 : 0;
-        fp[o * 3] = bx; fp[o * 3 + 1] = by; fp[o * 3 + 2] = bz; fd[o * 3] = sq * Math.cos(th) * sp; fd[o * 3 + 1] = u * sp; fd[o * 3 + 2] = sq * Math.sin(th) * sp;
-        fi[o * 4] = t0; fi[o * 4 + 1] = fr(); fi[o * 4 + 2] = i < 3 ? 1 : i === 3 ? 2 : 0; fi[o * 4 + 3] = b;
-        fc[o * 3] = c[0] + (1 - c[0]) * w; fc[o * 3 + 1] = c[1] + (1 - c[1]) * w; fc[o * 3 + 2] = c[2] + (1 - c[2]) * w;
+    const SH = city.show, NS = 18, PS = 62, TYPES = [0, 2, 1, 0, 3, 4, 0, 2, 1, 4, 0, 3, 2, 0, 1, 4, 3, 0], fr = U.rng(2026);
+    const FC = [[1.0, 0.72, 0.38], [1.0, 0.42, 0.52], [0.52, 0.72, 1.0], [0.78, 0.56, 1.0], [0.50, 1.0, 0.76], [1.0, 0.92, 0.70]], GOLD = [1.0, 0.76, 0.40];
+    const P = [], D = [], I = [], K = [], C = [];
+    const put = (c, d, inf, kin, col) => { P.push(c[0], c[1], c[2]); D.push(d[0], d[1], d[2]); I.push(inf[0], inf[1], inf[2], inf[3]); K.push(kin[0], kin[1], kin[2], kin[3]); C.push(col[0], col[1], col[2]); };
+    const sph = () => { const u = fr() * 2 - 1, th = fr() * TAU, q = Math.sqrt(1 - u * u); return [q * Math.cos(th), u, q * Math.sin(th)]; };
+    for (let b = 0; b < NS; b++) {
+      const ty = TYPES[b], a = fr() * TAU, rr = SH.r * (0.1 + 0.9 * fr()), cen = [SH.x + Math.cos(a) * rr, SH.y + fr() * 40 + (ty === 2 ? 14 : 0), SH.z + Math.sin(a) * rr * 0.55], t0 = b / NS * FW.per + fr() * 0.45;
+      const R = ty === 2 ? 30 + fr() * 10 : ty === 3 ? 36 + fr() * 10 : 26 + fr() * 17, c1 = ty === 2 || ty === 3 ? GOLD : FC[b % FC.length], c2 = FC[(b + 3) % FC.length];
+      const life = ty === 2 ? 4.4 : ty === 3 ? 3.3 : 2.9, grav = ty === 2 ? 4.4 : ty === 3 ? 3.4 : 3.0, tw = ty === 2 ? 0.15 : ty === 3 ? 0.1 : 0.34, lagS = ty === 2 ? 0.12 : ty === 3 ? 0.09 : 0.07;
+      const tilt = sph(), up = Math.abs(tilt[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], ux = [tilt[1] * up[2] - tilt[2] * up[1], tilt[2] * up[0] - tilt[0] * up[2], tilt[0] * up[1] - tilt[1] * up[0]], ul = Math.hypot(ux[0], ux[1], ux[2]), u1 = ux.map((v) => v / ul), v1 = [tilt[1] * u1[2] - tilt[2] * u1[1], tilt[2] * u1[0] - tilt[0] * u1[2], tilt[0] * u1[1] - tilt[1] * u1[0]];
+      const arms = []; for (let k = 0; k < 9; k++) { const d = sph(); d[1] = Math.abs(d[1]) * 0.8 + 0.15; const l = Math.hypot(d[0], d[1], d[2]); arms.push(d.map((v) => v / l)); }
+      for (let i = 0; i < PS; i++) {
+        let d, sp = 0.82 + fr() * 0.3, col = c1;
+        if (ty === 1) { if (i < 46) { const th = i / 46 * TAU; d = [u1[0] * Math.cos(th) + v1[0] * Math.sin(th), u1[1] * Math.cos(th) + v1[1] * Math.sin(th), u1[2] * Math.cos(th) + v1[2] * Math.sin(th)]; sp = 1; } else { d = sph(); sp = 0.3 + fr() * 0.1; col = c2; } }   // 環＋花心
+        else if (ty === 3) { const ar = arms[i % 9], f = 0.4 + 0.6 * (Math.floor(i / 9) / (PS / 9 - 1)); d = [ar[0] + (fr() - 0.5) * 0.05, ar[1] + (fr() - 0.5) * 0.05, ar[2] + (fr() - 0.5) * 0.05]; sp = f; }                                                              // 棕櫚：每道光束上排著幾顆
+        else if (ty === 4) { d = sph(); if (i % 3 === 0) { sp = 0.46 + fr() * 0.08; col = c2; } }                                                                                                                                                                   // 雙色
+        else d = sph();
+        const w = fr() < 0.14 ? 0.5 : 0, cc = [col[0] + (1 - col[0]) * w, col[1] + (1 - col[1]) * w, col[2] + (1 - col[2]) * w], rn = fr();
+        for (let k = 0; k < 3; k++) put(cen, [d[0] * sp * R, d[1] * sp * R, d[2] * sp * R], [t0, rn, 0, b], [life, grav, tw, k * lagS], cc);
       }
+      for (let k = 0; k < 5; k++) put(cen, [0, 0, 0], [t0, fr(), 1, b], [0, 0, 0, k * 0.05], [1, 0.86, 0.6]);   // 升空的那一顆和它的尾巴
+      put(cen, [0, 0, 0], [t0, 0, 2, b], [0, 0, 0, 0], c1);                                                     // 炸開瞬間中心的一團光
+      FW.shells.push({ t0, c: c1 });
     }
-    const fg = new T.BufferGeometry(); fg.setAttribute('position', new T.BufferAttribute(fp, 3)); fg.setAttribute('aDir', new T.BufferAttribute(fd, 3)); fg.setAttribute('aInf', new T.BufferAttribute(fi, 4)); fg.setAttribute('aCol', new T.BufferAttribute(fc, 3));
+    const fg = new T.BufferGeometry(); fg.setAttribute('position', new T.BufferAttribute(new Float32Array(P), 3)); fg.setAttribute('aDir', new T.BufferAttribute(new Float32Array(D), 3)); fg.setAttribute('aInf', new T.BufferAttribute(new Float32Array(I), 4)); fg.setAttribute('aKin', new T.BufferAttribute(new Float32Array(K), 4)); fg.setAttribute('aCol', new T.BufferAttribute(new Float32Array(C), 3));
     fg.boundingSphere = new T.Sphere(new T.Vector3(SH.x, SH.y, SH.z), 400);
     fw = new T.Points(fg, new T.ShaderMaterial({ uniforms: fwU, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false,
-      vertexShader: `attribute vec3 aDir, aCol; attribute vec4 aInf; uniform float uT, uOn, uPx; varying vec3 vC; varying float vA;
-        void main(){ float per = 8.0, tt = uT - aInf.x, t = mod(tt, per), cyc = floor(tt / per), rise = 1.15, life = 3.0, a = 0.0, sz = 1.0;
+      vertexShader: `attribute vec3 aDir, aCol; attribute vec4 aInf, aKin; uniform float uT, uOn, uRate, uPx; varying vec3 vC; varying float vA;
+        void main(){ float per = ${FW.per.toFixed(1)} / uRate, tt = uT - aInf.x / uRate, t = mod(tt, per), cyc = floor(tt / per), rise = ${FW.rise.toFixed(2)}, lag = aKin.w, a = 0.0, sz = 1.0, big = 0.0;
           float h1 = fract(sin(cyc * 12.9898 + aInf.w * 78.233) * 43758.5453), h2 = fract(sin(cyc * 39.346 + aInf.w * 11.135) * 24634.633);
-          vec3 p = position + vec3((h1 - 0.5) * 34.0, (h2 - 0.5) * 22.0, (h2 - 0.5) * 18.0); vec3 c = mix(aCol, aCol.brg, step(0.5, h1)); c = mix(c, c.grb, step(0.66, h2));
-          float lead = step(0.5, aInf.z) * step(aInf.z, 1.5), flash = step(1.5, aInf.z);
-          if (t < rise) { float k = t / rise; p.y = mix(8.0, p.y, 1.0 - (1.0 - k) * (1.0 - k)); p.x += sin(k * 9.0 + aInf.w) * 0.6; a = lead * 0.8; sz = 0.8; c = vec3(1.0, 0.9, 0.7); }
-          else { float e = t - rise, k = 1.0 - exp(-2.6 * e), q = max(0.0, 1.0 - e / life);
-            if (flash > 0.5) { a = pow(max(0.0, 1.0 - e / 0.55), 2.0) * 0.55; sz = 14.0; c = mix(c, vec3(1.0), 0.5); }          // 炸開那一瞬間中心的一團光
-            else { p += aDir * k * (0.8 + 0.4 * h2); p.y -= 3.2 * e * e; a = pow(q, 1.15) * (0.66 + 0.34 * sin(e * 26.0 + aInf.y * 40.0)); sz = 1.0 + 0.6 * q; } }
+          vec3 p = position + vec3((h1 - 0.5) * 40.0, (h2 - 0.5) * 26.0, (h2 - 0.5) * 22.0); vec3 c = mix(aCol, aCol.brg, step(0.5, h1) * step(aCol.b, 0.69)); c = mix(c, c.grb, step(0.7, h2) * step(aCol.b, 0.69));   // 每一輪換位置、換顏色（金色的垂柳與棕櫚不換）
+          if (aInf.z > 0.5 && aInf.z < 1.5) { float k = clamp((t - lag) / rise, 0.0, 1.0); p.y = mix(6.0, p.y, 1.0 - (1.0 - k) * (1.0 - k)); p.x += sin(k * 9.0 + aInf.w) * 0.7; a = step(lag, t) * step(t - lag, rise) * (0.85 - lag * 3.4); sz = 0.9 - lag * 4.0; c = vec3(1.0, 0.86, 0.6); }
+          else { float e = t - rise - lag;
+            if (aInf.z > 1.5) { a = step(0.0, e) * pow(max(0.0, 1.0 - e / 0.36), 2.0) * 0.42; sz = 13.0; big = 1.0; c = mix(c, vec3(1.0), 0.6); }
+            else if (e > 0.0) { float q = max(0.0, 1.0 - e / aKin.x), k = 1.0 - exp(-2.8 * e); p += aDir * k * (0.86 + 0.28 * h2); p.y -= aKin.y * e * e;
+              a = pow(q, 1.2) * (1.0 - aKin.z + aKin.z * (0.5 + 0.5 * sin(e * 30.0 + aInf.y * 50.0))) * (1.0 - lag * 3.6); sz = 1.0 + 0.7 * q - lag * 2.0; c = mix(c * vec3(1.0, 0.66, 0.42), c, smoothstep(0.0, 0.45, q)); } }
           vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; a *= uOn;
-          gl_PointSize = clamp(sz * 3.4 * uPx / max(1.0, -mv.z), 2.4, flash > 0.5 ? 120.0 : 15.0) * step(0.004, a); vC = c; vA = a; }`,
+          gl_PointSize = clamp(sz * 3.4 * uPx / max(1.0, -mv.z), big > 0.5 ? 9.0 : 2.2, big > 0.5 ? 84.0 : 15.0) * step(0.004, a); vC = c; vA = a; }`,
       fragmentShader: `varying vec3 vC; varying float vA; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - r), 1.6) + pow(max(0.0, 1.0 - r * 2.6), 2.0) * 1.2; gl_FragColor = vec4(vC * a * vA * 2.6, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` }));
     fw.frustumCulled = false; fw.renderOrder = 31; fw.visible = false; scene.add(fw);
+    UN.uFwPos.value.set(SH.x, SH.y + 14, SH.z);
   }
 
   // ---------- 雨、雪 ----------
@@ -569,8 +597,14 @@ function mount(el, city, opts) {
   const HOME = { look: [80, 0, -40], pos: [-1750, 2050, 2350], fov: 30 };
   rig.jump(HOME);
   let followD = 0;   // 跟拍時使用者最後停在的距離（轉場途中的距離不算），切回跟拍或鏡頭自動繞位時用這個
+  /* 街景鏡頭不穿牆：從主角往鏡頭的方向一路量過去，碰到房子就停在牆前（主角自己在屋裡時不管，免得鏡頭被吸到身上） */
+  const camClear = (t, dx, dy, dz, r) => {
+    if (!city.solid || city.solid(t.x, t.y, t.z, 0)) return r;
+    for (let s = 1.2; s <= r + 0.45; s += 0.4) if (city.solid(t.x + dx * s, t.y + dy * s, t.z + dz * s, 0.5)) return Math.max(3.2, s - 0.6);   // 牆就在身邊時停在 3.2 m（再近就什麼都看不到了；這時鏡頭在牆裡，那面牆從裡面看是透明的）
+    return r;
+  };
   function setMode(mname, o) {
-    o = o || {}; mode = mname;
+    o = o || {}; mode = mname; rig.set({ collide: mname === 'street' ? camClear : null });
     if (mname === 'city') { rig.unfollow(); rig.set({ minDist: 160, maxDist: 5400, minPolar: 0.08, maxPolar: 1.42 }); if (o.fly !== false) rig.flyTo(HOME, o.ms == null ? 1500 : o.ms); }
     else if (mname === 'follow') { rig.set({ minDist: 55, maxDist: 2800, minPolar: 0.12, maxPolar: 1.46 }); const p = rig.pose(), d = clamp(followD || p.dist, 150, 420); rig.follow(anchor, { lerp: 5, ms: o.ms == null ? 1300 : o.ms, fov: 34, offset: [Math.sin(p.azimuth) * Math.sin(0.92) * d, Math.cos(0.92) * d, Math.cos(p.azimuth) * Math.sin(0.92) * d] }); }
     else if (mname === 'street') { rig.set({ minDist: 5, maxDist: 40, minPolar: 1.02, maxPolar: 1.69 }); const p = rig.pose(), d = 11; rig.follow(anchor, { lerp: 6, heading: true, ms: o.ms == null ? 1400 : o.ms, fov: 62, offset: [Math.sin(p.azimuth) * Math.sin(1.5) * d, Math.cos(1.5) * d, Math.cos(p.azimuth) * Math.sin(1.5) * d] }); }
@@ -624,6 +658,7 @@ function mount(el, city, opts) {
     }
     if (mode === 'follow' && !rig.busy && pose.dist > 100) followD = pose.dist;
     applyShift(dt); camera.near = clamp(pose.dist * 0.04, 0.5, 70); camera.far = 9500; camera.updateProjectionMatrix();
+    UN.uNearFade.value.set(camera.near * 1.04, camera.near * 1.04 + clamp(camera.near * 0.9, 0.9, 12));
     sky.position.copy(camera.position);
     // 城市材質
     const lit = litAt(E.hour); UN.uLit.value.set(lit[0], lit[1], lit[2], lit[3]); UN.uGlow.value = lit[3]; UN.uNight.value = night; UN.uWet.value = cur.wet; UN.uSnow.value = cur.snowCover; UN.uWind.value = 0.25 + cur.wind * 0.9;
@@ -640,7 +675,17 @@ function mount(el, city, opts) {
     // 鐘與摩天輪跟著城市的時間
     const mm = E.hour * 60; hands.forEach((h) => { h.mn.rotation.z = -(mm % 60) / 60 * TAU; h.hr.rotation.z = -((mm / 60) % 12) / 12 * TAU; });
     if (wheel) { const a = -E.minutes / 20 * TAU; wheel.userData.spin.rotation.z = a; wheel.userData.cabs.forEach((c) => { c.cab.rotation.z = -a; }); }
-    if (fw) { const on = sstep(20.0, 20.012, E.hour) * sstep(20.262, 20.25, E.hour) * (1 - cur.rain * 0.9) * (1 - cur.fog * 0.7); fwU.uOn.value = on; fw.visible = on > 0.01; if (fw.visible) fwU.uT.value += dt; }
+    if (fw) {
+      FW.prev = Math.max(0, FW.prev - dt);
+      const sched = sstep(FW.h0, FW.h0 + 0.012, E.hour) * sstep(FW.h1 + 0.012, FW.h1, E.hour), on = Math.max(sched, Math.min(1, FW.prev / 1.5)) * (1 - cur.rain * 0.9) * (1 - cur.fog * 0.7);
+      fwU.uOn.value = on; fw.visible = on > 0.01; state.fireworks = on > 0.3; UN.uFwCol.value.setRGB(0, 0, 0);
+      if (fw.visible) {
+        const rate = sched > 0.5 && E.hour > FW.h1 - 0.05 ? 2 : 1, per = FW.per / rate; if (rate !== fwU.uRate.value) fwU.uRate.value = rate;   // 最後三分鐘：連發
+        fwU.uT.value += dt; let r = 0, g = 0, b = 0;
+        for (const sh of FW.shells) { const t = ((fwU.uT.value - sh.t0 / rate) % per + per) % per, e = t - FW.rise; if (e > 0 && e < 1.8) { const k = Math.exp(-e * 2.4) * Math.min(1, e * 14); r += (sh.c[0] * 0.6 + 0.4) * k; g += (sh.c[1] * 0.6 + 0.4) * k; b += (sh.c[2] * 0.6 + 0.4) * k; } }
+        UN.uFwCol.value.setRGB(r, g, b).multiplyScalar(on * 0.5 * (0.35 + 0.65 * night));
+      }
+    }
     // 雨雪
     const box = clamp(pose.dist * 1.1, 90, 1400); rainU.uBox.value = box; rainU.uCam.value.copy(tg); rainU.uCam.value.y = Math.max(0, tg.y) + box * 0.12; rainU.uTimeR.value += dt * (0.7 + 0.3 * Math.min(3, E.pace)); rainU.uAmt.value = layers.weather ? cur.rain : 0; rainU.uWindR.value = cur.wind;
     rainU.uCol.value.copy(cHor).lerp(new T.Color(1, 1, 1), 0.5); rain.visible = layers.weather && cur.rain > 0.02; snowU.uAmt.value = layers.weather ? cur.snow : 0; snow.visible = layers.weather && cur.snow > 0.02;
@@ -871,8 +916,10 @@ function mount(el, city, opts) {
       rig.follow(anchor, { lerp: st ? 6 : 5, heading: st, ms: ms == null ? 2600 : ms, fov: st ? 62 : 34, offset: [Math.sin(az) * Math.sin(ph) * d, Math.cos(ph) * d, Math.cos(az) * Math.sin(ph) * d] }); return true;
     },
     idleMs() { return rig.interacting ? 0 : performance.now() - touchAt; },
-    /* 飛去看一個地方：y＝看的高度（高樓看腰部，整棟才進得了畫面） */
-    flyTo(x, z, dist, ms, y) { const p = rig.pose(); setMode('free'); const d = dist || 320, ly = y || 0, ph = clamp(p.polar, 0.7, ly > 40 ? 1.25 : 1.05); return rig.flyTo({ look: [x, ly, z], pos: [x + Math.sin(p.azimuth) * Math.sin(ph) * d, ly + Math.cos(ph) * d, z + Math.cos(p.azimuth) * Math.sin(ph) * d], fov: 34 }, ms == null ? 1200 : ms); },
+    /* 飛去看一個地方：y＝看的高度（高樓看腰部，整棟才進得了畫面）；polar、az 不給就沿用現在的俯角與方位 */
+    flyTo(x, z, dist, ms, y, polar, az) { const p = rig.pose(); setMode('free'); const d = dist || 320, ly = y || 0, ph = polar != null ? polar : clamp(p.polar, 0.7, ly > 40 ? 1.25 : 1.05), th = az != null ? az : p.azimuth; return rig.flyTo({ look: [x, ly, z], pos: [x + Math.sin(th) * Math.sin(ph) * d, ly + Math.cos(ph) * d, z + Math.cos(th) * Math.sin(ph) * d], fov: polar != null ? 44 : 34 }, ms == null ? 1200 : ms); },
+    /* 煙火：fireworks(秒數) 現在就放一段（預演）；fireworks() 回傳 { on, h0, h1 }（時刻表） */
+    fireworks(sec) { if (sec && fw) FW.prev = Math.min(90, +sec); return { has: !!fw, on: !!state.fireworks, h0: FW.h0, h1: FW.h1 }; },
     project(x, y, z) { tv.set(x, y, z); const d = camera.position.distanceTo(tv), s = stage.toScreen(tv); s.dist = d; return s; },
     chars(list) {
       const seen = new Set();

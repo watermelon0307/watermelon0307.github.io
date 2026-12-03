@@ -329,11 +329,19 @@
     var hrs = p.h ? sim.fmt(p.h[0] * 60) + '–' + sim.fmt((p.h[1] % 24) * 60) : '全天', acts = TX.ACTS[p.k] || TX.ACTS._shop, tv = sim.travel(sim.party(c.p) && sim.party(c.p).node != null ? sim.party(c.p).node : p.door, id);
     pop('<h2>' + esc(p.n) + '<small>' + esc(p.en || TX.KIND[p.k] || '') + '</small></h2><div class="sub"><i>' + esc(city.def.name + ' · ' + p.district) + '</i><i>' + esc(TX.KIND[p.k] || '') + '</i><i class="' + (open ? 'ok' : 'no') + '">' + (open ? '開放中' : '已打烊') + ' ' + hrs + '</i><i>' + esc((TX.WX[w.k] || '') + ' · ' + (TX.WIND[w.windLv] || '')) + '</i><i>模擬人流：' + (cr > 0.66 ? '多' : cr > 0.33 ? '適中' : '少') + '</i>' + (p.c ? '<i>約 ' + city.def.currency + p.c + '</i>' : '') + '</div>' +
       (p.desc ? '<p>' + esc(p.desc) + '</p>' : '') + '<div class="wd-h" style="margin-top:12px">可以做的事</div><div class="wd-chips">' + acts.map(function (a) { return '<span>' + esc(a) + '</span>'; }).join('') + '</div>' +
-      (here.length ? '<div class="wd-here">目前停留：' + here.map(function (x) { return '<span class="av">' + face(x) + '</span>'; }).join('') + esc(here.map(function (x) { return x.name; }).join('、')) + '</div>' : '') +
+      (here.length ? '<div class="wd-here">目前停留：' + here.map(function (x) { return '<span class="av">' + face(x) + '</span>'; }).join('') + esc(here.map(function (x) { return x.name; }).join('、')) + '</div>' : '') + fwRow(id) +
       '<div class="wd-btns"><button class="wd-btn" data-fly type="button">' + ico('pin') + '看這裡</button>' + (p.k === 'metro' || p.k === 'pier' ? '' : '<button class="wd-btn pri" data-go type="button"' + (c.at === id ? ' disabled' : '') + '>讓' + esc(c.name) + '去' + (tv.min < 200 ? '（約 ' + Math.round(tv.min) + ' 分）' : '') + '</button>') + '</div>', {}, function (b) {
-      if (b.hasAttribute('data-fly')) { closePop(); ui.mode = 'free'; syncCtl(); V.flyTo(p.pos[0], p.pos[1], Math.max(180, Math.min(1000, p.top * 2.7)), null, p.top > 60 ? Math.min(p.top * 0.45, 190) : 0); }
+      if (b.hasAttribute('data-fw')) { closePop(); ui.mode = 'free'; syncCtl(); if (!V.fireworks().on) V.fireworks(45); var sh = city.show, tp = city.poi.themepark.pos; V.flyTo(sh.x, sh.z, 300, null, 66, 1.43, Math.atan2(tp[0] - sh.x, tp[1] - sh.z)); }   // 鏡頭飛到圓環廣場那一側、壓低抬頭看城堡上空；還沒到八點就先放 45 秒
+      else if (b.hasAttribute('data-fly')) { closePop(); ui.mode = 'free'; syncCtl(); V.flyTo(p.pos[0], p.pos[1], Math.max(180, Math.min(1000, p.top * 2.7)), null, p.top > 60 ? Math.min(p.top * 0.45, 190) : 0); }
       else if (b.hasAttribute('data-go')) { closePop(); exitReplay(); sim.sendTo(c.id, id); toast('已經告訴' + c.name + '了，' + (sim.party(c.p).mode === 'act' ? '手上的事做完就會過去' : '馬上出發')); }
     });
+  }
+
+  /* 樂園的煙火：地點卡上寫今晚幾點放、還有多久；天黑之後可以先看一段（還沒到八點也能看） */
+  function fwRow(id) {
+    if (id !== 'themepark' || !city.show || !V.fireworks) return ''; var f = V.fireworks(), m = ((S.t % 1440) + 1440) % 1440, a = f.h0 * 60, b = f.h1 * 60, w = wxNow(), dark = V.state && V.state.night > 0.5;
+    var st = f.on ? '正在施放' : w.rain > 0.5 ? '今晚下雨，停放' : m < a ? '還有 ' + (a - m >= 60 ? Math.floor((a - m) / 60) + ' 小時 ' : '') + Math.round((a - m) % 60) + ' 分' : m < b ? '正在施放' : '今晚放完了，明晚再來';
+    return '<div class="wd-fw"><b>煙火</b><span>每晚 ' + sim.fmt(a) + '–' + sim.fmt(b) + '，從雲雀堡後面升空　·　' + st + '</span>' + (dark || f.on ? '<button class="wd-btn" data-fw type="button">' + (f.on ? '去看煙火' : '先看一段') + '</button>' : '<i>天黑以後可以先看一段</i>') + '</div>';
   }
 
   // ---------- 點餐（可以接手） ----------
