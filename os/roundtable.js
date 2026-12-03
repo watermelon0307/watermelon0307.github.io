@@ -286,7 +286,8 @@
   // ---------- 底部分頁 ----------
   function tabbar(cur) {
     var act = activeMeeting();
-    var T = [['lobby', '大廳', 'LOBBY'], ['room', '會議室', 'ROOM'], ['records', '紀錄', 'RECORDS'], ['saved', '收藏', 'SAVED']];
+    // 辯論社併進圓桌會議：第五個分頁，點了走進 Debate.html（返回鍵回到這裡）
+    var T = [['lobby', '大廳', 'LOBBY'], ['room', '會議室', 'ROOM'], ['records', '紀錄', 'RECORDS'], ['saved', '收藏', 'SAVED'], ['debate', '辯論社', 'DEBATE']];
     return '<nav class="rt-tabs" aria-label="圓桌分頁">' + T.map(function (t) {
       return '<button type="button" data-a="tab" data-v="' + t[0] + '"' + (cur === t[0] ? ' aria-current="page"' : '') + '><b>' + t[1] + '</b><small>' + t[2] + '</small>' + (t[0] === 'room' && act ? '<i class="rt-tab-live" aria-label="有進行中的會議"></i>' : '') + '</button>';
     }).join('') + '</nav>';
@@ -765,7 +766,7 @@
         closeSheet(); if (RT.Room && RT.Room.hidden) RT.Room.hidden(true);
         if (W && W.go) W.go(a === 'go-ai' ? 'AI.html' : 'Create.html', b); return;
       case 'demo-info': demoSheet(); return;
-      case 'tab': closeSheet(); if (v === 'room') { var act = activeMeeting(); if (act) { unlockAudio(); RT.Room.open(act); } else go('roomEmpty'); } else go(v); return;
+      case 'tab': closeSheet(); if (v === 'debate') { if (W && W.go) W.go('Debate.html'); else location.href = 'Debate.html'; return; } if (v === 'room') { var act = activeMeeting(); if (act) { unlockAudio(); RT.Room.open(act); } else go('roomEmpty'); } else go(v); return;
       case 'tab-lobby': go('lobby'); return;
       case 'tab-records': go('records'); return;
       case 'new': closeSheet(); startDraft(); return;

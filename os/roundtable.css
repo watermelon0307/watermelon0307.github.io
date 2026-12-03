@@ -89,7 +89,7 @@
 .rt-av.youav > i { color: var(--rt-text-secondary); font-size: .9em; }
 
 /* ---------- 底部分頁 ---------- */
-.rt-tabs { position: absolute; left: 16px; right: 16px; bottom: 22px; z-index: 20; height: 62px; display: grid; grid-template-columns: repeat(4, 1fr); border-radius: 22px;
+.rt-tabs { position: absolute; left: 16px; right: 16px; bottom: 22px; z-index: 20; height: 62px; display: grid; grid-template-columns: repeat(5, 1fr); border-radius: 22px;
   background: rgba(21, 29, 41, .74); -webkit-backdrop-filter: blur(24px) saturate(140%); backdrop-filter: blur(24px) saturate(140%);
   box-shadow: inset 0 0 0 1px var(--rt-glass-border), inset 0 1px 0 rgba(255, 255, 255, .05), 0 22px 44px -20px rgba(0, 0, 0, .9); }
 .rt-tabs button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--rt-text-muted); transition: color var(--rt-fast); }

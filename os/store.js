@@ -954,7 +954,7 @@
   var ret = null; try { ret = JSON.parse(sessionStorage.getItem('warmth.store.return') || 'null'); sessionStorage.removeItem('warmth.store.return'); } catch (e) { ret = null; }
   loadName();
   var itemHash = /item=([\w-]+)/.exec(location.hash || '');
-  if (/wallet/.test(location.hash)) { var tt = root.querySelector('.st-tt'); if (tt) tt.innerHTML = '<small>WARMTH WALLET</small><b>虹幣錢包</b>'; }
+  // 商城和虹幣錢包合成一個「錢包」App（會員、素材、錢包、我的四個分頁），標題不再跟著分頁換
   setTab(itemHash ? 'shop' : /topup|wallet/.test(location.hash) || ret ? 'topup' : 'member');
   if (itemHash && item(itemHash[1])) setTimeout(function () { openItem(itemHash[1]); }, 250);
   if (ret && OF && OF.signedIn) {

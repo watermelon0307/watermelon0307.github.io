@@ -172,7 +172,7 @@
     scene: () => 'lobby',
     html() {
       const d = new Date(), daily = DC.topics.daily(d), S = DC.S, idx = DC.store.index();
-      let h = DC.top({ act: 'exit', back: '主畫面', right: '<button type="button" class="dc-ic" data-a="mute" aria-label="' + (DC.prefs.mute ? '取消靜音' : '靜音') + '">' + I(DC.prefs.mute ? 'mute' : 'sound') + '</button>' });
+      let h = DC.top({ act: 'exit', back: '圓桌會議', right: '<button type="button" class="dc-ic" data-a="mute" aria-label="' + (DC.prefs.mute ? '取消靜音' : '靜音') + '">' + I(DC.prefs.mute ? 'mute' : 'sound') + '</button>' });
       h += '<main class="dc-scroll lob">';
       h += '<div class="lob-arch" aria-hidden="true"><svg viewBox="0 0 200 260"><path d="M20 260V100a80 80 0 0 1 160 0v160"/><path d="M44 260V104a56 56 0 0 1 112 0v156"/><path d="M100 48v212M44 150h112M44 200h112"/><circle cx="100" cy="100" r="9"/></svg></div>';
       h += '<div class="lob-mast"><small>THE WARMTH SOCIETY · EST. MMXXVI</small><h1><span>Debate</span><span>Club.</span></h1><p><b>辯論社</b>讓不同的觀點，在規則裡相遇。</p></div>';

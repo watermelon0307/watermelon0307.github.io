@@ -29,7 +29,7 @@
     'lang.sub':           { 'zh-Hant': '介面語言（接進多語的畫面會跟著切換）', 'zh-Hans': '界面语言（接入多语的画面会跟着切换）', ja: '表示言語（対応画面のみ切り替わります）', ko: '표시 언어 (지원 화면만 전환됩니다)', en: 'Interface language (localized screens follow)' },
     'account':            { 'zh-Hant': '帳號', 'zh-Hans': '账号', ja: 'アカウント', ko: '계정', en: 'Account' },
     'set.store':          { 'zh-Hant': '會員與充值', 'zh-Hans': '会员与充值', ja: 'メンバーシップとチャージ', ko: '멤버십과 충전', en: 'Membership & Top-up' },
-    'set.store.sub':      { 'zh-Hant': '餘溫商城：今天的對話額度、會員卡、虹幣、素材', 'zh-Hans': '余温商城：今天的对话额度、会员卡、虹币、素材', ja: 'WARMTH STORE：今日の会話枠・会員カード・虹コイン・素材', ko: 'WARMTH STORE: 오늘의 대화 한도, 멤버십 카드, 무지개 코인, 소재', en: 'WARMTH Store: today\'s chat quota, member card, coins and assets' },
+    'set.store.sub':      { 'zh-Hant': '錢包：今天的對話額度、會員卡、虹幣、素材', 'zh-Hans': '钱包：今天的对话额度、会员卡、虹币、素材', ja: 'ウォレット：今日の会話枠・会員カード・虹コイン・素材', ko: '지갑: 오늘의 대화 한도, 멤버십 카드, 무지개 코인, 소재', en: 'Wallet: today\'s chat quota, member card, coins and assets' },
     'set.length':         { 'zh-Hant': '聊天長度', 'zh-Hans': '聊天长度', ja: '返信の長さ', ko: '답장 길이', en: 'Reply Length' },
     'set.length.sub':     { 'zh-Hant': '每句回覆的長度與虹幣價格；額度用完後怎麼扣', 'zh-Hans': '每句回复的长度与虹币价格；额度用完后怎么扣', ja: '返信の長さとコイン料金、無料枠を使い切った後の扱い', ko: '답장 길이와 코인 가격, 무료 한도 소진 후 차감 방식', en: 'Length and coin price of each reply, and what happens after the free quota' },
     'set.notice':         { 'zh-Hant': '公告與更新', 'zh-Hans': '公告与更新', ja: 'お知らせとアップデート', ko: '공지 및 업데이트', en: 'News & Updates' },

@@ -201,8 +201,11 @@
     { v: 'stars', n: '03', en: 'Memory Constellation', zh: '記憶星圖', g: '<circle cx="5" cy="7" r="1.4"/><circle cx="17" cy="5" r="1.4"/><circle cx="12" cy="13" r="1.8"/><circle cx="19" cy="17" r="1.2"/><circle cx="6" cy="18" r="1.2"/><path d="M6.2 8l4.6 4M16 6.2l-3.2 5.3M13.5 14l4.4 2.4M10.6 14.2L7 17"/>' },
     { v: 'time', n: '04', en: 'Fragments of Time', zh: '時光切片', g: '<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M3 9h18M3 15h18M7 5v4M12 5v4M17 5v4M7 15v4M12 15v4M17 15v4"/>' },
     { v: 'notes', n: '05', en: 'Observation Notes', zh: '觀察手記', g: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h5"/>' },
-    { v: 'control', n: '06', en: 'Memory Control', zh: '記憶管理', g: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>' }
+    { v: 'control', n: '06', en: 'Memory Control', zh: '記憶管理', g: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>' },
+    // 心象美術館併進記憶館：第七座展廳，走進去是 Gallery.html（同一位角色）
+    { v: 'art', n: '07', en: 'Inner Gallery', zh: '心象美術館', g: '<path d="M12 3l1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6z"/><path d="M18.5 15.5l.7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7z"/>' }
   ];
+  function toGallery() { try { sessionStorage.setItem('warmth.gallery.char', S.cid); } catch (e) { /* 略過 */ } window.WOS.go('Gallery.html'); }
   function tabs() {
     return '<nav class="mm-tabs" aria-label="記憶館分區">' + HALLS.map(function (h) {
       return '<button class="mm-chip' + (S.view === h.v ? ' on' : '') + '" data-m="go" data-v="' + h.v + '">' + h.n + ' ' + esc(h.zh) + '</button>';
@@ -220,13 +223,13 @@
       '<p class="mm-hint" id="mhint">滑動旋轉 · 點展品展開 · 雙指進入星圖</p>' +
       '<div class="mm-coremeta"><p class="mm-kick">VOL. 01 — ' + esc(S.ch ? S.ch.name : '') + '</p><h1 class="mm-h1">Memory <i>Archive</i></h1>' +
       '<p class="mm-count"><b>' + n + '</b> 段記憶 · 相識 <b>' + days + '</b> 天' + (S.pending.length ? ' · <b>' + S.pending.length + '</b> 段等你同意' : '') + '</p></div></section>';
-    h += '<div class="mm-secthead"><h2>Six Halls</h2><small>六座展廳</small></div><div class="mm-halls">';
+    h += '<div class="mm-secthead"><h2>Seven Halls</h2><small>七座展廳</small></div><div class="mm-halls">';
     var metas = {
       gallery: n + ' 件展品', eyes: '11 項觀察', stars: n + ' 顆星', time: timeCount() + ' 個切片',
-      notes: (S.unresolved.length + S.rules.length + whyCount()) + ' 則手記', control: '5 項權限'
+      notes: (S.unresolved.length + S.rules.length + whyCount()) + ' 則手記', control: '5 項權限', art: 'TA 此刻的心象，畫成一座展廳'
     };
     HALLS.forEach(function (x, i) {
-      h += '<button class="mm-hall' + (i === 5 ? '' : '') + '" data-m="go" data-v="' + x.v + '"><svg class="g" viewBox="0 0 24 24">' + x.g + '</svg><span class="n">' + x.n + '</span><span class="en">' + esc(x.en) + '</span><span class="zh">' + esc(x.zh) + '</span><span class="meta">' + esc(metas[x.v]) + '</span></button>';
+      h += '<button class="mm-hall' + (x.v === 'art' ? ' wide' : '') + '" data-m="go" data-v="' + x.v + '"><svg class="g" viewBox="0 0 24 24">' + x.g + '</svg><span class="n">' + x.n + '</span><span class="en">' + esc(x.en) + '</span><span class="zh">' + esc(x.zh) + '</span><span class="meta">' + esc(metas[x.v]) + '</span></button>';
     });
     h += '</div>';
     if (S.pending.length) {
@@ -690,7 +693,7 @@
       case 'next': step(1); return;
       case 'who': pickChar(); return;
       case 'pick-char': closeSheet(); setChar(S.chars.filter(function (c) { return c.id === id; })[0]); return;
-      case 'go': if (S.view === 'core') S.back = ['core']; go(v, false); return;
+      case 'go': if (v === 'art') { toGallery(); return; } if (S.view === 'core') S.back = ['core']; go(v, false); return;
       case 'go-control': closeSheet(); go('control'); return;
       case 'filter': S.filter = v; render(); return;
       case 'mat': S.mat = S.mat === v ? null : v; render(); return;

@@ -98,7 +98,7 @@
     { id: 'rpg-coop', category: 'rpg', name: '合作劇情', en: 'Co-op story', status: 'planned',
       blurb: '大家共享資源、一起做決定，把故事推到結局。', hint: '排在第三階段。' },
     // ── 經營競爭 ──
-    { id: 'tycoon', category: 'economy', name: '大富翁類棋盤', en: 'Property board', status: 'prototype', href: 'Tycoon.html',
+    { id: 'tycoon', category: 'economy', name: '餘溫大富翁', en: 'Property board', status: 'prototype', href: 'Tycoon.html',
       seats: [2, 6], minutes: [30, 90],
       blurb: '餘溫大富翁：薔薇夜宴、深海夢遊、新霓市三張世界地圖。現在是早期原型。',
       hint: '原型在自己的頁面裡玩；規則與 3D 微縮棋盤正在用新引擎重做。' },
