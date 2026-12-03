@@ -1271,13 +1271,13 @@
     const ctl = D3.ctl, host = D3.host;
     Object.assign(D3, { ctl: null, host: null, sid: null, ready: false, prog: 0, view: '', key: '', hold: false });
     if (ctl) try { ctl.dispose(); } catch (e) { /* 略過 */ }
-    const box = host && host.parentNode;
     if (host) host.remove();
-    if (box) {
+    // 頁面可能剛重畫過（新的舞台已經帶著 d3 的 class），所以畫面上所有 3D 的痕跡都要清掉，2D 人物才會回來
+    $$('.stage.d3, #d3-slot').forEach((box) => {
       box.classList.remove('d3', 'd3-on', 'd3-wait', 'on');
       $$('.d3-load, .d3-cam, .d3-tag', box).forEach((x) => x.remove());
       if (box.id === 'd3-slot') box.remove();
-    }
+    });
   }
   // 離開頁面：辯論場 → 評審席 → 裁決這條路上留著（只停止算圖），其他就釋放
   function d3Leave(to) {

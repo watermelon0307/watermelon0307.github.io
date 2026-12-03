@@ -1093,12 +1093,13 @@ function mount(host, opts) {
     const head = P.head;
     if (kind === 'spk') {
       const age = calm ? 0 : clamp((t - pushStart) / 22, 0, 1), host = P.key === 'host';
-      const dist = lerp(host ? 3.6 : 2.9, host ? 2.9 : 2.15, ease(age));
+      const dist = lerp(host ? 3.9 : 2.9, host ? 3.5 : 2.15, ease(age));
       const side = new T.Vector3(P.f.z, 0, -P.f.x);                    // 往舞台中線那側偏一點，背景才有縱深
       const toC = Math.sign(side.x * -P.base.x + side.z * (-2.0 - P.base.z)) || 1;
-      const pos = head.clone().addScaledVector(P.f, dist).addScaledVector(side, toC * (host ? 0 : 0.55)).add(new T.Vector3(0, host ? 0.22 : 0.18, 0));
-      const look = head.clone().add(new T.Vector3(0, -0.06, 0)).addScaledVector(side, toC * (host ? 0 : 0.12));
-      return { pos, look, fov: host ? 34 : 33 };
+      // 主持人：畫面上半是看板（段名、辯題），下半是主持人與講台，看板不會被切掉一半
+      const pos = head.clone().addScaledVector(P.f, dist).addScaledVector(side, toC * (host ? 0 : 0.55)).add(new T.Vector3(0, host ? 0.36 : 0.18, 0));
+      const look = head.clone().add(new T.Vector3(0, host ? 0.45 : -0.06, 0)).addScaledVector(side, toC * (host ? 0 : 0.12));
+      return { pos, look, fov: host ? 38 : 33 };
     }
     if (kind === 'ots') {                                               // 正反拍：從 b 身後略高、偏觀眾那側，用長焦看 a（b 與隊友都在畫面下緣之外，畫面乾淨）
       const Bp = byKey(b); if (!Bp) return shotFor('spk:' + a, t);
@@ -1190,8 +1191,11 @@ function mount(host, opts) {
     const L = layout();
     let best = null, bd = Infinity;
     L.people.forEach((p) => { if (!p.visible) return; const dd = Math.hypot(p.x - lx, p.y - ly), lim = Math.max(26, p.r * 1.5); if (dd < lim && dd < bd) { bd = dd; best = p; } });
-    if (best) { const P = byKey(best.key); if (opts.onPick) opts.onPick({ key: P.key, name: P.name, role: P.role, side: P.side, x: best.x, y: best.y - best.r - 6, you: P.you }); return; }
+    // 點在頭像圓裡面＝選人；只是點在頭像附近（放寬的範圍）而底下是看板，就當作點看板
+    const pickP = () => { const P = byKey(best.key); if (opts.onPick) opts.onPick({ key: P.key, name: P.name, role: P.role, side: P.side, x: best.x, y: best.y - best.r - 6, you: P.you }); };
+    if (best && bd <= best.r) { pickP(); return; }
     if (boardMesh && stage.pick(e.x, e.y, [boardMesh])) { if (opts.onBoard) opts.onBoard(); return; }
+    if (best) { pickP(); return; }
     if (opts.onPick) opts.onPick(null);
   });
   function layout() {

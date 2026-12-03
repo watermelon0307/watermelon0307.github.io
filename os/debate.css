@@ -707,7 +707,7 @@ h1.dc-hero, .dc-hero { padding-top: 16px; }
 .d3-flow .fl-t b { display: flex; align-items: center; font-size: 14px; font-weight: 600; }
 .d3-flow .fl-t b .dc-mk { margin: 0 6px 0 0; }
 .d3-flow .fl-t small { font-size: 10.5px; letter-spacing: .06em; color: var(--dc-text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.d3-flow em { flex: none; font-style: normal; font-size: 11px; color: var(--dc-text2); }
+.d3-flow em { flex: none; font-style: normal; font-size: 11px; white-space: nowrap; color: var(--dc-text2); }
 .d3-flow li.done { opacity: .5; }
 .d3-flow li.cur .fl-t b, .d3-flow li.cur em { color: var(--dc-accent); }
 .d3-flow li.cur > div, .d3-flow li.cur > button { box-shadow: inset 2px 0 0 var(--dc-accent); }
