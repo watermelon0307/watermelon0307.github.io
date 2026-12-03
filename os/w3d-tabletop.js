@@ -694,7 +694,8 @@ TT.diceTray = (o) => {
   const felt = shadowed(new T.Mesh(new T.PlaneGeometry(W + 0.004, D + 0.004), M.felt({ color: o.color || '#3a1420', repeat: [W * 9, D * 9] })), false, true); felt.rotation.x = -PI / 2; felt.position.y = FLOOR; felt.name = 'tt:diceTray:felt'; g.add(felt);
   const rs = G.shape.roundRect(W + 0.07, D + 0.07, 0.05); rs.holes.push(new T.Path(G.shape.roundRect(W, D, 0.022).getPoints(8).reverse()));
   const rim = shadowed(new T.Mesh(G.boxUV(G.bevel(rs, WALL, 0.01, { curve: 10 }), 1), M[o.rim || 'walnut']({ repeat: [1.6, 1.6] }))); rim.rotation.x = -PI / 2; rim.position.y = WALL / 2; g.add(rim);
-  const bot = shadowed(new T.Mesh(new T.BoxGeometry(W + 0.06, 0.004, D + 0.06), M[o.rim || 'walnut']({})), false, true); bot.position.y = 0.002; g.add(bot);
+  // 底板跟外框同心的圓角（原本是方塊，四個角會從大圓角外框底下露出來，淺色桌面上很明顯）
+  const bot = shadowed(new T.Mesh(G.boxUV(G.bevel(G.shape.roundRect(W + 0.06, D + 0.06, 0.045), 0.004, 0, { curve: 10 }), 1), M[o.rim || 'walnut']({})), false, true); bot.rotation.x = -PI / 2; bot.position.y = 0.002; g.add(bot);
   // 骰子跟著物理世界走（世界座標），但要掛在骰盤底下，骰盤被移除／釋放時才會一起走：
   // 中間隔一個「抵銷骰盤自己位置」的群組，裡面的東西就等於直接放在世界座標
   const world = new T.Group(); world.name = 'tt:diceTray:world'; world.matrixAutoUpdate = false; g.add(world);
@@ -706,8 +707,8 @@ TT.diceTray = (o) => {
       P = await W3D.physics({ gravity: [0, -9.81, 0] });
       g.updateWorldMatrix(true, false);
       const c = g.localToWorld(new T.Vector3(0, FLOOR, 0));
-      P.addGround({ y: c.y, size: 6, friction: 0.8, restitution: 0.2 });
-      P.addWalls({ width: W, depth: D, height: 1.2, y: c.y, center: [c.x, c.y, c.z], restitution: 0.35, roof: true });
+      P.addGround({ y: c.y, size: 6, center: [c.x, c.z], friction: 0.8, restitution: 0.2 });
+      P.addWalls({ width: W, depth: D, height: 1.2, y: c.y, center: [c.x, c.z], restitution: 0.35, roof: true });   // center 是 [x, z]
     }
     while (dice.length < n) {
       const d = W3D.dice.mesh(dopt), s = W3D.fx.contactShadow(dopt.size * 2.2, { opacity: 0.4 });
