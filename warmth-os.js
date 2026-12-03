@@ -108,7 +108,7 @@
     if (dreamFront) { stuckT = setTimeout(stuck, 5000); return; }   // 開場還在播：播完再看
     const homeLate = booted && !!wins[0];   // 遮罩的保險（9 秒）已經拿掉了，但主畫面其實沒畫出來
     if (!html.classList.contains("wos-boot") && !splash && !homeLate) return;
-    if (document.getElementById("wos-stuck") || !document.body) return;
+    if (document.getElementById("wos-stuck") || document.getElementById("ywlock") || !document.body) return;   // ywlock：另一個分頁開著（yw-lock.js 自己會說明）
     let why = "還在準備畫面";
     try {
       if (!booted) why = document.getElementById("root")?.children.length ? "餘溫的主程式還在啟動" : "餘溫的主程式還沒開始執行";
