@@ -98,7 +98,7 @@
   };
 
   // ---------- 偏好 ----------
-  const PREF_DEF = { music: true, vol: 0.42, track: 'auto', chime: true, tts: false, subs: true, motion: 'auto', textOnly: false, mute: false, speed: 1 };
+  const PREF_DEF = { music: true, vol: 0.42, track: 'auto', chime: true, tts: false, subs: true, motion: 'auto', textOnly: false, mute: false, speed: 1, d3: true, d3cam: 'auto' };
   DC.prefs = Object.assign({}, PREF_DEF, read(KEY.prefs, {}) || {});
   DC.setPref = function (k, v) { DC.prefs[k] = v; write(KEY.prefs, DC.prefs); DC.applyPrefs(); };
   const SYS_REDUCE = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)'); } catch (e) { return null; } })();
