@@ -946,6 +946,7 @@ html.calm .tbrand .tb-line, html.calm .tbrand .tb-tag span { filter: none !impor
      ?demo＝看原型完整的流程（本機示範登入、AI 連結與桌面）；?settings＝打開開場設定；?next＝進入後回到哪一頁（只接受站內路徑）。 -->
 <script src="../yowen-auth-config.js"></script>
 <script src="../vendor/supabase-js.2.119.2.js"></script>
+<script src="../yowen-login.js"></script>
 <script src="../yw-hans.js"></script>
 <style>
 html.official #desktop { visibility: hidden !important; }
@@ -955,6 +956,13 @@ html.official #welcomeChips, html.official #loginCard .steps li + li { display: 
 html.official.handing #welcome { visibility: hidden !important; }
 #handoffVeil { position: fixed; inset: 0; z-index: 9999; background: #010208; opacity: 0; pointer-events: none; transition: opacity .6s cubic-bezier(.4, 0, .2, 1); }
 #handoffVeil.on { opacity: 1; pointer-events: auto; }
+/* 手機號／微信／QQ（後端：supabase/functions/auth） */
+.qr-pane .same-dev { display: block; width: 100%; margin: 10px 0 2px; height: 42px; border: 0; border-radius: 21px; font: 500 13.5px/1 var(--sans); letter-spacing: .1em; color: var(--crystal); background: rgba(var(--c-azglow), .12); box-shadow: inset 0 0 0 1px rgba(var(--c-azglow), .34); cursor: pointer; touch-action: manipulation; }
+.qr-pane .same-dev[hidden] { display: none; }
+.qr-pane .same-dev:active { transform: scale(.985); }
+html.official .qr-badge { display: none !important; }
+#smsCaptcha { display: flex; justify-content: center; margin: 4px 0 8px; min-height: 0; }
+#loginNote { position: fixed; left: 50%; top: max(18px, env(safe-area-inset-top)); z-index: 9998; transform: translateX(-50%); max-width: min(92vw, 420px); padding: 11px 18px; border-radius: 16px; font: 400 13px/1.6 var(--sans); letter-spacing: .04em; color: #EAF0FF; background: rgba(10, 16, 34, .94); box-shadow: inset 0 0 0 1px rgba(160, 190, 255, .28), 0 18px 40px rgba(0, 0, 0, .5); }
 </style>
 <script>
 (function () {
@@ -982,12 +990,21 @@ html.official.handing #welcome { visibility: hidden !important; }
     if (!sb) throw new Error('登入服務沒有載入，請檢查網路後重新整理。');
     return sb;
   }
+  // 手機號／微信／QQ 的帳號在 Supabase 裡用一個內部信箱（不給人看）：顯示它的名字（+86 138****0000、微信暱稱）
+  var YL = window.YowenLogin || null, VIA = { phone: '手機號', wechat: '微信', qq: 'QQ' };
+  function via(u) { var m = (u && (u.app_metadata || {}).warmth_via) || ''; return VIA[m] ? m : 'email'; }
+  function label(u) {
+    var e = (u && u.email) || '';
+    if (!YL || !YL.isInternalEmail(e)) return e;
+    var md = u.user_metadata || {}, m = via(u);
+    return String(md.warmth_label || md.nick || md.name || '') || (VIA[m] || '') + '帳號';
+  }
   function stored() { try { var v = JSON.parse(ls.getItem(SB_KEY) || 'null'); v = v && v.currentSession ? v.currentSession : v; return v && v.user && v.refresh_token ? v : null; } catch (e) { return null; } }
   // 開場的登入狀態跟著正式帳號：登入了就是「歡迎回來」，登出了就回到登入
   (function () {
     var v = stored(), cur = null; try { cur = JSON.parse(ls.getItem('warmth.session') || 'null'); } catch (e) {}
     try {
-      if (v) { if (!cur || cur.email !== (v.user.email || '')) ls.setItem('warmth.session', JSON.stringify({ method: 'email', email: v.user.email || '', token: 'supabase', isNew: false, user: null, at: Date.now() })); }
+      if (v) { var who = label(v.user); if (!cur || cur.email !== who) ls.setItem('warmth.session', JSON.stringify({ method: via(v.user), email: who, token: 'supabase', isNew: false, user: null, at: Date.now() })); }
       else if (cur) ls.removeItem('warmth.session');
     } catch (e) {}
   })();
@@ -1001,12 +1018,29 @@ html.official.handing #welcome { visibility: hidden !important; }
   }
   window.WARMTH_AUTH = {
     sendCode: async function (kind, target) {
-      if (kind !== 'email') throw new Error('手機簡訊登入還沒開放，請先用郵箱登入。');
+      if (kind === 'phone') {
+        if (!YL) throw new Error('手機登入元件沒有載入，請重新整理。');
+        var inf = await YL.info();
+        if (!inf.ok) throw new Error('連不上登入服務，請檢查網路後再試。');
+        if (!inf.ready || !inf.phone.regions.length) throw new Error('手機簡訊登入還沒開通，請先用郵箱登入。');
+        var cap = '';
+        if (inf.captcha) { cap = capCtl ? capCtl.token() : ''; if (!cap) throw new Error('請先完成上面的人機驗證。'); }
+        var d;
+        try { d = await YL.phoneSend(target, cap); } finally { if (capCtl) capCtl.reset(); }
+        if (d.to) setTimeout(function () { var el = document.getElementById('sentTo'); if (el) el.textContent = d.to; }, 0);   // 顯示後端遮好的號碼（+86 138****0000）
+        return { ok: true, cooldown: d.cooldown || 60 };
+      }
+      if (kind !== 'email') throw new Error('不支援的登入方式。');
       var r = await client().auth.signInWithOtp({ email: target, options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname + '?next=' + encodeURIComponent(NEXT) } });
       if (r.error) throw tr(r.error);
       return { ok: true, cooldown: 60 };
     },
     verify: async function (kind, target, code) {
+      if (kind === 'phone') {
+        var d = await YL.phoneVerify(target, code);
+        await YL.finish(client(), d.token_hash);
+        return { ok: true, isNew: !!d.isNew, token: 'supabase', user: d.user && d.user.name ? { name: d.user.name } : null };
+      }
       var r = await client().auth.verifyOtp({ email: target, token: code, type: 'email' });
       if (r.error) throw tr(r.error);
       var u = r.data && (r.data.user || (r.data.session && r.data.session.user));
@@ -1014,9 +1048,49 @@ html.official.handing #welcome { visibility: hidden !important; }
       var md = u.user_metadata || {}, nick = md.nick || md.name || '';
       return { ok: true, isNew: Date.now() - Date.parse(u.created_at || 0) < 15 * 60000, token: 'supabase', user: nick ? { name: nick } : null };
     },
-    qrcode: async function (kind) { throw new Error((kind === 'wechat' ? '微信' : 'QQ') + '登入還沒開放'); },
-    check: async function () { return { status: 'pending' }; }
+    // 微信／QQ：後端開一張 ticket。電腦上顯示 QR Code（手機掃了之後要在手機上按「確認登入」）；
+    // 同一台裝置按下面的按鈕直接跳去授權，回來時網址帶一次性憑證（resume）。
+    qrcode: async function (kind) {
+      var name = VIA[kind] || kind;
+      sameBtn(kind, '');
+      try {
+        if (!YL) throw new Error('登入元件沒有載入');
+        var inf = await YL.info();
+        if (!inf.ok) throw new Error('連不上登入服務');
+        if (!inf.ready || !inf[kind] || !inf[kind].on) throw new Error(name + '登入還沒開通');
+        var d = await YL.oauthStart(kind, location.origin + location.pathname + '?next=' + encodeURIComponent(NEXT));
+        sameBtn(kind, d.url);
+        if (!d.qrcode_content) throw new Error('按下面的按鈕用' + name + '登入');   // 這種接法沒有自己的 QR Code（例如只有微信網站應用）：用跳轉的
+        qrErr[kind] = null;
+        return { ok: true, ticket: d.ticket, qrcode_content: d.qrcode_content, expiresIn: d.expiresIn || 300 };
+      } catch (e) { qrErr[kind] = String((e && e.message) || name + '登入暫時不能用'); throw e; }
+    },
+    check: async function (kind, ticket) {
+      var d = await YL.oauthCheck(ticket);
+      if (d.status !== 'success') return { status: d.status };
+      await YL.finish(client(), d.token_hash);
+      YL.clearPending();
+      return { status: 'success', ok: true, isNew: !!d.isNew, token: 'supabase', user: d.user && d.user.name ? { name: d.user.name } : null };
+    }
   };
+  var qrErr = {}, capCtl = null, sameUrl = {};
+  function sameBtn(kind, url) {
+    sameUrl[kind] = url || '';
+    var b = document.querySelector('.qr-pane[data-qr="' + kind + '"] .same-dev'); if (b) b.hidden = !url;
+  }
+  function note(msg) {
+    var show = function () { var n = document.getElementById('loginNote') || document.createElement('div'); n.id = 'loginNote'; n.setAttribute('role', 'alert'); n.textContent = msg; document.body.appendChild(n); setTimeout(function () { n.remove(); }, 9000); };
+    if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
+  }
+  // 從微信／QQ 跳回來（網址是 …#warmth_login=<一次性憑證>）：把登入做完，重新整理後就是「歡迎回來」
+  if (YL && /(?:^#|&)warmth_login=/.test(location.hash || '')) {
+    try {
+      YL.resume(client()).then(function (r) {
+        if (r && r.ok && !r.linked) { location.replace(location.pathname + '?next=' + encodeURIComponent(NEXT)); return; }
+        note(r && r.reason === 'no_ticket' ? '這個登入連結不是從這個瀏覽器發起的，請在這裡重新登入。' : '登入沒有完成，請再試一次。');
+      }, function (e) { note(String((e && e.message) || '登入沒有完成，請再試一次。')); });
+    } catch (e) { note('登入沒有完成，請再試一次。'); }
+  }
   // 點了信裡的登入連結（不是輸入驗證碼）：換到登入狀態後重新整理，直接到「歡迎回來」
   if (q.get('code')) { try { client().auth.getSession().then(function (r) { if (r && r.data && r.data.session) location.replace(location.pathname + '?next=' + encodeURIComponent(NEXT)); }); } catch (e) {} }
 
@@ -1058,10 +1132,36 @@ html.official.handing #welcome { visibility: hidden !important; }
       if (!dream && st === 'desktop') go('desk');
     }).observe(app, { attributes: true, attributeFilter: ['data-state'] });
     if (!dream) window.addEventListener('warmth:enter', function () { go('desk'); });
-    // 微信、QQ 掃碼還沒開放：二維碼框寫清楚，不顯示「暫時無法取得」
-    document.querySelectorAll('.qr').forEach(function (box) {
-      new MutationObserver(function () { if (box.dataset.state !== 'error') return; var m = box.querySelector('.qr-msg'), s2 = box.querySelector('.qr-sub'); if (m) m.textContent = '這個登入方式還沒開放'; if (s2) s2.textContent = '請先用郵箱登入'; }).observe(box, { attributes: true, attributeFilter: ['data-state'] });
+    // 微信、QQ：二維碼框寫清楚為什麼沒有二維碼（還沒開通、連不上、要用下面的按鈕），不顯示「暫時無法取得」
+    document.querySelectorAll('.qr-pane[data-qr]').forEach(function (pane) {
+      var kind = pane.dataset.qr, box = pane.querySelector('.qr'), name = VIA[kind] || kind;
+      var same = document.createElement('button'); same.type = 'button'; same.className = 'same-dev'; same.hidden = true;
+      same.textContent = '在這台裝置用' + name + '登入';
+      same.addEventListener('click', function () { if (sameUrl[kind]) location.href = sameUrl[kind]; });
+      var title = pane.querySelector('.qr-title'); if (title) title.after(same); else pane.appendChild(same);
+      if (!box) return;
+      new MutationObserver(function () {
+        if (box.dataset.state !== 'error') return;
+        var m = box.querySelector('.qr-msg'), s2 = box.querySelector('.qr-sub'), why = qrErr[kind] || (name + '登入還沒開通');
+        if (m) m.textContent = why; if (s2) s2.textContent = sameUrl[kind] ? '' : (/沒開通/.test(why) ? '請先用郵箱登入' : '輕觸重試');
+      }).observe(box, { attributes: true, attributeFilter: ['data-state'] });
     });
+    // 手機號：地區只留後端開了的（+86／+852／+886）；後端要求人機驗證時放 Turnstile
+    if (YL) YL.info().then(function (inf) {
+      var sel = document.getElementById('ccSel');
+      if (sel) {
+        var on = inf.ok && inf.ready ? inf.phone.regions.map(function (r) { return '+' + String(r).replace(/^\+/, ''); }) : ['+86', '+852', '+886'];
+        Array.prototype.slice.call(sel.options).forEach(function (o) { if (on.indexOf(o.value) < 0) o.remove(); });
+        if (!sel.options.length) { var o2 = document.createElement('option'); o2.value = '+86'; o2.textContent = '+86 中國'; sel.appendChild(o2); }
+      }
+      if (inf.captcha) {
+        var btn = document.getElementById('sendSms');
+        if (btn && !document.getElementById('smsCaptcha')) { var box2 = document.createElement('div'); box2.id = 'smsCaptcha'; btn.before(box2); YL.captcha(box2).then(function (c) { capCtl = c; }, function () {}); }
+      }
+    });
+    // 開場設定的帳號那一行：沒有郵箱的帳號顯示它的名字
+    var line = document.getElementById('acctLine');
+    if (line) new MutationObserver(function () { var v = stored(); if (!v) return; var want = '已登入：' + label(v.user); if (YL && YL.isInternalEmail(v.user.email) && line.textContent !== want) line.textContent = want; }).observe(line, { childList: true, characterData: true, subtree: true });
     // 開場設定裡的「登出」也登出正式帳號
     var lo = document.getElementById('logoutBtn'); if (lo) lo.addEventListener('click', function () { try { client().auth.signOut({ scope: 'local' }); } catch (e) {} });
     var ed = document.getElementById('welcomeEdit'); if (ed) ed.textContent = '修改名字與頭像';

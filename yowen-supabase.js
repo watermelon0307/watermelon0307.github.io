@@ -42,7 +42,11 @@
 
   function accountFrom(user) {
     if (!user?.id) return null;
-    const login = clean(user.email ?? user.phone).toLowerCase();
+    // 手機號／微信／QQ 的帳號在 Supabase 裡用一個內部信箱（@id.warmth.invalid）：顯示它的名字，不顯示那個信箱
+    const internal = /@id\.warmth\.invalid$/i.test(clean(user.email));
+    const login = internal
+      ? clean(user.user_metadata?.warmth_label) || String(user.id)
+      : clean(user.email ?? user.phone).toLowerCase();
     if (!login) return null;
     return {
       id: String(user.id), login,

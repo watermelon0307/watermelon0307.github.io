@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>餘溫 · 登入</title>
+<!-- 微信／QQ 登入用的中途頁（後端：supabase/functions/auth）
+     1. 用手機掃了電腦上的 QR Code：這裡問「要讓那台裝置登入嗎」，按了確認，電腦那邊才會登入。
+     2. 登入中途出錯：這裡說清楚是什麼問題、怎麼辦。
+     網址 # 後面的東西讀完就從網址列清掉；頁面上的字一律用 textContent 放，不把網址裡的內容當 HTML。 -->
+<script src="./yowen-auth-config.js"></script>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: grid; place-items: center; padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom)); font: 400 15px/1.75 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; color: #E8EDF8; background: radial-gradient(90% 60% at 50% 0%, #15224A 0%, #070B1C 62%, #03050F 100%) fixed; -webkit-font-smoothing: antialiased; }
+main { width: min(400px, 100%); padding: 30px 24px 24px; border-radius: 30px; text-align: center; background: linear-gradient(180deg, rgba(26, 38, 74, .82), rgba(10, 15, 34, .92)); box-shadow: inset 0 0 0 1px rgba(160, 190, 255, .2), inset 0 1px 0 rgba(255, 255, 255, .12), 0 30px 70px rgba(0, 0, 0, .55); }
+.moon { width: 74px; height: 74px; margin: 0 auto 16px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #F4F7FF, #B9C8F2 46%, #6E84C4 78%, #3B4E8C); box-shadow: 0 0 46px rgba(150, 180, 255, .5), inset -8px -10px 18px rgba(20, 30, 70, .45); }
+.kicker { font: 500 10.5px/1 ui-monospace, Menlo, monospace; letter-spacing: .34em; color: #9FB4E6; }
+h1 { margin: 10px 0 8px; font: 600 22px/1.4 "Noto Serif TC", "Songti TC", serif; letter-spacing: .12em; }
+p { margin: 0; color: #B7C3DE; }
+.dev { margin: 14px 0 0; padding: 12px 14px; border-radius: 16px; font-size: 14px; color: #E8EDF8; background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px rgba(160, 190, 255, .18); }
+.dev small { display: block; font-size: 11.5px; color: #8E9CBD; }
+.warn { margin-top: 12px; font-size: 12.5px; color: #E9C99A; }
+.row { display: flex; gap: 10px; margin-top: 20px; }
+button, a.btn { flex: 1; display: grid; place-items: center; height: 50px; border: 0; border-radius: 25px; font: 600 15px/1 inherit; font-family: inherit; letter-spacing: .1em; text-decoration: none; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.go { color: #0B1230; background: linear-gradient(120deg, #F1F5FF, #A9BEF5); box-shadow: 0 12px 28px -12px rgba(150, 180, 255, .8); }
+.no { color: #D5DDF2; background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px rgba(160, 190, 255, .24); }
+button:active, a.btn:active { transform: scale(.985); }
+button[disabled] { opacity: .55; cursor: default; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid #A9BEF5; outline-offset: 3px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="moon" aria-hidden="true"></div>
+  <div class="kicker">WARMTH · 餘溫</div>
+  <h1 id="title">請稍等</h1>
+  <p id="text"></p>
+  <div class="dev" id="dev" hidden><small>要登入的裝置</small><span id="devName"></span></div>
+  <p class="warn" id="warn" hidden>如果不是你自己在另一台裝置上登入，請按「不是我」。</p>
+  <div class="row" id="row" hidden>
+    <button type="button" class="no" id="no">不是我</button>
+    <button type="button" class="go" id="yes">確認登入</button>
+  </div>
+  <div class="row" id="backRow" hidden><a class="btn go" id="back" href="./intro/">回到登入</a></div>
+</main>
+<script>
+(function () {
+  'use strict';
+  var q = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+  try { history.replaceState(null, '', location.pathname); } catch (e) { /* 略過 */ }
+  var $ = function (id) { return document.getElementById(id); };
+  var NAME = { wechat: '微信', qq: 'QQ' }, who = NAME[q.get('p')] || '';
+  function show(title, text) { $('title').textContent = title; $('text').textContent = text || ''; }
+  // 「回到登入」只回站內的網址
+  function backTo(raw) {
+    var url = './intro/';
+    try { if (raw) { var u = new URL(raw, location.href); if (u.origin === location.origin) url = u.pathname + u.search; } } catch (e) { /* 略過 */ }
+    $('back').setAttribute('href', url); $('backRow').hidden = false;
+  }
+
+  var err = q.get('error'), confirmTok = q.get('confirm') || '';
+  if (err) {
+    var MSG = {
+      expired: ['這次登入過期了', '請回到登入畫面，重新按一次' + (who || '登入') + '。'],
+      off: [(who || '這個方式') + '登入還沒開通', '請先用郵箱或其他方式登入。'],
+      denied: ['你取消了授權', '沒有登入任何帳號。想登入的話再試一次就好。'],
+      open_in_wechat: ['請在微信裡打開', '這種微信登入要在微信裡進行：用微信的「掃一掃」掃登入畫面上的 QR Code，或把網址傳到微信裡再點開。'],
+      open_in_browser: ['請用瀏覽器打開', '微信裡沒辦法完成這種登入。請點右上角的「…」，選「在瀏覽器打開」，再登入一次。'],
+      provider_token: [(who || '第三方') + '那邊沒有回應', '授權沒有完成，請再試一次。'],
+      provider_openid: [(who || '第三方') + '那邊沒有回應', '拿不到帳號資料，請再試一次。'],
+      provider_network: ['連不上' + (who || '第三方'), '請檢查網路後再試一次。'],
+      taken: ['這個' + (who || '') + '帳號已經綁定別的餘溫帳號', '一個' + (who || '第三方') + '帳號只能綁一個餘溫帳號。要換綁的話，先在原本的帳號解除綁定。'],
+      account: ['帳號暫時建立不了', '請過一會兒再試一次。']
+    };
+    var m = MSG[err] || ['登入沒有完成', '請回到登入畫面再試一次。'];
+    show(m[0], m[1]); backTo(q.get('back'));
+    return;
+  }
+  if (!/^[\w\-]{16,80}$/.test(confirmTok)) { show('這個頁面沒有要做的事', '請回到餘溫的登入畫面。'); backTo(''); return; }
+
+  var cfg = window.YOWEN_AUTH_CONFIG || {};
+  var BASE = String(cfg.authFunctionUrl || (cfg.supabaseUrl ? String(cfg.supabaseUrl).replace(/\/+$/, '') + '/functions/v1/auth' : '')).replace(/\/+$/, '');
+  var KEY = String(cfg.supabasePublishableKey || cfg.supabaseAnonKey || '');
+  var link = q.get('link') === '1', device = String(q.get('device') || '').slice(0, 60);
+  show(link ? '要綁定這個' + who + '帳號嗎？' : '要登入餘溫嗎？', link ? '確認之後，下面這台裝置上的餘溫帳號會綁定你的' + who + '。' : '你用' + who + '掃了登入的 QR Code。確認之後，下面這台裝置就會登入你的餘溫帳號。');
+  $('devName').textContent = device || '另一台裝置'; $('dev').hidden = false; $('warn').hidden = false; $('row').hidden = false;
+  if (link) $('yes').textContent = '確認綁定';
+  var busy = false;
+  function answer(ok) {
+    if (busy) return; busy = true; $('yes').disabled = true; $('no').disabled = true;
+    var h = { 'content-type': 'application/json', accept: 'application/json' }; if (KEY) h.apikey = KEY;
+    fetch(BASE + '/oauth/confirm', { method: 'POST', headers: h, body: JSON.stringify({ confirm: confirmTok, ok: ok }), credentials: 'omit', cache: 'no-store' })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok && d.ok !== false, d: d }; }); })
+      .then(function (r) {
+        $('row').hidden = true; $('warn').hidden = true;
+        if (!r.ok) { $('dev').hidden = true; show('這次登入過期了', typeof r.d.error === 'string' && r.d.error ? r.d.error : '請回到登入畫面重新掃碼。'); return; }
+        if (ok) show(link ? '綁定好了' : '登入好了', '可以回到那台裝置繼續了，這個頁面可以關掉。');
+        else { $('dev').hidden = true; show('已取消', '那台裝置不會登入。這個頁面可以關掉。'); }
+      }, function () { busy = false; $('yes').disabled = false; $('no').disabled = false; show('連不上登入服務', '請檢查網路後再按一次。'); });
+  }
+  $('yes').addEventListener('click', function () { answer(true); });
+  $('no').addEventListener('click', function () { answer(false); });
+})();
+</script>
+</body>
+</html>
