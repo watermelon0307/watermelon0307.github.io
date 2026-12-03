@@ -126,6 +126,19 @@ html.wos-on, html.wos-on body { overflow: hidden !important; overscroll-behavior
 .wos-opening:not(.front) .wos-opening-frame { pointer-events: none; }
 .wos-tab .wos-opening:not(.front) .wos-opening-frame { pointer-events: auto; }
 .wos-opening.covered .wos-opening-frame { pointer-events: none; }
+/* 開場卡住時的出口（warmth-os.js 的 openSkipBtn）：開場在前面太久、或量到畫不動才出現；不用 backdrop-filter（那時正卡） */
+.wos-open-skip {
+  position: absolute; z-index: 2; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 26px); transform: translateX(-50%);
+  height: 44px; padding: 0 22px; border: 0; border-radius: 22px; white-space: nowrap; cursor: pointer;
+  font: 500 13.5px/1 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; letter-spacing: .14em; text-indent: .14em;
+  color: rgba(236, 241, 252, .94); background: rgba(8, 13, 32, .78);
+  box-shadow: inset 0 0 0 1px rgba(170, 196, 255, .32), 0 10px 26px -10px rgba(0, 0, 0, .7);
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  animation: wos-open-skip .5s ease both;
+}
+.wos-open-skip:active { background: rgba(26, 38, 78, .86); }
+@keyframes wos-open-skip { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .wos-open-skip { animation: none; } }
 /* 平板背景的靜態主題圖：場景載好、畫出第一格前，或流暢優先時（不載場景） */
 .wos-stillwall { position: absolute; inset: 0; z-index: 0; background: var(--wos-boot-bg, #010208) center / cover no-repeat; pointer-events: none; transition: opacity .8s cubic-bezier(.2,.8,.2,1); }
 .wos-stillwall.gone { opacity: 0; }
