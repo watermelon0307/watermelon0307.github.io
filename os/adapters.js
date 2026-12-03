@@ -519,7 +519,7 @@
       if (n === 'qr') startQr();
       else if (n === 'cancel') { stopQr(); msg = ''; render(); }
       else if (n === 'more') { panel = !panel; render(); }
-      else if (n === 'logout') { setAuth(''); me = null; msg = '已登出'; lists = []; if (inst) { inst.ncmDaily = null; inst.ncmLiked = null; inst.setState({ ncmV: Date.now() }); } render(); }
+      else if (n === 'logout') { setAuth(''); me = null; msg = '已登出'; lists = []; if (inst) { inst.ncmDaily = null; inst.ncmLiked = null; inst.ncmSimi = null; inst.setState({ ncmV: Date.now() }); } render(); }
       else if (n === 'cloud') { if (host.music.cloud) host.music.cloud(); }
     });
     card.addEventListener('submit', function (e) {
@@ -585,7 +585,6 @@
     }
     var nq = '', nres = [], nmsg = '', AU = new Audio(), auFor = 0, loadingFor = 0, expPos = null,
       urlAt = 0, seekTo = 0, stallSince = 0, fixes = 0, fixFor = 0;   // 卡住自救：播放地址約二十分鐘過期、網路斷一下都會讓 <audio> 停住不動
-    AU.preload = 'auto';
     // 給 music-3d.js（立體專輯、動態歌詞）：雲端呼叫、真正在播的 <audio>、它目前載的是哪一首
     if (inst) inst._ncm = { call: call, au: AU, src: function () { return auFor; } };
     AU.preload = 'auto';
@@ -630,8 +629,27 @@
       out.sort(function (a, b) { return a[0] - b[0]; });
       return out.length ? out : [[0, '♪ 純音樂或沒有歌詞']];
     }
+    var simiFor = 0;
+    if (inst) {
+      inst.ncmLoadSimi = function () {   // 點歌「你可能喜歡」：和正在播（沒有就用日推第一首）相似的歌
+        var so = inst.song(inst.state.cur), base = so && so.ncm ? so.ncm : 0;
+        if (!base && inst.ncmDaily && inst.ncmDaily.length) { var d0 = inst.song(inst.ncmDaily[0]); base = d0 && d0.ncm; }
+        if (!base || base === simiFor) return;
+        simiFor = base;
+        call('/api/simi', { id: base }).then(function (d) {
+          if (simiFor !== base) return;
+          inst.ncmSimi = (d.songs || []).filter(function (x) { return !x.noCopyright && x.id !== base; }).map(addSong);
+          inst.setState({ ncmV: Date.now() });
+        }).catch(function () { simiFor = 0; });
+      };
+      inst.ncmFind = function (q) {   // 點歌搜尋：直接問網易雲，結果加進曲庫讓本機搜尋找得到
+        var kw = String(q || '').trim(); if (!kw) return;
+        call('/api/search', { q: kw, limit: 30 }).then(function (d) { (d.songs || []).forEach(addSong); inst.setState({ ncmV: Date.now() }); }).catch(function () { /* 略過 */ });
+      };
+    }
     function loadSong(so, at) {
       loadingFor = so.ncm; stallSince = 0;
+      if (inst.state.together || inst.state.sheet === 'pick') setTimeout(inst.ncmLoadSimi, 0);
       call('/api/playurl', { id: so.ncm }).then(function (d) {
         if (loadingFor !== so.ncm) return;
         loadingFor = 0;
