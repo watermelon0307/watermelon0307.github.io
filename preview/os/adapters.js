@@ -421,6 +421,8 @@
     // ---------- 網易雲的歌放進這個播放器：真的聲音、歌詞、封面，也能開「一起聽」 ----------
     // 網易雲的歌用負數 id 加進 inst.SONGS，播放、佇列、一起聽房間都照原本的流程；背後的 <audio> 讓進度跟真的聲音同步
     var nq = '', nres = [], nmsg = '', AU = new Audio(), auFor = 0, loadingFor = 0, expPos = null;
+    // 給 music-3d.js（立體專輯、動態歌詞）：雲端呼叫、真正在播的 <audio>、它目前載的是哪一首
+    if (inst) inst._ncm = { call: call, au: AU, src: function () { return auFor; } };
     AU.preload = 'auto';
     function nowId() { return inst && inst.state ? inst.state.cur : null; }
     function hue(n) { var h = (Math.abs(n) * 2654435761) % 360; return h; }
@@ -481,7 +483,7 @@
       }).catch(function (e) { if (loadingFor === so.ncm) loadingFor = 0; W.toast(e.message); if (inst.state.cur === so.id) inst.setState({ playing: false }); });
       if (!so.lrLoaded) {
         so.lrLoaded = true;
-        call('/api/lyric', { id: so.ncm }).then(function (d) { so.lr = parseLrc(d && d.lrc); inst.setState({}); }).catch(function () { so.lrLoaded = false; });
+        call('/api/lyric', { id: so.ncm }).then(function (d) { so.lr = parseLrc(d && d.lrc); so.lrRaw = d || null; inst.setState({}); }).catch(function () { so.lrLoaded = false; });
       }
     }
     function tryPlay() {
