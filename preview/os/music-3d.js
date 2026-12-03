@@ -76,15 +76,15 @@
       '.m3d-bkin .bc{margin-top:auto;height:20px;width:74px;background:repeating-linear-gradient(90deg,#fff 0 1px,transparent 1px 3px,#fff 3px 5px,transparent 5px 6px,#fff 6px 7px,transparent 7px 10px);opacity:.75}',
       '.m3d-bkin em{font-style:normal;font-size:7px;font-weight:900;letter-spacing:.24em;opacity:.55;margin-top:4px}',
       // 黑膠
-      '.m3d-disc{position:absolute;left:-92px;top:-92px;width:184px;height:184px;border-radius:50%;will-change:transform}',
+      '.m3d-disc{position:absolute;left:-92px;top:-92px;width:184px;height:184px;border-radius:50%;will-change:transform;box-shadow:0 3px 12px rgba(0,0,0,.42)}',
       '.m3d-vin{position:absolute;inset:0;border-radius:50%;overflow:hidden;will-change:transform}',
-      '.m3d-vb{position:absolute;inset:0;border-radius:50%}',
-      '.m3d-mc{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;transition:opacity .7s ease}',
-      '.m3d-gr{position:absolute;inset:0;border-radius:50%;background:repeating-radial-gradient(circle,rgba(0,0,0,.16) 0 .7px,rgba(255,255,255,.06) 1px 1.9px);-webkit-mask:radial-gradient(circle,transparent 0 33.5%,#000 34.5% 46%,transparent 46.6% 47.6%,#000 48.2% 96.5%,transparent 97.5%);mask:radial-gradient(circle,transparent 0 33.5%,#000 34.5% 46%,transparent 46.6% 47.6%,#000 48.2% 96.5%,transparent 97.5%)}',
-      '.m3d-lb{position:absolute;left:33%;top:33%;width:34%;height:34%;border-radius:50%;box-shadow:0 0 0 1.5px rgba(0,0,0,.4),inset 0 0 0 4px rgba(255,255,255,.12)}',
-      '.m3d-hole{position:absolute;left:50%;top:50%;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:#0b0b0e;box-shadow:inset 0 1px 1px rgba(255,255,255,.4)}',
-      '.m3d-shn{position:absolute;inset:0;border-radius:50%;pointer-events:none;background:conic-gradient(from 205deg,rgba(255,255,255,0),rgba(255,255,255,.34) 5%,rgba(255,255,255,0) 12%,rgba(255,255,255,0) 50%,rgba(255,255,255,.22) 55%,rgba(255,255,255,0) 62%),conic-gradient(from 80deg,rgba(150,220,255,0),rgba(150,220,255,.14) 9%,rgba(255,170,230,.12) 18%,rgba(255,170,230,0) 27%);-webkit-mask:radial-gradient(circle,transparent 0 34%,#000 35.5%);mask:radial-gradient(circle,transparent 0 34%,#000 35.5%)}',
-      '.m3d-rim{position:absolute;inset:0;border-radius:50%;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),inset 0 0 0 3px rgba(0,0,0,.18),0 3px 12px rgba(0,0,0,.4)}',
+      '.m3d-dc{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;transition:opacity .7s ease}',
+      // 不跟著轉的光：溝紋上一對扇形反光（旁邊帶一點細虹彩）、死蠟區的柔光、外緣的邊光；--la＝光的角度，專輯轉動時跟著變
+      '.m3d-shn{position:absolute;inset:0;border-radius:50%;pointer-events:none;background:conic-gradient(from calc(var(--la,205) * 1deg),rgba(255,255,255,0) 0deg,rgba(255,255,255,.33) 13deg,rgba(255,255,255,.08) 24deg,rgba(255,255,255,0) 38deg,rgba(255,255,255,0) 180deg,rgba(255,255,255,.21) 192deg,rgba(255,255,255,.06) 203deg,rgba(255,255,255,0) 216deg),conic-gradient(from calc(var(--la,205) * 1deg - 12deg),rgba(110,215,255,0) 0deg,rgba(110,215,255,.13) 7deg,rgba(255,140,215,.11) 19deg,rgba(255,236,140,.07) 30deg,rgba(255,236,140,0) 42deg,rgba(0,0,0,0) 180deg,rgba(110,215,255,.08) 187deg,rgba(255,140,215,.07) 199deg,rgba(255,140,215,0) 214deg);-webkit-mask:radial-gradient(circle,transparent 0 40.8%,#000 41.6% 95.6%,transparent 96.4%);mask:radial-gradient(circle,transparent 0 40.8%,#000 41.6% 95.6%,transparent 96.4%)}',
+      '.m3d-disc:not(.blk) .m3d-shn{opacity:.8}',
+      '.m3d-dw{position:absolute;inset:0;border-radius:50%;pointer-events:none;background:conic-gradient(from calc(var(--la,205) * 1deg + 16deg),rgba(255,255,255,0) 0deg,rgba(255,255,255,.17) 22deg,rgba(255,255,255,0) 52deg,rgba(255,255,255,0) 180deg,rgba(255,255,255,.1) 202deg,rgba(255,255,255,0) 232deg);-webkit-mask:radial-gradient(circle,transparent 0 34.4%,#000 35% 40.4%,transparent 41%);mask:radial-gradient(circle,transparent 0 34.4%,#000 35% 40.4%,transparent 41%)}',
+      '.m3d-rim{position:absolute;inset:0;border-radius:50%;pointer-events:none;background:conic-gradient(from calc(var(--la,205) * 1deg + 140deg),rgba(255,255,255,.6),var(--eg,rgba(255,255,255,.22)) 60deg,rgba(0,0,0,.4) 180deg,var(--eg,rgba(255,255,255,.22)) 300deg,rgba(255,255,255,.6));-webkit-mask:radial-gradient(circle,transparent 0 98.2%,#000 98.9%);mask:radial-gradient(circle,transparent 0 98.2%,#000 98.9%)}',
+      '.m3d-rec{position:absolute;inset:0;width:100%;height:100%;border-radius:50%}',
       // 背景與場景
       '.m3d-bd{position:absolute;inset:-18%;background-position:center;background-size:cover;background-repeat:no-repeat;filter:blur(46px) saturate(1.6) brightness(.9);opacity:0;transition:opacity 1.4s ease;transform:scale(1.15)}',
       '.m3d-bd.on{opacity:.66}.m3d-bdw.run .m3d-bd{animation:m3dDrift 34s ease-in-out infinite alternate}',
@@ -131,7 +131,7 @@
     };
     if (isNaN(st.blur)) st.blur = 0.45;
     if (!SCENES.some(function (x) { return x[0] === st.scene; })) st.scene = 'none';
-    var P3 = { ry: RY0, rx: RX0, vy: 0, vx: 0, tRy: RY0, sl: 0, sv: 0, w: 0, ang: 0, sw: 0, sc: 1 };
+    var P3 = { la: 0, ry: RY0, rx: RX0, vy: 0, vx: 0, tRy: RY0, sl: 0, sv: 0, w: 0, ang: 0, sw: 0, sc: 1 };
 
     function cols(so) {
       var c = (so && so.c) || [], c0 = HEX.test(c[0]) ? c[0] : '#3A3F7A', c1 = HEX.test(c[1]) ? c[1] : '#8FB8FF';
@@ -145,16 +145,15 @@
     stage.setAttribute('tabindex', '0');
     function face(cls) { var f = el('div', 'm3d-f ' + cls); grp.appendChild(f); return f; }
     var fIb = face('m3d-ib'), fIf = face('m3d-if');
-    var disc = el('div', 'm3d-disc'), vin = el('div', 'm3d-vin'), vb = el('div', 'm3d-vb'), lab = el('i', 'm3d-lb');
-    vin.appendChild(vb); vin.appendChild(el('i', 'm3d-gr')); vin.appendChild(lab); vin.appendChild(el('i', 'm3d-hole'));
-    disc.appendChild(vin); disc.appendChild(el('i', 'm3d-shn')); disc.appendChild(el('i', 'm3d-rim'));
+    var disc = el('div', 'm3d-disc'), vin = el('div', 'm3d-vin');
+    disc.appendChild(vin); disc.appendChild(el('i', 'm3d-dw')); disc.appendChild(el('i', 'm3d-shn')); disc.appendChild(el('i', 'm3d-rim'));
     grp.appendChild(disc);
     var fFr = face('m3d-fr'), fBk = face('m3d-bk'), fSp = face('m3d-sp'), fTp = face('m3d-tp'), fBt = face('m3d-bt');
     var art = el('div', 'm3d-art'), ty = el('div', 'm3d-ty'), gloss = el('i', 'm3d-gl');
     fFr.appendChild(art); fFr.appendChild(ty); fFr.appendChild(gloss);
     fSp.innerHTML = '<b></b><i>WARMTH</i>';
     stage.appendChild(shadow); stage.appendChild(grp);
-    var mcv = null;   // 目前的大理石紋 canvas
+    var dcv = null;   // 目前的唱片畫布
 
     function backList(so) {
       var q = inst.state.queue && inst.state.queue.length ? inst.state.queue : (inst.SONGS || []).map(function (x) { return x.id; });
@@ -170,7 +169,6 @@
       var cov = inst.cover(hero), artist = (hero.a || []).join(' / ');
       if (hero.pic) { art.style.background = 'center / cover no-repeat url("' + picUrl(hero.pic, 600) + '"), ' + cov; ty.style.display = 'none'; }
       else { art.style.background = cov; ty.style.display = ''; ty.innerHTML = '<small>' + esc(artist) + '</small><b>' + esc(hero.al) + '</b><em>' + esc(hero.t) + '</em>'; }
-      lab.style.background = hero.pic ? 'center / cover no-repeat url("' + picUrl(hero.pic, 200) + '"), ' + cov : cov;
       fSp.querySelector('b').textContent = hero.al + ' · ' + artist;
       fBk.innerHTML = '<div class="m3d-bkin"><b>' + esc(hero.al) + '</b><small>' + esc(artist) + '</small><ol>' + backList(hero).map(function (x, k) {
         return '<li' + (k === 0 ? ' class="on"' : '') + '><span>' + pad(k + 1) + '</span>' + esc(x.t) + '</li>';
@@ -190,59 +188,240 @@
       discLook(so);
     }
 
-    // 黑膠花紋：小色塊圖（封面縮圖＋主色）一圈一圈扭轉，畫成大理石彩膠；不讀像素，所以跨網域的封面也能用
-    function marble(so, kind) {
-      var N = 256, R = N / 2, cv = document.createElement('canvas');
-      cv.width = cv.height = N; cv.className = 'm3d-mc';
+    // ================= 黑膠唱片（細節） =================
+    // 一張畫布畫出整張唱片：材質（黑膠／透明／彩色／大理石／金／幻彩／圖片膠）、細密溝紋（音量大的段落溝比較寬，
+    // 反光成一圈一圈的帶子）、曲目之間光滑的間隔、外緣導入區、內圈死蠟區（收尾螺旋、鎖溝、刻字）、
+    // 標籤（封面圓標、環形字、33⅓、A 面記號）、軸孔、幾粒很淡的灰塵和細刮痕。
+    // 立體專輯用半透明版（彩膠看得到後面）；黑膠、封套模式的唱盤用不透明版，標籤留給模板原本的。
+    // 不讀像素，所以跨網域的封面也能畫上去；封面圖載好後再補畫一次。
+    var IMGS = {}, IMG_N = 0;
+    function img(u, cb) {
+      var x = IMGS[u];
+      if (!x) {
+        if (++IMG_N > 60) { IMGS = {}; IMG_N = 1; }
+        x = IMGS[u] = new Image(); x.cbs = [];
+        x.onload = function () { var c = x.cbs; x.cbs = []; c.forEach(function (f) { try { f(); } catch (e) { /* 略過 */ } }); };
+        x.onerror = function () { x.cbs = []; };
+        x.decoding = 'async';
+        x.src = u;
+      }
+      if (x.complete && x.naturalWidth) return x;
+      if (cb && x.cbs.indexOf(cb) < 0) x.cbs.push(cb);
+      return null;
+    }
+    var MARB = {};
+    // 大理石紋：小色塊圖（封面縮圖＋主色）一圈一圈扭轉
+    function marbleTex(so, kind, thumb) {
+      var key = so.id + '|' + kind + '|' + (so.c || []).join(',') + '|' + (so.c2 || '') + '|' + (thumb ? 1 : 0);
+      if (MARB.key === key) return MARB.cv;
+      var N = 384, R = N / 2, Q = 72, cv = document.createElement('canvas');
+      cv.width = cv.height = N;
       var g = cv.getContext('2d'), src = document.createElement('canvas');
-      src.width = src.height = 36;
+      src.width = src.height = Q;
       var sg = src.getContext('2d'), c = cols(so), rnd = seeded(so.id), i;
-      sg.fillStyle = c[1]; sg.fillRect(0, 0, 36, 36);
+      sg.fillStyle = c[1]; sg.fillRect(0, 0, Q, Q);
       var spots = [c[0], c[2], '#FFFFFF', c[1], inst.mix(c[1], c[0], 0.5), c[2], c[0]];
       for (i = 0; i < 11; i++) {
-        var x = rnd() * 36, y = rnd() * 36, r = 5 + rnd() * 13, col = spots[i % spots.length], gr = sg.createRadialGradient(x, y, 0, x, y, r);
-        gr.addColorStop(0, inst.rgba(col, kind === 'color' ? 0.6 : 0.95)); gr.addColorStop(1, inst.rgba(col, 0));
-        sg.fillStyle = gr; sg.fillRect(0, 0, 36, 36);
+        var x = rnd() * Q, y = rnd() * Q, r = (5 + rnd() * 13) * Q / 36, col = spots[i % spots.length], gr = sg.createRadialGradient(x, y, 0, x, y, r);
+        gr.addColorStop(0, inst.rgba(col, 0.95)); gr.addColorStop(0.55, inst.rgba(col, 0.6)); gr.addColorStop(1, inst.rgba(col, 0));
+        sg.fillStyle = gr; sg.fillRect(0, 0, Q, Q);
       }
-      var tw = kind === 'color' ? 1 : 2.4 + rnd() * 1.5, ph = rnd() * 6.283, k2 = 0.8 + rnd() * 0.9;
-      function paint() {
-        g.clearRect(0, 0, N, N);
-        for (var r2 = R; r2 > 1; r2 -= 3) {
-          var t = r2 / R;
-          g.save(); g.beginPath(); g.arc(R, R, r2, 0, 6.2832); g.clip();
-          g.translate(R, R); g.rotate(tw * Math.sin(t * Math.PI * k2 + ph) + t * 1.7);
-          g.drawImage(src, -R * 1.3, -R * 1.3, R * 2.6, R * 2.6);
-          g.restore();
-        }
+      // 封面縮圖只淡淡混一點：太多的話暗色封面會把彩膠弄髒
+      if (thumb) { try { sg.globalAlpha = 0.34; sg.drawImage(thumb, 0, 0, Q, Q); sg.globalAlpha = 1; } catch (e) { /* 略過 */ } }
+      // 紋路：幾條細細的白／副色紋，扭轉後變成大理石的流紋
+      sg.lineCap = 'round';
+      for (i = 0; i < 7; i++) {
+        var v = [rnd() * Q, rnd() * Q, rnd() * Q, rnd() * Q, rnd() * Q, rnd() * Q, rnd() * Q, rnd() * Q];
+        sg.strokeStyle = i % 3 === 0 ? 'rgba(255,255,255,.8)' : inst.rgba(i % 3 === 1 ? c[2] : inst.mix(c[1], '#FFFFFF', 0.5), 0.75);
+        sg.lineWidth = 0.6 + rnd() * 1.6;
+        sg.beginPath(); sg.moveTo(v[0], v[1]); sg.bezierCurveTo(v[2], v[3], v[4], v[5], v[6], v[7]); sg.stroke();
       }
-      paint();
-      if (so.pic && kind !== 'color') {
-        var im = new Image();
-        im.onload = function () { try { sg.globalAlpha = 0.78; sg.drawImage(im, 0, 0, 36, 36); sg.globalAlpha = 1; paint(); } catch (e) { /* 略過 */ } };
-        im.src = picUrl(so.pic, 50);
+      var tw = 2.4 + rnd() * 1.5, ph = rnd() * 6.283, k2 = 0.8 + rnd() * 0.9;
+      for (var r2 = R; r2 > 1; r2 -= 2) {
+        var t = r2 / R;
+        g.save(); g.beginPath(); g.arc(R, R, r2, 0, 6.2832); g.clip();
+        g.translate(R, R); g.rotate(tw * Math.sin(t * Math.PI * k2 + ph) + t * 1.7);
+        g.drawImage(src, -R * 1.3, -R * 1.3, R * 2.6, R * 2.6);
+        g.restore();
       }
+      MARB = { key: key, cv: cv };
       return cv;
     }
+    // 沿著圓弧寫字（top：上半圈、由左到右順時針；否則下半圈、字是正的）
+    function arcText(g, text, r, mid, fs, top, fill, weight) {
+      g.save();
+      g.font = (weight || 800) + ' ' + fs.toFixed(2) + 'px -apple-system, "Helvetica Neue", Arial, sans-serif';
+      g.fillStyle = fill; g.textAlign = 'center'; g.textBaseline = 'middle';
+      var sp = fs * 0.2, ws = [], tot = 0, i;
+      for (i = 0; i < text.length; i++) { var w = g.measureText(text.charAt(i)).width + sp; ws.push(w); tot += w; }
+      var a0 = top ? mid - tot / r / 2 : mid + tot / r / 2, acc = 0;
+      for (i = 0; i < text.length; i++) {
+        var th = top ? a0 + (acc + ws[i] / 2) / r : a0 - (acc + ws[i] / 2) / r;
+        acc += ws[i];
+        g.save(); g.rotate(th); g.translate(r, 0); g.rotate(top ? Math.PI / 2 : -Math.PI / 2); g.fillText(text.charAt(i), 0, 0); g.restore();
+      }
+      g.restore();
+    }
+    function ring(g, r0, r1) { g.beginPath(); g.arc(0, 0, r1, 0, 6.2832); g.arc(0, 0, r0, 0, 6.2832, true); }
+    function drawDisc(cv, so, kind, o) {
+      var px = cv.width, R = px / 2, g = cv.getContext('2d'), c = cols(so), rnd = seeded((Math.abs(Number(so.id)) || 7) * 7 + 3);
+      var LR = o.labelR, IN = LR + 0.07, OUT = 0.962, dark = kind === 'black', k;
+      var redo = o.redraw || null;
+      var pic = so.pic && (o.label || kind === 'pic') ? img(picUrl(so.pic, 300), redo) : null;
+      var thumb = so.pic && kind === 'marble' ? img(picUrl(so.pic, 50), redo) : null;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, px, px);
+      g.save();
+      g.translate(R, R);
+      g.beginPath(); g.arc(0, 0, R, 0, 6.2832); g.clip();
+      // 1. 材質
+      if (o.opaque) { g.fillStyle = '#0E0E12'; g.fillRect(-R, -R, px, px); }   // 唱盤上：底下是黑色的墊子
+      var gr;
+      if (kind === 'black') {
+        gr = g.createRadialGradient(0, 0, 0, 0, 0, R); gr.addColorStop(0, '#1C1C22'); gr.addColorStop(1, '#09090C');
+        g.fillStyle = gr; g.fillRect(-R, -R, px, px);
+      } else if (kind === 'clear') {
+        gr = g.createRadialGradient(-R * 0.25, -R * 0.3, 0, 0, 0, R);
+        gr.addColorStop(0, inst.rgba(inst.mix(c[1], '#FFFFFF', 0.35), o.opaque ? 0.42 : 0.3)); gr.addColorStop(1, inst.rgba(c[1], o.opaque ? 0.3 : 0.16));
+        g.fillStyle = gr; g.fillRect(-R, -R, px, px);
+      } else if (kind === 'color') {
+        gr = g.createRadialGradient(-R * 0.2, -R * 0.25, 0, 0, 0, R); gr.addColorStop(0, inst.mix(c[1], '#FFFFFF', 0.14)); gr.addColorStop(1, inst.mix(c[1], '#000000', 0.4));
+        g.globalAlpha = o.opaque ? 1 : 0.9; g.fillStyle = gr; g.fillRect(-R, -R, px, px); g.globalAlpha = 1;
+      } else if (kind === 'marble') {
+        g.globalAlpha = o.opaque ? 1 : 0.9; g.drawImage(marbleTex(so, kind, thumb), -R, -R, px, px); g.globalAlpha = 1;
+      } else if (kind === 'gold' || kind === 'holo') {
+        var stops = kind === 'gold' ? ['#FFF1C2', '#D9A441', '#FFE7A0', '#B47B22', '#FFF1C2'] : ['#CFE9FF', '#F6CFFF', '#CFFFF0', '#FFF4C8', '#E2D2FF', '#CFE9FF'];
+        if (g.createConicGradient) { gr = g.createConicGradient(0.35, 0, 0); stops.forEach(function (x, i) { gr.addColorStop(i / (stops.length - 1), x); }); }
+        else { gr = g.createLinearGradient(-R, -R, R, R); stops.forEach(function (x, i) { gr.addColorStop(i / (stops.length - 1), x); }); }
+        g.fillStyle = gr; g.fillRect(-R, -R, px, px);
+      } else {   // pic：整張是封面
+        if (pic) g.drawImage(pic, -R, -R, px, px);
+        else { gr = g.createLinearGradient(-R, -R, R, R); gr.addColorStop(0, c[0]); gr.addColorStop(1, c[1]); g.fillStyle = gr; g.fillRect(-R, -R, px, px); }
+      }
+      // 2. 溝紋：每圈一暗一亮；音量起伏讓亮度變成一圈一圈的帶子；曲目之間留一圈光滑的間隔（外圈是第一首）
+      var dA = dark ? 0.4 : 0.21, lA = dark ? 0.065 : 0.12, pitch = Math.max(1.05, px / 470);
+      var nT = 4 + Math.floor(rnd() * 3), wsum = 0, wsum2 = 0, wl = [], gaps = [];
+      for (k = 0; k < nT; k++) { wl.push(0.6 + rnd()); wsum += wl[k]; }
+      for (k = 0; k < nT - 1; k++) { wsum2 += wl[k]; gaps.push(OUT - (OUT - IN) * wsum2 / wsum); }
+      var p1 = rnd() * 6.28, p2 = rnd() * 6.28, p3 = rnd() * 6.28;
+      g.lineWidth = pitch * 0.5;
+      for (var r = OUT * R; r > IN * R; r -= pitch) {
+        var t = r / R, gap = false;
+        for (k = 0; k < gaps.length; k++) if (Math.abs(t - gaps[k]) * R < pitch * 1.7) { gap = true; break; }
+        if (gap) continue;
+        var n = 0.5 + 0.22 * Math.sin(t * 61 + p1) + 0.16 * Math.sin(t * 157 + p2) + 0.12 * Math.sin(t * 389 + p3);
+        g.strokeStyle = 'rgba(0,0,0,' + (dA * (0.72 + 0.56 * n)).toFixed(3) + ')';
+        g.beginPath(); g.arc(0, 0, r, 0, 6.2832); g.stroke();
+        g.strokeStyle = 'rgba(255,255,255,' + (lA * (0.35 + 1.3 * n)).toFixed(3) + ')';
+        g.beginPath(); g.arc(0, 0, r - pitch * 0.5, 0, 6.2832); g.stroke();
+      }
+      for (k = 0; k < gaps.length; k++) {
+        g.lineWidth = pitch * 2.4; g.strokeStyle = dark ? 'rgba(0,0,0,.5)' : 'rgba(0,0,0,.18)';
+        g.beginPath(); g.arc(0, 0, gaps[k] * R, 0, 6.2832); g.stroke();
+        g.lineWidth = pitch * 0.55; g.strokeStyle = dark ? 'rgba(255,255,255,.13)' : 'rgba(255,255,255,.22)';
+        g.beginPath(); g.arc(0, 0, gaps[k] * R + pitch * 1.3, 0, 6.2832); g.stroke();
+      }
+      // 3. 外緣：光滑的導入區，邊緣微微隆起
+      gr = g.createRadialGradient(0, 0, OUT * R, 0, 0, R);
+      gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.42, 'rgba(255,255,255,' + (dark ? 0.06 : 0.12) + ')'); gr.addColorStop(0.78, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,' + (dark ? 0.55 : 0.3) + ')');
+      g.fillStyle = gr; ring(g, OUT * R, R); g.fill();
+      // 4. 死蠟區：光滑一圈＋收尾螺旋＋鎖溝＋刻字
+      gr = g.createRadialGradient(0, 0, LR * R, 0, 0, IN * R);
+      gr.addColorStop(0, 'rgba(255,255,255,' + (dark ? 0.035 : 0.07) + ')'); gr.addColorStop(1, 'rgba(0,0,0,' + (dark ? 0.16 : 0.09) + ')');
+      g.fillStyle = gr; ring(g, LR * R, IN * R); g.fill();
+      var lock = (LR + 0.018) * R;
+      g.lineWidth = pitch * 0.6; g.strokeStyle = dark ? 'rgba(255,255,255,.09)' : 'rgba(0,0,0,.2)';
+      g.beginPath();
+      for (var a = 0; a <= 15.71; a += 0.04) { var rr = IN * R - (IN * R - lock) * a / 15.71, X = Math.cos(a) * rr, Y = Math.sin(a) * rr; if (a) g.lineTo(X, Y); else g.moveTo(X, Y); }
+      g.stroke();
+      g.beginPath(); g.arc(0, 0, lock, 0, 6.2832); g.stroke();
+      var mat = 'WRM-' + ('000000' + Math.abs(Number(so.id) || 0)).slice(-6) + '-A1   ✶   CUT WITH WARMTH';
+      arcText(g, mat, (LR + 0.044) * R, 0.6, Math.max(3, R * 0.021), true, dark ? 'rgba(255,255,255,.2)' : 'rgba(0,0,0,.26)', 600);
+      // 5. 灰塵、細刮痕（很淡）
+      for (k = 0; k < 16; k++) {
+        var r4 = (IN + (OUT - IN) * rnd()) * R, a4 = rnd() * 6.2832, s4 = (0.35 + rnd() * 0.8) * px / 512;
+        g.fillStyle = 'rgba(255,255,255,' + (0.08 + rnd() * 0.16).toFixed(2) + ')';
+        g.beginPath(); g.arc(Math.cos(a4) * r4, Math.sin(a4) * r4, s4, 0, 6.2832); g.fill();
+      }
+      g.lineWidth = Math.max(0.5, px / 900);
+      for (k = 0; k < 2; k++) { var r5 = (IN + (OUT - IN) * rnd()) * R, a5 = rnd() * 6.28; g.strokeStyle = 'rgba(255,255,255,.08)'; g.beginPath(); g.arc(0, 0, r5, a5, a5 + 0.25 + rnd() * 0.3); g.stroke(); }
+      // 6. 標籤：封面圓標，邊緣壓暗讓環形字看得清，印刷細環、A 面記號、壓紋邊；中間是軸孔（透出後面）
+      if (o.label) {
+        var L = LR * R;
+        g.save(); g.beginPath(); g.arc(0, 0, L, 0, 6.2832); g.clip();
+        if (pic && kind !== 'pic') g.drawImage(pic, -L, -L, L * 2, L * 2);
+        else {
+          gr = g.createLinearGradient(-L, -L, L, L); gr.addColorStop(0, inst.mix(c[0], '#FFFFFF', 0.08)); gr.addColorStop(1, inst.mix(c[1], c[0], 0.35));
+          g.fillStyle = gr; g.fillRect(-L, -L, L * 2, L * 2);
+          if (!pic) {
+            g.fillStyle = 'rgba(255,255,255,.92)'; g.textAlign = 'center'; g.textBaseline = 'middle';
+            g.font = '700 ' + (L * 0.17).toFixed(1) + 'px "Noto Serif TC", serif';
+            var tl = String(so.al || so.t || ''); if (tl.length > 7) tl = tl.slice(0, 6) + '…';
+            g.fillText(tl, 0, -L * 0.3);
+            g.font = '600 ' + (L * 0.095).toFixed(1) + 'px -apple-system, sans-serif'; g.fillStyle = 'rgba(255,255,255,.7)';
+            var ar = (so.a || []).join(' / '); if (ar.length > 12) ar = ar.slice(0, 11) + '…';
+            g.fillText(ar, 0, L * 0.34);
+          }
+        }
+        gr = g.createRadialGradient(0, 0, L * 0.5, 0, 0, L); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.46)');
+        g.fillStyle = gr; g.fillRect(-L, -L, L * 2, L * 2);
+        g.restore();
+        g.lineWidth = Math.max(0.6, px / 700); g.strokeStyle = 'rgba(255,255,255,.42)';
+        g.beginPath(); g.arc(0, 0, L * 0.82, 0, 6.2832); g.stroke();
+        arcText(g, 'WARMTH RECORDS', L * 0.91, -Math.PI / 2, L * 0.105, true, 'rgba(255,255,255,.94)');
+        arcText(g, 'SIDE A · 33⅓ RPM · STEREO', L * 0.91, Math.PI / 2, L * 0.085, false, 'rgba(255,255,255,.82)', 700);
+        g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(-L * 0.64, 0, L * 0.1, 0, 6.2832); g.fill();
+        g.fillStyle = 'rgba(255,255,255,.92)'; g.font = '900 ' + (L * 0.12).toFixed(1) + 'px -apple-system, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText('A', -L * 0.64, L * 0.005);
+        g.lineWidth = Math.max(0.8, px / 380); g.strokeStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.arc(0, 0, L, 0, 6.2832); g.stroke();
+        g.lineWidth = Math.max(0.5, px / 900); g.strokeStyle = 'rgba(255,255,255,.2)'; g.beginPath(); g.arc(0, 0, L - px / 300, 0, 6.2832); g.stroke();
+        var H = Math.max(2, R * 0.028);
+        gr = g.createRadialGradient(0, 0, H, 0, 0, H * 2.4); gr.addColorStop(0, 'rgba(0,0,0,.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = gr; g.beginPath(); g.arc(0, 0, H * 2.4, 0, 6.2832); g.fill();
+        g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(0, 0, H, 0, 6.2832); g.fill(); g.globalCompositeOperation = 'source-over';
+      }
+      g.restore();
+    }
+    function discPx(css) { return Math.min(800, Math.round(css * Math.min(3, window.devicePixelRatio || 1) * Math.max(1, scaleOf(stage) || 1) / 2) * 2); }
+    // 立體專輯裡的唱片：換歌／換材質／顏色到了就重畫，新的淡入蓋過舊的
     function discLook(so) {
       var kind = (inst.state.pl && inst.state.pl.disc) || 'marble';
       var key = so.id + '|' + kind + '|' + (so.c || []).join(',') + '|' + (so.c2 || '');
       if (key === st.discKey) return;
       st.discKey = key;
-      var c = cols(so), flat = {
-        black: 'radial-gradient(circle, #1E1E26 0 34%, #0B0B0F 62%, #15151B)',
-        gold: 'conic-gradient(from 20deg, #FFF1C2, #D9A441, #FFE7A0, #B47B22, #FFF1C2)',
-        holo: 'conic-gradient(from 30deg, #CFE9FF, #F6CFFF, #CFFFF0, #FFF4C8, #E2D2FF, #CFE9FF)',
-        pic: so.pic ? 'center / cover no-repeat url("' + picUrl(so.pic, 400) + '"), ' + inst.cover(so) : inst.cover(so)
-      }[kind];
-      if (flat) { vb.style.background = flat; if (mcv) mcv.style.opacity = '0'; return; }
-      vb.style.background = inst.rgba(c[0], kind === 'clear' ? 0.25 : 0.6);
-      var cv = marble(so, kind), old = mcv;
+      var c = cols(so), cv = document.createElement('canvas'), old = dcv;
+      cv.className = 'm3d-dc';
+      cv.width = cv.height = discPx(184);
+      var o = { labelR: 0.34, label: true, opaque: false };
+      o.redraw = function () { if (dcv === cv) drawDisc(cv, so, kind, o); };
+      drawDisc(cv, so, kind, o);
+      disc.classList.toggle('blk', kind === 'black');
+      disc.style.setProperty('--eg', kind === 'clear' || kind === 'color' || kind === 'marble' ? inst.rgba(inst.mix(c[1], '#FFFFFF', 0.3), 0.62) : kind === 'black' ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.3)');
       cv.style.opacity = '0';
-      vin.insertBefore(cv, vb.nextSibling);
-      mcv = cv;
-      var op = kind === 'clear' ? '0.58' : kind === 'color' ? '0.95' : '0.86';
-      requestAnimationFrame(function () { requestAnimationFrame(function () { cv.style.opacity = op; }); });
+      vin.appendChild(cv);
+      dcv = cv;
+      requestAnimationFrame(function () { requestAnimationFrame(function () { cv.style.opacity = '1'; }); });
       if (old) setTimeout(function () { if (old.parentNode) old.parentNode.removeChild(old); }, 800);
+    }
+    // 黑膠、封套模式的唱盤：模板留了空位（#m3dvr、#m3dvs），放一張不透明的細節唱片，跟著模板的唱片一起轉
+    var recs = {};
+    function recordLook(id, so) {
+      var hook = document.getElementById(id);
+      if (!hook || !so) return;
+      var kind = (inst.state.pl && inst.state.pl.disc) || 'marble', R0 = recs[id] || (recs[id] = { key: '', cv: null });
+      var css = hook.offsetWidth || 0;
+      if (!css) return;
+      var key = so.id + '|' + kind + '|' + (so.c || []).join(',') + '|' + (so.c2 || '') + '|' + css;
+      if (key === R0.key && R0.cv && R0.cv.parentNode === hook) return;
+      R0.key = key;
+      var cv = R0.cv && R0.cv.parentNode === hook ? R0.cv : document.createElement('canvas');
+      cv.className = 'm3d-rec';
+      cv.width = cv.height = discPx(css);
+      var o = { labelR: 0.358, label: false, opaque: true };
+      o.redraw = function () { if (R0.cv === cv && R0.key === key) drawDisc(cv, so, kind, o); };
+      drawDisc(cv, so, kind, o);
+      if (cv.parentNode !== hook) hook.appendChild(cv);
+      R0.cv = cv;
     }
 
     function flip() {
@@ -328,6 +507,8 @@
       disc.style.transform = 'translate3d(' + P3.sl.toFixed(2) + 'px,0,0)';
       vin.style.transform = 'rotate(' + P3.ang.toFixed(2) + 'deg)';
       gloss.style.backgroundPosition = (50 - (((ry - RY0) % 360 + 540) % 360 - 180) * 1.6).toFixed(1) + '% 0';
+      var la = Math.round((205 + (ry - RY0) * 0.55 - (rx - RX0) * 0.9) * 2) / 2;
+      if (la !== P3.la) { P3.la = la; disc.style.setProperty('--la', String(la)); }
       shadow.style.transform = 'translateX(' + (gx + P3.sl * 0.3 * side).toFixed(1) + 'px) scale(' + (1 - fy / 70).toFixed(3) + ',1)';
       shadow.style.opacity = (0.82 - fy / 45).toFixed(3);
       return busy;
@@ -819,6 +1000,7 @@
       if (so !== st.so) { st.so = so; if (h3) onSong(so); else st.albumSo = null; }
       else if (h3 && st.albumSo && st.swapPh === 0 && st.albumKey !== st.albumSo.id + '|' + (st.albumSo.c || []).join(',')) paintColors(st.albumSo);
       if (h3 && st.albumSo && st.swapPh === 0) discLook(st.albumSo);
+      if (st.open && so) { recordLook('m3dvr', so); recordLook('m3dvs', so); }
       var key = lyKeyOf(so);
       if (key !== ly.key) { ly.key = key; renderLyrics(buildModel(so)); }
       var url = so && so.pic && P.bg !== 'solid' ? picUrl(so.pic, 160) : '';
