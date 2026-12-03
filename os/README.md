@@ -144,16 +144,14 @@
   `claude-shim.js`：在 WARMTH OS 裡打開時，把頁面原本呼叫的 `window.claude.use('sample').json()` 接到 `/api/ai/design`（沒設定 AI 時不提供，遊戲用自己的離線模板），
   `use('downloads').save()` 改成瀏覽器下載。各自的存檔鍵：`tycoon-save`／`dice-prefs`、`embroidery-atelier-profile-v1`＋IndexedDB `embroidery-atelier`、`wgc_*`。
   Mochi Lab 的 `index.html` 需要同資料夾的 `app.js`（壓縮檔裡沒有），所以還沒接上。
-- **形象（Live2D）**：`Stage.html`＋`stage.js`／`stage.css`（畫面）、`live2d.js`（共用播放器 `window.WL2D`）、`vendor/live2d/`（Cubism Core v5＋pixi 7＋pixi-live2d-display；授權見 `../THIRD_PARTY_NOTICES.md`，**商用前請先看 Live2D 那一條**）。
-  入口：聊天室快捷鈕「✨ 看 TA 的形象」（只有角色 `data.stage.model` 存在才出現）；要看誰放在 `sessionStorage` 的 `warmth.stage.char`。
-  `WL2D.ready()` 才去載 vendor 的三個檔（約 820 KB），沒人看形象就完全不下載。`WL2D.mount(box, opts)` 回傳的把手有
-  `expression()`／`motion()`／`view()`／`overlay()`／`poke()`／`snapshot()`／`destroy()`；頁面切走或捲出畫面會自己停止繪製。
-  三個鏡頭（全身／半身／臉）是用 `profile.json` 的 `frame`（人在模型畫布上佔的方框）＋ `safe`（上下要留給標題列和面板的空間）算出來的，不是寫死的座標。
-  **換衣與「變小隻」不走表情管理員**（那邊一次只能有一個），改用 `overlay()` 每一幀蓋參數，所以換表情不會把衣服換回去；
-  拿掉時會把碰過的參數還原成模型的預設值。選過的衣服記在 `warmth.stage.fit.<角色 id>`。
-  **待機**：`profile.json` 的 `sleep.after` 秒沒人理他就播睡著的動作（模型自己會畫 Z z z），畫面暗下來並出現一句旁白；碰一下、按任何鈕就醒。
-  **彩蛋**：`profile.json` 的 `hidden` 裡的東西平常是藏起來的（每一幀蓋上 `hide` 的參數），每次打開形象頁擲一次骰子，中了（`chance`，齋田綠的天使小熊是 1%）才會出現，TA 會自己提一句。
-  藏的那層用 `lock:` 開頭的 overlay 名字，所以最後才蓋上去，換衣服搶不走它。
+- **形象（Live2D）**：只在**視覺小說模式**裡出現（原本的形象頁 `Stage.html` 已拿掉）。`live2d.js`（共用播放器 `window.WL2D`）、`vendor/live2d/`（Cubism Core v5＋pixi 7＋pixi-live2d-display；授權見 `../THIRD_PARTY_NOTICES.md`，**商用前請先看 Live2D 那一條**）。
+  角色 `data.stage = { type:'live2d', model, profile, poster }` 存在時，`vn.js` 的立繪層直接放這個模型（呈現方式 `l2d`）；第一次用到才載 vendor 的三個檔（約 820 KB）。
+  `WL2D.mount(box, opts)` 回傳的把手有 `expression()`／`motion()`／`view()`／`safe()`／`overlay()`／`snapshot()`／`destroy()`；頁面切走或捲出畫面會自己停止繪製。
+  三個鏡頭（全身／半身／特寫）是用 `profile.json` 的 `frame`（人在模型畫布上佔的方框）＋ `safe`（上下要留給標題列和對話框的空間）算出來的，不是寫死的座標。
+  情緒 → 表情：`profile.json` 的 `vn`（齋田綠：開心 catmouth、害羞 blush、難過 teary、生氣 angry、驚訝 daze）。`hidden` 裡的彩蛋在舞台上一直藏著。
+  沒有 WebGL 或載入失敗就改放 `poster`（定裝照）。
+- **視覺小說的角色鏡頭**：每位角色在「角色形象」面板可選呈現方式（Live2D／立繪／頭像半身／肖像窗）、鏡頭（全身／半身／特寫；頭像半身只有半身和特寫）、
+  遠近、高低、大小，存在一對一聊天設定的 `vnArt.pos = { m, v, z, y, s }`（群聊共用）。沒選過時：上傳的立繪 → Live2D → 官方角色的真頭像（例如大肥魚）裁成半身像 → 肖像窗。
   模型資料夾（`assets/live2d/<角色>/`）：`*.model3.json`、`*.moc3`、`*.physics3.json`、`*.cdi3.json`、`tex/`（2048² WebP）、
   `exp/`、`motion/`、`poster.webp`（沒有 WebGL 時顯示的定裝照）、`profile.json`（中文表情分組、換衣、鏡頭、幾句台詞——這個檔是餘溫自己的格式，不是 Live2D 規格）。
 - `Watch.html`＋`watch.js`／`watch.css`：一起看。YouTube（嵌入播放器，用 postMessage 讀播放時間）、bilibili（嵌入，手動「播放中」計時）、直接的影片網址與手機裡的影片（`<video>`，可截圖給 TA 看）；
@@ -182,8 +180,8 @@
   其餘不看路線的提示詞也換了親情版：日記、冰箱便條、沒回訊息的追問、貼文留言、情人節／520 紅包（自創鎖定角色不排）、性格句裡的「吃醋」。
   自創角色：建立時「你們的關係」選「家人／孩子」就會帶鎖（單向，建立後不能解開）；之後加戀愛向的新功能，請先看 `familyLock`。聊天室頂端好感度的等級名稱對鎖住的角色換成親情版（`adapters.js`）。
 - 角色資料另外四個新欄位（都過 `BS()` 白名單）：`virtualSelf`（清楚自己是虛擬角色：Layer 0 的「你是真實的人、不要說自己是 AI」換成「清楚自己是虛擬角色的數位生命」，也不因對方沒回而覺得被冷落）、
-  `proactiveCallOff`（不主動來電）、`voiceSamples`（試音台詞，字串陣列；聲音頁的試聽用，沒有就用通用台詞）、`stage`（形象：`{ type: 'live2d', model, profile, poster }`，給形象頁、視覺小說、通話用）。
-  `/api/officials` 多回 `family`、`fan`、`note`、`voiceSamples`、`stage`（不含任何聲音代碼）。`stage` 由 `Stage.html` 使用（見下面「形象」）。
+  `proactiveCallOff`（不主動來電）、`voiceSamples`（試音台詞，字串陣列；聲音頁的試聽用，沒有就用通用台詞）、`stage`（形象：`{ type: 'live2d', model, profile, poster }`，給視覺小說、之後的通話用）。
+  `/api/officials` 多回 `family`、`fan`、`note`、`voiceSamples`、`stage`（不含任何聲音代碼）。`stage` 由視覺小說模式使用（見下面「形象」）。
   第 33 位齋田綠（`official_saitamidori`）也是使用者給的人設，是目前唯一帶 Live2D 形象的角色；年齡依原設定的「實際年齡」記成 18。
   古風 7 位共用的世界規則：雲州的「傳字鏡」經玄月山靈泉裡的「泉中匣」中繼，和新霓市的手機互通（只能傳字、聲音、照片；朔月那晚收不到）。頭像在 `avatars/`。
 - `RoundTable.html`＋`roundtable*.js`／`roundtable.css`：圓桌會議（大廳、四步建立、會議室五種視圖、觀點地圖、WARMTH ARCHIVE 成果與封存、紀錄、收藏）。localStorage `warmth.roundtable.*`。

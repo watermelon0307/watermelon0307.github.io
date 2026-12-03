@@ -1,5 +1,5 @@
 /* WL2D — Live2D 形象的共用播放器
-   誰會用：形象頁（Stage.html）、之後的視覺小說與通話。
+   誰會用：視覺小說模式（vn.js）、之後的通話。
    用法：
      WL2D.ready().then(function () { ... })        先把 vendor 的三個檔案載進來（只載一次）
      var v = WL2D.mount(box, { model: '...model3.json', view: 'head' });
@@ -101,7 +101,7 @@
     var api = {
       app: app, canvas: canvas, model: null,
       expression: noop, motion: noop, reset: noop, view: setView,
-      resize: resize, look: look, snapshot: snapshot, destroy: destroy,
+      resize: resize, look: look, snapshot: snapshot, destroy: destroy, safe: setSafe,
       overlay: overlay, poke: poke, wake: wake, sleep: sleepNow,
       asleep: function () { return sleeping; },
       running: function () { return !dead && vis && onScreen; }
@@ -241,6 +241,12 @@
         model.x = x0 + (x1 - x0) * e; model.y = y0 + (y1 - y0) * e;
         if (t < 1) requestAnimationFrame(step);
       })(t0);
+      return true;
+    }
+    // 畫面上下要留給別的東西的比例（視覺小說的對話框會跟著鏡頭換）
+    function setSafe(o, instant) {
+      safe = Object.assign({ t: 0, b: 0 }, o || {});
+      if (model) { if (instant) layout(); else setView(viewName); }
       return true;
     }
     function resize() {

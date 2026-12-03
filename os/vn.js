@@ -113,7 +113,39 @@
   }
   function artOf(id) { var a = ART[id]; return a && typeof a === 'object' ? a : {}; }
   function hasArt(id) { var a = artOf(id); return EMO_ZH.some(function (e) { return !!a[e[0]]; }); }
-  function artPos(id) { var p = artOf(id).pos || {}; return { y: clamp(+p.y || 0, -25, 25), s: clamp(+p.s || 1, 0.7, 1.4) }; }
+  /* 每位角色的鏡頭（存在 vnArt.pos，一對一和群聊共用）：
+     y 高低（正數往下，舊資料沿用）、s 大小、z 遠近（負數＝站遠一點：變小、退到地平線、淡一點）、
+     v 鏡頭（full 全身／half 半身／head 特寫，空字串＝這種呈現的預設）、m 呈現方式（auto／l2d／art／bust／win） */
+  var VIEW_OK = { full: 1, half: 1, head: 1 }, MODE_OK = { auto: 1, l2d: 1, art: 1, bust: 1, win: 1 };
+  function artPos(id) {
+    var p = artOf(id).pos || {};
+    return { y: clamp(+p.y || 0, -30, 30), s: clamp(+p.s || 1, 0.6, 1.6), z: clamp(+p.z || 0, -50, 50), v: VIEW_OK[p.v] ? p.v : '', m: MODE_OK[p.m] ? p.m : 'auto' };
+  }
+
+  // ---------- Live2D 形象（角色的 data.stage）：直接站在舞台上、會動、會換表情 ----------
+  function stageOf(ch) { var st = ch && ch.data && ch.data.stage; return st && st.type === 'live2d' && st.model ? st : null; }
+  var l2dP = null, l2dProfs = {};
+  function loadL2D() {
+    if (window.WL2D) return window.WL2D.ready();
+    if (!l2dP) {
+      l2dP = new Promise(function (res, rej) {
+        var sc = document.createElement('script'); sc.src = 'live2d.js';
+        sc.onload = function () { if (window.WL2D) res(); else rej(new Error('live2d.js')); };
+        sc.onerror = function () { l2dP = null; rej(new Error('live2d.js')); };
+        document.head.appendChild(sc);
+      }).then(function () { return window.WL2D.ready(); });
+    }
+    return l2dP;
+  }
+  function l2dBase() { return (window.WL2D && window.WL2D.base) || '../'; }
+  function l2dProf(st) {
+    if (!st.profile) return Promise.resolve({});
+    var u = l2dBase() + st.profile;
+    if (!l2dProfs[u]) l2dProfs[u] = fetch(u).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; });
+    return l2dProfs[u];
+  }
+  // 情緒 → 模型的表情；profile.json 的 vn 可以自己指定，沒有就用這組常見的名字（模型沒有的表情會被略過）
+  var L2D_EMO = { normal: '', happy: 'smile', shy: 'blush', sad: 'teary', angry: 'angry', surprised: 'surprised' };
 
   // ---------- 文字 ----------
   // 夾在句子裡的動作（括號、星號）淡一點；朗讀時拿掉
@@ -491,6 +523,7 @@
     try { if (v.ta && v.src.active()) v.src.setDraft(v.ta.value); } catch (e) { /* 略過 */ }
     document.documentElement.classList.remove('vn-on');
     var done = function () {
+      Object.keys(v.sprites).forEach(function (id) { dropL2D(v.sprites[id]); });
       if (v.el.parentNode) v.el.parentNode.removeChild(v.el);
       syncToggle();
       // 回到一般聊天時停在最新的訊息（舞台開著時一般聊天沒有在捲動）
@@ -1065,11 +1098,73 @@
     if (/^data:/i.test(url)) { try { var body = url.split(',')[1] || ''; got(/;base64,/i.test(url) ? atob(body) : decodeURIComponent(body)); } catch (e) { got(''); } return; }
     fetch(absURL(url)).then(function (r) { return r.ok ? r.text() : ''; }).then(got, function () { got(''); });
   }
+  // 呈現方式：自己選過就照選的（選的那種用不了才往下找）；沒選過：上傳的立繪 → Live2D → 官方角色的真頭像做成半身像 → 肖像窗
   function kindOf(ch) {
+    var m = artPos(ch.id).m, ak = avatarKind(ch), bi = badgeCache[ak.url];
+    var win = ak.k === 'img' || (ak.k === 'svg' && bi && bi.pic) ? 'arch' : 'card';
+    if (m === 'l2d' && stageOf(ch)) return 'l2d';
+    if (m === 'art' && hasArt(ch.id)) return 'art';
+    if (m === 'bust' && ak.k === 'img') return 'bust';
+    if (m === 'win') return win;
     if (hasArt(ch.id)) return 'art';
-    var ak = avatarKind(ch), bi = badgeCache[ak.url];
-    if (ak.k === 'img' || (ak.k === 'svg' && bi && bi.pic)) return 'arch';
-    return 'card';
+    if (stageOf(ch)) return 'l2d';
+    if (ak.k === 'img' && /^official_/.test(String(ch.id))) return 'bust';
+    return win;
+  }
+  function modesOf(ch) {
+    var out = [];
+    if (stageOf(ch)) out.push(['l2d', 'Live2D']);
+    if (hasArt(ch.id)) out.push(['art', '立繪']);
+    if (avatarKind(ch).k === 'img') out.push(['bust', '頭像半身']);
+    out.push(['win', '肖像窗']);
+    return out;
+  }
+  function modeKey(k) { return k === 'arch' || k === 'card' ? 'win' : k; }
+  function viewOf(id, k) {
+    var ps = artPos(id), s = V && V.sprites[id], pv = s && s.prof && s.prof.view;
+    if (k === 'bust') return ps.v === 'head' ? 'head' : 'half';
+    if (k === 'l2d') return ps.v || (VIEW_OK[pv] ? pv : 'half');
+    return ps.v || 'full';
+  }
+  function dropL2D(s) {
+    if (!s) return;
+    s.l2dTok = (s.l2dTok || 0) + 1;
+    if (s.l2dv) { try { s.l2dv.destroy(); } catch (e) { /* 已經收掉了 */ } }
+    s.l2dv = null; s.prof = null;
+  }
+  // 對話框蓋住的那一截：全身要整個站在框上面，特寫把臉往上推，半身就讓腰以下藏在框後面
+  function l2dSafe(s) {
+    var v = V, h = parseFloat(s.el.style.height) || v.h, box = clamp((v.h - v.boxTop) / Math.max(1, h), 0, 0.6), view = viewOf(s.id, 'l2d');
+    return { t: v.land ? 0.05 : 0.08, b: view === 'full' ? box + 0.01 : view === 'head' ? box * 0.85 : 0 };
+  }
+  function mountL2D(s, ch) {
+    var v = V, st = stageOf(ch), tok = s.l2dTok = (s.l2dTok || 0) + 1;
+    var box = s.el.querySelector('.l2'), pimg = s.el.querySelector('.l2p');
+    var alive = function () { return V === v && v.sprites[s.id] === s && s.l2dTok === tok && s.kind === 'l2d'; };
+    // 沒有 WebGL、載入失敗：改放定裝照
+    var poster = function () {
+      if (!alive() || !st.poster || !pimg) return;
+      pimg.onload = function () { pimg.classList.add('on'); s.el.classList.add('still'); };
+      pimg.src = l2dBase() + st.poster;
+    };
+    loadL2D().then(function () { return l2dProf(st); }).then(function (prof) {
+      if (!alive()) return;
+      s.prof = prof || {};
+      if (!window.WL2D.supported()) { poster(); return; }
+      var api = window.WL2D.mount(box, {
+        model: l2dBase() + st.model, view: viewOf(s.id, 'l2d'), frame: s.prof.frame || null, safe: l2dSafe(s), maxDpr: 2,
+        idleMotion: s.prof.idle || 'Idle',
+        onReady: function (a) {
+          if (!alive()) return;
+          // 平常藏起來的東西（彩蛋）在舞台上也藏著；只在形象頁擲骰子
+          (s.prof.hidden || []).forEach(function (hd) { if (hd && hd.k && Array.isArray(hd.hide)) a.overlay('hide:' + hd.k, hd.hide); });
+          s.el.classList.add('live'); setEmo(s, s.emo, true);
+        },
+        onError: function () { if (alive()) { dropL2D(s); s.l2dTok = tok; poster(); } }
+      });
+      if (!api) { poster(); return; }
+      s.l2dv = api;
+    }).catch(function () { poster(); });
   }
   function makeSprite(id) {
     var v = V, ch = v.src.char(id); if (!ch) return null;
@@ -1080,6 +1175,10 @@
       s = v.sprites[id] = { id: id, el: el, kind: '', emo: 'normal', imgs: {}, ar: 0.62 };
     }
     var k = kindOf(ch), pal = v.pal, A = v.A;
+    s.el.setAttribute('data-v', viewOf(id, k));
+    // Live2D 已經站好了：換色調、重排都不必重新載模型
+    if (k === 'l2d' && s.kind === 'l2d' && s.l2dTok) { setEmo(s, s.emo, true); return s; }
+    if (s.kind === 'l2d') { dropL2D(s); s.el.classList.remove('live', 'still'); }
     s.kind = k; s.imgs = {}; s.ready = false;
     s.el.setAttribute('data-k', k);
     var ak = avatarKind(ch), bi = badgeCache[ak.url];
@@ -1096,6 +1195,20 @@
         A.bake(u, pal, { tone: pal.dark ? 0.56 : 0.44, rim: pal.dark ? 0.3 : 0.4, shade: pal.dark ? 0.42 : 0.2, side: 'l', max: 900 }).then(function (b) { if (V !== v || v.sprites[id] !== s) return; im.onload = function () { im.classList.add('on'); }; im.src = b; });
       };
       var x2 = ak.k === 'svg' ? absURL(ak.url) : mediaURL(ak.url, put); if (x2) put(x2);
+      s.ready = true;
+    } else if (k === 'l2d') {
+      s.el.innerHTML = '<div class="mv"><div class="br"><div class="l2"></div><img class="l2p" alt="" draggable="false"></div></div><div class="vn-emote" aria-hidden="true"></div>';
+      s.ready = true;
+      mountL2D(s, ch);
+    } else if (k === 'bust') {
+      // 只有一張方形頭像（例如大肥魚）：裁成半身像，四邊淡出，站在對話框後面
+      s.el.innerHTML = '<div class="mv"><div class="br"><div class="bu"><img class="por" alt="" draggable="false"><i class="tint"></i><i class="dim"></i></div></div></div><div class="vn-emote" aria-hidden="true"></div>';
+      var bim = s.el.querySelector('.por');
+      var putB = function (u) {
+        var pb = prefs().raw ? Promise.resolve(u) : A.bake(u, pal, { tone: pal.dark ? 0.3 : 0.22, rim: pal.dark ? 0.2 : 0.28, shade: pal.dark ? 0.28 : 0.1, side: 'l', max: 1000 });
+        pb.then(function (b) { if (V !== v || v.sprites[id] !== s) return; bim.onload = function () { bim.classList.add('on'); }; bim.src = b; });
+      };
+      var x3 = mediaURL(ak.url, putB); if (x3) putB(x3);
       s.ready = true;
     } else {
       s.el.innerHTML = '<div class="mv"><div class="br"><div class="tk"><i class="dim"></i></div></div></div><div class="vn-emote" aria-hidden="true"></div>';
@@ -1176,11 +1289,31 @@
       var s = v.sprites[id], k = v.slots.indexOf(id);
       if (k < 0 || k >= max) { s.el.classList.add('gone'); s.el.classList.remove('back'); return; }
       var front = !v.src.group || id === v.front || shown.length === 1;
-      var x = slotX(k, n) * W0, w, h, bottom, sc = front ? 1 : 0.93, dy = front ? 0 : 8;
+      var x = slotX(k, n) * W0, w, h, bottom, sc = front ? 1 : 0.93, dy = front ? 0 : 8, ps = artPos(id), framed = false;
       if (s.kind === 'art') {
-        var ps = artPos(id);
-        h = H0 * (v.land ? 0.94 : v.tab ? 0.86 : 0.84) * (n > 1 ? 0.92 : 1) * ps.s; w = h * s.ar;
-        bottom = -H0 * 0.03 - ps.y / 100 * H0;
+        h = H0 * (v.land ? 0.94 : v.tab ? 0.86 : 0.84) * (n > 1 ? 0.92 : 1) * ps.s;
+        // 鏡頭：半身、特寫就是把立繪放大、頭頂留在原來的高度，下面那截藏到畫面外
+        var cut = { full: 1, half: 0.62, head: 0.34 }[viewOf(id, 'art')] || 1;
+        bottom = -H0 * 0.03 - ps.y / 100 * H0 - h * (1 / cut - 1);
+        h = h / cut; w = h * s.ar;
+        framed = true;
+      } else if (s.kind === 'l2d') {
+        // 畫布鋪大一點（模型自己算鏡頭），大小、遠近用縮放，不必每次重畫畫布
+        h = H0 * (v.land ? 0.98 : 0.95);
+        w = n > 1 ? W0 * (v.land ? 0.42 : 0.62) : Math.min(W0, v.land ? H0 * 1.05 : W0);
+        // 一對一：畫布和畫面一樣寬，只往右偏一點點（左邊留給直排的名字），特寫時臉才不會被右邊切掉
+        if (n <= 1 && !v.land) x = W0 * 0.54;
+        bottom = -ps.y / 100 * H0;
+        sc *= ps.s;
+        framed = true;
+      } else if (s.kind === 'bust') {
+        h = H0 * (v.land ? 0.8 : v.tab ? 0.62 : 0.6) * (n > 1 ? 0.86 : 1); w = h * 0.92;
+        var wMax = W0 * (n > 1 ? (v.land ? 0.4 : 0.66) : (v.land ? 0.6 : 1.04));
+        if (w > wMax) { w = wMax; h = w / 0.92; }
+        bottom = H0 - v.boxTop - h * 0.2 - ps.y / 100 * H0;
+        if (n <= 1 && !v.land) x = W0 * 0.54;
+        sc *= ps.s;
+        framed = true;
       } else {
         h = v.land ? H0 * (n > 1 ? 0.54 : 0.68) : v.tab ? H0 * (n > 1 ? 0.42 : 0.5) : H0 * (n > 1 ? 0.4 : 0.47);
         w = h * 0.66;
@@ -1192,9 +1325,21 @@
         bottom = H0 - (v.boxTop + sink);
         x = clamp(x, w / 2 + 10, W0 - w / 2 - 10);
       }
+      // 遠近：站遠一點＝變小、腳往地平線退、顏色淡一點、有一點點景深；站近＝變大、往鏡頭這邊下沉
+      var flt = '';
+      if (framed && ps.z) {
+        var zz = ps.z / 100;
+        sc *= 1 + zz * 0.8;
+        bottom += zz < 0 ? -zz * 0.16 * H0 : -zz * 0.1 * H0;
+        if (zz < -0.1) flt = 'blur(' + ((-zz - 0.1) * 2.4).toFixed(2) + 'px) brightness(' + (1 + zz * 0.3).toFixed(3) + ') saturate(' + (1 + zz * 0.5).toFixed(3) + ')';
+      }
+      s.el.style.filter = flt;
+      if (framed) s.el.setAttribute('data-v', viewOf(id, s.kind));
+      var hadH = s.el.style.height;
       s.el.style.width = Math.round(w) + 'px'; s.el.style.height = Math.round(h) + 'px'; s.el.style.bottom = Math.round(bottom) + 'px';
       s.el.style.setProperty('--cw', Math.round(w) + 'px');
-      s.el.style.transform = 'translate3d(' + Math.round(x - w / 2) + 'px,' + dy + 'px,0) scale(' + sc + ')';
+      s.el.style.transform = 'translate3d(' + Math.round(x - w / 2) + 'px,' + dy + 'px,0) scale(' + sc.toFixed(4) + ')';
+      if (s.kind === 'l2d' && s.l2dv && hadH !== s.el.style.height) s.l2dv.safe(l2dSafe(s), true);
       s.el.style.zIndex = String(front ? 10 : 6 - k);
       s.el.classList.remove('gone');
       s.el.classList.toggle('back', !front);
@@ -1222,6 +1367,11 @@
     var changed = s.emo !== emo;
     s.emo = emo;
     var hasVariant = false;
+    if (s.kind === 'l2d' && s.l2dv) {
+      var em2 = Object.assign({}, L2D_EMO, (s.prof && s.prof.vn) || {}), want = em2[emo] || '';
+      hasVariant = !!want && s.l2dv.expression(want) !== false;
+      if (!hasVariant) s.l2dv.expression('');
+    } else if (s.kind === 'l2d') hasVariant = true;   // 模型還在載：表情等它好了再換，不先冒符號
     if (s.kind === 'art') {
       var art = artOf(s.id);
       hasVariant = !!art[emo];
@@ -1254,7 +1404,7 @@
   // 第一次看到某位角色用肖像窗出場：給一次很淡的提示，可以替 TA 換上立繪
   function tipCast() {
     var v = V; if (!v || v.panel) return;
-    var ids = Object.keys(v.sprites).filter(function (id) { return v.sprites[id].kind !== 'art' && !prefs().tip[id]; });
+    var ids = Object.keys(v.sprites).filter(function (id) { var kk = v.sprites[id].kind; return kk !== 'art' && kk !== 'l2d' && kk !== 'bust' && !prefs().tip[id]; });
     if (!ids.length) return;
     var id = ids[0], b = v.q('.vn-tip');
     b.textContent = '可以為 ' + v.src.nameOf(id) + ' 換上立繪'; b.setAttribute('data-id', id); b.hidden = false;
@@ -1686,7 +1836,7 @@
       sw('here', '這段聊天用視覺小說模式', '關掉就回到一般聊天，下次打開也是一般聊天', true) +
       sw('def', '其他聊天也預設用視覺小說模式', '沒有自己設定過的聊天室，打開就是這個模式', p.def) +
       (wideOK ? sw('wide', '平板上用滿整個畫面', '舞台超出手機外框，場景和人物鋪滿整個平板', p.wide) : '') +
-      '<div class="vn-sec">角色立繪</div><button type="button" class="vn-btn wide" data-p="cast">上傳立繪與表情</button>' +
+      '<div class="vn-sec">角色形象</div><button type="button" class="vn-btn wide" data-p="cast">形象、鏡頭與立繪</button>' +
       '<button type="button" class="vn-btn q wide" data-p="exit">回到一般聊天</button>';
     openPanel('設置', 'Settings', html, function (k, b) {
       if (k === 'seg') {
@@ -1723,7 +1873,10 @@
   function castHtml(ch) {
     var v = V, art = artOf(ch.id), has = hasArt(ch.id), ps = artPos(ch.id), th = v.A.thumb(v.sceneKind || 'night', v.pal);
     var pv = art.normal || EMO_ZH.map(function (e) { return art[e[0]]; }).filter(Boolean)[0];
-    return '<div class="vn-cast-who">' + esc(ch.name) + '</div>' +
+    var k = kindOf(ch), st = stageOf(ch);
+    if (k === 'l2d' && st && st.poster) pv = l2dBase() + st.poster;
+    else if (k === 'bust') pv = avatarKind(ch).url;
+    return '<div class="vn-cast-who">' + esc(ch.name) + '</div>' + frameHtml(ch, k) +
       '<div class="vn-cast-row"><div class="vn-pv" style="background-image:' + esc(th) + '" aria-hidden="true">' + (pv ? '<img alt="" data-u="' + esc(pv) + '" style="height:' + Math.round(ps.s * 92) + '%;bottom:' + (-ps.y - 2) + '%">' : '<span class="g">' + esc(((badgeCache[avatarKind(ch).url] || {}).glyph) || Array.from(ch.name || '').slice(-1)[0] || '') + '</span>') + '</div>' +
       '<div class="vn-tiles">' + EMO_ZH.map(function (e) {
         var u = art[e[0]];
@@ -1731,16 +1884,58 @@
           (u ? '<img alt="" data-u="' + esc(u) + '">' : icon(IC.plus, 'plus')) + '<span>' + e[1] + '</span></button>';
       }).join('') + '</div></div>' +
       '<button type="button" class="vn-btn q wide" data-p="multi" data-c="' + esc(ch.id) + '">一次選好幾張（依檔名對應表情）</button>' +
-      (has ? '<div class="vn-sliders"><label><span>上下</span><input type="range" min="-25" max="25" step="1" value="' + ps.y + '" data-pos="y" data-c="' + esc(ch.id) + '" aria-label="' + esc(ch.name) + ' 立繪上下位置"></label><label><span>大小</span><input type="range" min="70" max="140" step="1" value="' + Math.round(ps.s * 100) + '" data-pos="s" data-c="' + esc(ch.id) + '" aria-label="' + esc(ch.name) + ' 立繪大小"></label></div>' : '');
+      '';
+  }
+  // 呈現方式、鏡頭（全身／半身／特寫）、遠近、高低、大小；改了舞台上馬上看得到
+  function frameHtml(ch, k) {
+    var ps = artPos(ch.id), id = esc(ch.id), nm = esc(ch.name), ms = modesOf(ch), h = '<div class="vn-frm">';
+    var fseg = function (f, items, cur, label) {
+      return '<div class="vn-frm-l">' + label + '</div><div class="vn-seg" role="group" aria-label="' + nm + ' ' + label + '">' + items.map(function (x) {
+        return '<button type="button" data-p="fseg" data-f="' + f + '" data-c="' + id + '" data-v="' + x[0] + '" aria-pressed="' + (x[0] === cur) + '">' + esc(x[1]) + '</button>';
+      }).join('') + '</div>';
+    };
+    if (ms.length > 1) h += fseg('m', ms, modeKey(k), '呈現');
+    var vs = k === 'l2d' || k === 'art' ? [['full', '全身'], ['half', '半身'], ['head', '特寫']] : k === 'bust' ? [['half', '半身'], ['head', '特寫']] : null;
+    if (vs) h += fseg('v', vs, viewOf(ch.id, k), '鏡頭');
+    if (vs) {
+      var rg = function (key, label, min, max, val, aria) { return '<label><span>' + label + '</span><input type="range" min="' + min + '" max="' + max + '" step="1" value="' + val + '" data-pos="' + key + '" data-c="' + id + '" aria-label="' + nm + ' ' + aria + '"></label>'; };
+      h += '<div class="vn-sliders">' + rg('z', '遠近', -50, 50, ps.z, '站的遠近，往右走近') + rg('y', '高低', -30, 30, -ps.y, '站的高低，往右升高') + rg('s', '大小', 60, 160, Math.round(ps.s * 100), '大小') + '</div>' +
+        '<button type="button" class="vn-btn q wide" data-p="frst" data-c="' + id + '">鏡頭還原</button>';
+    }
+    return h + '</div>';
+  }
+  // 改鏡頭：先在這台裝置生效，停手 0.7 秒後存進聊天資料
+  var frmT = {};
+  function setFrame(ch, patch) {
+    var art = Object.assign({}, artOf(ch.id)), ps = Object.assign({}, art.pos || {}, patch);
+    Object.keys(ps).forEach(function (key) { if (ps[key] === null) delete ps[key]; });
+    art.pos = ps; ART[ch.id] = art;
+    clearTimeout(frmT[ch.id]); frmT[ch.id] = setTimeout(function () { saveArt(ch, function (a) { a.pos = ps; }, null, true); }, 700);
+    return ps;
   }
   function openCast() {
     var v = V; if (!v) return;
     var cs = v.src.chars();
-    var html = cs.map(castHtml).join('') + '<p class="vn-note">建議用去背的直式 PNG，人物站在圖片下緣。檔名有「happy、開心、shy、害羞……」的話，一次選好幾張會自動放進對的表情。立繪存在這位角色的聊天資料裡，一對一和群聊都會用到。沒有上傳的表情會用「平常」那張；一張都沒有的話，舞台上是依頭像畫的肖像窗。</p>';
-    var keep = v.panel && v.panel.getAttribute('aria-label') === '角色立繪';
-    var el = openPanel('角色立繪', 'Portraits', html, function (k, b) {
+    var html = cs.map(castHtml).join('') + '<p class="vn-note">建議用去背的直式 PNG，人物站在圖片下緣。檔名有「happy、開心、shy、害羞……」的話，一次選好幾張會自動放進對的表情。立繪存在這位角色的聊天資料裡，一對一和群聊都會用到。沒有上傳的表情會用「平常」那張；一張都沒有的話：有 Live2D 形象的角色直接站上舞台、會動會換表情；只有頭像照片的官方角色裁成半身像；其他是依頭像畫的肖像窗。每位角色的呈現方式、鏡頭（全身／半身／特寫）、遠近、高低、大小都能在上面調。</p>';
+    var keep = v.panel && v.panel.getAttribute('aria-label') === '角色形象';
+    var el = openPanel('角色形象', 'Cast', html, function (k, b) {
       var cid = b.getAttribute('data-c'), ch = v.src.char(cid) || cs.filter(function (c) { return c.id === cid; })[0];
       if (!ch) return;
+      if (k === 'fseg') {
+        var f = b.getAttribute('data-f'), val = b.getAttribute('data-v');
+        if (f === 'm') { setFrame(ch, { m: val, v: null }); if (v.sprites[ch.id]) { makeSprite(ch.id); place(); } openCast(); return; }
+        setFrame(ch, { v: val });
+        peek(1600);
+        Array.prototype.forEach.call(b.parentNode.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+        var sp = v.sprites[ch.id];
+        if (sp) { place(); if (sp.l2dv) { sp.l2dv.view(val); sp.l2dv.safe(l2dSafe(sp)); } }
+        return;
+      }
+      if (k === 'frst') {
+        setFrame(ch, { y: null, s: null, z: null, v: null });
+        if (v.sprites[ch.id]) { place(); var sp2 = v.sprites[ch.id]; if (sp2.l2dv) { sp2.l2dv.view(viewOf(ch.id, 'l2d')); sp2.l2dv.safe(l2dSafe(sp2)); } }
+        openCast(); return;
+      }
       if (k === 'multi') { pickArt(ch, null, b, true); return; }
       if (k !== 'tile') return;
       var e = b.getAttribute('data-e'), has = artOf(ch.id)[e];
@@ -1748,16 +1943,20 @@
       else pickArt(ch, e, b, true);
     }, keep);
     Array.prototype.forEach.call(el.querySelectorAll('img[data-u]'), function (im) { var x = mediaURL(im.getAttribute('data-u'), function (u) { im.src = u; }); if (x) im.src = x; });
-    var posT = 0;
+    // 調鏡頭時面板變透明，只留控制項，舞台上的角色看得到；放開手一下子就回來
+    var peekT = 0;
+    function peek(ms) { clearTimeout(peekT); el.classList.add('peek'); if (ms) peekT = setTimeout(function () { el.classList.remove('peek'); }, ms); }
+    el.addEventListener('pointerdown', function (e) { if (e.target.closest && e.target.closest('input[data-pos]')) peek(0); });
+    ['pointerup', 'pointercancel', 'change'].forEach(function (t) { el.addEventListener(t, function () { if (el.classList.contains('peek')) peek(900); }); });
     el.addEventListener('input', function (e) {
       var r = e.target; if (!r || !r.getAttribute || !r.getAttribute('data-pos')) return;
       var ch = v.src.char(r.getAttribute('data-c')) || cs.filter(function (c) { return c.id === r.getAttribute('data-c'); })[0]; if (!ch) return;
-      var art = Object.assign({}, artOf(ch.id)), ps = Object.assign({ y: 0, s: 1 }, art.pos || {});
-      if (r.getAttribute('data-pos') === 'y') ps.y = +r.value; else ps.s = +r.value / 100;
-      art.pos = ps; ART[ch.id] = art;
-      var pv = r.closest('.vn-wrap').querySelector('.vn-pv img'); if (pv) { pv.style.height = Math.round(ps.s * 92) + '%'; pv.style.bottom = (-ps.y - 2) + '%'; }
+      if (!el.classList.contains('peek')) peek(1400);
+      var key = r.getAttribute('data-pos'), patch = {};
+      if (key === 'y') patch.y = -r.value; else if (key === 'z') patch.z = +r.value; else patch.s = +r.value / 100;
+      var ps = Object.assign({ y: 0, s: 1 }, setFrame(ch, patch));
+      var pv = kindOf(ch) === 'art' && r.closest('.vn-wrap') && r.closest('.vn-wrap').querySelector('.vn-pv img'); if (pv) { pv.style.height = Math.round(ps.s * 92) + '%'; pv.style.bottom = (-ps.y - 2) + '%'; }
       place();
-      clearTimeout(posT); posT = setTimeout(function () { saveArt(ch, function (a) { a.pos = ps; }, null, true); }, 700);
     });
   }
   function pickArt(ch, e, tile, multi) {
@@ -1845,7 +2044,7 @@
     var items = [['bare', '隱藏介面，只看場景', IC.eyeOff], ['opts', '給我幾個選項', IC.choice]];
     var lastI = -1; if (line) v.lines.forEach(function (x, j) { if (x.sid && x.sid === line.sid) lastI = j; });
     if (line && line.sid && lastI < v.lines.length - 1) items.push(['back', '回檔到這一句', IC.rewind]);
-    items.push(['cast', '上傳立繪與表情', IC.person]);
+    items.push(['cast', '角色形象與鏡頭', IC.person]);
     if (v.src.openTools) items.push(['tools', '照片・紅包・通話', IC.image]);
     items.push('-', ['exit', '回到一般聊天', IC.chat]);
     popMenu(items, function (k) {

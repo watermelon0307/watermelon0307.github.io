@@ -177,5 +177,13 @@
 		"要不要喝點什麼？我有薄荷檸檬水。",
 		"別靠太近喔——騙你的，過來一點也沒關係。"
 	],
-	"credit": "Live2D 模型由使用者提供"
+	"credit": "Live2D 模型由使用者提供",
+	"vn": {
+		"normal": "",
+		"happy": "catmouth",
+		"shy": "blush",
+		"sad": "teary",
+		"angry": "angry",
+		"surprised": "daze"
+	}
 }
