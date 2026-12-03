@@ -309,7 +309,7 @@
   // ============================================================
   // 音樂：網易雲雲端播放器（外層的全域面板，換畫面不會斷）
   // ============================================================
-  W.adapt('Music', function () {
+  W.adapt('Music', function (inst) {
     var host = W.host;
     if (!host || !host.music) return;
     var root = W.root(), scroller = root && root.querySelector(':scope > .ns');
@@ -381,7 +381,7 @@
       var sub = me ? '已登入：' + (me.nickname || '網易雲帳號') : qrKey || busy ? '掃碼登入你的網易雲' : '掃碼登入你的網易雲 · 搜歌、播放、歌詞';
       if (s && host.music.configured) sub = (playing ? '正在播放：' : '暫停中：') + s.name + (s.artist ? ' — ' + s.artist : '');
       var btns = me
-        ? '<button class="p" data-n="cloud">打開播放器</button><button data-n="logout">登出</button>'
+        ? '<button data-n="cloud">打開播放器</button><button data-n="logout">登出</button>'
         : qrKey ? '<button data-n="qr">重新取得</button><button data-n="cancel">取消</button>'
         : '<button class="p" data-n="qr"' + (busy ? ' disabled' : '') + '>掃碼登入</button><button data-n="cloud">先不登入，直接聽</button>';
       card.innerHTML = '<div class="h"><span class="lg' + (playing ? ' pl' : '') + '" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18.5V6l10-2v12.5"/><circle cx="6.5" cy="18.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg></span>' +
@@ -389,9 +389,17 @@
         (qrKey ? '<div class="qr">' + (lastImg ? '<img alt="網易雲登入二維碼" src="' + lastImg + '">' : '') + '<p class="qst" role="status">' + esc(msg) + '</p>' +
           '<p class="qh">二維碼就在這支手機上？長按圖片「儲存到照片」或截圖，再到網易雲 App 的「掃一掃」→ 右上角「相簿」選它。</p></div>'
           : msg ? '<p class="qst" role="status">' + esc(msg) + '</p>' : '') +
+        (me && inst ? '<form class="ns2" role="search"><input type="search" enterkeyhint="search" placeholder="搜網易雲的歌，點了就播、也能一起聽" value="' + esc(nq) + '" aria-label="搜網易雲的歌"><button class="p" type="submit">搜尋</button></form>' +
+          (nmsg ? '<p class="qst">' + esc(nmsg) + '</p>' : '') +
+          (nres.length ? '<div class="nl">' + nres.map(function (r, i) {
+            var on = nowId() === -r.id;
+            return '<button type="button" class="ni' + (on ? ' on' : '') + (r.noCopyright ? ' nc' : '') + '" data-i="' + i + '"><b>' + esc(r.name) + '</b><small>' + esc((r.artists || []).join(' / ')) + (r.album ? ' · ' + esc(r.album) : '') + (r.noCopyright ? ' · 暫時無法播放' : '') + '</small></button>';
+          }).join('') + '</div>' : '') : '') +
         '<div class="r">' + btns + '</div>';
     }
     card.addEventListener('click', function (e) {
+      var it = e.target.closest('.ni[data-i]');
+      if (it) { playNcm(+it.getAttribute('data-i')); return; }
       var b = e.target.closest('button[data-n]');
       if (!b) return;
       var n = b.getAttribute('data-n');
@@ -400,6 +408,124 @@
       else if (n === 'logout') { setAuth(''); me = null; msg = '已登出'; render(); }
       else if (n === 'cloud') { if (host.music.cloud) host.music.cloud(); }
     });
+    card.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var inp = card.querySelector('.ns2 input'); nq = inp ? inp.value.trim() : '';
+      if (!nq) return;
+      try { inp.blur(); } catch (er) { /* 略過 */ }
+      nmsg = '搜尋中…'; render();
+      call('/api/search', { q: nq, limit: 20 }).then(function (d) { nres = (d && d.songs) || []; nmsg = nres.length ? '' : '找不到這首'; render(); })
+        .catch(function (er) { nmsg = er.message; render(); });
+    });
+
+    // ---------- 網易雲的歌放進這個播放器：真的聲音、歌詞、封面，也能開「一起聽」 ----------
+    // 網易雲的歌用負數 id 加進 inst.SONGS，播放、佇列、一起聽房間都照原本的流程；背後的 <audio> 讓進度跟真的聲音同步
+    var nq = '', nres = [], nmsg = '', AU = new Audio(), auFor = 0, loadingFor = 0, expPos = null;
+    AU.preload = 'auto';
+    function nowId() { return inst && inst.state ? inst.state.cur : null; }
+    function hue(n) { var h = (Math.abs(n) * 2654435761) % 360; return h; }
+    function hsl(h, l) { var a = .55 * Math.min(l, 1 - l), f = function (k) { var x = (k + h / 30) % 12; var c = l - a * Math.max(-1, Math.min(x - 3, 9 - x, 1)); return Math.round(c * 255).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); }
+    function addSong(r) {
+      var id = -Number(r.id), so = inst.song(id);
+      if (so) return id;
+      var h = hue(r.id);
+      inst.SONGS.push({ id: id, t: r.name || '（未命名）', a: (r.artists && r.artists.length) ? r.artists : ['網易雲'], al: r.album || '網易雲音樂',
+        d: Math.max(1, Math.round((r.duration || 0) / 1000)) || 240, c: [hsl(h, .28), hsl((h + 40) % 360, .68)], py: '', alias: [],
+        ncm: Number(r.id), pic: r.cover || '', nc: !!r.noCopyright, lr: [[0, '♪']] });
+      return id;
+    }
+    function silent() {   // 一小段無聲 WAV：在使用者點擊的當下先讓這個 <audio> 開始播放，iPhone 之後才允許自動換歌
+      var n = 800, b = new Uint8Array(44 + n), v = new DataView(b.buffer), w = function (o, t) { for (var i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
+      w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+      for (var i = 44; i < b.length; i++) b[i] = 128;
+      var s2 = ''; for (var j = 0; j < b.length; j++) s2 += String.fromCharCode(b[j]);
+      return 'data:audio/wav;base64,' + btoa(s2);
+    }
+    var SILENT = silent();
+    function unlock() { try { if (!auFor) { AU.src = SILENT; var p = AU.play(); if (p && p.catch) p.catch(function () {}); } } catch (e) { /* 略過 */ } }
+    function playNcm(i) {
+      var r = nres[i];
+      if (!r || !inst) return;
+      if (r.noCopyright) { W.toast('這首在網易雲暫時無法播放（版權或地區限制）'); return; }
+      unlock();
+      var ids = nres.filter(function (x) { return !x.noCopyright; }).map(addSong);
+      inst.play(-Number(r.id), ids);
+      render();
+    }
+    function parseLrc(t) {
+      var out = [];
+      String(t || '').split('\n').forEach(function (line) {
+        var m, re = /\[(\d+):(\d+(?:\.\d+)?)\]/g, times = [], txt = line.replace(re, '').trim();
+        while ((m = re.exec(line))) times.push(+m[1] * 60 + +m[2]);
+        if (txt) times.forEach(function (tt) { out.push([Math.round(tt * 100) / 100, txt]); });
+      });
+      out.sort(function (a, b) { return a[0] - b[0]; });
+      return out.length ? out : [[0, '♪ 純音樂或沒有歌詞']];
+    }
+    function loadSong(so) {
+      loadingFor = so.ncm;
+      call('/api/playurl', { id: so.ncm }).then(function (d) {
+        if (loadingFor !== so.ncm) return;
+        loadingFor = 0;
+        if (!d || !d.url) {
+          so.nc = true;
+          W.toast(d && d.message ? d.message : '這首暫時無法播放');
+          if (inst.state.cur === so.id) inst.setState({ playing: false });
+          return;
+        }
+        auFor = so.ncm; AU.src = d.url; expPos = 0;
+        try { AU.currentTime = 0; } catch (e) { /* 略過 */ }
+        if (inst.state.cur === so.id && inst.state.playing) tryPlay();
+        if (d.freeTrial) W.toast('這首只有試聽片段（需要 VIP）');
+      }).catch(function (e) { if (loadingFor === so.ncm) loadingFor = 0; W.toast(e.message); if (inst.state.cur === so.id) inst.setState({ playing: false }); });
+      if (!so.lrLoaded) {
+        so.lrLoaded = true;
+        call('/api/lyric', { id: so.ncm }).then(function (d) { so.lr = parseLrc(d && d.lrc); inst.setState({}); }).catch(function () { so.lrLoaded = false; });
+      }
+    }
+    function tryPlay() {
+      var p = AU.play();
+      if (p && p.catch) p.catch(function (e) {
+        if (e && e.name === 'NotAllowedError') { inst.setState({ playing: false }); W.toast('按一下播放鍵開始'); }
+      });
+    }
+    AU.addEventListener('loadedmetadata', function () {
+      var so = inst && inst.song(-auFor);
+      if (so && isFinite(AU.duration) && AU.duration > 1) { so.d = Math.round(AU.duration); }
+    });
+    AU.addEventListener('ended', function () { var so = inst && inst.song(inst.state.cur); if (so && so.ncm === auFor) inst.onEnd(); });
+    if (inst && typeof inst.step === 'function') {
+      var oc = inst.cover.bind(inst);
+      inst.cover = function (so) { var b2 = oc(so); return so && so.pic ? 'center / cover no-repeat url("' + String(so.pic).replace(/["\\()]/g, '') + '?param=300y300"), ' + b2 : b2; };
+      // 一起聽的投票用目前歌曲 id 當亂數種子；網易雲的歌是負數 id，負數取餘數會選到不存在的歌 → 種子改用正數、再濾掉無效的
+      var onv = inst.newVote.bind(inst);
+      inst.newVote = function (room, cur) {
+        var v = onv(room, typeof cur === 'number' && cur < 0 ? (-cur) % 9973 : cur);
+        v.cands = v.cands.filter(function (id, i, arr) { return id !== cur && inst.song(id) && arr.indexOf(id) === i; });
+        if (!v.cands.length) { var alt = inst.SONGS.filter(function (x) { return !x.nc && x.id !== cur; }).slice(0, 3).map(function (x) { return x.id; }); v.cands = alt; }
+        return v;
+      };
+      var origStep = inst.step.bind(inst);
+      inst.step = function () {
+        var st = inst.state, so = inst.song(st.cur);
+        if (!so || !so.ncm) { if (!AU.paused && auFor) AU.pause(); expPos = null; return origStep(); }
+        if (auFor !== so.ncm) { if (loadingFor !== so.ncm) { AU.pause(); loadSong(so); } return; }   // 還在取播放地址：進度先停著
+        if (!st.playing || st.seeking) { if (!AU.paused) AU.pause(); expPos = st.pos; return origStep(); }
+        if (expPos !== null && Math.abs(st.pos - expPos) > 1.2) { try { AU.currentTime = st.pos; } catch (e) { /* 略過 */ } }   // 使用者拖了進度條
+        if (AU.paused && !AU.ended) tryPlay();
+        if (AU.readyState < 3 || AU.paused) { expPos = st.pos; return; }   // 緩衝中：不往前走
+        var cur = AU.currentTime;
+        st.pos = Math.max(0, cur - 0.25);   // 讓原本的 step 把進度設成真的播放位置（一起聽房間的計時、TA 說話照原本的邏輯）
+        origStep();
+        expPos = cur;
+      };
+      window.addEventListener('pagehide', function () { try { AU.pause(); } catch (e) { /* 略過 */ } });
+    }
+    css.textContent += '.wos-ncm .ns2{display:flex;gap:8px}.wos-ncm .ns2 input{flex:1;min-width:0;height:38px;padding:0 14px;border:0;border-radius:19px;font:inherit;font-size:14px;color:#EAF1FF;background:rgba(0,0,0,.28);box-shadow:inset 0 0 0 1px rgba(200,215,255,.16)}' +
+      '.wos-ncm .nl{display:flex;flex-direction:column;gap:6px;max-height:340px;overflow:auto;-webkit-overflow-scrolling:touch}' +
+      '.wos-ncm .ni{display:block;width:100%;height:auto;min-height:48px;padding:8px 12px;text-align:left;border-radius:14px;background:rgba(255,255,255,.06)}' +
+      '.wos-ncm .ni b{font-size:14px}.wos-ncm .ni small{margin-top:2px}.wos-ncm .ni.on{box-shadow:inset 0 0 0 1.5px #B49CFF;background:rgba(180,156,255,.14)}.wos-ncm .ni.nc{opacity:.5}';
     css.textContent += '.wos-ncm .qr{display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 0 2px}' +
       '.wos-ncm .qr img{width:200px;height:200px;border-radius:16px;background:#fff;image-rendering:pixelated;-webkit-touch-callout:default}' +
       '.wos-ncm .qst{margin:0;font-size:13px;color:#EAF1FF;text-align:center}.wos-ncm .qh{margin:0;font-size:12px;line-height:1.5;color:#AEBCDC;text-align:center}' +
