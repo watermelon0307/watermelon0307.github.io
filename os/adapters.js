@@ -435,17 +435,18 @@
     function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function render() {
       var st = host.music.state, ok = host.music.configured, s = st.song;
-      var sub = !ok ? '還沒連接 · 一鍵部署你自己的播放器' : s ? (st.playing ? '正在播放：' : '暫停中：') + s.name + (s.artist ? ' — ' + s.artist : '') : '已連接 · 搜歌、歌單、每日推薦、歌詞都在裡面';
+      var sub = !ok ? '網易雲 App 掃碼登入 · 搜歌、播放、歌詞' : s ? (st.playing ? '正在播放：' : '暫停中：') + s.name + (s.artist ? ' — ' + s.artist : '') : '已連接 · 搜歌、歌單、每日推薦、歌詞都在裡面';
       if (st.together) sub += ' · 和 ' + st.together + ' 一起聽';
       card.innerHTML = '<div class="h"><span class="lg' + (st.playing ? ' pl' : '') + '" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"/></svg></span>' +
         '<div class="t"><b>網易雲 · 雲端播放器</b><small>' + esc(sub) + '</small></div></div>' +
-        '<div class="r">' + (ok ? '<button class="p" data-n="open">打開播放器</button><button data-n="share">♡ 一起聽</button><button data-n="setup">設定</button>' : '<button class="p" data-n="setup">連接播放器</button>') + '</div>';
+        '<div class="r">' + (ok ? '<button class="p" data-n="open">打開播放器</button><button data-n="share">♡ 一起聽</button><button data-n="setup">設定</button>' : '<button class="p" data-n="cloud">打開雲端音樂</button><button data-n="setup">自己的播放器</button>') + '</div>';
     }
     card.addEventListener('click', function (e) {
       var b = e.target.closest('button[data-n]');
       if (!b) return;
       var n = b.getAttribute('data-n');
       if (n === 'open') host.music.open();
+      else if (n === 'cloud') { if (host.music.cloud) host.music.cloud(); else host.music.setup(); }
       else if (n === 'setup') host.music.setup();
       else if (n === 'share') host.music.share();
     });
@@ -562,7 +563,7 @@
       if (id === 'phone') { W.go('PhoneAgent.html', b); return; }
       if (id === 'fav') { W.go('Favorites.html', b); return; }
       if (id === 'read') { W.go('Read.html', b); return; }
-      if (id === 'music') { if (host && host.music) host.music.setup(); else W.toast('請從 WARMTH OS 主畫面打開完整 App'); return; }
+      if (id === 'music') { if (host && host.music) { if (!host.music.configured && host.music.cloud) host.music.cloud(); else host.music.setup(); } else W.toast('請從 WARMTH OS 主畫面打開完整 App'); return; }
       if (id === 'fx') { var isl = null; try { isl = window.top.WarmthIsland; } catch (er) { isl = null; } if (isl) isl.settings(); else W.toast('請從 WARMTH OS 主畫面打開完整 App'); return; }
       if (id === 'lang') { e.preventDefault(); e.stopPropagation(); pickLang(); return; }
       if (id === 'logout') {
