@@ -203,7 +203,7 @@ const CFG = {
         const on = audio && audio.radioOn; spin += ((on ? 3.6 : 0) - spin) * (1 - Math.exp(-dt * 2)); if (rec) rec.rotation.z += dt * spin;
         // 窗簾
         if (backWall) cu.visible = cuShown && backWall.cur > 0.36;   // 後牆降下（鏡頭轉到背面）時窗簾與窗簾桿跟著收起，不留在半空
-        drawn += (drawT - drawn) * (1 - Math.exp(-dt * 3.2)); sit(Math.max(0.05, drawn)); if (cL) cL.rotation.z = Math.sin(t * 0.6) * 0.004 * (1 - drawn * 0.5);
+        drawn += (drawT - drawn) * (1 - Math.exp(-dt * 3.2)); sit(Math.max(0.05, drawn)); if (cL) cL.rotation.z = calm ? 0 : (Math.sin(t * 0.6) * 0.8 + Math.sin(t * 1.37 + 0.4) * 0.2) * 0.011 * (1 - drawn * 0.4); if (cR) cR.rotation.z = calm ? 0 : (Math.sin(t * 0.55 + 1.7) * 0.8 + Math.sin(t * 1.21 + 2.2) * 0.2) * -0.011 * (1 - drawn * 0.4);   // 窗簾被風輕輕吹動（第四輪：兩片都動、幅度大一點）
         if (mood) { L.fill.color.lerp(moodC.fill, 0.05); }
       },
       pointK(k) { return k === 'candle' ? 0.1 + 0.9 * (pts.candle.userData.k || 0) * (env.calm ? 1 : 0.93 + 0.07 * Math.sin(performance.now() / 90)) : k === 'dome' ? 0.5 + 0.5 * bloomT : 1; },

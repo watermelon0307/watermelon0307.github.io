@@ -51,7 +51,7 @@ export async function buildRoom(ctx, cfg) {
   const trace = ctx.q.get('trace'), T0 = performance.now(), tr = (m) => { if (trace) console.log('[space:' + cfg.id + ']', m, Math.round(performance.now() - T0)); };
   const GL = (cfg.shell ? [] : ['wall_a', 'wall_b', 'wall_c', 'floor', 'rug']).concat(['sofa', 'coffee_table', 'desk', 'chair', 'wardrobe', 'cabinet', 'tv_console', 'vanity', 'stool', 'kitchen', 'phone', 'diary', 'radio', 'crystal', 'wallet', 'camera', 'console', 'easel', 'mailbox', 'toybox', 'petbed', 'toys']).concat(cfg.shell ? [].concat(cfg.shell.walls.map((w) => w.glb), cfg.shell.floor || 'floor', cfg.shell.rug || [], (cfg.shell.statics || []).map((x) => x.glb)) : []).concat(cfg.glbs || []);
   GL.forEach((n) => { W3D.assets.model(BASE + n + '.glb').catch(() => {}); });
-  const baker = createBaker(W3D), dmk = cfg.decorMats || {}, keepArch = new Set([].concat(dmk.wall || [], dmk.frame || [], dmk.floor || []));
+  const baker = createBaker(W3D, { fx: cfg.fx }), dmk = cfg.decorMats || {}, keepArch = new Set([].concat(dmk.wall || [], dmk.frame || [], dmk.floor || []));
   const table = cfg.mats(W3D, T), CANON = cfg.canon || {}, matCache = new Map(), wallCache = new Map(), floorCache = new Map(), screens = {};
   const NO_MERGE = /(door|lid|flap|cover|knob|lens|cart|screen|flag|bell|core|glass|canvas|board|mirror|lamp|flow|fire|petal|_l\d|curtain|rod|star|ball|drip|choc|gift|sculpt|orb|fluid|card|letter|record|toy)/i;
   const stubs = new Map(), stub = (n) => { if (!stubs.has(n)) { const m = new T.MeshStandardMaterial(); m.name = n; stubs.set(n, m); } return stubs.get(n); };

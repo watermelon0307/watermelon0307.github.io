@@ -14,7 +14,7 @@
 import { loadModel, createBaker, shadowLite, SWAY } from './space-merge.js';
 import { petHost, petGo, petUpdate, petTap } from './space-pet.js';
 import { gardenWeather } from './space-lv-wx.js';
-import { look, lookAt, markGlow, halos, flick } from './space-look.js';
+import { look, lookAt, markGlow, halos, flick, beam, dust } from './space-look.js';
 
 export const LAYOUT = {
   attic: { zh: '閣樓', en: 'ATTIC', c: [0, 5.8, 0], box: [[-3.97, 5.8, -3.27], [3.97, 8.6, 3.27]], tag: [-4.25, 6.9, 1.2] },
@@ -90,7 +90,7 @@ export async function buildLevel(ctx, def, id, cfg, shared) {
   const { W3D, T, stage, audio } = ctx, LY = LAYOUT[id], C = LY.c, tw = W3D.anim.tween;
   const BASE = '../assets/models/space/' + def.dir + '/', trace = ctx.q.get('trace'), T0 = performance.now();
   const root = new T.Group(); root.name = 'lv:' + id; root.visible = false; ctx.scene.add(root);
-  const baker = createBaker(W3D), keep = new Set(), skipped = [];
+  const baker = createBaker(W3D, { fx: def.fx }), keep = new Set(), skipped = [];
   for (const k in (cfg.decor || {})) (cfg.decor[k] || []).forEach((o) => Object.keys(o.set || {}).forEach((n) => keep.add(n)));
   (cfg.keep || []).forEach((n) => keep.add(n));
   const table = Object.assign({}, DRESS_MATS, def.matTable ? def.matTable(W3D, T) : {}, cfg.mats ? cfg.mats(W3D, T) : {}), cache = new Map();
@@ -187,6 +187,11 @@ export async function buildLevel(ctx, def, id, cfg, shared) {
   const lookBox = { box: [[ib[0][0] + C[0], ib[0][1] + C[2]], [ib[1][0] + C[0], ib[1][1] + C[2]]], floorY: C[1], h: LB.h || (id === 'garden' ? 1.6 : 3.0), k: LB.k == null ? (id === 'garden' ? 0.45 : 1) : LB.k, g: LB.g == null ? 1 : LB.g };
   const hl = halos(T, root, { root, size: LB.haloSize || 0.9, base: LB.halo || (id === 'cellar' ? [0.6, 0.85] : id === 'garden' ? [0.06, 0.85] : [0.3, 0.8]) });
   const warm = rigPos.pts.map((q) => q.color.r > q.color.b * 1.15);
+  // 光束與灰塵：閣樓從山牆的圓窗斜照進來（cfg.beam 可改位置或 false 關掉），灰塵在光束裡飄；地下室是燈下飄的灰塵
+  const BM = cfg.beam === false ? null : cfg.beam || (id === 'attic' ? { from: [3.62, 1.9, -0.7], to: [0.8, 0, 0.45], r0: 0.5, r1: 1.05, wall: 'right' } : null);
+  const bmo = BM ? beam(T, root, Object.assign({}, BM, { from: V(BM.from), to: V(BM.to) })) : null, bmWall = BM && walls.find((w) => w.id === BM.wall && !w.dress);
+  const DU = cfg.dust === false ? null : cfg.dust || (id === 'cellar' ? { box: [[-2.8, 0.5, -2.0], [2.8, 2.6, 1.9]], count: 34, opacity: 0.5, size: 0.055 } : null);
+  const dst = bmo ? dust(T, root, { beam: bmo, count: 44, size: 0.06, opacity: 0.8 }) : DU ? dust(T, root, Object.assign({}, DU, { box: [V(DU.box[0]), V(DU.box[1])] })) : null;
 
   // —— 裝修 —— //
   function applyDecor(rsx, quiet) {
@@ -234,6 +239,8 @@ export async function buildLevel(ctx, def, id, cfg, shared) {
     ex.update && ex.update(dt, calm ? 0 : t, live, wx, aw, night, calm);
     gwx && gwx.update(dt, t, wx, calm, night);
     hl.update(dt, t, night, aw, 1 - d * 0.3, calm); SWAY.uSwT.value = t; SWAY.uSwA.value = calm ? 0 : 0.012;
+    if (bmo) { const on = !bmWall || bmWall.group.scale.y > 0.6; bmo.mesh.visible = on; bmo.update(t, night, calm); if (dst) dst.points.visible = on; }
+    if (dst && (!bmo || bmo.mesh.visible)) dst.update(dt, t, night, calm, aw);
     petUpdate(id, dt, calm ? 0 : t, night, calm);
   }
   function reveal(v, instant) {

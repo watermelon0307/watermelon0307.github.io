@@ -108,8 +108,10 @@ export function shadowLite(T, list, noMerge, max = 8) {
   picks.sort((a, b) => b[0] - a[0]).slice(0, max).forEach((p) => { p[1].castShadow = true; });   // 整間房最多 max 個投影物（體積最大的幾件）
 }
 
-export function createBaker(W3D) {
+export function createBaker(W3D, bo = {}) {
   const T = W3D.T, tracked = new Set(), mats = {}, tintMats = new Map();
+  // 第四輪的特殊質感（房間設定 fx）：candy＝糖果的透光感（材質名稱 RegExp）、pearl＝珍珠虹彩加強（RegExp）、pearlK＝珠光強度
+  const FX = bo.fx || {}, fxOf = (mn, fl) => (FX.candy && FX.candy.test(mn) ? 3 : FX.pearl && FX.pearl.test(mn) ? (FX.pearlK || 1.5) : fl.fx ? fl.fx * (FX.pearlK || 1) : SWAY_RE.test(mn) ? -1 : 0);
   const OBC0 = T.MeshStandardMaterial.prototype.onBeforeCompile, KEY0 = T.MeshStandardMaterial.prototype.customProgramCacheKey;
   const lowTier = () => W3D.Q.tier === 'low';
   function patchPbr(m) {
@@ -121,7 +123,14 @@ export function createBaker(W3D) {
         if ( aPbr.w < -0.5 ) { float swP = position.x * 1.7 + position.z * 1.3 + position.y * 0.8; transformed.x += sin( uSwT * 1.1 + swP ) * uSwA; transformed.z += cos( uSwT * 0.83 + swP * 1.3 ) * uSwA * 0.8; vPbr.w = 0.0; }`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vPbr;')
         // 珠光（vPbr.w）：隨視角轉色的一層淡虹彩，亮度跟著受光走（和引擎 pearl 同一個算法，強度補上少掉的 iridescence／sheen）
-        .replace('#include <opaque_fragment>', `if ( vPbr.w > 0.01 ) {
+        .replace('#include <opaque_fragment>', `if ( vPbr.w > 2.5 ) {
+          // 糖果：光從裡面透出來（邊緣與背光那側亮一點、顏色更飽和），再加一點糖衣的高光
+          float cNV = clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 );
+          vec3 cB = diffuseColor.rgb, cS = cB * cB * 1.6 + cB * 0.15;
+          float cL = clamp( dot( outgoingLight, vec3( 0.45 ) ), 0.0, 1.2 );
+          outgoingLight += cS * ( 0.22 + 0.78 * pow( 1.0 - cNV, 2.2 ) ) * ( 0.35 + 0.65 * cL );
+          outgoingLight += vec3( 1.0, 0.95, 0.92 ) * pow( 1.0 - cNV, 5.0 ) * 0.12 * cL;
+        } else if ( vPbr.w > 0.01 ) {
           float pNV = clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 );
           vec3 pC = 0.5 + 0.5 * cos( 6.2831 * ( pNV * 1.25 + vec3( 0.02, 0.35, 0.68 ) ) );
           outgoingLight += pC * ( 0.16 + 0.84 * pow( 1.0 - pNV, 1.2 ) ) * 0.85 * vPbr.w * clamp( dot( outgoingLight, vec3( 0.4 ) ), 0.0, 1.0 );
@@ -260,7 +269,7 @@ export function createBaker(W3D) {
             if (fam === 'emis') { const e = m.emissive, I = m.emissiveIntensity; r = e.r * I; gg = e.g * I; b = e.b * I; }
             for (let i = 0; i < n; i++) { col[i * 3] = r; col[i * 3 + 1] = gg; col[i * 3 + 2] = b; }
             g.setAttribute('color', new T.BufferAttribute(col, 3));
-            if (fam === 'uber') { const fx = fl.fx || (SWAY_RE.test(o.userData.mn || '') ? -1 : 0), pb = new Float32Array(n * 4); for (let i = 0; i < n; i++) { pb[i * 4] = fl.ro; pb[i * 4 + 1] = fl.me; pb[i * 4 + 2] = fl.cc; pb[i * 4 + 3] = fx; } g.setAttribute('aPbr', new T.BufferAttribute(pb, 4)); }
+            if (fam === 'uber') { const fx = fxOf(o.userData.mn || '', fl), pb = new Float32Array(n * 4); for (let i = 0; i < n; i++) { pb[i * 4] = fl.ro; pb[i * 4 + 1] = fl.me; pb[i * 4 + 2] = fl.cc; pb[i * 4 + 3] = fx; } g.setAttribute('aPbr', new T.BufferAttribute(pb, 4)); }
           } else if (!g.attributes.uv) g.setAttribute('uv', new T.BufferAttribute(new Float32Array(n * 2), 2));
           return g;
         });

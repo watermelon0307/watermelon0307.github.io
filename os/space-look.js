@@ -144,3 +144,56 @@ export function flick(t, i) {
   const a = Math.sin(t * 7.3 + i * 2.1) * Math.sin(t * 3.1 + i * 1.3), b = Math.sin(t * 13.7 + i * 0.7);
   return 1 + a * 0.05 + b * 0.02 - Math.max(0, Math.sin(t * 0.9 + i * 3.3) - 0.93) * 1.2;
 }
+
+/* ───────────────────────── ④ 光束與灰塵（第四輪） ───────────────────────── */
+/** 從窗戶斜照進來的一道柔光：加法混合的開口圓錐（窗口 r0、落點 r1），邊緣、兩端淡掉；白天亮一點、夜裡是淡淡的月光。一個 draw call。 */
+export function beam(T, parent, { from, to, r0 = 0.5, r1 = 1.0, color = '#fff0d6', colorN = '#b8c8ff', k = [0.3, 0.2] }) {
+  const a = new T.Vector3(...from), b = new T.Vector3(...to), L = a.distanceTo(b);
+  const geo = new T.CylinderGeometry(r0, r1, L, 28, 1, true); geo.translate(0, -L / 2, 0);
+  const U = { uC: { value: new T.Color(color) }, uK: { value: k[0] }, uL: { value: L } }, cD = new T.Color(color), cN = new T.Color(colorN);
+  const mat = new T.ShaderMaterial({
+    uniforms: U, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false,
+    vertexShader: `uniform float uL; varying float vT; varying vec3 vN; varying vec3 vV;
+      void main() { vT = clamp(-position.y / uL, 0.0, 1.0); vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 uC; uniform float uK; varying float vT; varying vec3 vN; varying vec3 vV;
+      void main() { float e = abs(dot(normalize(vN), normalize(vV))); float a = uK * pow(e, 2.2) * pow(1.0 - vT, 0.8) * smoothstep(0.0, 0.12, vT); gl_FragColor = vec4(uC, a); }`
+  });
+  mat.userData.w3dKeep = true;
+  const m = new T.Mesh(geo, mat); m.name = 'beam'; m.position.copy(a); m.quaternion.setFromUnitVectors(new T.Vector3(0, -1, 0), b.clone().sub(a).normalize());
+  m.renderOrder = 7; m.userData.noPick = true; m.userData.noSnap = true; m.frustumCulled = false; parent.add(m);
+  return {
+    mesh: m, from: a, to: b, r0, r1,
+    update(t, night, calm) { U.uC.value.copy(cD).lerp(cN, night); U.uK.value = (k[0] + (k[1] - k[0]) * night) * (calm ? 1 : 1 + 0.1 * Math.sin(t * 0.47) * Math.sin(t * 0.21 + 1)); },
+    dispose() { parent.remove(m); geo.dispose(); mat.dispose(); }
+  };
+}
+/** 空氣裡慢慢飄的灰塵：在光束裡（beam）或一個盒子裡（box＝[[x0,y0,z0],[x1,y1,z1]]）。count 顆、一個 draw call；減少動態時停住。 */
+export function dust(T, parent, { beam: bm = null, box = null, count = 36, color = '#fff2dc', size = 0.035, opacity = 0.6 } = {}) {
+  const n = count, base = new Float32Array(n * 3), pos = new Float32Array(n * 3), ph = new Float32Array(n * 3), V = new T.Vector3(), D = new T.Vector3(), P = new T.Vector3(), Q = new T.Vector3();
+  let rs = 0.37; const r = () => { rs = (rs * 9301 + 0.49297) % 1; return rs; };
+  for (let i = 0; i < n; i++) {
+    if (bm) {   // 圓錐裡的隨機一點
+      const t = 0.08 + r() * 0.82, rad = (bm.r0 + (bm.r1 - bm.r0) * t) * Math.sqrt(r()) * 0.85, ang = r() * 6.2832;
+      D.copy(bm.to).sub(bm.from); V.copy(bm.from).addScaledVector(D, t);
+      D.normalize(); P.set(1, 0, 0); if (Math.abs(D.x) > 0.9) P.set(0, 0, 1); P.cross(D).normalize(); Q.copy(D).cross(P);
+      V.addScaledVector(P, Math.cos(ang) * rad).addScaledVector(Q, Math.sin(ang) * rad);
+    } else { V.set(box[0][0] + r() * (box[1][0] - box[0][0]), box[0][1] + r() * (box[1][1] - box[0][1]), box[0][2] + r() * (box[1][2] - box[0][2])); }
+    base.set([V.x, V.y, V.z], i * 3); pos.set([V.x, V.y, V.z], i * 3); ph.set([r() * 6.28, r() * 6.28, 0.5 + r()], i * 3);
+  }
+  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const mat = new T.PointsMaterial({ map: haloTex(T), size, sizeAttenuation: true, color, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity, fog: false });
+  mat.userData.w3dKeep = true;
+  const pts = new T.Points(geo, mat); pts.name = 'dust'; pts.frustumCulled = false; pts.renderOrder = 8; pts.userData.noPick = true; pts.userData.noSnap = true; parent.add(pts);
+  return {
+    points: pts,
+    update(dt, t, night, calm, k = 1) {
+      mat.opacity = opacity * k * (bm ? 1 - night * 0.35 : 0.7 + night * 0.3); pts.visible = mat.opacity > 0.01; if (calm || !pts.visible) return;
+      for (let i = 0; i < n; i++) {
+        const s = ph[i * 3 + 2], tt = t * 0.16 * s;
+        pos[i * 3] = base[i * 3] + Math.sin(tt + ph[i * 3]) * 0.09; pos[i * 3 + 1] = base[i * 3 + 1] + Math.sin(tt * 0.7 + ph[i * 3 + 1]) * 0.12; pos[i * 3 + 2] = base[i * 3 + 2] + Math.cos(tt * 0.9 + ph[i * 3]) * 0.09;
+      }
+      geo.attributes.position.needsUpdate = true;
+    },
+    dispose() { parent.remove(pts); geo.dispose(); mat.dispose(); }
+  };
+}

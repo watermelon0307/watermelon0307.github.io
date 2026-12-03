@@ -165,15 +165,15 @@
   "objects": [
    {
     "name": "SM_DeskPc",
-    "tris": 2580,
-    "verts": 1332,
-    "faces": 1342,
+    "tris": 2976,
+    "verts": 1548,
+    "faces": 1584,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
     "ngons": 10,
-    "zero_area_faces": 0,
+    "zero_area_faces": 2,
     "loose_verts": 0,
-    "signed_volume": 0.333974,
+    "signed_volume": 0.335529,
     "size_m": [
      1.62,
      0.802,
@@ -195,7 +195,8 @@
      "gold_rose",
      "ceramic_pink",
      "pearl_cream",
-     "emissive_warm"
+     "emissive_warm",
+     "plastic_pink"
     ],
     "uv": true,
     "scale_applied": true
@@ -233,15 +234,17 @@
     "scale_applied": true
    }
   ],
-  "issues": [],
+  "issues": [
+   "SM_DeskPc：有 2 個零面積面"
+  ],
   "glb": {
    "file": "desk.glb",
-   "bytes": 42488,
-   "kb": 41.5,
-   "tris": 2592,
-   "verts": 1905,
+   "bytes": 51120,
+   "kb": 49.9,
+   "tris": 2988,
+   "verts": 2409,
    "meshes": 2,
-   "primitives": 7,
+   "primitives": 8,
    "materials": [
     "oak_cream",
     "darkWood_cocoa",
@@ -249,6 +252,7 @@
     "ceramic_pink",
     "pearl_cream",
     "emissive_warm",
+    "plastic_pink",
     "canvas_screen"
    ],
    "nodes": [
@@ -279,7 +283,7 @@
    "generator": "Khronos glTF Blender I/O v5.3.43",
    "quantized": true
   },
-  "seconds": 0.1
+  "seconds": 0.25
  },
  "chair": {
   "objects": [
@@ -395,15 +399,15 @@
    },
    {
     "name": "SM_Wardrobe_doorL",
-    "tris": 432,
-    "verts": 224,
-    "faces": 246,
+    "tris": 1004,
+    "verts": 524,
+    "faces": 524,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
-    "ngons": 0,
+    "ngons": 4,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.071239,
+    "signed_volume": 0.071859,
     "size_m": [
      0.75,
      0.097,
@@ -430,15 +434,15 @@
    },
    {
     "name": "SM_Wardrobe_doorR",
-    "tris": 432,
-    "verts": 224,
-    "faces": 246,
+    "tris": 1004,
+    "verts": 524,
+    "faces": 524,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
-    "ngons": 0,
+    "ngons": 4,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.071239,
+    "signed_volume": 0.071859,
     "size_m": [
      0.75,
      0.097,
@@ -467,10 +471,10 @@
   "issues": [],
   "glb": {
    "file": "wardrobe.glb",
-   "bytes": 56820,
-   "kb": 55.5,
-   "tris": 3572,
-   "verts": 2382,
+   "bytes": 73736,
+   "kb": 72.0,
+   "tris": 4716,
+   "verts": 3502,
    "meshes": 3,
    "primitives": 12,
    "materials": [
@@ -511,7 +515,7 @@
    "generator": "Khronos glTF Blender I/O v5.3.43",
    "quantized": true
   },
-  "seconds": 0.13
+  "seconds": 0.25
  },
  "cabinet": {
   "objects": [
@@ -554,22 +558,22 @@
    },
    {
     "name": "SM_Cabinet_door",
-    "tris": 612,
-    "verts": 318,
-    "faces": 318,
+    "tris": 668,
+    "verts": 350,
+    "faces": 338,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
-    "ngons": 0,
+    "ngons": 4,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.021255,
+    "signed_volume": 0.021306,
     "size_m": [
-     1.04,
+     1.046,
      0.072,
      1.96
     ],
     "min": [
-     0.0,
+     -0.006,
      -0.057,
      0.1
     ],
@@ -590,10 +594,10 @@
   "issues": [],
   "glb": {
    "file": "cabinet.glb",
-   "bytes": 47828,
-   "kb": 46.7,
-   "tris": 3120,
-   "verts": 2076,
+   "bytes": 49012,
+   "kb": 47.9,
+   "tris": 3176,
+   "verts": 2172,
    "meshes": 2,
    "primitives": 9,
    "materials": [
@@ -632,7 +636,7 @@
    "generator": "Khronos glTF Blender I/O v5.3.43",
    "quantized": true
   },
-  "seconds": 0.12
+  "seconds": 0.16
  },
  "tv_console": {
   "objects": [
@@ -2473,33 +2477,35 @@
   "objects": [
    {
     "name": "SM_Petbed",
-    "tris": 1788,
-    "verts": 899,
-    "faces": 1008,
+    "tris": 4696,
+    "verts": 2377,
+    "faces": 2562,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
     "ngons": 0,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.183877,
+    "signed_volume": 0.196134,
     "size_m": [
      1.12,
      1.12,
-     0.25
+     0.3048
     ],
     "min": [
      -0.56,
      -0.56,
-     0.0
+     -0.0181
     ],
     "max": [
      0.56,
      0.56,
-     0.25
+     0.2866
     ],
     "materials": [
      "pearl_cream",
-     "velvet_pink"
+     "velvet_pink",
+     "gold_rose",
+     "velvet_cocoa"
     ],
     "uv": true,
     "scale_applied": true
@@ -2541,15 +2547,17 @@
   "issues": [],
   "glb": {
    "file": "petbed.glb",
-   "bytes": 41812,
-   "kb": 40.8,
-   "tris": 3090,
-   "verts": 1970,
+   "bytes": 79052,
+   "kb": 77.2,
+   "tris": 5998,
+   "verts": 3912,
    "meshes": 2,
-   "primitives": 4,
+   "primitives": 6,
    "materials": [
     "pearl_cream",
     "velvet_pink",
+    "gold_rose",
+    "velvet_cocoa",
     "ceramic_pink"
    ],
    "nodes": [
@@ -2566,7 +2574,7 @@
    ],
    "bbox_yup_min": [
     -0.56,
-    0,
+    -0.0181,
     -0.56
    ],
    "bbox_yup_max": [
@@ -2577,7 +2585,7 @@
    "generator": "Khronos glTF Blender I/O v5.3.43",
    "quantized": true
   },
-  "seconds": 0.11
+  "seconds": 0.17
  },
  "rug": {
   "objects": [

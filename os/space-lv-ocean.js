@@ -115,6 +115,7 @@ const SEA_FACTS = ['魚群在拱頂上繞圈：小丑魚會一直回到同一株
 const attic = {
   name: '海底觀景閣樓', shell: 'lv_attic', facade: true, weatherY: 3.4, mixHost: 'side', ringCol: '#cfefff', casters: 6,
   glow: (F.raw && F.raw.attic && F.raw.attic._glow) || [], dressBlock: (F.raw && F.raw.attic && F.raw.attic._block) || [],   // 第四輪的擺設（levels.py → dress.py）
+  beam: { from: [3.6, 1.95, -0.9], to: [0.9, 0, 0.3], r0: 0.62, r1: 1.15, color: '#d6f4ff', colorN: '#8ab4ff', k: [0.28, 0.22], wall: 'right' },   // 舷窗照進來的海光
   walls: { back: [0, -1], front: [0, 1, 0.1], left: [-1, 0, 0.18], right: [1, 0, 0.18] },
   keep: ['brass_det'],
   bounds: { minX: -3.62, maxX: 3.7, minZ: -2.95, maxZ: 2.95 },

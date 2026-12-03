@@ -7,6 +7,8 @@
 import { oceanTable, makeScreen, CANON } from './space-mats.js';
 import { buildSea, instanced } from './space-sea.js';
 import { loadModel, createBaker, shadowLite, occupancy, mergeBoxes } from './space-merge.js';
+/** 第四輪：珍珠、貝殼的虹彩加強（併進共用材質的珍珠零件）。 */
+const OCEAN_FX = { pearl: /pearl|shell|nacre/i, pearlK: 1.7 };
 
 const BASE = '../assets/models/space/ocean/';
 import * as TX from './space-tex.js';
@@ -27,7 +29,7 @@ const FRAMES = [
 export default {
   id: 'ocean', zh: '深海夢遊', en: 'OCEAN DREAM',
   palette: { bg: '#06183a', night: '#020816', ac: '127,227,255', g1: '14,42,88', g2: '3,11,32', rain: '#8ec8ea', snow: '#cfe8ff' },
-  env: 'underwater', exposure: 1.1, dir: 'ocean', matTable: (W3D) => oceanTable(W3D), canon: CANON, audioTheme: 'ocean',
+  fx: OCEAN_FX, env: 'underwater', exposure: 1.1, dir: 'ocean', matTable: (W3D) => oceanTable(W3D), canon: CANON, audioTheme: 'ocean',
   levels: () => import('./space-lv-ocean.js'),     // 閣樓、地下收藏室、花園（第三輪）
   house: { sky: { day: ['#36b4e0', '#0c4d8e', '#04203f'], night: ['#0d2e60', '#06173a', '#020b1e'] }, fillSky: '#c4ecff', fillGround: '#24304a', bg: '#0c4d8e', bgN: '#04112a', fog: '#0b3a6e', fogN: '#04112a', mote: '#cfeaff', az: -28, pol: 62 },
   camera: {
@@ -49,7 +51,7 @@ export default {
     // —— 模型載入：先記下原始材質名，再換成引擎材質；canvas_* 的面換成自己畫的螢幕 —— //
     // 同一個節點底下、用同一個材質的零件合併成一個 mesh（不動的零件；會開合、會轉的零件名稱含這些字就不合併）
     const KEEP = /(door|lid|flap|cover|knob|lens|cart|screen|flag|bell|core|tentacle|glass|canvas|board|mirror|lamp|toy)/i;   // toy：玩具箱裡的三個玩具要各自彈出來
-    const baker = createBaker(W3D), keepArch = new Set(['plaster_navy', 'brass', 'marble_floor']);   // 裝修會換色的材質不併進共用材質
+    const baker = createBaker(W3D, { fx: OCEAN_FX }), keepArch = new Set(['plaster_navy', 'brass', 'marble_floor']);   // 裝修會換色的材質不併進共用材質
     async function ld(name, cache, merge = true, bakeOpts) {
       const t0 = performance.now();
       const m = await loadModel(W3D, BASE + name + '.glb'); const t1 = performance.now();
