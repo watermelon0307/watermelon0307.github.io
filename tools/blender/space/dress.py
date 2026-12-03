@@ -79,7 +79,7 @@ class Dresser:
         self.why = {}
         self.blocks = []      # 落地擺設的地面矩形（網頁端擋家具拖放）
         self.low_h = 1.1      # 比這矮的落地擺設放 G_dress（牆降下來也看得到；不會擋鏡頭）
-        W = th('wood')
+        W = th('d_wood', th('wood'))    # d_wood：擺設用的木頭（主題的 wood 若會被裝修換色，擺設另外指定，免得書櫃跟著地板變色）
         self.M = dict(W=W, W2=th('wood2', W), M=th('metal'), FAB=th('fabric'), COV=th('covers'), GLOW=th('glow'), FR=th('frames', [th('metal'), W]),
                       wax=th('d_wax', 'ceramic_dWax'), pot=th('d_pot', 'ceramic_dTerra'), leaf=th('d_leaf', ['ceramic_dLeaf', 'ceramic_dLeaf2']),
                       jars=th('d_jars', ['ceramic_dAmber', 'ceramic_dBottle', 'ceramic_dWax', 'ceramic_dRuby']), paper=th('d_paper', 'ceramic_dPaper'),

@@ -90,7 +90,19 @@ def build_desk():
     lamp_arm = tube('la', [(-0.6, 0.22, 0.78), (-0.6, 0.2, 1.05), (-0.5, 0.12, 1.2)], 0.012, 'brass', res=8)
     lamp_head = lat('lh', [(0.0, 0.0), (0.05, 0.0), (0.08, 0.06), (0.0, 0.07)], 'emissive_warm', seg=20, uv=None, sub=0)
     B.move(lamp_head, loc=(-0.5, 0.12, 1.14), rot_deg=(20, 0, 0))
-    desk = mk(parts + [mbase, mneck, body, kb, keys, ms, lamp_base, lamp_arm, lamp_head], 'SM_DeskPc', angle=38)
+    # 第四輪：桌上的小東西——馬克杯、一疊紙、筆筒（珠光白＋黃銅，和整組同色系）
+    mug = lat('mug', [(0.0, 0.0), (0.04, 0.0), (0.042, 0.01), (0.042, 0.1), (0.036, 0.1), (0.036, 0.012), (0.0, 0.012)], 'ceramic_pearl', seg=16, uv=None, sub=0)
+    B.move(mug, loc=(0.58, 0.18, 0.76))
+    mh = tube('mh', [(0.62, 0.18, 0.835), (0.66, 0.18, 0.815), (0.66, 0.18, 0.785), (0.62, 0.18, 0.77)], 0.008, 'ceramic_pearl', res=3, bres=1, kind='POLY')
+    papers = []
+    for k in range(3):
+        pp = rbox('pp', (0.22, 0.3, 0.006), (0, 0, 0), 'pearl', bev=0, uv=None)
+        B.move(pp, rot_deg=(0, 0, -8 + k * 7), loc=(-0.25, 0.05, 0.763 + k * 0.007))
+        papers.append(pp)
+    cup = lat('pcup', [(0.0, 0.0), (0.035, 0.0), (0.035, 0.11), (0.03, 0.11), (0.03, 0.01), (0.0, 0.01)], 'brass', seg=12, uv=None, sub=0)
+    B.move(cup, loc=(-0.72, -0.2, 0.76))
+    pens = [tube('pen', [(-0.72 + dx, -0.2 + dy, 0.78), (-0.72 + dx * 2.2, -0.2 + dy * 2.2, 0.93)], 0.005, m, res=2, bres=1, kind='POLY') for dx, dy, m in ((0.01, 0.0, 'pearl'), (-0.008, 0.01, 'pearl_blue'), (0.0, -0.012, 'brass'))]
+    desk = mk(parts + [mbase, mneck, body, kb, keys, ms, lamp_base, lamp_arm, lamp_head, mug, mh, cup] + papers + pens, 'SM_DeskPc', angle=38)
     return [desk, screen] + sockets(seat=(0.1, -0.7, 0), screen=(0.1, 0.05, 1.09)), dict(max_tris=9000, closed=False, view=(1.0, -1.3, 0.7))
 
 
@@ -141,7 +153,14 @@ def build_wardrobe():
         cr = lat('cr', [(0.0, 0.0), (0.13, 0.0), (0.15, 0.02), (0.0, 0.05)], 'pearl', seg=18, uv=None, sub=0)
         B.move(cr, loc=(side * (dw / 2 + 0.01), -D / 2 - 0.035, H / 2 + 0.55), rot_deg=(90, 0, 0))
         kn = B.uvsphere('kn', 0.026, (side * 0.08, -D / 2 - 0.05, H / 2 + 0.1), 12, 8, 'brass')
-        door = mk([fr, pn, cr, kn], 'SM_Wardrobe_' + nm, angle=40)
+        dp = [fr, pn, cr, kn]
+        # 第四輪：鉸鏈、鎖孔片、門板的一圈黃銅壓線
+        for hz in (0.45, H - 0.25):
+            dp.append(cyl('hg', 0.011, 0.1, (side * (W / 2 - 0.045), -D / 2 - 0.026, hz), 'brass', 8, uv=None))
+        dp.append(rbox('esc', (0.026, 0.006, 0.06), (side * 0.08, -D / 2 - 0.028, H / 2 + 0.01), 'brass', bev=0.003, uv=None))
+        for (sx, sz, px, pz) in ((dw - 0.16, 0.012, 0, (H - 0.45) / 2 + 0.02), (dw - 0.16, 0.012, 0, -(H - 0.45) / 2 - 0.02), (0.012, H - 0.41, (dw - 0.16) / 2, 0), (0.012, H - 0.41, -(dw - 0.16) / 2, 0)):
+            dp.append(rbox('mold', (sx, 0.01, sz), (side * (dw / 2 + 0.01) + px, -D / 2 - 0.03, H / 2 + 0.1 + pz), 'brass', bev=0.002, uv=None))
+        door = mk(dp, 'SM_Wardrobe_' + nm, angle=40)
         pivot(door, (side * (W / 2 - 0.045), -D / 2 - 0.006, 0))
         objs.append(door)
     hs = {'hanger%d' % i: (-0.6 + i * 0.24, 0.0, H - 0.22) for i in range(6)}
@@ -176,6 +195,8 @@ def build_cabinet():
           rbox('f4', (fw, 0.03, 0.04), (0, 0, H + 0.04), 'oak_bleach', bev=0.006, uv=0.9),
           rbox('gl', (fw - 0.06, 0.008, H - 0.14), (0, 0, H / 2 + 0.08), 'clearGlass', bev=0, uv=None),
           B.uvsphere('kn', 0.022, (fw / 2 - 0.07, -0.035, H / 2 + 0.08), 10, 8, 'brass')]
+    for hz in (0.35, H - 0.2):   # 第四輪：鉸鏈
+        fr.append(cyl('hg', 0.01, 0.09, (-fw / 2 + 0.004, -0.022, hz), 'brass', 8, uv=None))
     door = mk(fr, 'SM_Cabinet_door', angle=40)
     for v in door.data.vertices:
         v.co.y += -D / 2 - 0.012

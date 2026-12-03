@@ -13,7 +13,7 @@ from lvgen import *
 
 CH_, IND, PRL = 'chrome', 'lacquer_indigo', 'lacquer_pearl'
 PAL = {
-    '*': '#b8a8e8', 'plaster_lav': '#c8b4f4', 'lacquer_pearl': '#f4f0ff', 'lacquer_lilac': '#b49cf6', 'lacquer_indigo': '#1c1058', 'lacquer_wall': '#3d2c96', 'lacquer_teal': '#16a39e',
+    '*': '#b8a8e8', 'plaster_lav': '#c8b4f4', 'lacquer_pearl': '#f4f0ff', 'pearl': '#f2ecfa', 'lacquer_lilac': '#b49cf6', 'lacquer_indigo': '#1c1058', 'lacquer_wall': '#3d2c96', 'lacquer_teal': '#16a39e',
     'lacquer_mint': '#8eeeda', 'lacquer_pink': '#ff4f9c', 'lacquer_peach': '#ffb294', 'lacquer_sky': '#86c2ff', 'lacquer_coral': '#ff6a8a', 'lacquer_house': '#ffc4d6', 'chrome': '#e8e4f0',
     'velvet_coral': '#ff5c86', 'velvet_mint': '#58dcbc', 'velvet_lilac': '#9a7cf2', 'velvet_peach': '#ffb0a8', 'felt_lilac': '#d8c8ff', 'leather_peach': '#ffc8b8',
     'ceramic_pink': '#ffc0d8', 'ceramic_mint': '#b8f0dc', 'ceramic_lilac': '#d0c0ff', 'ceramic_peach': '#ffd0b8', 'ceramic_sky': '#b8dcff', 'ceramic_sun': '#ffc24a', 'ceramic_cloud': '#fff0fa',
@@ -39,7 +39,7 @@ TH = dict(
     a_roofkind='vault', a_glassroof='acrylic_dome', a_skylight=False, a_winkind='round',
     a_floor=[PRL, PRL, 'lacquer_lilac'], a_edge=IND, a_wall='plaster_lav', a_ceil=PRL, a_roof='lacquer_lilac', a_beam=CH_, a_trim=CH_,
     a_sky='emissive_sky', a_win='emissive_win', a_rug=('art_rug_vapor', 'lacquer_pink'),
-    wood=PRL, wood2='lacquer_lilac', metal=CH_, fabric=['velvet_coral', 'velvet_mint', 'velvet_lilac', 'velvet_peach'], leather='leather_peach', glow='emissive_pink', glass='clearGlass',
+    wood=PRL, d_wood='pearl', wood2='lacquer_lilac', metal=CH_, fabric=['velvet_coral', 'velvet_mint', 'velvet_lilac', 'velvet_peach'], leather='leather_peach', glow='emissive_pink', glass='clearGlass',
     covers=['ceramic_pink', 'ceramic_mint', 'ceramic_sky', 'ceramic_sun', 'lacquer_lilac', 'lacquer_coral'], board='felt_lilac', frames=[CH_, 'lacquer_pink', 'lacquer_teal'], ribbon='velvet_coral',
     trunk='lacquer_teal', trunk_in='velvet_lilac', side_top=PRL, door='lacquer_teal',
     c_style='neon', c_neon='emissive_cyan', c_neon2='emissive_pink', c_wall='lacquer_wall', c_wain=IND, c_wain2='lacquer_lilac', c_trim=CH_, c_beam=IND,

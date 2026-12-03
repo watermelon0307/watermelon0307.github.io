@@ -403,10 +403,10 @@ export function createLevels(core) {
     if (k <= 0) { setArea(L.sun, lvPos.sun.area); return; }
     vis.forEach((p, i) => { const hp = house.pts[i % house.pts.length]; p.position.lerp(hp.pos, k); p.color.lerp(hp.color, k); p.distance = p.distance + (9 - p.distance) * k; p.intensity = p.intensity * (1 - k) + (0.4 + night * 5.5) * k; });
     L.sun.intensity = L.sun.intensity * (1 - k) + (2.3 * (1 - night) + 0.45 * night) * k;
-    L.fill.intensity = L.fill.intensity * (1 - k) + (0.95 * (1 - night) + 0.42 * night) * k;
+    L.fill.intensity = L.fill.intensity * (1 - k) + (0.95 * (1 - night) + 0.56 * night) * k;   // 夜裡的剖面別整片黑：補光留多一點
     L.fill.color.lerp(house.fillSky, k); if (L.fill.groundColor) L.fill.groundColor.lerp(house.fillGround, k);
     L.spot.intensity *= (1 - k);
-    stage.scene.environmentIntensity = stage.scene.environmentIntensity * (1 - k) + (0.75 - night * 0.45) * k;
+    stage.scene.environmentIntensity = stage.scene.environmentIntensity * (1 - k) + (0.75 - night * 0.36) * k;
     stage.exposure = stage.exposure * (1 - k) + (1.08 - night * 0.12) * k;
     const fog = stage.scene.fog; if (fog) { tc.copy(house.fog).lerp(house.fogN, night); fog.color.lerp(tc, k); fog.density = fog.density * (1 - k) + 0.0035 * k; }
     if (stage.scene.background && stage.scene.background.isColor) { tc.copy(house.bg).lerp(house.bgN, night); stage.scene.background.lerp(tc, k); }
