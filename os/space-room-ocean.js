@@ -7,9 +7,13 @@
 import { oceanTable, makeScreen, CANON } from './space-mats.js';
 import { buildSea, instanced } from './space-sea.js';
 import { loadModel, createBaker, shadowLite, occupancy, mergeBoxes } from './space-merge.js';
+/** 第四輪：珍珠、貝殼的虹彩加強（併進共用材質的珍珠零件）。 */
+const OCEAN_FX = { pearl: /pearl|shell|nacre/i, pearlK: 1.7 };
 
 const BASE = '../assets/models/space/ocean/';
 import * as TX from './space-tex.js';
+import { petHost, petUpdate, petTap, petPop } from './space-pet.js';
+import { flipPages, wobble } from './space-phys.js';
 const PI = Math.PI, FOLD = new Set(['leather', 'paper', 'wax']), FOLD_FURN = new Set(['concrete', 'brass', 'brushedMetal']);
 const WALLS = [
   { id: 'deep', name: '深海藍', css: '#1f4a82' }, { id: 'tide', name: '潮汐青', css: '#1c7f8c' }, { id: 'mist', name: '薄荷霧', css: '#4fae9c' },
@@ -25,10 +29,12 @@ const FRAMES = [
 export default {
   id: 'ocean', zh: '深海夢遊', en: 'OCEAN DREAM',
   palette: { bg: '#06183a', night: '#020816', ac: '127,227,255', g1: '14,42,88', g2: '3,11,32', rain: '#8ec8ea', snow: '#cfe8ff' },
-  env: 'underwater', exposure: 1.1, dir: 'ocean', matTable: (W3D) => oceanTable(W3D), canon: CANON, audioTheme: 'ocean',
+  fx: OCEAN_FX, env: 'underwater', exposure: 1.1, dir: 'ocean', matTable: (W3D) => oceanTable(W3D), canon: CANON, audioTheme: 'ocean',
+  levels: () => import('./space-lv-ocean.js'),     // 閣樓、地下收藏室、花園（第三輪）
+  house: { sky: { day: ['#36b4e0', '#0c4d8e', '#04203f'], night: ['#0d2e60', '#06173a', '#020b1e'] }, fillSky: '#c4ecff', fillGround: '#24304a', bg: '#0c4d8e', bgN: '#04112a', fog: '#0b3a6e', fogN: '#04112a', mote: '#cfeaff', az: -28, pol: 62 },
   camera: {
     fov: 44, minDist: 6.5, maxDist: 40, homeDist: 27,
-    view: { az: -20, pol: 53 }, fit: { width: 0.84 },   // 預設視角：正對後牆的玻璃觀景艙，水族箱在右前
+    view: { az: -26, pol: 49 }, fit: { width: 1.0, cy: -0.02 },   // 預設視角：正對後牆的玻璃觀景艙，水族箱在右前
     home: { pos: [10.5, 21, 15.2], look: [0, 0.8, -0.2], fov: 44 },
     deco: { pos: [4.5, 23.4, 18.1], look: [0.1, 0.2, 4.2] },
     bounds: { min: [-4, 0, -3.6], max: [4, 2.6, 3.6] },
@@ -45,7 +51,7 @@ export default {
     // —— 模型載入：先記下原始材質名，再換成引擎材質；canvas_* 的面換成自己畫的螢幕 —— //
     // 同一個節點底下、用同一個材質的零件合併成一個 mesh（不動的零件；會開合、會轉的零件名稱含這些字就不合併）
     const KEEP = /(door|lid|flap|cover|knob|lens|cart|screen|flag|bell|core|tentacle|glass|canvas|board|mirror|lamp|toy)/i;   // toy：玩具箱裡的三個玩具要各自彈出來
-    const baker = createBaker(W3D), keepArch = new Set(['plaster_navy', 'brass', 'marble_floor']);   // 裝修會換色的材質不併進共用材質
+    const baker = createBaker(W3D, { fx: OCEAN_FX }), keepArch = new Set(['plaster_navy', 'brass', 'marble_floor']);   // 裝修會換色的材質不併進共用材質
     async function ld(name, cache, merge = true, bakeOpts) {
       const t0 = performance.now();
       const m = await loadModel(W3D, BASE + name + '.glb'); const t1 = performance.now();
@@ -149,9 +155,9 @@ export default {
       { id: 'vanity', glb: 'vanity', name: '梳妝台', kind: 'floor', fp: [1.16, 0.58], home: { x: -3.38, z: 2.35, ry: PI / 2 }, app: { href: 'Studio.dc.html', label: '外觀編輯' }, tip: '鏡子亮起，換個外觀。', top: { w: 1.1, d: 0.5, y: 0.77 }, focus: 6 },
       { id: 'vstool', glb: 'stool', name: '貝殼圓凳', kind: 'floor', fp: [0.5, 0.5], home: { x: -2.62, z: 2.35, ry: -PI / 2 }, tip: '梳妝台的圓凳。' },
       { id: 'aquarium', glb: 'aquarium', name: '水族箱', kind: 'floor', fp: [1.7, 1.7], home: { x: 2.75, z: 0.05, ry: 0 }, tip: '點一下餵魚。長按可以切換水族箱燈光。', focus: 7.5 },
-      { id: 'easel', glb: 'easel', name: '畫架', kind: 'floor', fp: [1.0, 0.9], home: { x: -2.0, z: 1.5, ry: 0.5 }, app: { label: '繪畫工作室', soon: '畫架上的畫布會展開，之後可以在這裡畫畫、存進相簿。' }, tip: '畫布展開。繪畫工作室準備中。', focus: 6.5 },
+      { id: 'easel', glb: 'easel', name: '畫架', kind: 'floor', fp: [1.0, 0.9], home: { x: -2.0, z: 1.5, ry: 0.5 }, app: { href: 'Paint.html', label: '畫室' }, tip: '畫布展開。打開畫室。', focus: 6.5 },
       { id: 'mailbox', glb: 'mailbox', name: '郵筒', kind: 'floor', fp: [0.5, 0.5], home: { x: -3.42, z: 0.0, ry: PI / 2 }, app: { href: 'Letters.dc.html', label: '信件與通知' }, tip: '旗子升起、信封彈出來。', focus: 6 },
-      { id: 'toybox', glb: 'toybox', name: '玩具箱', kind: 'floor', fp: [0.95, 0.62], home: { x: -0.9, z: 2.2, ry: 0.2 }, app: { label: 'ASMR 解壓', soon: '打開箱蓋，玩具會一個一個彈出來。ASMR 解壓正在準備，之後從這裡進入。' }, tip: '箱蓋掀開，玩具彈出。ASMR 解壓準備中。', focus: 6 },
+      { id: 'toybox', glb: 'toybox', name: '玩具箱', kind: 'floor', fp: [0.95, 0.62], home: { x: -0.9, z: 2.2, ry: 0.2 }, app: { href: 'Embroidery.html', label: '療癒 ASMR' }, tip: '箱蓋掀開，海洋玩具彈出來、落地晃一晃。打開刺繡物語（療癒 ASMR）。', focus: 6 },
       { id: 'petbed', glb: 'petbed', name: '寵物窩', kind: 'floor', fp: [1.2, 1.2], home: { x: 0.5, z: 1.85, ry: -0.3 }, app: { href: 'Pet.html', label: '寵物小屋' }, tip: '貝殼蓋打開，寵物探出頭。', focus: 6 },
       { id: 'cstool', glb: 'stool', name: '水晶球底座', kind: 'floor', fp: [0.7, 0.7], scale: 1.4, home: { x: 0.9, z: 0.35, ry: 0 }, tip: '放水晶球的圓凳。', top: { r: 0.3, y: 0.66 } }
     ];
@@ -190,7 +196,7 @@ export default {
     }
 
     // 陰影只留給大件家具（小物件與牆不投影，陰影那一趟的 draw call 少很多）
-    shadowLite(T, fu, KEEP);
+    shadowLite(T, fu, KEEP, 6);   // 深海三角形最多，投影物留 6 件（陰影更新那一幀也在 150 個 draw call 以內）
     walls.forEach((w) => w.mdl.traverse((o) => { if (o.isMesh) o.castShadow = false; }));
     floor.traverse((o) => { if (o.isMesh) o.castShadow = false; });
     rug.traverse((o) => { if (o.isMesh) o.castShadow = false; });
@@ -198,11 +204,11 @@ export default {
     // —— 固定物：觀景窗、門、漂浮水母 —— //
     const win = new T.Group(); win.name = 'f:window'; root.add(win);
     { const pm = new T.Mesh(new T.PlaneGeometry(2.8, 2.4), new T.MeshBasicMaterial({ visible: false })); pm.position.set(-0.85, 1.75, -3.0); win.add(pm); }
-    fu.push({ id: 'window', name: '海底觀景窗', kind: 'fixed', fixed: true, group: win, footprint: [0, 0], home: { x: 0, y: 0, z: 0, ry: 0 }, tip: '點一下，換天氣與時間。', focusDist: 9, act: async () => { ctx.openWeather && ctx.openWeather(); return false; } });
+    fu.push({ id: 'window', name: '海底觀景窗', kind: 'fixed', fixed: true, group: win, wall: wb, footprint: [0, 0], home: { x: 0, y: 0, z: 0, ry: 0 }, tip: '點一下，換天氣與時間。', focusDist: 9, act: async () => { ctx.openWeather && ctx.openWeather(); return false; } });
     const doorG = new T.Group(); doorG.name = 'f:door'; root.add(doorG);
-    { const pm = new T.Mesh(new T.BoxGeometry(0.3, 2.2, 1.2), new T.MeshBasicMaterial({ visible: false })); pm.position.set(-3.66, 1.05, 0.9); doorG.add(pm); }
+    { const pm = new T.Mesh(new T.BoxGeometry(0.16, 2.2, 1.2), new T.MeshBasicMaterial({ visible: false })); pm.position.set(-3.73, 1.05, 0.9); doorG.add(pm); }   // 貼著牆面（太厚會凸進房間，擋住旁邊郵筒的點擊）
     const doorLeaf = wl.mdl.getObjectByName('SM_WallC_door');
-    fu.push({ id: 'door', name: '門', kind: 'fixed', fixed: true, group: doorG, footprint: [0, 0], home: { x: 0, y: 0, z: 0, ry: 0 }, tip: '點一下，去別的主題房間。', focusDist: 8,
+    fu.push({ id: 'door', name: '門', kind: 'fixed', fixed: true, group: doorG, wall: wl, footprint: [0, 0], home: { x: 0, y: 0, z: 0, ry: 0 }, tip: '點一下，去別的主題房間。', focusDist: 8,
       act: async () => { if (doorLeaf) { tw(doorLeaf.rotation, { y: 1.5 }, 700, { ease: 'out' }); audio && audio.sfx('door'); await sleep(750); } ctx.openRooms && ctx.openRooms(); if (doorLeaf) setTimeout(() => tw(doorLeaf.rotation, { y: 0 }, 600, { ease: 'out' }), 1400); return false; } });
     const jellyFx = [];
     for (let i = 0; i < 3; i++) {
@@ -211,7 +217,7 @@ export default {
       { const hl = W3D.fx.halo(['#ff9ede', '#9ee8ff', '#ffb8f0'][i], 2.4, 0.42); hl.position.set(0, 0.1, 0); hl.userData.noPick = true; g.add(hl); }
       const j = { id: 'jelly' + i, name: ['水母燈', '小水母', '粉紅水母'][i], kind: 'fixed', fixed: true, group: g, footprint: [0, 0], home: { x: hp[0], y: hp[1], z: hp[2], ry: 0 }, tip: '漂浮的水母燈，點一下它會亮起來、往上游一小段。', focusDist: 5, ph: i * 2.1, s,
         bell: m.getObjectByName('SM_Jelly_bell'), tent: m.getObjectByName('SM_Jelly_tentacles'), core: m.getObjectByName('SM_Jelly_core'), glow: 0, base: hp.slice(),
-        act: async (c, f) => { f.glow = 1; tw(f.group.position, [f.base[0], f.base[1] + 0.5, f.base[2]], 700, { ease: 'out' }); audio && audio.sfx('chime'); setTimeout(() => tw(f.group.position, [f.base[0], f.base[1], f.base[2]], 1800, { ease: 'inOut' }), 900); return false; } };
+        act: async (c, f) => { f.glow = 1; ctx.say('水母：沒有大腦，卻會隨著脈動慢慢往上游。', 2600); tw(f.group.position, [f.base[0], f.base[1] + 0.5, f.base[2]], 700, { ease: 'out' }); audio && audio.sfx('chime'); setTimeout(() => tw(f.group.position, [f.base[0], f.base[1], f.base[2]], 1800, { ease: 'inOut' }), 900); return false; } };
       fu.push(j); jellyFx.push(j); byId[j.id] = j;
     }
     // 讓 fixed 物件在每幀可以浮動
@@ -244,17 +250,18 @@ export default {
     const bubbles = new T.Points(bubGeo, new T.PointsMaterial({ map: bubDot, size: 0.07, transparent: true, depthWrite: false, sizeAttenuation: true })); bubbles.frustumCulled = false; bubbles.userData.noPick = true; tank.add(bubbles);
     const lampMesh = tankF.mdl.getObjectByName('SM_Aquarium_lamp');
     let tankLight = rs.light !== false, tankLightK = tankLight ? 1 : 0;
+    // 觀察海洋生物：餵魚時說一種魚、點水母說水母
+    const FACTS = ['小丑魚：住在海葵裡，身上的白帶像兩條圍巾。', '藍倒吊：尾巴是亮黃色，游起來像一條小彗星。', '蝴蝶魚：圓圓的身體，喜歡在珊瑚間繞圈。', '水母：沒有大腦，卻會隨著脈動慢慢往上游。'];
     function feed() {
       audio && audio.start(); audio && audio.sfx('feed');
       let n = 0; foods.forEach((f) => { if (n < 7 && !f.live) { f.live = true; f.m.visible = true; f.m.position.set((Math.random() - 0.5) * 0.4, 2.25, (Math.random() - 0.5) * 0.4); f.vy = 0; n++; } });
       rs.fed = (rs.fed || 0) + 1; ctx.store.save(); ctx.stat && ctx.stat('fed');
       if (rs.fed === 10) { ctx.store.unlock('gold_fish'); addGold().then(() => ctx.say('解鎖收藏：金色小魚')); }
-      else if (rs.fed % 3 === 0) ctx.say('魚兒吃得很開心');
+      else if (rs.fed === 1) ctx.say('撒下一點飼料，魚兒游過來吃了', 2200);
+      else ctx.say(FACTS[(rs.fed - 2) % 3], 2800);
     }
     tankF.act = async (c, f) => { feed(); tw(tankF.group.scale, [1.015, 0.985, 1.015], 120, { ease: 'out' }); setTimeout(() => tw(tankF.group.scale, [1, 1, 1], 380, { ease: 'outBack' }), 130); return false; };
     tankF.actions = [{ id: 'light', n: tankLight ? '關燈' : '開燈', fn: (c, f, btn) => { tankLight = !tankLight; rs.light = tankLight; ctx.store.save(); audio && audio.sfx('switch'); ctx.say(tankLight ? '水族箱燈光：開' : '水族箱燈光：關'); } }, { id: 'feed', n: '餵魚', fn: () => feed() }];
-    // 點生物：說明（觀察海洋生物）
-    const FACTS = ['小丑魚：住在海葵裡，身上的白帶像兩條圍巾。', '藍倒吊：尾巴是亮黃色，游起來像一條小彗星。', '蝴蝶魚：圓圓的身體，喜歡在珊瑚間繞圈。', '水母：沒有大腦，卻會隨著脈動慢慢往上游。'];
     function stepTank(dt, t) {
       tankFish.forEach((sc, si) => {
         sc.ps.forEach((f, i) => {
@@ -303,7 +310,7 @@ export default {
     const ACT = {
       async desk(f) { f.rest = () => {}; const s = screens.desk; s.st.t = 0; screenOn('desk', 16); s.redraw(0); tw(f.group.position, { y: 0.05 }, 150, { ease: 'out' }).then(() => tw(f.group.position, { y: 0 }, 320, { ease: 'outBack' })); await ctx.focusOn(f, { dist: 6 }); await sleep(250); },
       async phone(f) { screenOn('phone', 16); screens.phone.redraw(0); pop(f, 0.16); await ctx.focusOn(f, { dist: 4.4 }); await sleep(250); },
-      async diary(f) { const c = node(f, 'SM_Diary_cover'); c && tw(c.rotation, { z: 2.75 }, 700, { ease: 'out' }); f.rest = () => c && tw(c.rotation, { z: 0 }, 500, { ease: 'out' }); await ctx.focusOn(f, { dist: 4.2 }); await sleep(450); },
+      async diary(f) { const c = node(f, 'SM_Diary_cover'); c && tw(c.rotation, { z: 2.75 }, 700, { ease: 'out' }); const pg = flipPages({ T, stage, audio }, f, c); f.rest = () => { c && tw(c.rotation, { z: 0 }, 500, { ease: 'out' }); pg && pg.close(); }; await ctx.focusOn(f, { dist: 4.2 }); await sleep(600); },   // 封面翻開，書頁一張張翻過去
       async radio(f) { const k1 = node(f, 'SM_Radio_knob1'), k2 = node(f, 'SM_Radio_knob2'); k1 && tw(k1.rotation, { z: -2.2 }, 520, { ease: 'out' }); k2 && tw(k2.rotation, { z: 1.5 }, 700, { ease: 'out' });
         const s = screens.dial; if (s) { s.st.on = true; s.st.tune = 0.64; s.redraw(0); }
         tw(f.group.scale, [1.06, 1.06, 1.06], 130, { ease: 'out' }).then(() => tw(f.group.scale, [1, 1, 1], 380, { ease: 'outBack' })); f.group.scale.set(1.4, 1.4, 1.4);
@@ -324,6 +331,7 @@ export default {
         f.food.forEach((o, i) => { o.visible = true; o.scale.setScalar(0.01); o.position.y = 0.97; setTimeout(() => { tw(o.scale, 1.4, 360, { ease: 'outBack' }); tw(o.position, { y: 1.12 }, 360, { ease: 'out' }).then(() => tw(o.position, { y: 1.0 }, 300, { ease: 'in' })); }, i * 110); });
         await ctx.focusOn(f, { dist: 7 }); await sleep(500); },
       async vanity(f) { const m = node(f, 'SM_Vanity_mirror'); if (m && m.material) { const mt = m.material; if (mt.emissive) { tw(mt, { emissiveIntensity: 1.2 }, 300); mt.emissive.set('#fff1dc'); setTimeout(() => tw(mt, { emissiveIntensity: 0.1 }, 900), 1200); } } pts.vanity.intensity = 14 * (lightBase.vanity / 3); setTimeout(() => { vanBoost = 0; }, 1500); vanBoost = 1; await ctx.focusOn(f, { dist: 6 }); await sleep(350); },
+      async wallet(f) { const fl = node(f, 'SM_Wallet_flap'); fl && tw(fl.rotation, { x: -2.2 }, 450, { ease: 'out' }); f.rest = () => fl && tw(fl.rotation, { x: 0 }, 400); pop(f, 0.08); audio && audio.sfx('chime'); await ctx.focusOn(f, { dist: 4.2 }); await sleep(350); },   // 錢包展開（深海原本沒有動畫、鏡頭不推近）
       async crystal(f) { glowBall(f); await ctx.focusOn(f, { dist: 4.4 }); await sleep(900); },
       async easel(f) { const cv = node(f, 'SM_Easel_canvas'), bd = node(f, 'SM_Easel_board'); screenOn('easel', 6); [cv, bd].forEach((o) => { if (o) { o.scale.y = 0.02; tw(o.scale, { y: 1 }, 800, { ease: 'outBack' }); } }); await ctx.focusOn(f, { dist: 6.5 }); await sleep(600); },
       async mailbox(f) { const fl = node(f, 'SM_Mailbox_flag'); if (fl) { fl.rotation.z = -1.5; tw(fl.rotation, { z: 0 }, 500, { ease: 'outBack' }); } f.rest = () => fl && tw(fl.rotation, { z: -1.5 }, 500);
@@ -332,7 +340,7 @@ export default {
         audio && audio.sfx('chime'); await ctx.focusOn(f, { dist: 6 }); await sleep(500); },
       async toybox(f) { const lid = node(f, 'SM_Toybox_lid'); lid && tw(lid.rotation, { x: -1.95 }, 600, { ease: 'out' }); f.rest = () => { lid && tw(lid.rotation, { x: 0 }, 500); f.toys && f.toys.forEach((o) => { o.visible = false; }); };
         if (!f.toys) { f.toys = []; const tm = await ld('toys'); ['SM_Toy_whale', 'SM_Toy_star', 'SM_Toy_shell'].forEach((n) => { const o = tm.getObjectByName(n); if (o) { const g = new T.Group(); g.add(o); g.visible = false; g.userData.noPick = true; g.scale.setScalar(1.8); f.mdl.add(g); f.toys.push(g); } }); }
-        f.toys.forEach((g, i) => { g.visible = true; g.position.set(0, 0.45, 0); g.scale.setScalar(0.01); setTimeout(() => { tw(g.scale, 1.8, 250, { ease: 'out' }); const tx = (i - 1) * 0.42; tw(g.position, [tx * 0.5, 1.2, 0.0], 380, { ease: 'out' }).then(() => tw(g.position, [tx, 0.46, 0.22 * (i % 2 ? 1 : -1)], 520, { ease: 'in' })); tw(g.rotation, { y: 6.28 * (i + 1), x: 0.4 }, 900, { ease: 'out' }); }, 250 + i * 160); });
+        f.toys.forEach((g, i) => { g.visible = true; g.position.set(0, 0.45, 0); g.scale.setScalar(0.01); setTimeout(() => { tw(g.scale, 1.8, 250, { ease: 'out' }); const tx = (i - 1) * 0.42; tw(g.position, [tx * 0.5, 1.2, 0.0], 380, { ease: 'out' }).then(() => tw(g.position, [tx, 0.46, 0.22 * (i % 2 ? 1 : -1)], 520, { ease: 'in' })).then(() => wobble({ stage }, g, [2.8 * (i % 2 ? 1 : -1), 2.2 - i * 1.4])); tw(g.rotation, { y: 6.28 * (i + 1), x: 0.4 }, 880, { ease: 'out' }); }, 250 + i * 160); });   // 落地後像不倒翁一樣晃到停
         audio && audio.sfx('plop'); await ctx.focusOn(f, { dist: 6 }); await sleep(900); },
       async petbed(f) { const lid = node(f, 'SM_Petbed_lid'); lid && tw(lid.rotation, { x: -1.0 }, 700, { ease: 'out' }); f.rest = () => { lid && tw(lid.rotation, { x: 0 }, 600); }; showPet(f); await ctx.focusOn(f, { dist: 6 }); await sleep(700); }
     };
@@ -353,30 +361,13 @@ export default {
       pa.needsUpdate = true; star.material.opacity = Math.sin(k * PI) * 0.95;
     }
 
-    // —— 寵物（沿用 Pet 的資料；沒有寵物就不出現） —— //
-    let petObj = null;
-    const pd = ctx.pet.data && ctx.pet.data.pets && ctx.pet.data.pets.length ? (ctx.pet.data.pets.find((p) => p.id === ctx.pet.data.active) || ctx.pet.data.pets[0]) : null;
-    if (pd) {
-      const pal = pd.pal || {}, pick = (...ks) => { for (const k of ks) if (typeof pal[k] === 'string' && /^#/.test(pal[k])) return pal[k]; const v = Object.values(pal).find((x) => typeof x === 'string' && /^#/.test(x)); return v || '#ffd6e6'; };
-      const body = pick('body', 'main', 'a', 'c1', 'base'), g = new T.Group(); g.name = 'pet';
-      const bm = W3D.mat.felt({ color: body, repeat: 3 });
-      const b = new T.Mesh(new T.SphereGeometry(0.2, 24, 16), bm); b.scale.set(1, 0.9, 1); b.position.y = 0.18; g.add(b);
-      for (const sx of [-1, 1]) { const ear = new T.Mesh(new T.ConeGeometry(0.07, 0.16, 12), bm); ear.position.set(sx * 0.12, 0.38, 0); ear.rotation.z = -sx * 0.25; g.add(ear); const eye = new T.Mesh(new T.SphereGeometry(0.026, 10, 8), new T.MeshStandardMaterial({ color: '#1a1030' })); eye.position.set(sx * 0.075, 0.23, 0.17); g.add(eye); const ch = new T.Mesh(new T.SphereGeometry(0.03, 10, 8), new T.MeshStandardMaterial({ color: '#ff9bb8', roughness: 0.9 })); ch.scale.set(1.2, 0.7, 0.5); ch.position.set(sx * 0.12, 0.17, 0.17); g.add(ch); }
-      baker.bake(g, { flat: true });   // 身體＋耳朵、眼睛＋腮紅烘成一個 mesh
-      g.scale.setScalar(1.3); g.visible = false; let petCast = false; g.traverse((o) => { o.userData.noPick = true; if (o.isMesh) { o.castShadow = !petCast; petCast = true; } }); root.add(g);
-      petObj = { g, tx: 0, tz: 0, walking: false, name: pd.name || '寵物', phase: 0 };
-      { const bh = byId.petbed.home; g.position.set(bh.x + 0.1, 0, bh.z + 0.95); g.visible = true; }
+    // —— 寵物（沿用桌寵小屋的資料；沒有寵物、或出門探險中就不出現）：外形、行為、跟著換樓層都在 space-pet.js —— //
+    if (byId.petbed) {
+      const pb = byId.petbed, ph = pb.home || { x: 0.5, z: 1.85, ry: -0.3 };
+      petHost('main', { ctx, T, W3D, root, ground: () => 0, bounds: { minX: -3.5, maxX: 3.5, minZ: -2.8, maxZ: 2.8 }, furn: () => fu, bed: pb, bedIn: true, bedY: 0.1,
+        entry: [ph.x + Math.sin(ph.ry || 0) * 0.95, ph.z + Math.cos(ph.ry || 0) * 0.95], say: ctx.say, audio }).catch((e) => console.warn('[space] 寵物', e));
     }
-    function showPet(f) {
-      if (!petObj) return; const g = petObj.g; const p = f.group.localToWorld(new T.Vector3(0, 0.15, 0.1)); g.position.copy(p); g.visible = true; g.scale.setScalar(0.01);
-      tw(g.scale, 1.3, 450, { ease: 'outBack' }); tw(g.position, [p.x, p.y + 0.6, p.z + 0.2], 320, { ease: 'out' }).then(() => tw(g.position, [p.x, p.y + 0.12, p.z + 0.5], 380, { ease: 'in' })); petObj.home = [p.x, p.y + 0.12, p.z + 0.5];
-      setTimeout(() => { if (petObj && !petObj.walking) petObj.g.visible = true; }, 800);
-    }
-    function stepPet(dt, t) {
-      if (!petObj || !petObj.g.visible) return; const g = petObj.g;
-      if (petObj.walking) { const dx = petObj.tx - g.position.x, dz = petObj.tz - g.position.z, d = Math.hypot(dx, dz); if (d < 0.08) { petObj.walking = false; } else { const v = Math.min(d, dt * 1.6); g.position.x += dx / d * v; g.position.z += dz / d * v; g.rotation.y = Math.atan2(dx, dz); petObj.phase += dt * 12; g.position.y = 0.0 + Math.abs(Math.sin(petObj.phase)) * 0.14; } }
-      else { g.position.y += (0 - g.position.y) * 0.2; g.scale.y = 1.3 * (1 + Math.sin(t * 2.2) * 0.02); }
-    }
+    function showPet(f) { petPop('main', f); }
 
     // —— 裝修 —— //
     function applyDecor(rsx, quiet) {
@@ -416,7 +407,7 @@ export default {
       { const k = (1 - night * 0.88) * (1 - d * 0.65); if (sea.caus.material.uniforms) sea.caus.material.uniforms.uK.value = 0.07 * k; if (floorCaus.material.uniforms) floorCaus.material.uniforms.uK.value = 0.065 * k; if (spotCaus && spotCaus.uniforms) spotCaus.uniforms.uK.value = 0.12 * k * aw; }
       sea.update(calm ? 0 : dt, t, live, wx);
       stepTank(calm && !foods.some((fd) => fd.live) ? 0 : dt, t);   // dt＝0：魚停在原位，但矩陣照算（水族箱被拖走時魚要跟著）
-      stepScreens(dt, tr0); stepPuffs(dt); stepBall(dt); stepPet(dt, t);
+      stepScreens(dt, tr0); stepPuffs(dt); stepBall(dt); petUpdate('main', dt, t, night, calm);
       // 水母：脈動、浮動、發光
       jellyFx.forEach((j, i) => { const p = Math.sin(t * 1.6 + j.ph); j.glow = Math.max(0, j.glow - dt * 0.5);
         if (j.bell) j.bell.scale.set(1 - p * 0.06, 1 + p * 0.1, 1 - p * 0.06); if (j.tent) { j.tent.rotation.z = Math.sin(t * 0.9 + j.ph) * 0.1; j.tent.rotation.x = Math.cos(t * 0.8 + j.ph) * 0.08; j.tent.scale.y = 1 + p * 0.08; }
@@ -448,7 +439,7 @@ export default {
     const room = {
       furniture: fu, walls, supports: supportsAll, floor: floorPick, bounds: B0, skipped,
       blockAt(x, z, hx, hz) { return !!(occ && occ.hit(x, z, hx, hz)); },
-      adopt(f, model, all) { baker.bake(model, { scope: 'furn', foldKinds: FOLD_FURN, deep: true }); model.traverse((o) => { if (o.isMesh) o.userData.fidRoot = f.id; }); shadowLite(T, all || fu, KEEP); },
+      adopt(f, model, all) { baker.bake(model, { scope: 'furn', foldKinds: FOLD_FURN, deep: true }); model.traverse((o) => { if (o.isMesh) o.userData.fidRoot = f.id; }); shadowLite(T, all || fu, KEEP, 6); },
       decor: { wall: WALLS, floor: FLOORS, frame: FRAMES },
       update, applyDecor, reveal,
       awake(v) { aw = v; },
@@ -457,13 +448,14 @@ export default {
       setRoof(on, quiet) { roofOn = on; if (quiet) { roof.visible = on; roof.position.y = 3.2; return; } if (on) { roof.visible = true; roof.position.y = 4.8; tw(roof.position, { y: 3.2 }, 800, { ease: 'out' }); } else tw(roof.position, { y: 4.8 }, 500, { ease: 'in' }).then(() => { if (!roofOn) roof.visible = false; }); },
       audio(a) { a.attach('tank', tankF.group, {}); const winObj = fu.find((f) => f.id === 'window'); winObj && a.attach('window', winObj.group, {}); a.attach('radio', byId.radio.group, {}); },
       onQuality() { baker.requalify(); lightBudget(); },
-      floorTap(p, c) { if (petObj && petObj.g.visible) { petObj.walking = true; petObj.tx = Math.max(-3.4, Math.min(3.4, p.x)); petObj.tz = Math.max(-2.7, Math.min(2.7, p.z)); audio && audio.sfx('tap'); }
+      floorTap(p, c) { petTap('main', p);
         const ring = new T.Mesh(new T.RingGeometry(0.05, 0.08, 32), new T.MeshBasicMaterial({ color: '#bff3ff', transparent: true, opacity: 0.8, depthWrite: false })); ring.rotation.x = -PI / 2; ring.position.set(p.x, 0.03, p.z); ring.userData.noPick = true; root.add(ring);
         tw(ring.scale, 9, 900, { ease: 'out' }); tw(ring.material, { opacity: 0 }, 900, { ease: 'out' }).then(() => { root.remove(ring); ring.geometry.dispose(); ring.material.dispose(); }); },
       dispose() { sea.dispose(); baker.dispose(); }
     };
     tr('done');
-    room.setObjects = { ACT, byId, screens, pts, L, sea, foods, tankF, feed, petObj };
+    room.setObjects = { ACT, byId, screens, pts, L, sea, foods, tankF, feed };
+    room.rig = { L, pts }; room.flat = (m) => baker.flat(m);
     return room;
   }
 };

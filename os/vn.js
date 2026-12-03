@@ -53,7 +53,7 @@
       box: ['light', 'mid', 'dense'].indexOf(o.box) >= 0 ? o.box : 'mid',
       scene: ['auto', 'night', 'dusk', 'day', 'dawn'].indexOf(o.scene) >= 0 ? o.scene : 'auto',
       amb: ['off', 'low', 'mid'].indexOf(o.amb) >= 0 ? o.amb : 'off',
-      voice: o.voice !== false, wide: o.wide !== false, hint: o.hint === true, split: o.split !== false, raw: o.raw === true
+      voice: o.voice !== false, l2d: o.l2d !== false, wide: o.wide !== false, hint: o.hint === true, split: o.split !== false, raw: o.raw === true
     };
   }
   function setPrefs(fn) { var p = prefs(); fn(p); try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) { /* 空間不夠就算了 */ } return p; }
@@ -81,6 +81,33 @@
     loadCss('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500&family=Pinyon+Script&display=swap', 'vn-fonts');
     return artP;
   }
+
+  // ---------- Live2D：角色有 data.stage（type:'live2d'）而且「會動的形象」開著，一對一舞台上就用會動的她（引擎 os/l2d.js，第一次用到才載） ----------
+  var STAGE = {}, l2dP = null;
+  function l2dStageOf(ch) {
+    var st = ch && ch.data && ch.data.stage;
+    if (!st && ch && STAGE[ch.id]) st = STAGE[ch.id];
+    return st && typeof st === 'object' && st.type === 'live2d' && st.model ? st : null;
+  }
+  // 聊天頁手上的角色資料可能是舊的（還沒有 stage）：跟後端拿一次
+  function loadStages(cs) {
+    return Promise.all(cs.map(function (ch) {
+      if (!ch || !ch.id || STAGE[ch.id] !== undefined || l2dStageOf(ch)) return null;
+      return W.api('/api/characters/' + encodeURIComponent(ch.id)).then(function (d) { var st = d && d.data && d.data.stage; STAGE[ch.id] = st && st.type === 'live2d' ? st : null; }, function () { STAGE[ch.id] = null; });
+    }));
+  }
+  function loadL2D() {
+    if (window.YWLive2D) return Promise.resolve(true);
+    if (l2dP) return l2dP;
+    loadCss('l2d.css', 'l2d-css');
+    l2dP = new Promise(function (res) {
+      var s = document.createElement('script'); s.src = 'l2d.js';
+      s.onload = function () { res(!!window.YWLive2D); }; s.onerror = function () { l2dP = null; res(false); };
+      document.head.appendChild(s);
+    });
+    return l2dP;
+  }
+  function l2dOK() { var L = window.YWLive2D; try { return !!(L && L.supported()); } catch (e) { return false; } }
 
   // ---------- 圖片：/uploads/ 的檔案在外殼裡，iframe 要先拿回來變成 blob 網址 ----------
   var media = {};
@@ -122,30 +149,38 @@
     return { y: clamp(+p.y || 0, -30, 30), s: clamp(+p.s || 1, 0.6, 1.6), z: clamp(+p.z || 0, -50, 50), v: VIEW_OK[p.v] ? p.v : '', m: MODE_OK[p.m] ? p.m : 'auto' };
   }
 
-  // ---------- Live2D 形象（角色的 data.stage）：直接站在舞台上、會動、會換表情 ----------
-  function stageOf(ch) { var st = ch && ch.data && ch.data.stage; return st && st.type === 'live2d' && st.model ? st : null; }
-  var l2dP = null, l2dProfs = {};
-  function loadL2D() {
-    if (window.WL2D) return window.WL2D.ready();
-    if (!l2dP) {
-      l2dP = new Promise(function (res, rej) {
-        var sc = document.createElement('script'); sc.src = 'live2d.js';
-        sc.onload = function () { if (window.WL2D) res(); else rej(new Error('live2d.js')); };
-        sc.onerror = function () { l2dP = null; rej(new Error('live2d.js')); };
-        document.head.appendChild(sc);
-      }).then(function () { return window.WL2D.ready(); });
-    }
-    return l2dP;
-  }
-  function l2dBase() { return (window.WL2D && window.WL2D.base) || '../'; }
-  function l2dProf(st) {
+  // ---------- Live2D 形象：兩套引擎 ----------
+  // 大肥魚這種打包過的模型（profile.json 有 schema）走 os/l2d.js（YWLive2D，上面那段）；
+  // 齋田綠走 os/live2d.js（WL2D）。兩套用的 PixiJS 版本不同、都會佔 window.PIXI，所以 WL2D 每次都關在自己的 iframe 裡跑，互不干擾。
+  function isWL(st) { return !!st && (st.engine === 'wl2d' || /assets\/live2d\/midori\//.test(String(st.model || ''))); }
+  function wlStage(ch) { var st = ch && ch.data && ch.data.stage; return st && st.type === 'live2d' && st.model && isWL(st) ? st : null; }
+  function ywStage(ch) { var st = l2dStageOf(ch); return st && !isWL(st) ? st : null; }
+  var wlProfs = {};
+  function wlBase() { return new URL('../', new URL('live2d.js', location.href)).href; }
+  function wlProf(st) {
     if (!st.profile) return Promise.resolve({});
-    var u = l2dBase() + st.profile;
-    if (!l2dProfs[u]) l2dProfs[u] = fetch(u).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; });
-    return l2dProfs[u];
+    var u = wlBase() + st.profile;
+    if (!wlProfs[u]) wlProfs[u] = fetch(u).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; });
+    return wlProfs[u];
+  }
+  // 開一個透明的 iframe，裡面只載 live2d.js 和它的三個 vendor 檔；同源，外面可以直接拿 iframe 裡的 WL2D 來用
+  function wlFrame(host) {
+    return new Promise(function (res, rej) {
+      var f = document.createElement('iframe');
+      f.className = 'l2f'; f.setAttribute('aria-hidden', 'true'); f.setAttribute('tabindex', '-1'); f.setAttribute('title', 'Live2D');
+      var src = new URL('live2d.js', location.href).href;
+      f.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}#b{position:absolute;inset:0}#b canvas{pointer-events:none}</style></head>' +
+        '<body><div id="b"></div><script src="' + src.replace(/"/g, '&quot;') + '"><\/script></body></html>';
+      f.onload = function () {
+        var w = f.contentWindow;
+        if (!w || !w.WL2D) { rej(new Error('live2d.js')); return; }
+        w.WL2D.ready().then(function () { res({ win: w, box: w.document.getElementById('b'), frame: f }); }, rej);
+      };
+      host.appendChild(f);
+    });
   }
   // 情緒 → 模型的表情；profile.json 的 vn 可以自己指定，沒有就用這組常見的名字（模型沒有的表情會被略過）
-  var L2D_EMO = { normal: '', happy: 'smile', shy: 'blush', sad: 'teary', angry: 'angry', surprised: 'surprised' };
+  var WL_EMO = { normal: '', happy: 'smile', shy: 'blush', sad: 'teary', angry: 'angry', surprised: 'surprised' };
 
   // ---------- 文字 ----------
   // 夾在句子裡的動作（括號、星號）淡一點；朗讀時拿掉
@@ -414,7 +449,10 @@
     if (!conv) return;
     // 頭像徽章先讀好（肖像窗要用它的顏色、字、圖案；插畫頭像要換成照片肖像），最多等 1.5 秒
     var badges = new Promise(function (res) { var cs = src.chars(), n = cs.length; if (!n) { res(); return; } cs.forEach(function (ch) { badgeInfo(ch, function () { if (--n <= 0) res(); }); }); setTimeout(res, 1500); });
-    Promise.all([loadArt(), loadArtMap(), badges]).then(function (r) { var ok = r[0];
+    var stages = src.group ? Promise.resolve() : Promise.race([loadStages(src.chars()).then(function () {
+      if (prefs().l2d && src.chars().some(l2dStageOf)) return loadL2D();
+    }), new Promise(function (res) { setTimeout(res, 2500); })]);
+    Promise.all([loadArt(), loadArtMap(), badges, stages]).then(function (r) { var ok = r[0];
       if (!ok) { W.toast('視覺小說模式載入失敗，先用一般聊天'); return; }
       if (!src.active() || src.convId() !== conv || (V && V.conv === conv)) return;
       build(src, opts);
@@ -440,6 +478,7 @@
         '<button type="button" class="vn-ib vn-vt" data-a="vtoggle" aria-pressed="true" aria-label="角色語音">' + icon(IC.spk) + '</button>' +
         '<button type="button" class="vn-ib" data-a="bare" aria-label="隱藏介面，只看場景">' + icon(IC.eyeOff) + '</button></div>' +
       '<button type="button" class="vn-tip" data-a="tipcast" hidden></button>' +
+      '<button type="button" class="vn-tip vn-l2dask" data-a="l2dask" hidden></button>' +
       '<div class="vn-review" hidden><span data-r="t">回顧中</span><button type="button" data-a="now"><span>回到現在</span></button></div>' +
       '<div class="vn-choices" hidden role="group" aria-label="回覆選項"></div>' +
       '<section class="vn-box" aria-label="對話框">' +
@@ -517,13 +556,14 @@
     v.timers.forEach(clearTimeout);
     v.offs.forEach(function (f) { try { f(); } catch (e) { /* 略過 */ } });
     stopVoice(v); stopMic(v);
+    Object.keys(v.sprites).forEach(function (id) { l2dDrop(v.sprites[id]); });
     if (v.amb) v.amb.stop();
     if (v.src.group) hookBanner(false);
     // 打到一半的字放回一般聊天
     try { if (v.ta && v.src.active()) v.src.setDraft(v.ta.value); } catch (e) { /* 略過 */ }
     document.documentElement.classList.remove('vn-on');
     var done = function () {
-      Object.keys(v.sprites).forEach(function (id) { dropL2D(v.sprites[id]); });
+      Object.keys(v.sprites).forEach(function (id) { wlDrop(v.sprites[id]); });
       if (v.el.parentNode) v.el.parentNode.removeChild(v.el);
       syncToggle();
       // 回到一般聊天時停在最新的訊息（舞台開著時一般聊天沒有在捲動）
@@ -834,6 +874,7 @@
     // 立繪：說話的人亮起來，其他人暗一點；自己說話時 TA 安靜地聽
     if (line.from === 'npc' && line.speaker) focusSprite(line.speaker, line.emo, quiet);
     else Object.keys(v.sprites).forEach(function (k) { v.sprites[k].el.classList.remove('talk'); });
+    l2dLine(line, quiet);
     // 照片＝CG（說「給你看」的那句就先亮出來）
     var cg = v.q('.vn-cg'), fig = cg.querySelector('figure'), cm = line.kind === 'pic' ? line.m : line.cgm;
     if (cm) {
@@ -883,6 +924,7 @@
     paintCue();
     // 每一頁念自己那一頁（自動播放時聲音和畫面對得上）；動作旁白、照片說明不念
     if (voice && line.from === 'npc' && (line.kind === 'say' || line.kind === 'voice') && !v.skip && !v.review && voiceOn()) speak(line, text);
+    else if (line.from === 'npc' && line.kind === 'say' && !v.skip && SPEED[prefs().speed] && how !== 'now') l2dMouth(line.speaker, { text: text });
     var ms = SPEED[prefs().speed];
     if (how === 'fast') ms = Math.min(ms || 12, 12);
     if (how === 'now' || !ms || v.skip) { finishType(); return; }
@@ -1102,65 +1144,75 @@
   function kindOf(ch) {
     var m = artPos(ch.id).m, ak = avatarKind(ch), bi = badgeCache[ak.url];
     var win = ak.k === 'img' || (ak.k === 'svg' && bi && bi.pic) ? 'arch' : 'card';
-    if (m === 'l2d' && stageOf(ch)) return 'l2d';
+    // 會動的形象：大肥魚（os/l2d.js，一對一、設定裡「會動的形象」開著）或齋田綠（os/live2d.js）
+    var live = V && !V.src.group && prefs().l2d && ywStage(ch) && l2dOK() ? 'l2d' : wlStage(ch) ? 'wl2d' : '';
+    if (m === 'l2d' && live) return live;
     if (m === 'art' && hasArt(ch.id)) return 'art';
     if (m === 'bust' && ak.k === 'img') return 'bust';
     if (m === 'win') return win;
+    if (live) return live;
     if (hasArt(ch.id)) return 'art';
-    if (stageOf(ch)) return 'l2d';
     if (ak.k === 'img' && /^official_/.test(String(ch.id))) return 'bust';
     return win;
   }
   function modesOf(ch) {
     var out = [];
-    if (stageOf(ch)) out.push(['l2d', 'Live2D']);
+    if (wlStage(ch) || (V && !V.src.group && ywStage(ch) && l2dOK())) out.push(['l2d', 'Live2D']);
     if (hasArt(ch.id)) out.push(['art', '立繪']);
     if (avatarKind(ch).k === 'img') out.push(['bust', '頭像半身']);
     out.push(['win', '肖像窗']);
     return out;
   }
-  function modeKey(k) { return k === 'arch' || k === 'card' ? 'win' : k; }
+  function modeKey(k) { return k === 'arch' || k === 'card' ? 'win' : k === 'wl2d' ? 'l2d' : k; }
   function viewOf(id, k) {
     var ps = artPos(id), s = V && V.sprites[id], pv = s && s.prof && s.prof.view;
     if (k === 'bust') return ps.v === 'head' ? 'head' : 'half';
-    if (k === 'l2d') return ps.v || (VIEW_OK[pv] ? pv : 'half');
+    if (k === 'l2d' || k === 'wl2d') return ps.v || (VIEW_OK[pv] ? pv : 'half');
     return ps.v || 'full';
   }
-  function dropL2D(s) {
+  function wlDrop(s) {
     if (!s) return;
     s.l2dTok = (s.l2dTok || 0) + 1;
     if (s.l2dv) { try { s.l2dv.destroy(); } catch (e) { /* 已經收掉了 */ } }
-    s.l2dv = null; s.prof = null;
+    if (s.wlf && s.wlf.parentNode) s.wlf.parentNode.removeChild(s.wlf);
+    s.l2dv = null; s.prof = null; s.wlf = null;
   }
   // 對話框蓋住的那一截：全身要整個站在框上面，特寫把臉往上推，半身就讓腰以下藏在框後面
-  function l2dSafe(s) {
-    var v = V, h = parseFloat(s.el.style.height) || v.h, box = clamp((v.h - v.boxTop) / Math.max(1, h), 0, 0.6), view = viewOf(s.id, 'l2d');
+  function wlSafe(s) {
+    var v = V, h = parseFloat(s.el.style.height) || v.h, box = clamp((v.h - v.boxTop) / Math.max(1, h), 0, 0.6), view = viewOf(s.id, 'wl2d');
     return { t: v.land ? 0.05 : 0.08, b: view === 'full' ? box + 0.01 : view === 'head' ? box * 0.85 : 0 };
   }
-  function mountL2D(s, ch) {
-    var v = V, st = stageOf(ch), tok = s.l2dTok = (s.l2dTok || 0) + 1;
+  function wlMount(s, ch) {
+    var v = V, st = wlStage(ch), tok = s.l2dTok = (s.l2dTok || 0) + 1;
     var box = s.el.querySelector('.l2'), pimg = s.el.querySelector('.l2p');
-    var alive = function () { return V === v && v.sprites[s.id] === s && s.l2dTok === tok && s.kind === 'l2d'; };
+    var alive = function () { return V === v && v.sprites[s.id] === s && s.l2dTok === tok && s.kind === 'wl2d'; };
     // 沒有 WebGL、載入失敗：改放定裝照
     var poster = function () {
       if (!alive() || !st.poster || !pimg) return;
       pimg.onload = function () { pimg.classList.add('on'); s.el.classList.add('still'); };
-      pimg.src = l2dBase() + st.poster;
+      pimg.src = wlBase() + st.poster;
     };
-    loadL2D().then(function () { return l2dProf(st); }).then(function (prof) {
-      if (!alive()) return;
-      s.prof = prof || {};
-      if (!window.WL2D.supported()) { poster(); return; }
-      var api = window.WL2D.mount(box, {
-        model: l2dBase() + st.model, view: viewOf(s.id, 'l2d'), frame: s.prof.frame || null, safe: l2dSafe(s), maxDpr: 2,
+    var prof0;
+    wlProf(st).then(function (prof) {
+      if (!alive()) return null;
+      prof0 = prof || {};
+      return wlFrame(box);
+    }).then(function (fr) {
+      if (!fr) return;
+      if (!alive()) { if (fr.frame.parentNode) fr.frame.parentNode.removeChild(fr.frame); return; }
+      s.prof = prof0; s.wlf = fr.frame;
+      var WL = fr.win.WL2D;
+      if (!WL.supported()) { poster(); return; }
+      var api = WL.mount(fr.box, {
+        model: wlBase() + st.model, view: viewOf(s.id, 'wl2d'), frame: s.prof.frame || null, safe: wlSafe(s), maxDpr: 2,
         idleMotion: s.prof.idle || 'Idle',
         onReady: function (a) {
           if (!alive()) return;
-          // 平常藏起來的東西（彩蛋）在舞台上也藏著；只在形象頁擲骰子
+          // 平常藏起來的東西（彩蛋）在舞台上也藏著
           (s.prof.hidden || []).forEach(function (hd) { if (hd && hd.k && Array.isArray(hd.hide)) a.overlay('hide:' + hd.k, hd.hide); });
           s.el.classList.add('live'); setEmo(s, s.emo, true);
         },
-        onError: function () { if (alive()) { dropL2D(s); s.l2dTok = tok; poster(); } }
+        onError: function () { if (alive()) { wlDrop(s); s.l2dTok = tok; poster(); } }
       });
       if (!api) { poster(); return; }
       s.l2dv = api;
@@ -1176,13 +1228,21 @@
     }
     var k = kindOf(ch), pal = v.pal, A = v.A;
     s.el.setAttribute('data-v', viewOf(id, k));
-    // Live2D 已經站好了：換色調、重排都不必重新載模型
-    if (k === 'l2d' && s.kind === 'l2d' && s.l2dTok) { setEmo(s, s.emo, true); return s; }
-    if (s.kind === 'l2d') { dropL2D(s); s.el.classList.remove('live', 'still'); }
+    // 齋田綠已經站好了：換色調、重排都不必重新載模型
+    if (k === 'wl2d' && s.kind === 'wl2d' && s.l2dTok) { setEmo(s, s.emo, true); return s; }
+    if (s.kind === 'wl2d') { wlDrop(s); s.el.classList.remove('live', 'still'); }
+    if (k !== 'l2d' && s.l2d) l2dDrop(s);
     s.kind = k; s.imgs = {}; s.ready = false;
     s.el.setAttribute('data-k', k);
     var ak = avatarKind(ch), bi = badgeCache[ak.url];
-    if (k === 'card') {
+    if (k === 'l2d') {
+      s.el.innerHTML = '';
+      if (!s.l2dHost) { s.l2dHost = document.createElement('div'); s.l2dHost.className = 'vn-l2d'; }
+      s.el.appendChild(s.l2dHost);
+      if (!s.l2d) l2dMount(s, ch);
+      s.ready = true;
+      return s;
+    } else if (k === 'card') {
       var name = ch.name || '', glyph = (bi && bi.glyph) || Array.from(name).slice(-1)[0] || '？';
       s.el.innerHTML = '<div class="win">' + A.card({ pal: pal, colors: bi ? bi.colors : [], motif: bi ? bi.motif : '', mbox: bi ? bi.mbox : null, glyph: glyph, name: name, seed: id }) +
         '<div class="mv"><span class="cgl">' + esc(glyph) + '</span></div><i class="tint"></i><i class="dim"></i>' + A.frame(pal) + '</div><div class="vn-emote" aria-hidden="true"></div>';
@@ -1196,10 +1256,10 @@
       };
       var x2 = ak.k === 'svg' ? absURL(ak.url) : mediaURL(ak.url, put); if (x2) put(x2);
       s.ready = true;
-    } else if (k === 'l2d') {
+    } else if (k === 'wl2d') {
       s.el.innerHTML = '<div class="mv"><div class="br"><div class="l2"></div><img class="l2p" alt="" draggable="false"></div></div><div class="vn-emote" aria-hidden="true"></div>';
       s.ready = true;
-      mountL2D(s, ch);
+      wlMount(s, ch);
     } else if (k === 'bust') {
       // 只有一張方形頭像（例如大肥魚）：裁成半身像，四邊淡出，站在對話框後面
       s.el.innerHTML = '<div class="mv"><div class="br"><div class="bu"><img class="por" alt="" draggable="false"><i class="tint"></i><i class="dim"></i></div></div></div><div class="vn-emote" aria-hidden="true"></div>';
@@ -1290,6 +1350,16 @@
       if (k < 0 || k >= max) { s.el.classList.add('gone'); s.el.classList.remove('back'); return; }
       var front = !v.src.group || id === v.front || shown.length === 1;
       var x = slotX(k, n) * W0, w, h, bottom, sc = front ? 1 : 0.93, dy = front ? 0 : 8, ps = artPos(id), framed = false;
+      if (s.kind === 'l2d') {
+        // 大肥魚：畫布鋪滿舞台，取景（全身／半身／特寫、遠近、高低、大小）交給引擎算
+        s.el.style.width = W0 + 'px'; s.el.style.height = H0 + 'px'; s.el.style.bottom = '0px';
+        s.el.style.transform = 'none'; s.el.style.zIndex = '10';
+        s.el.classList.remove('gone', 'back');
+        s.el.setAttribute('data-v', viewOf(id, 'l2d'));
+        l2dFrame(s);
+        if (!tagDone) { tagDone = true; placeTag(s, 0, 0, H0); }
+        return;
+      }
       if (s.kind === 'art') {
         h = H0 * (v.land ? 0.94 : v.tab ? 0.86 : 0.84) * (n > 1 ? 0.92 : 1) * ps.s;
         // 鏡頭：半身、特寫就是把立繪放大、頭頂留在原來的高度，下面那截藏到畫面外
@@ -1297,7 +1367,7 @@
         bottom = -H0 * 0.03 - ps.y / 100 * H0 - h * (1 / cut - 1);
         h = h / cut; w = h * s.ar;
         framed = true;
-      } else if (s.kind === 'l2d') {
+      } else if (s.kind === 'wl2d') {
         // 畫布鋪大一點（模型自己算鏡頭），大小、遠近用縮放，不必每次重畫畫布
         h = H0 * (v.land ? 0.98 : 0.95);
         w = n > 1 ? W0 * (v.land ? 0.42 : 0.62) : Math.min(W0, v.land ? H0 * 1.05 : W0);
@@ -1339,7 +1409,7 @@
       s.el.style.width = Math.round(w) + 'px'; s.el.style.height = Math.round(h) + 'px'; s.el.style.bottom = Math.round(bottom) + 'px';
       s.el.style.setProperty('--cw', Math.round(w) + 'px');
       s.el.style.transform = 'translate3d(' + Math.round(x - w / 2) + 'px,' + dy + 'px,0) scale(' + sc.toFixed(4) + ')';
-      if (s.kind === 'l2d' && s.l2dv && hadH !== s.el.style.height) s.l2dv.safe(l2dSafe(s), true);
+      if (s.kind === 'wl2d' && s.l2dv && hadH !== s.el.style.height) s.l2dv.safe(wlSafe(s), true);
       s.el.style.zIndex = String(front ? 10 : 6 - k);
       s.el.classList.remove('gone');
       s.el.classList.toggle('back', !front);
@@ -1353,7 +1423,8 @@
     var name = v.src.group ? '群聊' : ch ? ch.name : '', tg = v.src.group ? v.src.title() : String(d.tagline || d.occupation || '');
     var fs = v.land || v.tab ? 12 : 10.5, adv = fs * 1.46, gap = fs * 1.2;
     var x, y, maxH;
-    if (s && s.kind !== 'art' && left > 40) { x = left - (v.land ? 34 : 26); y = top + h * 0.1; maxH = h * 0.62; }
+    if (s && (s.kind === 'l2d' || s.kind === 'wl2d')) { x = v.land ? 40 : 30; y = v.h * 0.15; maxH = v.h * 0.4; }
+    else if (s && s.kind !== 'art' && left > 40) { x = left - (v.land ? 34 : 26); y = top + h * 0.1; maxH = h * 0.62; }
     else { x = v.w - (v.land ? 32 : 22); y = v.h * 0.15; maxH = v.h * 0.4; }
     var room = Math.floor((maxH - chars(name).length * adv - gap) / adv);
     var t = (/^[^。！？!?]*[。！？!?]?/.exec(String(tg)) || [''])[0] || String(tg);
@@ -1364,14 +1435,15 @@
   function setEmo(s, emo, quiet) {
     var v = V; if (!v || !s) return;
     emo = emo || 'normal';
+    if (s.kind === 'l2d') { s.emo = emo; return; }
     var changed = s.emo !== emo;
     s.emo = emo;
     var hasVariant = false;
-    if (s.kind === 'l2d' && s.l2dv) {
-      var em2 = Object.assign({}, L2D_EMO, (s.prof && s.prof.vn) || {}), want = em2[emo] || '';
+    if (s.kind === 'wl2d' && s.l2dv) {
+      var em2 = Object.assign({}, WL_EMO, (s.prof && s.prof.vn) || {}), want = em2[emo] || '';
       hasVariant = !!want && s.l2dv.expression(want) !== false;
       if (!hasVariant) s.l2dv.expression('');
-    } else if (s.kind === 'l2d') hasVariant = true;   // 模型還在載：表情等它好了再換，不先冒符號
+    } else if (s.kind === 'wl2d') hasVariant = true;   // 模型還在載：表情等它好了再換，不先冒符號
     if (s.kind === 'art') {
       var art = artOf(s.id);
       hasVariant = !!art[emo];
@@ -1390,6 +1462,105 @@
       } else if (emo === 'normal') em.classList.remove('on');
     }
   }
+  // ---------- Live2D 的她 ----------
+  // 舞台的六種情緒 → 模型的表情（模型自己讀台詞找得到更細的就用它的：思考過載、得意、吃白飯…）
+  var L2D_EMO = { normal: 'neutral', happy: 'happy', shy: 'shy', sad: 'sad', angry: 'angry', surprised: 'surprised' };
+  function l2dOf(host) { var v = V; if (!v) return null; for (var id in v.sprites) if (v.sprites[id].l2dHost === host) return v.sprites[id]; return null; }
+  function l2dEach(fn) { var v = V; if (!v) return; Object.keys(v.sprites).forEach(function (id) { var h = v.sprites[id].l2d; if (h) { try { fn(h, v.sprites[id]); } catch (e) { /* 略過 */ } } }); }
+  function l2dReady(id) { var v = V, s = v && v.sprites[id]; return !!(s && s.l2d && s.l2d.state === 'ready'); }
+  function l2dMount(s, ch) {
+    var v = V, L = window.YWLive2D; if (!L) return;
+    var st = l2dStageOf(ch);
+    s.l2dName = ch.name || 'TA';
+    s.l2d = L.mount(s.l2dHost, {
+      characterId: ch.id, stage: st, name: s.l2dName, ui: false, interactive: true, bubbles: true, quality: 'auto',
+      framing: 'full', inset: { top: 0.08, bottom: 0.3 },
+      onState: function (d) { if (V !== v) return; l2dChip(s, d); if (d.state === 'ready') { s.l2d.setBaseEmotion(L2D_EMO[v.base] || 'neutral'); var cur = v.lines[v.idx]; if (cur) l2dLine(cur, true); } },
+      onProgress: function (p) { if (V !== v) return; l2dChip(s, { state: 'loading', progress: p }); }
+    });
+    l2dFrame(s);
+  }
+  function l2dDrop(s) {
+    if (!s || !s.l2d) return;
+    try { s.l2d.destroy(); } catch (e) { /* 略過 */ }
+    s.l2d = null; s.l2dHost = null;
+    var v = V; if (v) l2dChip(null, { state: 'destroyed' });
+  }
+  // 取景：她站在對話框後面，頭頂留一點空，腰以下沉到框裡（框是半透明的）；一對一時跟立繪一樣靠右三分之一
+  function l2dFrame(s) {
+    var v = V; if (!v || !s.l2d) return;
+    var h = s.l2d, top = (v.land ? 0.05 : 0.09), boxH = (v.h - v.boxTop) / Math.max(1, v.h);
+    // 取景框：頭頂到大腿（畫布像素）；可見的高度＝頭頂到對話框上緣再往下一點
+    var ps = artPos(s.id), view = viewOf(s.id, 'l2d'), fr = (h.profile && h.profile.framing) || {};
+    // 半身：她站在對話框後面，腰以下沉到框裡；全身：整個人站在框上面；特寫：臉往上推
+    var bot = view === 'full' ? boxH + 0.01 : view === 'head' ? boxH * 0.85 : Math.max(0.08, boxH - (v.land ? 0.1 : 0.06));
+    h.opts.inset = { top: top, bottom: Math.min(0.7, bot), left: 0, right: 0 };
+    var x = v.land ? 0.18 : v.tab ? 0.1 : 0.06;
+    var rect = view === 'full' ? (fr.full || null) : view === 'head' ? (fr.face || null) : null;
+    // 遠近：遠＝變小、往地平線退、淡一點；近＝變大、往下沉。高低、大小照角色設定
+    var zz = ps.z / 100, zoom = clamp(ps.s * (1 + zz * 0.8), 0.5, 3), y = ps.y / 100 + (zz < 0 ? zz * 0.16 : zz * 0.1);
+    h.setFraming(rect || [420, 470, 3330, 5050], { x: x, y: clamp(y, -1, 1), zoom: zoom });
+    s.el.style.filter = zz < -0.1 ? 'blur(' + ((-zz - 0.1) * 2.4).toFixed(2) + 'px) brightness(' + (1 + zz * 0.3).toFixed(3) + ') saturate(' + (1 + zz * 0.5).toFixed(3) + ')' : '';
+  }
+  // 這一句的表情：模型自己讀台詞（認得的情緒比較多）；讀不出來就用舞台算的情緒，再沒有就回底色。說完、換到你的話都維持到下一句
+  function l2dLine(line, quiet) {
+    var v = V; if (!v) return;
+    if (!(line.from === 'npc' && line.speaker)) return;
+    var s = v.sprites[line.speaker]; if (!s || !s.l2d || s.l2d.state !== 'ready') return;
+    var h = s.l2d;
+    if (quiet && s.l2dLineKey === line.key) return;   // 同一句重畫（照片生好了、轉向）：嘴和表情都不動
+    if (s.mouth) { try { s.mouth.stop(); } catch (e) { /* 略過 */ } s.mouth = null; }
+    s.l2dLineKey = line.key;
+    var r = line.kind === 'say' || line.kind === 'act' || line.kind === 'voice' ? h.react(line.text, { hold: 0 }) : null;
+    if (!r) { var e = line.emo && line.emo !== 'normal' ? L2D_EMO[line.emo] : null; h.setEmotion(e || L2D_EMO[v.base] || 'neutral', { hold: 0 }); }
+  }
+  // 嘴：有聲音照聲音（el＋env），沒有聲音照字數假的節奏；回傳可以 stop() 的東西
+  function l2dMouth(id, o) {
+    var v = V, s = v && v.sprites[id]; if (!s || !s.l2d || s.l2d.state !== 'ready') return null;
+    if (s.mouth) { try { s.mouth.stop(); } catch (e) { /* 略過 */ } }
+    var m = null; try { m = s.l2d.speak(o); } catch (e) { m = null; }
+    s.mouth = m;
+    return m;
+  }
+  // 小膠囊：還沒同意＝「讓她動起來」，下載中＝進度，其他時候收起來（失敗就留靜態的她，說一次原因）
+  function l2dChip(s, d) {
+    var v = V; if (!v) return;
+    var b = v.q('.vn-l2dask'); if (!b) return;
+    var show = function (t, btn) { b.textContent = t; b.disabled = !btn; b.hidden = false; requestAnimationFrame(function () { b.classList.add('on'); }); };
+    var hide = function () { b.classList.remove('on'); setTimeout(function () { if (!b.classList.contains('on')) b.hidden = true; }, 450); };
+    if (!s) { hide(); return; }
+    v.l2dSp = s;
+    var name = s.l2dName || 'TA';
+    if (d.state === 'consent') { if (v.l2dWant) { v.l2dWant = false; l2dAsk(); } else show('讓' + name + '動起來', true); }
+    else if (d.state === 'loading') {
+      var p = d.progress;
+      if (p && p.total && p.net > 0 && p.loaded < p.total) show('正在把' + name + '接過來　' + Math.round(p.loaded / p.total * 100) + '%', false);
+      else if (b.disabled || b.hidden) show('正在叫醒' + name + '…', false);
+    }
+    else if (d.state === 'error' || d.state === 'lost') {
+      if (d.reason === 'declined') { show('讓' + name + '動起來', true); return; }
+      hide();
+      if (d.reason !== 'released' && !v.l2dSaid) { v.l2dSaid = true; toast(d.reason === 'unsupported' ? '這台裝置畫不出會動的' + name + '，先用靜態的樣子' : d.reason === 'core' ? '連不上 Live2D 官方，' + name + '先用靜態的樣子' : name + '還沒載好，先用靜態的樣子'); }
+    }
+    else hide();
+  }
+  // 同意載入 Live2D 核心：跟形象頁同一張說明（條款連結、從官方載入），鋪在舞台上
+  function l2dAsk() {
+    var v = V, s = v && v.l2dSp, L = window.YWLive2D; if (!s || !s.l2d || !L) return;
+    if (s.l2d.state !== 'consent') { v.l2dWant = true; s.l2d.retry(); return; }
+    if (v.q('.vn-l2dc')) return;
+    var ov = document.createElement('div'); ov.className = 'vn-l2dc l2d-host';
+    v.el.appendChild(ov);
+    var b = v.q('.vn-l2dask'); b.classList.remove('on');
+    L.consent.ask(ov, { name: s.l2dName }).then(function (ok) {
+      setTimeout(function () { ov.remove(); }, 300);
+      if (V !== v || !s.l2d) return;
+      v.eatClick = true; setTimeout(function () { v.eatClick = false; }, 400);
+      s.l2d.answerConsent(ok);
+      if (!ok) l2dChip(s, { state: 'error', reason: 'declined' });
+    });
+  }
+
   // 情緒引擎的底色：沒有線索的台詞用這個表情
   function loadBase() {
     var v = V; if (!v || v.src.group) return;
@@ -1399,12 +1570,13 @@
       var lv = {}; (st.petals || []).forEach(function (p) { lv[p.key] = +p.level || 0; });
       var b = (lv.anger || 0) > 0.55 || (lv.jealousy || 0) > 0.6 ? 'angry' : (lv.hurt || 0) > 0.55 ? 'sad' : /開心|愉快|雀躍|興奮/.test(st.label || '') ? 'happy' : 'normal';
       v.base = b;
+      Object.keys(v.sprites).forEach(function (id) { var sp = v.sprites[id]; if (sp.l2d && sp.l2d.state === 'ready') sp.l2d.setBaseEmotion(L2D_EMO[b] || 'neutral'); });
     }).catch(function () {});
   }
   // 第一次看到某位角色用肖像窗出場：給一次很淡的提示，可以替 TA 換上立繪
   function tipCast() {
     var v = V; if (!v || v.panel) return;
-    var ids = Object.keys(v.sprites).filter(function (id) { var kk = v.sprites[id].kind; return kk !== 'art' && kk !== 'l2d' && kk !== 'bust' && !prefs().tip[id]; });
+    var ids = Object.keys(v.sprites).filter(function (id) { var kk = v.sprites[id].kind; return kk !== 'art' && kk !== 'l2d' && kk !== 'wl2d' && kk !== 'bust' && !prefs().tip[id]; });
     if (!ids.length) return;
     var id = ids[0], b = v.q('.vn-tip');
     b.textContent = '可以為 ' + v.src.nameOf(id) + ' 換上立繪'; b.setAttribute('data-id', id); b.hidden = false;
@@ -1425,10 +1597,12 @@
       document.documentElement.classList.toggle('vn-on', !under);
       if (under) {
         stopVoice(v); v.auto = false; v.skip = false; paintMenu(); if (v.amb) v.amb.duck(true);
+        l2dEach(function (h) { h.pause(); });
         // 平板撐滿時叫出一般聊天的面板：先收回手機外框，面板才不會浮在一整片黑底上
         if (isWide()) { v.wideUnder = true; setWide(false, null, true); }
       } else {
         if (v.amb) v.amb.duck(false);
+        l2dEach(function (h) { h.resume(); });
         var back = function () { if (V !== v) return; layout(); v.lookRefs = src.lookRefs ? src.lookRefs() : null; look(); rebuildCast(); showCurrent(true); };
         if (v.wideUnder && canWide()) { v.wideUnder = false; var veil = v.el.querySelector('.vn-veil'); veil.classList.add('on'); setWide(true, function () { back(); veil.classList.remove('on'); }); }
         else { v.wideUnder = false; back(); }
@@ -1528,6 +1702,7 @@
     v = v || V; if (!v || !v.voice) return;
     var h = v.voice; v.voice = null;
     try { if (h.h && h.h.stop) h.h.stop(); } catch (e) { /* 略過 */ }
+    if (h.mouth) { try { h.mouth.stop(); } catch (e) { /* 略過 */ } }
     try { if (h.sys && window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* 略過 */ }
     var b = v.q('.vn-media[data-a="voice"]'); if (b) b.setAttribute('aria-pressed', 'false');
     if (v.amb) v.amb.duck(false);
@@ -1562,8 +1737,9 @@
       var vs = []; try { vs = S.getVoices() || []; } catch (e) { vs = []; }
       var pick = vs.filter(function (x) { return vo.browserVoice && x.name === vo.browserVoice; })[0] || vs.filter(function (x) { return x.lang === u.lang; })[0] || vs.filter(function (x) { return /^zh/i.test(x.lang); })[0];
       if (pick) u.voice = pick;
-      u.onend = u.onerror = end;
+      u.onend = u.onerror = function () { if (h.mouth) { try { h.mouth.stop(); } catch (e) { /* 略過 */ } } end(); };
       h.sys = true;
+      h.mouth = l2dMouth(line.speaker, { text: text });
       try { S.cancel(); S.speak(u); } catch (e) { end(); }
     };
     // 跟一般聊天的朗讀同一套規則：只有明確設成「瀏覽器聲音」才用系統朗讀，其他都先用 TA 的雲端聲音（後端照角色現在的設定念）
@@ -1571,7 +1747,11 @@
       if (V !== v || v.voice !== h) return;
       vo = vo || {};
       if (vo.provider !== 'browser' && T && T.YWVoiceOut && T.YWVoiceOut.speak) {
-        h.h = T.YWVoiceOut.speak({ text: text, characterId: ch.id, owner: window });
+        h.h = T.YWVoiceOut.speak({ text: text, characterId: ch.id, owner: window, onaudio: function (blob, a) {
+          if (V !== v || v.voice !== h) return;
+          var L = window.YWLive2D; if (!L || !l2dReady(line.speaker)) return;
+          L.decodeEnvelope(blob).then(function (env) { if (V === v && v.voice === h) h.mouth = l2dMouth(line.speaker, { text: text, el: a, env: env }); }, function () { if (V === v && v.voice === h) h.mouth = l2dMouth(line.speaker, { text: text }); });
+        } });
         h.h.done.then(function (r) { if (V !== v || v.voice !== h) return; if (r === 'none') browser(vo); else end(); });
       } else browser(vo);
     });
@@ -1831,6 +2011,7 @@
       '<div class="vn-sec">敘事</div>' +
       sw('split', '動作顯示為旁白', 'TA 訊息開頭或結尾的（動作）另外成一頁，不掛名牌', p.split) +
       sw('raw', '保留立繪原色', '關掉時，上傳的立繪會壓進場景的色調，和背景融在一起', p.raw) +
+      (!v.src.group && v.src.chars().some(l2dStageOf) ? sw('l2d', '會動的形象', '有 Live2D 模型的角色會呼吸、說話時嘴巴跟著動、表情跟著台詞換；點她、摸她的頭有反應', p.l2d) : '') +
       '<div class="vn-sec">聲音與模式</div>' +
       sw('voice', '角色語音', 'TA 的台詞用 TA 自己的聲音念出來。右上角的喇叭也能開關', voiceOn()) +
       sw('here', '這段聊天用視覺小說模式', '關掉就回到一般聊天，下次打開也是一般聊天', true) +
@@ -1854,6 +2035,7 @@
         else if (key2 === 'def') setPrefs(function (x) { x.def = on; });
         else if (key2 === 'split') { setPrefs(function (x) { x.split = on; }); v.split = on; relines(); }
         else if (key2 === 'raw') { setPrefs(function (x) { x.raw = on; }); rebuildCast(); }
+        else if (key2 === 'l2d') { setPrefs(function (x) { x.l2d = on; }); (on ? loadL2D() : Promise.resolve()).then(function () { if (V === v) { rebuildCast(); showCurrent(true); } }); }
         else if (key2 === 'wide') { setPrefs(function (x) { x.wide = on; }); var veil = v.el.querySelector('.vn-veil'); veil.classList.add('on'); setTimeout(function () { setWide(on && canWide(), function () { layout(); look(); rebuildCast(); showCurrent(true); veil.classList.remove('on'); }); }, 300); }
       } else if (k === 'cast') openCast();
       else if (k === 'exit') { closePanel(true); exitMode(); }
@@ -1873,8 +2055,8 @@
   function castHtml(ch) {
     var v = V, art = artOf(ch.id), has = hasArt(ch.id), ps = artPos(ch.id), th = v.A.thumb(v.sceneKind || 'night', v.pal);
     var pv = art.normal || EMO_ZH.map(function (e) { return art[e[0]]; }).filter(Boolean)[0];
-    var k = kindOf(ch), st = stageOf(ch);
-    if (k === 'l2d' && st && st.poster) pv = l2dBase() + st.poster;
+    var k = kindOf(ch), st = k === 'wl2d' ? wlStage(ch) : k === 'l2d' ? ywStage(ch) : null;
+    if (st && st.poster) pv = /^(https?:|data:|\/)/.test(st.poster) ? absURL(st.poster) : wlBase() + st.poster;
     else if (k === 'bust') pv = avatarKind(ch).url;
     return '<div class="vn-cast-who">' + esc(ch.name) + '</div>' + frameHtml(ch, k) +
       '<div class="vn-cast-row"><div class="vn-pv" style="background-image:' + esc(th) + '" aria-hidden="true">' + (pv ? '<img alt="" data-u="' + esc(pv) + '" style="height:' + Math.round(ps.s * 92) + '%;bottom:' + (-ps.y - 2) + '%">' : '<span class="g">' + esc(((badgeCache[avatarKind(ch).url] || {}).glyph) || Array.from(ch.name || '').slice(-1)[0] || '') + '</span>') + '</div>' +
@@ -1895,7 +2077,7 @@
       }).join('') + '</div>';
     };
     if (ms.length > 1) h += fseg('m', ms, modeKey(k), '呈現');
-    var vs = k === 'l2d' || k === 'art' ? [['full', '全身'], ['half', '半身'], ['head', '特寫']] : k === 'bust' ? [['half', '半身'], ['head', '特寫']] : null;
+    var vs = k === 'l2d' || k === 'wl2d' || k === 'art' ? [['full', '全身'], ['half', '半身'], ['head', '特寫']] : k === 'bust' ? [['half', '半身'], ['head', '特寫']] : null;
     if (vs) h += fseg('v', vs, viewOf(ch.id, k), '鏡頭');
     if (vs) {
       var rg = function (key, label, min, max, val, aria) { return '<label><span>' + label + '</span><input type="range" min="' + min + '" max="' + max + '" step="1" value="' + val + '" data-pos="' + key + '" data-c="' + id + '" aria-label="' + nm + ' ' + aria + '"></label>'; };
@@ -1928,12 +2110,12 @@
         peek(1600);
         Array.prototype.forEach.call(b.parentNode.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); });
         var sp = v.sprites[ch.id];
-        if (sp) { place(); if (sp.l2dv) { sp.l2dv.view(val); sp.l2dv.safe(l2dSafe(sp)); } }
+        if (sp) { place(); if (sp.l2dv) { sp.l2dv.view(val); sp.l2dv.safe(wlSafe(sp)); } }
         return;
       }
       if (k === 'frst') {
         setFrame(ch, { y: null, s: null, z: null, v: null });
-        if (v.sprites[ch.id]) { place(); var sp2 = v.sprites[ch.id]; if (sp2.l2dv) { sp2.l2dv.view(viewOf(ch.id, 'l2d')); sp2.l2dv.safe(l2dSafe(sp2)); } }
+        if (v.sprites[ch.id]) { place(); var sp2 = v.sprites[ch.id]; if (sp2.l2dv) { sp2.l2dv.view(viewOf(ch.id, 'wl2d')); sp2.l2dv.safe(wlSafe(sp2)); } }
         openCast(); return;
       }
       if (k === 'multi') { pickArt(ch, null, b, true); return; }
@@ -2086,6 +2268,7 @@
       case 'tipcast': { b.classList.remove('on'); b.hidden = true; openCast(); break; }
       case 'pick': { var c = v.q('.vn-choices'), t = c.__opts && c.__opts[+b.getAttribute('data-i')]; if (t) { v.ta.value = ''; send(t); } break; }
       case 'newer': hideNewer(); show(v.idx + 1); break;
+      case 'l2dask': l2dAsk(); break;
       case 'saymore': setMode('input'); setTimeout(function () { try { v.ta.focus(); } catch (e) { /* 略過 */ } }, 60); break;
       case 'stop': W.api('/api/generation/stop', { body: {} }).then(function (r) { toast(r && r.stopped ? '已停止，這次回覆到這裡' : '已經回完了'); }).catch(function () { toast('停不下來，請再試一次'); }); break;
       case 'vtoggle': setVoice(!voiceOn()); break;
@@ -2096,14 +2279,21 @@
   }
   function bind() {
     var v = V, el = v.el, box = v.q('.vn-box');
-    el.addEventListener('pointerdown', function () { unlockAudio(); }, true);
+    el.addEventListener('pointerdown', function (e) {
+      unlockAudio();
+      // 點在她身上（或按住摸她）：交給 Live2D，這一下不翻頁
+      v.l2dTouch = 0;
+      var hs = e.target && e.target.closest ? e.target.closest('.vn-l2d') : null, sp = hs && l2dOf(hs);
+      if (sp && sp.l2d && sp.l2d.state === 'ready' && !v.bare) { var reg = null; try { reg = sp.l2d.hitTest(e.clientX, e.clientY); } catch (er) { reg = null; } if (reg) v.l2dTouch = Date.now(); }
+    }, true);
     el.addEventListener('click', function (e) {
       if (V !== v) return;
       if (v.eatClick) { v.eatClick = false; e.preventDefault(); return; }
+      if (v.l2dTouch && Date.now() - v.l2dTouch < 2500 && e.target.closest('.vn-l2d')) { v.l2dTouch = 0; return; }
       var b = e.target.closest('[data-a]');
       if (b && el.contains(b)) { e.preventDefault(); act(b.getAttribute('data-a'), b, e); return; }
       if (v.bare) { setBare(false); return; }
-      if (e.target.closest('textarea, .vn-panel, .vn-pop, .vn-dlg, .vn-choices, button, a, input, .vn-zoom')) return;
+      if (e.target.closest('textarea, .vn-panel, .vn-pop, .vn-dlg, .vn-choices, button, a, input, .vn-zoom, .vn-l2dc')) return;
       if (v.el.classList.contains('recap')) { v.el.classList.remove('recap'); return; }
       if (v.mode === 'input') { if (e.target.closest('.vn-box')) try { v.ta.focus(); } catch (er) { /* 略過 */ } return; }
       if (v.mode === 'wait') return;

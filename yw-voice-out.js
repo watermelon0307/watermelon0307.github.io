@@ -530,7 +530,8 @@
     ducking = Math.max(0, ducking + (on ? 1 : -1));
     try { var O = window.WarmthOST; if (O && O.duck) O.duck('voiceout', ducking > 0, 0.16); } catch (e) { /* 略過 */ }
   }
-  /** speak({ text, characterId, voice?, volume?, owner?（呼叫的那個視窗：它關掉就停）, onstart?, tags? })
+  /** speak({ text, characterId, voice?, volume?, owner?（呼叫的那個視窗：它關掉就停）, onstart?, onaudio?, tags? })
+      onaudio(blob, el)：音檔拿到、開始播之前呼叫一次（唯讀：給 Live2D 對嘴型用，不要去動播放器）
       → { done: Promise<'played'｜'none'｜'stopped'>, stop() }；'none'＝這個角色沒有雲端聲音或沒成功，呼叫端照舊用系統朗讀。
       text 會先用 clean() 清過（tags: true＝留著方括號的英文語氣標記）；清完沒有字可唸（整句都是舞台指示）回報 'played' */
   function speak(o) {
@@ -569,6 +570,7 @@
         a.onended = function () { h.settle('played'); };
         a.onerror = function () { h.settle(startedAt ? 'played' : 'none'); };
         h.guard = setTimeout(function () { h.settle(startedAt ? 'played' : 'none'); }, SPEAK_MS);
+        if (typeof o.onaudio === 'function') { try { o.onaudio(blob, a); } catch (e) { /* 略過 */ } }
         var pr = a.play();   // 一般瀏覽器直接播；被擋的話上面的包裝會接手
         if (pr && pr.then) pr.then(function () {
           if (settled) return;

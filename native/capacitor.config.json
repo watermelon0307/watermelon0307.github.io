@@ -20,6 +20,10 @@
       "initialViewportFitValueHint": "cover",
       "style": "DARK",
       "hidden": false
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_warmth",
+      "iconColor": "#AEC8F5"
     }
   }
 }

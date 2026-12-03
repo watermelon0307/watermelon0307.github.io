@@ -32,6 +32,8 @@
     info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5.5M12 7.6h.01', clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.2 2',
     users: 'M9 11a3.2 3.2 0 1 0 0-6.4A3.2 3.2 0 0 0 9 11zM3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M16 11.2a2.8 2.8 0 1 0-.6-5.5M17 14.2c2 .5 3.2 2.1 3.6 4.6',
     target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12 12h.01',
+    cam: 'M3.5 7.5h11a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1zM15.5 11l5-3v8l-5-3',
+    orbit: 'M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM20.5 12c0 2.5-3.8 4.5-8.5 4.5S3.5 14.5 3.5 12 7.3 7.5 12 7.5c2.6 0 4.9.6 6.5 1.6M16.8 7.6l1.9 1.6-2.2 1',
   };
   DC.I = (n, cls) => '<svg class="dc-i' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + (IC[n] || '') + '"/></svg>';
   const I = DC.I;
@@ -107,6 +109,7 @@
     sh.innerHTML = '<div class="dc-dim" data-a="sheet-close"></div><div class="dc-scard ' + (cls || '') + '" role="dialog" aria-modal="true">' + html + '</div>';
     sh.hidden = false;
     requestAnimationFrame(() => requestAnimationFrame(() => sh.classList.add('in')));
+    document.dispatchEvent(new CustomEvent('dc:sheetopen'));
   };
   DC.closeSheet = function (now) {
     const sh = $('#dc-sheet');
@@ -133,14 +136,14 @@
     h += tg('chime', '計時鐘聲', '剩 30 秒與時間到時，柔和的鐘聲') + tg('mute', '全部靜音', '配樂、鐘聲、朗讀都不出聲');
     h += '<div class="dc-sec">朗讀與字幕 VOICE</div>' + tg('tts', '朗讀發言', '角色有自己的聲音就用，沒有就用瀏覽器的聲音') + tg('subs', '舞台字幕', '在舞台下方顯示正在說的那一句');
     h += '<div class="dc-sec">畫面 DISPLAY</div><div class="dc-seg3" role="radiogroup" aria-label="減少動態">' + [['auto', '跟隨系統'], ['reduce', '減少動態'], ['full', '完整動態']].map((x) => '<button type="button" role="radio" aria-checked="' + (P.motion === x[0]) + '" data-a="pmotion" data-v="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>' +
-      tg('textOnly', '純文字模式', '關掉舞台與動畫，只留文字與計時');
+      tg('d3', '立體議事廳', '用 3D 呈現辯論場、評審席與裁決；跑不動的裝置會自動換回平面舞台') + tg('textOnly', '純文字模式', '關掉舞台與動畫，只留文字與計時');
     h += '<div class="dc-sec">速度 PACE</div><div class="dc-seg3" role="radiogroup" aria-label="播放速度">' + [[1, '1×'], [1.5, '1.5×'], [2, '2×']].map((x) => '<button type="button" role="radio" aria-checked="' + (R.E.speed === x[0]) + '" data-a="pace" data-v="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>';
     h += '<div class="dc-sec">AI</div><div class="dc-ailine">' + (DC.ai.mode === 'ai' ? '<span><b>已連上 AI</b><small>' + esc(DC.ai.model || DC.ai.provider) + '・每段發言、準備稿、評審都由 AI 生成</small></span>' : '<span><b>示範模式</b><small>' + (DC.ai.offline ? '沒有連上 WARMTH，' : '還沒設定 AI，') + '用示範辯論與規則評分走完整流程</small></span>') + '<button type="button" class="dc-btn sm" data-a="goai">' + (DC.ai.mode === 'ai' ? '管理' : '去設定') + '</button></div>';
     return h + '</div>';
   }
   A.settings = () => { DC.sheet(settingsHtml(), 'dc-settings'); };
   function repaintSettings() { const b = $('.dc-settings .dc-sbody'); const y = b ? b.scrollTop : 0; const c = $('.dc-settings'); if (!c) return; c.innerHTML = settingsHtml(); const b2 = $('.dc-settings .dc-sbody'); if (b2) b2.scrollTop = y; }
-  A.pref = (el) => { const k = el.dataset.k; DC.setPref(k, !DC.prefs[k]); if (k === 'tts' && DC.S) { DC.S.rules.tts = DC.prefs.tts; DC.saveS(); } repaintSettings(); if (k === 'textOnly' || k === 'subs') DC.render(); };
+  A.pref = (el) => { const k = el.dataset.k; DC.setPref(k, !DC.prefs[k]); if (k === 'tts' && DC.S) { DC.S.rules.tts = DC.prefs.tts; DC.saveS(); } repaintSettings(); if (k === 'textOnly' || k === 'subs' || k === 'd3') DC.render(); };
   A.track = (el) => { DC.setPref('track', el.dataset.v); repaintSettings(); };
   A.pmotion = (el) => { DC.setPref('motion', el.dataset.v); repaintSettings(); DC.toast(el.dataset.v === 'reduce' ? '已減少動態：人物、字幕與轉場都不再動' : el.dataset.v === 'full' ? '已開啟完整動態' : '跟隨系統的「減少動態」設定'); };
   A.pace = (el) => { R.setSpeed(+el.dataset.v); repaintSettings(); };

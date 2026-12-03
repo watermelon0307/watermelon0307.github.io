@@ -118,7 +118,7 @@
       if (input.error) return c.json({ error: input.error }, 400);
       const saved = ctx.db.getSetting("voice_keys", {});
       const key = ctx.box.decrypt(saved.elevenlabsKey) || ctx.cfg.tts.elevenlabsKey;
-      if (!key) return c.json({ error: "尚未設定 ElevenLabs API Key，請先到「音色」保存金鑰。" }, 503);
+      if (!key) return c.json({ error: "還沒連上 ElevenLabs。請先到「設定 → 聲音與通話 → 聲音服務」連接。" }, 503);
 
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 180000);

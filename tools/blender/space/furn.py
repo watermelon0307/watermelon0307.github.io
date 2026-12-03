@@ -252,7 +252,19 @@ def build_desk():
     lamp_arm = tube('la', [(-0.6, 0.22, 0.78), (-0.6, 0.2, 1.05), (-0.5, 0.12, 1.2)], 0.012, 'brass', res=8)
     lamp_head = lat('lh', [(0.0, 0.0), (0.05, 0.0), (0.08, 0.06), (0.0, 0.07)], 'emissive_warm', seg=20, uv=None, sub=0)
     B.move(lamp_head, loc=(-0.5, 0.12, 1.14), rot_deg=(20, 0, 0))
-    desk = mk(parts + [mbase, mneck, body, kb, keys, ms, lamp_base, lamp_arm, lamp_head], 'SM_DeskPc', angle=38)
+    # 第四輪：桌上的小東西——馬克杯、一疊紙、筆筒
+    mug = lat('mug', [(0.0, 0.0), (0.04, 0.0), (0.042, 0.01), (0.042, 0.1), (0.036, 0.1), (0.036, 0.012), (0.0, 0.012)], 'ceramic_pearl', seg=16, uv=None, sub=0)
+    B.move(mug, loc=(0.58, 0.18, 0.76))
+    mh = tube('mh', [(0.62, 0.18, 0.835), (0.66, 0.18, 0.815), (0.66, 0.18, 0.785), (0.62, 0.18, 0.77)], 0.008, 'ceramic_pearl', res=3, bres=1, kind='POLY')
+    papers = []
+    for k in range(3):
+        pp = rb('pp', (0.22, 0.3, 0.006), (0, 0, 0), 'pearl', bev=0, uv=None)
+        B.move(pp, rot_deg=(0, 0, -8 + k * 7), loc=(-0.25, 0.05, 0.763 + k * 0.007))
+        papers.append(pp)
+    cup = lat('pcup', [(0.0, 0.0), (0.035, 0.0), (0.035, 0.11), (0.03, 0.11), (0.03, 0.01), (0.0, 0.01)], 'brass', seg=12, uv=None, sub=0)
+    B.move(cup, loc=(-0.72, -0.2, 0.76))
+    pens = [tube('pen', [(-0.72 + dx, -0.2 + dy, 0.78), (-0.72 + dx * 2.2, -0.2 + dy * 2.2, 0.93)], 0.005, m, res=2, bres=1, kind='POLY') for dx, dy, m in ((0.01, 0.0, 'plastic_coral'), (-0.008, 0.01, 'pearl_blue'), (0.0, -0.012, 'brass'))]
+    desk = mk(parts + [mbase, mneck, body, kb, keys, ms, lamp_base, lamp_arm, lamp_head, mug, mh, cup] + papers + pens, 'SM_DeskPc', angle=38)
     return [desk, screen] + sockets(seat=(0.1, -0.7, 0), screen=(0.1, 0.05, 1.09)), dict(max_tris=9000, closed=False, view=(1.0, -1.3, 0.7))
 
 
@@ -324,7 +336,14 @@ def build_wardrobe():
         pn = rb('pn', (dw - 0.2, 0.012, H - 0.45), (side * (dw / 2 + 0.01), -D / 2 - 0.028, H / 2 + 0.1), 'ceramic_pearl', bev=0.01, uv=None)
         cr = lat('cr', [(0.0, 0.0), (0.13, 0.0), (0.15, 0.02), (0.0, 0.05)], 'pearl', seg=18, uv=None, sub=0)
         B.move(cr, loc=(side * (dw / 2 + 0.01), -D / 2 - 0.035, H / 2 + 0.55), rot_deg=(90, 0, 0))
-        door = mk([fr, pn, cr, B.uvsphere('kn', 0.026, (side * 0.08, -D / 2 - 0.05, H / 2 + 0.1), 12, 8, 'brass')], 'SM_Wardrobe_' + nm, angle=40)
+        dp = [fr, pn, cr, B.uvsphere('kn', 0.026, (side * 0.08, -D / 2 - 0.05, H / 2 + 0.1), 12, 8, 'brass')]
+        # 第四輪：鉸鏈、鎖孔片、門板的一圈壓線——近看才有做工
+        for hz in (0.45, H - 0.25):
+            dp.append(cyl('hg', 0.011, 0.1, (side * (W / 2 - 0.045), -D / 2 - 0.026, hz), 'brass', 8, uv=None))
+        dp.append(rb('esc', (0.026, 0.006, 0.06), (side * 0.08, -D / 2 - 0.028, H / 2 + 0.01), 'brass', bev=0.003, uv=None))
+        for (sx, sz, px, pz) in ((dw - 0.16, 0.012, 0, (H - 0.45) / 2 + 0.02), (dw - 0.16, 0.012, 0, -(H - 0.45) / 2 - 0.02), (0.012, H - 0.41, (dw - 0.16) / 2, 0), (0.012, H - 0.41, -(dw - 0.16) / 2, 0)):
+            dp.append(rb('mold', (sx, 0.01, sz), (side * (dw / 2 + 0.01) + px, -D / 2 - 0.03, H / 2 + 0.1 + pz), 'brass', bev=0.002, uv=None))
+        door = mk(dp, 'SM_Wardrobe_' + nm, angle=40)
         pivot(door, (side * (W / 2 - 0.045), -D / 2 - 0.006, 0))
         objs.append(door)
     hs = {'hanger%d' % i: (-0.6 + i * 0.24, 0.0, H - 0.22) for i in range(6)}
@@ -356,6 +375,8 @@ def build_cabinet():
           rb('f4', (fw, 0.03, 0.04), (0, 0, H + 0.04), 'oak_bleach', bev=0.006, uv=0.9),
           rb('gl', (fw - 0.06, 0.008, H - 0.14), (0, 0, H / 2 + 0.08), 'clearGlass', bev=0, uv=None),
           knob_at((fw / 2 - 0.07, -0.035, H / 2 + 0.08))]
+    for hz in (0.35, H - 0.2):   # 第四輪：鉸鏈
+        fr.append(cyl('hg', 0.01, 0.09, (-fw / 2 + 0.004, -0.022, hz), 'brass', 8, uv=None))
     door = mk(fr, 'SM_Cabinet_door', angle=40)
     for v in door.data.vertices:
         v.co.y += -D / 2 - 0.012
@@ -662,11 +683,39 @@ def build_toybox():
 
 
 def build_petbed():
+    from archkit import ring3d
     kind = STYLE['petbed']
     bowl = lat('bowl', [(0.0, 0.0), (0.5, 0.0, 'c'), (0.56, 0.05), (0.56, 0.18), (0.5, 0.24, 'c'), (0.46, 0.24), (0.46, 0.06), (0.0, 0.05)], 'pearl', seg=56, uv=0.8, sub=1)
     cush = lat('cu', [(0.0, 0.05), (0.42, 0.06), (0.46, 0.1), (0.42, 0.16), (0.3, 0.19), (0.0, 0.2)], 'velvet_coral', seg=40, uv=0.5, sub=2)
     pearl = B.uvsphere('pr', 0.05, (0.0, 0.22, 0.2), 18, 12, 'pearl')
-    pb = mk([bowl, cush, pearl], 'SM_Petbed', angle=40)
+    # 第四輪：床墊的拉扣（凹下去的釦子）、一圈滾邊、碗口的圓邊、四個小腳、一顆小枕頭——近看才不會是一塊素面
+    tufts = [(0.0, 0.0)] + [(0.24 * math.cos(TAU * k / 6 + 0.3), 0.24 * math.sin(TAU * k / 6 + 0.3)) for k in range(6)]
+    for v in cush.data.vertices:
+        if v.co.z > 0.12:
+            dent = sum(math.exp(-((v.co.x - tx) ** 2 + (v.co.y - ty) ** 2) / 0.0028) for tx, ty in tufts)
+            v.co.z -= 0.026 * min(1.0, dent)
+    cush.data.update()
+    parts = [bowl, cush, pearl]
+    for tx, ty in tufts:
+        r = math.hypot(tx, ty)
+        z = 0.2 - 0.1 * (r / 0.46) ** 2 - 0.024
+        parts.append(B.uvsphere('btn', 0.017, (tx, ty, z), 8, 6, 'pearl'))
+    rnd = lambda R, z, r, n=8: [(R + r * math.cos(TAU * k / n), z + r * math.sin(TAU * k / n)) for k in range(n + 1)]
+    parts.append(ring3d('pipe', rnd(0.455, 0.105, 0.011), 40, 'pearl'))
+    parts.append(ring3d('rim', rnd(0.53, 0.245, 0.03, 10), 56, 'pearl'))
+    for k in range(4):
+        a = TAU * k / 4 + TAU / 8
+        f = B.uvsphere('ft', 0.045, (0.4 * math.cos(a), 0.4 * math.sin(a), 0.012), 10, 6, 'brass')
+        B.move(f, scale=(1, 1, 0.55))
+        parts.append(f)
+    pil = rbox('pil', (0.34, 0.15, 0.09), (0, 0, 0), 'velvet_teal', bev=0.04, seg=3, uv=0.5)
+    B.apply(pil)
+    for v in pil.data.vertices:
+        v.co.z *= max(0.5, 1 - (abs(v.co.x) / 0.17) ** 2 * 0.45)
+    pil.data.update()
+    B.move(pil, rot_deg=(-28, 0, 4), loc=(0.0, 0.25, 0.235))
+    parts.append(pil)
+    pb = mk(parts, 'SM_Petbed', angle=40)
     if kind == 'roof':      # 小木屋屋頂
         lid = B.extrude_outline('lid', [(-0.6, 0.0), (0.6, 0.0), (0.0, 0.5)], 0.9, 'oak_bleach', axis='Y')
         B.move(lid, loc=(0, 0.0, 0.0))
@@ -687,11 +736,17 @@ def build_petbed():
         B.bisect(dome, (0, 0, 0), (0, 0, -1))
         B.move(dome, scale=(1, 1, 1.05))
         parts = [dome, B.uvsphere('kn', 0.045, (0, 0, 0.62), 12, 8, 'brass')]
-    else:                   # dome：透明球罩
+    else:                   # dome：透明球罩（第四輪：底圈、六道金屬肋、頂上的尖飾）
         dome = B.uvsphere('dome', 0.56, (0, 0, 0.0), 40, 16, 'opticalGlass')
         B.bisect(dome, (0, 0, 0), (0, 0, -1))
         B.move(dome, scale=(1, 1, 0.9))
         parts = [dome, B.uvsphere('kn', 0.05, (0, 0, 0.52), 12, 8, 'chrome')]
+        parts.append(ring3d('dring', [(0.552 + 0.022 * math.cos(TAU * k / 8), 0.02 + 0.022 * math.sin(TAU * k / 8)) for k in range(9)], 48, 'brass'))
+        for k in range(6):
+            a = TAU * k / 6
+            pts = [(0.566 * math.cos(t) * math.cos(a), 0.566 * math.cos(t) * math.sin(a), 0.9 * 0.566 * math.sin(t)) for t in [math.pi / 2 * i / 9 * 0.93 for i in range(10)]]
+            parts.append(tube('rib', pts, 0.008, 'brass', res=2, bres=1, kind='POLY'))
+        parts.append(lat('fin', [(0.0, 0.55), (0.03, 0.56), (0.012, 0.62), (0.02, 0.66), (0.0, 0.7)], 'brass', 12, sub=1, uv=None))
     for o in parts:
         for v in o.data.vertices:
             v.co.z += 0.24

@@ -14,7 +14,7 @@
 <body>
 <x-dc>
 <helmet>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 body{margin:0}
 a{color:inherit;text-decoration:none}a:hover{color:inherit}
@@ -127,6 +127,8 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
           </div>
         </div>
         <div class="dv"></div>
+        <button sc-camel-on-click="{{goVoice}}" class="row"><span class="tile" style="background: linear-gradient(135deg, #FF9EC0, #E0609A)"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4M8 6.5v11M12 3.5v17M16 7.5v9M20 10.5v3"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">聲音與通話</span><span class="rs">每位角色的聲音、通話、鈴聲、唱歌</span></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="#7889B0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></button>
+        <div class="dv"></div>
         <button sc-camel-on-click="{{openWidgets}}" class="row"><span class="tile" style="background: linear-gradient(135deg, #8FA8FF, #5E74FF)"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">桌面小組件</span><span class="rs">{{wg.sub}}</span></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="#7889B0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></button>
         <div class="dv"></div>
         <button sc-camel-on-click="{{goTodo}}" class="row"><span class="tile" style="background: linear-gradient(135deg, #5FDCA4, #2FA779)"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 6.5l1.6 1.6 2.9-3M4.5 13l1.6 1.6 2.9-3M12 7h8M12 13.5h8M12 19h8M5 19h2"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">待辦與行事曆</span><span class="rs">{{td.sub}}</span></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="#7889B0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></button>
@@ -142,7 +144,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
 
       <div class="sec"><i></i>系統<em>SYSTEM</em><b></b></div>
       <div class="gc" style="border-radius: 24px; overflow: hidden">
-        <button sc-camel-on-click="{{goAI}}" class="row"><span class="tile" style="background: linear-gradient(135deg, #7F96FF, #4F5BFF)"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8.5h12a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6.5a2 2 0 0 1 2-2zM12 8.5V5M10 4.5h4M9 13v1.5M15 13v1.5M2 13v2M22 13v2"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">AI 與語音</span><span class="rs">{{prov.row}} · 語音{{ai.voiceTxt}}</span></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="#7889B0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></button>
+        <button sc-camel-on-click="{{goAI}}" class="row"><span class="tile" style="background: linear-gradient(135deg, #7F96FF, #4F5BFF)"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8.5h12a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6.5a2 2 0 0 1 2-2zM12 8.5V5M10 4.5h4M9 13v1.5M15 13v1.5M2 13v2M22 13v2"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">AI 服務</span><span class="rs">{{prov.row}}</span></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="#7889B0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></button>
         <div class="dv"></div>
         <button sc-camel-on-click="{{goMCP}}" class="row"><span class="tile" style="background: linear-gradient(135deg, #98D99A, #4FA86F)"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v4M15 3v4M7 7h10v4a5 5 0 0 1-10 0zM12 16v5"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">外部服務（MCP）</span><span class="rs">讓 TA 能查路線、點咖啡⋯ · 已連線 {{mc.n}} 個</span></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="#7889B0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></button>
         <div class="dv"></div>
@@ -1000,6 +1002,7 @@ class Component extends DCLogic {
         return { sub: n ? '已放 ' + n + ' 個 · 把 TA 的近況放到主畫面' : '把 TA 的近況放到主畫面', b1: b(w.status), i1: i(w.status), l1: l(w.status), t1: t('status'), b2: b(w.mood), i2: i(w.mood), l2: l(w.mood), t2: t('mood'), b3: b(w.listen), i3: i(w.listen), l3: l(w.listen), t3: t('listen') }; })(),
       openWidgets: () => this.setState({ sheet: 'widgets' }),
       td: { sub: (s.todos.length - doneN) + ' 件待辦 · 本週 ' + Object.keys(this.EVENTS).length + ' 個安排' },
+      goVoice: () => { if (window.WOS && window.WOS.go) window.WOS.go('Voice.html'); },
       goTodo: () => this.push('todo'), goAI: () => this.push('ai'), goMCP: () => this.push('mcp'), goDiag: () => this.push('diag'), goAbout: () => this.push('about'),
       pv: this.sw(s.priv, () => { const v = !s.priv; this.save({ priv: v }); this.flash(v ? '他們又會私下聊天了' : '已關閉 · 可以省一點 AI 用量'); }),
       tn: { cur: toneCur.n, exp: s.menu ? 'true' : 'false', op: s.menu ? 1 : 0, vis: s.menu ? 'visible' : 'hidden', y: s.menuY, t: s.menu ? 'none' : 'scale(.86)', origin: s.menuUp ? '90% 100%' : '90% 0' },

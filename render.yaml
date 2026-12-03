@@ -26,3 +26,25 @@ services:
         value: ai
       - key: MUSIC_TZ_OFFSET
         value: "8"
+
+  # 「雲端音樂」公開播放器用的唯讀 API（ncm_web/cloud.py）：搜尋、播放地址、歌詞。部署好之後把網址寫進 ncm_web/public-config.js
+  - type: web
+    name: warmth-ncm-api
+    runtime: docker
+    rootDir: ncm_web
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    # ncm_web/ 有改動、推上 main 就自動部署（rootDir 以外的改動不會觸發），不用每次到 Render 按 Manual Deploy
+    autoDeploy: true
+    envVars:
+      - key: NCM_ALLOW_ORIGINS
+        value: https://watermelon0307.github.io
+      # 掃碼登入的通行證加密密鑰：Render 自動產生隨機值（不在 git 裡）。換掉它＝所有人的登入作廢、要重新掃碼
+      - key: NCM_TOKEN_KEY
+        generateValue: true
+      # 可不填。填了之後所有訪客都是用這個帳號取播放地址（帳號有被風控的風險）；只在 Render 後台填，不會進 git
+      - key: MUSIC_U
+        sync: false

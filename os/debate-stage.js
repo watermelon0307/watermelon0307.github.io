@@ -208,6 +208,7 @@
       return h;
     },
     mount() {
+      d3Preload(DC.S);
       clearInterval(prepT);
       prepT = setInterval(() => {
         const s = DC.S, el = $('#prep-clock');
@@ -436,7 +437,8 @@
   }
   function stageHtml(s) {
     const pos = figPos(s), sts = states(s), keys = R.debaterKeys(s), H = stageH(s), ven = DC.venueOf(s.venue).id;
-    let h = '<div class="stage v-' + ven + (keys.length === 6 ? ' f3' : '') + '" id="stage" style="height:' + H + 'px" aria-label="議事廳舞台：' + DC.venueOf(ven).zh + '">';
+    const d3 = d3Class(s);
+    let h = '<div class="stage v-' + ven + (keys.length === 6 ? ' f3' : '') + d3 + '" id="stage" style="height:' + H + 'px" aria-label="議事廳舞台：' + DC.venueOf(ven).zh + '">';
     h += '<div class="st-bg">' + DC.venueSvg(ven, { h: H }) + '</div>';
     h += '<div class="st-cone" aria-hidden="true"></div><div class="st-fill" id="st-fill" aria-hidden="true"></div><div class="st-light" id="st-light"></div><div class="st-refl" aria-hidden="true"></div>';
     h += '<span class="st-side aff" aria-hidden="true">' + DC.mark('aff') + '正方</span><span class="st-side neg" aria-hidden="true">反方' + DC.mark('neg') + '</span>';
@@ -445,6 +447,7 @@
     h += '<div class="st-pod" id="st-pod"><div class="pod-face" id="pod-face"></div><svg class="pod-desk" viewBox="0 0 110 70" aria-hidden="true"><path d="M6 8h98l-10 60H16z"/><path d="M0 2h110v8H0z"/><path class="pod-mic" d="M55 2V-14"/></svg><span class="pod-name" id="pod-name"></span></div>';
     h += '<div class="st-note" id="st-note" role="status"></div>';
     h += '<div class="st-cap" id="st-cap" aria-live="off"></div>';
+    if (d3) h += d3Bits();
     return h + '</div>';
   }
   function railHtml(s) {
@@ -469,8 +472,8 @@
       h += barHtml(s);
       return h;
     },
-    mount() { R.run(); paintTickNow(); },
-    leave() { if (live()) { R.halt(); DC.saveNow(); } else { R.halt(); } },
+    mount() { R.run(); paintTickNow(); d3Sync(); },
+    leave(to) { if (live()) { R.halt(); DC.saveNow(); } else { R.halt(); } d3Leave(to); },
     paintAll() { if (DC.ui.view === 'chamber') DC.keepScroll(() => DC.render()); },
     paintPanel() { if (DC.ui.view !== 'chamber') return; paintFrame(); },
     paintMain(force) { if (DC.ui.view !== 'chamber') return; paintFrame(force); },
@@ -514,6 +517,7 @@
           paintPodium(s);
         }
       }
+      d3Sync();
     } else if (!(tab === 'jrec' && main.contains(document.activeElement) && document.activeElement.tagName === 'INPUT')) {
       const keep = $$('.ch-pane', main).map((x) => x.scrollTop);
       const stick = tab === 'script' && (() => { const p = $('#script'); return p && p.scrollHeight - p.scrollTop - p.clientHeight < 80; })();
@@ -618,6 +622,7 @@
   function paintTickNow() {
     const s = sess();
     if (!s) return;
+    d3Tick(s);
     const seg = R.seg(s);
     const one = $('#clk-one'); if (one) { one.textContent = mmss(s.clock); one.classList.toggle('low', s.clock <= 30 && seg && seg.t >= 90); }
     const ca = $('#clk-aff'); if (ca) ca.textContent = mmss(s.fclock.aff);
@@ -905,7 +910,7 @@
     DC.ui.chTab = el.dataset.v; DC.store.write(DC.store.KEY.ui, DC.ui);
     $$('.ch-tabs [data-a="chtab"]').forEach((b) => b.setAttribute('aria-selected', b.dataset.v === DC.ui.chTab));
     const m = $('#ch-main'); if (m) { m.dataset.tab = DC.ui.chTab; m.innerHTML = mainHtml(s, DC.ui.chTab); }
-    E.sIdx = -2; paintFrame();
+    E.sIdx = -2; paintFrame(); d3Sync();
     if (DC.ui.chTab === 'script') { const p = $('#script'); if (p) p.scrollTop = p.scrollHeight; }
     if (DC.ui.chTab === 'jrec') { const c = $('.jr-seg.cur'); if (c) c.scrollIntoView({ block: 'center' }); }
   };
@@ -1043,6 +1048,7 @@
       const done = s.judges.filter((j) => j.status === 'done').length, all = done === s.judges.length;
       let h = DC.top({ back: '大廳', kicker: 'DELIBERATION · VOL. ' + pad(s.no, 3), title: '評審席' });
       h += '<main class="dc-scroll jd"><div class="jd-head"><h1 class="dc-display dc-hero">Board of <i>Judges.</i></h1><p>評審只根據這場的逐字稿評分。' + (s.judges.length > 1 ? s.judges.length + ' 份報告' : '報告') + '都完成後一起公開，在那之前結果是密封的。</p>' + (s.demo ? '<p class="dc-hint">' + I('lock') + '示範模式：用規則評分——真的去數逐字稿裡的主張、回應、例證與結構，並引用原句。</p>' : '') + '</div>';
+      h += d3Slot(s, 'jd-3d');
       h += '<div class="delib' + (all ? ' all' : '') + '" role="status"><span class="mono">' + (all ? 'THE PANEL HAS SEALED ITS VERDICT' : 'IN DELIBERATION · 合議中') + '</span><i class="delib-bar"><i style="--p:' + (done / s.judges.length).toFixed(2) + '"></i></i><b class="mono">' + done + ' / ' + s.judges.length + '</b></div>';
       h += '<div class="bench">' + s.judges.map((j, i) => {
         const J = R.JUDGES.filter((x) => x.id === j.id)[0];
@@ -1066,6 +1072,8 @@
       return h;
     },
     paint() { if (DC.ui.view === 'judge') DC.keepScroll(() => DC.render()); },
+    mount() { d3Sync(); },
+    leave(to) { d3Leave(to); },
   };
   A['j-retry'] = (el) => R.runJudge(DC.S, +el.dataset.i);
   A['j-rule'] = (el) => R.runJudge(DC.S, +el.dataset.i, true);
@@ -1109,7 +1117,7 @@
       const v = s.verdict, vz = (x) => ({ aff: '正方', neg: '反方', undecided: '未決定' }[x] || '沒有投票'), fresh = !!DC._revealFresh;
       const rs = s.judges.filter((j) => j.result), tEnd = 0.75 + rs.length * 0.28;
       let h = DC.top({ back: '大廳', kicker: 'FINAL VERDICT · VOL. ' + pad(s.no, 3), title: '裁決' });
-      h += '<main class="dc-scroll vd' + (fresh ? ' fresh' : '') + '"><div class="vd-top"><small class="mono">THE PANEL HAS DECIDED</small>' + DC.sealHtml(v);
+      h += '<main class="dc-scroll vd' + (fresh ? ' fresh' : '') + '">' + d3Slot(s, 'vd-3d') + '<div class="vd-top"><small class="mono">THE PANEL HAS DECIDED</small>' + DC.sealHtml(v);
       h += '<div class="vd-ballots" aria-hidden="true">' + rs.map((j, i) => { const J = R.JUDGES.filter((x) => x.id === j.id)[0], w = j.result.winner; return '<span class="ballot ' + w + '" style="--d:' + (0.75 + i * 0.28).toFixed(2) + 's"><i class="mono">' + J.mono + '</i><b>' + (w === 'draw' ? '＝' : DC.mark(w)) + '</b><small>' + (w === 'draw' ? '平手' : SZ(w)) + '</small></span>'; }).join('') + '</div>';
       h += '<p class="vd-split" style="--d:' + tEnd.toFixed(2) + 's" aria-label="評審票數：正方 ' + v.votes.aff + '，反方 ' + v.votes.neg + (v.votes.draw ? '，平手 ' + v.votes.draw : '') + '"><span class="aff">' + DC.mark('aff') + '正方</span><b class="mono">' + v.votes.aff + '</b><i>:</i><b class="mono">' + v.votes.neg + '</b><span class="neg">反方' + DC.mark('neg') + '</span></p>' +
         '<p class="vd-panel" style="--d:' + tEnd.toFixed(2) + 's">評審團票數' + (v.votes.draw ? '・另有 ' + v.votes.draw + ' 位判平手' : '') + '</p>' +
@@ -1122,8 +1130,8 @@
       h += '<div class="vd-act"><button type="button" class="dc-btn" data-a="open-vol" data-id="' + s.id + '">' + I('book') + '開啟檔案冊</button><button type="button" class="dc-btn" data-a="again" data-id="' + s.id + '">' + I('replay') + '再辯一場</button><button type="button" class="dc-btn p" data-a="home">回大廳</button></div></main>';
       return h;
     },
-    mount() { DC._revealFresh = false; },
-    leave() { if (DC.S && DC.S.stage === 'verdict') { DC.S.stage = 'archived'; DC.dropS(); } },
+    mount() { d3Sync(!!DC._revealFresh); DC._revealFresh = false; },
+    leave(to) { d3Leave(to); if (DC.S && DC.S.stage === 'verdict') { DC.S.stage = 'archived'; DC.dropS(); } },
   };
   A['open-vol'] = (el) => { DC.go('volume', { vol: el.dataset.id, page: 0 }); };
   A.again = (el) => {
@@ -1137,4 +1145,192 @@
       s.seats = Object.assign({}, old.seats); s.rules = JSON.parse(JSON.stringify(old.rules));
     });
   };
+  // ================= 立體議事廳（os/debate-3d.js，延遲載入） =================
+  // 一個 3D 實例從辯論場一路用到評審席、裁決：辯論場放在舞台區塊，評審席與裁決頁放在頁首的一條橫幅裡；
+  // 不在畫面上就停止算圖，離開這條流程就釋放。載不到、不支援、跑不動都維持原本的 2D 舞台，辯論照常進行。
+  const D3 = { mod: null, loading: null, ctl: null, host: null, sid: null, ready: false, prog: 0, bad: false, failSid: null, calm: null, key: '', view: '', tagT: 0, tagR: 0, revealT: 0, hold: false, t0: 0, ms: 0, to: 0 };
+  DC.d3 = D3;                                                     // 給測試與除錯看（D3.ctl.stats() 等）
+  const d3Cam = () => (DC.prefs.d3cam === 'free' ? 'free' : 'auto');
+  const d3Want = (s) => !!s && !DC.prefs.textOnly && DC.prefs.d3 !== false && !D3.bad && D3.failSid !== s.id;
+  function d3Import() {
+    if (D3.mod) return Promise.resolve(D3.mod);
+    // 用 Function 包起來：不支援動態 import 的舊瀏覽器解析這支檔案時才不會整支失敗
+    if (!D3.loading) D3.loading = (new Function('u', 'return import(u)'))('./debate-3d.js').then((m) => { D3.mod = (m && m.default) || window.DB3D; return D3.mod; }, (e) => { D3.loading = null; throw e; });
+    return D3.loading;
+  }
+  // 準備室：先把模型抓下來（不建 WebGL、不佔顯示卡）
+  function d3Preload(s) {
+    if (!d3Want(s)) return;
+    setTimeout(() => { d3Import().then((M) => { if (M && M.supported) return M.preload(DC.venueOf(s.venue).id); D3.bad = true; return null; }).catch(() => { /* 開庭時再試 */ }); }, 600);
+  }
+  function d3Cast(s) {
+    const seats = {};
+    ['host'].concat(R.debaterKeys(s)).forEach((k) => {
+      const p = R.who(s, k);
+      seats[k] = { name: p ? p.name : '—', avatar: (p && p.avatar) || '', role: k === 'host' ? '主持' : R.roleOf(s, k).short, you: s.seats[k] === 'user' };
+    });
+    const judges = (s.rules && s.rules.judges === 1 ? [R.JUDGES[0]] : R.JUDGES).map((J) => ({ id: J.id, name: J.zh, mono: J.mono, role: J.role }));
+    return { format: s.format, seats, judges, motion: s.motion && s.motion.title };
+  }
+  const seatOf = (s, k) => (k === 'user' ? R.userSeat(s) : k) || null;
+  function d3State(s) {
+    const seg = R.seg(s), st = R.step(s), stage = s.stage;
+    const spk = seatOf(s, curSpeakerSeat(s)), to = seatOf(s, E.cur ? E.cur.to : st && st.to);
+    const free = seg && seg.kind === 'free';
+    return {
+      phase: stage === 'judge' ? 'judge' : stage === 'verdict' ? 'verdict' : s.phase,
+      speaker: spk, to, kind: E.cur ? E.cur.kind : st ? st.kind : null, next: st ? seatOf(s, st.seat) : null,
+      states: states(s),
+      seg: seg ? { key: seg.key, label: seg.label, en: seg.en, kind: seg.kind, t: seg.t, side: seg.side || (spk && spk !== 'host' ? spk.slice(0, 3) : null), index: s.cursor, total: s.plan.length } : null,
+      nextLabel: (s.plan[s.cursor + 1] || {}).label || '',
+      clock: s.clock, fclock: s.fclock, freeOn: free ? (E.cur ? E.cur.side : st ? st.seat.slice(0, 3) : null) : null,
+      paused: !!E.paused,
+      judges: (s.judges || []).map((j) => ({ mono: (R.JUDGES.filter((x) => x.id === j.id)[0] || {}).mono, status: j.status })),
+      verdict: s.verdict ? { winner: s.verdict.winner, votes: s.verdict.votes, best: s.verdict.best } : null,
+      revealed: !!s.revealed && !D3.hold, motion: s.motion && s.motion.title,
+    };
+  }
+  // 舞台上的 class：d3（這場有 3D）＋ d3-wait（載入中，2D 照常）／d3-on（3D 已經接手）
+  function d3Class(s) { return D3.host && D3.sid === s.id ? ' d3' + (D3.ready ? ' d3-on' : ' d3-wait') : ''; }
+  const d3CamBtn = () => { const f = d3Cam() === 'free'; return '<button type="button" class="d3-cam" id="d3-cam" data-a="d3cam" aria-label="鏡頭：' + (f ? '自由看' : '自動運鏡') + '，點一下切換">' + I(f ? 'orbit' : 'cam') + '<span>' + (f ? '自由看' : '自動運鏡') + '</span></button>'; };
+  function d3Bits() { return '<div class="d3-load" id="d3-load" aria-hidden="true"><span>立體議事廳</span><i><i id="d3-bar" style="--p:' + D3.prog.toFixed(3) + '"></i></i></div>' + d3CamBtn(); }
+  function d3Slot(s, cls) { return D3.host && D3.sid === s.id ? '<div class="d3-band ' + cls + (D3.ready ? ' on' : '') + '" id="d3-slot" aria-hidden="true"></div>' : ''; }
+  // 依目前頁面決定：要不要 3D、放在哪、看哪裡
+  function d3Sync(fresh) {
+    const view = DC.ui.view;
+    if (view !== 'chamber' && view !== 'judge' && view !== 'verdict') return;
+    const s = view === 'chamber' ? sess() : DC.S;
+    if (!d3Want(s) || (D3.host && (D3.sid !== s.id || D3.venue !== DC.venueOf(s.venue).id))) { if (D3.host) d3Dispose(); if (!d3Want(s) || view !== 'chamber') return; }
+    const tab = DC.ui.chTab || 'stage';
+    const slot = view === 'chamber' ? (tab === 'stage' ? $('#stage') : null) : $('#d3-slot');
+    if (!D3.host) { if (view === 'chamber' && slot) d3Start(s, slot); return; }
+    if (slot && D3.host.parentNode !== slot) slot.insertBefore(D3.host, slot.firstChild);
+    if (slot && view === 'chamber') {
+      const want = D3.ready ? 'd3-on' : 'd3-wait';
+      if (!slot.classList.contains(want)) { slot.classList.remove('d3-on', 'd3-wait'); slot.classList.add('d3', want); }
+      if (!$('#d3-cam', slot)) slot.insertAdjacentHTML('beforeend', d3Bits());
+    }
+    const v = !slot ? 'off' : view === 'chamber' ? 'stage' : view;
+    if (view === 'verdict' && fresh && slot) {                         // 揭曉：先看評審席，等票數翻完才把鏡頭轉向勝方
+      D3.hold = true; clearTimeout(D3.revealT);
+      const n = (s.judges || []).filter((j) => j.result).length;
+      D3.revealT = setTimeout(() => { D3.hold = false; if (D3.ctl && D3.sid === s.id) D3.ctl.state(d3State(s)); }, DC.reduced() ? 0 : (0.95 + n * 0.28) * 1000);
+    }
+    if (!D3.ctl) return;
+    const calm = DC.reduced();
+    if (calm !== D3.calm) { D3.calm = calm; D3.ctl.calm(calm); }
+    if (v !== D3.view) { D3.view = v; D3.ctl.view(v); }
+    D3.key = ''; d3Tick(s);
+  }
+  // 每 90 毫秒：結構有變（換段、換人、狀態）才整個推一次；不然只更新計時
+  function d3Tick(s) {
+    if (!D3.ctl || D3.sid !== s.id || D3.view === 'off') return;
+    const k = [s.stage, s.phase, s.cursor, s.si, E.cur ? E.cur.id || E.cur.seat : '', E.paused, s.entries.length, (s.judges || []).map((j) => j.status).join(), s.revealed, D3.hold].join('|');
+    if (k !== D3.key) { D3.key = k; D3.ctl.state(d3State(s)); } else D3.ctl.tick({ clock: s.clock, fclock: s.fclock });
+  }
+  function d3Start(s, slot) {
+    const host = document.createElement('div'), venue = DC.venueOf(s.venue).id;
+    host.className = 'd3-host';
+    Object.assign(D3, { host, sid: s.id, venue, ready: false, prog: 0, ctl: null, view: '', key: '', calm: null, t0: performance.now(), ms: 0 });
+    slot.insertBefore(host, slot.firstChild);
+    slot.classList.add('d3', 'd3-wait');
+    if (!$('#d3-cam', slot)) slot.insertAdjacentHTML('beforeend', d3Bits());
+    clearTimeout(D3.to);
+    D3.to = setTimeout(() => { if (D3.host === host && !D3.ready) d3Fail(s.id, '載入逾時'); }, 30000);
+    d3Import().then((M) => {
+      if (D3.host !== host) return null;
+      if (!M || !M.supported) { D3.bad = true; throw new Error('這個裝置無法建立 WebGL2'); }
+      const ctl = M.mount(host, {
+        venue, cast: d3Cast(s), cam: d3Cam(), calm: DC.reduced(),
+        onProgress: (p) => { D3.prog = p; const b = $('#d3-bar'); if (b) b.style.setProperty('--p', p.toFixed(3)); },
+        onPick: d3Pick, onBoard: () => A['d3-flow'](), onSlow: d3Slow,
+      });
+      D3.ctl = ctl;
+      d3Sync();
+      return ctl.ready.then(() => {
+        if (D3.ctl !== ctl) return;
+        D3.ready = true; D3.ms = Math.round(performance.now() - D3.t0); clearTimeout(D3.to);
+        const box = host.parentNode;
+        if (box && box.id === 'stage') { box.classList.remove('d3-wait'); box.classList.add('d3-on'); }
+        if (box && box.id === 'd3-slot') box.classList.add('on');
+      });
+    }).catch((e) => { if (D3.host === host) d3Fail(s.id, e && e.message); });
+  }
+  function d3Fail(sid, why) {
+    if (why) console.info('[辯論社] 立體議事廳沒有開啟，維持平面舞台：' + why);
+    D3.failSid = sid;
+    d3Dispose();
+  }
+  function d3Slow() {
+    D3.bad = true;
+    d3Dispose();
+    DC.toast('這台裝置跑立體議事廳有點吃力，先換回平面舞台');
+  }
+  function d3Dispose() {
+    clearTimeout(D3.to); clearTimeout(D3.revealT); clearTimeout(D3.tagT); cancelAnimationFrame(D3.tagR);
+    const ctl = D3.ctl, host = D3.host;
+    Object.assign(D3, { ctl: null, host: null, sid: null, ready: false, prog: 0, view: '', key: '', hold: false });
+    if (ctl) try { ctl.dispose(); } catch (e) { /* 略過 */ }
+    if (host) host.remove();
+    // 頁面可能剛重畫過（新的舞台已經帶著 d3 的 class），所以畫面上所有 3D 的痕跡都要清掉，2D 人物才會回來
+    $$('.stage.d3, #d3-slot').forEach((box) => {
+      box.classList.remove('d3', 'd3-on', 'd3-wait', 'on');
+      $$('.d3-load, .d3-cam, .d3-tag', box).forEach((x) => x.remove());
+      if (box.id === 'd3-slot') box.remove();
+    });
+  }
+  // 離開頁面：辯論場 → 評審席 → 裁決這條路上留著（只停止算圖），其他就釋放
+  function d3Leave(to) {
+    if (!D3.host) return;
+    const from = DC.ui.view;
+    const keep = from === 'chamber' ? (to === 'chamber' || to === 'judge' || to === 'verdict') : from === 'judge' ? (to === 'judge' || to === 'verdict') : false;
+    if (!keep) { d3Dispose(); return; }
+    if (D3.ctl) D3.ctl.view('off');
+    D3.view = 'off';
+  }
+  // 點到人：名牌浮在頭上，跟著鏡頭走 2.6 秒
+  function d3Pick(p) {
+    clearTimeout(D3.tagT); cancelAnimationFrame(D3.tagR);
+    const box = D3.host && D3.host.parentNode;
+    if (!box) return;
+    let tag = $('.d3-tag', box);
+    if (!p) { if (tag) tag.classList.remove('on'); return; }
+    if (!tag) { tag = document.createElement('div'); tag.setAttribute('role', 'status'); box.appendChild(tag); }
+    const s = DC.ui.view === 'chamber' ? sess() : DC.S, side = p.side === 'aff' || p.side === 'neg' ? p.side : 'host';
+    const st = s && DC.ui.view === 'chamber' && (p.key === 'host' || /^(aff|neg)\d$/.test(p.key)) ? states(s)[p.key] : null;
+    tag.className = 'd3-tag ' + side;
+    tag.innerHTML = '<b>' + esc(p.name || '') + (p.you ? '<em>你</em>' : '') + '</b><small>' + (side !== 'host' ? DC.mark(side) + SZ(side) : '') + esc(p.role || '') + (st && ST_LABEL[st] ? ' · ' + ST_LABEL[st] : '') + '</small>';
+    const follow = () => {
+      const L = D3.ctl && D3.ctl.layout(), q = L && L.people.filter((x) => x.key === p.key)[0];
+      if (!q || !tag.isConnected) return;
+      const W = box.clientWidth, up = q.y - q.r - 8 > 46, x = Math.max(70, Math.min(W - 70, q.x)), y = up ? q.y - q.r - 8 : q.y + q.r + 8;
+      tag.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) translate(-50%,' + (up ? '-100%' : '0') + ')';
+      D3.tagR = requestAnimationFrame(follow);
+    };
+    follow();
+    requestAnimationFrame(() => tag.classList.add('on'));
+    D3.tagT = setTimeout(() => { tag.classList.remove('on'); setTimeout(() => cancelAnimationFrame(D3.tagR), 320); }, 2600);
+  }
+  A.d3cam = () => {
+    if (!D3.ctl) return;
+    const m = D3.ctl.cam(D3.ctl.cam() === 'free' ? 'auto' : 'free');
+    DC.setPref('d3cam', m);
+    const b = $('#d3-cam'); if (b) b.outerHTML = d3CamBtn();
+    DC.toast(m === 'free' ? '自由看：拖曳轉動視角、雙指縮放' : '自動運鏡：鏡頭跟著發言的人走');
+  };
+  // 點計時看板：整場的流程（重看時可以直接跳到那一段）
+  A['d3-flow'] = () => {
+    const s = DC.ui.view === 'chamber' ? sess() : DC.S;
+    if (!s || !s.plan) return;
+    const rp = !live() && DC.ui.view === 'chamber', cur = DC.ui.view === 'chamber' ? s.cursor : s.plan.length;
+    const h = DC.sheetHead('ORDER OF PROCEEDINGS', '辯論流程') + '<div class="dc-sbody dc-scroll"><ol class="d3-flow">' + s.plan.map((p, i) => {
+      const who = p.seat ? R.who(s, p.seat) : p.kind === 'host' ? R.who(s, 'host') : null;
+      const inner = '<span class="mono">' + pad(i + 1) + '</span><span class="fl-t"><b>' + (p.side ? DC.mark(p.side) : '') + p.label + '</b><small>' + p.en + (who ? ' · ' + esc(who.name) : '') + '</small></span><em class="mono">' + (i === cur && s.phase !== 'between' && s.phase !== 'wait' ? '進行中' : mmss(p.t)) + '</em>';
+      return '<li class="' + (p.side || 'host') + (i < cur ? ' done' : i === cur ? ' cur' : '') + '">' + (rp ? '<button type="button" data-a="rp-from" data-seg="' + i + '">' + inner + '</button>' : '<div>' + inner + '</div>') + '</li>';
+    }).join('') + '</ol>' + (rp ? '<p class="dc-hint">' + I('info') + '點任何一段，從那裡開始重看。</p>' : '') + '</div>';
+    DC.sheet(h, 'd3-flow-sheet');
+  };
+  // 抽屜蓋住舞台時不算圖；關掉再接著畫
+  document.addEventListener('dc:sheetopen', () => { if (D3.ctl && D3.view && D3.view !== 'off') D3.ctl.view('off'); });
+  document.addEventListener('dc:sheetclose', () => { if (D3.ctl && D3.view && D3.view !== 'off') D3.ctl.view(D3.view); });
 })();

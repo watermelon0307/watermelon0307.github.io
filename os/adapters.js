@@ -176,6 +176,9 @@
     if (!out) return null;
     if (!String(out.text || '').trim() && !out.pic && !out.picGrad && !out.picCap && !out.voice && !out.type && !out.card) return null;
     if (meta.quote && meta.quote.text) out.quote = String(meta.quote.text);
+    // 只說原文的角色：中文字幕跟著訊息存（meta.sub）；補翻譯失敗時 meta.subErr，畫面上可以點一下重試
+    out.sub = from === 'npc' && typeof meta.sub === 'string' ? meta.sub : '';
+    out.subErr = from === 'npc' && !!meta.subErr;
     return out;
   }
 
@@ -185,7 +188,7 @@
   //   心象美術館 → 記憶館第七座展廳；辯論社 → 圓桌會議第五個分頁。
   //   存過的排列會自己濾掉不見的 App（loadLay 只留 A 裡有的），所以重排一次就好；要比其他主畫面轉接器先跑。
   // ============================================================
-  var HOME_MERGED = { tycoon: 'boardclub', store: 'wallet', gallery: 'memory', debate: 'roundtable' };
+  var HOME_MERGED = { tycoon: 'boardclub', werewolf: 'boardclub', store: 'wallet', gallery: 'memory', debate: 'roundtable' };
   W.adapt('Home', function (inst) {
     if (!inst || !inst.A) return;
     Object.keys(HOME_MERGED).forEach(function (k) { delete inst.A[k]; });
@@ -434,20 +437,20 @@
   // ============================================================
   // 音樂：網易雲雲端播放器（外層的全域面板，換畫面不會斷）
   // ============================================================
-  W.adapt('Music', function () {
+  W.adapt('Music', function (inst) {
     var host = W.host;
     if (!host || !host.music) return;
     var root = W.root(), scroller = root && root.querySelector(':scope > .ns');
     if (!scroller) return;
     var css = document.createElement('style');
     css.textContent =
-      '.wos-ncm{position:relative;margin:12px 0 4px;padding:14px;border-radius:22px;display:flex;flex-direction:column;gap:10px}' +
-      '.wos-ncm .h{display:flex;align-items:center;gap:12px}' +
-      '.wos-ncm .lg{width:44px;height:44px;flex:none;border-radius:22px;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 120% at 30% 20%,#FF9AA8,#E5474F 55%,#9E1F33);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 18px -8px rgba(229,71,79,.8)}' +
+      '.wos-ncm{position:relative;margin:10px 0 2px;padding:8px 8px 8px 10px;border-radius:18px;display:flex;flex-direction:column;gap:8px}' +
+      '.wos-ncm .h{display:flex;align-items:center;gap:10px}' +
+      '.wos-ncm .lg{width:30px;height:30px;flex:none;border-radius:15px;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 120% at 30% 20%,#FF9AA8,#E5474F 55%,#9E1F33);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 18px -8px rgba(229,71,79,.8)}' +
       '.wos-ncm .lg.pl{animation:wosspin 6s linear infinite}@keyframes wosspin{to{transform:rotate(360deg)}}' +
-      '.wos-ncm b{display:block;font-size:15px;letter-spacing:.02em}.wos-ncm small{display:block;margin-top:2px;font-size:12px;color:#AEBCDC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-      '.wos-ncm .t{flex:1;min-width:0}.wos-ncm .r{display:flex;gap:8px}' +
-      '.wos-ncm button{height:36px;padding:0 14px;border-radius:18px;font-size:13px;font-weight:800;color:#EAF1FF;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(200,215,255,.18)}' +
+      '.wos-ncm b{display:block;font-size:13.5px;letter-spacing:.02em}.wos-ncm small{display:block;margin-top:1px;font-size:11.5px;color:#AEBCDC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.wos-ncm .t{flex:1;min-width:0}.wos-ncm .r{display:flex;gap:6px;flex:none}' +
+      '.wos-ncm button{height:32px;padding:0 13px;border-radius:16px;font-size:12.5px;font-weight:800;color:#EAF1FF;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(200,215,255,.18)}' +
       '.wos-ncm button.p{color:#0B0A24;background:linear-gradient(rgba(255,255,255,.3),rgba(255,255,255,0) 55%),linear-gradient(110deg,#8FB8FF,#B49CFF 55%,#FF9FCF)}';
     document.head.appendChild(css);
     var card = document.createElement('div');
@@ -456,24 +459,315 @@
     while (anchor && anchor.parentElement !== scroller) anchor = anchor.parentElement;
     scroller.insertBefore(card, anchor ? anchor.nextSibling : scroller.firstChild);
     function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-    function render() {
-      var st = host.music.state, ok = host.music.configured, s = st.song;
-      var sub = !ok ? '還沒連接 · 一鍵部署你自己的播放器' : s ? (st.playing ? '正在播放：' : '暫停中：') + s.name + (s.artist ? ' — ' + s.artist : '') : '已連接 · 搜歌、歌單、每日推薦、歌詞都在裡面';
-      if (st.together) sub += ' · 和 ' + st.together + ' 一起聽';
-      card.innerHTML = '<div class="h"><span class="lg' + (st.playing ? ' pl' : '') + '" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"/></svg></span>' +
-        '<div class="t"><b>網易雲 · 雲端播放器</b><small>' + esc(sub) + '</small></div></div>' +
-        '<div class="r">' + (ok ? '<button class="p" data-n="open">打開播放器</button><button data-n="share">♡ 一起聽</button><button data-n="setup">設定</button>' : '<button class="p" data-n="setup">連接播放器</button>') + '</div>';
+    // 網易雲：卡片上直接掃碼登入（雲端各自登入；通行證只存在這個瀏覽器的 warmth.ncm.auth，與雲端播放器共用）
+    var AUTH = 'warmth.ncm.auth', api = '', me = null, qrKey = '', qrS = '', qrT = 0, busy = false, msg = '';
+    function getAuth() { try { return localStorage.getItem(AUTH) || ''; } catch (e) { return ''; } }
+    function setAuth(v) { try { if (v) localStorage.setItem(AUTH, v); else localStorage.removeItem(AUTH); } catch (e) { /* 略過 */ } }
+    function load(src) { return new Promise(function (ok) { var s = document.createElement('script'); s.src = src; s.onload = s.onerror = function () { ok(); }; document.head.appendChild(s); }); }
+    var ready = Promise.all([
+      window.WARMTH_NCM_PUBLIC_CONFIG ? 0 : load('../ncm_web/public-config.js'),
+      window.qrcode ? 0 : load('../vendor/qrcode-generator/qrcode.js')
+    ]).then(function () { api = ((window.WARMTH_NCM_PUBLIC_CONFIG || {}).apiBase || '').replace(/\/+$/, ''); });
+    function call(path, q) {
+      var url = api + path + (q ? '?' + Object.keys(q).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(q[k]); }).join('&') : '');
+      var h = {}, a = getAuth(); if (a) h['X-NCM-Auth'] = a;
+      return fetch(url, { headers: h, credentials: 'omit', cache: 'no-store' }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || d.error) { var er = new Error(d.error || ('HTTP ' + r.status)); er.status = r.status; throw er; } if (a && d.authInvalid && getAuth() === a) { setAuth(''); me = null; } return d; });
+      }, function () { throw new Error('連不上雲端音樂（第一次打開要等它醒來，約 30–60 秒），再按一次試試'); });
+    }
+    function status() {
+      if (!getAuth()) { me = null; render(); return; }
+      ready.then(function () { return call('/api/status'); }).then(function (st) { me = st && st.loggedIn ? st : null; render(); if (me && inst && view === 'daily' && !nres.length) setView('daily'); loadHome(); }).catch(function () { render(); });
+    }
+    function stopQr() { clearTimeout(qrT); qrT = 0; qrKey = ''; qrS = ''; }
+    function startQr() {
+      stopQr(); busy = true; msg = '取得二維碼中…（雲端第一次要等它醒來）'; render();
+      ready.then(function () { return call('/api/unikey'); }).then(function (d) {
+        busy = false; qrKey = d.unikey; qrS = d.s || ''; msg = '用網易雲 App「掃一掃」掃描';
+        var img = '';
+        try { var q = window.qrcode(0, 'M'); q.addData(d.qrurl); q.make(); img = q.createDataURL(6, 4); } catch (e) { img = ''; }
+        render(img); poll(qrKey);
+      }).catch(function (e) { busy = false; msg = e.status === 404 ? '雲端音樂伺服器還是舊版，暫時不能掃碼：要到 Render 把音樂伺服器部署成最新版。現在可以先按「先不登入，直接聽」。' : e.message; render(); });
+    }
+    function poll(key) {
+      qrT = setTimeout(function () {
+        if (qrKey !== key) return;
+        call('/api/check', { key: key, s: qrS }).then(function (r) {
+          if (qrKey !== key) return;
+          var el = card.querySelector('.qst');
+          if (r.code === 800) { stopQr(); msg = '二維碼過期了，按「重新取得」'; render(); return; }
+          if (r.code === 803) { if (r.auth) setAuth(r.auth); stopQr(); msg = ''; status(); return; }
+          if (r.code === -462 || r.code === 8821) { stopQr(); msg = '網易雲擋下了這台音樂伺服器（要求驗證），暫時不能掃碼。可以先按「先不登入，直接聽」。'; render(); return; }
+          if (el) el.textContent = r.code === 802 ? (r.nickname ? r.nickname + '，' : '') + '請在手機上按「確認登入」' : r.code === 801 ? '用網易雲 App「掃一掃」掃描' : (r.message || ('登入被拒絕（code ' + r.code + '）'));
+          poll(key);
+        }).catch(function (e) { var el = card.querySelector('.qst'); if (el) el.textContent = e.message; poll(key); });
+      }, 2000);
+    }
+    var lastImg = '';
+    function render(img) {
+      if (img !== undefined) lastImg = img;
+      var st = host.music.state, s = st.song, playing = st.playing;
+      var sub = me ? '已登入：' + (me.nickname || '網易雲帳號') : qrKey || busy ? '掃碼登入你的網易雲' : '掃碼登入你的網易雲 · 搜歌、播放、歌詞';
+      if (s && host.music.configured) sub = (playing ? '正在播放：' : '暫停中：') + s.name + (s.artist ? ' — ' + s.artist : '');
+      var btns = me
+        ? '<button data-n="more" aria-expanded="' + panel + '">' + (panel ? '收起' : '我的歌單') + '</button>'
+        : qrKey ? '<button data-n="cancel">取消</button>'
+        : '<button class="p" data-n="qr"' + (busy ? ' disabled' : '') + '>掃碼登入</button>';
+      if (!me) sub = qrKey || busy ? '用網易雲 App 掃下面的二維碼' : '登入後換成你的日推和收藏';
+      card.innerHTML = '<div class="h"><span class="lg' + (playing ? ' pl' : '') + '" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18.5V6l10-2v12.5"/><circle cx="6.5" cy="18.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg></span>' +
+        '<div class="t"><b>網易雲音樂</b><small>' + esc(sub) + '</small></div><div class="r">' + btns + '</div></div>' +
+        (qrKey ? '<div class="qr">' + (lastImg ? '<img alt="網易雲登入二維碼" src="' + lastImg + '">' : '') + '<p class="qst" role="status">' + esc(msg) + '</p>' +
+          '<p class="qh">二維碼就在這支手機上？長按圖片「儲存到照片」或截圖，再到網易雲 App 的「掃一掃」→ 右上角「相簿」選它。</p><button data-n="qr">重新取得</button></div>'
+          : msg ? '<p class="qst" role="status">' + esc(msg) + '</p>' : '') +
+        (me && inst && panel ? '<div class="ntab" role="tablist">' + [['daily', '每日推薦'], ['lists', '我的歌單'], ['search', '搜尋']].map(function (t) { var on = view === t[0] || (t[0] === 'lists' && view === 'pl'); return '<button type="button" role="tab" aria-selected="' + on + '" class="' + (on ? 'on' : '') + '" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+          (view === 'search' ? '<form class="ns2" role="search"><input type="search" enterkeyhint="search" placeholder="搜網易雲的歌，點了就播、也能一起聽" value="' + esc(nq) + '" aria-label="搜網易雲的歌"><button class="p" type="submit">搜尋</button></form>' : '') +
+          (view === 'pl' ? '<div class="nph"><button type="button" data-v="lists">‹ 歌單</button><b>' + esc(plTitle) + '</b><small>' + (plTotal ? plTotal + ' 首' : '') + '</small></div>' : '') +
+          (view === 'lists' && lists.length ? '<div class="nl">' + lists.map(function (l, i) {
+            return '<button type="button" class="ni npl" data-p="' + i + '">' + (l.cover ? '<img alt="" loading="lazy" src="' + esc(l.cover + '?param=96y96') + '">' : '<span class="nc0"></span>') + '<span><b>' + esc(l.liked ? '我喜歡的音樂' : l.name) + '</b><small>' + esc((l.count || 0) + ' 首' + (l.mine ? '' : ' · 收藏的歌單')) + '</small></span></button>';
+          }).join('') + '</div>' : '') +
+          (nmsg ? '<p class="qst">' + esc(nmsg) + '</p>' : '') +
+          (nres.length && view !== 'lists' ? '<div class="nl">' + nres.map(function (r, i) {
+            var on = nowId() === -r.id;
+            return '<button type="button" class="ni' + (on ? ' on' : '') + (r.noCopyright ? ' nc' : '') + '" data-i="' + i + '"><b>' + esc(r.name) + '</b><small>' + esc((r.artists || []).join(' / ')) + (r.album ? ' · ' + esc(r.album) : '') + (r.noCopyright ? ' · 暫時無法播放' : '') + '</small></button>';
+          }).join('') + '</div>' : '') +
+          '<div class="r"><button data-n="logout">登出網易雲</button></div>' : '');
     }
     card.addEventListener('click', function (e) {
+      var tv = e.target.closest('[data-v]');
+      if (tv) { setView(tv.getAttribute('data-v')); return; }
+      var pp = e.target.closest('.npl[data-p]');
+      if (pp) { openList(lists[+pp.getAttribute('data-p')]); return; }
+      var it = e.target.closest('.ni[data-i]');
+      if (it) { playNcm(+it.getAttribute('data-i')); return; }
       var b = e.target.closest('button[data-n]');
       if (!b) return;
       var n = b.getAttribute('data-n');
-      if (n === 'open') host.music.open();
-      else if (n === 'setup') host.music.setup();
-      else if (n === 'share') host.music.share();
+      if (n === 'qr') startQr();
+      else if (n === 'cancel') { stopQr(); msg = ''; render(); }
+      else if (n === 'more') { panel = !panel; render(); }
+      else if (n === 'logout') { setAuth(''); me = null; msg = '已登出'; lists = []; if (inst) { inst.ncmDaily = null; inst.ncmLiked = null; inst.ncmSimi = null; inst.setState({ ncmV: Date.now() }); } render(); }
+      else if (n === 'cloud') { if (host.music.cloud) host.music.cloud(); }
     });
+    card.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var inp = card.querySelector('.ns2 input'); nq = inp ? inp.value.trim() : '';
+      if (!nq) return;
+      try { inp.blur(); } catch (er) { /* 略過 */ }
+      nmsg = '搜尋中…'; render();
+      call('/api/search', { q: nq, limit: 20 }).then(function (d) { nres = (d && d.songs) || []; nmsg = nres.length ? '' : '找不到這首'; render(); })
+        .catch(function (er) { nmsg = er.message; render(); });
+    });
+
+    // ---------- 網易雲的歌放進這個播放器：真的聲音、歌詞、封面，也能開「一起聽」 ----------
+    // 網易雲的歌用負數 id 加進 inst.SONGS，播放、佇列、一起聽房間都照原本的流程；背後的 <audio> 讓進度跟真的聲音同步
+    var panel = false, view = 'daily', lists = [], plTitle = '', plTotal = 0, viewSeq = 0;
+    function setView(v) {
+      view = v; nmsg = ''; var my = ++viewSeq;
+      if (v === 'search') { nres = []; render(); return; }
+      if (v === 'daily') { nres = []; nmsg = '載入每日推薦…'; render();
+        call('/api/daily').then(function (d) { if (my !== viewSeq) return; nres = d.songs || []; nmsg = nres.length ? '' : '今天沒有推薦'; render(); }).catch(function (er) { if (my !== viewSeq) return; nmsg = er.message; render(); }); return; }
+      if (v === 'lists') { nres = []; nmsg = lists.length ? '' : '載入歌單…'; render();
+        call('/api/playlists').then(function (d) { if (my !== viewSeq) return; lists = d.lists || []; nmsg = lists.length ? '' : '還沒有歌單'; render(); }).catch(function (er) { if (my !== viewSeq) return; nmsg = er.message; render(); }); }
+    }
+    function openList(l) {
+      if (!l) return;
+      view = 'pl'; plTitle = l.liked ? '我喜歡的音樂' : l.name; plTotal = l.count || 0; nres = []; nmsg = '載入歌單裡的歌…'; var my = ++viewSeq; render();
+      call('/api/playlist', { id: l.id, limit: 200 }).then(function (d) { if (my !== viewSeq) return; nres = d.songs || []; plTotal = d.total || plTotal; nmsg = nres.length ? (d.total > nres.length ? '先列出前 ' + nres.length + ' 首' : '') : '這個歌單是空的'; render(); })
+        .catch(function (er) { if (my !== viewSeq) return; nmsg = er.message; render(); });
+    }
+    // 登入後：「音樂」主畫面的歌換成網易雲的——CD 牆＝我喜歡的音樂，為你推薦／第一首＝每日推薦，上面的搜尋框也搜網易雲
+    var homeFor = '';
+    function loadHome() {
+      if (!inst || !me || homeFor === getAuth()) return;
+      homeFor = getAuth();
+      var bump = function () { inst.setState({ ncmV: Date.now() }); };
+      call('/api/daily').then(function (d) { var ok = (d.songs || []); ok.forEach(addSong); inst.ncmDaily = ok.map(function (r) { return -Number(r.id); }); bump(); }).catch(function () { homeFor = ''; });
+      call('/api/playlists').then(function (d) {
+        lists = d.lists || [];
+        var lk = lists.filter(function (l) { return l.liked; })[0] || lists[0];
+        if (!lk) return;
+        return call('/api/playlist', { id: lk.id, limit: 100 }).then(function (p) { var ok = (p.songs || []); ok.forEach(addSong); inst.ncmLiked = ok.map(function (r) { return -Number(r.id); }); bump(); });
+      }).catch(function () { /* 歌單拿不到：CD 牆維持原本的歌 */ });
+    }
+    // 遊戲內建的歌只是擺設、放不了：在餘溫裡一律拿掉，只放網易雲的歌（沒登入＝熱歌榜，登入＝自己的歌）
+    if (inst && !inst.ncmOnly) {
+      inst.ncmOnly = true;
+      inst.SONGS = inst.SONGS.filter(function (x) { return x.id < 0; });
+      inst.HOT = ['周杰倫', '陳奕迅', '告白氣球', 'YOASOBI', '鄧紫棋', '晴天'];
+      inst.setState({ queue: [], recent: [], liked: {}, deck: 0 });
+      ready.then(function () { return call('/api/chart', { limit: 100 }); }).then(function (d) {
+        var ok = (d.songs || []).filter(function (r) { return !r.noCopyright; }).slice(0, 40);
+        ok.forEach(addSong); inst.ncmChart = ok.map(function (r) { return -Number(r.id); }); inst.setState({ ncmV: Date.now() });
+      }).catch(function () { /* 伺服器沒開：主畫面顯示載入中 */ });
+    }
+    if (inst && inst.pushSearch && !inst._ncmSearch) {
+      inst._ncmSearch = true;
+      var ops = inst.pushSearch.bind(inst);
+      inst.pushSearch = function (q) {
+        var r0 = ops(q), kw = String(q || '').trim();
+        if (me && kw) call('/api/search', { q: kw, limit: 30 }).then(function (d) { (d.songs || []).forEach(addSong); inst.setState({ ncmV: Date.now() }); }).catch(function () { /* 略過 */ });
+        return r0;
+      };
+    }
+    var nq = '', nres = [], nmsg = '', AU = new Audio(), auFor = 0, loadingFor = 0, expPos = null,
+      urlAt = 0, seekTo = 0, stallSince = 0, fixes = 0, fixFor = 0;   // 卡住自救：播放地址約二十分鐘過期、網路斷一下都會讓 <audio> 停住不動
+    // 給 music-3d.js（立體專輯、動態歌詞）：雲端呼叫、真正在播的 <audio>、它目前載的是哪一首
+    if (inst) inst._ncm = { call: call, au: AU, src: function () { return auFor; } };
+    AU.preload = 'auto';
+    function nowId() { return inst && inst.state ? inst.state.cur : null; }
+    function hue(n) { var h = (Math.abs(n) * 2654435761) % 360; return h; }
+    function hsl(h, l) { var a = .55 * Math.min(l, 1 - l), f = function (k) { var x = (k + h / 30) % 12; var c = l - a * Math.max(-1, Math.min(x - 3, 9 - x, 1)); return Math.round(c * 255).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); }
+    function addSong(r) {
+      var id = -Number(r.id), so = inst.song(id);
+      if (so) return id;
+      var h = hue(r.id);
+      inst.SONGS.push({ id: id, t: r.name || '（未命名）', a: (r.artists && r.artists.length) ? r.artists : ['網易雲'], al: r.album || '網易雲音樂',
+        d: Math.max(1, Math.round((r.duration || 0) / 1000)) || 240, c: [hsl(h, .28), hsl((h + 40) % 360, .68)], py: '', alias: [],
+        ncm: Number(r.id), pic: r.cover || '', nc: !!r.noCopyright, lr: [[0, '♪']] });
+      return id;
+    }
+    function silent() {   // 一小段無聲 WAV：在使用者點擊的當下先讓這個 <audio> 開始播放，iPhone 之後才允許自動換歌
+      var n = 800, b = new Uint8Array(44 + n), v = new DataView(b.buffer), w = function (o, t) { for (var i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
+      w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+      for (var i = 44; i < b.length; i++) b[i] = 128;
+      var s2 = ''; for (var j = 0; j < b.length; j++) s2 += String.fromCharCode(b[j]);
+      return 'data:audio/wav;base64,' + btoa(s2);
+    }
+    var SILENT = silent();
+    function unlock() { try { if (!auFor) { AU.src = SILENT; var p = AU.play(); if (p && p.catch) p.catch(function () {}); } } catch (e) { /* 略過 */ } }
+    function playNcm(i) {
+      var r = nres[i];
+      if (!r || !inst) return;
+      if (r.noCopyright) { W.toast('這首在網易雲暫時無法播放（版權或地區限制）'); return; }
+      unlock();
+      var ids = nres.filter(function (x) { return !x.noCopyright; }).map(addSong);
+      inst.play(-Number(r.id), ids);
+      render();
+    }
+    function parseLrc(t) {
+      var out = [];
+      String(t || '').split('\n').forEach(function (line) {
+        var m, re = /\[(\d+):(\d+(?:\.\d+)?)\]/g, times = [], txt = line.replace(re, '').trim();
+        while ((m = re.exec(line))) times.push(+m[1] * 60 + +m[2]);
+        if (txt) times.forEach(function (tt) { out.push([Math.round(tt * 100) / 100, txt]); });
+      });
+      out.sort(function (a, b) { return a[0] - b[0]; });
+      return out.length ? out : [[0, '♪ 純音樂或沒有歌詞']];
+    }
+    var simiFor = 0;
+    if (inst) {
+      inst.ncmLoadSimi = function () {   // 點歌「你可能喜歡」：和正在播（沒有就用日推第一首）相似的歌
+        var so = inst.song(inst.state.cur), base = so && so.ncm ? so.ncm : 0;
+        if (!base && inst.ncmDaily && inst.ncmDaily.length) { var d0 = inst.song(inst.ncmDaily[0]); base = d0 && d0.ncm; }
+        if (!base || base === simiFor) return;
+        simiFor = base;
+        call('/api/simi', { id: base }).then(function (d) {
+          if (simiFor !== base) return;
+          inst.ncmSimi = (d.songs || []).filter(function (x) { return !x.noCopyright && x.id !== base; }).map(addSong);
+          inst.setState({ ncmV: Date.now() });
+        }).catch(function () { simiFor = 0; });
+      };
+      inst.ncmFind = function (q) {   // 點歌搜尋：直接問網易雲，結果加進曲庫讓本機搜尋找得到
+        var kw = String(q || '').trim(); if (!kw) return;
+        call('/api/search', { q: kw, limit: 30 }).then(function (d) { (d.songs || []).forEach(addSong); inst.setState({ ncmV: Date.now() }); }).catch(function () { /* 略過 */ });
+      };
+    }
+    function loadSong(so, at) {
+      loadingFor = so.ncm; stallSince = 0;
+      if (inst.state.together || inst.state.sheet === 'pick') setTimeout(inst.ncmLoadSimi, 0);
+      call('/api/playurl', { id: so.ncm }).then(function (d) {
+        if (loadingFor !== so.ncm) return;
+        loadingFor = 0;
+        if (!d || !d.url) {
+          so.nc = true;
+          W.toast(d && d.message ? d.message : '這首暫時無法播放');
+          if (inst.state.cur === so.id) inst.setState({ playing: false });
+          return;
+        }
+        auFor = so.ncm; urlAt = Date.now(); seekTo = at || 0; expPos = at || 0; AU.src = d.url;
+        if (!seekTo) { try { AU.currentTime = 0; } catch (e) { /* 略過 */ } }
+        if (inst.state.cur === so.id && inst.state.playing) tryPlay();
+        if (d.freeTrial && !at) W.toast('這首只有試聽片段（需要 VIP）');
+      }).catch(function (e) { if (loadingFor === so.ncm) loadingFor = 0; W.toast(e.message); if (inst.state.cur === so.id) inst.setState({ playing: false }); });
+      if (!so.lrLoaded) {
+        so.lrLoaded = true;
+        call('/api/lyric', { id: so.ncm }).then(function (d) { so.lr = parseLrc(d && d.lrc); so.lrRaw = d || null; inst.setState({}); }).catch(function () { so.lrLoaded = false; });
+      }
+    }
+    function tryPlay() {
+      var p = AU.play();
+      if (p && p.catch) p.catch(function (e) {
+        if (e && e.name === 'NotAllowedError') { inst.setState({ playing: false }); W.toast('按一下播放鍵開始'); }
+      });
+    }
+    function recover(so, why) {   // 重新拿一次播放地址，從剛剛的位置接著播
+      if (fixFor !== so.ncm) { fixFor = so.ncm; fixes = 0; }
+      if (++fixes > 3) { fixes = 0; W.toast('這首一直卡住，先換下一首'); inst.onEnd(); return; }
+      var at = Math.max(0, inst.state.pos - 1);
+      auFor = 0; try { AU.pause(); } catch (e) { /* 略過 */ }
+      if (fixes > 1) W.toast('網路有點慢，重新接上中…');
+      loadSong(so, at);
+    }
+    AU.addEventListener('error', function () {
+      var so = inst && inst.song(inst.state.cur);
+      if (so && so.ncm && so.ncm === auFor && AU.src && AU.src.indexOf('data:') !== 0) recover(so, 'error');
+    });
+    AU.addEventListener('loadedmetadata', function () {
+      if (seekTo) { try { AU.currentTime = seekTo; } catch (e) { /* 略過 */ } seekTo = 0; }
+      var so = inst && inst.song(-auFor);
+      if (so && isFinite(AU.duration) && AU.duration > 1) { so.d = Math.round(AU.duration); }
+    });
+    AU.addEventListener('ended', function () { var so = inst && inst.song(inst.state.cur); if (so && so.ncm === auFor) inst.onEnd(); });
+    if (inst && typeof inst.step === 'function') {
+      var oc = inst.cover.bind(inst);
+      inst.cover = function (so) { var b2 = oc(so); return so && so.pic ? 'center / cover no-repeat url("' + String(so.pic).replace(/["\\()]/g, '') + '?param=300y300"), ' + b2 : b2; };
+      // 一起聽的投票用目前歌曲 id 當亂數種子；網易雲的歌是負數 id，負數取餘數會選到不存在的歌 → 種子改用正數、再濾掉無效的
+      var onv = inst.newVote.bind(inst);
+      inst.newVote = function (room, cur) {
+        var v = onv(room, typeof cur === 'number' && cur < 0 ? (-cur) % 9973 : cur);
+        v.cands = v.cands.filter(function (id, i, arr) { return id !== cur && inst.song(id) && arr.indexOf(id) === i; });
+        if (!v.cands.length) { var alt = inst.SONGS.filter(function (x) { return !x.nc && x.id !== cur; }).slice(0, 3).map(function (x) { return x.id; }); v.cands = alt; }
+        return v;
+      };
+      var origStep = inst.step.bind(inst);
+      inst.step = function () {
+        var st = inst.state, so = inst.song(st.cur);
+        if (!so || !so.ncm) { if (!AU.paused && auFor) AU.pause(); expPos = null; return origStep(); }
+        if (auFor !== so.ncm) { if (loadingFor !== so.ncm) { AU.pause(); loadSong(so); } return; }   // 還在取播放地址：進度先停著
+        if (!st.playing || st.seeking) { if (!AU.paused) AU.pause(); expPos = st.pos; stallSince = 0; return origStep(); }
+        if (AU.paused && Date.now() - urlAt > 15 * 60 * 1000) { recover(so, 'expired'); return; }   // 暫停太久，地址過期了：先換新的再播
+        if (expPos !== null && Math.abs(st.pos - expPos) > 1.2) { try { AU.currentTime = st.pos; } catch (e) { /* 略過 */ } }   // 使用者拖了進度條
+        if (AU.paused && !AU.ended) tryPlay();
+        if (AU.readyState < 3 || AU.paused) {   // 緩衝中：不往前走；卡超過 8 秒就重新接
+          expPos = st.pos;
+          if (AU.ended) return;
+          if (!stallSince) stallSince = Date.now(); else if (Date.now() - stallSince > 8000) recover(so, 'stall');
+          return;
+        }
+        stallSince = 0;
+        var cur = AU.currentTime;
+        st.pos = Math.max(0, cur - 0.25);   // 讓原本的 step 把進度設成真的播放位置（一起聽房間的計時、TA 說話照原本的邏輯）
+        origStep();
+        expPos = cur;
+      };
+      window.addEventListener('pagehide', function () { try { AU.pause(); } catch (e) { /* 略過 */ } });
+    }
+    css.textContent += '.wos-ncm .ntab{display:flex;gap:6px}.wos-ncm .ntab button{flex:1;height:34px;padding:0 8px;font-size:13px}.wos-ncm .ntab button.on{color:#0B0A24;background:linear-gradient(110deg,#8FB8FF,#B49CFF 55%,#FF9FCF)}' +
+      '.wos-ncm .nph{display:flex;align-items:center;gap:10px}.wos-ncm .nph button{flex:none;height:30px;padding:0 12px;font-size:12.5px}.wos-ncm .nph b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wos-ncm .nph small{margin:0}' +
+      '.wos-ncm .npl{display:flex;align-items:center;gap:10px}.wos-ncm .npl img,.wos-ncm .npl .nc0{width:42px;height:42px;flex:none;border-radius:10px;object-fit:cover;background:linear-gradient(150deg,#3B4A86,#8C6FD8)}.wos-ncm .npl>span{min-width:0;flex:1}' +
+      '.wos-ncm .ns2{display:flex;gap:8px}.wos-ncm .ns2 input{flex:1;min-width:0;height:38px;padding:0 14px;border:0;border-radius:19px;font:inherit;font-size:14px;color:#EAF1FF;background:rgba(0,0,0,.28);box-shadow:inset 0 0 0 1px rgba(200,215,255,.16)}' +
+      '.wos-ncm .nl{display:flex;flex-direction:column;gap:6px;max-height:340px;overflow:auto;-webkit-overflow-scrolling:touch}' +
+      '.wos-ncm .ni{display:block;width:100%;height:auto;min-height:48px;padding:8px 12px;text-align:left;border-radius:14px;background:rgba(255,255,255,.06)}' +
+      '.wos-ncm .ni b{font-size:14px}.wos-ncm .ni small{margin-top:2px}.wos-ncm .ni.on{box-shadow:inset 0 0 0 1.5px #B49CFF;background:rgba(180,156,255,.14)}.wos-ncm .ni.nc{opacity:.5}';
+    css.textContent += '.wos-ncm .qr{display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 0 2px}' +
+      '.wos-ncm .qr img{width:200px;height:200px;border-radius:16px;background:#fff;image-rendering:pixelated;-webkit-touch-callout:default}' +
+      '.wos-ncm .qst{margin:0;font-size:13px;color:#EAF1FF;text-align:center}.wos-ncm .qh{margin:0;font-size:12px;line-height:1.5;color:#AEBCDC;text-align:center}' +
+      '.wos-ncm button[disabled]{opacity:.55}';
     render();
-    var off = host.music.on(render);
+    status();
+    var off = host.music.on(function () { render(); });
+    window.addEventListener('storage', function (e) { if (e.key === AUTH) status(); });   // 在播放器裡登入／登出也同步
     window.addEventListener('pagehide', function () { off && off(); });
   });
 
@@ -497,6 +791,8 @@
     box.className = 'gc';
     box.style.cssText = 'border-radius:24px;overflow:hidden';
     var inst0 = false; try { inst0 = !!(host && host.installed); } catch (er) { inst0 = false; }
+    // App 版（或已經從主畫面打開）：不用再出現「加入主畫面」，這台的事都在「這台手機」
+    var natApp = false; try { natApp = !!(window.top.YWDevice && window.top.YWDevice.info.native); } catch (er) { natApp = false; }
     var I18 = (function () { try { return window.WarmthI18n || null; } catch (e) { return null; } })();
     function transMode() { try { var v = localStorage.getItem('warmth.fx.trans'); return v === 'classic' || v === 'off' ? v : 'veil'; } catch (er) { return 'veil'; } }
     function transSub() {
@@ -504,7 +800,8 @@
       return m === 'veil' ? T('set.trans.veil', '光幕 · 換 App 時一道柔光掠過（點一下切換）') : m === 'classic' ? T('set.trans.classic', '經典 · 從圖示放大、左右滑動（點一下切換）') : T('set.trans.none', '關閉 · 直接換畫面，沒有動畫（點一下切換）');
     }
     box.innerHTML =
-      row('install', T('set.install', '加入主畫面'), inst0 ? T('set.install.on', '已經從主畫面打開 · 全螢幕，也收得到通知') : T('set.install.off', '從主畫面打開是全螢幕、沒有網址列，TA 的通知也收得到'), ['#C9B8FF', '#6F8BFF'], 'M5 3.5h14v17H5zM12 8.5v7M8.5 12h7') + '<div class="dv"></div>' +
+      (natApp || inst0 ? '' : row('install', T('set.install', '加入主畫面'), T('set.install.off', '從主畫面打開是全螢幕、沒有網址列，TA 的通知也收得到'), ['#C9B8FF', '#6F8BFF'], 'M5 3.5h14v17H5zM12 8.5v7M8.5 12h7') + '<div class="dv"></div>') +
+      row('device', T('set.device', '這台手機'), T('set.device.sub', '這台能做什麼、關著也收得到 TA 的訊息、讓 TA 讀什麼都在這裡'), ['#B9D4FF', '#5E7FD6'], 'M8 3.5h8a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 19V5A1.5 1.5 0 0 1 8 3.5zM10.5 6h3M9.5 11.5h.01M12 11.5h.01M14.5 11.5h.01M9.5 14.5h.01M12 14.5h.01') + '<div class="dv"></div>' +
       row('studio', T('set.studio', '鍵盤・組件・Icon'), T('set.studio.sub', '都在上面的介面工作室：快速美化最後幾個分頁'), ['#FFB3D9', '#B49CFF'], 'M3.5 7h17v10.5h-17zM7 10.4h.01M10.3 10.4h.01M13.7 10.4h.01M17 10.4h.01M7 14h10') + '<div class="dv"></div>' +
       row('frames', T('set.frames', '頭像框工坊'), T('set.frames.sub', '530 多款頭像框、貼紙、材質與動態特效，做好可以戴在聊天和朋友圈'), ['#F6E2B8', '#C99A5B'], 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 1.5v2M4.6 4.6l1.4 1.4M19.4 4.6L18 6') + '<div class="dv"></div>' +
       row('pet', T('set.pet', '桌寵小屋'), T('set.pet.sub', '孵出棉花兔、夜影貓、水晶龍，用陪伴值養大、分支進化，牠們會跟著你在做的事換動作'), ['#FFD1E5', '#B49CFF'], 'M12 3.5c-3.6 0-6.5 5-6.5 9.2A6.5 6.5 0 0 0 12 19.5a6.5 6.5 0 0 0 6.5-6.8c0-4.2-2.9-9.2-6.5-9.2zM9.5 12.5h.01M14.5 12.5h.01M10.5 15.2c.8.6 2.2.6 3 0') + '<div class="dv"></div>' +
@@ -547,24 +844,43 @@
     abox.className = 'gc';
     abox.style.cssText = 'border-radius:24px;overflow:hidden';
     abox.innerHTML =
-      row('voice', T('set.voice', '語音'), T('set.voice.sub', '語音辨識、麥克風測試、每個角色的聲音'), ['#B6C7F2', '#7C8FD0'], 'M12 3.5a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v3.5') + '<div class="dv"></div>' +
-      row('ring', T('set.ring', '鈴聲'), T('set.ring.sub', '打給 TA 時的回鈴、TA 打來的鈴聲，也可以用自己的音檔'), ['#FFC9A8', '#E58A8A'], 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2 2 0 0 0 4 0') + '<div class="dv"></div>' +
       row('phone', T('set.phone', 'TA 與手機'), T('set.phone.sub', '讓 TA 幫你操作或鎖住餘溫裡的手機、夜間門禁（預設關閉）'), ['#A8E6D8', '#4C9BD8'], 'M7.5 3.5h9v17h-9zM11 17.5h2M10 7.5h4') + '<div class="dv"></div>' +
       row('lang', T('lang.name', '語言'), (I18 ? I18.labelOf(I18.lang()) + ' · ' : '') + T('lang.sub', '介面語言（接進多語的畫面會跟著切換）'), ['#8FD3FF', '#6F8BFF'], 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.5 12h17M12 3.5c2.5 2.3 3.8 5.3 3.8 8.5S14.5 18.2 12 20.5M12 3.5C9.5 5.8 8.2 8.8 8.2 12s1.3 6.2 3.8 8.5') + '<div class="dv"></div>' +
       row('store', T('set.store', '會員與充值'), T('set.store.sub', '錢包：今天的對話額度、會員卡、虹幣、素材'), ['#F6EBD0', '#B8955A'], 'M5.5 8.5h13l-1 11.5h-11zM9 8.5V7a3 3 0 0 1 6 0v1.5') + '<div class="dv"></div>' +
       row('feedback', T('set.feedback', '錯誤回報與建議'), T('set.feedback.sub', '遇到問題或有想法，直接告訴我們；回覆會出現在「我的回報」'), ['#C9F2E6', '#4FA88C'], 'M4.5 6h15v10h-8l-4 3.5V16h-3zM9 10.5h6M9 13h4') + '<div class="dv"></div>' +
       row('length', T('set.length', '聊天長度'), T('set.length.sub', '每句回覆的長度與虹幣價格；額度用完後怎麼扣'), ['#E5D6FA', '#9B7BC9'], 'M5 7h14M5 12h10M5 17h6') + '<div class="dv"></div>' +
+      row('tone', T('set.tone', '18+ 模式'), T('set.tone.sub', '成年戀愛向的角色可以講粗話、完整描寫親密場景（預設關閉）'), ['#F7C6CF', '#B5485F'], 'M4.5 6h15v10h-8l-4 3.5V16h-3zM9 9.2l1.2 3.6M12 9.2l1.2 3.6M15 9.2l-.4 1.6') + '<div class="dv"></div>' +
       row('notice', T('set.notice', '公告與更新'), T('set.notice.sub', '官方公告、活動與每一次的版本更新內容'), ['#FFE2CC', '#E08A5E'], 'M5 10.5 17 6v12L5 13.5zM5 10.5H3.5v3H5M8 14l1.2 4.5h2.3L10.5 15') + '<div class="dv"></div>' +
       row('logout', T('settings.logout', '退出登入'), T('settings.logout.sub', '登出這個帳號，回到登入畫面'), ['#C0C7D6', '#7E8AA6'], 'M15 4.5H6.5v15H15M10 12h9M16 8.5 19.5 12 16 15.5');
     sc.insertBefore(ahead, before);
     sc.insertBefore(abox, before);
+    // 自稱未成年 → 戀愛線與 18+ 暫停；已滿 18 的人可以在這裡自己重新確認（不用證明、不問原因）
+    function ageChk() {
+      if (!W.live) return;
+      W.api('/api/safety').then(function (sf) {
+        var cur = abox.querySelector('[data-wos="agechk"]');
+        if (sf && sf.minor) {
+          if (cur) return;
+          var tmp = document.createElement('div');
+          tmp.innerHTML = row('agechk', T('set.agechk', '年齡需要重新確認'), T('set.agechk.sub', '你之前提過自己未滿 18 歲，戀愛與 18+ 先暫停了。如果你已經成年，點這裡重新確認'), ['#FFE3B8', '#D9894A'], 'M12 3.5 20.5 19H3.5zM12 9.5v4.5M12 16.6h.01') + '<div class="dv"></div>';
+          while (tmp.lastChild) abox.insertBefore(tmp.lastChild, abox.firstChild);
+        } else if (cur) {   // 已經在別處解除：把這一列收掉
+          var nx = cur.nextElementSibling; if (nx && nx.classList.contains('dv')) nx.remove();
+          cur.remove();
+        }
+      }).catch(function () { /* 讀不到就不動 */ });
+    }
+    ageChk();
+    document.addEventListener('wos:shown', ageChk);   // 設定頁會留在背景（或被別的畫面蓋住），回來時再看一次
+    window.addEventListener('wos:uncover', ageChk);
     sc.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('button.row');
       if (!b || !sc.contains(b)) return;
       var id = b.getAttribute('data-wos');
       if (id === 'studio') { try { sessionStorage.setItem('wos.studio.reveal', '1'); } catch (er) {} W.go('Studio', b); return; }
       if (id === 'frames') { W.go('Frames.html', b); return; }
-      if (id === 'install') { if (host && host.installGuide) host.installGuide(); else W.toast('請從 WARMTH OS 主畫面打開完整 App'); return; }
+      if (id === 'install') { if (host && host.installGuide) host.installGuide(); else W.go('Device.html#install', b); return; }
+      if (id === 'device') { W.go('Device.html', b); return; }
       if (id === 'pet') { W.go('Pet.html', b); return; }
       if (id === 'trans') {   // 光幕 → 經典 → 關閉 → 光幕
         var nx = { veil: 'classic', classic: 'off', off: 'veil' }[transMode()];
@@ -574,16 +890,25 @@
         W.toast(nx === 'veil' ? T('set.trans.on', '已換成光幕轉場') : nx === 'classic' ? T('set.trans.off', '已換成經典轉場') : T('set.trans.noned', '已關閉轉場動畫'));
         return;
       }
+      if (id === 'agechk') {
+        e.preventDefault(); e.stopPropagation();
+        if (!window.confirm('確認你已經年滿 18 歲嗎？\n確認後，戀愛向角色和 18+ 模式會恢復可用（18+ 模式仍然要你自己再打開）。')) return;
+        W.api('/api/safety/minor', { body: { clear: true } }).then(function (sf) {
+          if (sf && sf.minor) { W.toast('沒有改成功，等一下再試一次'); return; }
+          var nx = b.nextElementSibling; if (nx && nx.classList.contains('dv')) nx.remove();
+          b.remove(); W.toast('已重新確認，謝謝你');
+        }, function () { W.toast('沒有改成功，等一下再試一次'); });
+        return;
+      }
       if (id === 'store') { W.go('Store.html', b); return; }
       if (id === 'feedback') { W.go('Feedback.html', b); return; }
+      if (id === 'tone') { try { var Tn = window.top.YWTone; if (Tn && Tn.sheet) { Tn.sheet(); return; } } catch (er2) { /* 略過 */ } if (W.toast) W.toast('18+ 模式暫時打不開'); return; }
       if (id === 'length') { try { var Ln = window.top.YWLen; if (Ln) { Ln.sheet(); return; } } catch (er) { /* 略過 */ } if (W.toast) W.toast('聊天長度暫時打不開'); return; }
       if (id === 'notice') { try { var N = window.top.YWNotice; if (N) { N.open(); return; } } catch (er) { /* 略過 */ } if (W.toast) W.toast('公告暫時打不開'); return; }
-      if (id === 'voice') { W.go('Voice.html', b); return; }
-      if (id === 'ring') { W.go('Voice.html#ring', b); return; }
       if (id === 'phone') { W.go('PhoneAgent.html', b); return; }
       if (id === 'fav') { W.go('Favorites.html', b); return; }
       if (id === 'read') { W.go('Read.html', b); return; }
-      if (id === 'music') { if (host && host.music) host.music.setup(); else W.toast('請從 WARMTH OS 主畫面打開完整 App'); return; }
+      if (id === 'music') { if (host && host.music) { if (!host.music.configured && host.music.cloud) host.music.cloud(); else host.music.setup(); } else W.toast('請從 WARMTH OS 主畫面打開完整 App'); return; }
       if (id === 'fx') { var isl = null; try { isl = window.top.WarmthIsland; } catch (er) { isl = null; } if (isl) isl.settings(); else W.toast('請從 WARMTH OS 主畫面打開完整 App'); return; }
       if (id === 'lang') { e.preventDefault(); e.stopPropagation(); pickLang(); return; }
       if (id === 'logout') {
@@ -599,14 +924,14 @@
       var t = (b.querySelector('.rt') || {}).textContent || '';
       if (/^備份到檔案/.test(t)) { e.preventDefault(); e.stopPropagation(); backup(); return; }
       if (/^從備份還原/.test(t)) { e.preventDefault(); e.stopPropagation(); restore(); return; }
-      if (/^AI 與語音/.test(t)) { e.preventDefault(); e.stopPropagation(); W.go('AI.html', b); return; }
+      if (/^AI (服務|與語音)/.test(t)) { e.preventDefault(); e.stopPropagation(); W.go('AI.html', b); return; }
       var map = [[/^外部服務/, '#/me/mcp'], [/^連線診斷/, '#/me/diagnostics']];
       for (var i = 0; i < map.length; i++) {
         if (map[i][0].test(t)) { e.preventDefault(); e.stopPropagation(); W.openApp(map[i][1]); return; }
       }
     }, true);
 
-    // 「AI 與語音」那一列的說明：換成真的預設服務與聲音設定（原型顯示的是本機假資料）
+    // 「AI 服務」那一列的說明：換成真的預設服務（原型顯示的是本機假資料）。聲音的設定在「聲音與通話」（Voice.html）
     if (W.live && inst && typeof inst.renderVals === 'function') {
       var aiRow = null;
       var origVals = inst.renderVals;
@@ -1192,6 +1517,23 @@
       });
     }
 
+    // 觸碰情境：形象（os/l2d.js）被摸時記在 localStorage「warmth.l2d.touch」——{ 角色 id: { text:'（使用者剛剛摸了摸你的頭）', at } }。
+    // 取了就清；三分鐘內的才算「剛剛」。這一頁沒載入 l2d.js 也讀得到（同一個網域共用 localStorage）。
+    function takeTouch(charId) {
+      if (!charId) return '';
+      try {
+        var L2D = window.YWLive2D || (window.top && window.top.YWLive2D);
+        if (L2D && L2D.takeTouchContext) return String(L2D.takeTouchContext(charId) || '').slice(0, 60);
+      } catch (e) { /* 跨來源就自己讀 */ }
+      try {
+        var all = JSON.parse(localStorage.getItem('warmth.l2d.touch') || '{}') || {}, cur = all[charId];
+        if (!cur) return '';
+        delete all[charId];
+        localStorage.setItem('warmth.l2d.touch', JSON.stringify(all));
+        return cur.text && Date.now() - (Number(cur.at) || 0) < 180000 ? String(cur.text).slice(0, 60) : '';
+      } catch (e) { return ''; }
+    }
+
     // 送出：寫進真對話，回覆交給後端的 AI（不再用原型的劇本）
     var origSend = inst.send;
     inst.send = function (override, cmd) {
@@ -1207,6 +1549,9 @@
       // 引用：把被引用那則的伺服器 id 一起送出，TA 才知道你回的是哪一句（重新整理後引用也還在）
       var body = { text: text };
       if (r && r.sid && /^m_[\w-]+$/.test(String(r.sid))) body.quoteId = String(r.sid);
+      // 觸碰：三分鐘內在 TA 會動的形象上摸過、拍過，這則一起帶過去，TA 回話會提到（重送也帶著）
+      var touch = takeTouch(charOf[who] && charOf[who].id);
+      if (touch) body.touch = touch;
       W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: body }).then(function (msg) {
         if (msg && msg.id) {
           seenSid[msg.id] = true;
@@ -1351,6 +1696,25 @@
     try {
       Object.defineProperty(inst, 'LV', { configurable: true, get: function () { var ch = charOf[inst.state.who]; return ch && ch.data && ch.data.familyLock ? LV_KIN : LV_LOVE; } });
     } catch (e) { /* 換不了就維持原本的名稱 */ }
+    // 心情與好感面板的稱呼：女生「她」、男生「他」、沒填「TA」；親情線的角色把「好感度」叫「親近度」（Main.dc.html 的 himOf／affWordOf）
+    inst.himOf = function (k) { var ch = charOf[k]; if (!ch) return ''; var g = String(ch.data && ch.data.gender || ''); return /女/.test(g) ? '她' : /男/.test(g) ? '他' : 'TA'; };
+    inst.affWordOf = function (k) { var ch = charOf[k]; return ch && ch.data && ch.data.familyLock ? '親近度' : ''; };
+    // 「認識了幾天」：設計稿給每位角色的假天數（31 天、「那天也在下雨」）換成真的——從加入那天算起
+    function realDays(v) {
+      var who = inst.state.who, ch = charOf[who], t0 = ch && Number(ch.createdAt);
+      if (!ch || !v || !v.af || !v.pf) return;
+      var DAY = 86400000, today = new Date(); today.setHours(0, 0, 0, 0);
+      if (!(t0 > 0)) { v.pf.since = ''; return; }
+      var st = new Date(t0); st.setHours(0, 0, 0, 0);
+      var days = Math.max(1, Math.round((today.getTime() - st.getTime()) / DAY) + 1);
+      var MS = [30, 50, 64, 100, 120, 150, 180, 200, 300, 365, 500, 520, 1000];
+      var nx = MS.filter(function (m) { return m > days; })[0] || days + 100, pv = [0].concat(MS).filter(function (m) { return m <= days; }).pop();
+      var nd = new Date(st.getTime() + (nx - 1) * DAY);
+      v.af.days = days; v.pf.days = days;
+      v.pf.since = days === 1 ? '今天剛認識。' : '從 ' + st.getFullYear() + ' 年 ' + (st.getMonth() + 1) + ' 月 ' + st.getDate() + ' 日開始。';
+      v.pf.barT = 'scaleX(' + (inst.state.prof ? ((days - pv) / Math.max(1, nx - pv)).toFixed(3) : '0') + ')';
+      v.pf.nextTxt = '再 ' + (nx - days) + ' 天，就是第 ' + nx + ' 天'; v.pf.nextDate = (nd.getMonth() + 1) + ' 月 ' + nd.getDate() + ' 日';
+    }
     // 有真的頭像圖的角色（例如大肥魚；內建那批「一個大字」的 SVG 和 /uploads 的不算）：聊天室原本畫「底色＋一個字」的地方改放真的頭像
     function faceOf(ch) {
       var a = ch && typeof ch.avatar === 'string' ? ch.avatar.trim() : '';
@@ -1374,6 +1738,7 @@
           [v.rows, v.stories, v.newOpts].forEach(function (L) { if (Array.isArray(L)) L.forEach(fix); });
         }
       } catch (e) { /* 維持原本的字 */ }
+      try { realDays(v); } catch (e) { /* 維持原本的天數 */ }
       return v;
     };
     function openPending() {
@@ -1577,26 +1942,37 @@
       }
       tintNow();
       setInterval(tintNow, 600);
-      // Cover Flow：搜尋框下面，搜尋時先收起來
-      var songs = (inst.SONGS || []).filter(function (x) { return !x.nc; });
-      if (fxFlag('coverflow') && songs.length > 2) {
-        var anchor = main.children[1] || null;
+      // Cover Flow：搜尋框下面，搜尋時先收起來。登入網易雲後換成今天的每日推薦
+      var cfList = function () { var d = inst.ncmList ? inst.ncmList(inst.ncmDaily, 30) : []; if (d.length < 3 && inst.ncmList) d = inst.ncmList(inst.ncmChart, 30); return d.length > 2 || inst.ncmOnly ? d : (inst.SONGS || []).filter(function (x) { return !x.nc && x.id > 0; }); };
+      var songs = cfList();
+      if (fxFlag('coverflow') && (songs.length > 2 || inst.ncmOnly)) {
+        var anchor = main.querySelector(':scope > .wos-ncm') || main.children[1] || null;   // 網易雲那條在搜尋框正下方，封面牆接在它後面
         var box = document.createElement('section');
         box.setAttribute('aria-label', '封面牆');
-        box.innerHTML = '<div style="display:flex;align-items:baseline;gap:8px;margin:20px 2px 4px"><b style="font-size:15px">封面牆</b><span style="font-size:12px;color:#7889B0">左右滑，點中間那張就播放</span></div><div class="cfhost"></div>';
+        box.innerHTML = '<div style="display:flex;align-items:baseline;gap:8px;margin:20px 2px 4px"><b class="cft" style="font-size:15px">封面牆</b><span style="font-size:12px;color:#7889B0">左右滑，點中間那張就播放</span></div><div class="cfhost"></div>';
         main.insertBefore(box, anchor ? anchor.nextSibling : null);
-        var idx0 = Math.max(0, songs.findIndex(function (x) { return x.id === inst.state.cur; }));
-        var cf = FX.coverflow(box.querySelector('.cfhost'), songs.map(function (x) {
-          return { title: x.t, sub: x.a.join(' / ') + ' · ' + x.al, style: 'background:' + inst.cover(x), html: '<span style="position:absolute;left:10px;bottom:9px;right:10px;font-size:11px;font-weight:800;letter-spacing:.06em;color:rgba(255,255,255,.88);text-shadow:0 1px 4px rgba(0,0,0,.5)">' + FX.esc(x.al) + '</span>' };
-        }), { index: idx0, size: 150, label: '專輯封面牆', onOpen: function (i, rect) {
-          var x = songs[i], r = root.getBoundingClientRect(), k = r.width / 390;
-          inst.play(x.id, songs.map(function (y) { return y.id; }));
-          inst.setState({ open: true });
-          FX.fly(rect, { left: r.left + 70 * k, top: r.top + 150 * k, width: 250 * k, height: 250 * k }, 'background:' + inst.cover(x), { radius: '16px' });
-        } });
+        var cf = null, cfV = inst.state.ncmV;
+        var buildCf = function () {
+          var old = box.querySelector('.cfhost'), host2 = document.createElement('div');
+          host2.className = 'cfhost'; old.parentNode.replaceChild(host2, old);
+          box.querySelector('.cft').textContent = songs[0] && (inst.ncmDaily || []).indexOf(songs[0].id) >= 0 ? '今日推薦 · 網易雲' : songs[0] && songs[0].id < 0 ? '熱歌榜 · 網易雲' : '封面牆';
+          box.__ci = -1;
+          var idx0 = Math.max(0, songs.findIndex(function (x) { return x.id === inst.state.cur; }));
+          cf = FX.coverflow(host2, songs.map(function (x) {
+            return { title: x.t, sub: x.a.join(' / ') + ' · ' + x.al, style: 'background:' + inst.cover(x), html: '<span style="position:absolute;left:10px;bottom:9px;right:10px;font-size:11px;font-weight:800;letter-spacing:.06em;color:rgba(255,255,255,.88);text-shadow:0 1px 4px rgba(0,0,0,.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + FX.esc(x.al) + '</span>' };
+          }), { index: idx0, size: 150, label: '專輯封面牆', onOpen: function (i, rect) {
+            var x = songs[i], r = root.getBoundingClientRect(), k = r.width / 390;
+            inst.play(x.id, songs.map(function (y) { return y.id; }));
+            inst.setState({ open: true });
+            FX.fly(rect, { left: r.left + 70 * k, top: r.top + 150 * k, width: 250 * k, height: 250 * k }, 'background:' + inst.cover(x), { radius: '16px' });
+          } });
+        };
+        if (songs.length > 2) buildCf();
         setInterval(function () {
           var q = String(inst.state.q || '').trim();
-          box.style.display = q ? 'none' : '';
+          box.style.display = q || !cf ? 'none' : '';
+          if (inst.state.ncmV !== cfV) { cfV = inst.state.ncmV; var nx = cfList(); if (nx.length > 2 && (!cf || nx.map(function (x) { return x.id; }).join() !== songs.map(function (x) { return x.id; }).join())) { songs = nx; buildCf(); } }
+          if (!cf) return;
           var ci = songs.findIndex(function (x) { return x.id === inst.state.cur; });
           if (ci >= 0 && ci !== box.__ci) { box.__ci = ci; if (cf.index !== ci) cf.go(ci); }
         }, 700);

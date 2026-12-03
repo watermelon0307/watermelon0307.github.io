@@ -23,6 +23,8 @@
      iPhone／iPad 不用再點一次。唱的時候不算安靜、不找話說；喇叭傳回來的歌聲不會被當成你說話；
      點一下聲波、頭像或歌詞，或開口說話就停；掛斷就停；唱完回到聆聽，通話紀錄記下唱了哪首，歌自動收進「TA 唱過的歌」。
    - 控制標記與語氣標記不會被唸出來，也不會出現在字幕和通話紀錄（兩邊用同一套清理：YWTurn.caption）；語氣標記只送給聽得懂的聲音。
+   - 只說原文的角色（yw-nl.js）：回覆是「原文 [[zh 中文]]」。後端的清理留著字幕標記（YWTurn 的 {zh:true}），分句器在這裡拆開：
+     聲音只念原文，畫面字幕顯示中文；通話紀錄存原始標記，掛斷時 ywNL 拆成原文＋字幕。寫死的中文台詞改用 ywNL.alt 的原文版。
    YWCall.sing(text)：畫面上的按鈕請 TA 唱歌（等於說了一句「唱首歌給我聽」）。YWCall.state.song：{ st, title, mode, why, source, time, prepMs }。
    畫面原則：聆聽的時候不出現說明文字。狀態只用頭像外圈、麥克風鍵外環與一條很輕的聲波表現；你說的話是一行淡淡的字幕。
      暫時性的問題安靜重試；只有需要你處理時才說一次，並直接切到打字讓通話繼續。
@@ -39,9 +41,11 @@
   const T = window.YWTurn || null;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const core = (t) => String(t || "").replace(/[\s，。、,.!?！？…~～—\-：:；;「」『』"'“”（）()]/g, "");
-  const stripCtrl = (t) => String(t || "").replace(/\[\[[^\]]*\]\]/g, "");
+  const stripAll = (t) => String(t || "").replace(/\[\[[^\]]*\]\]/g, "");
+  // 餵給分句器之前：控制標記照刪，字幕標記 [[zh …]] 留著（只說原文的角色回「原文 [[zh 中文]]」，分句器拆開：聲音只念原文、畫面顯示中文）
+  const stripCtrl = (t) => String(t || "").replace(/\[\[(?!\s*(?:zh(?![a-z])|中文|字幕))[^\]]*\]\]/gi, "");
   // 給人看的字：控制標記、語氣標記、括號動作、表情符號都拿掉
-  const clean = (t) => (T ? T.caption(t) : stripCtrl(t).replace(/[（(][^）)]{0,40}[）)]/g, "").replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "")).replace(/[ \t]+/g, " ").replace(/ +([，。！？、…；：～」』）])/g, "$1").trim();
+  const clean = (t) => (T ? T.caption(t) : stripAll(t).replace(/[（(][^）)]{0,40}[）)]/g, "").replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "")).replace(/[ \t]+/g, " ").replace(/ +([，。！？、…；：～」』）])/g, "$1").trim();
   // 把句子接成一行字幕：前一句沒有標點收尾（模型用換行分句）就補一個空格，英文單字之間也補
   const glue = (a, b) => (!a ? b : a + (/[。！？!?，、…；;：:~～」』”）)\s]$/.test(a) ? (/[,.!?]$/.test(a) && /^[A-Za-z0-9]/.test(b) ? " " : "") : " ") + b);
   const join = (a, b) => (T ? T.joinSaid(a, b) : !a ? b : !b ? a : a.replace(/[，,。.\s]+$/, "") + "，" + b);
@@ -254,14 +258,15 @@
     }
   }
   function enqueue(raw, o) {
-    raw = stripCtrl(raw);
+    raw = stripAll(raw);
     if (S.carry) { raw = S.carry + raw; S.carry = ""; }
     const text = clean(raw), st = style();
     if (!core(text)) { if (st && /[\[(<]/.test(raw)) S.carry = raw.trim() + " "; return; }     // 只有語氣標記（例如單獨一個 [sighs]）：併到下一句前面
     // text＝給人看的；say＝送去合成的（這個聲音聽得懂語氣標記時才保留標記）
-    const it = { text, say: st ? raw.trim() : text, prev: S.lineAll, quiet: !!(o && o.quiet), first: !S.lineAll && !!turn && turn.t.seg1 == null, state: "", prep: null, env: null };
+    const it = { text, say: st ? raw.trim() : text, prev: S.lineAll, quiet: !!(o && o.quiet), nl: !(o && o.quiet) && wantsSub(text), first: !S.lineAll && !!turn && turn.t.seg1 == null, state: "", prep: null, env: null };
     if (it.first) mark("seg1");
     S.lineAll = glue(S.lineAll, text);
+    if (!it.quiet) (S.zq || (S.zq = [])).push(it);     // 等字幕標記（只說原文的角色）
     Q.items.push(it); prefetch(); pump();
   }
   async function pump() {
@@ -302,8 +307,8 @@
       const me = cur = { it, resolve, kind: "", env: null, done: false, gone: false };
       if (!it.quiet) {
         songAfterOff();
-        S.said.push(it.text);
-        if (S.x) S.x.line(S.said.reduce(glue, ""));          // 字幕跟著唸到的句子出現
+        S.said.push(it.text); S.sit = S.said.length === 1 ? [it] : (S.sit || []).concat(it);
+        capLine();                                            // 字幕跟著唸到的句子出現（只說原文的角色：顯示中文字幕）
       }
       setPhase("speak");
       playback(true);
@@ -364,7 +369,7 @@
     const active = !!cur || Q.items.length > 0 || !S.genDone;
     // 最後一句已經快講完才插話：當成 TA 講完了，通話紀錄不用改
     const nearEnd = S.genDone && Q.items.length <= 1 && !!cur && !cur.done && cur.kind === "el" && cur.a.duration > 0 && cur.a.currentTime > cur.a.duration - 0.35;
-    const heard = active && !nearEnd ? S.said.reduce(glue, "") : null;
+    const heard = active && !nearEnd ? saidRaw() : null;
     Q.gen++; Q.items = []; Q.busy = false;
     S.turnNo++;                                   // 還在讀的串流從這裡失效（不然剩下的半句會在被打斷之後才冒出來）
     clearTimeout(S.holdT); S.held = false;
@@ -378,15 +383,58 @@
     return heard;
   }
 
+  // ---------- 只說原文的角色：字幕 ----------
+  // 回覆是「原文 [[zh 中文]]」（yw-nl.js 的格式）。分句器把字幕標記拆出來：前面還沒配到字幕的句子（S.zq）第一句拿整段中文、其他留空；
+  // 聲音只念原文（it.text／it.say），畫面字幕換成中文（capLine）。通話紀錄由後端存原始標記，掛斷時 ywNL 拆成原文＋字幕。
+  const ZH_MARK = /\[\[\s*(?:zh(?:-[A-Za-z]{2,4})?(?![a-z])|中文|字幕)\s*(?:text\s*=|[:：=])?\s*((?:(?!\]\]|\[\[)[^\n])*?)\s*\]\]/i;
+  const PAIR = { "「": "」", "『": "』", '"': '"', "“": "”" };
+  const unq = (z) => { z = String(z || "").trim(); const c = z.charAt(0), e = PAIR[c], m = z.slice(1, -1); return e && z.length > 1 && z.slice(-1) === e && m.indexOf(c) < 0 && m.indexOf(e) < 0 ? m.trim() : z; };
+  const capLine = () => { if (S.x) S.x.line((S.sit || []).map((o) => (o.sub != null ? o.sub : o.nl ? "" : o.text)).filter(Boolean).reduce(glue, "")); };
+  const subFor = (z) => { const q = S.zq || []; S.zq = []; z = clean(unq(z)); if (!q.length || !z) return; q.forEach((o, k) => { o.sub = k === 0 ? z : ""; }); if (q.some((o) => (S.sit || []).indexOf(o) >= 0)) capLine(); };
+  /** TA 已經說出口的話（被打斷時交給後端改通話紀錄）：有字幕的句子帶著字幕標記，紀錄裡才留得住中文 */
+  const saidRaw = () => (S.sit && S.sit.length === S.said.length ? S.sit.map((o) => o.text + (o.sub ? " [[zh " + o.sub + "]]" : "")) : S.said).reduce(glue, "");
+  const nat = () => { try { return !!(window.ywNL && S.ch && window.ywNL.code(S.ch)); } catch { return false; } };
+  /** 只說原文、要看字幕的角色：這句是不是原文（要等字幕；本來就是中文的句子照常顯示） */
+  /** 只說原文、畫面要附中文（字幕開著）的角色 */
+  const subsOn = () => { try { const n = nat() && window.ywNL.of(S.ch); return !!(n && n.subs); } catch { return false; } };
+  const wantsSub = (t) => { try { const n = nat() && window.ywNL.of(S.ch); return !!(n && n.subs && (!n.test || n.test.test(t))); } catch { return false; } };
+  /** 模型用括號附中文（「밥은 먹었어요? (吃飯了嗎？)」、或另起一行「（嗯，剛到家。）」）：跟聊天一樣當字幕，換成 [[zh …]]，不要被當成括號動作刪掉 */
+  const parenSub = (t, final) => { try { const N = window.ywNL; return nat() && N.paren ? N.paren(t, S.ch, (S.zq || []).length > 0, final) : t; } catch { return t; } };
+  const parenHold = (t) => { try { const N = window.ywNL; return nat() && N.parenOpen ? N.parenOpen(t, S.ch) : -1; } catch { return -1; } };
+  /** 這一輪說完了，還有原文沒配到字幕（模型沒附）：請後端用聊天的補翻譯補一行（也寫回通話紀錄）；補到之前畫面不顯示原文，補不到才顯示原文 */
+  function fillSubs() {
+    const q = (S.zq || []).filter((o) => o.sub == null && o.nl); S.zq = [];
+    if (!q.length) return;
+    const parts = q.map((o) => o.text);
+    const done = (z) => { q.forEach((o, k) => { if (o.sub != null) return; if (z) o.sub = k === 0 ? z : ""; else o.nl = false; }); if (q.some((o) => (S.sit || []).indexOf(o) >= 0)) capLine(); };
+    if (!S.id) { done(""); return; }
+    fetch("/api/calls/" + encodeURIComponent(S.id) + "/subtitle", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: parts.reduce(glue, ""), parts }) })
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => done(j && j.sub ? clean(unq(j.sub)) : ""));
+  }
+  /** 寫死的中文台詞：只說原文的角色換成同樣意思的「原文 [[zh 中文]]」（ywNL.alt；沒有 yw-nl.js 就照舊） */
+  const alt = (zh, kind) => { try { return window.ywNL && window.ywNL.alt && S.ch ? window.ywNL.alt(S.ch, zh, kind) : zh; } catch { return zh; } };
+  /** 現成的一句（可能帶字幕標記）：走分句器，聲音只念原文、字幕顯示中文 */
+  function sayLine(line, o) {
+    if (!ZH_MARK.test(String(line || ""))) { enqueue(line, o); return; }        // 沒有字幕標記（說中文的角色）：照原本整句一次
+    const sp = splitter((seg) => enqueue(seg, o)); sp.feed(stripCtrl(line)); sp.end();
+  }
+  /** 小動靜：只說原文的角色不要冒出中文的自言自語（「好安靜喔……」），只留語氣標記和哼一聲 */
+  const soundText = (t) => { if (!nat()) return t; const m = /^((?:\[[^\]]*\]|\([^)]*\)|\s)*)([\s\S]*)$/.exec(String(t || "")); return m && /[^嗯唔哈啊咳噠啦—…、，。！？\s]/.test(m[2]) ? m[1] + "嗯——嗯……" : t; };
+
   // ---------- 分句：邊收字邊切，第一句盡量早點出來 ----------
   function splitter(onSeg) {
-    let buf = "", n = 0;
+    let buf = "", n = 0; S.zq = [];
     const HARD = "。！？!?；;\n", SOFT = "，、,：:", CLOSE = "」』”’）)》】";
     function scan(final) {
       for (;;) {
+        buf = parenSub(buf, final);
+        const zm = ZH_MARK.exec(buf);                  // 字幕標記：前面的原文先成一句（不等標點），字幕配給還沒配到的句子
+        if (zm) { const pre = stripAll(buf.slice(0, zm.index)).trim(); if (core(pre)) { n++; onSeg(pre); } subFor(zm[1]); buf = buf.slice(zm.index + zm[0].length); continue; }
         buf = buf.replace(/\[\[[^\]]*\]\]/g, "");
         const open = buf.lastIndexOf("[[");
-        const lim = open >= 0 ? open : buf.length;   // [[ 還沒關起來：等它
+        let lim = open >= 0 ? open : buf.length;     // [[ 還沒關起來：等它
+        const po = final ? -1 : parenHold(buf);      // 可能是括號字幕、還沒關起來：也等它
+        if (po >= 0 && po < lim) lim = po;
         let at = -1;
         for (let i = 0; i < lim; i++) {
           const c = buf[i];
@@ -438,7 +486,7 @@
     cut();
     S.said = []; S.lineAll = ""; S.genDone = true; S.lastEnd = 0; turn = null;
     if (x) x.line("");
-    const sp = splitter(enqueue); sp.feed(stripCtrl(line)); sp.end();
+    const sp = splitter(enqueue); sp.feed(stripCtrl(line)); sp.end(); fillSubs();
     if (!Q.items.length && !Q.busy) { if (x) x.line(clean(line)); idle(); }
   }
   /** 打字送出（通話畫面呼叫）。打出來的話就是說完了，不用再讓模型判斷 */
@@ -486,11 +534,13 @@
     if (idleMin) { body.idle = idleMin; if (bye) body.bye = bye; } else { body.text = text; if (may) body.mayContinue = true; if (rejoin) body.join = true; }
     if (heardTxt != null) body.heard = heardTxt;
     if (singing) body.sing = singing;
+    // 剛才在 TA 會動的形象上摸過（通話畫面上或別處）：這一輪帶著，TA 會提到（yw-call-l2d.js；可能只說了半句時先不清）
+    if (!bye && window.YWCallL2D) { const tc = window.YWCallL2D.touch(S.ch && S.ch.id, may); if (tc) body.touch = tc; }
     const failLine = () => {
       if (my !== S.turnNo) return;
       S.genDone = true; clearTimeout(F.t1); songStop();
-      if (bye && T) enqueue(T.byeLine(bye));                      // 道別句生不出來：用現成的
-      else if (!idleMin) enqueue("喂？訊號好像不太好。");
+      if (bye && T) sayLine(alt(T.byeLine(bye), bye === "asleep" ? "byenight" : "bye"));   // 道別句生不出來：用現成的（只說原文的角色說原文）
+      else if (!idleMin) sayLine(alt("喂？訊號好像不太好。", "signal"));
       if (!Q.items.length && !Q.busy) idle();
     };
     let res = null;
@@ -501,7 +551,7 @@
     if (!/event-stream/.test(res.headers.get("content-type") || "") || !res.body) {      // 後端不支援串流：一次回傳
       const j = await res.json().catch(() => null);
       if (my !== S.turnNo) return;
-      mark("first"); S.genDone = true; sp.feed(stripCtrl((j && j.line) || "")); sp.end();
+      mark("first"); S.genDone = true; sp.feed(stripCtrl((j && j.line) || "")); sp.end(); fillSubs();
       if (!Q.items.length && !Q.busy) idle();
       return;
     }
@@ -527,7 +577,7 @@
     if (my !== S.turnNo) return;
     S.reader = null; S.genDone = true; clearTimeout(F.t1);
     if (flags.wait && may) return onWait(text);                  // 模型覺得話還沒說完：繼續聽
-    sp.end();
+    sp.end(); fillSubs();
     if (flags.stay) S.stay = true;
     if (flags.hangup && !idleMin) S.hangAfter = "bye";
     if (flags.sing && !idleMin && !G.on && !S.hangAfter) songPrep(text, Y && Y.wants ? Y.wants(text) : null);   // 模型自己決定要唱（對方的說法這裡沒認出來）
@@ -767,7 +817,7 @@
     const tok = ++G.tok;
     Object.assign(G, { on: true, st: "prep", told: false, ask: text, perf: null, song: null, fail: null, entered: false, needTap: false, started: 0, li: -2, t: 0, fills: 0, waitAt: 0, askAt: Date.now(), readyAt: 0 });
     dbg("sing prep", text);
-    const job = G.job = Y.perform({ characterId: S.ch.id, theme: w && w.theme, extra: (w && w.extra) || text, quick: true, timeoutMs: SING_MAX_MS - 10000, on: (k, d) => { if (tok === G.tok && k === "song") { G.song = d.song; songPanel(); } } });
+    const job = G.job = Y.perform({ characterId: S.ch.id, theme: w && w.theme, extra: (w && w.extra) || text, quick: true, timeoutMs: SING_MAX_MS - 10000, on: (k, d) => { if (tok === G.tok && k === "song") { G.song = d.song; songPanel(); songZh(d.song); } } });
     job.promise.then((p) => {
       songKeep(p);                                                // 做好就存進「TA 唱過的歌」：已經用掉額度，還沒唱就被停掉、掛斷也不能丟
       if (tok !== G.tok) { dropUrl(p); return; }
@@ -789,6 +839,19 @@
     }, SING_MAX_MS);
     return true;
   }
+  /** 只說原文的角色：作詞模型沒附中文的歌名、歌詞，用補翻譯補上（不寫進通話紀錄），補到就放進歌詞那一塊 */
+  function songZh(song) {
+    if (!song || song.zhAsked || !nat() || !S.id) return;
+    song.zhAsked = true;
+    const ask = (text, put) => fetch("/api/calls/" + encodeURIComponent(S.id) + "/subtitle", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, keep: false }) })
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => { const z = j && j.sub ? clean(unq(j.sub)) : ""; if (z) put(z); });
+    const el = () => (G.panel && G.panel._song === song ? G.panel : null);
+    if (!song.titleZh && wantsSub(song.title)) ask(song.title, (z) => { song.titleZh = z; const e = el(); if (e) $(".yc-song-z", e).textContent = z; });
+    song.lines.forEach((l, i) => {
+      if (l.zh || !wantsSub(l.text)) return;
+      ask(l.text, (z) => { l.zh = z; const e = el(), ln = e && e.querySelector('.yc-ln[data-ln="' + i + '"]'); if (ln && !ln.querySelector(".yc-lz")) ln.insertAdjacentHTML("beforeend", '<small class="yc-lz">' + escH(z) + "</small>"); });
+    });
+  }
   /** TA 把話說完了：輪到歌。還沒準備好就安靜地等（畫面是一道慢慢的波和歌名） */
   function songEnter() {
     if (G.st === "ready" && !G.told && G.perf && songWhy(G.perf)) { G.told = true; clearIdle(); songSay(songWhy(G.perf).say); return; }   // 先交代原因，不要先閃一下歌詞
@@ -808,7 +871,8 @@
       if (talking() || S.userVoice || S.acc || S.prefix) { songFillArm(); return; }
       const opts = SING_FILL_LINES[G.fills++];
       dbg("sing fill", G.fills);
-      songSay(opts[Math.floor(Math.random() * opts.length)]);
+      const zh = opts[Math.floor(Math.random() * opts.length)];
+      songSay(nat() ? alt(zh, "singwait" + G.fills) : zh);
     }, Math.max(400, due));
   }
   function songPlay() {
@@ -830,17 +894,19 @@
     songPanel(); paint(); ensureLoop();
   }
   /** 唱之前要先交代的事。say：TA 唱之前說的那句；note：通話紀錄裡的註記。平常的歌回 null。
-      （以前的「哼唱版」已經拿掉：唱不成就老實說，見 songFail） */
+      （以前的「哼唱版」已經拿掉：唱不成就老實說，見 songFail）
+      只說原文的角色：用 ywNL 的原文台詞（原文＋中文字幕；songSay 走分句器，聲音只念原文）。通話紀錄的註記維持中文 */
   function songWhy(p) {
     if (p.source !== "demo") return null;
-    return { say: "新的詞我一時寫不出來，先用一首現成的詞唱給你聽。", note: "AI 這次沒寫出新詞，唱的是現成的示範歌詞" };
+    const zh = "新的詞我一時寫不出來，先用一首現成的詞唱給你聽。", note = "AI 這次沒寫出新詞，唱的是現成的示範歌詞";
+    return { say: nat() ? alt(zh, "demowhy_fail") : zh, note };
   }
   /** 唱之前 TA 先說一句（歌名與歌詞先收起來，字幕顯示這句）；說完 idle() 會再走 songEnter() → songPlay() */
   function songSay(line) {
     G.entered = false; songPanel();
     S.said = []; S.lineAll = ""; S.genDone = true; S.lastEnd = 0; turn = null;
     if (S.x) S.x.mine("");
-    enqueue(line);
+    sayLine(line);                                               // 帶字幕標記的（只說原文的角色）走分句器：聲音只念原文
     if (!Q.items.length && !Q.busy) idle();
   }
   /** 平台不讓它自己開始（這通電話的播放器還沒被點擊啟動過）：請你點一下，不假裝在唱 */
@@ -882,9 +948,11 @@
     if (song && S.id) {
       G.lyr = { song, fail: e };
       const note = (e.plain || "這次沒唱成") + (e.fix ? "。" + e.fix : "");
-      fetch("/api/calls/" + encodeURIComponent(S.id) + "/sang", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: song.title, lines: song.lines.map((l) => l.text), mode: "unsung", source: e.source || "", note }) }).catch(() => {});
+      fetch("/api/calls/" + encodeURIComponent(S.id) + "/sang", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: songTitleLog(song), lines: songLinesLog(song), mode: "unsung", source: e.source || "", note }) }).catch(() => {});
     }
-    enqueue(say);
+    // 只說原文的角色：寫死的中文原因換成同樣意思的原文（沒寫出詞／現成的詞／有歌詞／沒有歌詞），走分句器
+    if (nat()) sayLine(alt(say, e.code === "nolyrics" ? "singfail" : !song ? "unsung" : /^noai/.test(e.code || "") ? "unsung_demo" : "unsung_lyr"));
+    else enqueue(say);
     if (!Q.items.length && !Q.busy) idle();
   }
   /** 唱不成時，TA 說完原因之後把歌詞留在畫面上（「念給我聽」→ TA 用平常的聲音念） */
@@ -902,10 +970,13 @@
     dropUrl(af.perf);
     songPanel(now);
   }
+  /** 通話紀錄裡的歌名與歌詞：只說原文的角色附中文 */
+  const songTitleLog = (song) => song.title + (song.titleZh ? "（" + song.titleZh + "）" : "");
+  const songLinesLog = (song) => song.lines.map((l) => l.text + (l.zh ? "「" + l.zh + "」" : ""));
   /** 通話紀錄：開始唱的時候記一筆（歌名與歌詞）；唱到一半停了再補註 */
   function songLog(partial) {
     const p = G.perf; if (!p || !S.id) return;
-    fetch("/api/calls/" + encodeURIComponent(S.id) + "/sang", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: p.song.title, lines: p.song.lines.map((l) => l.text), mode: p.res.mode, source: p.source, note: (songWhy(p) || {}).note || "", partial: !!partial }) }).catch(() => {});
+    fetch("/api/calls/" + encodeURIComponent(S.id) + "/sang", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: songTitleLog(p.song), lines: songLinesLog(p.song), mode: p.res.mode, source: p.source, note: (songWhy(p) || {}).note || "", partial: !!partial }) }).catch(() => {});
   }
   function songLevel() {
     const p = G.perf, e = p && p.res.env; if (!e || !e.length) return 0.35;
@@ -954,7 +1025,7 @@
     }
     if (!el) {
       el = G.panel = document.createElement("div"); el.className = "yc-song";
-      el.innerHTML = '<p class="yc-song-t"><svg class="yc-note" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 17.5V5.2l9-2v11.6"/><ellipse cx="7" cy="17.6" rx="2.6" ry="2.1"/><ellipse cx="16" cy="14.9" rx="2.6" ry="2.1"/></svg><i aria-hidden="true"></i><b></b></p><div class="yc-song-l"><div class="yc-song-r"></div></div><button type="button" class="yc-song-b" hidden></button>';
+      el.innerHTML = '<p class="yc-song-t"><svg class="yc-note" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 17.5V5.2l9-2v11.6"/><ellipse cx="7" cy="17.6" rx="2.6" ry="2.1"/><ellipse cx="16" cy="14.9" rx="2.6" ry="2.1"/></svg><i aria-hidden="true"></i><b></b><small class="yc-song-z"></small></p><div class="yc-song-l"><div class="yc-song-r"></div></div><button type="button" class="yc-song-b" hidden></button>';
       top.appendChild(el);
       el.addEventListener("click", onSongClick);
       songPlace();
@@ -965,17 +1036,28 @@
     el.dataset.st = st;
     if (song) el.dataset.named = "1"; else delete el.dataset.named;
     $(".yc-song-t b", el).textContent = song ? "《" + song.title + "》" : "";
+    $(".yc-song-z", el).textContent = song && song.titleZh && subsOn() ? song.titleZh : "";
     if (el._song !== song) {
       el._song = song; G.li = -2;
       const roll = $(".yc-song-r", el); roll.style.transform = "";
-      roll.innerHTML = song ? song.lines.map((l, i) => '<p class="yc-ln" data-ln="' + i + '">' + l.syl.map((sy, k) => '<span data-k="' + k + '"' + (/^[A-Za-z0-9'’]+$/.test(sy) ? ' class="w"' : "") + ">" + escH(sy) + "</span>").join("") + "</p>").join("") : "";
+      roll.innerHTML = song ? song.lines.map((l, i) => '<p class="yc-ln" data-ln="' + i + '">' + lyricHtml(l) + "</p>").join("") : "";
     }
     const b = $(".yc-song-b", el), label = st === "tap" ? "點一下，聽 TA 唱" : st === "done" ? "存進歌單" : st === "saved" ? "已存進歌單" : st === "lyrics" ? "念給我聽" : "";
     b.hidden = !label; b.textContent = label; b.disabled = st === "saved"; b.dataset.act = st === "tap" ? "play" : st === "done" ? "keep" : st === "lyrics" ? "read" : "";
     el.setAttribute("role", "group");
     el.setAttribute("aria-label", st === "prep" ? "TA 正在準備一首歌" + (song ? "《" + song.title + "》" : "") : st === "play" ? "TA 正在唱《" + song.title + "》，點一下可以打斷" : st === "tap" ? "歌準備好了" : st === "lyrics" ? "TA 寫的歌詞《" + (song ? song.title : "") + "》，這次沒有唱成" : "TA 唱了《" + (song ? song.title : "") + "》");
   }
-  /** 歌詞那一塊放在聲波正下方（「音色與唱歌」那顆的位置），疊在字幕上面 */
+  /** 一句歌詞：一個音節一個 span（跟著唱的進度亮起來）；原句詞與詞之間的空白留著（韓文、英文），有中文就在下面小一號顯示 */
+  function lyricHtml(l) {
+    const txt = String(l.text || ""); let pos = 0;
+    const syl = l.syl.map((sy, k) => {
+      const at = txt.indexOf(sy, pos), gap = at > pos ? txt.slice(pos, at) : "";
+      if (at >= 0) pos = at + sy.length;
+      return (k && /\s/.test(gap) ? '<i class="sp"> </i>' : "") + '<span data-k="' + k + '">' + escH(sy) + "</span>";
+    }).join("");
+    return syl + (l.zh && subsOn() ? '<small class="yc-lz">' + escH(l.zh) + "</small>" : "");
+  }
+  /** 歌詞那一塊放在聲波正下方，疊在字幕上面（唱歌時字幕區會留出它的高度：yw-call-monitor.css 的 .call.yc-song-on .subs） */
   function songPlace() {
     const el = G.panel, call = $(".call"), cv = call && $(".ywa-callviz canvas", call);
     if (!el || !cv) return;
@@ -996,7 +1078,8 @@
       const song = af.perf.song; songAfterOff();
       unlock(); heard(); clearIdle();
       S.said = []; S.lineAll = ""; S.genDone = true; S.lastEnd = 0; turn = null;
-      enqueue("《" + song.title + "》。" + song.lines.map((l) => l.text).join("，") + "。");
+      if (nat()) sayLine(["《" + song.title + "》" + (song.titleZh ? " [[zh 《" + song.titleZh + "》]]" : "")].concat(song.lines.map((l) => l.text + (l.zh ? " [[zh " + l.zh + "]]" : ""))).join("\n"));
+      else enqueue("《" + song.title + "》。" + song.lines.map((l) => l.text).join("，") + "。");
       return;
     }
     if (b && b.dataset.act === "keep") {
@@ -1008,7 +1091,7 @@
     }
     if (G.on && S.phase === "sing") interrupt();               // 點歌詞也能打斷
   }
-  /** 畫面上的按鈕請 TA 唱（「音色與唱歌」裡的「請 TA 唱一首新歌」在通話中走這裡）：等於你說了一句想聽歌 */
+  /** 用程式請 TA 唱（一起聽面板的「請 TA 唱歌」在通話中走這裡；通話畫面本身沒有這顆按鈕，想聽歌用說的或打字）：等於你說了一句想聽歌 */
   function sing(text) {
     if (!S.id || !S.x) return false;
     unlock(); heard();
@@ -1030,7 +1113,7 @@
     if (step) S.idleT = setTimeout(() => {
       if (!quietNow()) return;
       S.idleStage++; S.still = true; dbg("idle", step.kind, step.minute || step.level);
-      if (step.kind === "sound") sound(S.lastIdle = T.idleSound(S.lastIdle, opt.night(), step.level, style()));
+      if (step.kind === "sound") sound(soundText(S.lastIdle = T.idleSound(S.lastIdle, opt.night(), step.level, style())));
       else ask("", { idle: step.minute });
     }, left(step.at));
     if (p.bye) S.byeT = setTimeout(() => {

@@ -108,10 +108,25 @@
 
 ## 2026-12 新增（語音、唱歌、聊天補完）
 
-- `Voice.html`＋`voice.js`／`voice.css`：設定 → 語音。麥克風權限與辨識狀態、測試麥克風（音量條＋實際辨識一句）、辨識方式（`yw_asr_mode`／`yw_asr_provider`／`yw_asr_lang`）、
-  每個角色的聲音（來源、Voice ID、瀏覽器聲音、語言、語速、音高、試聽、唱一段），存在角色的 `data.voice`。
+- `Voice.html`＋`voice.js`／`voice.css`：**設定 → 陪伴 → 聲音與通話**（12/02 重做；原本叫「語音」，入口在帳號區）。所有聲音相關的設定都在這裡，通話畫面不放任何設定。
+  - 一頁兩層：第一層最上面是每位角色現在用什麼聲音（可直接試聽）＋五個入口；第二層從右邊推進來——`#c=<角色 id>` 某位角色的聲音、
+    `#call` 通話、`#mic` 麥克風與聽寫、`#ring` 鈴聲、`#sing` 唱歌（含「一起聽」的歌單／播放器／AI 作曲入口，以及「唱歌實驗」：試唱實驗 `SingLab.html`、家裡的錄音室 `YWPCStudio`；原本的 `sing-entry.js` 已併進來刪掉）、`#services` 聲音服務（金鑰）。
+    外殼的返回與左緣右滑先回上一層（`WOS.handleBack`／`WOS.nestDrag`）。
+  - **任何識別碼都不進畫面**：聲音代碼（`data.voice.voiceId`／`voiceIdJa`）、模型代號（`data.voice.model`）只留在 JS 變數裡，不寫進 DOM
+    （文字、`value`、`data-*`、`aria-*` 都不行）；畫面上只有名字，第一層的副標固定是「聲音特色・來源」（`voiceName`／`data.voice.desc` 的短版 →「內建聲音」（官方角色原本的聲音，全 App 同一個叫法）→「自訂聲音」）。已存的代碼與金鑰不回顯，
+    要換時才出現一個空的、遮住的欄位，確認後清空。試聽與存檔失敗一律換成人話，不貼後端或供應商的錯誤原文（那段文字裡常有代碼）。
+  - 存檔送**完整的** `data.voice`（後端是整包取代；不認得的鍵原樣帶回）。試音台詞讀角色資料最上層的 `data.voiceSamples`（字串陣列）→ `data.voice.previewText` → 依語言的預設句。
+  - 通話、麥克風、鈴聲是這台裝置的偏好，改了就存（`yw_call_*`、`yw_asr_*`、`YWRing`）；`yw_call_memory`（通話後記住你說過的話）也在「通話」裡。
+  - 角色頁的「唱歌」：唱法（完整歌曲／TA 的聲音清唱，後者要 ElevenLabs 的聲音）、歌手男聲女聲、歌手描述、聊天與通話中的歌長——存在這台裝置（外殼 `YWSing.settings／saveSettings`，`warmth.sing.cfg`），改了就生效，不跟著「儲存」。唱歌卡片的「到設定」會帶到 `#c=<角色>` 或 `#services`。
+- 外殼的 `yw-voice-api.js`（`YWVoiceAPI.install`，掛進頁內後端）：`GET /api/voices?provider=`（列出 ElevenLabs／Fish Audio 帳號裡的聲音：名字、一行中文描述、試聽檔）、
+  `POST /api/voices/resolve`（貼代碼查名字，回應不帶代碼）、`POST /api/voices/check`（存金鑰前先試）、`GET /api/voices/builtin`（官方角色現在用的是不是內建聲音，比對在後端做）、
+  `POST /api/characters/:id/voice-reset`（恢復內建聲音）。上游出錯只回原因代號（`nokey`／`denied`／`noperm`／`busy`／`network`／`notfound`），不夾帶上游文字。
+  供應商的回應格式照公開文件寫、只用假回應驗過；讀不到清單時頁面會退回「用聲音代碼加入」。
+- `AI.html` 現在叫「AI 服務」：聲音的金鑰區拿掉了，只留一列連到 `Voice.html#services`。
 - 外殼的 `yw-stt.js` 多了 `YWSTT.hint(code)`／`errCode`／`permission`：依 iPhone／Android／電腦給中文的麥克風說明；`window.YWVoiceHint` 給舊 App 的通話畫面用。
 - `yw-audio.js`：`window.YWAudioUnlock()`（點擊時解鎖 iOS 音訊），音訊只有在 AudioContext 已啟動時才接進頻譜分析；`__ywAudio.saveSongTrack()` 把 TA 唱的歌存進「一起聽」。
+  12/02：「音色」分頁與通話畫面的「音色與唱歌」連結都拿掉了（設定都在「聲音與通話」）；`__ywAudio.openPanel(tab, { characterId })` 的 tab 只剩 `now`／`list`／`compose`，
+  傳 `voice` 會改開 `Voice.html`；`__ywAudio.openVoiceSettings(hash)` 從最上層帶到聲音設定的某個子畫面。
 - `yw-sing.js`／`yw-sing.css`（外殼層）：TA 為你唱。`top.YWSing.open({ characterId })`。AI 寫歌詞＋旋律 JSON → 驗證修正 →
   角色雲端聲音逐字 TD-PSOLA 變調（或哼唱版共振峰合成）→ 伴奏與殘響 → 卡拉 OK 播放。歌本存在 IndexedDB `warmth-sing`。
 - `chat-menu.js`／`chat-menu.css`：聊天長按選單（表情回應、引用、複製、朗讀、翻譯、收藏、摘句本、重說、切換版本、不像 TA、編輯、撤回、重送、回溯、刪除）、
@@ -147,8 +162,8 @@
   `claude-shim.js`：在 WARMTH OS 裡打開時，把頁面原本呼叫的 `window.claude.use('sample').json()` 接到 `/api/ai/design`（沒設定 AI 時不提供，遊戲用自己的離線模板），
   `use('downloads').save()` 改成瀏覽器下載。各自的存檔鍵：`tycoon-save`／`dice-prefs`、`embroidery-atelier-profile-v1`＋IndexedDB `embroidery-atelier`、`wgc_*`。
   Mochi Lab 的 `index.html` 需要同資料夾的 `app.js`（壓縮檔裡沒有），所以還沒接上。
-- **形象（Live2D）**：只在**視覺小說模式**裡出現（原本的形象頁 `Stage.html` 已拿掉）。`live2d.js`（共用播放器 `window.WL2D`）、`vendor/live2d/`（Cubism Core v5＋pixi 7＋pixi-live2d-display；授權見 `../THIRD_PARTY_NOTICES.md`，**商用前請先看 Live2D 那一條**）。
-  角色 `data.stage = { type:'live2d', model, profile, poster }` 存在時，`vn.js` 的立繪層直接放這個模型（呈現方式 `l2d`）；第一次用到才載 vendor 的三個檔（約 820 KB）。
+- **形象（Live2D）**：只在**視覺小說模式**（和通話畫面）裡出現，形象頁（`Stage.html`、`L2D.html`）都已拿掉。有兩套引擎：大肥魚這類打包過的模型（`profile.json` 有 `schema`）走 `l2d.js`（`YWLive2D`，呈現方式 `l2d`）；齋田綠走`live2d.js`（共用播放器 `window.WL2D`）、`vendor/live2d/`（Cubism Core v5＋pixi 7＋pixi-live2d-display；授權見 `../THIRD_PARTY_NOTICES.md`，**商用前請先看 Live2D 那一條**）。
+  齋田綠（`data.stage.model` 在 `assets/live2d/midori/` 或 `stage.engine==='wl2d'`）在 `vn.js` 裡是呈現方式 `wl2d`：每次開一個透明的同源 iframe 只載 `live2d.js` 和 vendor 的三個檔（約 820 KB），因為兩套引擎的 PixiJS 版本不同、都佔 `window.PIXI`，關在 iframe 裡才不會互相蓋掉。通話畫面（`yw-call-l2d.js`）只放 `l2d.js` 那一套。
   `WL2D.mount(box, opts)` 回傳的把手有 `expression()`／`motion()`／`view()`／`safe()`／`overlay()`／`snapshot()`／`destroy()`；頁面切走或捲出畫面會自己停止繪製。
   三個鏡頭（全身／半身／特寫）是用 `profile.json` 的 `frame`（人在模型畫布上佔的方框）＋ `safe`（上下要留給標題列和對話框的空間）算出來的，不是寫死的座標。
   情緒 → 表情：`profile.json` 的 `vn`（齋田綠：開心 catmouth、害羞 blush、難過 teary、生氣 angry、驚訝 daze）。`hidden` 裡的彩蛋在舞台上一直藏著。
@@ -174,18 +189,22 @@
 - 內建角色 33 位（`index.html` 內的 official-characters 資料）：原本 6 位照舊自動加入；新增 25 位（現代都市 11、古風 7、幻想 4、科幻 3）標 `library: true`，
   只出現在角色庫，使用者按「認識 TA」才加入（`POST /api/officials/:id/add`）。角色之間 66 條關係在 `wosLibRel`，兩邊都加入後自動建立。
   第 31 位韓瑞俊（`official_hanseojun`，首爾的底片攝影師）是使用者自己給的人設，聲音用她給的 ElevenLabs Voice ID；也收在角色庫。之後要加角色：照 `official_dafeiyu` 那一筆的欄位寫一筆資料，併進 `index.html` 的 `ZdA`（base64 的 JSON 陣列）即可，角色庫的數量是算出來的。
-  第 32 位大肥魚（`official_dafeiyu`）是使用者給的人設：DeepSeek 藍鯨標誌的**民間二創擬人，不是官方看板娘**（資料最上層 `fan: true`＋`fanNote`，角色庫卡片與檔案頁都會寫明；不使用 DeepSeek 的商標圖）。
+  第 32 位大肥魚（`official_dafeiyu`）是使用者給的人設：DeepSeek 藍鯨標誌的**民間二創擬人，不是官方看板娘**（資料最上層 `fan: true`＋`fanNote` 留作來源說明；使用者說「大家都知道」，卡片、今日推薦、檔案頁都**不**標示，只在她的人設裡寫明「有人問起照實說」；不使用 DeepSeek 的商標圖）。
+  資料最上層另有 `aliases`（暱稱與別稱：角色庫搜尋、名字比對用）與 `showcase`（檔案頁展示：她自己的十項性格數值 `traits`、專屬詞彙 `lexicon`），兩者都只在 `/api/officials`，不進提示詞。
   她是使用者的「虛擬女兒」，所以帶**親情鎖**，年齡留空。頭像是使用者給的圖（`avatars/dafeiyu.jpg`，640、去掉 EXIF）。
 - **親情鎖（`data.familyLock: true`）**：這位角色永遠只有親情，不走戀愛線，也沒有任何親密內容；官方角色另有 id 白名單（`ywKinIds`），資料庫被改、備份還原都洗不掉，API 也關不掉。做法集中在兩處：
   （1）讀角色的唯一入口 `Q7()`／`BS()` 強制 `growth.track = "bond"`（關係階段是陌生／熟人／朋友／摯友／至親／家人，告白一律「家人，溫和帶開」）、戀愛向的關係文字改回「家人」；
   （2）模型轉接層 `LdA.get({ characterId })` 回傳包一層的 provider：system 最後一定接「【親情設定】」段落，情境最後再提醒一次；示範模式（沒接 AI）改用親情版的罐頭回覆與心聲。
-  不帶角色 id 的兩個地方另外補：群聊（每人一段加一行＋「修羅場」規則後面排除她）、`/api/ai/design`（圓桌、辯論、狼人殺、桌遊、唱歌…共用；system 或 prompt 出現鎖定角色的名字就接上短句）。
+  不帶角色 id 的呼叫另外補：`LdA.get()` 沒帶鎖定角色的 id 時也包一層 `ywKinScan`——system、情境或最後兩則訊息出現鎖定角色的名字或別名（`ywKinOff[id].alias`），就接一句短的親情說明（別的角色留言、網友、群聊、各種遊戲都吃得到）；
+  群聊另有每人一段加一行、「修羅場」規則後面排除她、發言指示最後再提醒一次；`/api/ai/design`（圓桌、辯論、狼人殺、桌遊、唱歌…共用）用同一份名字＋別名比對。
   其餘不看路線的提示詞也換了親情版：日記、冰箱便條、沒回訊息的追問、貼文留言、情人節／520 紅包（自創鎖定角色不排）、性格句裡的「吃醋」。
-  自創角色：建立時「你們的關係」選「家人／孩子」就會帶鎖（單向，建立後不能解開）；之後加戀愛向的新功能，請先看 `familyLock`。聊天室頂端好感度的等級名稱對鎖住的角色換成親情版（`adapters.js`）。
+  關係文字是白名單：鎖住的角色只收「家人」類的稱呼（`ywKinRelOk()`：`aJ()` 判成 family，且不含 `ywKinRomRe` 的戀愛／親密字眼），讀出時不合格的改回「家人」；`/api/relations` 與 `uf()` 不收任一方是鎖定角色的戀愛向描述，`dc()` 讀出也濾掉。
+  官方鎖定角色的 `virtualSelf`、`proactiveCallOff` 也由 `ywKinOff[id].fix` 固定。約會（OS 沒有入口）對她寫成「一起出門」。
+  自創角色：建立時「你們的關係」選「家人／孩子」就會帶鎖（單向，建立後不能解開）；之後加戀愛向的新功能，請先看 `familyLock`。聊天室頂端好感度的等級名稱對鎖住的角色換成親情版、「好感度」叫「親近度」（`adapters.js`）。
 - 角色資料另外四個新欄位（都過 `BS()` 白名單）：`virtualSelf`（清楚自己是虛擬角色：Layer 0 的「你是真實的人、不要說自己是 AI」換成「清楚自己是虛擬角色的數位生命」，也不因對方沒回而覺得被冷落）、
   `proactiveCallOff`（不主動來電）、`voiceSamples`（試音台詞，字串陣列；聲音頁的試聽用，沒有就用通用台詞）、`stage`（形象：`{ type: 'live2d', model, profile, poster }`，給視覺小說、之後的通話用）。
   `/api/officials` 多回 `family`、`fan`、`note`、`voiceSamples`、`stage`（不含任何聲音代碼）。`stage` 由視覺小說模式使用（見下面「形象」）。
-  第 33 位齋田綠（`official_saitamidori`）也是使用者給的人設，是目前唯一帶 Live2D 形象的角色；年齡依原設定的「實際年齡」記成 18。
+  第 33 位齋田綠（`official_saitamidori`）也是使用者給的人設，也帶 Live2D 形象（`assets/live2d/midori/`）；年齡依原設定的「實際年齡」記成 18。
   古風 7 位共用的世界規則：雲州的「傳字鏡」經玄月山靈泉裡的「泉中匣」中繼，和新霓市的手機互通（只能傳字、聲音、照片；朔月那晚收不到）。頭像在 `avatars/`。
 - `RoundTable.html`＋`roundtable*.js`／`roundtable.css`：圓桌會議（大廳、四步建立、會議室五種視圖、觀點地圖、WARMTH ARCHIVE 成果與封存、紀錄、收藏）。localStorage `warmth.roundtable.*`。
 - `Werewolf.html`＋`werewolf-engine.js`（規則引擎 `window.WWEngine`）／`werewolf-ai.js`（AI 玩家 `window.WWAI`，只拿得到自己該知道的資訊）／`werewolf.js`（介面）／`werewolf-sfx.js`／`werewolf.css`。
@@ -205,3 +224,171 @@
   `html[data-wos-size]` 會是 `phone`／`tab`／`desk`（<600／600–1023／≥1024），頁面用自己的 media query 決定版面。
   外殼 `warmth-os.js` 的 `WIDE` 集合列出「有自己版面」的畫面：這些視窗在 ≥600px 的螢幕上改成整張桌面大的卡片（最寬 1240px），其餘畫面照舊是置中的手機比例卡片。
   目前只有 `Connect` 在 `WIDE` 裡：手機是「清單→整頁」，平板是「側欄＋兩欄」，電腦是「側欄＋三欄」。要讓別的畫面也適配，就是加進 `WIDE`、在它的 `bridge.js` 加 `data-fit="flex"`，再補它自己的 media query。
+
+## 2026-12 新增（Live2D 引擎、形象頁）
+
+讓角色的 Live2D 模型動起來：說話嘴巴會動、表情跟著情緒換、點她有反應與氣泡、按住來回摸會瞇眼搖尾巴。第一位是大肥魚。
+
+**檔案**
+- `l2d.js`（`window.YWLive2D`，通用引擎）、`l2d.css`（靜態圖、氣泡、進度、同意畫面、失敗說明）、`l2d-emotion.js`（`window.YWL2DEmotion`：從一句話看情緒的純函式）、
+  `yw-stage-drivers.js`（`window.YWStageDrivers`：眨眼、呼吸、視線、嘴型閘門、彈簧、假的說話節奏；airi 衍生，MIT）。
+- 形象頁（`L2D.html`＋`l2d-page.js`／`l2d-page.css`）已拿掉：Live2D 只在視覺小說模式與通話裡出現。視覺小說裡的鏡頭（全身／半身／特寫、遠近、高低、大小）由 `vn.js` 的 `l2dFrame` 換算成 `setFraming(取景框, {x, y, zoom})`。
+- 模型：`assets/live2d/<代號>/`（`*.model3.json`、`*.moc3.gz`、貼圖三級、`profile.json`、`poster.webp`、`README.md`）。打包：`tools/live2d/pack.py`、`poster.js`。
+- 函式庫：`vendor/pixi/`（PixiJS 6.5.10）、`vendor/pixi-live2d-display/`（0.4.0 cubism4＋airi 的乘色修補，見裡面的 NOTICE.md）、`vendor/fflate/`（舊瀏覽器解 gzip 才載）。
+- **Live2D Cubism Core 不在倉庫裡**：Live2D 公司的專有程式。使用者第一次要先同意（`warmth.l2d.core`），之後每次從
+  `https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js` 載入；不快取它。沒同意、離線、官方連不上 → 畫面留 `poster.webp` 並說明原因。
+
+**角色資料**：`data.stage = { type:'live2d', model:'assets/live2d/dafeiyu/dafeiyu.model3.json', profile:'…/profile.json', poster:'…/poster.webp' }`（路徑相對網站根目錄）。
+**`stage.profile` 引擎不採用**：設定檔一律是模型同一個資料夾的 `profile.json`（不然一張角色卡就能把內建模型配上一份不鎖服裝的設定）。
+`data.voiceSamples`（字串陣列）是形象頁「讓她說一句」唸的台詞，沒有就用 `profile.json` 的 `lines.samples`。
+
+**對外介面**（引擎載在要顯示她的那個畫面裡；通話畫面本身就在最上層，所以通話時載在最上層，掛斷就 destroy）
+```js
+var h = YWLive2D.mount(el, {            // 立刻回傳把手；狀態看 onState／h.on('state')
+                                        // h.ready：Promise，就緒、失敗、被拒絕、destroy 都會 resolve（值是 h，看 h.state／h.reason）；retry 之後換新的一個
+  characterId, stage, name,             // name 用在說明文字（「正在把大肥魚接過來」）
+  framing: 'full' | 'half' | 'face' | [左,上,右,下],  view: { x, y, zoom },  inset: { top, bottom, left, right },   // 比例
+  quality: 'auto' | 'lite' | 'std' | 'hi',  interactive: true,  bubbles: true,  idle: true,
+  ui: true,                             // false＝同意畫面、進度、失敗說明都由呼叫端自己畫（聽 onState／onProgress，同意後呼叫 h.answerConsent(true)）
+  maxFps: 60, idleFps: 30, maxDpr: 2, releaseAfterMs: 45000,
+  onState: function ({ state, reason, message }) {},   // loading｜consent｜ready｜paused｜error｜lost｜destroyed；reason：declined｜core｜offline｜missing（網站回 4xx／5xx）｜unsupported｜lost｜load｜released
+  onProgress: function ({ loaded, total, net, file }) {}
+});
+h.setEmotion('happy', { intensity: 1, hold: 4000 });   // 15 種＋別名＋中文；hold 毫秒後回底色，0＝維持
+h.setBaseEmotion('neutral');  h.react(text);            // react＝讀一句話決定表情（emotionFromText）
+h.speak({ text, blob });                                // 引擎解碼算音量、自己播；回傳 { done, stop(), mode }
+h.speak({ text, el, env });                             // 別人在播（el＝那個 <audio>），引擎照 currentTime 對時；env 用 YWLive2D.decodeEnvelope(blob) 算
+h.speak({ text });                                      // 沒有聲音：照字數造假的說話節奏（系統朗讀、靜音）
+h.speakStart(); h.speakLevel(0~1); h.speakEnd();        // 逐幀餵音量（通話：__ywCallMonitor.level）
+h.attachAnalyser(node);                                 // 桌機可用；iPad 不要把播放器接進 Web Audio
+h.on('touch', function ({ region, kind:'tap'|'pet', stage, line }) {});   // 另有 'bubble' 'emotion' 'speak' 'state' 'quality' 'view' 'progress' 'ready'
+h.say('氣泡文字');  h.lookAt(clientX, clientY);  h.hitTest(clientX, clientY);  h.pointOf(畫布x, 畫布y);
+h.setFraming('face', { zoom: 1.1 });  h.setQuality('std');  h.setInteractive(bool);  h.setBubbles(bool);  h.setParam('key11', 1);   // 只收白名單
+h.on('quality', function ({ quality, setting, failed, reason }) {});   // failed＝想換卻沒換成的那一級（離線、還沒下載過），quality 是實際的
+h.profile;                                              // 唯讀、凍結的設定檔（要改著玩用 YWLive2D.profile() 拿拷貝，改了不影響引擎）
+h.setActive(false);  h.pause();  h.resume();  h.resize();  h.retry();  h.stats();  h.destroy();
+
+YWLive2D.supported();  YWLive2D.isLive2D(stage);  YWLive2D.canUse(stage);  YWLive2D.poster(stage);  YWLive2D.profile(stage);   // supported／canUse 只探測一次 WebGL，可以常呼叫；profile() 回傳拷貝
+YWLive2D.consent.given() / .ask(el, { name, bytes }) / .grant() / .revoke();
+YWLive2D.preload(stage, { quality, onProgress });  YWLive2D.cache.usage(stage) / .has(stage) / .clear(stage);
+YWLive2D.emotionFromText(text);                         // { emotion, intensity, cues }；沒有線索 emotion 是 null
+YWLive2D.takeTouchContext(characterId);                 // 「（使用者剛剛摸了摸你的頭）」：三分鐘內的才回、取走就清；{ peek:true } 只看
+```
+
+**幾個實作上的決定**
+- 兩個寫入點：物理之前（函式庫的 `afterMotionUpdate`：頭與身體的控制器、眉、嘴形、開關鍵，每幀都寫、不驅動時寫 0）；物理之後（`beforeModelUpdate`：眼睛開闔、嘴的開合、尾巴／耳朵／呆毛的加值）。
+  函式庫內建的眨眼、呼吸、視線跟隨都關掉。
+- 只寫 `profile.json` 白名單（`pre`、`rig`）裡的參數；`fixed`（服裝、體型）每幀寫回固定值（物理前後各一次、最後寫），`blocked` 的任何介面都不收。動作檔只用 `idle`（特效的時鐘，一直循環）與手勢過場（狗尾草、豎食指）。
+- **服裝鎖放在外面碰不到的地方**：設定檔讀進來就遞迴凍結；`fixed`／`blocked` 拷進模組內部的 WeakMap（不掛在把手上）；`setParam` 對內部清單再檢查一次；
+  模型本身帶著這一系列的服裝參數（`Clothes3`、`Movement2`、`LeanInput` 都在）時，引擎內建的保守值（`GUARD`：長裙、領口拉上、穿鞋、不前傾、不撫胸）一定蓋在最上面，
+  就算同資料夾的設定檔沒寫 `fixed`。**限制**：瀏覽器裡的程式擋不住有心人從主控台（console）直接改 WebGL 或 Cubism Core；真正的根治是用使用者手上的工程檔
+  重新輸出一個不含那些部件的 moc（之後重跑 `tools/live2d/pack.py` 就好）。
+- 嘴型：先把音檔解碼成每 40 ms 一格的音量與過零率，播放時用播放器的 `currentTime` 對時間（不接 Web Audio：iPad 上接了就要手勢才出聲、靜音模式會被消音）。
+  `play()` 被 iPad 擋住時，最上層的 `YWVoiceOut` 會接手代播，`currentTime` 照樣讀得到。說完一定閉嘴（300 ms 後再保險寫一次 0）。
+- 觸碰：模型沒有 HitAreas。看得到的網格由前到後做三角形測試，再用貼圖的透明度確認（點到網格裡透明的地方不算），沿父部件對到 `profile.hit` 的觸碰區。
+  只有 `profile.touch` 列的區域有專屬反應，其他一律是一般的「欸？」（有冷卻）。
+- 載入：`profile.json` 有每個檔的大小 → 進度條的分母，也拿來核對：下載到的大小對不上（Wi-Fi 登入頁、錯誤頁也會回 200）就不存、當成失敗；快取裡大小不對的丟掉重抓；模型解不開時把那一級的快取丟掉。
+  檔案存 Cache Storage（`warmth-l2d-v1`；沒有就 IndexedDB `warmth-l2d`；都沒有就每次下載），網址帶 `?v=<模型版本>`，模型更新自動換新。`poster.webp` 也存（`?p=<sha>`），離線重新整理時用快取那一張。
+  localStorage 寫不進去時，用量與「清除已下載的模型」直接看 Cache Storage。
+  moc3 是 gzip 預壓的，用 `DecompressionStream` 解（沒有就載 fflate）。
+- 效能：每幀的成本大多在 Cubism Core 的更新。待機 30 fps（累積時鐘，60 Hz 螢幕上隔一格畫一格）、說話／觸碰／換表情時 60 fps；每幀超過 14 ms 自動鎖 30、超過 28 ms 鎖 20；
+  畫面不可見（`wos:hidden`、分頁隱藏、被別的 App 蓋住 `wos:covered`）完全停；收到背景（不含被蓋住）45 秒釋放模型與 WebGL，回來從快取重建——載入途中就被收到背景的，建好後照樣排定釋放；
+  `webglcontextlost` → 顯示靜態圖，重試時降一級貼圖。WebGL 能力只探測一次（探測完立刻 `loseContext`；WebKit 一個程序最多 16 個 context，多了會收掉別的畫面的）。
+  畫布像素＝螢幕上的實際大小 × min(dpr, 2)，上限 240 萬。貼圖等級自動挑「一個螢幕像素至少有 0.9 個貼圖像素」的最小一級，平板再往上一級；手機最多到標準。
+  系統設了「減少動態效果」：不跳、待機晃動與游移帶動的頭收到四成左右（跟著手指看照常）。
+- 摸頭：手真的在頭上、而且在動才舒服；手停住慢慢退；滑離頭（到身體、衣服上）0.4 秒就安靜結束這次（不說收尾、不給開心）；放手時要還在頭上才有收尾那句。
+- 表情：`eat`（說話時的吃白飯）只有月牙眼、嚼、尾巴晃；鋼盆只給「餵白飯」（`feed`）與護食（`guard`）。生氣與鼓臉頭頂會冒一個向量畫的💢（`mark: "anger"`）。
+- 親情鎖：引擎不產生任何給模型的文字，只有 `takeTouchContext` 的那一句（寫在 `profile.json` 的 `touch.*.context`，只有頭、呆毛、臉頰、鯨鰭、尾巴、手、飯盆）。
+
+**還沒接的（下一輪）**
+- 一般聊天的朗讀（不在視覺小說裡）還沒有對嘴。
+
+**已接上：摸了她，她回話會提到（12/03）**
+- 前端：`adapters.js` 的 `inst.send`（一般聊天與視覺小說都走這裡）送出前取走 `warmth.l2d.touch` 裡這位角色三分鐘內的那一句（有 `YWLive2D` 就用 `takeTouchContext`，沒有就直接讀 localStorage，格式相同），放進 `body.touch`；送失敗長按重送也帶著。
+- 後端（`index.html`＋`preview/index.html`）：`POST /api/conversations/:id/messages` 多收 `touch`，`ywTouchCtx` 消毒（要是「（…）」、去掉開頭的「使用者／對方」「剛剛」、最多 40 字、不收程式符號）後存在使用者那則的 `meta.touch`（畫面不顯示）。
+  歷史裡那則前面加「（剛剛摸了摸你的頭）」——之後重新生成、忙碌延遲回覆也看得到；這一輪的情境另外加一句「【剛剛發生的事｜只有你知道】……自然地帶一句你的感覺或反應」（只在一對一、不是故事章節、不是危機時）。
+
+**已接上：通話畫面（`yw-call-l2d.js`／`yw-call-l2d.css`，在最上層，12/03）**
+- 條件：接通了（`YWCall.state.id`）、角色有 `data.stage.type==='live2d'`、`yw_call_l2d` 沒關（聲音設定 → 通話「會動的形象」）。響鈴時不載。
+- 掛法：`framing:'half'`、`ui:false`、`bubbles:true`；畫布鋪滿 `.call`（插在 `.blur-bg` 後面、其他東西下面），`inset` 依手機／直平板／橫平板留出上方一行與下方字幕、按鍵。
+- 版面（`.call.ycl`）：圓頭像收起來（它帶行內 `display`，要 `!important`），名字、狀態、聲波變成上方一小行；字幕移到按鍵上方、加一層柔和的深色底；
+  上方那行、字幕、按鍵列的空白不接手指（聲波、歌詞、按鍵例外），她身上點得到、摸得到；外殼「回桌面」膠囊（`html.ycl-call`）移到最上面那行。
+- 嘴：每格讀 `__ywCallMonitor`，`drawSource==='out'` 時 `speakLevel(level×1.15)`，不是就 `speakEnd()`——TA 說話、「嗯」、唱歌都對嘴。
+- 表情：在想 → `think`；每說一句 `react(那句)`；唱歌 `happy`；回到聆聽 2.6 秒後回 `neutral`。
+- 同意：沒同意過 → 靜態圖＋名字下方的小膠囊「讓她動起來」→ 同一張同意說明（`.ycl-consent`）；載入中膠囊顯示進度；失敗、被拒絕都安靜地留靜態圖。
+- 賽博主題：`.app::before` 那層每 13 秒一閃的故障色偏（`backdrop-filter: hue-rotate(85deg)`）在通話時關掉（`:root[data-ui=cyber] .app:has(.call)::before{display:none}`，寫在 `yw-call-l2d.css`）——平板把畫面放進外框時 Chromium 會整片套上，頭像與她被染成粉紫。
+- 觸碰：`yw-call-monitor.js` 送 `/api/calls/:id/say` 時加 `body.touch = YWCallL2D.touch(角色 id, may)`（可能只說了半句時先不清，TA 開口回話才清；道別那輪不帶）；
+  後端 `ywCallSay` 用同一個 `ywTouchCtx` 消毒，接在這一輪導演提示的後面。剛才在視覺小說、形象頁摸過再打電話，第一句也會帶到。
+
+**已接上：視覺小說（`vn.js`，12/02）**
+- 一對一聊天、角色有 `data.stage.type==='live2d'`、設置裡「會動的形象」開著（`warmth.vn.v1` 的 `l2d`，預設開）：舞台上的她就是 Live2D，取代肖像窗與上傳的立繪。群聊照舊用肖像窗／立繪。
+- 掛法：`ui:false`，同意畫面由舞台的小膠囊「讓她動起來」叫出（用 `YWLive2D.consent.ask`，同一張說明與條款連結）；同意前對 Live2D 官方 0 個請求。載入中膠囊顯示進度；失敗留靜態圖、說一次原因。
+- 取景：畫布鋪滿舞台，`setFraming([420,470,3330,5050])`＋`inset` 把頭頂到大腿擺在對話框上方，下半身沉在半透明的框後面。
+- 表情：每句台詞先 `h.react(text,{hold:0})`（模型認得的情緒比較多），讀不出來用舞台算的六種情緒（`L2D_EMO`），再沒有用情緒引擎的底色；維持到下一句。
+- 嘴：雲端聲音 → `YWVoiceOut.speak({ onaudio(blob, el) })` 交出音檔與播放器 → `decodeEnvelope` → `h.speak({ text, el, env })`，照 `currentTime` 對時；系統朗讀、語音關掉時打字機打字期間用 `h.speak({ text })` 的假節奏。換句、停語音都會閉嘴。
+- 觸碰：點在她身上（`hitTest` 有區域）那一下不翻頁，交給引擎（氣泡、表情、摸頭）；點其他地方照樣翻頁。打字時也摸得到。
+- 一般聊天的面板蓋上來時 `pause()`、回來 `resume()`；離開舞台 `destroy()`。
+- 通話畫面：`h.speakStart()`，每幀 `h.speakLevel(__ywCallMonitor.level)`（`drawSource==='out'` 才餵），掛斷 `h.speakEnd()`。
+- 匯入別的模型（選 zip → 解開 → 存本機）：載入器已經是「路徑 → Blob」的查表，存放層也有了，缺的是匯入介面與沒有 `profile.json` 時的預設對應。
+  注意：引擎現在只認模型同資料夾的 `profile.json`；匯入的模型要把它自己的設定檔放在同一處（或由匯入流程產生一份）。
+
+- 開發資訊（每秒幾格、核心版本）在 `localStorage['warmth.dev']='1'` 時顯示。
+
+**測試**：`node tools/live2d/l2d-emotion.test.js`（87 項：含她原文的簡體動作、否定句、白飯降權、嘴硬）、`node tools/live2d/yw-stage-drivers.test.js`（55 項）。
+
+
+## 2026-12 新增（平行漫遊 WANDER）
+
+3D 微縮城市＋角色自主旅行的觀察箱：選一到四位角色出發，他們自己醒來、吃早餐、分頭逛、在集合點會合、拍照、買東西、回民宿；玩家看地圖、看時間線，也可以指定某個人去某個地方、幫忙點餐、自己拿相機拍照。主畫面第三頁的「平行漫遊」。
+
+**檔案**
+- `Wander.html`＋`wander.js`（介面與主迴圈）／`wander.css`。
+- `wander-data.js`（`window.WanderData`：配色、四季、城市資料——格線街道、分區、地標、65 個地點、地鐵與渡口、上海 16 區名冊 `admin`、世界城市清單、太陽位置）。
+- `wander-city.js`（`window.WanderCity.build(def, { season, detail })`：把城市資料長成一整塊網格＋可以走的路網（A*、地鐵、輪渡）＋高度圖。不依賴 three，node 也能跑。`detail`＝細節量 0／0.5／1，只影響外觀，路網與地點完全一樣）。
+- `wander-sim.js`（`window.WanderSim`：旅行模擬。需求 × 性格 × 天氣 × 距離的決策 → 一天的集合點 → 資料化的動作腳本 → 事件。存檔是純 JSON，載回去結果一致）。
+- `wander-text.js`（`window.WanderText`：事件句子模板、菜單、商品、口吻。只有事情真的發生了才挑一句來寫）。
+- `wander-3d.js`（ES module，`window.Wander3D.mount(el, city, { onTap, onFree, onFrame })`，建在 `w3d.js` 上：城市材質（立面細節、夜燈、路面標線、濕與雪都在 shader 裡）、天空、水面、車與行人、船、鐘、摩天輪、樂園煙火、雨雪、軌跡、三種鏡頭、拍照、後製 `V.fx`）。
+- 測試：`node tools/wander-test/run.js [天數=3] [種子=7] [-v]`（路網連通、不瞬移、錢不為負、事件依時間排序、存檔載回一致）。另一支 `node tools/wander-test/qa.js` 查穿模（見下面第三輪）。
+
+**城市與時間**
+- 目前只有上海，而且是**壓縮還原的中心城區**：外灘、南京東路、人民廣場、老城廂（豫園）、新天地、田子坊、武康路、陸家嘴、世紀公園一角。企劃的 16 區名冊在 `WanderData.cities.shanghai.admin`，沒建的區介面上標「製作中」。
+- 新的旅行從「現實的上海時間（UTC+8）」開始：白天打開會先把今天早上到現在算完；深夜到清晨打開則從第一個人醒來開始。之後照倍速走（1×／4×／10×／60×／360×，預設 4×），不是持續對時。
+- 日夜、天空、霧、窗燈、路燈都跟著太陽高度連續變化（緯度與日期算出日出日落）；天氣每三小時一格、格間內插，旅人會照天氣反應（撐傘、躲雨）。設定裡可以指定天氣。
+
+**場景細節與算圖（12/03 第二輪）**
+- **立面是 shader 畫的，不加三角形**：`wander-3d.js` 的 `FRAG_COLOR` 依材質編號（`wander-city.js` 的 `ST`）畫出住宅（陽台、窗框窗櫺、窗簾、冷氣機）、辦公樓帶窗、玻璃幕牆（分格、菲涅耳天空反射、太陽反光）、外灘石造樓（壁柱、腰線、拱窗）、店面（櫥窗、招牌、雨棚）、里弄（磚縫、紅磚腰線、石庫門）、石牆（城堡）、瓦屋頂、平屋頂分格、人行道地磚、柏油顆粒、草地斑駁；遠看自動淡出，不會閃。
+- **幾何細節跟著 3D 畫質走**：`wander.js` 先載入 3D 引擎拿到等級，再用 `detail`＝高 1／中 0.5／低 0 搭城市（約 97 萬／78 萬／58 萬個頂點）。差在女兒牆內側、屋頂設備、老虎窗、路邊的車、候車亭、共享單車、紅綠燈、燈頭、雉堞這些；裝飾用自己的亂數，所以三種等級的路網、地點、存檔完全相同。在選單換了等級會存檔後重新搭一次。
+- **雲雀樂園**（`ZG.themepark`，原創的童話樂園）：北門→商店街→圓環→石橋→湖心島上的雲雀堡（城牆、角塔、門樓、大廳、圓形主堡、鐘塔），兩側是旋轉木馬、熱氣球塔、樹籬迷宮、童話小鎮、咖啡杯、小雲霄飛車、飛椅，湖東北岸是摩天輪。**`pos`／`spots`／`gates` 與摩天輪的位置不能動**（導航圖與存檔靠它們）；人會走的三條線（北門→圓環、圓環往東西兩側門）上不能放東西。晚上 20:00–20:15 城堡後面放煙火（`city.show`，粒子位置全在頂點著色器裡算）。
+- **光**：太陽偏暖、天光偏冷，另有一道從太陽對面打來的冷色補光（不投影）；地標的洗牆燈照高度與朝向有明暗；入夜街道會被樓裡的光染暖。
+- **後製 `V.fx`**（對照離線算圖的收尾流程）：場景先畫到 HDR 畫布（多重取樣＋深度貼圖）→ 半解析度的環境光遮蔽與邊緣受光 → 逐級縮小做光暈與景深 → 合成（銳化、移軸景深、AO、光暈）→ 色調映射 → 霧 → 調色、暗角、抖色。開著後製時場景本身不上霧，霧改在色調映射之後照深度混（順序和 three 內建的一樣，顏色才會和沒開時一致）。等級：高畫質全開、中畫質精簡（沒有景深與銳化）、低畫質與軟體算圖不開。裝置做不出 HDR 畫布、前三張畫出來是黑的、或連續三秒多低於 22 fps 會自己退一級或關掉。拍照走同一條路（另一組畫布）。這份 three 沒有匯出 `DepthTexture`，深度貼圖是照它的樣子用 `Texture` 做的。
+- 參考：使用者給的 Blender 技能包（arjun988/blender-skills）是透過 Blender MCP 操作 Blender 的；這裡沒有 Blender，網頁上的場景也是即時算的，所以只拿它的算圖／打光／lookdev／合成清單當檢查表，用即時的做法各做一份。
+
+**穿模檢查、再細一輪、夜間煙火（12/03 第三輪）**
+- **`node tools/wander-test/qa.js`**（加 `-v` 列位置，`--mid`／`--low` 換細節量）：直接量成品，九項都要是 0——樹幹在房子裡或貼牆、樹冠頂點插進牆、路燈在房子裡、路邊小物互相重疊、小物插進房子、人行道上人走的線貼牆、那條線穿過樹幹燈桿車亭、門口／園內小徑穿過別的房子、樹或路燈站在車道上。手工擺的造型（城堡、地標）這支查不到，要看截圖。
+- **方盒跟著地圖的變形歪成平行四邊形**：地圖的彎曲不是純旋轉，東西向和南北向的街並不垂直（人民廣場、南京路一帶差到十度）。以前方盒只跟著東西向轉，南北向的牆和街夾一個角，牆角會伸進人行道甚至車道。現在 `pbox`／`pfrust` 蓋完會照局部變形（`frameAt`）剪切（`shearFrom`），外框 `boxes` 也記著剪切量。
+- **樹、路燈、路邊小物先查位置才放**：`tree()`／`plamp()` 只是登記，房子全蓋完才種（`plantTrees`）——樹幹離牆不到 1 m 就往外挪、挪不出來不種，樹冠靠牆那一側的頂點往內收（像修剪過的行道樹）；小東西用 `claim()` 登記佔位，彼此不疊。人行道的斷面從路緣往房子是：路燈 0.45、行道樹 0.7、人走的線 1.75（`edge.so`，房子靠得近的那一側會往路緣收）、牆 2.5～3。
+- **路線不穿房子**：`attach()` 接街道時會避開別的房子；街廓裡的店留一條弄堂通到街上；有圍牆或大型建築的分區（人民廣場、豫園、雲雀樂園）回傳 `hub`（人走的中心點）與 `paths`（園內小徑），裡面的門口與可以站的點接到中心點再從分區的門出去。豫園重排過：湖心亭在池子裡、九曲橋走在水面上、假山搬到大堂東邊。
+- **存檔會自己重新定位**：圖一改節點編號就全變，所以 `city.sig`（導航圖的簽名）會存進 `S.gsig`；讀檔時對不上（或是沒有簽名的舊檔），`WanderSim.load` 把每一隊重新掛到現在這張圖上。已經用發佈版存下來的 18 份存檔（待著、走路、搭車各種狀態）驗過：讀得進來、之後一天沒有瞬移。
+- **鏡頭**：貼近鏡頭的面用抖動慢慢消掉（`uNearFade`），不是被近平面一刀切開；街景鏡頭用 `city.solid()` 往後量，碰到房子就停在牆前（`w3d.js` 的 rig 多了一個可選的 `collide` 設定，其他 App 不受影響）。牆就在身邊時鏡頭最近到 3.2 m，這時鏡頭在牆裡、那面牆從裡面看是透明的。
+- **雲雀樂園的煙火**：每晚 20:00–20:18（下大雨停放），一輪 12 秒 18 發、五種花型加拖尾，最後三分鐘連發；炸開時城堡和湖面會被照亮（`uFwCol`）。模擬那邊有些晚上會排「去樂園看煙火」（`act: 'fireworks'`：買票→湖邊等→八點拍一張→看到快放完），在附近戶外的人有機會遠遠看見。地點卡上寫今晚幾點放、還有多久；天黑之後可以按「先看一段」（`V.fireworks(秒數)`）。
+- **細節**：雲雀堡的門洞是真的圓拱加吊閘、大廳屋頂有老虎窗、牆外有扶壁；商店街有條紋遮陽棚和橫過街心的三角彩旗；路燈換成細桿加底座、上寬下窄的燈箱；城市博物館有立面和朝廣場的門廊。
+
+**多城市與北京（12/03 第四輪）**
+- **城市是一筆資料**：`wander-data.js` 的 `cities`（現在有 `shanghai`、`beijing`）。除了街道格線、分區、地點，每座城市自己帶：`plan`（傍晚去哪看風景、雨天備案、夜遊清單、報時的鐘）、`climate`（各季氣溫與天氣機率）、`home`（俯瞰全城的鏡頭）、`meet`／`note`（介面上的說明）、`freeze`（冬天湖面結冰）、可有可無的 `ferry`／`cruisePath`／`banks`／`water`。沒有輪渡、沒有河的城市，模擬和 3D 都不會假設渡口或船存在。
+- **文字**：`wander-text.js` 的 `CITY[城市 id]` 只寫跟上海不一樣的句子、菜單、商品，`WanderText.forCity(id)` 回傳合併後、介面相同的文字庫（模擬和介面都用它）。
+- **存檔與換城市**：目前城市記在 `warmth.wander.city`；上海沿用 `warmth.wander.v1`，其他城市是 `warmth.wander.v1.<id>`，每座城市是各自獨立的一趟旅行。`warmth.wander.crew` 記上一趟的旅伴，換到沒去過的城市時同一群人一起去（不再跳選人）。換城市＝存檔、改 key、重新載入這一頁。
+- **區域地圖**：選單「世界 → 中國」。底圖只有海岸線和四條大河（`WORLD[區域].map`，手描的簡化折線，不畫任何界線），城市照經緯度落點；建好的可以點，其餘標「製作中」。
+- **北京**：壓縮還原二環以內加東邊的國貿。中軸線由北到南——鐘樓、鼓樓、景山（五峰五亭，山是照高度函式鋪的草坡，人沿之字形小路走上去）、故宮（筒子河、城牆、四座角樓、午門的凹字形城台、內金水河、三層台基上的三大殿、後三宮、御花園、兩側一格一格的宮院）、天安門與金水橋、廣場（紀念碑、紀念堂、大會堂、博物館、正陽門）、箭樓與五牌樓、前門大街；西邊什剎海（前海、後海、銀錠橋）與北海（瓊華島白塔、五龍亭）、湖心大劇院；東邊南鑼鼓巷、王府井、雍和宮、北京站（鐘面會走、整點報時）；東南天壇（祈年殿、皇穹宇、圜丘、柏樹林）；最東邊中國尊、央視大樓、國貿。街廓用新的 `G.hutong`（一排排四合院：正房、倒座、廂房、紅門、院裡一棵樹）。冬天湖面是冰。
+- **新的造型元件**（`wander-city.js`，只有北京的分區會叫）：`croof`（中式殿頂：庑殿／歇山／攢尖，簷口出挑、下緩上陡）、`phall`（台基＋殿身＋殿頂，可重簷）、`ppav`（亭）、`pwall`（紅牆＋瓦頂牆帽）、`pgate`（城台、門洞、城樓；人從門洞底下走）、`ptower`（角樓）、`phill`／`htree`（山丘與坡上的樹，`ELEV` 讓 `groundY` 回傳坡面高度）、`pcomp`（宮院）、`pskew`（斜塔）。shader 多四種牆面：胡同灰磚（19）、殿身的紅柱槅扇與簷下彩畫（20）、紅牆（21）、漢白玉台基的欄板（22）。
+- **測試**：`node tools/wander-test/run.js 3 7 --city=beijing`、`node tools/wander-test/qa.js --city=beijing [--mid|--low]`。改動前後上海的網格、路網簽名、模擬事件逐位元相同（搬設定時用指紋比對過）。
+- **北京沒做的**：端門、太廟後殿、中南海、頤和園與長城；故宮只能沿中軸線西側那條參觀路線走（東西華門不開）；殿宇是外觀，沒有室內；天安門城樓上沒有畫像、廣場旗桿上沒有旗（不放真人肖像與標誌）。
+
+**資料**
+- 後端只讀 `GET /api/characters`（`kind !== 'npc'` 的可以當旅伴；超過四位先選）。不寫角色記憶、不改角色資料、不呼叫 AI——句子全部來自 `wander-text.js` 的模板。
+- `data.familyLock` 的角色在背包頁標「家人」。整套文字只有同行、吃飯、拍照這類日常，沒有戀愛或親密內容。
+- localStorage：`warmth.wander.city`（目前在哪座城市）、`warmth.wander.v1.<城市 id>`（上海以外各城市的旅行）、`warmth.wander.crew`（上一趟的旅伴）、`warmth.wander.v1`（上海：整趟旅行＋介面設定＋`at`＝模擬最後一次在走的時刻，回來時從那一刻補算，最多三天）、`warmth.wander.shots`（玩家自己拍的照片，最多 10 張 JPEG）、`warmth.wander.fx`（後製：`on`／`lite`／`off`，沒有＝自動）、`warmth.wander.fxcap`（自動模式下因為太慢被降到的等級）。
+- 相簿裡旅人的照片不是存圖：存的是「站在哪、朝哪裡、當時的天光」，打開相簿時由 3D 重拍。餐點沒有模型，只給字卡。
+
+**還沒做（介面上標「製作中」或沒有入口，不是壞掉）**
+地球儀／區域層級、上海其餘 13 區與其他城市、可以走進去的室內與建築剖面、公車／計程車／磁浮／機場、環境音、AI 寫的日記、紀念品擺進 3D 房間、平行世界存檔、與現實天氣同步、多語系（目前只有繁體中文）。
+

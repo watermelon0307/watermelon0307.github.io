@@ -3,7 +3,8 @@
      上傳時縮成 320px（GIF 1.5MB 以內保留動畫）
    - 角色會用：上傳的表情包＋內建表情包都放進角色的表情包庫（共用給所有角色），TA 聊天時看語意挑一張丟給你
    - 整理：改名字、寫「什麼時候用」、讓某張 TA 不用、刪除；沒名字的可以讓 AI 看圖幫忙取名
-   - 讀圖上的字（OCR，ocr.js）：設定了 Google 金鑰的話，上傳完自動讀；讀到的字當名字，角色就知道每張在說什麼
+   - 讀圖上的字（OCR，ocr.js）：讀字設定是「需要時」或「每張都讀」、而且有後端或金鑰的話，上傳完自動讀；讀到的字當名字，角色就知道每張在說什麼
+   - 上傳前用最上層的 os/see.js（WarmthSee.prep）轉檔：保留透明、拿掉 EXIF、認得 HEIC（解不開時講真話）
    - 角色多常主動丟表情包：不丟／很少／剛好／常常（後端 stickers_freq）
    需要 adapters.js 的真資料（inst.__live）。 */
 (function () {
@@ -168,7 +169,29 @@
       document.body.appendChild(inp);
       inp.click();
     }
+    function seeLib() {
+      var T = window;
+      try { if (window.top && window.top.document) T = window.top; } catch (e) { T = window; }
+      if (T.WarmthSee) return Promise.resolve(T.WarmthSee);
+      if (T.__wsLoad) return T.__wsLoad;
+      T.__wsLoad = new Promise(function (res) {
+        try {
+          var s = T.document.createElement('script');
+          s.src = new URL('see.js', location.href).href;
+          s.onload = function () { res(T.WarmthSee || null); };
+          s.onerror = function () { T.__wsLoad = null; res(null); };
+          T.document.head.appendChild(s);
+        } catch (e) { T.__wsLoad = null; res(null); }
+      });
+      return T.__wsLoad;
+    }
     function prep(file) {
+      return seeLib().then(function (S) {
+        if (!S) return prep0(file);
+        return S.prep(file, { purpose: 'sticker' }).then(function (r) { if (!r.ok) throw new Error(r.text); return { blob: r.blob, ext: r.ext }; });
+      });
+    }
+    function prep0(file) {   // 載不到 os/see.js 時的舊做法
       if (/gif/i.test(file.type) && file.size <= 1.5 * 1024 * 1024) return Promise.resolve({ blob: file, ext: 'gif' });
       return new Promise(function (res, rej) {
         var url = URL.createObjectURL(file), im = new Image();
@@ -236,7 +259,7 @@
         return load(true);
       }).then(function () {
         inst.setState({ stkTab: 'mine', stkQ: '' });
-        if (added.length && ocrReady() && window.WarmthOCR.auto && window.WarmthOCR.auto()) {   // 自動讀字預設關   // 有後端或 Google 金鑰：直接讀圖上的字（後端剛好不能用就照平常顯示「加入了幾張」）
+        if (added.length && ocrReady()) {   // 讀字設定是「需要時」或「每張都讀」、而且有後端或金鑰：直接讀圖上的字（預設只在按的時候讀，不會走到這裡；後端剛好不能用就照平常顯示「加入了幾張」）
           close(ov.el, function () { ocrMany(added.slice(), function (res) { if (res && res.soft) addedSheet(progress('加入表情包', '')); }, true); });
           return;
         }
@@ -247,7 +270,7 @@
         ov.finish(
           '加入了 ' + added.length + ' 張' + (fail.length ? '，' + fail.length + ' 張沒成功' : ''),
           (fail.length ? '<p class="sp-fail">' + fail.slice(0, 4).map(esc).join('<br>') + (fail.length > 4 ? '<br>…' : '') + '</p>' : '') +
-          '<p class="xp-note">已經存在這台裝置，角色聊天時也會挑來用。' + (unnamed.length ? '有 ' + unnamed.length + ' 張還沒有名字：可以讀圖上的字當名字（「AI 與語音 → 圖片文字辨識」架好後端最準），或讓 AI 看圖幫忙取名（會用到一點 AI 額度）。' : '') + '</p>',
+          '<p class="xp-note">已經存在這台裝置，角色聊天時也會挑來用。' + (unnamed.length ? '有 ' + unnamed.length + ' 張還沒有名字：可以讀圖上的字當名字（「AI 服務 → 圖片文字辨識」架好後端最準），或讓 AI 看圖幫忙取名（會用到一點 AI 額度）。' : '') + '</p>',
           unnamed.length ? [['ocr', '讀圖上的字', function () { ocrMany(unnamed); }], ['命名', '讓 AI 幫忙命名', function () { autoName(unnamed); }], ['ok', '好']] : [['ok', '好']]
         );
         inst.setState({ stkTab: 'mine', stkQ: '' });
@@ -258,7 +281,7 @@
     var OCR_MAP = 'warmth.stk.ocr';
     function ocrMap() { return lsGet(OCR_MAP, {}) || {}; }
     function ocrOf(id) { var m = ocrMap(), v = m[id]; return typeof v === 'string' ? v : ''; }
-    function ocrReady() { return !!(window.WarmthOCR && window.WarmthOCR.ready()); }
+    function ocrReady() { return !!(window.WarmthOCR && window.WarmthOCR.ready('sticker')); }
     function ocrLib() { return window.WarmthOCR ? Promise.resolve(window.WarmthOCR) : (W.loadScript ? W.loadScript('ocr.js') : Promise.resolve(false)).then(function () { return window.WarmthOCR || null; }); }
     function clip(t, n) { return Array.from(String(t || '')).slice(0, n).join(''); }
     // 讀一張：讀到字就拿來當名字（原本是「表情N」的話），用途空著就寫「圖上寫著…」
@@ -287,7 +310,7 @@
       if (!list.length) { if (then) then({ read: 0, none: 0, err: '' }); return; }
       ocrLib().then(function (O) {
         if (!O) { flash('文字辨識沒有載入'); return; }
-        var local = !O.ready();
+        var local = !(O.engineReady ? O.engineReady() : O.ready());
         var ov = progress(local ? '讀圖上的字（第一次要下載辨識資料）' : '讀圖上的字', '0 / ' + list.length), got = 0, none = 0, ren = 0, err = '', code = '';
         var step = function (i) {
           if (i >= list.length || err) return Promise.resolve();

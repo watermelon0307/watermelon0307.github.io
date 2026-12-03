@@ -14,7 +14,9 @@
   <div class="sp-stage" id="spstage" aria-label="3D 房間：單指旋轉、雙指縮放與平移，點家具互動"></div>
 
   <!-- 開場銜接：主題夜色蓋住第一幀，房間甦醒時淡出 -->
-  <div class="sp-veil" id="spveil" aria-hidden="true"><i class="sp-veil-glow"></i><p class="sp-veil-cap" id="spcap">房間準備中</p></div>
+  <div class="sp-veil" id="spveil" role="progressbar" aria-label="房間準備中"><i class="sp-veil-glow"></i>
+    <svg class="sp-veil-ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="bg" cx="60" cy="60" r="54"/><circle class="fg" id="spring" cx="60" cy="60" r="54"/></svg>
+    <p class="sp-veil-cap" id="spcap">房間準備中</p><p class="sp-veil-sub" id="spsub"></p></div>
 
   <header class="sp-top" id="sptop">
     <button class="sp-ic" id="spback" aria-label="返回桌面" data-act="back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -33,6 +35,7 @@
   <div class="sp-hint" id="sphint" aria-live="polite"></div>
 
   <nav class="sp-dock" id="spdock" aria-label="房間工具">
+    <button data-act="floors" id="spfloors" aria-label="整棟剖面與樓層" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 3.6 20.4 8 12 12.4 3.6 8z"/><path d="M3.6 12 12 16.4 20.4 12" opacity=".75"/><path d="M3.6 16 12 20.4 20.4 16" opacity=".5"/></svg></button>
     <button data-act="time" id="sptime" aria-label="切換日夜" aria-pressed="false"><svg viewBox="0 0 24 24" id="sptimeic"></svg></button>
     <button data-act="roof" id="sproof" aria-label="顯示透明屋頂" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3.5 12 12 4.5 20.5 12M6 10.5V19h12v-8.5"/><path d="M9.5 19v-4.5h5V19" opacity=".55"/></svg></button>
     <button data-act="deco" id="spdeco" aria-label="自由裝修" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 18.5V11a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7.5M3.5 18.5h17M7 9V7.5A1.5 1.5 0 0 1 8.5 6h7A1.5 1.5 0 0 1 17 7.5V9M8 18.5v1.5M16 18.5v1.5"/></svg></button>

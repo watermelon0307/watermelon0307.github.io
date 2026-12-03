@@ -1,0 +1,13 @@
+# 自己的主機：docker compose up -d --build
+# 前面要再放一層 HTTPS（Caddy、Nginx 或 Cloudflare Tunnel）：網站是 https，瀏覽器不會去連 http 的 API。
+services:
+  ncm-api:
+    build: .
+    container_name: warmth-ncm-api
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8787:10000"   # 只開給本機的反向代理
+    environment:
+      NCM_ALLOW_ORIGINS: "https://watermelon0307.github.io"
+      # 可不填。填了＝所有訪客都用你的帳號取播放地址（有被風控的風險）；用主機上的 .env 給值，不要寫在這個檔案裡
+      MUSIC_U: "${MUSIC_U:-}"

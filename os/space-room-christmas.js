@@ -82,7 +82,7 @@ const CFG = {
   },
   canon: {},
   names: { sofa: '木框絨布沙發', coffee: '圓茶几', chair: '木條轉椅', desk: '電腦', wardrobe: '松木衣櫃', cabinet: '展示櫃', tv: '壁爐', kitchen: '熱可可廚房', vanity: '梳妝台', vstool: '圓凳', easel: '畫架', mailbox: '郵筒', toybox: '禮物盒', petbed: '寵物小木屋', cstool: '雪球底座', radio: '聖誕收音機', crystal: '玻璃雪球' },
-  tips: { tv: '壁爐的火在跳動，上面的電視可以一起看影音。長按可以添柴。', kitchen: '鍋子掀開，熱可可冒出香氣。', crystal: '點一下搖晃雪球，雪花慢慢落下。', radio: '點一下開關聖誕音樂；長按可以換下一首。', toybox: '緞帶蓋子掀開，小東西彈出來。ASMR 解壓準備中。', petbed: '小木屋的屋頂掀開，寵物探出頭。' },
+  tips: { tv: '壁爐的火在跳動，上面的電視可以一起看影音。長按可以添柴。', kitchen: '鍋子掀開，熱可可冒出香氣。', crystal: '點一下搖晃雪球，雪花慢慢落下。', radio: '點一下打開一起聽；長按可以開關聖誕音樂、換下一首。', toybox: '緞帶蓋子掀開，小東西彈出來、落地晃一晃。打開刺繡物語（療癒 ASMR）。', petbed: '小木屋的屋頂掀開，寵物探出頭。' },
   // 格局（山屋）：聖誕樹在右前角、禮物堆在樹旁；熱可可廚房貼著右牆、靠近壁爐；梳妝台換到左牆窗邊，電腦桌在門的另一側
   home: { coffee: { x: 0.2, z: -0.5 }, cstool: { x: -0.2, z: 1.0 }, toybox: { x: -1.5, z: 2.3, ry: 0.1 }, petbed: { x: -0.25, z: 2.0, ry: 0.2 }, easel: { x: -1.95, z: 0.55, ry: 0.4 },
     kitchen: { x: 3.2, z: -0.85, ry: -PI / 2 }, vanity: { x: -3.38, z: -1.4 }, vstool: { x: -2.62, z: -1.4 }, desk: { x: -3.3, z: 2.13 }, chair: { x: -2.42, z: 2.13 } },
@@ -172,7 +172,7 @@ const CFG = {
     const markLeaves = () => { leafMats.clear(); tmdl.traverse((o) => { if (!o.isMesh || !o.material || !o.material.emissive || !/^(pine|felt_green)/.test(o.userData.mn || '')) return; if (!o.material.userData.treeLeaf) { o.material = o.material.clone(); o.material.userData.treeLeaf = true; o.material.userData.w3dKeep = true; } o.material.emissive.set('#1f5c36'); leafMats.add(o.material); }); };
     markLeaves();
     const garland = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(lpos.map((p) => p.clone().multiplyScalar(0.98))), 160, 0.016, 5, false), W3D.mat.gold({ color: '#e8b85a' })); garland.visible = false; garland.userData.noPick = true; tmdl.add(garland);
-    const star = node(treeF, 'SM_Tree_star'); let stage3 = rs.tree == null ? 3 : rs.tree, shown = [0, 0, 0];
+    const star = node(treeF, 'SM_Tree_star'); let stage3 = rs.tree == null ? 2 : rs.tree, shown = [0, 0, 0];   // 預設掛好球與燈串，第一次點是「掛上緞帶與星星、完成」，不是收掉
     function paintTree(k, quiet) {
       if (k >= 1) balls.visible = true; if (k >= 2) lightsG.visible = true; if (k >= 3) garland.visible = true;
       if (quiet) { ballK.fill(k >= 1 ? 1 : 0); lightsG.visible = k >= 2; garland.visible = k >= 3; balls.visible = k >= 1; }
@@ -261,10 +261,12 @@ export default {
   id: 'christmas', zh: '聖誕雪屋', en: 'CHRISTMAS CHALET', ambLabel: '雪屋環境音', ambSub: '壁爐的劈啪聲、窗外的風雪與遠方的雪橇鈴', soundSub: '靠近壁爐、收音機、窗戶時聲音會變大', audioTheme: 'christmas',
   palette: { bg: '#0a1a14', night: '#05070B', ac: '255,196,120', g1: '40,70,48', g2: '8,24,16', rain: '#d8e8f4', snow: '#ffffff' },
   env: 'warm-room', exposure: 1.15, dir: 'christmas', matTable: CFG.mats, canon: CFG.canon, layoutV: 2,
+  levels: () => import('./space-lv-christmas.js'),     // 星空閣樓、禮物倉庫、雪地庭院（第三輪）
+  house: { sky: { day: ['#8cb8e2', '#d4e4f2', '#eef3f8'], night: ['#0a1430', '#16244a', '#060b1a'] }, fillSky: '#e6eeff', fillGround: '#8a96a8', bg: '#c4d8ec', bgN: '#060b1a', fog: '#c4d8ec', fogN: '#0a1226', mote: '#ffffff', az: -28, pol: 62 },
   shake: { say: '搖落了幾顆雪球', make: (W, T) => new T.Mesh(new T.SphereGeometry(0.07, 16, 12), W.mat.ceramic({ color: '#fbfdff' })) },
   camera: {
     fov: 44, minDist: 6.5, maxDist: 40, homeDist: 27,
-    view: { az: -30, pol: 55 }, fit: { width: 0.84 },   // 預設視角：從左前看，石砌壁爐在正中、聖誕樹在右前
+    view: { az: -34, pol: 50 }, fit: { width: 1.0, cy: -0.02 },   // 預設視角：從左前看，石砌壁爐在正中、聖誕樹在右前
     home: { pos: [10.5, 21, 15.2], look: [0, 0.8, -0.2], fov: 44 },
     deco: { pos: [4.5, 23.4, 18.1], look: [0.1, 0.2, 4.2] },
     bounds: { min: [-4, 0, -3.6], max: [4, 2.6, 3.6] },

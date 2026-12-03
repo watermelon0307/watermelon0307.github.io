@@ -129,9 +129,22 @@
     { id: "notify", key: "通知", name: "提醒通知", cat: "notify", perm: "operate", params: { text: { type: "string", max: 80 } }, web: true, native: false },
     { id: "lockPhone", key: "鎖機", name: "鎖手機", cat: "lock", perm: "lock", params: { minutes: { type: "number", min: 1, max: 120 }, cond: { type: "string", max: 30 }, note: { type: "string", max: 80 } }, web: true, native: false },
     { id: "unlockPhone", key: "解鎖", name: "解鎖手機", cat: "lock", perm: "lock", params: {}, web: true, native: false },
+    // 打開她手機上真的 App（抖音、小紅書…）：一律跳卡片讓她自己按「打開」（iPhone 要在她點的那一下裡開），經過 YWDevice（「幫妳打開別的 App」開關）
+    { id: "openRealApp", key: "開啟", name: "打開手機上的 App", cat: "open", perm: "operate", params: { app: { type: "realapp" } }, web: true, native: true },
   ];
   const BY_KEY = new Map(ACTIONS.map((a) => [a.key, a]));
   const BY_ID = new Map(ACTIONS.map((a) => [a.id, a]));
+  /* 她手機上真的 App（YWDevice 的對照表）：名字或代號都認得 */
+  const dev = () => window.YWDevice || null;
+  const REAL_TOP = ["douyin", "xhs", "bilibili", "youtube", "tiktok", "instagram", "threads", "weibo", "netflix", "spotify", "netease", "line"];
+  function realApp(v) {
+    const D = dev(), k = String(v || "").trim().toLowerCase();
+    if (!D || !k) return null;
+    const list = D.apps.catalog || [];
+    return list.find((x) => x.id === k || String(x.name).toLowerCase() === k) || list.find((x) => String(x.name).toLowerCase().replace(/\s+/g, "") === k.replace(/\s+/g, "")) || null;
+  }
+  const realAppsOn = () => { try { const D = dev(); return !!(D && D.privacy.enabled("apps.open")); } catch { return false; } };
+  const realAppNames = () => { const D = dev(); const list = D ? D.apps.catalog : []; return REAL_TOP.map((id) => list.find((x) => x.id === id)).filter(Boolean).map((x) => x.name); };
 
   /** 解析 [[手機 鬧鐘=07:30 備註=起床]] → { action, params, raw }；不是手機標記回 null */
   const MARK_RE = /\[\[\s*手機\s+([^\]]*?)\s*\]\]/g;
@@ -158,10 +171,11 @@
   }
   function toCall(m) {
     const first = m.kv[0] || ["", ""], rest = Object.fromEntries(m.kv.slice(1));
-    const a = BY_KEY.get(first[0]);
+    let a = BY_KEY.get(first[0]);
+    if (a && a.id === "openApp" && !APPS[first[1]] && realApp(first[1])) a = BY_ID.get("openRealApp");
     if (!a) return { raw: m.raw, action: null, key: first[0], params: {} };
     const v = first[1], p = {};
-    if (a.id === "openApp") p.app = v;
+    if (a.id === "openApp" || a.id === "openRealApp") p.app = v;
     else if (a.id === "addNote") p.text = v;
     else if (a.id === "setAlarm") { p.time = v; p.label = rest["備註"] || rest["標籤"] || ""; }
     else if (a.id === "setTimer") { p.minutes = v; p.label = rest["備註"] || ""; }
@@ -182,6 +196,7 @@
       else if (sc.type === "number") { v = Math.round(Number(String(v || "").replace(/[^\d.]/g, ""))); if (!(v >= sc.min)) return { error: "時間不對" }; v = Math.min(v, sc.max); }
       else if (sc.type === "time") { const m = String(v || "").replace("：", ":").match(/^(\d{1,2}):(\d{2})$/); if (!m || +m[1] > 23 || +m[2] > 59) return { error: "時間格式不對" }; v = p2(+m[1]) + ":" + m[2]; }
       else if (sc.type === "enum") { v = String(v || "").trim(); if (sc.of.indexOf(v) < 0) return { error: "「" + v + "」不在可以用的清單裡" }; }
+      else if (sc.type === "realapp") { const ra = realApp(v); if (!ra) return { error: "「" + String(v || "").trim() + "」不在可以打開的 App 清單裡" }; v = ra.id; }
       o[k] = v;
     }
     return { params: o };
@@ -190,6 +205,7 @@
   function describe(a, p) {
     switch (a.id) {
       case "openApp": return "打開「" + p.app + "」";
+      case "openRealApp": { const ra = realApp(p.app); return "打開「" + (ra ? ra.name : p.app) + "」"; }
       case "addNote": return "在備忘錄寫下「" + p.text + "」";
       case "setAlarm": return "設一個 " + p.time + " 的鬧鐘" + (p.label ? "（" + p.label + "）" : "");
       case "setTimer": return "開始 " + p.minutes + " 分鐘的計時" + (p.label ? "（" + p.label + "）" : "");
@@ -209,6 +225,17 @@
     run(id, p, ctx) {
       const by = ctx.by, nm = who(by).name;
       switch (id) {
+        case "openRealApp": {
+          const D = dev(), ra = realApp(p.app);
+          if (!D || !ra) return { ok: false, text: "打不開「" + p.app + "」" };
+          return D.apps.open(ra.id, { by, byName: nm }).then((r) => {
+            if (r && r.ok && r.via === "web") return { ok: true, title: "打開「" + ra.name + "」的網頁版了", text: "在新的分頁；回到這一頁，" + nm + " 還在" };
+            if (r && r.ok) return { ok: true, title: "打開「" + ra.name + "」了", text: "回來的時候，" + nm + " 還在這裡" };
+            if (r && r.code === "off") return { ok: false, title: "還沒打開這個功能", text: "到「設定 › 這台手機」打開「幫妳打開別的 App」，" + nm + " 才能幫妳開", tap: () => { const O = OS(); if (O) O.nav(new URL("os/Device.html", document.baseURI).href, {}); } };
+            const link = (r && (r.store || r.web)) || "";
+            return { ok: false, title: "沒有打開「" + ra.name + "」", text: (r && r.code === "not-opened" ? "這支手機可能沒裝，或剛剛按了取消。" : (r && r.text) || "打不開。") + (link ? "「去看看」會打開" + (r.store ? " App Store" : "網頁版") : ""), tap: link ? () => { try { window.open(link, "_blank", "noopener"); } catch { /* 略過 */ } } : null };
+          });
+        }
         case "openApp": {
           const O = OS(), pg = APPS[p.app];
           if (!O || !pg) return { ok: false, text: "打不開「" + p.app + "」" };
@@ -447,12 +474,12 @@
       }
       const a = call.action, line = describe(a, g.params);
       const doIt = () => run(a.id, g.params, { by }).then((res) => { log(a.cat === "lock" ? "lock" : "act", by, line + (res.ok ? "" : "（" + res.text + "）"), res.ok); return res; });
-      if (S.confirm === "auto" && !opts.ask) {
+      if (S.confirm === "auto" && !opts.ask && a.id !== "openRealApp") {
         doIt().then((res) => showCard({ by, result: res }));
       } else {
-        showCard({ by, ask: true, line, title: who(by).name + (a.cat === "lock" ? " 想先幫你把手機收起來" : " 想幫你"),
+        showCard({ by, ask: true, line, title: who(by).name + (a.cat === "lock" ? " 想先幫你把手機收起來" : a.id === "openRealApp" ? " 想幫妳" : " 想幫你"),
           sub: a.id === "lockPhone" ? (g.params.note ? "「" + String(g.params.note).replace(/[。！!]+$/, "") + "」　" : "") + "隨時都能緊急解鎖" : "",
-          yesText: a.id === "lockPhone" ? "好，鎖吧" : "好，麻煩你", noText: a.id === "lockPhone" ? "現在不要" : "不用了",
+          yesText: a.id === "lockPhone" ? "好，鎖吧" : a.id === "openRealApp" ? "打開" : "好，麻煩你", noText: a.id === "lockPhone" ? "現在不要" : "不用了",
           onYes: doIt, onNo: () => log("skip", by, line + "（你婉拒了）", false) });
       }
     }));
@@ -470,6 +497,7 @@
       const L = [];
       if (pm.operate) {
         if (S.cats.open) L.push("打開 App：[[手機 打開=音樂]]（可以打開：" + Object.keys(APPS).filter((k) => k !== "備忘" && k !== "鬧鐘").join("、") + "）");
+        if (S.cats.open && realAppsOn()) L.push("幫對方打開他手機上真的 App（會跳出一個按鈕，對方自己按才打開；只在對方想去、或你們聊到要一起看時用）：[[手機 開啟=抖音]]（可以開：" + realAppNames().join("、") + "）");
         if (S.cats.note) L.push("在備忘錄寫一條：[[手機 備忘=明天記得帶傘]]");
         if (S.cats.alarm) { L.push("設鬧鐘：[[手機 鬧鐘=07:30 備註=起床]]"); L.push("開始計時（分鐘）：[[手機 計時=15 備註=讓眼睛休息]]"); }
         if (S.cats.music) L.push("放對方歌單裡的一首歌：[[手機 放歌=歌名]]");
@@ -728,7 +756,7 @@
           `<h4>TA 與手機</h4><div class="ywp-grp">` +
           `<label class="ywp-row"><span><b>允許 TA 操作手機</b><small>開 App、寫備忘、設鬧鐘、放歌…${S.confirm === "ask" ? "每次都會先問你" : "會直接執行"}</small></span><input type="checkbox" class="ywp-sw" data-p="operate"${pm.operate ? " checked" : ""}></label>` +
           `<label class="ywp-row"><span><b>允許 TA 鎖手機</b><small>一次最多 ${S.lockMax} 分鐘、一天最多 ${S.lockPerDay} 次，永遠可以緊急解鎖</small></span><input type="checkbox" class="ywp-sw" data-p="lock"${pm.lock ? " checked" : ""}></label></div>` +
-          `<p class="ywp-note">這裡控制的是餘溫裡的手機，不會碰到你真的手機。</p>` +
+          `<p class="ywp-note">這裡控制的是餘溫裡的手機，不會碰到你真的手機。唯一的例外是「打開手機上的 App」：要你在「設定 › 這台手機」打開才會出現，而且每次都要你按「打開」。</p>` +
           `<div class="ywp-two"><button type="button" class="ywp-b ghost" data-k="ring">全部鈴聲</button><button type="button" class="ywp-b ghost" data-k="more">TA 與手機設定</button></div></div>`;
       };
       paint();

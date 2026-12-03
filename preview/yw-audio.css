@@ -12,9 +12,8 @@
 .ywa-callviz { width:min(330px,82vw); margin:14px auto 0; text-align:center; }
 .ywa-callviz canvas { width:100%; height:66px; display:block; }
 .ywa-callviz-label { font-size:10px; letter-spacing:.18em; color:#ffffff80; margin-top:-3px; }
-.ywa-sing-call { margin:12px auto 0; display:block; border:1px solid #ffffff42; border-radius:22px; background:#ffffff12; color:#fff; padding:8px 17px; font-size:13px; cursor:pointer; }
 
-/* 全螢幕音樂 / 音色中心 */
+/* 全螢幕：一起聽（播放、歌單、創作） */
 .ywm { position:fixed; inset:0; z-index:10070; background:var(--ywa-bg); color:var(--ywa-text); display:flex; flex-direction:column; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Microsoft JhengHei",sans-serif; }
 .ywm * { box-sizing:border-box; }
 .ywm-head { height:56px; flex:0 0 56px; display:flex; align-items:center; padding:0 14px; border-bottom:1px solid #ffffff0d; gap:8px; }
@@ -91,16 +90,6 @@
 .ywm-status.ok { color:#7be2a4; background:#31c27c12; }
 .ywm-status.bad { color:#ff9c9c; background:#ec414112; }
 
-/* 唱歌 */
-.ywm-sing-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; }
-.ywm-songcard { border:1px solid #ffffff16; background:linear-gradient(145deg,#ffffff0b,#ffffff03); color:#fff; border-radius:12px; padding:14px 8px; cursor:pointer; text-align:left; }
-.ywm-songcard b { display:block; font-size:14px; margin-bottom:5px; }
-.ywm-songcard small { color:#999; line-height:1.5; }
-.ywm-sing-stage { text-align:center; padding:20px 0; }
-.ywm-sing-bars { height:80px; display:flex; gap:5px; justify-content:center; align-items:center; margin:20px; }
-.ywm-sing-bars i { width:5px; height:20px; background:linear-gradient(#ff8c9f,#ec4141); border-radius:5px; animation:ywm-bar .7s ease-in-out infinite alternate; }
-@keyframes ywm-bar { to { height:75px; } }
-.ywm-sing-lyric { font-size:22px; line-height:1.8; min-height:80px; }
 
 /* 漂浮小窗 */
 .ywm-mini { position:fixed; z-index:10065; right:14px; bottom:92px; width:268px; height:68px; border-radius:36px; background:rgba(28,28,28,.94); color:#fff; box-shadow:0 8px 30px #0008,0 0 0 1px #ffffff18; backdrop-filter:blur(12px); display:flex; align-items:center; padding:7px 9px; gap:8px; touch-action:none; user-select:none; }
@@ -122,20 +111,14 @@
   .ywm-disc-wrap { width:min(61vw,240px); margin-top:4px; }
   .ywm-lyrics { height:136px; margin-top:10px; }
   .ywm-lyric-line { line-height:32px; height:32px; }
-  .ywm-sing-grid { grid-template-columns:1fr; }
   .ywm-head { padding:0 5px; }
   .ywm-head-title { font-size:14px; }
   .ywm-head-tabs button { padding:5px 9px; }
 }
 
-/* ---- 切片三：返回聊天、音色細節、通話辨識狀態 ---- */
+/* ---- 切片三：返回聊天、通話辨識狀態 ---- */
 .ywm-back{margin-left:auto;background:none;border:1px solid var(--line,#e5ddd2);border-radius:999px;padding:4px 12px;font-size:12px;color:#8a7f70;cursor:pointer}
 .ywm-back:active{background:#f3ede4}
-.ywm-chips{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 10px}
-.ywm-chip{border:1px solid #e0d6c8;background:#fbf9f5;border-radius:999px;padding:5px 12px;font-size:12px;color:#7a6f60;cursor:pointer}
-.ywm-chip.on{background:#343230;color:#f7f5f1;border-color:#343230}
-.ywm-check{flex-direction:row!important;align-items:center;gap:8px}
-.ywm-check input{width:16px;height:16px;accent-color:#b49977}
 .ywa-asr-status{min-height:18px;font-size:11.5px;color:rgba(255,255,255,.55);display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px}
 .ywa-asr-status.on{color:#7be3b0}
 .ywa-asr-status.on.speaking{color:#a8ecff}

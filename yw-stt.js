@@ -8,7 +8,17 @@
        · 噪音底自適應、停頓約 0.62 秒算一句、句子太長（12 秒以上）在換氣處自動分段
        · TA 說話時（YWSTT.playback(true)）門檻提高，喇叭的回音不會被當成你在說話
        · 太短或不像人聲的聲音不送出；辨識結果只有標點或是常見的幻聽字幕就丟掉
-   - YWSTT.record()：按住說話用，{ stop() → Promise<文字>, cancel() }
+   - YWSTT.dictate(opts)：按住說話用（聊天）。跟通話同一套斷句：邊說邊送、字一段一段出來（opts.onText(段落, 正在說='…')），
+       同時保留整段錄音；放開時 stop() 只等最後一段，任何一段辨識失敗就用整段重新辨識一次，不送出少一截的話
+       → Promise<{ parts, redo }>；失敗時 reject 的 Error 帶 code 與 parts（已經辨識出來的段落）。cancel() 直接丟掉
+   - YWSTT.record(opts)：舊的「錄完一段再辨識」，{ stop() → Promise<文字>, cancel() }（只剩拿不到 PCM 時的備援）
+   - 名字提示：每個入口都可以帶 opts.hints（陣列或回傳陣列的函式）；YWSTT.hints(角色 id, 額外的詞) 回傳一個函式，
+     第一次呼叫時向後端拿這個角色的名字庫（/api/characters/:id/asr-hints，快取 5 分鐘）。ElevenLabs 的名字提示開不開看 yw_asr_keyterms（預設見 KT_DEFAULT）
+   - opts.pri：辨識請求在 ElevenLabs 共用排隊器（後端 ywEl）的優先順序；沒給時通話中＝0、其他＝1
+   - 收音被系統打斷（來電、FaceTime、Siri、分割畫面）：收音軌 mute 時暫停斷句、丟掉正在錄的那一段（yw-asr-status error interrupted，soft）；
+     unmute 接著聽；10 秒沒恢復而且畫面在前景，就照「收音軌結束」的流程重開麥克風
+   - 耳機：拿到麥克風權限後看裝置名稱（AirPods、Buds、耳機…），裝置有變就重新判斷；戴耳機時 TA 說話也不提高門檻（沒有回音，直接開口就能打斷）。
+     YWSTT.headset 讀目前判斷；YWSTT.setHeadset(true|false|null) 手動切（null＝自動）；有變化時發 yw-headset 事件
    - 同一條麥克風串流給通話畫面的聲波用（YWSTT.stream、YWSTT.level()），不會開第二個麥克風
    - YWSTT.voice：雲端辨識正在聽的這一段聲音 { on 有沒有在說、ms 已經出聲多久、quiet 安靜了多久 }（通話用它分辨「真的在接著說」和短促雜音）
    - 繁體：雲端回簡體時轉成台灣常用的繁體字
@@ -26,7 +36,14 @@
   var HAS_PCM = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && (window.AudioContext || window.webkitAudioContext));   // 通話的雲端辨識直接讀 PCM，不需要 MediaRecorder
   var avail = null, availAt = 0;
 
+  // 名字提示（ElevenLabs keyterms）的預設值。D6c 回答前是「開，而且設定頁一行講費用與送出的內容」；那一行說明在 VO3 才加，
+  // 所以在 VO3 合併前先維持關（''）。VO3 的說明上線時把 KT_DEFAULT 改成 'on'：沒設定過的裝置會在下次載入時打開一次
+  // （只有真的套用過預設才寫 yw_asr_kt_def，所以現在維持關的裝置之後仍然會套用到）。
+  // 她在「設定 → 語音」關掉＝值是空字串，之後不會再被預設打開。
+  var KT_DEFAULT = '';
+  try { if (KT_DEFAULT && LS && !LS.getItem('yw_asr_kt_def')) { if (LS.getItem('yw_asr_keyterms') == null) LS.setItem('yw_asr_keyterms', KT_DEFAULT); LS.setItem('yw_asr_kt_def', '1'); } } catch (e) { /* 略過 */ }
   function mode() { var m = ''; try { m = LS.getItem('yw_asr_mode') || ''; } catch (e) { m = ''; } return m === 'browser' || m === 'cloud' ? m : 'auto'; }
+  function inCall() { try { var C = window.YWCall, st = C && C.state; return !!(st && st.id); } catch (e) { return false; } }
   function lang() { var v = ''; try { v = LS.getItem('yw_asr_lang') || ''; } catch (e) { v = ''; } return v || 'zh-TW'; }
   function check(force) {
     if (!force && avail && Date.now() - availAt < 60000) return Promise.resolve(avail);
@@ -145,21 +162,22 @@
       case 'audio-session':
         return { title: '麥克風暫時開不了', body: '系統的音訊模式還沒切換過來。請再按一次麥克風；還是不行的話，到「設定 → App 配樂」先把配樂關掉再試。' };
       case 'no-start':
-        return { title: '瀏覽器的語音辨識沒有回應', body: (IOS ? '請確認 iPhone「設定 → 一般 → 鍵盤 → 啟用聽寫」已開啟。' : '這個瀏覽器可能沒有提供語音辨識（例如 Firefox、Brave）。') + '可以改用打字，或在「設定 → 語音」改用雲端辨識（需要 ElevenLabs 或 OpenAI 金鑰）。' };
+        // iPhone／iPad：WebKit 的內建辨識只有 Safari 本身能用（第三方瀏覽器、加到主畫面、App 版都不行），雲端辨識是唯一到處都能用的路
+        return { title: '瀏覽器的語音辨識沒有回應', body: (IOS ? dev + ' 上只有 Safari 本身能用內建辨識（也要在系統的「鍵盤」設定打開「啟用聽寫」）。在其他 App 或主畫面開的餘溫，請到「設定 → 聲音與通話 → 聲音服務」連上 ElevenLabs 或 OpenAI改用雲端辨識，或先打字。' : '這個瀏覽器可能沒有提供語音辨識（例如 Firefox、Brave）。可以先打字，或到「設定 → 聲音與通話 → 聲音服務」連上 ElevenLabs 或 OpenAI改用雲端辨識。') };
       case 'network': case 'network-repeat':
-        return { title: '語音辨識連不上', body: '瀏覽器內建的辨識需要網路（Chrome 會送到 Google）。請檢查網路，或在「設定 → 語音」改用雲端辨識。' };
+        return { title: '聽寫連不上', body: '瀏覽器內建的聽寫需要網路（Chrome 會送到 Google）。請檢查網路，或到「設定 → 聲音與通話 → 麥克風與聽寫」改用雲端聽寫。' };
       case 'language-not-supported':
-        return { title: '不支援這個辨識語言', body: '請在「設定 → 語音」換一個辨識語言。' };
+        return { title: '不支援這個聽寫語言', body: '請到「設定 → 聲音與通話 → 麥克風與聽寫」換一個語言。' };
       case 'unsupported':
-        return { title: '這個瀏覽器不能用說的', body: '這個瀏覽器沒有內建語音辨識，先幫你切到打字。想用說的，到「設定 → AI 與語音」填 ElevenLabs 或 OpenAI 金鑰，就會改用雲端辨識。' };
+        return { title: '這個瀏覽器不能用說的', body: '這個瀏覽器沒有內建聽寫，先幫你切到打字。想用說的，到「設定 → 聲音與通話 → 聲音服務」連上 ElevenLabs 或 OpenAI，就會改用雲端聽寫。' };
       case 'cloud-key':
-        return { title: '雲端辨識的金鑰不能用', body: '辨識服務說這把金鑰無效或沒有權限。到「設定 → AI 與語音」重新貼一次金鑰；這通電話可以先用打字。' };
+        return { title: '雲端聽寫的金鑰不能用', body: '聽寫服務說這把金鑰無效或沒有權限。到「設定 → 聲音與通話 → 聲音服務」重新連接一次；這通電話可以先用打字。' };
       case 'cloud-quota':
-        return { title: '雲端辨識的額度用完了', body: '辨識服務回報額度不足或用量太密集。可以到服務商的後台看一下用量；這通電話先用打字。' };
+        return { title: '雲端聽寫的額度用完了', body: '聽寫服務回報額度不足或用量太密集。可以到服務商的後台看一下用量；這通電話先用打字。' };
       case 'cloud-fail':
-        return { title: '雲端辨識一直連不上', body: '試了幾次都沒有成功，先幫你切到打字。確認網路沒問題後，再按一次麥克風就可以繼續用說的。' };
+        return { title: '雲端聽寫一直連不上', body: '試了幾次都沒有成功，先幫你切到打字。確認網路沒問題後，再按一次麥克風就可以繼續用說的。' };
       default:
-        return { title: '語音辨識發生問題', body: '請再試一次。如果一直失敗，可以到「設定 → 語音 → 測試麥克風」檢查。' + (lastErr && lastErr.raw && Date.now() - lastErr.at < 15000 ? '（' + lastErr.raw + '）' : '') };
+        return { title: '聽寫發生問題', body: '請再試一次。如果一直失敗，可以到「設定 → 聲音與通話 → 麥克風與聽寫」測試麥克風。' + (lastErr && lastErr.raw && Date.now() - lastErr.at < 15000 ? '（' + lastErr.raw + '）' : '') };
     }
   }
   // iPhone／iPad：頁面的音訊模式（navigator.audioSession.type）如果是 playback（App 配樂為了在靜音模式出聲會這樣設），
@@ -172,14 +190,56 @@
     sessionForMic();
     return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
   }
+  // ---------- 耳機：戴耳機時沒有回音，TA 說話時不必提高門檻 ----------
+  var HEAD_RE = /AirPods|Buds|Beats|耳機|headphone|headset|bluetooth|藍牙/i, NOT_HEAD = /speaker|喇叭|揚聲器/i;
+  var headAuto = false, headMan = null;
+  try { var hv0 = LS && LS.getItem('yw_headset'); headMan = hv0 === 'on' ? true : hv0 === 'off' ? false : null; } catch (e) { headMan = null; }
+  function headset() { return headMan != null ? headMan : headAuto; }
+  function headFire() { try { document.dispatchEvent(new CustomEvent('yw-headset', { detail: { on: headset(), auto: headAuto, manual: headMan } })); } catch (e) { /* 略過 */ } }
+  function isHead(label) { label = String(label || ''); return HEAD_RE.test(label) && !NOT_HEAD.test(label); }
+  // 先看正在用的麥克風（iPhone 接上 AirPods 時收音也走 AirPods），再看預設的輸出裝置。裝置名稱要拿到麥克風權限後才讀得到；
+  // iOS 列不列得出 AirPods 的名字要實機確認，所以另外有 setHeadset() 給通話選單手動切。
+  function headCheck() {
+    var was = headset();
+    var tr = null; try { tr = stream && stream.getAudioTracks()[0]; } catch (e) { tr = null; }
+    if (tr && isHead(tr.label)) { headAuto = true; if (headset() !== was) headFire(); return Promise.resolve(headset()); }
+    var md = navigator.mediaDevices;
+    if (!md || !md.enumerateDevices) { headAuto = false; if (headset() !== was) headFire(); return Promise.resolve(headset()); }
+    return md.enumerateDevices().then(function (L) {
+      L = L || [];
+      var outs = L.filter(function (d) { return d.kind === 'audiooutput'; }), ins = L.filter(function (d) { return d.kind === 'audioinput'; });
+      var out = outs.filter(function (d) { return d.deviceId === 'default'; })[0] || (outs.length === 1 ? outs[0] : null);
+      var inp = ins.filter(function (d) { return d.deviceId === 'default'; })[0] || (ins.length === 1 ? ins[0] : null);
+      headAuto = !!((out && isHead(out.label)) || (inp && isHead(inp.label)) || (!out && outs.some(function (d) { return isHead(d.label); })));
+      if (headset() !== was) headFire();
+      return headset();
+    }, function () { return headset(); });
+  }
+  try { if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', function () { headCheck(); }); } catch (e) { /* 略過 */ }
+  function setHeadset(v) {
+    var was = headset();
+    headMan = v === true ? true : v === false ? false : null;
+    try { if (headMan == null) LS.removeItem('yw_headset'); else LS.setItem('yw_headset', headMan ? 'on' : 'off'); } catch (e) { /* 略過 */ }
+    if (headset() !== was) headFire();
+    return headset();
+  }
+
+  // 同時有兩個地方要開麥克風（例如第一次開、權限視窗還沒按，又按了一次）：共用同一個請求，不會開出兩條、留下一條關不掉的
+  var opening = null;
   function openMic() {
     users++;
     if (stream && stream.active) return Promise.resolve(stream);
+    if (!opening) opening = openNew().then(function (s) { opening = null; return s; }, function (e) { opening = null; throw e; });
+    return opening.catch(function (e) { users = Math.max(0, users - 1); throw e; });
+  }
+  function openNew() {
     return askMic().catch(function (e) {
       if (!e || e.name !== 'InvalidStateError') throw e;
       return new Promise(function (res) { setTimeout(res, 320); }).then(askMic);   // 音訊模式剛切換：等一下再試一次
     }).then(function (s) {
+      if (!users) { s.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* 略過 */ } }); return s; }   // 開好之前大家都已經不要了：直接關，不留一條亮著的麥克風
       stream = s;
+      setTimeout(headCheck, 0);
       try { Object.defineProperty(s, '__ywstt', { value: true }); } catch (e) { /* 略過 */ }
       try {
         var AC = window.AudioContext || window.webkitAudioContext;
@@ -192,7 +252,7 @@
         }
       } catch (e) { an = null; }
       return s;
-    }, function (e) { users = Math.max(0, users - 1); throw e; });
+    });
   }
   function closeMic() {
     users = Math.max(0, users - 1);
@@ -230,14 +290,21 @@
     fd.append('lang', lang());
     var pv = ''; try { pv = LS.getItem('yw_asr_provider') || ''; } catch (e) { pv = ''; }
     if (pv) fd.append('provider', pv);
-    var hints = opts && opts.hints ? opts.hints.filter(Boolean).slice(0, 12).join('|') : '';
+    // 名字提示：去掉重複與太長的，最多 24 個（後端再依 ElevenLabs 的上限截，前面的優先）
+    var hl = opts && opts.hints ? (typeof opts.hints === 'function' ? opts.hints() : opts.hints) : null, seen = {};
+    var hints = Array.isArray(hl) ? hl.map(function (x) { return String(x == null ? '' : x).replace(/[|\s]+/g, ' ').trim(); }).filter(function (x) { if (!x || x.length > 24 || seen[x]) return false; seen[x] = 1; return true; }).slice(0, 24).join('|') : '';
     if (hints) fd.append('hints', hints);
     var kt = ''; try { kt = LS.getItem('yw_asr_keyterms') || ''; } catch (e) { kt = ''; }
     if (kt === 'on') fd.append('keyterms', '1');
+    // ElevenLabs 共用排隊器的優先順序（通話 0、聊天 1、背景 2）與錄音秒數（記帳用）
+    var pri = opts && (opts.pri === 0 || opts.pri === 1 || opts.pri === 2) ? opts.pri : inCall() ? 0 : 1;
+    fd.append('pri', String(pri));
+    var secs = opts && opts.secs > 0 ? opts.secs : /wav/.test(blob.type) ? Math.max(0, (blob.size - 44) / 32000) : 0;
+    if (secs) fd.append('secs', secs.toFixed(1));
     return fetch('/api/stt', { method: 'POST', body: fd }).then(function (r) {
       return r.text().then(function (t) {
         var j = null; try { j = JSON.parse(t); } catch (e) { j = null; }
-        if (!r.ok) { var er = new Error((j && j.error) || '辨識失敗（' + r.status + '）'); er.status = r.status; throw er; }
+        if (!r.ok) { var er = new Error((j && j.error) || '聽寫失敗（' + r.status + '）'); er.status = r.status; throw er; }
         return fixText(j && j.text);
       });
     });
@@ -314,7 +381,8 @@
     return new Blob([buf], { type: 'audio/wav' });
   }
 
-  // TA 正在出聲（通話畫面告訴我們）：這段時間門檻提高，喇叭傳回來的聲音不會被當成使用者開口
+  // TA 正在出聲（通話畫面告訴我們）：這段時間門檻提高，喇叭傳回來的聲音不會被當成使用者開口。
+  // 戴耳機時沒有回音，門檻不提高（Earshot：「戴耳機時直接開口也行」）
   var playing = false, echo = 0;
   function playback(on) { playing = !!on; if (!on) echo = 0; }
 
@@ -323,28 +391,39 @@
   var FR = 320, FR_MS = 20;            // 16kHz 下每 20ms 一格
   var PRE = 20;                        // 預錄 0.4 秒
   var END_MS = 620, SPLIT_MS = 12000, SPLIT_GAP = 220, CAP_MS = 20000, TAIL = 12;
+  var KEEP_MAX = 4500;                 // 整段錄音最多留 90 秒（按住說話用）
+  var MUTE_MS = 10000;                 // 收音被系統暫停這麼久還沒恢復（而且畫面在前景）：重開麥克風
+  /* opts：status（狀態回呼，沒給就發 yw-asr-status）、hints（陣列或函式）、pri（排隊優先順序）、
+     keep（陣列：把從頭到尾的 16kHz 錄音一格一格放進去，給「整段重新辨識」用；收音被打斷時丟掉的那一段也從這裡移掉）、
+     soft（true＝按住說話用：某一段辨識失敗都只發 soft 錯誤、繼續收音，不關麥克風，放開時由 dictate 整段重新辨識；只有金鑰不能用才回報）。
+     回傳停止函式；它身上另外有 idle()（全部辨識完的 Promise）、audio()（整段錄音的 WAV）、abort()（停止而且不送最後一段） */
   function listen(onFinal, onInterim, continuous, opts) {
     opts = opts || {};
     var say = opts.status || status;
-    var stopped = false, opened = false, legacyStop = null, wd = 0;
+    var keep = Array.isArray(opts.keep) ? opts.keep : null;
+    var stopped = false, opened = false, legacyStop = null, wd = 0, ended = false, waiters = [];
     var rs = null, rsRate = 0, left = new Int16Array(0);
     var ring = [];                     // 還沒開口時只留最近 PRE＋一點的格子；開口後整句都留
     var hist = [];                     // 最近 16 格：{ loud, voiced }
     var nf = 0.004, minA = 1, minB = 1, minN = 0;
     var speaking = false, uStart = 0, uLen = 0, lastVoice = 0, voiced = 0, endAt = 0;
     var chain = Promise.resolve(), pending = 0, fails = 0, fatal = false;
+    var muted = false, muteT = 0, uKeep = 0;   // uKeep：正在說的這一段在 keep 裡從哪一格開始
 
-    function done() { if (stopped && !pending) say('ended'); }
+    function settle() { if (ended) return; ended = true; var w = waiters; waiters = []; w.forEach(function (f) { try { f(); } catch (e) { /* 略過 */ } }); }
+    function done() { if (stopped && !pending) { say('ended'); settle(); } }
     function fail(code, raw) { if (fatal) return; fatal = true; say('error', code, raw); stop(true); }
+    function hintsNow() { try { return typeof opts.hints === 'function' ? opts.hints() : opts.hints; } catch (e) { return null; } }
     function send(frames, total, voicedMs, endWall) {
       pending++;
       var blob = wavBlob(frames, total), tries = 0;
       var run = function () {
-        return transcribe(blob, { hints: typeof opts.hints === 'function' ? opts.hints() : opts.hints }).catch(function (e) {
+        return transcribe(blob, { hints: hintsNow(), pri: opts.pri, secs: total / 16000 }).catch(function (e) {
           var st = e && e.status, msg = String(e && e.message || '');
           var code = /\b40[13]\b/.test(msg) ? 'cloud-key' : /\b(402|429)\b|quota|額度|余额|餘額/i.test(msg) ? 'cloud-quota' : '';
           if (code === 'cloud-key') { e.fatal = code; throw e; }
-          if (++tries < 2 && !stopped && st !== 400) return new Promise(function (r) { setTimeout(r, code ? 900 : 450); }).then(run);   // 單次失敗：安靜地再試一次
+          // 額度不足／太密集（429）：後端的共用排隊器已經退避重試過了，這裡不再重送（計畫 §1.5）；網路或 5xx 才安靜地再試一次
+          if (code !== 'cloud-quota' && ++tries < 2 && !stopped && st !== 400) return new Promise(function (r) { setTimeout(r, code ? 900 : 450); }).then(run);   // 單次失敗：安靜地再試一次
           if (code) e.fatal = code;
           throw e;
         });
@@ -360,6 +439,7 @@
         try { console.warn('[stt]', e && e.message); } catch (er) { /* 略過 */ }
         if (onInterim) try { onInterim(''); } catch (er) { /* 略過 */ }
         if (e && e.fatal === 'cloud-key') fail('cloud-key', rawOf(e));
+        else if (opts.soft) say('error', e && e.fatal ? e.fatal : 'network', rawOf(e), true);   // 按住說話：繼續收音，放開時整段重新辨識
         else if (++fails >= 3) fail(e && e.fatal ? e.fatal : 'cloud-fail', rawOf(e));
         else say('error', 'network', rawOf(e), true);   // 暫時性的：不打擾使用者
         done();
@@ -376,7 +456,7 @@
       if (!continuous) stop(true);
     }
     function frame(x) {
-      var s = 0, zc = 0, p = x[0];
+      var s = 0, zc = 0, p = x[0], pb = playing && !headset();
       for (var i = 0; i < FR; i++) { var v = x[i]; s += v * v; if ((v >= 0) !== (p >= 0)) zc++; p = v; }
       var r = Math.sqrt(s / FR) / 32768, z = zc / FR;
       if (!speaking) {
@@ -385,20 +465,21 @@
         if (++minN >= 50) { minB = minA; minA = 1; minN = 0; }
         var est = Math.max(0.0006, Math.min(minA, minB, 0.04));
         nf += (est - nf) * (est < nf ? 0.2 : 0.04);
-        if (playing) echo += (r - echo) * 0.012;   // TA 出聲時麥克風收到的平均音量（約 1.5 秒）：回音的底；調慢是為了不把使用者剛開口的聲音也算進去
+        if (pb) echo += (r - echo) * 0.012;   // TA 出聲時麥克風收到的平均音量（約 1.5 秒）：回音的底；調慢是為了不把使用者剛開口的聲音也算進去
       }
       var on = Math.max(0.011, nf * 3), off = Math.max(0.007, nf * 2);
-      if (playing) on = Math.max(on * 1.7, echo * 2.2, 0.024);
+      if (pb) on = Math.max(on * 1.7, echo * 2.2, 0.024);
       ring.push(x);
       if (!speaking) {
         var loud = r > on;
         hist.push(loud ? (z < 0.3 ? 2 : 1) : 0); if (hist.length > 16) hist.shift();
-        var win = playing ? 16 : 12, need = playing ? 11 : 7, needV = playing ? 6 : 3, c = 0, cv = 0, first = -1;
+        var win = pb ? 16 : 12, need = pb ? 11 : 7, needV = pb ? 6 : 3, c = 0, cv = 0, first = -1;
         for (var k = Math.max(0, hist.length - win); k < hist.length; k++) { if (hist[k]) { c++; if (first < 0) first = k; if (hist[k] === 2) cv++; } }
         if (c >= need && cv >= needV) {
           var back = (hist.length - first) + PRE;                  // 從第一個有聲的格子再往前留預錄
           if (ring.length > back) ring = ring.slice(ring.length - back);
           speaking = true; uStart = 0; uLen = ring.length; lastVoice = uLen - 1; voiced = c;
+          if (keep) uKeep = Math.max(0, keep.length - ring.length);
           say('speaking');
           if (onInterim) try { onInterim('…'); } catch (e) { /* 略過 */ }
         } else if (ring.length > PRE + 18) ring = ring.slice(ring.length - (PRE + 16));
@@ -412,69 +493,109 @@
       else if (len >= CAP_MS) finish('cap');
     }
     function feed(f32, rate) {
-      if (stopped) return;
+      if (stopped || muted) return;
       if (!rs || rsRate !== rate) { rs = resampler(rate); rsRate = rate; }
       var y = rs(f32), all = y;
       if (left.length) { all = new Int16Array(left.length + y.length); all.set(left, 0); all.set(y, left.length); }
       var o = 0;
-      for (; o + FR <= all.length; o += FR) { frame(all.slice(o, o + FR)); if (stopped) return; }
+      for (; o + FR <= all.length; o += FR) { var fr = all.slice(o, o + FR); if (keep && keep.length < KEEP_MAX) keep.push(fr); frame(fr); if (stopped) return; }
       left = all.slice(o);
     }
     function stop(internal) {
       if (stopped) return;
       stopped = true;
       if (live === me) live = null;
-      clearTimeout(wd);
+      clearTimeout(wd); clearTimeout(muteT);
       var i = capSubs.indexOf(feed); if (i >= 0) capSubs.splice(i, 1);
       if (legacyStop) { try { legacyStop(); } catch (e) { /* 略過 */ } legacyStop = null; return; }
       if (!internal && speaking && voiced * FR_MS >= 160) { var n = Math.min(ring.length, lastVoice + 1 + TAIL); send(ring.slice(0, n), n * FR, voiced * FR_MS, Date.now()); }
       speaking = false; ring = [];
-      try { if (track && track.removeEventListener) track.removeEventListener('ended', onTrackEnd); } catch (e) { /* 略過 */ }
+      detach();
       if (opened) { opened = false; closeMic(); }
       done();
     }
-    var reopens = 0, track = null;
-    function onTrackEnd() {
+    // ---------- 收音軌：結束就重開；被系統暫停（mute）時先等，10 秒沒恢復就重開 ----------
+    var reopens = [], track = null;   // 最近重開的時間：60 秒內超過 3 次才放棄（一通長電話裡偶爾被打斷不會累積成錯誤）
+    function detach() {
+      try { if (track && track.removeEventListener) { track.removeEventListener('ended', onTrackEnd); track.removeEventListener('mute', onMute); track.removeEventListener('unmute', onUnmute); } } catch (e) { /* 略過 */ }
+      track = null;
+    }
+    function reopen(why) {
       if (stopped || !opened) return;
-      opened = false; speaking = false; ring = []; hist = [];
+      opened = false; speaking = false; ring = []; hist = []; muted = false; clearTimeout(muteT);
       var i = capSubs.indexOf(feed); if (i >= 0) capSubs.splice(i, 1);
+      detach();
       closeMic();
-      if (++reopens > 3) { stopped = true; say('error', 'audio-capture', 'track ended'); return; }
+      var now = Date.now(); reopens = reopens.filter(function (t) { return now - t < 60000; }); reopens.push(now);
+      if (reopens.length > 3) { stopped = true; say('error', 'audio-capture', 'track ' + why); settle(); return; }
       setTimeout(start, 350);
     }
+    function onTrackEnd() { reopen('ended'); }
+    function onMute() {
+      if (stopped || !opened || muted) return;
+      muted = true;
+      var was = speaking;
+      speaking = false; ring = []; hist = []; left = new Int16Array(0); minA = minB = nf; minN = 0;   // 正在錄的那一段丟掉（來電、Siri 之前講到一半的話不送）
+      if (was) {
+        if (keep && keep.length > uKeep) keep.length = uKeep;   // 整段錄音裡也丟掉，放開時重新辨識不會又送出去
+        say('listening'); if (onInterim) try { onInterim(''); } catch (e) { /* 略過 */ }
+      }
+      say('error', 'interrupted', was ? 'track muted (dropped)' : 'track muted', true);
+      clearTimeout(muteT);
+      muteT = setTimeout(muteLong, MUTE_MS);
+    }
+    function muteLong() {
+      if (stopped || !muted) return;
+      if (document.hidden) {   // 在背景：等回到前景再看
+        var vis = function () { if (document.hidden) return; document.removeEventListener('visibilitychange', vis); if (!stopped && muted) reopen('muted'); };
+        document.addEventListener('visibilitychange', vis);
+        return;
+      }
+      reopen('muted');
+    }
+    function onUnmute() { if (!muted) return; muted = false; clearTimeout(muteT); }
     function start() {
      if (stopped) return;
      openMic().then(function (s) {
       if (stopped) { closeMic(); return; }
       opened = true;
       capSubs.push(feed);
-      try { track = s && s.getAudioTracks && s.getAudioTracks()[0]; if (track && track.addEventListener) track.addEventListener('ended', onTrackEnd, { once: true }); } catch (e) { /* 略過 */ }
-      var f0 = capFrames;
-      // 極少數情況拿不到 PCM（音訊環境沒有啟動）：再叫一次，還是沒有就改用舊的錄音方式，不讓通話停擺
-      wd = setTimeout(function () {
+      try {
+        track = s && s.getAudioTracks && s.getAudioTracks()[0];
+        if (track && track.addEventListener) { track.addEventListener('ended', onTrackEnd); track.addEventListener('mute', onMute); track.addEventListener('unmute', onUnmute); }
+      } catch (e) { /* 略過 */ }
+      var f0 = capFrames, t0 = Date.now();
+      // 極少數情況拿不到 PCM（音訊環境沒有啟動）：再叫一次，還是沒有就改用舊的錄音方式，不讓通話停擺。
+      // 收音節點還在載入（裝置很忙時 AudioWorklet 要好幾秒）就多等，最多 9 秒；音訊環境在跑、只是還沒收到就等到 6 秒。舊方式沒有預錄、被打斷的處理與整段錄音
+      var watch = function (first) {
         if (stopped || capFrames !== f0) return;
-        try { if (actx && actx.state !== 'running') actx.resume().catch(function () {}); } catch (e) { /* 略過 */ }
-        wd = setTimeout(function () {
-          if (stopped || capFrames !== f0) return;
-          var i = capSubs.indexOf(feed); if (i >= 0) capSubs.splice(i, 1);
-          opened = false; closeMic();
-          legacyStop = listenLegacy(onFinal, onInterim, continuous, say);
-        }, 1600);
-      }, 1400);
-     }, function (e) { if (!stopped) { stopped = true; say('error', errCode(e), rawOf(e)); } });
+        if (first) try { if (actx && actx.state !== 'running') actx.resume().catch(function () {}); } catch (e) { /* 略過 */ }
+        var waited = Date.now() - t0, limit = !capNode ? 9000 : actx && actx.state === 'running' ? 6000 : 3000;
+        if (first || waited < limit) { wd = setTimeout(function () { watch(false); }, first ? 1600 : 800); return; }
+        var i = capSubs.indexOf(feed); if (i >= 0) capSubs.splice(i, 1);
+        detach(); opened = false; closeMic();
+        legacyStop = listenLegacy(onFinal, onInterim, continuous, function (st, err, raw, soft) { say(st, err, raw, soft); if (st === 'ended') settle(); }, opts);
+      };
+      wd = setTimeout(function () { watch(true); }, 1400);
+     }, function (e) { if (!stopped) { stopped = true; say('error', errCode(e), rawOf(e)); settle(); } });
     }
     var me = live = { get on() { return speaking; }, get ms() { return speaking ? voiced * FR_MS : 0; }, get quiet() { return speaking ? Math.max(0, uLen - 1 - lastVoice) * FR_MS : 0; } };
     say('listening');
     start();
-    return function () { stop(false); };
+    var api = function () { stop(false); };
+    api.abort = function () { stop(true); };
+    api.idle = function () { return ended ? Promise.resolve() : new Promise(function (r) { waiters.push(r); }); };
+    api.audio = function () { return keep && keep.length ? wavBlob(keep, keep.length * FR) : null; };
+    return api;
   }
 
   // 舊的錄音方式（MediaRecorder＋計時器抽樣音量）：只在拿不到 PCM 時當備援
-  function listenLegacy(onFinal, onInterim, continuous, say) {
+  function listenLegacy(onFinal, onInterim, continuous, say, opts) {
+    opts = opts || {};
     var stopped = false, cur = null, speaking = false, voiceMs = 0, quietMs = 0, noise = 0.008, timer = 0, last = 0, pending = 0;
     function finish(rec, keep) {
       pending++;
-      rec.stop().then(transcribe).then(function (t) {
+      rec.stop().then(function (b) { var h = null; try { h = typeof opts.hints === 'function' ? opts.hints() : opts.hints; } catch (e) { h = null; } return transcribe(b, { hints: h, pri: opts.pri }); }).then(function (t) {
         pending--;
         t = cleanFinal(t);
         if (t) { try { onFinal(t); } catch (e) { /* 略過 */ } }
@@ -589,15 +710,16 @@
         try { document.dispatchEvent(new CustomEvent('yw-asr-status', { detail: { state: state, engine: kind } })); } catch (e) { /* 略過 */ }
         if (opts.onState) try { opts.onState(state, kind); } catch (e) { /* 略過 */ }
       };
-      stopFn = (kind === 'cloud' ? listen : listenBrowser)(onFinal, onInterim, continuous, { status: st, hints: opts.hints });
+      stopFn = (kind === 'cloud' ? listen : listenBrowser)(onFinal, onInterim, continuous, { status: st, hints: opts.hints, pri: opts.pri });
     }
     if (!order.length) { setTimeout(function () { report('unsupported'); }, 0); return function () {}; }
     run();
     return function () { if (stopped) return; stopped = true; try { if (stopFn) stopFn(); } catch (e) { /* 略過 */ } };
   }
 
-  // ---------- 按住說話：錄完一段再辨識 ----------
-  function record() {
+  // ---------- 舊的按住說話：錄完一段再辨識（拿不到 PCM、或外面還在用舊介面時） ----------
+  function record(opts) {
+    opts = opts || {};
     var rec = null, gone = false, ready = openMic().then(function () { if (gone) { closeMic(); return null; } rec = recorder(); status('listening'); return rec; });
     return {
       ready: ready,
@@ -605,10 +727,81 @@
       stop: function () {
         return ready.then(function (r) {
           if (!r) return '';
-          return r.stop().then(function (b) { closeMic(); status('ended'); return transcribe(b); });
+          return r.stop().then(function (b) { closeMic(); status('ended'); var h = null; try { h = typeof opts.hints === 'function' ? opts.hints() : opts.hints; } catch (e) { h = null; } return transcribe(b, { hints: h, pri: opts.pri }); });
         });
       },
       cancel: function () { gone = true; ready.then(function (r) { if (r) { r.stop(); closeMic(); status('ended'); } }, function () {}); }
+    };
+  }
+
+  // ---------- 按住說話（聊天）：跟通話同一套斷句，邊說邊出字；放開只等最後一段 ----------
+  // o：hints、pri（預設 1）、onText(段落陣列, '…'＝正在說)、onError(code)＝需要使用者處理、收音已經停了的錯誤（麥克風權限、金鑰…）。
+  // 分段辨識失敗不會走 onError：按住期間照常收音，放開時整段重新辨識（listen 的 soft 模式）
+  var RECOVER = { network: 1, interrupted: 1, 'cloud-fail': 1, 'cloud-quota': 1 };
+  function dictate(o) {
+    o = o || {};
+    var parts = [], cur = '', failed = 0, fatal = '', gone = false, kept = [], pri = o.pri === 0 || o.pri === 2 ? o.pri : 1;
+    function emit() { if (!gone && o.onText) try { o.onText(parts.slice(), cur); } catch (e) { /* 略過 */ } }
+    function hl() { try { return typeof o.hints === 'function' ? o.hints() : o.hints; } catch (e) { return null; } }
+    var st = function (state, err, raw, soft) {
+      status(state, err, raw, soft);
+      if (state !== 'error') return;
+      // 某一段沒辨識成功（network、cloud-fail、cloud-quota）：放開時用整段重新辨識。
+      // 收音被系統打斷（interrupted）不算：沒說完的那一段已經從整段錄音裡丟掉，其他段都辨識好了，不必重付一次
+      if (soft) { if (err !== 'interrupted') failed++; return; }
+      fatal = err || 'unknown';
+      if (!gone && o.onError) try { o.onError(fatal); } catch (e) { /* 略過 */ }
+    };
+    var fn = listen(function (t) { parts.push(t); cur = ''; emit(); }, function (t) { var nx = t === '…' ? '…' : ''; if (nx !== cur) { cur = nx; emit(); } }, true, { status: st, hints: o.hints, pri: pri, keep: kept, soft: true });
+    function oops(code, msg) { var er = new Error(msg || code); er.code = code; er.parts = parts.slice(); return er; }
+    return {
+      level: function () { return rms(); },
+      get parts() { return parts.slice(); },
+      stop: function () {
+        if (gone) return Promise.resolve({ parts: [], redo: false });
+        fn();
+        var late = new Promise(function (r) { setTimeout(function () { r('late'); }, 12000); });
+        return Promise.race([fn.idle(), late]).then(function (why) {
+          gone = true;
+          if (why === 'late') failed++;
+          if (!failed && !fatal) return { parts: parts.slice(), redo: false };
+          if (fatal && !RECOVER[fatal]) throw oops(fatal);
+          var wav = fn.audio();
+          if (!wav) throw oops(fatal || 'partial');
+          var limit = new Promise(function (r, j) { setTimeout(function () { j(oops('cloud-fail', '整段重新辨識逾時')); }, 20000); });
+          return Promise.race([transcribe(wav, { hints: hl(), pri: pri, secs: kept.length * FR / 16000 }), limit]).then(function (t) {
+            t = cleanFinal(t);
+            return { parts: t ? [t] : [], redo: true };
+          }, function (e) {
+            if (e && e.code && e.parts) throw e;
+            var m = String(e && e.message || '');
+            throw oops(/\b40[13]\b/.test(m) ? 'cloud-key' : /\b(402|429)\b|quota|額度/i.test(m) ? 'cloud-quota' : 'cloud-fail', m);
+          });
+        });
+      },
+      cancel: function () { if (gone) return; gone = true; try { fn.abort(); } catch (e) { /* 略過 */ } }
+    };
+  }
+
+  // ---------- 名字庫：每個入口都帶名字（角色名、她的稱呼、對話裡的專有名詞…）----------
+  var HC = {};
+  function hintsFor(id, extra) {
+    id = id ? String(id) : '';
+    if (id) {
+      var e = HC[id];
+      if (!e || (Date.now() - e.at > 300000)) {
+        var ent = HC[id] = { at: Date.now(), list: e ? e.list : [] };
+        try {
+          fetch('/api/characters/' + encodeURIComponent(id) + '/asr-hints').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+            if (j && Array.isArray(j.hints)) ent.list = j.hints.map(String); else ent.at = 0;
+          }, function () { ent.at = 0; });
+        } catch (er) { ent.at = 0; }
+      }
+    }
+    return function () {
+      var L = (id && HC[id] ? HC[id].list : []).slice(), x = null;
+      try { x = typeof extra === 'function' ? extra() : extra; } catch (er) { x = null; }
+      return Array.isArray(x) ? L.concat(x) : L;
     };
   }
 
@@ -627,10 +820,16 @@
     listen: listen,
     listenBrowser: listenBrowser,
     playback: playback,
+    get gate() { return { playback: playing, headset: headset(), raised: playing && !headset() }; },   // TA 說話時有沒有提高門檻（戴耳機就不提高）
     get engine() { return use() ? 'cloud' : (HAS_SR && mode() !== 'cloud' ? 'browser' : ((HAS_REC || HAS_PCM) && configured() && mode() !== 'browser' ? 'cloud' : '')); },
     get canListen() { return ((HAS_REC || HAS_PCM) && configured() && mode() !== 'browser') || (HAS_SR && mode() !== 'cloud'); },
     cleanFinal: cleanFinal,
     record: record,
+    dictate: dictate,
+    hints: hintsFor,
+    get headset() { return headset(); },
+    setHeadset: setHeadset,
+    checkHeadset: headCheck,
     transcribe: transcribe,
     toTW: toTW,
     hint: hint,

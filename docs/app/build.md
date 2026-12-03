@@ -5,7 +5,7 @@
 工作流程：`.github/workflows/app-build.yml`（名稱「餘溫 App 編譯」）。
 
 **什麼時候會跑**
-- 任何分支推到 GitHub 的提交，改到 `native/`、這個工作流程本身、或 App 專屬的網站檔案（`yw-native-runtime.js`、`yw-screen.js`、`yw-screen.css`、`os/screen-chat.js`）。
+- 任何分支推到 GitHub 的提交，改到 `native/`、這個工作流程本身、或 App 專屬的網站檔案（`yw-native-runtime.js`、`yw-screen.js`、`yw-screen.css`、`os/screen-chat.js`、所有 `yw-device*.js`（核心與 android／ios／iphone／web 轉接檔，App 裡都會用到）、`os/Device.html`、`os/device-page.js`、`tools/device-test/`）。
 - **網站其他檔案（`index.html`、`os/` 等）改了不會自動跑**：另一個帳號在 `main` 上常改網站，不要每次都觸發 App 編譯、也不要在原生端還沒編綠之前讓 `main` 一直收到失敗通知。要用最新的網站重新包一次 App，就手動跑。
 - 手動：GitHub 倉庫 → **Actions** → 左邊選「餘溫 App 編譯」→ 右邊 **Run workflow**（工作流程檔要先進預設分支 `main` 才會出現這顆鈕）。
 - 推 tag 不會跑。同一個分支連續推好幾次，只會留最後一次在跑（前面的自動取消）。
@@ -13,12 +13,16 @@
 **會做什麼**
 | 工作 | 機器 | 結果 |
 |---|---|---|
-| Android（release APK） | `ubuntu-24.04` | 先檢查倉庫裡的 `gradle-wrapper.jar` 是官方原檔，編出 `warmth-<編號>.apk`（release、不可偵錯、R8 縮減），確認 targetSdk 是 37、不是可偵錯版，放在這次執行的 **Artifacts**，保留 30 天 |
-| iOS（不簽章，確認編得過） | `xcode-27`（macOS＋Xcode 27） | 只檢查編得過、廣播擴充與兩份隱私清單有包進去；**沒有可安裝的檔案** |
+| Android（release APK） | `ubuntu-24.04` | 先跑「這台手機」轉接檔的測試（Node）與原生的 JUnit，檢查倉庫裡的 `gradle-wrapper.jar` 是官方原檔，編出 `warmth-<編號>.apk`（release、不可偵錯、R8 縮減），確認 targetSdk 是 37、不是可偵錯版、沒有要「看全部套件」「精確鬧鐘」權限，放在這次執行的 **Artifacts**，保留 30 天 |
+| iOS（不簽章） | `xcode-27`（macOS＋Xcode 27） | 先跑 WarmthCore 的 Swift 單元測試；檢查編得過、三個擴充（螢幕廣播、分享、小工具）、捷徑動作與四份隱私清單有包進去；再封存一份不簽章的 `warmth-ios-unsigned.ipa`（擴充各自 ad-hoc 簽上 App Group 權限），給 SideStore／AltStore 用她的 Apple ID 重簽安裝（見 [ios.md](ios.md)） |
+| 更新 android-latest／ios-latest | `ubuntu-24.04` | **只有 `main`**：上面編成功的 APK、.ipa 更新到 GitHub 的「預先發行版」。網站的 `/android/`、`/ios/` 安裝頁連到這裡，手機瀏覽器點了就下載，不用登入 GitHub。Android 的版本說明會寫這一版是「固定簽章」還是「臨時簽章」，`/android/` 頁照它說更新要不要先備份、移除舊版。只有這兩個工作有寫入權限（`contents: write`） |
+
+> 原本 `wt-app` 那條線另外有 `android.yml`、`ios.yml`：測試、權限檢查、.ipa、預先發行版這些步驟都併進 `app-build.yml`，那兩個檔拿掉了，不會兩套同時跑。
+> 沒有併進來的：用 Actions 快取保存 debug 金鑰（快取任何能跑 workflow 的人都拿得到，固定簽章請用下面的 Secrets）、TestFlight 上傳工作（等她有付費帳號再照檔尾的註解接）。
 
 公開倉庫用 GitHub 提供的標準機器不收費。
 
-**看結果**：Actions → 點那一次執行 → 綠色勾＝成功。Android 的 APK 在頁面最下面 Artifacts 區（要登入 GitHub 才能下載）。裝法見 [android.md](android.md)。
+**看結果**：Actions → 點那一次執行 → 綠色勾＝成功。APK 與 .ipa 在頁面最下面 Artifacts 區（要登入 GitHub 才能下載）；`main` 上的版本也會出現在倉庫的 Releases（`android-latest`、`ios-latest`）。裝法見 [android.md](android.md)、[ios.md](ios.md)。
 
 > 注意：倉庫是公開的，Artifacts 任何登入 GitHub 的人都下載得到。APK 裡沒有任何金鑰（網站本來就公開），這點跟網站一致。
 
@@ -99,6 +103,16 @@ gem install xcodeproj
 ruby native/scripts/ios-add-screen-sense.rb
 ```
 它會把螢幕感知的檔案、廣播擴充 target、App Group、兩份隱私清單（`PrivacyInfo.xcprivacy`）、共用 scheme 接回 Xcode 專案（可以重複跑）。Linux 也能跑。
+接著跑 `ruby native/scripts/ios-add-device.rb`：把「這台手機」的外掛、捷徑動作、分享擴充（`.share`）、小工具（`.widget`）與它們的隱私清單接回去（一樣可以重複跑）。
+
+## 測試（不用手機）
+
+```bash
+node tools/device-test/run.js                     # 「這台手機」的核心與四個轉接檔（假的 Capacitor、假的螢幕感知）
+cd native/android && ./gradlew testDebugUnitTest   # Android 原生的純邏輯（device/core）：通知暫存、使用時間、提醒
+swiftc -o /tmp/core native/ios/App/Shared/WarmthCore.swift native/ios/Tests/CoreTests/main.swift && /tmp/core   # 要 Swift（Mac）
+```
+GitHub Actions 每次都會跑這三個。
 
 ## 三、為什麼這次沒有在開發機上編 Android
 

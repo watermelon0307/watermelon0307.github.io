@@ -1,0 +1,227 @@
+/* 餘溫通話：會動的形象（window.YWCallL2D）
+   角色有 data.stage.type==='live2d'（現在是大肥魚）、電話接通之後：通話畫面換成她的半身 Live2D——
+   - 嘴：每一格讀 __ywCallMonitor（drawSource==='out' 時的 level，就是聲波那個音量）→ speakLevel；不是 TA 在出聲就 speakEnd。
+     TA 說話、「嗯」一聲、在電話裡唱歌都會對嘴；只有系統朗讀時是照節奏開合（音量本來就是估的）。
+   - 表情：TA 在想（還沒開口）是思考的樣子；每說一句用那句話換表情（emotionFromText）；唱歌開心；回到聆聽幾秒後回平常。
+   - 摸得到：點、摸頭都是引擎自己的反應與小氣泡；引擎把「剛剛摸了摸你的頭」記在 warmth.l2d.touch，
+     這通電話 TA 下一次回話（/api/calls/:id/say 的 body.touch，消毒與提示詞在後端）會提到。
+   - 同意：Live2D 的核心程式沒同意過就不下載，先放她的靜態圖；名字下方一顆小膠囊「讓她動起來」，點了才跳出同一張同意說明（沒同意也會掛上，所以不用 canUse）。
+   - 失敗（裝置畫不動、連不上官方、被系統收走）：安靜地留靜態圖，不在通話中跳提示。
+   - 引擎 os/l2d.js 第一次需要時才載入，掛在最上層的通話畫面裡（通話畫面就在最上層）；掛斷、離開就 destroy，模型與 WebGL 都放掉。
+   - 關掉：localStorage yw_call_l2d="off"（照舊用圓頭像）。
+   給 yw-call-monitor.js：YWCallL2D.touch(角色 id, keep) → 這一輪要帶的觸碰情境（三分鐘內；keep＝這句可能還沒說完，先不清，TA 真的開口回話才清）。
+   除錯：YWCallL2D.state、YWCallL2D.handle。 */
+(() => {
+  "use strict";
+  if (window.YWCallL2D) return;
+  const $ = (s, el = document) => el.querySelector(s);
+  const lsGet = (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } };
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const SITE = new URL(".", (document.currentScript && document.currentScript.src) || location.href).href;
+  const TOUCH_KEY = "warmth.l2d.touch", FRESH_MS = 180000;
+  const STAGES = {};                 // 角色 id → { stage, name } | null（null＝確定沒有 Live2D）
+  let l2dP = null;
+  const S = { gen: 0, call: null, id: "", charId: "", name: "", host: null, h: null, chip: null, ov: null, raf: 0, n: 0, speaking: false, phase: "", lastLine: "", idleT: 0, want: false, declined: false, keep: "", keepT: 0 };
+
+  // ---------- 觸碰情境（格式跟 os/l2d.js 的 pushTouchContext 一樣） ----------
+  function readTouch() { try { return JSON.parse(localStorage.getItem(TOUCH_KEY) || "{}") || {}; } catch { return {}; } }
+  function clearTouch(id) { try { const all = readTouch(); if (all[id]) { delete all[id]; localStorage.setItem(TOUCH_KEY, JSON.stringify(all)); } } catch { /* 略過 */ } }
+  function touch(id, keep) {
+    if (!id) return "";
+    const cur = readTouch()[id];
+    const t = cur && cur.text && Date.now() - (Number(cur.at) || 0) < FRESH_MS ? String(cur.text).slice(0, 60) : "";
+    if (!t) { if (cur) clearTouch(id); return ""; }
+    clearInterval(S.keepT); S.keep = "";
+    if (!keep) { clearTouch(id); return t; }
+    // 可能只是半句：模型回 [[wait]] 的話下一截還要帶著；TA 真的開口（或電話掛了、一分鐘了）才清
+    S.keep = id; const t0 = Date.now();
+    S.keepT = setInterval(() => {
+      const st = window.YWCall && window.YWCall.state;
+      if (!st || !st.id || st.phase === "speak" || st.phase === "sing" || Date.now() - t0 > 60000) { clearInterval(S.keepT); if (S.keep) clearTouch(S.keep); S.keep = ""; }
+    }, 400);
+    return t;
+  }
+
+  // ---------- 載入 ----------
+  function loadL2D() {
+    if (window.YWLive2D) return Promise.resolve(true);
+    if (l2dP) return l2dP;
+    if (!$("link[data-ycl-css]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = SITE + "os/l2d.css"; l.dataset.yclCss = "1"; document.head.appendChild(l); }
+    l2dP = new Promise((res) => {
+      const s = document.createElement("script"); s.src = SITE + "os/l2d.js";
+      s.onload = () => res(!!window.YWLive2D); s.onerror = () => { l2dP = null; res(false); };
+      document.head.appendChild(s);
+    });
+    return l2dP;
+  }
+  function stageOf(id) {
+    if (STAGES[id] !== undefined) return Promise.resolve(STAGES[id]);
+    return fetch("/api/characters/" + encodeURIComponent(id)).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      if (!d) return null;                                     // 讀不到（離線、找不到）：這次不放，下一通再問
+      const st = d.data && d.data.stage;
+      return (STAGES[id] = st && typeof st === "object" && st.type === "live2d" && st.model && !/assets\/live2d\/midori\//.test(String(st.model)) ? { stage: st, name: String(d.name || "") } : null);
+    }, () => null);
+  }
+
+  // ---------- 版面 ----------
+  // 她的半身擺在名字與字幕之間：上面留給名字、狀態、聲波，下面留給字幕與按鍵
+  function insets() {
+    const W = innerWidth || 390, H = innerHeight || 844;
+    if (W > H * 1.15) return { top: 0.1, bottom: 0.25 };                 // 橫的平板
+    if (W >= 700) return { top: 0.11, bottom: 0.27 };                     // 直的平板
+    return { top: H < 700 ? 0.15 : 0.135, bottom: 0.29 };                 // 手機
+  }
+  function relayout() { const h = S.h; if (!h) return; h.opts.inset = insets(); try { h.resize(); } catch { /* 略過 */ } }
+
+  // ---------- 掛上、拿掉 ----------
+  function start(call, id, charId) {
+    const gen = ++S.gen;
+    Object.assign(S, { call, id, charId, name: "", host: null, h: null, speaking: false, phase: "", lastLine: "", want: false, declined: false });
+    stageOf(charId).then((info) => {
+      if (gen !== S.gen || !info) return;
+      S.name = info.name;
+      return loadL2D().then((ok) => {
+        if (gen !== S.gen || !ok) return;
+        const L = window.YWLive2D;
+        // 不用 canUse（它還要求已經同意過）：沒同意也掛上，先放靜態圖＋「讓她動起來」
+        try { if (!L.supported() || (L.isLive2D && !L.isLive2D(info.stage))) return; } catch { return; }
+        mount(info.stage);
+      });
+    });
+  }
+  function mount(stage) {
+    const call = S.call; if (!call || !call.isConnected) return;
+    const host = document.createElement("div"); host.className = "ycl-stage"; host.setAttribute("aria-hidden", "true");
+    const bg = $(".blur-bg", call);
+    call.insertBefore(host, bg && bg.parentNode === call ? bg.nextSibling : call.firstChild);
+    S.host = host;
+    call.classList.add("ycl"); document.documentElement.classList.add("ycl-call");
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (S.host === host) call.classList.add("ycl-in"); }));
+    const gen = S.gen;
+    S.h = window.YWLive2D.mount(host, {
+      characterId: S.charId, stage, name: S.name || "她",
+      framing: "half", inset: insets(), quality: "auto", interactive: true, bubbles: true, idle: true, ui: false,
+      maxFps: 60, idleFps: 30, maxDpr: 2,
+      onState: (d) => { if (gen === S.gen) onState(d); },
+      onProgress: (p) => { if (gen === S.gen && S.h && S.h.state === "loading") chip({ state: "loading", progress: p }); },
+    });
+  }
+  function stop(now) {
+    S.gen++;
+    cancelAnimationFrame(S.raf); S.raf = 0; clearTimeout(S.idleT);
+    const call = S.call, host = S.host, h = S.h, ch = S.chip, ov = S.ov;
+    Object.assign(S, { call: null, id: "", charId: "", host: null, h: null, chip: null, ov: null, speaking: false, phase: "", lastLine: "" });
+    if (ov) ov.remove();
+    if (ch) ch.remove();
+    if (call) call.classList.remove("ycl-in", "ycl-live");
+    document.documentElement.classList.remove("ycl-call");
+    const done = () => { try { h && h.destroy(); } catch { /* 略過 */ } if (host) host.remove(); if (call) call.classList.remove("ycl"); };
+    if (now || reduced.matches || !call || !call.isConnected) done(); else setTimeout(done, 380);
+  }
+
+  // ---------- 引擎狀態 ----------
+  function onState(d) {
+    const call = S.call; if (!call) return;
+    const st = d.state;
+    if (st === "ready") {
+      call.classList.add("ycl-live"); chip(null);
+      try { S.h.setBaseEmotion("neutral"); } catch { /* 略過 */ }
+      S.phase = ""; S.lastLine = ""; loop();
+    } else {
+      call.classList.remove("ycl-live");
+      if (st === "consent") { if (S.want) { S.want = false; ask(); } else chip(d); }
+      else if (st === "loading") chip(d);
+      else chip(null);
+    }
+  }
+  // 名字下方的小膠囊：沒同意過 → 「讓她動起來」；載入中 → 進度；其他時候收起來
+  function chip(d) {
+    const call = S.call; if (!call) return;
+    let b = S.chip;
+    // _want：最後一次是要顯示還是收起（顯示要等下一格才加 on，收起可能在那之前就來了）
+    if (!d) { if (b) { b._want = false; b.classList.remove("on"); setTimeout(() => { if (!b._want) b.hidden = true; }, 400); } return; }
+    if (!b) {
+      b = S.chip = document.createElement("button"); b.type = "button"; b.className = "ycl-chip"; b.hidden = true;
+      b.addEventListener("click", (e) => { e.stopPropagation(); if (!b.disabled) ask(); });
+      call.appendChild(b);
+    }
+    const name = S.name || "她";
+    const show = (t, btn) => { b.textContent = t; b.disabled = !btn; b.hidden = false; b._want = true; requestAnimationFrame(() => { if (b._want) b.classList.add("on"); }); };
+    if (d.state === "consent") show("讓" + name + "動起來", true);
+    else if (d.state === "loading") {
+      const p = d.progress;
+      if (p && p.total && p.net > 0 && p.loaded < p.total) show("正在把" + name + "接過來　" + Math.round(p.loaded / p.total * 100) + "%", false);
+      else if (b.hidden || b.disabled) show("正在叫醒" + name + "…", false);
+    }
+  }
+  // 同意載入 Live2D 核心：跟形象頁、視覺小說同一張說明（條款連結、從官方載入），鋪在通話畫面上
+  function ask() {
+    const h = S.h, L = window.YWLive2D, call = S.call;
+    if (!h || !L || !call) return;
+    if (h.state !== "consent") { S.want = true; try { h.retry(); } catch { /* 略過 */ } return; }
+    if (S.ov) return;
+    const ov = S.ov = document.createElement("div"); ov.className = "ycl-consent l2d-host";
+    call.appendChild(ov);
+    if (S.chip) { S.chip._want = false; S.chip.classList.remove("on"); }
+    const gen = S.gen;
+    L.consent.ask(ov, { name: S.name || "她" }).then((ok) => {
+      setTimeout(() => ov.remove(), 300);
+      if (gen !== S.gen) return;
+      S.ov = null;
+      if (!ok) { S.declined = true; chip(null); }
+      try { S.h && S.h.answerConsent(ok); } catch { /* 略過 */ }
+    });
+  }
+
+  // ---------- 每一格：嘴、表情 ----------
+  function loop() { if (!S.raf && S.h && !document.hidden) S.raf = requestAnimationFrame(tick); }
+  function tick() {
+    S.raf = 0;
+    const h = S.h; if (!h || !S.call || !S.call.isConnected || h.state !== "ready") { if (h && S.speaking) { S.speaking = false; try { h.speakEnd(); } catch { /* 略過 */ } } return; }
+    const M = window.__ywCallMonitor;
+    if (M && M.drawSource === "out") { S.speaking = true; h.speakLevel(Math.min(1, (+M.level || 0) * 1.15)); }
+    else if (S.speaking) { S.speaking = false; h.speakEnd(); }
+    if (++S.n % 6 === 0) poll(h);
+    if (!document.hidden) S.raf = requestAnimationFrame(tick);
+  }
+  function poll(h) {
+    const C = window.YWCall; if (!C) return;
+    const st = C.state;
+    if (st.phase !== S.phase) { const prev = S.phase; S.phase = st.phase; phase(h, st.phase, prev); }
+    const said = st.said || [], last = said.length ? String(said[said.length - 1] || "") : "";
+    if (last && last !== S.lastLine) { S.lastLine = last; try { h.react(last, { hold: 0 }); } catch { /* 略過 */ } }
+  }
+  function phase(h, p, prev) {
+    clearTimeout(S.idleT);
+    try {
+      if (p === "think") h.setEmotion("think", { hold: 0 });
+      else if (p === "sing") h.setEmotion("happy", { hold: 0 });
+      else if (p === "speak") { if (prev === "think") h.setEmotion("neutral", { hold: 0 }); }
+      else if (p === "idle") S.idleT = setTimeout(() => { if (S.h === h && S.phase === "idle") { try { h.setEmotion("neutral", { hold: 0 }); } catch { /* 略過 */ } } }, prev === "speak" || prev === "sing" ? 2600 : 400);
+    } catch { /* 略過 */ }
+  }
+
+  // ---------- 通話畫面出現、消失 ----------
+  function check() {
+    const call = $(".call"), C = window.YWCall, st = C && C.state, id = st && st.id, charId = st && st.charId;
+    if (!call || !id || !charId || lsGet("yw_call_l2d") === "off") { if (S.call) stop(false); return; }
+    if (S.call === call && S.id === id && S.charId === charId) {
+      if (S.host && !S.host.isConnected) { const bg = $(".blur-bg", call); call.insertBefore(S.host, bg && bg.parentNode === call ? bg.nextSibling : call.firstChild); }
+      return;
+    }
+    if (S.call) stop(true);
+    start(call, id, charId);
+  }
+  let queued = false;
+  new MutationObserver(() => { if (queued) return; queued = true; setTimeout(() => { queued = false; check(); }, 300); }).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) loop(); });
+  let rz = 0;
+  addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(relayout, 160); });
+  addEventListener("pagehide", () => { if (S.call) stop(true); });
+
+  window.YWCallL2D = {
+    touch,
+    get handle() { return S.h; },
+    get state() { return { on: !!S.h, charId: S.charId, l2d: S.h ? S.h.state : "", reason: S.h ? S.h.reason || "" : "", speaking: S.speaking, phase: S.phase, emotion: S.h && S.h.state === "ready" ? S.h.emotion() : "", keep: S.keep }; },
+  };
+})();

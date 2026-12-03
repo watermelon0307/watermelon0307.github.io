@@ -31,6 +31,34 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<!-- 「這台手機」幫妳開 App：canOpenURL 只認這裡列出的 scheme（最多 50 個；清單跟 yw-device.js 的 APPS 一樣） -->
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>snssdk1128</string>
+		<string>xhsdiscover</string>
+		<string>snssdk1233</string>
+		<string>bilibili</string>
+		<string>youtube</string>
+		<string>kwai</string>
+		<string>nflx</string>
+		<string>instagram</string>
+		<string>barcelona</string>
+		<string>sinaweibo</string>
+		<string>twitter</string>
+		<string>fb</string>
+		<string>zhihu</string>
+		<string>line</string>
+		<string>weixin</string>
+		<string>mqq</string>
+		<string>tg</string>
+		<string>fb-messenger</string>
+		<string>discord</string>
+		<string>spotify</string>
+		<string>orpheus</string>
+		<string>qqmusic</string>
+		<string>taobao</string>
+		<string>shortcuts</string>
+	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSRequiresIPhoneOS</key>

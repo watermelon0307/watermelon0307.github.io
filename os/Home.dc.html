@@ -14,9 +14,9 @@
 <body>
 <x-dc>
 <helmet>
-<link href="https://fonts.googleapis.com/css2?family=Iansui&amp;display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Huninn&amp;family=Noto+Serif+TC:wght@500;700&amp;display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;800;900&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Iansui&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link href="https://fonts.googleapis.com/css2?family=Huninn&amp;family=Noto+Serif+TC:wght@500;700&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;800;900&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 body{margin:0}
 a{color:#EAF1FF;text-decoration:none}a:hover{color:#FFFFFF}
@@ -1388,6 +1388,7 @@ class Component extends DCLogic {
     gamecreator: { n: '遊戲工坊', href: 'GameCreator.html', g: 'gForum', glow: 'rgba(200,170,255,.3)', d: 'M6.5 8h11a3.5 3.5 0 0 1 3.4 4.3l-1 4.2a2 2 0 0 1-3.4.9L14.6 15H9.4l-1.9 2.4a2 2 0 0 1-3.4-.9l-1-4.2A3.5 3.5 0 0 1 6.5 8zM8 10.5v3M6.5 12h3M15.5 11.5h.01M17.5 13h.01' },
     roundtable: { n: '圓桌會議', href: 'RoundTable.html', g: 'gChat', glow: 'rgba(169,189,216,.3)', d: 'M12 8.5c4.7 0 8.5 1.6 8.5 3.5s-3.8 3.5-8.5 3.5S3.5 13.9 3.5 12s3.8-3.5 8.5-3.5zM12 3.5v2M4.5 6l1.3 1.3M19.5 6l-1.3 1.3M6 18.5h.01M12 19.5h.01M18 18.5h.01' },
     werewolf: { n: '狼人殺', href: 'Werewolf.html', g: 'gForum', glow: 'rgba(213,189,148,.3)', d: 'M12 3.5a6 6 0 1 0 6 8.2 5 5 0 0 1-6-8.2zM6 18l2.5-2.5M18 18l-2.5-2.5M9 21h6' },
+    wander: { n: '平行漫遊', href: 'Wander.html', g: 'gChat', glow: 'rgba(174,200,245,.3)', d: 'M11 5.5a7.5 7.5 0 1 0 7.2 9.6M3.5 13H11M11 5.5c-2 2.2-3 4.7-3 7.5s1 5.3 3 7.5c1.2-1.3 2-2.7 2.5-4.2M17.5 3.2a3 3 0 0 1 3 3c0 2.1-3 4.8-3 4.8s-3-2.7-3-4.8a3 3 0 0 1 3-3zM17.5 6.2h.01' },
     space: { n: '3D 房間', href: 'Space.html', g: 'gChat', glow: 'rgba(127,227,255,.32)', d: 'M3.5 10.2 12 4l8.5 6.2V19a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1zM9 20v-5.5h6V20M7.2 10.5h.01M16.8 10.5h.01' },
     ledger: { n: '歲序簿', href: 'Ledger.html', g: 'gChat', glow: 'rgba(108,134,230,.3)', d: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM11.3 7.2l5.3 8-9.3-.9zM12 1.8V4M12 20v2.2M1.8 12H4M20 12h2.2M12 11.4a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z' },
     boardclub: { n: '桌遊俱樂部', href: 'BoardClub.html', g: 'gMood', glow: 'rgba(217,199,156,.3)', d: 'M12 3.6a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4zM10.2 9.4h3.6M10.7 9.4l-1.2 6.1h5l-1.2-6.1M3.6 17.4 12 13.9l8.4 3.5L12 20.9z' },
@@ -1397,7 +1398,7 @@ class Component extends DCLogic {
     connect: { n: '萬物互聯', href: 'Connect.html', g: 'gPhone', glow: 'rgba(201,168,106,.3)', d: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM12 3.5v6M12 14.5v6M6.2 6.8l4.2 4.2M13.6 13l4.2 4.2M17.8 6.8l-4.2 4.2M10.4 13l-4.2 4.2' },
     settings: { n: '設定', href: 'Settings.dc.html', g: 'gMe', glow: 'rgba(140,220,220,.24)', d: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7.6 7.6 0 0 1-2 1.2L14.8 21h-4l-.3-2a7.6 7.6 0 0 1-2-1.2l-1.9.7-2-3.4 1.6-1.2a7.4 7.4 0 0 1 0-2.4L4.6 10.3l2-3.4 1.9.7a7.6 7.6 0 0 1 2-1.2l.3-2h4l.3 2a7.6 7.6 0 0 1 2 1.2l1.9-.7 2 3.4-1.6 1.2a7.4 7.4 0 0 1 0 2.4z' }
   };
-  DEF = { pages: [['forum', 'closet', 'mood', 'me'], ['space', 'photos', 'music', 'cycle', 'neon', 'eats', 'camera', 'map', 'notes', 'wallet', 'clock', 'settings', 'sms', 'diary', 'anima', 'memory', 'gallery', 'roundtable', 'debate', 'werewolf', 'library', 'ledger'], ['tycoon', 'embroidery', 'gamecreator', 'boardclub', 'buddy', 'store', 'paint', 'connect']], dock: ['chat', 'moments', 'phone', 'mail'] };
+  DEF = { pages: [['forum', 'closet', 'mood', 'me'], ['space', 'photos', 'music', 'cycle', 'neon', 'eats', 'camera', 'map', 'notes', 'wallet', 'clock', 'settings', 'sms', 'diary', 'anima', 'memory', 'gallery', 'roundtable', 'debate', 'werewolf', 'library', 'ledger'], ['tycoon', 'embroidery', 'gamecreator', 'boardclub', 'buddy', 'store', 'paint', 'wander', 'connect']], dock: ['chat', 'moments', 'phone', 'mail'] };
   WPS = [
     { n: '夜藍', bg: 'linear-gradient(180deg, #0A1330 0%, #070D1F 55%, #050916 100%)', o1: 'rgba(92,140,255,.55)', o2: 'rgba(140,110,255,.42)', o3: 'rgba(255,130,200,.22)' },
     { n: '極光', bg: 'linear-gradient(180deg, #081B2A 0%, #06121D 55%, #040A11 100%)', o1: 'rgba(60,220,190,.42)', o2: 'rgba(90,140,255,.42)', o3: 'rgba(170,120,255,.3)' },

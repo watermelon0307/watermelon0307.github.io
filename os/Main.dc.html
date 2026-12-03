@@ -13,8 +13,8 @@
 <body>
 <x-dc>
 <helmet>
-<link href="https://fonts.googleapis.com/css2?family=Iansui&amp;display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800&amp;family=Noto+Serif+TC:wght@500;700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Iansui&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800&amp;family=Noto+Serif+TC:wght@500;700&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 body{margin:0}
 a{color:inherit;text-decoration:none}a:hover{color:inherit}
@@ -302,12 +302,12 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
             <span style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0">
               <sc-if value="{{m.isStk}}" hint-placeholder-val="{{false}}"><button class="stkm" sc-camel-on-click="{{m.stkTap}}" aria-label="{{m.stkAria}}" style="width: {{m.stkW}}px; height: {{m.stkH}}px"><img src="{{m.stkUrl}}" alt="" width="{{m.stkW}}" height="{{m.stkH}}" loading="lazy" decoding="async"></button></sc-if>
               <sc-if value="{{m.xPic}}" hint-placeholder-val="{{false}}"><button class="xp-pic" data-xmid="{{m.xid}}" aria-label="{{m.xPicAria}}" style="width: {{m.xPicW}}px; height: {{m.xPicH}}px; background: {{m.xPicBg}}"><sc-if value="{{m.xPicCapOn}}" hint-placeholder-val="{{false}}"><span class="xp-cap">{{m.xPicCap}}</span></sc-if></button></sc-if>
-              <sc-if value="{{m.xVoice}}" hint-placeholder-val="{{false}}"><span class="xp-vrow"><button class="xp-voice {{m.xVoiceCls}}" data-xmid="{{m.xid}}" aria-label="{{m.xVoiceAria}}" style="width: {{m.xVoiceW}}px; border-radius: {{m.radius}}; background: {{t.theirs}}; color: {{t.theirsText}}; border: {{t.theirsBd}}; box-shadow: {{t.theirsSh}}; -webkit-backdrop-filter: {{t.bf}}; backdrop-filter: {{t.bf}}"><i class="xp-vw" aria-hidden="true"><b></b><b></b><b></b></i><span class="xp-vd">{{m.xVoiceDur}}″</span></button><sc-if value="{{m.xVoiceNew}}" hint-placeholder-val="{{false}}"><i class="xp-vdot" aria-hidden="true"></i></sc-if><button class="xp-vtt" data-xmid="{{m.xid}}" aria-label="{{m.xVoiceTtA}}" style="color: {{t.muted}}">{{m.xVoiceTtT}}</button></span><sc-if value="{{m.xVoiceTxOn}}" hint-placeholder-val="{{false}}"><span class="xp-vtx" style="background: {{t.theirs}}; color: {{t.theirsText}}; border: {{t.theirsBd}}">{{m.xVoiceTx}}</span></sc-if></sc-if>
+              <sc-if value="{{m.xVoice}}" hint-placeholder-val="{{false}}"><span class="xp-vrow"><button class="xp-voice {{m.xVoiceCls}}" data-xmid="{{m.xid}}" aria-label="{{m.xVoiceAria}}" style="width: {{m.xVoiceW}}px; border-radius: {{m.radius}}; background: {{t.theirs}}; color: {{t.theirsText}}; border: {{t.theirsBd}}; box-shadow: {{t.theirsSh}}; -webkit-backdrop-filter: {{t.bf}}; backdrop-filter: {{t.bf}}"><i class="xp-vw" aria-hidden="true"><b></b><b></b><b></b></i><span class="xp-vd">{{m.xVoiceDur}}″</span></button><sc-if value="{{m.xVoiceNew}}" hint-placeholder-val="{{false}}"><i class="xp-vdot" aria-hidden="true"></i></sc-if><button class="xp-vtt" data-xmid="{{m.xid}}" aria-label="{{m.xVoiceTtA}}" style="color: {{t.muted}}">{{m.xVoiceTtT}}</button></span><sc-if value="{{m.xVoiceTxOn}}" hint-placeholder-val="{{false}}"><span class="xp-vtx" style="background: {{t.theirs}}; color: {{t.theirsText}}; border: {{t.theirsBd}}"><span class="xs-orig" lang="{{m.xLang}}">{{m.xVoiceTx}}</span><sc-if value="{{m.xSubV}}" hint-placeholder-val="{{false}}"><span class="xs-sub" lang="zh-Hant-TW">{{m.xSub}}</span></sc-if></span></sc-if></sc-if>
               <sc-if value="{{m.xCard}}" hint-placeholder-val="{{false}}"><button class="xp-card {{m.xCardCls}}" data-xmid="{{m.xid}}" aria-label="{{m.xCardAria}}" style="background: {{t.theirs}}; color: {{t.theirsText}}; border: {{t.theirsBd}}; -webkit-backdrop-filter: {{t.bf}}; backdrop-filter: {{t.bf}}"><span class="xp-cart" style="background: {{m.xCardArt}}"><svg class="xp-cic" aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24"><path d="{{m.xCardIc}}"></path></svg></span><span class="xp-ctx"><b>{{m.xCardT}}</b><small>{{m.xCardS}}</small></span><span class="xp-cft">{{m.xCardF}}</span></button></sc-if>
               <sc-if value="{{m.bub}}" hint-placeholder-val="{{true}}"><button class="xp-bub" data-xmid="{{m.xid}}" sc-camel-on-click="{{m.pick}}" aria-label="引用這則訊息（長按有更多選項）" style="position: relative; text-align: left; padding: 9px 14px; font-size: {{t.fs}}px; line-height: {{t.lh}}px; background: {{t.theirs}}; color: {{t.theirsText}}; border-radius: {{m.radius}}; box-shadow: {{t.theirsSh}}; border: {{t.theirsBd}}; -webkit-backdrop-filter: {{t.bf}}; backdrop-filter: {{t.bf}}; overflow-wrap: anywhere; transition: background .35s, border-radius .35s, box-shadow .35s"><span aria-hidden="true" style="position: absolute; left: -5px; top: 12px; width: 10px; height: 10px; border-radius: 2px; transform: rotate(45deg); background: {{t.theirsTail}}; clip-path: polygon(0 0, 0 100%, 100% 100%); display: {{m.tailOn}}"></span>
                 <sc-if value="{{m.hasQuote}}" hint-placeholder-val="{{false}}"><span style="display: block; margin-bottom: 6px; padding: 5px 10px; border-radius: 10px; background: {{t.quoteBg}}; font-size: 12.5px; line-height: 18px; opacity: .85">{{m.quote}}</span></sc-if>
-                {{m.text}}
-              </button></sc-if>
+                <span class="xs-orig" lang="{{m.xLang}}">{{m.text}}</span><sc-if value="{{m.xSubOn}}" hint-placeholder-val="{{false}}"><span class="xs-sub {{m.xSubCls}}" lang="zh-Hant-TW">{{m.xSub}}</span></sc-if>
+              </button></sc-if><sc-if value="{{m.xSubErr}}" hint-placeholder-val="{{false}}"><button type="button" class="xp-meta xs-retry" data-xs="{{m.xid}}" aria-label="字幕沒出來，點一下重試">字幕沒出來 · <u>重試</u></button></sc-if>
               <sc-if value="{{m.xMetaOn}}" hint-placeholder-val="{{false}}"><span class="xp-meta {{m.xMetaCls}}" data-xmid="{{m.xid}}">{{m.xMeta}}</span></sc-if>
               <sc-if value="{{m.showTime}}" hint-placeholder-val="{{true}}"><span style="font-size: 10.5px; letter-spacing: .04em; color: {{t.muted}}; padding-left: 4px">{{m.time}}</span></sc-if>
             </span>
@@ -432,7 +432,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
           <span style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center">
             <svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="#FF9FBA"><path d="M12 20.3s-7.4-4.6-7.4-10.1A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.4 2.6c0 5.5-7.4 10.1-7.4 10.1z"></path></svg>
             <span style="font-size: 30px; line-height: 34px; font-weight: 800; font-variant-numeric: tabular-nums">{{af.val}}</span>
-            <span style="font-size: 10.5px; letter-spacing: .2em; color: #8C9BC2">好感度</span>
+            <span style="font-size: 10.5px; letter-spacing: .2em; color: #8C9BC2">{{af.word}}</span>
           </span>
         </span>
         <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
@@ -456,7 +456,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
       </div>
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px">
         <div class="gc" style="padding: 12px; border-radius: 22px; display: flex; flex-direction: column; gap: 6px">
-          <span class="kick" style="font-size: 10px; letter-spacing: .16em">他的今日心情</span>
+          <span class="kick" style="font-size: 10px; letter-spacing: .16em">{{md.him}}的今日心情</span>
           <span style="display: flex; align-items: center; gap: 8px">
             <svg aria-hidden="true" sc-camel-view-box="0 0 48 48" width="42" height="42" style="flex: none; overflow: visible"><path d="M11.2 8.6c8.5-.9 17.3-.8 25.9 0 2.5.2 4 1.8 4.1 4.3.4 8.7.4 17.6-.1 26.3-.1 2.4-1.7 3.8-4.1 4-8.7.6-17.6.5-26.3-.1-2.3-.2-3.8-1.7-3.9-4.1-.4-8.6-.4-17.4.1-26 .1-2.4 1.6-4.1 4.3-4.4z" fill="{{md.c}}"></path><path d="M14 12.5c3-1 8-1.4 12-1" stroke="rgba(255,255,255,.55)" stroke-width="2.4" stroke-linecap="round" fill="none"></path><path d="{{md.e}}" stroke="#1B2140" stroke-width="2.2" stroke-linecap="round" fill="none"></path><path d="{{md.m}}" stroke="#1B2140" stroke-width="2.2" stroke-linecap="round" fill="none"></path><circle cx="15.5" cy="29" r="2.6" fill="rgba(255,120,150,.35)"></circle><circle cx="32.5" cy="29" r="2.6" fill="rgba(255,120,150,.35)"></circle></svg>
             <b style="font-size: 16px">{{md.n}}</b>
@@ -473,7 +473,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
         </a>
       </div>
       <div class="gc" style="margin-top: 10px; padding: 14px; border-radius: 24px">
-        <div style="display: flex; align-items: baseline; justify-content: space-between"><b style="font-size: 15px">{{cal.title}}</b><span style="font-size: 11.5px; color: #7889B0">● 他　○ 你</span></div>
+        <div style="display: flex; align-items: baseline; justify-content: space-between"><b style="font-size: 15px">{{cal.title}}</b><span style="font-size: 11.5px; color: #7889B0">● {{md.him}}　○ 你</span></div>
         <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-top: 10px; text-align: center; font-size: 11px; color: #7889B0"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
         <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 4px; margin-top: 6px">
           <sc-for list="{{cal.cells}}" as="d" hint-placeholder-count="35">
@@ -568,7 +568,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
     </div>
     <button sc-camel-on-click="{{profSide}}" style="width: 100%; margin-top: 10px; padding: 12px 14px; border-radius: 20px; background: rgba(255,159,186,.1); box-shadow: inset 0 0 0 1px rgba(255,159,186,.2); display: flex; align-items: center; gap: 10px; text-align: left; color: #EAF1FF">
       <svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="#FF9FBA"><path d="M12 20.3s-7.4-4.6-7.4-10.1A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.4 2.6c0 5.5-7.4 10.1-7.4 10.1z"></path></svg>
-      <span style="flex: 1; font-size: 14px; font-weight: 700">好感度 {{af.val}} · Lv.{{af.lv}} {{af.name}}</span>
+      <span style="flex: 1; font-size: 14px; font-weight: 700">{{af.word}} {{af.val}} · Lv.{{af.lv}} {{af.name}}</span>
       <span style="font-size: 12px; color: #FF9FBA">心情與好感 ›</span>
     </button>
     <sc-if value="{{grow.has}}" hint-placeholder-val="{{false}}">
@@ -2208,6 +2208,8 @@ class Component extends DCLogic {
     const nd = new Date(start.getTime() + (nx - 1) * DAY);
     const mi = (d, k) => (d * 7 + k * 3 + 1) % 4;
     const ki = this.ORDER.indexOf(who);
+    // 稱呼與好感的叫法：真角色由 adapters.js 依性別／親情線提供（女生是「她」、親情線叫「親近度」）；設計稿的三位照舊
+    const him = (typeof this.himOf === 'function' && this.himOf(who)) || '他', affW = (typeof this.affWordOf === 'function' && this.affWordOf(who)) || '好感度';
     const todayMood = this.MOODS[mi(today.getDate(), ki)];
     const pts = s.aff[who], lv = Math.min(5, Math.floor(pts / 100)), within = lv >= 5 ? 100 : pts % 100;
     const mu = tg(s.mute), sp = tg(s.spk), vb = tg(s.vid), liveNow = !!c && c.phase === 'live', vidOn = s.vid && liveNow;
@@ -2218,7 +2220,7 @@ class Component extends DCLogic {
     for (let k = 0; k < first; k++) cells.push({ blank: true, day: false });
     for (let d = 1; d <= nDays; d++) {
       const past = d <= td, md = this.MOODS[mi(d, ki)], mine = d < td && d % 3 !== 1 ? this.MOODS[(d * 5 + 2) % 4] : null, on = d === sel;
-      cells.push({ blank: false, day: true, n: d, aria: (mo + 1) + ' 月 ' + d + ' 日' + (past ? '，他：' + md.n : ''), on: on ? 'true' : 'false',
+      cells.push({ blank: false, day: true, n: d, aria: (mo + 1) + ' 月 ' + d + ' 日' + (past ? '，' + him + '：' + md.n : ''), on: on ? 'true' : 'false',
         bg: on ? 'rgba(111,180,255,.22)' : (d === td ? 'rgba(255,255,255,.08)' : 'transparent'), ring: on ? 'inset 0 0 0 1.5px rgba(143,192,255,.8)' : 'none', fw: d === td ? 800 : 600, ink: past ? '#EAF1FF' : '#4E5F86',
         his: md.c, hisOp: past ? 1 : 0, mine: mine ? mine.c : 'transparent', mineOp: mine ? 1 : 0, pick: () => this.setState({ calSel: d }) });
     }
@@ -2229,7 +2231,7 @@ class Component extends DCLogic {
     const lbPos = (() => { const dur = this.SDUR[s.tsong] || 220, raw = s.tplay ? ((s.tnow || Date.now()) - (s.tT0 || Date.now())) / 1000 : (s.tPos || 0), pos = ((raw % dur) + dur) % dur, L = this.LYR[s.tsong]; let ly = '♪ ' + lsong.a; if (L) { const lp = pos % (L[L.length - 1][0] + 8); for (let k = 0; k < L.length; k++) if (L[k][0] <= lp) ly = L[k][1]; } return { pct: ((pos / dur) * 100).toFixed(1), ly }; })();
     const totalUnread = this.ORDER.reduce((a, k) => a + (s.unread[k] || 0), 0);
     const lastOf = (k) => { const l = s.threads[k] || []; for (let j = l.length - 1; j >= 0; j--) { const x = l[j]; if (!(x.from === 'npc' && (x.type === 'rp' || x.type === 'tf'))) return x; } return undefined; };
-    const preview = (k) => { const m = lastOf(k); if (!m) return ''; if (m.type === 'stk') { const st = this.stkGet(m.sid); return (m.from === 'me' ? '你：' : '') + '[表情] ' + (st ? st.n : ''); } if (m.type === 'inv') return '🎧 邀請一起聽'; if (m.type === 'rp') return (m.from === 'me' ? '你：' : '') + '[紅包] ' + m.note; if (m.type === 'tf') return (m.from === 'me' ? '你：' : '') + '[轉帳] ' + m.amt + ' 虹幣'; if (m.img) return '[圖片]'; return (m.from === 'me' ? '你：' : '') + (m.text || ''); };
+    const preview = (k) => { const m = lastOf(k); if (!m) return ''; if (m.type === 'stk') { const st = this.stkGet(m.sid); return (m.from === 'me' ? '你：' : '') + '[表情] ' + (st ? st.n : ''); } if (m.type === 'inv') return '🎧 邀請一起聽'; if (m.type === 'rp') return (m.from === 'me' ? '你：' : '') + '[紅包] ' + m.note; if (m.type === 'tf') return (m.from === 'me' ? '你：' : '') + '[轉帳] ' + m.amt + ' 虹幣'; if (m.img) return '[圖片]'; return (m.from === 'me' ? '你：' : '') + (m.sub || m.text || ''); };
     const sorted = this.ORDER.slice().sort((a, b) => ((lastOf(b) || {}).ts || 0) - ((lastOf(a) || {}).ts || 0));
     const sx = s.side ? (s.sdrag ? s.sdx : 0) : 390 + (s.sdrag ? s.sdx : 0);
     const name = ch.nicks[np.nick];
@@ -2262,14 +2264,14 @@ class Component extends DCLogic {
         like: () => { const k = s.tsong, on = !s.tlike[k]; this.setState({ tlike: Object.assign({}, s.tlike, { [k]: on }) }); this.flash(on ? '已加入喜歡的音樂' : '已取消喜歡'); } },
       endListen: this.endListen,
       af: {
-        val: within, lv, name: this.LV[lv], aria: '好感度 ' + within + '，Lv.' + lv + ' ' + this.LV[lv] + '，打開心情與好感',
+        val: within, lv, name: this.LV[lv], word: affW, aria: affW + ' ' + within + '，Lv.' + lv + ' ' + this.LV[lv] + '，打開心情與好感',
         next: lv >= 5 ? '已經是最高等級了' : '再 ' + (100 - within) + ' 點，升到「' + this.LV[lv + 1] + '」',
         off: s.side ? (364.4 * (1 - within / 100)).toFixed(1) : '364.4', days, msgs: s.today[who] || 0, listen: s.listens[who] || 0,
         log: (s.alog[who] || []).map((g) => ({ n: (g.n > 0 ? '+' : '') + g.n, c: g.n > 0 ? '#FF9FBA' : '#8C9BC2', why: g.why, when: this.ago(g.at) })),
         popOn: !!s.pop && s.pop.who === who, pop: s.pop ? (s.pop.n > 0 ? '+' : '') + s.pop.n : ''
       },
-      md: { n: todayMood.n, c: todayMood.c, e: todayMood.e, m: todayMood.m, note: this.NOTES[who][mi(today.getDate(), ki)] },
-      cal: { title: y + ' 年 ' + (mo + 1) + ' 月', cells, selC: selPast ? selMood.c : '#4E5F86', selTitle: (mo + 1) + ' 月 ' + sel + ' 日' + (selPast ? ' · 他「' + selMood.n + '」' : ' · 還沒到'), selNote: selPast ? this.NOTES[who][mi(sel, ki)] : '這一天還沒發生，先留給明天。' },
+      md: { him, n: todayMood.n, c: todayMood.c, e: todayMood.e, m: todayMood.m, note: this.NOTES[who][mi(today.getDate(), ki)] },
+      cal: { title: y + ' 年 ' + (mo + 1) + ' 月', cells, selC: selPast ? selMood.c : '#4E5F86', selTitle: (mo + 1) + ' 月 ' + sel + ' 日' + (selPast ? ' · ' + him + '「' + selMood.n + '」' : ' · 還沒到'), selNote: selPast ? this.NOTES[who][mi(sel, ki)] : '這一天還沒發生，先留給明天。' },
       sp: { x: sx.toFixed(1), vis: s.side || s.sdrag ? 'visible' : 'hidden', tr: s.sdrag ? 'none' : 'transform .5s cubic-bezier(.2,.9,.2,1), visibility .5s' },
       spd: this.spd, spm: this.spm, spu: this.spu, ppd: this.ppd, ppm: this.ppm, ppu: this.ppu, swh: this.swh, pwh: this.pwh,
       openSide: () => this.setState({ side: true, hint: false, calSel: null, prof: false }), closeSide: () => this.setState({ side: false }),

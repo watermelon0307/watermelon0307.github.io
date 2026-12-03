@@ -8,17 +8,18 @@
 <script src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="Music"></script>
 <script src="adapters.js"></script>
+<script src="music-3d.js"></script>
 <script src="lib/dc-runtime.js"></script>
 </head>
 <body>
 <x-dc>
 <helmet>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800;900&amp;family=Noto+Serif+TC:wght@500;700&amp;display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Iansui&amp;display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Huninn&amp;display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC&amp;display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic&amp;display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Dancing+Script&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800;900&amp;family=Noto+Serif+TC:wght@500;700&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link href="https://fonts.googleapis.com/css2?family=Iansui&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link href="https://fonts.googleapis.com/css2?family=Huninn&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 body{margin:0}
 a{color:#EEF2FF;text-decoration:none}a:hover{color:#FFFFFF}
@@ -57,7 +58,28 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
 @keyframes horn{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
 @keyframes podRing{to{transform:rotate(360deg)}}
 .mdlcd{display:inline-block;white-space:nowrap;padding-left:236px;animation:lcd 10s linear infinite}
-.dk{position:absolute;left:50%;top:10px;width:176px;height:246px;margin-left:-88px;padding:0;border-radius:22px;transform-origin:50% 170%;overflow:hidden;text-align:left;color:#F4F1FA}
+.dkst{position:absolute;left:0;right:0;top:40px;bottom:0;perspective:820px;perspective-origin:50% 36%}
+.dkfl{position:absolute;left:50%;top:222px;width:280px;height:44px;margin-left:-140px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.62),rgba(0,0,0,0));pointer-events:none}
+.dk{position:absolute;left:50%;top:44px;width:164px;height:164px;margin-left:-82px;padding:0;border:0;background:none;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;-webkit-tap-highlight-color:transparent;color:#F4F1FA}
+.dk>i{position:absolute;display:block;font-style:normal;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.dk .cdm{position:absolute;inset:0;background:#05060F;pointer-events:none}
+.cdf{inset:0;transform:translateZ(7px);border-radius:3px;overflow:hidden;background:rgba(214,224,255,.07);box-shadow:inset 0 0 0 1px rgba(238,244,255,.5),inset 0 0 0 2.5px rgba(0,0,0,.22)}
+.cda{position:absolute;left:12px;top:3px;right:3px;bottom:3px;border-radius:1px;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.cdh{position:absolute;left:0;top:0;bottom:0;width:12px;background:repeating-linear-gradient(180deg,rgba(255,255,255,.34) 0 1px,rgba(255,255,255,.05) 1px 3.5px),linear-gradient(90deg,rgba(40,44,62,.75),rgba(18,20,32,.55));box-shadow:inset -1px 0 0 rgba(255,255,255,.35)}
+.cdg{position:absolute;inset:0;background-image:linear-gradient(112deg,rgba(255,255,255,0) 28%,rgba(255,255,255,.46) 41%,rgba(255,255,255,0) 50%,rgba(255,255,255,0) 60%,rgba(255,255,255,.18) 68%,rgba(255,255,255,0) 76%);background-size:320% 100%;background-repeat:no-repeat;pointer-events:none}
+.cdf .eq{position:absolute;right:9px;top:9px}
+.cdk{inset:0;transform:rotateY(180deg) translateZ(7px);border-radius:3px;box-shadow:inset 0 0 0 1px rgba(238,244,255,.4)}
+.cdl,.cdr{top:0;left:75px;width:14px;height:164px;overflow:hidden}
+.cdl{transform:rotateY(-90deg) translateZ(82px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
+.cdr{transform:rotateY(90deg) translateZ(82px);background:linear-gradient(90deg,rgba(225,234,255,.34),rgba(225,234,255,.12) 50%,rgba(225,234,255,.3));box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
+.cdt,.cdo{left:0;top:75px;width:164px;height:14px;background:linear-gradient(180deg,rgba(225,234,255,.3),rgba(225,234,255,.1));box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.cdt{transform:rotateX(90deg) translateZ(82px)}
+.cdo{transform:rotateX(-90deg) translateZ(82px)}
+.cdlt{position:absolute;left:0;top:8px;bottom:8px;width:14px;writing-mode:vertical-rl;font-size:8px;font-weight:800;letter-spacing:.1em;line-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:rgba(255,255,255,.92);text-shadow:0 1px 1px rgba(0,0,0,.4)}
+.cdd{left:8px;top:8px;width:148px;height:148px;border-radius:50%}
+.cdsp{position:absolute;inset:0;border-radius:50%;animation:spin 2.6s linear infinite;background:radial-gradient(circle,rgba(0,0,0,0) 0 6.4%,rgba(255,255,255,.96) 6.9% 8%,rgba(198,204,216,.92) 8.4% 14.6%,rgba(0,0,0,0) 15.2%),repeating-radial-gradient(circle,rgba(255,255,255,0) 0 1.6px,rgba(255,255,255,.07) 1.6px 2.2px),conic-gradient(from 25deg,#D6DBE6,#F8F9FC,#A7B0C3,#EEF1F6,#BFE3E8,#F9F2FA,#B3BACB,#E9DDF2,#D6DBE6);box-shadow:0 0 0 1px rgba(0,0,0,.18),0 6px 14px rgba(0,0,0,.35)}
+.cdlb{position:absolute;inset:26%;border-radius:50%;-webkit-mask:radial-gradient(circle,transparent 0 17%,#000 18%);mask:radial-gradient(circle,transparent 0 17%,#000 18%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
+@media (prefers-reduced-motion: reduce){.dk,.cdd{transition:none!important}.cdsp{animation:none}}
 .gyb{width:46px;height:46px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#FFFFFF;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),0 10px 22px -12px rgba(0,0,0,.9);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 @keyframes eq{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
 @keyframes pop{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
@@ -152,12 +174,14 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
       </button>
 
       <div sc-camel-on-pointer-down="{{dk.down}}" sc-camel-on-pointer-move="{{dk.move}}" sc-camel-on-pointer-up="{{dk.up}}" sc-camel-on-pointer-cancel="{{dk.up}}" style="position: relative; margin: 20px -18px 0; height: 318px; overflow: hidden; touch-action: pan-y">
-        <div style="position: absolute; left: 20px; right: 20px; top: 0; display: flex; align-items: baseline; gap: 8px"><b style="flex: 1; font-family: 'Dancing Script', 'Noto Serif TC', serif; font-size: 27px; font-weight: 700; color: #F4F1FA">Music Deck</b><span style="font-size: 11.5px; color: #8C9BC2">左右滑動，點中間的卡片播放</span></div>
-        <div style="position: absolute; left: 0; right: 0; top: 40px; bottom: 0">
-          <sc-for list="{{dk.cards}}" as="k" hint-placeholder-count="5"><button sc-camel-on-click="{{k.go}}" aria-label="{{k.aria}}" class="dk" style="transform: {{k.tf}}; z-index: {{k.z}}; opacity: {{k.op}}; filter: {{k.fl}}; pointer-events: {{k.pe}}; transition: {{k.tr}}; background: linear-gradient(180deg, rgba(255,255,255,.13), rgba(255,255,255,.04) 60%), #161A2E; box-shadow: 0 24px 40px -18px rgba(0,0,0,.95), inset 0 0 0 1px rgba(255,255,255,.16)">
-            <span style="position: absolute; left: 13px; right: 13px; top: 11px; display: flex; align-items: center; font-size: 9.5px; font-weight: 800; letter-spacing: .16em; color: rgba(255,255,255,.55)"><span style="flex: 1">{{k.idx}}</span><span class="eq" aria-hidden="true" style="opacity: {{k.eqO}}"><i style="animation-play-state: {{k.ps}}"></i><i style="animation-play-state: {{k.ps}}; animation-delay: .2s"></i><i style="animation-play-state: {{k.ps}}; animation-delay: .4s"></i></span></span>
-            <span style="position: absolute; left: 12px; right: 12px; top: 30px; height: 150px; border-radius: 15px; background: {{k.cover}}; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14)"><span aria-hidden="true" style="position: absolute; inset: 0; border-radius: 15px; background: radial-gradient(70% 50% at 28% 18%, rgba(255,255,255,.38), rgba(255,255,255,0) 60%)"></span></span>
-            <span style="position: absolute; left: 14px; right: 14px; top: 190px"><b style="display: block; font-family: 'Noto Serif TC', serif; font-size: 15px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{k.t}}</b><span style="display: block; margin-top: 3px; font-size: 11px; color: rgba(255,255,255,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{k.a}}</span></span>
+        <div style="position: absolute; left: 20px; right: 20px; top: 0; display: flex; align-items: baseline; gap: 8px"><b style="flex: 1; font-family: 'Dancing Script', 'Noto Serif TC', serif; font-size: 27px; font-weight: 700; color: #F4F1FA">Music Deck</b><span style="font-size: 11.5px; color: #8C9BC2">左右滑動翻 CD，點中間那張播放</span></div>
+        <div class="dkst"><span class="dkfl" aria-hidden="true"></span>
+          <sc-for list="{{dk.cards}}" as="k" hint-placeholder-count="5"><button sc-camel-on-click="{{k.go}}" aria-label="{{k.aria}}" class="dk" style="transform: {{k.tf}}; z-index: {{k.z}}; opacity: {{k.op}}; pointer-events: {{k.pe}}; transition: {{k.tr}}">
+            <i class="cdk" aria-hidden="true" style="background: {{k.bk}}"></i>
+            <i class="cdl" aria-hidden="true" style="background: {{k.sp}}"><span class="cdlt">{{k.t}}  ·  {{k.a}}</span><span class="cdm" style="opacity: {{k.dm}}"></span></i>
+            <i class="cdr" aria-hidden="true"></i><i class="cdt" aria-hidden="true"></i><i class="cdo" aria-hidden="true"></i>
+            <i class="cdd" aria-hidden="true" style="transform: {{k.dx}}; transition: {{k.dtr}}"><span class="cdsp" style="animation-play-state: {{k.ps}}"><span class="cdlb" style="background: {{k.cover}}"></span></span></i>
+            <i class="cdf" aria-hidden="true"><span class="cda" style="background: {{k.cover}}"></span><span class="cdh"></span><span class="cdg" style="background-position: {{k.gp}}"></span><span class="eq" style="opacity: {{k.eqO}}"><i style="animation-play-state: {{k.ps}}"></i><i style="animation-play-state: {{k.ps}}; animation-delay: .2s"></i><i style="animation-play-state: {{k.ps}}; animation-delay: .4s"></i></span><span class="cdm" style="opacity: {{k.dm}}"></span></i>
           </button></sc-for>
         </div>
       </div>
@@ -228,7 +252,9 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
     <div aria-hidden="true" style="position: absolute; left: -110px; top: -70px; width: 400px; height: 400px; border-radius: 50%; background-color: {{fp.c0}}; filter: blur(70px); opacity: {{fp.blobOp}}; transition: background-color 1.2s, opacity .6s; animation: drift 18s ease-in-out infinite; animation-play-state: {{fp.aps}}"></div>
     <div aria-hidden="true" style="position: absolute; right: -140px; top: 220px; width: 420px; height: 420px; border-radius: 50%; background-color: {{fp.c1}}; filter: blur(80px); opacity: {{fp.blobOp2}}; transition: background-color 1.2s, opacity .6s; animation: drift2 21s ease-in-out infinite; animation-play-state: {{fp.aps}}"></div>
     <div aria-hidden="true" style="position: absolute; left: 20px; bottom: -160px; width: 360px; height: 320px; border-radius: 50%; background-color: {{fp.c2}}; filter: blur(80px); opacity: {{fp.blobOp3}}; transition: background-color 1.2s, opacity .6s; animation: drift 24s ease-in-out -8s infinite; animation-play-state: {{fp.aps}}"></div>
+    <div id="m3dbg" aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; overflow: hidden"></div>
     <div aria-hidden="true" style="position: absolute; inset: 0; background: {{fp.veil}}; backdrop-filter: {{fp.frost}}; -webkit-backdrop-filter: {{fp.frost}}; transition: background .6s"></div>
+    <div id="m3dfx" aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none"></div>
     <sc-if value="{{fx.partOn}}" hint-placeholder-val="{{true}}"><div aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; overflow: hidden"><sc-for list="{{fp.parts}}" as="p" hint-placeholder-count="12"><i style="position: absolute; left: {{p.x}}px; top: {{p.y}}px; width: {{p.s}}px; height: {{p.s}}px; border-radius: 50%; background: {{p.c}}; box-shadow: 0 0 8px {{p.c}}; opacity: 0; animation: rise {{p.d}}s linear {{p.dl}}s infinite; animation-play-state: {{fp.ps}}"></i></sc-for></div></sc-if>
 
     <div style="position: absolute; left: 14px; right: 14px; top: 14px; display: flex; align-items: center; gap: 10px">
@@ -236,7 +262,7 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
       <span style="flex: 1; min-width: 0; text-align: center"><span class="kick" style="display: block; color: {{fp.s}}">{{fp.label}}</span><span style="display: block; margin-top: 2px; font-size: 13px; font-weight: 700; color: rgba(244,241,250,.8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{fp.skinName}} · {{fp.al}}</span></span>
       <button sc-camel-on-click="{{openSkin}}" aria-label="播放器外觀" class="gls" style="width: 42px; height: 42px; flex: none; border-radius: 21px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.4 0 2-1 1.5-2-.6-1.2.2-2.5 1.6-2.5H17a3.5 3.5 0 0 0 3.5-3.5c0-5-3.8-9-8.5-9zM7.5 11h.01M10 7.5h.01M14.5 7.5h.01"></path></svg></button>
     </div>
-    <div id="mmodes" class="gls ns" style="position: absolute; left: 50%; top: 66px; width: 318px; margin-left: -159px; height: 32px; padding: 3px; box-sizing: border-box; border-radius: 16px; overflow-x: auto; background: rgba(0,0,0,.28)"><div style="position: relative; display: flex; width: 558px; height: 26px">
+    <div id="mmodes" class="gls ns" style="position: absolute; left: 50%; top: 66px; width: 318px; margin-left: -159px; height: 32px; padding: 3px; box-sizing: border-box; border-radius: 16px; overflow-x: auto; background: rgba(0,0,0,.28)"><div style="position: relative; display: flex; width: 620px; height: 26px">
       <span aria-hidden="true" style="position: absolute; left: 0; top: 0; bottom: 0; width: 62px; border-radius: 13px; background: {{fp.mBg}}; transform: translateX({{fp.mx}}%); transition: transform .45s cubic-bezier(.3,1.3,.5,1)"></span>
       <sc-for list="{{fp.modes}}" as="m" hint-placeholder-count="4"><button sc-camel-on-click="{{m.go}}" aria-pressed="{{m.on}}" style="position: relative; flex: none; width: 62px; font-size: 12px; font-weight: 800; color: {{m.c}}">{{m.n}}</button></sc-for>
     </div></div>
@@ -244,6 +270,8 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
     <sc-if value="{{fp.disc}}" hint-placeholder-val="{{true}}"><div>
       <sc-if value="{{fx.glowOn}}" hint-placeholder-val="{{true}}"><div aria-hidden="true" style="position: absolute; left: 50%; top: {{fp.cy}}px; width: 300px; height: 300px; margin: -150px 0 0 -150px; border-radius: 50%; background-color: {{fp.glowC}}; filter: blur(48px); animation: pulse 2.4s ease-in-out infinite; animation-play-state: {{fp.ps}}; transition: background-color 1s"></div></sc-if>
       <sc-if value="{{fx.rippleOn}}" hint-placeholder-val="{{false}}"><div aria-hidden="true"><sc-for list="{{fp.rings}}" as="r" hint-placeholder-count="3"><span style="position: absolute; left: 50%; top: {{fp.cy}}px; width: 290px; height: 290px; margin: -145px 0 0 -145px; border-radius: 50%; border: 1.5px solid {{fp.p}}; box-sizing: border-box; opacity: 0; animation: ripple 3.2s ease-out {{r.dl}}s infinite; animation-play-state: {{fp.ps}}"></span></sc-for></div></sc-if>
+
+      <sc-if value="{{fp.a3d}}" hint-placeholder-val="{{false}}"><div id="m3d" class="in" style="position: absolute; left: 0; right: 0; top: 104px; height: 340px"></div></sc-if>
 
       <sc-if value="{{fp.vinyl}}" hint-placeholder-val="{{true}}"><div class="in" style="position: absolute; left: 0; right: 0; top: 104px; height: 340px">
         <div style="position: absolute; left: 23px; top: 10px; width: 344px; height: 300px; transform: perspective(1100px) rotateX({{fp.tilt}}deg); transform-origin: 50% 72%; transition: transform .8s cubic-bezier(.2,.8,.2,1)">
@@ -264,6 +292,7 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
           <div aria-hidden="true" style="position: absolute; left: 16px; top: 16px; width: 268px; height: 268px; border-radius: 50%; background: radial-gradient(circle, #26282F 0 90.5%, #B5BAC7 91.6%, #4D505B 93.5%, #A3A8B6 96.6%, #2A2C33 100%); animation: spin {{fp.spinS}}s linear infinite; animation-play-state: {{fp.ps}}"><span style="position: absolute; inset: 0; border-radius: 50%; background: repeating-conic-gradient(rgba(238,240,247,.75) 0 1.1deg, rgba(0,0,0,0) 1.1deg 3.6deg); -webkit-mask: radial-gradient(circle, rgba(0,0,0,0) 0 94.6%, #000 95.1% 98.3%, rgba(0,0,0,0) 98.8%); mask: radial-gradient(circle, rgba(0,0,0,0) 0 94.6%, #000 95.1% 98.3%, rgba(0,0,0,0) 98.8%)"></span></div>
           <div style="position: absolute; left: 27px; top: 27px; width: 246px; height: 246px; border-radius: 50%; background: {{fp.discBg}}; box-shadow: 0 0 0 1px rgba(0,0,0,.65), 0 8px 18px rgba(0,0,0,.6); animation: spin {{fp.spinS}}s linear infinite; animation-play-state: {{fp.ps}}">
             <div aria-hidden="true" style="position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, rgba(0,0,0,0) 0 37%, rgba(255,255,255,.08) 37.3% 37.9%, rgba(0,0,0,0) 38.3% 52%, rgba(255,255,255,.06) 52.3% 52.8%, rgba(0,0,0,0) 53.2% 66%, rgba(255,255,255,.06) 66.3% 66.8%, rgba(0,0,0,0) 67.2% 80%, rgba(255,255,255,.07) 80.3% 80.9%, rgba(0,0,0,0) 81.3% 96%, rgba(255,255,255,.12) 96.5% 97.6%, rgba(0,0,0,0) 98%)"></div>
+            <div id="m3dvr" aria-hidden="true" style="position: absolute; inset: 0; border-radius: 50%; overflow: hidden; pointer-events: none"></div>
             <div style="position: absolute; left: 50%; top: 50%; width: 88px; height: 88px; margin: -44px 0 0 -44px; border-radius: 50%; background: {{fp.lab}}; box-shadow: inset 0 0 0 2px rgba(0,0,0,.22), inset 0 0 18px rgba(0,0,0,.3); transition: background 1s">
               <span style="position: absolute; left: 0; right: 0; top: 15px; text-align: center; font-size: 7.5px; font-weight: 900; letter-spacing: .26em; color: rgba(255,255,255,.92)">WARMTH</span>
               <span style="position: absolute; left: 8px; right: 8px; top: 54px; text-align: center; font-family: 'Noto Serif TC', serif; font-size: 8.5px; font-weight: 700; color: rgba(255,255,255,.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{fp.tt}}</span>
@@ -402,6 +431,7 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
           <div style="position: absolute; left: 22px; top: 18px; width: 212px; height: 212px; transform: translateX({{fp.slx}}px); transition: transform 1.1s cubic-bezier(.3,1.25,.4,1)">
             <div style="position: absolute; inset: 0; border-radius: 50%; background: {{fp.discBg}}; box-shadow: 0 20px 34px -12px rgba(0,0,0,.85), inset 0 0 0 1px rgba(255,255,255,.06); animation: spin {{fp.spinS}}s linear infinite; animation-play-state: {{fp.ps}}">
               <span aria-hidden="true" style="position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, rgba(0,0,0,0) 0 40%, rgba(255,255,255,.07) 40.4% 41%, rgba(0,0,0,0) 41.4% 62%, rgba(255,255,255,.06) 62.4% 63%, rgba(0,0,0,0) 63.4% 95%, rgba(255,255,255,.12) 95.5% 97%, rgba(0,0,0,0) 97.5%)"></span>
+              <span id="m3dvs" aria-hidden="true" style="position: absolute; inset: 0; border-radius: 50%; overflow: hidden; pointer-events: none"></span>
               <span style="position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; margin: -38px 0 0 -38px; border-radius: 50%; background: {{fp.lab}}; box-shadow: inset 0 0 0 2px rgba(0,0,0,.22)"><b style="position: absolute; left: 6px; right: 6px; top: 14px; text-align: center; font-size: 6.5px; letter-spacing: .24em; color: rgba(255,255,255,.88)">WARMTH</b><span style="position: absolute; left: 8px; right: 8px; top: 48px; text-align: center; font-family: 'Noto Serif TC', serif; font-size: 7.5px; font-weight: 700; color: rgba(255,255,255,.82); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{fp.tt}}</span><i style="position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: #0B0B0E"></i></span>
             </div>
             <span aria-hidden="true" style="position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 200deg, rgba(255,255,255,0), rgba(255,255,255,.16) 8%, rgba(255,255,255,0) 18%, rgba(255,255,255,0) 50%, rgba(255,255,255,.1) 58%, rgba(255,255,255,0) 68%); pointer-events: none"></span>
@@ -1035,9 +1065,12 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
       <div class="gls" style="position: relative; margin-top: 10px; height: 44px; border-radius: 22px; display: flex; align-items: center; gap: 8px; padding: 0 14px">
         <svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="#AEBCDC" stroke-width="2.2" stroke-linecap="round"><path d="M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM20 20l-4.2-4.2"></path></svg>
         <label for="mpk" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">搜尋要點的歌</label>
-        <input id="mpk" value="{{pk.q}}" sc-camel-on-change="{{pk.onQ}}" placeholder="想點哪一首？" autocomplete="off" style="flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font-size: 14.5px">
+        <input id="mpk" value="{{pk.q}}" sc-camel-on-change="{{pk.onQ}}" placeholder="想點哪一首？歌名、歌手都可以" autocomplete="off" style="flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font-size: 14.5px">
       </div>
-      <div style="display: flex; flex-direction: column; gap: 2px; margin-top: 10px">
+      <sc-if value="{{pk.tabsOn}}" hint-placeholder-val="{{true}}"><div role="tablist" aria-label="點歌分類" style="display: flex; gap: 6px; margin-top: 10px"><sc-for list="{{pk.tabs}}" as="t" hint-placeholder-count="3"><button role="tab" sc-camel-on-click="{{t.go}}" aria-selected="{{t.on}}" style="flex: 1; height: 34px; padding: 0 6px; border-radius: 17px; font-size: 13px; font-weight: 800; white-space: nowrap; background: {{t.bg}}; color: {{t.c}}">{{t.n}}</button></sc-for></div></sc-if>
+      <sc-if value="{{pk.note}}" hint-placeholder-val="{{''}}"><div style="margin: 8px 2px 0; font-size: 12px; color: #8C95B3">{{pk.note}}</div></sc-if>
+      <sc-if value="{{pk.empty}}" hint-placeholder-val="{{false}}"><div style="padding: 26px 12px; text-align: center; font-size: 13px; line-height: 20px; color: #AEBCDC">{{pk.emptyT}}</div></sc-if>
+      <div style="display: flex; flex-direction: column; gap: 2px; margin-top: 6px">
         <sc-for list="{{pk.list}}" as="r" hint-placeholder-count="5"><div style="display: flex; align-items: center; gap: 12px; padding: 6px 0; opacity: {{r.op}}"><span style="width: 44px; height: 44px; flex: none; border-radius: 12px; background: {{r.cover}}"></span><span style="flex: 1; min-width: 0"><b style="display: block; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.t}}</b><span style="display: block; margin-top: 2px; font-size: 12px; color: #8C95B3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.sub}}</span></span><button sc-camel-on-click="{{r.add}}" class="{{r.cls}}" style="height: 32px; padding: 0 13px; flex: none; border-radius: 16px; font-size: 12.5px; font-weight: 800">{{r.btn}}</button></div></sc-for>
       </div>
     </div></sc-if>
@@ -1459,11 +1492,11 @@ class Component extends DCLogic {
     liked: { 5: true }, repeat: 0, shuffle: false,
     queue: [1, 2, 13, 5, 7, 14, 11, 16, 3, 15, 6, 8, 10, 12], req: {}, recent: [11, 5, 2],
     sheet: '', sheetLast: 'invite', together: null, inviting: null, say: null,
-    room: this.freshRoom(), pk: '', log: [], playlists: [], plName: '', plSrc: 'queue',
-    pl: { skin: 'rose', mode: 'vinyl', disc: 'black', bg: 'album', glow: 'soft', anim: 'spin', btn: 'circle' },
+    room: this.freshRoom(), pk: '', pkTab: 'rec', log: [], playlists: [], plName: '', plSrc: 'queue',
+    pl: { skin: 'rose', mode: 'a3d', disc: 'marble', bg: 'album', glow: 'soft', anim: 'spin', btn: 'circle', v3d: 1 },
     fx: { spec: true, ripple: true, part: true, glow: true, reduce: false, clear: false },
     eq: { preset: 'flat', b: [0, 0, 0, 0, 0], bass: 0, bal: 0 },
-    now: Date.now(), toast: { text: '', on: false }, deck: 0, deckDx: 0, deckDrag: false,
+    now: Date.now(), toast: { text: '', on: false }, deck: 0, deckDx: 0, deckDrag: false, deckIn: false, deckSet: false,
     rs: this.rsDefault(), rwall: '', rph: { l: '', r: '' }, rv: 'music', rsBack: false,
     fontQ: '', fontLang: 'all', fontCat: '全部風格', fontShow: 24, fontFav: [], fontImp: [], fontFail: {}, fontBusy: false
   };
@@ -1504,7 +1537,8 @@ class Component extends DCLogic {
   matchSong(s, q) {
     const qt = String(q || '').trim(), qn = this.norm(qt);
     if (!qn) return null;
-    const I = this.IDX.find((x) => x.id === s.id);
+    let I = this.IDX.find((x) => x.id === s.id);
+    if (!I) { I = { id: s.id, t: this.norm(s.t), a: this.norm(s.a.join(' ')), al: this.norm(s.al || ''), alias: [] }; this.IDX.push(I); }   // 網易雲加進來的歌：當場補索引
     let best = null;
     const take = (score, why, hl) => { if (!best || score > best.score) best = { score, why, hl: hl || null }; };
     const k = s.t.toLowerCase().indexOf(qt.toLowerCase());
@@ -1526,7 +1560,7 @@ class Component extends DCLogic {
     return best;
   }
   search(q) {
-    return this.SONGS.map((s) => ({ s, m: this.matchSong(s, q) })).filter((x) => x.m).sort((a, b) => b.m.score - a.m.score || a.s.id - b.s.id);
+    return this.SONGS.map((s, i) => ({ s, i, m: this.matchSong(s, q) })).filter((x) => x.m).sort((a, b) => b.m.score - a.m.score || a.i - b.i);   // 同分照加入順序（網易雲的歌＝伺服器排序）
   }
   whyCol(w) {
     if (/^歌名/.test(w)) return ['rgba(247,198,214,.16)', '#F7C6D6'];
@@ -1570,9 +1604,12 @@ class Component extends DCLogic {
   componentDidMount() {
     this.acc = 0; this.acc2 = 0;
     this.tick = setInterval(() => this.step(), 250);
+    let calm = false; try { calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+    if (calm) this.setState({ deckIn: true, deckSet: true });
+    else { setTimeout(() => this.setState({ deckIn: true }), 420); setTimeout(() => this.setState({ deckSet: true }), 2500); }
     const patch = {};
     const pl = this.lsJson('warmth.player', null);
-    if (pl && typeof pl === 'object') { const P = Object.assign({}, this.state.pl); ['skin', 'mode', 'disc', 'bg', 'glow', 'anim', 'btn'].forEach((k) => { if (typeof pl[k] === 'string') P[k] = pl[k]; }); if (!this.SKINS[P.skin]) P.skin = 'rose'; patch.pl = P; }
+    if (pl && typeof pl === 'object') { const P = Object.assign({}, this.state.pl); ['skin', 'mode', 'disc', 'bg', 'glow', 'anim', 'btn'].forEach((k) => { if (typeof pl[k] === 'string') P[k] = pl[k]; }); if (!this.SKINS[P.skin]) P.skin = 'rose'; if (pl.v3d !== 1) { P.mode = 'a3d'; if (P.disc === 'black') P.disc = 'marble'; } P.v3d = 1; patch.pl = P; }
     const fxs = this.lsJson('warmth.musicfx', null);
     if (fxs && typeof fxs === 'object') { if (fxs.fx) patch.fx = Object.assign({}, this.state.fx, fxs.fx); if (fxs.eq && Array.isArray(fxs.eq.b) && fxs.eq.b.length === 5) patch.eq = Object.assign({}, this.state.eq, fxs.eq); }
     const DAY = 86400000, now = Date.now();
@@ -1729,7 +1766,9 @@ class Component extends DCLogic {
       this.acc = 16;
     });
   }
-  deckList() { return this.SONGS.filter((x) => !x.nc); }
+  ncmList(ids, n) { return (ids || []).map((id) => this.song(id)).filter((x) => x && !x.nc).slice(0, n); }
+  ncmPick(n) { for (const ids of [this.ncmLiked, this.ncmDaily, this.ncmChart]) { const L = this.ncmList(ids, n); if (L.length) return L; } return []; }
+  deckList() { const L = this.ncmPick(80); return L.length || !this.ncmOnly ? (L.length ? L : this.SONGS.filter((x) => !x.nc && x.id > 0)) : []; }   // CD 牆：我喜歡的音樂 → 每日推薦 → 熱歌榜
   deckDown = (e) => { this.dg = { x: e.clientX, y: e.clientY, id: e.pointerId, h: null }; };
   deckMove = (e) => {
     const g = this.dg;
@@ -1756,13 +1795,28 @@ class Component extends DCLogic {
   }
   deckVals() {
     const s = this.state, L = this.deckList(), dI = Math.max(0, Math.min(L.length - 1, s.deck || 0)), ddx = s.deckDx || 0, c = L[dI];
+    if (!c) return { cards: [], t: '網易雲的歌載入中…', ly: '電腦上的音樂伺服器要開著', pt: '播放', ic: this.P_PLAY, play: () => {}, down: this.deckDown, move: this.deckMove, up: this.deckUp };
     const pd = (n) => String(n).padStart(2, '0'), playingC = s.cur === c.id && s.playing;
     return {
       cards: L.map((x, i) => {
-        const o = i - dI + ddx / 140, ao = Math.abs(o), on = s.cur === x.id && s.playing;
-        return { t: x.t, a: x.a.join(' / '), cover: this.cover(x), idx: pd(i + 1) + ' / ' + pd(L.length), aria: x.t + '，' + x.a.join(' / ') + (i === dI ? '，播放' : ''),
-          tf: 'rotate(' + (o * 13).toFixed(2) + 'deg) scale(' + (1 - Math.min(ao, 3) * 0.06).toFixed(3) + ')', z: String(100 - Math.round(ao * 10)), op: ao > 2.8 ? 0 : 1, fl: 'brightness(' + (1 - Math.min(ao, 3) * 0.17).toFixed(2) + ')',
-          pe: ao > 2.8 ? 'none' : 'auto', tr: s.deckDrag ? 'none' : 'transform .55s cubic-bezier(.2,.9,.25,1), opacity .4s, filter .4s', eqO: on ? 1 : 0, ps: on ? 'running' : 'paused', go: () => this.deckTap(i, x.id) };
+        const o = i - dI + ddx / 140, ao = Math.abs(o), sg = o < 0 ? -1 : 1, on = s.cur === x.id && s.playing, f = (n) => n.toFixed(1);
+        const t = Math.min(ao, 1), far = Math.max(0, ao - 1), c0 = (x.c && x.c[0]) || '#2A3266', c1 = (x.c && x.c[1]) || '#4A3A7A';
+        let tf;
+        if (!s.deckIn) {   // 開場：一串 CD 盒捲成螺旋，從右下角盤旋上來，再攤開成一排
+          const a = i * 0.62 + 0.5;
+          tf = 'translate3d(' + f(Math.sin(a) * 96 + 40) + 'px,' + f(190 - i * 22) + 'px,' + f(Math.cos(a) * 96 - 170) + 'px) rotateY(' + f(a * 57.3) + 'deg) rotateX(58deg) rotateZ(-22deg)';
+        } else {           // 架上：中間那張轉正、朝你，兩邊側過去露出書背
+          tf = 'translate3d(' + f(sg * (t * 98 + far * 23) - (s.deckSet ? (1 - t) * 30 : 0)) + 'px,0px,' + f(66 - t * 152 - far * 14) + 'px) rotateY(' + f(-16 + t * (16 - sg * 70)) + 'deg) rotateX(' + f(7 - t * 5) + 'deg)';
+        }
+        const hide = s.deckIn && ao > 6.5;
+        return { t: x.t, a: x.a.join(' / '), cover: this.cover(x), aria: x.t + '，' + x.a.join(' / ') + (i === dI ? '，播放' : ''),
+          tf, z: String(100 - Math.round(ao * 10)), op: hide ? 0 : 1, pe: hide ? 'none' : 'auto',
+          tr: s.deckDrag ? 'none' : !s.deckSet ? 'transform 1.3s cubic-bezier(.16,.84,.24,1) ' + (i * 0.055).toFixed(3) + 's, opacity .5s' : 'transform .6s cubic-bezier(.2,.9,.25,1), opacity .4s',
+          dm: (Math.min(ao, 4) * 0.13).toFixed(2), gp: f(50 - o * 38) + '% 0',
+          sp: 'linear-gradient(90deg, rgba(255,255,255,.3), rgba(255,255,255,.04) 45%, rgba(0,0,0,.28)), ' + c0,
+          bk: 'linear-gradient(160deg, rgba(255,255,255,.14), rgba(255,255,255,0) 50%), linear-gradient(150deg, ' + c1 + ', ' + c0 + ')',
+          dx: 'translateZ(1px) translateX(' + f(s.deckSet ? Math.max(0, 1 - ao * 2.2) * 62 : 0) + 'px)', dtr: s.deckDrag ? 'transform .2s' : 'transform .7s cubic-bezier(.2,.9,.25,1) .1s',
+          eqO: on ? 1 : 0, ps: on ? 'running' : 'paused', go: () => this.deckTap(i, x.id) };
       }),
       t: c.t + ' · ' + c.a.join(' / '), ly: c.lr && c.lr[1] ? c.lr[1][1] : '《' + c.al + '》', pt: playingC ? '播放中' : '播放', ic: playingC ? this.P_PAUSE : this.P_PLAY,
       play: () => { if (s.cur === c.id) { this.setState({ open: true }); return; } this.play(c.id, L.map((x) => x.id)); },
@@ -1896,7 +1950,7 @@ class Component extends DCLogic {
   saveFx(patch) { const fx = Object.assign({}, this.state.fx, patch); this.setState({ fx }); this.lsSet('warmth.musicfx', JSON.stringify({ fx, eq: this.state.eq })); }
   saveEq(patch) { const eq = Object.assign({}, this.state.eq, patch); this.setState({ eq }); this.lsSet('warmth.musicfx', JSON.stringify({ fx: this.state.fx, eq })); }
   setPl(patch) {
-    if (patch && patch.mode) setTimeout(() => { try { const el = document.getElementById('mmodes'), i = ['vinyl', 'sleeve', 'cd', 'md', 'cassette', 'gramo', 'juke', 'pod', 'cover'].indexOf(patch.mode); if (el && el.scrollTo && i >= 0) el.scrollTo({ left: Math.max(0, i * 62 - 128), behavior: 'smooth' }); } catch (x) {} }, 40);
+    if (patch && patch.mode) setTimeout(() => { try { const el = document.getElementById('mmodes'), i = ['a3d', 'vinyl', 'sleeve', 'cd', 'md', 'cassette', 'gramo', 'juke', 'pod', 'cover'].indexOf(patch.mode); if (el && el.scrollTo && i >= 0) el.scrollTo({ left: Math.max(0, i * 62 - 128), behavior: 'smooth' }); } catch (x) {} }, 40);
     const pl = Object.assign({}, this.state.pl, patch);
     this.setState({ pl });
     const S = this.SKINS[pl.skin] || this.SKINS.rose;
@@ -2132,10 +2186,10 @@ class Component extends DCLogic {
     const Q = this.qOf(so);
     const qt = s.q.trim();
     const found = qt ? this.search(qt) : [];
-    const ids = found.map((x) => x.s.id), recIds = this.SONGS.filter((x) => !x.nc).slice(0, 8).map((x) => x.id);
+    const ids = found.map((x) => x.s.id), recList = this.ncmList(this.ncmDaily, 12).length ? this.ncmList(this.ncmDaily, 12) : this.ncmList(this.ncmChart, 12).length ? this.ncmList(this.ncmChart, 12) : this.SONGS.filter((x) => x.id > 0).slice(0, 8), recIds = recList.filter((x) => !x.nc).map((x) => x.id);
     const enter = (fn) => (e) => { if (e.key === 'Enter' && !(e.nativeEvent && e.nativeEvent.isComposing)) { e.preventDefault(); fn(); } };
     const dur = tw ? this.hms(s.now - R.t0) : '00:00:00';
-    const hero = so || this.song(13);
+    const hero = so || this.ncmList(this.ncmDaily, 1)[0] || this.ncmList(this.ncmChart, 1)[0] || this.song(13) || { id: null, t: '網易雲音樂', a: ['歌曲載入中'], al: '掃碼登入就會換成你的歌', c: ['#2A3266', '#8C6FD8'], d: 1 };   // 第一首：今天的日推 → 熱歌榜
     const sheetOn = s.sheet !== '';
     const shown = s.sheet || s.sheetLast;
     const c0 = so ? so.c[0] : '#3A3F7A', c1 = so ? so.c[1] : '#8FB8FF';
@@ -2173,7 +2227,7 @@ class Component extends DCLogic {
     }) : [];
 
     // ----- full player -----
-    const mi = ['vinyl', 'sleeve', 'cd', 'md', 'cassette', 'gramo', 'juke', 'pod', 'cover'].indexOf(P.mode);
+    const mi = ['a3d', 'vinyl', 'sleeve', 'cd', 'md', 'cassette', 'gramo', 'juke', 'pod', 'cover'].indexOf(P.mode);
     const qIds = s.queue && s.queue.length ? s.queue : this.SONGS.map((x) => x.id), qi = so ? qIds.indexOf(so.id) : -1;
     const nb = (k) => { const n = qIds.length; if (!n) return null; const i = qi < 0 ? 0 : qi; return this.song(qIds[(i + k + n) % n]); };
     const jk = [];
@@ -2185,8 +2239,8 @@ class Component extends DCLogic {
       parts: Array.from({ length: 14 }, (_, i) => ({ x: 30 + ((i * 53) % 330), y: 330 + ((i * 37) % 140), s: 2.5 + (i % 3), c: [c1, S.s, S.a][i % 3], d: (4 + (i % 4)).toFixed(1), dl: (-((i * 0.7) % 6)).toFixed(1) })),
       ps, p: S.p, s: S.s, label: tw ? '和' + tw.name + '一起聽' : playing ? '正在播放' : so ? '已暫停' : '還沒播放', skinName: S.n, al: so ? '《' + so.al + '》' : '選一首歌',
       mBg: this.rgba(S.p, 0.35), mx: Math.max(0, mi) * 100,
-      modes: [['vinyl', '黑膠'], ['sleeve', '封套'], ['cd', 'CD'], ['md', 'MD'], ['cassette', '磁帶'], ['gramo', '留聲機'], ['juke', '點唱機'], ['pod', '轉盤機'], ['cover', '封面']].map((m) => ({ go: () => this.setPl({ mode: m[0] }), on: String(P.mode === m[0]), n: m[1], c: P.mode === m[0] ? '#FFFFFF' : 'rgba(244,241,250,.65)' })),
-      disc: !s.lyOn, lyr: s.lyOn, vinyl: P.mode === 'vinyl', cd: P.mode === 'cd', cas: P.mode === 'cassette', cov: P.mode === 'cover', sleeve: P.mode === 'sleeve', md: P.mode === 'md', gramo: P.mode === 'gramo', juke: P.mode === 'juke', pod: P.mode === 'pod',
+      modes: [['a3d', '立體'], ['vinyl', '黑膠'], ['sleeve', '封套'], ['cd', 'CD'], ['md', 'MD'], ['cassette', '磁帶'], ['gramo', '留聲機'], ['juke', '點唱機'], ['pod', '轉盤機'], ['cover', '封面']].map((m) => ({ go: () => this.setPl({ mode: m[0] }), on: String(P.mode === m[0]), n: m[1], c: P.mode === m[0] ? '#FFFFFF' : 'rgba(244,241,250,.65)' })),
+      disc: !s.lyOn, lyr: s.lyOn, a3d: P.mode === 'a3d', vinyl: P.mode === 'vinyl', cd: P.mode === 'cd', cas: P.mode === 'cassette', cov: P.mode === 'cover', sleeve: P.mode === 'sleeve', md: P.mode === 'md', gramo: P.mode === 'gramo', juke: P.mode === 'juke', pod: P.mode === 'pod',
       slx: playing ? 98 : so ? 48 : 22, slr: playing ? -6 : -3, mdBg: 'linear-gradient(155deg, ' + this.rgba(S.p, 0.66) + ', ' + this.rgba(S.s, 0.4) + ')', mdSh: playing ? 124 : 0, ringC: this.rgba(S.p, 0.6),
       bubs: [['2.4', '0', '-1.1'], ['3.1', '-1.2', '-2.3'], ['2.7', '-2.1', '-0.4'], ['3.4', '-0.6', '-1.7']].map((b) => ({ d: b[0], dl: b[1], dl2: b[2] })),
       jkBtns: ['#FF5FA2', '#FFD36B', '#7CF5DD', '#9D8CFF', '#FF8A6B', '#7FE3BD'].map((c, i) => ({ c, op: playing ? (i % 2 ? 1 : 0.78) : 0.38 })),
@@ -2268,12 +2322,16 @@ class Component extends DCLogic {
       logs: logs.map((g, i) => { const w = W[g.who] || W.yan, open = R.expand === i; return { tog: () => this.setRoom({ expand: this.state.room.expand === i ? -1 : i }), open: String(open), bg: w.color, ink: w.ink, m: w.mark, date: fmtD(g.at), live: !!g.live, who: w.name, n: g.tracks.length, dur: Math.max(1, Math.round(g.dur / 60)) + ' 分鐘', rot: open ? 180 : 0, rows: open ? '1fr' : '0fr', tracks: g.tracks.map((id) => ({ n: (this.song(id) || { t: '?' }).t })) }; }),
       quick: ['這首好聽', '換下一首', '你來點一首', '暫停一下'].map((t) => ({ t, go: () => this.send(t) })),
       draft: R.draft, onDraft: (e) => this.setRoom({ draft: String(e.target.value).slice(0, 80) }), onKey: enter(() => this.send(this.state.room.draft)), send: () => this.send(this.state.room.draft), sendOp: R.draft.trim() ? 1 : 0.5,
-      pick: () => this.setState({ sheet: 'pick', sheetLast: 'pick', pk: '' }), chat: () => { this.setRoom({ tab: 'chat', unread: false }); this.setState({ rv: 'talk' }); this.later(90, () => { const el = document.getElementById('mrin'); if (el && el.focus) el.focus(); }); },
+      pick: () => { this.setState({ sheet: 'pick', sheetLast: 'pick', pk: '' }); if (this.ncmLoadSimi) this.ncmLoadSimi(); }, chat: () => { this.setRoom({ tab: 'chat', unread: false }); this.setState({ rv: 'talk' }); this.later(90, () => { const el = document.getElementById('mrin'); if (el && el.focus) el.focus(); }); },
       min: () => this.setRoom({ open: false, min: true }), end: () => this.endSession(), chatBg: R.tab === 'chat' ? 'rgba(255,255,255,.1)' : 'rgba(0,0,0,0)'
     };
 
     // ----- sheets -----
-    const pkList = (s.pk.trim() ? this.search(s.pk).map((x) => x.s) : this.SONGS).slice(0, 16);
+    // 點歌：沒輸入時分三排——為我推薦（網易雲日推）、你可能喜歡（和正在播的相似＋收藏）、熱門歌曲（熱歌榜）
+    const pkSrc = (t) => (t === 'rec' ? this.ncmList(this.ncmDaily, 30) : t === 'like' ? this.ncmList((this.ncmSimi || []).concat(this.ncmLiked || []).filter((id, i, a) => a.indexOf(id) === i), 30) : this.ncmList(this.ncmChart, 30));
+    const pkNcm = s.pk.trim() ? [] : pkSrc(s.pkTab).length ? pkSrc(s.pkTab) : s.pkTab === 'rec' ? pkSrc('hot') : [];
+    const pkList = s.pk.trim() ? this.search(s.pk).map((x) => x.s).slice(0, 20) : pkNcm.length ? pkNcm : this.ncmOnly ? [] : this.SONGS.slice(0, 16);
+    const pkLogged = !!(this.ncmDaily && this.ncmDaily.length);
     const plIds = s.plSrc === 'room' || s.plSrc === 'queue' ? s.queue.slice(0, 30) : s.queue;
     const eqSum = (i) => s.eq.b[i] + (i < 2 ? Math.round((s.eq.bass / 100) * (i === 0 ? 6 : 3)) : 0);
     const eqP = this.eqPath([0, 1, 2, 3, 4].map((i) => Math.max(-12, Math.min(12, eqSum(i)))));
@@ -2295,10 +2353,10 @@ class Component extends DCLogic {
       best: best0 ? (() => { const h = hlOf(best0); return { on: true, play: () => { this.pushSearch(qt); this.play(best0.s.id, ids); }, cover: this.cover(best0.s), pre: h[0], hit: h[1], post: h[2], sub: best0.s.a.join(' / ') + ' · ' + best0.s.al, why: best0.m.why }; })() : { on: false, play: () => {}, cover: '', pre: '', hit: '', post: '', sub: '', why: '' },
       artOn: artSet.length > 0, arts: artSet.slice(0, 4).map((n) => ({ go: () => this.setState({ q: n }), n, i: n.slice(0, 1), bg: 'linear-gradient(135deg, #A68FFF, #F7A6C2)' })),
       res: found.slice(1).map((x) => { const h = hlOf(x), wc = this.whyCol(x.m.why), r = this.row(x.s, ids); return { play: () => { this.pushSearch(qt); this.play(x.s.id, ids); }, op: r.op, cover: r.cover, tc: r.tc, pre: h[0], hit: h[1], post: h[2], why: x.m.why, whyBg: wc[0], whyC: wc[1], sub: x.s.a.join(' / '), q: r.q }; }),
-      hero: { play: () => { if (so) this.setState({ playing: !s.playing }); else this.play(hero.id, s.queue); }, cover: this.cover(hero), ps: playing ? 'running' : 'paused', kick: so ? (playing ? 'NOW PLAYING' : 'PAUSED') : "TONIGHT'S FIRST SONG", t: hero.t, sub: hero.a.join(' / ') + ' · ' + hero.al, icon: playing ? this.P_PAUSE : this.P_PLAY, btn: playing ? '暫停' : '播放' },
+      hero: { play: () => { if (so) this.setState({ playing: !s.playing }); else if (hero.id != null) this.play(hero.id, s.queue); }, cover: this.cover(hero), ps: playing ? 'running' : 'paused', kick: so ? (playing ? 'NOW PLAYING' : 'PAUSED') : "TONIGHT'S FIRST SONG", t: hero.t, sub: hero.a.join(' / ') + ' · ' + hero.al, icon: playing ? this.P_PAUSE : this.P_PLAY, btn: playing ? '暫停' : '播放' },
       hots: this.HOT.map((t, i) => ({ t, k: ['簡體', '羅馬拼音', '片假名', '拼音縮寫', '英文', '繁中'][i] || '', go: () => this.setState({ q: t }) })),
       hasSearches: s.searches.length > 0, searches: s.searches.map((t) => ({ t, go: () => this.setState({ q: t }) })),
-      recs: this.SONGS.slice(0, 8).map((x) => this.row(x, recIds)), recent: s.recent.map((id) => this.song(id)).filter(Boolean).map((x) => this.row(x, s.recent)),
+      recs: recList.map((x) => this.row(x, recIds)), recent: s.recent.map((id) => this.song(id)).filter(Boolean).map((x) => this.row(x, s.recent)),
       noPl: !s.playlists.length,
       pls: s.playlists.map((p) => ({ play: () => { const first = p.ids.find((id) => this.song(id) && !this.song(id).nc); if (first) { this.play(first, p.ids.slice()); this.setState({ open: true }); } }, covers: p.ids.slice(0, 4).concat([0, 0, 0, 0]).slice(0, 4).map((id) => ({ bg: this.cover(this.song(id)) })), cnt: p.ids.length + ' 首', n: p.n, sub: p.date + (p.with && W[p.with] ? ' · 和' + W[p.with].name : '') })),
       cap: { b: so ? 90 : 18, t: R.min && tw ? 'scale(1)' : 'scale(.6)', op: R.min && tw ? 1 : 0, vis: R.min && tw ? 'visible' : 'hidden', open: () => this.setRoom({ open: true, min: false }), wave: Array.from({ length: 6 }, (_, i) => ({ h: 8 + ((i * 5) % 10), d: (0.6 + i * 0.08).toFixed(2) })), ps: playing ? 'running' : 'paused' },
@@ -2318,9 +2376,9 @@ class Component extends DCLogic {
       invites: Object.keys(W).map((k) => { const w = W[k], on = s.together === k, wait = s.inviting === k; return { name: w.name, mark: w.mark, color: w.color, ink: w.ink, dot: w.dot, sub: on ? '正在和你一起聽' : wait ? '等待回覆⋯' : w.status, subC: on ? '#7FE3BD' : '#7889B0', btn: on ? '結束' : wait ? '邀請中' : '邀請', cls: on ? 'gbtn' : 'pearl', op: s.inviting && !wait ? 0.5 : 1, run: () => this.invite(k) }; }),
       queue: s.queue.map((id) => this.song(id)).filter(Boolean).map((x) => Object.assign(this.row(x, s.queue), { del: () => this.setState({ queue: this.state.queue.filter((y) => y !== x.id) }) })),
       openSavePl: () => this.setState({ sheet: 'savepl', sheetLast: 'savepl', plSrc: 'queue', plName: '我的歌單 ' + (s.playlists.length + 1) }),
-      skins: Object.keys(this.SKINS).map((k) => { const K = this.SKINS[k], on = P.skin === k; const def = { rose: ['cover', 'clear', 'soft', 'pill'], midnight: ['vinyl', 'black', 'soft', 'circle'], y2k: ['cassette', 'clear', 'neon', 'square'], mint: ['cd', 'holo', 'soft', 'circle'] }[k]; return { pick: () => { this.setPl({ skin: k, mode: def[0], disc: def[1], glow: def[2], btn: def[3] }); this.flash('換成「' + K.n + '」'); }, on: String(on), n: K.n, p: K.p, s: K.s, a: K.a, bg: 'radial-gradient(80% 70% at 85% 30%, ' + this.rgba(K.p, 0.32) + ', rgba(0,0,0,0) 70%), ' + K.bg, glow: this.rgba(K.p, 0.45), label: 'radial-gradient(circle at 40% 35%, ' + K.s + ', ' + K.p + ')', ring: on ? '0 0 0 2px ' + K.p + ', 0 12px 26px -12px ' + this.rgba(K.p, 0.6) : 'inset 0 0 0 1px rgba(255,255,255,.1)', chk: on ? 1 : 0, chkS: on ? 1 : 0.4 }; }),
+      skins: Object.keys(this.SKINS).map((k) => { const K = this.SKINS[k], on = P.skin === k; const def = { rose: ['a3d', 'clear', 'soft', 'pill'], midnight: ['vinyl', 'black', 'soft', 'circle'], y2k: ['cassette', 'clear', 'neon', 'square'], mint: ['cd', 'holo', 'soft', 'circle'] }[k]; return { pick: () => { this.setPl({ skin: k, mode: def[0], disc: def[1], glow: def[2], btn: def[3] }); this.flash('換成「' + K.n + '」'); }, on: String(on), n: K.n, p: K.p, s: K.s, a: K.a, bg: 'radial-gradient(80% 70% at 85% 30%, ' + this.rgba(K.p, 0.32) + ', rgba(0,0,0,0) 70%), ' + K.bg, glow: this.rgba(K.p, 0.45), label: 'radial-gradient(circle at 40% 35%, ' + K.s + ', ' + K.p + ')', ring: on ? '0 0 0 2px ' + K.p + ', 0 12px 26px -12px ' + this.rgba(K.p, 0.6) : 'inset 0 0 0 1px rgba(255,255,255,.1)', chk: on ? 1 : 0, chkS: on ? 1 : 0.4 }; }),
       skinRows: [
-        { n: '播放模式', opts: this.chips([['vinyl', '黑膠'], ['sleeve', '封套'], ['cd', 'CD'], ['md', 'MD'], ['cassette', '磁帶'], ['gramo', '留聲機'], ['juke', '點唱機'], ['pod', '轉盤機'], ['cover', '封面']], P.mode, (x) => this.setPl({ mode: x })) },
+        { n: '播放模式', opts: this.chips([['a3d', '立體'], ['vinyl', '黑膠'], ['sleeve', '封套'], ['cd', 'CD'], ['md', 'MD'], ['cassette', '磁帶'], ['gramo', '留聲機'], ['juke', '點唱機'], ['pod', '轉盤機'], ['cover', '封面']], P.mode, (x) => this.setPl({ mode: x })) },
         { n: '唱片外觀', opts: this.chips([['black', '黑膠'], ['clear', '透明'], ['holo', '全息'], ['color', '彩膠'], ['marble', '大理石'], ['gold', '金唱片'], ['pic', '圖片膠']], P.disc, (x) => this.setPl({ disc: x })) },
         { n: '背景', opts: this.chips([['album', '專輯取色'], ['solid', '純色'], ['glass', '玻璃']], P.bg, (x) => this.setPl({ bg: x })) },
         { n: '光暈強度', opts: this.chips([['none', '無'], ['soft', '柔光'], ['neon', '霓虹']], P.glow, (x) => this.setPl({ glow: x })) },
@@ -2343,7 +2401,12 @@ class Component extends DCLogic {
         ]
       },
       pk: {
-        q: s.pk, onQ: (e) => this.setState({ pk: String(e.target.value).slice(0, 40) }),
+        q: s.pk, onQ: (e) => { const v = String(e.target.value).slice(0, 40); this.setState({ pk: v }); clearTimeout(this.pkT); if (this.ncmFind && v.trim()) this.pkT = setTimeout(() => this.ncmFind(v), 450); },
+        tabsOn: !s.pk.trim(),
+        tabs: [['rec', '為我推薦'], ['like', '你可能喜歡'], ['hot', '熱門歌曲']].map((t) => ({ n: t[1], on: String(s.pkTab === t[0]), bg: s.pkTab === t[0] ? 'linear-gradient(110deg, #8FB8FF, #B49CFF 55%, #FF9FCF)' : 'rgba(255,255,255,.07)', c: s.pkTab === t[0] ? '#0B0A24' : '#C9D3EE', go: () => { this.setState({ pkTab: t[0] }); if (t[0] === 'like' && this.ncmLoadSimi) this.ncmLoadSimi(); } })),
+        note: s.pk.trim() ? '' : s.pkTab === 'rec' ? (pkLogged ? '網易雲每天為你挑的歌' : pkNcm.length ? '還沒登入網易雲，先給你熱歌榜' : '') : s.pkTab === 'like' ? (this.ncmSimi && this.ncmSimi.length ? (this.ncmLiked && this.ncmLiked.length ? '和正在播的歌相似，再加上你收藏的歌' : '和正在播的歌相似') : pkNcm.length ? '你收藏的歌' : '') : '網易雲熱歌榜',
+        empty: !pkList.length,
+        emptyT: s.pk.trim() ? '找不到「' + s.pk.trim() + '」' : s.pkTab === 'like' ? '先播一首歌，這裡會列出相似的歌' : s.pkTab === 'rec' ? '掃碼登入網易雲，就會看到每天為你挑的歌' : '熱歌榜載入中⋯',
         list: pkList.map((x) => { const inQ = s.queue.indexOf(x.id) >= 0 && x.id !== s.cur, cur = x.id === s.cur; return { cover: this.cover(x), t: x.t, sub: x.a.join(' / ') + ' · ' + this.qOf(x).t, op: x.nc ? 0.5 : 1, btn: cur ? '播放中' : x.nc ? '無版權' : inQ ? '已在佇列' : '點播', cls: cur || inQ || x.nc ? 'gbtn' : 'pearl', add: () => { if (!cur && !inQ && !x.nc) this.addReq(x.id, 'me'); } }; })
       },
       spl: {

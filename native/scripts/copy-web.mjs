@@ -55,6 +55,8 @@ const MUST_HAVE = [
   'yw-native-runtime.js', 'yw-native.css', 'yw-screen.js', 'yw-screen.css',
   'yowen-supabase.js', 'yowen-auth-config.js', 'vendor/supabase-js.2.119.2.js',
   'os/bridge.js', 'os/adapters.js', 'os/Main.dc.html', 'os/screen-chat.js', 'icons/icon-512.png',
+  // 「這台手機」（YWDevice）：核心＋各平台轉接檔；App 版的分享進來、收件匣在 yw-device-iphone.js
+  'yw-device.js', 'yw-device-android.js', 'yw-device-ios.js', 'yw-device-iphone.js', 'yw-device-web.js', 'os/Device.html', 'os/device-page.js',
 ];
 
 function keep(rel) {

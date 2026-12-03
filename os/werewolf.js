@@ -776,26 +776,35 @@
     }).then(function () { if (my === EYE.seq) { F.el.classList.remove('tap', 'on', 'out'); EYE.skip = null; if (!alive()) F.set(2); } });
   }
 
-  // ---------- 3D 村莊棋盤（漸進增強）----------
-  // 載得起來就把中間的平面桌子換成 3D 的黑荊棘村莊（os/werewolf-3d.js）；載不起來、裝置不支援、或跑不動，就維持原本的畫面。
-  // 3D 只知道「現在是白天還是夜晚」和座位在畫面上的位置；身份、存活、選取都不會傳進去。頭像、標記、票數、發牌翻牌仍然是下面這些 DOM。
-  // 設定 warmth.werewolf.settings 的 d3 === false 可以關掉。
-  D3 = { ctl: null, on: false, host: null, run: null, tok: 0 };
+  // ---------- 3D 桌面（漸進增強）----------
+  // 預設是「哥德劇場」（os/werewolf-theater.js）：圓桌、高背椅、頭像立牌、發牌、投票籌碼、夜間技能都在 3D 裡演，座位的 DOM 只留透明的點擊範圍與名牌。
+  // 選單可以換成「黑荊棘村莊」（os/werewolf-3d.js：只把桌心換成 3D 村莊，其他照舊）或關掉 3D（舊設定 d3 === false 也算關掉）。
+  // 載不起來、裝置不支援、或跑不動，就維持原本的平面畫面（開場也會改回平面的發牌）。
+  // 資訊隔離：劇場只拿得到座位的公開資料、這位觀看者自己的介面狀態（不含任何身份）、canSee 過濾過而且只留白名單欄位的事件、
+  // 已經公開翻開的牌、發牌時自己的那一張，以及終局的全部身份；村莊只知道白天或夜晚與座位的位置。
+  D3 = { ctl: null, on: false, host: null, run: null, tok: 0, kind: null, broken: false };
+  function d3Mode() {
+    if ((ls(K.settings) || {}).d3 === false) return 'off';
+    return SET.d3mode === 'village' || SET.d3mode === 'off' ? SET.d3mode : 'theater';
+  }
+  function thOn(run) { return !!(D3.on && D3.kind === 'theater' && D3.ctl && (!run || D3.run === run)); }
   function d3Stop() {
     D3.tok++;
     if (D3.ctl) { try { D3.ctl.dispose(); } catch (e) { /* 略過 */ } }
     if (D3.host && D3.host.parentNode) D3.host.parentNode.removeChild(D3.host);
-    D3.ctl = null; D3.on = false; D3.host = null; D3.run = null;
-    var gm = document.getElementById('wwgame'); if (gm) gm.classList.remove('d3');
+    D3.ctl = null; D3.on = false; D3.host = null; D3.run = null; D3.kind = null;
+    var gm = document.getElementById('wwgame'); if (gm) gm.classList.remove('d3', 'th');
+    var cb = document.getElementById('wwthcam'); if (cb && cb.parentNode) cb.parentNode.removeChild(cb);
   }
   function d3Start(run) {
-    d3Stop();
-    if ((ls(K.settings) || {}).d3 === false) return;
+    d3Stop(); D3.broken = false;
+    var mode = d3Mode(); if (mode === 'off') return;
     var tw = document.getElementById('wwtw'); if (!tw) return;
-    var my = D3.tok, host = document.createElement('div'); host.className = 'ww-3d'; host.setAttribute('aria-hidden', 'true'); tw.insertBefore(host, tw.firstChild);
-    D3.host = host; D3.run = run;
-    var back2d = function () { if (my === D3.tok) { d3Stop(); if (S.run === run && document.getElementById('wwseats')) { layoutSeats(run); refreshSeats(run); } } };
-    var imp; try { imp = new Function('u', 'return import(u)')('./werewolf-3d.js'); } catch (e) { back2d(); return; }
+    var my = D3.tok, host = document.createElement('div'); host.className = mode === 'theater' ? 'ww-th' : 'ww-3d'; host.setAttribute('aria-hidden', 'true'); tw.insertBefore(host, tw.firstChild);
+    D3.host = host; D3.run = run; D3.kind = mode;
+    var back2d = function () { if (my === D3.tok) { d3Stop(); D3.broken = true; if (S.run === run && document.getElementById('wwseats')) { layoutSeats(run); refreshSeats(run); } } };
+    var imp; try { imp = new Function('u', 'return import(u)')(mode === 'theater' ? './werewolf-theater.js' : './werewolf-3d.js'); } catch (e) { back2d(); return; }
+    if (mode === 'theater') { thMount(run, host, my, imp, back2d); return; }
     imp.then(function () {
       if (my !== D3.tok) return;
       if (!window.WW3D || !window.WW3D.supported) throw new Error('unsupported');
@@ -810,6 +819,232 @@
         D3.on = true; layoutSeats(run); refreshSeats(run); ctl.relayout();
       });
     }).catch(function (e) { try { console.warn('[狼人殺] 3D 桌面沒有啟用：', e && e.message); } catch (e2) { /* 略過 */ } back2d(); });
+  }
+  // ---------- 哥德劇場 ----------
+  function thMount(run, host, my, imp, back2d) {
+    host.innerHTML = '<div class="ww-thload"><small>3D THEATRE</small><i><b></b></i></div>';
+    var bar = host.querySelector('.ww-thload b');
+    imp.then(function () {
+      if (my !== D3.tok) return;
+      var TH = window.WWTheater;
+      if (!TH || !TH.supported) throw new Error('unsupported');
+      var g = run.game, pub = thPublic(run);
+      var ctl = TH.mount(host, {
+        phase: root.getAttribute('data-scene') === 'day' ? 'day' : 'night',
+        seats: g.state.players.map(function (p) { return { id: p.id, seat: p.seat, name: p.name, avatar: p.avatar || '', me: p.id === run.humanId }; }),
+        viewer: run.mode === 'play' ? run.humanId : null, cards: XC, revealed: pub.revealed,
+        cam: thCamMode(run), follow: SET.thfollow !== false,
+        onLayout: function () { if (my === D3.tok && D3.on) thPlace(run); },
+        onProgress: function (f) {
+          var k = 'scaleX(' + clamp(f, 0, 1).toFixed(3) + ')', b2 = document.getElementById('wwthbar');
+          if (bar) bar.style.transform = k; if (b2) b2.style.transform = k;
+        },
+        onSlow: back2d,
+        onTap: function (id) { if (my === D3.tok && S.run === run && !run.dead) thTap(run, id); }
+      });
+      D3.ctl = ctl;
+      thSync(run);
+      return ctl.ready.then(function () {
+        if (my !== D3.tok) return;
+        var gm = document.getElementById('wwgame'); if (gm) gm.classList.add('th');
+        D3.on = true; host.classList.add('on');
+        layoutSeats(run); refreshSeats(run); thCamBtn(run);
+        var ld = host.querySelector('.ww-thload'); if (ld) { ld.classList.add('done'); setTimeout(function () { if (ld.parentNode) ld.parentNode.removeChild(ld); }, 800); }
+      });
+    }).catch(function (e) { try { console.warn('[狼人殺] 3D 劇場沒有啟用：', e && e.message); } catch (e2) { /* 略過 */ } back2d(); });
+  }
+  // 已經「演過」的公開事件：誰已經出局、警徽在誰身上、誰的牌已經公開翻開（中途載入劇場、續玩時用；引擎的狀態會比畫面早一步，不能直接拿來畫）
+  function thPublic(run) {
+    var out = { dead: {}, sheriff: null, revealed: {} }, shown = run.ui.shownSeq || 0;
+    run.game.state.events.forEach(function (e) {
+      if (e.vis !== 'public' || e.seq > shown) return;
+      if (e.type === 'dawn') e.deaths.forEach(function (id) { out.dead[id] = 1; });
+      else if (e.type === 'exile') out.dead[e.actor] = 1;
+      else if (e.type === 'shoot') { out.dead[e.target] = 1; out.revealed[e.actor] = e.role; }
+      else if (e.type === 'reveal') out.revealed[e.actor] = e.role;
+      else if (e.type === 'idiot_flip') out.revealed[e.actor] = 'idiot';
+      else if (e.type === 'sheriff_elected') out.sheriff = e.actor;
+      else if (e.type === 'badge_pass') out.sheriff = e.target;
+      else if (e.type === 'badge_torn' || e.type === 'sheriff_none') out.sheriff = null;
+    });
+    return out;
+  }
+  // 座位狀態交給劇場：只有公開狀態與這位觀看者自己的介面狀態（和 DOM 座位上顯示的一樣），沒有任何身份
+  function thSync(run, v) {
+    if (!D3.ctl || D3.kind !== 'theater' || D3.run !== run) return;
+    v = v || dispView(run);
+    var U = run.ui, pub = thPublic(run), wolfT = U.wolfT && isWolfViewer(run) ? U.wolfT : null, pick = !!(U.sel && !U.composing);
+    var has = function (a, id) { return !!(a && a.indexOf(id) >= 0); };
+    D3.ctl.sync(v.players.map(function (p) {
+      return { id: p.id, alive: !pub.dead[p.id], sheriff: pub.sheriff === p.id, speaking: U.speaking === p.id, thinking: U.thinking === p.id,
+        sel: pick && has(U.sel, p.id), dim: pick && !!U.dimOthers && !has(U.sel, p.id), picked: U.picked === p.id, wolfPick: U.picked === p.id && U.pickTone === 'wolf',
+        target: U.target === p.id, awake: has(U.awake, p.id), dying: U.dying === p.id, cand: has(U.cand, p.id), pk: has(U.pk, p.id), wolfaim: !!(wolfT && wolfT[p.id]) };
+    }));
+  }
+  // 座位的 DOM 貼到 3D 立牌上：透明的點擊範圍＋名牌（鏡頭一動就跟著重排）；靠鏡頭的那一半座位疊在上面
+  function thPlace(run) {
+    if (!thOn(run)) return;
+    var off = D3.host.offsetTop, scr = D3.ctl.seatScreen(), mid = 0;
+    scr.forEach(function (r) { mid += (r.y + r.h) / Math.max(1, scr.length); });
+    scr.forEach(function (r) {
+      var el = document.getElementById('seat-' + r.id); if (!el) return;
+      el.classList.toggle('off3d', !r.vis);
+      if (!r.vis) return;
+      var w = clamp(r.w + 10, 46, 120), h = clamp(r.h + 10, 56, 200);
+      el.style.left = r.x.toFixed(1) + 'px'; el.style.top = (r.y + off - 5).toFixed(1) + 'px';
+      el.style.width = w.toFixed(1) + 'px'; el.style.marginLeft = (-w / 2).toFixed(1) + 'px'; el.style.height = h.toFixed(1) + 'px';
+      el.style.zIndex = r.y + r.h > mid ? '3' : '2';
+    });
+    var cs = D3.ctl.clockScreen(), tw = document.getElementById('wwtw');
+    if (cs && tw) { tw.style.setProperty('--thcx', cs.x.toFixed(1) + 'px'); tw.style.setProperty('--thcy', (cs.y + off).toFixed(1) + 'px'); tw.style.setProperty('--thcr', cs.r.toFixed(1) + 'px'); }
+  }
+  function thGeom(run) {
+    var scr = D3.ctl.seatScreen(), off = D3.host.offsetTop;
+    if (!scr || scr.length !== run.game.state.players.length) return null;
+    return scr.map(function (r) { return { x: r.x, y: r.y + off + r.h * 0.5, sz: clamp(Math.round(Math.min(r.w, r.h)), 30, 64) }; });
+  }
+  // 點到立牌（DOM 名牌沒蓋到的地方）：跟點座位一樣——選人的時候就是選人，不然就打開座位資訊、鏡頭靠過去
+  function thTap(run, id) {
+    if (run.ui.onPick && run.ui.sel && run.ui.sel.indexOf(id) >= 0) { run.ui.onPick(id); return; }
+    seatInfo(run, id); D3.ctl.focus(id);
+  }
+  // 劇場的事件：presentOne 已經用 canSee 擋掉這位觀看者看不到的事件，這裡再只留動畫需要的欄位
+  var TH_EV = { night: [], dawn: ['deaths'], sheriff_start: [], discussion: [], pk: ['ids'], seer_result: ['actor', 'target', 'wolf'], guard_act: ['actor', 'target'], witch_info: ['actor', 'target'],
+    witch_act: ['actor', 'save', 'poison'], wolf_kill: ['target', 'votes'], shoot: ['actor', 'target', 'role'], idiot_flip: ['actor'], reveal: ['actor', 'role'], exile: ['actor'], no_exile: [],
+    sheriff_elected: ['actor'], badge_pass: ['actor', 'target'], badge_torn: ['actor'], sheriff_none: [] };
+  function thEvent(run, e) {
+    if (!thOn(run) || !TH_EV[e.type]) return null;
+    var o = { type: e.type, day: e.day };
+    TH_EV[e.type].forEach(function (k) { if (e[k] != null) o[k] = typeof e[k] === 'object' ? JSON.parse(JSON.stringify(e[k])) : e[k]; });
+    // 夜裡的私密動作（只有看得到的人會收到）才用特寫鏡頭；倍速觀戰時動畫跟著加快
+    return thWait(run, D3.ctl.event(o, { rate: run.mode === 'watch' ? 1 / run.speed : 1, close: e.vis !== 'public' }), 9000);
+  }
+  // 等劇場的動畫；劇場中途被關掉（換場景、跑不動退回平面）或卡住時，對局不能停下來
+  function thWait(run, p, ms) {
+    if (!p || !p.then) return null;
+    return new Promise(function (res) {
+      var done = false, iv = 0, to = 0;
+      var fin = function () { if (done) return; done = true; clearInterval(iv); clearTimeout(to); res(); };
+      iv = setInterval(function () { if (run.dead || !thOn(run)) fin(); }, 250);
+      to = setTimeout(fin, ms || 8000);
+      p.then(fin, fin);
+    });
+  }
+  function thReady(run, ms) {
+    return new Promise(function (res) {
+      var t0 = performance.now();
+      (function chk() {
+        if (run.dead || S.run !== run || D3.run !== run || D3.kind !== 'theater') return res(false);
+        if (D3.on) return res(true);
+        if (performance.now() - t0 > ms) return res(false);
+        setTimeout(chk, 100);
+      })();
+    });
+  }
+  // 預言家看到的結果：3D 裡鏡頭靠近、目標頭上浮出記號；下方再寫一行字（沒有平面翻牌、沒有毛玻璃）
+  function thSeerNote(run, e) {
+    if (run.dead) return Promise.resolve();
+    var p = run.game.player(e.target);
+    var tok = overOpen('<div class="ww-thnote"><small>SEER · NIGHT ' + pad2(e.day) + '</small><p class="res">' + p.seat + ' 號 ' + esc(p.name) + ' 是 <span class="' + (e.wolf ? 'w' : 'g') + '">' + (e.wolf ? '狼人' : '好人') + '</span></p><p class="ww-note">只有你知道這個結果</p></div>', 'thnote');
+    SFX.play('reveal');
+    return new Promise(function (r) { setTimeout(function () { overClose(tok).then(r); }, 2300); });
+  }
+  function thFinale(run, e) {
+    if (!thOn(run) || !e.roles) return null;
+    return thWait(run, D3.ctl.finale({ roles: e.roles.map(function (r) { return { id: r.id, role: r.role }; }), winner: e.winner }), 20000);
+  }
+  // 開場（企劃 4.1）：劇場的門打開、鏡頭穿過走道來到桌邊、一個一個入座、牌從桌心攤開、洗牌發牌、翻開自己的牌、燈光轉暗
+  // 文字（場景名稱、自己的身份、進入長夜）是 DOM；其他人的牌永遠是背面。劇場 15 秒內沒好就改回平面的開場（回傳 false）
+  function thOpening(run) {
+    var g = run.game, b = g.state.board, n = g.state.players.length, quick = run.cfg.anim === 'fast';
+    var live = function () { return !run.dead && S.run === run; };
+    var mine = run.mode === 'play' ? g.player(run.humanId) : null;
+    var tok = overOpen('<div class="ww-deal ww-thop wait"><button class="ww-ic ww-opback" data-a="opback" aria-label="返回大廳">' + ic('back') + '</button><div class="modes"><button class="ww-chip" data-a="opskip">跳過 ›</button></div>' +
+      '<div class="ttl"><small>' + esc(b.en) + '</small><b>' + esc(b.zh) + '</b><span>' + n + ' 人 · ' + AI.DIFFICULTY[run.cfg.diff].zh + '難度 · ' + HOSTS[run.cfg.host].zh + '主持</span></div>' +
+      '<div class="ld"><i><b id="wwthbar"></b></i><span>劇場佈景中</span></div><div class="cap" id="wwthcap" aria-live="polite"></div><div class="reveal" id="wwrev"></div></div>', 'deal thop');
+    var box = over.querySelector('.ww-thop'), skip = false, flipT = 0, capT = 0, seatsEls = [];
+    // 平面開場在點「開始」後不到一秒就有發牌聲，iPhone／iPad 的音訊就是那時解鎖的；劇場要先佈景，第一個聲音晚了好幾秒，
+    // 所以趁還在點擊的手勢裡先把音訊解鎖（只解鎖，不出聲）
+    if (SFX.unlock) { try { SFX.unlock(); } catch (e) { /* 略過 */ } }
+    // 每一段的字幕（場景名稱淡出以後）
+    var CAPS = { seat: n + ' 位賓客依序入座', spread: '身份牌在桌心攤開', shuffle: '洗牌', deal: '一人一張　只有自己看得到', mine: '翻開你的身份牌' };
+    var caption = function (name) {
+      var el = box && box.querySelector('.cap'); if (!el) return;
+      clearTimeout(capT); el.classList.remove('on');
+      if (!CAPS[name] || skip) return;
+      capT = setTimeout(function () { if (!live()) return; el.textContent = CAPS[name]; el.classList.add('on'); }, REDUCE ? 0 : 260);
+    };
+    root.classList.add('ww-opening');
+    run.opSkip = function () { skip = true; if (thOn(run)) D3.ctl.dealSkip(); };
+    var end = function () { clearTimeout(flipT); clearTimeout(capT); run.opSkip = null; run.opGo = null; root.classList.remove('ww-opening'); seatsEls.forEach(function (el) { el.classList.remove('lit'); }); };
+    var mineOver = function () { return over.getAttribute('data-tok') === tok; };
+    return thReady(run, 15000).then(function (ok) {
+      if (!live()) { end(); overClose(tok, true); return true; }
+      if (!ok) { end(); return false; }
+      seatsEls = $$('.ww-seat', document.getElementById('wwseats') || root);
+      if (box) { box.classList.remove('wait'); box.setAttribute('data-step', 'door'); }
+      over.classList.add('clear');
+      var dealt = D3.ctl.deal({
+        mode: skip ? 'skip' : quick ? 'fast' : 'full', mine: mine ? { id: mine.id, role: mine.role } : null,
+        onLit: function (i) { if (seatsEls[i]) seatsEls[i].classList.add('lit'); },
+        onStep: function (name) {
+          if (box) box.setAttribute('data-step', name);
+          caption(name);
+          if (name === 'spread' || name === 'deal') SFX.play('deal');
+          else if (name === 'shuffle') SFX.play('shuffle');
+          else if (name === 'mine') flipT = setTimeout(function () { if (live()) SFX.play('flip'); }, skip || REDUCE ? 0 : quick ? 560 : 1080);
+        }
+      });
+      return thWait(run, dealt, 45000).then(function () {
+        if (!live()) return;
+        var rv = mineOver() ? $('#wwrev', over) : null, md = mineOver() ? $('.modes', over) : null;
+        if (md) md.style.display = 'none';
+        if (box) box.setAttribute('data-step', 'done');
+        if (!mine) {
+          // 觀戰：板子配置與一句說明
+          if (rv) { rv.innerHTML = compCard(b) + '<b>AI 觀戰 · 長夜開始</b><p>' + n + ' 位角色已經入座，身份已經發下。</p>'; rv.classList.add('on', 'comp'); }
+          return new Promise(function (r) { setTimeout(r, skip ? 700 : 2000); });
+        }
+        var r = R[mine.role], mates = g.viewFor(mine.id).know.teammates || [];
+        if (rv) {
+          rv.innerHTML = '<small>YOUR ROLE · SEAT ' + pad2(mine.seat) + '</small><b>你是 ' + mine.seat + ' 號 · ' + r.zh + '</b><p>' + esc(r.skill) + '</p>' + (mates.length ? '<div class="mates">狼隊友：' + mates.map(function (id) { return g.player(id).seat + ' 號 ' + esc(g.player(id).name); }).join('、') + '</div>' : '') +
+            '<button class="ww-btn" data-a="opgo">' + ic('moon') + '進入長夜</button>';
+          rv.classList.add('on');
+        }
+        return new Promise(function (res) { run.opGo = function () { run.opGo = null; res(); }; if (!live()) res(); });
+      }).then(function () {
+        end();
+        if (!live()) { overClose(tok, true); return true; }
+        overClose(tok);
+        // 自己的牌放回桌上、燈光轉暗，接著主持人宣布第一夜
+        return Promise.resolve(thOn(run) ? thWait(run, D3.ctl.dealEnd(), 6000) : null).then(function () { return true; });
+      });
+    });
+  }
+  // 鏡頭：劇場（預設，可以小範圍拖曳）→ 第一人稱（自己下場時）→ 俯視；選擇會記住
+  var TH_CAM = { theater: '劇場', first: '第一人稱', top: '俯視' };
+  function thCamMode(run) { var m = SET.thcam; return m === 'top' || (m === 'first' && run.mode === 'play') ? m : 'theater'; }
+  function thCamBtn(run) {
+    var tw = document.getElementById('wwtw'); if (!tw || !thOn(run)) return;
+    var b = document.getElementById('wwthcam');
+    if (!b) { b = document.createElement('button'); b.id = 'wwthcam'; b.className = 'ww-thcam'; b.setAttribute('data-a', 'thcam'); tw.appendChild(b); }
+    var m = D3.ctl.cameraMode;
+    b.innerHTML = svg('<path d="M3.5 8.5h3.8l1.7-2.6h6l1.7 2.6h3.8v10.6h-17z"/><circle cx="12" cy="13.6" r="3.4"/>') + '<small>' + TH_CAM[m] + '</small>';
+    b.setAttribute('aria-label', '切換鏡頭，現在是' + TH_CAM[m]);
+  }
+  function thCamCycle(run) {
+    if (!thOn(run)) return;
+    var order = run.mode === 'play' ? ['theater', 'first', 'top'] : ['theater', 'top'];
+    var nx = order[(order.indexOf(D3.ctl.cameraMode) + 1) % order.length];
+    D3.ctl.camera(nx); SET.thcam = nx; saveSet();
+    thCamBtn(run); toast('鏡頭：' + TH_CAM[nx], 1400);
+  }
+  // 選單裡的 3D 設定
+  function thMenuRows() {
+    var m = d3Mode();
+    return '<div class="ww-row"><div class="t"><b>3D 場景</b><span>載不起來或跑不動時會自動改用平面</span></div><div class="ww-seg" role="radiogroup" aria-label="3D 場景">' +
+      [['theater', '劇場'], ['village', '村莊'], ['off', '關閉']].map(function (o) { return '<button role="radio" aria-checked="' + (m === o[0]) + '" class="' + (m === o[0] ? 'on' : '') + '" data-a="d3mode" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
+      '<div class="ww-row"><div class="t"><b>劇場鏡頭跟著發言者</b><span>輕輕轉向正在說話的人</span></div><button class="ww-tg' + (SET.thfollow !== false ? ' on' : '') + '" role="switch" aria-checked="' + (SET.thfollow !== false) + '" aria-label="劇場鏡頭跟著發言者" data-a="mtgl" data-k="thfollow"></button></div>';
   }
   function renderGame(run) {
     var g = run.game, n = g.state.players.length;
@@ -832,12 +1067,13 @@
   }
   function seatGeom(run) {
     root.classList.toggle('ww-short', root.offsetHeight < 760);
+    if (thOn(run)) { var g3 = thGeom(run); if (g3) return g3; }
     var tw = document.getElementById('wwtw');
     var w = tw ? tw.offsetWidth : 390, h = tw ? tw.offsetHeight : 432;
     var n = run.game.state.players.length, short = root.classList.contains('ww-short');
     var sz = (n <= 6 ? 56 : n <= 9 ? 50 : 44) - (short ? 6 : 0);
     var rx = Math.min(w / 2 - (short ? 34 : 38), n <= 6 ? 132 : n <= 9 ? 148 : 156);
-    if (D3.on && D3.run === run) rx = Math.min(w / 2 - sz / 2 - 6, 166);      // 3D 村莊在中間：左右的座位往外讓，少蓋到棋盤
+    if (D3.on && D3.run === run && D3.kind === 'village') rx = Math.min(w / 2 - sz / 2 - 6, 166);      // 3D 村莊在中間：左右的座位往外讓，少蓋到棋盤
     var ry = Math.min(h / 2 - sz / 2 - (short ? 14 : 24), n <= 6 ? 150 : 168);
     var cx = w / 2, cy = h / 2 + (short ? -2 : 2);
     var out = [];
@@ -857,6 +1093,7 @@
         '<span class="ring">' + avatar(p, G.sz, p.id === run.humanId) + (p.id === run.humanId ? '<span class="micb" aria-hidden="true">' + ic('mic') + ic('micOff') + '</span>' : '') + '<svg class="tmr" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19"/></svg><span class="no">' + p.seat + '</span><span class="x">' + ic('x') + '</span><span class="tag"></span><span class="wave"><i></i><i></i><i></i></span></span>' +
         '<span class="nm' + (p.id === run.humanId ? ' me' : '') + '">' + esc(p.id === run.humanId ? '你' : p.name) + '</span></button>';
     }).join('');
+    if (thOn(run)) thPlace(run);
   }
   function seatCenter(run, id) {
     var geo = seatGeom(run), i = run.game.state.players.findIndex(function (p) { return p.id === id; });
@@ -907,6 +1144,7 @@
       else if (wtxt) { if (!wa) { el.insertAdjacentHTML('beforeend', '<span class="wclaw">' + svg(SIG.wolf) + '<b></b></span>'); wa = el.querySelector('.wclaw'); } wa.querySelector('b').textContent = wtxt; }
       el.setAttribute('aria-label', p.seat + ' 號 ' + (p.id === run.humanId ? '你' : p.name) + '，' + (p.alive ? '存活' : '已出局') + (p.sheriff ? '，警長' : '') + (p.role ? '，' + R[p.role].zh : '') + (wtxt ? '，狼隊提議：' + wtxt + ' 號' : ''));
     });
+    thSync(run, v);
   }
   function phaseTitle(run) {
     var g = run.game.state, d = g.day, ph = g.phase;
@@ -1167,6 +1405,7 @@
       '<div class="bar"><i id="wwbar"></i></div>' + (thinking ? '' : '<button class="skip" data-a="skip">' + (run.mode === 'watch' ? '下一段' : '跳過') + ' ›</button>'));
   }
   function clock(frac) {
+    if (thOn()) D3.ctl.timer(frac);
     var c = document.getElementById('wwclock');
     if (!c) return;
     if (frac == null) { c.classList.remove('on'); return; }
@@ -1495,7 +1734,13 @@
   function sttCloud() { try { var Y = (window.top && window.top.YWSTT) || (window.parent && window.parent.YWSTT); return Y && Y.use() ? Y : null; } catch (e) { return null; } }
   function micHint(code) {
     var h = null; try { var T = window.top || window.parent; h = T && T.YWVoiceHint ? T.YWVoiceHint(code) : null; } catch (e) { h = null; }
-    return h ? h.title + '：' + h.body : ({ 'not-allowed': '麥克風沒有開放權限，請到瀏覽器或系統設定允許', 'service-not-allowed': '麥克風沒有開放權限，請到瀏覽器或系統設定允許', 'audio-capture': '找不到麥克風', network: '語音辨識連不上', unsupported: '這個瀏覽器不支援語音辨識', insecure: '要在 https 底下才能用麥克風' }[code] || '語音輸入無法使用');
+    return h ? h.title + '：' + h.body : ({ 'not-allowed': '麥克風沒有開放權限，請到瀏覽器或系統設定允許', 'service-not-allowed': '麥克風沒有開放權限，請到瀏覽器或系統設定允許', 'audio-capture': '找不到麥克風', network: '聽寫連不上', unsupported: '這個瀏覽器不能聽寫', insecure: '要在 https 底下才能用麥克風' }[code] || '語音輸入無法使用');
+  }
+  // 名字提示：這一局其他玩家的名字（辨識比較不會把名字聽錯）。她自己的座位（名字是「你」）和代名詞不帶，免得占名額又讓辨識偏向「你」
+  function micNames() {
+    var r = S.run, out = [];
+    try { if (r && r.game && r.game.state) r.game.state.players.forEach(function (p) { var n = String(p && p.name || '').trim(); if (!p || p.human || (r.humanId != null && p.id === r.humanId) || /^(你|妳|您|我|他|她|它)$/.test(n)) return; if (n && out.indexOf(n) < 0) out.push(n); }); } catch (e) { /* 略過 */ }
+    return out;
   }
   function micLang() { var v = ''; try { v = localStorage.getItem('yw_asr_lang') || ''; } catch (e) { v = ''; } return v || 'zh-TW'; }
   // 口語的座號（三號、十二号、3号）換成遊戲裡的寫法（3 號），AI 才聽得懂在說誰；中文字之間多出來的空白拿掉
@@ -1573,7 +1818,7 @@
     if (MIC.mode === 'on' && (MIC.rec || MIC.stop)) { micPaint(); return; }
     if (!window.isSecureContext) { toast(micHint('insecure'), 3800); return; }
     var Y = sttCloud();
-    if (!Y && !SR) { toast(micHint('unsupported') + ' 可以到「設定 → 語音」改用雲端辨識，或直接打字。', 4400); return; }
+    if (!Y && !SR) { toast(micHint('unsupported') + ' 可以到「設定 → 聲音與通話 → 麥克風與聽寫」改用雲端聽寫，或直接打字。', 4400); return; }
     micStop(); MIC.mode = 'on'; MIC.fail = 0; MIC.pend = 0;
     var gen = MIC.gen;
     if (el && document.activeElement === el) el.blur();          // 收起鍵盤
@@ -1584,12 +1829,15 @@
         var d = (ev && ev.detail) || {};
         if (d.state === 'speaking') MIC.live = '…';
         else if (d.state === 'listening') { if (MIC.live === '…') { MIC.pend++; MIC.live = ''; } }
-        else if (d.state === 'error') { if (d.error === 'network') toast('語音辨識連不上，這一句沒有收到'); else { micFail(d.error); return; } }
+        else if (d.state === 'error') {
+          if (d.soft || d.error === 'network') { if (d.error === 'network') toast('語音辨識連不上，這一句沒有收到'); }   // 已經自己處理的（某一句沒收到、收音被來電打斷）：不關麥
+          else { micFail(d.error); return; }
+        }
         micPaint();
       };
       try { window.top.document.addEventListener('yw-asr-status', onSt); MIC.unsub = function () { try { window.top.document.removeEventListener('yw-asr-status', onSt); } catch (e) { /* 略過 */ } }; } catch (e) { MIC.unsub = null; }
       var done = function () { MIC.pend = Math.max(0, MIC.pend - 1); micPaint(); };
-      MIC.stop = Y.listen(function (t) { micAppend(t); done(); }, function (t) { if (t === '') done(); }, true);
+      MIC.stop = Y.listen(function (t) { micAppend(t); done(); }, function (t) { if (t === '') done(); }, true, { pri: 1, hints: micNames });
       MIC.lvT = setInterval(function () {
         if (!MIC.target || !MIC.target.isConnected) { micOff(); return; }
         var bar = document.getElementById('wwvoice'); if (bar) bar.style.setProperty('--lv', Math.min(1, (Y.level() || 0) * 9).toFixed(2));
@@ -1655,6 +1903,7 @@
       if (eyeWants(run)) { var meE = g.player(run.humanId); eyeSet(!(meE.alive && (meE.role === e.role || (e.role === 'wolf' && meE.faction === 'wolf')))); }
     }
     if (!canSee(run, e)) return Promise.resolve();
+    var thp = thEvent(run, e);
     var P = function (id) { return g.player(id); }, X = function (id) { return P(id).seat + ' 號'; };
     var god = e.vis === 'god';
     var fastWatch = run.mode === 'watch' && run.speed > 2;
@@ -1677,17 +1926,17 @@
         feedPush(run, '狼隊決定襲擊 <b>' + X(e.target) + '</b>', 'wolfc');
         run.ui.wolfT = null; run.ui.target = e.target; refreshSeats(run);
         if (run.ui.mode !== 'input') showFeed(run);
-        return wait(run, run.mode === 'play' ? 1300 : 700).then(function () { run.ui.target = null; refreshSeats(run); });
-      case 'guard_act': feedPush(run, '守衛 ' + X(e.actor) + (e.target ? ' 守護 <b>' + X(e.target) + '</b>' : ' 空守'), 'god'); return wait(run, 300);
+        return Promise.all([wait(run, run.mode === 'play' ? 1300 : 700), thp]).then(function () { run.ui.target = null; refreshSeats(run); });
+      case 'guard_act': feedPush(run, '守衛 ' + X(e.actor) + (e.target ? ' 守護 <b>' + X(e.target) + '</b>' : ' 空守'), 'god'); return Promise.all([wait(run, 300), thp]);
       case 'witch_info': if (run.mode !== 'play') feedPush(run, '女巫看到刀口：<b>' + X(e.target) + '</b>', 'god'); return Promise.resolve();
       case 'witch_act':
         feedPush(run, '女巫 ' + X(e.actor) + (e.save ? ' 救了 <b>' + X(e.save) + '</b>' : e.poison ? ' 毒了 <b>' + X(e.poison) + '</b>' : ' 沒有用藥'), 'god');
         if (run.mode === 'play' && e.actor === run.humanId) hostSay(run, e.save ? '你用解藥救了 ' + X(e.save) + '。' : e.poison ? '你把毒藥給了 ' + X(e.poison) + '。' : '你今晚沒有用藥。', { silent: true });
-        return wait(run, 400);
+        return Promise.all([wait(run, 400), thp]);
       case 'seer_result':
         feedPush(run, '預言家 ' + X(e.actor) + ' 查驗 <b>' + X(e.target) + '</b>：' + (e.wolf ? '狼人' : '好人'), 'god');
-        if (run.mode === 'play' && e.actor === run.humanId) return seerReveal(run, e);
-        return wait(run, 300);
+        if (run.mode === 'play' && e.actor === run.humanId) return thp ? Promise.all([thp, wait(run, 650).then(function () { return thSeerNote(run, e); })]) : seerReveal(run, e);
+        return Promise.all([wait(run, 300), thp]);
       case 'night_result':
         feedPush(run, '夜間結算：' + (e.deaths.length ? e.deaths.map(function (d) { return X(d.id) + '（' + ({ wolf: '狼刀', poison: '毒藥', clash: '同守同救' }[d.cause]) + '）'; }).join('、') : '無人出局'), 'god');
         return Promise.resolve();
@@ -1713,7 +1962,7 @@
         flourish(ic('badge'), X(e.actor) + ' · 警長');
         hostSay(run, H('sheriff_elected', { x: X(e.actor) })); feedPush(run, '<b>' + X(e.actor) + '</b> 當選警長');
         showFeed(run);
-        return wait(run, 1800);
+        return Promise.all([wait(run, 1800), thp]);
       case 'sheriff_none': run.ui.cand = []; run.ui.pk = []; run.ui.votes = null; clearArrows(); refreshSeats(run); hostSay(run, H('sheriff_none')); feedPush(run, '警徽流失'); showFeed(run); return wait(run, 1500);
       case 'dawn': {
         var wasNight = root.getAttribute('data-scene') === 'night';
@@ -1728,8 +1977,8 @@
           return Promise.all([hostSay(run, line, { small: 'DAY ' + pad2(e.day) }), c]).then(function () { return wait(run, 1700); });
         });
       }
-      case 'reveal': refreshSeats(run); hostSay(run, H('reveal', { x: X(e.actor), role: R[e.role].zh })); feedPush(run, X(e.actor) + ' 的身份是 <b>' + R[e.role].zh + '</b>'); return wait(run, 1400);
-      case 'badge_pass': refreshSeats(run); SFX.play('badge'); flourish(ic('badge'), X(e.target) + ' · 警長'); hostSay(run, H('badge_pass', { x: X(e.actor), y: X(e.target) })); feedPush(run, '警徽：' + X(e.actor) + ' → <b>' + X(e.target) + '</b>'); return wait(run, 1600);
+      case 'reveal': refreshSeats(run); hostSay(run, H('reveal', { x: X(e.actor), role: R[e.role].zh })); feedPush(run, X(e.actor) + ' 的身份是 <b>' + R[e.role].zh + '</b>'); return Promise.all([wait(run, 1400), thp]);
+      case 'badge_pass': refreshSeats(run); SFX.play('badge'); flourish(ic('badge'), X(e.target) + ' · 警長'); hostSay(run, H('badge_pass', { x: X(e.actor), y: X(e.target) })); feedPush(run, '警徽：' + X(e.actor) + ' → <b>' + X(e.target) + '</b>'); return Promise.all([wait(run, 1600), thp]);
       case 'badge_torn': refreshSeats(run); hostSay(run, e.why === 'idiot' ? '白痴翻牌，警徽流失。' : H('badge_torn', { x: X(e.actor) })); feedPush(run, '警徽流失'); return wait(run, 1400);
       case 'direction': hostSay(run, H('direction', { dir: e.dir === 'cw' ? '警左（座號遞增）' : '警右（座號遞減）' })); return wait(run, 1100);
       case 'discussion': phaseTitle(run); hostSay(run, H('discussion', { x: X(e.order[0]) })); return wait(run, 1000);
@@ -1746,16 +1995,16 @@
         flourish(sig('idiot'), X(e.actor) + ' · 白痴');
         hostSay(run, H('idiot', { x: X(e.actor) })); feedPush(run, X(e.actor) + ' 翻牌：<b>白痴</b>');
         showFeed(run);
-        return wait(run, 2200);
+        return Promise.all([wait(run, 2200), thp]);
       case 'shoot':
         SFX.play('shot'); flourish(sig(e.role === 'wolfking' ? 'wolfking' : 'hunter'), X(e.actor) + ' → ' + X(e.target), e.role === 'wolfking' ? 'wolf' : ''); hostSay(run, H('shoot', { x: X(e.actor) + '（' + R[e.role].zh + '）', y: X(e.target) })); feedPush(run, X(e.actor) + '（' + R[e.role].zh + '）開槍帶走 <b>' + X(e.target) + '</b>');
-        return dieAnim(run, e.target).then(function () { if (run.ui.mode !== 'input') showFeed(run); return wait(run, 1600); });
+        return Promise.resolve(thp).then(function () { return dieAnim(run, e.target); }).then(function () { if (run.ui.mode !== 'input') showFeed(run); return wait(run, 1600); });
       case 'game_over': {
         setScene('day'); refreshAll(run); clearArrows();
         slot(endCard(run));
         SFX.play(e.winner === 'good' ? 'win_good' : e.winner === 'wolf' ? 'win_wolf' : 'draw');
         var line2 = H(e.winner === 'good' ? 'win_good' : e.winner === 'wolf' ? 'win_wolf' : 'draw');
-        return hostSay(run, line2, { small: 'MATCH COMPLETE' }).then(function () { return burst(e.winner === 'good' ? '好人陣營勝利' : e.winner === 'wolf' ? '狼人陣營勝利' : '平局', 'MATCH COMPLETE', 1800); });
+        return Promise.all([hostSay(run, line2, { small: 'MATCH COMPLETE' }), thFinale(run, e)]).then(function () { return burst(e.winner === 'good' ? '好人陣營勝利' : e.winner === 'wolf' ? '狼人陣營勝利' : '平局', 'MATCH COMPLETE', 1800); });
       }
       case 'ai_note':
         if (run.mode === 'watch' && run.viewMode === 'god' && e.note && e.note.text && e.req !== 'speech') feedPush(run, X(e.actor) + ' · ' + esc(e.note.text), 'god');
@@ -1766,7 +2015,7 @@
   // 桌面中央的徽記：警徽、白痴翻牌、槍聲（減少動態時改成靜態淡入淡出）
   function flourish(svgHTML, label, tone) {
     var tw = document.getElementById('wwtw');
-    if (!tw) return;
+    if (!tw || thOn()) return;
     var el = document.createElement('div');
     el.className = 'ww-flour' + (tone ? ' ' + tone : '') + (REDUCE ? ' rm' : '');
     el.innerHTML = '<span>' + svgHTML + '</span><b>' + esc(label) + '</b>';
@@ -1792,6 +2041,8 @@
   function showVotes(run, e, sheriff) {
     var g = run.game, svgEl = document.getElementById('wwarrows');
     clearArrows();
+    var th = thOn(run) ? D3.ctl : null;             // 劇場：每一票是一枚籌碼，從投票的人飛到目標面前疊起來（警長是星形 1.5 票、棄票落進桌心的盤子）
+    if (th) svgEl = null;
     var tw = document.getElementById('wwtw'), cx = (tw ? tw.offsetWidth : 390) / 2, cy = (tw ? tw.offsetHeight : 432) / 2;
     var voters = Object.keys(e.votes).sort(function (a, b) { return g.player(a).seat - g.player(b).seat; });
     var cast = voters.filter(function (v) { return e.votes[v]; }), abst = voters.filter(function (v) { return !e.votes[v]; });
@@ -1801,6 +2052,7 @@
     var title = sheriff ? (e.pk ? '警長 PK 投票' : '警長投票') : e.pk ? 'PK 重投' : '放逐投票';
     var weight = function (v) { return !sheriff && g.player(v).sheriff ? 1.5 : 1; };
     run.ui.votes = {}; refreshSeats(run);
+    if (th) { th.tempo(run.mode === 'watch' ? 1 / run.speed : 1); th.voteBegin({ sheriff: sheriff, pk: !!e.pk }); }
     slot('<div class="ww-tally' + (targets.length + (abst.length ? 1 : 0) > 4 ? ' dense' : '') + '" aria-label="' + title + '"><div class="hd"><small>' + (sheriff ? 'SHERIFF VOTE' : 'VOTE TALLY') + '</small><b>' + title + '</b><span>' + cast.length + ' 人投票' + (abst.length ? ' · 棄票 ' + abst.length : '') + '</span></div>' +
       targets.map(function (t) { return '<div class="row" data-t="' + t + '" style="--c:' + col[t] + '"><b class="t">' + g.player(t).seat + '<small>號</small></b><div class="track"><i></i><span class="by"></span></div><em>0</em></div>'; }).join('') +
       (abst.length ? '<div class="row ab"><b class="t">棄</b><div class="track"><span class="by">' + abst.map(function (v) { return '<i>' + g.player(v).seat + '</i>'; }).join('') + '</span></div><em></em></div>' : '') + '</div>' + rail(run));
@@ -1821,6 +2073,7 @@
           svgEl.insertAdjacentHTML('beforeend', '<path data-t="' + t + '" class="' + (weight(v) > 1 ? 'sh' : '') + '" style="stroke:' + col[t] + '" d="M' + A.x.toFixed(1) + ' ' + A.y.toFixed(1) + ' Q' + mx.toFixed(1) + ' ' + my.toFixed(1) + ' ' + ex.toFixed(1) + ' ' + ey.toFixed(1) + ' M' + hx1.toFixed(1) + ' ' + hy1.toFixed(1) + ' L' + ex.toFixed(1) + ' ' + ey.toFixed(1) + ' L' + hx2.toFixed(1) + ' ' + hy2.toFixed(1) + '"/>');
         }
         acc[t] = (acc[t] || 0) + weight(v);
+        if (th) th.voteCast(v, t, weight(v));
         run.ui.votes[t] = acc[t]; refreshSeats(run);
         var rw = row(t);
         if (rw) {
@@ -1834,6 +2087,7 @@
     });
     return chain.then(function () {
       if (run.dead) return;
+      if (th) abst.forEach(function (v) { th.voteCast(v, null, weight(v)); });
       // 以引擎的計票為準（含警長 1.5 票）
       run.ui.votes = e.counts; refreshSeats(run);
       targets.forEach(function (t) { var rw = row(t); if (rw) { rw.querySelector('.track > i').style.width = (e.counts[t] / max * 100) + '%'; rw.querySelector('em').textContent = Math.round(e.counts[t] * 10) / 10; } });
@@ -1843,6 +2097,7 @@
       var tb = document.querySelector('#wwslot .ww-tally');
       if (tb) { tb.classList.add('done'); if (top.length > 1) tb.classList.add('tie'); }
       top.forEach(function (t) { var rw = row(t); if (rw) rw.classList.add('top'); });
+      if (th) th.voteEnd({ counts: e.counts, top: top });
       if (svgEl) $$('path', svgEl).forEach(function (pth) { pth.classList.add(top.indexOf(pth.getAttribute('data-t')) >= 0 ? 'hi' : 'lo'); });
       if (top.length > 1) SFX.play('tie');
       return wait(run, 650);
@@ -1867,6 +2122,7 @@
   function opening(run) {
     var mode = run.cfg.anim, g = run.game;
     var live = function () { return !run.dead && S.run === run; };
+    if (mode !== 'skip' && !run.thTried && D3.kind === 'theater' && D3.run === run) { run.thTried = true; return thOpening(run).then(function (ok) { return ok === false && live() ? opening(run) : null; }); }
     if (mode === 'skip') {
       if (run.mode === 'play') { var m0 = g.player(run.humanId); toast('你是 ' + m0.seat + ' 號 · ' + R[m0.role].zh, 3000); }
       return Promise.resolve();
@@ -2016,6 +2272,7 @@
     ls(K.live, null);
     if (S.run === run) S.run = null;
     run.dead = true;
+    d3Stop();
     go('result', rec);
     return Promise.resolve();
   }
@@ -2215,6 +2472,7 @@
     openSheet(frame('ww-rows', row('sfx', '音效', 'Web Audio 合成的翻牌、投票、鐘聲', SET.sfx) +
       '<div class="ww-row"><div class="t"><b>音量</b></div><input type="range" min="0" max="100" value="' + Math.round(SET.vol * 100) + '" data-a="vol" aria-label="音量" style="width:150px;accent-color:#D5BD94"></div>' +
       row('tts', '語音主持', '用瀏覽器語音朗讀主持人', run ? run.cfg.tts : SET.tts) + row('voices', '角色朗讀', '朗讀 AI 發言；有雲端聲音的角色用自己的聲音', run ? run.cfg.voices : SET.voices) +
+      thMenuRows() +
       (me && !me.alive ? row('god', '出局後開啟上帝視角', '看見所有身份與夜間行動', run.godAfterDeath) : ''), ' style="margin:0"') +
       (run && run.mode === 'watch' ? '<div class="ww-h2" style="margin:18px 0 10px"><b>角色視角</b><small>SEAT VIEW</small></div><div style="display:flex;flex-wrap:wrap;gap:6px">' + run.game.state.players.map(function (p) { return '<button class="ww-chip' + (run.viewMode === 'seat' && run.viewSeat === p.id ? ' on' : '') + '" data-a="seatview" data-v="' + p.id + '">' + p.seat + ' ' + esc(p.name.slice(0, 3)) + '</button>'; }).join('') + '</div>' : '') +
       '<div class="ww-h2" style="margin:18px 0 10px"><b>規則說明</b><small>RULES</small></div>' + frame('ww-ruleset', rulesList(run ? run.game.state.rules : SET.rules), ' style="margin:0"') +
@@ -2231,6 +2489,7 @@
   }
   function closeSheet(now) {
     if (sheetWrap.hidden) return;
+    if (D3 && D3.ctl && D3.kind === 'theater') D3.ctl.focus(null);
     if (now || REDUCE) { sheetWrap.hidden = true; sheetWrap.innerHTML = ''; return; }
     sheetWrap.classList.add('out');
     setTimeout(function () { sheetWrap.hidden = true; sheetWrap.innerHTML = ''; sheetWrap.classList.remove('out'); }, 300);
@@ -2305,7 +2564,7 @@
       case 'start': startFromCreate(); break;
       case 'sclose': closeSheet(); break;
       // 對局中
-      case 'seat': if (run && run.ui.onPick && run.ui.sel && run.ui.sel.indexOf(v) >= 0) run.ui.onPick(v); else if (run) seatInfo(run, v); break;
+      case 'seat': if (run && run.ui.onPick && run.ui.sel && run.ui.sel.indexOf(v) >= 0) run.ui.onPick(v); else if (run) { seatInfo(run, v); if (thOn(run)) D3.ctl.focus(v); } break;
       case 'choose': if (run && run.ui.onChoose) run.ui.onChoose(v); break;
       case 'skip': if (run) { run.skipWait = true; run.skipped = true; stopSay(); } break;
       case 'chip': if (run && run.ui.chips && run.ui.chips[+v]) insertText(run.ui.chips[+v][1]); break;
@@ -2328,6 +2587,7 @@
         var k3 = b.getAttribute('data-k');
         if (k3 === 'sfx') { SET.sfx = !SET.sfx; SFX.mute(!SET.sfx); saveSet(); }
         else if (k3 === 'god' && run) { run.godAfterDeath = !run.godAfterDeath; refreshAll(run); showFeed(run); persist(run); }
+        else if (k3 === 'thfollow') { SET.thfollow = SET.thfollow === false; saveSet(); if (thOn()) D3.ctl.follow(SET.thfollow !== false); }
         else if (run) { run.cfg[k3] = !run.cfg[k3]; SET[k3] = run.cfg[k3]; saveSet(); if (!run.cfg[k3]) stopSay(); }
         else { SET[k3] = !SET[k3]; saveSet(); }
         b.classList.toggle('on'); b.setAttribute('aria-checked', b.classList.contains('on'));
@@ -2348,6 +2608,13 @@
       case 'opskip': if (run && run.opSkip) run.opSkip(); break;
       case 'opback': if (run) leaveGame(); break;
       case 'opgo': if (run && run.opGo) run.opGo(); break;
+      case 'thcam': if (run) thCamCycle(run); break;
+      case 'd3mode': {
+        SET.d3mode = v === 'village' || v === 'off' ? v : 'theater'; delete SET.d3; saveSet();
+        $$('[data-a="d3mode"]', b.parentNode).forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); });
+        if (run && S.screen === 'game' && document.getElementById('wwtw')) { d3Start(run); layoutSeats(run); refreshSeats(run); }
+        break;
+      }
     }
   });
   root.addEventListener('input', function (ev) {

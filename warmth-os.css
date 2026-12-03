@@ -126,6 +126,36 @@ html.wos-on, html.wos-on body { overflow: hidden !important; overscroll-behavior
 .wos-opening:not(.front) .wos-opening-frame { pointer-events: none; }
 .wos-tab .wos-opening:not(.front) .wos-opening-frame { pointer-events: auto; }
 .wos-opening.covered .wos-opening-frame { pointer-events: none; }
+/* 載入太久（warmth-os.js 的 stuck）：疊在開機遮罩上面；不用 backdrop-filter（那時正卡） */
+#wos-stuck {
+  position: fixed; z-index: 10070; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 28px); transform: translateX(-50%);
+  width: min(360px, calc(100vw - 32px)); box-sizing: border-box; padding: 18px 18px 16px; border-radius: 22px; text-align: center;
+  font: 400 13.5px/1.6 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; color: #C9D3EC;
+  background: rgba(12, 18, 40, .94); box-shadow: inset 0 0 0 1px rgba(160, 190, 255, .22), 0 18px 40px -16px rgba(0, 0, 0, .8);
+  animation: wos-open-skip .4s ease both;
+}
+#wos-stuck p { margin: 0; }
+#wos-stuck .t { font-size: 15.5px; font-weight: 600; color: #EEF2FC; letter-spacing: .06em; }
+#wos-stuck .s { margin-top: 6px; }
+#wos-stuck .e { margin-top: 8px; font-size: 11.5px; color: #E9C99A; word-break: break-all; }
+#wos-stuck .r { display: flex; gap: 10px; margin-top: 14px; }
+#wos-stuck button { flex: 1; height: 44px; border: 0; border-radius: 22px; font: 600 13.5px/1 inherit; font-family: inherit; letter-spacing: .06em; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  color: #D5DDF2; background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px rgba(160, 190, 255, .24); }
+#wos-stuck button.go { color: #0B1230; background: linear-gradient(120deg, #F1F5FF, #A9BEF5); box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { #wos-stuck { animation: none; } }
+/* 開場卡住時的出口（warmth-os.js 的 openSkipBtn）：開場在前面太久、或量到畫不動才出現；不用 backdrop-filter（那時正卡） */
+.wos-open-skip {
+  position: absolute; z-index: 2; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 26px); transform: translateX(-50%);
+  height: 44px; padding: 0 22px; border: 0; border-radius: 22px; white-space: nowrap; cursor: pointer;
+  font: 500 13.5px/1 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; letter-spacing: .14em; text-indent: .14em;
+  color: rgba(236, 241, 252, .94); background: rgba(8, 13, 32, .78);
+  box-shadow: inset 0 0 0 1px rgba(170, 196, 255, .32), 0 10px 26px -10px rgba(0, 0, 0, .7);
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  animation: wos-open-skip .5s ease both;
+}
+.wos-open-skip:active { background: rgba(26, 38, 78, .86); }
+@keyframes wos-open-skip { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .wos-open-skip { animation: none; } }
 /* 平板背景的靜態主題圖：場景載好、畫出第一格前，或流暢優先時（不載場景） */
 .wos-stillwall { position: absolute; inset: 0; z-index: 0; background: var(--wos-boot-bg, #010208) center / cover no-repeat; pointer-events: none; transition: opacity .8s cubic-bezier(.2,.8,.2,1); }
 .wos-stillwall.gone { opacity: 0; }

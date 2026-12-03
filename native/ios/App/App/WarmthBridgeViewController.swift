@@ -6,5 +6,7 @@ import UIKit
 class WarmthBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(ScreenSensePlugin())
+        // 「這台手機」的其他原生功能（開 App、分享進來、捷徑動作、小工具、放下手機提醒）
+        bridge?.registerPluginInstance(WarmthDevicePlugin())
     }
 }

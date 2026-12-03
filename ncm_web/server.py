@@ -24,9 +24,11 @@ ncm_web 本機伺服器
 """
 
 import base64
+import hashlib
 import json
 import os
 import random
+import re
 import string
 import sys
 import threading
@@ -34,6 +36,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 from http.server import BaseHTTPRequestHandler
 
 try:
@@ -187,6 +190,30 @@ def weapi(obj, sec_key=None):
     params = base64.b64encode(aes_cbc_encrypt(first, sec, _IV)).decode("ascii")
     enc = pow(int.from_bytes(sec[::-1], "big"), _RSA_E, _RSA_N)
     return {"params": params, "encSecKey": format(enc, "0256x")}
+
+
+# ───────────────────────────── eapi 加密（新版歌詞接口：逐字歌詞） ─────────────────────────────
+
+_EAPI_KEY = b"e82ckenh8dichen8"
+
+
+def aes_ecb_encrypt(data, key):
+    """AES-128-ECB + PKCS7，回傳 bytes。"""
+    rks = _expand_key(key)
+    pad = 16 - len(data) % 16
+    data = bytes(data) + bytes([pad]) * pad
+    out = bytearray()
+    for i in range(0, len(data), 16):
+        out += bytes(_encrypt_block(list(data[i:i + 16]), rks))
+    return bytes(out)
+
+
+def eapi(path, obj):
+    """把請求物件加密成 {params}；path 寫 /api/... 的形式。"""
+    text = json.dumps(obj, separators=(",", ":"), ensure_ascii=False)
+    digest = hashlib.md5(("nobody" + path + "use" + text + "md5forencrypt").encode("utf-8")).hexdigest()
+    data = (path + "-36cd479b6b5-" + text + "-36cd479b6b5-" + digest).encode("utf-8")
+    return {"params": aes_ecb_encrypt(data, _EAPI_KEY).hex().upper()}
 
 
 # ───────────────────────────── Cookie 登入態 ─────────────────────────────
@@ -350,6 +377,36 @@ def ncm_post(path, data=None, timeout=12):
     except ValueError:
         raise UpstreamError("網易雲回應不是 JSON（可能被風控）")
 
+
+
+def ncm_eapi(path, data=None, timeout=8):
+    """POST https://music.163.com/eapi/...（path 寫 /api/...），回傳解析後的 JSON。不改登入罐子。"""
+    body = urllib.parse.urlencode(eapi(path, dict(data or {}))).encode("ascii")
+    cookie = JAR.header()
+    extra = "; ".join(c for c in ("os=pc", "appver=2.10.13") if not re.search(r"(?:^|;\s*)" + c.split("=")[0] + "=", cookie))
+    req = urllib.request.Request(
+        "https://music.163.com/eapi/" + path[len("/api/"):],
+        data=body,
+        headers={
+            "User-Agent": _UA,
+            "Referer": "https://music.163.com/",
+            "Content-Type": "application/x-www-form-urlencoded",
+            "Accept": "*/*",
+            "Cookie": "; ".join(x for x in (cookie, extra) if x),
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read()
+    except urllib.error.HTTPError as e:
+        raise UpstreamError("網易雲回應 HTTP %s" % e.code)
+    except (urllib.error.URLError, OSError) as e:
+        raise UpstreamError("連不上網易雲：%s" % getattr(e, "reason", e))
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except ValueError:
+        raise UpstreamError("網易雲回應不是 JSON（可能被風控）")
 
 def _https(url):
     if url and url.startswith("http://"):
@@ -526,11 +583,19 @@ def api_lyric(q):
     tlyric 中文翻譯"""
     sid = str(q.get("id", "")).strip()
     if not sid.isdigit():
-        return {"lrc": "", "tlyric": ""}
-    r = ncm_post("/weapi/song/lyric", {
-        "id": int(sid), "lv": -1, "tv": -1, "kv": -1, "rv": -1,
-        "yv": 1, "ytv": -1, "yrv": -1, "os": "pc",
-    })
+        return {"lrc": "", "tlyric": "", "yrc": ""}
+    r = None
+    try:   # 新版接口有逐字歌詞（yrc，不是每首都有）；失敗就退回舊接口
+        r = ncm_eapi("/api/song/lyric/v1", {"id": sid, "cp": "false", "tv": "0", "lv": "0", "rv": "0", "kv": "0", "yv": "0", "ytv": "0", "yrv": "0"})
+        if r.get("code") != 200:
+            r = None
+    except UpstreamError:
+        r = None
+    if r is None:
+        r = ncm_post("/weapi/song/lyric", {
+            "id": int(sid), "lv": -1, "tv": -1, "kv": -1, "rv": -1,
+            "yv": 1, "ytv": -1, "yrv": -1, "os": "pc",
+        })
     pick = lambda k: ((r.get(k) or {}).get("lyric", "") or "")
     return {
         "lrc": pick("lrc"),
@@ -697,6 +762,115 @@ def api_like(_q, body):
         JAR.clear()
         return {"ok": False, "needLogin": True, "message": "登入過期了，重新掃一次碼"}
     return {"ok": False, "code": code, "message": r.get("message") or r.get("msg") or "網易雲沒有收下這一次"}
+
+
+# 封面取色：抓網易雲圖床的小縮圖（6×6），算出深色底、主色、副色，讓播放器背景跟著專輯變
+_PIC_RE = re.compile(r"^https://p[0-9]{1,2}\.music\.126\.net/[A-Za-z0-9_=\-]{8,64}/[0-9]{4,24}\.(?:jpg|jpeg|png|webp)$")
+
+
+def _png_pixels(raw):
+    """解小張 PNG（8 bit、不交錯），回傳 [(r, g, b), ...]；不是 PNG 或不支援就回 []。"""
+    if raw[:8] != b"\x89PNG\r\n\x1a\n":
+        return []
+    pos, w, h, ct, plte, idat = 8, 0, 0, -1, b"", bytearray()
+    while pos + 8 <= len(raw):
+        n = int.from_bytes(raw[pos:pos + 4], "big")
+        typ, body = raw[pos + 4:pos + 8], raw[pos + 8:pos + 8 + n]
+        pos += 12 + n
+        if typ == b"IHDR":
+            w, h = int.from_bytes(body[0:4], "big"), int.from_bytes(body[4:8], "big")
+            if body[8] != 8 or body[12] != 0:
+                return []
+            ct = body[9]
+        elif typ == b"PLTE":
+            plte = body
+        elif typ == b"IDAT":
+            idat += body
+        elif typ == b"IEND":
+            break
+    bpp = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(ct)
+    if not bpp or not w or not h or w * h > 4096:
+        return []
+    data, stride = zlib.decompress(bytes(idat)), w * bpp
+    prev, out = bytearray(stride), []
+    for y in range(h):
+        row = y * (stride + 1)
+        f, line = data[row], bytearray(data[row + 1:row + 1 + stride])
+        for i in range(stride):
+            a = line[i - bpp] if i >= bpp else 0
+            b = prev[i]
+            c = prev[i - bpp] if i >= bpp else 0
+            if f == 1:
+                line[i] = (line[i] + a) & 255
+            elif f == 2:
+                line[i] = (line[i] + b) & 255
+            elif f == 3:
+                line[i] = (line[i] + ((a + b) >> 1)) & 255
+            elif f == 4:
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        prev = line
+        for x in range(w):
+            px = line[x * bpp:(x + 1) * bpp]
+            if ct in (2, 6):
+                out.append((px[0], px[1], px[2]))
+            elif ct in (0, 4):
+                out.append((px[0], px[0], px[0]))
+            elif px[0] * 3 + 3 <= len(plte):
+                out.append(tuple(plte[px[0] * 3:px[0] * 3 + 3]))
+    return out
+
+
+def _hsl(rgb):
+    r, g, b = [v / 255.0 for v in rgb]
+    mx, mn = max(r, g, b), min(r, g, b)
+    l, d = (mx + mn) / 2, mx - mn
+    if d == 0:
+        return 0.0, 0.0, l
+    s = d / (1 - abs(2 * l - 1))
+    if mx == r:
+        h = ((g - b) / d) % 6
+    elif mx == g:
+        h = (b - r) / d + 2
+    else:
+        h = (r - g) / d + 4
+    return h * 60, s, l
+
+
+def _hex(h, s, l):
+    c = (1 - abs(2 * l - 1)) * s
+    x = c * (1 - abs((h / 60) % 2 - 1))
+    m = l - c / 2
+    r, g, b = [(c, x, 0), (x, c, 0), (0, c, x), (0, x, c), (x, 0, c), (c, 0, x)][int(h // 60) % 6]
+    return "#%02X%02X%02X" % tuple(max(0, min(255, round((v + m) * 255))) for v in (r, g, b))
+
+
+def api_pal(q):
+    u = _https(str(q.get("u", "")).strip().split("?")[0])
+    if not _PIC_RE.match(u):
+        return {"c": []}
+    req = urllib.request.Request(u + "?imageView&thumbnail=6x6&type=png", headers={"User-Agent": _UA, "Referer": "https://music.163.com/"})   # 一律要 PNG（原圖是 JPEG 也轉）
+    try:
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            raw = resp.read(65536)
+        px = _png_pixels(raw)
+    except (urllib.error.URLError, OSError, ValueError, zlib.error, IndexError):
+        px = []
+    if not px:
+        return {"c": []}
+    hs = [_hsl(p) for p in px]
+    n = float(len(px))
+    avg = _hsl(tuple(sum(p[i] for p in px) / n for i in range(3)))
+    # 主色：飽和、亮度適中的那一格；副色：和主色色相差得夠遠的下一個
+    score = lambda t: t[1] * (1.15 - abs(t[2] - 0.55) * 1.6)
+    ranked = sorted(hs, key=score, reverse=True)
+    v1 = ranked[0]
+    v2 = next((t for t in ranked[1:] if min(abs(t[0] - v1[0]), 360 - abs(t[0] - v1[0])) > 38 and t[1] > 0.18), None)
+    base = _hex(avg[0], min(avg[1], 0.55), max(0.1, min(avg[2] * 0.55, 0.22)))
+    c1 = _hex(v1[0], min(max(v1[1], 0.42), 0.78) if v1[1] > 0.12 else v1[1], max(0.5, min(v1[2], 0.7)))
+    c2 = _hex(v2[0], min(max(v2[1], 0.4), 0.75), max(0.55, min(v2[2], 0.75))) if v2 else _hex((v1[0] + 28) % 360, min(max(v1[1] * 0.8, 0.3), 0.7) if v1[1] > 0.12 else v1[1], 0.78)
+    return {"c": [base, c1, c2]}
 
 
 # 目前播放 / 遙控（存在記憶體）
@@ -953,6 +1127,7 @@ GET_ROUTES = {
     "/api/album": api_album,
     "/api/daily": api_daily,
     "/api/heart": api_heart,
+    "/api/pal": api_pal,
     "/api/nowplaying": api_nowplaying_get,
     "/api/remote": api_remote_get,
 }

@@ -1,4 +1,6 @@
-/* 餘溫：ElevenLabs 音色、通話聲波、唱歌與一起聽 */
+/* 餘溫：一起聽（播放、歌單、AI 作曲）、通話聲波、音訊解鎖。
+   角色的聲音、金鑰、通話與唱歌的設定都在「設定 → 聲音與通話」（os/Voice.html）；這裡不放任何聲音設定，
+   通話畫面也只加聲波，不加任何設定入口。 */
 (() => {
   "use strict";
   const $ = (s, el = document) => el.querySelector(s);
@@ -62,10 +64,10 @@
 
   /* ---------- 狀態 ---------- */
   const S = { open:false, tab:"now", tracks:[], current:null, playing:false, lyrics:[], lyricIndex:-1,
-    importSource:"netease", voiceChar:null, voiceCfg:null, voiceKey:"", voiceStatus:null,
+    importSource:"netease", composeChar:null, wantChar:"", composeChoices:null, hasKey:false,
     composing:false, composeStatus:null, composeResultId:"",
     compose:{ title:"", prompt:"", duration:30000, instrumental:false },
-    chatOpen:false, chatMessages:[], singing:false, singSong:null, singLine:"", mini:settings.mini };
+    chatOpen:false, chatMessages:[], mini:settings.mini };
   const audio = new Audio(); audio.preload="metadata"; audio.volume=settings.volume; audio.crossOrigin="anonymous";
   let objectUrl=null, cloudResolving=false;
 
@@ -122,30 +124,41 @@
   }
 
   /* ---------- 全螢場面板 ---------- */
-  function open(tab="now") {
+  const inOS=()=>!!window.WarmthOS;
+  /** 聲音設定搬到「設定 → 聲音與通話」：舊的「音色」分頁沒有了，要去的人帶到新的地方 */
+  function goVoiceSettings(hash){
+    if(S.open){S.open=false;S.chatOpen=false;if(S.current||audio.src){settings.mini=true;S.mini=true;}persist();render();}
+    // 那一頁已經開著（例如從「唱歌」進來這個面板）時，外殼不會重新載入它：直接請它換到要去的畫面
+    try{if(hash)for(const f of document.querySelectorAll("iframe")){const w=f.contentWindow;if(w&&/\/Voice\.html$/.test(w.location.pathname)&&w.location.hash!==hash)w.location.replace(w.location.pathname+w.location.search+hash);/* replace：不多一筆瀏覽紀錄，外殼退回時才不會把它退掉 */}}catch{}
+    try{if(window.WarmthOS&&window.WarmthOS.nav){window.WarmthOS.nav("Voice.html"+(hash||""));return;}}catch{}
+    toast("聲音的設定在「設定 → 聲音與通話」");
+  }
+  function open(tab="now",opts) {
+    if(tab==="voice")return goVoiceSettings("");
+    if(opts&&opts.characterId!==undefined){S.wantChar=String(opts.characterId||"");S.composeChar=null;}
     settings.mini=false; S.mini=false; S.open=true; S.tab=tab;
     if(!$("#ywAudioRoot")){const root=document.createElement("div");root.id="ywAudioRoot";document.body.appendChild(root);}
-    render(); refreshTracks(); if(tab==="voice"||tab==="compose")loadVoice();
+    render(); refreshTracks(); if(tab==="compose")loadCompose();
   }
   function close(mini=true) { S.open=false; S.chatOpen=false; if(mini && (S.current||audio.src)){settings.mini=true;S.mini=true;} persist(); render(); }
   function rootHtml() {
-    if(S.open) return `<div class="ywm" role="dialog" aria-label="一起聽與音色中心">
-      <div class="ywm-head"><button data-close title="縮成漂浮窗">⌄</button><span class="ywm-head-title">一起聽</span><button class="ywm-back" data-back title="關閉並返回聊天">✕ 返回聊天</button>
-      <div class="ywm-head-tabs">${[["now","播放"],["list","歌單"],["compose","創作"],["voice","音色"]].map(([k,n])=>`<button data-tab="${k}" class="${S.tab===k?"on":""}">${n}</button>`).join("")}</div></div>
-      <div class="ywm-body">${S.tab==="list"?listHtml():S.tab==="voice"?voiceHtml():S.tab==="compose"?composeHtml():nowHtml()}</div>${dockHtml()}${S.chatOpen?chatHtml():""}</div>`;
+    if(S.open) return `<div class="ywm" role="dialog" aria-label="一起聽">
+      <div class="ywm-head"><button data-close title="縮成漂浮窗">⌄</button><span class="ywm-head-title">一起聽</span><button class="ywm-back" data-back title="${inOS()?"關閉，回到剛才的畫面":"關閉並返回聊天"}">${inOS()?"✕ 返回":"✕ 返回聊天"}</button>
+      <div class="ywm-head-tabs">${[["now","播放"],["list","歌單"],["compose","創作"]].map(([k,n])=>`<button data-tab="${k}" class="${S.tab===k?"on":""}">${n}</button>`).join("")}</div></div>
+      <div class="ywm-body">${S.tab==="list"?listHtml():S.tab==="compose"?composeHtml():nowHtml()}</div>${dockHtml()}${S.chatOpen?chatHtml():""}</div>`;
     if(S.mini && S.current) return miniHtml();
     return "";
   }
   function render(){const root=$("#ywAudioRoot");if(root)root.innerHTML=rootHtml();wire();renderMini();}
 
-  function nowHtml(){const t=currentTrack();if(!t)return `<div class="ywm-page ywm-now"><div class="ywm-empty">還沒有音樂。<br>先去「歌單」匯入手機裡的音檔，或貼上網易雲／QQ 音樂分享。</div><div class="ywm-actions"><button class="ywm-btn red" data-tab="list">＋ 匯入音樂</button><button class="ywm-btn" data-tab="voice">設定 TA 的音色</button></div><p class="ywm-note">角色點歌、歌曲／歌詞討論、安靜模式與一起聽紀錄從第一次開啟就能使用。</p></div>`;
+  function nowHtml(){const t=currentTrack();if(!t)return `<div class="ywm-page ywm-now"><div class="ywm-empty">還沒有音樂。<br>先去「歌單」匯入手機裡的音檔，或貼上網易雲／QQ 音樂分享。</div><div class="ywm-actions"><button class="ywm-btn red" data-tab="list">＋ 匯入音樂</button><button class="ywm-btn" data-voice-settings="">替 TA 挑聲音</button></div><p class="ywm-note">角色點歌、歌曲／歌詞討論、安靜模式與一起聽紀錄從第一次開啟就能使用。</p></div>`;
     return `<div class="ywm-page ywm-now"><div class="ywm-disc-wrap"><div class="ywm-disc ${S.playing?"playing":""}">${t.cover?`<img src="${esc(t.cover)}" alt="">`:""}</div></div>
       <h2 class="ywm-song">${esc(t.name)}</h2><div class="ywm-artist">${esc(t.artist||"未知歌手")}</div>
       <div class="ywm-badges"><span class="ywm-badge">${sourceName(t)}</span>${t.preview?`<span class="ywm-badge">30 秒試聽${t.previewName?`：${esc(t.previewName)}`:""}</span>`:""}</div>
       <div class="ywm-lyrics" id="ywmLyrics">${lyricsHtml()}</div>
       <div class="ywm-progress"><span id="ywmCur">${fmt(audio.currentTime)}</span><input id="ywmSeek" type="range" min="0" max="${audio.duration||t.duration||30}" step=".1" value="${audio.currentTime||0}"><span id="ywmDur">${fmt(audio.duration||t.duration||30)}</span></div>
       <div class="ywm-controls"><button data-repeat title="循環模式">${settings.repeat==="one"?"🔂":"🔁"}</button><button data-prev>⏮</button><button class="ywm-play" data-toggle>${S.playing?"⏸":"▶"}</button><button data-next>⏭</button><button data-chat title="邊聽邊聊">💬</button></div>
-      <div class="ywm-actions"><button class="ywm-btn red" data-share>分享給 TA，一起聽</button><button class="ywm-btn" data-chat>邊聽邊聊</button><button class="ywm-btn" data-tab="voice">讓 TA 唱歌</button></div>
+      <div class="ywm-actions"><button class="ywm-btn red" data-share>分享給 TA，一起聽</button><button class="ywm-btn" data-chat>邊聽邊聊</button><button class="ywm-btn" data-sing-new>請 TA 唱歌</button></div>
       <p class="ywm-note">歌詞支援 .lrc 同步歌詞；在歌單裡可為每首歌貼上歌詞。音樂持續播放時，可縮成右下角漂浮窗回聊天室。</p></div>`;
   }
   function lyricsHtml(){if(!S.lyrics.length)return `<div class="ywm-nolyric">${esc(currentTrack()?.lyricsText?"純文字歌詞":"暫無歌詞，享受音樂吧")}</div>`;return S.lyrics.map((l,i)=>`<div class="ywm-lyric-line ${i===S.lyricIndex?"on":""}" data-li="${i}">${esc(l.text)}</div>`).join("");}
@@ -169,11 +182,11 @@
     {title:"城市慢跑",prompt:"清晨在河畔慢跑，明亮有推進力的 electro-pop，120 BPM，乾淨貝斯與輕快打擊樂，充滿重新開始的希望。",instrumental:true}
   ];
   function composeHtml(){
-    const c=S.voiceChar,v=S.compose,result=S.tracks.find(t=>t.id===S.composeResultId);
-    if(!c)return `<div class="ywm-page"><div class="ywm-section-title">AI 音樂創作</div><div class="ywm-empty">請先從一個角色的聊天室開啟創作頁，讓 TA 為這首作品點題。</div></div>`;
+    const c=S.composeChar,v=S.compose,result=S.tracks.find(t=>t.id===S.composeResultId);
+    if(!c){const list=S.composeChoices;return `<div class="ywm-page"><div class="ywm-section-title">AI 音樂創作</div>${list&&list.length?`<p class="ywm-compose-lead">請誰替這首作品點題？</p><div class="ywm-compose-examples">${list.map(x=>`<button data-compose-who="${esc(x.id)}">${esc(x.name)}</button>`).join("")}</div>`:`<div class="ywm-empty">${list?"還沒有角色。建立一位角色之後，就能請 TA 替作品點題。":"讀取角色…"}</div>`}</div>`;}
     return `<div class="ywm-page ywm-compose"><div class="ywm-section-title">AI 音樂創作<span>${esc(c.name)} 點題</span></div>
       <p class="ywm-compose-lead">描述此刻想聽的聲音。作品會使用你的 ElevenLabs 額度生成，完成後自動收進這台裝置的私人歌單。</p>
-      ${!S.hasKey?`<div class="ywm-compose-key"><b>還差一把金鑰</b><p>先到音色頁保存 ElevenLabs API Key；金鑰只會由內建加密設定讀取。</p><button class="ywm-btn" data-tab="voice">前往保存金鑰</button></div>`:""}
+      ${!S.hasKey?`<div class="ywm-compose-key"><b>還沒連上 ElevenLabs</b><p>作曲用的是 ElevenLabs。到「設定 → 聲音與通話 → 聲音服務」連接之後，回來就能生成。</p><button class="ywm-btn" data-voice-settings="#services">前往連接</button></div>`:""}
       <div class="ywm-compose-examples">${MUSIC_EXAMPLES.map((x,i)=>`<button data-music-example="${i}" ${S.composing?"disabled":""}>${esc(x.title)}</button>`).join("")}</div>
       <div class="ywm-field"><span>作品名稱<em>選填</em></span><input id="ywmComposeTitle" maxlength="80" value="${esc(v.title)}" placeholder="例如：雨停之前的晚安" ${S.composing?"disabled":""}></div>
       <div class="ywm-field"><span>音樂提示<b id="ywmPromptCount">${[...v.prompt].length}／2000</b></span><textarea id="ywmComposePrompt" maxlength="2000" placeholder="描述情緒、曲風、節奏、樂器，以及是否想聽人聲…" ${S.composing?"disabled":""}>${esc(v.prompt)}</textarea></div>
@@ -181,8 +194,8 @@
       <label class="ywm-compose-toggle"><input id="ywmComposeInstrumental" type="checkbox" ${v.instrumental?"checked":""} ${S.composing?"disabled":""}><span><b>純音樂</b><small>不生成人聲</small></span></label></div>
       <button class="ywm-btn red ywm-compose-submit" data-compose-music ${!S.hasKey||S.composing||[...v.prompt].length<4?"disabled":""}>${S.composing?"Eleven Music 生成中…":"生成並存入私人歌單"}</button>
       ${S.composeStatus?`<div class="ywm-status ${S.composeStatus.kind}" role="status" aria-live="polite">${esc(S.composeStatus.text)}</div>`:""}
-      ${result?`<div class="ywm-generated"><span class="ywm-generated-index">NEW</span><div class="ywm-generated-info"><b>${esc(result.name)}</b><small>${Math.round(result.duration)} 秒・${result.instrumental?"純音樂":"含人聲設定"}・${esc(result.model)}</small></div><button class="ywm-btn red" data-play-generated="${result.id}">播放</button><button class="ywm-btn" data-tab="list">收藏</button></div>`:""}
-      <p class="ywm-note">Eleven Music 生成的是新音樂作品，不保證使用「${esc(c.name)}」的角色聲線，也不是聲音克隆。若要角色用自己的音色逐句念唱，請使用「音色」頁的原創短歌。生成歌曲可播放、刪除或分享給 TA；沒有授權歌詞時不會自動編造歌詞。</p></div>`;
+      ${result?`<div class="ywm-generated"><span class="ywm-generated-index">NEW</span><div class="ywm-generated-info"><b>${esc(result.name)}</b><small>${Math.round(result.duration)} 秒・${result.instrumental?"純音樂":"含人聲設定"}</small></div><button class="ywm-btn red" data-play-generated="${result.id}">播放</button><button class="ywm-btn" data-tab="list">收藏</button></div>`:""}
+      <p class="ywm-note">Eleven Music 生成的是新音樂作品，不保證使用「${esc(c.name)}」的角色聲線，也不是聲音克隆。想聽 TA 用自己的聲音唱，到「設定 → 聲音與通話 → 唱歌」請 TA 唱一首。生成歌曲可播放、刪除或分享給 TA；沒有授權歌詞時不會自動編造歌詞。</p></div>`;
   }
   function syncComposeForm(){
     if(!$("#ywAudioRoot")||S.tab!=="compose")return;
@@ -193,16 +206,18 @@
       instrumental:!!$("#ywmComposeInstrumental")?.checked
     };
   }
+  /** 後端的錯誤訊息後半段有時是供應商的原文（含模型代號、內部代碼）：看起來像代碼就只留前半句人話 */
+  function plainError(msg){const t=String(msg||"").trim();const i=t.indexOf("：");if(i<0)return t;const tail=t.slice(i+1);return /[A-Za-z]+_[A-Za-z0-9_]+|[A-Za-z0-9]{16,}|\bid\b/i.test(tail)?t.slice(0,i)+"，請調整提示或時長。":t;}
   async function composeMusic(){
     if(S.composing)return;
     syncComposeForm();
-    const v=S.compose,c=S.voiceChar;
-    if(!c)return toast("找不到目前角色，請從角色聊天室開啟",true);
+    const v=S.compose,c=S.composeChar;
+    if(!c)return toast("先選一位角色替這首作品點題",true);
     if([...v.prompt].length<4)return toast("請再多描述一點想聽的音樂",true);
     S.composing=true;S.composeResultId="";S.composeStatus={kind:"",text:"正在向 Eleven Music 送出創作請求。雲端生成需要一些時間，請不要重複提交。"};render();
     try{
       const r=await fetch("/api/music/compose",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({prompt:v.prompt,musicLengthMs:v.duration,instrumental:v.instrumental})});
-      if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||`生成失敗（${r.status}）`);}
+      if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(plainError(j.error)||`生成失敗（${r.status}）`);}
       const blob=await r.blob();if(!blob.size)throw new Error("收到的音檔是空的，請再試一次");
       const now=Date.now();
       const track={id:"tr_em_"+now.toString(36)+Math.random().toString(36).slice(2,6),name:v.title||`${c.name}的${v.instrumental?"純音樂小品":"音樂小品"}`,artist:`${c.name} 點題・Eleven Music`,source:"elevenmusic",blob:new Blob([blob],{type:"audio/mpeg"}),lyricsText:"",duration:v.duration/1000,prompt:v.prompt,instrumental:v.instrumental,characterId:c.id,model:r.headers.get("x-music-model")||"music_v2_5",favorite:true,createdAt:now};
@@ -213,48 +228,18 @@
     finally{S.composing=false;render();}
   }
 
-  function voiceHtml(){const c=S.voiceChar,v=S.voiceCfg;return `<div class="ywm-page"><div class="ywm-section-title">TA 的聲音<span>${esc(c?.name||"尚未選擇角色")}</span></div>
-    ${!c?`<div class="ywm-empty">請先從一個角色的聊天室開啟這個頁面。</div>`:`<div class="ywm-card"><div class="ywm-field"><span>ElevenLabs API Key（保存一次，不用每次輸入）</span><input id="ywaKey" type="password" placeholder="${S.hasKey?"已保存；留空表示不修改":"輸入 ElevenLabs API Key"}" autocomplete="off"></div><button class="ywm-btn" data-save-key>保存金鑰</button><span class="ywm-note">金鑰交給餘溫內建設定加密保存；這裡不會顯示完整金鑰。</span></div>
-    <div class="ywm-card"><div class="ywm-field"><span>聲音引擎</span><select id="ywaProvider"><option value="browser" ${v?.provider==="browser"?"selected":""}>瀏覽器中文語音（免金鑰）</option><option value="elevenlabs" ${v?.provider==="elevenlabs"?"selected":""}>ElevenLabs</option><option value="fish" ${v?.provider==="fish"?"selected":""}>Fish Audio</option><option value="openai" ${v?.provider==="openai"?"selected":""}>OpenAI TTS</option></select></div>
-      <div id="ywaVoiceIdWrap" class="${v?.provider==="browser"?"ywa-hidden":""}"><div class="ywm-field"><span>Voice ID</span><input id="ywaVoiceId" value="${esc(v?.voiceId||"")}" placeholder="ElevenLabs Voice ID"></div></div>
-      <div id="ywaBrowserVoiceWrap" class="${v?.provider!=="browser"?"ywa-hidden":""}"><div class="ywm-field"><span>瀏覽器音色</span><select id="ywaBrowserVoice"><option value="">自動（中文）</option>${("speechSynthesis"in window?speechSynthesis.getVoices():[]).filter(x=>x.lang?.toLowerCase().startsWith("zh")).map(x=>`<option value="${esc(x.name)}" ${v?.browserVoice===x.name?"selected":""}>${esc(x.name)}（${esc(x.lang)}）</option>`).join("")}</select></div></div>
-      <div class="ywm-field"><span>音色名稱（自己記得就好，例如「清冷青年」）</span><input id="ywaVoiceName" value="${esc(v?.voiceName||"")}" placeholder="清冷青年、溫柔姐姐…"></div>
-      <div class="ywm-chips">${["清冷青年","溫柔姐姐","元氣少年","沉穩低音"].map(n=>`<button class="ywm-chip ${v?.voiceName===n?"on":""}" data-preset="${n}">${n}</button>`).join("")}</div>
-      <div class="ywm-field"><span>語言（試聽與通話朗讀使用）</span><select id="ywaLang">${LANGS.map(([k,n])=>`<option value="${k}" ${(v?.language||"zh-TW")===k?"selected":""}>${n}</option>`).join("")}</select></div>
-      ${slider("stability","穩定度",v?.stability??.4)}${slider("similarity","相似度",v?.similarity??.85)}${slider("style","表現力",v?.style??.35)}
-      ${slider("rate","語速",v?.rate??1,.5,1.6,.05)}${slider("pitch","音高（瀏覽器語音）",v?.pitch??1,.5,2,.05)}
-      <div class="ywm-field"><span>試聽台詞</span><input id="ywaPreview" value="${esc(v?.previewText||"")}" placeholder="${esc(defaultPreview(v?.language))}"></div>
-      <div class="ywm-form-row"><button class="ywm-btn" data-test-voice>試聽音色</button><button class="ywm-btn red" data-save-voice>保存到角色</button></div>${S.voiceStatus?`<div class="ywm-status ${S.voiceStatus.kind}">${esc(S.voiceStatus.text)}</div>`:""}</div>
-    <div class="ywm-card"><div class="ywm-field"><span>我的語音辨識語言（打電話時辨識你說的話）</span><select id="ywaAsrLang">${LANGS.map(([k,n])=>`<option value="${k}" ${asrLang()===k?"selected":""}>${n}</option>`).join("")}</select></div>
-      <label class="ywm-field ywm-check"><input id="ywaCallMem" type="checkbox" ${callMemOn()?"checked":""}><span>通話結束後，把你說過的話摘要記進 TA 的記憶（可隨時關掉）</span></label>
-      <p class="ywm-note">麥克風權限由瀏覽器在第一次辨識時詢問；通話中麥克風開啟時會顯示「聆聽中」。語音辨識由瀏覽器提供，若你的瀏覽器連不上辨識服務，通話畫面會顯示提示，可以改用「打字」。</p></div>`}
-    <div class="ywm-section-title">讓 TA 唱歌給你聽<span>原創歌曲</span></div>
-    <div class="ywm-sing-grid"><button class="ywm-songcard" data-sing-new><b>🎤 請 TA 唱一首新歌</b><small>TA 寫詞，ElevenLabs 作曲、AI 歌手演唱（也可以在語音設定改成 TA 的聲音清唱）</small></button></div><p class="ywm-note">歌詞由 TA 原創，不會翻唱現有的歌；完整歌曲唱的是 AI 歌手，不是 TA 本人的聲音。作曲要 ElevenLabs 付費方案，每首都會用掉額度。</p></div>`;}
-  function slider(id,name,val,min=0,max=1,step=.05){return `<label class="ywm-field"><span>${name}<b id="yw_${id}_val">${Number(val).toFixed(2)}</b></span><input id="yw_${id}" data-slider="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${val}"></label>`;}
-
-  function browserSpeak(text,notes,cfg){return new Promise(resolve=>{if(!("speechSynthesis"in window))return resolve();const u=new SpeechSynthesisUtterance(text);u.lang=cfg.language||"zh-TW";u.rate=Math.min(.92,cfg.rate||.82);const avg=notes.reduce((a,b)=>a+b,0)/notes.length;u.pitch=Math.max(.6,Math.min(1.8,(cfg.pitch||1)+(avg-64)*.035));const voices=speechSynthesis.getVoices();const chosen=voices.find(v=>v.name===cfg.browserVoice)||voices.find(v=>v.lang?.startsWith("zh"));if(chosen)u.voice=chosen;u.onend=u.onerror=()=>resolve();speechSynthesis.speak(u);setTimeout(()=>{if(!u.ended){/* onend 為主，超時只作保險 */}},12000);});}
-  function stopSing(){if(S.singing){S.singing=false;S.singLine="";}}   // 舊的「逐句唸＋合成旋律」唱歌已經拿掉；唱歌改由外殼的 YWSing（ElevenLabs）
-
-  /* ---------- 語言與本機偏好 ---------- */
-  const LANGS=[["zh-TW","中文（台灣）"],["zh-CN","中文（普通話）"],["zh-HK","中文（廣東話）"],["ja","日本語"],["en","English"],["ko","한국어"]];
-  const PREVIEWS={"zh-TW":"早安，今天會是怎樣的一天呢。","zh-CN":"早安，今天会是怎样的一天呢。","zh-HK":"早晨，今日會係點嘅一日呢。","ja":"おはよう。今日はどんな一日になるかな。","en":"Good morning. I wonder what today will bring.","ko":"좋은 아침이에요. 오늘은 어떤 하루가 될까요."};
-  function defaultPreview(lang){return PREVIEWS[lang]||PREVIEWS["zh-TW"];}
-  function asrLang(){try{return localStorage.getItem("yw_asr_lang")||"zh-TW";}catch{return "zh-TW";}}
-  function callMemOn(){try{return localStorage.getItem("yw_call_memory")!=="off";}catch{return true;}}
-
-  /* ---------- 音色 ---------- */
-  // 通話中（#/call/:id）：從通話紀錄找角色。WARMTH OS 的聊天不會寫 #/chat/ 路由，以前在這裡會顯示「尚未選擇角色」。
+  /* ---------- 創作要有一位「點題」的角色：通話中＝通話對象；從設定進來＝使用者剛點的那一位；都沒有就讓人選 ---------- */
+  // 通話中（#/call/:id）：從通話紀錄找角色。
   async function callCharacter(){const m=location.hash.match(/#\/call\/([^/?&#]+)/);if(!m)return null;try{const call=await fetch(`/api/calls/${m[1]}`).then(r=>r.ok?r.json():null);const id=call&&(call.characterId||call.call?.characterId);if(!id)return null;const c=await fetch(`/api/characters/${encodeURIComponent(id)}`).then(r=>r.ok?r.json():null);if(c&&c.id){const b=await fetch("/api/bootstrap").then(r=>r.json()).catch(()=>null);const conv=(b?.conversations||[]).find(x=>x.type==="direct"&&x.members?.[0]===c.id);if(conv){settings.lastChatId=conv.id;persist();}return c;}}catch{}return null;}
-  async function currentCharacter(){const byCall=await callCharacter();if(byCall)return byCall;const cid=chatId();if(!cid)return null;try{const b=await fetch("/api/bootstrap").then(r=>r.json());const conv=(b.conversations||[]).find(c=>c.id===cid);const charId=conv?.members?.[0];const c=(b.characters||[]).find(c=>c.id===charId);if(c){settings.lastChatId=cid;persist();return c;}}catch{}return null;}
-  async function loadVoice(){S.voiceStatus=null;render();S.voiceChar=await currentCharacter();S.voiceCfg=Object.assign({provider:"browser",rate:1,pitch:1,stability:.4,similarity:.85,style:.35},S.voiceChar?.data?.voice||{});try{const k=await fetch("/api/settings/voice").then(r=>r.json());S.hasKey=!!(k.elevenlabsKey||k.env?.elevenlabs);}catch{S.hasKey=false;}render();}
-  function voiceForm(){return {provider:$("#ywaProvider")?.value||"browser",voiceId:$("#ywaVoiceId")?.value.trim()||"",stability:+$("#yw_stability")?.value||.4,similarity:+$("#yw_similarity")?.value||.85,style:+$("#yw_style")?.value||.35,rate:+$("#yw_rate")?.value||1,pitch:+$("#yw_pitch")?.value||1,browserVoice:$("#ywaBrowserVoice")?.value||S.voiceCfg?.browserVoice,voiceName:$("#ywaVoiceName")?.value.trim()||"",language:$("#ywaLang")?.value||"zh-TW",previewText:$("#ywaPreview")?.value.trim()||""};}
-  async function saveVoice(){if(!S.voiceChar)return toast("找不到目前角色",true);const v=Object.assign({},S.voiceCfg,voiceForm());try{const r=await fetch(`/api/characters/${encodeURIComponent(S.voiceChar.id)}`,{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({data:{voice:v}})});if(!r.ok)throw new Error((await r.json()).error||"保存失敗");S.voiceCfg=v;S.voiceStatus={kind:"ok",text:"音色已保存到角色，以後通話與語音都會沿用。"};render();}catch(e){S.voiceStatus={kind:"bad",text:e.message};render();}}
-  async function saveVoiceKey(){const key=$("#ywaKey")?.value.trim();if(!key)return toast("輸入新金鑰再保存；已保存的金鑰不需重填");try{const r=await fetch("/api/settings/voice",{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({elevenlabsKey:key})});if(!r.ok)throw new Error("保存失敗");S.hasKey=true;toast("ElevenLabs 金鑰已保存");render();}catch(e){toast(e.message,true);}}
-  async function ttsBlob(text,characterId){try{const r=await fetch("/api/tts",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({text,characterId})});return r.status===200?await r.blob():null;}catch{return null;}}
-  async function testVoice(){if(!S.voiceChar)return toast("找不到角色",true);const chosen=voiceForm();await saveVoice();S.voiceStatus={kind:"",text:"正在生成試聽…"};render();
-    const line=chosen.previewText||defaultPreview(chosen.language);
-    if(chosen.provider==="browser"){await browserSpeak(line,[60,62,64],chosen);S.voiceStatus={kind:"ok",text:"已用瀏覽器語音試聽。"};render();return;}
-    const blob=await ttsBlob(line,S.voiceChar.id);if(blob){const url=URL.createObjectURL(blob);const a=new Audio(url);hookMedia(a);a.onended=()=>URL.revokeObjectURL(url);await a.play().catch(()=>{});S.voiceStatus={kind:"ok",text:"試聽播放中。"};}else{S.voiceStatus={kind:"bad",text:"雲端 TTS 未啟用或連線失敗；請確認金鑰、Voice ID 與引擎。可改用瀏覽器中文語音。"};}render();}
+  async function currentCharacter(){
+    if(S.wantChar){try{const c=await fetch(`/api/characters/${encodeURIComponent(S.wantChar)}`).then(r=>r.ok?r.json():null);if(c&&c.id)return c;}catch{}}
+    const byCall=await callCharacter();if(byCall)return byCall;const cid=chatId();if(!cid)return null;try{const b=await fetch("/api/bootstrap").then(r=>r.json());const conv=(b.conversations||[]).find(c=>c.id===cid);const charId=conv?.members?.[0];const c=(b.characters||[]).find(c=>c.id===charId);if(c){settings.lastChatId=cid;persist();return c;}}catch{}return null;}
+  async function loadCompose(){
+    S.composeChar=await currentCharacter();
+    try{const k=await fetch("/api/settings/voice").then(r=>r.json());S.hasKey=!!(k.elevenlabsKey||k.env?.elevenlabs);}catch{S.hasKey=false;}
+    if(!S.composeChar){try{const l=await fetch("/api/characters").then(r=>r.json());S.composeChoices=(Array.isArray(l)?l:[]).filter(c=>c&&c.id&&c.kind!=="npc").map(c=>({id:c.id,name:c.name}));}catch{S.composeChoices=[];}}
+    render();
+  }
 
   /* ---------- 播放 ---------- */
   async function refreshTracks(){
@@ -274,7 +259,7 @@
     toast(track.favorite?"已加入私人收藏":"已取消收藏");
   }
   function clearAccountPlayback(){
-    stopSing();audio.pause();audio.removeAttribute("src");audio.load();
+    audio.pause();audio.removeAttribute("src");audio.load();
     if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null;}
     S.current=null;S.tracks=[];S.playing=false;S.lyrics=[];S.lyricIndex=-1;S.mini=false;S.chatOpen=false;S.chatMessages=[];
   }
@@ -282,13 +267,13 @@
     const next=Account.activate(id),changed=next!==ownerId;
     if(changed){
       clearAccountPlayback();ownerId=next;settings=Object.assign(defaultSettings(),Account.read(LS,{}));
-      audio.volume=settings.volume;S.listFilter="all";S.composeResultId="";S.composeStatus=null;S.voiceChar=null;S.voiceCfg=null;
+      audio.volume=settings.volume;S.listFilter="all";S.composeResultId="";S.composeStatus=null;S.composeChar=null;S.wantChar="";S.composeChoices=null;
       if(!ownerId)S.open=false;
     }
     render();await refreshTracks();
   }
   async function resolveCloud(t){if(t.url)return t.url;if(cloudResolving)throw new Error("正在尋找試聽，請稍候");cloudResolving=true;toast("正在尋找這首歌的公開試聽…");try{const q=encodeURIComponent(`${t.name} ${t.artist||""}`);const r=await fetch(`https://itunes.apple.com/search?term=${q}&media=music&entity=song&country=TW&lang=zh_tw&limit=1`);const j=await r.json();const hit=j.results?.[0];if(!hit?.previewUrl)throw new Error("找不到公開試聽；請匯入本機音檔");t.url=hit.previewUrl;t.preview=true;t.previewName=hit.trackName||"";t.previewArtist=hit.artistName||"";t.duration=30;t.cover=hit.artworkUrl100?.replace("100x100","500x500");await idbPut(t);return t.url;}finally{cloudResolving=false;}}
-  async function playTrack(id){const t=S.tracks.find(x=>x.id===id);if(!t)return;try{stopSing();settings.currentId=id;settings.lastChatId=chatId();S.current=t;S.lyrics=parseLrc(t.lyricsText);S.lyricIndex=-1;persist();const hasBlob=t.source==="local"||t.source==="elevenmusic"||t.source==="sing";const src=hasBlob?URL.createObjectURL(t.blob):await resolveCloud(t);if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null;}if(hasBlob)objectUrl=src;audio.src=src;audio.volume=settings.volume;await audio.play();S.playing=true;S.tab="now";document.dispatchEvent(new CustomEvent("yw-music-play",{detail:{id:t.id,name:t.name,artist:t.artist||"",source:t.source,at:Date.now()}}));render();}catch(e){S.playing=false;render();toast(e.message||"播放失敗",true);}}
+  async function playTrack(id){const t=S.tracks.find(x=>x.id===id);if(!t)return;try{settings.currentId=id;settings.lastChatId=chatId();S.current=t;S.lyrics=parseLrc(t.lyricsText);S.lyricIndex=-1;persist();const hasBlob=t.source==="local"||t.source==="elevenmusic"||t.source==="sing";const src=hasBlob?URL.createObjectURL(t.blob):await resolveCloud(t);if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null;}if(hasBlob)objectUrl=src;audio.src=src;audio.volume=settings.volume;await audio.play();S.playing=true;S.tab="now";document.dispatchEvent(new CustomEvent("yw-music-play",{detail:{id:t.id,name:t.name,artist:t.artist||"",source:t.source,at:Date.now()}}));render();}catch(e){S.playing=false;render();toast(e.message||"播放失敗",true);}}
   async function toggle(){const t=currentTrack();if(!t){if(S.tracks[0])return playTrack(S.tracks[0].id);return open("list");}if(!audio.src)return playTrack(t.id);if(audio.paused){try{await audio.play();}catch(e){return toast(e.message,true);}}else audio.pause();}
   function step(dir){if(!S.tracks.length)return;let i=S.tracks.findIndex(t=>t.id===settings.currentId);i=(i+dir+S.tracks.length)%S.tracks.length;playTrack(S.tracks[i].id);}
   audio.addEventListener("play",()=>{S.playing=true;render();});audio.addEventListener("pause",()=>{S.playing=false;render();});audio.addEventListener("ended",()=>{if(settings.repeat==="one"){audio.currentTime=0;audio.play();}else step(1);});
@@ -318,11 +303,13 @@
   function renderMini(){/* 全螢幕與漂浮窗由同一個 root 管理，避免重複 */}
   function makeMiniDraggable(){const el=$("#ywmMini");if(!el)return;let start=null;el.addEventListener("pointerdown",e=>{if(e.target.closest("button,[data-mini-open]"))return;start={x:e.clientX,y:e.clientY,left:el.offsetLeft,top:el.offsetTop};el.setPointerCapture(e.pointerId);});el.addEventListener("pointermove",e=>{if(!start)return;el.style.left=Math.max(4,Math.min(innerWidth-el.offsetWidth-4,start.left+e.clientX-start.x))+"px";el.style.top=Math.max(4,Math.min(innerHeight-el.offsetHeight-4,start.top+e.clientY-start.y))+"px";el.style.right="auto";el.style.bottom="auto";});el.addEventListener("pointerup",()=>start=null);}
 
-  function backToChat(){S.open=false;S.mini=false;settings.mini=false;persist();render();const cid=chatId();if(cid&&!location.hash.includes("/chat/"))location.hash=`#/chat/${encodeURIComponent(cid)}`;}
+  function backToChat(){S.open=false;S.mini=false;settings.mini=false;persist();render();if(inOS())return;const cid=chatId();if(cid&&!location.hash.includes("/chat/"))location.hash=`#/chat/${encodeURIComponent(cid)}`;}
 
   /* ---------- 事件委派 ---------- */
   function wire(){const root=$("#ywAudioRoot");if(!root)return;root.onclick=e=>{const b=e.target.closest("button,[data-track],[data-mini-open]");if(!b)return;
-    if(b.dataset.tab){syncComposeForm();S.tab=b.dataset.tab;S.importing=false;render();if((S.tab==="voice"||S.tab==="compose")&&!S.voiceCfg)loadVoice();return;}
+    if(b.dataset.voiceSettings!=null)return goVoiceSettings(b.dataset.voiceSettings);
+    if(b.dataset.composeWho){S.wantChar=b.dataset.composeWho;S.composeChar=null;S.composeChoices=null;render();loadCompose();return;}
+    if(b.dataset.tab){syncComposeForm();S.tab=b.dataset.tab;S.importing=false;render();if(S.tab==="compose"&&!S.composeChar)loadCompose();return;}
     if(b.dataset.filter){S.listFilter=b.dataset.filter;S.tab="list";render();return;}
     if(b.hasAttribute("data-close"))return close(true);if(b.hasAttribute("data-back"))return backToChat();if(b.hasAttribute("data-toggle"))return toggle();if(b.hasAttribute("data-prev"))return step(-1);if(b.hasAttribute("data-next"))return step(1);
     if(b.hasAttribute("data-repeat")){settings.repeat=settings.repeat==="one"?"list":"one";persist();render();return;}
@@ -333,23 +320,19 @@
     if(b.dataset.favorite)return toggleFavorite(b.dataset.favorite);
     if(b.dataset.lyric)return editLyrics(b.dataset.lyric);if(b.dataset.del){idbDel(b.dataset.del).then(async()=>{if(settings.currentId===b.dataset.del){audio.pause();audio.removeAttribute("src");settings.currentId=null;S.current=null;persist();}await refreshTracks();});return;}
     if(b.hasAttribute("data-cancel-lrc")){$("#ywmLyricEditor").innerHTML="";return;}if(b.dataset.saveLrc)return saveLyrics(b.dataset.saveLrc);
-    if(b.hasAttribute("data-save-key"))return saveVoiceKey();if(b.hasAttribute("data-save-voice"))return saveVoice();if(b.hasAttribute("data-test-voice"))return testVoice();
-    if(b.dataset.preset){const inp=$("#ywaVoiceName");if(inp)inp.value=b.dataset.preset;$$(".ywm-chip",root).forEach(c=>c.classList.toggle("on",c===b));return;}
     if(b.dataset.musicExample!=null){syncComposeForm();const x=MUSIC_EXAMPLES[+b.dataset.musicExample];S.compose={...S.compose,title:x.title,prompt:x.prompt,instrumental:x.instrumental};S.composeStatus=null;render();return;}
     if(b.hasAttribute("data-compose-music"))return composeMusic();if(b.dataset.playGenerated)return playTrack(b.dataset.playGenerated);
     if(b.hasAttribute("data-sing-new")){
       // 正在通話、而且就是這個角色：直接在電話裡唱（TA 先回一句，接著唱；歌詞出現在通話畫面上）
-      const yc=window.YWCall,st=yc&&yc.state;
-      if(st&&st.id&&yc.sing&&document.querySelector(".call.yc-on")&&(!S.voiceChar||!st.charId||st.charId===S.voiceChar.id)){close(false);yc.sing();return;}
-      if(window.YWSing){window.YWSing.open({characterId:S.voiceChar?.id});}else toast("唱歌功能還沒載入",true);return;}
+      const yc=window.YWCall,st=yc&&yc.state,who=S.composeChar?.id||S.wantChar||"";
+      if(st&&st.id&&yc.sing&&document.querySelector(".call.yc-on")&&(!who||!st.charId||st.charId===who)){close(false);yc.sing();return;}
+      if(!who)return goVoiceSettings("#sing");
+      if(window.YWSing){close(true);window.YWSing.open({characterId:who});}else toast("唱歌功能還沒載入",true);return;}
     if(b.hasAttribute("data-mini-open")){S.open=true;S.mini=false;settings.mini=false;persist();render();return;}if(b.hasAttribute("data-mini-close")){S.mini=false;settings.mini=false;persist();render();return;}
   };
-    root.oninput=e=>{if(e.target.dataset.slider){const out=$(`#yw_${e.target.dataset.slider}_val`);if(out)out.textContent=(+e.target.value).toFixed(2);}if(e.target.id==="ywmSeek"){audio.currentTime=+e.target.value;}
+    root.oninput=e=>{if(e.target.id==="ywmSeek"){audio.currentTime=+e.target.value;}
     if(e.target.id==="ywmComposePrompt"||e.target.id==="ywmComposeTitle"){syncComposeForm();const count=$("#ywmPromptCount");if(count)count.textContent=`${[...S.compose.prompt].length}／2000`;const submit=$("[data-compose-music]",root);if(submit)submit.disabled=!S.hasKey||S.composing||[...S.compose.prompt].length<4;}};
-    root.onchange=e=>{if(e.target.id==="ywaProvider"){$("#ywaVoiceIdWrap")?.classList.toggle("ywa-hidden",e.target.value==="browser");$("#ywaBrowserVoiceWrap")?.classList.toggle("ywa-hidden",e.target.value!=="browser");}
-    if(e.target.id==="ywmComposeDuration"||e.target.id==="ywmComposeInstrumental")syncComposeForm();
-    if(e.target.id==="ywaAsrLang"){try{localStorage.setItem("yw_asr_lang",e.target.value);}catch{}toast("語音辨識語言已更新，下一通電話生效");}
-    if(e.target.id==="ywaCallMem"){try{localStorage.setItem("yw_call_memory",e.target.checked?"on":"off");}catch{}toast(e.target.checked?"通話摘要會記進 TA 的記憶":"通話摘要不會再寫入記憶");}};
+    root.onchange=e=>{if(e.target.id==="ywmComposeDuration"||e.target.id==="ywmComposeInstrumental")syncComposeForm();};
     const form=$("#ywaChatForm",root);if(form)form.onsubmit=e=>{e.preventDefault();const inp=$("#ywaChatInput");const text=inp.value;inp.value="";sendChat(text);};
     makeMiniDraggable();
   }
@@ -359,9 +342,9 @@
   // 以前在 pointerdown 解鎖而且只試一次，但 iPhone 不把「按下去」算成使用者手勢，等於沒解鎖。
   (function(){ try{ if(!window.__ywCallAud)window.__ywCallAud=new Audio(); }catch{} })();
 
-  /* ---------- 聊天室與通話入口 ---------- */
-  function ensureChatButton(){const cid=location.hash.match(/#\/chat\/([^/?&#]+)/);if(!cid)return;settings.lastChatId=decodeURIComponent(cid[1]);persist();const composer=$(".composer.glass")||$(".composer");if(!composer||$(".ywa-chat-btn",composer))return;const b=document.createElement("button");b.type="button";b.className="ywa-chat-btn";b.title="一起聽・音色・唱歌";b.textContent="🎧";b.onclick=()=>open("now");const plus=$(".cbtn.plus",composer);composer.insertBefore(b,plus||composer.firstChild);}
-  function ensureCallViz(){const call=$(".call");if(!call||$(".ywa-callviz",call))return;const top=$(".top",call);if(!top)return;const box=document.createElement("div");box.className="ywa-callviz";box.innerHTML=`<canvas width="600" height="80" role="img" aria-label="聲波"></canvas><button type="button" class="ywa-sing-call">音色與唱歌</button>`;top.appendChild(box);$("button",box).onclick=()=>open("voice");}
+  /* ---------- 聊天室入口與通話聲波（通話畫面只加聲波：設定都在「設定 → 聲音與通話」） ---------- */
+  function ensureChatButton(){const cid=location.hash.match(/#\/chat\/([^/?&#]+)/);if(!cid)return;settings.lastChatId=decodeURIComponent(cid[1]);persist();const composer=$(".composer.glass")||$(".composer");if(!composer||$(".ywa-chat-btn",composer))return;const b=document.createElement("button");b.type="button";b.className="ywa-chat-btn";b.title="一起聽";b.textContent="🎧";b.onclick=()=>open("now");const plus=$(".cbtn.plus",composer);composer.insertBefore(b,plus||composer.firstChild);}
+  function ensureCallViz(){const call=$(".call");if(!call||$(".ywa-callviz",call))return;const top=$(".top",call);if(!top)return;const box=document.createElement("div");box.className="ywa-callviz";box.innerHTML=`<canvas width="600" height="80" role="img" aria-label="聲波"></canvas>`;top.appendChild(box);}
   /* 通話中的語音辨識不再顯示狀態文字（聆聽、收到語音、暫時性的錯誤都不打擾）；
      真的需要使用者處理的失敗由 yw-call-monitor.js 說一次並切到打字。這裡只記住最近的狀態給除錯用。 */
   let lastAsr=null;
@@ -375,7 +358,7 @@
     get tracks(){return S.tracks.map(track=>({...track}))},
     // TA 唱的歌存進私人歌單（yw-sing.js 呼叫）
     saveSongTrack:async(o)=>{const now=Date.now();const t={id:"tr_sg_"+now.toString(36)+Math.random().toString(36).slice(2,6),name:String(o.name||"TA 唱的歌").slice(0,40),artist:String(o.artist||"TA"),source:"sing",blob:o.blob,lyricsText:o.lyricsText||"",duration:o.duration||0,characterId:o.characterId||"",favorite:true,createdAt:now};await idbPut(t);await refreshTracks();return t;},
-    audioEl:audio,playTrack,refreshTracks,toggleFavorite,currentChatId:()=>chatId(),back:backToChat,openPanel:(tab)=>open(tab),
+    audioEl:audio,playTrack,refreshTracks,toggleFavorite,currentChatId:()=>chatId(),back:backToChat,openPanel:(tab,opts)=>open(tab,opts),openVoiceSettings:(hash)=>goVoiceSettings(hash||""),
     readOutputSpectrum:()=>{if(!analyser||!freqData)return null;analyser.getByteFrequencyData(freqData);return new Uint8Array(freqData);}
   };
   document.addEventListener("yowen:authenticated",event=>activateAccount(event.detail?.id).catch(error=>toast(error.message,true)));
