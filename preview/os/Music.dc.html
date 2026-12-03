@@ -1764,7 +1764,8 @@ class Component extends DCLogic {
     });
   }
   ncmList(ids, n) { return (ids || []).map((id) => this.song(id)).filter((x) => x && !x.nc).slice(0, n); }
-  deckList() { const L = this.ncmList(this.ncmLiked, 80); return L.length ? L : this.SONGS.filter((x) => !x.nc && x.id > 0); }   // 登入網易雲後：CD 牆是「我喜歡的音樂」
+  ncmPick(n) { for (const ids of [this.ncmLiked, this.ncmDaily, this.ncmChart]) { const L = this.ncmList(ids, n); if (L.length) return L; } return []; }
+  deckList() { const L = this.ncmPick(80); return L.length || !this.ncmOnly ? (L.length ? L : this.SONGS.filter((x) => !x.nc && x.id > 0)) : []; }   // CD 牆：我喜歡的音樂 → 每日推薦 → 熱歌榜
   deckDown = (e) => { this.dg = { x: e.clientX, y: e.clientY, id: e.pointerId, h: null }; };
   deckMove = (e) => {
     const g = this.dg;
@@ -1791,6 +1792,7 @@ class Component extends DCLogic {
   }
   deckVals() {
     const s = this.state, L = this.deckList(), dI = Math.max(0, Math.min(L.length - 1, s.deck || 0)), ddx = s.deckDx || 0, c = L[dI];
+    if (!c) return { cards: [], t: '網易雲的歌載入中…', ly: '電腦上的音樂伺服器要開著', pt: '播放', ic: this.P_PLAY, play: () => {}, down: this.deckDown, move: this.deckMove, up: this.deckUp };
     const pd = (n) => String(n).padStart(2, '0'), playingC = s.cur === c.id && s.playing;
     return {
       cards: L.map((x, i) => {
@@ -2181,10 +2183,10 @@ class Component extends DCLogic {
     const Q = this.qOf(so);
     const qt = s.q.trim();
     const found = qt ? this.search(qt) : [];
-    const ids = found.map((x) => x.s.id), recList = this.ncmList(this.ncmDaily, 12).length ? this.ncmList(this.ncmDaily, 12) : this.SONGS.filter((x) => x.id > 0).slice(0, 8), recIds = recList.filter((x) => !x.nc).map((x) => x.id);
+    const ids = found.map((x) => x.s.id), recList = this.ncmList(this.ncmDaily, 12).length ? this.ncmList(this.ncmDaily, 12) : this.ncmList(this.ncmChart, 12).length ? this.ncmList(this.ncmChart, 12) : this.SONGS.filter((x) => x.id > 0).slice(0, 8), recIds = recList.filter((x) => !x.nc).map((x) => x.id);
     const enter = (fn) => (e) => { if (e.key === 'Enter' && !(e.nativeEvent && e.nativeEvent.isComposing)) { e.preventDefault(); fn(); } };
     const dur = tw ? this.hms(s.now - R.t0) : '00:00:00';
-    const hero = so || this.ncmList(this.ncmDaily, 1)[0] || this.song(13);   // 登入網易雲後：第一首是今天的日推
+    const hero = so || this.ncmList(this.ncmDaily, 1)[0] || this.ncmList(this.ncmChart, 1)[0] || this.song(13) || { id: null, t: '網易雲音樂', a: ['歌曲載入中'], al: '掃碼登入就會換成你的歌', c: ['#2A3266', '#8C6FD8'], d: 1 };   // 第一首：今天的日推 → 熱歌榜
     const sheetOn = s.sheet !== '';
     const shown = s.sheet || s.sheetLast;
     const c0 = so ? so.c[0] : '#3A3F7A', c1 = so ? so.c[1] : '#8FB8FF';
@@ -2344,7 +2346,7 @@ class Component extends DCLogic {
       best: best0 ? (() => { const h = hlOf(best0); return { on: true, play: () => { this.pushSearch(qt); this.play(best0.s.id, ids); }, cover: this.cover(best0.s), pre: h[0], hit: h[1], post: h[2], sub: best0.s.a.join(' / ') + ' · ' + best0.s.al, why: best0.m.why }; })() : { on: false, play: () => {}, cover: '', pre: '', hit: '', post: '', sub: '', why: '' },
       artOn: artSet.length > 0, arts: artSet.slice(0, 4).map((n) => ({ go: () => this.setState({ q: n }), n, i: n.slice(0, 1), bg: 'linear-gradient(135deg, #A68FFF, #F7A6C2)' })),
       res: found.slice(1).map((x) => { const h = hlOf(x), wc = this.whyCol(x.m.why), r = this.row(x.s, ids); return { play: () => { this.pushSearch(qt); this.play(x.s.id, ids); }, op: r.op, cover: r.cover, tc: r.tc, pre: h[0], hit: h[1], post: h[2], why: x.m.why, whyBg: wc[0], whyC: wc[1], sub: x.s.a.join(' / '), q: r.q }; }),
-      hero: { play: () => { if (so) this.setState({ playing: !s.playing }); else this.play(hero.id, s.queue); }, cover: this.cover(hero), ps: playing ? 'running' : 'paused', kick: so ? (playing ? 'NOW PLAYING' : 'PAUSED') : "TONIGHT'S FIRST SONG", t: hero.t, sub: hero.a.join(' / ') + ' · ' + hero.al, icon: playing ? this.P_PAUSE : this.P_PLAY, btn: playing ? '暫停' : '播放' },
+      hero: { play: () => { if (so) this.setState({ playing: !s.playing }); else if (hero.id != null) this.play(hero.id, s.queue); }, cover: this.cover(hero), ps: playing ? 'running' : 'paused', kick: so ? (playing ? 'NOW PLAYING' : 'PAUSED') : "TONIGHT'S FIRST SONG", t: hero.t, sub: hero.a.join(' / ') + ' · ' + hero.al, icon: playing ? this.P_PAUSE : this.P_PLAY, btn: playing ? '暫停' : '播放' },
       hots: this.HOT.map((t, i) => ({ t, k: ['簡體', '羅馬拼音', '片假名', '拼音縮寫', '英文', '繁中'][i] || '', go: () => this.setState({ q: t }) })),
       hasSearches: s.searches.length > 0, searches: s.searches.map((t) => ({ t, go: () => this.setState({ q: t }) })),
       recs: recList.map((x) => this.row(x, recIds)), recent: s.recent.map((id) => this.song(id)).filter(Boolean).map((x) => this.row(x, s.recent)),
