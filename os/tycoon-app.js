@@ -315,6 +315,8 @@
   async function play(ev) {
     if (!app.scene) return;
     $('#tyActs').innerHTML = '';
+    const d = ev.find((e) => e.t === 'dice'), S0 = app.S;
+    if (d && S0 && S0.players[d.pid]) setNow(S0.players[d.pid], `擲出 ${d.d[0]} 和 ${d.d[1]}，共 ${d.d[0] + d.d[1]} 步${d.dbl ? '（雙數）' : ''}`);
     await app.scene.play(ev, app.S, { skip: !app.visible });
     tickerFromLog();
   }
