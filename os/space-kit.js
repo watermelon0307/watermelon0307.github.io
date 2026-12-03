@@ -11,9 +11,10 @@
      levelAt(x,z) → 地面高度（錯層／平台；不給＝全部 0）, 第五面牆可以用 shell.walls 再加一筆（n＝朝外的法線，鏡頭轉到那一側就降下）,
      outside(env) → { update(dt,t,live,wx), fogColor, dispose }（窗外）, setup(env) → { update, audio, onQuality, applyExtra, dispose, … }（專屬互動）, act{id: async (f, env)} }
    env＝給 cfg 各 hook 用的工具箱（見 build() 結尾）。 */
-import { loadModel, createBaker, shadowLite as shadowOne, occupancy, mergeBoxes } from './space-merge.js';
+import { loadModel, createBaker, shadowLite as shadowOne, occupancy, mergeBoxes, SWAY } from './space-merge.js';
 import { petHost, petUpdate, petTap, petPop } from './space-pet.js';
 import { flipPages, wobble } from './space-phys.js';
+import { look, lookAt, markGlow, halos, flick } from './space-look.js';
 const PI = Math.PI, FOLD_WALL = new Set(['wax', 'paper']), FOLD_DECO = new Set(['leather', 'paper', 'wax']), FOLD_FURN = new Set(['concrete', 'brass', 'brushedMetal']);
 
 /** 預設家具（與深海夢遊同樣的十六個位置）；房間用 cfg.names／tips／home／drop 與 heroes 改。 */
@@ -50,7 +51,7 @@ export async function buildRoom(ctx, cfg) {
   const trace = ctx.q.get('trace'), T0 = performance.now(), tr = (m) => { if (trace) console.log('[space:' + cfg.id + ']', m, Math.round(performance.now() - T0)); };
   const GL = (cfg.shell ? [] : ['wall_a', 'wall_b', 'wall_c', 'floor', 'rug']).concat(['sofa', 'coffee_table', 'desk', 'chair', 'wardrobe', 'cabinet', 'tv_console', 'vanity', 'stool', 'kitchen', 'phone', 'diary', 'radio', 'crystal', 'wallet', 'camera', 'console', 'easel', 'mailbox', 'toybox', 'petbed', 'toys']).concat(cfg.shell ? [].concat(cfg.shell.walls.map((w) => w.glb), cfg.shell.floor || 'floor', cfg.shell.rug || [], (cfg.shell.statics || []).map((x) => x.glb)) : []).concat(cfg.glbs || []);
   GL.forEach((n) => { W3D.assets.model(BASE + n + '.glb').catch(() => {}); });
-  const baker = createBaker(W3D), dmk = cfg.decorMats || {}, keepArch = new Set([].concat(dmk.wall || [], dmk.frame || [], dmk.floor || []));
+  const baker = createBaker(W3D, { fx: cfg.fx }), dmk = cfg.decorMats || {}, keepArch = new Set([].concat(dmk.wall || [], dmk.frame || [], dmk.floor || []));
   const table = cfg.mats(W3D, T), CANON = cfg.canon || {}, matCache = new Map(), wallCache = new Map(), floorCache = new Map(), screens = {};
   const NO_MERGE = /(door|lid|flap|cover|knob|lens|cart|screen|flag|bell|core|glass|canvas|board|mirror|lamp|flow|fire|petal|_l\d|curtain|rod|star|ball|drip|choc|gift|sculpt|orb|fluid|card|letter|record|toy)/i;
   const stubs = new Map(), stub = (n) => { if (!stubs.has(n)) { const m = new T.MeshStandardMaterial(); m.name = n; stubs.set(n, m); } return stubs.get(n); };
@@ -59,6 +60,7 @@ export async function buildRoom(ctx, cfg) {
     const m = await loadModel(W3D, BASE + name + '.glb'), tint = opts.tint || null;
     m.traverse((o) => { if (!o.isMesh || !o.material) return; const n0 = o.material.name, n1 = (tint && tint[n0]) || CANON[n0] || n0; if (n1 !== n0) o.material = stub(n1); o.userData.mn = n1; });
     W3D.assets.applyMaterials(m, table, { cache: cache || matCache });
+    markGlow(T, m);
     if (merge) baker.bake(m, Object.assign({ noMerge: NO_MERGE, keep: opts.scope === 'arch' ? keepArch : undefined, scope: opts.scope || 'furn', foldKinds: opts.scope === 'arch' ? undefined : FOLD_FURN, deep: opts.scope === 'arch' }, opts.bake || {}));
     m.traverse((o) => {
       if (!o.isMesh) return;
@@ -222,7 +224,7 @@ export async function buildRoom(ctx, cfg) {
   }
   function stepPuffs(dt) { for (let i = puffs.length - 1; i >= 0; i--) { const p = puffs[i]; p.t += dt; if (p.t < 0) continue; const k = p.t / p.life; if (k >= 1) { dust.remove(p.sp); p.sp.material.dispose(); puffs.splice(i, 1); continue; } p.sp.position.y += dt * p.rise / p.life; p.sp.position.x += p.x * dt; p.sp.position.z += p.z * dt; p.sp.scale.setScalar(p.size * (0.4 + k * 1.1)); p.sp.material.opacity = Math.sin(k * PI) * 0.5; } }
   const wp = (f, ox = 0, oy = 0, oz = 0) => f.group.localToWorld(new T.Vector3(ox, oy, oz));
-  let aw = 1, night = 0, wxs = null, roofOn = false, vanBoost = 0, calm = false;
+  let aw = 1, night = 0, wxs = null, roofOn = false, vanBoost = 0, calm = false, hl = null, ptWarm = {};
   const mats2 = { paper: () => W3D.mat.paper({ color: '#fffdf2' }) };
   const env = { ctx, W3D, T, root, stage, rs, audio, level, baker, tw, sleep, node, pop, puff, wp, puffs, dotTex, dust, screens, screenOn, scrOn, L, pts, lightBase, fu, byId, ld, table, arch, walls, floor, rug, roof, cfg, say: ctx.say, stat: ctx.stat, focusOn: ctx.focusOn, outside, base: BASE, get aw() { return aw; }, get night() { return night; }, get wx() { return wxs; }, get calm() { return calm; }, vanBoost: (v) => { vanBoost = v; } };
 
@@ -330,7 +332,7 @@ export async function buildRoom(ctx, cfg) {
     L.fill.intensity = (lightBase.fill * (1 - night * (LC.fillNight == null ? 0.72 : LC.fillNight))) * (1 - d * 0.3) * (0.35 + 0.65 * aw) + fl * 1.2;
     L.spot.intensity = (lightBase.spot * (1 - night * 0.8)) * (1 - d * 0.6) * aw;
     const nb = (LC.nbDay == null ? 0.8 : LC.nbDay) + night * (LC.nbNight == null ? 1.2 : LC.nbNight);
-    for (const k in pts) pts[k].intensity = lightBase[k] * nb * aw * (k === 'vanity' ? 1 + vanBoost * 3 : 1) * (extra.pointK ? extra.pointK(k) : 1);
+    let pi = 0; for (const k in pts) { pi++; pts[k].intensity = lightBase[k] * nb * aw * (k === 'vanity' ? 1 + vanBoost * 3 : 1) * (extra.pointK ? extra.pointK(k) : 1) * (ptWarm[k] && !live.calm ? flick(t, pi) : 1); }
     stage.scene.environmentIntensity = (cfg.envIntensity == null ? 0.8 : cfg.envIntensity) * (1 - night * (cfg.envNight == null ? 0.72 : cfg.envNight)) * (1 - d * 0.15);
     stage.exposure = ((cfg.exposure || 1.1) - night * (cfg.exposureNight == null ? 0.2 : cfg.exposureNight)) * (0.8 + 0.2 * aw) * (1 - d * 0.1);
     if (fog) { fogC.copy(fogD).lerp(fogN, night); if (outside && outside.fogColor) fogC.copy(outside.fogColor); fog.color.copy(fogC); fog.density = (FG.d + night * (FG.dn - FG.d) + wx.fog * 0.03) * (0.6 + 0.4 * aw); }
@@ -339,6 +341,7 @@ export async function buildRoom(ctx, cfg) {
     calm = !!live.calm; const ta = calm ? 0 : t;
     outside && outside.update && outside.update(calm ? 0 : dt, ta, live, wx, aw);
     stepScreens(dt, t); stepPuffs(dt); stepBall(dt); petUpdate('main', dt, ta, night, calm);
+    hl && hl.update(dt, t, night, aw, 1 - d * 0.3, calm); SWAY.uSwT.value = t; SWAY.uSwA.value = calm ? 0 : 0.012;
     extra.update && extra.update(dt, ta, live, wx, aw, night, calm);
     const rf = byId.radio; if (rf && audio && audio.radioOn && !calm && !rf.dragging && !(cfg.noRadioShake)) rf.group.position.y = (rf.home.y || 0) + Math.abs(Math.sin(t * 9)) * 0.006;
     if (screens.phone && !scrOn.phone && frameMin !== (new Date().getMinutes())) { frameMin = new Date().getMinutes(); screens.phone.redraw(t); }
@@ -365,13 +368,13 @@ export async function buildRoom(ctx, cfg) {
     /** 這個位置能不能放（房間自己的障礙）：平台邊緣／隔屏（cfg.blockAt）＋落地的靜態擺設。 */
     blockAt(x, z, hx, hz, f) { return !!((cfg.blockAt && cfg.blockAt(x, z, hx, hz, f)) || (occGrid && occGrid.hit(x, z, hx, hz))); },
     /** 混搭擺件進房：依材質家族合併（不留會動的零件），陰影重新分配（整間房仍最多 8 個投影物）。 */
-    adopt(f, model, all) { baker.bake(model, { scope: 'furn', foldKinds: FOLD_FURN, deep: true }); model.traverse((o) => { if (o.isMesh) o.userData.fidRoot = f.id; }); shadowLite(all || fu); },
+    adopt(f, model, all) { markGlow(T, model); baker.bake(model, { scope: 'furn', foldKinds: FOLD_FURN, deep: true }); look(T, model); hl && hl.refresh(); model.traverse((o) => { if (o.isMesh) o.userData.fidRoot = f.id; }); shadowLite(all || fu); },
     decor: cfg.decor, update, applyDecor, reveal,
     awake(v) { aw = v; extra.awake && extra.awake(v); },
     setNight() { }, setWeather(name, quiet) { extra.setWeather && extra.setWeather(name, quiet); outside && outside.setWeather && outside.setWeather(name, quiet); },
     setRoof(on, quiet) { roofOn = on; if (quiet) { roof.visible = on; roof.position.y = 3.2; return; } if (on) { roof.visible = true; roof.position.y = 4.8; tw(roof.position, { y: 3.2 }, 800, { ease: 'out' }); } else tw(roof.position, { y: 4.8 }, 500, { ease: 'in' }).then(() => { if (!roofOn) roof.visible = false; }); },
     audio(a) { const winObj = fu.find((f) => f.id === 'window'); winObj && a.attach('window', winObj.group, {}); byId.radio && a.attach('radio', byId.radio.group, {}); const h = cfg.audioHero && byId[cfg.audioHero]; h && a.attach('hero', h.group, {}); extra.audio && extra.audio(a); },
-    onQuality() { baker.requalify(); lightBudget(); extra.onQuality && extra.onQuality(); },
+    onQuality() { baker.requalify(); lightBudget(); extra.onQuality && extra.onQuality(); look(T, root); },
     levelAt: level,
     floorTap(p, c) {
       petTap('main', p);
@@ -382,6 +385,11 @@ export async function buildRoom(ctx, cfg) {
     dispose() { outside && outside.dispose && outside.dispose(); extra.dispose && extra.dispose(); baker.dispose(); }
   };
   room.env = env; room.extra = extra; room.rig = { L, pts }; room.flat = (m) => baker.flat(m);
+  // —— 質感層（第四輪）：接觸陰影與牆面漸層、燈的光暈 —— //
+  room.lookBox = Object.assign({ box: [[-3.8, -3.1], [3.8, 3.1]], floorY: 0, h: 3.2, k: 1, g: 1 }, cfg.look || {});
+  lookAt(T, room.lookBox); look(T, root);
+  for (const k in pts) { const c = pts[k].color; ptWarm[k] = c.r > c.b * 1.15; }
+  hl = halos(T, root, { root, size: (cfg.look && cfg.look.haloSize) || 0.9, base: (cfg.look && cfg.look.halo) || [0.22, 0.8] }); room.halos = hl;
   tr('done');
   return room;
 }

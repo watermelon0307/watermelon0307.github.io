@@ -203,7 +203,7 @@ const CFG = {
         const on = audio && audio.radioOn; spin += ((on ? 3.6 : 0) - spin) * (1 - Math.exp(-dt * 2)); if (rec) rec.rotation.z += dt * spin;
         // 窗簾
         if (backWall) cu.visible = cuShown && backWall.cur > 0.36;   // 後牆降下（鏡頭轉到背面）時窗簾與窗簾桿跟著收起，不留在半空
-        drawn += (drawT - drawn) * (1 - Math.exp(-dt * 3.2)); sit(Math.max(0.05, drawn)); if (cL) cL.rotation.z = Math.sin(t * 0.6) * 0.004 * (1 - drawn * 0.5);
+        drawn += (drawT - drawn) * (1 - Math.exp(-dt * 3.2)); sit(Math.max(0.05, drawn)); if (cL) cL.rotation.z = calm ? 0 : (Math.sin(t * 0.6) * 0.8 + Math.sin(t * 1.37 + 0.4) * 0.2) * 0.011 * (1 - drawn * 0.4); if (cR) cR.rotation.z = calm ? 0 : (Math.sin(t * 0.55 + 1.7) * 0.8 + Math.sin(t * 1.21 + 2.2) * 0.2) * -0.011 * (1 - drawn * 0.4);   // 窗簾被風輕輕吹動（第四輪：兩片都動、幅度大一點）
         if (mood) { L.fill.color.lerp(moodC.fill, 0.05); }
       },
       pointK(k) { return k === 'candle' ? 0.1 + 0.9 * (pts.candle.userData.k || 0) * (env.calm ? 1 : 0.93 + 0.07 * Math.sin(performance.now() / 90)) : k === 'dome' ? 0.5 + 0.5 * bloomT : 1; },
@@ -220,7 +220,7 @@ export default {
   env: 'candle', exposure: 1.05,
   camera: {
     fov: 44, minDist: 6.5, maxDist: 40, homeDist: 27,
-    view: { az: 26, pol: 58 }, fit: { width: 0.84 },   // 預設視角：放低，尖拱窗與正中央的玻璃薔薇是焦點
+    view: { az: 30, pol: 53 }, fit: { width: 1.0, cy: -0.02 },   // 預設視角：放低，尖拱窗與正中央的玻璃薔薇是焦點
     home: { pos: [10.5, 21, 15.2], look: [0, 0.8, -0.2], fov: 44 },
     deco: { pos: [4.5, 23.4, 18.1], look: [0.1, 0.2, 4.2] },
     bounds: { min: [-4, 0, -3.6], max: [4, 2.6, 3.6] },

@@ -693,15 +693,15 @@
   "objects": [
    {
     "name": "SM_DeskPc",
-    "tris": 2088,
-    "verts": 1082,
-    "faces": 1098,
+    "tris": 2484,
+    "verts": 1298,
+    "faces": 1340,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
     "ngons": 6,
-    "zero_area_faces": 0,
+    "zero_area_faces": 2,
     "loose_verts": 0,
-    "signed_volume": 0.33728,
+    "signed_volume": 0.338834,
     "size_m": [
      1.62,
      0.802,
@@ -762,13 +762,15 @@
     "scale_applied": true
    }
   ],
-  "issues": [],
+  "issues": [
+   "SM_DeskPc：有 2 個零面積面"
+  ],
   "glb": {
    "file": "desk.glb",
-   "bytes": 38660,
-   "kb": 37.8,
-   "tris": 2100,
-   "verts": 1667,
+   "bytes": 46140,
+   "kb": 45.1,
+   "tris": 2496,
+   "verts": 2171,
    "meshes": 2,
    "primitives": 8,
    "materials": [
@@ -809,7 +811,7 @@
    "generator": "Khronos glTF Blender I/O v5.3.43",
    "quantized": true
   },
-  "seconds": 0.09
+  "seconds": 0.16
  },
  "chair": {
   "objects": [
@@ -927,15 +929,15 @@
    },
    {
     "name": "SM_Wardrobe_doorL",
-    "tris": 432,
-    "verts": 224,
-    "faces": 246,
+    "tris": 1004,
+    "verts": 524,
+    "faces": 524,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
-    "ngons": 0,
+    "ngons": 4,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.071642,
+    "signed_volume": 0.072281,
     "size_m": [
      0.75,
      0.097,
@@ -962,15 +964,15 @@
    },
    {
     "name": "SM_Wardrobe_doorR",
-    "tris": 432,
-    "verts": 224,
-    "faces": 246,
+    "tris": 1004,
+    "verts": 524,
+    "faces": 524,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
-    "ngons": 0,
+    "ngons": 4,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.071642,
+    "signed_volume": 0.072281,
     "size_m": [
      0.75,
      0.097,
@@ -999,10 +1001,10 @@
   "issues": [],
   "glb": {
    "file": "wardrobe.glb",
-   "bytes": 42540,
-   "kb": 41.5,
-   "tris": 2180,
-   "verts": 1680,
+   "bytes": 63940,
+   "kb": 62.4,
+   "tris": 3324,
+   "verts": 2800,
    "meshes": 3,
    "primitives": 12,
    "materials": [
@@ -1043,7 +1045,7 @@
    "generator": "Khronos glTF Blender I/O v5.3.43",
    "quantized": true
   },
-  "seconds": 0.17
+  "seconds": 0.15
  },
  "cabinet": {
   "objects": [
@@ -1085,22 +1087,22 @@
    },
    {
     "name": "SM_Cabinet_door",
-    "tris": 584,
-    "verts": 304,
-    "faces": 302,
+    "tris": 640,
+    "verts": 336,
+    "faces": 322,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
-    "ngons": 0,
+    "ngons": 4,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.021467,
+    "signed_volume": 0.021518,
     "size_m": [
-     1.04,
+     1.046,
      0.072,
      1.96
     ],
     "min": [
-     0.0,
+     -0.006,
      -0.057,
      0.1
     ],
@@ -1121,10 +1123,10 @@
   "issues": [],
   "glb": {
    "file": "cabinet.glb",
-   "bytes": 31568,
-   "kb": 30.8,
-   "tris": 1588,
-   "verts": 1306,
+   "bytes": 33120,
+   "kb": 32.3,
+   "tris": 1644,
+   "verts": 1400,
    "meshes": 2,
    "primitives": 8,
    "materials": [
@@ -1163,7 +1165,7 @@
    "generator": "Khronos glTF Blender I/O v5.3.43",
    "quantized": true
   },
-  "seconds": 0.09
+  "seconds": 0.1
  },
  "tv_console": {
   "objects": [

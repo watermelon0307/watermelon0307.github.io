@@ -114,10 +114,12 @@ const OCEANS = ['太平洋', '大西洋', '印度洋', '北冰洋', '南冰洋',
 const SEA_FACTS = ['魚群在拱頂上繞圈：小丑魚會一直回到同一株海葵。', '藍倒吊游得最快，尾巴是亮黃色的。', '蝴蝶魚總是成對出現，像在約會。', '小魚聚在一起游，是為了讓大魚以為牠們是一條很大的魚。', '夜裡游上來的魚，會被水母燈的粉紅色吸引。'];
 const attic = {
   name: '海底觀景閣樓', shell: 'lv_attic', facade: true, weatherY: 3.4, mixHost: 'side', ringCol: '#cfefff', casters: 6,
+  glow: (F.raw && F.raw.attic && F.raw.attic._glow) || [], dressBlock: (F.raw && F.raw.attic && F.raw.attic._block) || [],   // 第四輪的擺設（levels.py → dress.py）
+  beam: { from: [3.6, 1.95, -0.9], to: [0.9, 0, 0.3], r0: 0.62, r1: 1.15, color: '#d6f4ff', colorN: '#8ab4ff', k: [0.28, 0.22], wall: 'right' },   // 舷窗照進來的海光
   walls: { back: [0, -1], front: [0, 1, 0.1], left: [-1, 0, 0.18], right: [1, 0, 0.18] },
   keep: ['brass_det'],
   bounds: { minX: -3.62, maxX: 3.7, minZ: -2.95, maxZ: 2.95 },
-  camera: { view: { az: -22, pol: 55 }, lookY: 0.9 },
+  camera: { view: { az: -38, pol: 48 }, lookY: 0.9 },
   light: {
     fill: { sky: '#9ad6ff', ground: '#3a2c48', d: 0.8, n: 0.3 },
     sun: { pos: [3, 14, 5], target: [0, 0, 0], color: '#dff2ff', colorN: '#7088ff', d: 2.1, n: 0.28, area: 5.6 },
@@ -188,9 +190,10 @@ const attic = {
 const LAMP_THEMES = [{ n: '暖金', a: '#ffc070', b: '#ffb060' }, { n: '海藍', a: '#7fd8ff', b: '#5ab8ff' }, { n: '珊瑚', a: '#ff9a8a', b: '#ff7fb0' }];
 const cellar = {
   name: '沉船寶物收藏室', shell: 'lv_cellar', weatherY: null, ringCol: '#ffd9a0', casters: 6,
+  glow: (F.raw && F.raw.cellar && F.raw.cellar._glow) || [], dressBlock: (F.raw && F.raw.cellar && F.raw.cellar._block) || [],   // 第四輪的擺設（levels.py → dress.py）
   walls: { back: [0, -1], front: [0, 1, 0.1], left: [-1, 0, 0.18], right: [1, 0, 0.18] },
   bounds: { minX: -3.6, maxX: 3.66, minZ: -2.85, maxZ: 2.85 },
-  camera: { view: { az: -20, pol: 54 }, lookY: 0.9 },
+  camera: { view: { az: -38, pol: 48 }, lookY: 0.9 },
   light: {
     fill: { sky: '#ffdcae', ground: '#4a3222', d: 0.95, n: 0.55 },
     sun: { pos: [2.5, 12, 6], target: [0, 0, 0], color: '#ffe6c4', colorN: '#ffcf9a', d: 2.0, n: 1.05, area: 5.4 },
@@ -262,7 +265,7 @@ const garden = {
   name: '珊瑚花園', shell: 'lv_garden', facade: true, outside: true, weatherY: 0, mixHost: 'bench', ringCol: '#e8fbff', casters: 6,
   walls: {},
   bounds: { minX: -3.95, maxX: 3.95, minZ: -2.9, maxZ: 3.05 },
-  camera: { view: { az: -18, pol: 55 }, lookY: 0.6 },
+  camera: { view: { az: -30, pol: 47 }, lookY: 0.6 },
   light: {
     fill: { sky: '#97dcff', ground: '#40606e', d: 0.9, n: 0.24 },
     sun: { pos: [4, 14, 6], target: [0, 0, 0], color: '#e4f6ff', colorN: '#6c84ff', d: 2.6, n: 0.32, area: 6.2 },
