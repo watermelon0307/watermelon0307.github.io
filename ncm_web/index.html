@@ -270,6 +270,19 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
 .bgs button[aria-pressed="true"]{color:var(--text)}
 .bgs button[aria-pressed="true"] .th{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}
 
+/* ───────── 等化器 ───────── */
+.eqviz{display:block;width:100%;height:84px;margin:12px 0 2px;border-radius:14px;background:linear-gradient(180deg,var(--r1),var(--r2));box-shadow:inset 0 0 0 1px var(--rLine)}
+.eqp{grid-template-columns:repeat(4,1fr)}
+.eqp button{min-height:40px;font-size:13px}
+#eqBody.off{opacity:.45}
+.mini2{margin-left:8px;padding:2px 10px;border-radius:10px;font-size:12px;color:var(--text2);box-shadow:inset 0 0 0 1px var(--gLine)}
+.eqbands{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;margin:2px 0 6px}
+.eqbands .col{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.eqbands .v{font-size:10.5px;color:var(--text2);font-variant-numeric:tabular-nums;height:14px}
+.eqbands .sl{position:relative;width:100%;height:132px}
+.eqbands input{position:absolute;left:50%;top:50%;width:124px;height:28px;margin:-14px 0 0 -62px;transform:rotate(-90deg);accent-color:var(--accent)}
+.eqbands .f{font-size:10px;color:var(--text3)}
+
 /* ───────── 平板（直）：放大、置中 ───────── */
 @media (min-width:700px){
   #app{max-width:780px;padding-left:28px;padding-right:28px}
@@ -460,6 +473,7 @@ html[data-light] .lyrics p{opacity:.55}
     <button class="ic" id="closePlayer" aria-label="收合播放器"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
     <div class="c">正在播放</div>
     <div class="hr">
+    <button class="ic" id="eqBtn" aria-label="等化器"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16M12 4v16M18 4v16"/><circle cx="6" cy="14" r="2.2" fill="var(--bg)"/><circle cx="12" cy="8" r="2.2" fill="var(--bg)"/><circle cx="18" cy="15.5" r="2.2" fill="var(--bg)"/></svg></button>
     <button class="ic" id="bgSet" aria-label="播放頁背景"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4.5" width="16" height="15" rx="3"/><circle cx="9" cy="9.5" r="1.6"/><path d="M4.5 16.5l4.2-4 3.3 3 2.6-2.2 4.9 4.4"/></svg></button>
     <button class="ic" id="lyricSet" aria-label="歌詞設定"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h10M5 12h14M5 17h8"/><circle cx="18.5" cy="7" r="1.6"/><circle cx="16.5" cy="17" r="1.6"/></svg></button>
     </div>
@@ -541,6 +555,32 @@ html[data-light] .lyrics p{opacity:.55}
     <h2 id="colTitle">收藏進歌單</h2>
     <p class="sub" id="colSong"></p>
     <div id="colList"></div>
+    <div class="acts"><button class="raised" data-close>關閉</button></div>
+  </div>
+</div>
+
+<div id="eqsheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="eqTitle">
+  <div class="box">
+    <h2 id="eqTitle">等化器</h2>
+    <p class="sub" id="eqHint"></p>
+    <button class="tg raised" id="eqOn" aria-pressed="false"><span>開啟等化器</span><span class="box2"></span></button>
+    <div id="eqBody">
+      <canvas id="eqViz" class="eqviz" width="640" height="140" aria-label="即時頻譜"></canvas>
+      <div class="lab">預設</div>
+      <div class="fxrow eqp" id="eqPresets"></div>
+      <div class="lab">十段 <button class="mini2" id="eqReset" type="button">歸零</button></div>
+      <div class="eqbands" id="eqBands"></div>
+      <div class="lab">低音增強 <output id="eqBassV"></output></div>
+      <input class="rng" id="eqBass" type="range" min="0" max="100" step="1" aria-label="低音增強">
+      <div class="lab">環繞寬度 <output id="eqWidthV"></output></div>
+      <input class="rng" id="eqWidth" type="range" min="0" max="200" step="5" aria-label="環繞寬度">
+      <div class="lab">殘響 <output id="eqRevV"></output></div>
+      <input class="rng" id="eqRev" type="range" min="0" max="100" step="1" aria-label="殘響">
+      <div class="fxrow" id="eqRoom"></div>
+      <button class="tg raised" id="eq8d" aria-pressed="false"><span>8D 環繞<i>　聲音繞著頭轉，戴耳機聽</i></span><span class="box2"></span></button>
+      <div class="fxrow" id="eq8dSpeed"></div>
+      <button class="tg raised" id="eqNight" aria-pressed="false"><span>夜間模式<i>　大聲的壓下來、小聲的拉上來</i></span><span class="box2"></span></button>
+    </div>
     <div class="acts"><button class="raised" data-close>關閉</button></div>
   </div>
 </div>
@@ -1846,6 +1886,272 @@ html[data-light] .lyrics p{opacity:.55}
       : '這首沒有逐字歌詞，選「逐字」的話會用整句的時間平均推進。';
   }
 
+  // ───────────── 等化器（Web Audio，真的改聲音） ─────────────
+  // 訊號：audio → 升成雙聲道 → 前級 → 低音增強 → 十段 → 寬度(M/S) → 8D 平移 → 乾/濕(殘響) → 壓縮 → 頻譜 → 喇叭
+  // 網易雲的音訊 CDN 回 Access-Control-Allow-Origin: *，所以 crossOrigin="anonymous" 讀得到聲音。
+  // 一旦把 <audio> 接進 Web Audio 就拆不回來；關掉等化器時改成全部歸零（等於直通）。
+  var EQF = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+  var EQP = [
+    { k: 'flat', n: '原聲', g: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+    { k: 'pop', n: '流行', g: [-1, 1, 3, 4, 2, 0, -1, -1, 1, 2] },
+    { k: 'rock', n: '搖滾', g: [5, 4, 3, 1, -1, -1, 1, 3, 4, 5] },
+    { k: 'jazz', n: '爵士', g: [4, 3, 1, 2, -1, -1, 0, 1, 3, 4] },
+    { k: 'classical', n: '古典', g: [4, 3, 2, 1, -1, -1, 0, 2, 3, 4] },
+    { k: 'edm', n: '電子', g: [6, 5, 2, 0, -2, 1, 1, 2, 5, 6] },
+    { k: 'hiphop', n: '嘻哈', g: [6, 5, 2, 3, -1, -1, 1, 0, 2, 3] },
+    { k: 'acg', n: '動漫', g: [3, 2, 0, -1, 1, 3, 4, 3, 2, 3] },
+    { k: 'vocal', n: '人聲', g: [-2, -3, -2, 1, 4, 5, 4, 2, 0, -1] },
+    { k: 'ballad', n: '抒情', g: [2, 2, 1, 0, 1, 2, 2, 1, 2, 3] },
+    { k: 'bass', n: '重低音', g: [8, 7, 5, 2, 0, 0, 0, 0, 0, 0] },
+    { k: 'treble', n: '高音', g: [0, 0, 0, 0, 0, 1, 3, 5, 7, 8] },
+    { k: 'headphone', n: '耳機', g: [3, 2, 1, 0, 0, -1, 0, 2, 3, 2] },
+    { k: 'soft', n: '輕柔', g: [-2, -1, 0, 0, 1, 1, 0, -1, -3, -4] },
+    { k: 'custom', n: '自訂', g: null }
+  ];
+  var EQROOM = [{ k: 'room', n: '房間', t: 1.2 }, { k: 'hall', n: '大廳', t: 2.6 }, { k: 'church', n: '教堂', t: 4.5 }];
+  var EQ8D = [{ k: 'slow', n: '慢', hz: 0.07 }, { k: 'mid', n: '中', hz: 0.14 }, { k: 'fast', n: '快', hz: 0.28 }];
+  var EKEY = 'warmth.ncm.eq';
+  var eset = null;
+  var eq = null;          // 接好的節點，第一次開等化器才建立
+  var vizRaf = 0;
+
+  function eqSet() {
+    if (eset) return eset;
+    var d = { on: false, preset: 'flat', gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], bass: 0, width: 100, reverb: 0, room: 'hall', d8: false, d8speed: 'mid', night: false };
+    try {
+      var j = JSON.parse(localStorage.getItem(EKEY) || 'null');
+      if (j && typeof j === 'object') { Object.keys(d).forEach(function (k) { if (k in j) d[k] = j[k]; }); }
+    } catch (e) { /* 壞了就用預設 */ }
+    if (!Array.isArray(d.gains) || d.gains.length !== 10) d.gains = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    eset = d;
+    return eset;
+  }
+  function saveEq(patch, repaint) {
+    var d = eqSet();
+    Object.keys(patch).forEach(function (k) { d[k] = patch[k]; });
+    try { localStorage.setItem(EKEY, JSON.stringify(d)); } catch (e) { /* 只是這次有效 */ }
+    applyEq();
+    if (repaint !== false) paintEqSheet();
+  }
+
+  var AC = window.AudioContext || window.webkitAudioContext;
+
+  function eqBuild() {
+    if (eq) return eq;
+    if (!AC) return null;
+    var ctx = new AC();
+    var src = ctx.createMediaElementSource(audio);
+    // 單聲道的歌也先升成雙聲道，後面的寬度才不會把右聲道變成靜音
+    var up = ctx.createGain();
+    up.channelCount = 2; up.channelCountMode = 'explicit'; up.channelInterpretation = 'speakers';
+    var pre = ctx.createGain();
+    var bass = ctx.createBiquadFilter(); bass.type = 'lowshelf'; bass.frequency.value = 90;
+    var bands = EQF.map(function (f, i) {
+      var b = ctx.createBiquadFilter();
+      b.type = i === 0 ? 'lowshelf' : i === EQF.length - 1 ? 'highshelf' : 'peaking';
+      b.frequency.value = f;
+      b.Q.value = 1.41;
+      return b;
+    });
+    var split = ctx.createChannelSplitter(2), merge = ctx.createChannelMerger(2);
+    var ll = ctx.createGain(), rl = ctx.createGain(), lr = ctx.createGain(), rr = ctx.createGain();
+    var pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    var lfo = ctx.createOscillator(), depth = ctx.createGain();
+    var dry = ctx.createGain(), wet = ctx.createGain(), conv = ctx.createConvolver();
+    var mix = ctx.createGain(), comp = ctx.createDynamicsCompressor(), makeup = ctx.createGain();
+    var an = ctx.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.8;
+
+    src.connect(up); up.connect(pre); pre.connect(bass);
+    var last = bass;
+    bands.forEach(function (b) { last.connect(b); last = b; });
+    last.connect(split);
+    split.connect(ll, 0); split.connect(lr, 0); split.connect(rl, 1); split.connect(rr, 1);
+    ll.connect(merge, 0, 0); rl.connect(merge, 0, 0); lr.connect(merge, 0, 1); rr.connect(merge, 0, 1);
+    var tail = merge;
+    if (pan) {
+      merge.connect(pan); tail = pan;
+      lfo.connect(depth); depth.connect(pan.pan); lfo.start();
+    }
+    tail.connect(dry); tail.connect(conv); conv.connect(wet);
+    dry.connect(mix); wet.connect(mix);
+    mix.connect(comp); comp.connect(makeup); makeup.connect(an); an.connect(ctx.destination);
+    eq = { ctx: ctx, pre: pre, bass: bass, bands: bands, ll: ll, rl: rl, lr: lr, rr: rr, lfo: lfo, depth: depth, dry: dry, wet: wet, conv: conv, comp: comp, makeup: makeup, an: an, roomBuilt: '' };
+    return eq;
+  }
+
+  // 殘響用的脈衝響應：兩聲道各自的雜訊，按指數衰減
+  function impulse(ctx, sec) {
+    var n = Math.floor(ctx.sampleRate * sec), buf = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (var c = 0; c < 2; c++) {
+      var ch = buf.getChannelData(c);
+      for (var i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2);
+    }
+    return buf;
+  }
+
+  function applyEq() {
+    var d = eqSet();
+    if (!eq) return;
+    var t = eq.ctx.currentTime, on = !!d.on;
+    var set = function (param, v) { param.setTargetAtTime(v, t, 0.03); };
+    var gains = on ? d.gains : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    gains.forEach(function (g, i) { set(eq.bands[i].gain, Math.max(-12, Math.min(12, +g || 0))); });
+    var bassDb = on ? (+d.bass || 0) / 100 * 12 : 0;
+    set(eq.bass.gain, bassDb);
+    // 往上推的時候先留空間，免得爆音
+    var boost = Math.max(0, Math.max.apply(null, gains.map(Number)) + bassDb * 0.6);
+    set(eq.pre.gain, Math.pow(10, -boost * 0.5 / 20));
+    var wv = Number(d.width);
+    var w = on ? Math.max(0, Math.min(2, (isFinite(wv) ? wv : 100) / 100)) : 1;   // 0% 是單聲道，不能被 || 當成沒設定
+    set(eq.ll.gain, (1 + w) / 2); set(eq.rr.gain, (1 + w) / 2);
+    set(eq.rl.gain, (1 - w) / 2); set(eq.lr.gain, (1 - w) / 2);
+    var sp = EQ8D.filter(function (x) { return x.k === d.d8speed; })[0] || EQ8D[1];
+    eq.lfo.frequency.setValueAtTime(sp.hz, t);
+    set(eq.depth.gain, on && d.d8 ? 0.9 : 0);
+    var r = on ? Math.max(0, Math.min(100, +d.reverb || 0)) / 100 : 0;
+    if (r > 0) {
+      var room = EQROOM.filter(function (x) { return x.k === d.room; })[0] || EQROOM[1];
+      if (eq.roomBuilt !== room.k) { eq.conv.buffer = impulse(eq.ctx, room.t); eq.roomBuilt = room.k; }
+    }
+    set(eq.wet.gain, r * 0.55);
+    set(eq.dry.gain, 1 - r * 0.25);
+    var c = eq.comp;
+    if (on && d.night) {          // 夜間：壓得重，再補回音量
+      set(c.threshold, -40); set(c.knee, 18); set(c.ratio, 8); set(c.attack, 0.005); set(c.release, 0.3);
+      set(eq.makeup.gain, Math.pow(10, 9 / 20));
+    } else if (on) {              // 平常：只當限幅器，防破音
+      set(c.threshold, -2); set(c.knee, 2); set(c.ratio, 20); set(c.attack, 0.003); set(c.release, 0.25);
+      set(eq.makeup.gain, 1);
+    } else {                      // 關掉：比 1 的壓縮等於沒有
+      set(c.threshold, 0); set(c.knee, 0); set(c.ratio, 1);
+      set(eq.makeup.gain, 1);
+    }
+  }
+
+  // 開等化器時這首歌要用 CORS 重新載入一次，否則 Web Audio 讀到的會是靜音
+  function eqTurnOn() {
+    if (!AC) { toast('這個瀏覽器不支援等化器'); return false; }
+    var reload = !audio.crossOrigin && audio.src;
+    if (!audio.crossOrigin) audio.crossOrigin = 'anonymous';
+    if (reload) {
+      var at = audio.currentTime || 0, playing = !audio.paused;
+      audio.src = audio.src;
+      audio.addEventListener('loadedmetadata', function once() {
+        audio.removeEventListener('loadedmetadata', once);
+        try { audio.currentTime = at; } catch (e) { /* 還不能跳就從頭 */ }
+      });
+      if (playing) { var p = audio.play(); if (p && p.catch) p.catch(function () {}); }
+    }
+    eqBuild();
+    eqResume();
+    return true;
+  }
+  function eqResume() { if (eq && eq.ctx.state === 'suspended') eq.ctx.resume().catch(function () {}); }
+
+  function paintEqSheet() {
+    var d = eqSet();
+    if (!$('eqPresets')) return;
+    $('eqOn').setAttribute('aria-pressed', d.on ? 'true' : 'false');
+    $('eqBody').classList.toggle('off', !d.on);
+    $('eqHint').textContent = !AC ? '這個瀏覽器不支援 Web Audio，等化器不能用。'
+      : '真的會改變聲音（Web Audio 處理）。在 iPhone／iPad 上開著等化器時，鎖屏或切到別的 App 可能會停播，這是 Safari 的限制。';
+    pickRow($('eqPresets'), EQP, d.preset, function (k) {
+      var p = EQP.filter(function (x) { return x.k === k; })[0];
+      if (!p || !p.g) { saveEq({ preset: 'custom' }); return; }
+      if (!d.on && !eqTurnOn()) return;
+      saveEq({ on: true, preset: k, gains: p.g.slice() });
+    });
+    var box = $('eqBands');
+    if (box.children.length !== 10) {
+      box.innerHTML = '';
+      EQF.forEach(function (f, i) {
+        var col = el('div', 'col');
+        var v = el('span', 'v');
+        var sl = el('div', 'sl');
+        var inp = document.createElement('input');
+        inp.type = 'range'; inp.min = -12; inp.max = 12; inp.step = 0.5;
+        inp.setAttribute('aria-label', (f >= 1000 ? f / 1000 + 'k' : f) + ' 赫茲');
+        inp.addEventListener('input', function () {
+          var dd = eqSet();
+          if (!dd.on && !eqTurnOn()) return;
+          var g = dd.gains.slice(); g[i] = +inp.value;
+          var wasOn = dd.on;
+          saveEq({ on: true, preset: 'custom', gains: g }, false);
+          v.textContent = (g[i] > 0 ? '+' : '') + g[i];
+          if (!wasOn) paintEqSheet(); else markEqPreset();
+        });
+        sl.appendChild(inp);
+        col.appendChild(v); col.appendChild(sl);
+        col.appendChild(el('span', 'f', f >= 1000 ? f / 1000 + 'k' : String(f)));
+        box.appendChild(col);
+      });
+    }
+    Array.prototype.forEach.call(box.children, function (col, i) {
+      col.querySelector('input').value = d.gains[i];
+      col.querySelector('.v').textContent = (d.gains[i] > 0 ? '+' : '') + d.gains[i];
+    });
+    $('eqBass').value = d.bass; $('eqBassV').textContent = d.bass + '%';
+    $('eqWidth').value = d.width; $('eqWidthV').textContent = d.width + '%';
+    $('eqRev').value = d.reverb; $('eqRevV').textContent = d.reverb + '%';
+    pickRow($('eqRoom'), EQROOM, d.room, function (k) { eqTouch({ room: k }); });
+    $('eq8d').setAttribute('aria-pressed', d.d8 ? 'true' : 'false');
+    pickRow($('eq8dSpeed'), EQ8D, d.d8speed, function (k) { eqTouch({ d8speed: k }); });
+    $('eqNight').setAttribute('aria-pressed', d.night ? 'true' : 'false');
+  }
+  function markEqPreset() {
+    Array.prototype.forEach.call($('eqPresets').children, function (b, i) {
+      b.setAttribute('aria-pressed', EQP[i].k === eqSet().preset ? 'true' : 'false');
+    });
+  }
+  // 動了任何效果就順便打開等化器
+  function eqTouch(patch, repaint) {
+    if (!eqSet().on) { if (!eqTurnOn()) return; patch.on = true; repaint = true; }
+    saveEq(patch, repaint);
+  }
+
+  function drawEq() {
+    vizRaf = 0;
+    var cv = $('eqViz');
+    if ($('eqsheet').hidden || !cv) return;
+    var g = cv.getContext('2d'), W = cv.width, H = cv.height;
+    g.clearRect(0, 0, W, H);
+    var accent = cssVar('--accent') || '#F28DA7';
+    if (eq && eqSet().on) {
+      var data = new Uint8Array(eq.an.frequencyBinCount);
+      eq.an.getByteFrequencyData(data);
+      var bars = 56, nyq = eq.ctx.sampleRate / 2, bw = W / bars;
+      g.fillStyle = accent;
+      for (var i = 0; i < bars; i++) {
+        // 對數頻率：低音那頭不會擠成一條
+        var f0 = 30 * Math.pow(16000 / 30, i / bars), f1 = 30 * Math.pow(16000 / 30, (i + 1) / bars);
+        var a = Math.floor(f0 / nyq * data.length), b = Math.max(a + 1, Math.floor(f1 / nyq * data.length)), m = 0;
+        for (var j = a; j < b && j < data.length; j++) m = Math.max(m, data[j]);
+        var h = Math.max(2, m / 255 * (H - 10));
+        g.globalAlpha = 0.35 + 0.65 * m / 255;
+        g.fillRect(i * bw + 1.5, H - h, bw - 3, h);
+      }
+      g.globalAlpha = 1;
+    }
+    // 目前十段的曲線
+    var d = eqSet();
+    g.strokeStyle = d.on ? cssVar('--text') || '#fff' : 'rgba(128,128,128,.6)';
+    g.lineWidth = 2.5;
+    g.beginPath();
+    d.gains.forEach(function (v, i) {
+      var x = (i + 0.5) * W / 10, y = H / 2 - v / 12 * (H / 2 - 8);
+      if (i) g.lineTo(x, y); else g.moveTo(x, y);
+    });
+    g.stroke();
+    vizRaf = requestAnimationFrame(drawEq);
+  }
+
+  function openEq() {
+    $('eqsheet').hidden = false;
+    paintEqSheet();
+    eqResume();
+    if (!vizRaf) vizRaf = requestAnimationFrame(drawEq);
+  }
+
   // ───────────── 播放頁背景 ─────────────
   // 和「左唱片、右歌詞」的寬版共用同一個條件，CSS 那邊的 @media 也是這一串
   var WIDE = window.matchMedia('(min-width:1000px) and (min-aspect-ratio:1/1),(orientation:landscape) and (max-height:560px) and (min-width:560px)');
@@ -2282,6 +2588,33 @@ html[data-light] .lyrics p{opacity:.55}
   $('lyricBtn').addEventListener('click', function () { setLyricsView(!state.showLyrics); });
   $('lyricSet').addEventListener('click', function () { $('lyricsheet').hidden = false; paintLyricSheet(); });
   $('bgSet').addEventListener('click', function () { $('bgsheet').hidden = false; paintBgSheet(); });
+  $('eqBtn').addEventListener('click', openEq);
+  $('eqsheet').addEventListener('click', function (e) {
+    if (e.target === $('eqsheet') || e.target.hasAttribute('data-close')) $('eqsheet').hidden = true;
+  });
+  $('eqOn').addEventListener('click', function () {
+    var d = eqSet();
+    if (!d.on && !eqTurnOn()) return;
+    saveEq({ on: !d.on });
+  });
+  $('eqReset').addEventListener('click', function () { eqTouch({ preset: 'flat', gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, true); });
+  [['eqBass', 'bass', 'eqBassV'], ['eqWidth', 'width', 'eqWidthV'], ['eqRev', 'reverb', 'eqRevV']].forEach(function (x) {
+    $(x[0]).addEventListener('input', function () {
+      var patch = {}; patch[x[1]] = +this.value;
+      $(x[2]).textContent = this.value + '%';
+      eqTouch(patch, false);
+      $('eqBody').classList.toggle('off', !eqSet().on);
+      $('eqOn').setAttribute('aria-pressed', eqSet().on ? 'true' : 'false');
+    });
+  });
+  $('eq8d').addEventListener('click', function () { eqTouch({ d8: !eqSet().d8 }, true); });
+  $('eqNight').addEventListener('click', function () { eqTouch({ night: !eqSet().night }, true); });
+  // 瀏覽器要求聲音要等使用者碰過頁面才能出來：每次點擊都順手叫醒
+  document.addEventListener('pointerdown', function () {
+    if (eqSet().on && !eq && audio.crossOrigin) eqBuild();
+    eqResume();
+  }, true);
+  audio.addEventListener('play', eqResume);
   $('bgsheet').addEventListener('click', function (e) {
     if (e.target === $('bgsheet') || e.target.hasAttribute('data-close')) $('bgsheet').hidden = true;
   });
@@ -2355,7 +2688,10 @@ html[data-light] .lyrics p{opacity:.55}
   audio.addEventListener('error', function () {
     if (!state.song || !audio.src) return;
     // 播放地址會過期：重取一次並回到原進度
-    if (state.retried) { toast('播放失敗，請換一首或稍後再試'); return; }
+    if (state.retried) {
+      toast(eq ? '這首的音源不讓等化器處理聲音。關掉等化器並重新整理頁面就能播。' : '播放失敗，請換一首或稍後再試');
+      return;
+    }
     state.retried = true;
     var at = audio.currentTime || 0;
     var token = state.playToken;
@@ -2399,6 +2735,7 @@ html[data-light] .lyrics p{opacity:.55}
     if (e.key === 'Escape') {
       if (!$('login').hidden) closeLogin();
       else if (!$('lyricsheet').hidden) $('lyricsheet').hidden = true;
+      else if (!$('eqsheet').hidden) $('eqsheet').hidden = true;
       else if (!$('bgsheet').hidden) $('bgsheet').hidden = true;
       else if (!$('theme').hidden) $('theme').hidden = true;
       else if (!$('collect').hidden) $('collect').hidden = true;
@@ -2432,6 +2769,7 @@ html[data-light] .lyrics p{opacity:.55}
     applyTheme(k);
   })();
   applyLyricSet();
+  if (eqSet().on && AC) audio.crossOrigin = 'anonymous';
   applyBg();
   loadCustom().then(function () { if (bgSet().k === 'custom') applyBg(); });
   renderPlayState();
