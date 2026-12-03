@@ -173,6 +173,40 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
 .sw button[aria-pressed="true"]{color:var(--text);box-shadow:inset 0 0 0 2px var(--accent)}
 .sw .dot{width:34px;height:34px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(128,128,128,.28),0 3px 8px var(--sh)}
 .sw .en{font-size:9.5px;letter-spacing:.1em;color:var(--text3);text-transform:uppercase}
+/* 歌詞：字體、字號、特效 */
+.lyrics{--lsz:17px;--lbig:23px}
+.lyrics p{font-family:var(--lfont,inherit);font-size:var(--lsz);line-height:calc(var(--lsz) * 1.55);transition:color .2s,font-size .2s,opacity .2s,filter .25s,transform .25s}
+.lyrics p.on{font-size:var(--lbig);line-height:calc(var(--lbig) * 1.45)}
+.lyrics p small{font-size:calc(var(--lsz) * .78);line-height:1.45}
+.lyrics p .rm{display:block;font-size:calc(var(--lsz) * .72);line-height:1.4;letter-spacing:.02em;opacity:.8}
+/* 發光 */
+.lyrics[data-fx="glow"] p.on{text-shadow:0 0 18px var(--accent),0 0 42px var(--glow)}
+/* 景深：離目前這句越遠越模糊 */
+.lyrics[data-fx="blur"] p{filter:blur(2.4px)}
+.lyrics[data-fx="blur"] p.near{filter:blur(1.1px)}
+.lyrics[data-fx="blur"] p.on{filter:none}
+/* 放大呼吸 */
+.lyrics[data-fx="zoom"] p{transform:scale(.93);transform-origin:left center}
+.lyrics[data-fx="zoom"] p.on{transform:scale(1.06)}
+/* 逐字：每個字自己填色 */
+.lyrics[data-fx="kara"] p.on{color:transparent}
+.lyrics[data-fx="kara"] p.on .w{background-image:linear-gradient(90deg,var(--text) var(--f),var(--dim) var(--f));-webkit-background-clip:text;background-clip:text;color:transparent;transition:none}
+.lyrics[data-fx="kara"] p.on small,.lyrics[data-fx="kara"] p.on .rm{color:var(--text2)}
+.lyrics .w{white-space:pre-wrap}
+.fxrow{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:2px 0 4px}
+.fxrow button{min-height:46px;border-radius:14px;font-size:13.5px;color:var(--text2);padding:0 6px}
+.fxrow button[aria-pressed="true"]{color:var(--ink);background:radial-gradient(120% 120% at 30% 18%,var(--p1) 0%,var(--p2) 46%,var(--p3) 100%)}
+.lab{margin:16px 2px 7px;font-size:12.5px;letter-spacing:.06em;color:var(--text3)}
+.lab:first-child{margin-top:4px}
+.sw2{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.sw2 button{min-height:52px;border-radius:14px;font-size:15px;color:var(--text2);padding:0 10px}
+.sw2 button[aria-pressed="true"]{color:var(--text);box-shadow:inset 0 0 0 2px var(--accent)}
+.tg{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:50px;padding:0 14px;border-radius:14px;margin-top:8px;width:100%;font-size:14.5px}
+.tg i{font-style:normal;font-size:12px;color:var(--text3)}
+.tg .box2{width:44px;height:26px;border-radius:13px;background:var(--track);position:relative;flex:none;transition:background .2s}
+.tg .box2::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:var(--text3);transition:transform .2s,background .2s}
+.tg[aria-pressed="true"] .box2{background:var(--accent)}
+.tg[aria-pressed="true"] .box2::after{transform:translateX(18px);background:#fff}
 /* ───────── 主題 ─────────
    夜是原本的樣子。另外五款走日系：顏色淡、對比柔、留白多。
    每一款都要自己把整組變數寫完，免得剩下半套舊顏色。 */
@@ -305,7 +339,7 @@ html[data-light] .lyrics p{opacity:.55}
   <header>
     <button class="ic" id="closePlayer" aria-label="收合播放器"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
     <div class="c">正在播放</div>
-    <span class="ic" aria-hidden="true"></span>
+    <button class="ic" id="lyricSet" aria-label="歌詞設定"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h10M5 12h14M5 17h8"/><circle cx="18.5" cy="7" r="1.6"/><circle cx="16.5" cy="17" r="1.6"/></svg></button>
   </header>
   <div class="stage">
     <button id="disc" class="big vinyl" aria-label="切換歌詞">
@@ -383,6 +417,22 @@ html[data-light] .lyrics p{opacity:.55}
     <h2 id="colTitle">收藏進歌單</h2>
     <p class="sub" id="colSong"></p>
     <div id="colList"></div>
+    <div class="acts"><button class="raised" data-close>關閉</button></div>
+  </div>
+</div>
+
+<div id="lyricsheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="lsTitle">
+  <div class="box">
+    <h2 id="lsTitle">歌詞</h2>
+    <p class="sub" id="lsHint"></p>
+    <div class="lab">特效</div>
+    <div class="fxrow" id="lsFx"></div>
+    <div class="lab">字體</div>
+    <div class="sw2" id="lsFont"></div>
+    <div class="lab">字號</div>
+    <div class="fxrow" id="lsSize"></div>
+    <button class="tg raised" id="lsTr" aria-pressed="false"><span>中文翻譯<i id="lsTrN"></i></span><span class="box2"></span></button>
+    <button class="tg raised" id="lsRoma" aria-pressed="false"><span>羅馬拼音<i id="lsRomaN"></i></span><span class="box2"></span></button>
     <div class="acts"><button class="raised" data-close>關閉</button></div>
   </div>
 </div>
@@ -787,6 +837,9 @@ html[data-light] .lyrics p{opacity:.55}
     cmtId: null,
     statId: null,
     theme: '',
+    hasYrc: false,
+    hasTr: false,
+    hasRoma: false,
     cmtBusy: false,
     liked: {},        // {songId: true} 這次開著期間按過紅心的
     playlists: null   // 我的歌單，拿過就先留著
@@ -1308,6 +1361,7 @@ html[data-light] .lyrics p{opacity:.55}
     $('dur').textContent = fmt(dur);
     $('miniBar').style.width = pct + '%';
     updateLyric(cur);
+    paintKara(cur);
   }
 
   // ───────────── 歌詞 ─────────────
@@ -1327,18 +1381,49 @@ html[data-light] .lyrics p{opacity:.55}
     return out.sort(function (a, b) { return a.t - b.t; });
   }
 
+  // 逐字歌詞（yrc）長這樣：[這句開始ms,這句長度ms](字開始ms,字長度ms,0)字(…)字
+  // 有的歌才有；沒有的歌，逐字特效會用整句的時間平均推進，面板上會講明。
+  function parseYrc(text) {
+    var out = [];
+    (text || '').split(/\r?\n/).forEach(function (line) {
+      var head = line.match(/^\[(\d+),(\d+)\]/);
+      if (!head) return;
+      var t = parseInt(head[1], 10) / 1000, d = parseInt(head[2], 10) / 1000;
+      var words = [], re = /\((\d+),(\d+),\d+\)([^(]*)/g, m, txt = '';
+      while ((m = re.exec(line))) {
+        var w = m[3];
+        if (!w) continue;
+        words.push({ t: parseInt(m[1], 10) / 1000, d: parseInt(m[2], 10) / 1000, w: w });
+        txt += w;
+      }
+      if (!txt.trim()) return;
+      out.push({ t: t, d: d, text: txt, words: words });
+    });
+    return out.sort(function (a, b) { return a.t - b.t; });
+  }
+
   function loadLyrics(id, token) {
     state.lyrics = [];
     state.lyricIdx = -1;
+    state.hasYrc = false;
     renderLyrics('載入歌詞…');
     api.get('/api/lyric', { id: id }).then(function (data) {
       if (token !== state.playToken) return;
-      var lines = parseLrc(data.lrc);
-      var trans = {};
-      parseLrc(data.tlyric).forEach(function (l) { trans[l.t.toFixed(2)] = l.text; });
-      lines.forEach(function (l) { l.tr = trans[l.t.toFixed(2)] || ''; });
+      var yrc = parseYrc(data.yrc);
+      var lines = yrc.length ? yrc : parseLrc(data.lrc);
+      state.hasYrc = yrc.length > 0;
+      var near = function (list, t) {           // 翻譯和拼音的時間戳有時差個幾毫秒
+        var best = null, gap = 0.4;
+        list.forEach(function (x) { var g = Math.abs(x.t - t); if (g < gap) { gap = g; best = x; } });
+        return best ? best.text : '';
+      };
+      var tr = parseLrc(data.tlyric), ro = parseLrc(data.romalrc);
+      lines.forEach(function (l) { l.tr = near(tr, l.t); l.rm = near(ro, l.t); });
       state.lyrics = lines;
+      state.hasTr = lines.some(function (l) { return !!l.tr; });
+      state.hasRoma = lines.some(function (l) { return !!l.rm; });
       renderLyrics(lines.length ? '' : (data.pure ? '純音樂，請欣賞' : '此曲暫無歌詞'));
+      paintLyricSheet();
     }).catch(function () {
       if (token === state.playToken) renderLyrics('歌詞載入失敗');
     });
@@ -1351,9 +1436,21 @@ html[data-light] .lyrics p{opacity:.55}
       box.appendChild(el('p', 'none', placeholder || '此曲暫無歌詞'));
       return;
     }
+    var ls = lyricSet();
     state.lyrics.forEach(function (l, i) {
-      var p = el('p', '', l.text);
-      if (l.tr) p.appendChild(el('small', '', l.tr));
+      var p = el('p');
+      if (ls.fx === 'kara') {
+        var ws = l.words && l.words.length ? l.words : [{ t: l.t, d: l.d || 0, w: l.text }];
+        ws.forEach(function (w) {
+          var sp = el('i', 'w', w.w);
+          sp.style.setProperty('--f', '0%');
+          p.appendChild(sp);
+        });
+      } else {
+        p.appendChild(document.createTextNode(l.text));
+      }
+      if (ls.roma && l.rm) p.appendChild(el('span', 'rm', l.rm));
+      if (ls.tr && l.tr) p.appendChild(el('small', '', l.tr));
       p.addEventListener('click', function () { audio.currentTime = l.t; });
       p.dataset.i = i;
       box.appendChild(p);
@@ -1376,8 +1473,38 @@ html[data-light] .lyrics p{opacity:.55}
     var node = box.children[i];
     if (!node) return;
     node.classList.add('on');
+    if (lyricSet().fx === 'blur') {
+      Array.prototype.forEach.call(box.children, function (p, j) {
+        p.classList.toggle('near', Math.abs(j - i) === 1);
+      });
+    }
     if (state.showLyrics) {
       box.scrollTo({ top: node.offsetTop - box.clientHeight / 2 + node.clientHeight / 2, behavior: 'smooth' });
+    }
+  }
+
+  // 逐字填色：每一幀算一次目前這句每個字填到哪
+  function paintKara(cur) {
+    if (lyricSet().fx !== 'kara') return;
+    var i = state.lyricIdx;
+    if (i < 0) return;
+    var l = state.lyrics[i];
+    var node = $('lyrics').children[i];
+    if (!l || !node) return;
+    var ws = node.querySelectorAll('.w');
+    if (!ws.length) return;
+    if (l.words && l.words.length === ws.length) {
+      for (var k = 0; k < ws.length; k++) {
+        var w = l.words[k];
+        var f = w.d > 0 ? (cur - w.t) / w.d : (cur >= w.t ? 1 : 0);
+        ws[k].style.setProperty('--f', Math.max(0, Math.min(1, f)) * 100 + '%');
+      }
+    } else {
+      // 沒有逐字資料：用整句的時間平均推進
+      var next = state.lyrics[i + 1];
+      var dur = l.d || (next ? next.t - l.t : 4);
+      var p = dur > 0 ? (cur - l.t) / dur : 1;
+      ws[0].style.setProperty('--f', Math.max(0, Math.min(1, p)) * 100 + '%');
     }
   }
 
@@ -1390,6 +1517,89 @@ html[data-light] .lyrics p{opacity:.55}
       var node = $('lyrics').querySelector('p.on');
       if (node) $('lyrics').scrollTop = node.offsetTop - $('lyrics').clientHeight / 2;
     }
+  }
+
+  // ───────────── 歌詞設定 ─────────────
+  // 字體用系統本來就有的，不抓網路字型，離線也不會變成一團豆腐字。
+
+  var LFONTS = [
+    { k: '', n: '預設黑體', f: '' },
+    { k: 'serif', n: '明體', f: '"Noto Serif TC","Songti TC","Source Han Serif TC",SimSun,serif' },
+    { k: 'mincho', n: '日系明朝', f: '"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","Noto Serif TC",serif' },
+    { k: 'round', n: '圓體', f: '"Yuanti TC","Hiragino Maru Gothic ProN","Zen Maru Gothic","Noto Sans TC",sans-serif' },
+    { k: 'hand', n: '手寫', f: '"Hanzipen TC","Klee One","Yuppy TC","LXGW WenKai TC",cursive' },
+    { k: 'gothic', n: '日系黑體', f: '"Hiragino Sans","Yu Gothic","Noto Sans JP","Noto Sans TC",sans-serif' }
+  ];
+  var LFX = [
+    { k: '', n: '純淨' },
+    { k: 'glow', n: '發光' },
+    { k: 'blur', n: '景深' },
+    { k: 'zoom', n: '放大' },
+    { k: 'kara', n: '逐字' }
+  ];
+  var LSIZE = [{ k: 's', n: '小', v: 15 }, { k: 'm', n: '中', v: 17 }, { k: 'l', n: '大', v: 20 }];
+  var LKEY = 'warmth.ncm.lyric';
+  var lset = null;
+
+  function lyricSet() {
+    if (lset) return lset;
+    var d = { font: '', fx: '', size: 'm', tr: true, roma: false };
+    try {
+      var j = JSON.parse(localStorage.getItem(LKEY) || 'null');
+      if (j && typeof j === 'object') { Object.keys(d).forEach(function (k) { if (k in j) d[k] = j[k]; }); }
+    } catch (e) { /* 壞了就用預設 */ }
+    lset = d;
+    return lset;
+  }
+
+  function saveLyricSet(patch) {
+    var d = lyricSet();
+    Object.keys(patch).forEach(function (k) { d[k] = patch[k]; });
+    try { localStorage.setItem(LKEY, JSON.stringify(d)); } catch (e) { /* 存不了就只是這次有效 */ }
+    applyLyricSet();
+    renderLyrics('');                       // 翻譯／拼音／逐字會改變每一行的內容，要重畫
+    var i = state.lyricIdx;
+    state.lyricIdx = -1;
+    updateLyric(audio.currentTime || 0);
+    if (i >= 0) paintKara(audio.currentTime || 0);
+    paintLyricSheet();
+  }
+
+  function applyLyricSet() {
+    var d = lyricSet(), box = $('lyrics');
+    var f = LFONTS.filter(function (x) { return x.k === d.font; })[0] || LFONTS[0];
+    var z = LSIZE.filter(function (x) { return x.k === d.size; })[0] || LSIZE[1];
+    box.style.setProperty('--lfont', f.f || 'inherit');
+    box.style.setProperty('--lsz', z.v + 'px');
+    box.style.setProperty('--lbig', (z.v + 6) + 'px');
+    box.style.setProperty('--dim', 'var(--text3)');
+    if (d.fx) box.setAttribute('data-fx', d.fx); else box.removeAttribute('data-fx');
+  }
+
+  function pickRow(box, list, cur, pick) {
+    box.innerHTML = '';
+    list.forEach(function (x) {
+      var b = el('button', 'raised', x.n);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', cur === x.k ? 'true' : 'false');
+      b.addEventListener('click', function () { pick(x.k); });
+      box.appendChild(b);
+    });
+  }
+
+  function paintLyricSheet() {
+    if (!$('lsFx')) return;
+    var d = lyricSet();
+    pickRow($('lsFx'), LFX, d.fx, function (k) { saveLyricSet({ fx: k }); });
+    pickRow($('lsFont'), LFONTS, d.font, function (k) { saveLyricSet({ font: k }); });
+    pickRow($('lsSize'), LSIZE, d.size, function (k) { saveLyricSet({ size: k }); });
+    $('lsTr').setAttribute('aria-pressed', d.tr ? 'true' : 'false');
+    $('lsRoma').setAttribute('aria-pressed', d.roma ? 'true' : 'false');
+    $('lsTrN').textContent = state.lyrics.length ? (state.hasTr ? '' : '　這首沒有翻譯') : '';
+    $('lsRomaN').textContent = state.lyrics.length ? (state.hasRoma ? '' : '　這首沒有拼音') : '';
+    $('lsHint').textContent = !state.lyrics.length ? '放一首有歌詞的歌再來調。'
+      : state.hasYrc ? '這首有逐字歌詞，「逐字」會跟著每個字亮。'
+      : '這首沒有逐字歌詞，選「逐字」的話會用整句的時間平均推進。';
   }
 
   // ───────────── 同步目前播放 / 遙控 ─────────────
@@ -1553,6 +1763,12 @@ html[data-light] .lyrics p{opacity:.55}
   $('closePlayer').addEventListener('click', function () { $('player').hidden = true; });
   $('disc').addEventListener('click', function () { setLyricsView(true); });
   $('lyricBtn').addEventListener('click', function () { setLyricsView(!state.showLyrics); });
+  $('lyricSet').addEventListener('click', function () { $('lyricsheet').hidden = false; paintLyricSheet(); });
+  $('lyricsheet').addEventListener('click', function (e) {
+    if (e.target === $('lyricsheet') || e.target.hasAttribute('data-close')) $('lyricsheet').hidden = true;
+  });
+  $('lsTr').addEventListener('click', function () { saveLyricSet({ tr: !lyricSet().tr }); });
+  $('lsRoma').addEventListener('click', function () { saveLyricSet({ roma: !lyricSet().roma }); });
   $('themeBtn').addEventListener('click', function () { $('theme').hidden = false; paintThemes(); });
   $('theme').addEventListener('click', function (e) {
     if (e.target === $('theme') || e.target.hasAttribute('data-close')) $('theme').hidden = true;
@@ -1636,6 +1852,7 @@ html[data-light] .lyrics p{opacity:.55}
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
       if (!$('login').hidden) closeLogin();
+      else if (!$('lyricsheet').hidden) $('lyricsheet').hidden = true;
       else if (!$('theme').hidden) $('theme').hidden = true;
       else if (!$('collect').hidden) $('collect').hidden = true;
       else if (!$('comments').hidden) $('comments').hidden = true;
@@ -1667,6 +1884,7 @@ html[data-light] .lyrics p{opacity:.55}
     try { k = localStorage.getItem(TKEY) || ''; } catch (e) { k = ''; }
     applyTheme(k);
   })();
+  applyLyricSet();
   renderPlayState();
   refreshStatus();
   pollRemote();

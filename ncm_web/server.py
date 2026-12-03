@@ -519,13 +519,24 @@ def api_playurl(q):
 
 
 def api_lyric(q):
+    """歌詞。除了一般的 lrc，有的歌還有：
+    yrc    逐字歌詞（每個字自己的進場時間，卡拉 OK 那種），只有部分歌有
+    romalrc 羅馬拼音（日文、粵語歌很好用）
+    tlyric 中文翻譯"""
     sid = str(q.get("id", "")).strip()
     if not sid.isdigit():
         return {"lrc": "", "tlyric": ""}
-    r = ncm_post("/weapi/song/lyric", {"id": int(sid), "lv": -1, "tv": -1, "kv": -1, "os": "pc"})
+    r = ncm_post("/weapi/song/lyric", {
+        "id": int(sid), "lv": -1, "tv": -1, "kv": -1, "rv": -1,
+        "yv": 1, "ytv": -1, "yrv": -1, "os": "pc",
+    })
+    pick = lambda k: ((r.get(k) or {}).get("lyric", "") or "")
     return {
-        "lrc": (r.get("lrc") or {}).get("lyric", "") or "",
-        "tlyric": (r.get("tlyric") or {}).get("lyric", "") or "",
+        "lrc": pick("lrc"),
+        "tlyric": pick("tlyric"),
+        "romalrc": pick("romalrc"),
+        "yrc": pick("yrc"),
+        "ytlrc": pick("ytlrc"),
         "pure": bool(r.get("pureMusic") or r.get("nolyric")),
     }
 
