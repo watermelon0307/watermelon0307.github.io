@@ -7,12 +7,9 @@
                          海螺寵物屋（寵物小屋）、搖曳的海帶、冒泡的氣泡岩、往地下室的艙口、主屋的正面（點門回主屋）。
    模型：tools/blender/space/ocean/levels.py → assets/models/space/ocean/lv_*.glb（剖面用的簡化模型 px_*.glb）；家具位置在 levels.json（只在 Blender 腳本那邊改）。 */
 import { instanced } from './space-sea.js';
-import * as Collect from './space-collect.js';
 
-const PI = Math.PI, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const PL = await fetch(new URL('../assets/models/space/ocean/levels.json', import.meta.url)).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
-/** levels.json 的擺放（位置、朝向、佔地、桌面高度）＋這裡寫的互動。 */
-const F = (lv, key, o) => { const p = (PL[lv] || {})[key]; return p ? Object.assign({ id: key, glb: 'lv_' + lv + '_' + key, at: p.at, ry: p.ry || 0, footprint: p.fp, top: p.top, y: p.y }, o) : null; };
+import { PI, sleep, places, hop, squish, flare, node, emitter as bubbler, backdrop, floatLetter, pullBook, showcase, spillCoins, dropCapsule } from './space-lv-kit.js';
+const F = await places('ocean');
 
 /* ───────────────────────── 材質（新樓層才用到的名稱） ───────────────────────── */
 const sway = { t: { value: 0 }, amp: { value: 1 } };
@@ -30,55 +27,14 @@ function kelpMat(T, color) {
 }
 const MATS = (W3D, T) => ({
   brass_det: () => W3D.mat.gold({ color: '#e3c487' }),
-  oak_honey: { color: '#d6a86e', repeat: 2.4 }, darkWood_hull: { color: '#4b3020', repeat: 1.3 },
+  oak_honey: { color: '#d6a86e', repeat: 2.4 }, darkWood_hull: () => W3D.mat.oak({ color: '#c08a5e', repeat: 1.3 }),
   concrete_sand: { color: '#dcc6a0', repeat: 3 }, concrete_rock: { color: '#6e6a63', repeat: 2 }, concrete_deep: { color: '#4f4136', repeat: 2 },
   ceramic_lilac: { color: '#b79ce8' }, ceramic_paper: { color: '#f6f0e2' },
   ceramic_ph0: { color: '#f2a07a' }, ceramic_ph1: { color: '#5fb6d8' }, ceramic_ph2: { color: '#f6c8d6' }, ceramic_ph3: { color: '#8fd3b8' }, ceramic_ph4: { color: '#3d6fb4' },
   velvet_navy: { color: '#24407a', repeat: 5 },
   kelp: () => kelpMat(T, '#3f9a5c'), kelp_dark: () => kelpMat(T, '#286e46'),
-  emissive_anemone: { color: '#ff9be0', intensity: 1.4 }, emissive_sea: { color: '#7fe9ff', intensity: 2.4 }
+  emissive_anemone: { color: '#ff9be0', intensity: 1.4 }, emissive_sea: { color: '#7fe9ff', intensity: 2.4 }, emissive_vault: { color: '#a6dcff', intensity: 0.7 }
 });
-
-/* ───────────────────────── 共用的小動作 ───────────────────────── */
-function hop(env, f, h = 0.08) {
-  if (f._hop) return; f._hop = 1; const g = f.group, y0 = g.position.y;
-  env.tw(g.position, { y: y0 + h }, 150, { ease: 'out' }).then(() => env.tw(g.position, { y: y0 }, 380, { ease: 'outBack' })).then(() => { f._hop = 0; });
-}
-function squish(env, f, k = 0.06) {
-  if (f._sq) return; f._sq = 1; const g = f.group, s = (f.def && f.def.scale) || 1;
-  env.tw(g.scale, [s * (1 + k * 0.6), s * (1 - k), s * (1 + k * 0.6)], 110, { ease: 'out' }).then(() => env.tw(g.scale, [s, s, s], 520, { ease: 'outBack' })).then(() => { f._sq = 0; });
-}
-/** 這一層的第 i 盞點光源亮一下（k 是倍率，rigPos.pts[i].k）。 */
-function flare(env, i, k, ms = 300, back = 1400) { const p = env.rigPos.pts[i]; if (!p) return; env.tw(p, { k }, ms, { ease: 'out' }); if (back) setTimeout(() => env.tw(p, { k: 1 }, 900, { ease: 'inOut' }), back); }
-const node = (f, n) => (f ? f.group.getObjectByName(n) : null);
-let bubTex = null;
-function bubbleTex(T) {
-  if (bubTex) return bubTex;
-  const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d');
-  g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 2; g.beginPath(); g.arc(16, 16, 11, 0, 7); g.stroke(); g.fillStyle = 'rgba(255,255,255,.16)'; g.fill();
-  g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(12, 11, 2.6, 0, 7); g.fill();
-  bubTex = new T.CanvasTexture(c); return bubTex;
-}
-/** 一小撮往上冒的泡泡（一個 Points）：idle＝平常每秒冒幾顆，burst(n)＝一次冒一串。 */
-function bubbler(env, parent, at, o = {}) {
-  const { T } = env, N = o.n || 28, geo = new T.BufferGeometry(), pos = new Float32Array(N * 3), st = [];
-  for (let i = 0; i < N; i++) { st.push({ y: -1, v: 0, x: 0, z: 0, w: Math.random() * 6 }); pos[i * 3 + 1] = -999; }
-  geo.setAttribute('position', new T.BufferAttribute(pos, 3));
-  const pts = new T.Points(geo, new T.PointsMaterial({ map: bubbleTex(T), size: o.size || 0.06, transparent: true, depthWrite: false, sizeAttenuation: true, opacity: 0.9 }));
-  pts.frustumCulled = false; pts.userData.noPick = true; pts.userData.noSnap = true; pts.position.set(at[0], at[1], at[2]); parent.add(pts);
-  let acc = 0, k = 0; const H = o.h || 2.4, rate = o.rate == null ? 2.5 : o.rate;
-  const spawn = () => { const s = st[k++ % N]; s.y = 0; s.v = 0.35 + Math.random() * 0.35; s.x = (Math.random() - 0.5) * (o.spread || 0.12); s.z = (Math.random() - 0.5) * (o.spread || 0.12); };
-  return {
-    pts,
-    burst(n = 10) { for (let i = 0; i < n; i++) setTimeout(spawn, i * 45); },
-    update(dt, t, calm) {
-      if (!calm && rate) { acc += dt * rate; while (acc > 1) { acc -= 1; spawn(); } }
-      const pa = geo.attributes.position;
-      for (let i = 0; i < N; i++) { const s = st[i]; if (s.y < 0) continue; s.y += s.v * dt; s.v = Math.min(s.v + dt * 0.25, 0.9); if (s.y > H) { s.y = -1; pa.setXYZ(i, 0, -999, 0); continue; } pa.setXYZ(i, s.x + Math.sin(t * 2.4 + s.w + s.y * 2) * 0.04, s.y, s.z + Math.cos(t * 2 + s.w) * 0.03); }
-      pa.needsUpdate = true;
-    }
-  };
-}
 
 /* ───────────────────────── 閣樓與花園的「窗外」：漸層海水、上面游過的魚、光柱、海雪 ───────────────────────── */
 async function seaOutside(env, o) {
@@ -228,31 +184,6 @@ const attic = {
     return ex;
   }
 };
-/** 航海箱打開時，一封捲起來的信從箱子裡浮起來、轉一圈、淡掉。 */
-function floatLetter(env, f) {
-  const { T, W3D, root } = env;
-  const g = new T.Group(); g.userData.noPick = true; g.userData.noSnap = true;
-  const paper = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, 0.26, 16), W3D.mat.ceramic({ color: '#f6efdf' })); paper.rotation.z = PI / 2; g.add(paper);
-  const band = new T.Mesh(new T.TorusGeometry(0.038, 0.008, 6, 18), W3D.mat.ceramic({ color: '#f2766f' })); band.rotation.y = PI / 2; g.add(band);
-  const p = f.group.localToWorld(new T.Vector3(0, 0.5, 0.05)); g.position.copy(p); g.scale.setScalar(0.01); root.add(g);
-  env.tw(g.scale, 1, 400, { ease: 'outBack' }); env.tw(g.position, { y: p.y + 0.55 }, 1500, { ease: 'out' }); env.tw(g.rotation, { y: PI * 1.5 }, 1800, { ease: 'inOut' });
-  setTimeout(() => env.tw(g.scale, 0.01, 450, { ease: 'in' }).then(() => { root.remove(g); W3D.disposeTree ? W3D.disposeTree(g) : null; }), 2300);
-}
-/** 書櫃：中間那層滑出一本書、翻開。 */
-function pullBook(env, f) {
-  const { T, W3D } = env;
-  if (f.book) return;
-  const g = new T.Group(); g.userData.noPick = true; g.userData.noSnap = true;
-  const cover = W3D.mat.leather ? W3D.mat.leather({ color: '#ee6d62' }) : W3D.mat.ceramic({ color: '#ee6d62' }), page = W3D.mat.ceramic({ color: '#f7f1e3' });
-  const L = new T.Group(), R = new T.Group(); g.add(L, R);
-  const half = (grp, sx) => { const c = new T.Mesh(new T.BoxGeometry(0.15, 0.012, 0.22), cover); c.position.x = sx * 0.075; grp.add(c); const p = new T.Mesh(new T.BoxGeometry(0.14, 0.02, 0.21), page); p.position.set(sx * 0.072, 0.014, 0); grp.add(p); };
-  half(L, -1); half(R, 1);
-  L.rotation.z = -PI / 2 + 0.02; R.rotation.z = PI / 2 - 0.02;   // 闔起來（書背朝外）
-  g.position.set(0.12, 0.78, 0.05); g.rotation.set(0, 0, 0); f.group.add(g); f.book = g;
-  env.tw(g.position, { z: 0.42, y: 0.9 }, 600, { ease: 'out' }).then(() => { env.tw(g.rotation, { x: -1.1 }, 500, { ease: 'inOut' }); env.tw(L.rotation, { z: -0.18 }, 650, { ease: 'out' }); env.tw(R.rotation, { z: 0.18 }, 650, { ease: 'out' }); });
-  f.rest = () => { env.tw(L.rotation, { z: -PI / 2 + 0.02 }, 400); env.tw(R.rotation, { z: PI / 2 - 0.02 }, 400); env.tw(g.rotation, { x: 0 }, 400); env.tw(g.position, { z: 0.05, y: 0.78 }, 600, { ease: 'inOut' }).then(() => { f.group.remove(g); W3D.disposeTree && W3D.disposeTree(g); f.book = null; }); };
-}
-
 /* ═════════════════════════ 地下室：沉船寶物收藏室 ═════════════════════════ */
 const LAMP_THEMES = [{ n: '暖金', a: '#ffc070', b: '#ffb060' }, { n: '海藍', a: '#7fd8ff', b: '#5ab8ff' }, { n: '珊瑚', a: '#ff9a8a', b: '#ff7fb0' }];
 const cellar = {
@@ -261,15 +192,15 @@ const cellar = {
   bounds: { minX: -3.6, maxX: 3.66, minZ: -2.85, maxZ: 2.85 },
   camera: { view: { az: -20, pol: 54 }, lookY: 0.9 },
   light: {
-    fill: { sky: '#ffdcae', ground: '#2a1c14', d: 0.5, n: 0.36 },
-    sun: { pos: [2.5, 12, 6], target: [0, 0, 0], color: '#ffe6c4', colorN: '#ffcf9a', d: 1.3, n: 0.75, area: 5.4 },
-    spot: { pos: [-0.5, 10, 3], target: [0, 0, 0], color: '#ffd9a8', d: 1.2, n: 0.9, angle: 0.55 },
-    pts: [{ pos: [-0.4, 1.45, -0.4], color: '#ffc070', d: 3.6, n: 4.2, dist: 6.5 }, { pos: [0, 1.3, -1.95], color: '#8cefff', d: 2.4, n: 2.9, dist: 4.6 },
+    fill: { sky: '#ffdcae', ground: '#4a3222', d: 0.95, n: 0.55 },
+    sun: { pos: [2.5, 12, 6], target: [0, 0, 0], color: '#ffe6c4', colorN: '#ffcf9a', d: 2.0, n: 1.05, area: 5.4 },
+    spot: { pos: [-0.5, 10, 3], target: [0, 0, 0], color: '#ffd9a8', d: 2.6, n: 1.6, angle: 0.55 },
+    pts: [{ pos: [-0.4, 1.45, -0.4], color: '#ffc070', d: 4.4, n: 5, dist: 7 }, { pos: [0, 1.3, -1.95], color: '#8cefff', d: 2.4, n: 2.9, dist: 4.6 },
       { pos: [1.8, 1.45, -0.4], color: '#ffc070', d: 2.6, n: 3.2, dist: 5 }, { pos: [-2.4, 1.3, -1.9], color: '#ffb060', d: 1.2, n: 1.6, dist: 3.4 }, { pos: [-0.55, 0.95, 0.75], color: '#ffd77a', d: 1.0, n: 1.4, dist: 3 }],
-    env: [0.55, 0.45], exp: [1.14, 1.06], fog: { day: '#1a120c', night: '#0c0806', d: 0.01, n: 0.012 }, bg: ['#1d150f', '#0b0806']
+    env: [0.8, 0.6], exp: [1.2, 1.1], fog: { day: '#2a1d14', night: '#120c08', d: 0.008, n: 0.01 }, bg: ['#2a1d14', '#120c08']
   },
   decor: {
-    wall: [{ id: 'teak', name: '沉船柚木', css: '#4b3020', set: { darkWood_hull: '#4b3020' } }, { id: 'drift', name: '漂流木', css: '#9a8a74', set: { darkWood_hull: '#8f8069' } }, { id: 'navy', name: '深海藍', css: '#2a4a74', set: { darkWood_hull: '#2a4a74' } }],
+    wall: [{ id: 'teak', name: '沉船柚木', css: '#9a6a46', set: { darkWood_hull: '#c08a5e' } }, { id: 'drift', name: '漂流木', css: '#b8aa92', set: { darkWood_hull: '#e2d6c0' } }, { id: 'navy', name: '深海藍', css: '#2a4a74', set: { darkWood_hull: '#6a8cc0' } }],
     floor: [{ id: 'sand', name: '細沙', css: '#dcc6a0', set: { concrete_sand: '#dcc6a0' } }, { id: 'coral', name: '珊瑚沙', css: '#e8b8a8', set: { concrete_sand: '#e6b8a6' } }, { id: 'black', name: '黑沙', css: '#5a5660', set: { concrete_sand: '#5f5a64' } }]
   },
   mats: MATS,
@@ -305,6 +236,7 @@ const cellar = {
     const { T, W3D, root, C, byId } = env;
     const dz = W3D.fx.dust(70, [7, 2.6, 5.6], { color: '#ffd9a0', size: 0.03, opacity: 0.5 }); dz.position.set(C[0], C[1] + 1.4, C[2]); dz.userData.noPick = true; dz.userData.noSnap = true; root.add(dz);
     showcase(env);
+    const bd = backdrop(env, { day: ['#4a3424', '#2c1e14', '#140d08'], night: ['#2a1d13', '#1a120b', '#0a0705'], glow: '#ffb070', glowK: 0.22 });
     const lamps = ['lamp0', 'lamp1'].map((id, i) => {
       const f = byId[id]; if (!f) return null; const m = f.group.children[0]; const piv = new T.Group(); piv.position.y = 0.9; f.group.add(piv); m.position.y -= 0.9; piv.add(m); f.amp = 0; return { f, piv, ph: i * 1.7 };
     }).filter(Boolean);
@@ -319,71 +251,12 @@ const cellar = {
         lamps.forEach((l) => { l.f.amp *= Math.exp(-dt * 0.8); const a = (calm ? 0 : 0.025) + l.f.amp; l.piv.rotation.z = a * Math.sin(t * 2.1 + l.ph); l.piv.rotation.x = a * 0.45 * Math.cos(t * 2.1 + l.ph); });
         if (wheel) { wv *= Math.exp(-dt * 0.9); if (Math.abs(wv) > 0.002) wheel.rotation.x += wv * dt; }
         helm && helm.update(dt, t, calm);
+        bd.update(night);
       }
     };
     env.ex = ex; return ex;
   }
 };
-/** 三座收藏櫃：解鎖的收藏照原色擺進去，沒解鎖的做成深色剪影；每一座櫃子壓成一個頂點色 mesh（跟著櫃子搬）。 */
-function showcase(env) {
-  const { T, W3D, byId, baker } = env, all = Collect.COLLECT;
-  const ghost = new T.MeshStandardMaterial({ color: '#2a3446', roughness: 0.55, metalness: 0.25 });
-  const SL = [   // [櫃子, x, 層（0＝底座上、1＝層板上）, 縮放]
-    [0, -0.19, 0, 0.84], [0, 0.19, 0, 0.84], [0, -0.19, 1, 0.84], [0, 0.19, 1, 0.84],
-    [1, -0.19, 0, 0.84], [1, 0.19, 0, 0.84], [1, -0.255, 1, 0.68], [1, 0, 1, 0.68], [1, 0.255, 1, 0.68],
-    [2, -0.19, 0, 0.84], [2, 0.19, 0, 0.84], [2, -0.19, 1, 0.84], [2, 0.19, 1, 0.84]
-  ];
-  const per = [[], [], []];
-  all.forEach((it, i) => { const s = SL[i]; if (s) per[s[0]].push({ it, s }); });
-  per.forEach((list, vi) => {
-    const f = byId['vit' + vi]; if (!f || !list.length) return;
-    const holder = new T.Group(); f.group.add(holder); const flat = [], keepT = [];
-    list.forEach(({ it, s }) => {
-      let p; try { p = Collect.buildProp(T, W3D, it.id); } catch (e) { return; }
-      const ok = Collect.unlocked(it.id); p.position.set(s[1], s[2] ? 1.125 : 0.545, 0.0); p.scale.setScalar(s[3] * (ok ? 1 : 0.96)); holder.add(p);
-      p.traverse((o) => { if (!o.isMesh) return; const m = o.material; const clear = m && (m.transparent || m.transmission > 0); if (!ok) { if (clear) o.visible = false; else o.material = ghost; } if (clear) { if (ok) keepT.push(o); } else flat.push(o); });
-    });
-    holder.updateMatrixWorld(true);
-    const mats = new Set(); flat.forEach((o) => { if (o.material !== ghost) mats.add(o.material); });
-    const fm = baker && flat.length ? baker.flatten(f.group, flat, { name: 'showcase' + vi }) : null;
-    if (fm) fm.castShadow = false;
-    mats.forEach((m) => { if (!keepT.some((o) => o.material === m)) m.dispose(); });
-    keepT.forEach((o) => { o.castShadow = false; o.userData.noPick = true; });
-    holder.traverse((o) => { if (o.isMesh && !o.visible) o.geometry && o.geometry.dispose(); });
-  });
-  ghost.dispose();
-}
-let coinGeo = null, coinMat = null;
-/** 寶箱打開：九枚金幣（Rapier 圓柱）往前灑出來、在地上滾，幾秒後淡掉。 */
-async function spillCoins(env, f) {
-  const { T, W3D, ctx, root } = env; let ph; try { ph = await ctx.physics(); } catch (e) { return; }
-  coinGeo = coinGeo || new T.CylinderGeometry(0.045, 0.045, 0.012, 18); coinMat = coinMat || W3D.mat.gold({ color: '#f0c560' });
-  const c = f.group.localToWorld(new T.Vector3(0, 0.62, 0.0)), fwd = new T.Vector3(0, 0, 1).applyQuaternion(f.group.quaternion), items = [];
-  for (let i = 0; i < 9; i++) {
-    const m = new T.Mesh(coinGeo, coinMat); m.castShadow = true; m.userData.noPick = true; m.userData.noSnap = true; root.add(m);
-    const b = ph.addCylinder({ radius: 0.045, height: 0.02, pos: [c.x + (Math.random() - 0.5) * 0.25, c.y + i * 0.025, c.z + (Math.random() - 0.5) * 0.15], rot: [Math.random() * 3, Math.random() * 3, 0], restitution: 0.3, friction: 0.55, density: 4, mesh: m, ccd: true });
-    try { const sp = 0.8 + Math.random() * 1.1; b.body.setLinvel({ x: fwd.x * sp + (Math.random() - 0.5) * 0.9, y: 2.0 + Math.random() * 1.3, z: fwd.z * sp + (Math.random() - 0.5) * 0.9 }, true); b.body.setAngvel({ x: (Math.random() - 0.5) * 14, y: (Math.random() - 0.5) * 6, z: (Math.random() - 0.5) * 14 }, true); } catch (e) { /* 略過 */ }
-    items.push({ m, b });
-  }
-  env.audio && env.audio.sfx('chime');
-  setTimeout(() => items.forEach((it, i) => setTimeout(() => { env.tw(it.m.scale, 0.01, 380, { ease: 'in' }).then(() => { try { ph.remove(it.b); } catch (e) { /* 略過 */ } root.remove(it.m); }); }, i * 70)), 5600);
-}
-/** 扭蛋機：出口滾出一顆兩色膠囊（Rapier 球），停下來後打開、淡掉。 */
-async function dropCapsule(env, f) {
-  const { T, W3D, ctx, root } = env; let ph; try { ph = await ctx.physics(); } catch (e) { return; }
-  const cols = [['#ff7f73', '#f7f2e6'], ['#7fd8ff', '#f7f2e6'], ['#ffc948', '#f7f2e6'], ['#c9a7ff', '#f7f2e6']][Math.floor(Math.random() * 4)];
-  const g = new T.Group(); g.userData.noPick = true; g.userData.noSnap = true;
-  const top = new T.Mesh(new T.SphereGeometry(0.065, 20, 10, 0, PI * 2, 0, PI / 2), W3D.mat.plastic ? W3D.mat.plastic({ color: cols[0] }) : W3D.mat.ceramic({ color: cols[0] }));
-  const bot = new T.Mesh(new T.SphereGeometry(0.065, 20, 10, 0, PI * 2, PI / 2, PI / 2), W3D.mat.ceramic({ color: cols[1] }));
-  top.castShadow = bot.castShadow = true; g.add(top, bot); root.add(g);
-  const p = f.group.localToWorld(new T.Vector3(0, 0.2, 0.32)), fwd = new T.Vector3(0, 0, 1).applyQuaternion(f.group.quaternion);
-  const b = ph.addBall({ radius: 0.065, pos: [p.x, p.y, p.z], restitution: 0.45, friction: 0.4, density: 1.5, mesh: g });
-  try { b.body.setLinvel({ x: fwd.x * 1.1, y: 0.4, z: fwd.z * 1.1 }, true); } catch (e) { /* 略過 */ }
-  env.audio && env.audio.sfx('plop');
-  setTimeout(() => { env.tw(top.position, { y: 0.09 }, 300, { ease: 'out' }); env.tw(top.rotation, { x: -0.8 }, 300, { ease: 'out' }); env.audio && env.audio.sfx('chime'); }, 2400);
-  setTimeout(() => env.tw(g.scale, 0.01, 450, { ease: 'in' }).then(() => { try { ph.remove(b); } catch (e) { /* 略過 */ } root.remove(g); W3D.disposeTree && W3D.disposeTree(g); }), 4600);
-}
-
 /* ═════════════════════════ 花園：珊瑚花園 ═════════════════════════ */
 const garden = {
   name: '珊瑚花園', shell: 'lv_garden', facade: true, outside: true, weatherY: 0, mixHost: 'bench', ringCol: '#e8fbff', casters: 6,

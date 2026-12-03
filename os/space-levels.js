@@ -369,7 +369,7 @@ export function createLevels(core) {
     if (link) link.visible = inHouse;
     hitboxes().visible = inHouse;
     if (sky) sky.visible = inHouse || hk > 0.001; if (motes) motes.visible = inHouse && !W3D.reduced;
-    for (const id in LVL) { const L = LVL[id]; if (L.cfg && L.cfg.facade) L.root.traverse((o) => { if (o.userData && o.userData.facade) o.visible = !inHouse; }); }
+    for (const id in LVL) { const L = LVL[id]; if (L.root) L.root.traverse((o) => { if (o.userData && o.userData.facade) o.visible = !inHouse; }); }
     stage.renderer.shadowMap.needsUpdate = true;
   }
   /** 主屋的牆與外景藏起來之後，天氣粒子跟著鏡頭到那一層的上方。 */

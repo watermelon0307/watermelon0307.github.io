@@ -632,6 +632,22 @@ def build_garden():
     ps.append(bx('step1', 1.4, 0.5, 0.1, door_c, fy - 0.3, 0.05, PEARL, bev=0.012, uv=None))
     ps.append(bx('step2', 1.2, 0.3, 0.1, door_c, fy - 0.2, 0.15, PEARL, bev=0.012, uv=None))
     ps.append(lantern('dl', door_c + 0.75, fy - 0.12, 2.15, BRASS, glass=GLASS, glow='emissive_warm', s=1.0))
+    # 房子本體：立面後面往回延伸的屋頂與側牆，屋頂上是閣樓的玻璃拱頂（從花園抬頭看得到，整棟才不像一片布景）
+    BD, by0 = 3.4, fy + 0.12
+    ps.append(bx('roof', 7.96, BD, 0.12, 0, by0 + BD / 2, 3.44, PEARL, bev=0.012, uv=None))
+    for sx in (-1, 1):
+        ps.append(bx('side', 0.14, BD, 3.44, sx * 3.9, by0 + BD / 2, 1.72, NAVY, bev=0.01, uv=0.9))
+        ps.append(bx('sidec', 0.36, BD, 0.16, sx * 3.96, by0 + BD / 2, 3.52, BRASS, bev=0.02, uv=None))
+    vr, vy, vz, vl = 1.2, by0 + BD * 0.5, 3.5, 5.2
+    v = cyl('vault', vr, vl, (0, 0, 0), 'emissive_vault', 28, uv=None)
+    B.move(v, rot_deg=(0, 90, 0), loc=(0, vy, vz))
+    ps.append(v)
+    for i in range(7):
+        x = -vl / 2 + i * vl / 6
+        arc = [(x, vy + (vr + 0.02) * math.cos(a), vz + (vr + 0.02) * math.sin(a)) for a in [k * math.pi / 12 for k in range(13)]]
+        ps.append(tube('vrib', arc, 0.035 if i in (0, 6) else 0.022, BRASS, res=4, bres=1, kind='POLY'))
+    ps.append(tube('vridge', [(-vl / 2, vy, vz + vr + 0.03), (vl / 2, vy, vz + vr + 0.03)], 0.03, BRASS, res=4, bres=1, kind='POLY'))
+    ps.append(cyl('finial', 0.07, 0.3, (0, vy, vz + vr), BRASS, 10, uv=None))
     furn += export_furn('garden', 'house', [mk(ps, 'facade')], (0.0, 0.0), 0.0, fp=(8.0, 0.6))
     # 1. 巨蚌＋珍珠（上殼 clam_lid 會打開；鉸鏈在後、開口朝前）
 
