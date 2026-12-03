@@ -279,7 +279,13 @@
     if (!app.scene) return;
     const g = $('#tyGame').getBoundingClientRect(), top = $('#tyPls').getBoundingClientRect(), bar = $('#tyBar').getBoundingClientRect();
     $('#tyGame').style.setProperty('--plsb', Math.round(top.bottom - g.top) + 'px');
-    app.scene.setInsets(Math.max(0, top.bottom - g.top), Math.max(0, g.bottom - bar.top));
+    app.scene.setInsets(Math.max(0, top.bottom - g.top), Math.max(0, g.bottom - bar.top, app.sheetInset || 0));
+  }
+  /** 資訊卡打開時：直式畫面卡片在下面，鏡頭的取景要扣掉卡片的高度（被點的格子才不會被蓋住）；橫的寬螢幕卡片靠右，不必扣 */
+  function infoInset(on) {
+    const pn = $('#tyPanel'), side = innerWidth >= 640 && innerWidth > innerHeight;
+    app.sheetInset = on && !side && pn ? Math.round(pn.getBoundingClientRect().height + 8) : 0;
+    insets();
   }
   async function goWorld(wk) {
     const sc = app.scene; if (!sc || sc.world === wk) return;
@@ -389,12 +395,13 @@
     return new Promise((resolve) => {
       app.wait = resolve;
       const L = E.legal(S), p = S.players[pid];
-      const done = (c) => { if (app.wait !== resolve) return; app.wait = null; app.scene && app.scene.hint(null); $('#tyActs').innerHTML = ''; resolve(c); };
+      const done = (c) => { if (app.wait !== resolve) return; app.wait = null; if (app.scene) { app.scene.hint(null); if (app.scene.preview) app.scene.preview(null); } $('#tyActs').innerHTML = ''; resolve(c); };
       app.done = done;
       if (S.pending) { decisionSheet(S, pid, L).then((c) => done(c)); setNow(p, '要做決定'); return; }
       const has = (re) => L.some((o) => re.test(o.id));
       const main = L.find((o) => o.id === 'roll') || L.find((o) => o.id === 'end');
       setNow(p, main && main.id === 'roll' ? '輪到你了，擲骰子吧' : '還可以蓋房、交易或用道具，或者結束回合');
+      if (app.scene && app.scene.preview) app.scene.preview(main && main.id === 'roll' ? pid : null);   // 擲骰前：棋盤上亮出 2～12 步可能停的格子
       $('#tyActs').innerHTML =
         (main ? `<button type="button" class="ty-btn pri big" data-a="opt" data-v="${main.id}">${main.id === 'roll' ? ico('i-roll') : ico('i-flag')}<span>${esc(main.label)}</span></button>` : '') +
         (has(/^item:/) ? `<button type="button" class="ty-btn" data-a="items">${ico('i-bag')}<span>道具</span></button>` : '') +
@@ -408,7 +415,9 @@
   async function decisionSheet(S, pid, L) {
     const P = S.pending, p = S.players[pid], k = P.k;
     let head = `<h3>${esc(PEND[k] || '做個決定')}</h3>`;
-    if (k === 'buy' || k === 'up') head += deedHTML(P.w, P.i, k === 'up' ? '每級 ' + $n(P.cost) : '');
+    if (k === 'buy' || k === 'up') {
+      head += deedHTML(P.w, P.i, k === 'up' ? '每級 ' + $n(P.cost) : '');
+    }
     else if (k === 'puzzle') head += `<div class="ty-q"><b>${esc(P.pz.title)}</b><p>${esc(P.pz.q)}</p></div>`;
     else if (k === 'trade') head += offerHTML(S, P.from, pid, P.offer);
     else if (k === 'raise') head += `<p class="ty-hint">需要 ${$n(P.amt)}，你現在有 ${$n(p.cash)}。抵押、拆屋或賣古董來籌錢。</p>`;
@@ -416,14 +425,30 @@
     else if (k === 'ride' && P.dests) head += `<p class="ty-hint">${esc(P.via === 'secret' ? '午夜的密道通往別處' : '選一個目的地')}</p>`;
     head += `<p class="ty-cash">現金 <b>${$n(p.cash)}</b></p>`;
     const btns = L.map((o) => `<button type="button" class="ty-btn ${/^(buy|up:1|accept|ans|fund|abuy|ride:0|keep|job)/.test(o.id) && !/pass|reject/.test(o.id) ? 'pri' : ''} ${/bankrupt/.test(o.id) ? 'danger' : ''}" data-v="${esc(o.id)}">${esc(o.label)}</button>`).join('');
-    const pick = await sheet(head + `<div class="ty-opts${L.length > 4 ? ' many' : ''}">${btns}</div>`, null, { locked: true, cls: k === 'buy' || k === 'up' ? 'deed' : '' });
+    const deed = k === 'buy' || k === 'up', sc = app.scene && app.scene.ghost && app.scene.world === P.w ? app.scene : null;
+    const pr = sheet(head + `<div class="ty-opts${L.length > 4 ? ' many' : ''}">${btns}</div>`, null, { locked: true, cls: deed ? 'deed' : '', info: deed });
+    if (deed && sc) {                       // 地塊上先出現半透明的建築預覽，鏡頭拉過去（避開下面的卡片）
+      infoInset(true);
+      sc.ghost(P.i, k === 'buy' ? 0 : Math.min(D.byKey[P.w].levels.length - 1, S.B[P.w].lv[P.i] + 1), pid); sc.select(P.i);
+    }
+    const pick = await pr;
+    if (deed && sc) { sc.select(-1); if (!pick || /pass/.test(pick)) sc.ghost(null); infoInset(false); }
     return pick || (L.find((o) => /pass|reject|keep|end/.test(o.id)) || L[0]).id;
   }
   function antName(a) { const x = (D.ANTIQUES || []).find((q) => q.id === a.id); return x ? x.name : a.id; }
   function deedHTML(wk, i, extra) {
-    const w = D.byKey[wk], t = w.board[i], d = w.districts[t.d], S = app.S, lv = S ? S.B[wk].lv[i] : 0;
-    const rows = w.levels.map((nm, L) => `<li class="${L === lv && S && S.B[wk].own[i] >= 0 ? 'on' : ''}"><span>${esc(nm)}</span><b>${$n(t.base * D.LV[L])}</b></li>`).join('');
-    return `<div class="ty-deed" style="--d:${d.color}"><div class="band"><small>${esc(d.name)}</small><b>${esc(t.name)}</b></div><ul>${rows}</ul><p>地價 ${$n(t.price)}${extra ? ' · ' + esc(extra) : ''}</p></div>`;
+    const w = D.byKey[wk], t = w.board[i], d = w.districts[t.d], S = app.S, B = S ? S.B[wk] : null, own = B ? B.own[i] : -1, lv = B ? B.lv[i] : 0;
+    const rows = w.levels.map((nm, L) => `<li class="${L === lv && own >= 0 ? 'on' : ''}"><i class="th" data-th="${L}"></i><span>${esc(nm)}</span><b>${$n(t.base * D.LV[L])}</b></li>`).join('');
+    const pips = own >= 0 ? `<span class="pips" aria-label="${esc(w.levels[lv])}">${w.levels.map((x, L) => `<i class="${L <= lv ? 'on' : ''}"></i>`).join('')}</span>` : '';
+    const q = own >= 0 && S ? S.players[own] : null;
+    const owner = q ? `<div class="own">${avatarHTML({ name: q.name, avatar: (app.meta[own] || {}).avatar }, 26, q.color)}<span>${esc(q.name)}${B.mort[i] ? '（已抵押）' : ''}</span><small>${esc(w.levels[lv])}</small></div>` : '';
+    if (app.scene && app.scene.thumbs && app.scene.world === wk) requestAnimationFrame(fillThumbs);
+    return `<div class="ty-deed" style="--d:${d.color}"><div class="band"><small>${esc(d.name)}</small><b>${esc(t.name)}</b>${pips}</div>${owner}<ul>${rows}</ul><p>地價 ${$n(t.price)}${extra ? ' · ' + esc(extra) : ''}</p></div>`;
+  }
+  /** 地契卡上每一級的小縮圖（3D 場景畫的，一個世界畫一次） */
+  function fillThumbs() {
+    if (!app.scene || !app.scene.thumbs) return;
+    app.scene.thumbs().then((list) => { $$('#tyPanel .ty-deed [data-th]').forEach((el) => { const u = list[+el.dataset.th]; if (u) el.style.backgroundImage = 'url(' + u + ')'; }); }).catch(() => {});
   }
   function landName(L) { const t = D.byKey[L.w].board[L.i]; return t ? t.name : '?'; }
   function offerHTML(S, from, to, o) {
@@ -481,10 +506,12 @@
     const S = app.S; if (!S || !app.scene) return;
     if (app.pickTile && app.pickTile.includes(i)) { const f = app.pickTileCb; app.pickTile = null; if (f) f(app.scene.world + ':' + i); return; }
     const wk = app.scene.world, w = D.byKey[wk], t = w.board[i], B = S.B[wk];
-    if (t.t !== 'land') { const ty = D.TYPE[t.t] || {}; sheet(`<h3>${esc(t.name)}</h3><p class="ty-hint">${esc(ty.name || '')}${w.districts[t.d] ? ' · ' + esc(w.districts[t.d].name) : ''}</p>`); return; }
+    const sc = app.scene, unsel = () => { if (app.scene === sc && sc.select) sc.select(-1); };
+    if (t.t !== 'land') { const ty = D.TYPE[t.t] || {}; sheet(`<h3>${esc(t.name)}</h3><p class="ty-hint">${esc(ty.name || '')}${w.districts[t.d] ? ' · ' + esc(w.districts[t.d].name) : ''}</p>`, null, { info: true }).then(() => { unsel(); infoInset(false); }); infoInset(true); if (sc.select) sc.select(i); else sc.focusTile(i); return; }
     const own = B.own[i], q = own >= 0 ? S.players[own] : null;
-    sheet(`<h3>${esc(t.name)}</h3>${deedHTML(wk, i, '')}<p class="ty-hint">${q ? '地主：' + esc(q.name) + (B.mort[i] ? '（已抵押）' : '') + ' · 現在過路費 ' + $n(E.rentOf(S, wk, i)) : '還沒有人買'}</p>`);
-    app.scene.focusTile(i);
+    sheet(`${deedHTML(wk, i, '')}<p class="ty-hint">${q ? '現在過路費 <b>' + $n(E.rentOf(S, wk, i)) + '</b>' : '還沒有人買'}</p>`, null, { cls: 'deed', info: true }).then(() => { unsel(); infoInset(false); });
+    infoInset(true);
+    if (sc.select) sc.select(i); else sc.focusTile(i);
   }
   function playerSheet(pid) {
     const S = app.S, p = S.players[pid]; if (!p) return;
@@ -661,6 +688,7 @@
       sh.addEventListener('click', click); document.addEventListener('keydown', key);
       sheetClose = close;
       if (opt.pickTile) { sh.classList.add('peek'); } else sh.classList.remove('peek');
+      sh.classList.toggle('info', !!opt.info);
     });
   }
   function toast(text, ms) {

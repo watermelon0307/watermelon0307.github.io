@@ -3,177 +3,201 @@
   "objects": [
    {
     "name": "SM_B1",
-    "tris": 370,
-    "verts": 193,
-    "faces": 209,
-    "non_manifold_edges": 0,
-    "boundary_edges": 0,
-    "ngons": 3,
+    "tris": 1664,
+    "verts": 901,
+    "faces": 918,
+    "non_manifold_edges": 16,
+    "boundary_edges": 16,
+    "ngons": 18,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.069018,
+    "signed_volume": 0.077855,
     "size_m": [
-     0.72,
-     0.72,
-     0.31
+     0.742,
+     0.7497,
+     0.405
     ],
     "min": [
-     -0.36,
-     -0.36,
-     0.0
+     -0.3668,
+     -0.3748,
+     -0.0
     ],
     "max": [
-     0.36,
-     0.36,
-     0.31
+     0.3752,
+     0.3748,
+     0.405
     ],
     "materials": [
      "pearl",
+     "pearl_aqua",
      "opticalGlass_aqua",
+     "brass",
      "emissive_owner",
-     "brass"
+     "emissive_window",
+     "pearl_white",
+     "plastic_kelp"
     ],
     "uv": false,
     "scale_applied": true
    },
    {
     "name": "SM_B2",
-    "tris": 200,
-    "verts": 110,
-    "faces": 122,
+    "tris": 640,
+    "verts": 352,
+    "faces": 400,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
     "ngons": 2,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.090146,
+    "signed_volume": 0.1062,
     "size_m": [
-     0.74,
-     0.6409,
-     0.68
+     0.768,
+     0.696,
+     0.72
     ],
     "min": [
-     -0.37,
-     -0.3204,
-     0.0
+     -0.384,
+     -0.348,
+     -0.0
     ],
     "max": [
-     0.37,
-     0.3204,
-     0.68
+     0.384,
+     0.348,
+     0.72
     ],
     "materials": [
      "pearl",
      "brass",
      "acrylic_aqua",
+     "emissive_cyan",
      "acrylic_lilac",
-     "emissive_owner"
+     "acrylic_pink",
+     "emissive_owner",
+     "pearl_white",
+     "pearl_rose",
+     "plastic_kelp"
     ],
     "uv": false,
     "scale_applied": true
    },
    {
     "name": "SM_B3",
-    "tris": 550,
-    "verts": 293,
-    "faces": 301,
+    "tris": 1764,
+    "verts": 924,
+    "faces": 942,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
-    "ngons": 11,
+    "ngons": 16,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.116463,
+    "signed_volume": 0.166385,
     "size_m": [
-     0.9132,
-     0.9273,
-     0.815
+     0.9636,
+     0.9785,
+     0.825
     ],
     "min": [
-     -0.4424,
-     -0.4636,
+     -0.4668,
+     -0.4893,
      0.0
     ],
     "max": [
-     0.4708,
-     0.4636,
-     0.815
+     0.4968,
+     0.4893,
+     0.825
     ],
     "materials": [
      "pearl",
+     "pearl_white",
      "ceramic",
+     "pearl_aqua",
+     "brass",
+     "emissive_window",
      "pearl_rose",
-     "emissive_owner"
+     "emissive_owner",
+     "lacquer_owner",
+     "plastic_kelp"
     ],
     "uv": false,
     "scale_applied": true
    },
    {
     "name": "SM_B4",
-    "tris": 802,
-    "verts": 410,
-    "faces": 449,
-    "non_manifold_edges": 0,
+    "tris": 3190,
+    "verts": 1652,
+    "faces": 1728,
+    "non_manifold_edges": 3,
     "boundary_edges": 0,
-    "ngons": 1,
+    "ngons": 11,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.250722,
+    "signed_volume": 0.271959,
     "size_m": [
-     0.9,
-     0.9,
-     0.72
+     0.9648,
+     0.9744,
+     0.772
     ],
     "min": [
-     -0.45,
-     -0.45,
-     0.0
+     -0.4824,
+     -0.492,
+     -0.0
     ],
     "max": [
-     0.45,
-     0.45,
-     0.72
+     0.4824,
+     0.4824,
+     0.772
     ],
     "materials": [
      "pearl",
      "opticalGlass",
      "brass",
      "ceramic",
-     "emissive_owner"
+     "emissive_window",
+     "emissive_owner",
+     "pearl_aqua",
+     "emissive_warm",
+     "plastic_kelp"
     ],
-    "uv": false,
+    "uv": true,
     "scale_applied": true
    },
    {
     "name": "SM_B5",
-    "tris": 762,
-    "verts": 387,
-    "faces": 413,
+    "tris": 2750,
+    "verts": 1471,
+    "faces": 1374,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
-    "ngons": 1,
+    "ngons": 27,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.242798,
+    "signed_volume": 0.262142,
     "size_m": [
-     0.94,
-     0.94,
-     2.095
+     0.96,
+     0.96,
+     2.11
     ],
     "min": [
-     -0.47,
-     -0.47,
-     0.0
+     -0.48,
+     -0.48,
+     -0.0
     ],
     "max": [
-     0.47,
-     0.47,
-     2.095
+     0.48,
+     0.48,
+     2.11
     ],
     "materials": [
      "pearl",
+     "emissive_warm",
      "pearl_aqua",
      "brass",
-     "emissive_owner"
+     "pearl_white",
+     "emissive_window",
+     "emissive_owner",
+     "lacquer_owner",
+     "plastic_kelp"
     ],
     "uv": false,
     "scale_applied": true
@@ -216,34 +240,36 @@
    },
    {
     "name": "SM_TRAIN",
-    "tris": 236,
-    "verts": 122,
-    "faces": 132,
+    "tris": 704,
+    "verts": 380,
+    "faces": 316,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
-    "ngons": 0,
+    "ngons": 20,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.083469,
+    "signed_volume": 0.089707,
     "size_m": [
-     1.0,
-     0.3315,
+     1.0333,
+     0.356,
      0.34
     ],
     "min": [
      -0.5,
-     -0.1657,
+     -0.178,
      -0.0
     ],
     "max": [
-     0.5,
-     0.1657,
+     0.5333,
+     0.178,
      0.34
     ],
     "materials": [
      "chrome",
      "lacquer_navy",
-     "emissive_window"
+     "brass",
+     "emissive_window",
+     "emissive_warm"
     ],
     "uv": false,
     "scale_applied": true
@@ -314,28 +340,28 @@
    },
    {
     "name": "SM_KELP",
-    "tris": 52,
-    "verts": 28,
-    "faces": 26,
+    "tris": 204,
+    "verts": 108,
+    "faces": 102,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
     "ngons": 0,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.001084,
+    "signed_volume": 0.002652,
     "size_m": [
-     0.2171,
-     0.0717,
+     0.2185,
+     0.2184,
      0.9
     ],
     "min": [
-     -0.1087,
-     -0.0297,
+     -0.11,
+     -0.0746,
      0.0
     ],
     "max": [
-     0.1084,
-     0.042,
+     0.1085,
+     0.1438,
      0.9
     ],
     "materials": [
@@ -378,15 +404,15 @@
    },
    {
     "name": "SM_CRYSTALS",
-    "tris": 96,
-    "verts": 56,
-    "faces": 72,
+    "tris": 132,
+    "verts": 76,
+    "faces": 96,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
     "ngons": 0,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.003554,
+    "signed_volume": 0.003634,
     "size_m": [
      0.2362,
      0.2637,
@@ -404,7 +430,8 @@
     ],
     "materials": [
      "acrylic_aqua",
-     "acrylic_lilac"
+     "acrylic_lilac",
+     "emissive_cyan"
     ],
     "uv": false,
     "scale_applied": true
@@ -443,15 +470,15 @@
    },
    {
     "name": "SM_FISH",
-    "tris": 56,
-    "verts": 32,
-    "faces": 37,
+    "tris": 72,
+    "verts": 42,
+    "faces": 49,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
     "ngons": 0,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.000793,
+    "signed_volume": 0.000794,
     "size_m": [
      0.29,
      0.09,
@@ -468,44 +495,319 @@
      0.05
     ],
     "materials": [
-     "pearl_fish"
+     "pearl_fish",
+     "lacquer_black"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_SHELL",
+    "tris": 232,
+    "verts": 120,
+    "faces": 122,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.002672,
+    "size_m": [
+     0.4559,
+     0.2643,
+     0.1552
+    ],
+    "min": [
+     -0.1455,
+     -0.1469,
+     -0.0105
+    ],
+    "max": [
+     0.3104,
+     0.1174,
+     0.1447
+    ],
+    "materials": [
+     "pearl_rose",
+     "pearl_gold"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_STAR",
+    "tris": 36,
+    "verts": 20,
+    "faces": 12,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000355,
+    "size_m": [
+     0.2283,
+     0.2171,
+     0.02
+    ],
+    "min": [
+     -0.1141,
+     -0.0971,
+     0.0
+    ],
+    "max": [
+     0.1141,
+     0.12,
+     0.02
+    ],
+    "materials": [
+     "ceramic_coral"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_ANEMONE",
+    "tris": 148,
+    "verts": 94,
+    "faces": 84,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000807,
+    "size_m": [
+     0.183,
+     0.1858,
+     0.1504
+    ],
+    "min": [
+     -0.0887,
+     -0.0929,
+     0.0
+    ],
+    "max": [
+     0.0943,
+     0.0929,
+     0.1504
+    ],
+    "materials": [
+     "ceramic_fan",
+     "emissive_pink"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_LANTERN",
+    "tris": 116,
+    "verts": 66,
+    "faces": 80,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.001782,
+    "size_m": [
+     0.12,
+     0.12,
+     0.7
+    ],
+    "min": [
+     -0.06,
+     -0.06,
+     0.0
+    ],
+    "max": [
+     0.06,
+     0.06,
+     0.7
+    ],
+    "materials": [
+     "brass",
+     "emissive_cyan",
+     "pearl"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_PYLON",
+    "tris": 92,
+    "verts": 50,
+    "faces": 56,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.001595,
+    "size_m": [
+     0.16,
+     0.28,
+     0.18
+    ],
+    "min": [
+     -0.08,
+     -0.14,
+     0.0
+    ],
+    "max": [
+     0.08,
+     0.14,
+     0.18
+    ],
+    "materials": [
+     "pearl",
+     "brass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_T_CONCH",
+    "tris": 468,
+    "verts": 236,
+    "faces": 252,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.174311,
+    "size_m": [
+     0.7853,
+     0.7454,
+     0.7638
+    ],
+    "min": [
+     -0.0684,
+     -0.2844,
+     -0.1386
+    ],
+    "max": [
+     0.7169,
+     0.461,
+     0.6252
+    ],
+    "materials": [
+     "pearl_gold",
+     "pearl_rose"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_T_CLAM",
+    "tris": 808,
+    "verts": 412,
+    "faces": 432,
+    "non_manifold_edges": 1,
+    "boundary_edges": 0,
+    "ngons": 8,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.093643,
+    "size_m": [
+     1.0564,
+     0.666,
+     0.4639
+    ],
+    "min": [
+     -0.5214,
+     -0.5247,
+     0.0
+    ],
+    "max": [
+     0.535,
+     0.1413,
+     0.4639
+    ],
+    "materials": [
+     "pearl_rose",
+     "pearl_white"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_T_CORAL",
+    "tris": 172,
+    "verts": 100,
+    "faces": 85,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 12,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.007982,
+    "size_m": [
+     0.4282,
+     0.4424,
+     0.6
+    ],
+    "min": [
+     -0.2287,
+     -0.2663,
+     0.0
+    ],
+    "max": [
+     0.1995,
+     0.1761,
+     0.6
+    ],
+    "materials": [
+     "ceramic_coral",
+     "blackStone_reef"
     ],
     "uv": false,
     "scale_applied": true
    }
   ],
-  "issues": [],
+  "issues": [
+   "檔案 980 KB 超過 300 KB"
+  ],
   "glb": {
    "file": "ocean_kit.glb",
-   "bytes": 97380,
-   "kb": 95.1,
-   "tris": 4638,
-   "verts": 4535,
-   "meshes": 14,
-   "primitives": 38,
+   "bytes": 342288,
+   "kb": 334.3,
+   "tris": 14706,
+   "verts": 16436,
+   "meshes": 22,
+   "primitives": 82,
    "materials": [
-    "pearl",
-    "opticalGlass_aqua",
-    "emissive_owner",
-    "brass",
-    "acrylic_aqua",
-    "acrylic_lilac",
-    "ceramic",
-    "pearl_rose",
-    "opticalGlass",
-    "pearl_aqua",
-    "ceramic_coral",
     "ceramic_fan",
-    "pearl_fish",
-    "emissive_jelly",
+    "emissive_pink",
+    "pearl",
+    "pearl_aqua",
+    "opticalGlass_aqua",
+    "brass",
+    "emissive_owner",
+    "emissive_window",
+    "pearl_white",
     "plastic_kelp",
+    "acrylic_aqua",
+    "emissive_cyan",
+    "acrylic_lilac",
+    "acrylic_pink",
+    "pearl_rose",
+    "ceramic",
     "lacquer_owner",
+    "opticalGlass",
+    "emissive_warm",
+    "ceramic_coral",
+    "pearl_fish",
+    "lacquer_black",
+    "emissive_jelly",
     "blackStone_reef",
+    "pearl_gold",
     "chrome",
-    "lacquer_navy",
-    "emissive_window"
+    "lacquer_navy"
    ],
    "nodes": [
+    "SM_ANEMONE",
     "SM_B1",
     "SM_B2",
     "SM_B3",
@@ -517,8 +819,15 @@
     "SM_FISH",
     "SM_JELLY",
     "SM_KELP",
+    "SM_LANTERN",
     "SM_PAWN",
+    "SM_PYLON",
     "SM_ROCK",
+    "SM_SHELL",
+    "SM_STAR",
+    "SM_T_CLAM",
+    "SM_T_CONCH",
+    "SM_T_CORAL",
     "SM_TRAIN"
    ],
    "extensions": [
@@ -529,22 +838,28 @@
    "images": 0,
    "attributes": [
     "NORMAL",
-    "POSITION"
+    "POSITION",
+    "_AO",
+    "_DT",
+    "_ID",
+    "_ST",
+    "_WT",
+    "_WV"
    ],
    "bbox_yup_min": [
-    -0.5,
+    -0.5214,
     -0.18,
-    -0.47
+    -0.4893
    ],
    "bbox_yup_max": [
-    0.5,
-    2.095,
-    0.47
+    0.7169,
+    2.11,
+    0.5247
    ],
    "generator": "Khronos glTF Blender I/O v5.3.43",
    "quantized": true
   },
-  "seconds": 0.18
+  "seconds": 1.22
  },
  "ocean_lm": {
   "objects": [
@@ -771,11 +1086,13 @@
     "scale_applied": true
    }
   ],
-  "issues": [],
+  "issues": [
+   "檔案 390 KB 超過 300 KB"
+  ],
   "glb": {
    "file": "ocean_lm.glb",
-   "bytes": 122312,
-   "kb": 119.4,
+   "bytes": 133828,
+   "kb": 130.7,
    "tris": 6290,
    "verts": 6342,
    "meshes": 6,
@@ -821,7 +1138,13 @@
    "images": 0,
    "attributes": [
     "NORMAL",
-    "POSITION"
+    "POSITION",
+    "_AO",
+    "_DT",
+    "_ID",
+    "_ST",
+    "_WT",
+    "_WV"
    ],
    "bbox_yup_min": [
     -1.8,
@@ -836,74 +1159,81 @@
    "generator": "Khronos glTF Blender I/O v5.3.43",
    "quantized": true
   },
-  "seconds": 0.25
+  "seconds": 0.42
  },
  "rose_kit": {
   "objects": [
    {
     "name": "SM_B1",
-    "tris": 292,
-    "verts": 174,
-    "faces": 170,
+    "tris": 816,
+    "verts": 500,
+    "faces": 460,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
-    "ngons": 2,
+    "ngons": 6,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.229018,
+    "signed_volume": 0.241288,
     "size_m": [
-     0.7,
-     0.6754,
-     0.8
+     0.72,
+     0.6954,
+     0.86
     ],
     "min": [
-     -0.35,
-     -0.3554,
+     -0.36,
+     -0.3654,
      0.0
     ],
     "max": [
-     0.35,
-     0.32,
-     0.8
+     0.36,
+     0.33,
+     0.86
     ],
     "materials": [
      "blackStone",
      "plaster_sand",
      "ceramic_black",
      "blackStone_trim",
+     "copper",
+     "lacquer_cream",
      "lacquer_owner",
+     "brass",
      "emissive_window",
+     "walnut",
+     "ceramic_rose",
      "plastic_leaf",
-     "ceramic_rose"
+     "iron",
+     "emissive_candle",
+     "darkWood"
     ],
     "uv": false,
     "scale_applied": true
    },
    {
     "name": "SM_B2",
-    "tris": 316,
-    "verts": 204,
-    "faces": 160,
-    "non_manifold_edges": 0,
+    "tris": 1166,
+    "verts": 740,
+    "faces": 630,
+    "non_manifold_edges": 4,
     "boundary_edges": 0,
-    "ngons": 4,
+    "ngons": 12,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.34824,
+    "signed_volume": 0.428394,
     "size_m": [
-     0.78,
-     0.736,
-     1.02
+     0.8,
+     0.76,
+     1.08
     ],
     "min": [
-     -0.39,
-     -0.386,
+     -0.4,
+     -0.4,
      0.0
     ],
     "max": [
-     0.39,
-     0.35,
-     1.02
+     0.4,
+     0.36,
+     1.08
     ],
     "materials": [
      "blackStone",
@@ -911,9 +1241,12 @@
      "lacquer_cream",
      "ceramic_black",
      "blackStone_trim",
+     "iron",
      "emissive_window",
      "lacquer_wine",
      "lacquer_owner",
+     "marble",
+     "copper",
      "brass"
     ],
     "uv": false,
@@ -921,28 +1254,28 @@
    },
    {
     "name": "SM_B3",
-    "tris": 722,
-    "verts": 396,
-    "faces": 286,
-    "non_manifold_edges": 8,
+    "tris": 2176,
+    "verts": 1248,
+    "faces": 944,
+    "non_manifold_edges": 0,
     "boundary_edges": 0,
-    "ngons": 26,
+    "ngons": 62,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.438678,
+    "signed_volume": 0.371577,
     "size_m": [
-     0.9,
-     0.8,
+     0.92,
+     0.84,
      1.43
     ],
     "min": [
-     -0.45,
-     -0.41,
+     -0.46,
+     -0.44,
      0.0
     ],
     "max": [
-     0.45,
-     0.39,
+     0.46,
+     0.4,
      1.43
     ],
     "materials": [
@@ -950,40 +1283,44 @@
      "lacquer_wine",
      "lacquer_cream",
      "ceramic_black",
+     "iron",
      "blackStone_trim",
      "brass",
      "lacquer_owner",
      "pearl_white",
      "emissive_warm",
-     "emissive_window"
+     "marble",
+     "emissive_window",
+     "copper",
+     "emissive_candle"
     ],
     "uv": false,
     "scale_applied": true
    },
    {
     "name": "SM_B4",
-    "tris": 1090,
-    "verts": 613,
-    "faces": 566,
+    "tris": 2582,
+    "verts": 1505,
+    "faces": 1329,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
-    "ngons": 24,
+    "ngons": 36,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.40397,
+    "signed_volume": 0.423055,
     "size_m": [
-     1.0,
-     1.008,
+     1.01,
+     1.08,
      1.32
     ],
     "min": [
-     -0.5,
-     -0.508,
+     -0.505,
+     -0.57,
      0.0
     ],
     "max": [
-     0.5,
-     0.5,
+     0.505,
+     0.51,
      1.32
     ],
     "materials": [
@@ -992,52 +1329,59 @@
      "lacquer_wine",
      "ceramic_black",
      "blackStone_trim",
+     "iron",
+     "copper",
      "lacquer_owner",
+     "marble",
+     "lacquer_cream",
      "clearGlass",
      "brass",
      "plastic_leaf",
-     "lacquer_cream",
      "emissive_window",
-     "ceramic_rose"
+     "ceramic_rose",
+     "emissive_candle"
     ],
     "uv": false,
     "scale_applied": true
    },
    {
     "name": "SM_B5",
-    "tris": 1026,
-    "verts": 580,
-    "faces": 423,
-    "non_manifold_edges": 4,
-    "boundary_edges": 0,
-    "ngons": 34,
+    "tris": 2224,
+    "verts": 1261,
+    "faces": 959,
+    "non_manifold_edges": 8,
+    "boundary_edges": 4,
+    "ngons": 68,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.594857,
+    "signed_volume": 0.606798,
     "size_m": [
-     0.96,
-     1.115,
+     0.98,
+     1.1348,
      2.04
     ],
     "min": [
-     -0.48,
-     -0.53,
+     -0.49,
+     -0.54,
      0.0
     ],
     "max": [
-     0.48,
-     0.585,
+     0.49,
+     0.5948,
      2.04
     ],
     "materials": [
      "marble",
      "blackStone_trim",
      "ceramic_black",
+     "iron",
      "blackStone",
      "emissive_owner",
      "gold",
      "emissive_candle",
-     "emissive_window"
+     "lacquer_cream",
+     "emissive_window",
+     "velvet_red"
     ],
     "uv": false,
     "scale_applied": true
@@ -1081,23 +1425,23 @@
    },
    {
     "name": "SM_HEDGE",
-    "tris": 108,
-    "verts": 56,
-    "faces": 54,
+    "tris": 208,
+    "verts": 116,
+    "faces": 129,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
     "ngons": 0,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.032515,
+    "signed_volume": 0.032724,
     "size_m": [
      0.62,
-     0.22,
+     0.2382,
      0.26
     ],
     "min": [
      -0.31,
-     -0.11,
+     -0.1282,
      0.0
     ],
     "max": [
@@ -1106,7 +1450,8 @@
      0.26
     ],
     "materials": [
-     "plastic_leaf"
+     "plastic_leaf",
+     "ceramic_rose"
     ],
     "uv": false,
     "scale_applied": true
@@ -1146,34 +1491,34 @@
    },
    {
     "name": "SM_LAMP",
-    "tris": 80,
-    "verts": 50,
-    "faces": 38,
+    "tris": 280,
+    "verts": 162,
+    "faces": 160,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
-    "ngons": 4,
+    "ngons": 2,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.002003,
+    "signed_volume": 0.002165,
     "size_m": [
+     0.33,
      0.12,
-     0.12,
-     1.0
+     0.84
     ],
     "min": [
-     -0.06,
+     -0.165,
      -0.06,
      0.0
     ],
     "max": [
+     0.165,
      0.06,
-     0.06,
-     1.0
+     0.84
     ],
     "materials": [
      "iron",
-     "emissive_candle",
-     "brass"
+     "brass",
+     "emissive_candle"
     ],
     "uv": false,
     "scale_applied": true
@@ -1213,75 +1558,357 @@
    },
    {
     "name": "SM_CARRIAGE",
-    "tris": 656,
-    "verts": 338,
-    "faces": 338,
-    "non_manifold_edges": 0,
+    "tris": 1286,
+    "verts": 706,
+    "faces": 671,
+    "non_manifold_edges": 4,
     "boundary_edges": 0,
-    "ngons": 2,
+    "ngons": 12,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.042778,
+    "signed_volume": 0.054271,
     "size_m": [
-     0.569,
-     0.394,
-     0.514
+     1.1983,
+     0.392,
+     0.5498
     ],
     "min": [
-     -0.279,
-     -0.197,
-     -0.004
+     -0.287,
+     -0.196,
+     -0.0098
     ],
     "max": [
-     0.29,
-     0.197,
-     0.51
+     0.9113,
+     0.196,
+     0.54
     ],
     "materials": [
      "lacquer_wine",
      "gold",
      "darkWood",
      "emissive_window",
+     "velvet_red",
      "emissive_candle",
+     "iron",
+     "pearl_white",
+     "lacquer_black",
+     "brass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_FLAGPOLE",
+    "tris": 168,
+    "verts": 92,
+    "faces": 96,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.001307,
+    "size_m": [
+     0.4,
+     0.12,
+     1.035
+    ],
+    "min": [
+     -0.06,
+     -0.06,
+     0.0
+    ],
+    "max": [
+     0.34,
+     0.06,
+     1.035
+    ],
+    "materials": [
+     "brass",
+     "gold",
+     "blackStone",
+     "velvet_red"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_TOPIARY",
+    "tris": 138,
+    "verts": 75,
+    "faces": 92,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.009966,
+    "size_m": [
+     0.24,
+     0.24,
+     0.5
+    ],
+    "min": [
+     -0.12,
+     -0.12,
+     0.0
+    ],
+    "max": [
+     0.12,
+     0.12,
+     0.5
+    ],
+    "materials": [
+     "blackStone_trim",
+     "plastic_leaf",
+     "ceramic_rose"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_URN",
+    "tris": 288,
+    "verts": 158,
+    "faces": 186,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.006742,
+    "size_m": [
+     0.2,
+     0.2,
+     0.355
+    ],
+    "min": [
+     -0.1,
+     -0.1,
+     0.0
+    ],
+    "max": [
+     0.1,
+     0.1,
+     0.355
+    ],
+    "materials": [
+     "marble",
+     "plastic_leaf",
+     "ceramic_rose"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_FENCE",
+    "tris": 264,
+    "verts": 158,
+    "faces": 168,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.001606,
+    "size_m": [
+     0.66,
+     0.06,
+     0.2
+    ],
+    "min": [
+     -0.33,
+     -0.03,
+     0.0
+    ],
+    "max": [
+     0.33,
+     0.03,
+     0.2
+    ],
+    "materials": [
+     "blackStone_trim",
      "iron"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_T_CANDLE",
+    "tris": 700,
+    "verts": 368,
+    "faces": 404,
+    "non_manifold_edges": 7,
+    "boundary_edges": 0,
+    "ngons": 6,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.016094,
+    "size_m": [
+     0.56,
+     0.44,
+     0.92
+    ],
+    "min": [
+     -0.28,
+     -0.22,
+     0.0
+    ],
+    "max": [
+     0.28,
+     0.22,
+     0.92
+    ],
+    "materials": [
+     "brass",
+     "wax",
+     "emissive_candle"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_T_VASE",
+    "tris": 1112,
+    "verts": 594,
+    "faces": 644,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.033319,
+    "size_m": [
+     0.374,
+     0.3754,
+     0.8047
+    ],
+    "min": [
+     -0.187,
+     -0.187,
+     0.0
+    ],
+    "max": [
+     0.187,
+     0.1884,
+     0.8047
+    ],
+    "materials": [
+     "ceramic_ivory",
+     "gold",
+     "plastic_leaf",
+     "ceramic_rose"
+    ],
+    "uv": true,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_T_COINS",
+    "tris": 632,
+    "verts": 344,
+    "faces": 200,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 28,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.009254,
+    "size_m": [
+     0.5712,
+     0.3008,
+     0.212
+    ],
+    "min": [
+     -0.2575,
+     -0.1039,
+     -0.014
+    ],
+    "max": [
+     0.3136,
+     0.1969,
+     0.198
+    ],
+    "materials": [
+     "gold"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_T_GLASS",
+    "tris": 264,
+    "verts": 145,
+    "faces": 150,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 6,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.011203,
+    "size_m": [
+     0.24,
+     0.24,
+     0.5
+    ],
+    "min": [
+     -0.12,
+     -0.12,
+     0.0
+    ],
+    "max": [
+     0.12,
+     0.12,
+     0.5
+    ],
+    "materials": [
+     "walnut",
+     "clearGlass",
+     "plaster_sand",
+     "brass"
     ],
     "uv": false,
     "scale_applied": true
    }
   ],
-  "issues": [],
+  "issues": [
+   "檔案 1286 KB 超過 300 KB"
+  ],
   "glb": {
    "file": "rose_kit.glb",
-   "bytes": 145364,
-   "kb": 142.0,
-   "tris": 5708,
-   "verts": 7245,
-   "meshes": 11,
-   "primitives": 67,
+   "bytes": 422852,
+   "kb": 412.9,
+   "tris": 15722,
+   "verts": 21946,
+   "meshes": 19,
+   "primitives": 117,
    "materials": [
     "blackStone",
     "plaster_sand",
     "ceramic_black",
     "blackStone_trim",
-    "lacquer_owner",
-    "emissive_window",
-    "plastic_leaf",
-    "ceramic_rose",
-    "plaster_rose",
+    "copper",
     "lacquer_cream",
-    "lacquer_wine",
+    "lacquer_owner",
     "brass",
+    "emissive_window",
+    "walnut",
+    "ceramic_rose",
+    "plastic_leaf",
+    "iron",
+    "emissive_candle",
+    "darkWood",
+    "plaster_rose",
+    "lacquer_wine",
+    "marble",
     "pearl_white",
     "emissive_warm",
     "clearGlass",
-    "marble",
     "emissive_owner",
     "gold",
-    "emissive_candle",
-    "walnut",
-    "iron",
-    "darkWood",
-    "lacquer_black"
+    "velvet_red",
+    "lacquer_black",
+    "wax",
+    "ceramic_ivory"
    ],
    "nodes": [
     "SM_B1",
@@ -1291,10 +1918,18 @@
     "SM_B5",
     "SM_BENCH",
     "SM_CARRIAGE",
+    "SM_FENCE",
+    "SM_FLAGPOLE",
     "SM_HEDGE",
     "SM_LAMP",
     "SM_PAWN",
-    "SM_ROSEBUSH"
+    "SM_ROSEBUSH",
+    "SM_T_CANDLE",
+    "SM_T_COINS",
+    "SM_T_GLASS",
+    "SM_T_VASE",
+    "SM_TOPIARY",
+    "SM_URN"
    ],
    "extensions": [
     "KHR_materials_transmission",
@@ -1303,36 +1938,42 @@
    "images": 0,
    "attributes": [
     "NORMAL",
-    "POSITION"
+    "POSITION",
+    "_AO",
+    "_DT",
+    "_ID",
+    "_ST",
+    "_WT",
+    "_WV"
    ],
    "bbox_yup_min": [
-    -0.5,
+    -0.505,
     -0.03,
-    -0.585
+    -0.5948
    ],
    "bbox_yup_max": [
-    0.5,
+    0.9113,
     2.04,
-    0.53
+    0.57
    ],
    "generator": "Khronos glTF Blender I/O v5.3.43",
    "quantized": true
   },
-  "seconds": 0.33
+  "seconds": 1.42
  },
  "rose_lm": {
   "objects": [
    {
     "name": "SM_LM_theatre",
-    "tris": 1190,
-    "verts": 672,
-    "faces": 533,
+    "tris": 1866,
+    "verts": 1049,
+    "faces": 780,
     "non_manifold_edges": 4,
     "boundary_edges": 0,
-    "ngons": 32,
+    "ngons": 58,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 9.820625,
+    "signed_volume": 9.846459,
     "size_m": [
      3.4,
      2.1325,
@@ -1357,6 +1998,7 @@
      "gold",
      "lacquer_black",
      "emissive_candle",
+     "lacquer_cream",
      "emissive_warm",
      "emissive_window",
      "velvet_red"
@@ -1409,15 +2051,15 @@
    },
    {
     "name": "SM_LM_manor",
-    "tris": 1688,
-    "verts": 976,
-    "faces": 811,
+    "tris": 2572,
+    "verts": 1469,
+    "faces": 1134,
     "non_manifold_edges": 8,
     "boundary_edges": 0,
-    "ngons": 42,
+    "ngons": 76,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 4.14205,
+    "signed_volume": 4.154622,
     "size_m": [
      3.4,
      2.6,
@@ -1440,6 +2082,7 @@
      "lacquer_wine",
      "gold",
      "emissive_pink",
+     "lacquer_cream",
      "emissive_warm",
      "marble",
      "emissive_window",
@@ -1531,15 +2174,17 @@
     "scale_applied": true
    }
   ],
-  "issues": [],
+  "issues": [
+   "檔案 664 KB 超過 300 KB"
+  ],
   "glb": {
    "file": "rose_lm.glb",
-   "bytes": 161284,
-   "kb": 157.5,
-   "tris": 6808,
-   "verts": 9192,
+   "bytes": 216644,
+   "kb": 211.6,
+   "tris": 8368,
+   "verts": 11412,
    "meshes": 5,
-   "primitives": 53,
+   "primitives": 55,
    "materials": [
     "blackStone",
     "blackStone_trim",
@@ -1564,6 +2209,7 @@
     "emissive_warm",
     "emissive_blue",
     "emissive_pink",
+    "lacquer_cream",
     "plastic_leaf",
     "velvet_red"
    ],
@@ -1581,7 +2227,13 @@
    "images": 0,
    "attributes": [
     "NORMAL",
-    "POSITION"
+    "POSITION",
+    "_AO",
+    "_DT",
+    "_ID",
+    "_ST",
+    "_WT",
+    "_WV"
    ],
    "bbox_yup_min": [
     -1.795,
@@ -1596,25 +2248,25 @@
    "generator": "Khronos glTF Blender I/O v5.3.43",
    "quantized": true
   },
-  "seconds": 0.3
+  "seconds": 0.78
  },
  "neon_kit": {
   "objects": [
    {
     "name": "SM_B0",
-    "tris": 204,
-    "verts": 124,
-    "faces": 96,
+    "tris": 516,
+    "verts": 304,
+    "faces": 283,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
-    "ngons": 8,
+    "ngons": 10,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.053169,
+    "signed_volume": 0.055414,
     "size_m": [
-     0.54,
+     0.57,
      0.515,
-     0.76
+     0.77
     ],
     "min": [
      -0.27,
@@ -1622,9 +2274,9 @@
      0.0
     ],
     "max": [
-     0.27,
+     0.3,
      0.17,
-     0.76
+     0.77
     ],
     "materials": [
      "lacquer_white",
@@ -1632,69 +2284,78 @@
      "chrome",
      "lacquer_owner",
      "emissive_pink",
-     "lacquer_black"
+     "iron_dark",
+     "lacquer_black",
+     "emissive_white",
+     "lacquer_red",
+     "emissive_candle"
     ],
     "uv": false,
     "scale_applied": true
    },
    {
     "name": "SM_B1",
-    "tris": 96,
-    "verts": 64,
-    "faces": 48,
-    "non_manifold_edges": 0,
+    "tris": 420,
+    "verts": 266,
+    "faces": 204,
+    "non_manifold_edges": 1,
     "boundary_edges": 0,
-    "ngons": 0,
+    "ngons": 4,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.225924,
+    "signed_volume": 0.235824,
     "size_m": [
-     0.74,
+     0.767,
      0.7623,
-     0.65
+     0.646
     ],
     "min": [
-     -0.37,
+     -0.387,
      -0.4323,
      0.0
     ],
     "max": [
-     0.37,
+     0.38,
      0.33,
-     0.65
+     0.646
     ],
     "materials": [
      "concrete_dark",
      "concrete_light",
      "chrome",
      "emissive_window",
+     "emissive_warm",
      "iron",
      "lacquer_owner",
      "emissive_owner",
-     "brushedMetal"
+     "iron_dark",
+     "emissive_cyan",
+     "brushedMetal",
+     "concrete",
+     "plastic_leaf"
     ],
     "uv": false,
     "scale_applied": true
    },
    {
     "name": "SM_B2",
-    "tris": 216,
-    "verts": 144,
-    "faces": 108,
+    "tris": 372,
+    "verts": 240,
+    "faces": 192,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
-    "ngons": 0,
+    "ngons": 2,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.53655,
+    "signed_volume": 0.557877,
     "size_m": [
      0.84,
-     0.76,
+     0.82,
      1.27
     ],
     "min": [
      -0.42,
-     -0.38,
+     -0.44,
      0.0
     ],
     "max": [
@@ -1708,29 +2369,32 @@
      "emissive_white",
      "chrome",
      "emissive_owner",
-     "emissive_window",
+     "emissive_grid",
      "lacquer_black",
      "emissive_pink",
-     "brushedMetal"
+     "brushedMetal",
+     "concrete",
+     "plastic_leaf",
+     "iron_dark"
     ],
     "uv": false,
     "scale_applied": true
    },
    {
     "name": "SM_B3",
-    "tris": 436,
-    "verts": 246,
-    "faces": 197,
+    "tris": 780,
+    "verts": 452,
+    "faces": 403,
     "non_manifold_edges": 2,
     "boundary_edges": 0,
-    "ngons": 8,
-    "zero_area_faces": 0,
+    "ngons": 10,
+    "zero_area_faces": 2,
     "loose_verts": 0,
-    "signed_volume": 0.287269,
+    "signed_volume": 0.290525,
     "size_m": [
      0.9,
      0.87,
-     1.13
+     1.172
     ],
     "min": [
      -0.45,
@@ -1740,7 +2404,7 @@
     "max": [
      0.45,
      0.44,
-     1.13
+     1.172
     ],
     "materials": [
      "concrete_dark",
@@ -1748,34 +2412,37 @@
      "lacquer_owner",
      "brushedMetal",
      "emissive_warm",
-     "emissive_window",
      "concrete_light",
+     "emissive_window",
+     "iron",
      "emissive_owner",
      "emissive_red",
-     "emissive_cyan"
+     "emissive_cyan",
+     "steel",
+     "iron_dark"
     ],
-    "uv": false,
+    "uv": true,
     "scale_applied": true
    },
    {
     "name": "SM_B4",
-    "tris": 428,
-    "verts": 280,
-    "faces": 223,
+    "tris": 436,
+    "verts": 272,
+    "faces": 215,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
-    "ngons": 2,
+    "ngons": 6,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.960413,
+    "signed_volume": 1.003559,
     "size_m": [
      0.86,
-     0.866,
+     0.95,
      2.73
     ],
     "min": [
      -0.43,
-     -0.436,
+     -0.52,
      0.0
     ],
     "max": [
@@ -1787,39 +2454,40 @@
      "concrete_dark",
      "concrete_light",
      "emissive_white",
-     "lacquer_glass",
      "chrome",
+     "lacquer_glass",
+     "emissive_owner",
      "brushedMetal",
      "emissive_red",
-     "emissive_owner",
-     "emissive_window"
+     "iron_dark",
+     "emissive_grid"
     ],
     "uv": false,
     "scale_applied": true
    },
    {
     "name": "SM_B5",
-    "tris": 752,
-    "verts": 474,
-    "faces": 380,
+    "tris": 2052,
+    "verts": 1292,
+    "faces": 1062,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
-    "ngons": 2,
+    "ngons": 20,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 1.577865,
+    "signed_volume": 1.65698,
     "size_m": [
-     0.94,
-     0.94,
+     0.952,
+     1.03,
      3.635
     ],
     "min": [
      -0.47,
-     -0.47,
+     -0.56,
      0.0
     ],
     "max": [
-     0.47,
+     0.482,
      0.47,
      3.635
     ],
@@ -1830,9 +2498,14 @@
      "emissive_owner",
      "chrome",
      "emissive_white",
+     "iron_dark",
      "emissive_pink",
-     "emissive_window",
-     "emissive_blue"
+     "iron",
+     "emissive_grid",
+     "emissive_gridblue",
+     "concrete_light",
+     "plastic_leaf",
+     "brushedMetal"
     ],
     "uv": false,
     "scale_applied": true
@@ -1874,19 +2547,19 @@
    },
    {
     "name": "SM_TOWER_S",
-    "tris": 324,
-    "verts": 216,
-    "faces": 162,
+    "tris": 284,
+    "verts": 180,
+    "faces": 140,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
-    "ngons": 0,
+    "ngons": 4,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.823388,
+    "signed_volume": 0.871184,
     "size_m": [
      0.64,
      0.64,
-     2.24
+     2.45
     ],
     "min": [
      -0.32,
@@ -1896,35 +2569,39 @@
     "max": [
      0.32,
      0.32,
-     2.24
+     2.45
     ],
     "materials": [
      "lacquer_glass",
      "chrome",
      "emissive_blue",
-     "emissive_window"
+     "emissive_grid",
+     "walnut",
+     "iron",
+     "brushedMetal",
+     "iron_dark"
     ],
     "uv": false,
     "scale_applied": true
    },
    {
     "name": "SM_TREE",
-    "tris": 154,
-    "verts": 85,
-    "faces": 86,
+    "tris": 260,
+    "verts": 140,
+    "faces": 146,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
     "ngons": 4,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.039801,
+    "signed_volume": 0.045338,
     "size_m": [
-     0.4267,
+     0.4535,
      0.3804,
      0.69
     ],
     "min": [
-     -0.1902,
+     -0.217,
      -0.1902,
      0.0
     ],
@@ -1936,26 +2613,27 @@
     "materials": [
      "walnut",
      "plastic_leaf",
-     "concrete_light"
+     "concrete_light",
+     "chrome"
     ],
     "uv": false,
     "scale_applied": true
    },
    {
     "name": "SM_SIGN",
-    "tris": 76,
-    "verts": 48,
-    "faces": 34,
+    "tris": 112,
+    "verts": 72,
+    "faces": 52,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
     "ngons": 4,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.026511,
+    "signed_volume": 0.026967,
     "size_m": [
      0.66,
      0.112,
-     0.98
+     1.02
     ],
     "min": [
      -0.33,
@@ -1965,85 +2643,325 @@
     "max": [
      0.33,
      0.056,
-     0.98
+     1.02
     ],
     "materials": [
      "iron",
      "emissive_pink",
-     "emissive_blue"
+     "emissive_blue",
+     "emissive_white"
     ],
     "uv": false,
     "scale_applied": true
    },
    {
     "name": "SM_CAR",
-    "tris": 224,
-    "verts": 132,
-    "faces": 88,
+    "tris": 416,
+    "verts": 244,
+    "faces": 160,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 16,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.0246,
+    "size_m": [
+     0.526,
+     0.29,
+     0.29
+    ],
+    "min": [
+     -0.26,
+     -0.145,
+     0.0
+    ],
+    "max": [
+     0.266,
+     0.145,
+     0.29
+    ],
+    "materials": [
+     "lacquer_owner",
+     "glass_dark",
+     "plastic_black",
+     "chrome",
+     "emissive_white",
+     "emissive_red",
+     "lacquer_black"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_STREETLIGHT",
+    "tris": 84,
+    "verts": 52,
+    "faces": 36,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000742,
+    "size_m": [
+     0.265,
+     0.07,
+     0.826
+    ],
+    "min": [
+     -0.035,
+     -0.035,
+     0.0
+    ],
+    "max": [
+     0.23,
+     0.035,
+     0.826
+    ],
+    "materials": [
+     "steel",
+     "iron_dark",
+     "emissive_white"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_TRAFFIC",
+    "tris": 152,
+    "verts": 92,
+    "faces": 62,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
     "ngons": 8,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 0.023846,
+    "signed_volume": 0.000966,
     "size_m": [
-     0.5255,
-     0.28,
-     0.3
+     0.2675,
+     0.0525,
+     0.7
     ],
     "min": [
-     -0.26,
-     -0.14,
+     -0.015,
+     -0.03,
      0.0
     ],
     "max": [
-     0.2655,
-     0.14,
-     0.3
+     0.2525,
+     0.0225,
+     0.7
     ],
     "materials": [
-     "lacquer_owner",
-     "lacquer_glass",
+     "iron_dark",
+     "lacquer_black",
+     "emissive_trafficR",
+     "emissive_trafficY",
+     "emissive_trafficG",
+     "lacquer_gold"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_METRO",
+    "tris": 216,
+    "verts": 140,
+    "faces": 102,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 12,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.023234,
+    "size_m": [
+     0.58,
+     0.618,
+     0.56
+    ],
+    "min": [
+     -0.33,
+     -0.318,
+     0.0
+    ],
+    "max": [
+     0.25,
+     0.3,
+     0.56
+    ],
+    "materials": [
+     "concrete_dark",
+     "concrete_light",
+     "emissive_warm",
+     "chrome",
+     "clearGlass_blue",
+     "iron_dark",
+     "emissive_cyan",
+     "concrete"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_T_HOLO",
+    "tris": 924,
+    "verts": 470,
+    "faces": 490,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.091029,
+    "size_m": [
+     0.6,
+     0.6,
+     0.55
+    ],
+    "min": [
+     -0.3,
+     -0.3,
+     0.0
+    ],
+    "max": [
+     0.3,
+     0.3,
+     0.55
+    ],
+    "materials": [
+     "lacquer_black",
+     "emissive_cyan",
+     "chrome",
+     "hologram",
+     "emissive_blue"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_T_CUP",
+    "tris": 376,
+    "verts": 193,
+    "faces": 223,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.026882,
+    "size_m": [
+     0.32,
+     0.3151,
+     0.58
+    ],
+    "min": [
+     -0.16,
+     -0.1576,
+     0.0
+    ],
+    "max": [
+     0.16,
+     0.1576,
+     0.58
+    ],
+    "materials": [
+     "lacquer_white",
+     "emissive_pink",
      "plastic_black",
-     "emissive_white",
-     "emissive_red"
+     "emissive_lime"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_T_CHIPS",
+    "tris": 704,
+    "verts": 384,
+    "faces": 224,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 32,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.006144,
+    "size_m": [
+     0.3652,
+     0.366,
+     0.14
+    ],
+    "min": [
+     -0.083,
+     -0.083,
+     0.0
+    ],
+    "max": [
+     0.2822,
+     0.283,
+     0.14
+    ],
+    "materials": [
+     "lacquer_red",
+     "lacquer_black",
+     "lacquer_blue",
+     "lacquer_white"
     ],
     "uv": false,
     "scale_applied": true
    }
   ],
-  "issues": [],
+  "issues": [
+   "SM_B3：有 2 個零面積面",
+   "SM_B3：材質名稱 steel 不在對照表（網頁端要自己處理）",
+   "SM_CAR：材質名稱 glass_dark 不在對照表（網頁端要自己處理）",
+   "SM_STREETLIGHT：材質名稱 steel 不在對照表（網頁端要自己處理）",
+   "檔案 860 KB 超過 300 KB"
+  ],
   "glb": {
    "file": "neon_kit.glb",
-   "bytes": 122076,
-   "kb": 119.2,
-   "tris": 3794,
-   "verts": 5745,
-   "meshes": 11,
-   "primitives": 70,
+   "bytes": 262148,
+   "kb": 256.0,
+   "tris": 8988,
+   "verts": 13454,
+   "meshes": 17,
+   "primitives": 129,
    "materials": [
     "lacquer_white",
     "emissive_warm",
     "chrome",
     "lacquer_owner",
     "emissive_pink",
+    "iron_dark",
     "lacquer_black",
+    "emissive_white",
+    "lacquer_red",
+    "emissive_candle",
     "concrete_dark",
     "concrete_light",
     "emissive_window",
     "iron",
     "emissive_owner",
-    "brushedMetal",
-    "lacquer_glass",
-    "emissive_white",
-    "concrete",
-    "emissive_red",
     "emissive_cyan",
+    "brushedMetal",
+    "concrete",
+    "plastic_leaf",
+    "lacquer_glass",
+    "emissive_grid",
+    "emissive_red",
+    "steel",
     "lacquer_slate",
-    "emissive_blue",
+    "emissive_gridblue",
+    "glass_dark",
     "plastic_black",
+    "clearGlass_blue",
+    "emissive_blue",
+    "lacquer_blue",
+    "emissive_lime",
+    "hologram",
     "walnut",
-    "plastic_leaf"
+    "emissive_trafficR",
+    "emissive_trafficY",
+    "emissive_trafficG",
+    "lacquer_gold"
    ],
    "nodes": [
     "SM_B0",
@@ -2053,18 +2971,31 @@
     "SM_B4",
     "SM_B5",
     "SM_CAR",
+    "SM_METRO",
     "SM_PAWN",
     "SM_SIGN",
+    "SM_STREETLIGHT",
+    "SM_T_CHIPS",
+    "SM_T_CUP",
+    "SM_T_HOLO",
     "SM_TOWER_S",
+    "SM_TRAFFIC",
     "SM_TREE"
    ],
    "extensions": [
+    "KHR_materials_transmission",
     "KHR_materials_emissive_strength"
    ],
    "images": 0,
    "attributes": [
     "NORMAL",
-    "POSITION"
+    "POSITION",
+    "_AO",
+    "_DT",
+    "_ID",
+    "_ST",
+    "_WT",
+    "_WV"
    ],
    "bbox_yup_min": [
     -0.47,
@@ -2072,28 +3003,28 @@
     -0.47
    ],
    "bbox_yup_max": [
-    0.47,
+    0.482,
     3.635,
-    0.47
+    0.56
    ],
    "generator": "Khronos glTF Blender I/O v5.3.43",
    "quantized": true
   },
-  "seconds": 0.22
+  "seconds": 0.92
  },
  "neon_lm": {
   "objects": [
    {
     "name": "SM_LM_tower",
-    "tris": 1004,
-    "verts": 656,
-    "faces": 522,
+    "tris": 332,
+    "verts": 208,
+    "faces": 186,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
     "ngons": 0,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 8.279004,
+    "signed_volume": 8.305279,
     "size_m": [
      3.0,
      2.4,
@@ -2119,22 +3050,22 @@
      "emissive_blue",
      "emissive_red",
      "emissive_violet",
-     "emissive_window"
+     "emissive_grid"
     ],
     "uv": false,
     "scale_applied": true
    },
    {
     "name": "SM_LM_alley",
-    "tris": 1164,
-    "verts": 724,
-    "faces": 660,
+    "tris": 1428,
+    "verts": 900,
+    "faces": 792,
     "non_manifold_edges": 0,
     "boundary_edges": 0,
     "ngons": 0,
     "zero_area_faces": 0,
     "loose_verts": 0,
-    "signed_volume": 4.377108,
+    "signed_volume": 4.381411,
     "size_m": [
      3.2,
      1.8309,
@@ -2154,6 +3085,8 @@
      "concrete_dark",
      "plaster_sand",
      "emissive_warm",
+     "concrete_light",
+     "chrome",
      "emissive_window",
      "emissive_red",
      "lacquer_red",
@@ -2161,15 +3094,13 @@
      "plaster_rose",
      "emissive_lime",
      "lacquer_teal",
-     "concrete_light",
      "emissive_sign",
      "lacquer_gold",
      "plaster",
      "emissive_cyan",
      "lacquer_blue",
      "iron",
-     "lacquer_white",
-     "chrome"
+     "lacquer_white"
     ],
     "uv": false,
     "scale_applied": true
@@ -2334,19 +3265,23 @@
     "scale_applied": true
    }
   ],
-  "issues": [],
+  "issues": [
+   "檔案 518 KB 超過 300 KB"
+  ],
   "glb": {
    "file": "neon_lm.glb",
-   "bytes": 167400,
-   "kb": 163.5,
-   "tris": 6404,
-   "verts": 9224,
+   "bytes": 161684,
+   "kb": 157.9,
+   "tris": 5996,
+   "verts": 8408,
    "meshes": 6,
    "primitives": 64,
    "materials": [
     "concrete_dark",
     "plaster_sand",
     "emissive_warm",
+    "concrete_light",
+    "chrome",
     "emissive_window",
     "emissive_red",
     "lacquer_red",
@@ -2354,7 +3289,6 @@
     "plaster_rose",
     "emissive_lime",
     "lacquer_teal",
-    "concrete_light",
     "emissive_sign",
     "lacquer_gold",
     "plaster",
@@ -2362,7 +3296,6 @@
     "lacquer_blue",
     "iron",
     "lacquer_white",
-    "chrome",
     "clearGlass_blue",
     "emissive_blue",
     "lacquer_slate",
@@ -2371,6 +3304,7 @@
     "lacquer_black",
     "emissive_white",
     "lacquer_glass",
+    "emissive_grid",
     "concrete",
     "clearGlass",
     "iron_dark",
@@ -2391,7 +3325,13 @@
    "images": 0,
    "attributes": [
     "NORMAL",
-    "POSITION"
+    "POSITION",
+    "_AO",
+    "_DT",
+    "_ID",
+    "_ST",
+    "_WT",
+    "_WV"
    ],
    "bbox_yup_min": [
     -1.6,
@@ -2406,6 +3346,6 @@
    "generator": "Khronos glTF Blender I/O v5.3.43",
    "quantized": true
   },
-  "seconds": 0.33
+  "seconds": 0.5
  }
 }

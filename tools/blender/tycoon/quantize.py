@@ -1,14 +1,16 @@
-"""餘溫大富翁 · GLB 量化（改寫自 tools/blender/space/quantize.py；還原在 os/tycoon-3d.js 的 dequant）。
+"""餘溫大富翁 · GLB 量化與合併（改寫自 tools/blender/space/quantize.py；網頁端在 os/tycoon-3d.js 的 readGLB() 直接讀）。
 建模腳本 build.py 跑完之後的最後一步；不需要 bpy，只要 numpy。
 
-把 assets/models/tycoon/*.glb 的頂點資料壓小（檔案約剩一半）：
-  POSITION  float32×3 → int16×3（每個 primitive 自己的中心與半範圍；一座 3.6 格寬的地標精度約 0.06 公釐等級）
-  NORMAL    float32×3 → int8×3
-  TEXCOORD  這組模型的材質全部是純色（網頁端用顏色＋粗糙度＋金屬度），UV 一律不存；只有 canvas_* 材質例外（保留 uint16）
-  索引能用 uint16 就用 uint16。
-還原用的中心與範圍寫在節點的 extras.wq = { p: [[cx,cy,cz,sx,sy,sz]…], t: [[u0,v0,su,sv] | 0…] }（依 primitive 順序）。
-注意：這不是標準的 KHR_mesh_quantization 佈局（還原參數在 extras，不在節點變換上），給別的檢視器看會是壓扁的單位方塊，
-所以這裡不宣告那個擴充；網頁端一定要經過 os/tycoon-3d.js 的 dequant()。
+第二輪起的格式（extras.wq = 2）：每個模型（node）的所有 primitive 合併成「一個」primitive——
+  POSITION  int16×3（整個模型一組中心與半範圍；一座 4 格寬的地標精度約 0.06 公釐等級）
+  NORMAL    int8×3
+  _X        uint8×4：x＝烘好的環境遮蔽、y＝組裝順序/3、z＝擺動權重、w＝擺動種類×64＋細節×32＋亂數（0–31）
+  _M        uint8：這個頂點用第幾個材質（材質名稱表在 node 的 extras.mats）
+  索引      uint16（超過 65535 個頂點才用 uint32）
+  UV 一律不存（這組模型全部是純色材質）。
+原本一個材質一個 primitive，光是 JSON 就佔檔案的四分之一，GLTFLoader 也要多建很多物件；合併後 JSON 小很多、解析也快。
+還原參數寫在 node 的 extras.wq = [cx,cy,cz,sx,sy,sz]。這不是標準的 KHR_mesh_quantization 佈局，
+給別的檢視器看會是壓扁的單位方塊，所以不宣告那個擴充；網頁端一定要經過 os/tycoon-3d.js 的 readGLB()。
 
 用法：python3 tools/blender/tycoon/quantize.py [檔名…]      # 不給＝全部；已經量化過的檔案會跳過
       python3 tools/blender/tycoon/quantize.py --check     # 只列出大小
@@ -85,44 +87,47 @@ def quantize(path):
     mats = js.get('materials', [])
     mesh_q = []
     for mesh in js.get('meshes', []):
-        qp, qt = [], []
+        Ps, Ns, Xs, Ms, Is, names, base = [], [], [], [], [], [], 0
         for pr in mesh.get('primitives', []):
             at = pr['attributes']
             name = mats[pr['material']]['name'] if pr.get('material') is not None else ''
+            if name not in names:
+                names.append(name)
             P = arr(at['POSITION']).astype(np.float64)
-            mn, mx = P.min(0), P.max(0)
-            c, s = (mn + mx) / 2, np.maximum((mx - mn) / 2, 1e-9)
-            q = np.clip(np.round((P - c) / s * 32767), -32767, 32767).astype(np.int16)
-            new = {'POSITION': add(q, 5122, 'VEC3', True, 34962, q.min(0).tolist(), q.max(0).tolist())}
-            qp.append([round(float(x), 6) for x in list(c) + list(s)])
-            if 'NORMAL' in at:
-                N = arr(at['NORMAL']).astype(np.float64)
-                N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
-                new['NORMAL'] = add(np.clip(np.round(N * 127), -127, 127).astype(np.int8), 5120, 'VEC3', True, 34962)
-            t = 0
-            if 'TEXCOORD_0' in at and name.startswith('canvas'):
-                U = arr(at['TEXCOORD_0']).astype(np.float64)
-                u0, u1 = U.min(0), U.max(0)
-                su = np.maximum(u1 - u0, 1e-9)
-                new['TEXCOORD_0'] = add(np.clip(np.round((U - u0) / su * 65535), 0, 65535).astype(np.uint16), 5123, 'VEC2', True, 34962)
-                t = [round(float(x), 6) for x in list(u0) + list(su)]
-            qt.append(t)
-            for k in at:
-                if k not in ('POSITION', 'NORMAL', 'TEXCOORD_0'):
-                    a0 = acc[at[k]]
-                    new[k] = add(arr(at[k]), a0['componentType'], a0['type'], bool(a0.get('normalized')), 34962)
-            pr['attributes'] = new
-            if pr.get('indices') is not None:
-                I = arr(pr['indices']).astype(np.uint32).reshape(-1)
-                small = I.max(initial=0) < 65535
-                pr['indices'] = add(I.astype(np.uint16) if small else I, 5123 if small else 5125, 'SCALAR', False, 34963)
-        mesh_q.append({'p': qp, 't': qt})
+            cnt = P.shape[0]
+            N = arr(at['NORMAL']).astype(np.float64) if 'NORMAL' in at else np.tile([0.0, 1.0, 0.0], (cnt, 1))
+            # build.py 寫的每頂點標記（_AO 遮蔽、_ST 組裝順序、_WV 擺動權重、_WT 擺動種類、_DT 細節、_ID 亂數）打包成 _X
+            one = lambda k, d: arr(at[k]).astype(np.float64).reshape(-1) if k in at else np.full(cnt, d, np.float64)
+            ao, st, wv, wt, dt, rid = one('_AO', 1), one('_ST', 1), one('_WV', 0), one('_WT', 0), one('_DT', 0), one('_ID', 0)
+            X = np.zeros((cnt, 4), np.uint8)
+            X[:, 0] = np.clip(np.round(ao * 255), 0, 255)
+            X[:, 1] = np.clip(np.round(np.clip(st, 0, 3) / 3 * 255), 0, 255)
+            X[:, 2] = np.clip(np.round(np.clip(wv, 0, 1) * 255), 0, 255)
+            X[:, 3] = np.clip(np.round(wt), 0, 3).astype(np.uint8) * 64 + (np.round(dt) > 0).astype(np.uint8) * 32 + np.clip(np.round(rid), 0, 31).astype(np.uint8)
+            I = arr(pr['indices']).astype(np.uint32).reshape(-1) if pr.get('indices') is not None else np.arange(cnt, dtype=np.uint32)
+            Ps.append(P); Ns.append(N); Xs.append(X); Ms.append(np.full(cnt, names.index(name), np.uint8)); Is.append(I + base)
+            base += cnt
+        P, N, X, M, I = np.concatenate(Ps), np.concatenate(Ns), np.concatenate(Xs), np.concatenate(Ms), np.concatenate(Is)
+        mn, mx = P.min(0), P.max(0)
+        c, s = (mn + mx) / 2, np.maximum((mx - mn) / 2, 1e-9)
+        q = np.clip(np.round((P - c) / s * 32767), -32767, 32767).astype(np.int16)
+        N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
+        attrs = {'POSITION': add(q, 5122, 'VEC3', True, 34962, q.min(0).tolist(), q.max(0).tolist()),
+                 'NORMAL': add(np.clip(np.round(N * 127), -127, 127).astype(np.int8), 5120, 'VEC3', True, 34962),
+                 '_X': add(X, 5121, 'VEC4', True, 34962), '_M': add(M, 5121, 'SCALAR', False, 34962)}
+        small = I.max(initial=0) < 65535
+        prim = {'attributes': attrs, 'indices': add(I.astype(np.uint16) if small else I, 5123 if small else 5125, 'SCALAR', False, 34963),
+                'material': mesh['primitives'][0].get('material', 0) if mesh.get('primitives') else 0}
+        mesh['primitives'] = [prim]
+        mesh_q.append({'wq': [round(float(x), 6) for x in list(c) + list(s)], 'mats': names})
     for nd in js.get('nodes', []):
         if nd.get('mesh') is not None:
-            nd.setdefault('extras', {})['wq'] = mesh_q[nd['mesh']]
+            nd.setdefault('extras', {}).update(mesh_q[nd['mesh']])
+    # 材質只留名字（網頁端依名字查顏色、粗糙度、發光種類），PBR 參數不需要
+    js['materials'] = [{'name': m.get('name', '')} for m in mats]
     js['accessors'], js['bufferViews'] = nacc, nviews
     js['buffers'] = [{'byteLength': len(nbin)}]
-    js.setdefault('extras', {})['wq'] = 1
+    js.setdefault('extras', {})['wq'] = 2
     return write_glb(path, js, nbin)
 
 
