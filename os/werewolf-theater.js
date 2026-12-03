@@ -53,6 +53,7 @@ const SW = 0.34, SH = 0.586;                                       // 立牌（�
 const CW = 0.15, CH = 0.243;                                       // 桌上身份牌的寬與高（600×972 的比例）
 const yawMix = (a, b, t) => { let d = (b - a) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return a + d * t; };
 const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const outBack = (k) => { const c = 1.25; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, Math.max(0, ms || 0)));
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -420,10 +421,20 @@ function mount(host, opts) {
     return m;
   };
 
+  // 地板的環境反射：材質沒有自己的 envMap 時，three.js 會忽略材質的 envMapIntensity、一律用場景的強度，
+  // 鏡面地板就整片反成藍白色（低角度看過去最明顯）。把場景的環境貼圖直接指定給地板，引擎原本調低的強度才會生效；
+  // 沒有倒影的畫質再壓低一半
+  function tameFloor() {
+    const m = R.floor && R.floor.material;
+    if (!m || !sc.environment) return;
+    if (m.envMap !== sc.environment) { m.envMap = sc.environment; m.needsUpdate = true; }
+    if (!Q.reflect && !m.userData.wwTamed) { m.envMapIntensity *= 0.5; m.userData.wwTamed = true; }
+  }
   function buildRoom() {
     // 黑石地板（高、中畫質有柔和的倒影；低畫質是高拋光＋環境反射）
     const floor = FX.mirrorFloor(16, { shape: 'circle', color: '#16131a', strength: 0.24, blur: 0.6, polish: 0.78, repeat: [3, 3] });
     floor.userData.noPick = true; sc.add(floor); R.floor = floor;
+    tameFloor();
     // 環境：暗的石廳、後方窗光、上方暖光（金屬才有東西可反射）
     W3D.env.define('ww-theater', (h) => {
       h.dome('#0e0c16', '#100d16', '#050407');
@@ -596,8 +607,8 @@ function mount(host, opts) {
   function buildCandelabras(root) {
     const flames = []; root.traverse((o) => { if (/^SOCKET_flame_/.test(o.name)) flames.push(o.getWorldPosition(new T.Vector3())); });
     R.cbFlames = flames;
-    R.candelabras = instancedModel(root, 2, { name: 'ww:candelabra', color: false });
-    R.candelabras.forEach((m) => sc.add(m));
+    R.candelabras = instancedModel(root, 4, { name: 'ww:candelabra', color: false });     // 第 3、4 座只在開場的門口出現
+    R.candelabras.forEach((m) => { m.count = 2; sc.add(m); });
   }
 
   function buildCurtains(root) {
@@ -625,8 +636,8 @@ function mount(host, opts) {
     // 每個座位一支矮蠟燭（燭台＋蠟）
     R.waxes = instanced(G.lathe([[0, 0], [0.026, 0], [0.026, 0.1], [0.022, 0.106], [0.008, 0.1], [0, 0.098]], 16), M.wax({ color: '#ece0c4' }), N, { cast: false });
     R.dishes = instanced(G.lathe([[0, 0], [0.05, 0], [0.056, 0.008], [0.05, 0.012], [0.03, 0.01], [0.03, 0.02], [0, 0.02]], 20), brassM({ polish: 0.7 }), N, { cast: false });
-    // 燭火（座位 n 支＋兩座燭台各 5 支）
-    const NF = N + 10;
+    // 燭火（座位 n 支＋兩座燭台各 5 支＋開場門口兩座各 5 支）
+    const NF = N + 20;
     const flameGeo = G.lathe([[0, 0], [0.0075, 0.006], [0.0105, 0.018], [0.008, 0.034], [0.0035, 0.052], [0, 0.066]], 12, { smooth: 14 });
     const fl = new Float32Array(NF * 2); for (let i = 0; i < NF; i++) { fl[i * 2] = i * 2.7 + 0.4; fl[i * 2 + 1] = 1; }
     const flAttr = new T.InstancedBufferAttribute(fl, 2); flAttr.setUsage(DYN); flameGeo.setAttribute('aFl', flAttr);
@@ -653,7 +664,7 @@ function mount(host, opts) {
     flameMat.userData.w3dKeep = true;
     R.flames = instanced(flameGeo, flameMat, NF, { receive: false }); R.flames.userData.noReflect = false; R.flAttr = flAttr; R.NF = NF;
     // 光暈：面向鏡頭的柔光點（每支燭火一個，燭台再加一個大的）
-    const NH = NF + 2;
+    const NH = NF + 4;
     const haloGeo = new T.PlaneGeometry(1, 1);
     const ha = new Float32Array(NH * 3); for (let i = 0; i < NH; i++) ha.set([0.26, 1, i * 1.7], i * 3);
     const haAttr = new T.InstancedBufferAttribute(ha, 3); haAttr.setUsage(DYN); haloGeo.setAttribute('aHalo', haAttr);
@@ -719,7 +730,7 @@ function mount(host, opts) {
     const key = W3D.light.key({ color: '#a4b8ff', intensity: 1.6, pos: [-2.2, 8.5, -9.5], target: [0, 0, 0.6], area: 6.2, far: 30, shadowSize: 2048, bias: -0.0005, normalBias: 0.035, soft: 4 });
     sc.add(key, key.target);
     const tableLight = W3D.light.point({ color: '#ffb36a', intensity: 5, distance: 7, pos: [0, 1.55, 0.1] }); sc.add(tableLight);
-    const fill = W3D.light.point({ color: '#ffcf9a', intensity: 0, distance: 9, pos: [0, 3.2, 3.6] }); sc.add(fill);     // 開場時的「場燈」
+    const fill = W3D.light.point({ color: '#ffc48a', intensity: 0, distance: 9, pos: [0, 3.9, 2.6] }); sc.add(fill);     // 開場時的「場燈」
     const cbLights = [];
     const nCb = tier === 'high' ? 2 : tier === 'mid' ? 1 : 0;
     for (let i = 0; i < nCb; i++) { const l = W3D.light.point({ color: '#ffad5c', intensity: 4, distance: 5.5, pos: [0, 1.7, 0] }); sc.add(l); cbLights.push(l); }
@@ -801,14 +812,15 @@ function mount(host, opts) {
         R.halos.setMatrixAt(n + k * 5 + j, tmpM.makeTranslation(tmpP.x, tmpP.y + 0.06, tmpP.z));
         tmpQ.setFromAxisAngle(UP, k ? -0.6 : 0.6);
       });
-      R.halos.setMatrixAt(n + 10 + k, tmpM.makeTranslation(p.x, 1.62, p.z));
+      R.halos.setMatrixAt(R.NF + k, tmpM.makeTranslation(p.x, 1.62, p.z));
       if (R.L && R.L.cbLights[k]) R.L.cbLights[k].position.set(p.x, 1.72, p.z);
     });
     const ha = R.haAttr.array;
     for (let i = 0; i < n; i++) { ha[i * 3] = 0.24; }
     for (let i = n; i < n + 10; i++) ha[i * 3] = 0.3;
-    ha[(n + 10) * 3] = 0.8; ha[(n + 11) * 3] = 0.8;
+    ha[R.NF * 3] = 0.8; ha[(R.NF + 1) * 3] = 0.8;
     R.haAttr.needsUpdate = true;
+    doorProps(null);
     // 布幕：掛在兩側窗與窗之間的柱子前（後殿第 1／2 間、第 4／5 間的交界），把鐘和兩扇窗框成一個舞台；
     // 右邊那一幅轉 180°（絲絨是雙面材質）看起來就像左右對稱
     R.curtainAt.forEach((p, k) => {
@@ -825,7 +837,8 @@ function mount(host, opts) {
 
   /* ───────── 鏡頭 ───────── */
   const fitCam = new T.PerspectiveCamera(34, 1, 0.1, 80), pv = new T.Vector3();
-  let poses = {}, layoutDirty = true, idleAt = 0, userCam = false, followSeat = null, camTween = null;
+  let poses = {}, layoutDirty = true, idleAt = 0, userCam = false, followSeat = null, camTween = null, layoutN = 0;
+  const camLast = [NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN];
   function safeRect() {
     const W = Math.max(1, host.clientWidth), H = Math.max(1, host.clientHeight);
     const topInset = Math.min(60, H * 0.1) + 4;
@@ -927,7 +940,7 @@ function mount(host, opts) {
   function onResize() { if (!built) return; computePoses(); goCam(0); layoutDirty = true; }
   const offResize = S.on('resize', onResize);
   // 畫質切換時引擎會換掉材質：新的黃銅一樣關掉各向異性
-  const offQuality = S.on('quality', () => { sc.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(noAniso); }); });
+  const offQuality = S.on('quality', () => { sc.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(noAniso); }); tameFloor(); });
 
   /* ───────── 白天／夜晚 ───────── */
   const PH = {
@@ -939,11 +952,12 @@ function mount(host, opts) {
   function applyPhase() {
     if (!R.L) return;
     const a = PH.night, b = PH.day, k = blend.day, h = blend.house, L = R.L;
-    S.exposure = lerp(a.exposure, b.exposure, k) + h * 0.06;
-    sc.environmentIntensity = lerp(a.env, b.env, k) + h * 0.25;
-    L.hemi.intensity = lerp(a.hemi, b.hemi, k) + h * 0.35; L.hemi.color.copy(a.hemiSky).lerp(b.hemiSky, k); L.hemi.groundColor.copy(a.hemiGround).lerp(b.hemiGround, k);
-    L.key.intensity = lerp(a.key, b.key, k) * (tier === 'low' ? 0.3 : 1);       // 低畫質沒有陰影：牆擋不住月光，主光要弱很多 L.key.color.copy(a.keyC).lerp(b.keyC, k);
-    L.fill.intensity = h * 26;
+    S.exposure = lerp(a.exposure, b.exposure, k) + h * 0.04;
+    sc.environmentIntensity = lerp(a.env, b.env, k) + h * 0.1;
+    L.hemi.intensity = lerp(a.hemi, b.hemi, k) + h * 0.26; L.hemi.color.copy(a.hemiSky).lerp(b.hemiSky, k); L.hemi.groundColor.copy(a.hemiGround).lerp(b.hemiGround, k);
+    L.key.intensity = lerp(a.key, b.key, k) * (tier === 'low' ? 0.22 : 1);       // 低畫質沒有陰影：牆擋不住月光，主光要弱很多
+    L.key.color.copy(a.keyC).lerp(b.keyC, k);
+    L.fill.intensity = h * (tier === 'low' ? 9 : 17);
     const alive = seats.length ? seats.reduce((m, s) => m + (1 - s.st.deadK) * s.st.appear, 0) / seats.length : 1;
     L.tableLight.intensity = lerp(a.table, b.table, k) * (0.45 + 0.55 * alive);
     L.cbLights.forEach((l) => { l.intensity = lerp(a.cb, b.cb, k); });
@@ -984,6 +998,7 @@ function mount(host, opts) {
   function update(dt, t) {
     if (!built || dead) return;
     tAcc += dt;
+    if (R.floor && sc.environment && R.floor.material.envMap !== sc.environment) tameFloor();
     const nowMs = performance.now();
     S.fps = nowMs < fpsUntil || live.size ? 0 : 30;
     // 鏡頭：使用者轉完一段時間後自己回到原位
@@ -1004,8 +1019,10 @@ function mount(host, opts) {
     let spotBest = null, spotK = 0;
     seats.forEach((s, i) => {
       const st = s.st;
-      st.deadK = sm(st.deadK, st.alive ? 0 : 1, dt, 2.6);
+      const dk0 = st.deadK, ap0 = st.appear;
+      st.deadK = sm(st.deadK, st.alive ? 0 : 1, dt, 2.6); if (Math.abs(st.deadK - (st.alive ? 0 : 1)) < 0.002) st.deadK = st.alive ? 0 : 1;
       st.appear = sm(st.appear, st.appearT, dt, 7); if (Math.abs(st.appear - st.appearT) < 0.002) st.appear = st.appearT;
+      if (st.deadK !== dk0 || st.appear !== ap0) layoutDirty = true;
       st.lit = sm(st.lit, st.litT, dt, 6);
       ['speak', 'think', 'sel', 'pick', 'target', 'awake', 'aim', 'cand', 'pk', 'dim'].forEach((k) => { st[k] = sm(st[k], st[k + 'T'], dt, 6); });
       st.flash = Math.max(0, st.flash - dt * 1.4); st.glow = Math.max(0, st.glow - dt * 0.9);
@@ -1067,8 +1084,12 @@ function mount(host, opts) {
     applyPhaseLights(t);
     updateCards(dt, t); updateTokens(dt, t); updateBadge(dt, t);
     live.forEach((fx) => { if (fx.update(dt, t) === false) { live.delete(fx); if (fx.done) fx.done(); } });
-    if (layoutDirty && opts.onLayout) { layoutDirty = false; screenCache = null; try { opts.onLayout(); } catch (e) { /* 略過 */ } }
-    else if (layoutDirty) layoutDirty = false;
+    // 鏡頭動了就重新對位名牌：W3D 鏡頭的 change 事件拿 NaN 當初始值、比較永遠不成立，所以這裡每幀自己比對
+    const cp = cam.position, cq = cam.quaternion, cl = camLast;
+    if (!(Math.abs(cp.x - cl[0]) + Math.abs(cp.y - cl[1]) + Math.abs(cp.z - cl[2]) + Math.abs(cq.x - cl[3]) + Math.abs(cq.y - cl[4]) + Math.abs(cq.z - cl[5]) + Math.abs(cq.w - cl[6]) + Math.abs(cam.fov - cl[7]) < 1e-5)) {
+      cl[0] = cp.x; cl[1] = cp.y; cl[2] = cp.z; cl[3] = cq.x; cl[4] = cq.y; cl[5] = cq.z; cl[6] = cq.w; cl[7] = cam.fov; layoutDirty = true;
+    }
+    if (layoutDirty) { layoutDirty = false; screenCache = null; layoutN++; if (opts.onLayout) try { opts.onLayout(); } catch (e) { /* 略過 */ } }
     slowCheck(dt);
   }
   function applyPhaseLights(t) {
@@ -1467,29 +1488,105 @@ function mount(host, opts) {
   /* ───────── 開場發牌（企劃 4.1）───────── */
   let dealing = null, ownCard = null;
   async function waitBuilt(ms) { const t0 = performance.now(); while (!built && !dead && performance.now() - t0 < (ms || 15000)) await sleep(60); return built && !dead; }
-  function entrancePose() { const p = poses.theater; return { pos: new T.Vector3(0, 1.75, p.pos.z + 4.2), look: new T.Vector3(0, 1.6, p.pos.z - 2), fov: 40 }; }
+  // 劇場正門：在預設鏡頭後方 1.6 公尺；尖拱門洞（半寬、直邊高、拱再往上的高度）
+  const DOOR = { hw: 0.86, hh: 2.05, rise: 1.45 };
+  const doorZ = () => poses.theater.pos.z + 1.6;
+  function entrancePose() { const z = doorZ(); return { pos: new T.Vector3(0, 1.62, z + 6.4), look: new T.Vector3(0, 1.85, z), fov: 44 }; }
+  // 尖拱輪廓：寬 w、直邊高 h、拱頂再高 r（兩段二次曲線在拱頂交會）
+  function archTo(p, w, h, r, y0) { p.moveTo(-w, y0); p.lineTo(-w, h); p.quadraticCurveTo(-w, h + r * 0.74, 0, h + r); p.quadraticCurveTo(w, h + r * 0.74, w, h); p.lineTo(w, y0); p.lineTo(-w, y0); return p; }
   function buildDoors() {
-    const p = poses.theater, z = p.pos.z + 1.6, g = new T.Group(); g.name = 'ww:doors';
-    // 門框牆（中間是尖拱門洞）
-    const wall = new T.Shape(); wall.moveTo(-7, 0); wall.lineTo(7, 0); wall.lineTo(7, 7); wall.lineTo(-7, 7); wall.lineTo(-7, 0);
-    const hole = new T.Path(); const hw = 1.3, hh = 3.1;
-    hole.moveTo(-hw, 0.001); hole.lineTo(-hw, hh); hole.quadraticCurveTo(-hw, hh + 1.1, 0, hh + 1.5); hole.quadraticCurveTo(hw, hh + 1.1, hw, hh); hole.lineTo(hw, 0.001); hole.lineTo(-hw, 0.001);
-    wall.holes.push(hole);
-    const wg = new T.ExtrudeGeometry(wall, { depth: 0.5, bevelEnabled: false, curveSegments: 12 }); wg.translate(0, 0, -0.25);
-    const wm = new T.Mesh(wg, matFor('concrete_stone')); wm.position.z = z; wm.receiveShadow = true; g.add(wm);
-    const leaf = G.roundedBox(hw, hh + 1.2, 0.1, 0.02, 2);
-    const wood = matFor('darkWood'), brass = matFor('brass');
+    const z = doorZ(), g = new T.Group(); g.name = 'ww:doors';
+    const { hw, hh, rise } = DOOR, y0 = 0.025, gap = 0.006;
+    // 門框牆＋兩圈往外凸的拱形線腳（同一個材質，合成一次繪製）
+    const wall = new T.Shape(); wall.moveTo(-7, 0); wall.lineTo(7, 0); wall.lineTo(7, 7.5); wall.lineTo(-7, 7.5); wall.lineTo(-7, 0);
+    wall.holes.push(archTo(new T.Path(), hw, hh, rise, 0.001));
+    const wg = new T.ExtrudeGeometry(wall, { depth: 0.5, bevelEnabled: false, curveSegments: 14 }); wg.translate(0, 0, -0.25);
+    const ring = (w0, r0, w1, r1, d) => {
+      const sh = archTo(new T.Shape(), w1, hh, r1, 0); sh.holes.push(archTo(new T.Path(), w0, hh, r0, 0.001));
+      const eg = new T.ExtrudeGeometry(sh, { depth: d, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.014, bevelSegments: 1, curveSegments: 14 }); eg.translate(0, 0, 0.25); return eg;
+    };
+    const wm = new T.Mesh(mergeSafe([wg, ring(hw, rise, hw + 0.13, rise + 0.12, 0.07), ring(hw + 0.13, rise + 0.12, hw + 0.3, rise + 0.27, 0.03)]), matFor('concrete_stone'));
+    wm.position.z = z; wm.receiveShadow = true; g.add(wm);
+    // 門扇：各是半個尖拱，嵌在門洞裡；兩道鐵條、靠中縫一個黃銅門環
+    const wood = matFor('darkWood'), iron = matFor('iron_candelabra'), brass = matFor('brass');
     g.userData.leaves = [-1, 1].map((sg) => {
-      const pivot = new T.Group(); pivot.position.set(sg * hw, 0, z + 0.2);
-      const l = new T.Mesh(leaf, wood); l.position.set(-sg * hw / 2, (hh + 1.2) / 2, 0); l.castShadow = true; pivot.add(l);
-      const ring = new T.Mesh(G.ring(0.09, 0.012), brass); ring.position.set(-sg * (hw - 0.22), 1.25, 0.07); pivot.add(ring);
+      const sh = new T.Shape(), w = hw - gap;
+      sh.moveTo(0, y0); sh.lineTo(-sg * w, y0); sh.lineTo(-sg * w, hh + rise - 0.012); sh.quadraticCurveTo(0, hh + rise * 0.74, 0, hh); sh.lineTo(0, y0);
+      const lg = new T.ExtrudeGeometry(sh, { depth: 0.08, bevelEnabled: false, curveSegments: 12 });
+      const pivot = new T.Group(); pivot.position.set(sg * hw, 0, z + 0.1);
+      const l = new T.Mesh(lg, wood); l.castShadow = true; l.receiveShadow = true; pivot.add(l);
+      const straps = [0.62, 1.86].map((y) => { const b = new T.BoxGeometry(w * 0.94, 0.075, 0.016); b.translate(-sg * w * 0.5, y, 0.088); return b; });
+      const st = new T.Mesh(mergeSafe(straps), iron); pivot.add(st);
+      const knock = new T.Mesh(G.ring(0.085, 0.011), brass); knock.position.set(-sg * (w - 0.16), 1.22, 0.1); pivot.add(knock);
       g.add(pivot); return { pivot, sg };
     });
-    const glow = sprite(dotTex(), col('#ffcf8a'), 2.2, new T.Vector3(0, 1.7, z - 0.4)); glow.material.opacity = 0.5; g.userData.glow = glow;
+    // 門後的暖光：關著時從門縫透出來（整片暖色板，只有縫隙看得到），開門後換成一團柔光
+    const seam = new T.Mesh(new T.PlaneGeometry(hw * 2, hh + rise), new T.MeshBasicMaterial({ color: col('#ffb468'), transparent: true, toneMapped: false }));
+    seam.position.set(0, (hh + rise) / 2, z + 0.05); seam.userData.noReflect = true; seam.material.userData.w3dKeep = true; g.add(seam); g.userData.seam = seam;
+    const glow = sprite(dotTex(), col('#ffcf8a'), 3.4, new T.Vector3(0, 1.6, z - 0.6)); g.userData.glow = glow;
+    // 地上的光：門縫底下一條，開門後拉長成一片
+    const spill = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: dotTex(), color: col('#ffb26a'), transparent: true, opacity: 0.55, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }));
+    spill.rotation.x = -PI / 2; spill.position.set(0, 0.012, z + 0.42); spill.scale.set(hw * 2.4, 0.5, 1); spill.userData.noReflect = true; spill.material.userData.w3dKeep = true; spill.renderOrder = 4;
+    g.add(spill); g.userData.spill = spill;
     sc.add(g); R.doors = g;
+    // 門前的燭光（借用特效用的點光）
+    const L = R.L; L.fxl.position.set(0, 2.05, z + 2.5); L.fxl.color.set('#ffb070'); L.fxl.distance = 10; L.fxl.intensity = 6.5;
+    doorProps(z);
     return g;
   }
-  function dropDoors() { if (R.doors) { killObj(R.doors.userData.glow); killObj(R.doors); R.doors = null; } }
+  // 門口兩側的落地燭台：共用桌邊燭台的實例、燭火與光暈（z 為 null 時藏起來）
+  const ZERO_M = new T.Matrix4().makeScale(0, 0, 0);
+  function doorProps(z) {
+    if (!R.candelabras || !R.cbFlames || !R.haAttr) return;
+    const on = z != null, base = n + 10, ha = R.haAttr.array, q = new T.Quaternion(), p = new T.Vector3(), f2 = new T.Vector3(), m4 = new T.Matrix4(), s3 = new T.Vector3(1.7, 1.7, 1.7);
+    R.candelabras.forEach((m) => { m.count = on ? 4 : 2; });
+    [-1, 1].forEach((sg, k) => {
+      p.set(sg * (DOOR.hw + 0.66), 0, (z || 0) + 0.8);
+      q.setFromAxisAngle(UP, sg * 0.5);
+      if (on) R.candelabras.forEach((m) => m.setMatrixAt(2 + k, m4.compose(p, q, ONE)));
+      R.cbFlames.forEach((f, j) => {
+        const i = base + k * 5 + j;
+        if (on) { f2.copy(f).applyQuaternion(q).add(p); R.flames.setMatrixAt(i, m4.compose(f2, new T.Quaternion(), s3)); R.halos.setMatrixAt(i, m4.makeTranslation(f2.x, f2.y + 0.06, f2.z)); }
+        else { R.flames.setMatrixAt(i, ZERO_M); R.halos.setMatrixAt(i, ZERO_M); }
+        ha[i * 3] = on ? 0.3 : 0;
+      });
+      R.halos.setMatrixAt(R.NF + 2 + k, on ? m4.makeTranslation(p.x, 1.62, p.z) : ZERO_M);
+      ha[(R.NF + 2 + k) * 3] = on ? 0.8 : 0;
+    });
+    R.candelabras.forEach((m) => { m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); });
+    R.flames.instanceMatrix.needsUpdate = true; R.halos.instanceMatrix.needsUpdate = true; R.haAttr.needsUpdate = true;
+  }
+  function dropDoors() {
+    if (!R.doors) return;
+    killObj(R.doors.userData.glow); killObj(R.doors); R.doors = null;
+    doorProps(null);
+    if (R.L) { R.L.fxl.intensity = 0; R.L.fxl.distance = 4.5; }
+  }
+  // 開場用的一段動畫：按「跳過」就直接跳到結尾
+  function dealRun(ms, f) {
+    return new Promise((res) => {
+      const fx = { t: 0, update(dt) { this.t += dt * 1000; const k = dealing && dealing.skip ? 1 : Math.min(1, this.t / ms); f(k); return k < 1; }, done() { res(true); } };
+      if (reduced() || !ms) { f(1); res(true); return; }
+      live.add(fx); busy(ms + 300);
+    });
+  }
+  // 從門外一路推進到桌邊：三次貝茲曲線（先平平地穿過門洞，進門以後才升高、拉到預設的劇場鏡頭）
+  function walkIn(ms) {
+    const a = entrancePose(), b = poses.theater, z = doorZ();
+    const P0 = a.pos, P1 = new T.Vector3(0, 1.66, z + 2.2), P2 = new T.Vector3(0, 1.75, z - 2.4), P3 = b.pos;
+    const L0 = a.look, L1 = new T.Vector3(0, 1.45, z - 4.2), L2 = b.look;
+    const pos = new T.Vector3(), look = new T.Vector3(), glow = R.doors && R.doors.userData.glow, spill = R.doors && R.doors.userData.spill;
+    const pose = { pos: [0, 0, 0], look: [0, 0, 0], fov: a.fov };
+    return dealRun(ms, (k) => {
+      const t = ease(k), u = 1 - t;
+      pos.set(0, 0, 0).addScaledVector(P0, u * u * u).addScaledVector(P1, 3 * u * u * t).addScaledVector(P2, 3 * u * t * t).addScaledVector(P3, t * t * t);
+      look.set(0, 0, 0).addScaledVector(L0, u * u).addScaledVector(L1, 2 * u * t).addScaledVector(L2, t * t);
+      pose.pos = pos.toArray(); pose.look = look.toArray(); pose.fov = lerp(a.fov, b.fov, t);
+      rig.jump(pose);
+      if (glow) glow.material.opacity = 0.9 * (1 - smooth(0.12, 0.42, k));
+      if (spill) spill.material.opacity = 0.5 * (1 - smooth(0.3, 0.6, k));
+    });
+  }
   function placeCards(show) {
     R.cardState.forEach((cs) => { cs.pos.copy(cs.s.card); cs.yaw = cs.s.cardYaw; cs.flip = 0; cs.raise = 0; cs.lift = 0; cs.spin = 0; cs.scale = show ? 1 : 0; cs.placed = true; });
   }
@@ -1514,13 +1611,20 @@ function mount(host, opts) {
       buildDoors(); goCam(0, entrancePose());
       await W(650);
       if (R.doors) {
-        const leaves = R.doors.userData.leaves, glow = R.doors.userData.glow;
-        await fxRun(1700 * D.k, (k) => { const e = ease(k); leaves.forEach((l) => { l.pivot.rotation.y = l.sg * e * 1.75; }); glow.material.opacity = 0.5 + e * 0.5; });
+        const { leaves, glow, seam, spill } = R.doors.userData, z = doorZ();
+        await dealRun(1700 * D.k, (k) => {
+          const e = ease(k);
+          leaves.forEach((l) => { l.pivot.rotation.y = -l.sg * e * 1.62; });       // 往裡開
+          seam.material.opacity = 1 - smooth(0, 0.22, k);
+          glow.material.opacity = 0.9 * smooth(0.05, 0.6, k);
+          spill.scale.set(DOOR.hw * (2.4 + e * 0.5), 0.5 + e * 4.2, 1); spill.position.z = z + 0.42 + e * 2.1; spill.material.opacity = 0.55 - e * 0.1;
+        });
+        seam.visible = false;
       }
       await W(500);
-      // 03–06：鏡頭穿過走道來到桌邊
+      // 03–06：鏡頭穿過門洞、來到桌邊
       step('walk');
-      if (!D.skip) await goCam(3000 * D.k, poses.theater);
+      await walkIn(D.skip ? 0 : 3000 * D.k);
       dropDoors();
       // 06–09：角色一個一個入座、座號亮起
       step('seat');
@@ -1718,7 +1822,11 @@ function mount(host, opts) {
     ready, stage: S, trace, W3D,
     get phaseName() { return phase; },
     get cameraMode() { return camMode; },
-    phase(name, ms) { rec('phase', { name }); setPhase(name, ms); if (name === 'night') setHour(clockSt.hT % 24 === 0 ? clockSt.hT : Math.ceil(clockSt.hT / 24) * 24); },
+    phase(name, ms) {
+      if (name !== 'day' && name !== 'night') return;
+      if (name === phase && built) return;                         // 同一個階段重複呼叫（介面常常整個重畫）就不重播漸變
+      rec('phase', { name }); setPhase(name, ms); if (name === 'night') setHour(clockSt.hT % 24 === 0 ? clockSt.hT : Math.ceil(clockSt.hT / 24) * 24);
+    },
     sync, event, voteBegin, voteCast, voteEnd, voteClear, deal, dealSkip, dealEnd, finale,
     timer(frac) { clockSt.timer = frac == null ? null : clamp(+frac || 0, 0, 1); if (frac != null) busy(1200); },
     camera(mode) {
@@ -1742,7 +1850,8 @@ function mount(host, opts) {
     // 測試用：目前場景的摘要（不含任何沒有公開的資料，因為這裡本來就拿不到）
     debug() {
       return {
-        built, phase, camMode, focus: focusId, follow, day: blend.day, house: blend.house, hour: clockSt.hT,
+        built, phase, camMode, focus: focusId, follow, layouts: layoutN, day: +blend.day.toFixed(3), house: +blend.house.toFixed(3), hour: clockSt.hT, timer: clockSt.timer,
+        cam: cam.position.toArray().map((v) => +v.toFixed(3)), fov: +cam.fov.toFixed(2), objects: sc.children.length, dealing: !!dealing, own: !!ownCard,
         seats: seats.map((s) => ({ id: s.id, alive: s.st.alive, flash: +s.st.flash.toFixed(2), glow: +s.st.glow.toFixed(2), target: s.st.targetT, aim: s.st.aimT, awake: s.st.awakeT, pick: s.st.pickT, sel: s.st.selT, speak: s.st.speakT, card: R.cardState ? { role: R.cardState[s.i].role, up: R.cardState[s.i].flip > 0.5 } : null })),
         fx: live.size, tokens: tokens.map((t) => t.kind), badge: R.badgeState && R.badgeState.holder ? R.badgeState.holder.id : null,
         fxLight: R.L ? +R.L.fxl.intensity.toFixed(3) : 0, spot: R.L ? +R.L.spot.intensity.toFixed(2) : 0,
