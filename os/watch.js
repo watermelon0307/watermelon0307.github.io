@@ -36,7 +36,7 @@
   var whoEl = document.getElementById('wtwho');
   var kickEl = document.querySelector('.wt-tt small');
   var avBtn = document.querySelector('.wt-av');
-  var S = { chars: [], ch: null, conv: null, room: null, mock: false, vision: false, voice: true, talk: true, freq: 'normal', look: true, ptalk: false };
+  var S = { chars: [], ch: null, conv: null, room: null, mock: false, vision: false, voice: true, talk: true, freq: 'normal', look: true, ptalk: false, mode: 'wide', dm: true, mood: '' };
 
   function lsGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 略過 */ } }
@@ -45,6 +45,8 @@
   S.freq = { quiet: 'quiet', chatty: 'chatty' }[lsGet('warmth.watch.freq', 'normal')] || 'normal';
   S.look = lsGet('warmth.watch.look', 'on') !== 'off';
   S.ptalk = lsGet('warmth.watch.ptalk', 'off') === 'on';
+  S.dm = lsGet('warmth.watch.dm', 'on') !== 'off';
+  S.mode = lsGet('warmth.watch.mode', 'wide') === 'tall' ? 'tall' : 'wide';
   function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { /* 略過 */ } }
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -77,6 +79,7 @@
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
     ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+    up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
     eye: '<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><path d="M12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/>',
     clock: '<path d="M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16z"/><path d="M12 7.5V12l3 2"/>',
     adj: '<path d="M8 9.5l4-4 4 4M8 14.5l4 4 4-4"/>'
@@ -139,7 +142,7 @@
         src = { kind: 'yt', id: y[1], url: 'https://www.youtube.com/watch?v=' + y[1], start: /^\d+$/.test(st) ? +st : hms(st), thumb: 'https://i.ytimg.com/vi/' + y[1] + '/mqdefault.jpg' };
       } else if (/^https?:\/\/(?:[\w-]+\.)*(?:bilibili\.com|b23\.tv|bili2233\.cn)(?:[\/?#]|$)/i.test(url)) src = parseBili(url, raw);
       else if (/^https?:\/\/\S+\.(mp4|webm|ogg|ogv|mov|m4v|m3u8)(\?\S*)?$/i.test(url)) src = { kind: 'video', src: url, url: url };
-      else src = { kind: 'ext', url: url };
+      else src = { kind: 'ext', url: url, host: (url.match(/^https?:\/\/([^\/?#]+)/i) || [])[1] || '' };
     } else {
       // 只貼了號碼：BV1xx…／av170001
       var b = raw.match(/(?:^|[^0-9A-Za-z])(bv[0-9A-Za-z]{10})(?![0-9A-Za-z])/i) || raw.match(/^(bv[0-9A-Za-z]{10})$/i), a = raw.match(/^av(\d{1,12})$/i);
@@ -280,6 +283,8 @@
       if (src.sub === 'short') return { ok: true, text: 'bilibili 短網址，正在找是哪一部…' };
       return { ok: true, text: 'bilibili 影片' + tail() };
     }
+    if (src.kind === 'ext' && /(?:^|\.)(douyin\.com|iesdouyin\.com|tiktok\.com|kuaishou\.com)/i.test(src.host || ''))
+      return { ok: false, text: (/tiktok/i.test(src.host) ? 'TikTok' : /kuaishou/i.test(src.host) ? '快手' : '抖音') + '不讓站外嵌入播放器，也要登入才看得到，放不進來播。可以在那邊開著看，這裡陪你聊' };
     return { ok: false, text: '這個網站的影片放不進來播，會用陪看模式' };
   }
   function biliEmbed(src, at) {
@@ -372,7 +377,7 @@
   }
 
   // ---------- 準備畫面 ----------
-  var pickedFile = null, pickedSubs = null, autoTitle = '', startSeq = 0;
+  var pickedFile = null, pickedList = [], pickedSubs = null, autoTitle = '', startSeq = 0;
   function setup() {
     stopRoom();
     startSeq++;                                                // 等待中的「開始」作廢
@@ -380,14 +385,20 @@
     if (kickEl) kickEl.textContent = 'WATCH TOGETHER';
     if (whoEl) whoEl.textContent = '和 ' + (S.ch ? S.ch.name : 'TA') + ' 一起看';
     var nm = esc(S.ch ? S.ch.name : 'TA');
-    var h = '<div class="wt-setup"><div class="wt-hero"><h1>Watch it <i>together</i>.</h1><p>貼上連結，或選一部手機裡的影片，和 ' + nm + ' 邊看邊聊。</p></div>';
-    h += '<div class="wt-field"><label for="wturl">LINK · 影片連結</label><div class="wt-inwrap"><input id="wturl" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="貼上連結，或整段分享文字" autocomplete="off">' +
+    var tall = S.mode === 'tall';
+    var h = '<div class="wt-setup"><div class="wt-hero"><h1>Watch it <i>together</i>.</h1><p>' +
+      (tall ? '選幾支手機裡的短影片，和 ' + nm + ' 一支一支往下滑。' : '貼上連結，或選一部手機裡的影片，和 ' + nm + ' 邊看邊聊。') + '</p></div>';
+    h += '<div class="wt-mode" role="radiogroup" aria-label="房型" data-v="' + S.mode + '"><i class="th" aria-hidden="true"></i>' +
+      [['wide', '一部片', '橫式'], ['tall', '短影片', '直式']].map(function (x) {
+        return '<button type="button" role="radio" data-w="mode" data-m="' + x[0] + '" aria-checked="' + (S.mode === x[0]) + '"><b>' + x[1] + '</b><small>' + x[2] + '</small></button>';
+      }).join('') + '</div>';
+    h += '<div class="wt-field"><label for="wturl">LINK · ' + (tall ? '直式影片連結' : '影片連結') + '</label><div class="wt-inwrap"><input id="wturl" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="貼上連結，或整段分享文字" autocomplete="off">' +
       '<button type="button" class="wt-paste" data-w="paste">貼上</button></div><p class="wt-rec" id="wtrec" aria-live="polite" hidden></p></div>';
-    h += '<div class="wt-or">或</div><button type="button" class="wt-file" data-w="file">' + svg(IC.film) + '<span id="wtfilen">選手機裡的影片</span></button><input id="wtfile" type="file" accept="video/*" hidden>';
+    h += '<div class="wt-or">或</div><button type="button" class="wt-file" data-w="file">' + svg(IC.film) + '<span id="wtfilen">' + (tall ? '選手機裡的短影片（可多選）' : '選手機裡的影片') + '</span></button><input id="wtfile" type="file" accept="video/*"' + (tall ? ' multiple' : '') + ' hidden>';
     h += '<div class="wt-field"><label for="wttitle">TITLE · 片名</label><input id="wttitle" maxlength="80" placeholder="YouTube 會自動抓片名"></div>';
     h += '<div class="wt-field"><label for="wtnote">NOTE · 想先跟 ' + nm + ' 說的話</label><textarea id="wtnote" maxlength="160" placeholder="不填也可以。例如：這是我最近很喜歡的樂團現場"></textarea></div>';
-    h += '<button type="button" class="wt-sub" data-w="sub" id="wtsubb">' + svg(IC.sub) + '<span id="wtsubn">加字幕檔</span></button><input id="wtsubf" type="file" accept=".srt,.vtt,.ass,.ssa,text/vtt,application/x-subrip,text/plain" hidden>';
-    h += '<button type="button" class="wt-go" data-w="start" id="wtgo">' + svg(IC.play) + '<span>開始一起看</span></button>';
+    if (!tall) h += '<button type="button" class="wt-sub" data-w="sub" id="wtsubb">' + svg(IC.sub) + '<span id="wtsubn">加字幕檔</span></button><input id="wtsubf" type="file" accept=".srt,.vtt,.ass,.ssa,text/vtt,application/x-subrip,text/plain" hidden>';
+    h += '<button type="button" class="wt-go" data-w="start" id="wtgo">' + svg(IC.play) + '<span>' + (tall ? '開始一起刷' : '開始一起看') + '</span></button>';
     h += '<button type="button" class="wt-what" data-w="what" aria-expanded="false" aria-controls="wtwhat">' + nm + ' 看得到什麼' + svg(IC.chev) + '</button>' +
       '<div class="wt-fold" id="wtwhat"><p class="wt-note">片名、播到哪、你說的話；有字幕檔還讀得到台詞。YouTube 和 B 站的畫面看不到；手機裡的影片，開口前會先看一眼畫面（AI 模型要會看圖）。</p></div>';
     if (S.mock) h += '<p class="wt-note demo">示範模式：還沒設定 AI，' + nm + ' 的話會比較簡單。</p>';
@@ -398,15 +409,19 @@
     pickedFile = null; pickedSubs = null; autoTitle = '';
     var fi = document.getElementById('wtfile'), ti = document.getElementById('wttitle'), ui = document.getElementById('wturl');
     fi.addEventListener('change', function () {
-      pickedFile = fi.files && fi.files[0] || null;
-      document.getElementById('wtfilen').textContent = pickedFile ? pickedFile.name : '選手機裡的影片';
+      pickedList = Array.prototype.slice.call((fi.files || []), 0, 40);
+      pickedFile = pickedList[0] || null;
+      var many = pickedList.length > 1;
+      document.getElementById('wtfilen').textContent = !pickedFile ? (tall ? '選手機裡的短影片（可多選）' : '選手機裡的影片')
+        : many ? pickedList.length + ' 支短影片' : pickedFile.name;
       root.querySelector('.wt-file').classList.toggle('on', !!pickedFile);
-      if (pickedFile && (!ti.value || ti.value === autoTitle)) { autoTitle = pickedFile.name.replace(/\.[^.]+$/, ''); ti.value = autoTitle; }
+      if (pickedFile && !many && (!ti.value || ti.value === autoTitle)) { autoTitle = pickedFile.name.replace(/\.[^.]+$/, ''); ti.value = autoTitle; }
       recog();
     });
     ui.addEventListener('input', recog);
     ui.addEventListener('paste', function () { setTimeout(recog, 0); });
-    document.getElementById('wtsubf').addEventListener('change', function () {
+    var sbf = document.getElementById('wtsubf');
+    if (sbf) sbf.addEventListener('change', function () {
       var f = this.files && this.files[0]; if (!f) return;
       readSubFile(f).then(function (cues) {
         if (!cues.length) { toast('這個檔案裡沒有讀到字幕，支援 .srt、.vtt、.ass'); return; }
@@ -457,11 +472,14 @@
       lastAct: now, gapMs: 9e9, holdUntil: 0, unanswered: 0, lastEvAt: 0, ev: null, pausedAt: 0, nearEnd: false, fails: 0, holdFail: false,
       prevT: -1, prevWall: 0, typedAt: 0, composing: false, lastUser: null, demoUsed: {}, ytVol: 100, blobs: [],
       n: 0, lastAskN: -9, userSent: 0, lastUserAt: 0, confirmed: false, hint: null, autoAt: now + 25000, screenAt: now, lastTick: now, hiddenAt: 0,
-      shush: 0, markAt: 0, markKey: '', marked: false, noDuck: false, talkPause: false, noSb: lsGet('warmth.watch.bilisb', '') === 'off', reloads: 0
+      shush: 0, markAt: 0, markKey: '', marked: false, noDuck: false, talkPause: false, noSb: lsGet('warmth.watch.bilisb', '') === 'off', reloads: 0,
+      vert: !!opt.vert, q: opt.q || null, qi: 0, clips: 0
     };
+    if (R.vert) root.classList.add('tall'); else root.classList.remove('tall');
     if (opt.info) applyBili(R, opt.info, true);                 // 開場前就拿到的 B 站資料：開場那句就用得到
     else if (biliVid(src)) fetchBili(src).then(function (j) { if (S.room === R && j) applyBili(R, j); });   // 晚到的：到了再補
     var h = '<div class="wt-screen" id="wtscreen"></div>' +
+      (R.vert && R.q && R.q.length > 1 ? '<div class="wt-q" id="wtq"><button type="button" data-w="clip" data-d="-1" aria-label="上一支">' + svg(IC.up) + '</button><b id="wtqn"></b><button type="button" data-w="clip" data-d="1" aria-label="下一支">' + svg(IC.down) + '</button></div>' : '') +
       '<div class="wt-fail" id="wtfail"><div><span>播放器沒動？</span><button type="button" data-w="reload">重新載入</button><button type="button" data-w="comp">改成陪看</button></div></div>' +
       '<div class="wt-bar">' +
       '<button type="button" class="wt-man" data-w="manual" id="wtman" hidden></button>' +
@@ -484,6 +502,7 @@
     inp.addEventListener('compositionend', function () { R.composing = false; R.typedAt = Date.now(); });
     document.getElementById('wtfeed').addEventListener('scroll', function () { if (nearBottom()) newPill(false); }, { passive: true });
     renderScreen();
+    paintQ();
     saveHist({ url: src.url || '', title: R.title, auto: R.autoTitle ? 1 : 0, thumb: src.thumb || '', who: S.ch.name, at: now });
     action('watch_start', ctx({ note: R.note, demo: S.mock ? demoLine('start') : undefined }));
     R.loop = setInterval(tick, 1000);
@@ -500,7 +519,7 @@
     var src = R.src, h = '';
     R.manual = R.comp || src.kind === 'bili' || src.kind === 'ext';
     R.screenAt = Date.now();
-    box.className = 'wt-screen' + (R.comp ? ' comp' : '');
+    box.className = 'wt-screen' + (R.comp ? ' comp' : '') + (R.vert && !R.comp ? ' tall' : '');
     // 播放器還沒畫出來（或根本載不出來）時，底下墊著片名，不是一塊純黑
     var ph = '<div class="wt-ph" aria-hidden="true"><b>' + esc(R.autoTitle ? (siteOf(src) || '影片') : R.title) + '</b><small>播放器載入中…</small></div>';
     if (R.comp) {
@@ -523,9 +542,13 @@
         (R.noSb ? '' : ' sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms allow-presentation allow-orientation-lock allow-storage-access-by-user-activation"') +
         ' allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen webkitallowfullscreen></iframe>';
     } else {
-      h = '<video id="wtvid" src="' + esc(src.src) + '" controls playsinline webkit-playsinline preload="metadata"></video>';   // 不加 crossorigin：多數影片主機沒開 CORS，加了反而整部播不出來
+      // 不加 crossorigin：多數影片主機沒開 CORS，加了反而整部播不出來
+      // 直式房不用系統控制列（那條會壓在對話上），改成點畫面暫停／繼續，中間放一顆大的播放鍵
+      h = '<video id="wtvid" src="' + esc(src.src) + '"' + (R.vert ? '' : ' controls') + ' playsinline webkit-playsinline preload="metadata"></video>' +
+        (R.vert ? '<button type="button" class="wt-tap" id="wttap" data-w="tap" aria-label="暫停或繼續">' + svg(IC.play, 'big') + '</button>' : '');
     }
     box.innerHTML = h;
+    if (!R.comp) box.insertAdjacentHTML('beforeend', '<div class="wt-dm" id="wtdm" aria-hidden="true"></div>');
     var man = document.getElementById('wtman'), cb = document.getElementById('wtclockb');
     if (man) { man.hidden = !R.manual; man.removeAttribute('data-k'); }
     if (cb) { cb.classList.toggle('man', R.manual && !R.live); cb.disabled = !R.manual || R.live; }   // 直播沒有「播到哪」，時鐘只算看了多久
@@ -546,8 +569,10 @@
       } catch (e) { /* 略過 */ }
       vid.addEventListener('timeupdate', function () { R.t = vid.currentTime; });
       vid.addEventListener('durationchange', function () { if (isFinite(vid.duration)) R.dur = vid.duration; });
-      vid.addEventListener('play', function () { if (R.talkPause) { R.talkPause = false; R.prevT = -1; return; } setPlaying(true); });
-      vid.addEventListener('pause', function () { if (R.talkPause) return; if (!vid.ended) setPlaying(false); });   // TA 開口時自己按的暫停不算「你暫停了」
+      var tapb = function () { var t = document.getElementById('wttap'); if (t) t.classList.toggle('on', vid.paused); };
+      vid.addEventListener('play', function () { tapb(); if (R.talkPause) { R.talkPause = false; R.prevT = -1; return; } setPlaying(true); });
+      vid.addEventListener('pause', function () { tapb(); if (R.talkPause) return; if (!vid.ended) setPlaying(false); });   // TA 開口時自己按的暫停不算「你暫停了」
+      tapb();
       vid.addEventListener('ended', function () { onEnded(); });
       vid.addEventListener('error', function () {
         if (S.room !== R) return;
@@ -555,7 +580,60 @@
         else toast('這部影片的格式這台裝置播不了');
       });
     }
+    if (R.vert && !R.comp && !R.swiped) { R.swiped = true; bindSwipe(box); }
     failRow();
+  }
+  /* ---------- 短影片：換下一支 ----------
+     直式房的片源是一條佇列（手機裡選的幾支，或一個直接的影片網址）。
+     上下滑、按鈕、播完都會換片；每換一支就重畫播放器、時間歸零，並讓 TA 對新的這支給一句短反應。
+     滑到最後一支之後不會繞回開頭，會跟 TA 說「看完了」。 */
+  function clipTo(i, how) {
+    var R = S.room; if (!R || !R.vert || !R.q || !R.q.length) return false;
+    i = Math.max(0, Math.min(R.q.length - 1, i));
+    if (i === R.qi && how !== 'first') return false;
+    var d = i - R.qi;
+    R.qi = i; R.clips++;
+    var it = R.q[i];
+    R.src = it; R.title = it.name || ('第 ' + (i + 1) + ' 支'); R.autoTitle = !it.name;
+    R.t = 0; R.dur = 0; R.prevT = -1; R.ended = false; R.nearEnd = false; R.endSent = false;
+    R.ev = null; R.sawFrame = false; R.playing = false; R.pausedAt = 0;
+    var dn = document.getElementById('wtdone'); if (dn) dn.remove();
+    renderScreen(); head(); paintQ(); paint();
+    var v = document.getElementById('wtvid');
+    if (v) { v.play().then(null, function () { /* 瀏覽器不給自動播：使用者自己按 */ }); }
+    if (how !== 'first' && S.talk) queueEv(d > 0 ? 'clip' : 'clip_back', 1600, true);
+    touch();
+    return true;
+  }
+  function paintQ() {
+    var R = S.room, el = document.getElementById('wtqn'); if (!R || !el) return;
+    setText(el, (R.qi + 1) + ' / ' + R.q.length);
+    var up = document.querySelector('#wtq [data-d="-1"]'), dw = document.querySelector('#wtq [data-d="1"]');
+    if (up) up.disabled = R.qi <= 0;
+    if (dw) dw.disabled = R.qi >= R.q.length - 1;
+  }
+  // 上下滑：只在直式房的螢幕上吃手勢，橫向滑動（想拖進度）不算
+  function bindSwipe(box) {
+    var R = S.room; if (!R || !R.vert || !R.q || R.q.length < 2) return;
+    var y0 = 0, x0 = 0, t0 = 0, on = false;
+    box.addEventListener('touchstart', function (e) {
+      if (!e.touches || e.touches.length !== 1) { on = false; return; }
+      on = true; y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; t0 = Date.now();
+    }, { passive: true });
+    box.addEventListener('touchend', function (e) {
+      if (!on) return; on = false;
+      var t = e.changedTouches && e.changedTouches[0]; if (!t) return;
+      var dy = t.clientY - y0, dx = t.clientX - x0;
+      if (Math.abs(dy) < 56 || Math.abs(dy) < Math.abs(dx) * 1.4 || Date.now() - t0 > 900) return;
+      clipTo(S.room.qi + (dy < 0 ? 1 : -1), 'swipe');
+    }, { passive: true });
+    var wheelAt = 0;
+    box.addEventListener('wheel', function (e) {
+      if (Math.abs(e.deltaY) < 24) return;
+      var now = Date.now(); if (now - wheelAt < 600) return;
+      wheelAt = now;
+      clipTo(S.room.qi + (e.deltaY > 0 ? 1 : -1), 'wheel');
+    }, { passive: true });
   }
   // 播放器沒動的退路：出現在螢幕正下方（不會被對話捲走）；按過「開始看了」或點進播放器就收起
   function failRow() {
@@ -641,6 +719,7 @@
   }
   function onEnded() {
     var R = S.room; if (!R || R.ended) return;
+    if (R.vert && R.q && R.qi < R.q.length - 1) { clipTo(R.qi + 1, 'ended'); return; }   // 還有下一支：自己接下去
     R.ended = true; R.ev = null;
     setPlaying(false);
     if (S.talk && !R.endSent && !R.holdFail) finish();
@@ -729,6 +808,40 @@
     if (inp && document.activeElement === inp && inp.value.trim() && now - R.typedAt < 30000) return true;   // 打到一半還沒送
     return false;
   }
+  // ---------- 看片的樣子 ----------
+  // 從角色的標籤、性格描述裡認出一種看片的反應風格，當提示送給 TA（真正怎麼說還是看他自己的人設）。
+  // 由具體往一般排，先中的算。認不出來就不送，不要硬塞一個。
+  var MOOD = [
+    [/偏執|佔有|控制欲|病嬌|偏执|占有/, '盯著你的反應看'],
+    [/毒舌|吐槽|嘴砲|嘴炮|刻薄|傲嬌|傲娇|嘴賤/, '邊看邊吐槽'],
+    [/害羞|內向|社恐|寡言|怕生|靦腆|内向/, '話少但靠得很近'],
+    [/黏人|撒嬌|依賴|撒娇|愛討抱/, '一直要你注意他'],
+    [/冷靜|理性|分析|推理|沉穩|高冷|聰明|冷静/, '愛挑細節講'],
+    [/活潑|開朗|元氣|愛笑|熱情|中二|吵|聒噪|开朗/, '大驚小怪'],
+    [/溫柔|體貼|治癒|溫暖|包容|溫順|温柔/, '輕聲附和']
+  ];
+  // 角色資料裡的標籤有時是陣列、有時是 { core: [...], contrast: '…' }：整棵攤平成字串再找
+  function flat(v, out, dep) {
+    if (v == null || dep > 3) return out;
+    if (typeof v === 'string') out.push(v);
+    else if (Array.isArray(v)) v.forEach(function (x) { flat(x, out, dep + 1); });
+    else if (typeof v === 'object') { for (var k in v) flat(v[k], out, dep + 1); }
+    return out;
+  }
+  // 數值性格（0–100）：沒有寫在字裡的時候，用離中間最遠的那一項
+  var MOODN = [['empathy', 1, '輕聲附和'], ['clingy', 1, '一直要你注意他'], ['rational', 1, '愛挑細節講'], ['humor', 1, '邊看邊吐槽'], ['candor', -1, '話少但靠得很近']];
+  function moodOf(c) {
+    var d = (c && c.data) || {};
+    var t = flat([d.tags, d.tagline, d.speech, d.personality], [], 0).join(' ');
+    for (var i = 0; i < MOOD.length; i++) if (MOOD[i][0].test(t)) return MOOD[i][1];
+    var P = d.personality, best = '', bd = 12;
+    if (P && typeof P === 'object' && !Array.isArray(P)) MOODN.forEach(function (x) {
+      var v = Number(P[x[0]]); if (!isFinite(v)) return;
+      var dev = (v - 50) * x[1];
+      if (dev > bd) { bd = dev; best = x[2]; }
+    });
+    return best;
+  }
   function voiceOn() { return !!S.voice && !!(window.speechSynthesis || (S.ch && S.ch.data && S.ch.data.voice && S.ch.data.voice.provider)); }
   function ctx(extra) {
     var R = S.room, b = { title: R.title, site: siteOf(R.src), fast: true, sid: R.sid };
@@ -739,6 +852,8 @@
     if (isNight()) b.night = true;
     if (voiceOn()) b.voice = true;
     if (R.infoText) b.info = R.infoText;
+    if (S.mood) b.mood = S.mood;
+    if (R.vert) b.vert = true;
     var dm = dmNear(); if (dm) b.dm = dm;
     if (extra) for (var k in extra) if (extra[k] !== undefined && extra[k] !== '') b[k] = extra[k];
     return b;
@@ -1028,6 +1143,34 @@
     if (good && bb) bb.textContent = showText(good);
     if (h && !h.said) say(h.id, good || h.text);
   }
+  /* ---------- 彈幕 ----------
+     TA 說的短句除了留在對話列，也從畫面右邊飄過去。長句子不飄（看不完），
+     六條軌道輪著用、同一條要等上一句走掉一半才排進來，所以不會疊成一團。
+     關掉動畫的人（prefers-reduced-motion）改成原地淡入淡出。 */
+  var DML = 6, dmFree = [], dmSeq = 0;
+  function dmReduce() { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
+  function danmaku(text) {
+    var R = S.room; if (!S.dm || !R) return false;
+    var box = document.getElementById('wtdm'); if (!box) return false;
+    var t = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!t || t.length > 24) return false;                   // 太長的就留在對話列裡
+    var now = Date.now(), lane = -1, soonest = Infinity;
+    for (var i = 0; i < DML; i++) { var f = dmFree[i] || 0; if (f <= now) { lane = i; break; } if (f < soonest) { soonest = f; lane = i; } }
+    if ((dmFree[lane] || 0) > now + 1200) return false;      // 全部軌道都還在忙：這句就不飄了
+    var red = dmReduce(), ms = red ? 3200 : Math.round(6200 + t.length * 170);
+    dmFree[lane] = now + (red ? ms : Math.round(ms * 0.45));
+    var el = document.createElement('b');
+    el.className = 'wt-d' + (red ? ' still' : '');
+    el.style.top = (4 + lane * 15) + '%';
+    el.style.animationDuration = ms + 'ms';
+    el.textContent = t;
+    el.id = 'wtd-' + (++dmSeq);
+    box.appendChild(el);
+    var gone = function () { if (el.parentNode) el.parentNode.removeChild(el); };
+    el.addEventListener('animationend', gone);
+    setTimeout(gone, ms + 1500);                             // 動畫沒跑（分頁被凍住）也要清掉
+    return true;
+  }
   function addMsg(m) {
     var R = S.room, feed = document.getElementById('wtfeed'); if (!R || !feed) return;
     if (m.createdAt && m.createdAt < R.since - 3000) return;
@@ -1056,6 +1199,7 @@
       if (tp) tp.remove();
       if (saw) R.sawFrame = false;
       R.msgs[m.id] = 1;
+      if (!mine && m.kind !== 'image') danmaku(showText(txt));
       feed.insertAdjacentHTML('beforeend', '<div class="wt-m' + (mine ? ' me' : first ? ' from' : '') + '" id="' + id + '">' + (mine ? '' : '<img src="' + esc(av(S.ch)) + '" alt="">') +
         '<div><div class="t"><span>' + (R.live || (!R.everPlayed && R.t < 1) ? '' : mmss(R.t)) + '</span>' + (saw ? svg(IC.eye, 'eye') + '<span class="sr">看了畫面</span>' : '') + (mine ? '' : '<i class="wt-wave" aria-hidden="true"><i></i><i></i><i></i></i>') + '</div><div class="b">' + body + '</div></div></div>');
     }
@@ -1277,11 +1421,13 @@
     clearInterval(R.loop); clearInterval(R.ytT); clearTimeout(R.pendT);
     if (R.typoHold) clearTimeout(R.typoHold.tm);
     S.room = null;
+    root.classList.remove('tall');
     voStop();
     if (rec) try { rec.abort(); } catch (e) { /* 略過 */ }
     if (sttStop) try { sttStop(); } catch (e) { /* 略過 */ }
     rec = null; sttStop = null;
     if (R.src.blobUrl) try { URL.revokeObjectURL(R.src.blobUrl); } catch (e) { /* 略過 */ }
+    (R.q || []).forEach(function (x) { if (x.blobUrl) try { URL.revokeObjectURL(x.blobUrl); } catch (e) { /* 略過 */ } });
     if (R.vttUrl) try { URL.revokeObjectURL(R.vttUrl); } catch (e) { /* 略過 */ }
     (R.blobs || []).forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) { /* 略過 */ } });
     VO.seen = {};
@@ -1330,6 +1476,7 @@
       '<p class="wt-sdesc" id="wtsdesc"></p><p class="wt-sfoot">你在打字或說話的時候 ' + nm + ' 不會插嘴；一直沒回，' + nm + ' 會自己慢下來。</p>' +
       (R && R.infoGot ? '<p class="wt-sfoot">' + nm + ' 讀得到這部片的' + esc(R.infoGot.join('、')) + '（B 站公開的資料；播放器裡的畫面看不到）。</p>' : '') +
       voiceRow(nm) +
+      '<button type="button" class="wt-row" role="switch" data-w="dm" aria-checked="' + S.dm + '"><span><b>' + nm + ' 的話飄過畫面</b><small>短句子會像彈幕一樣從畫面上飄過去，長的只留在下面的對話裡。</small></span><i class="wt-sw" aria-hidden="true"></i></button>' +
       (canLook ? '<button type="button" class="wt-row" role="switch" data-w="look" aria-checked="' + S.look + '"><span><b>開口前先看一眼畫面</b><small>' + (S.mock ? '示範模式看不到畫面，設定好 AI 之後才有用。' : S.vision ? '截一張現在的畫面給 ' + nm + ' 看，看完就刪，不會留在聊天室。' : '現在用的 AI 模型不會看圖，開了也看不到。') + '</small></span><i class="wt-sw" aria-hidden="true"></i></button>' : '');
     openSheet(h, '搭話設定');
     paintSheetTalk();
@@ -1400,6 +1547,12 @@
         else { if (pv && typeof R.vidVol === 'number') try { pv.volume = R.vidVol; } catch (er2) { /* 略過 */ } ytCmd('setVolume', [R.ytVol || 100]); R.ducked = false; }
       }
     }
+    else if (a === 'mode') {
+      var m = b.getAttribute('data-m') === 'tall' ? 'tall' : 'wide';
+      if (m === S.mode) return;
+      S.mode = m; lsSet('warmth.watch.mode', m);
+      setup();
+    }
     else if (a === 'file') document.getElementById('wtfile').click();
     else if (a === 'sub') { var sf = document.getElementById('wtsubf'); sf.value = ''; sf.click(); }
     else if (a === 'paste') {
@@ -1410,9 +1563,12 @@
     else if (a === 'start') {
       if (root.classList.contains('busy')) return;
       var url = document.getElementById('wturl').value, title = document.getElementById('wttitle').value.trim(), note = document.getElementById('wtnote').value.trim();
-      var src = null;
-      if (pickedFile) { var bu = URL.createObjectURL(pickedFile); src = { kind: 'file', src: bu, blobUrl: bu, url: '' }; }
-      else src = parse(url);
+      var src = null, queue = null, tall = S.mode === 'tall';
+      if (pickedList.length) {
+        // 選了幾支：做成一條佇列（直式房才一支接一支；橫式房只播第一支）
+        queue = pickedList.map(function (f) { var u = URL.createObjectURL(f); return { kind: 'file', src: u, blobUrl: u, url: '', name: f.name.replace(/\.[^.]+$/, '') }; });
+        src = queue[0];
+      } else src = parse(url);
       if (!src) { toast(url.trim() ? '這看起來不是影片連結，再貼一次看看' : '貼上一個影片連結，或選一部手機裡的影片'); return; }
       if (!S.conv) { toast('還找不到和 ' + (S.ch ? S.ch.name : 'TA') + ' 的聊天室'); return; }
       var subs = pickedSubs ? pickedSubs.cues : null, seq = ++startSeq, short = src.kind === 'bili' && src.sub === 'short', shortWhy = '', wait = (src.kind === 'yt' && !title) || short || biliVid(src);
@@ -1428,13 +1584,24 @@
       }).then(function (x) {
         if (!x || seq !== startSeq) return;
         var d = x.d;
-        pickedFile = null;
+        pickedFile = null; pickedList = [];
         var t = title || (d && d.title) || (src.kind === 'yt' ? '' : src.title) || '';
-        startRoom(src, t || (src.kind === 'yt' ? 'YouTube 影片' : src.kind === 'bili' ? (src.sub === 'live' ? 'bilibili 直播' : 'bilibili 影片') : '一部影片'), note, { autoTitle: !t, by: (d && d.author_name) || '', subs: subs, info: x.info });
+        // 直式房：能真的在這裡播的（手機裡的檔、直接的影片網址）才排成佇列；放不進來播的照舊單支＋陪看
+        var canQ = src.kind === 'file' || src.kind === 'video';
+        var q = tall && canQ ? (queue || [{ kind: src.kind, src: src.src, blobUrl: src.blobUrl, url: src.url, name: t || '' }]) : null;
+        if (q) { src = q[0]; if (!t && q[0].name) t = q[0].name; }
+        startRoom(src, t || (src.kind === 'yt' ? 'YouTube 影片' : src.kind === 'bili' ? (src.sub === 'live' ? 'bilibili 直播' : 'bilibili 影片') : tall ? '一支短影片' : '一部影片'), note,
+          { autoTitle: !t, by: (d && d.author_name) || '', subs: subs, info: x.info, vert: !!q, q: q });
+        if (tall && !canQ) toast(describe(src) && !describe(src).ok ? '這個來源放不進來播，改成陪你聊' : '');
         if (shortWhy && S.room && S.room.src === src) { S.room.compWhy = shortWhy; renderScreen(); }
       });
     }
     else if (a === 'again') { if (root.classList.contains('busy')) return; var x = hist()[+b.getAttribute('data-i')]; if (!x) return; var s2 = parse(x.url); if (!s2) { toast('手機裡的影片要重新選一次'); return; } if (!S.conv) return; if (s2.kind === 'bili' && s2.sub === 'short') { var sq = ++startSeq; resolveShort(s2).then(function (r2) { if (sq === startSeq) startRoom(r2.src || s2, x.title, '', { autoTitle: !!x.auto }); }); return; } startRoom(s2, x.title, '', { autoTitle: !!x.auto }); }
+    else if (a === 'tap') {
+      var tv = document.getElementById('wtvid');
+      if (tv) { if (tv.paused) tv.play().then(null, function () { /* 瀏覽器不給播 */ }); else tv.pause(); }
+    }
+    else if (a === 'clip') { if (R) clipTo(R.qi + (+b.getAttribute('data-d') || 0), 'btn'); }
     else if (a === 'manual') { if (R) manualSet(!R.playing, 'btn'); }
     else if (a === 'sync') syncSheet();
     else if (a === 'nudge') nudge(+b.getAttribute('data-d'));
@@ -1444,6 +1611,7 @@
     else if (a === 'talk') setTalk(!S.talk);                  // 按鈕自己的圖示和「不主動」三個字就是回饋，不另外跳提示
     else if (a === 'freq') talkSheet();
     else if (a === 'setfreq') setFreq(b.getAttribute('data-f'));
+    else if (a === 'dm') { S.dm = !S.dm; lsSet('warmth.watch.dm', S.dm ? 'on' : 'off'); b.setAttribute('aria-checked', String(S.dm)); if (!S.dm) { var db = document.getElementById('wtdm'); if (db) db.innerHTML = ''; dmFree = []; } }
     else if (a === 'look') { S.look = !S.look; lsSet('warmth.watch.look', S.look ? 'on' : 'off'); b.setAttribute('aria-checked', String(S.look)); }
     else if (a === 'voice') {
       S.voice = !S.voice; lsSet('warmth.watch.voice', S.voice ? 'on' : 'off');
@@ -1464,6 +1632,7 @@
     try { sessionStorage.setItem('warmth.watch.char', c.id); } catch (e) { /* 略過 */ }
     document.getElementById('wtav').src = av(c);
     S.vision = visionOf(c);
+    S.mood = moodOf(c);
     return findConv(c.id).then(function (conv) { S.conv = conv; setup(); });
   }
   // 這個角色用的模型會不會看圖（供應商設定裡沒有特別關掉就當作會）
@@ -1497,5 +1666,5 @@
   // 一起看的時候，TA 的回覆就在畫面上，不用再跳通知
   window.__wosViewingConv = function () { return S.room && S.conv ? S.conv.id : null; };
   // 給測試用：看得到狀態、可以把下一次開口提前（不影響平常使用）
-  window.__wt = { resolveShort: resolveShort, fetchBili: fetchBili, dmNear: dmNear, addMsg: addMsg, S: S, parse: parse, describe: describe, parseSubs: parseSubs, decodeSub: decodeSub, biliEmbed: biliEmbed, sayText: sayText, showText: showText, unTypo: unTypo, gap: gap, demoLine: demoLine, soon: function (ms) { var R = S.room; if (R) { R.lastAct = Date.now() - R.gapMs + (ms || 0); R.holdUntil = 0; } }, VO: VO };
+  window.__wt = { clipTo: clipTo, danmaku: danmaku, moodOf: moodOf, resolveShort: resolveShort, fetchBili: fetchBili, dmNear: dmNear, addMsg: addMsg, S: S, parse: parse, describe: describe, parseSubs: parseSubs, decodeSub: decodeSub, biliEmbed: biliEmbed, sayText: sayText, showText: showText, unTypo: unTypo, gap: gap, demoLine: demoLine, soon: function (ms) { var R = S.room; if (R) { R.lastAct = Date.now() - R.gapMs + (ms || 0); R.holdUntil = 0; } }, VO: VO };
 })();
