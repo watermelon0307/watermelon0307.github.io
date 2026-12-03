@@ -316,13 +316,13 @@
     if (!scroller) return;
     var css = document.createElement('style');
     css.textContent =
-      '.wos-ncm{position:relative;margin:12px 0 4px;padding:14px;border-radius:22px;display:flex;flex-direction:column;gap:10px}' +
-      '.wos-ncm .h{display:flex;align-items:center;gap:12px}' +
-      '.wos-ncm .lg{width:44px;height:44px;flex:none;border-radius:22px;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 120% at 30% 20%,#FF9AA8,#E5474F 55%,#9E1F33);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 18px -8px rgba(229,71,79,.8)}' +
+      '.wos-ncm{position:relative;margin:10px 0 2px;padding:8px 8px 8px 10px;border-radius:18px;display:flex;flex-direction:column;gap:8px}' +
+      '.wos-ncm .h{display:flex;align-items:center;gap:10px}' +
+      '.wos-ncm .lg{width:30px;height:30px;flex:none;border-radius:15px;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 120% at 30% 20%,#FF9AA8,#E5474F 55%,#9E1F33);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 18px -8px rgba(229,71,79,.8)}' +
       '.wos-ncm .lg.pl{animation:wosspin 6s linear infinite}@keyframes wosspin{to{transform:rotate(360deg)}}' +
-      '.wos-ncm b{display:block;font-size:15px;letter-spacing:.02em}.wos-ncm small{display:block;margin-top:2px;font-size:12px;color:#AEBCDC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-      '.wos-ncm .t{flex:1;min-width:0}.wos-ncm .r{display:flex;gap:8px}' +
-      '.wos-ncm button{height:36px;padding:0 14px;border-radius:18px;font-size:13px;font-weight:800;color:#EAF1FF;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(200,215,255,.18)}' +
+      '.wos-ncm b{display:block;font-size:13.5px;letter-spacing:.02em}.wos-ncm small{display:block;margin-top:1px;font-size:11.5px;color:#AEBCDC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.wos-ncm .t{flex:1;min-width:0}.wos-ncm .r{display:flex;gap:6px;flex:none}' +
+      '.wos-ncm button{height:32px;padding:0 13px;border-radius:16px;font-size:12.5px;font-weight:800;color:#EAF1FF;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(200,215,255,.18)}' +
       '.wos-ncm button.p{color:#0B0A24;background:linear-gradient(rgba(255,255,255,.3),rgba(255,255,255,0) 55%),linear-gradient(110deg,#8FB8FF,#B49CFF 55%,#FF9FCF)}';
     document.head.appendChild(css);
     var card = document.createElement('div');
@@ -382,15 +382,16 @@
       var sub = me ? '已登入：' + (me.nickname || '網易雲帳號') : qrKey || busy ? '掃碼登入你的網易雲' : '掃碼登入你的網易雲 · 搜歌、播放、歌詞';
       if (s && host.music.configured) sub = (playing ? '正在播放：' : '暫停中：') + s.name + (s.artist ? ' — ' + s.artist : '');
       var btns = me
-        ? '<button data-n="cloud">打開播放器</button><button data-n="logout">登出</button>'
-        : qrKey ? '<button data-n="qr">重新取得</button><button data-n="cancel">取消</button>'
-        : '<button class="p" data-n="qr"' + (busy ? ' disabled' : '') + '>掃碼登入</button><button data-n="cloud">先不登入，直接聽</button>';
-      card.innerHTML = '<div class="h"><span class="lg' + (playing ? ' pl' : '') + '" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18.5V6l10-2v12.5"/><circle cx="6.5" cy="18.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg></span>' +
-        '<div class="t"><b>網易雲音樂</b><small>' + esc(sub) + '</small></div></div>' +
+        ? '<button data-n="more" aria-expanded="' + panel + '">' + (panel ? '收起' : '我的歌單') + '</button>'
+        : qrKey ? '<button data-n="cancel">取消</button>'
+        : '<button class="p" data-n="qr"' + (busy ? ' disabled' : '') + '>掃碼登入</button>';
+      if (!me) sub = qrKey || busy ? '用網易雲 App 掃下面的二維碼' : '登入後換成你的日推和收藏';
+      card.innerHTML = '<div class="h"><span class="lg' + (playing ? ' pl' : '') + '" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18.5V6l10-2v12.5"/><circle cx="6.5" cy="18.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg></span>' +
+        '<div class="t"><b>網易雲音樂</b><small>' + esc(sub) + '</small></div><div class="r">' + btns + '</div></div>' +
         (qrKey ? '<div class="qr">' + (lastImg ? '<img alt="網易雲登入二維碼" src="' + lastImg + '">' : '') + '<p class="qst" role="status">' + esc(msg) + '</p>' +
-          '<p class="qh">二維碼就在這支手機上？長按圖片「儲存到照片」或截圖，再到網易雲 App 的「掃一掃」→ 右上角「相簿」選它。</p></div>'
+          '<p class="qh">二維碼就在這支手機上？長按圖片「儲存到照片」或截圖，再到網易雲 App 的「掃一掃」→ 右上角「相簿」選它。</p><button data-n="qr">重新取得</button></div>'
           : msg ? '<p class="qst" role="status">' + esc(msg) + '</p>' : '') +
-        (me && inst ? '<div class="ntab" role="tablist">' + [['daily', '每日推薦'], ['lists', '我的歌單'], ['search', '搜尋']].map(function (t) { var on = view === t[0] || (t[0] === 'lists' && view === 'pl'); return '<button type="button" role="tab" aria-selected="' + on + '" class="' + (on ? 'on' : '') + '" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+        (me && inst && panel ? '<div class="ntab" role="tablist">' + [['daily', '每日推薦'], ['lists', '我的歌單'], ['search', '搜尋']].map(function (t) { var on = view === t[0] || (t[0] === 'lists' && view === 'pl'); return '<button type="button" role="tab" aria-selected="' + on + '" class="' + (on ? 'on' : '') + '" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
           (view === 'search' ? '<form class="ns2" role="search"><input type="search" enterkeyhint="search" placeholder="搜網易雲的歌，點了就播、也能一起聽" value="' + esc(nq) + '" aria-label="搜網易雲的歌"><button class="p" type="submit">搜尋</button></form>' : '') +
           (view === 'pl' ? '<div class="nph"><button type="button" data-v="lists">‹ 歌單</button><b>' + esc(plTitle) + '</b><small>' + (plTotal ? plTotal + ' 首' : '') + '</small></div>' : '') +
           (view === 'lists' && lists.length ? '<div class="nl">' + lists.map(function (l, i) {
@@ -400,8 +401,8 @@
           (nres.length && view !== 'lists' ? '<div class="nl">' + nres.map(function (r, i) {
             var on = nowId() === -r.id;
             return '<button type="button" class="ni' + (on ? ' on' : '') + (r.noCopyright ? ' nc' : '') + '" data-i="' + i + '"><b>' + esc(r.name) + '</b><small>' + esc((r.artists || []).join(' / ')) + (r.album ? ' · ' + esc(r.album) : '') + (r.noCopyright ? ' · 暫時無法播放' : '') + '</small></button>';
-          }).join('') + '</div>' : '') : '') +
-        '<div class="r">' + btns + '</div>';
+          }).join('') + '</div>' : '') +
+          '<div class="r"><button data-n="logout">登出網易雲</button></div>' : '');
     }
     card.addEventListener('click', function (e) {
       var tv = e.target.closest('[data-v]');
@@ -415,6 +416,7 @@
       var n = b.getAttribute('data-n');
       if (n === 'qr') startQr();
       else if (n === 'cancel') { stopQr(); msg = ''; render(); }
+      else if (n === 'more') { panel = !panel; render(); }
       else if (n === 'logout') { setAuth(''); me = null; msg = '已登出'; lists = []; if (inst) { inst.ncmDaily = null; inst.ncmLiked = null; inst.setState({ ncmV: Date.now() }); } render(); }
       else if (n === 'cloud') { if (host.music.cloud) host.music.cloud(); }
     });
@@ -430,7 +432,7 @@
 
     // ---------- 網易雲的歌放進這個播放器：真的聲音、歌詞、封面，也能開「一起聽」 ----------
     // 網易雲的歌用負數 id 加進 inst.SONGS，播放、佇列、一起聽房間都照原本的流程；背後的 <audio> 讓進度跟真的聲音同步
-    var view = 'daily', lists = [], plTitle = '', plTotal = 0, viewSeq = 0;
+    var panel = false, view = 'daily', lists = [], plTitle = '', plTotal = 0, viewSeq = 0;
     function setView(v) {
       view = v; nmsg = ''; var my = ++viewSeq;
       if (v === 'search') { nres = []; render(); return; }
@@ -1555,7 +1557,7 @@
       var cfList = function () { var d = inst.ncmList ? inst.ncmList(inst.ncmDaily, 30) : []; if (d.length < 3 && inst.ncmList) d = inst.ncmList(inst.ncmChart, 30); return d.length > 2 || inst.ncmOnly ? d : (inst.SONGS || []).filter(function (x) { return !x.nc && x.id > 0; }); };
       var songs = cfList();
       if (fxFlag('coverflow') && (songs.length > 2 || inst.ncmOnly)) {
-        var anchor = main.children[1] || null;
+        var anchor = main.querySelector(':scope > .wos-ncm') || main.children[1] || null;   // 網易雲那條在搜尋框正下方，封面牆接在它後面
         var box = document.createElement('section');
         box.setAttribute('aria-label', '封面牆');
         box.innerHTML = '<div style="display:flex;align-items:baseline;gap:8px;margin:20px 2px 4px"><b class="cft" style="font-size:15px">封面牆</b><span style="font-size:12px;color:#7889B0">左右滑，點中間那張就播放</span></div><div class="cfhost"></div>';
