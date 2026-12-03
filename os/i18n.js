@@ -32,6 +32,8 @@
     'set.store.sub':      { 'zh-Hant': '餘溫商城：今天的對話額度、會員卡、虹幣、素材', 'zh-Hans': '余温商城：今天的对话额度、会员卡、虹币、素材', ja: 'WARMTH STORE：今日の会話枠・会員カード・虹コイン・素材', ko: 'WARMTH STORE: 오늘의 대화 한도, 멤버십 카드, 무지개 코인, 소재', en: 'WARMTH Store: today\'s chat quota, member card, coins and assets' },
     'set.length':         { 'zh-Hant': '聊天長度', 'zh-Hans': '聊天长度', ja: '返信の長さ', ko: '답장 길이', en: 'Reply Length' },
     'set.length.sub':     { 'zh-Hant': '每句回覆的長度與虹幣價格；額度用完後怎麼扣', 'zh-Hans': '每句回复的长度与虹币价格；额度用完后怎么扣', ja: '返信の長さとコイン料金、無料枠を使い切った後の扱い', ko: '답장 길이와 코인 가격, 무료 한도 소진 후 차감 방식', en: 'Length and coin price of each reply, and what happens after the free quota' },
+    'set.tone':           { 'zh-Hant': '用詞直白度', 'zh-Hans': '用词直白度', ja: '言葉づかいの直接さ', ko: '말투 수위', en: 'Explicit Language' },
+    'set.tone.sub':       { 'zh-Hant': '18+：成年戀愛向的角色在私聊裡可以講粗話、用直白的詞（預設關閉）', 'zh-Hans': '18+：成年恋爱向的角色在私聊里可以讲粗话、用直白的词（默认关闭）', ja: '18+：成人の恋愛ルートのキャラが個別チャットで荒い言葉・直接的な表現を使えます（初期設定はオフ）', ko: '18+: 성인 연애 루트 캐릭터가 1:1 채팅에서 거친 말과 직설적인 표현을 쓸 수 있어요 (기본 꺼짐)', en: '18+: adult romance-route characters may swear and use blunt wording in private chats (off by default)' },
     'set.notice':         { 'zh-Hant': '公告與更新', 'zh-Hans': '公告与更新', ja: 'お知らせとアップデート', ko: '공지 및 업데이트', en: 'News & Updates' },
     'set.notice.sub':     { 'zh-Hant': '官方公告、活動與每一次的版本更新內容', 'zh-Hans': '官方公告、活动与每一次的版本更新内容', ja: '公式のお知らせ、イベント、各バージョンの更新内容', ko: '공식 공지, 이벤트, 버전별 업데이트 내용', en: 'Official announcements, events and release notes' },
     'set.feedback':       { 'zh-Hant': '錯誤回報與建議', 'zh-Hans': '错误反馈与建议', ja: '不具合の報告とご意見', ko: '오류 신고와 제안', en: 'Report a Problem & Suggestions' },
