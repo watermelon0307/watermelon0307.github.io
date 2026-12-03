@@ -7,7 +7,7 @@
 <title>餘溫 Game Creator</title>
 <meta name="description" content="WARMTH ENGINE：AI 遊戲生成、免程式碼事件表、劇情腳本、像素地圖編輯器與 HTML5 發布。">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&family=LXGW+WenKai+TC:wght@400;700&family=DotGothic16&family=M+PLUS+Rounded+1c:wght@500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&family=LXGW+WenKai+TC:wght@400;700&family=DotGothic16&family=M+PLUS+Rounded+1c:wght@500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 /* VOICE   a working tool with the warmth of a craft studio: calm, precise, never loud
    IDEA    a professional 2D game-engine workspace — explorer, canvas, inspector, dock — with glass tool trays floating over the live canvas
@@ -4859,7 +4859,7 @@ const Publish = {
 <title>${esc(P.theme.title || P.name)}</title><meta name="description" content="${esc(P.meta.desc || '')}"><meta name="generator" content="WARMTH ENGINE · 餘溫 Game Creator">
 ${pub.version ? `<meta name="version" content="${esc(pub.version)}">` : ''}${pub.rating ? `<meta name="rating" content="${esc(pub.rating)}">` : ''}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Serif+TC:wght@500;700&family=Noto+Sans+TC:wght@400;700&family=DotGothic16&family=M+PLUS+Rounded+1c:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Serif+TC:wght@500;700&family=Noto+Sans+TC:wght@400;700&family=DotGothic16&family=M+PLUS+Rounded+1c:wght@500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>html,body{margin:0;height:100%;background:#000}#game{position:fixed;inset:0}</style></head>
 <body><div id="game"></div><script>${rt.replace(/<\/script/gi, '<\\/script')}${close}<script>WGC.boot(document.getElementById('game'),${data});${close}</body></html>`;
   },

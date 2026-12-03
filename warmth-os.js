@@ -72,6 +72,7 @@
       return f.replace(/\.dc\.html$|\.html$/, "");
     } catch { return ""; }
   }
+  const BOOT_T0 = Date.now() - Math.round(performance.now());   // 頁面開始載入的時間
   const urlOf = (page) => OS_BASE + page + (PLAIN.has(page) ? ".html" : ".dc.html");
 
   // ---------- 開機遮罩：index.html 開頭的小腳本先加上 html.wos-boot，主畫面畫好才拿掉，不會先露出舊介面 ----------
@@ -95,6 +96,41 @@
     splash = null;
     el.classList.add("out");
     setTimeout(() => el.remove(), 520);
+  }
+
+  // ---------- 載入太久：「載入中」超過 STUCK_MS 還沒好，說清楚卡在哪一步，給兩個出口 ----------
+  // 以前只有外殼本身沒載到時才有「重新整理」（index.html 開頭），外殼載到了、但主程式或主畫面卡住時會一直停在遮罩
+  const STUCK_MS = 15000;
+  let stuckT = setTimeout(stuck, STUCK_MS);
+  function stuck() {
+    stuckT = 0;
+    if (wins[0] && wins[0].ready) return;   // 主畫面好了（遮罩也會跟著拿掉）
+    if (dreamFront) { stuckT = setTimeout(stuck, 5000); return; }   // 開場還在播：播完再看
+    const homeLate = booted && !!wins[0];   // 遮罩的保險（9 秒）已經拿掉了，但主畫面其實沒畫出來
+    if (!html.classList.contains("wos-boot") && !splash && !homeLate) return;
+    if (document.getElementById("wos-stuck") || !document.body) return;
+    let why = "還在準備畫面";
+    try {
+      if (!booted) why = document.getElementById("root")?.children.length ? "餘溫的主程式還在啟動" : "餘溫的主程式還沒開始執行";
+      else if (!(wins[0] && wins[0].ready)) why = "主畫面還在載入";
+    } catch { /* 略過 */ }
+    let err = "";
+    try { const l = JSON.parse(sessionStorage.getItem("warmth.diag.errors") || "[]"); const e = l[l.length - 1]; if (e && e.m) err = String(e.m).slice(0, 140); } catch { /* 略過 */ }
+    const box = document.createElement("div");
+    box.id = "wos-stuck";
+    box.setAttribute("role", "alert");
+    const p1 = document.createElement("p"); p1.className = "t"; p1.textContent = "載入得比平常久";
+    const p2 = document.createElement("p"); p2.className = "s"; p2.textContent = why + "（已經 " + Math.round((Date.now() - BOOT_T0) / 1000) + " 秒）。網路慢時會這樣；一直沒好的話，試試下面兩個按鈕。";
+    box.append(p1, p2);
+    if (err) { const p3 = document.createElement("p"); p3.className = "e"; p3.textContent = "最近的錯誤：" + err; box.appendChild(p3); }
+    const row = document.createElement("div"); row.className = "r";
+    const b1 = document.createElement("button"); b1.type = "button"; b1.className = "go"; b1.textContent = "重新整理";
+    b1.addEventListener("click", () => location.reload());
+    const b2 = document.createElement("button"); b2.type = "button"; b2.textContent = "不播開場重新載入";
+    b2.addEventListener("click", () => { try { sessionStorage.setItem("warmth.intro.session", "1"); sessionStorage.removeItem("warmth.intro.handoff"); } catch { /* 略過 */ } location.reload(); });
+    row.append(b2, b1);
+    box.appendChild(row);
+    document.body.appendChild(box);
   }
 
   // ---------- 第一次用：登入、把 AI 的 API 設好之後，回到主畫面時跳出「角色創建」入口 ----------
@@ -783,6 +819,7 @@
     w.el.classList.add("ready");
     w.waiters.splice(0).forEach((f) => f());
     checkCrumb(w);
+    if (w === wins[0]) { clearTimeout(stuckT); stuckT = 0; const st = document.getElementById("wos-stuck"); if (st) st.remove(); }
     if (w === wins[0] && !dreamFront) uncover();   // 主畫面好了才拿掉開機遮罩（開場在前面時等開場）
   }
   function waitReady(w, ms) {
