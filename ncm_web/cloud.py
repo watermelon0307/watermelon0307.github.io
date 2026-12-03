@@ -186,7 +186,7 @@ def _rate_ok(ip):
 # ───────────── 短暫快取：少打上游，也降低被風控的機會 ─────────────
 _cache_lock = threading.Lock()
 _cache = {}       # key -> (到期時間, 結果)
-_TTL = {"/api/search": 120, "/api/lyric": 6 * 3600, "/api/playurl": 240, "/api/pal": 7 * 86400}   # 播放地址本身約二十分鐘過期
+_TTL = {"/api/search": 120, "/api/lyric": 6 * 3600, "/api/playurl": 240, "/api/pal": 7 * 86400, "/api/chart": 1800}   # 播放地址本身約二十分鐘過期
 
 
 def _cached(path, key, fn):
@@ -323,15 +323,7 @@ def _playlists(q):
     return {"lists": out}
 
 
-def _playlist(q):
-    bad = _need_login()
-    if bad:
-        return bad
-    pid = str(q.get("id", "")).strip()
-    if not pid.isdigit() or len(pid) > 20:
-        return {"error": "歌單 id 不正確"}
-    offset = max(0, int(q.get("offset", 0) or 0))
-    limit = max(1, min(int(q.get("limit", 200) or 200), 300))
+def _pl_songs(pid, offset, limit):
     r = S.ncm_post("/weapi/v6/playlist/detail", {"id": int(pid), "n": 100000, "s": 8})
     pl = r.get("playlist") or {}
     if r.get("code") != 200 or not pl:
@@ -346,6 +338,25 @@ def _playlist(q):
     return {"name": pl.get("name", ""), "total": len(ids), "offset": offset, "songs": songs}
 
 
+def _playlist(q):
+    bad = _need_login()
+    if bad:
+        return bad
+    pid = str(q.get("id", "")).strip()
+    if not pid.isdigit() or len(pid) > 20:
+        return {"error": "歌單 id 不正確"}
+    offset = max(0, int(q.get("offset", 0) or 0))
+    limit = max(1, min(int(q.get("limit", 200) or 200), 300))
+    return _pl_songs(pid, offset, limit)
+
+
+CHART_ID = 3778678   # 網易雲熱歌榜（公開歌單，不用登入也看得到）
+
+
+def _chart(q):
+    limit = max(1, min(int(q.get("limit", 50) or 50), 100))
+    return _cached("/api/chart", "%s|%d" % (_uid(), limit), lambda: _pl_songs(CHART_ID, 0, limit))
+
 ROUTES = {
     "/api/health": lambda q: {"ok": True, "public": True, "rev": REV},
     "/api/status": _status,
@@ -358,9 +369,10 @@ ROUTES = {
     "/api/daily": _daily,
     "/api/playlists": _playlists,
     "/api/playlist": _playlist,
+    "/api/chart": _chart,
 }
 # 伺服器版本：打開 /health 就知道 Render 上跑的是不是最新的（2026.12.03＝有掃碼登入、逐字歌詞、封面取色）
-REV = "2026.12.03c"
+REV = "2026.12.03d"
 OPEN_PATHS = ("/api/health", "/health", "/")   # 不用白名單來源也能看（平台的健康檢查、自己用瀏覽器確認）
 
 

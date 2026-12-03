@@ -561,6 +561,17 @@
         return call('/api/playlist', { id: lk.id, limit: 100 }).then(function (p) { var ok = (p.songs || []); ok.forEach(addSong); inst.ncmLiked = ok.map(function (r) { return -Number(r.id); }); bump(); });
       }).catch(function () { /* 歌單拿不到：CD 牆維持原本的歌 */ });
     }
+    // 遊戲內建的歌只是擺設、放不了：在餘溫裡一律拿掉，只放網易雲的歌（沒登入＝熱歌榜，登入＝自己的歌）
+    if (inst && !inst.ncmOnly) {
+      inst.ncmOnly = true;
+      inst.SONGS = inst.SONGS.filter(function (x) { return x.id < 0; });
+      inst.HOT = ['周杰倫', '陳奕迅', '告白氣球', 'YOASOBI', '鄧紫棋', '晴天'];
+      inst.setState({ queue: [], recent: [], liked: {}, deck: 0 });
+      ready.then(function () { return call('/api/chart', { limit: 100 }); }).then(function (d) {
+        var ok = (d.songs || []).filter(function (r) { return !r.noCopyright; }).slice(0, 40);
+        ok.forEach(addSong); inst.ncmChart = ok.map(function (r) { return -Number(r.id); }); inst.setState({ ncmV: Date.now() });
+      }).catch(function () { /* 伺服器沒開：主畫面顯示載入中 */ });
+    }
     if (inst && inst.pushSearch && !inst._ncmSearch) {
       inst._ncmSearch = true;
       var ops = inst.pushSearch.bind(inst);
@@ -1835,9 +1846,9 @@
       tintNow();
       setInterval(tintNow, 600);
       // Cover Flow：搜尋框下面，搜尋時先收起來。登入網易雲後換成今天的每日推薦
-      var cfList = function () { var d = inst.ncmList ? inst.ncmList(inst.ncmDaily, 30) : []; return d.length > 2 ? d : (inst.SONGS || []).filter(function (x) { return !x.nc && x.id > 0; }); };
+      var cfList = function () { var d = inst.ncmList ? inst.ncmList(inst.ncmDaily, 30) : []; if (d.length < 3 && inst.ncmList) d = inst.ncmList(inst.ncmChart, 30); return d.length > 2 || inst.ncmOnly ? d : (inst.SONGS || []).filter(function (x) { return !x.nc && x.id > 0; }); };
       var songs = cfList();
-      if (fxFlag('coverflow') && songs.length > 2) {
+      if (fxFlag('coverflow') && (songs.length > 2 || inst.ncmOnly)) {
         var anchor = main.children[1] || null;
         var box = document.createElement('section');
         box.setAttribute('aria-label', '封面牆');
@@ -1847,7 +1858,7 @@
         var buildCf = function () {
           var old = box.querySelector('.cfhost'), host2 = document.createElement('div');
           host2.className = 'cfhost'; old.parentNode.replaceChild(host2, old);
-          box.querySelector('.cft').textContent = songs[0] && songs[0].id < 0 ? '今日推薦 · 網易雲' : '封面牆';
+          box.querySelector('.cft').textContent = songs[0] && (inst.ncmDaily || []).indexOf(songs[0].id) >= 0 ? '今日推薦 · 網易雲' : songs[0] && songs[0].id < 0 ? '熱歌榜 · 網易雲' : '封面牆';
           box.__ci = -1;
           var idx0 = Math.max(0, songs.findIndex(function (x) { return x.id === inst.state.cur; }));
           cf = FX.coverflow(host2, songs.map(function (x) {
@@ -1859,11 +1870,12 @@
             FX.fly(rect, { left: r.left + 70 * k, top: r.top + 150 * k, width: 250 * k, height: 250 * k }, 'background:' + inst.cover(x), { radius: '16px' });
           } });
         };
-        buildCf();
+        if (songs.length > 2) buildCf();
         setInterval(function () {
           var q = String(inst.state.q || '').trim();
-          box.style.display = q ? 'none' : '';
-          if (inst.state.ncmV !== cfV) { cfV = inst.state.ncmV; var nx = cfList(); if (nx.length > 2 && nx.map(function (x) { return x.id; }).join() !== songs.map(function (x) { return x.id; }).join()) { songs = nx; buildCf(); } }
+          box.style.display = q || !cf ? 'none' : '';
+          if (inst.state.ncmV !== cfV) { cfV = inst.state.ncmV; var nx = cfList(); if (nx.length > 2 && (!cf || nx.map(function (x) { return x.id; }).join() !== songs.map(function (x) { return x.id; }).join())) { songs = nx; buildCf(); } }
+          if (!cf) return;
           var ci = songs.findIndex(function (x) { return x.id === inst.state.cur; });
           if (ci >= 0 && ci !== box.__ci) { box.__ci = ci; if (cf.index !== ci) cf.go(ci); }
         }, 700);
