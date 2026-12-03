@@ -50,6 +50,7 @@ PORT = int(os.environ.get("NCM_PORT", "8787"))
 ROOT = os.path.dirname(os.path.abspath(__file__))
 COOKIE_FILE = os.path.join(ROOT, "cookie.txt")
 AV_DIR = os.path.join(ROOT, "av")
+BG_DIR = os.path.join(ROOT, "bg")   # 播放頁背景圖
 
 # 允許跨來源呼叫的網頁（餘溫 App 本體）。它們只能用 CORS_PATHS 裡的接口：
 # 也就是只能確認伺服器在不在；其餘接口（含登入、Cookie）一律只限本頁。
@@ -839,11 +840,11 @@ class Handler(BaseHTTPRequestHandler):
     def _static(self, path):
         if path in STATIC_FILES:
             full = os.path.join(ROOT, STATIC_FILES[path])
-        elif path.startswith("/av/"):
+        elif path.startswith("/av/") or path.startswith("/bg/"):
             name = os.path.basename(urllib.parse.unquote(path[4:]))
             if os.path.splitext(name)[1].lower() not in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
                 return self._send(404, b"not found", "text/plain")
-            full = os.path.join(AV_DIR, name)
+            full = os.path.join(AV_DIR if path.startswith("/av/") else BG_DIR, name)
         else:
             return self._send(404, b"not found", "text/plain")
         try:
