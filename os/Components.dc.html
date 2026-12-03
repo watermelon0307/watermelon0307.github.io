@@ -8,6 +8,10 @@
 <script src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="Components"></script>
 <script src="adapters.js"></script>
+<script src="csx-core.js"></script>
+<script src="csx-time.js"></script>
+<script src="csx-life.js"></script>
+<script src="csx-char.js"></script>
 <script src="lib/dc-runtime.js"></script>
 </head>
 <body>
@@ -165,6 +169,11 @@ body{margin:0}
 .m-acrylic .csbg::after{box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -1px 0 rgba(255,255,255,.2)}
 .m-jelly .csbg{background:radial-gradient(110% 80% at 30% 14%,rgba(255,255,255,.55),rgba(255,255,255,0) 42%),linear-gradient(180deg,var(--c1),var(--c));box-shadow:var(--shd),inset 0 -14px 24px rgba(0,0,0,.16),inset 0 10px 18px rgba(255,255,255,.35)}
 .m-jelly .csbg::after{left:10%;right:55%;top:9%;bottom:auto;height:16%;background:rgba(255,255,255,.55);border-radius:999px;filter:blur(1px)}
+.m-ceramic .csbg{background:radial-gradient(120% 90% at 26% 10%,#FFFFFF,rgba(255,255,255,0) 48%),linear-gradient(165deg,color-mix(in srgb,var(--cl) 34%,#FFFFFF),color-mix(in srgb,var(--c) 26%,#F5F2EC) 58%,color-mix(in srgb,var(--c) 44%,#E4DED6));box-shadow:var(--shd),inset 0 -14px 24px rgba(120,100,90,.2),inset 0 2px 0 rgba(255,255,255,.95),inset 0 0 0 1px rgba(255,255,255,.6)}
+.m-ceramic .csbg::after{left:8%;right:46%;top:7%;bottom:auto;height:20%;background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,0));border-radius:999px;filter:blur(2.5px);transform:rotate(-7deg)}
+.m-velvet .csbg{background:radial-gradient(140% 110% at 28% 0%,var(--c1),rgba(0,0,0,0) 56%),linear-gradient(170deg,var(--cd),color-mix(in srgb,var(--cd) 62%,#000) 82%);box-shadow:var(--shd),inset 0 0 28px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.14)}
+.m-velvet .csbg::before{background:repeating-linear-gradient(98deg,rgba(255,255,255,.055) 0 1px,rgba(255,255,255,0) 1px 3px),repeating-linear-gradient(8deg,rgba(0,0,0,.1) 0 1px,rgba(0,0,0,0) 1px 4px),radial-gradient(90% 60% at 72% 100%,var(--c2),rgba(0,0,0,0) 70%)}
+.m-velvet .csbg::after{box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),inset 0 -1px 0 rgba(0,0,0,.4)}
 .m-pearl .csbg{background:linear-gradient(135deg,#FFFBFF,#EAF1FF 28%,#FFE9F5 52%,#EEFFF7 76%,#FFF5E6);border:1px solid rgba(255,255,255,.85)}
 .m-pearl .csbg::before{background:radial-gradient(70% 60% at 25% 15%,rgba(255,255,255,.95),rgba(255,255,255,0) 60%),linear-gradient(180deg,var(--c3),rgba(255,255,255,0));opacity:.95}
 .m-pearl .csbg::after{background:conic-gradient(from 90deg at 60% 60%,rgba(255,200,230,.18),rgba(190,220,255,.2),rgba(210,255,230,.16),rgba(255,200,230,.18));mix-blend-mode:multiply}
@@ -1057,6 +1066,8 @@ body{margin:0}
     <sc-if value="{{it.isTxt}}" hint-placeholder-val="{{false}}"><div class="tx {{it.t.cls}}" style="font-family: {{it.t.font}}; text-align: {{it.t.al}}; justify-content: {{it.t.jc}}"><i class="txpaper" style="opacity: {{it.ly.bg}}"></i><sc-if value="{{it.t.tape}}" hint-placeholder-val="{{false}}"><i class="txtape" style="opacity: {{it.ly.deco}}"></i></sc-if><div class="txb" style="font-size: {{it.t.fs}}px; opacity: {{it.ly.main}}">{{it.t.text}}</div></div></sc-if>
     <!-- ===== 容器 ===== -->
     <sc-if value="{{it.isBox}}" hint-placeholder-val="{{false}}"><div class="bx"><sc-if value="{{it.b.tabsOn}}" hint-placeholder-val="{{false}}"><div class="bxt" style="opacity: {{it.ly.ctrl}}"><sc-for list="{{it.b.tabs}}" as="tb" hint-placeholder-count="0"><button class="csb" aria-pressed="{{tb.on}}" sc-camel-on-click="{{tb.go}}">{{tb.t}}</button></sc-for></div></sc-if><sc-if value="{{it.b.empty}}" hint-placeholder-val="{{false}}"><div class="bxe"><svg sc-camel-view-box="0 0 24 24" aria-hidden="true"><path d="M4 7h16v12H4zM8 4h8M12 10v6M9 13h6"></path></svg><span>{{it.b.et}}</span></div></sc-if><sc-if value="{{it.b.dotsOn}}" hint-placeholder-val="{{false}}"><div class="bxd" style="opacity: {{it.ly.ctrl}}"><sc-for list="{{it.b.dots}}" as="dt" hint-placeholder-count="0"><button class="csb" aria-pressed="{{dt.on}}" sc-camel-on-click="{{dt.go}}" aria-label="{{dt.t}}"></button></sc-for></div></sc-if></div></sc-if>
+    <!-- ===== 擴充組件（內容由 csx-*.js 畫進來） ===== -->
+    <sc-if value="{{it.isExt}}" hint-placeholder-val="{{false}}"><div class="csx" data-csx="{{it.e.k}}" data-id="{{it.e.id}}" data-st="{{it.e.st}}" data-v="{{it.e.v}}" data-c="{{it.e.c}}" data-ink="{{it.e.ink}}" data-cfg="{{it.e.cfg}}" style="opacity: {{it.ly.main}}"></div></sc-if>
     <!-- 粒子／掃描等動畫覆蓋層 -->
     <sc-if value="{{it.pf.on}}" hint-placeholder-val="{{false}}"><div class="cspf"><sc-for list="{{it.pf.pts}}" as="pf" hint-placeholder-count="0"><i style="left: {{pf.x}}%; animation-delay: {{pf.dl}}s; animation-duration: {{pf.d}}s; width: {{pf.s}}px; height: {{pf.s}}px"></i></sc-for></div></sc-if>
    </div>
@@ -1185,6 +1196,8 @@ body{margin:0}
     <sc-if value="{{it.isTxt}}" hint-placeholder-val="{{false}}"><div class="tx {{it.t.cls}}" style="font-family: {{it.t.font}}; text-align: {{it.t.al}}; justify-content: {{it.t.jc}}"><i class="txpaper" style="opacity: {{it.ly.bg}}"></i><sc-if value="{{it.t.tape}}" hint-placeholder-val="{{false}}"><i class="txtape" style="opacity: {{it.ly.deco}}"></i></sc-if><div class="txb" style="font-size: {{it.t.fs}}px; opacity: {{it.ly.main}}">{{it.t.text}}</div></div></sc-if>
     <!-- ===== 容器 ===== -->
     <sc-if value="{{it.isBox}}" hint-placeholder-val="{{false}}"><div class="bx"><sc-if value="{{it.b.tabsOn}}" hint-placeholder-val="{{false}}"><div class="bxt" style="opacity: {{it.ly.ctrl}}"><sc-for list="{{it.b.tabs}}" as="tb" hint-placeholder-count="0"><button class="csb" aria-pressed="{{tb.on}}" sc-camel-on-click="{{tb.go}}">{{tb.t}}</button></sc-for></div></sc-if><sc-if value="{{it.b.empty}}" hint-placeholder-val="{{false}}"><div class="bxe"><svg sc-camel-view-box="0 0 24 24" aria-hidden="true"><path d="M4 7h16v12H4zM8 4h8M12 10v6M9 13h6"></path></svg><span>{{it.b.et}}</span></div></sc-if><sc-if value="{{it.b.dotsOn}}" hint-placeholder-val="{{false}}"><div class="bxd" style="opacity: {{it.ly.ctrl}}"><sc-for list="{{it.b.dots}}" as="dt" hint-placeholder-count="0"><button class="csb" aria-pressed="{{dt.on}}" sc-camel-on-click="{{dt.go}}" aria-label="{{dt.t}}"></button></sc-for></div></sc-if></div></sc-if>
+    <!-- ===== 擴充組件（內容由 csx-*.js 畫進來） ===== -->
+    <sc-if value="{{it.isExt}}" hint-placeholder-val="{{false}}"><div class="csx" data-csx="{{it.e.k}}" data-id="{{it.e.id}}" data-st="{{it.e.st}}" data-v="{{it.e.v}}" data-c="{{it.e.c}}" data-ink="{{it.e.ink}}" data-cfg="{{it.e.cfg}}" style="opacity: {{it.ly.main}}"></div></sc-if>
     <!-- 粒子／掃描等動畫覆蓋層 -->
     <sc-if value="{{it.pf.on}}" hint-placeholder-val="{{false}}"><div class="cspf"><sc-for list="{{it.pf.pts}}" as="pf" hint-placeholder-count="0"><i style="left: {{pf.x}}%; animation-delay: {{pf.dl}}s; animation-duration: {{pf.d}}s; width: {{pf.s}}px; height: {{pf.s}}px"></i></sc-for></div></sc-if>
    </div>
@@ -1328,6 +1341,8 @@ body{margin:0}
     <sc-if value="{{it.isTxt}}" hint-placeholder-val="{{false}}"><div class="tx {{it.t.cls}}" style="font-family: {{it.t.font}}; text-align: {{it.t.al}}; justify-content: {{it.t.jc}}"><i class="txpaper" style="opacity: {{it.ly.bg}}"></i><sc-if value="{{it.t.tape}}" hint-placeholder-val="{{false}}"><i class="txtape" style="opacity: {{it.ly.deco}}"></i></sc-if><div class="txb" style="font-size: {{it.t.fs}}px; opacity: {{it.ly.main}}">{{it.t.text}}</div></div></sc-if>
     <!-- ===== 容器 ===== -->
     <sc-if value="{{it.isBox}}" hint-placeholder-val="{{false}}"><div class="bx"><sc-if value="{{it.b.tabsOn}}" hint-placeholder-val="{{false}}"><div class="bxt" style="opacity: {{it.ly.ctrl}}"><sc-for list="{{it.b.tabs}}" as="tb" hint-placeholder-count="0"><button class="csb" aria-pressed="{{tb.on}}" sc-camel-on-click="{{tb.go}}">{{tb.t}}</button></sc-for></div></sc-if><sc-if value="{{it.b.empty}}" hint-placeholder-val="{{false}}"><div class="bxe"><svg sc-camel-view-box="0 0 24 24" aria-hidden="true"><path d="M4 7h16v12H4zM8 4h8M12 10v6M9 13h6"></path></svg><span>{{it.b.et}}</span></div></sc-if><sc-if value="{{it.b.dotsOn}}" hint-placeholder-val="{{false}}"><div class="bxd" style="opacity: {{it.ly.ctrl}}"><sc-for list="{{it.b.dots}}" as="dt" hint-placeholder-count="0"><button class="csb" aria-pressed="{{dt.on}}" sc-camel-on-click="{{dt.go}}" aria-label="{{dt.t}}"></button></sc-for></div></sc-if></div></sc-if>
+    <!-- ===== 擴充組件（內容由 csx-*.js 畫進來） ===== -->
+    <sc-if value="{{it.isExt}}" hint-placeholder-val="{{false}}"><div class="csx" data-csx="{{it.e.k}}" data-id="{{it.e.id}}" data-st="{{it.e.st}}" data-v="{{it.e.v}}" data-c="{{it.e.c}}" data-ink="{{it.e.ink}}" data-cfg="{{it.e.cfg}}" style="opacity: {{it.ly.main}}"></div></sc-if>
     <!-- 粒子／掃描等動畫覆蓋層 -->
     <sc-if value="{{it.pf.on}}" hint-placeholder-val="{{false}}"><div class="cspf"><sc-for list="{{it.pf.pts}}" as="pf" hint-placeholder-count="0"><i style="left: {{pf.x}}%; animation-delay: {{pf.dl}}s; animation-duration: {{pf.d}}s; width: {{pf.s}}px; height: {{pf.s}}px"></i></sc-for></div></sc-if>
    </div>
@@ -1457,6 +1472,8 @@ body{margin:0}
     <sc-if value="{{it.isTxt}}" hint-placeholder-val="{{false}}"><div class="tx {{it.t.cls}}" style="font-family: {{it.t.font}}; text-align: {{it.t.al}}; justify-content: {{it.t.jc}}"><i class="txpaper" style="opacity: {{it.ly.bg}}"></i><sc-if value="{{it.t.tape}}" hint-placeholder-val="{{false}}"><i class="txtape" style="opacity: {{it.ly.deco}}"></i></sc-if><div class="txb" style="font-size: {{it.t.fs}}px; opacity: {{it.ly.main}}">{{it.t.text}}</div></div></sc-if>
     <!-- ===== 容器 ===== -->
     <sc-if value="{{it.isBox}}" hint-placeholder-val="{{false}}"><div class="bx"><sc-if value="{{it.b.tabsOn}}" hint-placeholder-val="{{false}}"><div class="bxt" style="opacity: {{it.ly.ctrl}}"><sc-for list="{{it.b.tabs}}" as="tb" hint-placeholder-count="0"><button class="csb" aria-pressed="{{tb.on}}" sc-camel-on-click="{{tb.go}}">{{tb.t}}</button></sc-for></div></sc-if><sc-if value="{{it.b.empty}}" hint-placeholder-val="{{false}}"><div class="bxe"><svg sc-camel-view-box="0 0 24 24" aria-hidden="true"><path d="M4 7h16v12H4zM8 4h8M12 10v6M9 13h6"></path></svg><span>{{it.b.et}}</span></div></sc-if><sc-if value="{{it.b.dotsOn}}" hint-placeholder-val="{{false}}"><div class="bxd" style="opacity: {{it.ly.ctrl}}"><sc-for list="{{it.b.dots}}" as="dt" hint-placeholder-count="0"><button class="csb" aria-pressed="{{dt.on}}" sc-camel-on-click="{{dt.go}}" aria-label="{{dt.t}}"></button></sc-for></div></sc-if></div></sc-if>
+    <!-- ===== 擴充組件（內容由 csx-*.js 畫進來） ===== -->
+    <sc-if value="{{it.isExt}}" hint-placeholder-val="{{false}}"><div class="csx" data-csx="{{it.e.k}}" data-id="{{it.e.id}}" data-st="{{it.e.st}}" data-v="{{it.e.v}}" data-c="{{it.e.c}}" data-ink="{{it.e.ink}}" data-cfg="{{it.e.cfg}}" style="opacity: {{it.ly.main}}"></div></sc-if>
     <!-- 粒子／掃描等動畫覆蓋層 -->
     <sc-if value="{{it.pf.on}}" hint-placeholder-val="{{false}}"><div class="cspf"><sc-for list="{{it.pf.pts}}" as="pf" hint-placeholder-count="0"><i style="left: {{pf.x}}%; animation-delay: {{pf.dl}}s; animation-duration: {{pf.d}}s; width: {{pf.s}}px; height: {{pf.s}}px"></i></sc-for></div></sc-if>
    </div>
@@ -1716,6 +1733,8 @@ body{margin:0}
     <sc-if value="{{it.isTxt}}" hint-placeholder-val="{{false}}"><div class="tx {{it.t.cls}}" style="font-family: {{it.t.font}}; text-align: {{it.t.al}}; justify-content: {{it.t.jc}}"><i class="txpaper" style="opacity: {{it.ly.bg}}"></i><sc-if value="{{it.t.tape}}" hint-placeholder-val="{{false}}"><i class="txtape" style="opacity: {{it.ly.deco}}"></i></sc-if><div class="txb" style="font-size: {{it.t.fs}}px; opacity: {{it.ly.main}}">{{it.t.text}}</div></div></sc-if>
     <!-- ===== 容器 ===== -->
     <sc-if value="{{it.isBox}}" hint-placeholder-val="{{false}}"><div class="bx"><sc-if value="{{it.b.tabsOn}}" hint-placeholder-val="{{false}}"><div class="bxt" style="opacity: {{it.ly.ctrl}}"><sc-for list="{{it.b.tabs}}" as="tb" hint-placeholder-count="0"><button class="csb" aria-pressed="{{tb.on}}" sc-camel-on-click="{{tb.go}}">{{tb.t}}</button></sc-for></div></sc-if><sc-if value="{{it.b.empty}}" hint-placeholder-val="{{false}}"><div class="bxe"><svg sc-camel-view-box="0 0 24 24" aria-hidden="true"><path d="M4 7h16v12H4zM8 4h8M12 10v6M9 13h6"></path></svg><span>{{it.b.et}}</span></div></sc-if><sc-if value="{{it.b.dotsOn}}" hint-placeholder-val="{{false}}"><div class="bxd" style="opacity: {{it.ly.ctrl}}"><sc-for list="{{it.b.dots}}" as="dt" hint-placeholder-count="0"><button class="csb" aria-pressed="{{dt.on}}" sc-camel-on-click="{{dt.go}}" aria-label="{{dt.t}}"></button></sc-for></div></sc-if></div></sc-if>
+    <!-- ===== 擴充組件（內容由 csx-*.js 畫進來） ===== -->
+    <sc-if value="{{it.isExt}}" hint-placeholder-val="{{false}}"><div class="csx" data-csx="{{it.e.k}}" data-id="{{it.e.id}}" data-st="{{it.e.st}}" data-v="{{it.e.v}}" data-c="{{it.e.c}}" data-ink="{{it.e.ink}}" data-cfg="{{it.e.cfg}}" style="opacity: {{it.ly.main}}"></div></sc-if>
     <!-- 粒子／掃描等動畫覆蓋層 -->
     <sc-if value="{{it.pf.on}}" hint-placeholder-val="{{false}}"><div class="cspf"><sc-for list="{{it.pf.pts}}" as="pf" hint-placeholder-count="0"><i style="left: {{pf.x}}%; animation-delay: {{pf.dl}}s; animation-duration: {{pf.d}}s; width: {{pf.s}}px; height: {{pf.s}}px"></i></sc-for></div></sc-if>
    </div>
@@ -1736,9 +1755,9 @@ body{margin:0}
 class Component extends DCLogic {
   __wos = (window.WOS && window.WOS.attach) ? window.WOS.attach(this) : null;
   // ================= Component Studio：組件註冊中心與常數 =================
-  CSCAT = [['all', '全部'], ['time', '時間資訊'], ['char', '角色社交'], ['media', '音樂療癒'], ['life', '手帳生活'], ['rpg', '新霓市'], ['deco', '裝飾'], ['box', '容器'], ['mine', '我的預設']];
-  // 尺寸：S 170×170、M 350×170、L 350×350、T 170×350
-  CSZ = { S: [170, 170], M: [350, 170], L: [350, 350], T: [170, 350] };
+  CSCAT = [['all', '全部'], ['time', '時間資訊'], ['char', '角色社交'], ['media', '音樂療癒'], ['eco', '生態療癒'], ['life', '手帳生活'], ['rpg', '新霓市'], ['deco', '裝飾'], ['box', '容器'], ['mine', '我的預設']];
+  // 尺寸（桌面是 4 欄的格子，一格 80、間距 10）：S 2×2、W 3×2、M 4×2、T 2×4、L 4×4、X 4×6、F 全螢幕
+  CSZ = { S: [170, 170], W: [260, 170], M: [350, 170], L: [350, 350], T: [170, 350], X: [350, 530], F: [390, 844] };
   // [名稱, 分類, 家族, 變體, 預設尺寸, 說明, 權限, 預設設定]
   CST = {
     clock_digital: ['數字時鐘', 'time', 'clk', 'digital', 'S', '12／24 小時制、秒數、字體自訂', [], { h24: true, sec: false, font: 'orb', date: true }],
@@ -1799,15 +1818,15 @@ class Component extends DCLogic {
     stack: ['智慧堆疊', 'box', 'box', 'stack', 'M', '把多個組件疊在一起，上下切換', [], { kids: [], i: 0, auto: false }],
     tabs: ['分頁容器', 'box', 'box', 'tabs', 'L', '用分頁切換不同組件', [], { kids: [], i: 0 }]
   };
-  CSMAT = [['none', '無', 0], ['liquid', '液態玻璃', 0], ['frost', '磨砂玻璃', 1], ['fluff', '絨毛', 1], ['paper', '手帳紙張', 1], ['metal', '賽博金屬', 0], ['acrylic', '虹彩壓克力', 0], ['jelly', '果凍', 0], ['pearl', '珍珠母貝', 1], ['pixel', '電子像素', 0]];
-  CSMATD = { liquid: '透亮高光、邊緣光暈、背景模糊', frost: '朦朧、細微顆粒', fluff: '柔軟纖維、毛流', paper: '紙紋、壓印、纖維', metal: '金屬拉絲、發光邊框', acrylic: '干涉色、透明反射', jelly: '半透明、彈性質感', pearl: '柔和珠光、細膩反射', pixel: '掃描線、像素發光', none: '只保留內容' };
+  CSMAT = [['none', '無', 0], ['liquid', '液態玻璃', 0], ['frost', '磨砂玻璃', 1], ['fluff', '絨毛', 1], ['paper', '手帳紙張', 1], ['metal', '賽博金屬', 0], ['acrylic', '虹彩壓克力', 0], ['jelly', '果凍', 0], ['pearl', '珍珠母貝', 1], ['ceramic', '陶瓷', 1], ['velvet', '絲絨', 1], ['pixel', '電子像素', 0]];
+  CSMATD = { liquid: '透亮高光、邊緣光暈、背景模糊', frost: '朦朧、細微顆粒', fluff: '柔軟纖維、毛流', paper: '紙紋、壓印、纖維', metal: '金屬拉絲、發光邊框', acrylic: '干涉色、透明反射', jelly: '半透明、彈性質感', pearl: '柔和珠光、細膩反射', ceramic: '溫潤釉面、柔和高光', velvet: '深色絨面、細密絨毛', pixel: '掃描線、像素發光', none: '只保留內容' };
   CSPAL = ['#C4B5FD', '#FF8AC8', '#7FF6FF', '#8FB8FF', '#FFC46B', '#7FF6C8', '#FF6B8A', '#F2EDE4', '#2A2E5A', '#1A1A1A'];
   CSANIM = [['none', '無'], ['breathe', '呼吸'], ['float', '漂浮'], ['spring', '彈性回饋'], ['swing', '搖晃'], ['flip', '翻頁'], ['sweep', '光線掃過'], ['spin', '旋轉'], ['particle', '粒子飄散'], ['liquid', '液態變形'], ['parallax', '視差移動'], ['audio', '音訊反應'], ['weather', '天氣聯動'], ['scan', '像素掃描'], ['bone', '骨骼動畫'], ['key', '自訂關鍵幀']];
   CSTRIGA = [['always', '持續'], ['tap', '點擊時'], ['load', '進入時'], ['music', '播放音樂時'], ['rain', '城市下雨時']];
   CSEASE = [['ease', '平滑'], ['linear', '線性'], ['spring', '彈簧'], ['inout', '緩入緩出']];
   CSLOOP = [[0, '∞'], [1, '1 次'], [2, '2 次'], [3, '3 次'], [5, '5 次']];
   CSBLEND = [['normal', '正常'], ['screen', '濾色'], ['multiply', '色彩增值'], ['overlay', '覆疊'], ['soft-light', '柔光'], ['difference', '差異化']];
-  CSMASK = [['none', '無'], ['circle', '圓形'], ['round', '圓角'], ['heart', '愛心'], ['star', '星形'], ['arch', '拱門']];
+  CSMASK = [['none', '無'], ['circle', '圓形'], ['round', '圓角'], ['heart', '愛心'], ['star', '星形'], ['arch', '拱門'], ['hex', '六角'], ['diamond', '菱形'], ['cloud', '雲朵'], ['flower', '花朵'], ['ticket', '票券'], ['blob', '卵石']];
   CSTRIG = [['time', '時間到達'], ['msg', '收到訊息'], ['rain', '城市下雨'], ['music', '音樂播放'], ['done', '待辦全部完成'], ['state', '角色狀態改變'], ['dist', '進入行政區']];
   CSACT = [['none', '無'], ['app', '開啟 App'], ['toggle', '切換狀態'], ['music', '播放／暫停音樂'], ['next', '切換組件內容'], ['toast', '顯示提醒'], ['anim', '播放動畫'], ['bg', '切換背景'], ['color', '切換主題色']];
   CSAPP = [['Home.dc.html', '主畫面'], ['Messages.dc.html', '短信'], ['Moments.dc.html', '朋友圈'], ['Diary.dc.html', '手帳'], ['Music.dc.html', '音樂'], ['NeonCity.dc.html', '新霓市'], ['Wallet.dc.html', '錢包'], ['Photos.dc.html', '相簿'], ['Notes.dc.html', '備忘錄'], ['Settings.dc.html', '設定']];
@@ -1825,7 +1844,7 @@ class Component extends DCLogic {
   CSTRACK = [['Midnight Signal', 'NEON RADIO', 84, [0, 3, 7, 10], 'sq', ['#2A1E5C', '#FF4FD8']], ['薄荷色的午後', 'MINT TAPES', 92, [0, 4, 7, 11], 'tri', ['#7FF6C8', '#1E5A50']], ['Neon Rain', 'GREY LINE FM', 110, [0, 2, 3, 7], 'saw', ['#41E8FF', '#1A1446']], ['海堤日落', 'SEASIDE LOOP', 72, [0, 4, 7, 9], 'sine', ['#FFB49A', '#3A2E6A']]];
   CSNOISE = [['rain', '雨聲'], ['wave', '海浪'], ['forest', '森林'], ['fire', '壁爐']];
   CSMOOD = [['開心', '#FFD27A'], ['平靜', '#7FF6C8'], ['期待', '#FF8AC8'], ['疲倦', '#A9B4D8'], ['低落', '#7FA2E8'], ['煩躁', '#FF8A6B']];
-  CSWORD = { ja: [['ありがとう', '謝謝'], ['おはよう', '早安'], ['さくら', '櫻花'], ['ゆめ', '夢想'], ['そら', '天空'], ['ほし', '星星'], ['まち', '城市'], ['あめ', '雨']], en: [['serendipity', '意外的美好'], ['luminous', '發光的'], ['drizzle', '毛毛雨'], ['wander', '漫步'], ['cozy', '溫暖舒適的'], ['horizon', '地平線'], ['whisper', '低語'], ['neon', '霓虹'] ] };
+  CSWORD = { ja: [['ありがとう', '謝謝'], ['おはよう', '早安'], ['さくら', '櫻花'], ['ゆめ', '夢想'], ['そら', '天空'], ['ほし', '星星'], ['まち', '城市'], ['あめ', '雨']], en: [['serendipity', '意外的美好'], ['luminous', '發光的'], ['drizzle', '毛毛雨'], ['wander', '漫步'], ['cozy', '溫暖舒適的'], ['horizon', '地平線'], ['whisper', '低語'], ['neon', '霓虹'] ], ko: [['안녕하세요', '你好'], ['감사합니다', '謝謝'], ['하늘', '天空'], ['별', '星星'], ['꿈', '夢想'], ['비', '雨'], ['바다', '大海'], ['봄', '春天']] };
   CSPLANT = [['多肉', '#7FC8A0'], ['薄荷', '#5FD08A'], ['小雛菊', '#FFD86B']];
   CSBUD = ['今天也辛苦了。', '要不要喝口水？', '我在這裡陪你。', '外面好像要下雨了。', '休息一下也很好。', '嗨！'];
   CSDIST = [['alley', '舊巷市集', '#FFB070', '舊巷夜市 · 薄荷咖啡館 · 外送站'], ['core', '霓虹中心', '#7FB2FF', '霓虹企業集團 · 國際百貨 · Sky Garden'], ['port', '星港', '#C9A8FF', '星港劇院 · Aurora 錄音室'], ['academy', '瀾核', '#5BD3EA', '新霓科技大學 · 瀾核科技總部'], ['green', '地下灰線', '#B8A6E0', '灰線舊車站 · 無名書庫'], ['sea', '海堤', '#8ACBDD', '海月沙灘 · 月光摩天輪']];
@@ -1846,7 +1865,7 @@ class Component extends DCLogic {
   CSTAL = { early: ['早起鳥', 'N'], appetite: ['好胃口', 'N'], compass: ['方向感', 'N'], tidy: ['整理控', 'N'], patient: ['耐心', 'N'], sleeper: ['好眠', 'N'], careful: ['細心', 'N'], sunny: ['樂天', 'N'], crafty: ['靈巧雙手', 'R'], social: ['社交達人', 'R'], memory: ['好記性', 'R'], thrifty: ['精打細算', 'R'], athlete: ['運動神經', 'R'], listener: ['傾聽者', 'R'], nightowl: ['夜行者', 'R'], muse: ['靈感湧現', 'SR'], stage: ['舞台魅力', 'SR'], market: ['數字直覺', 'SR'], coder: ['程式腦', 'SR'], lens: ['攝影眼', 'SR'], pitch: ['絕對音感', 'SSR'], lead: ['天生主角', 'SSR'], chef: ['料理天才', 'SSR'], poly: ['跨界奇才', 'UR'], lucky: ['幸運星', 'UR'] };
   // 組件內部圖層（依家族）
   CSLY = { bg: '背景', main: '主要內容', sub: '次要資訊', deco: '裝飾', fx: '特效', ctrl: '控制鍵' };
-  CSLYF = { clk: ['bg', 'main', 'sub', 'deco'], gen: ['bg', 'main', 'sub', 'deco', 'ctrl'], grd: ['bg', 'main', 'sub', 'ctrl'], wx: ['bg', 'main', 'fx', 'deco'], mus: ['bg', 'main', 'deco', 'ctrl', 'fx'], art: ['bg', 'main', 'deco', 'fx', 'sub'], img: ['bg', 'main', 'sub'], card: ['bg', 'main', 'sub'], map: ['bg', 'main', 'sub'], dk: ['main', 'fx'], txt: ['bg', 'main', 'deco'], box: ['bg', 'ctrl'] };
+  CSLYF = { clk: ['bg', 'main', 'sub', 'deco'], gen: ['bg', 'main', 'sub', 'deco', 'ctrl'], grd: ['bg', 'main', 'sub', 'ctrl'], wx: ['bg', 'main', 'fx', 'deco'], mus: ['bg', 'main', 'deco', 'ctrl', 'fx'], art: ['bg', 'main', 'deco', 'fx', 'sub'], img: ['bg', 'main', 'sub'], card: ['bg', 'main', 'sub'], map: ['bg', 'main', 'sub'], dk: ['main', 'fx'], txt: ['bg', 'main', 'deco'], box: ['bg', 'ctrl'], ext: ['bg', 'main'] };
   CSFONT = [['orb', '未來', "'Orbitron', 'Noto Sans TC', sans-serif"], ['round', '圓體', "'Zen Maru Gothic', 'Noto Sans TC', sans-serif"], ['serif', '明體', "'Noto Serif TC', serif"], ['hand', '手寫', "'Caveat', 'Zen Maru Gothic', cursive"], ['mono', '等寬', "ui-monospace, 'SF Mono', Menlo, monospace"], ['px', '像素', "'Silkscreen', 'Noto Sans TC', monospace"], ['sans', '黑體', "'Noto Sans TC', sans-serif"]];
   CSPAPER = [['line', '橫線'], ['grid', '方格'], ['kraft', '牛皮'], ['pink', '粉紅'], ['plain', '素面']];
   CSDIAL = [['dots', '圓點'], ['num', '數字'], ['roman', '羅馬'], ['none', '極簡']];
@@ -1878,9 +1897,22 @@ class Component extends DCLogic {
     stack: [['kids', 'kids', '堆疊內容'], ['auto', 'bool', '自動輪播']],
     tabs: [['kids', 'kids', '分頁內容']]
   };
-  CSOPT = { wxsrc: [['neon', '連動新霓市'], ['man', '手動']], breath: [['478', '4-7-8 呼吸'], ['box', '方塊呼吸']], deck: [['ja', '日文'], ['en', '英文'], ['mine', '自訂']], align: [['left', '靠左'], ['center', '置中'], ['right', '靠右']] };
+  CSOPT = { wxsrc: [['neon', '連動新霓市'], ['man', '手動']], breath: [['478', '4-7-8 呼吸'], ['box', '方塊呼吸']], deck: [['ja', '日文'], ['en', '英文'], ['ko', '韓文'], ['mine', '自訂']], align: [['left', '靠左'], ['center', '置中'], ['right', '靠右']] };
   // 預設事件（依類型）
   CSDEFEV = { lastmsg: ['app', 'Messages.dc.html'], moments: ['app', 'Moments.dc.html'], cityinfo: ['app', 'NeonCity.dc.html'], assets: ['app', 'Wallet.dc.html'] };
+  // 擴充組件（os/csx-*.js 用 CSX.reg 登記；內容由那邊畫進 .csx 節點）：併進註冊中心，類型 id 是「x_鍵」、家族 ext
+  _csx = this.csxMerge();
+  csxMerge() {
+    const X = window.CSX; if (!X || !X.defs) return 0; let n = 0;
+    X.order.forEach((k) => { const d = X.defs[k], id = 'x_' + k; if (!d || this.CST[id]) return;
+      this.CST[id] = [String(d.name || k).slice(0, 12), this.CSCAT.some((c) => c[0] === d.cat) ? d.cat : 'deco', 'ext', k, this.CSZ[d.size] ? d.size : 'S', String(d.desc || '').slice(0, 40), [], JSON.parse(JSON.stringify(d.cfg || {}))];
+      if (Array.isArray(d.fields) && d.fields.length) this.CSFIELD[id] = d.fields;
+      if (d.opts) Object.keys(d.opts).forEach((o) => { if (!this.CSOPT[o]) this.CSOPT[o] = d.opts[o]; });
+      n++; });
+    return n;
+  }
+  csxDef(type) { const T = this.CST[type], X = window.CSX; return T && T[2] === 'ext' && X ? X.defs[T[3]] || null : null; }
+  csxBind() { const X = window.CSX; if (!X) return; X.host = { set: (id, p) => this.csCfgSet(id, p), toast: (t) => this.csToast(t), music: { now: () => this.csMusicNow(), toggle: () => this.csAuToggle(), next: (d) => this.csAuNext(d < 0 ? -1 : 1) } }; if (X.rescan) X.rescan(); }
   // ================= Component Studio 引擎 · 核心（Studio 與主畫面共用；所有成員以 cs 開頭） =================
   CS_VER = 1;
   CS_EVK = ['onClick', 'onDoubleClick', 'onLongPress', 'onSwipeLeft', 'onSwipeRight'];
@@ -1901,13 +1933,14 @@ class Component extends DCLogic {
     const o = this.csJS('warmth.cs'), d = this.csDef();
     this._csRaw = this.csGet('warmth.cs');
     if (!o || typeof o !== 'object') return d;
-    d.boards = (Array.isArray(o.boards) ? o.boards : []).slice(0, 12).map((b) => this.csNormBoard(b, b && b.src === 'import' ? 'import' : 'local')).filter(Boolean);
+    d.boards = (Array.isArray(o.boards) ? o.boards : []).slice(0, 17).map((b) => this.csNormBoard(b, b && b.src === 'import' ? 'import' : 'local')).filter(Boolean);
     const seen = {}; d.boards.forEach((b) => { if (seen[b.id]) b.id = this.csUid('b'); seen[b.id] = 1; });
     d.cur = typeof o.cur === 'string' ? o.cur : '';
     d.presets = (Array.isArray(o.presets) ? o.presets : []).slice(0, 40).map((p) => { const it = p && this.csNorm(p.item, 'local'); return it ? { id: this.csId(p.id) || this.csUid('p'), n: this.csStr(p.n, 16) || it.name, at: +p.at || Date.now(), item: it } : null; }).filter(Boolean);
     ['fav', 'owned'].forEach((k) => { if (o[k] && typeof o[k] === 'object') Object.keys(o[k]).slice(0, 300).forEach((x) => { d[k][this.csStr(x, 40)] = +o[k][x] || 1; }); });
     d.works = (Array.isArray(o.works) ? o.works : []).slice(0, 30).map((w) => this.csNormWork(w)).filter(Boolean);
-    d.home = (Array.isArray(o.home) ? o.home : []).filter((x) => typeof x === 'string' && d.boards.some((b) => b.id === x)).slice(0, 2);
+    { const dk = {}; d.boards = d.boards.filter((b) => { if (b.desk < 0) return true; if (dk[b.desk]) return false; dk[b.desk] = 1; return true; }); const free = d.boards.filter((b) => b.desk < 0).slice(0, 12); d.boards = d.boards.filter((b) => b.desk >= 0 || free.indexOf(b) >= 0); }
+    d.home = (Array.isArray(o.home) ? o.home : []).filter((x) => typeof x === 'string' && d.boards.some((b) => b.id === x && b.desk < 0)).slice(0, 2);
     if (o.set && typeof o.set === 'object') Object.keys(d.set).forEach((k) => { if (typeof o.set[k] === 'boolean') d.set[k] = o.set[k]; });
     return d;
   }
@@ -1949,8 +1982,8 @@ class Component extends DCLogic {
   csToast(t) { if (this.csHostToast) this.csHostToast(t); }
   // ---------- 組件預設 ----------
   csFam(type) { const T = this.CST[type]; return T ? T[2] : ''; }
-  csDefMat(type) { const f = this.csFam(type); return f === 'dk' || f === 'txt' || f === 'img' ? 'none' : type === 'clock_analog' || type === 'cd' ? 'none' : 'liquid'; }
-  csDefRad(type, w, h) { const f = this.csFam(type); if (f === 'dk' || f === 'txt' && type !== 'neontext') return 0; if (type === 'polaroid') return 4; if (type === 'neontext') return 18; return Math.round(Math.min(32, Math.max(14, Math.min(w, h) * 0.16))); }
+  csDefMat(type) { const f = this.csFam(type); if (f === 'ext') { const d = this.csxDef(type); return d && this.CSMAT.some((m) => m[0] === d.mat) ? d.mat : 'liquid'; } return f === 'dk' || f === 'txt' || f === 'img' ? 'none' : type === 'clock_analog' || type === 'cd' ? 'none' : 'liquid'; }
+  csDefRad(type, w, h) { const f = this.csFam(type); if (f === 'ext' && this.csDefMat(type) === 'none') return 0; if (f === 'dk' || f === 'txt' && type !== 'neontext') return 0; if (type === 'polaroid') return 4; if (type === 'neontext') return 18; return Math.round(Math.min(32, Math.max(14, Math.min(w, h) * 0.16))); }
   csDefAnim(type) {
     const a = { type: 'none', duration: 3, delay: 0, loop: 0, easing: 'ease', speed: 1, trigger: 'always', enabled: true, keys: null };
     if (type === 'butterfly') Object.assign(a, { type: 'float', duration: 4 });
@@ -1972,7 +2005,7 @@ class Component extends DCLogic {
       appearance: Object.assign(this.csDefApp(type, w, h), o.app || {}),
       dataBinding: { src: '' }, events: ev, animation: this.csDefAnim(type),
       permissions: { granted: T[6].filter((p) => this.CSPRIV.indexOf(p) < 0), source: 'official' },
-      layers: {}, responsive: { mode: 'auto' }, locked: false, hidden: false, gid: '', parent: '', float: false, expand: false, variants: [], vi: 0,
+      layers: {}, responsive: { mode: 'auto' }, locked: false, hidden: false, gid: '', parent: '', float: false, expand: false, back: false, variants: [], vi: 0,
       cfg: JSON.parse(JSON.stringify(T[7]))
     };
     if (type === 'countdown') it.cfg.d = this.csDayKey(new Date(Date.now() + 30 * 864e5));
@@ -2009,7 +2042,7 @@ class Component extends DCLogic {
     it.permissions = { granted: imp ? [] : (Array.isArray(P.granted) ? P.granted.filter((p) => need.indexOf(p) >= 0) : base.permissions.granted), source: imp || P.source === 'import' ? 'import' : 'official' };
     it.layers = {}; const LY = r.layers || {}; (this.CSLYF[this.csFam(type)] || []).forEach((k) => { const l = LY[k]; if (l && typeof l === 'object') it.layers[k] = { v: l.v !== false, o: Math.round(this.csNum(l.o, 0, 100, 100)) }; });
     it.responsive = { mode: (r.responsive || {}).mode === 'fixed' ? 'fixed' : 'auto' };
-    it.locked = !!r.locked; it.hidden = !!r.hidden; it.gid = this.csId(r.gid); it.parent = this.csId(r.parent); it.float = !!r.float; it.expand = !!r.expand;
+    it.locked = !!r.locked; it.hidden = !!r.hidden; it.gid = this.csId(r.gid); it.parent = this.csId(r.parent); it.float = !!r.float; it.expand = !!r.expand; it.back = !!r.back;
     it.variants = (Array.isArray(r.variants) ? r.variants : []).slice(0, 5).map((v) => (v && v.appearance ? { n: this.csStr(v.n, 10) || '變體', appearance: this.csNormApp(v.appearance, it.appearance) } : null)).filter(Boolean);
     it.vi = Math.round(this.csNum(r.vi, 0, it.variants.length, 0));
     it.cfg = this.csNormCfg(type, r.cfg, base.cfg);
@@ -2030,6 +2063,7 @@ class Component extends DCLogic {
     return [];
   }
   csNormCfg(type, c, def) {
+    if (this.csFam(type) === 'ext') { const X = window.CSX; return X && X.cleanCfg ? X.cleanCfg(c, def) : JSON.parse(JSON.stringify(def)); }
     const out = JSON.parse(JSON.stringify(def)); if (!c || typeof c !== 'object') return out;
     Object.keys(def).forEach((k) => {
       const dv = def[k], v = c[k]; if (v === undefined) return;
@@ -2047,7 +2081,7 @@ class Component extends DCLogic {
     if (out.kind !== undefined && !this.CSNOISE.some((f) => f[0] === out.kind)) out.kind = def.kind;
     if (out.man !== undefined && !this.CSWXT[out.man]) out.man = def.man;
     if (out.src !== undefined && ['neon', 'man'].indexOf(out.src) < 0) out.src = def.src;
-    if (out.deck !== undefined && ['ja', 'en', 'mine'].indexOf(out.deck) < 0) out.deck = def.deck;
+    if (out.deck !== undefined && ['ja', 'en', 'ko', 'mine'].indexOf(out.deck) < 0) out.deck = def.deck;
     if (out.align !== undefined && ['left', 'center', 'right'].indexOf(out.align) < 0) out.align = def.align;
     if (out.mode !== undefined && ['478', 'box'].indexOf(out.mode) < 0) out.mode = def.mode;
     return out;
@@ -2074,7 +2108,7 @@ class Component extends DCLogic {
     items.forEach((it) => { if (it.parent && !items.some((p) => p.id === it.parent && this.csFam(p.type) === 'box')) it.parent = ''; });
     items.forEach((it) => { if (this.csFam(it.type) === 'box') { const ks = (it.cfg.kids || []).filter((k) => items.some((c) => c.id === k && c.parent === it.id)); items.forEach((c) => { if (c.parent === it.id && ks.indexOf(c.id) < 0) ks.push(c.id); }); it.cfg.kids = ks.slice(0, 8); } });
     items.forEach((it) => { if (it.parent) { const p = items.find((q) => q.id === it.parent); if (!p || p.cfg.kids.indexOf(it.id) < 0) it.parent = ''; } });
-    return { id: this.csId(b.id) || this.csUid('b'), v: 1, name: this.csStr(b.name, 20) || '我的畫板', bg: this.CSBG.some((x) => x[0] === b.bg) ? b.bg : 'night', bgImg: this.csImg(b.bgImg), bgImgOff: !!b.bgImgOff, color: this.csColor(b.color, '#C4B5FD'),
+    return { id: this.csId(b.id) || this.csUid('b'), v: 1, desk: Number.isInteger(b.desk) && b.desk >= 0 && b.desk <= 4 ? b.desk : -1, name: this.csStr(b.name, 20) || '我的畫板', bg: this.CSBG.some((x) => x[0] === b.bg) ? b.bg : 'night', bgImg: this.csImg(b.bgImg), bgImgOff: !!b.bgImgOff, color: this.csColor(b.color, '#C4B5FD'),
       items, rules: (Array.isArray(b.rules) ? b.rules : []).slice(0, 20).map((r) => this.csNormRule(r, items, src)).filter(Boolean), created: +b.created || Date.now(), updated: +b.updated || Date.now(), from: this.csStr(b.from, 30), author: this.csStr(b.author, 20), src: src === 'import' ? 'import' : (b.src === 'import' ? 'import' : '') };
   }
   csNormWork(w) {
@@ -2171,7 +2205,8 @@ class Component extends DCLogic {
   csBaseVM() {
     const N = this._csN || (this._csN = () => {});
     return {
-      isClk: false, isGen: false, isGrd: false, isWx: false, isMus: false, isArt: false, isImg: false, isCard: false, isMap: false, isDk: false, isTxt: false, isBox: false,
+      isClk: false, isGen: false, isGrd: false, isWx: false, isMus: false, isArt: false, isImg: false, isCard: false, isMap: false, isDk: false, isTxt: false, isBox: false, isExt: false,
+      e: { k: '', id: '', st: 'demo', cfg: '{}', v: '', c: '', ink: '' },
       k: { dig: false, flip: false, ana: false, world: false, dateOn: false, secOn: false, font: 'inherit', fs: 40, hm: '', sec: '', ap: '', date: '', gap: 6, cards: [], cw: 30, chh: 44, cfs: 34, d: 120, marks: [], nums: [], hd: 0, md: 0, sd: 0, cols: 2, zones: [] },
       g: { lay: '', ico: '', t: '', tr: '', ring: { on: false, s: 60, da: '0 264', t: '', u: '' }, vOn: false, v: '', u: '', vs: 28, lOn: false, l: '', bars: [], rows: [], emp: { on: false, t: '', bOn: false, b: '', go: N }, chips: [], inp: { on: false, v: '', oi: N, ok: N, ph: '', add: N }, btns: [] },
       d: { cls: '', head: '', sub: '', nav: false, prev: N, next: N, cols: 7, wk: [], gap: 3, cells: [], leg: [], foot: '' },
@@ -2219,13 +2254,15 @@ class Component extends DCLogic {
   csInk(A, c, b) {
     if (A.ink === 'light') return '#F4F6FF'; if (A.ink === 'dark') return '#2A2438'; if (A.ink && A.ink[0] === '#') return A.ink;
     const m = A.material;
-    if (m === 'paper' || m === 'pearl') return '#3A3048';
+    if (m === 'paper' || m === 'pearl' || m === 'ceramic') return '#3A3048';
     if (m === 'jelly' || m === 'fluff') return this.csLum(c) > 0.36 ? '#2A2438' : '#FFFFFF';
-    if (m === 'metal' || m === 'pixel') return '#EEF2FF';
+    if (m === 'metal' || m === 'pixel' || m === 'velvet') return '#F6EEF8';
     return this.csBoardLight(b) ? '#2A2438' : '#F4F6FF';
   }
   csMaskUrl(k) {
-    const P = { circle: '<circle cx="50" cy="50" r="50"/>', round: '<rect width="100" height="100" rx="22"/>', heart: '<path d="M50 94S2 64 2 32C2 14 16 4 29 4c9 0 17 5 21 13 4-8 12-13 21-13 13 0 27 10 27 28 0 32-48 62-48 62z"/>', star: '<path d="M50 2l14 31 34 4-25 23 7 34-30-17-30 17 7-34L2 37l34-4z"/>', arch: '<path d="M0 100V48A50 48 0 0 1 100 48v52z"/>' };
+    const P = { circle: '<circle cx="50" cy="50" r="50"/>', round: '<rect width="100" height="100" rx="22"/>', heart: '<path d="M50 94S2 64 2 32C2 14 16 4 29 4c9 0 17 5 21 13 4-8 12-13 21-13 13 0 27 10 27 28 0 32-48 62-48 62z"/>', star: '<path d="M50 2l14 31 34 4-25 23 7 34-30-17-30 17 7-34L2 37l34-4z"/>', arch: '<path d="M0 100V48A50 48 0 0 1 100 48v52z"/>', hex: '<path d="M25 3h50l25 47-25 47H25L0 50z"/>', diamond: '<path d="M50 0l50 50-50 50L0 50z"/>',
+      cloud: '<path d="M27 90a25 25 0 0 1-6-49 31 31 0 0 1 59-9 29 29 0 0 1-4 58z"/>', flower: '<circle cx="50" cy="22" r="22"/><circle cx="77" cy="42" r="22"/><circle cx="67" cy="74" r="22"/><circle cx="33" cy="74" r="22"/><circle cx="23" cy="42" r="22"/><circle cx="50" cy="52" r="26"/>',
+      ticket: '<path d="M0 8a8 8 0 0 1 8-8h84a8 8 0 0 1 8 8v30a12 12 0 0 0 0 24v30a8 8 0 0 1-8 8H8a8 8 0 0 1-8-8V62a12 12 0 0 0 0-24z"/>', blob: '<path d="M52 2c22 1 42 14 46 36 4 24-8 50-30 58-24 8-52-2-62-24C-4 50 4 22 22 10 31 4 41 1 52 2z"/>' };
     if (!P[k]) return 'none';
     return 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none">' + P[k] + '</svg>') + '")';
   }
@@ -2249,6 +2286,11 @@ class Component extends DCLogic {
     v.px = type === 'parallax' && o.live ? Math.round(P.x * 10 * dep) : 0; v.py = type === 'parallax' && o.live ? Math.round(P.y * 10 * dep) : 0;
     const K = An.keys || this.csDefKeys(); K.forEach((q, i) => { v.kf['x' + i] = q.x; v.kf['y' + i] = q.y; v.kf['s' + i] = q.s; v.kf['r' + i] = q.r; v.kf['o' + i] = q.o; });
     if (type === 'particle') { const R = this.csRnd(this.csHash(it.id)); v.pf = { on: true, pts: Array.from({ length: 9 }, () => ({ x: Math.round(R() * 100), dl: -(R() * 4).toFixed(2), d: (3 + R() * 3).toFixed(2), s: Math.round(4 + R() * 6) })) }; }
+  }
+  // ---------- 擴充組件：只交出設定，內容由 csx-core.js 畫 ----------
+  csF_ext(it, v, o) {
+    const T = this.CST[it.type], st = o.demo || o.still || o.blk ? 'demo' : o.live ? 'live' : 'edit', cfg = JSON.stringify(it.cfg || {});
+    v.isExt = true; v.e = { k: T[3], id: it.id, st, cfg, v: this.csHash(cfg) + '.' + v.w + 'x' + v.h + '.' + v.c + '.' + v.ink + '.' + st, c: v.c, ink: v.ink };
   }
   // ---------- 時鐘 ----------
   csF_clk(it, v, o) {

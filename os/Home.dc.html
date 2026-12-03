@@ -9,6 +9,10 @@
 <script src="bridge.js" data-page="Home"></script>
 <script src="icons.js"></script>
 <script src="adapters.js"></script>
+<script src="csx-core.js"></script>
+<script src="csx-time.js"></script>
+<script src="csx-life.js"></script>
+<script src="csx-char.js"></script>
 <script src="lib/dc-runtime.js"></script>
 </head>
 <body>
@@ -262,6 +266,11 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
 .m-acrylic .csbg::after{box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -1px 0 rgba(255,255,255,.2)}
 .m-jelly .csbg{background:radial-gradient(110% 80% at 30% 14%,rgba(255,255,255,.55),rgba(255,255,255,0) 42%),linear-gradient(180deg,var(--c1),var(--c));box-shadow:var(--shd),inset 0 -14px 24px rgba(0,0,0,.16),inset 0 10px 18px rgba(255,255,255,.35)}
 .m-jelly .csbg::after{left:10%;right:55%;top:9%;bottom:auto;height:16%;background:rgba(255,255,255,.55);border-radius:999px;filter:blur(1px)}
+.m-ceramic .csbg{background:radial-gradient(120% 90% at 26% 10%,#FFFFFF,rgba(255,255,255,0) 48%),linear-gradient(165deg,color-mix(in srgb,var(--cl) 34%,#FFFFFF),color-mix(in srgb,var(--c) 26%,#F5F2EC) 58%,color-mix(in srgb,var(--c) 44%,#E4DED6));box-shadow:var(--shd),inset 0 -14px 24px rgba(120,100,90,.2),inset 0 2px 0 rgba(255,255,255,.95),inset 0 0 0 1px rgba(255,255,255,.6)}
+.m-ceramic .csbg::after{left:8%;right:46%;top:7%;bottom:auto;height:20%;background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,0));border-radius:999px;filter:blur(2.5px);transform:rotate(-7deg)}
+.m-velvet .csbg{background:radial-gradient(140% 110% at 28% 0%,var(--c1),rgba(0,0,0,0) 56%),linear-gradient(170deg,var(--cd),color-mix(in srgb,var(--cd) 62%,#000) 82%);box-shadow:var(--shd),inset 0 0 28px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.14)}
+.m-velvet .csbg::before{background:repeating-linear-gradient(98deg,rgba(255,255,255,.055) 0 1px,rgba(255,255,255,0) 1px 3px),repeating-linear-gradient(8deg,rgba(0,0,0,.1) 0 1px,rgba(0,0,0,0) 1px 4px),radial-gradient(90% 60% at 72% 100%,var(--c2),rgba(0,0,0,0) 70%)}
+.m-velvet .csbg::after{box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),inset 0 -1px 0 rgba(0,0,0,.4)}
 .m-pearl .csbg{background:linear-gradient(135deg,#FFFBFF,#EAF1FF 28%,#FFE9F5 52%,#EEFFF7 76%,#FFF5E6);border:1px solid rgba(255,255,255,.85)}
 .m-pearl .csbg::before{background:radial-gradient(70% 60% at 25% 15%,rgba(255,255,255,.95),rgba(255,255,255,0) 60%),linear-gradient(180deg,var(--c3),rgba(255,255,255,0));opacity:.95}
 .m-pearl .csbg::after{background:conic-gradient(from 90deg at 60% 60%,rgba(255,200,230,.18),rgba(190,220,255,.2),rgba(210,255,230,.16),rgba(255,200,230,.18));mix-blend-mode:multiply}
@@ -750,6 +759,34 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
 .cspgbg{position:absolute;inset:0;pointer-events:none}
 .cspg .csi{transition:left .45s cubic-bezier(.2,1.1,.3,1),top .45s cubic-bezier(.2,1.1,.3,1),width .45s cubic-bezier(.2,1.1,.3,1),height .45s cubic-bezier(.2,1.1,.3,1),opacity .3s}
 .cspg .csi.pt0{pointer-events:none}
+/* 桌面層：組件直接放在有 App 圖示的那幾頁 */
+.cspg.desk{pointer-events:none}
+.cspg.desk .cspgbg,.cspg.desk .cspge{display:none}
+.cspg.desk .csi{pointer-events:auto}
+.cspg.desk .csi.pt0{pointer-events:none}
+.cspg.desk .csexpbk{pointer-events:auto}
+.cspg.desk .csi.dked{pointer-events:auto;cursor:grab}
+.cspg.desk .csi.dked .csa{pointer-events:none}
+.cspg.desk .csi.dked::after{content:'';position:absolute;inset:-4px;border-radius:18px;border:1.5px dashed rgba(255,255,255,.42);pointer-events:none}
+.cspg.desk .csi.dksel::after{border:2px solid #C4B5FD;box-shadow:0 0 0 4px rgba(196,181,253,.22)}
+.cspg.desk .csi.dkdrag{transition:opacity .3s!important}
+.csfr{position:absolute;left:0;top:0;width:390px;height:680px;pointer-events:none;z-index:6}
+.dksl{position:absolute;z-index:8;pointer-events:none}
+.dkb{position:absolute;width:34px;height:34px;border-radius:17px;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;background:rgba(40,48,86,.95);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3),0 6px 14px rgba(0,0,0,.45)}
+.dkb svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.dkrm{left:-15px;top:-15px}.dkrm span{width:12px;height:2.5px;border-radius:2px;background:#fff}
+.dkgr{right:-15px;top:-15px}.dkrt{left:-15px;bottom:-15px;cursor:grab}
+.dkrz{right:-15px;bottom:-15px;cursor:nwse-resize;background:linear-gradient(110deg,#6FB4FF,#9D8CFF);color:#06102A}
+.dksh{max-height:400px;z-index:72}
+.dkhint{margin:8px 2px 0;font-size:12px;line-height:17px;color:#9AA9CF}
+.dkcat{display:flex;gap:7px;overflow-x:auto;padding:2px 0 10px}
+.dkcat button{flex:none;height:32px;padding:0 13px;border-radius:16px;font-size:13px;font-weight:700;color:#C8D6F5;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(190,215,255,.14)}
+.dkcat button[aria-pressed="true"]{background:linear-gradient(110deg,rgba(111,180,255,.4),rgba(157,140,255,.4));color:#fff;box-shadow:inset 0 0 0 1px rgba(170,200,255,.6)}
+.dklib{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dklib button{position:relative;display:flex;flex-direction:column;gap:3px;min-height:62px;padding:10px 12px;border-radius:16px;text-align:left;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(190,215,255,.1)}
+.dklib b{font-size:14px;font-weight:800;padding-right:38px}.dklib small{font-size:11px;line-height:15px;color:#9AA9CF}
+.dklib em{position:absolute;right:10px;top:11px;font-style:normal;font-size:10.5px;font-weight:800;color:#8FB8FF}
+.dkstu{display:block;margin:12px 2px 0;font-size:13px;font-weight:700;color:#A9C4FF}
 .cspg .csi.expd{z-index:99999!important}
 .csexpbk{position:absolute;inset:0;z-index:99998;background:rgba(6,8,20,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .cspge{position:absolute;right:14px;top:50px;z-index:99990;display:flex;align-items:center;gap:5px;height:30px;padding:0 11px;border-radius:99px;background:rgba(10,12,28,.5);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;font-size:12px;font-weight:800;text-decoration:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);opacity:.75}
@@ -789,7 +826,7 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
   <a id="csgo" class="csgo" href="{{csGoHref}}" tabindex="-1" aria-hidden="true">前往</a>
   <div id="hmroot" class="hm" sc-camel-on-pointer-down="{{hpd}}" sc-camel-on-pointer-move="{{hpm}}" sc-camel-on-pointer-up="{{hpu}}" sc-camel-on-pointer-cancel="{{hpu}}" style="position: absolute; inset: 0; z-index: 0; transform: translateY({{lift}}px); transition: transform .45s cubic-bezier(.2,.9,.2,1)">
     <div style="position: absolute; left: 0; top: 0; width: 390px; height: 680px; transform: translateX({{stripX}}px); transition: {{stripTr}}">
-      <sc-for list="{{csPg}}" as="cpg" hint-placeholder-count="0"><div class="cspg" style="left: {{cpg.x}}px">
+      <sc-for list="{{csPg}}" as="cpg" hint-placeholder-count="0"><div class="cspg {{cpg.cls}}" style="left: {{cpg.x}}px">
         <i class="cspgbg" style="background: {{cpg.bg}}"></i>
         <sc-for list="{{cpg.its}}" as="it" hint-placeholder-count="0"><div class="csi {{it.cls}}" id="{{it.u}}" style="left: {{it.x}}px; top: {{it.y}}px; width: {{it.w}}px; height: {{it.h}}px; transform: {{it.tf}}; z-index: {{it.z}}; mix-blend-mode: {{it.blend}}; -webkit-mask-image: {{it.mask}}; mask-image: {{it.mask}}" sc-camel-on-pointer-down="{{it.pd}}" aria-label="{{it.al}}">
  <div class="{{it.acl}}" style="--ad: {{it.ad}}s; --adl: {{it.adl}}s; --ae: {{it.ae}}; --ai: {{it.ai}}; --lv: {{it.lv}}; --px: {{it.px}}px; --py: {{it.py}}px; --x0: {{it.kf.x0}}px; --y0: {{it.kf.y0}}px; --s0: {{it.kf.s0}}; --r0: {{it.kf.r0}}deg; --o0: {{it.kf.o0}}; --x1: {{it.kf.x1}}px; --y1: {{it.kf.y1}}px; --s1: {{it.kf.s1}}; --r1: {{it.kf.r1}}deg; --o1: {{it.kf.o1}}; --x2: {{it.kf.x2}}px; --y2: {{it.kf.y2}}px; --s2: {{it.kf.s2}}; --r2: {{it.kf.r2}}deg; --o2: {{it.kf.o2}}; --x3: {{it.kf.x3}}px; --y3: {{it.kf.y3}}px; --s3: {{it.kf.s3}}; --r3: {{it.kf.r3}}deg; --o3: {{it.kf.o3}}">
@@ -895,6 +932,8 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
     <sc-if value="{{it.isTxt}}" hint-placeholder-val="{{false}}"><div class="tx {{it.t.cls}}" style="font-family: {{it.t.font}}; text-align: {{it.t.al}}; justify-content: {{it.t.jc}}"><i class="txpaper" style="opacity: {{it.ly.bg}}"></i><sc-if value="{{it.t.tape}}" hint-placeholder-val="{{false}}"><i class="txtape" style="opacity: {{it.ly.deco}}"></i></sc-if><div class="txb" style="font-size: {{it.t.fs}}px; opacity: {{it.ly.main}}">{{it.t.text}}</div></div></sc-if>
     <!-- ===== 容器 ===== -->
     <sc-if value="{{it.isBox}}" hint-placeholder-val="{{false}}"><div class="bx"><sc-if value="{{it.b.tabsOn}}" hint-placeholder-val="{{false}}"><div class="bxt" style="opacity: {{it.ly.ctrl}}"><sc-for list="{{it.b.tabs}}" as="tb" hint-placeholder-count="0"><button class="csb" aria-pressed="{{tb.on}}" sc-camel-on-click="{{tb.go}}">{{tb.t}}</button></sc-for></div></sc-if><sc-if value="{{it.b.empty}}" hint-placeholder-val="{{false}}"><div class="bxe"><svg sc-camel-view-box="0 0 24 24" aria-hidden="true"><path d="M4 7h16v12H4zM8 4h8M12 10v6M9 13h6"></path></svg><span>{{it.b.et}}</span></div></sc-if><sc-if value="{{it.b.dotsOn}}" hint-placeholder-val="{{false}}"><div class="bxd" style="opacity: {{it.ly.ctrl}}"><sc-for list="{{it.b.dots}}" as="dt" hint-placeholder-count="0"><button class="csb" aria-pressed="{{dt.on}}" sc-camel-on-click="{{dt.go}}" aria-label="{{dt.t}}"></button></sc-for></div></sc-if></div></sc-if>
+    <!-- ===== 擴充組件（內容由 csx-*.js 畫進來） ===== -->
+    <sc-if value="{{it.isExt}}" hint-placeholder-val="{{false}}"><div class="csx" data-csx="{{it.e.k}}" data-id="{{it.e.id}}" data-st="{{it.e.st}}" data-v="{{it.e.v}}" data-c="{{it.e.c}}" data-ink="{{it.e.ink}}" data-cfg="{{it.e.cfg}}" style="opacity: {{it.ly.main}}"></div></sc-if>
     <!-- 粒子／掃描等動畫覆蓋層 -->
     <sc-if value="{{it.pf.on}}" hint-placeholder-val="{{false}}"><div class="cspf"><sc-for list="{{it.pf.pts}}" as="pf" hint-placeholder-count="0"><i style="left: {{pf.x}}%; animation-delay: {{pf.dl}}s; animation-duration: {{pf.d}}s; width: {{pf.s}}px; height: {{pf.s}}px"></i></sc-for></div></sc-if>
    </div>
@@ -1006,6 +1045,130 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
       </div>
     </sc-for>
 
+    <div class="csfr" style="transform: translateX({{stripX}}px); transition: {{stripTr}}">
+      <sc-for list="{{csFr}}" as="cpg" hint-placeholder-count="0"><div class="cspg {{cpg.cls}}" style="left: {{cpg.x}}px">
+        <sc-for list="{{cpg.its}}" as="it" hint-placeholder-count="0"><div class="csi {{it.cls}}" id="{{it.u}}" style="left: {{it.x}}px; top: {{it.y}}px; width: {{it.w}}px; height: {{it.h}}px; transform: {{it.tf}}; z-index: {{it.z}}; mix-blend-mode: {{it.blend}}; -webkit-mask-image: {{it.mask}}; mask-image: {{it.mask}}" sc-camel-on-pointer-down="{{it.pd}}" aria-label="{{it.al}}">
+ <div class="{{it.acl}}" style="--ad: {{it.ad}}s; --adl: {{it.adl}}s; --ae: {{it.ae}}; --ai: {{it.ai}}; --lv: {{it.lv}}; --px: {{it.px}}px; --py: {{it.py}}px; --x0: {{it.kf.x0}}px; --y0: {{it.kf.y0}}px; --s0: {{it.kf.s0}}; --r0: {{it.kf.r0}}deg; --o0: {{it.kf.o0}}; --x1: {{it.kf.x1}}px; --y1: {{it.kf.y1}}px; --s1: {{it.kf.s1}}; --r1: {{it.kf.r1}}deg; --o1: {{it.kf.o1}}; --x2: {{it.kf.x2}}px; --y2: {{it.kf.y2}}px; --s2: {{it.kf.s2}}; --r2: {{it.kf.r2}}deg; --o2: {{it.kf.o2}}; --x3: {{it.kf.x3}}px; --y3: {{it.kf.y3}}px; --s3: {{it.kf.s3}}; --r3: {{it.kf.r3}}deg; --o3: {{it.kf.o3}}">
+  <div class="csm m-{{it.mat}}" style="width: {{it.mw}}; height: {{it.mh}}; transform: {{it.mt}}; --c: {{it.c}}; --c1: {{it.c1}}; --c2: {{it.c2}}; --c3: {{it.c3}}; --cl: {{it.cl}}; --cd: {{it.cd}}; --r: {{it.r}}px; --g: {{it.gl}}px; --bl: {{it.bl}}px; --shd: {{it.shd}}; --ink: {{it.ink}}; --ink2: {{it.ink2}}; --fs: {{it.fs}}px; color: {{it.ink}}">
+   <i class="csbg" style="opacity: {{it.bgo}}"></i>
+   <div class="csc">
+    <!-- ===== 時鐘 ===== -->
+    <sc-if value="{{it.isClk}}" hint-placeholder-val="{{false}}"><div class="ck" style="font-family: {{it.k.font}}">
+     <sc-if value="{{it.k.dig}}" hint-placeholder-val="{{false}}"><div class="cdg" style="opacity: {{it.ly.main}}"><div class="cdtm" style="font-size: {{it.k.fs}}px">{{it.k.hm}}<sc-if value="{{it.k.secOn}}" hint-placeholder-val="{{false}}"><span class="cdsec">{{it.k.sec}}</span></sc-if></div><div class="cdap">{{it.k.ap}}</div></div></sc-if>
+     <sc-if value="{{it.k.flip}}" hint-placeholder-val="{{false}}"><div class="cflp" style="opacity: {{it.ly.main}}; gap: {{it.k.gap}}px"><sc-for list="{{it.k.cards}}" as="cd" hint-placeholder-count="4"><div class="fc {{cd.cls}}" style="width: {{it.k.cw}}px; height: {{it.k.chh}}px; font-size: {{it.k.cfs}}px"><div class="fh ft"><span>{{cd.n}}</span></div><div class="fh fb"><span>{{cd.p}}</span></div><div class="ff ft2" style="animation-name: {{cd.a1}}"><span>{{cd.p}}</span></div><div class="ff fb2" style="animation-name: {{cd.a2}}"><span>{{cd.n}}</span></div></div></sc-for></div></sc-if>
+     <sc-if value="{{it.k.ana}}" hint-placeholder-val="{{false}}"><div class="cana" style="width: {{it.k.d}}px; height: {{it.k.d}}px">
+      <i class="ckface" style="opacity: {{it.ly.bg}}"></i>
+      <div class="ckmk" style="opacity: {{it.ly.deco}}"><sc-for list="{{it.k.marks}}" as="mk" hint-placeholder-count="12"><i class="{{mk.cls}}" style="transform: rotate({{mk.a}}deg) translateY({{mk.ty}}px)"></i></sc-for><sc-for list="{{it.k.nums}}" as="nm" hint-placeholder-count="4"><span class="cknum" style="left: {{nm.x}}%; top: {{nm.y}}%">{{nm.t}}</span></sc-for></div>
+      <div class="ckh" style="opacity: {{it.ly.main}}"><i class="ckhh" style="transform: rotate({{it.k.hd}}deg)"></i><i class="ckhm" style="transform: rotate({{it.k.md}}deg)"></i><sc-if value="{{it.k.secOn}}" hint-placeholder-val="{{true}}"><i class="ckhs" style="transform: rotate({{it.k.sd}}deg)"></i></sc-if><b class="ckhc"></b></div>
+      <i class="ckglass"></i>
+     </div></sc-if>
+     <sc-if value="{{it.k.world}}" hint-placeholder-val="{{false}}"><div class="cwld" style="grid-template-columns: repeat({{it.k.cols}}, 1fr); opacity: {{it.ly.main}}"><sc-for list="{{it.k.zones}}" as="zn" hint-placeholder-count="4"><div class="ckz {{zn.cls}}"><span class="zc">{{zn.n}}</span><b>{{zn.t}}</b><small>{{zn.d}}</small></div></sc-for></div></sc-if>
+     <sc-if value="{{it.k.dateOn}}" hint-placeholder-val="{{true}}"><div class="ckdt" style="opacity: {{it.ly.sub}}">{{it.k.date}}</div></sc-if>
+    </div></sc-if>
+    <!-- ===== 一般資訊 ===== -->
+    <sc-if value="{{it.isGen}}" hint-placeholder-val="{{false}}"><div class="gn {{it.g.lay}}">
+     <div class="gnh" style="opacity: {{it.ly.main}}"><svg class="gni" sc-camel-view-box="0 0 24 24" aria-hidden="true"><path d="{{it.g.ico}}"></path></svg><span class="gnt">{{it.g.t}}</span><span class="gntr">{{it.g.tr}}</span></div>
+     <div class="gnbody">
+      <sc-if value="{{it.g.ring.on}}" hint-placeholder-val="{{false}}"><div class="gnr" style="opacity: {{it.ly.deco}}; width: {{it.g.ring.s}}px; height: {{it.g.ring.s}}px"><svg sc-camel-view-box="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" class="gnr0"></circle><circle cx="50" cy="50" r="42" class="gnr1" stroke-dasharray="{{it.g.ring.da}}"></circle></svg><span><b>{{it.g.ring.t}}</b><small>{{it.g.ring.u}}</small></span></div></sc-if>
+      <div class="gnm">
+       <sc-if value="{{it.g.vOn}}" hint-placeholder-val="{{true}}"><div class="gnv" style="opacity: {{it.ly.main}}"><b style="font-size: {{it.g.vs}}px">{{it.g.v}}</b><small>{{it.g.u}}</small></div></sc-if>
+       <sc-if value="{{it.g.lOn}}" hint-placeholder-val="{{true}}"><div class="gnl" style="opacity: {{it.ly.main}}">{{it.g.l}}</div></sc-if>
+       <div class="gnbars" style="opacity: {{it.ly.deco}}"><sc-for list="{{it.g.bars}}" as="br" hint-placeholder-count="0"><div class="gnbar"><span>{{br.n}}</span><i><em style="width: {{br.p}}%; background: {{br.c}}"></em></i><b>{{br.v}}</b></div></sc-for></div>
+      </div>
+     </div>
+     <div class="gnrows" style="opacity: {{it.ly.sub}}"><sc-for list="{{it.g.rows}}" as="rw" hint-placeholder-count="0"><div class="gnrw {{rw.cls}}" sc-camel-on-click="{{rw.go}}"><i class="gnmk" style="background: {{rw.c}}">{{rw.m}}</i><span class="gna">{{rw.a}}</span><span class="gnb">{{rw.b}}</span></div></sc-for></div>
+     <sc-if value="{{it.g.emp.on}}" hint-placeholder-val="{{false}}"><div class="gne"><span>{{it.g.emp.t}}</span><sc-if value="{{it.g.emp.bOn}}" hint-placeholder-val="{{false}}"><button class="csb gneb" sc-camel-on-click="{{it.g.emp.go}}">{{it.g.emp.b}}</button></sc-if></div></sc-if>
+     <div class="gnch" style="opacity: {{it.ly.ctrl}}"><sc-for list="{{it.g.chips}}" as="cp" hint-placeholder-count="0"><button class="csb" aria-pressed="{{cp.on}}" sc-camel-on-click="{{cp.go}}">{{cp.t}}</button></sc-for></div>
+     <sc-if value="{{it.g.inp.on}}" hint-placeholder-val="{{false}}"><div class="gnin" style="opacity: {{it.ly.ctrl}}"><input class="csb" value="{{it.g.inp.v}}" sc-camel-on-input="{{it.g.inp.oi}}" sc-camel-on-key-down="{{it.g.inp.ok}}" placeholder="{{it.g.inp.ph}}" aria-label="{{it.g.inp.ph}}" maxlength="40"><button class="csb" sc-camel-on-click="{{it.g.inp.add}}" aria-label="新增">＋</button></div></sc-if>
+     <div class="gnbt" style="opacity: {{it.ly.ctrl}}"><sc-for list="{{it.g.btns}}" as="bt" hint-placeholder-count="0"><button class="csb {{bt.cls}}" sc-camel-on-click="{{bt.go}}" aria-label="{{bt.t}}"><svg sc-camel-view-box="0 0 24 24" aria-hidden="true"><path d="{{bt.ico}}"></path></svg><span>{{bt.t}}</span></button></sc-for></div>
+    </div></sc-if>
+    <!-- ===== 格狀：月曆、心情、習慣 ===== -->
+    <sc-if value="{{it.isGrd}}" hint-placeholder-val="{{false}}"><div class="gd {{it.d.cls}}">
+     <div class="gdh" style="opacity: {{it.ly.main}}"><b>{{it.d.head}}</b><span>{{it.d.sub}}</span><sc-if value="{{it.d.nav}}" hint-placeholder-val="{{false}}"><button class="csb gdn" sc-camel-on-click="{{it.d.prev}}" aria-label="上一個月">‹</button><button class="csb gdn" sc-camel-on-click="{{it.d.next}}" aria-label="下一個月">›</button></sc-if></div>
+     <div class="gdw" style="opacity: {{it.ly.sub}}; grid-template-columns: repeat({{it.d.cols}}, 1fr)"><sc-for list="{{it.d.wk}}" as="wd" hint-placeholder-count="7"><span>{{wd.t}}</span></sc-for></div>
+     <div class="gdg" style="opacity: {{it.ly.sub}}; grid-template-columns: repeat({{it.d.cols}}, 1fr); gap: {{it.d.gap}}px"><sc-for list="{{it.d.cells}}" as="ce" hint-placeholder-count="28"><button class="csb gdc {{ce.cls}}" style="background: {{ce.bg}}" sc-camel-on-click="{{ce.go}}" aria-label="{{ce.al}}"><span>{{ce.t}}</span><i style="background: {{ce.dot}}"></i></button></sc-for></div>
+     <div class="gdl" style="opacity: {{it.ly.ctrl}}"><sc-for list="{{it.d.leg}}" as="lg" hint-placeholder-count="0"><button class="csb" aria-pressed="{{lg.on}}" sc-camel-on-click="{{lg.go}}" aria-label="{{lg.t}}"><i style="background: {{lg.c}}"></i><span>{{lg.t}}</span></button></sc-for></div>
+     <div class="gdf" style="opacity: {{it.ly.sub}}">{{it.d.foot}}</div>
+    </div></sc-if>
+    <!-- ===== 天氣、月相 ===== -->
+    <sc-if value="{{it.isWx}}" hint-placeholder-val="{{false}}"><div class="cwx {{it.wx.cls}}">
+     <i class="wxsky" style="background: {{it.wx.sky}}; opacity: {{it.ly.bg}}"></i>
+     <div class="wxfx" style="opacity: {{it.ly.fx}}"><sc-for list="{{it.wx.clouds}}" as="cl" hint-placeholder-count="0"><i class="wxc" style="left: {{cl.x}}%; top: {{cl.y}}%; width: {{cl.s}}px; height: {{cl.h}}px; opacity: {{cl.o}}; animation-duration: {{cl.d}}s; animation-delay: {{cl.dl}}s"></i></sc-for><sc-for list="{{it.wx.drops}}" as="dp" hint-placeholder-count="0"><i class="{{it.wx.dcls}}" style="left: {{dp.x}}%; height: {{dp.h}}px; animation-duration: {{dp.d}}s; animation-delay: {{dp.dl}}s"></i></sc-for><sc-if value="{{it.wx.bolt}}" hint-placeholder-val="{{false}}"><i class="wxbolt"></i></sc-if></div>
+     <sc-if value="{{it.wx.sun}}" hint-placeholder-val="{{false}}"><i class="wxsun" style="opacity: {{it.ly.deco}}"></i></sc-if>
+     <sc-if value="{{it.wx.moonOn}}" hint-placeholder-val="{{false}}"><div class="wxmoon" style="width: {{it.wx.md}}px; height: {{it.wx.md}}px; opacity: {{it.ly.deco}}"><svg sc-camel-view-box="0 0 100 100" aria-hidden="true"><defs><radialGradient id="{{it.u}}mg" cx="38%" cy="34%" r="70%"><stop offset="0" stop-color="#FFFBEA"></stop><stop offset="1" stop-color="#E6DDBF"></stop></radialGradient></defs><circle cx="50" cy="50" r="44" fill="#1B1E33" stroke="rgba(255,255,255,.18)" stroke-width="1"></circle><path d="{{it.wx.mp}}" fill="url(#{{it.u}}mg)"></path><circle cx="38" cy="40" r="6" fill="rgba(120,110,90,.18)"></circle><circle cx="60" cy="62" r="8" fill="rgba(120,110,90,.14)"></circle><circle cx="62" cy="34" r="4" fill="rgba(120,110,90,.16)"></circle></svg></div></sc-if>
+     <div class="wxt" style="opacity: {{it.ly.main}}"><b>{{it.wx.t}}</b><span>{{it.wx.n}}</span><small>{{it.wx.loc}}</small><small class="wxhl">{{it.wx.hl}}</small></div>
+    </div></sc-if>
+    <!-- ===== 音樂 ===== -->
+    <sc-if value="{{it.isMus}}" hint-placeholder-val="{{false}}"><div class="mu {{it.m.cls}}">
+     <sc-if value="{{it.m.mini}}" hint-placeholder-val="{{false}}"><div class="mum">
+      <i class="mucov" style="background: {{it.m.cov}}; opacity: {{it.ly.deco}}"><svg sc-camel-view-box="0 0 24 24" aria-hidden="true"><path d="M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"></path></svg></i>
+      <div class="mui" style="opacity: {{it.ly.main}}"><b>{{it.m.t}}</b><span>{{it.m.a}}</span><div class="mupr"><i style="width: {{it.m.pct}}%"></i></div><small>{{it.m.pos}}</small></div>
+     </div></sc-if>
+     <sc-if value="{{it.m.vinyl}}" hint-placeholder-val="{{false}}"><div class="muv" style="opacity: {{it.ly.deco}}"><div class="muvd" style="width: {{it.m.dd}}px; height: {{it.m.dd}}px; animation-play-state: {{it.m.ps}}"><i class="muvl" style="background: {{it.m.cov}}"></i></div><i class="muarm" style="transform: rotate({{it.m.arm}}deg)"></i></div><div class="mui mui2" style="opacity: {{it.ly.main}}"><b>{{it.m.t}}</b><span>{{it.m.a}}</span></div></sc-if>
+     <sc-if value="{{it.m.cas}}" hint-placeholder-val="{{false}}"><div class="muc" style="opacity: {{it.ly.deco}}"><div class="mucl" style="background: {{it.m.cov}}"><b>{{it.m.t}}</b><span>{{it.m.a}}</span></div><div class="mucw"><i class="mur" style="animation-play-state: {{it.m.ps}}"></i><i class="mtape"></i><i class="mur" style="animation-play-state: {{it.m.ps}}"></i></div></div></sc-if>
+     <sc-if value="{{it.m.cd}}" hint-placeholder-val="{{false}}"><div class="mucd" style="width: {{it.m.dd}}px; height: {{it.m.dd}}px; opacity: {{it.ly.deco}}; animation-play-state: {{it.m.ps}}"><i></i></div></sc-if>
+     <div class="musp" style="opacity: {{it.ly.fx}}"><sc-for list="{{it.m.bars}}" as="bb" hint-placeholder-count="0"><i style="height: {{bb.h}}%"></i></sc-for></div>
+     <div class="muct" style="opacity: {{it.ly.ctrl}}"><sc-for list="{{it.m.btns}}" as="mb" hint-placeholder-count="0"><button class="csb {{mb.cls}}" sc-camel-on-click="{{mb.go}}" aria-label="{{mb.t}}"><svg sc-camel-view-box="0 0 24 24" aria-hidden="true"><path d="{{mb.ico}}"></path></svg></button></sc-for></div>
+    </div></sc-if>
+    <!-- ===== 動態場景：桌面小人、呼吸、魚缸、盆栽 ===== -->
+    <sc-if value="{{it.isArt}}" hint-placeholder-val="{{false}}"><div class="ar">
+     <sc-if value="{{it.a.bud.on}}" hint-placeholder-val="{{false}}"><div class="bd"><i class="bdgr" style="opacity: {{it.ly.deco}}"></i><div class="bdc {{it.a.bud.pose}}" style="left: {{it.a.bud.x}}%; transition-duration: {{it.a.bud.tt}}s; --hue: {{it.a.bud.hue}}; --bs: {{it.a.bud.s}}px; opacity: {{it.ly.main}}"><div class="bdf" style="transform: scaleX({{it.a.bud.fx}})"><i class="bdl l1"></i><i class="bdl l2"></i><i class="bda a1"></i><i class="bda a2"></i><i class="bdb"><i class="bde e1"></i><i class="bde e2"></i><i class="bdk"></i></i><i class="bdant"><i></i></i><i class="bdz">z</i></div></div><sc-if value="{{it.a.bud.sayOn}}" hint-placeholder-val="{{false}}"><div class="bdsay" style="left: {{it.a.bud.x}}%; opacity: {{it.ly.sub}}">{{it.a.bud.say}}</div></sc-if><span class="bdn" style="opacity: {{it.ly.sub}}">{{it.a.bud.name}}</span></div></sc-if>
+     <sc-if value="{{it.a.br.on}}" hint-placeholder-val="{{false}}"><div class="brt"><i class="brr" style="opacity: {{it.ly.deco}}"></i><i class="bro" style="transform: scale({{it.a.br.sc}}); transition-duration: {{it.a.br.tt}}s; opacity: {{it.ly.main}}"></i><div class="brx" style="opacity: {{it.ly.sub}}"><b>{{it.a.br.t}}</b><small>{{it.a.br.s}}</small></div><button class="csb brb" sc-camel-on-click="{{it.a.br.go}}">{{it.a.br.b}}</button></div></sc-if>
+     <sc-if value="{{it.a.aq.on}}" hint-placeholder-val="{{false}}"><div class="aq"><i class="aqw" style="opacity: {{it.ly.bg}}"></i><div class="aqp" style="opacity: {{it.ly.deco}}"><i class="aqg g1"></i><i class="aqg g2"></i><i class="aqg g3"></i><i class="aqsand"></i></div><div class="aqf" style="opacity: {{it.ly.main}}; --aw: {{it.a.aq.aw}}px"><sc-for list="{{it.a.aq.fish}}" as="fi" hint-placeholder-count="4"><i class="aqfi {{fi.cls}}" style="top: {{fi.y}}%; animation-duration: {{fi.d}}s; animation-delay: {{fi.dl}}s; --fc: {{fi.c}}; --fs: {{fi.s}}px"><i></i></i></sc-for></div><div class="aqb" style="opacity: {{it.ly.fx}}"><sc-for list="{{it.a.aq.bub}}" as="bu" hint-placeholder-count="5"><i style="left: {{bu.x}}%; animation-duration: {{bu.d}}s; animation-delay: {{bu.dl}}s; width: {{bu.s}}px; height: {{bu.s}}px"></i></sc-for><sc-for list="{{it.a.aq.food}}" as="fo" hint-placeholder-count="0"><b style="left: {{fo.x}}%; animation-delay: {{fo.dl}}s"></b></sc-for></div><span class="aqn" style="opacity: {{it.ly.sub}}">{{it.a.aq.t}}</span></div></sc-if>
+     <sc-if value="{{it.a.pl.on}}" hint-placeholder-val="{{false}}"><div class="pl"><div class="plv {{it.a.pl.cls}}" style="opacity: {{it.ly.main}}; --pc: {{it.a.pl.c}}"><i class="plst" style="height: {{it.a.pl.h}}%"></i><sc-for list="{{it.a.pl.leaves}}" as="lf" hint-placeholder-count="3"><i class="pll {{lf.cls}}" style="bottom: {{lf.y}}%; transform: rotate({{lf.r}}deg) scale({{lf.s}})"></i></sc-for><sc-if value="{{it.a.pl.fl}}" hint-placeholder-val="{{false}}"><i class="plfl" style="bottom: {{it.a.pl.h}}%"></i></sc-if></div><i class="plpot" style="opacity: {{it.ly.deco}}"></i><div class="plx" style="opacity: {{it.ly.sub}}"><b>{{it.a.pl.t}}</b><small>{{it.a.pl.s}}</small></div><button class="csb plw" sc-camel-on-click="{{it.a.pl.go}}" aria-label="澆水">{{it.a.pl.b}}</button></div></sc-if>
+    </div></sc-if>
+    <!-- ===== 圖片 ===== -->
+    <sc-if value="{{it.isImg}}" hint-placeholder-val="{{false}}"><div class="im {{it.i.cls}}"><div class="impic" style="background-image: {{it.i.bgi}}; opacity: {{it.ly.main}}"><sc-if value="{{it.i.none}}" hint-placeholder-val="{{false}}"><span class="imnone"><svg sc-camel-view-box="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16v11H4zM4 15l4.5-4.5 4 4 2.5-2.5L20 17M15.5 9.5h.01"></path></svg>{{it.i.nt}}</span></sc-if></div><sc-if value="{{it.i.capOn}}" hint-placeholder-val="{{false}}"><div class="imc" style="opacity: {{it.ly.sub}}">{{it.i.cap}}</div></sc-if></div></sc-if>
+    <!-- ===== 翻面卡片：單字卡、身份卡 ===== -->
+    <sc-if value="{{it.isCard}}" hint-placeholder-val="{{false}}"><div class="cd {{it.cr.cls}}"><div class="cdi" style="transform: rotateY({{it.cr.ry}}deg)">
+     <div class="cdf" style="opacity: {{it.ly.main}}">
+      <sc-if value="{{it.cr.word}}" hint-placeholder-val="{{false}}"><div class="cwf"><small>{{it.cr.deck}}</small><b>{{it.cr.wf}}</b><span>{{it.cr.wn}}</span></div></sc-if>
+      <sc-if value="{{it.cr.id}}" hint-placeholder-val="{{false}}"><div class="cid"><div class="cidh"><i class="cidem"></i><span>新霓市市民身份證</span><small>NEON CITY · CITIZEN</small></div><div class="cidb"><i class="cidav" style="background: {{it.cr.av}}">{{it.cr.ini}}</i><div class="cidr"><b>{{it.cr.name}}</b><span>{{it.cr.no}}</span><span>{{it.cr.dist}}</span><span>{{it.cr.bday}}</span></div></div><div class="cidtal" style="color: {{it.cr.rc}}">{{it.cr.tal}}</div></div></sc-if>
+     </div>
+     <div class="cdb" style="opacity: {{it.ly.sub}}">
+      <sc-if value="{{it.cr.word}}" hint-placeholder-val="{{false}}"><div class="cwb"><small>意思</small><b>{{it.cr.wb}}</b><span>{{it.cr.wk}}</span></div></sc-if>
+      <sc-if value="{{it.cr.id}}" hint-placeholder-val="{{false}}"><div class="cidk"><small>能力值</small><sc-for list="{{it.cr.attrs}}" as="at" hint-placeholder-count="7"><div class="cida"><span>{{at.n}}</span><i><em style="width: {{at.p}}%"></em></i><b>{{at.v}}</b></div></sc-for></div></sc-if>
+     </div>
+    </div><div class="cdbt"><sc-for list="{{it.cr.btns}}" as="cb" hint-placeholder-count="0"><button class="csb" sc-camel-on-click="{{cb.go}}">{{cb.t}}</button></sc-for></div><sc-if value="{{it.cr.emp}}" hint-placeholder-val="{{false}}"><div class="cdemp"><span>{{it.cr.et}}</span><button class="csb" sc-camel-on-click="{{it.cr.ego}}">{{it.cr.eb}}</button></div></sc-if></div></sc-if>
+    <!-- ===== 城市小地圖 ===== -->
+    <sc-if value="{{it.isMap}}" hint-placeholder-val="{{false}}"><div class="mp"><div class="mpt" style="opacity: {{it.ly.main}}"><i class="mpsea"></i><sc-for list="{{it.p.tiles}}" as="tl" hint-placeholder-count="6"><button class="csb mptl {{tl.cls}}" style="left: {{tl.x}}%; top: {{tl.y}}%; width: {{tl.w}}%; height: {{tl.h}}%; --dc: {{tl.c}}; --dcb: {{tl.cb}}" sc-camel-on-click="{{tl.go}}" aria-label="{{tl.n}}"><b>{{tl.n}}</b><i class="mphere"></i></button></sc-for></div><div class="mpi" style="opacity: {{it.ly.sub}}"><b>{{it.p.t}}</b><span>{{it.p.d}}</span></div></div></sc-if>
+    <!-- ===== 純裝飾 ===== -->
+    <sc-if value="{{it.isDk}}" hint-placeholder-val="{{false}}"><div class="dk" style="opacity: {{it.ly.main}}">
+     <sc-if value="{{it.dk.butterfly}}" hint-placeholder-val="{{false}}"><svg sc-camel-view-box="0 0 100 100" aria-hidden="true" class="dkbf"><defs><linearGradient id="{{it.u}}b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".85"></stop><stop offset=".5" stop-color="{{it.c}}" stop-opacity=".55"></stop><stop offset="1" stop-color="{{it.cd}}" stop-opacity=".7"></stop></linearGradient></defs><g class="bw1"><path d="M48 50C40 26 18 12 9 24c-8 11 4 27 20 30-14 4-20 18-10 25 11 7 25-6 29-27z" fill="url(#{{it.u}}b)" stroke="rgba(255,255,255,.8)" stroke-width="1.2"></path></g><g class="bw2"><path d="M52 50c8-24 30-38 39-26 8 11-4 27-20 30 14 4 20 18 10 25-11 7-25-6-29-27z" fill="url(#{{it.u}}b)" stroke="rgba(255,255,255,.8)" stroke-width="1.2"></path></g><path d="M50 32v42" stroke="{{it.cd}}" stroke-width="3" stroke-linecap="round"></path><path d="M50 32c-3-8-7-12-10-13M50 32c3-8 7-12 10-13" stroke="{{it.cd}}" stroke-width="1.4" fill="none" stroke-linecap="round"></path></svg></sc-if>
+     <sc-if value="{{it.dk.droplet}}" hint-placeholder-val="{{false}}"><svg sc-camel-view-box="0 0 100 100" aria-hidden="true"><defs><radialGradient id="{{it.u}}d" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".95"></stop><stop offset=".35" stop-color="{{it.cl}}" stop-opacity=".55"></stop><stop offset="1" stop-color="{{it.c}}" stop-opacity=".75"></stop></radialGradient></defs><path d="M50 8C38 30 22 46 22 64a28 28 0 0 0 56 0C78 46 62 30 50 8z" fill="url(#{{it.u}}d)" stroke="rgba(255,255,255,.7)" stroke-width="1.5"></path><ellipse cx="40" cy="58" rx="7" ry="12" fill="rgba(255,255,255,.75)" transform="rotate(-20 40 58)"></ellipse><circle cx="62" cy="76" r="3" fill="rgba(255,255,255,.6)"></circle></svg></sc-if>
+     <sc-if value="{{it.dk.star}}" hint-placeholder-val="{{false}}"><svg sc-camel-view-box="0 0 100 100" aria-hidden="true" class="dkst"><path d="M50 0v26" stroke="rgba(255,255,255,.55)" stroke-width="1.2"></path><path d="M50 26l7 15 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2z" fill="{{it.cl}}" stroke="{{it.c}}" stroke-width="2" stroke-linejoin="round"></path><circle cx="50" cy="52" r="20" fill="{{it.c}}" opacity=".22"></circle></svg></sc-if>
+     <sc-if value="{{it.dk.bow}}" hint-placeholder-val="{{false}}"><svg sc-camel-view-box="0 0 100 100" aria-hidden="true"><defs><linearGradient id="{{it.u}}w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{it.cl}}"></stop><stop offset="1" stop-color="{{it.c}}"></stop></linearGradient></defs><path d="M50 50C36 30 14 24 10 36s8 30 40 14zM50 50c14-20 36-26 40-14s-8 30-40 14z" fill="url(#{{it.u}}w)" stroke="{{it.cd}}" stroke-width="1.5"></path><path d="M46 52l-12 34 10-4 6 8 2-36zM54 52l12 34-10-4-6 8-2-36z" fill="url(#{{it.u}}w)" stroke="{{it.cd}}" stroke-width="1.5"></path><rect x="43" y="42" width="14" height="16" rx="6" fill="{{it.c}}" stroke="{{it.cd}}" stroke-width="1.5"></rect><path d="M18 36c8-4 18 0 26 8M82 36c-8-4-18 0-26 8" stroke="rgba(255,255,255,.6)" stroke-width="2" fill="none" stroke-linecap="round"></path></svg></sc-if>
+     <sc-if value="{{it.dk.plush}}" hint-placeholder-val="{{false}}"><div class="dkpl" style="--pc: {{it.c}}; --pl: {{it.cl}}"><i class="e1"></i><i class="e2"></i><i class="ear r1"></i><i class="ear r2"></i><i class="ck1"></i><i class="ck2"></i><i class="mo"></i></div></sc-if>
+     <sc-if value="{{it.dk.heart}}" hint-placeholder-val="{{false}}"><svg sc-camel-view-box="0 0 100 100" aria-hidden="true"><defs><linearGradient id="{{it.u}}h" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD6F0"></stop><stop offset=".35" stop-color="{{it.c}}"></stop><stop offset=".65" stop-color="#9AD8FF"></stop><stop offset="1" stop-color="#C8B8FF"></stop></linearGradient></defs><path d="M50 86S12 62 12 36c0-13 10-22 21-22 8 0 14 4 17 11 3-7 9-11 17-11 11 0 21 9 21 22 0 26-38 50-38 50z" fill="url(#{{it.u}}h)" stroke="rgba(255,255,255,.75)" stroke-width="2"></path><path d="M26 30c3-6 9-8 14-6" stroke="rgba(255,255,255,.85)" stroke-width="4" stroke-linecap="round" fill="none"></path></svg></sc-if>
+     <sc-if value="{{it.dk.pearl}}" hint-placeholder-val="{{false}}"><div class="dkpr"><sc-for list="{{it.dk.beads}}" as="bd" hint-placeholder-count="9"><i style="left: {{bd.x}}%; top: {{bd.y}}%; width: {{bd.s}}px; height: {{bd.s}}px"></i></sc-for></div></sc-if>
+     <sc-if value="{{it.dk.washi}}" hint-placeholder-val="{{false}}"><div class="dkwa" style="--wc: {{it.c}}; --wl: {{it.cl}}"></div></sc-if>
+     <sc-if value="{{it.dk.lace}}" hint-placeholder-val="{{false}}"><div class="dkla" style="--lc: {{it.c}}"></div></sc-if>
+     <sc-if value="{{it.dk.crystal}}" hint-placeholder-val="{{false}}"><svg sc-camel-view-box="0 0 100 100" aria-hidden="true"><defs><linearGradient id="{{it.u}}c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".9"></stop><stop offset=".5" stop-color="{{it.c}}" stop-opacity=".7"></stop><stop offset="1" stop-color="{{it.cd}}" stop-opacity=".9"></stop></linearGradient></defs><path d="M50 4l22 26-22 66-22-66z" fill="url(#{{it.u}}c)" stroke="rgba(255,255,255,.8)" stroke-width="1.5" stroke-linejoin="round"></path><path d="M28 30h44M50 4L40 30l10 66M50 4l10 26-10 66" stroke="rgba(255,255,255,.55)" stroke-width="1" fill="none"></path><path d="M50 4l-22 26h22z" fill="rgba(255,255,255,.35)"></path></svg></sc-if>
+     <sc-if value="{{it.dk.pixel}}" hint-placeholder-val="{{false}}"><div class="dkpx" style="--pc: {{it.c}}"><sc-for list="{{it.dk.px}}" as="pp" hint-placeholder-count="20"><i style="left: {{pp.x}}%; top: {{pp.y}}%; background: {{pp.c}}"></i></sc-for></div></sc-if>
+     <sc-if value="{{it.dk.ptOn}}" hint-placeholder-val="{{false}}"><div class="dkp"><sc-for list="{{it.dk.pts}}" as="pt" hint-placeholder-count="0"><i class="{{it.dk.pcls}}" style="left: {{pt.x}}%; top: {{pt.y}}%; width: {{pt.s}}px; height: {{pt.s}}px; animation-duration: {{pt.d}}s; animation-delay: {{pt.dl}}s; background: {{pt.c}}"></i></sc-for></div></sc-if>
+    </div></sc-if>
+    <!-- ===== 文字 ===== -->
+    <sc-if value="{{it.isTxt}}" hint-placeholder-val="{{false}}"><div class="tx {{it.t.cls}}" style="font-family: {{it.t.font}}; text-align: {{it.t.al}}; justify-content: {{it.t.jc}}"><i class="txpaper" style="opacity: {{it.ly.bg}}"></i><sc-if value="{{it.t.tape}}" hint-placeholder-val="{{false}}"><i class="txtape" style="opacity: {{it.ly.deco}}"></i></sc-if><div class="txb" style="font-size: {{it.t.fs}}px; opacity: {{it.ly.main}}">{{it.t.text}}</div></div></sc-if>
+    <!-- ===== 容器 ===== -->
+    <sc-if value="{{it.isBox}}" hint-placeholder-val="{{false}}"><div class="bx"><sc-if value="{{it.b.tabsOn}}" hint-placeholder-val="{{false}}"><div class="bxt" style="opacity: {{it.ly.ctrl}}"><sc-for list="{{it.b.tabs}}" as="tb" hint-placeholder-count="0"><button class="csb" aria-pressed="{{tb.on}}" sc-camel-on-click="{{tb.go}}">{{tb.t}}</button></sc-for></div></sc-if><sc-if value="{{it.b.empty}}" hint-placeholder-val="{{false}}"><div class="bxe"><svg sc-camel-view-box="0 0 24 24" aria-hidden="true"><path d="M4 7h16v12H4zM8 4h8M12 10v6M9 13h6"></path></svg><span>{{it.b.et}}</span></div></sc-if><sc-if value="{{it.b.dotsOn}}" hint-placeholder-val="{{false}}"><div class="bxd" style="opacity: {{it.ly.ctrl}}"><sc-for list="{{it.b.dots}}" as="dt" hint-placeholder-count="0"><button class="csb" aria-pressed="{{dt.on}}" sc-camel-on-click="{{dt.go}}" aria-label="{{dt.t}}"></button></sc-for></div></sc-if></div></sc-if>
+    <!-- ===== 擴充組件（內容由 csx-*.js 畫進來） ===== -->
+    <sc-if value="{{it.isExt}}" hint-placeholder-val="{{false}}"><div class="csx" data-csx="{{it.e.k}}" data-id="{{it.e.id}}" data-st="{{it.e.st}}" data-v="{{it.e.v}}" data-c="{{it.e.c}}" data-ink="{{it.e.ink}}" data-cfg="{{it.e.cfg}}" style="opacity: {{it.ly.main}}"></div></sc-if>
+    <!-- 粒子／掃描等動畫覆蓋層 -->
+    <sc-if value="{{it.pf.on}}" hint-placeholder-val="{{false}}"><div class="cspf"><sc-for list="{{it.pf.pts}}" as="pf" hint-placeholder-count="0"><i style="left: {{pf.x}}%; animation-delay: {{pf.dl}}s; animation-duration: {{pf.d}}s; width: {{pf.s}}px; height: {{pf.s}}px"></i></sc-for></div></sc-if>
+   </div>
+   <sc-if value="{{it.perm.need}}" hint-placeholder-val="{{false}}"><div class="csperm"><svg sc-camel-view-box="0 0 24 24" aria-hidden="true"><path d="M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4"></path></svg><b>需要授權</b><span>{{it.perm.t}}</span><button class="csb" sc-camel-on-click="{{it.perm.go}}">查看</button></div></sc-if>
+  </div>
+ </div>
+</div></sc-for>
+        <sc-if value="{{cpg.expOn}}" hint-placeholder-val="{{false}}"><i class="csexpbk" sc-camel-on-click="{{cpg.expClose}}"></i></sc-if>
+      </div></sc-for>
+    </div>
+    <sc-if value="{{dk.selOn}}" hint-placeholder-val="{{false}}"><div class="dksl" style="left: {{dk.sx}}px; top: {{dk.sy}}px; width: {{dk.sw}}px; height: {{dk.sh}}px; transform: rotate({{dk.sr}}deg)">
+      <button class="dkb dkrm" data-nog="1" sc-camel-on-click="{{dk.rm}}" aria-label="從桌面移除「{{dk.n}}」"><span></span></button>
+      <button class="dkb dkgr" data-nog="1" sc-camel-on-click="{{dk.open}}" aria-label="尺寸與圖層"><svg sc-camel-view-box="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4.5v5M6 14.5v5"></path></svg></button>
+      <i class="dkb dkrt" data-nog="1" role="button" sc-camel-on-pointer-down="{{dk.rtPd}}" aria-label="旋轉"><svg sc-camel-view-box="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"></path></svg></i>
+      <i class="dkb dkrz" data-nog="1" role="button" sc-camel-on-pointer-down="{{dk.rzPd}}" aria-label="縮放"><svg sc-camel-view-box="0 0 24 24" aria-hidden="true"><path d="M8 20h12V8M20 20L5 5M5 11V5h6"></path></svg></i>
+    </div></sc-if>
     <div data-nog="1" style="position: absolute; left: 14px; right: 14px; top: 8px; height: 44px; display: flex; align-items: center; gap: 8px; opacity: {{eb.op}}; transform: {{eb.t}}; visibility: {{eb.vis}}; transition: opacity .3s, transform .45s cubic-bezier(.2,.9,.2,1), visibility .45s">
       <button sc-camel-on-click="{{openLib}}" class="gls" style="height: 36px; padding: 0 14px 0 10px; border-radius: 18px; display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>新增</button>
       <button sc-camel-on-click="{{openWp}}" class="gls" style="height: 36px; padding: 0 12px 0 10px; border-radius: 18px; display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM4 15l4.5-4.5 4 4 2.5-2.5L20 17M15.5 9h.01"></path></svg>桌布</button>
@@ -1046,7 +1209,11 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
       <span style="flex: 1; font-size: 18px; font-weight: 800">新增到主畫面</span>
       <button aria-label="關閉" sc-camel-on-click="{{closeLib}}" class="gbtn" style="width: 36px; height: 36px; border-radius: 18px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
     </div>
-    <div class="kick" style="font-size: 10px; margin: 16px 2px 10px">小組件 · 選尺寸就會放到主畫面</div>
+    <div class="kick" style="font-size: 10px; margin: 16px 2px 10px">組件 · 點一下放到這一頁，可以自由拖曳、縮放、疊放</div>
+    <div class="dkcat ns"><sc-for list="{{dkl.cats}}" as="q" hint-placeholder-count="6"><button aria-pressed="{{q.on}}" sc-camel-on-click="{{q.go}}">{{q.n}}</button></sc-for></div>
+    <div class="dklib"><sc-for list="{{dkl.items}}" as="q" hint-placeholder-count="6"><button sc-camel-on-click="{{q.go}}" aria-label="把{{q.n}}放到桌面"><b>{{q.n}}</b><small>{{q.d}}</small><em>{{q.sz}}</em></button></sc-for></div>
+    <a class="dkstu" href="Components.dc.html">打開組件工作室：材質、動畫、事件、整頁畫板 ›</a>
+    <div class="kick" style="font-size: 10px; margin: 22px 2px 10px">小組件 · 選尺寸就會放到主畫面（會把圖示往下推）</div>
     <div class="wlib"><sc-for list="{{wlib}}" as="q" hint-placeholder-count="6"><div class="wli"><span class="wlic" style="color: {{q.c}}"><svg aria-hidden="true" width="21" height="21" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{q.ic}}"></path></svg></span><span class="wlt"><b>{{q.n}}</b><small>{{q.d}}</small><sc-if value="{{q.has}}" hint-placeholder-val="{{false}}"><em>{{q.cnt}}</em></sc-if></span><span class="wlsz"><sc-for list="{{q.sizes}}" as="z" hint-placeholder-count="2"><button sc-camel-on-click="{{z.go}}" aria-label="加入{{z.n}}尺寸的{{q.n}}">{{z.n}}</button></sc-for></span></div></sc-for></div>
     <div class="kick" style="font-size: 10px; margin: 18px 2px 12px">已移除的 App</div>
     <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 14px">
@@ -1305,6 +1472,16 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
     <button class="wdel" sc-camel-on-click="{{we.del}}">移除這個小組件</button>
   </div></sc-if>
 
+  <sc-if value="{{dk.shOn}}" hint-placeholder-val="{{false}}"><div class="gls wsh dksh ns" role="dialog" aria-label="編輯桌面組件">
+    <div class="wgrab"></div>
+    <div class="wshh"><div style="flex: 1; min-width: 0"><b>{{dk.n}}</b><span>{{dk.d}}</span></div><button class="pbtn wdone" sc-camel-on-click="{{dk.close}}">完成</button></div>
+    <div class="klab">尺寸</div><div class="wchips"><sc-for list="{{dk.sizes}}" as="q" hint-placeholder-count="7"><button aria-pressed="{{q.on}}" sc-camel-on-click="{{q.go}}">{{q.n}}</button></sc-for></div>
+    <div class="klab">圖層</div><div class="seg"><sc-for list="{{dk.lays}}" as="q" hint-placeholder-count="3"><button aria-pressed="{{q.on}}" sc-camel-on-click="{{q.go}}">{{q.n}}</button></sc-for></div><div class="dkhint">{{dk.layT}}</div>
+    <div class="klab">排列</div><div class="wmv"><button class="gbtn" sc-camel-on-click="{{dk.front}}">移到最上</button><button class="gbtn" sc-camel-on-click="{{dk.rot0}}">{{dk.rotT}}</button><button class="gbtn" disabled="{{dk.noPrev}}" sc-camel-on-click="{{dk.prev}}">上一頁</button><button class="gbtn" disabled="{{dk.noNext}}" sc-camel-on-click="{{dk.next}}">下一頁</button></div>
+    <div class="wmv" style="grid-template-columns: repeat(2, 1fr); margin-top: 8px"><button class="gbtn" sc-camel-on-click="{{dk.dup}}">再放一個</button><button class="gbtn" sc-camel-on-click="{{dk.studio}}">外觀、動畫、事件…</button></div>
+    <button class="wdel" sc-camel-on-click="{{dk.rm}}">從桌面移除</button>
+  </div></sc-if>
+
   <sc-if value="{{wpp.on}}" hint-placeholder-val="{{false}}"><button class="wbk" aria-label="關閉桌布" sc-camel-on-click="{{wpp.close}}"></button><div class="gls wsh tall ns" role="dialog" aria-label="桌布與桌面風格">
     <div class="wgrab"></div>
     <div class="wshh"><div style="flex: 1"><b>桌布與桌面風格</b><span>選好會立刻套用到主畫面</span></div><button class="pbtn wdone" sc-camel-on-click="{{wpp.close}}">完成</button></div>
@@ -1522,8 +1699,9 @@ class Component extends DCLogic {
   wFits(p, list) { return this.wPack(list).rows <= this.wMax(p); }
   // 依目前小組件，把應用程式網格往下推；空白頁面只有在沒有小組件時才收掉
   trimW(L, wl) {
-    const keep = L.pages.map((pg, i) => i === 0 || pg.length > 0 || wl.some((w) => w.p === i)), map = {};
+    const keep = L.pages.map((pg, i) => i === 0 || pg.length > 0 || wl.some((w) => w.p === i) || this.csDeskHas(i)), map = {};
     let n = 0; keep.forEach((k, i) => { if (k) map[i] = n++; });
+    this.csDeskRemap(map, L.pages.length);
     return { L: { pages: L.pages.filter((pg, i) => keep[i]), dock: L.dock }, wl: wl.map((w) => (map[w.p] === undefined || map[w.p] === w.p ? w : Object.assign({}, w, { p: map[w.p] }))) };
   }
   wCommit(wl, extra, msg) {
@@ -2095,6 +2273,7 @@ class Component extends DCLogic {
     this.setState({ dr: { id, x: q.x, y: q.y, tg: at } });
   }
   hpm = (e) => {
+    if (this.csDeskMove(e)) return;
     this.csLiveMove(e);
     const g = this.g;
     if (!g || e.pointerId !== g.pid) return;
@@ -2129,6 +2308,7 @@ class Component extends DCLogic {
     }
   };
   hpu = (e) => {
+    if (this.csDeskUp(e)) return;
     this.csLiveUp(e);
     const g = this.g;
     if (!g || e.pointerId !== g.pid) return;
@@ -2150,7 +2330,7 @@ class Component extends DCLogic {
     } else if (g.mode === 'wdrag') {
       this.wDragEnd();
     } else if (g.mode === 'press' && !g.id && this.state.edit && e.type === 'pointerup') {
-      if (g.wid) this.setState({ wed: g.wid }); else this.setState({ edit: false });
+      if (g.wid) this.setState({ wed: g.wid }); else if (this.state.dkSel) this.setState({ dkSel: null, dkSheet: false }); else this.setState({ edit: false });
     }
   };
   edgeCheck(px, cy) {
@@ -2410,13 +2590,13 @@ class Component extends DCLogic {
       wx: this.WX[s.wx], syncAnim: s.syncing ? 'spin .8s linear infinite' : 'none',
       sync: () => { if (s.syncing || s.edit) return; this.setState({ syncing: true }); this.later(900, () => this.setState({ syncing: false, wx: (this.state.wx + 1) % this.WX.length })); },
       hpd: this.hpd, hpm: this.hpm, hpu: this.hpu,
-      csPg: this.csHomeVals(), csGoHref: s.csGoHref || 'Components.dc.html',
+      csPg: this.csDeskVals(false).concat(this.csHomeVals()), csFr: this.csDeskVals(true), dk: this.csDeskUI(), dkl: this.csDeskLib(), csGoHref: s.csGoHref || 'Components.dc.html',
       stripX: (-s.page * 390 + s.sw).toFixed(1), stripTr: s.swiping ? 'none' : 'transform .46s cubic-bezier(.2,.9,.2,1)',
-      wgs: this.wgsVals(), wlib: this.wlibVals(), we: this.weVals(), wpp: this.wppVals(), wall: this.wallVals(), lift: this.liftVals(), openWp: () => this.setState({ wpOn: true, libOn: false }),
+      wgs: this.wgsVals(), wlib: this.wlibVals(), we: this.weVals(), wpp: this.wppVals(), wall: this.wallVals(), lift: this.csDeskLift(this.liftVals()), openWp: () => this.setState({ wpOn: true, libOn: false }),
       dots: L.pages.map((p, i) => ({ n: i + 1, cur: i === s.page ? 'page' : 'false', bg: i === s.page ? '#FFFFFF' : 'rgba(255,255,255,.32)', t: i === s.page ? 'scale(1.1)' : 'none', go: () => this.setState({ page: i }) })).concat(this.csHomeDots()),
       icons, fold, fo,
       eb: { op: s.edit ? 1 : 0, t: s.edit ? 'none' : 'translateY(-14px)', vis: s.edit ? 'visible' : 'hidden', hint: s.dr ? (s.dr.tg && s.dr.tg.merge ? (s.F[s.dr.tg.merge] ? '放開就會放進資料夾' : '放開就會建立資料夾') : '停在另一個 App 上可以建立資料夾') : s.wdr ? '拖到邊緣可以換頁' : '點小組件可以改樣式' },
-      openLib: () => this.setState({ libOn: true }), closeLib: () => this.setState({ libOn: false }), doneEdit: () => this.setState({ edit: false, libOn: false, wed: null }),
+      openLib: () => this.setState({ libOn: true }), closeLib: () => this.setState({ libOn: false }), doneEdit: () => this.setState({ edit: false, libOn: false, wed: null, dkSel: null, dkSheet: false }),
       lib: {
         scrim: s.libOn ? 1 : 0, pe: s.libOn ? 'auto' : 'none', vis: s.libOn ? 'visible' : 'hidden', t: s.libOn ? 'none' : 'translateY(105%)',
         wxOn: hasW('wx') ? 'true' : 'false', wxTxt: hasW('wx') ? '已在主畫面 · 點一下收起' : '點一下加到主畫面', wxC: hasW('wx') ? '#5FE0B0' : '#AEBCDC',
@@ -2503,9 +2683,9 @@ class Component extends DCLogic {
     };
   }
   // ================= Component Studio：組件註冊中心與常數 =================
-  CSCAT = [['all', '全部'], ['time', '時間資訊'], ['char', '角色社交'], ['media', '音樂療癒'], ['life', '手帳生活'], ['rpg', '新霓市'], ['deco', '裝飾'], ['box', '容器'], ['mine', '我的預設']];
-  // 尺寸：S 170×170、M 350×170、L 350×350、T 170×350
-  CSZ = { S: [170, 170], M: [350, 170], L: [350, 350], T: [170, 350] };
+  CSCAT = [['all', '全部'], ['time', '時間資訊'], ['char', '角色社交'], ['media', '音樂療癒'], ['eco', '生態療癒'], ['life', '手帳生活'], ['rpg', '新霓市'], ['deco', '裝飾'], ['box', '容器'], ['mine', '我的預設']];
+  // 尺寸（桌面是 4 欄的格子，一格 80、間距 10）：S 2×2、W 3×2、M 4×2、T 2×4、L 4×4、X 4×6、F 全螢幕
+  CSZ = { S: [170, 170], W: [260, 170], M: [350, 170], L: [350, 350], T: [170, 350], X: [350, 530], F: [390, 844] };
   // [名稱, 分類, 家族, 變體, 預設尺寸, 說明, 權限, 預設設定]
   CST = {
     clock_digital: ['數字時鐘', 'time', 'clk', 'digital', 'S', '12／24 小時制、秒數、字體自訂', [], { h24: true, sec: false, font: 'orb', date: true }],
@@ -2566,15 +2746,15 @@ class Component extends DCLogic {
     stack: ['智慧堆疊', 'box', 'box', 'stack', 'M', '把多個組件疊在一起，上下切換', [], { kids: [], i: 0, auto: false }],
     tabs: ['分頁容器', 'box', 'box', 'tabs', 'L', '用分頁切換不同組件', [], { kids: [], i: 0 }]
   };
-  CSMAT = [['none', '無', 0], ['liquid', '液態玻璃', 0], ['frost', '磨砂玻璃', 1], ['fluff', '絨毛', 1], ['paper', '手帳紙張', 1], ['metal', '賽博金屬', 0], ['acrylic', '虹彩壓克力', 0], ['jelly', '果凍', 0], ['pearl', '珍珠母貝', 1], ['pixel', '電子像素', 0]];
-  CSMATD = { liquid: '透亮高光、邊緣光暈、背景模糊', frost: '朦朧、細微顆粒', fluff: '柔軟纖維、毛流', paper: '紙紋、壓印、纖維', metal: '金屬拉絲、發光邊框', acrylic: '干涉色、透明反射', jelly: '半透明、彈性質感', pearl: '柔和珠光、細膩反射', pixel: '掃描線、像素發光', none: '只保留內容' };
+  CSMAT = [['none', '無', 0], ['liquid', '液態玻璃', 0], ['frost', '磨砂玻璃', 1], ['fluff', '絨毛', 1], ['paper', '手帳紙張', 1], ['metal', '賽博金屬', 0], ['acrylic', '虹彩壓克力', 0], ['jelly', '果凍', 0], ['pearl', '珍珠母貝', 1], ['ceramic', '陶瓷', 1], ['velvet', '絲絨', 1], ['pixel', '電子像素', 0]];
+  CSMATD = { liquid: '透亮高光、邊緣光暈、背景模糊', frost: '朦朧、細微顆粒', fluff: '柔軟纖維、毛流', paper: '紙紋、壓印、纖維', metal: '金屬拉絲、發光邊框', acrylic: '干涉色、透明反射', jelly: '半透明、彈性質感', pearl: '柔和珠光、細膩反射', ceramic: '溫潤釉面、柔和高光', velvet: '深色絨面、細密絨毛', pixel: '掃描線、像素發光', none: '只保留內容' };
   CSPAL = ['#C4B5FD', '#FF8AC8', '#7FF6FF', '#8FB8FF', '#FFC46B', '#7FF6C8', '#FF6B8A', '#F2EDE4', '#2A2E5A', '#1A1A1A'];
   CSANIM = [['none', '無'], ['breathe', '呼吸'], ['float', '漂浮'], ['spring', '彈性回饋'], ['swing', '搖晃'], ['flip', '翻頁'], ['sweep', '光線掃過'], ['spin', '旋轉'], ['particle', '粒子飄散'], ['liquid', '液態變形'], ['parallax', '視差移動'], ['audio', '音訊反應'], ['weather', '天氣聯動'], ['scan', '像素掃描'], ['bone', '骨骼動畫'], ['key', '自訂關鍵幀']];
   CSTRIGA = [['always', '持續'], ['tap', '點擊時'], ['load', '進入時'], ['music', '播放音樂時'], ['rain', '城市下雨時']];
   CSEASE = [['ease', '平滑'], ['linear', '線性'], ['spring', '彈簧'], ['inout', '緩入緩出']];
   CSLOOP = [[0, '∞'], [1, '1 次'], [2, '2 次'], [3, '3 次'], [5, '5 次']];
   CSBLEND = [['normal', '正常'], ['screen', '濾色'], ['multiply', '色彩增值'], ['overlay', '覆疊'], ['soft-light', '柔光'], ['difference', '差異化']];
-  CSMASK = [['none', '無'], ['circle', '圓形'], ['round', '圓角'], ['heart', '愛心'], ['star', '星形'], ['arch', '拱門']];
+  CSMASK = [['none', '無'], ['circle', '圓形'], ['round', '圓角'], ['heart', '愛心'], ['star', '星形'], ['arch', '拱門'], ['hex', '六角'], ['diamond', '菱形'], ['cloud', '雲朵'], ['flower', '花朵'], ['ticket', '票券'], ['blob', '卵石']];
   CSTRIG = [['time', '時間到達'], ['msg', '收到訊息'], ['rain', '城市下雨'], ['music', '音樂播放'], ['done', '待辦全部完成'], ['state', '角色狀態改變'], ['dist', '進入行政區']];
   CSACT = [['none', '無'], ['app', '開啟 App'], ['toggle', '切換狀態'], ['music', '播放／暫停音樂'], ['next', '切換組件內容'], ['toast', '顯示提醒'], ['anim', '播放動畫'], ['bg', '切換背景'], ['color', '切換主題色']];
   CSAPP = [['Home.dc.html', '主畫面'], ['Messages.dc.html', '短信'], ['Moments.dc.html', '朋友圈'], ['Diary.dc.html', '手帳'], ['Music.dc.html', '音樂'], ['NeonCity.dc.html', '新霓市'], ['Wallet.dc.html', '錢包'], ['Photos.dc.html', '相簿'], ['Notes.dc.html', '備忘錄'], ['Settings.dc.html', '設定']];
@@ -2592,7 +2772,7 @@ class Component extends DCLogic {
   CSTRACK = [['Midnight Signal', 'NEON RADIO', 84, [0, 3, 7, 10], 'sq', ['#2A1E5C', '#FF4FD8']], ['薄荷色的午後', 'MINT TAPES', 92, [0, 4, 7, 11], 'tri', ['#7FF6C8', '#1E5A50']], ['Neon Rain', 'GREY LINE FM', 110, [0, 2, 3, 7], 'saw', ['#41E8FF', '#1A1446']], ['海堤日落', 'SEASIDE LOOP', 72, [0, 4, 7, 9], 'sine', ['#FFB49A', '#3A2E6A']]];
   CSNOISE = [['rain', '雨聲'], ['wave', '海浪'], ['forest', '森林'], ['fire', '壁爐']];
   CSMOOD = [['開心', '#FFD27A'], ['平靜', '#7FF6C8'], ['期待', '#FF8AC8'], ['疲倦', '#A9B4D8'], ['低落', '#7FA2E8'], ['煩躁', '#FF8A6B']];
-  CSWORD = { ja: [['ありがとう', '謝謝'], ['おはよう', '早安'], ['さくら', '櫻花'], ['ゆめ', '夢想'], ['そら', '天空'], ['ほし', '星星'], ['まち', '城市'], ['あめ', '雨']], en: [['serendipity', '意外的美好'], ['luminous', '發光的'], ['drizzle', '毛毛雨'], ['wander', '漫步'], ['cozy', '溫暖舒適的'], ['horizon', '地平線'], ['whisper', '低語'], ['neon', '霓虹'] ] };
+  CSWORD = { ja: [['ありがとう', '謝謝'], ['おはよう', '早安'], ['さくら', '櫻花'], ['ゆめ', '夢想'], ['そら', '天空'], ['ほし', '星星'], ['まち', '城市'], ['あめ', '雨']], en: [['serendipity', '意外的美好'], ['luminous', '發光的'], ['drizzle', '毛毛雨'], ['wander', '漫步'], ['cozy', '溫暖舒適的'], ['horizon', '地平線'], ['whisper', '低語'], ['neon', '霓虹'] ], ko: [['안녕하세요', '你好'], ['감사합니다', '謝謝'], ['하늘', '天空'], ['별', '星星'], ['꿈', '夢想'], ['비', '雨'], ['바다', '大海'], ['봄', '春天']] };
   CSPLANT = [['多肉', '#7FC8A0'], ['薄荷', '#5FD08A'], ['小雛菊', '#FFD86B']];
   CSBUD = ['今天也辛苦了。', '要不要喝口水？', '我在這裡陪你。', '外面好像要下雨了。', '休息一下也很好。', '嗨！'];
   CSDIST = [['alley', '舊巷市集', '#FFB070', '舊巷夜市 · 薄荷咖啡館 · 外送站'], ['core', '霓虹中心', '#7FB2FF', '霓虹企業集團 · 國際百貨 · Sky Garden'], ['port', '星港', '#C9A8FF', '星港劇院 · Aurora 錄音室'], ['academy', '瀾核', '#5BD3EA', '新霓科技大學 · 瀾核科技總部'], ['green', '地下灰線', '#B8A6E0', '灰線舊車站 · 無名書庫'], ['sea', '海堤', '#8ACBDD', '海月沙灘 · 月光摩天輪']];
@@ -2613,7 +2793,7 @@ class Component extends DCLogic {
   CSTAL = { early: ['早起鳥', 'N'], appetite: ['好胃口', 'N'], compass: ['方向感', 'N'], tidy: ['整理控', 'N'], patient: ['耐心', 'N'], sleeper: ['好眠', 'N'], careful: ['細心', 'N'], sunny: ['樂天', 'N'], crafty: ['靈巧雙手', 'R'], social: ['社交達人', 'R'], memory: ['好記性', 'R'], thrifty: ['精打細算', 'R'], athlete: ['運動神經', 'R'], listener: ['傾聽者', 'R'], nightowl: ['夜行者', 'R'], muse: ['靈感湧現', 'SR'], stage: ['舞台魅力', 'SR'], market: ['數字直覺', 'SR'], coder: ['程式腦', 'SR'], lens: ['攝影眼', 'SR'], pitch: ['絕對音感', 'SSR'], lead: ['天生主角', 'SSR'], chef: ['料理天才', 'SSR'], poly: ['跨界奇才', 'UR'], lucky: ['幸運星', 'UR'] };
   // 組件內部圖層（依家族）
   CSLY = { bg: '背景', main: '主要內容', sub: '次要資訊', deco: '裝飾', fx: '特效', ctrl: '控制鍵' };
-  CSLYF = { clk: ['bg', 'main', 'sub', 'deco'], gen: ['bg', 'main', 'sub', 'deco', 'ctrl'], grd: ['bg', 'main', 'sub', 'ctrl'], wx: ['bg', 'main', 'fx', 'deco'], mus: ['bg', 'main', 'deco', 'ctrl', 'fx'], art: ['bg', 'main', 'deco', 'fx', 'sub'], img: ['bg', 'main', 'sub'], card: ['bg', 'main', 'sub'], map: ['bg', 'main', 'sub'], dk: ['main', 'fx'], txt: ['bg', 'main', 'deco'], box: ['bg', 'ctrl'] };
+  CSLYF = { clk: ['bg', 'main', 'sub', 'deco'], gen: ['bg', 'main', 'sub', 'deco', 'ctrl'], grd: ['bg', 'main', 'sub', 'ctrl'], wx: ['bg', 'main', 'fx', 'deco'], mus: ['bg', 'main', 'deco', 'ctrl', 'fx'], art: ['bg', 'main', 'deco', 'fx', 'sub'], img: ['bg', 'main', 'sub'], card: ['bg', 'main', 'sub'], map: ['bg', 'main', 'sub'], dk: ['main', 'fx'], txt: ['bg', 'main', 'deco'], box: ['bg', 'ctrl'], ext: ['bg', 'main'] };
   CSFONT = [['orb', '未來', "'Orbitron', 'Noto Sans TC', sans-serif"], ['round', '圓體', "'Zen Maru Gothic', 'Noto Sans TC', sans-serif"], ['serif', '明體', "'Noto Serif TC', serif"], ['hand', '手寫', "'Caveat', 'Zen Maru Gothic', cursive"], ['mono', '等寬', "ui-monospace, 'SF Mono', Menlo, monospace"], ['px', '像素', "'Silkscreen', 'Noto Sans TC', monospace"], ['sans', '黑體', "'Noto Sans TC', sans-serif"]];
   CSPAPER = [['line', '橫線'], ['grid', '方格'], ['kraft', '牛皮'], ['pink', '粉紅'], ['plain', '素面']];
   CSDIAL = [['dots', '圓點'], ['num', '數字'], ['roman', '羅馬'], ['none', '極簡']];
@@ -2645,9 +2825,22 @@ class Component extends DCLogic {
     stack: [['kids', 'kids', '堆疊內容'], ['auto', 'bool', '自動輪播']],
     tabs: [['kids', 'kids', '分頁內容']]
   };
-  CSOPT = { wxsrc: [['neon', '連動新霓市'], ['man', '手動']], breath: [['478', '4-7-8 呼吸'], ['box', '方塊呼吸']], deck: [['ja', '日文'], ['en', '英文'], ['mine', '自訂']], align: [['left', '靠左'], ['center', '置中'], ['right', '靠右']] };
+  CSOPT = { wxsrc: [['neon', '連動新霓市'], ['man', '手動']], breath: [['478', '4-7-8 呼吸'], ['box', '方塊呼吸']], deck: [['ja', '日文'], ['en', '英文'], ['ko', '韓文'], ['mine', '自訂']], align: [['left', '靠左'], ['center', '置中'], ['right', '靠右']] };
   // 預設事件（依類型）
   CSDEFEV = { lastmsg: ['app', 'Messages.dc.html'], moments: ['app', 'Moments.dc.html'], cityinfo: ['app', 'NeonCity.dc.html'], assets: ['app', 'Wallet.dc.html'] };
+  // 擴充組件（os/csx-*.js 用 CSX.reg 登記；內容由那邊畫進 .csx 節點）：併進註冊中心，類型 id 是「x_鍵」、家族 ext
+  _csx = this.csxMerge();
+  csxMerge() {
+    const X = window.CSX; if (!X || !X.defs) return 0; let n = 0;
+    X.order.forEach((k) => { const d = X.defs[k], id = 'x_' + k; if (!d || this.CST[id]) return;
+      this.CST[id] = [String(d.name || k).slice(0, 12), this.CSCAT.some((c) => c[0] === d.cat) ? d.cat : 'deco', 'ext', k, this.CSZ[d.size] ? d.size : 'S', String(d.desc || '').slice(0, 40), [], JSON.parse(JSON.stringify(d.cfg || {}))];
+      if (Array.isArray(d.fields) && d.fields.length) this.CSFIELD[id] = d.fields;
+      if (d.opts) Object.keys(d.opts).forEach((o) => { if (!this.CSOPT[o]) this.CSOPT[o] = d.opts[o]; });
+      n++; });
+    return n;
+  }
+  csxDef(type) { const T = this.CST[type], X = window.CSX; return T && T[2] === 'ext' && X ? X.defs[T[3]] || null : null; }
+  csxBind() { const X = window.CSX; if (!X) return; X.host = { set: (id, p) => this.csCfgSet(id, p), toast: (t) => this.csToast(t), music: { now: () => this.csMusicNow(), toggle: () => this.csAuToggle(), next: (d) => this.csAuNext(d < 0 ? -1 : 1) } }; if (X.rescan) X.rescan(); }
   // ================= Component Studio 引擎 · 核心（Studio 與主畫面共用；所有成員以 cs 開頭） =================
   CS_VER = 1;
   CS_EVK = ['onClick', 'onDoubleClick', 'onLongPress', 'onSwipeLeft', 'onSwipeRight'];
@@ -2668,13 +2861,14 @@ class Component extends DCLogic {
     const o = this.csJS('warmth.cs'), d = this.csDef();
     this._csRaw = this.csGet('warmth.cs');
     if (!o || typeof o !== 'object') return d;
-    d.boards = (Array.isArray(o.boards) ? o.boards : []).slice(0, 12).map((b) => this.csNormBoard(b, b && b.src === 'import' ? 'import' : 'local')).filter(Boolean);
+    d.boards = (Array.isArray(o.boards) ? o.boards : []).slice(0, 17).map((b) => this.csNormBoard(b, b && b.src === 'import' ? 'import' : 'local')).filter(Boolean);
     const seen = {}; d.boards.forEach((b) => { if (seen[b.id]) b.id = this.csUid('b'); seen[b.id] = 1; });
     d.cur = typeof o.cur === 'string' ? o.cur : '';
     d.presets = (Array.isArray(o.presets) ? o.presets : []).slice(0, 40).map((p) => { const it = p && this.csNorm(p.item, 'local'); return it ? { id: this.csId(p.id) || this.csUid('p'), n: this.csStr(p.n, 16) || it.name, at: +p.at || Date.now(), item: it } : null; }).filter(Boolean);
     ['fav', 'owned'].forEach((k) => { if (o[k] && typeof o[k] === 'object') Object.keys(o[k]).slice(0, 300).forEach((x) => { d[k][this.csStr(x, 40)] = +o[k][x] || 1; }); });
     d.works = (Array.isArray(o.works) ? o.works : []).slice(0, 30).map((w) => this.csNormWork(w)).filter(Boolean);
-    d.home = (Array.isArray(o.home) ? o.home : []).filter((x) => typeof x === 'string' && d.boards.some((b) => b.id === x)).slice(0, 2);
+    { const dk = {}; d.boards = d.boards.filter((b) => { if (b.desk < 0) return true; if (dk[b.desk]) return false; dk[b.desk] = 1; return true; }); const free = d.boards.filter((b) => b.desk < 0).slice(0, 12); d.boards = d.boards.filter((b) => b.desk >= 0 || free.indexOf(b) >= 0); }
+    d.home = (Array.isArray(o.home) ? o.home : []).filter((x) => typeof x === 'string' && d.boards.some((b) => b.id === x && b.desk < 0)).slice(0, 2);
     if (o.set && typeof o.set === 'object') Object.keys(d.set).forEach((k) => { if (typeof o.set[k] === 'boolean') d.set[k] = o.set[k]; });
     return d;
   }
@@ -2716,8 +2910,8 @@ class Component extends DCLogic {
   csToast(t) { if (this.csHostToast) this.csHostToast(t); }
   // ---------- 組件預設 ----------
   csFam(type) { const T = this.CST[type]; return T ? T[2] : ''; }
-  csDefMat(type) { const f = this.csFam(type); return f === 'dk' || f === 'txt' || f === 'img' ? 'none' : type === 'clock_analog' || type === 'cd' ? 'none' : 'liquid'; }
-  csDefRad(type, w, h) { const f = this.csFam(type); if (f === 'dk' || f === 'txt' && type !== 'neontext') return 0; if (type === 'polaroid') return 4; if (type === 'neontext') return 18; return Math.round(Math.min(32, Math.max(14, Math.min(w, h) * 0.16))); }
+  csDefMat(type) { const f = this.csFam(type); if (f === 'ext') { const d = this.csxDef(type); return d && this.CSMAT.some((m) => m[0] === d.mat) ? d.mat : 'liquid'; } return f === 'dk' || f === 'txt' || f === 'img' ? 'none' : type === 'clock_analog' || type === 'cd' ? 'none' : 'liquid'; }
+  csDefRad(type, w, h) { const f = this.csFam(type); if (f === 'ext' && this.csDefMat(type) === 'none') return 0; if (f === 'dk' || f === 'txt' && type !== 'neontext') return 0; if (type === 'polaroid') return 4; if (type === 'neontext') return 18; return Math.round(Math.min(32, Math.max(14, Math.min(w, h) * 0.16))); }
   csDefAnim(type) {
     const a = { type: 'none', duration: 3, delay: 0, loop: 0, easing: 'ease', speed: 1, trigger: 'always', enabled: true, keys: null };
     if (type === 'butterfly') Object.assign(a, { type: 'float', duration: 4 });
@@ -2739,7 +2933,7 @@ class Component extends DCLogic {
       appearance: Object.assign(this.csDefApp(type, w, h), o.app || {}),
       dataBinding: { src: '' }, events: ev, animation: this.csDefAnim(type),
       permissions: { granted: T[6].filter((p) => this.CSPRIV.indexOf(p) < 0), source: 'official' },
-      layers: {}, responsive: { mode: 'auto' }, locked: false, hidden: false, gid: '', parent: '', float: false, expand: false, variants: [], vi: 0,
+      layers: {}, responsive: { mode: 'auto' }, locked: false, hidden: false, gid: '', parent: '', float: false, expand: false, back: false, variants: [], vi: 0,
       cfg: JSON.parse(JSON.stringify(T[7]))
     };
     if (type === 'countdown') it.cfg.d = this.csDayKey(new Date(Date.now() + 30 * 864e5));
@@ -2776,7 +2970,7 @@ class Component extends DCLogic {
     it.permissions = { granted: imp ? [] : (Array.isArray(P.granted) ? P.granted.filter((p) => need.indexOf(p) >= 0) : base.permissions.granted), source: imp || P.source === 'import' ? 'import' : 'official' };
     it.layers = {}; const LY = r.layers || {}; (this.CSLYF[this.csFam(type)] || []).forEach((k) => { const l = LY[k]; if (l && typeof l === 'object') it.layers[k] = { v: l.v !== false, o: Math.round(this.csNum(l.o, 0, 100, 100)) }; });
     it.responsive = { mode: (r.responsive || {}).mode === 'fixed' ? 'fixed' : 'auto' };
-    it.locked = !!r.locked; it.hidden = !!r.hidden; it.gid = this.csId(r.gid); it.parent = this.csId(r.parent); it.float = !!r.float; it.expand = !!r.expand;
+    it.locked = !!r.locked; it.hidden = !!r.hidden; it.gid = this.csId(r.gid); it.parent = this.csId(r.parent); it.float = !!r.float; it.expand = !!r.expand; it.back = !!r.back;
     it.variants = (Array.isArray(r.variants) ? r.variants : []).slice(0, 5).map((v) => (v && v.appearance ? { n: this.csStr(v.n, 10) || '變體', appearance: this.csNormApp(v.appearance, it.appearance) } : null)).filter(Boolean);
     it.vi = Math.round(this.csNum(r.vi, 0, it.variants.length, 0));
     it.cfg = this.csNormCfg(type, r.cfg, base.cfg);
@@ -2797,6 +2991,7 @@ class Component extends DCLogic {
     return [];
   }
   csNormCfg(type, c, def) {
+    if (this.csFam(type) === 'ext') { const X = window.CSX; return X && X.cleanCfg ? X.cleanCfg(c, def) : JSON.parse(JSON.stringify(def)); }
     const out = JSON.parse(JSON.stringify(def)); if (!c || typeof c !== 'object') return out;
     Object.keys(def).forEach((k) => {
       const dv = def[k], v = c[k]; if (v === undefined) return;
@@ -2814,7 +3009,7 @@ class Component extends DCLogic {
     if (out.kind !== undefined && !this.CSNOISE.some((f) => f[0] === out.kind)) out.kind = def.kind;
     if (out.man !== undefined && !this.CSWXT[out.man]) out.man = def.man;
     if (out.src !== undefined && ['neon', 'man'].indexOf(out.src) < 0) out.src = def.src;
-    if (out.deck !== undefined && ['ja', 'en', 'mine'].indexOf(out.deck) < 0) out.deck = def.deck;
+    if (out.deck !== undefined && ['ja', 'en', 'ko', 'mine'].indexOf(out.deck) < 0) out.deck = def.deck;
     if (out.align !== undefined && ['left', 'center', 'right'].indexOf(out.align) < 0) out.align = def.align;
     if (out.mode !== undefined && ['478', 'box'].indexOf(out.mode) < 0) out.mode = def.mode;
     return out;
@@ -2841,7 +3036,7 @@ class Component extends DCLogic {
     items.forEach((it) => { if (it.parent && !items.some((p) => p.id === it.parent && this.csFam(p.type) === 'box')) it.parent = ''; });
     items.forEach((it) => { if (this.csFam(it.type) === 'box') { const ks = (it.cfg.kids || []).filter((k) => items.some((c) => c.id === k && c.parent === it.id)); items.forEach((c) => { if (c.parent === it.id && ks.indexOf(c.id) < 0) ks.push(c.id); }); it.cfg.kids = ks.slice(0, 8); } });
     items.forEach((it) => { if (it.parent) { const p = items.find((q) => q.id === it.parent); if (!p || p.cfg.kids.indexOf(it.id) < 0) it.parent = ''; } });
-    return { id: this.csId(b.id) || this.csUid('b'), v: 1, name: this.csStr(b.name, 20) || '我的畫板', bg: this.CSBG.some((x) => x[0] === b.bg) ? b.bg : 'night', bgImg: this.csImg(b.bgImg), bgImgOff: !!b.bgImgOff, color: this.csColor(b.color, '#C4B5FD'),
+    return { id: this.csId(b.id) || this.csUid('b'), v: 1, desk: Number.isInteger(b.desk) && b.desk >= 0 && b.desk <= 4 ? b.desk : -1, name: this.csStr(b.name, 20) || '我的畫板', bg: this.CSBG.some((x) => x[0] === b.bg) ? b.bg : 'night', bgImg: this.csImg(b.bgImg), bgImgOff: !!b.bgImgOff, color: this.csColor(b.color, '#C4B5FD'),
       items, rules: (Array.isArray(b.rules) ? b.rules : []).slice(0, 20).map((r) => this.csNormRule(r, items, src)).filter(Boolean), created: +b.created || Date.now(), updated: +b.updated || Date.now(), from: this.csStr(b.from, 30), author: this.csStr(b.author, 20), src: src === 'import' ? 'import' : (b.src === 'import' ? 'import' : '') };
   }
   csNormWork(w) {
@@ -2938,7 +3133,8 @@ class Component extends DCLogic {
   csBaseVM() {
     const N = this._csN || (this._csN = () => {});
     return {
-      isClk: false, isGen: false, isGrd: false, isWx: false, isMus: false, isArt: false, isImg: false, isCard: false, isMap: false, isDk: false, isTxt: false, isBox: false,
+      isClk: false, isGen: false, isGrd: false, isWx: false, isMus: false, isArt: false, isImg: false, isCard: false, isMap: false, isDk: false, isTxt: false, isBox: false, isExt: false,
+      e: { k: '', id: '', st: 'demo', cfg: '{}', v: '', c: '', ink: '' },
       k: { dig: false, flip: false, ana: false, world: false, dateOn: false, secOn: false, font: 'inherit', fs: 40, hm: '', sec: '', ap: '', date: '', gap: 6, cards: [], cw: 30, chh: 44, cfs: 34, d: 120, marks: [], nums: [], hd: 0, md: 0, sd: 0, cols: 2, zones: [] },
       g: { lay: '', ico: '', t: '', tr: '', ring: { on: false, s: 60, da: '0 264', t: '', u: '' }, vOn: false, v: '', u: '', vs: 28, lOn: false, l: '', bars: [], rows: [], emp: { on: false, t: '', bOn: false, b: '', go: N }, chips: [], inp: { on: false, v: '', oi: N, ok: N, ph: '', add: N }, btns: [] },
       d: { cls: '', head: '', sub: '', nav: false, prev: N, next: N, cols: 7, wk: [], gap: 3, cells: [], leg: [], foot: '' },
@@ -2986,13 +3182,15 @@ class Component extends DCLogic {
   csInk(A, c, b) {
     if (A.ink === 'light') return '#F4F6FF'; if (A.ink === 'dark') return '#2A2438'; if (A.ink && A.ink[0] === '#') return A.ink;
     const m = A.material;
-    if (m === 'paper' || m === 'pearl') return '#3A3048';
+    if (m === 'paper' || m === 'pearl' || m === 'ceramic') return '#3A3048';
     if (m === 'jelly' || m === 'fluff') return this.csLum(c) > 0.36 ? '#2A2438' : '#FFFFFF';
-    if (m === 'metal' || m === 'pixel') return '#EEF2FF';
+    if (m === 'metal' || m === 'pixel' || m === 'velvet') return '#F6EEF8';
     return this.csBoardLight(b) ? '#2A2438' : '#F4F6FF';
   }
   csMaskUrl(k) {
-    const P = { circle: '<circle cx="50" cy="50" r="50"/>', round: '<rect width="100" height="100" rx="22"/>', heart: '<path d="M50 94S2 64 2 32C2 14 16 4 29 4c9 0 17 5 21 13 4-8 12-13 21-13 13 0 27 10 27 28 0 32-48 62-48 62z"/>', star: '<path d="M50 2l14 31 34 4-25 23 7 34-30-17-30 17 7-34L2 37l34-4z"/>', arch: '<path d="M0 100V48A50 48 0 0 1 100 48v52z"/>' };
+    const P = { circle: '<circle cx="50" cy="50" r="50"/>', round: '<rect width="100" height="100" rx="22"/>', heart: '<path d="M50 94S2 64 2 32C2 14 16 4 29 4c9 0 17 5 21 13 4-8 12-13 21-13 13 0 27 10 27 28 0 32-48 62-48 62z"/>', star: '<path d="M50 2l14 31 34 4-25 23 7 34-30-17-30 17 7-34L2 37l34-4z"/>', arch: '<path d="M0 100V48A50 48 0 0 1 100 48v52z"/>', hex: '<path d="M25 3h50l25 47-25 47H25L0 50z"/>', diamond: '<path d="M50 0l50 50-50 50L0 50z"/>',
+      cloud: '<path d="M27 90a25 25 0 0 1-6-49 31 31 0 0 1 59-9 29 29 0 0 1-4 58z"/>', flower: '<circle cx="50" cy="22" r="22"/><circle cx="77" cy="42" r="22"/><circle cx="67" cy="74" r="22"/><circle cx="33" cy="74" r="22"/><circle cx="23" cy="42" r="22"/><circle cx="50" cy="52" r="26"/>',
+      ticket: '<path d="M0 8a8 8 0 0 1 8-8h84a8 8 0 0 1 8 8v30a12 12 0 0 0 0 24v30a8 8 0 0 1-8 8H8a8 8 0 0 1-8-8V62a12 12 0 0 0 0-24z"/>', blob: '<path d="M52 2c22 1 42 14 46 36 4 24-8 50-30 58-24 8-52-2-62-24C-4 50 4 22 22 10 31 4 41 1 52 2z"/>' };
     if (!P[k]) return 'none';
     return 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none">' + P[k] + '</svg>') + '")';
   }
@@ -3016,6 +3214,11 @@ class Component extends DCLogic {
     v.px = type === 'parallax' && o.live ? Math.round(P.x * 10 * dep) : 0; v.py = type === 'parallax' && o.live ? Math.round(P.y * 10 * dep) : 0;
     const K = An.keys || this.csDefKeys(); K.forEach((q, i) => { v.kf['x' + i] = q.x; v.kf['y' + i] = q.y; v.kf['s' + i] = q.s; v.kf['r' + i] = q.r; v.kf['o' + i] = q.o; });
     if (type === 'particle') { const R = this.csRnd(this.csHash(it.id)); v.pf = { on: true, pts: Array.from({ length: 9 }, () => ({ x: Math.round(R() * 100), dl: -(R() * 4).toFixed(2), d: (3 + R() * 3).toFixed(2), s: Math.round(4 + R() * 6) })) }; }
+  }
+  // ---------- 擴充組件：只交出設定，內容由 csx-core.js 畫 ----------
+  csF_ext(it, v, o) {
+    const T = this.CST[it.type], st = o.demo || o.still || o.blk ? 'demo' : o.live ? 'live' : 'edit', cfg = JSON.stringify(it.cfg || {});
+    v.isExt = true; v.e = { k: T[3], id: it.id, st, cfg, v: this.csHash(cfg) + '.' + v.w + 'x' + v.h + '.' + v.c + '.' + v.ink + '.' + st, c: v.c, ink: v.ink };
   }
   // ---------- 時鐘 ----------
   csF_clk(it, v, o) {
@@ -3707,10 +3910,11 @@ class Component extends DCLogic {
   _csInit = (this.state = Object.assign(this.csInitState(), this.state || {}, { csGoHref: 'Components.dc.html', csFl: null, csPar: null }));
   csMount() {
     this._csLoadAt = Date.now(); this._csK = 0;
+    this.csxBind(); this.csDeskFix();
     this._csT = setInterval(() => {
       this._csK++;
-      if (this._csK % 3 === 0 && !this._csSv && this.csSync()) setTimeout(() => { const mx = this.state.L.pages.length - 1 + this.csHomeN(); if (this.state.page > mx) this.setState({ page: mx }); }, 0);
-      const b = this.csHomeBoard();
+      if (this._csK % 3 === 0 && !this._csSv && this.csSync()) setTimeout(() => { this.csDeskFix(); const mx = this.state.L.pages.length - 1 + this.csHomeN(); if (this.state.page > mx) this.setState({ page: mx }); }, 0);
+      const b = this.csHomeBoard() || this.csDeskOf(this.state.page);
       if (b) this.csTick(b, true);
       else if (this.state.csAu && (this.state.csAu.playing || this.state.csAu.nz) && this._csK % 2 === 0) this.setState({ csNow: Date.now() });
     }, 1000);
@@ -3722,12 +3926,12 @@ class Component extends DCLogic {
     this.setState({ csGoHref: href }); setTimeout(() => { const a = document.getElementById('csgo'); if (a && a.click) a.click(); }, 60);
   }
   csOpenStudio(bid, msg) { if (bid) this.csPut('warmth.cs.open', bid); if (msg) this.csHostToast(msg); this.csHostGo('Components.dc.html'); }
-  csHostEdit(id) { const b = this.csFindBoard(id); this.csOpenStudio(b ? b.id : '', ''); }
+  csHostEdit(id) { const b = this.csFindBoard(id); if (b && b.desk >= 0) { this.setState({ edit: true, dkSel: id, dkSheet: false }); return; } this.csOpenStudio(b ? b.id : '', ''); }
   csHostPerm(id) { const b = this.csFindBoard(id); this.csOpenStudio(b ? b.id : '', '到組件工作室授權這個組件'); }
   csHomeBoards() { const d = this.state.csD || {}; return (d.home || []).map((id) => (d.boards || []).find((b) => b.id === id)).filter(Boolean).slice(0, 2); }
   csHomeN() { return this.csHomeBoards().length; }
   csHomeBoard() { const s = this.state, i = s.page - s.L.pages.length, B = this.csHomeBoards(); return i >= 0 && i < B.length ? B[i] : null; }
-  csCurBoard() { return this.csHomeBoard(); }
+  csCurBoard() { return this.csHomeBoard() || this.csDeskOf(this.state.page); }
   csHomePd = (e, id) => { if (this.csLiveDown(e, id)) this._csOwn = Date.now(); };
   csHomeDots() { const s = this.state, n0 = s.L.pages.length; return this.csHomeBoards().map((b, i) => { const on = s.page === n0 + i; return { n: n0 + i + 1, cur: on ? 'page' : 'false', bg: on ? '#C4B5FD' : 'rgba(196,181,253,.4)', t: on ? 'scale(1.15) rotate(45deg)' : 'rotate(45deg)', go: () => this.setState({ page: n0 + i }) }; }); }
   csHomeVals() {
@@ -3737,9 +3941,216 @@ class Component extends DCLogic {
       if (s.csExp && b.items.some((x) => x.id === s.csExp)) { const it = b.items.find((x) => x.id === s.csExp), eh = it.layout.height > it.layout.width ? 560 : 350; drag[it.id] = { x: 20, y: Math.round((844 - eh) / 2), w: 350, h: eh, r: 0 }; xcls[it.id] = 'expd'; }
       if (s.csFl && b.items.some((x) => x.id === s.csFl.id)) { const it = b.items.find((x) => x.id === s.csFl.id); drag[it.id] = { x: s.csFl.x, y: s.csFl.y, w: it.layout.width, h: it.layout.height, r: it.layout.rotation }; }
       b.items.forEach((x) => { const noEv = this.CS_EVK.every((k) => x.events[k].do === 'none'); if (noEv && !x.float && !x.expand && (this.csFam(x.type) === 'dk' || this.csFam(x.type) === 'txt' || x.type === 'png')) xcls[x.id] = (xcls[x.id] ? xcls[x.id] + ' ' : '') + 'pt0'; });
-      return { x: (n0 + i) * 390, bg: this.csBgCss(b), its: near ? this.csBoardVM(b, { host: 'H' + i, board: b, now, live: true, drag, xcls, pd: this.csHomePd }) : [], n: b.name,
+      return { cls: '', x: (n0 + i) * 390, bg: this.csBgCss(b), its: near ? this.csBoardVM(b, { host: 'H' + i, board: b, now, live: true, drag, xcls, pd: this.csHomePd }) : [], n: b.name,
         expOn: !!xcls[s.csExp], expClose: () => this.setState({ csExp: '' }), edit: () => this.csPut('warmth.cs.open', b.id) };
     });
+  }
+  // ================= 桌面層：組件工作室的組件直接放在主畫面的頁面上（和 App 圖示同一頁） =================
+  // 每一頁最多一個「桌面畫板」（board.desk＝第幾頁）。組件有三個圖層：back 背景層、一般（桌面層）、float 懸浮。
+  CS_DKSZ = [['S', '2×2'], ['W', '3×2'], ['M', '4×2'], ['T', '2×4'], ['L', '4×4'], ['X', '4×6'], ['F', '全螢幕']];
+  csDeskBoards() { const d = (this.state && this.state.csD) || {}; return (d.boards || []).filter((b) => b.desk >= 0); }
+  csDeskOf(p) { return this.csDeskBoards().find((b) => b.desk === p) || null; }
+  csDeskHas(p) { const b = this.csDeskOf(p); return !!(b && b.items.length); }
+  csDeskFind(id) { return this.csDeskBoards().find((b) => b.items.some((x) => x.id === id)) || null; }
+  csDeskItem(id) { const b = this.csDeskFind(id); return b ? b.items.find((x) => x.id === id) || null : null; }
+  csDeskName(p) { return '桌面 · 第 ' + (p + 1) + ' 頁'; }
+  // 存檔裡的桌面畫板指到還不存在的頁面時，把頁面補出來（例如在組件工作室按了「放到桌面」）
+  csDeskFix() {
+    const s = this.state, mx = this.csDeskBoards().filter((b) => b.items.length).reduce((m, b) => Math.max(m, b.desk), -1);
+    if (mx < s.L.pages.length || mx > 4) return;
+    const L = { pages: s.L.pages.concat(Array.from({ length: mx + 1 - s.L.pages.length }, () => [])), dock: s.L.dock };
+    this.setState({ L }); this.saveLay(L);
+  }
+  // 主畫面收掉空白頁時，後面的頁碼會往前補：桌面畫板跟著改（以畫板 id 指定新頁碼，重複呼叫也不會多移）
+  csDeskRemap(map, n) {
+    const ch = this.csDeskBoards().filter((b) => b.desk < n && map[b.desk] !== b.desk).map((b) => [b.id, map[b.desk] === undefined ? -1 : map[b.desk]]);
+    if (!ch.length) return;
+    this.setState((st) => ({ csD: Object.assign({}, st.csD, { boards: st.csD.boards.map((b) => { const c = ch.find((q) => q[0] === b.id); return c && c[1] >= 0 ? Object.assign({}, b, { desk: c[1], name: this.csDeskName(c[1]) }) : b; }).filter((b) => { const c = ch.find((q) => q[0] === b.id); return !(c && c[1] < 0 && !b.items.length); }) }) }));
+    this.csSaveSoon();
+  }
+  // 這一頁已經被占掉的地方（時鐘、小組件、圖示、其他桌面組件）
+  csDeskRects(p) {
+    const s = this.state, R = [], n0 = s.L.pages.length;
+    if (p === 0) R.push([0, 40, 390, 126]);
+    const rows = p < n0 ? this.wRows(p) : 0; if (rows) R.push([0, this.wTop(p), 390, rows * 178]);
+    const apps = p < n0 ? s.L.pages[p].length : 0, top = p < n0 ? this.gridTop(p) : 64;
+    for (let i = 0; i < apps; i++) R.push([20 + (i % 4) * 87.5, top + Math.floor(i / 4) * 100, 88, 92]);
+    const b = this.csDeskOf(p); if (b) b.items.forEach((x) => { if (!x.back && !x.parent) R.push([x.layout.x, x.layout.y, x.layout.width, x.layout.height]); });
+    return R;
+  }
+  // 找空位：先找目前這一頁，再找其他頁，都沒有就開新的一頁；真的放不下才疊在目前這一頁中間
+  csDeskSpot(p0, w, h) {
+    const n0 = this.state.L.pages.length, order = [p0].concat(Array.from({ length: n0 }, (v, i) => i).filter((i) => i !== p0));
+    if (n0 < 5) order.push(n0);
+    const xs = w >= 350 ? [Math.round((390 - w) / 2)] : [20, 110, 200, 290].filter((x) => x + w <= 370).concat([370 - w]);
+    for (const p of order) {
+      const R = this.csDeskRects(p);
+      for (let y = 60; y + h <= 676; y += 10) for (const x of xs) {
+        if (!R.some((r) => x < r[0] + r[2] + 6 && x + w + 6 > r[0] && y < r[1] + r[3] + 6 && y + h + 6 > r[1])) return { p, x, y, over: false };
+      }
+    }
+    return { p: p0, x: Math.round((390 - w) / 2), y: Math.max(60, Math.round((676 - h) / 2)), over: true };
+  }
+  csDeskAdd(type) {
+    const s = this.state, T = this.CST[type]; if (!T) return;
+    const sz = this.CSZ[T[4]] || [170, 170], full = sz[0] >= 390 && sz[1] >= 844, p0 = Math.min(s.page, s.L.pages.length - 1);
+    const sp = full ? { p: p0, x: 0, y: 0, over: false } : this.csDeskSpot(p0, sz[0], sz[1]);
+    const cur = this.csDeskOf(sp.p);
+    if (cur && cur.items.length >= 40) { this.flash('這一頁的組件太多了，先移除一些吧'); return; }
+    const z = cur ? cur.items.reduce((m, x) => Math.max(m, x.layout.zIndex), 0) + 1 : 1;
+    const it = this.csNew(type, { x: sp.x, y: sp.y, z }); if (!it) return;
+    if (full) it.back = true;
+    const nb = cur ? Object.assign({}, cur, { items: cur.items.concat([it]), updated: Date.now() }) : this.csNormBoard({ id: this.csUid('b'), name: this.csDeskName(sp.p), desk: sp.p, items: [it] }, 'local');
+    if (!nb) return;
+    const L = sp.p >= s.L.pages.length ? { pages: s.L.pages.concat([[]]), dock: s.L.dock } : s.L;
+    this.setState((st) => ({ csD: Object.assign({}, st.csD, { boards: cur ? st.csD.boards.map((b) => (b.id === cur.id ? nb : b)) : st.csD.boards.concat([nb]) }), L, page: sp.p, libOn: false, edit: true, dkSel: it.id, dkSheet: false, wed: null }));
+    this.csSaveSoon(); if (L !== s.L) this.saveLay(L);
+    this.flash(sp.over ? '這一頁滿了，先疊在上面：拖曳可以移開' : '已把「' + T[0] + '」放到第 ' + (sp.p + 1) + ' 頁：拖曳移動、拉右下角縮放');
+  }
+  csDeskVals(front) {
+    const s = this.state, n0 = s.L.pages.length, now = s.csNow || Date.now(), g = s.dkG, ed = !!s.edit;
+    return this.csDeskBoards().filter((b) => b.desk < n0).map((b) => {
+      const p = b.desk, near = Math.abs(s.page - p) <= 1, drag = {}, xcls = {}, back = {}, ids = {};
+      b.items.forEach((x) => { if (!x.parent && !!x.float === front) ids[x.id] = 1; });
+      const items = b.items.filter((x) => (x.parent ? ids[x.parent] : ids[x.id]));
+      if (!items.length) return null;
+      const add = (id, c) => { xcls[id] = (xcls[id] ? xcls[id] + ' ' : '') + c; };
+      items.forEach((x) => {
+        const L = x.layout;
+        if (!ed && s.csExp === x.id) { const eh = L.height > L.width ? 560 : 350; drag[x.id] = { x: 20, y: Math.round((844 - eh) / 2), w: 350, h: eh, r: 0 }; add(x.id, 'expd'); }
+        else if (g && g.id === x.id) drag[x.id] = { x: g.x, y: g.y, w: g.w, h: g.h, r: g.r };
+        else if (s.csFl && s.csFl.id === x.id) drag[x.id] = { x: s.csFl.x, y: s.csFl.y, w: L.width, h: L.height, r: L.rotation };
+        if (ed) add(x.id, 'dked' + (s.dkSel === x.id ? ' dksel' : '') + (g && g.id === x.id ? ' dkdrag' : ''));
+        else if (this.CS_EVK.every((k) => x.events[k].do === 'none') && !x.float && !x.expand && (this.csFam(x.type) === 'dk' || this.csFam(x.type) === 'txt' || x.type === 'png')) add(x.id, 'pt0');
+        if (x.back) back[x.id] = 1;
+      });
+      const skin = Object.assign({}, b, { bg: s.wall && s.wall.light ? 'dawn' : 'night', bgImg: '' });
+      const its = near ? this.csBoardVM(Object.assign({}, b, { items }), { host: (front ? 'F' : 'D') + p, board: skin, now, live: !ed, drag, xcls, pd: this.csDeskPd }) : [];
+      its.forEach((v) => { if (back[v.id]) v.z -= 100000; });
+      return { cls: 'desk', x: p * 390, bg: 'none', its, n: b.name, expOn: !ed && items.some((x) => x.id === s.csExp), expClose: () => this.setState({ csExp: '' }), edit: this._csN || (() => {}) };
+    }).filter(Boolean);
+  }
+  csDeskLib() {
+    const s = this.state; if (!s.libOn) return { cats: [], items: [] };
+    const cat = s.dkCat || 'char', SZN = {}; this.CS_DKSZ.forEach((q) => { SZN[q[0]] = q[1]; });
+    return { cats: this.CSCAT.filter((c) => ['all', 'mine', 'box'].indexOf(c[0]) < 0).map((c) => ({ n: c[1], on: String(cat === c[0]), go: () => this.setState({ dkCat: c[0] }) })),
+      items: Object.keys(this.CST).filter((k) => this.CST[k][1] === cat).map((k) => { const T = this.CST[k]; return { n: T[0], d: T[5], sz: SZN[T[4]] || '', go: () => this.csDeskAdd(k) }; }) };
+  }
+  csDeskUI() {
+    const s = this.state, N = this._csN || (this._csN = () => {}), it = s.edit && s.dkSel ? this.csDeskItem(s.dkSel) : null, b = it ? this.csDeskFind(it.id) : null;
+    if (!it || !b || it.parent) return { selOn: false, shOn: false, sx: 0, sy: 0, sw: 0, sh: 0, sr: 0, n: '', d: '', sizes: [], lays: [], layT: '', rotT: '', noPrev: true, noNext: true, rm: N, open: N, close: N, rtPd: N, rzPd: N, front: N, rot0: N, prev: N, next: N, dup: N, studio: N };
+    const g = s.dkG && s.dkG.id === it.id ? s.dkG : null, L = it.layout, x = g ? g.x : L.x, y = g ? g.y : L.y, w = g ? g.w : L.width, h = g ? g.h : L.height, r = g ? g.r : L.rotation, n0 = s.L.pages.length, id = it.id;
+    const lay = it.back ? 'back' : it.float ? 'float' : 'mid';
+    const LT = { back: '在時鐘、小組件與圖示的後面，像桌布的一部分。', mid: '和小組件同一層，App 圖示會蓋在它上面。', float: '浮在圖示上面；不在編輯模式也能直接拖著走。' };
+    return { selOn: true, shOn: !!s.dkSheet, sx: (b.desk - s.page) * 390 + (s.sw || 0) + x, sy: y, sw: w, sh: h, sr: r, n: it.name,
+      d: Math.round(w) + ' × ' + Math.round(h) + (r ? ' · ' + r + '°' : '') + ' · 第 ' + (b.desk + 1) + ' 頁',
+      sizes: this.CS_DKSZ.map((q) => ({ n: q[1], on: String(L.width === this.CSZ[q[0]][0] && L.height === this.CSZ[q[0]][1]), go: () => this.csDeskSize(id, q[0]) })),
+      lays: [['back', '背景層'], ['mid', '桌面層'], ['float', '懸浮']].map((q) => ({ n: q[1], on: String(lay === q[0]), go: () => this.csPatch(id, (v) => { v.back = q[0] === 'back'; v.float = q[0] === 'float'; }) })),
+      layT: LT[lay], rotT: r ? '轉正（' + r + '°）' : '沒有旋轉', noPrev: b.desk <= 0, noNext: b.desk >= 4 || (b.desk + 1 >= n0 && n0 >= 5),
+      rm: () => this.csDeskRm(id), open: () => this.setState({ dkSheet: !s.dkSheet, wed: null, libOn: false }), close: () => this.setState({ dkSheet: false }),
+      rtPd: (e) => this.csDeskHandle(e, 'rot'), rzPd: (e) => this.csDeskHandle(e, 'size'),
+      front: () => this.csPatch(id, (v) => { v.layout.zIndex = Math.min(999, b.items.reduce((m, q) => Math.max(m, q.layout.zIndex), 0) + 1); }),
+      rot0: () => this.csPatch(id, (v) => { v.layout.rotation = 0; }), prev: () => this.csDeskPage(id, -1), next: () => this.csDeskPage(id, 1), dup: () => this.csDeskDup(id), studio: () => this.csOpenStudio(b.id, '') };
+  }
+  csDeskLift(base) {
+    const s = this.state; if (!s.edit || !s.dkSheet || !s.dkSel) return base;
+    const it = this.csDeskItem(s.dkSel); if (!it) return base;
+    return Math.min(base || 0, -Math.max(0, Math.min(380, it.layout.y + it.layout.height + 24 - 444)));
+  }
+  // ---------- 編輯模式的手勢：拖曳移動、縮放、旋轉 ----------
+  csDeskPd = (e, id) => {
+    if (!this.state.edit) { this.csHomePd(e, id); return; }
+    const b = this.csDeskFind(id); let it = b && b.items.find((x) => x.id === id); if (!it) return;
+    if (it.parent) it = b.items.find((x) => x.id === it.parent) || it;
+    this._csOwn = Date.now(); this.csDeskGrab(e, it, 'move');
+  };
+  csDeskHandle(e, mode) { const it = this.csDeskItem(this.state.dkSel); if (!it) return; this._csOwn = Date.now(); this.csDeskGrab(e, it, mode); }
+  csDeskGrab(e, it, mode) {
+    const p = this.loc(e), L = it.layout, b = this.csDeskFind(it.id), s = this.state;
+    this._dk = { id: it.id, pid: e.pointerId, mode, px: p.x, py: p.y, x: L.x, y: L.y, w: L.width, h: L.height, r: L.rotation, mv: false, cx: ((b ? b.desk : s.page) - s.page) * 390 + L.x + L.width / 2, cy: L.y + L.height / 2 };
+    this.capture(e.pointerId); clearTimeout(this.lpT);
+    if (s.dkSel !== it.id) this.setState({ dkSel: it.id });
+  }
+  csDeskSnap(v, pts, tol) { for (let i = 0; i < pts.length; i++) if (Math.abs(v - pts[i]) <= tol) return pts[i]; return v; }
+  csDeskMove(e) {
+    const g = this._dk; if (!g || e.pointerId !== g.pid) return false;
+    const p = this.loc(e), dx = p.x - g.px, dy = p.y - g.py;
+    if (!g.mv && Math.hypot(dx, dy) < 6) return true;
+    g.mv = true;
+    let x = g.x, y = g.y, w = g.w, h = g.h, r = g.r;
+    if (g.mode === 'move') {
+      x = Math.round(Math.max(-w * 0.6, Math.min(390 - w * 0.4, g.x + dx))); y = Math.round(Math.max(-h * 0.5, Math.min(844 - h * 0.5, g.y + dy)));
+      x = this.csDeskSnap(x, [0, 20, 110, 200, 290, 370 - w, 390 - w, Math.round((390 - w) / 2)], 6); y = this.csDeskSnap(y, [0, 64, 844 - h], 5);
+    } else if (g.mode === 'size') {
+      const a = -g.r * Math.PI / 180, lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
+      w = this.csDeskSnap(Math.round(Math.max(48, Math.min(390, g.w + lx))), [80, 170, 260, 350, 390], 7);
+      h = this.csDeskSnap(Math.round(Math.max(40, Math.min(844, g.h + ly))), [80, 170, 260, 350, 530, 844], 7);
+    } else {
+      const a0 = Math.atan2(g.py - g.cy, g.px - g.cx), a1 = Math.atan2(p.y - g.cy, p.x - g.cx);
+      r = Math.round(g.r + (a1 - a0) * 180 / Math.PI); r = ((r + 540) % 360) - 180;
+      r = this.csDeskSnap(r, [-180, -135, -90, -45, 0, 45, 90, 135, 180], 4);
+    }
+    this.setState({ dkG: { id: g.id, x, y, w, h, r } });
+    return true;
+  }
+  csDeskUp(e) {
+    const g = this._dk; if (!g || (e && e.pointerId !== g.pid)) return false;
+    this._dk = null;
+    const d = this.state.dkG;
+    if (g.mv && d && d.id === g.id) this.csPatch(g.id, (v) => { Object.assign(v.layout, { x: d.x, y: d.y, width: d.w, height: d.h, rotation: d.r }); });
+    if (d) this.setState({ dkG: null });
+    return true;
+  }
+  csDeskSize(id, k) {
+    const S = this.CSZ[k]; if (!S) return;
+    this.csPatch(id, (v) => {
+      const L = v.layout, cx = L.x + L.width / 2, cy = L.y + L.height / 2; L.width = S[0]; L.height = S[1];
+      if (k === 'F') { L.x = 0; L.y = 0; L.rotation = 0; v.back = true; v.float = false; }
+      else { L.x = Math.round(Math.max(0, Math.min(390 - S[0], cx - S[0] / 2))); L.y = Math.round(Math.max(0, Math.min(676 - Math.min(S[1], 616), cy - S[1] / 2))); }
+    });
+    if (k === 'F') this.flash('全螢幕的組件先放到背景層，圖示和小組件會疊在上面');
+  }
+  // 整理：拿掉空的桌面畫板、收掉空白頁
+  csDeskTidy() {
+    setTimeout(() => {
+      const L = this.trim(this.state.L);
+      if (L.pages.length !== this.state.L.pages.length) { this.setState({ L, page: Math.min(this.state.page, L.pages.length - 1) }); this.saveLay(L); }
+    }, 30);
+  }
+  csDeskRm(id) {
+    const b = this.csDeskFind(id); if (!b) return; const it = b.items.find((x) => x.id === id);
+    const items = b.items.filter((x) => x.id !== id && x.parent !== id);
+    this.setState((st) => ({ csD: Object.assign({}, st.csD, { boards: items.length ? st.csD.boards.map((x) => (x.id === b.id ? Object.assign({}, b, { items, rules: (b.rules || []).filter((r) => r.target !== id), updated: Date.now() }) : x)) : st.csD.boards.filter((x) => x.id !== b.id) }), dkSel: null, dkSheet: false, dkG: null }));
+    this.csSaveSoon(); this.csDeskTidy();
+    if (it) this.flash('已從桌面移除「' + it.name + '」');
+  }
+  csDeskDup(id) {
+    const b = this.csDeskFind(id), it = b && b.items.find((x) => x.id === id); if (!it) return;
+    if (this.csFam(it.type) === 'box') { this.flash('容器請到組件工作室複製'); return; }
+    if (b.items.length >= 40) { this.flash('這一頁的組件太多了'); return; }
+    const c = JSON.parse(JSON.stringify(it)); c.id = this.csUid('i');
+    c.layout.x = Math.min(390 - 40, it.layout.x + 18); c.layout.y = Math.min(676 - 40, it.layout.y + 18); c.layout.zIndex = Math.min(999, b.items.reduce((m, x) => Math.max(m, x.layout.zIndex), 0) + 1);
+    this.csCommit(Object.assign({}, b, { items: b.items.concat([c]) }));
+    this.setState({ dkSel: c.id });
+  }
+  csDeskPage(id, dir) {
+    const s = this.state, b = this.csDeskFind(id); if (!b) return;
+    const np = b.desk + dir, n0 = s.L.pages.length, it = b.items.find((x) => x.id === id);
+    if (!it || it.parent || np < 0 || np > 4 || (np >= n0 && n0 >= 5)) return;
+    const move = b.items.filter((x) => x.id === id || x.parent === id), rest = b.items.filter((x) => move.indexOf(x) < 0), tgt = this.csDeskOf(np);
+    if (tgt && tgt.items.length + move.length > 40) { this.flash('第 ' + (np + 1) + ' 頁放不下了'); return; }
+    const z = tgt ? Math.min(999, tgt.items.reduce((m, x) => Math.max(m, x.layout.zIndex), 0) + 1) : 1;
+    const mv = move.map((x) => (x.id === id ? Object.assign({}, x, { layout: Object.assign({}, x.layout, { zIndex: z }) }) : x));
+    const nt = tgt ? Object.assign({}, tgt, { items: tgt.items.concat(mv), updated: Date.now() }) : this.csNormBoard({ id: this.csUid('b'), name: this.csDeskName(np), desk: np, items: mv }, 'local');
+    if (!nt) return;
+    const L = np >= n0 ? { pages: s.L.pages.concat([[]]), dock: s.L.dock } : s.L;
+    this.setState((st) => {
+      let boards = st.csD.boards.map((x) => (x.id === b.id ? Object.assign({}, b, { items: rest, rules: (b.rules || []).filter((r) => r.target !== id), updated: Date.now() }) : tgt && x.id === tgt.id ? nt : x));
+      if (!tgt) boards = boards.concat([nt]);
+      return { csD: Object.assign({}, st.csD, { boards: boards.filter((x) => !(x.desk >= 0 && !x.items.length)) }), L, page: np, dkG: null };
+    });
+    this.csSaveSoon(); if (L !== s.L) this.saveLay(L); this.csDeskTidy();
+    this.flash('移到第 ' + (np + 1) + ' 頁');
   }
 }
 </script>
