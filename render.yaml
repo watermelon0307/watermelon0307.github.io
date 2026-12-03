@@ -41,6 +41,9 @@ services:
     envVars:
       - key: NCM_ALLOW_ORIGINS
         value: https://watermelon0307.github.io
+      # 掃碼登入的通行證加密密鑰：Render 自動產生隨機值（不在 git 裡）。換掉它＝所有人的登入作廢、要重新掃碼
+      - key: NCM_TOKEN_KEY
+        generateValue: true
       # 可不填。填了之後所有訪客都是用這個帳號取播放地址（帳號有被風控的風險）；只在 Render 後台填，不會進 git
       - key: MUSIC_U
         sync: false

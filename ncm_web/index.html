@@ -598,10 +598,16 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
     location.hash === '#public' ||
     new URLSearchParams(location.search).get('public') === '1'
   );
-  var PUBLIC_GET_PATHS = { '/api/health': true, '/api/status': true, '/api/search': true, '/api/playurl': true, '/api/lyric': true };
+  var PUBLIC_GET_PATHS = { '/api/health': true, '/api/status': true, '/api/search': true, '/api/playurl': true, '/api/lyric': true, '/api/unikey': true, '/api/check': true };
+  var PUBLIC_POST_PATHS = { '/api/cookie': true };
+  // 雲端各自登入：掃碼成功後伺服器給一張加密通行證（不是網易雲的原始 Cookie），只存在這個瀏覽器
+  var AUTH_KEY = 'warmth.ncm.auth';
+  function getAuth() { try { return localStorage.getItem(AUTH_KEY) || ''; } catch (_) { return ''; } }
+  function setAuth(v) { try { if (v) localStorage.setItem(AUTH_KEY, v); else localStorage.removeItem(AUTH_KEY); } catch (_) { /* 略過 */ } }
   if (publicMode) {
-    $('loginBtn').hidden = true;
     document.querySelector('.tag').textContent = '雲端音樂・搜尋、播放與歌詞';
+    var ch = document.querySelector('#loginOut details .sub');
+    if (ch) ch.textContent = '在瀏覽器登入 music.163.com 後，把 Cookie 裡的 MUSIC_U 貼到這裡。伺服器只會把它加密成通行證交回這個瀏覽器，自己不保存。';
   }
 
   var state = {
@@ -630,11 +636,13 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
   // ───────────── 小工具 ─────────────
 
   function request(method, path, payload) {
-    if (publicMode && (method !== 'GET' || !PUBLIC_GET_PATHS[path])) {
-      return Promise.reject(new Error('公開模式不支援登入、Cookie 或遙控功能'));
+    if (publicMode && !(method === 'GET' ? PUBLIC_GET_PATHS[path] : PUBLIC_POST_PATHS[path])) {
+      return Promise.reject(new Error('雲端版不支援這個功能'));
     }
     var url = apiBase + path;
     var opts = { method: method, headers: {}, credentials: 'omit', cache: 'no-store' };
+    var auth = publicMode ? getAuth() : '';
+    if (auth) opts.headers['X-NCM-Auth'] = auth;
     if (method === 'GET' && payload) {
       var qs = Object.keys(payload).map(function (k) {
         return encodeURIComponent(k) + '=' + encodeURIComponent(payload[k]);
@@ -647,6 +655,11 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
     return fetch(url, opts).then(function (res) {
       return res.json().catch(function () { return { error: '伺服器回應格式錯誤' }; }).then(function (data) {
         if (!res.ok || data.error) throw new Error(data.error || ('HTTP ' + res.status));
+        if (auth && data.authInvalid && getAuth() === auth) {   // 通行證失效（例如伺服器換了密鑰）：清掉，請重新登入
+          setAuth('');
+          if (state.loggedIn) { state.loggedIn = false; state.profile = null; renderLoginState(); }
+          toast('網易雲登入已失效，請重新掃碼登入');
+        }
         return data;
       });
     }, function () {
@@ -1028,6 +1041,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
     api.get('/api/unikey').then(function (data) {
       if ($('login').hidden) return;
       state.qrKey = data.unikey;
+      state.qrS = data.s || '';
       QRGen.toCanvas($('qrCanvas'), data.qrurl, { scale: 6, margin: 4 });
       status.textContent = '等待掃碼';
       pollQr(data.unikey);
@@ -1037,11 +1051,12 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
   function pollQr(key) {
     state.qrTimer = setTimeout(function () {
       if (state.qrKey !== key) return;
-      api.get('/api/check', { key: key }).then(function (r) {
+      api.get('/api/check', state.qrS ? { key: key, s: state.qrS } : { key: key }).then(function (r) {
         if (state.qrKey !== key) return;
         var status = $('qrStatus');
         if (r.code === 800) { status.textContent = '二維碼已過期，請重新取得'; stopQr(); return; }
         if (r.code === 803) {
+          if (r.auth) setAuth(r.auth);
           stopQr();
           status.textContent = '登入成功';
           refreshStatus().then(function () { toast('登入成功'); });
@@ -1060,7 +1075,6 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
   }
 
   function openLogin() {
-    if (publicMode) return;
     $('login').hidden = false;
     renderLoginState();
     if (!state.loggedIn) startQr();
@@ -1139,13 +1153,14 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
     if (!v) { toast('請先貼上 MUSIC_U'); return; }
     api.post('/api/cookie', { cookie: v }).then(function (r) {
       if (!r.ok) { toast(r.message || 'Cookie 無效或已過期'); return; }
+      if (r.auth) setAuth(r.auth);
       $('cookieBox').value = '';
       stopQr();
       refreshStatus().then(function () { toast('登入成功'); });
     }).catch(function (e) { toast(e.message); });
   });
   $('logoutBtn').addEventListener('click', function () {
-    api.post('/api/logout').then(function () {
+    (publicMode ? (setAuth(''), Promise.resolve()) : api.post('/api/logout')).then(function () {
       state.loggedIn = false;
       state.profile = null;
       renderLoginState();
