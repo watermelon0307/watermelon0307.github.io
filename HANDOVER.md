@@ -190,7 +190,7 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 
 ## 8. localStorage 一覽
 
-`warmth.wander.v1`、`warmth.wander.shots`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`
+`warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`
 
 ## 9. 提交紀錄（本輪，新→舊）
 
