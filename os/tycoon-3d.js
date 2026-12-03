@@ -183,6 +183,20 @@ function vtext(x, s, cx, y0, avail, size) {
   const top = y0 + (avail - ch.length * k * 1.04) / 2;
   ch.forEach((c, i) => x.fillText(c, cx, top + (i + 0.5) * k * 1.04));
 }
+/** 把 s 折成最多 n 行，每行不超過 w；放不下的最後一行補「…」 */
+function wrapText(x, s, w, n) {
+  const toks = String(s || '').match(/[A-Za-z0-9$,.%+\-]+|\s+|./gu) || [], out = [], P = /^[，。、：；！？）」』〉》…,.!?:;)]/, str = (a) => a.join('').trim();
+  let cur = [];
+  for (const t of toks) {
+    if (!cur.length || x.measureText(str(cur.concat(t))).width <= w) { cur.push(t); continue; }
+    if (P.test(t) && cur.length > 1) { const last = cur.pop(); out.push(str(cur)); cur = [last, t]; }   // 標點不放行首
+    else { out.push(str(cur)); cur = /^\s+$/.test(t) ? [] : [t]; }
+    if (out.length === n) break;
+  }
+  if (out.length < n) { if (str(cur)) out.push(str(cur)); }
+  else { let last = out[n - 1]; while (last && x.measureText(last + '…').width > w) last = last.slice(0, -1); out[n - 1] = last + '…'; }
+  return out;
+}
 function fitFont(x, s, max, w, weight, fam) { let k = max; x.font = weight + ' ' + k + 'px ' + fam; while (k > 10 && x.measureText(s).width > w) { k -= 1; x.font = weight + ' ' + k + 'px ' + fam; } return k; }
 
 /* ───────────── 三個世界的外觀 ───────────── */
@@ -333,31 +347,38 @@ function create(el, o) {
   let insets = { top: 0, bottom: 0 }, touchedAt = 0, W = null;      // W：目前這個世界的一切
   const tmpM = new T.Matrix4(), tmpQ = new T.Quaternion(), tmpV = new T.Vector3(), tmpS = new T.Vector3(), tmpC = new T.Color(), UP = new T.Vector3(0, 1, 0);
 
-  function applyInsets() {
+  let offNow = null, reframeT = 0;                                     // offNow：畫面中心目前的位移（px）
+  function applyInsets(snap) {
     const w = stage.width, h = stage.height, off = (insets.top - insets.bottom) / 2;
-    if (Math.abs(off) < 1) cam.clearViewOffset(); else cam.setViewOffset(w, h, 0, -off, w, h);
+    if (snap || offNow == null) offNow = off;
+    if (Math.abs(offNow) < 0.5) cam.clearViewOffset(); else cam.setViewOffset(w, h, 0, -offNow, w, h);
   }
-  stage.on('resize', applyInsets);
-  api.setInsets = (top, bottom) => { insets = { top: top || 0, bottom: bottom || 0 }; applyInsets(); };
+  stage.on('resize', () => applyInsets(true));
+  stage.add((dt) => {
+    const off = (insets.top - insets.bottom) / 2;
+    if (offNow == null || Math.abs(off - offNow) < 0.25) return;
+    offNow += (off - offNow) * Math.min(1, dt * 7); applyInsets();
+  });
+  api.setInsets = (top, bottom) => {
+    const old = insets; insets = { top: top || 0, bottom: bottom || 0 };
+    if (offNow == null) applyInsets(true);
+    if (Math.abs(old.bottom - insets.bottom) + Math.abs(old.top - insets.top) > 12) {
+      clearTimeout(reframeT);
+      reframeT = setTimeout(() => { if (W && !api.busy && auto() && W.pawns[W.cur]) focusPawn(W.cur, 450); }, 140);
+    }
+  };
   stage.on('drag', () => { touchedAt = performance.now(); });
   stage.on('pinch', () => { touchedAt = performance.now(); });
   const userBusy = () => performance.now() - touchedAt < 5000;
 
   const fitCam = new T.PerspectiveCamera();
   /** 找一個距離，讓 look 周圍半徑 R 的方塊（看得到的那一層）剛好塞進「上下扣掉 HUD」的畫面 */
-  function fitPose(R, pitch, look, fov, lift, theta, hold) {
+  function fitPose(R, pitch, look, fov, lift, theta) {
     fov = fov || 34; theta = theta || 0;
     const cs = Math.cos(theta), sn = Math.sin(theta);
     fitCam.copy(cam); fitCam.fov = fov; fitCam.updateProjectionMatrix();
-    // hold：一定要留在畫面裡的點（棋子）；方塊朝它那邊拉長，而不是四邊一起放大
-    let ra = R, rn = R, rf = R;
-    if (hold) {
-      const dx = hold.x - look[0], dz = hold.z - look[2], al = dx * sn + dz * cs, ac = dx * cs - dz * sn;
-      ra = Math.max(R, Math.abs(ac) + 0.05);
-      if (al > 0) rn = Math.max(R, al + 0.05); else rf = Math.max(R, -al + 0.05);
-    }
     const pts = [];
-    [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => [0, lift || 0].forEach((dy) => { const a = sx * ra, b = sz * (sz > 0 ? rn : rf); pts.push(new T.Vector3(look[0] + a * cs + b * sn, look[1] + dy, look[2] - a * sn + b * cs)); })));
+    [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => [0, lift || 0].forEach((dy) => pts.push(new T.Vector3(look[0] + sx * R * cs + sz * R * sn, look[1] + dy, look[2] - sx * R * sn + sz * R * cs)))));
     const yTop = 1 - 2 * (insets.top + 8) / Math.max(1, stage.height), yBot = -1 + 2 * (insets.bottom + 8) / Math.max(1, stage.height), mx = 1 - 16 / Math.max(1, stage.width) * 2;
     let lo = 0.05, hi = 12;
     for (let it = 0; it < 24; it++) {
@@ -375,17 +396,32 @@ function create(el, o) {
     return Math.abs(ax) + Math.abs(az) < 1e-9 ? 0 : Math.atan2(ax, az);
   }
   const rB = (k) => W.B * k * (W.cfg.camK || 1);                     // 鏡頭半徑（依格子大小）
-  /** 看的點往棋盤中央挪多少（棋子落在畫面下方，後面是城市）；直式畫面上下比較空，挪多一點 */
-  function lookIn() { const a = stage.width / Math.max(1, stage.height - insets.top - insets.bottom); return Math.min(0.42, 0.26 + Math.max(0, 1 - a) * 0.45); }
-  function followPose(wp, R) {
-    const k = 1 - lookIn(), look = [wp.x * k, wp.y, wp.z * k];
-    return fitPose(R || rB(0.19), 0.78, look, 34, 0.06, sideTheta(wp), wp);
+  const ray = new T.Raycaster();
+  /** 畫面下緣（扣掉底部 HUD）看到的地面，離看的點多遠 */
+  function groundBelow(p) {
+    fitCam.position.set(p.pos[0], p.pos[1], p.pos[2]); fitCam.lookAt(p.look[0], p.look[1], p.look[2]); fitCam.updateMatrixWorld();
+    ray.setFromCamera({ x: 0, y: -1 + 2 * (insets.bottom + 8) / Math.max(1, stage.height) }, fitCam);
+    const o = ray.ray.origin, d = ray.ray.direction;
+    if (d.y > -1e-4) return 0;
+    const t = (p.look[1] - o.y) / d.y;
+    return Math.hypot(o.x + d.x * t - p.look[0], o.z + d.z * t - p.look[2]);
   }
-  function followOff(wp, R) { const p = followPose(wp, R); return [p.pos[0] - p.look[0], p.pos[1] - p.look[1], p.pos[2] - p.look[2]]; }
-  const camProxy = new T.Object3D(); let camPid = -1;                // 鏡頭跟著的是這個點（棋子往中央挪一點），不是棋子本身
-  let camK = 0.74, camY = 0;
-  stage.add(() => { if (camPid >= 0 && W && W.pawns[camPid]) { const p = pawnWorld(camPid); camProxy.position.set(p.x * camK, camY, p.z * camK); camProxy.updateMatrixWorld(); } });
-  function followPawn(pid, R, lerp, ms) { camPid = pid; camK = 1 - lookIn(); const p = pawnWorld(pid); p.y = camY = W.top; camProxy.position.set(p.x * camK, camY, p.z * camK); camProxy.updateMatrixWorld(); rig.follow(camProxy, { offset: followOff(p, R), lerp: lerp || 4.5, ms }); }
+  /** 以 wp 為中心取景，再沿視線把整台鏡頭往棋盤裡推 frac：wp 落在畫面下方，後面是城市（橫豎螢幕都一樣比例） */
+  function inwardPose(wp, R, pitch, lift, theta, frac) {
+    const p = fitPose(R, pitch, [wp.x, wp.y, wp.z], 34, lift, theta), sn = Math.sin(theta), cs = Math.cos(theta), s = groundBelow(p) * frac;
+    p.look = [p.look[0] - s * sn, p.look[1], p.look[2] - s * cs]; p.pos = [p.pos[0] - s * sn, p.pos[1], p.pos[2] - s * cs];
+    return p;
+  }
+  function followPose(wp, R) { return inwardPose(wp, R || rB(0.19), 0.78, 0.06, sideTheta(wp), 0.5); }
+  const camProxy = new T.Object3D(); let camPid = -1;                // 鏡頭跟著的是這個點（棋子沿視線往裡推一點），不是棋子本身
+  let camS = [0, 0], camY = 0;
+  stage.add(() => { if (camPid >= 0 && W && W.pawns[camPid]) { const p = pawnWorld(camPid); camProxy.position.set(p.x - camS[0], camY, p.z - camS[1]); camProxy.updateMatrixWorld(); } });
+  function followPawn(pid, R, lerp, ms) {
+    camPid = pid; const p = pawnWorld(pid); p.y = camY = W.top;
+    const f = followPose(p, R); camS = [p.x - f.look[0], p.z - f.look[2]];
+    camProxy.position.set(f.look[0], camY, f.look[2]); camProxy.updateMatrixWorld();
+    rig.follow(camProxy, { offset: [f.pos[0] - f.look[0], f.pos[1] - f.look[1], f.pos[2] - f.look[2]], lerp: lerp || 4.5, ms });
+  }
   function stopFollow() { camPid = -1; rig.unfollow(); }
   const topY = () => (W ? W.top : 0.8);
   function overview(kind, ms) {
@@ -401,8 +437,8 @@ function create(el, o) {
   };
   const auto = () => api.view === 'follow' && !userBusy();
   function focusAt(wp, R, ms, pitch, theta, inward) {
-    const k = inward ? 1 - lookIn() * 0.8 : 1, look = [wp.x * k, wp.y, wp.z * k];
-    return rig.flyTo(fitPose(R, pitch || 0.9, look, 34, 0, theta == null ? sideTheta(wp) : theta, inward ? wp : null), ms);
+    const th = theta == null ? sideTheta(wp) : theta;
+    return rig.flyTo(inward ? inwardPose(wp, R, pitch || 0.9, 0, th, 0.4) : fitPose(R, pitch || 0.9, [wp.x, wp.y, wp.z], 34, 0, th), ms);
   }
 
   /* ───── 桌子 ───── */
@@ -879,9 +915,9 @@ function create(el, o) {
       case 'mortgage': if ((e.w || wk) === wk && e.i != null) { setMort(e.i, e.on); W.morts.instanceMatrix.needsUpdate = true; W.morts.visible = W.disp.mort.some(Boolean); } break;
       case 'rent': await rentAnim(e); break;
       case 'cash': if (e.why !== 'rent' && Math.abs(e.n) >= 1) api.float(e.pid, (e.n > 0 ? '+' : '−') + $n(Math.abs(e.n)).slice(1).replace(/^/, '$'), e.n > 0 ? 'ty-f-plus' : 'ty-f-minus'); break;
-      case 'card': await cardAnim({ title: e.title, sub: e.deck === 'fate' ? '命運' : '功能卡', icon: e.deck === 'fate' ? 'g-fate' : 'g-card' }); break;
-      case 'event': await cardAnim({ title: e.title, sub: { mystery: '神秘事件', tide: '潮汐', biz: '商業事件', xplore: '特殊探索' }[e.kind] || '', icon: { mystery: 'g-mystery', tide: 'g-tide', biz: 'g-biz', xplore: 'g-xplore' }[e.kind] || 'g-star' }); break;
-      case 'hidden': await cardAnim({ title: e.title, sub: '隱藏事件', icon: 'g-star', gold: true }); break;
+      case 'card': await cardAnim({ title: e.title, text: e.text, sub: e.deck === 'fate' ? '命運卡' : '功能卡', icon: e.deck === 'fate' ? 'g-fate' : 'g-card' }); break;
+      case 'event': await cardAnim({ title: e.title, text: e.text, sub: { mystery: '神秘事件', tide: '潮汐', biz: '商業事件', xplore: '特殊探索' }[e.kind] || '', icon: { mystery: 'g-mystery', tide: 'g-tide', biz: 'g-biz', xplore: 'g-xplore' }[e.kind] || 'g-star' }); break;
+      case 'hidden': await cardAnim({ title: e.title, text: e.text, sub: '隱藏事件', icon: 'g-star', gold: true }); break;
       case 'phase': if (e.w === wk || !e.w) phaseAnim(e, S); break;
       case 'prosperity': case 'public': city(S); sparkle(new T.Vector3(0, W.top + 0.05, 0), W.cfg.accent); break;
       case 'trade': if (e.ok) await tradeAnim(e, S); break;
@@ -962,40 +998,63 @@ function create(el, o) {
     p.addScaledVector(up, -(insets.top - insets.bottom) / 2 / Math.max(1, stage.height) * hv);
     return { p, q, s: Math.min(0.52 * hv * hfree / ch, 0.6 * wv / cw) };
   }
-  async function showCard(card, fromPos, fromQuat, toPid, hold) {
+  async function showCard(card, fromPos, fromQuat, toPid, hold, drop) {
     card.position.copy(fromPos); if (fromQuat) card.quaternion.copy(fromQuat);
     stage.scene.add(card);
-    const dist = Math.max(0.25, cam.position.distanceTo(new T.Vector3(0, W.top, 0)) * 0.55), pose = presentPose(dist, card.w, card.h);
+    // 卡片放在鏡頭前不遠處（看起來一樣大，但不會插進棋盤或大樓裡）
+    const dist = Math.max(0.12, Math.min(0.45, rig.pose().dist * 0.3)), pose = presentPose(dist, card.w, card.h);
     await TT.move(card, { pos: pose.p, quat: pose.q, scale: pose.s, ms: sp(560), ease: 'outCubic' });
     await card.flip(sp(520), { lift: 0 });
     await wait(sp(hold || 900));
     const to = toPid != null ? seatPos(toPid) : W.deck.getWorldPosition(new T.Vector3());
     await TT.move(card, { pos: to, scale: 0.2, ms: sp(480), ease: 'in' });
-    stage.remove(card);
+    stage.remove(card); if (drop) dropFace(drop);
   }
   async function cardAnim(c) {
     const cfg = W.cfg;
-    const front = TT.face.card({ key: 'ev:' + W.wk + ':' + c.title + (c.gold ? 'g' : '') + (window.YWHans && window.YWHans.on ? 's' : ''), tone: c.gold ? '#2b2210' : cfg.cardTone, accent: c.gold ? '#f0cf7a' : cfg.cardAccent,
+    let title = hans(c.title || ''), text = hans(c.text || ''), sub = hans(c.sub || '');
+    if (!text && Array.from(title).length > 10) { text = title; title = sub || title; sub = ''; }   // 命運卡：整句是內容，標題用卡別
+    const front = TT.face.card({ key: 'ev:' + W.wk + ':' + title + '|' + text + (c.gold ? 'g' : ''), tone: c.gold ? '#2b2210' : cfg.cardTone, accent: c.gold ? '#f0cf7a' : cfg.cardAccent,
       draw: (x, Wd, H) => {
-        const ac = c.gold ? '#f0cf7a' : cfg.cardAccent;
-        x.fillStyle = ac; x.globalAlpha = 0.14; x.beginPath(); x.arc(Wd / 2, H * 0.4, 150, 0, TAU); x.fill(); x.globalAlpha = 1;
-        icon(x, c.icon, Wd / 2, H * 0.4, 150, ac, 1.4);
-        x.fillStyle = '#f4f1ea'; x.textAlign = 'center'; x.textBaseline = 'middle'; fitFont(x, hans(c.title), 60, Wd - 110, '700', cfg.font); x.fillText(hans(c.title), Wd / 2, H * 0.72);
-        x.fillStyle = ac; x.font = '600 28px ' + cfg.font; x.fillText(hans(c.sub || '').split('').join(' '), Wd / 2, H * 0.82);
+        const ac = c.gold ? '#f0cf7a' : cfg.cardAccent, mw = Wd - 120;
+        x.textAlign = 'center'; x.textBaseline = 'middle';
+        if (sub && sub !== title) { x.fillStyle = ac; x.font = '600 26px ' + cfg.font; x.fillText(sub.split('').join(' '), Wd / 2, 92); }
+        const iy = text ? H * 0.27 : H * 0.36, ir = text ? 96 : 132;
+        x.fillStyle = ac; x.globalAlpha = 0.14; x.beginPath(); x.arc(Wd / 2, iy, ir, 0, TAU); x.fill(); x.globalAlpha = 1;
+        icon(x, c.icon, Wd / 2, iy, ir, ac, 1.4);
+        x.fillStyle = '#f4f1ea';
+        let fs = 56, tl;
+        for (;;) { x.font = '700 ' + fs + 'px ' + cfg.font; tl = wrapText(x, title, mw, 2); if (fs <= 36 || !/…$/.test(tl[tl.length - 1] || '')) break; fs -= 3; }
+        let y = text ? H * 0.5 : H * 0.66;
+        tl.forEach((l, k) => x.fillText(l, Wd / 2, y + k * fs * 1.18));
+        y += tl.length * fs * 1.18;
+        if (text) {
+          x.strokeStyle = ac; x.lineWidth = 2; x.beginPath(); x.moveTo(Wd / 2 - 40, y - 6); x.lineTo(Wd / 2 + 40, y - 6); x.stroke();
+          x.fillStyle = 'rgba(244,241,234,.84)';
+          let bs = 33, bl;
+          for (;;) { x.font = '500 ' + bs + 'px ' + cfg.font; bl = wrapText(x, text, mw, bs > 29 ? 4 : 5); if (bs <= 26 || !/…$/.test(bl[bl.length - 1] || '')) break; bs -= 2; }
+          bl.forEach((l, k) => x.fillText(l, Wd / 2, y + 40 + k * bs * 1.36));
+        }
       } });
     const card = TT.card({ w: 0.05, h: 0.07, front, back: TT.face.back({ tone: cfg.cardTone, accent: cfg.cardAccent, pattern: cfg.cardPattern }) });
     W.deck.count = Math.max(4, W.deck.count - 1);
-    await showCard(card, W.deck.topPos(), W.deck.quaternion, null, 1000);
+    await showCard(card, W.deck.topPos(), W.deck.quaternion, null, text.length > 18 ? 1500 : 1100, front);
     W.deck.count = W.deck.count + 1;
+  }
+  /** 一次性的卡面（事件內容各不相同）：演完就把畫布放掉，iPad 的畫布記憶體有上限 */
+  function dropFace(tex) {
+    const k = tex && tex.userData && tex.userData.w3dKey; if (!k) return;
+    const img = tex.image; W3D.assets.dispose(k);
+    if (img && img.getContext) { img.width = 1; img.height = 1; }
   }
   async function buyAnim(e) {
     setOwn(e.i, e.pid); W.bars.instanceMatrix.needsUpdate = true; W.bars.instanceColor.needsUpdate = true; W.bars.visible = true;
     const slot = W.tiles[e.i].lot.slot, st = W.bstate[slot]; st.own = e.pid; st.lv = 0; st.f = 0; drawLot(slot);
     if (auto()) focusAt(lotWorld(e.i), rB(0.2), sp(600), 0.95, null, true);
-    const card = TT.card({ w: 0.05, h: 0.07, front: deedFace(e.i), back: TT.face.back({ tone: W.cfg.cardTone, accent: W.cfg.cardAccent, pattern: W.cfg.cardPattern }) });
+    const deed = deedFace(e.i), card = TT.card({ w: 0.05, h: 0.07, front: deed, back: TT.face.back({ tone: W.cfg.cardTone, accent: W.cfg.cardAccent, pattern: W.cfg.cardPattern }) });
     const flagP = A.tween(st, { f: 1 }, sp(700), { ease: 'outBack', delay: sp(200), onUpdate: () => drawLot(slot) });
     sparkle(tileWorld(e.i), colorOf(e.pid));
-    await showCard(card, tileWorld(e.i), null, e.pid, 900);
+    await showCard(card, tileWorld(e.i), null, e.pid, 900, deed);
     await flagP;
   }
   async function buildAnim(e) {
@@ -1047,14 +1106,14 @@ function create(el, o) {
     const cards = [];
     for (const [L, to] of moves.slice(0, 4)) {
       if (L.w !== W.wk) continue;
-      const card = TT.card({ w: 0.05, h: 0.07, front: deedFace(L.i), back: TT.face.back({ tone: W.cfg.cardTone, accent: W.cfg.cardAccent }), faceUp: true });
-      card.position.copy(tileWorld(L.i)); stage.scene.add(card); cards.push([card, to, L]);
+      const deed = deedFace(L.i), card = TT.card({ w: 0.05, h: 0.07, front: deed, back: TT.face.back({ tone: W.cfg.cardTone, accent: W.cfg.cardAccent }), faceUp: true });
+      card.position.copy(tileWorld(L.i)); stage.scene.add(card); cards.push([card, to, L, deed]);
     }
     if (auto()) overview('tilt', sp(700));
     await Promise.all(cards.map(([c], k) => TT.move(c, { pos: new T.Vector3((k - (cards.length - 1) / 2) * 0.07, W.top + 0.12, 0), ms: sp(600), arc: 0.06 })));
     await wait(sp(300));
     await Promise.all(cards.map(([c, to]) => TT.move(c, { pos: seatPos(to), scale: 0.3, ms: sp(650), arc: 0.08 })));
-    cards.forEach(([c, to, L]) => { stage.remove(c); setOwn(L.i, to); const slot = W.tiles[L.i].lot.slot; W.bstate[slot].own = to; drawLot(slot); });
+    cards.forEach(([c, to, L, deed]) => { stage.remove(c); dropFace(deed); setOwn(L.i, to); const slot = W.tiles[L.i].lot.slot; W.bstate[slot].own = to; drawLot(slot); });
     W.bars.instanceMatrix.needsUpdate = true; W.bars.instanceColor.needsUpdate = true;
     void S;
   }

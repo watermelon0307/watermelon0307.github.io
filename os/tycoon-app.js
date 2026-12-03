@@ -67,9 +67,9 @@
           <button type="button" class="ty-ib" data-a="gmenu" aria-label="選單">${ico('i-menu')}</button>
           <div class="ty-title"><b id="tyWorld"></b><span id="tyRound"></span></div>
           <div class="ty-views" role="group" aria-label="鏡頭">
-            <button type="button" data-v="follow" aria-label="跟隨棋子" title="跟隨棋子">${ico('i-target')}</button>
-            <button type="button" data-v="tilt" aria-label="45 度全景" title="45 度全景">${ico('i-3d')}</button>
-            <button type="button" data-v="top" aria-label="俯視" title="俯視">${ico('i-map')}</button>
+            <button type="button" data-a="view" data-v="follow" aria-label="跟隨棋子" title="跟隨棋子">${ico('i-target')}</button>
+            <button type="button" data-a="view" data-v="tilt" aria-label="45 度全景" title="45 度全景">${ico('i-3d')}</button>
+            <button type="button" data-a="view" data-v="top" aria-label="俯視" title="俯視">${ico('i-map')}</button>
           </div>
         </header>
         <div class="ty-pls" id="tyPls"></div>
@@ -241,8 +241,9 @@
     if (app.S !== S) return;
     app.scene.setPlayers(S.players.map((p, i) => ({ id: p.id, name: p.name, color: p.color, avatar: (app.meta[i] || {}).avatar || '' })));
     app.scene.sync(S);
+    viewUI(); hud(); insets();
     app.scene.setView(app.opt.view || 'follow');
-    viewUI(); hud(); save();
+    save();
     loop();
   }
   function curWorld() { const S = app.S, a = E.actor(S), p = S.players[a >= 0 ? a : 0]; return S.mode === 'linked' ? (p && p.w) || S.start : S.worlds[0]; }
@@ -256,7 +257,9 @@
         sc.onSound = (k, v) => { const s = Snd(); if (k === 'dice') s.hit(v * 9, 'die'); else if (k === 'step') s.step(Math.random() * 4 | 0); else if (k === 'coin') s.coin(); else if (k === 'build') s.chime(); };
         sc.onTile = (i) => tileTap(i);
         sc.onEvent = (e) => onScEvent(e);
-        app.scene = sc; insets(); return sc;
+        app.scene = sc; insets();
+        if (window.ResizeObserver) { const ro = new ResizeObserver(() => requestAnimationFrame(insets)); ['#tyPls', '#tyBar'].forEach((s) => ro.observe($(s))); }
+        return sc;
       });
     }
     let sc;
@@ -331,14 +334,20 @@
     const s = Snd();
     if (e.t === 'card' || e.t === 'event' || e.t === 'hidden') {
       s.card();
-      const txt = e.text || (S.log.slice(-6).reverse().find((x) => x.kind === 'card') || {}).text || '';
-      banner(e.title, e.text || txt, e.t === 'hidden' ? 'gold' : '');
+      const P0 = S.players[e.pid], txt = e.text && e.text !== e.title ? e.title + '：' + e.text : e.title;
+      if (P0) setNow(P0, txt);
+      if (!app.visible || !app.scene) banner(e.title, e.text || '', e.t === 'hidden' ? 'gold' : '');
     } else if (e.t === 'buy') s.lock();
     else if (e.t === 'goal') banner('達成目標', (e.text || ''), 'gold');
     else if (e.t === 'broke') { s.bad(); banner(S.players[e.pid].name + (e.mode === 'rebuild' ? ' 向銀行借錢重建' : ' 破產出局'), '', 'bad'); }
     else if (e.t === 'phase') { const tt = { midnight: ['午夜降臨', '密道打開，解謎獎勵加倍'], dawn: ['天亮了', ''], tide: [e.high ? '漲潮' : '退潮', ''], glow: ['海底螢光', '夜光生物亮起來了'], part: [['白天', '黃昏', '夜晚', '清晨'][e.part] || '時段變化', ''] }[e.k]; if (tt) banner(tt[0], tt[1]); }
     else if (e.t === 'round') $('#tyRound').textContent = roundText();
     else if (e.t === 'over') s.win();
+    // 狀態列跟著演出說現在發生什麼
+    const P = S.players[e.pid], tn = () => { const b = D.byKey[e.w || S.worlds[0]]; return (b && b.board[e.i] && b.board[e.i].name) || ''; };
+    if (P && e.t === 'buy') setNow(P, '買下 ' + tn());
+    else if (P && e.t === 'build') { const lvN = ((D.byKey[e.w] || {}).levels || [])[e.lv]; setNow(P, tn() + (lvN ? ' 升級成' + lvN : ' 加蓋')); }
+    else if (P && e.t === 'rent' && S.players[e.to]) setNow(P, '付給 ' + S.players[e.to].name + ' 過路費 ' + $n(e.n));
     if (e.t === 'cash' || e.t === 'rent' || e.t === 'buy' || e.t === 'build') hudCash();
   }
   let bannerT = 0;
@@ -561,7 +570,7 @@
     ls('tycoon-v3', null);
     Snd().win();
     sheet(`<div class="ty-res"><p class="kick">${esc(reason)}</p><h2>${esc(winner.name)} 獲勝</h2>
-      <ol class="ty-rank">${order.map((p) => { const wv = E.worth(S, p.id); return `<li style="--c:${p.color}">${avatarHTML({ name: p.name, avatar: (app.meta[p.id] || {}).avatar }, 34, p.color)}<div><b>${p.rank || '—'}. ${esc(p.name)}${p.kind === 'human' ? '（你）' : ''}</b><span class="bar"><i style="width:${Math.max(3, wv / maxW * 100).toFixed(1)}%"></i></span><small>總資產 ${$n(wv)} · 收租 ${$n(p.st.rentGot)} · 付租 ${$n(p.st.rentPaid)} · 買地 ${p.st.bought} · 蓋 ${p.st.built} · 繞圈 ${p.st.laps}</small></div></li>`; }).join('')}</ol>
+      <ol class="ty-rank">${order.map((p) => { const wv = E.worth(S, p.id); return `<li style="--c:${p.color}">${avatarHTML({ name: p.name, avatar: (app.meta[p.id] || {}).avatar }, 34, p.color)}<div><b>${p.rank || '—'}. ${esc(p.name)}${p.kind === 'human' && p.name !== '你' ? '（你）' : ''}</b><span class="bar"><i style="width:${Math.max(3, wv / maxW * 100).toFixed(1)}%"></i></span><small>總資產 ${$n(wv)} · 收租 ${$n(p.st.rentGot)} · 付租 ${$n(p.st.rentPaid)} · 買地 ${p.st.bought} · 蓋 ${p.st.built} · 繞圈 ${p.st.laps}</small></div></li>`; }).join('')}</ol>
       <div class="ty-opts"><button type="button" class="ty-btn pri" data-v="again">再來一局</button><button type="button" class="ty-btn" data-v="menu">回收藏館</button></div></div>`, null, { locked: true, cls: 'res' }).then((v) => {
       if (v === 'again') { const L = app.lobby; leaveGame(); if (L) { app.lobby = L; startFromLobby(); } else menu(); }
       else { leaveGame(); menu(); }
@@ -688,7 +697,7 @@
     else if (a === 'pl') playerSheet(+v);
     else if (a === 'speed') { app.speed = app.speed === 1 ? 2 : app.speed === 2 ? 3 : 1; if (app.scene) app.scene.speed = app.speed; viewUI(); }
     else if (a === 'emote') emoteSheet();
-    else if (b.dataset.v && b.closest('.ty-views')) { app.opt.view = b.dataset.v; if (app.scene) app.scene.setView(app.opt.view); viewUI(); save(); }
+    else if (a === 'view') { app.opt.view = v; if (app.scene) app.scene.setView(v); viewUI(); save(); }
   }
   async function emoteSheet() {
     const v = await sheet(`<h3>表情</h3><div class="ty-emos">${EMO.map((x) => `<button type="button" data-v="${x}">${x}</button>`).join('')}</div>`);
