@@ -12,6 +12,7 @@
    每層有自己的存檔（space-store 的 roomState('<房間>@<層>')）：家具擺設、裝修、混搭都分開存。
    各房間的樓層內容寫在 space-lv-<房間>.js（default export { attic, garden, cellar, house }）。 */
 import { loadModel, createBaker, shadowLite } from './space-merge.js';
+import { petHost, petGo, petUpdate, petTap } from './space-pet.js';
 
 export const LAYOUT = {
   attic: { zh: '閣樓', en: 'ATTIC', c: [0, 5.8, 0], box: [[-3.97, 5.8, -3.27], [3.97, 8.6, 3.27]], tag: [-4.25, 6.9, 1.2] },
@@ -175,6 +176,10 @@ export async function buildLevel(ctx, def, id, cfg, shared) {
   const ex = (cfg.setup ? await cfg.setup(env) : null) || {};
   (cfg.furniture || []).forEach((d) => { const f = byId[d.id]; if (!f) return; if (d.act) f.act = (c, ff) => d.act(c, ff, env); if (d.rest) f.rest = (c, ff) => d.rest(c, ff, env); if (d.shake) f.shake = (c, ff) => d.shake(c, ff, env); if (d.actions) f.actions = d.actions.map((a) => ({ id: a.id, n: a.n, fn: (c, ff, b) => a.fn(c, ff, env, b) })); if (d.land) f.land = (c, ff) => d.land(c, ff, env); });
 
+  // —— 寵物：這一層的場地（睡覺：閣樓臥榻、花園寵物屋前；從門口／樓梯口／主屋門口走進來） —— //
+  { const ent = byId.door || byId.stairs || byId.house || null, entry = ent ? [ent.home.x + (C[0] - ent.home.x) * 0.3, ent.home.z + (C[2] - ent.home.z) * 0.3] : [C[0], C[2] + 1];
+    petHost(id, { ctx, T, W3D, root, ground: () => C[1], bounds, furn: () => fu, bed: byId.seat || byId.pethouse || null, bedIn: false, entry, say: ctx.say, audio }).catch(() => {}); }
+
   let aw = 1, night = 0;
   function update(dt, t, live, wx) {
     night = live.night; const d = wx.dark || 0, fl = wx.flash || 0, rig = shared.rig;
@@ -192,6 +197,7 @@ export async function buildLevel(ctx, def, id, cfg, shared) {
     emis.forEach((o) => { o.material.emissiveIntensity = o.userData.ei0 * (0.65 + night * 0.9) * aw; });
     const calm = !!live.calm;
     ex.update && ex.update(dt, calm ? 0 : t, live, wx, aw, night, calm);
+    petUpdate(id, dt, calm ? 0 : t, night, calm);
   }
   function reveal(v, instant) {
     walls.forEach((w, i) => { w.intro = instant ? 1 : ease(clamp((v - 0.03 * i) / 0.45, 0, 1)); });
@@ -218,7 +224,7 @@ export async function buildLevel(ctx, def, id, cfg, shared) {
     floorTap(p) {
       const ring = new T.Mesh(new T.RingGeometry(0.05, 0.08, 32), new T.MeshBasicMaterial({ color: cfg.ringCol || '#ffffff', transparent: true, opacity: 0.8, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, C[1] + 0.03, p.z); ring.userData.noPick = true; root.add(ring);
       tw(ring.scale, 9, 900, { ease: 'out' }); tw(ring.material, { opacity: 0 }, 900, { ease: 'out' }).then(() => { root.remove(ring); ring.geometry.dispose(); ring.material.dispose(); });
-      ex.floorTap && ex.floorTap(p);
+      petTap(id, p); ex.floorTap && ex.floorTap(p);
     },
     flat: (m) => baker.flat ? baker.flat(m) : null,
     dispose() { try { ex.dispose && ex.dispose(); } catch (e) { /* 略過 */ } baker.dispose(); ctx.scene.remove(root); W3D.disposeTree && W3D.disposeTree(root); },
@@ -424,7 +430,7 @@ export function createLevels(core) {
       if (from !== 'main' && LVL[from] && LVL[from].leave) LVL[from].leave();
       cur = id; posDirty = true;
       await core.useLevel(L, !!L.first); const first = !!L.first; L.first = false;
-      L.enter && L.enter();
+      L.enter && L.enter(); petGo(id);
       showFor(mode === 'house' ? 'house' : 'level');
       if (first && L.reveal) { L.reveal(0, false); const rv = { v: 0 }; tw(rv, { v: 1 }, 1300, { ease: 'out', onUpdate: () => L.reveal(rv.v, false), force: true }); }
     }

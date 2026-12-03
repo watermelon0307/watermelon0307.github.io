@@ -10,6 +10,7 @@ import { loadModel, createBaker, shadowLite, occupancy, mergeBoxes } from './spa
 
 const BASE = '../assets/models/space/ocean/';
 import * as TX from './space-tex.js';
+import { petHost, petUpdate, petTap, petPop } from './space-pet.js';
 const PI = Math.PI, FOLD = new Set(['leather', 'paper', 'wax']), FOLD_FURN = new Set(['concrete', 'brass', 'brushedMetal']);
 const WALLS = [
   { id: 'deep', name: '深海藍', css: '#1f4a82' }, { id: 'tide', name: '潮汐青', css: '#1c7f8c' }, { id: 'mist', name: '薄荷霧', css: '#4fae9c' },
@@ -355,30 +356,13 @@ export default {
       pa.needsUpdate = true; star.material.opacity = Math.sin(k * PI) * 0.95;
     }
 
-    // —— 寵物（沿用 Pet 的資料；沒有寵物就不出現） —— //
-    let petObj = null;
-    const pd = ctx.pet.data && ctx.pet.data.pets && ctx.pet.data.pets.length ? (ctx.pet.data.pets.find((p) => p.id === ctx.pet.data.active) || ctx.pet.data.pets[0]) : null;
-    if (pd) {
-      const pal = pd.pal || {}, pick = (...ks) => { for (const k of ks) if (typeof pal[k] === 'string' && /^#/.test(pal[k])) return pal[k]; const v = Object.values(pal).find((x) => typeof x === 'string' && /^#/.test(x)); return v || '#ffd6e6'; };
-      const body = pick('body', 'main', 'a', 'c1', 'base'), g = new T.Group(); g.name = 'pet';
-      const bm = W3D.mat.felt({ color: body, repeat: 3 });
-      const b = new T.Mesh(new T.SphereGeometry(0.2, 24, 16), bm); b.scale.set(1, 0.9, 1); b.position.y = 0.18; g.add(b);
-      for (const sx of [-1, 1]) { const ear = new T.Mesh(new T.ConeGeometry(0.07, 0.16, 12), bm); ear.position.set(sx * 0.12, 0.38, 0); ear.rotation.z = -sx * 0.25; g.add(ear); const eye = new T.Mesh(new T.SphereGeometry(0.026, 10, 8), new T.MeshStandardMaterial({ color: '#1a1030' })); eye.position.set(sx * 0.075, 0.23, 0.17); g.add(eye); const ch = new T.Mesh(new T.SphereGeometry(0.03, 10, 8), new T.MeshStandardMaterial({ color: '#ff9bb8', roughness: 0.9 })); ch.scale.set(1.2, 0.7, 0.5); ch.position.set(sx * 0.12, 0.17, 0.17); g.add(ch); }
-      baker.bake(g, { flat: true });   // 身體＋耳朵、眼睛＋腮紅烘成一個 mesh
-      g.scale.setScalar(1.3); g.visible = false; let petCast = false; g.traverse((o) => { o.userData.noPick = true; if (o.isMesh) { o.castShadow = !petCast; petCast = true; } }); root.add(g);
-      petObj = { g, tx: 0, tz: 0, walking: false, name: pd.name || '寵物', phase: 0 };
-      { const bh = byId.petbed.home; g.position.set(bh.x + 0.1, 0, bh.z + 0.95); g.visible = true; }
+    // —— 寵物（沿用桌寵小屋的資料；沒有寵物、或出門探險中就不出現）：外形、行為、跟著換樓層都在 space-pet.js —— //
+    if (byId.petbed) {
+      const pb = byId.petbed, ph = pb.home || { x: 0.5, z: 1.85, ry: -0.3 };
+      petHost('main', { ctx, T, W3D, root, ground: () => 0, bounds: { minX: -3.5, maxX: 3.5, minZ: -2.8, maxZ: 2.8 }, furn: () => fu, bed: pb, bedIn: true, bedY: 0.1,
+        entry: [ph.x + Math.sin(ph.ry || 0) * 0.95, ph.z + Math.cos(ph.ry || 0) * 0.95], say: ctx.say, audio }).catch((e) => console.warn('[space] 寵物', e));
     }
-    function showPet(f) {
-      if (!petObj) return; const g = petObj.g; const p = f.group.localToWorld(new T.Vector3(0, 0.15, 0.1)); g.position.copy(p); g.visible = true; g.scale.setScalar(0.01);
-      tw(g.scale, 1.3, 450, { ease: 'outBack' }); tw(g.position, [p.x, p.y + 0.6, p.z + 0.2], 320, { ease: 'out' }).then(() => tw(g.position, [p.x, p.y + 0.12, p.z + 0.5], 380, { ease: 'in' })); petObj.home = [p.x, p.y + 0.12, p.z + 0.5];
-      setTimeout(() => { if (petObj && !petObj.walking) petObj.g.visible = true; }, 800);
-    }
-    function stepPet(dt, t) {
-      if (!petObj || !petObj.g.visible) return; const g = petObj.g;
-      if (petObj.walking) { const dx = petObj.tx - g.position.x, dz = petObj.tz - g.position.z, d = Math.hypot(dx, dz); if (d < 0.08) { petObj.walking = false; } else { const v = Math.min(d, dt * 1.6); g.position.x += dx / d * v; g.position.z += dz / d * v; g.rotation.y = Math.atan2(dx, dz); petObj.phase += dt * 12; g.position.y = 0.0 + Math.abs(Math.sin(petObj.phase)) * 0.14; } }
-      else { g.position.y += (0 - g.position.y) * 0.2; g.scale.y = 1.3 * (1 + Math.sin(t * 2.2) * 0.02); }
-    }
+    function showPet(f) { petPop('main', f); }
 
     // —— 裝修 —— //
     function applyDecor(rsx, quiet) {
@@ -418,7 +402,7 @@ export default {
       { const k = (1 - night * 0.88) * (1 - d * 0.65); if (sea.caus.material.uniforms) sea.caus.material.uniforms.uK.value = 0.07 * k; if (floorCaus.material.uniforms) floorCaus.material.uniforms.uK.value = 0.065 * k; if (spotCaus && spotCaus.uniforms) spotCaus.uniforms.uK.value = 0.12 * k * aw; }
       sea.update(calm ? 0 : dt, t, live, wx);
       stepTank(calm && !foods.some((fd) => fd.live) ? 0 : dt, t);   // dt＝0：魚停在原位，但矩陣照算（水族箱被拖走時魚要跟著）
-      stepScreens(dt, tr0); stepPuffs(dt); stepBall(dt); stepPet(dt, t);
+      stepScreens(dt, tr0); stepPuffs(dt); stepBall(dt); petUpdate('main', dt, t, night, calm);
       // 水母：脈動、浮動、發光
       jellyFx.forEach((j, i) => { const p = Math.sin(t * 1.6 + j.ph); j.glow = Math.max(0, j.glow - dt * 0.5);
         if (j.bell) j.bell.scale.set(1 - p * 0.06, 1 + p * 0.1, 1 - p * 0.06); if (j.tent) { j.tent.rotation.z = Math.sin(t * 0.9 + j.ph) * 0.1; j.tent.rotation.x = Math.cos(t * 0.8 + j.ph) * 0.08; j.tent.scale.y = 1 + p * 0.08; }
@@ -459,13 +443,13 @@ export default {
       setRoof(on, quiet) { roofOn = on; if (quiet) { roof.visible = on; roof.position.y = 3.2; return; } if (on) { roof.visible = true; roof.position.y = 4.8; tw(roof.position, { y: 3.2 }, 800, { ease: 'out' }); } else tw(roof.position, { y: 4.8 }, 500, { ease: 'in' }).then(() => { if (!roofOn) roof.visible = false; }); },
       audio(a) { a.attach('tank', tankF.group, {}); const winObj = fu.find((f) => f.id === 'window'); winObj && a.attach('window', winObj.group, {}); a.attach('radio', byId.radio.group, {}); },
       onQuality() { baker.requalify(); lightBudget(); },
-      floorTap(p, c) { if (petObj && petObj.g.visible) { petObj.walking = true; petObj.tx = Math.max(-3.4, Math.min(3.4, p.x)); petObj.tz = Math.max(-2.7, Math.min(2.7, p.z)); audio && audio.sfx('tap'); }
+      floorTap(p, c) { petTap('main', p);
         const ring = new T.Mesh(new T.RingGeometry(0.05, 0.08, 32), new T.MeshBasicMaterial({ color: '#bff3ff', transparent: true, opacity: 0.8, depthWrite: false })); ring.rotation.x = -PI / 2; ring.position.set(p.x, 0.03, p.z); ring.userData.noPick = true; root.add(ring);
         tw(ring.scale, 9, 900, { ease: 'out' }); tw(ring.material, { opacity: 0 }, 900, { ease: 'out' }).then(() => { root.remove(ring); ring.geometry.dispose(); ring.material.dispose(); }); },
       dispose() { sea.dispose(); baker.dispose(); }
     };
     tr('done');
-    room.setObjects = { ACT, byId, screens, pts, L, sea, foods, tankF, feed, petObj };
+    room.setObjects = { ACT, byId, screens, pts, L, sea, foods, tankF, feed };
     room.rig = { L, pts }; room.flat = (m) => baker.flat(m);
     return room;
   }

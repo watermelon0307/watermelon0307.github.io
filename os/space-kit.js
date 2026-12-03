@@ -12,6 +12,7 @@
      outside(env) → { update(dt,t,live,wx), fogColor, dispose }（窗外）, setup(env) → { update, audio, onQuality, applyExtra, dispose, … }（專屬互動）, act{id: async (f, env)} }
    env＝給 cfg 各 hook 用的工具箱（見 build() 結尾）。 */
 import { loadModel, createBaker, shadowLite as shadowOne, occupancy, mergeBoxes } from './space-merge.js';
+import { petHost, petUpdate, petTap, petPop } from './space-pet.js';
 const PI = Math.PI, FOLD_WALL = new Set(['wax', 'paper']), FOLD_DECO = new Set(['leather', 'paper', 'wax']), FOLD_FURN = new Set(['concrete', 'brass', 'brushedMetal']);
 
 /** 預設家具（與深海夢遊同樣的十六個位置）；房間用 cfg.names／tips／home／drop 與 heroes 改。 */
@@ -276,30 +277,13 @@ export async function buildRoom(ctx, cfg) {
   }
   env.glowBall = glowBall;
 
-  // —— 寵物（沿用 Pet 的資料；沒有寵物就不出現） —— //
-  let petObj = null;
-  const pd = ctx.pet.data && ctx.pet.data.pets && ctx.pet.data.pets.length ? (ctx.pet.data.pets.find((p) => p.id === ctx.pet.data.active) || ctx.pet.data.pets[0]) : null;
-  if (pd && byId.petbed) {
-    const pal = pd.pal || {}, pick = (...ks) => { for (const k of ks) if (typeof pal[k] === 'string' && /^#/.test(pal[k])) return pal[k]; const v = Object.values(pal).find((x) => typeof x === 'string' && /^#/.test(x)); return v || '#ffd6e6'; };
-    const body = pick('body', 'main', 'a', 'c1', 'base'), g = new T.Group(); g.name = 'pet';
-    const bm = W3D.mat.felt({ color: body, repeat: 3 });
-    const b = new T.Mesh(new T.SphereGeometry(0.2, 24, 16), bm); b.scale.set(1, 0.9, 1); b.position.y = 0.18; g.add(b);
-    for (const sx of [-1, 1]) { const ear = new T.Mesh(new T.ConeGeometry(0.07, 0.16, 12), bm); ear.position.set(sx * 0.12, 0.38, 0); ear.rotation.z = -sx * 0.25; g.add(ear); const eye = new T.Mesh(new T.SphereGeometry(0.026, 10, 8), new T.MeshStandardMaterial({ color: '#1a1030' })); eye.position.set(sx * 0.075, 0.23, 0.17); g.add(eye); const ch = new T.Mesh(new T.SphereGeometry(0.03, 10, 8), new T.MeshStandardMaterial({ color: '#ff9bb8', roughness: 0.9 })); ch.scale.set(1.2, 0.7, 0.5); ch.position.set(sx * 0.12, 0.17, 0.17); g.add(ch); }
-    baker.bake(g, { flat: true });   // 身體＋耳朵、眼睛＋腮紅烘成一個 mesh
-      g.scale.setScalar(1.3); g.visible = false; let petCast = false; g.traverse((o) => { o.userData.noPick = true; if (o.isMesh) { o.castShadow = !petCast; petCast = true; } }); root.add(g);
-    petObj = { g, tx: 0, tz: 0, walking: false, name: pd.name || '寵物', phase: 0 };
-    { const bh = byId.petbed.home; g.position.set(bh.x + 0.1, level(bh.x + 0.1, bh.z + 0.72), bh.z + 0.72); g.visible = true; }
+  // —— 寵物（沿用桌寵小屋的資料；沒有寵物、或出門探險中就不出現）：外形、行為、跟著換樓層都在 space-pet.js —— //
+  if (byId.petbed) {
+    const pb = byId.petbed, ph = pb.home || { x: 0.5, z: 1.85, ry: 0 };
+    petHost('main', { ctx, T, W3D, root, ground: level, bounds: { minX: BOUNDS.minX, maxX: BOUNDS.maxX, minZ: BOUNDS.minZ, maxZ: BOUNDS.maxZ }, furn: () => fu, bed: pb, bedIn: true, bedY: 0.1,
+      entry: [ph.x + Math.sin(ph.ry || 0) * 0.9, ph.z + Math.cos(ph.ry || 0) * 0.9], say: ctx.say, audio }).catch((e) => console.warn('[space] 寵物', e));
   }
-  function showPet(f) {
-    if (!petObj) return; const g = petObj.g; const p = f.group.localToWorld(new T.Vector3(0, 0.15, -0.16)); g.position.copy(p); g.visible = true; g.scale.setScalar(0.01);
-    tw(g.scale, 1.3, 450, { ease: 'outBack' }); tw(g.position, [p.x, p.y + 0.6, p.z + 0.2], 320, { ease: 'out' }).then(() => tw(g.position, [p.x, p.y + 0.12, p.z + 0.5], 380, { ease: 'in' }));
-  }
-  function stepPet(dt, t) {
-    if (!petObj || !petObj.g.visible) return; const g = petObj.g;
-    const gy = level(g.position.x, g.position.z);
-    if (petObj.walking) { const dx = petObj.tx - g.position.x, dz = petObj.tz - g.position.z, d = Math.hypot(dx, dz); if (d < 0.08) { petObj.walking = false; } else { const v = Math.min(d, dt * 1.6); g.position.x += dx / d * v; g.position.z += dz / d * v; g.rotation.y = Math.atan2(dx, dz); petObj.phase += dt * 12; g.position.y = gy + Math.abs(Math.sin(petObj.phase)) * 0.14; } }
-    else { g.position.y += (gy - g.position.y) * 0.2; g.scale.y = 1.3 * (1 + Math.sin(t * 2.2) * 0.02); }
-  }
+  function showPet(f) { petPop('main', f); }
 
   // —— 專屬互動（房間自己的主角與家具動畫） —— //
   tr('before-setup');
@@ -351,7 +335,7 @@ export async function buildRoom(ctx, cfg) {
     // 減少動態效果（live.calm）：持續的擺動、漂浮、閃爍停在靜止姿勢——給房間的時間凍結在 0、窗外不前進；使用者觸發的互動（dt）照常
     calm = !!live.calm; const ta = calm ? 0 : t;
     outside && outside.update && outside.update(calm ? 0 : dt, ta, live, wx, aw);
-    stepScreens(dt, t); stepPuffs(dt); stepBall(dt); stepPet(dt, ta);
+    stepScreens(dt, t); stepPuffs(dt); stepBall(dt); petUpdate('main', dt, ta, night, calm);
     extra.update && extra.update(dt, ta, live, wx, aw, night, calm);
     const rf = byId.radio; if (rf && audio && audio.radioOn && !calm && !rf.dragging && !(cfg.noRadioShake)) rf.group.position.y = (rf.home.y || 0) + Math.abs(Math.sin(t * 9)) * 0.006;
     if (screens.phone && !scrOn.phone && frameMin !== (new Date().getMinutes())) { frameMin = new Date().getMinutes(); screens.phone.redraw(t); }
@@ -387,7 +371,7 @@ export async function buildRoom(ctx, cfg) {
     onQuality() { baker.requalify(); lightBudget(); extra.onQuality && extra.onQuality(); },
     levelAt: level,
     floorTap(p, c) {
-      if (petObj && petObj.g.visible) { petObj.walking = true; petObj.tx = Math.max(-3.4, Math.min(3.4, p.x)); petObj.tz = Math.max(-2.7, Math.min(2.7, p.z)); audio && audio.sfx('tap'); }
+      petTap('main', p);
       const ring = new T.Mesh(new T.RingGeometry(0.05, 0.08, 32), new T.MeshBasicMaterial({ color: cfg.ringCol || '#ffffff', transparent: true, opacity: 0.8, depthWrite: false })); ring.rotation.x = -PI / 2; ring.position.set(p.x, 0.03 + level(p.x, p.z), p.z); ring.userData.noPick = true; root.add(ring);
       tw(ring.scale, 9, 900, { ease: 'out' }); tw(ring.material, { opacity: 0 }, 900, { ease: 'out' }).then(() => { root.remove(ring); ring.geometry.dispose(); ring.material.dispose(); });
       extra.floorTap && extra.floorTap(p);
