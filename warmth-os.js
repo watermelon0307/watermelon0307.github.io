@@ -335,9 +335,13 @@
     try { const w = JSON.parse(localStorage.getItem("warmth.wallpaper") || "null"); return !!(w && w.id === "dream:" + dreamTheme()); } catch { return false; }
   }
   const liveWall = () => !!layer && !geom().tablet && liveOn() && wallIsDream();
+  const INTRO_AUTO = "warmth.intro.auto";   // 這台裝置播不動開場時自動記下 "off"（watchOpening）；自己在設定裡再選一次開場長度（setIntro）就清掉
+  const INTRO_MISS = "warmth.intro.miss";   // 開場頁連續幾次沒載出來
+  function introAutoOff() { try { return localStorage.getItem(INTRO_AUTO) === "off"; } catch { return false; } }
   function introDue() {   // 這個分頁還沒播過開場（或剛從登入頁銜接過來）
     try {
       const ss = sessionStorage;
+      if (introAutoOff()) return false;
       if (ss.getItem("warmth.intro.handoff")) return true;
       if (ss.getItem("warmth.intro.session")) return false;
       return introSettings().intro !== "off";
@@ -356,8 +360,9 @@
   // 平板的背景：自己關掉動態桌布或開了流暢優先（省電）時不載 3D 場景，放這個主題的靜態圖（只看使用者自己的選擇，減少動態效果的既有行為不變）
   function tabletStill() {
     let v = null, low = false;
-    try { v = localStorage.getItem(LIVE_KEY); low = localStorage.getItem("warmth.lowpower") === "1"; } catch { /* 略過 */ }
-    return v === "off" || low;
+    let auto = null;
+    try { v = localStorage.getItem(LIVE_KEY); low = localStorage.getItem("warmth.lowpower") === "1"; auto = localStorage.getItem(LIVE_AUTO); } catch { /* 略過 */ }
+    return v === "off" || low || (auto === "off" && v !== "on");
   }
   // 手機的動態桌布（沒有開場要播時）也一樣：不在開機時跟主畫面一起載，等主畫面好了、停手、閒下來才載，這段時間是靜態桌布。
   // 平板的背景場景很重（載入時主執行緒會整段卡住），所以不跟使用者搶：
@@ -423,10 +428,11 @@
     dreamFrame = fr;
     dreamFront = !!front;
     dreamLive = false;
-    if (front) html.classList.add("wos-dreaming");
+    if (front) { html.classList.add("wos-dreaming"); watchOpening(); }
   }
   function dropDream() {
     if (!dream) return;
+    stopOpening();
     clearTimeout(idleT); idleT = 0;
     try { dreamFrame.src = "about:blank"; } catch { /* 略過 */ }
     dream.remove();
@@ -513,9 +519,98 @@
     else { clearTimeout(idleT); idleT = 0; }
     paintLive();
   }
+  // ---------- 開場的保險：開場是一整個 3D 場景，載不出來或畫不動時，使用者會卡在黑畫面進不了主畫面 ----------
+  // 1. 開場頁沒有任何回報（沒載到、WebGL 起不來、程式出錯）：過了 OPEN_MIN、主畫面也好了 OPEN_GRACE 毫秒（最多 OPEN_LOAD）就不等了，
+  //    直接進主畫面；連續兩次這樣（INTRO_MISS）就記下來，之後開機不再播
+  // 2. 開場有回報之後數外殼的 rAF：主畫面載好再過 OPEN_WARM 毫秒才開始算，連續 OPEN_BAD 個區間不到 OPEN_FPS 格
+  //    （不到 OPEN_DEAD 格的區間算兩個）就當這台裝置播不動：直接進主畫面，並記下來（INTRO_AUTO、LIVE_AUTO），之後開機不再播、也不載動態桌布
+  // 3. 開場在前面超過 OPEN_HELP 毫秒、或已經量到一個很慢的區間：下方出現「直接進入」，按了就進主畫面（只跳過這一次）
+  const OPEN_MIN = 6000, OPEN_GRACE = 3000, OPEN_LOAD = 12000, OPEN_WARM = 2500, OPEN_WIN = 1500, OPEN_FPS = 14, OPEN_DEAD = 5, OPEN_BAD = 4, OPEN_HELP = 9000, OPEN_CAP = 15000;
+  let openLoadT = 0, openHelpT = 0, openRaf = 0, openAlive = false, openBtn = null, openAt = 0;
+  function watchOpening() {
+    stopOpening();
+    openAlive = false; openAt = Date.now();
+    // 開場頁一直沒回報：主畫面已經好了 OPEN_GRACE 毫秒就不等了；主畫面也還沒好（整台都慢）最多等到 OPEN_LOAD
+    let homeAt = 0;
+    const wait = () => {
+      openLoadT = 0;
+      if (!dreamFront || openAlive) return;
+      const h = wins[0], now = Date.now();
+      if (h && h.ready && !homeAt) homeAt = now;
+      if (now - openAt >= OPEN_LOAD || (homeAt && now - homeAt >= OPEN_GRACE)) { bailOpening("load"); return; }
+      openLoadT = setTimeout(wait, 500);
+    };
+    openLoadT = setTimeout(wait, OPEN_MIN);
+    openHelpT = setTimeout(() => { openHelpT = 0; openSkipBtn(); }, OPEN_HELP);
+  }
+  function stopOpening() {
+    clearTimeout(openLoadT); clearTimeout(openHelpT); openLoadT = 0; openHelpT = 0;
+    if (openRaf) { cancelAnimationFrame(openRaf); openRaf = 0; }
+    if (openBtn) { openBtn.remove(); openBtn = null; }
+  }
+  function openingAlive() {   // 開場頁有回報了（screenReady 或任何一個狀態）：開始量它畫不畫得動
+    if (!dreamFront || openAlive) return;
+    openAlive = true;
+    clearTimeout(openLoadT); openLoadT = 0;
+    try { localStorage.removeItem(INTRO_MISS); } catch { /* 略過 */ }
+    let t0 = 0, n = 0, bad = 0, warmAt = 0;
+    const step = (t) => {
+      openRaf = 0;
+      if (!dream || !dreamFront) return;
+      if (document.hidden) { t0 = 0; openRaf = requestAnimationFrame(step); return; }   // 分頁在背景時 rAF 本來就停：不算
+      if (!warmAt) {
+        // 主畫面還在後面載入時本來就會卡：等它好了再過 OPEN_WARM 才開始算（最多等 OPEN_CAP）
+        const h = wins[0];
+        if ((h && h.ready) || Date.now() - openAt > OPEN_CAP) warmAt = t + OPEN_WARM;
+      } else if (t >= warmAt) {
+        if (!t0) { t0 = t; n = 0; }
+        else {
+          n++;
+          const dt = t - t0;
+          if (dt >= OPEN_WIN) {
+            const fps = n * 1000 / dt;
+            t0 = t; n = 0;
+            if (fps < OPEN_FPS) { bad += fps < OPEN_DEAD ? 2 : 1; openSkipBtn(); } else bad = 0;
+            if (bad >= OPEN_BAD) { bailOpening("slow"); return; }
+          }
+        }
+      }
+      openRaf = requestAnimationFrame(step);
+    };
+    openRaf = requestAnimationFrame(step);
+  }
+  function openSkipBtn() {
+    if (openBtn || !dream || !dreamFront) return;
+    openBtn = document.createElement("button");
+    openBtn.type = "button";
+    openBtn.className = "wos-open-skip";
+    openBtn.textContent = "直接進入";
+    openBtn.setAttribute("aria-label", "跳過開場，直接進入主畫面");
+    openBtn.addEventListener("click", () => bailOpening("user"));
+    dream.appendChild(openBtn);
+  }
+  /** 不播（或不再播）開場，直接露出主畫面。why：load＝開場頁沒回應；slow＝這台裝置畫不動；user＝自己按了「直接進入」 */
+  function bailOpening(why) {
+    if (!dream || !dreamFront) return;
+    try { sessionStorage.setItem("warmth.intro.session", "1"); sessionStorage.removeItem("warmth.intro.handoff"); } catch { /* 略過 */ }
+    let off = why === "slow";
+    if (why === "load") { try { const n = (+localStorage.getItem(INTRO_MISS) || 0) + 1; localStorage.setItem(INTRO_MISS, String(n)); off = n >= 2; } catch { /* 略過 */ } }
+    if (off) { try { localStorage.setItem(INTRO_AUTO, "off"); localStorage.setItem(LIVE_AUTO, "off"); } catch { /* 略過 */ } }
+    dropDream();   // 整個場景收掉（不留著當桌布：這一刻它正是卡住的原因）
+    const h = wins[0];
+    if (!h || h.ready) uncover();   // 主畫面還沒好：開機遮罩留著，等它好了自己會拿掉（ready）
+    if (h) {
+      h.el.classList.remove("wos-held");
+      if (h.ready && !reduced()) frames(h.el, [{ opacity: 0 }, { opacity: 1 }], 420, "ease", {});
+    }
+    html.classList.remove("wos-dreaming");
+    syncDream();
+    if (why === "slow") setTimeout(() => toast("這台裝置播開場動畫會卡，已經直接進主畫面，之後不再自動播放。想再看：設定 → 動效、靈動島與開場"), 900);
+  }
   // 開場播到穿越結束：開場層退到後面，手機主畫面從下方浮上來（手機的動態桌布：開場層就留下來當桌布）
   function reveal() {
     if (!dream || !dreamFront) return;
+    stopOpening();
     dreamFront = false;
     dream.classList.remove("front");
     if (liveWall()) {
@@ -1159,6 +1254,7 @@
       // 這個分頁第一次打開：開場在最上面播（手機主畫面先藏著），平板之後留著當背景
       const due = introDue();
       if (due) h.el.classList.add("wos-held");
+      else if (introAutoOff()) { try { sessionStorage.setItem("warmth.intro.session", "1"); sessionStorage.removeItem("warmth.intro.handoff"); } catch { /* 略過 */ } }   // 之後才載的桌布場景不要自己播起開場
       wins.push(h);
       layer.appendChild(h.el);
       if (due) makeDream(true);
@@ -1638,7 +1734,7 @@
     /** 開場長度："full"｜"short"｜"off" */
     setIntro(mode) {
       if (!["full", "short", "off"].includes(mode)) return;
-      try { const st = introSettings(); st.intro = mode; st.v = 2; localStorage.setItem(INTRO_KEY, JSON.stringify(st)); } catch { /* 略過 */ }
+      try { const st = introSettings(); st.intro = mode; st.v = 2; localStorage.setItem(INTRO_KEY, JSON.stringify(st)); localStorage.removeItem(INTRO_AUTO); localStorage.removeItem(INTRO_MISS); } catch { /* 略過 */ }
     },
     /** 舊版的「換主畫面」：現在主畫面一律是手機，給主題名稱就換開場主題 */
     setHome(name) {
@@ -1650,6 +1746,7 @@
     dream(state, night, win) {
       if ((state === "live" || state === "lost") && win && (!dreamFrame || dreamFrame.contentWindow !== win)) return;   // 已經換掉的舊場景
       if (night && /^#[0-9a-f]{3,8}$/i.test(night)) html.style.setProperty("--wos-boot-bg", night);
+      if (dreamFront) openingAlive();
       if (state === "live") { dreamLive = true; paintLive(); return; }
       if (state === "lost") {
         dreamLive = false; paintLive();
@@ -1663,7 +1760,7 @@
     mode: readMode,
     /** 畫面畫好了（bridge 呼叫；win＝畫面自己的 window） */
     screenReady(page, title, win) {
-      try { if (dreamFrame && win && dreamFrame.contentWindow === win) { if (dreamFront) uncover(); return; } } catch { /* 略過 */ }
+      try { if (dreamFrame && win && dreamFrame.contentWindow === win) { if (dreamFront) { uncover(); openingAlive(); } return; } } catch { /* 略過 */ }
       const w = wins.find((x) => { try { return x.frame.contentWindow === win; } catch { return false; } }) || (win ? null : topW());
       if (!w) return;
       clearTimeout(w.loadT);
