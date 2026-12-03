@@ -531,13 +531,11 @@
     stopOpening();
     openAlive = false; openAt = Date.now();
     // 開場頁一直沒回報：主畫面已經好了 OPEN_GRACE 毫秒就不等了；主畫面也還沒好（整台都慢）最多等到 OPEN_LOAD
-    let homeAt = 0;
     const wait = () => {
       openLoadT = 0;
       if (!dreamFront || openAlive) return;
       const h = wins[0], now = Date.now();
-      if (h && h.ready && !homeAt) homeAt = now;
-      if (now - openAt >= OPEN_LOAD || (homeAt && now - homeAt >= OPEN_GRACE)) { bailOpening("load"); return; }
+      if (now - openAt >= OPEN_LOAD || (h && h.ready && now - (h.readyAt || now) >= OPEN_GRACE)) { bailOpening("load"); return; }
       openLoadT = setTimeout(wait, 500);
     };
     openLoadT = setTimeout(wait, OPEN_MIN);
@@ -768,6 +766,7 @@
   function ready(w) {
     if (w.ready) return;
     w.ready = true;
+    w.readyAt = Date.now();
     w.el.classList.add("ready");
     w.waiters.splice(0).forEach((f) => f());
     checkCrumb(w);
