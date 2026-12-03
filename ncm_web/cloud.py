@@ -186,7 +186,7 @@ def _rate_ok(ip):
 # ───────────── 短暫快取：少打上游，也降低被風控的機會 ─────────────
 _cache_lock = threading.Lock()
 _cache = {}       # key -> (到期時間, 結果)
-_TTL = {"/api/search": 120, "/api/lyric": 6 * 3600, "/api/playurl": 240, "/api/pal": 7 * 86400, "/api/chart": 1800}   # 播放地址本身約二十分鐘過期
+_TTL = {"/api/search": 120, "/api/lyric": 6 * 3600, "/api/playurl": 240, "/api/pal": 7 * 86400, "/api/chart": 1800, "/api/simi": 1800}   # 播放地址本身約二十分鐘過期
 
 
 def _cached(path, key, fn):
@@ -197,7 +197,7 @@ def _cached(path, key, fn):
         if hit and hit[0] > now:
             return hit[1]
     out = fn()
-    ok = not (path == "/api/playurl" and not out.get("url")) and not (path == "/api/pal" and not out.get("c"))   # 取不到的不存，下一次再問
+    ok = not (path == "/api/playurl" and not out.get("url")) and not (path == "/api/pal" and not out.get("c")) and not (path == "/api/simi" and not out.get("songs"))   # 取不到的不存，下一次再問
     if ok:
         with _cache_lock:
             if len(_cache) > 2000:
@@ -304,6 +304,23 @@ def _daily(q):
     return {"songs": [S._map_song(x) for x in raw]}
 
 
+def _simi(q):
+    """跟這首相似的歌（「你可能喜歡」）：公開資料，不用登入。"""
+    sid = str(q.get("id", "")).strip()
+    if not sid.isdigit() or len(sid) > 14:
+        return {"songs": [], "message": "id 不正確"}
+
+    def fetch():
+        r = S.ncm_post("/weapi/v1/discovery/simiSong", {"songid": sid, "limit": 30, "offset": 0})
+        if r.get("code") != 200:
+            return {"songs": [], "error": "取不到相似歌曲（code=%s）" % r.get("code")}
+        ids = [x.get("id") for x in r.get("songs") or [] if x.get("id")][:30]
+        det = S._song_details(ids)
+        return {"songs": [S._map_song(*det[i]) for i in ids if i in det]}
+
+    return _cached("/api/simi", sid, fetch)
+
+
 def _playlists(q):
     bad = _need_login()
     if bad:
@@ -364,6 +381,7 @@ ROUTES = {
     "/api/check": _check,
     "/api/search": _search,
     "/api/playurl": _playurl,
+    "/api/simi": _simi,
     "/api/lyric": _lyric,
     "/api/pal": _pal,
     "/api/daily": _daily,
@@ -372,7 +390,7 @@ ROUTES = {
     "/api/chart": _chart,
 }
 # 伺服器版本：打開 /health 就知道 Render 上跑的是不是最新的（2026.12.03＝有掃碼登入、逐字歌詞、封面取色）
-REV = "2026.12.03d"
+REV = "2026.12.03e"
 OPEN_PATHS = ("/api/health", "/health", "/")   # 不用白名單來源也能看（平台的健康檢查、自己用瀏覽器確認）
 
 
