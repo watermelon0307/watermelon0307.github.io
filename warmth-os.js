@@ -23,7 +23,7 @@
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
-  const PLAIN = new Set(["IconStudio", "Anima", "AI", "Abyss", "Frames", "Pet", "NeonEntry", "Gashapon", "Eats", "OST", "Create", "Camera", "Favorites", "Read", "Memory", "Group", "Voice", "Gallery", "Debate", "Library", "Tycoon", "Embroidery", "GameCreator", "Watch", "RoundTable", "Werewolf", "Ledger", "PhoneAgent", "Space", "BoardClub", "BoardWorkshop", "Buddy", "Store", "Paint", "Feedback", "L2D"]);   // 不是 .dc.html 的畫面
+  const PLAIN = new Set(["IconStudio", "Anima", "AI", "Abyss", "Frames", "Pet", "NeonEntry", "Gashapon", "Eats", "OST", "Create", "Camera", "Favorites", "Read", "Memory", "Group", "Voice", "Gallery", "Debate", "Library", "Tycoon", "Embroidery", "GameCreator", "Watch", "RoundTable", "Werewolf", "Ledger", "PhoneAgent", "Space", "BoardClub", "BoardWorkshop", "Buddy", "CharPhone", "Store", "Paint", "Feedback", "L2D"]);   // 不是 .dc.html 的畫面
   // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html，五個主題，設定存在 warmth.intro.settings）在主畫面上面一層播，
   // 播完淡出、露出手機；平板上它留在手機後面當背景，手機上它留在主畫面後面當動態桌布（可以在設定關掉）。
   // 手機的桌布與圖示跟著開場主題（在桌布或 Icon 工坊另外選了就以使用者的為準）
@@ -40,7 +40,7 @@
     Home: "主畫面", Main: "聊天", Messages: "短信", Moments: "朋友圈", Forum: "ANGEL TALK", Closet: "衣櫃", Mood: "心情日曆",
     Me: "我的", Photos: "相簿", Music: "音樂", Cycle: "月汐", NeonCity: "新霓市", Notes: "備忘錄", Wallet: "虹幣錢包",
     Clock: "時鐘", Settings: "設定", Favorites: "收藏夾", Read: "一起看書", Diary: "手帳", Keyboard: "鍵盤", Components: "組件", Studio: "介面工作室",
-    StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 服務", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市入境", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建", Memory: "記憶館", Group: "群聊", Voice: "語音", Gallery: "心象美術館", Debate: "辯論社", Library: "角色庫", Tycoon: "餘溫大富翁", Embroidery: "刺繡物語", GameCreator: "遊戲工坊", Watch: "一起看", Buddy: "遊戲搭子", Store: "餘溫商城", Paint: "畫室", Feedback: "錯誤回報與建議", RoundTable: "圓桌會議", Werewolf: "狼人殺", Ledger: "歲序簿", PhoneAgent: "TA 與手機", Space: "3D 房間", BoardClub: "桌遊俱樂部", BoardWorkshop: "桌遊工坊",
+    StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 服務", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市入境", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建", Memory: "記憶館", Group: "群聊", Voice: "語音", Gallery: "心象美術館", Debate: "辯論社", Library: "角色庫", Tycoon: "餘溫大富翁", Embroidery: "刺繡物語", GameCreator: "遊戲工坊", Watch: "一起看", Buddy: "遊戲搭子", CharPhone: "角色手機", Store: "餘溫商城", Paint: "畫室", Feedback: "錯誤回報與建議", RoundTable: "圓桌會議", Werewolf: "狼人殺", Ledger: "歲序簿", PhoneAgent: "TA 與手機", Space: "3D 房間", BoardClub: "桌遊俱樂部", BoardWorkshop: "桌遊工坊",
     Abyss: "開場", L2D: "形象",
   };
   PLAIN.add("Device").add("Shortcuts"); NAMES.Device = "這台手機"; NAMES.Shortcuts = "捷徑與收件匣";   // App 線：設定裡的「這台手機」（os/Device.html）與「捷徑與收件匣」（os/Shortcuts.html）
@@ -80,6 +80,7 @@
     splash = document.createElement("div");
     splash.id = "wos-splash";
     splash.setAttribute("aria-hidden", "true");
+    splash.setAttribute("data-boot", html.getAttribute("data-boot") || "");   // 載入畫面的字（index.html 開頭依語言寫好；樣式在 index.html 的 wos-boot-css）
     splash.innerHTML = "<i></i>";
     // 平板（這次不播開場）：遮罩直接鋪背景的靜態圖，遮罩淡掉時底下就是同一張圖，之後只有一次淡入場景，不會先黑一下
     try { if (geom().tablet && !introDue()) splash.style.background = 'url("' + OS_BASE + "dream-wall/" + dreamTheme() + (innerWidth > innerHeight ? "-tab-l" : "-tab") + '.webp") center / cover no-repeat, var(--wos-boot-bg, #010208)'; } catch { /* 略過 */ }
@@ -327,7 +328,7 @@
     try { v = localStorage.getItem(LIVE_KEY); low = localStorage.getItem("warmth.lowpower") === "1"; auto = localStorage.getItem(LIVE_AUTO); } catch { /* 略過 */ }
     if (v === "off" || low) return false;
     if (v === "on") return true;
-    if (auto === "off") return false;
+    if (auto === "off" || liteDevice()) return false;   // 量過畫不動，或低階裝置／省流量：不自動載（自己打開就照自己的）
     return !reduced() || introSettings().reduce === false;
   }
   function liveForced() { try { return localStorage.getItem(LIVE_KEY) === "on"; } catch { return false; } }
@@ -338,10 +339,21 @@
   const INTRO_AUTO = "warmth.intro.auto";   // 這台裝置播不動開場時自動記下 "off"（watchOpening）；自己在設定裡再選一次開場長度（setIntro）就清掉
   const INTRO_MISS = "warmth.intro.miss";   // 開場頁連續幾次沒載出來
   function introAutoOff() { try { return localStorage.getItem(INTRO_AUTO) === "off"; } catch { return false; } }
+  const INTRO_PICK = "warmth.intro.pick";   // 自己在設定裡選過開場長度（setIntro）：之後不看裝置條件，照自己選的
+  // 這台裝置多半播不動、或不該花流量載 3D 開場（約 2 MB，另有音樂）：記憶體 4 GB 以下、開了省流量、或網路是 2G／3G
+  function liteDevice() {
+    try {
+      const n = navigator, c = n.connection || n.mozConnection || n.webkitConnection;
+      if (typeof n.deviceMemory === "number" && n.deviceMemory <= 4) return true;
+      if (c && (c.saveData || /(^|-)(2g|3g)$/.test(c.effectiveType || ""))) return true;
+    } catch { /* 略過 */ }
+    return false;
+  }
+  function introLite() { try { return !localStorage.getItem(INTRO_PICK) && liteDevice(); } catch { return false; } }
   function introDue() {   // 這個分頁還沒播過開場（或剛從登入頁銜接過來）
     try {
       const ss = sessionStorage;
-      if (introAutoOff()) return false;
+      if (introAutoOff() || introLite()) return false;
       if (ss.getItem("warmth.intro.handoff")) return true;
       if (ss.getItem("warmth.intro.session")) return false;
       return introSettings().intro !== "off";
@@ -709,6 +721,7 @@
     Paint: { a: "#FFD9C2", b: "#3A2A55", d: "M19.5 4.5c-2.6.4-6.3 3.4-9 7.2l2.3 2.3c3.8-2.7 6.8-6.4 6.7-9.5zM10.2 12.3c-1.8 0-3.3 1.4-3.4 3.2-.1 1.6-1 2.6-2.3 3 2.4 1.4 5.7 1 6.9-1.3.6-1.2.4-2.6-.3-3.6z" },
     Store: { a: "#F3E5C3", b: "#2A2440", d: "M5.5 8.5h13l-1 11.5h-11zM9 8.5V7a3 3 0 0 1 6 0v1.5M12 12.2l.8 1.7 1.8.3-1.3 1.2.3 1.8-1.6-.9-1.6.9.3-1.8-1.3-1.2 1.8-.3z" },
     Buddy: { a: "#C9BCFF", b: "#1B2550", d: "M7 9.5h10a3.5 3.5 0 0 1 3.4 4.3l-.7 2.9a2 2 0 0 1-3.4.9L15 16H9l-1.3 1.6a2 2 0 0 1-3.4-.9l-.7-2.9A3.5 3.5 0 0 1 7 9.5zM8.5 11.8v2.4M7.3 13h2.4M15.5 12.6h.01M12 7.4c-.8-1.5-2.8-1-2.8 0 0 .8 1.3 1.4 2.8 2.1 1.5-.7 2.8-1.3 2.8-2.1 0-1-2-1.5-2.8 0z" },
+    CharPhone: { a: "#FFC9E0", b: "#2B1F45", d: "M8 3.5h8a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM10.4 5.9h3.2M12 15.4c-2.3-1.5-3.2-2.6-3.2-3.9a1.7 1.7 0 0 1 3.2-.8 1.7 1.7 0 0 1 3.2.8c0 1.3-.9 2.4-3.2 3.9z" },
     BoardWorkshop: { a: "#D9C79C", b: "#23302B", d: "M12 3.4l7.5 4.3v8.6L12 20.6l-7.5-4.3V7.7zM9.2 15.4l.8-2.6 4.6-4.6 1.8 1.8-4.6 4.6z" },
     Pet: { a: "#FFC7DE", b: "#9C7BEA", d: "M8 9.5a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zM16 9.5a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zM5 13.5a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zM19 13.5a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zM12 12c3 0 5 3.4 5 5.4S15 20 12 20s-5-.6-5-2.6S9 12 12 12z" },
   };
@@ -1253,7 +1266,7 @@
       // 這個分頁第一次打開：開場在最上面播（手機主畫面先藏著），平板之後留著當背景
       const due = introDue();
       if (due) h.el.classList.add("wos-held");
-      else if (introAutoOff()) { try { sessionStorage.setItem("warmth.intro.session", "1"); sessionStorage.removeItem("warmth.intro.handoff"); } catch { /* 略過 */ } }   // 之後才載的桌布場景不要自己播起開場
+      else if (introAutoOff() || introLite()) { try { sessionStorage.setItem("warmth.intro.session", "1"); sessionStorage.removeItem("warmth.intro.handoff"); } catch { /* 略過 */ } }   // 之後才載的桌布場景不要自己播起開場
       wins.push(h);
       layer.appendChild(h.el);
       if (due) makeDream(true);
@@ -1733,7 +1746,7 @@
     /** 開場長度："full"｜"short"｜"off" */
     setIntro(mode) {
       if (!["full", "short", "off"].includes(mode)) return;
-      try { const st = introSettings(); st.intro = mode; st.v = 2; localStorage.setItem(INTRO_KEY, JSON.stringify(st)); localStorage.removeItem(INTRO_AUTO); localStorage.removeItem(INTRO_MISS); } catch { /* 略過 */ }
+      try { const st = introSettings(); st.intro = mode; st.v = 2; localStorage.setItem(INTRO_KEY, JSON.stringify(st)); localStorage.removeItem(INTRO_AUTO); localStorage.removeItem(INTRO_MISS); localStorage.setItem(INTRO_PICK, "1"); } catch { /* 略過 */ }
     },
     /** 舊版的「換主畫面」：現在主畫面一律是手機，給主題名稱就換開場主題 */
     setHome(name) {
