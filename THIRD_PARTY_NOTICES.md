@@ -108,3 +108,39 @@ THE SOFTWARE.
 
 `yw-hans.js` 內的繁體→簡體單字對照表，由 OpenCC 的字典（經 opencc-js 1.4.2 產生）整理而來。
 OpenCC：Copyright (c) BYVoid 等，Apache License 2.0（https://github.com/BYVoid/OpenCC）；opencc-js：MIT License。
+
+---
+
+# 真的放進專案裡的第三方程式（runtime dependency）
+
+以下不是「只研究過」，是**打包在 `/vendor/live2d/` 裡、使用者打開形象頁時會下載執行**的檔案。加入日期：2026-12-03。
+
+## Live2D Cubism Core（`vendor/live2d/live2dcubismcore.min.js`）
+
+- 來源：npm `@hazart-pkg/live2d-core@1.0.1`（Cubism Core v5，檔案內的版本字串是 `05.00.0000`）。
+- 檔案開頭保留原始標頭：`Live2D Cubism Core (C) 2019 Live2D Inc. All rights reserved.`
+- 授權：**Live2D Proprietary Software License Agreement**（不是開源授權）。這個檔案是協議裡的 "Redistributable Code"，
+  可以隨應用程式一起散布，但散布者仍受該協議約束。全文：<https://www.live2d.com/eula/live2d-proprietary-software-license-agreement_en.html>
+- **⚠️ 商用要注意**：Live2D 對「上一個會計年度營業額超過門檻」的法人另外要求簽 Publication License（條件與門檻以 Live2D 官網當期公告為準）。
+  餘溫有金流，之後營運規模變大時請先去 <https://www.live2d.com/en/sdk/license/> 確認這一條，必要時向 Live2D 申請授權。
+  授權全文副本：`vendor/live2d/LICENSE.live2d-cubism-core.md`。
+- 為什麼用 v5 而不是 v4：使用者提供的模型是 moc3 version 5，Core 4.2 會直接拒絕載入（`The Core unsupport later than moc3 ver:[4]`）。
+
+## pixi.js 7.4.3（`vendor/live2d/pixi.min.js`）
+
+- 來源：npm `pixi.js@7.4.3` 的 `dist/pixi.min.js`（瀏覽器 UMD 版）。授權 MIT，Copyright (c) 2013-2023 Mathew Groves, Chad Engler。
+
+## pixi-live2d-display（`vendor/live2d/cubism4.min.js`）
+
+- 來源：npm `pixi-live2d-display-lipsyncpatch@0.5.0-ls-8` 的 `dist/cubism4.min.js`（`guansss/pixi-live2d-display` 的維護分支）。
+- 授權：MIT，Copyright (c) 2020 Guan。授權全文副本：`vendor/live2d/LICENSE.pixi-live2d-display`。
+- 為什麼不用上游 0.4.0：0.4.0 內建的 Cubism Framework 沒有高精度遮罩，遇到遮罩數量多的模型會丟
+  `not supported mask count`，整個模型畫不出來。這個分支有 `renderer.useHighPrecisionMask()`。
+
+## 角色模型素材（`assets/live2d/midori/`）
+
+- 由使用者提供（原始壓縮檔內的模型名稱是「阿落」，在餘溫裡作為角色「齋田綠」的形象使用）。
+- 這裡只做了格式整理：檔名改成 ASCII、材質由 4096² PNG 轉成 2048² WebP（26 MB → 2.3 MB）、
+  把原本沒有登記的表情與動作寫進 `model3.json`。moc3、physics3、cdi3 原封不動。
+- **模型本身的著作權屬於原作者，不在本專案的授權範圍內。**上架或公開發布前，請先確認手上有這個模型的使用授權
+  （VTuber 模型的商用授權通常要另外向繪師／建模師取得）。

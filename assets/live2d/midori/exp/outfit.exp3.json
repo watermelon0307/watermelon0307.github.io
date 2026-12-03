@@ -1,0 +1,45 @@
+{
+    "Type": "Live2D Expression",
+    "Parameters": [
+        {
+            "Id": "Paramcloth2",
+            "Value": 1.0,
+            "Blend": "Add"
+        },
+        {
+            "Id": "Paramcloth8",
+            "Value": 0.0,
+            "Blend": "Add"
+        },
+        {
+            "Id": "Paramcloth4",
+            "Value": 1.0,
+            "Blend": "Add"
+        },
+        {
+            "Id": "Paramcloth5",
+            "Value": 1.0,
+            "Blend": "Add"
+        },
+        {
+            "Id": "Paramcloth6",
+            "Value": 1.0,
+            "Blend": "Add"
+        },
+        {
+            "Id": "Paramcloth7",
+            "Value": 1.0,
+            "Blend": "Add"
+        },
+        {
+            "Id": "Paramcloth9",
+            "Value": 1.0,
+            "Blend": "Add"
+        },
+        {
+            "Id": "Paramcloth10",
+            "Value": 0.0,
+            "Blend": "Add"
+        }
+    ]
+}

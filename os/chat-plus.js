@@ -310,6 +310,10 @@
           }
           v.chips = [{ __sing: true, name: '🎤 請 TA 唱歌', run: function () { singFor(who); }, bg: hl.bg, ring: hl.ring, ink: hl.ink },
             { __watch: true, name: '🎬 一起看影片', run: function () { try { sessionStorage.setItem('warmth.watch.char', chS.id); } catch (er) { /* 略過 */ } W.go('Watch.html'); }, bg: hl.bg, ring: hl.ring, ink: hl.ink }].concat(v.chips);
+          // 這位角色有 Live2D 形象才給這顆鈕
+          if (chS.data && chS.data.stage && chS.data.stage.model && !v.chips.some(function (c) { return c && c.__stage; })) {
+            v.chips = [{ __stage: true, name: '✨ 看 TA 的形象', run: function () { try { sessionStorage.setItem('warmth.stage.char', chS.id); } catch (er) { /* 略過 */ } W.go('Stage.html'); }, bg: hl.bg, ring: hl.ring, ink: hl.ink }].concat(v.chips);
+          }
         }
       } catch (e) { console.warn('[chat-plus]', e); }
       return v;

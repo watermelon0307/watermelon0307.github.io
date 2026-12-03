@@ -1,0 +1,15 @@
+{
+    "Type": "Live2D Expression",
+    "Parameters": [
+        {
+            "Id": "Paramarmdisappear",
+            "Value": 1.0,
+            "Blend": "Add"
+        },
+        {
+            "Id": "Paramknife2",
+            "Value": 1.0,
+            "Blend": "Add"
+        }
+    ]
+}

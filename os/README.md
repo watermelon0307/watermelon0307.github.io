@@ -144,11 +144,21 @@
   `claude-shim.js`：在 WARMTH OS 裡打開時，把頁面原本呼叫的 `window.claude.use('sample').json()` 接到 `/api/ai/design`（沒設定 AI 時不提供，遊戲用自己的離線模板），
   `use('downloads').save()` 改成瀏覽器下載。各自的存檔鍵：`tycoon-save`／`dice-prefs`、`embroidery-atelier-profile-v1`＋IndexedDB `embroidery-atelier`、`wgc_*`。
   Mochi Lab 的 `index.html` 需要同資料夾的 `app.js`（壓縮檔裡沒有），所以還沒接上。
+- **形象（Live2D）**：`Stage.html`＋`stage.js`／`stage.css`（畫面）、`live2d.js`（共用播放器 `window.WL2D`）、`vendor/live2d/`（Cubism Core v5＋pixi 7＋pixi-live2d-display；授權見 `../THIRD_PARTY_NOTICES.md`，**商用前請先看 Live2D 那一條**）。
+  入口：聊天室快捷鈕「✨ 看 TA 的形象」（只有角色 `data.stage.model` 存在才出現）；要看誰放在 `sessionStorage` 的 `warmth.stage.char`。
+  `WL2D.ready()` 才去載 vendor 的三個檔（約 820 KB），沒人看形象就完全不下載。`WL2D.mount(box, opts)` 回傳的把手有
+  `expression()`／`motion()`／`view()`／`overlay()`／`poke()`／`snapshot()`／`destroy()`；頁面切走或捲出畫面會自己停止繪製。
+  三個鏡頭（全身／半身／臉）是用 `profile.json` 的 `frame`（人在模型畫布上佔的方框）＋ `safe`（上下要留給標題列和面板的空間）算出來的，不是寫死的座標。
+  **換衣與「變小隻」不走表情管理員**（那邊一次只能有一個），改用 `overlay()` 每一幀蓋參數，所以換表情不會把衣服換回去；
+  拿掉時會把碰過的參數還原成模型的預設值。選過的衣服記在 `warmth.stage.fit.<角色 id>`。
+  **待機**：`profile.json` 的 `sleep.after` 秒沒人理他就播睡著的動作（模型自己會畫 Z z z），畫面暗下來並出現一句旁白；碰一下、按任何鈕就醒。
+  模型資料夾（`assets/live2d/<角色>/`）：`*.model3.json`、`*.moc3`、`*.physics3.json`、`*.cdi3.json`、`tex/`（2048² WebP）、
+  `exp/`、`motion/`、`poster.webp`（沒有 WebGL 時顯示的定裝照）、`profile.json`（中文表情分組、換衣、鏡頭、幾句台詞——這個檔是餘溫自己的格式，不是 Live2D 規格）。
 - `Watch.html`＋`watch.js`／`watch.css`：一起看。YouTube（嵌入播放器，用 postMessage 讀播放時間）、bilibili（嵌入，手動「播放中」計時）、直接的影片網址與手機裡的影片（`<video>`，可截圖給 TA 看）；
   其他網站用「外部播放」只負責聊。聊天走真的對話：後端新增動作 `watch_start`／`watch_tick`（播放中安靜一陣子讓 TA 自然開口，不新增使用者訊息）／`watch_end`。
   TA 的回覆會念出來（瀏覽器語音，依角色 `data.voice`），念的時候影片音量自動壓低。入口：聊天室快捷鈕「🎬 一起看影片」。
   其他畫面可以定義 `window.__wosViewingConv()` 告訴靈動島「我正在看這段聊天」，就不會再跳那段聊天的通知。
-- 內建角色 32 位（`index.html` 內的 official-characters 資料）：原本 6 位照舊自動加入；新增 24 位（現代都市 10、古風 7、幻想 4、科幻 3）標 `library: true`，
+- 內建角色 33 位（`index.html` 內的 official-characters 資料）：原本 6 位照舊自動加入；新增 25 位（現代都市 11、古風 7、幻想 4、科幻 3）標 `library: true`，
   只出現在角色庫，使用者按「認識 TA」才加入（`POST /api/officials/:id/add`）。角色之間 66 條關係在 `wosLibRel`，兩邊都加入後自動建立。
   第 31 位韓瑞俊（`official_hanseojun`，首爾的底片攝影師）是使用者自己給的人設，聲音用她給的 ElevenLabs Voice ID；也收在角色庫。之後要加角色：照 `official_dafeiyu` 那一筆的欄位寫一筆資料，併進 `index.html` 的 `ZdA`（base64 的 JSON 陣列）即可，角色庫的數量是算出來的。
   第 32 位大肥魚（`official_dafeiyu`）是使用者給的人設：DeepSeek 藍鯨標誌的**民間二創擬人，不是官方看板娘**（資料最上層 `fan: true`＋`fanNote`，角色庫卡片與檔案頁都會寫明；不使用 DeepSeek 的商標圖）。
@@ -161,7 +171,8 @@
   自創角色：建立時「你們的關係」選「家人／孩子」就會帶鎖（單向，建立後不能解開）；之後加戀愛向的新功能，請先看 `familyLock`。聊天室頂端好感度的等級名稱對鎖住的角色換成親情版（`adapters.js`）。
 - 角色資料另外四個新欄位（都過 `BS()` 白名單）：`virtualSelf`（清楚自己是虛擬角色：Layer 0 的「你是真實的人、不要說自己是 AI」換成「清楚自己是虛擬角色的數位生命」，也不因對方沒回而覺得被冷落）、
   `proactiveCallOff`（不主動來電）、`voiceSamples`（試音台詞，字串陣列；聲音頁的試聽用，沒有就用通用台詞）、`stage`（形象：`{ type: 'live2d', model, profile, poster }`，給形象頁、視覺小說、通話用）。
-  `/api/officials` 多回 `family`、`fan`、`note`、`voiceSamples`、`stage`（不含任何聲音代碼）。
+  `/api/officials` 多回 `family`、`fan`、`note`、`voiceSamples`、`stage`（不含任何聲音代碼）。`stage` 由 `Stage.html` 使用（見下面「形象」）。
+  第 33 位齋田綠（`official_saitamidori`）也是使用者給的人設，是目前唯一帶 Live2D 形象的角色；年齡依原設定的「實際年齡」記成 18。
   古風 7 位共用的世界規則：雲州的「傳字鏡」經玄月山靈泉裡的「泉中匣」中繼，和新霓市的手機互通（只能傳字、聲音、照片；朔月那晚收不到）。頭像在 `avatars/`。
 - `RoundTable.html`＋`roundtable*.js`／`roundtable.css`：圓桌會議（大廳、四步建立、會議室五種視圖、觀點地圖、WARMTH ARCHIVE 成果與封存、紀錄、收藏）。localStorage `warmth.roundtable.*`。
 - `Werewolf.html`＋`werewolf-engine.js`（規則引擎 `window.WWEngine`）／`werewolf-ai.js`（AI 玩家 `window.WWAI`，只拿得到自己該知道的資訊）／`werewolf.js`（介面）／`werewolf-sfx.js`／`werewolf.css`。

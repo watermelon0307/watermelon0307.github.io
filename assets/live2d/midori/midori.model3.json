@@ -1,0 +1,155 @@
+{
+	"Version": 3,
+	"FileReferences": {
+		"Moc": "midori.moc3",
+		"Textures": [
+			"tex/t00.webp",
+			"tex/t01.webp",
+			"tex/t02.webp",
+			"tex/t03.webp",
+			"tex/t04.webp"
+		],
+		"Physics": "midori.physics3.json",
+		"DisplayInfo": "midori.cdi3.json",
+		"Expressions": [
+			{
+				"Name": "angry",
+				"File": "exp/angry.exp3.json"
+			},
+			{
+				"Name": "blood",
+				"File": "exp/blood.exp3.json"
+			},
+			{
+				"Name": "blush",
+				"File": "exp/blush.exp3.json"
+			},
+			{
+				"Name": "catmouth",
+				"File": "exp/catmouth.exp3.json"
+			},
+			{
+				"Name": "corrupt",
+				"File": "exp/corrupt.exp3.json"
+			},
+			{
+				"Name": "cry",
+				"File": "exp/cry.exp3.json"
+			},
+			{
+				"Name": "darkface",
+				"File": "exp/darkface.exp3.json"
+			},
+			{
+				"Name": "daze",
+				"File": "exp/daze.exp3.json"
+			},
+			{
+				"Name": "drink",
+				"File": "exp/drink.exp3.json"
+			},
+			{
+				"Name": "gamepad",
+				"File": "exp/gamepad.exp3.json"
+			},
+			{
+				"Name": "handheart",
+				"File": "exp/handheart.exp3.json"
+			},
+			{
+				"Name": "hearteyes",
+				"File": "exp/hearteyes.exp3.json"
+			},
+			{
+				"Name": "heartpose",
+				"File": "exp/heartpose.exp3.json"
+			},
+			{
+				"Name": "knife",
+				"File": "exp/knife.exp3.json"
+			},
+			{
+				"Name": "outfit",
+				"File": "exp/outfit.exp3.json"
+			},
+			{
+				"Name": "sizeshift",
+				"File": "exp/sizeshift.exp3.json"
+			},
+			{
+				"Name": "spiral",
+				"File": "exp/spiral.exp3.json"
+			},
+			{
+				"Name": "teary",
+				"File": "exp/teary.exp3.json"
+			},
+			{
+				"Name": "tongue",
+				"File": "exp/tongue.exp3.json"
+			},
+			{
+				"Name": "tonguestud",
+				"File": "exp/tonguestud.exp3.json"
+			}
+		],
+		"Motions": {
+			"Idle": [
+				{
+					"File": "motion/idle.motion3.json",
+					"FadeInTime": 0.6,
+					"FadeOutTime": 0.6
+				}
+			],
+			"TapBody": [
+				{
+					"File": "motion/waveBoth.motion3.json",
+					"FadeInTime": 0.3,
+					"FadeOutTime": 0.4
+				}
+			],
+			"Wave": [
+				{
+					"File": "motion/waveL.motion3.json",
+					"FadeInTime": 0.3,
+					"FadeOutTime": 0.4
+				},
+				{
+					"File": "motion/waveR.motion3.json",
+					"FadeInTime": 0.3,
+					"FadeOutTime": 0.4
+				},
+				{
+					"File": "motion/waveBoth.motion3.json",
+					"FadeInTime": 0.3,
+					"FadeOutTime": 0.4
+				}
+			],
+			"Sleep": [
+				{
+					"File": "motion/sleep.motion3.json",
+					"FadeInTime": 0.8,
+					"FadeOutTime": 0.8
+				}
+			]
+		}
+	},
+	"Groups": [
+		{
+			"Target": "Parameter",
+			"Name": "EyeBlink",
+			"Ids": [
+				"ParamEyeROpen",
+				"ParamEyeLOpen"
+			]
+		},
+		{
+			"Target": "Parameter",
+			"Name": "LipSync",
+			"Ids": [
+				"ParamMouthOpenY"
+			]
+		}
+	],
+	"HitAreas": []
+}
