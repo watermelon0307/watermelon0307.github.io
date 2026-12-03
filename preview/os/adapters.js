@@ -349,7 +349,7 @@
     }
     function status() {
       if (!getAuth()) { me = null; render(); return; }
-      ready.then(function () { return call('/api/status'); }).then(function (st) { me = st && st.loggedIn ? st : null; render(); }).catch(function () { render(); });
+      ready.then(function () { return call('/api/status'); }).then(function (st) { me = st && st.loggedIn ? st : null; render(); if (me && inst && view === 'daily' && !nres.length) setView('daily'); }).catch(function () { render(); });
     }
     function stopQr() { clearTimeout(qrT); qrT = 0; qrKey = ''; qrS = ''; }
     function startQr() {
@@ -390,15 +390,24 @@
         (qrKey ? '<div class="qr">' + (lastImg ? '<img alt="網易雲登入二維碼" src="' + lastImg + '">' : '') + '<p class="qst" role="status">' + esc(msg) + '</p>' +
           '<p class="qh">二維碼就在這支手機上？長按圖片「儲存到照片」或截圖，再到網易雲 App 的「掃一掃」→ 右上角「相簿」選它。</p></div>'
           : msg ? '<p class="qst" role="status">' + esc(msg) + '</p>' : '') +
-        (me && inst ? '<form class="ns2" role="search"><input type="search" enterkeyhint="search" placeholder="搜網易雲的歌，點了就播、也能一起聽" value="' + esc(nq) + '" aria-label="搜網易雲的歌"><button class="p" type="submit">搜尋</button></form>' +
+        (me && inst ? '<div class="ntab" role="tablist">' + [['daily', '每日推薦'], ['lists', '我的歌單'], ['search', '搜尋']].map(function (t) { var on = view === t[0] || (t[0] === 'lists' && view === 'pl'); return '<button type="button" role="tab" aria-selected="' + on + '" class="' + (on ? 'on' : '') + '" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+          (view === 'search' ? '<form class="ns2" role="search"><input type="search" enterkeyhint="search" placeholder="搜網易雲的歌，點了就播、也能一起聽" value="' + esc(nq) + '" aria-label="搜網易雲的歌"><button class="p" type="submit">搜尋</button></form>' : '') +
+          (view === 'pl' ? '<div class="nph"><button type="button" data-v="lists">‹ 歌單</button><b>' + esc(plTitle) + '</b><small>' + (plTotal ? plTotal + ' 首' : '') + '</small></div>' : '') +
+          (view === 'lists' && lists.length ? '<div class="nl">' + lists.map(function (l, i) {
+            return '<button type="button" class="ni npl" data-p="' + i + '">' + (l.cover ? '<img alt="" loading="lazy" src="' + esc(l.cover + '?param=96y96') + '">' : '<span class="nc0"></span>') + '<span><b>' + esc(l.liked ? '我喜歡的音樂' : l.name) + '</b><small>' + esc((l.count || 0) + ' 首' + (l.mine ? '' : ' · 收藏的歌單')) + '</small></span></button>';
+          }).join('') + '</div>' : '') +
           (nmsg ? '<p class="qst">' + esc(nmsg) + '</p>' : '') +
-          (nres.length ? '<div class="nl">' + nres.map(function (r, i) {
+          (nres.length && view !== 'lists' ? '<div class="nl">' + nres.map(function (r, i) {
             var on = nowId() === -r.id;
             return '<button type="button" class="ni' + (on ? ' on' : '') + (r.noCopyright ? ' nc' : '') + '" data-i="' + i + '"><b>' + esc(r.name) + '</b><small>' + esc((r.artists || []).join(' / ')) + (r.album ? ' · ' + esc(r.album) : '') + (r.noCopyright ? ' · 暫時無法播放' : '') + '</small></button>';
           }).join('') + '</div>' : '') : '') +
         '<div class="r">' + btns + '</div>';
     }
     card.addEventListener('click', function (e) {
+      var tv = e.target.closest('[data-v]');
+      if (tv) { setView(tv.getAttribute('data-v')); return; }
+      var pp = e.target.closest('.npl[data-p]');
+      if (pp) { openList(lists[+pp.getAttribute('data-p')]); return; }
       var it = e.target.closest('.ni[data-i]');
       if (it) { playNcm(+it.getAttribute('data-i')); return; }
       var b = e.target.closest('button[data-n]');
@@ -421,6 +430,21 @@
 
     // ---------- 網易雲的歌放進這個播放器：真的聲音、歌詞、封面，也能開「一起聽」 ----------
     // 網易雲的歌用負數 id 加進 inst.SONGS，播放、佇列、一起聽房間都照原本的流程；背後的 <audio> 讓進度跟真的聲音同步
+    var view = 'daily', lists = [], plTitle = '', plTotal = 0, viewSeq = 0;
+    function setView(v) {
+      view = v; nmsg = ''; var my = ++viewSeq;
+      if (v === 'search') { nres = []; render(); return; }
+      if (v === 'daily') { nres = []; nmsg = '載入每日推薦…'; render();
+        call('/api/daily').then(function (d) { if (my !== viewSeq) return; nres = d.songs || []; nmsg = nres.length ? '' : '今天沒有推薦'; render(); }).catch(function (er) { if (my !== viewSeq) return; nmsg = er.message; render(); }); return; }
+      if (v === 'lists') { nres = []; nmsg = lists.length ? '' : '載入歌單…'; render();
+        call('/api/playlists').then(function (d) { if (my !== viewSeq) return; lists = d.lists || []; nmsg = lists.length ? '' : '還沒有歌單'; render(); }).catch(function (er) { if (my !== viewSeq) return; nmsg = er.message; render(); }); }
+    }
+    function openList(l) {
+      if (!l) return;
+      view = 'pl'; plTitle = l.liked ? '我喜歡的音樂' : l.name; plTotal = l.count || 0; nres = []; nmsg = '載入歌單裡的歌…'; var my = ++viewSeq; render();
+      call('/api/playlist', { id: l.id, limit: 200 }).then(function (d) { if (my !== viewSeq) return; nres = d.songs || []; plTotal = d.total || plTotal; nmsg = nres.length ? (d.total > nres.length ? '先列出前 ' + nres.length + ' 首' : '') : '這個歌單是空的'; render(); })
+        .catch(function (er) { if (my !== viewSeq) return; nmsg = er.message; render(); });
+    }
     var nq = '', nres = [], nmsg = '', AU = new Audio(), auFor = 0, loadingFor = 0, expPos = null;
     // 給 music-3d.js（立體專輯、動態歌詞）：雲端呼叫、真正在播的 <audio>、它目前載的是哪一首
     if (inst) inst._ncm = { call: call, au: AU, src: function () { return auFor; } };
@@ -525,7 +549,10 @@
       };
       window.addEventListener('pagehide', function () { try { AU.pause(); } catch (e) { /* 略過 */ } });
     }
-    css.textContent += '.wos-ncm .ns2{display:flex;gap:8px}.wos-ncm .ns2 input{flex:1;min-width:0;height:38px;padding:0 14px;border:0;border-radius:19px;font:inherit;font-size:14px;color:#EAF1FF;background:rgba(0,0,0,.28);box-shadow:inset 0 0 0 1px rgba(200,215,255,.16)}' +
+    css.textContent += '.wos-ncm .ntab{display:flex;gap:6px}.wos-ncm .ntab button{flex:1;height:34px;padding:0 8px;font-size:13px}.wos-ncm .ntab button.on{color:#0B0A24;background:linear-gradient(110deg,#8FB8FF,#B49CFF 55%,#FF9FCF)}' +
+      '.wos-ncm .nph{display:flex;align-items:center;gap:10px}.wos-ncm .nph button{flex:none;height:30px;padding:0 12px;font-size:12.5px}.wos-ncm .nph b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wos-ncm .nph small{margin:0}' +
+      '.wos-ncm .npl{display:flex;align-items:center;gap:10px}.wos-ncm .npl img,.wos-ncm .npl .nc0{width:42px;height:42px;flex:none;border-radius:10px;object-fit:cover;background:linear-gradient(150deg,#3B4A86,#8C6FD8)}.wos-ncm .npl>span{min-width:0;flex:1}' +
+      '.wos-ncm .ns2{display:flex;gap:8px}.wos-ncm .ns2 input{flex:1;min-width:0;height:38px;padding:0 14px;border:0;border-radius:19px;font:inherit;font-size:14px;color:#EAF1FF;background:rgba(0,0,0,.28);box-shadow:inset 0 0 0 1px rgba(200,215,255,.16)}' +
       '.wos-ncm .nl{display:flex;flex-direction:column;gap:6px;max-height:340px;overflow:auto;-webkit-overflow-scrolling:touch}' +
       '.wos-ncm .ni{display:block;width:100%;height:auto;min-height:48px;padding:8px 12px;text-align:left;border-radius:14px;background:rgba(255,255,255,.06)}' +
       '.wos-ncm .ni b{font-size:14px}.wos-ncm .ni small{margin-top:2px}.wos-ncm .ni.on{box-shadow:inset 0 0 0 1.5px #B49CFF;background:rgba(180,156,255,.14)}.wos-ncm .ni.nc{opacity:.5}';

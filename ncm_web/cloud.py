@@ -286,6 +286,66 @@ def _cookie(body):
     return {"ok": True, "status": st, "auth": seal("auth", _jar_text(jar))}
 
 
+# ── 登入後才有：每日推薦、我的歌單（含「我喜歡的音樂」）、歌單裡的歌 ──
+def _need_login():
+    if not getattr(_tl, "jar", None):
+        return {"error": "請先掃碼登入網易雲", "needLogin": True}
+    return None
+
+
+def _daily(q):
+    bad = _need_login()
+    if bad:
+        return bad
+    r = S.ncm_post("/weapi/v3/discovery/recommend/songs", {})
+    if r.get("code") != 200:
+        return {"error": "取不到每日推薦（code=%s）" % r.get("code")}
+    raw = (r.get("data") or {}).get("dailySongs") or []
+    return {"songs": [S._map_song(x) for x in raw]}
+
+
+def _playlists(q):
+    bad = _need_login()
+    if bad:
+        return bad
+    st = S.api_status({})
+    uid = st.get("userId")
+    if not uid:
+        return {"error": "登入過期了，請重新掃碼", "needLogin": True}
+    r = S.ncm_post("/weapi/user/playlist", {"uid": uid, "limit": 100, "offset": 0, "includeVideo": True})
+    out = []
+    for x in r.get("playlist") or []:
+        out.append({
+            "id": x.get("id"), "name": x.get("name", ""), "cover": S._https(x.get("coverImgUrl") or ""),
+            "count": x.get("trackCount", 0), "liked": x.get("specialType") == 5,
+            "mine": (x.get("creator") or {}).get("userId") == uid,
+        })
+    return {"lists": out}
+
+
+def _playlist(q):
+    bad = _need_login()
+    if bad:
+        return bad
+    pid = str(q.get("id", "")).strip()
+    if not pid.isdigit() or len(pid) > 20:
+        return {"error": "歌單 id 不正確"}
+    offset = max(0, int(q.get("offset", 0) or 0))
+    limit = max(1, min(int(q.get("limit", 200) or 200), 300))
+    r = S.ncm_post("/weapi/v6/playlist/detail", {"id": int(pid), "n": 100000, "s": 8})
+    pl = r.get("playlist") or {}
+    if r.get("code") != 200 or not pl:
+        return {"error": "打不開這個歌單（code=%s）" % r.get("code")}
+    ids = [t.get("id") for t in pl.get("trackIds") or [] if t.get("id")]
+    page = ids[offset:offset + limit]
+    songs = []
+    for i in range(0, len(page), 200):
+        part = page[i:i + 200]
+        det = S._song_details(part)
+        songs += [S._map_song(*det[x]) for x in part if x in det]
+    return {"name": pl.get("name", ""), "total": len(ids), "offset": offset, "songs": songs}
+
+
 ROUTES = {
     "/api/health": lambda q: {"ok": True, "public": True, "rev": REV},
     "/api/status": _status,
@@ -295,9 +355,12 @@ ROUTES = {
     "/api/playurl": _playurl,
     "/api/lyric": _lyric,
     "/api/pal": _pal,
+    "/api/daily": _daily,
+    "/api/playlists": _playlists,
+    "/api/playlist": _playlist,
 }
 # 伺服器版本：打開 /health 就知道 Render 上跑的是不是最新的（2026.12.03＝有掃碼登入、逐字歌詞、封面取色）
-REV = "2026.12.03b"
+REV = "2026.12.03c"
 OPEN_PATHS = ("/api/health", "/health", "/")   # 不用白名單來源也能看（平台的健康檢查、自己用瀏覽器確認）
 
 
