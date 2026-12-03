@@ -921,11 +921,25 @@ function mount(host, opts) {
     off.applyAxisAngle(UP, az);
     return { pos: look.clone().add(off), look, fov: p.fov };
   }
+  // 靠近某個人：前排（面向鏡頭那一側）從外面、正前方看；其他人從桌心那一側看過去（稍微偏向平常鏡頭的方向），
+  // 前排與鄰座的立牌都不會擋在中間，背景也會是大廳裡有光的那一面
+  function nearPose(s, dist, up, fov, at) {
+    const c = standeeTop(s, at == null ? 0.55 : at);
+    const out = s.out.clone().setY(0).normalize(), home = homeCam.clone().sub(c).setY(0).normalize();
+    const dir = out.dot(home) > 0.3 ? home.multiplyScalar(0.7).addScaledVector(out, 0.3).normalize() : out.negate().multiplyScalar(0.65).addScaledVector(home, 0.35).normalize();
+    return { pos: c.clone().addScaledVector(dir, dist).setY(c.y + up), look: c, fov };
+  }
+  function pairPose(a, b) {
+    const pts = [a, b].reduce((l, s) => l.concat([standeeTop(s, 1.2), s.base.clone().setY(LAY.top), chest(s)]), []);
+    const safe = safeRect();
+    const p = fit(pts, LAY.phi, 0, 38, { W: safe.W, H: safe.H, x0: safe.x0 + 40, x1: safe.x1 - 40, y0: safe.y0 + 50, y1: safe.y1 - 50 });
+    if (p.dist < 2.2) p.pos.copy(p.look).addScaledVector(p.pos.clone().sub(p.look).normalize(), 2.2);
+    return p;
+  }
   function focusPose(s) {
-    const c = standeeTop(s, 0.55), toward = homeCam.clone().sub(c).setY(0).normalize();
-    const pos = c.clone().addScaledVector(toward, 1.55).setY(c.y + 0.55);
-    const look = c.clone(); look.y -= 0.38;                         // 抽屜會蓋住下半個畫面：人放在上半部
-    return { pos, look, fov: 34 };
+    const p = nearPose(s, 1.75, 0.55, 36);
+    p.look = p.look.clone(); p.look.y -= 0.38;                      // 抽屜會蓋住下半個畫面：人放在上半部
+    return p;
   }
   function goCam(ms, how) {
     if (!poses.theater) return Promise.resolve(false);
@@ -1301,9 +1315,7 @@ function mount(host, opts) {
   }
   function closeUp(s, ms) {
     if (!s) return Promise.resolve(false);
-    const c = standeeTop(s, 0.5), dir = cam.position.clone().sub(c).setY(0).normalize();
-    const pos = c.clone().addScaledVector(dir, 2.1).setY(c.y + 0.9);
-    return goCam(ms, { pos, look: c, fov: 34 });
+    return goCam(ms, nearPose(s, 2.45, 0.62, 40, 0.8));
   }
   const back = (ms) => goCam(ms);
 
@@ -1358,6 +1370,8 @@ function mount(host, opts) {
     const s = seatOf(e.target); if (!s) return;
     const rate = o.rate;
     const votes = e.votes || {};
+    const cu = o.close && !reduced();
+    if (cu) await closeUp(s, 650 * rate);
     let k2 = 0;
     Object.keys(votes).forEach((w) => {
       const a = seatOf(w), t = seatOf(votes[w]); if (!a || !t) return;
@@ -1365,35 +1379,46 @@ function mount(host, opts) {
       addToken('wolf', chest(a), stackSpot(t.id, h * 0.015), { ms: 640 * rate, delay: k2 * 160 * rate, arc: 0.45 }); k2++;
     });
     await sleep((640 + k2 * 160) * rate);
-    const cu = o.close && !reduced();
-    if (cu) await closeUp(s, 600 * rate);
     const top = standeeTop(s, 0.6).addScaledVector(s.out, -0.06);
-    const cl = sprite(clawTex(), col('#ff5a6e'), 0.62 * LAY.ss, top);
+    const cl = sprite(clawTex(), col('#ff6a7c'), 0.8 * LAY.ss, top), au = sprite(dotTex(), col('#c8102e'), 1.25 * LAY.ss, top.clone().addScaledVector(s.out, 0.04));
     seatFlash(s, C.red, 1);
-    fxLightFlash(chest(s), C.red, 7, 900 * rate);
-    await fxRun(1100 * rate, (k) => { cl.material.opacity = Math.min(1, k * 5) * (1 - Math.max(0, k - 0.55) / 0.45); cl.scale.setScalar(0.62 * LAY.ss * (0.7 + 0.3 * Math.min(1, k * 4))); }, () => killObj(cl));
+    fxLightFlash(chest(s), C.red, 11, 1300 * rate);
+    await fxRun(1300 * rate, (k) => {
+      const v = Math.min(1, k * 5) * (1 - Math.max(0, k - 0.6) / 0.4);
+      cl.material.opacity = v; cl.scale.setScalar(0.8 * LAY.ss * (0.7 + 0.3 * Math.min(1, k * 4))); au.material.opacity = v * 0.55;
+    }, () => { killObj(cl); killObj(au); });
     if (cu) back(700 * rate);
   }
   async function fxShoot(e, o) {
     const a = seatOf(e.actor), s = seatOf(e.target), rate = o.rate;
     const wk = e.role === 'wolfking', c = wk ? C.red : C.goldHi;
-    if (a && e.role) revealCard(a.id, e.role, { ms: 600 * rate });
+    const cu = !reduced() && a && s;
+    if (cu) await goCam(800 * rate, pairPose(a, s));
+    if (a && e.role) await revealCard(a.id, e.role, { ms: 650 * rate, raise: 0.7 });
     if (!a || !s) return;
+    seatFlash(a, c, 0.8);
+    await sleep(250 * rate);
     const p0 = chest(a), p1 = chest(s);
-    const fl = sprite(rayTex(), c, 0.7, p0);
-    fxLightFlash(p0, c, 14, 700 * rate);
-    if (!reduced()) rig.shake(0.03, 380);
-    beam(p0, p1, c, 650 * rate, 0.016);
+    const fl = sprite(rayTex(), c, 0.9, p0);
+    fxLightFlash(p0, c, 16, 900 * rate);
+    if (!reduced()) rig.shake(0.035, 420);
+    beam(p0, p1, c, 900 * rate, 0.028);
     seatFlash(s, wk ? C.red : C.goldHi, 1);
-    await fxRun(700 * rate, (k) => { fl.material.opacity = Math.pow(1 - k, 1.5); fl.scale.setScalar(0.4 + k * 0.6); }, () => killObj(fl));
+    await fxRun(900 * rate, (k) => { fl.material.opacity = Math.pow(1 - k, 1.5); fl.scale.setScalar(0.5 + k * 0.7); }, () => killObj(fl));
+    await sleep(500 * rate);
+    if (cu) back(900 * rate);
   }
   async function fxIdiot(e, o) {
     const s = seatOf(e.actor); if (!s) return;
-    revealCard(s.id, 'idiot', { ms: 700 * o.rate });
+    const cu = !reduced();
+    if (cu) await closeUp(s, 700 * o.rate);
+    const flip = revealCard(s.id, 'idiot', { ms: 800 * o.rate, raise: 0.85 });
     const p = s.card.clone().setY(LAY.top + 0.2);
     const r = sprite(rayTex(), C.goldHi, 0.9, p);
     seatFlash(s, C.goldHi, 0.9);
-    await fxRun(1300 * o.rate, (k) => { r.material.opacity = Math.sin(k * PI) * 0.9; r.material.rotation = k * 0.8; r.scale.setScalar(0.5 + k * 0.6); }, () => killObj(r));
+    await fxRun(1500 * o.rate, (k) => { r.material.opacity = Math.sin(k * PI) * 0.9; r.material.rotation = k * 0.8; r.scale.setScalar(0.5 + k * 0.6); }, () => killObj(r));
+    await flip;
+    if (cu) back(800 * o.rate);
   }
 
   /* ───────── 同步（介面狀態）───────── */
