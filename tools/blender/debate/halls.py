@@ -232,8 +232,8 @@ def oak():
         L.apply_transform(o)
     static += clock
     # 背牆中段的深色鑲板（看板後面）
-    static.append(L.box('back_panel', (3.6, 0.05, 2.6), (0, YB - 0.03, 2.75), wood, bevel=0.02, segments=1))
-    static.append(L.box('back_panel_in', (3.3, 0.02, 2.3), (0, YB - 0.065, 2.75), wall))
+    static.append(L.box('back_panel', (4.3, 0.05, 2.9), (0, YB - 0.03, 2.95), wood, bevel=0.02, segments=1))
+    static.append(L.box('back_panel_in', (4.0, 0.02, 2.6), (0, YB - 0.065, 2.95), wall))
     # 單元：一格牆板（壁柱＋上下兩片凸板）、壁燈、吊燈
     pil = [L.box('pil', (0.26, 0.1, 3.9), (0, -0.05, 2.15), wood, bevel=0.01, segments=1),
            L.box('pil_cap', (0.36, 0.16, 0.14), (0, -0.08, 4.0), wood, bevel=0.015, segments=1),
@@ -301,6 +301,7 @@ def crimson():
     static.append(L.tube('rug_line', [(-5.6, -3.4, 0.006), (5.6, -3.4, 0.006), (5.6, 0.2, 0.006), (-5.6, 0.2, 0.006)], 0.01, sides=4, material=bronze, closed=True))
     D = 0.34                                    # 書架深度
     GZ = 4.62                                   # 二樓迴廊高度（在隊旗上緣之上）
+    GAP = 3.05                                  # 背牆中間不放書的半寬
     levels = [0.35 + 0.42 * i for i in range(10)] + [GZ + 0.2 + 0.42 * i for i in range(6)]
     levels = [z for z in levels if z < H - 0.5]
     # 書：每一層一長條（正面貼書背貼圖，網頁端 alphaTest 做出高低不一的書頂）
@@ -320,9 +321,9 @@ def crimson():
     rows = []
     for i, z in enumerate(levels):
         hh = 0.38
-        # 背牆：中間 |x|<2.1 是帷幕與徽章，不放書
+        # 背牆：中間 |x|<GAP 是帷幕、計時看板與徽章，不放書
         yb, yf, xl, xr = YB - D + 0.06, YF + D - 0.06, -XW + D - 0.06, XW - D + 0.06
-        for (a, b) in ((-XW + 0.05, -2.1), (2.1, XW - 0.05)):
+        for (a, b) in ((-XW + 0.05, -GAP), (GAP, XW - 0.05)):
             rows.append(book_row('bk_b%d_%d' % (i, a > 0), (a, yb), (b, yb), z + 0.02, hh))
         rows.append(book_row('bk_f%d' % i, (XW - 0.05, yf), (-XW + 0.05, yf), z + 0.02, hh))
         rows.append(book_row('bk_l%d' % i, (xl, YF + 0.05), (xl, YB - 0.05), z + 0.02, hh))
@@ -330,7 +331,7 @@ def crimson():
     static.append(L.join('books', rows))
     # 層板（一長條）
     for i, z in enumerate(levels + [levels[-1] + 0.42]):
-        for (a, b) in ((-XW, -2.1), (2.1, XW)):
+        for (a, b) in ((-XW, -GAP), (GAP, XW)):
             static.append(L.box('sh_b%d_%d' % (i, a > 0), (b - a, D, 0.03), ((a + b) / 2, YB - D / 2, z), wood))
         static.append(L.box('sh_f%d' % i, (2 * XW, D, 0.03), (0, YF + D / 2, z), wood))
         for sx in (-1, 1):
@@ -340,7 +341,7 @@ def crimson():
     sp = []
     x = -XW + 0.6
     while x < XW - 0.3:
-        if abs(x) > 2.1:
+        if abs(x) > GAP:
             sp.append((x, YB, 0, 0.0))
         sp.append((x, YF, 0, 180.0))
         x += 1.05
@@ -351,20 +352,20 @@ def crimson():
         y += 1.05
     L.inst(stile, sp)
     # 背牆中間：深色鑲板＋古銅徽章，兩側酒紅絲絨帷幕
-    static.append(L.box('bk_panel', (4.2, 0.06, H), (0, YB - 0.03, H / 2), wood))
+    static.append(L.box('bk_panel', (2 * GAP, 0.06, H), (0, YB - 0.03, H / 2), wood))
     medal = L.lathe('crest', [(0, 0), (0.5, 0), (0.55, 0.03), (0.5, 0.07), (0.36, 0.09), (0, 0.1)], 36, bronze)
     medal.rotation_euler = (math.radians(90), 0, 0)
     medal.location = (0, YB - 0.06, 5.5)
     L.apply_transform(medal)
     static.append(medal)
     for sx in (-1, 1):
-        d = L.wavy_sheet('drape%d' % sx, 1.5, GZ - 0.05, 22, 6, 0.07, 6.5, drape, origin=(sx * 1.55, YB - 0.22, GZ - 0.02), uv_full=False, taper=-0.18)
+        d = L.wavy_sheet('drape%d' % sx, 1.5, GZ - 0.05, 22, 6, 0.07, 6.5, drape, origin=(sx * 2.15, YB - 0.22, GZ - 0.02), uv_full=False, taper=-0.18)
         L.fix_normals(d)
         if d.data.polygons[len(d.data.polygons) // 2].normal.y > 0:
             L.fix_normals(d, inside=True)
         static.append(d)
-    static.append(L.box('valance', (4.4, 0.18, 0.42), (0, YB - 0.2, GZ + 0.12), drape, bevel=0.03, segments=2))
-    static.append(L.box('valance_line', (4.42, 0.02, 0.03), (0, YB - 0.3, GZ - 0.06), bronze))
+    static.append(L.box('valance', (5.4, 0.18, 0.42), (0, YB - 0.2, GZ + 0.12), drape, bevel=0.03, segments=2))
+    static.append(L.box('valance_line', (5.42, 0.02, 0.03), (0, YB - 0.3, GZ - 0.06), bronze))
     # 二樓迴廊：樓板＋黃銅欄杆（扶手一長條、欄杆柱是單元）
     GD = 0.62
     static.append(L.box('gal_b1', (XW - 2.2, GD, 0.16), (-(XW + 2.2) / 2, YB - D - GD / 2, GZ - 0.08), wood))

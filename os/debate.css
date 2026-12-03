@@ -670,6 +670,47 @@ h1.dc-hero, .dc-hero { padding-top: 16px; }
 .st-cap { position: absolute; z-index: 4; left: 14px; right: 14px; bottom: 8px; padding: 5px 12px; border-radius: 12px; background: rgba(12, 14, 19, .62); -webkit-backdrop-filter: blur(12px) saturate(1.2); backdrop-filter: blur(12px) saturate(1.2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), inset 0 0 0 1px var(--dc-border); font-family: var(--zhserif); font-size: 12.5px; line-height: 1.55; text-align: center; color: var(--dc-text); opacity: 0; transform: translateY(4px); transition: opacity var(--t) var(--ease), transform var(--t) var(--ease); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .st-cap.on { opacity: 1; transform: none; }
 .dc-nosubs .st-cap { display: none; }
+/* 立體議事廳（os/debate-3d.js）：畫布放在舞台裡；3D 第一幀畫好之前，2D 插畫照常顯示，之後淡出交棒 */
+.d3-host { position: absolute; inset: 0; z-index: 2; overflow: hidden; }
+.d3-host::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(140% 105% at 50% 40%, transparent 60%, rgba(4, 5, 8, .46)), linear-gradient(180deg, rgba(6, 8, 12, .28), transparent 16%, transparent 74%, rgba(8, 10, 14, .5)); }
+.stage.d3-on .st-bg, .stage.d3-on .st-cone, .stage.d3-on .st-fill, .stage.d3-on .st-light, .stage.d3-on .st-refl, .stage.d3-on .st-side { visibility: hidden; }
+.stage.d3-on .fig, .stage.d3-on .st-pod { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .55s var(--ease), visibility 0s linear .55s; }
+.stage.d3-on .fig *, .stage.d3-on .st-pod * { animation: none !important; }
+.stage.d3-on::before { display: none; }
+.d3-load { position: absolute; z-index: 5; left: 50%; top: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; height: 22px; padding: 0 10px; border-radius: 11px; font-size: 10px; letter-spacing: .14em; color: var(--dc-text2); background: rgba(12, 14, 19, .58); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); pointer-events: none; transition: opacity .4s var(--ease); }
+.d3-load > i { position: relative; width: 46px; height: 2px; border-radius: 1px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+.d3-load > i > i { position: absolute; inset: 0; background: var(--dc-accent); transform-origin: 0 50%; transform: scaleX(var(--p, 0)); transition: transform .3s var(--ease); }
+.stage.d3-on .d3-load { opacity: 0; }
+.d3-cam { position: absolute; z-index: 5; top: 10px; right: 10px; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 11px 0 8px; border-radius: 14px; font-size: 11px; letter-spacing: .06em; color: var(--dc-text); background: rgba(12, 14, 19, .5); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12), 0 6px 16px -8px rgba(0, 0, 0, .8); opacity: 0; pointer-events: none; transition: opacity .5s var(--ease) .3s, background var(--t) var(--ease); }
+.d3-cam .dc-i { width: 16px; height: 16px; color: var(--dc-accent); }
+.d3-cam:active { background: rgba(32, 36, 44, .7); }
+.stage.d3-on .d3-cam { opacity: 1; pointer-events: auto; }
+.d3-tag { position: absolute; z-index: 6; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; padding: 5px 11px 6px; border-radius: 10px; line-height: 1.3; white-space: nowrap; background: rgba(14, 17, 23, .84); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), inset 0 0 0 1px rgba(255, 255, 255, .06), 0 10px 24px -10px rgba(0, 0, 0, .9); pointer-events: none; opacity: 0; transition: opacity .28s var(--ease); }
+.d3-tag.on { opacity: 1; }
+.d3-tag b { font-size: 12.5px; font-weight: 600; color: var(--dc-text); }
+.d3-tag b em { font-style: normal; font-size: 10px; margin-left: 6px; padding: 0 5px; border-radius: 6px; color: #1A1D23; background: var(--dc-accent); }
+.d3-tag small { display: flex; align-items: center; font-size: 10.5px; color: var(--dc-text2); letter-spacing: .02em; }
+.d3-tag small .dc-mk { width: 6px; height: 6px; margin: 0 4px 0 0; }
+.d3-tag.aff { box-shadow: inset 0 0 0 1px rgba(165, 185, 212, .32), 0 10px 24px -10px rgba(0, 0, 0, .9); }
+.d3-tag.neg { box-shadow: inset 0 0 0 1px rgba(208, 166, 181, .32), 0 10px 24px -10px rgba(0, 0, 0, .9); }
+/* 評審席、裁決頁頁首的 3D 橫幅：還沒畫好時收起來，畫好才展開，不會跳出一塊黑 */
+.d3-band { position: relative; height: 0; margin: 0 -4px; border-radius: 18px; overflow: hidden; isolation: isolate; background: #0C0E13; box-shadow: inset 0 0 0 1px var(--dc-border); opacity: 0; transition: height .6s var(--ease), margin .6s var(--ease), opacity .6s var(--ease); }
+.d3-band.on { height: 206px; margin: 14px -4px 4px; opacity: 1; }
+.d3-band.vd-3d.on { height: 214px; margin: 8px -4px 14px; }
+.d3-band .d3-host::after { background: radial-gradient(140% 110% at 50% 45%, transparent 62%, rgba(4, 5, 8, .42)); }
+.d3-band canvas { touch-action: pan-y !important; }
+.d3-flow { list-style: none; margin: 0; padding: 4px 0 8px; }
+.d3-flow li > div, .d3-flow li > button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 6px; border-bottom: 1px solid var(--dc-border); text-align: left; color: inherit; background: none; font: inherit; }
+.d3-flow li > button:active { background: rgba(255, 255, 255, .04); }
+.d3-flow .mono { flex: none; width: 22px; font-size: 11px; color: var(--dc-muted); }
+.d3-flow .fl-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.d3-flow .fl-t b { display: flex; align-items: center; font-size: 14px; font-weight: 600; }
+.d3-flow .fl-t b .dc-mk { margin: 0 6px 0 0; }
+.d3-flow .fl-t small { font-size: 10.5px; letter-spacing: .06em; color: var(--dc-text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.d3-flow em { flex: none; font-style: normal; font-size: 11px; color: var(--dc-text2); }
+.d3-flow li.done { opacity: .5; }
+.d3-flow li.cur .fl-t b, .d3-flow li.cur em { color: var(--dc-accent); }
+.d3-flow li.cur > div, .d3-flow li.cur > button { box-shadow: inset 2px 0 0 var(--dc-accent); }
 /* 發言特寫 */
 .spk { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 14px 18px 6px; background: linear-gradient(180deg, #1E242D, #191E26); box-shadow: inset 0 1px 0 rgba(183, 165, 138, .22); }
 .spk::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: transparent; transition: background var(--t) var(--ease); }
