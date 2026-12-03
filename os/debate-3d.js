@@ -1080,10 +1080,12 @@ function mount(host, opts) {
     if (key === 'verdict') {
       const w = S.verdict && S.verdict.winner;
       if (!w || w === 'draw' || !S.revealed) return SH.verdictWide;
-      const s = w === 'aff' ? -1 : 1, age = calm ? 1 : clamp((t - shotStart) / 9, 0, 1);
-      const c = deskPt(w === 'aff' ? 142 : 38, 3.0, layoutK.stageZ + 1.25);
-      const pos = new T.Vector3(-s * 1.1, 2.75, 1.9).lerp(new T.Vector3(-s * 0.6, 2.45, 0.9), ease(age));
-      return { pos, look: c, fov: 40 };
+      // 先正面看計時看板上的「某方勝」，再慢慢轉向勝方的辯論席
+      const s = w === 'aff' ? -1 : 1, age = calm ? 1 : clamp((t - shotStart) / 11, 0, 1), k = ease(clamp((age - 0.2) / 0.8, 0, 1));
+      const c = deskPt(w === 'aff' ? 142 : 38, 3.0, layoutK.stageZ + 1.2);
+      const pos = new T.Vector3(0, 2.6, 3.6).lerp(new T.Vector3(-s * 0.9, 2.5, 1.2), k);
+      const look = new T.Vector3(0, 2.35, -5.5).lerp(c, k);
+      return { pos, look, fov: lerp(40, 38, k) };
     }
     const [kind, a, b] = key.split(':');
     const P = byKey(a);
@@ -1098,13 +1100,13 @@ function mount(host, opts) {
       const look = head.clone().add(new T.Vector3(0, -0.06, 0)).addScaledVector(side, toC * (host ? 0 : 0.12));
       return { pos, look, fov: host ? 34 : 33 };
     }
-    if (kind === 'ots') {                                               // 正反拍：從 b 身後偏觀眾那側、用長焦看 a；b 的鏡片只在畫面邊緣露一小角
+    if (kind === 'ots') {                                               // 正反拍：從 b 身後略高、偏觀眾那側，用長焦看 a（b 與隊友都在畫面下緣之外，畫面乾淨）
       const Bp = byKey(b); if (!Bp) return shotFor('spk:' + a, t);
       const dir = tmpV.copy(head).sub(Bp.head); dir.y = 0; const dist = dir.length(); dir.normalize();
       const side = new T.Vector3(dir.z, 0, -dir.x); if (side.z < 0) side.negate();
-      const back = 2.0, age = calm ? 0 : clamp((t - pushStart) / 16, 0, 1);
-      const pos = Bp.head.clone().addScaledVector(dir, -back + ease(age) * 0.5).addScaledVector(side, 0.5).add(new T.Vector3(0, 0.1, 0));
-      const fov = clamp(2 * Math.atan(0.9 / (dist + back)) / D2R, 14, 30);
+      const back = 2.0, age = calm ? 0 : clamp((t - pushStart) / 18, 0, 1);
+      const pos = Bp.head.clone().addScaledVector(dir, -back).addScaledVector(side, 0.5).add(new T.Vector3(0, 0.6, 0));
+      const fov = clamp(2 * Math.atan(0.95 / (dist + back)) / D2R, 14, 30) * (1 - 0.12 * ease(age));   // 慢慢收窄（長焦推近，前景不會變大）
       return { pos, look: head.clone().add(new T.Vector3(0, -0.1, 0)), fov };
     }
     if (kind === 'two') {                                               // 雙人：從舞台前緣看兩個人
