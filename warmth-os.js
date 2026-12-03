@@ -46,6 +46,7 @@
   PLAIN.add("Device").add("Shortcuts"); NAMES.Device = "這台手機"; NAMES.Shortcuts = "捷徑與收件匣";   // App 線：設定裡的「這台手機」（os/Device.html）與「捷徑與收件匣」（os/Shortcuts.html）
   // 試唱實驗（唱歌第三階段 Phase 0）：不放主畫面，從網址 ?singlab 或語音設定進來
   NAMES.SingLab = "試唱實驗"; PLAIN.add("SingLab");
+  NAMES.Wander = "平行漫遊"; PLAIN.add("Wander");   // 平行漫遊 WANDER（os/Wander.html）：3D 微縮城市＋角色自主旅行
   const IOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>';
   const CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
@@ -750,6 +751,7 @@
     GameCreator: { a: "#D9CCFF", b: "#8F7BFF", d: "M6.5 8h11a3.5 3.5 0 0 1 3.4 4.3l-1 4.2a2 2 0 0 1-3.4.9L14.6 15H9.4l-1.9 2.4a2 2 0 0 1-3.4-.9l-1-4.2A3.5 3.5 0 0 1 6.5 8zM8 10.5v3M6.5 12h3M15.5 11.5h.01M17.5 13h.01" },
     RoundTable: { a: "#CBD6E4", b: "#1C2635", d: "M12 8.5c4.7 0 8.5 1.6 8.5 3.5s-3.8 3.5-8.5 3.5S3.5 13.9 3.5 12s3.8-3.5 8.5-3.5zM12 3.5v2" },
     Werewolf: { a: "#D5BD94", b: "#211B29", d: "M12 3.5a6 6 0 1 0 6 8.2 5 5 0 0 1-6-8.2zM6 18l2.5-2.5M18 18l-2.5-2.5M9 21h6" },
+    Wander: { a: "#DCE3EA", b: "#31445C", d: "M11 5.5a7.5 7.5 0 1 0 7.2 9.6M3.5 13H11M11 5.5c-2 2.2-3 4.7-3 7.5s1 5.3 3 7.5c1.2-1.3 2-2.7 2.5-4.2M17.5 3.2a3 3 0 0 1 3 3c0 2.1-3 4.8-3 4.8s-3-2.7-3-4.8a3 3 0 0 1 3-3zM17.5 6.2h.01" },
     Ledger: { a: "#6C86E6", b: "#1B37A8", d: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM11.3 7.2l5.3 8-9.3-.9zM12 1.8V4M12 20v2.2M1.8 12H4M20 12h2.2M12 11.4a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z" },
     Space: { a: "#8FE3FF", b: "#0B3A7A", d: "M3.5 10.2 12 4l8.5 6.2V19a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1zM9 20v-5.5h6V20" },
     L2D: { a: "#BFE2FF", b: "#12408A", d: "M12 4.4a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6zM5.6 20c.6-3.5 3.1-5.7 6.4-5.7s5.8 2.2 6.4 5.7M12 4.4c.1-1.3.9-2.1 2.3-2.1M18.6 6.2v2.6M17.3 7.5h2.6" },

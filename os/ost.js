@@ -119,6 +119,7 @@
     ['Debate', '辯論社', 'play', I.forum, '#D9C7A6', '#526F92', 'none'],
     ['RoundTable', '圓桌會議', 'play', I.forum, '#CBD6E4', '#344456', 'none'],
     ['Werewolf', '狼人殺', 'play', I.gacha, '#D5BD94', '#9D5268', 'none'],
+    ['Wander', '平行漫遊', 'play', 'M11 5.5a7.5 7.5 0 1 0 7.2 9.6M3.5 13H11M11 5.5c-2 2.2-3 4.7-3 7.5s1 5.3 3 7.5c1.2-1.3 2-2.7 2.5-4.2M17.5 3.2a3 3 0 0 1 3 3c0 2.1-3 4.8-3 4.8s-3-2.7-3-4.8a3 3 0 0 1 3-3zM17.5 6.2h.01', '#DCE3EA', '#31445C', 'none'],
     ['Ledger', '歲序簿', 'life', I.diary, '#DDE4FF', '#1F3FBF', 'none'],
     ['Library', '角色庫', 'chat', I.me, '#DCE6FF', '#9FB4F0', 'pastel-whimsy'],
     ['Watch', '一起看', 'play', I.camera, '#F2C47E', '#E59B5B', 'none'],

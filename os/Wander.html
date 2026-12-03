@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>平行漫遊 WANDER</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Wander"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 中文襯線（敘事句、手帳）與黑體（介面）；沒有網路時退回系統字體 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="wander.css">
+</head>
+<body>
+<div id="wd" data-wos-root data-phase="day">
+  <div id="wd-stage"></div>
+  <div id="wd-marks"></div>
+  <div id="wd-load"><div><b>WANDER</b><span>平行漫遊</span><i>正在把城市搭起來</i></div></div>
+</div>
+<script src="wander-data.js"></script>
+<script src="wander-text.js"></script>
+<script src="wander-city.js"></script>
+<script src="wander-sim.js"></script>
+<script src="wander.js"></script>
+</body>
+</html>
