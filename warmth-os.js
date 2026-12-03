@@ -1841,6 +1841,56 @@
     get installed() { return installEnv().standalone; },
   });
 
+  // ---------- 網站更新了、這一頁還是舊的：換成新版 ----------
+  // iPhone 會把分頁留在記憶體，或從快取「還原」分頁，網站更新後還在跑舊版（例如還看到已經拿掉的畫面）。
+  // 打開時問伺服器這一頁的更新時間，比手上這一頁新就重新整理一次（每個新版本最多一次，不會一直重整）；
+  // 離開超過 10 分鐘再回來也問一次，有新版就在上方提示「點一下換新版」，不自動重整，免得打到一半的字不見。
+  (() => {
+    const KEY = "warmth.reloadFor";
+    const mine = new Date(document.lastModified).getTime();
+    if (!Number.isFinite(mine) || !/^https?:$/.test(location.protocol)) return;
+    let hiddenAt = 0, bar = null, asking = false;
+    async function newest() {
+      try {
+        const r = await window.fetch(location.pathname, { method: "HEAD", cache: "no-store", credentials: "same-origin" });
+        const t = r.ok ? Date.parse(r.headers.get("last-modified") || "") : NaN;
+        return Number.isFinite(t) ? t : 0;
+      } catch { return 0; }
+    }
+    function showBar() {
+      if (bar) return;
+      bar = document.createElement("button");
+      bar.type = "button";
+      bar.setAttribute("role", "status");
+      bar.textContent = "餘溫更新了 · 點一下換新版";
+      bar.style.cssText = "position:fixed;z-index:10050;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);max-width:88vw;min-height:44px;padding:0 18px;border:0;border-radius:22px;font:700 14px/1.2 -apple-system,'PingFang TC','Noto Sans TC',sans-serif;color:#0B0A24;background:linear-gradient(110deg,#8FB8FF,#B49CFF 55%,#FF9FCF);box-shadow:0 12px 30px -10px rgba(120,100,220,.75);cursor:pointer";
+      bar.addEventListener("click", () => location.reload());
+      document.body.appendChild(bar);
+    }
+    async function check(atStart) {
+      if (asking || bar) return;
+      asking = true;
+      const t = await newest();
+      asking = false;
+      if (!t || t - mine < 60000) return;
+      let done = "";
+      try { done = sessionStorage.getItem(KEY) || ""; } catch { /* 略過 */ }
+      if (atStart && done !== String(t)) {
+        try { sessionStorage.setItem(KEY, String(t)); } catch { showBar(); return; }
+        location.reload();
+        return;
+      }
+      showBar();
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) { hiddenAt = Date.now(); return; }
+      if (hiddenAt && Date.now() - hiddenAt > 600000) check(false);
+      hiddenAt = 0;
+    });
+    window.addEventListener("pageshow", (e) => { if (e.persisted) check(false); });
+    setTimeout(() => check(true), 1500);
+  })();
+
   cover();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 60), { once: true });
   else setTimeout(boot, 60);
