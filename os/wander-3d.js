@@ -485,6 +485,41 @@ function mount(el, city, opts) {
     wheel.userData = { spin, cabs, r: f.r }; wheel.traverse((o) => { if (o.isMesh) o.castShadow = true; }); scene.add(wheel);
   }
 
+  // ---------- 樂園的煙火：每晚八點起一刻鐘，從城堡後面升空再炸開（每顆火星的位置都在頂點著色器裡算，不佔 CPU）----------
+  let fw = null; const fwU = { uT: { value: 0 }, uOn: { value: 0 }, uPx: glowU.uPx };
+  if (city.show) {
+    const SH = city.show, NB = 10, PER = 84, n = NB * PER, fp = new Float32Array(n * 3), fd = new Float32Array(n * 3), fi = new Float32Array(n * 4), fc = new Float32Array(n * 3), fr = U.rng(2026);
+    const FC = [[1.0, 0.72, 0.38], [1.0, 0.44, 0.54], [0.54, 0.74, 1.0], [0.78, 0.58, 1.0], [0.52, 1.0, 0.78], [1.0, 0.90, 0.68]];
+    for (let b = 0; b < NB; b++) {
+      const a = fr() * TAU, rr = SH.r * (0.1 + 0.9 * fr()), bx = SH.x + Math.cos(a) * rr, bz = SH.z + Math.sin(a) * rr * 0.55, by = SH.y + fr() * 36, t0 = b / NB * 8 + fr() * 0.6, R = 15 + fr() * 14, c = FC[b % FC.length];
+      for (let i = 0; i < PER; i++) {
+        const o = b * PER + i, u = fr() * 2 - 1, th = fr() * TAU, sq = Math.sqrt(1 - u * u), sp = (0.8 + fr() * 0.32) * R, w = fr() < 0.16 ? 0.55 : 0;
+        fp[o * 3] = bx; fp[o * 3 + 1] = by; fp[o * 3 + 2] = bz; fd[o * 3] = sq * Math.cos(th) * sp; fd[o * 3 + 1] = u * sp; fd[o * 3 + 2] = sq * Math.sin(th) * sp;
+        fi[o * 4] = t0; fi[o * 4 + 1] = fr(); fi[o * 4 + 2] = i < 3 ? 1 : i === 3 ? 2 : 0; fi[o * 4 + 3] = b;
+        fc[o * 3] = c[0] + (1 - c[0]) * w; fc[o * 3 + 1] = c[1] + (1 - c[1]) * w; fc[o * 3 + 2] = c[2] + (1 - c[2]) * w;
+      }
+    }
+    const fg = new T.BufferGeometry(); fg.setAttribute('position', new T.BufferAttribute(fp, 3)); fg.setAttribute('aDir', new T.BufferAttribute(fd, 3)); fg.setAttribute('aInf', new T.BufferAttribute(fi, 4)); fg.setAttribute('aCol', new T.BufferAttribute(fc, 3));
+    fg.boundingSphere = new T.Sphere(new T.Vector3(SH.x, SH.y, SH.z), 400);
+    fw = new T.Points(fg, new T.ShaderMaterial({ uniforms: fwU, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false,
+      vertexShader: `attribute vec3 aDir, aCol; attribute vec4 aInf; uniform float uT, uOn, uPx; varying vec3 vC; varying float vA;
+        void main(){ float per = 8.0, tt = uT - aInf.x, t = mod(tt, per), cyc = floor(tt / per), rise = 1.15, life = 3.0, a = 0.0, sz = 1.0;
+          float h1 = fract(sin(cyc * 12.9898 + aInf.w * 78.233) * 43758.5453), h2 = fract(sin(cyc * 39.346 + aInf.w * 11.135) * 24634.633);
+          vec3 p = position + vec3((h1 - 0.5) * 34.0, (h2 - 0.5) * 22.0, (h2 - 0.5) * 18.0); vec3 c = mix(aCol, aCol.brg, step(0.5, h1)); c = mix(c, c.grb, step(0.66, h2));
+          float lead = step(0.5, aInf.z) * step(aInf.z, 1.5), flash = step(1.5, aInf.z);
+          if (t < rise) { float k = t / rise; p.y = mix(8.0, p.y, 1.0 - (1.0 - k) * (1.0 - k)); p.x += sin(k * 9.0 + aInf.w) * 0.6; a = lead * 0.8; sz = 0.8; c = vec3(1.0, 0.9, 0.7); }
+          else { float e = t - rise, k = 1.0 - exp(-2.6 * e), q = max(0.0, 1.0 - e / life);
+            if (flash > 0.5) { a = pow(max(0.0, 1.0 - e / 0.55), 2.0) * 0.55; sz = 14.0; c = mix(c, vec3(1.0), 0.5); }          // 炸開那一瞬間中心的一團光
+            else { p += aDir * k * (0.8 + 0.4 * h2); p.y -= 3.2 * e * e; a = pow(q, 1.15) * (0.66 + 0.34 * sin(e * 26.0 + aInf.y * 40.0)); sz = 1.0 + 0.6 * q; } }
+          vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; a *= uOn;
+          gl_PointSize = clamp(sz * 3.4 * uPx / max(1.0, -mv.z), 2.4, flash > 0.5 ? 120.0 : 15.0) * step(0.004, a); vC = c; vA = a; }`,
+      fragmentShader: `varying vec3 vC; varying float vA; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - r), 1.6) + pow(max(0.0, 1.0 - r * 2.6), 2.0) * 1.2; gl_FragColor = vec4(vC * a * vA * 2.6, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` }));
+    fw.frustumCulled = false; fw.renderOrder = 31; fw.visible = false; scene.add(fw);
+  }
+
   // ---------- 雨、雪 ----------
   const NR = Math.round(1600 + 2600 * Q.density), rp = new Float32Array(NR * 6), rk = new Float32Array(NR * 2);
   for (let i = 0; i < NR; i++) { const x = rnd(), y = rnd(), z = rnd(); rp[i * 6] = x; rp[i * 6 + 1] = y; rp[i * 6 + 2] = z; rp[i * 6 + 3] = x; rp[i * 6 + 4] = y; rp[i * 6 + 5] = z; rk[i * 2] = 0; rk[i * 2 + 1] = 1; }
@@ -603,6 +638,7 @@ function mount(el, city, opts) {
     // 鐘與摩天輪跟著城市的時間
     const mm = E.hour * 60; hands.forEach((h) => { h.mn.rotation.z = -(mm % 60) / 60 * TAU; h.hr.rotation.z = -((mm / 60) % 12) / 12 * TAU; });
     if (wheel) { const a = -E.minutes / 20 * TAU; wheel.userData.spin.rotation.z = a; wheel.userData.cabs.forEach((c) => { c.cab.rotation.z = -a; }); }
+    if (fw) { const on = sstep(20.0, 20.012, E.hour) * sstep(20.262, 20.25, E.hour) * (1 - cur.rain * 0.9) * (1 - cur.fog * 0.7); fwU.uOn.value = on; fw.visible = on > 0.01; if (fw.visible) fwU.uT.value += dt; }
     // 雨雪
     const box = clamp(pose.dist * 1.1, 90, 1400); rainU.uBox.value = box; rainU.uCam.value.copy(tg); rainU.uCam.value.y = Math.max(0, tg.y) + box * 0.12; rainU.uTimeR.value += dt * (0.7 + 0.3 * Math.min(3, E.pace)); rainU.uAmt.value = layers.weather ? cur.rain : 0; rainU.uWindR.value = cur.wind;
     rainU.uCol.value.copy(cHor).lerp(new T.Color(1, 1, 1), 0.5); rain.visible = layers.weather && cur.rain > 0.02; snowU.uAmt.value = layers.weather ? cur.snow : 0; snow.visible = layers.weather && cur.snow > 0.02;
