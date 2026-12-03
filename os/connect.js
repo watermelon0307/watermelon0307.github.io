@@ -47,7 +47,7 @@
        none   目前沒有可行的接法 */
   var CATS = [
     { k: 'food', n: '外賣與美食', mod: 'WARMTH FOOD', d: '搜尋餐廳、推薦餐點、建立購物車、追蹤訂單', items: [
-      { n: '美團', u: 'https://www.meituan.com/', s: 'oauth', w: '美團開放平台只對商家與合作方開放，沒有給一般 App 的點餐介面' },
+      { n: '美團', u: 'https://www.meituan.com/', s: 'self', w: '官方沒有給一般 App 的點餐介面。社群的 Meituan-Mcp-Server 用你自己的登入狀態操作美團 H5：找店、看菜單、加購物車（結算作者還沒做）', k: 'meituan' },
       { n: '餓了麼', u: 'https://www.ele.me/', s: 'oauth', w: '同上，要企業合作才拿得到下單介面' },
       { n: 'Uber Eats', u: 'https://www.ubereats.com/', s: 'oauth', w: 'Eats Marketplace API 只給餐廳與合作商' },
       { n: 'foodpanda', u: 'https://www.foodpanda.com/', s: 'jump', w: '沒有公開的點餐介面' }
@@ -59,7 +59,7 @@
       { n: 'Grab', u: 'https://www.grab.com/', s: 'oauth', w: '只給合作夥伴' }
     ] },
     { k: 'video', n: '短影片與社交', mod: 'WARMTH WATCH', d: '搜尋影片、分享內容、共同觀看、整理收藏', items: [
-      { n: '抖音', u: 'https://www.douyin.com/', s: 'jump', w: '登入授權與「分享到抖音」要申請；搜尋任意影片、在站外播放都沒有公開介面。官方 MCP 目前只開給企業' },
+      { n: '抖音', u: 'https://www.douyin.com/', s: 'self', w: '官方 MCP 只開給企業。社群的 douyin_mcp 用你自己的 Cookie 讀搜尋、影片、評論、推薦流；Douyin-mcp 用你自己掃碼登入的瀏覽器讀私信、發私信', k: 'douyin' },
       { n: 'TikTok', u: 'https://www.tiktok.com/', s: 'jump', w: '同抖音。有官方嵌入播放器，但要逐支影片取得 oEmbed' },
       { n: 'bilibili', u: 'https://www.bilibili.com/', s: 'ready', w: '已經能用：一起看可以嵌入播放、讀公開的簡介與彈幕', go: 'Watch.html' },
       { n: '小紅書', u: 'https://www.xiaohongshu.com/', s: 'jump', w: '沒有公開的內容介面' }
@@ -95,6 +95,7 @@
     mcp: { n: '可自己接', c: 'mcp' },
     jump: { n: '只能跳轉', c: 'jump' },
     oauth: { n: '需要官方授權', c: 'wait' },
+    self: { n: '自己接（非官方）', c: 'self' },
     none: { n: '服務不可用', c: 'no' }
   };
 
@@ -146,6 +147,31 @@
     h += '<p class="cn-foot">這份清單是「想接」的服務，不代表這些平台現在都提供公開介面。</p>';
     return h;
   }
+  // 社群的 MCP Server：跑在你自己的電腦上，餘溫要連得到還需要一條對外的通道
+  var SELF = {
+    douyin: [
+      ['裝起來', 'hhy5562877/douyin_mcp（讀搜尋、影片、評論、推薦流，8 個工具）或 Lozzi1910/Douyin-mcp（讀私信、發私信，4 個工具）'],
+      ['自己登入一次', '前者要把你自己的抖音 Cookie 存成 cookies.txt；後者第一次啟動會叫你用手機掃碼。這一步餘溫不插手'],
+      ['包成 HTTP', '它們都是 stdio 的，瀏覽器碰不到：用 tools/mcp-bridge/bridge.mjs 包起來，記得加 --token'],
+      ['開一條 HTTPS 通道', 'Cloudflare Tunnel 或 ngrok 之類，拿到一個 https 網址'],
+      ['加進來', '把那個網址和 token 填進「MCP Server」。發私信屬於「公開發文」，每一次都還是要你點頭']
+    ],
+    meituan: [
+      ['裝起來', 'LewisChen1219/Meituan-Mcp-Server-WIP（找店、滑動、進店、加購物車，4 個工具）。作者自己標 Beta，結算還沒做'],
+      ['自己登入一次', '跑 save_auth_meituan.py，在它開的瀏覽器裡自己登入美團，存成 auth_meituan.json。這一步餘溫不插手'],
+      ['包成 HTTP', 'stdio 的，用 tools/mcp-bridge/bridge.mjs 包起來，記得加 --token'],
+      ['開一條 HTTPS 通道', 'Cloudflare Tunnel 或 ngrok 之類，拿到一個 https 網址'],
+      ['加進來', '填進「MCP Server」。加購物車算「建立購物車」，要你自己打開那項權限；真的下單、付款永遠是你在美團 App 裡自己完成']
+    ]
+  };
+  function selfSteps(k) {
+    var l = SELF[k];
+    if (!l) return '';
+    var h = '<p class="cn-sline">這台要跑在你自己的電腦上。五步：</p><ol class="cn-steps">';
+    l.forEach(function (x) { h += '<li><b>' + esc(x[0]) + '</b><small>' + esc(x[1]) + '</small></li>'; });
+    return h + '</ol>';
+  }
+
   function srvSheet(ck, nm) {
     var c = CATS.filter(function (x) { return x.k === ck; })[0];
     var it = c && c.items.filter(function (x) { return x.n === nm; })[0];
@@ -156,8 +182,11 @@
     if (it.s === 'ready' && it.go) h += '<button type="button" class="cn-go" data-c="app" data-p="' + esc(it.go) + '">在餘溫裡打開</button>';
     else if (it.s === 'mcp') h += '<p class="cn-sline">自己去申請好之後，到「MCP」分頁把 Server 加進來，TA 就用得到了。</p><button type="button" class="cn-go" data-c="go" data-p="mcp" data-first>去加一台 MCP Server</button>';
     else if (it.s === 'none') h += '<p class="cn-sline">目前沒有可行的接法。有了會補上。</p>';
+    else if (it.s === 'self') h += selfSteps(it.k) + '<button type="button" class="cn-go" data-c="go" data-p="mcp" data-first>接好了，去加進來</button>';
     if (it.u) h += '<a class="cn-link" href="' + esc(it.u) + '" target="_blank" rel="noopener noreferrer">' + svg(IC.ext) + '到 ' + esc(it.n) + ' 官網' + (it.s === 'jump' || it.s === 'oauth' ? '（在那邊完成，回來再跟 TA 說）' : '') + '</a>';
-    h += '<p class="cn-note">餘溫不會去繞過平台的登入驗證、年齡限制或存取限制。</p>';
+    h += '<p class="cn-note">' + (it.s === 'self'
+      ? '這是社群寫的，不是官方介面：它用的是你自己的登入狀態。登入要你自己做一次，餘溫不會去繞過登入驗證、年齡限制或存取限制。用不用、出了什麼事，是你自己的帳號在承擔。'
+      : '餘溫不會去繞過平台的登入驗證、年齡限制或存取限制。') + '</p>';
     openSheet(h, it.n);
   }
 

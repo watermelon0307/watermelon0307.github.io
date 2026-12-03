@@ -22,15 +22,24 @@ node tools/mcp-bridge/bridge.mjs --port 8790 --token 自己取一組字 -- <啟�
 | `L-Chris/bilibili-mcp` | bilibili 搜尋、影片資訊、字幕；6 個工具 | **Streamable HTTP**（`MCP_TRANSPORT=streamable-http`）或 stdio | 可以。要 `pip install 'mcp<2'`（程式碼還是 FastMCP v1）。讀自己的收藏要 `sessdata` 等 Cookie |
 | `nabid-pf/youtube-video-summarizer-mcp` | 一個工具：把影片資訊整理給模型摘要 | stdio only | 要經橋接器 |
 | `aimoyuhub/bilibili-mcp` | Go 寫的，自己開 `/mcp`；但靠無頭瀏覽器＋Cookie 操作 bilibili | HTTP | 技術上可以，但是瀏覽器自動化＋Cookie，不是官方介面 |
-| `LewisChen1219/Meituan-Mcp-Server-WIP` | Playwright 開美團 H5、存登入 Session、找店家加購物車；作者自己標 Beta、結算還沒做 | stdio | **不接**。靠儲存的登入 Session 自動操作網頁，不是美團給的介面 |
-| `hhy5562877/douyin_mcp` | 抖音：httpx＋JS 解密去抓分享連結的內容 | stdio | **不接**。不是官方介面 |
-| `Lozzi1910/Douyin-mcp` | 抖音：Playwright 開頁面抓畫面與資料 | stdio／SSE | **不接**。不是官方介面 |
+| `LewisChen1219/Meituan-Mcp-Server-WIP` | Playwright 開美團 H5、存登入 Session；4 個工具（找店、滑動、進店、加購物車）。作者自己標 Beta，結算還沒做 | stdio（經橋接器） | **已接**，標成「自己接（非官方）」 |
+| `hhy5562877/douyin_mcp` | 抖音：用你自己的 Cookie 讀搜尋、影片、評論、使用者、推薦流；8 個工具，全部唯讀 | stdio（經橋接器） | **已接**，標成「自己接（非官方）」 |
+| `Lozzi1910/Douyin-mcp` | 抖音私信：你自己掃碼登入的瀏覽器，4 個工具（找人、會話列表、讀私信、發私信） | stdio（經橋接器） | **已接**，標成「自己接（非官方）」；發私信每次都要你點頭 |
 | `meituan/MT-Paotui-For-Client` | 美團官方的**跑腿 Agent Skill**（`SKILL.md`＋`paotui.js`），不是 MCP Server | — | 餘溫接不到。要中國大陸的安全備案與企業對接 |
 | `NetEase/skills` | 網易雲音樂官方的 **Skill**，要 `@music163/ncm-cli` 與開發者對接 | — | 餘溫接不到 |
 
-抖音與美團那三個不接，是因為餘溫自己的規則第 9 條：**不繞過平台的登入驗證、年齡限制或存取限制**。
-用儲存的 Cookie 或無頭瀏覽器代替使用者去操作那些網站，就是在繞過。沒有開放介面的服務，
-餘溫的做法是用官方連結把人帶過去，在原本的 App 裡完成——不是做一個只能看的假功能。
+## 抖音兩台、美團那台
+
+這三台是社群寫的，**不是官方介面**：它們用的是你自己的登入狀態（抖音 Cookie、掃碼登入的瀏覽器、
+存下來的美團 Session）。餘溫照使用者的決定把它們接起來，但有三條線不跨過去：
+
+1. **登入永遠是你自己做一次。** 餘溫不碰 CAPTCHA、不碰簡訊驗證、不碰任何登入驗證。
+2. **在服務清單裡標成「自己接（非官方）」**，和官方 API 分得清清楚楚，說明裡寫明它用的是你自己的登入狀態。
+3. **權限照舊。** 發抖音私信算「公開發文」，開了權限也**每一次都要你點頭**；
+   美團的加購物車、點擊、滑動算「建立購物車」，要你自己打開那一項；
+   真的下單與付款餘溫不做，你在美團 App 裡自己完成。
+
+這三台都跑在你自己的電腦上。餘溫（GitHub Pages）要連得到，還需要橋接器＋一條對外的 HTTPS 通道。
 
 ## 跑過的驗證
 
@@ -40,3 +49,8 @@ node tools/mcp-bridge/bridge.mjs --port 8790 --token 自己取一組字 -- <啟�
   測試：`node scratchpad/t/e2e32.mjs`（8 項）。
 - `bridge.mjs`：包 `nabid-pf/youtube-video-summarizer-mcp`（stdio）之後，`GET /mcp` 回 ok、
   沒帶 token 回 401、`initialize` 與 `tools/list` 都正常。
+
+- 抖音兩台與美團那台：用橋接器包起來之後，餘溫的 `mcp.js` 經真的轉送函式連上去，
+  `initialize → tools/list` 走通，工具數 8／4／4，權限判讀全部正確
+  （`send_message=post` 每次確認、`read_messages=read` 只算讀、`add_food_to_cart=cart`、`click_target`／`smart_scroll=cart`）。
+  測試：`node scratchpad/t/e2e34.mjs`（13 項）。

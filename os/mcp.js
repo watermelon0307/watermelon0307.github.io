@@ -139,15 +139,24 @@
   var RULES = [
     ['pay', /pay|payment|checkout|charge|refund|billing|付款|支付|結算|结算|退款/i],
     ['order', /order|submit|book|reserve|purchase|buy|hail|ride|下單|下单|訂單|订单|預訂|预订|叫車|叫车|購買|购买/i],
-    ['post', /post|publish|comment|reply|share|send_message|dm\b|發布|发布|發文|发帖|評論|评论|私訊|私信/i],
+    ['post', /\b(post|publish|send|reply|share|tweet|broadcast)\b|send_message|發布|发布|發文|发帖|發送|发送|發私訊|发私信|留言/i],
     ['cart', /cart|basket|加入購物車|加入购物车|購物車|购物车/i],
+    ['cart', /\b(click|tap|press|scroll|swipe|navigate|goto|open_page|type|fill|select)\b|點擊|点击|滑動|滑动|輸入|输入/i],   // 操作網頁：會動到畫面，但不花錢
     ['plan', /calendar|event|schedule|todo|task|remind|日曆|日历|行程|待辦|待办|提醒/i],
     ['read', /profile|account|history|favorite|collection|inbox|帳號|帐号|收藏|歷史|历史|我的/i],
     ['search', /search|find|query|lookup|list|get|read|fetch|搜尋|搜索|查詢|查询|列表/i]
   ];
+  // 名字開頭就寫明是在「讀」的
+  var READV = /^(get|list|read|fetch|search|find|query|lookup|check|show|view|describe)[_\-\s]/i;
+  var MINE = /profile|account|history|favorite|collection|inbox|login|session|status|帳號|帐号|收藏|歷史|历史|我的|登入|登录|私訊|私信|會話|会话|訂單|订单/i;
+  var MONEY = /pay|payment|checkout|order|purchase|buy|refund|付款|支付|下單|下单|結算|结算|購買|购买|退款/i;
   function needOf(t) {
     var a = (t && t.annotations) || {};
-    var s = String((t && t.name) || '') + ' ' + String((t && t.description) || '');
+    var nm = String((t && t.name) || '');
+    var s = nm + ' ' + String((t && t.description) || '');
+    // get_video_comments、read_messages 這種：名字就是在讀，說明裡出現「評論」「私信」不代表它會發出去。
+    // 對方自己說它會改東西（readOnlyHint === false），或沾到錢，就不走這條捷徑。
+    if (READV.test(nm) && a.readOnlyHint !== false && !MONEY.test(s)) return MINE.test(s) ? 'read' : 'search';
     for (var i = 0; i < RULES.length; i++) {
       if (!RULES[i][1].test(s)) continue;
       // 名字像搜尋，但對方自己說它會改東西：不當成搜尋
