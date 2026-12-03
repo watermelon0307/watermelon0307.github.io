@@ -27,6 +27,18 @@ PAL = {
     '_skip': ('clearGlass', 'opticalGlass', 'frostedGlass_jelly', 'acrylic_jelly'),
 }
 PLACE = {}      # 層 → 家具 → { at:[x,z], ry, y?, top?, fp }
+# 第四輪「有人住過」的擺設（../dress.py，經過 ../lvgen.py 的 dress_level）：海洋房的材質
+OTH = {'wood': OAK, 'wood2': TEAK, 'metal': BRASS, 'fabric': ['velvet_teal', 'velvet_coral', 'velvet_navy'], 'covers': ['leather_navy', 'leather_coral', 'velvet_teal', 'felt_sand', 'lacquer_navy'],
+       'glow': 'emissive_warm', 'frames': [BRASS, TEAK], 'glass': GLASS, 'pages': PAPER, 'd_leaf': ['kelp', 'kelp_dark'], 'd_jars': ['ceramic_coral', 'ceramic_teal', 'ceramic_sun', 'ceramic_blue'],
+       'd_garland': ['ceramic_coral', 'ceramic_teal', 'ceramic_sun', 'ceramic_pearl'], 'd_posts': False, 'a_roofkind': 'vault', 'a_rh': 3.2,
+       'a_door_y': -1.6, 'a_wins': [(1, 0.9, 0.8), (-1, 0.0, 0.8)]}
+
+
+def dress(level, fu, blocks=()):
+    """借 lvgen 的 dress_level：把它的 TH／PLACE 換成海洋房的。"""
+    import lvgen
+    lvgen.G['room'], lvgen.G['TH'], lvgen.G['PLACE'] = 'ocean', OTH, PLACE
+    return lvgen.dress_level(level, fu, {}, blocks)
 
 
 def P(x, z, h=0.0):
@@ -306,7 +318,10 @@ def build_attic():
     B.move(leaf, rot_deg=(0, 0, 90))          # 門面朝 -X（屋裡），門的寬度沿 Blender y
     pivot(leaf, (0, -0.43, 0))                # 鉸鏈在門的一側
     furn += export_furn('attic', 'door', [leaf], (3.82, 1.6), 0.0, fp=(0.4, 1.0))
-    proxy(fpath('px_attic'), objs + furn, PAL, offset=LAYOUT['attic'], ratio=0.5, drop=('W_front',), squash=('W_left',), target=7000)
+    objs += dress('attic', furn)
+    info = B.export_glb(fpath('lv_attic'), objs)
+    print('▶ lv_attic（含擺設） %6d tris %6.1f KB' % (info['tris'], info['kb']))
+    proxy(fpath('px_attic'), objs + furn, PAL, offset=LAYOUT['attic'], ratio=0.5, drop=('W_front', 'W_front_d', 'W_left_d'), squash=('W_left',), target=8000)
 
 
 # ═════════════════════════ 地下室：沉船寶物收藏室 ═════════════════════════
@@ -443,7 +458,11 @@ def build_cellar():
     # 12. 木梯：沿左牆往前爬到頂（上面接花園的艙口）
     st = stair('st', 0.0, 1.22, 0.0, CH - 0.04, 2.45, 0.9, OAK, axis='-Y', stringer=HULLD, rail=BRASS, post='one')
     furn += export_furn('cellar', 'stairs', [mk(st, 'stairs')], (-3.25, 0.6), 0.0, fp=(1.0, 2.5))
-    proxy(fpath('px_cellar'), objs + furn, PAL, offset=LAYOUT['cellar'], ratio=0.5, drop=('W_front',), squash=('W_left',), target=7000)
+    rib = [(CW - 0.5, CW, y - 0.12, y + 0.12, 0.0, CH) for y in (-2.2, -1.1, 0.0, 1.1, 2.2)] + [(x - 0.1, x + 0.1, CD - 0.2, CD, 0.0, CH) for x in (-3.2, -2.2, -1.2, -0.2, 0.8, 1.8, 2.8)]
+    objs += dress('cellar', furn, rib + [(-CW - 0.1, -2.5, 0.55, 1.7, 0.0, 2.2)])
+    info = B.export_glb(fpath('lv_cellar'), objs)
+    print('▶ lv_cellar（含擺設） %6d tris %6.1f KB' % (info['tris'], info['kb']))
+    proxy(fpath('px_cellar'), objs + furn, PAL, offset=LAYOUT['cellar'], ratio=0.5, drop=('W_front', 'W_front_d', 'W_left_d'), squash=('W_left',), target=8000)
 
 
 # ═════════════════════════ 花園：珊瑚花園 ═════════════════════════

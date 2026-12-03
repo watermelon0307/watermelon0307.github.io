@@ -244,6 +244,7 @@ function frame(dt, t) {
     if (w.roof) { w.cur = vis; const s = w.intro == null ? 1 : w.intro; w.group.scale.y = s; w.group.visible = vis > 0.5 && s > 0.01; return; }   // 屋頂的一半：朝鏡頭就整片藏起來（壓扁會蓋住地板）
     const hMin = 0.09, target = hMin + (1 - hMin) * vis;
     w.cur = w.cur == null ? target : w.cur + (target - w.cur) * (1 - Math.exp(-dt * 7));
+    if (w.dress) { w.group.scale.y = w.intro == null ? 1 : w.intro; w.group.visible = w.cur > 0.55 && w.group.scale.y > 0.01; return; }   // 靠牆的擺設：不壓扁，牆降到一半就整組藏起來
     w.group.scale.y = w.cur * (w.intro == null ? 1 : w.intro);
     w.group.visible = w.group.scale.y > 0.002;
     if (!w.fixed) w.fixed = furn.filter((f) => f.wall === w);     // 門、窗看不見的點擊方塊跟著牆一起降（不會高出降下來的門）

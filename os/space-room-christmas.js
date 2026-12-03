@@ -266,7 +266,7 @@ export default {
   shake: { say: '搖落了幾顆雪球', make: (W, T) => new T.Mesh(new T.SphereGeometry(0.07, 16, 12), W.mat.ceramic({ color: '#fbfdff' })) },
   camera: {
     fov: 44, minDist: 6.5, maxDist: 40, homeDist: 27,
-    view: { az: -30, pol: 55 }, fit: { width: 0.84 },   // 預設視角：從左前看，石砌壁爐在正中、聖誕樹在右前
+    view: { az: -34, pol: 50 }, fit: { width: 1.0, cy: -0.02 },   // 預設視角：從左前看，石砌壁爐在正中、聖誕樹在右前
     home: { pos: [10.5, 21, 15.2], look: [0, 0.8, -0.2], fov: 44 },
     deco: { pos: [4.5, 23.4, 18.1], look: [0.1, 0.2, 4.2] },
     bounds: { min: [-4, 0, -3.6], max: [4, 2.6, 3.6] },

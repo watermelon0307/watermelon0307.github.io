@@ -11,7 +11,8 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** 讀 Blender 腳本寫出的擺放表 assets/models/space/<房間>/levels.json，回傳 F(層, 鍵, 其他設定) → 家具設定（沒有這件就是 null）。 */
 export async function places(room) {
   const PL = await fetch(new URL('../assets/models/space/' + room + '/levels.json', import.meta.url)).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
-  return (lv, key, o) => { const p = (PL[lv] || {})[key]; return p ? Object.assign({ id: key, glb: 'lv_' + lv + '_' + key, at: p.at, ry: p.ry || 0, footprint: p.fp, top: p.top, y: p.y }, o) : null; };
+  const F = (lv, key, o) => { const p = (PL[lv] || {})[key]; return p ? Object.assign({ id: key, glb: 'lv_' + lv + '_' + key, at: p.at, ry: p.ry || 0, footprint: p.fp, top: p.top, y: p.y }, o) : null; };
+  F.raw = PL; return F;
 }
 
 /* —— 家具的小動作 —— */

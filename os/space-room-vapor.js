@@ -226,7 +226,7 @@ export default {
   shake: { say: '搖出了幾顆彩色泡泡', make: (W, T) => new T.Mesh(new T.SphereGeometry(0.075, 20, 14), W.mat.pearl({ color: '#ffe0f4' })) },
   camera: {
     fov: 44, minDist: 6.5, maxDist: 40, homeDist: 27,
-    view: { az: -32, pol: 54 }, fit: { width: 0.84 },   // 預設視角：從左前看，後牆大拱窗與懸浮圓台在正中，流體雕塑在右
+    view: { az: -34, pol: 50 }, fit: { width: 1.0, cy: -0.02 },   // 預設視角：從左前看，後牆大拱窗與懸浮圓台在正中，流體雕塑在右
     home: { pos: [10.5, 21, 15.2], look: [0, 0.8, -0.2], fov: 44 },
     deco: { pos: [4.5, 23.4, 18.1], look: [0.1, 0.2, 4.2] },
     bounds: { min: [-4, 0, -3.6], max: [4, 2.6, 3.6] },

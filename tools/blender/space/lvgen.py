@@ -209,8 +209,6 @@ def build_attic(hooks):
     objs.append(wall_node(roof_half(-1, kind), 'W_rooff', 0, -D_A - 0.12))
     objs.append(wall_node([gable_wall(-1, kind, win=th('a_winkind', 'round'))], 'W_left', -X_A, 0))
     objs.append(wall_node([gable_wall(+1, kind, door=True, win=th('a_winkind', 'round'))], 'W_right', X_A, 0))
-    info = B.export_glb(fpath('lv_attic'), objs)
-    print('▶ lv_attic %6d tris %6.1f KB' % (info['tris'], info['kb']))
 
     fu = []
     W, M, T_ = th('wood'), th('metal'), th('wood2', th('wood'))
@@ -278,7 +276,10 @@ def build_attic(hooks):
     pivot(leaf, (0, -0.42, 0))
     fu += furn('attic', 'door', [leaf], (X_A, -DOOR_U), 0.0, fp=(0.4, 1.0))
     fu += hooks['attic'](furn) if hooks.get('attic') else []
-    proxy(fpath('px_attic'), objs + fu, th('PAL'), offset=LAYOUT['attic'], ratio=0.5, drop=('W_front', 'W_rooff'), squash=('W_left',), target=7000)
+    objs += dress_level('attic', fu, hooks)
+    info = B.export_glb(fpath('lv_attic'), objs)
+    print('▶ lv_attic %6d tris %6.1f KB' % (info['tris'], info['kb']))
+    proxy(fpath('px_attic'), objs + fu, th('PAL'), offset=LAYOUT['attic'], ratio=0.5, drop=('W_front', 'W_rooff', 'W_front_d', 'W_left_d'), squash=('W_left',), target=8000)
 
 
 # ═════════════════════════ 地下室 ═════════════════════════
@@ -369,8 +370,6 @@ def build_cellar(hooks):
     objs += [wall_node(wb, 'W_back', 0, CD), wall_node(cellar_wall('Y', -1), 'W_front', 0, -CD), wall_node(cellar_wall('X', -1), 'W_left', -CW, 0), wall_node(cellar_wall('X', +1), 'W_right', CW, 0)]
     bm = [bx('beam', 2 * CW + 0.5, 0.18, 0.2, 0, y, CH - 0.1, th('c_beam'), bev=0.015, uv=0.9) for y in (0.4, 2.2)]
     objs.append(mk(bm, 'G_beams'))
-    info = B.export_glb(fpath('lv_cellar'), objs)
-    print('▶ lv_cellar %6d tris %6.1f KB' % (info['tris'], info['kb']))
 
     fu = []
     M = th('metal')
@@ -411,7 +410,10 @@ def build_cellar(hooks):
     st = stair('st', 0.0, 1.22, 0.0, CH - 0.04, 2.45, 0.9, th('stair', th('wood2', th('wood'))), axis='-Y', stringer=th('wood'), rail=M, post='one')
     fu += furn('cellar', 'stairs', [mk(st, 'stairs')], (-3.25, 0.6), 0.0, fp=(1.0, 2.5))
     fu += hooks['cellar'](furn) if hooks.get('cellar') else []
-    proxy(fpath('px_cellar'), objs + fu, th('PAL'), offset=LAYOUT['cellar'], ratio=0.5, drop=('W_front',), squash=('W_left',), target=7000)
+    objs += dress_level('cellar', fu, hooks, [(-CW - 0.1, -2.5, 0.55, 1.6, 0.0, 2.2)])
+    info = B.export_glb(fpath('lv_cellar'), objs)
+    print('▶ lv_cellar %6d tris %6.1f KB' % (info['tris'], info['kb']))
+    proxy(fpath('px_cellar'), objs + fu, th('PAL'), offset=LAYOUT['cellar'], ratio=0.5, drop=('W_front', 'W_front_d', 'W_left_d'), squash=('W_left',), target=8000)
 
 
 # ═════════════════════════ 花園 ═════════════════════════
@@ -560,8 +562,7 @@ def build_garden(hooks):
     deco = hooks['garden_deco']() if hooks.get('garden_deco') else []
     if deco:
         objs.append(mk(deco, 'G_deco'))
-    info = B.export_glb(fpath('lv_garden'), objs)
-    print('▶ lv_garden %6d tris %6.1f KB' % (info['tris'], info['kb']))
+    stones = [(x, -z) for (x, z) in path]
 
     fu = []
     fu += furn('garden', 'house', [house_front()], (0.0, 0.0), 0.0, fp=(8.0, 0.6))
@@ -615,8 +616,136 @@ def build_garden(hooks):
     fr, lid = hatch('ghatch', 0, 0, 0.02, 0.9, 0.8, th('hatch_frame', W), th('hatch_leaf', W), M)
     fu += furn('garden', 'hatch', [fr, lid], (-2.55, 2.05), 0.0, fp=(1.0, 0.9))
     fu += hooks['garden'](furn) if hooks.get('garden') else []
-    proxy(fpath('px_garden'), objs + [o for o in fu if o.name != 'facade'], th('PAL'), offset=LAYOUT['garden'], ratio=0.5, target=8000)
+    blocks = [(x - 0.32, x + 0.32, y - 0.32, y + 0.32, -0.1, 0.4) for (x, y) in stones]
+    objs += dress_level('garden', fu + ([objs[-1]] if deco else []), hooks, blocks)
+    info = B.export_glb(fpath('lv_garden'), objs)
+    print('▶ lv_garden %6d tris %6.1f KB' % (info['tris'], info['kb']))
+    proxy(fpath('px_garden'), objs + [o for o in fu if o.name != 'facade'], th('PAL'), offset=LAYOUT['garden'], ratio=0.5, target=9000)
 
+
+
+# ═════════════════════════ 第四輪：生活感（dress.py） ═════════════════════════
+def _zroof(kind, back=None):
+    """閣樓：物件頂端不能超過屋頂內面（離中線越遠越低）。"""
+    pr = prof(kind, rh=th('a_rh', RH))
+    def f(u, bb):
+        d = max(abs(bb[2]), abs(bb[3])) if back is None else max(abs(bb[2]), abs(bb[3]))
+        return prof_h(pr, min(D_A, d)) - 0.14
+    return f
+
+
+def _zgable(kind):
+    pr = prof(kind, rh=th('a_rh', RH))
+    def f(u, bb):
+        d = max(abs(bb[2]), abs(bb[3]))
+        return prof_h(pr, min(D_A, d)) - 0.1
+    return f
+
+
+def dress_level(level, fu, hooks, extra_blocks=()):
+    from dress import Dresser
+    seed = {'attic': 11, 'cellar': 23, 'garden': 37}[level] + sum(ord(c) for c in G['room'])
+    if level == 'cellar':
+        walls = {'back': (0.0, CD - 0.045, 0.0, CW, None), 'front': (0.0, -CD + 0.045, 180.0, CW, None),
+                 'left': (-CW + 0.045, 0.0, 90.0, CD, None), 'right': (CW - 0.045, 0.0, -90.0, CD, None)}
+    elif level == 'attic':
+        kind = th('a_roofkind', 'gable')
+        walls = {'back': (0.0, D_A - 0.1, 0.0, X_A - 0.12, _zroof(kind)), 'front': (0.0, -D_A + 0.1, 180.0, X_A - 0.12, _zroof(kind)),
+                 'left': (-X_A + 0.1, 0.0, 90.0, D_A - 0.15, _zgable(kind)), 'right': (X_A - 0.1, 0.0, -90.0, D_A - 0.15, _zgable(kind))}
+    else:
+        walls = {'house': (0.0, GD - 0.47, 0.0, GW - 0.3, None), 'left': (-GW + 0.42, 0.2, 90.0, GD - 0.7, None), 'right': (GW - 0.42, 0.2, -90.0, GD - 0.7, None),
+                 'front': (0.0, -GD + 0.64, 180.0, GW - 0.6, None)}
+    d = Dresser(th, level, fu, walls, seed=seed)
+    for b in extra_blocks:
+        d.block(b)
+    if level == 'attic':
+        dy = th('a_door_y', DOOR_U)
+        d.block((X_A - 0.9, X_A + 0.2, dy - 0.6, dy + 0.6, 0.0, 2.3))      # 門口
+        for (sx, wy, wr) in th('a_wins', [(1, 0.7, 0.7), (-1, 0.0, 0.7)]):    # 山牆的圓窗（Blender x 的正負、y、半徑）
+            d.block((sx * X_A - 0.5, sx * X_A + 0.5, wy - wr, wy + wr, 1.95 - wr - 0.1, 1.95 + wr + 0.1) if th('a_wins') else (X_A - 0.5, X_A + 0.2, wy - wr, wy + wr, 1.15, 2.6) if sx > 0 else (-X_A - 0.2, -X_A + 0.5, -wr, wr, 1.15, 2.6))
+    for f in fu:
+        if f.name.startswith('stairs') or f.name.startswith('st'):
+            pass
+    if hooks.get('dress'):
+        hooks['dress'](d, level)
+    R = d.rnd
+    if level in ('cellar', 'attic'):
+        H = CH if level == 'cellar' else 3.4
+        # 樑柱：牆角與長牆中間
+        if level == 'cellar' and th('d_posts', True):
+            for k in ('back', 'front'):
+                for u in (-CW + 0.09, CW - 0.09):
+                    d.put(k, d.post(H - 0.12), u, 0.0, 0.0)
+        big = [('bookcase', lambda: d.bookcase(R.choice((1.0, 1.1, 1.2)), R.choice((1.95, 2.15)), top=R.choice((None, 'plant'))), 1.2, 0.0, 0.0, 1.1),
+               ('crates', lambda: d.crates(w=0.7, lantern_on=True), 0.72, 0.0, 0.0, 1.0),
+               ('plant', lambda: d.tall_plant(R.choice((1.1, 1.3))), 0.62, 0.0, 0.0, 0.8),
+               ('lamp', lambda: d.floor_lamp(), 0.42, 0.0, 0.0, 0.6),
+               ('trunks', lambda: d.trunks(), 0.84, 0.0, 0.0, 0.8)]
+        small = [('stack', lambda: d.bookstack(), 0.34, 0.0, 0.0, 0.25),
+                 ('barrel', lambda: d.barrel(), 0.6, 0.0, 0.0, 0.25),
+                 ('basket', lambda: d.basket(), 0.5, 0.0, 0.0, 0.25),
+                 ('hat', lambda: d.hatboxes(), 0.48, 0.0, 0.0, 0.25),
+                 ('candles', lambda: d.candles(), 0.38, 0.0, 0.0, 0.3),
+                 ('plant2', lambda: d.plant(r=0.18, tall=0.3), 0.5, 0.0, 0.0, 0.3)]
+        if level == 'attic':
+            low = [x for x in small if x[0] != 'barrel'] + [('crates', lambda: d.crates(w=0.66), 0.66, 0.0, 0.0, 0.3), ('lowcase', lambda: d.bookcase(1.0, 0.78), 1.0, 0.0, 0.0, 0.3)]
+            for k in ('back', 'front'):
+                l2 = low[:]
+                R.shuffle(l2)
+                d.run(k, l2, cycle=True, jitter=0.35)
+            for k in ('left', 'right'):
+                b2 = big[:]
+                R.shuffle(b2)
+                d.run(k, b2, jitter=0.6)
+                s2 = small[:]
+                R.shuffle(s2)
+                d.run(k, s2, cycle=True, jitter=0.4)
+        else:
+            for k in ('back', 'right', 'left', 'front'):
+                b2 = big[:]
+                R.shuffle(b2)
+                nb = d.run(k, b2, jitter=0.8, start=-CW + 0.25 + R.uniform(0, 0.6) if k in ('back', 'front') else -CD + 0.25 + R.uniform(0, 0.5))
+                s2 = small[:]
+                R.shuffle(s2)
+                ns = d.run(k, s2, cycle=True, jitter=0.45)
+                print('  dress', level, k, 'big', nb, 'small', ns)
+        hang = [('sconce', lambda: d.sconce(R.choice((0, 0, 1))), 0.3, 1.62, 0.0, 0.55),
+                ('frames', lambda: d.frames(), 0.95, 1.95, 0.0, 0.45),
+                ('shelf', lambda: d.shelf(R.choice((0.8, 1.0))), 1.0, 1.32, 0.0, 0.45)]
+        for k in (('back', 'right', 'left', 'front') if level == 'cellar' else ('left', 'right')):
+            h2 = hang[:]
+            R.shuffle(h2)
+            d.run(k, h2, cycle=True, jitter=0.5)
+        # 房間中間：幾組落地的小東西（書堆＋蠟燭、燭台托盤、提籃、帽盒、小凳燈）
+        mid = [('stack', lambda: d.bookstack()), ('lamp', lambda: d.floor_lamp()), ('candles', lambda: d.candles()), ('trunks', lambda: d.trunks()), ('basket', lambda: d.basket()), ('stool', lambda: d.stool_lamp()), ('hat', lambda: d.hatboxes())]
+        if level == 'cellar':
+            ns = d.scatter(mid, th('d_mid', 5), (-CW + 0.7, CW - 0.7, -CD + 0.6, CD - 0.7))
+        else:
+            ns = d.scatter(mid, th('d_mid', 3), (-X_A + 0.8, X_A - 0.8, -D_A + 0.9, D_A - 0.9))
+        print('  dress', level, 'mid', ns)
+        if level == 'cellar':   # 上面一排：小畫框、乾燥花串、（有的房間）管線
+            if th('d_pipes'):
+                d.put('back', d.pipes(L=2.4, z0=0.0), -1.9, 2.42, 0.0)
+                d.put('right', d.pipes(L=2.0, z0=0.0), 0.6, 2.42, 0.0)
+            for k in ('back', 'right', 'left'):
+                d.run(k, [('garland', lambda: d.garland(1.3, th('d_garland')), 1.3, 2.78, 0.0, 1.2), ('frames', lambda: d.frames(1), 0.6, 2.4, 0.0, 0.9)], cycle=True, jitter=0.6)
+        else:
+            for k in ('left', 'right'):
+                d.run(k, [('garland', lambda: d.garland(1.1, th('d_garland')), 1.1, 2.55, 0.0, 0.5)], cycle=False)
+    else:   # 花園：房子前面一排盆栽、花箱、澆水壺；兩側的盆栽與草叢；幾盞地燈
+        gl = [('pots', lambda: d.pots(), 0.5, 0.0, 0.0, 0.5), ('planter', lambda: d.planter(R.choice((0.8, 1.1))), 1.1, 0.0, 0.0, 0.6),
+              ('can', lambda: d.can(), 0.4, 0.0, 0.0, 0.6), ('lantern', lambda: d.ground_lantern(), 0.3, 0.0, 0.0, 0.8), ('tuft', lambda: d.tuft(), 0.4, 0.0, 0.0, 0.4)]
+        for k in ('house', 'front', 'left', 'right'):
+            g2 = gl[:]
+            R.shuffle(g2)
+            print('  dress garden', k, d.run(k, g2, cycle=True, jitter=0.6))
+        for i in range(th('d_tufts', 64)):   # 草叢、小花：隨機撒在空地上（碰到家具、踏石就不放）
+            x, y = R.uniform(-GW + 0.4, GW - 0.4), R.uniform(-GD + 0.5, GD - 0.4)
+            d.put('G', d.tuft(R.uniform(0.16, 0.26)) if i % 3 else (d.flowers_parts(0, 0, 0, r=0.18, n=7), []), (x, y), 0.0, spin=R.uniform(0, 360))
+    print('  dress', level, 'why', d.why, 'parts', {k: len(v) for k, v in d.parts.items()})
+    G['PLACE'].setdefault(level, {})['_glow'] = d.glow_list()
+    G['PLACE'][level]['_block'] = d.block_list()
+    return d.nodes()
 
 # ═════════════════════════ 幾件各房間都可能用到的招牌家具 ═════════════════════════
 def telescope(M, W, lens='opticalGlass', band=None):

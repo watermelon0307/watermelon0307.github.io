@@ -220,7 +220,7 @@ export default {
   env: 'candle', exposure: 1.05,
   camera: {
     fov: 44, minDist: 6.5, maxDist: 40, homeDist: 27,
-    view: { az: 26, pol: 58 }, fit: { width: 0.84 },   // 預設視角：放低，尖拱窗與正中央的玻璃薔薇是焦點
+    view: { az: 30, pol: 53 }, fit: { width: 1.0, cy: -0.02 },   // 預設視角：放低，尖拱窗與正中央的玻璃薔薇是焦點
     home: { pos: [10.5, 21, 15.2], look: [0, 0.8, -0.2], fov: 44 },
     deco: { pos: [4.5, 23.4, 18.1], look: [0.1, 0.2, 4.2] },
     bounds: { min: [-4, 0, -3.6], max: [4, 2.6, 3.6] },

@@ -14,6 +14,9 @@
    3. shadowLite：每件大家具只留一個投影的 mesh。 flatten：把一群靜態物件（含 InstancedMesh）壓成一個頂點色 mesh（窗外的雪堆、柵欄、舞台…）。 */
 const UBER_KIND = new Set(['chrome', 'gold', 'silver', 'copper', 'ceramic', 'lacquer', 'plastic', 'iron']), WOOD_KIND = new Set(['walnut', 'darkWood', 'oak']);
 
+/** 葉子微微擺動（第四輪）：uber 材質裡名稱像葉子的零件（aPbr.w＝-1）在頂點著色器裡輕輕晃；uSwT＝時間、uSwA＝幅度（減少動態＝0）。 */
+export const SWAY = { uSwT: { value: 0 }, uSwA: { value: 0.012 } };
+const SWAY_RE = /leaf|kelp|fern|frond|hedge_sway/i;
 export const loadStat = { failed: 0, done: 0, onLoad: null };   // done＝載好的模型數、onLoad（載入進度用）；   // 抓了兩次還是失敗的模型數（房間打不開時，用來分辨是不是網路的問題）
 export async function loadModel(W3D, url) {
   let m;
@@ -111,7 +114,11 @@ export function createBaker(W3D) {
   const lowTier = () => W3D.Q.tier === 'low';
   function patchPbr(m) {
     m.onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aPbr;\nvarying vec4 vPbr;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = aPbr;');
+      sh.uniforms.uSwT = SWAY.uSwT; sh.uniforms.uSwA = SWAY.uSwA;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aPbr;\nvarying vec4 vPbr;\nuniform float uSwT, uSwA;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vPbr = aPbr;
+        if ( aPbr.w < -0.5 ) { float swP = position.x * 1.7 + position.z * 1.3 + position.y * 0.8; transformed.x += sin( uSwT * 1.1 + swP ) * uSwA; transformed.z += cos( uSwT * 0.83 + swP * 1.3 ) * uSwA * 0.8; vPbr.w = 0.0; }`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vPbr;')
         // 珠光（vPbr.w）：隨視角轉色的一層淡虹彩，亮度跟著受光走（和引擎 pearl 同一個算法，強度補上少掉的 iridescence／sheen）
         .replace('#include <opaque_fragment>', `if ( vPbr.w > 0.01 ) {
@@ -253,7 +260,7 @@ export function createBaker(W3D) {
             if (fam === 'emis') { const e = m.emissive, I = m.emissiveIntensity; r = e.r * I; gg = e.g * I; b = e.b * I; }
             for (let i = 0; i < n; i++) { col[i * 3] = r; col[i * 3 + 1] = gg; col[i * 3 + 2] = b; }
             g.setAttribute('color', new T.BufferAttribute(col, 3));
-            if (fam === 'uber') { const pb = new Float32Array(n * 4); for (let i = 0; i < n; i++) { pb[i * 4] = fl.ro; pb[i * 4 + 1] = fl.me; pb[i * 4 + 2] = fl.cc; pb[i * 4 + 3] = fl.fx; } g.setAttribute('aPbr', new T.BufferAttribute(pb, 4)); }
+            if (fam === 'uber') { const fx = fl.fx || (SWAY_RE.test(o.userData.mn || '') ? -1 : 0), pb = new Float32Array(n * 4); for (let i = 0; i < n; i++) { pb[i * 4] = fl.ro; pb[i * 4 + 1] = fl.me; pb[i * 4 + 2] = fl.cc; pb[i * 4 + 3] = fx; } g.setAttribute('aPbr', new T.BufferAttribute(pb, 4)); }
           } else if (!g.attributes.uv) g.setAttribute('uv', new T.BufferAttribute(new Float32Array(n * 2), 2));
           return g;
         });

@@ -32,7 +32,7 @@ export default {
   house: { sky: { day: ['#36b4e0', '#0c4d8e', '#04203f'], night: ['#0d2e60', '#06173a', '#020b1e'] }, fillSky: '#c4ecff', fillGround: '#24304a', bg: '#0c4d8e', bgN: '#04112a', fog: '#0b3a6e', fogN: '#04112a', mote: '#cfeaff', az: -28, pol: 62 },
   camera: {
     fov: 44, minDist: 6.5, maxDist: 40, homeDist: 27,
-    view: { az: -20, pol: 53 }, fit: { width: 0.84 },   // 預設視角：正對後牆的玻璃觀景艙，水族箱在右前
+    view: { az: -26, pol: 49 }, fit: { width: 1.0, cy: -0.02 },   // 預設視角：正對後牆的玻璃觀景艙，水族箱在右前
     home: { pos: [10.5, 21, 15.2], look: [0, 0.8, -0.2], fov: 44 },
     deco: { pos: [4.5, 23.4, 18.1], look: [0.1, 0.2, 4.2] },
     bounds: { min: [-4, 0, -3.6], max: [4, 2.6, 3.6] },

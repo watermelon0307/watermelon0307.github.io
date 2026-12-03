@@ -11,9 +11,10 @@
    燈光沿用主屋那一組（數量不變，換層不會重新編譯 shader）：每層有自己的位置與顏色，剖面圖有自己的一組，換場時兩組之間內插。
    每層有自己的存檔（space-store 的 roomState('<房間>@<層>')）：家具擺設、裝修、混搭都分開存。
    各房間的樓層內容寫在 space-lv-<房間>.js（default export { attic, garden, cellar, house }）。 */
-import { loadModel, createBaker, shadowLite } from './space-merge.js';
+import { loadModel, createBaker, shadowLite, SWAY } from './space-merge.js';
 import { petHost, petGo, petUpdate, petTap } from './space-pet.js';
 import { gardenWeather } from './space-lv-wx.js';
+import { look, lookAt, markGlow, halos, flick } from './space-look.js';
 
 export const LAYOUT = {
   attic: { zh: '閣樓', en: 'ATTIC', c: [0, 5.8, 0], box: [[-3.97, 5.8, -3.27], [3.97, 8.6, 3.27]], tag: [-4.25, 6.9, 1.2] },
@@ -25,6 +26,11 @@ export const ORDER = ['attic', 'main', 'garden', 'cellar'];
 const HOUSE_BOX = [[-4.5, -6.4, -3.7], [4.5, 8.9, 10.4]];
 const NO_MERGE = /(door|lid|flap|cover|knob|drawer|page|lens|screen|flag|bell|glass|canvas|lamp|flame|fire|petal|_l\d|curtain|rod|star|ball|orb|card|letter|toy|coin|wheel|needle|scope|fan|hand|arm|wing|tail|plush|bulb|bubble|kelp|leaf|swing|chime|_hat|horse|gift_|pond_|tree|snowman|sled|sway|spin|_water|pend|float|neon_)/i;
 const FOLD_FURN = new Set(['concrete', 'brass', 'brushedMetal']);
+/** 第四輪「有人住過」的擺設（tools/blender/space/dress.py）用的預設材質：房間自己的材質表有同名的就用房間的。 */
+const DRESS_MATS = {
+  ceramic_dWax: { color: '#f3e6cc', roughness: 0.55 }, ceramic_dTerra: { color: '#b8643c', roughness: 0.8 }, ceramic_dLeaf: { color: '#4f8a4a', roughness: 0.55 }, ceramic_dLeaf2: { color: '#86b060', roughness: 0.55 },
+  ceramic_dAmber: { color: '#c98a2a', roughness: 0.25 }, ceramic_dBottle: { color: '#3f7a62', roughness: 0.2 }, ceramic_dRuby: { color: '#a02438', roughness: 0.3 }, ceramic_dPaper: { color: '#efe4cc', roughness: 0.8 }, ceramic_dWicker: { color: '#b8894e', roughness: 0.85 }
+};
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = (x) => x * x * (3 - 2 * x);
 
@@ -87,18 +93,19 @@ export async function buildLevel(ctx, def, id, cfg, shared) {
   const baker = createBaker(W3D), keep = new Set(), skipped = [];
   for (const k in (cfg.decor || {})) (cfg.decor[k] || []).forEach((o) => Object.keys(o.set || {}).forEach((n) => keep.add(n)));
   (cfg.keep || []).forEach((n) => keep.add(n));
-  const table = Object.assign({}, def.matTable ? def.matTable(W3D, T) : {}, cfg.mats ? cfg.mats(W3D, T) : {}), cache = new Map();
+  const table = Object.assign({}, DRESS_MATS, def.matTable ? def.matTable(W3D, T) : {}, cfg.mats ? cfg.mats(W3D, T) : {}), cache = new Map();
   async function ld(name, merge = true, opts = {}) {
     const m = await loadModel(W3D, BASE + name + '.glb');
     m.traverse((o) => { if (o.isMesh && o.material) o.userData.mn = (def.canon && def.canon[o.material.name]) || o.material.name; });
     W3D.assets.applyMaterials(m, table, { cache });
+    markGlow(T, m, { child: !!opts.child });
     if (merge) baker.bake(m, Object.assign({ noMerge: NO_MERGE, keep, scope: opts.scope || 'lv' + id, foldKinds: FOLD_FURN, deep: !!opts.deep }, opts.bake || {}));
     return m;
   }
   // —— 建築：W_<牆> 各自一組（朝鏡頭降低）、其餘合併 —— //
   const arch = new T.Group(); arch.name = 'arch'; arch.position.set(C[0], C[1], C[2]); root.add(arch);
   const walls = [], ground = new T.Group(); ground.name = 'ground'; arch.add(ground);
-  let sm = null; if (cfg.shell) { try { sm = await ld(cfg.shell, false); } catch (e) { console.warn('[space:lv] 建築', id, e); skipped.push(cfg.shell); } }
+  let sm = null; if (cfg.shell) { try { sm = await ld(cfg.shell, false, { child: true }); } catch (e) { console.warn('[space:lv] 建築', id, e); skipped.push(cfg.shell); } }
   if (sm) {
     for (const nd of sm.children.slice()) {
       const wm = /^W_([a-z]+)/i.exec(nd.name || ''), wk = wm && wm[1].toLowerCase(), n = wk && cfg.walls && cfg.walls[wk];
@@ -107,7 +114,7 @@ export async function buildLevel(ctx, def, id, cfg, shared) {
         nd.traverse((o) => { if (o.isMesh) { o.userData.noPick = true; o.receiveShadow = true; o.castShadow = false; } });
         baker.bake(g, { noMerge: NO_MERGE, keep, scope: 'lvarch', deep: true });
         const detail = []; g.traverse((o) => { if (o.isMesh && /glass|lamp|deco|det/i.test(o.name + ' ' + (o.userData.mn || ''))) detail.push(o); });
-        walls.push({ group: g, n: [n[0], n[1], n[2] == null ? 0.1 : n[2]], id: wk, detail, roof: /^roof/.test(wk) });
+        walls.push({ group: g, n: [n[0], n[1], n[2] == null ? 0.1 : n[2]], id: wk, detail, roof: /^roof/.test(wk), dress: /_d$/i.test(nd.name) });   // W_<牆>_d：靠那面牆的擺設（第四輪），牆降下去時整組藏起來
       } else ground.add(nd);
     }
   }
@@ -156,7 +163,30 @@ export async function buildLevel(ctx, def, id, cfg, shared) {
     env: LC.env || [0.8, 0.3], exp: LC.exp || [1.1, 0.95], fogD: cl((LC.fog && LC.fog.day) || '#101820'), fogN: cl((LC.fog && LC.fog.night) || '#05070c'), fogDd: LC.fog && LC.fog.d != null ? LC.fog.d : 0.008, fogDn: LC.fog && LC.fog.n != null ? LC.fog.n : 0.012,
     bgD: cl((LC.bg && LC.bg[0]) || (def.palette && def.palette.bg) || '#101820'), bgN: cl((LC.bg && LC.bg[1]) || (def.palette && def.palette.night) || '#05070c')
   };
+  // —— 第四輪：地下室與夜裡不要一片黑——整體提亮（曝光、補光、點光）＋牆上燭台的點光源（高畫質才有多出來的 4 盞） —— //
+  { const BO = Object.assign({}, ({ cellar: { exp: 1.4, fill: 2.1, env: 1.5, pt: 1.75, ptD: 1.3, gr: '#7a5038', grK: 0.55, sky: '#ffe2c8', skyK: 0.35 },
+      attic: { exp: 1.1, expN: 1.28, fill: 1.15, fillN: 2.0, env: 1.1, envN: 1.5, pt: 1.15, ptN: 1.5, ptD: 1.2, gr: '#6a4a3a', grK: 0.3 },
+      garden: { exp: 1.04, expN: 1.24, fill: 1.08, fillN: 1.8, env: 1.0, envN: 1.4, pt: 1.1, ptN: 1.4, ptD: 1.15 } })[id] || {}, cfg.boost || {});
+    if (BO.exp) LV.exp = [LV.exp[0] * BO.exp, LV.exp[1] * (BO.expN || BO.exp)];
+    if (BO.env) LV.env = [LV.env[0] * BO.env, LV.env[1] * (BO.envN || BO.env)];
+    if (BO.fill) { LV.fillD *= BO.fill; LV.fillN *= (BO.fillN || BO.fill); }
+    if (BO.gr) LV.fillGround.lerp(new T.Color(BO.gr), BO.grK || 0.5);
+    if (BO.sky) LV.fillSky.lerp(new T.Color(BO.sky), BO.skyK || 0.3);
+    rigPos.pts.forEach((p) => { p.d *= BO.pt || 1; p.n *= (BO.ptN || BO.pt || 1); p.dist *= BO.ptD || 1; });
+    // 牆上燭台、壁燈（Blender 擺設時記在 levels.json 的 _glow）：挑離得最開的幾盞補成點光源
+    const gl = (cfg.glow || []).slice(), pick = [];
+    while (pick.length < 9 - rigPos.pts.length && gl.length) {
+      let bi = 0, bd = -1; gl.forEach((g, i) => { const dmin = pick.concat(rigPos.pts.map((p) => ({ x: p.pos[0] - C[0], z: p.pos[2] - C[2] }))).reduce((m, q) => Math.min(m, Math.hypot(g[0] - (q.x != null ? q.x : q[0]), g[2] - (q.z != null ? q.z : q[2]))), 99); if (dmin > bd) { bd = dmin; bi = i; } });
+      if (bd < 1.2) break; const g = gl.splice(bi, 1)[0]; pick.push(g);
+    }
+    pick.forEach((g) => rigPos.pts.push({ pos: V([g[0], g[1] + 0.1, g[2]]), color: new T.Color(g[3] || '#ffb860'), d: (id === 'cellar' ? 1.1 : 0.5), n: 1.9, dist: 2.6, k: 1 }));
+  }
   const emis = []; root.traverse((o) => { if (o.isMesh && o.material && o.material.emissiveIntensity != null && o.material.emissiveIntensity > 0 && !emis.includes(o)) { const u = o.material.userData; if (u.ei0 == null) u.ei0 = o.material.emissiveIntensity; o.userData.ei0 = u.ei0; emis.push(o); } });
+  // —— 質感層（第四輪）：接觸陰影與牆面漸層（全頁一組 uniform，換層時 lookAt）、燈的光暈、燭火閃爍 —— //
+  const LB = cfg.look || {}, ib = LB.box || (id === 'garden' ? [[-4.1, -3.2], [4.1, 3.2]] : id === 'attic' ? [[-3.74, -3.04], [3.74, 3.04]] : [[-3.84, -2.99], [3.84, 2.99]]);
+  const lookBox = { box: [[ib[0][0] + C[0], ib[0][1] + C[2]], [ib[1][0] + C[0], ib[1][1] + C[2]]], floorY: C[1], h: LB.h || (id === 'garden' ? 1.6 : 3.0), k: LB.k == null ? (id === 'garden' ? 0.45 : 1) : LB.k, g: LB.g == null ? 1 : LB.g };
+  const hl = halos(T, root, { root, size: LB.haloSize || 0.9, base: LB.halo || (id === 'cellar' ? [0.6, 0.85] : id === 'garden' ? [0.06, 0.85] : [0.3, 0.8]) });
+  const warm = rigPos.pts.map((q) => q.color.r > q.color.b * 1.15);
 
   // —— 裝修 —— //
   function applyDecor(rsx, quiet) {
@@ -179,7 +209,8 @@ export async function buildLevel(ctx, def, id, cfg, shared) {
 
   // —— 寵物：這一層的場地（睡覺：閣樓臥榻、花園寵物屋前；從門口／樓梯口／主屋門口走進來） —— //
   { const ent = byId.door || byId.stairs || byId.house || null, entry = ent ? [ent.home.x + (C[0] - ent.home.x) * 0.3, ent.home.z + (C[2] - ent.home.z) * 0.3] : [C[0], C[2] + 1];
-    petHost(id, { ctx, T, W3D, root, ground: () => C[1], bounds, furn: () => fu, bed: byId.seat || byId.pethouse || null, bedIn: false, entry, say: ctx.say, audio }).catch(() => {}); }
+    const pin = cfg.dressBlock && cfg.dressBlock.length ? 0.24 : 0, petB = { minX: bounds.minX + pin, maxX: bounds.maxX - pin, minZ: bounds.minZ + pin, maxZ: bounds.maxZ - pin };   // 牆邊有擺設：寵物離牆再遠一點
+    petHost(id, { ctx, T, W3D, root, ground: () => C[1], bounds: petB, furn: () => fu, bed: byId.seat || byId.pethouse || null, bedIn: false, entry, say: ctx.say, audio }).catch(() => {}); }
 
   // —— 花園的天氣：雨絲＋水花、雪片（海底＝海雪），全域的雨雪拉遠看幾乎看不到 —— //
   const gwx = cfg.outside || id === 'garden' ? gardenWeather({ T, root, box: LAYOUT[id].box, under: def.id === 'ocean' || !!cfg.under, tint: (def.palette && def.palette.rain) || '#d8ecff', snowTint: (def.palette && def.palette.snow) || '#ffffff', quality: (W3D.Q && W3D.Q.density) || 1 }) : null;
@@ -193,7 +224,7 @@ export async function buildLevel(ctx, def, id, cfg, shared) {
     L.sun.color.copy(LV.sunC).lerp(LV.sunCN, night); L.sun.intensity = k(LV.sunD, LV.sunN) * (1 - d * 0.6) * aw + fl * 3;
     L.spot.color.copy(LV.spotC); L.spot.intensity = k(LV.spotD, LV.spotN) * (1 - d * 0.5) * aw;
     const vis = shared.visPts();
-    vis.forEach((p, i) => { const q = rigPos.pts[i]; if (!q) { p.intensity = 0; return; } p.color.copy(q.color); p.distance = q.dist; p.intensity = k(q.d, q.n) * aw * q.k; });
+    vis.forEach((p, i) => { const q = rigPos.pts[i]; if (!q) { p.intensity = 0; return; } p.color.copy(q.color); p.distance = q.dist; p.intensity = k(q.d, q.n) * aw * q.k * (warm[i] && !live.calm ? flick(t, i) : 1); });
     stage.scene.environmentIntensity = k(LV.env[0], LV.env[1]) * (1 - d * 0.15);
     stage.exposure = k(LV.exp[0], LV.exp[1]) * (0.85 + 0.15 * aw) * (1 - d * 0.1);
     const fog = stage.scene.fog; if (fog) { fog.color.copy(LV.fogD).lerp(LV.fogN, night); fog.density = k(LV.fogDd, LV.fogDn) + (wx.fog || 0) * 0.03; }
@@ -202,6 +233,7 @@ export async function buildLevel(ctx, def, id, cfg, shared) {
     const calm = !!live.calm;
     ex.update && ex.update(dt, calm ? 0 : t, live, wx, aw, night, calm);
     gwx && gwx.update(dt, t, wx, calm, night);
+    hl.update(dt, t, night, aw, 1 - d * 0.3, calm); SWAY.uSwT.value = t; SWAY.uSwA.value = calm ? 0 : 0.012;
     petUpdate(id, dt, calm ? 0 : t, night, calm);
   }
   function reveal(v, instant) {
@@ -214,17 +246,22 @@ export async function buildLevel(ctx, def, id, cfg, shared) {
     });
     ex.reveal && ex.reveal(v, instant);
   }
+  look(T, root);
   const room = {
-    id, lv: id, cfg, root, center: C, floorY: C[1], rigPos, mixHost: cfg.mixHost || null,
+    id, lv: id, cfg, root, lookBox, halos: hl, LV, rigPts: rigPos.pts, center: C, floorY: C[1], rigPos, mixHost: cfg.mixHost || null,
     furniture: fu, walls, supports, floor: floorPick, bounds, skipped,
-    blockAt(x, z, hx, hz, f) { return !!(cfg.blockAt && cfg.blockAt(x - C[0], z - C[2], hx, hz, f)); },
-    adopt(f, model, all) { baker.bake(model, { scope: 'lvmix', foldKinds: FOLD_FURN, deep: true }); model.traverse((o) => { if (o.isMesh) o.userData.fidRoot = f.id; }); shadowLite(T, all || fu, NO_MERGE, cfg.casters || 6); },
+    blockAt(x, z, hx, hz, f) {
+      const lx = x - C[0], lz = z - C[2]; if (cfg.blockAt && cfg.blockAt(lx, lz, hx, hz, f)) return true;
+      for (const b of cfg.dressBlock || []) if (lx + hx > b[0] && lx - hx < b[2] && lz + hz > b[1] && lz - hz < b[3]) return true;   // 牆邊、地上的擺設（levels.json 的 _block）
+      return false;
+    },
+    adopt(f, model, all) { markGlow(T, model); baker.bake(model, { scope: 'lvmix', foldKinds: FOLD_FURN, deep: true }); look(T, model); hl.refresh(); model.traverse((o) => { if (o.isMesh) o.userData.fidRoot = f.id; }); shadowLite(T, all || fu, NO_MERGE, cfg.casters || 6); },
     decor: cfg.decor || {}, update, applyDecor, reveal,
     awake(v) { aw = v; ex.awake && ex.awake(v); },
     enter() { ex.enter && ex.enter(); }, leave() { ex.leave && ex.leave(); },
     setNight() { }, setWeather(name, quiet) { ex.setWeather && ex.setWeather(name, quiet); }, setRoof() { },
     audio(a) { ex.audio && ex.audio(a); },
-    onQuality() { baker.requalify(); ex.onQuality && ex.onQuality(); },
+    onQuality() { baker.requalify(); ex.onQuality && ex.onQuality(); look(T, root); },
     levelAt() { return C[1]; },
     floorTap(p) {
       const ring = new T.Mesh(new T.RingGeometry(0.05, 0.08, 32), new T.MeshBasicMaterial({ color: cfg.ringCol || '#ffffff', transparent: true, opacity: 0.8, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, C[1] + 0.03, p.z); ring.userData.noPick = true; root.add(ring);
@@ -440,7 +477,7 @@ export function createLevels(core) {
     const cc = cfg.camera || {}, b = LAYOUT[id].box, c = LAYOUT[id].c;
     const look = [c[0], c[1] + (cc.lookY == null ? 0.8 : cc.lookY), c[2]];
     const v = cc.view || { az: -22, pol: 56 };
-    return { fov: cc.fov || def.camera.fov, minDist: cc.minDist || 6.5, maxDist: cc.maxDist || 40, view: Object.assign({ look }, v), fit: Object.assign({ width: 0.84, box: b, lookY: look[1] }, cc.fit || {}),
+    return { fov: cc.fov || def.camera.fov, minDist: cc.minDist || 6.5, maxDist: cc.maxDist || 40, view: Object.assign({ look }, v), fit: Object.assign({ width: 1.02, cy: -0.02, box: b, lookY: look[1] }, cc.fit || {}),   // 第四輪：直式手機上房間放大到填滿寬度（左右兩個角可以稍微出框）
       bounds: { min: [b[0][0] - 0.2, b[0][1], b[0][2] - 0.4], max: [b[1][0] + 0.2, b[0][1] + 2.6, b[1][2] + 0.4] }, deco: null, polar: cc.polar || [0.3, 1.36] };
   }
   function housePose() { return core.fitPose(core.viewPose({ az: (def.house && def.house.az) || -26, pol: (def.house && def.house.pol) || 60, look: [0, 1.2, 3.4] }, def.camera.fov), { width: 0.92, cy: 0.02, box: HOUSE_BOX, lookY: 1.2 }, stage.camera.aspect || 0.46); }
@@ -472,6 +509,7 @@ export function createLevels(core) {
       else { await proxy(from); }
       if (from !== 'main' && LVL[from] && LVL[from].leave) LVL[from].leave();
       cur = id; posDirty = true;
+      if (L.lookBox) lookAt(T, L.lookBox);
       await core.useLevel(L, !!L.first); const first = !!L.first; L.first = false;
       L.enter && L.enter(); petGo(id);
       showFor(mode === 'house' ? 'house' : 'level');

@@ -152,8 +152,8 @@ export function build(o) {
     const cfg = Object.assign({
       walls: lv === 'garden' ? {} : Object.assign({ back: [0, -1], front: [0, 1, 0.1], left: [-1, 0, 0.18], right: [1, 0, 0.18] }, lv === 'attic' ? { roofb: [0, -1, -0.35], rooff: [0, 1, -0.35] } : {}),
       bounds: lv === 'garden' ? { minX: -3.95, maxX: 3.95, minZ: -2.9, maxZ: 3.05 } : lv === 'attic' ? { minX: -3.62, maxX: 3.7, minZ: -2.95, maxZ: 2.95 } : { minX: -3.6, maxX: 3.66, minZ: -2.85, maxZ: 2.85 },
-      camera: { view: { az: lv === 'garden' ? -18 : -22, pol: 55 }, lookY: lv === 'garden' ? 0.6 : 0.9 },
-      shell: 'lv_' + lv, casters: 6, mats: o.mats, weatherY: lv === 'garden' ? 0 : lv === 'attic' ? 3.4 : null, facade: lv === 'garden'
+      camera: { view: { az: lv === 'garden' ? -30 : -38, pol: lv === 'garden' ? 47 : 48 }, lookY: lv === 'garden' ? 0.6 : 0.9 },   // 等角微縮模型的角度（第四輪）
+      shell: 'lv_' + lv, casters: 6, mats: o.mats, glow: (o.F && o.F.raw && o.F.raw[lv] && o.F.raw[lv]._glow) || [], dressBlock: (o.F && o.F.raw && o.F.raw[lv] && o.F.raw[lv]._block) || [], weatherY: lv === 'garden' ? 0 : lv === 'attic' ? 3.4 : null, facade: lv === 'garden'
     }, L.cfg || {});
     cfg.furniture = base.filter((f) => !skip.has(f.id)).map((f) => (L.over && L.over[f.id] ? Object.assign(f, L.over[f.id]) : f)).concat((L.extra || []).filter(Boolean));
     cfg.setup = async (env) => {
