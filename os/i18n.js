@@ -193,7 +193,7 @@
     'set.ai.cur':         { 'zh-Hant': '目前：{n}', 'zh-Hans': '目前：{n}', ja: '現在：{n}', ko: '현재: {n}', en: 'Now: {n}' },
     'set.ai.demo':        { 'zh-Hant': '目前：離線示範', 'zh-Hans': '目前：离线示范', ja: '現在：オフラインのデモ', ko: '현재: 오프라인 데모', en: 'Now: offline demo' },
     'set.mcp':            { 'zh-Hant': '外部服務（MCP）', 'zh-Hans': '外部服务（MCP）', ja: '外部サービス（MCP）', ko: '외부 서비스 (MCP)', en: 'External services (MCP)' },
-    'set.mcp.sub':        { 'zh-Hant': '讓 TA 能查路線、點咖啡⋯，已連線 {n} 個', 'zh-Hans': '让 TA 能查路线、点咖啡⋯，已连线 {n} 个', ja: '経路検索やコーヒーの注文など。{n} 件接続中', ko: '길 찾기, 커피 주문 등. {n}개 연결됨', en: 'Let them check routes, order coffee… {n} connected' },
+    'set.mcp.sub':        { 'zh-Hant': '接上 MCP 服務，TA 就能用它的工具；已連線 {n} 個', 'zh-Hans': '接上 MCP 服务，TA 就能用它的工具；已连线 {n} 个', ja: 'MCP サービスをつなぐと、TA がそのツールを使えます。{n} 件接続中', ko: 'MCP 서비스를 연결하면 TA가 그 도구를 쓸 수 있어요. {n}개 연결됨', en: 'Connect MCP services so they can use the tools · {n} connected' },
     'set.diag':           { 'zh-Hant': '連線診斷', 'zh-Hans': '连线诊断', ja: '接続診断', ko: '연결 진단', en: 'Connection check' },
     'set.diag.sub':       { 'zh-Hant': '測試連線、錯誤代碼、排程', 'zh-Hans': '测试连线、错误代码、排程', ja: '接続テスト、エラーコード、スケジュール', ko: '연결 테스트, 오류 코드, 예약 작업', en: 'Test the connection, error codes, schedules' },
     'set.backup':         { 'zh-Hant': '備份到檔案', 'zh-Hans': '备份到文件', ja: 'ファイルにバックアップ', ko: '파일로 백업', en: 'Back up to a file' },
