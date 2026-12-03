@@ -359,7 +359,7 @@
         var img = '';
         try { var q = window.qrcode(0, 'M'); q.addData(d.qrurl); q.make(); img = q.createDataURL(6, 4); } catch (e) { img = ''; }
         render(img); poll(qrKey);
-      }).catch(function (e) { busy = false; msg = e.status === 404 ? '雲端音樂伺服器還是舊版，暫時不能掃碼：要到 Render 把 warmth-ncm-api 部署成最新版。現在可以先按「先不登入，直接聽」。' : e.message; render(); });
+      }).catch(function (e) { busy = false; msg = e.status === 404 ? '雲端音樂伺服器還是舊版，暫時不能掃碼：要到 Render 把音樂伺服器部署成最新版。現在可以先按「先不登入，直接聽」。' : e.message; render(); });
     }
     function poll(key) {
       qrT = setTimeout(function () {
@@ -369,6 +369,7 @@
           var el = card.querySelector('.qst');
           if (r.code === 800) { stopQr(); msg = '二維碼過期了，按「重新取得」'; render(); return; }
           if (r.code === 803) { if (r.auth) setAuth(r.auth); stopQr(); msg = ''; status(); return; }
+          if (r.code === -462 || r.code === 8821) { stopQr(); msg = '網易雲擋下了這台音樂伺服器（要求驗證），暫時不能掃碼。可以先按「先不登入，直接聽」。'; render(); return; }
           if (el) el.textContent = r.code === 802 ? (r.nickname ? r.nickname + '，' : '') + '請在手機上按「確認登入」' : r.code === 801 ? '用網易雲 App「掃一掃」掃描' : (r.message || ('登入被拒絕（code ' + r.code + '）'));
           poll(key);
         }).catch(function (e) { var el = card.querySelector('.qst'); if (el) el.textContent = e.message; poll(key); });
