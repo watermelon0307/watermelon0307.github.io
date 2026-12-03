@@ -1,0 +1,841 @@
+{
+ "ocean_kit": {
+  "objects": [
+   {
+    "name": "SM_B1",
+    "tris": 370,
+    "verts": 193,
+    "faces": 209,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 3,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.069018,
+    "size_m": [
+     0.72,
+     0.72,
+     0.31
+    ],
+    "min": [
+     -0.36,
+     -0.36,
+     0.0
+    ],
+    "max": [
+     0.36,
+     0.36,
+     0.31
+    ],
+    "materials": [
+     "pearl",
+     "opticalGlass_aqua",
+     "emissive_owner",
+     "brass"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_B2",
+    "tris": 200,
+    "verts": 110,
+    "faces": 122,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 2,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.090146,
+    "size_m": [
+     0.74,
+     0.6409,
+     0.68
+    ],
+    "min": [
+     -0.37,
+     -0.3204,
+     0.0
+    ],
+    "max": [
+     0.37,
+     0.3204,
+     0.68
+    ],
+    "materials": [
+     "pearl",
+     "brass",
+     "acrylic_aqua",
+     "acrylic_lilac",
+     "emissive_owner"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_B3",
+    "tris": 550,
+    "verts": 293,
+    "faces": 301,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 11,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.116463,
+    "size_m": [
+     0.9132,
+     0.9273,
+     0.815
+    ],
+    "min": [
+     -0.4424,
+     -0.4636,
+     0.0
+    ],
+    "max": [
+     0.4708,
+     0.4636,
+     0.815
+    ],
+    "materials": [
+     "pearl",
+     "ceramic",
+     "pearl_rose",
+     "emissive_owner"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_B4",
+    "tris": 802,
+    "verts": 410,
+    "faces": 449,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 1,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.250722,
+    "size_m": [
+     0.9,
+     0.9,
+     0.72
+    ],
+    "min": [
+     -0.45,
+     -0.45,
+     0.0
+    ],
+    "max": [
+     0.45,
+     0.45,
+     0.72
+    ],
+    "materials": [
+     "pearl",
+     "opticalGlass",
+     "brass",
+     "ceramic",
+     "emissive_owner"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_B5",
+    "tris": 762,
+    "verts": 387,
+    "faces": 413,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 1,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.242798,
+    "size_m": [
+     0.94,
+     0.94,
+     2.095
+    ],
+    "min": [
+     -0.47,
+     -0.47,
+     0.0
+    ],
+    "max": [
+     0.47,
+     0.47,
+     2.095
+    ],
+    "materials": [
+     "pearl",
+     "pearl_aqua",
+     "brass",
+     "emissive_owner"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_PAWN",
+    "tris": 888,
+    "verts": 452,
+    "faces": 498,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.07499,
+    "size_m": [
+     0.63,
+     0.63,
+     0.98
+    ],
+    "min": [
+     -0.315,
+     -0.315,
+     0.0
+    ],
+    "max": [
+     0.315,
+     0.315,
+     0.98
+    ],
+    "materials": [
+     "pearl",
+     "lacquer_owner",
+     "brass",
+     "opticalGlass_aqua",
+     "emissive_owner"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_TRAIN",
+    "tris": 236,
+    "verts": 122,
+    "faces": 132,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.083469,
+    "size_m": [
+     1.0,
+     0.3315,
+     0.34
+    ],
+    "min": [
+     -0.5,
+     -0.1657,
+     -0.0
+    ],
+    "max": [
+     0.5,
+     0.1657,
+     0.34
+    ],
+    "materials": [
+     "chrome",
+     "lacquer_navy",
+     "emissive_window"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_CORAL",
+    "tris": 300,
+    "verts": 172,
+    "faces": 168,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 12,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.004409,
+    "size_m": [
+     0.3776,
+     0.4024,
+     0.4451
+    ],
+    "min": [
+     -0.1716,
+     -0.2012,
+     0.0
+    ],
+    "max": [
+     0.206,
+     0.2012,
+     0.4451
+    ],
+    "materials": [
+     "ceramic_coral"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_FAN",
+    "tris": 64,
+    "verts": 36,
+    "faces": 22,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 4,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.003978,
+    "size_m": [
+     0.639,
+     0.04,
+     0.39
+    ],
+    "min": [
+     -0.3195,
+     -0.02,
+     0.0
+    ],
+    "max": [
+     0.3195,
+     0.02,
+     0.39
+    ],
+    "materials": [
+     "ceramic_fan"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_KELP",
+    "tris": 52,
+    "verts": 28,
+    "faces": 26,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.001084,
+    "size_m": [
+     0.2171,
+     0.0717,
+     0.9
+    ],
+    "min": [
+     -0.1087,
+     -0.0297,
+     0.0
+    ],
+    "max": [
+     0.1084,
+     0.042,
+     0.9
+    ],
+    "materials": [
+     "plastic_kelp"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_ROCK",
+    "tris": 90,
+    "verts": 47,
+    "faces": 54,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.051316,
+    "size_m": [
+     0.6389,
+     0.6587,
+     0.2604
+    ],
+    "min": [
+     -0.3195,
+     -0.3137,
+     0.0
+    ],
+    "max": [
+     0.3195,
+     0.345,
+     0.2604
+    ],
+    "materials": [
+     "blackStone_reef"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_CRYSTALS",
+    "tris": 96,
+    "verts": 56,
+    "faces": 72,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.003554,
+    "size_m": [
+     0.2362,
+     0.2637,
+     0.2752
+    ],
+    "min": [
+     -0.0988,
+     -0.1368,
+     -0.0152
+    ],
+    "max": [
+     0.1373,
+     0.1269,
+     0.26
+    ],
+    "materials": [
+     "acrylic_aqua",
+     "acrylic_lilac"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_JELLY",
+    "tris": 172,
+    "verts": 98,
+    "faces": 100,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.01608,
+    "size_m": [
+     0.4,
+     0.39,
+     0.48
+    ],
+    "min": [
+     -0.2,
+     -0.195,
+     -0.18
+    ],
+    "max": [
+     0.2,
+     0.195,
+     0.3
+    ],
+    "materials": [
+     "emissive_jelly"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_FISH",
+    "tris": 56,
+    "verts": 32,
+    "faces": 37,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.000793,
+    "size_m": [
+     0.29,
+     0.09,
+     0.1
+    ],
+    "min": [
+     -0.12,
+     -0.045,
+     -0.05
+    ],
+    "max": [
+     0.17,
+     0.045,
+     0.05
+    ],
+    "materials": [
+     "pearl_fish"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "ocean_kit.glb",
+   "bytes": 97380,
+   "kb": 95.1,
+   "tris": 4638,
+   "verts": 4535,
+   "meshes": 14,
+   "primitives": 38,
+   "materials": [
+    "pearl",
+    "opticalGlass_aqua",
+    "emissive_owner",
+    "brass",
+    "acrylic_aqua",
+    "acrylic_lilac",
+    "ceramic",
+    "pearl_rose",
+    "opticalGlass",
+    "pearl_aqua",
+    "ceramic_coral",
+    "ceramic_fan",
+    "pearl_fish",
+    "emissive_jelly",
+    "plastic_kelp",
+    "lacquer_owner",
+    "blackStone_reef",
+    "chrome",
+    "lacquer_navy",
+    "emissive_window"
+   ],
+   "nodes": [
+    "SM_B1",
+    "SM_B2",
+    "SM_B3",
+    "SM_B4",
+    "SM_B5",
+    "SM_CORAL",
+    "SM_CRYSTALS",
+    "SM_FAN",
+    "SM_FISH",
+    "SM_JELLY",
+    "SM_KELP",
+    "SM_PAWN",
+    "SM_ROCK",
+    "SM_TRAIN"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_emissive_strength",
+    "KHR_materials_ior"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION"
+   ],
+   "bbox_yup_min": [
+    -0.5,
+    -0.18,
+    -0.47
+   ],
+   "bbox_yup_max": [
+    0.5,
+    2.095,
+    0.47
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
+  },
+  "seconds": 0.18
+ },
+ "ocean_lm": {
+  "objects": [
+   {
+    "name": "SM_LM_station",
+    "tris": 992,
+    "verts": 546,
+    "faces": 490,
+    "non_manifold_edges": 52,
+    "boundary_edges": 46,
+    "ngons": 8,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 2.255525,
+    "size_m": [
+     3.6,
+     1.304,
+     1.0928
+    ],
+    "min": [
+     -1.8,
+     -0.652,
+     0.0
+    ],
+    "max": [
+     1.8,
+     0.652,
+     1.0928
+    ],
+    "materials": [
+     "pearl",
+     "emissive_cyan",
+     "clearGlass_aqua",
+     "brass",
+     "oak",
+     "ceramic",
+     "emissive_sign"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_LM_jelly",
+    "tris": 1734,
+    "verts": 904,
+    "faces": 973,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 15,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 7.843775,
+    "size_m": [
+     3.06,
+     3.06,
+     1.78
+    ],
+    "min": [
+     -1.53,
+     -1.53,
+     0.0
+    ],
+    "max": [
+     1.53,
+     1.53,
+     1.78
+    ],
+    "materials": [
+     "pearl",
+     "plaster_sand",
+     "opticalGlass",
+     "brass",
+     "ceramic_fan",
+     "ceramic_coral",
+     "emissive_cyan"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_LM_palace",
+    "tris": 916,
+    "verts": 481,
+    "faces": 485,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 6,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 3.177147,
+    "size_m": [
+     2.94,
+     2.94,
+     2.94
+    ],
+    "min": [
+     -1.47,
+     -1.47,
+     0.0
+    ],
+    "max": [
+     1.47,
+     1.47,
+     2.94
+    ],
+    "materials": [
+     "pearl",
+     "brass",
+     "opticalGlass_aqua",
+     "acrylic_aqua",
+     "emissive_cyan"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_LM_coral",
+    "tris": 800,
+    "verts": 436,
+    "faces": 472,
+    "non_manifold_edges": 14,
+    "boundary_edges": 12,
+    "ngons": 10,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.816347,
+    "size_m": [
+     3.2,
+     1.4485,
+     0.7123
+    ],
+    "min": [
+     -1.6,
+     -0.8485,
+     0.0
+    ],
+    "max": [
+     1.6,
+     0.6,
+     0.7123
+    ],
+    "materials": [
+     "plaster_sand",
+     "pearl",
+     "lacquer_coral",
+     "emissive_window",
+     "lacquer_lilac",
+     "lacquer_mint",
+     "lacquer_gold",
+     "ceramic_coral"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_LM_lab",
+    "tris": 892,
+    "verts": 462,
+    "faces": 472,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 10,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 0.926571,
+    "size_m": [
+     1.84,
+     1.84,
+     2.3
+    ],
+    "min": [
+     -0.92,
+     -0.92,
+     0.0
+    ],
+    "max": [
+     0.92,
+     0.92,
+     2.3
+    ],
+    "materials": [
+     "concrete_sea",
+     "iron",
+     "chrome_sub",
+     "emissive_cyan",
+     "brass",
+     "emissive_warm"
+    ],
+    "uv": false,
+    "scale_applied": true
+   },
+   {
+    "name": "SM_LM_resort",
+    "tris": 956,
+    "verts": 500,
+    "faces": 488,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "ngons": 24,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "signed_volume": 1.652933,
+    "size_m": [
+     2.6409,
+     2.0092,
+     1.2436
+    ],
+    "min": [
+     -1.3034,
+     -1.65,
+     -0.06
+    ],
+    "max": [
+     1.3375,
+     0.3592,
+     1.1836
+    ],
+    "materials": [
+     "pearl_rose",
+     "pearl",
+     "oak"
+    ],
+    "uv": false,
+    "scale_applied": true
+   }
+  ],
+  "issues": [],
+  "glb": {
+   "file": "ocean_lm.glb",
+   "bytes": 122312,
+   "kb": 119.4,
+   "tris": 6290,
+   "verts": 6342,
+   "meshes": 6,
+   "primitives": 36,
+   "materials": [
+    "plaster_sand",
+    "pearl",
+    "lacquer_coral",
+    "emissive_window",
+    "lacquer_lilac",
+    "lacquer_mint",
+    "lacquer_gold",
+    "ceramic_coral",
+    "opticalGlass",
+    "brass",
+    "ceramic_fan",
+    "emissive_cyan",
+    "concrete_sea",
+    "iron",
+    "chrome_sub",
+    "emissive_warm",
+    "opticalGlass_aqua",
+    "acrylic_aqua",
+    "pearl_rose",
+    "oak",
+    "clearGlass_aqua",
+    "ceramic",
+    "emissive_sign"
+   ],
+   "nodes": [
+    "SM_LM_coral",
+    "SM_LM_jelly",
+    "SM_LM_lab",
+    "SM_LM_palace",
+    "SM_LM_resort",
+    "SM_LM_station"
+   ],
+   "extensions": [
+    "KHR_materials_transmission",
+    "KHR_materials_emissive_strength",
+    "KHR_materials_ior"
+   ],
+   "images": 0,
+   "attributes": [
+    "NORMAL",
+    "POSITION"
+   ],
+   "bbox_yup_min": [
+    -1.8,
+    -0.06,
+    -1.53
+   ],
+   "bbox_yup_max": [
+    1.8,
+    2.94,
+    1.65
+   ],
+   "generator": "Khronos glTF Blender I/O v5.3.43",
+   "quantized": true
+  },
+  "seconds": 0.25
+ }
+}
