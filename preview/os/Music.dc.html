@@ -58,7 +58,28 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
 @keyframes horn{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
 @keyframes podRing{to{transform:rotate(360deg)}}
 .mdlcd{display:inline-block;white-space:nowrap;padding-left:236px;animation:lcd 10s linear infinite}
-.dk{position:absolute;left:50%;top:10px;width:176px;height:246px;margin-left:-88px;padding:0;border-radius:22px;transform-origin:50% 170%;overflow:hidden;text-align:left;color:#F4F1FA}
+.dkst{position:absolute;left:0;right:0;top:40px;bottom:0;perspective:820px;perspective-origin:50% 36%}
+.dkfl{position:absolute;left:50%;top:222px;width:280px;height:44px;margin-left:-140px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.62),rgba(0,0,0,0));pointer-events:none}
+.dk{position:absolute;left:50%;top:44px;width:164px;height:164px;margin-left:-82px;padding:0;border:0;background:none;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;-webkit-tap-highlight-color:transparent;color:#F4F1FA}
+.dk>i{position:absolute;display:block;font-style:normal;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.dk .cdm{position:absolute;inset:0;background:#05060F;pointer-events:none}
+.cdf{inset:0;transform:translateZ(7px);border-radius:3px;overflow:hidden;background:rgba(214,224,255,.07);box-shadow:inset 0 0 0 1px rgba(238,244,255,.5),inset 0 0 0 2.5px rgba(0,0,0,.22)}
+.cda{position:absolute;left:12px;top:3px;right:3px;bottom:3px;border-radius:1px;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.cdh{position:absolute;left:0;top:0;bottom:0;width:12px;background:repeating-linear-gradient(180deg,rgba(255,255,255,.34) 0 1px,rgba(255,255,255,.05) 1px 3.5px),linear-gradient(90deg,rgba(40,44,62,.75),rgba(18,20,32,.55));box-shadow:inset -1px 0 0 rgba(255,255,255,.35)}
+.cdg{position:absolute;inset:0;background-image:linear-gradient(112deg,rgba(255,255,255,0) 28%,rgba(255,255,255,.46) 41%,rgba(255,255,255,0) 50%,rgba(255,255,255,0) 60%,rgba(255,255,255,.18) 68%,rgba(255,255,255,0) 76%);background-size:320% 100%;background-repeat:no-repeat;pointer-events:none}
+.cdf .eq{position:absolute;right:9px;top:9px}
+.cdk{inset:0;transform:rotateY(180deg) translateZ(7px);border-radius:3px;box-shadow:inset 0 0 0 1px rgba(238,244,255,.4)}
+.cdl,.cdr{top:0;left:75px;width:14px;height:164px;overflow:hidden}
+.cdl{transform:rotateY(-90deg) translateZ(82px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
+.cdr{transform:rotateY(90deg) translateZ(82px);background:linear-gradient(90deg,rgba(225,234,255,.34),rgba(225,234,255,.12) 50%,rgba(225,234,255,.3));box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
+.cdt,.cdo{left:0;top:75px;width:164px;height:14px;background:linear-gradient(180deg,rgba(225,234,255,.3),rgba(225,234,255,.1));box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.cdt{transform:rotateX(90deg) translateZ(82px)}
+.cdo{transform:rotateX(-90deg) translateZ(82px)}
+.cdlt{position:absolute;left:0;top:8px;bottom:8px;width:14px;writing-mode:vertical-rl;font-size:8px;font-weight:800;letter-spacing:.1em;line-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:rgba(255,255,255,.92);text-shadow:0 1px 1px rgba(0,0,0,.4)}
+.cdd{left:8px;top:8px;width:148px;height:148px;border-radius:50%}
+.cdsp{position:absolute;inset:0;border-radius:50%;animation:spin 2.6s linear infinite;background:radial-gradient(circle,rgba(0,0,0,0) 0 6.4%,rgba(255,255,255,.96) 6.9% 8%,rgba(198,204,216,.92) 8.4% 14.6%,rgba(0,0,0,0) 15.2%),repeating-radial-gradient(circle,rgba(255,255,255,0) 0 1.6px,rgba(255,255,255,.07) 1.6px 2.2px),conic-gradient(from 25deg,#D6DBE6,#F8F9FC,#A7B0C3,#EEF1F6,#BFE3E8,#F9F2FA,#B3BACB,#E9DDF2,#D6DBE6);box-shadow:0 0 0 1px rgba(0,0,0,.18),0 6px 14px rgba(0,0,0,.35)}
+.cdlb{position:absolute;inset:26%;border-radius:50%;-webkit-mask:radial-gradient(circle,transparent 0 17%,#000 18%);mask:radial-gradient(circle,transparent 0 17%,#000 18%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
+@media (prefers-reduced-motion: reduce){.dk,.cdd{transition:none!important}.cdsp{animation:none}}
 .gyb{width:46px;height:46px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#FFFFFF;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),0 10px 22px -12px rgba(0,0,0,.9);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 @keyframes eq{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
 @keyframes pop{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
@@ -153,12 +174,14 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
       </button>
 
       <div sc-camel-on-pointer-down="{{dk.down}}" sc-camel-on-pointer-move="{{dk.move}}" sc-camel-on-pointer-up="{{dk.up}}" sc-camel-on-pointer-cancel="{{dk.up}}" style="position: relative; margin: 20px -18px 0; height: 318px; overflow: hidden; touch-action: pan-y">
-        <div style="position: absolute; left: 20px; right: 20px; top: 0; display: flex; align-items: baseline; gap: 8px"><b style="flex: 1; font-family: 'Dancing Script', 'Noto Serif TC', serif; font-size: 27px; font-weight: 700; color: #F4F1FA">Music Deck</b><span style="font-size: 11.5px; color: #8C9BC2">左右滑動，點中間的卡片播放</span></div>
-        <div style="position: absolute; left: 0; right: 0; top: 40px; bottom: 0">
-          <sc-for list="{{dk.cards}}" as="k" hint-placeholder-count="5"><button sc-camel-on-click="{{k.go}}" aria-label="{{k.aria}}" class="dk" style="transform: {{k.tf}}; z-index: {{k.z}}; opacity: {{k.op}}; filter: {{k.fl}}; pointer-events: {{k.pe}}; transition: {{k.tr}}; background: linear-gradient(180deg, rgba(255,255,255,.13), rgba(255,255,255,.04) 60%), #161A2E; box-shadow: 0 24px 40px -18px rgba(0,0,0,.95), inset 0 0 0 1px rgba(255,255,255,.16)">
-            <span style="position: absolute; left: 13px; right: 13px; top: 11px; display: flex; align-items: center; font-size: 9.5px; font-weight: 800; letter-spacing: .16em; color: rgba(255,255,255,.55)"><span style="flex: 1">{{k.idx}}</span><span class="eq" aria-hidden="true" style="opacity: {{k.eqO}}"><i style="animation-play-state: {{k.ps}}"></i><i style="animation-play-state: {{k.ps}}; animation-delay: .2s"></i><i style="animation-play-state: {{k.ps}}; animation-delay: .4s"></i></span></span>
-            <span style="position: absolute; left: 12px; right: 12px; top: 30px; height: 150px; border-radius: 15px; background: {{k.cover}}; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14)"><span aria-hidden="true" style="position: absolute; inset: 0; border-radius: 15px; background: radial-gradient(70% 50% at 28% 18%, rgba(255,255,255,.38), rgba(255,255,255,0) 60%)"></span></span>
-            <span style="position: absolute; left: 14px; right: 14px; top: 190px"><b style="display: block; font-family: 'Noto Serif TC', serif; font-size: 15px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{k.t}}</b><span style="display: block; margin-top: 3px; font-size: 11px; color: rgba(255,255,255,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{k.a}}</span></span>
+        <div style="position: absolute; left: 20px; right: 20px; top: 0; display: flex; align-items: baseline; gap: 8px"><b style="flex: 1; font-family: 'Dancing Script', 'Noto Serif TC', serif; font-size: 27px; font-weight: 700; color: #F4F1FA">Music Deck</b><span style="font-size: 11.5px; color: #8C9BC2">左右滑動翻 CD，點中間那張播放</span></div>
+        <div class="dkst"><span class="dkfl" aria-hidden="true"></span>
+          <sc-for list="{{dk.cards}}" as="k" hint-placeholder-count="5"><button sc-camel-on-click="{{k.go}}" aria-label="{{k.aria}}" class="dk" style="transform: {{k.tf}}; z-index: {{k.z}}; opacity: {{k.op}}; pointer-events: {{k.pe}}; transition: {{k.tr}}">
+            <i class="cdk" aria-hidden="true" style="background: {{k.bk}}"></i>
+            <i class="cdl" aria-hidden="true" style="background: {{k.sp}}"><span class="cdlt">{{k.t}}  ·  {{k.a}}</span><span class="cdm" style="opacity: {{k.dm}}"></span></i>
+            <i class="cdr" aria-hidden="true"></i><i class="cdt" aria-hidden="true"></i><i class="cdo" aria-hidden="true"></i>
+            <i class="cdd" aria-hidden="true" style="transform: {{k.dx}}; transition: {{k.dtr}}"><span class="cdsp" style="animation-play-state: {{k.ps}}"><span class="cdlb" style="background: {{k.cover}}"></span></span></i>
+            <i class="cdf" aria-hidden="true"><span class="cda" style="background: {{k.cover}}"></span><span class="cdh"></span><span class="cdg" style="background-position: {{k.gp}}"></span><span class="eq" style="opacity: {{k.eqO}}"><i style="animation-play-state: {{k.ps}}"></i><i style="animation-play-state: {{k.ps}}; animation-delay: .2s"></i><i style="animation-play-state: {{k.ps}}; animation-delay: .4s"></i></span><span class="cdm" style="opacity: {{k.dm}}"></span></i>
           </button></sc-for>
         </div>
       </div>
@@ -1470,7 +1493,7 @@ class Component extends DCLogic {
     pl: { skin: 'rose', mode: 'a3d', disc: 'marble', bg: 'album', glow: 'soft', anim: 'spin', btn: 'circle', v3d: 1 },
     fx: { spec: true, ripple: true, part: true, glow: true, reduce: false, clear: false },
     eq: { preset: 'flat', b: [0, 0, 0, 0, 0], bass: 0, bal: 0 },
-    now: Date.now(), toast: { text: '', on: false }, deck: 0, deckDx: 0, deckDrag: false,
+    now: Date.now(), toast: { text: '', on: false }, deck: 0, deckDx: 0, deckDrag: false, deckIn: false, deckSet: false,
     rs: this.rsDefault(), rwall: '', rph: { l: '', r: '' }, rv: 'music', rsBack: false,
     fontQ: '', fontLang: 'all', fontCat: '全部風格', fontShow: 24, fontFav: [], fontImp: [], fontFail: {}, fontBusy: false
   };
@@ -1577,6 +1600,9 @@ class Component extends DCLogic {
   componentDidMount() {
     this.acc = 0; this.acc2 = 0;
     this.tick = setInterval(() => this.step(), 250);
+    let calm = false; try { calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+    if (calm) this.setState({ deckIn: true, deckSet: true });
+    else { setTimeout(() => this.setState({ deckIn: true }), 420); setTimeout(() => this.setState({ deckSet: true }), 2500); }
     const patch = {};
     const pl = this.lsJson('warmth.player', null);
     if (pl && typeof pl === 'object') { const P = Object.assign({}, this.state.pl); ['skin', 'mode', 'disc', 'bg', 'glow', 'anim', 'btn'].forEach((k) => { if (typeof pl[k] === 'string') P[k] = pl[k]; }); if (!this.SKINS[P.skin]) P.skin = 'rose'; if (pl.v3d !== 1) { P.mode = 'a3d'; if (P.disc === 'black') P.disc = 'marble'; } P.v3d = 1; patch.pl = P; }
@@ -1766,10 +1792,24 @@ class Component extends DCLogic {
     const pd = (n) => String(n).padStart(2, '0'), playingC = s.cur === c.id && s.playing;
     return {
       cards: L.map((x, i) => {
-        const o = i - dI + ddx / 140, ao = Math.abs(o), on = s.cur === x.id && s.playing;
-        return { t: x.t, a: x.a.join(' / '), cover: this.cover(x), idx: pd(i + 1) + ' / ' + pd(L.length), aria: x.t + '，' + x.a.join(' / ') + (i === dI ? '，播放' : ''),
-          tf: 'rotate(' + (o * 13).toFixed(2) + 'deg) scale(' + (1 - Math.min(ao, 3) * 0.06).toFixed(3) + ')', z: String(100 - Math.round(ao * 10)), op: ao > 2.8 ? 0 : 1, fl: 'brightness(' + (1 - Math.min(ao, 3) * 0.17).toFixed(2) + ')',
-          pe: ao > 2.8 ? 'none' : 'auto', tr: s.deckDrag ? 'none' : 'transform .55s cubic-bezier(.2,.9,.25,1), opacity .4s, filter .4s', eqO: on ? 1 : 0, ps: on ? 'running' : 'paused', go: () => this.deckTap(i, x.id) };
+        const o = i - dI + ddx / 140, ao = Math.abs(o), sg = o < 0 ? -1 : 1, on = s.cur === x.id && s.playing, f = (n) => n.toFixed(1);
+        const t = Math.min(ao, 1), far = Math.max(0, ao - 1), c0 = (x.c && x.c[0]) || '#2A3266', c1 = (x.c && x.c[1]) || '#4A3A7A';
+        let tf;
+        if (!s.deckIn) {   // 開場：一串 CD 盒捲成螺旋，從右下角盤旋上來，再攤開成一排
+          const a = i * 0.62 + 0.5;
+          tf = 'translate3d(' + f(Math.sin(a) * 96 + 40) + 'px,' + f(190 - i * 22) + 'px,' + f(Math.cos(a) * 96 - 170) + 'px) rotateY(' + f(a * 57.3) + 'deg) rotateX(58deg) rotateZ(-22deg)';
+        } else {           // 架上：中間那張轉正、朝你，兩邊側過去露出書背
+          tf = 'translate3d(' + f(sg * (t * 98 + far * 23) - (s.deckSet ? (1 - t) * 30 : 0)) + 'px,0px,' + f(66 - t * 152 - far * 14) + 'px) rotateY(' + f(-16 + t * (16 - sg * 70)) + 'deg) rotateX(' + f(7 - t * 5) + 'deg)';
+        }
+        const hide = s.deckIn && ao > 6.5;
+        return { t: x.t, a: x.a.join(' / '), cover: this.cover(x), aria: x.t + '，' + x.a.join(' / ') + (i === dI ? '，播放' : ''),
+          tf, z: String(100 - Math.round(ao * 10)), op: hide ? 0 : 1, pe: hide ? 'none' : 'auto',
+          tr: s.deckDrag ? 'none' : !s.deckSet ? 'transform 1.3s cubic-bezier(.16,.84,.24,1) ' + (i * 0.055).toFixed(3) + 's, opacity .5s' : 'transform .6s cubic-bezier(.2,.9,.25,1), opacity .4s',
+          dm: (Math.min(ao, 4) * 0.13).toFixed(2), gp: f(50 - o * 38) + '% 0',
+          sp: 'linear-gradient(90deg, rgba(255,255,255,.3), rgba(255,255,255,.04) 45%, rgba(0,0,0,.28)), ' + c0,
+          bk: 'linear-gradient(160deg, rgba(255,255,255,.14), rgba(255,255,255,0) 50%), linear-gradient(150deg, ' + c1 + ', ' + c0 + ')',
+          dx: 'translateZ(1px) translateX(' + f(s.deckSet ? Math.max(0, 1 - ao * 2.2) * 62 : 0) + 'px)', dtr: s.deckDrag ? 'transform .2s' : 'transform .7s cubic-bezier(.2,.9,.25,1) .1s',
+          eqO: on ? 1 : 0, ps: on ? 'running' : 'paused', go: () => this.deckTap(i, x.id) };
       }),
       t: c.t + ' · ' + c.a.join(' / '), ly: c.lr && c.lr[1] ? c.lr[1][1] : '《' + c.al + '》', pt: playingC ? '播放中' : '播放', ic: playingC ? this.P_PAUSE : this.P_PLAY,
       play: () => { if (s.cur === c.id) { this.setState({ open: true }); return; } this.play(c.id, L.map((x) => x.id)); },
