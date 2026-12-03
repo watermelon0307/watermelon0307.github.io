@@ -583,7 +583,9 @@
         return r0;
       };
     }
-    var nq = '', nres = [], nmsg = '', AU = new Audio(), auFor = 0, loadingFor = 0, expPos = null;
+    var nq = '', nres = [], nmsg = '', AU = new Audio(), auFor = 0, loadingFor = 0, expPos = null,
+      urlAt = 0, seekTo = 0, stallSince = 0, fixes = 0, fixFor = 0;   // 卡住自救：播放地址約二十分鐘過期、網路斷一下都會讓 <audio> 停住不動
+    AU.preload = 'auto';
     // 給 music-3d.js（立體專輯、動態歌詞）：雲端呼叫、真正在播的 <audio>、它目前載的是哪一首
     if (inst) inst._ncm = { call: call, au: AU, src: function () { return auFor; } };
     AU.preload = 'auto';
@@ -628,8 +630,8 @@
       out.sort(function (a, b) { return a[0] - b[0]; });
       return out.length ? out : [[0, '♪ 純音樂或沒有歌詞']];
     }
-    function loadSong(so) {
-      loadingFor = so.ncm;
+    function loadSong(so, at) {
+      loadingFor = so.ncm; stallSince = 0;
       call('/api/playurl', { id: so.ncm }).then(function (d) {
         if (loadingFor !== so.ncm) return;
         loadingFor = 0;
@@ -639,10 +641,10 @@
           if (inst.state.cur === so.id) inst.setState({ playing: false });
           return;
         }
-        auFor = so.ncm; AU.src = d.url; expPos = 0;
-        try { AU.currentTime = 0; } catch (e) { /* 略過 */ }
+        auFor = so.ncm; urlAt = Date.now(); seekTo = at || 0; expPos = at || 0; AU.src = d.url;
+        if (!seekTo) { try { AU.currentTime = 0; } catch (e) { /* 略過 */ } }
         if (inst.state.cur === so.id && inst.state.playing) tryPlay();
-        if (d.freeTrial) W.toast('這首只有試聽片段（需要 VIP）');
+        if (d.freeTrial && !at) W.toast('這首只有試聽片段（需要 VIP）');
       }).catch(function (e) { if (loadingFor === so.ncm) loadingFor = 0; W.toast(e.message); if (inst.state.cur === so.id) inst.setState({ playing: false }); });
       if (!so.lrLoaded) {
         so.lrLoaded = true;
@@ -655,7 +657,20 @@
         if (e && e.name === 'NotAllowedError') { inst.setState({ playing: false }); W.toast('按一下播放鍵開始'); }
       });
     }
+    function recover(so, why) {   // 重新拿一次播放地址，從剛剛的位置接著播
+      if (fixFor !== so.ncm) { fixFor = so.ncm; fixes = 0; }
+      if (++fixes > 3) { fixes = 0; W.toast('這首一直卡住，先換下一首'); inst.onEnd(); return; }
+      var at = Math.max(0, inst.state.pos - 1);
+      auFor = 0; try { AU.pause(); } catch (e) { /* 略過 */ }
+      if (fixes > 1) W.toast('網路有點慢，重新接上中…');
+      loadSong(so, at);
+    }
+    AU.addEventListener('error', function () {
+      var so = inst && inst.song(inst.state.cur);
+      if (so && so.ncm && so.ncm === auFor && AU.src && AU.src.indexOf('data:') !== 0) recover(so, 'error');
+    });
     AU.addEventListener('loadedmetadata', function () {
+      if (seekTo) { try { AU.currentTime = seekTo; } catch (e) { /* 略過 */ } seekTo = 0; }
       var so = inst && inst.song(-auFor);
       if (so && isFinite(AU.duration) && AU.duration > 1) { so.d = Math.round(AU.duration); }
     });
@@ -676,10 +691,17 @@
         var st = inst.state, so = inst.song(st.cur);
         if (!so || !so.ncm) { if (!AU.paused && auFor) AU.pause(); expPos = null; return origStep(); }
         if (auFor !== so.ncm) { if (loadingFor !== so.ncm) { AU.pause(); loadSong(so); } return; }   // 還在取播放地址：進度先停著
-        if (!st.playing || st.seeking) { if (!AU.paused) AU.pause(); expPos = st.pos; return origStep(); }
+        if (!st.playing || st.seeking) { if (!AU.paused) AU.pause(); expPos = st.pos; stallSince = 0; return origStep(); }
+        if (AU.paused && Date.now() - urlAt > 15 * 60 * 1000) { recover(so, 'expired'); return; }   // 暫停太久，地址過期了：先換新的再播
         if (expPos !== null && Math.abs(st.pos - expPos) > 1.2) { try { AU.currentTime = st.pos; } catch (e) { /* 略過 */ } }   // 使用者拖了進度條
         if (AU.paused && !AU.ended) tryPlay();
-        if (AU.readyState < 3 || AU.paused) { expPos = st.pos; return; }   // 緩衝中：不往前走
+        if (AU.readyState < 3 || AU.paused) {   // 緩衝中：不往前走；卡超過 8 秒就重新接
+          expPos = st.pos;
+          if (AU.ended) return;
+          if (!stallSince) stallSince = Date.now(); else if (Date.now() - stallSince > 8000) recover(so, 'stall');
+          return;
+        }
+        stallSince = 0;
         var cur = AU.currentTime;
         st.pos = Math.max(0, cur - 0.25);   // 讓原本的 step 把進度設成真的播放位置（一起聽房間的計時、TA 說話照原本的邏輯）
         origStep();
