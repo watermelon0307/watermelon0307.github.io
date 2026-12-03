@@ -748,6 +748,196 @@ def api_remote_post(_q, body):
         return {"ok": True, "seq": _seq}
 
 
+
+# ───────────────────────────── 發現頁 ─────────────────────────────
+# 推薦歌單、排行榜、新歌、新碟不用登入；每日推薦、推薦歌單（個人化）、心動模式要登入。
+
+def _int(v, d, lo, hi):
+    try:
+        return max(lo, min(int(v), hi))
+    except (TypeError, ValueError):
+        return d
+
+
+def _map_list(p, kind="playlist"):
+    return {
+        "kind": kind,
+        "id": p.get("id"),
+        "name": p.get("name", ""),
+        "cover": _https(p.get("picUrl") or p.get("coverImgUrl") or ""),
+        "plays": p.get("playCount") or p.get("playcount") or 0,
+        "count": p.get("trackCount") or p.get("size") or 0,
+        "note": p.get("copywriter") or p.get("updateFrequency") or "",
+    }
+
+
+def api_discover(_q):
+    """首頁一次拿齊。每一塊各自失敗就留空，不會整頁壞掉。"""
+    out = {"playlists": [], "toplists": [], "newsongs": [], "albums": [], "loggedIn": JAR.logged_in(), "mine": []}
+
+    def take(fn):
+        try:
+            fn()
+        except (UpstreamError, KeyError, TypeError, ValueError, IndexError):
+            pass
+
+    def pl():
+        r = ncm_post("/weapi/personalized/playlist", {"limit": 12, "total": True, "n": 1000})
+        out["playlists"] = [_map_list(p) for p in r.get("result") or []]
+
+    def top():
+        r = ncm_post("/weapi/toplist/detail", {})
+        for x in (r.get("list") or [])[:12]:
+            m = _map_list(x, "toplist")
+            m["note"] = x.get("updateFrequency") or ""
+            m["top3"] = [
+                {"name": t.get("first", ""), "artist": t.get("second", "")}
+                for t in (x.get("tracks") or [])[:3]
+            ]
+            out["toplists"].append(m)
+
+    def newsong():
+        r = ncm_post("/weapi/personalized/newsong", {"type": "recommend", "limit": 12, "areaId": 0})
+        for x in r.get("result") or []:
+            s = x.get("song") or {}
+            if s.get("album") and not s["album"].get("picUrl"):
+                s["album"]["picUrl"] = x.get("picUrl")
+            out["newsongs"].append(_map_song(s, s.get("privilege")))
+
+    def albums():
+        r = ncm_post("/weapi/album/new", {"limit": 12, "offset": 0, "total": True, "area": "ALL"})
+        for a in r.get("albums") or []:
+            m = _map_list(a, "album")
+            m["note"] = (a.get("artist") or {}).get("name", "")
+            out["albums"].append(m)
+
+    def mine():
+        r = ncm_post("/weapi/v1/discovery/recommend/resource", {})
+        out["mine"] = [_map_list(p) for p in r.get("recommend") or []]
+
+    for fn in (pl, top, newsong, albums):
+        take(fn)
+    if out["loggedIn"]:
+        take(mine)
+    return out
+
+
+def _songs_by_ids(ids):
+    """照順序補齊歌曲資料（一次最多 500 首，每批 250）。"""
+    got = {}
+    for i in range(0, len(ids), 250):
+        got.update(_song_details(ids[i:i + 250]))
+    return [_map_song(*got[i]) for i in ids if i in got]
+
+
+def api_playlist(q):
+    """歌單或排行榜裡的歌。"""
+    pid = str(q.get("id", "")).strip()
+    if not pid.isdigit():
+        return {"error": "歌單 id 不對"}
+    limit = _int(q.get("limit"), 100, 1, 500)
+    offset = _int(q.get("offset"), 0, 0, 100000)
+    r = ncm_post("/weapi/v6/playlist/detail", {"id": int(pid), "n": 100000, "s": 8})
+    if r.get("code") != 200 or not r.get("playlist"):
+        raise UpstreamError("拿不到歌單（code=%s）" % r.get("code"))
+    p = r["playlist"]
+    ids = [t.get("id") for t in p.get("trackIds") or [] if t.get("id")]
+    page = ids[offset:offset + limit]
+    tracks = {t.get("id"): t for t in p.get("tracks") or []}
+    privs = {x.get("id"): x for x in r.get("privileges") or []}
+    if all(i in tracks for i in page):
+        songs = [_map_song(tracks[i], privs.get(i)) for i in page]
+    else:
+        songs = _songs_by_ids(page)
+    return {
+        "id": p.get("id"),
+        "name": p.get("name", ""),
+        "cover": _https(p.get("coverImgUrl") or ""),
+        "desc": (p.get("description") or "")[:300],
+        "creator": (p.get("creator") or {}).get("nickname", ""),
+        "plays": p.get("playCount") or 0,
+        "total": len(ids),
+        "offset": offset,
+        "songs": songs,
+    }
+
+
+def api_album(q):
+    aid = str(q.get("id", "")).strip()
+    if not aid.isdigit():
+        return {"error": "專輯 id 不對"}
+    r = ncm_post("/weapi/v1/album/" + aid, {})
+    if r.get("code") != 200 or not r.get("album"):
+        raise UpstreamError("拿不到專輯（code=%s）" % r.get("code"))
+    a = r["album"]
+    songs = []
+    for s in r.get("songs") or []:
+        s.setdefault("al", {})
+        if not s["al"].get("picUrl"):
+            s["al"]["picUrl"] = a.get("picUrl")
+        songs.append(_map_song(s))
+    return {
+        "id": a.get("id"),
+        "name": a.get("name", ""),
+        "cover": _https(a.get("picUrl") or ""),
+        "desc": (a.get("description") or "")[:300],
+        "creator": (a.get("artist") or {}).get("name", ""),
+        "plays": 0,
+        "total": len(songs),
+        "offset": 0,
+        "songs": songs,
+    }
+
+
+def api_daily(_q):
+    """每日推薦 30 首（網易雲每天早上 6 點換）。要登入，推薦是照你帳號的聽歌紀錄。"""
+    if not JAR.logged_in():
+        return {"loggedIn": False, "songs": []}
+    r = ncm_post("/weapi/v3/discovery/recommend/songs", {})
+    if r.get("code") != 200:
+        raise UpstreamError("拿不到每日推薦（code=%s）" % r.get("code"))
+    d = r.get("data") or {}
+    reasons = {x.get("songId"): x.get("reason", "") for x in d.get("recommendReasons") or []}
+    songs = []
+    for s in d.get("dailySongs") or []:
+        m = _map_song(s)
+        m["reason"] = reasons.get(s.get("id"), "")
+        songs.append(m)
+    return {"loggedIn": True, "songs": songs}
+
+
+def api_heart(q):
+    """心動模式：從現在這首出發，照「我喜歡的音樂」推一串相似的歌。要登入。"""
+    if not JAR.logged_in():
+        return {"loggedIn": False, "songs": []}
+    sid = str(q.get("id", "")).strip()
+    pid = str(q.get("pid", "")).strip()
+    if not pid.isdigit():
+        mine = api_playlists({})
+        fav = [p for p in mine.get("playlists") or [] if p.get("favorites")]
+        pid = str(fav[0]["id"]) if fav else ""
+    if not pid.isdigit():
+        return {"loggedIn": True, "songs": [], "message": "找不到「我喜歡的音樂」"}
+    if not sid.isdigit():
+        # 沒有正在播的：從「我喜歡的音樂」第一首開始
+        first = api_playlist({"id": pid, "limit": 1})
+        if not first.get("songs"):
+            return {"loggedIn": True, "songs": [], "message": "「我喜歡的音樂」是空的，先按幾首紅心"}
+        sid = str(first["songs"][0]["id"])
+    r = ncm_post("/weapi/playmode/intelligence/list", {
+        "songId": int(sid), "type": "fromPlayOne", "playlistId": int(pid),
+        "startMusicId": int(sid), "count": 1,
+    })
+    if r.get("code") != 200:
+        raise UpstreamError("心動模式拿不到歌（code=%s）" % r.get("code"))
+    songs = []
+    for x in r.get("data") or []:
+        s = x.get("songInfo")
+        if s:
+            songs.append(_map_song(s))
+    return {"loggedIn": True, "songs": songs, "playlistId": int(pid)}
+
+
 GET_ROUTES = {
     "/api/unikey": api_unikey,
     "/api/check": api_check,
@@ -758,6 +948,11 @@ GET_ROUTES = {
     "/api/comments": api_comments,
     "/api/songstat": api_songstat,
     "/api/playlists": api_playlists,
+    "/api/discover": api_discover,
+    "/api/playlist": api_playlist,
+    "/api/album": api_album,
+    "/api/daily": api_daily,
+    "/api/heart": api_heart,
     "/api/nowplaying": api_nowplaying_get,
     "/api/remote": api_remote_get,
 }
