@@ -1,12 +1,14 @@
-/* 餘溫・平行漫遊 WANDER — 自我測試：node tools/wander-test/run.js [天數=3] [種子=7]
+/* 餘溫・平行漫遊 WANDER — 自我測試：node tools/wander-test/run.js [天數=3] [種子=7] [--city=beijing]
    產生城市 → 檢查每個地點都走得到 → 讓四位旅人自己玩幾天 → 檢查沒有瞬移、沒有負數的錢、事件照時間排、存檔讀回來結果一樣。
    加 -v 會印出第一天的完整時間線。 */
 const path = require('path'), os = path.join(__dirname, '..', '..', 'os');
 const D = require(path.join(os, 'wander-data.js')), City = require(path.join(os, 'wander-city.js')), Sim = require(path.join(os, 'wander-sim.js'));
-const days = +process.argv[2] || 3, seed = process.argv[3] || '7', verbose = process.argv.includes('-v');
+const cityArg = (process.argv.find((a) => a.startsWith('--city=')) || '--city=shanghai').slice(7), argv = process.argv.filter((a) => !a.startsWith('--city='));
+const days = +argv[2] || 3, seed = argv[3] || '7', verbose = argv.includes('-v');
+if (!D.cities[cityArg]) { console.log('沒有這座城市：' + cityArg + '（有：' + Object.keys(D.cities).join('、') + '）'); process.exit(2); }
 let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('  ✗ ' + m); } };
 
-const t0 = Date.now(), city = City.build(D.cities.shanghai, { season: 'winter' });
+const t0 = Date.now(), city = City.build(D.cities[cityArg], { season: 'winter' });
 console.log('城市：' + (Date.now() - t0) + ' ms', JSON.stringify({ verts: city.stats.verts, tris: city.stats.tris, nodes: city.stats.nodes, pois: city.stats.pois, trees: city.stats.trees }));
 const inn = city.poi.inn; city.pois.forEach((p) => ok(city.route(inn.door, p.door), '走不到：' + p.id));
 for (let i = 0; i < city.mesh.n * 3; i++) if (!isFinite(city.mesh.pos[i])) { ok(false, '網格有 NaN'); break; }

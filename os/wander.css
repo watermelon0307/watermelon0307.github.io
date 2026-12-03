@@ -238,6 +238,20 @@
 .wd-fw i { font-style: normal; opacity: 0.7; }
 .wd-fw .wd-btn { flex: none; padding: 6px 12px; font-size: 12px; }
 .wd-btns { display: flex; gap: 8px; margin-top: 14px; }
+/* 區域地圖（換城市）：底圖是 SVG（海岸線、河），城市是疊在上面的按鈕 */
+.wd-map { position: relative; margin: 12px 0 6px; border-radius: 16px; overflow: hidden; background: color-mix(in srgb, #8FAAB9 26%, var(--solid)); }
+.wd-map svg { display: block; width: 100%; height: auto; }
+.wd-map .land { fill: color-mix(in srgb, var(--ink) 9%, var(--solid)); stroke: color-mix(in srgb, var(--ink) 26%, transparent); stroke-width: .7; stroke-linejoin: round; }
+.wd-map .river { fill: none; stroke: color-mix(in srgb, #8FAAB9 80%, var(--ink)); stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
+.wd-pin { position: absolute; width: 0; height: 0; font-size: 10.5px; color: var(--ink3); }
+.wd-pin i { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 32%, var(--solid)); box-shadow: 0 0 0 1.5px var(--solid); }
+.wd-pin::before { content: ''; position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; }   /* 手指點得到的範圍 */
+.wd-pin b { position: absolute; font-weight: 400; white-space: nowrap; line-height: 1; letter-spacing: .04em; text-shadow: 0 0 3px var(--solid), 0 0 3px var(--solid), 0 0 2px var(--solid); }
+.wd-pin.lr b { left: 8px; top: -5px; } .wd-pin.ll b { right: 8px; top: -5px; } .wd-pin.lt b { left: 50%; bottom: 7px; transform: translateX(-50%); } .wd-pin.lb b { left: 50%; top: 8px; transform: translateX(-50%); }
+.wd-pin.ok { color: var(--ink); z-index: 2; } .wd-pin.ok b { font-weight: 600; font-size: 12px; }
+.wd-pin.ok i { left: -6px; top: -6px; width: 12px; height: 12px; background: var(--gold); box-shadow: 0 0 0 2px var(--solid), 0 0 0 6px color-mix(in srgb, var(--gold) 30%, transparent); }
+.wd-pin.here i { background: var(--ink); box-shadow: 0 0 0 2px var(--solid), 0 0 0 6px color-mix(in srgb, var(--ink) 22%, transparent); }
+.wd-opt em.go { background: color-mix(in srgb, var(--gold) 34%, transparent); color: var(--ink); }
 .wd-btn { flex: 1; height: 44px; border-radius: 15px; background: var(--chip); font-size: 13.5px; letter-spacing: .06em; display: flex; align-items: center; justify-content: center; gap: 6px; }
 .wd-btn.pri { background: var(--ink); color: var(--solid); font-weight: 500; }
 .wd-btn[disabled] { opacity: .4; }

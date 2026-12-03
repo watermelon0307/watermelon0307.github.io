@@ -33,7 +33,11 @@
   var TEMP = { winter: [4, 11], spring: [12, 21], summer: [25, 33], autumn: [14, 23] };
 
   function build(city, S, opts) {
-    var TX = (opts && opts.text) || TX0, def = city.def, POI = city.poi, INN = POI.inn, listeners = {}, rtCache = new Map(), sim;
+    var TX = (opts && opts.text) || (TX0.forCity ? TX0.forCity(city.def.id) : TX0), def = city.def, POI = city.poi, INN = POI.inn, listeners = {}, rtCache = new Map(), sim;
+    /* 每座城市自己的行程設定（wander-data.js 的 plan）：傍晚看風景去哪、下雨改去哪、晚上去哪、報時的鐘在哪、拍天際線朝哪裡看。沒給的就用空清單，行程照樣排得出來 */
+    var PLAN = def.plan || {}, CLIM = def.climate || {}, WXT_ = CLIM.wx || WXT, TEMP_ = CLIM.temp || TEMP;
+    function have(list) { return (list || []).filter(function (id) { return POI[id]; }); }
+    function lineName(id) { var ln = (def.metro || []).filter(function (l) { return l.id === id; })[0]; return ln ? ln.name : '地鐵'; }
     var poiIdx = {}; city.pois.forEach(function (p, i) { poiIdx[p.id] = i; });
     function rnd() { var a = (S.rs = (S.rs + 0x6D2B79F5) | 0), t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
     function ri(a, b) { return a + Math.floor(rnd() * (b - a + 1)); }
@@ -53,13 +57,13 @@
     // ---------- 天氣（每 3 小時一格，格與格之間連續內插）----------
     function wxSlot(i) {
       if (S.wx[i]) return S.wx[i];
-      var prev = i > 0 ? wxSlot(i - 1) : null, d = Math.floor(i / 8), h = (i % 8) * 3, tb = WXT[season()], k, r = hashStr(S.seed + ':wx:' + i) / 4294967296, r2 = hashStr(S.seed + ':wy:' + i) / 4294967296;
+      var prev = i > 0 ? wxSlot(i - 1) : null, d = Math.floor(i / 8), h = (i % 8) * 3, tb = WXT_[season()], k, r = hashStr(S.seed + ':wx:' + i) / 4294967296, r2 = hashStr(S.seed + ':wy:' + i) / 4294967296;
       if (d === 0) k = h < 15 ? 'clear' : 'partly';
       else if (prev && r2 < 0.56) k = prev.k === 'fog' ? 'partly' : prev.k;
       else { var tot = 0, acc = 0; tb.forEach(function (x) { tot += x[1]; }); k = tb[0][0]; for (var j = 0; j < tb.length; j++) { acc += tb[j][1]; if (r * tot < acc) { k = tb[j][0]; break; } } }
       if (d > 0 && h === 6 && r2 > 0.9 && (k === 'clear' || k === 'partly' || k === 'cloudy')) k = 'fog';
       if (S.wxF && i >= S.wxFi) k = S.wxF;
-      var tr = TEMP[season()], temp = Math.round(tr[0] + (tr[1] - tr[0]) * clamp(Math.sin((h + 1.5 - 6) / 24 * Math.PI * 2) * 0.5 + 0.5, 0, 1) - (WXV[k][1] > 0 ? 2 : 0));
+      var tr = TEMP_[season()], temp = Math.round(tr[0] + (tr[1] - tr[0]) * clamp(Math.sin((h + 1.5 - 6) / 24 * Math.PI * 2) * 0.5 + 0.5, 0, 1) - (WXV[k][1] > 0 ? 2 : 0));
       if (k === 'snow' && temp > 3) { if (S.wxF === 'snow' && i >= S.wxFi) temp = Math.min(temp, 1); else k = 'drizzle'; }   // 天氣是玩家指定的雪：把氣溫壓到 1° 以下，不改成雨
       return (S.wx[i] = { k: k, wind: d === 0 ? 1 : Math.min(3, Math.floor(r2 * 3.4)), temp: temp });
     }
@@ -166,13 +170,17 @@
         });
         return best;
       }
-      var views = rainEve ? ['cafe_bund', 'cafe_river'] : d === 0 ? ['bund'] : ['bund', 'pudongprom', 'waibaidu', 'skywalk', 'pudongprom', 'bund'], vw = pick(views.filter(function (v) { return S.used[v] !== d - 1 || views.length < 3; })) || views[0];
+      var vAll = have(PLAN.views), vRain = have(PLAN.rainViews), vFirst = have(PLAN.firstView ? [PLAN.firstView] : []);
+      var views = rainEve && vRain.length ? vRain : d === 0 && vFirst.length ? vFirst : vAll.length ? vAll : vRain.length ? vRain : [INN.id], vw = pick(views.filter(function (v) { return S.used[v] !== d - 1 || views.length < 3; })) || views[0];
       var lunchT = base + 11 * 60 + 40 + ri(0, 25), sunT = base + Math.round(sunset * 60) - 42, dinT = Math.max(base + Math.round(sunset * 60) + 62, base + 18 * 60 + ri(0, 20));
-      var lunch = vote({ restaurant: 1, noodle: 1, bistro: 1 }, 'inn', lunchT) || 'noodle', din = vote({ restaurant: 1, snack: 1, bistro: 1, noodle: 1 }, vw, dinT) || 'snack';
+      var FBL = POI[PLAN.lunch] ? PLAN.lunch : 'noodle', FBD = POI[PLAN.dinner] ? PLAN.dinner : 'snack', lunch = vote({ restaurant: 1, noodle: 1, bistro: 1 }, 'inn', lunchT) || FBL, din = vote({ restaurant: 1, snack: 1, bistro: 1, noodle: 1 }, vw, dinT) || FBD;
       var an = [{ id: 'lunch', t: lunchT, poi: lunch, act: 'meal' }, { id: 'sunset', t: sunT, poi: vw, act: LIGHT[POI[vw].k] ? 'meal' : 'sunset' }, { id: 'dinner', t: dinT, poi: din, act: 'meal' }];
-      if (din === lunch) an[2].poi = din = 'snack';
+      if (din === lunch) an[2].poi = din = FBD;
       var w = wxSlot(d * 8 + 6);
-      if (rnd() < 0.62 && WXV[w.k][1] < 0.3) { var np = pick(travel(POI[din].door, 'cruise').min < 22 ? ['cruise', 'bund', 'nanjing'] : ['nanjing', 'bund', 'dessert_nj']); if (np !== vw || np === 'bund') an.push({ id: 'night', t: dinT + 82, poi: np, act: np === 'cruise' ? 'cruise' : LIGHT[POI[np].k] ? 'meal' : 'night' }); }
+      if (rnd() < 0.62 && WXV[w.k][1] < 0.3) {   // 晚飯後的夜遊：離遊船碼頭近就可能去坐船，否則在夜裡好逛的幾個地方挑一個
+        var nCr = POI.cruise && have(PLAN.nightCruise).length ? have(PLAN.nightCruise) : null, nList = have(PLAN.night), np = nCr && travel(POI[din].door, 'cruise').min < 22 ? pick(nCr) : nList.length ? pick(nList) : null;
+        if (np && (np !== vw || np === PLAN.firstView)) an.push({ id: 'night', t: dinT + 82, poi: np, act: np === 'cruise' ? 'cruise' : LIGHT[POI[np].k] ? 'meal' : 'night' });
+      }
       /* 有些晚上改去雲雀樂園看八點的煙火：晚飯吃完趕得上、沒下雨、每個人都付得起門票才排 */
       var tpk = POI.themepark, t20 = base + FW.h0 * 60;
       if (tpk && WXV[w.k][1] < 0.3 && dinT + 52 + travel(POI[din].door, 'themepark').min <= t20 - 30 && S.chars.every(function (c) { return c.money >= (tpk.c || 0) + 200; }) && S.used.themepark !== d - 1 && rnd() < 0.45) {
@@ -200,7 +208,7 @@
     function sample(P, force) { // 記錄軌跡
       P.m.forEach(function (id) { var tk = S.tracks[id] || (S.tracks[id] = []), l = tk[tk.length - 1]; if (force || !l || Math.hypot(l[0] - P.x, l[1] - P.z) > 7) tk.push([Math.round(P.x * 10) / 10, Math.round(P.z * 10) / 10, Math.round(S.t * 100) / 100, city.groundY(P.x, P.z)]); });
     }
-    function ferryPhase(t) { var fy = def.ferry, ph = ((t % fy.period) + fy.period) % fy.period, d = fy.dock, cr = (fy.period - 2 * d) / 2; if (ph < d) return { u: 0, dock: 'a' }; if (ph < d + cr) return { u: (ph - d) / cr, dock: null }; if (ph < 2 * d + cr) return { u: 1, dock: 'b' }; return { u: 1 - (ph - 2 * d - cr) / cr, dock: null }; }
+    function ferryPhase(t) { var fy = def.ferry; if (!fy) return { u: 0, dock: null, none: true }; var ph = ((t % fy.period) + fy.period) % fy.period, d = fy.dock, cr = (fy.period - 2 * d) / 2; if (ph < d) return { u: 0, dock: 'a' }; if (ph < d + cr) return { u: (ph - d) / cr, dock: null }; if (ph < 2 * d + cr) return { u: 1, dock: 'b' }; return { u: 1 - (ph - 2 * d - cr) / cr, dock: null }; }
     function ferryPos(u) { var a = city.piers.pierW.berth, b = city.piers.pierE.berth; return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]; }
 
     /* 出發去某個地點。plan：{ poi, act, an（集合點 id）} */
@@ -250,7 +258,7 @@
         }
         if (L.type === 'board' && P.lt === 0) {
           var nx = P.legs[P.li + 1], st = stationAt(L.a);
-          if (nx && nx.type === 'metro') { setSt(P, 'wait'); P.m.forEach(function (id) { pay(C(id), 3, '地鐵票', 'ticket'); }); sayEv(P, 'move', 'metroIn', { st: st, line: L.line === 'L2' ? '2 號線' : '10 號線' }); }
+          if (nx && nx.type === 'metro') { setSt(P, 'wait'); P.m.forEach(function (id) { pay(C(id), 3, '地鐵票', 'ticket'); }); sayEv(P, 'move', 'metroIn', { st: st, line: lineName(L.line) }); }
           else { sayEv(P, 'move', 'metroOut', { st: st }); }
         }
         if (L.type === 'metro' && P.lt === 0) setSt(P, 'metro');
@@ -454,9 +462,9 @@
       fwShow: function (P) { fwSee(P, true); },
       fwStay: function (P) { var tEnd = dayOf() * DAY + FW.h1 * 60 - 3; if (S.t < tEnd) P.sc.splice(P.si, 0, { d: Math.min(8, tEnd - S.t), op: 'nop', st: 'view' }, { d: 0, op: 'fwStay' }); },   // 一直看到快放完
       fwEnd: function (P) { var c = C(P.m[Math.floor(rnd() * P.m.length)]); setSt(P, 'view'); if (P.fwDay === dayOf() && hod() < FW.h1 + 0.2) emit(P.m, { ty: 'sys', text: TX.say('fwEnd', vars(P, { a: c.name }), rnd), poi: P.at, key: 1 }); },
-      ferris: function (P) { var p = POI[P.at], c = C(P.m[Math.floor(rnd() * P.m.length)]); setSt(P, 'view'); emit(P.m, { ty: 'explore', text: TX.say('ferrisTop', vars(P, { a: c.name }), rnd), poi: p.id, q: quote(c, 'view', 0.7), photo: c.traits.photo > 0.4 ? snap(c, 'shtower', '摩天輪上') : undefined, key: 1 }); bond(P.m, 4); },
+      ferris: function (P) { var p = POI[P.at], c = C(P.m[Math.floor(rnd() * P.m.length)]); setSt(P, 'view'); emit(P.m, { ty: 'explore', text: TX.say('ferrisTop', vars(P, { a: c.name }), rnd), poi: p.id, q: quote(c, 'view', 0.7), photo: c.traits.photo > 0.4 ? snap(c, PLAN.skyline || p.id, '摩天輪上') : undefined, key: 1 }); bond(P.m, 4); },
       cruise: function (P) { // 遊船：沿江開出去再回來，角色跟著船走
-        var b = city.piers.cruise ? city.piers.cruise.berth : [P.x, P.z], me = [P.x, P.z], pts = [me, b, city.warp(430, 380), city.warp(440, 60), city.warp(440, -260), city.warp(456, -470), city.warp(440, -260), city.warp(440, 60), city.warp(430, 380), b, me], len = 0, i;
+        var b = city.piers.cruise ? city.piers.cruise.berth : [P.x, P.z], me = [P.x, P.z], cp = (def.cruisePath || []).map(function (q) { return city.warp(q[0], q[1]); }), pts = [me, b].concat(cp, cp.slice(0, -1).reverse(), [b, me]), len = 0, i;   // 遊船的航線：def.cruisePath（去程；回程照原路）
         for (i = 0; i + 1 < pts.length; i++) len += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
         P.ride = { pts: pts, len: len, t0: S.t, t1: S.t + 52, kind: 'cruise', said: 0 }; P.mode = 'ride'; setSt(P, 'ferry'); P.keepAt = P.at;
         emit(P.m, { ty: 'explore', text: TX.say('cruiseOn', vars(P), rnd), poi: P.at, key: 1 });
@@ -557,7 +565,7 @@
       var r = P.ride, f = clamp((S.t - r.t0) / (r.t1 - r.t0), 0, 1), d = f * r.len, i;
       for (i = 0; i + 1 < r.pts.length; i++) { var a = r.pts[i], b = r.pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d <= l || i === r.pts.length - 2) { var u = clamp(d / (l || 1), 0, 1); P.x = a[0] + (b[0] - a[0]) * u; P.z = a[1] + (b[1] - a[1]) * u; r.h = Math.atan2(b[0] - a[0], b[1] - a[1]); break; } d -= l; }
       P.at = null; sample(P);
-      if (!r.said && f > 0.45) { r.said = 1; var c = C(P.m[Math.floor(rnd() * P.m.length)]); emit(P.m, { ty: 'explore', text: TX.say('cruiseMid', vars(P, { a: c.name }), rnd), poi: 'cruise', q: quote(c, 'night', 0.7), photo: snap(c, 'pearl', '遊船上看陸家嘴') }); bond(P.m, 4); }
+      if (!r.said && f > 0.45) { r.said = 1; var c = C(P.m[Math.floor(rnd() * P.m.length)]); emit(P.m, { ty: 'explore', text: TX.say('cruiseMid', vars(P, { a: c.name }), rnd), poi: 'cruise', q: quote(c, 'night', 0.7), photo: snap(c, PLAN.cruiseLook || PLAN.skyline || 'cruise', PLAN.cruiseShot || '遊船上') }); bond(P.m, 4); }
       if (f >= 1) { P.at = P.keepAt; P.ride = null; emit(P.m, { ty: 'move', text: TX.say('cruiseOff', vars(P), rnd), poi: 'cruise' }); P.sc = [{ d: 0.5, op: 'leave' }]; P.si = 0; P.se = S.t; P.mode = 'act'; setSt(P, 'think'); sample(P, true); }
     }
     function strollStep(P, dt) {
@@ -587,8 +595,8 @@
       var raining = w.rain > 0.28, snowing = w.snow > 0.3;
       if (raining !== S.fRain) { S.fRain = raining; S.parties.forEach(function (P) { if (P.mode === 'sleep') return; var out = !P.at || OUT[(POI[P.at] || {}).k]; if (!out) return; if (raining) { var u = P.m.map(C).filter(function (c) { return c.umb; }); if (u.length) { var o = P.m.filter(function (x) { return x !== u[0].id; }); sayEv(P, 'sys', o.length ? 'rainShare' : 'rainUmb', { a: u[0].name, b: o.length ? nm(o[0]) : '' }, { q: quote(u[0], 'rain', 0.5) }); P.m.forEach(function (id) { C(id).umb = C(id).umb || 0; }); if (o.length) bond(P.m, 3); } else { sayEv(P, 'sys', 'rainNo', null, { q: quote(C(P.m[0]), 'rain', 0.6) }); P.m.forEach(function (id) { var c = C(id); c.errand = c.errand || '雨傘'; c.needs.comfort -= 8; }); if (P.mode === 'move') P.pause = 2 + rnd() * 3; } } else emit(P.m, { ty: 'sys', text: TX.say('rainStop', null, rnd), poi: P.at }); }); }
       if (snowing !== S.fSnow) { S.fSnow = snowing; if (snowing) S.parties.forEach(function (P) { if (P.mode !== 'sleep' && (!P.at || OUT[(POI[P.at] || {}).k])) sayEv(P, 'sys', 'snowStart', null, { q: quote(C(P.m[0]), 'snow', 0.8) }); }); }
-      // 整點：海關鐘聲（附近醒著的人聽得到）
-      var hr = Math.floor(h); if (hr !== S.fHour) { S.fHour = hr; if (hr >= 7 && hr <= 22 && POI.customs) { var near = []; S.chars.forEach(function (c) { if (c.st !== 'sleep' && Math.hypot(c.x - POI.customs.pos[0], c.z - POI.customs.pos[1]) < 520) near.push(c.id); }); if (near.length) emit(near, { ty: 'sys', text: TX.say('chime', { n: hr > 12 ? hr - 12 : hr }, rnd), poi: 'customs' }); } fire('hour', hr); }
+      // 整點：城裡報時的鐘（上海是海關大樓；附近醒著的人聽得到）
+      var hr = Math.floor(h); if (hr !== S.fHour) { S.fHour = hr; var bell = POI[PLAN.chime]; if (hr >= 7 && hr <= 22 && bell) { var near = []; S.chars.forEach(function (c) { if (c.st !== 'sleep' && Math.hypot(c.x - bell.pos[0], c.z - bell.pos[1]) < 520) near.push(c.id); }); if (near.length) emit(near, { ty: 'sys', text: TX.say('chime', { n: hr > 12 ? hr - 12 : hr }, rnd), poi: bell.id }); } fire('hour', hr); }
       var fwNow = fwOn(); if (fwNow && !S.fFw) S.parties.forEach(function (P) {   // 八點整：人在樂園裡的都看得到；在附近戶外的，有一半的機會抬頭看見
         if (P.mode === 'sleep' || P.mode === 'ride' || P.fs) return; var tp = POI.themepark, dist = Math.hypot(P.x - tp.pos[0], P.z - tp.pos[1]);
         if (P.at === 'themepark') { if (P.mode === 'act' && !(P.sc || []).some(function (st) { return st.op === 'fwShow'; })) fwSee(P, true); }
@@ -684,7 +692,7 @@
   }
   function create(city, opts) {
     opts = opts || {};
-    var start = opts.start || new Date(), seed = String(opts.seed == null ? Math.floor(Math.random() * 1e9) : opts.seed), TX = opts.text || TX0;
+    var start = opts.start || new Date(), seed = String(opts.seed == null ? Math.floor(Math.random() * 1e9) : opts.seed), TX = opts.text || (TX0.forCity ? TX0.forCity(city.def.id) : TX0);
     var S = { v: 1, gsig: city.sig, city: city.def.id, seed: seed, rs: hashStr(seed), t: 6 * 60 + 20, day0: [start.getFullYear(), start.getMonth(), start.getDate()], season: opts.season || DATA.seasonOf(start.getMonth(), city.def.lat), wx: {}, wet: 0, cover: 0,
       chars: [], ci: {}, parties: [], pid: 1, nid: 1, events: [], photos: [], receipts: [], meals: [], sent: [], tracks: {}, prevTracks: {}, journal: {}, rel: {}, used: {}, plan: null, fRain: false, fSnow: false, fHour: -1, made: Date.now() };
     (opts.chars || []).slice(0, 6).forEach(function (ch, i) {

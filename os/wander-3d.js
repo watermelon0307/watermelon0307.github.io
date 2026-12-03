@@ -237,6 +237,38 @@ vec3 wEmis = vec3(0.0);
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.30, slit);
       wEmis += uLampCol * slit * step(wHash(cell + seed * 1.37), 0.55) * uNight * 1.2;
     }
+  } else if (st > 18.5 && st < 19.5 && abs(upf) < 0.5) {  // ── 胡同的灰磚牆：一皮一皮的磚，零星幾扇木格小窗
+    vec2 bp = vec2(vUv2.x * 8.0, vWPos.y / 0.26); bp.x += 0.5 * mod(floor(bp.y), 2.0);
+    vec2 ba = fwidth(bp); float bd = 1.0 - smoothstep(0.10, 0.55, max(ba.x, ba.y));
+    diffuseColor.rgb *= 1.0 - 0.10 * wGrid(bp, 0.06) * bd + 0.05 * (wHash(floor(bp) + seed) - 0.5) * bd;
+    vec2 cell = floor(vUv2 + 0.0005), f = fract(vUv2);
+    if (wHash(cell + seed * 1.37) < 0.5) {
+      float far = clamp(max(aa.x, aa.y) * 2.2 - 0.12, 0.0, 1.0), w = wWin(f, vec2(0.28, 0.40), vec2(0.72, 0.76), aa, 0.0) * (1.0 - far);
+      vec3 gl = mix(vec3(0.17, 0.14, 0.12), vec3(0.40, 0.19, 0.14), wGrid(f * vec2(9.0, 7.0), 0.11));
+      diffuseColor.rgb = mix(diffuseColor.rgb, gl, w);
+      wEmis += uLampCol * w * step(wHash(cell * 1.31 + seed), uLit.x) * uNight * 0.9;
+    }
+  } else if (st > 19.5 && st < 20.5 && abs(upf) < 0.5) {  // ── 殿身（整面牆只有一層，v：0 牆腳→1 簷口）：紅柱、槅扇門、簷下青綠彩畫、牆腳一道石階
+    vec2 f = fract(vUv2 - 0.0005); float far = clamp(max(aa.x, aa.y) * 2.2 - 0.12, 0.0, 1.0);
+    vec3 red = diffuseColor.rgb;
+    float col = 1.0 - smoothstep(0.045, 0.045 + aa.x, min(f.x, 1.0 - f.x));
+    float band = smoothstep(0.80 - aa.y, 0.80 + aa.y, f.y), base = 1.0 - smoothstep(0.06, 0.06 + aa.y, f.y);
+    float door = wBox(f, vec2(0.10, 0.08), vec2(0.90, 0.78), aa) * (1.0 - far * 0.6);
+    vec3 lat = mix(red * 0.50, red * 0.82, wGrid(f * vec2(8.0, 9.0), 0.16) * (1.0 - far));
+    lat = mix(lat, red * 0.62, 1.0 - step(0.30, f.y));
+    vec3 beam = mix(vec3(0.15, 0.29, 0.36), vec3(0.19, 0.37, 0.26), step(0.5, fract(f.x * 3.0 + 0.25)));
+    beam = mix(beam, vec3(0.72, 0.56, 0.24), wGrid(vec2(f.x * 6.0, (f.y - 0.8) * 10.0), 0.10) * (1.0 - far));
+    diffuseColor.rgb = mix(mix(red, lat, door), red * 0.94, col);
+    diffuseColor.rgb = mix(diffuseColor.rgb, beam, band);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.73, 0.69), base);
+  } else if (st > 20.5 && st < 21.5 && abs(upf) < 0.5) {  // ── 紅牆／城台：抹灰的牆面有深有淺，牆腳一圈灰石
+    diffuseColor.rgb *= 0.95 + 0.09 * wNoise(vec2(vUv2.x * 2.3 + seed, vWPos.y * 0.45));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.60, 0.60, 0.58), (1.0 - smoothstep(0.95, 1.05, vWPos.y)) * 0.9);
+  } else if (st > 21.5 && st < 22.5 && abs(upf) < 0.5) {  // ── 漢白玉台基（v：一層台基 0→1）：上緣是欄板和望柱，下面是須彌座的幾道線
+    vec2 f = fract(vUv2 - 0.0005); float far = clamp(max(aa.x, aa.y) * 2.2 - 0.12, 0.0, 1.0);
+    float rail = smoothstep(0.62 - aa.y, 0.62 + aa.y, f.y), post = 1.0 - smoothstep(0.07, 0.07 + aa.x, min(f.x, 1.0 - f.x));
+    float open = wBox(f, vec2(0.16, 0.70), vec2(0.84, 0.90), aa) * (1.0 - far);
+    diffuseColor.rgb *= 1.0 - 0.13 * rail * (1.0 - post) * open - 0.08 * (1.0 - rail) * (1.0 - smoothstep(0.0, 0.05 + aa.y, abs(f.y - 0.30))) - 0.06 * (1.0 - smoothstep(0.0, 0.03 + aa.y, abs(f.y - 0.62)));
   } else if (st > 15.5 && st < 16.5) {                   // ── 平屋頂：防水層的分格（uv 是公尺）
     vec2 rp = vUv2 / 3.2, ra = fwidth(rp); float rd = 1.0 - smoothstep(0.08, 0.50, max(ra.x, ra.y));
     diffuseColor.rgb *= 0.90 * (1.0 - 0.11 * wGrid(rp, 0.022) * rd + 0.045 * (wHash(floor(rp) + seed) - 0.5) * rd);
@@ -332,7 +364,7 @@ function mount(el, city, opts) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_HEAD + '#include <common>').replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = pow(vColor.rgb, vec3(2.2));').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_BODY);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', FRAG_HEAD + '#include <common>').replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOR).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += wEmis;');
   };
-  cmat.customProgramCacheKey = () => 'wander-city-5';
+  cmat.customProgramCacheKey = () => 'wander-city-6';
   const cityMesh = new T.Mesh(geo, cmat); cityMesh.castShadow = true; cityMesh.receiveShadow = true; cityMesh.frustumCulled = false; cityMesh.matrixAutoUpdate = false; scene.add(cityMesh);
 
   // ---------- 光 ----------
@@ -472,11 +504,11 @@ function mount(el, city, opts) {
   }
   const ferryB = boat(26, 8.4, '#e6e4dc', '#f1efe8', 3.4); { const roof = new T.Mesh(new T.BoxGeometry(7.4, 0.4, 15), new T.MeshLambertMaterial({ color: '#8fa596' })); roof.position.set(0, 4.5, -2); ferryB.add(roof); } scene.add(ferryB);
   const tourB = boat(30, 8, '#f3f0e8', '#ffffff', 4.4); tourB.visible = false; scene.add(tourB);
-  const pw = city.piers.pierW, pe = city.piers.pierE, ferryS = { u: 0, h: 0, lastU: 0 };
+  const pw = city.piers.pierW, pe = city.piers.pierE, ferryS = { u: 0, h: 0, lastU: 0 }; if (!(pw && pe)) ferryB.visible = false;   // 沒有輪渡的城市（北京）就不放船
   const amb = []; // 沿河道來回的船
   const riverLen = []; { let L = 0; for (let i = 0; i + 1 < city.river.length; i++) { const a = city.river[i], b = city.river[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); riverLen.push(l); L += l; } riverLen.total = L; }
   function riverAt(s, lat, out) { s = ((s % riverLen.total) + riverLen.total) % riverLen.total; for (let i = 0; i < riverLen.length; i++) { if (s <= riverLen[i]) { const a = city.river[i], b = city.river[i + 1], t = s / riverLen[i], dx = (b[0] - a[0]) / riverLen[i], dz = (b[1] - a[1]) / riverLen[i]; out.x = a[0] + (b[0] - a[0]) * t - dz * lat; out.z = a[1] + (b[1] - a[1]) * t + dx * lat; out.h = Math.atan2(dx, dz); return out; } s -= riverLen[i]; } return out; }
-  [[58, 11, '#7d8690', '#c9c4b8', 2.6, 60, 3.2, 1], [44, 9, '#8a8f8c', '#d6d2c6', 2.2, -64, 3.6, -1], [30, 7.6, '#efece4', '#f6f3ea', 4.2, 28, 4.4, 1], [52, 10, '#6f7a84', '#beb8ac', 2.4, -40, 2.9, -1]].forEach((b, i) => { const g = boat(b[0], b[1], b[2], b[3], b[4]); scene.add(g); amb.push({ g, lat: b[5], v: b[6], dir: b[7], s: riverLen.total * (0.13 + i * 0.24) }); });
+  (riverLen.total > 0 ? [[58, 11, '#7d8690', '#c9c4b8', 2.6, 60, 3.2, 1], [44, 9, '#8a8f8c', '#d6d2c6', 2.2, -64, 3.6, -1], [30, 7.6, '#efece4', '#f6f3ea', 4.2, 28, 4.4, 1], [52, 10, '#6f7a84', '#beb8ac', 2.4, -40, 2.9, -1]] : []).forEach((b, i) => { const g = boat(b[0], b[1], b[2], b[3], b[4]); scene.add(g); amb.push({ g, lat: b[5], v: b[6], dir: b[7], s: riverLen.total * (0.13 + i * 0.24) }); });
 
   // ---------- 鐘面指針、摩天輪 ----------
   const hands = city.clocks.map((c) => {
@@ -594,7 +626,7 @@ function mount(el, city, opts) {
   // ---------- 鏡頭 ----------
   const anchor = new T.Object3D(); scene.add(anchor);
   let mode = 'city', focusSet = false, panAcc = 0, evBias = 0;
-  const HOME = { look: [80, 0, -40], pos: [-1750, 2050, 2350], fov: 30 };
+  const HOME = city.def.home || { look: [80, 0, -40], pos: [-1750, 2050, 2350], fov: 30 };   // 俯瞰全城的鏡頭位置：每座城市自己給（wander-data.js 的 home）
   rig.jump(HOME);
   let followD = 0;   // 跟拍時使用者最後停在的距離（轉場途中的距離不算），切回跟拍或鏡頭自動繞位時用這個
   /* 街景鏡頭不穿牆：從主角往鏡頭的方向一路量過去，碰到房子就停在牆前（主角自己在屋裡時不管，免得鏡頭被吸到身上） */
