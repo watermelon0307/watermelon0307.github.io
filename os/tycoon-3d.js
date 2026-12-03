@@ -426,7 +426,7 @@ function groundTex(kind, seed, W) {
     const blob = (cx, cy, rad, col) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, rad); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(cx - rad, cy - rad, rad * 2, rad * 2); };
     const cx = Wd / 2, cy = H / 2;
     if (kind === 'seabed') {
-      const g = x.createRadialGradient(cx, cy, 30 * px, cx, cy, Wd * 0.75); g.addColorStop(0, '#c0c5ad'); g.addColorStop(0.45, '#8ea295'); g.addColorStop(1, '#2d5566');
+      const g = x.createRadialGradient(cx, cy, 30 * px, cx, cy, Wd * 0.75); g.addColorStop(0, '#bec5ad'); g.addColorStop(0.45, '#869d97'); g.addColorStop(1, '#244a5e');
       x.fillStyle = g; x.fillRect(0, 0, Wd, H);
       for (let i = 0; i < 26; i++) blob(r() * Wd, r() * H, (60 + r() * 140) * px, r() < 0.5 ? 'rgba(60,82,78,.22)' : 'rgba(246,238,212,.2)');
       // 沙紋：兩組方向、粗細不一的波紋
@@ -590,7 +590,7 @@ function create(el, o) {
   }
   function ctlEnd() {
     ctl.touch = Math.max(0, ctl.touch - 1);
-    if (performance.now() - ctlLast > 90) { const v = ctl.v; v.th = v.ph = v.lr = v.x = v.z = 0; }   // 停住再放手＝不甩
+    if (performance.now() - ctlLast > 140) { const v = ctl.v; v.th = v.ph = v.lr = v.x = v.z = 0; }  // 停住再放手＝不甩
     touchedAt = performance.now();
   }
   const ctlDt = () => { const now = performance.now(), dt = clamp((now - ctlLast) / 1000, 1 / 240, 0.1); ctlLast = touchedAt = now; return dt; };
@@ -617,6 +617,7 @@ function create(el, o) {
   });
   stage.on('wheel', (e) => {
     if (!W || rig.locked) return;
+    if (rig.busy) rig.jump(rig.pose());                                    // 程式正在飛鏡頭：停在原地，交給使用者
     if (!ctl.on || rig.busy) ctlSync();
     ctl.on = true; touchedAt = performance.now(); stopFollow(); rig.spin(0);
     ctl.v.lr += clamp(e.delta, -240, 240) * 0.011;
@@ -708,7 +709,7 @@ function create(el, o) {
     if (!W) return Promise.resolve();
     const R = W.B * 0.5, a = stage.width / Math.max(1, stage.height - insets.top - insets.bottom);
     // 直式畫面：鏡頭陡一點、邊界貼近一點，棋盤在畫面裡比較高，上下的空白少很多
-    const port = clamp(1 - a, 0, 0.5), pitch = 0.9 + port * 0.55, Rk = 1.07 - port * 0.08;
+    const port = clamp(1 - a, 0, 0.5), pitch = 0.9 + port * 0.75, Rk = 1.07 - port * 0.1;
     const p = kind === 'top' ? fitPose(R * 1.05, PI / 2 - 0.035, [0, topY(), 0], 34, 0.02) : fitPose(R * Rk, pitch, [0, topY(), 0], 34, 0.03);
     W.ovDist = Math.hypot(p.pos[0] - p.look[0], p.pos[1] - p.look[1], p.pos[2] - p.look[2]);
     ctl.on = false;
@@ -1376,9 +1377,11 @@ function create(el, o) {
     if (i < 0 || !W.tiles[i]) { W.sel.visible = false; W.selI = -1; return; }
     liftTile(i, true); selFrame(i);
     if (opt.focus !== false) {
-      const X = W.tiles[i], c = X.lot ? new T.Vector3(X.x * 0.6 + X.lot.x * 0.4, X.top, X.z * 0.6 + X.lot.z * 0.4) : new T.Vector3(X.x, X.top, X.z);
+      // 正在預覽要蓋的建築（買地／加蓋前）：拉得更近、更偏向地塊，鬼影才看得清楚
+      const X = W.tiles[i], g = !!(W.ghostM && X.lot), w = g ? 0.5 : 0.6;
+      const c = X.lot ? new T.Vector3(X.x * w + X.lot.x * (1 - w), X.top, X.z * w + X.lot.z * (1 - w)) : new T.Vector3(X.x, X.top, X.z);
       touchedAt = 0;
-      return focusAt(W.BG.localToWorld(c), rB(X.lot ? 0.21 : 0.17), opt.ms == null ? 760 : opt.ms, 0.92, null, true);
+      return focusAt(W.BG.localToWorld(c), rB(X.lot ? (g ? 0.155 : 0.21) : 0.17), opt.ms == null ? 760 : opt.ms, 0.92, null, true);
     }
   };
   api.focusTile = (i, ms) => api.select(i, { ms });
