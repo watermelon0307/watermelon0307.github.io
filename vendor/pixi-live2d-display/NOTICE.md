@@ -23,7 +23,10 @@
 3. 把開頭四行 `import` 改成從全域 `PIXI` 取：
    `const { EventEmitter, url } = PIXI.utils; const { Matrix, Transform, Point, ObservablePoint, Texture, Container } = PIXI;`
    結尾的 `export { … }` 改成 `PIXI.live2d = Object.assign(PIXI.live2d || {}, { … })`，整個包進一個立即函式。
-4. `npx terser -c -m`，前面加一行授權註解（含 Live2D Inc. 的著作權聲明：壓縮會把框架原始碼每個檔頭的「Copyright(c) Live2D Inc. … Live2D Open Software license」拿掉，所以補在這一行）。
+4. 遮罩分格（餘溫自己加的）：`CubismClippingManager_WebGL.setupLayoutBounds` 原本每個顏色通道最多切 4×4＝16 格（全部 64 組），超過就只印錯誤、遮罩沒有位置，畫第一幀就當掉。
+   把最後的 `else CubismLogError("not supported mask count : {0}", count)` 換成「每個通道切 ⌈√n⌉×⌈√n⌉ 格」，所以齋田綠（98 組，每通道 25 組 → 5×5）也畫得出來；
+   格子變小，遮罩貼圖要跟著放大：設定檔寫 `maskBuffer`（例如 2048），引擎用它呼叫 `setClippingMaskBufferSize`。這一步是直接改壓縮後的檔，沒有另外的 patch 檔。
+5. `npx terser -c -m`，前面加一行授權註解（含 Live2D Inc. 的著作權聲明：壓縮會把框架原始碼每個檔頭的「Copyright(c) Live2D Inc. … Live2D Open Software license」拿掉，所以補在這一行）。
 
 `CUBISM-FRAMEWORK-LICENSE.md` 是 Live2D CubismWebFramework 倉庫的 `LICENSE.md` 原文（取自 5-r 版的檔案；4.x 框架用的是同一套授權）。
 Live2D Open Software License 的條文本身在 live2d.com 上，這個環境連不到，沒有逐字核對散布條件：合併前請協調者或使用者讀一次（上面的網址）。
@@ -32,5 +35,5 @@ Live2D Open Software License 的條文本身在 live2d.com 上，這個環境連
 
 ## 已知限制
 
-- 0.4.0 的框架是 Cubism 4 時代的：遮罩組合上限 64 組；不認得 Cubism 5.1 的參數循環旗標與 5.3 的新混色。
+- 0.4.0 的框架是 Cubism 4 時代的：遮罩組合原本上限 64 組（已經用上面第 4 步放寬，組數多時每格比較小）；不認得 Cubism 5.1 的參數循環旗標與 5.3 的新混色。
 - 引擎把這個函式庫包在一層薄介面後面（`os/l2d.js` 的 `Lib` 區塊），日後要換函式庫只動那一層。

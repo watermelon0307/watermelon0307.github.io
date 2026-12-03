@@ -368,7 +368,7 @@
           return L.Live2DModel.from(settings, { autoInteract: false, autoUpdate: false, motionPreload: 'ALL', idleMotionGroup: (profile.idle && profile.idle.motion) || 'Idle' }).then(function (model) {
             var im = model.internalModel;
             im.eyeBlink = undefined; im.breath = undefined;                 // 內建的眨眼、呼吸關掉；視線跟隨不呼叫 focus() 就是 0
-            try { im.renderer.setClippingMaskBufferSize(1024); } catch (e) { /* 略過 */ }
+            try { im.renderer.setClippingMaskBufferSize(Math.min(4096, Math.max(1024, +profile.maskBuffer || 1024))); } catch (e) { /* 略過 */ }   // 遮罩很多的模型（齋田綠 98 組）在設定檔要大一點的遮罩貼圖，切成小格才不會糊
             return { model: model, urls: urls };
           }, function (e) {
             Lib.revoke(urls);

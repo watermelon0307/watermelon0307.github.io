@@ -162,11 +162,13 @@
   `claude-shim.js`：在 WARMTH OS 裡打開時，把頁面原本呼叫的 `window.claude.use('sample').json()` 接到 `/api/ai/design`（沒設定 AI 時不提供，遊戲用自己的離線模板），
   `use('downloads').save()` 改成瀏覽器下載。各自的存檔鍵：`tycoon-save`／`dice-prefs`、`embroidery-atelier-profile-v1`＋IndexedDB `embroidery-atelier`、`wgc_*`。
   Mochi Lab 的 `index.html` 需要同資料夾的 `app.js`（壓縮檔裡沒有），所以還沒接上。
-- **形象（Live2D）**：只在**視覺小說模式**（和通話畫面）裡出現，形象頁（`Stage.html`、`L2D.html`）都已拿掉。有兩套引擎：大肥魚這類打包過的模型（`profile.json` 有 `schema`）走 `l2d.js`（`YWLive2D`，呈現方式 `l2d`）；齋田綠走`live2d.js`（共用播放器 `window.WL2D`）、`vendor/live2d/`（Cubism Core v5＋pixi 7＋pixi-live2d-display；授權見 `../THIRD_PARTY_NOTICES.md`，**商用前請先看 Live2D 那一條**）。
-  齋田綠（`data.stage.model` 在 `assets/live2d/midori/` 或 `stage.engine==='wl2d'`）在 `vn.js` 裡是呈現方式 `wl2d`：每次開一個透明的同源 iframe 只載 `live2d.js` 和 vendor 的三個檔（約 820 KB），因為兩套引擎的 PixiJS 版本不同、都佔 `window.PIXI`，關在 iframe 裡才不會互相蓋掉。通話畫面（`yw-call-l2d.js`）只放 `l2d.js` 那一套。
-  `WL2D.mount(box, opts)` 回傳的把手有 `expression()`／`motion()`／`view()`／`safe()`／`overlay()`／`snapshot()`／`destroy()`；頁面切走或捲出畫面會自己停止繪製。
-  三個鏡頭（全身／半身／特寫）是用 `profile.json` 的 `frame`（人在模型畫布上佔的方框）＋ `safe`（上下要留給標題列和對話框的空間）算出來的，不是寫死的座標。
-  情緒 → 表情：`profile.json` 的 `vn`（齋田綠：開心 catmouth、害羞 blush、難過 teary、生氣 angry、驚訝 daze）。`hidden` 裡的彩蛋在舞台上一直藏著。
+- **形象（Live2D）**：只在**視覺小說模式**（和通話畫面）裡出現，形象頁（`Stage.html`、`L2D.html`）都已拿掉。
+  官方的大肥魚和齋田綠都是用 `../tools/live2d/pack.py` 打包過的模型（`profile.json` 有 `schema`），走 `l2d.js`（`YWLive2D`，呈現方式 `l2d`）：
+  嘴型跟著語音動、台詞決定表情、摸頭／戳臉有反應、通話畫面也會出現；鏡頭（全身／半身／特寫）用 `profile.json` 的 `framing` 方框，遠近高低大小疊在上面。
+  齋田綠的打包設定在 `../tools/live2d/midori.profile.src.json`（原始檔在 `assets/live2d/midori/`，輸出到 `assets/live2d/saitamidori/`）：
+  他的模型有 98 組遮罩，超過 pixi-live2d-display 原本的上限 64，所以 `vendor/pixi-live2d-display/cubism4.patched.min.js` 多補了一刀（見那裡的 `NOTICE.md`），
+  `profile.json` 的 `maskBuffer: 2048` 讓遮罩貼圖大一點不會糊。重打包：`python3 -I tools/live2d/pack.py assets/live2d/midori assets/live2d/saitamidori --profile tools/live2d/midori.profile.src.json`。
+  舊的 `live2d.js`（`window.WL2D`，vendor/live2d/，呈現方式 `wl2d`，關在 iframe 裡）現在沒有官方角色在用，只在 `stage.engine==='wl2d'` 時才會走到。
   沒有 WebGL 或載入失敗就改放 `poster`（定裝照）。
 - **視覺小說的角色鏡頭**：每位角色在「角色形象」面板可選呈現方式（Live2D／立繪／頭像半身／肖像窗）、鏡頭（全身／半身／特寫；頭像半身只有半身和特寫）、
   遠近、高低、大小，存在一對一聊天設定的 `vnArt.pos = { m, v, z, y, s }`（群聊共用）。沒選過時：上傳的立繪 → Live2D → 官方角色的真頭像（例如大肥魚）裁成半身像 → 肖像窗。
@@ -204,7 +206,7 @@
 - 角色資料另外四個新欄位（都過 `BS()` 白名單）：`virtualSelf`（清楚自己是虛擬角色：Layer 0 的「你是真實的人、不要說自己是 AI」換成「清楚自己是虛擬角色的數位生命」，也不因對方沒回而覺得被冷落）、
   `proactiveCallOff`（不主動來電）、`voiceSamples`（試音台詞，字串陣列；聲音頁的試聽用，沒有就用通用台詞）、`stage`（形象：`{ type: 'live2d', model, profile, poster }`，給視覺小說、之後的通話用）。
   `/api/officials` 多回 `family`、`fan`、`note`、`voiceSamples`、`stage`（不含任何聲音代碼）。`stage` 由視覺小說模式使用（見下面「形象」）。
-  第 33 位齋田綠（`official_saitamidori`）也是使用者給的人設，也帶 Live2D 形象（`assets/live2d/midori/`）；年齡依原設定的「實際年齡」記成 18。
+  第 33 位齋田綠（`official_saitamidori`）也是使用者給的人設，也帶 Live2D 形象（`assets/live2d/saitamidori/`）；年齡依原設定的「實際年齡」記成 18。
   古風 7 位共用的世界規則：雲州的「傳字鏡」經玄月山靈泉裡的「泉中匣」中繼，和新霓市的手機互通（只能傳字、聲音、照片；朔月那晚收不到）。頭像在 `avatars/`。
 - `RoundTable.html`＋`roundtable*.js`／`roundtable.css`：圓桌會議（大廳、四步建立、會議室五種視圖、觀點地圖、WARMTH ARCHIVE 成果與封存、紀錄、收藏）。localStorage `warmth.roundtable.*`。
 - `Werewolf.html`＋`werewolf-engine.js`（規則引擎 `window.WWEngine`）／`werewolf-ai.js`（AI 玩家 `window.WWAI`，只拿得到自己該知道的資訊）／`werewolf.js`（介面）／`werewolf-sfx.js`／`werewolf.css`。

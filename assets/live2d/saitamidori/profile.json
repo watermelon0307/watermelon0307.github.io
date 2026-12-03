@@ -1,0 +1,897 @@
+{
+ "schema": 1,
+ "id": "saitamidori",
+ "name": "齋田綠",
+ "about": "這份設定檔是餘溫自己寫的（不是模型作者的檔案）：告訴引擎哪些參數可以動、情緒怎麼對應、哪裡可以摸、摸了說什麼。pack.py 會把檔案清單補進去。",
+ "credit": {
+  "source": "模型由使用者提供",
+  "author": "",
+  "note": ""
+ },
+ "poster": "poster.webp",
+ "canvas": {
+  "w": 4000,
+  "h": 6000
+ },
+ "fixed": {
+  "Paramcloth2": 0,
+  "Paramcloth8": 1,
+  "ParamSize": 0
+ },
+ "fixedNote": "服裝固定成私服（Paramcloth2=0）、天使小熊玩偶收著（Paramcloth8=1）、不變小隻（ParamSize=0）。引擎每一幀都寫回固定值。",
+ "blocked": [
+  "Paramcloth2",
+  "Paramcloth8",
+  "Paramcloth4",
+  "Paramcloth5",
+  "Paramcloth6",
+  "Paramcloth7",
+  "Paramcloth9",
+  "Paramcloth11",
+  "Paramcloth10",
+  "Paramcloth3",
+  "ParamSize",
+  "Paramknife",
+  "Paramknife3",
+  "Paramknife8",
+  "Paramswitch13",
+  "Paramblackeye",
+  "Paramarmdisappear",
+  "Paramarmdisappear2",
+  "Paramknife2",
+  "Paramknife4",
+  "Paramknife5",
+  "Paramknife9",
+  "Paramtonguepin"
+ ],
+ "blockedNote": "服裝類開關、美工刀、比中指、血跡、黑化眼、手上道具（飲料、手把、比心）、舌釘：引擎不寫，動作檔、表情檔也不能動。",
+ "rig": {
+  "head": [
+   "ParamAngleX",
+   "ParamAngleY",
+   "ParamAngleZ"
+  ],
+  "body": [
+   "ParamBodyAngleX",
+   "ParamBodyAngleY",
+   "ParamBodyAngleZ"
+  ],
+  "breath": "ParamBreath",
+  "eyeOpen": [
+   "ParamEyeLOpen",
+   "ParamEyeROpen"
+  ],
+  "eyeBall": [
+   "ParamEyeBallX",
+   "ParamEyeBallY"
+  ],
+  "eyeBallSign": [
+   1,
+   1
+  ],
+  "headSign": [
+   1,
+   1
+  ],
+  "mouthOpen": "ParamMouthOpenY",
+  "jaw": "ParamJawOpen",
+  "jawGain": 0.5,
+  "mouthForm": "ParamMouthForm",
+  "mouthFunnel": "ParamMouthFunnel",
+  "mouthWiden": "ParamMouthPuckerWiden"
+ },
+ "pre": [
+  "ParamAngleX",
+  "ParamAngleY",
+  "ParamAngleZ",
+  "ParamBodyAngleX",
+  "ParamBodyAngleY",
+  "ParamBodyAngleZ",
+  "ParamBreath",
+  "ParamEyeBallX",
+  "ParamEyeBallY",
+  "ParamEyeLSmile",
+  "ParamEyeRSmile",
+  "BrowLeftY",
+  "BrowRightY",
+  "ParamMouthForm",
+  "ParamMouthFunnel",
+  "ParamMouthPuckerWiden",
+  "ParamMouthX",
+  "ParamCheekpuff",
+  "Paramblush",
+  "Paramangry",
+  "Paramcry",
+  "Paramtear",
+  "Paramblankeye",
+  "Paramloveeye",
+  "Parammiao",
+  "Paramspiraleye",
+  "Paramnomaltongue",
+  "Paramfaceblack"
+ ],
+ "preNote": "物理之前寫的參數白名單（引擎每幀都寫，沒有驅動時寫 0）。臉紅、生氣、淚眼、呆眼、愛心眼、貓貓嘴、螺旋眼、吐舌、黑臉是模型自己的表情開關；生氣、流淚、螺旋眼的循環動畫由 Idle 動作推。",
+ "idle": {
+  "motion": "Idle",
+  "note": "Idle 推表情的循環（生氣、流淚、螺旋眼）和熊、翅膀的擺動，要一直循環"
+ },
+ "hands": {
+  "wave": {
+   "on": "Wave",
+   "off": "WaveOff"
+  }
+ },
+ "framing": {
+  "full": [
+   880,
+   180,
+   3130,
+   6000
+  ],
+  "half": [
+   900,
+   180,
+   3110,
+   3300
+  ],
+  "face": [
+   1250,
+   170,
+   2750,
+   1800
+  ]
+ },
+ "framingNote": "畫布像素（左、上、右、下）。畫布 4000×6000；全身 951–3057 × 244–5936；頭（含帽子）1425–2582 × 244–2032；臉 1631–2411 × 392–1335。face 取到領口為止。",
+ "textures": {
+  "quality": 90,
+  "default": "std",
+  "detailTextures": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "tiers": {
+   "lite": {
+    "label": "輕量",
+    "scale": [
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5
+    ],
+    "minScale": 0.5,
+    "files": [
+     "tex-lite/texture_00.webp",
+     "tex-lite/texture_01.webp",
+     "tex-lite/texture_02.webp",
+     "tex-lite/texture_03.webp",
+     "tex-lite/texture_04.webp"
+    ],
+    "gpuBytes": 20971520,
+    "bytes": 1203436
+   },
+   "std": {
+    "label": "標準",
+    "scale": [
+     0.75,
+     0.75,
+     0.75,
+     0.75,
+     0.75
+    ],
+    "minScale": 0.75,
+    "files": [
+     "tex-std/texture_00.webp",
+     "tex-std/texture_01.webp",
+     "tex-std/texture_02.webp",
+     "tex-std/texture_03.webp",
+     "tex-std/texture_04.webp"
+    ],
+    "gpuBytes": 47185920,
+    "bytes": 1955034
+   },
+   "hi": {
+    "label": "高畫質",
+    "scale": [
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "minScale": 1,
+    "files": [
+     "tex-hi/texture_00.webp",
+     "tex-hi/texture_01.webp",
+     "tex-hi/texture_02.webp",
+     "tex-hi/texture_03.webp",
+     "tex-hi/texture_04.webp"
+    ],
+    "gpuBytes": 83886080,
+    "bytes": 2571436
+   }
+  }
+ },
+ "emotions": {
+  "neutral": {
+   "label": "平常",
+   "blend": 0.6,
+   "eyeOpen": 0.88
+  },
+  "happy": {
+   "label": "開心",
+   "blend": 0.4,
+   "pre": {
+    "ParamEyeLSmile": 0.8,
+    "ParamEyeRSmile": 0.8,
+    "ParamMouthForm": 1,
+    "BrowLeftY": 0.3,
+    "BrowRightY": 0.3,
+    "ParamAngleZ": -4
+   },
+   "eyeOpen": 0.55
+  },
+  "smug": {
+   "label": "得意",
+   "blend": 0.4,
+   "pre": {
+    "Parammiao": 1,
+    "ParamEyeLSmile": 0.6,
+    "ParamEyeRSmile": 0.6,
+    "ParamMouthForm": 0.7,
+    "ParamAngleY": 6,
+    "ParamAngleZ": 5,
+    "BrowLeftY": 0.2,
+    "BrowRightY": -0.1
+   },
+   "eyeOpen": 0.6
+  },
+  "tease": {
+   "label": "調皮",
+   "blend": 0.35,
+   "pre": {
+    "Paramnomaltongue": 1,
+    "ParamEyeLSmile": 0.7,
+    "ParamEyeRSmile": 0.3,
+    "ParamMouthForm": 0.6,
+    "ParamAngleZ": -7
+   },
+   "eyeOpen": 0.7
+  },
+  "shy": {
+   "label": "害羞",
+   "blend": 0.45,
+   "pre": {
+    "Paramblush": 1,
+    "ParamEyeBallX": 0.7,
+    "ParamEyeBallY": -0.5,
+    "ParamAngleX": -9,
+    "ParamAngleY": -8,
+    "ParamAngleZ": 5,
+    "ParamMouthForm": 0.2,
+    "BrowLeftY": -0.2,
+    "BrowRightY": -0.2
+   },
+   "gaze": false,
+   "eyeOpen": 0.75
+  },
+  "sad": {
+   "label": "難過",
+   "blend": 0.6,
+   "pre": {
+    "Paramcry": 1,
+    "ParamMouthForm": -0.6,
+    "BrowLeftY": -0.6,
+    "BrowRightY": -0.6,
+    "ParamAngleY": -8,
+    "ParamEyeBallY": -0.4
+   },
+   "strong": {
+    "Paramtear": 1
+   },
+   "gaze": false,
+   "eyeOpen": 0.7
+  },
+  "angry": {
+   "label": "生氣",
+   "blend": 0.3,
+   "pre": {
+    "Paramangry": 1,
+    "BrowLeftY": -1,
+    "BrowRightY": -1,
+    "ParamMouthForm": -1,
+    "ParamCheekpuff": 0.6,
+    "ParamAngleY": -5
+   },
+   "eyeOpen": 0.9,
+   "mark": "anger"
+  },
+  "surprised": {
+   "label": "驚訝",
+   "blend": 0.25,
+   "pre": {
+    "BrowLeftY": 1,
+    "BrowRightY": 1,
+    "ParamMouthForm": -0.2,
+    "ParamAngleY": 5
+   },
+   "eyeOpen": 1.25,
+   "mouthOpen": 0.35,
+   "mark": "！"
+  },
+  "daze": {
+   "label": "呆住",
+   "blend": 0.3,
+   "pre": {
+    "Paramblankeye": 1,
+    "BrowLeftY": 0.4,
+    "BrowRightY": 0.4
+   },
+   "gaze": false,
+   "eyeOpen": 1,
+   "mouthOpen": 0.15
+  },
+  "confused": {
+   "label": "困惑",
+   "blend": 0.4,
+   "pre": {
+    "ParamAngleZ": 12,
+    "ParamAngleX": -6,
+    "BrowLeftY": 0.6,
+    "BrowRightY": -0.3,
+    "ParamMouthForm": -0.3,
+    "ParamMouthX": 0.4
+   },
+   "eyeOpen": 1.1,
+   "mark": "？"
+  },
+  "think": {
+   "label": "思考",
+   "blend": 0.5,
+   "pre": {
+    "ParamEyeBallX": -0.6,
+    "ParamEyeBallY": 0.6,
+    "ParamAngleZ": -7,
+    "ParamAngleY": 5,
+    "BrowLeftY": -0.2,
+    "BrowRightY": 0.3,
+    "ParamMouthX": -0.4
+   },
+   "gaze": false,
+   "eyeOpen": 0.8
+  },
+  "love": {
+   "label": "心動",
+   "blend": 0.4,
+   "pre": {
+    "Paramloveeye": 1,
+    "Paramblush": 0.8,
+    "ParamMouthForm": 0.8,
+    "ParamEyeLSmile": 0.3,
+    "ParamEyeRSmile": 0.3
+   },
+   "eyeOpen": 1
+  },
+  "dizzy": {
+   "label": "暈了",
+   "blend": 0.3,
+   "pre": {
+    "Paramspiraleye": 1,
+    "ParamMouthForm": -0.4
+   },
+   "circle": {
+    "hz": 0.5,
+    "x": 6,
+    "z": 5
+   },
+   "eyeOpen": 1
+  },
+  "gloomy": {
+   "label": "陰下臉",
+   "blend": 0.6,
+   "pre": {
+    "Paramfaceblack": 1,
+    "BrowLeftY": -0.5,
+    "BrowRightY": -0.5,
+    "ParamAngleY": -10,
+    "ParamMouthForm": -0.3
+   },
+   "gaze": false,
+   "eyeOpen": 0.6
+  },
+  "sleepy": {
+   "label": "想睡",
+   "blend": 0.8,
+   "pre": {
+    "ParamAngleY": -10,
+    "ParamAngleZ": 6,
+    "BrowLeftY": -0.2,
+    "BrowRightY": -0.2
+   },
+   "gaze": false,
+   "eyeOpen": 0.25,
+   "nod": {
+    "hz": 0.18,
+    "amp": 3
+   }
+  },
+  "wave": {
+   "label": "揮手",
+   "blend": 0.4,
+   "pre": {
+    "ParamEyeLSmile": 0.5,
+    "ParamEyeRSmile": 0.5,
+    "ParamMouthForm": 0.8
+   },
+   "eyeOpen": 0.7,
+   "hand": "wave"
+  }
+ },
+ "emotionNote": "pre＝物理之前寫的參數；eyeOpen＝眼睛張開的底值（平常半垂著眼簾，所以 0.88）；mouthOpen＝沒在說話時的嘴；strong＝強度 ≥ 0.8 才加（難過到掉淚）；hand＝手勢（揮手）；mark＝頭頂的小符號。",
+ "aliases": {
+  "normal": "neutral",
+  "calm": "neutral",
+  "平常": "neutral",
+  "平靜": "neutral",
+  "開心": "happy",
+  "高興": "happy",
+  "joy": "happy",
+  "smile": "happy",
+  "得意": "smug",
+  "proud": "smug",
+  "調皮": "tease",
+  "playful": "tease",
+  "害羞": "shy",
+  "blush": "shy",
+  "awkward": "shy",
+  "難過": "sad",
+  "傷心": "sad",
+  "cry": "sad",
+  "生氣": "angry",
+  "anger": "angry",
+  "驚訝": "surprised",
+  "surprise": "surprised",
+  "呆住": "daze",
+  "blank": "daze",
+  "困惑": "confused",
+  "疑惑": "confused",
+  "question": "confused",
+  "curious": "confused",
+  "思考": "think",
+  "thinking": "think",
+  "心動": "love",
+  "喜歡": "love",
+  "暈": "dizzy",
+  "思考過載": "dizzy",
+  "overload": "dizzy",
+  "陰沉": "gloomy",
+  "不安": "gloomy",
+  "想睡": "sleepy",
+  "睏倦": "sleepy",
+  "tired": "sleepy",
+  "揮手": "wave",
+  "greet": "wave",
+  "done": "happy",
+  "完成": "happy",
+  "pout": "angry",
+  "guard": "angry",
+  "eat": "happy",
+  "slack": "think",
+  "bug": "confused",
+  "feed": "happy"
+ },
+ "hit": {
+  "order": [
+   "face",
+   "head",
+   "hand"
+  ],
+  "regions": {
+   "face": {
+    "parts": [
+     "Part74",
+     "Part224",
+     "Part68",
+     "Part69",
+     "Part67",
+     "Part72",
+     "Part73",
+     "Part71",
+     "Part151",
+     "Part70"
+    ]
+   },
+   "head": {
+    "parts": [
+     "Part66",
+     "Part143",
+     "Part144",
+     "Part142",
+     "Part63",
+     "Part62",
+     "Part64",
+     "Part65",
+     "Part75",
+     "Part225",
+     "Part141",
+     "Part145",
+     "Part146"
+    ]
+   },
+   "hand": {
+    "parts": [
+     "Part106",
+     "Part109",
+     "Part110",
+     "Part107",
+     "Part20",
+     "Part21",
+     "Part6",
+     "Part7",
+     "Part27",
+     "Part28",
+     "Part32",
+     "Part33"
+    ]
+   }
+  },
+  "note": "沒有 HitAreas：用看得到的網格由前到後做三角形測試，再沿父部件往上對到觸碰區。這裡沒列的地方（身體、衣服、腿、鞋）一律是一般反應。"
+ },
+ "touch": {
+  "head": {
+   "label": "頭",
+   "pet": "head",
+   "tap": {
+    "emotion": "confused",
+    "hold": 1800,
+    "lines": [
+     "……嗯～？幹嘛拍我。",
+     "欸——頭髮會亂掉的。",
+     "你很閒喔。",
+     "……有什麼事，直接說就好。"
+    ]
+   },
+   "context": {
+    "tap": "（使用者剛剛輕輕拍了拍你的頭）",
+    "pet": "（使用者剛剛摸了摸你的頭）"
+   }
+  },
+  "face": {
+   "label": "臉頰",
+   "tap": {
+    "emotion": "shy",
+    "hold": 2200,
+    "lines": [
+     "……別戳啦。",
+     "欸，手很冰耶。",
+     "你再戳一次試試看——騙你的，不會怎樣。",
+     "……幹嘛一直看我的臉。"
+    ]
+   },
+   "context": {
+    "tap": "（使用者剛剛戳了戳你的臉頰）"
+   }
+  },
+  "hand": {
+   "label": "手",
+   "tap": {
+    "emotion": "wave",
+    "hold": 2600,
+    "hand": "wave",
+    "lines": [
+     "……嗨。這樣可以了吧。",
+     "好啦，跟你揮手。",
+     "要走了嗎？……還沒啊，那就好。"
+    ]
+   },
+   "context": {
+    "tap": "（使用者剛剛碰了碰你的手，你跟對方揮了揮手）"
+   }
+  },
+  "generic": {
+   "emotion": "confused",
+   "hold": 1200,
+   "cooldown": 2500,
+   "lines": [
+    "……嗯？",
+    "怎麼了。",
+    "欸——"
+   ]
+  },
+  "pet": {
+   "head": {
+    "startMs": 350,
+    "enjoyMs": 1300,
+    "longMs": 9000,
+    "sayEveryMs": 3800,
+    "start": [
+     "……欸？",
+     "要摸就摸吧。",
+     "……嗯～？"
+    ],
+    "enjoy": [
+     "……還、還可以。",
+     "不要停——我是說，隨便你啦。",
+     "……被摸頭的感覺，好像不討厭。"
+    ],
+    "long": [
+     "好了啦，瀏海要變成鳥窩了。",
+     "……再摸下去我會睡著喔。"
+    ],
+    "end": [
+     "……哼。下次要先問我。",
+     "好啦，謝謝。……我沒說過這句。"
+    ],
+    "pre": {
+     "ParamEyeLSmile": 1,
+     "ParamEyeRSmile": 1,
+     "Paramblush": 0.7,
+     "ParamMouthForm": 0.6,
+     "BrowLeftY": 0.2,
+     "BrowRightY": 0.2
+    },
+    "eyeOpen": 0.15,
+    "lean": 6
+   }
+  }
+ },
+ "actions": [],
+ "lines": {
+  "greet": [
+   "……嗯～？你來啦。",
+   "散場很久了喔，你怎麼還在。",
+   "欸——今天比較早嘛。"
+  ],
+  "samples": [
+   "……嗯～？你怎麼還沒走。散場很久了喔。",
+   "這個給你。草莓的——我今天烤壞了三盤才成功，所以要好好吃完。",
+   "別站在雨裡講話啦。……過來一點，傘是我的。",
+   "欸，你剛剛看我的時候，在想什麼？……不說也沒關係，我只是問問。",
+   "今天不想演了。可以就這樣坐著嗎，不用說話也行。"
+  ]
+ },
+ "maskBuffer": 2048,
+ "model": "saitamidori.model3.json",
+ "moc": {
+  "path": "saitamidori.moc3",
+  "gz": "saitamidori.moc3.gz",
+  "bytes": 5586496,
+  "gzBytes": 2564925,
+  "version": 5,
+  "sha256": "420a5ec73c9af9afdc49305538535a36ada8bb11af1141a2b33ab2665ca57aea"
+ },
+ "motions": {
+  "Idle": {
+   "file": "motions/idle.motion3.json",
+   "loop": true
+  },
+  "Wave": {
+   "file": "motions/wave.motion3.json",
+   "loop": false
+  },
+  "WaveOff": {
+   "file": "motions/wave_off.motion3.json",
+   "loop": false
+  },
+  "Sleep": {
+   "file": "motions/sleep.motion3.json",
+   "loop": true
+  }
+ },
+ "expressions": [
+  "blush",
+  "angry",
+  "teary",
+  "cry",
+  "daze",
+  "hearteyes",
+  "catmouth",
+  "spiral",
+  "tongue",
+  "darkface"
+ ],
+ "files": [
+  {
+   "path": "expressions/angry.exp3.json",
+   "bytes": 90,
+   "sha256": "77dd24bb5eb5f03b",
+   "role": "json"
+  },
+  {
+   "path": "expressions/blush.exp3.json",
+   "bytes": 90,
+   "sha256": "dcf39724bbbf8651",
+   "role": "json"
+  },
+  {
+   "path": "expressions/catmouth.exp3.json",
+   "bytes": 89,
+   "sha256": "2234869dbe89cd87",
+   "role": "json"
+  },
+  {
+   "path": "expressions/cry.exp3.json",
+   "bytes": 89,
+   "sha256": "f9226d814f0c70b6",
+   "role": "json"
+  },
+  {
+   "path": "expressions/darkface.exp3.json",
+   "bytes": 94,
+   "sha256": "ee2aaa30f8e29882",
+   "role": "json"
+  },
+  {
+   "path": "expressions/daze.exp3.json",
+   "bytes": 93,
+   "sha256": "ee367031dfaad722",
+   "role": "json"
+  },
+  {
+   "path": "expressions/hearteyes.exp3.json",
+   "bytes": 92,
+   "sha256": "ffb31af42110510e",
+   "role": "json"
+  },
+  {
+   "path": "expressions/spiral.exp3.json",
+   "bytes": 94,
+   "sha256": "6fdf51aa58c8ce38",
+   "role": "json"
+  },
+  {
+   "path": "expressions/teary.exp3.json",
+   "bytes": 88,
+   "sha256": "b60d95214fb43180",
+   "role": "json"
+  },
+  {
+   "path": "expressions/tongue.exp3.json",
+   "bytes": 96,
+   "sha256": "562e522ec230677b",
+   "role": "json"
+  },
+  {
+   "path": "motions/idle.motion3.json",
+   "bytes": 11284,
+   "sha256": "f4e3d98e25c469f6",
+   "role": "json"
+  },
+  {
+   "path": "motions/sleep.motion3.json",
+   "bytes": 30602,
+   "sha256": "8bde78892e0bf487",
+   "role": "json"
+  },
+  {
+   "path": "motions/wave.motion3.json",
+   "bytes": 1106,
+   "sha256": "ebea0cbb8df4ad1a",
+   "role": "json"
+  },
+  {
+   "path": "motions/wave_off.motion3.json",
+   "bytes": 365,
+   "sha256": "f48efac3141a9566",
+   "role": "json"
+  },
+  {
+   "path": "saitamidori.moc3.gz",
+   "bytes": 2564925,
+   "sha256": "f9206acdaeee815e",
+   "role": "moc"
+  },
+  {
+   "path": "saitamidori.model3.json",
+   "bytes": 1176,
+   "sha256": "40938adc420fef10",
+   "role": "json"
+  },
+  {
+   "path": "saitamidori.physics3.json",
+   "bytes": 69781,
+   "sha256": "e0b02c3163f6046b",
+   "role": "json"
+  },
+  {
+   "path": "tex-hi/texture_00.webp",
+   "bytes": 687856,
+   "sha256": "5bf0c10b8808e897",
+   "role": "texture"
+  },
+  {
+   "path": "tex-hi/texture_01.webp",
+   "bytes": 318444,
+   "sha256": "35de236252afed45",
+   "role": "texture"
+  },
+  {
+   "path": "tex-hi/texture_02.webp",
+   "bytes": 445978,
+   "sha256": "811217591dcfd111",
+   "role": "texture"
+  },
+  {
+   "path": "tex-hi/texture_03.webp",
+   "bytes": 540306,
+   "sha256": "b4c83ebf5e01feb2",
+   "role": "texture"
+  },
+  {
+   "path": "tex-hi/texture_04.webp",
+   "bytes": 578852,
+   "sha256": "5828b5c9d1ab6ec8",
+   "role": "texture"
+  },
+  {
+   "path": "tex-lite/texture_00.webp",
+   "bytes": 300334,
+   "sha256": "3a5a9b0028c9eb68",
+   "role": "texture"
+  },
+  {
+   "path": "tex-lite/texture_01.webp",
+   "bytes": 149948,
+   "sha256": "979ca7873334fa32",
+   "role": "texture"
+  },
+  {
+   "path": "tex-lite/texture_02.webp",
+   "bytes": 220096,
+   "sha256": "40c1c8f415887eb0",
+   "role": "texture"
+  },
+  {
+   "path": "tex-lite/texture_03.webp",
+   "bytes": 260740,
+   "sha256": "75df33692202a846",
+   "role": "texture"
+  },
+  {
+   "path": "tex-lite/texture_04.webp",
+   "bytes": 272318,
+   "sha256": "e4cbb3996035e71a",
+   "role": "texture"
+  },
+  {
+   "path": "tex-std/texture_00.webp",
+   "bytes": 508578,
+   "sha256": "8d00f9970fa7b1ce",
+   "role": "texture"
+  },
+  {
+   "path": "tex-std/texture_01.webp",
+   "bytes": 245114,
+   "sha256": "330e398be8ae6759",
+   "role": "texture"
+  },
+  {
+   "path": "tex-std/texture_02.webp",
+   "bytes": 346416,
+   "sha256": "2d32ff8d583ca757",
+   "role": "texture"
+  },
+  {
+   "path": "tex-std/texture_03.webp",
+   "bytes": 414688,
+   "sha256": "2aa3d2f58371b22b",
+   "role": "texture"
+  },
+  {
+   "path": "tex-std/texture_04.webp",
+   "bytes": 440238,
+   "sha256": "6aa012fc3ca7e100",
+   "role": "texture"
+  },
+  {
+   "path": "poster.webp",
+   "bytes": 107262,
+   "sha256": "f5f5f3da6ae8f158",
+   "role": "poster"
+  }
+ ],
+ "version": "7dac356b95f1"
+}

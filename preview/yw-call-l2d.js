@@ -58,8 +58,10 @@
     if (STAGES[id] !== undefined) return Promise.resolve(STAGES[id]);
     return fetch("/api/characters/" + encodeURIComponent(id)).then((r) => (r.ok ? r.json() : null)).then((d) => {
       if (!d) return null;                                     // 讀不到（離線、找不到）：這次不放，下一通再問
-      const st = d.data && d.data.stage;
-      return (STAGES[id] = st && typeof st === "object" && st.type === "live2d" && st.model && !/assets\/live2d\/midori\//.test(String(st.model)) ? { stage: st, name: String(d.name || "") } : null);
+      let st = d.data && d.data.stage;
+      // 舊存檔裡的齋田綠還指著沒打包的 assets/live2d/midori/：換成打包好的那一份
+      if (st && /assets\/live2d\/midori\//.test(String(st.model || ""))) st = { type: "live2d", model: "assets/live2d/saitamidori/saitamidori.model3.json", profile: "assets/live2d/saitamidori/profile.json", poster: "assets/live2d/saitamidori/poster.webp" };
+      return (STAGES[id] = st && typeof st === "object" && st.type === "live2d" && st.model ? { stage: st, name: String(d.name || "") } : null);
     }, () => null);
   }
 

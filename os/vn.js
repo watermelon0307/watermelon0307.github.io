@@ -84,9 +84,12 @@
 
   // ---------- Live2D：角色有 data.stage（type:'live2d'）而且「會動的形象」開著，一對一舞台上就用會動的她（引擎 os/l2d.js，第一次用到才載） ----------
   var STAGE = {}, l2dP = null;
+  var MIDORI = { type: 'live2d', model: 'assets/live2d/saitamidori/saitamidori.model3.json', profile: 'assets/live2d/saitamidori/profile.json', poster: 'assets/live2d/saitamidori/poster.webp' };
   function l2dStageOf(ch) {
     var st = ch && ch.data && ch.data.stage;
     if (!st && ch && STAGE[ch.id]) st = STAGE[ch.id];
+    // 舊存檔裡的齋田綠還指著沒打包的 assets/live2d/midori/：換成打包好的那一份（走 l2d.js）
+    if (st && !st.engine && /assets\/live2d\/midori\//.test(String(st.model || ''))) st = MIDORI;
     return st && typeof st === 'object' && st.type === 'live2d' && st.model ? st : null;
   }
   // 聊天頁手上的角色資料可能是舊的（還沒有 stage）：跟後端拿一次
@@ -152,7 +155,7 @@
   // ---------- Live2D 形象：兩套引擎 ----------
   // 大肥魚這種打包過的模型（profile.json 有 schema）走 os/l2d.js（YWLive2D，上面那段）；
   // 齋田綠走 os/live2d.js（WL2D）。兩套用的 PixiJS 版本不同、都會佔 window.PIXI，所以 WL2D 每次都關在自己的 iframe 裡跑，互不干擾。
-  function isWL(st) { return !!st && (st.engine === 'wl2d' || /assets\/live2d\/midori\//.test(String(st.model || ''))); }
+  function isWL(st) { return !!st && st.engine === 'wl2d'; }
   function wlStage(ch) { var st = ch && ch.data && ch.data.stage; return st && st.type === 'live2d' && st.model && isWL(st) ? st : null; }
   function ywStage(ch) { var st = l2dStageOf(ch); return st && !isWL(st) ? st : null; }
   var wlProfs = {};
@@ -1496,7 +1499,7 @@
     var bot = view === 'full' ? boxH + 0.01 : view === 'head' ? boxH * 0.85 : Math.max(0.08, boxH - (v.land ? 0.1 : 0.06));
     h.opts.inset = { top: top, bottom: Math.min(0.7, bot), left: 0, right: 0 };
     var x = v.land ? 0.18 : v.tab ? 0.1 : 0.06;
-    var rect = view === 'full' ? (fr.full || null) : view === 'head' ? (fr.face || null) : null;
+    var rect = view === 'full' ? (fr.full || null) : view === 'head' ? (fr.face || null) : (fr.half || null);
     // 遠近：遠＝變小、往地平線退、淡一點；近＝變大、往下沉。高低、大小照角色設定
     var zz = ps.z / 100, zoom = clamp(ps.s * (1 + zz * 0.8), 0.5, 3), y = ps.y / 100 + (zz < 0 ? zz * 0.16 : zz * 0.1);
     h.setFraming(rect || [420, 470, 3330, 5050], { x: x, y: clamp(y, -1, 1), zoom: zoom });
