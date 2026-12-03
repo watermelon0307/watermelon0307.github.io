@@ -247,6 +247,18 @@ html.ty-playing #cv{display:none}
 .ty-emos{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .ty-emos button{min-height:58px;border-radius:16px;border:1px solid var(--wline);background:var(--wpan2);font-size:28px;cursor:pointer}
 .ty-panel.deed{width:min(100%,400px)}
+/* 資訊卡（點格子、買地／加蓋）：遮罩淡一點，看得到後面浮起來的格子與建築預覽；橫的寬螢幕靠右放，不擋棋盤中間 */
+.ty-sheet.info .ty-scrim{background:rgba(3,4,8,.14)}
+@media (min-width:640px) and (orientation:landscape){.ty-sheet.info{justify-items:end;align-items:center;padding:0 18px}.ty-sheet.info .ty-panel{transform:translateX(28px)}.ty-sheet.info.on .ty-panel{transform:none}}
+.ty-deed .band .pips{display:flex;gap:5px;margin-top:7px}
+.ty-deed .band .pips i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.32)}
+.ty-deed .band .pips i.on{background:#fff;box-shadow:0 0 6px rgba(255,255,255,.75)}
+.ty-deed .own{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--wline);font-size:14px;font-weight:600;color:var(--wink)}
+.ty-deed .own small{margin-left:auto;font-weight:600;color:var(--wsub)}
+.ty-deed li{align-items:center;padding:4px 16px}
+.ty-deed li span{flex:1}
+.ty-deed li .th{flex:0 0 36px;height:36px;margin:-2px 0;border-radius:9px;background:color-mix(in srgb,var(--d) 12%,transparent) center/contain no-repeat}
+.ty-deed li.on .th{background-color:color-mix(in srgb,var(--d) 30%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--d) 70%,#fff)}
 .ty-panel.res{width:min(100%,520px)}
 .ty-res{text-align:center}
 .ty-res h2{margin:4px 0 14px;font-size:28px}
