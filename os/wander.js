@@ -406,7 +406,7 @@
     pop('<h2>去' + esc(def.name) + '？<small>' + esc(CDEF.en) + ' → ' + esc(def.en) + '</small></h2><p>' + esc(CDEF.name) + '這一趟會先存起來。' + (has ? esc(def.name) + '上次的旅行還在，會從離開的地方接著看。' : '到' + esc(def.name) + '是一趟新的旅行：同一群旅人，從收行李、去機場開始。') + '</p><div class="wd-btns"><button class="wd-btn" data-no type="button">先不要</button><button class="wd-btn pri" data-yes type="button">出發</button></div>', { mid: true }, function (b) {
       if (!b.hasAttribute('data-yes')) { closePop(); return; }
       save(); try { localStorage.setItem(CKEY, id); } catch (e) { toast('這台裝置存不了設定，換不了城市'); return; }
-      sim = null; location.reload();
+      location.reload();   // 這一頁重新載入就會照新的城市搭起來（離開時再存一次也是存在原本那座城市的存檔裡，不影響）
     });
   }
 
