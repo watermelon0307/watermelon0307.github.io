@@ -561,25 +561,27 @@ function create(el, o) {
   const labels = TT.labels(stage, { className: 'ty-lbls' });
   const api = { stage, speed: 1, view: 'follow', world: null, onTile: null, onEvent: null, busy: false };
   const sp = (ms) => (W3D.reduced ? Math.min(ms, 120) : ms / api.speed);
-  let insets = { top: 0, bottom: 0 }, touchedAt = 0, W = null;      // W：目前這個世界的一切
+  let insets = { top: 0, bottom: 0, left: 0, right: 0 }, touchedAt = 0, W = null;      // W：目前這個世界的一切；insets：四邊被介面蓋住的寬度（px）
   const tmpM = new T.Matrix4(), tmpQ = new T.Quaternion(), tmpV = new T.Vector3(), tmpS = new T.Vector3(), tmpC = new T.Color(), UP = new T.Vector3(0, 1, 0);
 
-  let offNow = null, reframeT = 0;                                     // offNow：畫面中心目前的位移（px）
+  let offNow = null, offX = 0, reframeT = 0;                         // offNow／offX：畫面中心目前的上下／左右位移（px）
+  const offY = () => (insets.top - insets.bottom) / 2, offXT = () => (insets.left - insets.right) / 2;
   function applyInsets(snap) {
-    const w = stage.width, h = stage.height, off = (insets.top - insets.bottom) / 2;
-    if (snap || offNow == null) offNow = off;
-    if (Math.abs(offNow) < 0.5) cam.clearViewOffset(); else cam.setViewOffset(w, h, 0, -offNow, w, h);
+    const w = stage.width, h = stage.height;
+    if (snap || offNow == null) { offNow = offY(); offX = offXT(); }
+    if (Math.abs(offNow) < 0.5 && Math.abs(offX) < 0.5) cam.clearViewOffset(); else cam.setViewOffset(w, h, -offX, -offNow, w, h);
   }
   stage.on('resize', () => applyInsets(true));
   stage.add((dt) => {
-    const off = (insets.top - insets.bottom) / 2;
-    if (offNow == null || Math.abs(off - offNow) < 0.25) return;
-    offNow += (off - offNow) * Math.min(1, dt * 7); applyInsets();
+    const oy = offY(), ox = offXT();
+    if (offNow == null || (Math.abs(oy - offNow) < 0.25 && Math.abs(ox - offX) < 0.25)) return;
+    const k = Math.min(1, dt * 7); offNow += (oy - offNow) * k; offX += (ox - offX) * k; applyInsets();
   });
-  api.setInsets = (top, bottom) => {
-    const old = insets; insets = { top: top || 0, bottom: bottom || 0 };
+  /** 介面蓋住的四邊（px）：上下是頂列與操作列；左右是 iPad 橫式的玩家直欄（棋盤往右挪，置中在剩下的空間） */
+  api.setInsets = (top, bottom, left, right) => {
+    const old = insets; insets = { top: top || 0, bottom: bottom || 0, left: left || 0, right: right || 0 };
     if (offNow == null) applyInsets(true);
-    if (Math.abs(old.bottom - insets.bottom) + Math.abs(old.top - insets.top) > 12) {
+    if (Math.abs(old.bottom - insets.bottom) + Math.abs(old.top - insets.top) + Math.abs(old.left - insets.left) + Math.abs(old.right - insets.right) > 12) {
       clearTimeout(reframeT);
       reframeT = setTimeout(() => { if (W && W.pawns && !api.busy && auto() && W.pawns[W.cur] && W.selI < 0 && !W.ghostM) focusPawn(W.cur, 450); }, 140);
     }
@@ -667,17 +669,18 @@ function create(el, o) {
     const cs = Math.cos(theta), sn = Math.sin(theta);
     fitCam.copy(cam); fitCam.fov = fov;
     // 用「目標」的畫面位移（上下介面的高度），不是正在慢慢移過去的那個：資訊卡剛打開時取景才不會算錯
-    const off = (insets.top - insets.bottom) / 2, sw = Math.max(1, stage.width), shh = Math.max(1, stage.height);
-    if (Math.abs(off) < 0.5) fitCam.clearViewOffset(); else fitCam.setViewOffset(sw, shh, 0, -off, sw, shh);
+    const off = offY(), ox = offXT(), sw = Math.max(1, stage.width), shh = Math.max(1, stage.height);
+    if (Math.abs(off) < 0.5 && Math.abs(ox) < 0.5) fitCam.clearViewOffset(); else fitCam.setViewOffset(sw, shh, -ox, -off, sw, shh);
     fitCam.updateProjectionMatrix();
     const pts = [];
     [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => [0, lift || 0].forEach((dy) => pts.push(new T.Vector3(look[0] + sx * R * cs + sz * R * sn, look[1] + dy, look[2] - sx * R * sn + sz * R * cs)))));
-    const yTop = 1 - 2 * (insets.top + 8) / Math.max(1, stage.height), yBot = -1 + 2 * (insets.bottom + 8) / Math.max(1, stage.height), mx = 1 - 16 / Math.max(1, stage.width) * 2;
+    const yTop = 1 - 2 * (insets.top + 8) / Math.max(1, stage.height), yBot = -1 + 2 * (insets.bottom + 8) / Math.max(1, stage.height);
+    const xL = -1 + 2 * (insets.left + 16) / Math.max(1, stage.width), xR = 1 - 2 * (insets.right + 16) / Math.max(1, stage.width);
     let lo = 0.05, hi = 12;
     for (let it = 0; it < 24; it++) {
       const d = (lo + hi) / 2;
       fitCam.position.set(look[0] + sn * Math.cos(pitch) * d, look[1] + Math.sin(pitch) * d, look[2] + cs * Math.cos(pitch) * d); fitCam.lookAt(look[0], look[1], look[2]); fitCam.updateMatrixWorld();
-      const ok = pts.every((p) => { const v = p.clone().project(fitCam); return v.z < 1 && Math.abs(v.x) <= mx && v.y <= yTop && v.y >= yBot; });
+      const ok = pts.every((p) => { const v = p.clone().project(fitCam); return v.z < 1 && v.x >= xL && v.x <= xR && v.y <= yTop && v.y >= yBot; });
       if (ok) hi = d; else lo = d;
     }
     const d = hi;
@@ -719,7 +722,7 @@ function create(el, o) {
   const topY = () => (W ? W.top : 0.8);
   function overview(kind, ms) {
     if (!W) return Promise.resolve();
-    const R = W.B * 0.5, a = stage.width / Math.max(1, stage.height - insets.top - insets.bottom);
+    const R = W.B * 0.5, a = Math.max(1, stage.width - insets.left - insets.right) / Math.max(1, stage.height - insets.top - insets.bottom);
     // 直式畫面：鏡頭陡一點、邊界貼近一點，棋盤在畫面裡比較高，上下的空白少很多
     const port = clamp(1 - a, 0, 0.5), pitch = 0.9 + port * 0.75, Rk = 1.07 - port * 0.1;
     const city = kind !== 'top' && W.n > 120 && a < 0.75;                // 168 格的新霓市在直式手機上：城市優先
@@ -1646,9 +1649,9 @@ function create(el, o) {
     const z = up.clone().addScaledVector(y, -up.dot(y)).normalize().negate(), x = new T.Vector3().crossVectors(y, z);
     const q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z));
     const tv = Math.tan(cam.fov * D2R / 2), hv = 2 * dist * tv, wv = hv * cam.aspect;
-    const hfree = (stage.height - insets.top - insets.bottom) / Math.max(1, stage.height);
+    const hfree = (stage.height - insets.top - insets.bottom) / Math.max(1, stage.height), wfree = (stage.width - insets.left - insets.right) / Math.max(1, stage.width);
     p.addScaledVector(up, -(insets.top - insets.bottom) / 2 / Math.max(1, stage.height) * hv);
-    return { p, q, s: Math.min(0.52 * hv * hfree / ch, 0.6 * wv / cw) };
+    return { p, q, s: Math.min(0.52 * hv * hfree / ch, 0.6 * wv * wfree / cw) };
   }
   async function showCard(card, fromPos, fromQuat, toPid, hold, drop) {
     card.position.copy(fromPos); if (fromQuat) card.quaternion.copy(fromQuat);
@@ -1974,6 +1977,28 @@ function create(el, o) {
   api.focusPawn = (pid, ms) => focusPawn(pid, ms);
   api.dispose = () => { unload(); labels.dispose(); stage.dispose(); };
   api.internals = () => W;
+  /** 收藏館卡片的微縮預覽：斜斜看整座城（新霓市換成夜景），回傳 dataURL；鏡頭與時段之後還原 */
+  api.snapshot = (w, h, o) => {
+    if (!W) return '';
+    o = o || {};
+    const U0 = W.mats.U, keep = [U0.uLit.value, U0.uGlow.value], prevPart = W.part || 0, night = W.wk === 'neon' && o.night !== false;
+    if (night) phaseAnim({ k: 'part', part: 2 }, {}, true);
+    const R = W.B * 0.5, th = o.theta == null ? 0.52 : o.theta, ph = o.pitch == null ? 0.68 : o.pitch, fov = 30;
+    const look = [0, topY(), R * 0.04], d = R * (o.k || 1.16) / Math.sin(fov * D2R / 2);
+    const pose = { pos: [look[0] + Math.sin(th) * Math.cos(ph) * d, look[1] + Math.sin(ph) * d, look[2] + Math.cos(th) * Math.cos(ph) * d], look, fov };
+    let url = '';
+    try {
+      stopFollow(); ctl.on = false;
+      for (let i = 0; i < 3; i++) { U0.uLit.value = W.litT; U0.uGlow.value = W.glowK; rig.jump(pose); stage.step(1 / 30); }
+      rig.jump(pose); cam.clearViewOffset(); cam.updateMatrixWorld();
+      url = stage.capture(w, h, { type: o.type || 'image/jpeg', quality: o.quality || 0.84 });
+    } catch (e) { console.warn('[tycoon-3d] 預覽截圖失敗', e && e.message); }
+    finally {
+      if (night) phaseAnim({ k: 'part', part: prevPart }, {}, true);
+      U0.uLit.value = keep[0]; U0.uGlow.value = keep[1]; applyInsets(true);
+    }
+    return url;
+  };
   if (api._players) setPlayers(api._players);
   return api;
 }
