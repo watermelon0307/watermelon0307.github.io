@@ -1065,9 +1065,12 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
       <div class="gls" style="position: relative; margin-top: 10px; height: 44px; border-radius: 22px; display: flex; align-items: center; gap: 8px; padding: 0 14px">
         <svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="#AEBCDC" stroke-width="2.2" stroke-linecap="round"><path d="M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM20 20l-4.2-4.2"></path></svg>
         <label for="mpk" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">搜尋要點的歌</label>
-        <input id="mpk" value="{{pk.q}}" sc-camel-on-change="{{pk.onQ}}" placeholder="想點哪一首？" autocomplete="off" style="flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font-size: 14.5px">
+        <input id="mpk" value="{{pk.q}}" sc-camel-on-change="{{pk.onQ}}" placeholder="想點哪一首？歌名、歌手都可以" autocomplete="off" style="flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font-size: 14.5px">
       </div>
-      <div style="display: flex; flex-direction: column; gap: 2px; margin-top: 10px">
+      <sc-if value="{{pk.tabsOn}}" hint-placeholder-val="{{true}}"><div role="tablist" aria-label="點歌分類" style="display: flex; gap: 6px; margin-top: 10px"><sc-for list="{{pk.tabs}}" as="t" hint-placeholder-count="3"><button role="tab" sc-camel-on-click="{{t.go}}" aria-selected="{{t.on}}" style="flex: 1; height: 34px; padding: 0 6px; border-radius: 17px; font-size: 13px; font-weight: 800; white-space: nowrap; background: {{t.bg}}; color: {{t.c}}">{{t.n}}</button></sc-for></div></sc-if>
+      <sc-if value="{{pk.note}}" hint-placeholder-val="{{''}}"><div style="margin: 8px 2px 0; font-size: 12px; color: #8C95B3">{{pk.note}}</div></sc-if>
+      <sc-if value="{{pk.empty}}" hint-placeholder-val="{{false}}"><div style="padding: 26px 12px; text-align: center; font-size: 13px; line-height: 20px; color: #AEBCDC">{{pk.emptyT}}</div></sc-if>
+      <div style="display: flex; flex-direction: column; gap: 2px; margin-top: 6px">
         <sc-for list="{{pk.list}}" as="r" hint-placeholder-count="5"><div style="display: flex; align-items: center; gap: 12px; padding: 6px 0; opacity: {{r.op}}"><span style="width: 44px; height: 44px; flex: none; border-radius: 12px; background: {{r.cover}}"></span><span style="flex: 1; min-width: 0"><b style="display: block; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.t}}</b><span style="display: block; margin-top: 2px; font-size: 12px; color: #8C95B3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.sub}}</span></span><button sc-camel-on-click="{{r.add}}" class="{{r.cls}}" style="height: 32px; padding: 0 13px; flex: none; border-radius: 16px; font-size: 12.5px; font-weight: 800">{{r.btn}}</button></div></sc-for>
       </div>
     </div></sc-if>
@@ -1489,7 +1492,7 @@ class Component extends DCLogic {
     liked: { 5: true }, repeat: 0, shuffle: false,
     queue: [1, 2, 13, 5, 7, 14, 11, 16, 3, 15, 6, 8, 10, 12], req: {}, recent: [11, 5, 2],
     sheet: '', sheetLast: 'invite', together: null, inviting: null, say: null,
-    room: this.freshRoom(), pk: '', log: [], playlists: [], plName: '', plSrc: 'queue',
+    room: this.freshRoom(), pk: '', pkTab: 'rec', log: [], playlists: [], plName: '', plSrc: 'queue',
     pl: { skin: 'rose', mode: 'a3d', disc: 'marble', bg: 'album', glow: 'soft', anim: 'spin', btn: 'circle', v3d: 1 },
     fx: { spec: true, ripple: true, part: true, glow: true, reduce: false, clear: false },
     eq: { preset: 'flat', b: [0, 0, 0, 0, 0], bass: 0, bal: 0 },
@@ -2319,12 +2322,16 @@ class Component extends DCLogic {
       logs: logs.map((g, i) => { const w = W[g.who] || W.yan, open = R.expand === i; return { tog: () => this.setRoom({ expand: this.state.room.expand === i ? -1 : i }), open: String(open), bg: w.color, ink: w.ink, m: w.mark, date: fmtD(g.at), live: !!g.live, who: w.name, n: g.tracks.length, dur: Math.max(1, Math.round(g.dur / 60)) + ' 分鐘', rot: open ? 180 : 0, rows: open ? '1fr' : '0fr', tracks: g.tracks.map((id) => ({ n: (this.song(id) || { t: '?' }).t })) }; }),
       quick: ['這首好聽', '換下一首', '你來點一首', '暫停一下'].map((t) => ({ t, go: () => this.send(t) })),
       draft: R.draft, onDraft: (e) => this.setRoom({ draft: String(e.target.value).slice(0, 80) }), onKey: enter(() => this.send(this.state.room.draft)), send: () => this.send(this.state.room.draft), sendOp: R.draft.trim() ? 1 : 0.5,
-      pick: () => this.setState({ sheet: 'pick', sheetLast: 'pick', pk: '' }), chat: () => { this.setRoom({ tab: 'chat', unread: false }); this.setState({ rv: 'talk' }); this.later(90, () => { const el = document.getElementById('mrin'); if (el && el.focus) el.focus(); }); },
+      pick: () => { this.setState({ sheet: 'pick', sheetLast: 'pick', pk: '' }); if (this.ncmLoadSimi) this.ncmLoadSimi(); }, chat: () => { this.setRoom({ tab: 'chat', unread: false }); this.setState({ rv: 'talk' }); this.later(90, () => { const el = document.getElementById('mrin'); if (el && el.focus) el.focus(); }); },
       min: () => this.setRoom({ open: false, min: true }), end: () => this.endSession(), chatBg: R.tab === 'chat' ? 'rgba(255,255,255,.1)' : 'rgba(0,0,0,0)'
     };
 
     // ----- sheets -----
-    const pkList = (s.pk.trim() ? this.search(s.pk).map((x) => x.s) : this.SONGS).slice(0, 16);
+    // 點歌：沒輸入時分三排——為我推薦（網易雲日推）、你可能喜歡（和正在播的相似＋收藏）、熱門歌曲（熱歌榜）
+    const pkSrc = (t) => (t === 'rec' ? this.ncmList(this.ncmDaily, 30) : t === 'like' ? this.ncmList((this.ncmSimi || []).concat(this.ncmLiked || []).filter((id, i, a) => a.indexOf(id) === i), 30) : this.ncmList(this.ncmChart, 30));
+    const pkNcm = s.pk.trim() ? [] : pkSrc(s.pkTab).length ? pkSrc(s.pkTab) : s.pkTab === 'rec' ? pkSrc('hot') : [];
+    const pkList = s.pk.trim() ? this.search(s.pk).map((x) => x.s).slice(0, 20) : pkNcm.length ? pkNcm : this.ncmOnly ? [] : this.SONGS.slice(0, 16);
+    const pkLogged = !!(this.ncmDaily && this.ncmDaily.length);
     const plIds = s.plSrc === 'room' || s.plSrc === 'queue' ? s.queue.slice(0, 30) : s.queue;
     const eqSum = (i) => s.eq.b[i] + (i < 2 ? Math.round((s.eq.bass / 100) * (i === 0 ? 6 : 3)) : 0);
     const eqP = this.eqPath([0, 1, 2, 3, 4].map((i) => Math.max(-12, Math.min(12, eqSum(i)))));
@@ -2394,7 +2401,12 @@ class Component extends DCLogic {
         ]
       },
       pk: {
-        q: s.pk, onQ: (e) => this.setState({ pk: String(e.target.value).slice(0, 40) }),
+        q: s.pk, onQ: (e) => { const v = String(e.target.value).slice(0, 40); this.setState({ pk: v }); clearTimeout(this.pkT); if (this.ncmFind && v.trim()) this.pkT = setTimeout(() => this.ncmFind(v), 450); },
+        tabsOn: !s.pk.trim(),
+        tabs: [['rec', '為我推薦'], ['like', '你可能喜歡'], ['hot', '熱門歌曲']].map((t) => ({ n: t[1], on: String(s.pkTab === t[0]), bg: s.pkTab === t[0] ? 'linear-gradient(110deg, #8FB8FF, #B49CFF 55%, #FF9FCF)' : 'rgba(255,255,255,.07)', c: s.pkTab === t[0] ? '#0B0A24' : '#C9D3EE', go: () => { this.setState({ pkTab: t[0] }); if (t[0] === 'like' && this.ncmLoadSimi) this.ncmLoadSimi(); } })),
+        note: s.pk.trim() ? '' : s.pkTab === 'rec' ? (pkLogged ? '網易雲每天為你挑的歌' : pkNcm.length ? '還沒登入網易雲，先給你熱歌榜' : '') : s.pkTab === 'like' ? (this.ncmSimi && this.ncmSimi.length ? (this.ncmLiked && this.ncmLiked.length ? '和正在播的歌相似，再加上你收藏的歌' : '和正在播的歌相似') : pkNcm.length ? '你收藏的歌' : '') : '網易雲熱歌榜',
+        empty: !pkList.length,
+        emptyT: s.pk.trim() ? '找不到「' + s.pk.trim() + '」' : s.pkTab === 'like' ? '先播一首歌，這裡會列出相似的歌' : s.pkTab === 'rec' ? '掃碼登入網易雲，就會看到每天為你挑的歌' : '熱歌榜載入中⋯',
         list: pkList.map((x) => { const inQ = s.queue.indexOf(x.id) >= 0 && x.id !== s.cur, cur = x.id === s.cur; return { cover: this.cover(x), t: x.t, sub: x.a.join(' / ') + ' · ' + this.qOf(x).t, op: x.nc ? 0.5 : 1, btn: cur ? '播放中' : x.nc ? '無版權' : inQ ? '已在佇列' : '點播', cls: cur || inQ || x.nc ? 'gbtn' : 'pearl', add: () => { if (!cur && !inQ && !x.nc) this.addReq(x.id, 'me'); } }; })
       },
       spl: {
