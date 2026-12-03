@@ -87,7 +87,9 @@ export function backdrop(env, o) {
     vertexShader: 'varying vec3 vW; void main(){ vW = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform vec3 dT,dM,dB,nT,nM,nB,uG; uniform float uN,uGk; varying vec3 vW;
       void main(){ float h = vW.y; vec3 c = mix(mix(dB,nB,uN), mix(dM,nM,uN), smoothstep(-0.7, 0.0, h)); c = mix(c, mix(dT,nT,uN), smoothstep(0.0, 0.85, h));
-        c += uG * uGk * exp(-abs(h + 0.08) * 7.0); gl_FragColor = vec4(c, 1.0); }`
+        c += uG * uGk * exp(-abs(h + 0.08) * 7.0); gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+      }`
   }));
   m.renderOrder = -10; m.frustumCulled = false; m.name = 'lv:backdrop'; m.userData.noPick = true; m.userData.noSnap = true; m.userData.facade = true;
   m.position.set(C[0], C[1], C[2]); root.add(m);
@@ -205,3 +207,54 @@ export async function dropCapsule(env, f, o = {}) {
   setTimeout(() => { env.tw(top.position, { y: 0.09 }, 300, { ease: 'out' }); env.tw(top.rotation, { x: -0.8 }, 300, { ease: 'out' }); env.audio && env.audio.sfx('chime'); }, 2400);
   setTimeout(() => env.tw(g.scale, 0.01, 450, { ease: 'in' }).then(() => { try { ph.remove(b); } catch (e) { /* 略過 */ } root.remove(g); W3D.disposeTree && W3D.disposeTree(g); }), 4600);
 }
+
+/* —— 夜空的星星：一個 Points 撒在大球面上半部，夜裡才看得到、會閃 —— */
+export function stars(env, o = {}) {
+  const { T, root, C } = env, N = o.n || 260, R = o.r || 80, pos = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) { const u = Math.random() * 2 * PI, v = 0.08 + Math.random() * 0.9, c = Math.sqrt(1 - v * v); pos[i * 3] = Math.cos(u) * c * R; pos[i * 3 + 1] = v * R; pos[i * 3 + 2] = Math.sin(u) * c * R; }
+  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const mat = new T.PointsMaterial({ map: spriteTex(T, 'snow'), color: o.color || '#fff6dd', size: o.size || 0.9, sizeAttenuation: true, transparent: true, depthWrite: false, opacity: 0, fog: false });
+  const p = new T.Points(geo, mat); p.name = 'lv:stars'; p.renderOrder = -9; p.frustumCulled = false; p.userData.noPick = true; p.userData.noSnap = true; p.userData.facade = true; p.position.set(C[0], C[1], C[2]); root.add(p);
+  return { pts: p, update(night, t) { const k = Math.max(0, (night - 0.35) / 0.65); mat.opacity = k * (0.75 + 0.25 * Math.sin(t * 1.3)); p.visible = k > 0.01; } };
+}
+
+/* —— 一直在下的雪（或花瓣）：box 範圍裡的點往下飄，掉到底再從上面出來 —— */
+export function snowfall(env, o = {}) {
+  const { T, root, C } = env, N = o.n || 220, B3 = o.box || [12, 7, 10], pos = new Float32Array(N * 3), sp = new Float32Array(N), ph = new Float32Array(N);
+  for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - 0.5) * B3[0]; pos[i * 3 + 1] = Math.random() * B3[1]; pos[i * 3 + 2] = (Math.random() - 0.5) * B3[2]; sp[i] = 0.35 + Math.random() * 0.45; ph[i] = Math.random() * 6.28; }
+  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const op = o.opacity == null ? 0.9 : o.opacity;
+  const mat = new T.PointsMaterial({ map: spriteTex(T, o.tex || 'snow'), color: o.color || '#ffffff', size: o.size || 0.07, sizeAttenuation: true, transparent: true, depthWrite: false, opacity: op });
+  const p = new T.Points(geo, mat); p.name = 'lv:fall'; p.frustumCulled = false; p.userData.noPick = true; p.userData.noSnap = true; p.userData.facade = !!o.facade;
+  p.position.set(C[0] + ((o.at && o.at[0]) || 0), C[1] + ((o.at && o.at[1]) || 0), C[2] + ((o.at && o.at[2]) || 0)); root.add(p);
+  let rate = 1;
+  return {
+    pts: p, set rate(v) { rate = v; },
+    update(dt, t, calm) {
+      if (calm || !dt) return; const a = geo.attributes.position.array, k = dt * rate;
+      for (let i = 0; i < N; i++) { let y = a[i * 3 + 1] - sp[i] * k; if (y < 0) y += B3[1]; a[i * 3 + 1] = y; a[i * 3] += Math.sin(t * 0.7 + ph[i]) * 0.12 * k; a[i * 3 + 2] += Math.cos(t * 0.5 + ph[i]) * 0.08 * k; }
+      geo.attributes.position.needsUpdate = true; mat.opacity = op * Math.min(1, rate); p.visible = rate > 0.01;
+    }
+  };
+}
+
+/* —— 窗外／天窗的天空（白天淡藍漸層、夜裡深藍＋會閃的星星）；房間的 mats 用：emissive_sky: () => skyMat(T, …) —— */
+export function skyMat(T, o = {}) {
+  const U = { uN: { value: 0 }, uT: { value: 0 }, dA: { value: new T.Color(o.dayTop || '#8fc0ea') }, dB: { value: new T.Color(o.dayBot || '#e2eef8') }, nA: { value: new T.Color(o.nightTop || '#081230') }, nB: { value: new T.Color(o.nightBot || '#1c2c5a') }, uS: { value: o.stars == null ? 1 : o.stars } };
+  const m = new T.ShaderMaterial({
+    uniforms: U,
+    vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uN, uT, uS; uniform vec3 dA, dB, nA, nB; varying vec2 vU;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      void main(){ vec3 c = mix(mix(dB, dA, vU.y), mix(nB, nA, vU.y), uN);
+        vec2 g = vU * vec2(26.0, 16.0), id = floor(g), f = fract(g) - 0.5; float r = h(id), s = 0.0;
+        if (r > 0.86) { vec2 o = vec2(h(id + 3.1), h(id + 7.7)) - 0.5; float d = length(f - o * 0.6); s = smoothstep(0.09, 0.0, d) * (0.55 + 0.45 * sin(uT * (1.0 + r * 3.0) + r * 40.0)); }
+        c += vec3(1.0, 0.95, 0.82) * s * uN * uS; gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+      }`
+  });
+  m.userData.w3dKeep = true; (skyMat.all || (skyMat.all = new Set())).add(m);
+  return m;
+}
+/** 每幀更新所有天空材質（夜晚、時間）。 */
+export function skyTick(night, t) { if (skyMat.all) skyMat.all.forEach((m) => { m.uniforms.uN.value = night; m.uniforms.uT.value = t; }); }

@@ -261,6 +261,8 @@ export default {
   id: 'christmas', zh: '聖誕雪屋', en: 'CHRISTMAS CHALET', ambLabel: '雪屋環境音', ambSub: '壁爐的劈啪聲、窗外的風雪與遠方的雪橇鈴', soundSub: '靠近壁爐、收音機、窗戶時聲音會變大', audioTheme: 'christmas',
   palette: { bg: '#0a1a14', night: '#05070B', ac: '255,196,120', g1: '40,70,48', g2: '8,24,16', rain: '#d8e8f4', snow: '#ffffff' },
   env: 'warm-room', exposure: 1.15, dir: 'christmas', matTable: CFG.mats, canon: CFG.canon, layoutV: 2,
+  levels: () => import('./space-lv-christmas.js'),     // 星空閣樓、禮物倉庫、雪地庭院（第三輪）
+  house: { sky: { day: ['#8cb8e2', '#d4e4f2', '#eef3f8'], night: ['#0a1430', '#16244a', '#060b1a'] }, fillSky: '#e6eeff', fillGround: '#8a96a8', bg: '#c4d8ec', bgN: '#060b1a', fog: '#c4d8ec', fogN: '#0a1226', mote: '#ffffff', az: -28, pol: 62 },
   shake: { say: '搖落了幾顆雪球', make: (W, T) => new T.Mesh(new T.SphereGeometry(0.07, 16, 12), W.mat.ceramic({ color: '#fbfdff' })) },
   camera: {
     fov: 44, minDist: 6.5, maxDist: 40, homeDist: 27,
