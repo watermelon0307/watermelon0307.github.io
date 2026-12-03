@@ -263,8 +263,12 @@ YWLive2D.takeTouchContext(characterId);                 // 「（使用者剛剛
 - 親情鎖：引擎不產生任何給模型的文字，只有 `takeTouchContext` 的那一句（寫在 `profile.json` 的 `touch.*.context`，只有頭、呆毛、臉頰、鯨鰭、尾巴、手、飯盆）。
 
 **還沒接的（下一輪）**
-- 聊天送訊息前接 `YWLive2D.takeTouchContext(id)`（要後端的訊息接口多收一段「情境」，現在摸她，她回話時還不知道）。
 - 一般聊天的朗讀（不在視覺小說裡）還沒有對嘴。
+
+**已接上：摸了她，她回話會提到（12/03）**
+- 前端：`adapters.js` 的 `inst.send`（一般聊天與視覺小說都走這裡）送出前取走 `warmth.l2d.touch` 裡這位角色三分鐘內的那一句（有 `YWLive2D` 就用 `takeTouchContext`，沒有就直接讀 localStorage，格式相同），放進 `body.touch`；送失敗長按重送也帶著。
+- 後端（`index.html`＋`preview/index.html`）：`POST /api/conversations/:id/messages` 多收 `touch`，`ywTouchCtx` 消毒（要是「（…）」、去掉開頭的「使用者／對方」「剛剛」、最多 40 字、不收程式符號）後存在使用者那則的 `meta.touch`（畫面不顯示）。
+  歷史裡那則前面加「（剛剛摸了摸你的頭）」——之後重新生成、忙碌延遲回覆也看得到；這一輪的情境另外加一句「【剛剛發生的事｜只有你知道】……自然地帶一句你的感覺或反應」（只在一對一、不是故事章節、不是危機時）。
 
 **已接上：視覺小說（`vn.js`，12/02）**
 - 一對一聊天、角色有 `data.stage.type==='live2d'`、設置裡「會動的形象」開著（`warmth.vn.v1` 的 `l2d`，預設開）：舞台上的她就是 Live2D，取代肖像窗與上傳的立繪。群聊照舊用肖像窗／立繪。

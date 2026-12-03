@@ -1359,6 +1359,23 @@
       });
     }
 
+    // 觸碰情境：形象（os/l2d.js）被摸時記在 localStorage「warmth.l2d.touch」——{ 角色 id: { text:'（使用者剛剛摸了摸你的頭）', at } }。
+    // 取了就清；三分鐘內的才算「剛剛」。這一頁沒載入 l2d.js 也讀得到（同一個網域共用 localStorage）。
+    function takeTouch(charId) {
+      if (!charId) return '';
+      try {
+        var L2D = window.YWLive2D || (window.top && window.top.YWLive2D);
+        if (L2D && L2D.takeTouchContext) return String(L2D.takeTouchContext(charId) || '').slice(0, 60);
+      } catch (e) { /* 跨來源就自己讀 */ }
+      try {
+        var all = JSON.parse(localStorage.getItem('warmth.l2d.touch') || '{}') || {}, cur = all[charId];
+        if (!cur) return '';
+        delete all[charId];
+        localStorage.setItem('warmth.l2d.touch', JSON.stringify(all));
+        return cur.text && Date.now() - (Number(cur.at) || 0) < 180000 ? String(cur.text).slice(0, 60) : '';
+      } catch (e) { return ''; }
+    }
+
     // 送出：寫進真對話，回覆交給後端的 AI（不再用原型的劇本）
     var origSend = inst.send;
     inst.send = function (override, cmd) {
@@ -1374,6 +1391,9 @@
       // 引用：把被引用那則的伺服器 id 一起送出，TA 才知道你回的是哪一句（重新整理後引用也還在）
       var body = { text: text };
       if (r && r.sid && /^m_[\w-]+$/.test(String(r.sid))) body.quoteId = String(r.sid);
+      // 觸碰：三分鐘內在 TA 會動的形象上摸過、拍過，這則一起帶過去，TA 回話會提到（重送也帶著）
+      var touch = takeTouch(charOf[who] && charOf[who].id);
+      if (touch) body.touch = touch;
       W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: body }).then(function (msg) {
         if (msg && msg.id) {
           seenSid[msg.id] = true;
