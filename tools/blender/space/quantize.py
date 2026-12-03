@@ -18,7 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..', 'assets', 'models', 'space'))
 NO_UV = {'chrome', 'gold', 'silver', 'copper', 'emissive', 'pearl', 'lacquer', 'plastic', 'ceramic', 'clearGlass', 'opticalGlass', 'frostedGlass', 'acrylic'}
 # 例外：網頁端把這個名稱換成有貼圖的材質（space-room-*.js 的 canon／tint），UV 要留著
-KEEP_UV = {'vapor': {'ceramic_lilac'}}
+KEEP_UV = {'vapor': {'ceramic_lilac', 'emissive_screen'}}
 CT = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 NC = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
 

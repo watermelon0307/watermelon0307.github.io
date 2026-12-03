@@ -221,6 +221,8 @@ export default {
   id: 'vapor', zh: '蒸汽夢境', en: 'VAPOR DREAM', ambLabel: '夢境環境音', ambSub: '柔和的和弦、玻璃般的叮咚與風', audioTheme: 'vapor',
   palette: { bg: '#180E26', night: '#180E26', ac: '216,180,255', g1: '70,40,120', g2: '16,8,40', rain: '#e8e0ff', snow: '#fcf4ff' },
   env: 'studio', exposure: 1.15, dir: 'vapor', matTable: CFG.mats, canon: CFG.canon, layoutV: 2,
+  levels: () => import('./space-lv-vapor.js'),     // 玻璃穹頂閣樓、懸浮雕塑收藏室、霓虹雲上花園（第三輪）
+  house: { sky: { day: ['#ff9ec8', '#ffc8e0', '#c8f0ff'], night: ['#0a0420', '#2a1050', '#120830'] }, fillSky: '#ffe8f8', fillGround: '#6a4ab0', bg: '#ffc8e0', bgN: '#0e0624', fog: '#ffd0e4', fogN: '#140a2a', mote: '#ffe0f8', az: -28, pol: 62 },
   shake: { say: '搖出了幾顆彩色泡泡', make: (W, T) => new T.Mesh(new T.SphereGeometry(0.075, 20, 14), W.mat.pearl({ color: '#ffe0f4' })) },
   camera: {
     fov: 44, minDist: 6.5, maxDist: 40, homeDist: 27,
