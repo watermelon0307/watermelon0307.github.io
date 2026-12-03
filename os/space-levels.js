@@ -373,11 +373,34 @@ export function createLevels(core) {
     for (const id in LVL) if (id !== 'main') LVL[id].root.visible = id === cur;
     ORDER.forEach((id) => { const p = id === 'main' ? mainPx : proxies[id]; if (p) p.visible = inHouse && id !== cur; });
     if (link) link.visible = inHouse;
+    const mp = inHouse && cur === 'main' ? mergedPx() : null;   // 從主屋看剖面：其他三層＋樓梯合成兩個 mesh
+    if (pxAll) { pxAll.a.visible = !!mp; if (pxAll.b) pxAll.b.visible = !!mp; }
+    if (mp) mp.parts.forEach((p) => { p.visible = false; });
     hitboxes().visible = inHouse;
     if (sky) sky.visible = inHouse || hk > 0.001; if (motes) motes.visible = inHouse && !W3D.reduced;
     for (const id in LVL) { const L = LVL[id]; if (L.root) L.root.traverse((o) => { if (o.userData && o.userData.facade) o.visible = !inHouse; }); }
     houseCasters(inHouse);
     stage.renderer.shadowMap.needsUpdate = true;
+  }
+  /** 從主屋看剖面時，閣樓、花園、地下室的簡化模型與連接的樓梯合成兩個 mesh（一般面、發光面）：8 個 draw call → 2 個。
+      簡化模型不會動，合一次就一直用；還沒載完（或載入失敗）就照舊個別顯示。 */
+  let pxAll = null;
+  function mergedPx() {
+    if (pxAll !== null) return pxAll || null;
+    const parts = ['attic', 'garden', 'cellar'].map((id) => proxies[id]).concat([link]);
+    if (parts.some((p) => !p)) return null;
+    const vis = parts.map((p) => p.visible); parts.forEach((p) => { p.visible = true; });
+    const G = pxGlow(T), white = () => ({ r: 1, g: 1, b: 1 });
+    let a = null, b = null;
+    try {
+      a = snapshot(T, parts, { min: 0, flat: white, skip: (ob) => ob.material === G, name: 'px:all' });
+      b = snapshot(T, parts, { min: 0, flat: white, skip: (ob) => ob.material !== G, material: G, name: 'px:allglow' });
+    } catch (e) { a = null; }
+    parts.forEach((p, i) => { p.visible = vis[i]; });
+    if (!a) { pxAll = false; return null; }
+    a.castShadow = true; a.visible = false; stage.scene.add(a);
+    if (b) { b.receiveShadow = false; b.visible = false; stage.scene.add(b); }
+    pxAll = { a, b, parts }; return pxAll;
   }
   /** 剖面圖是遠景：家具的影子小到看不出來，只留各層簡化模型的影子（陰影那一趟少畫 6–11 次，轉鏡頭時不超過 150）。回到樓層再還原。 */
   function houseCasters(inHouse) {

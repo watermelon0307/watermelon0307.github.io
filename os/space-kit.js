@@ -13,6 +13,7 @@
    env＝給 cfg 各 hook 用的工具箱（見 build() 結尾）。 */
 import { loadModel, createBaker, shadowLite as shadowOne, occupancy, mergeBoxes } from './space-merge.js';
 import { petHost, petUpdate, petTap, petPop } from './space-pet.js';
+import { flipPages, wobble } from './space-phys.js';
 const PI = Math.PI, FOLD_WALL = new Set(['wax', 'paper']), FOLD_DECO = new Set(['leather', 'paper', 'wax']), FOLD_FURN = new Set(['concrete', 'brass', 'brushedMetal']);
 
 /** 預設家具（與深海夢遊同樣的十六個位置）；房間用 cfg.names／tips／home／drop 與 heroes 改。 */
@@ -29,7 +30,7 @@ const D0 = [
   { id: 'vstool', glb: 'stool', name: '圓凳', kind: 'floor', fp: [0.5, 0.5], home: { x: -2.62, z: 2.35, ry: -PI / 2 }, tip: '梳妝台的圓凳。' },
   { id: 'easel', glb: 'easel', name: '畫架', kind: 'floor', fp: [1.0, 0.9], home: { x: -2.0, z: 1.5, ry: 0.5 }, app: { href: 'Paint.html', label: '畫室' }, tip: '畫布展開。打開畫室。', focus: 6.5 },
   { id: 'mailbox', glb: 'mailbox', name: '郵筒', kind: 'floor', fp: [0.5, 0.5], home: { x: -3.42, z: 0.0, ry: PI / 2 }, app: { href: 'Letters.dc.html', label: '信件與通知' }, tip: '旗子升起、信封彈出來。', focus: 6 },
-  { id: 'toybox', glb: 'toybox', name: '玩具箱', kind: 'floor', fp: [0.95, 0.62], home: { x: -0.9, z: 2.2, ry: 0.2 }, app: { label: 'ASMR 解壓', soon: '打開箱蓋，玩具會一個一個彈出來。ASMR 解壓正在準備，之後從這裡進入。' }, tip: '箱蓋掀開，玩具彈出。ASMR 解壓準備中。', focus: 6 },
+  { id: 'toybox', glb: 'toybox', name: '玩具箱', kind: 'floor', fp: [0.95, 0.62], home: { x: -0.9, z: 2.2, ry: 0.2 }, app: { href: 'Embroidery.html', label: '療癒 ASMR' }, tip: '箱蓋掀開，玩具彈出來、落地晃一晃。打開刺繡物語（療癒 ASMR）。', focus: 6 },
   { id: 'petbed', glb: 'petbed', name: '寵物窩', kind: 'floor', fp: [1.2, 1.64], shift: [0, 0, -0.26], home: { x: 0.5, z: 1.85, ry: -0.3 }, app: { href: 'Pet.html', label: '寵物小屋' }, tip: '蓋子打開，寵物探出頭。', focus: 6 },
   { id: 'cstool', glb: 'stool', name: '底座圓凳', kind: 'floor', fp: [0.7, 0.7], scale: 1.4, home: { x: 0.9, z: 0.35, ry: 0 }, tip: '放水晶球的圓凳。', top: { r: 0.3, y: 0.66 } }
 ];
@@ -229,7 +230,7 @@ export async function buildRoom(ctx, cfg) {
   const ACT = {
     async desk(f) { f.rest = () => {}; const s = screens.desk; s.st.t = 0; screenOn('desk', 16); s.redraw(0); tw(f.group.position, { y: 0.05 }, 150, { ease: 'out' }).then(() => tw(f.group.position, { y: 0 }, 320, { ease: 'outBack' })); await ctx.focusOn(f, { dist: 6 }); await sleep(250); },
     async phone(f) { screenOn('phone', 16); screens.phone.redraw(0); pop(f, 0.16); await ctx.focusOn(f, { dist: 4.4 }); await sleep(250); },
-    async diary(f) { const c = node(f, 'SM_Diary_cover'); c && tw(c.rotation, { z: 2.75 }, 700, { ease: 'out' }); f.rest = () => c && tw(c.rotation, { z: 0 }, 500, { ease: 'out' }); await ctx.focusOn(f, { dist: 4.2 }); await sleep(450); },
+    async diary(f) { const c = node(f, 'SM_Diary_cover'); c && tw(c.rotation, { z: 2.75 }, 700, { ease: 'out' }); const pg = flipPages(env, f, c); f.rest = () => { c && tw(c.rotation, { z: 0 }, 500, { ease: 'out' }); pg && pg.close(); }; await ctx.focusOn(f, { dist: 4.2 }); await sleep(600); },   // 封面翻開，書頁一張張翻過去
     async radio(f) { const k1 = node(f, 'SM_Radio_knob1'), k2 = node(f, 'SM_Radio_knob2'); k1 && tw(k1.rotation, { z: -2.2 }, 520, { ease: 'out' }); k2 && tw(k2.rotation, { z: 1.5 }, 700, { ease: 'out' });
       const s = screens.dial; if (s) { s.st.on = true; s.st.tune = 0.64; s.redraw(0); }
       const s0 = f.def.scale || 1; tw(f.group.scale, s0 * 1.06, 130, { ease: 'out' }).then(() => tw(f.group.scale, s0, 380, { ease: 'outBack' }));
@@ -259,7 +260,7 @@ export async function buildRoom(ctx, cfg) {
       audio && audio.sfx('chime'); ctx.stat && ctx.stat('letters'); await ctx.focusOn(f, { dist: 6 }); await sleep(500); },
     async toybox(f) { const lid = node(f, 'SM_Toybox_lid'); lid && tw(lid.rotation, { x: -1.95 }, 600, { ease: 'out' }); f.rest = () => { lid && tw(lid.rotation, { x: 0 }, 500); f.toys && f.toys.forEach((o) => { o.visible = false; }); };
       if (!f.toys) { f.toys = []; const tm = await ld('toys'); ['SM_Toy_a', 'SM_Toy_b', 'SM_Toy_c'].forEach((n) => { const o = tm.getObjectByName(n); if (o) { const g = new T.Group(); g.add(o); g.visible = false; g.userData.noPick = true; g.scale.setScalar(1.8); f.mdl.add(g); f.toys.push(g); } }); }
-      f.toys.forEach((g, i) => { g.visible = true; g.position.set(0, 0.45, 0); g.scale.setScalar(0.01); setTimeout(() => { tw(g.scale, 1.8, 250, { ease: 'out' }); const tx = (i - 1) * 0.42; tw(g.position, [tx * 0.5, 1.2, 0.0], 380, { ease: 'out' }).then(() => tw(g.position, [tx, 0.46, 0.22 * (i % 2 ? 1 : -1)], 520, { ease: 'in' })); tw(g.rotation, { y: 6.28 * (i + 1), x: 0.4 }, 900, { ease: 'out' }); }, 250 + i * 160); });
+      f.toys.forEach((g, i) => { g.visible = true; g.position.set(0, 0.45, 0); g.scale.setScalar(0.01); setTimeout(() => { tw(g.scale, 1.8, 250, { ease: 'out' }); const tx = (i - 1) * 0.42; tw(g.position, [tx * 0.5, 1.2, 0.0], 380, { ease: 'out' }).then(() => tw(g.position, [tx, 0.46, 0.22 * (i % 2 ? 1 : -1)], 520, { ease: 'in' })).then(() => wobble(env, g, [2.8 * (i % 2 ? 1 : -1), 2.2 - i * 1.4])); tw(g.rotation, { y: 6.28 * (i + 1), x: 0.4 }, 880, { ease: 'out' }); }, 250 + i * 160); });   // 落地後像不倒翁一樣晃到停
       audio && audio.sfx('plop'); await ctx.focusOn(f, { dist: 6 }); await sleep(900); },
     async petbed(f) { const lid = node(f, 'SM_Petbed_lid'); lid && tw(lid.rotation, { x: -1.0 }, 700, { ease: 'out' }); f.rest = () => { lid && tw(lid.rotation, { x: 0 }, 600); }; showPet(f); await ctx.focusOn(f, { dist: 6 }); await sleep(700); }
   };

@@ -284,7 +284,8 @@
 .sp-floors button.ld i { animation: spblink .8s ease-in-out infinite; }
 .sp-floors button:active { transform: scale(.95); }
 @keyframes spblink { 50% { opacity: .25; } }
-.sp-floors-hint { position: absolute; left: 0; right: 0; bottom: 104px; margin: 0; text-align: center; font: 400 11.5px/1 var(--sans); letter-spacing: .22em; color: rgba(var(--ac), .78); text-shadow: 0 1px 10px rgba(0, 0, 0, .7); }
+.sp-floors-hint { position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); margin: 0; padding: 7px 14px 7px 16px; border-radius: 14px; white-space: nowrap; text-align: center; font: 400 11.5px/1 var(--sans); letter-spacing: .22em; color: rgba(var(--ac), .95);
+  background: rgba(var(--g2), .62); box-shadow: inset 0 0 0 1px var(--line); }   /* 白天淺色的天空上也看得清楚（小膠囊、不用毛玻璃） */
 .sp-sheet .lbl + .floorsel { margin-top: 10px; }
 .sp-sheet .floorsel { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .sp-sheet .floorsel button { position: relative; height: 96px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding: 0 4px 11px; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--line); color: var(--dim); transition: color .35s, background .35s, box-shadow .35s; animation: sproom .7s var(--ease) both; animation-delay: calc(var(--i, 0) * 60ms + 80ms); }

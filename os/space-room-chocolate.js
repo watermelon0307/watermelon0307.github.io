@@ -85,7 +85,7 @@ const CFG = {
   },
   canon: {},
   names: { sofa: '軟包沙發', coffee: '小圓桌', chair: '圓背轉椅', desk: '電腦', wardrobe: '糖霜衣櫃', cabinet: '紀念卡片櫃', tv: '電視', kitchen: '烘焙廚房', vanity: '梳妝台', vstool: '圓凳', easel: '畫架', mailbox: '郵筒', toybox: '緞帶禮物盒', petbed: '蝴蝶結寵物窩', cstool: '水晶球底座', radio: '收音機', crystal: '水晶球', diary: '情書手帳' },
-  tips: { cabinet: '點一下，櫃門打開，一張紀念卡片飛出來。', toybox: '點一下，禮物盒包好、蝴蝶結綁緊。', diary: '翻開手帳，寫一封信，蠟封後飛向郵筒。', kitchen: '烤箱鍋蓋掀開，甜點跳出來。', mailbox: '旗子升起，信封彈出來。' },
+  tips: { cabinet: '點一下，櫃門打開，一張紀念卡片飛出來。', toybox: '點一下，禮物盒包好、蝴蝶結綁緊。打開刺繡物語（療癒 ASMR）。', diary: '翻開手帳，寫一封信，蠟封後飛向郵筒。', kitchen: '烤箱鍋蓋掀開，甜點跳出來。', mailbox: '旗子升起，信封彈出來。' },
   drop: ['aquarium'],
   heroes: [{ id: 'choco', glb: 'choco', name: '巧克力噴泉', kind: 'floor', fp: [1.8, 1.8], home: { x: 2.72, z: -0.4, ry: 0 }, tip: '點一下，淋下巧克力，做出一顆愛心巧克力。', focus: 8 }],
   // 格局（甜點店兼信件工坊）：烘焙廚房是後牆信件格下面的櫃台；電視在左牆的拱窗下；電腦桌是右前方的寫信中島（螢幕朝外）
