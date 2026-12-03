@@ -394,7 +394,7 @@ export async function buildRoom(ctx, cfg) {
     },
     dispose() { outside && outside.dispose && outside.dispose(); extra.dispose && extra.dispose(); baker.dispose(); }
   };
-  room.env = env; room.extra = extra;
+  room.env = env; room.extra = extra; room.rig = { L, pts }; room.flat = (m) => baker.flat(m);
   tr('done');
   return room;
 }

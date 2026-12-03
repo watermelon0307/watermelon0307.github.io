@@ -112,7 +112,15 @@ def quantize(path, room):
             for k in at:
                 if k not in ('POSITION', 'NORMAL', 'TEXCOORD_0'):
                     a0 = acc[at[k]]
-                    new[k] = add(arr(at[k]), a0['componentType'], a0['type'], bool(a0.get('normalized')), 34962)
+                    if k.startswith('COLOR_') and a0['componentType'] in (5126, 5123):   # 頂點色（剖面圖的簡化模型）：float／uint16 → uint8（RGBA、正規化）
+                        C = arr(at[k]).astype(np.float64)
+                        if a0['componentType'] == 5123:
+                            C /= 65535.0
+                        if C.shape[1] == 3:
+                            C = np.concatenate([C, np.ones((C.shape[0], 1))], 1)
+                        new[k] = add(np.clip(np.round(C * 255), 0, 255).astype(np.uint8), 5121, 'VEC4', True, 34962)
+                    else:
+                        new[k] = add(arr(at[k]), a0['componentType'], a0['type'], bool(a0.get('normalized')), 34962)
             pr['attributes'] = new
             if pr.get('indices') is not None:
                 I = arr(pr['indices']).astype(np.uint32).reshape(-1)

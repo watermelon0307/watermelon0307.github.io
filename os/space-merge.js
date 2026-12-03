@@ -305,5 +305,5 @@ export function createBaker(W3D) {
     for (const k in old) old[k].dispose();
     new Set(oldTint).forEach((m) => { tintMats.forEach((v, k) => { if (v === m) tintMats.delete(k); }); m.dispose(); });
   }
-  return { bake, flatten, requalify, mat, tracked, dispose() { tracked.clear(); for (const k in mats) { mats[k].dispose(); delete mats[k]; } tintMats.forEach((m) => m.dispose()); tintMats.clear(); } };
+  return { bake, flatten, requalify, mat, tracked, flat, dispose() { tracked.clear(); for (const k in mats) { mats[k].dispose(); delete mats[k]; } tintMats.forEach((m) => m.dispose()); tintMats.clear(); } };
 }

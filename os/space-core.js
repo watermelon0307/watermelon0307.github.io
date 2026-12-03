@@ -11,6 +11,7 @@ import * as Collect from './space-collect.js';
 import { createThumbs } from './space-thumb.js';
 import { loadModel, loadStat } from './space-merge.js';
 import { createLife } from './space-life.js';
+import { createLevels, LAYOUT } from './space-levels.js';
 
 const T = W3D.T;
 const $ = (s) => document.querySelector(s);
@@ -27,7 +28,7 @@ const host = (() => { try { return window.WOS && window.WOS.host; } catch (e) { 
 const touchDev = (() => { try { return (navigator.maxTouchPoints || 0) > 0 && matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();   // 手機與平板：不給「極致」（4096 陰影光兩張圖就 131 MB）
 const S = Store.get();
 const live = { night: 0, nightTarget: 0, weather: 'clear', mode: 'live', awake: 1 };
-let stage, def, room, ctx, weather, life = null, audio = null, photo = null, roomId = (q.get('room') in ROOMS && ROOMS[q.get('room')].ready ? q.get('room') : S.room in ROOMS && ROOMS[S.room].ready ? S.room : 'ocean');
+let stage, def, room, mainRoom = null, mainCam = null, levels = null, ctx, weather, life = null, audio = null, photo = null, roomId = (q.get('room') in ROOMS && ROOMS[q.get('room')].ready ? q.get('room') : S.room in ROOMS && ROOMS[S.room].ready ? S.room : 'ocean');
 let furn = [], byId = new Map(), supports = [], floorMesh = null, selected = null, movingF = null, drag = null, lastTap = null, pendingOpen = 0, introRunning = false, introSkip = null;
 let rs = null;                                   // 這個房間的存檔
 const pet = { data: null };
@@ -99,7 +100,9 @@ async function boot() {
   ctx = { poke: (ms) => life && life.poke(ms), life, openWeather: () => weatherSheet(), openRooms: () => roomsSheet(), W3D, T, stage, scene: stage.scene, root, store: Store, rs, live, audio, say, toast, sheet, closeSheet, pet, host, q, reduced, quality: W3D.Q, openApp, focusOn: focusFly, shot, stat, roomId, def, ROOMS };
   weather = createWeather({ T, W3D, parent: stage.scene, tint: def.palette.rain, snowTint: def.palette.snow, center: [0, 5, 0], onThunder: () => { audio && audio.sfx('thunder'); } });
   ctx.weather = weather;
-  room = await def.build(ctx);
+  ctx.collect = (tab) => collectSheet(tab); ctx.goLevel = (id) => (levels ? levels.go(id) : Promise.resolve()); ctx.physics = () => physFor(room); ctx.house = () => levels && levels.house();
+  ctx.ambient = (v) => { const r = (mainRoom || room).rs; if (v === undefined) return r.amb !== false; r.amb = !!v; Store.save(); audio && audio.ambient(!!v); return r.amb; };
+  room = await def.build(ctx); mainRoom = room; mainCam = def.camera; room.rs = rs; room.camera = def.camera;
   furn = room.furniture; byId = new Map(furn.map((f) => [f.id, f]));
   supports = room.supports || [];
   floorMesh = room.floor;
@@ -112,6 +115,7 @@ async function boot() {
   setTime(S.time, true); setWeather(S.weather, true); setRoof(S.roof, true);
   audio && audio.setMuted(!S.sound);
   stage.add((dt, t) => frame(dt, t));
+  try { if (room.rig) levels = createLevels({ ctx, stage, W3D, T, def, roomId, main: room, useLevel, store: Store, say, audio: () => audio, setMode, poke: (ms) => life && life.poke(ms), fitPose, viewPose, hud: sp, cam: () => def.camera, onMode: levelMode }); } catch (e) { console.warn('[space] 樓層', e); levels = null; }
   // 房間大多時候是靜的：平常每秒畫 30 格就夠；轉鏡頭、鏡頭飛過去、拖家具、開場運鏡、互動動畫時 60，停手 2.5 秒再回 30；彈層開著 24（space-life.js）
   stage.on('resize', () => refit());
   stage.on('quality', (Qn, swap) => { fixVelvet(swap); room.onQuality && room.onQuality(); applyDecor(true); applyUltra(); });
@@ -122,7 +126,7 @@ async function boot() {
   try { stage.scene.updateMatrixWorld(true); await warmGPU(); } catch (e) { console.warn('[space] warm', e); }
   clearInterval(progT); loadStat.onLoad = null;
   stage.start(); life.ready();
-  window.__space = { stage, room, ctx, W3D, store: Store, state: S, furn, live, weather, audio: () => audio, setWeather, setTime, intro, openApp, shake: (id) => shakeF(byId.get(id)), fitPose, blocked: (id, x, z, ry) => { const f = byId.get(id); return f ? blocked(f, x, z, ry == null ? f.group.rotation.y : ry) : null; } };
+  window.__space = { levels, LAYOUT, stage, room, ctx, W3D, store: Store, state: S, furn, live, weather, audio: () => audio, setWeather, setTime, intro, openApp, shake: (id) => shakeF(byId.get(id)), fitPose, blocked: (id, x, z, ry) => { const f = byId.get(id); return f ? blocked(f, x, z, ry == null ? f.group.rotation.y : ry) : null; } };
   await intro();
   life.live();
   if (room.skipped && room.skipped.length) say('有 ' + room.skipped.length + ' 件家具沒有載到，重新整理後會再試一次', 4200);
@@ -197,6 +201,29 @@ function fail(t, m, retry) {
   veilOff();
 }
 
+/* ───────────────────────── 樓層 ───────────────────────── */
+/** 換到某一層（space-levels.js 叫）：家具、承托面、地板、存檔、鏡頭設定都換成那一層的；第一次進來時把擺設、混搭、裝修套上去。 */
+async function useLevel(L, first) {
+  hideCard(); movingF = null; selected = null;
+  if (L === mainRoom || L.lv === 'main') L = mainRoom;
+  room = L; furn = L.furniture; byId = new Map(furn.map((f) => [f.id, f])); supports = L.supports || []; floorMesh = L.floor;
+  rs = L.rs; ctx.rs = rs; def.camera = L === mainRoom ? mainCam : L.camera;
+  if (first && L !== mainRoom) {
+    sanitizeLayout();
+    furn.forEach((f) => { f.group.userData.fid = f.id; f.group.traverse((o) => { o.userData.fidRoot = f.id; }); applyLayout(f); });
+    await restoreMix(); applyDecor(true);
+    audio && L.audio && L.audio(audio); L.setWeather && L.setWeather(S.weather, true); L.awake && L.awake(1);
+  }
+  fitCamera(); stage.rig.define('home', def.camera.home);
+  title();
+  if (window.__space) { window.__space.room = room; window.__space.furn = furn; }
+}
+function levelMode(m) {
+  sp.dataset.house = m === 'house' ? '1' : '0'; const b = $('#spfloors'); b && b.setAttribute('aria-pressed', m === 'house' ? 'true' : 'false');
+  if (m === 'house') { $('#spen').textContent = def.en + ' · SECTION'; $('#spzh').textContent = '整棟剖面'; } else title();
+}
+function title() { const lv0 = levels ? levels.cur : 'main', nm = LAYOUT[lv0] || LAYOUT.main; $('#spen').textContent = def.en + (lv0 === 'main' ? '' : ' · ' + nm.en); $('#spzh').textContent = lv0 === 'main' ? def.zh : nm.zh; sp.dataset.level = lv0; }
+
 /* ───────────────────────── 每幀 ───────────────────────── */
 let lastRead = '', frameN = 0;
 const _cam = new T.Vector3();
@@ -207,10 +234,11 @@ function frame(dt, t) {
   live.night += (live.nightTarget - live.night) * (1 - Math.exp(-dt * 2.2));
   live.calm = reduced();                          // 減少動態效果：房間裡持續的擺動、漂浮、游動停在靜止姿勢（只留使用者觸發的互動）
   room.update && room.update(dt, t, live, weather.state);
-  // 面對鏡頭的牆降低（剖面屋的做法）
-  const p = stage.camera.position;
+  levels && levels.update(dt, t, live);
+  // 面對鏡頭的牆降低（剖面屋的做法）：以這一層的中心算方向
+  const p = stage.camera.position, rc = room.center || [0, 0, 0], px = p.x - rc[0], pz = p.z - rc[2];
   room.walls && room.walls.forEach((w) => {
-    const len = Math.hypot(p.x, p.z) || 1, d = (w.n[0] * p.x + w.n[1] * p.z) / len;
+    const len = Math.hypot(px, pz) || 1, d = (w.n[0] * px + w.n[1] * pz) / len;
     const vis = 1 - W3D.util.sstep(w.n[2] || 0.08, (w.n[2] || 0.08) + 0.5, d);
     const hMin = 0.09, target = hMin + (1 - hMin) * vis;
     w.cur = w.cur == null ? target : w.cur + (target - w.cur) * (1 - Math.exp(-dt * 7));
@@ -251,7 +279,7 @@ function applyLayout(f, anim) {
   else { f.group.position.set(to.x, to.y, to.z); f.group.rotation.y = L.ry || 0; }
   f.on = L.on || null;
 }
-function saveLayout(f) { rs.layout[f.id] = { x: +f.group.position.x.toFixed(3), y: +f.group.position.y.toFixed(3), z: +f.group.position.z.toFixed(3), ry: +f.group.rotation.y.toFixed(4), on: f.on || null }; Store.save(); }
+function saveLayout(f) { levels && levels.dirty(); rs.layout[f.id] = { x: +f.group.position.x.toFixed(3), y: +f.group.position.y.toFixed(3), z: +f.group.position.z.toFixed(3), ry: +f.group.rotation.y.toFixed(4), on: f.on || null }; Store.save(); }
 function fOf(obj) { while (obj) { if (obj.userData && obj.userData.fid) return byId.get(obj.userData.fid); obj = obj.parent; } return null; }
 function pickF(e) {
   const hit = stage.pick(e.x, e.y, furn.map((f) => f.group), { recursive: true });
@@ -352,6 +380,7 @@ function blocked(f, x, z, ry) {
 function wireStage() {
   stage.on('tap', (e) => {
     if (live.mode === 'photo' || introRunning) return;
+    if (levels && (levels.mode === 'house' || levels.busy)) { levels.mode === 'house' && levels.tap(e); return; }
     audio && audio.start();
     const f = pickF(e);
     if (selected && (!f || f !== selected)) hideCard();
@@ -366,17 +395,17 @@ function wireStage() {
     }
   });
   stage.on('hold', (e) => {
-    if (live.mode === 'photo' || introRunning || live.mode === 'deco') return;
+    if (live.mode === 'photo' || introRunning || live.mode === 'deco' || live.mode === 'house') return;
     const f = pickF(e); if (!f) return; clearTimeout(pendingOpen); actToken++; showCard(f);
   });
   stage.on('drag', (e) => {
     if (e.phase === 'start') {
       drag = null;
-      if (live.mode === 'photo' || introRunning) return;
+      if (live.mode === 'photo' || introRunning || live.mode === 'house') return;
       const f = pickF(e); if (!f || f.fixed) return;
       if (!(live.mode === 'deco' || movingF === f)) return;
       e.capture(); clearTimeout(pendingOpen); actToken++; hideCard();
-      const p0 = stage.pointOnPlane(e.x, e.y, f.kind === 'floor' ? 0 : f.group.position.y) || f.group.position;
+      const p0 = stage.pointOnPlane(e.x, e.y, f.kind === 'floor' ? (room.floorY || 0) : f.group.position.y) || f.group.position;
       drag = { f, off: new T.Vector3(f.group.position.x - p0.x, 0, f.group.position.z - p0.z), kids: furn.filter((k) => k.on === f.id).map((k) => ({ k, dx: k.group.position.x - f.group.position.x, dy: k.group.position.y - f.group.position.y, dz: k.group.position.z - f.group.position.z })), lift: 0, sx: 0, rev: 0, t0: 0, last: { x: e.x, y: e.y }, lv: lvl(f.group.position.x, f.group.position.z) };
       W3D.anim.tween(f.group.position, { y: f.group.position.y + 0.14 }, 160, { ease: 'out' });
       audio && audio.sfx('switch');
@@ -389,7 +418,7 @@ function dragMove(e) {
   const f = drag.f;
   { const dx = e.x - drag.last.x; if (Math.abs(dx) > 5) { const sg = Math.sign(dx), now = performance.now(); if (drag.sx && sg !== drag.sx) { if (now - drag.t0 > 1100) { drag.rev = 0; } drag.rev++; drag.t0 = drag.rev === 1 ? now : drag.t0; if (drag.rev >= 3) { drag.rev = 0; shakeF(f); } } drag.sx = sg; drag.last = { x: e.x, y: e.y }; } }
   if (f.kind === 'floor') {
-    const p = stage.pointOnPlane(e.x, e.y, 0); if (!p) return;
+    const p = stage.pointOnPlane(e.x, e.y, room.floorY || 0); if (!p) return;
     let nx = p.x + drag.off.x, nz = p.z + drag.off.z; const ry = f.group.rotation.y;
     if (rs.snap !== false) { nx = Math.round(nx * 20) / 20; nz = Math.round(nz * 20) / 20; }
     let ok = !blocked(f, nx, nz, ry), mx = nx, mz = nz;
@@ -420,6 +449,12 @@ function dragEnd() {
 }
 /* 搖晃：家具抖一下、上面的小物跳起來，掉出幾顆珍珠（Rapier 物理：重力、彈跳、滾動，幾秒後淡出） */
 let phys = null, pearls = [], shaking = 0;
+/** 共用的物理世界（第一次用到才載 Rapier）；每一層第一次用到時加上那一層的地面與四面看不見的圍欄。 */
+async function physFor(r) {
+  if (!phys) { phys = await W3D.physics({ gravity: [0, -9.8, 0] }); stage.add((dt) => { phys.step(dt); }); }
+  if (r && !r.physOn) { const B = r.bounds, cx = (B.minX + B.maxX) / 2, cz = (B.minZ + B.maxZ) / 2; r.physOn = true; phys.addGround({ y: (r.floorY || 0) + 0.02, size: 9, center: [cx, cz] }); phys.addWalls && phys.addWalls({ width: B.maxX - B.minX + 0.4, depth: B.maxZ - B.minZ + 0.4, height: 3, y: r.floorY || 0, center: [cx, cz], roof: false }); }
+  return phys;
+}
 async function shakeF(f) {
   const now = performance.now(); if (now - shaking < 1400) return; shaking = now;
   audio && audio.sfx('plop');
@@ -427,12 +462,12 @@ async function shakeF(f) {
   furn.filter((k) => k.on === f.id).forEach((k) => { const y0 = k.group.position.y; W3D.anim.tween(k.group.position, { y: y0 + 0.18 }, 130, { ease: 'out' }).then(() => W3D.anim.tween(k.group.position, { y: y0 }, 260, { ease: 'outBack' })); });
   if (f.shake) f.shake(ctx, f);
   try {
-    if (!phys) { phys = await W3D.physics({ gravity: [0, -9.8, 0] }); phys.addGround({ y: 0.02, size: 20 }); phys.addWalls && phys.addWalls({ width: 7.1, depth: 5.7, height: 3, y: 0, roof: false }); stage.add((dt) => { phys.step(dt); }); }
+    await physFor(room);
     const base = new T.Vector3(); new T.Box3().setFromObject(f.group).getCenter(base);
     const top = new T.Box3().setFromObject(f.group).max.y;
     for (let i = 0; i < 6; i++) {
-      const m = (def.shake && def.shake.make) ? def.shake.make(W3D, T) : new T.Mesh(new T.SphereGeometry(0.075, 20, 14), W3D.mat.pearl()); m.castShadow = true; m.userData.noPick = true; root0().add(m);
-      const b = phys.addBall({ radius: 0.075, pos: [base.x + (Math.random() - 0.5) * 0.5, Math.min(top, 1.4) + 0.1 + i * 0.05, base.z + (Math.random() - 0.5) * 0.5], restitution: 0.55, friction: 0.35, density: 1.2, mesh: m });
+      const m = (def.shake && def.shake.make) ? def.shake.make(W3D, T) : new T.Mesh(new T.SphereGeometry(0.075, 20, 14), W3D.mat.pearl()); m.castShadow = true; m.userData.noPick = true; m.userData.noSnap = true; root0().add(m);
+      const b = phys.addBall({ radius: 0.075, pos: [base.x + (Math.random() - 0.5) * 0.5, Math.min(top, (room.floorY || 0) + 1.4) + 0.1 + i * 0.05, base.z + (Math.random() - 0.5) * 0.5], restitution: 0.55, friction: 0.35, density: 1.2, mesh: m });
       try { b.body.setLinvel({ x: (Math.random() - 0.5) * 2, y: 1.2, z: (Math.random() - 0.5) * 2 }, true); } catch (er) { /* 略過 */ }
       pearls.push({ m, b, t: 0 });
     }
@@ -440,7 +475,7 @@ async function shakeF(f) {
     say((def.shake && def.shake.say) || '搖出了幾顆珍珠');
   } catch (er) { console.warn('[space] 物理載入失敗', er); }
 }
-const root0 = () => ctx.root;
+const root0 = () => room.root || ctx.root;
 function floorTap(e) {
   if (!floorMesh) return; const hit = stage.pick(e.x, e.y, [floorMesh], { recursive: false }); if (!hit) return;
   room.floorTap && room.floorTap(hit.point, ctx);
@@ -457,7 +492,7 @@ function openDeco(on) {
   if (on) {
     hideCard(); setMode('deco'); $('#spdeco').setAttribute('aria-pressed', 'true');
     tray.hidden = false; renderTray(); requestAnimationFrame(() => tray.classList.add('on'));
-    stage.rig.shot && stage.rig.flyTo({ pos: def.camera.deco.pos, look: def.camera.deco.look }, reduced() ? 1 : 900);
+    const dp = def.camera.deco || def.camera.home; stage.rig.shot && stage.rig.flyTo({ pos: dp.pos, look: dp.look }, reduced() ? 1 : 900);
   } else {
     setMode('live'); $('#spdeco').setAttribute('aria-pressed', 'false'); tray.classList.remove('on'); setTimeout(() => { tray.hidden = true; }, 500); hideCard(); hint('', 0);
     Store.save(true); say('房間已存好');
@@ -526,11 +561,20 @@ function weatherSheet() {
     clearTimeout(closeT); closeT = setTimeout(() => closeSheet(), 900);   // 選完自動收起，才看得到效果
   });
 }
+/** 樓層小圖示：一棟房子（屋頂＝閣樓、屋身＝主屋、地面＝花園、地底＝地下室），這一層塗滿。 */
+function floorIcon(id) {
+  const P = { attic: '<path d="M5 13.5 17 5l12 8.5z"/>', main: '<rect x="7.5" y="13.5" width="19" height="8.5" rx="1"/>', garden: '<path d="M2.5 24h29v2.4h-29z"/><path d="M28 24c0-2.6 1.2-4.2 2.6-5M28 24c-.4-2-1.6-3.2-3-3.6"/>', cellar: '<rect x="9" y="28" width="16" height="5" rx="1"/>' };
+  return '<svg viewBox="0 0 34 35" aria-hidden="true">' + Object.keys(P).map((k) => `<g class="${k === id ? 'on' : ''}">${P[k]}</g>`).join('') + '</svg>';
+}
 function roomsSheet() {
-  const ids = Object.keys(ROOMS), cur = roomId;
-  const s = sheet(`<h2>切換房間</h2><p class="sub">五個開場對應五個房間。擺設每間各自存檔，天氣與時間五間共用。</p>
+  const ids = Object.keys(ROOMS), cur = roomId, nm = levels ? levels.names() : {}, lv0 = levels ? levels.cur : 'main';
+  const fl = levels ? `<p class="lbl">這棟房子</p><div class="floorsel">${['attic', 'main', 'garden', 'cellar'].map((id, i) => `<button data-lv="${id}" class="${id === lv0 ? 'cur' : ''}" style="--i:${i}">${floorIcon(id)}<b>${LAYOUT[id].zh}</b><small>${id === 'main' ? def.zh : nm[id] || ''}</small></button>`).join('')}</div>
+    <button class="btn ghost" data-lv="house">看整棟剖面</button><p class="lbl">切換房間</p>` : '';
+  const s = sheet(`<h2>${levels ? '樓層與房間' : '切換房間'}</h2><p class="sub">${levels ? '點一層樓飛過去；房間每間各自存檔，天氣與時間共用。' : '五個開場對應五個房間。擺設每間各自存檔，天氣與時間五間共用。'}</p>${fl}
     <div class="rooms">${ids.map((id, i) => { const r = ROOMS[id]; return `<button class="room ${id === cur ? 'cur' : ''}" data-r="${id}" ${r.ready ? '' : 'disabled'} style="--i:${i};background:linear-gradient(150deg, ${r.g[0]}, ${r.g[1]})"><em>${id === cur ? '目前' : r.ready ? '前往' : '即將開放'}</em><b>${r.zh}</b><small>${r.en}</small><span>${r.note}</span></button>`; }).join('')}</div>`);
-  s.el.addEventListener('click', (e) => { const b = e.target.closest('[data-r]'); if (!b || b.disabled) return; if (b.dataset.r === cur) { closeSheet(); return; } switchRoom(b.dataset.r); });
+  s.el.addEventListener('click', (e) => {
+    const lb = e.target.closest('[data-lv]'); if (lb && levels) { closeSheet(); audio && audio.sfx('whoosh'); const id = lb.dataset.lv; setTimeout(() => { id === 'house' ? levels.house() : levels.go(id); }, 260); return; }
+    const b = e.target.closest('[data-r]'); if (!b || b.disabled) return; if (b.dataset.r === cur) { closeSheet(); return; } switchRoom(b.dataset.r); });
 }
 /** 換房間：夜色先蓋住這一間，存好目前的狀態，再載入另一間（每間房各自存檔；到了新房間播短版甦醒）。 */
 function switchRoom(id) {
@@ -545,7 +589,7 @@ function moreSheet() {
   const s = sheet(`<h2>房間設定</h2><p class="sub">${def.zh} · 擺設、天氣與時間都存在這台裝置。</p>
     <div class="list">
       ${row('sound', '空間音訊', def.soundSub || (roomId === 'ocean' ? '靠近水族箱、收音機、窗戶時聲音會變大' : '靠近收音機、窗戶與主角家具時聲音會變大'), S.sound)}
-      ${row('amb', def.ambLabel || '深海環境音', def.ambSub || '低頻水流、氣泡與遠方鯨歌', rs.amb !== false)}
+      ${row('amb', def.ambLabel || '深海環境音', def.ambSub || '低頻水流、氣泡與遠方鯨歌', ctx.ambient())}
       ${row('start', '開機後先進房間', '播完開場動畫，直接進這個房間', S.start === 'room')}
     </div>
     <p class="lbl">畫質</p>
@@ -558,11 +602,11 @@ function moreSheet() {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.q) { setQuality(b.dataset.q); mark(); say('畫質：' + b.textContent); return; }
     if (b.dataset.do === 'home') { closeSheet(); setTimeout(() => back(), 200); return; }
-    if (b.dataset.do === 'intro') { closeSheet(); setTimeout(() => intro('short', true), 450); return; }
+    if (b.dataset.do === 'intro') { closeSheet(); if (levels && levels.cur !== 'main') { levels.go('main').then(() => setTimeout(() => intro('short', true), 300)); return; } setTimeout(() => intro('short', true), 450); return; }
     const id = b.dataset.row; if (!id) return; const sw2 = b.querySelector('.sw2'); const on = !sw2.classList.contains('on'); sw2.classList.toggle('on', on); sw2.setAttribute('aria-checked', on);
     audio && audio.start();
     if (id === 'sound') { S.sound = on; Store.save(); audio && audio.setMuted(!on); }
-    if (id === 'amb') { rs.amb = on; Store.save(); audio && audio.ambient(on); }
+    if (id === 'amb') ctx.ambient(on);
     if (id === 'start') { S.start = on ? 'room' : 'phone'; Store.save(true); say(on ? '之後開機會直接進入房間' : '之後開機先到手機桌面'); }
   });
 }
@@ -575,7 +619,7 @@ function wireHUD() {
     audio && audio.start();
     const a = b.dataset.act;
     if (a === 'back') { audio && audio.sfx('tap'); back(); }
-    else if (a === 'reset') { shot('home', reduced() ? 1 : 1000); audio && audio.sfx('whoosh'); }
+    else if (a === 'reset') { if (live.mode === 'house') return; shot('home', reduced() ? 1 : 1000); audio && audio.sfx('whoosh'); }
     else if (a === 'time') { const n = live.nightTarget > 0.5 ? 'day' : 'night'; setTime(n); audio && audio.sfx('switch'); say(n === 'night' ? '夜間' : '日間'); }
     else if (a === 'roof') setRoof(!S.roof);
     else if (a === 'deco') openDeco(live.mode !== 'deco');
@@ -584,12 +628,13 @@ function wireHUD() {
     else if (a === 'collect') collectSheet();
     else if (a === 'weather') weatherSheet();
     else if (a === 'rooms') roomsSheet();
+    else if (a === 'floors') { if (live.mode === 'deco') openDeco(false); if (live.mode === 'photo') closePhoto(); hideCard(); levels ? levels.toggle() : say('樓層準備中'); audio && audio.sfx('whoosh'); }
     else if (a === 'skip' && introSkip) introSkip();
   });
   document.addEventListener('pointerdown', () => { audio && audio.start(); }, { once: true, capture: true });
   document.addEventListener('wos:hidden', () => { audio && audio.setMuted(true); });
   document.addEventListener('wos:shown', () => { audio && audio.setMuted(!S.sound); });
-  sp.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (sheetOpen()) closeSheet(); else if (live.mode === 'deco') openDeco(false); else if (live.mode === 'photo') closePhoto(); } });
+  sp.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (sheetOpen()) closeSheet(); else if (live.mode === 'deco') openDeco(false); else if (live.mode === 'photo') closePhoto(); else if (live.mode === 'house' && levels) levels.exitHouse(); } });
 }
 
 /* ───────────────────────── 拍照 ───────────────────────── */
@@ -665,12 +710,13 @@ function adoptMix(f, model) { try { room.adopt && room.adopt(f, model, furn); } 
 function freeSpot(f) {
   // 整間房掃一遍（每 0.2 公尺一格），從房間中間偏前往外找第一個放得下的位置
   const B = room.bounds, [hx, hz] = halfExt(f, 0), cands = [];
-  for (let x = B.minX + hx; x <= B.maxX - hx + 1e-6; x += 0.2) for (let z = B.minZ + hz; z <= B.maxZ - hz + 1e-6; z += 0.2) cands.push([+x.toFixed(2), +z.toFixed(2), Math.hypot(x - 0.2, (z - 0.8) * 1.3)]);
+  const rc = room.center || [0, 0, 0];
+  for (let x = B.minX + hx; x <= B.maxX - hx + 1e-6; x += 0.2) for (let z = B.minZ + hz; z <= B.maxZ - hz + 1e-6; z += 0.2) cands.push([+x.toFixed(2), +z.toFixed(2), Math.hypot(x - rc[0] - 0.2, (z - rc[2] - 0.8) * 1.3)]);
   cands.sort((a, b) => a[2] - b[2]);
   for (const c of cands) if (!blocked(f, c[0], c[1], 0)) return { x: c[0], z: c[1] };
   // 房間已經擺滿：至少不要跨在平台邊上或插進靜態擺設裡（會和別的家具疊在一起，再拖開就好）
   for (const c of cands) if (!(room.blockAt && room.blockAt(c[0], c[1], hx, hz, f))) return { x: c[0], z: c[1] };
-  return { x: 0, z: 0 };
+  return { x: rc[0], z: rc[2] };
 }
 async function spawnMix(rec, fresh) {
   const isCol = rec.theme === 'collect', item = isCol ? Collect.COLLECT.find((c) => c.id === rec.item) : (Collect.MIX[rec.theme] || []).find((x) => x.id === rec.item);
@@ -680,12 +726,12 @@ async function spawnMix(rec, fresh) {
   if (isCol) { g.add(Collect.buildProp(T, W3D, item.id)); }
   else { mixModel = await loadMixModel(rec.theme, item); g.add(mixModel); }
   const sc = isCol ? 2.2 : item.scale || 0.6, kind = isCol ? 'surface' : item.kind || 'floor';
-  g.scale.setScalar(sc); ctx.root.add(g);
+  g.scale.setScalar(sc); root0().add(g);
   const fp = isCol ? item.fp * 1.2 : (item.fp || [0.8, 0.8]);
   const f = { id: rec.id, name: item.name, kind, group: g, footprint: Array.isArray(fp) ? fp : [fp, fp], home: { x: 0, y: 0, z: 0, ry: 0 }, tip: item.tip || (isCol ? item.hint + '，解鎖的收藏品。' : '從' + Collect.THEME_NAME[rec.theme] + '搬來的擺件。'), mix: true, def: { scale: sc }, theme: rec.theme };
-  const coffee = byId.get('coffee');
+  const coffee = byId.get(room.mixHost || 'coffee');
   if (kind === 'surface' && coffee) { const k = (rs.mix || []).findIndex((m) => m.id === rec.id); f.home = { x: coffee.group.position.x + (k % 3 - 1) * 0.28, z: coffee.group.position.z + 0.28 * (Math.floor(k / 3) % 2 ? 1 : -1), y: (coffee.topY || 0.44) + lvl(coffee.group.position.x, coffee.group.position.z), ry: 0, on: 'coffee' }; }
-  else { const sp = freeSpot(f); f.home = { x: sp.x, y: 0, z: sp.z, ry: 0 }; }
+  else { const sp = freeSpot(f); f.home = { x: sp.x, y: room.floorY || 0, z: sp.z, ry: 0 }; }
   f.act = async (c, ff) => { audio && audio.sfx('chime'); const y0 = ff.group.position.y; await W3D.anim.tween(ff.group.position, { y: y0 + 0.16 }, 180, { ease: 'out' }); W3D.anim.tween(ff.group.position, { y: y0 }, 420, { ease: 'outBack' }); stat('mix'); say(ff.name); return false; };
   f.actions = [{ id: 'rm', n: '收回', fn: () => removeMix(f) }];
   f.group.userData.fid = f.id; f.group.traverse((o) => { o.userData.fidRoot = f.id; });
@@ -703,7 +749,7 @@ async function addMix(theme, itemId) {
 }
 function removeMix(f) {
   hideCard(); rs.mix = (rs.mix || []).filter((m) => m.id !== f.id); delete rs.layout[f.id]; Store.save();
-  W3D.anim.tween(f.group.scale, 0.01, 260, { ease: 'in' }).then(() => { ctx.root.remove(f.group); W3D.disposeTree && W3D.disposeTree(f.group); });
+  W3D.anim.tween(f.group.scale, 0.01, 260, { ease: 'in' }).then(() => { f.group.parent && f.group.parent.remove(f.group); W3D.disposeTree && W3D.disposeTree(f.group); });
   const i = furn.indexOf(f); if (i >= 0) furn.splice(i, 1); byId.delete(f.id); say('已收回：' + f.name); audio && audio.sfx('switch');
 }
 async function restoreMix() { for (const rec of (rs.mix || []).slice()) { try { await spawnMix(rec, false); } catch (e) { console.warn('[space] mix', rec.id, e); } } }
@@ -745,7 +791,8 @@ function collectSheet(tab = 'mix') {
 
 function dispose(keepLife) {
   try { if (!keepLife) life && life.dispose(); } catch (e) { /* 略過 */ }
-  try { audio && audio.dispose(); weather && weather.dispose(); room && room.dispose && room.dispose(); phys && phys.dispose && phys.dispose(); stage && stage.dispose(); } catch (e) { /* 略過 */ }
+  try { levels && levels.dispose(); } catch (e) { /* 略過 */ }
+  try { audio && audio.dispose(); weather && weather.dispose(); (mainRoom || room) && (mainRoom || room).dispose && (mainRoom || room).dispose(); phys && phys.dispose && phys.dispose(); stage && stage.dispose(); } catch (e) { /* 略過 */ }
 }
 
 boot().catch((er) => {

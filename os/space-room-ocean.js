@@ -26,6 +26,8 @@ export default {
   id: 'ocean', zh: '深海夢遊', en: 'OCEAN DREAM',
   palette: { bg: '#06183a', night: '#020816', ac: '127,227,255', g1: '14,42,88', g2: '3,11,32', rain: '#8ec8ea', snow: '#cfe8ff' },
   env: 'underwater', exposure: 1.1, dir: 'ocean', matTable: (W3D) => oceanTable(W3D), canon: CANON, audioTheme: 'ocean',
+  levels: () => import('./space-lv-ocean.js'),     // 閣樓、地下收藏室、花園（第三輪）
+  house: { sky: { day: ['#36b4e0', '#0c4d8e', '#04203f'], night: ['#0d2e60', '#06173a', '#020b1e'] }, fillSky: '#c4ecff', fillGround: '#24304a', bg: '#0c4d8e', bgN: '#04112a', fog: '#0b3a6e', fogN: '#04112a', mote: '#cfeaff', az: -28, pol: 62 },
   camera: {
     fov: 44, minDist: 6.5, maxDist: 40, homeDist: 27,
     view: { az: -20, pol: 53 }, fit: { width: 0.84 },   // 預設視角：正對後牆的玻璃觀景艙，水族箱在右前
@@ -464,6 +466,7 @@ export default {
     };
     tr('done');
     room.setObjects = { ACT, byId, screens, pts, L, sea, foods, tankF, feed, petObj };
+    room.rig = { L, pts }; room.flat = (m) => baker.flat(m);
     return room;
   }
 };
