@@ -110,7 +110,8 @@ def quantize(path, room):
                 t = [round(float(x), 6) for x in list(u0) + list(su)]
             qt.append(t)
             for k in at:
-                if k not in ('POSITION', 'NORMAL', 'TEXCOORD_0'):
+                # 第二組以後的 UV（布林運算帶進來的）網頁端用不到，而且是 float：直接丟掉
+                if k not in ('POSITION', 'NORMAL', 'TEXCOORD_0') and not k.startswith('TEXCOORD_'):
                     a0 = acc[at[k]]
                     new[k] = add(arr(at[k]), a0['componentType'], a0['type'], bool(a0.get('normalized')), 34962)
             pr['attributes'] = new

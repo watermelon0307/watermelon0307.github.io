@@ -11,7 +11,7 @@
 網頁端用 InstancedMesh 排。劇場的鏡頭在 −Y 那一側往 +Y 看，所以建築只做 +Y 那半圈（後牆＋兩側），鏡頭那一側是空的。
 模型是所有人共用的靜態檔：不放任何遊戲資料。
 """
-import sys, os, math
+import sys, os, math, json
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))                     # tools/blender/ → w3dbl.py
 import bpy
@@ -594,4 +594,9 @@ if __name__ == '__main__':
     bad = B.run(ASSETS, OUT, sys.argv[1:])
     if '--no-quantize' not in sys.argv:
         quantize.after_build(OUT)
+        # 原始檔超過 300 KB 的警告在量化後會被拿掉：結束碼以量化後的報告為準
+        rep = json.load(open(os.path.join(OUT, 'report.json'), encoding='utf-8'))
+        bad = sum(len(e.get('issues') or []) for e in rep.values() if isinstance(e, dict))
+        if bad:
+            print('仍有問題：', [(k, e['issues']) for k, e in rep.items() if isinstance(e, dict) and e.get('issues')])
     sys.exit(1 if bad else 0)

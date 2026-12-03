@@ -39,8 +39,8 @@
   "issues": [],
   "glb": {
    "file": "ww_table.glb",
-   "bytes": 260756,
-   "kb": 254.6,
+   "bytes": 184068,
+   "kb": 179.8,
    "tris": 9456,
    "verts": 9530,
    "meshes": 1,
@@ -75,7 +75,7 @@
    "generator": "Khronos glTF Blender I/O v5.3.43",
    "quantized": true
   },
-  "seconds": 0.66
+  "seconds": 0.45
  },
  "ww_chair": {
   "objects": [
