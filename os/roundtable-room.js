@@ -49,6 +49,31 @@
     if (D3.host && D3.host.parentNode) D3.host.parentNode.removeChild(D3.host);
     D3.host = null; D3.on = false; D3.wait = false; D3.mid = null; D3.map = null;
     var r = $('#rtroom'); if (r) { r.classList.remove('d3'); r.classList.remove('d3-wait'); }
+    var cb = document.getElementById('rtcam'); if (cb && cb.parentNode) cb.parentNode.removeChild(cb);
+  }
+  // 鏡頭切換（只有立體會議室的圓桌視圖才有；樣式在 roundtable-3d.js）：預設 → 發言者 → 入座 → 觀察者
+  var CAM_NAMES = { wide: '預設視角', speaker: '發言者鏡頭', seat: '入座視角', top: '觀察者・可以自由轉' };
+  function d3CamBtn() {
+    var root = $('#rtroom'), ctl = D3.ctl; if (!root || !ctl || !ctl.cam) return;
+    var b = document.getElementById('rtcam');
+    if (!b) {
+      b = document.createElement('button'); b.type = 'button'; b.id = 'rtcam'; b.className = 'rt-cam';
+      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 8.6h3.1l1.5-2.1h5.8l1.5 2.1h3.1v9.9h-15z"/><circle cx="12" cy="13.4" r="3.2"/></svg><span class="rt-cam-l" aria-hidden="true"></span>';
+      b.addEventListener('click', function (e) {
+        e.stopPropagation(); var c = D3.ctl; if (!c || !c.cam) return;
+        var list = c.cams || ['wide'], next = list[(list.indexOf(c.cam()) + 1) % list.length];
+        c.cam(next); camLabel(b, next, true);
+      });
+    }
+    b.style.top = ((D3.oy || 0) + 8) + 'px';
+    if (b.parentNode !== root) root.appendChild(b);
+    camLabel(b, ctl.cam(), false);
+  }
+  function camLabel(b, m, show) {
+    var l = b.querySelector('.rt-cam-l'); if (l) l.textContent = CAM_NAMES[m] || '';
+    b.setAttribute('aria-label', '切換鏡頭，現在是' + (CAM_NAMES[m] || '預設視角'));
+    if (!show) return;
+    b.classList.add('show'); clearTimeout(b._t); b._t = setTimeout(function () { b.classList.remove('show'); }, 1700);
   }
   /** 掛上立體會議室。回傳 Promise<bool>：true＝3D 已經接手畫面（入座動畫交給它）；false＝先用 2D（3D 之後載好會自己接手） */
   function d3Start() {
@@ -57,7 +82,7 @@
     // 同一場會議重畫頁面：把原本的畫布接回新的頁面，不重建
     if (D3.ctl && D3.on && D3.mid === M.id && D3.host) {
       root.insertBefore(D3.host, root.children[1] || null); root.classList.add('d3'); D3.map = null;
-      D3.oy = $('#rtstage').offsetTop; D3.ctl.view(E.view); d3Push(); D3.ctl.relayout();
+      D3.oy = $('#rtstage').offsetTop; D3.ctl.view(E.view); d3Push(); D3.ctl.relayout(); d3CamBtn();
       return Promise.resolve(true);
     }
     d3Stop();
@@ -89,7 +114,7 @@
           host.style.opacity = '';
           D3.on = true; D3.wait = false; D3.map = null; D3.oy = $('#rtstage').offsetTop;
           r.classList.remove('d3-wait'); r.classList.add('d3');
-          ctl.view(E.view); d3Push();
+          ctl.view(E.view); d3Push(); d3CamBtn();
           if (late) ctl.enter(false);
           settle(true);
         });

@@ -16,6 +16,7 @@
      ctl.look({ scene, light, weather }, ms)                                    換場景／時段／天氣（換場景會重建建築）
      ctl.enter(fresh) → Promise      入座動畫（fresh＝新會議：一位一位出現；否則一起淡入）
      ctl.view(name)                   'table' 才持續算圖；其他視圖（聚焦、逐字、關聯、旁聽）停在最後一幀，省電
+     ctl.cam(mode)／ctl.cams          鏡頭：'wide' 預設（你的座位後上方）／'speaker' 發言者（隔著桌子推近說話的人）／'seat' 入座（你的位子、眼睛高度）／'top' 觀察者（高一點、可以整圈轉）；cam() 讀目前的
      ctl.calm(bool)                   減少動態
      ctl.layout()                     → [{ id, x, y, s, front, visible }]（畫布內的像素，給疊在上面的座位按鈕與名牌）；ctl.relayout() 立刻再回報一次
      ctl.dispose()
@@ -112,6 +113,14 @@ const CSS = `
 /* 分頁（圓桌／聚焦／逐字…）壓在 3D 夜景的天際線上：沒選的字稍微亮一點，加一圈深色字影才讀得到 */
 .rt-room.d3 .rt-vtabs button:not([aria-selected="true"]) { color: rgba(226, 232, 242, .8); }
 .rt-room.d3 .rt-vtabs b { text-shadow: 0 1px 2px rgba(3, 5, 10, .95), 0 0 10px rgba(3, 5, 10, .85), 0 0 18px rgba(3, 5, 10, .6); }
+/* 鏡頭切換鈕（roundtable-room.js 放的）：圓桌視圖才出現；點一下換下一種，名字展開一下再收起來 */
+.rt-cam { position: absolute; right: 14px; z-index: 6; display: none; align-items: center; height: 34px; min-width: 34px; padding: 0 8px; border-radius: 17px; border: 1px solid rgba(203, 214, 228, .24); background: rgba(10, 14, 22, .58); color: #EEF2F8; font: 500 11.5px/1 var(--rt-sans); letter-spacing: .08em; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background .25s, border-color .25s; }
+.rt-room.d3.v-table .rt-cam { display: inline-flex; }
+.rt-cam:active { background: rgba(26, 34, 50, .78); }
+.rt-cam:focus-visible { outline: 2px solid var(--rt-moon); outline-offset: 2px; }
+.rt-cam svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.rt-cam .rt-cam-l { max-width: 0; overflow: hidden; white-space: nowrap; opacity: 0; transition: max-width .38s var(--rt-ease), opacity .3s, margin .38s var(--rt-ease); }
+.rt-cam.show .rt-cam-l { max-width: 190px; opacity: 1; margin: 0 2px 0 7px; }
 .rt-room.d3.v-focus .rt-3d { opacity: .46; filter: blur(3px); }
 .rt-room.d3.v-transcript .rt-3d, .rt-room.d3.v-atlas .rt-3d { opacity: .1; filter: blur(6px); }
 .rt-room.d3.v-listen .rt-3d { opacity: .14; filter: blur(8px); }
@@ -934,19 +943,51 @@ function mount(host, opts) {
     const z = (R + sz.lensR + 0.2) / 0.352, y = 2.3 + up;
     rig.define('wide', { pos: [0, y, z], look: [0, 1.5 - up * 0.2, -1.0], fov: 46 });
     rig.define('arrive', { pos: [0, y + 0.75, z + 1.5], look: [0, 1.62, -1.0], fov: 46 });
-    const o = v3of(rig.shots.wide.pos).sub(v3of(rig.shots.wide.look)), d = o.length(), ph = Math.acos(o.y / d);
-    rig.set({ minDist: d * 0.82, maxDist: d * 1.14, minAzimuth: -0.4, maxAzimuth: 0.4, minPolar: ph - 0.13, maxPolar: Math.min(1.53, ph + 0.035) });
+    // 入座：坐在你的位子上、眼睛的高度，看著對面的主持人
+    rig.define('seat', { pos: [0, 1.24, R + 0.12], look: [0, 1.02, -R * 0.55], fov: 54 });
+    // 觀察者：高處斜看整張桌子，可以自由繞一圈
+    // （窄的手機畫面也要看得到整圈：距離跟著座位圈放大；高度留在天花板以下，繞到哪裡都不會穿出屋頂）
+    const D = (R + sz.lensR + 0.25) / 0.33;
+    rig.define('top', { pos: [0, 3.0, D], look: [0, 1.25, 0], fov: 44 });
+    camLimits();
   }
-  let backT = 0, focusId = null;
-  function wideFor(id, ms) {
-    if (W3D.reduced || rig.interacting || viewName !== 'table') return;
+  // ── 鏡頭模式（ctl.cam）：wide＝預設（你的座位後上方）／speaker＝發言者（隔著桌子看說話的人）／seat＝入座／top＝觀察者 ──
+  const CAMS = ['wide', 'speaker', 'seat', 'top'];
+  let camMode = CAMS.indexOf(opts.cam) > 0 ? opts.cam : 'wide';
+  // 手指能拖多遠：預設與入座只能稍微繞、放手會回來；發言者可以繞著他看；觀察者整圈都能轉、也能拉遠拉近
+  function camLimits() {
+    if (camMode === 'top') { const t = rig.shots.top, d = v3of(t.pos).sub(v3of(t.look)).length(); rig.set({ minDist: d * 0.75, maxDist: d * 1.12, minAzimuth: -Infinity, maxAzimuth: Infinity, minPolar: 1.22, maxPolar: 1.45 }); return; }
+    if (camMode === 'speaker') { rig.set({ minDist: 0.9, maxDist: 4.2, minAzimuth: -Infinity, maxAzimuth: Infinity, minPolar: 0.7, maxPolar: 1.5 }); return; }
+    const s = rig.shots[camMode === 'seat' ? 'seat' : 'wide'], o = v3of(s.pos).sub(v3of(s.look)), d = o.length(), ph = Math.acos(o.y / d);
+    if (camMode === 'seat') rig.set({ minDist: d * 0.9, maxDist: d * 1.06, minAzimuth: -0.45, maxAzimuth: 0.45, minPolar: ph - 0.1, maxPolar: Math.min(1.55, ph + 0.08) });
+    else rig.set({ minDist: d * 0.82, maxDist: d * 1.14, minAzimuth: -0.4, maxAzimuth: 0.4, minPolar: ph - 0.13, maxPolar: Math.min(1.53, ph + 0.035) });
+  }
+  function aimPose(id) {
     const w = rig.shots.wide, p = id && people.filter((x) => x.seat.id === id)[0];
-    if (!p) { rig.flyTo({ pos: w.pos, look: w.look, fov: w.fov }, ms == null ? 1700 : ms); return; }
+    if (camMode === 'top') return rig.shots.top;
+    if (camMode === 'seat') {
+      const s = rig.shots.seat; if (!p) return s;
+      return { pos: s.pos, look: [s.look[0] + p.group.position.x * 0.22, s.look[1], s.look[2]], fov: s.fov };      // 眼睛轉向說話的人
+    }
+    if (camMode === 'speaker' && p) {
+      // 鏡頭在桌子另一側、比頭高一點，隔著桌子推近說話的人（窗外的景就在他背後）
+      const sp = p.group.position, len = Math.hypot(sp.x, sp.z) || 1, back = sz.tableR * 0.7;
+      return { pos: [-sp.x / len * back, sz.headY + 0.5, -sp.z / len * back], look: [sp.x * 0.98, sz.headY - 0.05, sp.z * 0.98], fov: 40 };
+    }
+    if (!p) return w;
     // 有人發言時，鏡頭往他那邊偏一點、靠近一點（幅度很小，不會暈）
     const sp = p.group.position, far = sp.z < 0 ? 1 : 0.4;
-    rig.flyTo({ pos: [w.pos[0] + sp.x * 0.07, w.pos[1] - 0.02 * far, w.pos[2] - 0.22 * far], look: [w.look[0] + sp.x * 0.15, w.look[1] - 0.02 * far, w.look[2]], fov: w.fov - 1.0 * far }, ms == null ? 2000 : ms);
+    return { pos: [w.pos[0] + sp.x * 0.07, w.pos[1] - 0.02 * far, w.pos[2] - 0.22 * far], look: [w.look[0] + sp.x * 0.15, w.look[1] - 0.02 * far, w.look[2]], fov: w.fov - 1.0 * far };
   }
-  rig.on('end', () => { clearTimeout(backT); backT = setTimeout(() => { if (!dead && !rig.interacting) wideFor(focusId, 1500); }, 2600); });
+  let backT = 0, focusId = null;
+  function aim(id, ms) {
+    if (W3D.reduced || rig.interacting || viewName !== 'table' || camMode === 'top') return;
+    if (camMode === 'speaker' && !id) return;          // 換人的空檔（或你在說話）先停在上一位，不要來回飛
+    const p = aimPose(id);
+    rig.flyTo({ pos: p.pos, look: p.look, fov: p.fov }, ms == null ? (camMode === 'speaker' ? 1500 : 2000) : ms);
+  }
+  // 觀察者視角放手後停在那裡；其他視角幾秒後回到該在的位置
+  rig.on('end', () => { clearTimeout(backT); backT = setTimeout(() => { if (!dead && !rig.interacting) aim(focusId, 1500); }, 2600); });
   // 這是一個幾乎不動的場景：平常每秒畫 30 幀就夠（省電），拖曳鏡頭與入座動畫時才不限制
   let calmT = 0;
   const smooth = (ms) => { stage.fps = 0; clearTimeout(calmT); calmT = setTimeout(() => { if (!dead && !rig.interacting) stage.fps = 30; }, ms); };
@@ -977,7 +1018,7 @@ function mount(host, opts) {
     if (orbHalo) A.tween(orbHalo.material, { opacity: sp ? 0.26 : 0.14 }, ms);
     if (youArc) A.tween(youArc.material.color, new T.Color(MOON).multiplyScalar(S.raised ? 2.2 : S.speaking === 'user' ? 1.6 : 0.55), ms);
     const nf = S.speaking && S.speaking !== 'user' ? S.speaking : null;
-    if (nf !== focusId) { focusId = nf; wideFor(focusId); }
+    if (nf !== focusId) { focusId = nf; aim(focusId); }
   }
   function updatePeople(dt, t) {
     const k = 1 - Math.exp(-(W3D.reduced ? 40 : 5) * dt), calm = W3D.reduced;
@@ -1117,6 +1158,20 @@ function mount(host, opts) {
       if (viewName === 'table') stage.start(); else { stage.step(0); stage.stop(); }
     },
     calm(v) { W3D.reduced = v ? true : null; if (sc && sc.calm) sc.calm(!!v); rig.drift(v ? false : { amp: 0.012, speed: 0.22 }); },
+    /** 鏡頭模式：cam() 讀目前的；cam('wide'|'speaker'|'seat'|'top') 飛過去（減少動態時直接到） */
+    cams: CAMS.slice(),
+    cam(mode) {
+      if (mode == null) return camMode;
+      camMode = CAMS.indexOf(mode) >= 0 ? mode : 'wide';
+      clearTimeout(backT);
+      // 飛的途中先放寬範圍，到了再套這個視角的範圍
+      rig.set({ minDist: 0.3, maxDist: 200, minAzimuth: -Infinity, maxAzimuth: Infinity, minPolar: 0.02, maxPolar: Math.PI - 0.02 });
+      { const rl = sc && sc.group && sc.group.getObjectByName('ring_light'); if (rl) rl.visible = camMode !== 'top'; }
+      const m = camMode, p = aimPose(focusId), done = () => { if (!dead && camMode === m) camLimits(); };
+      if (W3D.reduced || viewName !== 'table') { rig.jump({ pos: p.pos, look: p.look, fov: p.fov }); done(); if (viewName !== 'table') stage.step(0); }
+      else { smooth(3200); rig.flyTo({ pos: p.pos, look: p.look, fov: p.fov }, 1600).then(done); }
+      return camMode;
+    },
     layout,
     relayout() { lastKey = ''; pushLayout(true); },
     dispose() {
