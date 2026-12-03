@@ -7,10 +7,16 @@ ncm_web 雲端唯讀版（給餘溫網站的「雲端音樂」公開播放器用
 
 和本機版 server.py 的差別
   - 聽 0.0.0.0:$PORT，放在雲端平台（Render、Zeabur、Railway、自己的主機＋Docker）後面
-  - 只有五個唯讀接口：/api/health、/api/status、/api/search、/api/playurl、/api/lyric
-    沒有掃碼登入、貼 Cookie、登出、遙控、目前播放——這些只在本機版
+  - 接口：/api/health、/api/status、/api/search、/api/playurl、/api/lyric，
+    以及各自登入用的 /api/unikey、/api/check（掃碼）、/api/cookie（貼 Cookie 備援）
+    沒有遙控、目前播放——這些只在本機版
   - 只回應白名單網站（NCM_ALLOW_ORIGINS）的跨來源請求；每個 IP、整台各有頻率上限；相同查詢短暫快取
-  - /api/status 一律回「沒登入」，不會把帳號資料給任何人
+
+各自登入（每個人用自己的網易雲帳號，伺服器不存任何人的登入態）
+  - 掃碼成功後，網易雲給的登入 Cookie 用 NCM_TOKEN_KEY 加密＋簽章成一張「通行證」，只回給掃碼的那個瀏覽器
+  - 瀏覽器之後每次請求帶 X-NCM-Auth: <通行證>；伺服器當場解開、這次請求用完就丟，不寫檔、不記錄
+  - 瀏覽器拿不到原始 Cookie：通行證外流也不能直接拿去登入網易雲；換掉 NCM_TOKEN_KEY 就全部作廢
+  - 沒帶通行證的人照舊匿名（或用 MUSIC_U 環境變數的帳號）
 
 搜尋、取地址、歌詞的做法直接用 server.py 的，這裡不重寫。只用 Python 標準函式庫。
 這是非官方介面，僅供個人專案自用；介面可能隨時變動或被風控。
@@ -20,12 +26,17 @@ ncm_web 雲端唯讀版（給餘溫網站的「雲端音樂」公開播放器用
   NCM_ALLOW_ORIGINS    允許呼叫的網站，逗號分隔。預設 https://watermelon0307.github.io
   NCM_RATE_IP          每個 IP 每分鐘幾次（預設 90）
   NCM_RATE_ALL         整台每分鐘幾次（預設 900）
+  NCM_TOKEN_KEY        加密通行證用的密鑰（隨機長字串；Render 會自動產生）。沒設的話每次重啟都換一把，大家要重新掃碼
   MUSIC_U              （可不填）網易雲登入 Cookie。填了之後，任何打開網站的人都是用「你的帳號」取播放地址，
                        帳號有被風控的風險；只填在平台的環境變數／Secret，不要寫進檔案或貼到任何地方。
 """
 
+import base64
+import hashlib
+import hmac
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -53,6 +64,99 @@ if _mu:
 else:
     S.JAR.clear()
 del _mu
+_SHARED_JAR = S.JAR
+
+
+# ───────────── 各自登入：每個請求用自己的 Cookie 罐（不碰共用的那一個） ─────────────
+class MemJar(S.CookieJar):
+    """只放在記憶體、這次請求用完就丟的 Cookie 罐"""
+
+    def __init__(self, raw=""):  # noqa: D401  不呼叫父類別（父類別會讀檔）
+        self.path = None
+        self.lock = threading.Lock()
+        self.data = self.parse(raw)
+        self._defaults()
+
+    def save(self):
+        pass
+
+
+_tl = threading.local()
+
+
+class _JarProxy:
+    """server.py 的函式都用全域 JAR；這裡讓它指向「這個請求」的罐子"""
+
+    def __getattr__(self, name):
+        return getattr(getattr(_tl, "jar", None) or _SHARED_JAR, name)
+
+
+S.JAR = _JarProxy()
+
+# 通行證：HMAC-SHA256 計數器模式加密＋HMAC 簽章（只用標準函式庫）
+_KEEP = ("MUSIC_U", "__csrf", "NMTID", "_ntes_nuid", "sDeviceId", "os", "appver", "__remember_me")
+_tk = (os.environ.get("NCM_TOKEN_KEY") or "").strip()
+TOKEN_KEY_SET = bool(_tk)
+_master = hashlib.sha256(_tk.encode("utf-8")).digest() if _tk else os.urandom(32)
+del _tk
+_ENC = hmac.new(_master, b"ncm-enc", hashlib.sha256).digest()
+_MAC = hmac.new(_master, b"ncm-mac", hashlib.sha256).digest()
+AUTH_DAYS = 60
+
+
+def _stream(nonce, n):
+    out, i = bytearray(), 0
+    while len(out) < n:
+        out += hmac.new(_ENC, nonce + i.to_bytes(4, "big"), hashlib.sha256).digest()
+        i += 1
+    return bytes(out[:n])
+
+
+def seal(kind, data):
+    raw = json.dumps({"k": kind, "t": int(time.time()), "d": data}, separators=(",", ":")).encode("utf-8")
+    nonce = os.urandom(16)
+    ct = bytes(a ^ b for a, b in zip(raw, _stream(nonce, len(raw))))
+    mac = hmac.new(_MAC, b"v1" + nonce + ct, hashlib.sha256).digest()[:16]
+    return base64.urlsafe_b64encode(nonce + ct + mac).decode("ascii").rstrip("=")
+
+
+def unseal(kind, token, max_age):
+    try:
+        b = base64.urlsafe_b64decode(token + "=" * (-len(token) % 4))
+    except (ValueError, TypeError):
+        return None
+    if len(b) < 33 or len(b) > 6000:
+        return None
+    nonce, ct, mac = b[:16], b[16:-16], b[-16:]
+    if not hmac.compare_digest(mac, hmac.new(_MAC, b"v1" + nonce + ct, hashlib.sha256).digest()[:16]):
+        return None
+    try:
+        obj = json.loads(bytes(a ^ b for a, b in zip(ct, _stream(nonce, len(ct)))).decode("utf-8"))
+    except ValueError:
+        return None
+    if obj.get("k") != kind or time.time() - obj.get("t", 0) > max_age:
+        return None
+    return obj.get("d")
+
+
+def _jar_text(jar):
+    return "; ".join("%s=%s" % (k, jar.data[k]) for k in _KEEP if jar.data.get(k))
+
+
+def _user_jar(token):
+    """X-NCM-Auth 通行證 → 這個人的 Cookie 罐；無效或過期回 None"""
+    if not token:
+        return None
+    d = unseal("auth", token.strip(), AUTH_DAYS * 86400)
+    if not d or "MUSIC_U=" not in d:
+        return None
+    return MemJar(d)
+
+
+def _uid():
+    """快取要分帳號（同一首歌，不同帳號拿到的地址／權限不同）"""
+    j = getattr(_tl, "jar", None)
+    return hashlib.sha256(j.get("MUSIC_U").encode("utf-8")).hexdigest()[:16] if j else ""
 
 
 # ───────────── 頻率上限（每分鐘、滑動視窗） ─────────────
@@ -107,7 +211,7 @@ def _search(q):
     kw = str(q.get("q", "")).strip()[:80]
     limit = max(1, min(int(q.get("limit", 30) or 30), 50))
     offset = max(0, min(int(q.get("offset", 0) or 0), 500))
-    return _cached("/api/search", "%s|%d|%d" % (kw, limit, offset), lambda: S.api_search({"q": kw, "limit": limit, "offset": offset}))
+    return _cached("/api/search", "%s|%s|%d|%d" % (_uid(), kw, limit, offset), lambda: S.api_search({"q": kw, "limit": limit, "offset": offset}))
 
 
 def _playurl(q):
@@ -117,7 +221,7 @@ def _playurl(q):
     level = q.get("level", "exhigh")
     if level not in ("standard", "higher", "exhigh"):   # 公開服務不給無損（流量大）
         level = "exhigh"
-    return _cached("/api/playurl", sid + "|" + level, lambda: S.api_playurl({"id": sid, "level": level}))
+    return _cached("/api/playurl", _uid() + "|" + sid + "|" + level, lambda: S.api_playurl({"id": sid, "level": level}))
 
 
 def _lyric(q):
@@ -127,9 +231,61 @@ def _lyric(q):
     return _cached("/api/lyric", sid, lambda: S.api_lyric({"id": sid}))
 
 
+def _status(q):
+    if not getattr(_tl, "jar", None):
+        return {"loggedIn": False, "public": True, "login": True}   # 沒帶通行證：匿名（不透露 MUSIC_U 環境變數的帳號）
+    st = S.api_status({})
+    st["public"] = True
+    st["login"] = True
+    return st
+
+
+def _unikey(q):
+    # 每次掃碼用一個全新的罐子（自己的裝置代號），連同 key 一起封進短效的登入流程憑證，查狀態時帶回來
+    jar = MemJar("")
+    _tl.jar = jar
+    out = S.api_unikey({})
+    out["s"] = seal("qr", {"j": _jar_text(jar), "key": out["unikey"]})
+    return out
+
+
+def _check(q):
+    key = str(q.get("key", ""))[:80]
+    d = unseal("qr", str(q.get("s", "")), 15 * 60)
+    if not d or d.get("key") != key:
+        return {"code": 800, "message": "二維碼已過期，請重新取得"}
+    jar = MemJar(d.get("j", ""))
+    _tl.jar = jar
+    r = S.ncm_post("/weapi/login/qrcode/client/login", {"key": key, "type": 1, "noCheckToken": True})
+    code = r.get("code")
+    out = {"code": code, "message": r.get("message", "")}
+    if code == 802:
+        out["nickname"] = r.get("nickname", "")
+        out["avatarUrl"] = S._https(r.get("avatarUrl", ""))
+    elif code == 803:
+        if not jar.logged_in():
+            return {"code": 500, "message": "網易雲說登入成功，但沒有給登入資料，請重新掃碼"}
+        out["auth"] = seal("auth", _jar_text(jar))   # 只回給這個瀏覽器，伺服器不留
+        out["loggedIn"] = True
+    return out
+
+
+def _cookie(body):
+    jar = MemJar(str(body.get("cookie", ""))[:4000])
+    if not jar.logged_in():
+        return {"ok": False, "message": "內容裡找不到 MUSIC_U"}
+    _tl.jar = jar
+    st = S.api_status({})
+    if not st.get("loggedIn"):
+        return {"ok": False, "message": "Cookie 無效或已過期"}
+    return {"ok": True, "status": st, "auth": seal("auth", _jar_text(jar))}
+
+
 ROUTES = {
     "/api/health": lambda q: {"ok": True, "public": True},
-    "/api/status": lambda q: {"loggedIn": False, "public": True},   # 不透露帳號
+    "/api/status": _status,
+    "/api/unikey": _unikey,
+    "/api/check": _check,
     "/api/search": _search,
     "/api/playurl": _playurl,
     "/api/lyric": _lyric,
@@ -138,11 +294,13 @@ OPEN_PATHS = ("/api/health", "/health", "/")   # 不用白名單來源也能看�
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "ncm_web-cloud/1.0"
+    server_version = "ncm_web-cloud/1.1"
     protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt, *args):
-        sys.stdout.write("%s %s\n" % (time.strftime("%H:%M:%S"), fmt % args))
+        line = fmt % args
+        line = re.sub(r"([?&](?:s|key)=)[^&\s\"]+", r"\1…", line)   # 不把登入流程憑證寫進紀錄
+        sys.stdout.write("%s %s\n" % (time.strftime("%H:%M:%S"), line))
         sys.stdout.flush()
 
     def _ip(self):
@@ -175,8 +333,8 @@ class Handler(BaseHTTPRequestHandler):
         if not origin:
             return self._send(403, {"error": "forbidden"})
         self._send(204, None, origin, {
-            "Access-Control-Allow-Methods": "GET, OPTIONS",
-            "Access-Control-Allow-Headers": "Content-Type",
+            "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type, X-NCM-Auth",
             "Access-Control-Max-Age": "600",
         })
 
@@ -194,8 +352,12 @@ class Handler(BaseHTTPRequestHandler):
         if path not in OPEN_PATHS and not _rate_ok(self._ip()):
             return self._send(429, {"error": "太頻繁了，等一下再試"}, origin, {"Retry-After": "20"})
         q = {k: v[0] for k, v in urllib.parse.parse_qs(parsed.query).items()}
+        _tl.jar = _user_jar(self.headers.get("X-NCM-Auth", ""))
         try:
-            self._send(200, fn(q), origin)
+            out = fn(q)
+            if self.headers.get("X-NCM-Auth") and not getattr(_tl, "jar", None) and path != "/api/check":
+                out = dict(out, authInvalid=True)   # 通行證無效／過期（例如伺服器換了密鑰）：請重新登入
+            self._send(200, out, origin)
         except S.UpstreamError as e:
             self._send(502, {"error": str(e)}, origin)
         except (ValueError, TypeError, KeyError) as e:
@@ -203,18 +365,46 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:  # 不讓單一請求弄垮伺服器
             self.log_message("ERROR %s: %r", path, e)
             self._send(500, {"error": "伺服器內部錯誤"}, origin)
+        finally:
+            _tl.jar = None
 
     do_HEAD = do_GET
 
     def do_POST(self):
-        self._send(405, {"error": "雲端版是唯讀的"}, self._origin(), {"Allow": "GET, OPTIONS"})
+        origin = self._origin()
+        path = urllib.parse.urlparse(self.path).path
+        if path != "/api/cookie":
+            return self._send(405, {"error": "不支援"}, origin, {"Allow": "GET, OPTIONS"})
+        if not origin:
+            return self._send(403, {"error": "這個服務只給餘溫網站使用"})
+        if not _rate_ok(self._ip()):
+            return self._send(429, {"error": "太頻繁了，等一下再試"}, origin, {"Retry-After": "20"})
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            if n <= 0 or n > 8192:
+                return self._send(400, {"error": "內容太長或是空的"}, origin)
+            body = json.loads(self.rfile.read(n).decode("utf-8"))
+            if not isinstance(body, dict):
+                raise ValueError("格式")
+            self._send(200, _cookie(body), origin)
+        except S.UpstreamError as e:
+            self._send(502, {"error": str(e)}, origin)
+        except (ValueError, TypeError) as e:
+            self._send(400, {"error": "參數錯誤：%s" % e}, origin)
+        except Exception as e:
+            self.log_message("ERROR %s: %r", path, e)
+            self._send(500, {"error": "伺服器內部錯誤"}, origin)
+        finally:
+            _tl.jar = None
 
 
 def main():
     S.ThreadingHTTPServer.allow_reuse_address = True
     httpd = S.ThreadingHTTPServer((HOST, PORT), Handler)
     httpd.daemon_threads = True
-    print("ncm_web 雲端唯讀版已啟動：埠 %d，允許的網站：%s，登入態：%s" % (PORT, ", ".join(sorted(ORIGINS)), "有" if S.JAR.logged_in() else "無"))
+    print("ncm_web 雲端版已啟動：埠 %d，允許的網站：%s，共用登入態：%s，通行證密鑰：%s" % (
+        PORT, ", ".join(sorted(ORIGINS)), "有" if _SHARED_JAR.logged_in() else "無",
+        "已設定" if TOKEN_KEY_SET else "未設定（重啟後大家要重新掃碼）"))
     sys.stdout.flush()
     try:
         httpd.serve_forever()
