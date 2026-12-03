@@ -21,7 +21,7 @@ export const LAYOUT = {
 };
 export const ORDER = ['attic', 'main', 'garden', 'cellar'];
 const HOUSE_BOX = [[-4.5, -6.4, -3.7], [4.5, 8.9, 10.4]];
-const NO_MERGE = /(door|lid|flap|cover|knob|drawer|page|lens|screen|flag|bell|glass|canvas|lamp|flame|fire|petal|_l\d|curtain|rod|star|ball|orb|card|letter|toy|coin|wheel|needle|scope|fan|hand|arm|wing|tail|plush|bulb|bubble|kelp|leaf|swing|chime|_hat|horse|gift_|pond_|tree|snowman|sled|sway|spin)/i;
+const NO_MERGE = /(door|lid|flap|cover|knob|drawer|page|lens|screen|flag|bell|glass|canvas|lamp|flame|fire|petal|_l\d|curtain|rod|star|ball|orb|card|letter|toy|coin|wheel|needle|scope|fan|hand|arm|wing|tail|plush|bulb|bubble|kelp|leaf|swing|chime|_hat|horse|gift_|pond_|tree|snowman|sled|sway|spin|_water|pend)/i;
 const FOLD_FURN = new Set(['concrete', 'brass', 'brushedMetal']);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = (x) => x * x * (3 - 2 * x);

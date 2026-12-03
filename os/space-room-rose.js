@@ -227,5 +227,7 @@ export default {
     intro: { from: { pos: [2.6, 2.4, 1.2], look: [1.0, 1.3, -0.3], fov: 44 }, fromShort: { pos: [5.0, 11.0, 9.8], look: [0, 0.9, 0.3], fov: 44 } }
   },
   dir: 'rose', matTable: CFG.mats, canon: CFG.canon, layoutV: 2,
+  levels: () => import('./space-lv-rose.js'),     // 月光閣樓、古董收藏室、月下薔薇園（第三輪）
+  house: { sky: { day: ['#4a1a3a', '#c05a6a', '#f6a888'], night: ['#040308', '#140a1c', '#0a0510'] }, fillSky: '#ffd8e0', fillGround: '#3a2a30', bg: '#d8a0a8', bgN: '#06040a', fog: '#d8a0a8', fogN: '#0a0610', mote: '#ffd0d8', az: -28, pol: 62 },
   build(ctx) { return buildRoom(ctx, CFG); }
 };

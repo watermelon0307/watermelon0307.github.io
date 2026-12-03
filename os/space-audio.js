@@ -146,6 +146,8 @@ export function createAudio({ W3D, stage, theme = 'ocean' }) {
       case 'shutter': ns(0.05, 3200, 0.5); ns(0.07, 1800, 0.4, 0.07); break;
       case 'switch': tone(300, 200, 0.08, 'square', 0.05); break;
       case 'chime': [523, 659, 784, 1046].forEach((f, i) => tone(f, null, 0.7, 'sine', 0.09, i * 0.09)); break;
+      case 'musicbox': [659, 622, 659, 622, 659, 494, 587, 523, 440].forEach((f, i) => { tone(f, null, 0.6, 'sine', 0.06, i * 0.24); tone(f * 2, null, 0.25, 'sine', 0.015, i * 0.24); }); break;   // 音樂盒（給愛麗絲開頭）
+      case 'bell': [659, 831, 740, 494].forEach((f, i) => { tone(f / 2, null, 1.6, 'sine', 0.09, i * 0.62); tone(f, null, 0.9, 'sine', 0.03, i * 0.62); }); break;   // 落地大鐘報時
       case 'thunder': ns(1.6, 140, 0.9); ns(2.4, 70, 0.8, 0.2); break;
       case 'whoosh': ns(0.5, 900, 0.2); break;
       case 'door': tone(110, 90, 0.5, 'sawtooth', 0.05); ns(0.4, 400, 0.15); break;
