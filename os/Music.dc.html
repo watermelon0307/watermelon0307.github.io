@@ -1534,7 +1534,8 @@ class Component extends DCLogic {
   matchSong(s, q) {
     const qt = String(q || '').trim(), qn = this.norm(qt);
     if (!qn) return null;
-    const I = this.IDX.find((x) => x.id === s.id);
+    let I = this.IDX.find((x) => x.id === s.id);
+    if (!I) { I = { id: s.id, t: this.norm(s.t), a: this.norm(s.a.join(' ')), al: this.norm(s.al || ''), alias: [] }; this.IDX.push(I); }   // 網易雲加進來的歌：當場補索引
     let best = null;
     const take = (score, why, hl) => { if (!best || score > best.score) best = { score, why, hl: hl || null }; };
     const k = s.t.toLowerCase().indexOf(qt.toLowerCase());
@@ -1556,7 +1557,7 @@ class Component extends DCLogic {
     return best;
   }
   search(q) {
-    return this.SONGS.map((s) => ({ s, m: this.matchSong(s, q) })).filter((x) => x.m).sort((a, b) => b.m.score - a.m.score || a.s.id - b.s.id);
+    return this.SONGS.map((s, i) => ({ s, i, m: this.matchSong(s, q) })).filter((x) => x.m).sort((a, b) => b.m.score - a.m.score || a.i - b.i);   // 同分照加入順序（網易雲的歌＝伺服器排序）
   }
   whyCol(w) {
     if (/^歌名/.test(w)) return ['rgba(247,198,214,.16)', '#F7C6D6'];
@@ -1762,7 +1763,8 @@ class Component extends DCLogic {
       this.acc = 16;
     });
   }
-  deckList() { return this.SONGS.filter((x) => !x.nc); }
+  ncmList(ids, n) { return (ids || []).map((id) => this.song(id)).filter((x) => x && !x.nc).slice(0, n); }
+  deckList() { const L = this.ncmList(this.ncmLiked, 80); return L.length ? L : this.SONGS.filter((x) => !x.nc && x.id > 0); }   // 登入網易雲後：CD 牆是「我喜歡的音樂」
   deckDown = (e) => { this.dg = { x: e.clientX, y: e.clientY, id: e.pointerId, h: null }; };
   deckMove = (e) => {
     const g = this.dg;
@@ -2179,10 +2181,10 @@ class Component extends DCLogic {
     const Q = this.qOf(so);
     const qt = s.q.trim();
     const found = qt ? this.search(qt) : [];
-    const ids = found.map((x) => x.s.id), recIds = this.SONGS.filter((x) => !x.nc).slice(0, 8).map((x) => x.id);
+    const ids = found.map((x) => x.s.id), recList = this.ncmList(this.ncmDaily, 12).length ? this.ncmList(this.ncmDaily, 12) : this.SONGS.filter((x) => x.id > 0).slice(0, 8), recIds = recList.filter((x) => !x.nc).map((x) => x.id);
     const enter = (fn) => (e) => { if (e.key === 'Enter' && !(e.nativeEvent && e.nativeEvent.isComposing)) { e.preventDefault(); fn(); } };
     const dur = tw ? this.hms(s.now - R.t0) : '00:00:00';
-    const hero = so || this.song(13);
+    const hero = so || this.ncmList(this.ncmDaily, 1)[0] || this.song(13);   // 登入網易雲後：第一首是今天的日推
     const sheetOn = s.sheet !== '';
     const shown = s.sheet || s.sheetLast;
     const c0 = so ? so.c[0] : '#3A3F7A', c1 = so ? so.c[1] : '#8FB8FF';
@@ -2345,7 +2347,7 @@ class Component extends DCLogic {
       hero: { play: () => { if (so) this.setState({ playing: !s.playing }); else this.play(hero.id, s.queue); }, cover: this.cover(hero), ps: playing ? 'running' : 'paused', kick: so ? (playing ? 'NOW PLAYING' : 'PAUSED') : "TONIGHT'S FIRST SONG", t: hero.t, sub: hero.a.join(' / ') + ' · ' + hero.al, icon: playing ? this.P_PAUSE : this.P_PLAY, btn: playing ? '暫停' : '播放' },
       hots: this.HOT.map((t, i) => ({ t, k: ['簡體', '羅馬拼音', '片假名', '拼音縮寫', '英文', '繁中'][i] || '', go: () => this.setState({ q: t }) })),
       hasSearches: s.searches.length > 0, searches: s.searches.map((t) => ({ t, go: () => this.setState({ q: t }) })),
-      recs: this.SONGS.slice(0, 8).map((x) => this.row(x, recIds)), recent: s.recent.map((id) => this.song(id)).filter(Boolean).map((x) => this.row(x, s.recent)),
+      recs: recList.map((x) => this.row(x, recIds)), recent: s.recent.map((id) => this.song(id)).filter(Boolean).map((x) => this.row(x, s.recent)),
       noPl: !s.playlists.length,
       pls: s.playlists.map((p) => ({ play: () => { const first = p.ids.find((id) => this.song(id) && !this.song(id).nc); if (first) { this.play(first, p.ids.slice()); this.setState({ open: true }); } }, covers: p.ids.slice(0, 4).concat([0, 0, 0, 0]).slice(0, 4).map((id) => ({ bg: this.cover(this.song(id)) })), cnt: p.ids.length + ' 首', n: p.n, sub: p.date + (p.with && W[p.with] ? ' · 和' + W[p.with].name : '') })),
       cap: { b: so ? 90 : 18, t: R.min && tw ? 'scale(1)' : 'scale(.6)', op: R.min && tw ? 1 : 0, vis: R.min && tw ? 'visible' : 'hidden', open: () => this.setRoom({ open: true, min: false }), wave: Array.from({ length: 6 }, (_, i) => ({ h: 8 + ((i * 5) % 10), d: (0.6 + i * 0.08).toFixed(2) })), ps: playing ? 'running' : 'paused' },
