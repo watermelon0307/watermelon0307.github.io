@@ -46,7 +46,7 @@ from http.server import BaseHTTPRequestHandler
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import server as S  # noqa: E402  本機版：weapi 加密、上游請求、搜尋／地址／歌詞
 
-HOST = "0.0.0.0"
+HOST = os.environ.get("NCM_HOST") or "0.0.0.0"   # 放在家裡電腦時設 127.0.0.1，只讓 Tailscale Funnel 從本機轉進來
 PORT = int(os.environ.get("PORT") or os.environ.get("NCM_PORT") or "10000")
 ORIGINS = set(
     o.strip().rstrip("/")
@@ -297,7 +297,7 @@ ROUTES = {
     "/api/pal": _pal,
 }
 # 伺服器版本：打開 /health 就知道 Render 上跑的是不是最新的（2026.12.03＝有掃碼登入、逐字歌詞、封面取色）
-REV = "2026.12.03"
+REV = "2026.12.03b"
 OPEN_PATHS = ("/api/health", "/health", "/")   # 不用白名單來源也能看（平台的健康檢查、自己用瀏覽器確認）
 
 
