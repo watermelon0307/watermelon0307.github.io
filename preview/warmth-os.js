@@ -1725,6 +1725,7 @@
 
   window.WarmthOS = Object.freeze({
     version: "1.1.0",
+    rev: 2,   // 外殼的世代：os/bridge.js 看到比這個舊的外殼，會整頁重新整理一次（留著的舊分頁自己換新版）
     music,
     fetch: (input, init) => window.fetch(input, init),
     subscribe,

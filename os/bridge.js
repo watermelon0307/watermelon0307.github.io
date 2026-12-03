@@ -7,6 +7,16 @@
    單獨打開 os/Xxx.dc.html（沒有外層 App）時，WOS.live 為 false，畫面照原型模式運作，連結照常跳頁。 */
 (function () {
   'use strict';
+  // 外殼（index.html 的 warmth-os.js）還是舊版、這個畫面卻是剛從網路拿的新版：整個 App 重新整理一次。
+  // iPhone 留著的舊分頁不會自己更新，只要主畫面或任何 App 重新載入，就會在這裡換成新版。每個分頁最多一次，不會一直重整。
+  try {
+    var TOP = window.top;
+    if (TOP !== window && TOP.WarmthOS && !(TOP.WarmthOS.rev >= 2) && TOP.sessionStorage.getItem('warmth.shellRev') !== '2') {
+      TOP.sessionStorage.setItem('warmth.shellRev', '2');
+      TOP.location.reload();
+      return;
+    }
+  } catch (e) { /* 不同網域、或存不了：略過 */ }
   var script = document.currentScript;
   // 簡體中文：這個 App 視窗也載入 yw-hans.js（畫面上的字轉成簡體）
   try { if (localStorage.getItem('warmth.lang') === 'zh-Hans' && !window.YWHans) { var hs = document.createElement('script'); hs.src = new URL('../yw-hans.js', script && script.src ? script.src : location.href).href; (document.head || document.documentElement).appendChild(hs); } } catch (e) { /* 略過 */ }
