@@ -13,6 +13,7 @@
    各房間的樓層內容寫在 space-lv-<房間>.js（default export { attic, garden, cellar, house }）。 */
 import { loadModel, createBaker, shadowLite } from './space-merge.js';
 import { petHost, petGo, petUpdate, petTap } from './space-pet.js';
+import { gardenWeather } from './space-lv-wx.js';
 
 export const LAYOUT = {
   attic: { zh: '閣樓', en: 'ATTIC', c: [0, 5.8, 0], box: [[-3.97, 5.8, -3.27], [3.97, 8.6, 3.27]], tag: [-4.25, 6.9, 1.2] },
@@ -180,6 +181,9 @@ export async function buildLevel(ctx, def, id, cfg, shared) {
   { const ent = byId.door || byId.stairs || byId.house || null, entry = ent ? [ent.home.x + (C[0] - ent.home.x) * 0.3, ent.home.z + (C[2] - ent.home.z) * 0.3] : [C[0], C[2] + 1];
     petHost(id, { ctx, T, W3D, root, ground: () => C[1], bounds, furn: () => fu, bed: byId.seat || byId.pethouse || null, bedIn: false, entry, say: ctx.say, audio }).catch(() => {}); }
 
+  // —— 花園的天氣：雨絲＋水花、雪片（海底＝海雪），全域的雨雪拉遠看幾乎看不到 —— //
+  const gwx = cfg.outside || id === 'garden' ? gardenWeather({ T, root, box: LAYOUT[id].box, under: def.id === 'ocean' || !!cfg.under, tint: (def.palette && def.palette.rain) || '#d8ecff', snowTint: (def.palette && def.palette.snow) || '#ffffff', quality: (W3D.Q && W3D.Q.density) || 1 }) : null;
+
   let aw = 1, night = 0;
   function update(dt, t, live, wx) {
     night = live.night; const d = wx.dark || 0, fl = wx.flash || 0, rig = shared.rig;
@@ -197,6 +201,7 @@ export async function buildLevel(ctx, def, id, cfg, shared) {
     emis.forEach((o) => { o.material.emissiveIntensity = o.userData.ei0 * (0.65 + night * 0.9) * aw; });
     const calm = !!live.calm;
     ex.update && ex.update(dt, calm ? 0 : t, live, wx, aw, night, calm);
+    gwx && gwx.update(dt, t, wx, calm, night);
     petUpdate(id, dt, calm ? 0 : t, night, calm);
   }
   function reveal(v, instant) {
@@ -227,7 +232,7 @@ export async function buildLevel(ctx, def, id, cfg, shared) {
       petTap(id, p); ex.floorTap && ex.floorTap(p);
     },
     flat: (m) => baker.flat ? baker.flat(m) : null,
-    dispose() { try { ex.dispose && ex.dispose(); } catch (e) { /* 略過 */ } baker.dispose(); ctx.scene.remove(root); W3D.disposeTree && W3D.disposeTree(root); },
+    dispose() { try { ex.dispose && ex.dispose(); } catch (e) { /* 略過 */ } try { gwx && gwx.dispose(); } catch (e) { /* 略過 */ } baker.dispose(); ctx.scene.remove(root); W3D.disposeTree && W3D.disposeTree(root); },
     ex, env
   };
   if (trace) console.log('[space:lv]', id, 'done', Math.round(performance.now() - T0));
@@ -414,6 +419,13 @@ export function createLevels(core) {
     const w = ctx.weather; if (!w || !w.group) return;
     const L = LVL[id], wy = id === 'house' || id === 'main' ? 0 : L && L.cfg ? L.cfg.weatherY : null, c = id === 'house' ? [0, 1, 3.5] : LAYOUT[id].c;
     w.group.position.set(c[0], c[1] + (wy || 0) + 5 - 8, c[2]); w.group.visible = wy != null;
+    // 雨雪不落進室內：主屋、閣樓＝那一層的盒子；剖面＝主屋＋閣樓整棟、花園地面底下（地下室與土層）；花園是室外，不挖洞
+    if (w.setHoles) {
+      const HOUSE = [[-4.02, -0.3, -3.32], [4.02, 9.4, 3.32]], UNDER = [[-4.2, -7.2, 3.7], [4.2, -0.34, 10.2]];
+      if (id === 'house') w.setHoles([HOUSE, UNDER]);
+      else if (id === 'garden') w.setHoles(null);
+      else { const b = LAYOUT[id].box; w.setHoles([[[b[0][0] - 0.05, b[0][1] - 0.3, b[0][2] - 0.05], [b[1][0] + 0.05, b[1][1] + 0.2, b[1][2] + 0.05]]]); }
+    }
   }
 
   /* —— 換層 —— */

@@ -98,7 +98,8 @@ async function boot() {
   const root = new T.Group(); root.name = 'room'; stage.scene.add(root);
   life = createLife({ W3D, stage, store: Store, S, audio: () => audio, sheetOpen, busy: () => introRunning || !!drag, explicitQ: !!q.get('q') && q.get('gov') !== '1', veil: () => { $('#spcap').textContent = def.zh; veilOn(); }, onRelease: () => dispose(true) });
   ctx = { poke: (ms) => life && life.poke(ms), life, openWeather: () => weatherSheet(), openRooms: () => roomsSheet(), W3D, T, stage, scene: stage.scene, root, store: Store, rs, live, audio, say, toast, sheet, closeSheet, pet, host, q, reduced, quality: W3D.Q, openApp, focusOn: focusFly, shot, stat, roomId, def, ROOMS };
-  weather = createWeather({ T, W3D, parent: stage.scene, tint: def.palette.rain, snowTint: def.palette.snow, center: [0, 5, 0], onThunder: () => { audio && audio.sfx('thunder'); } });
+  weather = createWeather({ T, W3D, stage, under: def.id === 'ocean', parent: stage.scene, tint: def.palette.rain, snowTint: def.palette.snow, center: [0, 5, 0], onThunder: () => { audio && audio.sfx('thunder'); } });
+  weather.setHoles([[[-4.02, -0.3, -3.32], [4.02, 3.4, 3.32]]]);   // 雨雪不落進主屋裡（剖面看得到室內）
   ctx.weather = weather;
   ctx.collect = (tab) => collectSheet(tab); ctx.goLevel = (id) => (levels ? levels.go(id) : Promise.resolve()); ctx.physics = () => physFor(room); ctx.house = () => levels && levels.house();
   ctx.ambient = (v) => { const r = (mainRoom || room).rs; if (v === undefined) return r.amb !== false; r.amb = !!v; Store.save(); audio && audio.ambient(!!v); return r.amb; };
