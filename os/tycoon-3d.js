@@ -63,7 +63,7 @@ function kit(name) {
 const PAL = {
   pearl: '#f1ede5', pearl_rose: '#f2d6da', pearl_aqua: '#cfeeed', pearl_fish: '#e3ecf4', pearl_white: '#f7f4ee', pearl_gold: '#efe0b8',
   ceramic: '#f2eee6', ceramic_coral: '#ee8775', ceramic_fan: '#e39dbf', ceramic_rose: '#c55870', ceramic_black: '#1f1b20', ceramic_ivory: '#efe6d2', ceramic_wine: '#7c2236', ceramic_slate: '#4a4f5c', ceramic_teal: '#2e7f86',
-  lacquer: '#d94f4f', lacquer_navy: '#1a3452', lacquer_coral: '#f07a68', lacquer_lilac: '#b6a5ea', lacquer_mint: '#96dbc3', lacquer_gold: '#dcb45e', lacquer_black: '#18161a', lacquer_wine: '#6d1a2e', lacquer_rose: '#a8324e', lacquer_cream: '#efe3c8', lacquer_slate: '#3b4252', lacquer_white: '#eef0f3', lacquer_teal: '#1f6f78', lacquer_red: '#c0283a', lacquer_blue: '#2f5fd0', lacquer_violet: '#6c4fc9',
+  lacquer: '#d94f4f', lacquer_navy: '#1a3452', lacquer_coral: '#f07a68', lacquer_lilac: '#b6a5ea', lacquer_mint: '#96dbc3', lacquer_gold: '#dcb45e', lacquer_black: '#18161a', lacquer_wine: '#6d1a2e', lacquer_rose: '#a8324e', lacquer_cream: '#efe3c8', lacquer_slate: '#3b4252', lacquer_white: '#eef0f3', lacquer_teal: '#1f6f78', lacquer_red: '#c0283a', lacquer_blue: '#2f5fd0', lacquer_violet: '#6c4fc9', lacquer_glass: '#4f6686',
   plaster: '#e6e0d4', plaster_sand: '#e4d6b8', plaster_rose: '#e9cfcf', plaster_dark: '#3a3438', concrete: '#9a9a96', concrete_sea: '#86a0aa', concrete_dark: '#2a2d35', concrete_light: '#c9ccd2',
   oak: '#b2845a', walnut: '#6a4430', darkWood: '#3a2418', plastic: '#d94f4f', plastic_kelp: '#3a9367', plastic_leaf: '#2f6b45', plastic_black: '#16171b',
   blackStone: '#1c1b20', blackStone_reef: '#2a333a', blackStone_trim: '#232026', velvet: '#6b0f27', velvet_red: '#7a1028', velvet_black: '#1a1216', marble: '#ebe7e1', marble_black: '#232126',
@@ -207,7 +207,7 @@ const WORLD = {
     base: '#1b1518', rim: 'blackStone', rim2: 'brass', tile: '#2a2024', face: ['#f3eadc', '#e2d3bd'], line: 'rgba(89,31,53,.25)', ink: '#2a1820', soft: '#7a5a64', accent: '#A66A80',
     lot: '#2b2326', ground: 'garden', felt: '#4a0f22', trayRim: 'walnut', dice: { color: '#efe8da', pip: '#2a1820', accent: '#9a1b34' },
     cardTone: '#3a1424', cardAccent: '#d8b77a', cardPattern: 'rays',
-    surface: 'wood', lift: () => 0.12,
+    surface: 'wood', lift: () => 0.12, lmScale: 1.75, lmR: 3.3,
     lm: { theatre: [0.2, -6.4, 0], clock: [-6.2, -5.6, 0.25], manor: [6.0, -5.2, -0.25], gallery: [-6.0, 4.6, 0.3], fountain: [5.8, 4.8, 0] }
   },
   neon: {
@@ -218,7 +218,7 @@ const WORLD = {
     base: '#141a28', rim: 'concrete_dark', rim2: 'chrome', tile: '#1a2134', face: ['#f2f5fb', '#dfe5f1'], line: 'rgba(73,123,216,.25)', ink: '#121a2c', soft: '#5a6784', accent: '#497BD8',
     lot: '#262d3d', ground: 'asphalt', felt: '#141c33', trayRim: 'chrome', dice: { color: '#f2f5fb', pip: '#121a2c', accent: '#de3f8f' },
     cardTone: '#151d33', cardAccent: '#de83bc', cardPattern: 'rays',
-    surface: 'marble', lift: () => 0.1,
+    surface: 'marble', lift: () => 0.1, lmScale: 2.5, lmR: 4.4,
     lm: { tower: [0.4, -5.8, 0], alley: [-6.4, 4.4, 0.2], stage: [6.2, 4.6, -0.2], lab: [6.2, -5.4, 0], under: [-6.3, -5.6, 0], wheel: [0.2, 6.6, 0] }
   }
 };
@@ -285,13 +285,13 @@ function groundTex(kind, seed, W) {
       lotPad('rgba(70,52,58,.9)', 'rgba(200,170,110,.35)');
       x.strokeStyle = 'rgba(200,170,110,.5)'; x.lineWidth = 6; x.beginPath(); x.arc(Wd / 2, H / 2, 3.1 * k, 0, TAU); x.stroke();
     } else {
-      x.fillStyle = '#161b26'; x.fillRect(0, 0, Wd, H);
-      for (let i = 0; i < 2600; i++) { x.fillStyle = 'rgba(255,255,255,' + (r() * 0.05).toFixed(3) + ')'; x.fillRect(r() * Wd, r() * H, 2, 2); }
-      x.strokeStyle = 'rgba(210,220,255,.16)'; x.lineWidth = 3; x.setLineDash([26, 22]);
-      [0.25, 0.5, 0.75].forEach((f) => { x.beginPath(); x.moveTo(0, H * f); x.lineTo(Wd, H * f); x.stroke(); x.beginPath(); x.moveTo(Wd * f, 0); x.lineTo(Wd * f, H); x.stroke(); });
-      x.setLineDash([]);
-      lotPad('rgba(40,48,66,.95)', 'rgba(122,160,255,.35)');
-      x.strokeStyle = 'rgba(122,160,255,.45)'; x.lineWidth = 5; x.beginPath(); x.arc(Wd / 2, H / 2, 3.1 * k, 0, TAU); x.stroke();
+      x.fillStyle = '#454b58'; x.fillRect(0, 0, Wd, H);
+      for (let i = 0; i < 3200; i++) { const v = r(); x.fillStyle = v < 0.5 ? 'rgba(255,255,255,' + (v * 0.08).toFixed(3) + ')' : 'rgba(0,0,0,' + ((v - 0.5) * 0.12).toFixed(3) + ')'; x.fillRect(r() * Wd, r() * H, 2, 2); }
+      const blk = W.u ? 2.0 * k : 40;                                       // 街廓：每兩格一條淺色人行道
+      x.strokeStyle = 'rgba(205,212,226,.22)'; x.lineWidth = Math.max(2, blk * 0.16);
+      for (let v = (Wd / 2) % blk; v < Wd; v += blk) { x.beginPath(); x.moveTo(v, 0); x.lineTo(v, H); x.stroke(); x.beginPath(); x.moveTo(0, v); x.lineTo(Wd, v); x.stroke(); }
+      lotPad('rgba(58,64,80,.96)', 'rgba(122,160,255,.4)');
+      x.strokeStyle = 'rgba(122,160,255,.55)'; x.lineWidth = 5; x.beginPath(); x.arc(Wd / 2, H / 2, 3.1 * k, 0, TAU); x.stroke();
     }
   }, { repeat: false });
 }
@@ -592,12 +592,12 @@ function create(el, o) {
     const { w, cfg, C, BG } = W, parts = W.staticParts, f = C / 10;
     const Hh = W.h - 1.9, gr = new T.PlaneGeometry(Hh * 2 + 0.02, Hh * 2 + 0.02); gr.rotateX(-PI / 2);
     const ground = new T.Mesh(gr, new T.MeshStandardMaterial({ map: groundTex(cfg.ground, 11, W), roughness: 0.92 }));
-    ground.position.y = 0.012; ground.receiveShadow = true; BG.add(ground);
+    ground.position.y = 0.012; ground.receiveShadow = true; BG.add(ground); W.ground = ground;
     W.landmarks = [];
     (w.landmarks || []).forEach((L) => {
       const p = cfg.lm[L.k]; if (!p) return;
-      const ok = put(parts, 'LM_' + L.k, p[0] * f, p[1] * f, p[2], cfg.lmScale || 1.4);
-      W.landmarks.push({ k: L.k, name: L.name, d: L.d, x: p[0] * f, z: p[1] * f, ok });
+      const ls = cfg.lmScale || 1.4, ok = put(parts, 'LM_' + L.k, p[0] * f, p[1] * f, p[2], ls);
+      W.landmarks.push({ k: L.k, name: L.name, d: L.d, x: p[0] * f, z: p[1] * f, r: cfg.lmR || 2.1, ok });
     });
     const sc = SCENERY[W.wk]; if (sc) sc(W, parts);
     const geos = bake(parts);
@@ -760,6 +760,8 @@ function create(el, o) {
     settle(0);
     if (W.seats) W.seats.forEach((s) => { const p = S.players[s.pid]; s.on = p && S.turn === s.pid && !S.over; s.pm.opacity = p && p.out ? 0.35 : 1; s.pm.transparent = !!(p && p.out); });
     W.cur = S.turn;
+    if (wk === 'neon' && S.ws && S.ws.neon) { if (W.part !== S.ws.neon.part % 4) phaseAnim({ k: 'part', part: S.ws.neon.part }, S, true); }
+    else if (wk === 'rose' && S.ws && S.ws.rose && !!S.ws.rose.midnight !== (W.night === 1)) phaseAnim({ k: S.ws.rose.midnight ? 'midnight' : 'none' }, S, true);
     city(S);
   };
   function setOwn(i, pid) {
@@ -780,7 +782,7 @@ function create(el, o) {
     let lv = 0, own = 0; W.disp.lv.forEach((x, i) => { if (W.disp.own[i] >= 0) { own++; lv += x + 1; } });
     W.dev = clamp(lv / (W.lots.length * 2.2), 0, 1);
     const night = W.night || 0;
-    W.glowK = 1 + W.dev * 0.7 + night * 0.6;
+    W.glowK = (W.glowBase || 1) + W.dev * 0.7 + night * 0.6;
     W.mats.glow.color.setScalar(W.glowK);
     void own; void S;
   }
@@ -1050,20 +1052,32 @@ function create(el, o) {
     const st = { s: 0.04 * (k || 1), o: 0.9 };
     A.tween(st, { s: 0.22 * (k || 1), o: 0 }, sp(700), { ease: 'out', onUpdate: () => { h.scale.setScalar(st.s); h.material.opacity = st.o; } }).then(() => stage.remove(h));
   }
-  function phaseAnim(e, S) {
+  function phaseAnim(e, S, now) {
     if (!W) return;
-    const L = W.cfg.light, B = 0.9;
+    const L = W.cfg.light, ms = now ? 0 : sp(1400);
+    const num = (o, k, v) => { if (ms) A.tween(o, { [k]: v }, ms); else o[k] = v; };
+    const colr = (c, v) => { if (!c) return; if (ms) A.tween(c, v, ms); else c.set(v); };
+    if (e.k === 'part' && W.wk === 'neon') {
+      const pt = ((e.part != null ? e.part : (S.ws.neon ? S.ws.neon.part : 0)) % 4 + 4) % 4, k = NEON_SKY[pt];
+      W.part = pt; W.night = 0; W.glowBase = k.glow;
+      if (W.ground) colr(W.ground.material.color, k.ground);
+      colr(stage.scene.background, k.bg); colr(stage.scene.fog && stage.scene.fog.color, k.fog);
+      colr(W.key.color, k.key[0]); colr(W.fill.color, k.fill[0]); colr(W.fill.groundColor, k.fill[1]);
+      num(W.key, 'intensity', k.key[1]); num(W.fill, 'intensity', k.fill[2]); num(W.lamp, 'intensity', k.lamp);
+      city(S); return;
+    }
     let night = 0;
     if (e.k === 'midnight') night = 1;
     else if (e.k === 'part') night = [0, 0.45, 1, 0.3][e.part != null ? e.part : (S.ws.neon ? S.ws.neon.part : 0)] || 0;
     else if (e.k === 'glow') night = 0.6;
     else if (e.k === 'tide') night = e.high ? 0.25 : 0;
     W.night = night;
-    A.tween(W.key, { intensity: L.key[1] * (1 - night * 0.6) }, sp(1200));
-    A.tween(W.fill, { intensity: L.fill[2] * (1 - night * 0.45) * B / 0.9 }, sp(1200));
-    A.tween(W.lamp, { intensity: L.lamp[1] * (1 + night * 1.2) }, sp(1200));
+    num(W.key, 'intensity', L.key[1] * (1 - night * 0.6));
+    num(W.fill, 'intensity', L.fill[2] * (1 - night * 0.45));
+    num(W.lamp, 'intensity', L.lamp[1] * (1 + night * 1.2));
     city(S);
   }
+  api.phase = (e, S) => phaseAnim(e, S || {}, true);
   async function finale(e, S) {
     if (W.seats) W.seats.forEach((s) => { s.on = s.pid === e.winner; });
     ringAt(-1);
@@ -1086,10 +1100,10 @@ function create(el, o) {
 
 /* ───────────── 各世界的佈景（靜態裝飾合併進城市）與動畫 ───────────── */
 function scatter(W, parts, list, seed, avoid) {
-  const r = U.rng(seed), C = W.C - 0.6;
+  const r = U.rng(seed), C = W.C - 0.6, mid = Math.max(3.3, 0.15 / W.u + 0.6);     // 中間留給骰盤
   const free = (x, z, rad) => {
-    if (Math.hypot(x, z) < 3.3 + rad) return false;
-    for (const L of W.landmarks) if (Math.hypot(x - L.x, z - L.z) < 2.1 + rad) return false;
+    if (Math.hypot(x, z) < mid + rad) return false;
+    for (const L of W.landmarks) if (Math.hypot(x - L.x, z - L.z) < L.r + rad) return false;
     for (const a of avoid || []) if (a(x, z, rad)) return false;
     return true;
   };
@@ -1122,15 +1136,74 @@ const SCENERY = {
     const nearLoop = (x, z, rad) => { const ax = Math.abs(x), az = Math.abs(z); return Math.abs(Math.max(ax, az) - L) < 0.6 + rad; };
     scatter(W, parts, [['CORAL', 12, 0.8, 1.5], ['FAN', 9, 0.7, 1.3], ['KELP', 16, 0.8, 1.6], ['ROCK', 9, 0.6, 1.3], ['CRYSTALS', 9, 0.8, 1.5]], 21, [nearLoop]);
   },
-  rose(W, parts) { scatter(W, parts, [['HEDGE', 10, 0.8, 1.2], ['ROSEBUSH', 16, 0.7, 1.3], ['LAMP', 10, 0.9, 1.1], ['BENCH', 6, 0.9, 1]], 33); },
+  rose(W, parts) {
+    const L = W.C - 1.1;
+    W.loop = loopPath(W, L, 2.4, 0.02);
+    const road = new T.TubeGeometry(W.loop, 220, 0.46, 4, true); road.scale(1, 0.05, 1);
+    parts.push({ g: road, mat: 'blackStone_trim' });
+    [-0.5, 0.5].forEach((d) => parts.push({ g: new T.TubeGeometry(offsetLoop(W.loop, d, 0.02), 220, 0.03, 4, true), mat: 'brass' }));
+    W.lamps = [];
+    const p = new T.Vector3(), tg = new T.Vector3(), inLm = (x, z, pad) => W.landmarks.some((Lm) => Math.hypot(x - Lm.x, z - Lm.z) < Lm.r + (pad || 0));
+    for (let i = 0, n = 24; i < n; i++) {                                  // 路外側（d<0）的路燈
+      const u = (i + 0.5) / n; W.loop.getPointAt(u, p); W.loop.getTangentAt(u, tg);
+      const x = p.x + tg.z * 0.78, z = p.z - tg.x * 0.78, s = 1.1;
+      if (putK(W, parts, 'LAMP', x, z, 0, s)) W.lamps.push(new T.Vector3(x, 0.83 * s, z));
+    }
+    for (let i = 0, n = 64; i < n; i++) {                                  // 路內側（d>0）的樹籬，每八段留一個缺口放長椅
+      const u = (i + 0.5) / n; W.loop.getPointAt(u, p); W.loop.getTangentAt(u, tg);
+      const x = p.x - tg.z * 0.95, z = p.z + tg.x * 0.95, yaw = Math.atan2(-tg.z, tg.x);
+      if (inLm(x, z, -0.4)) continue;
+      if (i % 8 === 4) putK(W, parts, 'BENCH', x - tg.z * 0.05, z + tg.x * 0.05, Math.atan2(tg.z, -tg.x), 1.05);
+      else putK(W, parts, 'HEDGE', x, z, yaw, 1.15);
+    }
+    const nearLoop = (x, z, rad) => Math.abs(Math.max(Math.abs(x), Math.abs(z)) - L) < 1.4 + rad;
+    scatter(W, parts, [['ROSEBUSH', 30, 0.8, 1.5]], 33, [nearLoop]);
+  },
   neon(W, parts) {
-    const L = W.C - 1.0;
-    W.loop = loopPath(W, L, 2.6, 0.02);
-    const road = new T.TubeGeometry(W.loop, 200, 0.5, 4, true); road.scale(1, 0.06, 1);
+    const L = W.C - 1.2;
+    W.loop = loopPath(W, L, 2.8, 0.02);
+    const road = new T.TubeGeometry(W.loop, 260, 0.62, 4, true); road.scale(1, 0.05, 1);
     parts.push({ g: road, mat: 'concrete_dark' });
-    scatter(W, parts, [['TOWER_S', 14, 0.8, 1.3], ['TREE', 12, 0.8, 1.2], ['SIGN', 8, 0.9, 1.1]], 45, [(x, z, rad) => Math.abs(Math.max(Math.abs(x), Math.abs(z)) - L) < 0.9 + rad]);
+    [-0.6, 0.6].forEach((d) => parts.push({ g: new T.TubeGeometry(offsetLoop(W.loop, d, 0.02), 260, 0.035, 4, true), mat: d < 0 ? 'emissive_blue' : 'emissive_pink' }));
+    parts.push({ g: new T.TubeGeometry(offsetLoop(W.loop, 0, 0.02), 260, 0.018, 3, true), mat: 'emissive_white' });
+    const r = U.rng(45), lim = L - 1.5, step = 2.0, mid = Math.max(3.3, 0.15 / W.u + 0.9), low = W3D.Q.tier === 'low';
+    for (let gx = -Math.floor(lim / step) * step; gx <= lim; gx += step) for (let gz = -Math.floor(lim / step) * step; gz <= lim; gz += step) {
+      const x = gx + 1.0 + (r() - 0.5) * 0.25, z = gz + 1.0 + (r() - 0.5) * 0.25, k = r();
+      if (Math.max(Math.abs(x), Math.abs(z)) > lim || Math.hypot(x, z) < mid + 0.9) continue;
+      if (W.landmarks.some((Lm) => Math.hypot(x - Lm.x, z - Lm.z) < Lm.r + 0.5)) continue;
+      if (k < 0.16 || (low && k < 0.5)) continue;                                                  // 小廣場
+      if (k < 0.28) { putK(W, parts, 'TREE', x, z, r() * TAU, 1.0 + r() * 0.4); continue; }
+      const core = 1 - Math.min(1, Math.hypot(x, z) / (lim * 1.1));                                // 越靠中央越高
+      putK(W, parts, 'TOWER_S', x, z, r() < 0.5 ? 0 : PI / 2, 0.8 + r() * 0.45 + core * 0.9);
+    }
+    const p = new T.Vector3(), tg = new T.Vector3();
+    for (let i = 0, n = 56; i < n; i++) {
+      const u = (i + 0.5) / n; W.loop.getPointAt(u, p); W.loop.getTangentAt(u, tg);
+      const x = p.x - tg.z * 1.0, z = p.z + tg.x * 1.0;
+      if (W.landmarks.some((Lm) => Math.hypot(x - Lm.x, z - Lm.z) < Lm.r)) continue;
+      if (i % 7 === 3) putK(W, parts, 'SIGN', x, z, Math.atan2(-tg.z, tg.x), 1.1); else if (i % 2) putK(W, parts, 'TREE', x, z, i, 0.9);
+    }
   }
 };
+function putK(W, parts, name, x, z, yaw, s) {
+  const src = W.K[name]; if (!src) return false;
+  const m = new T.Matrix4().compose(new T.Vector3(x, 0, z), new T.Quaternion().setFromAxisAngle(UPV, yaw || 0), new T.Vector3(s, s, s));
+  src.forEach((p) => parts.push({ g: p.g, mat: p.mat, m }));
+  return true;
+}
+/** 環路往外（正）或往內（負）平移 d 的平行線 */
+function offsetLoop(loop, d, y) {
+  const pts = [], p = new T.Vector3(), tg = new T.Vector3();
+  for (let i = 0; i < 160; i++) { loop.getPointAt(i / 160, p); loop.getTangentAt(i / 160, tg); pts.push(new T.Vector3(p.x - tg.z * d, y, p.z + tg.x * d)); }
+  return new T.CatmullRomCurve3(pts, true, 'centripetal');
+}
+function glowSprite() {
+  return W3D.assets.canvasTex('ty-glow', 64, 64, (x, w, h) => {
+    const g = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.18, 'rgba(255,255,255,.75)'); g.addColorStop(0.5, 'rgba(255,255,255,.16)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+  }, { repeat: false });
+}
 const ANIM = {
   ocean(W) {
     const S = W.BG, out = [];
@@ -1161,9 +1234,66 @@ const ANIM = {
       if (W.fish) { const nf = Math.round(8 + dev * 10); W.fish.begin(); F.forEach((f, i) => { if (i >= nf) return; const a = f.a + t * f.sp * (f.g % 2 ? -1 : 1), dir = f.g % 2 ? -1 : 1; v.set(Math.cos(a) * (f.rad + f.o), f.y + Math.sin(t + i) * 0.12, Math.sin(a) * (f.rad + f.o)); q.setFromAxisAngle(UPV, -a - dir * PI / 2 + PI); m.compose(v, q, s.set(1.3, 1.3, 1.3)); W.fish.push(m, WH); }); W.fish.end(); }
     };
   },
-  rose() { return null; },
-  neon() { return null; }
+  rose(W) {
+    const S = W.BG, WH = new T.Color('#ffffff');
+    if (W.K.CARRIAGE && W.loop) W.carr = instSet(bake(W.K.CARRIAGE), W.mats, 3, S);
+    const flies = W3D.fx.dust(80, [W.S * 0.78, W.S * 0.2, W.S * 0.78], { color: '#ffcf8a', size: 0.005, opacity: 0.65, speed: 0.3 }); flies.position.y = W.S * 0.1; S.add(flies);
+    let halo = null;
+    if (W.lamps && W.lamps.length) {
+      const n = W.lamps.length, pos = new Float32Array(n * 3), g = new T.BufferGeometry();
+      W.lamps.forEach((p, i) => { pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z; });
+      g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(n * 3), 3));
+      halo = new T.Points(g, new T.PointsMaterial({ size: W.u * 2.4, map: glowSprite(), vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+      halo.renderOrder = 3; halo.frustumCulled = false; S.add(halo);
+    }
+    const base = new T.Color('#ffb25c'), m = new T.Matrix4(), q = new T.Quaternion(), v = new T.Vector3(), s = new T.Vector3(1, 1, 1), p = new T.Vector3(), tg = new T.Vector3();
+    const CA = [{ u: 0.08, sp: 0.0105 }, { u: 0.52, sp: 0.009 }, { u: 0.79, sp: 0.0098 }];
+    return (dt, t) => {
+      const dev = W.dev || 0, night = W.night || 0;
+      if (W.carr) {
+        W.carr.begin();
+        CA.forEach((c, i) => {
+          if (i > 1 + (dev > 0.35 ? 1 : 0)) return;
+          c.u = (c.u + dt * c.sp) % 1; W.loop.getPointAt(c.u, p); W.loop.getTangentAt(c.u, tg);
+          v.set(p.x - tg.z * 0.2, 0.02 + Math.abs(Math.sin(t * 8 + i * 2)) * 0.008, p.z + tg.x * 0.2);
+          q.setFromAxisAngle(UPV, Math.atan2(-tg.z, tg.x)); m.compose(v, q, s); W.carr.push(m, WH);
+        });
+        W.carr.end();
+      }
+      if (halo) {
+        const c = halo.geometry.attributes.color, k = 0.5 + night * 0.4;
+        for (let i = 0; i < c.count; i++) { const f = k * (0.84 + 0.1 * Math.sin(t * 6.3 + i * 1.7) + 0.06 * Math.sin(t * 13.1 + i * 2.9)); c.setXYZ(i, base.r * f, base.g * f, base.b * f); }
+        c.needsUpdate = true;
+      }
+    };
+  },
+  neon(W) {
+    if (!W.K.CAR || !W.loop) return null;
+    const S = W.BG, N = 16, cars = instSet(bake(W.K.CAR), W.mats, N, S), r = U.rng(9);
+    const PALC = ['#f2f4f8', '#e8404f', '#f3c14b', '#46c8e8', '#9b7bff', '#2c3446', '#ff7ab8', '#4fd1a6'].map((c) => new T.Color(c));
+    const C = Array.from({ length: N }, (x, i) => ({ u: (i / N + r() * 0.03) % 1, lane: i % 2 ? 1 : -1, sp: 0.006 + r() * 0.004, c: PALC[i % PALC.length] }));
+    const m = new T.Matrix4(), q = new T.Quaternion(), v = new T.Vector3(), s = new T.Vector3(1.15, 1.15, 1.15), p = new T.Vector3(), tg = new T.Vector3();
+    return (dt) => {
+      const dev = W.dev || 0, n = Math.round(8 + dev * 8);
+      cars.begin();
+      C.forEach((c, i) => {
+        if (i >= n) return;
+        c.u = (c.u + dt * c.sp * c.lane * (0.9 + dev * 0.5) + 1) % 1;
+        W.loop.getPointAt(c.u, p); W.loop.getTangentAt(c.u, tg);
+        v.set(p.x - tg.z * 0.28 * c.lane, 0.025, p.z + tg.x * 0.28 * c.lane);
+        q.setFromAxisAngle(UPV, Math.atan2(-tg.z * c.lane, tg.x * c.lane)); m.compose(v, q, s); cars.push(m, c.c);
+      });
+      cars.end();
+    };
+  }
 };
+/* 新霓市的一天：白天、黃昏、夜晚、清晨（背景、霧、主光、補光、頂燈、霓虹亮度） */
+const NEON_SKY = [
+  { bg: '#93abc9', fog: '#a3b8d2', key: ['#fff3e2', 2.0], fill: ['#dbe8ff', '#4a5260', 1.0], lamp: 1.5, glow: 0.72, ground: '#ffffff' },
+  { bg: '#3a2a47', fog: '#4a3454', key: ['#ffb07e', 1.15], fill: ['#d0a8d8', '#1c1420', 0.62], lamp: 7, glow: 1.15, ground: '#9a8c98' },
+  { bg: '#070a14', fog: '#0a0f1e', key: ['#b9c6ff', 0.55], fill: ['#7f9ff0', '#0b0f1c', 0.36], lamp: 2.2, glow: 1.7, ground: '#5a6070' },
+  { bg: '#2e3a57', fog: '#3a4766', key: ['#ffd9b8', 1.05], fill: ['#b9c8ef', '#151a26', 0.6], lamp: 5, glow: 1.0, ground: '#a9b0c0' }
+];
 
 const Tycoon3D = { create, WORLD, tileXf, version: '1.0.0' };
 if (typeof window !== 'undefined') window.Tycoon3D = Tycoon3D;

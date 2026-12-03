@@ -348,9 +348,692 @@ def ocean_lm():
     return objs, {'max_tris': 2600, 'closed': False, 'layout': (3, 3.8, 3.8)}
 
 
+
+# ═════════════════════════ 薔薇夜宴 ═════════════════════════
+# 維多利亞哥德式小鎮：奶油色灰泥牆、黑石板屋頂、酒紅與黃銅點綴、暖黃燈窗。正面朝 -Y（網頁端朝街道）。
+def gable(name, w, d, h, z, mat, ridge='Y'):
+    """人字屋頂（三角柱）：ridge='Y'＝屋脊前後走向（三角形山牆朝正面），'X'＝屋脊左右走向。"""
+    if ridge == 'Y':
+        return B.extrude_outline(name, [(-w / 2, z), (w / 2, z), (0, z + h)], d, mat)
+    o = B.extrude_outline(name, [(-d / 2, z), (d / 2, z), (0, z + h)], w, mat)
+    return place(o, rot=(0, 0, 90))
+
+
+def hip(name, w, d, h, z, mat, x=0.0, y=0.0):
+    """四坡屋頂：矩形收成一條屋脊。"""
+    rl = max(0.002, w - d)
+    return B.loft(name, [B.rect_section(x, y, z, w, d), B.rect_section(x, y, z + h, rl, 0.002)], mat)
+
+
+def mansard(name, w, d, h, z, mat, k=0.72, x=0.0, y=0.0):
+    """馬薩式屋頂：陡坡收到較小的平頂。"""
+    return B.loft(name, [B.rect_section(x, y, z, w, d), B.rect_section(x, y, z + h, w * k, d * k)], mat)
+
+
+def spire(name, r, h, z, mat, sides=4, x=0.0, y=0.0):
+    """尖塔頂：四角錐（面對齊 X/Y）或 n 角錐。"""
+    o = lathe(name, [(0, z), (r * (math.sqrt(2) if sides == 4 else 1), z), (0, z + h)], sides, mat)
+    if sides == 4:
+        place(o, rot=(0, 0, 45))
+    return place(o, (x, y, 0))
+
+
+def facade_box(name, x, y, z, w, h, mat, t=0.03):
+    """貼在正面（-Y）的一片：窗、門、招牌。y＝牆面的 y。"""
+    return B.box(name, (w, t, h), (x, y - t / 2 + 0.004, z + h / 2), mat)
+
+
+def arch_win(name, x, y, z, w, h, mat='emissive_window', t=0.03):
+    """哥德尖拱窗（貼在 -Y 牆面）。"""
+    o = B.extrude_outline(name, B.arch_outline(w, max(0.0, h - w * 0.866), n=4, base=z, cx=x), t, mat)
+    return place(o, (0, y - t / 2 + 0.004, 0))
+
+
+def pennant(name, x, y, z, s=1.0, mat='lacquer_owner'):
+    """燕尾小旗（XZ 平面、朝 -Y）。"""
+    pts = [(0, 0), (0.12 * s, 0.015 * s), (0.095 * s, 0.04 * s), (0.12 * s, 0.065 * s), (0, 0.075 * s)]
+    return place(B.extrude_outline(name, pts, 0.008, mat), (x, y, z))
+
+
+def rose_b1():                     # 小屋：黑石基座、奶油色牆、人字黑瓦屋頂、煙囪、暖窗、擁有者顏色的門
+    o = [bbox_box('pl', 0.7, 0.64, 0.05, 0, 'blackStone', 0.012),
+         bbox_box('w', 0.58, 0.5, 0.34, 0.05, 'plaster_sand'),
+         gable('r', 0.7, 0.62, 0.3, 0.38, 'ceramic_black'),
+         B.extrude_outline('gw', [(-0.29, 0.39), (0.29, 0.39), (0, 0.66)], 0.48, 'plaster_sand'),
+         bbox_box('ch', 0.09, 0.09, 0.3, 0.5, 'blackStone_trim', x=0.17, y=0.08),
+         facade_box('dr', 0, -0.25, 0.05, 0.12, 0.2, 'lacquer_owner'),
+         facade_box('w1', -0.18, -0.25, 0.17, 0.1, 0.11, 'emissive_window'),
+         facade_box('w2', 0.18, -0.25, 0.17, 0.1, 0.11, 'emissive_window'),
+         place(B.cylinder('gw2', 0.045, 0.02, (0, 0, 0), seg=10, material='emissive_window'), (0, -0.245, 0.5), (90, 0, 0)),
+         bbox_box('st', 0.2, 0.08, 0.025, 0.05, 'blackStone_trim', y=-0.29)]
+    for k, sx in enumerate((-1, 1)):
+        o.append(B.uvsphere('bu%d' % k, 0.06, (sx * 0.27, -0.3, 0.08), seg=7, rings=4, material='plastic_leaf'))
+        o.append(B.uvsphere('ro%d' % k, 0.022, (sx * 0.27, -0.34, 0.13), seg=5, rings=3, material='ceramic_rose'))
+    return kit(o, 'B1')
+
+
+def rose_b2():                     # 洋房：兩層玫瑰灰泥、腰線、凸窗、馬薩式黑屋頂＋老虎窗、黃銅尖飾
+    o = [bbox_box('pl', 0.78, 0.7, 0.05, 0, 'blackStone', 0.012),
+         bbox_box('w', 0.64, 0.54, 0.6, 0.05, 'plaster_rose'),
+         bbox_box('cor', 0.68, 0.58, 0.03, 0.36, 'lacquer_cream'),
+         bbox_box('eav', 0.7, 0.6, 0.03, 0.65, 'lacquer_cream'),
+         mansard('rf', 0.68, 0.58, 0.22, 0.68, 'ceramic_black', 0.7),
+         bbox_box('rt', 0.48, 0.41, 0.02, 0.9, 'blackStone_trim'),
+         bbox_box('bay', 0.24, 0.1, 0.5, 0.05, 'lacquer_cream', y=-0.31),
+         facade_box('bw1', 0, -0.36, 0.13, 0.16, 0.16, 'emissive_window'),
+         facade_box('bw2', 0, -0.36, 0.4, 0.16, 0.16, 'emissive_window'),
+         bbox_box('bcap', 0.27, 0.13, 0.03, 0.55, 'lacquer_wine', y=-0.31),
+         facade_box('dr', -0.21, -0.27, 0.05, 0.11, 0.2, 'lacquer_owner'),
+         facade_box('w1', 0.21, -0.27, 0.12, 0.1, 0.16, 'emissive_window'),
+         facade_box('w2', -0.21, -0.27, 0.42, 0.1, 0.16, 'emissive_window'),
+         facade_box('w3', 0.21, -0.27, 0.42, 0.1, 0.16, 'emissive_window'),
+         bbox_box('ch', 0.08, 0.08, 0.26, 0.76, 'blackStone_trim', x=0.22, y=0.14)]
+    for k, sx in enumerate((-1, 1)):
+        o.append(bbox_box('dm%d' % k, 0.1, 0.12, 0.1, 0.72, 'lacquer_cream', x=sx * 0.18, y=-0.24))
+        o.append(place(gable('dmr%d' % k, 0.13, 0.14, 0.07, 0.82, 'ceramic_black'), (sx * 0.18, -0.24, 0)))
+        o.append(facade_box('dmw%d' % k, sx * 0.18, -0.3, 0.73, 0.06, 0.07, 'emissive_window'))
+        o.append(B.cylinder('fi%d' % k, 0.012, 0.08, (sx * 0.22, 0, 0.91), seg=6, material='brass', r2=0.002))
+    return kit(o, 'B2')
+
+
+def rose_b3():                     # 宅邸：酒紅主樓＋中央鐘樓（尖頂、擁有者旗）、四坡頂、尖拱窗、台階
+    o = [bbox_box('pl', 0.9, 0.78, 0.06, 0, 'blackStone', 0.015),
+         bbox_box('wl', 0.84, 0.5, 0.46, 0.06, 'lacquer_wine'),
+         bbox_box('cr', 0.88, 0.54, 0.03, 0.52, 'lacquer_cream'),
+         hip('rl', 0.88, 0.54, 0.2, 0.55, 'ceramic_black'),
+         bbox_box('tw', 0.24, 0.24, 0.86, 0.06, 'lacquer_cream', y=-0.2),
+         bbox_box('twc', 0.27, 0.27, 0.03, 0.9, 'blackStone_trim', y=-0.2),
+         spire('tsp', 0.135, 0.36, 0.93, 'ceramic_black', y=-0.2),
+         B.cylinder('fin', 0.01, 0.16, (0, -0.2, 1.27), seg=6, material='brass', r2=0.003),
+         pennant('flag', 0.01, -0.2, 1.33),
+         place(B.cylinder('clk', 0.06, 0.012, (0, 0, 0), seg=14, material='pearl_white'), (0, -0.322, 0.74), (90, 0, 0)),
+         place(torus('clr', 0.066, 0.008, 0, seg=14, rseg=4, mat='brass'), (0, -0.33, 0.74), (90, 0, 0)),
+         arch_win('dr', 0, -0.32, 0.06, 0.12, 0.22, 'emissive_warm'),
+         bbox_box('stp', 0.3, 0.1, 0.03, 0.03, 'blackStone_trim', y=-0.36),
+         arch_win('tw1', 0, -0.32, 0.42, 0.08, 0.16)]
+    for k, sx in enumerate((-1, 1)):
+        for j, z in enumerate((0.12, 0.32)):
+            o.append(arch_win('w%d%d' % (k, j), sx * 0.24, -0.25, z, 0.08, 0.15))
+            o.append(arch_win('v%d%d' % (k, j), sx * 0.37, -0.25, z, 0.06, 0.15))
+    return kit(o, 'B3')
+
+
+def rose_b4():                     # 莊園：石砌台地、奶油色主樓＋馬薩頂、兩座圓塔（酒紅尖頂、擁有者旗）、玻璃溫室、玫瑰樹籬
+    o = [bbox_box('pl', 0.94, 1.0, 0.06, 0, 'blackStone', 0.015),
+         bbox_box('wl', 0.7, 0.46, 0.56, 0.06, 'plaster_sand', y=0.12),
+         bbox_box('cr', 0.74, 0.5, 0.03, 0.6, 'lacquer_wine', y=0.12),
+         mansard('rf', 0.72, 0.48, 0.2, 0.63, 'ceramic_black', 0.68, y=0.12),
+         bbox_box('rt', 0.49, 0.33, 0.02, 0.83, 'blackStone_trim', y=0.12),
+         facade_box('dr', 0, -0.11, 0.06, 0.14, 0.22, 'lacquer_owner'),
+         lathe('gh', [(0.0, 0.06), (0.17, 0.06), (0.17, 0.12), (0.15, 0.2), (0.1, 0.26), (0, 0.29)], 12, 'clearGlass'),
+         torus('ghr', 0.17, 0.008, 0.12, seg=12, rseg=4, mat='brass'),
+         B.uvsphere('ghp', 0.06, (0, 0, 0.1), seg=7, rings=4, material='plastic_leaf')]
+    for p in o[-3:]:
+        place(p, (0.0, -0.33, 0))
+    for k, sx in enumerate((-1, 1)):
+        x = sx * 0.36
+        o.append(B.cylinder('tw%d' % k, 0.12, 0.78, (x, -0.1, 0.06), seg=12, material='plaster_sand'))
+        o.append(B.cylinder('tb%d' % k, 0.135, 0.03, (x, -0.1, 0.84), seg=12, material='lacquer_cream'))
+        o.append(place(lathe('ts%d' % k, [(0, 0.87), (0.14, 0.87), (0.06, 1.05), (0, 1.22)], 12, 'lacquer_wine'), (x, -0.1, 0)))
+        o.append(B.cylinder('tf%d' % k, 0.008, 0.12, (x, -0.1, 1.2), seg=5, material='brass'))
+        o.append(pennant('fl%d' % k, x, -0.1, 1.25, 0.9))
+        for j, z in enumerate((0.2, 0.48)):
+            o.append(arch_win('tw%d%d' % (k, j), x, -0.215, z, 0.06, 0.13))
+        for j, z in enumerate((0.16, 0.4)):
+            o.append(facade_box('w%d%d' % (k, j), sx * 0.15, -0.11, z, 0.09, 0.14, 'emissive_window'))
+        o.append(bbox_box('hg%d' % k, 0.3, 0.07, 0.07, 0.06, 'plastic_leaf', 0.02, x=sx * 0.27, y=-0.44))
+        for j in range(3):
+            o.append(B.uvsphere('rs%d%d' % (k, j), 0.022, (sx * (0.16 + j * 0.1), -0.45, 0.14), seg=5, rings=3, material='ceramic_rose'))
+    return kit(o, 'B4')
+
+
+def rose_b5():                     # 藝術地標：黑石哥德教堂——雙塔尖頂、擁有者顏色的玫瑰窗、金色尖飾、飛扶壁
+    o = [bbox_box('st1', 0.96, 1.06, 0.05, 0, 'marble', 0.01),
+         bbox_box('st2', 0.86, 0.96, 0.05, 0.05, 'marble', 0.01),
+         bbox_box('nv', 0.46, 0.78, 0.74, 0.1, 'blackStone_trim', y=0.06),
+         gable('nr', 0.5, 0.8, 0.3, 0.84, 'ceramic_black'),
+         bbox_box('fc', 0.5, 0.06, 0.9, 0.1, 'blackStone', y=-0.36),
+         place(B.extrude_outline('fg', [(-0.25, 1.0), (0.25, 1.0), (0, 1.26)], 0.06, 'blackStone'), (0, -0.36, 0)),
+         place(B.cylinder('rw', 0.11, 0.02, (0, 0, 0), seg=16, material='emissive_owner'), (0, -0.39, 0.74), (90, 0, 0)),
+         place(torus('rwr', 0.11, 0.012, 0, seg=16, rseg=4, mat='gold'), (0, -0.405, 0.74), (90, 0, 0)),
+         arch_win('dr', 0, -0.39, 0.1, 0.16, 0.34, 'emissive_candle'),
+         B.cylinder('cf', 0.01, 0.12, (0, -0.36, 1.25), seg=5, material='gold')]
+    for k, sx in enumerate((-1, 1)):
+        x = sx * 0.3
+        o.append(bbox_box('t%d' % k, 0.2, 0.2, 1.18, 0.1, 'blackStone', x=x, y=-0.3))
+        o.append(bbox_box('tc%d' % k, 0.23, 0.23, 0.03, 1.28, 'gold', x=x, y=-0.3))
+        o.append(spire('sp%d' % k, 0.11, 0.62, 1.31, 'blackStone_trim', x=x, y=-0.3))
+        o.append(B.cylinder('sf%d' % k, 0.012, 0.14, (x, -0.3, 1.9), seg=6, material='gold', r2=0.002))
+        for j, z in enumerate((0.2, 0.62, 1.0)):
+            o.append(arch_win('tw%d%d' % (k, j), x, -0.4, z, 0.07, 0.17, 'emissive_window' if j < 2 else 'emissive_candle'))
+        for j in range(3):
+            y = -0.1 + j * 0.26
+            fb = B.extrude_outline('fb%d%d' % (k, j), [(0, 0), (0.12, 0), (0.12, 0.08), (0, 0.62)], 0.05, 'blackStone')
+            if sx < 0:
+                place(fb, rot=(0, 0, 180))
+            o.append(place(fb, (sx * 0.23, y, 0.1)))
+            nw = arch_win('nw%d%d' % (k, j), 0, 0, 0.3, 0.07, 0.22, 'emissive_owner')
+            place(nw, rot=(0, 0, 90 * sx))
+            o.append(place(nw, (sx * 0.235, y + 0.13, 0)))
+    return kit(o, 'B5')
+
+
+def rose_pawn():                   # 棋子：黑漆皇后棋——黃銅底環、擁有者顏色的絲絨裙帶、珍珠頸、金冠＋發光寶石
+    prof = [(0, 0), (0.3, 0), (0.31, 0.035), (0.29, 0.07), (0.22, 0.1), (0.2, 0.13), (0.15, 0.2), (0.12, 0.3), (0.1, 0.44), (0.09, 0.52), (0.13, 0.56), (0.14, 0.6), (0.1, 0.63), (0, 0.63)]
+    mats = ['brass', 'brass', 'brass', 'lacquer_black', 'lacquer_owner', 'lacquer_owner', 'lacquer_black', 'lacquer_black', 'lacquer_black', 'pearl_white', 'pearl_white', 'pearl_white', 'pearl_white']
+    body = lathe('body', prof, 24, None, mats=mats)
+    head = B.uvsphere('head', 0.1, (0, 0, 0.7), seg=14, rings=8, material='lacquer_black')
+    crown = lathe('crown', [(0.07, 0.76), (0.11, 0.78), (0.12, 0.86), (0.09, 0.84), (0.07, 0.8)], 15, 'gold',
+                  radial=lambda i, t, r, z: r * (1 + (0.3 * max(0.0, math.cos(t * 5)) ** 2 if z > 0.83 else 0)))
+    gem = B.uvsphere('gem', 0.045, (0, 0, 0.87), seg=8, rings=5, material='emissive_owner')
+    return kit([body, head, crown, gem], 'PAWN')
+
+
+def rose_decor():
+    out = [kit([bbox_box('h', 0.62, 0.22, 0.26, 0, 'plastic_leaf', 0.05, seg=2)], 'HEDGE')]
+    bush = [B.uvsphere('b0', 0.17, (0, 0, 0.14), seg=8, rings=5, material='plastic_leaf'),
+            B.uvsphere('b1', 0.12, (0.13, 0.05, 0.1), seg=7, rings=4, material='plastic_leaf'),
+            B.uvsphere('b2', 0.11, (-0.12, -0.04, 0.09), seg=7, rings=4, material='plastic_leaf')]
+    for k, (x, y, z) in enumerate([(0.05, -0.15, 0.22), (-0.09, -0.1, 0.19), (0.16, -0.06, 0.18), (-0.02, 0.06, 0.3), (0.1, 0.1, 0.22), (-0.15, 0.06, 0.16)]):
+        bush.append(B.uvsphere('r%d' % k, 0.038, (x, y, z), seg=6, rings=4, material='ceramic_rose'))
+    out.append(kit(bush, 'ROSEBUSH'))
+    lamp = [B.cylinder('lb', 0.05, 0.05, (0, 0, 0), seg=8, material='iron'),
+            B.cylinder('lp', 0.018, 0.72, (0, 0, 0.05), seg=6, material='iron'),
+            bbox_box('lg', 0.08, 0.08, 0.11, 0.77, 'emissive_candle'),
+            spire('lc', 0.06, 0.07, 0.88, 'iron'),
+            B.cylinder('lf', 0.006, 0.05, (0, 0, 0.95), seg=4, material='brass')]
+    out.append(kit(lamp, 'LAMP'))
+    bench = [bbox_box('s', 0.5, 0.16, 0.025, 0.16, 'walnut'), bbox_box('bk', 0.5, 0.025, 0.14, 0.22, 'walnut', y=0.07)]
+    for sx in (-1, 1):
+        bench.append(bbox_box('l%d' % (sx + 1), 0.025, 0.16, 0.16, 0, 'iron', x=sx * 0.22))
+        bench.append(bbox_box('a%d' % (sx + 1), 0.025, 0.14, 0.03, 0.24, 'iron', x=sx * 0.24))
+    out.append(kit(bench, 'BENCH'))
+    # 童話馬車（沒有馬）：酒紅車廂、金色腰環、四個鐵輪、車燈；沿 X 軸前進
+    body = lathe('cb', [(0, 0.12), (0.13, 0.13), (0.18, 0.2), (0.19, 0.3), (0.16, 0.39), (0.08, 0.44), (0, 0.45)], 12, 'lacquer_wine',
+                 radial=lambda i, t, r, z: r * (1 + 0.08 * abs(math.cos(t * 3))))
+    band = torus('cr', 0.185, 0.012, 0.3, seg=12, rseg=4, mat='gold')
+    for p in (body, band):
+        place(p, scale=(1.35, 1, 1))
+    car = [body, band, B.cylinder('cw', 0.012, 0.06, (0, 0, 0.45), seg=6, material='gold'),
+           bbox_box('cs', 0.5, 0.2, 0.03, 0.1, 'darkWood'),
+           facade_box('cwn', 0, -0.17, 0.24, 0.12, 0.1, 'emissive_window'),
+           bbox_box('lt', 0.04, 0.04, 0.05, 0.16, 'emissive_candle', x=0.27)]
+    for k, (x, y) in enumerate([(-0.18, -0.13), (0.18, -0.13), (-0.18, 0.13), (0.18, 0.13)]):
+        w = place(torus('w%d' % k, 0.085, 0.014, 0, seg=12, rseg=4, mat='iron'), rot=(90, 0, 0))
+        car.append(place(w, (x, y, 0.095)))
+    out.append(kit(car, 'CARRIAGE'))
+    return out
+
+
+def rose_kit():
+    objs = [rose_b1(), rose_b2(), rose_b3(), rose_b4(), rose_b5(), rose_pawn()] + rose_decor()
+    return objs, {'max_tris': 1500, 'closed': False, 'layout': (6, 1.3, 1.6)}
+
+
+def rose_theatre():                # 薔薇劇院：哥德式大劇院——三個尖拱入口、大玫瑰窗、雙塔、天鵝絨布幕窗、燈泡遮棚
+    o = [bbox_box('st', 3.4, 2.0, 0.1, 0, 'marble', 0.02),
+         bbox_box('bd', 3.0, 1.6, 1.3, 0.1, 'plaster_sand', y=0.1),
+         bbox_box('cr', 3.08, 1.68, 0.06, 1.4, 'lacquer_wine', y=0.1),
+         hip('rf', 3.04, 1.64, 0.5, 1.46, 'ceramic_black', y=0.1),
+         bbox_box('fc', 1.3, 0.08, 1.7, 0.1, 'plaster_sand', y=-0.72),
+         place(B.extrude_outline('fg', [(-0.65, 1.8), (0.65, 1.8), (0, 2.35)], 0.08, 'lacquer_wine'), (0, -0.72, 0)),
+         place(B.cylinder('rw', 0.36, 0.03, (0, 0, 0), seg=24, material='emissive_pink'), (0, -0.765, 1.3), (90, 0, 0)),
+         place(torus('rwr', 0.37, 0.035, 0, seg=24, rseg=4, mat='gold'), (0, -0.78, 1.3), (90, 0, 0)),
+         bbox_box('mq', 1.9, 0.36, 0.06, 0.78, 'lacquer_black', y=-0.92),
+         bbox_box('mqf', 1.94, 0.02, 0.12, 0.74, 'gold', y=-1.1)]
+    for k in range(10):
+        o.append(B.uvsphere('bl%d' % k, 0.026, (-0.855 + k * 0.19, -1.11, 0.8), seg=4, rings=3, material='emissive_candle'))
+    for k, x in enumerate((-0.42, 0, 0.42)):
+        o.append(arch_win('dr%d' % k, x, -0.76, 0.1, 0.28 if x == 0 else 0.22, 0.6 if x == 0 else 0.5, 'emissive_warm'))
+    for k, sx in enumerate((-1, 1)):
+        x = sx * 1.25
+        o.append(bbox_box('t%d' % k, 0.5, 0.5, 2.0, 0.1, 'plaster_sand', x=x, y=-0.55))
+        o.append(bbox_box('tb%d' % k, 0.56, 0.56, 0.06, 2.1, 'lacquer_wine', x=x, y=-0.55))
+        o.append(spire('ts%d' % k, 0.27, 0.9, 2.16, 'ceramic_black', x=x, y=-0.55))
+        o.append(B.cylinder('tf%d' % k, 0.02, 0.2, (x, -0.55, 3.04), seg=6, material='gold', r2=0.003))
+        for j, z in enumerate((0.3, 0.95, 1.55)):
+            o.append(arch_win('tw%d%d' % (k, j), x, -0.8, z, 0.14, 0.34, 'emissive_window'))
+        o.append(arch_win('cv%d' % k, sx * 0.82, -0.7, 0.75, 0.2, 0.46, 'velvet_red'))
+        o.append(arch_win('cg%d' % k, sx * 0.82, -0.71, 0.75, 0.24, 0.5, 'gold', t=0.02))
+    return o
+
+
+def rose_clock():                  # 古董鐘樓：方形鐘樓（四面大鐘、指針）、尖頂、底下一間古董店（櫥窗、酒紅遮棚、招牌）
+    o = [bbox_box('st', 2.2, 1.8, 0.08, 0, 'blackStone', 0.02),
+         bbox_box('tw', 0.8, 0.8, 2.0, 0.08, 'blackStone_trim', y=0.25),
+         bbox_box('tb', 0.9, 0.9, 0.08, 2.0, 'brass', y=0.25),
+         bbox_box('tbx', 0.86, 0.86, 0.5, 2.08, 'plaster_sand', y=0.25),
+         bbox_box('tc', 0.94, 0.94, 0.06, 2.58, 'lacquer_wine', y=0.25),
+         spire('sp', 0.47, 1.1, 2.64, 'ceramic_black', y=0.25),
+         B.cylinder('sf', 0.025, 0.28, (0, 0.25, 3.72), seg=6, material='gold', r2=0.004),
+         bbox_box('sh', 1.9, 0.8, 0.7, 0.08, 'plaster_sand', y=-0.4),
+         gable('shr', 1.98, 0.88, 0.32, 0.78, 'ceramic_black', ridge='X'),
+         facade_box('win1', -0.5, -0.8, 0.22, 0.56, 0.36, 'emissive_window'),
+         facade_box('win2', 0.5, -0.8, 0.22, 0.56, 0.36, 'emissive_window'),
+         facade_box('dr', 0, -0.8, 0.08, 0.24, 0.46, 'lacquer_wine'),
+         facade_box('sg', 0, -0.81, 0.62, 1.2, 0.12, 'lacquer_black'),
+         facade_box('sgt', 0, -0.835, 0.65, 0.9, 0.06, 'gold')]
+    aw = B.extrude_outline('aw', [(-0.95, 0), (0.95, 0), (0.95, 0.03), (-0.95, 0.03)], 0.3, 'lacquer_wine')
+    place(aw, rot=(-20, 0, 0)); place(aw, (0, -0.94, 0.56)); o.append(aw)
+    for k, rz in enumerate((0, 90, 180, 270)):
+        face = place(B.cylinder('cf%d' % k, 0.28, 0.03, (0, 0, 0), seg=20, material='pearl_white'), (0, -0.43, 2.33), (90, 0, 0))
+        ring = place(torus('cr%d' % k, 0.29, 0.025, 0, seg=20, rseg=4, mat='gold'), (0, -0.455, 2.33), (90, 0, 0))
+        h1 = B.box('h1%d' % k, (0.025, 0.012, 0.2), (0, -0.47, 2.33 + 0.09), 'iron')
+        h2 = B.box('h2%d' % k, (0.14, 0.012, 0.022), (0.06, -0.47, 2.33), 'iron')
+        for p in (face, ring, h1, h2):
+            place(p, rot=(0, 0, rz))
+            place(p, (0, 0.25, 0))
+        o += [face, ring, h1, h2]
+    for k, sx in enumerate((-1, 1)):
+        o.append(place(lathe('ur%d' % k, [(0, 0), (0.06, 0), (0.09, 0.08), (0.06, 0.18), (0.08, 0.24), (0, 0.24)], 8, 'pearl_gold'), (sx * 0.9, -0.98, 0.08)))
+    return o
+
+
+def rose_manor():                  # 永夜玫瑰莊園：大宅（中央塔、兩翼）、馬薩屋頂、整排暖窗、前院玫瑰花園、鐵門
+    o = [bbox_box('st', 3.4, 2.6, 0.06, 0, 'blackStone', 0.02),
+         bbox_box('mb', 1.4, 0.9, 1.2, 0.06, 'plaster_sand', y=0.6),
+         mansard('mr', 1.46, 0.96, 0.4, 1.26, 'ceramic_black', 0.66, y=0.6),
+         bbox_box('mc', 1.5, 1.0, 0.06, 1.22, 'lacquer_wine', y=0.6),
+         bbox_box('ct', 0.5, 0.5, 1.9, 0.06, 'plaster_sand', y=0.1),
+         bbox_box('ctc', 0.56, 0.56, 0.06, 1.96, 'lacquer_wine', y=0.1),
+         spire('cts', 0.29, 0.8, 2.02, 'ceramic_black', y=0.1),
+         B.cylinder('ctf', 0.02, 0.2, (0, 0.1, 2.82), seg=6, material='gold', r2=0.003),
+         place(B.cylinder('ctw', 0.14, 0.02, (0, 0, 0), seg=16, material='emissive_pink'), (0, -0.16, 1.5), (90, 0, 0)),
+         arch_win('dr', 0, -0.16, 0.06, 0.26, 0.5, 'emissive_warm'),
+         bbox_box('pth', 0.4, 1.0, 0.012, 0.06, 'marble', y=-0.62)]
+    for k, sx in enumerate((-1, 1)):
+        x = sx * 1.05
+        o.append(bbox_box('wg%d' % k, 0.9, 0.8, 0.8, 0.06, 'plaster_sand', x=x, y=0.5))
+        o.append(hip('wr%d' % k, 0.96, 0.86, 0.36, 0.9, 'ceramic_black', x=x, y=0.5))
+        o.append(bbox_box('wc%d' % k, 0.96, 0.86, 0.04, 0.86, 'lacquer_wine', x=x, y=0.5))
+        for j in range(3):
+            for i, z in enumerate((0.2, 0.52)):
+                o.append(arch_win('w%d%d%d' % (k, j, i), x + (j - 1) * 0.27, 0.1, z, 0.1, 0.2))
+        for i, z in enumerate((0.3, 0.75)):
+            o.append(arch_win('m%d%d' % (k, i), sx * 0.45, 0.15, z, 0.12, 0.26))
+        o.append(bbox_box('ch%d' % k, 0.14, 0.14, 0.5, 1.0, 'blackStone_trim', x=sx * 1.3, y=0.7))
+        o.append(bbox_box('hd%d' % k, 0.5, 0.14, 0.16, 0.06, 'plastic_leaf', 0.04, x=sx * 0.45, y=-0.55))
+        o.append(bbox_box('he%d' % k, 0.8, 0.14, 0.16, 0.06, 'plastic_leaf', 0.04, x=sx * 1.15, y=-0.3))
+        for j in range(4):
+            o.append(B.uvsphere('rb%d%d' % (k, j), 0.08, (sx * (0.32 + j * 0.3), -0.85, 0.12), seg=5, rings=3, material='plastic_leaf'))
+            o.append(B.uvsphere('rr%d%d' % (k, j), 0.032, (sx * (0.32 + j * 0.3), -0.91, 0.19), seg=4, rings=3, material='ceramic_rose'))
+        o.append(B.cylinder('gp%d' % k, 0.06, 0.5, (sx * 0.32, -1.15, 0.06), seg=8, material='blackStone_trim'))
+        o.append(B.uvsphere('gl%d' % k, 0.05, (sx * 0.32, -1.15, 0.6), seg=6, rings=4, material='emissive_candle'))
+    for k in range(9):
+        o.append(B.cylinder('gb%d' % k, 0.008, 0.38, (-0.24 + k * 0.06, -1.15, 0.06), seg=4, material='iron'))
+    o.append(bbox_box('gt', 0.56, 0.02, 0.02, 0.42, 'iron', y=-1.15))
+    return o
+
+
+def rose_gallery():                # 午夜美術館：深色大理石館身、白大理石六柱門廊與山牆、玻璃圓頂（黃銅環）、台階、門前兩盞燈
+    o = [bbox_box('s1', 3.0, 2.4, 0.08, 0, 'marble', 0.02),
+         bbox_box('s2', 2.7, 2.1, 0.08, 0.08, 'marble', 0.02),
+         bbox_box('bd', 2.4, 1.5, 1.1, 0.16, 'marble_black', y=0.2),
+         bbox_box('en', 2.5, 1.6, 0.08, 1.26, 'marble', y=0.2),
+         bbox_box('pr', 2.0, 0.5, 0.06, 1.1, 'marble', y=-0.72),
+         place(B.extrude_outline('pd', [(-1.05, 1.16), (1.05, 1.16), (0, 1.56)], 0.5, 'marble'), (0, -0.72, 0)),
+         lathe('dm', [(0.62, 1.34), (0.62, 1.42), (0.56, 1.66), (0.42, 1.86), (0.22, 1.98), (0, 2.02)], 20, 'clearGlass'),
+         torus('dr1', 0.62, 0.025, 1.42, seg=20, rseg=4, mat='brass'),
+         B.cylinder('dmb', 0.66, 0.08, (0, 0, 1.26), seg=20, material='marble'),
+         lathe('lan', [(0, 1.98), (0.09, 1.98), (0.08, 2.14), (0.0, 2.24)], 8, 'brass'),
+         B.uvsphere('inner', 0.3, (0, 0, 1.4), seg=10, rings=6, material='emissive_violet'),
+         facade_box('dr', 0, -0.55, 0.16, 0.36, 0.62, 'emissive_warm')]
+    for p in o[6:11]:
+        place(p, (0, 0.2, 0))
+    for k in range(6):
+        x = -0.85 + k * 0.34
+        o.append(B.cylinder('c%d' % k, 0.07, 0.94, (x, -0.8, 0.16), seg=8, material='marble'))
+        o.append(bbox_box('cb%d' % k, 0.17, 0.17, 0.05, 0.16, 'marble', x=x, y=-0.8))
+        o.append(bbox_box('cc%d' % k, 0.17, 0.17, 0.05, 1.06, 'marble', x=x, y=-0.8))
+    for k, sx in enumerate((-1, 1)):
+        for j, x in enumerate((0.55, 0.98)):
+            o.append(facade_box('pf%d%d' % (k, j), sx * x, -0.55, 0.42, 0.24, 0.32, 'gold'))
+            o.append(facade_box('pi%d%d' % (k, j), sx * x, -0.57, 0.45, 0.18, 0.26, 'emissive_violet' if j == 0 else 'emissive_blue'))
+        o.append(B.cylinder('lp%d' % k, 0.02, 0.7, (sx * 1.2, -1.02, 0.16), seg=6, material='iron'))
+        o.append(bbox_box('lg%d' % k, 0.1, 0.1, 0.14, 0.86, 'emissive_candle', x=sx * 1.2, y=-1.02))
+    return o
+
+
+def rose_fountain():               # 玫瑰噴泉：兩層大理石水池、玻璃水面、中央玫瑰柱、四張長椅與燈
+    o = [lathe('bs', [(0, 0), (1.3, 0), (1.32, 0.04), (1.3, 0.26), (1.18, 0.28), (1.16, 0.12), (0, 0.12)], 24, 'marble'),
+         lathe('wt', [(0, 0.2), (1.17, 0.2), (1.17, 0.21), (0, 0.21)], 24, 'clearGlass_aqua'),
+         lathe('cl', [(0, 0.12), (0.22, 0.12), (0.16, 0.3), (0.12, 0.8), (0.18, 0.86), (0, 0.86)], 12, 'marble'),
+         lathe('b2', [(0.12, 0.8), (0.62, 0.86), (0.66, 0.96), (0.58, 0.98), (0.12, 0.92)], 20, 'marble'),
+         lathe('w2', [(0, 0.93), (0.58, 0.93), (0.58, 0.94), (0, 0.94)], 20, 'clearGlass_aqua'),
+         lathe('tp', [(0, 0.92), (0.1, 0.92), (0.07, 1.3), (0.12, 1.36), (0, 1.38)], 10, 'marble'),
+         B.uvsphere('rose', 0.16, (0, 0, 1.48), seg=10, rings=6, material='ceramic_rose'),
+         lathe('sp', [(0.02, 1.36), (0.2, 1.62), (0.35, 1.46), (0.42, 1.1), (0.4, 0.98), (0.38, 1.1), (0.3, 1.4), (0.18, 1.52), (0.0, 1.44)], 12, 'clearGlass_aqua', close=False)]
+    for k in range(4):
+        a = TAU * k / 4 + TAU / 8
+        x, y = 1.75 * math.cos(a), 1.75 * math.sin(a)
+        b = [bbox_box('s%d' % k, 0.6, 0.18, 0.03, 0.18, 'walnut'), bbox_box('bk%d' % k, 0.6, 0.03, 0.16, 0.24, 'walnut', y=0.08)]
+        for sx in (-1, 1):
+            b.append(bbox_box('l%d%d' % (k, sx + 1), 0.03, 0.18, 0.18, 0, 'iron', x=sx * 0.27))
+        for p in b:
+            place(p, rot=(0, 0, math.degrees(a) + 90))
+            place(p, (x, y, 0))
+        o += b
+        x2, y2 = 1.75 * math.cos(a + TAU / 8), 1.75 * math.sin(a + TAU / 8)
+        o.append(B.cylinder('lp%d' % k, 0.02, 0.75, (x2, y2, 0), seg=6, material='iron'))
+        o.append(bbox_box('lg%d' % k, 0.09, 0.09, 0.12, 0.75, 'emissive_candle', x=x2, y=y2))
+    return o
+
+
+def rose_lm():
+    sets = [('theatre', rose_theatre), ('clock', rose_clock), ('manor', rose_manor), ('gallery', rose_gallery), ('fountain', rose_fountain)]
+    objs = []
+    for k, fn in sets:
+        o = B.join(fn(), 'SM_LM_' + k)
+        B.finish(o, 38)
+        objs.append(o)
+    return objs, {'max_tris': 3200, 'closed': False, 'layout': (3, 4.2, 4.2)}
+
+
+# ═════════════════════════ 新霓市 ═════════════════════════
+# 夜裡的未來城市：深色玻璃與混凝土、鉻金屬收邊、霓虹燈條；擁有者顏色是 LED 燈帶（emissive_owner）或招牌。
+def led_band(name, w, d, z, h, mat='emissive_owner', grow=0.012, x=0.0, y=0.0):
+    """繞建築一圈的燈帶（比牆面大一點點）。"""
+    return bbox_box(name, w + grow, d + grow, h, z, mat, x=x, y=y)
+
+
+def win_rows(prefix, w, y, z0, z1, rows, cols, mat='emissive_window', ww=None, hh=None, x0=0.0):
+    """正面（-Y）一格一格的窗。"""
+    out = []
+    cw, rh = w / cols, (z1 - z0) / rows
+    for r in range(rows):
+        for c in range(cols):
+            out.append(facade_box('%s%d_%d' % (prefix, r, c), x0 - w / 2 + cw * (c + 0.5), y, z0 + rh * r + rh * 0.18, ww or cw * 0.62, hh or rh * 0.58, mat, t=0.02))
+    return out
+
+
+def neon_b0():                     # 路邊攤位：白色餐車＋擁有者顏色的條紋遮雨棚、霓虹小招牌、兩張高腳凳
+    o = [bbox_box('ct', 0.46, 0.3, 0.3, 0.0, 'lacquer_white', 0.02),
+         facade_box('ctw', 0, -0.15, 0.12, 0.38, 0.1, 'emissive_warm'),
+         bbox_box('top', 0.5, 0.34, 0.025, 0.3, 'chrome'),
+         B.cylinder('p1', 0.012, 0.32, (-0.21, 0.13, 0.32), seg=5, material='chrome'),
+         B.cylinder('p2', 0.012, 0.32, (0.21, 0.13, 0.32), seg=5, material='chrome'),
+         place(B.extrude_outline('aw', [(-0.27, 0), (0.27, 0), (0.27, 0.025), (-0.27, 0.025)], 0.42, 'lacquer_owner'), (0, -0.04, 0.62), (14, 0, 0)),
+         facade_box('sg', 0, 0.14, 0.66, 0.34, 0.1, 'emissive_pink', t=0.03)]
+    for k, sx in enumerate((-1, 1)):
+        o.append(B.cylinder('st%d' % k, 0.008, 0.18, (sx * 0.14, -0.3, 0), seg=4, material='chrome'))
+        o.append(B.cylinder('ss%d' % k, 0.045, 0.02, (sx * 0.14, -0.3, 0.18), seg=8, material='lacquer_black'))
+    return kit(o, 'B0')
+
+
+def neon_b1():                     # 獨立店鋪：淺色混凝土小店、整面落地窗、擁有者顏色遮雨棚與燈箱招牌
+    o = [bbox_box('pl', 0.74, 0.66, 0.03, 0, 'concrete_dark'),
+         bbox_box('w', 0.66, 0.56, 0.5, 0.03, 'concrete_light'),
+         bbox_box('rf', 0.7, 0.6, 0.04, 0.53, 'chrome'),
+         facade_box('gl', 0, -0.28, 0.05, 0.56, 0.3, 'emissive_window'),
+         facade_box('mul', 0, -0.295, 0.05, 0.02, 0.3, 'iron', t=0.012),
+         place(B.extrude_outline('aw', [(-0.33, 0), (0.33, 0), (0.33, 0.02), (-0.33, 0.02)], 0.16, 'lacquer_owner'), (0, -0.35, 0.38), (18, 0, 0)),
+         facade_box('sg', 0, -0.285, 0.41, 0.46, 0.08, 'emissive_owner'),
+         bbox_box('ac', 0.14, 0.12, 0.08, 0.57, 'brushedMetal', x=0.18, y=0.12)]
+    return kit(o, 'B1')
+
+
+def neon_b2():                     # 旗艦店：三層玻璃帷幕、每層一圈擁有者燈帶、屋頂大型燈箱
+    o = [bbox_box('pl', 0.84, 0.76, 0.03, 0, 'concrete_dark'),
+         bbox_box('core', 0.74, 0.64, 0.96, 0.03, 'lacquer_glass'),
+         facade_box('lob', 0, -0.32, 0.03, 0.6, 0.26, 'emissive_white'),
+         bbox_box('cap', 0.78, 0.68, 0.04, 0.99, 'chrome')]
+    for k, z in enumerate((0.31, 0.63)):
+        o.append(led_band('led%d' % k, 0.74, 0.64, z, 0.025))
+    o += win_rows('w', 0.62, -0.32, 0.34, 0.95, 2, 4, 'emissive_window')
+    o.append(bbox_box('bb', 0.5, 0.06, 0.24, 1.03, 'lacquer_black', y=0.1))
+    o.append(facade_box('bbf', 0, 0.07, 1.06, 0.44, 0.18, 'emissive_pink'))
+    for sx in (-1, 1):
+        o.append(B.cylinder('bp%d' % (sx + 1), 0.012, 0.06, (sx * 0.2, 0.1, 0.99), seg=4, material='brushedMetal'))
+    return kit(o, 'B2')
+
+
+def neon_b3():                     # 生產工廠：鋸齒屋頂廠房、高煙囪（發光環）、捲門、擁有者顏色的安全色帶
+    o = [bbox_box('pl', 0.9, 0.86, 0.03, 0, 'concrete_dark'),
+         bbox_box('w', 0.82, 0.62, 0.36, 0.03, 'concrete', y=0.06),
+         led_band('st', 0.82, 0.62, 0.09, 0.03, 'lacquer_owner', 0.008, y=0.06),
+         facade_box('dr', -0.16, -0.25, 0.03, 0.26, 0.22, 'brushedMetal'),
+         facade_box('drl', -0.16, -0.26, 0.26, 0.26, 0.02, 'emissive_warm', t=0.015),
+         facade_box('of', 0.2, -0.25, 0.14, 0.26, 0.14, 'emissive_window'),
+         B.cylinder('ch', 0.07, 1.1, (0.3, 0.24, 0.03), seg=10, material='concrete_light', r2=0.055),
+         torus('chr', 0.062, 0.012, 0.95, seg=10, rseg=4, mat='emissive_owner'),
+         torus('chr2', 0.066, 0.01, 0.6, seg=10, rseg=4, mat='emissive_red')]
+    place(o[-2], (0.3, 0.24, 0)); place(o[-1], (0.3, 0.24, 0))
+    for k in range(3):
+        y = -0.25 + k * 0.2
+        tooth = B.extrude_outline('t%d' % k, [(0, 0), (0.2, 0), (0, 0.16)], 0.8, 'concrete_light')
+        place(tooth, rot=(0, 0, 90))
+        place(tooth, (0, y, 0.39))
+        o.append(tooth)
+        o.append(B.box('tg%d' % k, (0.78, 0.012, 0.13), (0, y - 0.004, 0.465), 'emissive_cyan'))
+    for k in range(3):
+        o.append(B.cylinder('tk%d' % k, 0.06, 0.24, (-0.32 + k * 0.14, 0.38, 0.03), seg=10, material='brushedMetal'))
+    return kit(o, 'B3')
+
+
+def neon_b4():                     # 品牌總部：深色玻璃塔、四角擁有者燈條、樓層燈窗、屋頂皇冠與航空燈
+    H = 1.9
+    o = [bbox_box('pl', 0.86, 0.86, 0.04, 0, 'concrete_dark'),
+         bbox_box('pod', 0.82, 0.82, 0.22, 0.04, 'concrete_light'),
+         facade_box('lob', 0, -0.41, 0.04, 0.6, 0.18, 'emissive_white'),
+         bbox_box('tw', 0.62, 0.62, H, 0.26, 'lacquer_glass'),
+         bbox_box('cr', 0.66, 0.66, 0.05, 0.26 + H, 'chrome'),
+         lathe('crown', [(0.0, 2.21), (0.26, 2.21), (0.2, 2.36), (0.0, 2.4)], 4, 'chrome'),
+         B.cylinder('ant', 0.012, 0.3, (0, 0, 2.38), seg=5, material='brushedMetal'),
+         B.uvsphere('beacon', 0.03, (0, 0, 2.7), seg=6, rings=4, material='emissive_red')]
+    place(o[5], rot=(0, 0, 45))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            o.append(bbox_box('fin%d%d' % (sx + 1, sy + 1), 0.03, 0.03, H, 0.26, 'emissive_owner', x=sx * 0.31, y=sy * 0.31))
+    o += win_rows('w', 0.5, -0.31, 0.34, 2.1, 7, 3, 'emissive_window', hh=0.08)
+    return kit(o, 'B4')
+
+
+def neon_b5():                     # 商業集團：三段退縮的摩天樓、擁有者燈帶、側面直立霓虹招牌、尖塔與發光頂、停機坪
+    o = [bbox_box('pl', 0.94, 0.94, 0.04, 0, 'concrete_dark'),
+         bbox_box('s1', 0.86, 0.86, 1.1, 0.04, 'lacquer_slate'),
+         bbox_box('s2', 0.68, 0.68, 1.0, 1.14, 'lacquer_glass'),
+         bbox_box('s3', 0.48, 0.48, 0.8, 2.14, 'lacquer_slate'),
+         led_band('l1', 0.86, 0.86, 1.1, 0.04),
+         led_band('l2', 0.68, 0.68, 2.1, 0.04),
+         led_band('l3', 0.48, 0.48, 2.9, 0.04),
+         B.cylinder('hp', 0.15, 0.06, (0, 0, 2.94), seg=12, material='chrome', r2=0.11),
+         torus('hpr', 0.152, 0.012, 2.965, seg=12, rseg=4, mat='emissive_owner'),
+         lathe('sp', [(0, 2.95), (0.05, 2.95), (0.012, 3.55), (0, 3.6)], 6, 'chrome'),
+         B.uvsphere('top', 0.035, (0, 0, 3.6), seg=6, rings=4, material='emissive_owner'),
+         facade_box('lob', 0, -0.43, 0.04, 0.6, 0.22, 'emissive_white'),
+         bbox_box('vs', 0.05, 0.16, 0.9, 1.2, 'emissive_pink', x=0.37, y=-0.18)]
+    o += win_rows('a', 0.74, -0.43, 0.3, 1.08, 3, 4, 'emissive_window', hh=0.1)
+    o += win_rows('b', 0.58, -0.34, 1.18, 2.1, 4, 4, 'emissive_blue', hh=0.09)
+    o += win_rows('c', 0.4, -0.24, 2.18, 2.9, 3, 3, 'emissive_window', hh=0.09)
+    return kit(o, 'B5')
+
+
+def neon_pawn():                   # 棋子：白色膠囊小機器人、擁有者顏色的發光面罩、鉻底座、天線燈
+    prof = [(0, 0), (0.3, 0), (0.31, 0.03), (0.28, 0.07), (0.2, 0.09), (0.17, 0.14), (0.16, 0.36), (0.18, 0.46), (0.19, 0.56), (0.18, 0.66), (0.14, 0.74), (0.08, 0.79), (0, 0.8)]
+    mats = ['chrome', 'chrome', 'chrome', 'lacquer_white', 'lacquer_white', 'lacquer_white', 'lacquer_white', 'lacquer_white', 'lacquer_white', 'lacquer_white', 'lacquer_white', 'lacquer_white']
+    body = lathe('body', prof, 24, None, mats=mats)
+    visor = lathe('visor', [(0.186, 0.5), (0.196, 0.54), (0.196, 0.6), (0.186, 0.64)], 24, 'emissive_owner', close=False,
+                  radial=lambda i, t, r, z: r if math.sin(t) < -0.2 else r * 0.9)
+    ring = torus('belt', 0.172, 0.02, 0.3, seg=20, rseg=4, mat='lacquer_owner')
+    ant = B.cylinder('ant', 0.01, 0.14, (0.06, 0, 0.76), seg=5, material='chrome')
+    tip = B.uvsphere('tip', 0.025, (0.06, 0, 0.91), seg=6, rings=4, material='emissive_owner')
+    return kit([body, visor, ring, ant, tip], 'PAWN')
+
+
+def neon_decor():
+    out = []
+    t = [bbox_box('tw', 0.6, 0.6, 2.2, 0, 'lacquer_glass'), bbox_box('cp', 0.64, 0.64, 0.04, 2.2, 'chrome'),
+         bbox_box('led', 0.62, 0.62, 0.03, 1.4, 'emissive_blue')]
+    t += win_rows('w', 0.5, -0.3, 0.1, 2.1, 8, 3, 'emissive_window', hh=0.07)
+    out.append(kit(t, 'TOWER_S'))
+    tree = [B.cylinder('tr', 0.035, 0.3, (0, 0, 0), seg=6, material='walnut', r2=0.025),
+            B.uvsphere('c0', 0.2, (0, 0, 0.42), seg=8, rings=5, material='plastic_leaf'),
+            B.uvsphere('c1', 0.14, (0.1, 0.05, 0.55), seg=7, rings=4, material='plastic_leaf'),
+            B.cylinder('pot', 0.12, 0.08, (0, 0, 0), seg=8, material='concrete_light')]
+    out.append(kit(tree, 'TREE'))
+    sg = [B.cylinder('p1', 0.02, 0.7, (-0.25, 0, 0), seg=6, material='iron'), B.cylinder('p2', 0.02, 0.7, (0.25, 0, 0), seg=6, material='iron'),
+          bbox_box('fr', 0.66, 0.06, 0.36, 0.62, 'iron'),
+          facade_box('f1', 0, -0.03, 0.65, 0.6, 0.3, 'emissive_pink'),
+          place(facade_box('f2', 0, -0.03, 0.65, 0.6, 0.3, 'emissive_blue'), rot=(0, 0, 180))]
+    out.append(kit(sg, 'SIGN'))
+    body = B.loft('cb', [B.rect_section(0, 0, 0.06, 0.5, 0.24), B.rect_section(0, 0, 0.16, 0.52, 0.25), B.rect_section(0.02, 0, 0.2, 0.46, 0.24)], 'lacquer_owner')
+    cab = B.loft('cc', [B.rect_section(0.01, 0, 0.2, 0.3, 0.22), B.rect_section(0.03, 0, 0.3, 0.2, 0.18)], 'lacquer_glass')
+    car = [body, cab]
+    for k, (x, y) in enumerate([(-0.16, -0.12), (0.16, -0.12), (-0.16, 0.12), (0.16, 0.12)]):
+        car.append(place(B.cylinder('wh%d' % k, 0.055, 0.04, (0, 0, -0.02), seg=10, material='plastic_black'), (x, y, 0.055), (90, 0, 0)))
+    for sy in (-1, 1):
+        car.append(bbox_box('hl%d' % (sy + 1), 0.015, 0.05, 0.03, 0.11, 'emissive_white', x=0.258, y=sy * 0.08))
+        car.append(bbox_box('tl%d' % (sy + 1), 0.015, 0.05, 0.03, 0.11, 'emissive_red', x=-0.252, y=sy * 0.08))
+    out.append(kit(car, 'CAR'))
+    return out
+
+
+def neon_kit():
+    objs = [neon_b0(), neon_b1(), neon_b2(), neon_b3(), neon_b4(), neon_b5(), neon_pawn()] + neon_decor()
+    return objs, {'max_tris': 1500, 'closed': False, 'layout': (6, 1.3, 1.6)}
+
+
+def neon_tower():                  # 霓虹金融中心：最高的雙塔、空橋、皇冠燈環、尖塔
+    o = [bbox_box('pl', 3.0, 2.4, 0.08, 0, 'concrete_dark'),
+         bbox_box('pod', 2.6, 1.8, 0.5, 0.08, 'concrete_light'),
+         facade_box('lob', 0, -0.9, 0.08, 1.6, 0.36, 'emissive_white'),
+         bbox_box('br', 0.7, 0.4, 0.2, 2.6, 'chrome'),
+         facade_box('brl', 0, -0.2, 2.62, 0.66, 0.06, 'emissive_cyan')]
+    for k, sx in enumerate((-1, 1)):
+        x, H = sx * 0.7, 3.3 if sx < 0 else 2.8
+        o.append(bbox_box('t%d' % k, 0.9, 0.9, H, 0.58, 'lacquer_glass', x=x))
+        o.append(bbox_box('tc%d' % k, 0.94, 0.94, 0.06, 0.58 + H, 'chrome', x=x))
+        o.append(led_band('tl%d' % k, 0.9, 0.9, 0.58 + H - 0.3, 0.05, 'emissive_blue', x=x))
+        o.append(place(lathe('sp%d' % k, [(0, 0.64 + H), (0.3, 0.64 + H), (0.06, 1.4 + H), (0, 1.5 + H)], 4, 'chrome'), (x, 0, 0), (0, 0, 45)))
+        o.append(B.uvsphere('bc%d' % k, 0.05, (x, 0, 1.52 + H), seg=6, rings=4, material='emissive_red'))
+        for sy in (-1, 1):
+            o.append(bbox_box('f%d%d' % (k, sy + 1), 0.04, 0.04, H, 0.58, 'emissive_violet', x=x + 0.45 * sx, y=sy * 0.45))
+        o += win_rows('w%d' % k, 0.76, -0.45, 0.7, 0.4 + H, 10, 3, 'emissive_window', hh=0.13, x0=x)
+    return o
+
+
+def neon_alley():                  # 舊巷市集：一排老公寓、紅燈籠串、直立招牌、攤販棚
+    o = [bbox_box('pl', 3.2, 1.8, 0.06, 0, 'concrete_dark')]
+    cols = ['plaster_sand', 'plaster_rose', 'concrete_light', 'plaster']
+    for k in range(4):
+        x, H = -1.2 + k * 0.8, [1.3, 1.6, 1.15, 1.45][k]
+        o.append(bbox_box('b%d' % k, 0.76, 0.9, H, 0.06, cols[k], x=x, y=0.3))
+        o.append(bbox_box('rf%d' % k, 0.8, 0.94, 0.04, 0.06 + H, 'concrete_dark', x=x, y=0.3))
+        o += win_rows('w%d' % k, 0.6, -0.15, 0.5, H - 0.05, 3 if H > 1.3 else 2, 2, 'emissive_warm', hh=0.16, x0=x)
+        o.append(facade_box('sh%d' % k, x, -0.15, 0.06, 0.6, 0.3, 'emissive_window'))
+        o.append(bbox_box('vs%d' % k, 0.05, 0.12, 0.6, 0.55, ['emissive_red', 'emissive_lime', 'emissive_sign', 'emissive_cyan'][k], x=x + 0.34, y=-0.25))
+        o.append(place(B.extrude_outline('aw%d' % k, [(-0.36, 0), (0.36, 0), (0.36, 0.02), (-0.36, 0.02)], 0.3, ['lacquer_red', 'lacquer_teal', 'lacquer_gold', 'lacquer_blue'][k]), (x, -0.3, 0.42), (16, 0, 0)))
+        o.append(bbox_box('ac%d' % k, 0.16, 0.1, 0.1, 0.8, 'brushedMetal', x=x - 0.2, y=-0.2))
+    for k in range(13):
+        x = -1.5 + k * 0.25
+        o.append(B.uvsphere('ln%d' % k, 0.05, (x, -0.65, 1.0 + 0.06 * math.cos(k * 0.9)), seg=6, rings=4, material='emissive_red'))
+    o.append(place(B.cylinder('wire', 0.006, 3.1, (0, 0, 0), seg=4, material='iron'), (-1.55, -0.65, 1.06), (0, 90, 0)))
+    for k in range(3):
+        x = -0.9 + k * 0.9
+        o.append(bbox_box('st%d' % k, 0.4, 0.24, 0.22, 0.06, 'lacquer_white', x=x, y=-0.75))
+        o.append(place(B.extrude_outline('sa%d' % k, [(-0.24, 0), (0.24, 0), (0.24, 0.02), (-0.24, 0.02)], 0.3, 'lacquer_red' if k % 2 else 'lacquer_teal'), (x, -0.78, 0.5), (12, 0, 0)))
+        for sx in (-1, 1):
+            o.append(B.cylinder('sp%d%d' % (k, sx + 1), 0.01, 0.48, (x + sx * 0.18, -0.9, 0.06), seg=4, material='chrome'))
+    return o
+
+
+def neon_stage():                  # 星港娛樂：圓形演唱會場館（燈環）、大螢幕、探照燈塔
+    o = [lathe('bowl', [(0, 0), (1.5, 0), (1.55, 0.1), (1.5, 0.7), (1.35, 0.8), (1.2, 0.78), (0, 0.78)], 28, 'lacquer_slate'),
+         torus('r1', 1.52, 0.04, 0.45, seg=28, rseg=4, mat='emissive_pink'),
+         torus('r2', 1.4, 0.03, 0.8, seg=28, rseg=4, mat='emissive_violet'),
+         lathe('roof', [(1.36, 0.8), (1.2, 1.0), (0.8, 1.15), (0.3, 1.2), (0, 1.2)], 28, 'clearGlass_blue'),
+         B.uvsphere('core', 0.36, (0, 0, 0.76), seg=12, rings=6, material='emissive_sign'),
+         bbox_box('scr', 1.4, 0.08, 0.8, 0.9, 'lacquer_black', y=-1.66),
+         facade_box('scrf', 0, -1.7, 0.95, 1.3, 0.7, 'emissive_blue')]
+    for sx in (-1, 1):
+        o.append(B.cylinder('lg%d' % (sx + 1), 0.04, 0.9, (sx * 0.55, -1.66, 0), seg=6, material='brushedMetal'))
+        o.append(B.cylinder('sl%d' % (sx + 1), 0.05, 1.8, (sx * 1.45, -1.25, 0), seg=6, material='brushedMetal'))
+        o.append(place(B.cylinder('sb%d' % (sx + 1), 0.12, 0.12, (0, 0, 0), seg=10, material='emissive_white'), (sx * 1.45, -1.25, 1.8), (30, 0, 0)))
+    return o
+
+
+def neon_lab():                    # 瀾核科技：白色研究所、發光圓頂、兩道旋轉環（靜態）、天線陣列
+    o = [bbox_box('pl', 2.8, 2.4, 0.06, 0, 'concrete_dark'),
+         bbox_box('bd', 2.2, 1.4, 0.7, 0.06, 'lacquer_white', 0.05, y=0.2),
+         led_band('bl', 2.2, 1.4, 0.4, 0.04, 'emissive_cyan', y=0.2),
+         facade_box('gl', 0, -0.5, 0.1, 1.8, 0.24, 'emissive_window'),
+         lathe('dome', [(0.75, 0.76), (0.72, 1.0), (0.6, 1.25), (0.38, 1.42), (0, 1.5)], 24, 'clearGlass_blue'),
+         B.uvsphere('core', 0.36, (0, 0, 1.08), seg=12, rings=8, material='emissive_cyan')]
+    for p in o[4:6]:
+        place(p, (0, 0.2, 0))
+    r1 = place(torus('ring1', 0.95, 0.03, 0, seg=24, rseg=4, mat='chrome'), rot=(16, 0, 0))
+    r2 = place(torus('ring2', 1.02, 0.025, 0, seg=24, rseg=4, mat='emissive_blue'), rot=(-10, 12, 0))
+    o += [place(r1, (0, 0.2, 1.12)), place(r2, (0, 0.2, 1.06))]
+    for k in range(3):
+        x = 0.9 - k * 0.22
+        o.append(B.cylinder('an%d' % k, 0.015, 0.5 + k * 0.15, (x, 0.65, 0.76), seg=5, material='brushedMetal'))
+        o.append(B.uvsphere('at%d' % k, 0.03, (x, 0.65, 1.28 + k * 0.15), seg=6, rings=4, material='emissive_red'))
+    return o
+
+
+def neon_under():                  # 地下灰線：地鐵入口（玻璃頂、樓梯口發光）、巨大直立霓虹招牌、通風塔
+    o = [bbox_box('pl', 2.6, 2.2, 0.06, 0, 'concrete_dark'),
+         bbox_box('pit', 1.0, 1.2, 0.02, 0.06, 'emissive_violet', y=-0.2),
+         bbox_box('wl', 1.1, 0.06, 0.4, 0.06, 'concrete', y=0.42),
+         bbox_box('wr', 0.06, 1.3, 0.4, 0.06, 'concrete', x=-0.55, y=-0.2),
+         bbox_box('wr2', 0.06, 1.3, 0.4, 0.06, 'concrete', x=0.55, y=-0.2),
+         place(B.extrude_outline('cn', [(-0.62, 0.46), (0.62, 0.46), (0.62, 0.5), (0.0, 0.66), (-0.62, 0.5)], 1.4, 'clearGlass'), (0, -0.2, 0)),
+         bbox_box('sgp', 0.12, 0.12, 2.4, 0.06, 'iron', x=0.95, y=0.6),
+         bbox_box('sg', 0.1, 0.5, 1.6, 0.8, 'lacquer_black', x=0.95, y=0.6),
+         bbox_box('sgf', 0.12, 0.44, 1.5, 0.85, 'emissive_violet', x=0.95, y=0.6),
+         bbox_box('vt', 0.5, 0.5, 0.9, 0.06, 'concrete_light', x=-0.85, y=0.6),
+         facade_box('vg', -0.85, 0.35, 0.3, 0.4, 0.5, 'iron_dark'),
+         led_band('vl', 0.5, 0.5, 0.9, 0.04, 'emissive_lime', x=-0.85, y=0.6)]
+    for k in range(5):
+        o.append(bbox_box('stp%d' % k, 0.9, 0.16, 0.02, 0.07, 'concrete_light', y=-0.7 + k * 0.2))
+    return o
+
+
+def neon_wheel():                  # 海堤濱海：摩天輪（16 個車廂）、支架、碼頭木棧道、燈柱
+    o = [bbox_box('pier', 3.0, 1.2, 0.08, 0, 'darkWood', y=-0.6),
+         bbox_box('base', 1.4, 0.7, 0.1, 0.08, 'concrete_light', y=0.3)]
+    R, cz = 1.4, 1.86
+    rim = torus('rim', R, 0.035, 0, seg=32, rseg=4, mat='emissive_cyan')
+    rim2 = torus('rim2', R * 0.96, 0.02, 0, seg=32, rseg=4, mat='chrome')
+    hub = B.cylinder('hub', 0.16, 0.26, (0, 0, -0.13), seg=12, material='chrome')
+    parts = [rim, rim2, hub]
+    for k in range(8):
+        parts.append(place(B.box('sp%d' % k, (R * 1.94, 0.02, 0.02), (0, 0, 0), 'chrome'), rot=(0, 0, 180 * k / 8)))
+    for p in parts:
+        place(p, rot=(90, 0, 0))
+        place(p, (0, 0.3, cz))
+    o += parts
+    for k in range(16):
+        a = TAU * k / 16
+        x, z = R * math.cos(a), cz + R * math.sin(a)
+        o.append(place(lathe('cab%d' % k, [(0, -0.12), (0.09, -0.1), (0.1, 0.0), (0.06, 0.08), (0, 0.1)], 8, 'emissive_pink' if k % 2 else 'emissive_window'), (x, 0.3, z - 0.1)))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            o.append(B.loft('lg%d%d' % (sx + 1, sy + 1), [B.rect_section(sx * 0.6, 0.3 + sy * 0.28, 0.18, 0.09, 0.09), B.rect_section(sx * 0.04, 0.3 + sy * 0.15, cz, 0.06, 0.06)], 'chrome'))
+    for k in range(6):
+        x = -1.25 + k * 0.5
+        o.append(B.cylinder('lp%d' % k, 0.015, 0.5, (x, -1.12, 0.08), seg=5, material='iron'))
+        o.append(B.uvsphere('lb%d' % k, 0.035, (x, -1.12, 0.6), seg=6, rings=4, material='emissive_warm'))
+    return o
+
+
+def neon_lm():
+    sets = [('tower', neon_tower), ('alley', neon_alley), ('stage', neon_stage), ('lab', neon_lab), ('under', neon_under), ('wheel', neon_wheel)]
+    objs = []
+    for k, fn in sets:
+        o = B.join(fn(), 'SM_LM_' + k)
+        B.finish(o, 38)
+        objs.append(o)
+    return objs, {'max_tris': 3600, 'closed': False, 'layout': (3, 4.2, 4.2)}
+
+
 ASSETS = {
     'ocean_kit': ('ocean_kit', ocean_kit),
     'ocean_lm': ('ocean_lm', ocean_lm),
+    'rose_kit': ('rose_kit', rose_kit),
+    'rose_lm': ('rose_lm', rose_lm),
+    'neon_kit': ('neon_kit', neon_kit),
+    'neon_lm': ('neon_lm', neon_lm),
 }
 
 if __name__ == '__main__':
