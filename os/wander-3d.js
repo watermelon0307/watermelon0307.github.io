@@ -368,10 +368,11 @@ function mount(el, city, opts) {
   let mode = 'city', focusSet = false, panAcc = 0, evBias = 0;
   const HOME = { look: [80, 0, -40], pos: [-1750, 2050, 2350], fov: 30 };
   rig.jump(HOME);
+  let followD = 0;   // 跟拍時使用者最後停在的距離（轉場途中的距離不算），切回跟拍或鏡頭自動繞位時用這個
   function setMode(mname, o) {
     o = o || {}; mode = mname;
     if (mname === 'city') { rig.unfollow(); rig.set({ minDist: 160, maxDist: 5400, minPolar: 0.08, maxPolar: 1.42 }); if (o.fly !== false) rig.flyTo(HOME, o.ms == null ? 1500 : o.ms); }
-    else if (mname === 'follow') { rig.set({ minDist: 55, maxDist: 2800, minPolar: 0.12, maxPolar: 1.46 }); const p = rig.pose(), d = clamp(p.dist, 150, 420); rig.follow(anchor, { lerp: 5, ms: o.ms == null ? 1300 : o.ms, fov: 34, offset: [Math.sin(p.azimuth) * Math.sin(0.92) * d, Math.cos(0.92) * d, Math.cos(p.azimuth) * Math.sin(0.92) * d] }); }
+    else if (mname === 'follow') { rig.set({ minDist: 55, maxDist: 2800, minPolar: 0.12, maxPolar: 1.46 }); const p = rig.pose(), d = clamp(followD || p.dist, 150, 420); rig.follow(anchor, { lerp: 5, ms: o.ms == null ? 1300 : o.ms, fov: 34, offset: [Math.sin(p.azimuth) * Math.sin(0.92) * d, Math.cos(0.92) * d, Math.cos(p.azimuth) * Math.sin(0.92) * d] }); }
     else if (mname === 'street') { rig.set({ minDist: 5, maxDist: 40, minPolar: 1.02, maxPolar: 1.69 }); const p = rig.pose(), d = 11; rig.follow(anchor, { lerp: 6, heading: true, ms: o.ms == null ? 1400 : o.ms, fov: 62, offset: [Math.sin(p.azimuth) * Math.sin(1.5) * d, Math.cos(1.5) * d, Math.cos(p.azimuth) * Math.sin(1.5) * d] }); }
     else if (mname === 'free') { rig.unfollow(); rig.set({ minDist: 45, maxDist: 5400, minPolar: 0.08, maxPolar: 1.46 }); }
   }
@@ -416,6 +417,7 @@ function mount(el, city, opts) {
       const us = sun.userData.w3dShadow; us.area = area * 1.25; us.far = 7000; us.normalBias = texel * 1.1; us.bias = -0.0004; W3D.light.refresh(sun); sun.shadow.camera.near = 50; sun.shadow.camera.updateProjectionMatrix();
       renderer.shadowMap.needsUpdate = true;
     }
+    if (mode === 'follow' && !rig.busy && pose.dist > 100) followD = pose.dist;
     applyShift(dt); camera.near = clamp(pose.dist * 0.04, 0.5, 70); camera.far = 9500; camera.updateProjectionMatrix();
     sky.position.copy(camera.position);
     // 城市材質
@@ -477,7 +479,7 @@ function mount(el, city, opts) {
     orbitTo(az, polar, ms) {
       if ((mode !== 'follow' && mode !== 'street') || rig.interacting) return false;
       const st = mode === 'street', p = rig.pose();   // 轉場途中呼叫時 pose 還在半路上，所以距離與俯角都夾回這個鏡頭該有的範圍
-      const d = st ? (p.dist > 40 ? 11 : clamp(p.dist, 5, 40)) : clamp(p.dist, 110, 520), ph = st ? 1.5 : clamp(polar == null ? p.polar : polar, 0.2, 1.4);
+      const d = st ? (p.dist > 40 ? 11 : clamp(p.dist, 5, 40)) : clamp(followD || 300, 110, 520), ph = st ? 1.5 : clamp(polar == null ? p.polar : polar, 0.2, 1.4);
       rig.follow(anchor, { lerp: st ? 6 : 5, heading: st, ms: ms == null ? 2600 : ms, fov: st ? 62 : 34, offset: [Math.sin(az) * Math.sin(ph) * d, Math.cos(ph) * d, Math.cos(az) * Math.sin(ph) * d] }); return true;
     },
     idleMs() { return rig.interacting ? 0 : performance.now() - touchAt; },
