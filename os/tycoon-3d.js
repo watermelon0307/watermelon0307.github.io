@@ -341,6 +341,7 @@ function create(el, o) {
   o = o || {};
   const stage = W3D.stage(el, { fov: 34, near: 0.02, far: 40, bg: '#06182a', shadows: true, exposure: 1, controls: { minDist: 0.18, maxDist: 4.2, minPolar: 0.02, maxPolar: 1.42, pan: false } });
   const cam = stage.camera, rig = stage.rig;
+  stage.add(() => cam.updateMatrixWorld());                          // 先更新鏡頭矩陣，下面的標籤才不會慢一幀（鏡頭飛的時候會飄）
   const labels = TT.labels(stage, { className: 'ty-lbls' });
   const api = { stage, speed: 1, view: 'follow', world: null, onTile: null, onEvent: null, busy: false };
   const sp = (ms) => (W3D.reduced ? Math.min(ms, 120) : ms / api.speed);
@@ -364,7 +365,7 @@ function create(el, o) {
     if (offNow == null) applyInsets(true);
     if (Math.abs(old.bottom - insets.bottom) + Math.abs(old.top - insets.top) > 12) {
       clearTimeout(reframeT);
-      reframeT = setTimeout(() => { if (W && !api.busy && auto() && W.pawns[W.cur]) focusPawn(W.cur, 450); }, 140);
+      reframeT = setTimeout(() => { if (W && W.pawns && !api.busy && auto() && W.pawns[W.cur]) focusPawn(W.cur, 450); }, 140);
     }
   };
   stage.on('drag', () => { touchedAt = performance.now(); });
@@ -415,7 +416,7 @@ function create(el, o) {
   function followPose(wp, R) { return inwardPose(wp, R || rB(0.19), 0.78, 0.06, sideTheta(wp), 0.5); }
   const camProxy = new T.Object3D(); let camPid = -1;                // 鏡頭跟著的是這個點（棋子沿視線往裡推一點），不是棋子本身
   let camS = [0, 0], camY = 0;
-  stage.add(() => { if (camPid >= 0 && W && W.pawns[camPid]) { const p = pawnWorld(camPid); camProxy.position.set(p.x - camS[0], camY, p.z - camS[1]); camProxy.updateMatrixWorld(); } });
+  stage.add(() => { if (camPid >= 0 && W && W.pawns && W.pawns[camPid]) { const p = pawnWorld(camPid); camProxy.position.set(p.x - camS[0], camY, p.z - camS[1]); camProxy.updateMatrixWorld(); } });
   function followPawn(pid, R, lerp, ms) {
     camPid = pid; const p = pawnWorld(pid); p.y = camY = W.top;
     const f = followPose(p, R); camS = [p.x - f.look[0], p.z - f.look[2]];
@@ -460,9 +461,19 @@ function create(el, o) {
   api.setSurface = (s) => { api.surface = s; buildTable(); };
 
   /* ───── 讀入一個世界 ───── */
+  // 載入時先不畫（載入畫面蓋著）：省下半成品場景的繪製；外層要求的開／停照樣記住，載完再照辦
+  let holdN = 0, wantRun = true;
+  const st0 = stage.start.bind(stage), sp0 = stage.stop.bind(stage);
+  stage.start = () => { wantRun = true; if (!holdN) st0(); return stage; };
+  stage.stop = () => { wantRun = false; return sp0(); };
+  function hold(d) { holdN = Math.max(0, holdN + d); if (holdN) sp0(); else if (wantRun) st0(); }
   api.load = async (wk, onProgress) => {
+    if (W && W.wk === wk) { try { onProgress && onProgress(1); } catch (e) { /* 略過 */ } return; }
+    hold(1);
+    try { await loadWorld(wk, onProgress); } finally { hold(-1); }
+  };
+  async function loadWorld(wk, onProgress) {
     const prog = (k, t) => { try { onProgress && onProgress(k, t); } catch (e) { /* 略過 */ } };
-    if (W && W.wk === wk) { prog(1); return; }
     unload();
     const D = TD(), w = D.byKey[wk], cfg = WORLD[wk];
     const n = w.n, k = (n - 4) / 4, S = 3.8 + k, h = S / 2, C = h - 3.3, u = cfg.board / S;
@@ -478,22 +489,24 @@ function create(el, o) {
     W.K = K;
     prog(0.45, '佈置棋盤');
     await fontsReady(cfg);
-    W.mats = classMats();
-    lightsFor(cfg);
-    buildTable();
-    buildBoard();
-    prog(0.6, '蓋城市');
-    buildCity();
-    buildBuildings();
-    buildPawns();
-    buildTray();
-    buildMisc();
-    if (W.players) setPlayers(W.players);
-    prog(0.85, '準備材質');
+    const steps = [[() => { W.mats = classMats(); lightsFor(cfg); buildTable(); }, 0.5, '佈置棋盤'], [buildBoard, 0.58, '蓋城市'], [buildCity, 0.68, '蓋城市'],
+      [buildBuildings, 0.74, '擺棋子'], [() => { buildPawns(); buildTray(); }, 0.8, '擺棋子'], [() => { buildMisc(); if (W.players) setPlayers(W.players); }, 0.85, '準備材質']];
+    for (const [fn, k, t] of steps) {
+      await breathe(); if (!W || W.wk !== wk) return;
+      fn(); prog(k, t);
+    }
+    await breathe(); if (!W || W.wk !== wk) return;
     overview('tilt', 0);
     try { if (stage.renderer.compileAsync) await stage.renderer.compileAsync(stage.scene, cam); } catch (e) { /* 舊瀏覽器：第一幀再編 */ }
+    if (!W || W.wk !== wk) return;
+    prog(0.93, '準備材質');
+    await breathe(); if (!W || W.wk !== wk) return;
+    // 第一幀（著色器連結、貼圖上傳）趁載入畫面還蓋著先畫掉：進度條停在九成多，淡出時就不會頓
+    try { stage.rig.update(0); stage.render(); } catch (e) { /* 略過 */ }
     prog(1, '');
-  };
+  }
+  /** 讓出一幀（畫面被蓋住時 rAF 不會來，最多等 60ms） */
+  function breathe() { return new Promise((r) => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 60); }); }
   async function fontsReady(cfg) {
     if (!document.fonts || !document.fonts.load) return;
     const fam = cfg.font.split(',')[0], num = cfg.num.split(',')[0];
@@ -501,6 +514,7 @@ function create(el, o) {
   }
   function unload() {
     if (!W) return;
+    stopFollow();
     W.anim.forEach((f) => f()); W.anim = [];
     if (W.roller) { try { W.roller.dispose(); } catch (e) { /* 略過 */ } }
     [W.table, W.tray, W.root, W.lights].forEach((x) => { if (x) stage.remove(x); });
