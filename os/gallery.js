@@ -660,7 +660,7 @@
     var want = null; try { want = sessionStorage.getItem('warmth.gallery.char') || sessionStorage.getItem('warmth.memory.char'); } catch (e) { /* 略過 */ }
     if (location.hash) want = decodeURIComponent(location.hash.slice(1));
     setChar(S.chars.filter(function (c) { return c.id === want; })[0] || S.chars[0]).then(function () { deepLink(); });
-  });
+  }, function () { document.getElementById('igcap').innerHTML = '<div class="m">讀不到角色，等一下再打開一次。</div>'; });
   // 從別的 App 帶進來的連結：記憶博物館「那時的心象」（warmth.gallery.at＝時間）、交換日記的作品（warmth.gallery.open＝作品 id）
   function deepLink() {
     var at = null, art = null;

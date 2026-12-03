@@ -1634,7 +1634,7 @@
     var c = S.chars.filter(function (x) { return x.id === want; })[0] || S.chars[0];
     if (!c) { view.innerHTML = '<div class="wt-setup"><p class="wt-note">還沒有角色。先去角色庫認識一位吧。</p></div>'; return; }
     setChar(c);
-  });
+  }, function () { view.innerHTML = '<div class="wt-setup"><p class="wt-note">讀不到角色，等一下再打開一次。</p></div>'; });
   window.addEventListener('pagehide', function () { if (S.room && S.room.extLive && DEV) { try { DEV.screen.watch.stop(); } catch (e) { /* 略過 */ } } unmark(S.room); stopRoom(); extOff(); });
   extOn();
   // 一起看的時候，TA 的回覆就在畫面上，不用再跳通知

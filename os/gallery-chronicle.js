@@ -23,7 +23,7 @@
   // ---------- 時間軸頁 ----------
   function openChron() {
     var sp = span(), now = Date.now();
-    var h = '<div class="ig-k">CHRONICLE · 時間軸</div><div class="ig-h">' + esc(S.hideName ? '這位角色' : S.ch.name) + ' 的心象紀錄</div>' +
+    var h = '<div class="ig-k">CHRONICLE · 時間軸</div><div class="ig-h">' + esc(S.hideName || !S.ch ? '這位角色' : S.ch.name) + ' 的心象紀錄</div>' +
       '<div class="ig-row" style="margin-top:12px">' + [[1, '24 小時'], [7, '7 天'], [30, '30 天'], [90, '90 天'], ['custom', '自訂']].map(function (r) { return '<button class="ig-chip' + (C.range === r[0] ? ' on' : '') + '" data-g="cr2" data-v="' + r[0] + '" aria-pressed="' + (C.range === r[0]) + '">' + r[1] + '</button>'; }).join('') + '</div>' +
       (C.range === 'custom' ? '<div class="igk-dates"><label>起<input type="date" id="igk-from" value="' + dstr(sp.from) + '" max="' + dstr(now) + '"></label><label>迄<input type="date" id="igk-to" value="' + dstr(sp.to) + '" max="' + dstr(now) + '"></label><button class="ig-btn" data-g="cr-apply">套用</button></div>' : '') +
       '<div class="igs-btns" style="grid-template-columns:1fr 1fr"><button class="ig-btn pri" data-g="dk-open">回放這段期間</button><button class="ig-btn" data-g="cmp-open">比較兩個時刻</button></div>' +
