@@ -530,6 +530,135 @@ def api_lyric(q):
     }
 
 
+def _map_comment(c):
+    """一條評論。讚數（likedCount）是網易雲給的真實數字，沒有估、沒有補。"""
+    u = c.get("user") or {}
+    ip = c.get("ipLocation") or {}
+    be = (c.get("beReplied") or [{}])[0]
+    return {
+        "id": c.get("commentId"),
+        "liked": c.get("likedCount") or 0,
+        "nickname": u.get("nickname", ""),
+        "avatar": _https(u.get("avatarUrl", "")),
+        "userId": u.get("userId"),
+        "content": c.get("content") or "",
+        "timeStr": c.get("timeStr") or "",
+        "time": c.get("time") or 0,
+        "location": ip.get("location") or "",
+        "repliedTo": (be.get("content") or "")[:200],
+        "repliedName": ((be.get("user") or {}).get("nickname") or ""),
+    }
+
+
+def api_comments(q):
+    """一首歌的評論。
+    sort=hot 回熱門評論（網易雲自己挑的那十幾條，讚數最多的），sort=new 回最新的，可以翻頁。
+    total 是這首歌的評論總數。網易雲沒有「這首歌幾個讚」這種欄位——有讚數的是評論。"""
+    sid = str(q.get("id", "")).strip()
+    if not sid.isdigit():
+        return {"error": "沒給歌曲 id"}
+    limit = max(1, min(int(q.get("limit", 20) or 20), 50))
+    offset = max(0, int(q.get("offset", 0) or 0))
+    sort = "hot" if str(q.get("sort", "hot")) == "hot" else "new"
+    r = ncm_post(
+        "/weapi/v1/resource/comments/R_SO_4_" + sid,
+        {"rid": int(sid), "limit": limit, "offset": offset, "beforeTime": 0},
+    )
+    if r.get("code") != 200:
+        raise UpstreamError("拿不到評論（code=%s）" % r.get("code"))
+    hot = [_map_comment(c) for c in (r.get("hotComments") or [])]
+    new = [_map_comment(c) for c in (r.get("comments") or [])]
+    if sort == "hot":
+        items = hot if offset == 0 else []
+        items.sort(key=lambda c: c["liked"], reverse=True)
+        more = False  # 熱門就是那一批，沒有下一頁
+    else:
+        items = new
+        more = bool(r.get("more"))
+    return {
+        "total": r.get("total") or 0,
+        "sort": sort,
+        "offset": offset,
+        "more": more,
+        "comments": items,
+        "hotCount": len(hot),
+    }
+
+
+def api_playlists(q):
+    """我自己的歌單（要先登入）。specialType == 5 的那個就是「我喜歡的音樂」。"""
+    st = api_status({})
+    if not st.get("loggedIn"):
+        return {"loggedIn": False, "playlists": []}
+    uid = st.get("userId")
+    limit = max(1, min(int(q.get("limit", 50) or 50), 100))
+    r = ncm_post("/weapi/user/playlist", {"uid": uid, "limit": limit, "offset": 0, "includeVideo": False})
+    if r.get("code") != 200:
+        raise UpstreamError("拿不到歌單（code=%s）" % r.get("code"))
+    out = []
+    for p in r.get("playlist") or []:
+        out.append({
+            "id": p.get("id"),
+            "name": p.get("name", ""),
+            "cover": _https(p.get("coverImgUrl") or ""),
+            "trackCount": p.get("trackCount") or 0,
+            "mine": p.get("userId") == uid,
+            "favorites": p.get("specialType") == 5,
+        })
+    # 「我喜歡的音樂」排最前面，然後是自己建的
+    out.sort(key=lambda x: (not x["favorites"], not x["mine"]))
+    return {"loggedIn": True, "playlists": out}
+
+
+def api_collect(_q, body):
+    """收藏進自己的歌單。真的會改到你的網易雲帳號，所以一定要先登入。"""
+    if not JAR.logged_in():
+        return {"ok": False, "needLogin": True, "message": "要先登入你的網易雲帳號"}
+    pid = str(body.get("playlistId", "")).strip()
+    ids = [str(x).strip() for x in (body.get("songIds") or [body.get("songId")]) if str(x or "").strip().isdigit()]
+    if not pid.isdigit() or not ids:
+        return {"ok": False, "message": "歌單 id 或歌曲 id 不對"}
+    op = "del" if body.get("remove") else "add"
+    r = ncm_post("/weapi/playlist/manipulate/tracks", {
+        "op": op,
+        "pid": int(pid),
+        "trackIds": json.dumps(ids),
+        "imme": "true",
+    })
+    code = r.get("code")
+    if code == 200:
+        return {"ok": True, "op": op, "count": len(ids)}
+    if code == 502:  # 網易雲用 502 表示「已經在這個歌單裡了」
+        return {"ok": False, "already": True, "message": "這首已經在那個歌單裡了"}
+    if code == 301:
+        JAR.clear()
+        return {"ok": False, "needLogin": True, "message": "登入過期了，重新掃一次碼"}
+    return {"ok": False, "code": code, "message": r.get("message") or r.get("msg") or "網易雲沒有收下這一次"}
+
+
+def api_like(_q, body):
+    """紅心（加進／移出「我喜歡的音樂」）。真的會改到你的帳號。"""
+    if not JAR.logged_in():
+        return {"ok": False, "needLogin": True, "message": "要先登入你的網易雲帳號"}
+    sid = str(body.get("id", "")).strip()
+    if not sid.isdigit():
+        return {"ok": False, "message": "沒給歌曲 id"}
+    like = body.get("like", True) is not False
+    r = ncm_post("/weapi/radio/like", {
+        "alg": "itembased",
+        "trackId": int(sid),
+        "like": "true" if like else "false",
+        "time": 25,
+    })
+    code = r.get("code")
+    if code == 200:
+        return {"ok": True, "like": like}
+    if code == 301:
+        JAR.clear()
+        return {"ok": False, "needLogin": True, "message": "登入過期了，重新掃一次碼"}
+    return {"ok": False, "code": code, "message": r.get("message") or r.get("msg") or "網易雲沒有收下這一次"}
+
+
 # 目前播放 / 遙控（存在記憶體）
 _state_lock = threading.Lock()
 _now = {"playing": False, "updatedAt": 0}
@@ -586,12 +715,16 @@ GET_ROUTES = {
     "/api/search": api_search,
     "/api/playurl": api_playurl,
     "/api/lyric": api_lyric,
+    "/api/comments": api_comments,
+    "/api/playlists": api_playlists,
     "/api/nowplaying": api_nowplaying_get,
     "/api/remote": api_remote_get,
 }
 POST_ROUTES = {
     "/api/cookie": api_cookie,
     "/api/logout": api_logout,
+    "/api/collect": api_collect,
+    "/api/like": api_like,
     "/api/nowplaying": api_nowplaying_post,
     "/api/remote": api_remote_post,
 }

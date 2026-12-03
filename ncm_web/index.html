@@ -126,6 +126,37 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
 .acct img{width:52px;height:52px;border-radius:50%;object-fit:cover}
 #toast{position:fixed;left:50%;width:max-content;bottom:calc(var(--sab) + 92px);transform:translateX(-50%);z-index:30;max-width:86%;padding:10px 16px;border-radius:14px;font-size:14px;line-height:1.4;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.show{opacity:1}
+/* 評論與收藏 */
+.info .ic.hot{color:var(--accent)}
+.info .ic.hot svg{fill:currentColor}
+.info .n{position:absolute;top:-2px;right:-4px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--accent);color:var(--ink);font-size:10px;line-height:16px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+.info .wrap{position:relative;flex:none}
+.cmtbar{display:flex;align-items:center;gap:8px;margin:2px 0 14px}
+.cmtbar .tot{flex:1;min-width:0;font-size:13px;color:var(--text2)}
+.cmtbar button{min-height:34px;padding:0 12px;border-radius:12px;font-size:13px;color:var(--text2)}
+.cmtbar button[aria-pressed="true"]{color:var(--ink);background:radial-gradient(120% 120% at 30% 18%,#FFF6F8 0%,#F9D0DA 46%,#E9A9BC 100%)}
+.cmt{display:flex;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.cmt:first-child{border-top:0}
+.cmt .av{width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none;align-self:flex-start;margin-top:2px;background:linear-gradient(150deg,#8E7AB8,#2E2540)}
+.cmt .bd{flex:1;min-width:0}
+.cmt .hd{display:flex;align-items:baseline;gap:8px}
+.cmt .nm{font-size:13px;font-weight:600;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmt .lk{flex:none;display:flex;align-items:center;gap:3px;font-size:12px;color:var(--text3);font-variant-numeric:tabular-nums}
+.cmt .lk svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.9}
+.cmt.top .lk{color:var(--accent)}
+.cmt .tx{margin:4px 0 0;font-size:14px;line-height:21px;white-space:pre-wrap;overflow-wrap:break-word}
+.cmt .re{margin:6px 0 0;padding:7px 9px;border-radius:10px;background:rgba(255,255,255,.05);font-size:12.5px;line-height:18px;color:var(--text3);overflow-wrap:break-word}
+.cmt .mt{margin-top:5px;font-size:11.5px;color:var(--text3)}
+.cmtmore{display:block;width:100%;min-height:46px;margin-top:10px;border-radius:14px;font-size:14px;color:var(--text2)}
+.cmtnone{padding:28px 0;text-align:center;color:var(--text3);font-size:14px}
+.plk{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:9px 0;text-align:left;border-top:1px solid var(--line)}
+.plk:first-child{border-top:0}
+.plk img,.plk .ph{width:46px;height:46px;border-radius:10px;object-fit:cover;flex:none;background:linear-gradient(160deg,#34313A,#1E1C22)}
+.plk .meta{flex:1;min-width:0}
+.plk .t{font-size:15px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plk .s{font-size:12.5px;line-height:17px;color:var(--text3)}
+.plk .go{flex:none;color:var(--text3)}
+.plk:disabled{opacity:.5}
 @media (prefers-reduced-motion:reduce){.stage .big .label{animation:none}}
 </style>
 </head>
@@ -198,6 +229,9 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
       <h1 id="title"></h1>
       <div class="s" id="artist"></div>
     </div>
+    <button class="ic" id="likeBtn" aria-label="紅心這首歌" aria-pressed="false" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-9.2A4.1 4.1 0 0 1 12 8a4.1 4.1 0 0 1 7 2.8C19 15.6 12 20 12 20z"/></svg></button>
+    <button class="ic" id="collectBtn" aria-label="收藏進我的歌單" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-3.4L6 20V5a1 1 0 0 1 1-1z"/></svg></button>
+    <span class="wrap"><button class="ic" id="cmtBtn" aria-label="歌曲評論"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12.5c0 3.6-3.6 6.5-8 6.5-.9 0-1.8-.1-2.6-.4L5 20.5l1.2-3A6.3 6.3 0 0 1 4 12.5C4 8.9 7.6 6 12 6s8 2.9 8 6.5z"/></svg><em class="n" id="cmtN" hidden></em></button></span>
     <button class="ic" id="lyricBtn" aria-label="歌詞" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h9M5 17h12"/></svg></button>
   </div>
   <div class="seek">
@@ -235,6 +269,30 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
       <div class="acct"><img id="acctAvatar" alt=""><div><div id="acctName" style="font-size:17px;font-weight:600"></div><div class="sub" style="margin:2px 0 0">已登入網易雲音樂</div></div></div>
       <div class="acts"><button id="logoutBtn" class="raised">登出</button><button class="pearl" data-close>完成</button></div>
     </div>
+  </div>
+</div>
+
+<div id="comments" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="cmtTitle">
+  <div class="box">
+    <h2 id="cmtTitle">歌曲評論</h2>
+    <p class="sub" id="cmtSong"></p>
+    <div class="cmtbar">
+      <span class="tot" id="cmtTot"></span>
+      <button id="cmtHot" class="raised" aria-pressed="true">最熱</button>
+      <button id="cmtNew" class="raised" aria-pressed="false">最新</button>
+    </div>
+    <div id="cmtList"></div>
+    <button id="cmtMore" class="cmtmore raised" hidden>載入更多</button>
+    <div class="acts"><button class="raised" data-close>關閉</button></div>
+  </div>
+</div>
+
+<div id="collect" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="colTitle">
+  <div class="box">
+    <h2 id="colTitle">收藏進歌單</h2>
+    <p class="sub" id="colSong"></p>
+    <div id="colList"></div>
+    <div class="acts"><button class="raised" data-close>關閉</button></div>
   </div>
 </div>
 
@@ -598,7 +656,9 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
     location.hash === '#public' ||
     new URLSearchParams(location.search).get('public') === '1'
   );
-  var PUBLIC_GET_PATHS = { '/api/health': true, '/api/status': true, '/api/search': true, '/api/playurl': true, '/api/lyric': true };
+  // 本機模式就打本機這一台（登入、歌單、收藏都只存在本機）；只有公開模式才改打雲端唯讀 API
+  if (!publicMode) apiBase = '';
+  var PUBLIC_GET_PATHS = { '/api/health': true, '/api/status': true, '/api/search': true, '/api/playurl': true, '/api/lyric': true, '/api/comments': true };
   if (publicMode) {
     $('loginBtn').hidden = true;
     document.querySelector('.tag').textContent = '雲端音樂・搜尋、播放與歌詞';
@@ -621,7 +681,13 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
     qrKey: null,
     qrTimer: null,
     remoteSeq: -1,
-    lastSync: 0
+    lastSync: 0,
+    cmtSort: 'hot',   // hot＝最熱（讚最多的那批）／new＝最新
+    cmtOffset: 0,
+    cmtId: null,
+    cmtBusy: false,
+    liked: {},        // {songId: true} 這次開著期間按過紅心的
+    playlists: null   // 我的歌單，拿過就先留著
   };
 
   var ICON_PLAY = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M8.5 5.2v13.6c0 .6.6.9 1.1.6l10-6.8a.7.7 0 0 0 0-1.2l-10-6.8c-.5-.3-1.1 0-1.1.6z"/></svg>';
@@ -817,12 +883,228 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
     setImg($('miniCover'), cover(s.cover, 80));
     $('mini').hidden = false;
     document.title = s.name + ' — ' + artist;
+    if (state.cmtId !== s.id) { $('cmtN').hidden = true; $('cmtN').textContent = ''; }
+    if (!$('comments').hidden) openComments();
+    renderActBtns();
     if ('mediaSession' in navigator && window.MediaMetadata) {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: s.name, artist: artist, album: s.album,
         artwork: s.cover ? [{ src: cover(s.cover, 400), sizes: '400x400', type: 'image/jpeg' }] : []
       });
     }
+  }
+
+  // ───────────── 評論 ─────────────
+  // 讚數（liked）是網易雲回來的真實數字。網易雲沒有「這首歌幾個讚」這種欄位，
+  // 所以這裡顯示的是「評論總數」和「每一條評論被讚幾次」，不另外算一個假的出來。
+
+  var HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-9.2A4.1 4.1 0 0 1 12 8a4.1 4.1 0 0 1 7 2.8C19 15.6 12 20 12 20z"/></svg>';
+
+  function nnum(n) {
+    n = Number(n) || 0;
+    if (n >= 100000) return Math.floor(n / 10000) + '萬';
+    if (n >= 10000) return (Math.round(n / 1000) / 10) + '萬';
+    return String(n);
+  }
+
+  function cmtRow(c, isTop) {
+    var row = el('div', 'cmt' + (isTop ? ' top' : ''));
+    if (c.avatar) {
+      var img = el('img', 'av');
+      img.alt = '';
+      img.loading = 'lazy';
+      img.src = c.avatar + '?param=72y72';
+      img.addEventListener('error', function () { img.replaceWith(el('span', 'av')); });
+      row.appendChild(img);
+    } else {
+      row.appendChild(el('span', 'av'));
+    }
+    var bd = el('div', 'bd');
+    var hd = el('div', 'hd');
+    hd.appendChild(el('span', 'nm', c.nickname || '網易雲用戶'));
+    var lk = el('span', 'lk');
+    lk.innerHTML = HEART;
+    lk.appendChild(el('span', null, nnum(c.liked)));
+    lk.title = c.liked + ' 個讚';
+    hd.appendChild(lk);
+    bd.appendChild(hd);
+    if (c.repliedTo) {
+      bd.appendChild(el('div', 're', '回覆 ' + (c.repliedName || '') + '：' + c.repliedTo));
+    }
+    bd.appendChild(el('p', 'tx', c.content));
+    var meta = [c.timeStr, c.location].filter(Boolean).join(' · ');
+    if (meta) bd.appendChild(el('div', 'mt', meta));
+    row.appendChild(bd);
+    return row;
+  }
+
+  function paintCmtBar() {
+    $('cmtHot').setAttribute('aria-pressed', state.cmtSort === 'hot' ? 'true' : 'false');
+    $('cmtNew').setAttribute('aria-pressed', state.cmtSort === 'new' ? 'true' : 'false');
+  }
+
+  function loadComments(append) {
+    var s = state.song;
+    if (!s || state.cmtBusy) return;
+    state.cmtBusy = true;
+    var id = s.id;
+    var offset = append ? state.cmtOffset : 0;
+    if (!append) {
+      state.cmtId = id;
+      $('cmtList').innerHTML = '';
+      $('cmtList').appendChild(el('div', 'cmtnone', '正在拿評論…'));
+      $('cmtMore').hidden = true;
+    } else {
+      $('cmtMore').disabled = true;
+      $('cmtMore').textContent = '載入中…';
+    }
+    api.get('/api/comments', { id: id, sort: state.cmtSort, limit: 20, offset: offset }).then(function (d) {
+      state.cmtBusy = false;
+      if (state.cmtId !== id || $('comments').hidden) return;
+      if (!append) $('cmtList').innerHTML = '';
+      $('cmtTot').textContent = '共 ' + nnum(d.total) + ' 條評論';
+      $('cmtN').textContent = nnum(d.total);
+      $('cmtN').hidden = !d.total;
+      var list = d.comments || [];
+      if (!list.length && !append) {
+        $('cmtList').appendChild(el('div', 'cmtnone', '這首還沒有人留言'));
+      }
+      list.forEach(function (c) { $('cmtList').appendChild(cmtRow(c, state.cmtSort === 'hot')); });
+      state.cmtOffset = offset + list.length;
+      $('cmtMore').hidden = !d.more;
+      $('cmtMore').disabled = false;
+      $('cmtMore').textContent = '載入更多';
+    }).catch(function (e) {
+      state.cmtBusy = false;
+      if (!append) {
+        $('cmtList').innerHTML = '';
+        $('cmtList').appendChild(el('div', 'cmtnone', e.message));
+      } else {
+        $('cmtMore').disabled = false;
+        $('cmtMore').textContent = '載入更多';
+        toast(e.message);
+      }
+    });
+  }
+
+  function openComments() {
+    var s = state.song;
+    if (!s) { toast('先放一首歌'); return; }
+    $('cmtSong').textContent = s.name + ' — ' + s.artists.join(' / ');
+    $('comments').hidden = false;
+    paintCmtBar();
+    if (state.cmtId !== s.id || !$('cmtList').children.length) loadComments(false);
+  }
+
+  function setCmtSort(sort) {
+    if (state.cmtSort === sort) return;
+    state.cmtSort = sort;
+    paintCmtBar();
+    loadComments(false);
+  }
+
+  // ───────────── 收藏進自己的歌單／紅心 ─────────────
+
+  function openCollect() {
+    var s = state.song;
+    if (!s) { toast('先放一首歌'); return; }
+    if (!state.loggedIn) { toast('要先登入你的網易雲帳號'); openLogin(); return; }
+    $('colSong').textContent = s.name + ' — ' + s.artists.join(' / ');
+    $('collect').hidden = false;
+    renderPlaylists();
+    api.get('/api/playlists').then(function (d) {
+      if (!d.loggedIn) { state.loggedIn = false; renderLoginState(); }
+      state.playlists = d.playlists || [];
+      renderPlaylists();
+    }).catch(function (e) {
+      $('colList').innerHTML = '';
+      $('colList').appendChild(el('div', 'cmtnone', e.message));
+    });
+  }
+
+  function renderPlaylists() {
+    var box = $('colList');
+    box.innerHTML = '';
+    if (!state.playlists) { box.appendChild(el('div', 'cmtnone', '正在拿你的歌單…')); return; }
+    var mine = state.playlists.filter(function (p) { return p.mine; });
+    if (!mine.length) { box.appendChild(el('div', 'cmtnone', '你的帳號裡還沒有自己建的歌單')); return; }
+    mine.forEach(function (p) {
+      var b = el('button', 'plk');
+      b.type = 'button';
+      if (p.cover) {
+        var img = el('img');
+        img.alt = '';
+        img.loading = 'lazy';
+        img.src = p.cover + '?param=92y92';
+        img.addEventListener('error', function () { img.replaceWith(el('span', 'ph')); });
+        b.appendChild(img);
+      } else {
+        b.appendChild(el('span', 'ph'));
+      }
+      var meta = el('div', 'meta');
+      meta.appendChild(el('div', 't', p.favorites ? '我喜歡的音樂' : p.name));
+      meta.appendChild(el('div', 's', p.trackCount + ' 首'));
+      b.appendChild(meta);
+      var go = el('span', 'go');
+      go.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+      b.appendChild(go);
+      b.addEventListener('click', function () { collectInto(p, b); });
+      box.appendChild(b);
+    });
+  }
+
+  function collectInto(p, btn) {
+    var s = state.song;
+    if (!s) return;
+    btn.disabled = true;
+    api.post('/api/collect', { playlistId: String(p.id), songId: String(s.id) }).then(function (d) {
+      btn.disabled = false;
+      if (d.ok) {
+        toast('已收進「' + (p.favorites ? '我喜歡的音樂' : p.name) + '」');
+        p.trackCount += 1;
+        if (p.favorites) { state.liked[s.id] = true; renderLikeBtn(); }
+        renderPlaylists();
+        $('collect').hidden = true;
+        return;
+      }
+      if (d.needLogin) { state.loggedIn = false; renderLoginState(); renderActBtns(); }
+      toast(d.message || '沒有收進去');
+    }).catch(function (e) { btn.disabled = false; toast(e.message); });
+  }
+
+  function renderLikeBtn() {
+    var s = state.song;
+    var on = !!(s && state.liked[s.id]);
+    var b = $('likeBtn');
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.classList.toggle('hot', on);
+    b.setAttribute('aria-label', on ? '取消紅心' : '紅心這首歌');
+  }
+
+  function renderActBtns() {
+    var on = state.loggedIn && !publicMode;
+    $('likeBtn').hidden = !on;
+    $('collectBtn').hidden = !on;
+    renderLikeBtn();
+  }
+
+  function toggleLike() {
+    var s = state.song;
+    if (!s) { toast('先放一首歌'); return; }
+    var want = !state.liked[s.id];
+    $('likeBtn').disabled = true;
+    api.post('/api/like', { id: String(s.id), like: want }).then(function (d) {
+      $('likeBtn').disabled = false;
+      if (d.ok) {
+        state.liked[s.id] = want;
+        renderLikeBtn();
+        toast(want ? '已加進「我喜歡的音樂」' : '已取消紅心');
+        state.playlists = null;   // 歌單數量變了，下次重新拿
+        return;
+      }
+      if (d.needLogin) { state.loggedIn = false; renderLoginState(); renderActBtns(); }
+      toast(d.message || '網易雲沒有收下這一次');
+    }).catch(function (e) { $('likeBtn').disabled = false; toast(e.message); });
   }
 
   function renderPlayState() {
@@ -999,7 +1281,11 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
     if (state.loggedIn) {
       $('acctName').textContent = state.profile.nickname || '';
       setImg($('acctAvatar'), state.profile.avatarUrl ? state.profile.avatarUrl + '?param=120y120' : '');
+    } else {
+      state.playlists = null;
+      state.liked = {};
     }
+    renderActBtns();
   }
 
   function refreshStatus() {
@@ -1089,6 +1375,18 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
   $('closePlayer').addEventListener('click', function () { $('player').hidden = true; });
   $('disc').addEventListener('click', function () { setLyricsView(true); });
   $('lyricBtn').addEventListener('click', function () { setLyricsView(!state.showLyrics); });
+  $('cmtBtn').addEventListener('click', openComments);
+  $('likeBtn').addEventListener('click', toggleLike);
+  $('collectBtn').addEventListener('click', openCollect);
+  $('cmtHot').addEventListener('click', function () { setCmtSort('hot'); });
+  $('cmtNew').addEventListener('click', function () { setCmtSort('new'); });
+  $('cmtMore').addEventListener('click', function () { loadComments(true); });
+  $('comments').addEventListener('click', function (e) {
+    if (e.target === $('comments') || e.target.hasAttribute('data-close')) $('comments').hidden = true;
+  });
+  $('collect').addEventListener('click', function (e) {
+    if (e.target === $('collect') || e.target.hasAttribute('data-close')) $('collect').hidden = true;
+  });
 
   var seek = $('seek');
   seek.addEventListener('input', function () {
@@ -1156,6 +1454,8 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;str
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
       if (!$('login').hidden) closeLogin();
+      else if (!$('collect').hidden) $('collect').hidden = true;
+      else if (!$('comments').hidden) $('comments').hidden = true;
       else if (!$('player').hidden) $('player').hidden = true;
     }
   });

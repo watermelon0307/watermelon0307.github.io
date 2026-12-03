@@ -1,0 +1,10 @@
+{
+  "name": "warmth-ncm-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "description": "網易雲音樂的 MCP Server（Streamable HTTP）：歌曲、評論與讚數、我的歌單、收藏、紅心",
+  "bin": { "warmth-ncm-mcp": "./server.js" },
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "NeteaseCloudMusicApi": "^4.25.0" }
+}

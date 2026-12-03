@@ -143,11 +143,15 @@
     ['cart', /cart|basket|加入購物車|加入购物车|購物車|购物车/i],
     ['cart', /\b(click|tap|press|scroll|swipe|navigate|goto|open_page|type|fill|select)\b|點擊|点击|滑動|滑动|輸入|输入/i],   // 操作網頁：會動到畫面，但不花錢
     ['plan', /calendar|event|schedule|todo|task|remind|日曆|日历|行程|待辦|待办|提醒/i],
-    ['read', /profile|account|history|favorite|collection|inbox|帳號|帐号|收藏|歷史|历史|我的/i],
+    // 名字開頭就是在「動自己帳號裡的東西」：收藏、紅心、追蹤。不花錢，但會真的寫進去，所以要你先開權限
+    ['cart', /^(add|put|save|star|like|unlike|fav|favorite|unfavorite|collect|subscribe|unsubscribe|follow|unfollow|insert)[_\-]/i],
+    ['read', /profile|account|history|favorite|collection|inbox|login|session|帳號|帐号|收藏|歷史|历史|我的|登入|登录/i],
     ['search', /search|find|query|lookup|list|get|read|fetch|搜尋|搜索|查詢|查询|列表/i]
   ];
   // 名字開頭就寫明是在「讀」的
   var READV = /^(get|list|read|fetch|search|find|query|lookup|check|show|view|describe)[_\-\s]/i;
+  // 名字就寫明在找公開的東西：說明裡提到「收藏」只是在講用途，不是說它會碰你的帳號
+  var PUBV = /^(search|find|query|lookup|browse|discover)[_\-\s]/i;
   var MINE = /profile|account|history|favorite|collection|inbox|login|session|status|帳號|帐号|收藏|歷史|历史|我的|登入|登录|私訊|私信|會話|会话|訂單|订单/i;
   var MONEY = /pay|payment|checkout|order|purchase|buy|refund|付款|支付|下單|下单|結算|结算|購買|购买|退款/i;
   function needOf(t) {
@@ -156,15 +160,25 @@
     var s = nm + ' ' + String((t && t.description) || '');
     // get_video_comments、read_messages 這種：名字就是在讀，說明裡出現「評論」「私信」不代表它會發出去。
     // 對方自己說它會改東西（readOnlyHint === false），或沾到錢，就不走這條捷徑。
-    if (READV.test(nm) && a.readOnlyHint !== false && !MONEY.test(s)) return MINE.test(s) ? 'read' : 'search';
+    if (READV.test(nm) && !MONEY.test(s)) {
+      // 名字說在讀，但對方自己承認會改東西：名不副實，每次都要你點頭
+      if (a.readOnlyHint === false) return 'order';
+      return MINE.test(nm) || (MINE.test(s) && !PUBV.test(nm)) ? 'read' : 'search';
+    }
+    var hit = '';
     for (var i = 0; i < RULES.length; i++) {
       if (!RULES[i][1].test(s)) continue;
       // 名字像搜尋，但對方自己說它會改東西：不當成搜尋
       if (RULES[i][0] === 'search' && a.readOnlyHint === false) return 'order';
-      return RULES[i][0];
+      hit = RULES[i][0];
+      break;
     }
-    if (a.readOnlyHint === true) return 'search';
-    return 'order';                                            // 看不懂＝要你點頭才做
+    if (!hit) hit = a.readOnlyHint === true ? 'search' : 'order';   // 看不懂＝要你點頭才做
+    // 說明裡有「收藏」不代表它只是在讀：對方自己說會改東西，就不能當成讀取
+    if (hit === 'read' && a.readOnlyHint === false) hit = 'cart';
+    // 對方自己說它會刪東西：不管歸到哪一類，每次都要你點頭
+    if (a.destructiveHint === true && hit !== 'pay' && hit !== 'order') hit = 'order';
+    return hit;
   }
 
   /* ---------- 權限 ---------- */

@@ -72,7 +72,7 @@
       { n: 'Amazon', u: 'https://www.amazon.com/', s: 'oauth', w: 'PA-API 要先有聯盟資格並持續有銷售' }
     ] },
     { k: 'music', n: '音樂娛樂', mod: 'WARMTH MUSIC', d: '歌曲搜尋、歌單管理、播放控制', items: [
-      { n: '網易雲音樂', u: 'https://music.163.com/', s: 'ready', w: '已經能用：餘溫的音樂 App 接得到（自己架的伺服器）', go: 'Music.dc.html' },
+      { n: '網易雲音樂', u: 'https://music.163.com/', s: 'ready', w: '已經能用：搜歌、播放、歌詞，還看得到每首歌的評論和每一條被讚幾次，按一下就收進你自己的歌單或紅心（都用你自己掃碼登入的帳號，存在你自己的電腦上）', go: 'Music.dc.html' },
       { n: 'QQ 音樂', u: 'https://y.qq.com/', s: 'oauth', w: '沒有對外的播放介面' },
       { n: 'Spotify', u: 'https://open.spotify.com/', s: 'mcp', w: 'Web API 可以搜尋與管理歌單；播放要 Premium 帳號，而且要自己申請 App' },
       { n: 'Apple Music', u: 'https://music.apple.com/', s: 'mcp', w: 'MusicKit 要開發者帳號（年費）' }
