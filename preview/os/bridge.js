@@ -10,6 +10,13 @@
   var script = document.currentScript;
   var PAGE = (script && script.getAttribute('data-page')) || (location.pathname.split('/').pop() || '').replace(/\.dc\.html$|\.html$/, '');
   var DESIGN_W = 390, DESIGN_H = 844, MIN_H = 640;
+  // 手機上太小、不好按的連結：用看不見的延伸範圍把可按區域放大（外觀不變）
+  try {
+    var hit = document.createElement('style');
+    hit.textContent = 'a.os[aria-label],a[aria-label="回到主畫面"]:not(.gls),.yw-hit{position:relative}' +
+      'a.os[aria-label]::after,a[aria-label="回到主畫面"]:not(.gls)::after,.yw-hit::after{content:"";position:absolute;inset:-12px -8px}';
+    (document.head || document.documentElement).appendChild(hit);
+  } catch (e) { /* 略過 */ }
 
   // ---------- 外層 App ----------
   var host = null, NEST = null;
