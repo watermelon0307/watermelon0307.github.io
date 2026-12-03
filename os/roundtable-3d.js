@@ -109,6 +109,9 @@ const CSS = `
 .rt-room.d3 .rt-sname .nm { top: calc(var(--ar) * var(--s) + 4px); }
 .rt-room.d3 .rt-sname .nm .t { padding: 0 2px; line-height: 18px; background: none; color: var(--rt-text-primary); letter-spacing: .08em; text-shadow: 0 1px 2px rgba(3, 5, 10, .95), 0 0 8px rgba(3, 5, 10, .9), 0 0 14px rgba(3, 5, 10, .7); }
 .rt-room.d3 .rt-sname.speaking .nm .t { color: var(--rt-warm); }
+/* 分頁（圓桌／聚焦／逐字…）壓在 3D 夜景的天際線上：沒選的字稍微亮一點，加一圈深色字影才讀得到 */
+.rt-room.d3 .rt-vtabs button:not([aria-selected="true"]) { color: rgba(226, 232, 242, .8); }
+.rt-room.d3 .rt-vtabs b { text-shadow: 0 1px 2px rgba(3, 5, 10, .95), 0 0 10px rgba(3, 5, 10, .85), 0 0 18px rgba(3, 5, 10, .6); }
 .rt-room.d3.v-focus .rt-3d { opacity: .46; filter: blur(3px); }
 .rt-room.d3.v-transcript .rt-3d, .rt-room.d3.v-atlas .rt-3d { opacity: .1; filter: blur(6px); }
 .rt-room.d3.v-listen .rt-3d { opacity: .14; filter: blur(8px); }
