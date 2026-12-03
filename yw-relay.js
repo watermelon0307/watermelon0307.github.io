@@ -53,6 +53,12 @@
       headers: h,
       body: m === 'GET' ? undefined : init.body,
       signal: init.signal
+    }).catch(function (e) {
+      // relay 本身也連不上（多半是還沒部署：Supabase 回的 404 沒有跨網域標頭，Safari 一樣只說「Load failed」）
+      if (init.signal && init.signal.aborted) throw e;
+      var e2 = new Error('這個中轉站只允許它自己的網站直接呼叫（CORS），要靠餘溫的「relay」小函式轉一手，但連不上 relay（多半是還沒部署，或還沒登入）。請部署 supabase/functions/relay，或換一個允許 ' + location.origin + ' 的中轉站。');
+      e2.ywRelay = 'unreachable';
+      throw e2;
     }).then(function (r) {
       if (!r.headers.get('x-warmth-relay')) {
         var e = new Error('這個中轉站不讓瀏覽器直接呼叫（CORS），而餘溫的「relay」小函式還沒部署，所以繞不過去。請部署 supabase/functions/relay，或換一個允許 ' + location.origin + ' 的中轉站。');
@@ -73,7 +79,11 @@
       if (init && init.signal && init.signal.aborted) throw e;
       if (!(e instanceof TypeError)) throw e;          // 有狀態碼的錯誤是真的 API 錯誤，不要蓋掉
       var p = viaRelay(url, init);
-      if (!p) throw e;
+      if (!p) {
+        var e3 = new Error('這個中轉站不讓瀏覽器直接呼叫（CORS），要經過餘溫的 relay 轉一手，但這一頁讀不到登入設定。重新整理、確認已登入後再試一次。');
+        e3.ywRelay = 'noconf';
+        throw e3;
+      }
       return p.then(function (r) {
         if (host) { need[host] = 1; save(); }
         return r;
