@@ -287,7 +287,7 @@ def _cookie(body):
 
 
 ROUTES = {
-    "/api/health": lambda q: {"ok": True, "public": True},
+    "/api/health": lambda q: {"ok": True, "public": True, "rev": REV},
     "/api/status": _status,
     "/api/unikey": _unikey,
     "/api/check": _check,
@@ -296,6 +296,8 @@ ROUTES = {
     "/api/lyric": _lyric,
     "/api/pal": _pal,
 }
+# 伺服器版本：打開 /health 就知道 Render 上跑的是不是最新的（2026.12.03＝有掃碼登入、逐字歌詞、封面取色）
+REV = "2026.12.03"
 OPEN_PATHS = ("/api/health", "/health", "/")   # 不用白名單來源也能看（平台的健康檢查、自己用瀏覽器確認）
 
 
@@ -349,7 +351,7 @@ class Handler(BaseHTTPRequestHandler):
         path = parsed.path
         origin = self._origin()
         if path in ("/", "/health"):
-            return self._send(200, {"ok": True, "service": "ncm_web cloud (read-only)"}, origin)
+            return self._send(200, {"ok": True, "service": "ncm_web cloud (read-only)", "rev": REV}, origin)
         fn = ROUTES.get(path)
         if not fn:
             return self._send(404, {"error": "not found"}, origin)
