@@ -14,7 +14,9 @@
   <div class="sp-stage" id="spstage" aria-label="3D 房間：單指旋轉、雙指縮放與平移，點家具互動"></div>
 
   <!-- 開場銜接：主題夜色蓋住第一幀，房間甦醒時淡出 -->
-  <div class="sp-veil" id="spveil" aria-hidden="true"><i class="sp-veil-glow"></i><p class="sp-veil-cap" id="spcap">房間準備中</p></div>
+  <div class="sp-veil" id="spveil" role="progressbar" aria-label="房間準備中"><i class="sp-veil-glow"></i>
+    <svg class="sp-veil-ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="bg" cx="60" cy="60" r="54"/><circle class="fg" id="spring" cx="60" cy="60" r="54"/></svg>
+    <p class="sp-veil-cap" id="spcap">房間準備中</p><p class="sp-veil-sub" id="spsub"></p></div>
 
   <header class="sp-top" id="sptop">
     <button class="sp-ic" id="spback" aria-label="返回桌面" data-act="back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>

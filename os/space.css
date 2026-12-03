@@ -15,10 +15,11 @@
 
 /* —— 玻璃 —— */
 .sp-ic, .sp-read, .sp-dock, .sp-card, .sp-tray, .sp-photo .pp, .sp-sheet, .sp-tag, .sp-toast {
-  background: linear-gradient(165deg, rgba(var(--g1), .55), rgba(var(--g2), .74));
-  -webkit-backdrop-filter: blur(16px) saturate(150%); backdrop-filter: blur(16px) saturate(150%);
+  background: linear-gradient(165deg, rgba(var(--g1), .8), rgba(var(--g2), .9));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .13), inset 0 0 0 1px var(--line), 0 14px 34px -14px rgba(0, 0, 0, .7);
 }
+/* 常駐的 HUD 與大面積的面板不用毛玻璃（壓在每幀重畫的 3D 畫布上，手機與平板每一幀都要多一次全區域取樣）；毛玻璃只留給長按才出現、面積很小的資訊卡。 */
+.sp-card { background: linear-gradient(165deg, rgba(var(--g1), .6), rgba(var(--g2), .78)); -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); }
 
 /* —— 頂部 —— */
 .sp-top { position: absolute; z-index: 6; left: 0; right: 0; top: 0; padding: 14px 14px 0; display: grid; grid-template-columns: 44px 1fr 44px; gap: 8px; align-items: center; transition: opacity .5s var(--ease), transform .6s var(--ease); }
@@ -172,11 +173,18 @@
 .sp-veil { position: absolute; z-index: 25; inset: 0; background: var(--night); pointer-events: none; transition: opacity 1.4s var(--ease); }
 .sp-veil.off { opacity: 0; }
 .sp-veil-glow { position: absolute; left: 50%; top: 46%; width: 260px; height: 260px; margin: -130px 0 0 -130px; border-radius: 50%; background: radial-gradient(circle, rgba(var(--ac), .55), rgba(var(--ac), .08) 55%, transparent 70%); animation: spbreath 3.2s ease-in-out infinite; }
+.sp-veil-ring { position: absolute; left: 50%; top: 46%; width: 132px; height: 132px; margin: -66px 0 0 -66px; transform: rotate(-90deg); overflow: visible; transition: opacity .5s; }
+.sp-veil-ring circle { fill: none; stroke-width: 1.4; }
+.sp-veil-ring .bg { stroke: rgba(var(--ac), .16); }
+.sp-veil-ring .fg { stroke: rgb(var(--ac)); stroke-linecap: round; stroke-dasharray: 339.3; stroke-dashoffset: 339.3; transition: stroke-dashoffset .5s var(--ease); filter: drop-shadow(0 0 6px rgba(var(--ac), .8)); }
+.sp-veil-sub { position: absolute; left: 0; right: 0; top: calc(46% + 148px); margin: 0; text-align: center; font: 400 11px/1 var(--sans); letter-spacing: .2em; padding-left: .2em; color: rgba(var(--ac), .45); transition: opacity .26s; }
+.sp-veil-sub.sw, .sp-veil.off .sp-veil-sub, .sp-veil.off .sp-veil-ring { opacity: 0; }
+.sp-veil.off .sp-veil-glow { animation-play-state: paused; }
 .sp-veil-cap { position: absolute; left: 0; right: 0; top: calc(46% + 120px); margin: 0; text-align: center; font: 400 12px/1 var(--sans); letter-spacing: .5em; padding-left: .5em; color: rgba(var(--ac), .7); transition: opacity .6s; }
 .sp-veil.off .sp-veil-cap { opacity: 0; }
 @keyframes spbreath { 50% { transform: scale(1.18); opacity: .7; } }
 .sp-skip { position: absolute; z-index: 26; right: 16px; bottom: 34px; }
-.sp-skip button { height: 34px; padding: 0 16px; border-radius: 17px; background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1px var(--line); font: 500 12px/1 var(--sans); letter-spacing: .14em; color: rgba(236, 246, 255, .85); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.sp-skip button { height: 44px; min-width: 76px; padding: 0 20px; border-radius: 22px; background: rgba(8, 14, 30, .62); box-shadow: inset 0 0 0 1px var(--line); font: 500 12.5px/1 var(--sans); letter-spacing: .14em; color: rgba(236, 246, 255, .9); }
 .sp-fail { position: absolute; z-index: 50; inset: 0; display: grid; place-items: center; text-align: center; padding: 0 40px; background: var(--night); font: 400 14px/1.8 var(--sans); letter-spacing: .06em; color: var(--dim); }
 .sp-fail b { display: block; font: 600 17px/1.4 var(--serif); letter-spacing: .2em; color: var(--ink); margin-bottom: 8px; }
 .sp-fail p { margin: 0 auto; max-width: 250px; }
@@ -258,3 +266,5 @@
 .citem:not(.ok) .cv { filter: saturate(.4) brightness(.7); }
 /* 第二輪：亮背景（聖誕雪地）上的標題也要清楚 */
 #sp[data-room="christmas"] .sp-top::before { background: linear-gradient(180deg, rgba(12, 28, 46, .8), rgba(12, 28, 46, .42) 55%, rgba(12, 28, 46, 0)); }
+
+.sp-sheet .qnote { margin: 8px 2px 0; font: 400 11px/1.5 var(--sans); color: var(--dim); letter-spacing: .03em; min-height: 17px; }
