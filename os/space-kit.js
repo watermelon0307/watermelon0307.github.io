@@ -12,6 +12,8 @@
      outside(env) → { update(dt,t,live,wx), fogColor, dispose }（窗外）, setup(env) → { update, audio, onQuality, applyExtra, dispose, … }（專屬互動）, act{id: async (f, env)} }
    env＝給 cfg 各 hook 用的工具箱（見 build() 結尾）。 */
 import { loadModel, createBaker, shadowLite as shadowOne, occupancy, mergeBoxes } from './space-merge.js';
+import { petHost, petUpdate, petTap, petPop } from './space-pet.js';
+import { flipPages, wobble } from './space-phys.js';
 const PI = Math.PI, FOLD_WALL = new Set(['wax', 'paper']), FOLD_DECO = new Set(['leather', 'paper', 'wax']), FOLD_FURN = new Set(['concrete', 'brass', 'brushedMetal']);
 
 /** 預設家具（與深海夢遊同樣的十六個位置）；房間用 cfg.names／tips／home／drop 與 heroes 改。 */
@@ -26,9 +28,9 @@ const D0 = [
   { id: 'kitchen', glb: 'kitchen', name: '廚房', kind: 'floor', fp: [2.4, 0.75], home: { x: 2.4, z: 2.0, ry: 0.5 }, app: { href: 'Eats.html', label: '料理' }, tip: '鍋蓋掀開、食材跳出來。', top: { w: 2.2, d: 0.6, y: 0.97 }, focus: 7 },
   { id: 'vanity', glb: 'vanity', name: '梳妝台', kind: 'floor', fp: [1.16, 0.58], home: { x: -3.38, z: 2.35, ry: PI / 2 }, app: { href: 'Studio.dc.html', label: '外觀編輯' }, tip: '鏡子亮起，換個外觀。', top: { w: 1.1, d: 0.5, y: 0.77 }, focus: 6 },
   { id: 'vstool', glb: 'stool', name: '圓凳', kind: 'floor', fp: [0.5, 0.5], home: { x: -2.62, z: 2.35, ry: -PI / 2 }, tip: '梳妝台的圓凳。' },
-  { id: 'easel', glb: 'easel', name: '畫架', kind: 'floor', fp: [1.0, 0.9], home: { x: -2.0, z: 1.5, ry: 0.5 }, app: { label: '繪畫工作室', soon: '畫架上的畫布會展開，之後可以在這裡畫畫、存進相簿。' }, tip: '畫布展開。繪畫工作室準備中。', focus: 6.5 },
+  { id: 'easel', glb: 'easel', name: '畫架', kind: 'floor', fp: [1.0, 0.9], home: { x: -2.0, z: 1.5, ry: 0.5 }, app: { href: 'Paint.html', label: '畫室' }, tip: '畫布展開。打開畫室。', focus: 6.5 },
   { id: 'mailbox', glb: 'mailbox', name: '郵筒', kind: 'floor', fp: [0.5, 0.5], home: { x: -3.42, z: 0.0, ry: PI / 2 }, app: { href: 'Letters.dc.html', label: '信件與通知' }, tip: '旗子升起、信封彈出來。', focus: 6 },
-  { id: 'toybox', glb: 'toybox', name: '玩具箱', kind: 'floor', fp: [0.95, 0.62], home: { x: -0.9, z: 2.2, ry: 0.2 }, app: { label: 'ASMR 解壓', soon: '打開箱蓋，玩具會一個一個彈出來。ASMR 解壓正在準備，之後從這裡進入。' }, tip: '箱蓋掀開，玩具彈出。ASMR 解壓準備中。', focus: 6 },
+  { id: 'toybox', glb: 'toybox', name: '玩具箱', kind: 'floor', fp: [0.95, 0.62], home: { x: -0.9, z: 2.2, ry: 0.2 }, app: { href: 'Embroidery.html', label: '療癒 ASMR' }, tip: '箱蓋掀開，玩具彈出來、落地晃一晃。打開刺繡物語（療癒 ASMR）。', focus: 6 },
   { id: 'petbed', glb: 'petbed', name: '寵物窩', kind: 'floor', fp: [1.2, 1.64], shift: [0, 0, -0.26], home: { x: 0.5, z: 1.85, ry: -0.3 }, app: { href: 'Pet.html', label: '寵物小屋' }, tip: '蓋子打開，寵物探出頭。', focus: 6 },
   { id: 'cstool', glb: 'stool', name: '底座圓凳', kind: 'floor', fp: [0.7, 0.7], scale: 1.4, home: { x: 0.9, z: 0.35, ry: 0 }, tip: '放水晶球的圓凳。', top: { r: 0.3, y: 0.66 } }
 ];
@@ -183,11 +185,13 @@ export async function buildRoom(ctx, cfg) {
   // —— 固定物：窗、門 —— //
   const win = new T.Group(); win.name = 'f:window'; root.add(win);
   { const wc = (SH && SH.window) || { pos: [-0.9, 1.95, -2.9], size: [2.6, 1.9] }; const pm = new T.Mesh(new T.PlaneGeometry(wc.size[0], wc.size[1]), new T.MeshBasicMaterial({ visible: false })); pm.position.set(...wc.pos); if (wc.ry) pm.rotation.y = wc.ry; win.add(pm); }
-  fu.push({ id: 'window', name: cfg.windowName || '窗戶', kind: 'fixed', fixed: true, group: win, footprint: [0, 0], home: { x: 0, y: 0, z: 0, ry: 0 }, tip: '點一下，換天氣與時間。', focusDist: 9, act: async () => { ctx.openWeather && ctx.openWeather(); return false; } });
+  // 門、窗的點擊範圍是看不見的方塊：所在的那面牆朝鏡頭降下時就不能點（不然會擋住牆邊的書桌、郵筒、圓凳）
+  const wallOf = (pos) => { if (!pos) return null; const ax = Math.abs(pos[0]) > Math.abs(pos[2]), nx = ax ? Math.sign(pos[0]) : 0, nz = ax ? 0 : Math.sign(pos[2]); return walls.find((w) => !w.roof && Math.abs(w.n[0] - nx) < 0.3 && Math.abs(w.n[1] - nz) < 0.3) || null; };
+  fu.push({ id: 'window', name: cfg.windowName || '窗戶', kind: 'fixed', fixed: true, group: win, wall: wallOf(((SH && SH.window) || { pos: [-0.9, 1.95, -2.9] }).pos), footprint: [0, 0], home: { x: 0, y: 0, z: 0, ry: 0 }, tip: '點一下，換天氣與時間。', focusDist: 9, act: async () => { ctx.openWeather && ctx.openWeather(); return false; } });
   const doorG = new T.Group(); doorG.name = 'f:door'; root.add(doorG);
   { const dc = (SH && SH.door) || { pos: [-3.66, 1.05, 0.9], size: [0.3, 2.2, 1.2] }; const pm = new T.Mesh(new T.BoxGeometry(...dc.size), new T.MeshBasicMaterial({ visible: false })); pm.position.set(...dc.pos); doorG.add(pm); }
   const doorLeaf = wl && wl.mdl.getObjectByName((SH && SH.door && SH.door.leaf) || 'SM_WallC_door');
-  fu.push({ id: 'door', name: '門', kind: 'fixed', fixed: true, group: doorG, footprint: [0, 0], home: { x: 0, y: 0, z: 0, ry: 0 }, tip: '點一下，去別的主題房間。', focusDist: 8,
+  fu.push({ id: 'door', name: '門', kind: 'fixed', fixed: true, group: doorG, wall: wl || wallOf(((SH && SH.door) || { pos: [-3.66, 1.05, 0.9] }).pos), footprint: [0, 0], home: { x: 0, y: 0, z: 0, ry: 0 }, tip: '點一下，去別的主題房間。', focusDist: 8,
     act: async () => { if (doorLeaf) { tw(doorLeaf.rotation, { y: 1.5 }, 700, { ease: 'out' }); audio && audio.sfx('door'); await sleep(750); } ctx.openRooms && ctx.openRooms(); if (doorLeaf) setTimeout(() => tw(doorLeaf.rotation, { y: 0 }, 600, { ease: 'out' }), 1400); return false; } });
   fu.forEach((f) => { byId[f.id] = f; });
   if (staticsRaw && staticsRaw.length) {
@@ -226,7 +230,7 @@ export async function buildRoom(ctx, cfg) {
   const ACT = {
     async desk(f) { f.rest = () => {}; const s = screens.desk; s.st.t = 0; screenOn('desk', 16); s.redraw(0); tw(f.group.position, { y: 0.05 }, 150, { ease: 'out' }).then(() => tw(f.group.position, { y: 0 }, 320, { ease: 'outBack' })); await ctx.focusOn(f, { dist: 6 }); await sleep(250); },
     async phone(f) { screenOn('phone', 16); screens.phone.redraw(0); pop(f, 0.16); await ctx.focusOn(f, { dist: 4.4 }); await sleep(250); },
-    async diary(f) { const c = node(f, 'SM_Diary_cover'); c && tw(c.rotation, { z: 2.75 }, 700, { ease: 'out' }); f.rest = () => c && tw(c.rotation, { z: 0 }, 500, { ease: 'out' }); await ctx.focusOn(f, { dist: 4.2 }); await sleep(450); },
+    async diary(f) { const c = node(f, 'SM_Diary_cover'); c && tw(c.rotation, { z: 2.75 }, 700, { ease: 'out' }); const pg = flipPages(env, f, c); f.rest = () => { c && tw(c.rotation, { z: 0 }, 500, { ease: 'out' }); pg && pg.close(); }; await ctx.focusOn(f, { dist: 4.2 }); await sleep(600); },   // 封面翻開，書頁一張張翻過去
     async radio(f) { const k1 = node(f, 'SM_Radio_knob1'), k2 = node(f, 'SM_Radio_knob2'); k1 && tw(k1.rotation, { z: -2.2 }, 520, { ease: 'out' }); k2 && tw(k2.rotation, { z: 1.5 }, 700, { ease: 'out' });
       const s = screens.dial; if (s) { s.st.on = true; s.st.tune = 0.64; s.redraw(0); }
       const s0 = f.def.scale || 1; tw(f.group.scale, s0 * 1.06, 130, { ease: 'out' }).then(() => tw(f.group.scale, s0, 380, { ease: 'outBack' }));
@@ -256,7 +260,7 @@ export async function buildRoom(ctx, cfg) {
       audio && audio.sfx('chime'); ctx.stat && ctx.stat('letters'); await ctx.focusOn(f, { dist: 6 }); await sleep(500); },
     async toybox(f) { const lid = node(f, 'SM_Toybox_lid'); lid && tw(lid.rotation, { x: -1.95 }, 600, { ease: 'out' }); f.rest = () => { lid && tw(lid.rotation, { x: 0 }, 500); f.toys && f.toys.forEach((o) => { o.visible = false; }); };
       if (!f.toys) { f.toys = []; const tm = await ld('toys'); ['SM_Toy_a', 'SM_Toy_b', 'SM_Toy_c'].forEach((n) => { const o = tm.getObjectByName(n); if (o) { const g = new T.Group(); g.add(o); g.visible = false; g.userData.noPick = true; g.scale.setScalar(1.8); f.mdl.add(g); f.toys.push(g); } }); }
-      f.toys.forEach((g, i) => { g.visible = true; g.position.set(0, 0.45, 0); g.scale.setScalar(0.01); setTimeout(() => { tw(g.scale, 1.8, 250, { ease: 'out' }); const tx = (i - 1) * 0.42; tw(g.position, [tx * 0.5, 1.2, 0.0], 380, { ease: 'out' }).then(() => tw(g.position, [tx, 0.46, 0.22 * (i % 2 ? 1 : -1)], 520, { ease: 'in' })); tw(g.rotation, { y: 6.28 * (i + 1), x: 0.4 }, 900, { ease: 'out' }); }, 250 + i * 160); });
+      f.toys.forEach((g, i) => { g.visible = true; g.position.set(0, 0.45, 0); g.scale.setScalar(0.01); setTimeout(() => { tw(g.scale, 1.8, 250, { ease: 'out' }); const tx = (i - 1) * 0.42; tw(g.position, [tx * 0.5, 1.2, 0.0], 380, { ease: 'out' }).then(() => tw(g.position, [tx, 0.46, 0.22 * (i % 2 ? 1 : -1)], 520, { ease: 'in' })).then(() => wobble(env, g, [2.8 * (i % 2 ? 1 : -1), 2.2 - i * 1.4])); tw(g.rotation, { y: 6.28 * (i + 1), x: 0.4 }, 880, { ease: 'out' }); }, 250 + i * 160); });   // 落地後像不倒翁一樣晃到停
       audio && audio.sfx('plop'); await ctx.focusOn(f, { dist: 6 }); await sleep(900); },
     async petbed(f) { const lid = node(f, 'SM_Petbed_lid'); lid && tw(lid.rotation, { x: -1.0 }, 700, { ease: 'out' }); f.rest = () => { lid && tw(lid.rotation, { x: 0 }, 600); }; showPet(f); await ctx.focusOn(f, { dist: 6 }); await sleep(700); }
   };
@@ -276,30 +280,13 @@ export async function buildRoom(ctx, cfg) {
   }
   env.glowBall = glowBall;
 
-  // —— 寵物（沿用 Pet 的資料；沒有寵物就不出現） —— //
-  let petObj = null;
-  const pd = ctx.pet.data && ctx.pet.data.pets && ctx.pet.data.pets.length ? (ctx.pet.data.pets.find((p) => p.id === ctx.pet.data.active) || ctx.pet.data.pets[0]) : null;
-  if (pd && byId.petbed) {
-    const pal = pd.pal || {}, pick = (...ks) => { for (const k of ks) if (typeof pal[k] === 'string' && /^#/.test(pal[k])) return pal[k]; const v = Object.values(pal).find((x) => typeof x === 'string' && /^#/.test(x)); return v || '#ffd6e6'; };
-    const body = pick('body', 'main', 'a', 'c1', 'base'), g = new T.Group(); g.name = 'pet';
-    const bm = W3D.mat.felt({ color: body, repeat: 3 });
-    const b = new T.Mesh(new T.SphereGeometry(0.2, 24, 16), bm); b.scale.set(1, 0.9, 1); b.position.y = 0.18; g.add(b);
-    for (const sx of [-1, 1]) { const ear = new T.Mesh(new T.ConeGeometry(0.07, 0.16, 12), bm); ear.position.set(sx * 0.12, 0.38, 0); ear.rotation.z = -sx * 0.25; g.add(ear); const eye = new T.Mesh(new T.SphereGeometry(0.026, 10, 8), new T.MeshStandardMaterial({ color: '#1a1030' })); eye.position.set(sx * 0.075, 0.23, 0.17); g.add(eye); const ch = new T.Mesh(new T.SphereGeometry(0.03, 10, 8), new T.MeshStandardMaterial({ color: '#ff9bb8', roughness: 0.9 })); ch.scale.set(1.2, 0.7, 0.5); ch.position.set(sx * 0.12, 0.17, 0.17); g.add(ch); }
-    baker.bake(g, { flat: true });   // 身體＋耳朵、眼睛＋腮紅烘成一個 mesh
-      g.scale.setScalar(1.3); g.visible = false; let petCast = false; g.traverse((o) => { o.userData.noPick = true; if (o.isMesh) { o.castShadow = !petCast; petCast = true; } }); root.add(g);
-    petObj = { g, tx: 0, tz: 0, walking: false, name: pd.name || '寵物', phase: 0 };
-    { const bh = byId.petbed.home; g.position.set(bh.x + 0.1, level(bh.x + 0.1, bh.z + 0.72), bh.z + 0.72); g.visible = true; }
+  // —— 寵物（沿用桌寵小屋的資料；沒有寵物、或出門探險中就不出現）：外形、行為、跟著換樓層都在 space-pet.js —— //
+  if (byId.petbed) {
+    const pb = byId.petbed, ph = pb.home || { x: 0.5, z: 1.85, ry: 0 };
+    petHost('main', { ctx, T, W3D, root, ground: level, bounds: { minX: BOUNDS.minX, maxX: BOUNDS.maxX, minZ: BOUNDS.minZ, maxZ: BOUNDS.maxZ }, furn: () => fu, bed: pb, bedIn: true, bedY: 0.1,
+      entry: [ph.x + Math.sin(ph.ry || 0) * 0.9, ph.z + Math.cos(ph.ry || 0) * 0.9], say: ctx.say, audio }).catch((e) => console.warn('[space] 寵物', e));
   }
-  function showPet(f) {
-    if (!petObj) return; const g = petObj.g; const p = f.group.localToWorld(new T.Vector3(0, 0.15, -0.16)); g.position.copy(p); g.visible = true; g.scale.setScalar(0.01);
-    tw(g.scale, 1.3, 450, { ease: 'outBack' }); tw(g.position, [p.x, p.y + 0.6, p.z + 0.2], 320, { ease: 'out' }).then(() => tw(g.position, [p.x, p.y + 0.12, p.z + 0.5], 380, { ease: 'in' }));
-  }
-  function stepPet(dt, t) {
-    if (!petObj || !petObj.g.visible) return; const g = petObj.g;
-    const gy = level(g.position.x, g.position.z);
-    if (petObj.walking) { const dx = petObj.tx - g.position.x, dz = petObj.tz - g.position.z, d = Math.hypot(dx, dz); if (d < 0.08) { petObj.walking = false; } else { const v = Math.min(d, dt * 1.6); g.position.x += dx / d * v; g.position.z += dz / d * v; g.rotation.y = Math.atan2(dx, dz); petObj.phase += dt * 12; g.position.y = gy + Math.abs(Math.sin(petObj.phase)) * 0.14; } }
-    else { g.position.y += (gy - g.position.y) * 0.2; g.scale.y = 1.3 * (1 + Math.sin(t * 2.2) * 0.02); }
-  }
+  function showPet(f) { petPop('main', f); }
 
   // —— 專屬互動（房間自己的主角與家具動畫） —— //
   tr('before-setup');
@@ -351,7 +338,7 @@ export async function buildRoom(ctx, cfg) {
     // 減少動態效果（live.calm）：持續的擺動、漂浮、閃爍停在靜止姿勢——給房間的時間凍結在 0、窗外不前進；使用者觸發的互動（dt）照常
     calm = !!live.calm; const ta = calm ? 0 : t;
     outside && outside.update && outside.update(calm ? 0 : dt, ta, live, wx, aw);
-    stepScreens(dt, t); stepPuffs(dt); stepBall(dt); stepPet(dt, ta);
+    stepScreens(dt, t); stepPuffs(dt); stepBall(dt); petUpdate('main', dt, ta, night, calm);
     extra.update && extra.update(dt, ta, live, wx, aw, night, calm);
     const rf = byId.radio; if (rf && audio && audio.radioOn && !calm && !rf.dragging && !(cfg.noRadioShake)) rf.group.position.y = (rf.home.y || 0) + Math.abs(Math.sin(t * 9)) * 0.006;
     if (screens.phone && !scrOn.phone && frameMin !== (new Date().getMinutes())) { frameMin = new Date().getMinutes(); screens.phone.redraw(t); }
@@ -387,14 +374,14 @@ export async function buildRoom(ctx, cfg) {
     onQuality() { baker.requalify(); lightBudget(); extra.onQuality && extra.onQuality(); },
     levelAt: level,
     floorTap(p, c) {
-      if (petObj && petObj.g.visible) { petObj.walking = true; petObj.tx = Math.max(-3.4, Math.min(3.4, p.x)); petObj.tz = Math.max(-2.7, Math.min(2.7, p.z)); audio && audio.sfx('tap'); }
+      petTap('main', p);
       const ring = new T.Mesh(new T.RingGeometry(0.05, 0.08, 32), new T.MeshBasicMaterial({ color: cfg.ringCol || '#ffffff', transparent: true, opacity: 0.8, depthWrite: false })); ring.rotation.x = -PI / 2; ring.position.set(p.x, 0.03 + level(p.x, p.z), p.z); ring.userData.noPick = true; root.add(ring);
       tw(ring.scale, 9, 900, { ease: 'out' }); tw(ring.material, { opacity: 0 }, 900, { ease: 'out' }).then(() => { root.remove(ring); ring.geometry.dispose(); ring.material.dispose(); });
       extra.floorTap && extra.floorTap(p);
     },
     dispose() { outside && outside.dispose && outside.dispose(); extra.dispose && extra.dispose(); baker.dispose(); }
   };
-  room.env = env; room.extra = extra;
+  room.env = env; room.extra = extra; room.rig = { L, pts }; room.flat = (m) => baker.flat(m);
   tr('done');
   return room;
 }

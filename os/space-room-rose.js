@@ -101,7 +101,7 @@ const CFG = {
   },
   canon: { velvet_black: 'velvet_black', ceramic_bone: 'ceramic_bone' },
   names: { sofa: '切斯特沙發', coffee: '金腳茶几', chair: '尖拱轉椅', desk: '雕花書桌', wardrobe: '哥德衣櫃', cabinet: '玻璃展示櫃', tv: '歌劇電視', kitchen: '大理石吧台', vanity: '燭光梳妝台', vstool: '絲絨圓凳', easel: '畫架', mailbox: '金鑄郵筒', toybox: '寶箱', petbed: '玻璃罩寵物窩', cstool: '水晶球底座', radio: '留聲機', crystal: '水晶球' },
-  tips: { radio: '轉動曲柄，唱片慢慢轉起來。點一下開關音樂。', tv: '尖拱的邊框裡，螢幕像一扇小窗亮起。', toybox: '雕花寶箱打開，小東西一件件彈出來。', crystal: '水晶球裡浮起星塵。占卜準備中。', petbed: '玻璃罩掀開，寵物探出頭。', vanity: '鏡子旁的燈泡一顆顆亮起。' },
+  tips: { radio: '轉動曲柄，唱片慢慢轉起來，打開一起聽。長按可以開關音樂、換一首。', tv: '尖拱的邊框裡，螢幕像一扇小窗亮起。', toybox: '雕花寶箱打開，小東西一件件彈出來。打開刺繡物語（療癒 ASMR）。', crystal: '水晶球裡浮起星塵。占卜準備中。', petbed: '玻璃罩掀開，寵物探出頭。', vanity: '鏡子旁的燈泡一顆顆亮起。' },
   heroes: [
     { id: 'rosedome', glb: 'rosedome', name: '玻璃薔薇', kind: 'floor', fp: [1.7, 1.7], home: { x: 0.05, z: -0.15, ry: 0 }, tip: '玻璃罩裡的薔薇。點一下，花瓣一層層綻放。', focus: 7.5 },
     { id: 'candelabra', glb: 'candelabra', name: '五燭台', kind: 'floor', fp: [0.7, 0.7], home: { x: -1.7, z: 0.45, ry: 0 }, tip: '點一下，點燃蠟燭。長按可以一次全熄滅。', focus: 6.5 }
@@ -227,5 +227,7 @@ export default {
     intro: { from: { pos: [2.6, 2.4, 1.2], look: [1.0, 1.3, -0.3], fov: 44 }, fromShort: { pos: [5.0, 11.0, 9.8], look: [0, 0.9, 0.3], fov: 44 } }
   },
   dir: 'rose', matTable: CFG.mats, canon: CFG.canon, layoutV: 2,
+  levels: () => import('./space-lv-rose.js'),     // 月光閣樓、古董收藏室、月下薔薇園（第三輪）
+  house: { sky: { day: ['#4a1a3a', '#c05a6a', '#f6a888'], night: ['#040308', '#140a1c', '#0a0510'] }, fillSky: '#ffd8e0', fillGround: '#3a2a30', bg: '#d8a0a8', bgN: '#06040a', fog: '#d8a0a8', fogN: '#0a0610', mote: '#ffd0d8', az: -28, pol: 62 },
   build(ctx) { return buildRoom(ctx, CFG); }
 };

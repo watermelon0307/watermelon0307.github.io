@@ -19,7 +19,7 @@ const THEMES = {
 export function createAudio({ W3D, stage, theme = 'ocean' }) {
   const TH = THEMES[theme] || THEMES.ocean;
   const ac = W3D.audio.context();
-  const none = { ok: false, start() {}, sfx() {}, attach() {}, radio() {}, ambient() {}, setMuted() {}, dispose() {}, get radioOn() { return false; } };
+  const none = { ok: false, start() {}, sfx() {}, attach() {}, radio() {}, ambient() {}, setMuted() {}, suspend() {}, resume() {}, dispose() {}, get suspended() { return false; }, get radioOn() { return false; } };
   if (!ac) return none;
   const master = ac.createGain(); master.gain.value = 0; master.connect(ac.destination);
   const comp = ac.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 4; comp.connect(master);
@@ -29,8 +29,8 @@ export function createAudio({ W3D, stage, theme = 'ocean' }) {
   for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b0 = 0.99765 * b0 + w * 0.099046; b1 = 0.963 * b1 + w * 0.2965164; b2 = 0.57 * b2 + w * 1.0526913; d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.11; }
   const noise = () => { const s = ac.createBufferSource(); s.buffer = buf; s.loop = true; s.start(ac.currentTime, Math.random() * 2); return s; };
   const timers = new Set(), nodes = [], pans = [];
-  const every = (min, max, fn) => { let h; const go = () => { h = setTimeout(() => { if (dead) return; if (muted || document.hidden) { go(); return; } try { fn(); } catch (e) { /* 略過 */ } go(); }, (min + Math.random() * (max - min)) * 1000); timers.add(h); }; go(); };
-  let muted = false, started = false, radioOn = false, ambOn = true, dead = false;
+  const every = (min, max, fn) => { let h; const go = () => { h = setTimeout(() => { timers.delete(h); if (dead) return; if (muted || heldOff || document.hidden) { go(); return; } try { fn(); } catch (e) { /* 略過 */ } go(); }, (min + Math.random() * (max - min)) * 1000); timers.add(h); }; go(); };
+  let muted = false, started = false, radioOn = false, ambOn = true, dead = false, heldOff = false, suspT = 0;
 
   // 常駐底噪（深海低頻＋水流）
   const bed = ac.createGain(); bed.gain.value = 0; bed.connect(comp);
@@ -103,7 +103,7 @@ export function createAudio({ W3D, stage, theme = 'ocean' }) {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + (timbre === 'organ' ? 0.08 : 0.012)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(lp); lp.connect(g); g.connect(radioBus); o.start(t); o.stop(t + dur + 0.05);
   }
   function radioTick() {
-    if (!radioOn || muted) return;
+    if (!radioOn || muted || heldOff) return;
     const t = ac.currentTime + 0.05;
     if (!TR) {
       if (step % 8 === 0) { CH[ci % 4].forEach((f) => note(f, t, 3.6, 0.13)); ci++; }
@@ -134,7 +134,7 @@ export function createAudio({ W3D, stage, theme = 'ocean' }) {
     sources[name] = obj;
   }
   function sfx(name, o) {
-    if (muted || !started) return;
+    if (muted || !started || heldOff) return;
     const t = ac.currentTime;
     const tone = (f, f2, dur, type, vol, delay) => { const s = t + (delay || 0), os = ac.createOscillator(), g = ac.createGain(); os.type = type || 'sine'; os.frequency.setValueAtTime(f, s); if (f2) os.frequency.exponentialRampToValueAtTime(f2, s + dur); g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(vol, s + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, s + dur); os.connect(g); g.connect(comp); os.start(s); os.stop(s + dur + 0.05); };
     const ns = (dur, f, vol, delay) => { const s = t + (delay || 0), n = noise(), bp = ac.createBiquadFilter(), g = ac.createGain(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 1.2; g.gain.setValueAtTime(vol, s); g.gain.exponentialRampToValueAtTime(0.0001, s + dur); n.connect(bp); bp.connect(g); g.connect(comp); n.stop(s + dur + 0.05); };
@@ -146,6 +146,8 @@ export function createAudio({ W3D, stage, theme = 'ocean' }) {
       case 'shutter': ns(0.05, 3200, 0.5); ns(0.07, 1800, 0.4, 0.07); break;
       case 'switch': tone(300, 200, 0.08, 'square', 0.05); break;
       case 'chime': [523, 659, 784, 1046].forEach((f, i) => tone(f, null, 0.7, 'sine', 0.09, i * 0.09)); break;
+      case 'musicbox': [659, 622, 659, 622, 659, 494, 587, 523, 440].forEach((f, i) => { tone(f, null, 0.6, 'sine', 0.06, i * 0.24); tone(f * 2, null, 0.25, 'sine', 0.015, i * 0.24); }); break;   // 音樂盒（給愛麗絲開頭）
+      case 'bell': [659, 831, 740, 494].forEach((f, i) => { tone(f / 2, null, 1.6, 'sine', 0.09, i * 0.62); tone(f, null, 0.9, 'sine', 0.03, i * 0.62); }); break;   // 落地大鐘報時
       case 'thunder': ns(1.6, 140, 0.9); ns(2.4, 70, 0.8, 0.2); break;
       case 'whoosh': ns(0.5, 900, 0.2); break;
       case 'door': tone(110, 90, 0.5, 'sawtooth', 0.05); ns(0.4, 400, 0.15); break;
@@ -159,7 +161,7 @@ export function createAudio({ W3D, stage, theme = 'ocean' }) {
   const wake = (e) => {
     if (dead || ac.state === 'running' || ac.state === 'closed') { GEST.forEach((t) => window.removeEventListener(t, wake, true)); waking = false; return; }
     if (e && e.isTrusted === false) return;
-    if (started) W3D.audio.resume();
+    if (started && !heldOff && !muted) W3D.audio.resume();
   };
   const resume = () => {
     if (ac.state === 'running') return;
@@ -170,19 +172,24 @@ export function createAudio({ W3D, stage, theme = 'ocean' }) {
   const api = {
     ok: true, ac,
     start() {
-      resume();
+      if (!heldOff) resume();
       if (started) return; started = true;
       const t = ac.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(muted ? 0 : 0.9, t + 1.6);
       bed.gain.setValueAtTime(0, t); bed.gain.linearRampToValueAtTime(ambOn ? 1 : 0, t + 3);
     },
     get started() { return started; },
-    setMuted(v) { muted = !!v; const t = ac.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(muted || !started ? 0 : 0.9, t + 0.4); },
+    setMuted(v) { muted = !!v; const t = ac.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(muted || !started ? 0 : 0.9, t + 0.4);
+      clearTimeout(suspT); if (muted) suspT = setTimeout(() => { if (muted && !dead) { try { ac.state === 'running' && ac.suspend(); } catch (e) { /* 略過 */ } } }, 600); else if (!heldOff && started) resume(); },
+    /** 看不到房間（被 App 蓋住、被外殼收起來、分頁在背景）：整個聲音引擎停下來，不只是把音量拉到 0。 */
+    suspend() { if (heldOff || dead) return; heldOff = true; clearTimeout(suspT); try { ac.state === 'running' && ac.suspend(); } catch (e) { /* 略過 */ } },
+    resume() { if (!heldOff || dead) return; heldOff = false; if (started && !muted) resume(); },
+    get suspended() { return heldOff; },
     ambient(on) { ambOn = !!on; const t = ac.currentTime; bed.gain.cancelScheduledValues(t); bed.gain.setValueAtTime(bed.gain.value, t); bed.gain.linearRampToValueAtTime(ambOn && started ? 1 : 0, t + 1.2); },
     radio(on) { radioOn = on === undefined ? !radioOn : !!on; const t = ac.currentTime; radioBus.gain.cancelScheduledValues(t); radioBus.gain.setValueAtTime(radioBus.gain.value, t); radioBus.gain.linearRampToValueAtTime(radioOn ? 1 : 0, t + (radioOn ? 0.6 : 1.4)); return radioOn; },
     get radioOn() { return radioOn; },
     nextTrack() { if (!TR) return null; track = (track + 1) % TR.length; seqI = 0; wait = 0; step = 0; ci = 0; setTempo(); return TR[track].name; },
     attach, sfx,
-    dispose() { dead = true; GEST.forEach((t) => window.removeEventListener(t, wake, true)); timers.forEach((h) => { clearTimeout(h); clearInterval(h); }); timers.clear(); pans.forEach((p) => p.dispose()); ear.dispose(); nodes.forEach((n) => { try { n.stop && n.stop(); } catch (e) { /* 略過 */ } }); try { master.disconnect(); } catch (e) { /* 略過 */ } }
+    dispose() { dead = true; clearTimeout(suspT); try { ac.state === 'running' && ac.suspend(); } catch (e) { /* 略過 */ } GEST.forEach((t) => window.removeEventListener(t, wake, true)); timers.forEach((h) => { clearTimeout(h); clearInterval(h); }); timers.clear(); pans.forEach((p) => p.dispose()); ear.dispose(); nodes.forEach((n) => { try { n.stop && n.stop(); } catch (e) { /* 略過 */ } }); try { master.disconnect(); } catch (e) { /* 略過 */ } }
   };
   return api;
 }

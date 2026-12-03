@@ -14,12 +14,13 @@
    3. shadowLite：每件大家具只留一個投影的 mesh。 flatten：把一群靜態物件（含 InstancedMesh）壓成一個頂點色 mesh（窗外的雪堆、柵欄、舞台…）。 */
 const UBER_KIND = new Set(['chrome', 'gold', 'silver', 'copper', 'ceramic', 'lacquer', 'plastic', 'iron']), WOOD_KIND = new Set(['walnut', 'darkWood', 'oak']);
 
-export const loadStat = { failed: 0 };   // 抓了兩次還是失敗的模型數（房間打不開時，用來分辨是不是網路的問題）
+export const loadStat = { failed: 0, done: 0, onLoad: null };   // done＝載好的模型數、onLoad（載入進度用）；   // 抓了兩次還是失敗的模型數（房間打不開時，用來分辨是不是網路的問題）
 export async function loadModel(W3D, url) {
   let m;
   try { m = await W3D.assets.model(url); }
   catch (e) { await new Promise((r) => setTimeout(r, 700)); try { m = await W3D.assets.model(url); } catch (e2) { loadStat.failed++; throw e2; } }   // 網路不穩：等一下再抓一次（失敗的不會留在快取裡）
-  dequant(W3D.T, m); return m;
+  dequant(W3D.T, m); loadStat.done++; if (loadStat.onLoad) try { loadStat.onLoad(loadStat); } catch (e) { /* 略過 */ }
+  return m;
 }
 
 /** 落地的靜態擺設佔了哪些格子（俯視，每格 cell 公尺）：拖家具與混搭找位置時避開，才不會把家具拖進茶車、落地燈、盆栽裡。
@@ -304,5 +305,5 @@ export function createBaker(W3D) {
     for (const k in old) old[k].dispose();
     new Set(oldTint).forEach((m) => { tintMats.forEach((v, k) => { if (v === m) tintMats.delete(k); }); m.dispose(); });
   }
-  return { bake, flatten, requalify, mat, tracked, dispose() { tracked.clear(); for (const k in mats) { mats[k].dispose(); delete mats[k]; } tintMats.forEach((m) => m.dispose()); tintMats.clear(); } };
+  return { bake, flatten, requalify, mat, tracked, flat, dispose() { tracked.clear(); for (const k in mats) { mats[k].dispose(); delete mats[k]; } tintMats.forEach((m) => m.dispose()); tintMats.clear(); } };
 }
