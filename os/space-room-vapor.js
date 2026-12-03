@@ -95,7 +95,7 @@ const CFG = {
   },
   canon: { ceramic_mint: 'plastic_mint', felt_peach: 'velvet_peach', felt_lilac: 'velvet_lilac', ceramic_lilac: 'velvet_lilac', plastic_pink: 'ceramic_pink', blackStone_x: 'lacquer_indigo', darkWood_cocoa: 'lacquer_indigo', leather_pearl: 'pearl', ceramic_sky: 'pearl_sky' },
   names: { sofa: '雲朵沙發', coffee: '鉻腳茶几', chair: '鉻環轉椅', desk: '電腦', wardrobe: '虹彩衣櫃', cabinet: '玻璃展示櫃', tv: '電視', kitchen: '汽水吧台', vanity: '梳妝台', vstool: '圓凳', easel: '畫架', mailbox: '郵筒', toybox: '玻璃方塊箱', petbed: '玻璃罩寵物窩', cstool: '稜鏡底座', radio: '收音機', crystal: '光譜稜鏡' },
-  tips: { crystal: '點一下，光穿過稜鏡折出彩虹，改變房間的光。', radio: '點一下開關蒸汽波；長按可以換下一首。', petbed: '玻璃罩升起，寵物探出頭。' },
+  tips: { crystal: '點一下，光穿過稜鏡折出彩虹，改變房間的光。', radio: '點一下打開一起聽；長按可以開關蒸汽波、換下一首。', petbed: '玻璃罩升起，寵物探出頭。' },
   drop: ['aquarium'],
   heroes: [
     { id: 'fluid', glb: 'fluid', name: '流體雕塑', kind: 'floor', fp: [1.9, 1.9], home: { x: 2.8, z: 0.2, ry: 0 }, tip: '碗裡的虹彩流體。點一下觸碰它，漣漪會散開、顏色也跟著變。', focus: 8 },

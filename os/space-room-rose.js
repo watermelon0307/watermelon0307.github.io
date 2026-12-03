@@ -101,7 +101,7 @@ const CFG = {
   },
   canon: { velvet_black: 'velvet_black', ceramic_bone: 'ceramic_bone' },
   names: { sofa: '切斯特沙發', coffee: '金腳茶几', chair: '尖拱轉椅', desk: '雕花書桌', wardrobe: '哥德衣櫃', cabinet: '玻璃展示櫃', tv: '歌劇電視', kitchen: '大理石吧台', vanity: '燭光梳妝台', vstool: '絲絨圓凳', easel: '畫架', mailbox: '金鑄郵筒', toybox: '寶箱', petbed: '玻璃罩寵物窩', cstool: '水晶球底座', radio: '留聲機', crystal: '水晶球' },
-  tips: { radio: '轉動曲柄，唱片慢慢轉起來。點一下開關音樂。', tv: '尖拱的邊框裡，螢幕像一扇小窗亮起。', toybox: '雕花寶箱打開，小東西一件件彈出來。', crystal: '水晶球裡浮起星塵。占卜準備中。', petbed: '玻璃罩掀開，寵物探出頭。', vanity: '鏡子旁的燈泡一顆顆亮起。' },
+  tips: { radio: '轉動曲柄，唱片慢慢轉起來，打開一起聽。長按可以開關音樂、換一首。', tv: '尖拱的邊框裡，螢幕像一扇小窗亮起。', toybox: '雕花寶箱打開，小東西一件件彈出來。', crystal: '水晶球裡浮起星塵。占卜準備中。', petbed: '玻璃罩掀開，寵物探出頭。', vanity: '鏡子旁的燈泡一顆顆亮起。' },
   heroes: [
     { id: 'rosedome', glb: 'rosedome', name: '玻璃薔薇', kind: 'floor', fp: [1.7, 1.7], home: { x: 0.05, z: -0.15, ry: 0 }, tip: '玻璃罩裡的薔薇。點一下，花瓣一層層綻放。', focus: 7.5 },
     { id: 'candelabra', glb: 'candelabra', name: '五燭台', kind: 'floor', fp: [0.7, 0.7], home: { x: -1.7, z: 0.45, ry: 0 }, tip: '點一下，點燃蠟燭。長按可以一次全熄滅。', focus: 6.5 }

@@ -245,6 +245,8 @@ function frame(dt, t) {
     w.cur = w.cur == null ? target : w.cur + (target - w.cur) * (1 - Math.exp(-dt * 7));
     w.group.scale.y = w.cur * (w.intro == null ? 1 : w.intro);
     w.group.visible = w.group.scale.y > 0.002;
+    if (!w.fixed) w.fixed = furn.filter((f) => f.wall === w);     // 門、窗看不見的點擊方塊跟著牆一起降（不會高出降下來的門）
+    for (const f of w.fixed) f.group.scale.y = Math.max(0.02, w.group.scale.y);
     if (w.detail && w.detail.length) { const show = w.cur > 0.36; if (show !== w.detailOn) { w.detailOn = show; for (const o of w.detail) o.visible = show; } }
   });
   if (frameN % 3 === 0) readout();
@@ -283,7 +285,8 @@ function applyLayout(f, anim) {
 function saveLayout(f) { levels && levels.dirty(); rs.layout[f.id] = { x: +f.group.position.x.toFixed(3), y: +f.group.position.y.toFixed(3), z: +f.group.position.z.toFixed(3), ry: +f.group.rotation.y.toFixed(4), on: f.on || null }; Store.save(); }
 function fOf(obj) { while (obj) { if (obj.userData && obj.userData.fid) return byId.get(obj.userData.fid); obj = obj.parent; } return null; }
 function pickF(e) {
-  const hit = stage.pick(e.x, e.y, furn.map((f) => f.group), { recursive: true });
+  // 門、窗所在的牆朝鏡頭降下了：它們看不見的點擊方塊不參與（不然會搶走牆邊家具的點擊）
+  const hit = stage.pick(e.x, e.y, furn.filter((f) => !(f.wall && f.wall.cur != null && f.wall.cur < 0.5)).map((f) => f.group), { recursive: true });
   if (!hit) return null; return fOf(hit.object);
 }
 let lastCard = null;

@@ -90,7 +90,7 @@ function makeBody(T, W3D, R) {
   } else if (sp === 'lumi') {
     add('tail', new T.ConeGeometry(0.06, 0.26, 14), P.tail || P.body, M(0, 0.03, -0.11, 1, 1, 0.8, -PI / 2 - 0.35, 0, 0));
     for (let k = 0; k < 3; k++) add('tail', new T.ConeGeometry(0.018, 0.05, 6), P.accent, M(0, 0.07 - k * 0.02, -0.04 - k * 0.07, 1, 1, 1, -0.3, 0, 0));
-  } else add('tail', S(0.068, 16, 12), P.tail || '#ffffff', M(0, 0.0, -0.02));
+  } else add('core', S(0.068, 16, 12), P.tail || '#ffffff', M(0, 0.13, -0.19));   // 圓尾巴（棉花球、奶油、雲）不搖，直接併進身體，省一個 draw call
   // 翅膀（有的才有）
   if (pa.wings || (sp === 'lumi' && (R.f && R.f.stage >= 3))) for (const sx of [-1, 1]) add('wings', S(0.11, 14, 10), P.glow || P.accent, M(sx * 0.11, 0.02, 0, 1, 0.62, 0.14, 0, sx * 0.55, sx * -0.5));
   const merge = (list) => (list.length ? (T.mergeGeometries ? T.mergeGeometries(list) : list[0]) : null);
@@ -114,6 +114,14 @@ function glyphTex(T, ch, bubble) {
   g.font = 'bold ' + (bubble ? 28 : 40) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = bubble ? '#ff6a9a' : '#ffffff';
   if (!bubble) { g.strokeStyle = 'rgba(80,60,120,.55)'; g.lineWidth = 5; g.strokeText(ch, 32, 34); }
   g.fillText(ch, 32, bubble ? 29 : 34);
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+}
+
+/** 睡覺的 z Z Z（由小到大斜著往上） */
+function zzzTex(T) {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  [[34, 98, 26], [62, 66, 36], [96, 30, 48]].forEach(([x, y, sz]) => { g.font = 'bold ' + sz + 'px sans-serif'; g.strokeStyle = 'rgba(80,60,120,.55)'; g.lineWidth = 6; g.strokeText('Z', x, y); g.fillStyle = '#ffffff'; g.fillText('Z', x, y); });
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
 }
 
@@ -155,7 +163,7 @@ function createPet(ctx, T, W3D, pd, rig) {
   // 想事情的泡泡、睡覺的 Z、愛心
   const bubT = { '?': glyphTex(T, '?', true), '♪': glyphTex(T, '♪', true), '♡': glyphTex(T, '♡', true), '!': glyphTex(T, '!', true) };
   const bub = new T.Sprite(new T.SpriteMaterial({ map: bubT['?'], transparent: true, depthWrite: false })); bub.scale.setScalar(0.2); bub.position.set(0.16, 0.62, 0); bub.visible = false; bub.userData.noPick = true; bub.raycast = () => {}; g.add(bub);
-  const zT = glyphTex(T, 'Z', false), zs = [0, 1, 2].map(() => { const s = new T.Sprite(new T.SpriteMaterial({ map: zT, transparent: true, depthWrite: false, opacity: 0 })); s.visible = false; s.userData.noPick = true; s.raycast = () => {}; g.add(s); return s; });
+  const zz = new T.Sprite(new T.SpriteMaterial({ map: zzzTex(T), transparent: true, depthWrite: false, opacity: 0 })); zz.visible = false; zz.userData.noPick = true; zz.raycast = () => {}; g.add(zz);   // 一張圖畫三個 Z（一個 draw call）
   const env = { T };
   const hearts = emitter(env, g, [0, 0.45, 0], { tex: 'heart', color: '#ff7aa8', n: 10, size: 0.09, rate: 0, h: 0.6, spread: 0.3, speed: [0.5, 0.9], wob: 0.06 }); hearts.pts.visible = false;
   // 玩具球
@@ -313,7 +321,7 @@ function createPet(ctx, T, W3D, pd, rig) {
       // 泡泡、Z、愛心
       if (S.bubT > 0) { S.bubT -= dt; bub.material.opacity = Math.min(1, S.bubT * 3); if (S.bubT <= 0) bub.visible = false; }
       const zOn = S.mode === 'sleep' && !calm;
-      zs.forEach((z, i) => { if (!zOn) { z.visible = false; return; } const ph = (t * 0.45 + i / 3) % 1; z.visible = true; z.position.set(0.12 + ph * 0.12, 0.5 + ph * 0.42, 0); z.scale.setScalar(0.07 + ph * 0.09); z.material.opacity = Math.sin(ph * PI) * 0.9; });
+      if (!zOn) zz.visible = false; else { const ph = (t * 0.32) % 1; zz.visible = true; zz.position.set(0.16 + ph * 0.08, 0.56 + ph * 0.26, 0); zz.scale.setScalar(0.26 + ph * 0.06); zz.material.opacity = Math.min(1, Math.sin(ph * PI) * 1.4) * 0.95; }
       if (hearts.pts.visible) { hearts.update(dt, t, false); S.heartT -= dt; if (S.heartT <= 0) hearts.pts.visible = false; }
       shadow.material.opacity = 0.8 - Math.min(0.5, (g.position.y - gy) * 2 + hopY * 2);
     }

@@ -201,11 +201,11 @@ export default {
     // —— 固定物：觀景窗、門、漂浮水母 —— //
     const win = new T.Group(); win.name = 'f:window'; root.add(win);
     { const pm = new T.Mesh(new T.PlaneGeometry(2.8, 2.4), new T.MeshBasicMaterial({ visible: false })); pm.position.set(-0.85, 1.75, -3.0); win.add(pm); }
-    fu.push({ id: 'window', name: '海底觀景窗', kind: 'fixed', fixed: true, group: win, footprint: [0, 0], home: { x: 0, y: 0, z: 0, ry: 0 }, tip: '點一下，換天氣與時間。', focusDist: 9, act: async () => { ctx.openWeather && ctx.openWeather(); return false; } });
+    fu.push({ id: 'window', name: '海底觀景窗', kind: 'fixed', fixed: true, group: win, wall: wb, footprint: [0, 0], home: { x: 0, y: 0, z: 0, ry: 0 }, tip: '點一下，換天氣與時間。', focusDist: 9, act: async () => { ctx.openWeather && ctx.openWeather(); return false; } });
     const doorG = new T.Group(); doorG.name = 'f:door'; root.add(doorG);
-    { const pm = new T.Mesh(new T.BoxGeometry(0.3, 2.2, 1.2), new T.MeshBasicMaterial({ visible: false })); pm.position.set(-3.66, 1.05, 0.9); doorG.add(pm); }
+    { const pm = new T.Mesh(new T.BoxGeometry(0.16, 2.2, 1.2), new T.MeshBasicMaterial({ visible: false })); pm.position.set(-3.73, 1.05, 0.9); doorG.add(pm); }   // 貼著牆面（太厚會凸進房間，擋住旁邊郵筒的點擊）
     const doorLeaf = wl.mdl.getObjectByName('SM_WallC_door');
-    fu.push({ id: 'door', name: '門', kind: 'fixed', fixed: true, group: doorG, footprint: [0, 0], home: { x: 0, y: 0, z: 0, ry: 0 }, tip: '點一下，去別的主題房間。', focusDist: 8,
+    fu.push({ id: 'door', name: '門', kind: 'fixed', fixed: true, group: doorG, wall: wl, footprint: [0, 0], home: { x: 0, y: 0, z: 0, ry: 0 }, tip: '點一下，去別的主題房間。', focusDist: 8,
       act: async () => { if (doorLeaf) { tw(doorLeaf.rotation, { y: 1.5 }, 700, { ease: 'out' }); audio && audio.sfx('door'); await sleep(750); } ctx.openRooms && ctx.openRooms(); if (doorLeaf) setTimeout(() => tw(doorLeaf.rotation, { y: 0 }, 600, { ease: 'out' }), 1400); return false; } });
     const jellyFx = [];
     for (let i = 0; i < 3; i++) {

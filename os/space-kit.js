@@ -184,11 +184,13 @@ export async function buildRoom(ctx, cfg) {
   // —— 固定物：窗、門 —— //
   const win = new T.Group(); win.name = 'f:window'; root.add(win);
   { const wc = (SH && SH.window) || { pos: [-0.9, 1.95, -2.9], size: [2.6, 1.9] }; const pm = new T.Mesh(new T.PlaneGeometry(wc.size[0], wc.size[1]), new T.MeshBasicMaterial({ visible: false })); pm.position.set(...wc.pos); if (wc.ry) pm.rotation.y = wc.ry; win.add(pm); }
-  fu.push({ id: 'window', name: cfg.windowName || '窗戶', kind: 'fixed', fixed: true, group: win, footprint: [0, 0], home: { x: 0, y: 0, z: 0, ry: 0 }, tip: '點一下，換天氣與時間。', focusDist: 9, act: async () => { ctx.openWeather && ctx.openWeather(); return false; } });
+  // 門、窗的點擊範圍是看不見的方塊：所在的那面牆朝鏡頭降下時就不能點（不然會擋住牆邊的書桌、郵筒、圓凳）
+  const wallOf = (pos) => { if (!pos) return null; const ax = Math.abs(pos[0]) > Math.abs(pos[2]), nx = ax ? Math.sign(pos[0]) : 0, nz = ax ? 0 : Math.sign(pos[2]); return walls.find((w) => !w.roof && Math.abs(w.n[0] - nx) < 0.3 && Math.abs(w.n[1] - nz) < 0.3) || null; };
+  fu.push({ id: 'window', name: cfg.windowName || '窗戶', kind: 'fixed', fixed: true, group: win, wall: wallOf(((SH && SH.window) || { pos: [-0.9, 1.95, -2.9] }).pos), footprint: [0, 0], home: { x: 0, y: 0, z: 0, ry: 0 }, tip: '點一下，換天氣與時間。', focusDist: 9, act: async () => { ctx.openWeather && ctx.openWeather(); return false; } });
   const doorG = new T.Group(); doorG.name = 'f:door'; root.add(doorG);
   { const dc = (SH && SH.door) || { pos: [-3.66, 1.05, 0.9], size: [0.3, 2.2, 1.2] }; const pm = new T.Mesh(new T.BoxGeometry(...dc.size), new T.MeshBasicMaterial({ visible: false })); pm.position.set(...dc.pos); doorG.add(pm); }
   const doorLeaf = wl && wl.mdl.getObjectByName((SH && SH.door && SH.door.leaf) || 'SM_WallC_door');
-  fu.push({ id: 'door', name: '門', kind: 'fixed', fixed: true, group: doorG, footprint: [0, 0], home: { x: 0, y: 0, z: 0, ry: 0 }, tip: '點一下，去別的主題房間。', focusDist: 8,
+  fu.push({ id: 'door', name: '門', kind: 'fixed', fixed: true, group: doorG, wall: wl || wallOf(((SH && SH.door) || { pos: [-3.66, 1.05, 0.9] }).pos), footprint: [0, 0], home: { x: 0, y: 0, z: 0, ry: 0 }, tip: '點一下，去別的主題房間。', focusDist: 8,
     act: async () => { if (doorLeaf) { tw(doorLeaf.rotation, { y: 1.5 }, 700, { ease: 'out' }); audio && audio.sfx('door'); await sleep(750); } ctx.openRooms && ctx.openRooms(); if (doorLeaf) setTimeout(() => tw(doorLeaf.rotation, { y: 0 }, 600, { ease: 'out' }), 1400); return false; } });
   fu.forEach((f) => { byId[f.id] = f; });
   if (staticsRaw && staticsRaw.length) {

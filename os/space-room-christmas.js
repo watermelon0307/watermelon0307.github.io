@@ -82,7 +82,7 @@ const CFG = {
   },
   canon: {},
   names: { sofa: '木框絨布沙發', coffee: '圓茶几', chair: '木條轉椅', desk: '電腦', wardrobe: '松木衣櫃', cabinet: '展示櫃', tv: '壁爐', kitchen: '熱可可廚房', vanity: '梳妝台', vstool: '圓凳', easel: '畫架', mailbox: '郵筒', toybox: '禮物盒', petbed: '寵物小木屋', cstool: '雪球底座', radio: '聖誕收音機', crystal: '玻璃雪球' },
-  tips: { tv: '壁爐的火在跳動，上面的電視可以一起看影音。長按可以添柴。', kitchen: '鍋子掀開，熱可可冒出香氣。', crystal: '點一下搖晃雪球，雪花慢慢落下。', radio: '點一下開關聖誕音樂；長按可以換下一首。', toybox: '緞帶蓋子掀開，小東西彈出來。ASMR 解壓準備中。', petbed: '小木屋的屋頂掀開，寵物探出頭。' },
+  tips: { tv: '壁爐的火在跳動，上面的電視可以一起看影音。長按可以添柴。', kitchen: '鍋子掀開，熱可可冒出香氣。', crystal: '點一下搖晃雪球，雪花慢慢落下。', radio: '點一下打開一起聽；長按可以開關聖誕音樂、換下一首。', toybox: '緞帶蓋子掀開，小東西彈出來。ASMR 解壓準備中。', petbed: '小木屋的屋頂掀開，寵物探出頭。' },
   // 格局（山屋）：聖誕樹在右前角、禮物堆在樹旁；熱可可廚房貼著右牆、靠近壁爐；梳妝台換到左牆窗邊，電腦桌在門的另一側
   home: { coffee: { x: 0.2, z: -0.5 }, cstool: { x: -0.2, z: 1.0 }, toybox: { x: -1.5, z: 2.3, ry: 0.1 }, petbed: { x: -0.25, z: 2.0, ry: 0.2 }, easel: { x: -1.95, z: 0.55, ry: 0.4 },
     kitchen: { x: 3.2, z: -0.85, ry: -PI / 2 }, vanity: { x: -3.38, z: -1.4 }, vstool: { x: -2.62, z: -1.4 }, desk: { x: -3.3, z: 2.13 }, chair: { x: -2.42, z: 2.13 } },
@@ -172,7 +172,7 @@ const CFG = {
     const markLeaves = () => { leafMats.clear(); tmdl.traverse((o) => { if (!o.isMesh || !o.material || !o.material.emissive || !/^(pine|felt_green)/.test(o.userData.mn || '')) return; if (!o.material.userData.treeLeaf) { o.material = o.material.clone(); o.material.userData.treeLeaf = true; o.material.userData.w3dKeep = true; } o.material.emissive.set('#1f5c36'); leafMats.add(o.material); }); };
     markLeaves();
     const garland = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(lpos.map((p) => p.clone().multiplyScalar(0.98))), 160, 0.016, 5, false), W3D.mat.gold({ color: '#e8b85a' })); garland.visible = false; garland.userData.noPick = true; tmdl.add(garland);
-    const star = node(treeF, 'SM_Tree_star'); let stage3 = rs.tree == null ? 3 : rs.tree, shown = [0, 0, 0];
+    const star = node(treeF, 'SM_Tree_star'); let stage3 = rs.tree == null ? 2 : rs.tree, shown = [0, 0, 0];   // 預設掛好球與燈串，第一次點是「掛上緞帶與星星、完成」，不是收掉
     function paintTree(k, quiet) {
       if (k >= 1) balls.visible = true; if (k >= 2) lightsG.visible = true; if (k >= 3) garland.visible = true;
       if (quiet) { ballK.fill(k >= 1 ? 1 : 0); lightsG.visible = k >= 2; garland.visible = k >= 3; balls.visible = k >= 1; }

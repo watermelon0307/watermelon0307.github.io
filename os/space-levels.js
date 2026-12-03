@@ -376,7 +376,15 @@ export function createLevels(core) {
     hitboxes().visible = inHouse;
     if (sky) sky.visible = inHouse || hk > 0.001; if (motes) motes.visible = inHouse && !W3D.reduced;
     for (const id in LVL) { const L = LVL[id]; if (L.root) L.root.traverse((o) => { if (o.userData && o.userData.facade) o.visible = !inHouse; }); }
+    houseCasters(inHouse);
     stage.renderer.shadowMap.needsUpdate = true;
+  }
+  /** 剖面圖是遠景：家具的影子小到看不出來，只留各層簡化模型的影子（陰影那一趟少畫 6–11 次，轉鏡頭時不超過 150）。回到樓層再還原。 */
+  function houseCasters(inHouse) {
+    for (const id in LVL) {
+      const r = LVL[id].root; if (!r) continue;
+      r.traverse((o) => { if (!o.isMesh) return; if (inHouse && id === cur) { if (o.castShadow) { o.castShadow = false; o.userData.hcs = 1; } } else if (o.userData.hcs) { o.castShadow = true; o.userData.hcs = 0; } });
+    }
   }
   /** 主屋的牆與外景藏起來之後，天氣粒子跟著鏡頭到那一層的上方。 */
   function weatherAt(id) {
