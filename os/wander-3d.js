@@ -12,6 +12,7 @@
      V.photo({ pos, look, fov, w, h, ev, q }) → JPEG dataURL（從那個位置真的拍一張）；V.snap(同上, 當時的 env) 用當時的天光重拍
      V.shoot({ x, y, w, h }, 倍率, 品質)   玩家相機：拍下觀景窗框住的那一塊；V.lens(fov)、V.ev(曝光補償)
      V.state { night, el, phase }   V.pose()   V.stage（W3D 的 stage）   V.dispose()
+     V.fx   後製（環境光遮蔽、邊緣受光、光暈、景深、調色）：.setting（auto／on／lite／off）.set(v) .level（0 關、1 精簡、2 全開）.state{ failed, why }
    城市是一個靜態網格（MeshLambertMaterial，onBeforeCompile 加上：程序窗戶、夜間窗光、地標洗牆光、路面標線、濕路面、積雪、
    用建築高度圖算的環境遮蔽）。天空、水面、光點、雨雪是各自的 ShaderMaterial。車、行人、船是 InstancedMesh／小模型。 */
 import W3D from './w3d.js';
@@ -629,6 +630,7 @@ function mount(el, city, opts) {
     UN.uTimeW.value += dt * (0.6 + 0.4 * Math.min(3, E.pace)); UN.uSkyCol.value.copy(cHor).lerp(cTop, 0.4);
     watU.uRough.value = 0.8 + cur.wind * 0.7 + cur.rain * 0.6;
     trailDim.value = 1 - 0.5 * night;
+    fx.state.night = night; fx.state.fogD = fd; fx.state.focus = pose.dist; fx.state.dof = mode === 'street' ? 0 : 1; fx.govern(dt, E.pace > 12 ? 0 : stage.stats.fps);   // 快轉時畫面慢是模擬在忙，不算在後製頭上
     glowU.uNightG.value = clamp(night * 1.15 + ov * 0.12 * sstep(14, 4, elD), 0, 1); glowU.uPx.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
     // 車與人
     const pace = clamp(E.pace, 0, 6); stepAgents(dt, pace, crowdAt(E.hour) * (1 - cur.rain * 0.45), night);
@@ -657,6 +659,185 @@ function mount(el, city, opts) {
     const cw = el.clientWidth, ch = el.clientHeight, y = Math.round(vs.cur * 2) / 2;
     if (y !== vs.ay || cw !== vs.w || ch !== vs.h) { vs.ay = y; vs.w = cw; vs.h = ch; if (y) camera.setViewOffset(cw, ch, 0, y, cw, ch); else camera.clearViewOffset(); camera.updateProjectionMatrix(); }
   }
+  // ---------- 後製 ----------
+  /* 場景畫完再過一道後製，畫面才像一張「算好的圖」而不是即時預覽。做法對照離線算圖的收尾流程（AO、邊緣受光、Bloom／Glare、景深、色彩管理、暗角）：
+       場景 → HDR 畫布（多重取樣＋深度）→ 半解析度的環境光遮蔽（牆角、屋簷下、樓與樓之間、樹下會暗）與邊緣受光（凸出來的稜線亮一點）
+            → 逐級縮小做光暈與景深用的模糊 → 合成：銳化、移軸景深、AO、光暈 → 色調映射 → 調色、暗角、抖色 → 螢幕
+     只在中、高畫質開。裝置不支援 HDR 畫布、第一張畫出來是黑的、或開了以後一直低於 22 fps，會自己降一級或關掉；
+     玩家在選單可以改（存 localStorage 'warmth.wander.fx'：auto／on／lite／off）。拍照（grab）走同一條路，用另一組比較小的畫布。 */
+  const fx = (() => {
+    const ext = renderer.extensions, okHdr = !!(ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float'));
+    const FXKEY = 'warmth.wander.fx', CAPKEY = 'warmth.wander.fxcap';
+    let setting = 'auto', cap = 2;
+    try { const v = localStorage.getItem(FXKEY); if (v === 'on' || v === 'lite' || v === 'off') setting = v; const c = localStorage.getItem(CAPKEY); if (c === '1' || c === '0') cap = +c; } catch (e) { /* 略過 */ }
+    const base = renderer.render.bind(renderer), v2 = new T.Vector2();
+    const S = { level: 0, failed: !okHdr, why: okHdr ? '' : 'no-hdr', capturing: false, checks: 0, slow: 0, age: 0, dof: 1, focus: 300, night: 0, fogD: 0.0003, sun: 1 };
+    const want = () => S.failed ? 0 : setting === 'off' ? 0 : setting === 'on' ? 2 : setting === 'lite' ? 1 : (W3D.gpu && W3D.gpu.soft) ? 0 : Math.min(cap, Q.tier === 'high' ? 2 : Q.tier === 'mid' ? 1 : 0);
+    const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+    const mk = (fs, uniforms, o) => new T.ShaderMaterial(Object.assign({ vertexShader: VS, fragmentShader: fs, uniforms, depthTest: false, depthWrite: false, toneMapped: false, fog: false }, o || {}));
+    const qScene = new T.Scene(), qCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new T.Mesh(new T.PlaneGeometry(2, 2), null); quad.frustumCulled = false; qScene.add(quad);
+    const draw = (m, target) => { quad.material = m; renderer.setRenderTarget(target); base(qScene, qCam); };
+    const LIN = 'uniform float uPA, uPB; float lin(float d) { return uPB / (d * 2.0 - 1.0 + uPA); }\n';   // 深度值 → 離鏡頭的距離（公尺）
+
+    /* 環境光遮蔽（Scalable Ambient Obscurance 的估計式；半徑跟著距離放大，近看遠看都有）＋邊緣受光（深度比上下左右的鄰居近的地方＝稜線，亮一點；凹縫暗一點） */
+    const uAO = { tDepth: { value: null }, uInvProj: { value: new T.Matrix4() }, uTexel: { value: new T.Vector2() }, uRad: { value: new T.Vector2() }, uK: { value: 0.03 }, uInt: { value: 1 }, uPix: { value: 0.001 }, uZK: { value: 1 } };
+    const aoMat = (taps) => mk(`#define TAPS ${taps}
+      uniform sampler2D tDepth; uniform mat4 uInvProj; uniform vec2 uTexel, uRad; uniform float uK, uInt, uPix, uZK; varying vec2 vUv;
+      vec3 vq(vec2 uv, float d) { vec4 h = uInvProj * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return h.xyz / h.w; }
+      vec3 vp(vec2 uv) { return vq(uv, texture2D(tDepth, uv).r); }
+      const float B4[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);   // 取樣方向每 4×4 個像素轉一輪，之後的模糊剛好把這個花紋抹平
+      void main() {
+        float d0 = texture2D(tDepth, vUv).r;
+        if (d0 >= 0.99999) { gl_FragColor = vec4(1.0, 0.5, 0.0, 1.0); return; }
+        vec2 ox = vec2(uTexel.x * 2.0, 0.0), oy = vec2(0.0, uTexel.y * 2.0);
+        float dl = texture2D(tDepth, vUv - ox).r, dr = texture2D(tDepth, vUv + ox).r, du = texture2D(tDepth, vUv + oy).r, dd = texture2D(tDepth, vUv - oy).r;
+        vec3 P = vq(vUv, d0), Pl = vq(vUv - ox, dl), Pr = vq(vUv + ox, dr), Pu = vq(vUv + oy, du), Pd = vq(vUv - oy, dd);
+        vec3 dx = abs(Pr.z - P.z) < abs(P.z - Pl.z) ? Pr - P : P - Pl, dy = abs(Pu.z - P.z) < abs(P.z - Pd.z) ? Pu - P : P - Pd;
+        vec3 N = normalize(cross(dx, dy));
+        float dist = -P.z, R = clamp(uK * dist, 0.9, 70.0), R2 = R * R, ao = 0.0;
+        ivec2 ip = ivec2(mod(gl_FragCoord.xy, 4.0)); float rot = (B4[ip.x + ip.y * 4] + 0.5) / 16.0 * 6.2831853;
+        /* 邊緣：深度緩衝的值在平面上是線性的，所以「四個鄰居的平均 − 自己」在平面上是 0；凸出來的稜線、輪廓是正的，凹縫是負的 */
+        float edge = clamp(((dl + dr + du + dd) * 0.25 - d0) * uZK * dist / uPix, -1.0, 1.0);
+        vec2 rad = uRad * (R / max(uK * dist, 1e-4));
+        for (int i = 0; i < TAPS; i++) {
+          float fi = (float(i) + 0.5) / float(TAPS), an = float(i) * 2.3999632 + rot;
+          vec3 Qp = vp(vUv + vec2(cos(an), sin(an)) * sqrt(fi) * rad), v = Qp - P; float vv = dot(v, v), f = max(R2 - vv, 0.0);
+          ao += f * f * f * max((dot(v, N) - 0.035 * R) / (vv + 0.012 * R2), 0.0);
+        }
+        ao = clamp(1.0 - ao * 5.0 * uInt / (float(TAPS) * R2 * R2 * R), 0.0, 1.0);
+        gl_FragColor = vec4(ao, 0.5 + 0.5 * edge, 0.0, 1.0);
+      }`, uAO);
+    const mAO = { 2: aoMat(10), 1: aoMat(6) };
+    /* 遮蔽的雜點抹平：橫、直各一次，跨過深度落差的地方不混（牆的陰影不會滲到天空或後面的樓） */
+    const uBl = { tAO: { value: null }, tDepth: { value: null }, uDir: { value: new T.Vector2() }, uPA: { value: 0 }, uPB: { value: 1 } };
+    const mBlur = mk(LIN + `uniform sampler2D tAO, tDepth; uniform vec2 uDir; varying vec2 vUv;
+      void main() {
+        float dc = texture2D(tDepth, vUv).r; if (dc >= 0.99999) { gl_FragColor = vec4(1.0, 0.5, 0.0, 1.0); return; }
+        float zc = lin(dc), ws = 0.0; vec2 acc = vec2(0.0);
+        for (int i = 0; i < 4; i++) { vec2 uv = vUv + uDir * (float(i) - 1.5); float z = lin(texture2D(tDepth, uv).r), w = max(0.0, 1.0 - abs(z - zc) / (0.05 * zc + 0.25)); acc += texture2D(tAO, uv).rg * w; ws += w; }
+        gl_FragColor = vec4(acc / max(ws, 1e-4), 0.0, 1.0);
+      }`, uBl);
+    /* 縮小一半（四點取樣）。uThr > 0 時只留比門檻亮的部分（光暈的來源） */
+    const uDn = { tSrc: { value: null }, uTexel: { value: new T.Vector2() }, uThr: { value: 0 } };
+    const mDown = mk(`uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uThr; varying vec2 vUv;
+      void main() {
+        vec3 c = (texture2D(tSrc, vUv + uTexel * vec2(-1.0, -1.0)).rgb + texture2D(tSrc, vUv + uTexel * vec2(1.0, -1.0)).rgb + texture2D(tSrc, vUv + uTexel * vec2(-1.0, 1.0)).rgb + texture2D(tSrc, vUv + uTexel * vec2(1.0, 1.0)).rgb) * 0.25;
+        c = min(max(c, vec3(0.0)), vec3(24.0));
+        if (uThr > 0.0) { float l = max(c.r, max(c.g, c.b)), kn = uThr * 0.5, s = clamp(l - uThr + kn, 0.0, 2.0 * kn); s = s * s / (4.0 * kn + 1e-4); c *= max(s, l - uThr) / max(l, 1e-4); }
+        gl_FragColor = vec4(c, 1.0);
+      }`, uDn);
+    /* 合成 */
+    const uC = { tScene: { value: null }, tDepth: { value: null }, tAO: { value: null }, tHalf: { value: null }, tQuarter: { value: null }, tB1: { value: null }, tB2: { value: null }, tB3: { value: null },
+      uTexel: { value: new T.Vector2() }, uPA: { value: 0 }, uPB: { value: 1 }, uAO: { value: 0.6 }, uEdge: { value: 0.12 }, uAOTint: { value: new T.Color(0.50, 0.55, 0.68) }, uBloom: { value: 0.5 }, uBT: { value: 2.6 },
+      uDof: { value: 1 }, uFocus: { value: 300 }, uSharp: { value: 0.3 }, uFogD: { value: 0.0003 }, uVig: { value: 0.2 }, uSat: { value: 1.06 }, uCon: { value: 0.16 }, uSeed: { value: 0 }, uWarm: { value: 1 }, uDbg: { value: 0 }, uFogCol: { value: new T.Color() } };
+    const mComp = mk(LIN + `uniform sampler2D tScene, tDepth, tAO, tHalf, tQuarter, tB1, tB2, tB3; uniform vec2 uTexel; uniform vec3 uAOTint, uFogCol;
+      uniform float uAO, uEdge, uBloom, uBT, uDof, uFocus, uSharp, uFogD, uVig, uSat, uCon, uSeed, uWarm, uDbg; varying vec2 vUv;
+      void main() {
+        vec3 c = texture2D(tScene, vUv).rgb; float d = texture2D(tDepth, vUv).r, sky = step(0.99999, d), z = lin(min(d, 0.99999));
+        // 移軸景深：離對焦距離越遠越糊（跟拍時＝畫面最上面的遠景和最下面的近景），主角那一帶是清楚的
+        float coc = clamp((abs(z - uFocus) / uFocus - 0.6) * 0.62, 0.0, 1.0) * uDof * (1.0 - sky);
+        #ifdef SHARP
+        vec3 nb = (texture2D(tScene, vUv + vec2(uTexel.x, 0.0)).rgb + texture2D(tScene, vUv - vec2(uTexel.x, 0.0)).rgb + texture2D(tScene, vUv + vec2(0.0, uTexel.y)).rgb + texture2D(tScene, vUv - vec2(0.0, uTexel.y)).rgb) * 0.25;
+        c = max(c + clamp(c - nb, -0.3 * c - 0.02, 0.3 * c + 0.02) * uSharp * (1.0 - coc) * (1.0 - sky), vec3(0.0));
+        #endif
+        #ifdef DOF
+        c = mix(c, texture2D(tHalf, vUv).rgb, smoothstep(0.0, 0.6, coc) * 0.9); c = mix(c, texture2D(tQuarter, vUv).rgb, smoothstep(0.55, 1.0, coc) * 0.55);
+        #endif
+        vec4 a = texture2D(tAO, vUv); float lum = dot(c, vec3(0.2126, 0.7152, 0.0722)), fk = 1.0 - sky;
+        float keep = 1.0 - smoothstep(uBT * 0.45, uBT, lum);                         // 自己會亮的（燈、亮著的窗）不壓暗
+        float ao = mix(1.0, a.r, uAO * fk * keep), e = (a.g - 0.5) * 2.0;
+        c *= mix(uAOTint, vec3(1.0), ao);
+        c *= 1.0 + (uEdge * max(e, 0.0) - uEdge * 0.6 * max(-e, 0.0)) * fk * keep;
+        c += (texture2D(tB1, vUv).rgb * 0.46 + texture2D(tB2, vUv).rgb * 0.32 + texture2D(tB3, vUv).rgb * 0.22) * uBloom;
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, uFogCol, (1.0 - exp(-uFogD * uFogD * z * z)) * (1.0 - sky));   // 霧：和 three 內建的一樣，色調映射之後、在螢幕色彩下混
+        // 調色（在螢幕色彩下做）：一點點 S 曲線、飽和度、暗部偏冷亮部偏暖、暗角，最後加半個色階的雜訊把天空的色帶抹掉
+        vec3 g = clamp(gl_FragColor.rgb, 0.0, 1.0); float l = dot(g, vec3(0.2126, 0.7152, 0.0722));
+        g = mix(g, g * g * (3.0 - 2.0 * g), uCon); g = mix(vec3(l), g, uSat);
+        g += (vec3(-0.012, -0.002, 0.016) * (1.0 - smoothstep(0.0, 0.5, l)) + vec3(0.014, 0.006, -0.012) * smoothstep(0.5, 1.0, l)) * uWarm;
+        vec2 q = (vUv - 0.5) * vec2(0.82, 1.0); g *= 1.0 - uVig * smoothstep(0.30, 0.86, length(q) * 1.18);
+        g += (fract(52.9829189 * fract(dot(gl_FragCoord.xy + uSeed, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
+        if (uDbg > 0.5) g = uDbg < 1.5 ? vec3(a.r) : uDbg < 2.5 ? vec3(a.g) : uDbg < 3.5 ? vec3(coc) : (texture2D(tB1, vUv).rgb * 0.46 + texture2D(tB2, vUv).rgb * 0.32 + texture2D(tB3, vUv).rgb * 0.22);   // 檢查用：1 遮蔽 2 邊緣 3 景深 4 光暈
+        gl_FragColor = vec4(clamp(g, 0.0, 1.0), 1.0);
+      }`, uC, { toneMapped: true });
+    const mCompFull = mComp.clone(); mCompFull.uniforms = uC; mCompFull.defines = { SHARP: 1, DOF: 1 }; mComp.defines = {};
+
+    function makeSet(msaa) {
+      /* 深度貼圖：這份 three 沒有匯出 DepthTexture，照它的樣子做一個（DepthFormat＝1026、UnsignedIntType＝1014） */
+      const depth = new T.Texture({ width: 4, height: 4, depth: 1 }, undefined, undefined, undefined, T.NearestFilter, T.NearestFilter, 1026, 1014);
+      depth.isDepthTexture = true; depth.flipY = false; depth.generateMipmaps = false; depth.compareFunction = null;
+      const rt = (o) => new T.WebGLRenderTarget(4, 4, Object.assign({ type: T.HalfFloatType, depthBuffer: false, generateMipmaps: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter }, o));
+      const P = { w: 0, h: 0, depth, scene: rt({ depthBuffer: true, depthTexture: depth, samples: msaa }), ao0: rt({ type: T.UnsignedByteType }), ao1: rt({ type: T.UnsignedByteType }), half: rt(), quarter: rt(), b1: rt(), b2: rt(), b3: rt() };
+      const SUB = [['ao0', 2], ['ao1', 2], ['half', 2], ['quarter', 4], ['b1', 8], ['b2', 16], ['b3', 32]];
+      P.size = (w, h) => { if (P.w === w && P.h === h) return; P.w = w; P.h = h; P.ok = false; P.scene.setSize(w, h); SUB.forEach((q) => P[q[0]].setSize(Math.max(2, Math.round(w / q[1])), Math.max(2, Math.round(h / q[1])))); };
+      P.dispose = () => { P.scene.dispose(); SUB.forEach((q) => P[q[0]].dispose()); depth.dispose(); };
+      return P;
+    }
+    let main = null, aux = null, msaaOk = true;
+    const drop = () => { try { if (main) main.dispose(); if (aux) aux.dispose(); } catch (e) { /* 略過 */ } main = aux = null; };
+    const texel = (t, k) => t.set((k || 1) / Math.max(1, v2.x), (k || 1) / Math.max(1, v2.y));
+    function frame(sc, cam) {
+      const lite = S.level < 2, ms = Q.aa && msaaOk ? Math.min(4, renderer.capabilities.maxSamples || 0) : 0, P = S.capturing ? (aux || (aux = makeSet(ms))) : (main || (main = makeSet(ms)));
+      renderer.getDrawingBufferSize(v2); P.size(v2.x, v2.y);
+      const kf = sc.fog; sc.fog = null; fogSelf.value = 0;   // 場景本身不上霧（霧要在色調映射之後才混，顏色才會和沒開後製時一樣）
+      try {
+        renderer.setRenderTarget(P.scene);
+        if (!P.ok) { const gl = renderer.getContext(); if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('fbo'); P.ok = true; }   // 這台裝置做不出這種畫布：外面接住，改用不帶多重取樣的，再不行就關掉
+        base(sc, cam);
+      } finally { sc.fog = kf; fogSelf.value = 1; }
+      const pe = cam.projectionMatrix.elements, w = P.w, h = P.h, RAD = 0.046;
+      // 遮蔽
+      uAO.tDepth.value = P.depth; uAO.uInvProj.value.copy(cam.projectionMatrixInverse); uAO.uTexel.value.set(1 / w, 1 / h); uAO.uRad.value.set(RAD * h / w, RAD); uAO.uK.value = RAD * 2 / pe[5]; uAO.uInt.value = 1.35; uAO.uPix.value = 2 / (pe[5] * h); uAO.uZK.value = 2 / Math.abs(pe[14]) / 4.4;
+      draw(mAO[lite ? 1 : 2], P.ao0);
+      uBl.tDepth.value = P.depth; uBl.uPA.value = pe[10]; uBl.uPB.value = pe[14];
+      uBl.tAO.value = P.ao0.texture; uBl.uDir.value.set(1 / P.ao0.width, 0); draw(mBlur, P.ao1);
+      uBl.tAO.value = P.ao1.texture; uBl.uDir.value.set(0, 1 / P.ao0.height); draw(mBlur, P.ao0);
+      // 逐級縮小：一半、四分之一（景深用）→ 八分之一起只留亮部（光暈）
+      const down = (src, dst, sw, sh, thr) => { uDn.tSrc.value = src.texture; uDn.uTexel.value.set(0.5 / sw, 0.5 / sh); uDn.uThr.value = thr; draw(mDown, dst); };
+      down(P.scene, P.half, w, h, 0); down(P.half, P.quarter, P.half.width, P.half.height, 0);
+      const thr = lerp(4.6, 0.72, Math.min(1, S.night * 1.25));   // 光暈的門檻：白天要高過太陽直射的白牆（約 3），只有真的在發光的才有；入夜降下來
+      down(P.quarter, P.b1, P.quarter.width, P.quarter.height, thr); down(P.b1, P.b2, P.b1.width, P.b1.height, 0); down(P.b2, P.b3, P.b2.width, P.b2.height, 0);
+      // 合成到螢幕
+      uC.tScene.value = P.scene.texture; uC.tDepth.value = P.depth; uC.tAO.value = P.ao0.texture; uC.tHalf.value = P.half.texture; uC.tQuarter.value = P.quarter.texture; uC.tB1.value = P.b1.texture; uC.tB2.value = P.b2.texture; uC.tB3.value = P.b3.texture;
+      uC.uTexel.value.set(1 / w, 1 / h); uC.uPA.value = pe[10]; uC.uPB.value = pe[14]; uC.uFocus.value = Math.max(2, S.focus); uC.uDof.value = S.dof; uC.uFogD.value = kf ? kf.density : 0; if (kf) kf.color.getRGB(uC.uFogCol.value, T.SRGBColorSpace);
+      uC.uBT.value = thr; uC.uBloom.value = lerp(0.5, 0.58, S.night); uC.uAO.value = lerp(0.86, 0.55, S.night); uC.uEdge.value = lerp(0.34, 0.12, S.night); uC.uWarm.value = 1 - 0.5 * S.night; uC.uSeed.value = (uC.uSeed.value + 17.13) % 251;
+      draw(lite ? mComp : mCompFull, null);
+    }
+    /* 畫出來的是不是全黑（有些裝置說支援 HDR 畫布，實際上畫不出來）：讀螢幕上五個點 */
+    function black() {
+      try { const gl = renderer.getContext(), px = new Uint8Array(4); renderer.getDrawingBufferSize(v2); let sum = 0; [[0.5, 0.5], [0.25, 0.3], [0.75, 0.3], [0.3, 0.75], [0.7, 0.8]].forEach((p) => { gl.readPixels(Math.floor(v2.x * p[0]), Math.floor(v2.y * p[1]), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); sum += px[0] + px[1] + px[2]; }); return sum === 0; } catch (e) { return false; }
+    }
+    function fail(why) { S.failed = true; S.why = why; S.level = 0; drop(); renderer.setRenderTarget(null); }
+    renderer.render = function (sc, cam) {
+      if (sc !== scene || cam !== camera) return base(sc, cam);
+      S.level = want();
+      if (!S.level) return base(sc, cam);
+      try {
+        frame(sc, cam);
+        if (!S.capturing && S.checks < 3) { S.checks++; if (black()) throw new Error('black'); }
+      } catch (e) {
+        renderer.setRenderTarget(null);
+        if (msaaOk && Q.aa) { msaaOk = false; drop(); S.checks = 0; }   // 先退一步：HDR 畫布不帶多重取樣再試一次
+        else { fail(e && e.message === 'black' ? 'black' : e && e.message === 'fbo' ? 'no-hdr' : 'error'); try { console.warn('[wander] 後製關閉：', e); } catch (e2) { /* 略過 */ } }
+        base(sc, cam);
+      }
+    };
+    return {
+      state: S, uniforms: uC,
+      get setting() { return setting; }, get level() { return S.level; }, get cap() { return cap; },
+      set(v) { if (v !== 'auto' && v !== 'on' && v !== 'lite' && v !== 'off') return; setting = v; cap = 2; S.slow = 0; if (v !== 'off') { S.failed = !okHdr; S.why = okHdr ? '' : 'no-hdr'; S.checks = 0; msaaOk = true; } try { if (v === 'auto') localStorage.removeItem(FXKEY); else localStorage.setItem(FXKEY, v); localStorage.removeItem(CAPKEY); } catch (e) { /* 略過 */ } },
+      /* 自動模式下的保險：開著後製一直低於 22 fps（連續三秒多）就降一級，記下來，下次不再試 */
+      govern(dt, fps) {
+        S.age += dt; if (setting !== 'auto' || !S.level || S.age < 6 || !fps) return;
+        S.slow = fps < 22 ? S.slow + dt : Math.max(0, S.slow - dt);
+        if (S.slow > 3.2) { cap = S.level - 1; S.slow = 0; try { localStorage.setItem(CAPKEY, String(cap)); } catch (e) { /* 略過 */ } }
+      },
+      dispose() { renderer.render = base; drop(); }
+    };
+  })();
+
   /* 另外畫一張指定大小的圖。view＝null：用目前相機的整個視野（不帶偏移）；view＝[全寬, 全高, x, y, 寬, 高]：只取畫面上的那一塊（觀景窗）。
      畫完把畫布與相機還原；redraw＝false 時不重畫（呼叫的人還要先還原天光再自己畫）。 */
   function grab(w, h, q, view, redraw) {
@@ -666,8 +847,9 @@ function mount(el, city, opts) {
       renderer.setPixelRatio(1); renderer.setSize(w, h, false);
       if (view) { camera.aspect = view[0] / view[1]; camera.setViewOffset(view[0], view[1], view[2], view[3], view[4], view[5]); } else { camera.aspect = w / h; camera.clearViewOffset(); }
       camera.updateProjectionMatrix(); glowU.uPx.value = (view ? h * view[1] / view[5] : h) / (2 * Math.tan(camera.fov * Math.PI / 360));
-      renderer.render(scene, camera); url = renderer.domElement.toDataURL('image/jpeg', q || 0.82);
+      fx.state.capturing = true; renderer.render(scene, camera); url = renderer.domElement.toDataURL('image/jpeg', q || 0.82);
     } catch (e) { url = ''; }
+    fx.state.capturing = false;
     renderer.setPixelRatio(pr); renderer.setSize(sz.x, sz.y, false); camera.aspect = asp; glowU.uPx.value = px;
     if (kv) camera.setViewOffset(kv.fullWidth, kv.fullHeight, kv.offsetX, kv.offsetY, kv.width, kv.height); else camera.clearViewOffset();
     camera.updateProjectionMatrix(); if (redraw !== false) renderer.render(scene, camera);
@@ -735,14 +917,16 @@ function mount(el, city, opts) {
       camera.position.set(o.pos[0], o.pos[1], o.pos[2]); camera.lookAt(o.look[0], o.look[1], o.look[2]); camera.fov = o.fov || 50; camera.near = 0.6; camera.updateMatrixWorld(); sky.position.copy(camera.position);
       if (o.ev) stage.exposure = keep.ex * Math.pow(2, o.ev);
       rings.forEach((r) => { r.g.visible = false; }); trails.forEach((t) => { t.ms.visible = false; });
-      const url = grab(o.w || 480, o.h || 360, o.q || 0.8, null, false);
+      const kf = fx.state.focus, kd = fx.state.dof; fx.state.focus = Math.hypot(o.pos[0] - o.look[0], o.pos[1] - o.look[1], o.pos[2] - o.look[2]) * 1.6; fx.state.dof = 0.7;   // 照片：對焦在被拍的東西稍後面，遠景柔一點
+      const url = grab(o.w || 480, o.h || 360, o.q || 0.8, null, false); fx.state.focus = kf; fx.state.dof = kd;
       rings.forEach((r) => { r.g.visible = true; }); trails.forEach((t) => { t.ms.visible = layers.trails; });
       camera.position.copy(keep.p); camera.quaternion.copy(keep.q); camera.fov = keep.fov; camera.near = keep.near; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); stage.exposure = keep.ex; sky.position.copy(camera.position);
       if (!noRedraw) renderer.render(scene, camera);
       return url;
     },
     pose() { return rig.pose(); },
-    dispose() { stage.dispose(); }
+    fx,
+    dispose() { fx.dispose(); stage.dispose(); }
   };
   delete V.mode; Object.defineProperty(V, 'mode', { get() { return mode; } });
   return V;
