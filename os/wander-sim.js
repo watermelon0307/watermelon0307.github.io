@@ -656,7 +656,7 @@
   function create(city, opts) {
     opts = opts || {};
     var start = opts.start || new Date(), seed = String(opts.seed == null ? Math.floor(Math.random() * 1e9) : opts.seed), TX = opts.text || TX0;
-    var S = { v: 1, city: city.def.id, seed: seed, rs: hashStr(seed), t: 6 * 60 + 20, day0: [start.getFullYear(), start.getMonth(), start.getDate()], season: opts.season || DATA.seasonOf(start.getMonth(), city.def.lat), wx: {}, wet: 0, cover: 0,
+    var S = { v: 1, gsig: city.sig, city: city.def.id, seed: seed, rs: hashStr(seed), t: 6 * 60 + 20, day0: [start.getFullYear(), start.getMonth(), start.getDate()], season: opts.season || DATA.seasonOf(start.getMonth(), city.def.lat), wx: {}, wet: 0, cover: 0,
       chars: [], ci: {}, parties: [], pid: 1, nid: 1, events: [], photos: [], receipts: [], meals: [], sent: [], tracks: {}, prevTracks: {}, journal: {}, rel: {}, used: {}, plan: null, fRain: false, fSnow: false, fHour: -1, made: Date.now() };
     (opts.chars || []).slice(0, 6).forEach(function (ch, i) {
       var c = defaults(ch, i); c.needs = { energy: 86, satiety: 44, mood: 68, explore: 78, social: 62, comfort: 80 };
@@ -689,6 +689,21 @@
     var S = typeof data === 'string' ? JSON.parse(data) : data;
     if (!S || S.v !== 1 || S.city !== city.def.id || !S.chars || !S.chars.length) return null;
     S.ci = {}; S.chars.forEach(function (c, i) { S.ci[c.id] = i; });
+    /* 導航圖和存檔時不是同一張（城市改過：多了門口、路線換了接法——或是沒有簽名的舊存檔）：節點編號對不上了。
+       每一隊照「人在哪個地點／站在哪裡」重新掛到現在這張圖上；正在走的那一段照原本的路線走完，目的地換成現在的節點 */
+    if (S.gsig !== city.sig) {
+      var near = function (x, z, list) { var best = list[0], bd = 1e18; list.forEach(function (n) { var N = city.nodes[n]; if (!N) return; var d = (N.x - x) * (N.x - x) + (N.z - z) * (N.z - z); if (d < bd) { bd = d; best = n; } }); return best; };
+      var street = function (x, z) { return city.nearestNode(x, z, function (n) { return n.kind === 'x' || n.kind === 'm'; }); };
+      var nodesOf = function (pid) { var p = city.poi[pid]; return p ? [p.door].concat(p.spotN || []) : null; };
+      (S.parties || []).forEach(function (P) {
+        var at = P.at && nodesOf(P.at);
+        P.node = at ? near(P.x, P.z, at) : street(P.x, P.z);
+        if (P.legs && P.legs.length && P.plan && city.poi[P.plan.poi]) { var L = P.legs[P.legs.length - 1], tn = nodesOf(P.plan.poi), p = city.poi[P.plan.poi]; P.target = Math.hypot(L.b[0] - p.pos[0], L.b[1] - p.pos[1]) < 2 ? p.door : near(L.b[0], L.b[1], tn); }
+        else if (P.legs && P.legs.length) { P.legs = null; P.mode = 'idle'; P.think = 0.5; }
+        if (P.inner) { var I = P.inner, il = I.legs && I.legs[I.legs.length - 1]; I.node = at && il ? near(il.b[0], il.b[1], at) : P.node; }
+      });
+      S.gsig = city.sig;
+    }
     return build(city, S, opts);
   }
 
