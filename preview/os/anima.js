@@ -804,7 +804,7 @@
         else { var j = a === 'sec-up' ? ix - 1 : ix + 1; if (j < 0 || j >= arr.length) break; var tmp = arr[ix]; arr[ix] = arr[j]; arr[j] = tmp; }
         $('#secRows', SH).innerHTML = arr.map(secRow).join(''); break;
       }
-      case 'music': { var host = W && W.host; if (host && host.music) { if (host.music.configured) host.music.open(); else host.music.setup(); } else toast('從 WARMTH OS 打開才能使用播放器'); break; }
+      case 'music': { var host = W && W.host; if (host && host.music) { if (host.music.configured) host.music.open(); else if (host.music.cloud) host.music.cloud(); else host.music.setup(); } else toast('從 WARMTH OS 打開才能使用播放器'); break; }
       case 'go-cards': setTab('cards'); break;
       case 'go-items': setTab('items'); break;
       case 'go-ocs': setTab('ocs'); break;

@@ -1575,11 +1575,8 @@
       open = true;
       panel.hidden = false;
       renderPill();
-      if (!cfg || page === "setup") {
-        if (frame2 && page === "setup") { frame2.remove(); frame2 = null; }
-        panel.innerHTML = setupHtml(cfg);
-        return;
-      }
+      // 不再顯示「播放器網址／鑰匙」設定：沒連過自己的播放器、或要求設定時，一律改開內建雲端音樂（掃碼登入）
+      if (!cfg || page === "setup") { open = false; panel.hidden = true; renderPill(); openCloud(); return; }
       if (!frame2) {
         origin = new URL(cfg.base).origin;
         panel.innerHTML = playerHtml();
@@ -1597,6 +1594,12 @@
       }
     }
     function minimize() { if (!panel) return; open = false; panel.hidden = true; emit(); }
+    function openCloud() {
+      if (!window.YWNcm) { toast("雲端音樂還在載入，等一下再按一次"); return false; }
+      if (panel && !frame2) { open = false; panel.hidden = true; renderPill(); }
+      window.YWNcm.open();
+      return true;
+    }
     function quit() { if (frame2) { frame2.remove(); frame2 = null; } caps = []; state = { song: null, at: 0, duration: 0, playing: false }; minimize(); emit(); }
     function control(cmd) {
       if (!frame2 || !origin || caps.indexOf(cmd) < 0) return false;
@@ -1706,6 +1709,7 @@
       else if (m === "save") save();
       else if (m === "forget") { try { localStorage.removeItem(MUSIC_KEY); } catch { /* 略過 */ } quit(); show("setup"); }
       else if (m === "share") shareFlow();
+      else if (m === "cloud") openCloud();
       else if (m.startsWith("pick:")) pick(m.slice(5));
     });
     return {
@@ -1713,6 +1717,8 @@
       get state() { return { ...state, open, together: shareTo ? shareTo.name : "" }; },
       get caps() { return caps.slice(); },
       open: show, setup: () => show("setup"), minimize, quit, share: shareFlow, control,
+      // 內建的雲端音樂（ncm_web 公開播放器，網易雲 App 掃碼登入）：還沒連自己的播放器時用這個
+      cloud: openCloud,
       on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     };
   })();
