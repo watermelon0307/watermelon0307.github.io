@@ -7,7 +7,8 @@ ncm_web 雲端唯讀版（給餘溫網站的「雲端音樂」公開播放器用
 
 和本機版 server.py 的差別
   - 聽 0.0.0.0:$PORT，放在雲端平台（Render、Zeabur、Railway、自己的主機＋Docker）後面
-  - 接口：/api/health、/api/status、/api/search、/api/playurl、/api/lyric、/api/pal（封面取色），
+  - 接口：/api/health、/api/status、/api/search、/api/playurl、/api/lyric、/api/pal（封面取色）、
+    /api/discover（網友歌單附頭像、精品歌單、排行榜）、/api/radar（雷達歌單）、/api/heart（心動模式）、/api/comments，
     以及各自登入用的 /api/unikey、/api/check（掃碼）、/api/cookie（貼 Cookie 備援）
     沒有遙控、目前播放——這些只在本機版
   - 只回應白名單網站（NCM_ALLOW_ORIGINS）的跨來源請求；每個 IP、整台各有頻率上限；相同查詢短暫快取
@@ -156,7 +157,8 @@ def _user_jar(token):
 def _uid():
     """快取要分帳號（同一首歌，不同帳號拿到的地址／權限不同）"""
     j = getattr(_tl, "jar", None)
-    return hashlib.sha256(j.get("MUSIC_U").encode("utf-8")).hexdigest()[:16] if j else ""
+    mu = j.get("MUSIC_U") if j else ""
+    return hashlib.sha256(mu.encode("utf-8")).hexdigest()[:16] if mu else ""
 
 
 # ───────────── 頻率上限（每分鐘、滑動視窗） ─────────────
@@ -186,7 +188,7 @@ def _rate_ok(ip):
 # ───────────── 短暫快取：少打上游，也降低被風控的機會 ─────────────
 _cache_lock = threading.Lock()
 _cache = {}       # key -> (到期時間, 結果)
-_TTL = {"/api/search": 120, "/api/lyric": 6 * 3600, "/api/playurl": 240, "/api/pal": 7 * 86400, "/api/chart": 1800, "/api/simi": 1800}   # 播放地址本身約二十分鐘過期
+_TTL = {"/api/search": 120, "/api/lyric": 6 * 3600, "/api/playurl": 240, "/api/pal": 7 * 86400, "/api/chart": 1800, "/api/simi": 1800, "/api/discover": 1800, "/api/radar": 1800, "/api/comments": 300}   # 播放地址本身約二十分鐘過期
 
 
 def _cached(path, key, fn):
@@ -197,7 +199,7 @@ def _cached(path, key, fn):
         if hit and hit[0] > now:
             return hit[1]
     out = fn()
-    ok = not (path == "/api/playurl" and not out.get("url")) and not (path == "/api/pal" and not out.get("c")) and not (path == "/api/simi" and not out.get("songs"))   # 取不到的不存，下一次再問
+    ok = not (path == "/api/playurl" and not out.get("url")) and not (path == "/api/pal" and not out.get("c")) and not (path == "/api/simi" and not out.get("songs")) and not out.get("error")   # 取不到的不存，下一次再問
     if ok:
         with _cache_lock:
             if len(_cache) > 2000:
@@ -356,9 +358,7 @@ def _pl_songs(pid, offset, limit):
 
 
 def _playlist(q):
-    bad = _need_login()
-    if bad:
-        return bad
+    _own_jar()
     pid = str(q.get("id", "")).strip()
     if not pid.isdigit() or len(pid) > 20:
         return {"error": "歌單 id 不正確"}
@@ -374,6 +374,108 @@ def _chart(q):
     limit = max(1, min(int(q.get("limit", 50) or 50), 100))
     return _cached("/api/chart", "%s|%d" % (_uid(), limit), lambda: _pl_songs(CHART_ID, 0, limit))
 
+
+# ── 發現頁：網友的歌單（附建立者頭像）、精品歌單、排行榜、雷達歌單；心動模式；評論 ──
+def _own_jar():
+    """沒登入的人用一個空罐子（不會用到伺服器環境變數裡的帳號）；回傳這次是不是本人登入"""
+    if getattr(_tl, "jar", None):
+        return True
+    j = MemJar("")
+    j.anon = True
+    _tl.jar = j
+    return False
+
+
+def _creator(p):
+    c = p.get("creator") or {}
+    return {"nickname": c.get("nickname", ""), "avatar": S._https(c.get("avatarUrl") or "")}
+
+
+def _brief(p, kind="playlist"):
+    m = S._map_list(p, kind)
+    m["creator"] = _creator(p)
+    m["note"] = p.get("copywriter") or p.get("updateFrequency") or (p.get("description") or "")[:60]
+    return m
+
+
+# 網易雲的系統雷達歌單（id 是固定的；登入後裡面的歌照你自己的口味換）
+RADAR_IDS = (3136952023, 5320167908, 5300458264, 5362359247, 5341776086, 5327906368)
+
+
+def _radar(q):
+    personal = _own_jar()
+
+    def fetch():
+        out = []
+        for pid in RADAR_IDS:
+            try:
+                r = S.ncm_post("/weapi/v6/playlist/detail", {"id": pid, "n": 0, "s": 0})
+            except S.UpstreamError:
+                continue
+            p = r.get("playlist") or {}
+            if r.get("code") == 200 and p:
+                m = _brief(p)
+                m["radar"] = True
+                out.append(m)
+        return {"lists": out, "personal": personal}
+    return _cached("/api/radar", _uid(), fetch)
+
+
+def _discover(q):
+    logged = _own_jar()
+
+    def fetch():
+        out = {"hot": [], "quality": [], "toplists": [], "mine": [], "loggedIn": logged}
+
+        def take(fn):
+            try:
+                fn()
+            except (S.UpstreamError, KeyError, TypeError, ValueError, IndexError):
+                pass
+
+        def hot():   # 網友精選碟：網友自己建的熱門歌單
+            r = S.ncm_post("/weapi/playlist/list", {"cat": "全部", "order": "hot", "limit": 18, "offset": 0, "total": True})
+            out["hot"] = [_brief(p) for p in r.get("playlists") or []]
+
+        def quality():   # 精品歌單
+            r = S.ncm_post("/weapi/playlist/highquality/list", {"cat": "全部", "limit": 12, "lasttime": 0, "total": True})
+            out["quality"] = [_brief(p) for p in r.get("playlists") or []]
+
+        def top():
+            r = S.ncm_post("/weapi/toplist/detail", {})
+            for x in (r.get("list") or [])[:8]:
+                m = _brief(x, "toplist")
+                m["top3"] = [{"name": t.get("first", ""), "artist": t.get("second", "")} for t in (x.get("tracks") or [])[:3]]
+                out["toplists"].append(m)
+
+        def mine():   # 登入後：網易雲每天推給你的歌單（推薦帳號的歌單）
+            r = S.ncm_post("/weapi/v1/discovery/recommend/resource", {})
+            out["mine"] = [_brief(p) for p in r.get("recommend") or []]
+
+        for fn in (hot, quality, top):
+            take(fn)
+        if out["loggedIn"]:
+            take(mine)
+        return out
+    return _cached("/api/discover", _uid(), fetch)
+
+
+def _heart(q):
+    bad = _need_login()
+    if bad:
+        return bad
+    sid = str(q.get("id", "")).strip()
+    return S.api_heart({"id": sid if sid.isdigit() and len(sid) <= 14 else ""})
+
+
+def _comments(q):
+    sid = str(q.get("id", "")).strip()
+    if not sid.isdigit() or len(sid) > 14:
+        return {"comments": [], "error": "id 不正確"}
+    sort = "new" if q.get("sort") == "new" else "hot"
+    offset = max(0, min(int(q.get("offset", 0) or 0), 2000))
+    return _cached("/api/comments", "%s|%s|%d" % (sid, sort, offset), lambda: S.api_comments({"id": sid, "sort": sort, "offset": offset, "limit": 20}))
+
 ROUTES = {
     "/api/health": lambda q: {"ok": True, "public": True, "rev": REV},
     "/api/status": _status,
@@ -388,9 +490,13 @@ ROUTES = {
     "/api/playlists": _playlists,
     "/api/playlist": _playlist,
     "/api/chart": _chart,
+    "/api/discover": _discover,
+    "/api/radar": _radar,
+    "/api/heart": _heart,
+    "/api/comments": _comments,
 }
 # 伺服器版本：打開 /health 就知道 Render 上跑的是不是最新的（2026.12.03＝有掃碼登入、逐字歌詞、封面取色）
-REV = "2026.12.03e"
+REV = "2026.12.03f"
 OPEN_PATHS = ("/api/health", "/health", "/")   # 不用白名單來源也能看（平台的健康檢查、自己用瀏覽器確認）
 
 
@@ -456,7 +562,7 @@ class Handler(BaseHTTPRequestHandler):
         _tl.jar = _user_jar(self.headers.get("X-NCM-Auth", ""))
         try:
             out = fn(q)
-            if self.headers.get("X-NCM-Auth") and not getattr(_tl, "jar", None) and path != "/api/check":
+            if self.headers.get("X-NCM-Auth") and (not getattr(_tl, "jar", None) or getattr(_tl.jar, "anon", False)) and path != "/api/check":
                 out = dict(out, authInvalid=True)   # 通行證無效／過期（例如伺服器換了密鑰）：請重新登入
             self._send(200, out, origin)
         except S.UpstreamError as e:

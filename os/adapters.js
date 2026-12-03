@@ -477,7 +477,7 @@
     }
     function status() {
       if (!getAuth()) { me = null; render(); return; }
-      ready.then(function () { return call('/api/status'); }).then(function (st) { me = st && st.loggedIn ? st : null; render(); if (me && inst && view === 'daily' && !nres.length) setView('daily'); loadHome(); }).catch(function () { render(); });
+      ready.then(function () { return call('/api/status'); }).then(function (st) { me = st && st.loggedIn ? st : null; render(); if (inst && panel && view === 'disc') setView('disc'); loadHome(); }).catch(function () { render(); });
     }
     function stopQr() { clearTimeout(qrT); qrT = 0; qrKey = ''; qrS = ''; }
     function startQr() {
@@ -509,34 +509,127 @@
       var st = host.music.state, s = st.song, playing = st.playing;
       var sub = me ? '已登入：' + (me.nickname || '網易雲帳號') : qrKey || busy ? '掃碼登入你的網易雲' : '掃碼登入你的網易雲 · 搜歌、播放、歌詞';
       if (s && host.music.configured) sub = (playing ? '正在播放：' : '暫停中：') + s.name + (s.artist ? ' — ' + s.artist : '');
-      var btns = me
-        ? '<button data-n="more" aria-expanded="' + panel + '">' + (panel ? '收起' : '我的歌單') + '</button>'
+      var bMore = inst ? '<button data-n="more" aria-expanded="' + panel + '">' + (panel ? '收起' : '發現') + '</button>' : '';
+      var btns = me ? bMore
         : qrKey ? '<button data-n="cancel">取消</button>'
-        : '<button class="p" data-n="qr"' + (busy ? ' disabled' : '') + '>掃碼登入</button>';
+        : bMore + '<button class="p" data-n="qr"' + (busy ? ' disabled' : '') + '>掃碼登入</button>';
       if (!me) sub = qrKey || busy ? '用網易雲 App 掃下面的二維碼' : '登入後換成你的日推和收藏';
       card.innerHTML = '<div class="h"><span class="lg' + (playing ? ' pl' : '') + '" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18.5V6l10-2v12.5"/><circle cx="6.5" cy="18.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg></span>' +
         '<div class="t"><b>網易雲音樂</b><small>' + esc(sub) + '</small></div><div class="r">' + btns + '</div></div>' +
         (qrKey ? '<div class="qr">' + (lastImg ? '<img alt="網易雲登入二維碼" src="' + lastImg + '">' : '') + '<p class="qst" role="status">' + esc(msg) + '</p>' +
           '<p class="qh">二維碼就在這支手機上？長按圖片「儲存到照片」或截圖，再到網易雲 App 的「掃一掃」→ 右上角「相簿」選它。</p><button data-n="qr">重新取得</button></div>'
           : msg ? '<p class="qst" role="status">' + esc(msg) + '</p>' : '') +
-        (me && inst && panel ? '<div class="ntab" role="tablist">' + [['daily', '每日推薦'], ['lists', '我的歌單'], ['search', '搜尋']].map(function (t) { var on = view === t[0] || (t[0] === 'lists' && view === 'pl'); return '<button type="button" role="tab" aria-selected="' + on + '" class="' + (on ? 'on' : '') + '" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+        (inst && panel ? '<div class="ntab" role="tablist">' + (me ? [['disc', '發現'], ['daily', '每日推薦'], ['lists', '我的歌單'], ['search', '搜尋'], ['cmt', '評論']] : [['disc', '發現'], ['search', '搜尋'], ['cmt', '評論']]).map(function (t) { var on = view === t[0] || (t[0] === 'lists' && view === 'pl' && plBack === 'lists') || (t[0] === 'disc' && (view === 'heart' || (view === 'pl' && plBack === 'disc'))); return '<button type="button" role="tab" aria-selected="' + on + '" class="' + (on ? 'on' : '') + '" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
           (view === 'search' ? '<form class="ns2" role="search"><input type="search" enterkeyhint="search" placeholder="搜網易雲的歌，點了就播、也能一起聽" value="' + esc(nq) + '" aria-label="搜網易雲的歌"><button class="p" type="submit">搜尋</button></form>' : '') +
-          (view === 'pl' ? '<div class="nph"><button type="button" data-v="lists">‹ 歌單</button><b>' + esc(plTitle) + '</b><small>' + (plTotal ? plTotal + ' 首' : '') + '</small></div>' : '') +
+          (view === 'pl' ? '<div class="nph"><button type="button" data-v="' + plBack + '">‹ ' + (plBack === 'disc' ? '發現' : '歌單') + '</button><b>' + esc(plTitle) + '</b><small>' + (plTotal ? plTotal + ' 首' : '') + '</small></div>' : '') +
+          (view === 'heart' ? '<div class="nph"><button type="button" data-v="disc">‹ 發現</button><b>♥ 心動模式</b><button type="button" data-n="heart">換一批</button></div>' : '') +
+          (view === 'disc' ? discHtml() : '') +
+          (view === 'cmt' ? cmtHtml() : '') +
           (view === 'lists' && lists.length ? '<div class="nl">' + lists.map(function (l, i) {
             return '<button type="button" class="ni npl" data-p="' + i + '">' + (l.cover ? '<img alt="" loading="lazy" src="' + esc(l.cover + '?param=96y96') + '">' : '<span class="nc0"></span>') + '<span><b>' + esc(l.liked ? '我喜歡的音樂' : l.name) + '</b><small>' + esc((l.count || 0) + ' 首' + (l.mine ? '' : ' · 收藏的歌單')) + '</small></span></button>';
           }).join('') + '</div>' : '') +
-          (nmsg ? '<p class="qst">' + esc(nmsg) + '</p>' : '') +
-          (nres.length && view !== 'lists' ? '<div class="nl">' + nres.map(function (r, i) {
+          (nmsg && view !== 'disc' ? '<p class="qst">' + esc(nmsg) + '</p>' : '') +
+          (nres.length && view !== 'lists' && view !== 'disc' && view !== 'cmt' ? '<div class="nl">' + nres.map(function (r, i) {
             var on = nowId() === -r.id;
-            return '<button type="button" class="ni' + (on ? ' on' : '') + (r.noCopyright ? ' nc' : '') + '" data-i="' + i + '"><b>' + esc(r.name) + '</b><small>' + esc((r.artists || []).join(' / ')) + (r.album ? ' · ' + esc(r.album) : '') + (r.noCopyright ? ' · 暫時無法播放' : '') + '</small></button>';
+            return '<button type="button" class="ni' + (on ? ' on' : '') + (r.noCopyright ? ' nc' : '') + '" data-i="' + i + '"><b>' + esc(r.name) + '</b><small>' + esc((r.artists || []).join(' / ')) + (r.album ? ' · ' + esc(r.album) : '') + (r.reason ? ' · ' + esc(r.reason) : '') + (r.noCopyright ? ' · 暫時無法播放' : '') + '</small></button>';
           }).join('') + '</div>' : '') +
-          '<div class="r"><button data-n="logout">登出網易雲</button></div>' : '');
+          (me ? '<div class="r"><button data-n="logout">登出網易雲</button></div>' : '') : '');
+    }
+    // ---------- 發現：心動模式、雷達歌單、推薦給你的歌單、網友精選歌單（附建立者頭像）、精品歌單、排行榜 ----------
+    var disc = null, discFor = null, radar = [], dlists = {}, cmts = null, cmtFor = 0, cmtSort = 'hot', hotAll = false;
+    function big(n) { n = +n || 0; return n >= 1e8 ? (n / 1e8).toFixed(1).replace(/\.0$/, '') + ' 億' : n >= 1e4 ? Math.round(n / 1e4) + ' 萬' : String(n); }
+    function img(u, px) { return u ? esc(u + (u.indexOf('?') < 0 ? '?param=' + px + 'y' + px : '')) : ''; }
+    function who(c) { return c && c.nickname ? '<span class="nwho">' + (c.avatar ? '<img alt="" loading="lazy" referrerpolicy="no-referrer" src="' + img(c.avatar, 48) + '">' : '<i></i>') + esc(c.nickname) + '</span>' : ''; }
+    function tile(key, l) {
+      return '<button type="button" class="ntile" data-dl="' + key + '"><span class="nco">' + (l.cover ? '<img alt="" loading="lazy" referrerpolicy="no-referrer" src="' + img(l.cover, 240) + '">' : '<span class="nc0"></span>') +
+        (l.plays ? '<em>▶ ' + big(l.plays) + '</em>' : '') + '</span><b>' + esc(l.name) + '</b>' + who(l.creator) + '</button>';
+    }
+    function sec(t, sub, inner) { return '<section class="nsec"><h4>' + esc(t) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</h4>' + inner + '</section>'; }
+    function discHtml() {
+      var so = inst.song(inst.state.cur), from = so && so.ncm ? '從《' + so.t + '》出發' : '從「我喜歡的音樂」出發';
+      var h = '<button type="button" class="nheart" data-n="heart"><span class="hh" aria-hidden="true">♥</span><span><b>心動模式</b><small>' + esc(me ? from + '，推一串你會心動的歌' : '登入網易雲後，照你的紅心推歌') + '</small></span><span class="go" aria-hidden="true">▶</span></button>';
+      if (nmsg) h += '<p class="qst" role="status">' + esc(nmsg) + '</p>';
+      if (!disc) return h;
+      dlists = {};
+      var row = function (k, arr) { return '<div class="nrow">' + arr.map(function (l, i) { dlists[k + i] = l; return tile(k + i, l); }).join('') + '</div>'; };
+      if (radar.length) h += sec('雷達歌單', me ? '照你的口味每天更新' : '登入後換成你自己的', row('r', radar));
+      if (disc.mine && disc.mine.length) h += sec('推薦給你的歌單', '網易雲每天幫你挑', row('m', disc.mine));
+      if (disc.hot && disc.hot.length) {
+        var hot = hotAll ? disc.hot : disc.hot.slice(0, 6);
+        h += sec('網友精選歌單', '網友自己整理的', '<div class="nl nl2">' + hot.map(function (l, i) {
+          dlists['h' + i] = l;
+          return '<button type="button" class="ni npl" data-dl="h' + i + '">' + (l.cover ? '<img alt="" loading="lazy" referrerpolicy="no-referrer" src="' + img(l.cover, 120) + '">' : '<span class="nc0"></span>') +
+            '<span><b>' + esc(l.name) + '</b>' + who(l.creator) + '<small>' + esc((l.count || 0) + ' 首 · 播放 ' + big(l.plays)) + '</small></span></button>';
+        }).join('') + (disc.hot.length > 6 ? '<button type="button" class="nmore" data-n="hotall">' + (hotAll ? '收起' : '看更多（' + disc.hot.length + '）') + '</button>' : '') + '</div>');
+      }
+      if (disc.quality && disc.quality.length) h += sec('精品歌單', '', row('q', disc.quality));
+      if (disc.toplists && disc.toplists.length) h += sec('排行榜', '', '<div class="nl nl2">' + disc.toplists.map(function (l, i) {
+        dlists['t' + i] = l;
+        return '<button type="button" class="ni npl ntop" data-dl="t' + i + '">' + (l.cover ? '<img alt="" loading="lazy" referrerpolicy="no-referrer" src="' + img(l.cover, 120) + '">' : '<span class="nc0"></span>') +
+          '<span><b>' + esc(l.name) + (l.note ? ' <small class="nu">' + esc(l.note) + '</small>' : '') + '</b>' + (l.top3 || []).map(function (t, k) { return '<small>' + (k + 1) + '. ' + esc(t.name) + (t.artist ? ' - ' + esc(t.artist) : '') + '</small>'; }).join('') + '</span></button>';
+      }).join('') + '</div>');
+      return h;
+    }
+    function loadDisc() {
+      var key = getAuth() + '|' + (me ? 1 : 0);
+      if (discFor === key && disc) return;
+      discFor = key; var my = viewSeq;
+      if (!disc) nmsg = '載入發現頁…（雲端第一次要等它醒來）';
+      ready.then(function () { return Promise.all([call('/api/discover'), call('/api/radar').catch(function () { return { lists: [] }; })]); }).then(function (r) {
+        disc = r[0] || {}; radar = (r[1] && r[1].lists) || [];
+        if (my === viewSeq || view === 'disc') { nmsg = ''; render(); }
+      }).catch(function (er) { discFor = null; if (view === 'disc') { nmsg = er.message; render(); } });
+    }
+    function heart() {
+      if (!me) { view = 'disc'; nmsg = '心動模式要先掃碼登入網易雲（照你的紅心推歌）'; render(); return; }
+      unlock();
+      var so = inst.song(inst.state.cur), my = ++viewSeq;
+      view = 'heart'; nres = []; nmsg = '心動中…找你會喜歡的歌'; render();
+      call('/api/heart', so && so.ncm ? { id: so.ncm } : {}).then(function (d) {
+        if (my !== viewSeq) return;
+        nres = (d.songs || []).filter(function (x) { return !so || x.id !== so.ncm; });
+        nmsg = nres.length ? '' : (d.message || '這次沒有推出歌，換一首再試');
+        render();
+        var first = -1; nres.some(function (x, i) { if (!x.noCopyright) { first = i; return true; } return false; });
+        if (first >= 0) playNcm(first);
+      }).catch(function (er) { if (my !== viewSeq) return; nmsg = er.message; render(); });
+    }
+    // ---------- 評論：正在播的這首，網友的頭像、暱稱、讚數 ----------
+    function cmtHtml() {
+      var so = inst.song(inst.state.cur);
+      if (!so || !so.ncm) return '<p class="qst">先播一首網易雲的歌，這裡就會出現大家的評論</p>';
+      if (cmtFor !== so.ncm + cmtSort) setTimeout(function () { if (view === 'cmt') loadCmts(false); }, 0);   // 換歌了：換成這首的評論
+      var h = '<div class="nph"><b>《' + esc(so.t) + '》的評論</b>' + (cmts && cmts.total ? '<small>' + big(cmts.total) + ' 則</small>' : '') + '</div>' +
+        '<div class="nsort">' + [['hot', '熱門'], ['new', '最新']].map(function (t) { return '<button type="button" class="' + (cmtSort === t[0] ? 'on' : '') + '" data-cs="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
+      if (!cmts || !cmts.comments) return h;
+      return h + '<div class="ncm">' + cmts.comments.map(function (c) {
+        return '<div class="nc1">' + (c.avatar ? '<img alt="" loading="lazy" referrerpolicy="no-referrer" src="' + img(c.avatar, 80) + '">' : '<i></i>') +
+          '<div><p class="nn"><b>' + esc(c.nickname || '網友') + '</b><span>' + esc([c.timeStr, c.location].filter(Boolean).join(' · ')) + '</span><em>♥ ' + big(c.liked) + '</em></p>' +
+          '<p class="nt">' + esc(c.content) + '</p>' + (c.repliedTo ? '<p class="nr">' + esc((c.repliedName ? '@' + c.repliedName + '：' : '') + c.repliedTo) + '</p>' : '') + '</div></div>';
+      }).join('') + (cmts.more ? '<button type="button" class="nmore" data-n="cmore">載入更多</button>' : '') + '</div>';
+    }
+    function loadCmts(more) {
+      var so = inst.song(inst.state.cur);
+      if (!so || !so.ncm) { render(); return; }
+      if (!more && cmtFor === so.ncm + cmtSort && cmts) { render(); return; }
+      var off = more && cmts ? cmts.comments.length : 0, key = so.ncm + cmtSort, my = viewSeq;
+      if (!more) { cmts = null; nmsg = '載入評論…'; }
+      cmtFor = key; render();
+      call('/api/comments', { id: so.ncm, sort: cmtSort, offset: off }).then(function (d) {
+        if (cmtFor !== key || my !== viewSeq) return;
+        var list = (more && cmts ? cmts.comments : []).concat(d.comments || []);
+        cmts = { total: d.total || 0, more: !!d.more, comments: list }; nmsg = list.length ? '' : '這首還沒有評論'; render();
+      }).catch(function (er) { if (cmtFor === key) { cmtFor = 0; nmsg = er.message; render(); } });
     }
     card.addEventListener('click', function (e) {
       var tv = e.target.closest('[data-v]');
       if (tv) { setView(tv.getAttribute('data-v')); return; }
       var pp = e.target.closest('.npl[data-p]');
       if (pp) { openList(lists[+pp.getAttribute('data-p')]); return; }
+      var dl = e.target.closest('[data-dl]');
+      if (dl) { var L = dlists[dl.getAttribute('data-dl')]; if (L) openList({ id: L.id, name: L.name, count: L.count }, 'disc'); return; }
+      var cs = e.target.closest('[data-cs]');
+      if (cs) { cmtSort = cs.getAttribute('data-cs'); loadCmts(false); return; }
       var it = e.target.closest('.ni[data-i]');
       if (it) { playNcm(+it.getAttribute('data-i')); return; }
       var b = e.target.closest('button[data-n]');
@@ -544,7 +637,10 @@
       var n = b.getAttribute('data-n');
       if (n === 'qr') startQr();
       else if (n === 'cancel') { stopQr(); msg = ''; render(); }
-      else if (n === 'more') { panel = !panel; render(); }
+      else if (n === 'more') { panel = !panel; if (panel && (view === 'daily' && !me || view === 'disc')) setView('disc'); else render(); }
+      else if (n === 'heart') heart();
+      else if (n === 'hotall') { hotAll = !hotAll; render(); }
+      else if (n === 'cmore') loadCmts(true);
       else if (n === 'logout') { setAuth(''); me = null; msg = '已登出'; lists = []; if (inst) { inst.ncmDaily = null; inst.ncmLiked = null; inst.ncmSimi = null; inst.setState({ ncmV: Date.now() }); } render(); }
       else if (n === 'cloud') { if (host.music.cloud) host.music.cloud(); }
     });
@@ -560,17 +656,20 @@
 
     // ---------- 網易雲的歌放進這個播放器：真的聲音、歌詞、封面，也能開「一起聽」 ----------
     // 網易雲的歌用負數 id 加進 inst.SONGS，播放、佇列、一起聽房間都照原本的流程；背後的 <audio> 讓進度跟真的聲音同步
-    var panel = false, view = 'daily', lists = [], plTitle = '', plTotal = 0, viewSeq = 0;
+    var panel = false, view = 'disc', lists = [], plTitle = '', plTotal = 0, viewSeq = 0, plBack = 'lists';
     function setView(v) {
       view = v; nmsg = ''; var my = ++viewSeq;
+      if (v === 'disc') { nres = []; loadDisc(); render(); return; }
+      if (v === 'cmt') { nres = []; loadCmts(false); return; }
       if (v === 'search') { nres = []; render(); return; }
       if (v === 'daily') { nres = []; nmsg = '載入每日推薦…'; render();
         call('/api/daily').then(function (d) { if (my !== viewSeq) return; nres = d.songs || []; nmsg = nres.length ? '' : '今天沒有推薦'; render(); }).catch(function (er) { if (my !== viewSeq) return; nmsg = er.message; render(); }); return; }
       if (v === 'lists') { nres = []; nmsg = lists.length ? '' : '載入歌單…'; render();
         call('/api/playlists').then(function (d) { if (my !== viewSeq) return; lists = d.lists || []; nmsg = lists.length ? '' : '還沒有歌單'; render(); }).catch(function (er) { if (my !== viewSeq) return; nmsg = er.message; render(); }); }
     }
-    function openList(l) {
+    function openList(l, back) {
       if (!l) return;
+      plBack = back || 'lists';
       view = 'pl'; plTitle = l.liked ? '我喜歡的音樂' : l.name; plTotal = l.count || 0; nres = []; nmsg = '載入歌單裡的歌…'; var my = ++viewSeq; render();
       call('/api/playlist', { id: l.id, limit: 200 }).then(function (d) { if (my !== viewSeq) return; nres = d.songs || []; plTotal = d.total || plTotal; nmsg = nres.length ? (d.total > nres.length ? '先列出前 ' + nres.length + ' 首' : '') : '這個歌單是空的'; render(); })
         .catch(function (er) { if (my !== viewSeq) return; nmsg = er.message; render(); });
@@ -755,11 +854,33 @@
     }
     css.textContent += '.wos-ncm .ntab{display:flex;gap:6px}.wos-ncm .ntab button{flex:1;height:34px;padding:0 8px;font-size:13px}.wos-ncm .ntab button.on{color:#0B0A24;background:linear-gradient(110deg,#8FB8FF,#B49CFF 55%,#FF9FCF)}' +
       '.wos-ncm .nph{display:flex;align-items:center;gap:10px}.wos-ncm .nph button{flex:none;height:30px;padding:0 12px;font-size:12.5px}.wos-ncm .nph b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wos-ncm .nph small{margin:0}' +
-      '.wos-ncm .npl{display:flex;align-items:center;gap:10px}.wos-ncm .npl img,.wos-ncm .npl .nc0{width:42px;height:42px;flex:none;border-radius:10px;object-fit:cover;background:linear-gradient(150deg,#3B4A86,#8C6FD8)}.wos-ncm .npl>span{min-width:0;flex:1}' +
+      '.wos-ncm .ni.npl{display:flex;align-items:center;gap:10px}.wos-ncm .npl>img,.wos-ncm .npl>.nc0{width:42px;height:42px;flex:none;border-radius:10px;object-fit:cover;background:linear-gradient(150deg,#3B4A86,#8C6FD8)}.wos-ncm .npl>span{min-width:0;flex:1}' +
       '.wos-ncm .ns2{display:flex;gap:8px}.wos-ncm .ns2 input{flex:1;min-width:0;height:38px;padding:0 14px;border:0;border-radius:19px;font:inherit;font-size:14px;color:#EAF1FF;background:rgba(0,0,0,.28);box-shadow:inset 0 0 0 1px rgba(200,215,255,.16)}' +
-      '.wos-ncm .nl{display:flex;flex-direction:column;gap:6px;max-height:340px;overflow:auto;-webkit-overflow-scrolling:touch}' +
+      '.wos-ncm .nl{display:flex;flex-direction:column;gap:6px;max-height:340px;overflow:auto;-webkit-overflow-scrolling:touch}.wos-ncm .nl>*{flex:none}' +
       '.wos-ncm .ni{display:block;width:100%;height:auto;min-height:48px;padding:8px 12px;text-align:left;border-radius:14px;background:rgba(255,255,255,.06)}' +
       '.wos-ncm .ni b{font-size:14px}.wos-ncm .ni small{margin-top:2px}.wos-ncm .ni.on{box-shadow:inset 0 0 0 1.5px #B49CFF;background:rgba(180,156,255,.14)}.wos-ncm .ni.nc{opacity:.5}';
+    css.textContent += '.wos-ncm .ntab{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.wos-ncm .ntab::-webkit-scrollbar{display:none}.wos-ncm .ntab button{flex:1 0 auto}' +
+      '.wos-ncm .nheart{display:flex;align-items:center;gap:12px;width:100%;height:auto;padding:12px 14px;text-align:left;border-radius:18px;background:linear-gradient(115deg,rgba(255,111,145,.28),rgba(180,156,255,.22));box-shadow:inset 0 0 0 1px rgba(255,170,200,.3)}' +
+      '.wos-ncm .nheart .hh{width:38px;height:38px;flex:none;border-radius:19px;display:flex;align-items:center;justify-content:center;font-size:19px;color:#fff;background:radial-gradient(120% 120% at 30% 20%,#FF9AB5,#F0436E 60%,#A11F4A)}' +
+      '.wos-ncm .nheart>span:nth-child(2){flex:1;min-width:0}.wos-ncm .nheart .go{font-size:12px;color:#FFD3E1}' +
+      '.wos-ncm .nsec h4{display:flex;align-items:baseline;gap:8px;margin:6px 2px 8px;font-size:14px;letter-spacing:.04em;color:#EAF1FF}.wos-ncm .nsec h4 small{display:inline;margin:0;font-weight:500}' +
+      '.wos-ncm .nrow{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch}.wos-ncm .nrow::-webkit-scrollbar{display:none}' +
+      '.wos-ncm .ntile{flex:none;width:112px;height:auto;padding:0;display:flex;flex-direction:column;gap:4px;text-align:left;background:none;box-shadow:none;border-radius:0;scroll-snap-align:start}' +
+      '.wos-ncm .nco{position:relative;display:block;width:112px;height:112px;border-radius:14px;overflow:hidden;background:linear-gradient(150deg,#3B4A86,#8C6FD8)}.wos-ncm .nco img,.wos-ncm .nco .nc0{width:100%;height:100%;object-fit:cover;display:block}' +
+      '.wos-ncm .nco em{position:absolute;right:5px;top:5px;padding:1px 6px;border-radius:8px;font-style:normal;font-size:10.5px;font-weight:700;color:#fff;background:rgba(0,0,0,.38)}' +
+      '.wos-ncm .ntile>b{font-size:12.5px;font-weight:700;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal}' +
+      '.wos-ncm .nwho{display:flex;align-items:center;gap:5px;min-width:0;margin-top:2px;font-size:11.5px;color:#C9D5F2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.wos-ncm .nwho img,.wos-ncm .nwho i{width:16px;height:16px;flex:none;border-radius:8px;object-fit:cover;background:#5A6AA8}' +
+      '.wos-ncm .nl2{max-height:none;overflow:visible}.wos-ncm .nl2 .npl>img,.wos-ncm .nl2 .npl>.nc0{width:52px;height:52px;border-radius:12px}.wos-ncm .npl b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.wos-ncm .ntop small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wos-ncm .ntop .nu{display:inline;font-size:11px;font-weight:500}' +
+      '.wos-ncm .nmore{width:100%;height:34px;font-size:12.5px}' +
+      '.wos-ncm .nsort{display:flex;gap:6px}.wos-ncm .nsort button{height:28px;padding:0 12px;font-size:12px}.wos-ncm .nsort button.on{color:#0B0A24;background:#C9D8FF}' +
+      '.wos-ncm .ncm{display:flex;flex-direction:column;gap:10px}.wos-ncm .nc1{display:flex;gap:10px;align-items:flex-start}' +
+      '.wos-ncm .nc1>img,.wos-ncm .nc1>i{width:34px;height:34px;flex:none;border-radius:17px;object-fit:cover;background:#5A6AA8}.wos-ncm .nc1>div{flex:1;min-width:0}' +
+      '.wos-ncm .nn{display:flex;align-items:baseline;gap:6px;margin:0;font-size:12px}.wos-ncm .nn b{display:inline;font-size:12.5px;color:#D9E4FF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}' +
+      '.wos-ncm .nn span{flex:1;min-width:0;color:#8F9DC2;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wos-ncm .nn em{flex:none;font-style:normal;font-size:11px;color:#FFB3C8}' +
+      '.wos-ncm .nt{margin:3px 0 0;font-size:13.5px;line-height:1.55;color:#EEF3FF;white-space:pre-wrap;word-break:break-word}' +
+      '.wos-ncm .nr{margin:5px 0 0;padding:6px 9px;border-radius:10px;font-size:12px;line-height:1.5;color:#AEBCDC;background:rgba(255,255,255,.05)}';
     css.textContent += '.wos-ncm .qr{display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 0 2px}' +
       '.wos-ncm .qr img{width:200px;height:200px;border-radius:16px;background:#fff;image-rendering:pixelated;-webkit-touch-callout:default}' +
       '.wos-ncm .qst{margin:0;font-size:13px;color:#EAF1FF;text-align:center}.wos-ncm .qh{margin:0;font-size:12px;line-height:1.5;color:#AEBCDC;text-align:center}' +
