@@ -68,7 +68,7 @@ vWPos = transformed; vWN = normal;
 `;
 const FRAG_HEAD = `
 varying vec2 vUv2; varying vec4 vMat; varying vec3 vWPos; varying vec3 vWN;
-uniform sampler2D uHeight; uniform float uHSize, uNight, uTimeW, uWet, uSnow, uGlow; uniform vec4 uLit; uniform vec3 uLampCol, uSkyCol, uRoadCol, uSunDir, uSunCol; uniform vec2 uRot;
+uniform sampler2D uHeight; uniform float uHSize, uNight, uTimeW, uWet, uSnow, uGlow; uniform vec4 uLit; uniform vec3 uLampCol, uSkyCol, uRoadCol, uSunDir, uSunCol, uFwPos, uFwCol; uniform vec2 uRot, uNearFade;
 float wHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float wNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wHash(i), wHash(i + vec2(1.0, 0.0)), f.x), mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), f.x), f.y); }
 float wBox(vec2 f, vec2 lo, vec2 hi, vec2 aa) { vec2 a = smoothstep(lo - aa, lo + aa, f) * (1.0 - smoothstep(hi - aa, hi + aa, f)); return a.x * a.y; }
@@ -89,6 +89,10 @@ vec3 wAccent(float h) { vec3 c = h < 0.167 ? vec3(0.78, 0.66, 0.63) : h < 0.333 
    屋頂：平屋頂的防水層分格（st 16）、斜屋頂的瓦（st 17）；地面：人行道的地磚、柏油的顆粒、草地的深淺。 */
 const FRAG_COLOR = `
 vec3 wEmis = vec3(0.0);
+{ // 貼近鏡頭的面：用抖動慢慢消掉，不讓近平面在牆上、樹冠上切出一條硬邊
+  float cd = length(vViewPosition);
+  if (cd < uNearFade.y && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(uNearFade.x, uNearFade.y, cd)) discard;
+}
 {
   float st = floor(vMat.x + 0.5), seed = floor(vMat.y + 0.5), cls = floor(vMat.z + 0.5), upf = vWN.y, winM = 0.0;
   vec2 aa = fwidth(vUv2) * 0.8;
@@ -302,7 +306,9 @@ function mount(el, city, opts) {
   const htex = new T.DataTexture(hdata, hn, hn, T.RGBAFormat, T.UnsignedByteType); htex.magFilter = T.LinearFilter; htex.minFilter = T.LinearFilter; htex.wrapS = htex.wrapT = T.ClampToEdgeWrapping; htex.colorSpace = T.NoColorSpace; htex.needsUpdate = true;
   const UN = {
     uTimeW: { value: 0 }, uWind: { value: 0.5 }, uHeight: { value: htex }, uHSize: { value: hm.size }, uNight: { value: 0 }, uWet: { value: 0 }, uSnow: { value: 0 }, uGlow: { value: 1 },
-    uLit: { value: new T.Vector4(0.3, 0.3, 0.8, 1) }, uRot: { value: new T.Vector2(Math.cos(def.warp.rot), Math.sin(def.warp.rot)) }, uLampCol: { value: hexc(PAL.lamp) }, uSkyCol: { value: new T.Color(0.6, 0.7, 0.8) }, uRoadCol: { value: hexc(PAL.road) }
+    uLit: { value: new T.Vector4(0.3, 0.3, 0.8, 1) }, uRot: { value: new T.Vector2(Math.cos(def.warp.rot), Math.sin(def.warp.rot)) }, uLampCol: { value: hexc(PAL.lamp) }, uSkyCol: { value: new T.Color(0.6, 0.7, 0.8) }, uRoadCol: { value: hexc(PAL.road) },
+    uFwPos: { value: new T.Vector3() }, uFwCol: { value: new T.Color(0, 0, 0) },   // 煙火炸開時照在城堡、湖面上的光（位置、顏色×亮度）
+    uNearFade: { value: new T.Vector2(0.5, 1.5) }   // 貼近鏡頭的面在這段距離裡用抖動慢慢消掉（鏡頭掠過樹冠、牆角時不是被近平面一刀切開）
   };
 
   // ---------- 城市網格 ----------
@@ -321,7 +327,7 @@ function mount(el, city, opts) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_HEAD + '#include <common>').replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = pow(vColor.rgb, vec3(2.2));').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_BODY);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', FRAG_HEAD + '#include <common>').replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOR).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += wEmis;');
   };
-  cmat.customProgramCacheKey = () => 'wander-city-4';
+  cmat.customProgramCacheKey = () => 'wander-city-5';
   const cityMesh = new T.Mesh(geo, cmat); cityMesh.castShadow = true; cityMesh.receiveShadow = true; cityMesh.frustumCulled = false; cityMesh.matrixAutoUpdate = false; scene.add(cityMesh);
 
   // ---------- 光 ----------
@@ -569,8 +575,14 @@ function mount(el, city, opts) {
   const HOME = { look: [80, 0, -40], pos: [-1750, 2050, 2350], fov: 30 };
   rig.jump(HOME);
   let followD = 0;   // 跟拍時使用者最後停在的距離（轉場途中的距離不算），切回跟拍或鏡頭自動繞位時用這個
+  /* 街景鏡頭不穿牆：從主角往鏡頭的方向一路量過去，碰到房子就停在牆前（主角自己在屋裡時不管，免得鏡頭被吸到身上） */
+  const camClear = (t, dx, dy, dz, r) => {
+    if (!city.solid || city.solid(t.x, t.y, t.z, 0)) return r;
+    for (let s = 1.2; s <= r + 0.45; s += 0.4) if (city.solid(t.x + dx * s, t.y + dy * s, t.z + dz * s, 0.5)) return Math.max(3.2, s - 0.6);   // 牆就在身邊時停在 3.2 m（再近就什麼都看不到了；這時鏡頭在牆裡，那面牆從裡面看是透明的）
+    return r;
+  };
   function setMode(mname, o) {
-    o = o || {}; mode = mname;
+    o = o || {}; mode = mname; rig.set({ collide: mname === 'street' ? camClear : null });
     if (mname === 'city') { rig.unfollow(); rig.set({ minDist: 160, maxDist: 5400, minPolar: 0.08, maxPolar: 1.42 }); if (o.fly !== false) rig.flyTo(HOME, o.ms == null ? 1500 : o.ms); }
     else if (mname === 'follow') { rig.set({ minDist: 55, maxDist: 2800, minPolar: 0.12, maxPolar: 1.46 }); const p = rig.pose(), d = clamp(followD || p.dist, 150, 420); rig.follow(anchor, { lerp: 5, ms: o.ms == null ? 1300 : o.ms, fov: 34, offset: [Math.sin(p.azimuth) * Math.sin(0.92) * d, Math.cos(0.92) * d, Math.cos(p.azimuth) * Math.sin(0.92) * d] }); }
     else if (mname === 'street') { rig.set({ minDist: 5, maxDist: 40, minPolar: 1.02, maxPolar: 1.69 }); const p = rig.pose(), d = 11; rig.follow(anchor, { lerp: 6, heading: true, ms: o.ms == null ? 1400 : o.ms, fov: 62, offset: [Math.sin(p.azimuth) * Math.sin(1.5) * d, Math.cos(1.5) * d, Math.cos(p.azimuth) * Math.sin(1.5) * d] }); }
@@ -624,6 +636,7 @@ function mount(el, city, opts) {
     }
     if (mode === 'follow' && !rig.busy && pose.dist > 100) followD = pose.dist;
     applyShift(dt); camera.near = clamp(pose.dist * 0.04, 0.5, 70); camera.far = 9500; camera.updateProjectionMatrix();
+    UN.uNearFade.value.set(camera.near * 1.04, camera.near * 1.04 + clamp(camera.near * 0.9, 0.9, 12));
     sky.position.copy(camera.position);
     // 城市材質
     const lit = litAt(E.hour); UN.uLit.value.set(lit[0], lit[1], lit[2], lit[3]); UN.uGlow.value = lit[3]; UN.uNight.value = night; UN.uWet.value = cur.wet; UN.uSnow.value = cur.snowCover; UN.uWind.value = 0.25 + cur.wind * 0.9;

@@ -1538,7 +1538,8 @@ function rig(camera, dom, o) {
   o = o || {};
   const own = !o.gestures, gs = o.gestures || gestures(dom), B = bus();
   const lim = { minDist: 0.3, maxDist: 200, minPolar: 0.02, maxPolar: PI - 0.02, minAzimuth: -Infinity, maxAzimuth: Infinity, bounds: null };
-  const cfg = { rotate: true, zoom: true, pan: false, rotateSpeed: 1, zoomSpeed: 1, panSpeed: 1, damping: 9 };
+  const cfg = { rotate: true, zoom: true, pan: false, rotateSpeed: 1, zoomSpeed: 1, panSpeed: 1, damping: 9, collide: null };
+  let colR = Infinity;   // collide 算出來的「這個方向最遠可以退到哪」（碰到東西就拉近，離開後慢慢放回去）
   const mkS = () => ({ target: new T.Vector3(), r: 5, phi: PI / 2.4, theta: 0, fov: camera.fov });
   const cp = (a, b) => { a.target.copy(b.target); a.r = b.r; a.phi = b.phi; a.theta = b.theta; a.fov = b.fov; return a; };
   const cur = mkS(), goal = mkS(), shots = {}, tmp = new T.Vector3(), tmp2 = new T.Vector3();
@@ -1561,7 +1562,7 @@ function rig(camera, dom, o) {
     let th = cur.theta, ph = cur.phi;
     if (drift.amp && !W3D.reduced && !interacting) { th += Math.sin(time * drift.speed) * drift.amp; ph += Math.sin(time * drift.speed * 0.73 + 1.3) * drift.amp * 0.45; }
     ph = clamp(ph, 0.001, PI - 0.001);
-    const sp = Math.sin(ph), r = cur.r;
+    const sp = Math.sin(ph), r = Math.min(cur.r, colR);
     camera.position.set(cur.target.x + r * sp * Math.sin(th), cur.target.y + r * Math.cos(ph), cur.target.z + r * sp * Math.cos(th));
     if (shake) {
       shake.t += shake.dt; const k = 1 - shake.t / shake.dur;
@@ -1619,6 +1620,7 @@ function rig(camera, dom, o) {
     get locked() { return locked; }, get busy() { return !!tr; }, get interacting() { return interacting; },
     on: B.on, off: B.off,
     // 設定：limits（minDist／maxDist／minPolar／maxPolar／minAzimuth／maxAzimuth／bounds:{min:[],max:[]}）與操作（rotate／zoom／pan／rotateSpeed／zoomSpeed／damping）
+    // collide：(target, dx, dy, dz, dist) => 這個方向最遠可以退多遠（鏡頭不穿牆用；dx,dy,dz 是從 target 指向鏡頭的單位向量）。設 null 取消
     set(opts) { if (!opts) return api; for (const k in opts) { if (k in lim) lim[k] = opts[k]; else if (k in cfg) cfg[k] = opts[k]; } return api; },
     define(name, pose) { shots[name] = pose; return api; },
     shot(name, ms, opt) { const p = shots[name]; if (!p) { warn('沒有這個鏡頭：' + name); return Promise.resolve(false); } api.current = name; B.emit('shot', name); return api.flyTo(p, ms == null ? 900 : ms, opt); },
@@ -1665,6 +1667,7 @@ function rig(camera, dom, o) {
         const a = 1 - Math.exp(-cfg.damping * dt);
         cur.target.lerp(goal.target, a); cur.r += (goal.r - cur.r) * a; cur.phi += (goal.phi - cur.phi) * a; cur.theta += (goal.theta - cur.theta) * a; cur.fov += (goal.fov - cur.fov) * a;
       }
+      if (cfg.collide) { const sp = Math.sin(cur.phi), rc = cfg.collide(cur.target, sp * Math.sin(cur.theta), Math.cos(cur.phi), sp * Math.cos(cur.theta), cur.r); colR = !(rc < colR) && isFinite(colR) ? Math.min(rc, colR + (rc - colR) * (1 - Math.exp(-6 * dt))) : rc; } else colR = Infinity;
       apply();
     },
     dispose() { offs.forEach((f) => f()); if (own) gs.dispose(); B.clear(); if (tr) { const r = tr.res; tr = null; r(false); } }
