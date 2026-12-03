@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>角色手機</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="CharPhone"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&family=JetBrains+Mono:wght@400;500&family=LXGW+WenKai+TC&family=Noto+Serif+TC:wght@400;600&family=Zen+Maru+Gothic:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="charphone.css?v=20261203a">
+</head>
+<body>
+<div id="cproot" data-wos-root>
+  <header class="cp-top">
+    <button type="button" class="cp-exit" data-sh="exit" aria-label="返回餘溫"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span data-i18n="cp.exit">餘溫</span></button>
+    <button type="button" class="cp-who" data-sh="who" aria-haspopup="dialog" aria-label="切換要看誰的手機">
+      <i class="cp-who-av" id="cpwhoav"></i>
+      <span class="cp-who-tx"><b id="cpwhoname">角色手機</b><small id="cpwhosub" data-i18n="cp.sub">依角色設定生成的虛構內容</small></span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <button type="button" class="cp-info" data-sh="info" aria-label="關於這部手機"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM12 11v5.5M12 7.8h.01"/></svg></button>
+  </header>
+  <main class="cp-stage" id="cpstage"></main>
+  <div class="cp-sheetwrap" id="cpsheet" hidden></div>
+  <div class="cp-toast" id="cptoast" role="status" aria-live="polite"></div>
+</div>
+<script src="i18n.js"></script>
+<script src="rating.js"></script>
+<script src="charphone-engine.js?v=20261203a"></script>
+<script src="charphone-art.js?v=20261203a"></script>
+<script src="charphone.js?v=20261203a"></script>
+<script src="charphone-apps.js?v=20261203a"></script>
+</body>
+</html>
