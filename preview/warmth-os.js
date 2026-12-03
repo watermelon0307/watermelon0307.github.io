@@ -1556,9 +1556,7 @@
     }
     function setupHtml(cfg, msg) {
       return `<div class="wosm-bar"><b>網易雲 · 雲端播放器</b><button type="button" data-m="close">關閉</button></div>
-<div class="wosm-setup"><div class="wosm-card"><h3>不想自己架？</h3><p>用內建的雲端音樂：網易雲 App 掃碼登入，就能搜歌、播放、看歌詞。登入只存在這台手機的瀏覽器。</p>
-<div class="wosm-row"><button type="button" class="wosm-btn p" data-m="cloud">打開雲端音樂</button></div></div>
-<div class="wosm-card"><h3>連接你的播放器</h3>
+<div class="wosm-setup"><div class="wosm-card"><h3>連接你的播放器</h3>
 <p>播放器跑在你自己的雲端主機（Render、Zeabur…），網易雲帳號只存在那台主機上，WARMTH 只記得網址和鑰匙。</p>
 <label for="wosm-base">播放器網址</label><input id="wosm-base" inputmode="url" autocomplete="off" placeholder="https://warmth-music.onrender.com" value="${esc(cfg ? cfg.base : "")}">
 <label for="wosm-token">鑰匙（部署時設定的 MUSIC_SECRET）</label><input id="wosm-token" type="password" autocomplete="off" placeholder="16 字以上的英數字" value="${esc(cfg ? cfg.token : "")}">
@@ -1577,11 +1575,8 @@
       open = true;
       panel.hidden = false;
       renderPill();
-      if (!cfg || page === "setup") {
-        if (frame2 && page === "setup") { frame2.remove(); frame2 = null; }
-        panel.innerHTML = setupHtml(cfg);
-        return;
-      }
+      // 不再顯示「播放器網址／鑰匙」設定：沒連過自己的播放器、或要求設定時，一律改開內建雲端音樂（掃碼登入）
+      if (!cfg || page === "setup") { open = false; panel.hidden = true; renderPill(); openCloud(); return; }
       if (!frame2) {
         origin = new URL(cfg.base).origin;
         panel.innerHTML = playerHtml();
@@ -1600,7 +1595,7 @@
     }
     function minimize() { if (!panel) return; open = false; panel.hidden = true; emit(); }
     function openCloud() {
-      if (!window.YWNcm) { show("setup"); return false; }
+      if (!window.YWNcm) { toast("雲端音樂還在載入，等一下再按一次"); return false; }
       if (panel && !frame2) { open = false; panel.hidden = true; renderPill(); }
       window.YWNcm.open();
       return true;

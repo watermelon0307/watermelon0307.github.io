@@ -331,25 +331,83 @@
     while (anchor && anchor.parentElement !== scroller) anchor = anchor.parentElement;
     scroller.insertBefore(card, anchor ? anchor.nextSibling : scroller.firstChild);
     function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-    function render() {
-      var st = host.music.state, ok = host.music.configured, s = st.song;
-      var sub = !ok ? '網易雲 App 掃碼登入 · 搜歌、播放、歌詞' : s ? (st.playing ? '正在播放：' : '暫停中：') + s.name + (s.artist ? ' — ' + s.artist : '') : '已連接 · 搜歌、歌單、每日推薦、歌詞都在裡面';
-      if (st.together) sub += ' · 和 ' + st.together + ' 一起聽';
-      card.innerHTML = '<div class="h"><span class="lg' + (st.playing ? ' pl' : '') + '" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"/></svg></span>' +
-        '<div class="t"><b>網易雲 · 雲端播放器</b><small>' + esc(sub) + '</small></div></div>' +
-        '<div class="r">' + (ok ? '<button class="p" data-n="open">打開播放器</button><button data-n="share">♡ 一起聽</button><button data-n="setup">設定</button>' : '<button class="p" data-n="cloud">打開雲端音樂</button><button data-n="setup">自己的播放器</button>') + '</div>';
+    // 網易雲：卡片上直接掃碼登入（雲端各自登入；通行證只存在這個瀏覽器的 warmth.ncm.auth，與雲端播放器共用）
+    var AUTH = 'warmth.ncm.auth', api = '', me = null, qrKey = '', qrS = '', qrT = 0, busy = false, msg = '';
+    function getAuth() { try { return localStorage.getItem(AUTH) || ''; } catch (e) { return ''; } }
+    function setAuth(v) { try { if (v) localStorage.setItem(AUTH, v); else localStorage.removeItem(AUTH); } catch (e) { /* 略過 */ } }
+    function load(src) { return new Promise(function (ok) { var s = document.createElement('script'); s.src = src; s.onload = s.onerror = function () { ok(); }; document.head.appendChild(s); }); }
+    var ready = Promise.all([
+      window.WARMTH_NCM_PUBLIC_CONFIG ? 0 : load('../ncm_web/public-config.js'),
+      window.qrcode ? 0 : load('../vendor/qrcode-generator/qrcode.js')
+    ]).then(function () { api = ((window.WARMTH_NCM_PUBLIC_CONFIG || {}).apiBase || '').replace(/\/+$/, ''); });
+    function call(path, q) {
+      var url = api + path + (q ? '?' + Object.keys(q).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(q[k]); }).join('&') : '');
+      var h = {}, a = getAuth(); if (a) h['X-NCM-Auth'] = a;
+      return fetch(url, { headers: h, credentials: 'omit', cache: 'no-store' }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || d.error) throw new Error(d.error || ('HTTP ' + r.status)); if (a && d.authInvalid && getAuth() === a) { setAuth(''); me = null; } return d; });
+      }, function () { throw new Error('連不上雲端音樂（第一次打開要等它醒來，約 30–60 秒），再按一次試試'); });
+    }
+    function status() {
+      if (!getAuth()) { me = null; render(); return; }
+      ready.then(function () { return call('/api/status'); }).then(function (st) { me = st && st.loggedIn ? st : null; render(); }).catch(function () { render(); });
+    }
+    function stopQr() { clearTimeout(qrT); qrT = 0; qrKey = ''; qrS = ''; }
+    function startQr() {
+      stopQr(); busy = true; msg = '取得二維碼中…（雲端第一次要等它醒來）'; render();
+      ready.then(function () { return call('/api/unikey'); }).then(function (d) {
+        busy = false; qrKey = d.unikey; qrS = d.s || ''; msg = '用網易雲 App「掃一掃」掃描';
+        var img = '';
+        try { var q = window.qrcode(0, 'M'); q.addData(d.qrurl); q.make(); img = q.createDataURL(6, 4); } catch (e) { img = ''; }
+        render(img); poll(qrKey);
+      }).catch(function (e) { busy = false; msg = e.message; render(); });
+    }
+    function poll(key) {
+      qrT = setTimeout(function () {
+        if (qrKey !== key) return;
+        call('/api/check', { key: key, s: qrS }).then(function (r) {
+          if (qrKey !== key) return;
+          var el = card.querySelector('.qst');
+          if (r.code === 800) { stopQr(); msg = '二維碼過期了，按「重新取得」'; render(); return; }
+          if (r.code === 803) { if (r.auth) setAuth(r.auth); stopQr(); msg = ''; status(); return; }
+          if (el) el.textContent = r.code === 802 ? (r.nickname ? r.nickname + '，' : '') + '請在手機上按「確認登入」' : r.code === 801 ? '用網易雲 App「掃一掃」掃描' : (r.message || ('登入被拒絕（code ' + r.code + '）'));
+          poll(key);
+        }).catch(function (e) { var el = card.querySelector('.qst'); if (el) el.textContent = e.message; poll(key); });
+      }, 2000);
+    }
+    var lastImg = '';
+    function render(img) {
+      if (img !== undefined) lastImg = img;
+      var st = host.music.state, s = st.song, playing = st.playing;
+      var sub = me ? '已登入：' + (me.nickname || '網易雲帳號') : qrKey || busy ? '掃碼登入你的網易雲' : '掃碼登入你的網易雲 · 搜歌、播放、歌詞';
+      if (s && host.music.configured) sub = (playing ? '正在播放：' : '暫停中：') + s.name + (s.artist ? ' — ' + s.artist : '');
+      var btns = me
+        ? '<button class="p" data-n="cloud">打開播放器</button><button data-n="logout">登出</button>'
+        : qrKey ? '<button data-n="qr">重新取得</button><button data-n="cancel">取消</button>'
+        : '<button class="p" data-n="qr"' + (busy ? ' disabled' : '') + '>掃碼登入</button><button data-n="cloud">先不登入，直接聽</button>';
+      card.innerHTML = '<div class="h"><span class="lg' + (playing ? ' pl' : '') + '" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18.5V6l10-2v12.5"/><circle cx="6.5" cy="18.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg></span>' +
+        '<div class="t"><b>網易雲音樂</b><small>' + esc(sub) + '</small></div></div>' +
+        (qrKey ? '<div class="qr">' + (lastImg ? '<img alt="網易雲登入二維碼" src="' + lastImg + '">' : '') + '<p class="qst" role="status">' + esc(msg) + '</p>' +
+          '<p class="qh">二維碼就在這支手機上？長按圖片「儲存到照片」或截圖，再到網易雲 App 的「掃一掃」→ 右上角「相簿」選它。</p></div>'
+          : msg ? '<p class="qst" role="status">' + esc(msg) + '</p>' : '') +
+        '<div class="r">' + btns + '</div>';
     }
     card.addEventListener('click', function (e) {
       var b = e.target.closest('button[data-n]');
       if (!b) return;
       var n = b.getAttribute('data-n');
-      if (n === 'open') host.music.open();
-      else if (n === 'cloud') { if (host.music.cloud) host.music.cloud(); else host.music.setup(); }
-      else if (n === 'setup') host.music.setup();
-      else if (n === 'share') host.music.share();
+      if (n === 'qr') startQr();
+      else if (n === 'cancel') { stopQr(); msg = ''; render(); }
+      else if (n === 'logout') { setAuth(''); me = null; msg = '已登出'; render(); }
+      else if (n === 'cloud') { if (host.music.cloud) host.music.cloud(); }
     });
+    css.textContent += '.wos-ncm .qr{display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 0 2px}' +
+      '.wos-ncm .qr img{width:200px;height:200px;border-radius:16px;background:#fff;image-rendering:pixelated;-webkit-touch-callout:default}' +
+      '.wos-ncm .qst{margin:0;font-size:13px;color:#EAF1FF;text-align:center}.wos-ncm .qh{margin:0;font-size:12px;line-height:1.5;color:#AEBCDC;text-align:center}' +
+      '.wos-ncm button[disabled]{opacity:.55}';
     render();
-    var off = host.music.on(render);
+    status();
+    var off = host.music.on(function () { render(); });
+    window.addEventListener('storage', function (e) { if (e.key === AUTH) status(); });   // 在播放器裡登入／登出也同步
     window.addEventListener('pagehide', function () { off && off(); });
   });
 
