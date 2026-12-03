@@ -78,7 +78,7 @@ function kit(name) {
 const PAL = {
   pearl: '#f1ede5', pearl_rose: '#f2d6da', pearl_aqua: '#cfeeed', pearl_fish: '#e3ecf4', pearl_white: '#f7f4ee', pearl_gold: '#efe0b8',
   ceramic: '#f2eee6', ceramic_coral: '#ee8775', ceramic_fan: '#e39dbf', ceramic_rose: '#c55870', ceramic_black: '#1f1b20', ceramic_ivory: '#efe6d2', ceramic_wine: '#7c2236', ceramic_slate: '#4a4f5c', ceramic_teal: '#2e7f86',
-  lacquer: '#d94f4f', lacquer_navy: '#1a3452', lacquer_coral: '#f07a68', lacquer_lilac: '#b6a5ea', lacquer_mint: '#96dbc3', lacquer_gold: '#dcb45e', lacquer_black: '#18161a', lacquer_wine: '#6d1a2e', lacquer_rose: '#a8324e', lacquer_cream: '#efe3c8', lacquer_slate: '#3b4252', lacquer_white: '#eef0f3', lacquer_teal: '#1f6f78', lacquer_red: '#c0283a', lacquer_blue: '#2f5fd0', lacquer_violet: '#6c4fc9', lacquer_glass: '#33435c',
+  lacquer: '#d94f4f', lacquer_navy: '#1a3452', lacquer_coral: '#f07a68', lacquer_lilac: '#b6a5ea', lacquer_mint: '#96dbc3', lacquer_gold: '#dcb45e', lacquer_black: '#18161a', lacquer_wine: '#6d1a2e', lacquer_rose: '#a8324e', lacquer_cream: '#efe3c8', lacquer_slate: '#3b4252', lacquer_white: '#eef0f3', lacquer_teal: '#1f6f78', lacquer_red: '#c0283a', lacquer_blue: '#2f5fd0', lacquer_violet: '#6c4fc9', lacquer_glass: '#4d6385',
   plaster: '#e6e0d4', plaster_sand: '#e4d6b8', plaster_rose: '#e9cfcf', plaster_dark: '#3a3438', concrete: '#9a9a96', concrete_sea: '#86a0aa', concrete_dark: '#2a2d35', concrete_light: '#c9ccd2',
   oak: '#b2845a', walnut: '#6a4430', darkWood: '#3a2418', plastic: '#d94f4f', plastic_kelp: '#3a9367', plastic_leaf: '#2f6b45', plastic_black: '#16171b', wax: '#f4ead8',
   blackStone: '#1c1b20', blackStone_reef: '#2a333a', blackStone_trim: '#232026', velvet: '#6b0f27', velvet_red: '#7a1028', velvet_black: '#1a1216', marble: '#ebe7e1', marble_black: '#232126',
@@ -107,7 +107,7 @@ function matInfo(name) {
   const dark = n === 'glass_dark' || n === 'lacquer_glass';                // 深色玻璃（車窗、帷幕大樓的牆）：不透明、很亮、有一點金屬感
   const cls = !dark && GLASS.test(key) ? 'glass' : 'opaque', metalK = METAL.test(key);
   const rough = metalK ? (MROUGH[key] == null ? 0.3 : MROUGH[key]) : dark ? 0.07 : (ROUGH[key] == null ? 0.45 : ROUGH[key]);
-  return { cls, color: v === 'owner' ? '#ffffff' : PAL[n] || PAL[key] || '#c8c8c8', rough, metal: metalK ? 1 : dark ? 0.55 : 0, owner: v === 'owner' ? 1 : 0, glow: GLOW.test(key) ? glowCode(v) : 0 };
+  return { cls, color: v === 'owner' ? '#ffffff' : PAL[n] || PAL[key] || '#c8c8c8', rough, metal: metalK ? 1 : dark ? 0.45 : 0, owner: v === 'owner' ? 1 : 0, glow: GLOW.test(key) ? glowCode(v) : 0 };
 }
 // 頂點：顏色（含烘好的遮蔽）×擁有者顏色（只染 _owner）、海草與旗子的擺動（著色器裡算，不必每幀改物件）
 const UV_HEAD = 'attribute vec4 aK;\nattribute vec4 aW;\nvarying vec4 vK;\nvarying vec4 vW;\nuniform float uTime;\nuniform float uSway;\nuniform float uFlag;';
@@ -139,7 +139,9 @@ if ( gc > 0.5 ) {
   if ( gc == 2.0 ) {
     float on = smoothstep( rid - 0.06, rid + 0.06, uLit ) * step( rid, 0.95 );
     e = on * ( 0.8 + 0.25 * tyH1( rid * 31.0 ) );
-    diffuseColor.rgb = mix( vec3( 0.045, 0.06, 0.085 ), diffuseColor.rgb * 0.12, on );
+    // 白天（uLit 低）沒開的窗是反光的藍灰玻璃，晚上才是深色
+    vec3 off = mix( vec3( 0.2, 0.26, 0.34 ), vec3( 0.045, 0.06, 0.085 ), smoothstep( 0.12, 0.62, uLit ) );
+    diffuseColor.rgb = mix( off, diffuseColor.rgb * 0.12, on );
     roughnessFactor = mix( 0.1, 0.6, on ); metalnessFactor = mix( 0.65, 0.0, on );
   } else if ( gc == 8.0 ) {
     vec2 g = vec2( vW.x / 0.07, vW.y / 0.085 ), cell = floor( g ), f = fract( g );
@@ -149,7 +151,8 @@ if ( gc > 0.5 ) {
     ec = mix( ec, vec3( 0.78, 0.88, 1.0 ), step( 0.72, tn ) * 0.65 );
     float tv = step( 0.975, tn ) * ( 0.55 + 0.45 * sin( uTime * 9.0 + r * 30.0 ) );
     e = on * ( 0.7 + 0.4 * tyH2( cell + 7.7 ) ) + tv * gl * 0.6;
-    diffuseColor.rgb = mix( vec3( 0.2, 0.22, 0.26 ), vec3( 0.05, 0.07, 0.11 ), gl ) * ( 1.0 - on * 0.85 );
+    float dk = smoothstep( 0.12, 0.62, uLit );                              // 0＝白天：亮一點的藍灰帷幕；1＝夜晚：深色玻璃
+    diffuseColor.rgb = mix( mix( vec3( 0.46, 0.5, 0.57 ), vec3( 0.2, 0.22, 0.26 ), dk ), mix( vec3( 0.3, 0.4, 0.54 ), vec3( 0.05, 0.07, 0.11 ), dk ), gl ) * ( 1.0 - on * 0.85 );
     roughnessFactor = mix( 0.42, 0.06, gl ); metalnessFactor = mix( 0.75, 0.55, gl );
   } else if ( gc == 3.0 ) {
     float drop = step( 0.84, rid ) * step( 0.9, tyH1( floor( uTime * 7.0 ) + rid * 91.0 ) );
@@ -469,7 +472,7 @@ function groundTex(kind, seed, W) {
       for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; x.beginPath(); x.moveTo(cx + Math.cos(a) * 3.1 * k, cy + Math.sin(a) * 3.1 * k); x.lineTo(cx + Math.cos(a) * 3.4 * k, cy + Math.sin(a) * 3.4 * k); x.stroke(); }
     } else {
       // 新霓市：人行道（淺）＋街道（深柏油，每兩格一條）＋車道虛線＋路口斑馬線＋人孔蓋
-      x.fillStyle = '#4a505c'; x.fillRect(0, 0, Wd, H);
+      x.fillStyle = '#434955'; x.fillRect(0, 0, Wd, H);
       for (let i = 0; i < 5200; i++) { const v = r(); x.fillStyle = v < 0.5 ? 'rgba(255,255,255,' + (v * 0.07).toFixed(3) + ')' : 'rgba(0,0,0,' + ((v - 0.5) * 0.1).toFixed(3) + ')'; x.fillRect(r() * Wd, r() * H, 2 * px, 2 * px); }
       x.strokeStyle = 'rgba(255,255,255,.05)'; x.lineWidth = 1 * px;              // 人行道地磚
       for (let v = 0; v < Wd; v += 12 * px) { x.beginPath(); x.moveTo(v, 0); x.lineTo(v, H); x.stroke(); x.beginPath(); x.moveTo(0, v); x.lineTo(Wd, v); x.stroke(); }
@@ -486,7 +489,7 @@ function groundTex(kind, seed, W) {
         for (let s = 0; s < 6; s++) { const o = -sw / 2 + (s + 0.5) * sw / 6 - sw / 24; x.fillRect(a + o, b - sw / 2 - 18 * px, sw / 12, 14 * px); x.fillRect(a + o, b + sw / 2 + 4 * px, sw / 12, 14 * px); x.fillRect(a - sw / 2 - 18 * px, b + o, 14 * px, sw / 12); x.fillRect(a + sw / 2 + 4 * px, b + o, 14 * px, sw / 12); }
         x.fillStyle = 'rgba(20,22,28,.8)'; x.beginPath(); x.arc(a + sw * 0.28, b + blk / 2, 5 * px, 0, TAU); x.fill();
       }));
-      lotPad('rgba(58,64,80,.96)', 'rgba(122,160,255,.45)', 2.5);
+      lotPad('rgba(64,70,86,.9)', 'rgba(122,160,255,.4)', 2.5);           // 地塊跟人行道差一點點就好：總覽時才不會像棋盤格
       x.fillStyle = 'rgba(40,44,56,.9)'; x.beginPath(); x.arc(cx, cy, 3.4 * k, 0, TAU); x.fill();
       x.strokeStyle = 'rgba(122,160,255,.55)'; x.lineWidth = 5 * px; x.beginPath(); x.arc(cx, cy, 3.1 * k, 0, TAU); x.stroke();
       x.strokeStyle = 'rgba(222,131,188,.35)'; x.lineWidth = 2 * px; x.beginPath(); x.arc(cx, cy, 3.35 * k, 0, TAU); x.stroke();
@@ -1156,11 +1159,12 @@ function create(el, o) {
     W.sel.visible = false; W.sel.renderOrder = 3; W.BG.add(W.sel);
     // 擲骰前的可到達範圍：2～12 步的格子發光，越可能停的越亮；顏色＝那格對你是好是壞
     const mg = new T.PlaneGeometry(0.92, 1.82); mg.rotateX(-PI / 2);
-    // 格子是淺色的，用相加的光看不出來：改成「半透明的色塊＋浮在格子上方的小標記」，標記越大＝越可能停在那裡
-    W.reach = new T.InstancedMesh(mg, new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.4, depthWrite: false }), 11);
-    const pin = T.mergeGeometries([new T.ConeGeometry(0.2, 0.34, 14).rotateX(PI).translate(0, 0.17, 0).toNonIndexed(), new T.CylinderGeometry(0.2, 0.2, 0.06, 14).translate(0, 0.37, 0).toNonIndexed()]);
-    W.reachPin = new T.InstancedMesh(pin, new T.MeshBasicMaterial({ color: '#ffffff' }), 11);
-    [W.reach, W.reachPin].forEach((m) => { m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(33).fill(1), 3); m.instanceMatrix.setUsage(35048); m.frustumCulled = false; m.visible = false; m.renderOrder = 3; W.BG.add(m); });
+    // 格子是淺色的，用相加的光看不出來：改成「淡色塊＋實心色框＋浮在格子上方的寶石標記」，寶石越大＝越可能停在那裡
+    W.reach = new T.InstancedMesh(mg, new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false, fog: false }), 11);
+    W.reachF = new T.InstancedMesh(W.selGeo[0], new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false, fog: false }), 11);
+    const pin = new T.OctahedronGeometry(0.2, 0); pin.scale(1, 1.7, 1); pin.translate(0, 0.34, 0);
+    W.reachPin = new T.InstancedMesh(pin, new T.MeshStandardMaterial({ color: '#ffffff', roughness: 0.3, metalness: 0.05, flatShading: true, toneMapped: false, fog: false }), 11);
+    [W.reach, W.reachF, W.reachPin].forEach((m) => { m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(33).fill(1), 3); m.instanceMatrix.setUsage(35048); m.frustumCulled = false; m.visible = false; m.renderOrder = 3; W.BG.add(m); });
     const anim = ANIM[W.wk]; if (anim) { const f = anim(W, stage); if (f) W.anim.push(stage.add((dt, t) => { if (W) f(dt, t); })); }
     W.anim.push(stage.add((dt, t) => {
       if (!W) return;
@@ -1168,11 +1172,12 @@ function create(el, o) {
       if (W.sel.visible) { const X = W.tiles[W.selI]; if (X) { W.sel.position.set(X.x, X.top + X.up + 0.01, X.z); W.sel.rotation.y = X.yaw; } W.sel.material.opacity = 0.55 + Math.sin(t * 5) * 0.25; }
       if (W.reach.visible && W.reachL) {                                    // 標記一波一波往前跳
         W.reachL.forEach((r, k) => {
-          const X = W.tiles[r.i], b = Math.max(0, Math.sin(t * 4.2 - k * 0.55)), s2 = 0.45 + 0.75 * r.p;
-          tmpM.compose(tmpV.set(X.x, X.top + X.up + 0.16 + b * 0.22, X.z), tmpQ.setFromAxisAngle(UP, t * 1.6 + k), tmpS.set(s2, s2 * (1 + b * 0.12), s2));
+          const X = W.tiles[r.i], b = Math.max(0, Math.sin(t * 4.2 - k * 0.55)), s2 = 0.75 + 0.75 * r.p;
+          tmpM.compose(tmpV.set(X.x, X.top + X.up + 0.3 + b * 0.26, X.z), tmpQ.setFromAxisAngle(UP, t * 1.6 + k), tmpS.set(s2, s2 * (1 + b * 0.1), s2));
           W.reachPin.setMatrixAt(k, tmpM);
         });
         W.reachPin.instanceMatrix.needsUpdate = true;
+        W.reachF.material.opacity = 0.78 + Math.sin(t * 4.2) * 0.17;
       }
       if (W.hints.visible) W.hints.material.opacity = 0.38 + Math.sin(t * 5) * 0.16;
       if (W.ghostM) {
@@ -1383,15 +1388,18 @@ function create(el, o) {
   api.preview = (pid) => {
     if (!W || !W.reach) return;
     const q = pid != null && pid >= 0 && W.pawns ? W.pawns[pid] : null;
-    if (!q || !q.o.visible || q.tile < 0) { W.reach.visible = W.reachPin.visible = false; W.reachL = null; return; }
+    if (!q || !q.o.visible || q.tile < 0) { W.reach.visible = W.reachF.visible = W.reachPin.visible = false; W.reachL = null; return; }
     const own = W.disp.own, L = [];
     for (let s2 = 2; s2 <= 12; s2++) {
       const i = (q.tile + s2) % W.n, X = W.tiles[i], t = W.w.board[i];
-      const c = new T.Color(t.t !== 'land' ? '#ffd27a' : own[i] < 0 ? W.cfg.accent : own[i] === pid ? '#7fe08a' : '#ff6b6b');
+      // 金＝機會／命運等特殊格、藍＝沒人買的地、綠＝自己的、紅＝別人的（要付過路費）
+      const c = new T.Color(t.t !== 'land' ? '#ffc94a' : own[i] < 0 ? '#3fb6ff' : own[i] === pid ? '#3ed16a' : '#ff4f5e');
       tmpM.compose(tmpV.set(X.x, X.top + X.up + 0.014, X.z), tmpQ.setFromAxisAngle(UP, X.yaw), tmpS.set(X.corner ? 2 : 1, 1, 1));
-      W.reach.setMatrixAt(L.length, tmpM); W.reach.setColorAt(L.length, c); W.reachPin.setColorAt(L.length, c); L.push({ i, c, p: WAYS[s2] / 6 });
+      W.reach.setMatrixAt(L.length, tmpM); W.reach.setColorAt(L.length, c);
+      tmpM.compose(tmpV.set(X.x, X.top + X.up + 0.018, X.z), tmpQ.setFromAxisAngle(UP, X.yaw), tmpS.set(X.corner ? 1.9 : 1, 1, X.corner ? 0.99 : 1));
+      W.reachF.setMatrixAt(L.length, tmpM); W.reachF.setColorAt(L.length, c); W.reachPin.setColorAt(L.length, c); L.push({ i, c, p: WAYS[s2] / 6 });
     }
-    [W.reach, W.reachPin].forEach((m) => { m.count = L.length; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; m.visible = true; });
+    [W.reach, W.reachF, W.reachPin].forEach((m) => { m.count = L.length; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; m.visible = true; });
     W.reachL = L;
   };
   api.ghost = (i, lv, pid) => ghost(i, lv, pid);
