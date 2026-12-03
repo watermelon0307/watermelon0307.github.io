@@ -344,7 +344,7 @@
       var url = api + path + (q ? '?' + Object.keys(q).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(q[k]); }).join('&') : '');
       var h = {}, a = getAuth(); if (a) h['X-NCM-Auth'] = a;
       return fetch(url, { headers: h, credentials: 'omit', cache: 'no-store' }).then(function (r) {
-        return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || d.error) throw new Error(d.error || ('HTTP ' + r.status)); if (a && d.authInvalid && getAuth() === a) { setAuth(''); me = null; } return d; });
+        return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || d.error) { var er = new Error(d.error || ('HTTP ' + r.status)); er.status = r.status; throw er; } if (a && d.authInvalid && getAuth() === a) { setAuth(''); me = null; } return d; });
       }, function () { throw new Error('連不上雲端音樂（第一次打開要等它醒來，約 30–60 秒），再按一次試試'); });
     }
     function status() {
@@ -359,7 +359,7 @@
         var img = '';
         try { var q = window.qrcode(0, 'M'); q.addData(d.qrurl); q.make(); img = q.createDataURL(6, 4); } catch (e) { img = ''; }
         render(img); poll(qrKey);
-      }).catch(function (e) { busy = false; msg = e.message; render(); });
+      }).catch(function (e) { busy = false; msg = e.status === 404 ? '雲端音樂伺服器還是舊版，暫時不能掃碼：要到 Render 把 warmth-ncm-api 部署成最新版。現在可以先按「先不登入，直接聽」。' : e.message; render(); });
     }
     function poll(key) {
       qrT = setTimeout(function () {
