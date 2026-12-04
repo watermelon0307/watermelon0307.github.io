@@ -2468,7 +2468,7 @@
       try {
         if (W.live && src.conv() && v && Array.isArray(v.chips) && v.chips.length && !v.chips.some(function (c) { return c && c.__vn; })) {
           var hl = v.chips[0];
-          v.chips = [{ __vn: true, name: CHIP_NAME, run: function () { toggleFor(src); }, bg: hl.bg, ring: hl.ring, ink: hl.ink }].concat(v.chips);
+          v.chips = [{ __vn: true, name: CHIP_NAME, ic: 'M3.5 5.5h6a2.5 2.5 0 0 1 2.5 2.5v11a2 2 0 0 0-2-2H3.5zM20.5 5.5h-6A2.5 2.5 0 0 0 12 8v11a2 2 0 0 1 2-2h6.5z', icD: 'block', icC: '#8A6BD1', run: function () { toggleFor(src); }, bg: hl.bg, ring: hl.ring, ink: hl.ink }].concat(v.chips);
         }
         if (v && Array.isArray(v.tools) && !v.tools.some(function (t) { return t && t.__vn; })) v.tools = v.tools.concat([{ __vn: true, n: '視覺小說', icon: IC.story, bg: 'linear-gradient(135deg, rgba(178,190,255,.3), rgba(120,132,200,.22))', ic: '#DCE2FF', btn: true, link: false, href: '', run: function () { inst.setState({ sheet: '' }); setTimeout(function () { toggleFor(src); }, 260); } }]);
       } catch (e) { /* 略過 */ }

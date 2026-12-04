@@ -484,7 +484,7 @@ html.vn-on .wos-fit, html.vn-on .wos-fit * { animation-play-state: paused !impor
 .vn-gtoggle[aria-pressed="true"] { background: rgba(255, 255, 255, .14); }
 /* 一對一：快捷鈕換成細線圖示，點擊範圍往上下各撐 4px（外觀、版面不變） */
 .vn-chipbtn { position: relative; }
-.vn-chipbtn::before { content: ''; flex: none; width: 16px; height: 16px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 9.5h17v9.5h-17zM5.5 9.5V6.8h6.2v2.7M7 13.5h10M7 16.3h6'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 9.5h17v9.5h-17zM5.5 9.5V6.8h6.2v2.7M7 13.5h10M7 16.3h6'/%3E%3C/svg%3E") center / contain no-repeat; }
+/* 視覺小說快捷鈕的圖示改由 Main 的快捷鈕自己畫（彩色線條圖示，跟其他快捷鈕一致），這裡不再用 ::before 疊一個 */
 .vn-chipbtn::after { content: ''; position: absolute; left: -2px; right: -2px; top: -4px; bottom: -4px; }
 .ns:has(> .vn-chipbtn) { padding-top: 4px !important; padding-bottom: 4px !important; margin-top: -4px !important; margin-bottom: 4px !important; }
 

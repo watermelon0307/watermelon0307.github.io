@@ -289,6 +289,8 @@
       var B = window.WarmthBond, ch = who && chOf(who), inv = B && B.inv && ch ? B.inv(ch) : null;
       return inv ? inv.st : 'pending';
     }
+    // 快捷鈕不用 emoji：開頭的 emoji 拿掉，改用線條圖示（ic）
+    function noEmoji(t) { return String(t || '').replace(/^(?:[\u2190-\u2BFF\u2600-\u27BF\uFE0F\u200D\s]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDC00-\uDFFF])+/, ''); }
     inst.renderVals = function () {
       var v = origVals.apply(this, arguments);
       try {
@@ -302,14 +304,14 @@
         if (W.live && chS && v && Array.isArray(v.chips) && v.chips.length && !v.chips.some(function (c) { return c && c.__sing; })) {
           var hl = v.chips[0], LN = (function () { try { return window.top.YWLen; } catch (e) { return null; } })(), OFF = (function () { try { return window.top.YWOfficial; } catch (e) { return null; } })();
           if (window.WarmthBond && !v.chips.some(function (c) { return c && c.__bond; })) {
-            v.chips = [{ __bond: true, name: window.WarmthBond.chipText(chS), run: function () { window.WarmthBond.open(chS); }, bg: hl.bg, ring: hl.ring, ink: hl.ink }].concat(v.chips);
+            var bt = String(window.WarmthBond.chipText(chS) || ''), binv = /^💌/.test(bt);
+            v.chips = [{ __bond: true, name: noEmoji(bt), ic: binv ? 'M4 6.5h16v11H4zM4.5 7l7.5 5.6L19.5 7' : 'M12 19.5s-7-4.3-7-9.6A3.9 3.9 0 0 1 12 7.6a3.9 3.9 0 0 1 7 2.3c0 5.3-7 9.6-7 9.6z', icD: 'block', icC: '#E5719A', bg: hl.bg, ring: hl.ring, ink: hl.ink, run: function () { window.WarmthBond.open(chS); } }].concat(v.chips);
           }
           if (LN && OFF && OFF.base && !v.chips.some(function (c) { return c && c.__len; })) {
             var cl = LN.by(LN.get());
-            v.chips = [{ __len: true, name: '≡ ' + cl.name + ' · ' + cl.rc + ' RC', run: function () { LN.sheet(); }, bg: hl.bg, ring: hl.ring, ink: hl.ink }].concat(v.chips);
+            v.chips = [{ __len: true, name: cl.name + ' · ' + cl.rc + ' RC', ic: 'M5 7.5h14M5 12h10M5 16.5h6', icD: 'block', icC: '#5B7FD1', run: function () { LN.sheet(); }, bg: hl.bg, ring: hl.ring, ink: hl.ink }].concat(v.chips);
           }
-          v.chips = [{ __sing: true, name: '🎤 請 TA 唱歌', run: function () { singFor(who); }, bg: hl.bg, ring: hl.ring, ink: hl.ink },
-            { __watch: true, name: '🎬 一起看影片', run: function () { try { sessionStorage.setItem('warmth.watch.char', chS.id); } catch (er) { /* 略過 */ } W.go('Watch.html'); }, bg: hl.bg, ring: hl.ring, ink: hl.ink }].concat(v.chips);
+          // 「請 TA 唱歌」「一起看影片」不放在快捷鈕（使用者要求拿掉；唱歌、一起看還是可以從資料卡、加號面板或直接說）
           // Live2D 形象不再單獨開一頁：直接在視覺小說模式裡站上舞台（vn.js）
         }
       } catch (e) { console.warn('[chat-plus]', e); }
