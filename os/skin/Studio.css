@@ -56,6 +56,17 @@ html.wk #sdroot .wos-xtab { color: var(--wk-ink-2) !important; background: var(-
 #sdroot .tone-d { display: -webkit-box; margin: 4px 4px 0; font-size: 12.5px; line-height: 18px; color: var(--wk-ink-2); -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-break: strict; text-wrap-style: pretty; }
 /* 十種配色：寬螢幕固定 5 欄（兩排剛好排滿），手機 2 欄 × 5 排（3 欄會讓第十張落單）。手機上面板矮：卡片縮小、說明收起來 */
 #sdroot .tone-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+/* 五欄時一張卡只剩 140px 上下：預覽的內距、按鈕、開關收小一點，開關才不會被切掉 */
+@media (min-width: 600px) {
+  #sdroot .tone-grid { gap: 10px; }
+  #sdroot .tone-lay { padding: 10px; }
+  #sdroot .tone-sf { padding: 8px; }
+  #sdroot .tone-row { gap: 6px; }
+  #sdroot .tone-sf .tone-btn { padding: 0 8px; }
+  #sdroot .tone-sf .tone-sw { width: 24px; height: 14px; border-radius: 7px; }
+  #sdroot .tone-sf .tone-sw::after { width: 10px; height: 10px; border-radius: 5px; }
+  #sdroot .tone-d { font-size: 12px; }
+}
 @media (max-width: 599px) {
   #sdroot .tone-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   #sdroot .tone { padding: 5px 5px 9px; }
