@@ -14,7 +14,7 @@
 
 ## 方案 0：沒有 Mac、不付費——SideStore／AltStore
 
-- 下載：`/ios/` 頁的「下載 .ipa 安裝檔」，連到倉庫 Releases 的 `ios-latest`（`main` 上每次 App 編譯成功就更新，見 [build.md](build.md)）。這個檔**不能直接點開安裝**，要用 SideStore 或 AltStore 以你的 Apple ID 簽名後安裝。
+- 下載：`/ios/` 頁的「下載 .ipa 安裝檔」，連到倉庫 Releases 最新的 `ios-b<編號>`（`main` 上每次 App 編譯成功就多一版，見 [build.md](build.md)）。這個檔**不能直接點開安裝**，要用 SideStore 或 AltStore 以你的 Apple ID 簽名後安裝。
 - SideStore 第一次要用電腦（Windows 或 Mac）設定；之後在 iPhone 上自己每 7 天重簽。AltStore 要電腦開著 AltServer、在同一個 Wi‑Fi。
 - 免費 Apple ID 同時最多 3 個側載的 App，**每個擴充也算一個**、SideStore 自己佔一個，所以是「餘溫＋1 個擴充」：
   分享「給 TA 看」、螢幕廣播（給 TA 看畫面）、小工具三選一。「捷徑」動作在主程式裡，不佔名額。重簽時要保留 App Group（預設就會）。

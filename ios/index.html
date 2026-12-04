@@ -360,11 +360,18 @@
   (function () {
     var el = document.getElementById('ver');
     var fmt = function (s) { try { return new Intl.DateTimeFormat('zh-TW', { month: 'long', day: 'numeric' }).format(new Date(s)); } catch (e) { return ''; } };
-    fetch('https://api.github.com/repos/watermelon0307/watermelon0307.github.io/releases/tags/ios-latest', { headers: { Accept: 'application/vnd.github+json' } })
-      .then(function (r) { if (r.status === 404) throw new Error('none'); if (!r.ok) throw new Error('http'); return r.json(); })
-      .then(function (j) {
-        var a = (j.assets || []).filter(function (x) { return /\.ipa$/.test(x.name); })[0];
+    // 倉庫開了「不可變發行版」：每次建置發一個新的 ios-b<編號>（舊的 ios-latest 是最早那版，留著當備用）
+    // 找最新一個有 .ipa 的版本，把下載鈕和「所有版本」換成它的連結
+    fetch('https://api.github.com/repos/watermelon0307/watermelon0307.github.io/releases?per_page=30', { headers: { Accept: 'application/vnd.github+json' } })
+      .then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
+      .then(function (list) {
+        var j = null, a = null;
+        (list || []).filter(function (x) { return !x.draft && /^ios-(b\d+|latest)$/.test(x.tag_name); })
+          .sort(function (x, y) { return new Date(y.published_at || y.created_at) - new Date(x.published_at || x.created_at); })
+          .some(function (x) { var f = (x.assets || []).filter(function (z) { return /\.ipa$/.test(z.name); })[0]; if (f) { j = x; a = f; } return !!f; });
         if (!a) throw new Error('none');
+        var dl = document.getElementById('ipa'); if (dl && a.browser_download_url) dl.href = a.browser_download_url;
+        Array.prototype.forEach.call(document.querySelectorAll('a[href$="/releases/tag/ios-latest"]'), function (l) { if (j.html_url) l.href = j.html_url; });
         var mb = (a.size / 1048576).toFixed(1);
         var m = /第\s*(\d+)\s*次建置/.exec(j.body || '');
         el.innerHTML = (m ? '第 <b>' + m[1] + '</b> 版・' : '最新版・') + '<b>' + fmt(a.updated_at || j.published_at) + '</b> 更新・' + mb + ' MB・<span style="white-space:nowrap">iOS 16 以上</span>';

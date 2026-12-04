@@ -10,7 +10,7 @@
 #   推 tag 不會跑（branches 寫了 "**"、tags 沒寫 → tag 推送不觸發）。
 # - 編之前先跑測試：「這台手機」的轉接檔（tools/device-test，Node）、Android 原生的 JUnit（device/core）、iOS 的 WarmthCore 單元測試（swiftc）。
 # - iOS 另外封存一份不簽章的 .ipa（擴充各自 ad-hoc 簽上 App Group 權限）：給 SideStore／AltStore 用她的 Apple ID 重簽安裝（見 docs/app/ios.md）。
-# - main 上的這個工作流程成功後，把 APK 與 .ipa 更新到「android-latest」「ios-latest」預先發行版：網站的 /android/、/ios/ 安裝頁
+# - main 上的這個工作流程成功後，把 APK 與 .ipa 各發一個新的預先發行版「android-b<編號>」「ios-b<編號>」（倉庫開了不可變發行版，舊的不能換檔）：網站的 /android/、/ios/ 安裝頁
 #   直接連到那裡（手機瀏覽器點了就下載，不用登入 GitHub）。只有這兩個發佈工作要 contents: write。
 #   （原本 wt-app 的 android.yml、ios.yml 併進這裡，不再另外跑。）
 # - 任何金鑰都只從 GitHub Secrets 讀，不會印出來；沒有設定也照樣編得出來。
@@ -49,7 +49,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     outputs:
-      # 有沒有用 Secrets 裡的固定簽章：發佈到 android-latest 時照實寫在版本說明（沒有的話更新要先備份、移除舊版）
+      # 有沒有用 Secrets 裡的固定簽章：發佈新版時照實寫在版本說明（沒有的話更新要先備份、移除舊版）
       signed: ${{ steps.keystore.outputs.signed }}
     steps:
       - uses: actions/checkout@v7
@@ -248,7 +248,7 @@ jobs:
 
   # main 上成功編出來的版本：更新預先發行版，網站的 /android/、/ios/ 安裝頁直接連到這裡
   publish-android:
-    name: 更新 android-latest（只有 main）
+    name: 發布 Android 新版（只有 main）
     needs: android
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
@@ -274,15 +274,17 @@ jobs:
             SIGN="臨時簽章（還沒設定固定簽章）：已經裝過的，先在 App 裡「設定 → 備份到檔案」，解除安裝舊版再裝這一版，然後「從備份還原」；不先備份，解除安裝會清掉聊天和存在 App 裡的金鑰。"
           fi
           NOTES="餘溫 Android App（第 ${{ github.run_number }} 次建置，${GITHUB_SHA::7}）。${SIGN} 用手機瀏覽器下載後點開安裝，步驟：https://watermelon0307.github.io/android/"
-          if gh release view android-latest >/dev/null 2>&1; then
-            gh release upload android-latest warmth-android.apk --clobber
-            gh release edit android-latest --notes "$NOTES"
-          else
-            gh release create android-latest warmth-android.apk --prerelease --target "$GITHUB_SHA" --title "餘溫 Android（最新）" --notes "$NOTES"
-          fi
+          # 倉庫開了「不可變發行版」（immutable releases）：發出去的版本不能再換檔，所以不再覆蓋 android-latest，
+          # 每次建置發一個新的 android-b<編號>；/android/ 頁用 GitHub API 找最新的那一個
+          TAG="android-b${{ github.run_number }}"
+          gh release create "$TAG" warmth-android.apk --draft --prerelease --target "$GITHUB_SHA" --title "餘溫 Android（第 ${{ github.run_number }} 版）" --notes "$NOTES"
+          gh release edit "$TAG" --draft=false
+          # 只留最近 5 版（舊的刪不掉也不影響這次）
+          gh api "repos/$GH_REPO/releases?per_page=100" --jq '[.[] | select(.tag_name | test("^android-b[0-9]+$"))] | sort_by(.created_at) | reverse | .[5:] | .[].tag_name' \
+            | while read -r old; do gh release delete "$old" --yes --cleanup-tag || true; done
 
   publish-ios:
-    name: 更新 ios-latest（只有 main）
+    name: 發布 iPhone 新版（只有 main）
     needs: ios
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
@@ -300,12 +302,12 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           NOTES="餘溫 iPhone／iPad App（第 ${{ github.run_number }} 次建置，${GITHUB_SHA::7}）。這個檔不能直接點開安裝：用 SideStore 或 AltStore 以妳的 Apple ID 簽名後安裝（免費帳號 7 天要重簽）。步驟：https://watermelon0307.github.io/ios/"
-          if gh release view ios-latest >/dev/null 2>&1; then
-            gh release upload ios-latest out/warmth-ios-unsigned.ipa --clobber
-            gh release edit ios-latest --notes "$NOTES"
-          else
-            gh release create ios-latest out/warmth-ios-unsigned.ipa --prerelease --target "$GITHUB_SHA" --title "餘溫 iPhone（最新）" --notes "$NOTES"
-          fi
+          # 跟 Android 一樣：不可變發行版不能換檔，每次發一個新的 ios-b<編號>；/ios/ 頁用 GitHub API 找最新的那一個
+          TAG="ios-b${{ github.run_number }}"
+          gh release create "$TAG" out/warmth-ios-unsigned.ipa --draft --prerelease --target "$GITHUB_SHA" --title "餘溫 iPhone（第 ${{ github.run_number }} 版）" --notes "$NOTES"
+          gh release edit "$TAG" --draft=false
+          gh api "repos/$GH_REPO/releases?per_page=100" --jq '[.[] | select(.tag_name | test("^ios-b[0-9]+$"))] | sort_by(.created_at) | reverse | .[5:] | .[].tag_name' \
+            | while read -r old; do gh release delete "$old" --yes --cleanup-tag || true; done
 
 # ──────────────────────────────────────────────────────────────
 # 之後：iOS 簽章＋上傳 TestFlight（要她先加入 Apple Developer Program，並把下面這些放進 GitHub Secrets）

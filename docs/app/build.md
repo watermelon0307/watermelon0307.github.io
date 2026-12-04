@@ -15,14 +15,14 @@
 |---|---|---|
 | Android（release APK） | `ubuntu-24.04` | 先跑「這台手機」轉接檔的測試（Node）與原生的 JUnit，檢查倉庫裡的 `gradle-wrapper.jar` 是官方原檔，編出 `warmth-<編號>.apk`（release、不可偵錯、R8 縮減），確認 targetSdk 是 37、不是可偵錯版、沒有要「看全部套件」「精確鬧鐘」權限，放在這次執行的 **Artifacts**，保留 30 天 |
 | iOS（不簽章） | `xcode-27`（macOS＋Xcode 27） | 先跑 WarmthCore 的 Swift 單元測試；檢查編得過、三個擴充（螢幕廣播、分享、小工具）、捷徑動作與四份隱私清單有包進去；再封存一份不簽章的 `warmth-ios-unsigned.ipa`（擴充各自 ad-hoc 簽上 App Group 權限），給 SideStore／AltStore 用她的 Apple ID 重簽安裝（見 [ios.md](ios.md)） |
-| 更新 android-latest／ios-latest | `ubuntu-24.04` | **只有 `main`**：上面編成功的 APK、.ipa 更新到 GitHub 的「預先發行版」。網站的 `/android/`、`/ios/` 安裝頁連到這裡，手機瀏覽器點了就下載，不用登入 GitHub。Android 的版本說明會寫這一版是「固定簽章」還是「臨時簽章」，`/android/` 頁照它說更新要不要先備份、移除舊版。只有這兩個工作有寫入權限（`contents: write`） |
+| 發布 Android／iPhone 新版 | `ubuntu-24.04` | **只有 `main`**：上面編成功的 APK、.ipa 各發一個新的「預先發行版」`android-b<編號>`、`ios-b<編號>`（倉庫開了「不可變發行版」，發出去的版本不能換檔，所以不能再覆蓋 `android-latest`／`ios-latest`；只留最近 5 版）。網站的 `/android/`、`/ios/` 安裝頁用 GitHub API 找最新那一版連過去，手機瀏覽器點了就下載，不用登入 GitHub。Android 的版本說明會寫這一版是「固定簽章」還是「臨時簽章」，`/android/` 頁照它說更新要不要先備份、移除舊版。只有這兩個工作有寫入權限（`contents: write`） |
 
 > 原本 `wt-app` 那條線另外有 `android.yml`、`ios.yml`：測試、權限檢查、.ipa、預先發行版這些步驟都併進 `app-build.yml`，那兩個檔拿掉了，不會兩套同時跑。
 > 沒有併進來的：用 Actions 快取保存 debug 金鑰（快取任何能跑 workflow 的人都拿得到，固定簽章請用下面的 Secrets）、TestFlight 上傳工作（等她有付費帳號再照檔尾的註解接）。
 
 公開倉庫用 GitHub 提供的標準機器不收費。
 
-**看結果**：Actions → 點那一次執行 → 綠色勾＝成功。APK 與 .ipa 在頁面最下面 Artifacts 區（要登入 GitHub 才能下載）；`main` 上的版本也會出現在倉庫的 Releases（`android-latest`、`ios-latest`）。裝法見 [android.md](android.md)、[ios.md](ios.md)。
+**看結果**：Actions → 點那一次執行 → 綠色勾＝成功。APK 與 .ipa 在頁面最下面 Artifacts 區（要登入 GitHub 才能下載）；`main` 上的版本也會出現在倉庫的 Releases（`android-b<編號>`、`ios-b<編號>`）。裝法見 [android.md](android.md)、[ios.md](ios.md)。
 
 > 注意：倉庫是公開的，Artifacts 任何登入 GitHub 的人都下載得到。APK 裡沒有任何金鑰（網站本來就公開），這點跟網站一致。
 

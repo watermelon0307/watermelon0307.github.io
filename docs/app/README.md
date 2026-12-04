@@ -7,7 +7,7 @@
 > - App 專案骨架完成：Capacitor 9，`native/android`、`native/ios` 都產生好、提交了原始碼。
 > - Android：在 GitHub Actions 編 release APK（不可偵錯），給你下載安裝。**這台開發用的機器編不了 Android**（下載 Android SDK 的網域被擋），所以第一次能不能編過，要看 GitHub Actions 的結果。
 > - iOS：GitHub Actions 確認編得過，並封存一份不簽章的 .ipa（給 SideStore／AltStore 用你的 Apple ID 重簽）。要裝到 iPad／iPhone 需要你的 Apple 帳號，見 [ios.md](ios.md)。
-> - Android 的 APK、iOS 的 .ipa：`main` 上編好的會放到倉庫 Releases 的 `android-latest`／`ios-latest`，網站的 `/android/`、`/ios/` 安裝頁直接連過去。
+> - Android 的 APK、iOS 的 .ipa：`main` 上編好的每次發一個新的 Releases 版本（`android-b<編號>`／`ios-b<編號>`；倉庫開了不可變發行版，舊版不能換檔），網站的 `/android/`、`/ios/` 安裝頁自動找最新那個連過去。
 > - 螢幕感知：網頁版（選截圖／電腦分享視窗）實際測過；Android、iOS 的原生部分寫好了，**還沒在真機上跑過**。
 > - 評審後修正（同日）：畫面上的字不再被當成你說的話、卡號／驗證碼在畫面上塗黑、Android 排除名單不會被鍵盤或子母畫面騙過、iOS 說明與「陪我做事」照實、iOS 隱私清單、App 改給 release 版。細節見 [screen-sense.md](screen-sense.md)。
 > - 整合（同日）：另一條線（`wt-app`）做的「這台手機」併進來——原生外掛 `WarmthDevice`（Android：開 App、看通知與回覆、使用時間與放下手機提醒、懸浮泡泡、分享進來；iOS：分享擴充、「捷徑」動作、小工具、本機通知）、
@@ -77,7 +77,7 @@ sw.js、manifest.webmanifest、offline.html、icons/   網頁版當 App 用（�
 android/、ios/                  網站上的安裝說明頁（給她用手機看）
 supabase/functions/push、inbox、supabase/sql/      推播與收件匣的雲端函式
 tools/device-test/              YWDevice 的測試（node tools/device-test/run.js）
-.github/workflows/app-build.yml GitHub Actions：測試＋Android APK＋iOS 編譯檢查與 .ipa、main 上更新 android-latest／ios-latest
+.github/workflows/app-build.yml GitHub Actions：測試＋Android APK＋iOS 編譯檢查與 .ipa、main 上發布 android-b<編號>／ios-b<編號>
 docs/app/                       這些說明
 ```
 
