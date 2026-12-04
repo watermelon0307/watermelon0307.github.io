@@ -2653,7 +2653,7 @@
         row: function (it) { var A = it.a, B = it.b, L = Math.hypot(B[0] - A[0], B[1] - A[1]), n = Math.max(1, Math.round(L / (it.gap || 9))); for (var k = 0; k <= n; k++) { var x = A[0] + (B[0] - A[0]) * k / n, zz = A[1] + (B[1] - A[1]) * k / n; if (it.lamp) plamp(x, zz, 4.4, 1); else if (it.bench) pbox(x - (it.bx ? 0.3 : 0.9), zz - (it.bx ? 0.9 : 0.3), x + (it.bx ? 0.3 : 0.9), zz + (it.bx ? 0.9 : 0.3), 0.18, 0.64, { c: [132, 104, 78], noMap: true }); else if (it.planter) { pbox(x - 1.3, zz - 1.3, x + 1.3, zz + 1.3, 0.15, 0.75, { c: [204, 200, 192], noMap: true }); pbox(x - 1.1, zz - 1.1, x + 1.1, zz + 1.1, 0.75, 1.25, { c: it.fc || [120, 160, 112], noMap: true }); } else if (it.vend) { var vc = [[236, 236, 232], [206, 70, 58], [70, 110, 170]][k % 3]; pbox(x - (it.bx ? 0.36 : 0.52), zz - (it.bx ? 0.52 : 0.36), x + (it.bx ? 0.36 : 0.52), zz + (it.bx ? 0.52 : 0.36), 0.15, 1.95, { c: vc, noMap: true }); pglow(x, zz, 1.3, [236, 244, 255], 2.4, 3); } else if (it.lantern) { plathe(x, zz, [[0.32, 0.15], [0.2, 0.5], [0.2, 1.1], [0.42, 1.2], [0.36, 1.6], [0.5, 1.7], [0.05, 2.05]], 6, { c: [176, 176, 170], noMap: true }); pglow(x, zz, 1.4, [246, 200, 140], 1.6, 6); } else ptree(x, zz, it.h || 7.5, it.r || 2.6, it.kind); } },
         lotus: function (it) { if (ICE) return; pdisc(it.at[0], it.at[1], it.r, it.rz || it.r, 0.215, [118, 158, 112], null, 14); if (DET > 0.5) for (var k = 0; k < 7; k++) { var a = k * 0.9, d = it.r * (0.2 + (k % 3) * 0.24); pbox(it.at[0] + Math.cos(a) * d - 0.3, it.at[1] + Math.sin(a) * d - 0.3, it.at[0] + Math.cos(a) * d + 0.3, it.at[1] + Math.sin(a) * d + 0.3, 0.22, 0.8, { c: [232, 170, 182], noMap: true }); } },
         wheel: function (it) {   // 摩天輪：ax＝輪面沿著 x 或 z；一圈輪框、輻條、吊艙，兩邊各一組 A 字腳
-          var R = it.r || 40, n = it.n || 24, hy = R + 7, X = it.at[0], Z = it.at[1], ax = it.ax === 'x', k, c = colOf(it.c, [232, 234, 236]), m = m4(0, 0, CL.rainbow, 0);
+          var R = it.r || 40, n = it.n || 24, hy = R + 7 + (it.y0 || 0), X = it.at[0], Z = it.at[1], ax = it.ax === 'x', k, c = colOf(it.c, [232, 234, 236]), m = m4(0, 0, CL.rainbow, 0);
           function rp(a, rr, off) { var u = Math.cos(a) * rr; return ax ? [X + u, hy + Math.sin(a) * rr, Z + (off || 0)] : [X + (off || 0), hy + Math.sin(a) * rr, Z + u]; }
           for (k = 0; k < n; k++) { var a0 = k / n * TAU, a1 = (k + 1) / n * TAU;
             [-1.2, 1.2].forEach(function (off) { var A = rp(a0, R, off), B = rp(a1, R, off); pbeam(A[0], A[1], A[2], B[0], B[1], B[2], 0.7, c, m); });
@@ -2665,6 +2665,16 @@
           var hb = rp(0, 0, 0); pbox(hb[0] - 2.4, hb[2] - 2.4, hb[0] + 2.4, hb[2] + 2.4, hy - 2.4, hy + 2.4, { c: c, noMap: true });
           pbox(X - (ax ? 14 : 8), Z - (ax ? 8 : 14), X + (ax ? 14 : 8), Z + (ax ? 8 : 14), 0.15, 3.6, { st: ST.shop, cl: CL.shop, c: [228, 224, 216], seed: 4 });
           keepR.push([X - (ax ? R * 0.5 : 10), Z - (ax ? 10 : R * 0.5), X + (ax ? R * 0.5 : 10), Z + (ax ? 10 : R * 0.5)]); },
+        deer: function (it) {   // 鹿：n 隻散在半徑 r 裡，有站著有趴著，幾隻公鹿有角；避開小徑和房子，站在坡上也可以
+          var BR = [[156, 112, 78], [170, 126, 88], [140, 100, 70]], n = it.n || 6, k;
+          for (k = 0; k < n; k++) { var a = k * 2.399 + (it.seed || 0), d = (it.r || 10) * Math.sqrt((k + 0.5) / n), x = it.at[0] + Math.cos(a) * d, zz = it.at[1] + Math.sin(a) * d;
+            if (nearPath(x, zz, paths, 1.8) || inRects(x, zz, keepR, 1.2)) continue;
+            var ax = k % 2 === 0, lie = k % 4 === 3, c = BR[k % 3], y0 = 0.15 + gy(x, zz) + (lie ? 0.05 : 0.58), L = 0.56, Wd = 0.2, sg = k % 3 === 0 ? 1 : -1;
+            pbox(ax ? x - L : x - Wd, ax ? zz - Wd : zz - L, ax ? x + L : x + Wd, ax ? zz + Wd : zz + L, y0, y0 + 0.42, { c: c, cr: c, noMap: true });
+            var hx = ax ? x + sg * (L + 0.08) : x, hz = ax ? zz : zz + sg * (L + 0.08); pbox(hx - 0.15, hz - 0.15, hx + 0.15, hz + 0.15, y0 + 0.3, y0 + 0.84, { c: c, cr: c, noMap: true });
+            var tx = ax ? x - sg * (L + 0.02) : x, tz = ax ? zz : zz - sg * (L + 0.02); pbox(tx - 0.12, tz - 0.12, tx + 0.12, tz + 0.12, y0 + 0.14, y0 + 0.4, { c: [240, 236, 226], cr: [240, 236, 226], noMap: true });
+            if (!lie) [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (q) { var lx = ax ? x + q[0] * (L - 0.1) : x + q[1] * 0.12, lz = ax ? zz + q[1] * 0.12 : zz + q[0] * (L - 0.1), w = wp(lx, lz); pole(w[0], w[1], y0 - 0.58, y0 + 0.02, 0.05, shade(c, 0.85)); });
+            if (k % 5 === 0 && DET > 0) { pbeam(hx, y0 + 0.84, hz, hx + (ax ? 0 : 0.32), y0 + 1.3, hz + (ax ? 0.32 : 0), 0.05, [120, 100, 80]); pbeam(hx, y0 + 0.84, hz, hx - (ax ? 0 : 0.32), y0 + 1.3, hz - (ax ? 0.32 : 0), 0.05, [120, 100, 80]); } } },
         panda: function (it) {   // 熊貓（幾個簡單的黑白圓球）：n 隻散在半徑 r 裡，有的坐著有的趴著
           for (var k = 0; k < (it.n || 3); k++) { var a = k * 2.4 + 0.5, d = (it.r || 5) * (0.25 + 0.75 * ((k * 37) % 10) / 10), x = it.at[0] + Math.cos(a) * d, zz = it.at[1] + Math.sin(a) * d, lie = k % 3 === 2, W0 = [240, 240, 234], K0 = [44, 44, 46];
             plathe(x, zz, lie ? [[0.05, 0.2], [0.62, 0.3], [0.62, 0.62], [0.05, 0.78]] : [[0.05, 0.2], [0.52, 0.3], [0.56, 0.72], [0.34, 1.0], [0.05, 1.04]], 8, { c: W0, noMap: true });

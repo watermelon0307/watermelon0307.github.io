@@ -374,9 +374,10 @@ vec3 wEmis = vec3(0.0);
       vec2 vd = -normalize(Vw.xz + vec2(1e-4));
       float lr = texture2D(uHeight, (vWPos.xz + vd * 14.0) / uHSize + 0.5).a + texture2D(uHeight, (vWPos.xz + vd * 34.0) / uHSize + 0.5).a * 0.7 + texture2D(uHeight, (vWPos.xz + vd * 64.0) / uHSize + 0.5).a * 0.45;
       float gb = texture2D(uHeight, (vWPos.xz + vd * 40.0) / uHSize + 0.5).b;
-      vec2 sq = vec2(dot(vWPos.xz, vec2(-vd.y, vd.x)) * 0.85, dot(vWPos.xz, vd) * 0.10);                // 倒影的紋路：橫向細、順著視線拉長的雜訊（不是規則的條紋）
-      float stk = 0.40 + 0.60 * smoothstep(0.25, 0.8, wNoise(sq + vec2(uTimeW * 0.25, uTimeW * 0.6)) * 0.6 + wNoise(sq * vec2(2.3, 1.7) - vec2(0.0, uTimeW * 0.9)) * 0.4);
-      wEmis += uLampCol * uNight * (min(lr, 0.75) * 0.40 + smoothstep(0.05, 0.5, gb) * 0.12) * stk;
+      vec2 sq = vec2(dot(vWPos.xz, vec2(-vd.y, vd.x)) * 0.36, dot(vWPos.xz, vd) * 0.15);                // 倒影的紋路：橫向細、順著視線拉長的雜訊（不是規則的條紋）
+      float stk = 0.26 + 0.74 * smoothstep(0.32, 0.84, wNoise(sq + vec2(uTimeW * 0.25, uTimeW * 0.6)) * 0.6 + wNoise(sq * vec2(2.3, 1.7) - vec2(0.0, uTimeW * 0.9)) * 0.4);
+      vec3 rcol = mix(uLampCol, 0.55 + 0.45 * cos(6.2832 * (wNoise(vec2(dot(vWPos.xz, vec2(-vd.y, vd.x)) / 11.0, 3.7)) * 2.0 + vec3(0.0, 0.33, 0.67))), 0.34 * smoothstep(0.5, 0.75, lr));   // 燈很密的地方（招牌街）倒影帶一點彩色
+      wEmis += rcol * uNight * (min(lr, 0.75) * 0.25 + smoothstep(0.05, 0.5, gb) * 0.10) * stk;
     }
   }
   if (abs(upf) < 0.5 && st < 6.5) diffuseColor.rgb *= mix(0.88, 1.0, smoothstep(0.0, 7.0, vWPos.y));   // 牆腳比較暗，樓才像站在地上
@@ -472,7 +473,7 @@ function mount(el, city, opts) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_HEAD + '#include <common>').replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = pow(vColor.rgb, vec3(2.2));').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_BODY);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', FRAG_HEAD + '#include <common>').replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOR).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += wEmis;');
   };
-  cmat.customProgramCacheKey = () => 'wander-city-13';
+  cmat.customProgramCacheKey = () => 'wander-city-16';
   const cityMesh = new T.Mesh(geo, cmat); cityMesh.castShadow = true; cityMesh.receiveShadow = true; cityMesh.frustumCulled = false; cityMesh.matrixAutoUpdate = false; scene.add(cityMesh);
 
   // ---------- 光 ----------

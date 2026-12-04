@@ -2541,6 +2541,158 @@
     { id: 'm_demachi', n: '出町柳站', k: 'metro', lp: [140, -540] }, { id: 'm_gion', n: '祇園四條站', k: 'metro', lp: [140, 300] }, { id: 'm_kiyomizu5', n: '清水五條站', k: 'metro', lp: [140, 580] }, { id: 'm_fushimi', n: '伏見稻荷站', k: 'metro', lp: [700, 860] }
   ]);
 
+  /* ───────── 大阪：大阪城、中之島、梅田（藍天大廈、車站、紅色摩天輪）、心齋橋筋、道頓堀、黑門市場、新世界與通天閣、阿倍野的高樓、四天王寺、住吉大社、天保山 ───────── */
+  var osakaZ = [], OSX = [-1260, -980, -700, -420, -280, 0, 280, 560], OHM = [850, -250, 105, 100, 11], OHY = 0.15 + hillY(OHM, 850, -250) + 0.25;
+  OSX.slice(0, -1).forEach(function (x0, i) {   // 堂島川・土佐堀川：中間幾段夾著中之島
+    var x1 = OSX[i + 1], xm = (x0 + x1) / 2, isl = i >= 2 && i <= 5, it;
+    if (!isl) it = [{ t: 'water', q: [x0 + 14, -388, x1 - 14, -286], ax: 'x', rim: false, wc: [104, 132, 140] }, { t: 'boat', at: [xm - 30, -340], ax: 'x', big: 1, c: [236, 236, 232] }, { t: 'row', a: [x0 + 20, -281], b: [x1 - 20, -281], lamp: 1, gap: 40 }];
+    else {
+      it = [{ t: 'water', q: [x0 + 14, -388, x1 - 14, -354], ax: 'x', rim: false, wc: [104, 132, 140] }, { t: 'water', q: [x0 + 14, -306, x1 - 14, -272], ax: 'x', rim: false, wc: [104, 132, 140] }, { t: 'row', a: [x0 + 24, -309.5], b: [x1 - 24, -309.5], lamp: 1, gap: 38 }];
+      if (i === 2) it.push({ t: 'box', q: [-650, -350, -570, -320], y1: 128, o: { st: 'curtain', cl: 'office', c: [150, 166, 184], seed: 3 } }, { t: 'box', q: [-540, -350, -470, -320], y1: 96, o: { st: 'curtain', cl: 'office', c: [176, 186, 198], seed: 5 } });
+      if (i === 3) it.push({ t: 'hall', q: [-392, -350, -328, -322], o: { h: 9, c: [206, 200, 188], rc: [120, 128, 134], porch: 's', pd: 2.6, bay: 5, noPlq: true } }, { t: 'dome', at: [-360, -336], y: 10.5, r: 6, drum: 1.5, sq: 0.8, o: { c: [104, 144, 132] } });
+      if (i === 4) it.push({ t: 'box', q: [-214, -351, -150, -321], y1: 14, o: { st: 'lilong', c: [176, 92, 72], seed: 4 } }, { t: 'box', q: [-218, -346, -210, -326], y1: 18, o: { st: 'lilong', c: [176, 92, 72], seed: 6, roof: 'gable', rc: [96, 110, 128], rise: 3, noMap: true }, keep: false }, { t: 'dome', at: [-182, -336], y: 14, r: 8, drum: 2, sq: 0.6, seg: 10, o: { c: [96, 110, 128] } },
+        { t: 'disc', at: [-90, -332], r: 26, rz: 14, c: [150, 180, 120] }, { t: 'disc', at: [-104, -334], r: 6, rz: 4, c: [226, 120, 140] }, { t: 'disc', at: [-84, -330], r: 6, rz: 4, c: [240, 200, 96] }, { t: 'disc', at: [-66, -335], r: 6, rz: 4, c: [226, 96, 96] });
+      if (i === 5) it.push({ t: 'disc', at: [140, -332], r: 100, rz: 15, c: [150, 180, 120] }, { t: 'disc', at: [60, -334], r: 7, rz: 4, c: [226, 120, 140] }, { t: 'disc', at: [100, -330], r: 7, rz: 4, c: [240, 200, 96] }, { t: 'disc', at: [140, -335], r: 7, rz: 4, c: [226, 96, 96] }, { t: 'disc', at: [180, -330], r: 7, rz: 4, c: [240, 236, 226] }, { t: 'row', a: [30, -346], b: [250, -346], kind: 'sakura', gap: 16 }, { t: 'disc', at: [236, -330], r: 9, c: 'water' });
+    }
+    var pz = isl ? -313 : -278;
+    osakaZ.push({ id: 'naka_' + i, type: 'scene', rect: [x0, -400, x1, -260], scene: { ground: 'walk', items: it, paths: [[x0 + 18, pz, xm, pz], [xm, pz, x1 - 18, pz]], pw: 0, hub: [xm, pz], pos: [xm, -336], top: i === 2 ? 60 : 14, spots: [[xm, pz], [x0 + 18, pz], [x1 - 18, pz]], gates: isl ? [['W', pz, x0 + 18, pz], ['E', pz, x1 - 18, pz]] : [['S', xm, xm, pz]] } });
+  });
+  [[-420, -280, 10, 18], [-280, -140, 18, 8], [-140, 0, 8, 12]].forEach(function (q, i) {   // 道頓堀：運河兩岸是掛滿招牌的樓，樓前各一條河邊步道
+    var x0 = q[0] + q[2], x1 = q[1] - q[3], xm = (x0 + x1) / 2, NC = [[236, 84, 84], [250, 190, 80], [90, 200, 230], [240, 120, 190], [120, 220, 150], [250, 160, 70]], HN = [[26, 34, 22, 30], [32, 24, 36, 28], [28, 38, 24, 32]][i], HS = [[30, 22, 34, 26], [24, 36, 28, 32], [34, 26, 30, 22]][i], n = 4, w = (x1 - x0 - 4) / n, k,
+      it = [{ t: 'water', q: [x0, 498, x1, 522], ax: 'x', rim: true, wc: [70, 96, 112] }, { t: 'row', a: [x0 + 4, 496.4], b: [x1 - 4, 496.4], lantern: 1, gap: 13 }, { t: 'row', a: [x0 + 4, 523.6], b: [x1 - 4, 523.6], lantern: 1, gap: 13 }];
+    for (k = 0; k < n; k++) { var a = x0 + 2 + k * w, b = a + w - 1.2, c = (a + b) / 2;
+      it.push({ t: 'box', q: [a, 456, b, 488], y1: HN[k], o: { st: k % 2 ? 'office' : 'curtain', cl: 'shop', c: [214 - k * 8, 212 - k * 6, 208], seed: i * 7 + k } }, { t: 'box', q: [a, 532, b, 562], y1: HS[k], o: { st: k % 2 ? 'curtain' : 'office', cl: 'shop', c: [206, 204 + k * 4, 200 + k * 6], seed: i * 5 + k + 9 } },
+        { t: 'sign', scr: (k + i) % 2 === 0 ? 1 : 0, at: [c, 488.4], y: 7, w: w - 4, h: Math.min(13, HN[k] - 10), ax: 'x', c: NC[(k + i * 2) % 6] }, { t: 'sign', at: [c, 488.4], y: 3.4, w: w - 6, h: 2.6, ax: 'x', c: NC[(k + i * 2 + 3) % 6] },
+        { t: 'sign', scr: (k + i) % 2 === 1 ? 1 : 0, at: [c, 531.6], y: 7, w: w - 4, h: Math.min(13, HS[k] - 10), ax: 'x', c: NC[(k + i * 2 + 1) % 6] }, { t: 'sign', at: [c, 531.6], y: 3.4, w: w - 6, h: 2.6, ax: 'x', c: NC[(k + i * 2 + 4) % 6] }); }
+    if (i === 1) it.push({ t: 'boat', at: [xm, 510], ax: 'x', big: 1, c: [240, 200, 80] }, { t: 'lathe', at: [x0 + 2 + w * 1.5, 530.2], prof: [[0.05, 22], [1.6, 22.6], [2.5, 24.4], [2.3, 26.2], [1.2, 27.4], [0.05, 27.6]], seg: 10, o: { c: [226, 72, 62], cl: 'flood' }, keep: false }, { t: 'beam', a: [x0 + w * 1.5, 22.8, 530.4], b: [x0 - 1 + w * 1.5, 19.6, 531], w: 0.5, c: [226, 72, 62] }, { t: 'beam', a: [x0 + 4 + w * 1.5, 22.8, 530.4], b: [x0 + 5 + w * 1.5, 19.6, 531], w: 0.5, c: [226, 72, 62] }, { t: 'beam', a: [x0 + 2 + w * 1.5, 22.6, 530.4], b: [x0 + 2 + w * 1.5, 19.2, 531], w: 0.5, c: [226, 72, 62] });
+    if (i === 2) it.push({ t: 'wheel', at: [x0 + 2 + w * 2.5 - 0.6, 472], r: 13, ax: 'x', y0: 17, n: 14, c: [240, 200, 80] });
+    osakaZ.push({ id: 'doton_' + i, type: 'scene', rect: [q[0], 440, q[1], 580], scene: { ground: 'walk', items: it, paths: [[x0 + 2, 493, xm, 493], [xm, 493, x1 - 2, 493], [x0 + 2, 527, xm, 527], [xm, 527, x1 - 2, 527]], pw: 0, hub: [xm, 493], pos: [xm, 510], top: 30, spots: [[xm, 493], [xm, 527], [x0 + 2, 493], [x1 - 2, 527]], gates: [['W', 493, x0 + 2, 493], ['E', 493, x1 - 2, 493], ['W', 527, x0 + 2, 527], ['E', 527, x1 - 2, 527]] } });
+  });
+  var osaka = {
+    id: 'osaka', name: '大阪', en: 'OSAKA', country: '日本', lat: 34.69, lng: 135.50, tz: 9, poles: true, flora: [null, 'ginkgo', 'ginkgo', 'sakura'],
+    neon: [{ axis: 'z', at: 580, from: -420, to: 0, big: 1 }, { axis: 'x', at: -280, from: 300, to: 720, big: 1 }, { axis: 'x', at: 0, from: 440, to: 720, big: 1 }, { axis: 'z', at: 300, from: -420, to: 0 }, { axis: 'z', at: -540, from: -700, to: 0, big: 1 }, { axis: 'z', at: 720, from: -140, to: 280, big: 1 }, { axis: 'z', at: 440, from: -420, to: 0, big: 1 }],
+    arcades: [{ a: [-140, 30], b: [-140, 430], w: 9.6 }, { a: [-140, 590], b: [-140, 710], w: 9.6 }, { a: [140, 310], b: [140, 570], w: 9.6 }, { a: [140, -810], b: [140, -410], w: 9.6 }],
+    admin: [['中央區', '大阪城、心齋橋、道頓堀、難波', 150, ['大阪城', '心齋橋筋', '道頓堀', '黑門市場']], ['北區', '梅田、中之島、天神橋筋', 120, ['梅田藍天大廈', '大阪站', '中之島', '天神橋筋']], ['浪速區', '新世界、通天閣', 80, ['通天閣']], ['天王寺區', '四天王寺', 70, ['四天王寺']], ['阿倍野區', '阿倍野的高樓', 60, ['阿倍野']],
+      ['港區', '天保山', 70, ['天保山']], ['住吉區', '住吉大社', 60, ['住吉大社']], ['西區', '', 40, []], ['福島區', '', 30, []], ['城東區', '', 30, []], ['此花區', '', 30, []]],
+    note: '這一版是壓縮還原：北邊是梅田，往南過了中之島是本町，再往南是心齋橋、道頓堀、難波，最南邊是新世界、四天王寺和住吉大社；大阪城在東邊，西邊是海和天保山。河上的觀光船只是擺著的，不能搭；環球影城、萬博公園都沒有建；招牌上沒有真的品牌。價錢是虛擬貨幣，不是日圓。',
+    meet: '黃昏在戎橋上會合', currency: '¥', seed: 20261222, hScale: 0.72, fallbackDistrict: 'uemachi',
+    bounds: { x0: -1260, x1: 1260, z0: -1100, z1: 1100 }, outer: 2300,
+    warp: { rot: 0.02, a1: 6, l1: 1200, p1: 0.5, a2: 3, l2: 480, m2: 900, p2: 0.2, b1: 0, n1: 860, q1: 0, b2: 0, n2: 370, o2: 720, q2: 0 },
+    roadW: { ave: 24, st: 13, lane: 7, ped: 11 },
+    water: [[-9999, -9999, -1260, 9999]], riverPath: [[-1400, -1500], [-1440, 0], [-1400, 1400]],
+    regions: [{ id: 'city',
+      xs: [L(-1260, 'st'), L(-1120, 'lane'), L(-980, 'st', '港通'), L(-840, 'lane'), L(-700, 'ave', '浪速筋'), L(-560, 'lane'), L(-420, 'st', '四橋筋'), L(-280, 'ave', '御堂筋'), L(-140, 'lane', '心齋橋筋'), L(0, 'st', '堺筋'), L(140, 'lane', '黑門市場'), L(280, 'ave', '谷町筋'), L(420, 'lane'), L(560, 'st', '上町筋'), L(700, 'lane'), L(840, 'lane'), L(980, 'lane'), L(1120, 'st', '玉造筋'), L(1260, 'st')],
+      zs: [L(-1100, 'st'), L(-960, 'lane'), L(-820, 'ave', '新御堂筋'), L(-680, 'lane'), L(-540, 'st', '曾根崎通'), L(-400, 'st', '堂島'), L(-260, 'st', '土佐堀通'), L(-120, 'lane'), L(20, 'ave', '本町通'), L(160, 'lane'), L(300, 'st', '長堀通'), L(440, 'st', '宗右衛門町'), L(580, 'ave', '千日前通'), L(720, 'st', '難波南'), L(860, 'ave', '阿倍野筋'), L(1000, 'st'), L(1100, 'st')] }],
+    over: [{ axis: 'x', at: -140, from: 20, to: 720, cls: 'ped', name: '心齋橋筋' }, { axis: 'x', at: 140, from: 300, to: 580, cls: 'ped', name: '黑門市場' }, { axis: 'x', at: 140, from: -820, to: -400, cls: 'ped', name: '天神橋筋' }],
+    commercial: [{ axis: 'x', at: -140, from: 20, to: 720 }, { axis: 'x', at: 140, from: 300, to: 580 }, { axis: 'x', at: 140, from: -820, to: -400 }, { axis: 'x', at: -280, from: -540, to: 720 }, { axis: 'z', at: 580, from: -560, to: 280 }, { axis: 'z', at: 300, from: -560, to: 280 }, { axis: 'z', at: 440, from: -420, to: 0 },
+      { axis: 'x', at: 0, from: 300, to: 860 }, { axis: 'z', at: -540, from: -700, to: 140 }, { axis: 'z', at: 720, from: -280, to: 280 }, { axis: 'x', at: -420, from: 20, to: 580 }, { axis: 'z', at: 20, from: -420, to: 280 }, { axis: 'z', at: 860, from: 0, to: 560 }],
+    leafy: [{ axis: 'x', at: 560, from: -540, to: 580 }, { axis: 'z', at: 20, from: 280, to: 560 }],
+    links: [],
+    plan: { views: ['osakajo', 'dotonbori', 'tsutenkaku', 'tempozan', 'umedasky'], rainViews: ['cafe_kissa', 'tea'], firstView: 'osakajo', night: ['dotonbori', 'tsutenkaku', 'dessert'], lunch: 'noodle', dinner: 'snack', skyline: 'harukas' },
+    climate: { temp: { winter: [3, 10], spring: [10, 20], summer: [25, 34], autumn: [14, 23] }, wx: WX_JP },
+    home: { look: [-100, 0, 0], pos: [-800, 1800, 2500], fov: 30 },
+    metro: [{ id: 'M', name: '御堂筋線', color: '#E06A6A', stops: ['m_umeda', 'm_yodoyabashi', 'm_honmachi', 'm_shinsaibashi', 'm_namba', 'm_tennoji'] }, { id: 'T', name: '谷町線', color: '#B08AD0', stops: ['m_temma', 'm_tanimachi4', 'm_shitennoji', 'm_tennoji'] }, { id: 'C', name: '中央線', color: '#7FB894', stops: ['m_osakako', 'm_bentencho', 'm_honmachi', 'm_tanimachi4', 'm_morinomiya'] }],
+    zones: osakaZ.concat([
+      { id: 'osakajo', type: 'scene', rect: [560, -540, 1120, 20], scene: {
+        items: [{ t: 'water', q: [590, -510, 1090, -482], ax: 'x', rim: false }, { t: 'water', q: [590, -42, 1090, -14], ax: 'x', rim: false }, { t: 'water', q: [590, -482, 618, -42], rim: false }, { t: 'water', q: [1062, -482, 1090, -42], rim: false },
+          { t: 'box', q: [618, -482, 840, -477], y1: 7, o: { c: [150, 146, 138], st: 'stone' } }, { t: 'box', q: [860, -482, 1062, -477], y1: 7, o: { c: [150, 146, 138], st: 'stone' } }, { t: 'box', q: [618, -47, 1062, -42], y1: 7, o: { c: [150, 146, 138], st: 'stone' } }, { t: 'box', q: [618, -477, 623, -272], y1: 7, o: { c: [150, 146, 138], st: 'stone' } }, { t: 'box', q: [618, -248, 623, -47], y1: 7, o: { c: [150, 146, 138], st: 'stone' } }, { t: 'box', q: [1057, -477, 1062, -47], y1: 7, o: { c: [150, 146, 138], st: 'stone' } },
+          { t: 'bridge', at: [604, -260], len: 32, w: 7, ax: 'x', arc: 0.3 }, { t: 'bridge', at: [850, -496], len: 32, w: 6, ax: 'z', arc: 0.5 }, { t: 'hall', q: [616, -271, 630, -249], o: { h: 7, gab: true, c: [236, 232, 222], rc: [86, 90, 96], open: true, noMap: true, noPlq: true, bay: 7 } },
+          { t: 'tenshu', at: [640, -456], s: 10, n: 2, base: 7 }, { t: 'tenshu', at: [1040, -62], s: 10, n: 2, base: 7 },
+          { t: 'hill', e: OHM, top: 44, up: [[640, -260], [700, -260], [750, -256], [806, -252]], upw: 4, stairs: 1 }, { t: 'lathe', at: [850, -250], prof: [[52, OHY - 11.4], [44.4, OHY - 0.2]], seg: 28, o: { c: [150, 146, 138], st: 'stone' }, keep: false }, { t: 'water', q: [750, -366, 954, -350], ax: 'x', rim: false }, { t: 'water', q: [750, -150, 954, -134], ax: 'x', rim: false }, { t: 'water', q: [954, -366, 970, -134], rim: false }, { t: 'water', q: [734, -366, 750, -284], rim: false }, { t: 'water', q: [734, -226, 750, -134], rim: false }, { t: 'disc', at: [850, -250], r: 43.6, y: OHY + 0.05, c: [208, 202, 188] },
+          { t: 'tenshu', at: [850, -250], s: 28, n: 5, y: OHY, base: 11, c: [240, 240, 236], rc: [104, 144, 130] }, { t: 'lmglow', at: [850, -250], r: 30, y: OHY + 3, n: 10, size: 5, c: [255, 236, 200] },
+          { t: 'dome', at: [1000, -90], r: 26, drum: 5, sq: 0.36, seg: 18, o: { c: [200, 206, 212] } },
+          { t: 'row', a: [652, -440], b: [652, -300], kind: 'sakura', gap: 12, h: 7, r: 3 }, { t: 'row', a: [672, -200], b: [672, -70], kind: 'sakura', gap: 12, h: 7, r: 3 }, { t: 'row', a: [700, -440], b: [820, -456], kind: 'sakura', gap: 12, h: 7, r: 3 }],
+        paths: [[640, -260, 700, -400], [700, -400, 850, -460], [806, -252, 820, -224]], pw: 3.4, hub: [640, -260], pos: [850, -250], top: OHY + 56, spots: [[820, -224], [850, -460], [640, -260], [700, -400]], gates: [['W', -260, 640, -260], ['N', 850, 850, -460]],
+        trees: { n: 900, kinds: ['sakura', 'pine', null, 'sakura', 'ginkgo'] } } },
+      { id: 'umedasky', type: 'scene', rect: [-700, -1100, -420, -820], scene: { ground: 'plaza',
+        items: [{ t: 'box', q: [-610, -1010, -578, -966], y1: 150, o: { st: 'curtain', cl: 'office', c: [150, 170, 190], seed: 3 } }, { t: 'box', q: [-542, -1010, -510, -966], y1: 150, o: { st: 'curtain', cl: 'office', c: [150, 170, 190], seed: 5 } },
+          { t: 'box', q: [-614, -1014, -506, -962], y0: 150, y1: 166, o: { st: 'curtain', cl: 'flood', c: [176, 192, 208], seed: 7, noMap: true }, keep: false }, { t: 'lathe', at: [-560, -988], prof: [[15, 166], [17.5, 167.5], [17.5, 169.6], [15, 169.6]], seg: 20, o: { c: [236, 238, 240], cl: 'flood' }, keep: false }, { t: 'lathe', at: [-560, -988], prof: [[0.05, 166.3], [14.6, 166.3]], seg: 20, o: { c: [44, 50, 60] }, keep: false },
+          { t: 'beam', a: [-578, 108, -978], b: [-542, 150, -996], w: 2.2, c: [206, 218, 230] }, { t: 'beam', a: [-578, 150, -980], b: [-542, 108, -998], w: 2.2, c: [206, 218, 230] }, { t: 'lmglow', at: [-560, -988], r: 17, y: 170, n: 12, size: 7, c: [200, 230, 255] },
+          { t: 'row', a: [-660, -870], b: [-460, -870], kind: 'ginkgo', gap: 16, h: 7, r: 2.2 }, { t: 'disc', at: [-560, -910], r: 30, rz: 14, c: [150, 180, 120] }, { t: 'row', a: [-640, -930], b: [-640, -1060], kind: 'sakura', gap: 14 }, { t: 'row', a: [-480, -930], b: [-480, -1060], kind: 'sakura', gap: 14 }],
+        paths: [[-560, -842, -560, -884], [-560, -884, -560, -948]], pw: 0, hub: [-560, -884], pos: [-560, -988], top: 170, spots: [[-560, -948], [-560, -884]], gates: [['S', -560, -560, -842]] } },
+      { id: 'osakaeki', type: 'scene', rect: [-420, -820, -140, -540], scene: { ground: 'plaza',
+        items: [{ t: 'box', q: [-392, -724, -172, -644], y1: 34, o: { st: 'office', cl: 'shop', c: [214, 212, 206], seed: 3 } }, { t: 'box', q: [-400, -732, -164, -636], y0: 46, y1: 48, o: { c: [206, 214, 222], cr: [176, 190, 204], noMap: true }, keep: false },
+          { t: 'box', q: [-392, -794, -300, -744], y1: 124, o: { st: 'curtain', cl: 'office', c: [150, 170, 190], seed: 5 } }, { t: 'box', q: [-262, -622, -172, -572], y1: 72, o: { st: 'curtain', cl: 'shop', c: [176, 186, 198], seed: 7 } },
+          { t: 'box', q: [-256, -794, -172, -744], y1: 40, o: { st: 'office', cl: 'shop', c: [226, 80, 70], seed: 9 } }, { t: 'wheel', at: [-214, -769], r: 24, ax: 'x', y0: 34, n: 18, c: [214, 60, 60] },
+          { t: 'sign', scr: 1, at: [-217, -571.6], y: 14, w: 50, h: 20, ax: 'x', c: [120, 200, 240] }, { t: 'row', a: [-380, -566], b: [-290, -566], kind: 'ginkgo', gap: 15, h: 7, r: 2.2 }],
+        paths: [[-285, -556, -285, -600], [-285, -600, -285, -634]], pw: 0, hub: [-285, -600], pos: [-282, -684], top: 50, spots: [[-285, -634], [-285, -600]], gates: [['S', -285, -285, -556]] } },
+      { id: 'tempozan', type: 'scene', rect: [-1260, 20, -980, 300], scene: { ground: 'walk',
+        items: [{ t: 'wheel', at: [-1150, 110], r: 50, ax: 'z', n: 30 }, { t: 'box', q: [-1232, 196, -1172, 262], y1: 38, o: { c: [206, 80, 70], cr: [176, 70, 62], seed: 3 } }, { t: 'box', q: [-1232, 196, -1172, 226], y0: 38, y1: 52, o: { c: [70, 110, 180], cr: [60, 96, 160], noMap: true }, keep: false }, { t: 'box', q: [-1124, 204, -1040, 252], y1: 15, o: { st: 'shop', cl: 'shop', c: [236, 230, 216], seed: 5 } },
+          { t: 'box', q: [-1340, 150, -1250, 162], y0: 0, y1: 1.3, o: { c: [176, 176, 172], cr: [186, 186, 182], noMap: true }, keep: false }, { t: 'sail', at: [-1320, 110], ax: 'z' }, { t: 'boat', at: [-1310, 210], ax: 'z', big: 1, c: [236, 236, 232] },
+          { t: 'row', a: [-1240, 50], b: [-1240, 180], lamp: 1, gap: 30 }, { t: 'row', a: [-1236, 60], b: [-1236, 170], bench: 1, gap: 22 }, { t: 'row', a: [-1090, 174], b: [-1000, 174], kind: 'pine', gap: 14, h: 6.5, r: 2.2 }],
+        paths: [[-996, 160, -1090, 160], [-1090, 160, -1150, 178], [-1150, 178, -1210, 178]], pw: 0, hub: [-1090, 160], pos: [-1150, 110], top: 110, spots: [[-1210, 178], [-1090, 160], [-1150, 178]], gates: [['E', 160, -996, 160]], trees: { n: 20, kinds: ['pine', null] } } },
+      { id: 'shinsekai', type: 'scene', rect: [0, 720, 280, 1000], scene: { ground: 'walk',
+        items: [{ t: 'houses', q: [14, 738, 126, 896], typ: 'zakkyo', d: 'shinsekai', sides: { E: true, N: true } }, { t: 'houses', q: [154, 738, 258, 896], typ: 'zakkyo', d: 'shinsekai', sides: { W: true, N: true } },
+          { t: 'row', a: [131, 746], b: [131, 892], lantern: 1, gap: 12 }, { t: 'row', a: [149, 746], b: [149, 892], lantern: 1, gap: 12 },
+          { t: 'sign', at: [126.5, 770], y: 6, w: 12, h: 5, ax: 'z', c: [236, 84, 84] }, { t: 'sign', at: [153.5, 800], y: 7, w: 14, h: 6, ax: 'z', c: [250, 190, 80] }, { t: 'sign', at: [126.5, 850], y: 6, w: 12, h: 6, ax: 'z', c: [90, 200, 230] }, { t: 'sign', at: [153.5, 870], y: 6, w: 10, h: 5, ax: 'z', c: [240, 120, 190] },
+          { t: 'lattice', at: [140, 944], h: 103, w: 30, c: [160, 166, 174], levels: 6, frac: 0.8, tk: 1.2, top: 4.6, curve: 1.3, decks: [[0.7, 5, 3], [0.8, 7, 4.5]], gc: [120, 200, 255] }, { t: 'lmglow', at: [140, 944], r: 9, y: 86, n: 10, size: 8, c: [255, 200, 120] },
+          { t: 'row', a: [30, 980], b: [250, 980], kind: 'ginkgo', gap: 16 }],
+        paths: [[140, 744, 140, 820], [140, 820, 140, 904], [140, 904, 114, 918], [114, 918, 114, 966]], pw: 0, hub: [140, 820], pos: [140, 944], top: 103, spots: [[140, 904], [114, 966], [140, 820]], gates: [['N', 140, 140, 744]] } },
+      { id: 'shitennoji', type: 'scene', rect: [280, 580, 560, 860], scene: {
+        items: [{ t: 'hall', q: [404, 806, 436, 818], o: { h: 7, c: [206, 76, 58], rc: [86, 90, 96], open: true, noMap: true, bay: 6.4 } }, { t: 'hall', q: [404, 760, 436, 772], o: { h: 7, c: [206, 76, 58], rc: [86, 90, 96], open: true, noMap: true, bay: 6.4, noPlq: true } },
+          { t: 'pagoda', at: [420, 728], r: 4.4, n: 5, o: { seg: 4, c: [206, 76, 58], rc: [86, 90, 96], fh: 6, taper: 0.07, eave: 2.2 } }, { t: 'hall', q: [396, 676, 444, 704], o: { h: 9, dbl: true, c: [206, 76, 58], rc: [86, 90, 96], base: [1.2, 0.6], bay: 5.2 } }, { t: 'hall', q: [390, 626, 450, 650], o: { h: 8, c: [206, 76, 58], rc: [86, 90, 96], base: [1, 0.5], bay: 5.2, noPlq: true } },
+          { t: 'wall', q: [372, 640, 372, 766], h: 3.4, c: [206, 76, 58], cap: [86, 90, 96] }, { t: 'wall', q: [468, 640, 468, 766], h: 3.4, c: [206, 76, 58], cap: [86, 90, 96] }, { t: 'wall', q: [372, 766, 400, 766], h: 3.4, c: [206, 76, 58], cap: [86, 90, 96] }, { t: 'wall', q: [440, 766, 468, 766], h: 3.4, c: [206, 76, 58], cap: [86, 90, 96] },
+          { t: 'torii', at: [318, 716], ax: 'x', s: 1.4, c: [176, 172, 164] }, { t: 'lake', e: [512, 700, 20, 28, 0], kinds: ['sakura', 'willow'], gap: 0.3 }, { t: 'row', a: [330, 708], b: [364, 708], lantern: 1, gap: 12 }],
+        paths: [[420, 838, 420, 800], [420, 800, 420, 786], [420, 786, 350, 786], [350, 786, 350, 716], [350, 716, 350, 640], [350, 716, 304, 716]], pw: 2.8, hub: [420, 786], pos: [420, 728], top: 40, spots: [[420, 786], [350, 640], [350, 716], [420, 800]], gates: [['S', 420, 420, 838], ['W', 716, 304, 716]], trees: { n: 90, kinds: ['sakura', 'pine', null, 'ginkgo'] } } },
+      { id: 'harukas', type: 'scene', rect: [280, 860, 560, 1000], scene: { ground: 'plaza',
+        items: [{ t: 'box', q: [330, 900, 410, 980], y1: 100, o: { st: 'curtain', cl: 'office', c: [150, 176, 200], seed: 3 } }, { t: 'box', q: [330, 900, 396, 972], y0: 100, y1: 200, o: { st: 'curtain', cl: 'office', c: [150, 176, 200], seed: 5, noMap: true }, keep: false }, { t: 'box', q: [338, 906, 388, 962], y0: 200, y1: 300, o: { st: 'curtain', cl: 'office', c: [160, 186, 210], seed: 7, noMap: true }, keep: false },
+          { t: 'glow', at: [363, 934], y: 302, size: -8, c: [255, 90, 80], cl: 5 }, { t: 'lmglow', at: [363, 934], r: 30, y: 296, n: 4, size: 10, c: [200, 230, 255] }, { t: 'disc', at: [480, 940], r: 44, rz: 32, c: [150, 180, 120] }, { t: 'row', a: [430, 900], b: [530, 900], kind: 'ginkgo', gap: 14 }, { t: 'row', a: [436, 978], b: [536, 978], kind: 'sakura', gap: 14 }],
+        paths: [[470, 882, 470, 916], [470, 916, 426, 940]], pw: 0, hub: [470, 916], pos: [363, 934], top: 300, spots: [[426, 940], [470, 916]], gates: [['N', 470, 470, 882]] } },
+      { id: 'sumiyoshi', type: 'scene', rect: [-700, 860, -420, 1100], scene: {
+        items: [{ t: 'torii', at: [-662, 980], ax: 'x', s: 1.7, c: [176, 172, 164] }, { t: 'water', q: [-642, 926, -614, 1034], rim: true }, { t: 'bridge', at: [-628, 980], len: 34, w: 5, ax: 'x', arc: 4.4 }, { t: 'torii', at: [-598, 980], ax: 'x', s: 1.2, c: [176, 172, 164] },
+          { t: 'hall', q: [-588, 969, -578, 991], o: { h: 5.4, gab: true, c: [206, 76, 58], rc: [110, 84, 64], open: true, noMap: true, noPlq: true, bay: 7 } },
+          { t: 'hall', q: [-560, 971, -534, 989], o: { h: 6.4, gab: true, c: [206, 76, 58], rc: [110, 84, 64], base: [0.9, 0.5], bay: 4.4 } }, { t: 'hall', q: [-524, 971, -498, 989], o: { h: 6.4, gab: true, c: [206, 76, 58], rc: [110, 84, 64], base: [0.9, 0.5], bay: 4.4, noPlq: true } }, { t: 'hall', q: [-488, 971, -462, 989], o: { h: 6.4, gab: true, c: [206, 76, 58], rc: [110, 84, 64], base: [0.9, 0.5], bay: 4.4, noPlq: true } }, { t: 'hall', q: [-560, 999, -534, 1017], o: { h: 6.4, gab: true, c: [206, 76, 58], rc: [110, 84, 64], base: [0.9, 0.5], bay: 4.4, noPlq: true } },
+          { t: 'wall', q: [-590, 940, -590, 966], h: 2.6, c: [206, 76, 58], cap: [110, 84, 64] }, { t: 'wall', q: [-590, 994, -590, 1030], h: 2.6, c: [206, 76, 58], cap: [110, 84, 64] }, { t: 'row', a: [-676, 972], b: [-648, 972], lantern: 1, gap: 9 }, { t: 'row', a: [-676, 988], b: [-648, 988], lantern: 1, gap: 9 }],
+        paths: [[-672, 980, -646, 980], [-646, 980, -610, 980], [-610, 980, -592, 980], [-592, 980, -568, 980]], pw: 0, hub: [-610, 980], pos: [-540, 980], top: 12, spots: [[-568, 980], [-610, 980], [-646, 980]], gates: [['W', 980, -672, 980]], trees: { n: 120, kinds: ['pine', 'sakura', null, 'pine'] } } }
+    ]),
+    districts: {
+      umeda: { name: '梅田', typo: [['tower', 0.7], ['zakkyo', 0.3]], floors: [8, 12], tower: [28, 50], big: true },
+      kitaku: { name: '天滿', typo: [['jphouse', 0.45], ['mid', 0.35], ['slabs', 0.2]], floors: [3, 8], tower: [10, 16] },
+      honmachi: { name: '本町・船場', typo: [['tower', 0.35], ['mid', 0.4], ['perim', 0.25]], floors: [7, 11], tower: [20, 36] },
+      minami: { name: '南', typo: [['zakkyo', 0.8], ['mid', 0.2]], floors: [5, 9], tower: [12, 16] },
+      shinsekai: { name: '新世界', typo: [['zakkyo', 0.5], ['jphouse', 0.3], ['mid', 0.2]], floors: [3, 6], tower: [9, 12] },
+      bay: { name: '港區', typo: [['slabs', 0.45], ['jphouse', 0.35], ['tower', 0.2]], floors: [4, 9], tower: [20, 34] },
+      joto: { name: '城東', typo: [['tower', 0.45], ['slabs', 0.3], ['jphouse', 0.25]], floors: [5, 10], tower: [22, 38] },
+      uemachi: { name: '上町', typo: [['jphouse', 0.5], ['mid', 0.35], ['machiya', 0.15]], floors: [2, 6], tower: [9, 12] }
+    },
+    district: function (x, z) {
+      if (z < -400) return x >= -700 && x < 280 ? 'umeda' : 'kitaku';
+      if (x < -700) return 'bay';
+      if (z >= -260 && z < 300 && x < 560) return 'honmachi';
+      if (z >= 300 && z < 720 && x >= -560 && x < 280) return 'minami';
+      if (z >= 720 && x >= -280 && x < 560) return 'shinsekai';
+      if (x >= 1120) return 'joto';
+      return 'uemachi';
+    },
+    pois: []
+  };
+  osaka.pois = jpPois(osaka, {
+    inn: { n: '難波・商店街裡的旅館', short: '小旅館', near: [140, 650], desc: '樓下就是拱廊商店街，早上被鐵捲門的聲音叫醒。' },
+    teishoku: { n: '黑門・早定食', near: [140, 440] }, sushi: { n: '黑門・箱壽司', near: [140, 370], desc: '壓在木盒裡的箱壽司，一塊一塊切開。' }, izakaya: { n: '新世界・串炸店', near: [0, 790], desc: '醬汁只能沾一次，高麗菜免費續。' },
+    yoshoku: { n: '難波・老派洋食屋', near: [-140, 650], desc: '咖哩和飯事先拌好，中間打一顆生蛋。' }, noodle: { n: '船場・烏龍麵', near: [-140, 230], desc: '一大片甜甜的豆皮蓋在麵上。' }, cafe_kissa: { n: '北濱・純喫茶', near: [-280, -190] }, cafe_cat: { n: '美國村・貓咖啡', near: [-420, 370] },
+    cafe_view: { n: '梅田・屋上咖啡', near: [-280, -470] }, cafe_book: { n: '堀江・書店咖啡', near: [-420, 230] }, dessert: { n: '心齋橋・甘味處', near: [-140, 370] }, tea: { n: '谷町・日本茶房', near: [280, 160] },
+    snack: { n: '道頓堀・小吃', near: [-140, 400], street: [[-140, 310], [-140, 430]], desc: '章魚燒、大阪燒、串炸，拱廊底下邊走邊吃。' }, bistro: { n: '裏難波・立飲', near: [0, 650] },
+    conv1: { n: '日月便利・梅田店', near: [-280, -540] }, conv2: { n: '日月便利・難波店', near: [-280, 650] }, conv3: { n: '日月便利・本町店', near: [-280, 20] }, conv4: { n: '日月便利・天王寺店', near: [280, 860] },
+    record: { n: '美國村・中古唱片行', near: [-420, 440] }, fashion: { n: '美國村・古著店', near: [-420, 300] }, toy: { n: '日本橋・扭蛋與模型', near: [0, 720] }, souvenir: { n: '新世界・土產店', near: [140, 720] }, dept: { n: '梅田・老牌百貨', near: [-140, -540] }, mall: { n: '難波・站前商場', near: [-280, 580] }, antique: { n: '老松町・骨董店', near: [140, -540] }, post: { n: '大阪中央郵便局', near: [-420, -540] }
+  }).concat([
+    { id: 'osakajo', n: '大阪城', k: 'landmark', zone: 'osakajo', h: [0, 24], look: 'harukas', tags: ['history', 'view', 'walk'], desc: '護城河和很高的石垣，裡面一座白牆綠瓦的天守；春天西邊整排是櫻花。' },
+    { id: 'dotonbori', n: '道頓堀', k: 'view', zone: 'doton_1', h: [0, 24], tags: ['view', 'walk', 'shop', 'local'], desc: '運河兩岸的樓掛滿招牌和大螢幕，晚上整條河是彩色的。' },
+    { id: 'tsutenkaku', n: '新世界・通天閣', short: '通天閣', k: 'deck', zone: 'shinsekai', h: [10, 20], c: 60, look: 'harukas', tags: ['view', 'local', 'walk'], desc: '滿街招牌的盡頭立著一座鐵塔，塔頂的燈會換顏色。' },
+    { id: 'umedasky', n: '梅田藍天大廈', k: 'deck', zone: 'umedasky', h: [9.5, 22.5], c: 150, look: 'osakajo', tags: ['view'], desc: '兩棟樓在頂上連起來，中間是一個圓形的露天展望台。' },
+    { id: 'osakaeki', n: '大阪站', k: 'landmark', zone: 'osakaeki', tags: ['view', 'shop'], desc: '很大的屋頂蓋住整個車站，旁邊的樓頂有一座紅色的摩天輪。' },
+    { id: 'nakanoshima', n: '中之島', k: 'park', zone: 'naka_4', h: [0, 24], tags: ['walk', 'quiet', 'history', 'view'], desc: '兩條河中間的小島，有紅磚的公會堂和一片玫瑰園。' },
+    { id: 'tempozan', n: '天保山', k: 'view', zone: 'tempozan', h: [0, 24], tags: ['view', 'walk'], desc: '海邊一座很大的摩天輪，旁邊是紅藍相間的水族館。' },
+    { id: 'harukas', n: '阿倍野的高樓', k: 'deck', zone: 'harukas', h: [9, 22], c: 180, look: 'tsutenkaku', tags: ['view'], desc: '三段往上收的玻璃高樓，是這座城市最高的地方。' },
+    { id: 'shitennoji', n: '四天王寺', k: 'landmark', zone: 'shitennoji', h: [8.5, 16.5], tags: ['history', 'quiet'], desc: '中門、五重塔、金堂、講堂從南到北排成一直線。' },
+    { id: 'sumiyoshi', n: '住吉大社', k: 'landmark', zone: 'sumiyoshi', h: [6, 17], tags: ['history', 'quiet', 'walk'], desc: '一座拱得很高的橋，過了橋是一間接一間的朱紅社殿。' },
+    { id: 'shinsaibashi', n: '心齋橋筋', k: 'street', lp: [-140, 230], street: [[-140, 30], [-140, 430]], tags: ['walk', 'shop'], desc: '很長的拱廊商店街，一路走到戎橋。' },
+    { id: 'kuromon', n: '黑門市場', k: 'street', lp: [140, 440], street: [[140, 310], [140, 570]], tags: ['walk', 'shop', 'local'], desc: '拱廊底下賣魚、賣水果、賣烤扇貝。' },
+    { id: 'tenjinbashi', n: '天神橋筋', k: 'street', lp: [140, -610], street: [[140, -810], [140, -410]], tags: ['walk', 'shop', 'local'], desc: '號稱最長的商店街。' },
+    { id: 'm_umeda', n: '梅田站', k: 'metro', lp: [-280, -540] }, { id: 'm_yodoyabashi', n: '淀屋橋站', k: 'metro', lp: [-280, -260] }, { id: 'm_honmachi', n: '本町站', k: 'metro', lp: [-280, 20] }, { id: 'm_shinsaibashi', n: '心齋橋站', k: 'metro', lp: [-280, 300] }, { id: 'm_namba', n: '難波站', k: 'metro', lp: [-280, 580] }, { id: 'm_tennoji', n: '天王寺站', k: 'metro', lp: [280, 860] },
+    { id: 'm_temma', n: '天滿橋站', k: 'metro', lp: [280, -260] }, { id: 'm_tanimachi4', n: '谷町四丁目站', k: 'metro', lp: [280, 20] }, { id: 'm_shitennoji', n: '四天王寺前站', k: 'metro', lp: [280, 580] },
+    { id: 'm_osakako', n: '大阪港站', k: 'metro', lp: [-980, 20] }, { id: 'm_bentencho', n: '弁天町站', k: 'metro', lp: [-700, 20] }, { id: 'm_morinomiya', n: '森之宮站', k: 'metro', lp: [1120, 20] }
+  ]);
+
   var WORLD = [
     { id: 'china', name: '中國', en: 'CHINA',
       /* ll＝經緯度（區域地圖上的落點）、lb＝名字放在點的哪一邊（r 右、l 左、t 上、b 下）、tag＝企劃裡寫的場景特色。ready＝城市已經建好（cities 裡要有同名的定義） */
@@ -2575,7 +2727,7 @@
       cities: [
         { id: 'tokyo', name: '東京', ready: true, ll: [139.76, 35.68], lb: 'r', tag: '皇居、雷門、十字路口、鐵塔、電線桿小巷' },
         { id: 'kyoto', name: '京都', ready: true, ll: [135.77, 35.01], lb: 'tl', tag: '鳥居、町家、寺院、竹林、鴨川' },
-        { id: 'osaka', name: '大阪', ll: [135.50, 34.69], lb: 'b', tag: '道頓堀、城、通天閣、商店街' },
+        { id: 'osaka', name: '大阪', ready: true, ll: [135.50, 34.69], lb: 'b', tag: '道頓堀、城、通天閣、商店街' },
         { id: 'nara', name: '奈良', ll: [135.83, 34.69], lb: 'r', tag: '鹿、大佛殿、五重塔、草山' },
         { id: 'nagoya', name: '名古屋', ll: [136.91, 35.18], lb: 't', tag: '城、電視塔、大須商店街' },
         { id: 'sapporo', name: '札幌', ll: [141.35, 43.06], lb: 'r', tag: '大通公園、鐘樓、雪祭、啤酒園' },
@@ -2622,7 +2774,7 @@
   function dayOfYear(d) { var s = new Date(d.getFullYear(), 0, 0); return Math.floor((d - s) / 864e5); }
   function seasonOf(month, lat) { var m = lat < 0 ? (month + 6) % 12 : month; return m <= 1 || m === 11 ? 'winter' : m <= 4 ? 'spring' : m <= 7 ? 'summer' : 'autumn'; }
 
-  var api = { PALETTE: PALETTE, SEASONS: SEASONS, cities: { shanghai: shanghai, beijing: beijing, guangzhou: guangzhou, shenzhen: shenzhen, hangzhou: hangzhou, suzhou: suzhou, nanjing: nanjing, xian: xian, chengdu: chengdu, qingdao: qingdao, harbin: harbin, chongqing: chongqing, tokyo: tokyo, kyoto: kyoto }, WORLD: WORLD, sun: sun, dayOfYear: dayOfYear, seasonOf: seasonOf };
+  var api = { PALETTE: PALETTE, SEASONS: SEASONS, cities: { shanghai: shanghai, beijing: beijing, guangzhou: guangzhou, shenzhen: shenzhen, hangzhou: hangzhou, suzhou: suzhou, nanjing: nanjing, xian: xian, chengdu: chengdu, qingdao: qingdao, harbin: harbin, chongqing: chongqing, tokyo: tokyo, kyoto: kyoto, osaka: osaka }, WORLD: WORLD, sun: sun, dayOfYear: dayOfYear, seasonOf: seasonOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.WanderData = api;
 })(typeof window !== 'undefined' ? window : globalThis);
