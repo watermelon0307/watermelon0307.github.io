@@ -1758,6 +1758,20 @@
       if (!any) { G.hutong(B, d, r, res, sides); return; }
       if (I.x1 - I.x0 > 16 && I.z1 - I.z0 > 16) G.hutong(I, d, r, res, {});
     };
+    /* 西關老屋（永慶坊那一帶）：窄巷裡兩三層的青磚屋，深色瓦頂；巷子上空掛紅燈籠（晚上亮），有的門口一盆綠 */
+    G.yongqing = function (B, d, r, res) {
+      var x, z, sx = 11.5, sz = 13, GB = [[126, 132, 136], [138, 141, 141], [118, 124, 130], [150, 148, 142]];
+      for (x = B.x0; x + 8 < B.x1; x += sx) for (z = B.z0; z + 8 < B.z1; z += sz) {
+        if (r() < 0.06) { ptree(x + 4, z + 4, 6.5, 2.4); continue; }
+        var a = { x0: x + r() * 0.6, x1: Math.min(B.x1, x + sx - 2.8 - r() * 0.6), z0: z + r() * 0.6, z1: Math.min(B.z1, z + sz - 3 - r() * 0.6) }, lan = r();
+        carve(a, res).forEach(function (pc) {
+          if (pc.x1 - pc.x0 < 4 || pc.z1 - pc.z0 < 4) return;
+          building(pc, { fl: ri(r, 2, 3), st: ST.brick, cl: CL.shop, c: shade(pick(r, GB), 0.97 + r() * 0.06), roof: 'gable', rc: pick(r, [[92, 98, 104], [104, 108, 112], [84, 90, 98]]), rise: 1.9 }, r);
+          if (DET > 0.5 && lan < 0.55) { pbox(pc.x1 + 0.5, pc.z0 + 1.2, pc.x1 + 0.9, pc.z0 + 1.6, 3.1, 3.7, { c: [204, 70, 58], noMap: true }); pglow(pc.x1 + 0.7, pc.z0 + 1.4, 3.4, [244, 116, 88], 3.2, 3); }
+          if (DET > 0.5 && lan > 0.8) plathe(pc.x0 + 0.6, pc.z1 + 0.7, [[0.3, 0.15], [0.45, 0.6], [0.3, 1.1], [0.05, 1.25]], 5, { c: [118, 150, 120] });
+        });
+      }
+    };
     G.qilou = function (B, d, r, res, sides) {
       var PAL = [[232, 222, 200], [226, 206, 190], [214, 220, 210], [236, 228, 190], [222, 206, 204], [208, 216, 224]], dep = 10, arc = 2.8;
       ['N', 'S', 'W', 'E'].forEach(function (g) {
@@ -1840,13 +1854,17 @@
       for (k = 1; k <= 15; k++) for (i = 0; i < NC; i += 2) { var g = cp(i + (k % 2), k / 15.4); var gc = RB[Math.floor((i / NC + k / 15.4 * 1.6) * 6) % 6]; glows.push(g[0], g[1], g[2], gc[0], gc[1], gc[2], 7.5, 6); }
       pglow(cx, cz, YT, [232, 120, 110], 9, 5); pglow(cx, cz, Y0 + (YT - Y0) * 0.45, [214, 226, 250], 8, 6); mapBox(cx - 21, cz - 21, cx + 21, cz + 21, H);
       for (i = 0; i < 12; i++) { var b = i / 12 * TAU; ptree(cx + Math.cos(b) * 46, cz + Math.sin(b) * 46, 7, 2.6); }
+      var tz = P.z0 + 9;   // 江邊的有軌電車：草地上兩道軌，一列三節的電車停在站上
+      pquad(P.x0 + 6, tz - 2.6, P.x1 - 6, tz + 2.6, 0.17, shade(C.green, 1.04), m4(ST.grass, 0, 0, 0)); pquad(P.x0 + 6, tz - 0.9, P.x1 - 6, tz - 0.7, 0.19, [120, 124, 128], M0); pquad(P.x0 + 6, tz + 0.7, P.x1 - 6, tz + 0.9, 0.19, [120, 124, 128], M0);
+      for (i = 0; i < 3; i++) { var tx = cx - 34 + i * 9.4; pbox(tx, tz - 1.25, tx + 9, tz + 1.25, 0.45, 1.3, { c: [70, 150, 150], noMap: true }); pbox(tx + 0.05, tz - 1.2, tx + 8.95, tz + 1.2, 1.3, 2.9, { st: ST.office, cl: CL.shop, c: [232, 236, 236], noMap: true, fh: 1.6, bay: 1.3 }); pbox(tx - 0.05, tz - 1.3, tx + 9.05, tz + 1.3, 2.9, 3.15, { c: [70, 150, 150], noMap: true }); }
+      mapBox(cx - 34, tz - 1.3, cx - 6, tz + 1.3, 3.2); pbox(cx - 36, tz + 3.4, cx - 4, tz + 5.6, 0.15, 0.4, { c: C.plaza, noMap: true }); pbox(cx - 30, tz + 4.2, cx - 10, tz + 5.2, 2.7, 2.9, { c: [150, 164, 172], noMap: true }); [cx - 29, cx - 20, cx - 11].forEach(function (u) { var w = wp(u, tz + 4.7); pole(w[0], w[1], 0.4, 2.7, 0.1, [150, 156, 160]); });
       return { pos: [cx, cz], top: H + 6 };
     };
     /* 珠江新城的雙子塔：西塔是圓角、中段微鼓的玻璃塔；東塔是一節一節往上收的方塔 */
     LM.ifc = function (P, r) {
       var cx = (P.x0 + P.x1) / 2, cz = (P.z0 + P.z1) / 2, H = 438.6 * hs, prof = [], i;
       for (i = 0; i <= 10; i++) { var t = i / 10; prof.push([21 + 3.5 * Math.sin(Math.PI * Math.min(1, t / 0.7) ) * 0.9 - (t > 0.7 ? 14 * Math.pow((t - 0.7) / 0.3, 2) * 0.5 : 0), 0.15 + H * t]); }
-      plathe(cx, cz, prof, 18, { st: ST.curtain, cl: CL.office, c: [176, 196, 210], seed: 43 }); plathe(cx, cz, [[14, 0.15 + H], [0.05, 0.15 + H + 2]], 18, { c: [170, 186, 198] });
+      plathe(cx, cz, prof, 18, { st: ST.curtain, cl: CL.office, c: [98, 124, 148], seed: 43 }); plathe(cx, cz, [[14, 0.15 + H], [0.05, 0.15 + H + 2]], 18, { c: [104, 126, 146] });
       mapBox(cx - 20, cz - 20, cx + 20, cz + 20, H); return { pos: [cx, cz], top: H };
     };
     LM.ctf = function (P, r) {

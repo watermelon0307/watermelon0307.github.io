@@ -465,7 +465,7 @@
       { id: 'canton', type: 'lm', lm: 'canton', rect: [1110, 404, 1250, 640] }
     ].concat(gzProm),
     districts: {
-      xiguan: { name: '西關', typo: [['qilou', 0.65], ['rows', 0.35]], floors: [3, 5], tower: [10, 14] },
+      xiguan: { name: '西關', typo: [['qilou', 0.5], ['yongqing', 0.32], ['rows', 0.18]], floors: [3, 5], tower: [10, 14] },
       liwanN: { name: '荔灣', typo: [['rows', 0.5], ['slabs', 0.3], ['mid', 0.2]], floors: [4, 7], tower: [12, 18] },
       yuexiu: { name: '越秀老城', typo: [['qilou', 0.4], ['perim', 0.3], ['mid', 0.3]], floors: [4, 7], tower: [14, 22] },
       yuexiuN: { name: '越秀', typo: [['slabs', 0.4], ['mid', 0.4], ['perim', 0.2]], floors: [5, 8], tower: [16, 24] },
