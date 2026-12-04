@@ -1,5 +1,45 @@
 /* 聊天（Main）
-   這一頁的介面全部寫在 os/chat-styles.css（列表四頁、分頁列、聊天室、選擇器，十種排版 × 淺色／夜），
-   排版的登記表在 os/chat-styles.js，由 Main.dc.html 直接載入；這裡不需要再疊一層 skin。
+   這一頁的介面主要寫在 os/chat-styles.css（列表四頁、分頁列、聊天室、選擇器，十種排版 × 淺色／夜），
+   排版的登記表在 os/chat-styles.js，由 Main.dc.html 直接載入。
    （舊的 v1「Quiet Night」是把月光湖主題硬轉成深夜藍，v2「霧」之後預設已經不是月光湖，那一段拿掉了。）
-   bridge.js 的 SKINS 仍然會載入這個檔，所以保留檔案。 */
+   這裡只補 chat-styles.css 沒管到的那一份：「原本的消息列表」——設定關掉微信風格、或單獨打開這一頁時看到的列表與分頁列。
+   寫法：
+   - 不改 Main.dc.html 的 inline style 字串（chat-styles.css 與 adapters.js 有規則是用 [style*="…"] 對那些字串的），
+     只在元素上加 mn-* class，從這裡用 !important 蓋過去。
+   - 顏色走 chat-styles.css 的 --c-*：預設排版「餘溫」＝kit.css 的 --wk-*，其他排版各有一組，所以每一種排版、每一個色調都成立。
+   - html.wos-skin（使用者自己套的聊天外觀，adapters.js 用 --sk-* 上色）不蓋。 */
+
+/* ── 列表列 ── */
+/* 預覽文字：原本寫死淡紫（#C9D3F0／#7889B0），在淺色底上幾乎看不見（約 1.5 : 1）→ 次要的字 */
+html.wk:not(.wos-skin) .mn-prev { color: var(--c-ink-2) !important; }
+html.wk:not(.wos-skin) .mn-prev[style*="rgb(127, 227, 189)"] { color: var(--c-ok) !important; }   /* 「輸入中…」 */
+/* 未讀數：平的一顆，不要紫藍漸層與發光；數字等寬（元素上有 .wk-num） */
+html.wk:not(.wos-skin) .mn-badge { background: var(--c-badge) !important; color: var(--c-badge-ink) !important; box-shadow: none !important; font-weight: 700 !important; }
+/* 預設排版：主色底＋表面色的字（霧 4.3、夜 6.7、粉 5.3、薄荷 5.2 : 1）。chat-styles.css 給的 --c-badge-ink 是 --wk-acc-ink，在主色底上只有 1.9–2.9 : 1 */
+html.wk:not(.wos-skin):is(:not([data-chat-style]), [data-chat-style="warmth"]) .mn-badge { background: var(--wk-acc) !important; color: var(--wk-surface-solid) !important; }
+html.wk:not(.wos-skin) .mn-nbadge { box-shadow: 0 0 0 2px var(--c-nav-solid) !important; }   /* 分頁列上的那一顆：一圈底色，和膠囊分開 */
+/* 「一起聽中」：原本是藍粉漸層＋淡粉字（淺色底上看不見）→ 中性的小標籤 */
+html.wk:not(.wos-skin) .mn-lis { background: var(--c-fill-2) !important; color: var(--c-ink-2) !important; font-size: 11px !important; font-weight: 600 !important; }
+
+/* ── 上面那一排角色 ── */
+/* 在線的點：螢光綠＋深藍黑的圈 → 功能色、小一點、圈用頁面底色 */
+html.wk:not(.wos-skin) .mn-dot { right: 2px !important; bottom: 2px !important; width: 10px !important; height: 10px !important; background: var(--c-ok) !important; box-shadow: 0 0 0 2px var(--c-solid) !important; }
+html.wk .mn-deco { text-shadow: none !important; }   /* 頭像角落的小記號不發光 */
+html.wk:not(.wos-skin) .mn-ck { background: var(--c-acc-soft) !important; }   /* 簽到的圖示底：寫死的藍 → 淡主色 */
+
+/* ── 標題、底紋 ── */
+html.wk h1.gt { letter-spacing: .02em !important; }   /* 宋體標題字距 .02em（原本 .1em，兩個字被拉開） */
+html.wk .tw { animation: none; box-shadow: none !important; }   /* 背景兩顆一直閃的發光小點：停下來、不發光 */
+
+/* ── 底部分頁列（消息／發現／我）──
+   adapters.js 寫死了藍色（#8FC0FF 字、藍底藍框）。這裡換成排版的變數；選中的底由流體膠囊（data-wk-capsule）畫。
+   這一條分頁列的底是 --c-sheet（.gls），所以字用「放在 sheet 上」的 --c-ink-2／--c-ink，
+   不用 --c-nav-ink／--c-nav-on：那一組是給各排版自己的分頁列底色配的（例：night 排版的 --c-nav-on 是白色，放在這裡會看不見）。 */
+html.wk:not(.wos-skin) .wos-chatnav [data-wos-tab] { color: var(--c-ink-2); font-weight: 600 !important; }
+html.wk:not(.wos-skin) .wos-chatnav [data-wos-tab].on { color: var(--c-ink); background: var(--c-acc-soft); box-shadow: none; }
+html.wk:not(.wos-skin):is(:not([data-chat-style]), [data-chat-style="warmth"]) .wos-chatnav [data-wos-tab].on { color: var(--wk-sel-ink); }   /* 11.5px 的小字用選中的字色，不用主色 */
+html.wk .wos-chatnav > .wk-cap { border-radius: 24px; background: var(--c-acc-soft); }   /* 外圓角 30 − 內距 6 */
+
+/* ── 聊天室頂欄 ── */
+/* 好感度膠囊只有 30px 高：上下各補 7px 的觸控範圍（左右不補，旁邊緊貼著別的按鈕） */
+html.wk .cr-room .cr-aff::after { content: ""; position: absolute; inset: -7px 0; }

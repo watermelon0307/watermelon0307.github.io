@@ -76,6 +76,7 @@
     ov_keep: ['請先不要關閉這個畫面', '请先不要关闭这个页面', 'この画面を閉じないでください', '이 화면을 닫지 마세요', 'Please keep this screen open'],
     e_net: ['連不上雲端', '连不上云端', 'クラウドに接続できません', '클라우드에 연결할 수 없습니다', 'Cannot reach the cloud'],
     e_big: ['存檔太大', '存档太大', 'セーブが大きすぎます', '저장본이 너무 큽니다', 'The save is too large'],
+    e_full: ['雲端空間滿了（每個帳號 {mb} MB），這台的資料沒有被更動', '云端空间满了（每个账号 {mb} MB），这台的数据没有被更动', 'クラウドの容量がいっぱいです（1 アカウント {mb} MB）。この端末のデータは変更されていません', '클라우드 용량이 가득 찼습니다(계정당 {mb} MB). 이 기기의 데이터는 바뀌지 않았습니다', 'Cloud storage is full ({mb} MB per account). Nothing on this device was changed'],
     e_old: ['這個瀏覽器太舊，解不開存檔', '这个浏览器太旧，解不开存档', 'このブラウザは古く、セーブを展開できません', '브라우저가 오래되어 저장본을 풀 수 없습니다', 'This browser is too old to unpack the save'],
     e_bad: ['雲端存檔不完整，這台的資料沒有被更動', '云端存档不完整，这台的数据没有被更动', 'クラウドのセーブが不完全です。この端末のデータは変更していません', '클라우드 저장본이 불완전합니다. 이 기기의 데이터는 변경되지 않았습니다', 'The cloud save is incomplete; nothing on this device was changed'],
     e_gen: ['請稍後再試', '请稍后再试', 'しばらくしてからお試しください', '잠시 후 다시 시도해 주세요', 'Please try again later'],
@@ -150,6 +151,46 @@
     return out;
   }
   function stPut(path, bytes) { return http('POST', '/storage/v1/object/' + BUCKET + '/' + objPath(path), bytes, { 'content-type': 'application/octet-stream', 'x-upsert': 'true', 'cache-control': '3600' }); }
+  // Storage 的「上傳」policy 也檢查帳號總量（20261209_warmth_save_quota.sql）：被擋時回的是 403 row-level security，
+  // 和「沒登入」長得一樣，所以這裡分辨一下。
+  const isRls = function (e) { return !!e && (e.code === 'SAVE_AUTH' || e.code === 'SAVE_HTTP') && /row-level security|violates/i.test(String(e.message || '')); };
+  async function quotaErr() {
+    let u = null; try { u = await rpc('warmth_save_usage', {}); } catch (e) { u = null; }
+    const err = mkErr('SAVE_FULL', 'quota');
+    err.mb = u && u.max_bytes ? Math.round(u.max_bytes / 1048576) : 700;
+    return err;
+  }
+  // 小號刪掉、或換了身分範圍之後，雲端還留著沒有存檔指著的資料夾：只刪放超過一天的檔案（別台可能正在第一次上傳）
+  const K_GC = 'warmth.cloud.gc';
+  async function stListRaw(prefix) {
+    const out = [];
+    for (let off = 0; ; off += 1000) {
+      const r = await http('POST', '/storage/v1/object/list/' + BUCKET, JSON.stringify({ prefix: prefix, limit: 1000, offset: off, sortBy: { column: 'name', order: 'asc' } }), { 'content-type': 'application/json' });
+      const L = await r.json(); if (!Array.isArray(L)) break;
+      L.forEach(function (o) { if (o && o.name) out.push(o); });
+      if (L.length < 1000) break;
+    }
+    return out;
+  }
+  async function gcOrphans(force) {
+    if (!S.uid) return 0;
+    const last = Number(lsGet(K_GC + ':' + S.uid)) || 0;
+    if (!force && Date.now() - last < 7 * 864e5) return 0;
+    lsSet(K_GC + ':' + S.uid, String(Date.now()));
+    const u = await rpc('warmth_save_usage', {});
+    const keep = new Set((u && Array.isArray(u.scopes) ? u.scopes : []).concat([scope()]));
+    const old = Date.now() - 864e5, drop = [];
+    const dirs = (await stListRaw(S.uid + '/')).filter(function (o) { return o.id === null && !keep.has(o.name); });
+    for (const d of dirs) {
+      const base = S.uid + '/' + d.name + '/b';
+      (await stListRaw(base)).forEach(function (o) {
+        const at = Date.parse(o.updated_at || o.created_at || '') || 0;
+        if (o.id !== null && at && at < old) drop.push(base + '/' + o.name);
+      });
+    }
+    if (drop.length) await stDel(drop);
+    return drop.length;
+  }
   function stGet(path) { return http('GET', '/storage/v1/object/authenticated/' + BUCKET + '/' + objPath(path)).then(function (r) { return r.arrayBuffer(); }).then(function (b) { return new Uint8Array(b); }); }
   async function stDel(paths) { for (let i = 0; i < paths.length; i += 100) await http('DELETE', '/storage/v1/object/' + BUCKET, JSON.stringify({ prefixes: paths.slice(i, i + 100) }), { 'content-type': 'application/json' }); }
 
@@ -268,7 +309,7 @@
     const c = e && e.code;
     if (c === 'SAVE_AUTH') { set('signedout'); return; }
     if (c === 'SAVE_UNAVAILABLE') { set('unavailable'); return; }
-    const m = c === 'SAVE_NET' ? t('e_net') : c === 'SAVE_TOO_BIG' ? t('e_big') : c === 'SAVE_OLD' ? t('e_old') : (c === 'SAVE_MISSING' || c === 'SAVE_CORRUPT' || c === 'SAVE_GONE') ? t('e_bad') : t('e_gen');
+    const m = c === 'SAVE_NET' ? t('e_net') : c === 'SAVE_TOO_BIG' ? t('e_big') : c === 'SAVE_FULL' ? t('e_full').replace('{mb}', String(e.mb || 700)) : c === 'SAVE_OLD' ? t('e_old') : (c === 'SAVE_MISSING' || c === 'SAVE_CORRUPT' || c === 'SAVE_GONE') ? t('e_bad') : t('e_gen');
     set('error', 0, m);
     try { console.warn('[雲端存檔]', c || '', e && e.message); } catch (x) { /* 略過 */ }
     if (c === 'SAVE_NET' || c === 'SAVE_HTTP') { retryMs = Math.min(retryMs ? retryMs * 2 : 60000, 600000); clearTimeout(timer); timer = setTimeout(function () { run('retry'); }, retryMs); }
@@ -313,12 +354,20 @@
     const base = S.uid + '/' + scope() + '/b';
     const have = await stList(base);
     const items = snap.files.concat([snap.ls]);
-    const total = items.reduce(function (n, f) { return n + f.n; }, 0) || 1; let done = 0;
+    const total = items.reduce(function (n, f) { return n + f.n; }, 0) || 1; let done = 0, freed = null;
     await pool(items, 3, async function (f) {
       if (have.has(f.h + '.gz')) f.z = 1; else if (have.has(f.h)) f.z = 0;
       else {
         const gz = CAN_GZ && f.n > 256 && !NO_GZ.test(f.p);
-        await stPut(base + '/' + f.h + (gz ? '.gz' : ''), gz ? await pipe(f.bytes, W.CompressionStream) : f.bytes);
+        const body = gz ? await pipe(f.bytes, W.CompressionStream) : f.bytes, key = base + '/' + f.h + (gz ? '.gz' : '');
+        try { await stPut(key, body); }
+        catch (e) {
+          if (!isRls(e)) throw e;
+          // 容量滿了：清掉沒用到的資料夾再試一次（同一輪只清一次）
+          if (!freed) { freed = gcOrphans(true).catch(function () { return 0; }); }
+          if (!(await freed)) throw await quotaErr();
+          try { await stPut(key, body); } catch (e2) { throw isRls(e2) ? await quotaErr() : e2; }
+        }
         f.z = gz ? 1 : 0;
       }
       done += f.n; set('syncing', Math.min(0.98, done / total));
@@ -335,6 +384,7 @@
     const keep = new Set(items.map(function (f) { return f.h + (f.z ? '.gz' : ''); })), drop = [];
     have.forEach(function (n) { if (!keep.has(n)) drop.push(base + '/' + n); });
     if (drop.length) stDel(drop).catch(function () { /* 下次再清 */ });
+    gcOrphans(false).catch(function () { /* 一週後再清 */ });
   }
 
   async function pull(mode) {

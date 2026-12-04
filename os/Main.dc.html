@@ -20,9 +20,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800&amp;family=Noto+Serif+TC:wght@500;700&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 body{margin:0}
-a{color:inherit;text-decoration:none}a:hover{color:inherit}
+a{color:inherit;text-decoration:none}@media (hover:hover){a:hover{color:inherit}}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .2s cubic-bezier(.2,.8,.2,1),opacity .25s,background .3s,color .3s,box-shadow .3s}
-button:active,a.tap:active{transform:scale(.95)}
+:where(html:not(.wos-press)) button:active,:where(html:not(.wos-press)) a.tap:active{transform:scale(.95)}
 input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
 .ns{scrollbar-width:none}.ns::-webkit-scrollbar{display:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -60,7 +60,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
 .drift{animation:drift 10s ease-in-out infinite}.breathe{animation:breathe 4.6s ease-in-out infinite}
 .spin{animation:spin 12s linear infinite}.tw{animation:tw 3.4s ease-in-out infinite}.hint{animation:hint 1.4s ease-in-out infinite}.up{animation:up 1.4s ease both}
 .eq{display:flex;align-items:flex-end;gap:2px;height:13px}.eq i{display:block;width:2.5px;height:13px;border-radius:2px;background:#F7C6D6;transform-origin:50% 100%;animation:eq .9s ease-in-out infinite}
-.mcard{transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .35s,background .35s}.mcard:active{transform:scale(.97)}
+.mcard{transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .35s,background .35s}:where(html:not(.wos-press)) .mcard:active{transform:scale(.97)}
 .lkh{margin:18px 2px 9px;font-size:12.5px;font-weight:800;letter-spacing:.06em;color:var(--c-ink-2, #AEBCDC)}
 .lkr{-webkit-appearance:none;appearance:none;display:block;width:100%;height:28px;margin:0;background:transparent}
 .lkr::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--c-love, #FF9FBA),#9D8CFF)}
@@ -73,7 +73,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
 .emb{position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c);animation:memb 1.15s cubic-bezier(.15,.8,.25,1) both}
 .mck{stroke-dasharray:40;stroke-dashoffset:40;animation:mdraw .55s .2s cubic-bezier(.3,0,.2,1) forwards}
 .mspin{width:18px;height:18px;box-sizing:border-box;border-radius:50%;border:2.5px solid rgba(10,20,50,.25);border-top-color:#0A1330;animation:mspin .7s linear infinite}
-.mfld{width:100%;height:46px;box-sizing:border-box;padding:0 14px;border:0;outline:0;border-radius:15px;background:var(--c-fill, rgba(255,255,255,.07));box-shadow:inset 0 0 0 1px var(--c-line, rgba(190,215,255,.16));font:inherit;font-size:15px;color:var(--c-ink, #EAF1FF)}.mfld:focus{box-shadow:inset 0 0 0 1.5px var(--c-acc, #9FCAFF)}
+.mfld{width:100%;height:46px;box-sizing:border-box;padding:0 14px;border:0;outline:0;border-radius:15px;background:var(--c-fill, rgba(255,255,255,.07));box-shadow:inset 0 0 0 1px var(--c-line, rgba(190,215,255,.16));font:inherit;font-size:16px;color:var(--c-ink, #EAF1FF)}.mfld:focus{box-shadow:inset 0 0 0 1.5px var(--c-acc, #9FCAFF)}
 @keyframes mshine{0%{background-position:130% 0}55%,100%{background-position:-130% 0}}
 @keyframes memb{0%{transform:translate(0,0) scale(1.3);opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
 @keyframes mdraw{to{stroke-dashoffset:0}}
@@ -117,7 +117,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
 .emog{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(8,1fr);gap:2px;padding:4px 8px 12px;scrollbar-width:none}
 .emog::-webkit-scrollbar{display:none}
 .emoc{height:40px;border-radius:10px;font-size:25px;line-height:1;display:flex;align-items:center;justify-content:center;background-color:transparent;background-size:30px 30px;background-position:center;background-repeat:no-repeat;transition:transform .12s,background-color .15s}
-.emoc:active{transform:scale(.85);background-color:var(--c-fill-3, rgba(127,140,170,.3))}
+.emoc:active{background-color:var(--c-fill-3, rgba(127,140,170,.3))}:where(html:not(.wos-press)) .emoc:active{transform:scale(.85)}
 .wemi{display:inline-block;width:1.34em;height:1.34em;vertical-align:-.3em;margin:0 1px}
 .emoe{grid-column:1/-1;padding:28px 10px;text-align:center;font-size:12.5px;opacity:.6}
 .stkp{margin-top:8px;height:300px;display:flex;flex-direction:column;border-radius:24px;overflow:hidden;-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5);animation:stkUp .38s cubic-bezier(.2,1,.3,1) both}
@@ -125,7 +125,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
 .stkph{display:flex;align-items:center;gap:6px;padding:10px 10px 6px;flex:none}
 .stks{flex:1;min-width:0;height:36px;display:flex;align-items:center;gap:6px;padding:0 12px;border-radius:18px;background:var(--c-fill-2, rgba(127,140,170,.16));cursor:text}
 .stks svg{flex:none;opacity:.6}
-.stks input{flex:1;min-width:0;height:36px;border:0;outline:0;background:transparent;font:inherit;font-size:14px;color:inherit;padding:0}
+.stks input{flex:1;min-width:0;height:36px;border:0;outline:0;background:transparent;font:inherit;font-size:16px;color:inherit;padding:0}.stks:focus-within,.stks.big:focus-within{box-shadow:inset 0 0 0 1.5px var(--c-acc, #9FCAFF)}
 .stks input::placeholder{color:inherit;opacity:.5}
 .stkx{width:32px;height:32px;flex:none;border-radius:16px;display:flex;align-items:center;justify-content:center;opacity:.75}
 .stkmg{height:36px;padding:0 14px;flex:none;border-radius:18px;font-size:12.5px;font-weight:800;background:var(--c-fill-2, rgba(127,140,170,.18))}
@@ -134,12 +134,12 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
 .stkt button[aria-selected="true"]{background:linear-gradient(135deg,var(--c-love, #FF9FBA),#9D8CFF);color:#fff;opacity:1;box-shadow:0 6px 14px -8px rgba(157,140,255,.9)}
 .stkg{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:66px;gap:6px;padding:2px 10px 14px;align-content:start}
 .stkc{position:relative;border-radius:14px;display:flex;align-items:center;justify-content:center;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:transform .18s,background .2s}
-.stkc:active{transform:scale(.9);background:var(--c-fill-2, rgba(127,140,170,.16))}
+.stkc:active{background:var(--c-fill-2, rgba(127,140,170,.16))}:where(html:not(.wos-press)) .stkc:active{transform:scale(.9)}
 .stkc i,.skmi i{display:block;width:56px;height:56px;background:url("assets/18fd66567104c2eb539e.webp") 0 0/1200% 1000% no-repeat;pointer-events:none}
 .stkc em{position:absolute;right:2px;bottom:2px;padding:0 3px;border-radius:5px;font-style:normal;font-size:8.5px;line-height:12px;font-weight:800;letter-spacing:.02em;opacity:.62;font-family:ui-monospace,Menlo,monospace;background:var(--c-fill-2, rgba(127,140,170,.2))}
 .stke{grid-column:1/-1;padding:28px 18px;text-align:center;font-size:13px;line-height:20px;opacity:.72}
 .stkm{display:block;padding:0;border-radius:12px;-webkit-touch-callout:none;transition:transform .2s cubic-bezier(.3,1.4,.5,1)}
-.stkm:active{transform:scale(.94)}
+:where(html:not(.wos-press)) .stkm:active{transform:scale(.94)}
 .stkm img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 6px 10px rgba(0,0,0,.18))}
 .skbk{position:absolute;inset:0;background:var(--c-scrim, rgba(3,6,16,.52));animation:skFade .3s both}
 .skbk.m{z-index:64}.skbk.d{z-index:66}.skbk.e{z-index:68}
@@ -153,7 +153,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
 .sksh .stkt{padding:10px 0 8px;margin:0 -16px;padding-left:16px;padding-right:16px}
 .skml{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-content:start;padding:2px 0 8px}
 .skmi{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 2px 7px;border-radius:16px;background:var(--c-fill, rgba(255,255,255,.05));box-shadow:inset 0 0 0 1px var(--c-line, rgba(190,215,255,.1));transition:transform .18s}
-.skmi:active{transform:scale(.95)}
+:where(html:not(.wos-press)) .skmi:active{transform:scale(.95)}
 .skmi i{width:54px;height:54px}
 .skmi b{font-family:ui-monospace,Menlo,monospace;font-size:10.5px;color:var(--c-acc, #9FCAFF);margin-top:3px}
 .skmi span{max-width:100%;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px;box-sizing:border-box}
@@ -190,7 +190,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
 .wlcs button[aria-selected="true"]{background:linear-gradient(135deg,rgba(255,159,186,.4),rgba(157,140,255,.4));color:#fff}
 .wlg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .wlt{aspect-ratio:108/234;border-radius:12px;background:#1a2040 url("assets/091567c1466a5ee1e974.jpg") 0 0/1000% 900% no-repeat;transition:box-shadow .25s,transform .2s}
-.wlt:active{transform:scale(.96)}
+:where(html:not(.wos-press)) .wlt:active{transform:scale(.96)}
 </style>
 </helmet>
 <div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; color: var(--c-ink, #EAF1FF); background: radial-gradient(80% 45% at 15% 0%, rgba(74,112,255,.3), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(64,196,255,.14), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(126,96,255,.22), transparent 70%), linear-gradient(180deg, #0A1330 0%, #070D1F 55%, #050916 100%)">
@@ -208,7 +208,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
       <h1 class="gt" style="margin: 16px 0 0; font-size: 32px; line-height: 38px; letter-spacing: .1em">消息</h1>
       <div style="font-size: 13.5px; color: var(--c-ink-3, #8C9BC2); margin-top: 4px">{{ib.sub}}</div>
       <div class="gls" style="margin-top: 18px; height: 60px; padding: 0 8px 0 10px; border-radius: 22px; display: flex; align-items: center; gap: 12px">
-        <span style="width: 40px; height: 40px; flex: none; border-radius: 14px; background: rgba(111,180,255,.16); color: var(--c-acc, #9FCAFF); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.5h14v13H5zM5 10.5h14M9 4v4M15 4v4M9.5 15l2 2 3.5-3.5"></path></svg></span>
+        <span class="mn-ck" style="width: 40px; height: 40px; flex: none; border-radius: 14px; background: rgba(111,180,255,.16); color: var(--c-acc, #9FCAFF); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.5h14v13H5zM5 10.5h14M9 4v4M15 4v4M9.5 15l2 2 3.5-3.5"></path></svg></span>
         <span style="flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ck.text}}</span>
         <button sc-camel-on-click="{{ck.run}}" class="{{ck.cls}}" style="height: 40px; padding: 0 18px; border-radius: 20px; font-size: 14px; font-weight: 800; opacity: {{ck.op}}">{{ck.btn}}</button>
       </div>
@@ -221,8 +221,8 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
             <span style="position: relative; width: 60px; height: 60px">
               <span style="position: absolute; inset: -3px; border-radius: 50%; border: {{c.ringB}}; box-sizing: border-box"></span>
               <span class="sf" style="position: absolute; inset: 2px; border-radius: 50%; background: radial-gradient(70% 70% at 35% 25%, rgba(255,255,255,.35), rgba(255,255,255,0) 60%), {{c.bg}}; color: {{c.ink}}; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; box-shadow: inset 0 -6px 12px rgba(0,0,0,.18)">{{c.mark}}</span>
-              <span style="position: absolute; right: -6px; top: -7px; font-size: 13px; color: {{c.decoC}}; text-shadow: 0 0 8px {{c.decoC}}">{{c.deco}}</span>
-              <span style="position: absolute; right: 0; bottom: 1px; width: 13px; height: 13px; border-radius: 7px; background: {{c.dot}}; box-shadow: 0 0 0 2.5px #0B1433"></span>
+              <span class="mn-deco" style="position: absolute; right: -6px; top: -7px; font-size: 13px; color: {{c.decoC}}; text-shadow: 0 0 8px {{c.decoC}}">{{c.deco}}</span>
+              <span class="mn-dot" style="position: absolute; right: 0; bottom: 1px; width: 13px; height: 13px; border-radius: 7px; background: {{c.dot}}; box-shadow: 0 0 0 2.5px #0B1433"></span>
             </span>
             <span style="white-space: nowrap">{{c.name}}</span>
             <sc-if value="{{c.hasChip}}" hint-placeholder-val="{{false}}"><span class="gbtn" style="margin-top: -2px; height: 22px; padding: 0 9px; border-radius: 11px; font-size: 11px; line-height: 22px; color: var(--c-ink-2, #AEBCDC)">{{c.chip}}</span></sc-if>
@@ -238,16 +238,16 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
               <span style="position: absolute; right: -5px; top: -6px; font-size: 12px; color: {{r.decoC}}">{{r.deco}}</span>
             </span>
             <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
-              <span style="display: flex; align-items: center; gap: 7px"><b style="min-width: 0; font-size: 16px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.name}}</b><sc-if value="{{r.lis}}" hint-placeholder-val="{{false}}"><span style="flex: none; height: 19px; padding: 0 7px; border-radius: 10px; background: linear-gradient(110deg, rgba(125,187,255,.25), rgba(255,159,207,.25)); font-size: 10.5px; font-weight: 800; line-height: 19px; color: #FFD6E6">一起聽中</span></sc-if><span style="flex: 1"></span><span style="flex: none; font-size: 12px; color: var(--c-ink-3, #7889B0); font-variant-numeric: tabular-nums">{{r.time}}</span></span>
-              <span style="display: flex; align-items: center; gap: 8px"><span style="flex: 1; min-width: 0; font-size: 13.5px; color: {{r.prevC}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.prev}}</span><span style="flex: none; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 11px; background: linear-gradient(135deg, var(--c-acc, #8FB8FF), #9D8CFF); color: var(--c-on-acc, #06102A); font-size: 12px; font-weight: 800; line-height: 22px; text-align: center; box-shadow: 0 4px 10px -2px rgba(111,140,255,.6); transform: {{r.bT}}; transition: transform .35s cubic-bezier(.3,1.8,.4,1)">{{r.n}}</span></span>
+              <span style="display: flex; align-items: center; gap: 7px"><b style="min-width: 0; font-size: 16px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.name}}</b><sc-if value="{{r.lis}}" hint-placeholder-val="{{false}}"><span class="mn-lis" style="flex: none; height: 19px; padding: 0 7px; border-radius: 10px; background: linear-gradient(110deg, rgba(125,187,255,.25), rgba(255,159,207,.25)); font-size: 10.5px; font-weight: 800; line-height: 19px; color: #FFD6E6">一起聽中</span></sc-if><span style="flex: 1"></span><span style="flex: none; font-size: 12px; color: var(--c-ink-3, #7889B0); font-variant-numeric: tabular-nums">{{r.time}}</span></span>
+              <span style="display: flex; align-items: center; gap: 8px"><span class="mn-prev" style="flex: 1; min-width: 0; font-size: 13.5px; color: {{r.prevC}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.prev}}</span><span class="mn-badge wk-num" style="flex: none; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 11px; background: linear-gradient(135deg, var(--c-acc, #8FB8FF), #9D8CFF); color: var(--c-on-acc, #06102A); font-size: 12px; font-weight: 800; line-height: 22px; text-align: center; box-shadow: 0 4px 10px -2px rgba(111,140,255,.6); transform: {{r.bT}}; transition: transform .35s cubic-bezier(.3,1.8,.4,1)">{{r.n}}</span></span>
             </span>
           </button>
         </sc-for>
       </div>
     </div>
     <button aria-label="新增" sc-camel-on-click="{{openNew}}" class="pbtn" style="position: absolute; right: 22px; bottom: 112px; width: 60px; height: 60px; border-radius: 22px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="26" height="26" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
-    <nav class="gls wos-chatnav" style="position: absolute; left: 16px; right: 16px; bottom: 20px; height: 70px; padding: 6px; box-sizing: border-box; border-radius: 30px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px">
-      <button data-wos-tab="inbox" aria-label="消息" style="position: relative; border-radius: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11.5px; font-weight: 800"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 12a8 8 0 1 1 14 5.3L19 21l-4.2-1A8 8 0 0 1 4 12z"></path></svg>消息<span style="position: absolute; top: 2px; left: 50%; margin-left: 6px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: linear-gradient(135deg, var(--c-acc, #8FB8FF), #9D8CFF); color: var(--c-on-acc, #06102A); font-size: 10.5px; font-weight: 900; line-height: 18px; text-align: center; transform: {{ib.badgeT}}; transition: transform .35s cubic-bezier(.3,1.8,.4,1)">{{ib.total}}</span></button>
+    <nav class="gls wos-chatnav wk-cap-soft" data-wk-capsule="chatnav" style="position: absolute; left: 16px; right: 16px; bottom: 20px; height: 70px; padding: 6px; box-sizing: border-box; border-radius: 30px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px">
+      <button data-wos-tab="inbox" aria-label="消息" style="position: relative; border-radius: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11.5px; font-weight: 800"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 12a8 8 0 1 1 14 5.3L19 21l-4.2-1A8 8 0 0 1 4 12z"></path></svg>消息<span class="mn-badge mn-nbadge wk-num" style="position: absolute; top: 2px; left: 50%; margin-left: 6px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: linear-gradient(135deg, var(--c-acc, #8FB8FF), #9D8CFF); color: var(--c-on-acc, #06102A); font-size: 10.5px; font-weight: 900; line-height: 18px; text-align: center; transform: {{ib.badgeT}}; transition: transform .35s cubic-bezier(.3,1.8,.4,1)">{{ib.total}}</span></button>
       <button data-wos-tab="discover" aria-label="發現" style="position: relative; border-radius: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11.5px; font-weight: 700"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"></circle><path d="M15.5 8.5l-2 5-5 2 2-5z"></path></svg>發現</button>
       <button data-wos-tab="me" aria-label="我" style="position: relative; border-radius: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11.5px; font-weight: 700"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20.5a7.5 7.5 0 0 1 15 0"></path></svg>我</button>
     </nav>
@@ -2251,7 +2251,7 @@ class Component extends DCLogic {
       stkp: this.stkPanelVals(), stkd: this.stkDetVals(), stkm: this.stkMgrVals(), stke: this.stkEdVals(), stkToggle: this.stkToggle,
       wp: this.wallVals(who), dz: this.dzVals(who), lk: this.lkVals({ bg: ch.av[np.av % 4], ink: ch.ink, mark: ch.mark }), cpv: this.ctPv({ bg: ch.av[np.av % 4], ink: ch.ink, mark: ch.mark }), lkOpen: () => this.lkOpen(),
       stars: this.STARS,
-      ib: { t: s.view === 'chat' ? 'translateX(-28%)' : 'none', dim: s.view === 'chat' ? 1 : 0, sub: totalUnread ? '有人在想你 · ' + totalUnread + ' 則未讀' : '有人在想你', total: totalUnread, badgeT: totalUnread ? 'scale(1)' : 'scale(0)' },
+      ib: { t: s.view === 'chat' ? 'translateX(-28%)' : 'none', dim: s.view === 'chat' ? 1 : 0, sub: totalUnread ? '有人在想你，' + totalUnread + ' 則未讀' : '有人在想你', total: totalUnread, badgeT: totalUnread ? 'scale(1)' : 'scale(0)' },
       ck: { text: s.checked ? '已簽到 · 連續 ' + s.streak + ' 天 · 明天再來' : '今日簽到　第 ' + s.streak + ' 天　+20', btn: s.checked ? '已領取' : '領取', cls: s.checked ? 'gbtn' : 'pbtn', op: s.checked ? 0.7 : 1,
         run: () => { if (s.checked) return; this.setState({ checked: true }); this.flash('簽到成功 · 虹幣 +20'); } },
       searchTap: () => this.flash('搜尋聊天紀錄即將開放'), newChar: () => this.flash('新角色即將開放，敬請期待'),

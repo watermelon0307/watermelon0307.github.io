@@ -8,7 +8,7 @@ html.wk #croot .rb { width: 36px; height: 36px; border-radius: 18px; }
 /* 頂部的圓鈕與虹幣膠囊：白玻璃＋細邊 */
 html.wk #croot .gls:not(nav):not([role]) { background: var(--wk-surface); color: var(--wk-ink); box-shadow: var(--wk-edge), 0 4px 14px -8px var(--wk-scrim); -webkit-backdrop-filter: none; backdrop-filter: none; }
 html.wk #croot a.gls[href="Wallet.dc.html"] { font-weight: 600 !important; }
-html.wk #croot .ph { background: linear-gradient(var(--wk-bg1), var(--wk-bg1) 70%, transparent); }
+html.wk #croot .ph { background: linear-gradient(var(--wk-bg1), var(--wk-bg1) 70%, transparent); -webkit-backdrop-filter: none; backdrop-filter: none; }   /* 黏在捲動區裡的頂列：不模糊（原本 blur(10px)） */
 /* 效能：每件衣服上的愛心鈕原本各自一層 backdrop-filter，捲動時很卡 → 拿掉，用半透明表面 */
 html.wk #croot .heart { background: var(--wk-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* 大標題、區段標題（英文小字已從模板拿掉，「英文 // 中文」只留中文） */
@@ -28,10 +28,10 @@ html.wk #croot > nav.gls {
   background: var(--wk-glass); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur);
   box-shadow: var(--wk-edge), var(--wk-float-shadow);
 }
-html.wk #croot > nav.gls > button { position: relative; height: 48px !important; border-radius: 14px !important; color: var(--wk-ink-3) !important; }
-html.wk #croot > nav.gls > button[aria-pressed="true"] { color: var(--wk-acc) !important; background: transparent !important; box-shadow: none; }
+html.wk #croot > nav.gls > button { position: relative; height: 48px !important; border-radius: 14px !important; color: var(--wk-ink-2) !important; }
+html.wk #croot > nav.gls > button[aria-pressed="true"] { color: var(--wk-sel-ink) !important; background: transparent !important; box-shadow: none; }
 /* 抽屜、確認框、提示 */
-html.wk #croot > div[role="dialog"] { background: var(--wk-glass) !important; box-shadow: inset 0 1px 0 var(--wk-line), var(--wk-float-shadow); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); }
+html.wk #croot > div[role="dialog"] { background: var(--wk-surface-solid) !important; box-shadow: inset 0 1px 0 var(--wk-line), var(--wk-float-shadow) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }   /* 抽屜是 390×560 的大面積：用實色，不模糊（原本 style 上的 blur(24px) saturate(1.5) 沒被蓋到） */
 html.wk #croot > div[role="dialog"] b[style*="Noto Serif"] { font-family: var(--wk-serif) !important; font-weight: 600; }
 html.wk #croot > div[aria-hidden="true"][style*="z-index: 60"] { background: var(--wk-scrim) !important; }
 
@@ -52,3 +52,39 @@ html.wk #croot .rng::-webkit-slider-thumb { background: var(--wk-cap); box-shado
 html.wk #croot .rng::-moz-range-thumb { background: var(--wk-cap); box-shadow: var(--wk-puff); }
 /* 主要按鈕：果凍質感 */
 html.wk #croot .pbtn:not(.rb) { box-shadow: var(--wk-btn-shadow); }
+
+/* ── v2.2 逐頁細修（2026-12）：手感與可讀性；人物、衣服圖、試穿間、拼貼畫布不動 ── */
+/* 觸控範圍 ≥ 44（外觀不變）：36 的圓鈕、38 高的兩顆按鈕、34 的愛心、32 高的分類膠囊、26 高的排序。量過彼此不重疊。
+   分類那一排是橫向捲動列：延伸不能超出它的內距（否則列內會多出上下捲動），所以內距加 4、外距減 4，位置不變。 */
+html.wk #croot :is(.rb, .gbtn, .pbtn, .hscroll > .chip, [data-wk-capsule="cl-sort"] > button) { position: relative; }
+html.wk #croot .rb::after { content: ""; position: absolute; inset: -4px; }
+html.wk #croot :is(.gbtn, .pbtn):not(.rb)::after { content: ""; position: absolute; inset: -3px 0; }
+html.wk #croot .heart::after { content: ""; position: absolute; inset: -5px; }
+html.wk #croot .hscroll[data-wk-capsule] { padding-block: 6px; margin-bottom: -4px; }
+html.wk #croot .hscroll[data-wk-capsule][style*="margin-top: 10px"] { margin-top: 6px !important; }
+html.wk #croot .hscroll[data-wk-capsule][style*="margin-top: 12px"] { margin-top: 8px !important; }
+html.wk #croot .hscroll[data-wk-capsule][style*="margin-top: 16px"] { margin-top: 12px !important; }
+html.wk #croot .hscroll[data-wk-capsule] > .chip::after { content: ""; position: absolute; inset: -6px 0; }
+html.wk #croot [data-wk-capsule="cl-sort"] > button::after { content: ""; position: absolute; inset: -9px 0; }
+html.wk #croot button[role="switch"]::after { content: ""; position: absolute; inset: -8px 0; }
+/* 介面文字不小於 11px；輸入框 16px（iPhone 才不會自動放大），並補回鍵盤焦點的外框（style 上寫了 outline: 0） */
+html.wk #croot .tag, html.wk #croot :is([style*="font-size: 10.5px"], [style*="font-size: 10px"], [style*="font-size: 9.5px"]) { font-size: 11px !important; }
+html.wk #croot :is(input:not([type]), input[type="text"], input[type="search"], textarea) { font-size: 16px !important; }
+html.wk #croot :is(input:not([type]), input[type="text"], input[type="search"], textarea):focus-visible { outline: 2px solid var(--wk-acc) !important; outline-offset: 1px; }
+/* 提示條：原本是深藍玻璃＋跟著頁面的墨色字（淺色下看不清）→ 實色表面、墨色字，不模糊 */
+html.wk #croot > [role="status"].gls { background: var(--wk-surface-solid); color: var(--wk-ink); box-shadow: var(--wk-edge), var(--wk-float-shadow); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.wk #croot > [role="status"].gls .chip { color: var(--wk-sel-ink) !important; }
+/* 效能：收起來的分頁裡，人物的呼吸動畫不用跑 */
+html.wk #croot .tabp[style*="visibility: hidden"] .breathe { animation: none; }
+html.wk #croot .pgl[style*="visibility: hidden"] .breathe { animation: none; }
+/* 其餘各頁的單選膠囊（搭配的場合／風格…）：在橫向捲動列裡，高度補到 36，上下延伸到列的內距為止 */
+html.wk #croot .hscroll:not([data-wk-capsule]) > button.chip { height: 36px; border-radius: 18px; }
+html.wk #croot .hscroll:not([data-wk-capsule]) > button.chip::after { content: ""; position: absolute; inset: -2px 0; }
+/* 整頁的子頁（單品、匯入、試穿間…）：原本還是深藍底，字卻已經跟著系統配色變成墨色，淺色下看不見 → 底色走變數 */
+html.wk #croot .pgl { background: var(--wk-bg1); background-image: var(--wk-bg); box-shadow: -24px 0 40px -18px var(--wk-scrim); }
+/* 淺色色調（霧、粉、薄荷…）：模板裡寫給深色底的淡色小字（淡紫、淡橘、淡綠、淡粉、淡藍）在白卡上看不見 → 換成同一個意思的功能色／小字主色。
+   夜色維持原樣；疊在深色小標籤上的（配色相合度）不動。衣服、人物、色票是內容，不碰。 */
+html.wk:not(.wk-night) #croot :is([style*="color: rgb(217, 204, 255)"], [style*="color: rgb(159, 202, 255)"], [style*="color: rgb(207, 228, 255)"]):not([style*="rgba(10, 18, 44"]) { color: var(--wk-sel-ink) !important; }
+html.wk:not(.wk-night) #croot :is([style*="color: rgb(255, 201, 138)"], [style*="color: rgb(255, 227, 138)"], [style*="color: rgb(255, 217, 168)"]):not([style*="rgba(10, 18, 44"]) { color: var(--wk-warn) !important; }
+html.wk:not(.wk-night) #croot [style*="color: rgb(127, 227, 189)"]:not([style*="rgba(10, 18, 44"]) { color: var(--wk-ok) !important; }
+html.wk:not(.wk-night) #croot :is([style*="color: rgb(255, 159, 175)"], [style*="color: rgb(255, 143, 163)"]) { color: var(--wk-bad) !important; }
