@@ -623,6 +623,16 @@
       else if (k < 0.34 * DET && (st === ST.office || st === ST.curtain || st === ST.shop) && w > 14 && d > 14) { bw = Math.min(9, w * 0.4); bd = Math.min(6, d * 0.3); bx = x0 + (w - bw) / 2; bz = z0 + (d - bd) / 2; pbox(bx, bz, bx + bw, bz + bd, y, y + 0.55, { c: C.glass, noMap: true, cr: shade(C.glass, 1.04) }); }   // 天窗
       else if (k > 0.92 && w > 12 && d > 10) { bx = x0 + 2 + dr() * (w - 9); bz = z0 + 2 + dr() * (d - 6.5); pbox(bx, bz, bx + 6, bz + 3.6, y + 0.35, y + 0.5, { c: [92, 104, 122], noMap: true }); }   // 太陽能板
       if (fl > 16 && dr() < 0.5) { bx = x0 + w / 2; bz = z0 + d / 2; W(bx, bz, _w); pole(_w[0], _w[1], y, y + 7 + dr() * 6, 0.16, [150, 156, 160]); }   // 高樓的天線
+      var kg = dr();
+      if (kg < 0.11 * DET && fl >= 4 && fl < 16 && w > 13 && d > 13) {   // 屋頂花園：一塊草皮、幾叢灌木、一張棚架
+        var gx0 = x0 + 2.2, gz0 = z0 + 2.2, gx1 = Math.min(x1 - 2.2, gx0 + 9.5), gz1 = Math.min(z1 - 2.2, gz0 + 7.5);
+        pbox(gx0, gz0, gx1, gz1, y, y + 0.28, { c: [128, 164, 122], noMap: true, cr: [126, 164, 120] });
+        for (n = 0; n < 3; n++) plathe(gx0 + 1.3 + dr() * Math.max(0.1, gx1 - gx0 - 2.6), gz0 + 1.2 + dr() * Math.max(0.1, gz1 - gz0 - 2.4), [[0.05, y + 0.28], [0.95, y + 0.8], [0.85, y + 1.5], [0.05, y + 2.1]], 6, { c: [108, 148, 106] });   // 灌木用一般材質（葉子材質會被當成樹冠去量穿牆）
+        pbox(gx1 - 3.2, gz0 + 0.4, gx1 - 0.4, gz0 + 2.6, y + 2.3, y + 2.45, { c: [150, 118, 88], noMap: true });
+      } else if (kg > 0.88 && fl > 24 && w > 20 && d > 20) {             // 停機坪：一個圓台，上面一個白色的 H
+        bx = x0 + w / 2 + 3; bz = z0 + d / 2 + 3; plathe(bx, bz, [[6.2, y + 0.2], [6.2, y + 0.5], [0.05, y + 0.5]], 16, { c: [92, 98, 104] });
+        pbox(bx - 1.7, bz - 2.1, bx - 1.1, bz + 2.1, y + 0.5, y + 0.56, { c: [236, 236, 230], noMap: true }); pbox(bx + 1.1, bz - 2.1, bx + 1.7, bz + 2.1, y + 0.5, y + 0.56, { c: [236, 236, 230], noMap: true }); pbox(bx - 1.1, bz - 0.3, bx + 1.1, bz + 0.3, y + 0.5, y + 0.56, { c: [236, 236, 230], noMap: true });
+      }
     }
     /* 一棟一般樓房（平面矩形）：o.st 窗型、o.fl 樓層數、o.shop 一樓是店面 */
     function building(a, o, r) {
@@ -631,6 +641,11 @@
       var c = o.c || shade(pick(r, WALLS), 0.975 + r() * 0.05);
       pbox(a.x0, a.z0, a.x1, a.z1, 0.15, 0.15 + H, { st: st, cl: cl, c: c, par: o.roof ? 0 : 1, roof: o.roof, rc: o.rc, rise: o.rise, seed: Math.floor(r() * 256), cr: shade(C.roofFlat, 0.96 + r() * 0.06) });
       if (!o.roof) { roofStuff(a.x0, a.z0, a.x1, a.z1, 0.15 + H, r); roofDeco(a.x0, a.z0, a.x1, a.z1, 0.15 + H, st, o.fl); }
+      if (o.face && st === ST.shop && DET > 0.5) {   // 臨街店面的遮陽棚：一間一間凸出來的小棚子，顏色各家不同（用自己的亂數，不動到房子原本的排法）
+        var ar = rng(hash3(Math.round(a.x0 * 3), Math.round(a.z0 * 3), 733)), hor = o.face === 'N' || o.face === 'S', AL = hor ? a.x1 - a.x0 : a.z1 - a.z0, an = Math.max(1, Math.round(AL / 4.4)), ak, AWN = [[176, 72, 62], [70, 112, 92], [62, 88, 128], [206, 170, 90], [230, 226, 216], [150, 96, 70]], ac0 = AWN[Math.floor(ar() * AWN.length)];
+        for (ak = 0; ak < an; ak++) { if (ar() < 0.38) continue; var u0 = ak / an * AL + 0.35, u1 = (ak + 1) / an * AL - 0.35, acc = ar() < 0.6 ? ac0 : AWN[Math.floor(ar() * AWN.length)], ao = { c: acc, noMap: true };
+          if (o.face === 'N') pbox(a.x0 + u0, a.z0 - 1.1, a.x0 + u1, a.z0, 2.92, 3.16, ao); else if (o.face === 'S') pbox(a.x0 + u0, a.z1, a.x0 + u1, a.z1 + 1.1, 2.92, 3.16, ao); else if (o.face === 'W') pbox(a.x0 - 1.1, a.z0 + u0, a.x0, a.z0 + u1, 2.92, 3.16, ao); else pbox(a.x1, a.z0 + u0, a.x1 + 1.1, a.z0 + u1, 2.92, 3.16, ao); }
+      }
       return H;
     }
     function splitRuns(a0, a1, lo, hi, r) { var out = [], p = a0; while (a1 - p > hi) { var l = lo + r() * (hi - lo); if (a1 - p - l < lo * 0.7) break; out.push([p, p + l]); p += l; } out.push([p, a1]); return out; }
@@ -647,7 +662,7 @@
         runs.forEach(function (rn, k) {
           if (k === gap && runs.length > 2) return;
           var a = g[5] ? { x0: rn[0], x1: rn[1], z0: g[2], z1: g[4] } : { x0: g[1], x1: g[3], z0: rn[0], z1: rn[1] }, fl = Math.max(3, f + ri(r, -1, 1));
-          carve(a, res).forEach(function (pc) { building(pc, { fl: fl, st: office ? ST.office : ST.res, shop: sides[g[0]] }, r); });
+          carve(a, res).forEach(function (pc) { building(pc, { fl: fl, st: office ? ST.office : ST.res, shop: sides[g[0]], face: g[0] }, r); });
         });
       });
       var cy = inset(B, wd + 3);
@@ -2494,6 +2509,18 @@
         carve(a, res).forEach(function (pc) { if (pc.x1 - pc.x0 < 4 || pc.z1 - pc.z0 < 4) return; house(pc, ri(r, 1, 2), null, false); });
       }
     };
+    /* 城中村的握手樓（深圳）：六到九層的窄樓一棟緊挨一棟，中間只留一兩公尺的巷子；底層多半是店，樓頂常加蓋一間鐵皮屋 */
+    G.handshake = function (B, d, r, res, sides) {
+      var HSC = [[226, 214, 196], [214, 222, 226], [232, 224, 206], [206, 214, 200], [236, 220, 214], [222, 226, 214]], sx = 11.6, sz = 13.4, x, z;
+      for (x = B.x0; x + 8 < B.x1; x += sx) for (z = B.z0; z + 9 < B.z1; z += sz) {
+        var a = { x0: x, x1: Math.min(B.x1, x + sx - 1.6 - r() * 0.8), z0: z, z1: Math.min(B.z1, z + sz - 1.6 - r() * 0.8) }, edge = x === B.x0 || z === B.z0 || x + sx * 2 > B.x1 + 8 || z + sz * 2 > B.z1 + 9;
+        carve(a, res).forEach(function (pc) {
+          if (pc.x1 - pc.x0 < 5 || pc.z1 - pc.z0 < 5) return;
+          var H = building(pc, { fl: ri(r, d.floors[0], d.floors[1]), st: ST.res, shop: edge || r() < 0.5, c: shade(pick(r, HSC), 0.96 + r() * 0.06) }, r);
+          if (r() < 0.3 && DET > 0) { var t = inset(pc, 1.2); pbox(t.x0, t.z0, t.x1, t.z1, 0.15 + H, 0.15 + H + 2.8, { st: ST.res, cl: CL.res, c: [206, 208, 204], seed: Math.floor(r() * 256), noMap: true, cr: [120, 140, 170] }); }
+        });
+      }
+    };
     /* 紅瓦老城（青島）：兩到四層的小樓，米黃／白牆、紅色的坡屋頂，樓與樓之間是院子和樹；臨商店街的一面底層是店面 */
     G.redroof = function (B, d, r, res, sides) {
       var WW = [[236, 222, 186], [228, 210, 170], [240, 234, 220], [222, 196, 150], [232, 226, 206]], RC = [[178, 88, 66], [190, 100, 72], [164, 80, 62], [184, 94, 78]], sx = 18.5, sz = 16.5, x, z;
@@ -2714,7 +2741,7 @@
       if (e.type !== 'ped' && DET > 0) [-1, 1].forEach(function (sd, si) {
         strip(sd * (hw + 0.11), 0.11, ta - 0.6, len - tb + 0.6, ST.plain, [198, 196, 190], 0.157);                                   // 路緣石
         if (e.type !== 'lane' && e.so[si] >= SIDE) strip(sd * (hw + 1.32), 0.15, ta + 1.5, len - tb - 1.5, ST.plain, [204, 176, 98], 0.158);   // 盲道（黃色導盲磚）
-        if (e.type === 'ave') { strip(sd * (hw - 1.25), 1.0, ta + 4.6, len - tb - 4.6, ST.road, [136, 106, 98], 0.026); strip(sd * (hw - 2.36), 0.07, ta + 4.6, len - tb - 4.6, ST.plain, mk, 0.031); }   // 靠邊的自行車道（暗紅色）和白線
+        if (e.type === 'ave') { strip(sd * (hw - 1.25), 1.0, ta + 4.6, len - tb - 4.6, ST.road, [178, 132, 120], 0.026); strip(sd * (hw - 2.36), 0.07, ta + 4.6, len - tb - 4.6, ST.plain, mk, 0.031); }   // 靠邊的自行車道（暗紅色）和白線
         else if (e.type === 'st') strip(sd * (hw - 0.55), 0.06, ta + 4.6, len - tb - 4.6, ST.plain, mk, 0.03);                         // 路邊線
       });
       if ((e.type === 'ave' || e.type === 'st') && DET > 0) { if (A.e.length > 2) M.qo([A.x + dx * (ta + 4.0) - nx * (hw - 1), 0.031, A.z + dz * (ta + 4.0) - nz * (hw - 1)], [A.x + dx * (ta + 4.0) + nx * (hw - 1), 0.031, A.z + dz * (ta + 4.0) + nz * (hw - 1)], [A.x + dx * (ta + 4.4) + nx * (hw - 1), 0.031, A.z + dz * (ta + 4.4) + nz * (hw - 1)], [A.x + dx * (ta + 4.4) - nx * (hw - 1), 0.031, A.z + dz * (ta + 4.4) - nz * (hw - 1)], mk, 0, 0, 1, 1, M0, 0, 1, 0);
@@ -2795,6 +2822,24 @@
           sd = (Math.round(s / 13) & 1) ? 1 : -1; var fx = A.x + dx * s + nx * hw * 0.12 * sd, fz = A.z + dz * s + nz * hw * 0.12 * sd;
           if (!claim(fx, fz, dx, dz, 1.3, 0.45, 0.1, 'planter')) continue;
           wbox(fx, fz, dx, dz, 1.3, 0.45, 0.04, 0.62, 0, [206, 202, 194], M0, [150, 172, 146], m4(ST.grass, 0, 0, 0), 99, 99);
+        }
+        /* 路緣那一排的小東西：垃圾桶、消防栓、配電箱、郵筒（跟樹和路燈一樣先佔位，不會疊在一起）；大道中央一條綠籬，隔一段一箱花 */
+        if (DET > 0 && (e.type === 'ave' || e.type === 'st') && !e.bridge) {
+          var rp = rng(hash3(Math.round(A.px) + 3, Math.round(A.pz) - 5, e.b + 91)), ps;
+          for (ps = ta + 9 + rp() * 8; ps < len - tb - 8; ps += 15 + rp() * 16) {
+            var sdp = rp() < 0.5 ? 1 : -1, kp = rp(); if (e.so[sdp > 0 ? 1 : 0] < SIDE) continue;
+            var px0 = A.x + dx * ps + nx * (hw + 0.55) * sdp, pz0 = A.z + dz * ps + nz * (hw + 0.55) * sdp;
+            if (kp < 0.42) { if (claim(px0, pz0, dx, dz, 0.3, 0.3, 0.15, 'bin')) wbox(px0, pz0, dx, dz, 0.24, 0.24, 0.15, 1.0, 0, kp < 0.2 ? [92, 124, 104] : [120, 124, 128], M0, [70, 74, 78], M0, 99, 99); }
+            else if (kp < 0.62) { if (claim(px0, pz0, dx, dz, 0.25, 0.25, 0.15, 'hydrant')) { wbox(px0, pz0, dx, dz, 0.13, 0.13, 0.15, 0.78, 0, [196, 70, 58], M0, [196, 70, 58], M0, 99, 99); wbox(px0, pz0, dx, dz, 0.23, 0.08, 0.5, 0.64, 0, [196, 70, 58], M0, [196, 70, 58], M0, 99, 99); } }
+            else if (kp < 0.86) { if (claim(px0, pz0, dx, dz, 0.6, 0.3, 0.15, 'cabinet')) wbox(px0, pz0, dx, dz, 0.5, 0.22, 0.15, 1.45, 0, [146, 158, 150], M0, [120, 130, 124], M0, 99, 99); }
+            else if (claim(px0, pz0, dx, dz, 0.35, 0.3, 0.15, 'mailbox')) wbox(px0, pz0, dx, dz, 0.26, 0.2, 0.15, 1.25, 0, [70, 122, 92], M0, [60, 104, 80], M0, 99, 99);
+          }
+          if (e.type === 'ave' && len - ta - tb > 44) {
+            var m0 = ta + 9, m1 = len - tb - 9, fs2, FLW = [[214, 112, 120], [230, 190, 96], [206, 140, 180]];
+            var qa = [A.x + dx * (m0 - 0.4), A.z + dz * (m0 - 0.4)], qb = [A.x + dx * (m1 + 0.4), A.z + dz * (m1 + 0.4)]; M.qo([qa[0] - nx * 0.5, 0.05, qa[1] - nz * 0.5], [qa[0] + nx * 0.5, 0.05, qa[1] + nz * 0.5], [qb[0] + nx * 0.5, 0.05, qb[1] + nz * 0.5], [qb[0] - nx * 0.5, 0.05, qb[1] - nz * 0.5], [180, 178, 172], 0, 0, 1, 1, M0, 0, 1, 0);   // 綠籬底下的緣石
+            beam(A.x + dx * m0, 0.38, A.z + dz * m0, A.x + dx * m1, 0.38, A.z + dz * m1, 0.64, [112, 150, 110], m4(ST.leaf, 0, 0, 14));
+            if (DET > 0.5) for (fs2 = m0 + 5; fs2 < m1 - 3; fs2 += 11) wbox(A.x + dx * fs2, A.z + dz * fs2, dx, dz, 1.3, 0.36, 0.66, 0.84, 0, FLW[Math.round(fs2 / 11) % 3], m4(ST.leaf, 0, 0, 30), FLW[Math.round(fs2 / 11) % 3], m4(ST.leaf, 0, 0, 30), 99, 99);
+          }
         }
       });
       nodes.forEach(function (n) {   // 紅綠燈：有三條以上車道交會的路口，對角兩支

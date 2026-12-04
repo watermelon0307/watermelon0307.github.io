@@ -609,7 +609,7 @@
       huaqiang: { name: '華強北', typo: [['perim', 0.4], ['mid', 0.3], ['tower', 0.3]], floors: [6, 10], tower: [18, 30] },
       luohu: { name: '羅湖', typo: [['tower', 0.4], ['perim', 0.3], ['mid', 0.3]], floors: [6, 10], tower: [22, 40] },
       dongmen: { name: '東門', typo: [['qilou', 0.6], ['rows', 0.4]], floors: [3, 5], tower: [10, 14] },
-      village: { name: '城中村', typo: [['rows', 0.5], ['slabs', 0.5]], floors: [6, 9], tower: [14, 20] }
+      village: { name: '城中村', typo: [['handshake', 0.7], ['rows', 0.15], ['slabs', 0.15]], floors: [6, 9], tower: [14, 20] }
     },
     district: function (x, z) {
       if (z < -740) return x < -660 ? 'techN' : 'village';

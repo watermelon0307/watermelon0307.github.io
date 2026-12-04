@@ -369,7 +369,7 @@ vec3 wEmis = vec3(0.0);
       float gb = texture2D(uHeight, (vWPos.xz + vd * 40.0) / uHSize + 0.5).b;
       vec2 sq = vec2(dot(vWPos.xz, vec2(-vd.y, vd.x)) * 0.85, dot(vWPos.xz, vd) * 0.10);                // 倒影的紋路：橫向細、順著視線拉長的雜訊（不是規則的條紋）
       float stk = 0.40 + 0.60 * smoothstep(0.25, 0.8, wNoise(sq + vec2(uTimeW * 0.25, uTimeW * 0.6)) * 0.6 + wNoise(sq * vec2(2.3, 1.7) - vec2(0.0, uTimeW * 0.9)) * 0.4);
-      wEmis += uLampCol * uNight * (min(lr, 1.3) * 0.5 + smoothstep(0.05, 0.5, gb) * 0.2) * stk;
+      wEmis += uLampCol * uNight * (min(lr, 0.75) * 0.40 + smoothstep(0.05, 0.5, gb) * 0.12) * stk;
     }
   }
   if (abs(upf) < 0.5 && st < 6.5) diffuseColor.rgb *= mix(0.88, 1.0, smoothstep(0.0, 7.0, vWPos.y));   // 牆腳比較暗，樓才像站在地上
@@ -384,7 +384,9 @@ vec3 wEmis = vec3(0.0);
     wEmis += mix(vec3(1.0), rb, 0.82) * uNight * uGlow * 1.15;
   }
   bool roadish = (st > 7.5 && st < 10.5) || (st > 14.5 && st < 15.5);
-  if (roadish) { diffuseColor.rgb *= 1.0 - 0.34 * uWet; wEmis += uSkyCol * uWet * 0.09 + uLampCol * uWet * uNight * 0.07; }
+  bool paved = st > 9.5 && st < 10.5;
+  float puddle = (roadish || paved) && upf > 0.5 ? uWet * smoothstep(0.46, 0.66, wNoise(vWPos.xz * 0.33) * 0.7 + wNoise(vWPos.xz * 1.1) * 0.3) : 0.0;   // 積水：下過雨之後地上一灘一灘的
+  if (roadish || paved) { diffuseColor.rgb *= 1.0 - (roadish ? 0.34 : 0.24) * uWet; diffuseColor.rgb = mix(diffuseColor.rgb, uSkyCol * 0.62, puddle * 0.55 * (1.0 - uNight)); wEmis += uSkyCol * uWet * 0.09 + uLampCol * uWet * uNight * 0.07; }
   float sn = uSnow * smoothstep(0.45, 0.85, upf) * (roadish ? 0.5 : 1.0) * (0.78 + 0.22 * wHash(floor(vWPos.xz * 0.45)));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.89, 0.93), clamp(sn, 0.0, 1.0));
   vec2 huv = (vWPos.xz + vWN.xz * 9.0) / uHSize + 0.5;
@@ -399,11 +401,11 @@ vec3 wEmis = vec3(0.0);
   if (uNight > 0.01 && vWPos.y < 12.0 && !(st > 13.5 && st < 14.5)) {   // 街燈、招牌、燈籠照出來的一圈一圈的光：地面最亮，牆腳往上淡掉；下過雨的路面還會映出帶顏色的光
     float la = texture2D(uHeight, vWPos.xz / uHSize + 0.5).a * inb, lk = (upf > 0.5 ? 1.15 : 0.7) * (1.0 - smoothstep(1.5, 11.0, vWPos.y));
     wEmis += uLampCol * diffuseColor.rgb * uNight * la * lk;
-    if (roadish) wEmis += mix(uLampCol, wAccent(wHash(floor(vWPos.xz / 26.0))), 0.45) * uWet * uNight * la * 0.9 * (0.5 + 0.5 * wNoise(vWPos.xz * vec2(0.9, 0.25)));
+    if (roadish || paved) wEmis += mix(uLampCol, wAccent(wHash(floor(vWPos.xz / 26.0))), 0.5) * uNight * la * (uWet * 0.7 + puddle * 1.6) * (0.5 + 0.5 * wNoise(vWPos.xz * vec2(0.9, 0.25)));
   }
   if (uCloudSh > 0.01) {   // 雲的影子：兩層很大的雜訊慢慢飄過整座城，晴時多雲的天一塊亮一塊暗
     float cs = wNoise(vWPos.xz * 0.0035 + vec2(uTimeW * 0.010, uTimeW * 0.004)) * 0.65 + wNoise(vWPos.xz * 0.011 - vec2(uTimeW * 0.016, 0.0)) * 0.35;
-    diffuseColor.rgb *= 1.0 - uCloudSh * 0.36 * smoothstep(0.42, 0.68, cs);
+    float csh = uCloudSh * smoothstep(0.40, 0.58, cs); diffuseColor.rgb *= mix(vec3(1.0), vec3(0.50, 0.55, 0.64), csh);   // 雲影底下偏暗偏冷
   }
   if (uFwCol.r + uFwCol.g + uFwCol.b > 0.003) {   // 煙火炸開的那一下：朝著煙火的面被照亮，越遠越淡；湖面多一層碎碎的反光
     vec3 fd = uFwPos - vWPos; float fl = length(fd), ff = max(0.0, 1.0 - fl / 420.0), fn2 = clamp(dot(normalize(vWN), fd / max(fl, 1.0)) * 0.62 + 0.38, 0.0, 1.0);
@@ -463,7 +465,7 @@ function mount(el, city, opts) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_HEAD + '#include <common>').replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = pow(vColor.rgb, vec3(2.2));').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_BODY);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', FRAG_HEAD + '#include <common>').replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOR).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += wEmis;');
   };
-  cmat.customProgramCacheKey = () => 'wander-city-11';
+  cmat.customProgramCacheKey = () => 'wander-city-12';
   const cityMesh = new T.Mesh(geo, cmat); cityMesh.castShadow = true; cityMesh.receiveShadow = true; cityMesh.frustumCulled = false; cityMesh.matrixAutoUpdate = false; scene.add(cityMesh);
 
   // ---------- 光 ----------
