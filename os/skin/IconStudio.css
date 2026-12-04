@@ -78,3 +78,10 @@ html.wk #isroot textarea.json { background: var(--wk-well); box-shadow: var(--wk
 html.wk #isroot .pbtn { background: var(--wk-btn); color: var(--wk-btn-ink); box-shadow: var(--wk-btn-shadow); }
 html.wk #isroot .top .apply { border-radius: var(--wk-btn-r); }
 html.wk #isroot :is(.pbtn, .gbtn).bigbtn { border-radius: var(--wk-btn-r); }
+/* 接回上次沒套用的修改（草稿 warmth.icons.draft）：一條安靜的提示，捨棄＝回到目前套用中的圖示；× 只是收起提示 */
+#isroot .draftnote { display: flex; align-items: center; gap: 8px; margin: 4px 0 12px; padding: 4px 4px 4px 16px; min-height: 44px; border-radius: var(--wk-r-sm, 16px); background: var(--wk-acc-soft); color: var(--wk-ink); font-size: 13.5px; line-height: 1.4; box-sizing: border-box; }
+#isroot .draftnote span { flex: 1; min-width: 0; }
+#isroot .draftnote button { flex: none; height: 36px; border: 0; border-radius: 18px; background: none; color: var(--wk-sel-ink, var(--wk-acc)); font: 600 13.5px/1 var(--wk-sans, inherit); cursor: pointer; position: relative; }
+#isroot .draftnote .dn-drop { padding: 0 12px; background: var(--wk-surface); }
+#isroot .draftnote .dn-x { width: 36px; display: grid; place-items: center; color: var(--wk-ink-2); }
+#isroot .draftnote button::after { content: ""; position: absolute; inset: -4px; }
