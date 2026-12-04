@@ -101,6 +101,7 @@
 
   /* ---------- 第一層：一張清單 ---------- */
   var PAGES = {
+    cap: { n: '能力中心', kick: 'CAPABILITIES', d: 'TA 現在真的做得到哪些事：每一項在這台裝置上的狀態' },
     hub: { n: '服務', kick: 'SERVICES', d: '想接的第三方服務，和它們現在真正的狀態' },
     mcp: { n: 'MCP Server', kick: 'MCP', d: '自己加一台，餘溫會真的連上去問它有哪些工具' },
     perm: { n: '工具權限', kick: 'PERMISSIONS', d: 'TA 可以做到哪裡；交易類每次都要你點頭' },
@@ -119,7 +120,7 @@
       (r && !r.ok ? '<button type="button" class="cn-mini" data-c="recheck">重試</button>' : '') + '</div>';
     var badge = { hub: '', mcp: live ? live + ' 台啟用中' : (list.length ? list.length + ' 台（都關著）' : ''), perm: on + ' / ' + M.PERMS.length, task: pend ? pend + ' 件待處理' : (ts.length ? ts.length + ' 筆' : '') };
     h += '<div class="cn-list">';
-    ['hub', 'mcp', 'perm', 'task'].forEach(function (k) {
+    ['cap', 'hub', 'mcp', 'perm', 'task'].forEach(function (k) {
       var it = PAGES[k];
       h += '<button type="button" class="cn-item" data-c="go" data-p="' + k + '">' +
         '<span><b>' + esc(it.n) + '</b><small>' + esc(it.d) + '</small></span>' +
@@ -128,6 +129,112 @@
     });
     h += '</div>';
     h += '<p class="cn-foot">餘溫不會去繞過平台的登入驗證、年齡限制或存取限制。沒有開放介面的服務，用官方連結把你帶過去，在原本的 App 裡完成，不會做一個只能看的假功能。</p>';
+    return h;
+  }
+
+  /* ---------- 能力中心：TA 現在真的做得到哪些事 ----------
+     s：ok 可以用｜set 要先設定／授權｜jump 只能帶你過去｜todo 還沒做｜no 這個平台不開放
+     t：對應 yw-phone-tools.js 的工具；有的話用這台裝置現場偵測的結果蓋過 s（不寫死） */
+  var CAP_ST = { ok: ['可以用', 'ok'], set: ['要先設定', 'wait'], jump: ['只能帶你過去', 'jump'], todo: ['還沒做', 'no'], no: ['系統不開放', 'no'] };
+  var CAP = [
+    { n: '手機控制中心', e: 'PHONE', items: [
+      { n: '開啟應用程式', t: 'app.open', go: 'PhoneAgent.html', w: 'iPhone 用網址或捷徑打開；Android App 版直接打開' },
+      { n: '截圖、畫面辨識', t: 'screen.analyze', go: 'PhoneAgent.html', w: '你分享畫面或截圖給 TA 看，TA 讀字、翻譯、解釋' },
+      { n: '音量調整', s: 'no', w: 'iPhone 不讓網頁和一般 App 改系統音量；音樂播放器裡的音量可以調' },
+      { n: '授權操作', s: 'no', w: '替你在別的 App 裡點、滑、打字：iPhone 不開放；Android 版暫緩（見 GUI Agent 第二階段）' },
+      { n: '自動化捷徑', t: 'shortcut', go: 'Shortcuts.html', w: '照步驟建好 iPhone 捷徑，TA 就能叫它做事' }
+    ] },
+    { n: '網路與瀏覽器', e: 'WEB', items: [
+      { n: '瀏覽網頁', t: 'app.openPage', w: '在新分頁打開 https 網頁' },
+      { n: '翻譯', t: 'screen.translate', go: 'PhoneAgent.html', w: '翻譯你分享的畫面' },
+      { n: '網頁搜尋', s: 'todo', w: '要接一個搜尋 API（例如 Brave、Tavily），需要金鑰' },
+      { n: '讀取文章、資料整理', s: 'todo', w: '跟網頁搜尋一起做：抓公開網頁的正文，再整理重點' }
+    ] },
+    { n: '生活', e: 'LIFE', items: [
+      { n: '地圖導航', t: 'navigation.open', go: 'PhoneAgent.html', w: '打開地圖 App 帶你去；路線在地圖 App 裡看' },
+      { n: '外賣查詢', s: 'set', go: '@hub', w: '平台沒有公開點餐介面；美團可以用社群 MCP 在你自己的電腦上接' },
+      { n: '叫車', s: 'jump', go: '@hub', w: '滴滴、Uber 的介面只給企業；只能帶你去它們的 App' },
+      { n: '天氣查詢', s: 'todo', w: '主畫面的天氣是「新霓市」的劇情天氣，不是真實天氣' },
+      { n: '購物清單', s: 'todo', w: '' }
+    ] },
+    { n: '影音', e: 'MEDIA', items: [
+      { n: 'B站、共同觀看', s: 'ok', go: 'Watch.html', w: '一起看：嵌入播放、讀公開簡介與彈幕，TA 陪你看、發彈幕' },
+      { n: '音樂播放、播放清單', s: 'ok', go: 'Music.dc.html', w: '網易雲：搜歌、播放、歌詞、歌單（要家裡那台音樂伺服器開著）' },
+      { n: '系統音樂控制', t: 'media.play', go: 'PhoneAgent.html', w: '播放、暫停、切歌；iPhone 走捷徑' },
+      { n: '抖音', s: 'set', w: '官方抖音 CLI：可以讀你的作品和收藏；官方播放器能嵌入播放。還在接，要你掃碼授權' },
+      { n: '影片資訊', s: 'ok', go: 'Watch.html', w: '貼 B站、YouTube 連結就讀得到標題與簡介' }
+    ] },
+    { n: '時間與排程', e: 'TIME', items: [
+      { n: '新增行事曆', t: 'calendar.create', go: 'PhoneAgent.html', w: '建一個行事曆活動，你按確認才加' },
+      { n: '查看日程、查空閒', s: 'todo', w: 'iPhone 要 App 版的 EventKit；或接 Google 日曆' },
+      { n: '提醒事項', s: 'todo', w: 'iPhone 要 App 版的 EventKit' },
+      { n: '鬧鐘、計時', t: 'alarm.create', go: 'PhoneAgent.html', w: '設系統鬧鐘或開始計時' },
+      { n: '背景事件', s: 'todo', w: 'iOS BackgroundTasks／Android WorkManager，要 App 版' },
+      { n: '角色日程', s: 'ok', w: '每個角色都有自己的作息，主畫面看得到 TA 現在在做什麼' }
+    ] }
+  ];
+  var CORE = [
+    { n: '郵箱', d: '查看收件箱、讀取郵件、撰寫草稿', s: 'set', w: '草稿可以（擬好交給郵件 App，你自己按送出）；讀信要接 Gmail 並通過 Google 審核' },
+    { n: '日曆', d: '查看日程、新增日程、查詢空閒時間', s: 'set', w: '新增可以；查看與空閒還沒做' },
+    { n: '天氣', d: '即時天氣、未來預報', s: 'todo', w: '還沒接真實天氣' },
+    { n: '網頁', d: '搜尋、讀取網頁、整理資訊', s: 'set', w: '能開網頁；搜尋與整理還沒做' },
+    { n: '音樂', d: '搜尋歌曲、播放、暫停、切歌', s: 'ok', w: '網易雲已經接好', go: 'Music.dc.html' },
+    { n: '影片', d: '搜尋影片、共同觀看', s: 'ok', w: '共同觀看可以；站內搜尋還沒做', go: 'Watch.html' },
+    { n: '手機', d: '啟動 App、執行已授權捷徑', s: 'ok', w: '開 App 與捷徑都要你先授權', go: 'Shortcuts.html' },
+    { n: '外賣', d: '查詢餐廳、菜單、建立待確認訂單', s: 'set', w: '只有社群 MCP 可以接；下單付款永遠在外賣 App 裡你自己完成', go: '@hub' }
+  ];
+  var PLAT = [
+    ['啟動應用', 'Intent', 'URL Scheme／捷徑', 'app.open'],
+    ['畫面讀取', '授權截圖', '系統允許的分享方式', 'screen.analyze'],
+    ['UI 操作', '受限且明確授權的操作', 'App Intents 等受限方式', ''],
+    ['音樂控制', 'MediaSession', '系統媒體介面', 'media.play'],
+    ['提醒事項', '原生 API', 'EventKit', ''],
+    ['檔案管理', '授權目錄', 'Files／Document Picker', 'file.select'],
+    ['背景任務', 'WorkManager', 'BackgroundTasks', ''],
+    ['外賣、叫車', '官方 API／Deep Link', '官方 API／Deep Link', '']
+  ];
+  function capTools() { try { var T = window.top.YWPhoneTools; if (T) return T; } catch (e) { /* 略過 */ } return window.YWPhoneTools || null; }
+  // 這台裝置現場的狀態：有對應工具就問工具；沒有就用清單上的
+  function capState(it) {
+    var T = capTools();
+    if (it.t === 'shortcut') {
+      if (!T) return ['set', ''];
+      var d = T.device;
+      return d.os === 'ios' ? ['set', '到「捷徑與收件匣」照步驟建好'] : ['no', '捷徑是 iPhone／iPad 的功能'];
+    }
+    if (it.t) {
+      if (!T) return ['set', ''];
+      var r = T.status(it.t) || {};
+      return [r.state === 'ready' ? 'ok' : r.state === 'needs' ? 'set' : 'no', r.reason || ''];
+    }
+    return [it.s || 'todo', ''];
+  }
+  function capTag(k) { var x = CAP_ST[k] || CAP_ST.todo; return '<i class="cn-tag ' + x[1] + '">' + x[0] + '</i>'; }
+  function capTab() {
+    var T = capTools(), dv = T ? T.device : null, cnt = { ok: 0, set: 0, other: 0 };
+    var rows = '';
+    CAP.forEach(function (c) {
+      rows += '<section class="cn-cat"><h3>' + esc(c.n) + ' <small>' + esc(c.e) + '</small></h3>';
+      c.items.forEach(function (it) {
+        var st = capState(it), k = st[0], why = st[1] || it.w;
+        if (k === 'ok') cnt.ok++; else if (k === 'set') cnt.set++; else cnt.other++;
+        var tgt = it.go ? (it.go === '@hub' ? ' data-c="go" data-p="hub"' : ' data-c="app" data-p="' + esc(it.go) + '"') : '';
+        rows += '<' + (tgt ? 'button type="button"' : 'div') + ' class="cn-srv"' + tgt + '><span class="nm"><b>' + esc(it.n) + '</b>' + (why ? '<small>' + esc(why) + '</small>' : '') + '</span>' + capTag(k) + (tgt ? svg(IC.chev, 'cv') : '') + '</' + (tgt ? 'button' : 'div') + '>';
+      });
+      rows += '</section>';
+    });
+    var h = '<p class="cn-lead">' + (!T ? '從餘溫主畫面打開這一頁，才看得到手機相關功能在這台裝置上的即時狀態。' : '') + (dv ? '這台是' + esc(dv.os === 'ios' ? 'iPhone／iPad' : dv.os === 'android' ? 'Android' : '電腦') + (dv.native ? ' 的 App 版' : ' 的瀏覽器') + '。' : '') +
+      '下面每一項都是 TA <b>現在</b>真的做得到的程度：可以用 ' + cnt.ok + ' 項、要先設定 ' + cnt.set + ' 項、其他 ' + cnt.other + ' 項還不行。做不到的就寫做不到。</p>';
+    h += '<section class="cn-cat"><h3>八個核心服務 <small>CORE</small></h3><div class="cn-core">' + CORE.map(function (c) {
+      var tgt = c.go ? (c.go === '@hub' ? ' data-c="go" data-p="hub"' : ' data-c="app" data-p="' + esc(c.go) + '"') : '';
+      return '<' + (tgt ? 'button type="button"' : 'div') + ' class="cn-cc"' + tgt + '><span class="hd"><b>' + esc(c.n) + '</b>' + capTag(c.s) + '</span><small>' + esc(c.d) + '</small><em>' + esc(c.w) + '</em></' + (tgt ? 'button' : 'div') + '>';
+    }).join('') + '</div></section>';
+    h += rows;
+    h += '<section class="cn-cat"><h3>兩個平台怎麼做 <small>ANDROID · iOS</small></h3><div class="cn-plat"><div class="r h"><span>能力</span><span>Android</span><span>iOS</span><span>這台</span></div>' + PLAT.map(function (r) {
+      var k = r[3] ? capState({ t: r[3] })[0] : (r[0] === 'UI 操作' ? 'no' : 'todo');
+      return '<div class="r"><span><b>' + esc(r[0]) + '</b></span><span>' + esc(r[1]) + '</span><span>' + esc(r[2]) + '</span><span>' + capTag(k) + '</span></div>';
+    }).join('') + '</div></section>';
+    h += '<p class="cn-foot">付款、驗證碼、密碼、年齡確認一律交給你自己。TA 不會繞過任何平台的登入、驗證或存取限制。</p>';
     return h;
   }
 
@@ -296,7 +403,7 @@
     var bd = badges(), p = S.page;
     var h = '<div class="cn-brand"><b>萬物互聯</b></div><div class="cn-nav">';
     h += '<button type="button" class="cn-ni' + (p ? '' : ' on') + '" data-c="go" data-p=""><span>總覽</span></button>';
-    ['hub', 'mcp', 'perm', 'task'].forEach(function (k) {
+    ['cap', 'hub', 'mcp', 'perm', 'task'].forEach(function (k) {
       h += '<button type="button" class="cn-ni' + (p === k ? ' on' : '') + '" data-c="go" data-p="' + k + '">' +
         '<span>' + esc(PAGES[k].n) + '</span>' +
         (bd[k] ? '<i class="cn-badge' + (k === 'task' && bd.pend ? ' hot' : '') + '">' + esc(bd[k]) + '</i>' : '') + '</button>';
@@ -306,7 +413,7 @@
   }
   function paint(keep) {
     var y = keep ? view.scrollTop : 0, p = S.page;
-    var body = !p ? home() : p === 'hub' ? hub() : p === 'mcp' ? mcpTab() : p === 'perm' ? permTab() : taskTab();
+    var body = !p ? home() : p === 'cap' ? capTab() : p === 'hub' ? hub() : p === 'mcp' ? mcpTab() : p === 'perm' ? permTab() : taskTab();
     view.innerHTML = '<div class="cn-wrap' + (p ? ' sub' : '') + '">' + body + '</div>';
     view.scrollTop = y;
     var sd = document.getElementById('cnside');

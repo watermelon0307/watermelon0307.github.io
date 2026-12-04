@@ -275,3 +275,17 @@
 .cn-steps li::marker { color: var(--amb); font: 500 11px var(--mono); }
 .cn-steps b { display: block; font-size: 13.5px; font-weight: 600; color: var(--ink); }
 .cn-steps small { display: block; margin-top: 2px; font-size: 11.5px; line-height: 1.6; color: var(--dim); }
+
+/* 能力中心 */
+.cn-core { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.cn-cc { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); text-align: left; color: inherit; font: inherit; }
+.cn-cc .hd { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.cn-cc b { font-size: 14px; font-weight: 600; }
+.cn-cc small { font-size: 11px; line-height: 1.5; color: var(--sub); }
+.cn-cc em { font-style: normal; font-size: 10.5px; line-height: 1.5; color: var(--dim); }
+.cn-plat { margin-top: 10px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.cn-plat .r { display: grid; grid-template-columns: 1.1fr 1.2fr 1.3fr auto; gap: 8px; align-items: center; padding: 10px 12px; font-size: 11.5px; line-height: 1.45; color: var(--sub); border-top: 1px solid var(--line); }
+.cn-plat .r:first-child { border-top: 0; }
+.cn-plat .r.h { font: 500 9.5px var(--mono); letter-spacing: .14em; color: var(--dim); }
+.cn-plat .r b { color: var(--ink, inherit); font-weight: 600; font-size: 12.5px; }
+.cn-plat .cn-tag { font-size: 10px; padding: 2px 7px; }
