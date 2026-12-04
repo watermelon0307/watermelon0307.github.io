@@ -336,7 +336,7 @@
       }).catch(function (e) { console.warn('[WOS] home duo', e); });
     }, 300);
     refresh();
-    W.on(function (ev) { if (ev && (ev.type === 'refresh' || ev.type === 'message')) refresh(); });
+    W.on(function (ev) { if (ev && ev.type === 'refresh') refresh(); });
   });
 
   // ============================================================
