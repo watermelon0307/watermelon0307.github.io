@@ -705,17 +705,26 @@
     // 出發日（前一天）：行李、機場、飛行、入住。這些是模擬當場擲骰決定的（誰忘了帶什麼、飛機餐選什麼），之後的行為會跟著它走
     var ids = S.chars.map(function (c) { return c.id; }), g = TX.names(S.chars.map(function (c) { return c.name; })), room = (1 + Math.floor(r() * 3)) + 'F-0' + (1 + Math.floor(r() * 5)), t = -DAY + 9 * 60;
     function pre(who, min, ty, text, key) { t += min; S.events.push({ id: S.nid++, t: t, d: -1, who: who, ty: ty, text: text, poi: null, key: key ? 1 : undefined }); }
+    var TRIP = opts.trip || null;   // 出發那一段（os/wander-go.js）實際發生的事：誰帶了什麼、忘了什麼、飛機餐、怎麼進市區、換了多少現金。沒有就照舊擲骰
     S.chars.forEach(function (c) {
-      pre([c.id], 4, 'rest', TX.say('p_pack', { a: c.name, thing: TX.pick(TX.PACK, r) }, r));
-      if (r() < 0.3) c.forgot = TX.pick(TX.FORGET, r); if (c.forgot !== '雨傘' && r() < 0.55) { c.umb = 1; c.inv.push({ id: S.nid++, k: 'umbrella', n: '摺疊傘', st: '收在背包裡', t: t }); }
+      var pk = TRIP && TRIP.pack && TRIP.pack[c.id];
+      if (pk) {
+        pre([c.id], 4, 'rest', TX.say(TX.T['p_pack_' + pk.style] ? 'p_pack_' + pk.style : 'p_pack', { a: c.name, thing: pk.items && pk.items.length ? pk.items[Math.floor(r() * pk.items.length)] : TX.pick(TX.PACK, r) }, r));
+        if (pk.forgot) c.forgot = String(pk.forgot).slice(0, 8); if (pk.umbrella) { c.umb = 1; c.inv.push({ id: S.nid++, k: 'umbrella', n: '摺疊傘', st: '收在背包裡', t: t }); }
+      } else {
+        pre([c.id], 4, 'rest', TX.say('p_pack', { a: c.name, thing: TX.pick(TX.PACK, r) }, r));
+        if (r() < 0.3) c.forgot = TX.pick(TX.FORGET, r); if (c.forgot !== '雨傘' && r() < 0.55) { c.umb = 1; c.inv.push({ id: S.nid++, k: 'umbrella', n: '摺疊傘', st: '收在背包裡', t: t }); }
+      }
       c.inv.push({ id: S.nid++, k: 'key', n: '房卡', st: room, t: t });
     });
     pre(ids, 70, 'move', TX.say('p_airport', { g: g }, r), 1); pre(ids, 12, 'sys', TX.say('p_bag', { a: S.chars[0].name }, r));
     S.chars.forEach(function (c) { pre([c.id], 9, 'rest', TX.say('p_wait', { a: c.name, do: TX.pick(TX.T.p_do, r) }, r)); });
     pre(ids, 40, 'move', TX.say('p_board', { a: S.chars[S.chars.length - 1].name }, r), 1);
-    S.chars.forEach(function (c) { var meal = TX.pick(TX.T.meal, r); c.inv.push({ id: S.nid++, k: 'ticket', n: '登機證存根', st: '已使用', t: t }); pre([c.id], 14, 'eat', TX.say('p_meal', { a: c.name, meal: meal }, r)); });
+    S.chars.forEach(function (c) { var meal = (TRIP && TRIP.meal && TRIP.meal[c.id]) || TX.pick(TX.T.meal, r); c.inv.push({ id: S.nid++, k: 'ticket', n: '登機證存根', st: '已使用', t: t }); pre([c.id], 14, 'eat', TX.say('p_meal', { a: c.name, meal: meal }, r)); });
     pre([S.chars[0].id], 30, 'explore', TX.say('p_window', { a: S.chars[0].name }, r));
-    pre(ids, 80, 'move', TX.say('p_land', { g: g }, r), 1); pre(ids, 75, 'rest', TX.say('p_checkin', { g: g, poi: inn.short || inn.n, room: room }, r), 1);
+    var way = TRIP && TRIP.transport, fare = way === 'taxi' ? Math.round(180 / S.chars.length) : way === 'bus' ? 45 : 30;
+    pre(ids, 80, 'move', TX.say(way && TX.T['p_land_' + way] ? 'p_land_' + way : 'p_land', { g: g }, r), 1);
+    if (TRIP && TRIP.cash > 0) S.chars.forEach(function (c) { c.money = Math.max(200, Math.round(TRIP.cash) - fare); }); pre(ids, 75, 'rest', TX.say('p_checkin', { g: g, poi: inn.short || inn.n, room: room }, r), 1);
     S.chars.forEach(function (c) { pre([c.id], 10, 'rest', TX.say('p_unpack', { a: c.name }, r)); });
     S.room = room;
     S.chars.forEach(function (c) { var P = { id: S.pid++, m: [c.id], mode: 'sleep', think: 0, at: 'inn', node: inn.door, x: inn.pos[0], z: inn.pos[1], legs: null, li: 0, lt: 0, sc: null, si: 0, se: 0 }; S.parties.push(P); c.p = P.id; });

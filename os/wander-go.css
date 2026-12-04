@@ -1,0 +1,56 @@
+/* 餘溫・平行漫遊 WANDER — 出發（行李、登機、飛行、抵達、旅館）的介面。3D 場景在上面，底下一張操作的紙卡 */
+#wg { position: absolute; inset: 0; z-index: 60; background: #d9d2c5; color: #34322e; font-family: 'Noto Sans TC', system-ui, sans-serif; overflow: hidden; -webkit-user-select: none; user-select: none; touch-action: none; }
+#wg .wg-stage { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+#wg .wg-stage canvas { display: block; }
+#wg .wg-top { position: absolute; left: 0; right: 0; top: 0; padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px 8px; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; pointer-events: none; }
+#wg .wg-step { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 10.5px; letter-spacing: .08em; }
+#wg .wg-step i { font-style: normal; padding: 3px 8px; border-radius: 999px; background: rgba(255, 252, 245, .55); color: #8a8377; }
+#wg .wg-step i.on { background: #34322e; color: #f6f0e4; }
+#wg .wg-step i.did { color: #5b564d; }
+#wg .wg-step b { flex-basis: 100%; margin-top: 4px; font: 600 17px/1.2 'Noto Serif TC', serif; letter-spacing: .04em; color: #34322e; text-shadow: 0 1px 0 rgba(255, 255, 255, .5); }
+#wg .wg-skips { display: flex; flex-direction: column; gap: 5px; align-items: flex-end; }
+#wg .wg-skip.all { background: transparent; color: #8a8377; height: 22px; font-size: 10.5px; }
+#wg .wg-skip { white-space: nowrap; pointer-events: auto; flex: none; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: rgba(255, 252, 245, .78); color: #5b564d; font-size: 11.5px; letter-spacing: .05em; }
+#wg .wg-hint { position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 88px); transform: translate(-50%, -6px); max-width: 82%; padding: 8px 14px; border-radius: 14px; background: rgba(52, 50, 46, .9); color: #f6f0e4; font-size: 12.5px; line-height: 1.5; text-align: center; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; }
+#wg .wg-hint.on { opacity: 1; transform: translate(-50%, 0); }
+#wg .wg-sheet { position: absolute; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); padding: 10px 12px 12px; border-radius: 20px; background: rgba(250, 246, 238, .94); box-shadow: 0 8px 28px rgba(60, 50, 36, .18); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); display: flex; flex-direction: column; gap: 8px; touch-action: pan-x; }
+#wg .wg-sheet:empty { display: none; }
+#wg .wg-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 20px; }
+#wg .wg-meta { font-size: 12px; color: #4b4740; }
+#wg .dim { color: #948c7e; font-size: 11.5px; }
+#wg .wg-bars { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #6f685c; }
+#wg .wg-bars em { font-style: normal; }
+#wg .wg-bars em.bad { color: #c2553f; font-weight: 600; }
+#wg .wg-bars i { width: 64px; height: 6px; border-radius: 3px; background: #e2dacb; overflow: hidden; }
+#wg .wg-bars i b { display: block; height: 100%; background: #9aa98a; border-radius: 3px; transition: width .25s; }
+#wg .wg-chips, #wg .wg-tabs, #wg .wg-pal, #wg .wg-mates { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; align-items: center; }
+#wg .wg-chips::-webkit-scrollbar, #wg .wg-tabs::-webkit-scrollbar, #wg .wg-pal::-webkit-scrollbar, #wg .wg-mates::-webkit-scrollbar { display: none; }
+#wg .wg-chips em, #wg .wg-pal em { flex: none; font-style: normal; font-size: 11px; color: #948c7e; }
+#wg .wg-chips i { flex: none; font-style: normal; font-size: 11.5px; padding: 4px 9px; border-radius: 999px; border: 1px dashed #c7bca8; color: #6f685c; }
+#wg .wg-chips i.ok { border: 1px solid transparent; background: #dfe6d4; color: #55604a; }
+#wg .wg-chips i.ok::before { content: '✓ '; }
+#wg .wg-tabs button { flex: none; height: 32px; padding: 0 12px; border: 0; border-radius: 12px; background: #ece5d8; color: #5b564d; font-size: 12.5px; }
+#wg .wg-tabs button.on { background: #34322e; color: #f6f0e4; }
+#wg .wg-tabs sup { margin-left: 3px; font-size: 9.5px; opacity: .8; }
+#wg .wg-act { justify-content: flex-start; min-height: 30px; }
+#wg .wg-act b { font-size: 13px; margin-right: 4px; }
+#wg .wg-act button { height: 30px; padding: 0 11px; border: 1px solid #cfc5b3; border-radius: 10px; background: transparent; color: #4b4740; font-size: 12px; }
+#wg .wg-btns { gap: 8px; }
+#wg .wg-btn { flex: 1; height: 42px; border: 0; border-radius: 14px; background: #ece5d8; color: #34322e; font-size: 13.5px; letter-spacing: .05em; }
+#wg .wg-btn.pri { background: #34322e; color: #f6f0e4; font-weight: 500; }
+#wg .wg-btn[disabled] { opacity: .4; }
+#wg .wg-mates span { flex: none; max-width: 80%; font-size: 11px; color: #7a7366; padding: 5px 9px; border-radius: 10px; background: #f1ebdf; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#wg .wg-mates span b { margin-right: 5px; color: #4b4740; }
+#wg .wg-mates:empty { display: none; }
+#wg .wg-pal button { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 2px solid transparent; background: var(--c, #ece5d8) center / cover no-repeat; }
+#wg .wg-pal button.on { border-color: #34322e; }
+#wg .wg-pal.ch button { width: auto; padding: 0 12px; border-radius: 12px; font-size: 12.5px; color: #4b4740; }
+#wg .wg-pal.ch button.on { background: #34322e; color: #f6f0e4; }
+#wg .wg-card { position: absolute; left: 50%; top: 46%; width: min(86%, 340px); transform: translate(-50%, -46%) scale(.96); padding: 18px 16px 14px; border-radius: 22px; background: rgba(250, 246, 238, .97); box-shadow: 0 14px 44px rgba(60, 50, 36, .28); opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; display: flex; flex-direction: column; gap: 8px; }
+#wg .wg-card.on { opacity: 1; pointer-events: auto; transform: translate(-50%, -46%) scale(1); }
+#wg .wg-card h3 { margin: 0; font: 600 17px/1.3 'Noto Serif TC', serif; letter-spacing: .04em; }
+#wg .wg-card p { margin: 0 0 4px; font-size: 12.5px; line-height: 1.7; color: #5b564d; }
+#wg .wg-card button { min-height: 44px; padding: 6px 12px; border: 0; border-radius: 14px; background: #ece5d8; color: #34322e; font-size: 14px; text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+#wg .wg-card button small { font-size: 11px; color: #8a8377; }
+#wg .wg-fade { position: absolute; inset: 0; background: #1f1d1a; opacity: 0; pointer-events: none; transition: opacity .36s; }
+#wg .wg-fade.on { opacity: 1; pointer-events: auto; }
