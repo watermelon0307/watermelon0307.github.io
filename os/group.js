@@ -146,7 +146,7 @@
     var h = bar('群聊', backBtn('聊天', 'exit'), '<button type="button" class="g-pill g-new" data-g="new" aria-label="發起群聊">' + ico(I.plus) + '發起</button>');
     h += '<main class="g-scroll">';
     if (S.loading) return h + '<p class="g-empty">讀取中…</p></main>';
-    h += '<section class="g-hero"><small>ANGEL.NET · GROUPS</small><h2>讓 TA 們聚在一起</h2><p>拉幾位角色進同一個群，每個人用自己的個性說話、彼此接話。群組有自己的公告、群規和共同記憶。</p></section>';
+    h += '<section class="g-hero"><h2>讓 TA 們聚在一起</h2><p>拉幾位角色進同一個群，每個人用自己的個性說話、彼此接話。群組有自己的公告、群規和共同記憶。</p></section>';
     if (S.groups.length > 3) h += '<label class="g-search">' + ico(I.search) + '<input type="search" data-in="lq" placeholder="搜尋群組" value="' + esc(S.q) + '"></label>';
     var list = S.groups.filter(function (g) { return !S.q || String(g.title).indexOf(S.q) >= 0; });
     if (!S.groups.length) h += '<div class="g-card g-empty"><p>還沒有群組</p><button type="button" class="g-btn p" data-g="new">發起第一個群聊</button></div>';

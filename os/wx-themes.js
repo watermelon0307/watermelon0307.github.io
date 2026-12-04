@@ -510,15 +510,16 @@
   function current() {
     var o = null; try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
     o = o && typeof o === 'object' ? o : {};
-    return { v: 1, id: BY[o.id] && !locked(o.id) ? o.id : '', mono: o.mono === true, hdr: typeof o.hdr === 'string' ? o.hdr : '', chat: o.chat !== false, moments: o.moments !== false };
+    return { v: 1, id: BY[o.id] && !locked(o.id) ? o.id : '', mono: o.mono === true, follow: o.follow === true, hdr: typeof o.hdr === 'string' ? o.hdr : '', chat: o.chat !== false, moments: o.moments !== false };
   }
-  // 沒有自己選主題時「跟著開場主題」：深藍夢境配月光湖、蒸汽夢境配蒸汽波、聖誕配冬日溫室、情人節配巧克力情書、薔薇夜宴配絲絨薔薇
+  // 預設是「霧」（os/chat-styles.css，不套任何插畫主題）。使用者在選擇器按了「跟著開場主題」（follow）才跟：
+  // 深藍夢境配月光湖、蒸汽夢境配蒸汽波、聖誕配冬日溫室、情人節配巧克力情書、薔薇夜宴配絲絨薔薇
   // （手機沒有跟著開場主題、或使用者自己改過聊天室外觀時，guard 回傳 false，就維持單色）
   var DREAM = { abyss: 'moonlake', vapor: 'vapor', christmas: 'winter', valentine: 'choco', gothic: 'velvet' };
   function effective(host, guard) {
     var c = current();
     if (c.id) return c.id;
-    if (c.mono) return '';
+    if (c.mono || !c.follow) return '';
     var d = '', on = true;
     try { d = host ? host.dreamTheme : ''; on = !host || host.dreamUI !== false; } catch (e) { d = ''; }
     if (!on || (guard && !guard())) return '';

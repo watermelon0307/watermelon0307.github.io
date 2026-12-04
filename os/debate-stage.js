@@ -7,7 +7,7 @@
   const A = DC.act;
   const I = (n, c) => DC.I(n, c);
   const SZ = (side) => (side === 'aff' ? '正方' : side === 'neg' ? '反方' : side === 'host' ? '主持' : '觀眾');
-  const SEN = (side) => (side === 'aff' ? 'AFFIRMATIVE' : side === 'neg' ? 'NEGATIVE' : side === 'host' ? 'MODERATOR' : 'FLOOR');
+  const SEN = (side) => (side === 'aff' ? '正方' : side === 'neg' ? '反方' : side === 'host' ? '主席' : '自由發言');
   const ZH = (n) => ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二', '十三', '十四'][n] || String(n);
   const f1 = (x) => (+x || 0).toFixed(1);
 
@@ -246,7 +246,7 @@
       h += '<div class="pg-tools" role="toolbar" aria-label="準備工具">' + [['huddle', 'users', '隊內討論'], ['desk', 'search', '查找資料'], ['edit', ed ? 'check' : 'edit', ed ? '完成撰寫' : '撰寫辯稿'], ['drill', 'target', '模擬質詢']].map((t) =>
         '<button type="button" data-a="ptool" data-v="' + t[0] + '"' + (t[0] === 'edit' ? ' aria-pressed="' + !!ed + '"' : '') + '>' + I(t[1]) + '<span>' + t[2] + '</span></button>').join('') + '</div>';
     }
-    h += '<article class="dc-paper dossier ' + side + '"><div class="dos-h"><small>DOSSIER · ' + SEN(side) + '</small>' + (canEdit ? '<button type="button" class="dos-edit" data-a="pedit" aria-pressed="' + !!ed + '">' + I(ed ? 'check' : 'edit') + (ed ? '完成' : '編輯') + '</button>' : '<span class="dos-ro">' + (us ? '' : '僅檢視') + '</span>') + '</div>';
+    h += '<article class="dc-paper dossier ' + side + '"><div class="dos-h"><small>備稿 · ' + SEN(side) + '</small>' + (canEdit ? '<button type="button" class="dos-edit" data-a="pedit" aria-pressed="' + !!ed + '">' + I(ed ? 'check' : 'edit') + (ed ? '完成' : '編輯') + '</button>' : '<span class="dos-ro">' + (us ? '' : '僅檢視') + '</span>') + '</div>';
     h += '<div class="dos-sec"><span class="dos-k">核心立場 · CORE STANCE</span>' + (ed ? '<textarea class="dos-in" rows="3" data-in="pa-stance" maxlength="160" placeholder="一句話寫下你方的核心立場" aria-label="核心立場">' + esc(P.stance) + '</textarea>' : '<p class="dos-stance">' + esc(P.stance) + '</p>') + '</div>';
     h += '<div class="dos-sec"><span class="dos-k">論點 · ARGUMENTS</span><ol class="dos-args">' + P.args.map((a, i) => {
       const pc = argPct(a);
@@ -262,11 +262,11 @@
     const huddle = (P.huddle || []).map((x) => { const p = R.who(s, x.seat); return '<div class="hud">' + DC.face(p, 32) + '<div><b>' + esc(p ? p.name : '') + '<small>' + (R.roleOf(s, x.seat) || {}).short + '</small></b><p>' + esc(x.line) + '</p></div></div>'; }).join('') +
       (P.memo || []).map((m) => '<div class="hud me">' + DC.face(DC.USER, 32) + '<div><b>你<small>' + esc(m.role || me) + '</small></b><p>' + esc(m.line) + '</p></div></div>').join('');
     if (huddle || canEdit) {
-      h += '<section class="huddle" id="huddle"><div class="pg-secT"><span>隊內討論</span><span class="mono">TEAM HUDDLE</span></div>' + huddle;
+      h += '<section class="huddle" id="huddle"><div class="pg-secT"><span>隊內討論</span></div>' + huddle;
       if (canEdit) h += '<div class="memo"><input type="text" id="memo-in" data-in="memo" maxlength="60" placeholder="留一句話給隊友：要盯住哪一點？" aria-label="留言給隊友" enterkeyhint="send"><button type="button" class="dc-btn sm" data-a="memo-send">送出</button></div><small class="memo-tip">' + (s.demo ? '示範模式：留言會收進檔案冊；設定 AI 後，辯手上場時會參考這些留言。' : '你方辯手上場時，AI 會參考這些留言；對方看不到。') + '</small>';
       h += '</section>';
     }
-    h += '<section class="pnotes"><div class="pg-secT"><span>私人筆記</span><span class="mono">PRIVATE NOTES</span></div><textarea rows="4" data-in="pnote" data-side="' + side + '" placeholder="寫給自己的提醒：想追問的點、要小心的陷阱……" aria-label="' + SZ(side) + '準備室私人筆記">' + esc(P.notes || '') + '</textarea><small>只存在這台裝置，不會給任何 AI 看。</small></section>';
+    h += '<section class="pnotes"><div class="pg-secT"><span>私人筆記</span></div><textarea rows="4" data-in="pnote" data-side="' + side + '" placeholder="寫給自己的提醒：想追問的點、要小心的陷阱……" aria-label="' + SZ(side) + '準備室私人筆記">' + esc(P.notes || '') + '</textarea><small>只存在這台裝置，不會給任何 AI 看。</small></section>';
     if (!canEdit && P.status === 'ready') h += '<button type="button" class="dc-link" data-a="pregen" data-v="' + side + '">' + I('replay') + '請' + SZ(side) + '重新準備</button>';
     if (us && !(s.prep[us].ready)) h += '<p class="pg-gate">' + I('lock') + '按下方的「' + SZ(us) + '準備完成」之後，才能開庭。</p>';
     return h;
@@ -282,7 +282,7 @@
   function drillHtml(s) {
     const d = drill, o = R.other(d.side);
     let h = '<div class="drill">' + DC.sheetHead('MOCK CROSS-EXAMINATION', '模擬質詢') + '<div class="dc-sbody"><p class="dc-p">由' + DC.sideTag(o) + 'AI 提問。它只知道辯題與雙方立場，看不到你方的準備稿。</p>';
-    h += '<div class="drill-q ' + o + '"><small class="mono">QUESTION ' + pad(d.i + 1) + '</small><p>' + (d.busy && !d.q ? '<span class="quill-line sm" aria-hidden="true"><i></i></span>對方正在想問題…' : esc(d.q || '')) + '</p></div>';
+    h += '<div class="drill-q ' + o + '"><small class="mono">第 ' + (d.i + 1) + ' 問</small><p>' + (d.busy && !d.q ? '<span class="quill-line sm" aria-hidden="true"><i></i></span>對方正在想問題…' : esc(d.q || '')) + '</p></div>';
     h += '<textarea class="dc-ta" rows="4" maxlength="200" id="drill-a" placeholder="先直接回答，再補一句理由" aria-label="你的回答"' + (d.fb ? ' disabled' : '') + '>' + esc(d.a || '') + '</textarea>';
     if (d.fb) h += '<p class="drill-fb">' + I('quill') + '<span><b>教練回饋</b>' + esc(d.fb) + '</span></p>';
     h += '<div class="dc-row2"><button type="button" class="dc-btn" data-a="drill-next"' + (d.busy ? ' disabled' : '') + '>' + I('replay') + '換一題</button>' + (d.fb ? '<button type="button" class="dc-btn p" data-a="sheet-close">回到準備室</button>' : '<button type="button" class="dc-btn p" data-a="drill-send"' + (d.busy || !d.q ? ' disabled' : '') + '>' + I('next') + '送出回答</button>') + '</div></div></div>';
@@ -547,7 +547,7 @@
     if (E.cur) {
       const e = E.cur, role = e.seat === 'user' || e.kind === 'host' || e.kind === 'free' || e.kind === 'poi-a' ? '' : (R.roleOf(s, e.mseat || e.seat) || {}).en || '';
       const k = { question: 'CROSS-EXAMINATION', answer: 'ANSWERING', free: 'OPEN FLOOR', poi: 'POINT OF INFORMATION', 'poi-a': 'ANSWERING', interject: 'FROM THE FLOOR' }[e.kind];
-      return 'SPEAKING · ' + SEN(e.side) + (role ? ' / ' + role : '') + (k ? ' · ' + k : '');
+      return '發言中 · ' + SEN(e.side) + (role ? ' / ' + role : '') + (k ? ' · ' + k : '');
     }
     return '';
   }
@@ -557,11 +557,11 @@
     const clock = clockHtml(s);
     if (s.phase === 'intro') {
       const who = st ? R.who(s, st.seat) : null;
-      return '<div class="intro"><span class="mono">SEGMENT ' + pad(s.cursor + 1) + ' / ' + pad(s.plan.length) + '</span><b>' + seg.label + '</b><small>' + seg.en + '</small><p>' + (st && st.seat !== 'host' && who ? esc(who.name) + ' · ' + SZ(st.seat.slice(0, 3)) + R.roleOf(s, st.seat).short + ' · ' : '') + '限時 <span class="mono">' + mmss(seg.t) + '</span></p></div>';
+      return '<div class="intro"><span class="mono">SEGMENT ' + pad(s.cursor + 1) + ' / ' + pad(s.plan.length) + '</span><b>' + seg.label + '</b><p>' + (st && st.seat !== 'host' && who ? esc(who.name) + ' · ' + SZ(st.seat.slice(0, 3)) + R.roleOf(s, st.seat).short + ' · ' : '') + '限時 <span class="mono">' + mmss(seg.t) + '</span></p></div>';
     }
     if (s.phase === 'gen') {
       const p = R.who(s, st.seat), last = spoken(s).slice(-1)[0];
-      return '<div class="spk-k"><span class="spk-dot think"></span>PREPARING · ' + SEN(st.side === 'host' ? 'host' : st.seat.slice(0, 3)) + '</div><div class="spk-h"><div><b>' + esc(p ? p.name : '') + '</b><small>正在整理論點…</small></div>' + clock + '</div>' +
+      return '<div class="spk-k"><span class="spk-dot think"></span>準備中 · ' + SEN(st.side === 'host' ? 'host' : st.seat.slice(0, 3)) + '</div><div class="spk-h"><div><b>' + esc(p ? p.name : '') + '</b><small>正在整理論點…</small></div>' + clock + '</div>' +
         '<div class="spk-wait"><span class="quill-line" aria-hidden="true"><i></i></span><p>' + (s.demo ? '翻開示範稿…' : '正在想怎麼回應' + (last ? '上一段的「' + esc((last.text || '').slice(0, 14)) + '…」' : '這個辯題')) + '</p></div>';
     }
     if (s.phase === 'error') {
@@ -570,14 +570,14 @@
     }
     if (s.phase === 'user') {
       const seat = st.seat, side = seat.slice(0, 3);
-      return '<div class="spk-k ' + side + '">● YOUR TURN · ' + SEN(side) + ' / ' + R.roleOf(s, seat).en + '</div><div class="spk-h"><div><b>輪到你了</b><small>' + SZ(side) + R.roleOf(s, seat).short + ' · ' + R.kindZh({ kind: st.kind, seg: st.seg }) + '</small></div>' + clock + '</div>' +
+      return '<div class="spk-k ' + side + '">● 輪到你 · ' + SEN(side) + '</div><div class="spk-h"><div><b>輪到你了</b><small>' + SZ(side) + R.roleOf(s, seat).short + ' · ' + R.kindZh({ kind: st.kind, seg: st.seg }) + '</small></div>' + clock + '</div>' +
         '<div class="compose"><p class="compose-task">' + esc(userTask(s, st)) + '</p><textarea id="ch-compose" data-in="compose" rows="4" maxlength="600" placeholder="在這裡寫下你的發言，時間到會自動送出">' + esc(s.draft || '') + '</textarea>' +
         '<div class="compose-row"><button type="button" class="dc-btn sm ghost" data-a="ch-uskip">放棄這次</button><button type="button" class="dc-btn sm" data-a="ch-ghost">' + I('wand') + (s.demo ? '帶入示範稿' : '請 AI 代我說') + '</button><button type="button" class="dc-btn sm p" data-a="ch-usend">送出' + I('next') + '</button></div></div>';
     }
     if (s.phase === 'wait' || s.phase === 'between') {
       const nx = s.plan[s.cursor + 1];
-      if (E.replay && s.done) return '<div class="intro"><span class="mono">END OF RECORD</span><b>重看結束</b><small>THE RECORD IS CLOSED</small><p><button type="button" class="dc-btn" data-a="rp-exit">回到檔案冊</button></p></div>';
-      return '<div class="intro"><span class="mono">' + pad(s.cursor + 1) + ' / ' + pad(s.plan.length) + ' · CONCLUDED</span><b>' + seg.label + ' 結束</b><small>' + (nx ? 'NEXT · ' + nx.label + ' ' + nx.en : '') + '</small>' + (s.phase === 'wait' ? '<p><button type="button" class="dc-btn p" data-a="ch-next">' + (s.role === 'host' ? '請下一段開始' : '下一段') + I('next') + '</button></p>' : '<p class="mono">…</p>') + '</div>';
+      if (E.replay && s.done) return '<div class="intro"><b>重看結束</b><p><button type="button" class="dc-btn" data-a="rp-exit">回到檔案冊</button></p></div>';
+      return '<div class="intro"><span class="mono">' + (s.cursor + 1) + ' / ' + s.plan.length + '</span><b>' + seg.label + ' 結束</b><small>' + (nx ? 'NEXT · ' + nx.label + ' ' + nx.en : '') + '</small>' + (s.phase === 'wait' ? '<p><button type="button" class="dc-btn p" data-a="ch-next">' + (s.role === 'host' ? '請下一段開始' : '下一段') + I('next') + '</button></p>' : '<p class="mono">…</p>') + '</div>';
     }
     const e = E.cur;
     if (!e) return '';
@@ -656,13 +656,13 @@
       // 還沒有人發言：開場卡（這一段、辯題、下一位）
       const st = R.step(s) || { seat: 'host' }, who = R.who(s, st.seat);
       const role = st.seat === 'host' ? '主持' : SZ(st.seat.slice(0, 3)) + (R.roleOf(s, st.seat) || {}).short;
-      return '<div class="focus host empty"><div class="focus-por"><span class="fp-arch">' + I('gavel') + '</span></div><div class="focus-k">AWAITING THE FLOOR · ' + seg.en + '</div><b class="focus-n">' + seg.label + '</b><small>SEGMENT ' + pad(Math.max(1, s.cursor + 1)) + ' / ' + pad(s.plan.length) + '</small>' + clockHtml(s) +
+      return '<div class="focus host empty"><div class="focus-por"><span class="fp-arch">' + I('gavel') + '</span></div><div class="focus-k">等待發言</div><b class="focus-n">' + seg.label + '</b><small>' + Math.max(1, s.cursor + 1) + ' / ' + s.plan.length + '</small>' + clockHtml(s) +
         '<p class="focus-mot">「' + DC.tw(s.motion.title) + '」</p>' + (who ? '<div class="focus-next">' + DC.face(who, 36) + '<span><small>第一位發言</small><b>' + esc(who.name) + ' · ' + role + '</b></span></div>' : '') + '</div>';
     }
     const seat = e.mseat || e.seat;
     const p = e.seat === 'user' ? DC.USER : e.kind === 'host' ? R.who(s, 'host') : s.cast[e.who] || DC.person(e.who);
     const side = e.side;
-    let h = '<div class="focus ' + side + '"><div class="focus-por">' + (p ? DC.face(p, 104) : '') + '</div><div class="focus-k">' + (E.cur ? '● SPEAKING · ' : 'LAST SPOKE · ') + SEN(side) + '</div><b class="focus-n">' + esc(p ? p.name : '') + '</b><small>' + (e.kind === 'host' ? '主持' : SZ(side) + (seat && seat !== 'user' ? (R.roleOf(s, seat) || {}).short : ' · 你')) + ' · ' + R.kindZh(e) + '</small>' + clockHtml(s);
+    let h = '<div class="focus ' + side + '"><div class="focus-por">' + (p ? DC.face(p, 104) : '') + '</div><div class="focus-k">' + (E.cur ? '● 發言中 · ' : '剛發言 · ') + SEN(side) + '</div><b class="focus-n">' + esc(p ? p.name : '') + '</b><small>' + (e.kind === 'host' ? '主持' : SZ(side) + (seat && seat !== 'user' ? (R.roleOf(s, seat) || {}).short : ' · 你')) + ' · ' + R.kindZh(e) + '</small>' + clockHtml(s);
     if (DC.prefs.subs) h += '<blockquote class="focus-q" id="focus-q">' + esc(E.cur ? E.sents[shownIdx()] || '' : DC.sentences(e.text).slice(-1)[0] || '') + '</blockquote>';
     else { const nx = s.plan[s.cursor + 1]; h += '<div class="focus-info"><span class="mono">SEGMENT ' + pad(s.cursor + 1) + ' / ' + pad(s.plan.length) + '</span><b>' + seg.label + '</b><small>' + (nx ? '下一段：' + nx.label : '最後一段') + '</small></div>'; }
     h += '<div class="focus-t dc-scroll" id="focus-t">' + (E.cur ? E.sents : DC.sentences(e.text)).filter((x) => x !== '\n').map((x) => '<span class="sn' + (E.cur ? '' : ' past') + '">' + esc(x) + '</span>').join('') + '</div></div>';
@@ -671,7 +671,7 @@
   function listenHtml(s) {
     const e = E.cur || spoken(s).slice(-1)[0];
     const p = !e ? null : e.seat === 'user' ? DC.USER : e.kind === 'host' ? R.who(s, 'host') : s.cast[e.who] || DC.person(e.who);
-    return '<div class="listen ' + (e ? e.side : '') + '"><span class="mono listen-k">' + (DC.prefs.subs ? 'SUBTITLES' : 'AUDIO ONLY') + ' · ' + ((R.seg(s) || {}).en || '') + '</span><div class="listen-who">' + (p ? DC.face(p, 44) : '') + '<b>' + esc(p ? p.name : '還沒有人發言') + '</b><small>' + (e ? SZ(e.side) : '') + '</small></div>' +
+    return '<div class="listen ' + (e ? e.side : '') + '"><span class="mono listen-k">' + (DC.prefs.subs ? '字幕' : '只有聲音') + ' · ' + ((R.seg(s) || {}).en || '') + '</span><div class="listen-who">' + (p ? DC.face(p, 44) : '') + '<b>' + esc(p ? p.name : '還沒有人發言') + '</b><small>' + (e ? SZ(e.side) : '') + '</small></div>' +
       '<div class="listen-wave' + (E.cur && !E.paused ? ' on' : '') + '" aria-hidden="true">' + Array.from({ length: 21 }, (_, i) => '<i style="--d:' + ((i * 37) % 11) / 10 + 's"></i>').join('') + '</div>' +
       (DC.prefs.subs ? '<p class="listen-q" id="listen-q" aria-live="polite">' + esc(E.cur ? E.sents[shownIdx()] || '' : '') + '</p>' : '<p class="listen-tip">純語音模式：字幕已關。' + (s.rules.tts ? '' : '朗讀目前是關的，在右上角設定裡打開「朗讀發言」就能只聽不看。') + '</p>') +
       clockHtml(s) + '</div>';
@@ -851,7 +851,7 @@
   function jrecHtml(s) {
     const J = s.jrec || (s.jrec = { segs: {}, pick: null, note: '' });
     const stage = s.plan.filter((p, i) => p.kind !== 'host' && i <= s.cursor).length;
-    let h = '<div class="jrec"><div class="jr-head"><small class="mono">JUDGE’S NOTEBOOK</small><b>評審紀錄 · 第' + ZH(Math.max(1, stage)) + '階段</b><p>每段給雙方 1–5 分，寫一行評語。只有你看得到；賽後會和評審團的報告並列，但不計入評審團票數。</p></div>';
+    let h = '<div class="jrec"><div class="jr-head"><b>評審紀錄 · 第' + ZH(Math.max(1, stage)) + '階段</b><p>每段給雙方 1–5 分，寫一行評語。只有你看得到；賽後會和評審團的報告並列，但不計入評審團票數。</p></div>';
     s.plan.forEach((p, i) => {
       if (p.kind === 'host') return;
       const r = J.segs[i] || {}, st = i < s.cursor ? 'done' : i === s.cursor ? 'cur' : 'todo';
@@ -894,7 +894,7 @@
     const sug = ss.filter((x) => !used.some((u) => x.indexOf(u) >= 0))[0] || ss[0] || '';
     const opp = R.claims(s).filter((c) => c.side !== e.side).slice(-4);
     DC.sheet(DC.sheetHead('RECORDER · 整理論點', '把這段整理成一個論點') + '<div class="dc-sbody"><p class="dc-p">' + DC.sideTag(e.side) + esc(e.name) + ' · ' + R.kindZh(e) + '。改成一句 20 字左右的主張，就會出現在論證地圖上。</p><textarea class="dc-ta" rows="3" maxlength="40" id="rec-ta" aria-label="論點">' + esc(sug.replace(/[。！？!?；;]+$/, '').slice(0, 40)) + '</textarea>' +
-      (opp.length ? '<div class="pg-secT rec-t"><span>它反駁對方哪一點？（可不選）</span><span class="mono">TARGET</span></div><div class="dc-chips">' + opp.map((c) => '<button type="button" role="radio" class="dc-chip ' + c.side + '" aria-checked="false" data-a="rec-tgt" data-v="' + c.id + '"><span class="mono">' + c.id + '</span>&nbsp;' + esc(c.text.length > 10 ? c.text.slice(0, 10) + '…' : c.text) + '</button>').join('') + '</div>' : '') +
+      (opp.length ? '<div class="pg-secT rec-t"><span>它反駁對方哪一點？（可不選）</span></div><div class="dc-chips">' + opp.map((c) => '<button type="button" role="radio" class="dc-chip ' + c.side + '" aria-checked="false" data-a="rec-tgt" data-v="' + c.id + '"><span class="mono">' + c.id + '</span>&nbsp;' + esc(c.text.length > 10 ? c.text.slice(0, 10) + '…' : c.text) + '</button>').join('') + '</div>' : '') +
       '<button type="button" class="dc-btn p wide" data-a="rec-claim-ok">' + I('plus') + '加進論證地圖</button></div>');
   };
   A['rec-tgt'] = (el) => { recT = recT === el.dataset.v ? '' : el.dataset.v; $$('[data-a="rec-tgt"]').forEach((b) => b.setAttribute('aria-checked', b.dataset.v === recT)); };
@@ -1061,11 +1061,11 @@
       }).join('') + '</div>';
       if (s.role === 'judge' && s.jrec) {
         const jr = R.jrecSum(s);
-        h += '<section class="mybench"><div class="lg-h"><span class="mono">YOUR BENCH · 列席評審</span><b>你的裁決</b></div><p>' + (jr && jr.rows.length ? '你在評審紀錄裡給了 ' + jr.rows.length + ' 段分數：正方合計 <b class="mono">' + jr.aff + '</b>、反方 <b class="mono">' + jr.neg + '</b>。' : '你在辯論中沒有留下分數。') + '最後，你判哪一方贏？</p>' +
+        h += '<section class="mybench"><div class="lg-h"><span class="mono">列席評審</span><b>你的裁決</b></div><p>' + (jr && jr.rows.length ? '你在評審紀錄裡給了 ' + jr.rows.length + ' 段分數：正方合計 <b class="mono">' + jr.aff + '</b>、反方 <b class="mono">' + jr.neg + '</b>。' : '你在辯論中沒有留下分數。') + '最後，你判哪一方贏？</p>' +
           '<div class="dc-chips" role="radiogroup" aria-label="你的裁決">' + [['aff', '正方'], ['draw', '平手'], ['neg', '反方']].map((x) => '<button type="button" role="radio" class="dc-chip ' + (x[0] === 'draw' ? '' : x[0]) + '" aria-checked="' + (s.jrec.pick === x[0]) + '" data-a="jr-pick" data-v="' + x[0] + '">' + (x[0] !== 'draw' ? DC.mark(x[0]) : '') + x[1] + '</button>').join('') + '</div>' +
           '<textarea class="dc-ta" rows="2" maxlength="120" data-in="jr-final" placeholder="總評：一兩句話，說說你的理由" aria-label="你的總評">' + esc(s.jrec.note || '') + '</textarea><small>你的裁決會和評審團並列公開，但不計入評審團票數。</small></section>';
       }
-      h += '<section class="lounge"><div class="lg-h"><span class="mono">SPECTATOR LOUNGE</span><b>觀眾席</b></div><p>這場辯論，哪一方說服了你？</p><div class="dc-chips" role="radiogroup" aria-label="觀眾投票">' +
+      h += '<section class="lounge"><div class="lg-h"><b>觀眾席</b></div><p>這場辯論，哪一方說服了你？</p><div class="dc-chips" role="radiogroup" aria-label="觀眾投票">' +
         [['aff', '正方'], ['neg', '反方'], ['undecided', '還沒決定']].map((x) => '<button type="button" role="radio" class="dc-chip ' + x[0] + '" aria-checked="' + (s.postVote === x[0]) + '" data-a="postvote" data-v="' + x[0] + '">' + (x[0] !== 'undecided' ? DC.mark(x[0]) : '') + x[1] + '</button>').join('') + '</div>' +
         '<small>' + (s.preVote ? '你賽前的立場：' + ({ aff: '正方', neg: '反方', undecided: '還沒想好' }[s.preVote]) + '。' : '') + '觀眾投票和評審分數分開計算，不會互相影響。</small></section>';
       h += '</main><footer class="jd-foot"><button type="button" class="dc-btn p wide" data-a="reveal"' + (all ? '' : ' disabled') + '>' + I('gavel') + (all ? '公布評審結果' : '評審合議中…') + '</button></footer>';
@@ -1117,7 +1117,7 @@
       const v = s.verdict, vz = (x) => ({ aff: '正方', neg: '反方', undecided: '未決定' }[x] || '沒有投票'), fresh = !!DC._revealFresh;
       const rs = s.judges.filter((j) => j.result), tEnd = 0.75 + rs.length * 0.28;
       let h = DC.top({ back: '大廳', kicker: 'FINAL VERDICT · VOL. ' + pad(s.no, 3), title: '裁決' });
-      h += '<main class="dc-scroll vd' + (fresh ? ' fresh' : '') + '">' + d3Slot(s, 'vd-3d') + '<div class="vd-top"><small class="mono">THE PANEL HAS DECIDED</small>' + DC.sealHtml(v);
+      h += '<main class="dc-scroll vd' + (fresh ? ' fresh' : '') + '">' + d3Slot(s, 'vd-3d') + '<div class="vd-top">' + DC.sealHtml(v);
       h += '<div class="vd-ballots" aria-hidden="true">' + rs.map((j, i) => { const J = R.JUDGES.filter((x) => x.id === j.id)[0], w = j.result.winner; return '<span class="ballot ' + w + '" style="--d:' + (0.75 + i * 0.28).toFixed(2) + 's"><i class="mono">' + J.mono + '</i><b>' + (w === 'draw' ? '＝' : DC.mark(w)) + '</b><small>' + (w === 'draw' ? '平手' : SZ(w)) + '</small></span>'; }).join('') + '</div>';
       h += '<p class="vd-split" style="--d:' + tEnd.toFixed(2) + 's" aria-label="評審票數：正方 ' + v.votes.aff + '，反方 ' + v.votes.neg + (v.votes.draw ? '，平手 ' + v.votes.draw : '') + '"><span class="aff">' + DC.mark('aff') + '正方</span><b class="mono">' + v.votes.aff + '</b><i>:</i><b class="mono">' + v.votes.neg + '</b><span class="neg">反方' + DC.mark('neg') + '</span></p>' +
         '<p class="vd-panel" style="--d:' + tEnd.toFixed(2) + 's">評審團票數' + (v.votes.draw ? '・另有 ' + v.votes.draw + ' 位判平手' : '') + '</p>' +
@@ -1125,7 +1125,7 @@
         '<h2 class="vd-motion">' + DC.tw(s.motion.title) + '</h2>' + (v.best ? '<p class="vd-best" style="--d:' + (tEnd + 1.1).toFixed(2) + 's">最佳辯手 <b>' + esc(v.best) + '</b></p>' : '') + '</div>';
       h += '<div class="dc-rule" aria-hidden="true"><i></i><em>◆</em><i></i></div>';
       h += DC.reportHtml(s);
-      h += '<section class="vd-aud"><div class="lg-h"><span class="mono">SPECTATOR LOUNGE</span><b>觀眾投票</b></div><div class="aud-row"><span><small>賽前</small><b class="' + (s.preVote || '') + '">' + vz(s.preVote) + '</b></span>' + I('next') + '<span><small>賽後（你）</small><b class="' + (s.postVote || '') + '">' + vz(s.postVote) + '</b></span></div>' +
+      h += '<section class="vd-aud"><div class="lg-h"><b>觀眾投票</b></div><div class="aud-row"><span><small>賽前</small><b class="' + (s.preVote || '') + '">' + vz(s.preVote) + '</b></span>' + I('next') + '<span><small>賽後（你）</small><b class="' + (s.postVote || '') + '">' + vz(s.postVote) + '</b></span></div>' +
         '<p>' + (s.preVote && s.postVote && s.preVote !== s.postVote && s.postVote !== 'undecided' ? '這場辯論改變了你的想法。' : s.postVote && s.postVote === s.preVote ? '你的立場沒有改變。' : '') + '觀眾投票與評審分數分開計算' + (s.postVote && s.postVote !== 'undecided' && v.winner !== 'draw' ? (s.postVote === v.winner ? '；這次你和評審團看法一致。' : '；這次你和評審團看法不同——這很正常。') : '。') + '</p></section>';
       h += '<div class="vd-act"><button type="button" class="dc-btn" data-a="open-vol" data-id="' + s.id + '">' + I('book') + '開啟檔案冊</button><button type="button" class="dc-btn" data-a="again" data-id="' + s.id + '">' + I('replay') + '再辯一場</button><button type="button" class="dc-btn p" data-a="home">回大廳</button></div></main>';
       return h;

@@ -16,7 +16,7 @@
   var S = { info: null, st: null, devs: null, devErr: '', fresh: null, chars: [], nudge: null, push: null, first: true, busy: false, confirm: '', open: {} };
   var toastT = 0;
   function toast(t) { var el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, 2800); }
-  function sec(t, id, em) { return '<h3 class="sec"' + (id ? ' id="' + id + '"' : '') + '>' + esc(t) + (em ? '<em>' + esc(em) + '</em>' : '') + '<b></b></h3>'; }
+  function sec(t, id) { return '<h3 class="sec"' + (id ? ' id="' + id + '"' : '') + '>' + esc(t) + '<b></b></h3>'; }  // 第三個參數（英文小標）不再輸出
   function when(ts) {
     if (!ts) return '';
     var d = new Date(ts), n = new Date(), p = function (x) { return ('0' + x).slice(-2); };
@@ -132,7 +132,7 @@
     else if (!st.ready) { line = '收件匣還沒部署好'; warn = 'deploy'; }
     else if (d && d.privacy.paused) line = '「這台手機」裡按了全部暫停，現在不收';
     else line = on ? '開著。捷徑送來的東西，打開餘溫時交給' + (ch ? ' ' + ch.name : '最近聊過的那位') : '關著。打開後才收得到捷徑送來的東西';
-    var h = '<section class="sc-hero' + (S.first ? ' sc-in' : '') + '"><div class="sc-tray">' + trayArt(on && st.ready) + '</div><div class="sc-id"><p class="ey">INBOX</p><h2>捷徑送來的，<br>TA 都收著</h2><p class="st' + (warn ? ' warn' : '') + '">' + esc(line) + '</p></div></section>';
+    var h = '<section class="sc-hero' + (S.first ? ' sc-in' : '') + '"><div class="sc-tray">' + trayArt(on && st.ready) + '</div><div class="sc-id"><h2>捷徑送來的，<br>TA 都收著</h2><p class="st' + (warn ? ' warn' : '') + '">' + esc(line) + '</p></div></section>';
     if (warn === 'deploy') h += '<div class="sc-warn" role="note"><b>還差一步：在 Supabase 部署收件匣</b><p>' + esc(st.why || '找不到 inbox 函式') + '</p><ol class="sc-steps"><li>Supabase 後台 → Edge Functions → 新增「inbox」，貼上 <code>supabase/functions/inbox/index.ts</code></li><li>函式設定裡關掉「Enforce JWT Verification」</li><li>SQL Editor 貼上 <code>supabase/sql/inbox.sql</code> 按 Run</li></ol><a class="btn sm" href="' + README + '" target="_blank" rel="noopener noreferrer">' + I.out + '完整步驟</a></div>';
     h += '<div class="gc sc-main"><label class="dv-sw"><span><b>收下捷徑送來的東西</b><small>收件匣只存到妳打開餘溫為止，最多 72 小時；交給 TA 就刪</small></span><input type="checkbox" class="sw" data-inbox-on' + (on ? ' checked' : '') + (d && d.privacy.paused ? ' disabled' : '') + '></label>';
     h += '<div class="sc-to"><p class="lb" id="scToL">交給誰</p><div class="chips" role="radiogroup" aria-labelledby="scToL">' + chipsTo() + '</div></div>';
@@ -247,7 +247,7 @@
     if (!d || !info) { $('#main').innerHTML = '<p class="sc-empty">要在 WARMTH OS 裡打開這一頁。</p>'; return; }
     var ios = info.os === 'ios' && !info.native, pad = info.device === 'tablet', nat = info.os === 'ios' && info.native;
     var h = '';
-    if (nat) h += '<section class="sc-hero' + (S.first ? ' sc-in' : '') + '"><div class="sc-tray">' + trayArt(true) + '</div><div class="sc-id"><p class="ey">SHORTCUTS</p><h2>App 版的捷徑，<br>不用自己建</h2><p class="st">「捷徑」App 搜尋「餘溫」就有：問 TA、把畫面給 TA 看、放下手機計時。</p></div></section>';
+    if (nat) h += '<section class="sc-hero' + (S.first ? ' sc-in' : '') + '"><div class="sc-tray">' + trayArt(true) + '</div><div class="sc-id"><h2>App 版的捷徑，<br>不用自己建</h2><p class="st">「捷徑」App 搜尋「餘溫」就有：問 TA、把畫面給 TA 看、放下手機計時。</p></div></section>';
     else { h += heroHTML(); h += tokensHTML(); }
     if (ios) {
       h += sec(pad ? '在 iPad 上建捷徑' : '在 iPhone 上建捷徑', 'sc-rcs', 'SHORTCUTS');

@@ -117,7 +117,7 @@
     }).join('');
     var h = '<div class="bgc-home' + (firstHome ? ' bg-enter' : '') + '">' +
       // 第一屏：一句招牌、陳列櫃、馬上可以開的一桌（解釋文字收掉：名牌亮暗本身就說明了；示範模式在頂列一個小標籤）
-      '<div class="bgc-sign"><p class="bgc-kicker">Warmth game room</p><h1 class="bgc-title">今晚，開哪一桌？</h1></div>' +
+      '<div class="bgc-sign"><h1 class="bgc-title">今晚，開哪一桌？</h1></div>' +
       '<div class="bgc-cab" aria-label="陳列櫃：九大類，' + total + ' 款，' + nPlay + ' 款可以在這裡開桌' + (nOwn ? '，' + nOwn + ' 款在自己的頁面' : '') + '"><i class="bgc-rivet l" aria-hidden="true"></i><i class="bgc-rivet r" aria-hidden="true"></i><div class="bgc-cab-in">' + cab + '</div></div>' +
       '<div id="bgc-quick"></div>' +
       '<div class="bg-sect"><h2 class="bg-h2">推薦對局</h2></div><div id="bgc-feature"></div>' +
@@ -138,7 +138,7 @@
     return BG.catalog.categories().map(function (c) {
       var mine = all.filter(function (e) { return e.category === c.id; }), L = LOOK[c.id] || {};
       var np = mine.filter(function (e) { return e.playable; }).length;
-      return '<section class="bgc-cat" id="bgc-cat-' + c.id + '" aria-labelledby="bgc-cath-' + c.id + '"><div class="bgc-cat-head"><span class="bgc-cat-emb">' + ART.object(c.id) + '</span><div><h2 id="bgc-cath-' + c.id + '">' + esc(c.zh) + '</h2><small>' + esc(c.en) + '</small></div>' +
+      return '<section class="bgc-cat" id="bgc-cat-' + c.id + '" aria-labelledby="bgc-cath-' + c.id + '"><div class="bgc-cat-head"><span class="bgc-cat-emb">' + ART.object(c.id) + '</span><div><h2 id="bgc-cath-' + c.id + '">' + esc(c.zh) + '</h2></div>' +
         '<div class="bgc-cat-n"><b>' + np + '<span style="font-size:13px;color:var(--bg-dim)"> / ' + mine.length + '</span></b>可遊玩</div></div>' +
         (L.note ? '<p class="bgc-cat-line">' + esc(L.note) + '</p>' : '') +
         '<ul class="bg-list bgc-games">' + mine.map(function (e) {
@@ -173,7 +173,7 @@
     var list = playables(), e = list[0];
     if (!e) {
       var ww = BG.catalog.get('werewolf');
-      el.innerHTML = '<div class="bg-plate bgc-feature"><div class="bgc-board">' + ART.object('deduction') + '</div><div class="bgc-feature-main"><h3>狼人殺</h3><span class="bgc-en">Werewolf</span>' +
+      el.innerHTML = '<div class="bg-plate bgc-feature"><div class="bgc-board">' + ART.object('deduction') + '</div><div class="bgc-feature-main"><h3>狼人殺</h3>' +
         '<p>俱樂部自己的牌桌還在製作中。現在最完整的是狼人殺：它在自己的頁面裡，有 AI 角色陪你玩。</p><div class="bgc-meta">' + U.tag('external') + '</div></div>' +
         (ww && ww.href ? '<div class="bgc-feature-act"><button type="button" class="bg-btn is-primary" data-a="ext" data-href="' + esc(ww.href) + '">打開狼人殺</button></div>' : '') + '</div>';
       return;
@@ -183,7 +183,7 @@
     var qk = $('#bgc-quick');
     if (qk) qk.innerHTML = '<div class="bgc-quick"><span class="bgc-quick-t"><small>今晚推薦</small><b>' + nameHTML(e.name) + '</b></span>' +
       '<button type="button" class="bg-btn is-primary is-small" data-a="new-room" data-id="' + esc(e.id) + '"' + (p ? ' data-invite="' + esc(p.id) + '"' : '') + '>開一桌</button></div>';
-    el.innerHTML = '<div class="bg-plate bgc-feature"><div class="bgc-board">' + ART.board(e.id, { category: e.category, ring: isProject(e.id) }) + '</div><div class="bgc-feature-main"><h3>' + nameHTML(e.name) + '</h3><span class="bgc-en">' + esc(e.en) + '</span>' +
+    el.innerHTML = '<div class="bg-plate bgc-feature"><div class="bgc-board">' + ART.board(e.id, { category: e.category, ring: isProject(e.id) }) + '</div><div class="bgc-feature-main"><h3>' + nameHTML(e.name) + '</h3>' +
       '<p>' + esc(e.blurb) + '</p><div class="bgc-meta"><span>' + icon('seat') + esc(u.range(e.seats)) + ' 人</span><span>' + icon('clock') + esc(u.range(e.minutes)) + ' 分</span><span aria-label="難度 ' + (e.difficulty || 0) + ' / 5">難度 ' + u.pips(e.difficulty || 0) + '</span></div></div>' +
       (p ? '<div class="bgc-invite">' + A().face(p, 40) + '<p class="bgc-invite-txt"><b>' + esc(p.name) + '</b>今晚有空' + (pe ? '，<span class="bgc-best">' + esc(pe.zh) + '</span>：' + esc(pe.note) : '') + '。</p></div>' : '') +
       '<div class="bgc-feature-act"><button type="button" class="bg-btn" data-a="detail" data-id="' + esc(e.id) + '">看規則</button><button type="button" class="bg-btn is-primary" data-a="new-room" data-id="' + esc(e.id) + '"' + (p ? ' data-invite="' + esc(p.id) + '"' : '') + '>' + (p ? '邀 ' + esc(p.name) + ' 開一桌' : '開一桌') + '</button></div>' +
@@ -228,7 +228,7 @@
       ['公開資訊', e.publicInfo.length ? esc(e.publicInfo.join('、')) : na],
       ['私人資訊', e.manifest ? (e.privateInfo.length ? esc(e.privateInfo.join('、')) : '沒有') : na]
     ];
-    var body = '<div class="bgc-det-head">' + ART.object(e.category) + '<div><small>' + esc(cat.zh) + (e.en ? '・' + esc(e.en) : '') + '</small><h3>' + esc(e.name) + '</h3>' + U.tag(e.status) + '</div></div>' +
+    var body = '<div class="bgc-det-head">' + ART.object(e.category) + '<div><small>' + esc(cat.zh) + '</small><h3>' + esc(e.name) + '</h3>' + U.tag(e.status) + '</div></div>' +
       '<p class="bg-body bgc-det-blurb">' + esc(e.blurb) + '</p>' +
       (isVersion(id) ? '<p class="bgc-det-hint">這是你在桌遊工坊凍結的第 ' + esc(id.replace(/^.*\.v/, '')) + ' 版。之後再改企劃，不會改到這一版，也不會改到用這一版開的對局與存檔。</p>' : '') + (e.hint ? '<p class="bgc-det-hint">' + esc(e.statusNote) + '。' + esc(e.hint) + '</p>' : '<p class="bgc-det-hint">' + esc(e.statusNote) + '。</p>') +
       // 有接上引擎（有 manifest）才畫「遊戲資料」紙卡；還沒接的不畫一整面「尚未接入」，改成一句老實的狀態＋預計的人數與時長

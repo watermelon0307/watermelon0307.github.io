@@ -42,7 +42,7 @@
   }
   function playHtml() {
     var c = O.config, v = Math.round(c.vol * 100);
-    return '<div class="sec"><i></i>播放<em>PLAYBACK</em><b></b></div>' +
+    return '<div class="sec"><i></i>播放<b></b></div>' +
       '<div class="gc">' +
       '<label class="rowc"><span class="t"><b>App 配樂</b><span>打開 App 時換成它的 OST，切換時交叉淡入淡出</span></span><input type="checkbox" class="sw" role="switch" id="cOn"' + (c.on ? ' checked' : '') + ' aria-label="App 配樂"></label>' +
       '<div class="rowc col"><span class="t"><b>音量</b><span>只調配樂，不影響語音、音效和音樂 App</span></span>' +
@@ -56,7 +56,7 @@
   }
   function libHtml() {
     var st = O.state;
-    return '<div class="sec"><i></i>OST 曲庫<em>LIBRARY</em><b></b></div>' +
+    return '<div class="sec"><i></i>OST 曲庫<b></b></div>' +
       '<div class="gc lib" id="lib">' + O.tracks.map(function (t) {
         var n = usedBy(t.id).length, on = st.id === t.id && st.playing, pv = st.preview === t.id;
         return '<div class="trow" data-act="pv" data-id="' + t.id + '">' + art(t, on) +
@@ -65,7 +65,7 @@
       }).join('') + '</div>';
   }
   function appsHtml() {
-    var h = '<div class="sec"><i></i>每個 App 的配樂<em>PER APP</em><b></b></div>';
+    var h = '<div class="sec"><i></i>每個 App 的配樂<b></b></div>';
     O.groups.forEach(function (g) {
       var list = O.apps.filter(function (a) { return a.group === g[0]; });
       if (!list.length) return;

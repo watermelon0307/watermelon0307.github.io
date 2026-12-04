@@ -1,28 +1,27 @@
-/* 收藏夾（Favorites）的統一介面（深夜藍玻璃）：見 os/skin/kit.css
+/* 收藏夾（Favorites）的統一介面（霧 Mist（淺色預設＋夜））：見 os/skin/kit.css
    這頁的主角是立體玻璃風琴夾和一圈雙面玻璃卡（內容，不改）。外框對齊統一規格：
-   整頁換成夜藍漸層、左上 36px 玻璃圓鈕、英文小字＋大標題、清空鈕改成膠囊、卡片背面的按鈕與輸入對齊玻璃樣式。 */
+   整頁換成霧白（夜：墨藍）、左上 36px 圓鈕、中文大標題（英文小字已拿掉）、清空鈕、卡片背面的按鈕與輸入改成實色。 */
 html.wk body { background: var(--wk-bg0); background-image: var(--wk-bg); background-attachment: fixed; color: var(--wk-ink); }
-html.wk #fav { --ink: #EAF1FF; --mut: #AFC0E8; --dim: #7F8FB8; --line: rgba(200, 215, 255, .13); color: var(--wk-ink); }
+html.wk #fav { --ink: var(--wk-ink); --mut: var(--wk-ink-2); --dim: var(--wk-ink-3); --line: var(--wk-line); color: var(--wk-ink); }
 
 /* 頂部 */
 html.wk #fav .fv-ib {
   width: 36px; height: 36px; border-radius: 18px; color: var(--wk-ink);
-  background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04)); box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 8px 18px -10px rgba(0, 0, 0, .6);
-  -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur);
+  background: var(--wk-surface-2); box-shadow: none;
 }
 html.wk #fav .fv-ib svg { width: 18px; height: 18px; }
-html.wk #fav .fv-clr { height: 32px; padding: 0 14px; border-radius: 16px; background: rgba(255, 143, 163, .12); box-shadow: inset 0 0 0 1px rgba(255, 143, 163, .28); color: var(--wk-bad); font: 700 12.5px/1 var(--wk-sans); letter-spacing: .06em; }
-html.wk #fav .fv-kick { font: 600 10.5px/1.4 var(--wk-sans); letter-spacing: .3em; text-transform: uppercase; color: var(--wk-ink-3); }
-html.wk #fav .fv-h { margin-top: 6px; font: 800 28px/1.2 var(--wk-sans); letter-spacing: .04em; color: var(--wk-ink); }
-html.wk #fav .fv-u { color: var(--wk-ink-3); }
-html.wk #fav .fv-rule { background: linear-gradient(90deg, var(--wk-acc) 0, var(--wk-acc-2) 34px, var(--wk-line) 34px, transparent); }
-html.wk #fav .fv-aura { background: radial-gradient(closest-side, rgba(169, 196, 255, .22), rgba(201, 178, 255, .08) 55%, transparent); }
-html.wk #fav .fv-empty h3 { font: 800 17px/1.4 var(--wk-sans); letter-spacing: .04em; }
+html.wk #fav .fv-clr { height: 32px; padding: 0 12px; border-radius: 10px; font-style: normal; background: var(--wk-bad-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wk-bad) 28%, transparent); color: var(--wk-bad); font: 700 12.5px/1 var(--wk-sans); letter-spacing: .06em; }
+html.wk #fav .fv-h { margin-top: 0; font: 700 28px/1.2 var(--wk-serif); letter-spacing: .02em; color: var(--wk-ink); }
+html.wk #fav .fv-n { font-family: var(--wk-serif); font-weight: 400; font-variant-numeric: tabular-nums; background: none; -webkit-text-fill-color: currentColor; color: var(--wk-ink-2); }
+html.wk #fav .fv-u { color: var(--wk-ink-3); letter-spacing: 0; }
+html.wk #fav .fv-rule { display: none; }
+html.wk #fav .fv-aura { display: none; }
+html.wk #fav .fv-empty h3 { font: 600 18px/1.4 var(--wk-serif); letter-spacing: .02em; }
 html.wk #fav .fv-empty p { color: var(--wk-ink-2); }
 html.wk #fav .fx-hint, html.wk #fav .dk-pos small { color: var(--wk-ink-3); }
 
 /* 卡片背面的按鈕、筆記輸入 */
-html.wk #fav .dk-b { background: rgba(255, 255, 255, .08); box-shadow: var(--wk-edge); color: var(--wk-ink); font-family: var(--wk-sans); font-weight: 700; letter-spacing: .08em; }
-html.wk #fav .dk-b.del { background: rgba(255, 143, 163, .14); box-shadow: inset 0 0 0 1px rgba(255, 143, 163, .3); color: var(--wk-bad); }
-html.wk #fav .dk-ne { border-radius: 14px; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); color: var(--wk-ink); }
-html.wk #fav .dk-turn { background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04)); box-shadow: inset 0 0 0 1px var(--wk-line-2); }
+html.wk #fav .dk-b { background: var(--wk-surface-2); box-shadow: none; color: var(--wk-ink); font-family: var(--wk-sans); font-weight: 600; letter-spacing: 0; }
+html.wk #fav .dk-b.del { background: var(--wk-bad-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wk-bad) 30%, transparent); color: var(--wk-bad); }
+html.wk #fav .dk-ne { border-radius: 10px; background: var(--wk-surface-2); box-shadow: none; color: var(--wk-ink); }
+html.wk #fav .dk-turn { background: var(--wk-surface-2); box-shadow: inset 0 0 0 1px var(--wk-line-2); }

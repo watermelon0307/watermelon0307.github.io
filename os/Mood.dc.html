@@ -25,12 +25,12 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
 .ns{scrollbar-width:none}.ns::-webkit-scrollbar{display:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .hw{font-family:'Iansui','Noto Sans TC',serif}
-.gls{background:linear-gradient(rgba(255,255,255,.07),rgba(255,255,255,0) 60px),rgba(20,32,68,.62);backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);box-shadow:0 1px 2px rgba(0,0,0,.3),0 18px 40px -14px rgba(0,0,0,.75),inset 0 0 0 1px rgba(190,215,255,.16),inset 0 1px 0 rgba(255,255,255,.12)}
-.gc{background:linear-gradient(rgba(255,255,255,.06),rgba(255,255,255,0) 90px),rgba(22,34,72,.55);box-shadow:0 14px 30px -16px rgba(0,0,0,.6),inset 0 0 0 1px rgba(190,215,255,.12),inset 0 1px 0 rgba(255,255,255,.09)}
-.gbtn{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(190,215,255,.16),inset 0 1px 0 rgba(255,255,255,.1);color:#EAF1FF}
-.pbtn{background:linear-gradient(rgba(255,255,255,.28),rgba(255,255,255,0) 55%),linear-gradient(110deg,#6FB4FF,#9D8CFF);color:#06102A;box-shadow:0 10px 24px -10px rgba(111,180,255,.75)}
-.gt{background:linear-gradient(120deg,#FFFFFF 20%,#9FCAFF);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800;letter-spacing:.06em}
-.kick{font-size:10.5px;line-height:14px;font-weight:700;letter-spacing:.32em;color:#6FB4FF}
+.gls{background:var(--wk-surface);box-shadow:var(--wk-edge),var(--wk-shadow);backdrop-filter:var(--wk-blur);-webkit-backdrop-filter:var(--wk-blur);color:var(--wk-ink)}
+.gc{background:var(--wk-surface);box-shadow:var(--wk-edge),var(--wk-shadow)}
+.gbtn{background:var(--wk-surface);box-shadow:inset 0 0 0 1px var(--wk-line-2);color:var(--wk-ink)}
+.pbtn{background:var(--wk-btn);color:var(--wk-btn-ink);box-shadow:none}
+.gt{color:var(--wk-ink);font-family:var(--wk-serif);font-weight:700;letter-spacing:.02em}
+.kick{font-size:13px;line-height:18px;font-weight:500;letter-spacing:0;color:var(--wk-ink-2);font-variant-numeric:tabular-nums}
 @keyframes tw{0%,100%{opacity:.25}50%{opacity:1}}
 @keyframes pop0{0%{transform:scale(0) rotate(-25deg)}55%{transform:scale(1.22) rotate(8deg)}78%{transform:scale(.92) rotate(-3deg)}100%{transform:none}}
 @keyframes pop1{0%{transform:scale(0) rotate(-25deg)}55%{transform:scale(1.22) rotate(8deg)}78%{transform:scale(.92) rotate(-3deg)}100%{transform:none}}
@@ -41,7 +41,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
 .wig{animation:wig 1.2s ease-in-out infinite}.brt{animation:brt 2.2s ease-in-out infinite}.bob{animation:bob 2.6s ease-in-out infinite}
 </style>
 </helmet>
-<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; color: #EAF1FF; background: radial-gradient(80% 45% at 15% 0%, rgba(74,112,255,.3), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(157,140,255,.16), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(126,96,255,.22), transparent 70%), linear-gradient(180deg, #0A1330 0%, #070D1F 55%, #050916 100%)">
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; color: var(--wk-ink); background: var(--wk-bg)">
   <svg aria-hidden="true" width="0" height="0" style="position: absolute">
     <defs>
       <filter id="cray" x="-12%" y="-12%" width="124%" height="124%"><feTurbulence type="fractalNoise" sc-camel-base-frequency=".9" sc-camel-num-octaves="2" seed="5" result="n"></feTurbulence><feDisplacementMap in="SourceGraphic" in2="n" scale="1.7" sc-camel-x-channel-selector="R" sc-camel-y-channel-selector="G" result="d"></feDisplacementMap><feTurbulence type="fractalNoise" sc-camel-base-frequency=".55" sc-camel-num-octaves="2" seed="11" result="g"></feTurbulence><feColorMatrix in="g" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 -4 1.9" result="w"></feColorMatrix><feComposite in="w" in2="d" operator="in" result="wi"></feComposite><feMerge><feMergeNode in="d"></feMergeNode><feMergeNode in="wi"></feMergeNode></feMerge></filter>
@@ -50,7 +50,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
   <svg aria-hidden="true" sc-camel-view-box="0 0 390 844" width="390" height="844" style="position: absolute; left: 0; top: 0; pointer-events: none">
     <path d="{{stars}}" fill="#FFFFFF" opacity=".5"></path>
     <path d="M330 70a14 14 0 1 1-12-20 11 11 0 0 0 12 20z" fill="#FFE7B0" opacity=".9"></path>
-    <path d="M60 98c-6 0-9-6-5-10 1-6 8-8 12-4 3-6 13-6 15 1 6 0 8 8 2 10z" fill="rgba(190,215,255,.1)" stroke="rgba(190,215,255,.35)" stroke-width="1.4"></path>
+    <path d="M60 98c-6 0-9-6-5-10 1-6 8-8 12-4 3-6 13-6 15 1 6 0 8 8 2 10z" fill="var(--wk-line)" stroke="var(--wk-line-2)" stroke-width="1.4"></path>
     <path d="M300 102l1.4 3.2 3.2 1.4-3.2 1.4-1.4 3.2-1.4-3.2-3.2-1.4 3.2-1.4z" fill="#BFD9FF" style="animation: tw 3s ease-in-out infinite"></path>
   </svg>
 
@@ -66,26 +66,26 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
         <button aria-label="上個月" sc-camel-on-click="{{prev}}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5c-2.6 2.3-4.6 4.4-6 6.6 1.6 2.1 3.6 4.1 6 6.4"></path></svg></button>
         <div style="display: flex; flex-direction: column; align-items: center; min-width: 112px">
           <div class="gt" style="font-size: 30px; line-height: 38px">{{monthName}}</div>
-          <svg aria-hidden="true" sc-camel-view-box="0 0 110 10" width="96" height="9" style="display: block; margin-top: -4px"><defs><linearGradient id="mdLine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6FB4FF"></stop><stop offset="1" stop-color="#FF9FCF"></stop></linearGradient></defs><path d="M3 6c20-5 40 2 62-1s30 1 42-2" fill="none" stroke="url(#mdLine)" stroke-width="3.4" stroke-linecap="round" opacity=".95"></path></svg>
+          <svg aria-hidden="true" sc-camel-view-box="0 0 110 10" width="96" height="9" style="display: block; margin-top: -4px"><defs><linearGradient id="mdLine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--wk-acc)"></stop><stop offset="1" stop-color="var(--wk-acc)"></stop></linearGradient></defs><path d="M3 6c20-5 40 2 62-1s30 1 42-2" fill="none" stroke="url(#mdLine)" stroke-width="3.4" stroke-linecap="round" opacity=".95"></path></svg>
           <div class="kick" style="margin-top: 4px">{{yearLabel}}</div>
         </div>
         <button aria-label="下個月" sc-camel-on-click="{{next}}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5c2.6 2.3 4.6 4.4 6 6.6-1.6 2.1-3.6 4.1-6 6.4"></path></svg></button>
       </div>
     </div>
 
-    <div style="flex: none; display: flex; align-items: center; justify-content: center; gap: 18px; font-size: 13px; color: #AEBCDC">
+    <div style="flex: none; display: flex; align-items: center; justify-content: center; gap: 18px; font-size: 13px; color: var(--wk-ink-2)">
       <span style="display: flex; align-items: center; gap: 6px"><svg aria-hidden="true" sc-camel-view-box="0 0 48 48" width="22" height="22"><g><path d="M24.5 7.2c10.3.2 18 8.3 17.7 18.6-.3 10.2-8.4 17.6-18.5 17.4C13.6 43 6 35.1 6.2 25.1 6.4 14.9 14.3 7 24.5 7.2z" fill="#F7D35C" stroke="#C99A1E" stroke-width="2"></path><path d="M15 24.6h5M28 24.6h5" stroke="#1B2140" stroke-width="2.8" stroke-linecap="round"></path></g></svg>我是圓的</span>
       <span style="display: flex; align-items: center; gap: 6px"><svg aria-hidden="true" sc-camel-view-box="0 0 48 48" width="22" height="22"><g><path d="M11.2 8.6c8.5-.9 17.3-.8 25.9 0 2.5.2 4 1.8 4.1 4.3.4 8.7.4 17.6-.1 26.3-.1 2.4-1.7 3.8-4.1 4-8.7.6-17.6.5-26.3-.1-2.3-.2-3.8-1.7-3.9-4.1-.4-8.6-.4-17.4.1-26 .1-2.4 1.6-4.1 4.3-4.4z" fill="#C3B3EE" stroke="#8D78CC" stroke-width="2"></path><path d="M15 24.6h5M28 24.6h5" stroke="#1B2140" stroke-width="2.8" stroke-linecap="round"></path></g></svg>沈硯是方的</span>
     </div>
 
-    <div style="flex: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 12px 10px 2px; text-align: center; font-size: 12.5px; font-weight: 700; color: #7889B0"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
+    <div style="flex: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 12px 10px 2px; text-align: center; font-size: 12.5px; font-weight: 700; color: var(--wk-ink-3)"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
 
     <div class="ns" style="flex: 1; min-height: 0; overflow-y: auto; padding: 0 10px 150px">
       <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 2px; transform: {{gridT}}; opacity: {{gridOp}}; transition: {{gridTrans}}">
         <sc-for list="{{cells}}" as="c" hint-placeholder-count="35">
           <button sc-camel-on-click="{{c.tap}}" aria-label="{{c.aria}}" aria-hidden="{{c.hid}}" style="position: relative; height: 110px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 4px; opacity: {{c.op}}; pointer-events: {{c.pe}}">
             <span style="position: relative; height: 24px; display: flex; align-items: center; justify-content: center; font-size: {{c.fs}}; color: {{c.ink}}">{{c.label}}
-              <svg aria-hidden="true" sc-camel-view-box="0 0 50 30" width="50" height="30" style="position: absolute; left: 50%; top: 50%; margin: -15px 0 0 -25px; overflow: visible; opacity: {{c.ring}}"><path d="M8 17c-2-8 9-12 19-11 10 1 18 5 15 12-3 7-17 8-26 5-6-2-9-6-5-11" fill="none" stroke="#FFC98A" stroke-width="2" stroke-linecap="round"></path></svg>
+              <svg aria-hidden="true" sc-camel-view-box="0 0 50 30" width="50" height="30" style="position: absolute; left: 50%; top: 50%; margin: -15px 0 0 -25px; overflow: visible; opacity: {{c.ring}}"><path d="M8 17c-2-8 9-12 19-11 10 1 18 5 15 12-3 7-17 8-26 5-6-2-9-6-5-11" fill="none" style="stroke: var(--wk-acc)" stroke-width="2" stroke-linecap="round"></path></svg>
             </span>
             <span class="{{c.meCls}}" style="display: block; width: 38px; height: 38px; opacity: {{c.meOp}}">
               <svg aria-hidden="true" sc-camel-view-box="0 0 48 48" width="38" height="38" style="display: block; overflow: visible"><g><path d="{{c.me.body}}" fill="{{c.me.c}}" stroke="{{c.me.e}}" stroke-width="1.8" stroke-dasharray="{{c.me.dash}}"></path><ellipse cx="14.5" cy="31" rx="3.3" ry="2" fill="#F27C86" opacity="{{c.me.blush}}"></ellipse><ellipse cx="33.5" cy="31" rx="3.3" ry="2" fill="#F27C86" opacity="{{c.me.blush}}"></ellipse><path d="{{c.me.eyes}}" fill="{{c.me.ef}}" stroke="#1B2140" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{c.me.hl}}" fill="#FFFFFF"></path><path d="{{c.me.mouth}}" fill="{{c.me.mf}}" stroke="#1B2140" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{c.me.acc}}" fill="{{c.me.af}}" stroke="{{c.me.as}}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></g></svg>
@@ -100,22 +100,22 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
   </div>
 
   <div style="position: absolute; right: 18px; bottom: 26px; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; pointer-events: none">
-    <div style="max-width: 250px; padding: 10px 16px; box-sizing: border-box; border-radius: 18px 18px 6px 18px; background: linear-gradient(rgba(255,255,255,.1), rgba(255,255,255,.02)), rgba(28,42,88,.88); box-shadow: inset 0 0 0 1px rgba(190,215,255,.2), 0 14px 30px -12px rgba(0,0,0,.6); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); font-family: 'Iansui', 'Noto Sans TC', serif; font-size: 16px; line-height: 22px; opacity: {{bub.op}}; transform: {{bub.t}}; transform-origin: 100% 100%; transition: opacity .3s, transform .45s cubic-bezier(.2,1.3,.3,1)">{{bub.text}}</div>
+    <div style="max-width: 250px; padding: 10px 16px; box-sizing: border-box; border-radius: 18px 18px 6px 18px; background: var(--wk-glass); box-shadow: var(--wk-edge), var(--wk-float-shadow); backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4); font-family: 'Iansui', 'Noto Sans TC', serif; font-size: 16px; line-height: 22px; opacity: {{bub.op}}; transform: {{bub.t}}; transform-origin: 100% 100%; transition: opacity .2s, transform .24s cubic-bezier(.2,.8,.2,1)">{{bub.text}}</div>
     <button sc-camel-on-click="{{openToday}}" aria-label="記錄今天的心情" class="pbtn" style="pointer-events: auto; width: 62px; height: 62px; box-sizing: border-box; border-radius: 22px; display: flex; align-items: center; justify-content: center">
-      <svg class="bob" aria-hidden="true" width="28" height="28" sc-camel-view-box="0 0 24 24" fill="none" stroke="#06102A" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 19.5l1-4.4L15.8 4.8c.8-.8 2-.8 2.8 0l.6.6c.8.8.8 2 0 2.8L8.9 18.5z"></path><path d="M13.8 6.8l3.4 3.4M4.5 19.5l4.4-1"></path></svg>
+      <svg aria-hidden="true" width="28" height="28" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 19.5l1-4.4L15.8 4.8c.8-.8 2-.8 2.8 0l.6.6c.8.8.8 2 0 2.8L8.9 18.5z"></path><path d="M13.8 6.8l3.4 3.4M4.5 19.5l4.4-1"></path></svg>
     </button>
   </div>
 
-  <button aria-label="關閉" sc-camel-on-click="{{closeSheet}}" style="position: absolute; inset: 0; background: rgba(3,6,16,.55); opacity: {{sh.op}}; pointer-events: {{sh.pe}}; transition: opacity .35s"></button>
-  <div style="position: absolute; left: 0; right: 0; bottom: 0; max-height: 780px; overflow-y: auto; padding: 14px 20px 28px; box-sizing: border-box; background: linear-gradient(rgba(255,255,255,.08), rgba(255,255,255,0) 90px), rgba(16,26,58,.95); box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 1px rgba(190,215,255,.12), 0 -20px 40px -12px rgba(0,0,0,.55); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border-radius: 30px 30px 0 0; transform: {{sh.t}}; visibility: {{sh.vis}}; transition: transform .5s cubic-bezier(.2,.95,.25,1), visibility .5s; display: flex; flex-direction: column; gap: 14px" class="ns">
-    <div style="align-self: center; flex: none; width: 46px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.22)"></div>
+  <button aria-label="關閉" sc-camel-on-click="{{closeSheet}}" style="position: absolute; inset: 0; background: var(--wk-scrim); opacity: {{sh.op}}; pointer-events: {{sh.pe}}; transition: opacity .35s"></button>
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; max-height: 780px; overflow-y: auto; padding: 14px 20px 28px; box-sizing: border-box; background: var(--wk-surface-solid); box-shadow: var(--wk-edge), var(--wk-float-shadow); border-radius: 16px 16px 0 0; transform: {{sh.t}}; visibility: {{sh.vis}}; transition: transform .5s cubic-bezier(.2,.95,.25,1), visibility .5s; display: flex; flex-direction: column; gap: 14px" class="ns">
+    <div style="align-self: center; flex: none; width: 46px; height: 5px; border-radius: 3px; background: var(--wk-surface-2)"></div>
 
     <sc-if value="{{sh.isPick}}" hint-placeholder-val="{{true}}">
       <div style="display: flex; flex-direction: column; gap: 12px">
-        <div style="display: flex; align-items: baseline; gap: 10px"><div style="font-size: 22px; line-height: 30px; font-weight: 800">{{pk.title}}</div><div style="font-size: 13.5px; color: #8C9BC2">{{pk.date}}</div></div>
+        <div style="display: flex; align-items: baseline; gap: 10px"><div style="font-size: 22px; line-height: 30px; font-weight: 800">{{pk.title}}</div><div style="font-size: 13.5px; color: var(--wk-ink-2)">{{pk.date}}</div></div>
         <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 6px">
           <sc-for list="{{pk.beans}}" as="b" hint-placeholder-count="8">
-            <button sc-camel-on-click="{{b.pick}}" aria-label="{{b.name}}" aria-pressed="{{b.on}}" style="position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0 4px; font-size: 13.5px; font-weight: 600; color: #DCE4FF">
+            <button sc-camel-on-click="{{b.pick}}" aria-label="{{b.name}}" aria-pressed="{{b.on}}" style="position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0 4px; font-size: 13.5px; font-weight: 600; color: var(--wk-ink)">
               <svg aria-hidden="true" sc-camel-view-box="0 0 70 70" width="70" height="70" style="position: absolute; left: 50%; top: 2px; margin-left: -35px; overflow: visible; opacity: {{b.ring}}; transition: opacity .25s; pointer-events: none"><path d="M14 40c-4-14 8-28 24-27 15 1 24 12 20 26-4 13-20 18-32 14-8-3-13-9-9-17" fill="none" stroke="#8FC0FF" stroke-width="2.2" stroke-linecap="round"></path></svg>
               <span class="{{b.cls}}" style="display: block; width: 56px; height: 56px; transform: {{b.t}}; transition: transform .35s cubic-bezier(.3,1.6,.5,1)">
                 <svg aria-hidden="true" sc-camel-view-box="0 0 48 48" width="56" height="56" style="display: block; overflow: visible"><g><path d="{{b.body}}" fill="{{b.c}}" stroke="{{b.e}}" stroke-width="1.8" stroke-dasharray="{{b.dash}}"></path><ellipse cx="14.5" cy="31" rx="3.3" ry="2" fill="#F27C86" opacity="{{b.blush}}"></ellipse><ellipse cx="33.5" cy="31" rx="3.3" ry="2" fill="#F27C86" opacity="{{b.blush}}"></ellipse><path d="{{b.eyes}}" fill="{{b.ef}}" stroke="#1B2140" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{b.hl}}" fill="#FFFFFF"></path><path d="{{b.mouth}}" fill="{{b.mf}}" stroke="#1B2140" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{b.acc}}" fill="{{b.af}}" stroke="{{b.as}}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></g></svg>
@@ -124,15 +124,15 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
             </button>
           </sc-for>
         </div>
-        <div style="display: flex; align-items: center; gap: 10px; border-bottom: 1.5px dashed rgba(190,215,255,.25)">
+        <div style="display: flex; align-items: center; gap: 10px; border-bottom: 1.5px dashed var(--wk-line-2)">
           <label for="mnote" class="sr">留一句話</label>
           <input id="mnote" value="{{pk.note}}" sc-camel-on-change="{{onNote}}" placeholder="寫一句話給這一天…" autocomplete="off" class="hw" style="flex: 1; min-width: 0; height: 46px; border: 0; outline: 0; background: transparent; font-size: 17px">
         </div>
         <div style="display: flex; align-items: center; gap: 10px; min-height: 44px">
-          <svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="#AEBCDC" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 11V8.6a4 4 0 0 1 8 0V11M6.5 11h11v8.5h-11z"></path></svg>
+          <svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-2)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 11V8.6a4 4 0 0 1 8 0V11M6.5 11h11v8.5h-11z"></path></svg>
           <span style="flex: 1; font-size: 14.5px; font-weight: 600">只有我看得到</span>
           <button role="switch" aria-checked="{{pk.lockStr}}" aria-label="只有我看得到" sc-camel-on-click="{{toggleLock}}" style="width: 58px; height: 44px; display: flex; align-items: center">
-            <span style="position: relative; display: block; width: 56px; height: 32px; box-sizing: border-box; border-radius: 16px; background: {{pk.swBg}}; box-shadow: inset 0 0 0 1px rgba(190,215,255,.16); transition: background .3s"><span style="position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 12px; background: #FFFFFF; box-shadow: 0 2px 6px rgba(0,0,0,.35); transform: {{pk.swT}}; transition: transform .35s cubic-bezier(.3,1.5,.5,1)"></span></span>
+            <span style="position: relative; display: block; width: 56px; height: 32px; box-sizing: border-box; border-radius: 16px; background: {{pk.swBg}}; box-shadow: inset 0 0 0 1px var(--wk-line); transition: background .3s"><span style="position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 12px; background: #FFFFFF; box-shadow: 0 2px 6px rgba(0,0,0,.35); transform: {{pk.swT}}; transition: transform .35s cubic-bezier(.3,1.5,.5,1)"></span></span>
           </button>
         </div>
         <button sc-camel-on-click="{{record}}" class="pbtn" style="height: 54px; border-radius: 18px; font-size: 16px; font-weight: 800; opacity: {{pk.btnOp}}">記下來</button>
@@ -143,13 +143,13 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
       <div style="display: flex; flex-direction: column; gap: 14px">
         <div style="font-size: 22px; line-height: 30px; font-weight: 800">{{dy.title}}</div>
         <div style="display: flex; justify-content: center; gap: 40px">
-          <div style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 13.5px; color: #C9D3F0">
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 13.5px; color: var(--wk-ink-2)">
             <span style="display: block; width: 78px; height: 78px">
               <svg aria-hidden="true" sc-camel-view-box="0 0 48 48" width="78" height="78" style="display: block; overflow: visible"><g><path d="{{dy.me.body}}" fill="{{dy.me.c}}" stroke="{{dy.me.e}}" stroke-width="1.8" stroke-dasharray="{{dy.me.dash}}"></path><ellipse cx="14.5" cy="31" rx="3.3" ry="2" fill="#F27C86" opacity="{{dy.me.blush}}"></ellipse><ellipse cx="33.5" cy="31" rx="3.3" ry="2" fill="#F27C86" opacity="{{dy.me.blush}}"></ellipse><path d="{{dy.me.eyes}}" fill="{{dy.me.ef}}" stroke="#1B2140" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{dy.me.hl}}" fill="#FFFFFF"></path><path d="{{dy.me.mouth}}" fill="{{dy.me.mf}}" stroke="#1B2140" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{dy.me.acc}}" fill="{{dy.me.af}}" stroke="{{dy.me.as}}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></g></svg>
             </span>
             <span>我 · {{dy.meName}}</span>
           </div>
-          <div style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 13.5px; color: #C9D3F0; opacity: {{dy.hisOp}}">
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 13.5px; color: var(--wk-ink-2); opacity: {{dy.hisOp}}">
             <span style="display: block; width: 78px; height: 78px">
               <svg aria-hidden="true" sc-camel-view-box="0 0 48 48" width="78" height="78" style="display: block; overflow: visible"><g><path d="{{dy.his.body}}" fill="{{dy.his.c}}" stroke="{{dy.his.e}}" stroke-width="1.8" stroke-dasharray="{{dy.his.dash}}"></path><ellipse cx="14.5" cy="31" rx="3.3" ry="2" fill="#F27C86" opacity="{{dy.his.blush}}"></ellipse><ellipse cx="33.5" cy="31" rx="3.3" ry="2" fill="#F27C86" opacity="{{dy.his.blush}}"></ellipse><path d="{{dy.his.eyes}}" fill="{{dy.his.ef}}" stroke="#1B2140" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{dy.his.hl}}" fill="#FFFFFF"></path><path d="{{dy.his.mouth}}" fill="{{dy.his.mf}}" stroke="#1B2140" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{dy.his.acc}}" fill="{{dy.his.af}}" stroke="{{dy.his.as}}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></g></svg>
             </span>
@@ -157,10 +157,10 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
           </div>
         </div>
         <div class="gc" style="padding: 12px 16px; box-sizing: border-box; border-radius: 20px">
-          <div style="font-size: 12px; color: #8C9BC2">我的日記 {{dy.lockText}}</div>
+          <div style="font-size: 12px; color: var(--wk-ink-2)">我的日記 {{dy.lockText}}</div>
           <div class="hw" style="margin-top: 4px; font-size: 17px; line-height: 26px; color: {{dy.noteInk}}">{{dy.note}}</div>
         </div>
-        <div style="position: relative; margin-top: 6px; padding: 18px 16px 14px; background: linear-gradient(160deg, rgba(255,201,138,.2), rgba(255,201,138,.06)), rgba(30,34,70,.7); border-radius: 14px; transform: rotate(-1.2deg); box-shadow: inset 0 0 0 1px rgba(255,201,138,.3), 0 12px 24px -12px rgba(0,0,0,.5); opacity: {{dy.cmOp}}">
+        <div style="position: relative; margin-top: 6px; padding: 18px 16px 14px; background: linear-gradient(160deg, rgba(255,201,138,.2), rgba(255,201,138,.06)), var(--wk-surface-solid); border-radius: 14px; transform: rotate(-1.2deg); box-shadow: inset 0 0 0 1px rgba(255,201,138,.3), 0 12px 24px -12px rgba(0,0,0,.5); opacity: {{dy.cmOp}}">
           <span aria-hidden="true" style="position: absolute; left: 50%; top: -10px; width: 72px; height: 20px; margin-left: -36px; background: rgba(255,201,138,.35); border-radius: 3px; transform: rotate(3deg)"></span>
           <div style="font-size: 12px; font-weight: 700; color: #FFC98A">沈硯 的批註</div>
           <div class="hw" style="margin-top: 4px; font-size: 18px; line-height: 27px; color: #FFF3DE">{{dy.comment}}</div>
@@ -172,19 +172,19 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
     <sc-if value="{{sh.isStats}}" hint-placeholder-val="{{false}}">
       <div style="display: flex; flex-direction: column; gap: 8px">
         <div style="font-size: 22px; line-height: 30px; font-weight: 800">{{st.title}}</div>
-        <div style="display: flex; gap: 16px; font-size: 12.5px; color: #AEBCDC; margin-bottom: 4px">
-          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 18px; height: 10px; box-sizing: border-box; border-radius: 5px; background: linear-gradient(90deg, #FFC98A, #FF9FCF)"></span>我</span>
-          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 18px; height: 10px; box-sizing: border-box; border-radius: 3px; background: linear-gradient(90deg, #6FB4FF, #9D8CFF)"></span>沈硯</span>
+        <div style="display: flex; gap: 16px; font-size: 12.5px; color: var(--wk-ink-2); margin-bottom: 4px">
+          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 18px; height: 10px; box-sizing: border-box; border-radius: 5px; background: var(--wk-acc)"></span>我</span>
+          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 18px; height: 10px; box-sizing: border-box; border-radius: 3px; background: #8A9BC4"></span>沈硯</span>
         </div>
         <sc-for list="{{st.rows}}" as="r" hint-placeholder-count="8">
           <div style="display: flex; align-items: center; gap: 10px; height: 42px">
             <span style="display: block; width: 34px; height: 34px; flex: none">
               <svg aria-hidden="true" sc-camel-view-box="0 0 48 48" width="34" height="34" style="display: block; overflow: visible"><g><path d="{{r.body}}" fill="{{r.c}}" stroke="{{r.e}}" stroke-width="1.8" stroke-dasharray="{{r.dash}}"></path><ellipse cx="14.5" cy="31" rx="3.3" ry="2" fill="#F27C86" opacity="{{r.blush}}"></ellipse><ellipse cx="33.5" cy="31" rx="3.3" ry="2" fill="#F27C86" opacity="{{r.blush}}"></ellipse><path d="{{r.eyes}}" fill="{{r.ef}}" stroke="#1B2140" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{r.hl}}" fill="#FFFFFF"></path><path d="{{r.mouth}}" fill="{{r.mf}}" stroke="#1B2140" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{r.acc}}" fill="{{r.af}}" stroke="{{r.as}}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></g></svg>
             </span>
-            <span style="width: 40px; flex: none; font-size: 13.5px; color: #DCE4FF">{{r.name}}</span>
+            <span style="width: 40px; flex: none; font-size: 13.5px; color: var(--wk-ink)">{{r.name}}</span>
             <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
-              <div style="display: flex; align-items: center; gap: 6px"><span style="height: 10px; width: {{r.mw}}; min-width: 6px; box-sizing: border-box; border-radius: 5px; background: linear-gradient(90deg, #FFC98A, #FF9FCF); transition: width .6s cubic-bezier(.2,.9,.2,1)"></span><span style="font-size: 11.5px; color: #8C9BC2">{{r.mn}}</span></div>
-              <div style="display: flex; align-items: center; gap: 6px"><span style="height: 10px; width: {{r.hw}}; min-width: 6px; box-sizing: border-box; border-radius: 5px; background: linear-gradient(90deg, #6FB4FF, #9D8CFF); transition: width .6s cubic-bezier(.2,.9,.2,1)"></span><span style="font-size: 11.5px; color: #8C9BC2">{{r.hn}}</span></div>
+              <div style="display: flex; align-items: center; gap: 6px"><span style="height: 10px; width: {{r.mw}}; min-width: 6px; box-sizing: border-box; border-radius: 5px; background: var(--wk-acc); transition: width .6s cubic-bezier(.2,.9,.2,1)"></span><span style="font-size: 11.5px; color: var(--wk-ink-2)">{{r.mn}}</span></div>
+              <div style="display: flex; align-items: center; gap: 6px"><span style="height: 10px; width: {{r.hw}}; min-width: 6px; box-sizing: border-box; border-radius: 5px; background: #8A9BC4; transition: width .6s cubic-bezier(.2,.9,.2,1)"></span><span style="font-size: 11.5px; color: var(--wk-ink-2)">{{r.hn}}</span></div>
             </div>
           </div>
         </sc-for>
@@ -244,7 +244,7 @@ class Component extends DCLogic {
     const body = square ? this.SQUARE : this.ROUND;
     if (mood === null || mood === undefined || mood < 0) {
       const t = kind === 'today';
-      return { body, c: 'none', e: t ? '#FFC98A' : 'rgba(190,215,255,.32)', dash: '3.2 3.4', blush: 0, eyes: 'M0 0', ef: 'none', hl: 'M0 0', mouth: 'M0 0', mf: 'none', acc: t ? 'M24 20.5v10M19 25.5h10' : 'M0 0', af: 'none', as: t ? '#FFC98A' : 'none' };
+      return { body, c: 'none', e: t ? '#6E93BA' : 'rgba(110,140,175,.4)', dash: '3.2 3.4', blush: 0, eyes: 'M0 0', ef: 'none', hl: 'M0 0', mouth: 'M0 0', mf: 'none', acc: t ? 'M24 20.5v10M19 25.5h10' : 'M0 0', af: 'none', as: t ? '#6E93BA' : 'none' };
     }
     const M = this.MOODS[mood];
     return { body, c: M.c, e: M.e, dash: 'none', blush: M.blush, eyes: M.eyes, ef: M.ef, hl: M.hl, mouth: M.mouth, mf: M.mf, acc: M.acc, af: M.af, as: M.as };
@@ -286,7 +286,7 @@ class Component extends DCLogic {
     const first = new Date(s.y, s.m, 1).getDay(), days = new Date(s.y, s.m + 1, 0).getDate();
     const blank = this.bean(null, false, '');
     const cells = [];
-    for (let i = 0; i < first; i++) cells.push({ label: '', fs: '16px', ink: '#EAF1FF', ring: 0, op: 0, pe: 'none', hid: 'true', me: blank, meOp: 0, meCls: '', his: blank, hisOp: 0, hisCls: '', aria: '', tap: () => {} });
+    for (let i = 0; i < first; i++) cells.push({ label: '', fs: '16px', ink: 'var(--wk-ink)', ring: 0, op: 0, pe: 'none', hid: 'true', me: blank, meOp: 0, meCls: '', his: blank, hisOp: 0, hisCls: '', aria: '', tap: () => {} });
     const rows = this.MOODS.map(() => ({ mn: 0, hn: 0 }));
     const yy = s.y, mm = s.m;
     for (let d = 1; d <= days; d++) {
@@ -296,7 +296,7 @@ class Component extends DCLogic {
       if (hi !== null) rows[hi].hn += 1;
       const isT = c === 0, fut = c > 0, P = s.pop && s.pop.k === k ? s.pop : null;
       cells.push({
-        label: isT ? '今天' : String(d), fs: isT ? '14px' : '16px', ink: isT ? '#FFC98A' : '#DCE4FF', ring: isT ? 1 : 0,
+        label: isT ? '今天' : String(d), fs: isT ? '14px' : '16px', ink: isT ? 'var(--wk-acc)' : 'var(--wk-ink)', ring: isT ? 1 : 0,
         op: fut ? 0.42 : 1, pe: fut ? 'none' : 'auto', hid: 'false',
         me: this.bean(mi ? mi.mood : null, false, isT ? 'today' : ''), meOp: fut ? 0 : 1,
         meCls: P && P.who === 'me' ? 'pop' + (P.n % 2) : (isT && !mi ? 'brt' : ''),
@@ -309,14 +309,14 @@ class Component extends DCLogic {
     const pk = {
       title: this.cmp(T.y, T.m, T.d) === 0 ? '今天的心情是？' : '那天的心情是？', date: (T.m + 1) + ' 月 ' + T.d + ' 日',
       beans: this.MOODS.map((M, i) => Object.assign(this.bean(i, false, ''), { name: M.name, on: s.pick === i ? 'true' : 'false', ring: s.pick === i ? 1 : 0, t: s.pick === i ? 'scale(1.12)' : 'scale(1)', cls: s.pick === i ? 'wig' : '', pick: () => this.setState({ pick: i }) })),
-      note: s.note, lockStr: s.lock ? 'true' : 'false', swBg: s.lock ? 'linear-gradient(110deg, #6FB4FF, #9D8CFF)' : 'rgba(255,255,255,.12)', swT: s.lock ? 'translateX(24px)' : 'translateX(0)', btnOp: s.pick >= 0 ? 1 : 0.45
+      note: s.note, lockStr: s.lock ? 'true' : 'false', swBg: s.lock ? 'var(--wk-acc)' : 'var(--wk-line-2)', swT: s.lock ? 'translateX(24px)' : 'translateX(0)', btnOp: s.pick >= 0 ? 1 : 0.45
     };
     const dm = s.target ? this.mineOf(T.y, T.m, T.d) : null, dh = s.target ? this.hisOf(T.y, T.m, T.d) : null;
     const dy = {
       title: (T.m + 1) + ' 月 ' + T.d + ' 日',
       me: this.bean(dm ? dm.mood : null, false, ''), meName: dm ? this.MOODS[dm.mood].name : '未記錄',
       his: this.bean(dh, true, ''), hisName: dh !== null ? this.MOODS[dh].name : '未記錄', hisOp: dh !== null ? 1 : 0.4,
-      note: dm && dm.note ? dm.note : '這天沒有寫字。', noteInk: dm && dm.note ? '#EAF1FF' : '#8C9BC2', lockText: dm && dm.lock ? '· 已上鎖，只有你看得到' : '',
+      note: dm && dm.note ? dm.note : '這天沒有寫字。', noteInk: dm && dm.note ? 'var(--wk-ink)' : 'var(--wk-ink-3)', lockText: dm && dm.lock ? '· 已上鎖，只有你看得到' : '',
       comment: dm ? this.CMT[dm.mood] : '……', cmOp: dm ? 1 : 0,
       edit: () => this.openPick(T.y, T.m, T.d)
     };
@@ -329,7 +329,7 @@ class Component extends DCLogic {
     };
     const A = s.anim;
     return {
-      stars: this.STARS, monthName: this.MONTHS[mm], yearLabel: yy + ' 年 · MOOD',
+      stars: this.STARS, monthName: this.MONTHS[mm], yearLabel: yy + ' 年',
       prev: () => this.shift(-1), next: () => this.shift(1),
       gridT: A === 'outL' || A === 'inL' ? 'translateX(-40px)' : (A === 'outR' || A === 'inR' ? 'translateX(40px)' : 'none'),
       gridOp: A ? 0 : 1,

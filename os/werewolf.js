@@ -281,7 +281,7 @@
   }
   function topbar(title, en, backLabel, right) {
     return '<header class="ww-top"><button class="ww-ic" data-a="back" aria-label="' + esc(backLabel || '返回大廳') + '">' + ic('back') + '</button>' +
-      '<div class="ww-ttl"><small>' + esc(en) + '</small><b>' + esc(title) + '</b></div>' + (right || '<span></span>') + '</header>';
+      '<div class="ww-ttl"><b>' + esc(title) + '</b></div>' + (right || '<span></span>') + '</header>';
   }
 
   // ======================================================================
@@ -296,22 +296,22 @@
       '<header class="ww-top"><button class="ww-ic" data-a="exit" aria-label="返回主畫面">' + ic('back') + '</button><span></span>' +
       '<button class="ww-ic" data-a="sound" aria-label="' + (SET.sfx ? '關閉音效' : '開啟音效') + '">' + ic(SET.sfx ? 'sound' : 'mute') + '</button></header>' +
       '<section class="ww-hero"><div class="fan" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="ww-moon">' + moonArt() + '</div>' +
-      '<div class="ww-club">WARMTH BOARD GAME CLUB</div><div class="ww-wordmark">WEREWOLF</div><h1 class="ww-title">長夜之宴</h1>' +
+      '<div class="ww-wordmark">WEREWOLF</div><h1 class="ww-title">長夜之宴</h1>' +
       '<div class="ww-tagline">真相藏在每一次發言之中。</div>' + ORN + '</section>' +
-      bframe('ww-quick', '<span class="sig">' + ic('moon') + '</span><span><b>快速開始</b><small>QUICK MATCH</small><em>自動挑選板子與 AI 角色，直接入座</em></span>' + ic('chev'), ' data-a="quick" aria-label="快速開始"') +
+      bframe('ww-quick', '<span class="sig">' + ic('moon') + '</span><span><b>快速開始</b><em>自動挑選板子與 AI 角色，直接入座</em></span>' + ic('chev'), ' data-a="quick" aria-label="快速開始"') +
       (live && live.cfg && live.cfg.engineCfg && E.board(live.cfg.engineCfg.boardId) ? '<button class="ww-resume" data-a="resume"><span><b>繼續未完成的長夜</b><span>' + esc(E.board(live.cfg.engineCfg.boardId).zh + ' · 第' + zhNum(Math.max(1, live.day || 1)) + (live.phase === 'night' || live.phase === 'setup' || !live.phase && !live.day ? '夜' : '天') + ' · ' + (live.mode === 'watch' ? 'AI 觀戰' : '單人＋AI')) + '</span></span>' + ic('chev') + '</button>' : '') +
       '<div class="ww-grid">' +
-      bframe('ww-tile', '<span class="ic">' + ic('chair') + '</span><b>建立房間</b><small>CREATE ROOM</small>', ' data-a="create"') +
-      bframe('ww-tile', '<span class="ic">' + ic('mask') + '</span><b>AI 觀戰</b><small>AI THEATRE</small>', ' data-a="watch"') +
-      bframe('ww-tile', '<span class="ic">' + ic('cards') + '</span><b>身份圖鑑</b><small>ROLE ARCHIVE</small>', ' data-a="roles"') +
-      bframe('ww-tile', '<span class="ic">' + ic('cap') + '</span><b>新手學院</b><small>ACADEMY</small>', ' data-a="academy"') +
+      bframe('ww-tile', '<span class="ic">' + ic('chair') + '</span><b>建立房間</b>', ' data-a="create"') +
+      bframe('ww-tile', '<span class="ic">' + ic('mask') + '</span><b>AI 觀戰</b>', ' data-a="watch"') +
+      bframe('ww-tile', '<span class="ic">' + ic('cards') + '</span><b>身份圖鑑</b>', ' data-a="roles"') +
+      bframe('ww-tile', '<span class="ic">' + ic('cap') + '</span><b>新手學院</b>', ' data-a="academy"') +
       '</div>' +
-      '<div class="ww-grid" style="grid-template-columns:1fr">' + bframe('ww-tile', '<span class="ic">' + ic('hourglass') + '</span><span class="meta">' + hist.length + ' 局</span><b>歷史對局</b><small>REPLAYS · 完整復盤</small>', ' data-a="history" style="min-height:88px"') + '</div>' +
-      '<div class="ww-h2"><b>推理生涯</b><small>CAREER</small></div>' +
+      '<div class="ww-grid" style="grid-template-columns:1fr">' + bframe('ww-tile', '<span class="ic">' + ic('hourglass') + '</span><span class="meta">' + hist.length + ' 局</span><b>歷史對局</b><small>完整復盤</small>', ' data-a="history" style="min-height:88px"') + '</div>' +
+      '<div class="ww-h2"><b>推理生涯</b></div>' +
       frame('ww-stats', '<div><b>' + c.games + '</b><span>對局</span></div><div><b>' + winRate + '</b><span>勝率</span></div><div><b>' + (c.good.w + '/' + c.good.g) + '</b><span>好人勝場</span></div><div><b>' + mark + '</b><span>標記準確</span></div>') +
-      '<div class="ww-h2"><b>籌備中</b><small>COMING SOON</small></div>' +
+      '<div class="ww-h2"><b>籌備中</b></div>' +
       '<div class="ww-soon">' + ['板子工坊', '身份工坊', '公開房間', '真人聯機', '主題劇場', '收藏館'].map(function (t) { return '<span class="ww-chip">' + ic('lock') + t + '<i>籌備中</i></span>'; }).join('') + '</div>' +
-      '<div class="ww-foot">WEREWOLF V1.0 · 6／9／12 人經典板子<br>所有身份與發言只屬於本局遊戲</div></div>';
+      '<div class="ww-foot">6／9／12 人經典板子<br>所有身份與發言只屬於本局遊戲</div></div>';
     show(h);
   }
 
@@ -327,7 +327,7 @@
     var b = E.board(C.boardId), n = b.n;
     if (C.seat > n) C.seat = 0;
     var castList = buildCast(C, n);
-    var seg = function (key, opts, val) { return '<div class="ww-seg" role="radiogroup">' + opts.map(function (o) { return '<button role="radio" aria-checked="' + (val === o[0]) + '" class="' + (val === o[0] ? 'on' : '') + '" data-a="set" data-k="' + key + '" data-v="' + o[0] + '">' + o[1] + (o[2] ? '<small>' + o[2] + '</small>' : '') + '</button>'; }).join('') + '</div>'; };
+    var seg = function (key, opts, val) { return '<div class="ww-seg" role="radiogroup">' + opts.map(function (o) { return '<button role="radio" aria-checked="' + (val === o[0]) + '" class="' + (val === o[0] ? 'on' : '') + '" data-a="set" data-k="' + key + '" data-v="' + o[0] + '">' + o[1] + (o[2] && /[^A-Z0-9 ·×/-]/.test(o[2]) ? '<small>' + o[2] + '</small>' : '') + '</button>'; }).join('') + '</div>'; };
     var tgl = function (key, label, sub) { var on = key.indexOf('rules.') === 0 ? C.rules[key.slice(6)] : C[key]; return '<div class="ww-row"><div class="t"><b>' + label + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</div><button class="ww-tg' + (on ? ' on' : '') + '" role="switch" aria-checked="' + !!on + '" aria-label="' + esc(label) + '" data-a="tgl" data-k="' + key + '"></button></div>'; };
     var segRow = function (key, label, sub, opts) { var val = key.indexOf('rules.') === 0 ? C.rules[key.slice(6)] : C[key]; return '<div class="ww-row"><div class="t"><b>' + label + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</div>' + seg(key, opts, val) + '</div>'; };
     var compIcons = function (bd) {
@@ -338,32 +338,32 @@
     var D = AI.DIFFICULTY[C.diff];
     var enabled = ['sheriff', 'lastWords', 'revealOnDeath', 'allowAbstain'].filter(function (k) { return C.rules[k]; }).length + (C.tts ? 1 : 0);
     var h = '<div class="ww-scroll ww-in" style="padding-bottom:110px">' + topbar('建立房間', 'CREATE ROOM', '返回大廳') +
-      '<div class="ww-field"><div class="lb">遊玩模式<small>MODE</small></div>' + seg('mode', [['play', '單人＋AI', 'SOLO'], ['watch', '純 AI 觀戰', 'THEATRE']], C.mode) + '</div>' +
-      '<div class="ww-h2"><b>板子</b><small>BOARD</small><span>' + n + ' 人 · ' + b.zh + '</span></div>' +
+      '<div class="ww-field"><div class="lb">遊玩模式</div>' + seg('mode', [['play', '單人＋AI', 'SOLO'], ['watch', '純 AI 觀戰', 'THEATRE']], C.mode) + '</div>' +
+      '<div class="ww-h2"><b>板子</b><span>' + n + ' 人 · ' + b.zh + '</span></div>' +
       '<div class="ww-boards">' + E.BOARDS.map(function (bd) {
         return bframe('ww-board' + (bd.id === C.boardId ? ' on' : ''), '<div class="n">' + bd.n + '<small>人</small></div><b>' + bd.zh + '</b><span class="en">' + esc(bd.en.replace(/ · /g, '·')) + '</span><div class="comp">' + compIcons(bd) + '</div>', ' data-a="set" data-k="boardId" data-v="' + bd.id + '" aria-pressed="' + (bd.id === C.boardId) + '"');
       }).join('') + '</div>' +
       '<p class="ww-note ww-pad" style="margin:10px 0 0">' + esc(b.note) + '</p>' +
-      (C.mode === 'play' ? '<div class="ww-h2"><b>我的座位</b><small>YOUR SEAT</small></div><div class="ww-field"><div style="display:flex;flex-wrap:wrap;gap:6px"><button class="ww-chip' + (!C.seat ? ' on' : '') + '" data-a="set" data-k="seat" data-v="0">隨機入座</button>' +
+      (C.mode === 'play' ? '<div class="ww-h2"><b>我的座位</b></div><div class="ww-field"><div style="display:flex;flex-wrap:wrap;gap:6px"><button class="ww-chip' + (!C.seat ? ' on' : '') + '" data-a="set" data-k="seat" data-v="0">隨機入座</button>' +
         Array.from({ length: n }, function (_, i) { return '<button class="ww-chip' + (C.seat === i + 1 ? ' on' : '') + ' num" data-a="set" data-k="seat" data-v="' + (i + 1) + '">' + (i + 1) + '</button>'; }).join('') + '</div></div>' : '') +
-      '<div class="ww-h2"><b>入座角色</b><small>CAST</small><span>' + castList.filter(function (c) { return !c.guest && !c.me; }).length + ' 位角色 · ' + castList.filter(function (c) { return c.guest; }).length + ' 位客座</span></div>' +
+      '<div class="ww-h2"><b>入座角色</b><span>' + castList.filter(function (c) { return !c.guest && !c.me; }).length + ' 位角色 · ' + castList.filter(function (c) { return c.guest; }).length + ' 位客座</span></div>' +
       frame('ww-cast', '<div class="ww-castgrid">' + castList.map(function (c) { return '<div class="c' + (c.me ? ' me' : '') + '">' + avatar(c, 44, c.me) + '<span>' + esc(c.me ? '你' : c.name) + '</span>' + (c.guest ? '<em>客座</em>' : '') + '</div>'; }).join('') + '</div>' +
         '<div style="display:flex;gap:8px;margin-top:14px"><button class="ww-btn ghost sm" style="flex:1" data-a="pickcast">' + ic('users') + '選擇角色</button><button class="ww-btn ghost sm" style="flex:1" data-a="shufflecast">' + ic('cards') + '隨機陣容</button></div>' +
         (DATA.chars.length ? '' : '<p class="ww-note" style="margin:10px 0 0">角色庫裡還沒有可以邀請的角色，座位會由客座玩家補滿。</p>')) +
-      '<div class="ww-h2"><b>AI 推理難度</b><small>DIFFICULTY</small></div>' +
+      '<div class="ww-h2"><b>AI 推理難度</b></div>' +
       '<div class="ww-field">' + seg('diff', [['easy', '入門'], ['normal', '標準'], ['hard', '困難'], ['expert', '專家']], C.diff) + '<p class="ww-note">' + esc(D.note) + (/[。！？]$/.test(D.note) ? '' : '。') + '難度只影響推理能力與失誤率，不會讓 AI 看到更多資訊。</p></div>' +
-      '<div class="ww-h2"><b>主持人</b><small>HOST</small></div>' +
+      '<div class="ww-h2"><b>主持人</b></div>' +
       '<div class="ww-hosts">' + Object.keys(HOSTS).map(function (k) { var hh = HOSTS[k]; return bframe('ww-host' + (C.host === k ? ' on' : ''), '<span class="em">' + ic(hh.icon) + '</span><b>' + hh.zh + '</b><span>' + hh.note + '</span>', ' data-a="set" data-k="host" data-v="' + k + '"'); }).join('') + '</div>' +
-      '<div class="ww-h2"><b>對局設定</b><small>OPTIONS</small></div>' +
+      '<div class="ww-h2"><b>對局設定</b></div>' +
       frame('ww-rows', segRow('len', '發言長度', 'AI 每段發言的篇幅', [['short', '簡短'], ['normal', '標準']]) +
         segRow('secs', '發言時間', '每人每次的上限', [[30, '30 秒'], [60, '60 秒'], [90, '90 秒'], [120, '120 秒']]) +
         segRow('anim', '開場動畫', '發牌與翻牌', [['full', '完整'], ['fast', '快速'], ['skip', '跳過']]) +
         (C.mode === 'watch' ? tgl('quick', '快速模擬', '不播放過程、不呼叫模型，直接看結果與復盤') + segRow('view', '觀戰視角', '開局時的視角，之後可切換', [['public', '觀眾'], ['god', '上帝']]) : '') +
         tgl('tts', '語音主持', '用瀏覽器語音朗讀主持人台詞') + tgl('voices', '角色朗讀', '朗讀 AI 發言；有雲端聲音的角色用自己的聲音')) +
-      '<div class="ww-h2"><b>附加規則</b><small>HOUSE RULES</small></div>' +
+      '<div class="ww-h2"><b>附加規則</b></div>' +
       frame('ww-rows', tgl('rules.sheriff', '警長競選', '第一天競選警長，警長 1.5 票並決定發言方向') + tgl('rules.lastWords', '遺言', '首夜死者與白天出局者可以留遺言') +
         tgl('rules.revealOnDeath', '淘汰後公開身份', '出局時翻開身份牌') + tgl('rules.allowAbstain', '允許棄票', '投票時可以選擇不投')) +
-      '<div class="ww-h2"><b>進階規則</b><small>ADVANCED</small></div>' +
+      '<div class="ww-h2"><b>進階規則</b></div>' +
       frame('ww-rows', segRow('rules.witchSelfSave', '女巫自救', '', [['first', '僅首夜'], ['never', '不可'], ['always', '可以']]) +
         segRow('rules.guardWitchClash', '同守同救', '同一人被守又被救', [['die', '出局'], ['live', '存活']]) +
         segRow('rules.winMode', '勝利條件', '屠邊：神或民全滅；屠城：好人全滅', [['side', '屠邊'], ['all', '屠城']])) +
@@ -415,8 +415,8 @@
     var h = '<div class="ww-scroll ww-in">' + topbar('身份圖鑑', 'ROLE ARCHIVE', '返回大廳') +
       '<p class="ww-note ww-pad" style="margin:14px 0 18px;text-align:center">V1.0 收錄八張經典身份。點一下卡牌查看技能、限制與攻略。</p>' +
       '<div class="ww-archive">' + E.ROLE_ORDER.map(function (r) { return '<button data-a="role" data-v="' + r + '" aria-label="' + R[r].zh + '">' + tarot(r, 104) + '<span class="lim">' + esc(ARCH_SUM[r] || roleLimit(r)) + '</span></button>'; }).join('') + '</div>' +
-      '<div class="ww-h2"><b>規則說明</b><small>HOUSE RULES</small><span>目前的房間設定</span></div>' + frame('ww-ruleset', rulesList()) +
-      '<div class="ww-h2"><b>擴充身份</b><small>EXPANSIONS</small><span>卡面先看，玩法籌備中</span></div>' +
+      '<div class="ww-h2"><b>規則說明</b><span>目前的房間設定</span></div>' + frame('ww-ruleset', rulesList()) +
+      '<div class="ww-h2"><b>擴充身份</b><span>卡面先看，玩法籌備中</span></div>' +
       (XC ? '<div class="ww-archive soon">' + XC.ORDER.filter(function (id) { return !R[id]; }).map(function (id) { var c = XC.CARDS[id]; return '<button data-a="xcard" data-v="' + id + '" aria-label="' + c.zh + '（籌備中）">' + xcard(id, 104) + '<span class="lim">' + ic('lock') + esc(c.zh) + '</span></button>'; }).join('') + '</div>' : '') +
       '<div class="ww-soon"><span class="ww-chip">' + ic('lock') + '原創擴充包<i>籌備中</i></span></div>' +
       '</div>';
@@ -457,7 +457,7 @@
     ];
     var h = '<div class="ww-scroll ww-in">' + topbar('新手學院', 'ACADEMY', '返回大廳') +
       '<div class="ww-steps">' + steps.map(function (s, i) { return frame('ww-step', '<span class="no">' + (i + 1) + '</span><b>' + s[0] + '</b><p>' + s[1] + '</p>'); }).join('') + '</div>' +
-      '<div class="ww-h2"><b>常用術語</b><small>GLOSSARY</small></div>' +
+      '<div class="ww-h2"><b>常用術語</b></div>' +
       frame('ww-ruleset', '<ul><li><b>金水</b>預言家查驗為好人的玩家。</li><li><b>查殺</b>預言家查驗為狼人的玩家。</li><li><b>悍跳</b>狼人假冒預言家。</li><li><b>對跳</b>兩人聲稱同一個身份。</li><li><b>退水</b>上警後放棄競選。</li><li><b>歸票</b>警長建議大家集中投給某人。</li><li><b>警徽流</b>預言家預告接下來要查驗的人，方便死後由警徽傳遞資訊。</li><li><b>倒鉤</b>狼人投票給自己的隊友，換取好人的信任。</li><li><b>銀水</b>被女巫救過的人。</li></ul>') +
       '<div class="ww-pad" style="margin-top:18px"><button class="ww-btn block" data-a="practice">' + ic('moon') + '來一局 6 人入門局</button></div></div>';
     show(h);
@@ -466,7 +466,7 @@
     var hist = ls(K.history) || [], c = career();
     var h = '<div class="ww-scroll ww-in">' + topbar('歷史對局', 'REPLAYS', '返回大廳') +
       frame('ww-stats', '<div><b>' + c.games + '</b><span>參與</span></div><div><b>' + c.watched + '</b><span>觀戰</span></div><div><b>' + c.good.w + '/' + c.good.g + '</b><span>好人勝場</span></div><div><b>' + c.wolf.w + '/' + c.wolf.g + '</b><span>狼人勝場</span></div>', ' style="margin-top:14px"') +
-      '<div class="ww-h2"><b>最近的長夜</b><small>LAST ' + hist.length + '</small></div>' +
+      '<div class="ww-h2"><b>最近的長夜</b></div>' +
       (hist.length ? '<div class="ww-hist">' + hist.map(function (r, i) {
         var w = r.winner;
         var res = r.mode === 'watch' ? '<i>觀戰</i>' : r.won ? '<i class="win">勝利</i>' : w === 'draw' ? '<i>平局</i>' : '<i class="lose">落敗</i>';
@@ -2315,7 +2315,7 @@
         (me || rec.markN ? '<div><b>' + (rec.markAcc == null ? '—' : Math.round(rec.markAcc * 100) + '%') + '</b><span>身份標記準確率</span></div>' : '<div><b>' + rec.players.filter(function (p) { return p.alive; }).length + '<small>/' + rec.n + '</small></b><span>存活人數</span></div>')) +
       (mvp ? frame('ww-mvp', avatar(mvp, 56, mvp.id === rec.humanId) + '<div class="info"><small>MOST VALUABLE PLAYER</small><b>' + pad2(mvp.seat) + ' 號 · ' + esc(mvp.human ? '你' : mvp.name) + '</b><span class="why">' + R[mvp.role].zh + ' · ' + esc(((rec.mvp.why && rec.mvp.why.length ? rec.mvp.why : rec.mvp.notes) || []).slice(0, 3).join('、') || '關鍵發言、有效投票與陣營貢獻') + '</span></div><div class="sc">' + rec.mvp.score + '<i>SCORE</i></div>') : '') +
       (myStat ? frame('ww-kpi', '<div><b>' + (myStat.voteAcc == null ? '—' : Math.round(myStat.voteAcc * 100) + '%') + '</b><span>投票準確率</span></div><div><b>' + Math.round(myStat.speakRate * 100) + '%</b><span>發言參與率</span></div><div><b>' + myStat.survived + '</b><span>生存回合</span></div>') : '') +
-      '<div class="ww-h2"><b>身份揭曉</b><small>IDENTITY</small>' + (rec.marks && rec.markN ? '<span>你的標記 ✓／✗</span>' : '') + '</div>' +
+      '<div class="ww-h2"><b>身份揭曉</b>' + (rec.marks && rec.markN ? '<span>你的標記 ✓／✗</span>' : '') + '</div>' +
       '<div class="ww-reveal">' + rec.players.map(function (p) {
         var r = R[p.role], mk = rec.marks && rec.marks[p.id], ok = null;
         if (mk && mk !== 'unknown' && !p.human) ok = (mk === 'wolf' && r.faction === 'wolf') || (mk === 'good' && r.faction === 'good') || (mk === 'god' && r.kind === 'god');
@@ -2474,8 +2474,8 @@
       row('tts', '語音主持', '用瀏覽器語音朗讀主持人', run ? run.cfg.tts : SET.tts) + row('voices', '角色朗讀', '朗讀 AI 發言；有雲端聲音的角色用自己的聲音', run ? run.cfg.voices : SET.voices) +
       thMenuRows() +
       (me && !me.alive ? row('god', '出局後開啟上帝視角', '看見所有身份與夜間行動', run.godAfterDeath) : ''), ' style="margin:0"') +
-      (run && run.mode === 'watch' ? '<div class="ww-h2" style="margin:18px 0 10px"><b>角色視角</b><small>SEAT VIEW</small></div><div style="display:flex;flex-wrap:wrap;gap:6px">' + run.game.state.players.map(function (p) { return '<button class="ww-chip' + (run.viewMode === 'seat' && run.viewSeat === p.id ? ' on' : '') + '" data-a="seatview" data-v="' + p.id + '">' + p.seat + ' ' + esc(p.name.slice(0, 3)) + '</button>'; }).join('') + '</div>' : '') +
-      '<div class="ww-h2" style="margin:18px 0 10px"><b>規則說明</b><small>RULES</small></div>' + frame('ww-ruleset', rulesList(run ? run.game.state.rules : SET.rules), ' style="margin:0"') +
+      (run && run.mode === 'watch' ? '<div class="ww-h2" style="margin:18px 0 10px"><b>角色視角</b></div><div style="display:flex;flex-wrap:wrap;gap:6px">' + run.game.state.players.map(function (p) { return '<button class="ww-chip' + (run.viewMode === 'seat' && run.viewSeat === p.id ? ' on' : '') + '" data-a="seatview" data-v="' + p.id + '">' + p.seat + ' ' + esc(p.name.slice(0, 3)) + '</button>'; }).join('') + '</div>' : '') +
+      '<div class="ww-h2" style="margin:18px 0 10px"><b>規則說明</b></div>' + frame('ww-ruleset', rulesList(run ? run.game.state.rules : SET.rules), ' style="margin:0"') +
       (run ? '<div style="margin-top:16px"><button class="ww-btn ghost block ww-abandon" data-a="abandon">' + ic('x') + '<span>放棄這局，回到大廳</span></button><p class="ww-note" style="margin:8px 0 0;text-align:center">放棄會刪除這局的續玩存檔，無法復原。</p></div>' : ''), '設定', 'SETTINGS');
   }
 
@@ -2633,11 +2633,11 @@
     var pf = run.profs[id];
     var body = '<div style="display:flex;gap:14px;align-items:center">' + avatar(real, 64, id === run.humanId) + '<div><b style="font:600 17px/1.3 var(--serif);letter-spacing:.1em">' + pad2(p.seat) + ' 號 · ' + esc(id === run.humanId ? '你' : p.name) + '</b><p class="ww-note" style="margin:4px 0 0">' + (p.alive ? '存活' : '已出局') + (p.sheriff ? ' · 警長' : '') + (p.role ? ' · ' + R[p.role].zh : ' · 身份未知') + (real.guest ? ' · 客座' : '') + '</p></div></div>';
     if (pf) {
-      body += '<div class="ww-h2" style="margin:18px 0 8px"><b>公開遊戲風格</b><small>PLAY STYLE</small></div><div style="display:flex;flex-wrap:wrap;gap:6px">' + pf.top.map(function (s) { var st = AI.STYLES.filter(function (x) { return x.id === s; })[0]; return '<span class="ww-chip" title="' + esc(st.note) + '">' + st.zh + '</span>'; }).join('') + '</div>';
+      body += '<div class="ww-h2" style="margin:18px 0 8px"><b>公開遊戲風格</b></div><div style="display:flex;flex-wrap:wrap;gap:6px">' + pf.top.map(function (s) { var st = AI.STYLES.filter(function (x) { return x.id === s; })[0]; return '<span class="ww-chip" title="' + esc(st.note) + '">' + st.zh + '</span>'; }).join('') + '</div>';
       body += '<div class="ww-h2" style="margin:18px 0 6px"><b>狼人殺能力值</b><small>' + AI.DIFFICULTY[pf.diff].zh + '難度</small></div><div class="ww-abil">' + AI.ABILITIES.map(function (a) { return '<p><span>' + a.zh + '</span><i><b style="width:' + pf.ab[a.id] + '%"></b></i><em>' + pf.ab[a.id] + '</em></p>'; }).join('') + '</div><p class="ww-note" style="margin-top:8px">能力值影響推理、發言與失誤率，不影響角色原本的人格，也不會讓 AI 看到更多資訊。</p>';
     }
     var sp = v.events.filter(function (e) { return e.type === 'speech' && e.actor === id && !e.pass; }).slice(-3);
-    if (sp.length) body += '<div class="ww-h2" style="margin:18px 0 4px"><b>最近發言</b><small>RECENT</small></div>' + sp.map(function (e) { return '<div class="ww-tx"><div class="h">第' + zhNum(e.day) + '天</div><p>' + esc(e.text) + '</p></div>'; }).join('');
+    if (sp.length) body += '<div class="ww-h2" style="margin:18px 0 4px"><b>最近發言</b></div>' + sp.map(function (e) { return '<div class="ww-tx"><div class="h">第' + zhNum(e.day) + '天</div><p>' + esc(e.text) + '</p></div>'; }).join('');
     openSheet(body, p.seat + ' 號', 'PLAYER');
   }
   function switchView(run, mode, seat) {

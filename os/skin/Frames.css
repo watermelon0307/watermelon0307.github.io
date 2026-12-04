@@ -1,54 +1,56 @@
-/* 頭像框工坊（Frames）的統一介面：深夜藍玻璃（os/skin/kit.css）
-   原本是梅紫絨布＋香檳金；外框（頁底、頂部、分類分頁、面板卡片、按鈕、選項、輸入、抽屜）換成深夜藍，
+/* 頭像框工坊（Frames）的統一介面：霧 Mist（淺色預設＋夜）（os/skin/kit.css）
+   原本是梅紫絨布＋香檳金；外框（頁底、頂部、分類分頁、面板卡片、按鈕、選項、輸入、抽屜）換成霧白表面，
    預覽盤（.tray 與聚光燈、使用者設計的頭像框本身）、素材縮圖、聊天／個人頁預覽是內容，不改。 */
 html.wk #fsroot {
-  --bg: #0A0F28; --ink: var(--wk-ink); --sub: var(--wk-ink-2); --dim: var(--wk-ink-3); --line: var(--wk-line);
+  --bg: var(--wk-bg1); --ink: var(--wk-ink); --sub: var(--wk-ink-2); --dim: var(--wk-ink-3); --line: var(--wk-line);
   --acc: var(--wk-acc); --acc2: var(--wk-acc-2); --ok: var(--wk-ok); --bad: var(--wk-bad);
   --card: var(--wk-card);
-  --card-sh: var(--wk-edge), var(--wk-shadow);
+  --card-sh: var(--wk-edge);
   background: var(--wk-bg); color: var(--wk-ink);
   font-family: var(--wk-sans);
 }
 /* 頂部 */
 html.wk #fsroot .fbar .ib {
   width: 36px; height: 36px; border-radius: 18px; color: var(--wk-ink);
-  background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04));
-  box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 8px 18px -10px rgba(0, 0, 0, .6);
+  background: var(--wk-surface-2);
+  box-shadow: none;
 }
 html.wk #fsroot .fbar .ib svg { width: 18px; height: 18px; }
-html.wk #fsroot .fbar .ib.hi { background: var(--wk-acc-grad); color: var(--wk-acc-ink); box-shadow: 0 10px 22px -12px rgba(150, 170, 255, .8); }
-html.wk #fsroot .ttl b { font-size: 17px; font-weight: 800; }
+html.wk #fsroot .fbar .ib.hi { background: var(--wk-acc-grad); color: var(--wk-acc-ink); box-shadow: none; }
+html.wk #fsroot .ttl b { font-size: 17px; font-weight: 600; }
 html.wk #fsroot .ttl small { color: var(--wk-ink-3); }
 /* 預覽下的小工具 */
-html.wk #fsroot .tb { background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); color: var(--wk-ink-2); }
+html.wk #fsroot .tb { background: var(--wk-surface-2); box-shadow: none; color: var(--wk-ink-2); }
 html.wk #fsroot .tb[aria-pressed="true"][data-act="pick"] { background: var(--wk-acc-grad); color: var(--wk-acc-ink); }
-/* 分類分頁：選中＝冰藍→薰紫 */
-html.wk #fsroot .tabs { background: linear-gradient(180deg, rgba(10, 15, 40, .92), rgba(10, 15, 40, .78)); border-bottom-color: var(--wk-line); }
+/* 分類分頁：選中＝白字＋杏色短線 */
+html.wk #fsroot .tabs { background: var(--wk-glass); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); border-bottom-color: var(--wk-line); }
 html.wk #fsroot .tab { color: var(--wk-ink-3); }
-html.wk #fsroot .tab[aria-selected="true"] { background: var(--wk-acc-grad); color: var(--wk-acc-ink); box-shadow: 0 6px 16px -10px rgba(150, 170, 255, .8); }
+html.wk #fsroot .tab { position: relative; }
+html.wk #fsroot .tab[aria-selected="true"] { background: transparent; color: var(--wk-ink); font-weight: 600; box-shadow: none; }
+html.wk #fsroot .tab[aria-selected="true"]::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 16px; height: 2px; margin-left: -8px; border-radius: 1px; background: var(--wk-acc); }
 /* 面板 */
 html.wk #fsroot .sec { color: var(--wk-ink); }
-html.wk #fsroot :is(.card, .scn) { border-radius: 20px; }
-html.wk #fsroot .it { background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--wk-line); }
-html.wk #fsroot .it[aria-pressed="true"] { background: rgba(169, 196, 255, .14); box-shadow: inset 0 0 0 1.5px var(--wk-acc); }
+html.wk #fsroot :is(.card, .scn) { border-radius: var(--wk-r); }
+html.wk #fsroot .it { background: var(--wk-surface); box-shadow: none; }
+html.wk #fsroot .it[aria-pressed="true"] { background: var(--wk-surface-2); box-shadow: inset 0 0 0 1.5px var(--wk-acc); }
 html.wk #fsroot .it .rar.DIY { color: var(--wk-acc); }
-html.wk #fsroot .bar0 { background: linear-gradient(90deg, rgba(169, 196, 255, .55), rgba(201, 178, 255, .55)); }
-html.wk #fsroot .kf { background: var(--wk-ink); box-shadow: 0 0 0 1.5px #0B1130; }
+html.wk #fsroot .bar0 { background: var(--wk-surface); }
+html.wk #fsroot .kf { background: var(--wk-ink); box-shadow: 0 0 0 1.5px var(--wk-scrim); }
 html.wk #fsroot .rng input::-webkit-slider-thumb { background: var(--wk-ink); }
 html.wk #fsroot .rng input::-moz-range-thumb { background: var(--wk-ink); }
 /* 按鈕、選項、輸入 */
-html.wk #fsroot .btn { background: rgba(255, 255, 255, .08); box-shadow: var(--wk-edge); color: var(--wk-ink); }
-html.wk #fsroot .btn.p { background: var(--wk-acc-grad); color: var(--wk-acc-ink); box-shadow: 0 10px 22px -12px rgba(150, 170, 255, .8); }
-html.wk #fsroot .btn.bad { background: rgba(255, 143, 163, .14); color: var(--wk-bad); box-shadow: none; }
-html.wk #fsroot .seg { background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); }
-html.wk #fsroot .seg button[aria-pressed="true"] { background: var(--wk-acc-grad); color: var(--wk-acc-ink); box-shadow: none; }
-html.wk #fsroot .chip { background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); color: var(--wk-ink); }
-html.wk #fsroot .chip[aria-pressed="true"] { background: var(--wk-acc-grad); color: var(--wk-acc-ink); box-shadow: none; }
-html.wk #fsroot .chip[aria-pressed="true"] i { color: rgba(11, 17, 48, .6); }
+html.wk #fsroot .btn { background: var(--wk-surface-2); box-shadow: none; color: var(--wk-ink); border-radius: 12px; }
+html.wk #fsroot .btn.p { background: var(--wk-acc-grad); color: var(--wk-acc-ink); box-shadow: none; }
+html.wk #fsroot .btn.bad { background: var(--wk-bad-soft); color: var(--wk-bad); box-shadow: none; }
+html.wk #fsroot .seg { background: var(--wk-surface-2); box-shadow: none; }
+html.wk #fsroot .seg button[aria-pressed="true"] { background: var(--wk-surface-solid); color: var(--wk-ink); box-shadow: 0 1px 3px var(--wk-line-2); }
+html.wk #fsroot .chip { background: var(--wk-surface-2); box-shadow: none; color: var(--wk-ink); }
+html.wk #fsroot .chip[aria-pressed="true"] { background: var(--wk-acc-soft); color: var(--wk-acc); box-shadow: none; }
+html.wk #fsroot .chip[aria-pressed="true"] i { color: var(--wk-btn-ink); }
 html.wk #fsroot .sw:checked { background: var(--wk-acc); }
-html.wk #fsroot .inp { background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); color: var(--wk-ink); border-radius: 14px; }
+html.wk #fsroot .inp { background: var(--wk-surface-2); box-shadow: none; color: var(--wk-ink); border-radius: 10px; }
 html.wk #fsroot .inp::placeholder { color: var(--wk-ink-3); }
 /* 抽屜、提示 */
-html.wk #fsroot .sheet { background: rgba(3, 5, 16, .55); }
-html.wk #fsroot .sheet .sh { background: #0E1434; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 0 1px var(--wk-line), 0 -20px 50px -20px rgba(0, 0, 0, .8); }
-html.wk #fsroot .toast { background: rgba(20, 28, 66, .94); color: var(--wk-ink); box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 12px 26px -14px rgba(0, 0, 0, .7); }
+html.wk #fsroot .sheet { background: var(--wk-scrim); }
+html.wk #fsroot .sheet .sh { background: var(--wk-glass); box-shadow: inset 0 1px 0 var(--wk-line), var(--wk-float-shadow); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); }
+html.wk #fsroot .toast { background: var(--wk-surface-solid); color: var(--wk-ink); box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }

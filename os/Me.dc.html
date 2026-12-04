@@ -22,16 +22,19 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 button:active{transform:scale(.95)}
 .ns{scrollbar-width:none}.ns::-webkit-scrollbar{display:none}
 @keyframes pop{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
-@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(94,224,168,.55)}50%{box-shadow:0 0 0 5px rgba(94,224,168,0)}}
 .in{animation:pop .36s cubic-bezier(.2,.8,.2,1) both}
-.tr{transition:background .5s ease,color .5s ease,border-color .5s ease}
+.tr{transition:background .24s ease,color .24s ease,border-color .24s ease}
+.mep+.mep{box-shadow:inset 0 1px 0 var(--mel,var(--wk-line))}
+.menav a[aria-current=page]{position:relative}.menav a[aria-current=page]::after{content:'';position:absolute;bottom:6px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:2px;background:var(--mea,var(--wk-acc))}
 </style>
 </helmet>
-<div class="tr" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; display: flex; flex-direction: column; font-family: 'Noto Sans TC', system-ui, sans-serif; color: {{t.text}}; background: {{t.bg}}">
+<div class="tr" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; display: flex; flex-direction: column; font-family: 'Noto Sans TC', system-ui, sans-serif; color: {{t.text}}; background: {{t.bg}}; --mel: {{t.line}}; --mea: {{t.accent}}">
 
-  <div class="ns" style="flex: 1; min-height: 0; overflow-y: auto; padding: 24px 16px 16px; display: flex; flex-direction: column; gap: 22px">
+  <div class="ns" style="flex: 1; min-height: 0; overflow-y: auto; padding: 20px 16px 24px; display: flex; flex-direction: column; gap: 28px">
 
-    <div class="tr" style="display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 26px; background: {{t.card}}; border: 1px solid {{t.line}}">
+    <h1 style="margin: 8px 4px -8px; font: 700 30px/38px var(--wk-serif); letter-spacing: .02em">我的</h1>
+
+    <div class="tr" style="display: flex; align-items: center; gap: 16px; padding: 20px; border-radius: 24px; background: {{t.card}}; box-shadow: {{t.cardSh}}; -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur)">
       <div style="position: relative; flex: none">
         <div role="button" tabindex="0" aria-label="{{avLabel}}" sc-camel-on-pointer-down="{{avDown}}" sc-camel-on-pointer-up="{{avUp}}" sc-camel-on-pointer-cancel="{{avCancel}}" sc-camel-on-pointer-leave="{{avCancel}}" sc-camel-on-context-menu="{{avMenu}}" sc-camel-on-key-down="{{avKey}}" style="width: 64px; height: 64px; border-radius: 32px; overflow: hidden; background: {{me.color}}; color: {{me.ink}}; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; transition: background .45s; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: pointer">
           <sc-if value="{{me.hasImg}}" hint-placeholder-val="{{false}}"><img sc-camel-src="{{me.img}}" alt="" draggable="false" style="width: 100%; height: 100%; object-fit: cover; pointer-events: none"></sc-if>
@@ -40,69 +43,69 @@ button:active{transform:scale(.95)}
         <span style="position: absolute; right: 2px; bottom: 2px; width: 14px; height: 14px; border-radius: 7px; background: {{dotColor}}; border: 2px solid {{t.solid}}; animation: {{dotAnim}}; transition: background .3s"></span>
       </div>
       <div style="flex: 1; min-width: 0">
-        <div style="font-size: 20px; font-weight: 700">{{me.name}}</div>
+        <div style="font: 700 20px/26px var(--wk-serif); letter-spacing: .02em">{{me.name}}</div>
         <div style="font-size: 13px; color: {{t.muted}}">{{me.role}} · {{statusLabel}}</div>
       </div>
       <button role="switch" aria-checked="{{onlineStr}}" aria-label="在線狀態" sc-camel-on-click="{{toggleOnline}}" style="width: 56px; height: 44px; flex: none; display: flex; align-items: center">
         <span style="position: relative; width: 56px; height: 32px; border-radius: 16px; background: {{swBg}}; transition: background .35s">
-          <span style="position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 2px 6px rgba(0,0,0,.25); transform: {{swT}}; transition: transform .4s cubic-bezier(.3,1.4,.4,1)"></span>
+          <span style="position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 2px 6px rgba(0,0,0,.25); transform: {{swT}}; transition: transform .22s cubic-bezier(.2,.8,.2,1)"></span>
         </span>
       </button>
     </div>
 
     <div style="display: flex; flex-direction: column; gap: 12px">
-      <div style="display: flex; align-items: baseline; gap: 10px; padding: 0 4px"><h2 style="margin: 0; font-size: 18px; font-weight: 700">身份小號</h2><span style="font-size: 11px; letter-spacing: 3px; font-weight: 700; color: {{t.accent}}">IDENTITIES</span></div>
+      <h2 style="margin: 0 0 -4px; padding: 0 16px; font-size: 13px; line-height: 18px; font-weight: 500; color: {{t.muted}}">身份小號</h2>
       <div class="ns" style="display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 16px; margin: 0 -16px; padding: 4px 16px">
         <sc-for list="{{ids}}" as="d" hint-placeholder-count="1">
-          <div class="in tr" style="position: relative; flex: none; width: 128px; min-width: 0; scroll-snap-align: start; border-radius: 22px; background: {{t.card}}; box-shadow: {{d.ring}}; transition: box-shadow .35s">
+          <div class="in tr" style="position: relative; flex: none; width: 120px; min-width: 0; scroll-snap-align: start; border-radius: 20px; background: {{t.card}}; box-shadow: {{d.ring}}; -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); transition: box-shadow .2s">
             <button sc-camel-on-click="{{d.pick}}" aria-current="{{d.cur}}" aria-label="{{d.label}}" style="width: 100%; padding: 16px 10px 14px; display: flex; flex-direction: column; align-items: center; gap: 8px">
-              <span style="width: 52px; height: 52px; border-radius: 26px; overflow: hidden; background: {{d.color}}; color: {{d.ink}}; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 700">
+              <span style="width: 48px; height: 48px; border-radius: 24px; overflow: hidden; background: {{d.color}}; color: {{d.ink}}; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 600">
                 <sc-if value="{{d.hasImg}}" hint-placeholder-val="{{false}}"><img sc-camel-src="{{d.img}}" alt="" draggable="false" style="width: 100%; height: 100%; object-fit: cover"></sc-if>
                 <sc-if value="{{d.noImg}}" hint-placeholder-val="{{true}}"><span>{{d.mark}}</span></sc-if>
               </span>
-              <span style="max-width: 100%; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{d.name}}</span>
+              <span style="max-width: 100%; font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{d.name}}</span>
               <span style="max-width: 100%; font-size: 12px; color: {{d.stateColor}}; font-weight: {{d.stateWeight}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{d.state}}</span>
             </button>
           </div>
         </sc-for>
         <sc-if value="{{canAdd}}" hint-placeholder-val="{{true}}">
-          <button sc-camel-on-click="{{addId}}" style="flex: none; width: 128px; min-height: 140px; scroll-snap-align: start; border-radius: 22px; border: 1.5px dashed {{t.line}}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-size: 14px; color: {{t.muted}}">
+          <button sc-camel-on-click="{{addId}}" style="flex: none; width: 120px; min-height: 132px; scroll-snap-align: start; border-radius: 20px; border: 1px dashed {{t.line2}}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-size: 14px; color: {{t.muted}}">
             <svg aria-hidden="true" width="24" height="24" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>新增身份
           </button>
         </sc-if>
       </div>
       <sc-if value="{{idnNote}}" hint-placeholder-val="{{false}}">
-        <div style="padding: 0 4px; font-size: 13px; line-height: 1.5; color: {{t.muted}}">{{idnNoteText}}</div>
+        <div style="padding: 0 16px; font-size: 13px; line-height: 1.45; color: {{t.faint}}">{{idnNoteText}}</div>
       </sc-if>
     </div>
 
     <div style="display: flex; flex-direction: column; gap: 12px">
-      <div class="tr" style="position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); height: 44px; border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}">
-        <span style="position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 2); border-radius: 19px; background: {{t.accent}}; transform: {{segT}}; transition: transform .4s cubic-bezier(.2,.9,.2,1), background .5s"></span>
+      <div class="tr" style="position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); height: 36px; border-radius: 12px; background: {{t.track}}">
+        <span style="position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 2); border-radius: 9px; background: {{t.thumb}}; box-shadow: {{t.thumbSh}}; transform: {{segT}}; transition: transform .22s cubic-bezier(.2,.8,.2,1), background .3s"></span>
         <sc-for list="{{segs}}" as="sg" hint-placeholder-count="2">
-          <button sc-camel-on-click="{{sg.pick}}" style="position: relative; font-size: 14px; font-weight: 700; color: {{sg.color}}">{{sg.name}}</button>
+          <button sc-camel-on-click="{{sg.pick}}" style="position: relative; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; color: {{sg.color}}">{{sg.name}}</button>
         </sc-for>
       </div>
-      <div class="tr" style="border-radius: 24px; background: {{t.card}}; border: 1px solid {{t.line}}; padding: 4px 6px 4px 14px; min-height: 64px">
+      <div class="tr" style="border-radius: 24px; background: {{t.card}}; box-shadow: {{t.cardSh}}; -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); padding: 4px 14px 4px 18px; min-height: 60px">
         <sc-for list="{{people}}" as="p" hint-placeholder-count="3">
-          <div class="in" style="display: flex; align-items: center; gap: 12px; height: 64px">
-            <span style="width: 40px; height: 40px; flex: none; border-radius: 20px; background: {{p.color}}; color: {{p.ink}}; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16px">{{p.mark}}</span>
-            <span style="flex: 1; font-size: 15px; font-weight: 500">{{p.name}}</span>
-            <button sc-camel-on-click="{{p.act}}" style="height: 44px; padding: 0 16px; border-radius: 22px; font-size: 13px; font-weight: 700; box-shadow: inset 0 0 0 1px {{t.line}}; color: {{p.actColor}}">{{p.actLabel}}</button>
+          <div class="in mep" style="display: flex; align-items: center; gap: 12px; height: 60px">
+            <span style="width: 36px; height: 36px; flex: none; border-radius: 18px; background: {{p.color}}; color: {{p.ink}}; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 15px">{{p.mark}}</span>
+            <span style="flex: 1; font-size: 16px; font-weight: 400">{{p.name}}</span>
+            <button sc-camel-on-click="{{p.act}}" style="height: 32px; padding: 0 14px; border-radius: 16px; font-size: 13px; font-weight: 500; background: {{t.btn}}; color: {{p.actColor}}">{{p.actLabel}}</button>
           </div>
         </sc-for>
         <sc-if value="{{empty}}" hint-placeholder-val="{{false}}">
-          <div class="in" style="height: 56px; display: flex; align-items: center; justify-content: center; font-size: 13px; color: {{t.muted}}">這裡目前沒有人</div>
+          <div class="in" style="height: 60px; display: flex; align-items: center; font-size: 15px; color: {{t.faint}}">這裡目前沒有人</div>
         </sc-if>
       </div>
     </div>
 
     <div style="display: flex; flex-direction: column; gap: 12px">
-      <div style="display: flex; align-items: baseline; gap: 10px; padding: 0 4px"><h2 style="margin: 0; font-size: 18px; font-weight: 700">介面主題</h2><span style="font-size: 11px; letter-spacing: 3px; font-weight: 700; color: {{t.accent}}">THEME STUDIO</span></div>
+      <h2 style="margin: 0 0 -4px; padding: 0 16px; font-size: 13px; line-height: 18px; font-weight: 500; color: {{t.muted}}">介面主題</h2>
       <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
         <sc-for list="{{themes}}" as="th" hint-placeholder-count="4">
           <button sc-camel-on-click="{{th.pick}}" style="display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px">
-            <span style="width: 100%; height: 76px; border-radius: 18px; background: {{th.bg}}; box-shadow: {{th.ring}}; display: flex; align-items: flex-end; padding: 8px; box-sizing: border-box; gap: 4px">
+            <span style="width: 100%; height: 72px; border-radius: 16px; background: {{th.bg}}; box-shadow: {{th.ring}}; display: flex; align-items: flex-end; padding: 8px; box-sizing: border-box; gap: 4px">
               <span style="flex: 1; height: 10px; border-radius: 5px; background: {{th.accent}}"></span><span style="width: 10px; height: 10px; border-radius: 5px; background: {{th.text}}"></span>
             </span>{{th.name}}
           </button>
@@ -111,13 +114,13 @@ button:active{transform:scale(.95)}
     </div>
   </div>
 
-  <div style="padding: 0 14px 16px">
-    <nav class="tr" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: 62px; border-radius: 31px; background: {{t.card}}; border: 1px solid {{t.line}}; font-size: 11px">
+  <div style="padding: 0 16px 14px">
+    <nav class="tr menav" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: 62px; border-radius: 31px; background: {{t.nav}}; box-shadow: {{t.navShadow}}; -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); font-size: 11px">
       <a href="Home.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: {{t.muted}}"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"></path></svg>主畫面</a>
       <a href="Moments.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: {{t.muted}}"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"></path></svg>動態</a>
       <a href="Forum.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: {{t.muted}}"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"></path><path d="M8 9h8M8 12h5"></path></svg>論壇</a>
       <a href="Closet.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: {{t.muted}}"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8a2 2 0 112-2M12 8v2l9 6v2H3v-2l9-6"></path></svg>衣間</a>
-      <a href="Me.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: {{t.accent}}; font-weight: 700"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0116 0"></path></svg>我的</a>
+      <a href="Me.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: {{t.navOn}}; font-weight: 600"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0116 0"></path></svg>我的</a>
     </nav>
   </div>
 </div>
@@ -126,13 +129,13 @@ button:active{transform:scale(.95)}
 class Component extends DCLogic {
   __wos = (window.WOS && window.WOS.attach) ? window.WOS.attach(this) : null;
   THEMES = [
-    { name: '星夜', bg: 'radial-gradient(120% 60% at 50% 0%, #1B2A6B 0%, #0A0F26 55%, #060818 100%)', solid: '#0F1638', text: '#EEF0FA', muted: '#A3ACD0', card: 'rgba(20,28,66,.72)', line: 'rgba(160,175,255,.26)', accent: '#8EA2FF', accentInk: '#0B1030' },
-    { name: '奶油', bg: '#F7F5F1', solid: '#FFFFFF', text: '#343230', muted: '#6F675E', card: '#FFFFFF', line: 'rgba(52,50,48,.18)', accent: '#7A6248', accentInk: '#FFFFFF' },
-    { name: '霧粉', bg: '#EBD9DD', solid: '#FFF9F6', text: '#3A2F33', muted: '#6E5960', card: '#FFF9F6', line: 'rgba(58,47,51,.2)', accent: '#8A5566', accentInk: '#FFFFFF' },
-    { name: '霓虹', bg: '#0B0B12', solid: '#15151F', text: '#F2F2F7', muted: '#A9A9BD', card: '#15151F', line: 'rgba(255,111,174,.34)', accent: '#FF6FAE', accentInk: '#1A0510' }
+    { name: '霧', bg: 'var(--wk-bg)', solid: 'var(--wk-surface-solid)', text: 'var(--wk-ink)', muted: 'var(--wk-ink-2)', faint: 'var(--wk-ink-3)', card: 'var(--wk-surface)', cardSh: 'var(--wk-edge), var(--wk-shadow)', track: 'var(--wk-surface-2)', thumbSh: '0 1px 4px rgba(40,60,90,.16)', line: 'var(--wk-line)', line2: 'var(--wk-line-2)', accent: 'var(--wk-acc)', accentInk: 'var(--wk-acc-ink)', thumb: 'var(--wk-surface-solid)', thumbInk: 'var(--wk-ink)', btn: 'var(--wk-surface-2)', nav: 'var(--wk-glass)', navShadow: 'var(--wk-edge), var(--wk-float-shadow)', navOn: 'var(--wk-acc)' },
+    { name: '奶油', bg: '#F7F5F1', solid: '#FFFFFF', text: '#343230', muted: '#6F675E', faint: '#8E867C', card: '#FFFFFF', line: 'rgba(52,50,48,.1)', line2: 'rgba(52,50,48,.2)', accent: '#7A6248', accentInk: '#FFFFFF', thumb: '#7A6248', thumbInk: '#FFFFFF', btn: '#F1EDE6', nav: 'rgba(255,255,255,.86)', navShadow: 'inset 0 0 0 1px rgba(52,50,48,.08), 0 12px 32px -14px rgba(52,50,48,.25)', navOn: '#343230' },
+    { name: '霧粉', bg: '#EBD9DD', solid: '#FFF9F6', text: '#3A2F33', muted: '#6E5960', faint: '#8C7880', card: '#FFF9F6', line: 'rgba(58,47,51,.1)', line2: 'rgba(58,47,51,.22)', accent: '#8A5566', accentInk: '#FFFFFF', thumb: '#8A5566', thumbInk: '#FFFFFF', btn: '#F4E8EA', nav: 'rgba(255,249,246,.86)', navShadow: 'inset 0 0 0 1px rgba(58,47,51,.08), 0 12px 32px -14px rgba(58,47,51,.25)', navOn: '#3A2F33' },
+    { name: '霓虹', bg: '#0B0B12', solid: '#15151F', text: '#F2F2F7', muted: '#A9A9BD', faint: '#7A7A90', card: '#15151F', line: 'rgba(255,255,255,.07)', line2: 'rgba(255,111,174,.34)', accent: '#FF6FAE', accentInk: '#1A0510', thumb: '#FF6FAE', thumbInk: '#1A0510', btn: '#1F1F2C', nav: 'rgba(21,21,31,.86)', navShadow: 'inset 0 0 0 1px rgba(255,111,174,.2)', navOn: '#FF6FAE' }
   ];
   // 身份小號：真的身分清單（window.YWIdn，多重身分）。切換、建立、管理都交給外殼的快速切換底板與身分中心（Identity.html）
-  IDCOL = [['#8EA2FF', '#0B1030'], ['#6E6A8A', '#F4F1FA'], ['#E8DFD3', '#343230'], ['#F0A868', '#3A2410'], ['#7FA59B', '#0E2420'], ['#D6B8C0', '#3A2228'], ['#B9A5FF', '#1A1238'], ['#7CE0F5', '#082A33']];
+  IDCOL = [['#D5E0EC', '#3E5A7A'], ['#6E6A8A', '#F4F1FA'], ['#E8DFD3', '#343230'], ['#C99A6E', '#2A1A0C'], ['#7FA59B', '#0E2420'], ['#D6B8C0', '#3A2228'], ['#9C93B8', '#1A1630'], ['#7FA6B3', '#0B2229']];
   IDTYPE = { main: '主身份', daily: '日常', oc: 'OC', dream: '夢向', creator: '創作', anon: '匿名', story: '劇情', standalone: '獨立' };
   idnApi() { try { if (window.top && window.top.YWIdn) return window.top.YWIdn; } catch (e) { /* 用這一頁自己的 */ } return window.YWIdn || null; }
   shellOS() { try { return (window.parent && window.parent !== window && window.parent.WarmthOS) || null; } catch (e) { return null; } }
@@ -185,20 +188,20 @@ class Component extends DCLogic {
   };
   renderVals() {
     const s = this.state;
-    const t = this.THEMES[s.theme];
+    const t0 = this.THEMES[s.theme] || this.THEMES[0], t = Object.assign({ cardSh: 'none', track: t0.btn, thumbSh: 'none' }, t0);
     const idn = this.idnData();
     const views = idn.list.map((d) => this.idnView(d));
     const curV = idn.cur ? views[0] : null;
     // 沒登入（或清單還沒讀到）：只有主帳號
     const mainName = idn.nick || '我';
-    const me = curV || { id: '', name: mainName, mark: Array.from(mainName)[0] || '我', color: '#8EA2FF', ink: '#0B1030', img: '', hasImg: false, noImg: true, role: '主帳號' };
+    const me = curV || { id: '', name: mainName, mark: Array.from(mainName)[0] || '我', color: '#D5E0EC', ink: '#3E5A7A', img: '', hasImg: false, noImg: true, role: '主帳號' };
     const shown = curV ? views : [me];
     const list = s.people.filter((p) => p.blocked === (s.seg === 1));
     return {
       t, me,
       onlineStr: s.online ? 'true' : 'false', statusLabel: s.online ? '在線' : '隱身',
-      dotColor: s.online ? '#5EE0A8' : '#8A8FA8', dotAnim: s.online ? 'pulse 2s infinite' : 'none',
-      swBg: s.online ? '#2FA877' : 'rgba(138,143,168,.5)', swT: s.online ? 'translateX(24px)' : 'translateX(0)',
+      dotColor: s.online ? 'var(--wk-ok)' : 'var(--wk-ink-3)', dotAnim: 'none',
+      swBg: s.online ? t.accent : 'var(--wk-line-2)', swT: s.online ? 'translateX(24px)' : 'translateX(0)',
       toggleOnline: () => this.setState({ online: !s.online }),
       avLabel: '我的頭像：長按切換身份，點兩下回到上一個身份',
       avDown: (e) => {
@@ -219,10 +222,10 @@ class Component extends DCLogic {
       ids: shown.map((d, i) => ({
         name: d.name, mark: d.mark, color: d.color, ink: d.ink, img: d.img, hasImg: d.hasImg, noImg: d.noImg,
         state: d === me ? '使用中' : (d.paused ? d.role + ' · 已暫停' : d.locked ? d.role + ' · 需要 PIN' : d.role),
-        stateColor: d === me ? t.accent : t.muted, stateWeight: d === me ? 700 : 400,
+        stateColor: d === me ? t.accent : t.faint, stateWeight: d === me ? 500 : 400,
         cur: d === me ? 'true' : 'false',
         label: d.name + (d.handle ? '（@' + d.handle + '）' : '') + (d === me ? '，使用中' : '，點一下切換到這個身份'),
-        ring: d === me ? '0 0 0 2px ' + t.accent : 'inset 0 0 0 1px ' + t.line,
+        ring: (t.cardSh ? t.cardSh + ', ' : '') + (d === me ? 'inset 0 0 0 1.5px ' + t.accent : '0 0 0 0 transparent'),
         pick: () => { if (d === me) return; if (d.id) this.idnPick(d.id); }
       })),
       canAdd: idn.on,
@@ -230,14 +233,14 @@ class Component extends DCLogic {
       idnNoteText: '登入雲端帳號後可以建立小號',
       addId: () => { const O = window.WOS; if (O && O.go) O.go('Identity.html#create'); else window.location.href = 'Identity.html#create'; },
       segT: 'translateX(' + s.seg * 100 + '%)',
-      segs: ['好友 · ' + s.people.filter((p) => !p.blocked).length, '黑名單 · ' + s.people.filter((p) => p.blocked).length].map((name, i) => ({ name, color: i === s.seg ? t.accentInk : t.text, pick: () => this.setState({ seg: i }) })),
+      segs: ['好友 · ' + s.people.filter((p) => !p.blocked).length, '黑名單 · ' + s.people.filter((p) => p.blocked).length].map((name, i) => ({ name, color: i === s.seg ? t.thumbInk : t.muted, pick: () => this.setState({ seg: i }) })),
       people: list.map((p) => ({
         name: p.name, mark: p.mark, color: p.color, ink: p.ink,
         actLabel: p.blocked ? '解除封鎖' : '加入黑名單', actColor: p.blocked ? t.accent : t.text,
         act: () => this.setState({ people: s.people.map((x) => (x.id === p.id ? Object.assign({}, x, { blocked: !x.blocked }) : x)) })
       })),
       empty: list.length === 0,
-      themes: this.THEMES.map((x, i) => ({ name: x.name, bg: x.bg, accent: x.accent, text: x.text, ring: i === s.theme ? '0 0 0 2px ' + t.solid + ', 0 0 0 4px ' + t.accent : '0 0 0 1px ' + t.line, pick: () => this.setState({ theme: i }) }))
+      themes: this.THEMES.map((x, i) => ({ name: x.name, bg: x.bg, accent: x.accent, text: x.text, ring: i === s.theme ? '0 0 0 2px ' + t.solid + ', 0 0 0 3.5px ' + t.accent : 'inset 0 0 0 1px ' + t.line, pick: () => this.setState({ theme: i }) }))
     };
   }
 }

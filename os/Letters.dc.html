@@ -51,7 +51,7 @@ textarea{font:inherit;color:inherit}textarea::placeholder{color:inherit;opacity:
 .spk{animation:spk 1.7s cubic-bezier(.2,.6,.4,1) infinite}.ash{animation:ash 2.3s cubic-bezier(.4,0,.8,.6) infinite}.smk{animation:smk 3.2s ease-out infinite}.pulse{animation:pulse 1s ease-out 2}.crumb{animation:crumb 1s cubic-bezier(.25,.6,.45,1) both}
 </style>
 </helmet>
-<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; color: #EAF1FF; background: radial-gradient(80% 45% at 15% 0%, rgba(74,112,255,.28), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(64,196,255,.14), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(126,96,255,.22), transparent 70%), linear-gradient(180deg, #0a1330 0%, #070d1f 55%, #050916 100%)">
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; color: var(--wk-ink, #EAF1FF); background: radial-gradient(80% 45% at 15% 0%, rgba(74,112,255,.28), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(64,196,255,.14), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(126,96,255,.22), transparent 70%), linear-gradient(180deg, #0a1330 0%, #070d1f 55%, #050916 100%)">
   <svg aria-hidden="true" width="0" height="0" style="position: absolute">
     <defs>
       <filter id="tex" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" sc-camel-base-frequency=".85" sc-camel-num-octaves="3" seed="8"></feTurbulence><feColorMatrix type="matrix" values="0 0 0 0 .3  0 0 0 0 .22  0 0 0 0 .15  1.2 0 0 0 -.56"></feColorMatrix></filter>
@@ -91,20 +91,19 @@ textarea{font:inherit;color:inherit}textarea::placeholder{color:inherit;opacity:
   <span class="tw" aria-hidden="true" style="position: absolute; left: 30px; top: 610px; width: 2.5px; height: 2.5px; border-radius: 2px; background: #FFFFFF; box-shadow: 0 0 6px 1px rgba(160,200,255,.85); animation-delay: -0.6s"></span>
   <span class="tw" aria-hidden="true" style="position: absolute; left: 236px; top: 760px; width: 2px; height: 2px; border-radius: 2px; background: #FFFFFF; box-shadow: 0 0 6px 1px rgba(160,200,255,.8); animation-delay: -1.7s"></span>
   <span class="tw" aria-hidden="true" style="position: absolute; left: 190px; top: 262px; width: 2px; height: 2px; border-radius: 2px; background: #FFFFFF; box-shadow: 0 0 6px 1px rgba(255,220,170,.8); animation-delay: -2.8s"></span>
-  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 280px; height: 200px; pointer-events: none; background: radial-gradient(52% 50% at 50% 50%, rgba(111,180,255,.13), rgba(111,180,255,0))"></div>
+  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 280px; height: 200px; pointer-events: none; background: radial-gradient(52% 50% at 50% 50%, var(--wk-acc-soft, rgba(111,180,255,.13)), rgba(111,180,255,0))"></div>
   <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 190px; height: 300px; pointer-events: none; background: radial-gradient(50% 45% at 50% 50%, rgba(140,180,255,.26), rgba(140,180,255,0)); opacity: {{cfm.op}}; transition: opacity .5s"></div>
   <div aria-hidden="true" style="position: absolute; left: 14px; top: 0; bottom: 0; width: 1px; pointer-events: none; background: linear-gradient(to bottom, rgba(190,215,255,0) 18%, rgba(190,215,255,.18) 45%, rgba(190,215,255,.18) 58%, rgba(190,215,255,0) 85%)"></div>
   <div aria-hidden="true" style="position: absolute; right: 14px; top: 0; bottom: 0; width: 1px; pointer-events: none; background: linear-gradient(to bottom, rgba(190,215,255,0) 18%, rgba(190,215,255,.18) 45%, rgba(190,215,255,.18) 58%, rgba(190,215,255,0) 85%)"></div>
   <div id="rack" class="ns" sc-camel-on-scroll="{{onRack}}" sc-camel-on-click="{{rackTap}}" style="position: absolute; inset: 0; overflow-x: hidden; overflow-y: {{rackOv}}; perspective: 1500px; perspective-origin: 50% 380px; opacity: {{rackOp}}; transition: opacity .17s ease">
     <div style="position: relative; height: 464px">
-      <div style="position: absolute; left: 50%; bottom: 118px; width: 200px; height: 58px; margin-left: -100px; border-radius: 18px; background: linear-gradient(rgba(255,255,255,.08), rgba(255,255,255,0) 60%), rgba(20,32,68,.62); box-shadow: 0 14px 34px -14px rgba(0,0,0,.7), inset 0 0 0 1px rgba(190,215,255,.16), inset 0 1px 0 rgba(255,255,255,.14); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
-        <span class="kick" style="font-size: 10px; letter-spacing: .38em">WARMTH POST</span>
-        <span style="font-size: 14px; line-height: 18px; font-weight: 700; letter-spacing: .1em; color: #EAF1FF">信櫃 · {{rackCount}} 封</span>
+      <div style="position: absolute; left: 50%; bottom: 118px; width: 200px; height: 58px; margin-left: -100px; border-radius: 18px; background: linear-gradient(var(--wk-surface-2, rgba(255,255,255,.08)), rgba(255,255,255,0) 60%), rgba(20,32,68,.62); box-shadow: 0 14px 34px -14px rgba(0,0,0,.7), inset 0 0 0 1px var(--wk-line, rgba(190,215,255,.16)), inset 0 1px 0 var(--wk-line, rgba(255,255,255,.14)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+        <span style="font-size: 14px; line-height: 18px; font-weight: 700; letter-spacing: .1em; color: var(--wk-ink, #EAF1FF)">信櫃 · {{rackCount}} 封</span>
       </div>
     </div>
     <sc-for list="{{rack}}" as="e" hint-placeholder-count="8">
       <div data-ri="{{e.i}}" data-id="{{e.id}}" class="p3" style="position: relative; height: 112px; z-index: {{e.z}}; pointer-events: {{e.pe}}">
-        <div aria-hidden="true" style="position: absolute; left: 22px; top: 44px; width: 346px; height: 56px; background: radial-gradient(closest-side, rgba(0,0,0,.6), rgba(0,0,0,0)); transform: translateZ(-150px); opacity: {{e.fop}}; transition: opacity .4s"></div>
+        <div aria-hidden="true" style="position: absolute; left: 22px; top: 44px; width: 346px; height: 56px; background: radial-gradient(closest-side, var(--wk-scrim, rgba(0,0,0,.6)), rgba(0,0,0,0)); transform: translateZ(-150px); opacity: {{e.fop}}; transition: opacity .4s"></div>
         <div aria-hidden="true" style="position: absolute; left: 30px; top: 54px; width: 330px; height: 3px; border-radius: 2px; background: linear-gradient(to bottom, #FFFFFF, #B9CBEE); box-shadow: 0 0 10px rgba(150,195,255,.6); transform: translateZ(103px); opacity: 0"></div>
         <button class="p3" aria-label="{{e.aria}}" sc-camel-on-click="{{e.tap}}" style="position: absolute; left: 30px; top: -47px; width: 330px; height: 206px; will-change: transform">
           <span class="bf" style="position: absolute; inset: 0; display: block; border-radius: 6px; overflow: hidden; background: {{e.front}}; opacity: {{e.fop}}; transition: opacity .4s">
@@ -124,8 +123,8 @@ textarea{font:inherit;color:inherit}textarea::placeholder{color:inherit;opacity:
             <span aria-hidden="true" style="position: absolute; left: 96px; right: 96px; top: 110px; height: 1px; background: {{e.addr}}; opacity: .16"></span>
             <span aria-hidden="true" style="position: absolute; left: 116px; right: 116px; top: 132px; height: 1px; background: {{e.addr}}; opacity: .12"></span>
             <span class="hw" style="position: absolute; right: 22px; bottom: 19px; font-size: 11.5px; line-height: 14px; color: {{e.addr}}; opacity: .72">{{e.from}}</span>
-            <span class="hw" style="position: absolute; left: 18px; bottom: 15px; padding: 2px 9px 2px 7px; border-radius: 10px; background: rgba(9,16,40,.84); color: #EAF1FF; font-size: 11.5px; line-height: 16px; display: flex; align-items: center; gap: 5px; box-shadow: 0 2px 8px rgba(0,0,0,.28), inset 0 0 0 1px rgba(190,215,255,.2); opacity: {{e.badgeOp}}"><span style="width: 6px; height: 6px; flex: none; border-radius: 3px; background: {{e.badgeInk}}"></span>{{e.badge}}</span>
-            <span aria-hidden="true" style="position: absolute; inset: 0; border-radius: 6px; background: radial-gradient(26px 26px at 0 0, rgba(255,255,255,.2), rgba(255,255,255,0)), radial-gradient(30px 30px at 100% 100%, rgba(0,0,0,.14), rgba(0,0,0,0)), radial-gradient(24px 24px at 100% 0, rgba(255,255,255,.1), rgba(255,255,255,0))"></span>
+            <span class="hw" style="position: absolute; left: 18px; bottom: 15px; padding: 2px 9px 2px 7px; border-radius: 10px; background: rgba(9,16,40,.84); color: #EAF1FF; font-size: 11.5px; line-height: 16px; display: flex; align-items: center; gap: 5px; box-shadow: 0 2px 8px rgba(0,0,0,.28), inset 0 0 0 1px var(--wk-line, rgba(190,215,255,.2)); opacity: {{e.badgeOp}}"><span style="width: 6px; height: 6px; flex: none; border-radius: 3px; background: {{e.badgeInk}}"></span>{{e.badge}}</span>
+            <span aria-hidden="true" style="position: absolute; inset: 0; border-radius: 6px; background: radial-gradient(26px 26px at 0 0, rgba(255,255,255,.2), rgba(255,255,255,0)), radial-gradient(30px 30px at 100% 100%, rgba(0,0,0,.14), rgba(0,0,0,0)), radial-gradient(24px 24px at 100% 0, var(--wk-surface-2, rgba(255,255,255,.1)), rgba(255,255,255,0))"></span>
             <span aria-hidden="true" style="position: absolute; inset: 0; border-radius: 6px; background: linear-gradient(135deg, rgba(255,255,255,.24) 0%, rgba(255,255,255,0) 38%, rgba(0,0,0,0) 60%, rgba(0,0,0,.16) 100%); box-shadow: inset 0 0 0 1px rgba(0,0,0,.08), inset 0 1px 0 rgba(255,255,255,.4), inset 0 -1px 0 rgba(0,0,0,.12)"></span>
           </span>
           <span class="bf" style="position: absolute; inset: 0; display: block; transform: rotateX(180deg); opacity: {{e.fop}}; transition: opacity .4s">
@@ -157,7 +156,7 @@ textarea{font:inherit;color:inherit}textarea::placeholder{color:inherit;opacity:
       </div>
     </sc-for>
     <div style="position: relative; height: 548px">
-      <div style="position: absolute; left: 0; right: 0; top: 150px; text-align: center; font-size: 12px; font-weight: 600; letter-spacing: .3em; color: #7889B0">— 最底層了 —</div>
+      <div style="position: absolute; left: 0; right: 0; top: 150px; text-align: center; font-size: 12px; font-weight: 600; letter-spacing: .3em; color: var(--wk-ink-3, #7889B0)">— 最底層了 —</div>
     </div>
   </div>
   <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 0; height: 280px; pointer-events: none; background: linear-gradient(to bottom, rgba(9,17,44,.97) 0%, rgba(9,17,44,.9) 40%, rgba(9,17,44,0) 100%)"></div>
@@ -166,13 +165,13 @@ textarea{font:inherit;color:inherit}textarea::placeholder{color:inherit;opacity:
   <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 420px; pointer-events: none; background: linear-gradient(to top, rgba(3,6,18,.86) 0%, rgba(3,6,18,.5) 50%, rgba(3,6,18,0) 100%); opacity: {{cfm.op}}; transition: opacity .4s"></div>
   <div class="gls" role="dialog" aria-label="{{cfm.title}}" style="position: absolute; left: 14px; right: 14px; bottom: 22px; padding: 18px 18px 16px; box-sizing: border-box; border-radius: 30px; transform: {{cfm.t}}; opacity: {{cfm.op}}; visibility: {{cfm.vis}}; transition: transform .55s cubic-bezier(.2,1.1,.3,1), opacity .3s, visibility .55s">
     <div style="display: flex; align-items: center; gap: 12px">
-      <span style="width: 46px; height: 46px; flex: none; border-radius: 23px; background: {{cfm.color}}; color: {{cfm.ink}}; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 800; box-shadow: 0 0 0 2px rgba(10,19,48,.9), 0 0 0 3.5px rgba(190,215,255,.32)">{{cfm.mark}}</span>
+      <span style="width: 46px; height: 46px; flex: none; border-radius: 23px; background: {{cfm.color}}; color: {{cfm.ink}}; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 800; box-shadow: 0 0 0 2px var(--wk-surface-solid, rgba(10,19,48,.9)), 0 0 0 3.5px rgba(190,215,255,.32)">{{cfm.mark}}</span>
       <div style="flex: 1; min-width: 0">
         <div class="kick" style="font-size: 10.5px; letter-spacing: .16em">{{cfm.kicker}}</div>
-        <div style="margin-top: 3px; font-size: 18px; line-height: 25px; font-weight: 800; letter-spacing: .04em; color: #EAF1FF">{{cfm.title}}</div>
+        <div style="margin-top: 3px; font-size: 18px; line-height: 25px; font-weight: 800; letter-spacing: .04em; color: var(--wk-ink, #EAF1FF)">{{cfm.title}}</div>
       </div>
     </div>
-    <div class="hw" style="margin-top: 12px; padding: 12px 14px; border-radius: 16px; background: rgba(255,255,255,.05); box-shadow: inset 0 0 0 1px rgba(190,215,255,.1); font-size: 16px; line-height: 24px; color: #DBE6FF">{{cfm.sub}}</div>
+    <div class="hw" style="margin-top: 12px; padding: 12px 14px; border-radius: 16px; background: var(--wk-surface-2, rgba(255,255,255,.05)); box-shadow: inset 0 0 0 1px var(--wk-line, rgba(190,215,255,.1)); font-size: 16px; line-height: 24px; color: var(--wk-ink, #DBE6FF)">{{cfm.sub}}</div>
     <sc-if value="{{cfm.showReply}}" hint-placeholder-val="{{false}}">
       <div style="margin-top: 10px; min-height: 22px; font-size: 14px; line-height: 22px; color: #FFC98A; opacity: {{cfm.replyOp}}; transition: opacity .35s">{{cfm.reply}}</div>
     </sc-if>
@@ -183,12 +182,11 @@ textarea{font:inherit;color:inherit}textarea::placeholder{color:inherit;opacity:
   </div>
   <div style="position: absolute; left: 16px; right: 16px; top: 14px; display: flex; align-items: center; justify-content: space-between; opacity: {{dimOp}}; pointer-events: {{dimPe}}; transition: opacity .35s">
     <a href="Home.dc.html" aria-label="回主畫面" class="gls" style="width: 44px; height: 44px; flex: none; border-radius: 22px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"></path></svg></a>
-    <span class="gls" style="height: 32px; padding: 0 12px 0 10px; border-radius: 16px; display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; letter-spacing: .04em; color: #AEBCDC; opacity: {{unr.op}}; transition: opacity .4s"><span style="width: 7px; height: 7px; border-radius: 4px; background: #FFC98A; box-shadow: 0 0 8px rgba(255,201,138,.85)"></span>{{unr.text}}</span>
+    <span class="gls" style="height: 32px; padding: 0 12px 0 10px; border-radius: 16px; display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; letter-spacing: .04em; color: var(--wk-ink-2, #AEBCDC); opacity: {{unr.op}}; transition: opacity .4s"><span style="width: 7px; height: 7px; border-radius: 4px; background: #FFC98A; box-shadow: 0 0 8px rgba(255,201,138,.85)"></span>{{unr.text}}</span>
   </div>
   <div style="position: absolute; left: 22px; top: 70px; pointer-events: none; opacity: {{dimOp}}; transition: opacity .35s">
-    <div class="kick">MAIL // LETTERS</div>
-    <h1 class="gt" style="margin: 6px 0 0; font-size: 28px; line-height: 36px">信箱</h1>
-    <div style="margin-top: 2px; font-size: 13px; line-height: 19px; color: #AEBCDC">有些話，要慢慢說。</div>
+    <h1 class="gt" style="margin: 0; font-size: 28px; line-height: 36px">信箱</h1>
+    <div style="margin-top: 2px; font-size: 13px; line-height: 19px; color: var(--wk-ink-2, #AEBCDC)">有些話，要慢慢說。</div>
   </div>
   <div class="gls" style="position: absolute; left: 20px; right: 20px; top: 160px; height: 46px; padding: 4px; box-sizing: border-box; border-radius: 23px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); opacity: {{dimOp}}; pointer-events: {{dimPe}}; transition: opacity .35s">
     <span aria-hidden="true" style="position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 4); border-radius: 19px; background: linear-gradient(rgba(255,255,255,.28), rgba(255,255,255,0) 55%), linear-gradient(110deg, #6FB4FF, #9D8CFF); box-shadow: 0 8px 18px -8px rgba(111,180,255,.65), inset 0 1px 0 rgba(255,255,255,.4); transform: {{fltT}}; transition: transform .45s cubic-bezier(.2,.9,.2,1)"></span>
@@ -203,8 +201,7 @@ textarea{font:inherit;color:inherit}textarea::placeholder{color:inherit;opacity:
       <button aria-label="關閉" sc-camel-on-click="{{closePick}}" class="gls" style="width: 44px; height: 44px; flex: none; border-radius: 22px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
     </div>
     <div style="position: relative; padding: 8px 22px 0">
-      <div class="kick">STATIONERY</div>
-      <h2 class="gt" style="margin: 6px 0 0; font-size: 24px; line-height: 32px">挑一套信箋</h2>
+      <h2 class="gt" style="margin: 0; font-size: 24px; line-height: 32px">挑一套信箋</h2>
     </div>
     <div id="sets" class="ns" sc-camel-on-scroll="{{onSets}}" style="position: relative; flex: none; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding: 26px 85px 4px">
       <sc-for list="{{sets}}" as="c" hint-placeholder-count="5">
@@ -241,10 +238,9 @@ textarea{font:inherit;color:inherit}textarea::placeholder{color:inherit;opacity:
       </sc-for>
     </div>
     <div style="position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 2px 30px 0">
-      <div style="font-size: 12px; font-weight: 700; letter-spacing: .3em; color: #7889B0">{{cur.no}}</div>
+      <div style="font-size: 12px; font-weight: 700; letter-spacing: .3em; color: var(--wk-ink-3, #7889B0)">{{cur.no}}</div>
       <div class="gt" style="font-size: 22px; line-height: 30px">{{cur.name}}</div>
-      <div class="kick" style="letter-spacing: .26em">{{cur.enU}}</div>
-      <div style="font-size: 13px; line-height: 20px; color: #AEBCDC; margin-top: 6px">{{cur.desc}}</div>
+      <div style="font-size: 13px; line-height: 20px; color: var(--wk-ink-2, #AEBCDC); margin-top: 6px">{{cur.desc}}</div>
     </div>
     <div style="position: relative; display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 16px">
       <button aria-label="上一套" sc-camel-on-click="{{prevSet}}" class="gls" style="width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; opacity: {{prevOp}}"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button>
@@ -261,7 +257,7 @@ textarea{font:inherit;color:inherit}textarea::placeholder{color:inherit;opacity:
     <svg aria-hidden="true" width="390" height="844" style="position: absolute; left: 0; top: 0; pointer-events: none"><path d="{{stars.a}}" fill="#FFFFFF" opacity=".45"></path><path d="{{stars.b}}" fill="#BCD4FF" opacity=".22"></path></svg>
     <div aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; background: radial-gradient(60% 40% at 50% 48%, rgba(130,170,255,.16), rgba(130,170,255,0) 72%)"></div>
     <div aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; background: radial-gradient(46% 30% at 50% 47%, rgba(255,214,160,.2), rgba(255,214,160,0) 72%); opacity: {{stg.spot}}; transition: opacity 1.2s"></div>
-    <div aria-hidden="true" style="position: absolute; left: 75px; top: 498px; width: 240px; height: 28px; border-radius: 50%; background: rgba(0,0,0,.62); filter: blur(14px); opacity: {{stg.shOp}}; transition: opacity .5s"></div>
+    <div aria-hidden="true" style="position: absolute; left: 75px; top: 498px; width: 240px; height: 28px; border-radius: 50%; background: var(--wk-scrim, rgba(0,0,0,.62)); filter: blur(14px); opacity: {{stg.shOp}}; transition: opacity .5s"></div>
     <div style="position: absolute; left: 45px; top: 300px; width: 300px; height: 188px; perspective: 1100px; transform: {{stg.t}}; opacity: {{stg.op}}; visibility: {{stg.vis}}; transition: {{stg.trans}}; clip-path: {{stg.clip}}">
       <div aria-hidden="true" style="position: absolute; left: 6px; right: 6px; top: -84px; height: 110px; pointer-events: none; background: radial-gradient(50% 70% at 50% 100%, rgba(255,224,170,.55), rgba(255,224,170,0) 70%); opacity: {{stg.glow}}; transition: opacity .9s"></div>
       <div class="p3 {{stg.anim}}" style="position: absolute; inset: 0">
@@ -387,7 +383,7 @@ textarea{font:inherit;color:inherit}textarea::placeholder{color:inherit;opacity:
           <img src="{{pp.photo}}" alt="信裡附上的照片" style="display: block; width: 94px; height: 94px; object-fit: cover; background: #E3E8F2">
           <span aria-hidden="true" style="position: absolute; left: 50%; top: -9px; width: 54px; height: 18px; margin-left: -27px; transform: rotate(3deg); background: repeating-linear-gradient(90deg, rgba(255,244,214,.9) 0 6px, rgba(255,236,196,.9) 6px 12px); box-shadow: 0 1px 2px rgba(0,0,0,.14)"></span>
           <sc-if value="{{pp.canDrop}}" hint-placeholder-val="{{false}}">
-            <button aria-label="拿掉照片" sc-camel-on-click="{{dropPhoto}}" style="position: absolute; right: -16px; top: -16px; width: 36px; height: 36px; border-radius: 18px; background: #0A1330; color: #EAF1FF; display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 8px rgba(0,0,0,.4), inset 0 0 0 1px rgba(190,215,255,.25)"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+            <button aria-label="拿掉照片" sc-camel-on-click="{{dropPhoto}}" style="position: absolute; right: -16px; top: -16px; width: 36px; height: 36px; border-radius: 18px; background: #0A1330; color: var(--wk-ink, #EAF1FF); display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 8px rgba(0,0,0,.4), inset 0 0 0 1px var(--wk-line, rgba(190,215,255,.25))"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
           </sc-if>
         </div>
       </sc-if>
@@ -406,13 +402,13 @@ textarea{font:inherit;color:inherit}textarea::placeholder{color:inherit;opacity:
     <div class="gls" style="position: absolute; left: 16px; right: 16px; top: 534px; padding: 18px 18px 8px; box-sizing: border-box; border-radius: 30px; display: flex; flex-direction: column; align-items: center; text-align: center; opacity: {{ask.op}}; transform: {{ask.t}}; visibility: {{ask.vis}}; transition: opacity .45s, transform .5s cubic-bezier(.2,.9,.2,1), visibility .5s">
       <div class="kick">{{ask.kick}}</div>
       <div style="margin-top: 6px; font-size: 19px; line-height: 27px; font-weight: 800; letter-spacing: .04em">要把它寄出去嗎？</div>
-      <div style="margin-top: 2px; font-size: 13.5px; line-height: 20px; color: #AEBCDC">{{ask.sub}}</div>
+      <div style="margin-top: 2px; font-size: 13.5px; line-height: 20px; color: var(--wk-ink-2, #AEBCDC)">{{ask.sub}}</div>
       <div style="display: flex; gap: 10px; width: 100%; margin-top: 16px">
         <button sc-camel-on-click="{{keepIt}}" class="gbtn" style="flex: 1; min-width: 0; height: 54px; border-radius: 18px; font-size: 15px; font-weight: 600">先收著</button>
         <button sc-camel-on-click="{{sendIt}}" class="pbtn" style="flex: 1.35; min-width: 0; height: 54px; border-radius: 18px; font-size: 15.5px; display: flex; align-items: center; justify-content: center; gap: 8px"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11.6L20.5 4l-7.6 17-2.3-7.1zM10.6 13.9l9.9-9.9"></path></svg>寄出去</button>
       </div>
       <div style="display: flex; gap: 4px; margin-top: 4px">
-        <button sc-camel-on-click="{{editIt}}" style="height: 44px; padding: 0 14px; display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; color: #AEBCDC"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg>返回修改</button>
+        <button sc-camel-on-click="{{editIt}}" style="height: 44px; padding: 0 14px; display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; color: var(--wk-ink-2, #AEBCDC)"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg>返回修改</button>
         <button sc-camel-on-click="{{askBurn}}" style="height: 44px; padding: 0 14px; display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; color: #FF7D93"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21c-3.9 0-6.5-2.6-6.5-6.1 0-3.3 2.4-5.1 3.6-8.4.4 2 1.5 3.2 2.7 3.6-.3-2.6.8-5.3 3-7.1-.2 3.5 3.7 5.6 3.7 10.4 0 4.6-2.8 7.6-6.5 7.6z"></path></svg>燒掉它</button>
       </div>
     </div>
@@ -423,12 +419,12 @@ textarea{font:inherit;color:inherit}textarea::placeholder{color:inherit;opacity:
     </div>
     <div style="position: absolute; left: 16px; right: 16px; top: 14px; height: 48px; display: flex; align-items: center; gap: 10px; opacity: {{wbar.op}}; visibility: {{wbar.vis}}; transition: opacity .4s, visibility .4s">
       <button aria-label="換一套信箋" sc-camel-on-click="{{backToPick}}" class="gls" style="width: 44px; height: 44px; flex: none; border-radius: 22px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button>
-      <span class="kick" style="margin: 0 2px 0 4px; letter-spacing: .24em">TO</span>
+      <span class="kick" style="margin: 0 2px 0 4px; letter-spacing: 0">寄給</span>
       <sc-for list="{{rcpts}}" as="r" hint-placeholder-count="3">
         <button sc-camel-on-click="{{r.pick}}" aria-label="{{r.aria}}" aria-pressed="{{r.on}}" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: {{r.color}}; color: {{r.ink}}; font-size: 16px; font-weight: 800; box-shadow: {{r.ring}}; opacity: {{r.op}}">{{r.mark}}</button>
       </sc-for>
       <span style="flex: 1"></span>
-      <span class="gls" style="height: 30px; padding: 0 12px; border-radius: 15px; display: flex; align-items: center; font-size: 12.5px; font-weight: 600; letter-spacing: .04em; color: #AEBCDC">{{wbar.count}}</span>
+      <span class="gls" style="height: 30px; padding: 0 12px; border-radius: 15px; display: flex; align-items: center; font-size: 12.5px; font-weight: 600; letter-spacing: .04em; color: var(--wk-ink-2, #AEBCDC)">{{wbar.count}}</span>
     </div>
     <div style="position: absolute; left: 16px; right: 16px; top: 14px; height: 44px; display: flex; align-items: center; gap: 12px; opacity: {{rbar.op}}; visibility: {{rbar.vis}}; transition: opacity .4s, visibility .4s">
       <button aria-label="收起這封信" sc-camel-on-click="{{closeDesk}}" class="gls" style="width: 44px; height: 44px; flex: none; border-radius: 22px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
@@ -454,7 +450,7 @@ textarea{font:inherit;color:inherit}textarea::placeholder{color:inherit;opacity:
         <sc-for list="{{fire.parts}}" as="k" hint-placeholder-count="20"><span class="{{k.cls}}" style="position: absolute; left: {{k.x}}%; top: {{k.y}}%; width: {{k.s}}px; height: {{k.s}}px; margin: {{k.m}}; border-radius: {{k.r}}; background: {{k.c}}; box-shadow: {{k.g}}; filter: {{k.f}}; opacity: 0; animation-delay: {{k.d}}s; --sx: {{k.sx}}px"></span></sc-for>
       </div>
     </div>
-    <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 30px; text-align: center; font-size: 11.5px; font-weight: 600; letter-spacing: .3em; color: #7889B0; opacity: {{skipOp}}; transition: opacity .5s; pointer-events: none">點一下 · 跳過</div>
+    <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 30px; text-align: center; font-size: 11.5px; font-weight: 600; letter-spacing: .3em; color: var(--wk-ink-3, #7889B0); opacity: {{skipOp}}; transition: opacity .5s; pointer-events: none">點一下 · 跳過</div>
     <div sc-camel-on-click="{{skipOpen}}" style="position: absolute; inset: 0; display: {{busyDisp}}"></div>
   </div>
   <div style="position: absolute; inset: 0; overflow: hidden; background: radial-gradient(70% 40% at 80% 6%, rgba(255,214,150,.14), transparent 70%), radial-gradient(80% 45% at 10% 0%, rgba(74,112,255,.24), transparent 70%), linear-gradient(180deg, #0b1636 0%, #070d1f 55%, #050916 100%); opacity: {{trk.op}}; visibility: {{trk.vis}}; transition: opacity .5s, visibility .5s">
@@ -495,33 +491,33 @@ textarea{font:inherit;color:inherit}textarea::placeholder{color:inherit;opacity:
     </div>
     <div class="gls" style="position: absolute; left: 16px; right: 16px; top: 376px; padding: 20px 20px 12px; box-sizing: border-box; border-radius: 30px; display: flex; flex-direction: column; align-items: center; text-align: center">
       <div class="gt" style="font-size: 24px; line-height: 32px">寄往 {{trk.to}}</div>
-      <div style="font-size: 13.5px; line-height: 20px; color: #AEBCDC; margin-top: 2px">{{trk.place}}</div>
+      <div style="font-size: 13.5px; line-height: 20px; color: var(--wk-ink-2, #AEBCDC); margin-top: 2px">{{trk.place}}</div>
       <div style="font-size: 17px; line-height: 25px; font-weight: 700; letter-spacing: .03em; margin-top: 14px">{{trk.eta}}</div>
       <div style="position: relative; width: 100%; height: 22px; margin-top: 12px">
-        <div style="position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.1)"></div>
+        <div style="position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: 2px; background: var(--wk-surface-2, rgba(255,255,255,.1))"></div>
         <div style="position: absolute; left: 0; top: 9px; width: 100%; height: 4px; border-radius: 2px; background: linear-gradient(90deg, #6FB4FF, #9D8CFF); box-shadow: 0 0 12px rgba(111,180,255,.6); transform-origin: 0 50%; transform: {{trk.fillT}}; transition: transform {{trk.dur}}"></div>
         <div style="position: absolute; left: 0; top: 4px; width: 100%; height: 14px; transform: {{trk.dotT}}; transition: transform {{trk.dur}}"><span style="position: absolute; left: -7px; top: 0; width: 14px; height: 14px; border-radius: 7px; background: #FFFFFF; box-shadow: 0 0 0 4px rgba(111,180,255,.25), 0 0 14px rgba(111,180,255,.9)"></span></div>
       </div>
-      <div style="width: 100%; display: flex; justify-content: space-between; margin-top: 6px; font-size: 12px; color: #7889B0"><span>{{trk.sentTxt}}</span><span>{{trk.etaTxt}}</span></div>
+      <div style="width: 100%; display: flex; justify-content: space-between; margin-top: 6px; font-size: 12px; color: var(--wk-ink-3, #7889B0)"><span>{{trk.sentTxt}}</span><span>{{trk.etaTxt}}</span></div>
       <button sc-camel-on-click="{{readSent}}" class="pbtn" style="width: 100%; height: 54px; margin-top: 18px; border-radius: 18px; display: flex; align-items: center; justify-content: center; gap: 9px; font-size: 15.5px"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.5h17v11h-17zM3.5 7l8.5 6.5L20.5 7"></path></svg>再讀一次你寫的信</button>
-      <div style="font-size: 12.5px; line-height: 19px; color: #AEBCDC; margin-top: 12px">每封信都要走上一段路。偶爾回來看看，它走到哪了。</div>
+      <div style="font-size: 12.5px; line-height: 19px; color: var(--wk-ink-2, #AEBCDC); margin-top: 12px">每封信都要走上一段路。偶爾回來看看，它走到哪了。</div>
       <sc-if value="{{trk.transit}}" hint-placeholder-val="{{true}}">
-        <button sc-camel-on-click="{{ffTrack}}" style="margin-top: 2px; height: 44px; padding: 0 16px; display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700; letter-spacing: .04em; color: #6FB4FF"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l7 6-7 6zM13 6l7 6-7 6z"></path></svg>快轉時間</button>
+        <button sc-camel-on-click="{{ffTrack}}" style="margin-top: 2px; height: 44px; padding: 0 16px; display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700; letter-spacing: .04em; color: var(--wk-acc, #6FB4FF)"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l7 6-7 6zM13 6l7 6-7 6z"></path></svg>快轉時間</button>
       </sc-if>
     </div>
   </div>
-  <button aria-label="取消" sc-camel-on-click="{{cancelBurn}}" style="position: absolute; inset: 0; background: rgba(3,6,16,.6); opacity: {{cf.op}}; pointer-events: {{cf.pe}}; transition: opacity .35s"></button>
+  <button aria-label="取消" sc-camel-on-click="{{cancelBurn}}" style="position: absolute; inset: 0; background: var(--wk-scrim, rgba(3,6,16,.6)); opacity: {{cf.op}}; pointer-events: {{cf.pe}}; transition: opacity .35s"></button>
   <div class="gls" style="position: absolute; left: 12px; right: 12px; bottom: 12px; padding: 12px 20px 20px; box-sizing: border-box; border-radius: 30px; transform: {{cf.t}}; visibility: {{cf.vis}}; transition: transform .45s cubic-bezier(.2,.9,.2,1), visibility .45s; display: flex; flex-direction: column; gap: 10px">
     <div style="align-self: center; width: 40px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.22); margin-bottom: 6px"></div>
     <div style="font-size: 19px; line-height: 27px; font-weight: 800; letter-spacing: .04em">燒掉這封信？</div>
-    <div style="font-size: 14px; line-height: 21px; color: #AEBCDC">燒掉之後，就再也找不回來了。</div>
+    <div style="font-size: 14px; line-height: 21px; color: var(--wk-ink-2, #AEBCDC)">燒掉之後，就再也找不回來了。</div>
     <button sc-camel-on-click="{{doBurn}}" style="height: 54px; margin-top: 8px; border-radius: 18px; background: linear-gradient(rgba(255,255,255,.25), rgba(255,255,255,0) 55%), linear-gradient(110deg, #FF7D93, #FF9F6E); color: #2A0710; font-size: 16px; font-weight: 700; letter-spacing: .06em; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 10px 24px -8px rgba(255,125,147,.55), inset 0 1px 0 rgba(255,255,255,.4)"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21c-3.9 0-6.5-2.6-6.5-6.1 0-3.3 2.4-5.1 3.6-8.4.4 2 1.5 3.2 2.7 3.6-.3-2.6.8-5.3 3-7.1-.2 3.5 3.7 5.6 3.7 10.4 0 4.6-2.8 7.6-6.5 7.6z"></path></svg>燒掉</button>
     <button sc-camel-on-click="{{cancelBurn}}" class="gbtn" style="height: 54px; border-radius: 18px; font-size: 16px; font-weight: 600">算了</button>
   </div>
   <canvas id="lt3d" width="780" height="1688" aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 390px; height: 844px; pointer-events: none; opacity: {{s3.op}}; transition: {{s3.tr}}"></canvas>
   <div sc-camel-on-click="{{l3Skip}}" aria-label="略過動畫" style="position: absolute; inset: 0; display: {{s3.catch}}; cursor: pointer"></div>
   <div class="gls" style="position: absolute; left: 12px; right: 12px; top: 12px; min-height: 66px; padding: 10px 10px 10px 12px; box-sizing: border-box; border-radius: 24px; display: flex; align-items: center; gap: 12px; transform: {{toast.t}}; visibility: {{toast.vis}}; transition: transform .55s cubic-bezier(.2,1.15,.3,1), visibility .55s">
-    <span style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: {{toast.color}}; color: {{toast.ink}}; display: flex; align-items: center; justify-content: center; font-weight: 800; box-shadow: 0 0 0 2px rgba(10,19,48,.9), 0 0 0 3.5px rgba(190,215,255,.28)">{{toast.mark}}</span>
+    <span style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: {{toast.color}}; color: {{toast.ink}}; display: flex; align-items: center; justify-content: center; font-weight: 800; box-shadow: 0 0 0 2px var(--wk-surface-solid, rgba(10,19,48,.9)), 0 0 0 3.5px var(--wk-line, rgba(190,215,255,.28))">{{toast.mark}}</span>
     <span style="flex: 1; min-width: 0; font-size: 15px; line-height: 21px; font-weight: 600">{{toast.text}}</span>
     <sc-if value="{{toast.hasAct}}" hint-placeholder-val="{{false}}">
       <button sc-camel-on-click="{{toast.act}}" class="pbtn" style="height: 40px; padding: 0 16px; flex: none; border-radius: 14px; font-size: 13.5px">{{toast.actLabel}}</button>
@@ -534,7 +530,7 @@ textarea{font:inherit;color:inherit}textarea::placeholder{color:inherit;opacity:
 class Component extends DCLogic {
   __wos = (window.WOS && window.WOS.attach) ? window.WOS.attach(this) : null;
   WHO = {
-    yan: { name: '沈硯', mark: '硯', color: '#6E6A8A', ink: '#F4F1FA', set: 1, place: '樓上' },
+    yan: { name: '沈硯', mark: '硯', color: '#6E6A8A', ink: 'var(--wk-ink, #F4F1FA)', set: 1, place: '樓上' },
     bai: { name: '江逾白', mark: '白', color: '#F0A868', ink: '#3A2410', set: 3, place: '轉角的冰淇淋店' },
     zhou: { name: '顧聞舟', mark: '舟', color: '#7FA59B', ink: '#0E2420', set: 0, place: '舊書店' }
   };
@@ -1917,7 +1913,7 @@ class Component extends DCLogic {
     };
     const askOn = inSeal && s.step === 5 && !B;
     const wt = s.when ? this.whenText(s.when) : '';
-    const ask = { op: askOn ? 1 : 0, t: askOn ? 'none' : 'translateY(16px)', vis: askOn ? 'visible' : 'hidden', kick: wt ? 'SCHEDULED' : 'READY TO SEND', sub: wt ? '封好了，將於 ' + wt + ' 送達。' : '封好了。寄出去，就收不回來囉。' };
+    const ask = { op: askOn ? 1 : 0, t: askOn ? 'none' : 'translateY(16px)', vis: askOn ? 'visible' : 'hidden', kick: wt ? '已排定寄出時間' : '準備寄出', sub: wt ? '封好了，將於 ' + wt + ' 送達。' : '封好了。寄出去，就收不回來囉。' };
     let items = [];
     if (rl && inRead) {
       if (rl.dir === 'in') items = [
@@ -1941,7 +1937,7 @@ class Component extends DCLogic {
     const actsOn = inRead && s.step >= 9 && !B && !s.s3;
     const acts = {
       op: actsOn ? 1 : 0, t: actsOn ? 'none' : 'translateY(14px)', vis: actsOn ? 'visible' : 'hidden',
-      items: items.map((a) => ({ name: a.name, icon: a.icon, fill: a.fill || 'none', run: a.run, cls: a.primary ? 'pbtn' : 'gbtn', ink: a.primary ? '#06102A' : (a.danger ? '#FF7D93' : (a.muted ? '#7889B0' : '#EAF1FF')) }))
+      items: items.map((a) => ({ name: a.name, icon: a.icon, fill: a.fill || 'none', run: a.run, cls: a.primary ? 'pbtn' : 'gbtn', ink: a.primary ? '#06102A' : (a.danger ? '#FF7D93' : (a.muted ? 'var(--wk-ink-3, #7889B0)' : 'var(--wk-ink, #EAF1FF)')) }))
     };
     const fT = B && B.target === 'stage' ? { l: 45, t: 300, w: 300, h: 188 } : { l: 20, t: 74, w: 350, h: H };
     const fOn = !!B && B.phase >= 1, fLive = !!B && B.phase >= 1 && B.phase < 3;
@@ -1955,7 +1951,7 @@ class Component extends DCLogic {
     const dur = tl && tl.ff ? '2.4s cubic-bezier(.45,0,.2,1)' : '1s linear';
     const trk = {
       op: tOn ? 1 : 0, vis: tOn ? 'visible' : 'hidden', to: tw.name, place: tw.place,
-      kicker: transit ? 'ON ITS WAY' : 'DELIVERED',
+      kicker: transit ? '在路上' : '已送達',
       eta: !tl ? '' : (transit ? '還要 ' + this.fmtLeft(tl.eta - now) + ' 送達' : (tl.ff ? '快到了…' : (tl.state === 'read' ? tw.name + ' 已經讀了' : '已送達，' + tw.name + ' 收到了'))),
       pct: (pct * 100).toFixed(2) + '%', off: (100 - pct * 100).toFixed(2), fillT: 'scaleX(' + pct.toFixed(4) + ')', dotT: 'translateX(' + (pct * 100).toFixed(2) + '%)', dur,
       chkT: tl && tl.state !== 'transit' ? 'scale(1)' : 'scale(0)', transit,
@@ -1966,7 +1962,7 @@ class Component extends DCLogic {
       rack, rackCount: list.length, onRack: this.onRack, rackTap: this.rackTap, rackOv: dim ? 'hidden' : 'auto', rackOp: s.rackOp,
       cfm, stars: this.STARS, unr: { op: unread > 0 ? 1 : 0, text: unread + ' 封還沒拆' }, dimOp: dim ? 0.25 : 1, dimPe: dim ? 'none' : 'auto',
       fltT: 'translateX(' + ['all', 'in', 'out', 'draft'].indexOf(s.filter) * 100 + '%)',
-      filters: [['all', '全部'], ['in', '收到'], ['out', '寄出'], ['draft', '抽屜']].map((f) => { const on = s.filter === f[0]; return { name: f[1], on: on ? 'true' : 'false', color: on ? '#06102A' : '#AEBCDC', fw: on ? 800 : 500, hasBadge: f[0] === 'in' && unread > 0, badge: unread, bBg: on ? '#06102A' : '#6FB4FF', bInk: on ? '#9FCAFF' : '#06102A', pick: () => this.setFilter(f[0]) }; }),
+      filters: [['all', '全部'], ['in', '收到'], ['out', '寄出'], ['draft', '抽屜']].map((f) => { const on = s.filter === f[0]; return { name: f[1], on: on ? 'true' : 'false', color: on ? '#06102A' : 'var(--wk-ink-2, #AEBCDC)', fw: on ? 800 : 500, hasBadge: f[0] === 'in' && unread > 0, badge: unread, bBg: on ? '#06102A' : '#6FB4FF', bInk: on ? 'var(--wk-acc, #9FCAFF)' : '#06102A', pick: () => this.setFilter(f[0]) }; }),
       fabOp: dim ? 0 : 1, fabT: dim ? 'translateY(20px)' : 'none', fabPe: dim ? 'none' : 'auto', startWrite: this.startWrite,
       pickT: v === 'pick' ? 'none' : 'translateY(104%)', pickVis: v === 'pick' ? 'visible' : 'hidden', closePick: this.closePick,
       onSets: this.onSets, sets,
@@ -1982,7 +1978,7 @@ class Component extends DCLogic {
       rbar: { op: inRead ? 1 : 0, vis: inRead ? 'visible' : 'hidden', kick: !rl ? '' : (rl.dir === 'in' ? '來自 ' + W[rl.who].name : (rl.dir === 'out' ? '寄給 ' + W[rl.who].name : '草稿 · 寫給 ' + W[rl.who].name)) },
       wbot: { op: isWrite ? 1 : 0, vis: isWrite ? 'visible' : 'hidden', t: isWrite ? 'none' : 'translateY(24px)' },
       rcpts: Object.keys(W).map((k) => ({ mark: W[k].mark, color: W[k].color, ink: W[k].ink, aria: '寄給 ' + W[k].name, on: s.to === k ? 'true' : 'false', ring: s.to === k ? '0 0 0 2px #0A1330, 0 0 0 4px #6FB4FF, 0 0 18px rgba(111,180,255,.55)' : 'none', op: s.to === k ? 1 : 0.45, pick: () => this.setState({ to: k }) })),
-      whens: ['現在寄出', '明天', '一週後', '聖誕夜'].map((name, i) => ({ name, on: s.when === i ? 'true' : 'false', cls: s.when === i ? 'pbtn' : '', fw: s.when === i ? 700 : 500, ink: s.when === i ? '#06102A' : '#AEBCDC', pick: () => this.setState({ when: i }) })),
+      whens: ['現在寄出', '明天', '一週後', '聖誕夜'].map((name, i) => ({ name, on: s.when === i ? 'true' : 'false', cls: s.when === i ? 'pbtn' : '', fw: s.when === i ? 700 : 500, ink: s.when === i ? '#06102A' : 'var(--wk-ink-2, #AEBCDC)', pick: () => this.setState({ when: i }) })),
       backToPick: this.backToPick, closeDesk: this.closeDesk, seal: this.seal, sealBtnOp: s.draft.trim() ? 1 : 0.4,
       fire: {
         left: fT.l + 'px', top: fT.t + 'px', w: fT.w + 'px', h: fT.h + 'px', ty: fOn ? Math.round(-1.4 * fT.h) + 'px' : '0px', tr: B && B.phase === 1 ? 'transform 2.6s ' + BEZ : 'none',
@@ -1998,7 +1994,7 @@ class Component extends DCLogic {
       doBurn: this.doBurn, cancelBurn: this.cancelBurn,
       toast: {
         t: TT.on ? 'translateY(0)' : 'translateY(-150%)', vis: TT.on ? 'visible' : 'hidden', text: TT.text,
-        mark: tw2 ? tw2.mark : '信', color: tw2 ? tw2.color : 'rgba(111,180,255,.22)', ink: tw2 ? tw2.ink : '#9FCAFF',
+        mark: tw2 ? tw2.mark : '信', color: tw2 ? tw2.color : 'rgba(111,180,255,.22)', ink: tw2 ? tw2.ink : 'var(--wk-acc, #9FCAFF)',
         hasAct: !!TT.act && (v === 'list' || v === 'read'), actLabel: TT.act ? TT.act.label : '', act: () => { if (TT.act) TT.act.run(); }
       }
     };

@@ -68,7 +68,7 @@
   function sw(on, act, v, label) { return '<button class="igs-row" data-g="' + act + '"' + (v != null ? ' data-v="' + v + '"' : '') + ' role="switch" aria-checked="' + !!on + '"><span>' + esc(label) + '</span><i class="igs-sw' + (on ? ' on' : '') + '" aria-hidden="true"></i></button>'; }
   function rng(k, label, val) { return '<label class="igs-rg"><span>' + esc(label) + '<em>' + Math.round(val * 100) + '</em></span><input type="range" min="0" max="100" value="' + Math.round(val * 100) + '" data-r="' + k + '" aria-label="' + esc(label) + '"></label>'; }
   function chips(act, cur, items) { return '<div class="ig-row" style="margin-top:8px">' + items.map(function (it) { return '<button class="ig-chip' + (cur === it[0] ? ' on' : '') + '" data-g="' + act + '" data-v="' + it[0] + '" aria-pressed="' + (cur === it[0]) + '">' + esc(it[1]) + '</button>'; }).join('') + '</div>'; }
-  function sec(k, zh, body) { return '<section class="igs-sec"><div class="igs-k">' + k + '</div><h3>' + zh + '</h3>' + body + '</section>'; }
+  function sec(k, zh, body) { return '<section class="igs-sec"><h3>' + zh + '</h3>' + body + '</section>'; }   // k：舊的英文小標，已不顯示
 
   // ---------- 設定頁 ----------
   var PERF_NOTE = {
@@ -81,7 +81,7 @@
   var dataInfo = null;
   function openSettings(keep) {
     var au = window.IGAudio, ag = au ? au.get() : { on: false, master: .7, ambient: .7, sfx: .8, muted: false }, pf = window.IG3D ? window.IG3D.perf() : { mode: 'auto', modes: [] };
-    var h = '<div class="ig-k">SETTINGS · 設定</div><div class="ig-h">展館設定</div>';
+    var h = '<div class="ig-k">設定</div><div class="ig-h">展館設定</div>';
     h += sec('VALUES', '數值怎麼顯示', chips('style', S.style, [['star', '星芒節點＋小數'], ['plaque', '藝術銘牌'], ['percent', '百分比'], ['decimal', '小數'], ['text', '文字'], ['none', '無數值']]));
     h += sec('PERFORMANCE', '畫質與效能', chips('perf', pf.mode, [['auto', '自動'], ['high', '高畫質'], ['standard', '標準'], ['eco', '節能'], ['static', '靜態']]) +
       '<p class="ig-note" id="igs-pn">' + esc(PERF_NOTE[pf.mode] || '') + '</p><p class="igs-live" id="igs-live"></p>');
@@ -94,7 +94,7 @@
     h += sec('ENGINE', '情緒引擎', '<div class="igs-k">更新模式</div>' + chips('eng-mode', WS.mode(), [['realtime', '即時'], ['eco', '節能'], ['static', '靜態']]) +
       '<p class="ig-note" id="igs-em">' + ({ realtime: '角色事件一發生就更新。', eco: '合併短時間內的多次更新，少存快照。', static: '暫停更新，保留最後有效快照。' })[WS.mode()] + '</p><p class="ig-note" id="igs-ex">…</p>');
     h += sec('DATA', '資料管理', '<p class="ig-note" id="igs-dm">讀取中…</p><div class="igs-btns"><button class="ig-btn" data-g="dm-export">匯出快照 JSON</button><button class="ig-btn" data-g="dm-del">清除這位角色的歷史</button><button class="ig-btn" data-g="dm-clear">清空收藏</button></div><div id="igs-cf"></div>');
-    h += '<div class="ig-box"><h4>ABOUT · 關於這些數值</h4><p class="ig-note" style="margin:0">' + esc(WS.NOTICE) + ' 這裡不做排名，也不會把任何狀態變成你的責任，更不會因為你離線、沒回覆或沒登入而讓角色的數值變差。分享與匯出預設不含角色資料。</p></div>';
+    h += '<div class="ig-box"><h4>關於這些數值</h4><p class="ig-note" style="margin:0">' + esc(WS.NOTICE) + ' 這裡不做排名，也不會把任何狀態變成你的責任，更不會因為你離線、沒回覆或沒登入而讓角色的數值變差。分享與匯出預設不含角色資料。</p></div>';
     IGX.openSheet(h, '設定', true);
     if (keep) { var sb = document.querySelector('#igsheet .ig-sheet'); if (sb) sb.scrollTop = keep; }
     liveStats(); dataStats();
@@ -162,7 +162,7 @@
   H['dm-cancel'] = function () { var c = document.getElementById('igs-cf'); if (c) c.innerHTML = ''; };
   H.textlist = function () {
     var D = IGX.DEFS, v = S.snap.values, G = IGX.GROUPS;
-    var h = '<div class="ig-k">TEXT · 文字總覽</div><div class="ig-h">24 項狀態（文字版）</div><ul class="igs-tl">' + D.map(function (d, i) {
+    var h = '<div class="ig-k">文字總覽</div><div class="ig-h">24 項狀態（文字版）</div><ul class="igs-tl">' + D.map(function (d, i) {
       var g = G.filter(function (x) { return x.key === d.g; })[0];
       return '<li><b>' + esc(d.zh) + '</b><span>' + esc(g ? g.zh : '') + '・' + WS.band(v[i]) + '・' + (v[i] / 100).toFixed(2) + '・' + ({ up: '比上一筆高', down: '比上一筆低', flat: '和上一筆差不多' })[(S.snap.dir && S.snap.dir[i]) || 'flat'] + '</span></li>';
     }).join('') + '</ul><p class="ig-note">' + esc(WS.NOTICE) + '</p>';
@@ -223,7 +223,7 @@
   }
   function openHalls() {
     var cv = covers(), mine = cv[S.cid] || null, au = window.IGAudio;
-    var h = '<div class="ig-k">EXHIBITIONS · 展館</div><div class="ig-h">選一座展館</div><p class="ig-note" style="margin-top:6px">同一份狀態、同一位角色，在不同材質下會長成不同的作品。' + (mine ? '預覽是用' + esc(S.ch ? S.ch.name : '') + '現在的狀態拍的。' : '') + '</p>';
+    var h = '<div class="ig-k">展館</div><div class="ig-h">選一座展館</div><p class="ig-note" style="margin-top:6px">同一份狀態、同一位角色，在不同材質下會長成不同的作品。' + (mine ? '預覽是用' + esc(S.ch ? S.ch.name : '') + '現在的狀態拍的。' : '') + '</p>';
     // 目前展出的這座展館，直接用畫面上的作品拍一張封面（不需要先拍預覽）
     var liveShot = null;
     try { var lc = window.IG3D && window.IG3D.ctx(); if (lc && lc.hall === S.hall && !lc.paused) { var art = lc.capture(320, 200, { canvas: true }); if (art && art.getContext) { var lcv = document.createElement('canvas'); lcv.width = 320; lcv.height = 200; var lx = lcv.getContext('2d'); IGX.paintBg(lx, 320, 200); lx.drawImage(art, 0, 0, 320, 200); liveShot = lcv.toDataURL('image/jpeg', 0.8); } } } catch (er) { liveShot = null; }

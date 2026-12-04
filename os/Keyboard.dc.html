@@ -341,7 +341,7 @@ body{margin:0}
   <header class="hd">
     <div class="stat"><span>{{t.time}}</span><a class="os" href="Home.dc.html" aria-label="回到主畫面">WARMTH OS</a></div>
     <div class="ttl">
-      <div><div class="eyb">WARMTH · KEYBOARD STUDIO</div><div class="h1">鍵盤工作室</div></div>
+      <div><div class="h1">鍵盤工作室</div></div>
       <div class="curp lg" aria-label="目前全域鍵盤"><i style="background: {{t.curBg}}"></i><span>{{t.auto}} · {{t.cur}}</span></div>
     </div>
     <div class="seg lg" role="tablist" aria-label="工作室分頁"><sc-for list="{{t.tabs}}" as="x" hint-placeholder-count="4"><button role="tab" aria-selected="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
@@ -1126,13 +1126,13 @@ class Component extends DCLogic {
     // ---- gallery ----
     const ser = s.ser, list = all.filter((x) => ser === 'all' || x.ser === ser);
     out.gal = { sers: this.KS_SERIES.map((x) => ({ n: x[1], on: String(ser === x[0]), go: () => this.setState({ ser: x[0] }) })),
-      cards: list.map((x) => { const m = this.mini(x.id); const sk = this.kbSkin(x.id); return { id: x.id, n: x.n, en: x.en + ' · ' + ((this.KB_MATS.find((q) => q[0] === sk.mat) || ['', ''])[1]), m, on: x.id === glob, pv: String(x.id === pid), mod: !x.mine && !!(c.ov || {})[x.id], mine: x.mine, go: () => this.setState({ sel: x.id === glob ? '' : x.id }) }; }),
+      cards: list.map((x) => { const m = this.mini(x.id); const sk = this.kbSkin(x.id); return { id: x.id, n: x.n, en: ((this.KB_MATS.find((q) => q[0] === sk.mat) || ['', ''])[1]), m, on: x.id === glob, pv: String(x.id === pid), mod: !x.mine && !!(c.ov || {})[x.id], mine: x.mine, go: () => this.setState({ sel: x.id === glob ? '' : x.id }) }; }),
       none: !list.length, noneT: ser === 'mine' ? '還沒有自訂皮膚。在編輯器裡按「另存」，或匯入朋友分享的 JSON。' : '這個分類沒有皮膚',
       cur: { n: this.sname(glob), m: this.mini(glob), edit: () => this.goEdit(glob), auto: !!c.auto },
       sel: { on: selOn, n: selOn ? this.sname(s.sel) : '', b: pvB + 56, apply: () => this.apply(s.sel, 'global'), edit: () => this.goEdit(s.sel), cancel: () => this.setState({ sel: '' }), app: () => this.setState({ sheet: 'pickapp', arg: s.sel }) } };
     // ---- editor ----
     const sk = this.kbSkin(eid), row = this.kbRow(eid), mine = this.isMine(eid), ovN = Object.keys(this.curOv(eid)).length, et = s.etab;
-    const E = { name: sk.n, sub: mine ? '我的皮膚 · 基於「' + row.r[1] + '」' : (ovN ? '官方皮膚 · 已自訂 ' + ovN + ' 項' : '官方皮膚 · ' + row.r[2]), mine, m: this.mini(eid), using: eid === glob, use: () => this.apply(eid, 'global'),
+    const E = { name: sk.n, sub: mine ? '我的皮膚 · 基於「' + row.r[1] + '」' : (ovN ? '官方皮膚 · 已自訂 ' + ovN + ' 項' : '官方皮膚'), mine, m: this.mini(eid), using: eid === glob, use: () => this.apply(eid, 'global'),
       canUndo: s.hist.length > 0, canRedo: s.fut.length > 0, noUndo: !s.hist.length, noRedo: !s.fut.length, notUsing: eid !== glob, undo: () => this.undo(), redo: () => this.redo(), menu: () => this.setState({ sheet: 'menu' }), saveAs: () => this.setState({ sheet: 'name', arg: 'saveas', nm: sk.n + ' · 我的' }),
       etabs: this.KS_ETABS.map((x) => ({ n: x[1], on: String(et === x[0]), go: () => this.setState({ etab: x[0], dEdit: x[0] === 'deco' ? s.dEdit : false }) })) };
     ['cap', 'color', 'bg', 'font', 'fx', 'snd', 'fn', 'deco', 'lay'].forEach((k) => { E['is' + k[0].toUpperCase() + k.slice(1)] = et === k; });
@@ -1204,7 +1204,7 @@ class Component extends DCLogic {
     out.sh = { on: !!sh, close: () => this.setState({ sheet: '' }), noop: () => {}, menu: sh === 'menu', json: sh === 'json', pick: sh === 'pick', pickapp: sh === 'pickapp', name: sh === 'name',
       acts: menuActs.map((x) => ({ n: x[0], go: x[1], cls: 'sact' + (x[2] ? ' dan' : '') })), mt: sk.n,
       jt: sh === 'json' ? this.exportTxt() : '', jin: s.jin, onJin: (e) => this.setState({ jin: String((e && e.target && e.target.value) || '').slice(0, 20000), jerr: '' }), imp: () => this.importJson(), copy: () => this.copyJson(), err: s.jerr, hasErr: !!s.jerr,
-      pk: { t: pkName, follow: pkFollow, fOn: String(!pkCur), fgo: () => this.apply('', pkT), list: sh === 'pick' ? all.map((x) => { const m = this.mini(x.id, true); return { n: x.n, en: x.en, m, on: String(x.id === pkCur), go: () => this.apply(x.id, pkT) }; }) : [] },
+      pk: { t: pkName, follow: pkFollow, fOn: String(!pkCur), fgo: () => this.apply('', pkT), list: sh === 'pick' ? all.map((x) => { const m = this.mini(x.id, true); return { n: x.n, en: ((this.KB_MATS.find((q) => q[0] === this.kbSkin(x.id).mat) || ['', ''])[1]), m, on: String(x.id === pkCur), go: () => this.apply(x.id, pkT) }; }) : [] },
       pa: { n: this.sname(s.arg), list: this.KB_APPS.map((a) => ({ n: a[1], cur: (c.app || {})[a[0]] === s.arg ? '使用中' : ((c.app || {})[a[0]] ? this.sname(c.app[a[0]]) : '跟隨全域'), go: () => this.apply(s.arg, a[0]) })) },
       nt: s.arg === 'rename' ? '重新命名' : '另存為我的皮膚', nm: s.nm, onNm: (e) => this.setState({ nm: String((e && e.target && e.target.value) || '').slice(0, 14) }), nOk: () => (s.arg === 'rename' ? this.rename(s.nm) : this.saveAs(s.nm)) };
     out.cf = { on: !!s.cf, text: s.cf ? s.cf.text : '', ok: () => { const f = s.cf && s.cf.go; this.setState({ cf: null }); if (f) f(); }, no: () => this.setState({ cf: null }) };

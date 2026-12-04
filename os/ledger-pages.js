@@ -12,7 +12,7 @@
   function tool(a, label, ic, extra) { return '<button class="pg-tool" data-a="' + a + '" aria-label="' + label + '"' + (extra || '') + '>' + ic + '</button>'; }
   function fab(extra) { return '<button class="lg-fab" data-a="add"' + (extra || '') + ' aria-label="記一筆"><span class="fab-ic">' + IC.plus + '</span><b>記一筆</b></button>'; }
   function empty(art, title, body, btn) { return '<div class="lg-empty">' + (art || '') + '<h2>' + title + '</h2><p>' + body + '</p>' + (btn || '') + '</div>'; }
-  function sec(zh, en, right) { return '<div class="sec-h"><h2>' + zh + '</h2><span>' + en + '</span>' + (right || '') + '</div>'; }
+  function sec(zh, en, right) { return '<div class="sec-h"><h2>' + zh + '</h2>' + (U.theme() === 'fragments' ? '' : '<span>' + en + '</span>') + (right || '') + '</div>'; }
   function txRow(t, showDate) {
     var c = D.CATBY[t.cat], a = D.accountById(t.account), to = t.toAccount ? D.accountById(t.toAccount) : null, g = t.goal ? D.goalById(t.goal) : null, d = new Date(t.at);
     var title = c ? c.zh : D.TYPE_ZH[t.type], sub = t.item || t.note || (to ? (a ? a.name : '') + ' → ' + to.name : g ? g.name : (a ? a.name : ''));

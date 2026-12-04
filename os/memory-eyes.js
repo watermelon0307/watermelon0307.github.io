@@ -159,18 +159,18 @@
   // ---------- 02 你眼中的我 ----------
   MM.VIEWS.eyes = function () {
     var c = cache(), v = c.versions[c.sel] || c.versions[0];
-    var h = MM.tabs() + '<header class="mm-head"><div class="vol">PERSONAL OBSERVATION / VOL. ' + String(Math.max(1, c.versions.length - c.sel)).padStart(2, '0') + '</div><h1>Through Your <i>Eyes</i></h1><h2>角色觀察檔案 · 我所理解的你</h2><p>不是一份固定的人格定義，而是隨著對話逐漸更新的印象。每一條都能看到來源，也都可以由你更正。</p></header>';
+    var h = MM.tabs() + '<header class="mm-head"><h1>你眼中的我</h1><p>不是一份固定的人格定義，而是隨著對話逐漸更新的印象。每一條都能看到來源，也都可以由你更正。</p></header>';
     h += '<div class="mm-portrait"><div class="fr"><img src="' + esc(S.ch.avatar || '') + '" alt=""></div><p><b>' + esc(S.ch.name) + '</b> 的私人手記<br>' +
       (v ? '依據 ' + v.basis + ' 段記憶 · ' + MM.fmtFull(v.at) + '<br>' + (v.by === 'ai' ? '由 TA 用自己的語氣整理' : '用記憶整理（接上 AI 模型後會更像 TA 的口吻）') : '還沒有整理過') + '</p></div>';
     if (c.versions.length > 1) h += '<div class="mm-vers" aria-label="印象版本">' + c.versions.map(function (x, i) { return '<button class="mm-chip' + (i === c.sel ? ' on' : '') + '" data-m="eyes-ver" data-v="' + i + '">v' + (c.versions.length - i) + ' · ' + MM.fmtD(x.at) + '</button>'; }).join('') + '</div>';
-    if (busy) return h + '<div class="mm-empty"><b>Writing…</b>' + esc(S.ch.name) + ' 正在翻記憶，整理對你的印象<div style="margin-top:12px"><span class="mm-think"><i></i><i></i><i></i></span></div></div>';
-    if (!v) return h + '<div class="mm-empty"><b>Not yet</b>' + (S.active.length ? '還沒有整理過對你的印象。' : '還沒有記憶可以整理，先多聊一聊吧。') + '<div style="margin-top:14px"><button class="mm-btn pri" data-m="eyes-gen">整理印象</button></div></div>';
+    if (busy) return h + '<div class="mm-empty"><b>正在整理</b>' + esc(S.ch.name) + ' 正在翻記憶，整理對你的印象<div style="margin-top:12px"><span class="mm-think"><i></i><i></i><i></i></span></div></div>';
+    if (!v) return h + '<div class="mm-empty"><b>還沒有印象</b>' + (S.active.length ? '還沒有整理過對你的印象。' : '還沒有記憶可以整理，先多聊一聊吧。') + '<div style="margin-top:14px"><button class="mm-btn pri" data-m="eyes-gen">整理印象</button></div></div>';
     FIELDS.forEach(function (fd) {
       if (c.hidden[fd.k]) return;
       var o = v.fields[fd.k], fix = c.fixes[fd.k];
       var text = fix ? fix.text : o ? o.text : null;
       var cls = 'mm-obs' + (fix ? ' fixed' : '') + (!text || fd.k === 'unknown' ? ' fogged' : '');
-      h += '<article class="' + cls + '"><div class="k"><span>' + fd.no + ' — ' + fd.en + '</span><span class="ln"></span>' +
+      h += '<article class="' + cls + '"><div class="k">' +
         (fix ? '<span class="mm-tag ok">你確認過</span>' : o && o.certainty === 'confirmed' ? '<span class="mm-tag ok">你確認過</span>' : text ? '<span class="mm-tag guess">推測</span>' : '') + '</div>' +
         '<h3>' + esc(fd.zh) + '</h3><p class="tx">' + esc(text || '還沒有足夠的記憶，聊得更多之後會慢慢清楚。') + '</p>';
       if (!fix && o && o.tags && o.tags.length) h += '<div class="tags">' + o.tags.map(function (t) { return '<span class="mm-tag">' + esc(t) + '</span>'; }).join('') + '</div>';
@@ -181,7 +181,7 @@
     h += '<div class="mm-gen"><button class="mm-btn" data-m="eyes-gen">重新整理印象</button></div>';
     // 不同角色眼中的你
     var others = S.chars.filter(function (x) { return x.id !== S.cid; }).map(function (x) { var cc = MM.ls('warmth.mem.eyes.' + x.id); var vv = cc && cc.versions && cc.versions[0]; var nf = cc && cc.fixes && cc.fixes.now; return { c: x, t: nf ? nf.text : vv && vv.fields && vv.fields.now && vv.fields.now.text }; }).filter(function (o) { return o.t; });
-    h += '<div class="mm-secthead"><h2>Other Eyes</h2><small>不同角色眼中的你</small></div>';
+    h += '<div class="mm-secthead"><h2>不同角色眼中的你</h2></div>';
     h += others.length ? '<div class="mm-others">' + others.map(function (o) { return '<button class="mm-other" data-m="pick-char" data-id="' + esc(o.c.id) + '"><div class="h"><img src="' + esc(o.c.avatar || '') + '" alt=""><b>' + esc(o.c.name) + '</b></div><p>' + esc(o.t) + '</p></button>'; }).join('') + '</div>'
       : '<p class="mm-note">每位角色都有自己獨立的觀察檔案，依各自的記憶形成。走進其他角色的記憶館整理一次，就會出現在這裡。</p>';
     h += '<p class="mm-note">這裡的觀察只根據有來源的記憶整理，不是模型的隱藏推理，也不代表 AI 擁有真實的私人想法。不會用排名或分數衡量你。</p>';
@@ -191,7 +191,7 @@
 
   function whySheet(k) {
     var c = cache(), v = c.versions[c.sel] || c.versions[0], o = v && v.fields[k], fd = FBY[k];
-    var h = '<div class="mm-sk">WHY · ' + fd.en + '</div><p class="mm-st">為什麼這樣理解你：' + esc(fd.zh) + '</p>';
+    var h = '<p class="mm-st">為什麼這樣理解你：' + esc(fd.zh) + '</p>';
     var ms = o ? (o.sources || []).map(MM.byId).filter(Boolean) : [];
     if (ms.length) h += '<p class="mm-note" style="margin:8px 0 10px">這一條是根據下面 ' + ms.length + ' 段記憶整理的：</p><div class="mm-list" style="padding:0">' + ms.map(MM.card).join('') + '</div>';
     else h += '<div class="mm-quote" style="margin-top:12px">' + (o && o.basis ? '這一條來自' + esc(o.basis) + '的統計，不是單一段記憶。' : '這一條沒有直接對應的記憶，是從整體對話推測的——所以特別需要你確認。') + '</div>';
@@ -200,7 +200,7 @@
   }
   function fixSheet(k) {
     var c = cache(), v = c.versions[c.sel] || c.versions[0], o = v && v.fields[k], fd = FBY[k], cur = c.fixes[k] ? c.fixes[k].text : o ? o.text : '';
-    var h = '<div class="mm-sk">CORRECTION · ' + fd.en + '</div><p class="mm-st">' + (k === 'unknown' ? '告訴 ' + esc(S.ch.name) + ' 一件 TA 還不知道的事' : '你自己的版本：' + esc(fd.zh)) + '</p>' +
+    var h = '<p class="mm-st">' + (k === 'unknown' ? '告訴 ' + esc(S.ch.name) + ' 一件 TA 還不知道的事' : '你自己的版本：' + esc(fd.zh)) + '</p>' +
       '<label class="mm-field"><span>YOUR WORDS</span><textarea id="ef-t" maxlength="160" placeholder="' + esc(fd.hint) + '">' + esc(k === 'unknown' ? '' : cur) + '</textarea></label>' +
       '<p class="mm-note" style="margin:10px 0 0">儲存後會標成「你確認過」，也會寫進 ' + esc(S.ch.name) + ' 的記憶，之後聊天 TA 會照你說的理解你。</p>' +
       '<div class="mm-sfoot"><button class="mm-btn" data-m="close">取消</button><button class="mm-btn pri" data-m="eyes-save" data-v="' + k + '">儲存</button></div>';
@@ -223,19 +223,19 @@
     var h = MM.tabs() + MM.head('05', 'Observation Notes', '觀察手記', esc(S.ch.name) + ' 一邊相處一邊寫下的筆記：為什麼記得、還掛在心上的事、你提醒過的話。');
     if (stateSnap && window.WarmthState) {
       var WS = window.WarmthState, vals = stateSnap.values, idx = vals.map(function (v, i) { return i; }).filter(function (i) { return WS.DEFS[i].g !== 'axis'; }).sort(function (a, b) { return vals[b] - vals[a]; }).slice(0, 3);
-      h += '<section class="mm-paper"><div class="k">NOW · 此刻的 TA（模擬）</div><h3>' + esc(stateSnap.moodEmoji || '') + ' ' + esc(stateSnap.mood || '平靜') + (stateSnap.doing ? ' · 正在' + esc(stateSnap.doing.label || '') : '') + '</h3><ul>' +
+      h += '<section class="mm-paper"><div class="k">此刻的 TA（模擬）</div><h3>' + esc(stateSnap.moodEmoji || '') + ' ' + esc(stateSnap.mood || '平靜') + (stateSnap.doing ? ' · 正在' + esc(stateSnap.doing.label || '') : '') + '</h3><ul>' +
         idx.map(function (i) { var d = WS.DEFS[i]; return '<li><span style="color:' + d.c + '">●</span><span>' + esc(d.zh) + '　<span class="mm-mono" style="font-size:12px;color:var(--sub)">' + (vals[i] / 100).toFixed(2) + '</span>　<small style="color:var(--dim)">' + esc(WS.band(vals[i])) + '</small></span></li>'; }).join('') +
         '</ul><p class="mm-note" style="margin:8px 0 0">' + esc(WS.NOTICE) + '</p><div style="margin-top:10px"><button class="mm-btn sm" data-m="gallery">走進心象美術館 ›</button></div></section>';
     }
-    if (S.thread) h += '<section class="mm-paper"><div class="k">LATELY · 最近聊到</div><p class="hand">' + esc(S.thread) + '</p></section>';
+    if (S.thread) h += '<section class="mm-paper"><div class="k">最近聊到</div><p class="hand">' + esc(S.thread) + '</p></section>';
     var whys = S.active.filter(function (m) { return m.why; }).slice(0, 8);
-    h += '<section class="mm-paper"><div class="k">WHY I REMEMBER · 為什麼記得</div><h3>那些我特別留下來的</h3>' + (whys.length ? '<ul>' + whys.map(function (m) { return '<li><span class="hand" style="font-size:14px;line-height:1.9">「' + esc(m.why) + '」</span><button class="x" data-m="mem" data-id="' + esc(m.id) + '">原文 ›</button></li>'; }).join('') + '</ul>' : '<p class="mm-note" style="margin:0">重要的事（重要程度 4 以上）TA 會寫下為什麼記得，目前還沒有。</p>') + '</section>';
-    h += '<section class="mm-paper"><div class="k">UNFINISHED · 還沒結束的事</div><h3>還掛在心上</h3><ul>' + (S.unresolved.map(function (u) { return '<li><span>' + esc(u.content) + '</span><button class="x" data-m="un-close" data-id="' + esc(u.id) + '" aria-label="這件事結束了">結束了 ✓</button></li>'; }).join('') || '<li style="color:var(--dim)">目前沒有。</li>') + '</ul><div class="add"><input id="un-new" maxlength="120" placeholder="例如：等面試結果、下週要一起看電影"><button class="mm-btn sm" data-m="un-add">記下</button></div></section>';
+    h += '<section class="mm-paper"><div class="k">為什麼記得</div><h3>那些我特別留下來的</h3>' + (whys.length ? '<ul>' + whys.map(function (m) { return '<li><span class="hand" style="font-size:14px;line-height:1.9">「' + esc(m.why) + '」</span><button class="x" data-m="mem" data-id="' + esc(m.id) + '">原文 ›</button></li>'; }).join('') + '</ul>' : '<p class="mm-note" style="margin:0">重要的事（重要程度 4 以上）TA 會寫下為什麼記得，目前還沒有。</p>') + '</section>';
+    h += '<section class="mm-paper"><div class="k">還沒結束的事</div><h3>還掛在心上</h3><ul>' + (S.unresolved.map(function (u) { return '<li><span>' + esc(u.content) + '</span><button class="x" data-m="un-close" data-id="' + esc(u.id) + '" aria-label="這件事結束了">結束了 ✓</button></li>'; }).join('') || '<li style="color:var(--dim)">目前沒有。</li>') + '</ul><div class="add"><input id="un-new" maxlength="120" placeholder="例如：等面試結果、下週要一起看電影"><button class="mm-btn sm" data-m="un-add">記下</button></div></section>';
     var selfs = (innerSelf || []).slice(0, 3);
-    if (selfs.length) h += '<section class="mm-paper"><div class="k">SELF · TA 眼中的自己</div><h3>' + esc(S.ch.name) + ' 怎麼看自己</h3><ul>' + selfs.map(function (s) {
+    if (selfs.length) h += '<section class="mm-paper"><div class="k">TA 眼中的自己</div><h3>' + esc(S.ch.name) + ' 怎麼看自己</h3><ul>' + selfs.map(function (s) {
       var t = [s.base, s.current].filter(Boolean).join(' '); return '<li><span' + (s.vetoed ? ' style="text-decoration:line-through;color:var(--dim)"' : '') + '>' + esc(t || s.unsure || '') + (s.unsure && t ? '<br><small style="color:var(--dim)">還不確定：' + esc(s.unsure) + '</small>' : '') + '</span><button class="x" data-m="self-veto" data-v="' + s.version + '" data-undo="' + (s.vetoed ? 1 : 0) + '">' + (s.vetoed ? '恢復' : '不像 TA') + '</button></li>';
     }).join('') + '</ul></section>';
-    h += '<section class="mm-paper"><div class="k">YOUR REMINDERS · 你給 TA 的提醒</div><h3>TA 會一直記得遵守</h3><ul>' + (S.rules.map(function (r) { return '<li><span>' + esc(r.content) + (r.global ? '<small style="color:var(--dim)">（所有角色）</small>' : '') + (r.source === 'ooc' ? '<small style="color:var(--dim)">（你糾正過的語氣）</small>' : '') + '</span><button class="x" data-m="rule-del" data-id="' + esc(r.id) + '" aria-label="刪除這條提醒">刪除</button></li>'; }).join('') || '<li style="color:var(--dim)">還沒有。</li>') + '</ul><div class="add"><input id="rule-new" maxlength="200" placeholder="例如：叫我小名「阿遠」、不要催我睡覺"><button class="mm-btn sm" data-m="rule-add">加上</button></div></section>';
+    h += '<section class="mm-paper"><div class="k">你給 TA 的提醒</div><h3>TA 會一直記得遵守</h3><ul>' + (S.rules.map(function (r) { return '<li><span>' + esc(r.content) + (r.global ? '<small style="color:var(--dim)">（所有角色）</small>' : '') + (r.source === 'ooc' ? '<small style="color:var(--dim)">（你糾正過的語氣）</small>' : '') + '</span><button class="x" data-m="rule-del" data-id="' + esc(r.id) + '" aria-label="刪除這條提醒">刪除</button></li>'; }).join('') || '<li style="color:var(--dim)">還沒有。</li>') + '</ul><div class="add"><input id="rule-new" maxlength="200" placeholder="例如：叫我小名「阿遠」、不要催我睡覺"><button class="mm-btn sm" data-m="rule-add">加上</button></div></section>';
     return h;
   };
   MM.VIEWS.notesAfter = function () {

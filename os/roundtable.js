@@ -289,7 +289,7 @@
     // 辯論社併進圓桌會議：第五個分頁，點了走進 Debate.html（返回鍵回到這裡）
     var T = [['lobby', '大廳', 'LOBBY'], ['room', '會議室', 'ROOM'], ['records', '紀錄', 'RECORDS'], ['saved', '收藏', 'SAVED'], ['debate', '辯論社', 'DEBATE']];
     return '<nav class="rt-tabs" aria-label="圓桌分頁">' + T.map(function (t) {
-      return '<button type="button" data-a="tab" data-v="' + t[0] + '"' + (cur === t[0] ? ' aria-current="page"' : '') + '><b>' + t[1] + '</b><small>' + t[2] + '</small>' + (t[0] === 'room' && act ? '<i class="rt-tab-live" aria-label="有進行中的會議"></i>' : '') + '</button>';
+      return '<button type="button" data-a="tab" data-v="' + t[0] + '"' + (cur === t[0] ? ' aria-current="page"' : '') + '><b>' + t[1] + '</b>' + (t[0] === 'room' && act ? '<i class="rt-tab-live" aria-label="有進行中的會議"></i>' : '') + '</button>';
     }).join('') + '</nav>';
   }
   function topbar(backLabel, backAct, mid, right) {
@@ -304,7 +304,7 @@
     openSheet(sheetHead('示範模式', 'DEMO MODE') + '<div class="rt-sh-b"><p class="rt-sh-p">還沒有設定 AI，所以會議照一段原創的示範腳本進行：主題固定為「' + esc(D.DEMO.topic) + '」，形式是哲學沙龍；發言者是你邀請的角色，觀點圖與會議成果也都會完整生成。</p><p class="rt-sh-p sm">到「設定 → AI 與語音」接上自己的模型之後，就能自由出題、選擇形式，每位角色也會用自己的人設即時發言。</p>' +
       '<div class="rt-sh-row"><button type="button" class="rt-btn" data-a="sheet-close">知道了</button>' + (S.live ? '<button type="button" class="rt-btn p" data-a="go-ai">去設定 AI</button>' : '') + '</div></div>');
   }
-  function emptyTranscript(msg) { return '<div class="rt-txempty"><small>TRANSCRIPT</small><p>' + esc(msg || '發言會一則一則記在這裡。') + '</p><i aria-hidden="true"></i></div>'; }
+  function emptyTranscript(msg) { return '<div class="rt-txempty"><p>' + esc(msg || '發言會一則一則記在這裡。') + '</p><i aria-hidden="true"></i></div>'; }
 
   // ---------- 大廳 ----------
   function lobbyHtml() {
@@ -312,32 +312,30 @@
     var h = '<div class="rt-page rt-lobby rt-enter">' + '<div class="rt-scroll" id="rtscroll">';
     h += topbar('返回主畫面', 'exit', '<span class="rt-top-sp"></span>', '<button type="button" class="rt-ic" data-a="sound" aria-label="聲音與動態">' + ic(P.amb ? 'sound' : 'mute') + '</button>');
     h += '<section class="rt-hero">' +
-      '<div class="rt-mast"><span>THE COLLECTIVE</span><span>VOL. 01 — CONVERSATIONS</span></div>' +
-      '<div class="rt-hero-art">' + heroSVG() + '</div>' +
-      '<h1 class="rt-title"><span>Round</span><span>Table.</span></h1>' +
+            '<div class="rt-hero-art">' + heroSVG() + '</div>' +
+      '<h1 class="rt-title"><span>圓桌會議</span></h1>' +
       '<p class="rt-tag">讓不同的思想，<br>在同一張桌上相遇。</p>';
     if (act) {
       // 有進行中的會議：「回到會議」就是這一頁最重要的事，取代主按鈕的位置
       var st = act.status === 'done' ? '待封存' : '暫停中';
-      h += '<button type="button" class="rt-resume" data-a="resume" data-id="' + esc(act.id) + '"><small>CONTINUE · 回到會議</small><b>ROOM ' + pad(act.no, 3) + ' · ' + esc(act.short) + '</b><span><i class="st-' + act.status + '"></i>' + st + ' · ' + (act.status === 'done' ? '討論完成' : '第 ' + Math.max(1, act.plan.round || 1) + ' / ' + act.rules.rounds + ' 輪') + ' · ' + mmss(act.elapsed) + '</span>' + ic('arrow') + '</button>' +
+      h += '<button type="button" class="rt-resume" data-a="resume" data-id="' + esc(act.id) + '"><small>回到會議</small><b>第 ' + act.no + ' 場 · ' + esc(act.short) + '</b><span><i class="st-' + act.status + '"></i>' + st + ' · ' + (act.status === 'done' ? '討論完成' : '第 ' + Math.max(1, act.plan.round || 1) + ' / ' + act.rules.rounds + ' 輪') + ' · ' + mmss(act.elapsed) + '</span>' + ic('arrow') + '</button>' +
         '<div class="rt-hero-sub"><button type="button" class="rt-newlink" data-a="new">開啟一場新的會議' + ic('arrow') + '</button>' + (S.mock ? demoPill() : '') + '</div>';
     } else {
       h += '<button type="button" class="rt-cta" data-a="new"><span>開啟一場新的會議</span>' + ic('arrow') + '</button>' + (S.mock ? '<div class="rt-hero-sub">' + demoPill() + '</div>' : '');
     }
     h += '</section>';
     h += '<section class="rt-daily">' +
-      '<div class="rt-daily-k"><span class="zh">今日靈感</span><span class="en">DAILY TOPIC · ' + t.c + '</span><b>' + pad(d.i + 1, 3) + '</b></div>' +
+      '<div class="rt-daily-k"><span class="zh">今日靈感</span><span class="en">' + (D.CAT_ZH[t.c] || '') + '</span><b>' + pad(d.i + 1, 3) + '</b></div>' +
       '<blockquote>「' + esc(t.q) + '」</blockquote>' +
       '<div class="rt-daily-m"><span>' + esc(fmtOf(t.f).zh) + ' · 建議 ' + t.n + ' 人</span>' +
         (S.mock && t.q !== D.DEMO.topic ? '<button type="button" data-a="new" aria-label="示範模式下先聽一場固定主題的示範會議">先聽一場示範' + ic('arrow') + '</button>' : '<button type="button" data-a="daily">以此開會' + ic('arrow') + '</button>') + '</div>' +
       (S.mock && t.q !== D.DEMO.topic ? '<p class="rt-daily-note">設定 AI 之後，就能用今天的題目開會。</p>' : '') +
       '</section>';
     if (recent.length) {
-      h += '<section class="rt-recent"><div class="rt-sec-k"><span>近期檔案</span><small>RECENT ARCHIVES</small></div><ol>' + recent.map(function (m) {
-        return '<li><button type="button" data-a="open" data-id="' + esc(m.id) + '"><span class="no">NO.' + pad(m.no, 3) + '</span><span class="tt">' + esc((m.summary && m.summary.titleZh) || m.short) + '</span><span class="dt">' + dstr(m.endedAt || m.updatedAt) + '</span></button></li>';
+      h += '<section class="rt-recent"><div class="rt-sec-k"><span>近期檔案</span></div><ol>' + recent.map(function (m) {
+        return '<li><button type="button" data-a="open" data-id="' + esc(m.id) + '"><span class="no">第 ' + m.no + ' 場</span><span class="tt">' + esc((m.summary && m.summary.titleZh) || m.short) + '</span><span class="dt">' + dstr(m.endedAt || m.updatedAt) + '</span></button></li>';
       }).join('') + '</ol></section>';
     }
-    h += '<footer class="rt-colophon"><span>WARMTH · ROUND TABLE</span><span>a quiet room for many minds</span></footer>';
     h += '</div>' + tabbar('lobby') + '</div>';
     return h;
   }
@@ -361,9 +359,9 @@
   function createHtml() {
     var d = S.draft, st = S.step;
     var h = '<div class="rt-page rt-create rt-enter" data-step="' + st + '">';
-    h += topbar(st > 1 ? '返回上一步' : '返回大廳', 'c-back', '<div class="rt-steps"><small>NEW SESSION</small><b>' + pad(st) + '<i> / 04</i></b></div>', '<button type="button" class="rt-txt" data-a="c-cancel">取消</button>');
+    h += topbar(st > 1 ? '返回上一步' : '返回大廳', 'c-back', '<div class="rt-steps"><b>' + pad(st) + '<i> / 04</i></b></div>', '<button type="button" class="rt-txt" data-a="c-cancel">取消</button>');
     h += '<div class="rt-progress" aria-hidden="true">' + [1, 2, 3, 4].map(function (i) { return '<i class="' + (i < st ? 'done' : i === st ? 'on' : '') + '"></i>'; }).join('') + '</div>';
-    h += '<div class="rt-scroll rt-cscroll" id="rtscroll"><div class="rt-step-h"><small>' + STEP_META[st][0] + '</small><h2>' + STEP_META[st][1] + '</h2></div>';
+    h += '<div class="rt-scroll rt-cscroll" id="rtscroll"><div class="rt-step-h"><h2>' + STEP_META[st][1] + '</h2></div>';
     if (st === 1) h += step1(d); else if (st === 2) h += step2(d); else if (st === 3) h += step3(d); else h += step4(d);
     h += '</div>';
     var ok = stepOk(st), note = st === 2 ? '已邀請 ' + d.members.length + ' 位' + (d.members.length < 2 ? ' · 至少 2 位' : '') : st === 1 ? (d.topic ? clip(d.topic, 16) : '寫下主題，或選一則靈感') : st === 3 ? sceneOf(d.scene).zh : (S.mock ? '示範模式' : fmtOf(d.format).zh + ' · ' + d.rules.rounds + ' 輪');
@@ -374,18 +372,18 @@
   function step1(d) {
     var h = '';
     if (S.mock) {
-      h += demoNote('inline') + '<div class="rt-topic locked"><span class="lbl">主題 TOPIC</span><p>' + esc(d.topic) + '</p><small>示範模式下主題固定。設定 AI 之後，就能自由出題。</small></div>';
-      if (d.parent) h += '<p class="rt-branch-note">' + ic('branch') + '分支自 NO.' + pad(d.parent.no, 3) + '「' + esc(clip(d.parent.point, 24)) + '」</p>';
+      h += demoNote('inline') + '<div class="rt-topic locked"><span class="lbl">主題</span><p>' + esc(d.topic) + '</p><small>示範模式下主題固定。設定 AI 之後，就能自由出題。</small></div>';
+      if (d.parent) h += '<p class="rt-branch-note">' + ic('branch') + '分支自第 ' + d.parent.no + ' 場「' + esc(clip(d.parent.point, 24)) + '」</p>';
     }
     else {
-      h += '<label class="rt-topic"><span class="lbl">主題 TOPIC</span><textarea id="rt-topic" rows="2" maxlength="80" placeholder="寫下一個想一起想清楚的問題">' + esc(d.topic) + '</textarea><span class="cnt"><b id="rt-topic-n">' + d.topic.length + '</b> / 80</span></label>';
-      if (d.parent) h += '<p class="rt-branch-note">' + ic('branch') + '分支自 NO.' + pad(d.parent.no, 3) + '「' + esc(clip(d.parent.point, 24)) + '」</p>';
+      h += '<label class="rt-topic"><span class="lbl">主題</span><textarea id="rt-topic" rows="2" maxlength="80" placeholder="寫下一個想一起想清楚的問題">' + esc(d.topic) + '</textarea><span class="cnt"><b id="rt-topic-n">' + d.topic.length + '</b> / 80</span></label>';
+      if (d.parent) h += '<p class="rt-branch-note">' + ic('branch') + '分支自第 ' + d.parent.no + ' 場「' + esc(clip(d.parent.point, 24)) + '」</p>';
       if (!S.insp.length) shuffleInsp();
-      h += '<div class="rt-insp"><div class="rt-insp-h"><span>靈感</span><button type="button" data-a="c-shuffle">換一組</button></div>' + S.insp.map(function (i) { var t = D.TOPICS[i]; return '<button type="button" class="rt-insp-q" data-a="c-insp" data-i="' + i + '"><small>' + t.c + '</small>' + esc(t.q) + '</button>'; }).join('') + '</div>';
+      h += '<div class="rt-insp"><div class="rt-insp-h"><span>靈感</span><button type="button" data-a="c-shuffle">換一組</button></div>' + S.insp.map(function (i) { var t = D.TOPICS[i]; return '<button type="button" class="rt-insp-q" data-a="c-insp" data-i="' + i + '"><small>' + (D.CAT_ZH[t.c] || '') + '</small>' + esc(t.q) + '</button>'; }).join('') + '</div>';
     }
-    h += '<div class="rt-sec-k"><span>形式</span><small>FORMAT' + (S.mock ? ' · 示範腳本是哲學沙龍' : '') + '</small></div><ol class="rt-formats' + (S.mock ? ' locked' : '') + '">' + D.FORMATS.map(function (f) {
+    h += '<div class="rt-sec-k"><span>形式</span><small>' + (S.mock ? '示範腳本是哲學沙龍' : '') + '</small></div><ol class="rt-formats' + (S.mock ? ' locked' : '') + '">' + D.FORMATS.map(function (f) {
       var off = S.mock && f.id !== D.DEMO.format;
-      return '<li><button type="button" data-a="c-format" data-v="' + f.id + '" aria-pressed="' + (d.format === f.id) + '"' + (off ? ' disabled aria-disabled="true"' : '') + '><span class="no">' + f.no + '</span><span class="nm"><b>' + f.zh + '</b><em>' + f.en + '</em></span><span class="ds">' + f.desc + '</span><span class="pp">' + f.people + ' 人</span></button></li>';
+      return '<li><button type="button" data-a="c-format" data-v="' + f.id + '" aria-pressed="' + (d.format === f.id) + '"' + (off ? ' disabled aria-disabled="true"' : '') + '><span class="no">' + f.no + '</span><span class="nm"><b>' + f.zh + '</b></span><span class="ds">' + f.desc + '</span><span class="pp">' + f.people + ' 人</span></button></li>';
     }).join('') + '</ol>' + (S.mock ? '<p class="rt-soft sm rt-fmt-note">設定 AI 之後，其他七種形式都能選。</p>' : '');
     return h;
   }
@@ -411,7 +409,7 @@
       return '<button type="button" class="rt-guest" data-a="c-pick" data-id="' + esc(c.id) + '" aria-pressed="' + on + '">' + av(c, 'lg') + '<b>' + esc(c.name) + '</b><span>' + esc(clip(dd.occupation || dd.tagline || dd.relation || '', 14)) + '</span>' + (on ? '<i class="seatno">' + pad(i + 1) + '</i>' : '') + (c.id === d.hostId ? '<em class="hosttag">主持</em>' : '') + '</button>';
     }).join('') + '</div>';
     if (d.members.length) {
-      h += '<div class="rt-sec-k"><span>主持人</span><small>HOST · 開場、引導、總結</small></div><div class="rt-chips">' + d.members.map(function (id) { var c = charOf(id) || { name: '?' }; return '<button type="button" class="rt-chip av" data-a="c-host" data-id="' + esc(id) + '" aria-pressed="' + (d.hostId === id) + '">' + av(c, 'xs') + esc(c.name) + '</button>'; }).join('') + '</div>';
+      h += '<div class="rt-sec-k"><span>主持人</span><small>開場、引導、總結</small></div><div class="rt-chips">' + d.members.map(function (id) { var c = charOf(id) || { name: '?' }; return '<button type="button" class="rt-chip av" data-a="c-host" data-id="' + esc(id) + '" aria-pressed="' + (d.hostId === id) + '">' + av(c, 'xs') + esc(c.name) + '</button>'; }).join('') + '</div>';
     }
     return h;
   }
@@ -421,23 +419,23 @@
     var lt = d.light === 'auto' ? lightNow() : d.light;
     var h = '<div class="rt-scenes">' + D.SCENES.map(function (s) {
       return '<button type="button" class="rt-scard" data-a="c-scene" data-v="' + s.id + '" aria-pressed="' + (d.scene === s.id) + '"><span class="art rt-sc scene-' + s.id + ' light-' + lt + (d.weather === 'rain' || s.id === 'rain' ? ' weather-rain' : '') + '">' + sceneArt(s.id) + '</span>' +
-        '<span class="meta"><small>SCENE ' + s.no + '</small><b>' + s.zh + '</b><em>' + s.en + '</em><span>' + s.desc + '</span><i>' + s.fit + '</i></span>' + (d.scene === s.id ? '<span class="ok">' + ic('check') + '</span>' : '') + '</button>';
+        '<span class="meta"><b>' + s.zh + '</b><span>' + s.desc + '</span><i>' + s.fit + '</i></span>' + (d.scene === s.id ? '<span class="ok">' + ic('check') + '</span>' : '') + '</button>';
     }).join('') + '</div>';
-    h += '<div class="rt-field"><div class="rt-sec-k"><span>光線</span><small>LIGHT' + (d.light === 'auto' ? ' · 現在是' + { dawn: '清晨', day: '午後', dusk: '黃昏', night: '夜晚' }[lt] : '') + '</small></div>' + seg('c-light', d.light, D.LIGHTS) + '</div>';
-    h += '<div class="rt-field"><div class="rt-sec-k"><span>天氣</span><small>WEATHER' + (d.scene === 'abyss' ? ' · 海底沒有天氣' : d.scene === 'rain' ? ' · 溫室裡一直在下雨' : '') + '</small></div>' + seg('c-weather', d.scene === 'rain' ? 'rain' : d.weather, [['clear', '晴', d.scene !== 'ocean'], ['rain', '雨', d.scene !== 'ocean']]) + '</div>';
-    h += '<div class="rt-field row"><div class="rt-sec-k"><span>環境音</span><small>AMBIENCE · 發言時自動降低</small></div>' + sw('c-amb', d.amb, '環境音') + '</div>';
+    h += '<div class="rt-field"><div class="rt-sec-k"><span>光線</span><small>' + (d.light === 'auto' ? '現在是' + { dawn: '清晨', day: '午後', dusk: '黃昏', night: '夜晚' }[lt] : '') + '</small></div>' + seg('c-light', d.light, D.LIGHTS) + '</div>';
+    h += '<div class="rt-field"><div class="rt-sec-k"><span>天氣</span><small>' + (d.scene === 'abyss' ? '海底沒有天氣' : d.scene === 'rain' ? '溫室裡一直在下雨' : '') + '</small></div>' + seg('c-weather', d.scene === 'rain' ? 'rain' : d.weather, [['clear', '晴', d.scene !== 'ocean'], ['rain', '雨', d.scene !== 'ocean']]) + '</div>';
+    h += '<div class="rt-field row"><div class="rt-sec-k"><span>環境音</span><small>發言時自動降低</small></div>' + sw('c-amb', d.amb, '環境音') + '</div>';
     return h;
   }
   var LEN = [['short', '精簡', '2–3 句'], ['medium', '適中', '2–4 句'], ['long', '充分', '3–5 句']];
   function step4(d) {
     var R = d.rules, f = fmtOf(d.format), host = charOf(d.hostId) || { name: '?' };
-    var h = '<div class="rt-field"><div class="rt-sec-k"><span>討論輪數</span><small>ROUNDS' + (S.mock ? ' · 示範腳本最多 3 輪' : '') + '</small></div>' + seg('c-rounds', R.rounds, [[2, '2 輪'], [3, '3 輪'], [4, '4 輪', S.mock], [5, '5 輪', S.mock]]) + '</div>';
-    h += '<div class="rt-field"><div class="rt-sec-k"><span>每人發言長度</span><small>LENGTH' + (S.mock ? ' · 示範腳本長度固定' : '') + '</small></div>' + seg('c-len', R.length, LEN.map(function (l) { return [l[0], l[1] + '<small>' + l[2] + '</small>', S.mock]; })) + '</div>';
-    h += '<div class="rt-field"><div class="rt-sec-k"><span>發言順序</span><small>ORDER · 隨時都能指定下一位</small></div>' + seg('c-order', R.order, [['seat', '依座位'], ['random', '每輪隨機']]) + '</div>';
-    h += '<div class="rt-field"><div class="rt-sec-k"><span>節奏</span><small>PACE</small></div>' + seg('c-pace', R.pace, [['auto', '自動進行'], ['manual', '每次手動']]) + '</div>';
-    h += '<div class="rt-field row"><div class="rt-sec-k"><span>朗讀發言</span><small>READ ALOUD · 有雲端聲音用角色的聲音</small></div>' + sw('c-speak', R.speak, '朗讀發言') + '</div>';
+    var h = '<div class="rt-field"><div class="rt-sec-k"><span>討論輪數</span><small>' + (S.mock ? '示範腳本最多 3 輪' : '') + '</small></div>' + seg('c-rounds', R.rounds, [[2, '2 輪'], [3, '3 輪'], [4, '4 輪', S.mock], [5, '5 輪', S.mock]]) + '</div>';
+    h += '<div class="rt-field"><div class="rt-sec-k"><span>每人發言長度</span><small>' + (S.mock ? '示範腳本長度固定' : '') + '</small></div>' + seg('c-len', R.length, LEN.map(function (l) { return [l[0], l[1] + '<small>' + l[2] + '</small>', S.mock]; })) + '</div>';
+    h += '<div class="rt-field"><div class="rt-sec-k"><span>發言順序</span><small>隨時都能指定下一位</small></div>' + seg('c-order', R.order, [['seat', '依座位'], ['random', '每輪隨機']]) + '</div>';
+    h += '<div class="rt-field"><div class="rt-sec-k"><span>節奏</span></div>' + seg('c-pace', R.pace, [['auto', '自動進行'], ['manual', '每次手動']]) + '</div>';
+    h += '<div class="rt-field row"><div class="rt-sec-k"><span>朗讀發言</span><small>有雲端聲音用角色的聲音</small></div>' + sw('c-speak', R.speak, '朗讀發言') + '</div>';
     var ids = [d.hostId].concat(d.members.filter(function (x) { return x !== d.hostId; }));
-    h += '<section class="rt-invite"><div class="rt-invite-k"><span>INVITATION</span><span>ROOM ' + pad((+lsGet(K.SEQ, 0) || 0) + 1, 3) + '</span></div>' +
+    h += '<section class="rt-invite"><div class="rt-invite-k"><span>邀請函</span><span>第 ' + ((+lsGet(K.SEQ, 0) || 0) + 1) + ' 場</span></div>' +
       '<p class="q">「' + esc(d.topic) + '」</p>' +
       '<p class="m">' + esc(f.zh) + ' · ' + esc(sceneOf(d.scene).zh) + ' · ' + R.rounds + ' 輪</p>' +
       '<div class="rt-invite-av">' + ids.map(function (id) { var c = charOf(id) || { name: '?' }; return av(c, 'sm' + (id === d.hostId ? ' host' : '')); }).join('') + '</div>' +
@@ -460,7 +458,7 @@
     var all = store.list(), f = S.recFilter;
     var list = all.filter(function (m) { return f === 'all' ? true : f === 'live' ? m.status !== 'archived' : m.status === 'archived'; });
     var h = '<div class="rt-page rt-records rt-enter"><div class="rt-scroll" id="rtscroll">';
-    h += topbar('返回大廳', 'tab-lobby', '<div class="rt-ptitle"><small>RECORDS</small><b>會議紀錄</b></div>');
+    h += topbar('返回大廳', 'tab-lobby', '<div class="rt-ptitle"><b>會議紀錄</b></div>');
     h += '<div class="rt-lede"><span class="big">' + pad(all.length, 2) + '</span><span>場會議<br><small>存在這台裝置</small></span></div>';
     h += '<div class="rt-filter" role="tablist">' + [['all', '全部'], ['live', '進行中'], ['archived', '已封存']].map(function (x) { var n = all.filter(function (m) { return x[0] === 'all' ? true : x[0] === 'live' ? m.status !== 'archived' : m.status === 'archived'; }).length; return '<button type="button" role="tab" data-a="rec-filter" data-v="' + x[0] + '" aria-selected="' + (f === x[0]) + '">' + x[1] + '<small>' + n + '</small></button>'; }).join('') + '</div>';
     if (!list.length) {
@@ -476,12 +474,12 @@
   function savedHtml() {
     var ms = store.list().filter(function (m) { return m.fav; }), ps = store.saved();
     var h = '<div class="rt-page rt-saved rt-enter"><div class="rt-scroll" id="rtscroll">';
-    h += topbar('返回大廳', 'tab-lobby', '<div class="rt-ptitle"><small>SAVED</small><b>收藏</b></div>');
-    h += '<div class="rt-sec-k"><span>收藏的會議</span><small>SESSIONS · ' + ms.length + '</small></div>';
+    h += topbar('返回大廳', 'tab-lobby', '<div class="rt-ptitle"><b>收藏</b></div>');
+    h += '<div class="rt-sec-k"><span>收藏的會議</span><small>' + ms.length + '</small></div>';
     h += ms.length ? '<ol class="rt-index">' + ms.map(recRow).join('') + '</ol>' : '<p class="rt-soft">在會議成果檔案按 ☆，就會出現在這裡。</p>';
-    h += '<div class="rt-sec-k"><span>收藏的觀點</span><small>THOUGHTS · ' + ps.length + '</small></div>';
+    h += '<div class="rt-sec-k"><span>收藏的觀點</span><small>' + ps.length + '</small></div>';
     h += ps.length ? '<ul class="rt-thoughts">' + ps.map(function (s) {
-      return '<li><button type="button" data-a="open-point" data-mid="' + esc(s.mid) + '" data-pid="' + esc(s.pid) + '"><span class="tp t-' + esc(s.type) + '">' + (window.RTAtlas ? RTAtlas.TYPE_ZH[s.type] || '' : '') + '</span><q>' + esc(s.text) + '</q><span class="by">— ' + esc(s.by) + ' · NO.' + pad(s.no, 3) + ' ' + esc(clip(s.topic, 14)) + '</span></button><button type="button" class="rt-x" data-a="unsave-point" data-pid="' + esc(s.pid) + '" aria-label="取消收藏">' + ic('x') + '</button></li>';
+      return '<li><button type="button" data-a="open-point" data-mid="' + esc(s.mid) + '" data-pid="' + esc(s.pid) + '"><span class="tp t-' + esc(s.type) + '">' + (window.RTAtlas ? RTAtlas.TYPE_ZH[s.type] || '' : '') + '</span><q>' + esc(s.text) + '</q><span class="by">— ' + esc(s.by) + ' · 第 ' + s.no + ' 場 ' + esc(clip(s.topic, 14)) + '</span></button><button type="button" class="rt-x" data-a="unsave-point" data-pid="' + esc(s.pid) + '" aria-label="取消收藏">' + ic('x') + '</button></li>';
     }).join('') + '</ul>' : '<p class="rt-soft">在思想關聯圖點開一個觀點，按「收藏觀點」。</p>';
     h += '</div>' + tabbar('saved') + '</div>';
     return h;
@@ -494,7 +492,7 @@
     var sm = m.summary || fallbackSummary(m), tab = S.archiveTab, ids = seatOrder(m);
     var talks = m.transcript.filter(function (e) { return e.kind !== 'system'; });
     var h = '<div class="rt-page rt-archive rt-enter"><div class="rt-scroll" id="rtscroll">';
-    h += topbar('返回紀錄', 'tab-records', '<div class="rt-ptitle"><small>THE ARCHIVE</small><b>會議成果</b></div>', '<button type="button" class="rt-ic' + (m.fav ? ' on' : '') + '" data-a="a-fav" aria-pressed="' + !!m.fav + '" aria-label="' + (m.fav ? '取消收藏' : '收藏') + '">' + ic('star') + '</button>');
+    h += topbar('返回紀錄', 'tab-records', '<div class="rt-ptitle"><b>會議成果</b></div>', '<button type="button" class="rt-ic' + (m.fav ? ' on' : '') + '" data-a="a-fav" aria-pressed="' + !!m.fav + '" aria-label="' + (m.fav ? '取消收藏' : '收藏') + '">' + ic('star') + '</button>');
     h += '<section class="rt-cover scene-' + m.scene + '">' +
       '<div class="rt-cover-k"><span>WARMTH ARCHIVE</span><span>NO.' + pad(m.no, 3) + '</span></div>' +
       '<h2 class="rt-cover-en">' + esc(sm.titleEn || m.en || 'Session') + '</h2>' +
@@ -503,7 +501,7 @@
       '<p class="rt-cover-m">' + dstr(m.endedAt || m.updatedAt, true) + ' · ' + esc(fmtOf(m.format).zh) + ' · ' + esc(sceneOf(m.scene).zh) + (m.demo ? ' · 示範' : '') + '</p>' +
       '<div class="rt-cover-ring">' + ids.map(function (id, i) { var a = -90 + 360 * i / ids.length, x = 50 + 41 * Math.cos(a * Math.PI / 180), y = 50 + 41 * Math.sin(a * Math.PI / 180); return '<span style="left:' + x.toFixed(1) + '%;top:' + y.toFixed(1) + '%">' + av(memOf(m, id), 'xs' + (id === m.hostId ? ' host' : '')) + '</span>'; }).join('') + '<i></i></div>' +
       '<dl class="rt-stats"><div><dt>參與角色</dt><dd>' + pad(m.members.length) + '</dd></div><div><dt>討論輪次</dt><dd>' + pad(m.plan.round || 1) + '</dd></div><div><dt>核心觀點</dt><dd>' + pad(m.points.length) + '</dd></div></dl>' +
-      '<div class="rt-concl"><small>核心結論 · CONCLUSION</small><p>' + esc(sm.conclusion) + '</p>' + (m.summaryFailed ? '<button type="button" class="rt-link" data-a="a-resum">重新生成結論</button>' : '') + '</div>' +
+      '<div class="rt-concl"><small>核心結論</small><p>' + esc(sm.conclusion) + '</p>' + (m.summaryFailed ? '<button type="button" class="rt-link" data-a="a-resum">重新生成結論</button>' : '') + '</div>' +
       '<div class="rt-stamp"><i></i><span>SESSION ARCHIVED · ' + mmss(m.elapsed) + '</span><i></i></div>' +
       '</section>';
     h += '<div class="rt-atabs" role="tablist">' + [['conclusion', '結論'], ['transcript', '完整紀錄'], ['atlas', '觀點地圖'], ['notes', '筆記']].map(function (t) { return '<button type="button" role="tab" data-a="a-tab" data-v="' + t[0] + '" aria-selected="' + (tab === t[0]) + '">' + t[1] + (t[0] === 'notes' && m.notes.length ? '<small>' + m.notes.length + '</small>' : '') + '</button>'; }).join('') + '</div>';
@@ -522,13 +520,13 @@
       '<button type="button" data-a="a-again">' + ic('plus') + '<span>同陣容再開</span></button>' +
       '<button type="button" data-a="a-del" class="bad">' + ic('trash') + '<span>刪除</span></button>' +
       '</div>';
-    h += '<footer class="rt-colophon"><span>WARMTH ARCHIVE</span><span>kept quietly on this device</span></footer>';
+    h += '<footer class="rt-colophon"><span>只存在這台裝置</span></footer>';
     h += '</div></div>';
     return h;
   }
   function listBlock(zh, en, arr) {
     if (!arr || !arr.length) return '';
-    return '<section class="rt-lblock"><div class="rt-sec-k"><span>' + zh + '</span><small>' + en + '</small></div><ol>' + arr.map(function (x, i) { return '<li><span>' + pad(i + 1) + '</span><p>' + esc(x) + '</p></li>'; }).join('') + '</ol></section>';
+    return '<section class="rt-lblock"><div class="rt-sec-k"><span>' + zh + '</span></div><ol>' + arr.map(function (x, i) { return '<li><span>' + pad(i + 1) + '</span><p>' + esc(x) + '</p></li>'; }).join('') + '</ol></section>';
   }
   function kindZh(e) { return { open: '開場', guide: '引導', close: '總結', ack: '回應', user: '舉手發言' }[e.kind] || ''; }
   function transcriptHtml(m, list, archived) {
@@ -599,7 +597,7 @@
     setTimeout(function () { if (!sh.classList.contains('in')) { sh.hidden = true; sh.innerHTML = ''; } }, calm() ? 20 : 300);
     if (fn) try { fn(); } catch (e) { /* 略過 */ }
   }
-  function sheetHead(zh, en) { return '<div class="rt-sh-h"><div><small>' + en + '</small><b>' + zh + '</b></div><button type="button" class="rt-x" data-a="sheet-close" aria-label="關閉">' + ic('x') + '</button></div>'; }
+  function sheetHead(zh, en) { return '<div class="rt-sh-h"><div><b>' + zh + '</b></div><button type="button" class="rt-x" data-a="sheet-close" aria-label="關閉">' + ic('x') + '</button></div>'; }
   function soundSheet() {
     var m = RT.Room && RT.Room.meeting && RT.Room.meeting();
     var h = sheetHead('聲音與動態', 'SOUND & MOTION') + '<div class="rt-sh-b">';
@@ -611,14 +609,14 @@
     h += '<div class="rt-srow"><div><b>減少動態</b><small>關掉背景動畫、呼吸與入座動畫' + (MQ_REDUCE.matches ? '（系統已開啟）' : '') + '</small></div>' + sw('p-calm', calm(), '減少動態') + '</div>';
     h += '<div class="rt-srow"><div><b>立體會議室</b><small>' + (typeof window.WebGL2RenderingContext === 'undefined' ? '這個裝置不支援，會用平面畫面' : '圓桌與場景用 3D 呈現，關掉比較省電') + '</small></div>' + sw('p-d3', P.d3 !== false, '立體會議室') + '</div>';
     if (m && m.status !== 'archived') {
-      h += '<div class="rt-sec-k"><span>場景光線</span><small>LIGHT</small></div>' + seg('p-light', m.light || 'auto', D.LIGHTS);
-      if (m.scene === 'ocean') h += '<div class="rt-sec-k"><span>天氣</span><small>WEATHER</small></div>' + seg('p-weather', m.weather || 'clear', [['clear', '晴'], ['rain', '雨']]);
+      h += '<div class="rt-sec-k"><span>場景光線</span></div>' + seg('p-light', m.light || 'auto', D.LIGHTS);
+      if (m.scene === 'ocean') h += '<div class="rt-sec-k"><span>天氣</span></div>' + seg('p-weather', m.weather || 'clear', [['clear', '晴'], ['rain', '雨']]);
     }
     return h + '</div>';
   }
   function recMenu(id) {
     var m = store.get(id); if (!m) return;
-    openSheet(sheetHead('NO.' + pad(m.no, 3) + ' · ' + clip(m.short, 12), 'SESSION') + '<div class="rt-sh-b"><div class="rt-menu">' +
+    openSheet(sheetHead('第 ' + m.no + ' 場 · ' + clip(m.short, 12), 'SESSION') + '<div class="rt-sh-b"><div class="rt-menu">' +
       '<button type="button" data-a="open" data-id="' + esc(id) + '">' + ic('arrow') + (m.status === 'archived' ? '打開檔案' : '回到會議室') + '</button>' +
       '<button type="button" data-a="rec-fav" data-id="' + esc(id) + '">' + ic('star') + (m.fav ? '取消收藏' : '收藏') + '</button>' +
       (m.status === 'archived' ? '<button type="button" data-a="rec-md" data-id="' + esc(id) + '">' + ic('dl') + '匯出 Markdown</button>' : '') +
@@ -627,7 +625,7 @@
   }
   function confirmDel(id, after) {
     var m = store.get(id); if (!m) return;
-    openSheet(sheetHead('刪除這場會議？', 'DELETE') + '<div class="rt-sh-b"><p class="rt-sh-p">NO.' + pad(m.no, 3) + '「' + esc(clip(m.topic, 30)) + '」的逐字稿、觀點與筆記都會一起刪掉，不能復原。</p><div class="rt-sh-row"><button type="button" class="rt-btn" data-a="sheet-close">保留</button><button type="button" class="rt-btn bad" data-a="rec-del-yes" data-id="' + esc(id) + '" data-after="' + (after || '') + '">刪除</button></div></div>');
+    openSheet(sheetHead('刪除這場會議？', 'DELETE') + '<div class="rt-sh-b"><p class="rt-sh-p">第 ' + m.no + ' 場「' + esc(clip(m.topic, 30)) + '」的逐字稿、觀點與筆記都會一起刪掉，不能復原。</p><div class="rt-sh-row"><button type="button" class="rt-btn" data-a="sheet-close">保留</button><button type="button" class="rt-btn bad" data-a="rec-del-yes" data-id="' + esc(id) + '" data-after="' + (after || '') + '">刪除</button></div></div>');
   }
 
   // ---------- 畫面切換 ----------
@@ -659,10 +657,10 @@
   function roomEmptyHtml() {
     var paused = store.list().filter(function (m) { return m.status !== 'archived'; });
     var h = '<div class="rt-page rt-roomempty rt-enter"><div class="rt-scroll" id="rtscroll">';
-    h += topbar('返回大廳', 'tab-lobby', '<div class="rt-ptitle"><small>ROOM</small><b>會議室</b></div>');
+    h += topbar('返回大廳', 'tab-lobby', '<div class="rt-ptitle"><b>會議室</b></div>');
     h += '<div class="rt-emptyroom"><div class="rt-sc scene-ocean light-' + lightNow() + '">' + sceneArt('ocean') + '</div><div class="rt-emptytable">' + tableSVG({ w: 390, h: 170, cx: 195, cy: 84, rx: 112, ry: 36, id: 'empty' }) + '</div></div>';
     h += '<div class="rt-blank"><p>此刻沒有進行中的會議</p><small>桌子空著，燈還亮著。</small><button type="button" class="rt-cta sm" data-a="new"><span>開啟一場新的會議</span>' + ic('arrow') + '</button></div>';
-    if (paused.length) h += '<div class="rt-sec-k"><span>未完成的會議</span><small>UNFINISHED</small></div><ol class="rt-index">' + paused.map(recRow).join('') + '</ol>';
+    if (paused.length) h += '<div class="rt-sec-k"><span>未完成的會議</span></div><ol class="rt-index">' + paused.map(recRow).join('') + '</ol>';
     h += '</div>' + tabbar('room') + '</div>';
     return h;
   }
@@ -690,9 +688,9 @@
     var h = sheetHead('觀點', 'THOUGHT') + '<div class="rt-sh-b rt-pt">';
     h += '<span class="tp t-' + esc(p.type) + '">' + (TZ[p.type] || '') + '</span><p class="rt-pt-text">' + esc(p.text) + '</p>';
     h += '<div class="rt-pt-by">' + av(mem, 'sm') + '<span><b>' + esc(mem.name) + '</b><small>第 ' + (p.round || 1) + ' 輪提出' + (p.by === m.hostId ? ' · 主持人' : '') + '</small></span></div>';
-    if (p.quote || e) h += '<div class="rt-sec-k"><span>原話</span><small>IN THEIR WORDS</small></div><blockquote class="rt-pt-q">' + (e ? markQuote(e.text, p.quote) : esc(p.quote)) + '</blockquote>';
-    if (rel.length) h += '<div class="rt-sec-k"><span>回應的觀點</span><small>RESPONDS TO</small></div>' + relList(m, rel);
-    if (back.length) h += '<div class="rt-sec-k"><span>他人的回應</span><small>RESPONSES · ' + back.length + '</small></div>' + relList(m, back);
+    if (p.quote || e) h += '<div class="rt-sec-k"><span>原話</span></div><blockquote class="rt-pt-q">' + (e ? markQuote(e.text, p.quote) : esc(p.quote)) + '</blockquote>';
+    if (rel.length) h += '<div class="rt-sec-k"><span>回應的觀點</span></div>' + relList(m, rel);
+    if (back.length) h += '<div class="rt-sec-k"><span>他人的回應</span><small>' + back.length + '</small></div>' + relList(m, back);
     if (!rel.length && !back.length) h += '<p class="rt-soft sm">' + (p.type === 'open' ? '這個問題還沒有人接住，可以拿它開一場分支會議。' : '還沒有人直接回應這個觀點。') + '</p>';
     h += '<div class="rt-sh-row three"><button type="button" class="rt-btn" data-a="pt-save" data-pid="' + esc(p.id) + '" aria-pressed="' + saved + '">' + ic('star') + (saved ? '已收藏' : '收藏觀點') + '</button>' +
       (archived ? '' : '<button type="button" class="rt-btn" data-a="pt-note" data-pid="' + esc(p.id) + '">' + ic('note') + '加入筆記</button>') +

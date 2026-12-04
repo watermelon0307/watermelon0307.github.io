@@ -54,7 +54,7 @@
 
   var toastT = 0, first = true, shortcutsOK = null, busy = false, nativeInfo = null, sampleName = '';
   function toast(t) { var el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, 2800); }
-  function sec(t, id) { return '<h3 class="sec"' + (id ? ' id="' + id + '"' : '') + '>' + esc(t) + '<b></b></h3>'; }
+  function sec(t, id) { return '<h3 class="sec"' + (id ? ' id="' + id + '"' : '') + '>' + esc(t) + '</h3>'; }
   function when(ts) { var d = new Date(ts), p = function (n) { return ('0' + n).slice(-2); }; return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
   function clock(ts) {
     var d = new Date(ts), now = new Date(), p = function (n) { return ('0' + n).slice(-2); };

@@ -21,12 +21,12 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .2s cubic-bezier(.2,.8,.2,1),opacity .25s,background .3s,color .3s,box-shadow .3s}
 button:active,a.tap:active{transform:scale(.96)}
 .ns{scrollbar-width:none}.ns::-webkit-scrollbar{display:none}
-.gls{background:linear-gradient(rgba(255,255,255,.07),rgba(255,255,255,0) 60px),rgba(20,32,68,.62);backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);box-shadow:0 1px 2px rgba(0,0,0,.3),0 18px 40px -14px rgba(0,0,0,.75),inset 0 0 0 1px rgba(190,215,255,.16),inset 0 1px 0 rgba(255,255,255,.12)}
-.gc{background:linear-gradient(rgba(255,255,255,.06),rgba(255,255,255,0) 90px),rgba(22,34,72,.55);box-shadow:0 14px 30px -16px rgba(0,0,0,.6),inset 0 0 0 1px rgba(190,215,255,.12),inset 0 1px 0 rgba(255,255,255,.09)}
-.gbtn{background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(190,215,255,.16),inset 0 1px 0 rgba(255,255,255,.1);color:#EAF1FF}
-.pbtn{background:linear-gradient(rgba(255,255,255,.28),rgba(255,255,255,0) 55%),linear-gradient(110deg,#6FB4FF,#9D8CFF);color:#06102A;box-shadow:0 10px 24px -10px rgba(111,180,255,.75)}
-.kick{font-size:11px;line-height:14px;font-weight:700;letter-spacing:.32em;color:#6FB4FF}
-.gt{background:linear-gradient(120deg,#FFFFFF 20%,#9FCAFF);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800;letter-spacing:.06em}
+.gls{background:var(--wk-surface);box-shadow:var(--wk-edge),var(--wk-shadow);backdrop-filter:var(--wk-blur);-webkit-backdrop-filter:var(--wk-blur);color:var(--wk-ink)}
+.gc{background:var(--wk-surface);box-shadow:var(--wk-edge),var(--wk-shadow)}
+.gbtn{background:var(--wk-surface);box-shadow:inset 0 0 0 1px var(--wk-line-2);color:var(--wk-ink)}
+.pbtn{background:var(--wk-btn);color:var(--wk-btn-ink);box-shadow:none}
+.kick{font-size:13px;line-height:18px;font-weight:500;letter-spacing:0;color:var(--wk-ink-2);font-variant-numeric:tabular-nums}
+.gt{color:var(--wk-ink);font-family:var(--wk-serif);font-weight:700;letter-spacing:.02em}
 .tile{position:relative;overflow:hidden;aspect-ratio:1/1}
 .art{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
 @keyframes pop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
@@ -36,7 +36,7 @@ button:active,a.tap:active{transform:scale(.96)}
 .in{animation:pop .34s cubic-bezier(.2,.8,.2,1) both}
 </style>
 </helmet>
-<div id="phroot" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; color: #EAF1FF; background: radial-gradient(80% 45% at 20% 0%, rgba(74,112,255,.26), transparent 70%), linear-gradient(180deg, #0A1330 0%, #070D1F 55%, #050916 100%)">
+<div id="phroot" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; color: var(--wk-ink); background: var(--wk-bg)">
 
   <div style="position: absolute; inset: 0; transform: translateX({{pn.lib}}%); opacity: {{pn.libOp}}; transition: transform .5s cubic-bezier(.2,.9,.2,1), opacity .4s; pointer-events: {{pn.libPe}}">
     <div id="phlib" class="ns" style="position: absolute; inset: 0; overflow-y: auto; padding: 0 0 120px">
@@ -50,10 +50,10 @@ button:active,a.tap:active{transform:scale(.96)}
           </span>
         </div>
         <h1 class="gt" style="margin: 16px 0 0 4px; font-size: 32px; line-height: 38px">{{al.title}}</h1>
-        <div class="kick" style="margin: 8px 0 14px 4px">{{al.kick}}</div>
+        <div class="kick" style="margin: 4px 0 14px 4px">{{al.kick}}</div>
       </div>
       <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
-        <div style="display: flex; align-items: baseline; justify-content: space-between; padding: 12px 18px 8px"><b style="font-size: 15px">{{g.title}}</b><span style="font-size: 12px; color: #7889B0">{{g.sub}}</span></div>
+        <div style="display: flex; align-items: baseline; justify-content: space-between; padding: 12px 18px 8px"><b style="font-size: 15px">{{g.title}}</b><span style="font-size: 12px; color: var(--wk-ink-3)">{{g.sub}}</span></div>
         <div style="display: grid; grid-template-columns: repeat({{cols}}, minmax(0, 1fr)); gap: 2px">
           <sc-for list="{{g.items}}" as="p" hint-placeholder-count="6">
             <button id="{{p.dom}}" sc-camel-on-click="{{p.tap}}" aria-label="{{p.aria}}" class="tile" style="background: {{p.bg}}">
@@ -65,7 +65,7 @@ button:active,a.tap:active{transform:scale(.96)}
           </sc-for>
         </div>
       </sc-for>
-      <sc-if value="{{noPhotos}}" hint-placeholder-val="{{false}}"><div style="padding: 60px 0; text-align: center; color: #7889B0; font-size: 14px">這裡還沒有照片</div></sc-if>
+      <sc-if value="{{noPhotos}}" hint-placeholder-val="{{false}}"><div style="padding: 60px 0; text-align: center; color: var(--wk-ink-3); font-size: 14px">這裡還沒有照片</div></sc-if>
       <div style="padding: 18px 0; text-align: center; font-size: 12px; color: #4E5F86">{{count}}</div>
     </div>
   </div>
@@ -74,16 +74,16 @@ button:active,a.tap:active{transform:scale(.96)}
     <div class="ns" style="position: absolute; inset: 0; overflow-y: auto; padding: 14px 16px 120px; box-sizing: border-box">
       <a href="Home.dc.html" aria-label="回主畫面" class="gls tap" style="width: 42px; height: 42px; border-radius: 21px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></a>
       <h1 class="gt" style="margin: 16px 0 0 4px; font-size: 32px; line-height: 38px">回憶</h1>
-      <div class="kick" style="margin: 8px 0 14px 4px">MEMORIES // 自動整理</div>
+      <div class="kick" style="margin: 4px 0 14px 4px">自動整理</div>
       <div style="display: flex; flex-direction: column; gap: 14px">
         <sc-for list="{{mems}}" as="m" hint-placeholder-count="3">
-          <button sc-camel-on-click="{{m.play}}" aria-label="播放回憶 {{m.t}}" style="position: relative; height: {{m.h}}px; border-radius: 28px; overflow: hidden; text-align: left; box-shadow: 0 20px 40px -18px rgba(0,0,0,.7), inset 0 0 0 1px rgba(255,255,255,.12)">
+          <button sc-camel-on-click="{{m.play}}" aria-label="播放回憶 {{m.t}}" style="position: relative; height: {{m.h}}px; border-radius: 28px; overflow: hidden; text-align: left; box-shadow: 0 20px 40px -18px rgba(0,0,0,.7), inset 0 0 0 1px var(--wk-line-2)">
             <span aria-hidden="true" style="position: absolute; inset: -6%; background: {{m.bg}}; animation: kb 14s ease-in-out infinite alternate"></span>
             <span class="art" aria-hidden="true"><svg sc-camel-view-box="0 0 24 24" width="120" height="120" style="opacity: .85; transform: translate(18%, -8%) rotate(-8deg)"><path d="{{m.m}}" fill="{{m.mc}}"></path><path d="{{m.ms}}" fill="none" stroke="{{m.mc}}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></span>
             <span aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5,9,22,0) 40%, rgba(5,9,22,.75))"></span>
-            <span style="position: absolute; left: 20px; right: 20px; bottom: 18px; display: flex; align-items: flex-end; gap: 12px">
-              <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 11px; font-weight: 800; letter-spacing: .24em; color: rgba(255,255,255,.8)">{{m.k}}</span><b style="display: block; margin-top: 4px; font-family: 'Noto Serif TC', serif; font-size: 24px; line-height: 31px">{{m.t}}</b><span style="display: block; margin-top: 3px; font-size: 12.5px; color: rgba(255,255,255,.75)">{{m.sub}}</span></span>
-              <span style="width: 46px; height: 46px; flex: none; border-radius: 23px; background: rgba(255,255,255,.2); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="#FFFFFF"><path d="M8 5.5v13l10.5-6.5z"></path></svg></span>
+            <span style="position: absolute; left: 20px; right: 20px; bottom: 18px; display: flex; align-items: flex-end; gap: 12px; color: #FFFFFF">
+              <span style="flex: 1; min-width: 0"><b style="display: block; margin-top: 4px; font-family: 'Noto Serif TC', serif; font-size: 24px; line-height: 31px">{{m.t}}</b><span style="display: block; margin-top: 3px; font-size: 12.5px; color: rgba(255,255,255,.75)">{{m.sub}}</span></span>
+              <span style="width: 46px; height: 46px; flex: none; border-radius: 23px; background: rgba(255,255,255,.16); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="#FFFFFF"><path d="M8 5.5v13l10.5-6.5z"></path></svg></span>
             </span>
           </button>
         </sc-for>
@@ -95,18 +95,18 @@ button:active,a.tap:active{transform:scale(.96)}
     <div class="ns" style="position: absolute; inset: 0; overflow-y: auto; padding: 14px 16px 120px; box-sizing: border-box">
       <a href="Home.dc.html" aria-label="回主畫面" class="gls tap" style="width: 42px; height: 42px; border-radius: 21px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></a>
       <h1 class="gt" style="margin: 16px 0 0 4px; font-size: 32px; line-height: 38px">相簿</h1>
-      <div class="kick" style="margin: 8px 0 14px 4px">ALBUMS // {{albN}} 本</div>
+      <div class="kick" style="margin: 4px 0 14px 4px">{{albN}} 本</div>
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px">
         <sc-for list="{{albums}}" as="a" hint-placeholder-count="6">
           <button sc-camel-on-click="{{a.open}}" aria-label="打開相簿 {{a.n}}" style="display: flex; flex-direction: column; gap: 8px; text-align: left">
             <span style="position: relative; display: block; height: 160px">
               <span aria-hidden="true" style="position: absolute; left: 12px; right: 12px; top: 0; bottom: 14px; border-radius: 18px; background: {{a.bg3}}; opacity: .5; transform: rotate(-4deg)"></span>
               <span aria-hidden="true" style="position: absolute; left: 6px; right: 6px; top: 4px; bottom: 8px; border-radius: 18px; background: {{a.bg2}}; opacity: .75; transform: rotate(3deg)"></span>
-              <span style="position: absolute; inset: 8px 0 0 0; border-radius: 20px; overflow: hidden; background: {{a.bg}}; box-shadow: 0 14px 26px -12px rgba(0,0,0,.65), inset 0 0 0 1px rgba(255,255,255,.14)">
+              <span style="position: absolute; inset: 8px 0 0 0; border-radius: 20px; overflow: hidden; background: {{a.bg}}; box-shadow: 0 14px 26px -12px rgba(0,0,0,.65), inset 0 0 0 1px var(--wk-line-2)">
                 <span class="art" aria-hidden="true"><svg sc-camel-view-box="0 0 24 24" width="62" height="62"><path d="{{a.m}}" fill="{{a.mc}}"></path><path d="{{a.ms}}" fill="none" stroke="{{a.mc}}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></span>
               </span>
             </span>
-            <span style="padding: 0 4px"><b style="display: block; font-size: 14.5px">{{a.n}}</b><span style="display: block; margin-top: 2px; font-size: 12px; color: #8C9BC2">{{a.c}} 張</span></span>
+            <span style="padding: 0 4px"><b style="display: block; font-size: 14.5px">{{a.n}}</b><span style="display: block; margin-top: 2px; font-size: 12px; color: var(--wk-ink-2)">{{a.c}} 張</span></span>
           </button>
         </sc-for>
       </div>
@@ -139,17 +139,17 @@ button:active,a.tap:active{transform:scale(.96)}
       <sc-if value="{{vw.show}}" hint-placeholder-val="{{false}}"><div style="display: flex; gap: 4px; padding: 0 4px"><sc-for list="{{vw.bars}}" as="b" hint-placeholder-count="5"><span style="flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.25); overflow: hidden"><span style="display: block; height: 100%; background: #FFFFFF; transform-origin: 0 50%; transform: scaleX({{b.s}}); animation: {{b.anim}}"></span></span></sc-for></div></sc-if>
       <div style="display: flex; align-items: center; gap: 10px">
         <button sc-camel-on-click="{{vClose}}" aria-label="關閉" class="gls" style="width: 42px; height: 42px; flex: none; border-radius: 21px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
-        <span style="flex: 1; min-width: 0; text-align: center"><b style="display: block; font-size: 15px">{{vw.date}}</b><span style="display: block; margin-top: 2px; font-size: 12px; color: #AEBCDC">{{vw.place}}</span></span>
-        <span style="width: 42px; flex: none; text-align: right; font-size: 12px; color: #AEBCDC">{{vw.idx}}</span>
+        <span style="flex: 1; min-width: 0; text-align: center"><b style="display: block; font-size: 15px">{{vw.date}}</b><span style="display: block; margin-top: 2px; font-size: 12px; color: var(--wk-ink-2)">{{vw.place}}</span></span>
+        <span style="width: 42px; flex: none; text-align: right; font-size: 12px; color: var(--wk-ink-2)">{{vw.idx}}</span>
       </div>
     </div>
     <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 30px 16px 26px; background: linear-gradient(0deg, rgba(3,5,13,.8), rgba(3,5,13,0)); opacity: {{vw.ui}}; transition: opacity .3s; pointer-events: {{vw.uiPe}}">
       <div style="overflow: hidden; max-height: {{vw.infoH}}px; transition: max-height .45s cubic-bezier(.2,.9,.2,1)">
         <div class="gls" style="margin-bottom: 12px; padding: 12px 14px; border-radius: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 13px">
-          <div style="display: flex; justify-content: space-between"><span style="color: #8C9BC2">拍攝時間</span><span>{{vw.full}}</span></div>
-          <div style="display: flex; justify-content: space-between"><span style="color: #8C9BC2">地點</span><span>{{vw.place}}</span></div>
-          <div style="display: flex; justify-content: space-between"><span style="color: #8C9BC2">一起出現</span><span>{{vw.who}}</span></div>
-          <div style="display: flex; justify-content: space-between"><span style="color: #8C9BC2">檔案</span><span>{{vw.file}}</span></div>
+          <div style="display: flex; justify-content: space-between"><span style="color: var(--wk-ink-2)">拍攝時間</span><span>{{vw.full}}</span></div>
+          <div style="display: flex; justify-content: space-between"><span style="color: var(--wk-ink-2)">地點</span><span>{{vw.place}}</span></div>
+          <div style="display: flex; justify-content: space-between"><span style="color: var(--wk-ink-2)">一起出現</span><span>{{vw.who}}</span></div>
+          <div style="display: flex; justify-content: space-between"><span style="color: var(--wk-ink-2)">檔案</span><span>{{vw.file}}</span></div>
         </div>
       </div>
       <div style="display: flex; justify-content: space-around">
@@ -162,9 +162,9 @@ button:active,a.tap:active{transform:scale(.96)}
     </div>
   </div>
 
-  <button aria-label="關閉" sc-camel-on-click="{{shClose}}" style="position: absolute; inset: 0; background: rgba(3,6,16,.55); opacity: {{sh.scrim}}; visibility: {{sh.vis}}; transition: opacity .35s, visibility .35s"></button>
+  <button aria-label="關閉" sc-camel-on-click="{{shClose}}" style="position: absolute; inset: 0; background: var(--wk-scrim); opacity: {{sh.scrim}}; visibility: {{sh.vis}}; transition: opacity .35s, visibility .35s"></button>
   <div role="dialog" aria-label="傳給 TA" class="gls" style="position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 18px 28px; box-sizing: border-box; border-radius: 30px 30px 0 0; transform: {{sh.t}}; visibility: {{sh.vis}}; transition: transform .48s cubic-bezier(.2,1,.3,1), visibility .48s; background: linear-gradient(rgba(255,255,255,.08), rgba(255,255,255,0) 90px), rgba(16,26,58,.94)">
-    <div style="width: 40px; height: 4px; margin: 0 auto 12px; border-radius: 2px; background: rgba(255,255,255,.22)"></div>
+    <div style="width: 40px; height: 4px; margin: 0 auto 12px; border-radius: 2px; background: var(--wk-surface-2)"></div>
     <b style="font-size: 17px">傳給 TA · {{sh.n}} 張</b>
     <div style="display: flex; gap: 18px; justify-content: center; margin-top: 18px">
       <sc-for list="{{sh.whos}}" as="w" hint-placeholder-count="3"><button sc-camel-on-click="{{w.send}}" style="display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; font-weight: 700"><span style="width: 62px; height: 62px; border-radius: 31px; background: {{w.bg}}; color: {{w.ink}}; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif TC', serif; font-size: 24px; font-weight: 700; box-shadow: 0 12px 24px -10px rgba(0,0,0,.6)">{{w.mark}}</span>{{w.n}}</button></sc-for>
@@ -288,10 +288,10 @@ class Component extends DCLogic {
     const sideOf = (off) => { if (!v) return null; const j = v.i + off; if (j < 0 || j >= v.ids.length) return null; const p = s.photos.find((x) => x.id === v.ids[j]); if (!p) return null; const a = this.art(p); return Object.assign(a, { x: (off * 400 + s.hdx).toFixed(1) }); };
     return {
       pn: { lib: ((0 - s.tab) * 100).toFixed(0), libOp: s.tab === 0 ? 1 : 0, libPe: s.tab === 0 ? 'auto' : 'none', mem: ((1 - s.tab) * 100).toFixed(0), memOp: s.tab === 1 ? 1 : 0, memPe: s.tab === 1 ? 'auto' : 'none', alb: ((2 - s.tab) * 100).toFixed(0), albOp: s.tab === 2 ? 1 : 0, albPe: s.tab === 2 ? 'auto' : 'none' },
-      al: { none: !s.album, some: !!s.album, title: s.album ? ALB[s.album] : '圖庫', kick: s.album ? 'ALBUM // ' + list.length + ' 張' : 'LIBRARY // ' + list.length + ' 張照片', back: () => this.setState({ album: null, tab: 2, sel: false, picked: {} }) },
+      al: { none: !s.album, some: !!s.album, title: s.album ? ALB[s.album] : '圖庫', kick: s.album ? list.length + ' 張' : list.length + ' 張照片', back: () => this.setState({ album: null, tab: 2, sel: false, picked: {} }) },
       zm: { label: s.cols === 3 ? '縮小' : '放大', icon: s.cols === 3 ? 'M4.5 4.5h4v4h-4zM10 4.5h4v4h-4zM15.5 4.5h4v4h-4zM4.5 10h4v4h-4zM10 10h4v4h-4zM15.5 10h4v4h-4zM4.5 15.5h4v4h-4zM10 15.5h4v4h-4zM15.5 15.5h4v4h-4z' : 'M4.5 4.5h6.5v6.5H4.5zM13 4.5h6.5v6.5H13zM4.5 13h6.5v6.5H4.5zM13 13h6.5v6.5H13z', op: s.sel ? 0.4 : 1 },
       zoomT: () => this.setState({ cols: s.cols === 3 ? 5 : 3 }),
-      sl: { btn: s.sel ? '完成' : '選取', c: s.sel ? '#8FC0FF' : '#EAF1FF' },
+      sl: { btn: s.sel ? '完成' : '選取', c: s.sel ? 'var(--wk-acc)' : 'var(--wk-ink)' },
       selT: () => this.setState({ sel: !s.sel, picked: {} }),
       cols: s.cols,
       groups: groups.map((g) => ({ title: gTitle(g.k), sub: g.items.length + ' 張 · ' + (g.items[0].place || ''), items: g.items.map((p) => { const a = this.art(p), pk = !!s.picked[p.id]; return Object.assign(a, { dom: 'ph' + p.id, sz: tileSz, fav: p.fav, aria: gTitle(g.k) + ' 的照片 · ' + p.place, dim: s.sel && pk ? 1 : 0, ckOp: s.sel ? 1 : 0, ckS: s.sel ? (pk ? 1 : 0.85) : 0.5, ckBg: pk ? '#6FB4FF' : 'rgba(0,0,0,.25)',

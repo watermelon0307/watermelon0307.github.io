@@ -100,7 +100,7 @@ PG.home = () => {
   h += modeSeg('virtual');
   h += '<button class="search" data-a="explore">' + ico('search') + '<span>' + esc(t('search.ph')) + '</span></button>';
   const picks = AI.todayPicks(8);
-  h += '<section class="hero2"><span class="h2k">' + esc(t('brand')) + '</span><h2 class="disp">' + esc(t('hero.title')) + '</h2><p>' + esc(t('hero.sub')) + '</p><button class="btn primary" data-a="ai">' + ico('spark') + esc(t('hero.btn')) + '</button>' + (picks[0] ? '<span class="h2art" aria-hidden="true">' + plate(picks[0].id, 124) + '</span>' : '') + '</section>';
+  h += '<section class="hero2"><h2 class="disp">' + esc(t('hero.title')) + '</h2><p>' + esc(t('hero.sub')) + '</p><button class="btn primary" data-a="ai">' + ico('spark') + esc(t('hero.btn')) + '</button>' + (picks[0] ? '<span class="h2art" aria-hidden="true">' + plate(picks[0].id, 124) + '</span>' : '') + '</section>';
   h += '<p class="virt">' + esc(t('home.virt')) + '</p>';
   if (ev) { const it = D.ITEM[ev.hero]; h += '<button class="event" data-a="event" data-id="' + ev.id + '" style="background:' + ev.c1 + ';color:' + ev.ink + '"><span class="ev-t"><span class="sub" style="color:' + ev.ink + ';opacity:.75">' + esc(t('ev.limited')) + '</span><h2 class="disp">' + esc(ev.n) + '</h2><span style="font-size:12.5px">' + esc(ev.sub) + '</span><span class="ev-cta" style="background:' + ev.c2 + ';color:#fff">' + esc(t('ev.menu')) + '</span></span>' + '<img data-t="' + it.id + '" alt="' + esc(it.n) + '"></button>'; }
   if (soon) h += '<p class="soon">' + esc(t('ev.soon', { n: soon.n, d: soon.from[0] + '/' + soon.from[1], k: D.eventSoon(soon) })) + '· ' + esc(soon.sub) + '</p>';

@@ -1,27 +1,40 @@
-/* 信箱（Letters）的統一介面：深夜藍玻璃（os/skin/kit.css）
-   信箱沒有主題選單。只動外框：底色、頂部圓鈕、大標題、英文小字、分頁切換、玻璃卡、主要按鈕、彈窗。
+/* 信箱（Letters）的統一介面：霧 Mist（淺色預設＋夜）（os/skin/kit.css）
+   信箱沒有主題選單。只動外框：底色、頂部圓鈕、大標題、小標、分頁切換、玻璃卡、主要按鈕、彈窗。
    信封架（3D 信封、郵票、蠟封）、信紙與手寫字是內容，不動。
-   DC 模板把底色、按鈕尺寸寫在 style 上，那幾處用 !important。 */
+   英文小標（MAIL // LETTERS、WARMTH POST、STATIONERY、TO、SCHEDULED…）已在 Letters.dc.html 拿掉或換成中文；
+   模板裡原生的淺色字已改成 var(--wk-ink…, 原值)，所以這裡只蓋底色、光暈與元件。DC 模板寫在 style 上的用 !important。 */
 html.wk [data-sc-name="Letters"] > .wos-fit { background: var(--wk-bg) !important; color: var(--wk-ink) !important; font-family: var(--wk-sans) !important; }
+/* 四層全螢幕畫面（信櫃、挑信箋、寫信、追蹤）原本各有一層深藍漸層＋極光：換成同一個霧白底 */
+html.wk [data-sc-name="Letters"] [style*="rgb(5, 9, 22)"],
+html.wk [data-sc-name="Letters"] [style*="#050916"] { background: var(--wk-bg) !important; }
+/* 星點只留在「夜」；中央那圈藍色光暈拿掉 */
+html.wk:not(.wk-night) [data-sc-name="Letters"] svg[width="390"][height="844"] > path[d] { display: none; }
+html.wk [data-sc-name="Letters"] [aria-hidden="true"][style*="rgba(130, 170, 255, 0.16)"] { display: none; }
 /* 玻璃卡、玻璃鈕 */
-html.wk [data-sc-name="Letters"] .gls { background: var(--wk-card); box-shadow: var(--wk-edge), var(--wk-shadow); }
-html.wk [data-sc-name="Letters"] .gbtn { background: rgba(255, 255, 255, .08); box-shadow: var(--wk-edge); color: var(--wk-ink); }
-/* 頂部：36px 玻璃圓鈕 */
+html.wk [data-sc-name="Letters"] .gls { background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); color: var(--wk-ink); }
+html.wk [data-sc-name="Letters"] .gbtn { background: var(--wk-surface-2); box-shadow: none; color: var(--wk-ink); }
+/* 頂部：36px 圓鈕 */
 html.wk [data-sc-name="Letters"] a.gls[aria-label="回主畫面"], html.wk [data-sc-name="Letters"] :is(a, button).gls[style*="border-radius: 22px"] {
   width: 36px !important; height: 36px !important; border-radius: 18px !important; color: var(--wk-ink);
-  background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04));
-  box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 8px 18px -10px rgba(0, 0, 0, .6);
+  background: var(--wk-surface); box-shadow: var(--wk-edge), 0 4px 14px -8px var(--wk-scrim);
 }
-/* 大標題、英文小字 */
-html.wk [data-sc-name="Letters"] .kick { font-size: 10.5px; font-weight: 600; letter-spacing: .3em; color: var(--wk-ink-3); }
-html.wk [data-sc-name="Letters"] .gt { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--wk-ink); font-weight: 800; letter-spacing: .04em; }
+/* 大標題（宋體）、小標（中文，13px） */
+html.wk [data-sc-name="Letters"] .kick { font-size: 13px !important; font-weight: 500; letter-spacing: 0 !important; color: var(--wk-ink-2); }
+html.wk [data-sc-name="Letters"] .gt { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--wk-ink); font-family: var(--wk-serif); font-weight: 700; letter-spacing: .02em; }
 html.wk [data-sc-name="Letters"] h1.gt { font-size: 28px !important; }
-/* 分頁切換：選中的滑塊＝重點漸層 */
-html.wk [data-sc-name="Letters"] .gls > span[aria-hidden="true"][style*="position: absolute"] { background: var(--wk-acc-grad) !important; box-shadow: 0 8px 18px -10px rgba(150, 170, 255, .8) !important; }
-html.wk [data-sc-name="Letters"] .gls > button[aria-pressed="true"] { color: var(--wk-acc-ink) !important; }
+/* 分頁切換：浮在信封上的磨砂玻璃槽＋白色小膠囊 */
+html.wk [data-sc-name="Letters"] .gls[style*="grid-template-columns: repeat(4"] { background: var(--wk-glass); box-shadow: var(--wk-edge), var(--wk-float-shadow); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); }
+html.wk [data-sc-name="Letters"] .gls > span[aria-hidden="true"][style*="position: absolute"] { background: var(--wk-surface-solid) !important; box-shadow: 0 1px 3px var(--wk-line-2) !important; }
+html.wk [data-sc-name="Letters"] .gls > button[aria-pressed="true"] { color: var(--wk-ink) !important; }
 html.wk [data-sc-name="Letters"] .gls > button[aria-pressed="false"] { color: var(--wk-ink-2) !important; }
-html.wk [data-sc-name="Letters"] .gls > button > span[style*="border-radius: 9px"] { background: var(--wk-bad) !important; color: var(--wk-acc-ink) !important; }
-/* 主要按鈕 */
-html.wk [data-sc-name="Letters"] .pbtn { background: var(--wk-acc-grad); color: var(--wk-acc-ink); box-shadow: 0 10px 24px -12px rgba(150, 170, 255, .8), inset 0 1px 0 rgba(255, 255, 255, .45); }
+html.wk [data-sc-name="Letters"] .gls > button > span[style*="border-radius: 9px"] { background: var(--wk-bad) !important; color: #FFFFFF !important; }
+/* 主要按鈕：實心墨色 */
+html.wk [data-sc-name="Letters"] .pbtn { background: var(--wk-btn); color: var(--wk-btn-ink); box-shadow: var(--wk-shadow); }
 /* 輸入框 */
-html.wk [data-sc-name="Letters"] .mfld { background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); color: var(--wk-ink); border-radius: 14px; }
+html.wk [data-sc-name="Letters"] .mfld { background: var(--wk-surface-2); box-shadow: none; color: var(--wk-ink); border-radius: 14px; }
+/* 信櫃上下兩層深色漸層遮罩（讓標題與按鈕看得清楚）：換成霧白漸層；左上的藍色極光拿掉 */
+html.wk [data-sc-name="Letters"] [aria-hidden="true"][style*="rgba(9, 17, 44, 0.97)"] { background: linear-gradient(to bottom, var(--wk-bg1) 0%, color-mix(in srgb, var(--wk-bg1) 88%, transparent) 40%, transparent 100%) !important; }
+html.wk [data-sc-name="Letters"] [aria-hidden="true"]:is([style*="rgba(5, 9, 22, 0.97)"], [style*="rgba(3, 6, 18, 0.86)"]) { background: linear-gradient(to top, var(--wk-bg0) 0%, color-mix(in srgb, var(--wk-bg0) 60%, transparent) 50%, transparent 100%) !important; }
+html.wk [data-sc-name="Letters"] [aria-hidden="true"][style*="rgba(74, 112, 255, 0.26)"] { display: none; }
+/* 「信櫃 · N 封」小牌 */
+html.wk [data-sc-name="Letters"] [style*="rgba(20, 32, 68, 0.62)"] { background: var(--wk-surface) !important; box-shadow: var(--wk-edge), var(--wk-shadow) !important; }

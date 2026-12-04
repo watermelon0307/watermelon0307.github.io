@@ -1,48 +1,84 @@
-/* 3D 房間（Space）的統一介面：深夜藍玻璃（os/skin/kit.css）
-   3D 房間本身（畫布）、開場的房間夜色、房間選單裡每個房間的預覽圖、拍照的景深與濾鏡畫面都是內容，不碰。
-   只把疊在畫布上的外框（頂部、鏡頭狀態、工具列、資訊卡、托盤、抽屜、提示）統一成深夜藍玻璃；
-   原本這些玻璃跟著房間主色（space-core.js 寫在 #sp 的 --g1／--g2／--ac），房間的顏色仍然留在 3D 場景裡。 */
-html.wk #sp :is(.sp-ic, .sp-read, .sp-dock, .sp-tray, .sp-photo .pp, .sp-tag, .sp-toast) {
-  background: linear-gradient(rgba(255, 255, 255, .1), rgba(255, 255, 255, .03)), rgba(14, 20, 52, .82);
-  box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 14px 30px -14px rgba(0, 0, 0, .8);
-  color: var(--wk-ink);
+/* 3D 房間（Space）的統一介面：霧 Mist（規格見 os/skin/DESIGN.md）
+   3D 房間本身（畫布）、開場的房間夜色、房間選單裡每個房間的預覽色塊、拍照的景深與濾鏡畫面都是內容，不碰。
+   疊在畫布上的外框（頂部圓鈕、鏡頭狀態、工具列、名牌、提示）是浮層，用中性玻璃；抽屜與資訊卡是實色表面。
+   房間英文副標（OCEAN DREAM…）在 Space.html／space-core.js 裡已經不輸出；換到其他樓層時，小字改顯示房間的中文名。 */
+html.wk #sp { --dim: var(--wk-ink-2); --line: var(--wk-line); --serif: var(--wk-sans); --mono: var(--wk-sans); }
+html.wk #sp :is(.sp-ic, .sp-read, .sp-dock, .sp-tray, .sp-photo .pp, .sp-tag, .sp-toast, .sp-skip button) {
+  color: var(--wk-ink); background: var(--wk-glass);
+  box-shadow: var(--wk-edge), var(--wk-float-shadow);
+  -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur);
 }
-html.wk #sp .sp-card { background: linear-gradient(rgba(255, 255, 255, .1), rgba(255, 255, 255, .03)), rgba(14, 20, 52, .7); box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 14px 30px -14px rgba(0, 0, 0, .8); color: var(--wk-ink); }
-html.wk #sp { --dim: rgba(175, 192, 232, .9); --line: rgba(200, 215, 255, .16); }
+html.wk #sp .sp-card { color: var(--wk-ink); background: var(--wk-surface-solid); border-radius: var(--wk-r); box-shadow: var(--wk-edge), var(--wk-float-shadow); -webkit-backdrop-filter: none; backdrop-filter: none; }
 
-/* 頂部：36px 玻璃圓鈕＋黑體粗標題（房間名照樣能點開換房間） */
-html.wk #sp .sp-top { grid-template-columns: 36px 1fr 36px; }
-html.wk #sp .sp-ic { width: 36px; height: 36px; border-radius: 18px; background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04)), rgba(14, 20, 52, .55); }
+/* 頂部：38px 玻璃圓鈕＋宋體標題（房間名照樣能點開換房間） */
+html.wk #sp .sp-top { grid-template-columns: 38px 1fr 38px; }
+html.wk #sp .sp-ic { width: 38px; height: 38px; border-radius: 19px; }
 html.wk #sp .sp-ic svg { width: 18px; height: 18px; }
-html.wk #sp .sp-title small { font: 600 10.5px/1 var(--wk-sans); letter-spacing: .3em; color: var(--wk-ink-2); }
-html.wk #sp .sp-title b { font: 800 17px/1.1 var(--wk-sans); letter-spacing: .06em; padding-left: 0; }
-html.wk #sp .sp-read button { color: var(--wk-acc); }
+html.wk #sp .sp-title { gap: 2px; text-shadow: 0 1px 8px var(--wk-scrim); }
+html.wk #sp .sp-title small { padding-left: 0; font: 400 12px/1.2 var(--wk-sans); letter-spacing: 0; color: var(--wk-ink-2); }
+html.wk #sp .sp-title small:empty { display: none; }
+html.wk #sp .sp-title b { padding-left: 0; font: 600 17px/1.3 var(--wk-serif); letter-spacing: .02em; }
+html.wk #sp .sp-read { font-family: var(--wk-sans); letter-spacing: 0; }
+html.wk #sp .sp-read :is(em, b) { letter-spacing: 0; }
+html.wk #sp .sp-read b { font-family: var(--wk-sans); font-variant-numeric: tabular-nums; }
+html.wk #sp .sp-read button { color: var(--wk-ink); }
 
-/* 工具列：浮起的玻璃膠囊，選中格淡藍玻璃 */
-html.wk #sp .sp-dock { bottom: 10px; height: 60px; padding: 0 6px; border-radius: 30px; }
-html.wk #sp .sp-dock button { color: var(--wk-ink-2); }
-html.wk #sp .sp-dock button[aria-pressed="true"] { color: var(--wk-ink); background: rgba(169, 196, 255, .16); box-shadow: inset 0 0 0 1px rgba(169, 196, 255, .22); }
-html.wk #sp .sp-dock button[aria-pressed="true"]::after { background: var(--wk-acc); box-shadow: 0 0 8px var(--wk-acc); }
+/* 工具列：浮在畫布上的磨砂白膠囊；選中＝主色圖示與字，不加色塊、不發光 */
+html.wk #sp .sp-dock { bottom: 12px; height: 60px; padding: 0 8px; border-radius: 30px; }
+html.wk #sp .sp-dock button { color: var(--wk-ink-3); }
+html.wk #sp .sp-dock button[aria-pressed="true"] { color: var(--wk-acc); background: none; box-shadow: none; }
+html.wk #sp .sp-dock button[aria-pressed="true"]::after { content: none; }
 
 /* 資訊卡、托盤、拍照面板的按鈕與選項 */
-html.wk #sp .sp-card h3, html.wk #sp .sp-tray .hd b, html.wk #sp .sp-sheet h2 { font-family: var(--wk-sans); font-weight: 800; letter-spacing: .04em; }
+html.wk #sp :is(.sp-card h3, .sp-tray .hd b, .sp-sheet h2, .sp-fail b) { font-family: var(--wk-serif); font-weight: 600; letter-spacing: .02em; }
 html.wk #sp .sp-sheet h2 { font-size: 17px; }
-html.wk #sp .sp-card .row button, html.wk #sp .sp-photo .sm, html.wk #sp .sp-fail .acts button { color: var(--wk-ink); background: rgba(255, 255, 255, .08); box-shadow: var(--wk-edge); }
-html.wk #sp :is(.sp-card .row button.pri, .sp-fail .acts button.pri) { color: var(--wk-acc-ink); background: var(--wk-acc-grad); box-shadow: 0 10px 24px -12px rgba(150, 170, 255, .8); }
-html.wk #sp :is(.sp-tray .tabs, .sp-sheet .seg) { background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); }
-html.wk #sp :is(.sp-tray .tabs button.on, .sp-sheet .seg button.on) { color: var(--wk-acc-ink); background: var(--wk-acc-grad); }
-html.wk #sp .sp-tray .sw button.on i { box-shadow: inset 0 0 0 2px var(--wk-acc), 0 0 18px -2px rgba(169, 196, 255, .6); }
-html.wk #sp .sp-photo .filters button { color: var(--wk-ink-2); background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); }
-html.wk #sp .sp-photo .filters button.on { color: var(--wk-acc-ink); background: var(--wk-acc-grad); box-shadow: none; }
+html.wk #sp :is(.sp-card .row button, .sp-photo .sm, .sp-fail .acts button) { color: var(--wk-ink); background: var(--wk-surface-2); box-shadow: none; border-radius: 14px; }
+html.wk #sp :is(.sp-card .row button.pri, .sp-fail .acts button.pri) { color: var(--wk-btn-ink); font-weight: 600; background: var(--wk-btn); box-shadow: none; }
+html.wk #sp :is(.sp-tray .tabs, .sp-sheet .seg) { border-radius: var(--wk-r-sm); background: var(--wk-surface-2); box-shadow: none; }
+html.wk #sp :is(.sp-tray .tabs button.on, .sp-sheet .seg button.on) { color: var(--wk-ink); background: var(--wk-surface-solid); box-shadow: 0 1px 3px rgba(40, 54, 72, .14); }
+html.wk #sp .sp-tray .sw button.on i { box-shadow: inset 0 0 0 2px var(--wk-acc); }
+html.wk #sp .sp-photo .filters button { color: var(--wk-ink-2); background: var(--wk-surface-2); box-shadow: none; }
+html.wk #sp .sp-photo .filters button.on { color: var(--wk-acc); background: var(--wk-acc-soft); box-shadow: none; }
 
-/* 抽屜 */
-html.wk #sp .sp-sheetwrap.on { background: rgba(3, 5, 16, .55); }
-html.wk #sp .sp-sheet { color: var(--wk-ink); background: #0E1434; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 0 1px var(--wk-line); }
-html.wk #sp .sp-sheet .grab::after { background: rgba(200, 215, 255, .3); }
-html.wk #sp .sp-sheet .lbl { font: 600 10.5px/1 var(--wk-sans); letter-spacing: .3em; color: var(--wk-ink-3); }
-html.wk #sp .sp-sheet .chips button { color: var(--wk-ink-2); background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); }
-html.wk #sp .sp-sheet .chips button.on { color: var(--wk-acc-ink); background: var(--wk-acc-grad); box-shadow: 0 10px 22px -12px rgba(150, 170, 255, .8); }
+/* 抽屜：實色表面 */
+html.wk #sp .sp-sheetwrap.on { background: var(--wk-scrim); }
+html.wk #sp .sp-sheet { color: var(--wk-ink); background: var(--wk-surface-solid); border-radius: var(--wk-r) var(--wk-r) 0 0; box-shadow: var(--wk-edge), var(--wk-float-shadow); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.wk #sp .sp-sheet .grab::after { background: var(--wk-line-2); }
+html.wk #sp .sp-sheet .lbl { font: 500 13px/1.3 var(--wk-sans); letter-spacing: 0; text-transform: none; color: var(--wk-ink-2); }
+html.wk #sp .sp-sheet .room { border-radius: var(--wk-r); box-shadow: none; }
+html.wk #sp .sp-sheet .room b { font: 600 15px/1.3 var(--wk-sans); letter-spacing: 0; }
+html.wk #sp .sp-sheet .room span { font-size: 12px; letter-spacing: 0; }
+html.wk #sp .sp-sheet .room em { font-size: 12px; letter-spacing: 0; border-radius: 6px; }
+html.wk #sp .sp-sheet .room.cur { box-shadow: inset 0 0 0 2px var(--wk-acc); }
+html.wk #sp .sp-sheet .chips button { color: var(--wk-ink-2); background: var(--wk-surface-2); box-shadow: none; }
+html.wk #sp .sp-sheet .chips button.on { color: var(--wk-acc); background: var(--wk-acc-soft); box-shadow: none; }
 html.wk #sp .sp-sheet .li { border-bottom-color: var(--wk-line); }
-html.wk #sp .sp-sheet .sw2.on { background: var(--wk-acc-grad); }
-html.wk #sp .sp-skip button { color: var(--wk-ink); background: rgba(14, 20, 52, .7); box-shadow: inset 0 0 0 1px var(--wk-line-2); }
-html.wk #sp .sp-fail b { font-family: var(--wk-sans); font-weight: 800; letter-spacing: .04em; }
+html.wk #sp .sp-sheet .sw2.on { background: var(--wk-acc); }
+html.wk #sp .sp-sheet .btn.ghost { color: var(--wk-ink); background: var(--wk-surface-2); box-shadow: none; }
+html.wk #sp .sp-sheet .btn { height: 50px; border-radius: 16px; letter-spacing: 0; color: var(--wk-btn-ink); background: var(--wk-btn); }
+html.wk #sp .sp-sheet .floorsel button { border-radius: var(--wk-r-sm); color: var(--wk-ink-3); background: var(--wk-surface-2); box-shadow: none; }
+html.wk #sp .sp-sheet .floorsel b { font: 600 13px/1.2 var(--wk-sans); letter-spacing: 0; }
+html.wk #sp .sp-sheet .floorsel small { font-size: 11px; letter-spacing: 0; }
+html.wk #sp .sp-sheet .floorsel svg g.on { fill: var(--wk-ink-2); stroke: var(--wk-ink); }
+html.wk #sp .sp-sheet .floorsel button.cur { color: var(--wk-ink-2); background: var(--wk-surface-2); box-shadow: inset 0 0 0 2px var(--wk-acc); }
+html.wk #sp .sp-sheet .floorsel button.cur svg g.on { fill: var(--wk-acc); stroke: var(--wk-acc); }
+
+/* 房間選單的預覽色塊是內容（每個房間自己的深色調），上面的字固定用淺色才讀得到 */
+html.wk #sp .sp-sheet .room { color: #FFFFFF; }
+html.wk #sp .sp-sheet .floorsel b { color: var(--wk-ink); }
+html.wk #sp .sp-sheet .floorsel button.cur b { color: var(--wk-acc); }
+
+/* 裝飾托盤：選中的字、下方兩顆按鈕 */
+html.wk #sp .sp-tray .sw button { color: var(--wk-ink-2); }
+html.wk #sp .sp-tray .sw button.on { color: var(--wk-ink); }
+html.wk #sp .sp-tray .sw button.on i { box-shadow: inset 0 0 0 2px var(--wk-acc); }
+html.wk #sp .sp-tray .acts button { color: var(--wk-ink); background: var(--wk-surface-2); box-shadow: none; border-radius: 14px; letter-spacing: 0; }
+html.wk #sp .sp-tray .acts button.pri { color: var(--wk-btn-ink); background: var(--wk-btn); }
+
+/* 整棟剖面：浮在 3D 上的樓層名牌與提示，改成白玻璃膠囊；目前那層＝主色圓點，不發光 */
+html.wk #sp .sp-floors button { color: var(--wk-ink); background: var(--wk-glass); box-shadow: var(--wk-edge), var(--wk-float-shadow); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); }
+html.wk #sp .sp-floors button b { color: var(--wk-ink); letter-spacing: .04em; }
+html.wk #sp .sp-floors button small { color: var(--wk-ink-2); letter-spacing: 0; }
+html.wk #sp .sp-floors button i { background: var(--wk-line-2); box-shadow: none; }
+html.wk #sp .sp-floors button.cur i { background: var(--wk-acc); box-shadow: none; }
+html.wk #sp .sp-floors-hint { color: var(--wk-ink-2); letter-spacing: .04em; background: var(--wk-glass); box-shadow: var(--wk-edge), var(--wk-float-shadow); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); }

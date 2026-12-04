@@ -1,23 +1,12 @@
-/* 介面工作室 PRO（StudioPro）的統一介面：深夜藍玻璃（os/skin/kit.css）
-   原本就是深夜藍玻璃，只把頁底、頂部圓鈕、英文小字、主要／次要按鈕、卡片、輸入、拉桿對齊共用的那一套。
-   使用者的設計不碰：編輯畫布（#pvp，含裝置 #pdev 與所有圖層）、全螢幕預覽（黑底那一層）、專案縮圖（inline 的 thumb 背景）。
-   每條通用類別的規則都用 :not(#pvp *) 排除畫布；頁面是 React 的 inline style，要蓋 inline 的地方才用 !important。 */
-html.wk #proot { background: var(--wk-bg) !important; font-family: var(--wk-sans) !important; }
-/* 頂部：36px 玻璃圓鈕、英文小字 */
-html.wk #proot a.gls.tap[href^="Studio"] {
-  width: 36px !important; height: 36px !important; border-radius: 18px !important;
-  background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04));
-  box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 8px 18px -10px rgba(0, 0, 0, .6);
-}
-html.wk #proot .kick:not(#pvp *) { font-size: 10.5px; font-weight: 600; letter-spacing: .3em; color: var(--wk-ink-3); }
-/* 按鈕 */
-html.wk #proot .pbtn:not(#pvp *) { background: var(--wk-acc-grad); color: var(--wk-acc-ink); box-shadow: 0 10px 24px -12px rgba(150, 170, 255, .8); }
-html.wk #proot .gbtn:not(#pvp *) { background: rgba(255, 255, 255, .08); box-shadow: var(--wk-edge); color: var(--wk-ink); }
-/* 卡片、浮動面板 */
-html.wk #proot .gc:not(#pvp *) { background: var(--wk-card); box-shadow: var(--wk-edge), var(--wk-shadow); }
-/* 輸入、拉桿 */
-html.wk #proot :is(.fld, .num):not(#pvp *) { background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); color: var(--wk-ink); }
+/* 介面工作室 PRO（StudioPro）的統一介面：霧 Mist（規格見 os/skin/DESIGN.md）
+   頁面自己的 .gls／.gc／.gbtn／.pbtn／.kick 已經在 StudioPro.dc.html 改成 kit 變數，背景光暈換成霧色底，
+   「THEME STUDIO PRO」小標與區段標題前的發光點拿掉了。畫布上的預覽（#pvp 裡面）是使用者正在設計的內容，不碰。 */
+html.wk #proot { background: var(--wk-bg) !important; font-family: var(--wk-sans) !important; color: var(--wk-ink); }
+html.wk #proot a.gls.tap[href^="Studio"] { width: 38px !important; height: 38px !important; border-radius: 19px !important; color: var(--wk-ink-2); }
+html.wk #proot .kick:not(#pvp *) { font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--wk-ink-2); }
+html.wk #proot :is(.fld, .num):not(#pvp *) { background: var(--wk-surface-2); box-shadow: inset 0 0 0 1px var(--wk-line); color: var(--wk-ink); }
 html.wk #proot :is(.fld, .num):not(#pvp *):focus { box-shadow: inset 0 0 0 1.5px var(--wk-acc); }
 html.wk #proot :is(.fld, .num)::placeholder { color: var(--wk-ink-3); }
-html.wk #proot .rng:not(#pvp *)::-webkit-slider-runnable-track { background: var(--wk-acc-grad) 0 / var(--p) 100% no-repeat, rgba(255, 255, 255, .14); }
+html.wk #proot .rng:not(#pvp *)::-webkit-slider-runnable-track { background: var(--wk-acc) 0 / var(--p) 100% no-repeat, var(--wk-line-2); }
 html.wk #proot .rng:not(#pvp *)::-moz-range-progress { background: var(--wk-acc); }
+html.wk #proot .rng:not(#pvp *)::-webkit-slider-thumb { background: var(--wk-surface-solid); box-shadow: 0 1px 4px rgba(40, 54, 72, .3), 0 0 0 1px var(--wk-line-2); }

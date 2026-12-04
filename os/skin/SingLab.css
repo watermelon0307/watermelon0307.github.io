@@ -1,75 +1,105 @@
-/* 試唱實驗（SingLab）的統一介面（深夜藍玻璃）：見 os/skin/kit.css
-   換外框：夜藍漸層底、36px 玻璃圓鈕、17px 粗標題、主角與測試單變成玻璃卡片群組、主要按鈕與選中選項改冰藍→薰紫、
-   底部進度列變成浮起的玻璃膠囊、抽屜 #0E1434。
-   黃銅指針的額度錶是這頁的儀器（內容），不改；成功／失敗／警告的顏色照統一的狀態色。 */
+/* 試唱實驗（SingLab）的統一介面：霧 Mist（規格見 os/skin/DESIGN.md）
+   霧白底、38px 白玻璃圓鈕、宋體標題、告示／主角／測試單是白玻璃 inset grouped list；主要按鈕墨色實心，分段選中＝白色小膠囊，chip 選中＝主色淡底。
+   黃銅指針的額度錶是這頁的儀器（內容），不改；實驗編號 E0–E5 改成無襯線次字色，不用斜體大數字。
+   底部進度列浮在內容上，用中性玻璃。成功／失敗／警告照統一的狀態色。 */
 html.wk #lroot {
-  --bg: #0A0F28; --ink: #EAF1FF; --sub: #AFC0E8; --dim: #7F8FB8; --glow: #A9C4FF;
-  --ok: #7EE0B8; --bad: #FF8FA3; --warn: #FFC98A;
-  --line: rgba(200, 215, 255, .13); --line2: rgba(200, 215, 255, .22);
-  --glass: rgba(30, 42, 86, .42); --glass2: rgba(20, 28, 66, .82);
-  color: var(--wk-ink);
+  --bg: var(--wk-bg0); --bg2: var(--wk-surface-solid); --ink: var(--wk-ink); --sub: var(--wk-ink-2); --dim: var(--wk-ink-3); --glow: var(--wk-acc);
+  --ok: var(--wk-ok); --bad: var(--wk-bad); --warn: var(--wk-warn);
+  --line: var(--wk-line); --line2: var(--wk-line-2);
+  --glass: var(--wk-surface); --glass2: var(--wk-surface-2);
+  --serif: var(--wk-sans); --latin: var(--wk-sans); --sans: var(--wk-sans); --ease: cubic-bezier(.2, .8, .2, 1);
+  color: var(--wk-ink); background: var(--wk-bg0);
 }
 html.wk #lroot .sl-bg { background: var(--wk-bg); }
 html.wk #lroot .sl-bg::after { content: none; }
 
-/* 頂部 */
-html.wk #lroot .sl-top { grid-template-columns: 40px 1fr 40px; }
-html.wk #lroot .sl-top::before { background: linear-gradient(180deg, rgba(10, 15, 40, .96), rgba(10, 15, 40, .9) 70%, rgba(10, 15, 40, .55)); }
-html.wk #lroot .sl-ic {
-  width: 36px; height: 36px; border-radius: 18px; color: var(--wk-ink);
-  background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04)); box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 8px 18px -10px rgba(0, 0, 0, .6);
-  -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur);
-}
-html.wk #lroot .sl-ic svg { width: 18px; height: 18px; stroke-width: 1.7; }
-html.wk #lroot .sl-ttl h1 { margin: 0; font: 800 17px/1.2 var(--wk-sans); letter-spacing: .04em; }
-html.wk #lroot .sl-ttl p { color: var(--wk-ink-3); }
-html.wk #lroot .sl-head h2 { margin: 0; font: 800 17px/1.3 var(--wk-sans); letter-spacing: .04em; }
-html.wk #lroot .sl-sbody h3 { margin-right: 0; font: 800 17px/1.35 var(--wk-sans); letter-spacing: .02em; }
-html.wk #lroot .sl-code { color: var(--wk-acc); }
-html.wk #lroot .sl-exp[data-opt="1"] .sl-code { color: rgba(169, 196, 255, .6); }
+/* 頂部：38px 白玻璃圓鈕＋宋體標題 */
+html.wk #lroot .sl-top { grid-template-columns: 38px 1fr 38px; }
+html.wk #lroot .sl-top::before { background: linear-gradient(180deg, var(--wk-bg1) 70%, transparent); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.wk #lroot .sl-ic { width: 38px; height: 38px; border-radius: 19px; color: var(--wk-ink); background: var(--wk-surface); box-shadow: var(--wk-edge), 0 4px 14px -8px rgba(60, 84, 110, .35); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
+html.wk #lroot .sl-ic svg { width: 18px; height: 18px; stroke-width: 1.8; }
+html.wk #lroot .sl-ttl h1 { margin: 0; font: 600 17px/1.3 var(--wk-serif); letter-spacing: .02em; }
+html.wk #lroot .sl-ttl p { font-size: 12px; letter-spacing: 0; color: var(--wk-ink-3); }
 
-/* 卡片群組：告示、誰來唱、測試單 */
-html.wk #lroot :is(.sl-note, .sl-cast, .sl-list) { border: 0; border-radius: 22px; background: var(--wk-card); box-shadow: var(--wk-edge), var(--wk-shadow); }
-html.wk #lroot .sl-cast { padding: 2px 14px; }
+/* 區段標題、實驗編號 */
+html.wk #lroot .sl-head { margin: 28px 4px 8px; }
+html.wk #lroot .sl-head h2 { margin: 0; font: 500 13px/1.3 var(--wk-sans); letter-spacing: 0; color: var(--wk-ink-2); }
+html.wk #lroot .sl-head small { font-size: 13px; color: var(--wk-ink-3); }
+html.wk #lroot .sl-sbody h3 { margin: 4px 0 6px; font: 600 17px/1.4 var(--wk-sans); letter-spacing: 0; }
+html.wk #lroot .sl-code { font: 600 15px/1 var(--wk-sans); letter-spacing: 0; color: var(--wk-ink-2); font-variant-numeric: tabular-nums; }
+html.wk #lroot .sl-code small { font-size: 12px; }
+html.wk #lroot .sl-exp[data-opt="1"] .sl-code { color: var(--wk-ink-3); }
+html.wk #lroot .sl-row { grid-template-columns: 34px 1fr 30px; }
+html.wk #lroot .sl-num { font-family: var(--wk-sans); }
+html.wk #lroot .sl-read b { font: 600 40px/1 var(--wk-sans); letter-spacing: -.01em; }
+html.wk #lroot .sl-read b.na { font: 600 17px/1.4 var(--wk-sans); letter-spacing: 0; color: var(--wk-ink); }
+html.wk #lroot .sl-read small, html.wk #lroot .sl-crow > span, html.wk #lroot .sl-rate > b, html.wk #lroot .sl-dial .lab { letter-spacing: 0; }
+html.wk #lroot .sl-read small { font-size: 13px; color: var(--wk-ink-3); }
+
+/* 告示、誰來唱、測試單：實色群組，圓角 14 */
+html.wk #lroot :is(.sl-note, .sl-cast, .sl-list) { border: 0; border-radius: var(--wk-r); background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
+html.wk #lroot .sl-note { color: var(--wk-ink-2); }
+html.wk #lroot .sl-note { padding-left: 16px; }
+html.wk #lroot .sl-note::before { content: none; }
+html.wk #lroot .sl-cast { padding: 2px 16px; }
 html.wk #lroot .sl-list { overflow: hidden; }
+html.wk #lroot .sl-exp { border-top: 1px solid var(--wk-line); }
 html.wk #lroot .sl-exp:first-child { border-top: 0; }
 html.wk #lroot .sl-exp:last-child { border-bottom: 0; }
-html.wk #lroot .sl-row { padding-left: 14px; padding-right: 12px; }
-html.wk #lroot .sl-exp.open { border-radius: 0; background: rgba(169, 196, 255, .06); }
+html.wk #lroot .sl-row { padding-left: 16px; padding-right: 12px; }
+html.wk #lroot .sl-exp.open { border-radius: 0; background: var(--wk-surface-2); box-shadow: none; }
+html.wk #lroot .sl-body { padding-left: 58px; }
 html.wk #lroot .sl-more { border-top: 0; }
-html.wk #lroot :is(.sl-recbox, .sl-err) { border-radius: 16px; }
+html.wk #lroot :is(.sl-recbox, .sl-err) { border-radius: var(--wk-r-sm); }
+html.wk #lroot .sl-st .ring { stroke: var(--wk-line-2); }
+html.wk #lroot .sl-exp[data-st="run"] .sl-st svg { stroke: var(--wk-acc); }
 
-/* 按鈕 */
-html.wk #lroot .sl-btn { background: rgba(255, 255, 255, .08); box-shadow: var(--wk-edge); color: var(--wk-ink); }
-html.wk #lroot .sl-btn.pri { background: var(--wk-acc-grad); color: var(--wk-acc-ink); box-shadow: 0 10px 24px -12px rgba(150, 170, 255, .8); font-weight: 700; }
-html.wk #lroot .sl-btn.pri b { color: var(--wk-acc-ink); font-weight: 800; }
-html.wk #lroot :is(.sl-btn.stop, .sl-btn.rec) { background: rgba(255, 143, 163, .14); color: var(--wk-bad); box-shadow: inset 0 0 0 1px rgba(255, 143, 163, .3); }
-html.wk #lroot .sl-play { color: var(--wk-acc-ink); background: var(--wk-acc-grad); box-shadow: 0 10px 24px -12px rgba(150, 170, 255, .8); }
+/* 按鈕：主要＝墨色實心；次要＝第二層表面；危險＝紅字淡紅底 */
+html.wk #lroot .sl-btn { min-height: 44px; border-radius: 12px; letter-spacing: 0; color: var(--wk-ink); background: var(--wk-surface-2); box-shadow: none; }
+html.wk #lroot .sl-btn.pri { min-height: 48px; color: var(--wk-btn-ink); font-weight: 600; background: var(--wk-btn); box-shadow: none; }
+html.wk #lroot .sl-btn.pri b { color: var(--wk-btn-ink); font-weight: 600; }
+html.wk #lroot :is(.sl-btn.stop, .sl-btn.rec) { color: var(--wk-bad); background: var(--wk-bad-soft); box-shadow: none; }
+html.wk #lroot .sl-play { color: var(--wk-btn-ink); background: var(--wk-btn); box-shadow: none; }
 html.wk #lroot .sl-seek { accent-color: var(--wk-acc); }
 html.wk #lroot .sl-link { color: var(--wk-acc); }
+html.wk #lroot .sl-link::after { content: none; }
+html.wk #lroot .sl-danger { color: var(--wk-bad); }
 
 /* 選項：分段、chip、分數 */
-html.wk #lroot :is(.sl-seg, .sl-tabs) { background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); border-radius: 18px; }
-html.wk #lroot :is(.sl-seg button[aria-pressed="true"], .sl-tabs button[aria-selected="true"]) { background: var(--wk-acc-grad); color: var(--wk-acc-ink); box-shadow: 0 6px 16px -8px rgba(150, 170, 255, .9); font-weight: 700; }
-html.wk #lroot :is(.sl-chips button, .sl-score button) { background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); color: var(--wk-ink-2); }
-html.wk #lroot :is(.sl-chips button, .sl-score button)[aria-checked="true"] { background: var(--wk-acc-grad); color: var(--wk-acc-ink); box-shadow: none; }
-html.wk #lroot .sl-score button.lit { color: var(--wk-acc); box-shadow: inset 0 0 0 1px rgba(169, 196, 255, .5); }
+html.wk #lroot :is(.sl-seg, .sl-tabs) { padding: 2px; border-radius: var(--wk-r-sm); background: var(--wk-surface-2); box-shadow: none; }
+html.wk #lroot :is(.sl-seg button, .sl-tabs button) { border-radius: 8px; color: var(--wk-ink-2); }
+html.wk #lroot :is(.sl-seg button[aria-pressed="true"], .sl-tabs button[aria-selected="true"]) { color: var(--wk-ink); background: var(--wk-surface-solid); box-shadow: 0 1px 3px rgba(40, 54, 72, .14); font-weight: 600; }
+html.wk #lroot :is(.sl-chips button, .sl-score button) { color: var(--wk-ink-2); background: var(--wk-surface-2); box-shadow: none; }
+html.wk #lroot :is(.sl-chips button, .sl-score button)[aria-checked="true"] { color: var(--wk-acc); background: var(--wk-acc-soft); box-shadow: none; }
+html.wk #lroot .sl-score button.lit { color: var(--wk-acc); box-shadow: inset 0 0 0 1px var(--wk-acc); }
 
 /* 輸入 */
-html.wk #lroot :is(.sl-sel select, .sl-say, .sl-sum) { background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); color: var(--wk-ink); }
-html.wk #lroot .sl-sel option { background: #141B3E; }
+html.wk #lroot :is(.sl-sel select, .sl-say, .sl-sum) { border-radius: var(--wk-r-sm); background: var(--wk-surface-2); box-shadow: none; color: var(--wk-ink); }
+html.wk #lroot .sl-sel::after { border-color: var(--wk-ink-3); }
+html.wk #lroot .sl-sel option { background: var(--wk-surface-solid-2); }
 
-/* 底部進度列：浮起的玻璃膠囊 */
+/* 底部進度列：浮在內容上，中性玻璃 */
 html.wk #lroot .sl-bar {
-  left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); min-height: 64px; padding: 8px 8px 8px 18px; border-radius: 32px;
-  background: linear-gradient(rgba(255, 255, 255, .1), rgba(255, 255, 255, .03)), rgba(16, 22, 54, .8);
-  box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 14px 30px -14px rgba(0, 0, 0, .8);
-  -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur);
+  left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); min-height: 64px; padding: 8px 8px 8px 18px; border-radius: 18px;
+  background: var(--wk-glass); box-shadow: var(--wk-edge), var(--wk-float-shadow);
+  -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur);
 }
 html.wk #lroot .sl-bar::before { content: none; }
-html.wk #lroot .sl-dots i { background: rgba(200, 215, 255, .18); }
+html.wk #lroot .sl-bar .sl-btn.pri { min-height: 44px; }
+html.wk #lroot .sl-dots i { background: var(--wk-line-2); }
 
 /* 抽屜、遮罩、提示 */
-html.wk #lroot .sl-scrim { background: rgba(3, 5, 16, .55); }
-html.wk #lroot .sl-sheet { background: #0E1434; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 0 1px var(--wk-line), 0 -20px 50px -20px rgba(0, 0, 0, .8); -webkit-backdrop-filter: none; backdrop-filter: none; }
-html.wk #lroot .sl-toast { background: rgba(20, 28, 66, .94); box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 12px 26px -14px rgba(0, 0, 0, .7); }
+html.wk #lroot .sl-scrim { background: var(--wk-scrim); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.wk #lroot .sl-sheet { border-radius: var(--wk-r) var(--wk-r) 0 0; background: var(--wk-surface-solid); box-shadow: var(--wk-edge), var(--wk-float-shadow); -webkit-backdrop-filter: none; backdrop-filter: none; transition-timing-function: cubic-bezier(.2, .8, .2, 1); transition-duration: .24s; }
+html.wk #lroot .sl-grab { background: var(--wk-line-2); }
+html.wk #lroot .sl-toast { border-radius: 12px; color: var(--wk-ink); background: var(--wk-glass); box-shadow: var(--wk-edge), var(--wk-float-shadow); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); }
+
+/* 額度錶：錶面原本是深色金屬；霧裡改成白瓷錶面（刻度、指針、黃銅色帶照舊），讀數才看得清楚 */
+html.wk #lroot .sl-dial .face { fill: var(--wk-surface-solid); stroke: var(--wk-line-2); }
+html.wk #lroot .sl-dial .arc { stroke: var(--wk-line-2); }
+html.wk #lroot .sl-dial .tk { stroke: var(--wk-ink-3); }
+html.wk #lroot .sl-dial .tk.mj { stroke: var(--wk-ink-2); }
+html.wk #lroot .sl-dial .needle circle { fill: var(--wk-surface-solid); }
+html.wk #lroot .sl-dial .lab { fill: var(--wk-ink-3); }
+html.wk #lroot .sl-read b.na { font-family: var(--wk-serif); }
+html.wk #lroot .sl-ttl h1, html.wk #lroot .sl-sbody h3 { font-family: var(--wk-serif); letter-spacing: .02em; }

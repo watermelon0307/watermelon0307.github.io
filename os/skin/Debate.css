@@ -1,79 +1,85 @@
-/* 辯論社（Debate）的統一介面：深夜藍玻璃（os/skin/kit.css）
-   原本是深木牆＋米金細線。底、頂部、按鈕、選項、清單、抽屜、提示換成深夜藍與冰藍；
-   「Debate Club.」刊頭字、辯題紙卡（象牙紙）、紙面抽屜、正方藍／反方紅的陣營色是內容，維持原樣。
+/* 辯論社（Debate）的統一介面：霧 Mist（淺色預設＋夜）（os/skin/kit.css）
+   原本是深木牆＋米金細線。底、頂部、按鈕、選項、清單、抽屜、提示換成霧白表面與霧藍；
+   刊頭改成中文「辯論社」（英文刊頭與英文小標已從 debate*.js 拿掉）。辯題紙卡（象牙紙）、紙面抽屜、正方藍／反方紅的陣營色是內容，維持原樣。
    注意：debate.css 的按鈕本來就用 !important 設色（為了蓋過 bridge.css），這裡要蓋它也只能用 !important。 */
 html.wk #dc {
-  --dc-bg: #0A0F28; --dc-surface: #151C40; --dc-elevated: #24306A; --dc-accent: #A9C4FF;
-  --dc-text: #EAF1FF; --dc-text2: #AFC0E8; --dc-muted: #8E9DC6;
-  --dc-border: rgba(200, 215, 255, .13); --dc-glass: rgba(20, 28, 66, .9);
+  --dc-bg: var(--wk-bg1); --dc-surface: var(--wk-surface-solid); --dc-elevated: var(--wk-surface-solid-2); --dc-accent: var(--wk-acc);
+  --dc-text: var(--wk-ink); --dc-text2: var(--wk-ink-2); --dc-muted: var(--wk-ink-3);
+  --dc-border: var(--wk-line); --dc-glass: var(--wk-surface-solid-2);
   color: var(--wk-ink); background: var(--wk-bg);
 }
 /* 紙面（辯題卡、紙面抽屜、稿紙）裡的米金保持原樣 */
-html.wk #dc :is(.dc-paper, .dc-scard.paper, .dc-ta.paper) { --dc-accent: #8C6A3A; --dc-border: rgba(56, 62, 71, .14); }
+html.wk #dc :is(.dc-paper, .dc-scard.paper, .dc-ta.paper) { --dc-accent: #8C6A3A; --dc-border: var(--wk-line); }
 html.wk #dc .dc-grain { display: none; }
 
-/* 頂部：返回鈕＝玻璃膠囊（保留「回到哪裡」的字），圖示鈕＝36px 玻璃圓鈕，標題黑體粗字 */
+/* 頂部：返回鈕＝膠囊（保留「回到哪裡」的字），圖示鈕＝36px 圓鈕，標題黑體 */
 html.wk #dc .dc-back {
   height: 36px; border-radius: 18px; color: var(--wk-ink) !important;
-  background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04)) !important;
-  box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 8px 18px -10px rgba(0, 0, 0, .6);
+  background: var(--wk-surface-2) !important;
+  box-shadow: none;
 }
 html.wk #dc .dc-ic:not(.sm) {
   width: 36px; height: 36px; color: var(--wk-ink) !important;
-  background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04)) !important;
-  box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 8px 18px -10px rgba(0, 0, 0, .6);
+  background: var(--wk-surface-2) !important;
+  box-shadow: none;
 }
 html.wk #dc .dc-ic:not(.sm) .dc-i { width: 18px; height: 18px; }
-html.wk #dc .dc-toptl small, html.wk #dc .dc-shead small, html.wk #dc .lob-mast small, html.wk #dc .dc-sec { font-size: 10.5px; letter-spacing: .3em; color: var(--wk-ink-3); }
-html.wk #dc .dc-toptl b { font: 800 17px/1.25 var(--wk-sans); letter-spacing: .02em; }
-html.wk #dc .dc-scard:not(.paper) .dc-shead b { font: 800 17px/1.3 var(--wk-sans); letter-spacing: .02em; }
-html.wk #dc .lob-mast h1 span:last-child { color: #C9D8FF; }
-html.wk #dc .lob-mast p b, html.wk #dc .lob-t b { font-family: var(--wk-sans); font-weight: 800; letter-spacing: .06em; }
+html.wk #dc .dc-toptl small, html.wk #dc .dc-shead small { font-size: 12px; letter-spacing: 0; text-transform: none; color: var(--wk-ink-3); }
+html.wk #dc .dc-sec { font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--wk-ink-2); }
+html.wk #dc .dc-toptl b { font: 600 18px/1.25 var(--wk-serif); letter-spacing: .02em; }
+html.wk #dc .dc-scard:not(.paper) .dc-shead b { font: 600 18px/1.3 var(--wk-serif); letter-spacing: .02em; }
+/* 大廳刊頭：中文大標題 28px 左對齊＋一句說明 */
+html.wk #dc .lob-mast { padding-top: 8px; }
+html.wk #dc .lob-mast h1 { display: block; margin: 0; font: 700 28px/1.25 var(--wk-serif); letter-spacing: .02em; color: var(--wk-ink); }
+html.wk #dc .lob-mast p { margin-top: 6px; font-size: 15px; letter-spacing: 0; color: var(--wk-ink-2); }
+html.wk #dc .lob-t b { font-family: var(--wk-sans); font-weight: 600; letter-spacing: 0; }
+html.wk #dc :is(.lob-tdh, .lob-ih, .lib-secT, .pg-secT, .lg-h .mono) { font-family: var(--wk-sans); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--wk-ink-2); }
+html.wk #dc .lob-tdh { margin-top: 20px; }
+html.wk #dc .lob-ih { border-bottom-color: var(--wk-line); }
+html.wk #dc .lob-index { margin-top: 24px; }
+html.wk #dc .lob-np small { letter-spacing: 0; font-size: 12px; }
+html.wk #dc .lob-np b { font-family: var(--wk-sans); font-style: normal; font-size: 14px; letter-spacing: 0; }
+html.wk #dc .dc-boot b { font-family: var(--wk-serif); font-style: normal; font-weight: 600; letter-spacing: .02em; }
 
 /* 按鈕 */
-html.wk #dc .dc-btn { color: var(--wk-ink) !important; background: rgba(255, 255, 255, .08) !important; box-shadow: var(--wk-edge); }
-html.wk #dc .dc-btn.p { color: var(--wk-acc-ink) !important; background: var(--wk-acc-grad) !important; box-shadow: 0 10px 24px -12px rgba(150, 170, 255, .8); font-weight: 700; }
+html.wk #dc .dc-btn { color: var(--wk-ink) !important; background: var(--wk-surface-2) !important; box-shadow: none; border-radius: 12px; }
+html.wk #dc .dc-btn.p { color: var(--wk-acc-ink) !important; background: var(--wk-acc-grad) !important; box-shadow: none; font-weight: 600; }
 html.wk #dc .dc-btn.ghost { background: none !important; box-shadow: none; color: var(--wk-ink-2) !important; }
-html.wk #dc .dc-btn.bad { color: var(--wk-bad) !important; background: rgba(255, 143, 163, .14) !important; box-shadow: inset 0 0 0 1px rgba(255, 143, 163, .3); }
+html.wk #dc .dc-btn.bad { color: var(--wk-bad) !important; background: var(--wk-bad-soft) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wk-bad) 30%, transparent); }
 html.wk #dc .dc-btn[aria-pressed="true"] { color: var(--wk-acc-ink) !important; background: var(--wk-acc-grad) !important; box-shadow: none; }
 html.wk #dc .dc-demo button { color: var(--wk-acc-ink) !important; background: var(--wk-acc-grad) !important; }
 /* 紙面抽屜裡的按鈕維持紙面配色 */
-html.wk #dc .dc-scard.paper .dc-btn { color: #383E47 !important; background: rgba(56, 62, 71, .05) !important; box-shadow: inset 0 0 0 1px rgba(56, 62, 71, .25); }
-html.wk #dc .dc-scard.paper .dc-btn.p { color: #F2EFE8 !important; background: #383E47 !important; box-shadow: none; }
-html.wk #dc .dc-scard.paper .dc-btn[aria-pressed="true"] { color: #8C6A3A !important; background: rgba(56, 62, 71, .05) !important; box-shadow: inset 0 0 0 1.5px #A88A5C; }
 
 /* 選項 */
-html.wk #dc .dc-chip { color: var(--wk-ink-2) !important; background: rgba(255, 255, 255, .07) !important; box-shadow: inset 0 0 0 1px var(--wk-line); }
-html.wk #dc .dc-chip[aria-checked="true"] { color: var(--wk-acc-ink) !important; background: var(--wk-acc-grad) !important; box-shadow: none; }
-html.wk #dc .dc-chip.aff[aria-checked="true"] { color: var(--wk-ink) !important; background: rgba(82, 111, 146, .4) !important; box-shadow: inset 0 0 0 1.5px var(--dc-aff-soft); }
-html.wk #dc .dc-chip.neg[aria-checked="true"] { color: var(--wk-ink) !important; background: rgba(128, 83, 100, .42) !important; box-shadow: inset 0 0 0 1.5px var(--dc-neg-soft); }
-html.wk #dc .dc-scard.paper .dc-chip { color: #383E47 !important; background: none !important; box-shadow: inset 0 0 0 1px rgba(56, 62, 71, .22); }
-html.wk #dc .dc-scard.paper .dc-chip[aria-checked="true"] { background: rgba(140, 106, 58, .12) !important; box-shadow: inset 0 0 0 1.5px #8C6A3A; }
-html.wk #dc .dc-seg3 { background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); }
-html.wk #dc .dc-seg3 button[aria-checked="true"] { color: var(--wk-acc-ink) !important; background: var(--wk-acc-grad) !important; }
-html.wk #dc .dc-switch[aria-checked="true"] > i { background: var(--wk-acc-grad); }
-html.wk #dc .dc-switch[aria-checked="true"] > i::after { background: #fff; }
-html.wk #dc .dc-tabs button[aria-selected="true"]::after { background: var(--wk-acc-grad); }
+html.wk #dc .dc-chip { color: var(--wk-ink-2) !important; background: var(--wk-surface-2) !important; box-shadow: none; }
+html.wk #dc .dc-chip[aria-checked="true"] { color: var(--wk-acc) !important; background: var(--wk-acc-soft) !important; box-shadow: none; }
+html.wk #dc .dc-chip.aff[aria-checked="true"] { color: var(--wk-ink) !important; background: color-mix(in srgb, var(--dc-aff) 40%, transparent) !important; box-shadow: inset 0 0 0 1.5px var(--dc-aff-soft); }
+html.wk #dc .dc-chip.neg[aria-checked="true"] { color: var(--wk-ink) !important; background: color-mix(in srgb, var(--dc-neg) 42%, transparent) !important; box-shadow: inset 0 0 0 1.5px var(--dc-neg-soft); }
+html.wk #dc .dc-seg3 { background: var(--wk-surface-2); box-shadow: none; }
+html.wk #dc .dc-seg3 button[aria-checked="true"] { color: var(--wk-ink) !important; background: var(--wk-surface-solid) !important; }
+html.wk #dc .dc-switch[aria-checked="true"] > i { background: var(--wk-acc); }
+html.wk #dc .dc-switch[aria-checked="true"] > i::after { background: var(--wk-btn); }
+html.wk #dc .dc-tabs button[aria-selected="true"]::after { background: var(--wk-acc); }
 
 /* 輸入 */
-html.wk #dc .dc-fld input, html.wk #dc .dc-ta:not(.paper) { background: rgba(255, 255, 255, .07); color: var(--wk-ink); }
-html.wk #dc .dc-fld input:focus, html.wk #dc .dc-ta:not(.paper):focus { box-shadow: inset 0 0 0 1.5px rgba(169, 196, 255, .6); }
+html.wk #dc .dc-fld input, html.wk #dc .dc-ta:not(.paper) { background: var(--wk-surface-2); color: var(--wk-ink); }
+html.wk #dc .dc-fld input:focus, html.wk #dc .dc-ta:not(.paper):focus { box-shadow: inset 0 0 0 1.5px var(--wk-acc); }
 
-/* 大廳的列表、續看、今日辯題：玻璃卡 */
-html.wk #dc .lob-cont, html.wk #dc .lob-daily, html.wk #dc .lob-daily.alt { border-radius: 20px; background: var(--wk-card) !important; box-shadow: var(--wk-edge), var(--wk-shadow); }
-html.wk #dc .lob-cont { box-shadow: inset 3px 0 0 var(--wk-acc), var(--wk-edge), var(--wk-shadow); }
+/* 大廳的列表、續看、今日辯題：實色卡 */
+html.wk #dc .lob-cont, html.wk #dc .lob-daily, html.wk #dc .lob-daily.alt { border-radius: var(--wk-r); background: var(--wk-card) !important; box-shadow: var(--wk-edge); }
+html.wk #dc .lob-cont { box-shadow: var(--wk-edge); }
 html.wk #dc .lob-ih { border-bottom-color: var(--wk-line-2); }
-html.wk #dc .dc-demo { border-radius: 20px; background: rgba(169, 196, 255, .08); box-shadow: var(--wk-edge); }
+html.wk #dc .dc-demo { border-radius: var(--wk-r); background: var(--wk-surface); box-shadow: none; }
 html.wk #dc .dc-demo b { color: var(--wk-ink); }
-html.wk #dc .dc-demo-dot { background: var(--wk-warn); box-shadow: 0 0 0 3px rgba(255, 201, 138, .18); }
+html.wk #dc .dc-demo-dot { background: var(--wk-warn); box-shadow: none; }
 
-/* 頭像底色 */
-html.wk #dc .dc-face { background: linear-gradient(150deg, #3A4C8A, #1B2450); }
-html.wk #dc .dc-face.sys { background: radial-gradient(circle at 50% 35%, #2E3E7A, #151C40); box-shadow: inset 0 0 0 1px rgba(169, 196, 255, .5); }
-html.wk #dc .dc-face.me { background: var(--wk-acc-grad); }
-html.wk #dc .dc-face.me i { color: var(--wk-acc-ink); }
+/* 頭像底色：低飽和實色 */
+html.wk #dc .dc-face { background: var(--wk-surface-solid-2); }
+html.wk #dc .dc-face.sys { background: var(--wk-surface-solid-2); box-shadow: inset 0 0 0 1px var(--wk-line-2); }
+html.wk #dc .dc-face.me { background: var(--wk-surface-solid-2); }
+html.wk #dc .dc-face.me i { color: var(--wk-acc); }
 
 /* 抽屜、提示 */
-html.wk #dc .dc-dim { background: rgba(3, 5, 16, .55); }
-html.wk #dc .dc-scard:not(.paper) { background: #0E1434; box-shadow: 0 -24px 60px -20px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 0 1px var(--wk-line); }
-html.wk #dc .dc-toast { background: rgba(20, 28, 66, .94); color: var(--wk-ink); box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 12px 26px -14px rgba(0, 0, 0, .7); }
+html.wk #dc .dc-dim { background: var(--wk-scrim); }
+html.wk #dc .dc-scard:not(.paper) { background: var(--wk-glass); box-shadow: inset 0 1px 0 var(--wk-line), var(--wk-float-shadow); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); }
+html.wk #dc .dc-toast { background: var(--wk-surface-solid); color: var(--wk-ink); box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }

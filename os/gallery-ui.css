@@ -176,6 +176,8 @@
 
 /* ---------- 子選項列（文字分段＋滑動指示線，不用膠囊） ---------- */
 #igroot.igui .igu-sub { top: 486px; height: 50px; gap: 0; padding: 0 12px; z-index: 5; }
+/* 第一次進來的說明還在的時候，子選項列（節奏、減少動作…）先藏起來，不要疊在「走進展館」上 */
+#igroot.igui:has(> .ig-intro) .igu-sub { visibility: hidden; }
 #igroot.igui .igu-sub::before { content: ""; position: absolute; left: 0; right: 0; top: 0; bottom: 0; z-index: -1; pointer-events: none; }
 #igroot.igui .igu-sub .ig-subc {
   position: relative; height: 44px; padding: 0 11px; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;

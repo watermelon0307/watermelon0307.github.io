@@ -1,66 +1,105 @@
 /* WARMTH OS · 統一介面（os/skin/kit.css）
    每個 App 都由 bridge.js 載入這一份，再載入自己的 os/skin/<頁名>.css（只有 bridge.js 裡 SKINS 列出的頁）。
-   ── 同一種風格：深夜藍玻璃 ──
-   底色：深夜藍漸層；卡片：半透明玻璃＋細亮邊；字：冰白／霧藍；重點：冰藍→薰紫漸層；圓角 22／16／膠囊
-   頂部：左上 36px 玻璃圓鈕（返回）＋標題（17px 粗）或大標題（28px）＋上方英文小字（字距 .3em）
-   底部分頁：浮起的玻璃膠囊；選中的那一格是淡藍玻璃
-   顏色（七種系統配色）由外殼對整個畫面加濾鏡，這裡只寫深夜藍一套。
+   ── 同一種風格：霧 Mist（淺色預設）＋夜（深色可選）。規格見 os/skin/DESIGN.md ──
+   底：霧白到霧藍；卡片：磨砂白玻璃＋白色細邊；字：灰藍墨；主色只有霧藍一個；展示標題用宋體（--wk-serif）
+   深色「夜」＝html.wk.wk-night，同一組變數。App 的 skin 只用變數，不寫死顏色，兩種就都成立。
    寫法：每個 App 的 skin 選擇器都以 html.wk 開頭（比頁面原本的樣式多一層，頁面之後才插入的 <style> 也蓋得過）。 */
 html.wk {
-  --wk-bg0: #060915;
-  --wk-bg1: #0B1130;
-  --wk-bg2: #18205A;
-  /* 底：深夜藍＋三團很淡的極光（冰藍、薰紫、湖綠），玻璃後面要有東西可以「折射」才看得出是玻璃 */
-  --wk-bg:
-    radial-gradient(60% 38% at 12% 8%, rgba(110, 150, 255, .42), transparent 70%),
-    radial-gradient(55% 34% at 92% 22%, rgba(178, 140, 255, .34), transparent 72%),
-    radial-gradient(70% 40% at 30% 96%, rgba(90, 200, 220, .2), transparent 70%),
-    radial-gradient(120% 60% at 50% -10%, #1B2560 0%, #0C1233 45%, #060915 100%);
-  --wk-surface: rgba(34, 46, 96, .36);
-  --wk-surface-2: rgba(44, 58, 112, .5);
-  --wk-surface-solid: #141B3E;
-  --wk-surface-solid-2: #1B2450;
-  /* 液態玻璃的光：左上一塊柔光＋由上往下淡掉的反光 */
-  --wk-sheen: radial-gradient(130% 90% at 0% 0%, rgba(255, 255, 255, .15), transparent 52%), linear-gradient(180deg, rgba(255, 255, 255, .15), rgba(255, 255, 255, .03) 46%, rgba(255, 255, 255, .015));
-  --wk-card: var(--wk-sheen), var(--wk-surface);
-  --wk-line: rgba(205, 220, 255, .16);
-  --wk-line-2: rgba(200, 215, 255, .22);
-  /* 邊：細亮邊＋上緣高光＋下緣一點點反光＋內側淡淡的冷光 */
-  --wk-edge: inset 0 0 0 1px var(--wk-line), inset 0 1px 0 rgba(255, 255, 255, .24), inset 0 -1px 0 rgba(255, 255, 255, .05), inset 0 0 24px rgba(170, 190, 255, .05);
-  --wk-shadow: 0 18px 38px -22px rgba(0, 0, 0, .85), 0 2px 6px -3px rgba(0, 0, 0, .35);
-  --wk-blur: blur(26px) saturate(1.8) brightness(1.04);
-  --wk-ink: #EAF1FF;
-  --wk-ink-2: #AFC0E8;
-  --wk-ink-3: #7F8FB8;
-  --wk-acc: #A9C4FF;
-  --wk-acc-2: #C9B2FF;
-  --wk-acc-grad: linear-gradient(135deg, #A9C4FF 0%, #C9B2FF 100%);
-  --wk-acc-ink: #0B1130;
-  --wk-ok: #7EE0B8;
-  --wk-warn: #FFC98A;
-  --wk-bad: #FF8FA3;
-  --wk-r: 22px;
+  /* 霧（預設，淺色）：霧白底、磨砂白玻璃、灰藍墨字、一個霧藍主色。規格與參考圖說明見 os/skin/DESIGN.md。 */
+  color-scheme: light;
+  --wk-bg0: #E9EEF4;
+  --wk-bg1: #F4F7FA;
+  --wk-bg2: #FFFFFF;
+  --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(176, 200, 228, .38), transparent 72%), linear-gradient(180deg, #F4F7FA 0%, #E9EEF4 100%);
+  --wk-surface: rgba(255, 255, 255, .72);
+  --wk-surface-2: rgba(84, 110, 140, .08);
+  --wk-surface-solid: #FFFFFF;
+  --wk-surface-solid-2: #F1F4F8;
+  --wk-sheen: linear-gradient(transparent, transparent);
+  --wk-card: var(--wk-surface);
+  --wk-line: rgba(60, 84, 110, .1);
+  --wk-line-2: rgba(60, 84, 110, .16);
+  --wk-edge: inset 0 0 0 1px rgba(255, 255, 255, .78);
+  --wk-shadow: 0 10px 30px -20px rgba(60, 84, 110, .38);
+  --wk-float-shadow: 0 14px 36px -18px rgba(50, 72, 100, .4);
+  --wk-glass: rgba(255, 255, 255, .7);
+  --wk-glass-blur: blur(22px) saturate(1.3);
+  --wk-blur: none;   /* 會捲動、會重複的卡片不模糊（iPhone 每一層都要重算，會滑不動）；模糊只給固定的幾層用 --wk-glass-blur */
+  --wk-ink: #27313D;
+  --wk-ink-2: #5F6E7E;
+  --wk-ink-3: #9AA6B3;
+  --wk-acc: #557DA6;
+  --wk-acc-2: #557DA6;
+  --wk-acc-soft: rgba(85, 125, 166, .12);
+  --wk-acc-grad: linear-gradient(#27313D, #27313D);
+  --wk-acc-ink: #FFFFFF;
+  --wk-btn: #27313D;
+  --wk-btn-ink: #FFFFFF;
+  --wk-ok: #4E9B7C;
+  --wk-warn: #B98538;
+  --wk-bad: #C25B55;
+  --wk-bad-soft: rgba(194, 91, 85, .1);
+  --wk-scrim: rgba(40, 54, 72, .28);
+  --wk-r: 24px;
   --wk-r-sm: 16px;
-  --wk-r-xs: 12px;
-  --wk-sans: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  --wk-r-xs: 8px;
+  --wk-ease: cubic-bezier(.2, .8, .2, 1);
+  --wk-sans: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'PingFang SC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  --wk-serif: 'Songti TC', 'Songti SC', 'Noto Serif TC', 'Noto Serif SC', 'Noto Serif CJK TC', 'Source Han Serif TC', 'Source Han Serif SC', STSong, 'PMingLiU', Georgia, serif;
   --wk-latin: 'WarmthLatin', 'Cormorant Garamond', Georgia, 'Songti TC', serif;
 }
-/* 共用元件（App 的 skin 可以直接 @extend 式地照抄這些值；也給新寫的畫面直接用） */
-html.wk .wk-card { background: var(--wk-card); border-radius: var(--wk-r); box-shadow: var(--wk-edge), var(--wk-shadow); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
-html.wk .wk-kicker { font: 600 10.5px/1 var(--wk-sans); letter-spacing: .3em; text-transform: uppercase; color: var(--wk-ink-3); }
-html.wk .wk-btn { height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: var(--wk-acc-grad); color: var(--wk-acc-ink); font: 700 14.5px/1 var(--wk-sans); box-shadow: 0 10px 24px -12px rgba(150, 170, 255, .8); }
-html.wk .wk-btn-ghost { height: 40px; padding: 0 16px; border: 0; border-radius: 20px; background: rgba(255, 255, 255, .08); color: var(--wk-ink); box-shadow: var(--wk-edge); }
-html.wk .wk-round { width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; color: var(--wk-ink); background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04)); box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 8px 18px -10px rgba(0, 0, 0, .6); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
+/* 夜（深色，可選）：同一組變數。外殼／bridge.js 在使用者選了「夜」時加上 wk-night。 */
+html.wk.wk-night {
+  color-scheme: dark;
+  --wk-bg0: #0D1118;
+  --wk-bg1: #121823;
+  --wk-bg2: #171E2B;
+  --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(70, 96, 130, .22), transparent 72%), linear-gradient(180deg, #121823 0%, #0D1118 100%);
+  --wk-surface: rgba(28, 36, 50, .72);
+  --wk-surface-2: rgba(190, 210, 235, .07);
+  --wk-surface-solid: #171E2B;
+  --wk-surface-solid-2: #1E2635;
+  --wk-line: rgba(200, 216, 236, .09);
+  --wk-line-2: rgba(200, 216, 236, .15);
+  --wk-edge: inset 0 0 0 1px rgba(200, 216, 236, .08);
+  --wk-shadow: 0 10px 30px -20px rgba(0, 0, 0, .6);
+  --wk-float-shadow: 0 14px 36px -18px rgba(0, 0, 0, .7);
+  --wk-glass: rgba(22, 29, 41, .74);
+  --wk-ink: #E6EBF2;
+  --wk-ink-2: #A3AFBE;
+  --wk-ink-3: #6E7B8C;
+  --wk-acc: #8FB2D6;
+  --wk-acc-2: #8FB2D6;
+  --wk-acc-soft: rgba(143, 178, 214, .14);
+  --wk-acc-grad: linear-gradient(#E6EBF2, #E6EBF2);
+  --wk-acc-ink: #121823;
+  --wk-btn: #E6EBF2;
+  --wk-btn-ink: #121823;
+  --wk-ok: #7CC3A4;
+  --wk-warn: #D9AE6A;
+  --wk-bad: #E08A84;
+  --wk-bad-soft: rgba(224, 138, 132, .12);
+  --wk-scrim: rgba(4, 7, 12, .5);
+}
+/* 共用元件（新畫面直接用；App 的 skin 照這些值） */
+html.wk .wk-card { background: var(--wk-surface); border-radius: var(--wk-r); box-shadow: var(--wk-edge), var(--wk-shadow); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
+html.wk .wk-glass { background: var(--wk-glass); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); box-shadow: var(--wk-edge), var(--wk-float-shadow); }
+html.wk .wk-title { font: 700 28px/1.25 var(--wk-serif); letter-spacing: .02em; color: var(--wk-ink); }
+html.wk .wk-kicker { font: 500 10.5px/1 var(--wk-serif); letter-spacing: .28em; text-transform: uppercase; color: var(--wk-ink-3); }
+html.wk .wk-section { font: 500 13px/1.3 var(--wk-sans); color: var(--wk-ink-2); margin: 28px 20px 10px; }
+html.wk .wk-hair { height: 1px; background: var(--wk-line); border: 0; }
+html.wk .wk-btn { height: 50px; padding: 0 22px; border: 0; border-radius: 16px; background: var(--wk-btn); color: var(--wk-btn-ink); font: 600 15px/1 var(--wk-sans); box-shadow: none; }
+html.wk .wk-btn-ghost { height: 46px; padding: 0 18px; border: 0; border-radius: 14px; background: var(--wk-surface); color: var(--wk-ink); box-shadow: inset 0 0 0 1px var(--wk-line-2); }
+html.wk .wk-round { width: 38px; height: 38px; border-radius: 19px; display: grid; place-items: center; color: var(--wk-ink-2); background: var(--wk-surface); box-shadow: var(--wk-edge), 0 4px 14px -8px rgba(60, 84, 110, .35); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
 
 /* 省電／低特效（設定裡的「簡化特效」＝yw_fx lite）或系統要求降低透明度：玻璃改成不模糊的實色，iPhone 比較不燙 */
-html.wk.wk-lite { --wk-blur: none; --wk-surface: rgba(30, 40, 84, .9); --wk-bg: radial-gradient(120% 60% at 50% -10%, #1B2560 0%, #0C1233 45%, #060915 100%); }
+html.wk.wk-lite { --wk-glass: var(--wk-surface-solid); --wk-surface: var(--wk-surface-solid); --wk-glass-blur: none; --wk-blur: none; }
 @media (prefers-reduced-transparency: reduce) {
-  html.wk { --wk-blur: none; --wk-surface: rgba(30, 40, 84, .92); }
+  html.wk { --wk-glass: var(--wk-surface-solid); --wk-surface: var(--wk-surface-solid); --wk-glass-blur: none; --wk-blur: none; }
 }
 
 /* ── 效能（iPhone 滑動）──
-   重複出現、會跟著內容一起捲動的元素不做背景模糊：一個畫面幾十層 backdrop-filter，Safari 會滑不動。
-   模糊只留給固定在畫面上的少數幾層（導覽列、分頁列、Dock、小工具、打開的抽屜）。
-   主畫面每個圖示原本兩層（共 68 層）、朋友圈每則貼文一層、鍵盤每張卡一層、介面工作室與衣間的小圓鈕各三十幾層。 */
+   backdrop-filter 只能用在固定不動、數量很少的層（頂欄、Dock、浮起的面板）。
+   會跟著捲動或重複出現的元件（圖示、列表列、貼文卡、卡片）一律不用——主畫面曾經疊了 68 層、朋友圈每則貼文一層，滑不動。 */
 html.wk :is(.tile, .fmg, .card.lg, .tr6, .heart),
 html.wk #mroot .card.gl { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }

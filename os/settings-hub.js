@@ -28,13 +28,17 @@
     [/流暢優先|流畅优先|備份到檔案|备份到档案|备份到文件|從備份還原|从备份还原/, 'device'],
     [/關於與安全|关于与安全/, 'help']
   ];
+  // 系統配色：霧（預設，淺色）、夜（深色）、跟隨系統，以及在霧上套一層色相的五種。值存在 warmth.ui.tone（霧＝不存）；外殼 warmth-os.js 與 bridge.js 照這個換。
   var TONES = [
-    ['night', '夜藍', ['#1A2156', '#5B7BFF']], ['violet', '紫藤', ['#3A1A56', '#A77BFF']], ['sakura', '櫻粉', ['#561A3E', '#FF7BC0']],
-    ['amber', '琥珀', ['#4A2A12', '#FFB45B']], ['mint', '薄荷', ['#123A33', '#5FE0B0']], ['ocean', '海藍', ['#0E3446', '#4FD0FF']], ['pearl', '珍珠白', ['#F2F3F8', '#B9C2FF']]
+    ['mist', 'tone.mist', '霧', ['#F4F7FA', '#557DA6']], ['night', 'tone.night', '夜', ['#151B26', '#8FB2D6']], ['auto', 'tone.auto', '跟隨系統', ['#F4F7FA', '#151B26']],
+    ['violet', 'tone.violet', '紫藤', ['#ECE8F5', '#7468A8']], ['sakura', 'tone.sakura', '櫻粉', ['#F3E7EC', '#A8687D']], ['amber', 'tone.amber', '琥珀', ['#F2EADF', '#9A7448']],
+    ['mint', 'tone.mint', '薄荷', ['#E5F0EB', '#4B8573']], ['ocean', 'tone.ocean', '海藍', ['#E2EEF2', '#3D7A90']]
   ];
+  function T(k, zh) { try { return window.WarmthI18n && window.WarmthI18n.t ? window.WarmthI18n.t(k, zh) : zh; } catch (e) { return zh; } }
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function icon(d) { return '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"></path></svg>'; }
-  function curTone() { try { return localStorage.getItem('warmth.ui.tone') || 'night'; } catch (e) { return 'night'; } }
+  var CHEV = '<svg class="sh-chev" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+  function curTone() { var k = ''; try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; } return TONES.some(function (x) { return x[0] === k; }) ? k : 'mist'; }
 
   W.adapt('Settings', function () {
     var root = W.root(), sc = root && root.querySelector('#stmain');
@@ -50,20 +54,23 @@
     toneCard.setAttribute('data-sh', 'look');
     function toneHtml() {
       var t = curTone();
-      return '<div class="row sh-on" data-wos="tonecard" style="cursor:default"><span class="tile" style="background:linear-gradient(135deg,#C9A7FF,#7B6BFF)">' + icon(CATS[0].d) + '</span>' +
-        '<span style="flex:1;min-width:0"><span class="rt">系統配色</span><span class="rs">整個 App 的介面一起換顏色；照片、頭像、封面維持原色</span></span></div>' +
-        '<div class="sh-tones">' + TONES.map(function (x) {
-          return '<button type="button" data-tone="' + x[0] + '" aria-pressed="' + (x[0] === t) + '"><i style="background:linear-gradient(135deg,' + x[2][0] + ' 0 48%,' + x[2][1] + ' 52%)"></i><b>' + x[1] + '</b></button>';
+      return '<div class="row sh-on" data-wos="tonecard" style="cursor:default"><span class="tile">' + icon(CATS[0].d) + '</span>' +
+        '<span style="flex:1;min-width:0"><span class="rt">' + esc(T('tone.title', '系統配色')) + '</span><span class="rs">' + esc(T('tone.sub', '整個 App 一起換；照片、頭像、封面維持原色')) + '</span></span></div>' +
+        '<div class="sh-tones" role="radiogroup" aria-label="' + esc(T('tone.title', '系統配色')) + '">' + TONES.map(function (x) {
+          var n = T(x[1], x[2]);
+          return '<button type="button" role="radio" data-tone="' + x[0] + '" aria-checked="' + (x[0] === t) + '" aria-pressed="' + (x[0] === t) + '"><i style="background:linear-gradient(135deg,' + x[3][0] + ' 0 50%,' + x[3][1] + ' 50%)"></i><b>' + esc(n) +
+            (x[0] === 'mist' ? '<small> · ' + esc(T('tone.default', '預設')) + '</small>' : '') + '</b></button>';
         }).join('') + '</div>';
     }
     toneCard.innerHTML = toneHtml();
     toneCard.addEventListener('click', function (e) {
       var b = e.target.closest('[data-tone]'); if (!b) return;
       var k = b.getAttribute('data-tone');
-      try { if (k === 'night') localStorage.removeItem('warmth.ui.tone'); else localStorage.setItem('warmth.ui.tone', k); } catch (er) { /* 存不了 */ }
+      try { if (k === 'mist') localStorage.removeItem('warmth.ui.tone'); else localStorage.setItem('warmth.ui.tone', k); } catch (er) { /* 存不了 */ }
       try { window.dispatchEvent(new StorageEvent('storage', { key: 'warmth.ui.tone' })); } catch (er) { /* 舊瀏覽器 */ }
       toneCard.innerHTML = toneHtml();
-      if (W.toast) W.toast('已換成「' + b.textContent + '」配色');
+      var x = TONES.filter(function (r) { return r[0] === k; })[0];
+      if (W.toast && x) W.toast(T('tone.done', '已換成「{n}」').replace('{n}', T(x[1], x[2])));
     });
 
     // 總覽：搜尋＋分類
@@ -72,8 +79,8 @@
     hub.innerHTML = '<label class="sh-search"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
       '<input type="search" placeholder="搜尋設定，例如：鈴聲、備份、語言" enterkeyhint="search" autocomplete="off"><button type="button" class="sh-x" aria-label="清除搜尋">✕</button></label>' +
       '<div class="sh-grid">' + CATS.map(function (c) {
-        return '<button type="button" class="sh-cat" data-cat="' + c.k + '"><span class="tile" style="background:linear-gradient(135deg,' + c.c[0] + ',' + c.c[1] + ')">' + icon(c.d) + '</span>' +
-          '<b>' + c.n + '</b><small>' + c.s + '</small><em></em></button>';
+        return '<button type="button" class="sh-cat" data-cat="' + c.k + '"><span class="tile">' + icon(c.d) + '</span>' +
+          '<span class="sh-tx"><b>' + c.n + '</b><small>' + c.s + '</small></span>' + CHEV + '</button>';
       }).join('') + '</div>';
     var bar = document.createElement('div');
     bar.className = 'sh-bar';
@@ -134,7 +141,6 @@
         danger.classList.toggle('sh-on', dOn); counts.device = (counts.device || 0) + 1;
         if (dOn) shown++;
       }
-      Array.prototype.forEach.call(hub.querySelectorAll('.sh-cat'), function (b) { var n = counts[b.getAttribute('data-cat')] || 0; b.querySelector('em').textContent = n ? n + ' 項' : ''; });
       var c0 = CATS.filter(function (x) { return x.k === cat; })[0];
       bar.querySelector('b').textContent = mode === 'cat' && c0 ? c0.n : mode === 'q' ? '搜尋「' + q.trim() + '」' : '';
       none.classList.toggle('on', filt && shown === 0);
@@ -174,38 +180,36 @@
       '#stmain.sh-mode-f > [data-sh="device"]:not(.gc):not(.sh-on) { display: none !important; }',
       '#stmain.sh-mode-f > [data-sh="device"]:not(.gc) { margin-top: 16px; }',
       '#stmain .sh-bar { display: none; }',
-      '#stmain.sh-mode-f .sh-bar { display: flex; align-items: center; gap: 10px; margin: 14px 2px 2px; }',
-      '.sh-bar b { font-size: 17px; font-weight: 800; letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
-      '.sh-back { flex: none; display: flex; align-items: center; gap: 2px; height: 32px; padding: 0 12px 0 8px; border: 0; border-radius: 16px; font: 700 12.5px/1 inherit; color: #CFE0FF; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(190,215,255,.16); cursor: pointer; }',
-      '.sh-hub { margin-top: 14px; }',
-      '.sh-search { position: relative; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px 0 14px; border-radius: 22px; color: #9FB0D6;',
-      '  background: linear-gradient(rgba(255,255,255,.07), rgba(255,255,255,.02)), rgba(22,34,72,.5); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); box-shadow: inset 0 0 0 1px rgba(190,215,255,.14), inset 0 1px 0 rgba(255,255,255,.1); }',
-      '.sh-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: #EAF1FF; font: 500 15px/1 inherit; -webkit-appearance: none; appearance: none; }',
-      '.sh-search input::placeholder { color: #7486AE; }',
+      '#stmain.sh-mode-f .sh-bar { display: flex; align-items: center; gap: 8px; margin: 16px 0 4px; }',
+      '.sh-bar b { font: 700 19px/1.3 var(--wk-serif); letter-spacing: .02em; color: var(--wk-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
+      '.sh-back { flex: none; display: flex; align-items: center; gap: 2px; height: 34px; padding: 0 12px 0 8px; border: 0; border-radius: 17px; font: 500 14px/1 inherit; color: var(--wk-acc); background: var(--wk-acc-soft); cursor: pointer; }',
+      '.sh-hub { margin-top: 20px; }',
+      '.sh-search { position: relative; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px 0 14px; border-radius: 22px; color: var(--wk-ink-3); background: var(--wk-surface); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); box-shadow: var(--wk-edge), 0 6px 18px -12px rgba(60,84,110,.3); }',
+      '.sh-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--wk-ink); font: 400 16px/1 inherit; -webkit-appearance: none; appearance: none; }',
+      '.sh-search input::placeholder { color: var(--wk-ink-3); opacity: 1; }',
       '.sh-search input::-webkit-search-cancel-button { display: none; }',
-      '.sh-x { display: none; width: 24px; height: 24px; border: 0; border-radius: 12px; background: rgba(255,255,255,.12); color: #CFE0FF; font-size: 11px; cursor: pointer; }',
+      '.sh-x { display: none; width: 22px; height: 22px; border: 0; border-radius: 11px; background: var(--wk-surface-2); color: var(--wk-ink-2); font-size: 10px; cursor: pointer; }',
       '#stmain.sh-mode-f .sh-x { display: block; }',
-      '.sh-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }',
-      '.sh-cat { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 118px; padding: 14px 14px 12px; border: 0; border-radius: 22px; text-align: left; color: #EAF1FF; cursor: pointer; overflow: hidden;',
-      '  background: linear-gradient(rgba(255,255,255,.08), rgba(255,255,255,0) 70px), rgba(22,34,72,.55); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);',
-      '  box-shadow: 0 14px 30px -16px rgba(0,0,0,.6), inset 0 0 0 1px rgba(190,215,255,.12), inset 0 1px 0 rgba(255,255,255,.1); transition: transform .18s; }',
-      '.sh-cat:active { transform: scale(.97); }',
-      '.sh-cat .tile { margin-bottom: 6px; }',
-      '.sh-cat b { font-size: 15px; font-weight: 800; letter-spacing: .03em; }',
-      '.sh-cat small { font-size: 11px; line-height: 1.45; color: #8C9DC4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }',
-      '.sh-cat em { position: absolute; right: 12px; top: 14px; font-style: normal; font-size: 10.5px; font-weight: 700; color: #7486AE; }',
-      '.sh-cat:last-child:nth-child(odd) { grid-column: 1 / -1; min-height: 0; }',
-      '.sh-none { display: none; margin: 40px 0 10px; text-align: center; font-size: 13px; color: #8C9DC4; }',
+      '.sh-grid { display: block; margin-top: 28px; border-radius: 24px; background: var(--wk-surface); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); box-shadow: var(--wk-edge), var(--wk-shadow); overflow: hidden; }',
+      '.sh-cat { position: relative; width: 100%; display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 12px 16px 12px 18px; border: 0; border-radius: 0; text-align: left; color: var(--wk-ink); cursor: pointer; background: none; box-shadow: none; transition: background .18s; box-sizing: border-box; }',
+      '.sh-cat + .sh-cat::before { content: ""; position: absolute; left: 60px; right: 0; top: 0; height: 1px; background: var(--wk-line); }',
+      '.sh-cat:active { background: var(--wk-surface-2); }',
+      '.sh-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }',
+      '.sh-cat b { font-size: 16px; line-height: 22px; font-weight: 500; }',
+      '.sh-cat small { font-size: 13px; line-height: 18px; color: var(--wk-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
+      '.sh-chev { flex: none; color: var(--wk-ink-3); }',
+      '.sh-none { display: none; margin: 40px 20px 10px; text-align: left; font-size: 15px; color: var(--wk-ink-2); }',
       '.sh-none.on { display: block; }',
       '.sh-tonecard { border-radius: 24px; overflow: hidden; }',
-      '.sh-tonecard .rt { display: block; font-size: 15.5px; font-weight: 700; }',
-      '.sh-tonecard .rs { display: block; margin-top: 2px; font-size: 12px; line-height: 1.45; color: #8C9DC4; }',
-      '.sh-tones { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 0 12px 14px; }',
-      '.sh-tones button { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 6px 0; border: 0; border-radius: 14px; background: none; color: #B9C6E6; cursor: pointer; }',
-      '.sh-tones i { display: block; width: 34px; height: 34px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25), 0 6px 12px -6px rgba(0,0,0,.6); }',
-      '.sh-tones b { font-size: 10.5px; font-weight: 700; white-space: nowrap; }',
-      '.sh-tones button[aria-pressed="true"] { background: rgba(255,255,255,.08); color: #fff; }',
-      '.sh-tones button[aria-pressed="true"] i { box-shadow: 0 0 0 2px #0d1430, 0 0 0 4px #fff; }',
+      '.sh-tonecard .rt { display: block; font-size: 16px; font-weight: 400; }',
+      '.sh-tonecard .rs { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--wk-ink-2); }',
+      '.sh-tones { display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 6px; padding: 2px 10px 16px; }',
+      '.sh-tones button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 8px 0 6px; border: 0; border-radius: 14px; background: none; color: var(--wk-ink-2); cursor: pointer; }',
+      '.sh-tones i { display: block; width: 34px; height: 34px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--wk-line-2); transition: box-shadow .2s; }',
+      '.sh-tones b { font-size: 12.5px; font-weight: 500; white-space: nowrap; }',
+      '.sh-tones small { font-size: 11px; font-weight: 400; color: var(--wk-ink-3); }',
+      '.sh-tones button[aria-pressed="true"] { color: var(--wk-acc); }',
+      '.sh-tones button[aria-pressed="true"] i { box-shadow: 0 0 0 2px var(--wk-surface-solid), 0 0 0 3.5px var(--wk-acc); }',
       '#stmain.sh-mode-hub > .sh-tonecard { display: none !important; }'
     ].join('\n');
     document.head.appendChild(s);

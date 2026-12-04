@@ -1,20 +1,22 @@
-/* 遊戲工坊（GameCreator，妳的原始檔）的統一介面：深夜藍玻璃。
-   原本白天是米色工作台、晚上是石墨色；現在預設都是深夜藍（使用者在工坊裡明確選了「淺色」就維持淺色）。
-   像素地圖、劇情圖、正在做的遊戲畫面是內容，不改。 */
+/* 遊戲工坊（GameCreator，妳的原始檔）的統一介面：霧 Mist（淺色預設＋夜）（os/skin/kit.css）
+   原本白天是米色工作台、晚上是石墨色；現在跟著系統的霧（淺）／夜（使用者在工坊裡明確選了「淺色」就維持原本的米色）。
+   像素地圖、劇情圖、正在做的遊戲畫面是內容，不改。只換外框：底、面板、按鈕、輸入；不要漸層按鈕和彩色光暈。 */
 html.wk:not([data-theme=light]) {
-  color-scheme: dark;
-  --bg: #0A0F28; --panel: #111839; --panel2: #18214A; --sunk: #080C22;
-  --line: rgba(200, 215, 255, .12); --line2: rgba(200, 215, 255, .2); --ink: #EAF1FF; --mute: #9AABD3;
-  --acc: #A9C4FF; --acc-s: rgba(169, 196, 255, .14); --acc-ink: #0B1130;
-  --rose: #E7A9C6; --rose-s: rgba(231, 169, 198, .14);
-  --ok: #7EE0B8; --warn: #FFC98A; --err: #FF8FA3;
-  --glass: rgba(20, 28, 66, .66); --glass-bd: rgba(200, 215, 255, .16);
-  --sh: 0 14px 32px -16px rgba(0, 0, 0, .8); --r: 14px;
+  --bg: var(--wk-bg1); --panel: var(--wk-surface-solid); --panel2: var(--wk-surface-solid-2); --sunk: var(--wk-bg1);
+  --line: var(--wk-line); --line2: var(--wk-line); --ink: var(--wk-ink); --mute: var(--wk-ink-2);
+  --acc: var(--wk-acc); --acc-s: var(--wk-acc-soft); --acc-ink: var(--wk-btn-ink);
+  --rose: var(--wk-acc); --rose-s: var(--wk-acc-soft);
+  --ok: var(--wk-ok); --warn: var(--wk-warn); --err: var(--wk-bad);
+  --glass: var(--wk-glass); --glass-bd: var(--wk-line);
+  --sh: 0 12px 32px -12px var(--wk-scrim); --r: 14px;
 }
-html.wk:not([data-theme=light]) body { background: var(--wk-bg); }
-html.wk:not([data-theme=light]) .btn { border-radius: 18px; background: rgba(255, 255, 255, .07); border-color: var(--wk-line); }
-html.wk:not([data-theme=light]) .btn.pri { background: var(--wk-acc-grad); color: var(--wk-acc-ink); border-color: transparent; box-shadow: 0 10px 22px -12px rgba(150, 170, 255, .8); }
-html.wk:not([data-theme=light]) .btn.ai { background: linear-gradient(135deg, #E7A9C6, #C9B2FF); color: #1A1030; }
+html.wk:not([data-theme=light]) body { background: var(--wk-bg0); }
+html.wk:not([data-theme=light]) .btn { border-radius: 12px; background: var(--wk-surface-2); border-color: transparent; }
+html.wk:not([data-theme=light]) .btn.pri { background: var(--wk-btn); color: var(--wk-btn-ink); border-color: transparent; box-shadow: none; }
+html.wk:not([data-theme=light]) .btn.ai { background: var(--wk-btn); color: var(--wk-btn-ink); }
 html.wk:not([data-theme=light]) .btn.ghost { background: transparent; border-color: transparent; }
 html.wk:not([data-theme=light]) .ib { border-radius: 18px; }
-html.wk:not([data-theme=light]) .in { border-radius: 12px; background: rgba(255, 255, 255, .06); border-color: var(--wk-line); }
+html.wk:not([data-theme=light]) .in { border-radius: 10px; background: var(--wk-surface-2); border-color: transparent; }
+/* 選項：未選第二層表面、選中實心墨色（和其他 App 一樣） */
+html.wk:not([data-theme=light]) .chip { background: var(--wk-surface-2); border-color: transparent; }
+html.wk:not([data-theme=light]) .chip.on { background: var(--wk-btn); color: var(--wk-btn-ink); }

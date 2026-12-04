@@ -255,7 +255,7 @@
         '<div class="acts"><button type="button" class="btn p" data-act="add">' + ico('plus') + '新增 AI 服務</button></div></section>';
     }
     // 已設定的服務
-    h += sec('已設定的 AI 服務', 'MODELS');
+    h += sec('已設定的 AI 服務');
     if (data.list.length) {
       h += '<div class="gc list">';
       data.list.forEach(function (sv) {
@@ -276,19 +276,19 @@
     h += '<p class="note">可以設定好幾家，每家各自測試；預設那一家負責所有角色的回覆。金鑰只存在' + (LOCAL ? '這個瀏覽器' : '你的 WARMTH 伺服器') + '。' + (data.policy ? '<br>' + esc(data.policy) : '') + '</p>';
     // 照片
     var im = data.image;
-    h += sec('TA 傳的照片（選填）', 'IMAGES');
+    h += sec('TA 傳的照片（選填）');
     if (im) {
       h += '<div class="gc form"><p class="note" style="margin:0 2px 12px">不填的話，TA 傳的照片是一張有顏色和一句話的拍立得卡片。填了 OpenAI Images 相容的服務，才會真的生成照片（每天最多 ' + esc(im.dailyCap) + ' 張，今天用了 ' + esc(im.usedToday || 0) + ' 張）。不會生成人像。</p>' +
         field('im-base', '服務網址', im.baseUrl, 'https://api.openai.com/v1', 'url') + field('im-key', 'API Key', im.apiKey, '', 'text', true) + field('im-model', '模型', im.model, 'gpt-image-1') +
         '<div class="row2"><button type="button" class="btn" data-act="im-test">測試生成一張</button><button type="button" class="btn p" data-act="im-save">儲存</button></div><div id="im-res" aria-live="polite"></div></div>';
     } else h += '<div class="gc empty">讀不到照片設定。</div>';
     // 聲音：金鑰搬到「設定 → 聲音與通話 → 聲音服務」（那裡可以連接、更換、移除，也能用名字挑聲音）；這裡只留一條路過去
-    h += sec('聲音', 'VOICE');
+    h += sec('聲音');
     h += '<div class="gc list"><button type="button" class="prow" data-act="go-voice"><span class="t"><b>聲音服務</b><span class="s">ElevenLabs、Fish Audio 的金鑰改在「聲音與通話」設定</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>';
     // 圖片文字辨識（OCR）：什麼時候讀（預設只在按的時候：她的模型自己看得懂圖）＋用哪一種辨識（進階：後端的金鑰在 Supabase，瀏覽器拿不到）
     var OC = window.WarmthOCR, oc = OC ? OC.config() : { key: '', mode: 'local', when: 'tap' };
     var OCM = [['auto', '自動', ''], ['server', '只用後端', ''], ['key', '這台裝置的金鑰', ''], ['local', '離線辨識', '不出這台裝置']];
-    h += sec('圖片文字辨識', 'OCR');
+    h += sec('圖片文字辨識');
     h += '<div class="gc form"><p class="note" style="margin:0 2px 12px">把照片和表情包上的字抄出來。TA 的模型看得懂圖時，照片直接給它看，不用等讀字。</p>' +
       '<div class="oc-srv" id="oc-srv" aria-live="polite"><i class="d"></i><span><b>後端辨識</b><small>檢查中…</small></span></div>' +
       '<h3 class="oc-h" id="oc-when-t">什麼時候讀</h3><div class="oc-when" role="radiogroup" aria-labelledby="oc-when-t">' + OCW.map(function (x) {
@@ -339,7 +339,7 @@
       else put('bad', '還沒架好或暫時連不到：先用這台裝置的金鑰或離線辨識');
     }, function () { put('bad', '暫時連不到後端'); });
   }
-  function sec(t, en) { return '<h2 class="sec"><i></i>' + esc(t) + '<em>' + en + '</em><b></b></h2>'; }
+  function sec(t) { return '<h2 class="sec">' + esc(t) + '</h2>'; }
   function ico(n) {
     var d = { plus: 'M12 5v14M5 12h14', pulse: 'M3 12h4l2.5-6 4 12 2.5-6H21', trash: 'M5 7h14M10 11v6M14 11v6M7 7l1 12h8l1-12M9 7V4h6v3', star: 'M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z', edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', eye: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z' }[n] || '';
     return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>';
@@ -471,7 +471,7 @@
       h += '<div class="iconrow"><button type="button" class="lnk" data-act="icon-pick" data-p="' + p.id + '">換成自己的圖示</button>' + (icons()[p.id] ? '<button type="button" class="lnk" data-act="icon-reset" data-p="' + p.id + '">用回原本的</button>' : '') + '</div>';
       if (p.note) h += '<p class="note">' + esc(p.note) + '</p>';
       if (subs) {
-        h += '<h3 class="sec" style="margin-top:18px"><i></i>' + (p.platforms ? '平台' : '連線方式') + '<em>' + (p.platforms ? 'PLATFORM' : 'ENDPOINT') + '</em><b></b></h3>';
+        h += '<h3 class="sec" style="margin-top:18px">' + (p.platforms ? '平台' : '連線方式') + '</h3>';
         if (p.platforms) {
           h += '<div class="chips" role="group" aria-label="平台">';
           subs.forEach(function (s) { h += '<button type="button" class="chip" data-act="ep" data-ep="' + s.id + '" aria-pressed="' + (s.id === ed.ep) + '">' + esc(s.label) + '</button>'; });
@@ -486,7 +486,7 @@
         if (e && e.note) h += '<p class="epnote">' + esc(e.note) + '</p>';
       }
       if (p.groups) {
-        h += '<h3 class="sec" style="margin-top:18px"><i></i>模型<em>MODEL</em><b></b></h3>';
+        h += '<h3 class="sec" style="margin-top:18px">模型</h3>';
         p.groups.forEach(function (g, gi) {
           var via = g.via ? g.via.map(function (v) { var x = epOf(p, v); return x ? x.label : v; }).join('、') : '';
           h += '<div class="grp"><h4>' + esc(g.name) + (via ? '<span class="via' + (groupOk(g) ? ' off' : '') + '">' + esc(via) + '</span>' : '') + '</h4><div class="chips">';
@@ -500,7 +500,7 @@
         else if (ed.mobj) h += '<div class="pick"><b>' + esc(ed.mobj.label) + '</b><span class="mono">model = ' + esc(ed.model) + '</span>' + (ed.mobj.note ? '<p>' + esc(ed.mobj.note) + '</p>' : '') + '<div class="auto" role="status"' + (ed.auto ? '' : ' hidden') + '>' + esc(ed.auto) + '</div></div>';
         else h += '<div class="pick"><b>' + esc(ed.model || '請選一個模型') + '</b><div class="auto" role="status"' + (ed.auto ? '' : ' hidden') + '>' + esc(ed.auto) + '</div></div>';
       }
-      h += '<h3 class="sec" style="margin-top:20px"><i></i>連線資料<em>KEY</em><b></b></h3><div class="gc form">';
+      h += '<h3 class="sec" style="margin-top:20px">連線資料</h3><div class="gc form">';
       if (p.epInput) h += '<label class="fld"><span>接入點 ID<em>選填</em></span><span class="inp"><input id="ed-epid" type="text" value="' + esc(ed.epid || '') + '" placeholder="ep-2026…（填了就用這個）" autocomplete="off" autocapitalize="off" spellcheck="false"></span></label>';
       if (!p.groups) {
         if (ed.vis.by === 'guess') ed.vis.on = VISION_RE.test(ed.model || '');

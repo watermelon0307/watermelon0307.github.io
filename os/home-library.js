@@ -24,8 +24,11 @@
     var A = inst.A;
     var btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'hl-btn'; btn.setAttribute('aria-label', '搜尋 App（App 資料庫）');
-    btn.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>';
+    btn.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>';
     root.appendChild(btn);
+    // 打開電話、App、資料夾或來電時，放大鏡不要浮在那些畫面上面
+    function sync() { var st = inst.state || {}; var hide = !!(st.phone || st.aon || st.fo != null || st.call); if (btn.hidden !== hide) btn.hidden = hide; }
+    setInterval(sync, 300);
 
     var pane = document.createElement('div');
     pane.className = 'hl-pane'; pane.setAttribute('role', 'dialog'); pane.setAttribute('aria-label', 'App 資料庫'); pane.hidden = true;
@@ -37,7 +40,7 @@
       return '<button type="button" class="hl-app" data-id="' + id + '" data-n="' + esc(a.n) + '"><span class="hl-ic" style="--c:' + col + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + esc(a.d || '') + '"/></svg></span><b>' + esc(a.n) + '</b></button>';
     }
     function build() {
-      var used = {}, html = '<div class="hl-top"><label class="hl-q"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input type="search" placeholder="搜尋 App" enterkeyhint="search" autocomplete="off"></label><button type="button" class="hl-close">完成</button></div><div class="hl-scroll">';
+      var used = {}, html = '<div class="hl-top"><label class="hl-q"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input type="search" placeholder="搜尋 App" enterkeyhint="search" autocomplete="off"></label><button type="button" class="hl-close">完成</button></div><div class="hl-scroll">';
       GROUPS.forEach(function (g) {
         var t = g[2].map(function (id) { used[id] = 1; return tile(id); }).join('');
         if (t) html += '<section class="hl-g" data-g="' + g[0] + '"><h4>' + g[1] + '</h4><div class="hl-grid">' + t + '</div></section>';
@@ -75,29 +78,30 @@
     var s = document.createElement('style');
     s.id = 'hl-css';
     s.textContent = [
-      '.hl-btn{position:absolute;right:18px;top:42px;z-index:30;width:34px;height:34px;border:0;border-radius:17px;display:flex;align-items:center;justify-content:center;color:#DCE6FF;cursor:pointer;',
-      ' background:linear-gradient(rgba(255,255,255,.14),rgba(255,255,255,.04));-webkit-backdrop-filter:blur(16px) saturate(1.5);backdrop-filter:blur(16px) saturate(1.5);box-shadow:inset 0 0 0 1px rgba(220,230,255,.22),0 8px 18px -8px rgba(0,0,0,.6)}',
-      '.hl-btn:active{transform:scale(.92)}',
-      '.hl-pane{position:absolute;left:0;top:0;width:100%;height:100%;z-index:60;box-sizing:border-box;padding:52px 14px 24px;display:flex;flex-direction:column;color:#EAF1FF;opacity:0;transform:translateY(24px) scale(.98);transition:opacity .28s ease,transform .36s cubic-bezier(.2,.9,.2,1);',
-      ' background:linear-gradient(180deg,rgba(14,20,46,.55),rgba(8,12,30,.78));-webkit-backdrop-filter:blur(30px) saturate(1.6);backdrop-filter:blur(30px) saturate(1.6)}',
+      // 霧／夜都走 kit.css 的變數（放大鏡按鈕的玻璃用 Home 的 --hglass）
+      '.hl-btn{position:absolute;right:18px;top:42px;z-index:30;width:36px;height:36px;border:0;border-radius:18px;display:flex;align-items:center;justify-content:center;color:var(--hw-sub,var(--wk-ink-2));cursor:pointer;',
+      ' background:var(--hglass,var(--wk-glass));-webkit-backdrop-filter:var(--wk-glass-blur);backdrop-filter:var(--wk-glass-blur);box-shadow:var(--hw-edge,var(--wk-edge)),0 6px 16px -10px rgba(30,44,62,.4)}',
+      '.hl-btn:active{transform:scale(.92)}.hl-btn[hidden]{display:none}',
+      '.hl-pane{position:absolute;left:0;top:0;width:100%;height:100%;z-index:60;box-sizing:border-box;padding:52px 20px 24px;display:flex;flex-direction:column;color:var(--wk-ink);opacity:0;transform:translateY(16px);transition:opacity .24s var(--wk-ease),transform .26s var(--wk-ease);',
+      ' background:color-mix(in srgb,var(--wk-bg1) 84%,transparent);-webkit-backdrop-filter:blur(30px) saturate(1.2);backdrop-filter:blur(30px) saturate(1.2)}',
       '.hl-pane.on{opacity:1;transform:none}',
-      '.hl-top{display:flex;align-items:center;gap:10px}',
-      '.hl-q{flex:1;display:flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-radius:20px;color:#9FB0D6;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(220,230,255,.16)}',
-      '.hl-q input{flex:1;min-width:0;border:0;outline:0;background:none;color:#fff;font:500 15px/1 -apple-system,"PingFang TC",sans-serif;-webkit-appearance:none;appearance:none}',
-      '.hl-q input::placeholder{color:#8B9BC2}.hl-q input::-webkit-search-cancel-button{display:none}',
-      '.hl-close{flex:none;border:0;background:none;color:#BFD3FF;font:700 14px/1 -apple-system,"PingFang TC",sans-serif;padding:8px 2px;cursor:pointer}',
-      '.hl-scroll{flex:1;min-height:0;overflow-y:auto;margin:12px -14px 0;padding:0 14px 20px;scrollbar-width:none}.hl-scroll::-webkit-scrollbar{display:none}',
-      '.hl-g{margin-top:12px;padding:12px 8px 6px;border-radius:24px;background:linear-gradient(rgba(255,255,255,.08),rgba(255,255,255,.02) 80px),rgba(30,42,86,.35);box-shadow:inset 0 0 0 1px rgba(200,215,255,.12),inset 0 1px 0 rgba(255,255,255,.1)}',
-      '.hl-g h4{margin:0 0 8px 8px;font-size:12.5px;font-weight:800;letter-spacing:.12em;color:#AFC0E8}',
+      '.hl-top{display:flex;align-items:center;gap:12px}',
+      '.hl-q{flex:1;display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-radius:22px;color:var(--wk-ink-3);background:var(--wk-surface);box-shadow:var(--wk-edge),var(--wk-shadow)}',
+      '.hl-q input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--wk-ink);font:400 15px/1 var(--wk-sans);-webkit-appearance:none;appearance:none}',
+      '.hl-q input::placeholder{color:var(--wk-ink-3)}.hl-q input::-webkit-search-cancel-button{display:none}',
+      '.hl-close{flex:none;border:0;background:none;color:var(--wk-acc);font:500 15px/1 var(--wk-sans);padding:8px 2px;cursor:pointer}',
+      '.hl-scroll{flex:1;min-height:0;overflow-y:auto;margin:8px -20px 0;padding:0 20px 24px;scrollbar-width:none}.hl-scroll::-webkit-scrollbar{display:none}',
+      '.hl-g{margin-top:16px;padding:14px 8px 8px;border-radius:24px;background:var(--wk-surface);box-shadow:var(--wk-edge),var(--wk-shadow)}',
+      '.hl-g h4{margin:2px 0 10px 12px;font:600 15px/1.3 var(--wk-serif);letter-spacing:.04em;color:var(--wk-ink)}',
       '.hl-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 0}',
-      '.hl-app{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 0 8px;border:0;background:none;color:#E6EDFF;cursor:pointer;border-radius:16px}',
-      '.hl-app:active{background:rgba(255,255,255,.08)}',
-      '.hl-ic{width:54px;height:54px;border-radius:17px;display:flex;align-items:center;justify-content:center;color:var(--c);',
-      ' background:linear-gradient(160deg,rgba(255,255,255,.2),rgba(255,255,255,.04) 60%),rgba(40,52,100,.55);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),inset 0 -8px 16px rgba(0,0,0,.18),0 10px 18px -10px rgba(0,0,0,.7)}',
-      '.hl-ic svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 6px var(--c))}',
-      '.hl-app b{max-width:78px;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '.hl-app{display:flex;flex-direction:column;align-items:center;gap:7px;padding:6px 0 8px;border:0;background:none;color:var(--wk-ink);cursor:pointer;border-radius:16px}',
+      '.hl-app:active{background:var(--wk-surface-2)}',
+      '.hl-ic{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;color:var(--wk-ink-2);',
+      ' background:var(--wk-surface-solid);box-shadow:inset 0 0 0 1px var(--wk-line),0 6px 14px -10px rgba(40,60,90,.35)}',
+      '.hl-ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}',
+      '.hl-app b{max-width:78px;font-size:11.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
       '.hl-app[hidden],.hl-g[hidden]{display:none}',
-      '.hl-none{display:none;margin:40px 0;text-align:center;font-size:13px;color:#8B9BC2}.hl-none.on{display:block}',
+      '.hl-none{display:none;margin:40px 0;text-align:center;font-size:13px;color:var(--wk-ink-2)}.hl-none.on{display:block}',
       '@media (prefers-reduced-motion:reduce){.hl-pane{transition:none}}'
     ].join('\n');
     document.head.appendChild(s);

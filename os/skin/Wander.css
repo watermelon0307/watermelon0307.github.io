@@ -1,62 +1,44 @@
-/* 平行漫遊（Wander）的統一介面：深夜藍玻璃（os/skin/kit.css）
-   原本白天是霧白玻璃配墨色字、入夜才換深夜藍；這裡讓外框（頂部、右側鏡頭切換、底部敘事卡＋時間軸＋分頁、彈窗、提示）
-   不分晝夜都用深夜藍玻璃。3D 城市（含日夜光線）、角色頭像與頭像色、地圖標記、照片都是內容，不改。 */
-html.wk #wd, html.wk #wd[data-phase] {
-  --ink: #EAF1FF; --ink2: #AFC0E8; --ink3: #8E9DC6;
-  --glass: rgba(14, 20, 52, .8); --glass2: rgba(169, 196, 255, .16); --solid: #0B1130;
-  --line: rgba(200, 215, 255, .13); --edge: rgba(200, 215, 255, .24);
-  --halo: 0 0 16px rgba(6, 9, 21, .85), 0 1px 3px rgba(6, 9, 21, .9);
-  --gold: #C9B2FF; --blue: #A9C4FF; --shadow: 0 -12px 44px -18px rgba(0, 0, 0, .8);
-  --chip: rgba(255, 255, 255, .08); --bubble: #141B3E; --bubble-ink: #EAF1FF;
-  color: var(--wk-ink);
+/* 平行漫遊（Wander）的統一介面：霧 Mist（規格見 os/skin/DESIGN.md）
+   這頁原本就是「白天霧白玻璃配墨色字、遊戲裡入夜換深色玻璃」的旅行手帳；這裡把白天那一套對到統一的變數（墨色、霧藍主色、細線、白玻璃），
+   遊戲時間的入夜照原本的深色；使用者把系統換成「夜」時，外框不分遊戲晝夜都用深色。
+   3D 城市（含日夜光線）、角色頭像與頭像色、地圖標記與地名、角色說的話（金色或角色色）、相機觀景窗、照片、出發前的收行李小遊戲都是內容，不改。 */
+html.wk #wd {
+  --ink: var(--wk-ink); --ink2: var(--wk-ink-2); --ink3: var(--wk-ink-3);
+  --glass: var(--wk-glass); --glass2: var(--wk-surface-solid); --solid: var(--wk-bg1);
+  --line: var(--wk-line); --blue: var(--wk-acc); --chip: var(--wk-surface-2);
+  --bubble: var(--wk-surface-solid); --bubble-ink: var(--wk-ink);
 }
-html.wk #wd .wd-glass { background: linear-gradient(rgba(255, 255, 255, .09), rgba(255, 255, 255, .02)), var(--glass); box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 14px 30px -16px rgba(0, 0, 0, .7); }
-
-/* 頂部：圓鈕 36px 玻璃；城市名改黑體粗字 */
-html.wk #wd .wd-rb {
-  width: 36px; height: 36px; color: var(--wk-ink); text-shadow: none;
-  background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04)), rgba(14, 20, 52, .5);
-  box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 8px 18px -10px rgba(0, 0, 0, .6);
-  -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur);
+/* 遊戲時間入夜：照 wander.css 原本的深色玻璃（選擇器多一層，蓋過上面那組） */
+html.wk #wd[data-phase=night], html.wk #wd[data-phase=dusk].late {
+  --ink: #E8EDF6; --ink2: #9AAAC3; --ink3: #6E7E99; --glass: rgba(12, 18, 32, .70); --glass2: rgba(19, 27, 43, .58); --solid: #0F1626;
+  --line: rgba(174, 200, 245, .15); --edge: rgba(174, 200, 245, .26); --halo: 0 0 16px rgba(6, 10, 22, .85), 0 1px 3px rgba(6, 10, 22, .9);
+  --blue: #AEC8F5; --chip: rgba(174, 200, 245, .09); --bubble: #131B2B; --bubble-ink: #E8EDF6;
 }
-html.wk #wd #wd-cityname b { font: 800 24px/1.15 var(--wk-sans); letter-spacing: .06em; margin-right: 0; }
-html.wk #wd #wd-cityname span { font-family: var(--wk-sans); font-weight: 600; letter-spacing: .3em; margin-right: -.3em; }
-html.wk #wd #wd-replay button { color: var(--wk-acc-ink); background: var(--wk-acc-grad); }
+/* 系統「夜」：外框用深色變數，時鐘與城市名的光暈改成深色 */
+html.wk.wk-night #wd { --edge: rgba(200, 216, 236, .14); --halo: 0 0 16px rgba(6, 10, 22, .85), 0 1px 3px rgba(6, 10, 22, .9); }
 
-/* 右側鏡頭切換：選中淡藍玻璃 */
-html.wk #wd #wd-cams button.on { color: var(--wk-ink); background: rgba(169, 196, 255, .16); box-shadow: inset 0 0 0 1px rgba(169, 196, 255, .22); }
+/* 頂部：38px 白玻璃圓鈕 */
+html.wk #wd .wd-rb { width: 38px; height: 38px; }
 
-/* 底部敘事卡（抽屜）：深夜藍＋細亮邊 */
-html.wk #wd #wd-sheet { background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, 0) 90px), rgba(14, 20, 52, .92); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 0 1px var(--wk-line), 0 -18px 40px -20px rgba(0, 0, 0, .8); }
-html.wk #wd .wd-who b { font: 800 17px/1.25 var(--wk-sans); letter-spacing: .02em; }
-html.wk #wd #wd-speed { border-radius: 17px; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); }
-html.wk #wd #wd-speed button { border-radius: 14px; }
-html.wk #wd :is(#wd-speed button.on, .wd-seg button.on) { color: var(--wk-acc-ink); background: var(--wk-acc-grad); }
-html.wk #wd #wd-play { border-radius: 17px; background: rgba(255, 255, 255, .08); box-shadow: var(--wk-edge); }
-html.wk #wd #wd-knob { background: #fff; box-shadow: 0 0 0 3px rgba(169, 196, 255, .35), 0 3px 8px rgba(0, 0, 0, .45); }
-html.wk #wd #wd-knob.rp { background: var(--wk-acc-2); }
-/* 分頁：一排玻璃格，選中淡藍玻璃 */
-html.wk #wd #wd-tabs { gap: 4px; margin: 10px -4px 0; padding: 4px; border-top: 0; border-radius: 22px; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--wk-line); }
-html.wk #wd #wd-tabs button { height: 36px; border-radius: 18px; color: var(--wk-ink-3); letter-spacing: .08em; }
-html.wk #wd #wd-tabs button.on { color: var(--wk-ink); font-weight: 700; background: rgba(169, 196, 255, .16); box-shadow: inset 0 0 0 1px rgba(169, 196, 255, .22); }
-html.wk #wd #wd-tabs button.on::after { display: none; }
+/* 右側鏡頭切換：選中＝白色小膠囊 */
+html.wk #wd #wd-cams button.on { box-shadow: 0 1px 3px rgba(40, 54, 72, .14); }
 
-/* 按鈕、選項 */
-html.wk #wd .wd-btn { border-radius: 22px; color: var(--wk-ink); background: rgba(255, 255, 255, .08); box-shadow: var(--wk-edge); }
-html.wk #wd .wd-btn.pri { color: var(--wk-acc-ink); font-weight: 700; background: var(--wk-acc-grad); box-shadow: 0 10px 24px -12px rgba(150, 170, 255, .8); }
+/* 底部敘事卡：速度＝淡灰藍槽上的白色小膠囊；分頁選中＝主色字，不加色塊 */
+html.wk #wd #wd-speed button.on { color: var(--ink); background: var(--glass2); box-shadow: 0 1px 3px rgba(40, 54, 72, .14); }
+html.wk #wd #wd-tabs button.on { color: var(--blue); font-weight: 600; }
+html.wk #wd #wd-tabs button.on::after { content: none; }
+html.wk #wd #wd-knob.rp, html.wk #wd .wd-opt.on .sw { background: var(--blue); }
 
-/* 彈窗、拍照面板、提示、載入畫面 */
-html.wk #wd #wd-pop { background: rgba(3, 5, 16, .55); }
-html.wk #wd #wd-cam .pan { background: #0E1434; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 0 1px var(--wk-line); }
-html.wk #wd #wd-cam .fl button { color: var(--wk-ink-2); background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); border-radius: 16px; }
-html.wk #wd #wd-cam .fl button.on { color: var(--wk-acc-ink); background: var(--wk-acc-grad); box-shadow: none; }
-html.wk #wd #wd-toast { color: var(--wk-ink); background: rgba(20, 28, 66, .94); box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 12px 26px -14px rgba(0, 0, 0, .7); }
+/* 按鈕與選項：主要＝墨色實心；人物篩選、挑選＝主色淡底 */
+html.wk #wd .wd-btn { border-radius: 16px; letter-spacing: .02em; }
+html.wk #wd .wd-btn.pri { color: var(--wk-btn-ink); background: var(--wk-btn); }
+html.wk #wd :is(.wd-seg button.on, .wd-pick button.on) { color: var(--blue); background: var(--wk-acc-soft); }
+
+/* 彈窗、提示、載入畫面 */
+html.wk #wd #wd-pop { background: var(--wk-scrim); }
+html.wk #wd .wd-popc { background: var(--wk-surface-solid); border-radius: var(--wk-r) var(--wk-r) 0 0; }
+html.wk #wd #wd-pop.mid .wd-popc { border-radius: var(--wk-r); }
+html.wk #wd #wd-toast { color: var(--wk-ink); background: var(--wk-glass); box-shadow: var(--wk-edge), var(--wk-float-shadow); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); }
 html.wk #wd #wd-load { background: var(--wk-bg); color: var(--wk-ink-2); }
-html.wk #wd #wd-load b { color: var(--wk-ink); }
+html.wk #wd #wd-load b { font: 600 26px/1.3 var(--serif); letter-spacing: .24em; margin-right: -.24em; color: var(--wk-ink); }
 html.wk #wd #wd-load i { color: var(--wk-ink-3); }
-html.wk #wd .wd-popc { background: #0E1434; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 0 1px var(--wk-line), var(--shadow); }
-html.wk #wd .wd-popc h2 { font: 800 19px/1.3 var(--wk-sans); letter-spacing: .02em; }
-html.wk #wd .wd-popc h2 small { font-family: var(--wk-sans); font-weight: 600; letter-spacing: .3em; }
-html.wk #wd .wd-pick button { color: var(--wk-ink-2); background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); }
-html.wk #wd .wd-pick button.on { color: var(--wk-acc-ink); background: var(--wk-acc-grad); box-shadow: none; }
-html.wk #wd .wd-opt.on .sw { background: var(--wk-acc-grad); }

@@ -66,7 +66,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
       <div id="athero" class="ns" sc-camel-on-scroll="{{onHero}}" style="display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 16px -18px 0; padding: 0 0 0 18px">
         <sc-for list="{{heroes}}" as="h" hint-placeholder-count="3">
           <button sc-camel-on-click="{{h.open}}" style="flex: none; width: 354px; min-height: 148px; scroll-snap-align: center; text-align: left; padding: 18px 20px; box-sizing: border-box; border-radius: {{T.r}}; background: {{T.hero}}; color: {{T.heroInk}}; backdrop-filter: {{T.blur}}; -webkit-backdrop-filter: {{T.blur}}; box-shadow: {{T.heroSh}}; display: flex; flex-direction: column">
-            <span style="font-family: {{T.head}}; font-size: 12px; letter-spacing: .08em; color: {{T.heroMuted}}">{{h.k}}</span>
+            <span style="font-size: 12px; color: {{T.heroMuted}}">{{h.k}}</span>
             <span style="font-size: 21px; line-height: 29px; font-weight: 900; margin-top: 6px">{{h.t}}</span>
             <span style="font-size: 14px; font-weight: 700; margin-top: 6px">{{h.s}}</span>
             <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: {{T.heroMuted}}; margin-top: 4px"><span class="live" style="width: 7px; height: 7px; border-radius: 4px; background: {{T.accent}}"></span>{{h.m}}</span>
@@ -172,7 +172,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
         </div>
         <button sc-camel-on-click="{{joinEvent}}" style="text-align: left; padding: 16px 18px; border-radius: {{T.r}}; background: {{T.hero}}; color: {{T.heroInk}}; box-shadow: {{T.heroSh}}; display: flex; align-items: center; gap: 14px">
           <span style="flex: 1; display: flex; flex-direction: column; gap: 3px">
-            <span style="font-family: {{T.head}}; font-size: 11.5px; letter-spacing: .08em; color: {{T.heroMuted}}">FORUM EVENT</span>
+            <span style="font-size: 12px; color: {{T.heroMuted}}">論壇活動</span>
             <span style="font-size: 18px; line-height: 25px; font-weight: 900">主題徵文：冬日的光</span>
             <span style="font-size: 13px; color: {{T.heroMuted}}">寫下你在新霓市看過最溫暖的一盞燈</span>
           </span>
@@ -625,9 +625,9 @@ class Component extends DCLogic {
   ];
   QC = [['hot', '熱門', 'flame'], ['anon', '樹洞', 'bubble'], ['acg', '遊戲', 'game'], ['myth', '都市', 'city'], ['daily', '日常', 'cup']];
   HEROES = [
-    { k: 'NEON CITY COMMUNITY / 01', t: '城市不眠，話題不止。', s: '今日話題 · 瀾核科技新品發布會', m: '1,286 人正在討論 · 模擬數據', post: 7 },
-    { k: 'CITY EVENT / 02', t: '冬日音樂祭，倒數 12 天。', s: '星港娛樂區 · 第一碼頭', m: '892 人想去 · 模擬數據', post: 3 },
-    { k: 'ARG / 03', t: '47 樓的燈，還亮著。', s: '都市怪談 · 有人找到第一條線索', m: '964 人在追 · 模擬數據', post: 1 }
+    { k: '城市話題', t: '城市不眠，話題不止。', s: '今日話題 · 瀾核科技新品發布會', m: '1,286 人正在討論 · 模擬數據', post: 7 },
+    { k: '城市活動', t: '冬日音樂祭，倒數 12 天。', s: '星港娛樂區 · 第一碼頭', m: '892 人想去 · 模擬數據', post: 3 },
+    { k: '都市解謎', t: '47 樓的燈，還亮著。', s: '都市怪談 · 有人找到第一條線索', m: '964 人在追 · 模擬數據', post: 1 }
   ];
   TREND = [
     { t: '瀾核科技新品發布會', h: '1,286', tag: '爆', post: 7 },

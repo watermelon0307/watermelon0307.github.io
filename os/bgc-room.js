@@ -129,7 +129,7 @@
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '開一桌：' + entry.manifest.name);
     el.innerHTML = '<div class="bg-felt" aria-hidden="true"></div>' +
       '<header class="bg-top"><button type="button" class="bg-ic" data-w="back" aria-label="返回：上一步">' + icon('back') + '</button>' +
-      '<div class="bg-top-title"><b>開一桌</b><small>' + esc(entry.manifest.nameEn || entry.manifest.name) + '</small></div><div class="bg-top-act"><button type="button" class="bg-ic" data-w="close" aria-label="關閉開房（保留草稿）">' + icon('close') + '</button></div></header>' +
+      '<div class="bg-top-title"><b>開一桌</b><small>' + esc(entry.manifest.name) + '</small></div><div class="bg-top-act"><button type="button" class="bg-ic" data-w="close" aria-label="關閉開房（保留草稿）">' + icon('close') + '</button></div></header>' +
       '<ol class="bgc-steps" aria-label="開房步驟"></ol><div class="bgc-wiz-body"></div><footer class="bgc-wiz-foot"></footer>';
     R.appendChild(el);
     wiz = { el: el, d: d, entry: entry, cast: [], step: d.step | 0 };

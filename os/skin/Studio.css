@@ -1,26 +1,18 @@
-/* 介面工作室（Studio）的統一介面：深夜藍玻璃（os/skin/kit.css）
-   這頁原本就是深夜藍玻璃，只把頁底、頂部圓鈕、主要按鈕、標題字、拉桿、抽屜對齊共用的那一套。
-   預覽手機（.pvf／.scr 裡面是使用者正在設計的聊天室、主畫面、播放器）一律不碰：
-   每條規則都用 :not(.scr *) 排除預覽裡的元素。頁面是 React 用 inline style 畫的，要蓋 inline 的地方才用 !important。 */
+/* 介面工作室（Studio）的統一介面：霧 Mist（規格見 os/skin/DESIGN.md）
+   頁面自己的 .gls／.gc／.gbtn／.pbtn／.gt／.lbl 已經在 Studio.dc.html 改成 kit 變數（白玻璃、墨色主按鈕、宋體標題），
+   背景的三顆漂浮光暈拿掉了；「WARMTH // STUDIO」小標、區段標題前的發光點與漸層線也拿掉了。
+   預覽手機（.pvf／.scr 裡面是使用者正在設計的聊天室、主畫面、播放器）是內容，一律不碰：每條規則都用 :not(.scr *) 排除。 */
 html.wk #sdroot { background: var(--wk-bg) !important; font-family: var(--wk-sans) !important; }
-html.wk #sdroot .sdorbs { opacity: .5; }
-/* 頂部：36px 玻璃圓鈕、標題 */
-html.wk #sdroot > div > :is(a.gls.tap[href^="Home"], button.gls[aria-label="復原"]) {
-  width: 36px !important; height: 36px !important; border-radius: 18px !important;
-  background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04));
-  box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 8px 18px -10px rgba(0, 0, 0, .6);
-}
-html.wk #sdroot .kick:not(.scr *) { font-weight: 600; letter-spacing: .3em; color: var(--wk-ink-3); }
-html.wk #sdroot .gt:not(.scr *) { background: none; color: var(--wk-ink); -webkit-background-clip: border-box; background-clip: border-box; font-weight: 800; letter-spacing: .02em; }
-/* 主要按鈕：冰藍→薰紫 */
-html.wk #sdroot .pbtn:not(.scr *) { background: var(--wk-acc-grad); color: var(--wk-acc-ink); box-shadow: 0 10px 24px -12px rgba(150, 170, 255, .8); }
-html.wk #sdroot .gbtn:not(.scr *) { background: rgba(255, 255, 255, .08); box-shadow: var(--wk-edge); color: var(--wk-ink); }
-/* 卡片 */
-html.wk #sdroot .gc:not(.scr *):not(.pvf *) { background: var(--wk-card); box-shadow: var(--wk-edge); }
-html.wk #sdroot .lbl:not(.scr *) { color: var(--wk-ink-2); }
+/* 頂部：38px 白玻璃圓鈕 */
+html.wk #sdroot > div > :is(a.gls.tap[href^="Home"], button.gls[aria-label="復原"]) { width: 38px !important; height: 38px !important; border-radius: 19px !important; color: var(--wk-ink-2); }
+html.wk #sdroot > div > button.pbtn { height: 38px !important; border-radius: 19px !important; font-weight: 600 !important; }
+/* 卡片、主要按鈕 */
+html.wk #sdroot .pbtn:not(.scr *):not([style*="height: 38px"]):not([style*="height: 40px"]) { border-radius: 16px !important; }
+html.wk #sdroot .gc:not(.scr *):not(.pvf *)[style*="border-radius: 20px"] { border-radius: var(--wk-r-sm) !important; }
 /* 拉桿 */
-html.wk #sdroot .rng:not(.scr *) { --trk: var(--wk-acc-grad); }
-html.wk #sdroot .rng:not(.scr *)::-webkit-slider-thumb { box-shadow: 0 2px 8px rgba(0, 0, 0, .45), 0 0 0 4px rgba(169, 196, 255, .25); }
-/* 抽屜、遮罩 */
-html.wk #sdroot > div[role="dialog"].gls { background: #0E1434 !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 0 1px var(--wk-line), 0 -18px 40px rgba(0, 0, 0, .5); }
-html.wk #sdroot > button[aria-label="關閉"] { background: rgba(3, 5, 16, .55) !important; }
+html.wk #sdroot .rng:not(.scr *)::-webkit-slider-thumb { background: var(--wk-surface-solid); box-shadow: 0 1px 4px rgba(40, 54, 72, .3), 0 0 0 1px var(--wk-line-2); }
+/* 下方編輯面板：一張大白玻璃；抽屜與遮罩 */
+html.wk #sdroot > div.gls[style*="top: 498px"] { box-shadow: var(--wk-edge), var(--wk-float-shadow); }
+html.wk #sdroot > div[role="dialog"].gls { background: var(--wk-surface-solid) !important; box-shadow: var(--wk-edge), var(--wk-float-shadow); }
+html.wk #sdroot > button[aria-label="關閉"] { background: var(--wk-scrim) !important; }
+html.wk #sdroot .pvf { box-shadow: 0 22px 40px -22px rgba(40, 54, 72, .55), 0 0 0 1px var(--wk-line-2), 0 0 0 5px var(--wk-surface-solid), 0 0 0 6px var(--wk-line); }

@@ -215,7 +215,7 @@
       video: 'M3.5 7h11v10h-11zM14.5 10.5l6-3.5v10l-6-3.5', mail: 'M3.5 5.5h17v13h-17zM3.5 6.5l8.5 6.5 8.5-6.5', clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.5 2',
       plus: 'M12 5v14M5 12h14', star: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z', brush: 'M4 20c3 0 4-1.5 4-3.5a2.5 2.5 0 0 0-2.5-2.5C3.5 14 4 17 4 20zM8.5 13.5L19 3l2 2-10.5 10.5'
     };
-    function on() { return get().on; }
+    function on() { return get().on && !(window.WCS && window.WCS.get() !== 'warmth'); }   // 選了別的聊天排版（chat-styles.js）時，Liquid 先讓開
     function key() { var c = get(); return [c.on, c.wall, c.photo, c.tone, c.duo, c.k, c.flow].join('|'); }
 
     // ---------- 桌布與玻璃 ----------

@@ -1,4 +1,4 @@
-/* 遊戲搭子 GAME BUDDY
+/* 遊戲搭子
  * 你玩遊戲，角色坐在旁邊陪你：看得到畫面（分享螢幕／遊戲視窗，或用手機鏡頭對著螢幕）、
  * 會自己開口（吐槽、喊聲、安慰、提醒）、你可以一直開著麥克風跟 TA 聊（連麥）、卡關時給提示、
  * 高光與翻車的時刻存成拍立得，留在這台裝置的「遊戲回憶」。
@@ -176,7 +176,7 @@
   function setup() {
     S.view = 'setup';
     root.classList.remove('room');
-    kickEl.textContent = 'GAME BUDDY'; titleEl.textContent = '遊戲搭子';
+    kickEl.textContent = ''; titleEl.textContent = '遊戲搭子';
     var c = S.ch, nm = c ? c.name : 'TA', g = games();
     var why = CFG.src === 'screen' ? '按下開始後，瀏覽器會問你要分享哪個畫面：選<b>遊戲視窗</b>或<b>整個螢幕</b>。' + esc(nm) + ' 只在開口前看一眼小圖，看完就刪。'
       : CFG.src === 'cam' ? '把手機鏡頭對著電視或螢幕。' + esc(nm) + ' 只在開口前看一眼，看完就刪。' + (CAN_SCREEN ? '' : '<br>手機和平板的瀏覽器不能分享螢幕，所以用鏡頭。')
@@ -1033,7 +1033,7 @@
   var memFilter = 'all';
   function renderMem() {
     S.view = 'mem'; root.classList.remove('room');
-    kickEl.textContent = 'PLAY ARCHIVE'; titleEl.textContent = '遊戲回憶';
+    kickEl.textContent = ''; titleEl.textContent = '遊戲回憶';
     freeBlobs();
     Promise.all([DB.all('sessions'), DB.all('moments')]).then(function (r) {
       var ss = (r[0] || []).filter(function (s) { return s.secs >= 20 || (r[1] || []).some(function (m) { return m.sid === s.id; }); }).sort(function (a, b) { return b.start - a.start; });

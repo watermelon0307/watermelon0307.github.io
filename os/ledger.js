@@ -109,13 +109,13 @@
     if (t === 'porcelain') {
       return '<header class="pg-head ph-porc">' + back + '<div class="ph-tag' + (String(o.en).length + String(o.zh).length * 2 > 24 ? ' long' : '') + '"><svg class="ph-tagbg" viewBox="0 0 220 46" preserveAspectRatio="none" aria-hidden="true"><path class="mt-ribbon-v" d="M0 6H206L220 23L206 40H0L10 23Z"/><path class="tx-silk" d="M0 6H206L220 23L206 40H0L10 23Z"/><path class="ln3" d="M6 10H204M6 36H204" style="stroke:rgba(255,255,255,.7)"/></svg><em>' + esc(titleCase(o.en)) + '</em><h1>' + esc(o.zh) + '</h1></div><div class="pg-tools">' + tools + '</div></header>';
     }
-    return '<header class="pg-head ph-frag">' + back + '<div class="ph-idx"><span class="ph-no">' + esc(o.no) + ' <i>/</i> ' + esc(o.en) + '</span><h1>' + esc(o.zh) + '</h1></div><div class="pg-tools">' + tools + '</div><span class="ph-vert" aria-hidden="true">' + (function () { var q = D.ymParts(app.ym); return q.y + ' · ' + D.pad(q.m) + ' · N° ' + esc(o.no); })() + '</span></header>';
+    return '<header class="pg-head ph-frag">' + back + '<div class="ph-idx"><h1>' + esc(o.zh) + '</h1></div><div class="pg-tools">' + tools + '</div></header>';
   };
   function titleCase(s) { return String(s).toLowerCase().replace(/(^|\s)\S/g, function (c) { return c.toUpperCase(); }); }
   /** 月份切換列 */
   app.monthBar = function (cls) {
     var p = D.ymParts(app.ym), now = D.ymOf(Date.now());
-    return '<div class="lg-month ' + (cls || '') + '"><button data-a="month" data-v="-1" aria-label="上個月">' + IC.prev + '</button><div class="mo-lab" data-a="month-now" role="button" tabindex="0" aria-label="' + p.y + ' 年 ' + p.m + ' 月，點一下回到這個月"><b>' + A.MONTH_ZH[p.m - 1] + '</b><span>' + A.MONTH_EN[p.m - 1] + ' ' + p.y + '</span></div><button data-a="month" data-v="1" aria-label="下個月"' + (app.ym >= now ? ' disabled' : '') + '>' + IC.next + '</button></div>';
+    return '<div class="lg-month ' + (cls || '') + '"><button data-a="month" data-v="-1" aria-label="上個月">' + IC.prev + '</button><div class="mo-lab" data-a="month-now" role="button" tabindex="0" aria-label="' + p.y + ' 年 ' + p.m + ' 月，點一下回到這個月"><b>' + A.MONTH_ZH[p.m - 1] + '</b><span>' + (theme() === 'fragments' ? p.y + ' 年' : A.MONTH_EN[p.m - 1] + ' ' + p.y) + '</span></div><button data-a="month" data-v="1" aria-label="下個月"' + (app.ym >= now ? ' disabled' : '') + '>' + IC.next + '</button></div>';
   };
   /** 示範資料的標示（有示範資料時每一頁都看得到） */
   app.demoTag = function () { return D.hasDemo() ? '<button class="lg-demo" data-a="settings" data-v="data" aria-label="目前顯示的是示範資料，點一下去清除">示範資料<i>SAMPLE</i></button>' : ''; };
@@ -214,7 +214,7 @@
     try { if (st.prev && st.prev.focus && document.contains(st.prev)) st.prev.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }
   }
   app.closeSheet = closeSheet; app.sheetOpen = sheetOpen;
-  app.sheetHead = function (title, en) { return '<div class="sh-head"><div class="sh-ttl"><span>' + esc(en || '') + '</span><h2>' + esc(title) + '</h2></div><button class="sh-x" data-a="sheet-close" aria-label="關閉">' + IC.close + '</button></div>'; };
+  app.sheetHead = function (title, en) { return '<div class="sh-head"><div class="sh-ttl">' + (theme() === 'fragments' || !en ? '' : '<span>' + esc(en) + '</span>') + '<h2>' + esc(title) + '</h2></div><button class="sh-x" data-a="sheet-close" aria-label="關閉">' + IC.close + '</button></div>'; };
   var toastT = 0, toastFn = null;
   app.toast = function (msg, o) {
     o = o || {}; toastFn = o.onAction || null;

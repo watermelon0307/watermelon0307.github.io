@@ -212,25 +212,24 @@
     return DREAM_PAL[th] ? th : 'abyss';
   }
   var rgba = function (c, a) { return 'rgba(' + c + ',' + a + ')'; };
+  // 系統配色（localStorage warmth.ui.tone）是不是「夜」；auto＝跟著裝置的深色模式（和外殼、bridge.js 同一個判斷）
+  function nightTone() {
+    var k = ''; try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; }
+    if (k === 'auto') { try { return matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) { return false; } }
+    return k === 'night';
+  }
 
   // ---------- 各風格的繪製 ----------
   /** 每個函式回傳 { defs, body }；P = 參數；H = [色相, 飽和, 亮度] */
   var DRAW = {
-    // 開場主題：和開場動畫桌面上的圖示同一個做法——深色玻璃底座、左上角的柔光、內側亮邊、外圈微光，主體是細線
+    // 開場主題：圓角方形的玻璃底座＋細線圖示，不帶主題色、不發光（主題的顏色留給桌布本身）
+    // 跟著系統配色：霧＝磨砂白玻璃、白色細邊、灰藍墨線；夜＝深色玻璃、霧白細線
     dream: function (app, P, H, shape) {
-      var C = DREAM_PAL[dreamTheme()], sd = shape || shapeD('squircle', 12);
-      var defs = '<linearGradient id="b" x1=".3" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="' + rgba(C.sapphire, 0.5) + '"/><stop offset=".55" stop-color="' + rgba(C.azdeep, 0.8) + '"/><stop offset="1" stop-color="' + rgba(C.abyss, 0.92) + '"/></linearGradient>' +
-        '<radialGradient id="hl" cx=".3" cy="0" r=".9"><stop offset="0" stop-color="' + rgba(C.silver, 0.24) + '"/><stop offset=".55" stop-color="' + rgba(C.silver, 0) + '"/></radialGradient>' +
-        '<filter id="gw" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7"/></filter>' +
-        '<filter id="ds" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="' + rgba(C.night, 1) + '" flood-opacity="' + (0.45 + 0.4 * P.shadow) + '"/></filter>' +
-        '<filter id="lg" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6"/></filter>' +
-        '<clipPath id="tp"><rect x="0" y="0" width="128" height="40"/></clipPath>';
-      var body = '<path d="' + sd + '" fill="' + rgba(C.azure, 0.5) + '" filter="url(#gw)" opacity="' + (0.35 + 0.35 * P.gloss) + '"/>' +
-        '<path d="' + sd + '" fill="url(#b)" filter="url(#ds)"/><path d="' + sd + '" fill="url(#hl)"/>' +
-        '<path d="' + sd + '" fill="none" stroke="' + rgba(C.azglow, 0.24) + '" stroke-width="1.6"/>' +
-        '<path d="' + sd + '" fill="none" stroke="' + rgba(C.crystal, 0.42) + '" stroke-width="1.6" clip-path="url(#tp)" transform="translate(0 1.2)"/>' +
-        glyph(app, P.scale * 0.9, 'fill="none" stroke="' + rgba(C.azure, 0.7) + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" filter="url(#lg)" opacity=".55"') +
-        glyph(app, P.scale * 0.9, 'fill="none" stroke="' + rgba(C.crystal, 1) + '" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round"');
+      var sd = shape || shapeD('squircle', 12), night = nightTone();
+      var defs = '<filter id="ds" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="' + (night ? 4 : 5) + '" stdDeviation="' + (night ? 5 : 7) + '" flood-color="' + (night ? '#000' : '#3C546E') + '" flood-opacity="' + (night ? 0.2 + 0.25 * P.shadow : 0.08 + 0.14 * P.shadow).toFixed(3) + '"/></filter>';
+      var body = '<path d="' + sd + '" fill="' + (night ? 'rgba(22,29,41,.66)' : 'rgba(255,255,255,.8)') + '" filter="url(#ds)"/>' +
+        '<path d="' + sd + '" fill="none" stroke="' + (night ? 'rgba(200,216,236,.14)' : 'rgba(255,255,255,.95)') + '" stroke-width="' + (night ? 1.4 : 2) + '"/>' +
+        glyph(app, P.scale * 0.84, 'fill="none" stroke="' + (night ? '#E6EBF2' : '#4F6680') + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"');
       return { defs: defs, body: body };
     },
     clay: function (app, P, H, shape) {
@@ -697,7 +696,8 @@
   function onChange(fn) { listeners.push(fn); }
   function emit() { listeners.forEach(function (fn) { try { fn(); } catch (e) { console.warn(e); } }); }
   if (bc) bc.onmessage = function (ev) { if (ev.data && ev.data.t === 'img') images.reset(); emit(); };
-  window.addEventListener('storage', function (e) { if (e.key === 'warmth.icons' || (e.key === 'warmth.intro.settings' && readCfg().style === 'dream')) emit(); });
+  window.addEventListener('storage', function (e) { if (e.key === 'warmth.icons' || ((e.key === 'warmth.intro.settings' || e.key === 'warmth.ui.tone') && readCfg().style === 'dream')) emit(); });
+  try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { var k = ''; try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; } if (k === 'auto' && readCfg().style === 'dream') emit(); }); } catch (e) { /* 舊瀏覽器 */ }
 
   window.WarmthIcons = {
     APPS: APPS, NAME2ID: NAME2ID, STYLES: STYLES, SHAPES: SHAPES, DECOS: DECOS, FRAMES: FRAMES, BORDERS: BORDERS, DEFAULTS: DEF,

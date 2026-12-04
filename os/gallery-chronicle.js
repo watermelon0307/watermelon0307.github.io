@@ -23,13 +23,13 @@
   // ---------- 時間軸頁 ----------
   function openChron() {
     var sp = span(), now = Date.now();
-    var h = '<div class="ig-k">CHRONICLE · 時間軸</div><div class="ig-h">' + esc(S.hideName ? '這位角色' : S.ch.name) + ' 的心象紀錄</div>' +
+    var h = '<div class="ig-k">時間軸</div><div class="ig-h">' + esc(S.hideName ? '這位角色' : S.ch.name) + ' 的心象紀錄</div>' +
       '<div class="ig-row" style="margin-top:12px">' + [[1, '24 小時'], [7, '7 天'], [30, '30 天'], [90, '90 天'], ['custom', '自訂']].map(function (r) { return '<button class="ig-chip' + (C.range === r[0] ? ' on' : '') + '" data-g="cr2" data-v="' + r[0] + '" aria-pressed="' + (C.range === r[0]) + '">' + r[1] + '</button>'; }).join('') + '</div>' +
       (C.range === 'custom' ? '<div class="igk-dates"><label>起<input type="date" id="igk-from" value="' + dstr(sp.from) + '" max="' + dstr(now) + '"></label><label>迄<input type="date" id="igk-to" value="' + dstr(sp.to) + '" max="' + dstr(now) + '"></label><button class="ig-btn" data-g="cr-apply">套用</button></div>' : '') +
       '<div class="igs-btns" style="grid-template-columns:1fr 1fr"><button class="ig-btn pri" data-g="dk-open">回放這段期間</button><button class="ig-btn" data-g="cmp-open">比較兩個時刻</button></div>' +
       '<div class="ig-row" style="margin-top:12px">' + DEFS.map(function (d, i) { return i >= 21 || [0, 9, 13, 17].indexOf(i) >= 0 ? '<button class="ig-chip' + (C.key === i ? ' on' : '') + '" data-g="ck2" data-v="' + i + '">' + esc(d.zh) + '</button>' : ''; }).join('') + '<button class="ig-chip" data-g="ckmore">更多…</button></div>' +
       '<div class="ig-box"><h4 id="igchk">' + DEFS[C.key].en + ' · ' + esc(DEFS[C.key].zh) + '</h4><svg class="ig-chart" id="igcr" viewBox="0 0 340 120" preserveAspectRatio="none" style="height:150px"></svg><p class="ig-note" id="igcrn" style="margin-top:6px"></p></div>' +
-      '<div class="ig-box"><h4>CALENDAR · 心象日曆（最近五週）</h4><div class="ig-cal igk-cal" id="igcal"></div><p class="ig-note" style="margin-top:8px">每一格是那天第一次進館時拍的縮圖；沒有縮圖的日子用最突出的狀態顏色。點一天看當日卡片。</p></div>' +
+      '<div class="ig-box"><h4>心象日曆（最近五週）</h4><div class="ig-cal igk-cal" id="igcal"></div><p class="ig-note" style="margin-top:8px">每一格是那天第一次進館時拍的縮圖；沒有縮圖的日子用最突出的狀態顏色。點一天看當日卡片。</p></div>' +
       '<p class="ig-note">只用真的存下來的快照。拖動時間軸時，每個位置都會標示是「實際紀錄」還是「視覺插值」；兩筆紀錄之間太久沒有資料的地方標成「資料缺口」，那段畫面只是視覺上的連接，不代表當時真的發生過。</p>';
     IGX.openSheet(h, '時間軸', true);
     var from0 = Math.min(sp.from, dayStart(now) - 34 * 864e5);
@@ -75,10 +75,10 @@
     var why = {}; a.snaps.forEach(function (s) { if (s.why) why[s.why] = (why[s.why] || 0) + 1; });
     Promise.all([IGX.archive.daily(S.cid), IGX.archive.list()]).then(function (r) {
       var th = r[0].filter(function (x) { return x.day === k; })[0], favs = r[1].filter(function (x) { return x.cid === S.cid && dayKey(x.createdAt) === k; }), evs = WS.events(S.cid, ds, de);
-      var h = '<div class="ig-k">DAY · 當日卡片</div><div class="ig-h">' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日</div>' +
+      var h = '<div class="ig-k">當日卡片</div><div class="ig-h">' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日</div>' +
         '<div class="igk-day">' + (th ? '<img src="' + th.img + '" alt="這天第一次進館時的作品縮圖">' : '<div class="igk-nothumb">這天沒有拍縮圖</div>') + '<div><div class="igs-k">主要狀態（當日平均）</div>' + top.map(function (i) { return '<p><i style="background:' + DEFS[i].c + '"></i><b>' + esc(DEFS[i].zh) + '</b> ' + (a.v[i] / 100).toFixed(2) + '・' + WS.band(a.v[i]) + '</p>'; }).join('') + '<p class="ig-note" style="margin:6px 0 0">這天有 ' + a.n + ' 筆快照</p></div></div>' +
-        '<div class="ig-box"><h4>EVENTS · 事件摘要</h4><ul>' + (evs.length ? evs.map(function (e) { return '<li><span>' + esc(e.text) + '</span><span style="font-family:var(--mono);font-size:11px">' + pad(new Date(e.at).getHours()) + ':' + pad(new Date(e.at).getMinutes()) + '</span></li>'; }).join('') : Object.keys(why).length ? Object.keys(why).map(function (w) { return '<li><span>' + esc(w) + '</span><span>' + why[w] + ' 次</span></li>'; }).join('') : '<li>暫無摘要</li>') + '</ul></div>' +
-        '<div class="ig-box"><h4>COLLECTED · 當天收藏的作品</h4><ul>' + (favs.length ? favs.map(function (x) { return '<li><span>' + esc(IGX.archive.noStr(x.no) + ' ' + (x.locked ? '（私密）' : x.artworkName)) + '</span></li>'; }).join('') : '<li>這天沒有收藏</li>') + '</ul></div>' +
+        '<div class="ig-box"><h4>事件摘要</h4><ul>' + (evs.length ? evs.map(function (e) { return '<li><span>' + esc(e.text) + '</span><span style="font-family:var(--mono);font-size:11px">' + pad(new Date(e.at).getHours()) + ':' + pad(new Date(e.at).getMinutes()) + '</span></li>'; }).join('') : Object.keys(why).length ? Object.keys(why).map(function (w) { return '<li><span>' + esc(w) + '</span><span>' + why[w] + ' 次</span></li>'; }).join('') : '<li>暫無摘要</li>') + '</ul></div>' +
+        '<div class="ig-box"><h4>當天收藏的作品</h4><ul>' + (favs.length ? favs.map(function (x) { return '<li><span>' + esc(IGX.archive.noStr(x.no) + ' ' + (x.locked ? '（私密）' : x.artworkName)) + '</span></li>'; }).join('') : '<li>這天沒有收藏</li>') + '</ul></div>' +
         '<div class="igs-btns"><button class="ig-btn pri" data-g="cr-show" data-v="' + k + '">用當天的平均值展出</button><button class="ig-btn" data-g="cr-dayplay" data-v="' + k + '">回放這一天</button><button class="ig-btn" data-g="cr-back">回到時間軸</button></div>';
       IGX.openSheet(h, '當日卡片', true);
     });
@@ -174,7 +174,7 @@
   function pad2(n) { return (n < 16 ? '0' : '') + n.toString(16); }
   H['cmp-open'] = function () {
     var sp = span(), now = Date.now();
-    var h = '<div class="ig-k">COMPARE · 雙作品比較</div><div class="ig-h">選兩個時刻</div><p class="ig-note" style="margin-top:6px">兩件作品用同一座展館、同一個視角並列；數值取自當時存下的快照（沒有紀錄的時刻會標明用的是最近的一筆）。</p>' +
+    var h = '<div class="ig-k">雙作品比較</div><div class="ig-h">選兩個時刻</div><p class="ig-note" style="margin-top:6px">兩件作品用同一座展館、同一個視角並列；數值取自當時存下的快照（沒有紀錄的時刻會標明用的是最近的一筆）。</p>' +
       '<div class="igs-btns"><button class="ig-btn" data-g="cmp-run" data-v="yt">昨天 與 今天</button><button class="ig-btn" data-g="cmp-run" data-v="ms">這段期間的開頭 與 結尾</button><button class="ig-btn" data-g="cmp-run" data-v="ev">最近一次事件的前後</button>' + (C.A != null && C.B != null ? '<button class="ig-btn pri" data-g="cmp-run" data-v="ab">用時間軸的 A（' + fmt(C.A) + '）與 B（' + fmt(C.B) + '）</button>' : '<p class="ig-note" style="margin:0">也可以在時間軸上拖到想比的位置，按「設為 A」「設為 B」再來比較。</p>') + '</div>';
     if (D) closeDockKeep(); IGX.openSheet(h, '比較', true);
   };
@@ -195,7 +195,7 @@
   };
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function compare(a, b, la, lb, approx) {
-    IGX.openSheet('<div class="ig-k">COMPARE</div><div class="ig-h">正在拍兩件作品…</div><p class="ig-note">用同一座展館、同一個視角各拍一張。</p>', '比較', true);
+    IGX.openSheet('<div class="ig-h">正在拍兩件作品…</div><p class="ig-note">用同一座展館、同一個視角各拍一張。</p>', '比較', true);
     var c = window.IG3D && window.IG3D.ctx(); if (!c) { IGX.closeSheet(); return; }
     var keepSnap = S.snap, keepAuto = c.state.auto, keepRy = c.state.ry, keepRx = c.state.rx, imgs = [];
     c.state.auto = false; c.state.ry = 0.45; c.state.rx = 0.18;
@@ -209,12 +209,12 @@
       var diffs = DEFS.map(function (d, i) { return { i: i, d: (vb[i] || 0) - (va[i] || 0) }; }).sort(function (x, y) { return Math.abs(y.d) - Math.abs(x.d); }).slice(0, 8);
       var st = vb[23] - va[23], ar = vb[22] - va[22], vl = vb[21] - va[21];
       var struct = [st >= 6 ? '排列更規律、對稱' : st <= -6 ? '排列更不規律、有位移' : '排列規律程度差不多', ar >= 6 ? '運動更快、更活躍' : ar <= -6 ? '運動更緩慢' : '運動速度差不多', vl >= 6 ? '展開幅度更大、色溫偏暖' : vl <= -6 ? '收斂一些、色溫偏冷' : '展開與色溫差不多'];
-      var h = '<div class="ig-k">COMPARE · 雙作品比較</div><div class="ig-h">' + esc(la) + ' ／ ' + esc(lb) + '</div>' +
+      var h = '<div class="ig-k">雙作品比較</div><div class="ig-h">' + esc(la) + ' ／ ' + esc(lb) + '</div>' +
         '<div class="igk-cmp">' + [[imgs[0], la, a, ca], [imgs[1], lb, b, cb]].map(function (p) { return '<figure><img src="' + p[0] + '" alt="' + esc(p[1]) + '的作品"><figcaption><b>' + esc(p[1]) + '</b><span>' + fmt(p[2].at) + '</span></figcaption></figure>'; }).join('') + '</div>' +
         (approx ? '<p class="ig-note">A、B 取最接近的存檔快照。</p>' : '') +
-        '<div class="ig-box"><h4>VALUES · 數值差異（變化最大的八項）</h4><ul>' + diffs.map(function (x) { return '<li><span><i class="igk-dot" style="background:' + DEFS[x.i].c + '"></i>' + esc(DEFS[x.i].zh) + '</span><span style="font-family:var(--mono)">' + (va[x.i] / 100).toFixed(2) + ' → ' + (vb[x.i] / 100).toFixed(2) + '　' + (x.d > 0 ? '＋' : x.d < 0 ? '−' : '±') + Math.abs(x.d) + '</span></li>'; }).join('') + '</ul></div>' +
-        '<div class="ig-box"><h4>COLOR · 色彩差異</h4><div class="igk-sw"><span style="background:' + ca.hex + '"></span><span>→</span><span style="background:' + cb.hex + '"></span><em>主色由「' + esc(DEFS[ca.top[0]].zh) + '」' + (ca.top[0] === cb.top[0] ? '維持' : '換成「' + esc(DEFS[cb.top[0]].zh) + '」') + '；愉悅度' + (vl > 0 ? '＋' : vl < 0 ? '−' : '±') + Math.abs(vl) + '</em></div></div>' +
-        '<div class="ig-box"><h4>STRUCTURE · 結構變化</h4><ul>' + struct.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></div>' +
+        '<div class="ig-box"><h4>數值差異（變化最大的八項）</h4><ul>' + diffs.map(function (x) { return '<li><span><i class="igk-dot" style="background:' + DEFS[x.i].c + '"></i>' + esc(DEFS[x.i].zh) + '</span><span style="font-family:var(--mono)">' + (va[x.i] / 100).toFixed(2) + ' → ' + (vb[x.i] / 100).toFixed(2) + '　' + (x.d > 0 ? '＋' : x.d < 0 ? '−' : '±') + Math.abs(x.d) + '</span></li>'; }).join('') + '</ul></div>' +
+        '<div class="ig-box"><h4>色彩差異</h4><div class="igk-sw"><span style="background:' + ca.hex + '"></span><span>→</span><span style="background:' + cb.hex + '"></span><em>主色由「' + esc(DEFS[ca.top[0]].zh) + '」' + (ca.top[0] === cb.top[0] ? '維持' : '換成「' + esc(DEFS[cb.top[0]].zh) + '」') + '；愉悅度' + (vl > 0 ? '＋' : vl < 0 ? '−' : '±') + Math.abs(vl) + '</em></div></div>' +
+        '<div class="ig-box"><h4>結構變化</h4><ul>' + struct.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></div>' +
         '<p class="ig-note">' + esc(WS.NOTICE) + '</p><div class="igs-btns"><button class="ig-btn" data-g="close">關閉</button></div>';
       IGX.openSheet(h, '雙作品比較', true);
     }, function () { c.state.auto = keepAuto; IGX.closeSheet(); });

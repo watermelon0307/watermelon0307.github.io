@@ -1,4 +1,4 @@
-/* 心象美術館 INNER GALLERY — 介面
+/* 心象美術館 — 介面
  * 角色模擬狀態的 3D 藝術化展示（不用好感度面板、雷達圖、進度條）。數值來自 WarmthState（state-engine.js）。
  * 這是角色的模擬參數，不是心理診斷，也不代表 AI 有真實的情緒——畫面上一直寫著。
  */
@@ -67,7 +67,7 @@
     var more = '';
     if (S.hall === 'galaxy') more = i < 21 ? '它是「' + g + '」那道螺旋臂上的一顆液珠，數值越高越飽滿、越長、越亮。' : '它是一條金色軌道，數值越高越粗、越亮。';
     if (S.hall === 'conservatory') more = '它是花窗' + (i < 5 ? '主花冠的一片花瓣' : i < 9 ? '左側藤蔓上的玻璃' : i < 13 ? '右側的葉片' : i < 17 ? '上方尖拱裡的玻璃' : i < 21 ? '下方花枝上的玻璃' : '外框的一段鑲邊寶石') + '，數值越高越飽和、越透光，花紋也越細密。';
-    return '<div class="ig-box ig-form"><h4>ART FORM · 藝術形態</h4><p class="ig-note" style="margin:0">在「' + esc(HBY[S.hall].zh) + '」裡表現為<b>' + esc(f) + '</b>。' + esc(more) + '</p></div>';
+    return '<div class="ig-box ig-form"><h4>藝術形態</h4><p class="ig-note" style="margin:0">在「' + esc(HBY[S.hall].zh) + '」裡表現為<b>' + esc(f) + '</b>。' + esc(more) + '</p></div>';
   }
   function formWord(i) { return (FORM[S.hall] && FORM[S.hall][i]) || ''; }
   function formMore(i) {
@@ -109,8 +109,8 @@
   function paintHead() {
     var H = HBY[S.hall];
     root.setAttribute('data-hall', S.hall); root.setAttribute('data-mode', S.mode || 'whole'); root.setAttribute('data-day', S.day ? '1' : '0');
-    document.getElementById('ighen').textContent = 'INNER GALLERY · 心象美術館';
-    document.getElementById('ighno').textContent = 'EXHIBITION 0' + (HALLS.indexOf(H) + 1) + ' · ' + H.en.toUpperCase();
+    document.getElementById('ighen').textContent = '心象美術館';
+    document.getElementById('ighno').textContent = '';
     document.getElementById('ighzh').textContent = H.zh;
     document.getElementById('igdayic').innerHTML = S.day ? '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>' : '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>';
     var cap = document.getElementById('igcap');
@@ -254,14 +254,14 @@
     if (UI) return UI.openVal(i, src);
     S.sel = i; paintVals();
     var d = DEFS[i], v = S.snap.values[i], src = (S.snap.sources && S.snap.sources[i]) || [];
-    var h = '<div class="ig-k">' + d.en + ' · ' + esc((GROUPS.filter(function (g) { return g.key === d.g; })[0] || {}).zh || '') + '</div>' +
+    var h = '<div class="ig-k">' + esc((GROUPS.filter(function (g) { return g.key === d.g; })[0] || {}).zh || '') + '</div>' +
       '<div class="ig-h" style="color:' + d.c + '"><span class="dot" style="background:' + d.c + '"></span><span style="color:var(--ink)">' + esc(d.zh) + '</span></div>' +
       '<div class="ig-big"><b>' + (v / 100).toFixed(2) + '</b><span>' + esc(WS.band(v)) + ' · ' + ({ '↑': '比上一筆高', '↓': '比上一筆低', '→': '和上一筆差不多' })[dirOf(i)] + '<br>更新於 ' + fmt(S.snap.at) + '</span></div>';
     h += '<p class="ig-p">' + (src.length ? esc(d.zh) + esc(WS.band(v)) + '。主要是從' + esc(src.slice(0, 3).join('、')) + '推算出來的。' : '暫無摘要') + '</p>';
     h += formNote(i);
     h += '<div class="ig-box"><h4>24 HOURS · 近 24 小時</h4><svg class="ig-chart" id="igc24" viewBox="0 0 340 120" preserveAspectRatio="none"></svg></div>';
     h += '<div class="ig-box"><h4>7 DAYS · 近 7 天</h4><svg class="ig-chart" id="igc7" viewBox="0 0 340 120" preserveAspectRatio="none"></svg></div>';
-    h += '<div class="ig-box"><h4>RELATED · 相關事件</h4><ul id="igev"><li>讀取中…</li></ul></div>';
+    h += '<div class="ig-box"><h4>相關事件</h4><ul id="igev"><li>讀取中…</li></ul></div>';
     h += '<p class="ig-note">' + esc(WS.NOTICE) + ' 曲線用的是存下來的快照；中間沒有資料的時段會標成灰色，線條只是視覺上的連接。</p>';
     openSheet(h, d.zh);
     var now = Date.now();
@@ -303,7 +303,7 @@
   // ---------- 展館 ----------
   function openHalls() {
     if (OVER.halls) return OVER.halls();
-    var h = '<div class="ig-k">EXHIBITIONS · 展館</div><div class="ig-h">選一座展館</div><p class="ig-note" style="margin-top:6px">同一份狀態，在不同展館會長成不同的作品。</p>' + HALLS.map(function (x) {
+    var h = '<div class="ig-k">展館</div><div class="ig-h">選一座展館</div><p class="ig-note" style="margin-top:6px">同一份狀態，在不同展館會長成不同的作品。</p>' + HALLS.map(function (x) {
       return '<button class="ig-hall' + (S.hall === x.k ? ' on' : '') + '" data-g="hall" data-v="' + x.k + '"' + (x.open ? '' : ' disabled aria-disabled="true"') + ' style="background:linear-gradient(150deg,' + x.sw[1] + '55,' + x.sw[0] + 'cc)">' +
         (x.open ? '' : '<span class="soon">COMING SOON · 籌備中</span>') + '<div class="en">' + esc(x.en) + '</div><div class="zh">' + esc(x.zh) + '</div><p>' + esc(x.p) + '</p><div class="sw">' + x.sw.map(function (c) { return '<i style="background:' + c + '"></i>'; }).join('') + '</div></button>';
     }).join('');
@@ -315,11 +315,11 @@
   function openChron() {
     if (OVER.chron) return OVER.chron();
     var now = Date.now(), from = now - chron.range * 864e5;
-    var h = '<div class="ig-k">CHRONICLE · 時間軸</div><div class="ig-h">' + esc(S.ch.name) + ' 的心象紀錄</div>' +
+    var h = '<div class="ig-k">時間軸</div><div class="ig-h">' + esc(S.ch.name) + ' 的心象紀錄</div>' +
       '<div class="ig-row" style="margin-top:12px">' + [[1, '24 小時'], [7, '7 天'], [30, '30 天'], [90, '90 天']].map(function (r) { return '<button class="ig-chip' + (chron.range === r[0] ? ' on' : '') + '" data-g="cr" data-v="' + r[0] + '">' + r[1] + '</button>'; }).join('') + '</div>' +
       '<div class="ig-row" style="margin-top:8px">' + DEFS.map(function (d, i) { return i >= 21 || [0, 9, 13, 17].indexOf(i) >= 0 ? '<button class="ig-chip' + (chron.key === i ? ' on' : '') + '" data-g="ck" data-v="' + i + '">' + esc(d.zh) + '</button>' : ''; }).join('') + '<button class="ig-chip" data-g="ckmore">更多…</button></div>' +
       '<div class="ig-box"><h4 id="igchk">' + DEFS[chron.key].en + ' · ' + esc(DEFS[chron.key].zh) + '</h4><svg class="ig-chart" id="igcr" viewBox="0 0 340 120" preserveAspectRatio="none" style="height:150px"></svg><p class="ig-note" id="igcrn" style="margin-top:6px"></p></div>' +
-      '<div class="ig-box"><h4>CALENDAR · 心象日曆（最近五週）</h4><div class="ig-cal" id="igcal"></div><p class="ig-note" style="margin-top:8px">每天的顏色是那天最突出的狀態；點一天可以用那天的平均值重新展出。</p></div>' +
+      '<div class="ig-box"><h4>心象日曆（最近五週）</h4><div class="ig-cal" id="igcal"></div><p class="ig-note" style="margin-top:8px">每天的顏色是那天最突出的狀態；點一天可以用那天的平均值重新展出。</p></div>' +
       '<p class="ig-note">只用真的存下來的快照；沒有資料的時段標成灰色，中間的連線只是視覺。</p>';
     openSheet(h, '時間軸', true);
     WS.history(S.cid, Math.min(from, monthStart()), now).then(function (hs) {
@@ -447,14 +447,14 @@
   function openColl() {
     if (OVER.coll) return OVER.coll();
     collList().then(function (list) {
-      var h = '<div class="ig-k">COLLECTION · 藝術圖錄</div><div class="ig-h">收藏的作品</div><p class="ig-note" style="margin-top:6px">點一件作品，會用當時的快照重新展出；換一座展館看，同一份狀態會長成另一個樣子。最多保留 ' + COLL_MAX + ' 件。</p>';
+      var h = '<div class="ig-k">藝術圖錄</div><div class="ig-h">收藏的作品</div><p class="ig-note" style="margin-top:6px">點一件作品，會用當時的快照重新展出；換一座展館看，同一份狀態會長成另一個樣子。最多保留 ' + COLL_MAX + ' 件。</p>';
       h += list.length ? '<div class="ig-coll">' + list.map(function (x) { return '<button class="ig-ci" data-g="coll-open" data-v="' + esc(x.id) + '">' + (x.img ? '<img src="' + x.img + '" alt="">' : '') + '<span>' + esc(x.name) + ' · ' + esc(HBY[x.hall] ? HBY[x.hall].zh : '') + '<br>' + fmt(x.at) + '</span><span class="x" data-g="coll-del" data-v="' + esc(x.id) + '" role="button" aria-label="刪除">×</span></button>'; }).join('') + '</div>' : '<p class="ig-p" style="color:var(--sub)">還沒有收藏。按工具列的「收藏」把此刻的作品留下來。</p>';
       openSheet(h, '收藏', true);
     });
   }
   function openCapture() {
     if (OVER.capture) return OVER.capture();
-    var h = '<div class="ig-k">CAPTURE STUDIO · 匯出</div><div class="ig-h">把這件作品帶走</div>' +
+    var h = '<div class="ig-k">匯出</div><div class="ig-h">把這件作品帶走</div>' +
       '<div class="ig-row" style="margin-top:14px"><button class="ig-chip on" data-g="cap-fmt" data-v="card">收藏卡 1080×1350</button><button class="ig-chip" data-g="cap-fmt" data-v="wall">手機桌布 1080×2340</button><button class="ig-chip" data-g="cap-fmt" data-v="square">方形 2048²</button></div>' +
       '<div class="ig-row" style="margin-top:10px"><button class="ig-chip' + (capOpt.name ? ' on' : '') + '" data-g="cap-name">顯示角色名</button><button class="ig-chip' + (capOpt.vals ? ' on' : '') + '" data-g="cap-vals">顯示數值</button></div>' +
       '<p class="ig-note">匯出的圖不含聊天內容或私人資料。</p><div class="ig-foot2"><button class="ig-btn" data-g="close">取消</button><button class="ig-btn pri" data-g="cap-go">匯出 PNG</button></div>';
@@ -501,9 +501,9 @@
   }
   function openSettings() {
     if (OVER.settings) return OVER.settings();
-    var h = '<div class="ig-k">SETTINGS · 設定</div><div class="ig-h">數值怎麼顯示</div><div class="ig-row" style="margin-top:12px">' + STYLES.map(function (s) { return '<button class="ig-chip' + (S.style === s[0] ? ' on' : '') + '" data-g="style" data-v="' + s[0] + '">' + s[1] + '</button>'; }).join('') + '</div>' +
+    var h = '<div class="ig-k">設定</div><div class="ig-h">數值怎麼顯示</div><div class="ig-row" style="margin-top:12px">' + STYLES.map(function (s) { return '<button class="ig-chip' + (S.style === s[0] ? ' on' : '') + '" data-g="style" data-v="' + s[0] + '">' + s[1] + '</button>'; }).join('') + '</div>' +
       '<div class="ig-h" style="font-size:16px;margin-top:22px">隱私</div><div class="ig-row" style="margin-top:10px"><button class="ig-chip' + (S.hideName ? ' on' : '') + '" data-g="hidename">畫面上隱藏角色名</button></div>' +
-      '<div class="ig-box"><h4>ABOUT · 關於這些數值</h4><p class="ig-note" style="margin:0">' + esc(WS.NOTICE) + ' 數值由角色的心情、精力、需求、關係與記憶推算，每次角色回話後更新一次快照，保留 90 天。這裡不做排名，也不會把任何狀態變成你的責任。</p></div>';
+      '<div class="ig-box"><h4>關於這些數值</h4><p class="ig-note" style="margin:0">' + esc(WS.NOTICE) + ' 數值由角色的心情、精力、需求、關係與記憶推算，每次角色回話後更新一次快照，保留 90 天。這裡不做排名，也不會把任何狀態變成你的責任。</p></div>';
     openSheet(h, '設定');
   }
 
@@ -582,7 +582,7 @@
       case 'chron': openChron(); break;
       case 'cr': chron.range = +v; openChron(); break;
       case 'ck': chron.key = +v; openChron(); break;
-      case 'ckmore': var hb = '<div class="ig-k">CHOOSE · 選一項</div><div class="ig-row" style="margin-top:12px">' + DEFS.map(function (d, i) { return '<button class="ig-chip' + (chron.key === i ? ' on' : '') + '" data-g="ck" data-v="' + i + '">' + esc(d.zh) + '</button>'; }).join('') + '</div>'; openSheet(hb, '選擇狀態'); break;
+      case 'ckmore': var hb = '<div class="ig-k">選一項</div><div class="ig-row" style="margin-top:12px">' + DEFS.map(function (d, i) { return '<button class="ig-chip' + (chron.key === i ? ' on' : '') + '" data-g="ck" data-v="' + i + '">' + esc(d.zh) + '</button>'; }).join('') + '</div>'; openSheet(hb, '選擇狀態'); break;
       case 'day-pick':
         var dv = dayAvg[+v]; if (!dv) break;
         var avg = dv.v;
@@ -617,7 +617,7 @@
   // ---------- 外掛模組（美化工坊、光影實驗室、平行展館、情緒圖鑑……各自在自己的檔案裡註冊） ----------
   var MODS = [];
   function openMore() {
-    var h = '<div class="ig-k">MODULES · 更多展廳</div><div class="ig-h">心象美術館</div>' + (MODS.length ? MODS.map(function (m) {
+    var h = '<div class="ig-k">更多展廳</div><div class="ig-h">心象美術館</div>' + (MODS.length ? MODS.map(function (m) {
       return '<button class="ig-hall" data-g="mod" data-v="' + esc(m.key) + '"><div class="en">' + esc(m.en || '') + '</div><div class="zh">' + esc(m.zh || '') + '</div><p>' + esc(m.desc || '') + '</p></button>';
     }).join('') : '<p class="ig-note">還沒有其他展廳。</p>');
     openSheet(h, '更多展廳');
@@ -632,7 +632,7 @@
   if (UI) UI.attach({ root: root, S: S, DEFS: DEFS, GROUPS: GROUPS, HBY: HBY, HALLS: HALLS, WS: WS, esc: esc, fmt: fmt, toast: toast, hook: HOOK, formWord: formWord, formMore: formMore, closeSheet: closeSheet, disp: null });
 
   function pickChar() {
-    var h = '<div class="ig-k">GALLERIES · 誰的展館</div><div class="ig-h">要看誰的心象？</div>' + S.chars.map(function (c) {
+    var h = '<div class="ig-k">誰的展館</div><div class="ig-h">要看誰的心象？</div>' + S.chars.map(function (c) {
       return '<button class="ig-hall' + (c.id === S.cid ? ' on' : '') + '" data-g="pick-char" data-id="' + esc(c.id) + '" style="display:flex;align-items:center;gap:12px;padding:10px 14px"><img src="' + esc(c.avatar || '') + '" alt="" style="width:40px;height:40px;border-radius:20px;object-fit:cover"><span class="zh">' + esc(c.name) + '</span></button>';
     }).join('');
     openSheet(h, '選擇角色');
@@ -654,7 +654,7 @@
   paintHead();
   if (!W || !W.live || !WS) { document.getElementById('igcap').innerHTML = '<div class="m">心象美術館要在 WARMTH OS 裡打開，才讀得到角色的狀態。</div>'; return; }
   var seenIntro = false; try { seenIntro = localStorage.getItem('warmth.gallery.intro') === '1'; } catch (e) { /* 略過 */ }
-  if (!seenIntro) root.insertAdjacentHTML('beforeend', '<div class="ig-intro" role="dialog" aria-label="心象美術館"><small>INNER GALLERY</small><h1>The shape of an <i>unseen</i> feeling.</h1><h2>心象美術館</h2><p>這裡把角色的模擬狀態，做成可以走進去看的藝術品。<br>這些是角色的模擬參數，不是心理診斷，<br>也不代表 AI 有真實的情緒。</p><button class="ig-btn pri" data-g="enter">走進展館</button></div>');
+  if (!seenIntro) root.insertAdjacentHTML('beforeend', '<div class="ig-intro" role="dialog" aria-label="心象美術館"><h2>心象美術館</h2><p>這裡把角色的模擬狀態，做成可以走進去看的藝術品。<br>這些是角色的模擬參數，不是心理診斷，<br>也不代表 AI 有真實的情緒。</p><button class="ig-btn pri" data-g="enter">走進展館</button></div>');
   api('/api/characters').then(function (r) {
     S.chars = ((r && (r.characters || r)) || []).filter(function (c) { return c && c.id && c.kind !== 'npc'; });
     var want = null; try { want = sessionStorage.getItem('warmth.gallery.char') || sessionStorage.getItem('warmth.memory.char'); } catch (e) { /* 略過 */ }

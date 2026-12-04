@@ -50,7 +50,7 @@
   // ---------- 寫 ----------
   function renderWrite() {
     view.innerHTML = '<div>' +
-      '<div class="fb-hero"><h1>Tell us <i>anything.</i></h1><p>遇到問題、有想法、付款卡住了，都可以寫給我們。每一則都會有人看；回覆會出現在「我的回報」。</p></div>' +
+      '<div class="fb-hero"><h1>什麼都可以告訴我們</h1><p>遇到問題、有想法、付款卡住了，都可以寫給我們。每一則都會有人看；回覆會出現在「我的回報」。</p></div>' +
       '<div class="fb-lab">類型</div><div class="fb-kinds" role="group" aria-label="類型">' + KINDS.map(function (k) { return '<button type="button" class="fb-kind" data-f="kind" data-k="' + k[0] + '" aria-pressed="' + (S.kind === k[0]) + '">' + svg(k[2]) + k[1] + '</button>'; }).join('') + '</div>' +
       '<div class="fb-lab">標題<em>可以不填</em></div><input class="fb-in" id="fbtitle" maxlength="120" placeholder="一句話說重點" value="' + esc(S.title) + '">' +
       '<div class="fb-lab">內容</div><textarea class="fb-ta" id="fbbody" maxlength="4000" placeholder="' + esc(PH[S.kind]) + '">' + esc(S.body) + '</textarea><div class="fb-count" id="fbcount">' + S.body.length + ' / 4000</div>' +

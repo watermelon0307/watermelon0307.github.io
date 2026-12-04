@@ -269,13 +269,13 @@
       '<input type="range" class="cr-range" data-f="' + path + '" data-num="1" min="' + min + '" max="' + max + '" step="' + (step || 1) + '" value="' + v + '" style="--p:' + pct + '" aria-label="' + esc(label) + '">' +
       (lo || hi ? '<div class="lo"><span>' + (lo || '') + '</span><span>' + (hi || '') + '</span></div>' : '') + '</div>';
   }
-  function sec(t, en) { return '<h3 class="cr-sec"><i></i>' + esc(t) + '<em>' + en + '</em><b></b></h3>'; }
+  function sec(t) { return '<h3 class="cr-sec">' + esc(t) + '</h3>'; }
   function radios(path, list, act, cls) {
     var cur = get(path);
     return '<div class="cr-radios' + (cls ? ' ' + cls : '') + '" role="radiogroup">' + list.map(function (o) { return '<button type="button" role="radio" class="cr-radio" data-act="' + (act || 'one') + '" data-f="' + path + '" data-v="' + esc(o.k) + '" aria-checked="' + (cur === o.k) + '"><i aria-hidden="true"></i><span><b>' + esc(o.n) + '</b>' + (o.s ? '<small>' + esc(o.s) + '</small>' : '') + '</span></button>'; }).join('') + '</div>';
   }
   function attachBlock() {
-    return sec('依戀類型', 'ATTACHMENT') + '<p class="cr-hint" style="margin-top:-4px">TA 怎麼靠近人、不安的時候會怎麼做。</p>' + radios('attach', ATTACH, 'one');
+    return sec('依戀類型') + '<p class="cr-hint" style="margin-top:-4px">TA 怎麼靠近人、不安的時候會怎麼做。</p>' + radios('attach', ATTACH, 'one');
   }
   function mono(name) { var c = chars(String(name || '').trim()); return c.length ? esc(c[c.length - 1]) : '✦'; }
   function avatarBlock() {
@@ -385,6 +385,8 @@
     if (keep) main.scrollTop = sc; else { main.scrollTop = 0; var c = main.firstElementChild; if (c && !REDUCE) { c.classList.remove('cr-fade'); void c.offsetWidth; c.classList.add('cr-fade'); } }
   }
   function topBar(left, title, sub, right) {
+    // 副標只在有中文時顯示（英文大寫小字不再輸出）
+    if (sub && !/[\u4e00-\u9fff]/.test(sub)) sub = '';
     bar.innerHTML = left + '<span class="t"><b>' + esc(title) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' + (right || '<span style="width:42px;flex:none"></span>');
   }
   function backBtn(label) { return '<button type="button" class="cr-ib" data-act="back" aria-label="' + esc(label || '返回') + '">' + svg(IC.back) + '</button>'; }
@@ -393,9 +395,9 @@
     var nd = drafts().length, nh = lsGet(HKEY, []).length;
     topBar(S.first ? '<button type="button" class="cr-ib" data-act="later" aria-label="返回主畫面（先逛逛，之後再建立）">' + svg(IC.close) + '</button>' : backBtn('返回'), '角色創建', 'CHARACTER', S.first ? '<button type="button" class="cr-pill" data-act="later">先逛逛</button>' : '');
     var way = function (act, ic, c1, c2, zh, en, desc, time) {
-      return '<button type="button" class="cr-way" data-act="' + act + '"><span class="ic" style="background:linear-gradient(135deg,' + c1 + ',' + c2 + ')">' + svg(ic) + '</span><span class="tx"><b>' + zh + '</b><em>' + en + '</em><small>' + desc + '</small></span>' + (time ? '<span class="time">' + time + '</span>' : '') + '</button>';
+      return '<button type="button" class="cr-way" data-act="' + act + '"><span class="ic">' + svg(ic) + '</span><span class="tx"><b>' + zh + '</b><small>' + desc + '</small></span>' + (time ? '<span class="time">' + time + '</span>' : '') + '</button>';
     };
-    main.innerHTML = '<div><div class="cr-hero"><div class="cr-kick">WARMTH · CREATE</div><h1>建立你的角色</h1><p>' + (S.first ? '進入手機之前，先讓一個人住進來吧。' : '選一種方式開始，寫到一半也會自動存成草稿。') + '</p></div>' +
+    main.innerHTML = '<div><div class="cr-hero"><h1>建立你的角色</h1><p>' + (S.first ? '進入手機之前，先讓一個人住進來吧。' : '選一種方式開始，寫到一半也會自動存成草稿。') + '</p></div>' +
       way('quick', IC.quick, 'rgba(143,184,255,.8)', 'rgba(194,176,255,.75)', '快速創建', 'QUICK CREATE', '填寫基本資料，由 AI 協助完善角色設定。', '約 1–3 分鐘') +
       way('adv', IC.adv, 'rgba(194,176,255,.8)', 'rgba(255,159,207,.75)', '詳細創建', 'ADVANCED CREATE', '深入定義人格、背景、記憶、行為與生活。', '不限時間') +
       way('import', IC.imp, 'rgba(127,227,214,.75)', 'rgba(143,184,255,.75)', '匯入已有角色', 'IMPORT', 'JSON、角色卡、文字設定、OC 人設檔案', '') +
@@ -410,7 +412,7 @@
     var d = S.d, st = d.step, T = STEPS[st];
     topBar(backBtn(st ? '上一步' : '回到入口'), '快速創建', T[1], '<span class="cr-pill saved" data-saved>' + (hasContent(d) ? '草稿已儲存' : '') + '</span>');
     var h = '<div><div class="cr-prog" aria-hidden="true">' + STEPS.map(function (x, i) { return '<i class="' + (i <= st ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
-      '<div class="cr-step-h"><small>' + T[1] + '</small><h2>' + T[0] + '</h2><p>' + T[2] + '</p></div>';
+      '<div class="cr-step-h"><small>' + (st + 1) + ' / ' + STEPS.length + '</small><h2>' + T[0] + '</h2><p>' + T[2] + '</p></div>';
     if (st === 0) {
       h += '<div class="cr-card">' + avatarBlock() +
         F('角色姓名', inp('name', '輸入角色姓名或暱稱', { max: 40 }), { req: true }) +
@@ -440,10 +442,10 @@
         sw('social.private', '設為私人帳號', '只有好友看得到 TA 的朋友圈') + '</div>';
     } else {
       h += '<div class="cr-card">' + charCard() + '</div>' +
-        '<div class="cr-card">' + sec('聊天預覽', 'CHAT') + chatPreview() +
+        '<div class="cr-card">' + sec('聊天預覽') + chatPreview() +
         F('TA 傳給你的第一句話', area('opening', '例如：……在嗎。剛畫完一張稿子，想給第一個人看。', { rows: 3, max: 300 }), { hint: '換行就是分開傳的訊息；不寫的話 TA 會等你先開口' }) +
         '<button type="button" class="cr-btn ai sm" style="width:100%;margin-top:10px" data-act="ai" data-scope="opening">' + svg(IC.spark) + 'AI 寫第一句話</button></div>' +
-        '<div class="cr-card">' + sec('朋友圈預覽', 'ANGEL.NET') + socialCard(true) +
+        '<div class="cr-card">' + sec('朋友圈預覽') + socialCard(true) +
         '<div class="cr-post"><b>' + esc(d.social.nick || d.name || '角色') + '</b><div style="margin-top:4px;color:#C9D3EE">' + esc(d.social.sig || '今天也有好好生活。') + '</div><div class="ph" style="background:' + (THEME[d.social.theme] || THEMES[0]).bg + '"></div></div></div>' +
         '<p class="cr-note">建好之後還能在聊天室改。想寫更多（人生時間軸、對話範例、自主行為、防 OOC…）可以 <button type="button" class="cr-quiet" style="display:inline;margin:0" data-act="toAdv">切到詳細創建</button>，內容都會帶過去。</p>';
     }
@@ -487,7 +489,7 @@
     root.insertBefore(nav, main.nextSibling);
     var cur = nav.querySelector('[aria-current="true"]');
     if (cur) { try { nav.scrollLeft = Math.max(0, cur.offsetLeft - 140); } catch (e) { /* 略過 */ } }
-    var h = '<div><div class="cr-step-h"><small>' + S0[2] + ' · ' + String(i + 1).padStart(2, '0') + ' / ' + SECS.length + '</small><h2>' + S0[1] + '</h2>' + '<p><span data-saved>' + (hasContent(d) ? '草稿已儲存' : '') + '</span></p></div>';
+    var h = '<div><div class="cr-step-h"><small>' + (i + 1) + ' / ' + SECS.length + '</small><h2>' + S0[1] + '</h2>' + '<p><span data-saved>' + (hasContent(d) ? '草稿已儲存' : '') + '</span></p></div>';
     h += advSection(d.sec);
     main.innerHTML = h + '</div>';
     var nx = SECS[i + 1], busyAI = S.busy === 'ai';
@@ -530,15 +532,15 @@
     } else if (k === 'persona') {
       h += '<div class="cr-card">' + F('人格標籤', chipsMulti('tags', TAGS, 5), { div: true, em: '最多 5 個' }) +
         '<div class="cr-2">' + '<div class="cr-f"><span>MBTI</span>' + sel('mbti', MBTI) + '</div>' + F('反差', inp('contrast', '例：看起來冷，其實很怕寂寞', { max: 40 })) + '</div></div>' +
-        '<div class="cr-card">' + sec('多維人格', 'RADAR') + radar(d.dims) + DIMS.map(function (x) { return slider('dims.' + x[0], x[1], x[2], x[3], 0, 100, 1); }).join('') + '</div>' +
-        '<div class="cr-card">' + sec('深層人格', 'DEPTH') + F('優點', inp('strengths', '擅長的事、正面特質', { max: 80 })) + F('缺點', inp('flaws', '固執、健忘、容易緊張…', { max: 80 })) +
+        '<div class="cr-card">' + sec('多維人格') + radar(d.dims) + DIMS.map(function (x) { return slider('dims.' + x[0], x[1], x[2], x[3], 0, 100, 1); }).join('') + '</div>' +
+        '<div class="cr-card">' + sec('深層人格') + F('優點', inp('strengths', '擅長的事、正面特質', { max: 80 })) + F('缺點', inp('flaws', '固執、健忘、容易緊張…', { max: 80 })) +
         F('恐懼', inp('fears', '孤獨、失敗、失去重要的人…', { max: 80 })) + F('願望', inp('wishes', '短期目標和長期夢想', { max: 80 })) + '</div>' +
         '<div class="cr-card">' + attachBlock() +
         '<p class="cr-hint">這些人格分類只是虛構角色的創作參數，不是心理診斷。</p></div>';
     } else if (k === 'life') {
       h += '<div class="cr-card">' + F('背景故事', area('background', '在哪裡長大、做過什麼、現在的處境…', { rows: 4, max: 1200 })) + '</div>' +
-        '<div class="cr-card">' + sec('人生時間軸', 'TIMELINE') + listEd('timeline', [['p', '時期（例如：大學・19–22 歲）'], ['t', '這段時間發生的事、對 TA 的影響', 'area']], '新增人生事件節點', 10, true) + '</div>' +
-        '<div class="cr-card">' + sec('秘密', 'SECRETS') + '<p class="cr-hint" style="margin-top:-4px">由淺到深三個：關係越好，TA 越願意說出來。</p>' +
+        '<div class="cr-card">' + sec('人生時間軸') + listEd('timeline', [['p', '時期（例如：大學・19–22 歲）'], ['t', '這段時間發生的事、對 TA 的影響', 'area']], '新增人生事件節點', 10, true) + '</div>' +
+        '<div class="cr-card">' + sec('秘密') + '<p class="cr-hint" style="margin-top:-4px">由淺到深三個：關係越好，TA 越願意說出來。</p>' +
         [0, 1, 2].map(function (i) { return '<input class="cr-in" style="margin-top:8px" data-f="secrets.' + i + '" value="' + esc(d.secrets[i] || '') + '" placeholder="' + ['淺：例如偷偷收藏你的照片', '中：例如以前放棄過一個夢想', '深：例如一個從沒告訴別人的過去'][i] + '" autocomplete="off">'; }).join('') + '</div>';
     } else if (k === 'speech') {
       h += '<div class="cr-card">' + F('說話風格', sel('style', STYLES)) +
@@ -553,7 +555,7 @@
         F('動作描寫', chipsOne('action', ['關閉', '少量', '敘事']), { div: true, hint: '像（揉了揉眼睛）這種括號裡的動作' }) +
         F('文學程度', chipsOne('literary', ['日常口語', '帶點文藝', '小說式敘述']), { div: true }) +
         F('不會用的詞', tagIn('banned', '不符合人設的用詞', 12), { div: true }) + '</div>' +
-        '<div class="cr-card">' + sec('對話範例', 'EXAMPLES') + '<p class="cr-hint" style="margin-top:-4px">寫幾組「你說什麼、TA 會怎麼回」：好的示範 TA 會照著學，錯誤示範 TA 會避開。</p>' + exampleEd() + '</div>';
+        '<div class="cr-card">' + sec('對話範例') + '<p class="cr-hint" style="margin-top:-4px">寫幾組「你說什麼、TA 會怎麼回」：好的示範 TA 會照著學，錯誤示範 TA 會避開。</p>' + exampleEd() + '</div>';
     } else if (k === 'voice') {
       h += '<div class="cr-card">' + F('主要語言', sel('voiceLang', [['zh-TW', '中文（台灣）'], ['zh-CN', '中文（中國）'], ['ja-JP', '日本語'], ['en-US', 'English'], ['ko-KR', '한국어'], ['yue-HK', '粵語']])) +
         F('聲音', '<div class="cr-chips">' + VOICES.map(function (v) { return '<button type="button" role="radio" class="cr-chip" data-act="vpre" data-v="' + v.k + '" aria-checked="' + (d.voicePreset === v.k) + '">' + v.n + '</button>'; }).join('') + '</div>', { div: true }) +
@@ -564,23 +566,23 @@
       h += '<div class="cr-card">' + F('你們的關係', radios('rel', RELS, 'rel', 'two'), { div: true }) +
         relTextField(d) + '<div data-relwarn>' + relWarn() + '</div>' +
         sw('growth', '養成模式', d.growth ? '開著：親密度慢慢累積，關係一階一階往前走，通話、紅包等功能跟著解鎖' : '關了：通話、視訊、紅包、看手機都直接全開，不計親密度') + '</div>' +
-        '<div class="cr-card">' + sec('身邊的人', 'CIRCLE') + listEd('circle', [['name', '名字'], ['role', '和 TA 的關係（媽媽、好友、同事…）'], ['line', '一句話：這個人怎樣、怎麼相處']], '新增一個人', 6) + '</div>';
+        '<div class="cr-card">' + sec('身邊的人') + listEd('circle', [['name', '名字'], ['role', '和 TA 的關係（媽媽、好友、同事…）'], ['line', '一句話：這個人怎樣、怎麼相處']], '新增一個人', 6) + '</div>';
     } else if (k === 'habit') {
-      h += '<div class="cr-card">' + sec('每天的作息', 'ROUTINE') + '<div class="cr-times">' + [['wake', '起床'], ['work', '開始工作'], ['lunch', '午餐'], ['off', '下班'], ['sleep', '睡覺']].map(function (x) { return '<label>' + x[1] + '<input type="time" data-f="routine.' + x[0] + '" value="' + esc(d.routine[x[0]] || '') + '"></label>'; }).join('') + '</div></div>' +
+      h += '<div class="cr-card">' + sec('每天的作息') + '<div class="cr-times">' + [['wake', '起床'], ['work', '開始工作'], ['lunch', '午餐'], ['off', '下班'], ['sleep', '睡覺']].map(function (x) { return '<label>' + x[1] + '<input type="time" data-f="routine.' + x[0] + '" value="' + esc(d.routine[x[0]] || '') + '"></label>'; }).join('') + '</div></div>' +
         '<div class="cr-card">' + F('喜歡', tagIn('interests', '喜歡的東西', 12, R.likes), { div: true }) + F('不喜歡', tagIn('dislikes', '不喜歡的東西', 12), { div: true }) + F('雷點', tagIn('landmines', '一碰就不開心的事', 6), { div: true }) + '</div>' +
         '<div class="cr-card"><div class="cr-2">' + F('收入', inp('income', '小康、拮据、富有…', { max: 20 })) + F('花錢習慣', inp('spending', '省、愛買書…', { max: 40 })) + '</div>' +
         F('家的風格', chipsOne('homeStyle', [['', '不指定'], ['cream', '奶油'], ['japanese', '日式'], ['industrial', '工業'], ['cyber', '賽博霓虹']]), { div: true }) + '</div>';
     } else if (k === 'emo') {
       h += '<div class="cr-card">' + sw('showMood', '在聊天室顯示 TA 的心情', '') + '</div>' +
-        '<div class="cr-card">' + sec('平常的情緒', 'BASELINE') + MOODS.map(function (x) { return slider('mood.' + x[0], x[1], '', '', 0, 100, 1); }).join('') +
+        '<div class="cr-card">' + sec('平常的情緒') + MOODS.map(function (x) { return slider('mood.' + x[0], x[1], '', '', 0, 100, 1); }).join('') +
         '<p class="cr-hint">情緒會隨生活事件、休息和聊天慢慢變化，影響 TA 的語氣和想做的事；但不會用負面情緒逼你回覆、花錢或一直在線。</p></div>';
     } else if (k === 'mem') {
-      h += '<div class="cr-card">' + sec('核心記憶', 'MEMORY CORE') + '<p class="cr-hint" style="margin-top:-4px">TA 一開始就記得的事：你們的過去、重要的約定、TA 自己的經歷。建立後會寫進 TA 的長期記憶，聊再久都不會忘。</p>' +
+      h += '<div class="cr-card">' + sec('核心記憶') + '<p class="cr-hint" style="margin-top:-4px">TA 一開始就記得的事：你們的過去、重要的約定、TA 自己的經歷。建立後會寫進 TA 的長期記憶，聊再久都不會忘。</p>' +
         listEd('memories', [['', '例如：去年冬天我們在車站一起等過末班車', 'area']], '新增一條記憶', 12) + '</div>';
     } else if (k === 'auto') {
       h += '<div class="cr-card">' + F('主動傳訊息', radios('proactive', [{ k: 'off', n: '關閉主動訊息' }, { k: 'low', n: '低頻率 · 偶爾分享' }, { k: 'normal', n: '一般 · 每天少量訊息' }, { k: 'custom', n: '自訂每天上限' }]), { div: true }) +
         (d.proactive === 'custom' ? '<div style="margin-top:12px">' + slider('cap', '每天最多主動找你幾次', '', '', 1, 12, 1, function (v) { return v + ' 次'; }) + '</div>' : '') + '</div>' +
-        '<div class="cr-card">' + sec('TA 自己會做的事', 'LIFE') + AUTO.map(function (x) { return sw('auto.' + x[0], x[1], x[2]); }).join('') + '</div>' +
+        '<div class="cr-card">' + sec('TA 自己會做的事') + AUTO.map(function (x) { return sw('auto.' + x[0], x[1], x[2]); }).join('') + '</div>' +
         '<div class="cr-card">' + sw('dnd', '開啟免打擾時段', '22:00 到隔天 08:00 不主動傳訊息（會跟著你的作息調整）') + '</div>';
     } else if (k === 'social') {
       h += socialCard() + '<div class="cr-card" style="margin-top:12px">' + F('朋友圈顯示名稱', inp('social.nick', d.name || '眠川。', { max: 24 })) +
@@ -588,13 +590,13 @@
         '<button type="button" class="cr-btn ai" style="width:100%;margin-top:12px" data-act="names">' + svg(IC.spark) + 'AI 帳號命名生成器（一次 10 組）</button></div>' +
         '<div class="cr-card">' + F('朋友圈主題', '<div class="cr-themes">' + THEMES.map(function (t) { return '<button type="button" role="radio" class="cr-theme" data-act="theme" data-v="' + t.k + '" aria-checked="' + (d.social.theme === t.k) + '"><span style="background:' + t.bg + '"></span>' + t.n + '</button>'; }).join('') + '</div>', { div: true }) +
         '<div style="margin-top:14px">' + slider('social.alpha', '卡片透明度參數', '', '', 40, 100, 1, function (v) { return v + '%'; }) + '</div>' + sw('social.private', '設為私人帳號', '只有好友看得到') + '</div>' +
-        '<div class="cr-card">' + sec('其他帳號', 'ACCOUNTS') + '<p class="cr-hint" style="margin-top:-4px">小帳、創作帳、音樂帳…名稱不必跟本名一樣，TA 在不同帳號會有不同的樣子。</p>' + accEd() + '</div>';
+        '<div class="cr-card">' + sec('其他帳號') + '<p class="cr-hint" style="margin-top:-4px">小帳、創作帳、音樂帳…名稱不必跟本名一樣，TA 在不同帳號會有不同的樣子。</p>' + accEd() + '</div>';
     } else if (k === 'world') {
       h += '<div class="cr-card">' + F('世界觀', sel('world', WORLDS)) + F('世界設定', area('worldNote', d.world === 'neon' ? '例如：住在新霓市白塔科技區，在維修工作室打工' : '時代、地點、規則、重要的組織或事件…', { rows: 5, max: 1500 })) +
         '<p class="cr-hint">也可以把角色放進餘溫的大型世界，例如新霓市。</p></div>';
     } else if (k === 'ooc') {
-      h += '<div class="cr-card">' + sec('絕不會做的事', 'NEVER') + listEd('neverDo', [['', '例如：絕不會對你說謊']], '新增一條', 3) + '</div>' +
-        '<div class="cr-card">' + sec('核心規則', 'CORE') + '<p class="cr-hint" style="margin-top:-4px">最高優先、不能違背的人設規則，避免角色聊久了變成另一個人。</p>' + listEd('rules', [['', '例如：不管多累，回訊息都不會超過三句']], '新增一條規則', 10) + '</div>' +
+      h += '<div class="cr-card">' + sec('絕不會做的事') + listEd('neverDo', [['', '例如：絕不會對你說謊']], '新增一條', 3) + '</div>' +
+        '<div class="cr-card">' + sec('核心規則') + '<p class="cr-hint" style="margin-top:-4px">最高優先、不能違背的人設規則，避免角色聊久了變成另一個人。</p>' + listEd('rules', [['', '例如：不管多累，回訊息都不會超過三句']], '新增一條規則', 10) + '</div>' +
         '<div class="cr-card">' + F('TA 傳給你的第一句話', area('opening', '換行就是分開傳的訊息', { rows: 3, max: 300 })) + '</div>';
     }
     return h;
@@ -629,14 +631,14 @@
   function renderImport() {
     var I = S.imp || (S.imp = { text: '', parsed: null, note: '' });
     topBar(backBtn('回到入口'), '匯入已有角色', 'IMPORT', '');
-    var h = '<div><div class="cr-step-h"><small>IMPORT</small><h2>把角色帶進來</h2><p>支援角色卡 PNG、JSON（SillyTavern、餘溫匯出）、文字設定或 OC 人設檔。</p></div>' +
+    var h = '<div><div class="cr-step-h"><h2>把角色帶進來</h2><p>支援角色卡 PNG、JSON（SillyTavern、餘溫匯出）、文字設定或 OC 人設檔。</p></div>' +
       '<button type="button" class="cr-drop" data-act="impfile" style="width:100%">' + svg(IC.file) + '<b>選擇檔案</b><small>.png 角色卡 · .json · .txt · .md</small></button>' +
       '<div class="cr-card" style="margin-top:12px">' + '<label class="cr-f"><span>或貼上文字設定</span><textarea class="cr-in" data-imp rows="7" placeholder="姓名：朝霧 凜\n年齡：23\n職業：自由插畫師\n性格：清冷、溫柔……\n（也可以直接貼一整段 OC 人設）">' + esc(I.text) + '</textarea></label>' +
       '<button type="button" class="cr-btn ai" style="width:100%;margin-top:10px" data-act="imptext"' + (S.busy === 'imp' ? ' disabled' : '') + '>' + (S.busy === 'imp' ? '<span class="spin"></span>整理中…' : svg(IC.spark) + '整理成角色設定') + '</button>' +
       '<p class="cr-hint">有設定 AI 模型的話會讓 AI 幫忙整理成欄位；沒有的話照「姓名：」「性格：」這種格式讀。</p></div>';
     if (I.parsed) {
       var p = I.parsed;
-      h += '<div class="cr-card">' + sec('讀到的角色', 'RESULT') + '<div class="cr-pc"><span class="av" data-img="' + esc(p.avatar) + '"><span class="mono">' + mono(p.name) + '</span></span><span style="flex:1;min-width:0"><b>' + esc(p.name || '（沒有名字）') + '</b><small>' + esc(I.note || '') + '</small></span></div>' +
+      h += '<div class="cr-card">' + sec('讀到的角色') + '<div class="cr-pc"><span class="av" data-img="' + esc(p.avatar) + '"><span class="mono">' + mono(p.name) + '</span></span><span style="flex:1;min-width:0"><b>' + esc(p.name || '（沒有名字）') + '</b><small>' + esc(I.note || '') + '</small></span></div>' +
         (p.intro ? '<p style="margin:10px 2px 0;font-size:13px;line-height:20px;color:#D5DDF5">' + esc(clip(p.intro, 160)) + '</p>' : '') +
         '<div class="row" style="display:flex;gap:8px;margin-top:12px"><button type="button" class="cr-btn" data-act="impedit">用詳細創建檢查</button><button type="button" class="cr-btn p" data-act="impgo">直接建立</button></div></div>';
     }

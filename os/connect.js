@@ -1,4 +1,4 @@
-/* 餘溫 WARMTH CONNECT · 連接中心
+/* 餘溫 萬物互聯 · 連接中心
    ------------------------------------------------------------------
    手機螢幕小，所以不放 Tab 欄：第一層是一張清單，點進去是一整頁，左上角退回來。
      服務   想接的第三方服務清單，每一個都標真正的狀態（可連、只能跳轉、要官方授權、不可用）
@@ -135,7 +135,7 @@
   function hub() {
     var h = '<p class="cn-lead">下面每一項都標著它現在真正的狀態。</p>';
     CATS.forEach(function (c) {
-      h += '<section class="cn-cat"><h3>' + esc(c.n) + '<small>' + esc(c.mod) + '</small></h3><p class="cn-cd">' + esc(c.d) + '</p>';
+      h += '<section class="cn-cat"><h3>' + esc(c.n) + '</h3><p class="cn-cd">' + esc(c.d) + '</p>';
       c.items.forEach(function (it) {
         var st = ST[it.s] || ST.none;
         h += '<button type="button" class="cn-srv" data-c="srv" data-k="' + esc(c.k) + '" data-n="' + esc(it.n) + '">' +
@@ -294,7 +294,7 @@
   function wideUI() { try { return window.matchMedia('(min-width: 760px)').matches; } catch (e) { return false; } }
   function side() {
     var bd = badges(), p = S.page;
-    var h = '<div class="cn-brand"><small>WARMTH CONNECT</small><b>萬物互聯</b></div><div class="cn-nav">';
+    var h = '<div class="cn-brand"><b>萬物互聯</b></div><div class="cn-nav">';
     h += '<button type="button" class="cn-ni' + (p ? '' : ' on') + '" data-c="go" data-p=""><span>總覽</span></button>';
     ['hub', 'mcp', 'perm', 'task'].forEach(function (k) {
       h += '<button type="button" class="cn-ni' + (p === k ? ' on' : '') + '" data-c="go" data-p="' + k + '">' +
@@ -312,7 +312,6 @@
     var sd = document.getElementById('cnside');
     if (sd) sd.innerHTML = side();
     var it = PAGES[p];
-    document.getElementById('cnkick').textContent = it ? it.kick : 'WARMTH CONNECT';
     document.getElementById('cnttl').textContent = it ? it.n : '萬物互聯';
     root.classList.toggle('sub', !!p);
   }

@@ -1,5 +1,5 @@
 /* WARMTH OS · 讓 390×844 設計稿畫面填滿任何手機螢幕（bridge.js 會算比例） */
-html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--wos-bg, #070A1A); }
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--wos-bg, var(--wk-bg1, #F4F7FA)); }
 html, body { overscroll-behavior: none; touch-action: pan-x pan-y; -webkit-tap-highlight-color: transparent; }
 body { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 /* 捲動到底不要把整個畫面拖走；按壓由 bridge.js 統一處理（scale 回彈），設計稿原本的 :active 縮放就不疊上去 */
@@ -14,8 +14,8 @@ html.wos-press .tap:active, html.wos-press label.tap:active { transform: none; }
   width: var(--wos-dw, 390px) !important;
   max-width: none !important;
 }
-.wos-loading { position: fixed; inset: 0; display: grid; place-items: center; color: rgba(220, 230, 255, .55); font: 500 12px/1.4 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; letter-spacing: .3em; pointer-events: none; }
-.wos-toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); transform: translateX(-50%); z-index: 2147483000; max-width: 80vw; padding: 10px 16px; border-radius: 14px; background: rgba(14, 18, 40, .92); color: #EAF1FF; font: 500 13px/1.45 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; box-shadow: 0 10px 30px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(200, 215, 255, .16); pointer-events: none; opacity: 0; transition: opacity .25s; }
+.wos-loading { position: fixed; inset: 0; display: grid; place-items: center; color: var(--wk-ink-3, #9AA6B3); font: 400 13px/1.4 var(--wk-sans, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif); letter-spacing: .04em; pointer-events: none; }
+.wos-toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); transform: translateX(-50%); z-index: 2147483000; width: max-content; max-width: min(84vw, 360px); box-sizing: border-box; text-align: center; padding: 11px 18px; border-radius: 18px; background: var(--wk-surface-solid, #FFFFFF); color: var(--wk-ink, #27313D); font: 400 14px/1.45 var(--wk-sans, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif); box-shadow: var(--wk-edge, inset 0 0 0 1px rgba(255, 255, 255, .78)), var(--wk-float-shadow, 0 14px 36px -18px rgba(50, 72, 100, .4)); pointer-events: none; opacity: 0; transition: opacity .2s; }
 .wos-toast.on { opacity: 1; }
 
 /* ---------- 開場主題風格（html.wos-dskin；顏色變數由 bridge.js 依主題寫入，格式是 r,g,b）----------
@@ -29,14 +29,7 @@ html.wos-dskin {
   --d-sans: 'WarmthSans', -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
   --d-latin: 'WarmthLatin', 'Cormorant Garamond', Georgia, 'Songti TC', serif;
 }
-/* 提示訊息：和開場的提示同一種玻璃（這個主題的海色、亮邊、微光） */
-html.wos-dskin .wos-toast {
-  width: max-content; max-width: min(84vw, 340px); box-sizing: border-box; text-align: center;
-  border-radius: 22px; padding: 11px 20px; font: 400 13.5px/1.4 var(--d-sans); letter-spacing: .04em; color: rgb(var(--d-crystal));
-  background: linear-gradient(160deg, rgba(var(--d-sea), .9), rgba(var(--d-abyss), .94));
-  -webkit-backdrop-filter: blur(14px) saturate(150%); backdrop-filter: blur(14px) saturate(150%);
-  box-shadow: inset 0 1px 0 rgba(var(--d-crystal), .2), inset 0 0 0 1px rgba(var(--d-azglow), .16), 0 14px 34px -14px rgba(var(--d-night), .9), 0 0 30px -12px rgba(var(--d-azure), .5);
-}
+/* 提示訊息：開場主題風格時也用同一種（霧／夜的變數），不另外換成主題的海色 */
 
 /* ---------- 看不見的時候不畫：被別的 App 蓋住（wos-covered）或收到背景（wos-parked）時，CSS 動畫停在這一格，露出來接著動（bridge.js 同時把 rAF 排隊） ---------- */
 html.wos-covered *, html.wos-covered *::before, html.wos-covered *::after,
@@ -56,4 +49,4 @@ html.wos-flex .wos-fit {
 .wos-fit, .wos-fit * { scrollbar-width: none; }
 .wos-fit ::-webkit-scrollbar { width: 0; height: 0; background: transparent; }
 .wos-fit input, .wos-fit textarea, .wos-fit select, .wos-fit button { font-family: inherit; }
-.wos-fit :focus-visible { outline: 2px solid rgba(160, 190, 255, .7); outline-offset: 2px; }
+.wos-fit :focus-visible { outline: 2px solid var(--wk-acc, #557DA6); outline-offset: 2px; }

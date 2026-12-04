@@ -678,10 +678,10 @@
     var h = '<div class="' + roomCls() + '" id="rtroom">';
     h += '<div class="rt-room-bg">' + RT.sceneArt(M.scene) + '</div>';
     h += '<header class="rt-rhead"><button type="button" class="rt-back" data-a="r-leave" aria-label="' + (E.mode === 'replay' ? '返回檔案' : '返回大廳') + '">' + ic('back') + '</button>' +
-      '<div class="rt-rtitle"><small>ROUND TABLE' + (E.mode === 'replay' ? ' · REPLAY' : '') + '</small><b>ROOM ' + pad(M.no, 3) + ' · ' + esc(M.short) + '</b></div>' +
+      '<div class="rt-rtitle">' + (E.mode === 'replay' ? '<small>回放</small>' : '') + '<b>第 ' + M.no + ' 場 · ' + esc(M.short) + '</b></div>' +
       '<button type="button" class="rt-ic" data-a="sound" aria-label="聲音與動態">' + ic(P.amb ? 'sound' : 'mute') + '</button></header>';
     h += '<div class="rt-rstat" id="rtstat"></div>';
-    h += '<nav class="rt-vtabs" role="tablist" aria-label="視圖" style="--vi:' + vi + '">' + VIEWS.map(function (v) { return '<button type="button" role="tab" data-a="r-view" data-v="' + v[0] + '" aria-selected="' + (E.view === v[0]) + '" aria-label="' + v[1] + ' ' + v[2] + '"><b>' + v[1] + '</b></button>'; }).join('') + '</nav>';
+    h += '<nav class="rt-vtabs" role="tablist" aria-label="視圖" style="--vi:' + vi + '">' + VIEWS.map(function (v) { return '<button type="button" role="tab" data-a="r-view" data-v="' + v[0] + '" aria-selected="' + (E.view === v[0]) + '" aria-label="' + v[1] + '"><b>' + v[1] + '</b></button>'; }).join('') + '</nav>';
     G = RT.seatOrder(M).length > 8 ? GM : G0;
     var tb = { w: 390, h: STAGE_H, cx: TBL.cx, cy: TBL.cy, rx: TBL.rx, ry: TBL.ry, id: 'room' };
     var sh = seatsHtml();
@@ -720,7 +720,7 @@
       'style="' + pos + '--bd:' + (-((i * 1.37) % 5)).toFixed(2) + 's;--kd:' + (-((i * 2.9) % 11) - 2).toFixed(2) + 's;z-index:' + (Math.round(p.y) + 1) + '" aria-label="' + esc(x.name) + (host ? '，主持人' : '') + (you ? '（你的座位，點一下舉手）' : '，點一下指定為下一位') + '">' +
       '<span class="rt-seat-in"><span class="chair" aria-hidden="true"></span><span class="floor" aria-hidden="true"></span><span class="halo"></span><span class="ring"></span>' +
       (you ? '<span class="rt-av seat youav"><i>' + esc(Array.from ? Array.from(x.name)[0] : x.name.charAt(0)) + '</i></span><span class="hand">' + ic('hand') + '</span>' : av(x, 'seat')) + '</span>' +
-      '<span class="pin" aria-hidden="true">NEXT</span></button>',
+      '<span class="pin" aria-hidden="true">下一位</span></button>',
       '<span class="rt-sname' + cls + '" data-id="' + esc(x.id) + '" style="' + pos + '"><span class="nm"><span class="t">' + esc(x.name) + '</span>' + (host ? '<em>主持</em>' : '') + '</span></span>'];
   }
   function arcFrames(fromDeg, toDeg, n) {
@@ -825,11 +825,11 @@
   }
   function speechCard() {
     if (E.phase === 'seating' || M.plan.stage === 'seating') {
-      return '<div class="rt-speech seat-card"><small class="k">ENTERING THE ROOM</small><p class="rt-quiet">' + M.members.length + ' 位正沿著桌緣入座。<br>由<b>' + esc(nm(M.hostId)) + '</b>主持。</p></div>';
+      return '<div class="rt-speech seat-card"><p class="rt-quiet">' + M.members.length + ' 位正沿著桌緣入座。<br>由<b>' + esc(nm(M.hostId)) + '</b>主持。</p></div>';
     }
-    if (E.phase === 'replay-end') return '<div class="rt-speech done"><small class="k">END OF REPLAY</small><p class="rt-quiet">回放結束了。</p><div class="rt-sh-row"><button type="button" class="rt-btn" data-a="r-replay-again">從頭再放</button><button type="button" class="rt-btn p" data-a="r-leave">回到檔案</button></div></div>';
+    if (E.phase === 'replay-end') return '<div class="rt-speech done"><p class="rt-quiet">回放結束了。</p><div class="rt-sh-row"><button type="button" class="rt-btn" data-a="r-replay-again">從頭再放</button><button type="button" class="rt-btn p" data-a="r-leave">回到檔案</button></div></div>';
     if (E.phase === 'done' || (M.plan.stage === 'done' && !E.busy && E.mode === 'live')) {
-      return '<div class="rt-speech done"><small class="k">DISCUSSION COMPLETE</small><p class="rt-quiet">' + (M.plan.round || M.rules.rounds) + ' 輪討論結束了，' + esc(nm(M.hostId)) + '也做了總結。<br>把這場會議封存成一份檔案吧。</p><button type="button" class="rt-cta sm" data-a="r-archive"><span>封存會議成果</span>' + ic('arrow') + '</button></div>';
+      return '<div class="rt-speech done"><p class="rt-quiet">' + (M.plan.round || M.rules.rounds) + ' 輪討論結束了，' + esc(nm(M.hostId)) + '也做了總結。<br>把這場會議封存成一份檔案吧。</p><button type="button" class="rt-cta sm" data-a="r-archive"><span>封存會議成果</span>' + ic('arrow') + '</button></div>';
     }
     if (E.phase === 'error' && E.err) {
       var es = E.err.step;
@@ -842,12 +842,12 @@
     var cur = current();
     if (!cur || !cur.entry) {
       var nx = upcoming();
-      if (E.mode === 'replay') return '<div class="rt-speech idle"><small class="k">REPLAY</small><p class="rt-quiet">回放即將開始。' + esc(nm(nx || M.hostId)) + '會先開場。</p></div>';
-      return '<div class="rt-speech idle"><small class="k">THE ROOM IS QUIET</small><p class="rt-quiet">' + (M.status === 'paused' ? '會議暫停中。按「繼續」，' + esc(nm(nx || M.hostId)) + '就會開場。' : '桌邊很安靜。' + esc(nm(nx || M.hostId)) + '準備開場。') + '</p></div>';
+      if (E.mode === 'replay') return '<div class="rt-speech idle"><p class="rt-quiet">回放即將開始。' + esc(nm(nx || M.hostId)) + '會先開場。</p></div>';
+      return '<div class="rt-speech idle"><p class="rt-quiet">' + (M.status === 'paused' ? '會議暫停中。按「繼續」，' + esc(nm(nx || M.hostId)) + '就會開場。' : '桌邊很安靜。' + esc(nm(nx || M.hostId)) + '準備開場。') + '</p></div>';
     }
     var e = cur.entry, sp = E.phase === 'speaking', who = e.sp === 'user' ? '你' : nm(e.sp);
     return '<div class="rt-speech say' + (sp ? ' live' : '') + (e.sp === 'user' ? ' me' : '') + '"><div class="rt-sp-h">' + (e.sp === 'user' ? '<span class="rt-av sm youav"><i>你</i></span>' : av(mem(e.sp), 'sm')) + '<b title="' + esc(who) + '">' + esc(who) + '</b><em>' + kindLabel(e.kind, e.sp) + '</em><span class="st">' + (sp ? '<i class="eq" aria-hidden="true"><i></i><i></i><i></i></i>發言中' : M.status === 'paused' ? '已暫停' : E.phase === 'wait' ? '等你按下一位' : '剛說完') + '</span></div>' +
-      sayHtml(e) + '<div class="rt-sp-f"><span>ROUND ' + pad(e.round) + '</span><time>' + mmss(e.at) + '</time></div></div>';
+      sayHtml(e) + '<div class="rt-sp-f"><span>第 ' + e.round + ' 輪</span><time>' + mmss(e.at) + '</time></div></div>';
   }
   function nextRow() {
     if (E.mode === 'replay' || M.plan.stage === 'done' || E.archiving) return '';
@@ -865,7 +865,7 @@
     if (E.mode === 'replay') list = M.transcript.slice(0, Math.max(0, E.ri - 1));
     list = list.slice(-8).reverse();
     if (!list.length) return '';
-    return '<div class="rt-earlier"><div class="rt-sec-k"><span>稍早</span><small>EARLIER</small><button type="button" class="rt-link" data-a="r-view" data-v="transcript">全部逐字稿</button></div><ol>' + list.map(function (e) {
+    return '<div class="rt-earlier"><div class="rt-sec-k"><span>稍早</span><button type="button" class="rt-link" data-a="r-view" data-v="transcript">全部逐字稿</button></div><ol>' + list.map(function (e) {
       return '<li><b>' + esc(e.sp === 'user' ? '你' : nm(e.sp)) + '</b><p>' + esc(e.text) + '</p></li>';
     }).join('') + '</ol></div>';
   }
@@ -902,7 +902,7 @@
     if (v === 'atlas') {
       if (!E.atlas || force || !pane.querySelector('.rt-atlas')) {
         if (E.atlas) { E.atlas.destroy(); E.atlas = null; }
-        pane.innerHTML = '<div class="rt-atlas-bar"><span><b>THOUGHT ATLAS</b> · <span id="rtacount"></span></span><span id="rtastate"></span></div><div class="rt-atlas-host" id="rtatlas"></div>';
+        pane.innerHTML = '<div class="rt-atlas-bar"><span><b>觀點地圖</b> · <span id="rtacount"></span></span><span id="rtastate"></span></div><div class="rt-atlas-host" id="rtatlas"></div>';
         E.atlas = window.RTAtlas.create($('#rtatlas'), { topic: M.short || M.topic, calm: RT.calm(), onSelect: function (p) { if (p) RT.pointSheet(M, p, E.mode === 'replay'); }, onMove: function () { RT.saveSoon(M); } });
       }
       paintAtlas(); paintAtlasState();

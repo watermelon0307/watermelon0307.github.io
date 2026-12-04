@@ -78,7 +78,7 @@
   // ---------------------------------------------------------------- 外框
   function shell() {
     var d = new Date();
-    $('#app').innerHTML = '<header class="bar"><button type="button" class="ib" data-a="back" aria-label="返回">' + ico('back') + '</button><h1>WARMTH PET CLUB</h1><span class="date">' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日</span></header>' +
+    $('#app').innerHTML = '<header class="bar"><button type="button" class="ib" data-a="back" aria-label="返回">' + ico('back') + '</button><h1>桌寵小屋</h1><span class="date">' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日</span></header>' +
       '<main id="view" tabindex="-1"></main>' +
       '<nav class="tabs" aria-label="桌寵小屋">' + [['home', '首頁'], ['desk', '桌寵'], ['shop', '商城'], ['collect', '收藏'], ['me', '我的']].map(function (t) { return '<button type="button" data-tab="' + t[0] + '">' + ico(t[0]) + '<span>' + t[1] + '</span></button>'; }).join('') + '</nav>';
   }

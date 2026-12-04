@@ -429,7 +429,6 @@ body{margin:0}
   <!-- ================= bookshelf ================= -->
   <sc-if value="{{isShelf}}" hint-placeholder-val="{{true}}"><div class="shelf ns">
     <div class="stat"><span>電子手帳</span><a class="os" href="Home.dc.html" aria-label="回到主畫面">WARMTH OS</a></div>
-    <div class="eyb">୨୧ WARMTH DIARY ୨୧</div>
     <div class="h1">我的手帳</div>
     <div class="sub">把生活中的小小瞬間收藏起來。</div>
     <div class="acts">
@@ -529,7 +528,7 @@ body{margin:0}
 
   <!-- ================= mood calendar ================= -->
   <sc-if value="{{isMood}}" hint-placeholder-val="{{false}}"><div class="mood ns">
-    <div style="display: flex; align-items: center; gap: 6px"><button class="ib gl" sc-camel-on-click="{{md.back}}" aria-label="回到書架"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M15 6l-6 6 6 6"></path></svg></button><div style="flex: 1; text-align: center"><div class="eyb" style="margin-top: 0">୨୧ MOOD CALENDAR ୨୧</div><div style="font-family: 'Noto Serif TC', serif; font-size: 22px; font-weight: 700; margin-top: 2px">心情月曆</div></div><span style="width: 36px"></span></div>
+    <div style="display: flex; align-items: center; gap: 6px"><button class="ib gl" sc-camel-on-click="{{md.back}}" aria-label="回到書架"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M15 6l-6 6 6 6"></path></svg></button><div style="flex: 1; text-align: center"><div style="font-family: 'Noto Serif TC', serif; font-size: 22px; font-weight: 700; margin-top: 2px">心情月曆</div></div><span style="width: 36px"></span></div>
     <div class="gl" style="margin-top: 16px; padding: 14px; border-radius: 24px">
       <div style="display: flex; align-items: center"><button class="ib" sc-camel-on-click="{{md.prev}}" aria-label="上個月"><svg aria-hidden="true" width="17" height="17" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M14 6l-6 6 6 6"></path></svg></button><b style="flex: 1; text-align: center; font-size: 15px">{{md.t}}</b><button class="ib" sc-camel-on-click="{{md.next}}" aria-label="下個月"><svg aria-hidden="true" width="17" height="17" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M10 6l6 6-6 6"></path></svg></button></div>
       <div class="cal"><span class="dw">日</span><span class="dw">一</span><span class="dw">二</span><span class="dw">三</span><span class="dw">四</span><span class="dw">五</span><span class="dw">六</span><sc-for list="{{md.cells}}" as="x" hint-placeholder-count="7"><sc-if value="{{x.blank}}" hint-placeholder-val="{{false}}"><span></span></sc-if><sc-if value="{{x.real}}" hint-placeholder-val="{{true}}"><button sc-camel-on-click="{{x.go}}" style="background: {{x.bg}}" aria-current="{{x.today}}" aria-label="{{x.lbl}}">{{x.n}}<sc-if value="{{x.note}}" hint-placeholder-val="{{false}}"><i></i></sc-if></button></sc-if></sc-for></div>

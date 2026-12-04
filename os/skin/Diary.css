@@ -1,79 +1,79 @@
-/* 手帳（Diary）的統一介面：深夜藍玻璃（os/skin/kit.css）
-   書架、頂部、工具列、抽屜、按鈕、選項換成夜藍玻璃。
+/* 手帳（Diary）的統一介面：霧 Mist（淺色預設＋夜）（os/skin/kit.css）
+   書架、頂部、工具列、抽屜、按鈕、選項換成霧白實色表面（玻璃只留給浮在內容上的工具列）。
    書本封面／內頁紙張／貼紙／照片／心情日曆的色塊／系統鍵盤都是內容，不改（每本書自己的封面主題保留）。 */
 html.wk .DD {
   color: var(--wk-ink);
   background: var(--wk-bg);
 }
-html.wk .DD::before { background: radial-gradient(rgba(255, 255, 255, .025) 1px, rgba(0, 0, 0, 0) 1.5px) 0 0 / 9px 9px; }
+html.wk .DD::before { display: none; }
 html.wk .DD :is(input, textarea)::placeholder { color: var(--wk-ink-3); }
-/* 玻璃面板（頂部列、工具列、底部 dock、卡片） */
+/* 面板（頂部列、工具列、底部 dock、卡片）：實色 */
 html.wk .DD .gl {
   background: var(--wk-card); border-color: transparent;
-  box-shadow: var(--wk-edge), var(--wk-shadow);
+  box-shadow: var(--wk-edge);
 }
-html.wk .DD.low .gl, html.wk .low .DD .gl { background: rgba(20, 28, 66, .96); }
-/* 頂部：36px 玻璃圓鈕；大標題＋英文小字 */
+html.wk .DD.low .gl, html.wk .low .DD .gl { background: var(--wk-surface-solid-2); }
+/* 頂部：36px 圓鈕；大標題（英文小字已從模板拿掉） */
 html.wk .DD .ib:not(.th):not([style*="background"]) {
   color: var(--wk-ink);
-  background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04));
-  box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 8px 18px -10px rgba(0, 0, 0, .6);
+  background: var(--wk-surface-2);
+  box-shadow: none;
 }
 html.wk .DD .top .tt small, html.wk .DD .saved { color: var(--wk-ink-3); }
-html.wk .DD .eyb { font-size: 10.5px; font-weight: 600; letter-spacing: .3em; color: var(--wk-ink-3); }
-html.wk .DD .h1 { font-family: var(--wk-sans); font-weight: 800; font-size: 28px; letter-spacing: .08em; background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--wk-ink); }
+html.wk .DD .h1 { font-family: var(--wk-serif); font-weight: 700; font-size: 28px; letter-spacing: .02em; background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--wk-ink); }
 html.wk .DD .sub { color: var(--wk-ink-2); }
-html.wk .DD .os { background: rgba(255, 255, 255, .08); box-shadow: var(--wk-edge); color: var(--wk-ink-3); }
+html.wk .DD .os { background: var(--wk-surface-2); box-shadow: none; color: var(--wk-ink-3); }
 html.wk .DD .stat { color: var(--wk-ink); }
-html.wk .DD .lab { font-size: 10.5px; font-weight: 600; letter-spacing: .3em; color: var(--wk-ink-3); }
+html.wk .DD .lab { font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--wk-ink-2); }
 html.wk .DD :is(.note, .shs, .trow small, .meta small, .lrow .nm small, .imp small, .cal .dw) { color: var(--wk-ink-3); }
 html.wk .DD .sl b { color: var(--wk-ink-2); }
 /* 書架：快捷鍵卡片、層板、新增書本 */
-html.wk .DD .acts > * { background: var(--wk-card); box-shadow: var(--wk-edge), var(--wk-shadow); border-color: transparent; }
+html.wk .DD .acts > * { background: var(--wk-card); box-shadow: var(--wk-edge); border-color: transparent; }
 html.wk .DD .slot::after {
-  background: linear-gradient(180deg, rgba(200, 215, 255, .2), rgba(60, 74, 140, .2));
-  box-shadow: 0 10px 18px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .3);
+  background: var(--wk-surface-solid-2);
+  box-shadow: 0 8px 14px -6px var(--wk-scrim);
 }
 html.wk .DD .newbk { border-color: var(--wk-line-2); color: var(--wk-acc); }
 html.wk .DD .thadd { border-color: var(--wk-line-2); color: var(--wk-acc); }
-html.wk .DD .prog { background: rgba(255, 255, 255, .1); }
-html.wk .DD .prog i { background: var(--wk-acc-grad); }
+html.wk .DD .prog { background: var(--wk-surface-2); }
+html.wk .DD .prog i { background: var(--wk-ink-2); }
 /* 按鈕 */
-html.wk .DD .btn { background: rgba(255, 255, 255, .08); border-color: transparent; box-shadow: var(--wk-edge); color: var(--wk-ink); }
-html.wk .DD .btn.pri { color: var(--wk-acc-ink); background: var(--wk-acc-grad); border-color: transparent; box-shadow: 0 10px 22px -12px rgba(150, 170, 255, .8); }
-html.wk .DD .btn.dan { color: var(--wk-bad); background: rgba(255, 143, 163, .14); border-color: transparent; box-shadow: inset 0 0 0 1px rgba(255, 143, 163, .28); }
+html.wk .DD .btn { background: var(--wk-surface-2); border-color: transparent; box-shadow: none; color: var(--wk-ink); }
+html.wk .DD .btn.pri { color: var(--wk-acc-ink); background: var(--wk-acc-grad); border-color: transparent; box-shadow: none; }
+html.wk .DD .btn.dan { color: var(--wk-bad); background: var(--wk-bad-soft); border-color: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wk-bad) 28%, transparent); }
 html.wk .DD .sact.dan { color: var(--wk-bad); }
 /* 選項 chip／開關／滑桿／輸入框 */
-html.wk .DD .chip { color: var(--wk-ink-2); background: rgba(255, 255, 255, .07); border-color: var(--wk-line); }
-html.wk .DD .chip[aria-pressed="true"] { color: var(--wk-acc-ink); background: var(--wk-acc-grad); border-color: transparent; }
-html.wk .DD .tg { background: rgba(255, 255, 255, .14); }
-html.wk .DD .tg[aria-checked="true"] { background: var(--wk-acc-grad); }
-html.wk .DD input[type=range]::-webkit-slider-runnable-track { background: var(--wk-acc-grad); }
-html.wk .DD input[type=range]::-moz-range-track { background: var(--wk-acc-grad); }
-html.wk .DD .tin { background: rgba(255, 255, 255, .07) !important; border-color: var(--wk-line) !important; border-radius: 14px; }
-html.wk .DD .sw[aria-pressed="true"] { box-shadow: 0 0 0 2px #0E1434, 0 0 0 4px var(--wk-acc); }
-html.wk .DD .tile { background: rgba(255, 255, 255, .07); border-color: var(--wk-line); }
-html.wk .DD .tile[aria-pressed="true"] { border-color: var(--wk-acc); background: rgba(169, 196, 255, .16); }
-html.wk .DD .ptile[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--wk-acc), 0 0 0 4px rgba(169, 196, 255, .3); }
-html.wk .DD .lrow[aria-pressed="true"] { background: rgba(169, 196, 255, .14); box-shadow: inset 0 0 0 1px rgba(169, 196, 255, .3); }
-html.wk .DD .mib { background: rgba(255, 255, 255, .07); }
-html.wk .DD .mib[aria-pressed="true"] { background: rgba(169, 196, 255, .26); }
-html.wk .DD .imp { background: rgba(255, 255, 255, .05); box-shadow: var(--wk-edge); }
+html.wk .DD .chip { color: var(--wk-ink-2); background: var(--wk-surface-2); border-color: transparent; }
+html.wk .DD .chip[aria-pressed="true"] { color: var(--wk-acc); background: var(--wk-acc-soft); border-color: transparent; }
+html.wk .DD .tg { background: var(--wk-surface-2); }
+html.wk .DD .tg[aria-checked="true"] { background: var(--wk-acc); }
+html.wk .DD input[type=range]::-webkit-slider-runnable-track { background: var(--wk-acc); }
+html.wk .DD input[type=range]::-moz-range-track { background: var(--wk-acc); }
+html.wk .DD .tin { background: var(--wk-surface-2) !important; border-color: transparent !important; border-radius: 10px; }
+html.wk .DD .sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--wk-scrim), 0 0 0 4px var(--wk-acc); }
+html.wk .DD .tile { background: var(--wk-surface-2); border-color: transparent; }
+html.wk .DD .tile[aria-pressed="true"] { border-color: var(--wk-acc); background: var(--wk-surface-2); }
+html.wk .DD .ptile[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--wk-bg0), 0 0 0 4px var(--wk-acc); }
+html.wk .DD .lrow[aria-pressed="true"] { background: var(--wk-surface-2); box-shadow: inset 0 0 0 1.5px var(--wk-acc); }
+html.wk .DD .mib { background: var(--wk-surface-2); }
+html.wk .DD .mib[aria-pressed="true"] { background: var(--wk-surface-2); }
+html.wk .DD .imp { background: var(--wk-surface); box-shadow: none; }
 html.wk .DD .th[aria-pressed="true"] { outline-color: var(--wk-acc); }
 html.wk .DD .pin i { border-color: var(--wk-acc); }
 html.wk .DD .pin i[aria-pressed="true"] { background: var(--wk-acc); }
-html.wk .DD .pad button { background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); }
-html.wk .DD .cal button[aria-current="true"] { box-shadow: 0 0 0 2px #0E1434, 0 0 0 4px var(--wk-acc); }
-/* 編輯器下方工具列：選中格＝淡藍玻璃 */
+html.wk .DD .pad button { background: var(--wk-surface-2); box-shadow: none; }
+html.wk .DD .cal button[aria-current="true"] { box-shadow: 0 0 0 2px var(--wk-scrim), 0 0 0 4px var(--wk-acc); }
+/* 編輯器下方工具列（浮在紙上＝玻璃）：選中＝白字＋杏色 */
 html.wk .DD .dock button { color: var(--wk-ink-3); }
-html.wk .DD .dock button[aria-pressed="true"] { color: var(--wk-ink); background: rgba(169, 196, 255, .16); box-shadow: inset 0 0 0 1px rgba(169, 196, 255, .22); }
+html.wk .DD .dock button[aria-pressed="true"] { color: var(--wk-acc); background: var(--wk-surface-2); box-shadow: none; }
+html.wk .DD .dock.gl, html.wk .DD .gl.dock { background: var(--wk-glass); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }
 /* 抽屜、確認框、提示 */
-html.wk .DD .shbk { background: rgba(3, 5, 16, .55); }
+html.wk .DD .shbk { background: var(--wk-scrim); }
 html.wk .DD .sheet {
-  background: linear-gradient(rgba(255, 255, 255, .06), rgba(255, 255, 255, 0) 90px), #0E1434;
-  border-color: var(--wk-line); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 -14px 34px -16px rgba(0, 0, 0, .7);
+  background: var(--wk-surface);
+  border-color: var(--wk-line); box-shadow: inset 0 1px 0 var(--wk-line), var(--wk-float-shadow);
 }
-html.wk .DD .sht { font-weight: 800; }
-html.wk .DD .grab { background: rgba(255, 255, 255, .22); }
-html.wk .DD .cfb { background: #0E1434; box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 18px 40px -18px rgba(0, 0, 0, .8); }
-html.wk .DD .toast { background: rgba(20, 28, 66, .94); color: var(--wk-ink); border-color: var(--wk-line-2); }
+html.wk .DD .sht { font-weight: 600; }
+html.wk .DD .grab { background: var(--wk-surface); }
+html.wk .DD .cfb { background: var(--wk-surface-solid); box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }
+html.wk .DD .toast { background: var(--wk-surface-solid); color: var(--wk-ink); border-color: var(--wk-line); box-shadow: var(--wk-float-shadow); }

@@ -1,15 +1,15 @@
-/* 桌遊工坊（BoardWorkshop）的統一介面：深夜藍玻璃（os/skin/kit.css）
+/* 桌遊工坊（BoardWorkshop）的統一介面：霧 Mist（淺色預設＋夜）（os/skin/kit.css）
    企劃書（象牙紙）、棋盤編輯的切割墊、規則節點圖、卡面、測試室的牌桌與紀錄紙帶都是作品內容，不改。 */
 /* ── 共用（桌遊俱樂部與桌遊工坊都是 os/bg.css 的 .bg-root；兩個 skin 各放一份同樣的這段） ──
-   原本是深綠絨布＋胡桃木＋黃銅。外框（底、頂部、按鈕、板子、分頁列、抽屜、輸入、提示）換成深夜藍玻璃；
+   原本是深綠絨布＋胡桃木＋黃銅。外框（底、頂部、按鈕、板子、分頁列、抽屜、輸入、提示）換成 霧 Mist（淺色預設＋夜） 的實色表面（玻璃只留給分頁列與抽屜）；
    陳列櫃插畫、棋盤、3D 牌桌、卡牌、象牙紙（規則紙、卡面預覽）是內容，維持原樣（在那些元素裡把 token 還原）。 */
 html.wk .bg-root {
-  --bg-ink: #060915; --bg-felt: #0A0F28; --bg-felt2: #121A42; --bg-felt3: #1B2450; --bg-walnut: #151C40; --bg-walnut2: #1D2650;
-  --bg-text: #EAF1FF; --bg-sub: #AFC0E8; --bg-dim: #8E9DC6; --bg-faint: #5F6E96;
-  --bg-brass: #A9C4FF; --bg-brass2: #C9D8FF; --bg-brass3: #6F82B8; --bg-sage: #C9B2FF; --bg-sage2: #9C8BD6; --bg-rose: #FF8FA3;
-  --bg-line: rgba(200, 215, 255, .13); --bg-line2: rgba(200, 215, 255, .22); --bg-line3: rgba(200, 215, 255, .36); --bg-hi: rgba(255, 255, 255, .08);
-  --bg-glass: rgba(20, 28, 66, .9); --bg-scrim: rgba(3, 5, 16, .55); --bg-shadow: 0 14px 30px -18px rgba(0, 0, 0, .75);
-  color: var(--wk-ink); background: #0A0F28;
+  --bg-ink: var(--wk-btn-ink); --bg-felt: var(--wk-bg1); --bg-felt2: var(--wk-surface-solid); --bg-felt3: var(--wk-surface-solid-2); --bg-walnut: var(--wk-surface-solid); --bg-walnut2: var(--wk-surface-solid-2);
+  --bg-text: var(--wk-ink); --bg-sub: var(--wk-ink-2); --bg-dim: var(--wk-ink-3); --bg-faint: var(--wk-ink-3);
+  --bg-brass: var(--wk-acc); --bg-brass2: var(--wk-ink-2); --bg-brass3: var(--wk-ink-3); --bg-sage: var(--wk-ink-2); --bg-sage2: var(--wk-ink-3); --bg-rose: var(--wk-bad);
+  --bg-line: var(--wk-line); --bg-line2: var(--wk-line-2); --bg-line3: var(--wk-line-2); --bg-hi: var(--wk-surface-2);
+  --bg-glass: var(--wk-surface-solid-2); --bg-scrim: var(--wk-scrim); --bg-shadow: 0 14px 30px -18px var(--wk-scrim);
+  color: var(--wk-ink); background: var(--wk-bg1);
 }
 /* 內容：陳列櫃、獎盃架、推薦對局的小棋盤、3D／2D 牌桌、卡牌、象牙紙 → 原本的黃銅與絨布 */
 html.wk .bg-root :is(.bgc-cab, .bgc-shelf-empty, .bgc-board, .bgp-stage, .bgp-2d, .bgt-2d-in, .bgcard, .bgcard-slot, .bg-paper, .bgw-graph, .bgw-stage-in) {
@@ -18,107 +18,107 @@ html.wk .bg-root :is(.bgc-cab, .bgc-shelf-empty, .bgc-board, .bgp-stage, .bgp-2d
   --bg-brass: #C9AE7C; --bg-brass2: #E3CC9A; --bg-brass3: #8E7650; --bg-sage: #B9C8A8; --bg-sage2: #8FA487; --bg-rose: #D69D8E;
   --bg-line: rgba(227, 204, 154, .13); --bg-line2: rgba(227, 204, 154, .26); --bg-line3: rgba(227, 204, 154, .44); --bg-hi: rgba(255, 244, 220, .07);
 }
-/* 底：深夜藍漸層（拿掉絨布纖維） */
+/* 底：霧白（夜：墨藍），拿掉絨布纖維與暗角 */
 html.wk .bg-root .bg-felt { background: var(--wk-bg); }
 html.wk .bg-root .bg-felt::before { display: none; }
-html.wk .bg-root .bg-felt::after { background: radial-gradient(130% 90% at 50% 40%, transparent 60%, rgba(3, 5, 16, .45) 100%); }
+html.wk .bg-root .bg-felt::after { display: none; }
 
 /* 頂部 */
 html.wk .bg-root .bg-top { grid-template-columns: 36px 1fr auto; }
-html.wk .bg-root .bg-top-title b { font: 800 17px/1.2 var(--wk-sans); letter-spacing: .02em; margin-right: 0; color: var(--wk-ink); }
-html.wk .bg-root .bg-top-title small { font: 600 10.5px/1.3 var(--wk-sans); letter-spacing: .3em; color: var(--wk-ink-3); }
+html.wk .bg-root .bg-top-title b { font: 600 17px/1.2 var(--wk-serif); letter-spacing: .02em; margin-right: 0; color: var(--wk-ink); }
+html.wk .bg-root .bg-top-title small { font: 400 12px/1.3 var(--wk-sans); letter-spacing: 0; text-transform: none; color: var(--wk-ink-3); }
 html.wk .bg-root .bg-ic {
   width: 36px; height: 36px; color: var(--wk-ink);
-  background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04));
-  box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 8px 18px -10px rgba(0, 0, 0, .6);
-  -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur);
+  background: var(--wk-surface-2);
+  box-shadow: none;
 }
 html.wk .bg-root .bg-ic svg { width: 18px; height: 18px; }
 html.wk .bg-root .bg-ic::after { inset: -4px; }
-/* 字級：標題改黑體粗字，英文小字統一 */
-html.wk .bg-root :is(.bg-h1) { font: 800 28px/1.18 var(--wk-sans); letter-spacing: .02em; margin-right: 0; }
-html.wk .bg-root :is(.bg-h2, .bg-state h3) { font-family: var(--wk-sans); font-weight: 800; letter-spacing: .04em; margin-right: 0; }
-html.wk .bg-root .bg-eyebrow { font: 600 10.5px/1.3 var(--wk-sans); letter-spacing: .3em; color: var(--wk-ink-3); }
+/* 字級：黑體、字距 0；英文小字不再輸出 */
+html.wk .bg-root :is(.bg-h1) { font: 700 28px/1.18 var(--wk-serif); letter-spacing: .02em; margin-right: 0; }
+html.wk .bg-root :is(.bg-h2, .bg-state h3) { font-family: var(--wk-serif); font-weight: 600; letter-spacing: .02em; margin-right: 0; }
+html.wk .bg-root .bg-eyebrow { font: 500 13px/1.3 var(--wk-sans); letter-spacing: 0; text-transform: none; color: var(--wk-ink-2); }
 html.wk .bg-root .bg-link { color: var(--wk-acc); }
 
 /* 按鈕 */
-html.wk .bg-root .bg-btn { color: var(--wk-ink); background: rgba(255, 255, 255, .08); box-shadow: var(--wk-edge); }
-html.wk .bg-root .bg-btn.is-primary { color: var(--wk-acc-ink); font-weight: 700; background: var(--wk-acc-grad); box-shadow: 0 10px 24px -12px rgba(150, 170, 255, .8); }
+html.wk .bg-root .bg-btn { color: var(--wk-ink); background: var(--wk-surface-2); box-shadow: none; border-radius: 12px; }
+html.wk .bg-root .bg-btn.is-primary { color: var(--wk-acc-ink); font-weight: 600; background: var(--wk-acc-grad); box-shadow: none; }
 html.wk .bg-root .bg-btn.is-ghost { background: transparent; box-shadow: inset 0 0 0 1px var(--wk-line-2); }
-html.wk .bg-root .bg-btn.is-danger { background: rgba(255, 143, 163, .1); color: var(--wk-bad); box-shadow: inset 0 0 0 1px rgba(255, 143, 163, .32); }
+html.wk .bg-root .bg-btn.is-danger { background: var(--wk-bad-soft); color: var(--wk-bad); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wk-bad) 32%, transparent); }
 html.wk .bg-root .bg-btn[aria-pressed="true"] { color: var(--wk-acc-ink); background: var(--wk-acc-grad); box-shadow: none; }
 
-/* 底部分頁：浮起的玻璃膠囊 */
+/* 底部分頁：浮在內容上的玻璃列；選中＝白字＋杏色小點 */
 html.wk .bg-root .bg-tabbar {
-  left: 12px; right: 12px; bottom: 10px; height: 60px; padding: 6px; border-radius: 30px; gap: 2px;
-  background: linear-gradient(rgba(255, 255, 255, .1), rgba(255, 255, 255, .03)), rgba(16, 22, 54, .78);
-  box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 14px 30px -14px rgba(0, 0, 0, .8);
-  -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur);
+  left: 12px; right: 12px; bottom: 10px; height: 60px; padding: 6px; border-radius: 20px; gap: 2px;
+  background: var(--wk-glass);
+  box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow);
+  -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur);
 }
-html.wk .bg-root .bg-tab { min-height: 48px; border-radius: 24px; color: var(--wk-ink-3); font-size: 11px; letter-spacing: .08em; margin-right: 0; gap: 3px; }
-html.wk .bg-root .bg-tab::before, html.wk .bg-root .bg-tab::after { display: none; }
-html.wk .bg-root .bg-tab[aria-selected="true"] { color: var(--wk-ink); background: rgba(169, 196, 255, .16); box-shadow: inset 0 0 0 1px rgba(169, 196, 255, .22); }
+html.wk .bg-root .bg-tab { position: relative; min-height: 48px; border-radius: 14px; color: var(--wk-ink-3); font-size: 11px; letter-spacing: 0; margin-right: 0; gap: 3px; }
+html.wk .bg-root .bg-tab::before { display: none; }
+html.wk .bg-root .bg-tab::after { display: none; content: ''; position: absolute; left: 50%; bottom: 1px; width: 4px; height: 4px; margin-left: -2px; border-radius: 2px; background: var(--wk-acc); }
+html.wk .bg-root .bg-tab[aria-selected="true"] { color: var(--wk-acc); background: transparent; box-shadow: none; }
 html.wk .bg-root .bg-tab svg { width: 20px; height: 20px; }
 /* 頁內分頁 */
 html.wk .bg-root .bg-seg-tab { color: var(--wk-ink-3); }
 html.wk .bg-root .bg-seg-tab[aria-selected="true"] { color: var(--wk-ink); }
-html.wk .bg-root .bg-seg-tab[aria-selected="true"]::after { height: 2px; background: var(--wk-acc-grad); }
-html.wk .bg-root .bg-sect::after { background: linear-gradient(90deg, var(--wk-line-2), transparent); }
+html.wk .bg-root .bg-seg-tab[aria-selected="true"]::after { height: 2px; background: var(--wk-acc); }
+html.wk .bg-root .bg-sect::after { display: none; }
 
-/* 板子 → 玻璃卡片（拿掉黃銅角標） */
-html.wk .bg-root .bg-plate { border-radius: 20px; background: var(--wk-card); box-shadow: var(--wk-edge), var(--wk-shadow); }
+/* 板子 → 實色卡片（拿掉黃銅角標） */
+html.wk .bg-root .bg-plate { border-radius: var(--wk-r); background: var(--wk-card); box-shadow: none; }
 html.wk .bg-root .bg-plate::before, html.wk .bg-root .bg-plate::after { display: none; }
 html.wk .bg-root :is(.bg-list > li, .bg-row) { border-bottom-color: var(--wk-line); }
 
 /* 狀態標籤 */
-html.wk .bg-root .bg-tag { border-radius: 11px; padding: 0 9px 0 8px; }
-html.wk .bg-root .bg-tag[data-s="playable"] { color: var(--wk-acc-ink); background: var(--wk-acc-grad); box-shadow: none; }
-html.wk .bg-root .bg-tag[data-s="playable"]::before { background: var(--wk-acc-ink); }
-html.wk .bg-root .bg-notice { border-radius: 20px; background: rgba(169, 196, 255, .08); box-shadow: var(--wk-edge); }
+html.wk .bg-root .bg-tag { border-radius: 6px; padding: 0 8px; }
+html.wk .bg-root .bg-tag[data-s="playable"] { color: var(--wk-ok); background: color-mix(in srgb, var(--wk-ok) 14%, transparent); box-shadow: none; }
+html.wk .bg-root .bg-tag[data-s="playable"]::before { background: var(--wk-ok); }
+html.wk .bg-root .bg-notice { border-radius: var(--wk-r); background: var(--wk-surface); box-shadow: none; }
 html.wk .bg-root .bg-dots i { background: var(--wk-acc); }
 html.wk .bg-root .bg-state-art { color: var(--wk-acc); }
 
-/* 頭像底色 */
-html.wk .bg-root .bg-face { background: radial-gradient(circle at 35% 30%, #3A4C8A, #1B2450); box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 0 0 2px #0A0F28, 0 0 0 3px rgba(169, 196, 255, .4); }
-html.wk .bg-root .bg-face.me { background: radial-gradient(circle at 35% 30%, #6C5BC0, #2E2A6A); }
-html.wk .bg-root .bg-face.is-turn { box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 0 0 2px #0A0F28, 0 0 0 3.5px var(--wk-acc), 0 0 16px rgba(169, 196, 255, .5); }
+/* 頭像底色：低飽和實色 */
+html.wk .bg-root .bg-face { background: var(--wk-surface-solid-2); box-shadow: 0 0 0 2px var(--wk-bg0); }
+html.wk .bg-root .bg-face.me { background: var(--wk-surface-solid-2); }
+html.wk .bg-root .bg-face.is-turn { box-shadow: 0 0 0 2px var(--wk-bg0), 0 0 0 3.5px var(--wk-acc); }
 
 /* 輸入、開關 */
-html.wk .bg-root .bg-input { border-radius: 14px; color: var(--wk-ink); background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); }
+html.wk .bg-root .bg-input { border-radius: 10px; color: var(--wk-ink); background: var(--wk-surface-2); box-shadow: none; }
 html.wk .bg-root .bg-input::placeholder { color: var(--wk-ink-3); }
 html.wk .bg-root .bg-input:focus { outline-color: var(--wk-acc); }
-html.wk .bg-root .bg-switch { background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1px var(--wk-line-2); }
-html.wk .bg-root .bg-switch::after { background: #fff; }
-html.wk .bg-root .bg-switch[aria-checked="true"] { background: var(--wk-acc-grad); }
+html.wk .bg-root .bg-switch { background: var(--wk-surface-2); box-shadow: none; }
+html.wk .bg-root .bg-switch::after { background: var(--wk-btn); }
+html.wk .bg-root .bg-switch[aria-checked="true"] { background: var(--wk-acc); }
 
 /* 抽屜、提示 */
-html.wk .bg-root .bg-scrim { background: rgba(3, 5, 16, .55); }
-html.wk .bg-root .bg-drawer, html.wk .bg-root .bg-drawer.is-felt { background: #0E1434; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 0 1px var(--wk-line), 0 -30px 60px -30px rgba(0, 0, 0, .9); }
-html.wk .bg-root .bg-drawer-grab::before { background: rgba(200, 215, 255, .3); }
+html.wk .bg-root .bg-scrim { background: var(--wk-scrim); }
+html.wk .bg-root .bg-drawer, html.wk .bg-root .bg-drawer.is-felt { background: var(--wk-glass); box-shadow: inset 0 1px 0 var(--wk-line), var(--wk-float-shadow); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); }
+html.wk .bg-root .bg-drawer-grab::before { background: var(--wk-surface-2); }
 html.wk .bg-root .bg-drawer-foot { box-shadow: inset 0 1px 0 var(--wk-line); }
-html.wk .bg-root .bg-toast { bottom: 84px; background: rgba(20, 28, 66, .94); color: var(--wk-ink); box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 12px 26px -14px rgba(0, 0, 0, .7); }
+html.wk .bg-root .bg-toast { bottom: 84px; background: var(--wk-surface-solid); color: var(--wk-ink); box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }
 html.wk .bg-root.no-tabbar .bg-toast { bottom: 40px; }
 
-/* 牌桌（bg-play）上方的 HUD：棋盤本身不動，只把上緣的漸層換成夜藍 */
-html.wk .bg-root .bgp-top { background: linear-gradient(180deg, rgba(8, 12, 34, .9) 0%, rgba(8, 12, 34, .6) 70%, rgba(8, 12, 34, 0) 100%); }
-html.wk .bg-root .bgp-name { font-family: var(--wk-sans); font-weight: 800; letter-spacing: .04em; }
+/* 牌桌（bg-play）上方的 HUD：棋盤本身不動，只把上緣的漸層換成霧白（夜：墨藍） */
+html.wk .bg-root .bgp-top { background: linear-gradient(180deg, var(--wk-bg1) 0%, var(--wk-scrim) 70%, transparent 100%); }
+html.wk .bg-root .bgp-name { font-family: var(--wk-serif); font-weight: 600; letter-spacing: .02em; }
 
 /* ── 工坊自己的畫面 ── */
-html.wk #bgw .bgw-title small { font: 500 11.5px/1.3 var(--wk-sans); letter-spacing: .04em; color: var(--wk-ink-3); }
+html.wk #bgw .bgw-title small { font: 400 12px/1.3 var(--wk-sans); letter-spacing: 0; color: var(--wk-ink-3); }
 html.wk #bgw #bgw-save[data-s="failed"] { color: var(--wk-bad); }
-html.wk #bgw .bgw-h3 { font: 800 14px/1.4 var(--wk-sans); letter-spacing: .04em; }
-html.wk #bgw .bgw-chip { color: var(--wk-ink-2); background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); }
+html.wk #bgw .bgw-h3 { font: 500 13px/1.4 var(--wk-sans); letter-spacing: 0; color: var(--wk-ink-2); }
+html.wk #bgw .bgw-chip { color: var(--wk-ink-2); background: var(--wk-surface-2); box-shadow: none; }
 html.wk #bgw .bgw-chip.is-on { color: var(--wk-acc-ink); background: var(--wk-acc-grad); box-shadow: none; }
-html.wk #bgw .bgw-chip[aria-disabled="true"] { color: var(--wk-ink-3); background: rgba(255, 255, 255, .04); }
+html.wk #bgw .bgw-chip[aria-disabled="true"] { color: var(--wk-ink-3); background: var(--wk-surface-2); }
 html.wk #bgw .bgw-select { background-image: linear-gradient(45deg, transparent 50%, var(--wk-acc) 50%), linear-gradient(135deg, var(--wk-acc) 50%, transparent 50%); }
-html.wk #bgw .bgw-tpl { border-radius: 20px; background: var(--wk-card); box-shadow: var(--wk-edge), var(--wk-shadow); }
+html.wk #bgw .bgw-tpl { border-radius: var(--wk-r); background: var(--wk-card); box-shadow: none; }
 html.wk #bgw .bgw-tpl-main small { color: var(--wk-ink-3); }
-html.wk #bgw .bgw-tpl-main b { font-family: var(--wk-sans); font-weight: 800; letter-spacing: .03em; }
+html.wk #bgw .bgw-tpl-main b { font-family: var(--wk-serif); font-weight: 600; letter-spacing: .02em; }
 html.wk #bgw .bgw-tpl-main em { color: var(--wk-acc); }
-html.wk #bgw .bgw-prow-ic { border-radius: 12px; color: var(--wk-acc); background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px var(--wk-line); }
-html.wk #bgw .bgw-prow.is-cur .bgw-prow-ic { color: var(--wk-acc-ink); background: var(--wk-acc-grad); }
+html.wk #bgw .bgw-prow-ic { border-radius: 10px; color: var(--wk-ink-2); background: var(--wk-surface-2); box-shadow: none; }
+html.wk #bgw .bgw-prow.is-cur .bgw-prow-ic { color: var(--wk-acc); background: var(--wk-acc-soft); }
 html.wk #bgw .bgw-vbadge { color: var(--wk-acc); box-shadow: inset 0 0 0 1px var(--wk-line-2); }
-html.wk #bgw .bgw-errlist > li { border-radius: 14px; background: rgba(255, 143, 163, .1); box-shadow: inset 0 0 0 1px rgba(255, 143, 163, .25); }
-html.wk #bgw .bgw-errlist.is-jump > li[data-k="warn"] { background: rgba(255, 201, 138, .1); box-shadow: inset 0 0 0 1px rgba(255, 201, 138, .25); }
+html.wk #bgw .bgw-errlist > li { border-radius: 14px; background: var(--wk-bad-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wk-bad) 25%, transparent); }
+html.wk #bgw .bgw-errlist.is-jump > li[data-k="warn"] { background: color-mix(in srgb, var(--wk-warn) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wk-warn) 25%, transparent); }
 html.wk #bgw .bgw-err { color: var(--wk-bad); }
 html.wk #bgw :is(.bgw-env-b.is-on, .bgw-tstatus.is-over) { color: var(--wk-acc-ink); background: var(--wk-acc-grad); }

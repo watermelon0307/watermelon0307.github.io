@@ -31,27 +31,28 @@
       'a.os[aria-label]::after,a[aria-label="回到主畫面"]:not(.gls)::after,.yw-hit::after{content:"";position:absolute;inset:-12px -8px}';
     (document.head || document.documentElement).appendChild(hit);
   } catch (e) { /* 略過 */ }
-  // 系統配色（設定 → 外觀與主題 → 系統配色，localStorage warmth.ui.tone）：外殼把整個 App 視窗套上色彩濾鏡（warmth-os.js 的 TONES，兩邊要一致），
-  // 這裡把照片、影片、畫布、3D、封面圖反向套回去，人像與專輯封面維持原色，只有介面的顏色換掉。
-  // 單獨打開這一頁（沒有外殼）時外層不會加濾鏡，這裡也就不反向。
-  var TONES = { night: '', violet: 'hue-rotate(38deg)', sakura: 'hue-rotate(98deg)', amber: 'hue-rotate(172deg) saturate(.92)', mint: 'hue-rotate(-72deg)', ocean: 'hue-rotate(-42deg) saturate(1.1)', pearl: 'invert(1) hue-rotate(180deg)' };
-  var TONE_UNDO = { night: '', violet: 'hue-rotate(-38deg)', sakura: 'hue-rotate(-98deg)', amber: 'saturate(1.087) hue-rotate(-172deg)', mint: 'hue-rotate(72deg)', ocean: 'saturate(.909) hue-rotate(42deg)', pearl: 'invert(1) hue-rotate(180deg)' };
+  // 系統配色（設定 → 外觀與主題 → 系統配色，localStorage warmth.ui.tone）。warmth-os.css 的 :root[data-wos-tone] 與這裡要一致：
+  //   沒設／mist（舊的 pearl 也當成這個）＝霧，淺色預設；night＝夜：<html> 加 wk-night，kit.css 換成深色的同一組變數；auto＝跟著裝置的淺色／深色；
+  //   violet…ocean＝在霧的淺色上只換底色、主色、淡填色和細線這幾個變數（<html data-wos-tone>）。
+  // 不用 filter：整頁或整個視窗套濾鏡在 iPhone 上每一格捲動都要重畫，會卡。照片、封面、3D 本來就不受影響。
+  var TONE_CSS = 'html.wk[data-wos-tone=\"violet\"] { --wk-bg0: #ECE8F5; --wk-bg1: #F6F4FA; --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(176, 160, 222, .4), transparent 72%), linear-gradient(180deg, #F6F4FA 0%, #ECE8F5 100%); --wk-acc: #7468A8; --wk-acc-2: #7468A8; --wk-acc-soft: rgba(116, 104, 168, .12); --wk-surface-2: rgba(116, 104, 168, .08); --wk-line: rgba(116, 104, 168, .12); --wk-line-2: rgba(116, 104, 168, .2); } html.wk[data-wos-tone=\"sakura\"] { --wk-bg0: #F3E7EC; --wk-bg1: #FAF4F6; --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(228, 176, 196, .4), transparent 72%), linear-gradient(180deg, #FAF4F6 0%, #F3E7EC 100%); --wk-acc: #A8687D; --wk-acc-2: #A8687D; --wk-acc-soft: rgba(168, 104, 125, .12); --wk-surface-2: rgba(168, 104, 125, .08); --wk-line: rgba(168, 104, 125, .12); --wk-line-2: rgba(168, 104, 125, .2); } html.wk[data-wos-tone=\"amber\"] { --wk-bg0: #F2EADF; --wk-bg1: #FAF6F0; --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(224, 196, 156, .4), transparent 72%), linear-gradient(180deg, #FAF6F0 0%, #F2EADF 100%); --wk-acc: #9A7448; --wk-acc-2: #9A7448; --wk-acc-soft: rgba(154, 116, 72, .12); --wk-surface-2: rgba(154, 116, 72, .08); --wk-line: rgba(154, 116, 72, .12); --wk-line-2: rgba(154, 116, 72, .2); } html.wk[data-wos-tone=\"mint\"] { --wk-bg0: #E5F0EB; --wk-bg1: #F3F8F6; --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(160, 210, 192, .4), transparent 72%), linear-gradient(180deg, #F3F8F6 0%, #E5F0EB 100%); --wk-acc: #4B8573; --wk-acc-2: #4B8573; --wk-acc-soft: rgba(75, 133, 115, .12); --wk-surface-2: rgba(75, 133, 115, .08); --wk-line: rgba(75, 133, 115, .12); --wk-line-2: rgba(75, 133, 115, .2); } html.wk[data-wos-tone=\"ocean\"] { --wk-bg0: #E2EEF2; --wk-bg1: #F1F7F9; --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(150, 200, 220, .4), transparent 72%), linear-gradient(180deg, #F1F7F9 0%, #E2EEF2 100%); --wk-acc: #3D7A90; --wk-acc-2: #3D7A90; --wk-acc-soft: rgba(61, 122, 144, .12); --wk-surface-2: rgba(61, 122, 144, .08); --wk-line: rgba(61, 122, 144, .12); --wk-line-2: rgba(61, 122, 144, .2); }';
   (function () {
-    var inShell = false; try { inShell = window.top !== window && !!window.top.WarmthOS; } catch (e) { inShell = false; }
-    if (!inShell) return;
-    var st = null;
-    function apply() {
+    var mq = null;
+    try { mq = window.matchMedia('(prefers-color-scheme: dark)'); } catch (e) { mq = null; }
+    try { var st = document.createElement('style'); st.id = 'wos-tone'; st.textContent = TONE_CSS; (document.head || document.documentElement).appendChild(st); } catch (e) { /* 略過 */ }
+    function key() {
       var k = ''; try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; }
-      var undo = TONE_UNDO[k] || '';
-      document.documentElement.setAttribute('data-wos-tone', TONES[k] ? k : 'night');
-      if (!undo) { if (st) st.textContent = ''; return; }
-      if (!st) { st = document.createElement('style'); st.id = 'wos-tone'; (document.head || document.documentElement).appendChild(st); }
-      // 巢狀的照片（照片裡又有照片）不要反向兩次
-      st.textContent = 'img,video,canvas,picture,svg image,iframe,[data-keep-color],[style*="url("]:not([style*="url(#"]){filter:' + undo + '}' +
-        '[data-keep-color] img,[data-keep-color] video,[data-keep-color] canvas,[style*="url("] img,[style*="url("] canvas,[style*="url("] [style*="url("],picture img{filter:none}';
+      if (k === 'auto') return mq && mq.matches ? 'night' : 'mist';
+      return k === 'night' || /^(violet|sakura|amber|mint|ocean)$/.test(k) ? k : 'mist';
+    }
+    function apply() {
+      var k = key(), de = document.documentElement;
+      de.setAttribute('data-wos-tone', k);
+      if (de.classList) de.classList.toggle('wk-night', k === 'night');
     }
     apply();
     window.addEventListener('storage', function (e) { if (e.key === 'warmth.ui.tone') apply(); });
+    try { if (mq) mq.addEventListener('change', apply); } catch (e) { /* 舊瀏覽器 */ }
   })();
   // 錯誤回報的診斷資訊：這一頁的程式錯誤也記到外殼（yw-diag.js），使用者回報時才會附上
   (function () {

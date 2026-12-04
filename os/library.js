@@ -1,4 +1,4 @@
-/* 角色庫 CHARACTER LIBRARY
+/* 角色庫
  * 內建角色依「現代都市／古風／幻想／仿生人與科幻」分類，可以搜尋、收藏、看完整檔案，挑喜歡的「認識 TA」（加進聊天）。
  * 資料：GET /api/officials（含 added；fan＝民間二創、note＝來源說明、family＝親情線），POST /api/officials/:id/add → { character, conversationId }。
  * 收藏存在 localStorage「warmth.library.fav」。
@@ -62,15 +62,15 @@
   }
 
   function render() {
-    var h = '<header class="lb-top"><button class="lb-ic" data-a="back" aria-label="返回">' + ic('back') + '</button><div class="t"><small>CHARACTER LIBRARY</small><b>角色庫</b></div><span style="width:44px"></span></header>';
-    h += '<section class="lb-hero"><h1>Meet someone <i>new</i>.</h1><p>' + S.list.length + ' 位角色，來自不同的城市、年代與世界。每一位都有自己的生活、朋友和說話方式——挑一位，去認識 TA。</p></section>';
+    var h = '<header class="lb-top"><button class="lb-ic" data-a="back" aria-label="返回">' + ic('back') + '</button><div class="t"><b>角色庫</b></div><span style="width:44px"></span></header>';
+    h += '<section class="lb-hero"><h1>遇見一個新的人。</h1><p>' + S.list.length + ' 位角色，來自不同的城市、年代與世界。每一位都有自己的生活、朋友和說話方式——挑一位，去認識 TA。</p></section>';
     h += '<label class="lb-search">' + ic('search') + '<input id="lbq" type="search" placeholder="搜尋名字、職業、喜歡的東西" value="' + esc(S.q) + '" aria-label="搜尋角色"></label>';
     h += '<nav class="lb-cats" aria-label="分類">' + CATS.map(function (c) { return '<button class="lb-chip' + (S.cat === c.k ? ' on' : '') + '" style="--c:' + c.c + '" data-a="cat" data-v="' + c.k + '">' + c.zh + '<b>' + count(c.k) + '</b></button>'; }).join('') + '</nav>';
     if (S.loading) return view.innerHTML = h + '<p class="lb-empty">讀取中…</p>';
     var sp = S.cat === 'all' && !S.q ? spotlight() : null;
-    if (sp) h += '<button class="lb-spot" style="--c:' + catOf(sp).c + '" data-a="open" data-id="' + esc(sp.id) + '"><img src="' + esc(av(sp)) + '" alt=""><span><span class="k">TODAY · 今日推薦 · ' + esc(catOf(sp).zh) + '</span><b>' + esc(sp.name) + '</b><q>' + esc(sp.tagline || sp.relation) + '</q></span></button>';
+    if (sp) h += '<button class="lb-spot" style="--c:' + catOf(sp).c + '" data-a="open" data-id="' + esc(sp.id) + '"><img src="' + esc(av(sp)) + '" alt=""><span><span class="k">今日推薦 · ' + esc(catOf(sp).zh) + '</span><b>' + esc(sp.name) + '</b><q>' + esc(sp.tagline || sp.relation) + '</q></span></button>';
     var list = filtered();
-    h += '<div class="lb-sec"><h2>' + (S.cat === 'all' ? 'All Characters' : esc(CBY[S.cat].en || CBY[S.cat].zh)) + '</h2><small>' + list.length + ' 位</small></div>';
+    h += '<div class="lb-sec"><h2>' + (S.cat === 'all' ? '全部角色' : esc(CBY[S.cat].zh)) + '</h2><small>' + list.length + ' 位</small></div>';
     if (!list.length) h += '<p class="lb-empty">' + (S.cat === 'fav' ? '還沒有收藏。打開角色檔案按 ☆ 收藏。' : S.cat === 'met' ? '還沒有認識任何角色。' : '沒有符合的角色。') + '</p>';
     else h += '<div class="lb-grid">' + list.map(cardHtml).join('') + '</div>';
     h += '<button class="lb-make" data-a="create"><span class="o">' + ic('plus') + '</span><span><b>做一位自己的角色</b><small>快速建立、詳細設定，或讓 AI 幫你寫</small></span></button>';
@@ -78,7 +78,7 @@
   }
   function cardHtml(c) {
     var k = catOf(c), fv = favs().indexOf(c.id) >= 0, tags = (c.tags && c.tags.core) || [];
-    return '<button class="lb-card" style="--c:' + k.c + '" data-a="open" data-id="' + esc(c.id) + '"><span class="pic"><img src="' + esc(av(c)) + '" alt="" loading="lazy"><span class="cat">' + esc(k.en || '') + '</span>' + (c.added ? '<span class="met">已認識</span>' : '') + (fv ? '<span class="fav" aria-label="已收藏">★</span>' : '') + '</span>' +
+    return '<button class="lb-card" style="--c:' + k.c + '" data-a="open" data-id="' + esc(c.id) + '"><span class="pic"><img src="' + esc(av(c)) + '" alt="" loading="lazy"><span class="cat">' + esc(k.zh || '') + '</span>' + (c.added ? '<span class="met">已認識</span>' : '') + (fv ? '<span class="fav" aria-label="已收藏">★</span>' : '') + '</span>' +
       '<span class="tx"><b>' + esc(c.name) + '</b><span class="oc">' + esc(c.occupation || c.nation || '') + '</span>' + (tags.length ? '<span class="tg">' + tags.slice(0, 3).map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</span>' : '') + '</span></button>';
   }
 
@@ -91,7 +91,7 @@
     var k = catOf(c), fv = favs().indexOf(c.id) >= 0;
     var bd = /^(\d{2})-(\d{2})$/.exec(c.birthday || '');
     var meta = [c.age ? c.age + (/[歲岁]/.test(c.age) ? '' : ' 歲') : '', c.gender, bd ? (+bd[1]) + ' 月 ' + (+bd[2]) + ' 日生' : '', c.zodiac, c.nation].filter(Boolean).join(' · ');
-    var h = '<div class="lb-cover" style="--c:' + k.c + '"><button class="lb-ic x" data-a="close" aria-label="關閉">' + ic('close') + '</button><img src="' + esc(av(c)) + '" alt=""><span class="w">' + esc(k.en || '') + '<br>' + esc(c.district || '') + '</span></div>';
+    var h = '<div class="lb-cover" style="--c:' + k.c + '"><button class="lb-ic x" data-a="close" aria-label="關閉">' + ic('close') + '</button><img src="' + esc(av(c)) + '" alt=""><span class="w">' + esc(k.zh || '') + '<br>' + esc(c.district || '') + '</span></div>';
     h += '<div class="lb-name" style="--c:' + k.c + '"><h2>' + esc(c.name) + '</h2><div class="m">' + esc(c.occupation || '') + (meta ? '<br>' + esc(meta) : '') + '</div>' + (c.tagline ? '<q>' + esc(c.tagline) + '</q>' : '') + '</div>';
     if (c.relation) h += blk('YOU & ' + (c.gender === '女' ? 'HER' : 'THEM'), '你們的關係', '<p>' + esc(c.relation) + '</p>' + (c.family ? '<p class="lb-kin">親情線：' + (c.gender === '女' ? '她' : 'TA') + '永遠是家人，不會發展成戀愛關係，這一點沒辦法更改。</p>' : ''));
     if (c.persona) h += blk('PERSONA', '個性', '<p>' + esc(c.persona) + '</p>');
@@ -121,7 +121,7 @@
     sheetWrap.hidden = false; sheetWrap.classList.remove('out');
     sheetWrap.innerHTML = '<div class="lb-dim" data-a="close"></div><div class="lb-sheet" role="dialog" aria-modal="true" aria-label="' + esc(c.name) + ' 的檔案"><div class="lb-sbody">' + h + '</div>' + foot + '</div>';
   }
-  function blk(en, zh, body) { return '<section class="lb-blk"><h3>' + esc(en) + ' · ' + esc(zh) + '</h3>' + body + '</section>'; }
+  function blk(en, zh, body) { return '<section class="lb-blk"><h3>' + esc(zh) + '</h3>' + body + '</section>'; }
   function close() {
     if (sheetWrap.hidden) return;
     sheetWrap.classList.add('out');

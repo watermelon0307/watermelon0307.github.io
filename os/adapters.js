@@ -347,7 +347,8 @@
             img.className = 'wos-cu'; img.alt = ''; img.draggable = false;
             tile.insertBefore(img, tile.firstChild);
           }
-          if (img.getAttribute('data-k') !== u.length + ':' + id) { img.setAttribute('src', u); img.setAttribute('data-k', u.length + ':' + id); }
+          var dk = u.length + ':' + id + ':' + (document.documentElement.classList.contains('wk-night') ? 'n' : 'm');
+          if (img.getAttribute('data-k') !== dk) { img.setAttribute('src', u); img.setAttribute('data-k', dk); }
           tile.classList.add('wos-cu-on');
         });
       } finally { busy = false; }
@@ -940,9 +941,9 @@
   // ============================================================
   // 設定：WARMTH OS 區塊（介面工作室、網易雲、動效）＋把系統項目接到 App 本體
   // ============================================================
-  var CHEV = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7889B0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>';
-  function row(id, title, sub, grad, d) {
-    return '<button class="row" data-wos="' + id + '"><span class="tile" style="background:linear-gradient(135deg,' + grad[0] + ',' + grad[1] + ')"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"></path></svg></span><span style="flex:1;min-width:0"><span class="rt">' + title + '</span><span class="rs">' + sub + '</span></span>' + CHEV + '</button>';
+  var CHEV = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>';
+  function row(id, title, sub, grad, d) {   // grad：舊版的圖示底色，Quiet Night 改成單色線條圖示後不用了（留著參數，呼叫的地方不用改）
+    return '<button class="row" data-wos="' + id + '"><span class="tile"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"></path></svg></span><span style="flex:1;min-width:0"><span class="rt">' + title + '</span><span class="rs">' + sub + '</span></span>' + CHEV + '</button>';
   }
   W.adapt('Settings', function (inst) {
     var root = W.root(), sc = root && (root.querySelector('#stmain') || root.querySelector('.ns'));
@@ -952,7 +953,7 @@
     var before = secs.filter(function (e) { return /系統/.test(e.textContent); })[0] || null;
     var head = document.createElement('div');
     head.className = 'sec';
-    head.innerHTML = '<i></i>WARMTH OS<em>INTERFACE</em><b></b>';
+    head.textContent = T('set.sec.os', '介面');
     var box = document.createElement('div');
     box.className = 'gc';
     box.style.cssText = 'border-radius:24px;overflow:hidden';
@@ -983,15 +984,15 @@
     function pickLang() {
       if (!I18) { W.toast(T('lang.unloaded', '語言切換尚未載入')); return; }
       var ov = document.createElement('div');
-      ov.setAttribute('style', 'position:fixed;inset:0;z-index:99999;display:flex;align-items:flex-end;justify-content:center;background:rgba(6,10,22,.46)');
+      ov.setAttribute('style', 'position:fixed;inset:0;z-index:99999;display:flex;align-items:flex-end;justify-content:center;background:var(--wk-scrim)');
       var card = document.createElement('div');
-      card.setAttribute('style', 'width:100%;max-width:420px;margin:0 10px calc(10px + env(safe-area-inset-bottom,0px));background:#141B2E;color:#E8EDF6;border-radius:22px;overflow:hidden;box-shadow:0 20px 60px -20px rgba(0,0,0,.6)');
+      card.setAttribute('style', 'width:100%;max-width:420px;margin:0 10px calc(10px + env(safe-area-inset-bottom,0px));background:var(--wk-surface-solid);color:var(--wk-ink);border-radius:24px;overflow:hidden;box-shadow:var(--wk-edge),var(--wk-float-shadow)');
       var cur = I18.lang();
-      var html = '<div style="padding:16px 18px 6px;font-weight:800;font-size:15px">' + T('lang.name', '語言') + '</div>';
+      var html = '<div style="padding:20px 20px 10px;font:700 17px/1.3 var(--wk-serif);letter-spacing:.02em;color:var(--wk-ink)">' + T('lang.name', '語言') + '</div>';
       I18.langs().forEach(function (l) {
-        html += '<button data-lc="' + l.code + '" style="width:100%;text-align:left;padding:14px 18px;background:none;border:0;color:inherit;font-size:16px;display:flex;align-items:center;justify-content:space-between;cursor:pointer">' + l.label + '<span style="color:#8FC0FF;width:18px">' + (l.code === cur ? '✓' : '') + '</span></button>';
+        html += '<button data-lc="' + l.code + '" style="width:100%;text-align:left;padding:15px 20px;background:none;border:0;border-top:1px solid var(--wk-line);color:inherit;font-size:16px;display:flex;align-items:center;justify-content:space-between;cursor:pointer">' + l.label + '<span style="color:var(--wk-acc);width:18px">' + (l.code === cur ? '✓' : '') + '</span></button>';
       });
-      html += '<button data-lc="" style="width:100%;padding:14px 18px;background:rgba(255,255,255,.05);border:0;color:#9AAAC3;font-size:15px;cursor:pointer">' + T('common.cancel', '取消') + '</button>';
+      html += '<button data-lc="" style="width:100%;padding:15px 20px;background:var(--wk-surface-2);border:0;color:var(--wk-ink);font-size:16px;font-weight:500;cursor:pointer">' + T('common.cancel', '取消') + '</button>';
       card.innerHTML = html;
       ov.appendChild(card); document.body.appendChild(ov);
       var close = function () { try { document.body.removeChild(ov); } catch (e) { /* 略過 */ } };
@@ -1005,7 +1006,7 @@
     // 語言 + 帳號
     var ahead = document.createElement('div');
     ahead.className = 'sec';
-    ahead.innerHTML = '<i></i>' + T('account', '帳號') + '<em>ACCOUNT</em><b></b>';
+    ahead.textContent = T('account', '帳號');
     var abox = document.createElement('div');
     abox.className = 'gc';
     abox.style.cssText = 'border-radius:24px;overflow:hidden';
@@ -1177,18 +1178,21 @@
     if (!inst || typeof inst.wallVals !== 'function') return;
     var orig = inst.wallVals;
     function dreamWall() { try { var w = JSON.parse(localStorage.getItem('warmth.wallpaper') || 'null'); return !!(w && typeof w.id === 'string' && w.id.indexOf('dream:') === 0); } catch (e) { return false; } }
-    inst.wallVals = function () { var o = orig.apply(inst, arguments); if (o && dreamWall()) { o.starOp = 0; o.orbOp = 0; } return o; };
+    // 平板等寬螢幕：主畫面兩側的空白也鋪上同一張桌布的底色（漸層桌布直接延伸，照片桌布用深底）
+    var sideBg = '';
+    inst.wallVals = function () {
+      var o = orig.apply(inst, arguments); if (o && dreamWall()) { o.starOp = 0; o.orbOp = 0; }
+      try { if (o && o.base && o.base !== sideBg) { sideBg = o.base; document.documentElement.style.setProperty('--wos-bg', o.base); } } catch (e) { /* 略過 */ }
+      return o;
+    };
     var css = document.createElement('style');
     css.id = 'wos-dream-home';
     css.textContent = [
-      // 時間：細的襯線數字、由白漸到主題的銀與微光（開場桌面的時鐘）；日期：寬字距的細字
-      'html.wos-dskin .wos-fit .tm{font-family:var(--d-latin)!important;font-weight:300!important;font-size:92px!important;letter-spacing:.01em!important;background:linear-gradient(180deg,#FFFFFF 0%,rgb(var(--d-silver)) 52%,rgb(var(--d-glow)) 100%)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;filter:drop-shadow(0 6px 26px rgba(var(--d-night),.6))}',
-      'html.wos-dskin .wos-fit .dl{font:400 13px/18px var(--d-sans)!important;letter-spacing:.3em!important;color:rgba(var(--d-silver),.84)!important;text-shadow:0 1px 12px rgba(var(--d-night),.9)}',
-      // App 名稱與 Dock
-      'html.wos-dskin .wos-fit .app{font-family:var(--d-sans);font-weight:400;letter-spacing:.08em;color:rgb(var(--d-crystal));text-shadow:0 1px 10px rgba(var(--d-night),.95),0 0 2px rgba(var(--d-night),.6)}',
-      'html.wos-dskin .wos-fit .gw{background:linear-gradient(160deg,rgba(var(--d-silk),.26),rgba(var(--d-abyss),.52))!important;-webkit-backdrop-filter:blur(22px) saturate(160%)!important;backdrop-filter:blur(22px) saturate(160%)!important;box-shadow:inset 0 1px 0 rgba(var(--d-crystal),.24),inset 0 0 0 1px rgba(var(--d-glow),.14),0 26px 50px -22px rgba(var(--d-night),.95),0 0 60px -30px rgba(var(--d-azure),.6)!important}',
-      // 編輯、資料庫等按鈕的玻璃
-      'html.wos-dskin .wos-fit .gls{background:linear-gradient(160deg,rgba(var(--d-silk),.3),rgba(var(--d-abyss),.6))!important;box-shadow:inset 0 1px 0 rgba(var(--d-crystal),.2),inset 0 0 0 1px rgba(var(--d-glow),.14),0 14px 34px -14px rgba(var(--d-night),.8)!important;color:rgb(var(--d-crystal))}'
+      // 時間：開場的襯線數字（實色、不漸層、不發光）；字色跟著桌布深淺（Home 的 --hink／--hsub／--hsh：淺桌布＝灰藍墨字，深桌布＝白字加一層淡陰影）
+      'html.wos-dskin .wos-fit .tm{font-family:var(--d-latin)!important;font-weight:300!important;font-size:88px!important;letter-spacing:0!important;background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important;color:var(--hink,#F2F3F6)!important;-webkit-text-fill-color:var(--hink,#F2F3F6)!important;filter:none!important;text-shadow:var(--hsh,none)}',
+      'html.wos-dskin .wos-fit .dl{font:500 14px/18px var(--d-sans)!important;letter-spacing:.04em!important;color:var(--hsub,#E6EBF2)!important;text-shadow:var(--hsh,none)}',
+      // App 名稱：開場的字體；Dock 與按鈕的玻璃直接用主畫面自己的（霧＝磨砂白玻璃＋白細邊，夜＝深色玻璃，都走 kit.css 的變數）
+      'html.wos-dskin .wos-fit .app{font-family:var(--d-sans);font-weight:500;letter-spacing:.02em;color:var(--hink,#F2F3F6);text-shadow:var(--hsh,none)}'
     ].join('\n');
     document.head.appendChild(css);
     // 小組件：沒有自己換過樣式的（預設玻璃），換成開場桌面小組件的玻璃、字體與顏色
@@ -1197,15 +1201,16 @@
       inst.wBox = function (st) {
         var D = W.dream;
         if (!D || !D.on() || !st || (st.sk && st.sk !== 'glass')) return oBox.apply(inst, arguments);
-        var C = D.pal(), A = function (k, a) { return 'rgba(' + C[k] + ',' + a + ')'; };
+        // 跟著桌布深淺（Home 的 .hroot 變數）：淺桌布＝磨砂白玻璃＋白細邊＋灰藍墨字＋霧藍重點，深桌布＝深色玻璃＋霧白字。不帶主題色、沒有高光與外光
         var f = "'WarmthSans', -apple-system, 'PingFang TC', 'Noto Sans TC', sans-serif";
-        return { dark: true, box: '--wr: ' + st.r + 'px; --wi: rgb(' + C.crystal + '); --ws: ' + A('silver', 0.72) + '; --wa: rgb(' + C.azure + '); --wl: ' + A('azglow', 0.16) + '; --wf: ' + f + '; --wts: 0 1px 10px ' + A('night', 0.6) +
-          '; background: radial-gradient(120% 100% at 20% 0%, ' + A('silver', 0.12) + ', transparent 60%), linear-gradient(160deg, ' + A('sapphire', 0.24) + ', ' + A('azdeep', 0.48) + ' 55%, ' + A('abyss', 0.66) + ')' +
-          '; box-shadow: inset 0 1px 0 ' + A('crystal', 0.22) + ', inset 0 0 0 1px ' + A('azglow', 0.14) + ', 0 20px 40px -24px ' + A('night', 0.95) +
-          '; backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%); outline: none; outline-offset: -7px' };
+        var lt = typeof inst.wallLight === 'function' ? inst.wallLight() : false, k = (+st.op || 100) / 100;
+        return { dark: !lt, box: '--wr: ' + Math.min(+st.r || 24, 24) + 'px; --wi: var(--hw-ink); --ws: var(--hw-sub); --wa: var(--hw-acc); --wl: var(--hw-line); --wf: ' + f + '; --wts: none' +
+          '; background: rgba(var(--hw-rgb), ' + (0.6 * k).toFixed(3) + ')' +
+          '; box-shadow: var(--hw-edge), var(--hw-shadow)' +
+          '; backdrop-filter: var(--wk-glass-blur); -webkit-backdrop-filter: var(--wk-glass-blur); outline: none; outline-offset: -7px' };
       };
     }
-    window.addEventListener('storage', function (e) { if (e.key === 'warmth.intro.settings' || e.key === 'warmth.dream.ui') { if (W.refresh) W.refresh(); } });
+    window.addEventListener('storage', function (e) { if (e.key === 'warmth.intro.settings' || e.key === 'warmth.dream.ui' || e.key === 'warmth.ui.tone') { if (W.refresh) W.refresh(); } });
     if (W.refresh) W.refresh();
   });
 
@@ -1277,10 +1282,10 @@
   });
 
   // 介面工作室的「圖示」分頁：放一張通往 Icon 工坊的卡片
-  // 淺色桌布（例如介面工作室的「餘溫原色」）：主畫面小組件的玻璃字改成深色，才看得清楚
+  // 淺色桌布（例如介面工作室的「餘溫原色」、霧）：主畫面小組件的玻璃字改成灰藍墨色（Home .hroot.lt 的變數），才看得清楚
   W.adapt('Home', function (inst) {
     var st = document.createElement('style');
-    st.textContent = 'html.wos-lightwall .wos-fit .wgt.sk-glass{--wi:#2B2A33!important;--ws:rgba(43,42,51,.64)!important;--wl:rgba(43,42,51,.14)!important;--wa:#6D5BD0!important}';
+    st.textContent = 'html.wos-lightwall .wos-fit .wgt.sk-glass{--wi:var(--hw-ink)!important;--ws:var(--hw-sub)!important;--wl:var(--hw-line)!important;--wa:var(--hw-acc)!important}';
     document.head.appendChild(st);
     function sync() { var w = inst.state && inst.state.wall; document.documentElement.classList.toggle('wos-lightwall', !!(w && w.light)); }
     sync();

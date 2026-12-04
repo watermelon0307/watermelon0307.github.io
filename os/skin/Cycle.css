@@ -1,31 +1,29 @@
-/* 月汐（Cycle）的統一介面：深夜藍玻璃（os/skin/kit.css）
-   外框（底色、頂部、卡片、抽屜、次要按鈕、字色）全部換成夜藍玻璃。
+/* 月汐（Cycle）的統一介面：霧 Mist（淺色預設＋夜）（os/skin/kit.css）
+   外框（底色、頂部、卡片、抽屜、次要按鈕、字色）換成霧白底與磨砂白表面（夜：墨藍）。
    使用者在設定裡選的「主題色」（玫瑰／薰衣草／蜜桃／薄荷）保留：週期圓環、經期日、選中的症狀都還是那個顏色；
-   只有預設的「玫瑰」時，主要按鈕與開關改成冰藍→薰紫（選了別的主題色就不套）。
+   只有預設的「玫瑰」時，主要按鈕改成實心墨色、開關改成霧藍（選了別的主題色就不套）。
    DC 模板：顏色寫在 inline style 裡，用 !important 蓋。 */
 html.wk #cyroot {
   color: var(--wk-ink) !important;
-  background: radial-gradient(70% 38% at 88% 0%, rgba(var(--acr), .16), rgba(var(--acr), 0) 70%), var(--wk-bg) !important;
+  background: var(--wk-bg) !important;
 }
 /* 其他整頁畫面：週期分析、初次設定、隱私鎖 */
-html.wk #cyroot [role="dialog"][aria-label="週期分析"] { background: radial-gradient(70% 36% at 90% 0%, rgba(var(--acr), .14), rgba(var(--acr), 0) 70%), var(--wk-bg) !important; }
-html.wk #cyroot [style*="rgb(23, 13, 44)"] { background: radial-gradient(80% 42% at 50% 0%, rgba(var(--acr), .2), rgba(var(--acr), 0) 70%), var(--wk-bg) !important; }
-html.wk #cyroot [style*="rgb(14, 9, 32)"] { background: radial-gradient(70% 40% at 50% 8%, rgba(var(--acr), .22), rgba(var(--acr), 0) 70%), var(--wk-bg) !important; }
-/* 頂部：漸層遮罩換夜藍；36px 玻璃圓鈕；標題旁英文小字 */
-html.wk #cyroot [style*="rgba(21, 12, 40, 0.96)"] { background: linear-gradient(180deg, rgba(10, 15, 40, .9) 55%, rgba(10, 15, 40, 0)) !important; }
+html.wk #cyroot [role="dialog"][aria-label="週期分析"] { background: var(--wk-bg) !important; }
+html.wk #cyroot [style*="rgb(23, 13, 44)"] { background: var(--wk-bg) !important; }
+html.wk #cyroot [style*="rgb(14, 9, 32)"] { background: var(--wk-bg) !important; }
+/* 頂部：漸層遮罩換成底色；36px 圓鈕（標題旁的英文小字已從模板拿掉） */
+html.wk #cyroot [style*="rgba(21, 12, 40, 0.96)"] { background: linear-gradient(180deg, var(--wk-bg1) 55%, transparent) !important; }
 html.wk #cyroot .ib {
   width: 36px; height: 36px; border-radius: 18px; color: var(--wk-ink);
-  background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04));
-  box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 8px 18px -10px rgba(0, 0, 0, .6);
-  -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur);
+  background: var(--wk-surface-2);
+  box-shadow: none;
 }
-html.wk #cyroot [data-dc-tpl="46"] { font-size: 10.5px !important; font-weight: 600 !important; letter-spacing: .3em !important; color: var(--wk-ink-3) !important; }
-html.wk #cyroot .obk { font-size: 10.5px; font-weight: 600; letter-spacing: .3em; color: var(--wk-ink-3); }
-html.wk #cyroot .obt { font-weight: 800; color: var(--wk-ink); }
+html.wk #cyroot .obk { font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--wk-ink-3); }
+html.wk #cyroot .obt { font-weight: 600; color: var(--wk-ink); }
 html.wk #cyroot .obs { color: var(--wk-ink-2); }
-/* 卡片／群組：玻璃＋細亮邊 */
+/* 卡片／群組：實色表面 */
 html.wk #cyroot .gc { background: var(--wk-card); box-shadow: var(--wk-edge), var(--wk-shadow); }
-html.wk #cyroot :is(.sset, .sec) { background: rgba(255, 255, 255, .05); box-shadow: var(--wk-edge); }
+html.wk #cyroot :is(.sset, .sec) { background: var(--wk-surface); box-shadow: none; }
 html.wk #cyroot .rrow { box-shadow: inset 0 -1px 0 var(--wk-line); }
 html.wk #cyroot .srow + .srow { box-shadow: inset 0 1px 0 var(--wk-line); }
 html.wk #cyroot .rrow:last-child { box-shadow: none; }
@@ -35,19 +33,21 @@ html.wk #cyroot :is([style*="color: rgb(185, 179, 216)"], [style*="color: rgb(20
 html.wk #cyroot .obu { color: var(--wk-ink-2); }
 html.wk #cyroot :is(input, textarea)::placeholder { color: var(--wk-ink-3); }
 /* 按鈕、選項、數字鍵 */
-html.wk #cyroot .gbtn { color: var(--wk-ink); background: rgba(255, 255, 255, .08); box-shadow: var(--wk-edge); }
-html.wk #cyroot :is(.obopt, .obstep, .seg2, .kp) { background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); }
-html.wk #cyroot .kp:active { background: rgba(255, 255, 255, .16); }
-html.wk #cyroot .pbtn { box-shadow: 0 12px 24px -12px var(--ac); }
-html.wk #cyroot[style*="--ac: #FF7A9C"] .pbtn { background: var(--wk-acc-grad); color: var(--wk-acc-ink); box-shadow: 0 10px 24px -12px rgba(150, 170, 255, .8); }
+html.wk #cyroot .gbtn { color: var(--wk-ink); background: var(--wk-surface-2); box-shadow: none; }
+html.wk #cyroot :is(.obopt, .obstep, .seg2, .kp) { background: var(--wk-surface-2); box-shadow: none; }
+html.wk #cyroot .kp:active { background: var(--wk-surface-2); }
+html.wk #cyroot .pbtn { box-shadow: none; border-radius: 12px; }
+html.wk #cyroot[style*="--ac: #FF7A9C"] .pbtn { background: var(--wk-acc-grad); color: var(--wk-acc-ink); box-shadow: none; }
 html.wk #cyroot[style*="--ac: #FF7A9C"] .pbtn svg { stroke: currentColor; }
-html.wk #cyroot[style*="--ac: #FF7A9C"] [role="switch"][aria-checked="true"] .tog { background: var(--wk-acc-grad) !important; }
+html.wk #cyroot[style*="--ac: #FF7A9C"] [role="switch"][aria-checked="true"] .tog { background: var(--wk-acc) !important; }
 /* 抽屜、遮罩、提示 */
-html.wk #cyroot [aria-label="關閉面板"] { background: rgba(3, 5, 16, .55) !important; }
+html.wk #cyroot [aria-label="關閉面板"] { background: var(--wk-scrim) !important; }
 html.wk #cyroot .gls[role="dialog"] {
-  background: linear-gradient(rgba(255, 255, 255, .06), rgba(255, 255, 255, 0) 80px), #0E1434;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 0 1px var(--wk-line), 0 -18px 40px -18px rgba(0, 0, 0, .7);
+  background: var(--wk-surface);
+  box-shadow: inset 0 1px 0 var(--wk-line), var(--wk-float-shadow);
 }
-html.wk #cyroot .gls[role="status"] { background: rgba(20, 28, 66, .94); color: var(--wk-ink); box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 12px 26px -14px rgba(0, 0, 0, .7); }
+html.wk #cyroot .gls[role="status"] { background: var(--wk-surface-2); color: var(--wk-ink); box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }
 /* 初次設定關掉後，右上「稍後再說」自己寫了 visibility: visible，會隱形地擋住設定鈕；跟著外層一起藏起來 */
 html.wk #cyroot [aria-label="設定月汐"][style*="visibility: hidden"] [style*="visibility: visible"] { visibility: hidden !important; }
+/* 列表左邊的圖示：漸層方塊 → 第二層表面上的單色線條圖示 */
+html.wk #cyroot .ric { background: var(--wk-surface-2) !important; color: var(--wk-ink-2); box-shadow: none; border-radius: 8px; }

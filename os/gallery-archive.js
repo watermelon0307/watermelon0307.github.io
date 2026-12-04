@@ -159,7 +159,7 @@
       var chars = {}, folders = {}, series = {};
       a.forEach(function (x) { if (x.cid) chars[x.cid] = x.charName; if (x.folder) folders[x.folder] = 1; if (x.series) series[x.series] = 1; });
       var show = sorted(a.filter(matches));
-      var h = '<div class="ig-k">COLLECTION · 藝術圖錄</div><div class="ig-h">私人典藏</div><p class="ig-note" style="margin-top:6px">點一件作品，會依存下的快照與美化設定重新展出；也可以換一座展館重新渲染。共 ' + a.length + ' 件（最多 ' + COLL_MAX + ' 件，鎖定的不計）。</p>' +
+      var h = '<div class="ig-k">藝術圖錄</div><div class="ig-h">私人典藏</div><p class="ig-note" style="margin-top:6px">點一件作品，會依存下的快照與美化設定重新展出；也可以換一座展館重新渲染。共 ' + a.length + ' 件（最多 ' + COLL_MAX + ' 件，鎖定的不計）。</p>' +
         '<div class="iga-bar"><input type="search" data-f="q" value="' + esc(Q.q) + '" placeholder="搜尋名稱、標籤、材質、編號" aria-label="搜尋典藏"></div>' +
         '<div class="iga-filters">' + sel('hall', '展館', Q.hall, [['', '全部展館']].concat(IGX.HALLS.map(function (x) { return [x.k, x.zh]; }))) +
         (S.hideName ? '' : sel('cid', '角色', Q.cid, [['', '全部角色']].concat(Object.keys(chars).map(function (k) { return [k, chars[k]]; })))) +
@@ -209,7 +209,7 @@
       var ser = r[0].map(function (s) { return s.name; }); SERIES_DEFAULT.forEach(function (n) { if (ser.indexOf(n) < 0) ser.push(n); }); if (x.series && ser.indexOf(x.series) < 0) ser.push(x.series);
       var folders = {}; all.forEach(function (y) { if (y.folder) folders[y.folder] = 1; });
       var img = x.cover || x.thumbnail;
-      var h = '<div class="ig-k">' + noStr(x.no) + ' · ' + esc(HBY[x.hall] ? HBY[x.hall].en.toUpperCase() : '') + '</div>' +
+      var h = '<div class="ig-k">' + noStr(x.no) + '</div>' +
         '<div class="iga-hero">' + (img ? '<img src="' + img + '" alt="' + esc(x.artworkName) + '">' : '') + '</div>' +
         '<label class="iga-f"><span>作品名稱</span><input type="text" data-f="a-name" value="' + esc(x.artworkName) + '" maxlength="40"></label>' +
         '<dl class="iga-dl"><dt>編號</dt><dd>' + noStr(x.no) + '</dd><dt>展館</dt><dd>' + esc(HBY[x.hall] ? HBY[x.hall].zh : '') + '</dd><dt>材質</dt><dd>' + esc(x.finish || '—') + '</dd><dt>角色</dt><dd>' + esc(ownerName(x)) + '</dd><dt>日期</dt><dd>' + fmt(x.createdAt) + '（快照 ' + fmt(x.at) + '）</dd><dt>資料</dt><dd>' + (x.legacy ? '舊版收藏：只有數值，沒有美化設定' : '快照與美化設定各自存放，可重新載入') + '</dd></dl>' +
@@ -258,7 +258,7 @@
   function askPin(done, setMode) {
     var has = lsGet('warmth.gallery.pin', null);
     var set = setMode || !has;
-    var h = '<div class="ig-k">PRIVATE · 私密</div><div class="ig-h">' + (set ? '設定四到六位數密碼' : '輸入密碼') + '</div><p class="ig-note" style="margin-top:6px">' + (set ? '密碼只存在這台裝置上，用來擋住旁人翻看鎖定的作品；忘記密碼只能清空收藏。' : '解鎖後五分鐘內不用再輸入。') + '</p>' +
+    var h = '<div class="ig-k">私密</div><div class="ig-h">' + (set ? '設定四到六位數密碼' : '輸入密碼') + '</div><p class="ig-note" style="margin-top:6px">' + (set ? '密碼只存在這台裝置上，用來擋住旁人翻看鎖定的作品；忘記密碼只能清空收藏。' : '解鎖後五分鐘內不用再輸入。') + '</p>' +
       '<input class="iga-pin" id="iga-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="密碼">' + (set ? '<input class="iga-pin" id="iga-pin2" type="password" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="再輸入一次">' : '') +
       '<p class="ig-note" id="iga-pe" style="color:#E6A3A3"></p><div class="ig-foot2"><button class="ig-btn" data-g="ar-back">取消</button><button class="ig-btn pri" data-g="ar-pin-ok">確定</button></div>';
     IGX.openSheet(h, '密碼', false); askPin.cb = done; askPin.set = set;
@@ -311,7 +311,7 @@
   H['ar-series'] = function () {
     Promise.all([seriesList(), list()]).then(function (r) {
       var names = r[0].map(function (s) { return s.name; }); SERIES_DEFAULT.forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); }); r[1].forEach(function (x) { if (x.series && names.indexOf(x.series) < 0) names.push(x.series); });
-      var h = '<div class="ig-k">MY EXHIBITIONS · 我的展覽</div><div class="ig-h">自訂展覽系列</div><p class="ig-note" style="margin-top:6px">把作品編成自己的展覽，例如《無聲的午夜》。在作品頁或批量選取裡加入。</p>' +
+      var h = '<div class="ig-k">我的展覽</div><div class="ig-h">自訂展覽系列</div><p class="ig-note" style="margin-top:6px">把作品編成自己的展覽，例如《無聲的午夜》。在作品頁或批量選取裡加入。</p>' +
         names.map(function (n) { var m = r[1].filter(function (x) { return x.series === n; }); var c = m.filter(function (x) { return !x.locked && (x.cover || x.thumbnail); })[0]; return '<button class="iga-ex" data-g="ar-ex" data-v="' + esc(n) + '"><span class="iga-exi">' + (c ? '<img src="' + (c.cover || c.thumbnail) + '" alt="">' : '') + '</span><span><b>《' + esc(n) + '》</b><em>' + m.length + ' 件</em></span></button>'; }).join('') +
         '<div class="iga-new"><input type="text" id="iga-ns" placeholder="新的展覽名稱" maxlength="20" aria-label="新的展覽名稱"><button class="ig-btn" data-g="ar-ex-new">建立</button></div><div class="igs-btns"><button class="ig-btn" data-g="ar-back">回到圖錄</button></div>';
       IGX.openSheet(h, '我的展覽', true);
@@ -354,7 +354,7 @@
   function slider(k, label, min, max, val, show) { return '<label class="igs-rg"><span>' + label + '<em>' + show + '</em></span><input type="range" min="' + min + '" max="' + max + '" value="' + val + '" data-r2="' + k + '" aria-label="' + label + '"></label>'; }
   function openCapture() {
     cap.open = true; var T = TYPES.filter(function (t) { return t[0] === cap.type; })[0];
-    var h = '<div class="ig-k">CAPTURE STUDIO · 藝術攝影</div><div class="ig-h">把這件作品帶走</div>' +
+    var h = '<div class="ig-k">藝術攝影</div><div class="ig-h">把這件作品帶走</div>' +
       '<p class="ig-note" style="margin-top:4px">拖曳上方作品選相機角度；下面調焦距、曝光、位置與景深。</p>' +
       '<div class="igs-k" style="margin-top:12px">規格</div><div class="igc-types">' + TYPES.map(function (t) { return '<button class="igc-t' + (cap.type === t[0] ? ' on' : '') + '" data-g="cp-type" data-v="' + t[0] + '" aria-pressed="' + (cap.type === t[0]) + '"><b>' + t[1] + '</b><small>' + (t[2] ? t[2] + '×' + t[3] + ' ' : '') + t[4] + '</small></button>'; }).join('') + '</div>' +
       (cap.type === 'preset' ? '<p class="ig-note">把目前的材質、光影、背景、展台、粒子、排版與動畫存成 JSON，可分享；不含任何角色資料或聊天內容。</p>' :

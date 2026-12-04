@@ -12,7 +12,7 @@
   function level() { var n = S.msgs.filter(function (m) { return m.kind !== 'system'; }).length; var lv = Math.min(10, 1 + Math.floor(n / 12)); return { lv: lv, name: LV[Math.min(LV.length - 1, Math.floor((lv - 1) / 1.5))] }; }
   function row(act, title, sub, right) { return '<button type="button" class="g-irow" data-g="' + act + '"><span class="t"><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>' + (right || '') + ico(I.chev, 'ch') + '</button>'; }
   function swRow(act, title, sub, on) { return '<button type="button" class="g-irow sw" data-g="' + act + '" role="switch" aria-checked="' + !!on + '"><span class="t"><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span><i class="g-swi" aria-hidden="true"></i></button>'; }
-  function sec(t, en) { return '<h3 class="g-isec"><span>' + t + '</span><em>' + en + '</em></h3>'; }
+  function sec(t, n) { return '<h3 class="g-isec"><span>' + t + '</span>' + (n ? '<em>' + n + '</em>' : '') + '</h3>'; }
 
   G.infoHtml = function () {
     var c = g(), s = st(c), t = G.theme(c), ty = G.typeOf(c), lv = level();
@@ -31,18 +31,18 @@
       mem.map(function (id) { var ch = S.byId[id], ro = (s.roles || {})[id] === 'admin', mu = (s.muted || []).indexOf(id) >= 0; return '<button type="button" class="g-im" data-g="who" data-id="' + esc(id) + '">' + G.av(ch, 46) + '<b>' + esc(G.nameOf(id)) + '</b>' + (ro ? '<i class="g-role">管理員</i>' : mu ? '<i class="g-role mu">禁言</i>' : '') + '</button>'; }).join('') +
       '<button type="button" class="g-im add" data-g="i-add" aria-label="邀請成員"><span class="g-addc">' + ico(I.plus) + '</span><b>邀請</b></button></div>' +
       (c.members.length > 7 ? '<button type="button" class="g-imore" data-g="i-members">查看全部 ' + (c.members.length + 1) + ' 位成員' + ico(I.chev) + '</button>' : '<button type="button" class="g-imore" data-g="i-members">管理成員、群暱稱與頭銜' + ico(I.chev) + '</button>') + '</div>';
-    h += sec('群組資料', 'PROFILE');
+    h += sec('群組資料');
     h += '<div class="g-icard">' + row('i-name', '群聊名稱', esc(c.title || '')) + row('i-look', '群頭像與封面', s.cover && s.cover.image ? '自訂封面' : '主題漸層') + row('i-intro', '群簡介與標籤', esc(s.intro || '還沒有簡介')) +
       row('ann', '群公告', anns ? anns + ' 篇' : '還沒有公告') + row('i-rules', '群規', esc(s.rules ? String(s.rules).slice(0, 26) : '還沒有群規')) + row('i-invite', '群號與邀請', 'No. ' + esc(G.groupNo(c))) + '</div>';
-    h += sec('群組空間', 'SPACE');
+    h += sec('群組空間');
     h += '<div class="g-icard">' + row('i-album', '群相冊', albumItems().length + ' 張') + row('i-files', '群文件', '存在這台裝置') + row('i-acts', '群活動', (s.activities || []).length + ' 個') +
       row('mem', '群組記憶', (s.sharedMemory === false ? '已關閉 · ' : '') + (s.groupMemory || []).filter(function (x) { return !x.archived; }).length + ' 條') + row('pins', '置頂訊息', (s.pins || []).length + ' 則') + row('search', '搜尋聊天紀錄', '關鍵字與日期') + '</div>';
-    h += sec('個人化設定', 'PERSONAL');
+    h += sec('個人化設定');
     h += '<div class="g-icard">' + row('i-mynick', '我的群暱稱', esc(s.myNick || '還沒設定')) +
       '<div class="g-irow static"><span class="t"><b>聊天主題</b><small>' + esc(t.n) + '</small></span><span class="g-ithemes">' + G.THEMES.map(function (x) { return '<button type="button" data-g="i-theme" data-v="' + x.id + '" aria-pressed="' + (t.id === x.id) + '" aria-label="' + x.n + '" style="background:linear-gradient(150deg,' + x.a + ',' + x.b + ')"></button>'; }).join('') + '</span></div>' +
       swRow('i-dnd', '訊息免打擾', '不響提示音、不顯示未讀數字', s.dnd) + swRow('i-top', '置頂聊天', '在群聊列表的最上面', c.pinned) +
       row('i-tone', '專屬提示音', (TONES.filter(function (x) { return x[0] === (s.tone || ''); })[0] || TONES[0])[1]) + '</div>';
-    h += sec('進階管理', 'ADVANCED');
+    h += sec('進階管理');
     var md = G.MODES.filter(function (x) { return x.id === (s.speakMode || 'natural'); })[0] || G.MODES[1];
     h += '<div class="g-icard">' + row('i-ai', 'AI 成員設定', esc(md.zh) + (s.activity && s.activity.enabled ? ' · 定時活動 ' + esc(s.activity.time) : '')) + row('i-perm', '群組權限', '群主、管理員、普通成員') +
       row('i-priv', '入群審核', esc((G.PRIVACY.filter(function (x) { return x[0] === (s.privacy || 'private'); })[0] || G.PRIVACY[0])[1])) + '</div>';

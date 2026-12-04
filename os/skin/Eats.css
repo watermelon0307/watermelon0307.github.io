@@ -15,34 +15,36 @@ html.wk #eats.th-night {
 }
 html.wk #eats:is(.th-paper, .th-night) { color: var(--ink); }
 /* 頂部：返回鈕 36px 圓鈕 */
-html.wk #eats:is(.th-paper, .th-night) .back { width: 36px; height: 36px; border-radius: 18px; box-shadow: 0 0 0 1px var(--line), 0 6px 14px -10px rgba(60, 20, 35, .5); }
-html.wk #eats:is(.th-paper, .th-night) .top h1 { font-size: 17px; font-weight: 800; }
+html.wk #eats:is(.th-paper, .th-night) .back { width: 36px; height: 36px; border-radius: 18px; box-shadow: 0 0 0 1px var(--line); }
+html.wk #eats:is(.th-paper, .th-night) .top h1 { font-size: 17px; font-weight: 600; }
 html.wk #eats:is(.th-paper, .th-night) .top[style*="background:#"] .back { background: rgba(255, 255, 255, .22); color: inherit; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3); }
-/* 卡片圓角與柔和陰影 */
-html.wk #eats:is(.th-paper, .th-night) :is(.rc, .list, .cour, .food) { border-radius: 20px; box-shadow: 0 0 0 1px var(--line), 0 10px 22px -18px rgba(90, 30, 50, .45); }
-html.wk #eats:is(.th-paper, .th-night) .cat span { border-radius: 20px; background: var(--paper); color: var(--acc); box-shadow: 0 0 0 1px var(--line), 0 10px 20px -14px rgba(200, 90, 130, .45); }
+/* 卡片：圓角 18、一條細邊，不要彩色陰影 */
+html.wk #eats:is(.th-paper, .th-night) :is(.rc, .list, .cour, .food) { border-radius: 18px; box-shadow: 0 0 0 1px var(--line); }
+html.wk #eats:is(.th-paper, .th-night) .cat span { border-radius: 16px; background: var(--paper); color: var(--acc); box-shadow: 0 0 0 1px var(--line); }
 html.wk #eats:is(.th-paper, .th-night) .cat:nth-child(4n+2) span { color: #4E9C7E; }
 html.wk #eats:is(.th-paper, .th-night) .search { box-shadow: 0 0 0 1px var(--line); }
-html.wk #eats:is(.th-paper, .th-night) .hero2 { background: radial-gradient(120% 120% at 100% 100%, var(--mint) 0%, transparent 46%), linear-gradient(135deg, var(--soft), var(--bg) 85%); box-shadow: 0 0 0 1px var(--line); }
+html.wk #eats:is(.th-paper, .th-night) .hero2 { background: var(--soft); box-shadow: none; }
 /* 選中、點綴：薄荷綠 */
 html.wk #eats:is(.th-paper, .th-night) .stamp.ok { background: var(--mint); color: var(--mint-ink); }
 html.wk #eats:is(.th-paper, .th-night) .modeseg button[aria-pressed="true"] b { color: var(--acc); }
-html.wk #eats.th-night .stamp.go { background: rgba(255, 201, 138, .16); color: #FFC98A; }
-html.wk #eats.th-night .stamp.x { background: rgba(255, 143, 163, .16); color: #FF9AAE; }
-html.wk #eats.th-night .warn, html.wk #eats.th-night .alg .tag.bad { background: rgba(255, 143, 163, .14); color: #FF9AAE; }
+html.wk #eats.th-night .stamp.go { background: rgba(233, 182, 92, .16); color: #E9B65C; }
+html.wk #eats.th-night .stamp.x { background: rgba(229, 103, 95, .16); color: #FF9AAE; }
+html.wk #eats.th-night .warn, html.wk #eats.th-night .alg .tag.bad { background: rgba(229, 103, 95, .14); color: #FF9AAE; }
 html.wk #eats.th-night .closed { color: #FF9AAE; }
 /* 錢包卡：草莓→蜜桃 */
 html.wk #eats:is(.th-paper, .th-night) .wallet { background: linear-gradient(135deg, #E2668F, #F08FA8 55%, #F6B9A0); }
 /* 分頁列：浮起的膠囊（和其他 App 同一種結構） */
 html.wk #eats:is(.th-paper, .th-night) .tabs {
-  left: 12px; right: 12px; bottom: 10px; height: 60px; padding: 6px; border-radius: 30px;
-  background: color-mix(in srgb, var(--paper) 90%, transparent); box-shadow: 0 0 0 1px var(--line), 0 14px 30px -16px rgba(90, 30, 50, .5);
+  left: 12px; right: 12px; bottom: 10px; height: 60px; padding: 6px; border-radius: 22px;
+  background: color-mix(in srgb, var(--paper) 90%, transparent); box-shadow: 0 0 0 1px var(--line), 0 12px 28px -14px rgba(60, 20, 35, .28);
   -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
 }
-html.wk #eats:is(.th-paper, .th-night) .tabs button { border-radius: 24px; justify-content: center; }
+html.wk #eats:is(.th-paper, .th-night) .tabs button { border-radius: 16px; justify-content: center; }
 html.wk #eats:is(.th-paper, .th-night) .tabs button[aria-current="page"] { background: var(--soft); color: var(--acc); }
 html.wk #eats:is(.th-paper, .th-night) .cartbar { left: 12px; right: 12px; border-radius: 28px; }
 /* 抽屜：圓角 24、柔和遮罩 */
 html.wk #eats:is(.th-paper, .th-night) .scrim { background: rgba(40, 18, 28, .34); }
 html.wk #eats:is(.th-paper, .th-night) .sheet { border-radius: 24px 24px 0 0; }
 html.wk #eats:is(.th-paper, .th-night) :is(.chip, .seg button)[aria-pressed="true"] { background: var(--acc); color: var(--acc-ink); box-shadow: none; }
+/* 不要按鈕發光：主要按鈕實心草莓色、無彩色陰影 */
+html.wk #eats:is(.th-paper, .th-night) .btn.primary { box-shadow: none; }

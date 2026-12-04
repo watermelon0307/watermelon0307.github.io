@@ -1,4 +1,4 @@
-/* 一起看 WATCH TOGETHER
+/* 一起看（Watch）
  * 貼上影片連結（YouTube、bilibili、直接的影片網址）或選手機裡的影片，和角色一起看、邊看邊聊。
  *
  * 聊天走真的對話（同一個聊天室、同一份記憶）：你說的話是一般訊息；TA 自己開口用 watch_tick，
@@ -408,21 +408,21 @@
     stopRoom();
     startSeq++;                                                // 等待中的「開始」作廢
     root.classList.remove('room'); root.classList.remove('busy');
-    if (kickEl) kickEl.textContent = 'WATCH TOGETHER';
+    if (kickEl) kickEl.textContent = '';
     if (whoEl) whoEl.textContent = '和 ' + (S.ch ? S.ch.name : 'TA') + ' 一起看';
     var nm = esc(S.ch ? S.ch.name : 'TA');
     var tall = S.mode === 'tall';
-    var h = '<div class="wt-setup"><div class="wt-hero"><h1>Watch it <i>together</i>.</h1><p>' +
+    var h = '<div class="wt-setup"><div class="wt-hero"><h1>今晚想一起看什麼？</h1><p>' +
       (tall ? '選幾支手機裡的短影片，和 ' + nm + ' 一支一支往下滑。' : '貼上連結，或選一部手機裡的影片，和 ' + nm + ' 邊看邊聊。') + '</p></div>';
     h += '<div class="wt-mode" role="radiogroup" aria-label="房型" data-v="' + S.mode + '"><i class="th" aria-hidden="true"></i>' +
       [['wide', '一部片', '橫式'], ['tall', '短影片', '直式']].map(function (x) {
         return '<button type="button" role="radio" data-w="mode" data-m="' + x[0] + '" aria-checked="' + (S.mode === x[0]) + '"><b>' + x[1] + '</b><small>' + x[2] + '</small></button>';
       }).join('') + '</div>';
-    h += '<div class="wt-field"><label for="wturl">LINK · ' + (tall ? '直式影片連結' : '影片連結') + '</label><div class="wt-inwrap"><input id="wturl" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="貼上連結，或整段分享文字" autocomplete="off">' +
+    h += '<div class="wt-field"><label for="wturl">' + (tall ? '直式影片連結' : '影片連結') + '</label><div class="wt-inwrap"><input id="wturl" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="貼上連結，或整段分享文字" autocomplete="off">' +
       '<button type="button" class="wt-paste" data-w="paste">貼上</button></div><p class="wt-rec" id="wtrec" aria-live="polite" hidden></p></div>';
     h += '<div class="wt-or">或</div><button type="button" class="wt-file" data-w="file">' + svg(IC.film) + '<span id="wtfilen">' + (tall ? '選手機裡的短影片（可多選）' : '選手機裡的影片') + '</span></button><input id="wtfile" type="file" accept="video/*"' + (tall ? ' multiple' : '') + ' hidden>';
-    h += '<div class="wt-field"><label for="wttitle">TITLE · 片名</label><input id="wttitle" maxlength="80" placeholder="YouTube 會自動抓片名"></div>';
-    h += '<div class="wt-field"><label for="wtnote">NOTE · 想先跟 ' + nm + ' 說的話</label><textarea id="wtnote" maxlength="160" placeholder="不填也可以。例如：這是我最近很喜歡的樂團現場"></textarea></div>';
+    h += '<div class="wt-field"><label for="wttitle">片名</label><input id="wttitle" maxlength="80" placeholder="YouTube 會自動抓片名"></div>';
+    h += '<div class="wt-field"><label for="wtnote">想先跟 ' + nm + ' 說的話</label><textarea id="wtnote" maxlength="160" placeholder="不填也可以。例如：這是我最近很喜歡的樂團現場"></textarea></div>';
     if (!tall) h += '<button type="button" class="wt-sub" data-w="sub" id="wtsubb">' + svg(IC.sub) + '<span id="wtsubn">加字幕檔</span></button><input id="wtsubf" type="file" accept=".srt,.vtt,.ass,.ssa,text/vtt,application/x-subrip,text/plain" hidden>';
     h += '<button type="button" class="wt-go" data-w="start" id="wtgo">' + svg(IC.play) + '<span>' + (tall ? '開始一起刷' : '開始一起看') + '</span></button>';
     h += '<button type="button" class="wt-what" data-w="what" aria-expanded="false" aria-controls="wtwhat">' + nm + ' 看得到什麼' + svg(IC.chev) + '</button>' +
@@ -430,7 +430,7 @@
     if (S.mock) h += '<p class="wt-note demo">示範模式：還沒設定 AI，' + nm + ' 的話會比較簡單。</p>';
     if (IOS) h += '<div class="wt-ios"><p class="wt-note">' + (PAD ? 'iPad 可以分割畫面：一邊開抖音、小紅書，一邊開這裡。看的時候用捷徑截圖，' + nm + ' 就看得到、說一句。' : '抖音、小紅書按「分享」→「複製連結」貼上來。看的時候用捷徑截圖，回來 ' + nm + ' 就看得到。') + '</p><button type="button" class="wt-link" data-w="shortcuts">捷徑怎麼建</button></div>';
     var hs = hist();
-    if (hs.length) h += '<div class="wt-hist"><h3>Recently</h3>' + hs.map(function (x, i) { return '<button type="button" class="wt-hi" data-w="again" data-i="' + i + '"><span class="th" style="' + (x.thumb ? 'background-image:url(' + esc(x.thumb) + ')' : '') + '">' + (x.thumb ? '' : svg(IC.play)) + '</span><span><b>' + esc(x.title || x.url || '影片') + '</b><small>和 ' + esc(x.who || '') + '，' + new Date(x.at).toLocaleDateString() + '</small></span></button>'; }).join('') + '</div>';
+    if (hs.length) h += '<div class="wt-hist"><h3>最近看過</h3>' + hs.map(function (x, i) { return '<button type="button" class="wt-hi" data-w="again" data-i="' + i + '"><span class="th" style="' + (x.thumb ? 'background-image:url(' + esc(x.thumb) + ')' : '') + '">' + (x.thumb ? '' : svg(IC.play)) + '</span><span><b>' + esc(x.title || x.url || '影片') + '</b><small>和 ' + esc(x.who || '') + '，' + new Date(x.at).toLocaleDateString() + '</small></span></button>'; }).join('') + '</div>';
     h += '</div>';
     view.innerHTML = h;
     pickedFile = null; pickedSubs = null; autoTitle = '';

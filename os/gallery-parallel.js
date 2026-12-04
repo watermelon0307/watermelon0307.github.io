@@ -305,7 +305,7 @@
   function playLabel() { var det = P.cells.some(function (c) { return Math.abs(c.off) > 0.02; }); return det ? '重新同步' : '同步旋轉'; }
   function wallHtml() {
     var n = P.cells.length, diff = P.mat === 'diff', H = HBY[P.hall];
-    var h = '<div class="igp-head"><div class="igp-hd"><div class="ig-k">' + (diff ? 'MIXED HALLS · 各自的展館' : esc(H.en.toUpperCase()) + ' · ' + esc(H.zh)) + '</div>' +
+    var h = '<div class="igp-head"><div class="igp-hd"><div class="ig-k">' + (diff ? '各自的展館' : esc(H.zh)) + '</div>' +
       '<div class="igp-status" id="igp-st" aria-live="polite">' + statusText() + '</div></div>' +
       '<button class="ig-chip igp-hit" data-gx="p-back">重新選擇</button></div>' +
       '<div class="igp-ctl"><div class="ig-row igp-halls igp-scroll" aria-label="展館">' + hallChips('p-hall') + '</div>' +
@@ -336,7 +336,7 @@
     });
     if (n === 3) {
       var H = HBY[P.hall];
-      w += '<div class="igp-plaque" style="--k:3"><div class="ig-k">PARALLEL GALLERY</div>' +
+      w += '<div class="igp-plaque" style="--k:3">' +
         '<div class="pt"><i>' + esc(P.mat === 'diff' ? 'Three Halls' : H.en) + '</i><b>三位角色<br>' + (P.mat === 'diff' ? '各自的展館' : '同一座展館') + '</b></div>' +
         '<p>同一個時刻，三份各自獨立的模擬狀態。<br>不排名，也不比較。</p><small>' + esc(fmt(Date.now())) + '</small></div>';
     }
@@ -997,7 +997,7 @@
     if (!window.IG3D || !window.IG3D.ctx()) { toast('作品還沒準備好，稍等一下'); return; }
     var ok = !!(window.AudioContext || window.webkitAudioContext);
     I.snd = false;   // 每次都從「關」開始，要點了才出聲
-    var h = '<div class="igi-pre"><div class="ig-k">IMMERSION · 沉浸空間</div><div class="ig-h">只留下作品</div>' +
+    var h = '<div class="igi-pre"><div class="ig-k">沉浸空間</div><div class="ig-h">只留下作品</div>' +
       '<p class="ig-p">介面會全部收起，鏡頭在展廳裡緩慢漂移。<br>輕觸畫面或按返回，就會回來。</p>' +
       '<div class="igi-row"><div><b>環境聲</b><small>' + (ok ? '即時合成的柔和長音，隨角色狀態與展館變化' : '這台裝置不支援即時合成的聲音') + '</small></div>' +
       '<button class="igi-sw' + (I.snd && ok ? ' on' : '') + '" role="switch" aria-checked="' + (I.snd && ok) + '" aria-label="環境聲" data-gx="i-snd"' + (ok ? '' : ' disabled') + '><i></i></button></div>' +

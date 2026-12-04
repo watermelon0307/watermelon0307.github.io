@@ -21,31 +21,45 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;800;900&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 body{margin:0}
-a{color:#EAF1FF;text-decoration:none}a:hover{color:#FFFFFF}
+a{color:inherit;text-decoration:none}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .2s cubic-bezier(.2,.8,.2,1),opacity .25s,background .3s,color .3s,box-shadow .3s}
 button:active,a.app:active,a.wid:active{transform:scale(.94)}
 a.app,a.wid{transition:transform .2s cubic-bezier(.2,.8,.2,1)}
-input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
+input{font:inherit;color:inherit}input::placeholder{color:var(--wk-ink-3)}
 .ns{scrollbar-width:none}.ns::-webkit-scrollbar{display:none}
 .hw{font-family:'Iansui','Noto Sans TC',serif}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.gls{background:linear-gradient(rgba(255,255,255,.07),rgba(255,255,255,0) 60px),rgba(20,32,68,.58);backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);box-shadow:0 1px 2px rgba(0,0,0,.3),0 14px 34px -14px rgba(0,0,0,.7),inset 0 0 0 1px rgba(190,215,255,.16),inset 0 1px 0 rgba(255,255,255,.12)}
-.gw{background:linear-gradient(145deg,rgba(255,255,255,.17),rgba(255,255,255,.04) 52%,rgba(255,255,255,.09));backdrop-filter:blur(24px) saturate(1.7);-webkit-backdrop-filter:blur(24px) saturate(1.7);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18),inset 0 1.5px 0 rgba(255,255,255,.38),0 18px 40px -16px rgba(0,0,0,.65)}
-.gbtn{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(190,215,255,.16),inset 0 1px 0 rgba(255,255,255,.08);color:#DBE6FF}
-.pbtn{background:linear-gradient(rgba(255,255,255,.28),rgba(255,255,255,0) 55%),linear-gradient(110deg,#6FB4FF,#9D8CFF);color:#06102A;box-shadow:0 10px 24px -10px rgba(111,180,255,.75)}
-.tile{position:relative;width:62px;height:62px;border-radius:20px;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(18px) saturate(1.7);-webkit-backdrop-filter:blur(18px) saturate(1.7);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22),inset 0 1.5px 0 rgba(255,255,255,.5),inset 0 -10px 16px rgba(130,160,255,.1),0 12px 24px -10px rgba(0,0,0,.6)}
-.tile:before{content:"";position:absolute;left:7px;right:7px;top:4px;height:22px;border-radius:14px 14px 10px 10px;background:linear-gradient(rgba(255,255,255,.34),rgba(255,255,255,0));pointer-events:none}
-.app{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12px;font-weight:500;letter-spacing:.02em;min-height:44px;color:#EAF1FF;text-shadow:0 1px 3px rgba(0,0,0,.5)}
-.bdg{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:linear-gradient(135deg,#FF8FA3,#FF5E7E);color:#FFFFFF;font-size:11px;font-weight:800;line-height:20px;text-align:center;box-shadow:0 0 0 2px rgba(7,13,31,.85),0 4px 10px rgba(255,94,126,.45)}
-.kick{font-size:11px;line-height:14px;font-weight:700;letter-spacing:.32em;color:#6FB4FF}
-.gt{background:linear-gradient(120deg,#FFFFFF 20%,#9FCAFF);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800;letter-spacing:.06em}
-.key{width:76px;height:76px;border-radius:38px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(190,215,255,.14),inset 0 1px 0 rgba(255,255,255,.14);color:#EAF1FF}
-.key:active{background:rgba(255,255,255,.24)}
+/* 主畫面上的字、Dock、圖示底、預設玻璃小組件跟著「桌布」的深淺（不是系統配色）：深桌布＝深色玻璃＋霧白字；淺桌布（霧等）＝磨砂白玻璃＋白細邊＋灰藍墨字 */
+.hroot{--hink:#FFFFFF;--hsub:rgba(255,255,255,.84);--hsh:0 1px 3px rgba(0,0,0,.32),0 0 14px rgba(0,0,0,.16);--hw-rgb:22,29,41;--hglass:rgba(22,29,41,.5);--htile:rgba(22,29,41,.55);--hw-ink:#E6EBF2;--hw-sub:#A3AFBE;--hw-acc:#8FB2D6;--hw-line:rgba(200,216,236,.12);--hw-edge:inset 0 0 0 1px rgba(200,216,236,.12);--hw-shadow:0 14px 36px -18px rgba(0,0,0,.6)}
+.hroot.lt{--hink:#27313D;--hsub:#5F6E7E;--hsh:0 0 12px rgba(255,255,255,.6);--hw-rgb:255,255,255;--hglass:rgba(255,255,255,.55);--htile:rgba(255,255,255,.66);--hw-ink:#27313D;--hw-sub:#5F6E7E;--hw-acc:#557DA6;--hw-line:rgba(60,84,110,.1);--hw-edge:inset 0 0 0 1px rgba(255,255,255,.78);--hw-shadow:0 14px 36px -18px rgba(50,72,100,.4)}
+.lt .tw{display:none}
+/* 霧桌布的顏色（系統配色的色調只換這幾個變數；放在 html 上，平板兩側的底色也用得到） */
+html{--mw-a:rgba(108,146,200,.5);--mw-b:rgba(160,188,222,.42);--mw-0:#BCCEE7;--mw-1:#D3DFEE;--mw-2:#E7EDF5;--mw-3:#F4F6F9}
+html[data-wos-tone="violet"]{--mw-a:rgba(116, 104, 168,.42);--mw-b:rgba(176, 160, 222,.42);--mw-0:#CDC9E0;--mw-1:#E3E1EE;--mw-2:#F2F1F7}
+html[data-wos-tone="sakura"]{--mw-a:rgba(168, 104, 125,.42);--mw-b:rgba(228, 176, 196,.42);--mw-0:#E0C9D0;--mw-1:#EEE1E5;--mw-2:#F7F1F3}
+html[data-wos-tone="amber"]{--mw-a:rgba(154, 116, 72,.42);--mw-b:rgba(224, 196, 156,.42);--mw-0:#DBCDBD;--mw-1:#EBE3DA;--mw-2:#F6F2EF}
+html[data-wos-tone="mint"]{--mw-a:rgba(75, 133, 115,.42);--mw-b:rgba(160, 210, 192,.42);--mw-0:#BED3CD;--mw-1:#DBE7E3;--mw-2:#EFF4F2}
+html[data-wos-tone="ocean"]{--mw-a:rgba(61, 122, 144,.42);--mw-b:rgba(150, 200, 220,.42);--mw-0:#B9CFD7;--mw-1:#D8E4E9;--mw-2:#EEF3F5}
+/* 淺桌布：主畫面沒有自訂圖示的 App 用灰藍細線（深桌布照原本的漸層線） */
+.hroot.lt .tile>svg{stroke:var(--hw-sub);stroke-width:1.6}
+/* 霧桌布的水彩暈與紙紋（feTurbulence，不用外部圖片） */
+.hroot.wmist::before{content:'';position:absolute;inset:0;pointer-events:none;background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .4 0 0 0 0 .5 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E") 0 0/180px 180px,url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='390' height='844' preserveAspectRatio='none'%3E%3Cfilter id='a' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0045 .009' numOctaves='4' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .56 0 0 0 0 .64 2.4 0 0 0 -1.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23a)'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat;opacity:.6}
+.gls{background:var(--wk-glass);backdrop-filter:var(--wk-glass-blur);-webkit-backdrop-filter:var(--wk-glass-blur);box-shadow:var(--wk-edge),0 6px 18px -10px rgba(40,60,90,.3);color:var(--wk-ink)}
+.gw{background:var(--hglass);backdrop-filter:var(--wk-glass-blur);-webkit-backdrop-filter:var(--wk-glass-blur);box-shadow:var(--hw-edge),var(--hw-shadow)}
+.gbtn{background:var(--wk-surface-solid);box-shadow:inset 0 0 0 1px var(--wk-line-2);color:var(--wk-ink)}
+.pbtn{background:var(--wk-btn);color:var(--wk-btn-ink);box-shadow:none}
+.tile{position:relative;width:62px;height:62px;border-radius:18px;display:flex;align-items:center;justify-content:center;background-color:var(--htile);backdrop-filter:var(--wk-glass-blur);-webkit-backdrop-filter:var(--wk-glass-blur);box-shadow:var(--hw-edge),0 8px 20px -12px rgba(30,44,62,.4)}
+.app{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12px;font-weight:500;letter-spacing:.02em;min-height:44px;color:var(--hink);text-shadow:var(--hsh)}
+.bdg{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:var(--wk-acc);color:#FFFFFF;font-size:11.5px;font-weight:600;line-height:20px;text-align:center;font-variant-numeric:tabular-nums;box-shadow:0 0 0 1.5px var(--wk-surface-solid);text-shadow:none}
+.kick{font-size:13px!important;line-height:18px;font-weight:500;letter-spacing:0;color:var(--wk-ink-2)}
+.gt{color:var(--wk-ink);font-family:var(--wk-serif);font-weight:700;letter-spacing:.02em}
+.key{width:76px;height:76px;border-radius:38px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--wk-surface);box-shadow:var(--wk-edge),var(--wk-shadow);color:var(--wk-ink)}
+.key:active{background:var(--wk-surface-2)}
 .cbtn{width:72px;height:72px;border-radius:36px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.12);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),inset 0 1px 0 rgba(255,255,255,.2);color:#FFFFFF}
 .hm{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .hm a,.hm button{-webkit-user-drag:none;-webkit-touch-callout:none}
 .sw{position:relative;width:51px;height:31px;flex:none;border-radius:16px;transition:background .3s}
-.sw i{position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:14px;background:#FFFFFF;box-shadow:0 2px 6px rgba(0,0,0,.3);transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
+.sw i{position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:14px;background:#FFFFFF;box-shadow:0 2px 6px rgba(0,0,0,.3);transition:transform .22s cubic-bezier(.2,.8,.2,1)}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes rip{0%{transform:scale(1);opacity:.7}100%{transform:scale(1.55);opacity:0}}
 @keyframes wave{0%{transform:scale(1);opacity:.55}100%{transform:scale(1.32);opacity:0}}
@@ -64,14 +78,15 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
 .rip{animation:rip 2.2s ease-out infinite}.rip2{animation-delay:1.1s}.wave{animation:wave 1.6s ease-out infinite}.wave2{animation-delay:.55s}.wave3{animation-delay:1.1s}
 .nudge{animation:nudge 2.2s ease-in-out infinite}.glowp{position:relative;box-shadow:0 14px 30px -10px rgba(52,211,153,.6)}.glowp::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:rgba(52,211,153,.5);pointer-events:none;animation:glowpR 1.8s ease-out infinite}.glowp.gpd::after{animation-name:glowpD}:has(> .glowp),:has(> .mphere){isolation:isolate}@keyframes glowpR{0%,100%{transform:none;opacity:1}50%{transform:scale(1.368);opacity:0}}@keyframes glowpD{0%,100%{transform:none;opacity:1}50%{transform:scale(5);opacity:0}}.bob{animation:bob 3.4s ease-in-out infinite}.tw{animation:tw 3.4s ease-in-out infinite}
 .d1{animation:dot 1.2s infinite}.d2{animation:dot 1.2s .2s infinite}.d3{animation:dot 1.2s .4s infinite}
-.fmg{position:absolute;left:4px;top:-9px;width:80px;height:80px;border-radius:26px;background:rgba(255,255,255,.17);box-shadow:inset 0 0 0 1px rgba(255,255,255,.32),0 10px 24px -10px rgba(0,0,0,.5);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);pointer-events:none;transition:opacity .25s,transform .4s cubic-bezier(.3,1.5,.5,1)}
+.fmg{position:absolute;left:4px;top:-9px;width:80px;height:80px;border-radius:26px;background:var(--hglass);box-shadow:var(--wk-edge),0 10px 24px -12px rgba(40,60,90,.4);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);pointer-events:none;transition:opacity .25s,transform .4s cubic-bezier(.3,1.5,.5,1)}
 .fmini{display:grid;grid-template-columns:repeat(3,14px);grid-template-rows:repeat(3,14px);gap:3px;width:48px;height:48px;align-content:start}
-.fmini i{display:flex;align-items:center;justify-content:center;border-radius:4.5px;background:linear-gradient(145deg,rgba(255,255,255,.34),rgba(255,255,255,.1));box-shadow:inset 0 0 0 .5px rgba(255,255,255,.35)}
-.fdin{width:100%;border:0;outline:none;background:transparent;text-align:center;font:inherit;font-size:26px;font-weight:800;letter-spacing:.04em;color:#FFFFFF;text-shadow:0 2px 10px rgba(0,0,0,.4);padding:6px 0;border-radius:14px;transition:background .25s}
-.fdin:focus{background:rgba(255,255,255,.12)}
+.fmini i{display:flex;align-items:center;justify-content:center;border-radius:4.5px;background:rgba(var(--hw-rgb),.9);box-shadow:inset 0 0 0 .5px var(--hw-line)}
+.hroot.lt .fmini svg{stroke:var(--hw-sub)}
+.fdin{width:100%;border:0;outline:none;background:transparent;text-align:center;font:inherit;font-size:26px;font-weight:800;letter-spacing:.04em;font-family:var(--wk-serif);font-weight:700;color:var(--hink);text-shadow:var(--hsh);padding:6px 0;border-radius:14px;transition:background .25s}
+.fdin:focus{background:var(--wk-surface-2)}
 .jig{animation:jig .3s ease-in-out infinite}.jig2{animation:jig .3s ease-in-out infinite reverse}
 .pin{animation:popin .32s cubic-bezier(.3,1.6,.5,1) both}.drift{animation:drift 10s ease-in-out infinite}.breathe{animation:breathe 4.6s ease-in-out infinite}.rise{animation:rise 2.8s ease both}
-/*np*/.npb{display:block;width:3px;height:14px;border-radius:2px;background:#9FCAFF;transform-origin:50% 100%;animation:npBar .9s ease-in-out infinite}@keyframes npBar{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}@keyframes npSpin{to{transform:rotate(360deg)}}@keyframes npIn{from{opacity:0;transform:translateX(-50%) translateY(-10px) scale(.86)}to{opacity:1;transform:translateX(-50%)}}
+/*np*/.npb{display:block;width:3px;height:14px;border-radius:2px;background:var(--wk-acc);transform-origin:50% 100%;animation:npBar .9s ease-in-out infinite}@keyframes npBar{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}@keyframes npSpin{to{transform:rotate(360deg)}}@keyframes npIn{from{opacity:0;transform:translateX(-50%) translateY(-10px) scale(.86)}to{opacity:1;transform:translateX(-50%)}}
 /*wg*/
 .wgw{position:absolute;left:0;top:0;box-sizing:border-box}
 .wgt{position:relative;width:100%;height:100%;box-sizing:border-box;border-radius:var(--wr);overflow:hidden;color:var(--wi);font-family:var(--wf);text-shadow:var(--wts);transition:background .35s,box-shadow .35s,border-radius .35s,color .3s}
@@ -85,7 +100,7 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
 .wrm{position:absolute;left:-10px;top:-10px;width:38px;height:38px;display:flex;align-items:center;justify-content:center;z-index:5}
 .wrm span{width:24px;height:24px;border-radius:12px;background:rgba(40,48,80,.92);box-shadow:0 2px 8px rgba(0,0,0,.4),inset 0 0 0 1px rgba(255,255,255,.25);position:relative}
 .wrm span:after{content:'';position:absolute;left:7px;right:7px;top:11px;height:2px;border-radius:1px;background:#fff}
-.kw{font-size:9.5px;font-weight:800;letter-spacing:.28em;color:var(--wa)}
+.kw{font-size:13px;font-weight:600;letter-spacing:0;color:var(--wi)}
 .wla{color:var(--wa);font-weight:700;font-size:12.5px}
 /* clock */
 .wc{justify-content:center;align-items:center;text-align:center}
@@ -119,8 +134,8 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
 .wxf{grid-column:2;grid-row:1 / span 3;display:grid;grid-template-columns:repeat(4,1fr);align-items:center;border-left:1px solid var(--wl);padding-left:8px}
 .wxf span{display:flex;flex-direction:column;align-items:center;gap:8px}.wxf i{font-style:normal;font-size:11px}.wxf b{font-size:13px}
 /* mail */
-.wml{align-items:flex-start}.mlh{width:100%;display:flex;justify-content:space-between;align-items:center}.mld{width:8px;height:8px;border-radius:4px;background:#FFC98A;box-shadow:0 0 8px rgba(255,201,138,.9)}
-.wml svg{margin:10px auto 0;filter:drop-shadow(0 10px 12px rgba(0,0,0,.4))}.mlt{margin-top:auto;font-size:15px}.wml .wsub{font-size:12px}
+.wml{align-items:flex-start}.mlh{width:100%;display:flex;justify-content:flex-end;align-items:center;min-height:8px}.mld{width:8px;height:8px;border-radius:4px;background:var(--wk-acc);box-shadow:none}
+.wml svg{margin:10px auto 0;filter:drop-shadow(0 8px 10px rgba(0,0,0,.3))}.mlt{margin-top:auto;font-size:15px}.wml .wsub{font-size:12px}
 /* music */
 .wmu{gap:10px}.wgt.m .wmu{flex-direction:row;align-items:center;gap:16px}
 .mud{width:64px;height:64px;border-radius:50%;flex:none;background:radial-gradient(circle,var(--mc) 0 17%,#111 18% 20%,transparent 21%),repeating-radial-gradient(circle,#1A1A22 0 2px,#22222C 2px 3px);box-shadow:0 8px 18px -8px rgba(0,0,0,.7),inset 0 0 0 1px rgba(255,255,255,.08);animation:npSpin 6s linear infinite}
@@ -177,57 +192,58 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
 .wqt{justify-content:center;align-items:center;text-align:center;font-size:22px;line-height:1.35;font-weight:700;letter-spacing:.04em;white-space:pre-wrap}.wgt.m .wqt{font-size:28px}
 .wgt.m .wst,.wgt.m .wls{flex-direction:column}
 /* sheets */
-.wbk{position:absolute;inset:0;z-index:70;background:linear-gradient(180deg,rgba(3,6,16,0) 0 40%,rgba(3,6,16,.35))}
-.wsh{position:absolute;left:0;right:0;bottom:0;z-index:71;max-height:430px;overflow-y:auto;padding:10px 18px 30px;box-sizing:border-box;border-radius:30px 30px 0 0;animation:wshUp .42s cubic-bezier(.2,1,.3,1) both;background:linear-gradient(rgba(255,255,255,.08),rgba(255,255,255,0) 90px),rgba(16,24,54,.94)!important}
+.wbk{position:absolute;inset:0;z-index:70;background:var(--wk-scrim)}
+.wsh{position:absolute;left:0;right:0;bottom:0;z-index:71;max-height:430px;overflow-y:auto;padding:10px 18px 30px;box-sizing:border-box;border-radius:24px 24px 0 0;animation:wshUp .26s cubic-bezier(.2,.8,.2,1) both;background:var(--wk-bg1)!important;box-shadow:var(--wk-edge),0 -14px 36px -18px rgba(30,44,62,.35)}
 .wsh.tall{max-height:720px}
 @keyframes wshUp{from{transform:translateY(100%)}to{transform:none}}
-.wgrab{width:40px;height:4px;margin:0 auto 10px;border-radius:2px;background:rgba(255,255,255,.22)}
-.wshh{display:flex;align-items:center;gap:12px}.wshh b{display:block;font-size:17px;font-weight:800}.wshh span{display:block;font-size:12px;color:#9AA9CF;margin-top:2px}
-.wdone{height:36px;padding:0 18px;border-radius:18px;font-size:14px;font-weight:800;flex:none}
-.klab{font-size:10.5px;font-weight:800;letter-spacing:.2em;color:#6FB4FF;margin:16px 2px 8px}
-.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:4px;border-radius:16px;background:rgba(255,255,255,.06)}
-.seg button{height:34px;border-radius:12px;font-size:13.5px;font-weight:700;color:#AEBCDC}.seg button[aria-pressed="true"]{background:rgba(255,255,255,.16);color:#fff}.seg button:disabled{opacity:.3;cursor:default}
+.wgrab{width:36px;height:4px;margin:0 auto 12px;border-radius:2px;background:var(--wk-line-2)}
+.wshh{display:flex;align-items:center;gap:12px}.wshh b{display:block;font:700 19px/1.3 var(--wk-serif);letter-spacing:.02em;color:var(--wk-ink)}.wshh span{display:block;font-size:13px;color:var(--wk-ink-2);margin-top:2px}.wshh b span,.wshh span span{display:inline;font:inherit;color:inherit;margin:0}
+.wdone{height:36px;padding:0 18px;border-radius:18px;font-size:14px;font-weight:600;flex:none}
+.klab{font-size:13px;font-weight:500;letter-spacing:0;color:var(--wk-ink-2);margin:20px 2px 8px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:3px;border-radius:12px;background:var(--wk-surface-2)}
+.seg button{height:32px;border-radius:8px;font-size:13.5px;font-weight:500;color:var(--wk-ink-2)}.seg button[aria-pressed="true"]{background:var(--wk-surface-solid);color:var(--wk-ink);box-shadow:0 1px 4px rgba(40,60,90,.14)}.seg button:disabled{opacity:.3;cursor:default}
 .sks{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 4px}
-.sks button{flex:none;width:66px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11.5px;color:#AEBCDC}
-.skp{display:block;width:58px;height:58px;border-radius:18px;overflow:hidden;background:radial-gradient(60% 60% at 30% 20%,rgba(255,150,210,.5),transparent 70%),linear-gradient(135deg,#1E2A55,#3A2F6B)}.sks i{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:18px!important;font-style:normal;color:var(--wi);font-family:var(--wf);text-shadow:var(--wts)}.sks i b{font-size:17px}.sks button[aria-pressed="true"]{color:#fff}.sks button[aria-pressed="true"] .skp{box-shadow:0 0 0 2px #0A1330,0 0 0 4px #8EB8FF}
-.wcols{display:flex;gap:9px;flex-wrap:wrap}.wcols button{width:28px;height:28px;border-radius:14px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}.wcols button[aria-pressed="true"]{box-shadow:0 0 0 2px #0A1330,0 0 0 4px #8EB8FF}
-.rng{display:flex;align-items:center;gap:12px;margin-top:12px;font-size:13px;color:#C8D6F5}.rng span{width:62px;flex:none}.rng b{width:42px;text-align:right;font-size:12.5px;font-variant-numeric:tabular-nums}
+.sks button{flex:none;width:66px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--wk-ink-2)}
+.skp{display:block;width:58px;height:58px;border-radius:18px;overflow:hidden;background:radial-gradient(60% 60% at 30% 20%,rgba(255,150,210,.5),transparent 70%),linear-gradient(135deg,#1E2A55,#3A2F6B)}
+html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a),transparent 70%),linear-gradient(180deg,var(--mw-0),var(--mw-2))}.sks i{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:18px!important;font-style:normal;color:var(--wi);font-family:var(--wf);text-shadow:var(--wts)}.sks i b{font-size:17px}.sks button[aria-pressed="true"]{color:var(--wk-ink)}.sks button[aria-pressed="true"] .skp{box-shadow:0 0 0 2px var(--wk-surface-solid),0 0 0 3.5px var(--wk-acc)}
+.wcols{display:flex;gap:9px;flex-wrap:wrap}.wcols button{width:28px;height:28px;border-radius:14px;box-shadow:inset 0 0 0 1px var(--wk-line-2)}.wcols button[aria-pressed="true"]{box-shadow:0 0 0 2px var(--wk-surface-solid),0 0 0 3.5px var(--wk-acc)}
+.rng{display:flex;align-items:center;gap:12px;margin-top:12px;font-size:13px;color:var(--wk-ink-2)}.rng span{width:62px;flex:none}.rng b{width:42px;text-align:right;font-size:12.5px;font-variant-numeric:tabular-nums}
 .rng input{flex:1;-webkit-appearance:none;appearance:none;height:22px;background:none}
-.rng input::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,#6FB4FF,#9D8CFF)}
-.rng input::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-7px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.45)}
-.wchips{display:flex;gap:7px;flex-wrap:wrap}.wchips button{height:34px;padding:0 14px;border-radius:17px;font-size:13px;font-weight:700;color:#C8D6F5;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(190,215,255,.14)}
-.wchips button[aria-pressed="true"]{background:linear-gradient(110deg,rgba(111,180,255,.4),rgba(157,140,255,.4));color:#fff;box-shadow:inset 0 0 0 1px rgba(170,200,255,.6)}
-.wtrow{display:flex;align-items:center;justify-content:space-between;min-height:44px;margin-top:8px;font-size:13.5px}.wtrow small{display:block;font-size:11px;color:#8A9AC0;margin-top:2px}
-.sw2{position:relative;width:51px;height:31px;border-radius:16px;background:rgba(255,255,255,.16);flex:none}.sw2 i{position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:14px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.3);transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
-.sw2[aria-checked="true"]{background:linear-gradient(110deg,#6FB4FF,#9D8CFF)}.sw2[aria-checked="true"] i{transform:translateX(20px)}
-.win{display:block;width:100%;box-sizing:border-box;margin-top:2px;padding:10px 12px;border-radius:14px;border:0;outline:none;background:rgba(0,0,0,.26);box-shadow:inset 0 0 0 1px rgba(190,215,255,.16);font-size:14px;resize:none;color:#EAF1FF;color-scheme:dark}
-.win:focus{box-shadow:inset 0 0 0 1.5px #8EB8FF}
-.wup{position:relative;overflow:hidden;height:38px;padding:0 16px;border-radius:19px;display:inline-flex;align-items:center;font-size:13.5px;font-weight:800;cursor:pointer}.wup input{position:absolute;inset:0;opacity:0}
-.wsm2{height:38px;padding:0 14px;border-radius:19px;font-size:13px;font-weight:800;flex:none}
-.wpre{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}.wpre button{height:54px;border-radius:14px;position:relative;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}.wpre span{position:absolute;left:0;right:0;bottom:4px;font-size:10.5px;font-weight:700;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}
-.wpre button[aria-pressed="true"]{box-shadow:0 0 0 2px #0A1330,0 0 0 4px #8EB8FF}
-.wtdr{display:flex;align-items:center;gap:6px}.wtdr .tdi{flex:1;color:#EAF1FF;--ws:#AEBCDC;--wa:#8EB8FF}.wx{width:36px;height:36px;border-radius:18px;font-size:18px;color:#AEBCDC}
-.wmv{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.wmv button{height:38px;border-radius:14px;font-size:12px;font-weight:700}.wmv button:disabled{opacity:.3;cursor:default}
-.wdel{display:block;width:100%;height:44px;margin-top:16px;border-radius:16px;font-size:14px;font-weight:800;color:#FFC6CF;background:rgba(255,110,140,.14);box-shadow:inset 0 0 0 1px rgba(255,140,160,.3)}
+.rng input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--wk-acc-soft)}
+.rng input::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-8px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.wchips{display:flex;gap:8px;flex-wrap:wrap}.wchips button{height:34px;padding:0 14px;border-radius:17px;font-size:13px;font-weight:500;color:var(--wk-ink-2);background:var(--wk-surface-2);box-shadow:none}
+.wchips button[aria-pressed="true"]{background:var(--wk-btn);color:var(--wk-btn-ink);box-shadow:none}
+.wtrow{display:flex;align-items:center;justify-content:space-between;min-height:44px;margin-top:8px;font-size:13.5px}.wtrow small{display:block;font-size:12px;color:var(--wk-ink-2);margin-top:2px}
+.sw2{position:relative;width:51px;height:31px;border-radius:16px;background:var(--wk-line-2);flex:none}.sw2 i{position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:14px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.3);transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
+.sw2[aria-checked="true"]{background:var(--wk-acc)}.sw2[aria-checked="true"] i{transform:translateX(20px)}
+.win{display:block;width:100%;box-sizing:border-box;margin-top:2px;padding:10px 12px;border-radius:14px;border:0;outline:none;background:var(--wk-surface-solid);box-shadow:inset 0 0 0 1px var(--wk-line-2);font-size:15px;resize:none;color:var(--wk-ink)}
+.win:focus{box-shadow:inset 0 0 0 1.5px var(--wk-acc)}
+.wup{position:relative;overflow:hidden;height:38px;padding:0 16px;border-radius:10px;display:inline-flex;align-items:center;font-size:14px;font-weight:600;cursor:pointer}.wup input{position:absolute;inset:0;opacity:0}
+.wsm2{height:38px;padding:0 14px;border-radius:10px;font-size:14px;font-weight:600;flex:none}
+.wpre{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}.wpre button{height:54px;border-radius:14px;position:relative;overflow:hidden;box-shadow:inset 0 0 0 1px var(--wk-line-2)}.wpre span{position:absolute;left:0;right:0;bottom:4px;font-size:10.5px;font-weight:700;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.wpre button[aria-pressed="true"]{box-shadow:0 0 0 2px var(--wk-surface-solid),0 0 0 3.5px var(--wk-acc)}
+.wtdr{display:flex;align-items:center;gap:6px}.wtdr .tdi{flex:1;color:var(--wk-ink);--ws:var(--wk-ink-2);--wa:var(--wk-acc)}.wx{width:36px;height:36px;border-radius:18px;font-size:18px;color:var(--wk-ink-2)}
+.wmv{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.wmv button{height:38px;border-radius:10px;font-size:13px;font-weight:500}.wmv button:disabled{opacity:.3;cursor:default}
+.wdel{display:block;width:100%;height:48px;margin-top:20px;border-radius:12px;font-size:15px;font-weight:600;color:var(--wk-bad);background:var(--wk-bad-soft);box-shadow:none}
 .dths{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 6px}
-.dths button{flex:none;width:118px;text-align:left;display:flex;flex-direction:column;gap:3px}.dths b{font-size:13px;margin-top:6px}.dths small{font-size:10.5px;color:#8A9AC0;line-height:1.35}
-.dthp{position:relative;display:block;width:118px;height:150px;border-radius:18px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+.dths button{flex:none;width:118px;text-align:left;display:flex;flex-direction:column;gap:3px}.dths b{font-size:13px;margin-top:6px}.dths small{font-size:12px;color:var(--wk-ink-2);line-height:1.35}
+.dthp{position:relative;display:block;width:118px;height:150px;border-radius:18px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--wk-line-2)}
 .dthp i{position:absolute;top:14px;width:44px;height:44px;border-radius:12px!important}.dthp i:nth-child(1){left:12px}.dthp i:nth-child(2){left:62px}.dthp i.w2{left:12px;top:66px;width:94px;height:44px}
 .wps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.wpt{position:relative;height:118px;border-radius:16px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}.wpt span{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:11px;font-weight:700;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7)}
-.wpt[aria-pressed="true"]{box-shadow:0 0 0 2px #0A1330,0 0 0 4px #8EB8FF}
-.wplc{display:flex;gap:6px;overflow-x:auto;margin:0 -18px;padding:2px 18px 10px}.wplc button{flex:none;height:30px;padding:0 12px;border-radius:15px;font-size:12px;font-weight:800;background:rgba(255,255,255,.07);color:#AEBCDC;box-shadow:inset 0 0 0 1px rgba(190,215,255,.12);transition:background .2s,color .2s}.wplc button[aria-selected="true"]{background:linear-gradient(135deg,rgba(111,180,255,.42),rgba(157,140,255,.42));color:#fff}.wplg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.wplt{aspect-ratio:108/234;border-radius:14px;background:#141c3a url("assets/091567c1466a5ee1e974.jpg") 0 0/1000% 900% no-repeat;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);transition:transform .2s,box-shadow .25s}.wplt[aria-pressed="true"]{box-shadow:0 0 0 2px #0A1330,0 0 0 4px #8EB8FF}.wplt:active{transform:scale(.96)}
-.wpu{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;color:#C8D6F5;background:rgba(255,255,255,.06)}.wpu span{position:static;text-shadow:none;color:#C8D6F5}.wpu input{position:absolute;inset:0;opacity:0}
-.hint2{font-size:11.5px;color:#7889B0;margin-top:12px;line-height:1.6}
-.wlib{display:flex;flex-direction:column;gap:8px}
-.wli{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:18px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(190,215,255,.1)}
-.wlic{width:40px;height:40px;border-radius:13px;flex:none;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.08)}
-.wlt{flex:1;min-width:0;display:flex;flex-direction:column}.wlt b{font-size:14px}.wlt small{font-size:11.5px;color:#8A9AC0}.wlt em{font-style:normal;font-size:11px;color:#5FE0B0;margin-top:1px}
-.wlsz{display:flex;gap:5px}.wlsz button{width:34px;height:32px;border-radius:12px;font-size:12.5px;font-weight:800;background:rgba(111,180,255,.18);color:#CFE2FF;box-shadow:inset 0 0 0 1px rgba(140,190,255,.35)}
+.wpt{position:relative;height:118px;border-radius:16px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--wk-line-2)}.wpt span{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:11px;font-weight:600;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.wpt.wlt2 span{color:#27313D;text-shadow:0 0 6px rgba(255,255,255,.8)}
+.wpt[aria-pressed="true"]{box-shadow:0 0 0 2px var(--wk-surface-solid),0 0 0 3.5px var(--wk-acc)}
+.wplc{display:flex;gap:6px;overflow-x:auto;margin:0 -18px;padding:2px 18px 10px}.wplc button{flex:none;height:30px;padding:0 12px;border-radius:15px;font-size:13px;font-weight:500;background:var(--wk-surface-2);color:var(--wk-ink-2);box-shadow:none;transition:background .2s,color .2s}.wplc button[aria-selected="true"]{background:var(--wk-btn);color:var(--wk-btn-ink)}.wplg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.wplt{aspect-ratio:108/234;border-radius:14px;background:#141c3a url("assets/091567c1466a5ee1e974.jpg") 0 0/1000% 900% no-repeat;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);transition:transform .2s,box-shadow .25s}.wplt[aria-pressed="true"]{box-shadow:0 0 0 2px var(--wk-surface-solid),0 0 0 3.5px var(--wk-acc)}.wplt:active{transform:scale(.96)}
+.wpu{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;color:var(--wk-ink-2);background:var(--wk-surface-2)}.wpu span{position:static;text-shadow:none;color:var(--wk-ink-2)}.wpu input{position:absolute;inset:0;opacity:0}
+.hint2{font-size:13px;color:var(--wk-ink-2);margin-top:12px;line-height:1.45}
+.wlib{display:flex;flex-direction:column;gap:0;border-radius:14px;background:var(--wk-surface-2);overflow:hidden}
+.wli{display:flex;align-items:center;gap:12px;padding:10px 12px 10px 16px;border-radius:0;background:none;box-shadow:none}.wli+.wli{box-shadow:inset 0 1px 0 var(--wk-line)}
+.wlic{width:40px;height:40px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--wk-surface-solid);box-shadow:inset 0 0 0 1px var(--wk-line)}
+.wlt{flex:1;min-width:0;display:flex;flex-direction:column}.wlt b{font-size:15px;font-weight:500}.wlt small{font-size:12px;color:var(--wk-ink-2)}.wlt em{font-style:normal;font-size:12px;color:var(--wk-ok);margin-top:1px}
+.wlsz{display:flex;gap:6px}.wlsz button{width:34px;height:32px;border-radius:8px;font-size:13px;font-weight:600;background:var(--wk-surface-solid);color:var(--wk-ink);box-shadow:inset 0 0 0 1px var(--wk-line-2)}
 /* light wallpaper */
-.lt .app{color:#2B2838;text-shadow:0 1px 2px rgba(255,255,255,.7)}
-.lt .tm{background:linear-gradient(180deg,#3A3150 30%,#7A6A9A)!important;-webkit-background-clip:text!important;background-clip:text!important}
-.lt .dl{color:#5A5070!important}
+.lt .tm{background:none!important;color:var(--hink)!important;-webkit-text-fill-color:var(--hink)!important}
+.lt .dl{color:var(--hsub)!important}
 /* ================= Component Studio · 組件外觀（Studio 與主畫面共用） ================= */
 .csi{position:absolute;touch-action:none;user-select:none;-webkit-user-select:none;transform-origin:50% 50%;transition:opacity .3s,filter .3s}
 .csi.hid{display:none}
@@ -759,7 +775,7 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
 .csgo{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
 </style>
 </helmet>
-<div class="{{wall.cls}}" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; color: #EAF1FF; background: {{wall.base}}">
+<div class="{{wall.cls}}" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; color: var(--hink); background: {{wall.base}}">
   <svg aria-hidden="true" width="0" height="0" style="position: absolute">
     <defs>
       <linearGradient id="gChat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8FD3FF"></stop><stop offset="1" stop-color="#A68FFF"></stop></linearGradient>
@@ -908,8 +924,8 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
         <a class="cspge" data-nog="1" href="Components.dc.html" sc-camel-on-click="{{cpg.edit}}" aria-label="在組件工作室編輯「{{cpg.n}}」"><svg sc-camel-view-box="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"></path></svg>編輯</a>
       </div></sc-for>
       <div style="position: absolute; left: 0; right: 0; top: 50px; display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: none">
-        <div class="dl" style="font-size: 14px; line-height: 18px; font-weight: 600; letter-spacing: .12em; color: #C8D6F5">{{dateLine}}</div>
-        <div class="tm" style="font-size: 82px; line-height: 88px; font-weight: 300; letter-spacing: -1px; font-variant-numeric: tabular-nums; background: linear-gradient(180deg, #FFFFFF 30%, #B9D2FF); -webkit-background-clip: text; background-clip: text; color: transparent">{{time}}</div>
+        <div class="dl" style="font-size: 14px; line-height: 18px; font-weight: 500; letter-spacing: .02em; color: var(--hsub); text-shadow: var(--hsh)">{{dateLine}}</div>
+        <div class="tm" style="font-size: 82px; line-height: 88px; font-weight: 300; letter-spacing: -1px; font-variant-numeric: tabular-nums; color: var(--hink)">{{time}}</div>
       </div>
       <sc-for list="{{wgs}}" as="x" hint-placeholder-count="2">
         <div data-wg="{{x.id}}" class="wgw" style="width: {{x.w}}px; height: {{x.h}}px; z-index: {{x.z}}; transform: translate({{x.x}}px, {{x.y}}px) scale({{x.sc}}); transition: {{x.tr}}">
@@ -935,7 +951,7 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
                 <sc-if value="{{x.m}}" hint-placeholder-val="{{false}}"><div class="wxf"><sc-for list="{{x.wx.fc}}" as="q" hint-placeholder-count="4"><span><i class="wsub">{{q.t}}</i><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="#FFD98A" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="{{q.d}}"></path></svg><b>{{q.n}}</b></span></sc-for></div></sc-if>
               </div></sc-if>
               <sc-if value="{{x.isMail}}" hint-placeholder-val="{{false}}"><div class="wbody wml">
-                <div class="mlh"><span class="kw">LETTERS</span><i class="mld"></i></div>
+                <div class="mlh"><i class="mld"></i></div>
                 <svg class="bob" aria-hidden="true" sc-camel-view-box="0 0 320 196" width="88" height="54"><rect width="320" height="196" rx="8" fill="#A9B8D3"></rect><path d="M4 9L148 104L4 188Z" fill="#DCE4F2"></path><path d="M316 9L172 104L316 188Z" fill="#DCE4F2"></path><path d="M7 190L160 92L313 190Z" fill="#E8EDF6"></path><path d="M4 4H316L160 106Z" fill="#F3F6FC"></path><circle cx="160" cy="104" r="26" fill="url(#sealB)"></circle></svg>
                 <b class="hw mlt">{{x.ml.t}}</b><span class="wsub">{{x.ml.s}}</span>
               </div></sc-if>
@@ -985,10 +1001,10 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
           <div class="{{a.jig}}" style="position: relative; width: 100%; height: 100%; animation-delay: {{a.dl}}">
             <span aria-hidden="true" class="fmg" style="opacity: {{a.mgO}}; transform: scale({{a.mgS}})"></span>
             <sc-if value="{{a.isLink}}" hint-placeholder-val="{{true}}">
-              <a class="app" href="{{a.href}}" draggable="false" tabindex="{{a.ti}}" aria-label="{{a.aria}}" style="width: 100%; pointer-events: {{a.ape}}"><span class="tile" style="background: radial-gradient(80% 80% at 50% 75%, {{a.glow}}, rgba(0,0,0,0) 70%), linear-gradient(145deg, rgba(255,255,255,.2), rgba(255,255,255,.05) 50%, rgba(255,255,255,.1))"><sc-if value="{{a.noArt}}" hint-placeholder-val="{{true}}"><svg aria-hidden="true" width="30" height="30" sc-camel-view-box="0 0 24 24" fill="none" stroke="url(#{{a.g}})" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{a.d}}"></path></svg></sc-if><sc-if value="{{a.art}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="46" height="46" sc-camel-view-box="0 0 48 48" fill="none" style="display: block; flex: none; filter: drop-shadow(0 3px 6px rgba(60,20,80,.35))"><circle cx="22.5" cy="23" r="17" fill="url(#hcyGlow)"></circle><g><circle cx="24" cy="24" r="20.6" stroke="#FFFFFF" stroke-opacity=".42" stroke-width="1.57" stroke-linecap="round" stroke-dasharray="0 4.62" transform="rotate(-90 24 24)"></circle><circle cx="24" cy="24" r="20.6" stroke="url(#hcyArc)" stroke-width="2.3" stroke-linecap="round" stroke-dasharray="19.42 129.43" transform="rotate(-96 24 24)"></circle></g><path d="M19.5 10.09A12.6 12.6 0 1 0 32.78 27.08A10.9 10.9 0 0 1 19.5 10.09Z" fill="url(#hcyMoon)"></path><path d="M19.5 10.09A12.6 12.6 0 1 0 32.78 27.08A10.9 10.9 0 0 1 19.5 10.09Z" fill="url(#hcyShade)"></path><path d="M10.57 18.8A11.1 11.1 0 0 1 19.46 11.61" stroke="#FFFFFF" stroke-opacity=".75" stroke-width="1.04" stroke-linecap="round"></path><g><path d="M29.6 17C27.23 22.38 25.3 24.74 25.3 28.82A4.3 4.3 0 0 0 33.9 28.82C33.9 24.74 31.97 22.38 29.6 17Z" fill="url(#hcyDrop)"></path><path d="M27.7 26.6q-.1-2 1.3-4" stroke="#FFFFFF" stroke-opacity=".85" stroke-width="1.15" stroke-linecap="round"></path></g><g clip-path="url(#hcySea)"><g><path d="M2.4 37.6q1.4 -2 2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0" stroke="url(#hcyTide)" stroke-width="1.77" stroke-linecap="round"></path><path d="M-0.4 41.4q1.4 -1.6 2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0" stroke="url(#hcyTide)" stroke-opacity=".45" stroke-width="1.46" stroke-linecap="round"></path></g></g><path d="M37 8.4Q37.62 10.88 40.1 11.5Q37.62 12.12 37 14.6Q36.38 12.12 33.9 11.5Q36.38 10.88 37 8.4Z" fill="#FFFFFF"></path><circle cx="32.6" cy="7.6" r=".85" fill="#FFFFFF" fill-opacity=".85"></circle><circle cx="41.2" cy="18.6" r=".7" fill="#FFFFFF" fill-opacity=".7"></circle></svg></sc-if><sc-if value="{{a.hasBadge}}" hint-placeholder-val="{{false}}"><span class="bdg" style="transform: {{a.bT}}; transition: transform .35s cubic-bezier(.3,1.8,.4,1)">{{a.badge}}</span></sc-if></span><span style="opacity: {{a.lop}}; transition: opacity .25s; white-space: nowrap">{{a.n}}</span></a>
+              <a class="app" href="{{a.href}}" draggable="false" tabindex="{{a.ti}}" aria-label="{{a.aria}}" style="width: 100%; pointer-events: {{a.ape}}"><span class="tile" style="background: var(--htile)"><sc-if value="{{a.noArt}}" hint-placeholder-val="{{true}}"><svg aria-hidden="true" width="30" height="30" sc-camel-view-box="0 0 24 24" fill="none" stroke="url(#{{a.g}})" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{a.d}}"></path></svg></sc-if><sc-if value="{{a.art}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="46" height="46" sc-camel-view-box="0 0 48 48" fill="none" style="display: block; flex: none; filter: drop-shadow(0 3px 6px rgba(60,20,80,.35))"><circle cx="22.5" cy="23" r="17" fill="url(#hcyGlow)"></circle><g><circle cx="24" cy="24" r="20.6" stroke="#FFFFFF" stroke-opacity=".42" stroke-width="1.57" stroke-linecap="round" stroke-dasharray="0 4.62" transform="rotate(-90 24 24)"></circle><circle cx="24" cy="24" r="20.6" stroke="url(#hcyArc)" stroke-width="2.3" stroke-linecap="round" stroke-dasharray="19.42 129.43" transform="rotate(-96 24 24)"></circle></g><path d="M19.5 10.09A12.6 12.6 0 1 0 32.78 27.08A10.9 10.9 0 0 1 19.5 10.09Z" fill="url(#hcyMoon)"></path><path d="M19.5 10.09A12.6 12.6 0 1 0 32.78 27.08A10.9 10.9 0 0 1 19.5 10.09Z" fill="url(#hcyShade)"></path><path d="M10.57 18.8A11.1 11.1 0 0 1 19.46 11.61" stroke="#FFFFFF" stroke-opacity=".75" stroke-width="1.04" stroke-linecap="round"></path><g><path d="M29.6 17C27.23 22.38 25.3 24.74 25.3 28.82A4.3 4.3 0 0 0 33.9 28.82C33.9 24.74 31.97 22.38 29.6 17Z" fill="url(#hcyDrop)"></path><path d="M27.7 26.6q-.1-2 1.3-4" stroke="#FFFFFF" stroke-opacity=".85" stroke-width="1.15" stroke-linecap="round"></path></g><g clip-path="url(#hcySea)"><g><path d="M2.4 37.6q1.4 -2 2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0" stroke="url(#hcyTide)" stroke-width="1.77" stroke-linecap="round"></path><path d="M-0.4 41.4q1.4 -1.6 2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0" stroke="url(#hcyTide)" stroke-opacity=".45" stroke-width="1.46" stroke-linecap="round"></path></g></g><path d="M37 8.4Q37.62 10.88 40.1 11.5Q37.62 12.12 37 14.6Q36.38 12.12 33.9 11.5Q36.38 10.88 37 8.4Z" fill="#FFFFFF"></path><circle cx="32.6" cy="7.6" r=".85" fill="#FFFFFF" fill-opacity=".85"></circle><circle cx="41.2" cy="18.6" r=".7" fill="#FFFFFF" fill-opacity=".7"></circle></svg></sc-if><sc-if value="{{a.hasBadge}}" hint-placeholder-val="{{false}}"><span class="bdg" style="transform: {{a.bT}}; transition: transform .35s cubic-bezier(.3,1.8,.4,1)">{{a.badge}}</span></sc-if></span><span style="opacity: {{a.lop}}; transition: opacity .25s; white-space: nowrap">{{a.n}}</span></a>
             </sc-if>
             <sc-if value="{{a.isBtn}}" hint-placeholder-val="{{false}}">
-              <button class="app" sc-camel-on-click="{{a.tap}}" tabindex="{{a.ti}}" aria-label="{{a.aria}}" style="width: 100%; pointer-events: {{a.ape}}"><span class="tile" style="background: radial-gradient(80% 80% at 50% 75%, {{a.glow}}, rgba(0,0,0,0) 70%), linear-gradient(145deg, rgba(255,255,255,.2), rgba(255,255,255,.05) 50%, rgba(255,255,255,.1))"><sc-if value="{{a.noArt}}" hint-placeholder-val="{{true}}"><svg aria-hidden="true" width="30" height="30" sc-camel-view-box="0 0 24 24" fill="none" stroke="url(#{{a.g}})" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{a.d}}"></path></svg></sc-if><sc-if value="{{a.art}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="46" height="46" sc-camel-view-box="0 0 48 48" fill="none" style="display: block; flex: none; filter: drop-shadow(0 3px 6px rgba(60,20,80,.35))"><circle cx="22.5" cy="23" r="17" fill="url(#hcyGlow)"></circle><g><circle cx="24" cy="24" r="20.6" stroke="#FFFFFF" stroke-opacity=".42" stroke-width="1.57" stroke-linecap="round" stroke-dasharray="0 4.62" transform="rotate(-90 24 24)"></circle><circle cx="24" cy="24" r="20.6" stroke="url(#hcyArc)" stroke-width="2.3" stroke-linecap="round" stroke-dasharray="19.42 129.43" transform="rotate(-96 24 24)"></circle></g><path d="M19.5 10.09A12.6 12.6 0 1 0 32.78 27.08A10.9 10.9 0 0 1 19.5 10.09Z" fill="url(#hcyMoon)"></path><path d="M19.5 10.09A12.6 12.6 0 1 0 32.78 27.08A10.9 10.9 0 0 1 19.5 10.09Z" fill="url(#hcyShade)"></path><path d="M10.57 18.8A11.1 11.1 0 0 1 19.46 11.61" stroke="#FFFFFF" stroke-opacity=".75" stroke-width="1.04" stroke-linecap="round"></path><g><path d="M29.6 17C27.23 22.38 25.3 24.74 25.3 28.82A4.3 4.3 0 0 0 33.9 28.82C33.9 24.74 31.97 22.38 29.6 17Z" fill="url(#hcyDrop)"></path><path d="M27.7 26.6q-.1-2 1.3-4" stroke="#FFFFFF" stroke-opacity=".85" stroke-width="1.15" stroke-linecap="round"></path></g><g clip-path="url(#hcySea)"><g><path d="M2.4 37.6q1.4 -2 2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0" stroke="url(#hcyTide)" stroke-width="1.77" stroke-linecap="round"></path><path d="M-0.4 41.4q1.4 -1.6 2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0" stroke="url(#hcyTide)" stroke-opacity=".45" stroke-width="1.46" stroke-linecap="round"></path></g></g><path d="M37 8.4Q37.62 10.88 40.1 11.5Q37.62 12.12 37 14.6Q36.38 12.12 33.9 11.5Q36.38 10.88 37 8.4Z" fill="#FFFFFF"></path><circle cx="32.6" cy="7.6" r=".85" fill="#FFFFFF" fill-opacity=".85"></circle><circle cx="41.2" cy="18.6" r=".7" fill="#FFFFFF" fill-opacity=".7"></circle></svg></sc-if><sc-if value="{{a.hasBadge}}" hint-placeholder-val="{{false}}"><span class="bdg" style="transform: {{a.bT}}; transition: transform .35s cubic-bezier(.3,1.8,.4,1)">{{a.badge}}</span></sc-if></span><span style="opacity: {{a.lop}}; transition: opacity .25s; white-space: nowrap">{{a.n}}</span></button>
+              <button class="app" sc-camel-on-click="{{a.tap}}" tabindex="{{a.ti}}" aria-label="{{a.aria}}" style="width: 100%; pointer-events: {{a.ape}}"><span class="tile" style="background: var(--htile)"><sc-if value="{{a.noArt}}" hint-placeholder-val="{{true}}"><svg aria-hidden="true" width="30" height="30" sc-camel-view-box="0 0 24 24" fill="none" stroke="url(#{{a.g}})" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{a.d}}"></path></svg></sc-if><sc-if value="{{a.art}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="46" height="46" sc-camel-view-box="0 0 48 48" fill="none" style="display: block; flex: none; filter: drop-shadow(0 3px 6px rgba(60,20,80,.35))"><circle cx="22.5" cy="23" r="17" fill="url(#hcyGlow)"></circle><g><circle cx="24" cy="24" r="20.6" stroke="#FFFFFF" stroke-opacity=".42" stroke-width="1.57" stroke-linecap="round" stroke-dasharray="0 4.62" transform="rotate(-90 24 24)"></circle><circle cx="24" cy="24" r="20.6" stroke="url(#hcyArc)" stroke-width="2.3" stroke-linecap="round" stroke-dasharray="19.42 129.43" transform="rotate(-96 24 24)"></circle></g><path d="M19.5 10.09A12.6 12.6 0 1 0 32.78 27.08A10.9 10.9 0 0 1 19.5 10.09Z" fill="url(#hcyMoon)"></path><path d="M19.5 10.09A12.6 12.6 0 1 0 32.78 27.08A10.9 10.9 0 0 1 19.5 10.09Z" fill="url(#hcyShade)"></path><path d="M10.57 18.8A11.1 11.1 0 0 1 19.46 11.61" stroke="#FFFFFF" stroke-opacity=".75" stroke-width="1.04" stroke-linecap="round"></path><g><path d="M29.6 17C27.23 22.38 25.3 24.74 25.3 28.82A4.3 4.3 0 0 0 33.9 28.82C33.9 24.74 31.97 22.38 29.6 17Z" fill="url(#hcyDrop)"></path><path d="M27.7 26.6q-.1-2 1.3-4" stroke="#FFFFFF" stroke-opacity=".85" stroke-width="1.15" stroke-linecap="round"></path></g><g clip-path="url(#hcySea)"><g><path d="M2.4 37.6q1.4 -2 2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0" stroke="url(#hcyTide)" stroke-width="1.77" stroke-linecap="round"></path><path d="M-0.4 41.4q1.4 -1.6 2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0" stroke="url(#hcyTide)" stroke-opacity=".45" stroke-width="1.46" stroke-linecap="round"></path></g></g><path d="M37 8.4Q37.62 10.88 40.1 11.5Q37.62 12.12 37 14.6Q36.38 12.12 33.9 11.5Q36.38 10.88 37 8.4Z" fill="#FFFFFF"></path><circle cx="32.6" cy="7.6" r=".85" fill="#FFFFFF" fill-opacity=".85"></circle><circle cx="41.2" cy="18.6" r=".7" fill="#FFFFFF" fill-opacity=".7"></circle></svg></sc-if><sc-if value="{{a.hasBadge}}" hint-placeholder-val="{{false}}"><span class="bdg" style="transform: {{a.bT}}; transition: transform .35s cubic-bezier(.3,1.8,.4,1)">{{a.badge}}</span></sc-if></span><span style="opacity: {{a.lop}}; transition: opacity .25s; white-space: nowrap">{{a.n}}</span></button>
             </sc-if>
             <sc-if value="{{a.isEd}}" hint-placeholder-val="{{false}}">
               <button data-x="1" sc-camel-on-click="{{a.rm}}" aria-label="從主畫面移除 {{a.n}}" class="pin" style="position: absolute; left: -2px; top: -13px; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center"><span style="width: 24px; height: 24px; border-radius: 12px; background: rgba(60,72,112,.92); box-shadow: inset 0 0 0 1px rgba(255,255,255,.3), 0 4px 10px rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="11" height="11" sc-camel-view-box="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round"><path d="M5 12h14"></path></svg></span></button>
@@ -1002,7 +1018,7 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
       <div data-app="{{f.id}}" style="position: absolute; left: 0; top: 0; width: 88px; height: 90px; transform: translate({{f.x}}px, {{f.y}}px); transition: {{f.tr}}; z-index: {{f.z}}; opacity: {{f.op}}; pointer-events: {{f.pe}}">
         <div style="width: 100%; height: 100%; transform: scale({{f.s}}); transition: transform .35s cubic-bezier(.3,1.5,.5,1); filter: {{f.sh}}">
           <div class="{{f.jig}}" style="position: relative; width: 100%; height: 100%; animation-delay: {{f.dl}}">
-            <button class="app" sc-camel-on-click="{{f.tap}}" tabindex="{{f.ti}}" aria-label="{{f.aria}}" style="width: 100%"><span class="tile" style="background: radial-gradient(80% 80% at 50% 80%, {{f.glow}}, rgba(0,0,0,0) 70%), linear-gradient(145deg, rgba(255,255,255,.26), rgba(255,255,255,.1) 50%, rgba(255,255,255,.16)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.3), inset 0 1.5px 0 rgba(255,255,255,.55), 0 0 0 {{f.ring}}px rgba(255,255,255,.35), 0 12px 24px -10px rgba(0,0,0,.6); transition: box-shadow .3s"><span class="fmini"><sc-for list="{{f.mini}}" as="m" hint-placeholder-count="4"><i><svg aria-hidden="true" width="10" height="10" sc-camel-view-box="0 0 24 24" fill="none" stroke="url(#{{m.g}})" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{m.d}}"></path></svg></i></sc-for></span></span><span style="opacity: {{f.lop}}; transition: opacity .25s; white-space: nowrap">{{f.n}}</span></button>
+            <button class="app" sc-camel-on-click="{{f.tap}}" tabindex="{{f.ti}}" aria-label="{{f.aria}}" style="width: 100%"><span class="tile" style="background: var(--htile); box-shadow: var(--wk-edge), 0 0 0 {{f.ring}}px color-mix(in srgb, var(--wk-acc) 45%, transparent), 0 8px 20px -12px rgba(40,60,90,.35); transition: box-shadow .3s"><span class="fmini"><sc-for list="{{f.mini}}" as="m" hint-placeholder-count="4"><i><svg aria-hidden="true" width="10" height="10" sc-camel-view-box="0 0 24 24" fill="none" stroke="url(#{{m.g}})" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{m.d}}"></path></svg></i></sc-for></span></span><span style="opacity: {{f.lop}}; transition: opacity .25s; white-space: nowrap">{{f.n}}</span></button>
           </div>
         </div>
       </div>
@@ -1011,41 +1027,41 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
     <div data-nog="1" style="position: absolute; left: 14px; right: 14px; top: 8px; height: 44px; display: flex; align-items: center; gap: 8px; opacity: {{eb.op}}; transform: {{eb.t}}; visibility: {{eb.vis}}; transition: opacity .3s, transform .45s cubic-bezier(.2,.9,.2,1), visibility .45s">
       <button sc-camel-on-click="{{openLib}}" class="gls" style="height: 36px; padding: 0 14px 0 10px; border-radius: 18px; display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>新增</button>
       <button sc-camel-on-click="{{openWp}}" class="gls" style="height: 36px; padding: 0 12px 0 10px; border-radius: 18px; display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM4 15l4.5-4.5 4 4 2.5-2.5L20 17M15.5 9h.01"></path></svg>桌布</button>
-      <span style="flex: 1; text-align: center; font-size: 12px; color: #AEBCDC; text-shadow: 0 1px 3px rgba(0,0,0,.6)">{{eb.hint}}</span>
-      <button sc-camel-on-click="{{doneEdit}}" class="pbtn" style="height: 36px; padding: 0 18px; border-radius: 18px; font-size: 14px; font-weight: 800">完成</button>
+      <span style="flex: 1; text-align: center; font-size: 12px; color: var(--hsub); text-shadow: var(--hsh)">{{eb.hint}}</span>
+      <button sc-camel-on-click="{{doneEdit}}" class="pbtn" style="height: 36px; padding: 0 18px; border-radius: 18px; font-size: 14px; font-weight: 600">完成</button>
     </div>
   </div>
 
   <div role="dialog" aria-modal="true" aria-label="{{fo.aria}}" style="position: absolute; inset: 0; visibility: {{fo.vis}}; transition: visibility .45s">
-    <button aria-label="關閉資料夾" sc-camel-on-click="{{fo.close}}" style="position: absolute; inset: 0; background: rgba(4,8,22,.38); backdrop-filter: blur(26px) saturate(1.4); -webkit-backdrop-filter: blur(26px) saturate(1.4); opacity: {{fo.op}}; transition: opacity .4s"></button>
+    <button aria-label="關閉資料夾" sc-camel-on-click="{{fo.close}}" style="position: absolute; inset: 0; background: rgba(var(--hw-rgb), .3); backdrop-filter: blur(26px) saturate(1.2); -webkit-backdrop-filter: blur(26px) saturate(1.2); opacity: {{fo.op}}; transition: opacity .4s"></button>
     <div style="position: absolute; left: 36px; right: 36px; top: {{fo.ty}}px; opacity: {{fo.op}}; transform: {{fo.tt}}; transition: opacity .35s, transform .45s cubic-bezier(.2,.9,.2,1)">
       <label for="fdname" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">資料夾名稱</label>
       <input id="fdname" class="fdin" maxlength="12" value="{{fo.n}}" sc-camel-on-input="{{fo.onN}}" sc-camel-on-key-down="{{fo.key}}" placeholder="資料夾" autocomplete="off">
-      <div style="margin-top: 2px; text-align: center; font-size: 11.5px; color: rgba(234,241,255,.6)">{{fo.hint}}</div>
+      <div style="margin-top: 2px; text-align: center; font-size: 11.5px; color: var(--hsub); text-shadow: var(--hsh)">{{fo.hint}}</div>
     </div>
-    <div class="gls" style="position: absolute; left: 39px; top: {{fo.py}}px; width: 312px; padding: 18px 8px 10px; box-sizing: border-box; border-radius: 40px; background: linear-gradient(rgba(255,255,255,.12), rgba(255,255,255,.04)), rgba(30,44,86,.42); opacity: {{fo.op}}; transform: {{fo.pt}}; transform-origin: 50% 50%; transition: opacity .3s, transform .5s cubic-bezier(.2,.9,.2,1)">
+    <div class="gls" style="position: absolute; left: 39px; top: {{fo.py}}px; width: 312px; padding: 18px 8px 10px; box-sizing: border-box; border-radius: 32px; background: var(--hglass); opacity: {{fo.op}}; transform: {{fo.pt}}; transform-origin: 50% 50%; transition: opacity .3s, transform .5s cubic-bezier(.2,.9,.2,1)">
       <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 14px">
         <sc-for list="{{fo.apps}}" as="a" hint-placeholder-count="3">
           <div class="{{a.jig}}" style="position: relative; display: flex; justify-content: center; animation-delay: {{a.dl}}">
-            <sc-if value="{{a.isLink}}" hint-placeholder-val="{{true}}"><a class="app" href="{{a.href}}" aria-label="{{a.n}}" style="width: 88px; pointer-events: {{a.pe}}"><span class="tile" style="background: radial-gradient(80% 80% at 50% 75%, {{a.glow}}, rgba(0,0,0,0) 70%), linear-gradient(145deg, rgba(255,255,255,.2), rgba(255,255,255,.05) 50%, rgba(255,255,255,.1))"><svg aria-hidden="true" width="30" height="30" sc-camel-view-box="0 0 24 24" fill="none" stroke="url(#{{a.g}})" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{a.d}}"></path></svg></span><span style="white-space: nowrap">{{a.n}}</span></a></sc-if>
-            <sc-if value="{{a.isBtn}}" hint-placeholder-val="{{false}}"><button class="app" sc-camel-on-click="{{a.tap}}" aria-label="{{a.n}}" style="width: 88px; pointer-events: {{a.pe}}"><span class="tile" style="background: radial-gradient(80% 80% at 50% 75%, {{a.glow}}, rgba(0,0,0,0) 70%), linear-gradient(145deg, rgba(255,255,255,.2), rgba(255,255,255,.05) 50%, rgba(255,255,255,.1))"><svg aria-hidden="true" width="30" height="30" sc-camel-view-box="0 0 24 24" fill="none" stroke="url(#{{a.g}})" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{a.d}}"></path></svg></span><span style="white-space: nowrap">{{a.n}}</span></button></sc-if>
+            <sc-if value="{{a.isLink}}" hint-placeholder-val="{{true}}"><a class="app" href="{{a.href}}" aria-label="{{a.n}}" style="width: 88px; pointer-events: {{a.pe}}"><span class="tile" style="background: var(--htile)"><svg aria-hidden="true" width="30" height="30" sc-camel-view-box="0 0 24 24" fill="none" stroke="url(#{{a.g}})" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{a.d}}"></path></svg></span><span style="white-space: nowrap">{{a.n}}</span></a></sc-if>
+            <sc-if value="{{a.isBtn}}" hint-placeholder-val="{{false}}"><button class="app" sc-camel-on-click="{{a.tap}}" aria-label="{{a.n}}" style="width: 88px; pointer-events: {{a.pe}}"><span class="tile" style="background: var(--htile)"><svg aria-hidden="true" width="30" height="30" sc-camel-view-box="0 0 24 24" fill="none" stroke="url(#{{a.g}})" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{a.d}}"></path></svg></span><span style="white-space: nowrap">{{a.n}}</span></button></sc-if>
             <sc-if value="{{a.ed}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{a.out}}" aria-label="把 {{a.n}} 移出資料夾" class="pin" style="position: absolute; left: 4px; top: -12px; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center"><span style="width: 24px; height: 24px; border-radius: 12px; background: rgba(60,72,112,.92); box-shadow: inset 0 0 0 1px rgba(255,255,255,.3), 0 4px 10px rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V6M6.5 11.5L12 6l5.5 5.5"></path></svg></span></button></sc-if>
           </div>
         </sc-for>
       </div>
     </div>
     <div style="position: absolute; left: 0; right: 0; top: {{fo.by}}px; display: flex; justify-content: center; gap: 10px; opacity: {{fo.op}}; transition: opacity .35s">
-      <button sc-camel-on-click="{{fo.edit}}" aria-pressed="{{fo.edOn}}" class="gls" style="height: 38px; padding: 0 18px; border-radius: 19px; font-size: 13.5px; font-weight: 700; color: #EAF1FF">{{fo.edT}}</button>
-      <button sc-camel-on-click="{{fo.close}}" class="gls" style="height: 38px; padding: 0 18px; border-radius: 19px; font-size: 13.5px; font-weight: 700; color: #EAF1FF">完成</button>
+      <button sc-camel-on-click="{{fo.edit}}" aria-pressed="{{fo.edOn}}" class="gls" style="height: 38px; padding: 0 18px; border-radius: 19px; font-size: 13.5px; font-weight: 700; color: var(--wk-ink)">{{fo.edT}}</button>
+      <button sc-camel-on-click="{{fo.close}}" class="gls" style="height: 38px; padding: 0 18px; border-radius: 19px; font-size: 13.5px; font-weight: 700; color: var(--wk-ink)">完成</button>
     </div>
   </div>
 
-  <sc-if value="{{np.on}}" hint-placeholder-val="{{false}}"><a href="Music.dc.html" class="gls" aria-label="{{np.lbl}}" style="position: absolute; left: 50%; top: 6px; z-index: 6; height: 36px; max-width: 250px; padding: 0 14px 0 6px; box-sizing: border-box; border-radius: 19px; display: flex; align-items: center; gap: 9px; transform: translateX(-50%); color: #EAF1FF; text-decoration: none; animation: npIn .55s cubic-bezier(.3,1.4,.5,1) both"><span aria-hidden="true" style="position: relative; width: 28px; height: 28px; flex: none; border-radius: 14px; background: repeating-radial-gradient(circle, #1A1726 0 1.4px, #2A2540 1.4px 2.8px); box-shadow: 0 0 0 1.5px rgba(255,255,255,.12), 0 4px 10px rgba(0,0,0,.4); animation: npSpin 3.6s linear infinite; animation-play-state: {{np.ps}}"><i style="position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 5px; background: {{np.c}}; box-shadow: inset 0 0 0 3px rgba(255,255,255,.18)"></i><i style="position: absolute; left: 7px; top: 5px; width: 7px; height: 4px; border-radius: 3px; background: rgba(255,255,255,.22); transform: rotate(-30deg)"></i></span><span style="min-width: 0; display: flex; flex-direction: column; line-height: 15px"><b style="font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{np.t}}</b><span style="font-size: 10.5px; font-weight: 600; color: #AEBCDC; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{np.a}}</span></span><span aria-hidden="true" style="display: flex; align-items: flex-end; gap: 2.5px; height: 14px; flex: none"><i class="npb" style="animation-play-state: {{np.ps}}"></i><i class="npb" style="animation-delay: .25s; animation-play-state: {{np.ps}}"></i><i class="npb" style="animation-delay: .5s; animation-play-state: {{np.ps}}"></i></span></a></sc-if>
-  <button aria-label="關閉新增面板" sc-camel-on-click="{{closeLib}}" style="position: absolute; inset: 0; background: rgba(3,6,16,.5); opacity: {{lib.scrim}}; pointer-events: {{lib.pe}}; visibility: {{lib.vis}}; transition: opacity .35s, visibility .35s"></button>
-  <div class="gls ns" role="dialog" aria-label="新增到主畫面" style="position: absolute; left: 0; right: 0; bottom: 0; max-height: 640px; padding: 10px 18px 28px; box-sizing: border-box; border-radius: 32px 32px 0 0; overflow-y: auto; transform: {{lib.t}}; visibility: {{lib.vis}}; transition: transform .5s cubic-bezier(.2,1,.3,1), visibility .5s">
-    <div style="width: 40px; height: 4px; margin: 0 auto; border-radius: 2px; background: rgba(255,255,255,.22)"></div>
+  <sc-if value="{{np.on}}" hint-placeholder-val="{{false}}"><a href="Music.dc.html" class="gls" aria-label="{{np.lbl}}" style="position: absolute; left: 50%; top: 6px; z-index: 6; height: 36px; max-width: 250px; padding: 0 14px 0 6px; box-sizing: border-box; border-radius: 19px; display: flex; align-items: center; gap: 9px; transform: translateX(-50%); color: var(--wk-ink); text-decoration: none; animation: npIn .55s cubic-bezier(.3,1.4,.5,1) both"><span aria-hidden="true" style="position: relative; width: 28px; height: 28px; flex: none; border-radius: 14px; background: repeating-radial-gradient(circle, #1A1726 0 1.4px, #2A2540 1.4px 2.8px); box-shadow: 0 0 0 1.5px rgba(255,255,255,.12), 0 4px 10px rgba(0,0,0,.4); animation: npSpin 3.6s linear infinite; animation-play-state: {{np.ps}}"><i style="position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 5px; background: {{np.c}}; box-shadow: inset 0 0 0 3px rgba(255,255,255,.18)"></i><i style="position: absolute; left: 7px; top: 5px; width: 7px; height: 4px; border-radius: 3px; background: rgba(255,255,255,.22); transform: rotate(-30deg)"></i></span><span style="min-width: 0; display: flex; flex-direction: column; line-height: 15px"><b style="font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{np.t}}</b><span style="font-size: 10.5px; font-weight: 600; color: var(--wk-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{np.a}}</span></span><span aria-hidden="true" style="display: flex; align-items: flex-end; gap: 2.5px; height: 14px; flex: none"><i class="npb" style="animation-play-state: {{np.ps}}"></i><i class="npb" style="animation-delay: .25s; animation-play-state: {{np.ps}}"></i><i class="npb" style="animation-delay: .5s; animation-play-state: {{np.ps}}"></i></span></a></sc-if>
+  <button aria-label="關閉新增面板" sc-camel-on-click="{{closeLib}}" style="position: absolute; inset: 0; background: var(--wk-scrim); opacity: {{lib.scrim}}; pointer-events: {{lib.pe}}; visibility: {{lib.vis}}; transition: opacity .35s, visibility .35s"></button>
+  <div class="gls ns" role="dialog" aria-label="新增到主畫面" style="background: var(--wk-bg1); position: absolute; left: 0; right: 0; bottom: 0; max-height: 640px; padding: 10px 18px 28px; box-sizing: border-box; border-radius: 32px 32px 0 0; overflow-y: auto; transform: {{lib.t}}; visibility: {{lib.vis}}; transition: transform .5s cubic-bezier(.2,1,.3,1), visibility .5s">
+    <div style="width: 40px; height: 4px; margin: 0 auto; border-radius: 2px; background: var(--wk-line-2)"></div>
     <div style="display: flex; align-items: center; margin-top: 10px">
-      <span style="flex: 1; font-size: 18px; font-weight: 800">新增到主畫面</span>
+      <span style="flex: 1; font: 700 20px/1.3 var(--wk-serif); letter-spacing: .02em">新增到主畫面</span>
       <button aria-label="關閉" sc-camel-on-click="{{closeLib}}" class="gbtn" style="width: 36px; height: 36px; border-radius: 18px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
     </div>
     <div class="kick" style="font-size: 10px; margin: 16px 2px 10px">小組件 · 選尺寸就會放到主畫面</div>
@@ -1053,27 +1069,25 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
     <div class="kick" style="font-size: 10px; margin: 18px 2px 12px">已移除的 App</div>
     <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 14px">
       <sc-for list="{{lib.apps}}" as="a" hint-placeholder-count="2">
-        <button class="app" sc-camel-on-click="{{a.add}}" aria-label="把 {{a.n}} 加回主畫面"><span class="tile" style="background: radial-gradient(80% 80% at 50% 75%, {{a.glow}}, rgba(0,0,0,0) 70%), linear-gradient(145deg, rgba(255,255,255,.2), rgba(255,255,255,.05) 50%, rgba(255,255,255,.1))"><sc-if value="{{a.noArt}}" hint-placeholder-val="{{true}}"><svg aria-hidden="true" width="28" height="28" sc-camel-view-box="0 0 24 24" fill="none" stroke="url(#{{a.g}})" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{a.d}}"></path></svg></sc-if><sc-if value="{{a.art}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="44" height="44" sc-camel-view-box="0 0 48 48" fill="none" style="display: block; flex: none; filter: drop-shadow(0 3px 6px rgba(60,20,80,.35))"><circle cx="22.5" cy="23" r="17" fill="url(#hcyGlow)"></circle><g><circle cx="24" cy="24" r="20.6" stroke="#FFFFFF" stroke-opacity=".42" stroke-width="1.64" stroke-linecap="round" stroke-dasharray="0 4.62" transform="rotate(-90 24 24)"></circle><circle cx="24" cy="24" r="20.6" stroke="url(#hcyArc)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="19.42 129.43" transform="rotate(-96 24 24)"></circle></g><path d="M19.5 10.09A12.6 12.6 0 1 0 32.78 27.08A10.9 10.9 0 0 1 19.5 10.09Z" fill="url(#hcyMoon)"></path><path d="M19.5 10.09A12.6 12.6 0 1 0 32.78 27.08A10.9 10.9 0 0 1 19.5 10.09Z" fill="url(#hcyShade)"></path><path d="M10.57 18.8A11.1 11.1 0 0 1 19.46 11.61" stroke="#FFFFFF" stroke-opacity=".75" stroke-width="1.09" stroke-linecap="round"></path><g><path d="M29.6 17C27.23 22.38 25.3 24.74 25.3 28.82A4.3 4.3 0 0 0 33.9 28.82C33.9 24.74 31.97 22.38 29.6 17Z" fill="url(#hcyDrop)"></path><path d="M27.7 26.6q-.1-2 1.3-4" stroke="#FFFFFF" stroke-opacity=".85" stroke-width="1.2" stroke-linecap="round"></path></g><g clip-path="url(#hcySea)"><g><path d="M2.4 37.6q1.4 -2 2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0" stroke="url(#hcyTide)" stroke-width="1.85" stroke-linecap="round"></path><path d="M-0.4 41.4q1.4 -1.6 2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0" stroke="url(#hcyTide)" stroke-opacity=".45" stroke-width="1.53" stroke-linecap="round"></path></g></g><path d="M37 8.4Q37.62 10.88 40.1 11.5Q37.62 12.12 37 14.6Q36.38 12.12 33.9 11.5Q36.38 10.88 37 8.4Z" fill="#FFFFFF"></path><circle cx="32.6" cy="7.6" r=".85" fill="#FFFFFF" fill-opacity=".85"></circle><circle cx="41.2" cy="18.6" r=".7" fill="#FFFFFF" fill-opacity=".7"></circle></svg></sc-if><span style="position: absolute; right: -6px; top: -6px; width: 22px; height: 22px; border-radius: 11px; background: linear-gradient(135deg, #5FE0B0, #22B07D); box-shadow: 0 0 0 2px rgba(12,20,46,.9); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="11" height="11" sc-camel-view-box="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></span></span>{{a.n}}</button>
+        <button class="app" sc-camel-on-click="{{a.add}}" aria-label="把 {{a.n}} 加回主畫面"><span class="tile" style="background: var(--htile)"><sc-if value="{{a.noArt}}" hint-placeholder-val="{{true}}"><svg aria-hidden="true" width="28" height="28" sc-camel-view-box="0 0 24 24" fill="none" stroke="url(#{{a.g}})" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{a.d}}"></path></svg></sc-if><sc-if value="{{a.art}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="44" height="44" sc-camel-view-box="0 0 48 48" fill="none" style="display: block; flex: none; filter: drop-shadow(0 3px 6px rgba(60,20,80,.35))"><circle cx="22.5" cy="23" r="17" fill="url(#hcyGlow)"></circle><g><circle cx="24" cy="24" r="20.6" stroke="#FFFFFF" stroke-opacity=".42" stroke-width="1.64" stroke-linecap="round" stroke-dasharray="0 4.62" transform="rotate(-90 24 24)"></circle><circle cx="24" cy="24" r="20.6" stroke="url(#hcyArc)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="19.42 129.43" transform="rotate(-96 24 24)"></circle></g><path d="M19.5 10.09A12.6 12.6 0 1 0 32.78 27.08A10.9 10.9 0 0 1 19.5 10.09Z" fill="url(#hcyMoon)"></path><path d="M19.5 10.09A12.6 12.6 0 1 0 32.78 27.08A10.9 10.9 0 0 1 19.5 10.09Z" fill="url(#hcyShade)"></path><path d="M10.57 18.8A11.1 11.1 0 0 1 19.46 11.61" stroke="#FFFFFF" stroke-opacity=".75" stroke-width="1.09" stroke-linecap="round"></path><g><path d="M29.6 17C27.23 22.38 25.3 24.74 25.3 28.82A4.3 4.3 0 0 0 33.9 28.82C33.9 24.74 31.97 22.38 29.6 17Z" fill="url(#hcyDrop)"></path><path d="M27.7 26.6q-.1-2 1.3-4" stroke="#FFFFFF" stroke-opacity=".85" stroke-width="1.2" stroke-linecap="round"></path></g><g clip-path="url(#hcySea)"><g><path d="M2.4 37.6q1.4 -2 2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0" stroke="url(#hcyTide)" stroke-width="1.85" stroke-linecap="round"></path><path d="M-0.4 41.4q1.4 -1.6 2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0" stroke="url(#hcyTide)" stroke-opacity=".45" stroke-width="1.53" stroke-linecap="round"></path></g></g><path d="M37 8.4Q37.62 10.88 40.1 11.5Q37.62 12.12 37 14.6Q36.38 12.12 33.9 11.5Q36.38 10.88 37 8.4Z" fill="#FFFFFF"></path><circle cx="32.6" cy="7.6" r=".85" fill="#FFFFFF" fill-opacity=".85"></circle><circle cx="41.2" cy="18.6" r=".7" fill="#FFFFFF" fill-opacity=".7"></circle></svg></sc-if><span style="position: absolute; right: -6px; top: -6px; width: 22px; height: 22px; border-radius: 11px; background: var(--wk-ok); box-shadow: 0 0 0 2px rgba(12,20,46,.9); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="11" height="11" sc-camel-view-box="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></span></span>{{a.n}}</button>
       </sc-for>
     </div>
-    <sc-if value="{{lib.none}}" hint-placeholder-val="{{false}}"><div style="padding: 2px 2px 4px; font-size: 13px; line-height: 20px; color: #7889B0">所有 App 都在主畫面上。編輯時點圖示左上角的「−」就能先收起來。</div></sc-if>
+    <sc-if value="{{lib.none}}" hint-placeholder-val="{{false}}"><div style="padding: 2px 2px 4px; font-size: 13px; line-height: 20px; color: var(--wk-ink-2)">所有 App 都在主畫面上。編輯時點圖示左上角的「−」就能先收起來。</div></sc-if>
   </div>
 
-  <div role="dialog" aria-label="{{ap.n}}" style="position: absolute; inset: 0; overflow: hidden; background: radial-gradient(80% 45% at 15% 0%, rgba(74,112,255,.24), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(126,96,255,.18), transparent 70%), linear-gradient(180deg, #0A1330 0%, #070D1F 55%, #050916 100%); transform-origin: {{ap.ox}}px {{ap.oy}}px; transform: {{ap.t}}; opacity: {{ap.op}}; visibility: {{ap.vis}}; border-radius: {{ap.r}}; transition: transform .52s cubic-bezier(.2,.9,.2,1), opacity .3s, border-radius .52s, visibility .52s">
-    <svg aria-hidden="true" width="390" height="844" style="position: absolute; left: 0; top: 0; pointer-events: none"><path d="{{stars.a}}" fill="#FFFFFF" opacity=".4"></path></svg>
+  <div role="dialog" aria-label="{{ap.n}}" style="position: absolute; inset: 0; overflow: hidden; background: var(--wk-bg); transform-origin: {{ap.ox}}px {{ap.oy}}px; transform: {{ap.t}}; opacity: {{ap.op}}; visibility: {{ap.vis}}; border-radius: {{ap.r}}; transition: transform .52s cubic-bezier(.2,.9,.2,1), opacity .3s, border-radius .52s, visibility .52s">
     <button aria-label="回主畫面" sc-camel-on-click="{{closeApp}}" class="gls" style="position: absolute; left: 16px; top: 14px; width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button>
     <sc-if value="{{ap.isPh}}" hint-placeholder-val="{{true}}">
       <div style="position: absolute; left: 0; right: 0; top: 250px; display: flex; flex-direction: column; align-items: center; text-align: center">
-        <span class="tile" style="width: 96px; height: 96px; border-radius: 30px; background: radial-gradient(80% 80% at 50% 75%, {{ap.glow}}, rgba(0,0,0,0) 70%), linear-gradient(145deg, rgba(255,255,255,.2), rgba(255,255,255,.05) 50%, rgba(255,255,255,.1))"><svg aria-hidden="true" width="46" height="46" sc-camel-view-box="0 0 24 24" fill="none" stroke="url(#{{ap.g}})" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{ap.d}}"></path></svg></span>
-        <div style="font-size: 21px; line-height: 28px; font-weight: 800; letter-spacing: .04em; margin-top: 18px">{{ap.n}}</div>
-        <div style="font-size: 13px; color: #7889B0; margin-top: 4px">這個 App 正在準備中</div>
+        <span class="tile" style="width: 96px; height: 96px; border-radius: 30px; background: var(--htile)"><svg aria-hidden="true" width="46" height="46" sc-camel-view-box="0 0 24 24" fill="none" stroke="url(#{{ap.g}})" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{ap.d}}"></path></svg></span>
+        <div style="font-size: 21px; line-height: 28px; font-weight: 600; letter-spacing: .04em; margin-top: 18px">{{ap.n}}</div>
+        <div style="font-size: 13px; color: var(--wk-ink-2); margin-top: 4px">這個 App 正在準備中</div>
         <button sc-camel-on-click="{{closeApp}}" class="gbtn" style="margin-top: 22px; height: 44px; padding: 0 20px; border-radius: 22px; font-size: 14px; font-weight: 700">回主畫面</button>
       </div>
     </sc-if>
     <sc-if value="{{ap.isSet}}" hint-placeholder-val="{{false}}">
       <div class="ns" style="position: absolute; left: 0; right: 0; top: 70px; bottom: 30px; overflow-y: auto; padding: 0 16px 20px">
-        <div class="kick" style="margin-left: 4px">SETTINGS</div>
-        <h1 class="gt" style="margin: 6px 4px 18px; font-size: 28px; line-height: 36px">設定</h1>
+        <h1 class="gt" style="margin: 6px 4px 20px; font-size: 28px; line-height: 36px">設定</h1>
         <div class="kick" style="font-size: 10px; margin: 0 4px 10px">桌布</div>
         <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
           <sc-for list="{{wps}}" as="v" hint-placeholder-count="3">
@@ -1090,77 +1104,75 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
         <div class="kick" style="font-size: 10px; margin: 22px 4px 10px">主畫面</div>
         <div class="gls" style="border-radius: 22px; overflow: hidden">
           <sc-for list="{{sets}}" as="o" hint-placeholder-count="3">
-            <div style="display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 0 14px; box-shadow: inset 0 -1px 0 rgba(190,215,255,.08)">
+            <div style="display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 0 14px; box-shadow: inset 0 -1px 0 var(--wk-line)">
               <span style="flex: 1; font-size: 15px; font-weight: 600">{{o.n}}</span>
               <button role="switch" aria-checked="{{o.on}}" aria-label="{{o.n}}" sc-camel-on-click="{{o.tog}}" class="sw" style="background: {{o.bg}}"><i style="transform: {{o.t}}"></i></button>
             </div>
           </sc-for>
-          <button sc-camel-on-click="{{editFromSet}}" style="width: 100%; min-height: 54px; padding: 0 14px; display: flex; align-items: center; gap: 12px; text-align: left; box-shadow: inset 0 -1px 0 rgba(190,215,255,.08)"><span style="flex: 1; font-size: 15px; font-weight: 600; color: #9FCAFF">編輯主畫面</span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="#7889B0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></button>
-          <button sc-camel-on-click="{{resetHome}}" style="width: 100%; min-height: 54px; padding: 0 14px; display: flex; align-items: center; text-align: left"><span style="flex: 1; font-size: 15px; font-weight: 600; color: #FF7D93">重設主畫面配置</span></button>
+          <button sc-camel-on-click="{{editFromSet}}" style="width: 100%; min-height: 54px; padding: 0 14px; display: flex; align-items: center; gap: 12px; text-align: left; box-shadow: inset 0 -1px 0 var(--wk-line)"><span style="flex: 1; font-size: 15px; font-weight: 500; color: var(--wk-acc)">編輯主畫面</span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></button>
+          <button sc-camel-on-click="{{resetHome}}" style="width: 100%; min-height: 54px; padding: 0 14px; display: flex; align-items: center; text-align: left"><span style="flex: 1; font-size: 15px; font-weight: 500; color: var(--wk-bad)">重設主畫面配置</span></button>
         </div>
-        <div style="font-size: 12px; line-height: 18px; color: #7889B0; margin: 10px 4px 0">在主畫面長按任一處就能進入編輯，拖曳圖示到其他位置、Dock 或螢幕邊緣換頁。</div>
+        <div style="font-size: 12px; line-height: 18px; color: var(--wk-ink-2); margin: 10px 4px 0">在主畫面長按任一處就能進入編輯，拖曳圖示到其他位置、Dock 或螢幕邊緣換頁。</div>
       </div>
     </sc-if>
-    <button aria-label="回主畫面" sc-camel-on-click="{{closeApp}}" style="position: absolute; left: 50%; bottom: 4px; width: 170px; height: 30px; margin-left: -85px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; box-sizing: border-box"><span style="width: 134px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.55)"></span></button>
+    <button aria-label="回主畫面" sc-camel-on-click="{{closeApp}}" style="position: absolute; left: 50%; bottom: 4px; width: 170px; height: 30px; margin-left: -85px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; box-sizing: border-box"><span style="width: 134px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--wk-ink) 40%, transparent)"></span></button>
   </div>
 
-  <div style="position: absolute; inset: 0; overflow: hidden; background: radial-gradient(80% 45% at 15% 0%, rgba(74,112,255,.24), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(126,96,255,.18), transparent 70%), linear-gradient(180deg, #0A1330 0%, #070D1F 55%, #050916 100%); transform-origin: {{ph.ox}}px {{ph.oy}}px; transform: {{ph.t}}; opacity: {{ph.op}}; visibility: {{ph.vis}}; border-radius: {{ph.r}}; transition: transform .52s cubic-bezier(.2,.9,.2,1), opacity .3s, border-radius .52s, visibility .52s">
-    <svg aria-hidden="true" width="390" height="844" style="position: absolute; left: 0; top: 0; pointer-events: none"><path d="{{stars.a}}" fill="#FFFFFF" opacity=".45"></path></svg>
+  <div style="position: absolute; inset: 0; overflow: hidden; background: var(--wk-bg); transform-origin: {{ph.ox}}px {{ph.oy}}px; transform: {{ph.t}}; opacity: {{ph.op}}; visibility: {{ph.vis}}; border-radius: {{ph.r}}; transition: transform .52s cubic-bezier(.2,.9,.2,1), opacity .3s, border-radius .52s, visibility .52s">
     <div style="position: absolute; left: 16px; right: 16px; top: 14px; display: flex; align-items: center; justify-content: space-between">
       <button aria-label="回主畫面" sc-camel-on-click="{{closePhone}}" class="gls" style="width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button>
-      <button sc-camel-on-click="{{waitCall}}" class="gls" style="height: 36px; padding: 0 14px; border-radius: 18px; display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: #AEBCDC"><span class="glowp gpd" style="width: 7px; height: 7px; border-radius: 4px; background: #34D399"></span>等他來電</button>
+      <button sc-camel-on-click="{{waitCall}}" class="gls" style="height: 36px; padding: 0 14px; border-radius: 18px; display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: var(--wk-ink-2)"><span class="glowp gpd" style="width: 7px; height: 7px; border-radius: 4px; background: #34D399"></span>等他來電</button>
     </div>
     <div style="position: absolute; left: 22px; top: 70px">
-      <div class="kick">PHONE</div>
-      <h1 class="gt" style="margin: 6px 0 0; font-size: 32px; line-height: 40px">{{ph.title}}</h1>
+      <h1 class="gt" style="margin: 14px 0 0; font-size: 28px; line-height: 36px">{{ph.title}}</h1>
     </div>
 
     <div style="position: absolute; left: 16px; right: 16px; top: 132px; bottom: 110px; opacity: {{pane.rec}}; visibility: {{pane.recVis}}; transform: {{pane.recT}}; transition: opacity .3s, transform .4s cubic-bezier(.2,.9,.2,1), visibility .4s; display: flex; flex-direction: column; gap: 12px">
-      <div class="gls" style="width: 200px; height: 40px; padding: 4px; box-sizing: border-box; border-radius: 20px; display: grid; grid-template-columns: 1fr 1fr; position: relative">
-        <span aria-hidden="true" style="position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 16px; background: rgba(255,255,255,.16); box-shadow: inset 0 1px 0 rgba(255,255,255,.2); transform: {{rfT}}; transition: transform .4s cubic-bezier(.2,.9,.2,1)"></span>
+      <div class="gls" style="background: var(--wk-surface-2); box-shadow: none; width: 200px; height: 40px; padding: 4px; box-sizing: border-box; border-radius: 20px; display: grid; grid-template-columns: 1fr 1fr; position: relative">
+        <span aria-hidden="true" style="position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 16px; background: var(--wk-surface-solid); box-shadow: 0 1px 4px rgba(40,60,90,.14); transform: {{rfT}}; transition: transform .4s cubic-bezier(.2,.9,.2,1)"></span>
         <button sc-camel-on-click="{{rfAll}}" aria-pressed="{{rfAllOn}}" style="position: relative; font-size: 13.5px; font-weight: 700">全部</button>
         <button sc-camel-on-click="{{rfMiss}}" aria-pressed="{{rfMissOn}}" style="position: relative; font-size: 13.5px; font-weight: 700">未接來電</button>
       </div>
       <div class="gls" style="border-radius: 24px; overflow: hidden">
         <sc-for list="{{rec}}" as="r" hint-placeholder-count="5">
-          <div style="display: flex; align-items: center; padding: 0 6px 0 14px; min-height: 66px; box-shadow: inset 0 -1px 0 rgba(190,215,255,.07)">
+          <div style="display: flex; align-items: center; padding: 0 6px 0 14px; min-height: 66px; box-shadow: inset 0 -1px 0 var(--wk-line)">
             <button sc-camel-on-click="{{r.call}}" aria-label="{{r.aria}}" style="flex: 1; min-width: 0; min-height: 66px; display: flex; align-items: center; gap: 12px; text-align: left">
-              <span style="width: 42px; height: 42px; flex: none; border-radius: 21px; background: {{r.color}}; color: {{r.ink}}; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800">{{r.mark}}</span>
+              <span style="width: 42px; height: 42px; flex: none; border-radius: 21px; background: {{r.color}}; color: {{r.ink}}; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 600">{{r.mark}}</span>
               <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
                 <span style="font-size: 16px; line-height: 21px; font-weight: 700; color: {{r.nameInk}}">{{r.name}}</span>
-                <span style="display: flex; align-items: center; gap: 5px; font-size: 12.5px; line-height: 17px; color: #7889B0"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{r.icon}}"></path></svg>{{r.sub}}</span>
+                <span style="display: flex; align-items: center; gap: 5px; font-size: 12.5px; line-height: 17px; color: var(--wk-ink-2)"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{r.icon}}"></path></svg>{{r.sub}}</span>
               </span>
-              <span style="flex: none; font-size: 13px; color: #7889B0; font-variant-numeric: tabular-nums">{{r.when}}</span>
+              <span style="flex: none; font-size: 13px; color: var(--wk-ink-2); font-variant-numeric: tabular-nums">{{r.when}}</span>
             </button>
-            <button sc-camel-on-click="{{r.info}}" aria-label="{{r.infoAria}}" style="width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; color: #6FB4FF"><svg aria-hidden="true" width="21" height="21" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8.6"></circle><path d="M12 11v5.2M12 7.8v.1"></path></svg></button>
+            <button sc-camel-on-click="{{r.info}}" aria-label="{{r.infoAria}}" style="width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; color: var(--wk-acc)"><svg aria-hidden="true" width="21" height="21" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8.6"></circle><path d="M12 11v5.2M12 7.8v.1"></path></svg></button>
           </div>
         </sc-for>
         <sc-if value="{{recEmpty}}" hint-placeholder-val="{{false}}">
-          <div style="padding: 26px 16px; text-align: center; font-size: 14px; color: #7889B0">沒有未接來電</div>
+          <div style="padding: 26px 16px; text-align: center; font-size: 14px; color: var(--wk-ink-2)">沒有未接來電</div>
         </sc-if>
       </div>
     </div>
 
     <div style="position: absolute; left: 16px; right: 16px; top: 132px; bottom: 110px; opacity: {{pane.con}}; visibility: {{pane.conVis}}; transform: {{pane.conT}}; transition: opacity .3s, transform .4s cubic-bezier(.2,.9,.2,1), visibility .4s; display: flex; flex-direction: column; gap: 12px">
       <div class="gls" style="border-radius: 24px; padding: 14px; display: flex; align-items: center; gap: 12px">
-        <span style="width: 54px; height: 54px; flex: none; border-radius: 27px; background: linear-gradient(135deg, #8FD3FF, #A68FFF); color: #06102A; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800">我</span>
+        <span style="width: 54px; height: 54px; flex: none; border-radius: 27px; background: var(--wk-acc-soft); color: var(--wk-ink); display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 600">我</span>
         <span style="flex: 1; min-width: 0">
-          <span style="display: block; font-size: 17px; font-weight: 800">我的名片</span>
-          <span style="display: block; font-size: 12.5px; color: #7889B0; margin-top: 2px">餘溫 ID · warmth_0127</span>
+          <span style="display: block; font-size: 17px; font-weight: 600">我的名片</span>
+          <span style="display: block; font-size: 12.5px; color: var(--wk-ink-2); margin-top: 2px">餘溫 ID · warmth_0127</span>
         </span>
       </div>
       <div class="kick" style="margin: 6px 4px 0">餘溫聯絡人</div>
       <div class="gls" style="border-radius: 24px; overflow: hidden">
         <sc-for list="{{contacts}}" as="c" hint-placeholder-count="3">
-          <div style="display: flex; align-items: center; padding: 0 10px 0 14px; min-height: 68px; box-shadow: inset 0 -1px 0 rgba(190,215,255,.07)">
+          <div style="display: flex; align-items: center; padding: 0 10px 0 14px; min-height: 68px; box-shadow: inset 0 -1px 0 var(--wk-line)">
             <button sc-camel-on-click="{{c.open}}" aria-label="{{c.aria}}" style="flex: 1; min-width: 0; min-height: 68px; display: flex; align-items: center; gap: 12px; text-align: left">
-              <span style="position: relative; width: 44px; height: 44px; flex: none; border-radius: 22px; background: {{c.color}}; color: {{c.ink}}; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 800">{{c.mark}}<span style="position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border-radius: 6px; background: {{c.dot}}; box-shadow: 0 0 0 2.5px #0E1838"></span></span>
+              <span style="position: relative; width: 44px; height: 44px; flex: none; border-radius: 22px; background: {{c.color}}; color: {{c.ink}}; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 600">{{c.mark}}<span style="position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border-radius: 6px; background: {{c.dot}}; box-shadow: 0 0 0 2.5px var(--wk-surface-solid)"></span></span>
               <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
                 <span style="font-size: 16px; font-weight: 700">{{c.who}}</span>
-                <span style="font-size: 12.5px; color: #7889B0">{{c.status}}</span>
+                <span style="font-size: 12.5px; color: var(--wk-ink-2)">{{c.status}}</span>
               </span>
             </button>
-            <button sc-camel-on-click="{{c.call}}" aria-label="{{c.callAria}}" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: rgba(52,211,153,.16); color: #5FE0B0; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 1px rgba(95,224,176,.25)"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg></button>
+            <button sc-camel-on-click="{{c.call}}" aria-label="{{c.callAria}}" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: color-mix(in srgb, var(--wk-ok) 14%, transparent); color: var(--wk-ok); display: flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 1px rgba(95,224,176,.25)"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg></button>
           </div>
         </sc-for>
       </div>
@@ -1169,60 +1181,56 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
     <div style="position: absolute; left: 0; right: 0; top: 124px; bottom: 100px; opacity: {{pane.key}}; visibility: {{pane.keyVis}}; transform: {{pane.keyT}}; transition: opacity .3s, transform .4s cubic-bezier(.2,.9,.2,1), visibility .4s; display: flex; flex-direction: column; align-items: center">
       <div style="height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center">
         <div style="font-size: 34px; line-height: 40px; font-weight: 400; letter-spacing: .06em; font-variant-numeric: tabular-nums">{{dialShow}}</div>
-        <div style="font-size: 12.5px; color: #6FB4FF; min-height: 18px">{{dialMatch}}</div>
+        <div style="font-size: 12.5px; color: var(--wk-acc); min-height: 18px">{{dialMatch}}</div>
       </div>
       <div style="display: grid; grid-template-columns: repeat(3, 76px); gap: 16px 26px; margin-top: 6px">
         <sc-for list="{{keys}}" as="k" hint-placeholder-count="12">
-          <button sc-camel-on-click="{{k.press}}" aria-label="{{k.d}}" class="key"><span style="font-size: 32px; line-height: 34px; font-weight: 300">{{k.d}}</span><span style="font-size: 9.5px; line-height: 11px; font-weight: 700; letter-spacing: .18em; color: #AEBCDC; min-height: 11px">{{k.l}}</span></button>
+          <button sc-camel-on-click="{{k.press}}" aria-label="{{k.d}}" class="key"><span style="font-size: 32px; line-height: 34px; font-weight: 300">{{k.d}}</span><span style="font-size: 9.5px; line-height: 11px; font-weight: 700; letter-spacing: .04em; color: var(--wk-ink-2); min-height: 11px">{{k.l}}</span></button>
         </sc-for>
       </div>
       <div style="display: grid; grid-template-columns: repeat(3, 76px); gap: 26px; margin-top: 16px; align-items: center">
         <span></span>
-        <button sc-camel-on-click="{{dialCall}}" aria-label="撥出" style="width: 76px; height: 76px; border-radius: 38px; background: linear-gradient(rgba(255,255,255,.28), rgba(255,255,255,0) 55%), linear-gradient(135deg, #5FE0B0, #22B07D); color: #FFFFFF; display: flex; align-items: center; justify-content: center; box-shadow: 0 14px 30px -10px rgba(52,211,153,.65)"><svg aria-hidden="true" width="30" height="30" sc-camel-view-box="0 0 24 24" fill="currentColor"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg></button>
-        <button sc-camel-on-click="{{dialBack}}" aria-label="刪除一個數字" style="width: 76px; height: 76px; display: flex; align-items: center; justify-content: center; color: #AEBCDC; opacity: {{dialBackOp}}"><svg aria-hidden="true" width="28" height="28" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h11v14H9l-6-7zM12.5 9.5l5 5M17.5 9.5l-5 5"></path></svg></button>
+        <button sc-camel-on-click="{{dialCall}}" aria-label="撥出" style="width: 76px; height: 76px; border-radius: 38px; background: var(--wk-ok); color: #FFFFFF; display: flex; align-items: center; justify-content: center; box-shadow: none"><svg aria-hidden="true" width="30" height="30" sc-camel-view-box="0 0 24 24" fill="currentColor"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg></button>
+        <button sc-camel-on-click="{{dialBack}}" aria-label="刪除一個數字" style="width: 76px; height: 76px; display: flex; align-items: center; justify-content: center; color: var(--wk-ink-2); opacity: {{dialBackOp}}"><svg aria-hidden="true" width="28" height="28" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h11v14H9l-6-7zM12.5 9.5l5 5M17.5 9.5l-5 5"></path></svg></button>
       </div>
     </div>
 
     <div class="gls" style="position: absolute; left: 16px; right: 16px; bottom: 22px; height: 66px; border-radius: 33px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr))">
       <sc-for list="{{tabs}}" as="t" hint-placeholder-count="3">
-        <button sc-camel-on-click="{{t.pick}}" aria-pressed="{{t.on}}" style="position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 700; letter-spacing: .04em; color: {{t.ink}}"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{t.icon}}"></path></svg>{{t.name}}<sc-if value="{{t.badge}}" hint-placeholder-val="{{false}}"><span style="position: absolute; top: 9px; left: 50%; margin-left: 6px; width: 8px; height: 8px; border-radius: 4px; background: #FF7D93; box-shadow: 0 0 0 2px #121C40"></span></sc-if></button>
+        <button sc-camel-on-click="{{t.pick}}" aria-pressed="{{t.on}}" style="position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 700; letter-spacing: .04em; color: {{t.ink}}"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{t.icon}}"></path></svg>{{t.name}}<sc-if value="{{t.badge}}" hint-placeholder-val="{{false}}"><span style="position: absolute; top: 9px; left: 50%; margin-left: 6px; width: 8px; height: 8px; border-radius: 4px; background: var(--wk-bad); box-shadow: 0 0 0 2px var(--wk-surface-solid)"></span></sc-if></button>
       </sc-for>
     </div>
 
-    <button aria-label="關閉聯絡人卡" sc-camel-on-click="{{closeContact}}" style="position: absolute; inset: 0; background: rgba(3,6,16,.55); opacity: {{cs.op}}; pointer-events: {{cs.pe}}; transition: opacity .35s"></button>
+    <button aria-label="關閉聯絡人卡" sc-camel-on-click="{{closeContact}}" style="position: absolute; inset: 0; background: var(--wk-scrim); opacity: {{cs.op}}; pointer-events: {{cs.pe}}; transition: opacity .35s"></button>
     <div class="gls" role="dialog" aria-label="{{cs.who}}" style="position: absolute; left: 12px; right: 12px; bottom: 12px; padding: 12px 18px 18px; box-sizing: border-box; border-radius: 32px; display: flex; flex-direction: column; align-items: center; transform: {{cs.t}}; visibility: {{cs.vis}}; transition: transform .5s cubic-bezier(.2,1.05,.3,1), visibility .5s">
-      <div style="width: 40px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.22)"></div>
-      <span style="width: 88px; height: 88px; margin-top: 16px; border-radius: 44px; background: {{cs.color}}; color: {{cs.ink}}; display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 800; box-shadow: 0 0 0 3px rgba(10,19,48,.9), 0 0 0 5px rgba(190,215,255,.3), 0 18px 34px -12px rgba(0,0,0,.7)">{{cs.mark}}</span>
-      <div style="font-size: 26px; line-height: 34px; font-weight: 800; letter-spacing: .04em; margin-top: 12px">{{cs.who}}</div>
-      <div style="font-size: 13px; color: #AEBCDC; margin-top: 2px">{{cs.status}}</div>
+      <div style="width: 40px; height: 4px; border-radius: 2px; background: var(--wk-line-2)"></div>
+      <span style="width: 88px; height: 88px; margin-top: 16px; border-radius: 44px; background: {{cs.color}}; color: {{cs.ink}}; display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 600; box-shadow: 0 0 0 3px var(--wk-surface-solid), 0 0 0 4px var(--wk-line-2), 0 14px 30px -14px rgba(40,60,90,.45)">{{cs.mark}}</span>
+      <div style="font-size: 26px; line-height: 34px; font-weight: 600; letter-spacing: .04em; margin-top: 12px">{{cs.who}}</div>
+      <div style="font-size: 13px; color: var(--wk-ink-2); margin-top: 2px">{{cs.status}}</div>
       <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; margin-top: 18px">
-        <a href="Main.dc.html" class="gls" style="height: 66px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 12px; font-weight: 600; color: #9FCAFF"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 12a8 8 0 1 1 14 5.3L19 21l-4.2-1A8 8 0 0 1 4 12z"></path></svg>訊息</a>
-        <button sc-camel-on-click="{{cs.call}}" class="gls" style="height: 66px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 12px; font-weight: 600; color: #5FE0B0"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg>語音</button>
-        <button sc-camel-on-click="{{cs.video}}" class="gls" style="height: 66px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 12px; font-weight: 600; color: #9D8CFF"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3.5 7.5h11v9h-11zM14.5 10.5l6-3v9l-6-3z"></path></svg>視訊</button>
-        <button sc-camel-on-click="{{cs.ring}}" class="gls" style="height: 66px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 12px; font-weight: 600; color: #FFC98A"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4a6 6 0 0 0-6 6v4l-1.5 3h15L18 14v-4a6 6 0 0 0-6-6zM10 20a2 2 0 0 0 4 0"></path></svg>請他打來</button>
+        <a href="Main.dc.html" class="gls" style="height: 66px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--wk-acc)"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 12a8 8 0 1 1 14 5.3L19 21l-4.2-1A8 8 0 0 1 4 12z"></path></svg>訊息</a>
+        <button sc-camel-on-click="{{cs.call}}" class="gls" style="height: 66px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--wk-ok)"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg>語音</button>
+        <button sc-camel-on-click="{{cs.video}}" class="gls" style="height: 66px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--wk-acc)"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3.5 7.5h11v9h-11zM14.5 10.5l6-3v9l-6-3z"></path></svg>視訊</button>
+        <button sc-camel-on-click="{{cs.ring}}" class="gls" style="height: 66px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--wk-warn)"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4a6 6 0 0 0-6 6v4l-1.5 3h15L18 14v-4a6 6 0 0 0-6-6zM10 20a2 2 0 0 0 4 0"></path></svg>請他打來</button>
       </div>
-      <div style="width: 100%; margin-top: 14px; border-radius: 18px; background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px rgba(190,215,255,.08); overflow: hidden">
-        <div style="padding: 10px 14px 4px; font-size: 11px; font-weight: 700; letter-spacing: .24em; color: #7889B0">最近通話</div>
+      <div style="width: 100%; margin-top: 14px; border-radius: 18px; background: var(--wk-surface-solid); box-shadow: var(--wk-edge), var(--wk-shadow); overflow: hidden">
+        <div style="padding: 10px 14px 4px; font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--wk-ink-2)">最近通話</div>
         <sc-for list="{{cs.recent}}" as="h" hint-placeholder-count="2">
-          <div style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-size: 13.5px"><span style="flex: 1; color: {{h.ink}}">{{h.sub}}</span><span style="color: #7889B0; font-variant-numeric: tabular-nums">{{h.when}}</span></div>
+          <div style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-size: 13.5px"><span style="flex: 1; color: {{h.ink}}">{{h.sub}}</span><span style="color: var(--wk-ink-2); font-variant-numeric: tabular-nums">{{h.when}}</span></div>
         </sc-for>
-        <sc-if value="{{cs.none}}" hint-placeholder-val="{{false}}"><div style="padding: 8px 14px 12px; font-size: 13px; color: #7889B0">還沒有通話紀錄</div></sc-if>
+        <sc-if value="{{cs.none}}" hint-placeholder-val="{{false}}"><div style="padding: 8px 14px 12px; font-size: 13px; color: var(--wk-ink-2)">還沒有通話紀錄</div></sc-if>
       </div>
     </div>
   </div>
 
-  <div id="cvroot" role="dialog" aria-label="{{cv.aria}}" sc-camel-on-pointer-move="{{cvMove}}" sc-camel-on-pointer-up="{{cvUp}}" sc-camel-on-pointer-cancel="{{cvUp}}" style="position: absolute; inset: 0; overflow: hidden; background: radial-gradient(120% 60% at 50% 12%, {{cv.tint}} 0%, rgba(8,14,34,0) 62%), radial-gradient(90% 50% at 50% 105%, rgba(126,96,255,.22), transparent 70%), linear-gradient(180deg, #101A3E 0%, #070D1F 60%, #04070F 100%); opacity: {{cv.op}}; visibility: {{cv.vis}}; transform: {{cv.t}}; transition: opacity .4s, transform .55s cubic-bezier(.2,.9,.2,1), visibility .55s">
-    <svg aria-hidden="true" width="390" height="844" style="position: absolute; left: 0; top: 0; pointer-events: none"><path d="{{stars.b}}" fill="#FFFFFF" opacity=".28"></path></svg>
-    <div aria-hidden="true" style="position: absolute; inset: 0; opacity: {{cv.vOp}}; transition: opacity .7s; background: radial-gradient(70% 42% at 50% 42%, {{cv.tint}}, rgba(0,0,0,0) 72%), linear-gradient(180deg, #1B2756 0%, #0E1534 55%, #070B1C 100%)">
-      <span class="drift" style="position: absolute; left: 20px; top: 110px; width: 130px; height: 130px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,201,138,.42), rgba(255,201,138,0))"></span>
-      <span class="drift" style="position: absolute; left: 230px; top: 196px; width: 160px; height: 160px; border-radius: 50%; background: radial-gradient(closest-side, rgba(111,180,255,.38), rgba(111,180,255,0)); animation-delay: -3.5s"></span>
-      <span class="drift" style="position: absolute; left: 70px; top: 470px; width: 190px; height: 190px; border-radius: 50%; background: radial-gradient(closest-side, rgba(157,140,255,.32), rgba(157,140,255,0)); animation-delay: -6.5s"></span>
-      <span style="position: absolute; left: 50%; top: 236px; width: 300px; height: 300px; margin-left: -150px; border-radius: 50%; background: radial-gradient(closest-side, {{cv.color}}, rgba(0,0,0,0)); opacity: .55"></span>
-      <span class="breathe" style="position: absolute; left: 50%; top: 300px; width: 160px; height: 160px; margin-left: -80px; border-radius: 80px; background: {{cv.color}}; color: {{cv.ink}}; display: flex; align-items: center; justify-content: center; font-size: 62px; font-weight: 800; box-shadow: 0 30px 60px -20px rgba(0,0,0,.7), inset 0 0 0 1px rgba(255,255,255,.18)">{{cv.mark}}</span>
+  <div id="cvroot" role="dialog" aria-label="{{cv.aria}}" sc-camel-on-pointer-move="{{cvMove}}" sc-camel-on-pointer-up="{{cvUp}}" sc-camel-on-pointer-cancel="{{cvUp}}" style="position: absolute; inset: 0; overflow: hidden; background: radial-gradient(120% 60% at 50% 12%, {{cv.tint}} 0%, rgba(8,14,34,0) 62%), #0B0E16; opacity: {{cv.op}}; visibility: {{cv.vis}}; transform: {{cv.t}}; transition: opacity .4s, transform .55s cubic-bezier(.2,.9,.2,1), visibility .55s">
+    <div aria-hidden="true" style="position: absolute; inset: 0; opacity: {{cv.vOp}}; transition: opacity .7s; background: radial-gradient(70% 42% at 50% 42%, {{cv.tint}}, rgba(0,0,0,0) 72%), #0B0E16">
+      <span style="position: absolute; left: 50%; top: 236px; width: 300px; height: 300px; margin-left: -150px; border-radius: 50%; background: radial-gradient(closest-side, {{cv.color}}, rgba(0,0,0,0)); opacity: .3"></span>
+      <span class="breathe" style="position: absolute; left: 50%; top: 300px; width: 160px; height: 160px; margin-left: -80px; border-radius: 80px; background: {{cv.color}}; color: {{cv.ink}}; display: flex; align-items: center; justify-content: center; font-size: 62px; font-weight: 600; box-shadow: 0 30px 60px -20px rgba(0,0,0,.7), inset 0 0 0 1px rgba(255,255,255,.18)">{{cv.mark}}</span>
       <span style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(3,6,16,.55), rgba(3,6,16,0) 24%, rgba(3,6,16,0) 58%, rgba(3,6,16,.62))"></span>
     </div>
     <div style="position: absolute; left: 0; right: 0; top: 74px; display: flex; flex-direction: column; align-items: center; text-align: center; transform: {{cv.hT}}; transition: transform .6s cubic-bezier(.2,.9,.2,1)">
-      <div style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: .2em; color: #AEBCDC"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="{{cv.kindIc}}"></path></svg>{{cv.kind}}</div>
+      <div style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; letter-spacing: 0; color: #A0A6B5"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="{{cv.kindIc}}"></path></svg>{{cv.kind}}</div>
       <div style="font-size: 34px; line-height: 42px; font-weight: 700; letter-spacing: .04em; margin-top: 10px">{{cv.name}}</div>
       <div style="font-size: 16px; line-height: 22px; color: #C8D6F5; margin-top: 4px; font-variant-numeric: tabular-nums">{{cv.status}}<sc-if value="{{cv.dots}}" hint-placeholder-val="{{true}}"><span class="d1">.</span><span class="d2">.</span><span class="d3">.</span></sc-if></div>
     </div>
@@ -1232,15 +1240,15 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
       <span aria-hidden="true" class="{{cv.waveCls}}" style="position: absolute; inset: 26px; border-radius: 50%; background: {{cv.ringC}}; opacity: 0"></span>
       <span aria-hidden="true" class="{{cv.waveCls}} wave2" style="position: absolute; inset: 26px; border-radius: 50%; background: {{cv.ringC}}; opacity: 0"></span>
       <span aria-hidden="true" class="{{cv.waveCls}} wave3" style="position: absolute; inset: 26px; border-radius: 50%; background: {{cv.ringC}}; opacity: 0"></span>
-      <span style="position: relative; width: 128px; height: 128px; border-radius: 64px; background: {{cv.color}}; color: {{cv.ink}}; display: flex; align-items: center; justify-content: center; font-size: 50px; font-weight: 800; box-shadow: 0 0 0 4px rgba(255,255,255,.12), 0 24px 50px -16px rgba(0,0,0,.8)">{{cv.mark}}</span>
+      <span style="position: relative; width: 128px; height: 128px; border-radius: 64px; background: {{cv.color}}; color: {{cv.ink}}; display: flex; align-items: center; justify-content: center; font-size: 50px; font-weight: 600; box-shadow: 0 0 0 4px rgba(255,255,255,.12), 0 24px 50px -16px rgba(0,0,0,.8)">{{cv.mark}}</span>
     </div>
     <sc-if value="{{cv.sentOn}}" hint-placeholder-val="{{false}}">
       <div style="position: absolute; left: 0; right: 0; top: 176px; display: flex; justify-content: center; pointer-events: none">
-        <div class="gls rise" style="max-width: 300px; padding: 9px 14px 9px 10px; border-radius: 20px; display: flex; align-items: center; gap: 8px; font-size: 13.5px"><span style="width: 22px; height: 22px; flex: none; border-radius: 11px; background: linear-gradient(135deg, #5FE0B0, #22B07D); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">已傳送：{{cv.sent}}</span></div>
+        <div class="gls rise" style="max-width: 300px; padding: 9px 14px 9px 10px; border-radius: 20px; display: flex; align-items: center; gap: 8px; font-size: 13.5px"><span style="width: 22px; height: 22px; flex: none; border-radius: 11px; background: #6CC59A; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">已傳送：{{cv.sent}}</span></div>
       </div>
     </sc-if>
-    <div sc-camel-on-pointer-down="{{pipDown}}" role="img" aria-label="你的鏡頭畫面，可拖曳到四個角落" style="position: absolute; left: 0; top: 0; width: 108px; height: 156px; border-radius: 22px; overflow: hidden; touch-action: none; cursor: grab; background: radial-gradient(90% 60% at 50% 30%, rgba(143,211,255,.3), rgba(0,0,0,0) 70%), linear-gradient(165deg, #33427A, #161E40); box-shadow: 0 18px 36px -12px rgba(0,0,0,.75), inset 0 0 0 1px rgba(255,255,255,.22); transform: translate({{cv.px}}px, {{cv.py}}px) scale({{cv.ps}}); transition: {{cv.ptr}}; opacity: {{cv.pOp}}; visibility: {{cv.pVis}}">
-      <span style="position: absolute; left: 50%; top: 40px; width: 58px; height: 58px; margin-left: -29px; border-radius: 29px; background: linear-gradient(135deg, #8FD3FF, #A68FFF); color: #06102A; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 800">我</span>
+    <div sc-camel-on-pointer-down="{{pipDown}}" role="img" aria-label="你的鏡頭畫面，可拖曳到四個角落" style="position: absolute; left: 0; top: 0; width: 108px; height: 156px; border-radius: 22px; overflow: hidden; touch-action: none; cursor: grab; background: #1B2130; box-shadow: 0 18px 36px -12px rgba(0,0,0,.75), inset 0 0 0 1px rgba(255,255,255,.22); transform: translate({{cv.px}}px, {{cv.py}}px) scale({{cv.ps}}); transition: {{cv.ptr}}; opacity: {{cv.pOp}}; visibility: {{cv.pVis}}">
+      <span style="position: absolute; left: 50%; top: 40px; width: 58px; height: 58px; margin-left: -29px; border-radius: 29px; background: #2A3142; color: #F2F3F6; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 600">我</span>
       <span style="position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 11px; color: rgba(234,241,255,.78)">{{cv.pTxt}}</span>
     </div>
 
@@ -1248,8 +1256,8 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
       <div style="position: absolute; left: 0; right: 0; bottom: 64px; display: flex; flex-direction: column; align-items: center; gap: 30px">
         <button sc-camel-on-click="{{quickMsg}}" class="gls" style="height: 44px; padding: 0 18px; border-radius: 22px; display: flex; align-items: center; gap: 8px; font-size: 14px; color: #DBE6FF"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 12a8 8 0 1 1 14 5.3L19 21l-4.2-1A8 8 0 0 1 4 12z"></path></svg>傳訊息：晚點打給你</button>
         <div style="display: flex; gap: 96px">
-          <button sc-camel-on-click="{{decline}}" aria-label="拒絕" style="display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 14px; color: #EAF1FF"><span style="width: 76px; height: 76px; border-radius: 38px; background: linear-gradient(rgba(255,255,255,.25), rgba(255,255,255,0) 55%), linear-gradient(135deg, #FF7A8C, #F0435E); display: flex; align-items: center; justify-content: center; box-shadow: 0 14px 30px -10px rgba(240,67,94,.65)"><svg aria-hidden="true" width="32" height="32" sc-camel-view-box="0 0 24 24" fill="#FFFFFF" style="transform: rotate(135deg)"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg></span>拒絕</button>
-          <button sc-camel-on-click="{{accept}}" aria-label="接聽" style="display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 14px; color: #EAF1FF"><span class="glowp" style="width: 76px; height: 76px; border-radius: 38px; background: linear-gradient(rgba(255,255,255,.28), rgba(255,255,255,0) 55%), linear-gradient(135deg, #5FE0B0, #1FAA78); display: flex; align-items: center; justify-content: center"><svg class="nudge" aria-hidden="true" width="32" height="32" sc-camel-view-box="0 0 24 24" fill="#FFFFFF"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg></span>接聽</button>
+          <button sc-camel-on-click="{{decline}}" aria-label="拒絕" style="display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 14px; color: #F2F3F6"><span style="width: 76px; height: 76px; border-radius: 38px; background: #E5675F; display: flex; align-items: center; justify-content: center; box-shadow: none"><svg aria-hidden="true" width="32" height="32" sc-camel-view-box="0 0 24 24" fill="#FFFFFF" style="transform: rotate(135deg)"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg></span>拒絕</button>
+          <button sc-camel-on-click="{{accept}}" aria-label="接聽" style="display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 14px; color: #F2F3F6"><span class="glowp" style="width: 76px; height: 76px; border-radius: 38px; background: #6CC59A; display: flex; align-items: center; justify-content: center"><svg class="nudge" aria-hidden="true" width="32" height="32" sc-camel-view-box="0 0 24 24" fill="#FFFFFF"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg></span>接聽</button>
         </div>
       </div>
     </sc-if>
@@ -1263,14 +1271,14 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
           <button sc-camel-on-click="{{toggleVid}}" aria-pressed="{{cv.vidOn}}" style="display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 12px; color: #C8D6F5"><span class="cbtn" style="width: 64px; height: 64px; border-radius: 32px; background: {{cv.vidBg}}; color: {{cv.vidInk}}"><svg aria-hidden="true" width="24" height="24" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3.5 7.5h11v9h-11zM14.5 10.5l6-3v9l-6-3z"></path></svg></span>視訊</button>
           <button sc-camel-on-click="{{openQm}}" style="display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 12px; color: #C8D6F5"><span class="cbtn" style="width: 64px; height: 64px; border-radius: 32px"><svg aria-hidden="true" width="24" height="24" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 12a8 8 0 1 1 14 5.3L19 21l-4.2-1A8 8 0 0 1 4 12z"></path></svg></span>訊息</button>
         </div>
-        <button sc-camel-on-click="{{hangup}}" aria-label="{{cv.endLabel}}" style="position: relative; width: 74px; height: 74px; border-radius: 37px; background: linear-gradient(rgba(255,255,255,.25), rgba(255,255,255,0) 55%), linear-gradient(135deg, #FF7A8C, #F0435E); display: flex; align-items: center; justify-content: center; box-shadow: 0 14px 30px -10px rgba(240,67,94,.65); opacity: {{cv.endOp}}"><svg aria-hidden="true" width="31" height="31" sc-camel-view-box="0 0 24 24" fill="#FFFFFF" style="transform: rotate(135deg)"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg></button>
+        <button sc-camel-on-click="{{hangup}}" aria-label="{{cv.endLabel}}" style="position: relative; width: 74px; height: 74px; border-radius: 37px; background: #E5675F; display: flex; align-items: center; justify-content: center; box-shadow: none; opacity: {{cv.endOp}}"><svg aria-hidden="true" width="31" height="31" sc-camel-view-box="0 0 24 24" fill="#FFFFFF" style="transform: rotate(135deg)"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg></button>
       </div>
     </sc-if>
 
     <button aria-label="關閉訊息" sc-camel-on-click="{{closeQm}}" style="position: absolute; inset: 0; background: rgba(3,6,16,.42); opacity: {{qm.op}}; pointer-events: {{qm.pe}}; visibility: {{qm.vis}}; transition: opacity .3s, visibility .3s"></button>
     <div class="gls" role="dialog" aria-label="傳訊息給 {{cv.name}}" style="position: absolute; left: 12px; right: 12px; bottom: 12px; padding: 14px; box-sizing: border-box; border-radius: 30px; display: flex; flex-direction: column; gap: 12px; transform: {{qm.t}}; visibility: {{qm.vis}}; transition: transform .5s cubic-bezier(.2,1.05,.3,1), visibility .5s">
       <div style="display: flex; align-items: center; gap: 10px">
-        <span style="width: 32px; height: 32px; flex: none; border-radius: 16px; background: {{cv.color}}; color: {{cv.ink}}; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800">{{cv.mark}}</span>
+        <span style="width: 32px; height: 32px; flex: none; border-radius: 16px; background: {{cv.color}}; color: {{cv.ink}}; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">{{cv.mark}}</span>
         <span style="flex: 1; font-size: 15px; font-weight: 700">傳訊息給 {{cv.name}}</span>
         <span style="font-size: 12px; color: #5FE0B0; font-variant-numeric: tabular-nums">通話中 {{cv.status}}</span>
       </div>
@@ -1279,7 +1287,7 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
       </div>
       <div style="display: flex; gap: 8px">
         <label for="qmin" class="sr">訊息內容</label>
-        <input id="qmin" value="{{qm.text}}" sc-camel-on-change="{{onQm}}" sc-camel-on-key-down="{{onQmKey}}" placeholder="輸入訊息…" autocomplete="off" class="gbtn" style="flex: 1; min-width: 0; height: 44px; padding: 0 16px; border: 0; outline: 0; border-radius: 22px; font-size: 15px; color: #EAF1FF">
+        <input id="qmin" value="{{qm.text}}" sc-camel-on-change="{{onQm}}" sc-camel-on-key-down="{{onQmKey}}" placeholder="輸入訊息…" autocomplete="off" class="gbtn" style="flex: 1; min-width: 0; height: 44px; padding: 0 16px; border: 0; outline: 0; border-radius: 22px; font-size: 15px; color: #F2F3F6">
         <button aria-label="送出" sc-camel-on-click="{{sendQm}}" class="pbtn" style="width: 44px; height: 44px; flex: none; border-radius: 22px; display: flex; align-items: center; justify-content: center; opacity: {{qm.sendOp}}"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></button>
       </div>
     </div>
@@ -1317,18 +1325,18 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
       <label class="wpt wpu" aria-label="上傳照片當桌布"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5M7.5 9.5L12 5l4.5 4.5M5 19h14"></path></svg><span>上傳照片</span><input type="file" accept="image/*" sc-camel-on-change="{{wpp.onUp}}"></label>
       <sc-if value="{{wpp.hasUp}}" hint-placeholder-val="{{false}}"><button class="wpt" aria-pressed="true" style="background: {{wpp.upBg}}"><span>我的照片</span></button></sc-if>
       <sc-if value="{{wpp.hasPhoto}}" hint-placeholder-val="{{false}}"><button class="wpt" aria-pressed="{{wpp.photoOn}}" sc-camel-on-click="{{wpp.usePhoto}}" style="background: {{wpp.photoBg}}"><span>相簿照片</span></button></sc-if>
-      <sc-for list="{{wpp.pres}}" as="q" hint-placeholder-count="12"><button class="wpt" aria-pressed="{{q.on}}" sc-camel-on-click="{{q.go}}" style="background: {{q.bg}}"><span>{{q.n}}</span></button></sc-for>
+      <sc-for list="{{wpp.pres}}" as="q" hint-placeholder-count="12"><button class="wpt {{q.lc}}" aria-pressed="{{q.on}}" sc-camel-on-click="{{q.go}}" style="background: {{q.bg}}"><span>{{q.n}}</span></button></sc-for>
     </div>
     <div class="rng"><span>模糊</span><input type="range" min="0" max="20" value="{{wpp.blur}}" sc-camel-on-input="{{wpp.onBlur}}" aria-label="桌布模糊"><b>{{wpp.blur}}</b></div>
     <div class="rng"><span>變暗</span><input type="range" min="0" max="70" value="{{wpp.dim}}" sc-camel-on-input="{{wpp.onDim}}" aria-label="桌布變暗"><b>{{wpp.dim}}%</b></div>
     <div class="wtrow"><span>光暈<small>桌布上柔和的彩色光</small></span><button class="sw" role="switch" aria-checked="{{wpp.orb}}" sc-camel-on-click="{{wpp.togOrb}}" aria-label="光暈" style="background: {{wpp.orbBg}}"><i style="transform: {{wpp.orbT}}"></i></button></div>
-    <div class="klab" style="display: {{wpp.libD}}"><span style="flex: 1">桌布庫 · {{wpp.libN}} 張</span><span style="letter-spacing: 0; font-weight: 600; color: #8C9BC2">點一下就套用</span></div>
+    <div class="klab" style="display: {{wpp.libD}}"><span style="flex: 1">桌布庫 · {{wpp.libN}} 張</span><span style="letter-spacing: 0; font-weight: 500; color: var(--wk-ink-3)">點一下就套用</span></div>
     <div class="wplc ns" role="tablist" aria-label="桌布分類"><sc-for list="{{wpp.libCats}}" as="wpc" hint-placeholder-count="4"><button role="tab" aria-selected="{{wpc.on}}" sc-camel-on-click="{{wpc.go}}">{{wpc.n}}</button></sc-for></div>
     <div class="wplg"><sc-for list="{{wpp.libs}}" as="wpl" hint-placeholder-count="8"><button class="wplt" aria-pressed="{{wpl.on}}" aria-label="{{wpl.aria}}" sc-camel-on-click="{{wpl.go}}" style="background-position: {{wpl.bp}}"></button></sc-for></div>
     <div class="hint2">在「相簿」打開照片點「設為桌布」，也會出現在這裡。</div>
   </div></sc-if>
   <div class="gls" style="position: absolute; left: 12px; right: 12px; top: 12px; z-index: 90; min-height: 60px; padding: 10px 16px; box-sizing: border-box; border-radius: 22px; display: flex; align-items: center; gap: 12px; font-size: 14.5px; font-weight: 600; transform: {{toast.t}}; visibility: {{toast.vis}}; transition: transform .5s cubic-bezier(.2,1.15,.3,1), visibility .5s; pointer-events: none">
-    <span style="width: 36px; height: 36px; flex: none; border-radius: 12px; background: rgba(111,180,255,.18); color: #9FCAFF; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4a6 6 0 0 0-6 6v4l-1.5 3h15L18 14v-4a6 6 0 0 0-6-6zM10 20a2 2 0 0 0 4 0"></path></svg></span>
+    <span style="width: 36px; height: 36px; flex: none; border-radius: 12px; background: var(--wk-acc-soft); color: var(--wk-ink); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4a6 6 0 0 0-6 6v4l-1.5 3h15L18 14v-4a6 6 0 0 0-6-6zM10 20a2 2 0 0 0 4 0"></path></svg></span>
     <span style="flex: 1; min-width: 0">{{toast.text}}</span>
   </div>
 </div>
@@ -1401,6 +1409,8 @@ class Component extends DCLogic {
     settings: { n: '設定', href: 'Settings.dc.html', g: 'gMe', glow: 'rgba(140,220,220,.24)', d: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7.6 7.6 0 0 1-2 1.2L14.8 21h-4l-.3-2a7.6 7.6 0 0 1-2-1.2l-1.9.7-2-3.4 1.6-1.2a7.4 7.4 0 0 1 0-2.4L4.6 10.3l2-3.4 1.9.7a7.6 7.6 0 0 1 2-1.2l.3-2h4l.3 2a7.6 7.6 0 0 1 2 1.2l1.9-.7 2 3.4-1.6 1.2a7.4 7.4 0 0 1 0 2.4z' }
   };
   DEF = { pages: [['forum', 'closet', 'mood', 'me'], ['space', 'photos', 'music', 'cycle', 'neon', 'eats', 'camera', 'map', 'notes', 'wallet', 'clock', 'settings', 'sms', 'diary', 'anima', 'memory', 'gallery', 'roundtable', 'debate', 'werewolf', 'library', 'ledger'], ['tycoon', 'gamecreator', 'boardclub', 'buddy', 'store', 'paint', 'wander', 'connect', 'identity']], dock: ['chat', 'moments', 'phone', 'mail'] };
+  // 霧（預設，淺色系統配色）：霧藍水彩暈＋紙紋（紙紋在 .wmist，用 CSS 類別畫，色相配色才會跟著換色）
+  WPM = { id: 'mist', n: '霧', bg: 'radial-gradient(130% 62% at 12% -6%, var(--mw-a), transparent 64%), radial-gradient(80% 42% at 104% 34%, var(--mw-b), transparent 72%), radial-gradient(120% 48% at 40% 104%, rgba(255,255,255,.95), rgba(255,255,255,0) 72%), linear-gradient(180deg, var(--mw-0) 0%, var(--mw-1) 34%, var(--mw-2) 66%, var(--mw-3) 100%)', o1: 'rgba(255,255,255,.55)', o2: 'rgba(150,180,215,.3)', o3: 'rgba(255,255,255,.6)', light: true, tex: 'wmist' };
   WPS = [
     { n: '夜藍', bg: 'linear-gradient(180deg, #0A1330 0%, #070D1F 55%, #050916 100%)', o1: 'rgba(92,140,255,.55)', o2: 'rgba(140,110,255,.42)', o3: 'rgba(255,130,200,.22)' },
     { n: '極光', bg: 'linear-gradient(180deg, #081B2A 0%, #06121D 55%, #040A11 100%)', o1: 'rgba(60,220,190,.42)', o2: 'rgba(90,140,255,.42)', o3: 'rgba(170,120,255,.3)' },
@@ -1472,7 +1482,8 @@ class Component extends DCLogic {
   ];
   // 桌面風格：一鍵套用桌布＋所有小組件的樣式
   DTH = [
-    ['夜藍玻璃', '預設的液態玻璃', 'wp0', { sk: 'glass', c: 0, f: 'sans', ink: 'auto', r: 28, op: 100 }],
+    ['霧', '霧藍水彩與磨砂白玻璃（預設）', 'mist', { sk: 'glass', c: 0, f: 'sans', ink: 'auto', r: 28, op: 100 }],
+    ['夜藍玻璃', '深色星空與液態玻璃', 'wp0', { sk: 'glass', c: 0, f: 'sans', ink: 'auto', r: 28, op: 100 }],
     ['奶油手帳', '奶油紙、縫線和手寫字', 'wp9', { sk: 'paper', c: 8, f: 'hand', ink: 'auto', r: 24, op: 100 }],
     ['粉霧甜點', '粉色縫線、圓體字', 'wp10', { sk: 'stitch', c: 2, f: 'round', ink: 'auto', r: 30, op: 100 }],
     ['霓虹夜行', '暗底霓虹描邊', 'wp3', { sk: 'neon', c: 5, f: 'mono', ink: 'auto', r: 20, op: 100 }],
@@ -1594,7 +1605,8 @@ class Component extends DCLogic {
       this.setState({ ext });
     }
     const wr = get('warmth.wallpaper');
-    if (wr !== this._wallRaw) { this._wallRaw = wr; const w = this.wallParse(js(wr)); if (JSON.stringify(w) !== JSON.stringify(this.state.wall)) this.setState({ wall: w }); }
+    const wn = this.nightUI();
+    if (wr !== this._wallRaw || wn !== this._wallNight) { const tn = wn !== this._wallNight; this._wallRaw = wr; this._wallNight = wn; const w = this.wallParse(js(wr)); if (tn || JSON.stringify(w) !== JSON.stringify(this.state.wall)) this.setState({ wall: w }); }
     const fr = get('warmth.widgets');
     if (fr !== this._flagRaw) { this._flagRaw = fr; this.wSyncIn(js(fr)); }
   }
@@ -1622,10 +1634,14 @@ class Component extends DCLogic {
     try { window.localStorage.setItem('warmth.widgets', raw); this._flagRaw = raw; } catch (e) {}
   }
   // ---------- 桌布 ----------
-  wallPresets() { return this.WPS.map((v, i) => Object.assign({ id: 'wp' + i }, v)).concat(this.WPX); }
+  wallPresets() { return [this.WPM].concat(this.WPS.map((v, i) => Object.assign({ id: 'wp' + i }, v)), this.WPX); }
+  // 系統配色是「夜」（bridge.js 在 <html> 加 wk-night）時，沒選過桌布的預設是夜藍星空；其他是霧
+  // 桌布是不是淺色（和 .hroot.lt 同一個判斷）
+  wallLight() { const w = (this.state && this.state.wall) || {}; return !!w.light && (w.dim || 0) < 25; }
+  nightUI() { try { return document.documentElement.classList.contains('wk-night'); } catch (e) { return false; } }
   wallPreset(id) { const p = this.wallPresets().find((x) => x.id === id) || this.wallPresets()[0]; return { id: p.id, bg: p.bg, blur: 0, dim: 0, orb: true, light: !!p.light }; }
   wallParse(o) {
-    const d = { id: 'wp0', bg: '', blur: 0, dim: 0, orb: true, light: false, src: '' };
+    const nt = this.nightUI(), d = { id: nt ? 'wp0' : 'mist', bg: '', blur: 0, dim: 0, orb: true, light: !nt, src: '' };
     if (!o || typeof o !== 'object') return d;
     const pre = this.wallPresets().find((x) => x.id === o.id);
     if (pre) return Object.assign(d, { id: pre.id, bg: pre.bg, light: !!pre.light, blur: this.cl(+o.blur || 0, 0, 20), dim: this.cl(+o.dim || 0, 0, 70), orb: o.orb !== false });
@@ -1669,7 +1685,7 @@ class Component extends DCLogic {
   wBox(st) {
     const c = this.WCOL[st.c] || this.WCOL[0], rgb = this.rgbOf(c).join(','), k = st.op / 100, f = (this.WFONT.find((x) => x[0] === st.f) || this.WFONT[0])[2];
     const A = (a) => 'rgba(' + rgb + ',' + (a * k).toFixed(3) + ')', Wh = (a) => 'rgba(255,255,255,' + (a * k).toFixed(3) + ')';
-    let bg, sh = 'none', bl = 'none', ol = 'none', dark = true, ts = 'none';
+    let bg, sh = 'none', bl = 'none', ol = 'none', dark = true, ts = 'none', gl = false;
     const mix = (w) => { const q = this.rgbOf(c).map((v) => Math.round(v + (255 - v) * w)); return 'rgba(' + q.join(',') + ',' + k.toFixed(3) + ')'; };
     if (st.sk === 'frost') { bg = 'linear-gradient(rgba(255,255,255,' + (0.07 * k).toFixed(3) + '), rgba(255,255,255,0) 60px), rgba(20,32,68,' + (0.62 * k).toFixed(3) + ')'; bl = 'blur(20px) saturate(1.5)'; sh = '0 14px 34px -14px rgba(0,0,0,.7), inset 0 0 0 1px rgba(190,215,255,.16)'; }
     else if (st.sk === 'clear') { bg = 'transparent'; ts = '0 2px 10px rgba(0,0,0,.45)'; }
@@ -1683,8 +1699,10 @@ class Component extends DCLogic {
       sh = 'inset 0 0 0 1px rgba(255,255,255,.22), inset 0 1.5px 0 rgba(255,255,255,.42), inset 0 -18px 34px -22px rgba(126,231,201,.8), 0 18px 44px -18px rgba(70,110,200,.55)';
     }
     else if (st.sk === 'night') { bg = 'linear-gradient(160deg, rgba(34,38,60,' + (0.94 * k).toFixed(3) + '), rgba(10,12,26,' + (0.96 * k).toFixed(3) + '))'; sh = '0 16px 34px -16px rgba(0,0,0,.75), inset 0 0 0 1px rgba(255,255,255,.08)'; }
-    else { bg = 'linear-gradient(145deg, ' + Wh(0.17) + ', ' + Wh(0.04) + ' 52%, ' + Wh(0.09) + ')'; bl = 'blur(24px) saturate(1.7)'; sh = 'inset 0 0 0 1px rgba(255,255,255,.18), inset 0 1.5px 0 rgba(255,255,255,.38), 0 18px 40px -16px rgba(0,0,0,.6)'; }
+    // 預設玻璃：跟著桌布深淺（淺桌布＝磨砂白玻璃＋白細邊＋灰藍墨字，深桌布＝深色玻璃＋霧白字；變數在 .hroot）
+    else { gl = true; bg = 'rgba(var(--hw-rgb), ' + (0.6 * k).toFixed(3) + ')'; bl = 'var(--wk-glass-blur)'; sh = 'var(--hw-edge), var(--hw-shadow)'; dark = !this.wallLight(); }
     if (st.ink === 'light') dark = true; else if (st.ink === 'dark') dark = false;
+    if (gl && st.ink !== 'light' && st.ink !== 'dark') return { dark, box: '--wr: ' + st.r + 'px; --wi: var(--hw-ink); --ws: var(--hw-sub); --wa: ' + (st.c ? c : 'var(--hw-acc)') + '; --wl: var(--hw-line); --wf: ' + f + '; --wts: none; background: ' + bg + '; box-shadow: ' + sh + '; backdrop-filter: ' + bl + '; -webkit-backdrop-filter: ' + bl + '; outline: none; outline-offset: -7px' };
     const ink = dark ? '#F4F7FF' : (st.sk === 'paper' ? '#4A3A33' : '#272233'), sub = dark ? 'rgba(234,241,255,.68)' : (st.sk === 'paper' ? '#8A7468' : 'rgba(39,34,51,.62)');
     const acc = dark ? (this.lum(c) < 0.25 ? '#AFC6FF' : c) : (this.lum(c) > 0.75 ? '#8A6A5A' : c);
     const line = dark ? 'rgba(255,255,255,.14)' : 'rgba(60,40,40,.14)';
@@ -1886,7 +1904,7 @@ class Component extends DCLogic {
     const s = this.state, w = s.wall, pre = this.wallPresets().find((x) => x.id === w.id), base = pre || this.WPS[0], img = !pre;
     return {
       base: img ? '#05070F' : base.bg, img: img ? w.bg : 'none', imgOp: img ? 1 : 0, blur: w.blur || 0, dim: ((w.dim || 0) / 100).toFixed(2), orbOp: img ? (w.orb ? 0.8 : 0) : (w.orb ? 1 : 0),
-      o1: (pre || this.WPS[0]).o1, o2: (pre || this.WPS[0]).o2, o3: (pre || this.WPS[0]).o3, starOp: w.light ? 0 : img ? 0.5 : 1, cls: 'hroot' + (w.light && (w.dim || 0) < 25 ? ' lt' : '')
+      o1: (pre || this.WPS[0]).o1, o2: (pre || this.WPS[0]).o2, o3: (pre || this.WPS[0]).o3, starOp: w.light ? 0 : img ? 0.5 : 1, cls: 'hroot' + (w.light && (w.dim || 0) < 25 ? ' lt' : '') + (pre && pre.tex ? ' ' + pre.tex : '')
     };
   }
   wpLibCats() { const s = this.state, cat = s.wplCat || 'all'; return s.wpOn ? [['all', '全部']].concat(this.WPLCAT).map((c) => ({ n: c[1], on: String(cat === c[0]), go: () => this.setState({ wplCat: c[0] }) })) : []; }
@@ -1901,12 +1919,12 @@ class Component extends DCLogic {
     let ph = null; try { const o = JSON.parse(window.localStorage.getItem('warmth.wallpaper') || 'null'); if (o && o.bg && o.id !== 'upload' && !/^lib:/.test(String(o.id)) && !this.wallPresets().some((x) => x.id === o.id)) ph = o; } catch (e) { ph = null; }
     return {
       on: !!s.wpOn, close: () => this.setState({ wpOn: false }),
-      pres: this.wallPresets().map((p) => ({ n: p.n, bg: p.bg, on: w.id === p.id ? 'true' : 'false', go: () => this.wallSet(Object.assign(this.wallPreset(p.id), { blur: w.blur, dim: w.dim })) })),
+      pres: this.wallPresets().map((p) => ({ n: p.n, bg: p.bg, lc: p.light ? 'wlt2' : '', on: w.id === p.id ? 'true' : 'false', go: () => this.wallSet(Object.assign(this.wallPreset(p.id), { blur: w.blur, dim: w.dim })) })),
       hasPhoto: !!ph || w.id === 'photo', photoBg: w.id === 'photo' ? w.bg : ph ? ph.bg : 'none', photoOn: w.id === 'photo' ? 'true' : 'false', usePhoto: () => { if (ph) this.wallSet({ id: ph.id || 'photo', bg: ph.bg, blur: 0, dim: 10, orb: false }); },
       libN: this.WPLIB.length, libD: this.WPLIB.length ? 'flex' : 'none', libCats: this.WPLIB.length ? this.wpLibCats() : [], libs: this.wpLibVals(),
       hasUp: w.id === 'upload', upBg: w.id === 'upload' ? w.bg : 'none', onUp: (e) => this.wallUpload(e),
       blur: w.blur || 0, onBlur: (e) => this.wallAdj({ blur: +((e && e.target && e.target.value) || 0) }), dim: w.dim || 0, onDim: (e) => this.wallAdj({ dim: +((e && e.target && e.target.value) || 0) }),
-      orb: w.orb ? 'true' : 'false', orbBg: w.orb ? 'linear-gradient(110deg, #6FB4FF, #9D8CFF)' : 'rgba(255,255,255,.16)', orbT: w.orb ? 'translateX(20px)' : 'none', togOrb: () => this.wallAdj({ orb: !w.orb }), themes: this.DTH.map((t, i) => ({ n: t[0], d: t[1], bg: this.wallPreset(t[2]).bg, pv: this.wBox(Object.assign(this.wDefSt(), t[3])).box, go: () => this.wTheme(i) }))
+      orb: w.orb ? 'true' : 'false', orbBg: w.orb ? 'var(--wk-acc)' : 'var(--wk-line-2)', orbT: w.orb ? 'translateX(20px)' : 'none', togOrb: () => this.wallAdj({ orb: !w.orb }), themes: this.DTH.map((t, i) => ({ n: t[0], d: t[1], bg: this.wallPreset(t[2]).bg, pv: this.wBox(Object.assign(this.wDefSt(), t[3])).box, go: () => this.wTheme(i) }))
     };
   }
   STARS = this.buildStars();
@@ -2303,7 +2321,7 @@ class Component extends DCLogic {
     this.flash('已把「' + this.A[id].n + '」放回主畫面');
   }
   togWidget(k) { const s = this.state; if (s.wl.some((x) => x.k === k)) this.wCommit(s.wl.filter((x) => x.k !== k), {}, '已移除「' + this.WT[k][0] + '」'); else this.wAdd(k, 's'); }
-  wallInit() { let raw = null, o = null; try { raw = window.localStorage.getItem('warmth.wallpaper'); o = JSON.parse(raw || 'null'); } catch (e) { o = null; } this._wallRaw = raw; return this.wallParse(o); }
+  wallInit() { let raw = null, o = null; try { raw = window.localStorage.getItem('warmth.wallpaper'); o = JSON.parse(raw || 'null'); } catch (e) { o = null; } this._wallRaw = raw; this._wallNight = this.nightUI(); return this.wallParse(o); }
   originOf(id) {
     const L = this.state.L, at = id ? this.where(L, id) : null;
     if (!at) return { x: 195, y: 422 };
@@ -2340,8 +2358,8 @@ class Component extends DCLogic {
       const w = r.k ? W[r.k] : null, miss = r.dir === 'missed';
       const sub = (miss ? (r.note || '未接來電') : (r.dir === 'in' ? '來電' : '撥出') + (r.dur ? ' · ' + this.dur(r.dur) : r.note ? ' · ' + r.note : '')) + (r.note && !miss && r.dur ? ' · ' + r.note : '');
       return {
-        name: nameOf(r), mark: w ? w.mark : '#', color: w ? w.color : 'rgba(255,255,255,.12)', ink: w ? w.ink : '#AEBCDC',
-        nameInk: miss ? '#FF7D93' : '#EAF1FF', icon: IC[r.dir], sub, when: this.when(r.at),
+        name: nameOf(r), mark: w ? w.mark : '#', color: w ? w.color : 'var(--wk-surface-2)', ink: w ? w.ink : 'var(--wk-ink-2)',
+        nameInk: miss ? 'var(--wk-bad)' : 'var(--wk-ink)', icon: IC[r.dir], sub, when: this.when(r.at),
         aria: '回撥 ' + nameOf(r), infoAria: nameOf(r) + ' 的聯絡資訊',
         call: () => this.dialOut(r.k, r.num), info: () => { if (r.k) this.setState({ contact: r.k }); }
       };
@@ -2413,7 +2431,7 @@ class Component extends DCLogic {
     const aid = s.aid, aa = A[aid || 'settings'], org = this.originOf(aid), po = this.originOf('phone');
     const wpv = this.WPS[s.wp];
     const hasW = (k) => s.wl.some((x) => x.k === k);
-    const sw = (on) => ({ bg: on ? 'linear-gradient(110deg, #6FB4FF, #9D8CFF)' : 'rgba(255,255,255,.16)', t: on ? 'translateX(20px)' : 'none', on: on ? 'true' : 'false' });
+    const sw = (on) => ({ bg: on ? 'var(--wk-acc)' : 'var(--wk-line-2)', t: on ? 'translateX(20px)' : 'none', on: on ? 'true' : 'false' });
     return {
       stars: this.STARS, wp: wpv, par: ((-s.page * 390 + s.sw) * 0.06).toFixed(1),
       time: this.p2(d.getHours()) + ':' + this.p2(d.getMinutes()),
@@ -2424,20 +2442,20 @@ class Component extends DCLogic {
       csPg: this.csHomeVals(), csGoHref: s.csGoHref || 'Components.dc.html',
       stripX: (-s.page * 390 + s.sw).toFixed(1), stripTr: s.swiping ? 'none' : 'transform .46s cubic-bezier(.2,.9,.2,1)',
       wgs: this.wgsVals(), wlib: this.wlibVals(), we: this.weVals(), wpp: this.wppVals(), wall: this.wallVals(), lift: this.liftVals(), openWp: () => this.setState({ wpOn: true, libOn: false }),
-      dots: L.pages.map((p, i) => ({ n: i + 1, cur: i === s.page ? 'page' : 'false', bg: i === s.page ? '#FFFFFF' : 'rgba(255,255,255,.32)', t: i === s.page ? 'scale(1.1)' : 'none', go: () => this.setState({ page: i }) })).concat(this.csHomeDots()),
+      dots: L.pages.map((p, i) => ({ n: i + 1, cur: i === s.page ? 'page' : 'false', bg: i === s.page ? 'var(--hink)' : 'color-mix(in srgb, var(--hink) 30%, transparent)', t: i === s.page ? 'scale(1.1)' : 'none', go: () => this.setState({ page: i }) })).concat(this.csHomeDots()),
       icons, fold, fo,
       eb: { op: s.edit ? 1 : 0, t: s.edit ? 'none' : 'translateY(-14px)', vis: s.edit ? 'visible' : 'hidden', hint: s.dr ? (s.dr.tg && s.dr.tg.merge ? (s.F[s.dr.tg.merge] ? '放開就會放進資料夾' : '放開就會建立資料夾') : '停在另一個 App 上可以建立資料夾') : s.wdr ? '拖到邊緣可以換頁' : '點小組件可以改樣式' },
       openLib: () => this.setState({ libOn: true }), closeLib: () => this.setState({ libOn: false }), doneEdit: () => this.setState({ edit: false, libOn: false, wed: null }),
       lib: {
         scrim: s.libOn ? 1 : 0, pe: s.libOn ? 'auto' : 'none', vis: s.libOn ? 'visible' : 'hidden', t: s.libOn ? 'none' : 'translateY(105%)',
-        wxOn: hasW('wx') ? 'true' : 'false', wxTxt: hasW('wx') ? '已在主畫面 · 點一下收起' : '點一下加到主畫面', wxC: hasW('wx') ? '#5FE0B0' : '#AEBCDC',
-        mailOn: hasW('mail') ? 'true' : 'false', mailTxt: hasW('mail') ? '已在主畫面 · 點一下收起' : '點一下加到主畫面', mailC: hasW('mail') ? '#5FE0B0' : '#AEBCDC',
+        wxOn: hasW('wx') ? 'true' : 'false', wxTxt: hasW('wx') ? '已在主畫面 · 點一下收起' : '點一下加到主畫面', wxC: hasW('wx') ? 'var(--wk-ok)' : 'var(--wk-ink-2)',
+        mailOn: hasW('mail') ? 'true' : 'false', mailTxt: hasW('mail') ? '已在主畫面 · 點一下收起' : '點一下加到主畫面', mailC: hasW('mail') ? 'var(--wk-ok)' : 'var(--wk-ink-2)',
         togWx: () => this.togWidget('wx'), togMail: () => this.togWidget('mail'),
         apps: s.lib.map((id) => ({ n: A[id].n, d: A[id].d, g: A[id].g, glow: A[id].glow, art: id === 'cycle', noArt: id !== 'cycle', add: () => this.addApp(id) })), none: s.lib.length === 0
       },
       ap: { t: s.aon ? 'none' : 'scale(.16)', op: s.aon ? 1 : 0, vis: s.aon ? 'visible' : 'hidden', r: s.aon ? '0px' : '60px', ox: org.x, oy: org.y, n: aa.n, d: aa.d, g: aa.g, glow: aa.glow, isSet: aid === 'settings', isPh: aid !== 'settings' },
       closeApp: () => this.setState({ aon: false }),
-      wps: this.WPS.map((v, i) => ({ n: v.n, bg: v.bg, o1: v.o1, o2: v.o2, o3: v.o3, on: s.wall.id === 'wp' + i ? 'true' : 'false', ink: s.wall.id === 'wp' + i ? '#EAF1FF' : '#AEBCDC', ring: s.wall.id === 'wp' + i ? '0 0 0 2px #0A1330, 0 0 0 4px #8EB8FF' : 'inset 0 0 0 1px rgba(190,215,255,.18)', pick: () => this.wallSet(this.wallPreset('wp' + i)) })),
+      wps: this.WPS.map((v, i) => ({ n: v.n, bg: v.bg, o1: v.o1, o2: v.o2, o3: v.o3, on: s.wall.id === 'wp' + i ? 'true' : 'false', ink: s.wall.id === 'wp' + i ? 'var(--wk-ink)' : 'var(--wk-ink-2)', ring: s.wall.id === 'wp' + i ? '0 0 0 2px var(--wk-surface-solid), 0 0 0 3.5px var(--wk-acc)' : 'inset 0 0 0 1px var(--wk-line-2)', pick: () => this.wallSet(this.wallPreset('wp' + i)) })),
       sets: [
         Object.assign({ n: '顯示 App 名稱', tog: () => this.setState({ labels: !s.labels }) }, sw(s.labels)),
         Object.assign({ n: '天氣小組件', tog: () => this.togWidget('wx') }, sw(hasW('wx'))),
@@ -2455,7 +2473,7 @@ class Component extends DCLogic {
         con: pane('contacts') ? 1 : 0, conVis: pane('contacts') ? 'visible' : 'hidden', conT: pane('contacts') ? 'none' : 'translateY(10px)',
         key: pane('keypad') ? 1 : 0, keyVis: pane('keypad') ? 'visible' : 'hidden', keyT: pane('keypad') ? 'none' : 'translateY(10px)'
       },
-      tabs: tabs.map((t) => ({ name: t[1], on: s.tab === t[0] ? 'true' : 'false', ink: s.tab === t[0] ? '#6FB4FF' : '#7889B0', icon: IC[t[0]], badge: t[0] === 'recent' && s.rec.some((r) => r.dir === 'missed' && s.now - r.at < 3600000), pick: () => this.setState({ tab: t[0], contact: null }) })),
+      tabs: tabs.map((t) => ({ name: t[1], on: s.tab === t[0] ? 'true' : 'false', ink: s.tab === t[0] ? 'var(--wk-ink)' : 'var(--wk-ink-2)', icon: IC[t[0]], badge: t[0] === 'recent' && s.rec.some((r) => r.dir === 'missed' && s.now - r.at < 3600000), pick: () => this.setState({ tab: t[0], contact: null }) })),
       rfT: s.rf === 'all' ? 'translateX(0)' : 'translateX(100%)', rfAllOn: s.rf === 'all' ? 'true' : 'false', rfMissOn: s.rf === 'missed' ? 'true' : 'false',
       rfAll: () => this.setState({ rf: 'all' }), rfMiss: () => this.setState({ rf: 'missed' }),
       rec: recRows, recEmpty: recRows.length === 0,
@@ -2470,7 +2488,7 @@ class Component extends DCLogic {
         call: () => { if (ck) this.dialOut(ck); },
         video: () => { if (ck) this.dialOut(ck, null, true); },
         ring: () => { const k = ck; if (!k) return; this.setState({ contact: null }); this.flash('已請 ' + W[k].who + ' 打給你'); this.later(1800, () => this.incoming(k)); },
-        recent: s.rec.filter((r) => r.k === ck).slice(0, 3).map((r) => ({ sub: r.dir === 'missed' ? (r.note || '未接來電') : (r.dir === 'in' ? '來電' : '撥出') + (r.dur ? ' · ' + this.dur(r.dur) : ''), ink: r.dir === 'missed' ? '#FF7D93' : '#EAF1FF', when: this.when(r.at) })),
+        recent: s.rec.filter((r) => r.k === ck).slice(0, 3).map((r) => ({ sub: r.dir === 'missed' ? (r.note || '未接來電') : (r.dir === 'in' ? '來電' : '撥出') + (r.dur ? ' · ' + this.dur(r.dur) : ''), ink: r.dir === 'missed' ? 'var(--wk-bad)' : 'var(--wk-ink)', when: this.when(r.at) })),
         none: !s.rec.some((r) => r.k === ck)
       },
       closeContact: () => this.setState({ contact: null }),
@@ -3740,7 +3758,7 @@ class Component extends DCLogic {
   csHomeBoard() { const s = this.state, i = s.page - s.L.pages.length, B = this.csHomeBoards(); return i >= 0 && i < B.length ? B[i] : null; }
   csCurBoard() { return this.csHomeBoard(); }
   csHomePd = (e, id) => { if (this.csLiveDown(e, id)) this._csOwn = Date.now(); };
-  csHomeDots() { const s = this.state, n0 = s.L.pages.length; return this.csHomeBoards().map((b, i) => { const on = s.page === n0 + i; return { n: n0 + i + 1, cur: on ? 'page' : 'false', bg: on ? '#C4B5FD' : 'rgba(196,181,253,.4)', t: on ? 'scale(1.15) rotate(45deg)' : 'rotate(45deg)', go: () => this.setState({ page: n0 + i }) }; }); }
+  csHomeDots() { const s = this.state, n0 = s.L.pages.length; return this.csHomeBoards().map((b, i) => { const on = s.page === n0 + i; return { n: n0 + i + 1, cur: on ? 'page' : 'false', bg: on ? 'var(--wk-acc)' : 'color-mix(in srgb, var(--wk-acc) 40%, transparent)', t: on ? 'scale(1.15) rotate(45deg)' : 'rotate(45deg)', go: () => this.setState({ page: n0 + i }) }; }); }
   csHomeVals() {
     const s = this.state, B = this.csHomeBoards(), n0 = s.L.pages.length, now = s.csNow || Date.now();
     return B.map((b, i) => {

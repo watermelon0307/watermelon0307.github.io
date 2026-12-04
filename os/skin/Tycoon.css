@@ -1,10 +1,45 @@
-/* 餘溫大富翁（Tycoon，妳的原始檔）的統一介面：深夜藍玻璃。
-   骰子（紅）、三個世界的棋盤、立牌是內容，不改；只換底色、頂部切換、圓鈕、擲骰鈕與計數器。 */
-html.wk { --bg: #070B1E; --band: #0A1030; --ink: #EAF1FF; --sub: #9AABD3; --dim: #6F7FA8; --line: rgba(200, 215, 255, .14); --card: #121A3E; --chip: rgba(255, 255, 255, .07); }
+/* 餘溫大富翁（Tycoon，妳的原始檔）的統一介面：霧 Mist（規格見 os/skin/DESIGN.md）
+   這份由 Tycoon.html 自己載入（bridge.js 的 SKINS 沒有列 Tycoon）。
+   擲骰子這一頁原本是黑色絨布桌；霧裡改成霧白桌面、墨色滾輪數字、白玻璃切換與圓鈕、墨色擲骰鈕。紅骰子、骰子顏色樣本是內容，不改。
+   大富翁的三個世界（玫瑰、海洋、霓虹）的棋盤、配色、立牌是遊戲內容，照 tycoon.css，不改。 */
+html.wk {
+  --bg: var(--wk-bg0); --band: var(--wk-bg1); --ink: var(--wk-ink); --sub: var(--wk-ink-2); --dim: var(--wk-ink-3);
+  --line: var(--wk-line); --card: var(--wk-surface); --chip: var(--wk-surface-2);
+}
+html.wk:not(.wk-night) { color-scheme: light; }
 html.wk body { background: var(--wk-bg); }
-html.wk .modes { background: rgba(255, 255, 255, .07); border-color: var(--wk-line); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
-html.wk .modes button[aria-selected=true] { background: var(--wk-acc-grad); color: var(--wk-acc-ink); }
-html.wk .ib { background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04)); border-color: var(--wk-line-2); box-shadow: 0 8px 18px -10px rgba(0, 0, 0, .6); }
-html.wk .roll { background: var(--wk-acc-grad); color: var(--wk-acc-ink); border-color: transparent; font-weight: 700; border-radius: 25px; box-shadow: 0 12px 26px -14px rgba(150, 170, 255, .85); }
-html.wk .cnt { background: rgba(255, 255, 255, .07); border-color: var(--wk-line); }
-html.wk .sep { background: repeating-linear-gradient(to bottom, rgba(234, 241, 255, .55) 0 calc(var(--fs) * .085), transparent 0 calc(var(--fs) * .15)); }
+
+/* 頂部：分段＝淡灰藍槽上的白色小膠囊；聲音＝38px 白玻璃圓鈕 */
+html.wk .modes { padding: 3px; border: 0; background: var(--wk-glass); box-shadow: var(--wk-edge), 0 4px 14px -8px rgba(60, 84, 110, .35); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
+html.wk .modes button { min-height: 32px; color: var(--wk-ink-2); transition-duration: .2s; }
+html.wk .modes button[aria-selected=true] { color: var(--wk-ink); font-weight: 600; background: var(--wk-surface-solid); box-shadow: 0 1px 3px rgba(40, 54, 72, .14); }
+html.wk .ib { width: 38px; height: 38px; border: 0; color: var(--wk-ink-2); background: var(--wk-glass); box-shadow: var(--wk-edge), 0 4px 14px -8px rgba(60, 84, 110, .35); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
+html.wk .ib svg { width: 18px; height: 18px; }
+html.wk .ib[aria-pressed=false] { color: var(--wk-ink-3); }
+
+/* 滾輪數字：墨色，不用螢光；中間的虛線用細線色 */
+html.wk .dg { color: var(--wk-ink); }
+html.wk .sep { background: repeating-linear-gradient(to bottom, var(--wk-line-2) 0 calc(var(--fs) * .085), transparent 0 calc(var(--fs) * .15)); }
+html.wk .sum { color: var(--wk-ink-2); }
+html.wk .sum b { color: var(--wk-ink); }
+
+/* 擲骰鈕：墨色實心、白字、圓角 16、高 50，不發光 */
+html.wk .roll { min-height: 50px; border: 0; border-radius: 16px; color: var(--wk-btn-ink); background: var(--wk-btn); font-weight: 600; box-shadow: none; }
+html.wk .roll:hover { border-color: transparent; }
+
+/* 顆數計數器、骰子顏色、紀錄 */
+html.wk .cnt { border: 0; background: var(--wk-surface); box-shadow: var(--wk-edge), inset 0 0 0 1px var(--wk-line); }
+html.wk .cnt button { color: var(--wk-ink-2); }
+html.wk .cnt output { color: var(--wk-ink); }
+html.wk .cnt span { color: var(--wk-ink-3); }
+html.wk .sw [aria-checked=true] i { box-shadow: 0 0 0 2px var(--wk-bg1), 0 0 0 3.5px var(--wk-acc), inset 0 0 0 1px rgba(255, 255, 255, .22); }
+html.wk .hist li { border: 0; border-radius: var(--wk-r-xs); color: var(--wk-ink-3); background: var(--wk-surface); box-shadow: var(--wk-edge), inset 0 0 0 1px var(--wk-line); }
+html.wk .hist li b { color: var(--wk-ink); }
+html.wk .hist li:first-child { box-shadow: var(--wk-edge), inset 0 0 0 1px var(--wk-line-2); }
+
+/* 進入大富翁（html 有 data-world）後，底色、頂部切換與圓鈕交回各世界自己的配色 */
+html.wk[data-world] body { background: var(--wbg); }
+html.wk[data-world] .top :is(.modes, .ib) { box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.wk[data-world] .top .ib { color: var(--wink); }
+html.wk[data-world] .top .modes button { color: var(--wsub); }
+html.wk[data-world] .top .modes button[aria-selected=true] { color: var(--wbg); background: var(--wink); }

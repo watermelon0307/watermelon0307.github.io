@@ -80,7 +80,7 @@ async function boot() {
   def = mod.default; rs = Store.roomState(roomId); if (S.room !== roomId) { S.room = roomId; Store.save(true); }
   sp.dataset.room = roomId;
   theme(def.palette);
-  $('#spen').textContent = def.en; $('#spzh').textContent = def.zh; document.title = def.zh;
+  $('#spen').textContent = ''; $('#spzh').textContent = def.zh; document.title = def.zh;
 
   stage = W3D.stage($('#spstage'), {
     fov: def.camera.fov, near: 0.2, far: 200, bg: def.palette.bg, env: def.env, exposure: def.exposure || 1, shadows: true,
@@ -221,9 +221,9 @@ async function useLevel(L, first) {
 }
 function levelMode(m) {
   sp.dataset.house = m === 'house' ? '1' : '0'; const b = $('#spfloors'); b && b.setAttribute('aria-pressed', m === 'house' ? 'true' : 'false');
-  if (m === 'house') { $('#spen').textContent = def.en + ' · SECTION'; $('#spzh').textContent = '整棟剖面'; } else title();
+  if (m === 'house') { $('#spen').textContent = def.zh; $('#spzh').textContent = '整棟剖面'; } else title();
 }
-function title() { const lv0 = levels ? levels.cur : 'main', nm = LAYOUT[lv0] || LAYOUT.main; $('#spen').textContent = def.en + (lv0 === 'main' ? '' : ' · ' + nm.en); $('#spzh').textContent = lv0 === 'main' ? def.zh : nm.zh; sp.dataset.level = lv0; }
+function title() { const lv0 = levels ? levels.cur : 'main', nm = LAYOUT[lv0] || LAYOUT.main; $('#spen').textContent = lv0 === 'main' ? '' : def.zh; $('#spzh').textContent = lv0 === 'main' ? def.zh : nm.zh; sp.dataset.level = lv0; }
 
 /* ───────────────────────── 每幀 ───────────────────────── */
 let lastRead = '', frameN = 0;
@@ -578,7 +578,7 @@ function roomsSheet() {
   const fl = levels ? `<p class="lbl">這棟房子</p><div class="floorsel">${['attic', 'main', 'garden', 'cellar'].map((id, i) => `<button data-lv="${id}" class="${id === lv0 ? 'cur' : ''}" style="--i:${i}">${floorIcon(id)}<b>${LAYOUT[id].zh}</b><small>${id === 'main' ? def.zh : nm[id] || ''}</small></button>`).join('')}</div>
     <button class="btn ghost" data-lv="house">看整棟剖面</button><p class="lbl">切換房間</p>` : '';
   const s = sheet(`<h2>${levels ? '樓層與房間' : '切換房間'}</h2><p class="sub">${levels ? '點一層樓飛過去；房間每間各自存檔，天氣與時間共用。' : '五個開場對應五個房間。擺設每間各自存檔，天氣與時間五間共用。'}</p>${fl}
-    <div class="rooms">${ids.map((id, i) => { const r = ROOMS[id]; return `<button class="room ${id === cur ? 'cur' : ''}" data-r="${id}" ${r.ready ? '' : 'disabled'} style="--i:${i};background:linear-gradient(150deg, ${r.g[0]}, ${r.g[1]})"><em>${id === cur ? '目前' : r.ready ? '前往' : '即將開放'}</em><b>${r.zh}</b><small>${r.en}</small><span>${r.note}</span></button>`; }).join('')}</div>`);
+    <div class="rooms">${ids.map((id, i) => { const r = ROOMS[id]; return `<button class="room ${id === cur ? 'cur' : ''}" data-r="${id}" ${r.ready ? '' : 'disabled'} style="--i:${i};background:linear-gradient(150deg, ${r.g[0]}, ${r.g[1]})"><em>${id === cur ? '目前' : r.ready ? '前往' : '即將開放'}</em><b>${r.zh}</b><span>${r.note}</span></button>`; }).join('')}</div>`);
   s.el.addEventListener('click', (e) => {
     const lb = e.target.closest('[data-lv]'); if (lb && levels) { closeSheet(); audio && audio.sfx('whoosh'); const id = lb.dataset.lv; setTimeout(() => { id === 'house' ? levels.house() : levels.go(id); }, 260); return; }
     const b = e.target.closest('[data-r]'); if (!b || b.disabled) return; if (b.dataset.r === cur) { closeSheet(); return; } switchRoom(b.dataset.r); });

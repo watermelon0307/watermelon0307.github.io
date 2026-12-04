@@ -57,18 +57,17 @@
   // =====================================================================
   function fragments() {
     var d = data(), p = D.ymParts(app.ym), E = entries(d), h = '';
-    h += '<div class="hf"><header class="hf-top"><button class="lg-back" data-a="exit" aria-label="返回主畫面">' + IC.back + '</button>' + app.monthBar('hf-mo') + '<button class="hf-set" data-a="settings" aria-label="設定：主題、幣別、匯出匯入">設定<i>SETTINGS</i></button></header>';
+    h += '<div class="hf"><header class="hf-top"><button class="lg-back" data-a="exit" aria-label="返回主畫面">' + IC.back + '</button>' + app.monthBar('hf-mo') + '<button class="hf-set" data-a="settings" aria-label="設定：主題、幣別、匯出匯入">設定</button></header>';
     h += '<div class="pg-body hf-body"><div class="hf-sheet">';
-    h += '<div class="hf-title" data-sc="-46,-8,-2"><span class="t1" data-in>Money</span><span class="t2" data-in>Journal</span><span class="t3" data-in>The Art of Everyday Life.</span></div>';
-    h += '<span class="hf-zh" data-sc="30,-30,4" data-in aria-hidden="true">歲序簿</span>';
+        h += '<span class="hf-zh" data-sc="30,-30,4" data-in aria-hidden="true">歲序簿</span>';
     h += '<svg class="hf-marks" viewBox="0 0 390 520" aria-hidden="true">' + A.reg(24, 150, 5) + A.reg(366, 470, 5) + '<path class="ln3" d="M24 162V236M12 500H80"/>' + A.ruler(24, 172, 60, 12, true, 4) + '</svg>';
     h += '<button class="hf-totem" data-totem data-a="go:budget" data-lp="loupe:totem" data-sc="60,20,8" aria-label="資產圖騰：點一下看預算軌道，長按看標註">' + A.totem(d.totem) + '</button>';
-    h += '<div class="hf-asset" data-sc="-50,24,0"><span class="hf-lab" data-in>「 淨資產 」<i>NET WORTH</i></span><b class="hf-net" id="hfNet" data-in>' + money(d.net) + '</b><div class="hf-io" data-in><span>收入<b>' + (d.m.income ? '+' : '') + D.num(d.m.income) + '</b></span><span>支出<b>' + (d.m.expense ? '−' : '') + D.num(d.m.expense) + '</b></span><span>結餘<b>' + D.fmt(d.m.net, { sign: true, bare: true }) + '</b></span></div></div>';
-    h += '<nav class="hf-index" aria-label="作品索引">' + E.map(function (e, i) { return '<button class="hf-e e' + (i + 1) + '" data-a="go:' + e.id + '" data-sc="' + (i % 2 ? 40 : -40) + ',' + (10 + i * 6) + ',' + (i % 2 ? 3 : -3) + '" data-in style="--k:' + i + '"><i>' + e.no + '</i><span class="e-en">' + e.en + '</span><b>' + e.zh + '</b><em>' + esc(e.v) + '</em></button>'; }).join('') + '</nav>';
+    h += '<div class="hf-asset" data-sc="-50,24,0"><span class="hf-lab" data-in>淨資產</span><b class="hf-net" id="hfNet" data-in>' + money(d.net) + '</b><div class="hf-io" data-in><span>收入<b>' + (d.m.income ? '+' : '') + D.num(d.m.income) + '</b></span><span>支出<b>' + (d.m.expense ? '−' : '') + D.num(d.m.expense) + '</b></span><span>結餘<b>' + D.fmt(d.m.net, { sign: true, bare: true }) + '</b></span></div></div>';
+    h += '<nav class="hf-index" aria-label="作品索引">' + E.map(function (e, i) { return '<button class="hf-e e' + (i + 1) + '" data-a="go:' + e.id + '" data-sc="' + (i % 2 ? 40 : -40) + ',' + (10 + i * 6) + ',' + (i % 2 ? 3 : -3) + '" data-in style="--k:' + i + '"><i>' + e.no + '</i><b>' + e.zh + '</b><em>' + esc(e.v) + '</em></button>'; }).join('') + '</nav>';
     if (!d.has) h += '<div class="hf-last hf-emp" data-in><p>還沒有紀錄。按「記一筆」開始，或</p><button class="btn-text" data-a="demo-load">先載入示範資料</button></div>';
-    else h += '<div class="hf-last" data-sc="0,40,0" data-in><span class="hf-ll">最近一張 <i>LATEST TICKET</i></span>' + (d.last ? lastRow(d.last) : '') + app.demoTag() + '</div>';
+    else h += '<div class="hf-last" data-sc="0,40,0" data-in><span class="hf-ll">最近一張</span>' + (d.last ? lastRow(d.last) : '') + app.demoTag() + '</div>';
     h += '</div></div>';
-    h += '<nav class="hf-nav" aria-label="主要功能"><button data-a="go:tickets">票根<i>ARCHIVE</i></button><button data-a="go:calendar">刻度<i>CALENDAR</i></button><button class="hf-add" data-a="add" aria-label="記一筆"><span>' + IC.plus + '</span>記一筆<i>NEW ENTRY</i></button><button data-a="go:flow">流動<i>CASH FLOW</i></button><button data-a="go:vault">資產<i>VAULT</i></button></nav></div>';
+    h += '<nav class="hf-nav" aria-label="主要功能"><button data-a="go:tickets">票根</button><button data-a="go:calendar">刻度</button><button class="hf-add" data-a="add" aria-label="記一筆"><span>' + IC.plus + '</span>記一筆</button><button data-a="go:flow">流動</button><button data-a="go:vault">資產</button></nav></div>';
     return h;
   }
   function lastRow(t) {

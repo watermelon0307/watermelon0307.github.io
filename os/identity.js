@@ -13,7 +13,7 @@
   var WOS = window.WOS || null;
   function $(id) { return document.getElementById(id); }
   var root = $('idn'), view = $('idnview'), foot = $('idnfoot'), sheetWrap = $('idnsheet'), toastEl = $('idntoast');
-  var kickEl = $('idnkick'), ttlEl = $('idnttl'), rightEl = $('idnright');
+  var ttlEl = $('idnttl'), rightEl = $('idnright');
   var REDUCED = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   var DKEY = 'yw.idn.draft';
   var HRE = /^[a-z0-9_]{3,20}$/;
@@ -69,7 +69,8 @@
     eyeoff: 'M4 4l16 16M10 6c.6-.1 1.3-.2 2-.2 6 0 9.5 6.2 9.5 6.2a17 17 0 0 1-2.7 3.4M6.5 7.6A16 16 0 0 0 2.5 12s3.5 6.5 9.5 6.5c1.7 0 3.2-.5 4.4-1.2',
     globe: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM3.5 12h17M12 3.5c2.3 2.3 3.5 5.2 3.5 8.5s-1.2 6.2-3.5 8.5c-2.3-2.3-3.5-5.2-3.5-8.5S9.7 5.8 12 3.5z',
     bell: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5h4', film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9.5h4M16 9.5h4M4 14.5h4M16 14.5h4',
-    hand: 'M12 3.5v8M12 11.5l-4.5 4.5M12 11.5l4.5 4.5M5 20.5h14', disk: 'M5 4.5h11l3 3v12H5zM8 4.5v5h7v-5M8 20v-5h8v5'
+    hand: 'M12 3.5v8M12 11.5l-4.5 4.5M12 11.5l4.5 4.5M5 20.5h14', disk: 'M5 4.5h11l3 3v12H5zM8 4.5v5h7v-5M8 20v-5h8v5',
+    camera: 'M4 8h3.5l1.5-2.5h6L16.5 8H20v11H4zM12 16.5a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z', arrow: 'M5 12h14M13 6l6 6-6 6', sort: 'M8 5v14M8 5 4.5 8.5M8 5l3.5 3.5M16 19V5M16 19l-3.5-3.5M16 19l3.5-3.5'
   };
 
   // ---------------------------------------------------------------- 錯誤代碼
@@ -151,8 +152,8 @@
   }
   function paintSync() { var el = $('idnsync'); if (el) el.outerHTML = syncHTML(); }
   function syncHTML() {
-    if (SY.st === 'err') return '<div id="idnsync" class="idn-banner bad">' + svg(IC.cloud) + '<span>無法同步最新資料：' + esc(errMsg(SY.err)) + '</span><button type="button" data-a="retry">重試</button></div>';
-    if (SY.st === 'loading') return '<div id="idnsync" class="idn-banner"><i class="idn-spin" aria-hidden="true"></i><span>正在同步…</span></div>';
+    if (SY.st === 'err') return '<div id="idnsync" class="idn-sync bad" role="alert"><span>無法同步最新資料：' + esc(errMsg(SY.err)) + '</span><button type="button" class="idn-link" data-a="retry">重試</button></div>';
+    if (SY.st === 'loading') return '<div id="idnsync" class="idn-sync" role="status"><span><i class="idn-spin" aria-hidden="true"></i>正在同步…</span></div>';
     return '<div id="idnsync" hidden></div>';
   }
   var rT = 0;
@@ -167,9 +168,9 @@
 
   // ---------------------------------------------------------------- 路由
   var META = {
-    'switch': ['SWITCH IDENTITY', '切換身分'], create: ['IDENTITY BUILDER', '建立新身分'], manage: ['MANAGE', '管理所有身分'],
-    id: ['IDENTITY', '身分詳情'], del: ['DELETE', '刪除身分'], deleted: ['RECENTLY DELETED', '最近刪除'],
-    prefs: ['PREFERENCES', '切換偏好'], audit: ['ACTIVITY', '操作紀錄']
+    'switch': '切換身分', create: '建立新身分', manage: '管理所有身分',
+    id: '身分詳情', del: '刪除身分', deleted: '最近刪除',
+    prefs: '切換偏好', audit: '操作紀錄'
   };
   var R = { name: 'switch', arg: '' }, STACK = [];
   function parse(h) {
@@ -200,18 +201,22 @@
   });
 
   // ---------------------------------------------------------------- 畫面
+  var BAR = false;   // 這個畫面沒有宋體大標（身分詳情、未登入、讀取失敗）：頂欄的小標題一直顯示
   function render(anim) {
     var m = META[R.name] || META['switch'];
-    kickEl.textContent = m[0]; ttlEl.textContent = m[1];
+    ttlEl.textContent = m;
     rightEl.innerHTML = '';
     setFoot('');
+    BAR = false;
     var html;
     SHOWN = '';
     if (!online()) html = offlineHTML();
-    else if (!stv()) html = SY.st === 'err' ? errorHTML(SY.err) : skeletonHTML();
+    else if (!stv()) html = SY.st === 'err' ? errorHTML(SY.err) : skeletonHTML(m);
     else { html = syncHTML() + (SCREENS[R.name] || SCREENS['switch'])(); SHOWN = hashOf(R); }
+    root.classList.toggle('bar-ttl', BAR);
     view.innerHTML = '<div class="idn-col' + (anim && !REDUCED ? ' anim' : '') + '">' + html + '</div>';
     var p = POST; POST = []; p.forEach(function (f) { try { f(); } catch (e) { console.warn(e); } });
+    onScroll();
   }
   var POST = [], SHOWN = '';
   function after(f) { POST.push(f); }
@@ -219,83 +224,143 @@
     foot.innerHTML = html ? '<div class="idn-foot-in">' + html + '</div>' : '';
     foot.hidden = !html; root.classList.toggle('has-foot', !!html);
   }
+  // 內容捲上來之後，頂欄變成磨砂白、小標題淡入
+  function onScroll() { root.classList.toggle('scrolled', view.scrollTop > 24); }
+  view.addEventListener('scroll', onScroll, { passive: true });
+
+  // 頁首：宋體大標＋一句說明；區塊小標：一行灰字（可帶數字與右側的文字鈕）
+  function head(t, lede) { return '<header class="idn-head"><h1>' + t + '</h1>' + (lede ? '<p>' + lede + '</p>' : '') + '</header>'; }
+  function sec(t, n, extra) { return '<div class="idn-sec"><b>' + t + '</b>' + (n != null && n !== '' ? '<span>' + n + '</span>' : '') + (extra || '') + '</div>'; }
 
   function offlineHTML() {
-    return '<section class="idn-glass idn-empty">' +
-      '<div class="idn-empty-ic">' + svg(IC.cloud) + '</div>' +
+    BAR = true;
+    return '<section class="idn-state">' +
+      '<i class="idn-state-ic" aria-hidden="true">' + svg(IC.cloud) + '</i>' +
       '<h2>登入雲端帳號後才能使用身分與小號</h2>' +
-      '<p>身分清單、小號與 PIN 都存在你的雲端帳號裡，要由伺服器確認是你本人，才能建立和切換。這台裝置現在沒有登入雲端帳號（或登入已經過期），所以這裡不會顯示任何身分。</p>' +
-      '<p class="sm">登入後會自動建立你的主身分；之後可以再建立小號，每個身分各自有自己的聊天、記憶和桌面，會員與虹幣則和帳號共用。</p>' +
-      '<button type="button" class="idn-btn ghost" data-a="recheck">' + svg(IC.refresh) + '我已經登入了，重新檢查</button>' +
+      '<p>身分清單、小號與 PIN 都存在你的雲端帳號裡，要由伺服器確認是你本人。這台裝置現在沒有登入（或登入已經過期），所以這裡不會顯示任何身分。</p>' +
+      '<p class="sm">登入後會自動建立你的主身分，之後可以再建立小號。</p>' +
+      '<button type="button" class="idn-btn ghost" data-a="recheck">我已經登入了，重新檢查</button>' +
       '</section>';
   }
-  function skeletonHTML() {
-    return '<div class="idn-glass idn-skhero" aria-hidden="true"><i class="idn-sk av"></i><div><i class="idn-sk l1"></i><i class="idn-sk l2"></i></div></div>' +
-      '<div class="idn-glass idn-list" aria-hidden="true">' + [1, 2, 3].map(function () { return '<div class="idn-skrow"><i class="idn-sk av s"></i><div><i class="idn-sk l1"></i><i class="idn-sk l2"></i></div></div>'; }).join('') + '</div>' +
-      '<p class="idn-fine" role="status">正在讀取你的身分…</p>';
+  function skeletonHTML(t) {
+    return head(t) + '<div class="idn-card idn-skcard" aria-hidden="true"><i class="idn-sk av"></i><i class="idn-sk l1"></i><i class="idn-sk l2"></i><i class="idn-sk l3"></i></div>' +
+      '<div class="idn-stack idn-skstack" aria-hidden="true">' + [1, 2, 3].map(function () { return '<div class="idn-card slim idn-skrow"><i class="idn-sk av s"></i><div><i class="idn-sk l1"></i><i class="idn-sk l2"></i></div></div>'; }).join('') + '</div>' +
+      '<p class="idn-fine center" role="status">正在讀取你的身分…</p>';
   }
-  function errorHTML(e) {
-    return '<section class="idn-glass idn-empty">' +
-      '<div class="idn-empty-ic bad">' + svg(IC.cloud) + '</div><h2>讀不到你的身分清單</h2><p>' + esc(errMsg(e)) + '</p>' +
-      '<button type="button" class="idn-btn" data-a="retry">' + svg(IC.refresh) + '重試</button></section>';
+  function errorHTML(e, title) {
+    BAR = true;
+    return '<section class="idn-state"><h2>' + (title || '讀不到你的身分清單') + '</h2><p>' + esc(errMsg(e)) + '</p>' +
+      '<button type="button" class="idn-btn" data-a="retry">重試</button></section>';
   }
-  function emptyHTML(icon, title, text) {
-    return '<div class="idn-glass idn-empty slim"><div class="idn-empty-ic">' + svg(icon) + '</div><h3>' + esc(title) + '</h3>' + (text ? '<p>' + esc(text) + '</p>' : '') + '</div>';
+  // 空狀態：一句宋體標題＋一句說明＋（有的話）一個動作
+  function emptyHTML(title, text, action) {
+    return '<div class="idn-state slim"><h3>' + esc(title) + '</h3>' + (text ? '<p>' + esc(text) + '</p>' : '') + (action || '') + '</div>';
   }
 
-  // 頭像：網址只接受圖片 data URL 或 https（避免把奇怪的字串塞進樣式）
+  // 圖片網址只接受圖片 data URL 或 https（避免把奇怪的字串塞進樣式）
   function safeImg(u) {
     u = String(u || '');
     return /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(u) || /^https:\/\/[^\s"'()<>\\]+$/.test(u) ? u : '';
   }
-  function av(d, size, opt) {
-    opt = opt || {};
-    var u = safeImg(d && d.avatar), n = (d && d.nickname) || '?';
-    var st = '--s:' + size + 'px' + (u ? ';background-image:url(' + u + ')' : '');
-    var inner = '<span class="idn-av" style="' + esc(st) + '">' + (u ? '' : esc(chars(n)[0] || '?')) + '</span>';
-    return opt.ring ? '<span class="idn-ring' + (opt.live ? ' live' : '') + '" style="--s:' + size + 'px">' + inner + '</span>' : inner;
+  // 色調：由 identity_id 決定（FNV-1a → 8 個低飽和色相之一）。沒有封面時卡片上緣的淡水彩暈、沒有頭像時頭像的底色都用它；
+  // 飽和度與明度在 identity.css（--ws／--wl*，「夜」另有一組）。外殼的快速切換底板照這個函式算，就會是同一張卡。
+  var HUES = [208, 222, 244, 266, 192, 164, 34, 348];
+  function tone(id) {
+    var s = String(id || ''), h = 2166136261, i;
+    for (i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    h >>>= 0;
+    var hue = s ? HUES[h % HUES.length] : 208, d = 14 + (h >>> 8) % 14;
+    return '--h:' + hue + ';--h2:' + (hue + d) % 360 + ';--h3:' + (hue + 360 - d) % 360 + ';--x1:' + (8 + (h >>> 12) % 30) + '%;--x2:' + (68 + (h >>> 17) % 28) + '%';
+  }
+  function av(d, size) {
+    var u = safeImg(d && d.avatar), n = String((d && d.nickname) || '').trim();
+    var st = '--s:' + size + 'px;' + tone(d && d.identity_id) + (u ? ';background-image:url(' + u + ')' : '');
+    return '<span class="idn-av" style="' + esc(st) + '" aria-hidden="true">' + (u ? '' : esc(chars(n)[0] || '·')) + '</span>';
   }
   function coverStyle(m) { var u = safeImg(m && m.cover); return u ? ' style="' + esc('background-image:url(' + u + ')') + '"' : ''; }
-  function chip(t, cls) { return '<i class="idn-chip' + (cls ? ' ' + cls : '') + '">' + t + '</i>'; }
-  function chipsFor(d, opt) {
+  // 類型：卡片上唯一的襯線小型大寫（MAIN · 主身分、OC · 原創…）
+  var KICK = { main: ['Main', '主身分'], daily: ['Daily', '日常'], oc: ['OC', '原創'], dream: ['Dream', '夢設'], creator: ['Creator', '創作'], anon: ['Anon', '匿名'], story: ['Story', '劇情'], standalone: ['Solo', '獨立'] };
+  function kicker(t) { var k = KICK[t]; return k ? '<span class="idn-kicker">' + k[0] + '<i>·</i>' + k[1] + '</span>' : ''; }
+  var LOCK_MARK = '<span role="img" aria-label="用 PIN 上鎖" title="用 PIN 上鎖">' + svg(IC.lock) + '</span>';
+  // 狀態：一行小字。使用中＝主色小圓點；停用、封存＝文字；上鎖＝細線圖示
+  function marksHTML(d, opt) {
     opt = opt || {};
-    var h = '';
-    if (opt.active && isActive(d)) h += chip('使用中', 'acc');
-    if (d.is_primary) h += chip(svg(IC.crown) + '主身分', 'gold');
-    else if (!opt.noType) h += chip(esc(typeName(d.identity_type)));
-    var s = stv();
-    if (opt.full && s && s.default_identity === d.identity_id) h += chip(svg(IC.star) + '預設登入');
-    if (d.status === 'suspended') h += chip('已停用', 'warn');
-    if (d.status === 'archived') h += chip('已封存', 'warn');
-    if (locked(d)) h += chip(svg(IC.lock) + 'PIN', 'dim');
-    if (d.pinned && opt.full) h += chip(svg(IC.pin) + '釘選', 'dim');
+    var s = stv(), h = '';
+    if (isActive(d)) h += '<span class="on"><i></i>使用中</span>';
+    if (opt.full && s && s.default_identity === d.identity_id) h += '<span>預設登入</span>';
+    if (d.status === 'suspended') h += '<span class="warn">已停用</span>';
+    if (d.status === 'archived') h += '<span class="warn">已封存</span>';
+    if (d.status === 'deleted') h += '<span class="warn">已刪除</span>';
+    if (opt.full && d.pinned) h += '<span>' + svg(IC.pin) + '已釘選</span>';
+    if (locked(d)) h += opt.full ? '<span>' + svg(IC.lock) + 'PIN 上鎖</span>' : LOCK_MARK;
     return h;
   }
-  function heroCard(d, opt) {
-    opt = opt || {};
-    var live = isActive(d);
-    return '<section class="idn-glass idn-hero">' +
-      '<div class="idn-cover"' + coverStyle(d) + '></div>' +
-      '<div class="idn-hero-in">' + av(d, opt.size || 80, { ring: true, live: live }) +
-        '<div class="idn-hero-tx"><b>' + esc(d.nickname || '未命名') + '</b><span>@' + esc(d.handle || '') + '</span>' +
-        '<div class="idn-chips">' + chipsFor(d, { active: true, full: !!opt.full }) + '</div></div></div>' +
-      (d.bio && opt.bio !== false ? '<p class="idn-bio">' + esc(d.bio) + '</p>' : '') +
-      '</section>';
+  function tagsLine(d) {
+    var t = (d.profile && Array.isArray(d.profile.tags) ? d.profile.tags : []).slice(0, 5);
+    return t.length ? '<p class="idn-tags">' + t.map(function (x) { return '#' + esc(x); }).join('　') + '</p>' : '';
   }
+  // 身分卡（大）：上緣是封面或同色調的淡水彩暈，圓頭像壓在交界；類型小標、宋體名字、@ID、簡介、最後一行狀態
+  // opt.edit：頭像與封面可以點了換圖（建立器的「基本資料」、身分詳情）；opt.preview：建立器／詳情的即時預覽
+  function cardHTML(d, opt) {
+    opt = opt || {};
+    var cv = safeImg(d.cover), mk = opt.marks != null ? opt.marks : marksHTML(d, { full: !!opt.full });
+    var who = opt.edit
+      ? '<label class="idn-avpick">' + av(d, 72) + '<input type="file" accept="image/*" data-file="avatar" aria-label="上傳頭像"><i class="idn-cam" aria-hidden="true">' + svg(IC.camera) + '</i></label>'
+      : av(d, 72);
+    return '<section class="idn-card big" style="' + esc(tone(d.identity_id)) + '"' + (opt.preview ? ' data-preview="' + opt.preview + '"' : '') + '>' +
+      '<div class="idn-plate' + (cv ? ' img' : '') + '"' + coverStyle(d) + '></div>' +
+      (opt.edit ? '<label class="idn-coverpick">' + svg(IC.image) + (cv ? '更換封面' : '加上封面') + '<input type="file" accept="image/*" data-file="cover" aria-label="上傳封面"></label>' : '') +
+      '<div class="idn-card-in"><div class="idn-card-top">' + who + kicker(d.identity_type) + '</div>' +
+      '<h2 class="idn-name' + (d.nickname ? '' : ' ph') + (wide(d.nickname) > 12 ? ' long' : '') + '">' + esc(d.nickname || '未命名') + '</h2>' +
+      '<p class="idn-at">@' + esc(d.handle || 'your_id') + '</p>' +
+      (d.bio && opt.bio !== false ? '<p class="idn-bio">' + esc(d.bio) + '</p>' : '') +
+      (opt.tags ? tagsLine(d) : '') +
+      (mk ? '<div class="idn-marks">' + mk + '</div>' : '') +
+      '</div></section>';
+  }
+  // 名字的視覺寬度（全形算 1、半形約 .56），用來決定長名字要不要換排法
+  function wide(s) { return chars(s).reduce(function (n, c) { return n + (c.charCodeAt(0) > 0x2e7f ? 1 : .56); }, 0); }
+  // 窄卡與面板共用的兩行字：名字｜類型小標，@ID｜狀態。名字長的時候名字獨佔第一行，類型退到第二行，誰也不擠誰
+  function slimTx(d, mk) {
+    var long = wide(d.nickname) > 8, k = kicker(d.identity_type);
+    return '<span class="idn-slim-tx"><span class="idn-slim-l"><b class="idn-name' + (d.nickname ? '' : ' ph') + '">' + esc(d.nickname || '未命名') + '</b>' + (long ? '' : k) + '</span>' +
+      '<span class="idn-slim-l two"><small>@' + esc(d.handle || 'your_id') + '</small>' + (long ? k : '') + (mk ? '<span class="idn-marks">' + mk + '</span>' : '') + '</span></span>';
+  }
+  // 身分卡（窄）。opt.peek：切換畫面用，點了展開，露出簡介與「切換到這個身分」
+  function slimHTML(d, opt) {
+    opt = opt || {};
+    var id = esc(d.identity_id || ''), mk = opt.marks != null ? opt.marks : marksHTML(d);
+    var hd = av(d, 44) + slimTx(d, mk);
+    if (!opt.peek) return '<div class="idn-card slim tint" style="' + esc(tone(d.identity_id)) + '"' + (opt.preview ? ' data-preview="' + opt.preview + '"' : '') + '><div class="idn-plate"></div><div class="idn-slim-hd">' + hd + '</div></div>';
+    var open = S.peek === d.identity_id, cv = safeImg(d.cover);
+    return '<div class="idn-card slim' + (open ? ' open' : '') + '" data-card="' + id + '" data-no-press style="' + esc(tone(d.identity_id)) + '">' +
+      '<div class="idn-plate' + (cv ? ' img' : '') + '"' + coverStyle(d) + '></div>' +
+      '<button type="button" class="idn-slim-hd" data-a="peek" data-id="' + id + '" aria-expanded="' + open + '">' + hd + '</button>' +
+      '<div class="idn-slim-more"><div class="idn-slim-in">' + (d.bio ? '<p class="idn-bio">' + esc(d.bio) + '</p>' : '') +
+      '<div class="idn-slim-act"><button type="button" class="idn-btn" data-a="switch" data-id="' + id + '">切換到這個身分</button>' +
+      '<button type="button" class="idn-btn text" data-a="open" data-id="' + id + '">查看資料</button></div></div></div></div>';
+  }
+  // 編排清單的一列（管理）：頭像、宋體名字、@ID · 類型 · 狀態；整列點了進身分詳情
   function rowHTML(d, opt) {
     opt = opt || {};
-    var main = '<span class="idn-row-av">' + av(d, 46, { ring: isActive(d) }) + '</span>' +
-      '<span class="idn-row-tx"><b>' + esc(d.nickname || '未命名') + '</b><small>@' + esc(d.handle || '') + (opt.sub ? ' · ' + opt.sub : '') + '</small>' +
-      '<span class="idn-chips sm">' + chipsFor(d, { active: true, noType: !!opt.noType }) + '</span></span>';
-    if (opt.tail) return '<div class="idn-row"><button type="button" class="idn-row-main" data-a="' + (opt.a || 'open') + '" data-id="' + esc(d.identity_id) + '">' + main + '</button><span class="idn-row-tail">' + opt.tail + '</span></div>';
-    return '<button type="button" class="idn-row idn-row-main" data-a="' + (opt.a || 'open') + '" data-id="' + esc(d.identity_id) + '">' + main + '<span class="idn-row-go">' + svg(IC.chev) + '</span></button>';
+    var meta = ['@' + esc(d.handle || '')];
+    if (opt.sub && !opt.compact) meta.push(opt.sub);
+    if (isActive(d)) meta.push('<span class="on">使用中</span>');
+    if (d.status === 'suspended') meta.push('<span class="warn">已停用</span>');
+    if (d.pinned && !opt.compact) meta.push('已釘選');
+    return '<div class="idn-row" data-no-press><button type="button" class="idn-row-main" data-a="' + (opt.a || 'open') + '" data-id="' + esc(d.identity_id) + '">' + av(d, 44) +
+      '<span class="idn-row-tx"><b class="idn-name">' + esc(d.nickname || '未命名') + (locked(d) ? LOCK_MARK : '') + '</b><small>' + meta.join(' · ') + '</small></span>' +
+      (opt.tail ? '' : '<span class="idn-row-go">' + svg(IC.chev) + '</span>') + '</button>' +
+      (opt.tail ? '<span class="idn-row-tail">' + opt.tail + '</span>' : '') + '</div>';
   }
-  function kick(t, n) { return '<div class="idn-kick">' + t + (n != null ? '<span>' + n + '</span>' : '') + '</div>'; }
-  function navRow(a, icon, title, sub, extra) {
-    return '<button type="button" class="idn-row idn-nav" ' + a + '><span class="idn-nav-ic">' + svg(icon) + '</span><span class="idn-row-tx"><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>' + (extra || '') + '<span class="idn-row-go">' + svg(IC.chev) + '</span></button>';
+  function navRow(a, icon, title, sub, extra, cls) {
+    return '<button type="button" class="idn-nav' + (cls ? ' ' + cls : '') + '" data-no-press ' + a + '><span class="idn-nav-ic">' + svg(icon) + '</span><span class="idn-row-tx"><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>' + (extra || '') + '<span class="idn-row-go">' + svg(IC.chev) + '</span></button>';
+  }
+  function staticRow(icon, title, sub, extra) {
+    return '<div class="idn-nav static"><span class="idn-nav-ic">' + svg(icon) + '</span><span class="idn-row-tx"><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>' + (extra || '') + '</div>';
   }
   function tog(k, on, title, sub, dis) {
-    return '<button type="button" class="idn-tog" role="switch" aria-checked="' + !!on + '" data-a="tog" data-k="' + k + '"' + (dis ? ' disabled' : '') + '><span class="idn-row-tx"><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span><i class="idn-sw" aria-hidden="true"></i></button>';
+    return '<button type="button" class="idn-tog" role="switch" data-no-press aria-checked="' + !!on + '" data-a="tog" data-k="' + k + '"' + (dis ? ' disabled' : '') + '><span class="idn-row-tx"><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span><i class="idn-sw" aria-hidden="true"></i></button>';
   }
 
   var SCREENS = {};
@@ -305,15 +370,42 @@
     var a = cur();
     var L = ordered(all().filter(function (d) { return isLive(d) && (!a || d.identity_id !== a.identity_id); }));
     rightEl.innerHTML = '<button type="button" class="idn-round" data-a="go" data-to="manage" aria-label="管理所有身分">' + svg(IC.gear) + '</button>';
-    var h = a ? heroCard(a, { full: false }) : '';
-    h += kick('其他身分', L.length);
-    if (L.length) h += '<div class="idn-glass idn-list">' + L.map(function (d) { return rowHTML(d, { a: 'switch', sub: d.is_primary ? '' : esc(typeName(d.identity_type)), noType: true }); }).join('') + '</div>';
-    else h += emptyHTML(IC.users, '還沒有其他身分', '建立一個小號，讓不同的你各自擁有自己的聊天、記憶和桌面。');
-    h += '<div class="idn-actions"><button type="button" class="idn-btn" data-a="new">' + svg(IC.plus) + '建立新身分</button>' +
-      '<button type="button" class="idn-btn ghost" data-a="go" data-to="manage">' + svg(IC.list) + '管理所有身分</button></div>';
-    h += '<p class="idn-fine">已建立 ' + used() + ' / ' + maxN() + ' 個身分 · 會員與虹幣由帳號共用</p>';
+    if (S.peek && !L.some(function (d) { return d.identity_id === S.peek; })) S.peek = '';
+    var h = head('切換身分', '每個身分各自有自己的聊天、記憶和桌面。');
+    if (a) h += sec('現在使用') + cardHTML(a);
+    h += sec('其他身分', L.length || null);
+    if (L.length) {
+      h += '<div class="idn-stack">' + L.map(function (d) { return slimHTML(d, { peek: true }); }).join('') +
+        '<button type="button" class="idn-slot" data-a="new">' + svg(IC.plus) + '建立新身分</button></div>';
+    } else {
+      h += emptyHTML('還沒有其他身分', '建立一個小號，讓不同的你各自擁有自己的聊天、記憶和桌面。',
+        '<button type="button" class="idn-btn" data-a="new">' + svg(IC.plus) + '建立新身分</button>');
+    }
+    h += '<p class="idn-fine center">' + used() + '／' + maxN() + ' 個身分 · 會員與虹幣由帳號共用</p>' +
+      '<div class="idn-center"><button type="button" class="idn-link" data-a="go" data-to="manage">管理所有身分' + svg(IC.chev) + '</button></div>';
     return h;
   };
+  // 點一張窄卡：展開（同時收起別張），露出簡介與「切換到這個身分」。直接改 class，才有展開的過場
+  function peek(id) {
+    S.peek = S.peek === id ? '' : id;
+    Array.prototype.forEach.call(view.querySelectorAll('[data-card]'), function (c) {
+      var on = c.getAttribute('data-card') === S.peek;
+      c.classList.toggle('open', on);
+      var b = c.querySelector('[data-a="peek"]'); if (b) b.setAttribute('aria-expanded', on);
+      if (on) setTimeout(function () { try { if (S.peek === id && c.isConnected) c.scrollIntoView({ block: 'nearest', behavior: REDUCED ? 'auto' : 'smooth' }); } catch (e) { /* 略過 */ } }, REDUCED ? 0 : 260);
+    });
+  }
+
+  // 面板最上面的一行：要切換／要處理的是哪個身分（from＝現在的身分，畫成「從 → 到」）
+  function sheetWho(d, from) {
+    return '<div class="idn-sh-who">' + (from ? av(from, 36) + '<span class="idn-sh-arrow">' + svg(IC.arrow) + '</span>' : '') + av(d, 48) +
+      slimTx(d, '') + '</div>';
+  }
+  function shBtns(cancel, ok, k, danger) {
+    return '<div class="idn-sh-btns">' + (cancel ? '<button type="button" class="idn-btn text" data-a="shclose">' + cancel + '</button>' : '') +
+      '<button type="button" class="idn-btn' + (danger ? ' danger' : '') + '" data-a="shbtn" data-k="' + (k || 'ok') + '">' + ok + '</button></div>';
+  }
+  var SH_MSG = '<div class="idn-msg" data-sh="msg" role="alert"></div>';
 
   function trySwitch(id, opt) {
     opt = opt || {};
@@ -326,12 +418,11 @@
     if (!ask) { doSwitch(d, opt.pin || null, null); return; }
     var a = cur();
     openSheet(
-      '<div class="idn-sh-avs">' + (a && !opt.force ? av(a, 56) + '<span class="idn-sh-arrow">' + svg(IC.swap) + '</span>' : '') + av(d, 64, { ring: true, live: true }) + '</div>' +
+      sheetWho(d, a && !opt.force ? a : null) +
       '<h3>' + (opt.title || '切換到「' + esc(d.nickname) + '」？') + '</h3>' +
       '<p class="idn-sh-p">' + (opt.text || '切換後整個 App 會重新載入，換成這個身分自己的聊天、記憶與桌面。') + '</p>' +
-      (needPin ? '<label class="idn-field"><span>這個身分有上鎖，請輸入 PIN</span><input class="idn-in pin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="8" data-sh="pin" placeholder="4–8 位數字"></label>' : '') +
-      '<div class="idn-msg" data-sh="msg" role="alert"></div>' +
-      '<div class="idn-sh-btns"><button type="button" class="idn-btn ghost" data-a="shclose">取消</button><button type="button" class="idn-btn" data-a="shbtn" data-k="go">' + svg(IC.swap) + '切換</button></div>',
+      (needPin ? pinField('這個身分有上鎖，請輸入 PIN', 'data-sh="pin"') : '') +
+      SH_MSG + shBtns('取消', '切換', 'go'),
       {
         go: function (sh, btn) {
           var pin = null;
@@ -352,7 +443,7 @@
     }, function (e) {
       root.classList.remove('idn-switching');
       if (sh) {
-        if (btn) { btn.disabled = false; btn.innerHTML = svg(IC.swap) + '切換'; }
+        if (btn) { btn.disabled = false; btn.innerHTML = '切換'; }
         shMsg(sh, errMsg(e));
         var pi = sh.querySelector('[data-sh="pin"]'); if (pi) { pi.value = ''; pi.focus(); }
         return;
@@ -364,7 +455,7 @@
   }
 
   // ================================================================ 2. 身分建立器
-  var S = { draft: null, restored: false, pin: '', pin2: '', busy: {}, ed: null, audit: null, auditErr: null, created: null };
+  var S = { draft: null, restored: false, pin: '', pin2: '', busy: {}, ed: null, audit: null, auditErr: null, created: null, peek: '', sort: false };
   var STEPS = ['開始', '類型', '基本資料', '人設', '隱私', '確認'];
   function newDraft() {
     return { v: 1, acct: uid(), req: uuid(), step: 0, tpl: '', clone: '', card: null, cardErr: '', cardName: '', type: '', nickname: '', handle: '', bio: '', avatar: '', cover: '', profile: {}, mode: 'private', lock: false, copyDesk: false, copyChat: false, at: Date.now() };
@@ -577,27 +668,26 @@
     String(s || '').split(/[,，、#\s]+/).forEach(function (t) { t = cut(t.trim(), 16); if (t && !seen[t.toLowerCase()] && out.length < 12) { seen[t.toLowerCase()] = 1; out.push(t); } });
     return out;
   }
+  // 字數：平常不顯示，寫到上限的八成才出現
+  function nearMax(n, max) { return !!max && n >= Math.ceil(max * 0.8); }
   function field(path, label, val, max, kind, ph, extra) {
-    var cnt = max ? '<em data-cnt="' + path + '">' + len(val) + ' / ' + max + '</em>' : '';
+    var n = len(val), cnt = max ? '<em data-cnt="' + path + '"' + (nearMax(n, max) ? ' class="near"' : '') + '>' + n + '／' + max + '</em>' : '';
     var inp = kind === 'ta'
       ? '<textarea class="idn-in ta" data-m="' + path + '" maxlength="' + max + '" rows="3" placeholder="' + esc(ph || '') + '">' + esc(val) + '</textarea>'
       : '<input class="idn-in" data-m="' + path + '"' + (max ? ' maxlength="' + max + '"' : '') + ' value="' + esc(val) + '" placeholder="' + esc(ph || '') + '" autocomplete="off">';
     return '<label class="idn-field"><span>' + label + cnt + '</span>' + inp + (extra || '') + '</label>';
   }
+  // 卡片下面那一行：移除頭像／封面，以及圖片大小的說明（換圖是直接點卡片上的頭像與封面鈕）
   function fMedia(m) {
     var cv = safeImg(m.cover), a = safeImg(m.avatar);
-    return '<div class="idn-media">' +
-      '<label class="idn-coverpick"' + coverStyle(m) + '><input type="file" accept="image/*" data-file="cover" aria-label="上傳封面">' +
-        (cv ? '' : '<span>' + svg(IC.image) + '上傳封面</span>') + '</label>' +
-      (cv ? '<button type="button" class="idn-mini rm-cover" data-a="rmimg" data-k="cover" aria-label="移除封面">' + svg(IC.x) + '</button>' : '') +
-      '<label class="idn-avpick">' + av(m, 92, { ring: true }) + '<input type="file" accept="image/*" data-file="avatar" aria-label="上傳頭像"><i class="idn-cam">' + svg(IC.plus) + '</i></label>' +
-      (a ? '<button type="button" class="idn-mini rm-av" data-a="rmimg" data-k="avatar" aria-label="移除頭像">' + svg(IC.x) + '</button>' : '') +
-      '</div><p class="idn-fine left">頭像會裁成正方形並壓縮到 300 KB 以內；封面寬 1080，600 KB 以內。</p>';
+    return (a || cv ? '<div class="idn-cardtools">' +
+        (a ? '<button type="button" class="idn-link dim" data-a="rmimg" data-k="avatar">移除頭像</button>' : '') +
+        (cv ? '<button type="button" class="idn-link dim" data-a="rmimg" data-k="cover">移除封面</button>' : '') + '</div>' : '') +
+      '<p class="idn-fine">點卡片上的頭像或「' + (cv ? '更換封面' : '加上封面') + '」可以換圖。頭像會裁成正方形並壓縮到 300 KB 以內；封面寬 1080，600 KB 以內。</p>';
   }
   function fBasics(m, opt) {
     opt = opt || {};
-    return fMedia(m) +
-      field('nickname', '暱稱', m.nickname, 24, 'in', '1–24 個字') +
+    return field('nickname', '暱稱', m.nickname, 24, 'in', '1–24 個字') +
       '<label class="idn-field"><span>專屬 ID' + (opt.rand ? '<button type="button" class="idn-link" data-a="rand">隨機產生</button>' : '') + '</span>' +
         '<div class="idn-handle"><b>@</b><input class="idn-in" data-m="handle" maxlength="20" value="' + esc(m.handle) + '" placeholder="your_id" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="email"></div></label>' + hcHTML() +
       field('bio', '簡介', m.bio, 300, 'ta', '一句話介紹這個身分');
@@ -613,127 +703,148 @@
       } else if (f[4] === 'tags') {
         h += field(path, '標籤', Array.isArray(v) ? v.join(', ') : (v || ''), 0, 'in', f[2]);
       } else {
-        var extra = k === 'birthday' ? '<small class="idn-note">' + svg(IC.shield) + '人設生日只是角色設定，和帳號的真實年齡無關，不會改變任何年齡或安全相關的權限。</small>' : '';
-        var label = f[1] + (k === 'note' ? '<i class="idn-chip dim">' + svg(IC.lock) + '僅自己可見</i>' : '');
+        var extra = k === 'birthday' ? '<small class="idn-help">人設生日只是角色設定，和帳號的真實年齡無關，不會改變任何年齡或安全相關的權限。</small>' : '';
+        var label = f[1] + (k === 'note' ? '<i>· 僅自己可見</i>' : '');
         h += field(path, label, v || '', f[3], f[4], f[2], extra);
       }
     });
     if (p.greeting) h += field('profile.greeting', '開場白（從角色卡匯入）', p.greeting, 1000, 'ta', '');
     return '<div class="idn-grid2">' + h + '</div>';
   }
+  // 單選清單的一列：前面是斜體羅馬數字、細線圖示或頭像，後面是圓形單選
+  function optHTML(a, attr, on, lead, title, sub) {
+    return '<button type="button" role="radio" class="idn-opt" data-no-press aria-checked="' + !!on + '" data-a="' + a + '" ' + attr + '>' + lead +
+      '<span class="idn-opt-tx"><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span><i class="idn-radio" aria-hidden="true"></i></button>';
+  }
+  function optIc(d) { return '<span class="idn-opt-ic" aria-hidden="true">' + svg(d) + '</span>'; }
   function fMode(m) {
     return '<div class="idn-opts" role="radiogroup" aria-label="誰看得到這個身分">' + MODES.map(function (x) {
-      return '<button type="button" role="radio" class="idn-opt" aria-checked="' + (m.mode === x[0]) + '" data-a="mode" data-v="' + x[0] + '"><span class="idn-opt-ic">' + svg(x[3]) + '</span><span class="idn-row-tx"><b>' + x[1] + '</b><small>' + x[2] + '</small></span><i class="idn-radio" aria-hidden="true"></i></button>';
+      return optHTML('mode', 'data-v="' + x[0] + '"', m.mode === x[0], optIc(x[3]), x[1], x[2]);
     }).join('') + '</div>';
   }
   function fType(m) {
-    return '<div class="idn-types" role="radiogroup" aria-label="身分類型">' + TYPES.map(function (t) {
-      return '<button type="button" role="radio" class="idn-type" aria-checked="' + (m.type === t[0]) + '" data-a="type" data-v="' + t[0] + '"><span class="idn-type-ic">' + svg(t[3]) + '</span><b>' + t[1] + '</b><small>' + t[2] + '</small></button>';
+    return '<div class="idn-opts" role="radiogroup" aria-label="身分類型">' + TYPES.map(function (t) {
+      return optHTML('type', 'data-v="' + t[0] + '"', m.type === t[0], optIc(t[3]), t[1], t[2]);
     }).join('') + '</div>';
   }
-  function previewCard(m, small) {
-    var tags = (m.profile && Array.isArray(m.profile.tags) ? m.profile.tags : []).slice(0, 5);
-    return '<div class="idn-glass idn-prev' + (small ? ' sm' : '') + '" data-preview>' +
-      '<div class="idn-cover"' + coverStyle(m) + '></div>' +
-      '<div class="idn-hero-in">' + av(m, small ? 58 : 76, { ring: true }) +
-        '<div class="idn-hero-tx"><b>' + esc(m.nickname || '未命名') + '</b><span>@' + esc(m.handle || 'your_id') + '</span>' +
-        '<div class="idn-chips">' + (m.type ? chip(esc(typeName(m.type))) : '') + (m.mode ? chip(esc(MODE_NAME[m.mode] || '')) : '') + (m.lock ? chip(svg(IC.lock) + 'PIN', 'dim') : '') + '</div></div></div>' +
-      (!small && m.bio ? '<p class="idn-bio">' + esc(m.bio) + '</p>' : '') +
-      (!small && tags.length ? '<div class="idn-chips tags">' + tags.map(function (t) { return chip('#' + esc(t), 'dim'); }).join('') + '</div>' : '') +
-      '<span class="idn-prev-tag">預覽</span></div>';
+  // 即時預覽：建立器的卡片跟著填的內容長出來。slim＝窄卡；edit＝大卡，頭像與封面可以換；full＝確認頁的完整大卡
+  function draftView(m) { return { identity_id: '', identity_type: m.type, nickname: m.nickname, handle: m.handle, bio: m.bio, avatar: m.avatar, cover: m.cover, profile: m.profile }; }
+  function draftMarks(m) { return (m.mode ? '<span>' + esc(MODE_NAME[m.mode] || '') + '</span>' : '') + (m.lock ? LOCK_MARK : ''); }
+  function previewCard(m, kind) {
+    var v = draftView(m);
+    if (kind === 'slim') return slimHTML(v, { preview: 'slim', marks: draftMarks(m) });
+    return cardHTML(v, { preview: kind, edit: kind === 'edit', tags: true, marks: draftMarks(m) });
   }
-  function updatePreview() { var el = view.querySelector('[data-preview]'); if (el && S.draft) el.outerHTML = previewCard(S.draft, el.classList.contains('sm')); }
+  function edCard(d, m) { return cardHTML(edView(d, m), { preview: 'edit', edit: true, full: true, tags: true }); }
+  function updatePreview() {
+    var el = view.querySelector('[data-preview]'); if (!el) return;
+    if (R.name === 'create' && S.draft) el.outerHTML = previewCard(S.draft, el.getAttribute('data-preview'));
+    else if (R.name === 'id' && S.ed) { var d = find(S.ed.id); if (d) el.outerHTML = edCard(d, S.ed.m); }
+  }
 
+  // 每一步只問一件事：宋體的一句話＋一行說明
+  var ASK = [
+    ['要從哪裡開始？', '三種開始方式，之後每一項都還能修改。'],
+    ['這是什麼樣的身分？', '類型只是幫你分類，之後可以改。'],
+    ['它叫什麼名字？', '暱稱可以和別人一樣，專屬 ID 是全站唯一的。'],
+    ['它是個什麼樣的人？', '都可以不填，之後再慢慢補。'],
+    ['誰看得到它？', '隱私和上鎖，之後都能再調整。'],
+    ['確認一下', '建立後可以隨時在「管理所有身分」修改、封存或刪除。']
+  ];
   SCREENS.create = function () {
     var D = ensureDraft(), st = Math.max(0, Math.min(5, D.step | 0));
     D.step = st;
-    var h = '<div class="idn-steps" aria-label="第 ' + (st + 1) + ' 步，共 6 步">' + STEPS.map(function (n, i) {
-      return '<button type="button" class="idn-dot' + (i === st ? ' on' : i < st ? ' done' : '') + '" data-a="step" data-v="' + i + '"' + (i > st ? ' disabled' : '') + ' aria-label="' + n + '"></button>';
-    }).join('') + '</div><div class="idn-steplbl">' + (st + 1) + ' / 6 · ' + STEPS[st] + '</div>';
-    if (S.restored && draftHasContent(D)) h += '<div class="idn-banner">' + svg(IC.clock) + '<span>已接著上次沒完成的草稿</span><button type="button" data-a="restart">重新開始</button></div>';
-    if (st >= 1 && st <= 4) h += previewCard(D, true);
+    var h = '<div class="idn-prog" aria-label="第 ' + (st + 1) + ' 步，共 6 步"><div class="idn-prog-bar">' + STEPS.map(function (n, i) {
+      return '<button type="button" class="idn-seg' + (i === st ? ' on' : i < st ? ' done' : '') + '" data-a="step" data-v="' + i + '"' + (i > st ? ' disabled' : '') + ' aria-label="' + n + '"></button>';
+    }).join('') + '</div><div class="idn-prog-lb"><b>' + (st + 1) + '</b>／6<span>' + STEPS[st] + '</span></div></div>';
+    h += head(ASK[st][0], ASK[st][1]);
+    if (S.restored && draftHasContent(D)) h += '<div class="idn-note"><span>已接著上次沒完成的草稿</span><button type="button" class="idn-link" data-a="restart">重新開始</button></div>';
+    if (st === 1 || st === 3 || st === 4) h += previewCard(D, 'slim');
     h += ['stStart', 'stType', 'stBasics', 'stPersona', 'stPrivacy', 'stConfirm'].map(function (k, i) { return i === st ? CREATE[k](D) : ''; }).join('');
     var last = st === 5, busy = !!S.busy.create;
-    setFoot((st > 0 ? '<button type="button" class="idn-btn ghost back" data-a="prev"' + (busy ? ' disabled' : '') + '>' + svg(IC.back) + '上一步</button>' : '') +
+    setFoot((st > 0 ? '<button type="button" class="idn-btn text back" data-a="prev"' + (busy ? ' disabled' : '') + '>上一步</button>' : '') +
       '<button type="button" class="idn-btn grow" data-a="' + (last ? 'create' : 'next') + '"' + (busy ? ' disabled' : '') + '>' +
-      (last ? (busy ? '<i class="idn-spin"></i>建立中…' : svg(IC.spark) + '建立身分') : '下一步' + svg(IC.chev)) + '</button>');
+      (last ? (busy ? '<i class="idn-spin"></i>建立中…' : '建立身分') : '下一步') + '</button>');
     return h;
   };
   var CREATE = {
     stStart: function (D) {
-      var opts = [['blank', IC.spark, '空白身分', '從零開始，所有資料都是新的'], ['clone', IC.copy, '複製現有身分', '沿用某個身分的個人資料與人設（聊天與記憶不會複製）'], ['card', IC.file, '匯入角色卡', '讀取 JSON 角色卡，支援 SillyTavern 格式']];
-      var h = kick('從哪裡開始') + '<div class="idn-opts" role="radiogroup">' + opts.map(function (o) {
-        return '<button type="button" role="radio" class="idn-opt" aria-checked="' + (D.tpl === o[0]) + '" data-a="tpl" data-v="' + o[0] + '"><span class="idn-opt-ic">' + svg(o[1]) + '</span><span class="idn-row-tx"><b>' + o[2] + '</b><small>' + o[3] + '</small></span><i class="idn-radio" aria-hidden="true"></i></button>';
+      var opts = [['blank', '空白身分', '從零開始，所有資料都是新的'], ['clone', '複製現有身分', '沿用某個身分的個人資料與人設（聊天與記憶不會複製）'], ['card', '匯入角色卡', '讀取 JSON 角色卡，支援 SillyTavern 格式']];
+      var NUM = ['i.', 'ii.', 'iii.'];
+      var h = '<div class="idn-opts" role="radiogroup" aria-label="開始方式">' + opts.map(function (o, i) {
+        return optHTML('tpl', 'data-v="' + o[0] + '"', D.tpl === o[0], '<span class="idn-num" aria-hidden="true">' + NUM[i] + '</span>', o[1], o[2]);
       }).join('') + '</div>';
       if (D.tpl === 'clone') {
         var L = ordered(all().filter(function (d) { return d.status !== 'deleted' && d.status !== 'purged'; }));
-        h += kick('要複製哪一個身分');
-        h += L.length ? '<div class="idn-glass idn-list">' + L.map(function (d) {
-          return '<button type="button" class="idn-row idn-row-main' + (D.clone === d.identity_id ? ' picked' : '') + '" role="radio" aria-checked="' + (D.clone === d.identity_id) + '" data-a="pickclone" data-id="' + esc(d.identity_id) + '"><span class="idn-row-av">' + av(d, 42) + '</span><span class="idn-row-tx"><b>' + esc(d.nickname) + '</b><small>@' + esc(d.handle) + ' · ' + esc(typeName(d.identity_type)) + '</small></span><i class="idn-radio" aria-hidden="true"></i></button>';
-        }).join('') + '</div>' : emptyHTML(IC.users, '沒有可以複製的身分', '');
-        h += '<p class="idn-fine left">會帶入暱稱、頭像、簡介與人設（之後都能改），專屬 ID 要另外取。聊天紀錄、AI 記憶、好友都不會複製。</p>';
+        h += sec('要複製哪一個身分');
+        h += L.length ? '<div class="idn-opts" role="radiogroup" aria-label="要複製哪一個身分">' + L.map(function (d) {
+          return optHTML('pickclone', 'data-id="' + esc(d.identity_id) + '"', D.clone === d.identity_id, av(d, 44), esc(d.nickname), '@' + esc(d.handle) + ' · ' + esc(typeName(d.identity_type)));
+        }).join('') + '</div>' : emptyHTML('沒有可以複製的身分', '');
+        h += '<p class="idn-fine">會帶入暱稱、頭像、簡介與人設（之後都能改），專屬 ID 要另外取。聊天紀錄、AI 記憶、好友都不會複製。</p>';
       }
       if (D.tpl === 'card') {
-        h += kick('角色卡檔案') +
+        h += sec('角色卡檔案') +
           '<label class="idn-filepick">' + svg(IC.file) + '<span>' + (D.cardName ? esc(D.cardName) + ' · 換一個' : '選擇 JSON 角色卡') + '</span><input type="file" accept=".json,application/json" data-file="card"></label>';
         if (D.cardErr) h += '<div class="idn-msg show" role="alert">' + esc(D.cardErr) + '</div>';
         if (D.card) {
           var c = D.card;
-          h += '<div class="idn-glass idn-import"><div class="idn-import-hd">' + svg(IC.check) + '讀到了這張角色卡' + (c.spec ? '<i class="idn-chip dim">' + esc(c.spec) + '</i>' : '') + '</div>' +
-            '<dl>' + [['名稱', c.name], ['描述', c.description], ['性格', c.personality], ['情境', c.scenario], ['開場白', c.first_mes]].filter(function (r) { return r[1]; }).map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + esc(r[1]) + (len(r[1]) >= 120 ? '…' : '') + '</dd>'; }).join('') + '</dl>' +
-            (c.tags && c.tags.length ? '<div class="idn-chips tags">' + c.tags.map(function (t) { return chip('#' + esc(t), 'dim'); }).join('') + '</div>' : '') +
-            '<p class="idn-fine left">名稱 → 暱稱、描述 → 簡介與背景、性格 → 性格、情境 → 世界觀、對話範例 → 說話方式、開場白另外保留。下一步之後都可以修改。</p></div>';
+          h += '<div class="idn-import-hd">' + svg(IC.check) + '讀到了這張角色卡</div>' +
+            '<dl class="idn-dl">' + [['名稱', c.name], ['描述', c.description], ['性格', c.personality], ['情境', c.scenario], ['開場白', c.first_mes], ['標籤', (c.tags || []).map(function (t) { return '#' + t; }).join('　')], ['格式', c.spec]].filter(function (r) { return r[1]; }).map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + esc(r[1]) + (r[0] !== '標籤' && r[0] !== '格式' && len(r[1]) >= 120 ? '…' : '') + '</dd>'; }).join('') + '</dl>' +
+            '<p class="idn-fine">名稱 → 暱稱、描述 → 簡介與背景、性格 → 性格、情境 → 世界觀、對話範例 → 說話方式、開場白另外保留。下一步之後都可以修改。</p>';
         }
       }
       return h;
     },
     stType: function (D) {
-      return kick('這是什麼樣的身分') + fType(D) +
-        '<p class="idn-fine left">' + svg(IC.user) + '想要完全分開的另一個帳號（會員、虹幣、登入都各自獨立）？那是「獨立帳號」：用另一個郵箱登入就是了，不在這裡建立。</p>';
+      return fType(D) +
+        '<p class="idn-fine">想要完全分開的另一個帳號（會員、虹幣、登入都各自獨立）？那是「獨立帳號」：用另一個郵箱登入就是了，不在這裡建立。</p>';
     },
     stBasics: function (D) {
       after(function () { if (HC.v !== D.handle || HC.orig !== '') handleCheck(D.handle, ''); });
-      return kick('基本資料') + '<div class="idn-glass idn-form">' + fBasics(D, { rand: true }) + '</div>';
+      return previewCard(D, 'edit') + fMedia(D) + '<div class="idn-form">' + fBasics(D, { rand: true }) + '</div>';
     },
     stPersona: function (D) {
-      return kick('人設', '都可以不填') + '<div class="idn-glass idn-form">' + fPersona(D) + '</div>';
+      return '<div class="idn-form">' + fPersona(D) + '</div>';
     },
     stPrivacy: function (D) {
       var src = copySource(D), sname = src ? '「' + esc(src.nickname) + '」' : '目前的身分';
-      return kick('誰看得到這個身分') + fMode(D) +
-        kick('上鎖') + '<div class="idn-glass idn-set">' + tog('lock', D.lock, '用 PIN 上鎖', '切換到這個身分前，要先輸入 4–8 位數字 PIN') +
-        (D.lock ? '<div class="idn-pinrow"><label class="idn-field"><span>PIN</span><input class="idn-in pin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password" maxlength="8" data-pin="1" value="' + esc(S.pin) + '" placeholder="4–8 位數字"></label>' +
-          '<label class="idn-field"><span>再輸入一次</span><input class="idn-in pin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password" maxlength="8" data-pin="2" value="' + esc(S.pin2) + '" placeholder="再輸入一次"></label></div>' +
-          '<p class="idn-fine left pad">PIN 不會存在草稿裡。忘記時可以在「管理所有身分 → 身分詳情」重新設定。</p>' : '') + '</div>' +
-        kick('外觀') + '<div class="idn-glass idn-set">' +
+      return fMode(D) +
+        sec('上鎖') + '<div class="idn-set">' + tog('lock', D.lock, '用 PIN 上鎖', '切換到這個身分前，要先輸入 4–8 位數字 PIN') + '</div>' +
+        (D.lock ? '<div class="idn-pinrow">' + pinField('PIN', 'data-pin="1" value="' + esc(S.pin) + '"', 'new-password') +
+          pinField('再輸入一次', 'data-pin="2" value="' + esc(S.pin2) + '"', 'new-password', '再輸入一次') +
+          '<p class="idn-fine">PIN 不會存在草稿裡。忘記時可以在「管理所有身分 → 身分詳情」重新設定。</p></div>' : '') +
+        sec('外觀') + '<div class="idn-set">' +
           tog('copyDesk', D.copyDesk, '複製桌面主題', '從' + sname + '複製桌布、圖示與小工具的樣式') +
           tog('copyChat', D.copyChat, '複製聊天外觀', '從' + sname + '複製聊天室的配色、背景圖與氣泡樣式') + '</div>' +
-        '<p class="idn-fine left">只複製這台裝置上的外觀設定，不含聊天紀錄與記憶。<br>好友與 AI 記憶預設各自獨立，從空白開始。</p>';
+        '<p class="idn-fine">只複製這台裝置上的外觀設定，不含聊天紀錄與記憶。<br>好友與 AI 記憶預設各自獨立，從空白開始。</p>';
     },
     stConfirm: function (D) {
       var src = copySource(D), sname = src ? '「' + esc(src.nickname) + '」' : '目前身分';
       var tplName = { blank: '空白身分', clone: '複製' + (cloneSrc(D) ? '「' + esc(cloneSrc(D).nickname) + '」' : '現有身分'), card: '匯入角色卡' }[D.tpl] || '空白身分';
       var sum = [['開始方式', tplName], ['類型', esc(typeName(D.type))], ['專屬 ID', '@' + esc(D.handle)], ['誰看得到', esc(MODE_NAME[D.mode] || '私人')], ['上鎖', D.lock ? '用 PIN 上鎖' : '不上鎖']];
+      // 建立後每一種資料會怎樣：全新的一份／從來源複製／和帳號共用
       var init = [
-        [IC.user, '個人資料', '全新的暱稱、頭像、專屬 ID 與人設', 'new'],
-        [IC.chat, 'AI 聊天', '空白，從第一句話開始', 'new'],
-        [IC.brain, 'AI 記憶', '獨立一份，不會讀到其他身分的記憶', 'new'],
-        [IC.users, '好友與關注', '空白', 'new'],
-        [IC.grid, '桌面', D.copyDesk ? '複製' + sname + '的桌面主題' : '預設桌面', D.copyDesk ? 'copy' : 'new'],
-        [IC.palette, '聊天外觀', D.copyChat ? '複製' + sname + '的聊天外觀' : '預設外觀', D.copyChat ? 'copy' : 'new'],
-        [IC.home, '虛擬住宅', '一間新的住處', 'new'],
-        [IC.book, '日記與相簿', '各自私密的一份', 'new'],
-        [IC.life, '人生模擬', '新的存檔', 'new'],
-        [IC.coin, '會員與虹幣', '和主帳號共用', 'shared'],
-        [IC.shield, '安全限制', '沿用帳號層級的年齡與安全設定', 'shared'],
-        [IC.gift, '新人禮包', '不會重複領取', 'none']
+        ['個人資料', '全新的暱稱、頭像、專屬 ID 與人設', 'new'],
+        ['AI 聊天', '空白，從第一句話開始', 'new'],
+        ['AI 記憶', '獨立一份，不會讀到其他身分的記憶', 'new'],
+        ['好友與關注', '空白', 'new'],
+        ['桌面', D.copyDesk ? '複製' + sname + '的桌面主題' : '預設桌面', D.copyDesk ? 'copy' : 'new'],
+        ['聊天外觀', D.copyChat ? '複製' + sname + '的聊天外觀' : '預設外觀', D.copyChat ? 'copy' : 'new'],
+        ['虛擬住宅', '一間新的住處', 'new'],
+        ['日記與相簿', '各自私密的一份', 'new'],
+        ['人生模擬', '新的存檔', 'new'],
+        ['會員與虹幣', '和主帳號共用', 'shared'],
+        ['安全限制', '沿用帳號層級的年齡與安全設定', 'shared'],
+        ['新人禮包', '不會重複領取', 'shared']
       ];
-      var TAG = { 'new': '新的', copy: '複製', shared: '共用', none: '—' };
-      return previewCard(D, false) +
-        '<div class="idn-glass idn-sum">' + sum.map(function (r) { return '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('') + '</div>' +
-        kick('建立後會初始化') +
-        '<div class="idn-glass idn-init">' + init.map(function (r) { return '<div class="idn-init-row ' + r[3] + '"><span class="idn-nav-ic">' + svg(r[0]) + '</span><span class="idn-row-tx"><b>' + r[1] + '</b><small>' + r[2] + '</small></span><i class="idn-tag ' + r[3] + '">' + TAG[r[3]] + '</i></div>'; }).join('') + '</div>' +
-        '<p class="idn-fine left">聊天、記憶、桌面這些資料存在各自的裝置上；在別的裝置第一次切換到這個身分時，也是從空白開始。建立後可以隨時在「管理所有身分」修改、封存或刪除。</p>' +
+      return previewCard(D, 'full') +
+        sec('這個身分') + '<dl class="idn-dl sum">' + sum.map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>'; }).join('') + '</dl>' +
+        chap(0, '建立之後') +
+        [['new', '全新的一份'], ['copy', '複製過來'], ['shared', '跟著帳號，不另外算']].map(function (g) {
+          var rows = init.filter(function (r) { return r[2] === g[0]; });
+          return rows.length ? sec(g[1]) + '<dl class="idn-dl">' + rows.map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>'; }).join('') + '</dl>' : '';
+        }).join('') +
+        '<p class="idn-fine">聊天、記憶、桌面這些資料存在各自的裝置上；在別的裝置第一次切換到這個身分時，也是從空白開始。</p>' +
         (used() >= maxN() ? '<div class="idn-msg show" role="alert">' + esc(errMsg({ code: 'IDN_LIMIT' })) + '</div>' : '') +
         '<div class="idn-msg" id="idncmsg" role="alert"></div>';
     }
@@ -789,11 +900,10 @@
 
   // 複製「有上鎖」的身分：伺服器要來源身分的 PIN（p_pin），建立前先問
   function clonePinSheet(src) {
-    openSheet('<div class="idn-sh-avs">' + av(src, 56) + '</div><h3>複製「' + esc(src.nickname) + '」需要 PIN</h3>' +
+    openSheet(sheetWho(src) + '<h3>複製「' + esc(src.nickname) + '」需要 PIN</h3>' +
       '<p class="idn-sh-p">這個身分有上鎖。複製會帶走它的個人資料與人設，請先輸入它目前的 PIN。15 分鐘內錯 5 次會暫時鎖住。</p>' +
       pinField('「' + esc(src.nickname) + '」的 PIN', 'data-sh="pin"') +
-      '<div class="idn-msg" data-sh="msg" role="alert"></div>' +
-      '<div class="idn-sh-btns"><button type="button" class="idn-btn ghost" data-a="shclose">取消</button><button type="button" class="idn-btn" data-a="shbtn" data-k="ok">' + svg(IC.spark) + '建立身分</button></div>', {
+      SH_MSG + shBtns('取消', '建立身分'), {
       ok: function (sh, btn) {
         var pin = (sh.querySelector('[data-sh="pin"]').value || '').trim();
         if (!/^\d{4,8}$/.test(pin)) { shMsg(sh, 'PIN 是 4–8 位數字'); return; }
@@ -842,7 +952,7 @@
       S.busy.create = false;
       var c = e && e.code;
       // 來源身分的 PIN 錯：留在 PIN 面板顯示剩餘次數；快取不知道來源有 PIN：改問 PIN
-      if (pinErr(e) && psh && SH) { rerenderKeep(); if (pbtn) { pbtn.disabled = false; pbtn.innerHTML = svg(IC.spark) + '建立身分'; } shMsg(psh, errMsg(e)); pinRetry(psh, '[data-sh="pin"]'); return; }
+      if (pinErr(e) && psh && SH) { rerenderKeep(); if (pbtn) { pbtn.disabled = false; pbtn.innerHTML = '建立身分'; } shMsg(psh, errMsg(e)); pinRetry(psh, '[data-sh="pin"]'); return; }
       if (c === 'IDN_PIN' && cs && !srcPin) { rerenderKeep(); clonePinSheet(cs); return; }
       if (psh) closeSheet(true);
       if (c === 'IDN_HANDLE_TAKEN' || c === 'IDN_HANDLE_BAD') {
@@ -856,11 +966,11 @@
   }
   function createdSheet(d, warn) {
     openSheet(
-      '<div class="idn-sh-avs">' + av(d, 76, { ring: true, live: true }) + '</div>' +
+      sheetWho(d) +
       '<h3>「' + esc(d.nickname) + '」建立好了</h3>' +
-      '<p class="idn-sh-p">@' + esc(d.handle) + ' · ' + esc(typeName(d.identity_type)) + '<br>要現在就切換過去嗎？切換後整個 App 會重新載入。</p>' +
+      '<p class="idn-sh-p">要現在就切換過去嗎？切換後整個 App 會重新載入。</p>' +
       (warn.length ? '<div class="idn-msg show warn">' + warn.map(esc).join('<br>') + '</div>' : '') +
-      '<div class="idn-sh-btns"><button type="button" class="idn-btn ghost" data-a="shbtn" data-k="later">稍後再用</button><button type="button" class="idn-btn" data-a="shbtn" data-k="now">' + svg(IC.swap) + '立即切換</button></div>',
+      '<div class="idn-sh-btns"><button type="button" class="idn-btn text" data-a="shbtn" data-k="later">稍後再用</button><button type="button" class="idn-btn" data-a="shbtn" data-k="now">立即切換</button></div>',
       {
         now: function () { var c = S.created; closeSheet(true); if (c) trySwitch(c.d.identity_id, c.pin ? { force: true, pin: c.pin } : {}); },
         later: function () { closeSheet(); STACK = []; show({ name: 'switch', arg: '' }); toast('之後可以在「切換身分」隨時切換', 'ok'); }
@@ -874,29 +984,30 @@
     var arch = ordered(all().filter(function (d) { return d.status === 'archived'; }));
     var dels = all().filter(function (d) { return d.status === 'deleted'; });
     var n = used(), mx = maxN(), busy = !!S.busy.reorder;
-    var h = '<div class="idn-glass idn-meter"><div class="idn-meter-n"><b>' + n + '</b><span>/ ' + mx + '</span></div><div class="idn-meter-tx"><b>已建立的身分</b><small>含已封存的身分，不含最近刪除</small></div>' +
-      '<i class="idn-meter-bar"><i style="width:' + Math.min(100, Math.round(n / mx * 100)) + '%"></i></i></div>';
-    h += kick('主身分');
-    h += p ? '<div class="idn-glass idn-list">' + rowHTML(p, { sub: '帳號的代表身分' }) + '</div>' : emptyHTML(IC.user, '還沒有主身分', '');
-    h += kick('其他身分', others.length);
+    if (!others.length) S.sort = false;
+    var h = head('管理所有身分', '已建立 ' + n + '／' + mx + ' 個，含已封存、不含最近刪除。');
+    h += sec('主身分');
+    h += p ? '<div class="idn-list">' + rowHTML(p, { sub: '帳號的代表身分' }) + '</div>' : emptyHTML('還沒有主身分', '');
+    // 釘選與上下移平常收著：按「排序」才出現
+    h += sec('其他身分', others.length || null, others.length ? '<button type="button" class="idn-link" data-a="sortmode" aria-pressed="' + !!S.sort + '">' + (S.sort ? '完成' : '排序') + '</button>' : '');
     if (others.length) {
-      h += '<div class="idn-glass idn-list">' + others.map(function (d, i) {
+      h += '<div class="idn-list">' + others.map(function (d, i) {
         var prev = others[i - 1], next = others[i + 1];
         var canUp = prev && !!prev.pinned === !!d.pinned, canDn = next && !!next.pinned === !!d.pinned;
-        var tail = '<button type="button" class="idn-mini' + (d.pinned ? ' on' : '') + '" data-a="pin" data-id="' + esc(d.identity_id) + '" aria-pressed="' + !!d.pinned + '" aria-label="' + (d.pinned ? '取消釘選' : '釘選到最前面') + '">' + svg(IC.pin) + '</button>' +
-          '<span class="idn-updn"><button type="button" class="idn-mini" data-a="move" data-dir="-1" data-id="' + esc(d.identity_id) + '" aria-label="往上移"' + (canUp && !busy ? '' : ' disabled') + '>' + svg(IC.up) + '</button>' +
-          '<button type="button" class="idn-mini" data-a="move" data-dir="1" data-id="' + esc(d.identity_id) + '" aria-label="往下移"' + (canDn && !busy ? '' : ' disabled') + '>' + svg(IC.down) + '</button></span>';
-        return rowHTML(d, { tail: tail, sub: esc(typeName(d.identity_type)), noType: true });
+        var tail = !S.sort ? '' : '<button type="button" class="idn-mini' + (d.pinned ? ' on' : '') + '" data-a="pin" data-id="' + esc(d.identity_id) + '" aria-pressed="' + !!d.pinned + '" aria-label="' + (d.pinned ? '取消釘選' : '釘選到最前面') + '">' + svg(IC.pin) + '</button>' +
+          '<button type="button" class="idn-mini" data-a="move" data-dir="-1" data-id="' + esc(d.identity_id) + '" aria-label="往上移"' + (canUp && !busy ? '' : ' disabled') + '>' + svg(IC.up) + '</button>' +
+          '<button type="button" class="idn-mini" data-a="move" data-dir="1" data-id="' + esc(d.identity_id) + '" aria-label="往下移"' + (canDn && !busy ? '' : ' disabled') + '>' + svg(IC.down) + '</button>';
+        return rowHTML(d, { tail: tail, sub: esc(typeName(d.identity_type)), compact: S.sort });
       }).join('') + '</div>';
-    } else h += emptyHTML(IC.users, '還沒有其他身分', '建立的小號會出現在這裡，可以釘選、調整順序。');
-    h += '<div class="idn-actions"><button type="button" class="idn-btn" data-a="new"' + (n >= mx ? ' disabled' : '') + '>' + svg(IC.plus) + '建立新身分</button></div>';
+    } else h += emptyHTML('還沒有其他身分', '建立的小號會出現在這裡，可以釘選、調整順序。');
+    h += '<button type="button" class="idn-add" data-a="new"' + (n >= mx ? ' disabled' : '') + '><i aria-hidden="true">' + svg(IC.plus) + '</i>建立新身分</button>';
     if (n >= mx) h += '<p class="idn-fine">已達上限 ' + mx + ' 個。刪除不用的身分後才能再建立。</p>';
-    h += kick('已封存的身分', arch.length);
-    h += arch.length ? '<div class="idn-glass idn-list">' + arch.map(function (d) {
-      return rowHTML(d, { tail: '<button type="button" class="idn-btn ghost sm" data-a="unarchive" data-id="' + esc(d.identity_id) + '">解除封存</button>', sub: esc(typeName(d.identity_type)), noType: true });
-    }).join('') + '</div>' : '<p class="idn-fine left">沒有封存的身分。封存後的身分不會出現在切換清單，資料都會保留。</p>';
-    h += kick('更多');
-    h += '<div class="idn-glass idn-list">' +
+    h += sec('已封存', arch.length || null);
+    h += arch.length ? '<div class="idn-list">' + arch.map(function (d) {
+      return rowHTML(d, { tail: '<button type="button" class="idn-link" data-a="unarchive" data-id="' + esc(d.identity_id) + '">解除封存</button>', sub: esc(typeName(d.identity_type)) });
+    }).join('') + '</div>' : '<p class="idn-fine">沒有封存的身分。封存後的身分不會出現在切換清單，資料都會保留。</p>';
+    h += sec('更多');
+    h += '<div class="idn-list">' +
       navRow('data-a="go" data-to="deleted"', IC.trash, '最近刪除', restoreDays() + ' 天內可以復原', dels.length ? '<i class="idn-count">' + dels.length + '</i>' : '') +
       navRow('data-a="go" data-to="prefs"', IC.gear, '切換偏好', '轉場動畫、提示音、切換前確認') +
       navRow('data-a="go" data-to="audit"', IC.clock, '操作紀錄', '建立、切換、刪除等紀錄') + '</div>';
@@ -934,52 +1045,60 @@
     return { id: d.identity_id, m: m, orig: JSON.stringify(m) };
   }
   function edDirty() { return !!(S.ed && JSON.stringify(S.ed.m) !== S.ed.orig); }
+  // 詳情最上面那張卡：伺服器上的身分＋正在編輯（還沒儲存）的內容，邊改邊看
+  function edView(d, m) {
+    return Object.assign({}, d, { nickname: m.nickname, handle: m.handle, bio: m.bio, avatar: m.avatar, cover: m.cover, profile: m.profile, identity_type: d.is_primary || !TYPE_NAME[m.type] ? d.identity_type : m.type });
+  }
   function edFoot() {
     if (R.name !== 'id') return;
-    if (edDirty()) setFoot('<button type="button" class="idn-btn ghost back" data-a="edreset"' + (S.busy.save ? ' disabled' : '') + '>還原</button><button type="button" class="idn-btn grow" data-a="edsave"' + (S.busy.save ? ' disabled' : '') + '>' + (S.busy.save ? '<i class="idn-spin"></i>儲存中…' : svg(IC.check) + '儲存變更') + '</button>');
+    if (edDirty()) setFoot('<button type="button" class="idn-btn text back" data-a="edreset"' + (S.busy.save ? ' disabled' : '') + '>還原</button><button type="button" class="idn-btn grow" data-a="edsave"' + (S.busy.save ? ' disabled' : '') + '>' + (S.busy.save ? '<i class="idn-spin"></i>儲存中…' : '儲存變更') + '</button>');
     else setFoot('');
   }
+  // 章節標題：細線＋斜體羅馬數字＋宋體（身分詳情很長，分成幾章）
+  var ROMAN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'];
+  function chap(n, t, note) { return '<h2 class="idn-chap">' + (n ? '<i aria-hidden="true">' + ROMAN[n - 1] + '.</i>' : '') + '<span>' + t + '</span>' + (note ? '<small>' + note + '</small>' : '') + '</h2>'; }
   SCREENS.id = function () {
     var d = find(R.arg);
-    if (!d) { S.ed = null; return emptyHTML(IC.user, '找不到這個身分', '可能已經在別的裝置刪除或永久刪除了。') + '<div class="idn-actions"><button type="button" class="idn-btn ghost" data-a="go" data-to="manage">回到管理</button></div>'; }
+    if (!d) { S.ed = null; return head('找不到這個身分', '可能已經在別的裝置刪除或永久刪除了。') + '<div class="idn-actions"><button type="button" class="idn-btn ghost" data-a="go" data-to="manage">回到管理</button></div>'; }
     if (d.status === 'deleted') {
       S.ed = null;
-      return heroCard(d, { bio: false }) + '<div class="idn-glass idn-empty slim"><h3>這個身分已經刪除</h3><p>' + (d.purge_at ? fmtDate(d.purge_at) + ' 前（還剩 ' + daysLeft(d.purge_at) + ' 天）可以在「最近刪除」復原。' : '可以在「最近刪除」復原。') + '</p></div>' +
-        '<div class="idn-actions"><button type="button" class="idn-btn" data-a="go" data-to="deleted">' + svg(IC.restore) + '前往最近刪除</button></div>';
+      return head('這個身分已經刪除', d.purge_at ? fmtDate(d.purge_at) + ' 前（還剩 ' + daysLeft(d.purge_at) + ' 天）可以在「最近刪除」復原。' : '可以在「最近刪除」復原。') + slimHTML(d) +
+        '<div class="idn-actions"><button type="button" class="idn-btn" data-a="go" data-to="deleted">前往最近刪除</button></div>';
     }
     if (!S.ed || S.ed.id !== d.identity_id || !edDirty()) { S.ed = edFrom(d); handleCheck(S.ed.m.handle, d.handle || ''); }
-    var m = S.ed.m, s = stv(), act = isActive(d), prim = !!d.is_primary, live = isLive(d);
+    var m = S.ed.m, s = stv(), act = isActive(d), prim = !!d.is_primary, live = isLive(d), id = esc(d.identity_id), c = 0;
     var size = 0; try { size = I.localSize ? I.localSize(d.identity_id) : 0; } catch (e) { size = 0; }
-    var h = heroCard(d, { full: true, bio: false });
-    if (d.status === 'archived') h += '<div class="idn-banner warn">' + svg(IC.archive) + '<span>這個身分已封存，不會出現在切換清單。</span><button type="button" data-a="unarchive" data-id="' + esc(d.identity_id) + '">解除封存</button></div>';
-    if (d.status === 'suspended') h += '<div class="idn-banner warn">' + svg(IC.pause) + '<span>這個身分暫時停用中，資料都保留。</span><button type="button" data-a="resume" data-id="' + esc(d.identity_id) + '">恢復</button></div>';
-    h += kick('個人資料') + '<div class="idn-glass idn-form">' + fBasics(m) + '</div>';
-    h += kick('類型') + (prim ? '<p class="idn-fine left">主身分的類型固定是「主身分」。</p>' : fType(m));
-    h += kick('人設', '都可以不填') + '<div class="idn-glass idn-form">' + fPersona(m) + '</div>';
-    h += kick('誰看得到這個身分') + fMode(m);
-    h += kick('上鎖') + '<div class="idn-glass idn-list">' + (locked(d)
-      ? navRow('data-a="setpin" data-id="' + esc(d.identity_id) + '"', IC.lock, '變更 PIN', '切換到這個身分前要輸入 PIN') + navRow('data-a="clearpin" data-id="' + esc(d.identity_id) + '"', IC.x, '取消 PIN', '切換時不再需要 PIN')
-      : navRow('data-a="setpin" data-id="' + esc(d.identity_id) + '"', IC.lock, '設定 PIN', '4–8 位數字，切換到這個身分前要先輸入')) + '</div>';
-    h += kick('身分') + '<div class="idn-glass idn-list">' +
-      (live && !act ? navRow('data-a="switch" data-id="' + esc(d.identity_id) + '"', IC.swap, '切換到這個身分', '') : '') +
-      navRow('data-a="clone" data-id="' + esc(d.identity_id) + '"', IC.copy, '複製身分', '用這個身分的資料建立一個新身分') +
-      (s && s.default_identity === d.identity_id ? '<div class="idn-row idn-nav static"><span class="idn-nav-ic">' + svg(IC.star) + '</span><span class="idn-row-tx"><b>預設登入身分</b><small>登入時（或目前身分失效時）會用這個身分</small></span></div>'
-        : (live ? navRow('data-a="setdef" data-id="' + esc(d.identity_id) + '"', IC.star, '設為預設登入身分', '登入時（或目前身分失效時）會用這個身分') : '')) +
-      (!prim && d.status === 'active' ? navRow('data-a="setprim" data-id="' + esc(d.identity_id) + '"', IC.crown, '設為主身分', '把帳號的代表身分轉移到這裡') : '') +
-      (d.status === 'active' ? navRow('data-a="suspend" data-id="' + esc(d.identity_id) + '"', IC.pause, '暫時停用', '標記為停用，資料都保留，隨時可以恢復') : '') +
-      (d.status === 'suspended' ? navRow('data-a="resume" data-id="' + esc(d.identity_id) + '"', IC.play, '恢復使用', '') : '') +
-      (!prim && live ? navRow('data-a="archive" data-id="' + esc(d.identity_id) + '"', IC.archive, '封存', '從切換清單收起來，資料都保留') : '') +
-      (!prim && d.status === 'archived' ? navRow('data-a="unarchive" data-id="' + esc(d.identity_id) + '"', IC.archive, '解除封存', '') : '') +
+    BAR = true;
+    var h = '<div class="idn-gap"></div>' + edCard(d, m) + fMedia(m);
+    if (d.status === 'archived') h += '<div class="idn-note"><span>這個身分已封存，不會出現在切換清單。</span><button type="button" class="idn-link" data-a="unarchive" data-id="' + id + '">解除封存</button></div>';
+    if (d.status === 'suspended') h += '<div class="idn-note"><span>這個身分暫時停用中，資料都保留。</span><button type="button" class="idn-link" data-a="resume" data-id="' + id + '">恢復</button></div>';
+    h += chap(++c, '個人資料') + '<div class="idn-form">' + fBasics(m) + '</div>';
+    h += chap(++c, '類型') + (prim ? '<p class="idn-fine">主身分的類型固定是「主身分」。</p>' : fType(m));
+    h += chap(++c, '人設', '都可以不填') + '<div class="idn-form">' + fPersona(m) + '</div>';
+    h += chap(++c, '誰看得到這個身分') + fMode(m);
+    h += chap(++c, '上鎖') + '<div class="idn-list">' + (locked(d)
+      ? navRow('data-a="setpin" data-id="' + id + '"', IC.lock, '變更 PIN', '切換到這個身分前要輸入 PIN') + navRow('data-a="clearpin" data-id="' + id + '"', IC.x, '取消 PIN', '切換時不再需要 PIN')
+      : navRow('data-a="setpin" data-id="' + id + '"', IC.lock, '設定 PIN', '4–8 位數字，切換到這個身分前要先輸入')) + '</div>';
+    h += chap(++c, '身分') + '<div class="idn-list">' +
+      (live && !act ? navRow('data-a="switch" data-id="' + id + '"', IC.swap, '切換到這個身分', '') : '') +
+      navRow('data-a="clone" data-id="' + id + '"', IC.copy, '複製身分', '用這個身分的資料建立一個新身分') +
+      (s && s.default_identity === d.identity_id ? staticRow(IC.star, '預設登入身分', '登入時（或目前身分失效時）會用這個身分')
+        : (live ? navRow('data-a="setdef" data-id="' + id + '"', IC.star, '設為預設登入身分', '登入時（或目前身分失效時）會用這個身分') : '')) +
+      (!prim && d.status === 'active' ? navRow('data-a="setprim" data-id="' + id + '"', IC.crown, '設為主身分', '把帳號的代表身分轉移到這裡') : '') +
+      (d.status === 'active' ? navRow('data-a="suspend" data-id="' + id + '"', IC.pause, '暫時停用', '標記為停用，資料都保留，隨時可以恢復') : '') +
+      (d.status === 'suspended' ? navRow('data-a="resume" data-id="' + id + '"', IC.play, '恢復使用', '') : '') +
+      (!prim && live ? navRow('data-a="archive" data-id="' + id + '"', IC.archive, '封存', '從切換清單收起來，資料都保留') : '') +
+      (!prim && d.status === 'archived' ? navRow('data-a="unarchive" data-id="' + id + '"', IC.archive, '解除封存', '') : '') +
       '</div>';
-    h += kick('資料') + '<div class="idn-glass idn-list">' +
+    h += chap(++c, '資料') + '<div class="idn-list">' +
       // 上鎖的身分：要先用 PIN 切換進去才能匯出（匯出會帶走這台裝置上它的聊天等資料）
-      (locked(d) && !act ? '<div class="idn-row idn-nav static"><span class="idn-nav-ic">' + svg(IC.lock) + '</span><span class="idn-row-tx"><b>匯出資料</b><small>這個身分有上鎖，要先切換進去（輸入 PIN）才能匯出</small></span></div>'
-        : navRow('data-a="export" data-id="' + esc(d.identity_id) + '"', IC.dl, '匯出資料', '下載 JSON：身分資料＋這台裝置上的資料')) +
-      '<div class="idn-row idn-nav static"><span class="idn-nav-ic">' + svg(IC.disk) + '</span><span class="idn-row-tx"><b>這台裝置上的資料</b><small>這個身分在本機 localStorage 的大小（不含 IndexedDB）</small></span><b class="idn-val">' + fmtBytes(size) + '</b></div>' +
-      '</div><p class="idn-fine left">匯出的檔案只包含「這台裝置」上的資料；在其他裝置上的聊天與記憶不在裡面。</p>';
-    h += kick('刪除');
-    h += prim ? '<p class="idn-fine left">' + svg(IC.crown) + '主身分要先轉移才能刪除：先把另一個身分「設為主身分」，再回來刪除這個身分。</p>'
-      : '<button type="button" class="idn-btn danger wide" data-a="go" data-to="del" data-id="' + esc(d.identity_id) + '">' + svg(IC.trash) + '刪除身分</button>';
+      (locked(d) && !act ? staticRow(IC.lock, '匯出資料', '這個身分有上鎖，要先切換進去（輸入 PIN）才能匯出')
+        : navRow('data-a="export" data-id="' + id + '"', IC.dl, '匯出資料', '下載 JSON：身分資料＋這台裝置上的資料')) +
+      staticRow(IC.disk, '這台裝置上的資料', '這個身分在本機 localStorage 的大小（不含 IndexedDB）', '<b class="idn-val">' + fmtBytes(size) + '</b>') +
+      '</div><p class="idn-fine">匯出的檔案只包含「這台裝置」上的資料；在其他裝置上的聊天與記憶不在裡面。</p>';
+    h += chap(++c, '刪除');
+    h += prim ? '<p class="idn-fine">主身分要先轉移才能刪除：先把另一個身分「設為主身分」，再回來刪除這個身分。</p>'
+      : '<div class="idn-list">' + navRow('data-a="go" data-to="del" data-id="' + id + '"', IC.trash, '刪除身分', '先放進「最近刪除」，' + restoreDays() + ' 天內可以復原', '', 'bad') + '</div>';
     after(edFoot);
     return h;
   };
@@ -1010,21 +1129,21 @@
     });
   }
   // PIN 輸入框（伺服器規定：已經有 PIN 的身分，變更／取消 PIN、刪除、永久刪除、複製都要先輸入目前的 PIN）
-  function pinField(label, attr, ac) {
-    return '<label class="idn-field"><span>' + label + '</span><input class="idn-in pin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="' + (ac || 'off') + '" maxlength="8" ' + attr + ' placeholder="4–8 位數字"></label>';
+  // 畫成置中的大字距圓點、底下一條細線；仍然是原生的密碼輸入框（數字鍵盤、自動填入都照常）
+  function pinField(label, attr, ac, ph) {
+    return '<label class="idn-pin"><span>' + label + '</span><input class="idn-pin-in" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="' + (ac || 'off') + '" maxlength="8" ' + attr + ' placeholder="' + (ph || '4–8 位數字') + '"></label>';
   }
   function pinErr(e) { return !!(e && (e.code === 'IDN_PIN' || e.code === 'IDN_PIN_LOCKED')); }
   function pinRetry(sh, sel) { var el = sh && sh.querySelector(sel); if (el) { el.value = ''; try { el.focus(); } catch (er) { /* 略過 */ } } }
   function pinSheet(d, opt) {
     opt = opt || {};
     var needOld = !!(d.has_pin || opt.needOld);
-    openSheet('<div class="idn-sh-avs">' + av(d, 56) + '</div><h3>' + (needOld ? '變更' : '設定') + '「' + esc(d.nickname) + '」的 PIN</h3>' +
+    openSheet('<h3>' + (needOld ? '變更' : '設定') + '「' + esc(d.nickname) + '」的 PIN</h3>' +
       '<p class="idn-sh-p">' + (needOld ? '要先輸入目前的 PIN 才能換成新的。' : '') + '切換到這個身分前要輸入這組 PIN。15 分鐘內錯 5 次會暫時鎖住。</p>' +
       (needOld ? pinField('目前的 PIN', 'data-sh="old"') : '') +
       pinField('新的 PIN', 'data-sh="p1"', 'new-password') +
-      '<label class="idn-field"><span>再輸入一次</span><input class="idn-in pin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password" maxlength="8" data-sh="p2" placeholder="再輸入一次"></label>' +
-      '<div class="idn-msg" data-sh="msg" role="alert"></div>' +
-      '<div class="idn-sh-btns"><button type="button" class="idn-btn ghost" data-a="shclose">取消</button><button type="button" class="idn-btn" data-a="shbtn" data-k="ok">' + svg(IC.lock) + '儲存 PIN</button></div>', {
+      pinField('再輸入一次', 'data-sh="p2"', 'new-password', '再輸入一次') +
+      SH_MSG + shBtns('取消', '儲存 PIN'), {
       ok: function (sh, btn) {
         var o = needOld ? sh.querySelector('[data-sh="old"]').value.trim() : null;
         var a = sh.querySelector('[data-sh="p1"]').value.trim(), b = sh.querySelector('[data-sh="p2"]').value.trim();
@@ -1045,11 +1164,10 @@
     });
   }
   function clearPinSheet(d) {
-    openSheet('<div class="idn-sh-avs">' + av(d, 56) + '</div><h3>取消「' + esc(d.nickname) + '」的 PIN？</h3>' +
+    openSheet('<h3>取消「' + esc(d.nickname) + '」的 PIN？</h3>' +
       '<p class="idn-sh-p">取消後，切換到這個身分不再需要輸入 PIN。為了確認是你本人，請先輸入目前的 PIN。</p>' +
       pinField('目前的 PIN', 'data-sh="old"') +
-      '<div class="idn-msg" data-sh="msg" role="alert"></div>' +
-      '<div class="idn-sh-btns"><button type="button" class="idn-btn ghost" data-a="shclose">返回</button><button type="button" class="idn-btn danger" data-a="shbtn" data-k="ok">取消 PIN</button></div>', {
+      SH_MSG + shBtns('返回', '取消 PIN', 'ok', true), {
       ok: function (sh, btn) {
         var o = sh.querySelector('[data-sh="old"]').value.trim();
         if (!/^\d{4,8}$/.test(o)) { shMsg(sh, '請先輸入目前的 PIN（4–8 位數字）'); return; }
@@ -1089,26 +1207,27 @@
   var DEL = { confirm: '', ack: false, reason: '', pin: '' };
   SCREENS.del = function () {
     var d = find(R.arg);
-    if (!d) return emptyHTML(IC.user, '找不到這個身分', '');
-    if (d.is_primary) return emptyHTML(IC.crown, '主身分不能刪除', '主身分要先轉移才能刪除：先把另一個身分「設為主身分」，再回來刪除。');
-    if (d.status === 'deleted') return emptyHTML(IC.trash, '這個身分已經刪除', '可以在「最近刪除」復原。');
+    if (!d) return head('找不到這個身分');
+    if (d.is_primary) return head('主身分不能刪除', '主身分要先轉移才能刪除：先把另一個身分「設為主身分」，再回來刪除。');
+    if (d.status === 'deleted') return head('這個身分已經刪除', '可以在「最近刪除」復原。');
     if (DEL.id !== d.identity_id) DEL = { id: d.identity_id, confirm: '', ack: false, reason: '', pin: '' };
-    var impact = [[IC.chat, 'AI 聊天紀錄及專屬記憶'], [IC.users, '好友、關注及社交關係'], [IC.book, '貼文、日記及相簿'], [IC.home, '虛擬住宅及專屬道具'], [IC.life, '遊戲進度與人生存檔'], [IC.grid, '桌面及自訂設定']];
-    var safe = [[IC.user, '主帳號'], [IC.users, '其他身分'], [IC.coin, '共享虹幣及會員資格']];
+    var gone = ['AI 聊天紀錄及專屬記憶', '好友、關注及社交關係', '貼文、日記及相簿', '虛擬住宅及專屬道具', '遊戲進度與人生存檔', '桌面及自訂設定'];
+    var kept = ['主帳號', '其他身分', '共享虹幣及會員資格'];
+    var li = function (t) { return '<li>' + t + '</li>'; };
     var ok = delOk(d), needPin = delNeedPin(d);
-    var h = heroCard(d, { bio: false, size: 64 });
-    h += kick('刪除後會一起移除') + '<div class="idn-glass idn-impact bad">' + impact.map(function (r) { return '<div><span class="idn-nav-ic">' + svg(r[0]) + '</span><b>' + r[1] + '</b><i>' + svg(IC.x) + '</i></div>'; }).join('') + '</div>';
-    h += kick('不受影響') + '<div class="idn-glass idn-impact ok">' + safe.map(function (r) { return '<div><span class="idn-nav-ic">' + svg(r[0]) + '</span><b>' + r[1] + '</b><i>' + svg(IC.check) + '</i></div>'; }).join('') + '</div>';
-    h += kick('刪除原因', '可以不填') + '<div class="idn-glass idn-form"><label class="idn-field"><span>為什麼要刪除？</span><select class="idn-in" data-del="reason">' +
+    var h = head('刪除身分', '刪除後會先放進「最近刪除」，期限內都可以復原；實際的復原期限以伺服器回傳的日期為準。') + slimHTML(d);
+    if (isActive(d)) h += '<div class="idn-note"><span><b>這是你目前使用中的身分</b>，刪除後會自動切換回主身分。</span></div>';
+    h += '<div class="idn-two"><div class="gone"><h3>會一起移除</h3><ul class="idn-dash">' + gone.map(li).join('') + '</ul></div>' +
+      '<div><h3>不受影響</h3><ul class="idn-dash">' + kept.map(li).join('') + '</ul></div></div>';
+    h += chap(0, '確認刪除') + '<div class="idn-form"><label class="idn-field"><span>為什麼要刪除？<i>· 可以不填</i></span><select class="idn-in" data-del="reason">' +
       [['', '不想說'], ['unused', '不再需要這個身分'], ['restart', '想重新開始'], ['privacy', '隱私考量'], ['too_many', '身分太多難管理'], ['other', '其他']].map(function (o) { return '<option value="' + o[0] + '"' + (DEL.reason === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
       '</select></label>' +
       '<label class="idn-field"><span>輸入暱稱「' + esc(d.nickname) + '」確認</span><input class="idn-in" data-del="confirm" value="' + esc(DEL.confirm) + '" autocomplete="off" placeholder="' + esc(d.nickname) + '"></label>' +
-      (needPin ? '<label class="idn-field"><span>這個身分有上鎖，請輸入目前的 PIN</span><input class="idn-in pin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="8" data-del="pin" value="' + esc(DEL.pin || '') + '" placeholder="4–8 位數字"></label>' : '') +
+      (needPin ? pinField('這個身分有上鎖，請輸入目前的 PIN', 'data-del="pin" value="' + esc(DEL.pin || '') + '"') : '') +
       '<label class="idn-check"><input type="checkbox" data-del="ack"' + (DEL.ack ? ' checked' : '') + '><i aria-hidden="true">' + svg(IC.check) + '</i><span>我了解超過 ' + restoreDays() + ' 天復原期限後將無法恢復</span></label></div>';
-    h += '<p class="idn-fine left">刪除後會先放進「最近刪除」，期限內都可以復原；實際的復原期限以伺服器回傳的日期為準。' + (isActive(d) ? '<br><b>這是你目前使用中的身分</b>，刪除後會自動切換回主身分。' : '') + '</p>';
     h += '<div class="idn-msg" id="idndmsg" role="alert"></div>';
-    h += '<div class="idn-actions col"><button type="button" class="idn-btn danger" data-a="delgo" id="idndelgo"' + (ok && !S.busy.del ? '' : ' disabled') + '>' + (S.busy.del ? '<i class="idn-spin"></i>刪除中…' : svg(IC.trash) + '確認刪除') + '</button>' +
-      (d.status !== 'archived' ? '<button type="button" class="idn-btn ghost" data-a="delarch">' + svg(IC.archive) + '改為封存（資料都保留）</button>' : '') + '</div>';
+    h += '<div class="idn-actions col"><button type="button" class="idn-btn danger" data-a="delgo" id="idndelgo"' + (ok && !S.busy.del ? '' : ' disabled') + '>' + (S.busy.del ? '<i class="idn-spin"></i>刪除中…' : '確認刪除') + '</button>' +
+      (d.status !== 'archived' ? '<button type="button" class="idn-btn text" data-a="delarch">改為封存（資料都保留）</button>' : '') + '</div>';
     return h;
   };
   function delNeedPin(d) { return !!(d && (d.has_pin || (DEL.id === d.identity_id && DEL.needPin))); }
@@ -1157,15 +1276,15 @@
   // ================================================================ 6. 最近刪除
   SCREENS.deleted = function () {
     var L = all().filter(function (d) { return d.status === 'deleted'; }).sort(function (a, b) { return String(b.deleted_at || '').localeCompare(String(a.deleted_at || '')); });
-    if (!L.length) return emptyHTML(IC.trash, '最近沒有刪除的身分', '刪除的身分會在這裡保留 ' + restoreDays() + ' 天，期限內都可以復原。');
-    return '<p class="idn-fine left intro">刪除的身分會保留到下面的日期，期限內可以復原；也可以提前永久刪除。</p>' +
-      '<div class="idn-glass idn-list">' + L.map(function (d) {
-        var left = d.purge_at ? daysLeft(d.purge_at) : null;
-        return '<div class="idn-row idn-delrow"><span class="idn-row-av">' + av(d, 46) + '</span><span class="idn-row-tx"><b>' + esc(d.nickname) + '</b>' +
-          '<small>刪除於 ' + esc(fmtDate(d.deleted_at) || '—') + (d.purge_at ? ' · 保留到 ' + esc(fmtDate(d.purge_at)) : '') + '</small>' +
-          (left != null ? '<span class="idn-chips sm">' + chip('還剩 ' + left + ' 天', left <= 3 ? 'bad' : 'warn') + '</span>' : '') + '</span>' +
-          '<span class="idn-row-tail col"><button type="button" class="idn-btn sm" data-a="restore" data-id="' + esc(d.identity_id) + '">' + svg(IC.restore) + '復原</button>' +
-          '<button type="button" class="idn-btn ghost sm dng" data-a="purge" data-id="' + esc(d.identity_id) + '">永久刪除</button></span></div>';
+    if (!L.length) return head('最近刪除', '最近沒有刪除的身分。刪除的身分會在這裡保留 ' + restoreDays() + ' 天，期限內都可以復原。');
+    return head('最近刪除', '刪除的身分會保留到下面的日期，期限內可以復原；也可以提前永久刪除。') +
+      '<div class="idn-list idn-dels">' + L.map(function (d) {
+        var left = d.purge_at ? daysLeft(d.purge_at) : null, id = esc(d.identity_id);
+        return '<div class="idn-delrow">' + av(d, 44) + '<span class="idn-row-tx"><b class="idn-name">' + esc(d.nickname) + '</b>' +
+          '<small>@' + esc(d.handle || '') + ' · 刪除於 ' + esc(fmtDate(d.deleted_at) || '—') + '</small>' +
+          (d.purge_at ? '<small>保留到 ' + esc(fmtDate(d.purge_at)) + ' · <b' + (left <= 3 ? ' class="bad"' : '') + '>還剩 ' + left + ' 天</b></small>' : '') +
+          '<span class="idn-delrow-act"><button type="button" class="idn-link" data-a="restore" data-id="' + id + '">復原</button>' +
+          '<button type="button" class="idn-link bad" data-a="purge" data-id="' + id + '">永久刪除</button></span></span></div>';
       }).join('') + '</div>';
   };
   function restoreId(d) {
@@ -1183,12 +1302,11 @@
   }
   function purgeSheet(d, opt) {
     var needPin = !!(d.has_pin || (opt && opt.needPin));
-    openSheet('<div class="idn-sh-avs">' + av(d, 56) + '</div><h3>永久刪除「' + esc(d.nickname) + '」？</h3>' +
+    openSheet('<h3>永久刪除「' + esc(d.nickname) + '」？</h3>' +
       '<p class="idn-sh-p">永久刪除後<b>無法復原</b>：伺服器上的個人資料會清空、專屬 ID @' + esc(d.handle) + ' 會釋出，這台裝置上這個身分的資料也會一起清掉。</p>' +
       '<label class="idn-field"><span>輸入暱稱「' + esc(d.nickname) + '」確認</span><input class="idn-in" data-sh="confirm" autocomplete="off" placeholder="' + esc(d.nickname) + '"></label>' +
       (needPin ? pinField('這個身分有上鎖，請輸入它的 PIN', 'data-sh="pin"') : '') +
-      '<div class="idn-msg" data-sh="msg" role="alert"></div>' +
-      '<div class="idn-sh-btns"><button type="button" class="idn-btn ghost" data-a="shclose">取消</button><button type="button" class="idn-btn danger" data-a="shbtn" data-k="ok">' + svg(IC.trash) + '永久刪除</button></div>', {
+      SH_MSG + shBtns('取消', '永久刪除', 'ok', true), {
       ok: function (sh, btn) {
         var c = (sh.querySelector('[data-sh="confirm"]').value || '').trim();
         if (c !== String(d.nickname || '').trim()) { shMsg(sh, ERR.IDN_CONFIRM); return; }
@@ -1214,11 +1332,10 @@
   // ================================================================ 8. 切換偏好
   SCREENS.prefs = function () {
     var p = prefs(), b = !!S.busy.prefs;
-    return '<div class="idn-glass idn-set">' +
+    return head('切換偏好', '這些偏好跟著帳號走，所有身分與裝置共用。') + '<div class="idn-set idn-prefs">' +
       tog('anim', p.anim !== false, '播放轉場動畫', '切換身分時的液態玻璃轉場', b) +
       tog('sound', p.sound !== false, '提示音', '切換時播放一聲輕柔的提示音', b) +
-      tog('confirm', p.confirm === true, '切換前先確認', '點了身分之後先跳出確認視窗，避免誤觸', b) + '</div>' +
-      '<p class="idn-fine left">這些偏好跟著帳號走，所有身分與裝置共用。</p>';
+      tog('confirm', p.confirm === true, '切換前先確認', '點了身分之後先跳出確認視窗，避免誤觸', b) + '</div>';
   };
   function setPref(k, v) {
     if (S.busy.prefs) return;
@@ -1239,17 +1356,17 @@
   SCREENS.audit = function () {
     if (S.audit === null && !S.busy.audit) after(loadAudit);
     if (S.busy.audit || S.audit === null) {
-      if (S.auditErr) return errorHTML(S.auditErr);
-      return '<div class="idn-glass idn-list" aria-hidden="true">' + [1, 2, 3, 4].map(function () { return '<div class="idn-skrow"><i class="idn-sk av s"></i><div><i class="idn-sk l1"></i><i class="idn-sk l2"></i></div></div>'; }).join('') + '</div><p class="idn-fine" role="status">正在讀取操作紀錄…</p>';
+      if (S.auditErr) return errorHTML(S.auditErr, '讀不到操作紀錄');
+      return head('操作紀錄') + '<div class="idn-list idn-skaudit" aria-hidden="true">' + [1, 2, 3, 4].map(function () { return '<div class="idn-skline"><div><i class="idn-sk l1"></i><i class="idn-sk l2"></i></div></div>'; }).join('') + '</div><p class="idn-fine center" role="status">正在讀取操作紀錄…</p>';
     }
     rightEl.innerHTML = '<button type="button" class="idn-round" data-a="auditload" aria-label="重新整理">' + svg(IC.refresh) + '</button>';
-    if (!S.audit.length) return emptyHTML(IC.clock, '還沒有操作紀錄', '建立、切換、刪除身分時都會記在這裡。');
-    return '<div class="idn-glass idn-list">' + S.audit.map(function (r) {
+    if (!S.audit.length) return head('操作紀錄', '還沒有操作紀錄。建立、切換、刪除身分時都會記在這裡。');
+    return head('操作紀錄', '顯示最近 50 筆。') + '<div class="idn-list">' + S.audit.map(function (r) {
       var d = r.identity_id ? find(r.identity_id) : null, det = r.detail || {};
       var who = d ? d.nickname : (det.nickname || '');
-      return '<div class="idn-row idn-audit"><span class="idn-nav-ic">' + svg(/delete|purge/.test(r.action) ? IC.trash : /switch/.test(r.action) ? IC.swap : /pin/.test(r.action) ? IC.lock : /create/.test(r.action) ? IC.plus : IC.clock) + '</span>' +
-        '<span class="idn-row-tx"><b>' + esc(r.action === 'set_pin' && det.set === false ? '取消 PIN' : (ACTION[r.action] || r.action || '操作')) + '</b><small>' + esc(who ? '「' + who + '」' : '') + (who ? ' · ' : '') + esc(fmtTime(r.at || r.created_at)) + '</small></span></div>';
-    }).join('') + '</div><p class="idn-fine">顯示最近 50 筆</p>';
+      return '<div class="idn-audit"><span class="idn-row-tx"><b>' + esc(r.action === 'set_pin' && det.set === false ? '取消 PIN' : (ACTION[r.action] || r.action || '操作')) + '</b>' + (who ? '<small>「' + esc(who) + '」</small>' : '') + '</span>' +
+        '<time>' + esc(fmtTime(r.at || r.created_at)) + '</time></div>';
+    }).join('') + '</div>';
   };
   function loadAudit() {
     S.busy.audit = true; S.auditErr = null;
@@ -1264,7 +1381,7 @@
   var SH = null;
   function openSheet(html, handlers, opt) {
     SH = { on: handlers || {}, opt: opt || {} };
-    sheetWrap.innerHTML = '<div class="idn-scrim" data-a="shclose"></div><div class="idn-sheet" role="dialog" aria-modal="true"><i class="idn-grab" aria-hidden="true"></i>' + html + '</div>';
+    sheetWrap.innerHTML = '<div class="idn-scrim" data-a="shclose"></div><div class="idn-sheet" role="dialog" aria-modal="true" data-no-press><i class="idn-grab" aria-hidden="true"></i>' + html + '</div>';
     sheetWrap.hidden = false;
     void sheetWrap.offsetWidth;
     sheetWrap.classList.add('on');
@@ -1279,9 +1396,8 @@
   }
   function shMsg(sh, m) { var el = sh.querySelector('[data-sh="msg"]'); if (el) { el.textContent = m; el.classList.add('show'); } }
   function confirmSheet(o, run) {
-    openSheet((o.av ? '<div class="idn-sh-avs">' + av(o.av, 56) + '</div>' : '') + '<h3>' + o.title + '</h3><p class="idn-sh-p">' + o.text + '</p>' +
-      '<div class="idn-msg" data-sh="msg" role="alert"></div>' +
-      '<div class="idn-sh-btns">' + (o.single ? '' : '<button type="button" class="idn-btn ghost" data-a="shclose">取消</button>') + '<button type="button" class="idn-btn' + (o.danger ? ' danger' : '') + '" data-a="shbtn" data-k="ok">' + o.ok + '</button></div>', {
+    openSheet((o.av ? sheetWho(o.av) : '') + '<h3>' + o.title + '</h3><p class="idn-sh-p">' + o.text + '</p>' +
+      SH_MSG + shBtns(o.single ? '' : '取消', o.ok, 'ok', o.danger), {
       ok: function (sh, btn) {
         btn.disabled = true;
         run(function () { closeSheet(); }, function (e) { btn.disabled = false; shMsg(sh, errMsg(e)); });
@@ -1293,7 +1409,7 @@
   function rerenderKeep() { var y = view.scrollTop; render(); view.scrollTop = y; }
   function modelChanged() {
     if (R.name === 'create') { draftSave(); updatePreview(); }
-    else if (R.name === 'id') edFoot();
+    else if (R.name === 'id') { edFoot(); updatePreview(); }
   }
   function newIdentity() {
     if (used() >= maxN()) { toast(errMsg({ code: 'IDN_LIMIT' }), 'bad'); return; }
@@ -1307,6 +1423,8 @@
     open: function (b) { go('id', b.getAttribute('data-id')); },
     'new': newIdentity,
     'switch': function (b) { trySwitch(b.getAttribute('data-id')); },
+    peek: function (b) { peek(b.getAttribute('data-id')); },
+    sortmode: function () { S.sort = !S.sort; rerenderKeep(); },
     // 建立器
     tpl: function (b) {
       var D = S.draft, v = b.getAttribute('data-v'); if (!D || D.tpl === v) return;
@@ -1355,7 +1473,7 @@
     setdef: function (b) { var d = find(b.getAttribute('data-id')); if (d) mutate('set_default', { p_id: d.identity_id }, '已把「' + d.nickname + '」設為預設登入身分').catch(noop); },
     setprim: function (b) {
       var d = find(b.getAttribute('data-id')), p = find(primaryId()); if (!d) return;
-      confirmSheet({ av: d, title: '把「' + esc(d.nickname) + '」設為主身分？', text: '主身分是帳號的代表身分，不能刪除也不能封存。' + (p ? '原本的主身分「' + esc(p.nickname) + '」會變成「日常小號」，之後可以封存或刪除。' : '') + '這台裝置上各身分的資料不會因此對調。', ok: svg(IC.crown) + '設為主身分' }, function (done, fail) {
+      confirmSheet({ av: d, title: '把「' + esc(d.nickname) + '」設為主身分？', text: '主身分是帳號的代表身分，不能刪除也不能封存。' + (p ? '原本的主身分「' + esc(p.nickname) + '」會變成「日常小號」，之後可以封存或刪除。' : '') + '這台裝置上各身分的資料不會因此對調。', ok: '設為主身分' }, function (done, fail) {
         mutate('set_primary', { p_id: d.identity_id }, '「' + d.nickname + '」現在是主身分').then(done, fail);
       });
     },
@@ -1390,7 +1508,7 @@
       if (p === 'handle') { var lv = v.toLowerCase(); if (lv !== v) { var pos = t.selectionStart; t.value = lv; try { t.setSelectionRange(pos, pos); } catch (er) { /* 略過 */ } } v = lv; }
       if (p === 'profile.tags') v = splitTags(v);
       setPath(m, p, v);
-      var c = view.querySelector('[data-cnt="' + p + '"]'); if (c) c.textContent = len(t.value) + ' / ' + t.getAttribute('maxlength');
+      var c = view.querySelector('[data-cnt="' + p + '"]'); if (c) { var mx = +t.getAttribute('maxlength'), n = len(t.value); c.textContent = n + '／' + mx; c.classList.toggle('near', nearMax(n, mx)); }
       if (p === 'handle') handleCheck(v);
       modelChanged();
       return;

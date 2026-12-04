@@ -78,7 +78,7 @@
     var sel = {}, ld = $('wd-load'), li = ld && ld.querySelector('i'); list.slice(0, 4).forEach(function (c) { sel[c.id] = 1; });
     if (li) li.textContent = '';   // 選旅伴時城市還沒搭，載入畫面先不說「正在搭」
     function draw() {
-      pop('<h2>誰要一起去旅行<small>WANDER · ' + esc(CDEF.en) + '</small></h2><p>選一到四位。出發之後你只是看著：他們會自己醒來、吃早餐、分頭去逛、' + esc(CDEF.meet || '黃昏再會合') + '。</p><div class="wd-crewpick">' +
+      pop('<h2>誰要一起去旅行<small>' + esc(CDEF.en) + '</small></h2><p>選一到四位。出發之後你只是看著：他們會自己醒來、吃早餐、分頭去逛、' + esc(CDEF.meet || '黃昏再會合') + '。</p><div class="wd-crewpick">' +
         list.slice(0, 24).map(function (c) { return '<button type="button" data-id="' + esc(c.id) + '" class="' + (sel[c.id] ? 'on' : '') + '"><span class="av">' + face({ name: c.name, avatar: c.avatar, color: sel[c.id] ? '#CDB58A' : '#9AA4B0' }) + '</span><span>' + esc(c.name) + '</span></button>'; }).join('') +
         '</div><div class="wd-btns"><button class="wd-btn pri" data-go type="button"' + (Object.keys(sel).length ? '' : ' disabled') + '>出發</button></div>', { mid: true, lock: true }, function (b) {
         if (b.dataset.id) { var id = b.dataset.id; if (sel[id]) delete sel[id]; else if (Object.keys(sel).length < 4) sel[id] = 1; else toast('最多四位'); draw(); }
@@ -152,7 +152,7 @@
   })();
   function showAway(sum, gap) {
     var rows = sum.keys.slice(-5).map(function (e) { return '<div class="wd-row"><i class="dot" style="--k:' + TYC[e.ty] + '"></i><div class="t">' + esc(e.text) + '<small>' + dayName(e.d) + ' ' + sim.fmt(e.t) + '</small></div></div>'; }).join('');
-    pop('<h2>你不在的時候<small>WHILE YOU WERE AWAY</small></h2><p>你離開了 ' + mins(gap / 60) + '。這段時間旅人們過了 ' + mins(sum.to - sum.from) + '，發生了 ' + sum.n + ' 件事' + (sum.photos ? '，拍了 ' + sum.photos + ' 張照片' : '') + (sum.places.length ? '，新去了' + sum.places.slice(0, 4).map(poiName).join('、') : '') + '。</p>' + rows + '<div class="wd-btns"><button class="wd-btn pri" data-x type="button">看看現在</button><button class="wd-btn" data-l type="button">打開時間線</button></div>', {}, function (b) { closePop(); if (b.hasAttribute('data-l')) openTab('line'); });
+    pop('<h2>你不在的時候</h2><p>你離開了 ' + mins(gap / 60) + '。這段時間旅人們過了 ' + mins(sum.to - sum.from) + '，發生了 ' + sum.n + ' 件事' + (sum.photos ? '，拍了 ' + sum.photos + ' 張照片' : '') + (sum.places.length ? '，新去了' + sum.places.slice(0, 4).map(poiName).join('、') : '') + '。</p>' + rows + '<div class="wd-btns"><button class="wd-btn pri" data-x type="button">看看現在</button><button class="wd-btn" data-l type="button">打開時間線</button></div>', {}, function (b) { closePop(); if (b.hasAttribute('data-l')) openTab('line'); });
   }
 
   // ---------- 右側頭像列 ----------
@@ -402,7 +402,7 @@
       var inner = '<span class="t">' + esc(c.name) + (c.tag ? '<small>' + esc(c.tag) + '</small>' : '') + '</span><em' + (ok ? ' class="go"' : '') + '>' + (here ? '現在在這裡' : ok ? (has ? '接著上次 ›' : '出發 ›') : '製作中') + '</em>';
       return ok && !here ? '<button type="button" class="wd-opt" data-city="' + esc(c.id) + '">' + inner + '</button>' : '<div class="wd-opt' + (ok ? '' : ' wip') + '">' + inner + '</div>';
     }).join('');
-    pop('<h2>' + esc(R.name) + '<small>' + esc(R.en) + ' · 選一座城市</small></h2><div class="wd-map">' + svg + pins + '</div><p class="wd-hint">底圖只有海岸線和幾條大河。亮著的點是已經建好的城市，其餘標「製作中」。</p>' + rows +
+    pop('<h2>' + esc(R.name) + '<small>選一座城市</small></h2><div class="wd-map">' + svg + pins + '</div><p class="wd-hint">底圖只有海岸線和幾條大河。亮著的點是已經建好的城市，其餘標「製作中」。</p>' + rows +
       '<p class="wd-hint" style="margin-top:8px">每座城市是各自獨立的一趟旅行。換城市的時候，現在這一趟會先存起來，之後回來可以接著看。</p><div class="wd-btns"><button class="wd-btn pri" data-x type="button">好</button></div>', {}, function (b) {
       if (b.dataset.city) { goCity(b.dataset.city); return; }
       if (b.dataset.nocity) { toast(b.classList.contains('here') ? '現在就在' + b.dataset.nocity : b.dataset.nocity + '還在製作中'); return; }
@@ -554,7 +554,7 @@
     var LY = [['buildings', '3D 建築', '關掉只留地面與道路'], ['avatars', '角色頭像', ''], ['trails', '旅行軌跡', '今天走過的路'], ['names', '景點名稱', ''], ['shops', '店舖標記', '拉近才會出現'], ['transit', '公共交通', '地鐵線、車站、渡口'], ['weather', '天氣效果', '雨、雪'], ['history', '歷史事件', '今天吃飯、拍照、買東西的位置'], ['crowd', '城市人流', '行人與車']];
     var WIP = ['自然地形', '建築剖面', '未探索區域'], q = (window.Wander3D && window.Wander3D.W3D.quality) || 'auto', fx = V && V.fx ? V.fx : null, fxs = fx ? (fx.setting === 'lite' ? 'on' : fx.setting) : 'off';
     var fxNote = !fx ? '' : fx.state.failed ? '這台裝置開不了後製（' + (fx.state.why === 'no-hdr' ? '不支援 HDR 畫布' : '畫出來是黑的') + '），已經自動關掉。' : fx.setting === 'auto' ? (fx.level === 2 ? '目前：全開。' : fx.level === 1 ? '目前：精簡（沒有景深與銳化）。' : fx.cap < 2 && q !== 'low' ? '目前：關。開著的時候畫面太慢，自動關掉了；想再試可以選「開」。' : '目前：關（低畫質不開）。') : '';
-    var h = '<h2>地圖與設定<small>MAP LAYERS</small></h2><div class="wd-h" style="margin-top:14px">圖層</div>' + LY.map(function (l) { return '<button type="button" class="wd-opt' + (ui.layers[l[0]] ? ' on' : '') + '" data-ly="' + l[0] + '"><span class="t">' + l[1] + (l[2] ? '<small>' + l[2] + '</small>' : '') + '</span><i class="sw"></i></button>'; }).join('') +
+    var h = '<h2>地圖與設定</h2><div class="wd-h" style="margin-top:14px">圖層</div>' + LY.map(function (l) { return '<button type="button" class="wd-opt' + (ui.layers[l[0]] ? ' on' : '') + '" data-ly="' + l[0] + '"><span class="t">' + l[1] + (l[2] ? '<small>' + l[2] + '</small>' : '') + '</span><i class="sw"></i></button>'; }).join('') +
       WIP.map(function (n) { return '<div class="wd-opt wip"><span class="t">' + n + '</span><em>製作中</em></div>'; }).join('') +
       '<div class="wd-h">天氣</div><div class="wd-pick">' + [['auto', '交給模擬'], ['clear', '晴'], ['cloudy', '多雲'], ['drizzle', '小雨'], ['rain', '雨'], ['snow', '雪'], ['fog', '霧']].map(function (x) { return '<button type="button" data-wx="' + x[0] + '"' + (ui.wx === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div><p class="wd-hint">指定之後旅人也會照著反應（下雨會撐傘、躲雨）。和現實天氣同步需要接天氣服務，還沒做。</p>' +
       '<div class="wd-h">離開畫面的時候</div><div class="wd-pick">' + [['real', '跟現實時間一起走'], ['speed', '照目前倍速繼續'], ['pause', '暫停']].map(function (x) { return '<button type="button" data-off="' + x[0] + '"' + (ui.offline === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div><p class="wd-hint">離開時不會佔用裝置。回來才把這段時間一次算完，最多補三天。</p>' +
