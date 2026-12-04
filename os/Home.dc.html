@@ -11,6 +11,7 @@
 <script src="icons.js"></script>
 <script src="adapters.js"></script>
 <script src="home-library.js"></script>
+<script src="wall-lib.js"></script><!-- 自己上傳過的桌布（「我的」分類，IndexedDB） -->
 <script src="lib/dc-runtime.js"></script>
 </head>
 <body>
@@ -277,6 +278,7 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
 .dthp{position:relative;display:block;width:118px;height:150px;border-radius:18px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--wk-line-2)}
 .dthp i{position:absolute;top:14px;width:44px;height:44px;border-radius:12px!important}.dthp i:nth-child(1){left:12px}.dthp i:nth-child(2){left:62px}.dthp i.w2{left:12px;top:66px;width:94px;height:44px}
 .wps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.wpm{position:relative;display:block}.wpm>.wpt{display:block}.wpx{position:absolute;right:4px;top:4px;width:24px;height:24px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:rgba(20,20,24,.62);color:#FFFFFF;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .wpt{position:relative;height:118px;border-radius:16px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--wk-line-2)}.wpt span{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:11px;font-weight:600;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}
 .wpt.wlt2 span{color:#27313D;text-shadow:0 0 6px rgba(255,255,255,.8)}
 .wpt[aria-pressed="true"]{box-shadow:0 0 0 2px var(--wk-surface-solid),0 0 0 3.5px var(--wk-acc)}
@@ -1377,8 +1379,10 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
     <div class="klab">桌面風格 · 桌布＋所有小組件</div>
     <div class="dths ns"><sc-for list="{{wpp.themes}}" as="q" hint-placeholder-count="6"><button sc-camel-on-click="{{q.go}}"><span class="dthp" style="background: {{q.bg}}"><i style="{{q.pv}}"></i><i style="{{q.pv}}"></i><i class="w2" style="{{q.pv}}"></i></span><b>{{q.n}}</b><small>{{q.d}}</small></button></sc-for></div>
     <div class="klab">桌布</div>
+    <div class="wplc ns wk-cap-soft" data-wk-capsule="wp-fams" role="tablist" aria-label="桌布色系"><sc-for list="{{wpp.fams}}" as="wpf" hint-placeholder-count="5"><button role="tab" aria-selected="{{wpf.on}}" sc-camel-on-click="{{wpf.go}}">{{wpf.n}}</button></sc-for></div>
     <div class="wps">
-      <label class="wpt wpu" aria-label="上傳照片當桌布"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5M7.5 9.5L12 5l4.5 4.5M5 19h14"></path></svg><span>上傳照片</span><input type="file" accept="image/*" sc-camel-on-change="{{wpp.onUp}}"></label>
+      <label class="wpt wpu" aria-label="上傳自己的圖當桌布"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5M7.5 9.5L12 5l4.5 4.5M5 19h14"></path></svg><span>上傳自己的圖</span><input type="file" accept="image/*" sc-camel-on-change="{{wpp.onUp}}"></label>
+      <sc-for list="{{wpp.mine}}" as="wm" hint-placeholder-count="0"><span class="wpm"><button class="wpt" aria-pressed="{{wm.on}}" aria-label="我的桌布" sc-camel-on-click="{{wm.go}}" style="background: {{wm.bg}}; width: 100%"><span>我的</span></button><button class="wpx" aria-label="從「我的」移除這張" sc-camel-on-click="{{wm.del}}"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></span></sc-for>
       <sc-if value="{{wpp.hasUp}}" hint-placeholder-val="{{false}}"><button class="wpt" aria-pressed="true" style="background: {{wpp.upBg}}"><span>我的照片</span></button></sc-if>
       <sc-if value="{{wpp.hasPhoto}}" hint-placeholder-val="{{false}}"><button class="wpt" aria-pressed="{{wpp.photoOn}}" sc-camel-on-click="{{wpp.usePhoto}}" style="background: {{wpp.photoBg}}"><span>相簿照片</span></button></sc-if>
       <sc-for list="{{wpp.pres}}" as="q" hint-placeholder-count="12"><button class="wpt {{q.lc}}" aria-pressed="{{q.on}}" sc-camel-on-click="{{q.go}}" style="background: {{q.bg}}"><span>{{q.n}}</span></button></sc-for>
@@ -1466,11 +1470,11 @@ class Component extends DCLogic {
   };
   DEF = { pages: [['forum', 'closet', 'mood', 'me'], ['space', 'photos', 'music', 'cycle', 'neon', 'eats', 'camera', 'map', 'notes', 'wallet', 'clock', 'settings', 'sms', 'diary', 'anima', 'memory', 'gallery', 'roundtable', 'debate', 'werewolf', 'library', 'ledger'], ['tycoon', 'gamecreator', 'boardclub', 'buddy', 'store', 'paint', 'wander', 'connect', 'identity']], dock: ['chat', 'moments', 'phone', 'mail'] };
   // 霧（預設，淺色系統配色）：霧藍水彩暈＋紙紋（紙紋在 .wmist，用 CSS 類別畫，色相配色才會跟著換色）
-  WPM = { id: 'mist', n: '霧', bg: 'radial-gradient(130% 62% at 12% -6%, var(--mw-a), transparent 64%), radial-gradient(80% 42% at 104% 34%, var(--mw-b), transparent 72%), radial-gradient(120% 48% at 40% 104%, rgba(255,255,255,.95), rgba(255,255,255,0) 72%), linear-gradient(180deg, var(--mw-0) 0%, var(--mw-1) 34%, var(--mw-2) 66%, var(--mw-3) 100%)', o1: 'rgba(255,255,255,.55)', o2: 'var(--mw-o, rgba(150,180,215,.3))', o3: 'rgba(255,255,255,.6)', light: true, tex: 'wmist' };
+  WPM = { id: 'mist', n: '霧', f: 'cool', bg: 'radial-gradient(130% 62% at 12% -6%, var(--mw-a), transparent 64%), radial-gradient(80% 42% at 104% 34%, var(--mw-b), transparent 72%), radial-gradient(120% 48% at 40% 104%, rgba(255,255,255,.95), rgba(255,255,255,0) 72%), linear-gradient(180deg, var(--mw-0) 0%, var(--mw-1) 34%, var(--mw-2) 66%, var(--mw-3) 100%)', o1: 'rgba(255,255,255,.55)', o2: 'var(--mw-o, rgba(150,180,215,.3))', o3: 'rgba(255,255,255,.6)', light: true, tex: 'wmist' };
   WPS = [
-    { n: '夜藍', bg: 'linear-gradient(180deg, var(--nw-0, #27314C) 0%, var(--nw-1, #20283D) 55%, var(--nw-2, #1B2131) 100%)', o1: 'var(--nw-o1, rgba(112,152,236,.4))', o2: 'var(--nw-o2, rgba(150,130,236,.3))', o3: 'var(--nw-o3, rgba(240,144,200,.15))' },   // 夜的預設桌布：柔和的深灰藍；系統配色選「深夜」時（--nw-*，寫在上面的 style）是原本比較黑的那一版
-    { n: '極光', bg: 'linear-gradient(180deg, #081B2A 0%, #06121D 55%, #040A11 100%)', o1: 'rgba(60,220,190,.42)', o2: 'rgba(90,140,255,.42)', o3: 'rgba(170,120,255,.3)' },
-    { n: '暮紫', bg: 'linear-gradient(180deg, #1A1036 0%, #100A24 55%, #080512 100%)', o1: 'rgba(190,120,255,.5)', o2: 'rgba(255,120,170,.34)', o3: 'rgba(255,190,120,.24)' }
+    { n: '夜藍', f: 'dark', bg: 'linear-gradient(180deg, var(--nw-0, #27314C) 0%, var(--nw-1, #20283D) 55%, var(--nw-2, #1B2131) 100%)', o1: 'var(--nw-o1, rgba(112,152,236,.4))', o2: 'var(--nw-o2, rgba(150,130,236,.3))', o3: 'var(--nw-o3, rgba(240,144,200,.15))' },   // 夜的預設桌布：柔和的深灰藍；系統配色選「深夜」時（--nw-*，寫在上面的 style）是原本比較黑的那一版
+    { n: '極光', f: 'dark', bg: 'linear-gradient(180deg, #081B2A 0%, #06121D 55%, #040A11 100%)', o1: 'rgba(60,220,190,.42)', o2: 'rgba(90,140,255,.42)', o3: 'rgba(170,120,255,.3)' },
+    { n: '暮紫', f: 'dark', bg: 'linear-gradient(180deg, #1A1036 0%, #100A24 55%, #080512 100%)', o1: 'rgba(190,120,255,.5)', o2: 'rgba(255,120,170,.34)', o3: 'rgba(255,190,120,.24)' }
   ];
   PIPC = [[16, 64], [266, 64], [16, 421], [266, 421]];
   // ================= 桌面小組件 · 桌布 =================
@@ -1528,19 +1532,24 @@ class Component extends DCLogic {
     zhouN: [[0, '夜班中'], [8, '下夜班，補眠'], [15, '起床吃飯'], [17, '在家休息'], [19, '準備上夜班'], [20, '夜班中']]
   };
   WPX = [
-    { id: 'wp3', n: '霓虹雨夜', bg: 'repeating-linear-gradient(105deg, rgba(255,255,255,0) 0 22px, rgba(170,210,255,.07) 22px 23px), radial-gradient(60% 40% at 80% 15%, rgba(255,95,190,.38), transparent 70%), radial-gradient(70% 45% at 10% 80%, rgba(60,220,255,.3), transparent 70%), linear-gradient(180deg, #0B1030, #070A1C)', o1: 'rgba(255,100,200,.35)', o2: 'rgba(80,200,255,.3)', o3: 'rgba(150,110,255,.25)' },
-    { id: 'wp4', n: '星塵', bg: 'radial-gradient(circle, rgba(255,255,255,.85) 0 1px, transparent 1.6px) 0 0 / 52px 58px, radial-gradient(circle, rgba(190,210,255,.6) 0 .8px, transparent 1.3px) 26px 19px / 41px 47px, radial-gradient(60% 40% at 50% 0%, rgba(120,140,255,.35), transparent 70%), linear-gradient(180deg, #0C1028, #05060F)', o1: 'rgba(120,150,255,.3)', o2: 'rgba(200,150,255,.22)', o3: 'rgba(255,150,200,.16)' },
-    { id: 'wp5', n: '深海', bg: 'radial-gradient(60% 40% at 50% 0%, rgba(111,180,255,.4), transparent 70%), radial-gradient(circle, rgba(170,220,255,.5) 0 1.5px, transparent 2px) 0 0 / 60px 80px, linear-gradient(180deg, #08304F, #04182B 70%, #020E1A)', o1: 'rgba(80,180,255,.35)', o2: 'rgba(60,230,210,.25)', o3: 'rgba(120,140,255,.2)' },
-    { id: 'wp6', n: '晚霞', bg: 'radial-gradient(45% 28% at 50% 78%, rgba(255,226,160,.6), transparent 70%), linear-gradient(180deg, #2B2354 0%, #7A4C8C 45%, #E58A8A 80%, #F3B28C 100%)', o1: 'rgba(255,170,190,.3)', o2: 'rgba(255,210,150,.25)', o3: 'rgba(190,150,255,.2)' },
-    { id: 'wp7', n: '夢核雲', bg: 'radial-gradient(40% 18% at 30% 70%, rgba(255,255,255,.75), transparent 70%), radial-gradient(35% 16% at 72% 62%, rgba(255,240,250,.7), transparent 70%), radial-gradient(50% 20% at 55% 88%, rgba(255,255,255,.65), transparent 70%), linear-gradient(180deg, #5B7FD6 0%, #8FA8EE 45%, #E6C8E8 100%)', o1: 'rgba(255,200,230,.3)', o2: 'rgba(255,240,170,.25)', o3: 'rgba(200,180,255,.25)', light: true },
-    { id: 'wp8', n: '黑白網點', bg: 'radial-gradient(circle, rgba(255,255,255,.18) 0 1.4px, transparent 1.8px) 0 0 / 9px 9px, radial-gradient(70% 50% at 70% 20%, rgba(255,255,255,.18), transparent 70%), linear-gradient(180deg, #2A2A2E, #0E0E10)', o1: 'rgba(255,255,255,.12)', o2: 'rgba(200,200,210,.1)', o3: 'rgba(255,255,255,.08)' },
-    { id: 'wp9', n: '奶油格紋', bg: 'linear-gradient(rgba(214,180,150,.28) 1px, transparent 1px) 0 0 / 26px 26px, linear-gradient(90deg, rgba(214,180,150,.28) 1px, transparent 1px) 0 0 / 26px 26px, linear-gradient(180deg, #FBF3EA, #F2E4D6)', o1: 'rgba(255,200,215,.35)', o2: 'rgba(255,230,180,.3)', o3: 'rgba(255,190,200,.25)', light: true },
-    { id: 'wp10', n: '粉霧', bg: 'radial-gradient(60% 50% at 75% 20%, rgba(255,180,215,.85), transparent 70%), radial-gradient(60% 50% at 20% 80%, rgba(210,190,255,.75), transparent 70%), #FBEFF5', o1: 'rgba(255,170,210,.4)', o2: 'rgba(200,180,255,.35)', o3: 'rgba(255,220,240,.3)', light: true },
-    { id: 'wp11', n: '薄荷', bg: 'radial-gradient(70% 50% at 80% 10%, rgba(180,230,205,.95), transparent 70%), linear-gradient(180deg, #E9F5EE, #D2EADB)', o1: 'rgba(150,230,200,.4)', o2: 'rgba(170,220,255,.3)', o3: 'rgba(255,230,190,.25)', light: true },
+    { id: 'wp3', n: '霓虹雨夜', f: 'dark', bg: 'repeating-linear-gradient(105deg, rgba(255,255,255,0) 0 22px, rgba(170,210,255,.07) 22px 23px), radial-gradient(60% 40% at 80% 15%, rgba(255,95,190,.38), transparent 70%), radial-gradient(70% 45% at 10% 80%, rgba(60,220,255,.3), transparent 70%), linear-gradient(180deg, #0B1030, #070A1C)', o1: 'rgba(255,100,200,.35)', o2: 'rgba(80,200,255,.3)', o3: 'rgba(150,110,255,.25)' },
+    { id: 'wp4', n: '星塵', f: 'dark', bg: 'radial-gradient(circle, rgba(255,255,255,.85) 0 1px, transparent 1.6px) 0 0 / 52px 58px, radial-gradient(circle, rgba(190,210,255,.6) 0 .8px, transparent 1.3px) 26px 19px / 41px 47px, radial-gradient(60% 40% at 50% 0%, rgba(120,140,255,.35), transparent 70%), linear-gradient(180deg, #0C1028, #05060F)', o1: 'rgba(120,150,255,.3)', o2: 'rgba(200,150,255,.22)', o3: 'rgba(255,150,200,.16)' },
+    { id: 'wp5', n: '深海', f: 'dark', bg: 'radial-gradient(60% 40% at 50% 0%, rgba(111,180,255,.4), transparent 70%), radial-gradient(circle, rgba(170,220,255,.5) 0 1.5px, transparent 2px) 0 0 / 60px 80px, linear-gradient(180deg, #08304F, #04182B 70%, #020E1A)', o1: 'rgba(80,180,255,.35)', o2: 'rgba(60,230,210,.25)', o3: 'rgba(120,140,255,.2)' },
+    { id: 'wp6', n: '晚霞', f: 'warm', bg: 'radial-gradient(45% 28% at 50% 78%, rgba(255,226,160,.6), transparent 70%), linear-gradient(180deg, #2B2354 0%, #7A4C8C 45%, #E58A8A 80%, #F3B28C 100%)', o1: 'rgba(255,170,190,.3)', o2: 'rgba(255,210,150,.25)', o3: 'rgba(190,150,255,.2)' },
+    { id: 'wp7', n: '夢核雲', f: 'cool', bg: 'radial-gradient(40% 18% at 30% 70%, rgba(255,255,255,.75), transparent 70%), radial-gradient(35% 16% at 72% 62%, rgba(255,240,250,.7), transparent 70%), radial-gradient(50% 20% at 55% 88%, rgba(255,255,255,.65), transparent 70%), linear-gradient(180deg, #5B7FD6 0%, #8FA8EE 45%, #E6C8E8 100%)', o1: 'rgba(255,200,230,.3)', o2: 'rgba(255,240,170,.25)', o3: 'rgba(200,180,255,.25)', light: true },
+    { id: 'wp8', n: '黑白網點', f: 'mono', bg: 'radial-gradient(circle, rgba(255,255,255,.18) 0 1.4px, transparent 1.8px) 0 0 / 9px 9px, radial-gradient(70% 50% at 70% 20%, rgba(255,255,255,.18), transparent 70%), linear-gradient(180deg, #2A2A2E, #0E0E10)', o1: 'rgba(255,255,255,.12)', o2: 'rgba(200,200,210,.1)', o3: 'rgba(255,255,255,.08)' },
+    { id: 'wp9', n: '奶油格紋', f: 'warm', bg: 'linear-gradient(rgba(214,180,150,.28) 1px, transparent 1px) 0 0 / 26px 26px, linear-gradient(90deg, rgba(214,180,150,.28) 1px, transparent 1px) 0 0 / 26px 26px, linear-gradient(180deg, #FBF3EA, #F2E4D6)', o1: 'rgba(255,200,215,.35)', o2: 'rgba(255,230,180,.3)', o3: 'rgba(255,190,200,.25)', light: true },
+    { id: 'wp10', n: '粉霧', f: 'warm', bg: 'radial-gradient(60% 50% at 75% 20%, rgba(255,180,215,.85), transparent 70%), radial-gradient(60% 50% at 20% 80%, rgba(210,190,255,.75), transparent 70%), #FBEFF5', o1: 'rgba(255,170,210,.4)', o2: 'rgba(200,180,255,.35)', o3: 'rgba(255,220,240,.3)', light: true },
+    { id: 'wp11', n: '薄荷', f: 'cool', bg: 'radial-gradient(70% 50% at 80% 10%, rgba(180,230,205,.95), transparent 70%), linear-gradient(180deg, #E9F5EE, #D2EADB)', o1: 'rgba(150,230,200,.4)', o2: 'rgba(170,220,255,.3)', o3: 'rgba(255,230,190,.25)', light: true },
     // 手繪灰套裝（Icon 工坊的「手繪灰」）：插畫 @沉沉默animals（經作者同意使用，os/art/shenmo/）；「小饅頭」兩張是餘溫自己畫的（os/art/handdrawn/）
-    { id: 'wp12', n: '手繪灰', bg: 'url("art/shenmo/home-wallpaper.webp") center / cover no-repeat, #EDEDED', o1: 'rgba(255,255,255,.18)', o2: 'rgba(200,200,200,.12)', o3: 'rgba(255,255,255,.12)', light: true },
-    { id: 'wp13', n: '小饅頭晚安', bg: 'url("art/handdrawn/wall-home.svg") center bottom / cover no-repeat, #ECECE9', o1: 'rgba(255,255,255,.18)', o2: 'rgba(200,200,200,.12)', o3: 'rgba(255,255,255,.12)', light: true },
-    { id: 'wp14', n: '小饅頭·夜', bg: 'url("art/handdrawn/wall-home-dark.svg") center bottom / cover no-repeat, #262628', o1: 'rgba(255,255,255,.06)', o2: 'rgba(180,180,180,.05)', o3: 'rgba(255,255,255,.05)' }
+    { id: 'wp12', n: '手繪灰', f: 'mono', bg: 'url("art/shenmo/home-wallpaper.webp") center / cover no-repeat, #EDEDED', o1: 'rgba(255,255,255,.18)', o2: 'rgba(200,200,200,.12)', o3: 'rgba(255,255,255,.12)', light: true },
+    { id: 'wp13', n: '小饅頭晚安', f: 'mono', bg: 'url("art/handdrawn/wall-home.svg") center bottom / cover no-repeat, #ECECE9', o1: 'rgba(255,255,255,.18)', o2: 'rgba(200,200,200,.12)', o3: 'rgba(255,255,255,.12)', light: true },
+    { id: 'wp14', n: '小饅頭·夜', f: 'mono', bg: 'url("art/handdrawn/wall-home-dark.svg") center bottom / cover no-repeat, #262628', o1: 'rgba(255,255,255,.06)', o2: 'rgba(180,180,180,.05)', o3: 'rgba(255,255,255,.05)' },
+    // 灰黑白：餘溫自己用程式畫的四張（os/art/mono/，見 THIRD_PARTY_NOTICES.md）
+    { id: 'wp15', n: '煙霧星空', f: 'mono', bg: 'url("art/mono/smoke-stars.webp") center / cover no-repeat, #202022', o1: 'rgba(255,255,255,.05)', o2: 'rgba(200,200,200,.04)', o3: 'rgba(255,255,255,.04)' },
+    { id: 'wp16', n: '朦朧愛心', f: 'mono', bg: 'url("art/mono/blur-hearts.webp") center / cover no-repeat, #ECECEA', o1: 'rgba(255,255,255,.18)', o2: 'rgba(200,200,200,.1)', o3: 'rgba(255,255,255,.12)', light: true },
+    { id: 'wp17', n: '黑白蕾絲', f: 'mono', bg: 'url("art/mono/gothic-lace.webp") center / cover no-repeat, #F2F1EF', o1: 'rgba(255,255,255,.18)', o2: 'rgba(200,200,200,.1)', o3: 'rgba(255,255,255,.12)', light: true },
+    { id: 'wp18', n: '拱窗光', f: 'mono', bg: 'url("art/mono/arch-light.webp") center / cover no-repeat, #1A1A1C', o1: 'rgba(255,255,255,.05)', o2: 'rgba(200,200,200,.04)', o3: 'rgba(255,255,255,.04)' }
   ];
   // 桌面風格：一鍵套用桌布＋所有小組件的樣式
   DTH = [
@@ -1728,7 +1737,7 @@ class Component extends DCLogic {
     if (!/^image\//.test(f.type || 'image/')) { this.flash('請選一張圖片'); return; }
     try {
       const url = URL.createObjectURL(f), im = new Image();
-      im.onload = () => { try { const k = Math.min(1, 1100 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); const u = cv.toDataURL('image/jpeg', 0.82); this.wallSet({ id: 'upload', bg: 'url("' + u + '") center / cover no-repeat', blur: 0, dim: 10, orb: false }); this.flash('已換成你的照片'); } catch (x) { this.flash('這張圖片讀不出來'); } try { URL.revokeObjectURL(url); } catch (x) {} };
+      im.onload = () => { try { const k = Math.min(1, 1600 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); const u = cv.toDataURL('image/jpeg', 0.82); this.wallSet({ id: 'upload', bg: 'url("' + u + '") center / cover no-repeat', blur: 0, dim: 10, orb: false }); this.flash('已換成你的照片'); this.wpMineAdd(u); } catch (x) { this.flash('這張圖片讀不出來'); } try { URL.revokeObjectURL(url); } catch (x) {} };
       im.onerror = () => this.flash('這張圖片讀不出來'); im.src = url;
     } catch (x) { this.flash('這張圖片讀不出來'); }
     try { e.target.value = ''; } catch (x) {}
@@ -2015,15 +2024,27 @@ class Component extends DCLogic {
     return this.WPLIB.filter((r) => cat === 'all' || r[2] === cat).map((r) => { const c = r[4] % 10, rw = Math.floor(r[4] / 10); return { on: s.wall.id === 'lib:' + r[0] ? 'true' : 'false', aria: '桌布 ' + r[0], bp: ((c / 9) * 100).toFixed(3) + '% ' + ((rw / 8) * 100).toFixed(3) + '%', go: () => this.wpLibSet(r[0]) }; });
   }
   wpLibSet(id) { const r = this.WPLIB.find((x) => x[0] === id); if (!r) return; this.wallSet({ id: 'lib:' + id, bg: 'url("' + r[1] + '") center / cover no-repeat', blur: this.state.wall.blur || 0, dim: r[3] ? 10 : 18, orb: false }); }
+  // 桌布按色系分類：f 是預先用每張桌布的顏色（漸層的色標平均）算好寫進資料的（mono 灰黑白／warm 暖色／cool 冷色／dark 深色），不在執行時算
+  WPFAM = [['all', '全部'], ['mono', '灰黑白'], ['warm', '暖色'], ['cool', '冷色'], ['dark', '深色'], ['mine', '我的']];
+  // 「我的」：自己上傳過的桌布（os/wall-lib.js，IndexedDB，最多 12 張）；正在用的那張照舊存在 warmth.wallpaper
+  wpMineLoad() { const L = window.WarmthWallLib; if (!L) return; this._wpMineAsk = true; L.list('home').then((x) => this.setState({ wpMine: x })); }
+  wpMineAdd(u) { const L = window.WarmthWallLib; if (!L) return; L.add('home', u).then(() => this.wpMineLoad(), () => {}); }
+  wpMineDel(it) { const L = window.WarmthWallLib; if (!L) return; L.del(it.id).then(() => { this.wpMineLoad(); this.flash('已從「我的」移除'); }, () => {}); }
   wppVals() {
     const s = this.state, w = s.wall;
+    if (s.wpOn && !this._wpMineAsk) setTimeout(() => this.wpMineLoad(), 0);
+    if (!s.wpOn) this._wpMineAsk = false;
+    const mine = s.wpMine || [], fam = s.wpFam || 'all', curImg = w.id === 'upload' ? w.bg : '';
     let ph = null; try { const o = JSON.parse(window.localStorage.getItem('warmth.wallpaper') || 'null'); if (o && o.bg && o.id !== 'upload' && !/^lib:/.test(String(o.id)) && !this.wallPresets().some((x) => x.id === o.id)) ph = o; } catch (e) { ph = null; }
     return {
       on: !!s.wpOn, close: () => this.setState({ wpOn: false }),
-      pres: this.wallPresets().map((p) => ({ n: p.id === 'mist' ? this.mistName() : p.n, bg: p.bg, lc: p.light ? 'wlt2' : '', on: w.id === p.id ? 'true' : 'false', go: () => this.wallSet(Object.assign(this.wallPreset(p.id), { blur: w.blur, dim: w.dim })) })),
-      hasPhoto: !!ph || w.id === 'photo', photoBg: w.id === 'photo' ? w.bg : ph ? ph.bg : 'none', photoOn: w.id === 'photo' ? 'true' : 'false', usePhoto: () => { if (ph) this.wallSet({ id: ph.id || 'photo', bg: ph.bg, blur: 0, dim: 10, orb: false }); },
+      fams: this.WPFAM.filter((c) => c[0] !== 'mine' || mine.length).map((c) => ({ n: c[1], on: String(fam === c[0]), go: () => this.setState({ wpFam: c[0] }) })),
+      showOwn: fam === 'all' || fam === 'mine',
+      mine: fam === 'all' || fam === 'mine' ? mine.map((it) => { const bg = 'url("' + it.url + '") center / cover no-repeat'; return { bg, on: String(curImg === bg), go: () => this.wallSet({ id: 'upload', bg, blur: w.blur || 0, dim: 10, orb: false }), del: () => this.wpMineDel(it) }; }) : [],
+      pres: this.wallPresets().filter((p) => fam === 'all' || p.f === fam).map((p) => ({ n: p.id === 'mist' ? this.mistName() : p.n, bg: p.bg, lc: p.light ? 'wlt2' : '', on: w.id === p.id ? 'true' : 'false', go: () => this.wallSet(Object.assign(this.wallPreset(p.id), { blur: w.blur, dim: w.dim })) })),
+      hasPhoto: (!!ph || w.id === 'photo') && (fam === 'all' || fam === 'mine'), photoBg: w.id === 'photo' ? w.bg : ph ? ph.bg : 'none', photoOn: w.id === 'photo' ? 'true' : 'false', usePhoto: () => { if (ph) this.wallSet({ id: ph.id || 'photo', bg: ph.bg, blur: 0, dim: 10, orb: false }); },
       libN: this.WPLIB.length, libD: this.WPLIB.length ? 'flex' : 'none', libCats: this.WPLIB.length ? this.wpLibCats() : [], libs: this.wpLibVals(),
-      hasUp: w.id === 'upload', upBg: w.id === 'upload' ? w.bg : 'none', onUp: (e) => this.wallUpload(e),
+      hasUp: w.id === 'upload' && (fam === 'all' || fam === 'mine') && !mine.some((it) => 'url("' + it.url + '") center / cover no-repeat' === w.bg), upBg: w.id === 'upload' ? w.bg : 'none', onUp: (e) => this.wallUpload(e),
       blur: w.blur || 0, onBlur: (e) => this.wallAdj({ blur: +((e && e.target && e.target.value) || 0) }), dim: w.dim || 0, onDim: (e) => this.wallAdj({ dim: +((e && e.target && e.target.value) || 0) }),
       orb: w.orb ? 'true' : 'false', orbBg: w.orb ? 'var(--wk-acc)' : 'var(--wk-line-2)', orbT: w.orb ? 'translateX(20px)' : 'none', togOrb: () => this.wallAdj({ orb: !w.orb }), themes: this.DTH.map((t, i) => ({ n: t[0], d: t[1], bg: this.wallPreset(t[2]).bg, pv: this.wBox(Object.assign(this.wDefSt(), t[3])).box, go: () => this.wTheme(i) }))
     };

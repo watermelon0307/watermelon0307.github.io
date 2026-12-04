@@ -70,10 +70,17 @@ SOFTWARE.
   給主畫面時鐘的「粗襯線」字體與「手繪灰」套裝用（CSS 裡叫 WarmthDidone）。Copyright 2017 The Playfair Display Project Authors，
   SIL Open Font License 1.1（Reserved Font Name "Playfair Display"），全文在 `os/fonts/OFL-PlayfairDisplay.txt`。
 
-## 手繪灰套裝（`os/art/handdrawn/`）
+## 手繪灰套裝插畫（`os/art/shenmo/`）— @沉沉默animals，經作者同意使用
 
-六張圖（四個 App 圖示、主畫面桌布、聊天背景）是餘溫自己畫的原創角色（圓滾滾的「餘溫小饅頭」和它的小星星夥伴），
-用程式產生的手繪抖動線條，沒有使用、描摹或改作任何他人的角色或圖檔。
+- `message.webp`、`phone.webp`、`chat.webp`、`clock.webp`（四個 App 圖示）、`home-wallpaper.webp`（主畫面桌布）、`chat-background.webp`（聊天背景）
+  是插畫作者 @沉沉默animals 的作品，網站擁有者表示已取得作者同意，在餘溫裡使用（裁切、縮小、加圓角邊框，其他沒有修改）。
+- **這不是開放授權**：沒有 OFL／CC 之類的授權，只限餘溫這個 App 使用；不可以在餘溫以外的地方再使用、轉載或改作。
+- App 裡在 Icon 工坊「手繪灰」套裝的說明裡標示「插畫：@沉沉默animals（經作者同意使用）」。
+
+## 手繪灰（原創）（`os/art/handdrawn/`）與灰黑白背景（`os/art/mono/`）
+
+- `os/art/handdrawn/`：餘溫自己畫的原創角色（圓滾滾的「餘溫小饅頭」和小星星），用程式產生的手繪抖動線條。
+- `os/art/mono/`（煙霧星空、朦朧愛心、黑白蕾絲、拱窗光）：餘溫自己用程式（PIL）畫的背景，只參考了「氣氛」，沒有使用或描摹任何他人的圖。
 
 ## 頭像框素材包（`os/frame-pack/`）
 
