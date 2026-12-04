@@ -41,23 +41,25 @@ button:focus-visible, input:focus-visible { outline: 2px solid #CFE0FF; outline-
 .round { width: 40px; height: 40px; flex: none; border-radius: 20px; display: flex; align-items: center; justify-content: center; }
 .apply { height: 40px; padding: 0 18px; border-radius: 20px; font-size: 14px; }
 /* 預覽桌面 */
-.pv { position: absolute; left: 16px; right: 16px; top: 70px; height: 252px; border-radius: 28px; overflow: hidden; }
+.pv { position: absolute; left: 16px; right: 16px; top: 70px; height: 262px; border-radius: 28px; overflow: hidden; }
 .pv-wall { position: absolute; inset: 0; background: linear-gradient(180deg, #0A1330 0%, #070D1F 55%, #050916 100%); }
 .pv-wall::after { content: ''; position: absolute; inset: 0; background: radial-gradient(60% 50% at 20% 10%, rgba(92,140,255,.45), transparent 70%), radial-gradient(60% 50% at 90% 70%, rgba(255,130,200,.22), transparent 70%); }
-.pv-grid { position: absolute; left: 14px; right: 14px; top: 12px; display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 6px; }
-.pv-dock { position: absolute; left: 12px; right: 12px; bottom: 12px; height: 76px; border-radius: 26px; display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.pv-grid { position: absolute; left: 14px; right: 14px; top: 34px; display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 2px; }
+.pv-dock { position: absolute; left: 12px; right: 12px; bottom: 8px; height: 64px; border-radius: 22px; display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
 .pv-app { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10.5px; line-height: 14px; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
 .pv-app img, .pv-app .dz { width: 54px; height: 54px; display: block; }
 .pv-app .dz { display: flex; }   /* 原版圖示的線條要置中（上一行的 display: block 會把它推到左上角） */
 .pv-app.nolab > span:not(.dz) { visibility: hidden; }   /* Dock 只藏名稱，不要連原版圖示一起藏掉 */
+.pv-dock .pv-app { gap: 0; }
 .dz { border-radius: 17px; display: flex; align-items: center; justify-content: center; background: linear-gradient(145deg, rgba(255,255,255,.2), rgba(255,255,255,.05) 50%, rgba(255,255,255,.1)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22), inset 0 1.5px 0 rgba(255,255,255,.5), 0 10px 18px -10px rgba(0,0,0,.6); }
 .dz svg { width: 26px; height: 26px; }
-.pv-tag { position: absolute; right: 12px; top: 10px; height: 22px; padding: 0 9px; border-radius: 11px; font-size: 10.5px; font-weight: 800; line-height: 22px; color: #0B0A24; background: rgba(255,255,255,.85); }
+/* 風格名稱放在左上角自己的一行，不要蓋在圖示上 */
+.pv-tag { position: absolute; left: 16px; top: 9px; max-width: calc(100% - 32px); height: 18px; padding: 0 8px; border-radius: 9px; font-size: 10px; font-weight: 800; line-height: 18px; letter-spacing: .3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; color: #0B0A24; background: rgba(255,255,255,.82); }
 /* 分頁 */
-.tabs { position: absolute; left: 16px; right: 16px; top: 334px; height: 44px; border-radius: 22px; display: grid; grid-template-columns: repeat(4, 1fr); padding: 4px; box-sizing: border-box; }
+.tabs { position: absolute; left: 16px; right: 16px; top: 344px; height: 44px; border-radius: 22px; display: grid; grid-template-columns: repeat(4, 1fr); padding: 4px; box-sizing: border-box; }
 .tab { border-radius: 18px; font-size: 13.5px; font-weight: 800; color: #9FB0D6; }
 .tab[aria-selected="true"] { color: #fff; background: linear-gradient(rgba(255,255,255,.16), rgba(255,255,255,.04)); box-shadow: inset 0 0 0 1px rgba(200,215,255,.28), 0 6px 16px -8px rgba(0,0,0,.6); }
-.body { position: absolute; left: 0; right: 0; top: 386px; bottom: 0; overflow-y: auto; padding: 0 16px calc(env(safe-area-inset-bottom, 0px) + 28px); box-sizing: border-box; -webkit-overflow-scrolling: touch; }
+.body { position: absolute; left: 0; right: 0; top: 396px; bottom: 0; overflow-y: auto; padding: 0 16px calc(env(safe-area-inset-bottom, 0px) + 28px); box-sizing: border-box; -webkit-overflow-scrolling: touch; }
 .pane { animation: pop .3s cubic-bezier(.2,.8,.2,1) both; }
 /* 風格卡 */
 .sgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -120,15 +122,15 @@ html.is-embed body { background: transparent !important; }
 html.is-embed #isroot { background: transparent !important; }
 html.is-embed #isroot > .orb, html.is-embed .top { display: none !important; }
 html.is-embed .pv { top: 4px; left: 14px; right: 14px; }
-html.is-embed .tabs { top: 266px; left: 14px; right: 14px; }
-html.is-embed .body { top: 318px; padding-left: 14px; padding-right: 14px; }
+html.is-embed .tabs { top: 276px; left: 14px; right: 14px; }
+html.is-embed .body { top: 328px; padding-left: 14px; padding-right: 14px; }
 html.is-embed .sheet { top: 10px; }
 html.is-embed .toast { top: 14px; }
 @media (max-height: 600px) {   /* 矮螢幕：預覽只留一排圖示＋Dock，把位置讓給下面的選項 */
-  html.is-embed .pv { height: 186px; }
+  html.is-embed .pv { height: 196px; }
   html.is-embed .pv-grid > :nth-child(n+5) { display: none; }
-  html.is-embed .tabs { top: 200px; }
-  html.is-embed .body { top: 252px; }
+  html.is-embed .tabs { top: 210px; }
+  html.is-embed .body { top: 262px; }
 }
 </style>
 </head>

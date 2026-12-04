@@ -348,6 +348,8 @@ html.kb-embed .ttl{margin-top:0;justify-content:flex-start}
 html.kb-embed .seg{margin-top:8px}
 html.kb-embed .ct{top:84px}
 html.kb-embed .sheet{max-height:calc(100% - 16px)}
+/* 矮螢幕：清單已經會標「使用中」，上面那一行讓給清單 */
+@media (max-height:560px){html.kb-embed .ttl{display:none}html.kb-embed .seg{margin-top:0}html.kb-embed .ct{top:48px}}
 </style>
 </helmet>
 <div class="{{rootCls}}" sc-camel-on-pointer-move="{{rootMove}}" sc-camel-on-pointer-up="{{rootUp}}" sc-camel-on-pointer-cancel="{{rootUp}}">
@@ -952,6 +954,10 @@ class Component extends DCLogic {
     // 整頁本身不捲動（overflow: hidden）；被瀏覽器捲走就釘回原位
     this._onScr = (e) => { const el = e.target; if (el && el.classList && el.classList.contains('S') && (el.scrollTop || el.scrollLeft)) { el.scrollTop = 0; el.scrollLeft = 0; } };
     document.addEventListener('scroll', this._onScr, true);
+    // 預覽鍵盤照畫面實際寬度排鍵（平板上不是 390，原本會全部擠在左邊）
+    this._fitW = () => { const el = document.querySelector('.S'), w = el ? Math.round(el.clientWidth) : 0; if (w > 200 && w !== this.state.kbW) this.setState({ kbW: w }); };
+    window.addEventListener('resize', this._fitW);
+    this._fitW(); this.later(this._fitW, 400);
   }
   toolSel() { const s = this.state, g = this.kbSkinId(''); return s.tab !== 'edit' && s.sel && s.sel !== g && this.kbHas(s.sel) ? s.sel : ''; }
   toolState() { return { dirty: !!this.toolSel(), undo: this.state.hist.length }; }
@@ -962,7 +968,7 @@ class Component extends DCLogic {
     try { window.parent.postMessage({ wosTool: 'keyboard', dirty: st.dirty, undo: st.undo }, location.origin); } catch (e) {}
   }
   componentDidUpdate() { this.toolNotify(); }
-  componentWillUnmount() { document.removeEventListener('scroll', this._onScr, true); clearInterval(this._clk); this.timers.forEach(clearTimeout); clearTimeout(this._kbpt); clearTimeout(this._kbslp); }
+  componentWillUnmount() { document.removeEventListener('scroll', this._onScr, true); window.removeEventListener('resize', this._fitW); clearInterval(this._clk); this.timers.forEach(clearTimeout); clearTimeout(this._kbpt); clearTimeout(this._kbslp); }
   // ---------- keyboard bridge (preview text field) ----------
   kbGet() { return { t: this.state.draft, c: this.state.cur }; }
   kbPut(t, cur) {
@@ -1138,7 +1144,7 @@ class Component extends DCLogic {
   renderVals() {
     const s = this.state, c = s.kbc || this.KB_DEF || {}, tab = s.tab, all = this.allSkins(), I = this.KB_ICON, glob = this.kbSkinId('');
     const eid = this.kbHas(s.eid) ? s.eid : glob, pid = tab === 'edit' ? eid : (s.sel && this.kbHas(s.sel) ? s.sel : glob);
-    const kb = this.kbVals('', 390, { id: pid, ret: '換行', onSkin: (nx) => (tab === 'edit' ? this.goEdit(nx) : this.setState({ sel: nx })) });
+    const kb = this.kbVals('', s.kbW || 390, { id: pid, ret: '換行', onSkin: (nx) => (tab === 'edit' ? this.goEdit(nx) : this.setState({ sel: nx })) });
     const kbVis = kb.on, pvB = kbVis ? kb.h + 8 : 14, selOn = tab !== 'edit' && !!s.sel && s.sel !== glob && this.kbHas(s.sel);
     const ctB = pvB + 48 + 10 + (selOn ? 60 : 0);
     const t = new Date(s.now), hh = String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');

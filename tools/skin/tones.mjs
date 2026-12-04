@@ -51,7 +51,8 @@ const candy = (o) => ({
   '--wk-surface': 'rgba(255, 255, 255, .9)', '--wk-surface-2': `rgba(${o.fillRgb}, .1)`, '--wk-surface-solid': '#FFFFFF', '--wk-surface-solid-2': o.solid2,
   '--wk-line': `rgba(${o.accRgb}, .14)`, '--wk-line-2': `rgba(${o.accRgb}, .24)`,
   '--wk-edge': 'inset 0 0 0 1px rgba(255, 255, 255, .92)',
-  '--wk-shadow': `0 10px 26px -18px rgba(${o.shadeRgb}, .5)`, '--wk-float-shadow': `0 14px 34px -16px rgba(${o.shadeRgb}, .5)`,
+  // 落影兩層：貼地的一條細影（讓白卡在近白的底上有邊）＋柔和的環境影
+  '--wk-shadow': `0 1px 2px -1px rgba(${o.shadeRgb}, .2), 0 10px 26px -18px rgba(${o.shadeRgb}, .5)`, '--wk-float-shadow': `0 14px 34px -16px rgba(${o.shadeRgb}, .5)`,
   '--wk-glass': o.glass,
   '--wk-ink': o.ink, '--wk-ink-2': o.ink2, '--wk-ink-3': o.ink3,
   '--wk-acc': o.acc, '--wk-acc-2': o.acc, '--wk-acc-fill': o.fill, '--wk-acc-soft': `rgba(${o.fillRgb}, .15)`,
@@ -65,6 +66,8 @@ const candy = (o) => ({
   '--wk-inset-deep': `inset 0 4px 9px rgba(${o.deepRgb}, .3), inset 0 -2px 0 #FFFFFF`,
   '--wk-puff': `inset 0 -3px 5px rgba(${o.shadeRgb}, .2), inset 0 2px 0 #FFFFFF, 0 4px 10px -4px rgba(${o.shadeRgb}, .45)`,
   '--wk-btn-shadow': `inset 0 -5px 9px rgba(${o.btnDeepRgb}, .42), inset 0 2px 1px rgba(255, 255, 255, .75), 0 8px 16px -8px rgba(${o.shadeRgb}, .6)`,
+  // 手感：糖果主題保留完整的果凍彈縮（按壓力道 1、過衝大的彈簧）；霧、夜與淡色調是收斂過的（kit.css 的 --wk-press .6、--wk-spring）
+  '--wk-press': '1', '--wk-spring': 'var(--wk-spring-jelly)',
 });
 
 const TONES = {
@@ -72,7 +75,7 @@ const TONES = {
   // 櫻粉＝草莓牛奶：奶白到淡粉、淡淡的星星、莓紅主色
   sakura: candy({
     bg0: '#FFE4EC', bg1: '#FFF6F9', wash: '255, 176, 203', pattern: STARS, solid2: '#FFEEF3', glass: 'rgba(255, 246, 249, .8)',
-    ink: '#5B3644', ink2: '#7F5263', ink3: '#AE7C90',
+    ink: '#5B3644', ink2: '#7F5263', ink3: '#AB768B',   // ink3 原本 #AE7C90（對淡粉底 2.89 : 1）→ 3.08 : 1
     acc: '#C2336B', accRgb: '194, 51, 107', fill: '#E85F92', fillRgb: '232, 95, 146', btn: '#FF9DBE', btnInk: '#7A1B45',
     shadeRgb: '214, 90, 140', deepRgb: '190, 60, 110', btnDeepRgb: '226, 84, 138',
     bad: '#B4472B', badSoft: 'rgba(180, 71, 43, .1)', scrim: 'rgba(110, 48, 74, .3)',
@@ -81,10 +84,10 @@ const TONES = {
   // 薄荷＝薄荷牛奶：奶白到淡綠、淡淡的閃光、薄荷綠主色
   mint: candy({
     bg0: '#DDF3EA', bg1: '#F4FBF8', wash: '150, 222, 196', pattern: SPARKS, solid2: '#ECF8F3', glass: 'rgba(244, 251, 248, .8)',
-    ink: '#28443C', ink2: '#486A60', ink3: '#719287',
+    ink: '#28443C', ink2: '#486A60', ink3: '#6D8E83',   // ink3 原本 #719287（對淡綠底 2.93 : 1）→ 3.09 : 1
     acc: '#1A7A63', accRgb: '26, 122, 99', fill: '#2EA685', fillRgb: '46, 166, 133', btn: '#8FDCC0', btnInk: '#0F4F40',
     shadeRgb: '40, 140, 112', deepRgb: '24, 112, 90', btnDeepRgb: '38, 150, 118',
-    bad: '#B84A44', badSoft: 'rgba(184, 74, 68, .1)', scrim: 'rgba(30, 70, 58, .3)',
+    bad: '#B14742', badSoft: 'rgba(177, 71, 66, .1)', scrim: 'rgba(30, 70, 58, .3)',   // 和霧同一個（原本 #B84A44 對淡綠底 4.41 : 1）
   }),
   ocean: tint('#E2EEF2', '#F1F7F9', '150, 200, 220', '#3D7A90', '61, 122, 144', '#A9D2DE', '#143F4D'),
 };

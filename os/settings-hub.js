@@ -164,6 +164,7 @@
       sc.classList.toggle('sh-mode-hub', !filt);
       sc.classList.toggle('sh-mode-f', filt);
       sc.classList.toggle('sh-mode-look', mode === 'cat' && cat === 'look');
+      sc.classList.toggle('sh-mode-q', mode === 'q');
       Array.prototype.forEach.call(sc.querySelectorAll(':scope > .gc'), function (card) {
         var any = false, last = null;
         Array.prototype.forEach.call(card.children, function (el) {
@@ -298,7 +299,7 @@
       '.sh-search input::placeholder { color: var(--wk-ink-3); opacity: 1; }',
       '.sh-search input::-webkit-search-cancel-button { display: none; }',
       '.sh-x { display: none; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 14px; background: var(--wk-surface-2); color: var(--wk-ink-2); cursor: pointer; }',
-      '#stmain.sh-mode-f .sh-x { display: flex; }',
+      '#stmain.sh-mode-q .sh-x { display: flex; }',                              // 有打字才出現；分類頁已經有「全部設定」可以回去
       '.sh-grid { display: block; margin-top: 16px; border-radius: 24px; background: var(--wk-surface); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); box-shadow: var(--wk-edge), var(--wk-shadow); overflow: hidden; }',
       '.sh-cat { position: relative; width: 100%; display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 12px 16px 12px 18px; border: 0; border-radius: 0; text-align: left; color: var(--wk-ink); cursor: pointer; background: none; box-shadow: none; transition: background .18s; box-sizing: border-box; }',
       '.sh-cat + .sh-cat::before { content: ""; position: absolute; left: 60px; right: 0; top: 0; height: 1px; background: var(--wk-line); }',
