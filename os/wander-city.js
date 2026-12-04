@@ -2395,7 +2395,7 @@
       o = o || {}; var w = wp(px, pz), fh = o.fh || r * 0.95, tp = o.taper == null ? 0.065 : o.taper, c = o.c || [222, 206, 176], rc = o.rc || TILE.grey, y = y0, i, rr = r;
       lathe(w[0], w[1], [[r + 1.6, y], [r + 1.6, y + 0.7], [0.05, y + 0.7]], 8, PALC.marble, M0); y += 0.7;
       for (i = 0; i < n; i++) {
-        rr = r * (1 - tp * i);
+        rr = r * (1 - tp * i); if (o.lean) { w = wp(px + o.lean[0] * i, pz + o.lean[1] * i); }
         lathe(w[0], w[1], [[rr, y], [rr, y + fh]], 8, c, m4(o.st == null ? ST.palace : o.st, i % 2, o.lit === false ? 0 : CL.flood, 0), rr * 0.77, fh);
         lathe(w[0], w[1], [[rr + 1.5 + rr * 0.1, y + fh - 0.25], [rr + 0.5, y + fh + 0.45], [rr * (1 - tp) * 0.96, y + fh + 0.8]], 8, rc, MGLZ);
         if (DET > 0.5) for (var k = 0; k < 8; k++) { var a = (k + 0.5) / 8 * TAU; pglowW(w[0] + Math.cos(a) * (rr + 1.4), w[1] + Math.sin(a) * (rr + 1.4), y + fh - 0.5, [255, 214, 150], 2.2, 6); }
@@ -2470,7 +2470,7 @@
       var IT = {
         lake: function (it) { var e = it.e.length < 5 ? it.e.concat([0]) : it.e; pdisc(e[0], e[1], e[2] + 1.4, e[3] + 1.4, 0.18, shade(C.bank, 1.04), null, 30, e[4]); pdisc(e[0], e[1], e[2], e[3], 0.2, WATC, WATM, 30, e[4]); keepE.push(e); if (it.boats) lakeProps(e, it.boats, r, function (x, zz) { return nearPath(x, zz, paths, 6) || inRects(x, zz, keepR, 4); });
           if (it.willow !== false) for (var a = 0; a < TAU; a += (it.gap || 0.12)) { var lx = Math.cos(a) * (e[2] + 5), lz = Math.sin(a) * (e[3] + 5), x = e[0] + lx * Math.cos(e[4]) - lz * Math.sin(e[4]), zz = e[1] + lx * Math.sin(e[4]) + lz * Math.cos(e[4]); if (blocked(x, zz, 3.2)) continue; ptree(x, zz, 7 + r() * 2, 2.6 + r() * 0.6, (it.kinds || ['willow'])[Math.floor(a * 9) % (it.kinds || ['willow']).length]); } },
-        water: function (it) { var q = it.q; pquad(q[0], q[1], q[2], q[3], 0.2, WATC, WATM); keepR.push(q); if (it.rim !== false) { rimBox(q[0] - 0.3, q[1], q[0], q[3]); rimBox(q[2], q[1], q[2] + 0.3, q[3]); } },
+        water: function (it) { var q = it.q; pquad(q[0], q[1], q[2], q[3], 0.2, WATC, WATM); keepR.push(q); if (it.rim !== false) { if (it.ax === 'x') { rimBox(q[0], q[1] - 0.3, q[2], q[1]); rimBox(q[0], q[3], q[2], q[3] + 0.3); } else { rimBox(q[0] - 0.3, q[1], q[0], q[3]); rimBox(q[2], q[1], q[2] + 0.3, q[3]); } } },
         strip: function (it) { var wat = it.c === 'water'; pstrip(densify(it.pts, it.step || 6), it.w, wat ? WATC : colOf(it.c, C.path), wat ? WATM : it.pave ? m4(ST.pave, 0, 0, 0) : null, it.y == null ? (wat ? 0.2 : 0.19) : it.y); },
         causeway: function (it) {   // 堤：一條高出水面的路，兩邊柳樹和桃樹交錯；人沿著它走
           pstrip(densify(it.pts, 6), it.w || 9, C.walk, m4(ST.pave, 0, 0, 0), 0.27); pstrip(densify(it.pts, 6), (it.w || 9) + 2.4, shade(C.bank, 1.02), null, 0.24);
@@ -2504,6 +2504,19 @@
         tree: function (it) { ptree(it.at[0], it.at[1], it.h || 7, it.r || 2.5, it.kind); },
         row: function (it) { var A = it.a, B = it.b, L = Math.hypot(B[0] - A[0], B[1] - A[1]), n = Math.max(1, Math.round(L / (it.gap || 9))); for (var k = 0; k <= n; k++) { var x = A[0] + (B[0] - A[0]) * k / n, zz = A[1] + (B[1] - A[1]) * k / n; if (it.lamp) plamp(x, zz, 4.4, 1); else ptree(x, zz, it.h || 7.5, it.r || 2.6, it.kind); } },
         lotus: function (it) { if (ICE) return; pdisc(it.at[0], it.at[1], it.r, it.rz || it.r, 0.215, [118, 158, 112], null, 14); if (DET > 0.5) for (var k = 0; k < 7; k++) { var a = k * 0.9, d = it.r * (0.2 + (k % 3) * 0.24); pbox(it.at[0] + Math.cos(a) * d - 0.3, it.at[1] + Math.sin(a) * d - 0.3, it.at[0] + Math.cos(a) * d + 0.3, it.at[1] + Math.sin(a) * d + 0.3, 0.22, 0.8, { c: [232, 170, 182], noMap: true }); } },
+        wheel: function (it) {   // 摩天輪：ax＝輪面沿著 x 或 z；一圈輪框、輻條、吊艙，兩邊各一組 A 字腳
+          var R = it.r || 40, n = it.n || 24, hy = R + 7, X = it.at[0], Z = it.at[1], ax = it.ax === 'x', k, c = colOf(it.c, [232, 234, 236]), m = m4(0, 0, CL.rainbow, 0);
+          function rp(a, rr, off) { var u = Math.cos(a) * rr; return ax ? [X + u, hy + Math.sin(a) * rr, Z + (off || 0)] : [X + (off || 0), hy + Math.sin(a) * rr, Z + u]; }
+          for (k = 0; k < n; k++) { var a0 = k / n * TAU, a1 = (k + 1) / n * TAU;
+            [-1.2, 1.2].forEach(function (off) { var A = rp(a0, R, off), B = rp(a1, R, off); pbeam(A[0], A[1], A[2], B[0], B[1], B[2], 0.7, c, m); });
+            if (k % 2 === 0 || DET > 0.5) { var H0 = rp(a0, 2, 0), H1 = rp(a0, R, 0); pbeam(H0[0], H0[1], H0[2], H1[0], H1[1], H1[2], 0.28, c, m); }
+            var G0 = rp(a0, R + 0.2, 0); pbox(G0[0] - 1.5, G0[2] - 1.5, G0[0] + 1.5, G0[2] + 1.5, G0[1] - 3.6, G0[1] - 0.6, { c: [[226, 120, 104], [240, 196, 110], [120, 170, 210], [236, 236, 232]][k % 4], st: ST.curtain, cl: CL.res, seed: k, noMap: true });
+            if (DET > 0) pglow(G0[0], G0[2], G0[1], [255, 236, 200], 3.4, 7);
+          }
+          [-1, 1].forEach(function (sd) { [-1, 1].forEach(function (q) { var fx = ax ? X + q * R * 0.42 : X + sd * 7, fz = ax ? Z + sd * 7 : Z + q * R * 0.42; pbeam(fx, 0.15, fz, ax ? X : X + sd * 2.2, hy, ax ? Z + sd * 2.2 : Z, 1.5, c, null); }); });
+          var hb = rp(0, 0, 0); pbox(hb[0] - 2.4, hb[2] - 2.4, hb[0] + 2.4, hb[2] + 2.4, hy - 2.4, hy + 2.4, { c: c, noMap: true });
+          pbox(X - (ax ? 14 : 8), Z - (ax ? 8 : 14), X + (ax ? 14 : 8), Z + (ax ? 8 : 14), 0.15, 3.6, { st: ST.shop, cl: CL.shop, c: [228, 224, 216], seed: 4 });
+          keepR.push([X - (ax ? R * 0.5 : 10), Z - (ax ? 10 : R * 0.5), X + (ax ? R * 0.5 : 10), Z + (ax ? 10 : R * 0.5)]); },
         lmglow: function (it) { for (var k = 0; k < (it.n || 6); k++) { var a = k / (it.n || 6) * TAU; pglow(it.at[0] + Math.cos(a) * it.r, it.at[1] + Math.sin(a) * it.r, it.y, it.c || [255, 214, 150], it.size || 3, 6); } }
       };
       (S.items || []).forEach(function (it) { if (IT[it.t]) IT[it.t](it); });
