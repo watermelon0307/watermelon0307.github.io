@@ -12,7 +12,7 @@ html.wk #sdroot .gc:not(.scr *):not(.pvf *)[style*="border-radius: 20px"] { bord
 /* 拉桿 */
 html.wk #sdroot .rng:not(.scr *)::-webkit-slider-thumb { background: var(--wk-cap); box-shadow: var(--wk-puff); }
 /* 下方編輯面板：一張大白玻璃；抽屜與遮罩 */
-html.wk #sdroot > div.gls[style*="top: 498px"] { box-shadow: var(--wk-edge), var(--wk-float-shadow); }
+html.wk #sdsheet { box-shadow: var(--wk-edge), var(--wk-float-shadow); }
 html.wk #sdroot > div[role="dialog"].gls { background: var(--wk-surface-solid) !important; box-shadow: var(--wk-edge), var(--wk-float-shadow); }
 html.wk #sdroot > button[aria-label="關閉"] { background: var(--wk-scrim) !important; }
 html.wk #sdroot .pvf { box-shadow: var(--wk-float-shadow), 0 0 0 1px var(--wk-line-2), 0 0 0 5px var(--wk-surface-solid), 0 0 0 6px var(--wk-line); }
@@ -30,3 +30,9 @@ html.wk #sdroot div[style*="padding: 0 6px 0 12px; border-radius: 20px"]:not(.sc
 html.wk #sdroot div[style*="padding: 0 6px 0 12px; border-radius: 20px"]:not(.scr *) input { font-size: 16px !important; }
 html.wk #sdroot .pbtn:not(.scr *):not(.pvf *) { box-shadow: var(--wk-btn-shadow); }
 html.wk #sdroot .pbtn:not(.scr *):not(.pvf *):not([style*="height: 38px"]):not([style*="height: 40px"]) { border-radius: var(--wk-btn-r) !important; }
+/* 圖示、鍵盤已經是工作室自己的分頁（完整工具直接嵌在分頁裡：#sdtools 的 iframe，網址 Studio.dc.html#icons／#keyboard）。
+   adapters.js 以前加在分頁列尾巴的「鍵盤」「Icon 工坊」捷徑和圖示分頁裡的入口卡是同一件事的第二個入口，收起來（「組件」是另一個工具，留著）。 */
+#sdroot .wos-xtab[aria-label*="鍵盤"], #sdroot .wos-xtab[aria-label*="Icon"], #sdroot .wos-iconlink { display: none !important; }
+/* 留著的「組件」捷徑：跟其他分頁同一個樣子（原本是寫死的深色玻璃色） */
+html.wk #sdroot .wos-xtab { color: var(--wk-ink-2) !important; background: var(--wk-surface-2) !important; box-shadow: none !important; }
+#sdtools iframe { color-scheme: normal; }

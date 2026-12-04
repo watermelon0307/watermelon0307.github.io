@@ -104,18 +104,13 @@ html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
       </div>
     </div>
 
-    <div style="display: flex; flex-direction: column; gap: 12px">
-      <h2 style="margin: 0 0 -4px; padding: 0 16px; font-size: 13px; line-height: 18px; font-weight: 500; color: {{t.muted}}">介面主題</h2>
-      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
-        <sc-for list="{{themes}}" as="th" hint-placeholder-count="4">
-          <button sc-camel-on-click="{{th.pick}}" style="display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px">
-            <span style="width: 100%; height: 72px; border-radius: 16px; background: {{th.bg}}; box-shadow: {{th.ring}}; display: flex; align-items: flex-end; padding: 8px; box-sizing: border-box; gap: 4px">
-              <span style="flex: 1; height: 10px; border-radius: 5px; background: {{th.accent}}"></span><span style="width: 10px; height: 10px; border-radius: 5px; background: {{th.text}}"></span>
-            </span>{{th.name}}
-          </button>
-        </sc-for>
-      </div>
-    </div>
+    <!-- 這一頁的外觀跟著整個系統（--wk-* 變數）。以前這裡有四個只對這一頁有效、也不會記住的主題色塊，拿掉了；外觀統一到介面工作室調整 -->
+    <a href="Studio.dc.html" sc-camel-on-click="{{goStudio}}" class="tr" style="display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 12px 14px 12px 18px; box-sizing: border-box; border-radius: 24px; color: {{t.text}}; background: {{t.card}}; box-shadow: {{t.cardSh}}; -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur)">
+      <svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="{{t.muted}}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.4 0 2-1 1.5-2-.6-1.2.2-2.5 1.6-2.5H17a3.5 3.5 0 0 0 3.5-3.5c0-5-3.8-9-8.5-9zM7.5 11h.01M10 7.5h.01M14.5 7.5h.01"></path></svg>
+      <span style="flex: 1; min-width: 0; font-size: 16px; line-height: 22px; white-space: nowrap">介面外觀</span>
+      <span style="flex: none; font-size: 13px; font-weight: 500; color: {{t.accent}}">到介面工作室調整</span>
+      <svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="{{t.faint}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 6l6 6-6 6"></path></svg>
+    </a>
   </div>
 
   <div style="padding: 0 16px 14px">
@@ -132,11 +127,9 @@ html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
 <script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:390,&quot;height&quot;:844}}">
 class Component extends DCLogic {
   __wos = (window.WOS && window.WOS.attach) ? window.WOS.attach(this) : null;
+  // 這一頁只有一套外觀：全部是 kit.css 的變數，跟著「設定 › 外觀與主題」的系統配色與介面工作室走（以前另外三套寫死顏色的主題拿掉了）
   THEMES = [
     { name: '霧', bg: 'var(--wk-bg)', solid: 'var(--wk-surface-solid)', text: 'var(--wk-ink)', muted: 'var(--wk-ink-2)', faint: 'var(--wk-ink-3)', card: 'var(--wk-surface)', cardSh: 'var(--wk-edge), var(--wk-shadow)', track: 'var(--wk-well)', trackSh: 'var(--wk-inset)', capBg: 'var(--wk-cap)', capSh: 'var(--wk-puff)', segR: '999px', segIR: '999px', swOn: 'var(--wk-acc-fill)', swOff: 'var(--wk-well)', swSh: 'var(--wk-inset-deep)', knob: 'var(--wk-cap)', knobSh: 'var(--wk-puff)', spring: 'var(--wk-spring)', navCap: 'var(--wk-acc-soft)', navCapSh: 'var(--wk-inset)', thumbSh: 'var(--wk-puff)', line: 'var(--wk-line)', line2: 'var(--wk-line-2)', accent: 'var(--wk-acc)', accentInk: 'var(--wk-acc-ink)', thumb: 'var(--wk-surface-solid)', thumbInk: 'var(--wk-ink)', btn: 'var(--wk-surface-2)', nav: 'var(--wk-glass)', navShadow: 'var(--wk-edge), var(--wk-float-shadow)', navOn: 'var(--sel-ink)' },
-    { name: '奶油', bg: '#F7F5F1', solid: '#FFFFFF', text: '#343230', muted: '#6F675E', faint: '#8E867C', card: '#FFFFFF', line: 'rgba(52,50,48,.1)', line2: 'rgba(52,50,48,.2)', accent: '#7A6248', accentInk: '#FFFFFF', thumb: '#7A6248', thumbInk: '#FFFFFF', btn: '#F1EDE6', nav: 'rgba(255,255,255,.86)', navShadow: 'inset 0 0 0 1px rgba(52,50,48,.08), 0 12px 32px -14px rgba(52,50,48,.25)', navOn: '#343230' },
-    { name: '霧粉', bg: '#EBD9DD', solid: '#FFF9F6', text: '#3A2F33', muted: '#6E5960', faint: '#8C7880', card: '#FFF9F6', line: 'rgba(58,47,51,.1)', line2: 'rgba(58,47,51,.22)', accent: '#8A5566', accentInk: '#FFFFFF', thumb: '#8A5566', thumbInk: '#FFFFFF', btn: '#F4E8EA', nav: 'rgba(255,249,246,.86)', navShadow: 'inset 0 0 0 1px rgba(58,47,51,.08), 0 12px 32px -14px rgba(58,47,51,.25)', navOn: '#3A2F33' },
-    { name: '霓虹', bg: '#0B0B12', solid: '#15151F', text: '#F2F2F7', muted: '#A9A9BD', faint: '#7A7A90', card: '#15151F', line: 'rgba(255,255,255,.07)', line2: 'rgba(255,111,174,.34)', accent: '#FF6FAE', accentInk: '#1A0510', thumb: '#FF6FAE', thumbInk: '#1A0510', btn: '#1F1F2C', nav: 'rgba(21,21,31,.86)', navShadow: 'inset 0 0 0 1px rgba(255,111,174,.2)', navOn: '#FF6FAE' }
   ];
   // 身份小號：真的身分清單（window.YWIdn，多重身分）。切換、建立、管理都交給外殼的快速切換底板與身分中心（Identity.html）
   IDCOL = [['var(--me-av,#D5E0EC)', 'var(--me-avk,#3E5A7A)'], ['#6E6A8A', '#F4F1FA'], ['#E8DFD3', '#343230'], ['#C99A6E', '#2A1A0C'], ['#7FA59B', '#0E2420'], ['#D6B8C0', '#3A2228'], ['#9C93B8', '#1A1630'], ['#7FA6B3', '#0B2229']];
@@ -182,7 +175,7 @@ class Component extends DCLogic {
     try { if (this.__idnOff) this.__idnOff(); } catch (e) { /* 略過 */ }
   }
   state = {
-    theme: 0, online: true, seg: 0, idnV: 0,
+    online: true, seg: 0, idnV: 0,
     people: [
       { id: 1, name: '沈硯', mark: '硯', color: '#6E6A8A', ink: '#F4F1FA', blocked: false },
       { id: 2, name: '江逾白', mark: '白', color: '#F0A868', ink: '#3A2410', blocked: false },
@@ -192,7 +185,7 @@ class Component extends DCLogic {
   };
   renderVals() {
     const s = this.state;
-    const t0 = this.THEMES[s.theme] || this.THEMES[0], t = Object.assign({ cardSh: 'none', track: t0.btn, thumbSh: 'none', trackSh: 'none', capBg: t0.thumb, capSh: 'none', segR: '14px', segIR: '10px', swOn: t0.accent, swOff: t0.line2, swSh: 'none', knob: '#FFFFFF', knobSh: '0 2px 6px rgba(0,0,0,.25)', spring: 'cubic-bezier(.2,.8,.2,1)', navCap: 'color-mix(in srgb, ' + t0.accent + ' 14%, transparent)', navCapSh: 'none' }, t0);
+    const t0 = this.THEMES[0], t = Object.assign({ cardSh: 'none', track: t0.btn, thumbSh: 'none', trackSh: 'none', capBg: t0.thumb, capSh: 'none', segR: '14px', segIR: '10px', swOn: t0.accent, swOff: t0.line2, swSh: 'none', knob: '#FFFFFF', knobSh: '0 2px 6px rgba(0,0,0,.25)', spring: 'cubic-bezier(.2,.8,.2,1)', navCap: 'color-mix(in srgb, ' + t0.accent + ' 14%, transparent)', navCapSh: 'none' }, t0);
     const idn = this.idnData();
     const views = idn.list.map((d) => this.idnView(d));
     const curV = idn.cur ? views[0] : null;
@@ -243,7 +236,7 @@ class Component extends DCLogic {
         act: () => this.setState({ people: s.people.map((x) => (x.id === p.id ? Object.assign({}, x, { blocked: !x.blocked }) : x)) })
       })),
       empty: list.length === 0,
-      themes: this.THEMES.map((x, i) => ({ name: x.name, bg: x.bg, accent: x.accent, text: x.text, ring: i === s.theme ? '0 0 0 2px ' + t.solid + ', 0 0 0 3.5px ' + t.accent : 'inset 0 0 0 1px ' + t.line, pick: () => this.setState({ theme: i }) }))
+      goStudio: () => { try { window.localStorage.setItem('warmth.studio.open', 'quick'); } catch (e) {} }
     };
   }
 }

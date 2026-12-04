@@ -187,6 +187,10 @@ body{margin:0}
 .tg::after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:10px;background:#C9D0EE;transition:transform .3s cubic-bezier(.3,1.4,.5,1),background .3s}
 .tg[aria-checked="true"]{background:linear-gradient(90deg,#DDA1B7,#B9A5DD)}.tg[aria-checked="true"]::after{transform:translateX(18px);background:#fff}
 .trow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:42px;font-size:13.5px}
+/* 連到別處調整的列（通知與勿擾 → 設定；流暢優先 → 設定；鍵盤皮膚 → 介面工作室）：左邊是名稱＋目前的狀態，右邊是去哪裡 */
+.trow.nav{width:100%;min-height:52px;padding:5px 0;text-align:left;color:inherit}
+.navt{display:flex;flex-direction:column;gap:2px;min-width:0}.navt b{font-size:13.5px;font-weight:500}.navt small{font-size:11.5px;line-height:16px;color:rgba(200,210,235,.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.navg{flex:none;display:flex;align-items:center;gap:2px;font-size:12.5px;font-weight:500;color:rgba(232,236,248,.82)}
 .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 .attb{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:rgba(232,236,248,.85)}
 .attb i{width:54px;height:54px;border-radius:18px;display:flex;align-items:center;justify-content:center}
@@ -473,19 +477,17 @@ body{margin:0}
   <sc-if value="{{sh.settings}}" hint-placeholder-val="{{false}}"><div><div class="sht">短信設定</div><div class="shs">所有短信都是遊戲內虛構通訊，不會傳到真實手機號碼</div>
     <div class="lab">主題</div><div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px"><sc-for list="{{sh.S.themes}}" as="x" hint-placeholder-count="4"><button class="opt" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}" style="height: 64px; text-align: left; padding: 8px 10px; background: {{x.sw}}"><b style="display: block; font-size: 12.5px">{{x.n}}</b><span style="font-size: 10.5px; opacity: .75">{{x.d}}</span></button></sc-for></div>
     <div class="lab">角色主動短信</div><div style="display: flex; gap: 6px"><sc-for list="{{sh.S.npcs}}" as="x" hint-placeholder-count="4"><button class="opt" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}" style="flex: 1">{{x.n}}</button></sc-for></div>
-    <div class="trow" style="margin-top: 8px"><span>安靜時段（不發通知）</span><button role="switch" class="tg" aria-checked="{{sh.S.quiet.on}}" sc-camel-on-click="{{sh.S.quiet.go}}" aria-label="安靜時段"></button></div>
-    <div class="trow"><span style="font-variant-numeric: tabular-nums">{{sh.S.qRange}}</span><span style="display: flex; gap: 4px"><button class="opt" sc-camel-on-click="{{sh.S.qsM}}" aria-label="開始時間提早">始 −</button><button class="opt" sc-camel-on-click="{{sh.S.qsP}}" aria-label="開始時間延後">始 ＋</button><button class="opt" sc-camel-on-click="{{sh.S.qeM}}" aria-label="結束時間提早">終 −</button><button class="opt" sc-camel-on-click="{{sh.S.qeP}}" aria-label="結束時間延後">終 ＋</button></span></div>
+    <button class="trow nav" sc-camel-on-click="{{sh.S.goNotify}}" style="margin-top: 10px"><span class="navt"><b>通知與勿擾</b><small>{{sh.S.nfSub}}</small></span><span class="navg">到設定調整<svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></span></button>
     <div class="lab">允許的短信類型</div><div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{sh.S.types}}" as="x" hint-placeholder-count="6"><button class="opt" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
     <div class="lab">通訊與顯示</div>
     <div class="trow"><span>背景模擬（角色在你沒開對話時也會生活）</span><button role="switch" class="tg" aria-checked="{{sh.S.bg.on}}" sc-camel-on-click="{{sh.S.bg.go}}" aria-label="背景模擬"></button></div>
     <div class="trow"><span>顯示打字動畫</span><button role="switch" class="tg" aria-checked="{{sh.S.typing.on}}" sc-camel-on-click="{{sh.S.typing.go}}" aria-label="打字動畫"></button></div>
     <div class="trow"><span>已讀回執</span><button role="switch" class="tg" aria-checked="{{sh.S.receipts.on}}" sc-camel-on-click="{{sh.S.receipts.go}}" aria-label="已讀回執"></button></div>
-    <div class="trow"><span>通知預覽</span><button role="switch" class="tg" aria-checked="{{sh.S.preview.on}}" sc-camel-on-click="{{sh.S.preview.go}}" aria-label="通知預覽"></button></div>
     <div class="trow"><span>模擬訊號不佳（測試失敗重試）</span><button role="switch" class="tg" aria-checked="{{sh.S.weak.on}}" sc-camel-on-click="{{sh.S.weak.go}}" aria-label="模擬訊號不佳"></button></div>
-    <div class="trow"><span>低效能模式</span><button role="switch" class="tg" aria-checked="{{sh.S.low.on}}" sc-camel-on-click="{{sh.S.low.go}}" aria-label="低效能模式"></button></div>
-    <div class="trow"><span>減少動態效果</span><button role="switch" class="tg" aria-checked="{{sh.S.rm.on}}" sc-camel-on-click="{{sh.S.rm.go}}" aria-label="減少動態效果"></button></div>
     <div class="trow"><span>高對比閱讀</span><button role="switch" class="tg" aria-checked="{{sh.S.hc.on}}" sc-camel-on-click="{{sh.S.hc.go}}" aria-label="高對比閱讀"></button></div>
-    <div class="trow"><span>鍵盤皮膚 · {{sh.S.kbName}}</span><a href="Keyboard.dc.html" class="opt" style="display: flex; align-items: center">鍵盤工坊</a></div>
+    <div class="lab">外觀</div>
+    <button class="trow nav" sc-camel-on-click="{{sh.S.goLook}}"><span class="navt"><b>流暢優先</b><small>{{sh.S.lowSub}}</small></span><span class="navg">到設定調整<svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></span></button>
+    <button class="trow nav" sc-camel-on-click="{{sh.S.goKb}}"><span class="navt"><b>鍵盤皮膚</b><small>{{sh.S.kbName}}</small></span><span class="navg">到介面工作室調整<svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></span></button>
     <div style="display: flex; gap: 8px; margin-top: 14px"><button class="opt" sc-camel-on-click="{{sh.S.test}}" style="flex: 1; height: 40px">模擬一則角色短信</button><button class="opt" sc-camel-on-click="{{sh.S.wipe}}" style="flex: 1; height: 40px; color: #FF9AA8">清除短信資料</button></div>
   </div></sc-if>
   <sc-if value="{{sh.groups}}" hint-placeholder-val="{{false}}"><div><div class="sht">分組管理</div><div class="shs">排序、隱藏、免打擾；自訂分組可改名或刪除</div>
@@ -841,12 +843,58 @@ class Component extends DCLogic {
     const saved = this.lsGet('warmth.msg'), up = { kbc: this.kbLoad() };
     this._sv = this.lsGet('warmth.neon.save'); this._cz = this.lsGet('warmth.neon.citizen');
     up.data = saved && saved.v === 1 && saved.convs ? this.migrate(saved) : this.seed();
+    // 通知、勿擾、低效能以前短信自己存一份（cfg.quiet／qs／qe／preview／low／rm）；現在看「設定」那一份。舊的值只帶過去一次（cfg.nmig）
+    let moved = false;
+    if (!up.data.cfg.nmig) { this.carryOver(up.data.cfg); up.data.cfg = Object.assign({}, up.data.cfg, { nmig: 1, low: false, rm: false }); moved = true; }
+    up.sys = this.sysRead();
     if (this._sv && this._sv.wx) up.wx = /rain|storm/.test(this._sv.wx) ? 'rain' : 'clear';
     this.setState(up);
+    if (moved) this.persist();
+    // 從設定、介面工作室回來（或別的畫面改了設定）：重新讀一次
+    this._onSys = () => this.setState({ sys: this.sysRead() });
+    window.addEventListener('storage', this._onSys);
+    ['wos:shown', 'wos:uncovered'].forEach((ev) => document.addEventListener(ev, this._onSys));
     this._eng = setInterval(() => this.tick(), 20000);
     this._clk = setInterval(() => this.clock(), 1000);
   }
-  componentWillUnmount() { clearInterval(this._eng); clearInterval(this._clk); this.timers.forEach(clearTimeout); clearTimeout(this._kbpt); clearTimeout(this._kbslp); clearTimeout(this._svT); }
+  componentWillUnmount() { window.removeEventListener('storage', this._onSys); ['wos:shown', 'wos:uncovered'].forEach((ev) => document.removeEventListener(ev, this._onSys)); clearInterval(this._eng); clearInterval(this._clk); this.timers.forEach(clearTimeout); clearTimeout(this._kbpt); clearTimeout(this._kbslp); clearTimeout(this._svT); }
+  // ---------- 通知與勿擾、流暢優先：跟「設定」同一份 ----------
+  //   warmth.settings：notify（訊息通知）、preview（'full' 顯示內容｜'name' 只顯示名字）、dnd／dndFrom／dndTo（深夜勿擾；yw-ring.js 的來電也看這份）
+  //   warmth.lowpower === '1'：流暢優先（設定 › 外觀與主題）
+  hm(v, def) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(v || '')); return m ? (Number(m[1]) % 24) * 60 + Number(m[2]) : def; }
+  nset() {
+    const st = this.lsGet('warmth.settings') || {};
+    return { notify: st.notify !== false, preview: st.preview === 'name' ? 'name' : 'full', dnd: st.dnd !== false, from: this.hm(st.dndFrom, 23 * 60), to: this.hm(st.dndTo, 8 * 60), fromTxt: st.dndFrom || '23:00', toTxt: st.dndTo || '08:00' };
+  }
+  inQuiet(n) {
+    if (!n.notify || !n.dnd || n.from === n.to) return false;
+    const d = new Date(), t = d.getHours() * 60 + d.getMinutes();
+    return n.from < n.to ? t >= n.from && t < n.to : t >= n.from || t < n.to;
+  }
+  sysRead() {
+    let low = false, calm = false;
+    try { const l = this.ls(); low = !!l && l.getItem('warmth.lowpower') === '1'; } catch (e) { low = false; }
+    try { calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { calm = false; }
+    return { low, rm: low || calm, at: Date.now() };
+  }
+  carryOver(cfg) {
+    const l = this.ls(); if (!l || !cfg) return;
+    let st = null; try { st = JSON.parse(l.getItem('warmth.settings') || 'null'); } catch (e) { st = null; }
+    const has = !!st && typeof st === 'object', o = has ? Object.assign({}, st) : {}, pad = (n) => String(n).padStart(2, '0');
+    let ch = false;
+    if (!has || !('dnd' in st)) {   // 設定那邊還沒存過勿擾：短信這份如果改過（關掉了，或不是 23–8），帶過去
+      const qs = ((Number(cfg.qs) % 24) + 24) % 24, qe = ((Number(cfg.qe) % 24) + 24) % 24;
+      if (cfg.quiet === false || qs !== 23 || qe !== 8) { o.dnd = cfg.quiet !== false; if (qs !== qe) { o.dndFrom = pad(qs) + ':00'; o.dndTo = pad(qe) + ':00'; } ch = true; }
+    }
+    if ((!has || !('preview' in st)) && cfg.preview === false) { o.preview = 'name'; ch = true; }   // 以前關掉「通知預覽」＝不想讓內容跳出來
+    if (ch) try { l.setItem('warmth.settings', JSON.stringify(o)); } catch (e) {}
+    if (cfg.low || cfg.rm) try { if (l.getItem('warmth.lowpower') !== '1') l.setItem('warmth.lowpower', '1'); } catch (e) {}   // 低效能／減少動態 → 全系統的「流暢優先」
+  }
+  goPage(url, key, val) {
+    try { if (key) window.localStorage.setItem(key, val); } catch (e) {}
+    this.setState({ sheet: '' });
+    const O = window.WOS; if (O && O.go) O.go(url); else window.location.href = url;
+  }
   migrate(d) { const out = Object.assign({ seq: 1, groups: this.defGroups(), cfg: {} }, d); out.cfg = Object.assign({}, this.CFG0, d.cfg || {}); out.cfg.types = Object.assign({}, this.CFG0.types, (d.cfg || {}).types || {}); Object.keys(this.CT).forEach((k) => { if (!out.convs[k]) out.convs[k] = this.newConv(); }); return out; }
   defGroups() { return this.GROUPS0.map((g) => ({ id: g[0], n: g[1], ic: g[2], c: '', custom: false, hide: false, mute: false })); }
   newConv() { return { pin: false, mute: false, arch: false, block: false, star: false, unread: 0, draft: '', dcur: 0, msgs: [], theme: {}, grp: [] }; }
@@ -868,7 +916,7 @@ class Component extends DCLogic {
     add('unk', 'them', 46 * H, { text: '您好，這裡是新霓市民調中心，想邀請您填寫一份關於夜間公車的問卷。' });
     add('spam', 'them', 20 * H, { text: '【星光購物節】全館五折倒數三天！（虛構廣告 · 已攔截）' }); convs.spam.unread = 0;
     if (sv && sv.home === 'green') add('star', 'them', 18 * H, { text: '提醒：青禾公寓的代收包裹櫃已開通，可以直接寄到公寓。' });
-    return { v: 1, seq, convs, groups: this.defGroups(), cfg: Object.assign({}, this.CFG0, { types: Object.assign({}, this.CFG0.types) }), log: [] };
+    return { v: 1, seq, convs, groups: this.defGroups(), cfg: Object.assign({}, this.CFG0, { types: Object.assign({}, this.CFG0.types), nmig: 1 }), log: [] };
   }
   persist() { clearTimeout(this._svT); this._svT = this.later(() => { try { const l = this.ls(); if (l) l.setItem('warmth.msg', JSON.stringify(this.state.data)); } catch (e) { this.toastMsg('裝置空間不足，短信沒有存到'); } }, 250); }
   setData(fn) { this.setState((s) => ({ data: fn(s.data) })); this.persist(); }
@@ -924,11 +972,11 @@ class Component extends DCLogic {
   }
   npcMsg(id, text, reply, o) {
     const s = this.state, d = s.data, c = d.convs[id]; if (!c || c.block) return;
-    const h = new Date().getHours(), quiet = d.cfg.quiet && (d.cfg.qs > d.cfg.qe ? (h >= d.cfg.qs || h < d.cfg.qe) : (h >= d.cfg.qs && h < d.cfg.qe));
+    const N = this.nset(), quiet = this.inQuiet(N);   // 深夜勿擾時段（設定 › 通知與聲音）：照樣送達，只是不跳通知
     const m = this.addMsg(id, Object.assign({ from: 'them', text, q: quiet && !reply }, o || {}));
     const here = s.view === 'chat' && s.cur === id;
     if (here) this.later(() => this.scrollEnd(true), 40);
-    else if (!quiet && !c.mute && d.cfg.preview) { this.setState({ banner: { id, text: text || '傳來一則訊息' } }); clearTimeout(this._bnT); this._bnT = this.later(() => this.setState({ banner: null }), 4200); }
+    else if (N.notify && !quiet && !c.mute) { this.setState({ banner: { id, text: N.preview === 'name' ? '傳來一則訊息' : (text || '傳來一則訊息') } }); clearTimeout(this._bnT); this._bnT = this.later(() => this.setState({ banner: null }), 4200); }
     return m;
   }
   tick() {
@@ -1060,7 +1108,7 @@ class Component extends DCLogic {
     const s = this.state, d = s.data;
     const th = this.THEMES.find((t) => t[0] === (d ? d.cfg.theme : 'midnight')) || this.THEMES[0];
     const now = new Date(s.now); this._acc = th[6];
-    const out = { ready: !!d, cls: 'M' + (d && d.cfg.low ? ' low' : '') + (d && d.cfg.rm ? ' rm' : '') + (d && d.cfg.hc ? ' hc' : ''), bg: th[3], glass: th[4], bub: th[5], acc: th[6], ink: th[7], sub: th[8], edge: th[9],
+    const out = { ready: !!d, cls: 'M' + (s.sys && s.sys.low ? ' low' : '') + (s.sys && s.sys.rm ? ' rm' : '') + (d && d.cfg.hc ? ' hc' : ''), bg: th[3], glass: th[4], bub: th[5], acc: th[6], ink: th[7], sub: th[8], edge: th[9],
       time: String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'), y1: (-s.scy * 0.05).toFixed(1), y2: (-s.scy * 0.13).toFixed(1), rain: s.wx === 'rain' ? 1 : 0.35,
       isList: s.view === 'list', isChat: s.view === 'chat', stop: (e) => { if (e && e.stopPropagation) e.stopPropagation(); }, rootMove: (e) => this.kbMove(e), rootUp: () => { this.kbUp(); this.lpEnd(); },
       toast: { t: s.toast || '', y: s.toast ? 0 : 16, op: s.toast ? 1 : 0 }, onScroll: (e) => this.onScroll(e) };
@@ -1139,11 +1187,13 @@ class Component extends DCLogic {
       o.chatmoreActs = [['聯絡人資料', I.card, () => this.setState({ sheet: 'profile' })], ['搜尋聊天紀錄', I.search, () => this.setState({ sheet: 'csearch' })], ['日期定位', I.cal, () => this.setState({ sheet: 'dates' })], ['聊天主題', I.palette, () => this.setState({ sheet: 'theme' })], ['清空聊天紀錄', I.trash, () => this.ask('清空與「' + ct[0] + '」的聊天紀錄？', () => this.delConv(id), true)]].map((x) => ({ n: x[0], ic: x[1], go: x[2], red: x[1] === I.trash }));
     }
     {
-      const tg = (k) => ({ on: String(!!cfg[k]), go: () => this.cfgSet(k, !cfg[k]) });
+      const tg = (k) => ({ on: String(!!cfg[k]), go: () => this.cfgSet(k, !cfg[k]) }), N = this.nset();
       o.S = { themes: this.THEMES.map((t) => ({ n: t[1], d: t[2], sw: t[3], acc: t[6], on: String(cfg.theme === t[0]), go: () => this.cfgSet('theme', t[0]) })), npcs: ['關閉', '低', '中', '高'].map((n, i) => ({ n, on: String(cfg.npc === i), go: () => this.cfgSet('npc', i) })),
-        quiet: tg('quiet'), qRange: String(cfg.qs).padStart(2, '0') + ':00 – ' + String(cfg.qe).padStart(2, '0') + ':00', qsM: () => this.cfgSet('qs', (cfg.qs + 23) % 24), qsP: () => this.cfgSet('qs', (cfg.qs + 1) % 24), qeM: () => this.cfgSet('qe', (cfg.qe + 23) % 24), qeP: () => this.cfgSet('qe', (cfg.qe + 1) % 24),
+        nfSub: !N.notify ? '訊息通知已關閉' : (N.preview === 'name' ? '只顯示名字' : '顯示內容') + ' · ' + (N.dnd ? '深夜勿擾 ' + N.fromTxt + '–' + N.toTxt : '深夜勿擾關閉'),
+        goNotify: () => this.goPage('Settings.dc.html#notify', 'warmth.settings.open', 'notify'), goLook: () => this.goPage('Settings.dc.html#look', 'warmth.settings.open', 'look'), goKb: () => this.goPage('Studio.dc.html#keyboard', 'warmth.studio.open', 'quick:kbd'),
+        lowSub: s.sys && s.sys.low ? '開啟中 · 短信也用省力畫面、少動畫' : '關閉中 · 打開後短信也會省力、少動畫',
         types: [['friend', '好友'], ['family', '家庭'], ['work', '工作'], ['svc', '服務'], ['gov', '官方'], ['ads', '廣告']].map((t) => ({ n: t[1], on: String(!!cfg.types[t[0]]), go: () => this.cfgSet('types', Object.assign({}, cfg.types, { [t[0]]: cfg.types[t[0]] ? 0 : 1 })) })),
-        bg: tg('bg'), typing: tg('typing'), receipts: tg('receipts'), preview: tg('preview'), weak: tg('weak'), low: tg('low'), rm: tg('rm'), hc: tg('hc'), kbName: this.kbSkin(this.kbSkinId('msg')).n,
+        bg: tg('bg'), typing: tg('typing'), receipts: tg('receipts'), weak: tg('weak'), hc: tg('hc'), kbName: this.kbSkin(this.kbSkinId('msg')).n,
         test: () => { const m = this.engineOnce(true); this.toastMsg(m ? '已模擬一則角色短信' : '目前沒有符合設定的角色可以傳訊'); }, wipe: () => this.ask('清除所有短信、分組與設定？此動作無法復原。', () => { try { this.ls().removeItem('warmth.msg'); } catch (e) {} this.setState({ data: this.seed(), confirm: null, sheet: '', view: 'list' }); this.toastMsg('已重設短信'); }, true) };
     }
     o.G = { list: d.groups.map((g, i) => ({ n: g.n, ic: this.GIC[g.ic] || this.GIC.heart, c: g.c || 'currentColor', custom: g.custom, std: !g.custom, hide: String(!g.hide), mute: String(!!g.mute), up: () => this.grpMove(i, -1), down: () => this.grpMove(i, 1), tHide: () => this.grpTog(i, 'hide'), tMute: () => this.grpTog(i, 'mute'), ren: (e) => this.grpRename(i, (e && e.target && e.target.value) || ''), del: () => this.grpDel(i), first: i === 0, last: i === d.groups.length - 1 })),

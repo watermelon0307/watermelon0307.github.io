@@ -56,6 +56,8 @@
 //   GET  /llm/limits、POST /llm/limits  消費上限與未成年保護（調低馬上生效，調高或關掉 24 小時後生效）
 //   POST /llm/redeem                  { sku } 用聊天主題兌換券換一套付費主題
 //   POST /llm/welcome                 領初見新人禮（每個帳號一次）
+//   GET  /llm/tasks                   今天的每日任務 { day, left, tasks: [{ id, title, reward, progress, goal, state: todo|ready|claimed }] }（要登入；要先執行 20261207_warmth_tasks.sql）
+//   POST /llm/tasks/claim             { id } 領任務獎勵（贈送虹幣；同一個任務一天一次）→ { ok, reward, coins, paid, bonus, day, left, tasks }
 //   POST /llm/stripe-webhook          Stripe 付款成功的通知（驗簽章）
 //   GET  /llm/orders                  自己的訂單與已解鎖的素材（要登入）
 //   POST /llm/admin/grant             { email|user, tier, days } 或 { email|user, pass: tier }   標頭 x-admin-token
@@ -644,8 +646,96 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const url = new URL(req.url), more = Math.min(200, Math.max(40, Number(url.searchParams.get("limit")) || 40));
     const tx = await db("warmth_coin_tx?user_id=eq." + who.uid + "&select=amount,bonus,balance,kind,ref,note,created_at&order=id.desc&limit=" + more);
     const bal = await balanceOf(who.uid);
-    return json(req, 200, { ...bal, tx: tx || [], packs: PACKS, firsts: await firstsOf(who.uid), firstMode: firstMode(), welcome: await welcomeState(who.uid), rate: RATE, lens: LENS, online: stripeOn() || aliOn() || wxOn(), pay: await payInfo().catch(() => null) });
+    // month：這個月（台北時間）的收入與支出，資料庫整個月加總（不受上面筆數限制）；退回的算在支出裡抵掉，不算收入。
+    // 還沒執行 20261207_warmth_tasks.sql 時沒有這個函式：回 null，前端改用拿到的這幾筆自己加
+    const month = await rpc("warmth_coin_month", { p_user: who.uid, p_since: monthStartIso() }).then((m: any) => m && m.in != null ? { in: Number(m.in), out: Number(m.out) } : null, () => null);
+    return json(req, 200, { ...bal, tx: tx || [], month, packs: PACKS, firsts: await firstsOf(who.uid), firstMode: firstMode(), welcome: await welcomeState(who.uid), rate: RATE, lens: LENS, online: stripeOn() || aliOn() || wxOn(), pay: await payInfo().catch(() => null) });
   }
+
+  // ---------- 每日任務 ----------
+  // 只放「後端自己查得到進度」的任務：進度一律在這裡從資料庫算，不收前端回報的數字。獎勵是贈送虹幣。
+  //   checkin 每日簽到：每天領一次
+  //   chat    用餘溫官方聊 N 句：今天扣過點的一對一聊天（warmth_charges 一筆＝一句；沒有回覆的那句已經退掉、不算），
+  //           加上額度用完後用虹幣付的句子（warmth_coin_tx 的 chat:…，整筆退回的不算）。用自己金鑰聊的不經過這裡，算不到
+  //   streak  連續簽到 N 天：從 warmth_task_claims 的簽到紀錄算；領過之後從隔天重新算。中間斷一天就歸零
+  // 「今天」和每日額度同一條線（台北時間，today()）。同一個任務同一天只能領一次：warmth_task_claim 用主鍵擋（見 20261207_warmth_tasks.sql）。
+  // 任務與獎勵由營運方在 warmth_config 的 tasks 設定（沒有就用下面的預設），例如
+  //   { "checkin": { "reward": 100 }, "chat": { "reward": 150, "goal": 10 }, "streak": { "reward": 500, "days": 7 } }
+  //   某一項加 "off": true（或 reward 設 0）就不出現；整個設成 { "off": true } 全部關掉。改完最多一分鐘生效。
+  const TASK_DEFAULTS = { checkin: { reward: 100 }, chat: { reward: 150, goal: 10 }, streak: { reward: 500, days: 7 } };
+  type Task = { id: string; title: string; reward: number; progress: number; goal: number; state: "todo" | "ready" | "claimed" };
+  let taskCache: { at: number; v: any } | null = null;
+  async function taskConf() {
+    if (!taskCache || Date.now() - taskCache.at > 60_000) {
+      const rows = await db("warmth_config?key=eq.tasks&select=value").catch(() => null);
+      const v = rows && rows[0] && rows[0].value;
+      taskCache = { at: Date.now(), v: v && typeof v === "object" && !Array.isArray(v) ? v : {} };
+    }
+    const c = taskCache.v;
+    const num = (x: unknown, dflt: number, lo: number, hi: number) => { const n = Math.floor(Number(x)); return x == null || !Number.isFinite(n) ? dflt : Math.min(hi, Math.max(lo, n)); };
+    const one = (k: "checkin" | "chat" | "streak") => {
+      const o = c[k] && typeof c[k] === "object" ? c[k] : {};
+      const reward = c.off || o.off ? 0 : num(o.reward, TASK_DEFAULTS[k].reward, 0, 100_000);
+      return reward > 0 ? { reward, goal: num(o.goal, TASK_DEFAULTS.chat.goal, 1, 200), days: num(o.days, TASK_DEFAULTS.streak.days, 2, 30) } : null;
+    };
+    const checkin = one("checkin");
+    return { checkin, chat: one("chat"), streak: checkin ? one("streak") : null };   // 沒有簽到就沒有連續簽到
+  }
+  const dayAdd = (key: string, n: number) => new Date(Date.parse(key + "T00:00:00Z") + n * 86400_000).toISOString().slice(0, 10);
+  // 今天用餘溫官方聊了幾句（最多數到 goal）
+  async function chatsToday(uid: string, goal: number) {
+    const since = encodeURIComponent(dayStartIso());
+    const free = await db("warmth_charges?user_id=eq." + uid + "&cat=in.(chat,adv)&at=gte." + since + "&select=id&limit=" + goal);
+    let n = (free || []).length;
+    if (n >= goal) return goal;
+    const paid = await db("warmth_coin_tx?user_id=eq." + uid + "&ref=like.chat:*&created_at=gte." + since + "&select=ref,amount&limit=1000");
+    const net = new Map<string, number>();
+    for (const x of paid || []) net.set(String(x.ref), (net.get(String(x.ref)) || 0) + Number(x.amount || 0));
+    for (const v of net.values()) if (v < 0) n++;                      // 扣的比退的多＝這句真的有回覆
+    return Math.min(goal, n);
+  }
+  async function taskState(uid: string): Promise<{ day: string; left: number; tasks: Task[] }> {
+    const C = await taskConf(), day = today().key;
+    if (!C.checkin && !C.chat && !C.streak) return { day, left: 0, tasks: [] };
+    const span = C.streak ? C.streak.days : 1;
+    const rows: { day: string; task: string }[] = (await db("warmth_task_claims?user_id=eq." + uid + "&day=gte." + dayAdd(day, -span - 1) + "&select=day,task&order=day.desc&limit=200")) || [];
+    const got = new Set(rows.filter((r) => String(r.day) === day).map((r) => r.task));
+    const tasks: Task[] = [];
+    let left = 0;
+    if (C.checkin) {
+      tasks.push({ id: "checkin", title: "每日簽到", reward: C.checkin.reward, progress: 1, goal: 1, state: got.has("checkin") ? "claimed" : "ready" });
+      if (!got.has("checkin")) left += C.checkin.reward;
+    }
+    if (C.chat) {
+      const goal = C.chat.goal, done = got.has("chat"), n = done ? goal : await chatsToday(uid, goal);
+      tasks.push({ id: "chat", title: `用餘溫官方聊 ${goal} 句`, reward: C.chat.reward, progress: n, goal, state: done ? "claimed" : n >= goal ? "ready" : "todo" });
+      if (!done) left += C.chat.reward;
+    }
+    if (C.streak) {
+      const days = C.streak.days, done = got.has("streak");
+      const signed = new Set(rows.filter((r) => r.task === "checkin").map((r) => String(r.day)));
+      const last = rows.filter((r) => r.task === "streak").map((r) => String(r.day)).sort().pop() || "";   // 上一次領連續獎勵的那天：之後的簽到才算新的一輪
+      let n = 0;
+      for (let d = signed.has(day) ? day : dayAdd(day, -1); n < days && signed.has(d) && d > last; d = dayAdd(d, -1)) n++;
+      tasks.push({ id: "streak", title: `連續簽到 ${days} 天`, reward: C.streak.reward, progress: done ? days : n, goal: days, state: done ? "claimed" : n >= days ? "ready" : "todo" });
+      // 今天簽到之後就會滿的，才算「今天還能領」
+      if (!done && n + (signed.has(day) ? 0 : 1) >= days) left += C.streak.reward;
+    }
+    return { day, left, tasks };
+  }
+  async function claimTask(req: Request, who: { uid: string }) {
+    const b = await req.json().catch(() => ({}));
+    const id = String(b && b.id || "");
+    const now = await taskState(who.uid), t = now.tasks.find((x) => x.id === id);
+    if (!t) return json(req, 404, { error: "沒有這個任務" });
+    if (t.state === "todo") return json(req, 409, { error: "這個任務還沒完成", ...now });
+    // 進度是上面從資料庫算的；資料庫裡同一天同一個任務只收一筆，領過（或同時送了兩次）就什麼都不給
+    const r = t.state === "ready" ? await rpc("warmth_task_claim", { p_user: who.uid, p_day: now.day, p_task: id, p_reward: t.reward, p_note: t.title }) : null;
+    if (!r || !r.ok) return json(req, 409, { error: "這個任務今天已經領過了", ...(r ? await taskState(who.uid) : now) });
+    return json(req, 200, { ok: true, reward: t.reward, ...(await balanceOf(who.uid)), ...(await taskState(who.uid)) });
+  }
+  // 資料表或函式還沒建立（PostgREST 回 404）：老實說還沒開放，不要讓前端以為有任務
+  const tasksOff = (req: Request, e: any) => { if (e && e.http === 404) return json(req, 503, { error: "每日任務還沒開放", code: "no_tasks" }); throw e; };
   // 用虹幣買：先扣（餘額夠才扣），開通失敗就退回
   async function spend(req: Request, who: { uid: string }) {
     const b = await req.json().catch(() => ({}));
@@ -1120,6 +1210,8 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (req.method === "GET" && path === "/limits") return json(req, 200, await limitsView(who.uid));
       if (req.method === "POST" && path === "/redeem") return await redeem(req, who);
       if (req.method === "POST" && path === "/welcome") return await claimWelcome(req, who);
+      if (req.method === "GET" && path === "/tasks") return await taskState(who.uid).then((s) => json(req, 200, s), (e) => tasksOff(req, e));
+      if (req.method === "POST" && path === "/tasks/claim") return await claimTask(req, who).catch((e) => tasksOff(req, e));
       if (req.method === "POST" && path === "/limits") return await setLimits(req, who);
       if (req.method === "POST" && path === "/order/claim") return await claimOrder(req, who);
       if (req.method === "POST" && path === "/order/check") return await checkOrder(req, who);

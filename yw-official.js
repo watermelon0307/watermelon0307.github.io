@@ -3,7 +3,7 @@
      App 後端把官方當成一個 OpenAI 相容的服務商（金鑰欄位只是佔位字），真正的身分由這裡補上。
    - 額度用完（402）時跳一次提示，帶到「餘溫商城」。
    - 新帳號還沒有任何對話模型時，自動加上「餘溫官方」並設為預設（後端有設定好才加；使用者自己接的模型不會被換掉）。
-   - window.YWOfficial：is(url)、base、quota(force)、plans()、order(kind, sku)、orders()、status()、usage（最近一次回應帶回來的用量） */
+   - window.YWOfficial：is(url)、base、quota(force)、plans()、order(kind, sku)、orders()、status()、wallet(n)、tasks()、claimTask(id)、usage（最近一次回應帶回來的用量） */
 (function () {
   'use strict';
   if (window.YWOfficial) return;
@@ -162,6 +162,8 @@
     wallet: function (n) { return api('/wallet' + (n ? '?limit=' + n : '')); },
     limits: function (b) { return b ? api('/limits', { body: b }) : api('/limits'); },
     welcome: function () { return api('/welcome', { body: {} }); },
+    tasks: function () { return api('/tasks'); },                                              // 每日任務：{ day, left, tasks: [{ id, title, reward, progress, goal, state }] }
+    claimTask: function (id) { return api('/tasks/claim', { body: { id: id } }); },            // 領任務獎勵（贈送虹幣）：{ ok, reward, coins, paid, bonus, day, left, tasks }
     redeem: function (sku) { return api('/redeem', { body: { sku: sku } }).then(function (r) { state.quotaAt = 0; return r; }); },
     orders: function () { return api('/orders'); },
     addProvider: addProvider,

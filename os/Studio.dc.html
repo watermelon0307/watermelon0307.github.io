@@ -67,13 +67,13 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
     <a href="StudioPro.dc.html" class="tap" style="position: relative; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 13.5px; font-weight: 600; color: var(--wk-ink-2)">PRO<span style="height: 16px; padding: 0 5px; border-radius: 8px; background: var(--wk-acc-soft); color: var(--wk-acc); font-size: 11px; line-height: 16px">畫布</span></a>
   </div>
 
-  <div style="position: absolute; left: 16px; right: 16px; top: 112px; height: 24px; display: flex; align-items: center; gap: 8px; font-size: 12px">
+  <div style="position: absolute; left: 16px; right: 16px; top: 112px; height: 24px; display: flex; align-items: center; gap: 8px; font-size: 12px; visibility: {{tl.pvVis}}">
     <span style="display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; color: {{dr.c}}"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="{{dr.icon}}"></path></svg><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{dr.txt}}</span></span>
     <sc-if value="{{dr.dirty}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{revert}}" style="height: 24px; padding: 0 9px; border-radius: 12px; background: var(--wk-surface-2); font-size: 11.5px; font-weight: 600; color: var(--wk-ink)">還原官方</button></sc-if>
     <span style="height: 24px; padding: 0 9px; border-radius: 12px; display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; background: {{ct.bg}}; color: {{ct.c}}">對比 {{ct.v}} · {{ct.lv}}</span>
   </div>
 
-  <div id="sdpv" class="ns" sc-camel-on-scroll="{{onPv}}" style="position: absolute; left: 0; right: 0; top: 142px; height: 352px; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 105px; box-sizing: border-box">
+  <div id="sdpv" class="ns" sc-camel-on-scroll="{{onPv}}" style="position: absolute; left: 0; right: 0; top: 142px; height: 352px; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 105px; box-sizing: border-box; visibility: {{tl.pvVis}}">
     <sc-for list="{{slides}}" as="sl" hint-placeholder-count="4">
       <div style="flex: none; width: 180px; display: flex; flex-direction: column; align-items: center; gap: 8px; scroll-snap-align: center">
         <button sc-camel-on-click="{{sl.tap}}" aria-label="放大預覽 {{sl.n}}" class="pvf" style="transform: scale({{sl.s}}); opacity: {{sl.op}}; transition: transform .4s cubic-bezier(.2,.9,.2,1), opacity .4s">
@@ -216,13 +216,18 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
     </sc-for>
   </div>
 
-  <div class="gls" style="position: absolute; left: 0; right: 0; top: 498px; bottom: 0; border-radius: 16px 16px 0 0; display: flex; flex-direction: column; background: var(--wk-glass)">
+  <div id="sdsheet" class="gls" style="position: absolute; left: 0; right: 0; top: {{tl.top}}px; bottom: 0; border-radius: 16px 16px 0 0; display: flex; flex-direction: column; background: var(--wk-glass); transition: top .34s cubic-bezier(.2,.8,.2,1)">
     <div class="ns wk-cap-soft" data-wk-capsule="st-tabs" style="flex: none; display: flex; gap: 6px; overflow-x: auto; padding: 12px 14px 8px">
       <sc-for list="{{tabs}}" as="t" hint-placeholder-count="5">
         <button sc-camel-on-click="{{t.go}}" aria-pressed="{{t.on}}" style="flex: none; height: 32px; padding: 0 12px; border-radius: 16px; display: flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; background: {{t.bg}}; color: {{t.c}}; box-shadow: inset 0 0 0 1px {{t.ring}}"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{t.icon}}"></path></svg>{{t.n}}</button>
       </sc-for>
     </div>
-    <div id="sdpanel" class="ns" style="flex: 1; min-height: 0; overflow-y: auto; padding: 4px 14px 30px">
+    <!-- 圖示、鍵盤：完整的工具直接放在分頁裡（IconStudio.html／Keyboard.dc.html 的嵌入模式），不用離開工作室。第一次點到才載入，之後留著（切到別的分頁再回來，還沒套用的修改還在） -->
+    <div id="sdtools" style="flex: 1; min-height: 0; position: relative; display: {{tl.disp}}">
+      <sc-if value="{{tl.icLoad}}" hint-placeholder-val="{{false}}"><iframe id="sdtool-icons" title="圖示" src="IconStudio.html?embed=1" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; background: transparent; display: {{tl.icDisp}}"></iframe></sc-if>
+      <sc-if value="{{tl.kbLoad}}" hint-placeholder-val="{{false}}"><iframe id="sdtool-keyboard" title="鍵盤" src="Keyboard.dc.html?embed=1" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; background: transparent; display: {{tl.kbDisp}}"></iframe></sc-if>
+    </div>
+    <div id="sdpanel" class="ns" style="flex: 1; min-height: 0; overflow-y: auto; padding: 4px 14px 30px; display: {{tl.panelDisp}}">
       <sc-if value="{{pn.theme}}" hint-placeholder-val="{{true}}"><div class="in">
   <div style="display: flex; align-items: center; gap: 8px; margin: 18px 2px 10px"><b style="font-size: 13px; font-weight: 500; color: var(--wk-ink-2); white-space: nowrap">介面風格</b></div><div style="font-size: 12px; line-height: 18px; color: var(--wk-ink-3); margin: -4px 2px 12px">整支手機都會換。聊天室可以到「聊天室」另外挑風格。</div>
   <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
@@ -289,28 +294,6 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
     <sc-for list="{{fontSl}}" as="s" hint-placeholder-count="3"><div style="margin-top: 10px"><div style="display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700"><span style="color: var(--wk-ink-2)">{{s.n}}</span><span style="color: var(--wk-ink); font-variant-numeric: tabular-nums">{{s.txt}}</span></div><input type="range" class="rng" min="{{s.min}}" max="{{s.max}}" step="{{s.step}}" value="{{s.v}}" sc-camel-on-change="{{s.set}}" aria-label="{{s.n}}" style="--trk: {{s.trk}}"></div></sc-for>
   </div>
   <div style="margin-top: 6px"><div style="display: flex; align-items: center; gap: 8px; margin-top: 4px"><div style="flex: 1; min-width: 0; height: 40px; padding: 0 6px 0 12px; border-radius: 20px; display: flex; align-items: center; gap: 8px; background: var(--wk-surface-2); box-shadow: inset 0 0 0 1px var(--wk-line)"><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="#8C9BC2" stroke-width="2.2" stroke-linecap="round"><path d="M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM20 20l-4.2-4.2"></path></svg><label for="sdfontq" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">搜尋字體</label><input id="sdfontq" value="{{fl.q}}" sc-camel-on-change="{{fl.onQ}}" placeholder="搜尋字體名稱、圓體、手寫⋯" autocomplete="off" style="flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font-size: 14px; color: #EEF2FF"><sc-if value="{{fl.hasQ}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{fl.clearQ}}" aria-label="清除搜尋" style="width: 28px; height: 28px; flex: none; border-radius: 14px; display: flex; align-items: center; justify-content: center; color: #8C9BC2"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></sc-if></div><button sc-camel-on-click="{{fl.choose}}" class="pearl" style="height: 40px; padding: 0 14px; flex: none; border-radius: 20px; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600"><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>{{fl.importLbl}}</button><input id="sdfont" type="file" accept=".ttf,.otf,.woff,.woff2" sc-camel-on-change="{{fl.onFile}}" style="display: none"></div><div style="margin-top: 10px"><div class="ns wk-cap-soft" data-wk-capsule="st-font" style="display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px"><sc-for list="{{fl.tabs}}" as="t" hint-placeholder-count="4"><button sc-camel-on-click="{{t.go}}" aria-pressed="{{t.on}}" style="flex: none; height: 32px; padding: 0 12px; border-radius: 16px; font-size: 12.5px; font-weight: 600; background: {{t.bg}}; color: {{t.c}}; box-shadow: inset 0 0 0 1px {{t.ring}}; white-space: nowrap">{{t.n}}</button></sc-for></div></div><div style="margin-top: 4px"><div class="ns" style="display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px"><sc-for list="{{fl.cats}}" as="t" hint-placeholder-count="4"><button sc-camel-on-click="{{t.go}}" aria-pressed="{{t.on}}" style="flex: none; height: 28px; padding: 0 12px; border-radius: 14px; font-size: 12.5px; font-weight: 600; background: {{t.bg}}; color: {{t.c}}; box-shadow: inset 0 0 0 1px {{t.ring}}; white-space: nowrap">{{t.n}}</button></sc-for></div></div><div style="display: flex; justify-content: space-between; margin: 8px 2px 2px; font-size: 11px; color: #6E7FA8"><span>共 {{fl.count}} 款 · 顯示 {{fl.shown}}</span><span>點星星收藏</span></div><div style="display: flex; flex-direction: column"><sc-for list="{{fl.rows}}" as="r" hint-placeholder-count="6"><div style="display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 0; border-radius: 16px; background: {{r.rowBg}}; box-shadow: {{r.ring}}; opacity: {{r.op}}; transition: background .3s, box-shadow .3s"><button sc-camel-on-click="{{r.star}}" aria-pressed="{{r.fav}}" aria-label="收藏 {{r.n}}" style="width: 40px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; color: {{r.starC}}"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="{{r.starF}}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"></path></svg></button><button sc-camel-on-click="{{r.pick}}" aria-pressed="{{r.on}}" style="flex: 1; min-width: 0; padding: 8px 0; text-align: left"><span style="display: block; font-family: {{r.fam}}; font-size: 19px; line-height: 28px; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.n}}</span><sc-if value="{{r.onB}}" hint-placeholder-val="{{false}}"><span class="in" style="display: block; margin-top: 2px; font-family: {{r.fam}}; font-size: 15px; line-height: 22px; color: #DCE4FF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.sample}}</span></sc-if><span style="display: flex; align-items: center; gap: 5px; margin-top: 3px; white-space: nowrap; overflow: hidden"><span class="tag" style="background: var(--wk-surface-2); color: var(--wk-ink-2)">{{r.lang}}</span><span class="tag" style="background: rgba(166,143,255,.16); color: #CDBEFF">{{r.cat}}</span><span style="font-size: 10.5px; color: {{r.licC}}; overflow: hidden; text-overflow: ellipsis">{{r.lic}} {{r.size}}</span></span></button><sc-if value="{{r.imp}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{r.del}}" aria-label="刪除 {{r.n}}" style="width: 34px; height: 34px; flex: none; border-radius: 17px; display: flex; align-items: center; justify-content: center; color: #FF9DB0; background: rgba(255,125,147,.1)"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"></path></svg></button></sc-if><span aria-hidden="true" style="width: 22px; height: 22px; flex: none; border-radius: 11px; background: #A68FFF; color: #120C2A; display: flex; align-items: center; justify-content: center; opacity: {{r.chk}}; transform: scale({{r.chkS}}); transition: transform .35s cubic-bezier(.2,.8,.2,1), opacity .2s"><svg width="11" height="11" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span></div></sc-for></div><sc-if value="{{fl.empty}}" hint-placeholder-val="{{false}}"><div class="in" style="padding: 28px 12px; text-align: center"><b style="display: block; font-size: 14px">{{fl.emptyT}}</b><span style="display: block; margin-top: 6px; font-size: 12px; line-height: 18px; color: #8C9BC2">{{fl.emptyD}}</span></div></sc-if><sc-if value="{{fl.hasMore}}" hint-placeholder-val="{{true}}"><button sc-camel-on-click="{{fl.more}}" class="gbtn" style="width: 100%; height: 42px; margin-top: 10px; border-radius: 12px; font-size: 13px; font-weight: 600">再顯示 {{fl.moreN}} 款</button></sc-if><div style="margin: 14px 2px 0; font-size: 11px; line-height: 17px; color: #6E7FA8">內建字體來自 Google Fonts，都是可以免費使用的開源授權。匯入的字體只存在這台裝置；像「非商用」字體只能自己用，請確認授權。</div></div>
-</div></sc-if>
-
-<sc-if value="{{pn.icon}}" hint-placeholder-val="{{false}}"><div class="in">
-  <div style="display: flex; align-items: center; gap: 8px; margin: 18px 2px 10px"><b style="font-size: 13px; font-weight: 500; color: var(--wk-ink-2); white-space: nowrap">圖示風格</b></div>
-  <div style="display: flex; flex-wrap: wrap; gap: 7px"><sc-for list="{{icStyle}}" as="c" hint-placeholder-count="3"><button sc-camel-on-click="{{c.go}}" aria-pressed="{{c.on}}" style="height: 34px; padding: 0 13px; border-radius: 17px; display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; background: {{c.bg}}; color: {{c.c}}; box-shadow: inset 0 0 0 1px {{c.ring}}"><sc-if value="{{c.dot}}" hint-placeholder-val="{{false}}"><i style="width: 12px; height: 12px; border-radius: 6px; background: {{c.dotC}}; box-shadow: inset 0 0 0 1px rgba(255,255,255,.3)"></i></sc-if>{{c.n}}</button></sc-for></div>
-  <div class="lbl" style="margin: 16px 2px 8px">形狀</div>
-  <div style="display: flex; flex-wrap: wrap; gap: 7px"><sc-for list="{{icShape}}" as="c" hint-placeholder-count="3"><button sc-camel-on-click="{{c.go}}" aria-pressed="{{c.on}}" style="height: 34px; padding: 0 13px; border-radius: 17px; display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; background: {{c.bg}}; color: {{c.c}}; box-shadow: inset 0 0 0 1px {{c.ring}}"><sc-if value="{{c.dot}}" hint-placeholder-val="{{false}}"><i style="width: 12px; height: 12px; border-radius: 6px; background: {{c.dotC}}; box-shadow: inset 0 0 0 1px rgba(255,255,255,.3)"></i></sc-if>{{c.n}}</button></sc-for></div>
-  <div class="tr6" style="position: relative; margin-top: 14px; padding: 18px 10px 14px; border-radius: 22px; overflow: hidden; background: {{pv.wall}}; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 14px">
-    <div style="position: absolute; inset: 0; background: rgba(0,0,0,{{pv.wDim}})"></div>
-    <sc-for list="{{icPrev}}" as="a" hint-placeholder-count="8"><div style="position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px"><div class="tr6" style="width: {{icPx}}px; height: {{icPx}}px; border-radius: {{pv.icR}}; background: {{a.bg}}; color: {{a.ink}}; box-shadow: {{a.sh}}; backdrop-filter: {{pv.icBf}}; -webkit-backdrop-filter: {{pv.icBf}}; display: flex; align-items: center; justify-content: center; transition: border-radius .45s cubic-bezier(.2,.8,.2,1), width .35s, height .35s, background .5s, box-shadow .5s"><svg aria-hidden="true" width="50%" height="50%" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{a.d}}"></path></svg></div><span style="font-size: 11px; font-weight: 700; color: {{pv.htx}}; text-shadow: {{pv.lblSh}}">{{a.n}}</span></div></sc-for>
-  </div>
-  <div class="gc" style="margin-top: 14px; padding: 4px 14px 8px; border-radius: 14px"><sc-for list="{{icSl}}" as="s" hint-placeholder-count="3"><div style="margin-top: 10px"><div style="display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700"><span style="color: var(--wk-ink-2)">{{s.n}}</span><span style="color: var(--wk-ink); font-variant-numeric: tabular-nums">{{s.txt}}</span></div><input type="range" class="rng" min="{{s.min}}" max="{{s.max}}" step="{{s.step}}" value="{{s.v}}" sc-camel-on-change="{{s.set}}" aria-label="{{s.n}}" style="--trk: {{s.trk}}"></div></sc-for></div>
-  <a href="IconStudio.html" class="gc tap" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; color: var(--wk-ink); margin-top: 14px"><span style="width: 46px; height: 46px; flex: none; border-radius: 15px; background: linear-gradient(135deg, rgba(127,224,230,.55), rgba(76,155,216,.55)); box-shadow: inset 0 0 0 1px var(--wk-line-2); display: flex; align-items: center; justify-content: center; color: #FFFFFF"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM16.5 13.5v6M13.5 16.5h6"></path></svg></span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><b style="font-size: 14.5px">Icon 工坊</b><span style="font-size: 12px; line-height: 17px; color: #8C9BC2; margin-top: 2px">每個 App 換成自己的圖示、上傳圖片、整套風格</span></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></a>
-  <a href="Keyboard.dc.html" class="gc tap" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; color: var(--wk-ink); margin-top: 10px"><span style="width: 46px; height: 46px; flex: none; border-radius: 15px; background: linear-gradient(135deg, rgba(143,184,255,.55), rgba(255,159,207,.5)); box-shadow: inset 0 0 0 1px var(--wk-line-2); display: flex; align-items: center; justify-content: center; color: #FFFFFF"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7h17v10h-17zM7 10h.01M10 10h.01M13 10h.01M16 10h.01M8 13.6h8"></path></svg></span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><b style="font-size: 14.5px">鍵盤</b><span style="font-size: 12px; line-height: 17px; color: #8C9BC2; margin-top: 2px">鍵盤皮膚、自己的鍵盤圖、按鍵聲音與震動</span></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></a>
-  <div style="font-size: 11.5px; line-height: 17px; color: var(--wk-ink-3); margin: 8px 4px 0">直接在工作室裡打開，改好往右滑或按返回就回來。</div>
-</div></sc-if>
-
-<sc-if value="{{pn.kbd}}" hint-placeholder-val="{{false}}"><div class="in">
-  <div style="display: flex; align-items: center; gap: 8px; margin: 18px 2px 10px"><b style="font-size: 13px; font-weight: 500; color: var(--wk-ink-2); white-space: nowrap">鍵盤</b><span style="flex: 1; height: 1px; background: linear-gradient(90deg, var(--wk-line-2), rgba(200,215,255,0))"></span></div>
-  <a href="Keyboard.dc.html" class="gc tap" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; color: var(--wk-ink)"><span style="width: 46px; height: 46px; flex: none; border-radius: 15px; background: linear-gradient(135deg, rgba(143,184,255,.55), rgba(255,159,207,.5)); box-shadow: inset 0 0 0 1px var(--wk-line-2); display: flex; align-items: center; justify-content: center; color: #FFFFFF"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7h17v10h-17zM7 10h.01M10 10h.01M13 10h.01M16 10h.01M8 13.6h8"></path></svg></span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><b style="font-size: 14.5px">鍵盤外觀與按鍵</b><span style="font-size: 12px; line-height: 17px; color: #8C9BC2; margin-top: 2px">鍵盤皮膚、自己的鍵盤圖、按鍵聲音與震動</span></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></a>
-  <a href="IconStudio.html" class="gc tap" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; color: var(--wk-ink); margin-top: 10px"><span style="width: 46px; height: 46px; flex: none; border-radius: 15px; background: linear-gradient(135deg, rgba(127,224,230,.55), rgba(76,155,216,.55)); box-shadow: inset 0 0 0 1px var(--wk-line-2); display: flex; align-items: center; justify-content: center; color: #FFFFFF"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM16.5 13.5v6M13.5 16.5h6"></path></svg></span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><b style="font-size: 14.5px">Icon 工坊</b><span style="font-size: 12px; line-height: 17px; color: #8C9BC2; margin-top: 2px">每個 App 換成自己的圖示、上傳圖片、整套風格</span></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></a>
-  <div style="font-size: 11.5px; line-height: 17px; color: var(--wk-ink-3); margin: 8px 4px 0">直接在工作室裡打開，改好往右滑或按返回就回來。</div>
 </div></sc-if>
 
 <sc-if value="{{pn.chat}}" hint-placeholder-val="{{false}}"><div class="in">
@@ -452,10 +435,13 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
   <div style="display: flex; flex-wrap: wrap; gap: 7px"><sc-for list="{{dockChips}}" as="c" hint-placeholder-count="3"><button sc-camel-on-click="{{c.go}}" aria-pressed="{{c.on}}" style="height: 34px; padding: 0 13px; border-radius: 17px; display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; background: {{c.bg}}; color: {{c.c}}; box-shadow: inset 0 0 0 1px {{c.ring}}"><sc-if value="{{c.dot}}" hint-placeholder-val="{{false}}"><i style="width: 12px; height: 12px; border-radius: 6px; background: {{c.dotC}}; box-shadow: inset 0 0 0 1px rgba(255,255,255,.3)"></i></sc-if>{{c.n}}</button></sc-for></div>
   <div style="display: flex; align-items: center; gap: 8px; margin: 18px 2px 10px"><b style="font-size: 13px; font-weight: 500; color: var(--wk-ink-2); white-space: nowrap">小工具</b></div><div style="font-size: 12px; line-height: 18px; color: var(--wk-ink-3); margin: -4px 2px 12px">放到主畫面上</div>
   <sc-for list="{{wSw}}" as="w" hint-placeholder-count="2"><div style="display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 12px 10px 14px; border-radius: 16px; background: var(--wk-surface-2)"><span style="flex: 1; min-width: 0"><b style="display: block; font-size: 13.5px">{{w.n}}</b><span style="display: block; margin-top: 1px; font-size: 11.5px; color: var(--wk-ink-3)">{{w.d}}</span></span><button role="switch" aria-checked="{{w.on}}" aria-label="{{w.n}}" sc-camel-on-click="{{w.tog}}" style="width: 50px; height: 30px; flex: none; border-radius: 15px; padding: 3px; box-sizing: border-box; background: {{w.bg}}; transition: background .3s"><span style="display: block; width: 24px; height: 24px; border-radius: 12px; background: #FFFFFF; box-shadow: 0 2px 6px rgba(0,0,0,.35); transform: translateX({{w.x}}px); transition: transform .35s cubic-bezier(.2,.8,.2,1)"></span></button></div></sc-for>
-  <div style="display: flex; align-items: center; gap: 8px; margin: 18px 2px 10px"><b style="font-size: 13px; font-weight: 500; color: var(--wk-ink-2); white-space: nowrap">圖示與鍵盤</b><span style="flex: 1; height: 1px; background: linear-gradient(90deg, var(--wk-line-2), rgba(200,215,255,0))"></span></div>
-  <a href="IconStudio.html" class="gc tap" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; color: var(--wk-ink)"><span style="width: 46px; height: 46px; flex: none; border-radius: 15px; background: linear-gradient(135deg, rgba(127,224,230,.55), rgba(76,155,216,.55)); box-shadow: inset 0 0 0 1px var(--wk-line-2); display: flex; align-items: center; justify-content: center; color: #FFFFFF"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM16.5 13.5v6M13.5 16.5h6"></path></svg></span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><b style="font-size: 14.5px">Icon 工坊</b><span style="font-size: 12px; line-height: 17px; color: #8C9BC2; margin-top: 2px">每個 App 換成自己的圖示、上傳圖片、整套風格</span></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></a>
-  <a href="Keyboard.dc.html" class="gc tap" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; color: var(--wk-ink); margin-top: 10px"><span style="width: 46px; height: 46px; flex: none; border-radius: 15px; background: linear-gradient(135deg, rgba(143,184,255,.55), rgba(255,159,207,.5)); box-shadow: inset 0 0 0 1px var(--wk-line-2); display: flex; align-items: center; justify-content: center; color: #FFFFFF"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7h17v10h-17zM7 10h.01M10 10h.01M13 10h.01M16 10h.01M8 13.6h8"></path></svg></span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><b style="font-size: 14.5px">鍵盤</b><span style="font-size: 12px; line-height: 17px; color: #8C9BC2; margin-top: 2px">鍵盤皮膚、自己的鍵盤圖、按鍵聲音與震動</span></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></a>
-  <a href="Home.dc.html" class="gbtn tap" style="height: 44px; margin-top: 18px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; font-weight: 600"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z"></path></svg>到主畫面排圖示</a>
+  <div style="display: flex; align-items: center; gap: 8px; margin: 18px 2px 10px"><b style="font-size: 13px; font-weight: 500; color: var(--wk-ink-2); white-space: nowrap">主題預覽的圖示</b></div><div style="font-size: 12px; line-height: 18px; color: var(--wk-ink-3); margin: -4px 2px 12px">只影響上面的預覽和匯出的主題檔。主畫面真正的圖示在「快速美化 › 圖示」。</div>
+  <div class="lbl" style="margin: 0 2px 8px">風格</div>
+  <div style="display: flex; flex-wrap: wrap; gap: 7px"><sc-for list="{{icStyle}}" as="c" hint-placeholder-count="3"><button sc-camel-on-click="{{c.go}}" aria-pressed="{{c.on}}" style="height: 34px; padding: 0 13px; border-radius: 17px; display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; background: {{c.bg}}; color: {{c.c}}; box-shadow: inset 0 0 0 1px {{c.ring}}"><sc-if value="{{c.dot}}" hint-placeholder-val="{{false}}"><i style="width: 12px; height: 12px; border-radius: 6px; background: {{c.dotC}}; box-shadow: inset 0 0 0 1px rgba(255,255,255,.3)"></i></sc-if>{{c.n}}</button></sc-for></div>
+  <div class="lbl" style="margin: 16px 2px 8px">形狀</div>
+  <div style="display: flex; flex-wrap: wrap; gap: 7px"><sc-for list="{{icShape}}" as="c" hint-placeholder-count="3"><button sc-camel-on-click="{{c.go}}" aria-pressed="{{c.on}}" style="height: 34px; padding: 0 13px; border-radius: 17px; display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; background: {{c.bg}}; color: {{c.c}}; box-shadow: inset 0 0 0 1px {{c.ring}}"><sc-if value="{{c.dot}}" hint-placeholder-val="{{false}}"><i style="width: 12px; height: 12px; border-radius: 6px; background: {{c.dotC}}; box-shadow: inset 0 0 0 1px rgba(255,255,255,.3)"></i></sc-if>{{c.n}}</button></sc-for></div>
+  <button sc-camel-on-click="{{goIcons}}" class="gbtn" style="width: 100%; height: 44px; margin-top: 18px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; font-weight: 600"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z"></path></svg>換主畫面的圖示</button>
+  <a href="Home.dc.html" class="gbtn tap" style="height: 44px; margin-top: 10px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; font-weight: 600"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z"></path></svg>到主畫面排圖示</a>
 </div></sc-if>
 
 <sc-if value="{{pn.player}}" hint-placeholder-val="{{false}}"><div class="in">
@@ -1222,6 +1208,7 @@ class Component extends DCLogic {
   timers = [];
   state = {
     mode: 'quick', qtab: 'theme', ctab: 'bubble', chatSub: 'style', slide: 1, zoom: -1, zoomLast: 1,
+    toolIc: false, toolKb: false, tools: { icons: { dirty: false, undo: 0 }, keyboard: { dirty: false, undo: 0 } },
     tok: this.fromTpl('star-glass'), applied: '', hist: [], bindWho: 'all', bubSide: 'mine',
     comp: { v: 'primary', s: 'm', st: 'default' }, plPlay: true,
     mt: { x: 76, y: 45, shape: 'round', backend: 'auto', blur: 0.6, distort: 38, disp: 28, bevel: 22, tint: 10, hi: 60, ang: 135, thick: 0.6, map: '', drag: false },
@@ -1243,13 +1230,22 @@ class Component extends DCLogic {
     try { const w = JSON.parse((ls && ls.getItem('warmth.wallpaper')) || 'null'); if (w && w.bg) patch.photo = String(w.bg); } catch (e) {}
     patch.lowpower = !!(ls && ls.getItem('warmth.lowpower') === '1');
     try { const rs = JSON.parse((ls && ls.getItem('warmth.roomstyle')) || 'null'); if (rs && this.RSTY[rs.style]) { patch.roomStyle = rs.style; patch.roomNight = rs.night === true; } } catch (e) {}
-    const open = ls && ls.getItem('warmth.studio.open');
-    if (open) {
-      try { ls.removeItem('warmth.studio.open'); } catch (e) {}
-      const parts = String(open).split(':');
-      if (parts[0] === 'creator') { patch.mode = 'creator'; if (this.CTABS.some((x) => x.k === parts[1])) patch.ctab = parts[1]; }
-      else if (this.QTABS.some((x) => x.k === parts[1])) patch.qtab = parts[1];
-    }
+    // 從別的畫面直接開到某個分頁：網址後面的 #icons／#keyboard／#color…（見 linkOf），或是舊的 warmth.studio.open（'quick:icon'、'creator:bubble'）
+    const want = this.linkOf(this.takeIntent() || String(window.location.hash || '').slice(1));
+    if (want) { patch.mode = want.mode; if (want.mode === 'creator') patch.ctab = want.tab; else patch.qtab = want.tab; if (want.tab === 'icon') patch.toolIc = true; if (want.tab === 'kbd') patch.toolKb = true; }
+    // 工作室已經開著（停在背景）時又被別的畫面叫出來：不會重新載入，所以在回到前景、網址變了、或別的畫面寫了 warmth.studio.open 的時候再看一次
+    this._onLink = () => { const w = this.linkOf(this.takeIntent()); if (w) this.openLink(w); };
+    this._onHash = () => { const w = this.linkOf(String(window.location.hash || '').slice(1)); if (w) this.openLink(w); };
+    this._onTool = (e) => {
+      const d = e && e.data; if (!d || !d.wosTool || e.origin !== window.location.origin) return;
+      if (d.wosTool !== 'icons' && d.wosTool !== 'keyboard') return;
+      this.setState((st) => ({ tools: Object.assign({}, st.tools, { [d.wosTool]: { dirty: !!d.dirty, undo: Number(d.undo) || 0 } }) }));
+    };
+    window.addEventListener('hashchange', this._onHash); window.addEventListener('storage', this._onLink); window.addEventListener('message', this._onTool);
+    ['wos:shown', 'wos:uncovered'].forEach((ev) => document.addEventListener(ev, this._onLink));
+    // 整個畫面本身不捲動（overflow: hidden）；裡面的工具把輸入框帶進視野時，瀏覽器可能把它捲走又捲不回來，這裡釘回原位
+    this._onScr = (e) => { const el = e.target; if (el && el.id === 'sdroot' && (el.scrollTop || el.scrollLeft)) { el.scrollTop = 0; el.scrollLeft = 0; } };
+    document.addEventListener('scroll', this._onScr, true);
     const mode = patch.mode || 'quick';
     const tab = mode === 'quick' ? (patch.qtab || 'theme') : (patch.ctab || 'bubble');
     const m = this.SLIDEMAP[tab];
@@ -1260,6 +1256,7 @@ class Component extends DCLogic {
     const tk = patch.tok || this.state.tok;
     this.fontLoad(tk.font); if (tk.chatFont) this.fontLoad(tk.chatFont);
     this.later(() => { const el = document.getElementById('sdpv'); if (el) el.scrollLeft = s0 * 180; }, 30);
+    this.later(() => this.tabIntoView(), 160);
     if (tab === 'material') this.later(() => this.genMap(), 60);
   }
   componentDidUpdate(pp, ps) { if (!ps) return; pp = pp || {};
@@ -1270,7 +1267,38 @@ class Component extends DCLogic {
       if (k !== this._mapKey && !this._mapPending) { this._mapPending = true; this.later(() => { this._mapPending = false; this.genMap(); }, 50); }
     }
   }
-  componentWillUnmount() { this.timers.forEach((t) => clearTimeout(t)); this.timers = []; }
+  componentWillUnmount() {
+    this.timers.forEach((t) => clearTimeout(t)); this.timers = [];
+    window.removeEventListener('hashchange', this._onHash); window.removeEventListener('storage', this._onLink); window.removeEventListener('message', this._onTool);
+    ['wos:shown', 'wos:uncovered'].forEach((ev) => document.removeEventListener(ev, this._onLink));
+    document.removeEventListener('scroll', this._onScr, true);
+  }
+  // ---------- 直接開到某個分頁 ----------
+  // Studio.dc.html#icons（圖示）、#keyboard（鍵盤）、#theme #color #wall #font #chat（快速美化）、#bubble #material #comp #desk #player #asset #scheme（創作者）
+  takeIntent() { const ls = this.ls(); let v = ''; try { v = (ls && ls.getItem('warmth.studio.open')) || ''; if (v) ls.removeItem('warmth.studio.open'); } catch (e) { v = ''; } return v; }
+  linkOf(raw) {
+    const v = String(raw || '').trim().toLowerCase(); if (!v) return null;
+    const parts = v.split(':'), k0 = parts.length > 1 ? parts[1] : parts[0];
+    const k = { icons: 'icon', keyboard: 'kbd', kb: 'kbd', wallpaper: 'wall', fonts: 'font', colors: 'color' }[k0] || k0;
+    if (parts[0] === 'creator') return { mode: 'creator', tab: this.CTABS.some((x) => x.k === k) ? k : this.state.ctab };
+    if (this.QTABS.some((x) => x.k === k)) return { mode: 'quick', tab: k };
+    if (this.CTABS.some((x) => x.k === k)) return { mode: 'creator', tab: k };
+    return parts[0] === 'quick' ? { mode: 'quick', tab: this.state.qtab } : null;
+  }
+  openLink(w) {
+    const p = { mode: w.mode, sheet: null };
+    if (w.mode === 'creator') p.ctab = w.tab; else p.qtab = w.tab;
+    if (w.tab === 'icon') p.toolIc = true; if (w.tab === 'kbd') p.toolKb = true;
+    this.setState(p);
+    const sl = this.SLIDEMAP[w.tab]; if (sl != null) this.goSlide(sl);
+    this.panelTop();
+  }
+  // ---------- 圖示／鍵盤分頁裡的完整工具（iframe）：頂部的「套用／復原」交給它 ----------
+  toolWin(k) { const f = document.getElementById(k === 'icons' ? 'sdtool-icons' : 'sdtool-keyboard'); try { return f && f.contentWindow && f.contentWindow.WarmthTool ? f.contentWindow : null; } catch (e) { return null; } }
+  toolCall(k, fn) {
+    const w = this.toolWin(k); if (!w) return;
+    try { w.WarmthTool[fn](); const st = w.WarmthTool.state(); this.setState((s0) => ({ tools: Object.assign({}, s0.tools, { [k]: { dirty: !!st.dirty, undo: Number(st.undo) || 0 } }) })); } catch (e) {}
+  }
   later(fn, ms) { const id = setTimeout(() => { this.timers = this.timers.filter((x) => x !== id); fn(); }, ms); this.timers.push(id); return id; }
   ls() { try { return window.localStorage; } catch (e) { return null; } }
   fontOf(id) { const f = this.fontById(id) || this.fontById('sys'); return { n: f.n, ff: this.fontFam(f.id), lic: f.lic }; }
@@ -1561,10 +1589,17 @@ class Component extends DCLogic {
     if (i !== this.state.slide) this.setState({ slide: i });
   }
   tapSlide(i) { if (i === this.state.slide) this.setState({ zoom: i, zoomLast: i }); else this.goSlide(i); }
-  panelTop() { const p = document.getElementById('sdpanel'); if (p) p.scrollTop = 0; }
+  panelTop() { const p = document.getElementById('sdpanel'); if (p) p.scrollTop = 0; this.later(() => this.tabIntoView(), 60); }
+  // 分頁列是橫向捲動的：選到的分頁（例如最後面的「鍵盤」）要捲進畫面
+  tabIntoView() {
+    const sh = document.getElementById('sdsheet'), row = sh && sh.querySelector('[data-wk-capsule="st-tabs"]'), b = row && row.querySelector('button[aria-pressed="true"]');
+    if (!b) return;
+    const left = Math.max(0, b.offsetLeft - (row.clientWidth - b.offsetWidth) / 2);
+    try { row.scrollTo({ left, behavior: 'smooth' }); } catch (e) { row.scrollLeft = left; }
+  }
   goTab(k) {
     const s = this.state;
-    this.setState(s.mode === 'quick' ? { qtab: k } : { ctab: k });
+    this.setState(s.mode === 'quick' ? Object.assign({ qtab: k }, k === 'icon' ? { toolIc: true } : k === 'kbd' ? { toolKb: true } : null) : { ctab: k });
     const sl = this.SLIDEMAP[k];
     if (sl != null) this.goSlide(sl);
     this.panelTop();
@@ -1796,6 +1831,8 @@ class Component extends DCLogic {
     const dirty = nDiff > 0;
     const quick = s.mode === 'quick';
     const tab = quick ? s.qtab : s.ctab;
+    const toolK = quick && tab === 'icon' ? 'icons' : quick && tab === 'kbd' ? 'keyboard' : '';
+    const toolSt = (toolK && s.tools && s.tools[toolK]) || { dirty: false, undo: 0 };
     const htx = T.wallDark || t.wDim >= 30 ? '#FFFFFF' : T.tx;
     const fsPx = (16 * t.fscale).toFixed(1);
 
@@ -1939,8 +1976,6 @@ class Component extends DCLogic {
     // ----- quick: icon -----
     const icStyle = this.chips([['tint', '彩色'], ['glass', '玻璃'], ['mono', '單色'], ['line', '線條']], t.icon.style, (v) => this.edit((x) => { x.icon.style = v; }));
     const icShape = this.chips([['squircle', '圓角方'], ['circle', '圓形'], ['square', '方形'], ['drop', '水滴']], t.icon.shape, (v) => this.edit((x) => { x.icon.shape = v; }));
-    const icSl = this.sliders([{ k: 'sz', n: '圖示大小', min: 80, max: 120, step: 5, v: Math.round(t.icon.size * 100), txt: Math.round(t.icon.size * 100) + '%' }], (k, v) => this.edit((x) => { x.icon.size = v / 100; }, 'icsz'));
-    const icPrev = this.APPS.slice(0, 8).map((a) => this.iconOf(a, T, t.icon.style, htx, T.wallDark));
 
     // ----- quick: chat -----
     const bindChips = [['all', '所有聊天室', '全', 'linear-gradient(140deg, #8FB8FF, #C7A8FF)']].concat(['yan', 'bai', 'zhou'].map((k) => [k, this.CHARS[k].n, this.CHARS[k].i, this.CHARS[k].av])).map((b) => {
@@ -2160,7 +2195,12 @@ class Component extends DCLogic {
     const tst = s.toast;
 
     return {
-      undo: () => this.undo(), undoOp: s.hist.length ? 1 : 0.35, apply: () => this.apply(), applyTxt: JSON.stringify(t) === s.applied ? '已套用' : '套用',
+      // 圖示／鍵盤分頁：頂部的復原與套用是對裡面那個工具說的（圖示＝套用到主畫面；鍵盤＝把預覽中的皮膚設成全域）
+      undo: () => (toolK ? this.toolCall(toolK, 'undo') : this.undo()), undoOp: (toolK ? toolSt.undo : s.hist.length) ? 1 : 0.35,
+      apply: () => (toolK ? this.toolCall(toolK, 'apply') : this.apply()), applyTxt: (toolK ? !toolSt.dirty : JSON.stringify(t) === s.applied) ? '已套用' : '套用',
+      tl: { top: toolK ? 112 : 498, pvVis: toolK ? 'hidden' : 'visible', disp: toolK ? 'block' : 'none', panelDisp: toolK ? 'none' : 'block',
+        icLoad: !!(s.toolIc || toolK === 'icons'), icDisp: toolK === 'icons' ? 'block' : 'none', kbLoad: !!(s.toolKb || toolK === 'keyboard'), kbDisp: toolK === 'keyboard' ? 'block' : 'none' },
+      goIcons: () => this.openLink({ mode: 'quick', tab: 'icon' }),
       md: { x: quick ? 0 : 100, quick: () => this.setMode('quick'), qOn: String(quick), qC: quick ? 'var(--wk-ink)' : 'var(--wk-ink-2)', creator: () => this.setMode('creator'), cOn: String(!quick), cC: quick ? 'var(--wk-ink-2)' : 'var(--wk-ink)' },
       dr: { c: dirty ? 'var(--wk-acc)' : 'var(--wk-ink-3)', icon: dirty ? this.IC.pencil : this.IC.ok, txt: dirty ? tp.n + '（我的草稿）· 改了 ' + nDiff + ' 項' : tp.n + ' · 官方主題，修改會自動另存草稿', dirty },
       revert: () => this.revert(), ct,
@@ -2170,9 +2210,9 @@ class Component extends DCLogic {
       closeSheet: () => this.closeSheet(), sh,
       toast: { t: tst ? 'translateY(0)' : 'translateY(-24px)', op: tst ? 1 : 0, text: tst ? tst.text : s.toastLast },
       pv, cv, pl, cp, dk,
-      pn: { theme: quick && tab === 'theme', color: quick && tab === 'color', wall: quick && tab === 'wall', font: quick && tab === 'font', icon: quick && tab === 'icon', chat: quick && tab === 'chat', kbd: quick && tab === 'kbd', bubble: !quick && tab === 'bubble', material: !quick && tab === 'material', comp: !quick && tab === 'comp', desk: !quick && tab === 'desk', player: !quick && tab === 'player', asset: !quick && tab === 'asset', scheme: !quick && tab === 'scheme' },
+      pn: { theme: quick && tab === 'theme', color: quick && tab === 'color', wall: quick && tab === 'wall', font: quick && tab === 'font', chat: quick && tab === 'chat', bubble: !quick && tab === 'bubble', material: !quick && tab === 'material', comp: !quick && tab === 'comp', desk: !quick && tab === 'desk', player: !quick && tab === 'player', asset: !quick && tab === 'asset', scheme: !quick && tab === 'scheme' },
       themes, swatches, colSl, acHex: t.accent.toUpperCase(), pickWall: () => this.pickFromWall(), ac2Sw, modeChips, ctd,
-      walls, wallSl, fontTargets, fontCard, fl, fontSl, icStyle, icShape, icSl, icPrev, icPx: Math.round(52 * t.icon.size),
+      walls, wallSl, fontTargets, fontCard, fl, fontSl, icStyle, icShape,
       bindChips, subs, subX: subIdx * 100, sub: { style: s.chatSub === 'style', bubble: s.chatSub === 'bubble', frame: s.chatSub === 'frame', bg: s.chatSub === 'bg' }, chatNote,
       cstyles, cbubbles, frames, cbgs, goBubble: () => { this.setState({ mode: 'creator', ctab: 'bubble' }); this.goSlide(0); this.panelTop(); },
       bindOwn: s.bindWho !== 'all' && !!t.binds[s.bindWho], bindName, clearBind: () => { const w = this.state.bindWho; this.edit((x) => { delete x.binds[w]; }); this.toastMsg(this.CHARS[w].n + '的聊天室改回跟著全域'); },

@@ -73,7 +73,7 @@
   var ROWS = [['chat', '基礎聊天'], ['adv', '進階聊天'], ['multi', '多角色回覆'], ['memory', '記憶整理'], ['proactive', '主動訊息'], ['social', 'AI 社交生成'], ['voice', '語音分鐘'], ['image', 'AI 生圖'], ['ownApi', '自訂 API'], ['noAds', '去除廣告']];
   var TERMS = [['month', '月費'], ['quarter', '季費'], ['year', '年費']];
   var MOBILE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  var S = { name: '', chan: lsGet('warmth.store.chan', ''), buyOpt: null, coins: null, wallet: null, pack: 'c30', watch: null, tab: 'member', cat: 'all', q: null, qErr: '', st: null, orders: null, owned: {}, term: {}, planIdx: 0 };
+  var S = { name: '', chan: lsGet('warmth.store.chan', ''), buyOpt: null, coins: null, wallet: null, walletErr: '', tasks: null, taskSt: '', pack: 'c30', watch: null, tab: 'member', cat: 'all', q: null, qErr: '', st: null, orders: null, owned: {}, term: {}, planIdx: 0 };
   function plan(id) { for (var i = 0; i < DATA.plans.length; i++) if (DATA.plans[i].id === id) return DATA.plans[i]; return DATA.plans[0]; }
   function item(sku) { for (var i = 0; i < DATA.items.length; i++) if (DATA.items[i].sku === sku) return DATA.items[i]; return null; }
 
@@ -694,23 +694,121 @@
   function first(sku) { var p = pack(sku); if (p.first === false) return false; var f = S.wallet && S.wallet.firsts; return f ? f.indexOf(sku) >= 0 : (DATA.firstMode || 'tier') !== 'off'; }
   function arrive(p) { return p.coins + (first(p.sku) ? p.coins : (p.bonus || 0)); }
   function payNote() { return online() ? '支付寶、微信支付等官方付款，付完自動到帳。' : '線上付款還沒開放：下單後拿到訂單代碼，照指示付款，營運方確認後到帳。'; }
-  function walletHtml() {
-    var w = S.wallet, signed = OF && OF.base && OF.signedIn;
-    var num = function (v) { return v == null ? '—' : Number(v).toLocaleString('en-US'); };
-    var paid = w ? Number(w.paid) : 0, free = w ? Number(w.bonus) : 0, pct = paid + free ? Math.round(paid / (paid + free) * 100) : 50;
-    var gift = w && w.welcome && w.welcome.amount && !w.welcome.claimed ? w.welcome.amount : 0;
-    return '<section class="st-wallet" id="stbal"><i class="st-wsky" aria-hidden="true"></i><header><small>虹幣錢包</small><span class="pill">RAINBOW COIN · RC</span></header>' +
-      '<div class="st-wtotal"><small>我的虹幣餘額</small><b class="n num">' + num(S.coins) + '</b></div>' +
-      '<div class="st-wpair"><div class="paid">' + coin3d('paid', 54) + '<span><small>充值虹幣</small><b class="num">' + num(w ? w.paid : null) + '</b><em>付費取得</em></span></div>' +
-      '<div class="free">' + coin3d('free', 54) + '<span><small>贈送虹幣</small><b class="num">' + num(w ? w.bonus : null) + '</b><em>免費</em></span></div></div>' +
-      '<div class="st-wbar" role="img" aria-label="充值虹幣佔 ' + pct + '%"><i style="--p:' + pct + '%"></i></div>' +
-      (!signed ? '<p class="st-wwhy">' + (!OF || !OF.base ? '這個網站沒有設定官方後端。' : '登入餘溫之後才能充值。') + '</p>' : '') + '</section>' +
-      (gift ? '<section class="st-gift" id="stgift"><span class="gl" aria-hidden="true"></span>' + coin3d('free', 50) + '<div><small>初見新人禮</small><b>' + gift.toLocaleString('en-US') + ' 贈送虹幣</b><em>每個帳號一次，領了馬上能用</em></div><button type="button" data-s="welcome">領取</button></section>' : '') +
-      '<div class="st-wbtns"><button type="button" data-s="jump" data-k="stcenter">' + svg('<rect x="3.5" y="6" width="17" height="13" rx="3"/><path d="M3.5 9.5h17M16 14h1.5"/>') + '<span>充值中心</span></button>' +
-      '<button type="button" data-s="txlist">' + svg('<path d="M7 3.5h10v17l-2.5-1.6L12 20.5l-2.5-1.6L7 20.5z"/><path d="M9.5 8h5M9.5 11.5h5"/>') + '<span>消費明細</span></button>' +
-      '<button type="button" data-s="local">' + svg('<path d="M5 9h14v10H5z"/><path d="M9 9V7a3 3 0 0 1 6 0v2M12 13v2"/>') + '<span>零錢包</span></button>' +
-      '<button type="button" data-s="exchange">' + svg('<rect x="4" y="9" width="16" height="11" rx="2"/><path d="M12 9v11M4 13h16M12 9c-1.5-3-5-3.5-5-1s3 1 5 1c2 0 5 1.5 5-1s-3.5-2-5 1"/>') + '<span>兌換中心</span></button></div>' +
-      '<p class="st-wtag">WARMTH · 每一份微光，都有自己的價值。</p>';
+  // ---------- 錢包分頁的上半：虹彩餘額卡（兩枚 3D 虹幣）、四顆動作、每日任務、收入與支出 ----------
+  // 每個數字都來自後端（OF.wallet、OF.tasks）。後端沒設定、沒登入、讀不到的時候顯示「—」和一句說明，不放任何示意數字。
+  function nf(v) { return v == null || isNaN(v) ? '—' : Number(v).toLocaleString('en-US'); }
+  function signed() { return !!(OF && OF.base && OF.signedIn); }
+  function ymd(t) { return isNaN(t) ? '' : new Date(t + 8 * 3600000).toISOString().slice(0, 10); }   // 台北時間的日期（和後端每日額度、任務同一條線）
+  // 這個月的收入與支出：後端有算（整個月加總）就用後端的；沒有就用手上的明細自己加。退回的抵掉支出，不算收入。
+  function monthIO(w) {
+    if (!w) return null;
+    if (w.month && w.month.in != null) return { i: Number(w.month.in) || 0, o: Number(w.month.out) || 0, part: false };
+    var tx = w.tx || [], ym = ymd(Date.now()).slice(0, 7), i = 0, o = 0, k, a;
+    for (k = 0; k < tx.length; k++) { a = Number(tx[k].amount) || 0; if (ymd(Date.parse(tx[k].created_at)).slice(0, 7) !== ym) continue; if (a > 0 && tx[k].kind !== 'refund') i += a; else o -= a; }
+    return { i: i, o: Math.max(0, o), part: tx.length >= 200 && ymd(Date.parse(tx[tx.length - 1].created_at)).slice(0, 7) === ym };
+  }
+  function sg(n, s) { return n ? s + nf(n) : '0'; }
+  // 會員等級的名字（初見、晨曦、微光…）：要後端回了額度才知道；不知道就不放
+  function tierPill() {
+    var q = S.q, n = '', i;
+    if (!q || !q.tier) return '';
+    for (i = 0; i < DATA.plans.length; i++) if (DATA.plans[i].id === q.tier) n = DATA.plans[i].name;
+    n = n || q.name || '';
+    return n ? '<span class="wl-pill">' + esc(n) + (q.via === 'pass' ? ' · 日卡' : q.tier === 'free' ? '' : '會員') + '</span>' : '';
+  }
+  function balHtml() {
+    var w = S.wallet, m = monthIO(w), pill = tierPill(), tot = nf(S.coins);
+    var wide = Math.max(nf(w ? w.paid : null).length, nf(w ? w.bonus : null).length) > 9;      // 上千萬：兩格改成上下排，數字才放得下
+    var cell = function (k, label, v) { var t = nf(v); return '<div class="' + k + '">' + coin3d(k, 46) + '<span><small>' + label + '</small><b class="num' + (t.length > 8 && !wide ? ' sm' : '') + '" data-n="' + k + '">' + t + '</b></span></div>'; };
+    return '<section class="wl-card" id="stbal" data-k="' + esc(pill.replace(/<[^>]+>/g, '')) + (wide ? '|wide' : '') + '" aria-label="虹幣餘額"><header><small>WARMTH 虹幣</small>' + pill + '</header>' +
+      '<div class="wl-main"><div class="wl-total"><small>目前餘額</small><b class="num' + (tot.length > 10 ? ' sm' : '') + '" data-n="coins">' + tot + '</b></div>' +
+      '<div class="wl-month"><small>本月收入 / 支出</small><span class="num" data-n="month">' + (m ? sg(m.i, '+') + ' / ' + sg(m.o, '−') : '—') + '</span></div></div>' +
+      '<div class="wl-pair' + (wide ? ' stack' : '') + '">' + cell('paid', '充值虹幣', w ? w.paid : null) + cell('free', '贈送虹幣', w ? w.bonus : null) + '</div></section>';
+  }
+  function whyHtml() {
+    var m = !OF || !OF.base ? '這個網站沒有設定官方後端。' : !OF.signedIn ? '登入餘溫之後才能充值。'
+      : S.wallet || !S.walletErr ? '' : S.st && S.st.missing ? '虹幣服務還沒開放（營運方還沒部署後端），所以現在看不到餘額。' : '現在讀不到錢包（' + S.walletErr + '）。';
+    return m ? '<p class="wl-why" id="stwhy">' + esc(m) + '</p>' : '';
+  }
+  function giftHtml() {
+    var w = S.wallet, gift = w && w.welcome && w.welcome.amount && !w.welcome.claimed ? w.welcome.amount : 0;
+    return gift ? '<section class="st-gift" id="stgift"><span class="gl" aria-hidden="true"></span>' + coin3d('free', 50) + '<div><small>初見新人禮</small><b>' + gift.toLocaleString('en-US') + ' 贈送虹幣</b><em>每個帳號一次，領了馬上能用</em></div><button type="button" data-s="welcome">領取</button></section>' : '';
+  }
+  // 只放今天真的有的四件事（虹幣不能轉給別的帳號，所以沒有轉贈、收款）
+  function actsHtml() {
+    var a = function (attr, d, n) { return '<button type="button" ' + attr + '><i>' + svg(d) + '</i><span>' + n + '</span></button>'; };
+    return '<div class="wl-acts" id="stacts">' +
+      a('data-s="jump" data-k="stcenter"', '<rect x="3.5" y="6" width="17" height="13" rx="3"/><path d="M3.5 9.5h17M16 14h1.5"/>', '充值中心') +
+      a('data-s="txlist"', '<path d="M7 3.5h10v17l-2.5-1.6L12 20.5l-2.5-1.6L7 20.5z"/><path d="M9.5 8h5M9.5 11.5h5"/>', '消費明細') +
+      a('data-s="local"', '<path d="M5 9h14v10H5z"/><path d="M9 9V7a3 3 0 0 1 6 0v2M12 13v2"/>', '零錢包') +
+      a('data-s="exchange"', '<rect x="4" y="9" width="16" height="11" rx="2"/><path d="M12 9v11M4 13h16M12 9c-1.5-3-5-3.5-5-1s3 1 5 1c2 0 5 1.5 5-1s-3.5-2-5 1"/>', '兌換中心') + '</div>';
+  }
+  // 每日任務：清單、進度、能不能領都是後端算的（GET /llm/tasks）。讀不到就只說一句話，不畫任務列、不放能按的領取鈕。
+  var TASKI = {
+    checkin: '<rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M8 3.5v4M16 3.5v4M4 10h16M9.2 14.8l2 2 3.8-4"/>',
+    chat: '<path d="M5 7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v5.5a3 3 0 0 1-3 3h-4.2L8 19v-3.5a3 3 0 0 1-3-3z"/><path d="M9 8.8h6M9 11.8h3.5"/>',
+    streak: '<path d="M12 3.5c.4 2.6-.9 4-2.3 5.6C8.4 10.6 7 12.2 7 14.7a5 5 0 0 0 10 0c0-1.8-.7-3.2-1.7-4.4-.2 1.2-.8 2-1.7 2.5.4-3.3-.1-6.5-1.6-9.3z"/>',
+    other: '<path d="M12 4.5l2.3 4.7 5.2.7-3.8 3.6.9 5.1L12 16.2l-4.6 2.4.9-5.1-3.8-3.6 5.2-.7z"/>'
+  };
+  function tasksHtml() {
+    var T = S.tasks, st = S.taskSt, right = '', busy = false, body;
+    var none = function (m, more) { return '<p class="wl-none">' + m + '</p>' + (more || ''); };
+    if (!OF || !OF.base) body = none('任務還沒開放。');
+    else if (!OF.signedIn || st === 'auth') body = none('登入之後會顯示今天的任務。');
+    else if (!OF.tasks || st === 'off' || (S.st && S.st.missing)) body = none('任務還沒開放。');
+    else if (T && T.tasks) {
+      right = '<small class="num">' + (T.left > 0 ? '今天還能領 ' + nf(T.left) + ' 虹幣' : T.tasks.length ? '今天的都領完了' : '') + '</small>';
+      body = !T.tasks.length ? none('今天沒有任務') : '<div class="wl-tasks">' + T.tasks.map(function (t) {
+        var goal = Math.max(1, Number(t.goal) || 1), pg = Math.max(0, Math.min(goal, Number(t.progress) || 0)), done = t.state === 'claimed', title = esc(t.title);
+        return '<div class="wl-task' + (done ? ' done' : '') + '"><i class="ic">' + svg(TASKI[t.id] || TASKI.other) + '</i>' +
+          '<div class="bd"><span class="t"><b>' + title + '</b><em class="num">' + coin3d('free', 14, true) + '+' + nf(t.reward) + '</em></span>' +
+          '<span class="wl-bar" role="progressbar" aria-label="' + title + '" aria-valuemin="0" aria-valuemax="' + goal + '" aria-valuenow="' + pg + '"><i style="--w:' + (pg / goal * 100).toFixed(1) + '%"></i></span></div>' +
+          (t.state === 'ready' ? '<button type="button" class="go" data-s="task" data-id="' + esc(t.id) + '">領取</button>' : done ? '<button type="button" class="go off" disabled>已領取</button>' : '<span class="pg num">' + pg + '/' + goal + '</span>') + '</div>';
+      }).join('') + '</div><p class="wl-foot">獎勵是贈送虹幣；每天 0 點（台北時間）重新開始。</p>';
+    }
+    else if (st === 'fail') body = none('現在讀不到任務。', '<button type="button" class="wl-retry" data-s="taskretry">再試一次</button>');
+    else { busy = true; body = '<div class="wl-tasks" aria-hidden="true">' + new Array(4).join('<div class="wl-task sk"><i class="ic"></i><div class="bd"><span class="wl-sk"></span><span class="wl-bar"><i></i></span></div><span class="pg"></span></div>') + '</div><p class="wl-foot">讀取中…</p>'; }
+    return '<section class="wl-box" id="sttasks"' + (busy ? ' aria-busy="true"' : '') + '><header><b>每日任務</b>' + right + '</header>' + body + '</section>';
+  }
+  // 明細的一列（消費明細面板與錢包裡「最近五筆」共用）。brief＝短版：只留時間與餘額
+  function txRow(x, brief) {
+    var bo = Number(x.bonus || 0), fr = bo !== 0 && Math.abs(bo) >= Math.abs(x.amount) / 2;
+    var k = TXK[x.kind] || '', note = String(x.note || '');      // 備註本身就以類別開頭（「充值 ¥6」）就不再重複寫一次類別
+    return '<div class="st-li tx">' + (bo !== 0 && Math.abs(bo) < Math.abs(x.amount) ? '<span class="pair">' + coin3d('paid', 24, true) + coin3d('free', 16, true) + '</span>' : coin3d(fr ? 'free' : 'paid', 24, true)) +
+      '<div><b>' + (k && note.indexOf(k) === 0 ? esc(note) : esc(k || x.kind) + (note ? ' · ' + esc(note) : '')) + '</b><small>' + fmtTime(x.created_at) +
+      (brief ? '' : (x.ref && x.kind !== 'welcome' && !/^(chat|task):/.test(x.ref) ? ' · ' + esc(x.ref) : '') + (bo ? ' · 其中贈送 ' + (bo > 0 ? '+' : '−') + Math.abs(bo).toLocaleString('en-US') : '')) +
+      ' · 餘額 ' + Number(x.balance).toLocaleString('en-US') + '</small></div><span class="tx ' + (x.amount > 0 ? 'in' : 'out') + '">' + (x.amount > 0 ? '+' : '−') + Math.abs(x.amount).toLocaleString('en-US') + '</span></div>';
+  }
+  function ioHtml() {
+    var w = S.wallet, m = monthIO(w), tx = w && w.tx ? w.tx.slice(0, 5) : [];
+    return '<section class="wl-box" id="stio"><header><b>收入與支出</b>' + (tx.length ? '<button type="button" class="wl-more" data-s="txlist">看全部</button>' : '') + '</header>' +
+      '<div class="wl-io"><div><small>本月收入</small><b class="num">' + (m ? sg(m.i, '+') : '—') + '</b></div><div><small>本月支出</small><b class="num">' + (m ? sg(m.o, '−') : '—') + '</b></div></div>' +
+      (m && m.part ? '<p class="wl-foot">這個月的紀錄超過 200 筆，上面只加了最近的 200 筆。</p>' : '') +
+      (tx.length ? '<div class="wl-txl">' + tx.map(function (x) { return txRow(x, true); }).join('') + '</div>'
+        : '<p class="wl-none">' + (!OF || !OF.base ? '沒有紀錄可以顯示。' : !OF.signedIn ? '登入之後會顯示在這裡。' : w ? '還沒有紀錄。' : S.walletErr ? '現在讀不到紀錄。' : '讀取中…') + '</p>') + '</section>';
+  }
+  var WSEC = ['stbal', 'stwhy', 'stgift', 'stacts', 'sttasks', 'stio'];
+  function walletHtml() { return balHtml() + whyHtml() + giftHtml() + actsHtml() + tasksHtml() + ioHtml(); }
+  // 數字變大時慢慢數上去（系統要求減少動態、簡化特效時直接到位）
+  function calm() { try { return document.documentElement.classList.contains('wk-lite') || window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return true; } }
+  function tween(el, from, to) {
+    if (!el) return;
+    if (el.__tw) cancelAnimationFrame(el.__tw);
+    el.__tw = 0;
+    if (calm() || from == null || to == null || isNaN(from) || isNaN(to) || from === to) { el.textContent = nf(to); return; }
+    var t0 = performance.now(); el.__to = nf(to);
+    (function step(now) { var k = Math.min(1, Math.max(0, (now - t0) / 700)); el.textContent = nf(Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)))); el.__tw = k < 1 ? requestAnimationFrame(step) : 0; })(t0);
+  }
+  // 領到虹幣：餘額旁邊浮一個「+N」、贈送虹幣那枚翻一圈、數字數上去
+  var popT = 0;
+  function coinPop(add, was, cls) {
+    var bl = document.getElementById('stbal'); if (!bl) return;
+    var tot = bl.querySelector('.wl-total'), p = document.createElement('span');
+    if (add && tot) { p.className = 'wl-pop num'; p.setAttribute('aria-hidden', 'true'); p.textContent = '+' + nf(add); tot.appendChild(p); setTimeout(function () { if (p.parentNode) p.parentNode.removeChild(p); }, 1500); }
+    if (was) { tween(bl.querySelector('[data-n="coins"]'), was.coins, S.coins); if (S.wallet) tween(bl.querySelector('[data-n="free"]'), was.bonus, S.wallet.bonus); }
+    cls = cls || 'pop-free';
+    bl.classList.remove('pop', 'pop-free'); void bl.offsetWidth; bl.classList.add(cls);
+    clearTimeout(popT); popT = setTimeout(function () { var b2 = document.getElementById('stbal'); if (b2) b2.classList.remove('pop', 'pop-free'); }, 1700);
   }
   function tiersHtml() {
     var packs = DATA.packs || FALLBACK.packs;
@@ -733,6 +831,7 @@
   function buyLabel() { var p = pack(S.pack); return '充值 ¥' + p.cny + ' · 到帳 ' + arrive(p).toLocaleString('en-US') + ' 虹幣'; }
   function renderTopup() {
     var rate = DATA.rate || 500, welcome = DATA.welcome == null ? 3000 : DATA.welcome;
+    if (S.tasks && S.tasks.day !== ymd(Date.now())) S.tasks = null;     // 過了台北時間的午夜：昨天的任務不拿出來顯示
     var html = walletHtml() +
       starterHtml() +
       '<div class="st-h" id="stcenter"><b>虹幣充值中心</b><small></small></div>' +
@@ -752,41 +851,97 @@
       '<button type="button" class="st-btn" data-s="limits">消費上限與未成年保護</button>' +
       '<p class="st-note">付款有問題、扣款了卻沒到帳，把訂單代碼給營運方查。「虹幣錢包」App 裡的虹幣是送給角色的遊戲幣，和這裡充值的帳號虹幣分開。</p>';
     view.innerHTML = '<div>' + html + '</div>';
-    if (!OF || !OF.base || !OF.signedIn) return;
-    OF.wallet().then(function (w) {
+    if (!signed()) return;
+    loadWallet(); loadTasks();
+  }
+  // 讀錢包（餘額、最近 200 筆、本月收支）。同時只有一個請求在跑；quiet＝背景更新，失敗不跳提示
+  var walletP = null;
+  function loadWallet(quiet) {
+    if (walletP) return walletP;
+    walletP = OF.wallet(200).then(function (w) {
       var popped = S.coins != null && w.coins > S.coins;
-      S.wallet = w; S.coins = w.coins;
+      walletP = null; S.wallet = w; S.txAll = w; S.coins = w.coins; S.walletErr = '';
       if (w.packs) DATA.packs = w.packs;
       if (S.tab !== 'topup') return;
       var y = view.scrollTop; renderTopupSoft(); view.scrollTop = y;
-      if (popped) { var bl = document.getElementById('stbal'); if (bl) { bl.classList.remove('pop'); void bl.offsetWidth; bl.classList.add('pop'); } }
-    }).catch(function (e) { toast(e && e.message ? e.message : '讀不到錢包'); });
+      if (popped) coinPop(0, null, 'pop');
+    }, function (e) {
+      walletP = null; S.walletErr = e && e.message ? e.message : '讀不到錢包';
+      if (S.tab === 'topup' && !S.wallet) { var y = view.scrollTop; renderTopupSoft(); view.scrollTop = y; }
+      if (!quiet && !(S.st && S.st.missing)) toast(S.walletErr);
+    });
+    return walletP;
   }
-  // 拿到錢包之後只重畫錢包和檔位（不重新問後端、不跳回最上面）
-  function renderTopupSoft() {
-    var wb = document.getElementById('stbal'), tg = view.querySelector('.st-tiers'), bt = view.querySelector('[data-s="buy"][data-kind="coins"]');
-    if (!wb || !tg) return;
-    var tmp = document.createElement('div'); tmp.innerHTML = walletHtml();
-    var nb = tmp.querySelector('#stbal'), nbtn = tmp.querySelector('.st-wbtns'), ob = view.querySelector('.st-wbtns'), ng = tmp.querySelector('#stgift'), og = document.getElementById('stgift');
-    wb.parentNode.replaceChild(nb, wb);
-    if (og && !ng) og.remove(); else if (og && ng) og.parentNode.replaceChild(ng, og); else if (ng) nb.parentNode.insertBefore(ng, nb.nextSibling);
-    if (ob && nbtn) ob.parentNode.replaceChild(nbtn, ob);
-    tmp.innerHTML = tiersHtml(); tg.parentNode.replaceChild(tmp.firstChild, tg);
+  // 讀今天的任務。後端還沒有這個功能（404／503）＝還沒開放；其他錯誤可以再試
+  var tasksP = null;
+  function loadTasks() {
+    if (!signed() || tasksP) return;
+    if (!OF.tasks || (S.st && S.st.missing)) { S.taskSt = 'off'; return; }
+    if (!S.tasks) S.taskSt = 'load';
+    tasksP = OF.tasks().then(function (t) { S.tasks = t && Array.isArray(t.tasks) ? t : null; S.taskSt = S.tasks ? 'ok' : 'fail'; },
+      function (e) { var c = e && e.status; S.tasks = null; S.taskSt = c === 404 || c === 503 ? 'off' : c === 401 ? 'auth' : 'fail'; })
+      .then(function () { tasksP = null; if (S.tab === 'topup') { var y = view.scrollTop; renderTopupSoft('sttasks'); view.scrollTop = y; } });
+  }
+  function claimTask(b) {
+    var id = b.getAttribute('data-id');
+    if (!OF || !OF.claimTask || !id) return;
+    b.disabled = true; b.textContent = '領取中…';
+    OF.claimTask(id).then(function (r) {
+      if (!r || !r.ok) throw new Error('沒有領到');
+      var add = Number(r.reward) || 0, was = { coins: S.coins, bonus: S.wallet ? S.wallet.bonus : null };
+      S.coins = r.coins;
+      if (S.wallet) { S.wallet.coins = r.coins; S.wallet.paid = r.paid; S.wallet.bonus = r.bonus; }
+      if (Array.isArray(r.tasks)) S.tasks = { day: r.day || (S.tasks && S.tasks.day), left: r.left != null ? r.left : Math.max(0, (S.tasks ? S.tasks.left : 0) - add), tasks: r.tasks };
+      toast('領到 ' + nf(add) + ' 贈送虹幣');
+      if (S.tab !== 'topup') return;
+      var y = view.scrollTop; renderTopupSoft('sttasks'); renderTopupSoft('stbal'); view.scrollTop = y;
+      coinPop(add, was);
+      if (!Array.isArray(r.tasks)) loadTasks();
+      loadWallet(true);                                                 // 明細與本月收支跟著更新
+    }).catch(function (e) {
+      toast(e && e.message ? e.message : '沒有領到');
+      b.disabled = false; b.textContent = '領取';
+      loadTasks();                                                      // 以後端的狀態為準（可能已經在別台裝置領過了）
+    });
+  }
+  // 拿到資料之後只換有變的那幾塊（不重新問後端、不跳回最上面；only＝只換某一塊）。
+  // 餘額卡結構沒變時只改數字，卡上的兩枚虹幣不會重新開始轉。
+  function renderTopupSoft(only) {
+    if (!document.getElementById('stbal')) return;
+    var tmp = document.createElement('div'), prev = null;
+    tmp.innerHTML = walletHtml();
+    WSEC.forEach(function (id) {
+      var o = document.getElementById(id), n = tmp.querySelector('#' + id);
+      if (only && only !== id) { prev = o || prev; return; }
+      if (o && n) {
+        if (id === 'stbal' && o.getAttribute('data-k') === n.getAttribute('data-k')) {
+          Array.prototype.forEach.call(o.querySelectorAll('[data-n]'), function (el) {
+            var m = n.querySelector('[data-n="' + el.getAttribute('data-n') + '"]'); if (!m) return;
+            if (el.__tw && el.__to === m.textContent) return;             // 正在數到同一個數字：讓它數完
+            if (el.__tw) { cancelAnimationFrame(el.__tw); el.__tw = 0; }
+            if (el.textContent !== m.textContent) el.textContent = m.textContent;
+            if (el.className !== m.className) el.className = m.className;
+          });
+        } else if (o.outerHTML !== n.outerHTML) { o.parentNode.replaceChild(n, o); o = n; }
+        prev = o;
+      } else if (o) o.parentNode.removeChild(o);
+      else if (n && prev) { prev.parentNode.insertBefore(n, prev.nextSibling); prev = n; }
+    });
+    if (only) return;
+    var tg = view.querySelector('.st-tiers'), bt = view.querySelector('[data-s="buy"][data-kind="coins"]');
+    if (tg) { tmp.innerHTML = tiersHtml(); tg.parentNode.replaceChild(tmp.firstChild, tg); }
     if (bt) { bt.setAttribute('data-sku', S.pack); bt.textContent = buyLabel(); }
     var pay = document.querySelector('.st-pay span'); if (pay) pay.textContent = payNote();
   }
   // 消費明細：充值、扣款、退款、贈送，每一筆都看得到（贈送虹幣的部分另外標）
-  var TXK = { topup: '充值', spend: '購買', chat: '聊天', refund: '退回', grant: '營運方贈送', welcome: '初見新人禮' };
+  var TXK = { topup: '充值', spend: '購買', chat: '聊天', refund: '退回', grant: '營運方贈送', welcome: '初見新人禮', task: '每日任務' };
   function txSheet(filter) {
     filter = filter || 'all';
     var F = [['all', '全部'], ['in', '充值'], ['out', '消費'], ['refund', '退回'], ['bonus', '贈送']];
     var draw = function (w) {
-      var list = (w.tx || []).filter(function (x) { return filter === 'all' || (filter === 'in' && x.kind === 'topup') || (filter === 'out' && x.amount < 0) || (filter === 'refund' && x.kind === 'refund') || (filter === 'bonus' && (x.kind === 'grant' || x.kind === 'welcome' || (x.kind === 'topup' && x.bonus > 0))); });
+      var list = (w.tx || []).filter(function (x) { return filter === 'all' || (filter === 'in' && x.kind === 'topup') || (filter === 'out' && x.amount < 0) || (filter === 'refund' && x.kind === 'refund') || (filter === 'bonus' && (x.kind === 'grant' || x.kind === 'welcome' || x.kind === 'task' || (x.kind === 'topup' && x.bonus > 0))); });
       var el = document.getElementById('sttxl'); if (!el) return;
-      el.innerHTML = list.length ? list.map(function (x) {
-        var bo = Number(x.bonus || 0);
-        var fr = bo !== 0 && Math.abs(bo) >= Math.abs(x.amount) / 2;
-        return '<div class="st-li tx">' + (bo !== 0 && Math.abs(bo) < Math.abs(x.amount) ? '<span class="pair">' + coin3d('paid', 24, true) + coin3d('free', 16, true) + '</span>' : coin3d(fr ? 'free' : 'paid', 24, true)) + '<div><b>' + esc(TXK[x.kind] || x.kind) + (x.note && x.note !== TXK[x.kind] ? ' · ' + esc(x.note) : '') + '</b><small>' + fmtTime(x.created_at) + (x.ref && x.kind !== 'welcome' && !/^chat:/.test(x.ref) ? ' · ' + esc(x.ref) : '') + (bo ? ' · 其中贈送 ' + (bo > 0 ? '+' : '−') + Math.abs(bo).toLocaleString('en-US') : '') + ' · 餘額 ' + Number(x.balance).toLocaleString('en-US') + '</small></div><span class="tx ' + (x.amount > 0 ? 'in' : 'out') + '">' + (x.amount > 0 ? '+' : '−') + Math.abs(x.amount).toLocaleString('en-US') + '</span></div>';
+      el.innerHTML = list.length ? list.map(function (x) { return txRow(x);
       }).join('') : '<div class="st-empty">' + (filter === 'all' ? '還沒有紀錄。' : '這一類還沒有紀錄。') + '</div>';
     };
     openSheet('<div class="st-grab"></div><h2>消費明細</h2><p class="sub">充值、扣款、退款與餘額變動（最近 200 筆）</p>' +
@@ -887,6 +1042,8 @@
     else if (a === 'feedback') W.go('Feedback.html#pay');
     else if (a === 'pack') { S.pack = b.getAttribute('data-sku'); Array.prototype.forEach.call(b.parentNode.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); }); var bb = view.querySelector('[data-s="buy"][data-kind="coins"]'); if (bb) { bb.setAttribute('data-sku', S.pack); bb.textContent = buyLabel(); } }
     else if (a === 'txlist') txSheet();
+    else if (a === 'task') claimTask(b);
+    else if (a === 'taskretry') { S.taskSt = 'load'; renderTopupSoft('sttasks'); loadTasks(); }
     else if (a === 'txf') txSheet(b.getAttribute('data-k'));
     else if (a === 'exchange') { closeSheet(); setTab('shop'); toast('兌換中心：主題、素材、會員都可以直接用虹幣開通'); }
     else if (a === 'limits') limitsSheet();
@@ -902,10 +1059,11 @@
     else if (a === 'welcome') {
       b.disabled = true; b.textContent = '領取中…';
       OF.welcome().then(function (r) {
+        var was = { coins: S.coins, bonus: S.wallet ? S.wallet.bonus : null };
         S.coins = r.coins; if (S.wallet) { S.wallet.coins = r.coins; S.wallet.paid = r.paid; S.wallet.bonus = r.bonus; S.wallet.welcome = { amount: r.amount, claimed: true }; }
         var g = document.getElementById('stgift'); if (g) g.classList.add('got');
         toast('領到 ' + r.amount.toLocaleString('en-US') + ' 贈送虹幣');
-        setTimeout(function () { var y = view.scrollTop; renderTopupSoft(); var g2 = document.getElementById('stgift'); if (g2) g2.remove(); view.scrollTop = y; var bl = document.getElementById('stbal'); if (bl) { bl.classList.remove('pop'); void bl.offsetWidth; bl.classList.add('pop'); } }, 900);
+        setTimeout(function () { if (S.tab !== 'topup') return; var y = view.scrollTop; renderTopupSoft(); view.scrollTop = y; coinPop(r.amount, was); loadWallet(true); }, 900);
       }, function (e) { b.disabled = false; b.textContent = '領取'; toast(e && e.message ? e.message : '沒有領到'); });
     }
     else if (a === 'shopthemes') { closeSheet(); S.cat = 'theme'; setTab('shop'); }
@@ -961,7 +1119,7 @@
     if (ret.ok) { toast('付款完成，確認中…'); watchOrder(ret.code); }
     else toast('付款沒有完成，訂單還在「我的」');
   }
-  if (OF && OF.base && OF.signedIn) OF.wallet().then(function (w) { S.wallet = w; S.coins = w.coins; if (w.packs) DATA.packs = w.packs; }, function () {});
+  if (signed() && S.tab !== 'topup') loadWallet(true);                    // 別的分頁（確認購買）也要知道餘額；錢包分頁自己會讀
   if (OF && OF.base) {
     OF.plans().then(function (d) { if (d && d.plans) { DATA = d; LIVE = true; if (S.tab === 'member' || S.tab === 'shop') setTab(S.tab); } }).catch(function () { /* 用備份 */ });
     OF.status().then(function (st) {

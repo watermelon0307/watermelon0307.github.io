@@ -14,6 +14,9 @@
 Supabase 後台 → **SQL Editor** → 把 [`../../migrations/20261202_warmth_billing.sql`](../../migrations/20261202_warmth_billing.sql) 整份貼上 → **Run**。
 （可以重複執行，不會清掉資料。）
 
+要開「每日任務」（見第九節）再執行一份 [`../../migrations/20261207_warmth_tasks.sql`](../../migrations/20261207_warmth_tasks.sql)（要在上面那份之後，一樣可以重複執行）。
+沒執行這一份，其他功能照常，商城錢包的任務卡只會顯示「任務還沒開放。」。
+
 ## 二、部署函式
 
 **A. 在後台貼上**：Edge Functions → Deploy a new function → Via Editor → 名稱填 `llm` → 貼上 `index.ts` → Deploy。
@@ -168,9 +171,44 @@ curl -X POST https://lsgxrixqabdtlabjqyuz.supabase.co/functions/v1/llm/admin/gra
 
 營運後台「公告」分頁發布公告、活動、維護通知（可以置頂、下架）。使用者登入後會跳出沒看過的；版本更新的內容寫在 `yw-notice.js` 的 `BUILT`，每次改版跟著程式上線。設定 →「公告與更新」可以再打開。
 
+## 九、每日任務（商城「錢包」分頁）
+
+錢包分頁的「每日任務」卡讀的是這兩條路由（都要登入）。**清單、進度、能不能領全部由後端從資料庫算**，前端回報的數字一律不收；後端或 SQL 還沒上線時，前端只顯示「任務還沒開放。」，不會畫出假的任務。
+
+| 路由 | 回傳 |
+| --- | --- |
+| `GET /llm/tasks` | `{ day, left, tasks: [{ id, title, reward, progress, goal, state }] }`。`day`＝台北時間的今天；`left`＝今天還領得到的虹幣；`state`＝`todo`（還沒完成）／`ready`（可以領）／`claimed`（今天領過了） |
+| `POST /llm/tasks/claim`　body `{ "id": "checkin" }` | `{ ok: true, reward, coins, paid, bonus, day, left, tasks }`（領完的餘額與新的任務清單）。還沒完成 → 409「這個任務還沒完成」；今天領過 → 409「這個任務今天已經領過了」；沒有這個任務 → 404 |
+
+還沒執行 `20261207_warmth_tasks.sql` 時，兩條都回 503 `{ "code": "no_tasks" }`。
+
+三個任務（都是後端自己查得到的事）：
+
+| id | 任務 | 怎麼算完成 | 預設獎勵 |
+| --- | --- | --- | --- |
+| `checkin` | 每日簽到 | 今天打開錢包就能領，一天一次 | 100 |
+| `chat` | 用餘溫官方聊 10 句 | 今天（台北時間）用官方對話送出的句數：`warmth_charges` 裡 `chat`、`adv` 的筆數，加上用虹幣付的那幾句（`warmth_coin_tx` 的 `chat:` 紀錄，整筆退回的不算）。自己接的 API 不經過後端，不算 | 150 |
+| `streak` | 連續簽到 7 天 | 連續 7 天都領了每日簽到，第 7 天可以領；領完從頭再數，中間斷一天也從頭數 | 500 |
+
+- 獎勵是**贈送虹幣**，明細的類別是 `task`（商城顯示「每日任務」），`ref` 是 `task:<那一天>:<id>`。
+- **不會重複領**：`warmth_task_claims` 的主鍵是（帳號、那一天、任務）；`warmth_task_claim()` 在同一個交易裡先寫「領過了」（`on conflict do nothing`），寫得進去才進帳，其中一步失敗就都不算。同時送兩次只有一次成功。另外 `warmth_coin_tx` 對 `kind = 'task'` 有（帳號、ref）唯一索引當第二道保險。
+- 每天台北時間 0 點重新開始，和每日額度同一條線。
+- **調獎勵不用改程式**：`warmth_config` 加一列 `key = 'tasks'`（函式每分鐘讀一次；沒有這一列就用上表的預設）：
+
+```sql
+insert into public.warmth_config(key, value)
+values ('tasks', '{"checkin":{"reward":100},"chat":{"reward":150,"goal":10},"streak":{"reward":500,"days":7}}'::jsonb)
+on conflict (key) do update set value = excluded.value, updated_at = now();
+-- 某一項加 "off": true（或 reward 設 0）就不出現；整個設成 '{"off":true}' 全部關掉。
+-- 範圍：reward 0～100000、goal 1～200、days 2～30，超過會被拉回範圍內。
+```
+
+同一份 SQL 也加了 `warmth_coin_month()`：`GET /llm/wallet` 多回一個 `month: { in, out }`（這個月的收入與支出，整個月加總，不受明細筆數限制；退回的虹幣算在支出裡扣掉，不算收入）。沒執行那份 SQL 時 `month` 是 `null`，商城改用明細自己加。
+
 ## 正式販售前要做的
 
 - **SQL**：這一版加了第五批（贈送虹幣、退回、新人禮、消費上限），在 SQL Editor 重新執行整個 `20261202_warmth_billing.sql` 即可（可以重複執行）。
+- **每日任務**：要重新部署 `index.ts`，並執行 `20261207_warmth_tasks.sql`。這一段只在本機的 PostgreSQL 與模擬的 PostgREST 上驗過（重複領、同時領、權限、連續天數），**還沒在正式的 Supabase 專案上跑過**；上線後先用自己的帳號領一次、連點兩次，確認明細只多一筆。簽到每天送 100 虹幣（加上聊天 150、每七天 500），一個人開很多帳號就能一直領，和新人禮同一個問題；覺得太多就用上面的 `tasks` 設定調低或關掉。
 - 新人禮 3,000 虹幣：一個人開很多帳號就能一直領；量大了要加手機驗證之類的限制。
 - **算成本**：用你選的模型，實際聊滿一天（尤其無垠日卡的 500 點）看花多少錢。點數規則和額度在 `index.ts` 頂端，改完重新部署即可。
 - 退款：在支付寶／微信／Stripe 退款後，記得到 Table Editor 把對應的會員、虹幣改回來（目前不會自動扣回）。

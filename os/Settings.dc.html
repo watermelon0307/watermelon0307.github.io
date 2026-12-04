@@ -70,60 +70,66 @@ html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
       </div>
       <h1 class="gt" style="margin: 20px 4px 0; font-size: 30px; line-height: 38px">設定</h1>
 
-      <a href="Studio.dc.html" sc-camel-on-click="{{goStudio}}" class="tap" style="position: relative; display: block; margin-top: 24px; padding: 22px 22px 18px; border-radius: 24px; color: var(--wk-ink); background: var(--wk-surface); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); box-shadow: var(--wk-edge), var(--wk-shadow)">
-        <span style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px">
-          <span class="kick">Theme Studio</span>
-          <span style="font-size: 12px; color: var(--wk-ink-2); white-space: nowrap">使用中 · <span style="color: var(--wk-acc)">{{themeName}}</span></span>
-        </span>
-        <span style="display: block; margin-top: 14px; font: 700 23px/1.3 var(--wk-serif); letter-spacing: .03em; color: var(--wk-acc)">介面工作室</span>
-        <span style="display: block; margin-top: 8px; font-size: 14px; line-height: 1.7; color: var(--wk-ink-2)">主題、氣泡、桌面、材質，都由你親手設計</span>
-        <span style="display: flex; align-items: center; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--wk-line); font-size: 12.5px; color: var(--wk-ink-2)">
-          <span>快速美化</span><i style="width: 3px; height: 3px; border-radius: 2px; background: var(--wk-line-2)"></i><span>創作者</span><i style="width: 3px; height: 3px; border-radius: 2px; background: var(--wk-line-2)"></i><span>PRO</span>
-          <span style="flex: 1"></span>
-          <svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
-        </span>
-      </a>
+      <!-- 介面工作室：所有外觀設定的家。上半部整個是一顆連結；下面六個是直接開到那個分頁的捷徑（Studio.dc.html#color／#wall／#font／#icons／#keyboard／#chat），只在「外觀與主題」裡顯示（os/settings-hub.js） -->
+      <div id="sthero" style="position: relative; margin-top: 24px; border-radius: 24px; overflow: hidden; color: var(--wk-ink); background: var(--wk-surface); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); box-shadow: var(--wk-edge), var(--wk-shadow)">
+        <a href="Studio.dc.html" sc-camel-on-click="{{goStudio}}" class="tap" style="display: block; padding: 22px 22px 20px; color: var(--wk-ink)">
+          <span style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px">
+            <span class="kick">Theme Studio</span>
+            <span style="font-size: 12px; color: var(--wk-ink-2); white-space: nowrap">使用中 · <span style="color: var(--wk-acc)">{{themeName}}</span></span>
+          </span>
+          <span style="display: flex; align-items: center; gap: 10px; margin-top: 14px"><span style="flex: 1; min-width: 0; font: 700 23px/1.3 var(--wk-serif); letter-spacing: .03em; color: var(--wk-acc)">介面工作室</span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></span>
+          <span style="display: block; margin-top: 8px; font-size: 14px; line-height: 1.7; color: var(--wk-ink-2)">外觀都在這裡調整：配色、桌布、字體、圖示、鍵盤、聊天室</span>
+        </a>
+        <div id="stherolinks" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0 16px 16px">
+          <sc-for list="{{studioLinks}}" as="k" hint-placeholder-count="6"><a href="{{k.href}}" sc-camel-on-click="{{k.go}}" class="tap" style="height: 46px; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 14px; font-weight: 500; color: var(--wk-ink); background: var(--wk-surface-2)"><svg aria-hidden="true" width="17" height="17" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-2)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="{{k.d}}"></path></svg>{{k.n}}</a></sc-for>
+        </div>
+      </div>
 
-      <div class="sec">個人化</div>
-      <div class="gc" style="border-radius: 24px; overflow: hidden">
+      <!-- 外觀與主題：其餘跟外觀有關的項目。頭像框工坊、轉場風格、動效（adapters.js 加的列）由 os/settings-hub.js 接到這兩張卡片後面 -->
+      <div class="sec">外觀</div>
+      <div id="stdress" class="gc" data-sh="look" style="border-radius: 24px; overflow: hidden">
         <a href="Closet.dc.html" class="row tap"><span class="tile"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4l3 2 3-2 5 3-2 4-2-1v10H8V10l-2 1-2-4z"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">裝扮空間</span><span class="rs">頭像框、聊天氣泡、主頁背景</span></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></a>
-        <div class="dv"></div>
-        <a href="Studio.dc.html" sc-camel-on-click="{{goBubble}}" class="row tap"><span class="tile"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 12a7 7 0 0 1 7-7h2a7 7 0 0 1 0 14h-1l-4 3v-3.5A7 7 0 0 1 4 12z"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">聊天室風格</span><span class="rs">所有聊天的預設，每個聊天也能各自綁定</span></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></a>
-        <div class="dv"></div>
-        <a href="Studio.dc.html" sc-camel-on-click="{{goGlass}}" class="row tap"><span class="tile"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10l-1.5 16a2 2 0 0 1-2 1.8h-3a2 2 0 0 1-2-1.8zM7.6 9h8.8"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">玻璃實驗室</span><span class="rs">液態玻璃材質：預覽、調整、恢復官方</span></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></a>
-        <div class="dv"></div>
-        <a href="OST.html" class="row tap"><span class="tile"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">App 配樂</span><span class="rs">每個 App 打開時的 OST：試聽、換歌、音量</span></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></a>
-        <div class="dv"></div>
+      </div>
+      <div id="stmotion" class="gc" data-sh="look" style="margin-top: 12px; border-radius: 24px; overflow: hidden">
         <div class="row"><span class="tile"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 3L5 14h6l-1 7 8-11h-6z"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">流暢優先</span><span class="rs">靜態背景、3D 省力畫質，動畫少一點</span></span>
           <button role="switch" aria-checked="{{low.on}}" aria-label="流暢優先" sc-camel-on-click="{{low.tog}}" style="width: 52px; height: 32px; flex: none; border-radius: 16px; padding: 3px; box-sizing: border-box; background: {{low.bg}}; box-shadow: inset 0 0 0 1px var(--wk-line-2)"><span style="display: block; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 2px 6px rgba(0,0,0,.35); transform: translateX({{low.kx}}px); transition: transform .38s cubic-bezier(.3,1.5,.5,1)"></span></button>
         </div>
       </div>
 
-      <div class="sec">陪伴</div>
-      <div class="gc" style="border-radius: 24px; overflow: hidden">
-        <div class="row"><span class="tile"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2.2 2.2 0 0 0 4 0"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">主動訊息與來電通知</span><span class="rs">{{nt.sub}}</span></span>
-          <button role="switch" aria-checked="{{nt.on}}" aria-label="主動訊息與來電通知" sc-camel-on-click="{{nt.tog}}" style="width: 52px; height: 32px; flex: none; border-radius: 16px; padding: 3px; box-sizing: border-box; background: {{nt.bg}}; box-shadow: inset 0 0 0 1px var(--wk-line-2)"><span style="display: block; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 2px 6px rgba(0,0,0,.35); transform: translateX({{nt.kx}}px); transition: transform .38s cubic-bezier(.3,1.5,.5,1)"></span></button>
+      <!-- 通知與聲音：訊息通知、通知預覽、深夜勿擾都存在 warmth.settings（notify／preview／dnd／dndFrom／dndTo），短信 App（Messages.dc.html）、來電鈴聲（yw-ring.js）讀的是同一份 -->
+      <div class="sec">通知與聲音</div>
+      <div id="stnotify" class="gc" data-sh="notify" style="border-radius: 24px; overflow: hidden">
+        <div class="row"><span class="tile"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2.2 2.2 0 0 0 4 0"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">訊息通知</span><span class="rs">{{nt.sub}}</span></span>
+          <button role="switch" aria-checked="{{nt.on}}" aria-label="訊息通知" sc-camel-on-click="{{nt.tog}}" style="width: 52px; height: 32px; flex: none; border-radius: 16px; padding: 3px; box-sizing: border-box; background: {{nt.bg}}; box-shadow: inset 0 0 0 1px var(--wk-line-2)"><span style="display: block; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 2px 6px rgba(0,0,0,.35); transform: translateX({{nt.kx}}px); transition: transform .38s cubic-bezier(.3,1.5,.5,1)"></span></button>
         </div>
-        <div style="display: grid; grid-template-rows: {{nt.rows}}; transition: grid-template-rows .45s cubic-bezier(.2,.9,.2,1)">
+        <div class="dv"></div>
+        <div class="row" style="opacity: {{nt.dep}}; transition: opacity .3s"><span class="tile"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v6a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 12.5zM7.5 8.3h4M7.5 11.2h8.5M9 19.5h6"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">通知預覽</span><span class="rs">{{nt.pvSub}}</span></span></div>
+        <div data-wk-capsule="st-preview" class="wk-cap-soft" role="group" aria-label="通知預覽" style="position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: -2px 18px 16px 60px; opacity: {{nt.dep}}; pointer-events: {{nt.pe}}; transition: opacity .3s">
+          <sc-for list="{{previews}}" as="r" hint-placeholder-count="2"><button sc-camel-on-click="{{r.pick}}" aria-pressed="{{r.on}}" style="height: 38px; border-radius: 19px; font-size: 13.5px; font-weight: 500; background: {{r.bg}}; color: {{r.ink}}; box-shadow: inset 0 0 0 1px {{r.ring}}">{{r.n}}</button></sc-for>
+        </div>
+        <div class="dv"></div>
+        <div class="row" style="opacity: {{nt.dep}}; pointer-events: {{nt.pe}}; transition: opacity .3s"><span class="tile"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7z"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">深夜勿擾</span><span class="rs">{{dnd.sub}}</span></span>
+          <button role="switch" aria-checked="{{dnd.on}}" aria-label="深夜勿擾" sc-camel-on-click="{{dnd.tog}}" style="width: 52px; height: 32px; flex: none; border-radius: 16px; padding: 3px; box-sizing: border-box; background: {{dnd.bg}}; box-shadow: inset 0 0 0 1px var(--wk-line-2)"><span style="display: block; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 2px 6px rgba(0,0,0,.35); transform: translateX({{dnd.kx}}px); transition: transform .38s cubic-bezier(.3,1.5,.5,1)"></span></button>
+        </div>
+        <div style="display: grid; grid-template-rows: {{dnd.rows}}; transition: grid-template-rows .4s cubic-bezier(.2,.9,.2,1); opacity: {{nt.dep}}; pointer-events: {{nt.pe}}">
           <div style="overflow: hidden; min-height: 0">
-            <div style="margin: 0 14px 14px 65px; padding: 4px 12px; border-radius: 16px; background: var(--wk-surface-2); box-shadow: inset 0 0 0 1px var(--wk-surface-2)">
-              <div style="display: flex; align-items: center; gap: 10px; min-height: 46px"><span style="flex: 1; font-size: 13.5px; font-weight: 600">勿擾時段 · {{dx.dndRange}}</span>
-                <button role="switch" aria-checked="{{dnd.on}}" aria-label="勿擾時段" sc-camel-on-click="{{dnd.tog}}" style="width: 44px; height: 26px; flex: none; border-radius: 13px; padding: 3px; box-sizing: border-box; background: {{dnd.bg}}"><span style="display: block; width: 20px; height: 20px; border-radius: 10px; background: #FFFFFF; transform: translateX({{dnd.kx2}}px); transition: transform .38s cubic-bezier(.3,1.5,.5,1)"></span></button>
-              </div>
-              <div style="height: 1px; background: var(--wk-line)"></div>
-              <div data-wk-capsule="st-ring" class="wk-cap-soft" style="display: flex; align-items: center; gap: 8px; min-height: 46px"><span style="flex: 1; font-size: 13.5px; font-weight: 600">來電鈴聲</span>
-                <sc-for list="{{rings}}" as="r" hint-placeholder-count="3"><button sc-camel-on-click="{{r.pick}}" aria-pressed="{{r.on}}" style="height: 30px; padding: 0 11px; border-radius: 15px; font-size: 12px; font-weight: 700; background: {{r.bg}}; color: {{r.ink}}; box-shadow: inset 0 0 0 1px {{r.ring}}">{{r.n}}</button></sc-for>
-              </div>
-              <div style="height: 1px; background: var(--wk-line)"></div>
-              <div data-wk-capsule="st-preview" class="wk-cap-soft" style="display: flex; align-items: center; gap: 8px; min-height: 46px"><span style="flex: 1; font-size: 13.5px; font-weight: 600">通知預覽</span>
-                <sc-for list="{{previews}}" as="r" hint-placeholder-count="2"><button sc-camel-on-click="{{r.pick}}" aria-pressed="{{r.on}}" style="height: 30px; padding: 0 11px; border-radius: 15px; font-size: 12px; font-weight: 700; background: {{r.bg}}; color: {{r.ink}}; box-shadow: inset 0 0 0 1px {{r.ring}}">{{r.n}}</button></sc-for>
-              </div>
-            </div>
+            <button sc-camel-on-click="{{openDnd}}" aria-label="修改勿擾時段" style="width: calc(100% - 78px); min-height: 46px; margin: -2px 18px 16px 60px; padding: 0 10px 0 14px; box-sizing: border-box; border-radius: 14px; display: flex; align-items: center; gap: 8px; text-align: left; background: var(--wk-surface-2); color: var(--wk-ink)"><span style="flex: 1; font-size: 14px; color: var(--wk-ink-2)">勿擾時段</span><span style="font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums">{{dnd.range}}</span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></button>
           </div>
         </div>
         <div class="dv"></div>
+        <div class="row"><span class="tile"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4.5h3l1.5 4-2 1.5a11 11 0 0 0 5 5l1.5-2 4 1.5v3a2 2 0 0 1-2 2A15 15 0 0 1 4.5 6.5a2 2 0 0 1 2-2zM14.5 4.5a5 5 0 0 1 5 5M14.5 8a1.5 1.5 0 0 1 1.5 1.5"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">來電鈴聲</span><span class="rs">TA 打來時響的聲音</span></span></div>
+        <div data-wk-capsule="st-ring" class="wk-cap-soft" style="position: relative; isolation: isolate; display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 18px 16px 60px">
+          <sc-for list="{{rings}}" as="r" hint-placeholder-count="3"><button sc-camel-on-click="{{r.pick}}" aria-pressed="{{r.on}}" style="height: 38px; padding: 0 16px; border-radius: 19px; font-size: 13.5px; font-weight: 500; background: {{r.bg}}; color: {{r.ink}}; box-shadow: inset 0 0 0 1px {{r.ring}}">{{r.n}}</button></sc-for>
+        </div>
+      </div>
+      <div id="stsound" class="gc" data-sh="notify" style="margin-top: 12px; border-radius: 24px; overflow: hidden">
         <button sc-camel-on-click="{{goVoice}}" class="row"><span class="tile"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4M8 6.5v11M12 3.5v17M16 7.5v9M20 10.5v3"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">聲音與通話</span><span class="rs">每位角色的聲音、通話、鈴聲、唱歌</span></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></button>
         <div class="dv"></div>
+        <a href="OST.html" class="row tap"><span class="tile"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">App 配樂</span><span class="rs">每個 App 打開時的 OST：試聽、換歌、音量</span></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></a>
+      </div>
+
+      <div class="sec">陪伴</div>
+      <div class="gc" style="border-radius: 24px; overflow: hidden">
         <button sc-camel-on-click="{{openWidgets}}" class="row"><span class="tile"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">桌面小組件</span><span class="rs">{{wg.sub}}</span></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></button>
         <div class="dv"></div>
         <button sc-camel-on-click="{{goTodo}}" class="row"><span class="tile"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 6.5l1.6 1.6 2.9-3M4.5 13l1.6 1.6 2.9-3M12 7h8M12 13.5h8M12 19h8M5 19h2"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">待辦與行事曆</span><span class="rs">{{td.sub}}</span></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></button>
@@ -298,7 +304,7 @@ html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
           <sc-if value="{{dg.hasFix}}" hint-placeholder-val="{{false}}">
             <div class="in" style="margin-top: 10px; padding: 14px; border-radius: 20px; background: color-mix(in srgb, var(--wk-warn) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wk-warn) 24%, transparent)">
               <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--wk-warn)">E-PUSH-01 · 推播還沒開</div>
-              <div style="margin-top: 6px; font-size: 13px; line-height: 20px; color: var(--wk-ink)">把 WARMTH 加入主畫面後，再到「主動訊息與來電通知」打開，就能收到 TA 的訊息和來電。</div>
+              <div style="margin-top: 6px; font-size: 13px; line-height: 20px; color: var(--wk-ink)">把 WARMTH 加入主畫面後，再到「通知與聲音 › 訊息通知」打開，就能收到 TA 的訊息和來電。</div>
             </div>
           </sc-if>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px">
@@ -601,7 +607,7 @@ html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
       <div style="margin-top: 8px; text-align: center; font-size: 11.5px; color: var(--wk-ink-2)">原型示範：不會真的連線</div>
     </div></sc-if>
     <sc-if value="{{sh.dnd}}" hint-placeholder-val="{{false}}"><div>
-      <div style="margin-top: 4px; font-size: 12.5px; line-height: 19px; color: var(--wk-ink-2)">這段時間 TA 們不會主動傳訊息或打電話來。</div>
+      <div style="margin-top: 4px; font-size: 12.5px; line-height: 19px; color: var(--wk-ink-2)">這段時間 TA 們不會主動傳訊息或打電話來，短信也不跳通知。你設的叫醒電話照響。</div>
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px">
         <label style="display: block"><span class="flab">開始</span><input type="time" class="fld" value="{{dd.from}}" sc-camel-on-change="{{dd.onFrom}}" style="font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums"></label>
         <label style="display: block"><span class="flab">結束</span><input type="time" class="fld" value="{{dd.to}}" sc-camel-on-change="{{dd.onTo}}" style="font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums"></label>
@@ -697,8 +703,18 @@ class Component extends DCLogic {
     const bud = o.bud || null;
     if (bud && bud.amt > 0) { o.budAmt = String(bud.amt); o.budCur = this.RATE[bud.cur] ? bud.cur : 'USD'; }
     this.setState(o);
+    // 通知、勿擾、流暢優先別的畫面也會讀寫（短信第一次打開會把舊的安靜時段帶過來）：別的畫面存了、或回到設定時，重新讀一次，免得用舊的值蓋回去
+    this._onStore = () => {
+      let sv = null; try { sv = JSON.parse(this.ls('warmth.settings') || 'null'); } catch (x) { sv = null; }
+      const p = {};
+      if (sv && typeof sv === 'object') ['notify', 'dnd', 'dndFrom', 'dndTo', 'preview', 'ring'].forEach((k) => { if (k in sv && sv[k] !== this.state[k]) p[k] = sv[k]; });
+      const low = this.ls('warmth.lowpower') === '1'; if (low !== this.state.low) p.low = low;
+      if (Object.keys(p).length) this.setState(p);
+    };
+    window.addEventListener('storage', this._onStore);
+    ['wos:shown', 'wos:uncovered'].forEach((ev) => document.addEventListener(ev, this._onStore));
   }
-  componentWillUnmount() { this.timers.forEach(clearTimeout); clearInterval(this.dgI); clearInterval(this.bkI); clearInterval(this.rsI); clearInterval(this.awI); }
+  componentWillUnmount() { window.removeEventListener('storage', this._onStore); ['wos:shown', 'wos:uncovered'].forEach((ev) => document.removeEventListener(ev, this._onStore)); this.timers.forEach(clearTimeout); clearInterval(this.dgI); clearInterval(this.bkI); clearInterval(this.rsI); clearInterval(this.awI); }
   save(patch) {
     const next = Object.assign({}, this.state, patch);
     const out = {};
@@ -836,6 +852,15 @@ class Component extends DCLogic {
     });
   }
   hostOf(u) { const m = String(u || '').match(/^https?:\/\/([^/?#]+)/i); return m ? m[1] : String(u || ''); }
+  // iPhone 的瀏覽器分頁收不到通知，要先加入主畫面（已經是全螢幕 App 就不用提醒）
+  needInstall() {
+    try {
+      const nv = window.top.navigator, ios = /iP(hone|ad|od)/.test(nv.userAgent || '') || (nv.platform === 'MacIntel' && nv.maxTouchPoints > 1);
+      if (!ios) return false;
+      if (window.top.YWDevice && window.top.YWDevice.info && window.top.YWDevice.info.native) return false;   // App 版本來就收得到
+      return !(nv.standalone === true || (window.top.matchMedia && window.top.matchMedia('(display-mode: standalone)').matches));
+    } catch (e) { return false; }
+  }
   mins(hm) { const p = String(hm || '0:0').split(':').map(Number); return (p[0] || 0) * 60 + (p[1] || 0); }
   dxVals() {
     const s = this.state;
@@ -982,15 +1007,23 @@ class Component extends DCLogic {
         onFrom: (e) => this.setState({ dndDraft: Object.assign({}, this.state.dndDraft, { from: e.target.value || '23:00' }) }),
         onTo: (e) => this.setState({ dndDraft: Object.assign({}, this.state.dndDraft, { to: e.target.value || '08:00' }) }),
         len: ddL ? '共 ' + Math.floor(ddL / 60) + ' 小時' + (ddL % 60 ? ' ' + (ddL % 60) + ' 分' : '') + (ddA > ddB ? '，跨過午夜' : '') : '開始和結束不能一樣',
-        save: () => { const d = this.state.dndDraft; if (this.mins(d.from) === this.mins(d.to)) { this.flash('開始和結束不能一樣'); return; } this.save({ dndFrom: d.from, dndTo: d.to, dnd: true, sheet: '' }); this.flash('不打擾時段：' + d.from + '–' + d.to); }
+        save: () => { const d = this.state.dndDraft; if (this.mins(d.from) === this.mins(d.to)) { this.flash('開始和結束不能一樣'); return; } this.save({ dndFrom: d.from, dndTo: d.to, dnd: true, sheet: '' }); this.flash('深夜勿擾：' + d.from + '–' + d.to); }
       },
       saved: s.savedAt && Date.now() - s.savedAt < 4000 ? '已自動儲存' : '',
       themeName: this.TPL[s.themeId] || '星夜玻璃',
-      goStudio: () => this.ls('warmth.studio.open', 'quick'), goBubble: () => this.ls('warmth.studio.open', 'creator:bubble'), goGlass: () => this.ls('warmth.studio.open', 'creator:material'),
+      goStudio: () => this.ls('warmth.studio.open', 'quick'),
+      // 直接開到工作室的某個分頁：網址帶 #分頁；工作室已經開著的時候外殼不會重新載入，所以同時留一張字條（warmth.studio.open）給它
+      studioLinks: [['color', '配色', 'color', 'M12 3.5s-6 6.4-6 10.5a6 6 0 0 0 12 0c0-4.1-6-10.5-6-10.5z'], ['wall', '桌布', 'wall', 'M4.5 5.5h15v13h-15zM8.5 10a1.5 1.5 0 1 0 0-.01M19.5 15l-4.5-4.5-7.5 8'], ['font', '字體', 'font', 'M5 19L11 5h2l6 14M7.6 13.5h8.8'],
+        ['icons', '圖示', 'icon', 'M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z'], ['keyboard', '鍵盤', 'kbd', 'M3.5 7h17v10h-17zM7 10h.01M10 10h.01M13 10h.01M16 10h.01M8 13.6h8'], ['chat', '聊天室', 'chat', 'M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4 3.5V17H6.5A2.5 2.5 0 0 1 4 14.5z']
+      ].map((r) => ({ href: 'Studio.dc.html#' + r[0], n: r[1], d: r[3], go: () => this.ls('warmth.studio.open', 'quick:' + r[2]) })),
       mn: { t: s.page ? (s.pdrag ? 'translateX(' + (-117 + s.pdx * 0.3).toFixed(1) + 'px)' : 'translateX(-117px)') : 'none', dim: s.page ? (s.pdrag ? (1 - s.pdx / 390).toFixed(2) : 1) : 0 },
       low: this.sw(s.low, () => { const v = !s.low; this.ls('warmth.lowpower', v ? '1' : null); this.save({ low: v }); this.flash(v ? '流暢優先開啟 · 背景改靜態、3D 降一階' : '流暢優先關閉'); }),
-      nt: Object.assign(this.sw(s.notify, () => { const v = !s.notify; this.save({ notify: v }); this.flash(v ? '已開啟 · TA 們會主動找你' : '已關閉主動訊息與來電'); }), { rows: s.notify ? '1fr' : '0fr', sub: s.notify ? '開啟中 · iPhone 請先「加入主畫面」' : 'iPhone 請先「加入主畫面」再開啟' }),
-      dnd: this.sw(s.dnd, () => this.save({ dnd: !s.dnd })),
+      // 通知與聲音：訊息通知（notify）關掉時，通知預覽與深夜勿擾沒有作用，淡掉不給按
+      nt: Object.assign(this.sw(s.notify, () => { const v = !s.notify; this.save({ notify: v }); this.flash(v ? '訊息通知已開啟 · TA 們會主動找你' : '訊息通知已關閉'); }), {
+        sub: !s.notify ? '已關閉，主動訊息與來電不通知' : this.needInstall() ? 'iPhone 要先「加入主畫面」才收得到' : '主動訊息與來電會通知你',
+        pvSub: s.preview === 'name' ? '通知只顯示是誰傳來的' : '通知會顯示訊息內容', dep: s.notify ? 1 : 0.45, pe: s.notify ? 'auto' : 'none' }),
+      dnd: Object.assign(this.sw(s.dnd, () => { const v = !s.dnd; this.save({ dnd: v }); this.flash(v ? '深夜勿擾已開啟 · ' + s.dndFrom + '–' + s.dndTo : '深夜勿擾已關閉'); }), {
+        sub: s.dnd ? '夜裡不主動找你，叫醒電話照響' : '已關閉，半夜也會通知', rows: s.dnd ? '1fr' : '0fr', range: s.dndFrom + ' – ' + s.dndTo }),
       rings: this.ringChips(s),
       previews: [['full', '顯示內容'], ['name', '只顯示名字']].map((r) => Object.assign({ n: r[1], pick: () => this.save({ preview: r[0] }) }, this.chip(s.preview === r[0]))),
       wg: (() => { const w = s.widgets, n = Object.keys(w).filter((k) => w[k]).length, b = (on) => (on ? 'color-mix(in srgb, var(--wk-ok) 12%, transparent)' : 'var(--wk-btn)'), i = (on) => (on ? 'var(--wk-ok)' : 'var(--wk-btn-ink)'), l = (on) => (on ? '✓ 已在主畫面' : '加入主畫面'), t = (k) => () => { const nw = Object.assign({}, w, { [k]: !w[k] }); this.ls('warmth.widgets', JSON.stringify(nw)); this.save({ widgets: nw }); };
@@ -1036,7 +1069,7 @@ class Component extends DCLogic {
       rsBack: () => this.setState({ rs: { step: 0, name: '', pct: 0 } }), rsGo: () => this.startRestore(),
       hd: { w: s.hold ? '100%' : '0%', tr: s.hold ? 'width 2s linear' : 'width .35s cubic-bezier(.2,.9,.2,1)', txt: s.hold ? '繼續按住⋯' : '按住 2 秒，清除這個瀏覽器裡的全部資料' },
       holdDown: this.holdDown, holdUp: this.holdUp,
-      sh: { scrim: sheetOn ? 1 : 0, vis: sheetOn ? 'visible' : 'hidden', t: sheetOn ? 'none' : 'translateY(105%)', widgets: s.sheet === 'widgets', backup: s.sheet === 'backup', restore: s.sheet === 'restore', cleared: s.sheet === 'cleared', mcpadd: s.sheet === 'mcpadd', dnd: s.sheet === 'dnd', title: { widgets: '桌面小組件', backup: '備份到檔案', restore: '從備份還原', cleared: '清除全部資料', mcpadd: '新增服務', dnd: '不打擾時段' }[s.sheet] || '' },
+      sh: { scrim: sheetOn ? 1 : 0, vis: sheetOn ? 'visible' : 'hidden', t: sheetOn ? 'none' : 'translateY(105%)', widgets: s.sheet === 'widgets', backup: s.sheet === 'backup', restore: s.sheet === 'restore', cleared: s.sheet === 'cleared', mcpadd: s.sheet === 'mcpadd', dnd: s.sheet === 'dnd', title: { widgets: '桌面小組件', backup: '備份到檔案', restore: '從備份還原', cleared: '清除全部資料', mcpadd: '新增服務', dnd: '深夜勿擾時段' }[s.sheet] || '' },
       closeSheet: () => { if (s.sheet === 'backup' && !s.bk.done) return; if (s.sheet === 'restore' && s.rs.step === 2) return; this.setState({ sheet: '' }); },
       pg: { x: px.toFixed(1), vis: s.page || s.pdrag ? 'visible' : 'hidden', tr: s.pdrag ? 'none' : 'transform .48s cubic-bezier(.2,.9,.2,1), visibility .48s', title: { todo: '待辦與行事曆', ai: 'AI 與語音', mcp: '外部服務（MCP）', diag: '連線診斷', about: '關於與安全' }[s.page] || '', todo: s.page === 'todo', ai: s.page === 'ai', mcp: s.page === 'mcp', diag: s.page === 'diag', about: s.page === 'about' },
       back: () => this.setState({ page: null }),

@@ -7,6 +7,8 @@
 <title>Icon 工坊</title>
 <link rel="stylesheet" href="bridge.css">
 <script src="bridge.js" data-page="IconStudio"></script>
+<script>/* 嵌在介面工作室的「圖示」分頁裡（Studio.dc.html#icons → IconStudio.html?embed=1）：外框交給工作室，這裡只留預覽、分頁與內容。直接打開這一頁不受影響 */
+try { if (/[?&]embed=1(&|$)/.test(location.search) && window.parent !== window) document.documentElement.classList.add("is-embed"); } catch (e) {}</script>
 <script src="icons.js"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800;900&display=swap');
@@ -42,11 +44,12 @@ button:focus-visible, input:focus-visible { outline: 2px solid #CFE0FF; outline-
 .pv { position: absolute; left: 16px; right: 16px; top: 70px; height: 252px; border-radius: 28px; overflow: hidden; }
 .pv-wall { position: absolute; inset: 0; background: linear-gradient(180deg, #0A1330 0%, #070D1F 55%, #050916 100%); }
 .pv-wall::after { content: ''; position: absolute; inset: 0; background: radial-gradient(60% 50% at 20% 10%, rgba(92,140,255,.45), transparent 70%), radial-gradient(60% 50% at 90% 70%, rgba(255,130,200,.22), transparent 70%); }
-.pv-grid { position: absolute; left: 14px; right: 14px; top: 16px; display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 10px; }
+.pv-grid { position: absolute; left: 14px; right: 14px; top: 12px; display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 6px; }
 .pv-dock { position: absolute; left: 12px; right: 12px; bottom: 12px; height: 76px; border-radius: 26px; display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
-.pv-app { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.pv-app { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10.5px; line-height: 14px; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
 .pv-app img, .pv-app .dz { width: 54px; height: 54px; display: block; }
-.pv-app.nolab span { visibility: hidden; }
+.pv-app .dz { display: flex; }   /* 原版圖示的線條要置中（上一行的 display: block 會把它推到左上角） */
+.pv-app.nolab > span:not(.dz) { visibility: hidden; }   /* Dock 只藏名稱，不要連原版圖示一起藏掉 */
 .dz { border-radius: 17px; display: flex; align-items: center; justify-content: center; background: linear-gradient(145deg, rgba(255,255,255,.2), rgba(255,255,255,.05) 50%, rgba(255,255,255,.1)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22), inset 0 1.5px 0 rgba(255,255,255,.5), 0 10px 18px -10px rgba(0,0,0,.6); }
 .dz svg { width: 26px; height: 26px; }
 .pv-tag { position: absolute; right: 12px; top: 10px; height: 22px; padding: 0 9px; border-radius: 11px; font-size: 10.5px; font-weight: 800; line-height: 22px; color: #0B0A24; background: rgba(255,255,255,.85); }
@@ -111,6 +114,22 @@ textarea.json { width: 100%; height: 120px; box-sizing: border-box; border-radiu
 .toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
 input[type=color] { width: 30px; height: 30px; border: 0; padding: 0; border-radius: 15px; background: none; overflow: hidden; }
 input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } input[type=color]::-webkit-color-swatch { border: 0; border-radius: 15px; }
+/* ---------- 嵌入模式（介面工作室的「圖示」分頁）：填滿外層給的框，不縮放；頂部的返回／標題／套用由工作室負責 ---------- */
+html.is-embed { --wos-s: 1 !important; --wos-h: 100vh !important; --wos-x: 0px !important; --wos-dw: 100vw !important; background: transparent !important; }
+html.is-embed body { background: transparent !important; }
+html.is-embed #isroot { background: transparent !important; }
+html.is-embed #isroot > .orb, html.is-embed .top { display: none !important; }
+html.is-embed .pv { top: 4px; left: 14px; right: 14px; }
+html.is-embed .tabs { top: 266px; left: 14px; right: 14px; }
+html.is-embed .body { top: 318px; padding-left: 14px; padding-right: 14px; }
+html.is-embed .sheet { top: 10px; }
+html.is-embed .toast { top: 14px; }
+@media (max-height: 600px) {   /* 矮螢幕：預覽只留一排圖示＋Dock，把位置讓給下面的選項 */
+  html.is-embed .pv { height: 186px; }
+  html.is-embed .pv-grid > :nth-child(n+5) { display: none; }
+  html.is-embed .tabs { top: 200px; }
+  html.is-embed .body { top: 252px; }
+}
 </style>
 </head>
 <body>
@@ -149,6 +168,7 @@ input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } input[type=color
   var I = window.WarmthIcons, $ = function (s, r) { return (r || document).querySelector(s); };
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var cfg = I.load(), saved = JSON.stringify(cfg), hist = [], imgs = {}, pendingImg = {}, tab = 'style';
+  var EMBED = document.documentElement.classList.contains('is-embed'), lastSig = '';
   var PV = ['forum', 'closet', 'mood', 'me', 'photos', 'music', 'wallet', 'clock'], DOCK = ['chat', 'moments', 'phone', 'mail'];
   var SAMPLE = ['chat', 'music', 'wallet'];
   var COLORS = ['#8FB8FF', '#B9A5FF', '#FF9FC4', '#FFC98A', '#7FE3BD', '#7CE0F5', '#FF8F8F', '#F4F1EA', '#C8A88A', '#2A2D3A'];
@@ -232,7 +252,25 @@ input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } input[type=color
     var html = tab === 'tune' ? paneTune() : tab === 'apps' ? paneApps() : tab === 'data' ? paneData() : paneStyle();
     $('#body').innerHTML = '<div class="pane">' + html + '</div>';
   }
-  function render() { renderPreview(); renderBody(); }
+  function render() { renderPreview(); renderBody(); notify(); }
+
+  // ---------- 套用／復原（嵌在介面工作室時，由工作室頂部的按鈕呼叫；有沒有還沒套用的修改也回報給外層） ----------
+  function isDirty() { return JSON.stringify(cfg) !== saved; }
+  function doUndo() { if (!hist.length) { toast('沒有可以復原的步驟'); return false; } cfg = I.clean(JSON.parse(hist.pop())); render(); return true; }
+  function doApply() {
+    if (!I.save(cfg)) { toast('裝置空間不足，沒有存到'); return false; }
+    saved = JSON.stringify(cfg); toast('已套用到主畫面'); notify(); return true;
+  }
+  function notify() {
+    if (!EMBED) return;
+    var d = isDirty(), sig = d + '|' + hist.length;
+    if (sig === lastSig) return; lastSig = sig;
+    try { window.parent.postMessage({ wosTool: 'icons', dirty: d, undo: hist.length }, location.origin); } catch (e) {}
+  }
+  window.WarmthTool = { id: 'icons', apply: doApply, undo: doUndo, state: function () { return { dirty: isDirty(), undo: hist.length }; } };
+  if (EMBED) ['click', 'input', 'change'].forEach(function (ev) { document.addEventListener(ev, function () { setTimeout(notify, 0); }, true); });
+  // 整頁本身不捲動（overflow: hidden）；被瀏覽器捲走（例如把輸入框帶進視野）就釘回原位
+  $('#isroot').addEventListener('scroll', function () { if (this.scrollTop || this.scrollLeft) { this.scrollTop = 0; this.scrollLeft = 0; } });
 
   // ---------- 單個 App 編輯 ----------
   var ed = null; // { id, mode, img, zoom, x, y, removeBg, tol, frame, border, style, color }
@@ -337,11 +375,8 @@ input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } input[type=color
     var t = e.target.closest('button'); if (!t) return;
     if (t.id === 'back') { if (window.WOS) WOS.back(); else location.href = 'Home.dc.html'; return; }
     if (t.id === 'seedclr') { if (ed) { ed.seeds = []; t.hidden = true; var c = $('#seedn'); if (c) c.textContent = '0'; refreshOut(); } return; }
-    if (t.id === 'undo') { if (!hist.length) { toast('沒有可以復原的步驟'); return; } cfg = I.clean(JSON.parse(hist.pop())); render(); return; }
-    if (t.id === 'apply') {
-      if (!I.save(cfg)) { toast('裝置空間不足，沒有存到'); return; }
-      saved = JSON.stringify(cfg); toast('已套用到主畫面'); return;
-    }
+    if (t.id === 'undo') { doUndo(); return; }
+    if (t.id === 'apply') { doApply(); return; }
     if (t.dataset.tab) { tab = t.dataset.tab; document.querySelectorAll('.tab').forEach(function (b) { b.setAttribute('aria-selected', String(b === t)); }); renderBody(); $('#body').scrollTop = 0; return; }
     if (t.dataset.style) { set({ style: t.dataset.style }); return; }
     if (t.dataset.shape) { set({ shape: t.dataset.shape }); return; }

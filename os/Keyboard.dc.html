@@ -8,6 +8,8 @@
 <script src="lib/react.production.min.js"></script>
 <script src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="Keyboard"></script>
+<script>/* 嵌在介面工作室的「鍵盤」分頁裡（Studio.dc.html#keyboard → Keyboard.dc.html?embed=1）：外框交給工作室。直接打開這一頁不受影響 */
+try { if (/[?&]embed=1(&|$)/.test(location.search) && window.parent !== window) document.documentElement.classList.add("kb-embed"); } catch (e) {}</script>
 <script src="adapters.js"></script>
 <script src="lib/dc-runtime.js"></script>
 </head>
@@ -335,6 +337,17 @@ body{margin:0}
 @keyframes kbBubP{0%{transform:translateY(0) scale(.6);opacity:.85}100%{transform:translateY(-26px) scale(1.25);opacity:0}}
 .kb.rm,.kb.rm *,.kb.rm *::before,.kb.rm *::after{animation:none !important;transition:none !important}
 
+/* ---------- 嵌入模式（介面工作室的「鍵盤」分頁）：填滿外層給的框，不縮放；狀態列與大標題由工作室負責 ---------- */
+html.kb-embed{--wos-s:1 !important;--wos-h:100vh !important;--wos-x:0px !important;--wos-dw:100vw !important;background:transparent !important}
+html.kb-embed body{background:transparent !important}
+html.kb-embed .S{background:transparent !important}
+html.kb-embed .S::before{display:none}
+html.kb-embed .hd{padding-top:2px}
+html.kb-embed .stat,html.kb-embed .ttl>div:first-child{display:none}
+html.kb-embed .ttl{margin-top:0;justify-content:flex-start}
+html.kb-embed .seg{margin-top:8px}
+html.kb-embed .ct{top:84px}
+html.kb-embed .sheet{max-height:calc(100% - 16px)}
 </style>
 </helmet>
 <div class="{{rootCls}}" sc-camel-on-pointer-move="{{rootMove}}" sc-camel-on-pointer-up="{{rootUp}}" sc-camel-on-pointer-cancel="{{rootUp}}">
@@ -932,8 +945,24 @@ class Component extends DCLogic {
     const c = this.kbLoad(), id = this.kbHas(c.skin) ? c.skin : 'midnight';
     this.setState({ kbc: c, eid: id, draft: this.KS_SAMPLE, cur: this.KS_SAMPLE.length });
     this._clk = setInterval(() => this.setState({ now: Date.now() }), 30000);
+    // 嵌在介面工作室裡：頂部的「套用／復原」由工作室呼叫這裡；預覽中的皮膚、可復原的步數回報給外層
+    this._embed = document.documentElement.classList.contains('kb-embed');
+    window.WarmthTool = { id: 'keyboard', apply: () => { const p = this.toolSel(); if (!p) return false; this.apply(p); return true; }, undo: () => { if (!this.state.hist.length) return false; this.undo(); return true; }, state: () => this.toolState() };
+    this.toolNotify();
+    // 整頁本身不捲動（overflow: hidden）；被瀏覽器捲走就釘回原位
+    this._onScr = (e) => { const el = e.target; if (el && el.classList && el.classList.contains('S') && (el.scrollTop || el.scrollLeft)) { el.scrollTop = 0; el.scrollLeft = 0; } };
+    document.addEventListener('scroll', this._onScr, true);
   }
-  componentWillUnmount() { clearInterval(this._clk); this.timers.forEach(clearTimeout); clearTimeout(this._kbpt); clearTimeout(this._kbslp); }
+  toolSel() { const s = this.state, g = this.kbSkinId(''); return s.tab !== 'edit' && s.sel && s.sel !== g && this.kbHas(s.sel) ? s.sel : ''; }
+  toolState() { return { dirty: !!this.toolSel(), undo: this.state.hist.length }; }
+  toolNotify() {
+    if (!this._embed) return;
+    const st = this.toolState(), sig = st.dirty + '|' + st.undo;
+    if (sig === this._toolSig) return; this._toolSig = sig;
+    try { window.parent.postMessage({ wosTool: 'keyboard', dirty: st.dirty, undo: st.undo }, location.origin); } catch (e) {}
+  }
+  componentDidUpdate() { this.toolNotify(); }
+  componentWillUnmount() { document.removeEventListener('scroll', this._onScr, true); clearInterval(this._clk); this.timers.forEach(clearTimeout); clearTimeout(this._kbpt); clearTimeout(this._kbslp); }
   // ---------- keyboard bridge (preview text field) ----------
   kbGet() { return { t: this.state.draft, c: this.state.cur }; }
   kbPut(t, cur) {
