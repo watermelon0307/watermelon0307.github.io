@@ -1834,6 +1834,118 @@
       return { pos: [cx, zs - 15], top: 38 };
     };
     // ====================================================================
+    // 深圳：科技園街廓、海濱公園、蓮花山、市民中心與幾座高樓
+    // ====================================================================
+    /* 科技園街廓：草坪上一到四棟玻璃帷幕的辦公樓，有的兩棟之間架一條空橋 */
+    G.campus = function (B, d, r, res) {
+      var GL = [[176, 196, 210], [198, 208, 216], [166, 186, 202], [216, 222, 226]], w = B.x1 - B.x0, dp = B.z1 - B.z0, nx = w > 96 ? 2 : 1, nz = dp > 96 ? 2 : 1, i, j, done = [], gap = 9, lw = (w - gap * (nx - 1)) / nx, ld = (dp - gap * (nz - 1)) / nz;
+      pquad(B.x0, B.z0, B.x1, B.z1, 0.17, shade(C.green, 1.0), m4(ST.grass, 0, 0, 0));
+      for (i = 0; i < nx; i++) for (j = 0; j < nz; j++) {
+        var x0 = B.x0 + i * (lw + gap), z0 = B.z0 + j * (ld + gap), ax = r() < 0.5, bw = ax ? lw * (0.72 + r() * 0.2) : Math.min(lw * 0.52, 30), bd = ax ? Math.min(ld * 0.52, 30) : ld * (0.72 + r() * 0.2);
+        var cx = x0 + lw / 2 + (r() - 0.5) * (lw - bw) * 0.5, cz = z0 + ld / 2 + (r() - 0.5) * (ld - bd) * 0.5, fl = ri(r, d.floors[0], d.floors[1]), c = shade(pick(r, GL), 0.97 + r() * 0.06), pc0 = { x0: cx - bw / 2, x1: cx + bw / 2, z0: cz - bd / 2, z1: cz + bd / 2 }, parts = carve(pc0, res);
+        parts.forEach(function (pc) { if (pc.x1 - pc.x0 < 6 || pc.z1 - pc.z0 < 6) return; building(pc, { fl: fl, st: ST.curtain, cl: CL.office, c: c, par: 1 }, r); });
+        if (parts.length === 1 && parts[0].x1 - parts[0].x0 > bw - 0.2 && parts[0].z1 - parts[0].z0 > bd - 0.2) done.push({ q: pc0, top: 0.15 + fl * FH[ST.curtain], c: c });
+        if (DET > 0) [[x0 + 3, z0 + 3], [x0 + lw - 3, z0 + 3], [x0 + 3, z0 + ld - 3], [x0 + lw - 3, z0 + ld - 3]].forEach(function (q) { if (inRects(q[0], q[1], [[pc0.x0, pc0.z0, pc0.x1, pc0.z1]], 3.5) || res.some(function (h) { return q[0] > h.x0 - 3 && q[0] < h.x1 + 3 && q[1] > h.z0 - 3 && q[1] < h.z1 + 3; })) return; ptree(q[0], q[1], 6 + r() * 3, 2.4 + r()); });
+      }
+      if (done.length >= 2 && DET > 0 && r() < 0.7) {   // 空橋：兩棟在同一排、中間隔著空地才架
+        var a = done[0].q, b = done[1].q, y = Math.min(done[0].top, done[1].top) * 0.55, zo0 = Math.max(a.z0, b.z0), zo1 = Math.min(a.z1, b.z1), xo0 = Math.max(a.x0, b.x0), xo1 = Math.min(a.x1, b.x1);
+        if (y > 9 && zo1 - zo0 > 6 && b.x0 - a.x1 > 4) { pbox(a.x1, (zo0 + zo1) / 2 - 2, b.x0, (zo0 + zo1) / 2 + 2, y, y + 3.4, { st: ST.curtain, cl: CL.office, c: done[0].c, noMap: true }); pceil(a.x1, (zo0 + zo1) / 2 - 2, b.x0, (zo0 + zo1) / 2 + 2, y, shade(done[0].c, 0.75)); }
+        else if (y > 9 && xo1 - xo0 > 6 && b.z0 - a.z1 > 4) { pbox((xo0 + xo1) / 2 - 2, a.z1, (xo0 + xo1) / 2 + 2, b.z0, y, y + 3.4, { st: ST.curtain, cl: CL.office, c: done[0].c, noMap: true }); pceil((xo0 + xo1) / 2 - 2, a.z1, (xo0 + xo1) / 2 + 2, b.z0, y, shade(done[0].c, 0.75)); }
+      }
+    };
+    /* 海濱公園：沿著海的一長條——草坪和樹叢、一排椰子樹、紅色的自行車道、靠海的步道與欄杆，每隔一段有一座伸進海裡的觀景台 */
+    ZG.baypark = function (z, P, r) {
+      var n = Math.max(1, Math.round((P.x1 - P.x0) / 80)), i, zs = P.z1, x;
+      for (i = 0; i < n; i++) { var a = P.x0 + (P.x1 - P.x0) * i / n, b = P.x0 + (P.x1 - P.x0) * (i + 1) / n; pslab(a, P.z0, b, P.z1, 0.15, shade(C.green, 1.0), m4(ST.grass, 0, 0, 0)); pquad(a, zs - 9, b, zs - 1.4, 0.17, C.plaza, m4(ST.pave, 0, 0, 0)); pquad(a, zs - 15.5, b, zs - 12, 0.17, [200, 130, 114], M0); }
+      railing(P.x0 + 2, zs - 0.8, P.x1 - 2, zs - 0.8, 0.15);
+      for (x = P.x0 + 10; x < P.x1 - 8; x += 14 + r() * 5) { ptree(x, zs - 10.4, 9.5 + r() * 2.5, 1.6); if (r() < 0.75) ptree(x + (r() - 0.5) * 8, P.z0 + 7 + r() * (zs - P.z0 - 30), 6.5 + r() * 3, 2.6 + r()); }
+      for (x = P.x0 + 30; x < P.x1 - 20; x += 44) { plamp(x, zs - 4.6, 4.4, 1); if (Math.round(x / 44) % 2) bench(x + 9, zs - 3, true); }
+      for (x = P.x0 + 220; x < P.x1 - 120; x += 430) {   // 觀景台
+        pbox(x - 10, zs - 0.5, x + 10, zs + 15, -1.2, 0.2, { c: [202, 198, 190], noMap: true }); railing(x - 9.4, zs + 14.4, x + 9.4, zs + 14.4, 0.2); railing(x - 9.4, zs + 0.6, x - 9.4, zs + 14.4, 0.2); railing(x + 9.4, zs + 0.6, x + 9.4, zs + 14.4, 0.2);
+        pbox(x - 6, zs + 4, x + 6, zs + 11, 3.3, 3.5, { c: [236, 236, 232], noMap: true }); [[-5.6, 4.4], [5.6, 4.4], [-5.6, 10.6], [5.6, 10.6]].forEach(function (q) { var w = wp(x + q[0], zs + q[1]); pole(w[0], w[1], 0.2, 3.3, 0.12, [200, 200, 200]); });
+      }
+      return null;
+    };
+    /* 蓮花山：城中心北邊的一座小山，草坡上滿是樹，一條之字形的路通到山頂的觀景平台（往南正對市民中心和高樓） */
+    ZG.lianhua = function (z, P, r) {
+      var cx = (P.x0 + P.x1) / 2, cz = (P.z0 + P.z1) / 2 - 8, HH = 36, i;
+      function fn(x, zz) { var dx = (x - cx) / 70, dz = (zz - cz) / 42; return Math.max(0, HH * Math.exp(-(dx * dx + dz * dz) / 2) - 1.2); }
+      pslab(P.x0, P.z0, P.x1, P.z1, 0.15, shade(C.green, 1.0), m4(ST.grass, 0, 0, 0), shade(C.walk, 0.95));
+      phill(fn, P.x0 + 4, P.z0 + 4, P.x1 - 4, P.z1 - 22, 7, shade(C.green, 0.98));
+      var yt = 0.15 + fn(cx, cz), w = wp(cx, cz); lathe(w[0], w[1], [[12, yt - 2.2], [12, yt + 0.25], [0.05, yt + 0.25]], 20, PALC.marble, M0); ELEV.push(function (px, pz) { return Math.hypot(px - cx, pz - cz) < 12 ? yt + 0.1 : 0; });
+      ppav(cx, cz - 5, yt + 0.25, 3.4, { n: 8, rc: TILE.teal, base: 0.5 });
+      var up = [[cx, P.z1 - 12], [cx - 34, cz + 78], [cx + 30, cz + 52], [cx - 16, cz + 30], [cx, cz + 9]], paths = [[cx, cz + 9, cx + 6, cz + 9], [cx, cz + 9, cx - 6, cz + 9], [P.x0 + 14, P.z1 - 12, cx, P.z1 - 12], [cx, P.z1 - 12, P.x1 - 14, P.z1 - 12]];
+      for (i = 0; i + 1 < up.length; i++) paths.push([up[i][0], up[i][1], up[i + 1][0], up[i + 1][1]]);
+      pstrip(densify(up, 3), 2.8, C.path, null, 0.21, function (x, zz) { return Math.hypot(x - cx, zz - cz) < 12 ? yt + 0.1 - 0.15 : fn(x, zz); });
+      for (i = 0; i < (DET > 0.5 ? 900 : DET > 0 ? 520 : 260); i++) { var x = P.x0 + 8 + r() * (P.x1 - P.x0 - 16), zz = P.z0 + 8 + r() * (P.z1 - P.z0 - 34); if (nearPath(x, zz, paths, 3.6) || Math.hypot(x - cx, zz - cz) < 15) continue; htree(x, zz, fn(x, zz), 6 + r() * 4, 2.3 + r() * 1.4, r() < 0.2 ? 'pine' : null); }
+      treesAvoid({ x0: P.x0 + 6, z0: P.z1 - 20, x1: P.x1 - 6, z1: P.z1 - 5 }, 18, r, function (x, zz) { return nearPath(x, zz, paths, 4); }, null, 6, 9);
+      return { pos: [cx, cz], top: yt + 8, hub: [cx, P.z1 - 12], spots: [[cx, cz + 9], [cx + 6, cz + 9], [cx - 6, cz + 9]], gates: [[cx, P.z1, cx, P.z1 - 12], [P.x0, P.z1 - 12, P.x0 + 14, P.z1 - 12], [P.x1, P.z1 - 12, P.x1 - 14, P.z1 - 12]], paths: paths };
+    };
+    /* 市民中心：一片像翅膀一樣中間低、兩翼拱起的大屋頂，底下中間一紅一黃兩座塔、兩翼是玻璃的辦公樓；北邊是書城和音樂廳，南邊是廣場 */
+    ZG.civic = function (z, P, r) {
+      var cx = (P.x0 + P.x1) / 2, cz = (P.z0 + P.z1) / 2 - 6, L = 126, n = 28, i, RC = [188, 200, 214], hz = P.z1 - 14;
+      pslab(P.x0, P.z0, P.x1, P.z1, 0.15, C.plaza, m4(ST.pave, 0, 0, 0));
+      function ry(u) { return 15 + 9 * Math.sin(Math.PI * Math.min(1, Math.abs(u))) + 2.5 * Math.abs(u); }
+      for (i = 0; i < n; i++) {
+        var u0 = i / n * 2 - 1, u1 = (i + 1) / n * 2 - 1, xa = cx + u0 * L, xb = cx + u1 * L, ya = ry(u0), yb = ry(u1), A0 = wp(xa, cz - 24), A1 = wp(xa, cz + 24), B0 = wp(xb, cz - 24), B1 = wp(xb, cz + 24), dn = wallDir(cx, cz, 0, -1), ds = wallDir(cx, cz, 0, 1);
+        M.qo([A0[0], ya, A0[1]], [A1[0], ya, A1[1]], [B1[0], yb, B1[1]], [B0[0], yb, B0[1]], RC, 0, 0, 1, 1, M0, 0, 1, 0);
+        M.qo([A0[0], ya - 1, A0[1]], [A1[0], ya - 1, A1[1]], [B1[0], yb - 1, B1[1]], [B0[0], yb - 1, B0[1]], shade(RC, 0.72), 0, 0, 1, 1, M0, 0, -1, 0);
+        M.qo([A0[0], ya - 1, A0[1]], [B0[0], yb - 1, B0[1]], [B0[0], yb, B0[1]], [A0[0], ya, A0[1]], shade(RC, 0.9), 0, 0, 1, 1, M0, dn[0], 0, dn[1]); M.qo([A1[0], ya - 1, A1[1]], [B1[0], yb - 1, B1[1]], [B1[0], yb, B1[1]], [A1[0], ya, A1[1]], shade(RC, 0.9), 0, 0, 1, 1, M0, ds[0], 0, ds[1]);
+      }
+      plathe(cx - 16, cz, [[9, 0.15], [9, 16.6]], 16, { c: [188, 86, 74], cl: CL.flood, map: true }); pbox(cx + 8, cz - 8, cx + 24, cz + 8, 0.15, 16.6, { c: [228, 198, 112], st: ST.office, cl: CL.office, seed: 3 });
+      [-1, 1].forEach(function (s) { pbox(s > 0 ? cx + 34 : cx - 118, cz - 14, s > 0 ? cx + 118 : cx - 34, cz + 14, 0.15, 13, { st: ST.curtain, cl: CL.office, c: [202, 210, 216], seed: 5 + s }); pbox(s > 0 ? cx + 12 : cx - 110, P.z0 + 8, s > 0 ? cx + 110 : cx - 12, P.z0 + 38, 0.15, 11, { st: s > 0 ? ST.curtain : ST.shop, cl: s > 0 ? CL.office : CL.shop, c: s > 0 ? [206, 214, 220] : [226, 222, 212], seed: 8 + s, par: 1 }); });
+      pdisc(cx, hz - 26, 12, 12, 0.18, shade(C.bank, 1.04), null, 20); pdisc(cx, hz - 26, 10.6, 10.6, 0.2, C.water, m4(ST.pond, 0, 0, 0), 20);
+      var paths = [[cx - 70, hz - 8, cx, hz], [cx, hz, cx + 70, hz - 8]];
+      for (i = 0; i < 9; i++) [-1, 1].forEach(function (s) { ptree(cx + s * (26 + i * 13), hz - 44, 7, 2.6); if (i % 3 === 0) plamp(cx + s * (22 + i * 13), hz - 12, 5, 1); });
+      return { pos: [cx, cz], top: 30, hub: [cx, hz], spots: [[cx, hz], [cx - 70, hz - 8], [cx + 70, hz - 8]], gates: [[cx, P.z1, cx, hz], [P.x0, hz - 8, cx - 70, hz - 8], [P.x1, hz - 8, cx + 70, hz - 8]], paths: paths };
+    };
+    LM.pingan = function (P, r) {   // 平安金融中心：往上略收的方塔，頂上一座尖錐
+      var cx = (P.x0 + P.x1) / 2, cz = (P.z0 + P.z1) / 2, H = 599 * hs, G = [178, 192, 204], n = 8, i;
+      for (i = 0; i < n; i++) pfrust(cx, cz, 24 - i * 0.5, 24 - i * 0.5, 0.15 + H * 0.8 * i / n, 24 - (i + 1) * 0.5, 24 - (i + 1) * 0.5, 0.15 + H * 0.8 * (i + 1) / n, { st: ST.curtain, cl: CL.office, c: G, seed: 51, top: false, noMap: true });
+      pfrust(cx, cz, 20, 20, 0.15 + H * 0.8, 6, 6, 0.15 + H * 0.93, { st: ST.curtain, cl: CL.office, c: shade(G, 1.05), seed: 52, noMap: true }); plathe(cx, cz, [[2.4, H * 0.93], [0.4, H]], 6, { c: [206, 210, 214] }); pglow(cx, cz, H, [232, 120, 110], 9, 5);
+      if (DET > 0) [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (q) { pbeam(cx + q[0] * 24.2, 0.15, cz + q[1] * 24.2, cx + q[0] * 20.2, 0.15 + H * 0.8, cz + q[1] * 20.2, 1.6, [214, 216, 218]); });
+      mapBox(cx - 24, cz - 24, cx + 24, cz + 24, H * 0.8); return { pos: [cx, cz], top: H };
+    };
+    LM.kk100 = function (P, r) {   // 京基 100：一片薄薄的板樓，頂端收成圓弧
+      var cx = (P.x0 + P.x1) / 2, cz = (P.z0 + P.z1) / 2, H = 441.8 * hs, G = [172, 192, 208], i;
+      pbox(cx - 20, cz - 12, cx + 20, cz + 12, 0.15, 0.15 + H * 0.88, { st: ST.curtain, cl: CL.office, c: G, seed: 53, noMap: true });
+      for (i = 0; i < 5; i++) pfrust(cx, cz, 20, 12 * Math.cos(i / 5 * 1.45), 0.15 + H * (0.88 + 0.12 * Math.sin(i / 5 * 1.5708)), 20, 12 * Math.cos((i + 1) / 5 * 1.45), 0.15 + H * (0.88 + 0.12 * Math.sin((i + 1) / 5 * 1.5708)), { st: ST.curtain, cl: CL.office, c: G, seed: 54, top: i === 4, noMap: true });
+      mapBox(cx - 20, cz - 12, cx + 20, cz + 12, H); return { pos: [cx, cz], top: H };
+    };
+    LM.diwang = function (P, r) {   // 地王大廈：綠色玻璃的板樓，兩端各一座圓筒，頂上一對桅杆
+      var cx = (P.x0 + P.x1) / 2, cz = (P.z0 + P.z1) / 2, HR = 325 * hs, H = 384 * hs, G = [150, 188, 172];
+      pbox(cx - 16, cz - 9, cx + 16, cz + 9, 0.15, 0.15 + HR, { st: ST.curtain, cl: CL.office, c: G, seed: 55, noMap: true });
+      [-1, 1].forEach(function (s) { plathe(cx + s * 16, cz, [[8, 0.15], [8, HR + 6], [0.05, HR + 8]], 14, { st: ST.curtain, cl: CL.office, c: shade(G, 1.04) }); plathe(cx + s * 16, cz, [[1.1, HR + 8], [0.3, H]], 6, { c: [214, 216, 218] }); });
+      mapBox(cx - 24, cz - 9, cx + 24, cz + 9, HR); return { pos: [cx, cz], top: H };
+    };
+    LM.chunsun = function (P, r) {   // 春筍：像一支筍的圓塔，往上慢慢收成尖
+      var cx = (P.x0 + P.x1) / 2, cz = (P.z0 + P.z1) / 2, H = 392.5 * hs, prof = [[20, 0], [21.5, 0.25], [19.5, 0.6], [13, 0.84], [4, 0.96], [0.3, 1]].map(function (q) { return [q[0], 0.15 + H * q[1]]; }), i;
+      plathe(cx, cz, prof, 24, { st: ST.curtain, cl: CL.office, c: [190, 202, 208], seed: 56 });
+      if (DET > 0) for (i = 0; i < 12; i++) { var a = i / 12 * TAU, k; for (k = 0; k + 1 < prof.length; k++) pbeam(cx + Math.cos(a) * (prof[k][0] + 0.3), prof[k][1], cz + Math.sin(a) * (prof[k][0] + 0.3), cx + Math.cos(a) * (prof[k + 1][0] + 0.3), prof[k + 1][1], cz + Math.sin(a) * (prof[k + 1][0] + 0.3), 0.7, [226, 228, 230]); }
+      mapBox(cx - 20, cz - 20, cx + 20, cz + 20, H * 0.8); return { pos: [cx, cz], top: H };
+    };
+    LM.tencent = function (P, r) {   // 濱海雙塔：一高一矮兩棟樓，中間三道空中連廊
+      var cx = (P.x0 + P.x1) / 2, cz = (P.z0 + P.z1) / 2, HA = 248 * hs, HB = 194 * hs, G = [168, 186, 200];
+      pbox(cx - 28, cz - 14, cx - 6, cz + 14, 0.15, 0.15 + HA, { st: ST.curtain, cl: CL.office, c: G, seed: 57, par: 1 }); pbox(cx + 6, cz - 14, cx + 28, cz + 14, 0.15, 0.15 + HB, { st: ST.curtain, cl: CL.office, c: G, seed: 58, par: 1 });
+      [0.1, 0.42, 0.7].forEach(function (t, j) { var y = 0.15 + HB * t; pbox(cx - 6, cz - 9, cx + 6, cz + 9, y, y + 11, { st: ST.curtain, cl: CL.office, c: [[196, 150, 110], [150, 176, 150], [150, 170, 200]][j], seed: 59 + j, noMap: true }); pceil(cx - 6, cz - 9, cx + 6, cz + 9, y, shade(G, 0.7)); });
+      return { pos: [cx, cz], top: HA };
+    };
+    LM.mingwah = function (P, r) {   // 海上世界：一艘停在水池裡的白色郵輪，四周是廣場
+      var cx = (P.x0 + P.x1) / 2, cz = (P.z0 + P.z1) / 2, WH = [236, 236, 232], i;
+      pslab(P.x0, P.z0, P.x1, P.z1, 0.15, C.plaza, m4(ST.pave, 0, 0, 0)); pdisc(cx, cz, 54, 20, 0.18, shade(C.bank, 1.04), null, 24); pdisc(cx, cz, 52, 18, 0.2, C.water, m4(ST.pond, 0, 0, 0), 24);
+      prism([[cx - 45, cz], [cx - 32, cz - 7], [cx + 38, cz - 7], [cx + 45, cz - 4], [cx + 45, cz + 4], [cx + 38, cz + 7], [cx - 32, cz + 7]].map(function (q) { return wp(q[0], q[1]); }), 0.2, 6, WH, M0, [206, 202, 194], M0, 99, 99);
+      pbox(cx - 24, cz - 5.4, cx + 28, cz + 5.4, 6, 11, { st: ST.office, cl: CL.shop, c: WH, seed: 61, noMap: true, fh: 2.5, bay: 2.2 }); pbox(cx - 12, cz - 4.4, cx + 14, cz + 4.4, 11, 13.6, { st: ST.office, cl: CL.shop, c: WH, seed: 62, noMap: true, fh: 2.6, bay: 2.2 });
+      plathe(cx + 2, cz, [[2.4, 13.6], [2, 19.5], [0.05, 19.7]], 10, { c: [198, 92, 80] }); plathe(cx - 30, cz, [[0.25, 6], [0.12, 16]], 5, { c: [220, 220, 220] });
+      mapBox(cx - 45, cz - 7, cx + 45, cz + 7, 11);
+      for (i = 0; i < 10; i++) { var a = i / 10 * TAU; ptree(cx + Math.cos(a) * 60, cz + Math.sin(a) * 38, 7.5, 2.4); if (i % 2) plamp(cx + Math.cos(a + 0.3) * 58, cz + Math.sin(a + 0.3) * 30, 4.4, 1); }
+      return { pos: [cx, cz], top: 20 };
+    };
+    LM.expo = function (P, r) {   // 會展中心：一座拱頂的大展館
+      var cx = (P.x0 + P.x1) / 2, cz = (P.z0 + P.z1) / 2;
+      pslab(P.x0, P.z0, P.x1, P.z1, 0.15, C.plaza, m4(ST.pave, 0, 0, 0)); pbox(P.x0 + 8, P.z0 + 14, P.x1 - 8, P.z1 - 14, 0.15, 15, { st: ST.curtain, cl: CL.office, c: [208, 216, 222], seed: 63, roof: 'gable', rc: [178, 188, 198], rise: 8 });
+      return { pos: [cx, cz], top: 24 };
+    };
+    // ====================================================================
     // 北京的分區（座標寫死在平面座標上，對應 wander-data.js beijing.zones 的矩形）
     // ====================================================================
     function treesAvoid(a, n, r, avoid, kind, hmin, hmax) { for (var i = 0, k = 0; i < n && k < n * 5; k++) { var x = a.x0 + 2 + r() * (a.x1 - a.x0 - 4), z = a.z0 + 2 + r() * (a.z1 - a.z0 - 4); if (avoid(x, z)) continue; ptree(x, z, hmin + r() * (hmax - hmin), 2.1 + r() * 1.6, typeof kind === 'function' ? kind(r) : kind); i++; } }
