@@ -355,6 +355,13 @@ vec3 wEmis = vec3(0.0);
     vec3 base = diffuseColor.rgb;
     diffuseColor.rgb = mix(base, mix(base * 0.42, mix(base, vec3(1.0), 0.8), glyph * stroke), fa);
     wEmis += diffuseColor.rgb * uNight * 1.7;
+  } else if (st > 24.5 && st < 25.5) {                   // ── 樓面上的大螢幕：幾秒換一個畫面的大色塊，近看有一格一格的燈珠；白天也是亮的
+    float hx = dot(vWPos.xz, vec2(-vWN.z, vWN.x)); vec2 sp = vec2(hx, vWPos.y);
+    float sc = floor(uTimeW * 0.22 + seed * 0.37), n1 = wNoise(sp * 0.13 + vec2(sc * 7.3 + seed, uTimeW * 0.05)), n2 = wNoise(sp * 0.42 - vec2(uTimeW * 0.16, sc * 3.1));
+    vec3 a = diffuseColor.rgb, col = mix(mix(a, a.gbr, smoothstep(0.38, 0.62, n1)), vec3(1.0), smoothstep(0.6, 0.78, n2) * 0.75);
+    float fa = 1.0 - smoothstep(0.05, 0.3, fwidth(vWPos.y) * 3.0), px = step(0.2, fract(sp.x * 2.5)) * step(0.2, fract(sp.y * 2.5));
+    col *= mix(1.0, 0.62 + 0.38 * px, fa) * step(abs(upf), 0.5);
+    diffuseColor.rgb = col * 0.55; wEmis += col * (0.42 + uNight * 1.25);
   }
   else if (st > 13.5 && st < 14.5) {                   // ── 湖面、池水：兩層會動的細波、越斜看越映天色、對著太陽的那一片有碎光，入夜映一點岸上的燈
     vec3 Vw = normalize(cameraPosition - vWPos);
@@ -465,7 +472,7 @@ function mount(el, city, opts) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_HEAD + '#include <common>').replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = pow(vColor.rgb, vec3(2.2));').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_BODY);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', FRAG_HEAD + '#include <common>').replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOR).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += wEmis;');
   };
-  cmat.customProgramCacheKey = () => 'wander-city-12';
+  cmat.customProgramCacheKey = () => 'wander-city-13';
   const cityMesh = new T.Mesh(geo, cmat); cityMesh.castShadow = true; cityMesh.receiveShadow = true; cityMesh.frustumCulled = false; cityMesh.matrixAutoUpdate = false; scene.add(cityMesh);
 
   // ---------- 光 ----------

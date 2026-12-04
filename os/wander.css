@@ -248,6 +248,7 @@
 .wd-pin::before { content: ''; position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; }   /* 手指點得到的範圍 */
 .wd-pin b { position: absolute; font-weight: 400; white-space: nowrap; line-height: 1; letter-spacing: .04em; text-shadow: 0 0 3px var(--solid), 0 0 3px var(--solid), 0 0 2px var(--solid); }
 .wd-pin.lr b { left: 8px; top: -5px; } .wd-pin.ll b { right: 8px; top: -5px; } .wd-pin.lt b { left: 50%; bottom: 7px; transform: translateX(-50%); } .wd-pin.lb b { left: 50%; top: 8px; transform: translateX(-50%); }
+.wd-pin.ltl b { right: 5px; bottom: 5px; } .wd-pin.ltr b { left: 5px; bottom: 5px; } .wd-pin.lbl b { right: 5px; top: 6px; } .wd-pin.lbr b { left: 5px; top: 6px; }   /* 城市擠在一起的時候，標籤可以放斜角 */
 .wd-pin.ok { color: var(--ink); z-index: 2; } .wd-pin.ok b { font-weight: 600; font-size: 12px; }
 .wd-pin.ok i { left: -6px; top: -6px; width: 12px; height: 12px; background: var(--gold); box-shadow: 0 0 0 2px var(--solid), 0 0 0 6px color-mix(in srgb, var(--gold) 30%, transparent); }
 .wd-pin.here i { background: var(--ink); box-shadow: 0 0 0 2px var(--solid), 0 0 0 6px color-mix(in srgb, var(--ink) 22%, transparent); }
