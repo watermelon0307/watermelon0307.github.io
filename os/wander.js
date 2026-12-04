@@ -102,10 +102,19 @@
   /* 先把 3D 引擎載進來（要知道這台裝置的畫質等級，城市的細節量跟著它走），再搭城市、開始旅行 */
   function begin(chars) {
     var imp; try { imp = new Function('u', 'return import(u)')('./wander-3d.js'); } catch (e) { fail(); return; }
-    imp.then(function () { if (!window.Wander3D || !window.Wander3D.supported) throw new Error('unsupported'); }).then(function () { run(chars); }, fail);
+    imp.then(function () { if (!window.Wander3D || !window.Wander3D.supported) throw new Error('unsupported'); }).then(function () { return depart(chars); }).then(function (trip) { run(chars, trip); }, fail);
+  }
+  /* 新的旅行：先整理行李、登機、飛過去、領行李、到旅館放東西（os/wander-go.js），結果交給模擬。接著舊的旅行、或把 'warmth.wander.go' 設成 off 就直接進城市 */
+  function depart(chars) {
+    var off = false; try { off = localStorage.getItem('warmth.wander.go') === 'off'; } catch (e) { off = false; }
+    if (boot.saved || off) return Promise.resolve(null);
+    var ld = $('wd-load'), from = ''; try { var last = localStorage.getItem('warmth.wander.from'); if (last && last !== cityId && D.cities[last]) from = D.cities[last].name; localStorage.setItem('warmth.wander.from', cityId); } catch (e) { from = ''; }
+    if (ld) ld.style.display = 'none';
+    function back(trip) { if (ld) { ld.style.display = ''; var li = ld.querySelector('i'); if (li) li.textContent = '正在把城市搭起來'; } return new Promise(function (res) { setTimeout(function () { res(trip || null); }, 80); }); }
+    return new Function('u', 'return import(u)')('./wander-go.js').then(function () { return window.WanderGo.run($('wd'), { city: CDEF, season: D.seasonOf(new Date().getMonth(), CDEF.lat), chars: chars && chars.length ? chars : DEMO, from: from }); }).then(back, function () { return back(null); });
   }
   function detailOf() { var t = 'high'; try { t = window.Wander3D.W3D.Q.tier; } catch (e) { /* 略過 */ } return t === 'high' ? 1 : t === 'mid' ? 0.5 : 0; }
-  function run(chars) {
+  function run(chars, trip) {
     var seasonOpt = boot.saved ? boot.saved.S.season : D.seasonOf(new Date().getMonth(), CDEF.lat);
     cityDetail = detailOf(); city = City.build(CDEF, { season: seasonOpt, detail: cityDetail });
     if (boot.saved) { sim = Sim.load(city, boot.saved.S); if (sim) { var u = boot.saved.ui || {}; ['sel', 'mode', 'speed', 'paused', 'wx', 'season', 'offline'].forEach(function (k) { if (u[k] != null) ui[k] = u[k]; }); if (u.layers) for (var k in u.layers) ui.layers[k] = u.layers[k]; boot.gap = Math.max(0, (Date.now() - boot.saved.at) / 1000); } }
@@ -113,7 +122,7 @@
       /* 新的旅行：日期與時刻對上那座城市現實的時間（上海、北京都是 UTC+8）。白天打開，就把今天早上到現在這一段先算完，一進來看到的是「現在」的城市；
          深夜到清晨打開，就從第一個人醒來那一刻開始看 */
       var sh = new Date(Date.now() + (CDEF.tz == null ? 8 : CDEF.tz) * 3600000), nowMin = sh.getUTCHours() * 60 + sh.getUTCMinutes();
-      sim = Sim.create(city, { chars: chars && chars.length ? chars : DEMO, start: new Date(sh.getUTCFullYear(), sh.getUTCMonth(), sh.getUTCDate()) });
+      sim = Sim.create(city, { chars: chars && chars.length ? chars : DEMO, start: new Date(sh.getUTCFullYear(), sh.getUTCMonth(), sh.getUTCDate()), trip: trip || null });
       if (nowMin > 430 && nowMin < 1400) sim.advance(nowMin - (sim.S.t % 1440));
       for (var g0 = 0; g0 < 240 && sim.S.chars.every(function (c) { return c.st === 'sleep'; }); g0++) sim.advance(1);
     }
