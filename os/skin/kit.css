@@ -43,6 +43,17 @@ html.wk {
   --wk-r: 24px;
   --wk-r-sm: 16px;
   --wk-r-xs: 8px;
+  --wk-btn-r: 16px;
+  /* 材質（規格 v2.1）：只給「會被按、會被填」的控制項用——凹槽（開關與進度的軌道、輸入框、分段控制的槽）與鼓起（圓鈕、選中的膠囊、主要按鈕）。
+     卡片、列表不要用。光都從上面來：凹槽上緣暗、下緣一條亮；鼓起的上緣亮、下緣暗。粉、薄荷主題會換成更深的果凍感（tools/skin/tones.mjs）。 */
+  --wk-acc-fill: #557DA6;
+  --wk-well: rgba(84, 110, 140, .1);
+  --wk-cap: #FFFFFF;
+  --wk-inset: inset 0 1.5px 3px rgba(52, 74, 100, .15), inset 0 -1px 0 rgba(255, 255, 255, .85);
+  --wk-inset-deep: inset 0 3px 7px rgba(52, 74, 100, .22), inset 0 -1.5px 0 rgba(255, 255, 255, .9);
+  --wk-puff: inset 0 -2px 4px rgba(52, 74, 100, .1), inset 0 1.5px 0 #FFFFFF, 0 3px 8px -3px rgba(52, 74, 100, .32);
+  --wk-btn-shadow: inset 0 -4px 8px rgba(0, 0, 0, .3), inset 0 1.5px 0 rgba(255, 255, 255, .16), 0 8px 16px -10px rgba(39, 49, 61, .6);
+  --wk-spring: cubic-bezier(.34, 1.56, .5, 1);
   --wk-ease: cubic-bezier(.2, .8, .2, 1);
   --wk-sans: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'PingFang SC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
   --wk-serif: 'Songti TC', 'Songti SC', 'Noto Serif TC', 'Noto Serif SC', 'Noto Serif CJK TC', 'Source Han Serif TC', 'Source Han Serif SC', STSong, 'PMingLiU', Georgia, serif;
@@ -50,6 +61,13 @@ html.wk {
 }
 /* 夜（深色，可選）：同一組變數。外殼／bridge.js 在使用者選了「夜」時加上 wk-night。 */
 html.wk.wk-night {
+  --wk-acc-fill: #8FB2D6;
+  --wk-well: rgba(0, 0, 0, .28);
+  --wk-cap: #2B364A;
+  --wk-inset: inset 0 2px 4px rgba(0, 0, 0, .5), inset 0 -1px 0 rgba(200, 216, 236, .07);
+  --wk-inset-deep: inset 0 3px 8px rgba(0, 0, 0, .62), inset 0 -1px 0 rgba(200, 216, 236, .09);
+  --wk-puff: inset 0 -2px 4px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .16), 0 3px 8px -3px rgba(0, 0, 0, .6);
+  --wk-btn-shadow: inset 0 -4px 8px rgba(18, 24, 35, .22), inset 0 1.5px 0 rgba(255, 255, 255, .7), 0 8px 16px -10px rgba(0, 0, 0, .7);
   color-scheme: dark;
   --wk-bg0: #0D1118;
   --wk-bg1: #121823;
@@ -88,9 +106,46 @@ html.wk .wk-title { font: 700 28px/1.25 var(--wk-serif); letter-spacing: .02em; 
 html.wk .wk-kicker { font: 500 10.5px/1 var(--wk-serif); letter-spacing: .28em; text-transform: uppercase; color: var(--wk-ink-3); }
 html.wk .wk-section { font: 500 13px/1.3 var(--wk-sans); color: var(--wk-ink-2); margin: 28px 20px 10px; }
 html.wk .wk-hair { height: 1px; background: var(--wk-line); border: 0; }
-html.wk .wk-btn { height: 50px; padding: 0 22px; border: 0; border-radius: 16px; background: var(--wk-btn); color: var(--wk-btn-ink); font: 600 15px/1 var(--wk-sans); box-shadow: none; }
-html.wk .wk-btn-ghost { height: 46px; padding: 0 18px; border: 0; border-radius: 14px; background: var(--wk-surface); color: var(--wk-ink); box-shadow: inset 0 0 0 1px var(--wk-line-2); }
+html.wk .wk-btn { height: 50px; padding: 0 22px; border: 0; border-radius: var(--wk-btn-r); background: var(--wk-btn); color: var(--wk-btn-ink); font: 600 15px/1 var(--wk-sans); box-shadow: var(--wk-btn-shadow); }
+html.wk .wk-btn-ghost { height: 46px; padding: 0 18px; border: 0; border-radius: var(--wk-btn-r); background: var(--wk-surface); color: var(--wk-ink); box-shadow: inset 0 0 0 1px var(--wk-line-2); }
 html.wk .wk-round { width: 38px; height: 38px; border-radius: 19px; display: grid; place-items: center; color: var(--wk-ink-2); background: var(--wk-surface); box-shadow: var(--wk-edge), 0 4px 14px -8px rgba(60, 84, 110, .35); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
+
+/* ── 材質與會動的元件（規格 v2.1；動效在 os/skin/motion.js 與 bridge.js 的按壓）──
+   凹槽 .wk-well：軌道、輸入框、分段控制的槽。鼓起 .wk-puff：圓鈕、選中的膠囊。一個元件只用一層，不要卡片、按鈕、圖示層層都有陰影。 */
+html.wk .wk-well { background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk .wk-well-deep { background: var(--wk-well); box-shadow: var(--wk-inset-deep); }
+html.wk .wk-puff { background: var(--wk-cap); box-shadow: var(--wk-puff); }
+/* 流體膠囊：容器加 data-wk-capsule，選中的那一個照平常加 .on／aria-selected="true"；motion.js 會放一顆膠囊在它後面，
+   換選項時像水滴一樣流過去（前緣先到、後緣跟上、途中拉長變扁）。選中項自己的底色由膠囊取代。 */
+html.wk .wk-cap { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: -1; pointer-events: none; border-radius: 999px;
+  background: var(--wk-cap); box-shadow: var(--wk-puff); transition: opacity .18s ease; }
+html.wk .wk-capbox .wk-cap-cur { background-color: transparent !important; background-image: none !important; box-shadow: none !important; }
+html.wk .wk-cap-soft > .wk-cap { background: var(--wk-acc-soft); box-shadow: var(--wk-inset); }   /* 分頁列：選中的是一個淡淡凹下去的主色膠囊 */
+/* 分段控制 */
+html.wk .wk-seg { display: flex; padding: 4px; border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk .wk-seg > :not(.wk-cap) { flex: 1; min-width: 0; min-height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--wk-ink-2); font: 600 13.5px/1 var(--wk-sans); }
+html.wk .wk-seg > :is(.on, [aria-selected="true"], [aria-checked="true"]) { color: var(--wk-ink); background: var(--wk-cap); box-shadow: var(--wk-puff); }
+/* 開關：軌道是深的凹槽，圓鈕是鼓起的；按住時圓鈕會拉長成膠囊，放開彈到另一邊 */
+html.wk .wk-switch { position: relative; flex: none; width: 52px; height: 32px; padding: 0; border: 0; border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset-deep); transition: background-color .25s var(--wk-ease); }
+html.wk .wk-switch::before { content: ""; position: absolute; inset: -7px -4px; }   /* 觸控範圍 ≥ 44 */
+html.wk .wk-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 999px; background: var(--wk-cap); box-shadow: var(--wk-puff);
+  transition: left .44s var(--wk-spring), width .2s var(--wk-ease); }
+html.wk .wk-switch:is(.on, [aria-checked="true"]) { background: var(--wk-acc-fill); }
+html.wk .wk-switch:is(.on, [aria-checked="true"])::after { left: 23px; }
+html.wk .wk-switch:active::after { width: 33px; }
+html.wk .wk-switch:is(.on, [aria-checked="true"]):active::after { left: 16px; }
+/* 輸入框、搜尋列（16px 以上 iPhone 才不會自動放大） */
+html.wk .wk-input { height: 46px; padding: 0 16px; border: 0; border-radius: var(--wk-r-sm); background: var(--wk-well); box-shadow: var(--wk-inset); color: var(--wk-ink); font: 400 16px/1.2 var(--wk-sans); }
+html.wk .wk-input::placeholder { color: var(--wk-ink-3); }
+html.wk .wk-input:focus-visible { outline: 2px solid var(--wk-acc); outline-offset: 1px; }
+/* 進度條 */
+html.wk .wk-progress { display: block; height: 10px; border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset); overflow: hidden; }
+html.wk .wk-progress > i { display: block; height: 100%; border-radius: inherit; background: var(--wk-acc-fill); box-shadow: inset 0 -2px 3px rgba(0, 0, 0, .14), inset 0 1.5px 0 rgba(255, 255, 255, .5); transition: width .5s var(--wk-ease); }
+@supports (transition-timing-function: linear(0, 1)) {
+  html.wk { --wk-spring: linear(0, .009, .035 2.1%, .141 4.4%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1.004 83.8%, 1); }
+}
+@media (prefers-reduced-motion: reduce) { html.wk { --wk-spring: ease; } }
+html.wk.wk-lite { --wk-spring: ease; }
 
 /* 省電／低特效（設定裡的「簡化特效」＝yw_fx lite）或系統要求降低透明度：玻璃改成不模糊的實色，iPhone 比較不燙 */
 html.wk.wk-lite { --wk-glass: var(--wk-surface-solid); --wk-surface: var(--wk-surface-solid); --wk-glass-blur: none; --wk-blur: none; }

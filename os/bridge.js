@@ -35,7 +35,7 @@
   //   沒設／mist（舊的 pearl 也當成這個）＝霧，淺色預設；night＝夜：<html> 加 wk-night，kit.css 換成深色的同一組變數；auto＝跟著裝置的淺色／深色；
   //   violet…ocean＝在霧的淺色上只換底色、主色、淡填色和細線這幾個變數（<html data-wos-tone>）。
   // 不用 filter：整頁或整個視窗套濾鏡在 iPhone 上每一格捲動都要重畫，會卡。照片、封面、3D 本來就不受影響。
-  var TONE_CSS = 'html.wk[data-wos-tone=\"violet\"] { --wk-bg0: #ECE8F5; --wk-bg1: #F6F4FA; --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(176, 160, 222, .4), transparent 72%), linear-gradient(180deg, #F6F4FA 0%, #ECE8F5 100%); --wk-acc: #7468A8; --wk-acc-2: #7468A8; --wk-acc-soft: rgba(116, 104, 168, .12); --wk-surface-2: rgba(116, 104, 168, .08); --wk-line: rgba(116, 104, 168, .12); --wk-line-2: rgba(116, 104, 168, .2); } html.wk[data-wos-tone=\"sakura\"] { --wk-bg0: #F3E7EC; --wk-bg1: #FAF4F6; --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(228, 176, 196, .4), transparent 72%), linear-gradient(180deg, #FAF4F6 0%, #F3E7EC 100%); --wk-acc: #A8687D; --wk-acc-2: #A8687D; --wk-acc-soft: rgba(168, 104, 125, .12); --wk-surface-2: rgba(168, 104, 125, .08); --wk-line: rgba(168, 104, 125, .12); --wk-line-2: rgba(168, 104, 125, .2); } html.wk[data-wos-tone=\"amber\"] { --wk-bg0: #F2EADF; --wk-bg1: #FAF6F0; --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(224, 196, 156, .4), transparent 72%), linear-gradient(180deg, #FAF6F0 0%, #F2EADF 100%); --wk-acc: #9A7448; --wk-acc-2: #9A7448; --wk-acc-soft: rgba(154, 116, 72, .12); --wk-surface-2: rgba(154, 116, 72, .08); --wk-line: rgba(154, 116, 72, .12); --wk-line-2: rgba(154, 116, 72, .2); } html.wk[data-wos-tone=\"mint\"] { --wk-bg0: #E5F0EB; --wk-bg1: #F3F8F6; --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(160, 210, 192, .4), transparent 72%), linear-gradient(180deg, #F3F8F6 0%, #E5F0EB 100%); --wk-acc: #4B8573; --wk-acc-2: #4B8573; --wk-acc-soft: rgba(75, 133, 115, .12); --wk-surface-2: rgba(75, 133, 115, .08); --wk-line: rgba(75, 133, 115, .12); --wk-line-2: rgba(75, 133, 115, .2); } html.wk[data-wos-tone=\"ocean\"] { --wk-bg0: #E2EEF2; --wk-bg1: #F1F7F9; --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(150, 200, 220, .4), transparent 72%), linear-gradient(180deg, #F1F7F9 0%, #E2EEF2 100%); --wk-acc: #3D7A90; --wk-acc-2: #3D7A90; --wk-acc-soft: rgba(61, 122, 144, .12); --wk-surface-2: rgba(61, 122, 144, .08); --wk-line: rgba(61, 122, 144, .12); --wk-line-2: rgba(61, 122, 144, .2); }';
+  var TONE_CSS = 'html.wk[data-wos-tone="violet"] { --wk-bg0: #ECE8F5; --wk-bg1: #F6F4FA; --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(176, 160, 222, .4), transparent 72%), linear-gradient(180deg, #F6F4FA 0%, #ECE8F5 100%); --wk-acc: #7468A8; --wk-acc-2: #7468A8; --wk-acc-fill: #7468A8; --wk-acc-soft: rgba(116, 104, 168, .12); --wk-surface-2: rgba(116, 104, 168, .08); --wk-well: rgba(116, 104, 168, .1); --wk-line: rgba(116, 104, 168, .12); --wk-line-2: rgba(116, 104, 168, .2); } html.wk[data-wos-tone="sakura"] { --wk-bg0: #FFE4EC; --wk-bg1: #FFF6F9; --wk-bg2: #FFFFFF; --wk-bg: url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'240\' height=\'240\' viewBox=\'0 0 240 240\'%3E%3Cpath d=\'M35.5 35.2L36.6 39.7L41.0 41.3L37.0 43.8L36.8 48.4L33.3 45.4L28.8 46.7L30.5 42.4L27.9 38.5L32.6 38.8Z\' fill=\'%23FFB7CF\' stroke=\'%23FFB7CF\' stroke-width=\'2.4\' stroke-linejoin=\'round\' opacity=\'0.5\'/%3E%3Cpath d=\'M148.6 21.7L150.7 23.9L153.6 23.4L152.3 26.0L153.6 28.6L150.7 28.1L148.6 30.3L148.2 27.3L145.5 26.0L148.2 24.7Z\' fill=\'%23FFC6D9\' stroke=\'%23FFC6D9\' stroke-width=\'1.5\' stroke-linejoin=\'round\' opacity=\'0.55\'/%3E%3Cpath d=\'M209.3 88.7L209.5 94.0L214.0 96.8L209.0 98.7L207.7 103.8L204.4 99.7L199.1 100.0L202.0 95.6L200.1 90.6L205.2 92.1Z\' fill=\'%23FFB7CF\' stroke=\'%23FFB7CF\' stroke-width=\'2.7\' stroke-linejoin=\'round\' opacity=\'0.38\'/%3E%3Cpath d=\'M92.7 127.0L93.7 130.2L96.9 131.1L94.2 133.1L94.3 136.4L91.7 134.5L88.5 135.6L89.5 132.4L87.5 129.8L90.8 129.8Z\' fill=\'%23FFC6D9\' stroke=\'%23FFC6D9\' stroke-width=\'1.7\' stroke-linejoin=\'round\' opacity=\'0.5\'/%3E%3Cpath d=\'M27.3 186.1L28.9 188.2L31.5 188.1L30.0 190.3L30.9 192.8L28.3 192.0L26.2 193.6L26.2 190.9L24.0 189.4L26.6 188.6Z\' fill=\'%23FFB7CF\' stroke=\'%23FFB7CF\' stroke-width=\'1.4\' stroke-linejoin=\'round\' opacity=\'0.45\'/%3E%3Cpath d=\'M169.8 191.8L170.6 196.0L174.5 197.8L170.7 199.8L170.2 204.1L167.1 201.1L162.9 202.0L164.8 198.1L162.6 194.4L166.9 194.9Z\' fill=\'%23FFC6D9\' stroke=\'%23FFC6D9\' stroke-width=\'2.2\' stroke-linejoin=\'round\' opacity=\'0.42\'/%3E%3Ccircle cx=\'112\' cy=\'62\' r=\'2\' fill=\'%23FFB7CF\' opacity=\'0.45\'/%3E%3Ccircle cx=\'224\' cy=\'170\' r=\'1.8\' fill=\'%23FFB7CF\' opacity=\'0.4\'/%3E%3Ccircle cx=\'70\' cy=\'226\' r=\'2\' fill=\'%23FFC6D9\' opacity=\'0.45\'/%3E%3Ccircle cx=\'186\' cy=\'142\' r=\'1.5\' fill=\'%23FFB7CF\' opacity=\'0.4\'/%3E%3C/svg%3E"), radial-gradient(90% 46% at 82% 0%, rgba(255, 176, 203, .5), transparent 72%), linear-gradient(180deg, #FFF6F9 0%, #FFE4EC 100%); --wk-surface: rgba(255, 255, 255, .9); --wk-surface-2: rgba(232, 95, 146, .1); --wk-surface-solid: #FFFFFF; --wk-surface-solid-2: #FFEEF3; --wk-line: rgba(194, 51, 107, .14); --wk-line-2: rgba(194, 51, 107, .24); --wk-edge: inset 0 0 0 1px rgba(255, 255, 255, .92); --wk-shadow: 0 10px 26px -18px rgba(214, 90, 140, .5); --wk-float-shadow: 0 14px 34px -16px rgba(214, 90, 140, .5); --wk-glass: rgba(255, 246, 249, .8); --wk-ink: #5B3644; --wk-ink-2: #8A5C6B; --wk-ink-3: #C596A6; --wk-acc: #C2336B; --wk-acc-2: #C2336B; --wk-acc-fill: #E85F92; --wk-acc-soft: rgba(232, 95, 146, .15); --wk-acc-grad: linear-gradient(#CE3B75, #CE3B75); --wk-acc-ink: #FFFFFF; --wk-btn: #CE3B75; --wk-btn-ink: #FFFFFF; --wk-bad: #B4472B; --wk-bad-soft: rgba(180, 71, 43, .1); --wk-scrim: rgba(110, 48, 74, .3); --wk-r: 26px; --wk-r-sm: 18px; --wk-btn-r: 999px; --wk-well: rgba(232, 95, 146, .13); --wk-cap: #FFFFFF; --wk-inset: inset 0 2px 5px rgba(190, 60, 110, .2), inset 0 -1.5px 0 rgba(255, 255, 255, .95); --wk-inset-deep: inset 0 4px 9px rgba(190, 60, 110, .3), inset 0 -2px 0 #FFFFFF; --wk-puff: inset 0 -3px 5px rgba(214, 90, 140, .2), inset 0 2px 0 #FFFFFF, 0 4px 10px -4px rgba(214, 90, 140, .45); --wk-btn-shadow: inset 0 -5px 9px rgba(132, 16, 66, .36), inset 0 2px 1px rgba(255, 255, 255, .42), 0 8px 16px -8px rgba(214, 90, 140, .7); } html.wk[data-wos-tone="amber"] { --wk-bg0: #F2EADF; --wk-bg1: #FAF6F0; --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(224, 196, 156, .4), transparent 72%), linear-gradient(180deg, #FAF6F0 0%, #F2EADF 100%); --wk-acc: #9A7448; --wk-acc-2: #9A7448; --wk-acc-fill: #9A7448; --wk-acc-soft: rgba(154, 116, 72, .12); --wk-surface-2: rgba(154, 116, 72, .08); --wk-well: rgba(154, 116, 72, .1); --wk-line: rgba(154, 116, 72, .12); --wk-line-2: rgba(154, 116, 72, .2); } html.wk[data-wos-tone="mint"] { --wk-bg0: #DDF3EA; --wk-bg1: #F4FBF8; --wk-bg2: #FFFFFF; --wk-bg: url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'240\' height=\'240\' viewBox=\'0 0 240 240\'%3E%3Cpath d=\'M40 38Q40 46 48 46Q40 46 40 54Q40 46 32 46Q40 46 40 38Z\' fill=\'%23A9E3CC\' opacity=\'0.5\'/%3E%3Cpath d=\'M160 25Q160 30 165 30Q160 30 160 35Q160 30 155 30Q160 30 160 25Z\' fill=\'%23B9EAD7\' opacity=\'0.55\'/%3E%3Cpath d=\'M206 95Q206 104 215 104Q206 104 206 113Q206 104 197 104Q206 104 206 95Z\' fill=\'%23A9E3CC\' opacity=\'0.36\'/%3E%3Cpath d=\'M94 132.5Q94 138 99.5 138Q94 138 94 143.5Q94 138 88.5 138Q94 138 94 132.5Z\' fill=\'%23B9EAD7\' opacity=\'0.5\'/%3E%3Cpath d=\'M30 191.5Q30 196 34.5 196Q30 196 30 200.5Q30 196 25.5 196Q30 196 30 191.5Z\' fill=\'%23A9E3CC\' opacity=\'0.45\'/%3E%3Cpath d=\'M170 193Q170 200 177 200Q170 200 170 207Q170 200 163 200Q170 200 170 193Z\' fill=\'%23B9EAD7\' opacity=\'0.42\'/%3E%3Ccircle cx=\'114\' cy=\'66\' r=\'2.2\' fill=\'%23A9E3CC\' opacity=\'0.5\'/%3E%3Ccircle cx=\'222\' cy=\'172\' r=\'1.8\' fill=\'%23A9E3CC\' opacity=\'0.42\'/%3E%3Ccircle cx=\'72\' cy=\'228\' r=\'2.2\' fill=\'%23B9EAD7\' opacity=\'0.5\'/%3E%3Ccircle cx=\'134\' cy=\'104\' r=\'1.6\' fill=\'%23A9E3CC\' opacity=\'0.42\'/%3E%3C/svg%3E"), radial-gradient(90% 46% at 82% 0%, rgba(150, 222, 196, .5), transparent 72%), linear-gradient(180deg, #F4FBF8 0%, #DDF3EA 100%); --wk-surface: rgba(255, 255, 255, .9); --wk-surface-2: rgba(46, 166, 133, .1); --wk-surface-solid: #FFFFFF; --wk-surface-solid-2: #ECF8F3; --wk-line: rgba(26, 122, 99, .14); --wk-line-2: rgba(26, 122, 99, .24); --wk-edge: inset 0 0 0 1px rgba(255, 255, 255, .92); --wk-shadow: 0 10px 26px -18px rgba(40, 140, 112, .5); --wk-float-shadow: 0 14px 34px -16px rgba(40, 140, 112, .5); --wk-glass: rgba(244, 251, 248, .8); --wk-ink: #28443C; --wk-ink-2: #52736A; --wk-ink-3: #97B5AB; --wk-acc: #1A7A63; --wk-acc-2: #1A7A63; --wk-acc-fill: #2EA685; --wk-acc-soft: rgba(46, 166, 133, .15); --wk-acc-grad: linear-gradient(#1B7F67, #1B7F67); --wk-acc-ink: #FFFFFF; --wk-btn: #1B7F67; --wk-btn-ink: #FFFFFF; --wk-bad: #C25B55; --wk-bad-soft: rgba(194, 91, 85, .1); --wk-scrim: rgba(30, 70, 58, .3); --wk-r: 26px; --wk-r-sm: 18px; --wk-btn-r: 999px; --wk-well: rgba(46, 166, 133, .13); --wk-cap: #FFFFFF; --wk-inset: inset 0 2px 5px rgba(24, 112, 90, .2), inset 0 -1.5px 0 rgba(255, 255, 255, .95); --wk-inset-deep: inset 0 4px 9px rgba(24, 112, 90, .3), inset 0 -2px 0 #FFFFFF; --wk-puff: inset 0 -3px 5px rgba(40, 140, 112, .2), inset 0 2px 0 #FFFFFF, 0 4px 10px -4px rgba(40, 140, 112, .45); --wk-btn-shadow: inset 0 -5px 9px rgba(8, 70, 54, .36), inset 0 2px 1px rgba(255, 255, 255, .42), 0 8px 16px -8px rgba(40, 140, 112, .7); } html.wk[data-wos-tone="ocean"] { --wk-bg0: #E2EEF2; --wk-bg1: #F1F7F9; --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(150, 200, 220, .4), transparent 72%), linear-gradient(180deg, #F1F7F9 0%, #E2EEF2 100%); --wk-acc: #3D7A90; --wk-acc-2: #3D7A90; --wk-acc-fill: #3D7A90; --wk-acc-soft: rgba(61, 122, 144, .12); --wk-surface-2: rgba(61, 122, 144, .08); --wk-well: rgba(61, 122, 144, .1); --wk-line: rgba(61, 122, 144, .12); --wk-line-2: rgba(61, 122, 144, .2); }';
   (function () {
     var mq = null;
     try { mq = window.matchMedia('(prefers-color-scheme: dark)'); } catch (e) { mq = null; }
@@ -311,6 +311,8 @@
       if (n === 'kit') l.id = 'wk-kit'; else l.setAttribute('data-wk-skin', n);
       document.head.appendChild(l);
     });
+    // 流體膠囊（分頁列、分段控制選中的底會流過去）：os/skin/motion.js
+    try { var mo = document.createElement('script'); mo.src = base + 'motion.js'; mo.async = true; mo.id = 'wk-motion'; document.head.appendChild(mo); } catch (e) { /* 略過 */ }
   })();
 
   // ---------- 呼叫真後端 ----------
@@ -523,20 +525,49 @@
     if (r.width > rr.width * 0.94 && r.height > 150) return null;   // 整片容器不縮
     return el;
   }
-  function depth(r) { var a = r.width * r.height; return a < 3200 ? 0.88 : a < 12000 ? 0.93 : a < 40000 ? 0.96 : 0.978; }
+  // 物理彈縮：小圓鈕整顆縮；膠囊形的按鈕「壓扁多、縮窄少」（像被按下去的果凍）；一整列只動一點點。
+  // 放開是阻尼彈簧：先彈過頭、再縮回一點、才停。簡化特效（wk-lite）或系統要求減少動態時只做很輕的縮放、不彈。
+  function calmFx() { try { return document.documentElement.classList.contains('wk-lite') || window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
+  function squash(r) {
+    var w = r.width, h = r.height, a = w * h, k;
+    if (calmFx()) return [0.975, 0.975];
+    if (Math.abs(w - h) < 12 || a < 3200) { k = a < 3200 ? 0.88 : a < 12000 ? 0.93 : a < 40000 ? 0.96 : 0.978; return [k, k]; }
+    if (w > h && h <= 80 && w <= 320) return [1 - Math.min(7, w * 0.03) / w, 1 - Math.min(6, h * 0.11) / h];
+    if (w > h && h <= 150) return [1 - Math.min(6, w * 0.014) / w, 1 - Math.min(4, h * 0.04) / h];
+    k = a < 12000 ? 0.93 : a < 40000 ? 0.96 : 0.978; return [k, k];
+  }
+  function sc2(k) { return k[0].toFixed(4) + ' ' + k[1].toFixed(4); }
+  function springBack(k) {
+    if (calmFx()) return [{ scale: sc2(k) }, { scale: '1 1' }];
+    var o = [1 + (1 - k[0]) * 0.5, 1 + (1 - k[1]) * 0.78], u = [1 - (1 - k[0]) * 0.16, 1 - (1 - k[1]) * 0.24];
+    return [{ scale: sc2(k), easing: 'cubic-bezier(.3,.6,.4,1)' }, { scale: sc2(o), offset: 0.34, easing: 'cubic-bezier(.45,0,.55,1)' },
+      { scale: sc2(u), offset: 0.62, easing: 'cubic-bezier(.45,0,.55,1)' }, { scale: '1 1' }];
+  }
   var pressed = null, pt = null, pressT = 0;
   function pressIn(el) {
-    var k = depth(el.getBoundingClientRect());
+    var k = squash(el.getBoundingClientRect());
     if (el.__wosA) try { el.__wosA.cancel(); } catch (e) {}
     el.__wosK = k;
-    el.__wosA = el.animate([{ scale: '1' }, { scale: String(k) }], { duration: 150, easing: 'cubic-bezier(.25,.8,.3,1)', fill: 'forwards' });
+    el.__wosA = el.animate([{ scale: '1 1' }, { scale: sc2(k) }], { duration: 130, easing: 'cubic-bezier(.25,.8,.3,1)', fill: 'forwards' });
   }
   function pressOut(el) {
-    var k = el.__wosK || 0.95;
+    var k = el.__wosK || [0.95, 0.95];
     if (el.__wosA) try { el.__wosA.cancel(); } catch (e) {}
-    el.__wosA = el.animate([{ scale: String(k) }, { scale: String(1 + (1 - k) * 0.32), offset: 0.45 }, { scale: '1' }], { duration: 480, easing: 'cubic-bezier(.2,.9,.3,1)' });
+    el.__wosA = el.animate(springBack(k), { duration: calmFx() ? 140 : 500 });
   }
-  function release() { clearTimeout(pressT); if (pressed) { if (pressed.__wosK) pressOut(pressed); pressed = null; } pt = null; }
+  // 點得很快（觸控還在等「是不是要捲動」就放開了）：補一個完整的壓下再彈回，不然快點一下完全沒回饋
+  function tapBounce(el) {
+    if (calmFx() || !el.isConnected) return;
+    var k = squash(el.getBoundingClientRect()), f = springBack(k);
+    if (el.__wosA) try { el.__wosA.cancel(); } catch (e) {}
+    el.__wosA = el.animate([{ scale: '1 1', easing: 'cubic-bezier(.3,.7,.4,1)' }, { scale: sc2(k), offset: 0.2, easing: f[0].easing },
+      { scale: f[1].scale, offset: 0.48, easing: f[1].easing }, { scale: f[2].scale, offset: 0.72, easing: f[2].easing }, { scale: '1 1' }], { duration: 560 });
+  }
+  function release(e) {
+    clearTimeout(pressT);
+    if (pressed) { if (pressed.__wosK) pressOut(pressed); else if (e && e.type === 'pointerup') tapBounce(pressed); pressed = null; }
+    pt = null;
+  }
   if (CAN_PRESS) {
     document.addEventListener('pointerdown', function (e) {
       if (e.button > 0) return;
