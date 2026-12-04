@@ -15,8 +15,10 @@ html.wk:not(.wos-skin) .mn-prev { color: var(--c-ink-2) !important; }
 html.wk:not(.wos-skin) .mn-prev[style*="rgb(127, 227, 189)"] { color: var(--c-ok) !important; }   /* 「輸入中…」 */
 /* 未讀數：平的一顆，不要紫藍漸層與發光；數字等寬（元素上有 .wk-num） */
 html.wk:not(.wos-skin) .mn-badge { background: var(--c-badge) !important; color: var(--c-badge-ink) !important; box-shadow: none !important; font-weight: 700 !important; }
-/* 預設排版：主色底＋表面色的字（霧 4.3、夜 6.7、粉 5.3、薄荷 5.2 : 1）。chat-styles.css 給的 --c-badge-ink 是 --wk-acc-ink，在主色底上只有 1.9–2.9 : 1 */
-html.wk:not(.wos-skin):is(:not([data-chat-style]), [data-chat-style="warmth"]) .mn-badge { background: var(--wk-acc) !important; color: var(--wk-surface-solid) !important; }
+/* 預設排版的未讀數：chat-styles.css 把 --c-badge-ink 對到 --wk-acc-ink（深色字），放在 --wk-acc 的底上只有 1.9–2.9 : 1。
+   在這一頁把那個變數換成表面色（霧 4.3、夜 6.7、粉 5.3、薄荷 5.2 : 1）：這裡的 .mn-badge、wx.js 畫的列表（.cs-badge）、分頁列（.cs-nav .bd）和排版預覽一起改到。
+   根本的修法是改 chat-styles.css 的那一行（Moments 也載入它），那個檔不歸這一頁管。 */
+html.wk:not(.wos-skin):is(:not([data-chat-style]), [data-chat-style="warmth"]), html.wk:not(.wos-skin) [data-cs-pv="warmth"] { --c-badge-ink: var(--wk-surface-solid); }
 html.wk:not(.wos-skin) .mn-nbadge { box-shadow: 0 0 0 2px var(--c-nav-solid) !important; }   /* 分頁列上的那一顆：一圈底色，和膠囊分開 */
 /* 「一起聽中」：原本是藍粉漸層＋淡粉字（淺色底上看不見）→ 中性的小標籤 */
 html.wk:not(.wos-skin) .mn-lis { background: var(--c-fill-2) !important; color: var(--c-ink-2) !important; font-size: 11px !important; font-weight: 600 !important; }
@@ -43,6 +45,9 @@ html.wk .wos-chatnav > .wk-cap { border-radius: 24px; background: var(--c-acc-so
 /* ── 聊天室頂欄 ── */
 /* 好感度膠囊只有 30px 高：上下各補 7px 的觸控範圍（左右不補，旁邊緊貼著別的按鈕） */
 html.wk .cr-room .cr-aff::after { content: ""; position: absolute; inset: -7px 0; }
+/* 膠囊裡的數字原本和愛心同一個粉色（12.5px，霧色調只有 3.3 : 1）→ 數字用頂欄的墨色，愛心留粉色 */
+html.wk:not(.wos-skin) .cr-room:not(.cs-dark) .cr-top .cr-aff { color: var(--cr-ink) !important; }
+html.wk:not(.wos-skin) .cr-room:not(.cs-dark) .cr-top .cr-aff > svg { color: var(--c-love); }
 
 /* ── 聊天室和蓋在它上面的層 ──
    頂欄與輸入列在模板裡是 z-index: 3，但聊天室停好的時候 transform 是 none、不是自己一層，
