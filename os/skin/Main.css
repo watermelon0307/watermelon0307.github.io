@@ -54,10 +54,23 @@ html.wk .cr-room { isolation: isolate; }
 /* 小字：模板寫死 10–10.5px（inline，蓋掉了 chat-styles.css 給 .kick 的 12.5px／.04em）→ 小標照 chat-styles.css 的意思，其餘 11px */
 html.wk .mn-sm { font-size: 11px !important; }
 html.wk .mn-sm.mn-trk { letter-spacing: .08em !important; }
-html.wk .kick.mn-sm { font-size: 12.5px !important; letter-spacing: .04em !important; }
+html.wk .kick.mn-sm { font-size: 12.5px !important; letter-spacing: .04em !important; text-autospace: normal; }   /* 「TA的今日心情」：中英之間自動留一點空（支援的瀏覽器才有） */
 /* 心情日曆的日期：模板寫死「過去＝亮色、未來＝暗藍」（原本給深色頁用），淺色排版上過去的日子看不見、未來的反而比較深
    → 過去用墨色、未來用淡墨色；今天與選中的底、外框用排版的變數 */
 html.wk:not(.wos-skin) .mn-day[style*="rgb(234, 241, 255)"] { color: var(--c-ink) !important; }
 html.wk:not(.wos-skin) .mn-day[style*="rgb(78, 95, 134)"] { color: var(--c-ink-3) !important; }
 html.wk:not(.wos-skin) .mn-day[style*="255, 255, 255, 0.08"] { background: var(--c-fill-2) !important; }
 html.wk:not(.wos-skin) .mn-day[aria-pressed="true"] { background: var(--c-acc-soft) !important; box-shadow: inset 0 0 0 1.5px var(--c-acc) !important; }
+/* 小標籤（好感度、認識天數、今天聊天、一起聽）：淡墨色在 11px 只有 3.9 : 1 → 次要的字 */
+html.wk:not(.wos-skin) .mn-lab { color: var(--c-ink-2) !important; }
+/* 右上角頭像的外圈：寫死的深藍黑（深色頁留下的，淺色頁上變成一圈很重的黑邊）→ 頁面底色的一圈＋淡主色的一圈 */
+html.wk:not(.wos-skin) .mn-av { box-shadow: 0 0 0 2px var(--c-solid), 0 0 0 4px var(--c-acc-soft) !important; }
+/* 好感紀錄還沒有任何一筆的時候（新認識的角色）會剩一條 12px 高的空膠囊 → 不顯示。不支援 :has 的瀏覽器照舊 */
+html.wk .mn-log:not(:has(> div)) { display: none; }
+/* 兩個連到心情日曆的連結：12–13px 的主色字 → 選中的字色（預設排版）；按鈕底寫死的藍 → 淡主色 */
+html.wk:not(.wos-skin):is(:not([data-chat-style]), [data-chat-style="warmth"]) :is(.mn-go, .mn-cal) { color: var(--wk-sel-ink) !important; }
+html.wk:not(.wos-skin) .mn-cal { background: var(--c-acc-soft) !important; }
+/* 觸控範圍：返回鈕 42 → 44；「打開完整的心情日曆」40 → 44（上下都沒有別的按鈕） */
+html.wk :is(.mn-bk, .mn-cal) { position: relative; }
+html.wk .mn-bk::after { content: ""; position: absolute; inset: -1px; }
+html.wk .mn-cal::after { content: ""; position: absolute; inset: -2px 0; }
