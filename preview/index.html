@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant-TW">
   <head>
+<script src="./yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
 <script data-yw-compat="ios">/* 舊 iPhone／iPad 相容（iOS 16.3 以前的 Safari 不認得正規表示式的「後顧」(?<=…)／(?<!…)）。
    只在不支援的瀏覽器上生效：建立 RegExp 失敗時，拿掉後顧那一段再試一次（比對會稍微寬鬆，但不會整頁黑掉）。
    這段只能用舊語法寫；由 tools/compat/ios-compat.mjs 放進 index.html 的 <head> 最前面。 */
@@ -33091,11 +33092,22 @@ function ywMinorSays(x) {
   return false;
 }
 var ywMinC = { t: 0, v: false, db: null };
+// 自稱未成年是帳號層級：存一份在所有身分共用的 warmth.acct.minor（yw-idn.js 不分身分），換小號不會變寬鬆
+function ywAcctMinor(v) {
+  try {
+    if (v === void 0) return JSON.parse(localStorage.getItem("warmth.acct.minor") || "null");
+    if (v) localStorage.setItem("warmth.acct.minor", JSON.stringify(v));
+    else localStorage.removeItem("warmth.acct.minor");
+  } catch {
+    return null;
+  }
+}
 function ywMinorOn(e) {
   try {
     const n = Date.now();
     if (ywMinC.db === e.db && n - ywMinC.t < 1500) return ywMinC.v;
-    const v = e.db.getSetting("yw:minor", null);
+    const d = e.db.getSetting("yw:minor", null), v = d || ywAcctMinor();
+    if (d && d.at && !ywAcctMinor()) ywAcctMinor({ at: d.at });
     ywMinC = { t: n, v: !!(v && v.at), db: e.db };
     return ywMinC.v;
   } catch {
@@ -33107,6 +33119,7 @@ function ywMinorCheck(e, x) {
   try {
     if (ywMinorOn(e)) return false;
     e.db.setSetting("yw:minor", { at: e.now().getTime(), said: String(x).slice(0, 60) });
+    ywAcctMinor({ at: e.now().getTime() });
     ywMinC.t = 0;
     return true;
   } catch {
@@ -33123,9 +33136,10 @@ function ywCallMark(e, C, x) {
   ywMinorCheck(e, x) && (C.ywMinor = 1);
 }
 function ywSafety(e) {
+  ywMinorOn(e);
   const m = (() => {
     try {
-      return e.db.getSetting("yw:minor", null);
+      return e.db.getSetting("yw:minor", null) || ywAcctMinor();
     } catch {
       return null;
     }
@@ -36354,6 +36368,7 @@ function zUA(e) {
     const E = await c.req.json().catch(() => null);
     if (E && E.clear === true) {
       A.db.setSetting("yw:minor", null);
+      ywAcctMinor(null);
       ywMinC.t = 0;
     }
     return c.json(ywSafety(A));
