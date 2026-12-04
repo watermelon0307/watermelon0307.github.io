@@ -24645,6 +24645,7 @@ function $s(e, A, t) {
 }
 function a$(e, A, t, i) {
   if (!Of(t.kind)) return "refused";
+  if (ywMindRevives(e, A, t, i)) return "refused";
   const n = Kl(e, A).filter((g) => Of(g.kind)), s = zfA({ content: t.content }, n.map((g) => ({ id: g.id, content: g.content })), e.data.tuning.dedup), a = e.now().getTime(), r = s.action === "add" ? null : n.find((g) => g.id === s.id) ?? null;
   if (s.action === "same" && r) {
     const g = (t.state ?? "").trim().slice(0, 200);
@@ -24720,7 +24721,7 @@ function ywMindThread(e, A) {
   const t = e.db.get("SELECT summary, updated_at FROM threads WHERE conversation_id = ?", A);
   if (!t) return null;
   const i = e.db.getSetting(`mind:stale:${A}`, 0);
-  return i && Number(t.updated_at) <= i ? null : t.summary;
+  return i && Number(t.updated_at) < i ? null : t.summary;
 }
 function ywMindFix(e, A, F) {
   const P = ywMP(e, A);
@@ -24740,6 +24741,30 @@ function ywMindFix(e, A, F) {
   e.db.run("UPDATE memories SET retracted_at = ?, superseded_by = ?, fix_kind = ?, fix_quote = ?, fixed_at = ? WHERE id = ?", w, n.id, F.kind, F.src.quote, w, o.id);
   ywMindStale(e, A, o.content, F.content);
   return true;
+}
+function ywMindRevives(e, A, t, i) {
+  if (i.source !== "chat" && i.source !== "call") return false;
+  try {
+    const n = e.db.all("SELECT id, content, superseded_by FROM memories WHERE character_id = ? AND fix_kind IN ('corrected','changed','user') AND superseded_by IS NOT NULL", A);
+    if (!n.length) return false;
+    const s = zfA({ content: t.content }, n, e.data.tuning.dedup);
+    if (s.action === "add") return false;
+    let a = n.find((g) => g.id === s.id)?.superseded_by, r = null;
+    for (let g = 0; a && g < 10; g++) {
+      const I = e.db.get("SELECT id, content, superseded_by, retracted_at FROM memories WHERE id = ?", a);
+      if (!I) break;
+      if (I.retracted_at == null) {
+        r = I;
+        break;
+      }
+      a = I.superseded_by;
+    }
+    const g = r ? zfA({ content: t.content }, [r], e.data.tuning.dedup) : null;
+    return !g || g.action === "add" || (g.score ?? 0) <= s.score;
+  } catch (x) {
+    console.error("[mind] revive", x);
+    return false;
+  }
 }
 function ywMindFixNote(e, A) {
   const M = ywMindOn();

@@ -172,6 +172,17 @@ html[data-wos-tone="mint"] .wml svg rect{fill:#9ED7C1}html[data-wos-tone="mint"]
 .pf-round .phi{inset:10px;border-radius:calc(var(--wr) - 6px)}
 .pf-none .phc,.pf-round .phc,.pf-film .phc{position:absolute;left:12px;bottom:10px;padding:3px 9px;border-radius:10px;background:rgba(0,0,0,.45);color:#fff;font-size:11.5px;font-weight:700}
 .pf-film .phc{bottom:24px}
+/* 你和 TA（第一頁最上面的主卡：兩個圓頭像、認識第幾天、TA 的一句話；資料是 adapters.js 給的 wosDuo，沒有資料時是空狀態，不放假資料） */
+.wduo{flex-direction:row;align-items:center;gap:16px;padding:18px 20px 18px 22px}
+.duav{position:relative;flex:none;width:110px;height:74px}
+.dua{position:absolute;left:0;top:0;width:68px;height:68px;box-sizing:border-box;border-radius:50%;display:flex;align-items:center;justify-content:center;font:600 24px/1 var(--wk-serif);color:var(--wi);background-color:color-mix(in srgb,var(--wi) 12%,transparent);background-size:cover;background-position:center;background-repeat:no-repeat;box-shadow:0 0 0 2px rgba(var(--hw-rgb),.92),0 10px 20px -12px rgba(0,0,0,.5);text-shadow:none}
+.dua+.dua{left:42px;top:6px}
+.dua.due{border:1.5px dashed var(--ws);background-color:transparent;box-shadow:none;font:300 28px/1 var(--wk-sans);color:var(--ws)}
+.dut{flex:1;min-width:0;display:flex;flex-direction:column}
+.dun{font:600 17px/1.35 var(--wk-serif);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dud{display:flex;align-items:baseline;gap:5px;margin-top:2px;font-size:12.5px;white-space:nowrap}.dud b{font:500 34px/1.1 var(--wk-serif);color:var(--wi);font-variant-numeric:tabular-nums}
+.dul{margin-top:6px;font:400 12.5px/1.55 var(--wk-serif);letter-spacing:.02em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dut .dul:first-child{margin-top:0}
 /* countdown */
 .wct{justify-content:space-between}.ctt{font-size:13px;font-weight:700}.ctn{display:flex;align-items:baseline;gap:6px}.ctn b{font-size:46px;line-height:1;font-weight:300;color:var(--wa)}.ctn i{font-style:normal;font-size:13px}.ctd{font-size:11.5px}
 .wgt.m .ctn b{font-size:60px}
@@ -816,6 +827,7 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
   <span class="tw" aria-hidden="true" style="position: absolute; left: 52px; top: 66px; width: 3px; height: 3px; border-radius: 2px; background: #FFFFFF"></span>
   <span class="tw" aria-hidden="true" style="position: absolute; left: 334px; top: 112px; width: 2.5px; height: 2.5px; border-radius: 2px; background: #FFFFFF"></span>
   <span class="tw" aria-hidden="true" style="position: absolute; left: 300px; top: 44px; width: 2px; height: 2px; border-radius: 1px; background: #FFFFFF"></span>
+  <div class="hatmo" aria-hidden="true"><i style="--x: 32.8%; --s: 3px; --d: 21.5s; --dl: -1.0s; --dx: 30px; --o: 0.62"></i><i style="--x: 52.9%; --s: 4px; --d: 24.2s; --dl: -22.0s; --dx: -18px; --o: 0.78"></i><i style="--x: 5.6%; --s: 4.5px; --d: 21.9s; --dl: -5.3s; --dx: 16px; --o: 0.87"></i><i style="--x: 42.3%; --s: 2.5px; --d: 36.6s; --dl: -23.1s; --dx: 16px; --o: 0.53"></i><i style="--x: 92.0%; --s: 4.5px; --d: 16.7s; --dl: -3.7s; --dx: 16px; --o: 0.87"></i><i style="--x: 83.6%; --s: 3.5px; --d: 21.9s; --dl: -11.8s; --dx: 16px; --o: 0.7"></i><i style="--x: 31.3%; --s: 3px; --d: 17.4s; --dl: -9.9s; --dx: -18px; --o: 0.62"></i><i style="--x: 37.4%; --s: 2.5px; --d: 29.9s; --dl: -18.5s; --dx: 10px; --o: 0.53"></i><i style="--x: 66.6%; --s: 4.5px; --d: 26.9s; --dl: -12.5s; --dx: 10px; --o: 0.87"></i><i style="--x: 36.4%; --s: 3px; --d: 27.1s; --dl: -18.9s; --dx: -18px; --o: 0.62"></i><i style="--x: 9.8%; --s: 3.5px; --d: 23.4s; --dl: -20.5s; --dx: 24px; --o: 0.7"></i><i style="--x: 44.6%; --s: 2.5px; --d: 22.1s; --dl: -9.2s; --dx: 30px; --o: 0.53"></i><i style="--x: 34.5%; --s: 5px; --d: 21.9s; --dl: -21.1s; --dx: -26px; --o: 0.95"></i><i style="--x: 74.6%; --s: 4px; --d: 20.8s; --dl: -7.3s; --dx: 10px; --o: 0.78"></i><i style="--x: 57.1%; --s: 5px; --d: 17.0s; --dl: -1.6s; --dx: -12px; --o: 0.95"></i><i style="--x: 47.0%; --s: 2.5px; --d: 21.1s; --dl: -14.8s; --dx: 24px; --o: 0.53"></i><i style="--x: 56.9%; --s: 5px; --d: 20.0s; --dl: -7.7s; --dx: 24px; --o: 0.95"></i><i style="--x: 35.0%; --s: 5px; --d: 21.0s; --dl: -12.8s; --dx: 10px; --o: 0.95"></i></div>
 
   <a id="csgo" class="csgo" href="{{csGoHref}}" tabindex="-1" aria-hidden="true">前往</a>
   <div id="hmroot" class="hm" sc-camel-on-pointer-down="{{hpd}}" sc-camel-on-pointer-move="{{hpm}}" sc-camel-on-pointer-up="{{hpu}}" sc-camel-on-pointer-cancel="{{hpu}}" style="position: absolute; inset: 0; z-index: 0; transform: translateY({{lift}}px); transition: transform .45s cubic-bezier(.2,.9,.2,1)">
@@ -967,6 +979,10 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
                 <div class="mlh"><i class="mld"></i></div>
                 <svg class="bob" aria-hidden="true" sc-camel-view-box="0 0 320 196" width="88" height="54"><rect width="320" height="196" rx="8" fill="#A9B8D3"></rect><path d="M4 9L148 104L4 188Z" fill="#DCE4F2"></path><path d="M316 9L172 104L316 188Z" fill="#DCE4F2"></path><path d="M7 190L160 92L313 190Z" fill="#E8EDF6"></path><path d="M4 4H316L160 106Z" fill="#F3F6FC"></path><circle cx="160" cy="104" r="26" fill="url(#sealB)"></circle></svg>
                 <b class="hw mlt">{{x.ml.t}}</b><span class="wsub">{{x.ml.s}}</span>
+              </div></sc-if>
+              <sc-if value="{{x.isDuo}}" hint-placeholder-val="{{false}}"><div class="wbody wduo">
+                <sc-if value="{{x.du.has}}" hint-placeholder-val="{{false}}"><div class="duav" aria-hidden="true"><span class="dua" style="background-image: {{x.du.b1}}">{{x.du.m1}}</span><span class="dua" style="background-image: {{x.du.b2}}">{{x.du.m2}}</span></div><div class="dut"><b class="dun">{{x.du.names}}</b><span class="wsub dud">認識第<b>{{x.du.days}}</b>天</span><sc-if value="{{x.du.hasLine}}" hint-placeholder-val="{{false}}"><span class="wsub dul">{{x.du.line}}</span></sc-if></div></sc-if>
+                <sc-if value="{{x.du.empty}}" hint-placeholder-val="{{true}}"><div class="duav" aria-hidden="true"><span class="dua due">+</span></div><div class="dut"><b class="dun">還沒有 TA</b><span class="wsub dul">建立一位角色，這裡會記下你們認識的每一天。</span></div></sc-if>
               </div></sc-if>
               <sc-if value="{{x.isMusic}}" hint-placeholder-val="{{false}}"><div class="wbody wmu">
                 <div class="mud" style="animation-play-state: {{x.mu.ps}}; --mc: {{x.mu.c}}"><i></i></div>
@@ -1432,6 +1448,7 @@ class Component extends DCLogic {
   // ================= 桌面小組件 · 桌布 =================
   // type: [名稱, 可用尺寸, 說明, 圖示, 顏色, 連結]
   WT = {
+    duo: ['你和 TA', 'm', '你們認識第幾天，和 TA 的一句話', 'M8.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6 6 0 0 1 12 0M15.5 11a3.5 3.5 0 1 0 0-7M17 14.2a6 6 0 0 1 4.5 5.8', '#C9D3DE', 'Main.dc.html'],
     clock: ['時鐘', 'sm', '數字、指針、翻頁或國字錶面', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.5 2', '#9FCAFF', ''],
     date: ['日曆', 'sml', '今天、這一週或整個月', 'M5 6.5h14a1.5 1.5 0 0 1 1.5 1.5v10.5A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5V8A1.5 1.5 0 0 1 5 6.5zM3.5 11h17M8.5 4v4.5M15.5 4v4.5', '#FFB0C8', ''],
     wx: ['天氣', 'sm', '新霓市的天氣與預報', 'M7 18a4.5 4.5 0 0 1 .7-9 6 6 0 0 1 11.3 1.8A3.6 3.6 0 0 1 18 18z', '#FFE7A8', ''],
@@ -1450,7 +1467,7 @@ class Component extends DCLogic {
     quote: ['文字', 'sm', '一句大大的字', 'M6 7h12M12 7v11M8.5 18h7', '#F4F1EA', ''],
     gacha: ['扭蛋機', 'sl', '每天一顆今日數字，也能自由轉；點開放大成完整版', 'M6 10.5a6 6 0 0 1 12 0M5 10.5h14v8.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zM12 13.5a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2M9.5 7.2h.01M14 8.2h.01', '#9FCAFF', 'Gashapon.html']
   };
-  WORDER = ['clock', 'date', 'wx', 'music', 'note', 'photo', 'count', 'todo', 'sms', 'status', 'mood', 'listen', 'neon', 'gacha', 'wallet', 'mail', 'quote'];
+  WORDER = ['duo', 'clock', 'date', 'wx', 'music', 'note', 'photo', 'count', 'todo', 'sms', 'status', 'mood', 'listen', 'neon', 'gacha', 'wallet', 'mail', 'quote'];
   WSK = [['glass', '液態玻璃'], ['frost', '霧面'], ['clear', '透明'], ['paper', '奶油紙'], ['stitch', '縫線'], ['solid', '純色'], ['neon', '霓虹'], ['night', '夜幕'], ['aurora', '極光玻璃', 'widget-aurora']];
   // 有些樣式要擁有對應的物品才看得到（新手禮包的 Widget 套裝＝極光玻璃）
   wSkinOwned(sku) { if (!sku) return true; try { const l = JSON.parse(window.localStorage.getItem('warmth.owned') || '[]'); return Array.isArray(l) && l.indexOf(sku) >= 0; } catch (e) { return false; } }
@@ -1781,7 +1798,8 @@ class Component extends DCLogic {
       st: { rows: [], one: { who: '', mark: '', color: '', ink: '', act: '', dot: '' } },
       md: { who: '', mark: '', color: '', ink: '', mood: '', mc: '', e: '', m: '', note: '' },
       ls: { who: '', head: '', t: '', on: false, c: '#9D8CFF', mark: '', ink: '' },
-      qt: { text: '' }
+      qt: { text: '' },
+      isDuo: x.k === 'duo', du: { has: false, empty: true, names: '', days: '', line: '', hasLine: false, b1: 'none', b2: 'none', m1: '', m2: '' }
     };
     const p = pos || { c: 0, r: 0 };
     base.x = x.p * 390 + 20 + p.c * 182; base.y = this.wTop(x.p) + p.r * 178;
@@ -1830,6 +1848,16 @@ class Component extends DCLogic {
       const k = this.WHO[x.c.who] ? x.c.who : 'yan', W = this.WHO[k], M = this.moodOf(k, d);
       Object.assign(base.md, { who: W.who, mark: W.mark, color: W.color, ink: W.ink, mood: M[0], mc: M[1], e: M[2], m: M[3], note: '今天的心情' });
     } else if (x.k === 'quote') base.qt.text = x.c.text || ' ';
+    else if (x.k === 'duo') {
+      // 真的資料由 adapters.js 放進 this.wosDuo（登入後才有）：{ me: { name, pic }, ch: { name, pic, since }, line }；沒有就顯示空狀態
+      const D = this.wosDuo, bg = (u) => (u ? 'url("' + String(u).replace(/["\\\n\r]/g, '') + '")' : 'none'), mk = (n) => { const a = Array.from(String(n || '')); return a.length ? a[a.length - 1] : '？'; };
+      if (D && D.ch) {
+        const t0 = new Date(+D.ch.since || now), n = Math.max(1, Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(t0.getFullYear(), t0.getMonth(), t0.getDate())) / 86400000) + 1);
+        const me = D.me || {}, line = String(D.line || '');
+        Object.assign(base.du, { has: true, empty: false, names: (me.name || '你') + ' & ' + D.ch.name, days: String(n), line, hasLine: !!line, b1: bg(me.pic), b2: bg(D.ch.pic), m1: me.pic ? '' : mk(me.name || '你'), m2: D.ch.pic ? '' : mk(D.ch.name) });
+        base.aria = '你和' + D.ch.name + '，認識第 ' + n + ' 天' + (s.edit ? '，點一下編輯' : '，打開聊天');
+      } else { base.href = 'Create.html'; base.aria = '還沒有角色，點一下建立' + (s.edit ? '，點一下編輯' : ''); }
+    }
     return base;
   }
   wgsVals() {
@@ -1919,7 +1947,7 @@ class Component extends DCLogic {
     const s = this.state, w = s.wall, pre = this.wallPresets().find((x) => x.id === w.id), base = pre || this.WPS[0], img = !pre;
     return {
       base: img ? '#05070F' : base.bg, img: img ? w.bg : 'none', imgOp: img ? 1 : 0, blur: w.blur || 0, dim: ((w.dim || 0) / 100).toFixed(2), orbOp: img ? (w.orb ? 0.8 : 0) : (w.orb ? 1 : 0),
-      o1: (pre || this.WPS[0]).o1, o2: (pre || this.WPS[0]).o2, o3: (pre || this.WPS[0]).o3, starOp: w.light ? 0 : img ? 0.5 : 1, cls: 'hroot' + (w.light && (w.dim || 0) < 25 ? ' lt' : '') + (pre && pre.tex ? ' ' + pre.tex : '')
+      o1: (pre || this.WPS[0]).o1, o2: (pre || this.WPS[0]).o2, o3: (pre || this.WPS[0]).o3, starOp: w.light ? 0 : img ? 0.5 : 1, cls: 'hroot' + (w.light && (w.dim || 0) < 25 ? ' lt' : '') + (pre && pre.tex ? ' ' + pre.tex : '') + (pre && (pre.id === 'mist' || pre.id === 'wp0') ? ' wdef' : '')
     };
   }
   wpLibCats() { const s = this.state, cat = s.wplCat || 'all'; return s.wpOn ? [['all', '全部']].concat(this.WPLCAT).map((c) => ({ n: c[1], on: String(cat === c[0]), go: () => this.setState({ wplCat: c[0] }) })) : []; }
@@ -2222,9 +2250,10 @@ class Component extends DCLogic {
   FN = { s: '社交', m: '影音', l: '生活', t: '工具', p: '娛樂' };
   loadLay() {
     const W = this.wLoad(), fit = (L0) => { const mp = W.wl.reduce((m, w) => Math.max(m, w.p), 0); while (L0.pages.length <= mp) L0.pages.push([]); return this.trimW(this.norm(L0, W.wl), W.wl); };
-    const r0 = fit(JSON.parse(JSON.stringify(this.DEF))), out = { L: r0.L, F: {}, lib: [], fseq: 0, wl: r0.wl, wseq: W.wseq };
     let o = null;
     try { o = JSON.parse(window.localStorage.getItem('warmth.home.layout') || 'null'); } catch (e) { o = null; }
+    W.wl = this.wDuoOnce(W.wl, W.wseq, o && o.L && Array.isArray(o.L.pages) && Array.isArray(o.L.pages[0]) ? o.L.pages[0].length : this.DEF.pages[0].length);
+    const r0 = fit(JSON.parse(JSON.stringify(this.DEF))), out = { L: r0.L, F: {}, lib: [], fseq: 0, wl: r0.wl, wseq: W.wseq };
     if (!o || o.v !== 1 || !o.L || !Array.isArray(o.L.pages) || !Array.isArray(o.L.dock)) return out;
     const seen = {}, F = {}, okF = {};
     Object.keys(o.F || {}).forEach((k) => { const f = o.F[k]; if (!f || !Array.isArray(f.apps)) return; const apps = f.apps.filter((x) => this.A[x] && !seen[x] && (seen[x] = 1)); if (apps.length >= 2) { F[k] = { n: String(f.n || '資料夾').slice(0, 12), apps }; okF[k] = 1; } else apps.forEach((x) => { delete seen[x]; }); });
@@ -2236,6 +2265,18 @@ class Component extends DCLogic {
     if (!L.pages.length) L.pages.push([]);
     const r1 = fit(L);
     return { L: r1.L, F, lib, fseq: Math.max(0, +o.fseq || 0), wl: r1.wl, wseq: W.wseq };
+  }
+  // 主畫面升級（2026-12）：「你和 TA」主卡自動放到第一頁最上面，只放一次（移除後不會再出現）；
+  // 第一頁放不下（已經有兩列小組件），或第一頁的 App 超過一列（放了會把 App 擠到下一頁）就不放，下次再看
+  wDuoOnce(wl, seq, apps0) {
+    let done = true;
+    try { done = window.localStorage.getItem('warmth.home.duo') === '1'; } catch (e) { done = true; }
+    if (done || wl.some((w) => w.k === 'duo') || apps0 > 4) return wl;
+    const nl = [this.wMk('duo', 'm', 0, 'wduo')].concat(wl);
+    if (!this.wFits(0, this.wOn(0, nl))) return wl;
+    try { window.localStorage.setItem('warmth.home.duo', '1'); } catch (e) { return wl; }
+    this.wSave(nl, seq);
+    return nl;
   }
   saveLay(L, F, lib, fseq) {
     const s = this.state;

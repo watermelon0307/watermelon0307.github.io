@@ -138,6 +138,24 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
 @keyframes pulse{0%,100%{transform:scale(1);opacity:.5}50%{transform:scale(1.08);opacity:.75}}
 @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
 @keyframes shimmer{0%{background-position:-200px 0}100%{background-position:200px 0}}
+/* 一起聽的訊號（星夜玻璃房間的頭像列、互動頁的頭像卡）：細線＋一顆在兩人之間來回的光點。只動 transform／opacity，只有同步中才跑 */
+.rsig{position:absolute;display:block;pointer-events:none}
+.rsig::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;margin-top:-.5px;background:linear-gradient(90deg,rgba(255,255,255,0),var(--sigl,var(--ra)) 14%,var(--ra) 86%,rgba(255,255,255,0));opacity:var(--sigop,1);transition:opacity .5s}
+.rsig:not([data-k="sync"])::before{background:repeating-linear-gradient(90deg,var(--rs) 0 3px,rgba(0,0,0,0) 3px 8px);-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,0),#000 14%,#000 86%,rgba(0,0,0,0));mask-image:linear-gradient(90deg,rgba(0,0,0,0),#000 14%,#000 86%,rgba(0,0,0,0))}
+.rsig-run{position:absolute;left:0;top:0;width:100%;height:100%;animation:rsigGo 3.4s cubic-bezier(.45,0,.55,1) infinite alternate}
+.rsig-run i{position:absolute;left:50%;top:50%;width:30px;height:6px;margin:-3px 0 0 -15px;border-radius:3px;background:radial-gradient(closest-side,#FFFFFF,var(--ra) 50%,rgba(255,255,255,0));transition:opacity .4s}
+.rsig:not([data-k="sync"]) .rsig-run i{opacity:0}
+.rsig[data-calm="1"] .rsig-run{animation:none}
+@keyframes rsigGo{0%{transform:translateX(-44%);opacity:0}14%{opacity:1}86%{opacity:1}100%{transform:translateX(44%);opacity:0}}
+@media (prefers-reduced-motion: reduce){.rsig-run{animation:none}}
+html.wk-lite .rsig-run{animation:none}
+.rsg-av{position:absolute;top:0;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Noto Serif TC',serif;font-size:20px;font-weight:700;box-sizing:border-box;box-shadow:0 0 0 1.5px rgba(255,255,255,.22),0 10px 22px -10px rgba(0,0,0,.75);transition:box-shadow .6s}
+.rsg-av[data-on="1"]{box-shadow:0 0 0 1.5px rgba(255,255,255,.4),0 0 0 6px var(--avr),0 10px 22px -10px rgba(0,0,0,.75)}
+.rsg-st{position:absolute;left:50%;top:38px;display:flex;align-items:center;gap:6px;height:22px;padding:0 10px 0 8px;border-radius:11px;transform:translateX(-50%);font-size:11.5px;font-weight:600;letter-spacing:.04em;color:var(--rk);background:var(--rq);box-shadow:inset 0 0 0 1px var(--rcb);white-space:nowrap}
+.rsg-st i{width:6px;height:6px;flex:none;border-radius:3px;background:var(--stc)}
+.rsg-nm{position:absolute;top:62px;width:56px;text-align:center;font-size:11.5px;line-height:16px;color:var(--rs);white-space:nowrap;overflow:visible}
+.rsg-stat{position:absolute;left:-30px;right:-30px;top:86px;text-align:center;font-size:12px;line-height:18px;letter-spacing:.03em;color:var(--rs);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rsg-say{position:absolute;right:-8px;top:110px;max-width:236px;padding:8px 13px;border-radius:16px 6px 16px 16px;font-size:13px;line-height:19px;color:var(--rk);background:var(--rg);box-shadow:inset 0 0 0 1px var(--rgb),0 12px 26px -14px rgba(0,0,0,.7);z-index:2}
 .in{animation:pop .4s cubic-bezier(.2,.8,.2,1) both}.bub{animation:bub 3.4s ease both}.tw{animation:tw 3.4s ease-in-out infinite}
 .d1,.d2,.d3{animation:dots 1.1s infinite}.d2{animation-delay:.18s}.d3{animation-delay:.36s}
 .rmx .gc{background:var(--rc);box-shadow:inset 0 0 0 1px var(--rcb),0 12px 28px -18px rgba(0,0,0,.45)}
@@ -688,7 +706,7 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
 
     <div style="position: absolute; left: 14px; right: 14px; top: 14px; z-index: 3; display: flex; align-items: center; gap: 8px">
       <button sc-camel-on-click="{{rm.min}}" aria-label="縮小視窗" class="gls" style="width: 42px; height: 42px; flex: none; border-radius: 21px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg></button>
-      <span style="flex: 1; min-width: 0; text-align: center"><b style="display: block; font-size: 16px">一起聽</b><span style="display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 11.5px; color: var(--rs)"><span style="width: 6px; height: 6px; border-radius: 3px; background: #5FE0B0; box-shadow: 0 0 6px #5FE0B0"></span>同步播放中 · {{rm.members}} 位成員</span></span>
+      <span style="flex: 1; min-width: 0; text-align: center"><b style="display: block; font-size: 16px">一起聽</b><span style="display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 11.5px; color: var(--rs)"><span style="width: 6px; height: 6px; border-radius: 3px; background: {{rs.sig.dot}}"></span>{{rs.sig.top}}</span></span>
       <button sc-camel-on-click="{{rs.bgPick}}" aria-label="換一起聽背景" class="gls" style="width: 42px; height: 42px; flex: none; border-radius: 21px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 5.5h15v13h-15zM8.5 10a1.5 1.5 0 1 0 0-.01M19.5 15l-4.5-4.5-7.5 8"></path></svg></button>
       <button sc-camel-on-click="{{rs.open}}" aria-label="一起聽風格" class="gls" style="width: 42px; height: 42px; flex: none; border-radius: 21px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.1 0 1.7-.7 1.7-1.6 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.3 0-.9.8-1.6 1.7-1.6h2.2a4.4 4.4 0 0 0 4.4-4.4C21 6.6 17 3.5 12 3.5zM7.6 11.6h.01M9.7 7.6h.01M14.4 7.6h.01"></path></svg></button>
       <button sc-camel-on-click="{{rm.end}}" class="gls" style="height: 42px; padding: 0 14px; flex: none; border-radius: 21px; font-size: 13px; font-weight: 800; color: {{rs.endC}}">結束</button>
@@ -698,25 +716,30 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
     <sc-if value="{{rv.music}}" hint-placeholder-val="{{true}}"><div class="in" style="position: absolute; inset: 0">
 
       <sc-if value="{{rs.L.glass}}" hint-placeholder-val="{{true}}"><div>
-        <div style="position: absolute; left: 0; right: 0; top: 74px; display: flex; align-items: center; justify-content: center; gap: 12px">
-          <span style="width: 58px; height: 58px; flex: none; border-radius: 50%; background: {{rs.meBg}}; color: {{rs.meInk2}}; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif TC', serif; font-size: 20px; font-weight: 700; box-sizing: border-box; box-shadow: 0 0 0 3px rgba(143,211,255,.25)">{{rs.meTxt}}</span>
-          <span style="width: 150px; display: flex; align-items: center; justify-content: center; gap: 3px; height: 40px"><sc-for list="{{rm.wave}}" as="w" hint-placeholder-count="20"><i style="display: block; width: 3px; height: {{w.h}}px; border-radius: 2px; background: linear-gradient(180deg, var(--ra), #A68FFF); transform-origin: 50% 50%; animation: eq {{w.d}}s ease-in-out {{w.dl}}s infinite; animation-play-state: {{rm.ps}}"></i></sc-for></span>
-          <span style="width: 58px; height: 58px; flex: none; border-radius: 50%; background: {{rs.thBg}}; color: {{rs.thInk2}}; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif TC', serif; font-size: 20px; font-weight: 700; box-sizing: border-box; box-shadow: 0 0 0 3px rgba(255,255,255,.12)">{{rs.thTxt}}</span>
+        <!-- 一起聽的「訊號」：兩個頭像之間一條細細的光線，同步中有一顆光點在你們之間來回；暫停／緩衝中變成虛線、光點收起來 -->
+        <div role="group" aria-label="{{rs.sig.a11y}}" class="rsg" style="position: absolute; left: 50%; top: 72px; width: 300px; height: 112px; margin-left: -150px">
+          <span aria-hidden="true" class="rsg-av" data-on="{{rs.sig.live}}" style="left: 0; background: {{rs.meBg}}; color: {{rs.meInk2}}; --avr: rgba(169,204,255,.55)">{{rs.meTxt}}</span>
+          <span aria-hidden="true" class="rsg-av" data-on="{{rs.sig.live}}" style="right: 0; background: {{rs.thBg}}; color: {{rs.thInk2}}; --avr: {{rs.glow}}">{{rs.thTxt}}</span>
+          <span aria-hidden="true" class="rsig" data-k="{{rs.sig.k}}" data-calm="{{rs.sig.calm}}" style="left: 64px; right: 64px; top: 22px; height: 12px; --sigop: {{rs.sig.op}}; --sigl: #A9CCFF"><span class="rsig-run" style="animation-play-state: {{rs.sig.run}}"><i></i></span></span>
+          <span class="rsg-st" style="--stc: {{rs.sig.dot}}"><i></i>{{rs.sig.txt}}</span>
+          <span aria-hidden="true" class="rsg-nm" style="left: 0">{{rs.sig.meName}}</span>
+          <span aria-hidden="true" class="rsg-nm" style="right: 0">{{rs.sig.thName}}</span>
+          <sc-if value="{{rs.sig.statOn}}" hint-placeholder-val="{{true}}"><span class="rsg-stat">{{rs.sig.stat}}</span></sc-if>
+          <sc-if value="{{rs.sig.sayOn}}" hint-placeholder-val="{{false}}"><span class="rsg-say bub" role="status"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">{{rs.sig.thName}}說：</span>{{rs.sig.say}}</span></sc-if>
         </div>
-        <div style="position: absolute; left: 20px; right: 20px; top: 144px; text-align: center; font-size: 12px; color: var(--rs)">{{rs.line}}</div>
-        <div style="position: absolute; left: 65px; top: 182px; width: 260px; height: 260px">
+        <div style="position: absolute; left: 50%; top: 198px; width: 244px; height: 244px; margin-left: -122px">
           <div aria-hidden="true" style="position: absolute; inset: -18px; border-radius: 50%; background: radial-gradient(circle, rgba(0,0,0,0) 58%, {{rs.glow}} 66%, rgba(0,0,0,0) 72%); filter: blur(10px)"></div>
           <div style="position: absolute; inset: 0; border-radius: 50%; background: repeating-radial-gradient(circle, rgba(255,255,255,.07) 0 1.2px, rgba(255,255,255,.015) 1.6px 3px), radial-gradient(circle, rgba(30,36,80,.9), rgba(14,16,40,.95)); box-shadow: inset 0 0 0 1px rgba(200,215,255,.25), 0 24px 50px -18px rgba(0,0,0,.8); animation: spin 9s linear infinite; animation-play-state: {{rs.spin}}">
             <div style="position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 20deg, rgba(255,255,255,0), rgba(255,255,255,.16) 8%, rgba(255,255,255,0) 18%, rgba(255,255,255,0) 50%, rgba(255,255,255,.12) 58%, rgba(255,255,255,0) 68%)"></div>
-            <div style="position: absolute; left: 78px; top: 78px; width: 104px; height: 104px; border-radius: 50%; background: {{rs.cover}}; box-shadow: 0 0 0 3px rgba(255,255,255,.2)"></div>
-            <div style="position: absolute; left: 124px; top: 124px; width: 12px; height: 12px; border-radius: 6px; background: #0B0E24; box-shadow: inset 0 0 0 2px rgba(255,255,255,.5)"></div>
+            <div style="position: absolute; left: 72px; top: 72px; width: 100px; height: 100px; border-radius: 50%; background: {{rs.cover}}; box-shadow: 0 0 0 3px rgba(255,255,255,.2)"></div>
+            <div style="position: absolute; left: 116px; top: 116px; width: 12px; height: 12px; border-radius: 6px; background: #0B0E24; box-shadow: inset 0 0 0 2px rgba(255,255,255,.5)"></div>
           </div>
         </div>
         <div style="position: absolute; left: 28px; right: 24px; top: 466px; display: flex; align-items: center; gap: 10px">
           <span style="flex: 1; min-width: 0"><b style="display: block; font-size: 20px; line-height: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{rs.tt}}</b><span style="display: block; margin-top: 2px; font-size: 12.5px; color: var(--rs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{rs.sub}}</span></span>
           <button sc-camel-on-click="{{like}}" aria-pressed="{{fp.likedOn}}" aria-label="喜歡" style="width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; color: {{rs.likeC}}"><svg aria-hidden="true" width="24" height="24" sc-camel-view-box="0 0 24 24" fill="{{fp.likeF}}" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" style="transform: {{fp.likeT}}; transition: transform .35s cubic-bezier(.3,1.6,.5,1)"><path d="M12 20.2s-7.5-4.6-7.5-10.4A4.1 4.1 0 0 1 12 7.3a4.1 4.1 0 0 1 7.5 2.5c0 5.8-7.5 10.4-7.5 10.4z"></path></svg></button>
         </div>
-        <div style="position: absolute; left: 28px; right: 28px; top: 530px; min-height: 22px; text-align: center; font-size: 15px; line-height: 22px; font-weight: 700; color: var(--ra); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{rs.ly}}</div>
+        <div style="position: absolute; left: 28px; right: 28px; top: 518px; text-align: center"><span style="display: block; min-height: 22px; font-size: 15px; line-height: 22px; font-weight: 700; color: var(--ra); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{rs.ly}}</span><sc-if value="{{rs.lyTrOn}}" hint-placeholder-val="{{false}}"><span style="display: block; margin-top: 3px; font-size: 12.5px; line-height: 18px; color: var(--rs); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{rs.lyTr}}</span></sc-if></div>
         <div style="position: absolute; left: 28px; right: 28px; top: 574px"><input class="rsk line" type="range" min="0" max="1000" step="1" value="{{fp.val}}" sc-camel-on-change="{{onSeek}}" sc-camel-on-pointer-down="{{seekOn}}" sc-camel-on-pointer-up="{{seekOff}}" aria-label="播放進度" style="--p: {{fp.pct}}%"><div style="display: flex; justify-content: space-between; align-items: center; margin-top: -1px; font-size: 11px; color: var(--rs); font-variant-numeric: tabular-nums"><span>{{fp.cur}}</span><span>{{fp.dur}}</span></div></div>
         <div style="position: absolute; left: 22px; right: 22px; top: 632px; display: flex; align-items: center; justify-content: space-between"><button sc-camel-on-click="{{cycShuffle}}" aria-label="隨機播放" style="display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; color: {{rs.shC}}"><svg aria-hidden="true" width="21" height="21" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h3c2.2 0 3.4 1.1 4.5 3l1.9 3.6c1.1 1.9 2.3 3.4 4.6 3.4H20M17.5 14.5L20 17l-2.5 2.5M4 17h3c1.3 0 2.2-.4 3-1.1M14 8.1c.8-.7 1.7-1.1 3-1.1h3M17.5 4.5L20 7l-2.5 2.5"></path></svg></button><button sc-camel-on-click="{{prev}}" aria-label="上一首" style="display: flex; align-items: center; justify-content: center; flex: none; width: 50px; height: 50px"><svg aria-hidden="true" width="26" height="26" sc-camel-view-box="0 0 24 24" fill="currentColor"><path d="M7 6h2v12H7zM19 6.6v10.8c0 .8-.9 1.3-1.6.9l-8.2-5.4c-.6-.4-.6-1.4 0-1.8l8.2-5.4c.7-.4 1.6.1 1.6.9z"></path></svg></button><button sc-camel-on-click="{{toggle}}" aria-label="{{fp.ppLabel}}" style="display: flex; align-items: center; justify-content: center; flex: none; width: 68px; height: 68px; border-radius: 34px; background: radial-gradient(120% 120% at 30% 18%, #FFFFFF, var(--ra) 60%); color: var(--rai); box-shadow: 0 14px 30px -12px var(--ra), inset 0 1px 0 rgba(255,255,255,.8)"><svg aria-hidden="true" width="26" height="26" sc-camel-view-box="0 0 24 24" fill="currentColor"><path d="{{fp.pp}}"></path></svg></button><button sc-camel-on-click="{{nextBtn}}" aria-label="下一首" style="display: flex; align-items: center; justify-content: center; flex: none; width: 50px; height: 50px"><svg aria-hidden="true" width="26" height="26" sc-camel-view-box="0 0 24 24" fill="currentColor"><path d="M17 6h2v12h-2zM5 6.6v10.8c0 .8.9 1.3 1.6.9l8.2-5.4c.6-.4.6-1.4 0-1.8L6.6 5.7C5.9 5.3 5 5.8 5 6.6z"></path></svg></button><button sc-camel-on-click="{{rs.chat}}" aria-label="聊天" style="display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px"><svg aria-hidden="true" width="21" height="21" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4 3.5V17H6.5A2.5 2.5 0 0 1 4 14.5z"></path></svg></button></div>
       </div></sc-if>
@@ -929,10 +952,10 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
     <div class="gc" style="position: absolute; left: 16px; right: 16px; top: 68px; height: 148px; padding: 16px 18px; box-sizing: border-box; border-radius: 26px">
       <div style="display: flex; align-items: center; gap: 12px">
         <span style="position: relative; width: 54px; height: 54px; flex: none"><span style="width: 54px; height: 54px; flex: none; border-radius: 50%; background: {{rs.meBg}}; color: {{rs.meInk2}}; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif TC', serif; font-size: 19px; font-weight: 700; box-sizing: border-box; box-shadow: 0 0 0 3px rgba(143,211,255,.25)">{{rs.meTxt}}</span><span title="房主" style="position: absolute; left: 50%; top: -11px; width: 22px; height: 16px; margin-left: -11px; color: #FFD27A; display: flex; justify-content: center"><svg aria-hidden="true" width="20" height="15" sc-camel-view-box="0 0 24 18" fill="currentColor"><path d="M2 5l5 4 5-8 5 8 5-4-2.5 12h-15z"></path></svg></span></span>
-        <span style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 3px; height: 40px"><sc-for list="{{rm.wave}}" as="w" hint-placeholder-count="20"><i style="display: block; width: 3px; height: {{w.h}}px; border-radius: 2px; background: linear-gradient(180deg, var(--ra), #A68FFF); transform-origin: 50% 50%; animation: eq {{w.d}}s ease-in-out {{w.dl}}s infinite; animation-play-state: {{rm.ps}}"></i></sc-for></span>
+        <span aria-hidden="true" style="position: relative; flex: 1; height: 40px"><span class="rsig" data-k="{{rs.sig.k}}" data-calm="{{rs.sig.calm}}" style="left: 0; right: 0; top: 14px; height: 12px; --sigop: {{rs.sig.op}}"><span class="rsig-run" style="animation-play-state: {{rs.sig.run}}"><i></i></span></span></span>
         <span style="width: 54px; height: 54px; flex: none; border-radius: 50%; background: {{rs.thBg}}; color: {{rs.thInk2}}; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif TC', serif; font-size: 19px; font-weight: 700; box-sizing: border-box; box-shadow: 0 0 0 3px rgba(255,255,255,.12)">{{rs.thTxt}}</span>
       </div>
-      <div style="display: flex; justify-content: space-between; margin-top: 12px; font-size: 11.5px; color: var(--rs)"><span>你 · 房主</span><span>{{tg.name}} · 延遲 {{rm.lat}}</span></div>
+      <div style="display: flex; justify-content: space-between; margin-top: 12px; font-size: 11.5px; color: var(--rs)"><span>你 · 房主</span><span style="display: inline-flex; align-items: center; gap: 5px"><i aria-hidden="true" style="width: 6px; height: 6px; border-radius: 3px; background: {{rs.sig.dot}}"></i>{{tg.name}} · {{rs.sig.txt}}</span></div>
       <div style="display: flex; align-items: baseline; justify-content: center; gap: 8px; margin-top: 6px"><span style="font-size: 12px; color: var(--rs)">本次一起聽時長</span><b style="font-size: 22px; font-variant-numeric: tabular-nums; letter-spacing: .04em">{{rm.dur}}</b></div>
     </div>
 
@@ -1660,6 +1683,10 @@ class Component extends DCLogic {
   // ---------- lifecycle ----------
   componentDidMount() {
     this.acc = 0; this.acc2 = 0;
+    this.ltLoad();
+    this.onHide = () => { if (this._ltDirty) this.ltSave(); };
+    this.onVis = () => { if (document.visibilityState === 'hidden') this.onHide(); };
+    window.addEventListener('pagehide', this.onHide); document.addEventListener('visibilitychange', this.onVis);
     this.tick = setInterval(() => this.step(), 250);
     // 網易雲那一塊的分頁（發現／每日推薦／我的歌單…）是 adapters.js 畫的，整塊會重畫：補上流體膠囊的記號（os/skin/motion.js）
     const tagTabs = () => { try { const t = document.querySelector('#mmain .wos-ncm .ntab:not([data-wk-capsule])'); if (t) { t.setAttribute('data-wk-capsule', 'ncmtab'); if (window.WKMotion) window.WKMotion.scan(); } } catch (e) {} };
@@ -1714,7 +1741,7 @@ class Component extends DCLogic {
       this.lsSet('warmth.np', so ? JSON.stringify({ id: so.id, t: so.t, a: so.a.join(' / '), playing: s.playing, with: s.together, pos: Math.round(s.pos), at: Date.now() }) : null);
     }
   }
-  componentWillUnmount() { clearInterval(this.tick); clearInterval(this.tabTick); this.timers.forEach(clearTimeout); }
+  componentWillUnmount() { clearInterval(this.tick); clearInterval(this.tabTick); this.timers.forEach(clearTimeout); if (this.onHide) { this.onHide(); window.removeEventListener('pagehide', this.onHide); document.removeEventListener('visibilitychange', this.onVis); } }
   // ---------- playback ----------
   lyIdx() {
     const s = this.state, so = this.song(s.cur);
@@ -1729,12 +1756,15 @@ class Component extends DCLogic {
     const s = this.state;
     const now = Date.now();
     const so = this.song(s.cur);
-    if (!so || !s.playing || s.seeking) { if (s.together && now - s.now >= 1000) this.setState({ now }); return; }
+    if (!this._auOk && this._ncm) this.auHook();
+    if (this._auGuard) this._auGuard();
+    if (!so || !s.playing || s.seeking) { this._lt = null; if (s.together && now - s.now >= 1000) this.setState({ now }); return; }
     const pos = s.pos + 0.25;
     if (so.vip && pos >= 30) { this.setState({ pos: 30, playing: false, now }); this.flash('試聽結束 · 完整版需要授權'); return; }
     if (pos >= so.d) { this.onEnd(); return; }
     this.setState({ pos, now });
     if (s.together) {
+      this.ltCount(s.together, s.cur, pos, now);
       this.acc += 0.25; this.acc2 += 0.25;
       if (this.acc >= 22) {
         this.acc = 0;
@@ -1791,6 +1821,79 @@ class Component extends DCLogic {
     let i = q.indexOf(s.cur);
     for (let n = 0; n < q.length; n++) { i = i <= 0 ? q.length - 1 : i - 1; const so = this.song(q[i]); if (so && !so.nc) { this.go(so.id); return; } }
   }
+  // ---------- 一起聽了多久（誠實計時） ----------
+  // 只算「真的在播」的時間：一起聽中、正在播放、進度確實往前走（網易雲的歌看 <audio> 的 currentTime，緩衝中、取播放地址中都不會前進）。
+  // 每一格取「進度前進了多少」和「實際過了多少時間」較小的那個：拖進度條往後跳不灌水；切到背景計時器變慢只會少算，不會多算。
+  // 存在 localStorage['warmth.listentime']＝{ 角色代號: 秒數 }，每個角色各自從 0 開始；不拿示意用的紀錄來加。
+  ltLoad() {
+    const o = this.lsJson('warmth.listentime', null), r = {};
+    if (o && typeof o === 'object') Object.keys(this.WHO).forEach((k) => { const v = +o[k]; if (isFinite(v) && v > 0) r[k] = Math.min(v, 1e8); });
+    this.LT = r; this._ltDirty = 0;
+  }
+  ltSave() { this._ltDirty = 0; this.lsSet('warmth.listentime', JSON.stringify(this.LT || {})); }
+  ltCount(who, id, pos, now) {
+    const L = this._lt;
+    this._lt = { who, id, pos, at: now };
+    if (!L || L.who !== who || L.id !== id) return;
+    const dp = pos - L.pos, dw = (now - L.at) / 1000;
+    if (!(dp > 0) || !(dw > 0)) return;
+    const add = Math.min(dp, dw + 0.5, 120);
+    this.LT = this.LT || {};
+    this.LT[who] = (this.LT[who] || 0) + add;
+    this._ltDirty = (this._ltDirty || 0) + add;
+    if (this._ltDirty >= 10) this.ltSave();
+  }
+  ltSec(who) { return who && this.LT ? Math.floor(this.LT[who] || 0) : 0; }
+  ltTxt(sec) { const m = Math.floor(sec / 60), h = Math.floor(m / 60); return h ? h + ' 小時 ' + (m % 60) + ' 分鐘' : m + ' 分鐘'; }
+  // ---------- 聲音：真正的 <audio> 是 os/adapters.js 建的（網易雲的歌）；這裡只加「淡入淡出」和「緩衝中」的狀態，不換播放流程 ----------
+  // 不接 Web Audio（MediaElementSource）：網易雲的音檔是跨網域的，沒有 CORS 會變成無聲；iPhone 鎖屏時 AudioContext 會被停掉，背景播放就斷了。
+  // iPhone／iPad 的 audio.volume 是唯讀（音量只能用實體鍵），所以淡入淡出只在電腦、Android 上有作用；iPhone 維持原本的行為。
+  auHook() {
+    const n = this._ncm, au = n && n.au;
+    if (!au || this._auOk) return;
+    this._auOk = true;
+    const ev = () => { const b = !!(this.state.playing && !au.ended && (au.readyState < 3 || au.seeking)); if (b !== !!this.state.auBuf) this.setState({ auBuf: b }); };
+    ['loadstart', 'waiting', 'stalled', 'seeking', 'seeked', 'playing', 'canplay', 'canplaythrough', 'pause', 'emptied', 'error'].forEach((e) => au.addEventListener(e, ev));
+    let can = false;
+    try { const t = new Audio(); t.volume = 0.5; can = Math.abs(t.volume - 0.5) < 0.01; } catch (e) { can = false; }
+    this._auFade = can;
+    if (!can) return;
+    let tm = 0, pend = false;
+    const vol = (v) => { try { au.volume = Math.max(0, Math.min(1, v)); } catch (e) { /* 略過 */ } };
+    const stop = () => { if (tm) { clearInterval(tm); tm = 0; } };
+    // 音量曲線用 setInterval（不靠 requestAnimationFrame：畫面忙、切到背景時也會走完）
+    const ramp = (to, ms, done) => {
+      stop();
+      const from = au.volume, t0 = Date.now();
+      if (ms <= 0 || Math.abs(to - from) < 0.01) { vol(to); if (done) done(); return; }
+      tm = setInterval(() => {
+        const k = Math.min(1, (Date.now() - t0) / ms), e = k * k * (3 - 2 * k);
+        vol(from + (to - from) * e);
+        if (k >= 1) { stop(); if (done) done(); }
+      }, 16);
+    };
+    const rawPause = au.pause.bind(au);
+    // 暫停、換歌前的停止：先在 160ms 內把音量收掉再停，不會「喀」一聲；頁面看不見時直接停
+    au.pause = () => {
+      if (au.paused || document.visibilityState === 'hidden' || au.volume < 0.05) { pend = false; stop(); rawPause(); return; }
+      if (pend) return;
+      pend = true;
+      ramp(0, 160, () => { if (pend) { pend = false; rawPause(); } });
+    };
+    au.addEventListener('loadstart', () => { pend = false; stop(); vol(0); });   // 新的一首：從無聲開始，真的出聲時再淡入
+    au.addEventListener('play', () => { pend = false; });
+    au.addEventListener('playing', () => { pend = false; ramp(1, 260); });
+    au.addEventListener('seeking', () => { if (!au.paused) { stop(); vol(0); } });   // 跳轉本身就是斷開的聲音：先靜音，接上再淡入
+    au.addEventListener('seeked', () => { if (!au.paused) ramp(1, 200); });
+    // 保險：在播、沒在淡、音量卻不是 1（例如事件漏了）→ 拉回來，音量永遠不會卡在小聲
+    this._auGuard = () => { if (!pend && !tm && !au.paused && !au.seeking && au.readyState >= 3 && au.volume < 0.99) ramp(1, 200); };
+  }
+  auBusy(so) {   // 正在播網易雲的歌，但聲音還沒真的出來（取播放地址、緩衝、跳轉中）
+    const n = this._ncm, au = n && n.au;
+    if (!so || !so.ncm || !au || !this.state.playing) return false;
+    if (!n.src || n.src() !== so.ncm) return true;
+    return !au.ended && (au.readyState < 3 || au.seeking);   // 直接看 <audio> 現在的狀態；state.auBuf 只是讓畫面在事件發生時重畫
+  }
   // ---------- listen together ----------
   startSession(k, open) {
     const s = this.state, W = this.WHO[k];
@@ -1808,6 +1911,7 @@ class Component extends DCLogic {
     const tracks = Array.from(new Set(R.played.length ? R.played : (s.cur ? [s.cur] : [])));
     const log = [{ at: R.t0, who: k, tracks, dur }].concat(s.log).slice(0, 20);
     this.setState({ together: null, room: this.freshRoom(), log, say: null });
+    this._lt = null; this.ltSave();
     this.lsSet('warmth.listenlog', JSON.stringify(log));
     this.lsSet('warmth.listen', null);
     this.flash('已結束一起聽 · ' + Math.max(1, Math.round(dur / 60)) + ' 分鐘、' + tracks.length + ' 首歌');
@@ -2039,7 +2143,7 @@ class Component extends DCLogic {
     return { t: so.t, sub: so.a.join(' / ') + (so.al ? '《' + so.al + '》' : ''), a: so.a.join(' / '), d: this.fmt(so.d), cover: this.cover(so), tc: cur ? 'var(--mk-sel)' : (so.nc ? 'var(--mk-ink3)' : 'var(--mk-ink)'), op: so.nc ? 0.6 : 1, cur, ac: String(cur), ps: cur && s.playing ? 'running' : 'paused', q: so.nc ? '無版權' : so.vip ? '試聽' : '', qC: Q.c, play: () => this.play(so.id, list) };
   }
   // ---------- listen-together room style ----------
-  rsDefault() { return { style: 'glass', night: false, wall: 'none', blur: 12, dim: 30, font: '', acc: '', deco: { cord: true, wings: true, halo: true, beat: true, fall: true }, cap: '', l: '', r: '', c1: '', c2: '', sign: '', dist: '13.14', showDist: true, showDur: true }; }
+  rsDefault() { return { style: 'glass', night: false, wall: 'none', blur: 12, dim: 30, font: '', acc: '', deco: { cord: true, wings: true, halo: true, beat: true, fall: true }, cap: '', l: '', r: '', c1: '', c2: '', sign: '', dist: '', showDist: true, showDur: true, v: 2 }; }   // 距離預設空白：使用者自己填了才顯示（不放假的數字）
   rsSan(o) {
     const d = this.rsDefault();
     if (!o || typeof o !== 'object') return d;
@@ -2053,8 +2157,9 @@ class Component extends DCLogic {
       acc: /^#[0-9a-f]{6}$/i.test(String(o.acc || '')) ? String(o.acc).toUpperCase() : '',
       deco: Object.assign({}, d.deco),
       cap: str(o.cap, 24), l: str(o.l, 12), r: str(o.r, 12), c1: str(o.c1, 24), c2: str(o.c2, 24), sign: str(o.sign, 40),
-      dist: typeof o.dist === 'string' ? o.dist.replace(/[^0-9.]/g, '').slice(0, 7) : d.dist,
-      showDist: o.showDist !== false, showDur: o.showDur !== false
+      // 舊版的預設值「13.14」是寫死的示意數字，不是使用者填的：舊設定（沒有 v: 2）裡的 13.14 當作沒填
+      dist: typeof o.dist === 'string' && !(o.v !== 2 && o.dist === '13.14') ? o.dist.replace(/[^0-9.]/g, '').slice(0, 7) : d.dist,
+      showDist: o.showDist !== false, showDur: o.showDur !== false, v: 2
     };
     if (o.deco && typeof o.deco === 'object') Object.keys(d.deco).forEach((k) => { if (typeof o.deco[k] === 'boolean') r.deco[k] = o.deco[k]; });
     return r;
@@ -2139,6 +2244,18 @@ class Component extends DCLogic {
   rchips(opts, cur, fn) {
     return opts.map((o) => { const on = o[0] === cur; return { go: () => fn(o[0]), on: String(on), n: o[1], bg: on ? 'var(--mk-chip-on)' : 'var(--mk-fill)', c: on ? 'var(--mk-chip-on-ink)' : 'var(--mk-ink2)', ring: on ? 'var(--mk-chip-on-ring)' : 'var(--mk-line)' }; });
   }
+  // 正在唱的那一句的翻譯（網易雲的 tlyric；沒有就空白）。歌詞模型照歌快取，不是每一格都重算
+  lyTr(so, li) {
+    const Y = window.YWLyrics;
+    if (!so || !so.lr || li < 0 || !Y || !Y.build) return '';
+    const key = Y.key ? Y.key(so) : so.id;
+    if (!this._lyM || this._lyM.k !== key) { let M = null; try { M = Y.build(so); } catch (e) { M = null; } this._lyM = { k: key, M }; }
+    const M = this._lyM.M;
+    if (!M || !M.hasTr || !M.lines) return '';
+    const t = so.lr[li][0], txt = String(so.lr[li][1] || '').trim();
+    const L = M.lines.find((x) => !x.dots && !x.cred && Math.abs(x.t - t) < 0.6 && x.text === txt) || M.lines.find((x) => !x.dots && !x.cred && Math.abs(x.t - t) < 0.3);
+    return L && L.tr ? String(L.tr) : '';
+  }
   rsVals(so, tw, playing, frac, li) {
     const s = this.state, R = s.room, RS = s.rs;
     const k = this.RSTY[RS.style] ? RS.style : 'glass';
@@ -2159,13 +2276,19 @@ class Component extends DCLogic {
     const ph = s.rph || { l: '', r: '' };
     const meBg = ph.l ? ucss(ph.l) : 'linear-gradient(135deg, #8FD3FF, #A68FFF)';
     const thBg = ph.r ? ucss(ph.r) : tw ? tw.color : 'linear-gradient(135deg, #6E6A8A, #9C8FB8)';
-    const live = tw && R.t0 ? Math.max(0, Math.round((s.now - R.t0) / 1000)) : 0;
-    const totalSec = live + s.log.filter((g) => g && g.who === s.together).reduce((a, g) => a + (g.dur || 0), 0);
-    const tm = Math.floor(totalSec / 60), th = Math.floor(tm / 60);
-    const durTxt = '一起聽了 ' + (tm < 1 ? '不到 1 分鐘' : th ? th + ' 小時 ' + (tm % 60) + ' 分鐘' : tm + ' 分鐘');
+    // 一起聽的總時長：真的播放的秒數（ltCount），不是開著房間的時間，也不拿示意紀錄來加；不滿一分鐘就不寫數字
+    const totalSec = this.ltSec(s.together);
+    const durTxt = totalSec >= 60 ? '一起聽了 ' + this.ltTxt(totalSec) : tw ? '剛開始一起聽' : '還沒有一起聽過';
+    // 距離：只有使用者自己填了才顯示（不放假的數字）
+    const distN = parseFloat(RS.dist);
+    const distTxt = RS.showDist && isFinite(distN) && distN > 0 ? '相距 ' + RS.dist + ' 公里' : '';
     const parts = [];
-    if (RS.showDist) parts.push('相距 ' + (RS.dist || '0') + ' 公里');
+    if (distTxt) parts.push(distTxt);
     if (RS.showDur) parts.push(durTxt);
+    // 連線的樣子：同步中（訊號在兩人之間來回）／緩衝中（聲音還沒接上）／已暫停／等你點歌
+    const busy = this.auBusy(so);
+    const sk = !so ? 'idle' : busy ? 'buf' : playing ? 'sync' : 'pause';
+    const lyTr = this.lyTr(so, li);
     const lines = so && so.lr ? so.lr : null;
     const ly = lines && li >= 0 ? lines[li][1] : so ? so.a.join(' / ') + ' · ' + so.al : '點一首歌，一起開始';   // 還沒唱到第一句（或還在製作名單）：先放歌手與專輯
     const ly2 = lines && li >= 0 && li + 1 < lines.length ? lines[li + 1][1] : so ? '《' + so.al + '》' : '音量剛剛好';
@@ -2187,7 +2310,17 @@ class Component extends DCLogic {
       fallOn: fall.length > 0, fall, spin,
       meBg, meInk2: ph.l ? 'rgba(0,0,0,0)' : '#06102A', meTxt: ph.l ? '' : '你',
       thBg, thInk2: ph.r ? 'rgba(0,0,0,0)' : tw ? tw.ink : '#F4F1FA', thTxt: ph.r ? '' : tw ? tw.mark : '?',
-      line: parts.length ? parts.join('，') : '同步播放中', cap: RS.cap || B.cap, l: RS.l || '左聲道 · 你', r: RS.r || '右聲道 · ' + name,
+      line: [{ idle: '等你點歌', buf: '緩衝中', sync: '同步中', pause: '已暫停' }[sk]].concat(parts).join(' · '),
+      sig: {
+        k: sk, txt: { idle: '等你點歌', buf: '緩衝中', sync: '同步中', pause: '已暫停' }[sk],
+        dot: sk === 'sync' ? (dark ? '#7FE3BD' : '#2E9B73') : sk === 'buf' ? (dark ? '#FFD9A8' : '#B9782E') : 'var(--rm)',
+        run: sk === 'sync' && !reduce ? 'running' : 'paused', calm: reduce ? '1' : '0', live: sk === 'sync' ? '1' : '0', busy: sk === 'buf' ? 1 : 0,
+        op: { sync: 1, buf: 0.7, pause: 0.5, idle: 0.36 }[sk], dash: sk === 'sync' ? 'none' : '2 5',
+        meName: '你', thName: name, top: R.min || !tw ? '' : k === 'glass' ? '你和' + name : { idle: '等你點歌', buf: '緩衝中', sync: '同步中', pause: '已暫停' }[sk] + ' · 你和' + name, stat: parts.join(' · '), statOn: parts.length > 0,
+        sayOn: !!(s.say && tw), say: s.say || '',
+        a11y: '你和' + name + '，' + { idle: '等你點歌', buf: '緩衝中', sync: '同步中', pause: '已暫停' }[sk] + (parts.length ? '，' + parts.join('，') : '')
+      },
+      lyTr, lyTrOn: !!lyTr, cap: RS.cap || B.cap, l: RS.l || '左聲道 · 你', r: RS.r || '右聲道 · ' + name,
       c1: RS.c1 || ly, c2: RS.c2 || ly2, sign: RS.sign || 'i love you · 晴天雨天都一起 · 你 & ' + name, signFam: this.fontFam('dancing') + ", 'Iansui', cursive",
       cord: !!RS.deco.cord, wings: !!RS.deco.wings, halo: !!RS.deco.halo, beat: !!RS.deco.beat,
       cover: this.cover(so), tt: so ? so.t : '還沒播放', sub: so ? so.a.join(' / ') : '點一首歌開始', ly, q: so ? this.qOf(so).t : '',
@@ -2195,7 +2328,7 @@ class Component extends DCLogic {
       shC: s.shuffle ? 'var(--ra)' : 'var(--rs)', arm: !so ? 2 : playing ? Math.round(22 + frac * 9) : 4,
       bal: s.eq.bal, balP: ((s.eq.bal + 100) / 2).toFixed(1), onBal: (e) => this.saveEq({ bal: Math.max(-100, Math.min(100, Math.round(+e.target.value))) }),
       no: p2(d.getMonth() + 1) + p2(d.getDate()), day: p2(d.getDate()), mon: ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][d.getMonth()], md: (d.getMonth() + 1) + '/' + d.getDate(),
-      tape: this.rgba(acc, 0.55), say: lastThem ? lastThem.t : tw ? tw.say[0] : '一起聽歌吧。', gridPill: playing ? '同步播放中' : so ? '已暫停' : '等你點歌', okC: dark ? '#7FE3BD' : '#2E9B73',
+      tape: this.rgba(acc, 0.55), say: lastThem ? lastThem.t : tw ? tw.say[0] : '一起聽歌吧。', gridPill: { idle: '等你點歌', buf: '緩衝中', sync: '同步播放中', pause: '已暫停' }[sk], okC: dark ? '#7FE3BD' : '#2E9B73',
       nightLbl: RS.night ? '切到日間' : '切到夜間',
       open: () => this.setState({ sheet: 'rstyle', sheetLast: 'rstyle' }),
       chat: () => { this.setRoom({ tab: 'chat', unread: false }); this.setState({ rv: 'talk' }); },
@@ -2364,8 +2497,7 @@ class Component extends DCLogic {
     const fmtD = (ms) => { const d = new Date(ms); return (d.getMonth() + 1) + '/' + d.getDate() + '（' + '日一二三四五六'[d.getDay()] + '）'; };
     const logs = (tw ? [{ at: R.t0, who: s.together, tracks: Array.from(new Set(R.played.length ? R.played : (s.cur ? [s.cur] : []))), dur: Math.round((s.now - R.t0) / 1000), live: true }] : []).concat(s.log);
     const rm = {
-      hid: String(!R.open), t: R.open ? 'none' : 'translateY(102%)', vis: R.open ? 'visible' : 'hidden', members: tw ? 2 : 1, lat: '38 ms', dur, ps: playing ? 'running' : 'paused',
-      wave: Array.from({ length: 20 }, (_, i) => ({ h: 8 + ((i * 17 + 3) % 28), d: (0.55 + ((i * 3) % 6) / 10).toFixed(2), dl: (-(i * 0.09)).toFixed(2) })),
+      hid: String(!R.open), t: R.open ? 'none' : 'translateY(102%)', vis: R.open ? 'visible' : 'hidden', members: tw ? 2 : 1, dur,
       cover: this.cover(so), tt: so ? so.t : '還沒播放', by: so ? reqBy(so.id)[0] : '點一首開始',
       tx: ti * 100, tabs: TABS.map((t) => ({ go: () => this.setRoom({ tab: t[0], unread: t[0] === 'chat' ? false : this.state.room.unread }), on: String(R.tab === t[0]), n: t[1], c: R.tab === t[0] ? 'var(--rk)' : 'var(--rs)', dot: t[0] === 'chat' && R.unread && R.tab !== 'chat' })),
       cb: R.tab === 'chat' ? 192 : 92, tq: R.tab === 'queue', tv: R.tab === 'vote', tc: R.tab === 'chat', ta: R.tab === 'assist', tr: R.tab === 'log',

@@ -87,6 +87,14 @@
     if (m.source === 'call') return '<span class="mm-tag guess">從通話記下</span>';
     return '<span class="mm-tag guess">從對話記下</span>';
   }
+  // 記憶怎麼變的：corrected＝原本就記錯、changed＝以前是真的但現在不同了、user＝你在記憶館改的、update＝同一件事有了新進展
+  var FIX = {
+    corrected: { tag: '已更正', line: '記錯了，你更正過', fix: true },
+    changed: { tag: '已更新', line: '情況變了，你說過現在不一樣', fix: true },
+    user: { tag: '已更正', line: '你在記憶館親自改的', fix: true },
+    update: { tag: '新進展', line: '同一件事有了新進展', fix: false }
+  };
+  function fixTag(m) { var k = S.fixedTo && S.fixedTo[m.id]; return k ? '<span class="mm-tag fix">' + FIX[k].tag + '</span>' : ''; }
   function dots(n) { var h = '<span class="mm-dots" aria-label="重要程度 ' + n + ' / 5">'; for (var i = 1; i <= 5; i++) h += '<i class="' + (i <= n ? 'on' : '') + '"></i>'; return h + '</span>'; }
 
   // ---------- 角色私人設定（記憶權限、保存期限） ----------
@@ -130,7 +138,7 @@
     ]).then(function (r) {
       var mem = r[0] || {};
       S.list = (mem.memories || []).filter(function (m) { return m.kind !== 'dream'; });
-      S.rules = mem.rules || []; S.unresolved = mem.unresolved || []; S.thread = mem.thread || null;
+      S.rules = mem.rules || []; S.unresolved = mem.unresolved || []; S.thread = mem.thread || null; S.threadStale = !!mem.threadStale; S.bond = mem.bond || null;
       S.facts = Array.isArray(r[1]) ? r[1] : [];
       S.rel = r[2]; S.album = r[3];
       var convs = r[4] && (r[4].conversations || r[4]);
@@ -144,6 +152,9 @@
   function split() {
     S.active = []; S.archived = []; S.pending = []; S.history = [];
     S.list.forEach(function (m) { var st = status(m); (st === 'active' ? S.active : st === 'archived' ? S.archived : st === 'pending' ? S.pending : S.history).push(m); });
+    // 被更正過的記憶：新版本 id → 怎麼改的（記錯了／情況變了／你改的）
+    S.fixedTo = {};
+    S.history.forEach(function (h) { if (h.supersededBy && FIX[h.fixKind] && FIX[h.fixKind].fix) S.fixedTo[h.supersededBy] = h.fixKind; });
   }
   function expireDue() {
     var mt = meta(), now = Date.now(), due = S.active.filter(function (m) { return mt.exp && mt.exp[m.id] && mt.exp[m.id] < now; });
@@ -258,7 +269,7 @@
       '<p class="ct">' + esc(m.content) + '</p>' +
       (m.state && st !== 'pending' ? '<p class="st">現在：' + esc(m.state) + '</p>' : '') +
       (m.why ? '<p class="why">「' + esc(m.why) + '」</p>' : '') +
-      '<div class="ft">' + dots(m.importance || 3) + srcTag(m) + (m.pinned ? '<span class="mm-star" aria-label="已收藏">✦</span>' : '') + '</div></button>';
+      '<div class="ft">' + dots(m.importance || 3) + srcTag(m) + fixTag(m) + (m.pinned ? '<span class="mm-star" aria-label="已收藏">✦</span>' : '') + '</div></button>';
   }
 
   // ---------- 01 記憶展廳 ----------
@@ -340,12 +351,27 @@
       '<div><small>收進來</small><span class="mm-mono" style="font-size:12px">' + fmtFull(m.createdAt) + '</span></div><div><small>確認狀態</small><span>' + srcTag(m) + '</span></div>' +
       '<div><small>被想起</small><span>' + (m.hits || 0) + ' 次</span></div><div><small>保存期限</small><span>' + (exp ? fmtD(exp) + ' 到期' : '永久') + '</span></div></div>';
     if (st === 'pending') h += '<div class="mm-quote"><b>CONSENT · 需要你的同意</b>這段內容可能涉及健康、財務、身分或其他私人資訊。你同意之前，' + esc(S.ch.name) + ' 不會在對話裡提起它。</div>';
-    if (pf.trace && d.source) h += '<div class="mm-quote"><b>SOURCE · 記憶來源</b>' + fmtFull(d.source.at) + '，' + (d.source.sender === 'user' ? '你說' : esc(S.ch.name) + ' 說') + '：<br><q>' + esc(d.source.text) + '</q>' + (S.conv ? '<div style="margin-top:8px"><button class="mm-link" data-m="openchat">回到那段對話</button></div>' : '') + '</div>';
+    if (pf.trace && d.source) h += '<div class="mm-quote"><b>SOURCE · 記憶來源</b>' + fmtFull(d.source.at) + '，' + (d.source.sender === 'user' ? '你說' : esc(S.ch.name) + ' 說') + '：<br><q>' + esc(d.source.quote || d.source.text) + '</q>' +
+      (d.source.gone ? '<small class="mm-srcnote">原本那則訊息已經不在了，這是當時留下的原話。</small>' : d.source.quote && d.source.quote !== d.source.text ? '<small class="mm-srcnote">節錄自那則訊息。</small>' : '') +
+      (S.conv && !d.source.gone ? '<div style="margin-top:8px"><button class="mm-link" data-m="openchat">回到那段對話</button></div>' : '') + '</div>';
     else if (pf.trace) h += '<div class="mm-quote"><b>SOURCE · 記憶來源</b>' + (m.source === 'user' ? '這是你親自寫下（或更正）的。' : m.source === 'call' ? '從一通電話裡記下的。' : m.source === 'import' ? '從匯入的資料來的。' : '從聊天整理出來的，原始訊息已經不在了。') + '</div>';
-    if (d.previous && d.previous.length) h += '<div class="mm-hist"><div class="mm-sk">這段記憶的變化</div><ul>' + d.previous.map(function (p) { return '<li><span class="mm-mono" style="font-size:11px;color:var(--dim)">' + fmtD(p.createdAt) + '</span>　' + esc(p.content) + '</li>'; }).join('') + '<li style="color:var(--ink)"><span class="mm-mono" style="font-size:11px;color:var(--dim)">' + fmtD(m.createdAt) + '</span>　現在的版本</li></ul></div>';
+    if (st === 'history' && d.supersededBy) {
+      var fk = FIX[m.fixKind] || FIX.update;
+      h += '<div class="mm-quote mm-fixed"><b>' + (fk.fix ? 'CORRECTED · ' : 'UPDATED · ') + esc(fk.tag) + '</b>這是舊的版本' + (m.fixedAt ? '（' + fmtD(m.fixedAt) + ' ' + esc(fk.line) + '）' : '（' + esc(fk.line) + '）') + '，' + esc(S.ch.name) + ' 現在記得的是：<br><q>' + esc(d.supersededBy.content) + '</q>' +
+        (m.fixQuote ? '<small class="mm-srcnote">你當時說：「' + esc(m.fixQuote) + '」</small>' : '') +
+        (byId(d.supersededBy.id) ? '<div style="margin-top:8px"><button class="mm-link" data-m="mem" data-id="' + esc(d.supersededBy.id) + '">看現在的版本</button></div>' : '') + '</div>';
+    }
+    if (d.previous && d.previous.length) h += '<div class="mm-hist"><div class="mm-sk">這段記憶的變化</div><ul>' + d.previous.map(function (p) {
+      var fk = FIX[p.fixKind];
+      return '<li><span class="mm-mono" style="font-size:11px;color:var(--dim)">' + fmtD(p.createdAt) + '</span>　<span class="' + (fk && fk.fix ? 'mm-old' : '') + '">' + esc(p.content) + '</span>' +
+        (fk ? '<br><span class="mm-tag fix">' + esc(fk.tag) + '</span> <small style="color:var(--dim)">' + (p.fixedAt ? fmtD(p.fixedAt) + ' · ' : '') + esc(fk.line) + '</small>' : '') +
+        (p.fixQuote ? '<br><small style="color:var(--sub)">你說：「' + esc(p.fixQuote) + '」</small>' : '') + '</li>';
+    }).join('') + '<li style="color:var(--ink)"><span class="mm-mono" style="font-size:11px;color:var(--dim)">' + fmtD(m.createdAt) + '</span>　現在的版本</li></ul></div>';
     h += '<div class="mm-acts">';
     if (st === 'pending') {
       h += act('approve', '<path d="M5 12.5l4.5 4.5L19 7.5"/>', '同意保存') + act('harddel', '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', '不要保存', 'warn');
+    } else if (st === 'history') {
+      h += act('export', '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/>', '匯出') + act('harddel', '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', '刪除舊版', 'warn');
     } else if (st === 'archived') {
       h += act('restore', '<path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4"/>', '取回') + act('export', '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/>', '匯出') + act('harddel', '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', '永久刪除', 'warn');
     } else {
@@ -812,7 +838,7 @@
 
   // ---------- 啟動 ----------
   window.MM = { S: S, api: api, esc: esc, toast: toast, render: render, go: go, openSheet: openSheet, closeSheet: closeSheet, openMem: openMem, card: card, byId: byId,
-    VIEWS: VIEWS, tabs: tabs, head: head, fmtD: fmtD, fmtFull: fmtFull, ago: ago, status: status, confirmed: confirmed, srcTag: srcTag, KIND: KIND, category: category, CAT: CAT, ls: ls, reload: reload, prefs: prefs, svg: svg, emptyBox: emptyBox,
+    VIEWS: VIEWS, tabs: tabs, head: head, fmtD: fmtD, fmtFull: fmtFull, ago: ago, status: status, confirmed: confirmed, srcTag: srcTag, FIX: FIX, KIND: KIND, category: category, CAT: CAT, ls: ls, reload: reload, prefs: prefs, svg: svg, emptyBox: emptyBox,
     setCtx: function (c) { sheetCtx = c; }, ctx: function () { return sheetCtx; } };
 
   if (!W || !W.live) {

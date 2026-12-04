@@ -412,6 +412,13 @@
     trust: ['信任還在建立，別假設對方什麼都願意說', '信任慢慢建立起來了', '你們之間有信任', '你們之間有很深的信任'],
     tension: ['', '之前有點小摩擦，還沒完全散', '你們之間有個疙瘩還沒解開', '你們之間還有不小的心結']
   };
+  // 記憶館給使用者看的說法（描述 TA 的感覺，不是寫給角色的指示）
+  var SHOW = {
+    familiarity: ['還不太熟', '漸漸熟起來了', '已經很熟', '像認識很久那樣熟'],
+    warmth: ['淡淡的', '友善、自在', '有真心的暖意', '很親近、很柔軟'],
+    trust: ['還在建立', '慢慢建立起來了', '有信任', '很深的信任'],
+    tension: ['沒有放在心上的疙瘩', '有點小摩擦，還沒完全散', '有個疙瘩還沒解開', '還有不小的心結']
+  };
   // 放進聊天情境的一小段（沒有數字）。一定附上界線：這是角色自己的感覺，不能拿來要求、勒索或佔有對方。
   function bondNote(state, now) {
     if (!valid(state)) return '';
@@ -424,7 +431,7 @@
   function bondView(state, now) {
     if (!valid(state)) return null;
     var s = bondDecay(state, now), out = { axes: {}, bands: s.bands, words: {}, lastAt: s.interactionAt };
-    AXES.forEach(function (k) { out.axes[k] = Math.round(s.axes[k] * 100) / 100; out.words[k] = WORDS[k][s.bands[k]] || ''; });
+    AXES.forEach(function (k) { out.axes[k] = Math.round(s.axes[k] * 100) / 100; out.words[k] = SHOW[k][s.bands[k]] || ''; });
     return out;
   }
 

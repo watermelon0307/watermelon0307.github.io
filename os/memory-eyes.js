@@ -218,6 +218,28 @@
   }
 
   // ---------- 05 觀察手記 ----------
+  // 關係底色：角色自己心裡的感覺（模擬），每段聊天後小幅變動、久沒聊會慢慢回到平常。不是對你的評分。
+  var BOND = [['familiarity', '熟悉'], ['warmth', '溫度'], ['trust', '信任'], ['tension', '心結']];
+  function bondPaper() {
+    var b = S.bond; if (!b || !b.axes) return '';
+    return '<section class="mm-paper"><div class="k">關係底色（模擬）</div><h3>' + esc(S.ch.name) + ' 心裡對這段關係的感覺</h3><ul class="mm-bond">' + BOND.map(function (x) {
+      var v = Math.max(0, Math.min(1, +b.axes[x[0]] || 0)), w = (b.words && b.words[x[0]]) || (x[0] === 'tension' ? '沒有放在心上的疙瘩' : '');
+      return '<li><span class="lb">' + x[1] + '</span><span class="bar" role="meter" aria-label="' + x[1] + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(v * 100) + '"><i style="width:' + Math.round(v * 100) + '%"></i></span><small>' + esc(w) + '</small></li>';
+    }).join('') + '</ul><p class="mm-note" style="margin:8px 0 0">這是 ' + esc(S.ch.name) + ' 這個角色的模擬感受，不是對你的評分。每段聊天後只會小幅變動，很久沒聊會慢慢回到平常；TA 不會拿這些來要求你。</p></section>';
+  }
+  // 更正紀錄：記錯的、後來改變的，舊版本都留著
+  function fixPaper() {
+    var FIX = MM.FIX || {}, list = (S.history || []).filter(function (m) { return m.supersededBy && FIX[m.fixKind] && FIX[m.fixKind].fix; })
+      .sort(function (a, b) { return (b.fixedAt || 0) - (a.fixedAt || 0); }).slice(0, 8);
+    if (!list.length) return '';
+    return '<section class="mm-paper"><div class="k">更正紀錄</div><h3>記錯的、後來變了的</h3><ul>' + list.map(function (m) {
+      var now = MM.byId(m.supersededBy), fk = FIX[m.fixKind];
+      return '<li><span><span class="mm-old">' + esc(m.content) + '</span>' + (now ? '<br>→ ' + esc(now.content) : '') +
+        '<br><span class="mm-tag fix">' + esc(fk.tag) + '</span> <small style="color:var(--dim)">' + (m.fixedAt ? MM.fmtD(m.fixedAt) + ' · ' : '') + esc(fk.line) + '</small>' +
+        (m.fixQuote ? '<br><small style="color:var(--sub)">你說：「' + esc(m.fixQuote) + '」</small>' : '') + '</span>' +
+        '<button class="x" data-m="mem" data-id="' + esc(m.id) + '">詳情 ›</button></li>';
+    }).join('') + '</ul></section>';
+  }
   var stateSnap = null, innerSelf = null;
   MM.VIEWS.notes = function () {
     var h = MM.tabs() + MM.head('05', 'Observation Notes', '觀察手記', esc(S.ch.name) + ' 一邊相處一邊寫下的筆記：為什麼記得、還掛在心上的事、你提醒過的話。');
@@ -227,10 +249,11 @@
         idx.map(function (i) { var d = WS.DEFS[i]; return '<li><span style="color:' + d.c + '">●</span><span>' + esc(d.zh) + '　<span class="mm-mono" style="font-size:12px;color:var(--sub)">' + (vals[i] / 100).toFixed(2) + '</span>　<small style="color:var(--dim)">' + esc(WS.band(vals[i])) + '</small></span></li>'; }).join('') +
         '</ul><p class="mm-note" style="margin:8px 0 0">' + esc(WS.NOTICE) + '</p><div style="margin-top:10px"><button class="mm-btn sm" data-m="gallery">走進心象美術館 ›</button></div></section>';
     }
-    if (S.thread) h += '<section class="mm-paper"><div class="k">最近聊到</div><p class="hand">' + esc(S.thread) + '</p></section>';
+    if (S.thread) h += '<section class="mm-paper"><div class="k">最近聊到</div><p class="hand">' + esc(S.thread) + '</p>' + (S.threadStale ? '<p class="mm-note" style="margin:6px 0 0">這段摘要裡有已經更正過的舊內容，' + esc(S.ch.name) + ' 聊天時先不參考它；下次整理聊天時會重寫。</p>' : '') + '</section>';
+    h += bondPaper() + fixPaper();
     var whys = S.active.filter(function (m) { return m.why; }).slice(0, 8);
     h += '<section class="mm-paper"><div class="k">為什麼記得</div><h3>那些我特別留下來的</h3>' + (whys.length ? '<ul>' + whys.map(function (m) { return '<li><span class="hand" style="font-size:14px;line-height:1.9">「' + esc(m.why) + '」</span><button class="x" data-m="mem" data-id="' + esc(m.id) + '">原文 ›</button></li>'; }).join('') + '</ul>' : '<p class="mm-note" style="margin:0">重要的事（重要程度 4 以上）TA 會寫下為什麼記得，目前還沒有。</p>') + '</section>';
-    h += '<section class="mm-paper"><div class="k">還沒結束的事</div><h3>還掛在心上</h3><ul>' + (S.unresolved.map(function (u) { return '<li><span>' + esc(u.content) + '</span><button class="x" data-m="un-close" data-id="' + esc(u.id) + '" aria-label="這件事結束了">結束了 ✓</button></li>'; }).join('') || '<li style="color:var(--dim)">目前沒有。</li>') + '</ul><div class="add"><input id="un-new" maxlength="120" placeholder="例如：等面試結果、下週要一起看電影"><button class="mm-btn sm" data-m="un-add">記下</button></div></section>';
+    h += '<section class="mm-paper"><div class="k">還沒結束的事</div><h3>還掛在心上</h3><ul>' + (S.unresolved.map(function (u) { return '<li><span>' + esc(u.content) + (u.when ? '<small class="mm-when">' + esc(u.when) + '</small>' : '') + '</span><button class="x" data-m="un-close" data-id="' + esc(u.id) + '" aria-label="這件事結束了">結束了 ✓</button></li>'; }).join('') || '<li style="color:var(--dim)">目前沒有。</li>') + '</ul><div class="add"><input id="un-new" maxlength="120" placeholder="例如：等面試結果、下週要一起看電影"><button class="mm-btn sm" data-m="un-add">記下</button></div></section>';
     var selfs = (innerSelf || []).slice(0, 3);
     if (selfs.length) h += '<section class="mm-paper"><div class="k">TA 眼中的自己</div><h3>' + esc(S.ch.name) + ' 怎麼看自己</h3><ul>' + selfs.map(function (s) {
       var t = [s.base, s.current].filter(Boolean).join(' '); return '<li><span' + (s.vetoed ? ' style="text-decoration:line-through;color:var(--dim)"' : '') + '>' + esc(t || s.unsure || '') + (s.unsure && t ? '<br><small style="color:var(--dim)">還不確定：' + esc(s.unsure) + '</small>' : '') + '</span><button class="x" data-m="self-veto" data-v="' + s.version + '" data-undo="' + (s.vetoed ? 1 : 0) + '">' + (s.vetoed ? '恢復' : '不像 TA') + '</button></li>';

@@ -296,6 +296,50 @@
   });
 
   // ============================================================
+  // 主畫面：「你和 TA」主卡（Home.dc.html 的 duo 小組件）的真資料
+  //   挑最近一次一對一聊過天的角色（沒有就第一位）；認識天數從角色加進來那天算（跟 bond.js 一樣）；
+  //   那一句話用角色自己的簽名／一句話介紹，沒有就用你綁定的關係稱號，再沒有就寫從哪一天開始。
+  //   頭像只用網址或內嵌圖片（/uploads 的要經過後端、內建的 SVG 是一個大字，都改用名字的最後一個字）。
+  // ============================================================
+  W.adapt('Home', function (inst) {
+    if (!LIVE || !inst) return;
+    function pic(a) {
+      a = typeof a === 'string' ? a.trim() : '';
+      if (!/^(https?:|data:image\/|blob:|\.?\/(?!uploads\/))/.test(a) || /\.svg(?:[?#]|$)/i.test(a)) return '';
+      try { return new URL(a, window.top.location.href).href; } catch (e) { return ''; }
+    }
+    function bondTitle(ch) { try { var b = JSON.parse(localStorage.getItem('warmth.bond.' + ch.id) || 'null'); return b && b.t ? String(b.t) : ''; } catch (e) { return ''; } }
+    var refresh = debounce(function () {
+      Promise.all([
+        W.api('/api/characters'),
+        W.api('/api/conversations').catch(function () { return []; }),
+        W.api('/api/bootstrap').catch(function () { return null; })
+      ]).then(function (r) {
+        var chars = (Array.isArray(r[0]) ? r[0] : []).filter(function (c) { return c && c.kind !== 'npc'; });
+        if (!chars.length) { inst.wosDuo = null; W.refresh(); return; }
+        var byId = {}; chars.forEach(function (c) { byId[c.id] = c; });
+        var best = null, bt = -1;
+        (Array.isArray(r[1]) ? r[1] : []).forEach(function (c) {
+          if (!c || c.type !== 'direct' || !c.members || c.members.length !== 1 || !byId[c.members[0]]) return;
+          var t = Number(c.lastMessageAt) || 0;
+          if (t > bt) { bt = t; best = byId[c.members[0]]; }
+        });
+        var ch = best || chars[0], u = (r[2] && r[2].user) || {}, d = ch.data || {};
+        var sig = String(d.signature || d.tagline || '').replace(/\s+/g, ' ').trim(), bt2 = bondTitle(ch), since = Number(ch.createdAt) || Date.now(), sd = new Date(since);
+        var line = sig ? sig.slice(0, 40) : bt2 ? '你們是「' + bt2 + '」' : '從 ' + sd.getFullYear() + ' 年 ' + (sd.getMonth() + 1) + ' 月 ' + sd.getDate() + ' 日開始。';
+        inst.wosDuo = {
+          me: { name: String(u.nickname || u.name || '你').slice(0, 10), pic: pic(u.avatar) },
+          ch: { name: String(ch.name || 'TA').slice(0, 10), pic: pic(ch.avatar), since: since },
+          line: line
+        };
+        W.refresh();
+      }).catch(function (e) { console.warn('[WOS] home duo', e); });
+    }, 300);
+    refresh();
+    W.on(function (ev) { if (ev && (ev.type === 'refresh' || ev.type === 'message')) refresh(); });
+  });
+
+  // ============================================================
   // 主畫面：套用 Icon 工坊的圖示風格與導入圖片（原型模式也有效）
   // ============================================================
   W.adapt('Home', function (inst) {

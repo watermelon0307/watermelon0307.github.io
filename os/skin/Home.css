@@ -1,0 +1,76 @@
+/* 主畫面（Home）的統一介面：霧 Mist（淺色預設＋夜）（os/skin/kit.css）
+   2026-12「冬窗」：安靜、偏單色的冬天氣氛——預設桌布上慢慢落的細雪、夜裡從右上角透進來的窗光、
+   第一頁最上面的「你和 TA」主卡（Home.dc.html 的 .wduo）、更像紙的拍立得、浮起來的 Dock。
+   顏色全走變數：桌布深淺看 .hroot / .hroot.lt（主畫面的字、玻璃跟著桌布，不是系統配色），系統配色看 html.wk-night。
+   不碰：App 圖示與點開的方式、Dock 的位置、頁點、小組件的資料、捲動與觸控（這頁沒有捲動容器，翻頁是自己的手勢）。
+   效能：雪是 18 顆各自獨立的小點（每顆只有幾 px 的圖層，只動 transform），不畫整張大圖；沒有 backdrop-filter、filter、will-change。
+   減少動態、簡化特效（wk-lite）時雪整個不出現；被別的 App 蓋住時 bridge.css 會讓動畫停下來。 */
+
+/* ── 夜的預設桌布：星雲的藍紫粉光暈換成冷白的窗光（底色深灰藍不變，是核准過的夜） ── */
+html.wk.wk-night { --nw-o1: rgba(214, 222, 232, .17); --nw-o2: rgba(150, 164, 182, .14); --nw-o3: rgba(196, 206, 220, .09); }
+html.wk.wk-night[data-wos-tone="deep"] { --nw-o1: rgba(200, 210, 226, .15); --nw-o2: rgba(120, 136, 160, .14); --nw-o3: rgba(180, 192, 210, .07); }
+
+/* ── 氣氛層（只在預設桌布：霧／粉雲／薄荷雲與夜藍；自己選的桌布、相片不加） ── */
+html.wk .hatmo { position: absolute; inset: 0; overflow: hidden; pointer-events: none; display: none; }
+html.wk .hroot.wdef .hatmo { display: block; }
+/* 夜：右上角的窗光＋左下一點冷霧＋底部壓暗，像隔著結霜的窗看出去 */
+html.wk .hroot.wdef:not(.lt) .hatmo::before {
+  content: ''; position: absolute; inset: 0;
+  background:
+    radial-gradient(90% 46% at 92% -6%, rgba(232, 238, 246, .13), rgba(232, 238, 246, 0) 68%),
+    radial-gradient(70% 34% at -6% 96%, rgba(206, 216, 230, .08), rgba(206, 216, 230, 0) 70%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0) 58%, rgba(6, 8, 12, .28));
+}
+/* 霧：底部一層低低的白霧，像紙放在窗邊 */
+html.wk .hroot.wdef.lt .hatmo::before {
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(120% 30% at 50% 104%, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 72%);
+}
+/* 細雪：每顆各自往下落、稍微往旁邊飄 */
+html.wk .hatmo i {
+  position: absolute; left: var(--x); top: -12px; width: var(--s); height: var(--s); border-radius: 50%;
+  background: #FFFFFF; opacity: var(--o);
+  box-shadow: 0 0 4px rgba(255, 255, 255, .55);
+  animation: hsnFall var(--d) linear var(--dl) infinite;
+}
+/* 淺桌布上白點看不見：白芯＋一圈淡墨色的邊，讀起來是雪不是灰塵 */
+html.wk .hroot.lt .hatmo i {
+  box-shadow: 0 0 0 .6px color-mix(in srgb, var(--wk-ink) 16%, transparent), 0 1px 3px color-mix(in srgb, var(--wk-ink) 18%, transparent);
+  opacity: calc(var(--o) * .95);
+}
+@keyframes hsnFall {
+  from { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(calc(var(--dx) * .6), 440px, 0); }
+  to { transform: translate3d(var(--dx), 880px, 0); }
+}
+html.wk.wk-lite .hatmo i { display: none; }
+@media (prefers-reduced-motion: reduce) { html.wk .hatmo i { display: none; } }
+
+/* ── 大時鐘上的日期：小一點、字距開一點，像印刷品的副標 ── */
+html.wk .hroot .dl { letter-spacing: .12em !important; }
+
+/* ── 小組件（預設玻璃）：夜裡的玻璃偏中性灰，不帶藍；邊緣一條很淡的上緣光 ── */
+html.wk .hroot:not(.lt) { --hw-rgb: 34, 39, 47; --hglass: rgba(34, 39, 47, .5); --htile: rgba(34, 39, 47, .55); --hw-edge: inset 0 0 0 1px rgba(214, 224, 236, .1), inset 0 1px 0 rgba(255, 255, 255, .06); }
+html.wk[data-wos-tone="deep"] .hroot:not(.lt) { --hw-rgb: 22, 26, 32; --hglass: rgba(22, 26, 32, .5); --htile: rgba(22, 26, 32, .55); }
+
+/* ── 你和 TA：主卡的頭像在夜裡是霧白的圈，霧裡是白圈（變數已在頁面裡處理），這裡只補數字的顏色 ── */
+html.wk .wgt.wk-duo .dud b { color: var(--wi); }
+html.wk .wgt.wk-duo.wl .dua:not(.due) { box-shadow: 0 0 0 2.5px rgba(255, 255, 255, .92), 0 10px 20px -12px rgba(40, 56, 80, .45); }
+
+/* ── 拍立得（相框小組件選「拍立得」）：像一疊放在桌上的相片——微微歪一點、後面多一張紙 ── */
+html.wk .wgt.wk-photo .pf-polaroid { transform: rotate(-2.2deg); }
+html.wk .wgt.wk-photo.m .pf-polaroid { transform: rotate(-1.2deg); }
+html.wk .wgt.wk-photo .pf-polaroid::after {
+  content: ''; position: absolute; inset: 2px -2px -2px 2px; z-index: -1; border-radius: 8px;
+  background: #F1ECE2; transform: rotate(4.5deg); box-shadow: 0 4px 10px rgba(0, 0, 0, .18);
+}
+html.wk .wgt.wk-photo .pf-polaroid::before { background: #FBF9F4; box-shadow: 0 8px 18px -6px rgba(0, 0, 0, .34), inset 0 0 0 1px rgba(0, 0, 0, .04); }
+html.wk .wgt.wk-photo .pf-polaroid .phi { filter: none; }
+html.wk .wgt.wk-photo .pf-polaroid .phc { font-family: var(--wk-serif); font-weight: 500; letter-spacing: .04em; color: #4A4640; }
+/* 相片要露出歪掉的角：拍立得那一格的玻璃底拿掉 */
+html.wk .wgt.wk-photo:has(.pf-polaroid) { overflow: visible; background: none !important; box-shadow: none !important; }
+
+/* ── Dock：浮起來的長膠囊，上緣一條光；夜裡偏中性灰 ── */
+html.wk .hroot .gw[aria-hidden="true"] { border-radius: 36px !important; }
+html.wk .hroot:not(.lt) .gw[aria-hidden="true"] { background: rgba(var(--hw-rgb), .46); box-shadow: inset 0 0 0 1px rgba(214, 224, 236, .1), inset 0 1px 0 rgba(255, 255, 255, .08), 0 18px 40px -20px rgba(0, 0, 0, .7); }
+html.wk .hroot.lt .gw[aria-hidden="true"] { box-shadow: var(--hw-edge), 0 18px 40px -22px var(--hsc, rgba(50, 72, 100, .45)); }

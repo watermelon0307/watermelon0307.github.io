@@ -201,3 +201,10 @@ html.wk #mroot :is(.mm-field textarea, .mm-field input, .mm-field select, .mm-pa
 html.wk #mroot :is(.mm-btn.pri, .mm-btn.gold, .mm-fab) { border-radius: var(--wk-btn-r); box-shadow: var(--wk-btn-shadow); }
 html.wk #mroot .mm-sfoot .mm-btn { border-radius: var(--wk-btn-r); }
 html.wk #mroot .mm-tabs .mm-chip.on, html.wk #mroot .mm-seg .mm-chip.on { color: var(--wk-acc); }
+/* 出處與更正、關係底色（yw-mind） */
+html.wk #mroot .mm-tag.fix { color: var(--wk-ink); background: var(--wk-acc-soft); box-shadow: none; }
+html.wk #mroot :is(.mm-srcnote, .mm-bond small) { color: var(--wk-ink-3); }
+html.wk #mroot .mm-old { color: var(--wk-ink-3); }
+html.wk #mroot .mm-when { color: var(--wk-ink-2); background: var(--wk-surface-2); box-shadow: none; font-family: var(--wk-sans); }
+html.wk #mroot .mm-bond .bar { background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #mroot .mm-bond .bar i { background: var(--wk-acc); opacity: 1; }
