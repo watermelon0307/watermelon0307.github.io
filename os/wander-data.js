@@ -734,6 +734,36 @@
     return { id: id, type: 'scene', rect: rect, scene: { items: it, paths: paths, pw: 2.2, pc: 'stone', hub: S, pos: [cx, cz], top: 8, spots: [S, B, C, N, D, A].concat(o.spots || []), gates: [['S', cx, cx, z1 - 10]], trees: { n: Math.round(W * H / 190), kinds: [null, 'maple', 'bamboo', 'ginkgo', 'peach'], hmin: 5, hmax: 8 } } };
   }
 
+  /* 一整圈城牆：牆是一條條窄長的景區（夾在內外兩條環城路中間）。gx／gz＝有城門的街（牆在這些街上留門洞、上面架過梁；其餘的街到牆就斷）。main＝正門所在的街，上面蓋大城樓 */
+  function wallRing(X0, X1, Z0, Z1, T, gx, gz, o) {
+    o = o || {}; var H = o.h || 12, hw = 7, out = [], WO = { c: 'grey', st: 'stone', cl: 'flood' }, LO = { c: 'grey', st: 'stone', noMap: true }, n = 0;
+    function mg(v) { return v === 0 ? 17 : 12; }
+    function tower(q, big) { return { t: 'hall', q: q, y: H, o: { h: big ? 7.5 : 5, dbl: !!big, c: 'red', rc: [86, 88, 92], noMap: true, noPlq: !big, bay: 4.4 } }; }
+    function zone(rect, items, gate) { out.push({ id: 'wall' + (n++), type: 'scene', rect: rect, scene: { ground: 'walk', items: items, paths: [], pw: 0, hub: [gate[2], gate[3]], pos: [(rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2], top: H + 8, spots: [[gate[2], gate[3]]], gates: [gate] } }); }
+    [[Z0 - T / 2, 'S', 1], [Z1 + T / 2, 'N', -1]].forEach(function (S) {
+      var zc = S[0], bx = [X0 - T].concat(gx).concat([X1 + T]), i;
+      for (i = 0; i + 1 < bx.length; i++) {
+        var xa = bx[i], xb = bx[i + 1], first = i === 0, last = i + 2 === bx.length, wa = first ? X0 - T / 2 - hw : xa + mg(xa), wb = last ? X1 + T / 2 + hw : xb - mg(xb), it = [{ t: 'box', q: [wa, zc - hw, wb, zc + hw], y1: H, o: WO }], k;
+        if (!first) { it.push({ t: 'box', q: [xa - mg(xa), zc - hw, xa + mg(xa), zc + hw], y0: 7, y1: H, o: LO, keep: false }); it.push(tower(xa === 0 ? [xa - 21, zc - 9, xa + 21, zc + 9] : [xa - 9, zc - 5, xa + 9, zc + 5], xa === 0)); if (xa === 0) it.push({ t: 'lmglow', at: [xa, zc], r: 16, y: H + 4, n: 8, size: 5, c: [255, 196, 120] }); }
+        if (first) it.push(tower([wa, zc - hw, wa + 14, zc + hw], false)); if (last) it.push(tower([wb - 14, zc - hw, wb, zc + hw], false));
+        for (k = wa + 20; k < wb - 10; k += 34) it.push({ t: 'glow', at: [k, zc + S[2] * (hw + 0.5)], y: H - 0.6, size: 3, c: [255, 190, 110] });
+        var xm = (Math.max(wa, xa + 20) + Math.min(wb, xb - 20)) / 2; zone([xa, zc - T / 2, xb, zc + T / 2], it, [S[1], xm, xm, zc + S[2] * (T / 2 - 11)]);
+      }
+    });
+    [[X0 - T / 2, 'E', 1], [X1 + T / 2, 'W', -1]].forEach(function (S) {
+      var xc = S[0], bz = [Z0].concat(gz).concat([Z1]), i;
+      for (i = 0; i + 1 < bz.length; i++) {
+        var za = bz[i], zb = bz[i + 1], first = i === 0, last = i + 2 === bz.length, wa = first ? Z0 + 9 : za + mg(za), wb = last ? Z1 - 9 : zb - mg(zb), it = [{ t: 'box', q: [xc - hw, wa, xc + hw, wb], y1: H, o: WO }], k;
+        if (first) it.push({ t: 'box', q: [xc - hw, Z0 - T / 2 + hw - 1, xc + hw, wa], y0: 6, y1: H, o: LO, keep: false }); else { it.push({ t: 'box', q: [xc - hw, za - mg(za), xc + hw, za + mg(za)], y0: 7, y1: H, o: LO, keep: false }); it.push(tower([xc - 9, za - 21, xc + 9, za + 21], true)); it.push({ t: 'lmglow', at: [xc, za], r: 16, y: H + 4, n: 8, size: 5, c: [255, 196, 120] }); }
+        if (last) it.push({ t: 'box', q: [xc - hw, wb, xc + hw, Z1 + T / 2 - hw + 1], y0: 6, y1: H, o: LO, keep: false });
+        for (k = wa + 20; k < wb - 10; k += 34) it.push({ t: 'glow', at: [xc + S[2] * (hw + 0.5), k], y: H - 0.6, size: 3, c: [255, 190, 110] });
+        var zm = (wa + wb) / 2; zone([xc - T / 2, za, xc + T / 2, zb], it, [S[1], zm, xc + S[2] * (T / 2 - 11), zm]);
+      }
+    });
+    return out;
+  }
+  var TANG = { c: [226, 220, 208], rc: [72, 74, 80] };
+
   /* ───────── 杭州：西湖一圈（蘇堤、白堤、三潭印月、雷峰塔、保俶塔）、靈隱、龍井茶山、西溪、運河邊的水鄉街、河坊街與吳山、錢江新城 ───────── */
   var hangzhou = {
     id: 'hangzhou', name: '杭州', neon: [{ axis: 'x', at: 40, from: -180, to: 100, big: 1 }, { axis: 'x', at: 180, from: -460, to: 240 }], en: 'HANGZHOU', country: '中國', lat: 30.27, lng: 120.15, tz: 8,
@@ -971,8 +1001,8 @@
         paths: [[-70, -134, -70, -166], [-70, -166, -92, -182], [-92, -182, -70, -198], [-70, -166, -48, -182], [-48, -182, -70, -198]], pw: 0, hub: [-70, -166], pos: [-70, -220], top: 14, spots: [[-70, -166], [-92, -182], [-48, -182], [-70, -198]], gates: [['S', -70, -70, -134]] } },
       { id: 'panmen', type: 'scene', rect: [-420, 440, -140, 720], scene: {
         items: [
-          { t: 'water', q: [-404, 640, -156, 672], ax: 'x' }, { t: 'box', q: [-400, 606, -300, 618], y1: 8, o: { c: 'grey', st: 'brick', cl: 'flood' } }, { t: 'box', q: [-260, 606, -160, 618], y1: 8, o: { c: 'grey', st: 'brick', cl: 'flood' } },
-          { t: 'box', q: [-300, 600, -260, 624], y1: 9.5, o: { c: 'grey', st: 'brick', cl: 'flood', noMap: true }, keep: false }, { t: 'hall', q: [-298, 603, -262, 621], y: 9.5, o: { h: 5, dbl: true, c: 'red', rc: 'black', noMap: true, noPlq: true } }, { t: 'map', q: [-300, 600, -286, 624], top: 20 }, { t: 'map', q: [-274, 600, -260, 624], top: 20 },
+          { t: 'water', q: [-404, 640, -156, 672], ax: 'x' }, { t: 'box', q: [-400, 606, -300, 618], y1: 8, o: { c: 'grey', st: 'stone', cl: 'flood' } }, { t: 'box', q: [-260, 606, -160, 618], y1: 8, o: { c: 'grey', st: 'stone', cl: 'flood' } },
+          { t: 'box', q: [-300, 600, -260, 624], y1: 9.5, o: { c: 'grey', st: 'stone', cl: 'flood', noMap: true }, keep: false }, { t: 'hall', q: [-298, 603, -262, 621], y: 9.5, o: { h: 5, dbl: true, c: 'red', rc: 'black', noMap: true, noPlq: true } }, { t: 'map', q: [-300, 600, -286, 624], top: 20 }, { t: 'map', q: [-274, 600, -260, 624], top: 20 },
           { t: 'bridge', at: [-280, 656], len: 44, w: 6, ax: 'z', arc: 3.2 },
           { t: 'pagoda', at: [-350, 510], r: 5.2, n: 7, o: { c: [204, 178, 140], rc: [92, 84, 80], fh: 4.6, taper: 0.06 } },
           { t: 'lake', e: [-214, 526, 40, 30, 0.2], kinds: ['willow', 'peach'], gap: 0.5 }, { t: 'pav', at: [-214, 480], r: 3, n: 6 }, { t: 'hall', q: [-232, 566, -196, 578], o: { h: 4.4, c: 'white', rc: 'black', porch: 'n', pd: 2, noPlq: true } }, { t: 'boat', at: [-200, 656], ax: 'x', big: 1 }, { t: 'boat', at: [-360, 652], ax: 'x' }
@@ -1115,7 +1145,7 @@
           { t: 'isle', at: [-70, -1010], r: 56, rz: 44, pav: 6, pr: 3.4, trees: 12, kind: 'peach' }, { t: 'isle', at: [80, -1030], r: 44, pav: 4, pr: 3, trees: 10 }, { t: 'isle', at: [-40, -880], r: 50, rz: 40, pav: 8, pr: 3.6, tiers: 2, trees: 12, kind: 'ginkgo' }, { t: 'isle', at: [110, -900], r: 40, rz: 34, trees: 9, kind: 'maple' },
           { t: 'causeway', pts: [[-225.6, -985], [-126, -1010]], w: 7, gap: 12 }, { t: 'causeway', pts: [[-14, -1010], [36, -1030]], w: 7, gap: 12, bridges: [[10, -1020, 14, 'x', 1.4]] }, { t: 'causeway', pts: [[-40, -966], [-40, -920]], w: 7, gap: 12 }, { t: 'causeway', pts: [[10, -880], [70, -900]], w: 7, gap: 12, bridges: [[40, -890, 14, 'x', 1.4]] }, { t: 'causeway', pts: [[-40, -840], [-40, -734]], w: 7, gap: 12, bridges: [[-40, -790, 14, 'z', 1.4]] },
           { t: 'lotus', at: [150, -820], r: 20 }, { t: 'lotus', at: [-150, -860], r: 16 }, { t: 'lotus', at: [140, -1090], r: 14 },
-          { t: 'box', q: [-262, -690, -52, -678], y1: 12, o: { c: 'grey', st: 'brick', cl: 'flood' } }, { t: 'box', q: [-28, -690, 262, -678], y1: 12, o: { c: 'grey', st: 'brick', cl: 'flood' } }, { t: 'box', q: [-52, -690, -28, -678], y0: 6, y1: 12, o: { c: 'grey', st: 'brick', noMap: true }, keep: false },
+          { t: 'box', q: [-262, -690, -52, -678], y1: 12, o: { c: 'grey', st: 'stone', cl: 'flood' } }, { t: 'box', q: [-28, -690, 262, -678], y1: 12, o: { c: 'grey', st: 'stone', cl: 'flood' } }, { t: 'box', q: [-52, -690, -28, -678], y0: 6, y1: 12, o: { c: 'grey', st: 'stone', noMap: true }, keep: false },
           { t: 'hall', q: [-56, -692, -24, -676], y: 12, o: { h: 5, dbl: true, c: 'red', rc: 'black', noMap: true, noPlq: true } },
           { t: 'hill', e: [-210, -1150, 50, 34, 16], trees: 40 }, { t: 'pagoda', at: [-210, -1150], y: 'g', r: 3.6, n: 7, o: { c: [228, 190, 96], rc: [96, 100, 104], fh: 3.6, taper: 0.07 } },
           { t: 'boat', at: [-60, -760], ax: 'x', big: 1, c: [150, 96, 70] }, { t: 'boat', at: [20, -752], ax: 'x' }
@@ -1152,8 +1182,8 @@
         pw: 0, hub: [70, 460], pos: [70, 480], top: 16, spots: [[70, 460], [-90, 460], [210, 460], [-90, 520], [210, 520], [70, 448]], gates: [['N', 70, 70, 366], ['S', 20, 20, 606], ['W', 460, -110, 460], ['E', 460, 250, 460]] } },
       { id: 'zhonghuamen', type: 'scene', rect: [-280, 900, 0, 1100], scene: {
         items: [
-          { t: 'box', q: [-250, 960, -145, 988], y1: 15, o: { c: 'grey', st: 'brick', cl: 'flood' } }, { t: 'box', q: [-135, 960, -30, 988], y1: 15, o: { c: 'grey', st: 'brick', cl: 'flood' } }, { t: 'box', q: [-145, 960, -135, 988], y0: 6, y1: 15, o: { c: 'grey', st: 'brick', noMap: true }, keep: false }, { t: 'box', q: [-250, 1004, -145, 1022], y1: 12, o: { c: 'grey', st: 'brick', cl: 'flood' } }, { t: 'box', q: [-135, 1004, -30, 1022], y1: 12, o: { c: 'grey', st: 'brick', cl: 'flood' } }, { t: 'box', q: [-145, 1004, -135, 1022], y0: 6, y1: 12, o: { c: 'grey', st: 'brick', noMap: true }, keep: false }, { t: 'box', q: [-250, 1040, -145, 1058], y1: 12, o: { c: 'grey', st: 'brick', cl: 'flood' } }, { t: 'box', q: [-135, 1040, -30, 1058], y1: 12, o: { c: 'grey', st: 'brick', cl: 'flood' } }, { t: 'box', q: [-145, 1040, -135, 1058], y0: 6, y1: 12, o: { c: 'grey', st: 'brick', noMap: true }, keep: false },
-          { t: 'box', q: [-250, 990, -238, 1050], y1: 12, o: { c: 'grey', st: 'brick' } }, { t: 'box', q: [-42, 990, -30, 1050], y1: 12, o: { c: 'grey', st: 'brick' } },
+          { t: 'box', q: [-250, 960, -145, 988], y1: 15, o: { c: 'grey', st: 'stone', cl: 'flood' } }, { t: 'box', q: [-135, 960, -30, 988], y1: 15, o: { c: 'grey', st: 'stone', cl: 'flood' } }, { t: 'box', q: [-145, 960, -135, 988], y0: 6, y1: 15, o: { c: 'grey', st: 'stone', noMap: true }, keep: false }, { t: 'box', q: [-250, 1004, -145, 1022], y1: 12, o: { c: 'grey', st: 'stone', cl: 'flood' } }, { t: 'box', q: [-135, 1004, -30, 1022], y1: 12, o: { c: 'grey', st: 'stone', cl: 'flood' } }, { t: 'box', q: [-145, 1004, -135, 1022], y0: 6, y1: 12, o: { c: 'grey', st: 'stone', noMap: true }, keep: false }, { t: 'box', q: [-250, 1040, -145, 1058], y1: 12, o: { c: 'grey', st: 'stone', cl: 'flood' } }, { t: 'box', q: [-135, 1040, -30, 1058], y1: 12, o: { c: 'grey', st: 'stone', cl: 'flood' } }, { t: 'box', q: [-145, 1040, -135, 1058], y0: 6, y1: 12, o: { c: 'grey', st: 'stone', noMap: true }, keep: false },
+          { t: 'box', q: [-250, 990, -238, 1050], y1: 12, o: { c: 'grey', st: 'stone' } }, { t: 'box', q: [-42, 990, -30, 1050], y1: 12, o: { c: 'grey', st: 'stone' } },
           { t: 'hall', q: [-164, 962, -116, 986], y: 15, o: { h: 6, dbl: true, c: 'red', rc: 'black', noMap: true, noPlq: true } },
           { t: 'ramp', q: [-236, 992, -226, 1048], ya: 0.2, yb: 12, c: 'grey' }, { t: 'ramp', q: [-54, 992, -44, 1048], ya: 0.2, yb: 12, c: 'grey' },
           { t: 'water', q: [-266, 1076, -14, 1090], ax: 'x' }, { t: 'bridge', at: [-140, 1083], len: 22, w: 8, ax: 'z', arc: 1.2 },
@@ -1232,6 +1262,167 @@
     { id: 'm_hanzhongmen', n: '漢中門站', k: 'metro', lp: [-840, -80] }, { id: 'm_daxinggong', n: '大行宮站', k: 'metro', lp: [0, -80] }, { id: 'm_minggugong', n: '明故宮站', k: 'metro', lp: [280, -80] }, { id: 'm_muxuyuan', n: '苜蓿園站', k: 'metro', lp: [560, -80] }, { id: 'm_jimingsi', n: '雞鳴寺站', k: 'metro', lp: [0, -640] }, { id: 'm_fuzimiao', n: '夫子廟站', k: 'metro', lp: [0, 200] }
   ]);
 
+  /* ───────── 西安：一整圈城牆、鐘樓鼓樓、回民街、碑林書院門、大雁塔與大唐不夜城、小雁塔、陝西歷史博物館、大明宮、大唐芙蓉園、高新區 ───────── */
+  var xian = {
+    id: 'xian', name: '西安', en: "XI'AN", country: '中國', lat: 34.26, lng: 108.94, tz: 8, neon: [{ axis: 'z', at: 0, from: -420, to: 420, big: 1 }, { axis: 'x', at: 0, from: 640, to: 920, minTop: 8 }],
+    admin: [['碑林區', '城牆內南半、書院門、小雁塔', 120, ['鐘樓', '碑林', '書院門', '永寧門', '小雁塔']], ['蓮湖區', '城牆內西北、回民街', 110, ['鼓樓', '回民街']], ['新城區', '城牆內東北', 80, []], ['雁塔區', '大雁塔、不夜城、博物館、高新', 130, ['大雁塔', '大唐不夜城', '陝西歷史博物館', '大唐芙蓉園']],
+      ['未央區', '大明宮、北郊', 80, ['大明宮']], ['灞橋區', '東郊', 40, []], ['長安區', '南郊', 40, []], ['臨潼區', '兵馬俑、華清池', 40, []], ['閻良區', '', 20, []], ['高陵區', '', 20, []], ['鄠邑區', '', 20, []]],
+    note: '這一版是壓縮還原：城牆是完整的一圈，但只在東西南北四條大街和南北各兩條街開門洞；城牆上面還不能走。兵馬俑、華清池在城外很遠，沒有建。',
+    meet: '黃昏在鐘樓底下會合', currency: '¥', seed: 20261210, hScale: 0.72, freeze: false, fallbackDistrict: 'east',
+    bounds: { x0: -1400, x1: 1400, z0: -1100, z1: 1180 }, outer: 2400,
+    warp: { rot: 0, a1: 0, l1: 1100, p1: 0, a2: 0, l2: 480, m2: 900, p2: 0, b1: 0, n1: 860, q1: 0, b2: 0, n2: 370, o2: 720, q2: 0 },
+    roadW: { ave: 26, st: 15, lane: 8.5, ped: 14 },
+    water: [], riverPath: [],
+    regions: [{ id: 'city',
+      xs: [L(-1400, 'st'), L(-1260, 'lane'), L(-1120, 'ave', '太白路'), L(-980, 'lane'), L(-840, 'st', '勞動路'), L(-748, 'st', '環城西路'), L(-700, 'lane', '順城西巷'), L(-560, 'lane', '灑金橋'), L(-420, 'st', '含光路'), L(-280, 'lane', '北院門'), L(-140, 'st', '竹笆市'), L(0, 'ave', '南北大街'), L(140, 'st', '柏樹林'), L(280, 'lane'), L(420, 'st', '和平路'), L(560, 'lane'), L(700, 'lane', '順城東巷'), L(748, 'st', '環城東路'), L(840, 'st'), L(980, 'lane'), L(1120, 'ave', '太乙路'), L(1260, 'lane'), L(1400, 'st')],
+      zs: [L(-1100, 'st'), L(-960, 'lane'), L(-820, 'ave', '自強路'), L(-660, 'st', '太華路'), L(-508, 'st', '環城北路'), L(-460, 'lane', '順城北巷'), L(-345, 'lane', '西五路'), L(-230, 'st', '蓮湖路'), L(-115, 'lane', '西羊市'), L(0, 'ave', '東西大街'), L(115, 'lane', '粉巷'), L(230, 'st', '東木頭市'), L(345, 'lane', '書院門'), L(460, 'lane', '順城南巷'), L(508, 'st', '環城南路'), L(640, 'st', '友誼路'), L(780, 'lane'), L(920, 'ave', '小寨路'), L(1060, 'lane'), L(1180, 'st')] }],
+    over: [{ axis: 'x', at: -280, from: -345, to: -115, cls: 'ped', name: '北院門・回民街' }, { axis: 'z', at: 345, from: 0, to: 280, cls: 'ped', name: '書院門' }],
+    commercial: [{ axis: 'z', at: 0, from: -700, to: 700 }, { axis: 'x', at: 0, from: -460, to: 460 }, { axis: 'x', at: -280, from: -345, to: 0 }, { axis: 'z', at: -115, from: -420, to: -140 }, { axis: 'z', at: 345, from: 0, to: 280 }, { axis: 'x', at: 0, from: 640, to: 920 }, { axis: 'z', at: 920, from: -420, to: 420 }, { axis: 'z', at: 230, from: -420, to: 420 }],
+    leafy: [{ axis: 'z', at: 508, from: -748, to: 748 }, { axis: 'z', at: -508, from: -748, to: 748 }, { axis: 'x', at: -748, from: -508, to: 508 }, { axis: 'x', at: 748, from: -508, to: 508 }, { axis: 'x', at: 0, from: 508, to: 1180 }, { axis: 'z', at: 640, from: -840, to: 840 }, { axis: 'z', at: 230, from: -700, to: 700 }],
+    links: [],
+    plan: { views: ['zhonglou', 'yongning', 'dayanta', 'huimin', 'furong'], rainViews: ['museum', 'tea'], firstView: 'zhonglou', night: ['huimin', 'buyecheng', 'dessert'], lunch: 'noodle', dinner: 'snack', skyline: 'zhonglou' },
+    climate: { temp: { winter: [-3, 6], spring: [9, 22], summer: [23, 34], autumn: [9, 20] }, wx: beijing.climate.wx },
+    home: { look: [0, 0, 100], pos: [-600, 1800, 2500], fov: 30 },
+    metro: [{ id: 'L2', name: '2 號線', color: '#D98A8A', stops: ['m_beidajie', 'm_zhonglou', 'm_yongningmen', 'm_xiaozhai'] }, { id: 'L1', name: '1 號線', color: '#8AA6D9', stops: ['m_sajinqiao', 'm_beidajie', 'm_chaoyangmen'] }, { id: 'L3', name: '3 號線', color: '#C49AD9', stops: ['m_xiaozhai', 'm_dayanta'] }, { id: 'L4', name: '4 號線', color: '#8FBF9A', stops: ['m_daminggong', 'm_heping', 'm_dayanta', 'm_furong'] }],
+    zones: wallRing(-700, 700, -460, 460, 48, [-420, 0, 420], [0]).concat([
+      { id: 'zhonglou', type: 'scene', rect: [0, -115, 140, 0], scene: { ground: 'plaza',
+        items: [
+          { t: 'box', q: [44, -84, 96, -32], y1: 8.6, o: { c: 'grey', st: 'stone', cl: 'flood' } }, { t: 'hall', q: [50, -78, 90, -38], y: 8.6, o: { h: 7, c: 'red', rc: [74, 104, 92], dbl: true, noMap: true, bay: 4.4, porch: 'nsew', pd: 2.4 } },
+          { t: 'frust', at: [70, -58], a: [15, 15], b: [0.3, 0.3], y0: 24.4, y1: 31, o: { c: [74, 104, 92], st: 'glaze' } }, { t: 'lathe', at: [70, -58], prof: [[0.9, 30.6], [1.3, 32], [0.2, 34.4]], seg: 8, o: { c: 'gold' }, keep: false }, { t: 'lmglow', at: [70, -58], r: 30, y: 6, n: 10, size: 6, c: [255, 196, 120] },
+          { t: 'row', a: [22, -100], b: [22, -16], planter: 1, gap: 14, fc: [214, 112, 120] }, { t: 'row', a: [120, -100], b: [120, -16], planter: 1, gap: 14, fc: [230, 190, 96] }, { t: 'row', a: [34, -104], b: [108, -104], lantern: 1, gap: 18 }
+        ],
+        paths: [[70, -12, 30, -18], [30, -18, 30, -98], [30, -98, 110, -98], [110, -98, 110, -18], [110, -18, 70, -12]], pw: 0, hub: [70, -12], pos: [70, -58], top: 34, spots: [[70, -12], [30, -18], [110, -18], [30, -98], [110, -98]], gates: [['S', 70, 70, -12]] } },
+      { id: 'gulou', type: 'scene', rect: [-280, -115, -140, 0], scene: { ground: 'plaza',
+        items: [
+          { t: 'box', q: [-248, -88, -172, -58], y1: 8, o: { c: 'grey', st: 'stone', cl: 'flood' } }, { t: 'box', q: [-218, -88, -202, -58], y0: 0.15, y1: 5, o: { c: 'black', noMap: true }, keep: false },
+          { t: 'hall', q: [-244, -86, -176, -60], y: 8, o: { h: 7.5, c: 'red', rc: [86, 88, 92], dbl: true, noMap: true, bay: 4.6, porch: 'ns', pd: 2.2 } }, { t: 'lmglow', at: [-210, -73], r: 34, y: 6, n: 10, size: 6, c: [255, 196, 120] },
+          { t: 'row', a: [-262, -30], b: [-158, -30], lantern: 1, gap: 16 }, { t: 'row', a: [-262, -16], b: [-158, -16], kind: 'ginkgo', gap: 15, h: 7, r: 2.3 }
+        ],
+        paths: [[-210, -12, -210, -40], [-210, -40, -256, -40], [-210, -40, -162, -40], [-256, -40, -256, -100], [-162, -40, -162, -100]], pw: 0, hub: [-210, -40], pos: [-210, -73], top: 26, spots: [[-210, -40], [-256, -40], [-162, -40]], gates: [['S', -210, -210, -12], ['W', -100, -256, -100], ['E', -100, -162, -100]] } },
+      { id: 'beilin', type: 'scene', rect: [140, 345, 280, 460], scene: {
+        items: [
+          { t: 'wall', q: [160, 362, 260, 362], h: 3.2, c: 'red', cap: 'black' }, { t: 'wall', q: [160, 362, 160, 440], h: 3.2, c: 'red', cap: 'black' }, { t: 'wall', q: [260, 362, 260, 440], h: 3.2, c: 'red', cap: 'black' },
+          { t: 'hall', q: [186, 372, 234, 388], o: { h: 6, dbl: true, c: 'red', rc: [86, 88, 92], base: [1.6, 0.7], bay: 4.4, porch: 's', pd: 2 } }, { t: 'pav', at: [210, 414], r: 4, n: 8, tiers: 2, rc: 'green' },
+          { t: 'hall', q: [168, 396, 180, 432], o: { h: 4, gab: true, c: 'red', rc: [86, 88, 92], open: true, noMap: true, noPlq: true, bay: 3.6 } }, { t: 'hall', q: [240, 396, 252, 432], o: { h: 4, gab: true, c: 'red', rc: [86, 88, 92], open: true, noMap: true, noPlq: true, bay: 3.6 } },
+          { t: 'row', a: [192, 440], b: [228, 440], kind: 'pine', gap: 9, h: 7, r: 2 }
+        ],
+        paths: [[210, 452, 210, 426], [210, 426, 194, 414], [194, 414, 210, 400], [210, 426, 226, 414], [226, 414, 210, 400]], pw: 2.4, pc: 'stone', hub: [210, 426], pos: [210, 400], top: 12, spots: [[210, 426], [194, 414], [226, 414], [210, 400]], gates: [['S', 210, 210, 452]], trees: { n: 14, kinds: [null, 'pine', 'ginkgo'] } } },
+      { id: 'dayanta', type: 'scene', rect: [-140, 640, 140, 920], scene: { ground: 'plaza',
+        items: [
+          { t: 'box', q: [-22, 742, 22, 786], y1: 4.6, o: { c: [186, 160, 124], st: 'stone', cl: 'flood' } }, { t: 'pagoda', at: [0, 764], y: 4.6, r: 12.4, n: 7, o: { seg: 4, c: [198, 164, 122], rc: [150, 126, 100], fh: 6.4, taper: 0.085, st: 'brick', sc: [120, 110, 100] } }, { t: 'lmglow', at: [0, 764], r: 26, y: 8, n: 10, size: 7, c: [255, 200, 120] },
+          { t: 'hall', q: [-30, 812, 30, 830], o: { h: 7, dbl: true, c: TANG.c, rc: TANG.rc, base: [2, 0.9], bay: 4.8, porch: 'ns', pd: 2.4 } }, { t: 'hall', q: [-22, 876, 22, 886], o: { h: 5, gab: true, c: TANG.c, rc: TANG.rc, open: true, noMap: true, bay: 4.4 } },
+          { t: 'wall', q: [-70, 800, -70, 890], h: 3.2, c: 'red', cap: 'black' }, { t: 'wall', q: [70, 800, 70, 890], h: 3.2, c: 'red', cap: 'black' }, { t: 'wall', q: [-70, 890, -26, 890], h: 3.2, c: 'red', cap: 'black' }, { t: 'wall', q: [26, 890, 70, 890], h: 3.2, c: 'red', cap: 'black' },
+          { t: 'water', q: [-36, 664, 36, 724], rim: false }, { t: 'lmglow', at: [0, 694], r: 24, y: 0.8, n: 12, size: 2.6, c: [170, 210, 240] }, { t: 'row', a: [-18, 676], b: [-18, 712], lantern: 1, gap: 12 }, { t: 'row', a: [18, 676], b: [18, 712], lantern: 1, gap: 12 },
+          { t: 'row', a: [-100, 664], b: [-100, 900], kind: 'ginkgo', gap: 13 }, { t: 'row', a: [100, 664], b: [100, 900], kind: 'ginkgo', gap: 13 }, { t: 'row', a: [-54, 668], b: [-54, 724], bench: 1, bx: 1, gap: 14 }, { t: 'row', a: [54, 668], b: [54, 724], bench: 1, bx: 1, gap: 14 }, { t: 'row', a: [-118, 670], b: [-118, 900], lamp: 1, gap: 40 }, { t: 'row', a: [118, 670], b: [118, 900], lamp: 1, gap: 40 }
+        ],
+        paths: [[0, 656, -46, 660], [0, 656, 46, 660], [-46, 660, -46, 734], [46, 660, 46, 734], [-46, 734, 0, 736], [46, 734, 0, 736], [-46, 734, -84, 734], [-84, 734, -84, 904], [46, 734, 84, 734], [84, 734, 84, 904], [-84, 904, 0, 904], [84, 904, 0, 904], [0, 904, 0, 892], [0, 892, 0, 840]],
+        pw: 0, hub: [0, 736], pos: [0, 764], top: 60, spots: [[0, 736], [-46, 660], [46, 660], [0, 840], [-84, 734], [84, 734]], gates: [['N', 0, 0, 656], ['S', 0, 0, 904]] } },
+      { id: 'buyecheng', type: 'scene', rect: [-140, 920, 140, 1180], scene: { ground: 'plaza',
+        items: [
+          { t: 'hall', q: [-112, 946, -62, 990], o: { h: 8, dbl: true, c: TANG.c, rc: TANG.rc, base: [1.6, 0.7], bay: 4.8, porch: 'e', pd: 2.4 } }, { t: 'hall', q: [62, 946, 112, 990], o: { h: 8, dbl: true, c: TANG.c, rc: TANG.rc, base: [1.6, 0.7], bay: 4.8, porch: 'w', pd: 2.4 } },
+          { t: 'hall', q: [-112, 1010, -62, 1060], o: { h: 9.5, dbl: true, c: TANG.c, rc: TANG.rc, base: [1.6, 0.7], bay: 4.8, porch: 'e', pd: 2.4 } }, { t: 'hall', q: [62, 1010, 112, 1060], o: { h: 9.5, dbl: true, c: TANG.c, rc: TANG.rc, base: [1.6, 0.7], bay: 4.8, porch: 'w', pd: 2.4 } },
+          { t: 'hall', q: [-112, 1082, -62, 1150], o: { h: 8, dbl: true, c: TANG.c, rc: TANG.rc, base: [1.6, 0.7], bay: 4.8, porch: 'e', pd: 2.4 } }, { t: 'hall', q: [62, 1082, 112, 1150], o: { h: 8, dbl: true, c: TANG.c, rc: TANG.rc, base: [1.6, 0.7], bay: 4.8, porch: 'w', pd: 2.4 } },
+          { t: 'lathe', at: [0, 1000], prof: [[7, 0.15], [7, 1.2], [0.05, 1.2]], seg: 12, o: { c: 'marble' } }, { t: 'lathe', at: [0, 1000], prof: [[1.6, 1.2], [1.2, 4.4], [2.2, 4.8], [0.05, 6.2]], seg: 8, o: { c: [150, 120, 96] }, keep: false },
+          { t: 'lathe', at: [0, 1100], prof: [[7, 0.15], [7, 1.2], [0.05, 1.2]], seg: 12, o: { c: 'marble' } }, { t: 'lathe', at: [0, 1100], prof: [[1.6, 1.2], [1.2, 4.4], [2.2, 4.8], [0.05, 6.2]], seg: 8, o: { c: [150, 120, 96] }, keep: false },
+          { t: 'row', a: [-40, 940], b: [-40, 1160], lantern: 1, gap: 11 }, { t: 'row', a: [40, 940], b: [40, 1160], lantern: 1, gap: 11 }, { t: 'row', a: [-52, 944], b: [-52, 1160], kind: 'ginkgo', gap: 16, h: 7, r: 2.2 }, { t: 'row', a: [52, 944], b: [52, 1160], kind: 'ginkgo', gap: 16, h: 7, r: 2.2 },
+          { t: 'lmglow', at: [0, 1000], r: 8, y: 3, n: 6, size: 5, c: [255, 190, 110] }, { t: 'lmglow', at: [0, 1100], r: 8, y: 3, n: 6, size: 5, c: [255, 190, 110] }, { t: 'glow', at: [-56, 968], y: 5, size: 9, c: [255, 180, 100] }, { t: 'glow', at: [56, 968], y: 5, size: 9, c: [255, 180, 100] }, { t: 'glow', at: [-56, 1035], y: 5, size: 9, c: [255, 180, 100] }, { t: 'glow', at: [56, 1035], y: 5, size: 9, c: [255, 180, 100] }, { t: 'glow', at: [-56, 1116], y: 5, size: 9, c: [255, 180, 100] }, { t: 'glow', at: [56, 1116], y: 5, size: 9, c: [255, 180, 100] }
+        ],
+        paths: [[-20, 936, -20, 1000], [-20, 1000, -20, 1100], [-20, 1100, -20, 1164], [20, 936, 20, 1000], [20, 1000, 20, 1100], [20, 1100, 20, 1164], [-20, 936, 20, 936], [-20, 1164, 20, 1164], [-20, 1050, 20, 1050]],
+        pw: 0, hub: [-20, 1050], pos: [0, 1050], top: 16, spots: [[-20, 1000], [20, 1000], [-20, 1100], [20, 1100], [-20, 1050], [20, 1050]], gates: [['N', -20, -20, 936], ['S', 20, 20, 1164]] } },
+      { id: 'xiaoyanta', type: 'scene', rect: [-420, 640, -280, 780], scene: {
+        items: [{ t: 'pagoda', at: [-350, 700], r: 5.6, n: 13, o: { seg: 4, c: [176, 150, 118], rc: [140, 120, 98], fh: 2.5, taper: 0.045, st: 'brick', sc: [120, 110, 100] } }, { t: 'hall', q: [-370, 742, -330, 754], o: { h: 5, c: 'red', rc: [86, 88, 92], porch: 's', pd: 2, noPlq: true } },
+          { t: 'row', a: [-400, 660], b: [-400, 760], kind: 'pine', gap: 12 }, { t: 'row', a: [-300, 660], b: [-300, 760], kind: 'ginkgo', gap: 12 }, { t: 'lmglow', at: [-350, 700], r: 12, y: 6, n: 6, size: 5, c: [255, 200, 120] }],
+        paths: [[-350, 768, -320, 760], [-320, 760, -320, 720], [-320, 720, -350, 716]], pw: 2.4, pc: 'stone', hub: [-320, 760], pos: [-350, 700], top: 44, spots: [[-350, 716], [-320, 760], [-320, 720]], gates: [['S', -350, -350, 768]], trees: { n: 30, kinds: [null, 'pine', 'ginkgo'] } } },
+      { id: 'museum', type: 'scene', rect: [-280, 780, -140, 920], scene: { ground: 'plaza',
+        items: [{ t: 'hall', q: [-250, 806, -170, 846], o: { h: 10, dbl: true, c: TANG.c, rc: TANG.rc, base: [2.6, 1.1], bay: 5.2, porch: 's', pd: 3 } }, { t: 'hall', q: [-262, 856, -238, 886], o: { h: 6, c: TANG.c, rc: TANG.rc, noPlq: true } }, { t: 'hall', q: [-182, 856, -158, 886], o: { h: 6, c: TANG.c, rc: TANG.rc, noPlq: true } },
+          { t: 'row', a: [-228, 892], b: [-192, 892], lantern: 1, gap: 12 }, { t: 'row', a: [-262, 900], b: [-158, 900], kind: 'pine', gap: 13, h: 7, r: 2 }],
+        paths: [[-210, 908, -210, 880], [-210, 880, -210, 858]], pw: 0, hub: [-210, 880], pos: [-210, 826], top: 20, spots: [[-210, 880], [-210, 858]], gates: [['S', -210, -210, 908]] } },
+      { id: 'daminggong', type: 'scene', rect: [140, -960, 560, -660], scene: {
+        items: [
+          { t: 'box', q: [200, -700, 330, -684], y1: 10, o: { c: [214, 186, 132], st: 'stone', cl: 'flood' } }, { t: 'box', q: [370, -700, 500, -684], y1: 10, o: { c: [214, 186, 132], st: 'stone', cl: 'flood' } }, { t: 'box', q: [330, -700, 370, -684], y0: 6, y1: 10, o: { c: [214, 186, 132], st: 'stone', noMap: true }, keep: false },
+          { t: 'hall', q: [296, -704, 404, -680], y: 10, o: { h: 8, c: TANG.c, rc: TANG.rc, noMap: true, bay: 5, noPlq: true } },
+          { t: 'box', q: [280, -900, 420, -850], y1: 3, o: { c: 'stone', st: 'stone' } }, { t: 'hall', q: [300, -892, 400, -858], y: 3, o: { h: 9, dbl: true, c: TANG.c, rc: TANG.rc, noMap: true, bay: 5.2, porch: 's', pd: 3 } },
+          { t: 'strip', pts: [[350, -720], [350, -844]], w: 16, c: 'cream', pave: 1 }, { t: 'lake', e: [220, -800, 44, 60, 0.2], kinds: ['willow'], gap: 0.3 }, { t: 'row', a: [336, -724], b: [336, -840], lantern: 1, gap: 24 }, { t: 'row', a: [364, -724], b: [364, -840], lantern: 1, gap: 24 }
+        ],
+        paths: [[350, -672, 350, -720], [350, -720, 350, -780], [350, -780, 350, -844], [350, -780, 290, -780], [350, -780, 440, -780]], pw: 0, hub: [350, -720], pos: [350, -780], top: 22, spots: [[350, -720], [350, -844], [290, -780], [440, -780]], gates: [['S', 350, 350, -672]], trees: { n: 120, kinds: [null, 'pine', 'ginkgo', 'willow'] } } },
+      { id: 'furong', type: 'scene', rect: [280, 920, 700, 1180], scene: {
+        items: [
+          { t: 'lake', e: [470, 1060, 130, 76, 0.1], boats: 6, gap: 0.12, lamps: 0.2, kinds: ['willow', 'peach'] },
+          { t: 'box', q: [436, 944, 544, 972], y1: 5, o: { c: 'stone', st: 'stone', cl: 'flood' } }, { t: 'hall', q: [446, 946, 534, 970], y: 5, o: { h: 9, dbl: true, c: TANG.c, rc: TANG.rc, noMap: true, bay: 5, porch: 's', pd: 2.6 } }, { t: 'hall', q: [470, 950, 510, 966], y: 23, o: { h: 6, c: TANG.c, rc: TANG.rc, noMap: true, noPlq: true } }, { t: 'lmglow', at: [490, 958], r: 40, y: 8, n: 10, size: 7, c: [255, 196, 120] },
+          { t: 'isle', at: [440, 1066], r: 18, pav: 6, pr: 3.2, tiers: 2, trees: 6, kind: 'peach' }, { t: 'pav', at: [640, 1060], r: 3.4, n: 8, tiers: 2 }, { t: 'pav', at: [320, 1120], r: 3, n: 4 }, { t: 'hall', q: [600, 1140, 660, 1156], o: { h: 5, gab: true, c: TANG.c, rc: TANG.rc, open: true, noMap: true, bay: 4.4 } }, { t: 'lotus', at: [540, 1080], r: 16 }
+        ],
+        paths: ring(470, 1060, 144, 90, 14, 0.1).concat([[326.7, 1045.7, 300, 1046]]), pw: 3, hub: [326.7, 1045.7], pos: [470, 1060], top: 30, spots: [[326.7, 1045.7], [613.3, 1074.3], [479, 1149.6], [461, 970.4]], gates: [['W', 1046, 300, 1046], ['E', 1074, 613.3, 1074.3]], trees: { n: 110, kinds: ['willow', null, 'peach', 'ginkgo'] } } }
+    ]),
+    districts: {
+      old: { name: '城牆內', typo: [['hutong', 0.4], ['mid', 0.3], ['perim', 0.3]], floors: [3, 6], tower: [10, 14] },
+      center: { name: '鐘樓', typo: [['perim', 0.6], ['mid', 0.4]], floors: [5, 8], tower: [12, 18] },
+      huimin: { name: '回坊', typo: [['laozihao', 0.55], ['hutong', 0.45]], floors: [2, 3], tower: [8, 10] },
+      shuyuan: { name: '書院門', typo: [['laozihao', 0.5], ['hutong', 0.5]], floors: [2, 3], tower: [8, 10] },
+      qujiang: { name: '曲江', typo: [['slabs', 0.4], ['villas', 0.3], ['mid', 0.3]], floors: [4, 8], tower: [14, 24] },
+      gaoxin: { name: '高新', typo: [['tower', 0.75], ['slabs', 0.25]], floors: [6, 9], tower: [24, 46], big: true },
+      north: { name: '城北', typo: [['slabs', 0.5], ['mid', 0.5]], floors: [5, 9], tower: [16, 26] },
+      east: { name: '城東', typo: [['slabs', 0.45], ['mid', 0.35], ['perim', 0.2]], floors: [5, 9], tower: [14, 24] }
+    },
+    district: function (x, z) {
+      if (Math.abs(x) < 700 && Math.abs(z) < 460) {
+        if (x > -420 && x < -140 && z > -345 && z < 0) return 'huimin';
+        if (x > 0 && x < 420 && z > 230) return 'shuyuan';
+        if (Math.abs(x) < 300 && Math.abs(z) < 240) return 'center';
+        return 'old';
+      }
+      if (z > 508) return x < -420 ? 'gaoxin' : 'qujiang';
+      if (z < -508) return 'north';
+      return 'east';
+    },
+    pois: []
+  };
+  xian.pois = shops(xian, [
+    { id: 'inn', n: '書院・青磚客棧', short: '青磚客棧', k: 'stay', near: [140, 290], desc: '南門裡的老院子，青磚灰瓦，院裡一棵石榴樹。' },
+    { id: 'roujiamo', n: '巷口肉夾饃', k: 'breakfast', near: [140, 170], h: [6.5, 21], c: 16, seats: 14, tags: ['salty', 'local', 'cheap'], desc: '臘汁肉剁碎夾進白吉饃，配一碗涼皮。' },
+    { id: 'hulatang', n: '回坊胡辣湯', k: 'breakfast', near: [-420, -170], h: [6, 12.5], c: 14, seats: 16, tags: ['spicy', 'local', 'cheap'], desc: '肉丸胡辣湯，饃掰碎了泡進去。' },
+    { id: 'paomo', n: '老孫家・羊肉泡饃', short: '羊肉泡饃', k: 'restaurant', near: [140, 0], h: [10.5, 21.5], c: 58, seats: 50, tags: ['local', 'rich', 'salty'], desc: '饃要自己掰，掰得越小越入味。' },
+    { id: 'tangfood', n: '長安・唐風食府', short: '唐風食府', k: 'restaurant', near: [140, 850], h: [11, 21.5], c: 128, seats: 60, tags: ['local', 'rich', 'view'], desc: '葫蘆雞、溫拌腰絲、黃桂柿子餅，窗外是大雁塔。' },
+    { id: 'huifang', n: '回坊烤肉', k: 'restaurant', near: [-280, -60], h: [11, 24], c: 78, seats: 44, tags: ['local', 'spicy', 'rich'], desc: '紅柳烤肉一把一把上，配一瓶冰峰。' },
+    { id: 'noodle', n: 'biangbiang 麵館', k: 'noodle', near: [0, 170], h: [9.5, 22], c: 24, seats: 20, tags: ['salty', 'spicy', 'local', 'cheap'], desc: '一根麵一碗，熱油往辣子上一潑。' },
+    { id: 'cafe_wall', n: '城牆根咖啡', k: 'cafe', near: [70, 460], h: [9, 22], c: 44, seats: 20, tags: ['coffee', 'quiet', 'view'], desc: '順城巷裡的小院，抬頭就是城牆。' },
+    { id: 'cafe_cat', n: '書院門書店咖啡', short: '書店咖啡', k: 'cafe', near: [280, 290], h: [9.5, 22], c: 42, seats: 20, tags: ['coffee', 'quiet', 'cat'], desc: '賣宣紙和毛筆的街上，店貓叫墨墨。' },
+    { id: 'cafe_ta', n: '雁塔咖啡', k: 'cafe', near: [140, 710], h: [8.5, 22.5], c: 48, seats: 24, tags: ['coffee', 'view'], desc: '露台正對著大雁塔。' },
+    { id: 'cafe_cbd', n: '高新咖啡', k: 'cafe', near: [-840, 710], h: [7.5, 21], c: 46, seats: 22, tags: ['coffee', 'sweet'], desc: '辦公樓底下的玻璃盒子。' },
+    { id: 'dessert', n: '甑糕與柿子餅', k: 'dessert', near: [-280, -170], h: [8, 23], c: 14, seats: 12, tags: ['sweet', 'local'], desc: '甑糕、黃桂柿子餅、鏡糕、醪糟。' },
+    { id: 'tea', n: '茯茶館', k: 'tea', near: [280, 400], h: [9.5, 22], c: 58, seats: 30, tags: ['tea', 'quiet', 'local'], desc: '一壺涇陽茯茶，聽一段秦腔。' },
+    { id: 'snack', n: '回民街小吃', k: 'snack', near: [-280, -230], street: [[-280, -335], [-280, -125]], h: [11, 24], c: 34, seats: 60, tags: ['salty', 'sweet', 'spicy', 'local', 'cheap'], desc: '烤肉、灌湯包子、酸梅湯、石榴汁、柿子餅，一路吃過去。' },
+    { id: 'bistro', n: '德福巷小酒館', k: 'bistro', near: [-140, 170], h: [12, 24], c: 108, seats: 28, tags: ['western', 'rich', 'wine'], desc: '南門裡一條全是酒吧和咖啡館的巷子。' },
+    { id: 'conv1', n: '日月便利・鐘樓店', short: '日月便利', k: 'conv', near: [0, 60], c: 15, desc: '24 小時。' }, { id: 'conv2', n: '日月便利・南門店', short: '日月便利', k: 'conv', near: [0, 400], c: 15, desc: '24 小時。' },
+    { id: 'conv3', n: '日月便利・回坊店', short: '日月便利', k: 'conv', near: [-420, -60], c: 15, desc: '24 小時。' }, { id: 'conv4', n: '日月便利・雁塔店', short: '日月便利', k: 'conv', near: [-140, 710], c: 15, desc: '24 小時。' },
+    { id: 'book', n: '關中書屋', k: 'book', near: [140, 290], h: [9.5, 22], c: 58, tags: ['quiet', 'art'], desc: '舊書、碑帖和地方志。' },
+    { id: 'record', n: '秦腔唱片行', k: 'record', near: [-140, 60], h: [10.5, 21], c: 90, tags: ['music', 'art', 'local'], desc: '秦腔、老搖滾和卡帶。' },
+    { id: 'fashion', n: '漢服與唐裝', k: 'fashion', near: [0, 780], h: [10, 22], c: 260, tags: ['style', 'local'], desc: '可以租一身唐裝去不夜城拍照。' },
+    { id: 'stationery', n: '書院門・筆墨舖', short: '筆墨舖', k: 'stationery', near: [70, 345], h: [9, 20.5], c: 60, tags: ['art', 'local'], desc: '毛筆、宣紙、拓片和印章。' },
+    { id: 'scent', n: '石榴與檀', k: 'scent', near: [140, 60], h: [10.5, 21], c: 150, tags: ['style', 'quiet'], desc: '石榴花和檀香調的香。' },
+    { id: 'toy', n: '兵馬俑小舖', k: 'toy', near: [-70, 0], h: [9.5, 21.5], c: 85, tags: ['cute', 'local'], desc: '泥塑小人、皮影和布老虎。' },
+    { id: 'flower', n: '轉角花店', k: 'flower', near: [280, 170], h: [9, 20.5], c: 48, tags: ['cute', 'quiet'], desc: '石榴花、月季和雛菊。' },
+    { id: 'souvenir', n: '鐘樓手信', k: 'souvenir', near: [70, 0], h: [9, 22], c: 45, tags: ['local'], desc: '皮影、臨潼石榴、城牆明信片。' },
+    { id: 'antique', n: '古玩與拓片', k: 'antique', near: [210, 345], h: [9.5, 19.5], c: 120, tags: ['art', 'quiet'], desc: '拓片、瓦當和舊銅錢。' },
+    { id: 'dept', n: '鐘樓百貨', k: 'dept', near: [-70, 60], h: [10, 22], c: 260, tags: ['style'], desc: '鐘樓旁邊的老百貨。' },
+    { id: 'mall', n: '小寨商場', k: 'mall', near: [-70, 920], h: [10, 22], c: 220, tags: ['style'], desc: '年輕人最多的商圈。' },
+    { id: 'post', n: '鐘樓郵局', k: 'post', near: [-140, -60], h: [8.5, 18], desc: '可以蓋鐘樓的風景郵戳。' }
+  ]).concat([
+    { id: 'zhonglou', n: '鐘樓', k: 'landmark', zone: 'zhonglou', look: 'zhonglou', h: [0, 24], tags: ['history', 'view'], desc: '城正中間的高台樓閣，四條大街從這裡往四個方向出去，晚上整座是金色的。' },
+    { id: 'gulou', n: '鼓樓', k: 'landmark', zone: 'gulou', look: 'zhonglou', tags: ['history', 'view'], desc: '跟鐘樓隔一個廣場，樓下的門洞穿過去就是回民街。' },
+    { id: 'huimin', n: '回民街', k: 'street', lp: [-280, -230], street: [[-280, -335], [-280, -125]], tags: ['walk', 'shop', 'local'], desc: '整條街都是吃的，烤肉的煙和招牌的燈混在一起。' },
+    { id: 'yongning', n: '永寧門・城牆', short: '永寧門', k: 'view', lp: [0, 460], spots: [[0, 400], [-70, 460], [70, 460], [0, 508]], look: 'zhonglou', tags: ['history', 'view', 'walk'], desc: '南門。很高的青磚城牆往兩邊一直延伸出去，城樓晚上掛滿紅燈籠。' },
+    { id: 'beilin', n: '碑林', k: 'museum', zone: 'beilin', h: [8.5, 17.5], c: 50, tags: ['history', 'art', 'quiet'], desc: '一屋一屋的石碑，院子裡很安靜。' },
+    { id: 'shuyuanmen', n: '書院門', k: 'street', lp: [140, 345], street: [[10, 345], [270, 345]], tags: ['walk', 'shop', 'art', 'local'], desc: '賣筆墨紙硯的老街，路邊有人擺攤寫字。' },
+    { id: 'dayanta', n: '大雁塔', k: 'landmark', zone: 'dayanta', look: 'dayanta', tags: ['history', 'view', 'walk'], desc: '四方的磚塔，一層一層往上收；北邊是很大的噴泉廣場。' },
+    { id: 'buyecheng', n: '大唐不夜城', k: 'street', zone: 'buyecheng', tags: ['walk', 'shop', 'view'], desc: '大雁塔南邊的步行街，兩邊是唐風的樓，晚上燈全部亮起來。' },
+    { id: 'xiaoyanta', n: '小雁塔', k: 'park', zone: 'xiaoyanta', h: [9, 17.5], tags: ['history', 'quiet', 'walk'], desc: '細細高高的密簷磚塔，院子裡都是老樹。' },
+    { id: 'museum', n: '陝西歷史博物館', short: '陝歷博', k: 'museum', zone: 'museum', h: [9, 17.5], tags: ['history', 'art'], desc: '唐風的大屋頂，裡面從周秦一路看到唐。' },
+    { id: 'daminggong', n: '大明宮遺址', short: '大明宮', k: 'park', zone: 'daminggong', h: [8, 19], tags: ['history', 'walk', 'quiet'], desc: '一座很寬的城門樓，後面是一大片草地和宮殿的台基。' },
+    { id: 'furong', n: '大唐芙蓉園', k: 'park', zone: 'furong', h: [9, 22], c: 90, tags: ['walk', 'view'], desc: '一片湖，北岸一座很高的樓，晚上倒影在水裡。' },
+    { id: 'm_beidajie', n: '北大街站', k: 'metro', lp: [0, -230] }, { id: 'm_zhonglou', n: '鐘樓站', k: 'metro', lp: [0, 0] }, { id: 'm_yongningmen', n: '永寧門站', k: 'metro', lp: [0, 508] }, { id: 'm_xiaozhai', n: '小寨站', k: 'metro', lp: [0, 920] },
+    { id: 'm_sajinqiao', n: '灑金橋站', k: 'metro', lp: [-560, -230] }, { id: 'm_chaoyangmen', n: '朝陽門站', k: 'metro', lp: [840, -230] }, { id: 'm_dayanta', n: '大雁塔站', k: 'metro', lp: [140, 920] }, { id: 'm_daminggong', n: '大明宮站', k: 'metro', lp: [420, -660] }, { id: 'm_heping', n: '和平門站', k: 'metro', lp: [420, 508] }, { id: 'm_furong', n: '大唐芙蓉園站', k: 'metro', lp: [420, 920] }
+  ]);
+
   var WORLD = [
     { id: 'china', name: '中國', en: 'CHINA',
       /* ll＝經緯度（區域地圖上的落點）、lb＝名字放在點的哪一邊（r 右、l 左、t 上、b 下）、tag＝企劃裡寫的場景特色。ready＝城市已經建好（cities 裡要有同名的定義） */
@@ -1244,7 +1435,7 @@
         { id: 'suzhou', name: '蘇州', ready: true, ll: [120.58, 31.30], lb: 't', tag: '白牆黛瓦、水巷、古典園林' },
         { name: '成都', ll: [104.07, 30.57], lb: 't', tag: '茶館、竹林、寬窄巷子、熊貓園區' },
         { name: '重慶', ll: [106.55, 29.56], lb: 'b', tag: '多層道路、山城階梯、穿樓列車、江岸夜景' },
-        { name: '西安', ll: [108.94, 34.34], lb: 't', tag: '古城牆、鐘鼓樓、唐風街道' },
+        { id: 'xian', name: '西安', ready: true, ll: [108.94, 34.34], lb: 't', tag: '古城牆、鐘鼓樓、唐風街道' },
         { id: 'nanjing', name: '南京', ready: true, ll: [118.80, 32.06], lb: 'l', tag: '梧桐大道、古城門、秦淮河' },
         { name: '青島', ll: [120.38, 36.07], lb: 'r', tag: '紅瓦屋頂、海岸坡道、歐式建築' },
         { name: '哈爾濱', ll: [126.53, 45.80], lb: 'l', tag: '俄式建築、冰雕廣場、雪地街道' }
@@ -1290,7 +1481,7 @@
   function dayOfYear(d) { var s = new Date(d.getFullYear(), 0, 0); return Math.floor((d - s) / 864e5); }
   function seasonOf(month, lat) { var m = lat < 0 ? (month + 6) % 12 : month; return m <= 1 || m === 11 ? 'winter' : m <= 4 ? 'spring' : m <= 7 ? 'summer' : 'autumn'; }
 
-  var api = { PALETTE: PALETTE, SEASONS: SEASONS, cities: { shanghai: shanghai, beijing: beijing, guangzhou: guangzhou, shenzhen: shenzhen, hangzhou: hangzhou, suzhou: suzhou, nanjing: nanjing }, WORLD: WORLD, sun: sun, dayOfYear: dayOfYear, seasonOf: seasonOf };
+  var api = { PALETTE: PALETTE, SEASONS: SEASONS, cities: { shanghai: shanghai, beijing: beijing, guangzhou: guangzhou, shenzhen: shenzhen, hangzhou: hangzhou, suzhou: suzhou, nanjing: nanjing, xian: xian }, WORLD: WORLD, sun: sun, dayOfYear: dayOfYear, seasonOf: seasonOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.WanderData = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -2421,12 +2421,12 @@
     /* ───────── 通用的景區零件（新城市主要靠資料拼出來，不必每個景點都寫一個產生器） ───────── */
     /* 塔（平面座標）：n 層八角塔身，每層一圈出簷，頂上塔刹。o＝{ c 塔身色, rc 瓦色, fh 每層高, taper 每層收多少, st 牆面樣式, lit } */
     function ppagoda(px, pz, y0, r, n, o) {
-      o = o || {}; var w = wp(px, pz), fh = o.fh || r * 0.95, tp = o.taper == null ? 0.065 : o.taper, c = o.c || [222, 206, 176], rc = o.rc || TILE.grey, y = y0, i, rr = r;
-      lathe(w[0], w[1], [[r + 1.6, y], [r + 1.6, y + 0.7], [0.05, y + 0.7]], 8, PALC.marble, M0); y += 0.7;
+      o = o || {}; var w = wp(px, pz), SG = o.seg || 8, fh = o.fh || r * 0.95, tp = o.taper == null ? 0.065 : o.taper, c = o.c || [222, 206, 176], rc = o.rc || TILE.grey, y = y0, i, rr = r;
+      lathe(w[0], w[1], [[r + 1.6, y], [r + 1.6, y + 0.7], [0.05, y + 0.7]], SG, PALC.marble, M0); y += 0.7;
       for (i = 0; i < n; i++) {
         rr = r * (1 - tp * i); if (o.lean) { w = wp(px + o.lean[0] * i, pz + o.lean[1] * i); }
-        lathe(w[0], w[1], [[rr, y], [rr, y + fh]], 8, c, m4(o.st == null ? ST.palace : o.st, i % 2, o.lit === false ? 0 : CL.flood, 0), rr * 0.77, fh);
-        lathe(w[0], w[1], [[rr + 1.5 + rr * 0.1, y + fh - 0.25], [rr + 0.5, y + fh + 0.45], [rr * (1 - tp) * 0.96, y + fh + 0.8]], 8, rc, MGLZ);
+        lathe(w[0], w[1], [[rr, y], [rr, y + fh]], SG, c, m4(o.st == null ? ST.palace : o.st, i % 2, o.lit === false ? 0 : CL.flood, 0), rr * (SG === 4 ? 1.41 : 0.77), fh);
+        lathe(w[0], w[1], [[rr + 1.5 + rr * 0.1, y + fh - 0.25], [rr + 0.5, y + fh + 0.45], [rr * (1 - tp) * 0.96, y + fh + 0.8]], SG, rc, MGLZ);
         if (DET > 0.5) for (var k = 0; k < 8; k++) { var a = (k + 0.5) / 8 * TAU; pglowW(w[0] + Math.cos(a) * (rr + 1.4), w[1] + Math.sin(a) * (rr + 1.4), y + fh - 0.5, [255, 214, 150], 2.2, 6); }
         y += fh + 0.55;
       }
