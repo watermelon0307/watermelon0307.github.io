@@ -23495,7 +23495,7 @@ function UfA(e, A, t, i, n) {
   return k3(I.length ? I : r, i);
 }
 function jfA(e, A, t) {
-  const { t: i, now: n } = t, s = e.filter((m) => !m.retracted), a = s.filter((m) => m.pinned), r = s.filter((m) => !m.pinned), g = NfA(r.map((m) => ({ id: m.id, text: `${m.content} ${m.state}` })), A), I = r.filter((m) => g.has(m.id)).map((m) => ({ m, s: g.get(m.id) * vfA(m) * xfA(m, { now: n, t: i, mood: t.mood }) })).sort((m, p) => p.s - m.s).map((m) => m.m), C = [...a];
+  const { t: i, now: n } = t, s = e.filter((m) => !m.retracted), a = s.filter((m) => m.pinned), r = s.filter((m) => !m.pinned), g = NfA(r.map((m) => ({ id: m.id, text: `${m.content} ${m.state}` })), A), I = ywMindRank(r, A, t) || r.filter((m) => g.has(m.id)).map((m) => ({ m, s: g.get(m.id) * vfA(m) * xfA(m, { now: n, t: i, mood: t.mood }) })).sort((m, p) => p.s - m.s).map((m) => m.m), C = [...a];
   for (const m of I) {
     if (C.length >= t.limit) break;
     C.push(m);
@@ -24461,10 +24461,11 @@ async function wJ(e, A, t) {
 async function zmA(e, A) {
   const t = await Fm(e, A), i = t ? zA(e.db, A) : null;
   if (!t || !i) return null;
-  const n = ywVirtCalm(A$(t, e.now().getTime(), e.data.tuning.emotion, "對方", mJ(e, i)), i);
-  return n?.length ? `【此刻｜你的身體天氣，不是指令】
+  const n = ywVirtCalm(A$(t, e.now().getTime(), e.data.tuning.emotion, "對方", mJ(e, i)), i), ywB = ywMindBondNote(e, A);
+  return [n?.length ? `【此刻｜你的身體天氣，不是指令】
 ${n.join(`
-`)}` : null;
+`)}` : "", ywB].filter(Boolean).join(`
+`) || null;
 }
 async function XmA(e, A) {
   const t = await Fm(e, A), i = t ? zA(e.db, A) : null;
@@ -24675,9 +24676,10 @@ function r$(e, A) {
     const I = e.db.get("SELECT * FROM messages WHERE id = ? AND deleted_at IS NULL", i.sourceMessageId);
     if (I) {
       const C = ea(I), B = C.kind === "image" ? C.meta.caption ? `[圖片] ${C.meta.caption}` : "[圖片]" : C.meta.recalled ? "（已撤回的訊息）" : C.content;
-      n = { messageId: C.id, conversationId: C.conversationId, text: B.replace(/\s+/g, " ").slice(0, 120), sender: C.sender, at: C.createdAt };
+      n = { messageId: C.id, conversationId: C.conversationId, text: B.replace(/\s+/g, " ").slice(0, 120), sender: C.sender, at: C.createdAt, quote: i.sourceQuote };
     }
   }
+  !n && i.sourceQuote && (n = { messageId: null, conversationId: null, text: i.sourceQuote, sender: "user", at: i.createdAt, quote: i.sourceQuote, gone: true });
   const s = [];
   let a = A;
   for (let I = 0; I < 10; I++) {
@@ -24703,8 +24705,137 @@ function l$(e, A) {
 function I$(e, A, t) {
   e.db.run("UPDATE memories SET pinned = ? WHERE id = ?", t ? 1 : 0, A);
 }
+const ywMindOn = () => typeof window != "undefined" && window.ywMind && window.ywMind.v === 1 ? window.ywMind : null;
+function ywMindStale(e, A, t, i) {
+  const M = ywMindOn();
+  if (!M) return;
+  try {
+    const c = e.db.get("SELECT id FROM conversations WHERE type = 'direct' AND members = ?", JSON.stringify([A])), r = c ? e.db.get("SELECT summary FROM threads WHERE conversation_id = ?", c.id) : null;
+    r && M.dependsOn(r.summary, t, i) && e.db.setSetting(`mind:stale:${c.id}`, e.now().getTime());
+  } catch (x) {
+    console.error("[mind] stale", x);
+  }
+}
+function ywMindThread(e, A) {
+  const t = e.db.get("SELECT summary, updated_at FROM threads WHERE conversation_id = ?", A);
+  if (!t) return null;
+  const i = e.db.getSetting(`mind:stale:${A}`, 0);
+  return i && Number(t.updated_at) <= i ? null : t.summary;
+}
+function ywMindFix(e, A, F) {
+  const P = ywMP(e, A);
+  if (!P.longTerm) return false;
+  const o = e.db.get("SELECT * FROM memories WHERE id = ? AND character_id = ? AND retracted_at IS NULL AND superseded_by IS NULL", F.old.id, A);
+  if (!o || o.card || !Of(o.kind)) return false;
+  const h = P.sensitive && ywSens.test(F.content), w = e.now().getTime();
+  let n = null;
+  try {
+    n = $s(e, A, { content: F.content, state: h ? "待你同意" : F.state, importance: Number(o.importance) || 3, kind: o.kind, pinned: !!o.pinned, source: "chat", sourceMessageId: F.src.id, sourceQuote: F.src.quote });
+  } catch (x) {
+    return false;
+  }
+  if (!n || n.id === "mem_off") return false;
+  h && e.db.run("UPDATE memories SET retracted_at = ? WHERE id = ?", w, n.id);
+  e.db.run("UPDATE memories SET hits = ? WHERE id = ?", Number(o.hits) || 0, n.id);
+  e.db.run("UPDATE memories SET retracted_at = ?, superseded_by = ?, fix_kind = ?, fix_quote = ?, fixed_at = ? WHERE id = ?", w, n.id, F.kind, F.src.quote, w, o.id);
+  ywMindStale(e, A, o.content, F.content);
+  return true;
+}
+function ywMindFixNote(e, A) {
+  const M = ywMindOn();
+  if (!M) return "";
+  try {
+    const t = e.now().getTime(), i = e.db.all("SELECT * FROM memories WHERE character_id = ? AND fix_kind IN ('corrected','changed','user') AND superseded_by IS NOT NULL AND fixed_at > ? ORDER BY fixed_at DESC LIMIT 6", A, t - 21 * 864e5).map((r) => {
+      const n = e.db.get("SELECT * FROM memories WHERE id = ? AND retracted_at IS NULL", r.superseded_by);
+      return n ? { old: ec(r), now: ec(n), kind: r.fix_kind, at: Number(r.fixed_at) } : null;
+    }).filter(Boolean);
+    return M.fixNote(i, t);
+  } catch (x) {
+    console.error("[mind] fixes", x);
+    return "";
+  }
+}
+function ywMindRank(e, A, t) {
+  const M = ywMindOn();
+  if (!M) return null;
+  try {
+    const i = t.t;
+    return M.rank(e, A, { now: t.now, boost: (m) => (m.why && m.why.trim() ? i.whyBoost : 1) * (m.resolved ? i.resolvedFactor : 1) * FfA(m, t.mood, i) * (1 + 0.1 * Math.log2(1 + (Number(m.hits) || 0))) });
+  } catch (x) {
+    console.error("[mind] rank", x);
+    return null;
+  }
+}
+function ywMindBudget(e, A) {
+  const M = ywMindOn();
+  try {
+    return M ? M.budgetRecall(e, Math.max(600, 220 * A)) : e;
+  } catch {
+    return e;
+  }
+}
+function ywMindLoops(e, A) {
+  const M = ywMindOn(), t = pc(e, A);
+  if (!M) return t.map((i) => i.content);
+  try {
+    return M.loopLines(t, e.now().getTime(), { max: 5, chars: 320 });
+  } catch {
+    return t.map((i) => i.content);
+  }
+}
+function ywMindLoopView(e, A) {
+  const M = ywMindOn(), t = pc(e, A);
+  try {
+    return M ? M.loops(t, e.now().getTime()) : t;
+  } catch {
+    return t;
+  }
+}
+function ywMindBondGet(e, A) {
+  const M = ywMindOn();
+  if (!M) return null;
+  const t = e.db.getSetting(`mind:bond:${A}`, null);
+  if (M.bondValid(t)) return t;
+  let i = {};
+  try {
+    const R = _o(e, A), c = e.db.get("SELECT id, created_at FROM conversations WHERE type = 'direct' AND members = ?", JSON.stringify([A])), n = c ? e.db.get("SELECT COUNT(*) n, MIN(created_at) f FROM messages WHERE conversation_id = ? AND deleted_at IS NULL", c.id) : null;
+    i = M.bondSeed({ enabled: !!R?.enabled, stage: R?.stage, days: n?.f ? (e.now().getTime() - Number(n.f)) / 864e5 : 0, messages: Number(n?.n) || 0 });
+  } catch {
+  }
+  return M.bondInit(e.now().getTime(), i);
+}
+function ywMindBond(e, A, t, i) {
+  const M = ywMindOn();
+  if (!M) return;
+  try {
+    const n = M.appraise(t, i), s = n ? ywMindBondGet(e, A) : null;
+    s && e.db.setSetting(`mind:bond:${A}`, M.bondAdvance(s, n, e.now().getTime()));
+  } catch (x) {
+    console.error("[mind] bond", x);
+  }
+}
+function ywMindBondNote(e, A) {
+  const M = ywMindOn();
+  if (!M) return "";
+  try {
+    const t = ywMindBondGet(e, A);
+    return t ? M.bondNote(t, e.now().getTime()) : "";
+  } catch {
+    return "";
+  }
+}
+function ywMindBondView(e, A) {
+  const M = ywMindOn(), t = zA(e.db, A);
+  if (!M || !t || !hc(t)) return null;
+  try {
+    const i = e.db.getSetting(`mind:bond:${A}`, null);
+    return M.bondValid(i) ? M.bondView(i, e.now().getTime()) : null;
+  } catch {
+    return null;
+  }
+}
 function Gm(e, A, t, i, n = {}) {
-  const s = e.now().getTime(), a = new Map(e.db.all("SELECT id, flash_at FROM memories WHERE character_id = ? AND retracted_at IS NULL", A).map((B) => [B.id, B.flash_at])), r = Kl(e, A).filter((B) => Of(B.kind)).map((B) => ({ ...B, flashAt: a.get(B.id) ?? null })), g = su(e, A), I = e.data.tuning.memory, C = jfA(r, t, { limit: i, backgroundFill: 2, now: s, rand: e.rand, t: I, flashbackPerTurn: n.flashback ? e.data.tuning.chat.flashbackPerTurn : 0, mood: g ? { valence: g.valence, arousal: g.arousal } : null, pastRange: PfA(t, new Date(s), Hf(e, A).firstAt, I.firstMetDays) });
+  const s = e.now().getTime(), a = new Map(e.db.all("SELECT id, flash_at FROM memories WHERE character_id = ? AND retracted_at IS NULL", A).map((B) => [B.id, B.flash_at])), r = Kl(e, A).filter((B) => Of(B.kind)).map((B) => ({ ...B, flashAt: a.get(B.id) ?? null })), g = su(e, A), I = e.data.tuning.memory, C = ywMindBudget(jfA(r, t, { limit: i, backgroundFill: 2, now: s, rand: e.rand, t: I, flashbackPerTurn: n.flashback ? e.data.tuning.chat.flashbackPerTurn : 0, mood: g ? { valence: g.valence, arousal: g.arousal } : null, pastRange: PfA(t, new Date(s), Hf(e, A).firstAt, I.firstMetDays) }), i);
   for (const B of [...C.picked, ...C.past]) B.pinned || e.db.run("UPDATE memories SET hits = hits + 1, last_hit_at = ? WHERE id = ?", s, B.id);
   for (const B of C.flashback) e.db.run("UPDATE memories SET hits = hits + 1, last_hit_at = ?, flash_at = ? WHERE id = ?", s, s, B.id);
   for (const B of C.flashback) try {
@@ -24732,10 +24863,10 @@ function C$(e, A, t, i, n) {
   return bJ(e, A, r, "ooc"), r;
 }
 function pc(e, A) {
-  return e.db.all("SELECT * FROM unresolved WHERE character_id = ? AND closed_at IS NULL ORDER BY created_at", A).map((t) => ({ id: t.id, content: t.content, dueAt: t.due_at, createdAt: t.created_at }));
+  return e.db.all("SELECT * FROM unresolved WHERE character_id = ? AND closed_at IS NULL ORDER BY created_at", A).map((t) => ({ id: t.id, content: t.content, dueAt: t.due_at, createdAt: t.created_at, importance: t.importance ?? null, arousal: t.arousal ?? null }));
 }
-function Um(e, A, t, i = null) {
-  e.db.run("INSERT INTO unresolved(id, character_id, content, due_at, created_at) VALUES(?,?,?,?,?)", Ze("u_"), A, t.slice(0, 200), i, e.now().getTime());
+function Um(e, A, t, i = null, n = null) {
+  e.db.run("INSERT INTO unresolved(id, character_id, content, due_at, created_at, importance, arousal, source_message_id) VALUES(?,?,?,?,?,?,?,?)", Ze("u_"), A, t.slice(0, 200), i, e.now().getTime(), n?.importance ?? null, n?.arousal ?? null, n?.sourceMessageId ?? null);
 }
 function jm(e, A) {
   e.db.run("UPDATE unresolved SET closed_at = ? WHERE id = ?", e.now().getTime(), A);
@@ -25194,7 +25325,7 @@ ${A.join(`
 function y$(e) {
   const A = (n) => String(n).padStart(2, "0"), t = e.now, i = ["【情境｜只有你看得到】", `現在：${t.getFullYear()}-${A(t.getMonth() + 1)}-${A(t.getDate())}（${e.weekday}）${A(t.getHours())}:${A(t.getMinutes())}`];
   return e.localTime && i.push(`你那邊的時間：${e.localTime}（上面是對方那邊的時間）`), e.activity && i.push(`你現在在：${e.activity}`), e.nowBlock && i.push(e.nowBlock), e.thread && i.push(`上次聊到：${e.thread}`), e.memories && i.push(`你想起的相關回憶：
-${e.memories}`), e.unresolved?.length && i.push(`你們之間還沒結束的事：
+${e.memories}`), e.fixes && i.push(e.fixes), e.unresolved?.length && i.push(`你們之間還沒結束的事：
 ${e.unresolved.map((n) => `- ${n}`).join(`
 `)}`), e.facts && i.push(e.facts), e.careHints?.length && i.push(`對方近況：
 ${e.careHints.map((n) => `- ${n}`).join(`
@@ -32768,7 +32899,7 @@ async function Ul(e, A) {
   const B = A.allowActions ?? t.type === "direct", c = t.type === "direct", E = Zl({ character: i, user: s, rules: mr(e, i.id).map((hA) => hA.content), relations: dc(e.db, i.id), allowActions: B, scene: t.type === "story" ? "story" : "chat", oocNotes: c ? yS(e, i.id) : [], stageLines: c ? ywTone.add(QY(e, i), i, ywToneOk(e, i), "chat") : t.type === "story" ? ywTone.add([], i, ywToneOk(e, i), "story") : [], emotionOn: c && hc(i), speechLine: oi(e), worldLine: Lg(e, i), selfLine: c ? Vi.personaTail(e, i) : "", nl: r === "chat" && t.type !== "story" ? "chat" : "prose" }), d = ta(e.db, t.id, A.historyBefore ?? null, Math.max(6, Math.min(120, Number(t.settings?.contextSize) || n.historyMessages))), f = e.llm.get({ characterId: i.id }), m = $iA(d, i.id, /* @__PURE__ */ new Map([[i.id, i.name]]), a, false, f.vision ? (hA) => atA(e, hA) : void 0);
   A.directorNote && m.push({ role: "user", content: `${Eq}${A.directorNote}` }), (!m.length || m[m.length - 1].role !== "user") && m.push({ role: "user", content: `${Eq}自然地接著聊。` });
   const p = d.filter((hA) => hA.sender === "user" && hA.kind !== "image").slice(-3).map((hA) => hA.content).join(" ") + " " + (A.directorNote ?? ""), y = t.settings.nowPlaying, S = y ? `
-你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "", b = t.type === "direct" && f.tools ? await nRA(e, i, t) : void 0, L = e.now(), x = y$({ now: L, weekday: SJ[L.getDay()], activity: await Cc(e, i.id), memories: Gm(e, i.id, p, n.memoriesPerTurn, { flashback: c && !A.crisis }), unresolved: pc(e, i.id).map((hA) => hA.content), thread: DS(e, t.id), careHints: CiA(e, i.id), systemNotes: A.systemNotes, modeInstruction: g.instruction, crisis: A.crisis ? ywCrisisNote(A.crisisKind) : null, nowBlock: A.crisis || !c ? null : await zmA(e, i.id).catch(() => null), localTime: uNA(e, i.id), facts: c ? QJ(e) : null, lore: A.turnId ? null : lMA(e, t.id, i.id, gMA(e, t.id)) }) + (A.extraContext ? `
+你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "", b = t.type === "direct" && f.tools ? await nRA(e, i, t) : void 0, L = e.now(), x = y$({ now: L, weekday: SJ[L.getDay()], activity: await Cc(e, i.id), memories: Gm(e, i.id, p, n.memoriesPerTurn, { flashback: c && !A.crisis }), unresolved: ywMindLoops(e, i.id), thread: ywMindThread(e, t.id), fixes: c && !A.crisis ? ywMindFixNote(e, i.id) : "", careHints: CiA(e, i.id), systemNotes: A.systemNotes, modeInstruction: g.instruction, crisis: A.crisis ? ywCrisisNote(A.crisisKind) : null, nowBlock: A.crisis || !c ? null : await zmA(e, i.id).catch(() => null), localTime: uNA(e, i.id), facts: c ? QJ(e) : null, lore: A.turnId ? null : lMA(e, t.id, i.id, gMA(e, t.id)) }) + (A.extraContext ? `
 ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis ? XkA(e, i.id, [...d].reverse().find((hA) => hA.sender === "user")?.content ?? "") : "") + (c && !A.crisis && !t.settings.chapterId ? mvA(e, i.id) : "") + (B ? `
 你手上的零錢：${i.wallet} 元` : "") + (B ? oRA(e, i.id) : "") + (B && c && !A.crisis ? Vi.actionNote(e, i) : "") + S + (b?.length ? `
 需要時可以使用工具（查天氣、記下重要的事、翻事件簿、待辦、換頭像、布置小家…），用完自然地接著聊，不要說「我呼叫了工具」。` : ""), J = [...d].reverse().find((hA) => hA.sender === "user"), R = J ? J.kind === "image" ? `${J.meta.caption ?? ""} [圖片]` : J.content : "", Y = { ...iJ, ...i.data.alive ?? {} }, O = e.data.tuning.alive, P = t.type === "direct" && r === "chat" && !A.crisis, z = P && !A.directorNote && !!J;
@@ -36285,7 +36416,7 @@ function zUA(e) {
     return uf(A, E.a, E.b, E.aSeesB, E.bSeesA), c.json({ ok: true });
   }), i.get("/api/characters/:id/memories", (c) => {
     const E = c.req.param("id"), d = Rt(A, E);
-    return c.json({ thread: DS(A, d.id), memories: Kl(A, E, c.req.query("all") === "1"), rules: KD(A, E), unresolved: pc(A, E) });
+    return c.json({ thread: DS(A, d.id), threadStale: DS(A, d.id) != null && ywMindThread(A, d.id) == null, memories: Kl(A, E, c.req.query("all") === "1"), rules: KD(A, E), unresolved: ywMindLoopView(A, E), bond: ywMindBondView(A, E) });
   }), i.post("/api/characters/:id/memories", async (c) => {
     const E = await c.req.json();
     try {

@@ -2,7 +2,8 @@
    這一頁的介面主要寫在 os/chat-styles.css（列表四頁、分頁列、聊天室、選擇器，十種排版 × 淺色／夜），
    排版的登記表在 os/chat-styles.js，由 Main.dc.html 直接載入。
    （舊的 v1「Quiet Night」是把月光湖主題硬轉成深夜藍，v2「霧」之後預設已經不是月光湖，那一段拿掉了。）
-   這裡只補 chat-styles.css 沒管到的那一份：「原本的消息列表」——設定關掉微信風格、或單獨打開這一頁時看到的列表與分頁列。
+   這裡只補 chat-styles.css 沒管到的那幾份：「原本的消息列表」（設定關掉微信風格、或單獨打開這一頁時看到的列表與分頁列）、
+   聊天室頂欄的好感度膠囊、聊天室和蓋在它上面那幾層的疊放順序、「心情與好感」那一頁。
    寫法：
    - 不改 Main.dc.html 的 inline style 字串（chat-styles.css 與 adapters.js 有規則是用 [style*="…"] 對那些字串的），
      只在元素上加 mn-* class，從這裡用 !important 蓋過去。
