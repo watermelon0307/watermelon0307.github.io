@@ -2,3 +2,10 @@
    這頁的預設主題「霧」直接寫在 Me.dc.html 的 THEMES[0]，值全部是 kit.css 的變數（var(--wk-…)），
    所以系統配色是「夜」時（html.wk.wk-night）會自動換成深色，這裡不用再用 !important 蓋 inline 樣式。
    頭像色塊是內容，不改。這一頁不再有自己的主題色塊（以前的奶油、霧粉、霓虹）：外觀統一在介面工作室，頁面底部有一列連過去。 */
+
+/* 觸控範圍（看不見的 ::after，不改外觀）
+   分段控制（好友／黑名單）：按鈕 36px 高，上下各補 4px＝軌道自己的高度 44px。
+   名單每一列右邊的按鈕 32px 高：上下各補 6px；列高 60px，不會碰到上下列。 */
+html.wk .meseg > button::after { content: ""; position: absolute; inset: -4px 0; }
+html.wk .mep > button { position: relative; }
+html.wk .mep > button::after { content: ""; position: absolute; inset: -6px 0; }

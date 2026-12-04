@@ -1,0 +1,41 @@
+# 上線前檢查
+
+把網站每一頁真的打開一次：簡體／繁體、五種色調（霧、夜、深夜、粉、薄荷）、三種尺寸（手機 390、平板 820、電腦 1280）。
+有下面這些問題就算失敗，不該上線。
+
+| 問題 | 怎麼判斷 | 舊問題可以先記著嗎 |
+|---|---|---|
+| 卡死 | 頁面打開後 30 多秒都叫不動（只是很忙、最後有回應的算「很慢」，只提醒不擋） | 不行，一律擋 |
+| 開不了 | 載入失敗、白畫面 | 不行 |
+| 入口 | 開場「輕觸，進入夢境」40 秒內沒好、變成「重新載入」、或好了之後卡死（簡體、繁體都測） | 不行 |
+| 主畫面 | App 外殼（index.html）60 秒內沒開好、或開好後卡死 | 不行 |
+| 錯誤 | 沒接住的程式錯誤 | 可以（記在 baseline.json） |
+| 缺檔 | 頁面要的本站檔案不存在 | 可以 |
+| 跑版 | 畫面比螢幕寬、可以左右滑 | 可以 |
+| 搶字 | 有程式一直把簡體轉換改回去（簡體卡死的前兆） | 可以 |
+
+「可以」的那幾種：本來就有的舊問題記在 `baseline.json`，只擋**新出現**的。
+
+## 怎麼跑
+
+```sh
+node tools/check/check.mjs                      # 每頁 5 種組合（語言、色調、尺寸都會輪到），幾分鐘
+node tools/check/check.mjs --full               # 每頁 30 種組合全跑（慢）
+node tools/check/check.mjs --pages Music.dc,Store   # 只跑幾頁
+node tools/check/check.mjs --out 截圖資料夾        # 有問題的畫面存成截圖
+node tools/check/check.mjs --update-baseline    # 修好舊問題、或確認新的不是問題之後，更新基準
+```
+
+需要 Playwright（Chromium）。本機沒有的話：`npm i --no-save playwright && npx playwright install chromium`。
+
+外部網址一律擋掉，結果不受網路影響；所以登入、雲端存檔、付款這些要連後端的功能不在這裡檢查。
+用的是 Chromium，不是 iPhone／iPad 的 Safari：Safari 特有的問題（捲動、輸入框放大、安全區域）這裡測不到。
+
+## 自動檢查與擋住上線
+
+`.github/workflows/check.yml`：每次推送（任何分支）和每個要合併到 main 的 PR 都會跑，有問題就是紅色 ✗，
+有問題的畫面截圖在那次執行的 Artifacts（check-shots）。
+
+要真的「檢查沒過就不上線」：到 GitHub 的 **Settings → Pages → Build and deployment → Source** 選 **GitHub Actions**。
+之後 main 的網站由這個工作流程發佈，而且要檢查通過才發佈；沒通過，線上維持上一版。
+來源還是「Deploy from a branch」時，網站照舊由 GitHub 直接發佈（不經過檢查）。

@@ -1,0 +1,81 @@
+# 餘溫 網站：上線前檢查（說明：tools/check/README.md）
+#
+# - 每次推送（任何分支）、每個要合併到 main 的 PR：把每一頁真的打開一次——簡體／繁體、五種色調、三種尺寸，
+#   抓卡死、開不了、開場「輕觸，進入夢境」沒好、主畫面開不起來、新出現的程式錯誤／缺檔／跑版／搶字。
+#   有問題這次執行就是紅色 ✗，有問題的畫面截圖放在這次執行的「Artifacts」（check-shots）。
+# - 擋住不上線：GitHub Pages 的來源（Settings → Pages → Build and deployment → Source）改成「GitHub Actions」之後，
+#   main 的網站就由下面的 deploy 工作發佈，而且要檢查通過才發佈；檢查沒過，線上維持上一版。
+#   來源還是「Deploy from a branch」時，網站照舊由 GitHub 直接發佈（不經過檢查），deploy 工作會自動跳過。
+name: 上線前檢查
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: 每一頁打開一次
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 安裝 Playwright（Chromium）
+        run: |
+          npm i --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: 檢查（簡體／繁體 × 五種色調 × 三種尺寸）
+        run: node tools/check/check.mjs --out check-shots
+      - name: 有問題的畫面
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-shots
+          path: check-shots
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Pages 現在是不是由這個工作流程發佈（Settings → Pages 的 Source 選了 GitHub Actions 才是）
+  mode:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: read
+    outputs:
+      type: ${{ steps.t.outputs.type }}
+    steps:
+      - id: t
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "type=$(gh api "repos/${{ github.repository }}/pages" --jq .build_type 2>/dev/null || echo none)" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: 發佈到 GitHub Pages（檢查通過才發佈）
+    needs: [check, mode]
+    if: needs.mode.outputs.type == 'workflow'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.dep.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - id: dep
+        uses: actions/deploy-pages@v4

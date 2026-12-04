@@ -1,13 +1,17 @@
 /* 短信（Messages）— Quiet Night（規格見 os/skin/DESIGN.md）
    只有預設外觀「Midnight City」換成餘溫夜色；使用者在短信設定選了 Sugar Pearl／Black Rose／Cyber Signal 就維持原樣。
    外觀是 DC 模板寫在根元素 style 上的（預設那套的底色開頭是 #080D18 = rgb(8, 13, 24)），所以根元素的底色要用 !important。
-   聊天室裡每個對話自己的聊天主題、氣泡、鍵盤皮膚不動；城市剪影、雨絲是氛圍插畫，保留，只拿掉藍紫光暈。 */
+   聊天室裡每個對話自己的聊天主題、氣泡、鍵盤皮膚不動；城市剪影、雨絲是氛圍插畫，保留，只拿掉藍紫光暈。
+   模板裡有不少顏色是照「深色玻璃」寫死在 style 上的（白色半透明的底、白字、粉紅字），跟著系統色調變成淺色之後會看不見，
+   下面用 [style*="…"] 對到那幾個，換成 --wk-*。 */
 html.wk .M[style*="rgb(8, 13, 24)"] {
   background: var(--wk-bg) !important; color: var(--wk-ink) !important; font-family: var(--wk-sans);
 }
 /* 背景：拿掉藍紫光暈與底部粉色光，城市剪影與雨絲留著 */
 html.wk .M[style*="rgb(8, 13, 24)"] > div[aria-hidden="true"] > i:first-child,
 html.wk .M[style*="rgb(8, 13, 24)"] > div[aria-hidden="true"] > i[style*="221,161,183"] { background: none !important; }
+/* 次要的字（時間、副標、排序說明、聊天室頂欄的身分與號碼、已讀…）：模板寫死 #909AB2，在淺色底上只有 2.6 : 1 */
+html.wk .M[style*="rgb(8, 13, 24)"] [style*="color: rgb(144, 154, 178)"] { color: var(--wk-ink-2) !important; }
 /* 頂部：實色圓鈕、標題 */
 html.wk .M[style*="rgb(8, 13, 24)"] .ib.gl2 {
   width: 36px; height: 36px; border: 0; border-radius: 18px; color: var(--wk-ink);
@@ -22,38 +26,75 @@ html.wk .M[style*="rgb(8, 13, 24)"] .lg {
 }
 html.wk .M[style*="rgb(8, 13, 24)"] .lg::before { display: none; }
 html.wk .M[style*="rgb(8, 13, 24)"] .fadein > div:first-child .lg { border-radius: 10px !important; height: 40px !important; }
+/* 浮在會捲動的內容上面的列（聊天室頂欄、輸入列與引用列、對話內搜尋、選取列、回到最新）：
+   不透明的表面＋一圈細線。半透明又沒有模糊的話，捲到底下的訊息會透上來，和列上的字疊在一起 */
+html.wk .M[style*="rgb(8, 13, 24)"] .lg[style*="position: absolute"]:not([role="status"]),
+html.wk .M[style*="rgb(8, 13, 24)"] .comp .lg { background: var(--wk-surface-solid); box-shadow: inset 0 0 0 1px var(--wk-line); }
+html.wk .M[style*="rgb(8, 13, 24)"] .lg.fl[style*="position: absolute"] { box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }
 html.wk .M[style*="rgb(8, 13, 24)"] .gl2:not(.ib) { background: var(--wk-surface-2); border-color: transparent; }
 html.wk .M[style*="rgb(8, 13, 24)"] input::placeholder { color: var(--wk-ink-3); }
-html.wk .M[style*="rgb(8, 13, 24)"] .row:hover { background: rgba(255, 255, 255, .03); }
-/* 分組 chip：未選是表面色，選中是實色白底黑字；未讀數用杏色 */
+/* 輸入框沒有 outline：輸入時，包著它的框給一圈主色 */
+html.wk .M[style*="rgb(8, 13, 24)"] .lg:not(.sheet):has(input):focus-within,
+html.wk .M[style*="rgb(8, 13, 24)"] .sheet input:focus-visible { box-shadow: inset 0 0 0 1.5px var(--wk-acc); }
+/* 搜尋命中的字：模板是淡黃底＋淡黃字（淺色底上看不見）→ 淡主色底、墨色字 */
+html.wk .M[style*="rgb(8, 13, 24)"] mark { background: var(--wk-acc-soft) !important; color: var(--wk-ink) !important; }
+@media (hover: hover) {
+  html.wk .M[style*="rgb(8, 13, 24)"] .row:hover,
+  html.wk .M[style*="rgb(8, 13, 24)"] .sact:hover { background: var(--wk-surface-2); }
+}
+/* 分組 chip：未選是表面色，選中是按鈕色；未讀數夜色用主色、淺色用按鈕色 */
 html.wk .M[style*="rgb(8, 13, 24)"] .chip { background: var(--wk-surface); box-shadow: none; color: var(--wk-ink-2); }
 html.wk .M[style*="rgb(8, 13, 24)"] .chip svg { stroke: currentColor; }
 html.wk .M[style*="rgb(8, 13, 24)"] .chip[aria-pressed="true"] { background: var(--wk-btn); color: var(--wk-btn-ink); box-shadow: none; }
-html.wk .M[style*="rgb(8, 13, 24)"] .bdg { background: var(--wk-acc) !important; color: #0B0E16; box-shadow: none; }
-html.wk .M[style*="rgb(8, 13, 24)"] .chip[aria-pressed="true"] .bdg { background: #0B0E16 !important; color: var(--wk-ink); }
+html.wk .M[style*="rgb(8, 13, 24)"] .bdg { background: var(--wk-acc) !important; color: var(--wk-acc-ink); box-shadow: none; }
+html.wk .M[style*="rgb(8, 13, 24)"] .chip[aria-pressed="true"] .bdg { background: var(--wk-btn-ink) !important; color: var(--wk-btn); }
 html.wk .M[style*="rgb(8, 13, 24)"] .opt { border: 0; border-radius: 8px; background: var(--wk-surface-2); box-shadow: none; color: var(--wk-ink-2); font-weight: 500; }
 html.wk .M[style*="rgb(8, 13, 24)"] .opt[aria-pressed="true"]:not([style*="background"]) { background: var(--wk-btn); color: var(--wk-btn-ink); box-shadow: none; }
-/* 主題色票（底色寫在 style 上）：選中的加杏色外框，字維持原色 */
-html.wk .M[style*="rgb(8, 13, 24)"] .opt[style*="background"] { color: var(--wk-ink); }
+/* 底色寫在 style 上的選項（主題色票、分組的顏色圓點）：選中的加主色外框 */
 html.wk .M[style*="rgb(8, 13, 24)"] .opt[style*="background"][aria-pressed="true"] { box-shadow: 0 0 0 2px var(--wk-acc); }
+/* 主題色票是四張固定深色的小卡（每一套外觀自己的顏色），上面的字固定用亮色，不跟系統色調 */
+html.wk .M[style*="rgb(8, 13, 24)"] .opt[style*="height: 64px"],
+html.wk .M[style*="rgb(8, 13, 24)"] .opt[style*="height: 64px"] * { color: #F1F3FA !important; }
+/* 抽屜裡的主要動作（下一步、確認送出、傳送行程）：模板是淡粉底＋白字 → 主要按鈕（一個抽屜只有一顆） */
+html.wk .M[style*="rgb(8, 13, 24)"] .opt[style*="221, 161, 183"] { background: var(--wk-btn) !important; color: var(--wk-btn-ink) !important; font-weight: 600; }
+/* 破壞性的字（刪除、清除短信資料、刪除分組、餘額不足）：模板寫死粉紅 #FF9AA8，淺色底上不到 2 : 1 → 功能色 */
+html.wk .M[style*="rgb(8, 13, 24)"] [style*="color: rgb(255, 154, 168)"] { color: var(--wk-bad) !important; }
 /* 開關：凹槽＋鼓起的圓鈕（淺色時原本的白色半透明軌道在白底抽屜上看不見） */
 html.wk .M[style*="rgb(8, 13, 24)"] .tg { background: var(--wk-well); box-shadow: var(--wk-inset); }
 html.wk .M[style*="rgb(8, 13, 24)"] .tg::after { background: var(--wk-cap); box-shadow: var(--wk-puff); }
 html.wk .M[style*="rgb(8, 13, 24)"] .tg[aria-checked="true"] { background: var(--wk-acc-fill); }
 html.wk .M[style*="rgb(8, 13, 24)"] .tg[aria-checked="true"]::after { background: var(--wk-cap); }
-/* 連到設定／介面工作室的列：狀態是次要字色，去處是主色 */
-html.wk .M[style*="rgb(8, 13, 24)"] .navt small { color: var(--wk-ink-3); }
-html.wk .M[style*="rgb(8, 13, 24)"] .navg { color: var(--wk-acc); }
+/* 連到設定／介面工作室的列：目前的狀態是次要的字，去處是「選中的字色」（12.5px 的小字不直接用主色） */
+html.wk .M[style*="rgb(8, 13, 24)"] .navt small { color: var(--wk-ink-2); }
+html.wk .M[style*="rgb(8, 13, 24)"] .navg { color: var(--wk-sel-ink); }
 html.wk .M[style*="rgb(8, 13, 24)"] .trow.nav + .trow.nav { border-top: 1px solid var(--wk-line); }
+/* 選取的圓圈：選中是實心＋一個勾（不只靠顏色） */
 html.wk .M[style*="rgb(8, 13, 24)"] .cb { border-color: var(--wk-line-2); }
 html.wk .M[style*="rgb(8, 13, 24)"] [aria-pressed="true"] > .cb { background: var(--wk-acc); border-color: var(--wk-acc); }
-html.wk .M[style*="rgb(8, 13, 24)"] .divl { color: var(--wk-acc); }
+html.wk .M[style*="rgb(8, 13, 24)"] [aria-pressed="true"] > .cb::after { content: ""; width: 9px; height: 5px; margin-top: -2px; border: solid var(--wk-surface-solid); border-width: 0 0 2px 2px; rotate: -45deg; }
+html.wk .M[style*="rgb(8, 13, 24)"] .divl { color: var(--wk-sel-ink); }
 html.wk .M[style*="rgb(8, 13, 24)"] .divl i { background: var(--wk-line-2); }
-/* 抽屜：玻璃底；遮罩 */
-html.wk .M[style*="rgb(8, 13, 24)"] .shbk { background: rgba(0, 0, 0, .5); }
+/* 抽屜：實色底；遮罩用系統的 */
+html.wk .M[style*="rgb(8, 13, 24)"] .shbk { background: var(--wk-scrim); }
 html.wk .M[style*="rgb(8, 13, 24)"] .sheet { background: var(--wk-surface-solid) !important; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 24px; box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }
+html.wk .M[style*="rgb(8, 13, 24)"] .sheet > i:first-child { background: var(--wk-line-2) !important; }   /* 抽屜頂的小橫條 */
 html.wk .M[style*="rgb(8, 13, 24)"] .sht { font-size: 17px; font-weight: 600; }
-html.wk .M[style*="rgb(8, 13, 24)"] .shs { color: var(--wk-ink-3); }
+html.wk .M[style*="rgb(8, 13, 24)"] .shs { color: var(--wk-ink-2); }   /* 說明（含「所有短信都是遊戲內虛構通訊」那一句）要讀得到 */
+/* 抽屜裡的輸入框、摘要卡、身分小標、分隔線：模板是 6–8% 的白，在白色抽屜上看不見 → 淡表面色、系統的線 */
+html.wk .M[style*="rgb(8, 13, 24)"] .sheet input,
+html.wk .M[style*="rgb(8, 13, 24)"] .sheet div[style*="background: rgba(255, 255, 255, 0.0"] { background: var(--wk-surface-2) !important; }
+html.wk .M[style*="rgb(8, 13, 24)"] .sheet [style*="border-bottom"] { border-bottom-color: var(--wk-line) !important; }
+/* 附件、聯絡人資料、訊息選單的圖示格：字跟圖示用墨色（模板是亮色，白色抽屜上看不見） */
+html.wk .M[style*="rgb(8, 13, 24)"] .attb { color: var(--wk-ink-2); }
+html.wk .M[style*="rgb(8, 13, 24)"] .attb i { color: var(--wk-ink); }
+html.wk .M[style*="rgb(8, 13, 24)"] .attb[aria-pressed="true"] i { background: var(--wk-btn); color: var(--wk-btn-ink); }
+/* 氣泡裡的卡片（位置、名片、音樂、行程…）：標題跟著氣泡自己的字色（模板寫死亮色，淺色氣泡上看不見）；底與線用系統的 */
+html.wk .M[style*="rgb(8, 13, 24)"] .cardh { color: inherit; opacity: .75; }
+html.wk .M[style*="rgb(8, 13, 24)"] .card { background: var(--wk-surface-2); border-color: var(--wk-line); }
+html.wk .M[style*="rgb(8, 13, 24)"] .cbtn { border-top-color: var(--wk-line); }
+/* 確認框：模板把深色的底寫在 style 上，淺色色調下變成深底深字 → 實色表面；「確定」是破壞性的動作，用功能色 */
+html.wk .M[style*="rgb(8, 13, 24)"] [role="alertdialog"] { background: var(--wk-surface-solid) !important; color: var(--wk-ink); box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }
+html.wk .M[style*="rgb(8, 13, 24)"] [role="alertdialog"] .opt[style*="255, 120, 140"] { background: var(--wk-bad) !important; color: var(--wk-surface-solid) !important; font-weight: 600; }
 /* 提示 */
 html.wk .M[style*="rgb(8, 13, 24)"] > .lg[role="status"] { background: var(--wk-surface-solid) !important; color: var(--wk-ink); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }
 
@@ -64,15 +105,12 @@ html.wk:not(.wk-night) .M[style*="rgb(8, 13, 24)"] > div[aria-hidden="true"]:fir
 /* 效能（iPhone 滑動，所有外觀都適用）：氣泡不做 backdrop-filter；雨絲不做整頁的循環動畫 */
 html.wk .M .bub .bbg { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 html.wk .M .rain { animation: none !important; }
-/* 淺色：未讀數、選中的分組膠囊 */
+/* 抽屜裡一格一格的圖示底（附件、聯絡人資料）：抽屜自己已經是一層，裡面每一格不再各做一層 backdrop-filter */
+html.wk .M .sheet .gl2 { -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* 淺色：未讀數用按鈕色（淺霧藍底＋深藍字） */
 html.wk:not(.wk-night) .M[style*="rgb(8, 13, 24)"] .bdg { background: var(--wk-btn) !important; color: var(--wk-btn-ink); }
-html.wk:not(.wk-night) .M[style*="rgb(8, 13, 24)"] .chip[aria-pressed="true"] .bdg { background: var(--wk-btn-ink) !important; color: var(--wk-btn); }
-html.wk:not(.wk-night) .M[style*="rgb(8, 13, 24)"] .row:hover { background: var(--wk-well); }
-html.wk:not(.wk-night) .M[style*="rgb(8, 13, 24)"] .shbk { background: rgba(30, 40, 60, .32); }
 html.wk:not(.wk-night) .M[style*="rgb(8, 13, 24)"] .sep { color: var(--wk-ink-3); }
 /* 淺色：聊天室預設的兩種氣泡（對話自己另外選了氣泡顏色的不動）。對方是白底，自己是淡淡的主色底，字都是墨色 */
 html.wk:not(.wk-night) .M[style*="rgb(8, 13, 24)"] .bub { box-shadow: 0 1px 2px rgba(40, 60, 90, .08); }
 html.wk:not(.wk-night) .M[style*="rgb(8, 13, 24)"] .bub .bbg:is([style*="28, 37, 55"], [style*="28,37,55"]) { background: var(--wk-surface-solid) !important; opacity: 1 !important; box-shadow: inset 0 0 0 1px var(--wk-line); }
 html.wk:not(.wk-night) .M[style*="rgb(8, 13, 24)"] .bub .bbg:is([style*="157, 174, 219"], [style*="157,174,219"]) { background: color-mix(in srgb, var(--wk-acc-fill) 24%, var(--wk-surface-solid)) !important; opacity: 1 !important; }
-/* 淺色：主題色票本身是深色的小卡，上面的字維持亮色 */
-html.wk:not(.wk-night) .M[style*="rgb(8, 13, 24)"] .opt[style*="background"], html.wk:not(.wk-night) .M[style*="rgb(8, 13, 24)"] .opt[style*="background"] * { color: #F1F3FA !important; }

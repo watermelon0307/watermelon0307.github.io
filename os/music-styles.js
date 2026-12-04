@@ -7,19 +7,20 @@
    - shelf 書架：一排專輯盒立在架上，正在播的抽出來、黑膠從盒子裡滑出；下面是時間軸
    - crate 唱片箱：木箱裡一疊唱片往後靠，前面那張舉起來；上下滑可以翻、點前面那張就播
    - spine CD 牆：一排透明 CD 盒的書背，正在播的打開成一整盒、光碟滑出來轉
-   點唱盤／封面＝播放暫停；點書背、曲目、後面的唱片＝換成那首。
+   - glass 玻璃：一圈厚玻璃卡片浮在空中，正在播的那張面向你、其他的往後轉；封面隔著玻璃看（中間清楚、邊緣霧化），背景是封面顏色的點點雲；左右滑換歌
+   點唱盤／封面／前面那張玻璃＝播放暫停；點書背、曲目、後面的唱片、旁邊的玻璃＝換成那首。
    減少動態效果（播放器設定、系統的減少動態、省電模式）開著時不轉、不飄，只留靜態的樣子。 */
 (function () {
   'use strict';
   var W = window.WOS;
   if (!W || typeof W.adapt !== 'function') return;
-  var KEYS = ['line', 'carou', 'holo', 'mag', 'shelf', 'crate', 'spine'];
-  var NAMES = { line: '線稿', carou: '木馬', holo: '幻彩卡', mag: '雜誌', shelf: '書架', crate: '唱片箱', spine: 'CD 牆' };
+  var KEYS = ['line', 'carou', 'holo', 'mag', 'shelf', 'crate', 'spine', 'glass'];
+  var NAMES = { line: '線稿', carou: '木馬', holo: '幻彩卡', mag: '雜誌', shelf: '書架', crate: '唱片箱', spine: 'CD 牆', glass: '玻璃' };
   var NOTES = ['♪', '♫', '♬', '♩', '♭', '♯', '𝄞'];
   var mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function picUrl(u, n) { return String(u || '').replace(/^http:\/\//, 'https://').split('?')[0].replace(/["\\()\s]/g, '') + '?param=' + n + 'y' + n; }
+  function picUrl(u, n) { return String(u || '').replace(/^http:\/\//, 'https://').split('?')[0].replace(/["'\\()\s]/g, '') + '?param=' + n + 'y' + n; }
   function seeded(n) { var x = Math.floor(Math.abs(Number(n) || 7) * 2654435761) % 4294967296 || 1; return function () { x = (x * 1664525 + 1013904223) % 4294967296; return x / 4294967296; }; }
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 
@@ -46,7 +47,10 @@
       return out;
     }
     function cols(so) { var c = (so && so.c) || []; return [c[0] || '#3A3F7A', c[1] || '#8FB8FF']; }
-    function art(so, px) { var g = inst.cover ? inst.cover(so) : 'linear-gradient(150deg,#3A3F7A,#8FB8FF)'; return so && so.pic ? 'url("' + picUrl(so.pic, px) + '") center/cover no-repeat, ' + g : g; }
+    function art(so, px) {   // 會放進 style="…"：網址用單引號，不然屬性在 url( 就斷掉、封面出不來
+      var g = so && so.pic ? 'linear-gradient(150deg,' + cols(so)[0] + ',' + cols(so)[1] + ')' : (inst.cover ? inst.cover(so) : 'linear-gradient(150deg,#3A3F7A,#8FB8FF)');
+      return (so && so.pic ? "url('" + picUrl(so.pic, px) + "') center/cover no-repeat, " + g : g).replace(/"/g, "'");
+    }
     function artist(so) { return so ? (so.a || []).join(' / ') : ''; }
     function fmt(t) { return inst.fmt ? inst.fmt(t) : String(Math.floor(t)); }
     function playing() { return !!inst.state.playing && !!cur(); }
@@ -132,15 +136,233 @@
         '<p class="cs-cap">' + esc(so ? so.t : '') + '<small>' + esc(artist(so)) + '</small></p></div>';
     };
 
+    // ---------- 玻璃：一圈厚玻璃卡片浮在空中 ----------
+    // 卡片的 DOM 一直留著（用歌的 id 對應），換歌只改每張卡的位置，所以會轉過去而不是整個重畫；最多 7 張（前後各 3 張，最外面那兩張透明，等著轉進來）。
+    // 隔著玻璃看封面：中間是清楚的封面，往邊緣淡成一張先模糊好的小圖（封面縮成 9×9 再放大，卡片建立時畫一次，不用 filter／backdrop-filter），
+    // 邊緣一圈再錯開放大一次（斜邊的折射）；亮邊、斜面、一點色散、高光都是靜態的漸層和內陰影，只有前面那張的傾斜與高光會跟著手指。
+    // 背景的點點雲：換歌時畫一次（顏色取自封面），整片只有一個很慢的漂移（播放時才動；減少動態、簡化特效時不動）。
+    var G = { on: false, el: null, st: null, dw: null, cv: [], cvi: 0, cards: {}, front: null, key: '', dustKey: '', drag: null, w: 0, raf: 0, gxT: 0, first: true };
+    function gReduce() { return root.classList.contains('rd') || document.documentElement.classList.contains('wk-lite'); }
+    function gOff() { G.on = false; G.cards = {}; G.drag = null; G.key = ''; G.dustKey = ''; G.front = null; }
+    function gBuild() {
+      root.className = 'mxs mx-glass';
+      root.innerHTML = '<div class="gl" data-no-press><div class="gl-dw" aria-hidden="true"><canvas></canvas><canvas></canvas></div>' +
+        '<div class="gl-st" role="group" aria-label="播放清單：左右滑動換歌，點前面那張播放或暫停"></div></div>';
+      G.el = root.firstChild; G.dw = G.el.firstChild; G.cv = [G.dw.children[0], G.dw.children[1]]; G.cvi = 0; G.st = G.el.lastChild;
+      G.cards = {}; G.front = null; G.key = ''; G.dustKey = ''; G.w = 0; G.on = true; G.first = true;
+    }
+    function gWin(so) {   // 以正在播的為中心：前 3 首、後 3 首（歌不夠就少放，不重複）
+      var q = qIds().filter(function (id) { return !!inst.song(id); }), out = [], seen = {};
+      if (!so) return out;
+      var i0 = q.indexOf(so.id);
+      if (i0 < 0) { q = [so.id].concat(q); i0 = 0; }
+      var n = Math.min(7, q.length), back = Math.min(3, Math.floor((n - 1) / 2));
+      for (var k = -back; k < n - back; k++) {
+        var id = q[((i0 + k) % q.length + q.length) % q.length];
+        if (seen[id]) continue;
+        seen[id] = 1; out.push({ id: id, k: k });
+      }
+      return out;
+    }
+    function gUnit() { return Math.max(132, Math.min((G.w || 390) * 0.36, 236)); }
+    function gSlot(kf, sd) {   // kf：離前面幾格（可以是小數，拖曳中）
+      var A = Math.abs(kf), s = kf < 0 ? -1 : 1, a1 = Math.min(A, 1), a2 = Math.max(0, Math.min(A - 1, 1)), a3 = Math.max(0, Math.min(A - 2, 1.5)), w = Math.min(A, 1), U = gUnit();
+      var x = s * U * (a1 + 0.62 * a2 + 0.5 * a3), z = -(180 * a1 + 200 * a2 + 220 * a3), ry = -s * (40 * a1 + 12 * a2 + 8 * a3), y = sd.dy * w + 10 * a1 - 6 * a2;
+      return 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,' + z.toFixed(1) + 'px) rotateY(' + ry.toFixed(2) + 'deg) rotateX(' + (sd.rx * w).toFixed(2) + 'deg) rotateZ(' + (sd.rz * w).toFixed(2) + 'deg)';
+    }
+    function gOp(kf) { var A = Math.abs(kf); return A <= 1 ? 1 : A <= 2 ? 1 - 0.4 * (A - 1) : Math.max(0, 0.6 * (3 - A)); }
+    function gLayout(p) {
+      p = p || 0;
+      for (var id in G.cards) {
+        var c = G.cards[id], kf = c.k + p, A = Math.abs(kf);
+        c.el.style.transform = gSlot(kf, c.seed);
+        c.el.style.opacity = gOp(kf).toFixed(3);
+        c.el.style.zIndex = String(100 - Math.round(A * 10));
+        c.el.style.visibility = A > 2.96 ? 'hidden' : 'visible';
+      }
+    }
+    function rrect(g, x, y, w, h, r) { g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+    function gTex(cv, url) {   // 先模糊好的封面：只畫、不讀像素（跨網域的封面一樣能畫）
+      var im = new Image();
+      im.onload = function () {
+        try {
+          var N = cv.width, t = document.createElement('canvas'), m = document.createElement('canvas'), c2 = document.createElement('canvas');
+          t.width = t.height = 9; m.width = m.height = 36; c2.width = c2.height = N;
+          var tg = t.getContext('2d'), mg = m.getContext('2d'), g = cv.getContext('2d'), sw = im.naturalWidth || 300, sh = im.naturalHeight || 300;
+          tg.drawImage(im, sw * 0.09, sh * 0.09, sw * 0.82, sh * 0.82, 0, 0, 9, 9);   // 中間放大一點：透過厚玻璃看，圖會被放大
+          mg.imageSmoothingEnabled = true; mg.drawImage(t, 0, 0, 36, 36);
+          g.imageSmoothingEnabled = true; try { g.imageSmoothingQuality = 'high'; } catch (e) { /* 略過 */ }
+          g.drawImage(m, 0, 0, N, N);
+          c2.getContext('2d').drawImage(cv, 0, 0);
+          var o = [[-4, 0], [4, 0], [0, -4], [0, 4]];
+          for (var i = 0; i < o.length; i++) { g.globalAlpha = 1 / (i + 2); g.drawImage(c2, o[i][0], o[i][1]); }
+          c2.getContext('2d').drawImage(cv, 0, 0);
+          var b = N * 0.052, rr = N * 0.104;   // 邊緣一圈：同一張圖再放大、錯開（斜邊的折射）
+          g.globalAlpha = 0.92; g.save(); g.beginPath(); rrect(g, 0, 0, N, N, rr); rrect(g, b, b, N - 2 * b, N - 2 * b, Math.max(2, rr - b)); g.clip('evenodd');
+          g.drawImage(c2, -N * 0.16, -N * 0.12, N * 1.32, N * 1.3); g.restore(); g.globalAlpha = 1;
+          cv.classList.add('on');
+        } catch (e) { /* 畫不了：卡片維持封面的漸層底 */ }
+      };
+      im.src = url;
+    }
+    function gCard(so) {
+      var c = document.createElement('button'), r = seeded(Math.abs(so.id) + 17);
+      var sd = { dy: (r() - 0.5) * 22, rz: (r() - 0.5) * 5, rx: (r() - 0.5) * 8, hx: (-30 + r() * 16).toFixed(1) + '%', hy: (-36 + r() * 14).toFixed(1) + '%' };
+      c.type = 'button';
+      c.className = 'gl-c' + (so.nc ? ' nc' : '');
+      c.innerHTML = '<span class="gl-s"><i class="gl-e l"></i><i class="gl-e r"></i><span class="gl-f" style="background:' + (inst.cover ? inst.cover({ c: cols(so) }) : '#22263A').replace(/"/g, "'") + '">' +
+        (so.pic ? '<canvas class="gl-b" width="128" height="128"></canvas>' : '<span class="gl-b" style="background:' + (inst.cover ? inst.cover(so) : '').replace(/"/g, "'") + '"></span>') +
+        '<span class="gl-a" style="background:' + art(so, 300) + '"></span><i class="gl-r"></i><i class="gl-i"></i><i class="gl-h"></i>' +
+        '<span class="gl-t"><b data-t="' + esc(so.t) + '">' + esc(so.t) + '</b><small>' + esc(artist(so)) + '</small></span></span></span>';
+      c.style.setProperty('--hx', sd.hx); c.style.setProperty('--hy', sd.hy);
+      if (so.pic) gTex(c.querySelector('canvas'), picUrl(so.pic, 300));
+      return { el: c, so: so, k: 0, seed: sd, slab: c.firstChild };
+    }
+    function gKill(id) { var c = G.cards[id]; if (!c) return; clearTimeout(c.t); if (c.el.parentNode) c.el.parentNode.removeChild(c.el); delete G.cards[id]; }
+    function gMark() {
+      for (var id in G.cards) {
+        var c = G.cards[id], f = c.k === 0;
+        if (c.gone) continue;
+        if (c.el.classList.contains('f') !== f) {
+          c.el.classList.toggle('f', f);
+          if (!f) { c.slab.style.transform = ''; c.el.style.setProperty('--hx', c.seed.hx); c.el.style.setProperty('--hy', c.seed.hy); }
+        }
+        if (f) { c.el.setAttribute('data-act', 'toggle'); c.el.removeAttribute('data-id'); }
+        else { c.el.removeAttribute('data-act'); c.el.setAttribute('data-id', String(c.so.id)); }
+        c.el.tabIndex = Math.abs(c.k) <= 1 ? 0 : -1;
+      }
+      gLabel();
+    }
+    function gLabel() {
+      var on = playing();
+      for (var id in G.cards) {
+        if (G.cards[id].gone) continue;
+        var c = G.cards[id], l = (c.k === 0 ? (on ? '暫停：' : '播放：') : '換成這首：') + c.so.t;
+        if (c.el.getAttribute('aria-label') !== l) c.el.setAttribute('aria-label', l);
+      }
+    }
+    function gCols(so) {   // 點點雲的顏色：封面的主色（music-3d.js 向雲端問來的）＋亮一點的版本，深色的舞台上才看得見
+      var c = cols(so), c2 = so && /^#[0-9a-f]{6}$/i.test(so.c2 || '') ? so.c2 : inst.mix(c[0], c[1], 0.5);
+      return [lift(c[0], 0.3), lift(c[1], 0.12), lift(c2, 0.28), inst.mix(c[1], '#FFFFFF', 0.6)];
+    }
+    function lift(hex, t) {   // 太暗的顏色在深色舞台上看不見：先加一點白，再一路提亮到夠亮
+      var x = inst.mix(hex, '#FFFFFF', t), v = inst.hx(x);
+      for (var i = 0; i < 6 && (0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]) < 120; i++) { x = inst.mix(x, '#FFFFFF', 0.22); v = inst.hx(x); }
+      return x;
+    }
+    function gauss(r) { return (r() + r() + r() + r() - 2) * 0.87; }
+    function gDraw(cv, so, w, h) {
+      var d = Math.min(2, window.devicePixelRatio || 1), g;
+      cv.width = Math.max(1, Math.round(w * d)); cv.height = Math.max(1, Math.round(h * d));
+      g = cv.getContext('2d');
+      if (!g) return;
+      g.setTransform(d, 0, 0, d, 0, 0);
+      var r = seeded(Math.abs((so && so.id) || 7) + 3), C = gCols(so), i, n;
+      for (i = 0; i < 8; i++) {   // 幾顆很淡的散景
+        var bx = r() * w, by = r() * h * 0.8, br = 16 + r() * 34, gr = g.createRadialGradient(bx, by, 0, bx, by, br);
+        gr.addColorStop(0, inst.rgba(C[i % 3], (0.14 + r() * 0.1).toFixed(2))); gr.addColorStop(1, inst.rgba(C[i % 3], 0));
+        g.fillStyle = gr; g.fillRect(bx - br, by - br, br * 2, br * 2);
+      }
+      // 點描的雲：幾團高斯分布的小點（避開下面歌名那一帶）
+      var CL = [[0.08, 0.34, 0.11, 0.1, 1000], [0.93, 0.3, 0.1, 0.1, 900], [0.03, 0.66, 0.07, 0.1, 420], [0.97, 0.72, 0.07, 0.1, 440], [0.5, 0.48, 0.22, 0.16, 420]];
+      for (i = 0; i < CL.length; i++) {
+        var q = CL[i], hue = C[i % 3], tone = [hue, inst.mix(hue, '#FFFFFF', 0.3), inst.mix(hue, '#FFFFFF', 0.6), C[(i + 1) % 3]], hx = q[0] * w, hy = q[1] * h, hr = Math.max(q[2] * w, q[3] * h) * 1.6;
+        var hz = g.createRadialGradient(hx, hy, 0, hx, hy, hr);   // 雲底下一層很淡的同色霧
+        hz.addColorStop(0, inst.rgba(hue, 0.2)); hz.addColorStop(1, inst.rgba(hue, 0));
+        g.globalAlpha = 1; g.fillStyle = hz; g.fillRect(hx - hr, hy - hr, hr * 2, hr * 2);
+        for (n = 0; n < q[4]; n++) {
+          var x = hx + gauss(r) * q[2] * w, y = hy + gauss(r) * q[3] * h, rad = 0.35 + Math.pow(r(), 2.6) * 1.6, pick = r();
+          g.globalAlpha = 0.25 + r() * 0.7; g.fillStyle = tone[pick < 0.45 ? 0 : pick < 0.75 ? 1 : pick < 0.93 ? 2 : 3];
+          g.beginPath(); g.arc(x, y, rad, 0, 6.2832); g.fill();
+        }
+      }
+      g.fillStyle = '#FFFFFF';
+      for (n = 0; n < 60; n++) { g.globalAlpha = 0.12 + r() * 0.4; g.beginPath(); g.arc(r() * w, r() * h * 0.82, 0.4 + r() * 0.6, 0, 6.2832); g.fill(); }
+      g.globalAlpha = 1;
+    }
+    function gDust(so) {
+      var key = (so ? so.id : 0) + '|' + cols(so).join(',') + '|' + ((so && so.c2) || '') + '|' + G.w;
+      if (key === G.dustKey) return;
+      G.dustKey = key;
+      var nx = G.cv[G.cvi ^ 1], old = G.cv[G.cvi];
+      gDraw(nx, so, G.dw.offsetWidth || 440, G.dw.offsetHeight || 470);
+      nx.classList.add('on'); old.classList.remove('on'); G.cvi ^= 1;
+      clearTimeout(G.dT); G.dT = setTimeout(function () { if (!old.classList.contains('on')) old.width = old.height = 1; }, 1000);
+    }
+    function gGlitch(c) {   // 換歌時歌名錯開一下（一次、0.3 秒，只動 transform／opacity）
+      if (!c) return;
+      var t = c.el.querySelector('.gl-t');
+      t.classList.remove('gx'); void t.offsetWidth; t.classList.add('gx');
+      clearTimeout(G.gxT); G.gxT = setTimeout(function () { t.classList.remove('gx'); }, 380);
+    }
+    function gRender(so, force) {
+      if (!G.on || !G.el || G.el.parentNode !== root) gBuild();
+      var w = root.clientWidth || 390;
+      if (w !== G.w) { G.w = w; G.el.style.setProperty('--gs', (w >= 600 ? 256 : 232) + 'px'); force = true; }
+      var list = gWin(so), key = list.map(function (x) { return x.id + ':' + x.k; }).join(',');
+      if (key === G.key && !force) return;
+      G.key = key;
+      var want = {}, fresh = [], first = G.first, red = gReduce(), prev = G.front, id;
+      list.forEach(function (x) { want[x.id] = x.k; });
+      for (id in G.cards) {
+        var o = G.cards[id];
+        if (id in want || o.gone) continue;
+        if (red || Math.abs(o.k) >= 3) { gKill(id); continue; }
+        o.gone = true; o.k = o.k < 0 ? -3.4 : 3.4;   // 看得見的那幾張轉出去再拿掉，不是突然消失
+        o.el.tabIndex = -1; o.el.setAttribute('aria-hidden', 'true'); o.el.removeAttribute('data-act'); o.el.removeAttribute('data-id');
+        o.t = setTimeout(gKill.bind(null, id), 720);
+      }
+      list.forEach(function (x) {
+        var c = G.cards[x.id];
+        if (c && c.gone) { clearTimeout(c.t); c.gone = false; c.el.removeAttribute('aria-hidden'); }
+        if (!c) {
+          c = G.cards[x.id] = gCard(inst.song(x.id));
+          c.k = first ? 0 : (x.k < 0 ? -3 : 3);
+          c.el.style.transition = 'none';
+          c.el.style.transform = gSlot(c.k, c.seed);
+          c.el.style.opacity = first ? '0' : '0';
+          c.el.style.visibility = 'hidden';
+          G.st.appendChild(c.el);
+          fresh.push(c);
+        }
+        c.k = x.k;
+      });
+      if (fresh.length) { void G.st.offsetWidth; fresh.forEach(function (c) { c.el.style.transition = ''; }); }
+      gLayout(0);
+      gMark();
+      G.front = list.length ? String((list.filter(function (x) { return x.k === 0; })[0] || list[0]).id) : null;
+      if (!first && prev != null && G.front !== prev && !red) gGlitch(G.cards[G.front]);
+      gDust(so);
+      G.first = false;
+    }
+    function gScale() { var r = root.getBoundingClientRect(); return root.offsetWidth ? r.width / root.offsetWidth : 1; }
+    function gTilt(e) {   // 前面那張跟著手指（或滑鼠）微微傾斜，高光跟著走
+      if (!G.on || gReduce() || G.front == null) return;
+      var c = G.cards[G.front];
+      if (!c) return;
+      var r = G.st.getBoundingClientRect(), x = Math.max(-0.5, Math.min(0.5, (e.clientX - r.left) / r.width - 0.5)), y = Math.max(-0.5, Math.min(0.5, (e.clientY - r.top) / r.height - 0.5));
+      c.slab.style.transform = 'rotateY(' + (x * 16).toFixed(2) + 'deg) rotateX(' + (-y * 12).toFixed(2) + 'deg)';
+      c.el.style.setProperty('--hx', (x * 80 - 8).toFixed(1) + '%');
+      c.el.style.setProperty('--hy', (y * 70 - 14).toFixed(1) + '%');
+    }
+    function gUntilt() { var c = G.on && G.front != null ? G.cards[G.front] : null; if (c) { c.slab.style.transform = ''; c.el.style.setProperty('--hx', c.seed.hx); c.el.style.setProperty('--hy', c.seed.hy); } }
+    function gStep(dir) {   // 左滑＝下一首、右滑＝上一首（照播放器原本的 next／prev；右滑一定換到上一首，不是從頭播）
+      if (dir > 0) { if (inst.next) inst.next(false); }
+      else if (inst.prev) { if ((inst.state.pos || 0) > 3) inst.setState({ pos: 0 }); inst.prev(); }
+      render();
+    }
+
     // ---------- 放進模板的空位、跟著播放狀態更新 ----------
     function mode() { var m = (inst.state.pl || {}).mode; return KEYS.indexOf(m) >= 0 ? m : ''; }
     function render(force) {
       var m = mode(), so = hero();
       if (!m) return;
+      if (G.on && (m !== 'glass' || !so)) gOff();
       if (!so) {   // 還沒有任何歌（App 裡只放網易雲的真歌，沒登入、沒搜尋前是空的）
         if (st.key !== m + '|empty') { st.key = m + '|empty'; root.className = 'mxs mx-' + m; root.innerHTML = '<div class="mx-empty"><b>' + esc(NAMES[m]) + '</b><span>從音樂首頁搜一首歌或打開歌單，這裡就會換上它的樣子</span></div>'; }
         return;
       }
+      if (m === 'glass') { st.key = 'glass'; gRender(so, force); tick(); return; }
       if (st.browseFor !== (so && so.id)) { st.browse = 0; st.browseFor = so && so.id; }
       var key = m + '|' + (so ? so.id : '') + '|' + qIds().slice(0, 40).join(',') + '|' + (m === 'crate' ? st.browse : '');
       if (key !== st.key || force) {
@@ -161,6 +383,7 @@
       for (var i = 0; i < pl.length; i++) pl[i].textContent = root.classList.contains('mx-mag') ? (on ? 'PAUSE' : 'PLAY') : (on ? '暫停' : '播放');
       var cst = root.querySelector('.ct-st');
       if (cst && cst.getAttribute('data-live')) cst.textContent = on ? '正在播放' : '已暫停 · 點唱片繼續';
+      if (G.on) gLabel();
       var pg = root.querySelector('.sh-pg');
       if (pg) pg.style.left = (so && so.d ? Math.min(100, (inst.state.pos || 0) / so.d * 100) : 0).toFixed(2) + '%';
     }
@@ -206,6 +429,46 @@
       card.style.setProperty('--gx', (50 + x * 60).toFixed(1) + '%');
     });
     root.addEventListener('pointerleave', function () { var card = root.querySelector('.ho-card'); if (card) card.style.transform = ''; });
+
+    // 玻璃：左右滑換歌（方向在第一下移動時決定；上下滑完全交給頁面：舞台是 touch-action: pan-y，不攔、不 preventDefault）
+    root.addEventListener('pointerdown', function (e) {
+      if (!G.on || mode() !== 'glass' || (e.pointerType === 'mouse' && e.button !== 0) || !e.target.closest('.gl-st')) return;
+      G.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, h: null, p: 0, lx: e.clientX, lt: e.timeStamp, v: 0 };
+    });
+    root.addEventListener('pointermove', function (e) {
+      if (!G.on) return;
+      var d = G.drag;
+      if (d && d.id === e.pointerId) {
+        var dx = e.clientX - d.x, dy = e.clientY - d.y;
+        if (d.h === null) {
+          if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+          d.h = Math.abs(dx) > Math.abs(dy);
+          if (!d.h) { G.drag = null; return; }
+          try { G.st.setPointerCapture(e.pointerId); } catch (x) { /* 略過 */ }
+          G.el.classList.add('drag');
+        }
+        var dt = Math.max(1, e.timeStamp - d.lt);
+        d.v = 0.7 * d.v + 0.3 * ((e.clientX - d.lx) / dt); d.lx = e.clientX; d.lt = e.timeStamp;
+        d.p = Math.max(-1.3, Math.min(1.3, dx / gScale() / gUnit()));
+        if (!G.raf) G.raf = requestAnimationFrame(function () { G.raf = 0; if (G.drag && G.drag.h) gLayout(G.drag.p); });
+      }
+      gTilt(e);
+    });
+    function gEnd(e, cancel) {
+      var d = G.drag;
+      if (!d || d.id !== e.pointerId) return;
+      G.drag = null;
+      if (!d.h) return;
+      swiped = Date.now();
+      G.el.classList.remove('drag');
+      var dir = 0;
+      if (!cancel) { if (d.p < -0.28 || (d.v < -0.3 && d.p < -0.05)) dir = 1; else if (d.p > 0.28 || (d.v > 0.3 && d.p > 0.05)) dir = -1; }
+      if (dir) gStep(dir); else gLayout(0);
+    }
+    root.addEventListener('pointerup', function (e) { if (G.on) gEnd(e, false); });
+    root.addEventListener('pointercancel', function (e) { if (G.on) { gEnd(e, true); gUntilt(); } });
+    root.addEventListener('pointerleave', function () { gUntilt(); });
+    window.addEventListener('resize', function () { if (G.on && mode() === 'glass') render(true); });
 
     setInterval(function () { if (mount()) render(); }, 250);
     if (window.MutationObserver) new MutationObserver(function () { try { mount(); } catch (e) { /* 略過 */ } }).observe(document.body, { childList: true, subtree: true });
@@ -355,6 +618,47 @@
       '.cs-cd i{position:absolute;top:16%;right:16%;bottom:16%;left:16%;border-radius:50%;opacity:.88;-webkit-mask:radial-gradient(circle,transparent 0 22%,#000 23%);mask:radial-gradient(circle,transparent 0 22%,#000 23%)}',
       '.mxs.on .cs-cd{animation:csspin 3.4s linear infinite}@keyframes csspin{from{transform:translateX(70px) rotate(0)}to{transform:translateX(70px) rotate(360deg)}}',
       '.cs-cap{position:absolute;left:0;right:0;top:254px;text-align:center;font-size:14px;font-weight:700;color:#1E1F24;padding:0 24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cs-cap small{display:block;margin-top:3px;font-size:11px;font-weight:500;color:#85868D}',
+
+      // ---- 玻璃 ----
+      '.mxs.mx-glass{overflow:visible}',
+      '.gl{position:absolute;top:0;right:0;bottom:0;left:0;--gs:232px;--gr:24px;color:#fff}',
+      '.gl-dw{position:absolute;left:-24px;right:-24px;top:-90px;bottom:-40px;pointer-events:none;animation:gldr 28s ease-in-out infinite alternate;animation-play-state:paused}',
+      '.mxs.on .gl-dw{animation-play-state:running}',
+      'html.wk-lite .mxs .gl-dw{animation:none}',
+      '.gl-dw canvas{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;transition:opacity .9s ease}',
+      '.gl-dw canvas.on{opacity:1}',
+      '@keyframes gldr{0%{transform:translate3d(-10px,6px,0) scale(1.03)}100%{transform:translate3d(12px,-8px,0) scale(1.08)}}',
+      '.gl-st{position:absolute;top:0;right:0;bottom:0;left:0;perspective:1100px;perspective-origin:50% 42%;touch-action:pan-y}',
+      '.mxs .gl-c{position:absolute;left:50%;top:50%;width:var(--gs);height:var(--gs);margin:calc(var(--gs) / -2 - 10px) 0 0 calc(var(--gs) / -2);transform-style:preserve-3d;-webkit-transform-style:preserve-3d;transition:transform .68s cubic-bezier(.22,.8,.24,1),opacity .5s ease,visibility .5s;-webkit-tap-highlight-color:transparent;outline:none}',
+      '.gl.drag .gl-c,.gl.drag .gl-h{transition:none}',
+      '.gl-c:focus-visible .gl-f{box-shadow:0 0 0 2px #FFFFFF,0 30px 52px -24px rgba(0,0,0,.7)}',
+      '.gl-s{position:absolute;top:0;right:0;bottom:0;left:0;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;transition:transform .45s cubic-bezier(.2,.8,.2,1)}',
+      '.gl-c.f .gl-s{transform:rotateY(-8deg) rotateX(6deg)}',
+      '.gl-e{position:absolute;top:var(--gr);bottom:var(--gr);left:0;width:16px;margin-left:-8px;background:linear-gradient(90deg,rgba(255,255,255,.62),rgba(196,212,245,.16) 30%,rgba(150,170,215,.1) 70%,rgba(255,255,255,.4)),linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 40%,rgba(255,255,255,.12))}',
+      '.gl-e.l{transform:rotateY(-90deg)}.gl-e.r{left:100%;transform:rotateY(90deg)}',
+      '.gl-f{position:absolute;top:0;right:0;bottom:0;left:0;border-radius:var(--gr);overflow:hidden;transform:translateZ(8px);box-shadow:0 30px 52px -24px rgba(0,0,0,.7)}',
+      '.gl-c.nc .gl-f{opacity:.55}',
+      '.gl-b{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;transition:opacity .4s ease}.gl-b.on,span.gl-b{opacity:1}',
+      'span.gl-b{transform:scale(1.16)}',
+      '.gl-a{position:absolute;top:0;right:0;bottom:0;left:0;opacity:.38;-webkit-mask:radial-gradient(closest-side,#000 56%,rgba(0,0,0,.45) 80%,transparent 99%);mask:radial-gradient(closest-side,#000 56%,rgba(0,0,0,.45) 80%,transparent 99%);transition:opacity .5s ease}',
+      '.gl-c.f .gl-a{opacity:1}',
+      '.gl-r{position:absolute;top:0;right:0;bottom:0;left:0;border-radius:inherit;pointer-events:none;background:linear-gradient(158deg,rgba(255,255,255,.34),rgba(255,255,255,.07) 26%,rgba(255,255,255,0) 44%),linear-gradient(180deg,rgba(6,8,20,0) 44%,rgba(6,8,20,.5));box-shadow:inset 0 0 0 1px rgba(255,255,255,.38),inset 0 1.5px 0 rgba(255,255,255,.7),inset 0 -1px 0 rgba(255,255,255,.2),inset 0 0 0 7px rgba(255,255,255,.06),inset 6px 1px 11px -6px rgba(255,74,140,.78),inset -6px -1px 11px -6px rgba(70,200,255,.78),inset 0 0 28px rgba(255,255,255,.14)}',
+      '.gl-r::before{content:"";position:absolute;top:0;right:0;bottom:0;left:0;border-radius:inherit;padding:1.5px;background:linear-gradient(140deg,rgba(255,255,255,.95),rgba(255,255,255,.3) 26%,rgba(255,255,255,.06) 52%,rgba(255,255,255,.22) 78%,rgba(255,255,255,.7));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude}',
+      '.gl-r::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;border-radius:inherit;padding:12px;background:linear-gradient(160deg,rgba(255,255,255,.2),rgba(255,255,255,.05) 35%,rgba(255,255,255,.03) 65%,rgba(255,255,255,.12));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude}',
+      '.gl-i{position:absolute;top:12px;right:12px;bottom:12px;left:12px;border-radius:calc(var(--gr) - 12px);pointer-events:none;box-shadow:0 0 0 1px rgba(255,255,255,.2),0 -1px 0 1px rgba(255,255,255,.1),inset 0 1px 2px rgba(0,0,0,.18),-1.5px 0 0 0 rgba(255,80,150,.42),1.5px 0 0 0 rgba(80,200,255,.42)}',
+      '.gl-h{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;background:radial-gradient(34% 30% at 50% 50%,rgba(255,255,255,.4),rgba(255,255,255,.1) 55%,rgba(255,255,255,0)),linear-gradient(118deg,rgba(255,255,255,0) 41%,rgba(255,255,255,.16) 48%,rgba(255,255,255,0) 55%);transform:translate(var(--hx,-24%),var(--hy,-30%));transition:transform .45s cubic-bezier(.2,.8,.2,1)}',
+      '.gl-c.f .gl-h{transform:translate3d(var(--hx,-24%),var(--hy,-30%),0)}',
+      '.gl-t{position:absolute;left:18px;right:18px;bottom:16px;text-align:left;pointer-events:none}',
+      '.gl-t b{position:relative;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font:700 24px/1.22 var(--wk-serif,"Songti TC","Noto Serif TC",serif);letter-spacing:.02em;color:#FFFFFF;text-shadow:0 1px 2px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.3);overflow-wrap:anywhere}',
+      '.gl-t small{display:block;margin-top:4px;font-size:13px;line-height:1.35;color:rgba(255,255,255,.84);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px rgba(0,0,0,.45)}',
+      '.gl-t b::before,.gl-t b::after{content:attr(data-t);position:absolute;top:0;left:0;right:0;opacity:0;text-shadow:none;pointer-events:none}',
+      '.gl-t b::before{color:#FF5C8A;-webkit-clip-path:inset(0 0 52% 0);clip-path:inset(0 0 52% 0)}',
+      '.gl-t b::after{color:#5FD4FF;-webkit-clip-path:inset(48% 0 0 0);clip-path:inset(48% 0 0 0)}',
+      '.gl-t.gx b{animation:glj .3s cubic-bezier(.3,.7,.3,1) 1}',
+      '.gl-t.gx b::before{animation:glr .3s ease-out 1}.gl-t.gx b::after{animation:glc .3s ease-out 1}',
+      '@keyframes glj{0%{transform:translate3d(4px,0,0) skewX(-10deg)}35%{transform:translate3d(-3px,0,0) skewX(5deg)}100%{transform:none}}',
+      '@keyframes glr{0%{opacity:.95;transform:translate3d(-7px,0,0)}55%{opacity:.6;transform:translate3d(3px,0,0)}100%{opacity:0;transform:none}}',
+      '@keyframes glc{0%{opacity:.95;transform:translate3d(7px,0,0)}55%{opacity:.6;transform:translate3d(-3px,0,0)}100%{opacity:0;transform:none}}',
 
       '.mx-empty{position:absolute;left:24px;right:24px;top:70px;height:190px;border-radius:26px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}.mx-empty b{font-size:18px;color:#F4F1FA}.mx-empty span{max-width:230px;font-size:12.5px;line-height:1.6;color:rgba(244,241,250,.65)}',
       '@keyframes mxspin{to{transform:rotate(360deg)}}'

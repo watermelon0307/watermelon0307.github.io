@@ -1,7 +1,9 @@
 /* 餘溫的 service worker
-   1. 網站本身（外殼、主畫面、聊天……）：一律「先問網路」——每次打開都跟伺服器確認有沒有新版（沒變只回一個很小的 304），
-      有新版就用新版；只有連不上網路時，才拿這台裝置上次存下的那一份，所以沒網路也打得開主畫面、看得到聊天（聊天本身存在 IndexedDB）。
-      存的那份只在「連不上」時用，不會一直卡在舊版。快取的名字帶著 VERSION：換了這個檔案的規則就換 VERSION，舊的在 activate 時刪掉。
+   1. 網站本身（外殼、主畫面、聊天……）：「先問網路」——每次打開頁面（index.html、os/ 的畫面）都跟伺服器確認有沒有新版
+      （沒變只回一個很小的 304，用這台存的那份，不用整包重下載）；js／css 跟 GitHub Pages 一樣 10 分鐘內不重問，
+      但只要發現頁面有新版，接下來的 js／css 也一律重問。連不上網路時才拿這台上次存下的那一份，所以沒網路也打得開主畫面、
+      看得到聊天（聊天本身存在 IndexedDB）。存的那份不會一直卡在舊版。
+      快取的名字帶著 VERSION：換了這個檔案的規則就換 VERSION，舊的在 activate 時刪掉。
    2. 推播：每一則都跳通知（iPhone 規定不能靜默；內容只有「沈硯傳了一則訊息」這類固定的話）
    3. 點通知：已經開著的餘溫就帶到前面、打開那段聊天；沒開就開一個新的
    4. 推播服務換了訂閱：在這裡先重新訂閱，開著的頁面再把新的存到伺服器
@@ -17,6 +19,8 @@ const SCOPE = self.registration.scope;
 const OFFLINE_URL = new URL("offline.html", SCOPE).href;
 // 只存這些種類（音樂、影片、3D 模型太大，不存；存了也會擠到 IndexedDB 的空間）
 const KEEP = /\.(?:html|js|mjs|css|json|webmanifest|svg|png|webp|jpg|jpeg|gif|woff2?|wasm)$/i;
+// 開場／登入頁不存：沒網路時它什麼都做不了（登入要網路），給「現在連不上餘溫」比較誠實，也省 2 MB 空間
+const NO_KEEP = new URL("intro/", SCOPE).href;
 const SHELL_LIST = [
   "index.html", "offline.html", "manifest.webmanifest",
   "yw-idn.js", "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "yw-nl.js", "yw-tone.js", "yw-lock.js", "yw-voice-api.js", "yw-singlab-api.js", "yw-relay.js",
@@ -63,7 +67,8 @@ self.addEventListener("activate", (event) => event.waitUntil((async () => {
 })()));
 
 // 頁面閒下來時（外殼載好一陣子之後、開場頁的音樂下載完之後）叫一次：把外殼整批存起來，下次沒網路也打得開
-let warming = null;
+let warming = null, tight = false;
+const inflight = new Map();   // yw-warm 正在下載的：頁面剛好也要同一個檔案時，等它，不重複下載
 self.addEventListener("message", (event) => {
   const d = event.data;
   if (!d || d.type !== "yw-warm") return;
@@ -74,6 +79,9 @@ async function warm() {
   try {
     const nav = self.navigator, c = nav && nav.connection;
     if (c && c.saveData) return;   // 開了省流量：不預先下載，用過的照樣會存
+    const est = nav && nav.storage && nav.storage.estimate ? await nav.storage.estimate() : null;
+    tight = !!(est && est.quota && est.usage > est.quota * 0.8);
+    if (tight) return;   // 空間快滿了：不預先存（聊天資料在 IndexedDB，共用同一份空間，優先留給它）
   } catch { /* 略過 */ }
   const cache = await caches.open(SHELL);
   let i = 0;
@@ -83,8 +91,11 @@ async function warm() {
       try {
         const hit = await cache.match(url, { ignoreVary: true });
         if (hit && fresh(hit, 60 * 60 * 1000)) continue;   // 一小時內確認過的不再問
-        const res = await fetch(url, hit ? { headers: cond(hit) } : { cache: "no-cache" });
-        if (res.status === 200 && res.type === "basic" && !res.redirected) await cache.put(url, res);
+        const job = fetch(url, hit ? { headers: cond(hit) } : { cache: "no-cache" }).then((res) => {
+          if (res.status === 200 && res.type === "basic" && !res.redirected) return cache.put(url, res);
+        });
+        inflight.set(url, job);
+        try { await job; } finally { inflight.delete(url); }
       } catch { /* 這一個沒存到：下次再試 */ }
     }
   };
@@ -102,6 +113,8 @@ function cond(hit) {
   return h;
 }
 async function lookup(url) {
+  const job = inflight.get(url);
+  if (job) await job.catch(() => {});
   try {
     const opt = { ignoreVary: true };
     return (await (await caches.open(SHELL)).match(url, opt)) || (await (await caches.open(PAGES)).match(url, opt)) || null;
@@ -109,10 +122,12 @@ async function lookup(url) {
 }
 async function keep(url, res) {
   try {
+    if (url.startsWith(NO_KEEP)) return;
     const len = +(res.headers.get("Content-Length") || 0);
     if (len > 12 * 1024 * 1024) return;
     const shell = IN_SHELL.has(url), cache = await caches.open(shell ? SHELL : PAGES);
     await cache.put(url, res);
+    if (!shell && tight) return;
     if (!shell) { const ks = await cache.keys(); for (let k = 0; k < ks.length - MAX_PAGES; k++) await cache.delete(ks[k]); }
   } catch { /* 空間不夠之類：不存，頁面照常 */ }
 }
@@ -124,18 +139,33 @@ async function viaNet(event, url, req, hit) {
   if (res.status === 200 && res.type === "basic" && !res.redirected && KEEP.test(new URL(url).pathname)) event.waitUntil(keep(url, res.clone()));
   return res;
 }
+// 頁面重新包一次：網址列保持原本的（?from=intro 開機時要看）；內容已經解壓過，不帶原本的壓縮與長度標頭
+function asDoc(res, status) {
+  const h = new Headers(res.headers);
+  h.delete("Content-Encoding");
+  h.delete("Content-Length");
+  return new Response(res.body, { status: status || res.status, statusText: status ? "OK" : res.statusText, headers: h });
+}
 // 頁面（index.html、開場、os/ 的每個畫面）：每次都先問網路，連不上才用存的
 async function page(event, req, url) {
   const key = url.origin + (url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname);   // ?from=intro、#… 都是同一份檔案
-  const hit = await lookup(key);
+  const hit = key.startsWith(NO_KEEP) ? null : await lookup(key);
   try {
-    const res = await viaNet(event, key, null, hit);
-    if (hit && res !== hit && res.status === 200) newAt = Date.now();
-    if (res.redirected || res.type !== "basic") return fetch(req);
-    return new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers });   // 重新包一次：網址列保持原本的（?from=intro 開機時要看）
+    let res;
+    if (hit) {   // 存過：帶著 ETag 問（沒變＝304，用存的這份）
+      res = await fetch(key, { headers: cond(hit), credentials: "same-origin" });
+      if (res.status === 304) return asDoc(hit);
+      if (res.redirected || res.type !== "basic") return fetch(req);
+      if (res.status === 200) newAt = Date.now();   // 頁面有新版：接下來的 js／css 也都重問
+    } else {     // 沒存過：照一般的方式拿（用得到瀏覽器自己的快取）
+      res = await fetch(req);
+      if (res.type !== "basic") return res;   // 轉址之類：原樣交回
+    }
+    if (res.status === 200 && !key.startsWith(NO_KEEP)) event.waitUntil(keep(key, res.clone()));
+    return asDoc(res);
   } catch {
     const back = hit || (await caches.match(OFFLINE_URL, { cacheName: SHELL })) || (await caches.match(OFFLINE_URL, { cacheName: OFFLINE_CACHE }));
-    if (back) return new Response(back.body, { status: 200, headers: back.headers });
+    if (back) return asDoc(back, 200);
     return new Response("現在連不上餘溫，請確認網路之後再打開一次。", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   }
 }

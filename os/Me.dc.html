@@ -17,7 +17,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 body{margin:0}
-a{color:inherit;text-decoration:none}a:hover{color:inherit}
+a{color:inherit;text-decoration:none}@media (hover:hover){a:hover{color:inherit}}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .18s cubic-bezier(.2,.8,.2,1),opacity .2s,background .35s,color .35s,box-shadow .3s}
 /* 粉、薄荷：預設頭像換主題色（霧、夜照舊） */
 html[data-wos-tone="sakura"]{--me-av:#FFD3E1;--me-avk:#A8285C}html[data-wos-tone="mint"]{--me-av:#C9EEDD;--me-avk:#17614F}
@@ -45,7 +45,7 @@ html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
           <sc-if value="{{me.hasImg}}" hint-placeholder-val="{{false}}"><img sc-camel-src="{{me.img}}" alt="" draggable="false" style="width: 100%; height: 100%; object-fit: cover; pointer-events: none"></sc-if>
           <sc-if value="{{me.noImg}}" hint-placeholder-val="{{true}}"><span>{{me.mark}}</span></sc-if>
         </div>
-        <span style="position: absolute; right: 2px; bottom: 2px; width: 14px; height: 14px; border-radius: 7px; background: {{dotColor}}; border: 2px solid {{t.solid}}; animation: {{dotAnim}}; transition: background .3s"></span>
+        <span style="position: absolute; right: 2px; bottom: 2px; width: 14px; height: 14px; border-radius: 50%; background: {{dotColor}}; border: 2px solid {{t.solid}}; animation: {{dotAnim}}; transition: background .3s"></span>
       </div>
       <div style="flex: 1; min-width: 0">
         <div style="font: 700 20px/26px var(--wk-serif); letter-spacing: .02em">{{me.name}}</div>
@@ -108,7 +108,7 @@ html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
     <a href="Studio.dc.html" sc-camel-on-click="{{goStudio}}" class="tr" style="display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 12px 14px 12px 18px; box-sizing: border-box; border-radius: 24px; color: {{t.text}}; background: {{t.card}}; box-shadow: {{t.cardSh}}; -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur)">
       <svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="{{t.muted}}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.4 0 2-1 1.5-2-.6-1.2.2-2.5 1.6-2.5H17a3.5 3.5 0 0 0 3.5-3.5c0-5-3.8-9-8.5-9zM7.5 11h.01M10 7.5h.01M14.5 7.5h.01"></path></svg>
       <span style="flex: 1; min-width: 0; font-size: 16px; line-height: 22px; white-space: nowrap">介面外觀</span>
-      <span style="flex: none; font-size: 13px; font-weight: 500; color: {{t.accent}}">到介面工作室調整</span>
+      <span style="flex: none; font-size: 13px; font-weight: 500; color: {{t.selInk}}">到介面工作室調整</span>
       <svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="{{t.faint}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 6l6 6-6 6"></path></svg>
     </a>
   </div>
@@ -129,7 +129,7 @@ class Component extends DCLogic {
   __wos = (window.WOS && window.WOS.attach) ? window.WOS.attach(this) : null;
   // 這一頁只有一套外觀：全部是 kit.css 的變數，跟著「設定 › 外觀與主題」的系統配色與介面工作室走（以前另外三套寫死顏色的主題拿掉了）
   THEMES = [
-    { name: '霧', bg: 'var(--wk-bg)', solid: 'var(--wk-surface-solid)', text: 'var(--wk-ink)', muted: 'var(--wk-ink-2)', faint: 'var(--wk-ink-3)', card: 'var(--wk-surface)', cardSh: 'var(--wk-edge), var(--wk-shadow)', track: 'var(--wk-well)', trackSh: 'var(--wk-inset)', capBg: 'var(--wk-cap)', capSh: 'var(--wk-puff)', segR: '999px', segIR: '999px', swOn: 'var(--wk-acc-fill)', swOff: 'var(--wk-well)', swSh: 'var(--wk-inset-deep)', knob: 'var(--wk-cap)', knobSh: 'var(--wk-puff)', spring: 'var(--wk-spring)', navCap: 'var(--wk-acc-soft)', navCapSh: 'var(--wk-inset)', thumbSh: 'var(--wk-puff)', line: 'var(--wk-line)', line2: 'var(--wk-line-2)', accent: 'var(--wk-acc)', accentInk: 'var(--wk-acc-ink)', thumb: 'var(--wk-surface-solid)', thumbInk: 'var(--wk-ink)', btn: 'var(--wk-surface-2)', nav: 'var(--wk-glass)', navShadow: 'var(--wk-edge), var(--wk-float-shadow)', navOn: 'var(--sel-ink)' },
+    { name: '霧', bg: 'var(--wk-bg)', solid: 'var(--wk-surface-solid)', text: 'var(--wk-ink)', muted: 'var(--wk-ink-2)', faint: 'var(--wk-ink-3)', card: 'var(--wk-surface)', cardSh: 'var(--wk-edge), var(--wk-shadow)', track: 'var(--wk-well)', trackSh: 'var(--wk-inset)', capBg: 'var(--wk-cap)', capSh: 'var(--wk-puff)', segR: '999px', segIR: '999px', swOn: 'var(--wk-acc-fill)', swOff: 'var(--wk-well)', swSh: 'var(--wk-inset-deep)', knob: 'var(--wk-cap)', knobSh: 'var(--wk-puff)', spring: 'var(--wk-spring)', navCap: 'var(--wk-acc-soft)', navCapSh: 'var(--wk-inset)', thumbSh: 'var(--wk-puff)', line: 'var(--wk-line)', line2: 'var(--wk-line-2)', accent: 'var(--wk-acc)', selInk: 'var(--wk-sel-ink)', accentInk: 'var(--wk-acc-ink)', thumb: 'var(--wk-surface-solid)', thumbInk: 'var(--wk-ink)', btn: 'var(--wk-surface-2)', nav: 'var(--wk-glass)', navShadow: 'var(--wk-edge), var(--wk-float-shadow)', navOn: 'var(--sel-ink)' },
   ];
   // 身份小號：真的身分清單（window.YWIdn，多重身分）。切換、建立、管理都交給外殼的快速切換底板與身分中心（Identity.html）
   IDCOL = [['var(--me-av,#D5E0EC)', 'var(--me-avk,#3E5A7A)'], ['#6E6A8A', '#F4F1FA'], ['#E8DFD3', '#343230'], ['#C99A6E', '#2A1A0C'], ['#7FA59B', '#0E2420'], ['#D6B8C0', '#3A2228'], ['#9C93B8', '#1A1630'], ['#7FA6B3', '#0B2229']];
@@ -219,7 +219,7 @@ class Component extends DCLogic {
       ids: shown.map((d, i) => ({
         name: d.name, mark: d.mark, color: d.color, ink: d.ink, img: d.img, hasImg: d.hasImg, noImg: d.noImg,
         state: d === me ? '使用中' : (d.paused ? d.role + ' · 已暫停' : d.locked ? d.role + ' · 需要 PIN' : d.role),
-        stateColor: d === me ? t.accent : t.faint, stateWeight: d === me ? 500 : 400,
+        stateColor: d === me ? t.selInk : t.muted, stateWeight: d === me ? 500 : 400,
         cur: d === me ? 'true' : 'false',
         label: d.name + (d.handle ? '（@' + d.handle + '）' : '') + (d === me ? '，使用中' : '，點一下切換到這個身份'),
         ring: (t.cardSh ? t.cardSh + ', ' : '') + (d === me ? 'inset 0 0 0 1.5px ' + t.accent : '0 0 0 0 transparent'),
@@ -229,10 +229,10 @@ class Component extends DCLogic {
       idnNote: !idn.on,
       idnNoteText: '登入雲端帳號後可以建立小號',
       addId: () => { const O = window.WOS; if (O && O.go) O.go('Identity.html#create'); else window.location.href = 'Identity.html#create'; },
-      segs: ['好友 · ' + s.people.filter((p) => !p.blocked).length, '黑名單 · ' + s.people.filter((p) => p.blocked).length].map((name, i) => ({ name, on: i === s.seg ? 'true' : 'false', color: i === s.seg ? t.thumbInk : t.muted, pick: () => this.setState({ seg: i }) })),
+      segs: ['好友 ' + s.people.filter((p) => !p.blocked).length, '黑名單 ' + s.people.filter((p) => p.blocked).length].map((name, i) => ({ name, on: i === s.seg ? 'true' : 'false', color: i === s.seg ? t.thumbInk : t.muted, pick: () => this.setState({ seg: i }) })),
       people: list.map((p) => ({
         name: p.name, mark: p.mark, color: p.color, ink: p.ink,
-        actLabel: p.blocked ? '解除封鎖' : '加入黑名單', actColor: p.blocked ? t.accent : t.text,
+        actLabel: p.blocked ? '解除封鎖' : '加入黑名單', actColor: p.blocked ? t.selInk : t.text,
         act: () => this.setState({ people: s.people.map((x) => (x.id === p.id ? Object.assign({}, x, { blocked: !x.blocked }) : x)) })
       })),
       empty: list.length === 0,

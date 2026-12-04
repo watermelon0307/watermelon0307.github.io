@@ -1,7 +1,9 @@
 /* 餘溫的 service worker
-   1. 網站本身（外殼、主畫面、聊天……）：一律「先問網路」——每次打開都跟伺服器確認有沒有新版（沒變只回一個很小的 304），
-      有新版就用新版；只有連不上網路時，才拿這台裝置上次存下的那一份，所以沒網路也打得開主畫面、看得到聊天（聊天本身存在 IndexedDB）。
-      存的那份只在「連不上」時用，不會一直卡在舊版。快取的名字帶著 VERSION：換了這個檔案的規則就換 VERSION，舊的在 activate 時刪掉。
+   1. 網站本身（外殼、主畫面、聊天……）：「先問網路」——每次打開頁面（index.html、os/ 的畫面）都跟伺服器確認有沒有新版
+      （沒變只回一個很小的 304，用這台存的那份，不用整包重下載）；js／css 跟 GitHub Pages 一樣 10 分鐘內不重問，
+      但只要發現頁面有新版，接下來的 js／css 也一律重問。連不上網路時才拿這台上次存下的那一份，所以沒網路也打得開主畫面、
+      看得到聊天（聊天本身存在 IndexedDB）。存的那份不會一直卡在舊版。
+      快取的名字帶著 VERSION：換了這個檔案的規則就換 VERSION，舊的在 activate 時刪掉。
    2. 推播：每一則都跳通知（iPhone 規定不能靜默；內容只有「沈硯傳了一則訊息」這類固定的話）
    3. 點通知：已經開著的餘溫就帶到前面、打開那段聊天；沒開就開一個新的
    4. 推播服務換了訂閱：在這裡先重新訂閱，開著的頁面再把新的存到伺服器
@@ -17,6 +19,8 @@ const SCOPE = self.registration.scope;
 const OFFLINE_URL = new URL("offline.html", SCOPE).href;
 // 只存這些種類（音樂、影片、3D 模型太大，不存；存了也會擠到 IndexedDB 的空間）
 const KEEP = /\.(?:html|js|mjs|css|json|webmanifest|svg|png|webp|jpg|jpeg|gif|woff2?|wasm)$/i;
+// 開場／登入頁不存：沒網路時它什麼都做不了（登入要網路），給「現在連不上餘溫」比較誠實，也省 2 MB 空間
+const NO_KEEP = new URL("intro/", SCOPE).href;
 const SHELL_LIST = [
   "index.html", "offline.html", "manifest.webmanifest",
   "yw-idn.js", "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "yw-nl.js", "yw-tone.js", "yw-lock.js", "yw-voice-api.js", "yw-singlab-api.js", "yw-relay.js",
@@ -118,6 +122,7 @@ async function lookup(url) {
 }
 async function keep(url, res) {
   try {
+    if (url.startsWith(NO_KEEP)) return;
     const len = +(res.headers.get("Content-Length") || 0);
     if (len > 12 * 1024 * 1024) return;
     const shell = IN_SHELL.has(url), cache = await caches.open(shell ? SHELL : PAGES);
@@ -144,11 +149,19 @@ function asDoc(res, status) {
 // 頁面（index.html、開場、os/ 的每個畫面）：每次都先問網路，連不上才用存的
 async function page(event, req, url) {
   const key = url.origin + (url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname);   // ?from=intro、#… 都是同一份檔案
-  const hit = await lookup(key);
+  const hit = key.startsWith(NO_KEEP) ? null : await lookup(key);
   try {
-    const res = await viaNet(event, key, null, hit);
-    if (hit && res !== hit && res.status === 200) newAt = Date.now();
-    if (res.redirected || res.type !== "basic") return fetch(req);
+    let res;
+    if (hit) {   // 存過：帶著 ETag 問（沒變＝304，用存的這份）
+      res = await fetch(key, { headers: cond(hit), credentials: "same-origin" });
+      if (res.status === 304) return asDoc(hit);
+      if (res.redirected || res.type !== "basic") return fetch(req);
+      if (res.status === 200) newAt = Date.now();   // 頁面有新版：接下來的 js／css 也都重問
+    } else {     // 沒存過：照一般的方式拿（用得到瀏覽器自己的快取）
+      res = await fetch(req);
+      if (res.type !== "basic") return res;   // 轉址之類：原樣交回
+    }
+    if (res.status === 200 && !key.startsWith(NO_KEEP)) event.waitUntil(keep(key, res.clone()));
     return asDoc(res);
   } catch {
     const back = hit || (await caches.match(OFFLINE_URL, { cacheName: SHELL })) || (await caches.match(OFFLINE_URL, { cacheName: OFFLINE_CACHE }));
