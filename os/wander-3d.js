@@ -303,7 +303,14 @@ vec3 wEmis = vec3(0.0);
     float bar = step(0.5, fract(vUv2.x)), far = clamp(fwidth(vUv2.x) * 1.4, 0.0, 1.0);
     diffuseColor.rgb = mix(uRoadCol, diffuseColor.rgb, mix(bar, 0.5, far) * 0.92);
   } else if (st > 11.5 && st < 12.5) { wEmis += diffuseColor.rgb * uNight * 1.5; }
-  else if (st > 13.5 && st < 14.5) { diffuseColor.rgb = mix(diffuseColor.rgb, uSkyCol, 0.42); }
+  else if (st > 13.5 && st < 14.5) {                   // ── 湖面、池水：兩層會動的細波、越斜看越映天色、對著太陽的那一片有碎光，入夜映一點岸上的燈
+    vec3 Vw = normalize(cameraPosition - vWPos);
+    float rp = wNoise(vWPos.xz * vec2(0.22, 0.6) + vec2(uTimeW * 0.35, uTimeW * 0.12)) * 0.6 + wNoise(vWPos.xz * vec2(0.9, 1.7) - vec2(uTimeW * 0.5, 0.0)) * 0.4;
+    float fr2 = pow(1.0 - max(Vw.y, 0.0), 3.0);
+    diffuseColor.rgb = mix(diffuseColor.rgb * (0.84 + 0.28 * rp), uSkyCol, clamp(0.46 + 0.46 * fr2 + 0.12 * (rp - 0.5), 0.0, 0.94));
+    vec3 Nr = normalize(vec3((rp - 0.5) * 0.35, 1.0, (wNoise(vWPos.zx * 0.7 + uTimeW * 0.3) - 0.5) * 0.35));
+    wEmis += uSunCol * pow(max(dot(reflect(-Vw, Nr), uSunDir), 0.0), 90.0) * 1.6;
+  }
   if (abs(upf) < 0.5 && st < 6.5) diffuseColor.rgb *= mix(0.88, 1.0, smoothstep(0.0, 7.0, vWPos.y));   // 牆腳比較暗，樓才像站在地上
   if (cls > 3.5 && cls < 4.5) {                          // 洗牆燈：從下往上打、偏一側，越高越暗，背光的那幾面也暗——夜裡才看得出樓的形體，不是一整塊發亮
     float fy = mix(1.0, 0.42, smoothstep(3.0, 54.0, vWPos.y)), fn = clamp(0.64 + 0.36 * (vWN.x * 0.45 - vWN.z * 0.89), 0.0, 1.0);
@@ -326,7 +333,7 @@ vec3 wEmis = vec3(0.0);
   diffuseColor.rgb *= 1.0 - 0.34 * occ * (2.0 - occ);
   if (uNight > 0.01 && upf > 0.5 && (roadish || (st > 10.5 && st < 11.5))) {   // 入夜後街上的光：樓多的地方（窗、店面、路燈）把地面染暖，公園深處與水邊是暗的
     float gl2 = texture2D(uHeight, vWPos.xz / uHSize + 0.5).b;
-    wEmis += uLampCol * diffuseColor.rgb * uNight * (0.04 + 0.5 * smoothstep(0.02, 0.4, gl2)) * inb;
+    wEmis += uLampCol * diffuseColor.rgb * uNight * (0.04 + 0.5 * smoothstep(0.02, 0.4, gl2)) * inb * (1.0 - 0.9 * smoothstep(3.0, 14.0, vWPos.y));   // 山坡上沒有街燈，不跟著亮
   }
   if (uFwCol.r + uFwCol.g + uFwCol.b > 0.003) {   // 煙火炸開的那一下：朝著煙火的面被照亮，越遠越淡；湖面多一層碎碎的反光
     vec3 fd = uFwPos - vWPos; float fl = length(fd), ff = max(0.0, 1.0 - fl / 420.0), fn2 = clamp(dot(normalize(vWN), fd / max(fl, 1.0)) * 0.62 + 0.38, 0.0, 1.0);
@@ -381,7 +388,7 @@ function mount(el, city, opts) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_HEAD + '#include <common>').replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = pow(vColor.rgb, vec3(2.2));').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_BODY);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', FRAG_HEAD + '#include <common>').replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOR).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += wEmis;');
   };
-  cmat.customProgramCacheKey = () => 'wander-city-7';
+  cmat.customProgramCacheKey = () => 'wander-city-8';
   const cityMesh = new T.Mesh(geo, cmat); cityMesh.castShadow = true; cityMesh.receiveShadow = true; cityMesh.frustumCulled = false; cityMesh.matrixAutoUpdate = false; scene.add(cityMesh);
 
   // ---------- 光 ----------

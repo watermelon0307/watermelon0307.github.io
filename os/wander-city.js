@@ -226,17 +226,33 @@
     /* 樹：四角樹幹＋三圈六邊的樹冠（每個頂點的半徑略有不同，輪廓不是規則的菱形）。落葉的樹冠小而淡。
        tree() 只是先記下來；等房子全部蓋完，plantTrees() 再一棵棵檢查位置後才真的種（見「互不穿插」那一段） */
     var TQ = [];
-    function tree(x, z, h, r, c, bare, ux, uz) { TQ.push(x, z, h, r, c, bare ? 1 : 0, ux || 0, uz || 0); }   // ux,uz＝這棵樹可以沿著挪的方向（行道樹是街道的方向）
-    function treeMesh(x, z, h, r, c, bare) {
+    var TK = [], curKind = null, FLORA = def.flora || null;
+    function tree(x, z, h, r, c, bare, ux, uz) { TQ.push(x, z, h, r, c, bare ? 1 : 0, ux || 0, uz || 0); TK.push(curKind); }   // ux,uz＝這棵樹可以沿著挪的方向（行道樹是街道的方向）
+    function treeMesh(x, z, h, r, c, bare, kind) {
+      if (kind === 'palm') { r = Math.min(r, 2.4); bare = false; }
       if (DBG) DBG.trees.push(x, z, h, bare ? r * 0.62 : r);
-      treeN++; var tc = [150, 139, 126], th = h * 0.36, t = 0.16 + h * 0.012, i, k, seg = 6, base = M.n, hh = hash3(Math.round(x * 5), Math.round(z * 5), 97);
+      treeN++; var tc = kind === 'bamboo' ? [150, 170, 120] : kind === 'palm' ? [158, 146, 128] : [150, 139, 126], th = kind === 'palm' ? h * 0.8 : kind === 'bamboo' ? h * 0.2 : h * 0.36, t = kind === 'palm' ? 0.2 : 0.16 + h * 0.012, i, k, seg = 6, base = M.n, hh = hash3(Math.round(x * 5), Math.round(z * 5), 97);
       for (i = 0; i < 4; i++) { var a = i / 4 * TAU + 0.6, cx = Math.cos(a), sz = Math.sin(a); M.v(x + cx * t, 0, z + sz * t, cx, 0, sz, tc, 0, 0, M0); M.v(x + cx * t * 0.7, th + h * 0.1, z + sz * t * 0.7, cx, 0, sz, tc, 0, 1, M0); }
       for (i = 0; i < 4; i++) { var a0 = base + i * 2, a1 = base + ((i + 1) % 4) * 2; M.t(a1, a0, a0 + 1); M.t(a1, a0 + 1, a1 + 1); }
+      if (kind === 'palm') {   // 棕櫚：細高的樹幹，頂上一圈往外垂的葉子
+        var py = th + h * 0.1, nf = DET > 0.5 ? 8 : 6, pr0 = (x * 3.7 + z * 1.9) % TAU, pc = M.v(x, py + 0.5, z, 0, 1, 0, shade(c, 1.06), 0, 0, m4(ST.leaf, 0, 0, 60));
+        var r0 = r; for (i = 0; i < nf; i++) { var pa = pr0 + i / nf * TAU, pcx = Math.cos(pa), psz = Math.sin(pa), wv = 0.42, lift = (i % 2) * 0.5, pq = 0; r = r0;
+          if (BG) while (pq++ < 12 && r > 0.5 && (wallDist(x + pcx * r, z + psz * r, py - 2 - ROOFH, null) < CROWN_GAP || wallDist(x + pcx * r * 0.5 - psz * wv, z + psz * r * 0.5 + pcx * wv, py - ROOFH, null) < CROWN_GAP || wallDist(x + pcx * r * 0.5 + psz * wv, z + psz * r * 0.5 - pcx * wv, py - ROOFH, null) < CROWN_GAP)) { r *= 0.8; wv *= 0.8; }
+          var m1 = M.v(x + pcx * r * 0.5 - psz * wv, py + 0.55 + lift, z + psz * r * 0.5 + pcx * wv, 0, 1, 0, c, 0, 0, m4(ST.leaf, 0, 0, 150)), m2 = M.v(x + pcx * r * 0.5 + psz * wv, py + 0.55 + lift, z + psz * r * 0.5 - pcx * wv, 0, 1, 0, c, 0, 0, m4(ST.leaf, 0, 0, 150)), tp = M.v(x + pcx * r, py - r * 0.42 + lift, z + psz * r, pcx * 0.5, 0.85, psz * 0.5, shade(c, 0.9), 0, 0, m4(ST.leaf, 0, 0, 255));
+          M.t(pc, m1, m2); M.t(pc, m2, m1); M.t(m1, tp, m2); M.t(m1, m2, tp); }
+        return;
+      }
       if (bare) { r *= 0.62; c = mixc(c, [168, 160, 148], 0.7); }
+      if (kind === 'bamboo') r *= 0.62; else if (kind === 'pine') r *= 0.82;
       var y0 = th * 0.85, ch = h - y0, rot = (x * 7.3 + z * 3.1) % TAU;
       var lo = bare || DET <= 0;   // 落葉的樹、或細節關掉時：兩圈五邊就好
       if (lo) seg = 5;
-      var RY = lo ? [0.42, 0.78] : [0.26, 0.54, 0.80], RR = lo ? [1, 0.66] : [0.74, 1, 0.66], RN = lo ? [-0.1, 0.6] : [-0.45, 0.05, 0.6], RS = lo ? [1, 1.05] : [0.9, 1, 1.07], SW = lo ? [150, 255] : [90, 160, 235], rings = [], NR = RY.length;
+      var RY = lo ? [0.42, 0.78] : [0.26, 0.54, 0.80], RR = lo ? [1, 0.66] : [0.74, 1, 0.66], RN = lo ? [-0.1, 0.6] : [-0.45, 0.05, 0.6], RS = lo ? [1, 1.05] : [0.9, 1, 1.07], SW = lo ? [150, 255] : [90, 160, 235], rings = [];
+      if (!lo && kind === 'willow') { RY = [-0.16, 0.2, 0.58, 0.84]; RR = [0.84, 1, 0.84, 0.5]; RN = [-0.15, 0.05, 0.4, 0.7]; RS = [0.84, 0.95, 1.03, 1.1]; SW = [255, 210, 130, 90]; }   // 柳樹：樹冠往下垂成一圈簾子，下襬最會晃
+      else if (kind === 'pine') { RY = lo ? [0.08, 0.6] : [0.04, 0.4, 0.74]; RR = lo ? [1, 0.45] : [1, 0.62, 0.3]; RN = lo ? [0.2, 0.4] : [0.15, 0.3, 0.4]; }   // 松：圓錐
+      else if (!lo && kind === 'banyan') { RY = [0.18, 0.44, 0.7]; RR = [0.86, 1, 0.84]; }   // 榕樹：又寬又扁
+      else if (!lo && kind === 'bamboo') { RY = [0.12, 0.5, 0.86]; RR = [0.7, 1, 0.55]; SW = [140, 210, 255]; }
+      var NR = RY.length;
       var b0 = M.v(x, y0, z, 0, -1, 0, shade(c, 0.84), 0, 0, m4(ST.leaf, 0, 0, 50));
       var tight = BG && wallDist(x, z, y0 - ROOFH, null) < r * 1.2 + CROWN_GAP;   // 旁邊有牆：樹冠靠牆那一側往內收（像修剪過的行道樹），不插進牆裡
       for (k = 0; k < NR; k++) {
@@ -254,6 +270,17 @@
         for (k = 0; k + 1 < NR; k++) { M.t(rings[k] + j, rings[k] + i, rings[k + 1] + i); M.t(rings[k] + j, rings[k + 1] + i, rings[k + 1] + j); }
         M.t(rings[NR - 1] + j, rings[NR - 1] + i, top);
       }
+      if (lo || tight || DET <= 0.5 || kind === 'pine' || kind === 'willow' || kind === 'bamboo') return;
+      /* 側邊再長兩團小樹冠：輪廓不再是一顆球（旁邊有牆的行道樹不長，免得插進牆裡） */
+      for (k = 0; k < 2; k++) {
+        var la = rot + 1.1 + k * (2.2 + ((hh >>> (k * 5)) & 7) * 0.12), lr = r * (0.46 - k * 0.06), ld = r * 0.52, lx = x + Math.cos(la) * ld, lz = z + Math.sin(la) * ld, ly = y0 + ch * (kind === 'banyan' ? 0.36 : 0.4 + k * 0.16), lc = shade(c, k ? 1.05 : 0.93), lb = M.v(lx, ly - lr * 0.55, lz, 0, -1, 0, shade(lc, 0.86), 0, 0, m4(ST.leaf, 0, 0, 120)), l0 = M.n;
+        for (i = 0; i < 5; i++) { var a3 = la + i / 5 * TAU; M.v(lx + Math.cos(a3) * lr, ly, lz + Math.sin(a3) * lr, Math.cos(a3), 0.1, Math.sin(a3), lc, 0, 0, m4(ST.leaf, 0, 0, 190)); }
+        var lt = M.v(lx, ly + lr * 0.8, lz, 0, 1, 0, shade(lc, 1.08), 0, 0, m4(ST.leaf, 0, 0, 240));
+        for (i = 0; i < 5; i++) { var j2 = (i + 1) % 5; M.t(lb, l0 + i, l0 + j2); M.t(l0 + j2, l0 + i, lt); }
+      }
+      if (kind === 'banyan') for (k = 0; k < 3; k++) { var ra = rot + k * 2.1, rx2 = x + Math.cos(ra) * r * 0.45, rz2 = z + Math.sin(ra) * r * 0.45, v0 = M.n, rc2 = [128, 116, 102];   // 氣根：從樹冠垂到地上的幾條細線
+        M.v(rx2 - 0.05, 0, rz2, 0, 0, 1, rc2, 0, 0, M0); M.v(rx2 + 0.05, 0, rz2, 0, 0, 1, rc2, 0, 0, M0); M.v(rx2 + 0.05, y0 + ch * 0.3, rz2, 0, 0, 1, rc2, 0, 1, M0); M.v(rx2 - 0.05, y0 + ch * 0.3, rz2, 0, 0, 1, rc2, 0, 1, M0);
+        M.t(v0, v0 + 1, v0 + 2); M.t(v0, v0 + 2, v0 + 3); M.t(v0, v0 + 2, v0 + 1); M.t(v0, v0 + 3, v0 + 2); }
     }
 
     // ---------- 平面座標的造型（輸出時過 warp）----------
@@ -306,13 +333,15 @@
       var pts = [], i; for (i = 0; i < (n || 14); i++) { var a = i / (n || 14) * TAU, x = Math.cos(a) * rx, z = Math.sin(a) * rz; if (rot) { var t = x * Math.cos(rot) - z * Math.sin(rot); z = x * Math.sin(rot) + z * Math.cos(rot); x = t; } pts.push(wp(cx + x, cz + z)); }
       prism(pts, y - 0.01, y, c, M0, c, m || M0, 99, 99, true);
     }
-    var SEAN = opts.season || 'spring', KINDC = { willow: [160, 186, 128], bamboo: [122, 166, 108], palm: [120, 160, 112], peach: SEAN === 'spring' ? [234, 180, 190] : null, maple: SEAN === 'autumn' ? [198, 98, 72] : null, ginkgo: SEAN === 'autumn' ? [228, 192, 86] : null };
+    var SEAN = opts.season || 'spring', KINDC = { willow: [160, 186, 128], bamboo: [122, 166, 108], palm: [120, 160, 112], banyan: [112, 148, 108], peach: SEAN === 'spring' ? [234, 180, 190] : null, maple: SEAN === 'autumn' ? [198, 98, 72] : null, ginkgo: SEAN === 'autumn' ? [228, 192, 86] : null };
     function ptree(px, pz, h, r, kind) {
       var hh = hash3(px * 3, pz * 3, 11), c = TREEC[hh % 3], bare = false;
       if (BLOS && kind !== 'pine' && (hh >>> 8) % 100 < SEA.blossomRate * 100) c = BLOS;
       if (kind !== 'pine' && (hh >>> 16) % 100 < SEA.bare * 100) bare = true;
+      if (!kind && FLORA) kind = FLORA[(hh >>> 20) % FLORA.length];
       if (kind === 'pine') c = [138, 160, 140]; else if (KINDC[kind]) c = KINDC[kind];
-      var k = 0.85 + ((hh >>> 4) % 100) / 100 * 0.32; W(px, pz, _w); tree(_w[0], _w[1], h * k, r * k, shade(c, 0.95 + ((hh >>> 12) % 10) / 100), bare);
+      if (kind === 'palm' || kind === 'banyan' || kind === 'bamboo') bare = false;
+      var k = 0.85 + ((hh >>> 4) % 100) / 100 * 0.32; W(px, pz, _w); curKind = kind || null; tree(_w[0], _w[1], kind === 'palm' ? Math.max(h, 8.5) * k : h * k, r * k, shade(c, 0.95 + ((hh >>> 12) % 10) / 100), bare); curKind = null;
     }
     function pole(x, z, y0, y1, t, c) { // 細桿（三角柱，省頂點）
       var P = []; for (var i = 0; i < 3; i++) { var a = i / 3 * TAU + 0.5; P.push([x + Math.cos(a) * t, z + Math.sin(a) * t]); }
@@ -404,11 +433,11 @@
           }
           if (onRoad(x, z, 0.25, 0.55)) continue;   // 不種在車道上、也不擋在人走的線上（分區裡撒的樹、被牆擠出來的樹都可能落到那裡）
           if (!claim(x, z, 1, 0, 0.42, 0.42, 0, 'tree')) continue;   // 不和另一棵樹、路燈、長椅疊在同一個位置
-          treeMesh(x, z, TQ[i + 2], TQ[i + 3], TQ[i + 4], TQ[i + 5]); break;
+          treeMesh(x, z, TQ[i + 2], TQ[i + 3], TQ[i + 4], TQ[i + 5], TK[i >> 3]); break;
         }
         if (k === 5) treeCut++;
       }
-      TQ.length = 0;
+      TQ.length = 0; TK.length = 0;
     }
 
     // ---------- 水域 ----------
@@ -992,7 +1021,7 @@
     /* 種在坡上的樹：直接蓋（不進行道樹的佇列），再整棵抬到坡面的高度 */
     function htree(px, pz, yb, h, r, kind) {
       var hh = hash3(px * 3, pz * 3, 11), c = kind === 'pine' ? [132, 154, 136] : KINDC[kind] || TREEC[hh % 3], bare = kind !== 'pine' && (hh >>> 16) % 100 < SEA.bare * 100, w = wp(px, pz), v0 = M.n, i;
-      treeMesh(w[0], w[1], h, r, shade(c, 0.95 + ((hh >>> 12) % 10) / 100), bare);
+      treeMesh(w[0], w[1], h, r, shade(c, 0.95 + ((hh >>> 12) % 10) / 100), bare, kind);
       for (i = v0; i < M.n; i++) M.pos[i * 3 + 1] += yb;
     }
     /* 宮院：紅牆圍一圈（南面中間開門），北邊正殿、南邊門殿、寬的院子再加東西配殿，院裡一兩棵松。rc＝瓦的顏色；tall＝正殿做成重簷 */
@@ -2469,6 +2498,8 @@
       if (S.ground === 'plaza') pslab(P.x0, P.z0, P.x1, P.z1, 0.15, C.plaza, m4(ST.pave, 0, 0, 0)); else if (S.ground === 'walk') pslab(P.x0, P.z0, P.x1, P.z1, 0.15, C.walk, m4(ST.pave, 0, 0, 0)); else pslab(P.x0, P.z0, P.x1, P.z1, 0.15, shade(C.green, 1.0), m4(ST.grass, 0, 0, 0), shade(C.walk, 0.95));
       var IT = {
         lake: function (it) { var e = it.e.length < 5 ? it.e.concat([0]) : it.e; pdisc(e[0], e[1], e[2] + 1.4, e[3] + 1.4, 0.18, shade(C.bank, 1.04), null, 30, e[4]); pdisc(e[0], e[1], e[2], e[3], 0.2, WATC, WATM, 30, e[4]); keepE.push(e); if (it.boats) lakeProps(e, it.boats, r, function (x, zz) { return nearPath(x, zz, paths, 6) || inRects(x, zz, keepR, 4); });
+          if (it.lamps) for (var a4 = 0.03; a4 < TAU; a4 += it.lamps) { var l4x = Math.cos(a4) * (e[2] + 9.5), l4z = Math.sin(a4) * (e[3] + 9.5), x4 = e[0] + l4x * Math.cos(e[4]) - l4z * Math.sin(e[4]), z4 = e[1] + l4x * Math.sin(e[4]) + l4z * Math.cos(e[4]); if (blocked(x4, z4, 2.2)) continue; plamp(x4, z4, 4.2, 1);
+            if (DET > 0) { var b4x = Math.cos(a4 + it.lamps * 0.5) * (e[2] + 8.6), b4z = Math.sin(a4 + it.lamps * 0.5) * (e[3] + 8.6), x5 = e[0] + b4x * Math.cos(e[4]) - b4z * Math.sin(e[4]), z5 = e[1] + b4x * Math.sin(e[4]) + b4z * Math.cos(e[4]); if (!blocked(x5, z5, 2.4)) pbox(x5 - 0.9, z5 - 0.3, x5 + 0.9, z5 + 0.3, 0.2, 0.66, { c: [132, 104, 78], noMap: true }); } }
           if (it.willow !== false) for (var a = 0; a < TAU; a += (it.gap || 0.12)) { var lx = Math.cos(a) * (e[2] + 5), lz = Math.sin(a) * (e[3] + 5), x = e[0] + lx * Math.cos(e[4]) - lz * Math.sin(e[4]), zz = e[1] + lx * Math.sin(e[4]) + lz * Math.cos(e[4]); if (blocked(x, zz, 3.2)) continue; ptree(x, zz, 7 + r() * 2, 2.6 + r() * 0.6, (it.kinds || ['willow'])[Math.floor(a * 9) % (it.kinds || ['willow']).length]); } },
         water: function (it) { var q = it.q; pquad(q[0], q[1], q[2], q[3], 0.2, WATC, WATM); keepR.push(q); if (it.rim !== false) { if (it.ax === 'x') { rimBox(q[0], q[1] - 0.3, q[2], q[1]); rimBox(q[0], q[3], q[2], q[3] + 0.3); } else { rimBox(q[0] - 0.3, q[1], q[0], q[3]); rimBox(q[2], q[1], q[2] + 0.3, q[3]); } } },
         strip: function (it) { var wat = it.c === 'water'; pstrip(densify(it.pts, it.step || 6), it.w, wat ? WATC : colOf(it.c, C.path), wat ? WATM : it.pave ? m4(ST.pave, 0, 0, 0) : null, it.y == null ? (wat ? 0.2 : 0.19) : it.y); },
@@ -2484,7 +2515,7 @@
         pagoda: function (it) { ppagoda(it.at[0], it.at[1], it.y === 'g' ? 0.15 + gy(it.at[0], it.at[1]) : it.y == null ? 0.15 : it.y, it.r || 5, it.n || 7, optOf(it.o)); keepR.push([it.at[0] - (it.r || 5) - 3, it.at[1] - (it.r || 5) - 3, it.at[0] + (it.r || 5) + 3, it.at[1] + (it.r || 5) + 3]); },
         wall: function (it) { var q = it.q; pwall(q[0], q[1], q[2], q[3], it.h || 3, it.w || 0.8, { c: colOf(it.c, [236, 234, 228]), cap: colOf(it.cap, [78, 82, 88]), cl: it.lit ? CL.flood : 0, noMap: it.noMap }); },
         hill: function (it) {   // 山：e＝[中心 x, z, 半徑 x, z, 高]；top＝山頂鋪一塊平台；trees＝樹的數量；tea＝一行一行的茶樹
-          var e = it.e, fn = function (x, zz) { var dx = (x - e[0]) / (e[2] * 0.5), dz = (zz - e[1]) / (e[3] * 0.5); return Math.max(0, e[4] * Math.exp(-(dx * dx + dz * dz) / 2) - e[4] * 0.045); }, col = colOf(it.c, shade(C.green, it.tea ? 0.93 : 0.98)), k;
+          var e = it.e, fn = function (x, zz) { var dx = (x - e[0]) / (e[2] * 0.4), dz = (zz - e[1]) / (e[3] * 0.4); return Math.max(0, e[4] * Math.exp(-(dx * dx + dz * dz) / 2) * (0.87 + 0.13 * Math.sin(x * 0.067 + e[1] * 0.3) * Math.cos(zz * 0.058 + e[0] * 0.3)) - e[4] * 0.045); }, col = colOf(it.c, shade(C.green, it.tea ? 0.93 : 0.98)), k;
           phill(fn, e[0] - e[2], e[1] - e[3], e[0] + e[2], e[1] + e[3], it.step || 8, col); hills.push(function (x, zz) { return Math.abs(x - e[0]) < e[2] && Math.abs(zz - e[1]) < e[3] ? fn(x, zz) : 0; });
           if (it.top) { var yt = 0.15 + fn(e[0], e[1]), w = wp(e[0], e[1]); lathe(w[0], w[1], [[it.top, yt - 2.4], [it.top, yt + 0.25], [0.05, yt + 0.25]], 18, PALC.marble, M0); ELEV.push(function (px, pz) { return Math.hypot(px - e[0], pz - e[1]) < it.top ? yt + 0.1 : 0; }); hills.push(function (x, zz) { return Math.hypot(x - e[0], zz - e[1]) < it.top ? yt + 0.1 : 0; }); keepE.push([e[0], e[1], it.top, it.top, 0]); }
           if (it.up) { for (k = 0; k + 1 < it.up.length; k++) paths.push([it.up[k][0], it.up[k][1], it.up[k + 1][0], it.up[k + 1][1]]); pstrip(densify(it.up, 3), it.upw || 2.8, it.stairs ? PALC.marbleTop : C.path, null, 0.22, function (x, zz) { return gy(x, zz); }); }
@@ -2502,7 +2533,7 @@
         map: function (it) { var q = it.q; mapBox(q[0], q[1], q[2], q[3], it.top, it.y0); },
         glow: function (it) { pglow(it.at[0], it.at[1], it.y || 3, it.c || [246, 206, 150], it.size || 4, it.cl || 6); },
         tree: function (it) { ptree(it.at[0], it.at[1], it.h || 7, it.r || 2.5, it.kind); },
-        row: function (it) { var A = it.a, B = it.b, L = Math.hypot(B[0] - A[0], B[1] - A[1]), n = Math.max(1, Math.round(L / (it.gap || 9))); for (var k = 0; k <= n; k++) { var x = A[0] + (B[0] - A[0]) * k / n, zz = A[1] + (B[1] - A[1]) * k / n; if (it.lamp) plamp(x, zz, 4.4, 1); else ptree(x, zz, it.h || 7.5, it.r || 2.6, it.kind); } },
+        row: function (it) { var A = it.a, B = it.b, L = Math.hypot(B[0] - A[0], B[1] - A[1]), n = Math.max(1, Math.round(L / (it.gap || 9))); for (var k = 0; k <= n; k++) { var x = A[0] + (B[0] - A[0]) * k / n, zz = A[1] + (B[1] - A[1]) * k / n; if (it.lamp) plamp(x, zz, 4.4, 1); else if (it.bench) pbox(x - (it.bx ? 0.3 : 0.9), zz - (it.bx ? 0.9 : 0.3), x + (it.bx ? 0.3 : 0.9), zz + (it.bx ? 0.9 : 0.3), 0.18, 0.64, { c: [132, 104, 78], noMap: true }); else if (it.planter) { pbox(x - 1.3, zz - 1.3, x + 1.3, zz + 1.3, 0.15, 0.75, { c: [204, 200, 192], noMap: true }); pbox(x - 1.1, zz - 1.1, x + 1.1, zz + 1.1, 0.75, 1.25, { c: it.fc || [120, 160, 112], noMap: true }); } else if (it.lantern) { plathe(x, zz, [[0.32, 0.15], [0.2, 0.5], [0.2, 1.1], [0.42, 1.2], [0.36, 1.6], [0.5, 1.7], [0.05, 2.05]], 6, { c: [176, 176, 170], noMap: true }); pglow(x, zz, 1.4, [246, 200, 140], 1.6, 6); } else ptree(x, zz, it.h || 7.5, it.r || 2.6, it.kind); } },
         lotus: function (it) { if (ICE) return; pdisc(it.at[0], it.at[1], it.r, it.rz || it.r, 0.215, [118, 158, 112], null, 14); if (DET > 0.5) for (var k = 0; k < 7; k++) { var a = k * 0.9, d = it.r * (0.2 + (k % 3) * 0.24); pbox(it.at[0] + Math.cos(a) * d - 0.3, it.at[1] + Math.sin(a) * d - 0.3, it.at[0] + Math.cos(a) * d + 0.3, it.at[1] + Math.sin(a) * d + 0.3, 0.22, 0.8, { c: [232, 170, 182], noMap: true }); } },
         wheel: function (it) {   // 摩天輪：ax＝輪面沿著 x 或 z；一圈輪框、輻條、吊艙，兩邊各一組 A 字腳
           var R = it.r || 40, n = it.n || 24, hy = R + 7, X = it.at[0], Z = it.at[1], ax = it.ax === 'x', k, c = colOf(it.c, [232, 234, 236]), m = m4(0, 0, CL.rainbow, 0);
