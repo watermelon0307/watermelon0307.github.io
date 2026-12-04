@@ -68,7 +68,7 @@ vWPos = transformed; vWN = normal;
 `;
 const FRAG_HEAD = `
 varying vec2 vUv2; varying vec4 vMat; varying vec3 vWPos; varying vec3 vWN;
-uniform sampler2D uHeight; uniform float uHSize, uNight, uTimeW, uWet, uSnow, uGlow; uniform vec4 uLit; uniform vec3 uLampCol, uSkyCol, uRoadCol, uSunDir, uSunCol, uFwPos, uFwCol; uniform vec2 uRot, uNearFade;
+uniform sampler2D uHeight; uniform float uHSize, uNight, uTimeW, uWet, uSnow, uGlow, uCloudSh; uniform vec4 uLit; uniform vec3 uLampCol, uSkyCol, uRoadCol, uSunDir, uSunCol, uFwPos, uFwCol; uniform vec2 uRot, uNearFade;
 float wHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float wNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wHash(i), wHash(i + vec2(1.0, 0.0)), f.x), mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), f.x), f.y); }
 float wBox(vec2 f, vec2 lo, vec2 hi, vec2 aa) { vec2 a = smoothstep(lo - aa, lo + aa, f) * (1.0 - smoothstep(hi - aa, hi + aa, f)); return a.x * a.y; }
@@ -188,6 +188,10 @@ vec3 wEmis = vec3(0.0);
       float fr = pow(1.0 - abs(dot(normalize(cameraPosition - vWPos), normalize(vWN))), 2.5);
       gcol = mix(gcol, uSkyCol * 0.8, (0.14 + 0.50 * fr) * (1.0 - 0.75 * uNight));
       gcol *= 1.0 - 0.30 * (1.0 - smoothstep(0.010, 0.012 + aa.y * 1.5, abs(f.y - 0.24))) * det;   // 橫向的鋁框
+      float cv = fract(seed * 0.531 + 0.07);                                                        // 帷幕的花樣：直向鰭片／每四層一條深色腰帶／斜撐網格／素面
+      if (cv < 0.28) gcol *= 1.0 - 0.34 * (1.0 - smoothstep(0.03, 0.06 + aa.x, min(f.x, 1.0 - f.x))) * mid;
+      else if (cv < 0.50) gcol = mix(gcol, wall * 0.60, 0.7 * step(mod(cell.y, 4.0), 0.5) * mid);
+      else if (cv < 0.64) { float dg = abs(fract((cell.x + f.x) * 0.25 + (cell.y + f.y) * 0.25) - 0.5), dg2 = abs(fract((cell.x + f.x) * 0.25 - (cell.y + f.y) * 0.25) - 0.5); gcol = mix(gcol, min(wall * 1.3, vec3(1.0)), (1.0 - smoothstep(0.015, 0.05, min(dg, dg2))) * 0.8 * mid); }
     }
     gcol = mix(gcol, frameC, mull * det * (1.0 - door));
     if (door > 0.5) { gcol = mix(doorC, doorC * 1.5, (1.0 - smoothstep(0.008, 0.012 + aa.x, abs(f.x - 0.5))) * det); }
@@ -231,6 +235,16 @@ vec3 wEmis = vec3(0.0);
     /* 遠看時一格窗不到一個像素：顏色、亮度都收斂成平均值並壓暗，整面牆是安靜的微光而不是雜點 */
     vec3 wc = mix(mix(uLampCol, vec3(0.80, 0.90, 1.0), step(0.84, h2)), mix(uLampCol, vec3(0.80, 0.90, 1.0), 0.16), far);
     wEmis += wc * winM * on * mix(0.5 + 0.5 * h3, 0.75, far) * uNight * emisK * mix(1.0, 0.55, far) * (1.0 - door) * (1.0 - front * (1.0 - far)) * (1.0 - 0.9 * spand * (1.0 - far)) * (1.0 - 0.35 * curtain * det);
+    if (nfl > 13.5 && nfl < 252.0 && st > 1.5 && st < 3.5) {                                        // ── 高樓的夜景燈：樓頂一圈燈帶；有的樓每隔幾個開間一條直的燈線；少數幾棟整面是慢慢流動的彩色光
+      float hk = fract(seed * 0.731 + 0.17), hm2 = fract(seed * 0.413 + 0.29);
+      vec3 lc = hk < 0.30 ? vec3(1.0, 0.86, 0.62) : hk < 0.50 ? vec3(0.75, 0.90, 1.0) : hk < 0.68 ? vec3(0.35, 0.85, 1.0) : hk < 0.84 ? vec3(1.0, 0.45, 0.75) : vec3(0.55, 1.0, 0.70);
+      if (parapet) { wEmis += lc * uNight * 1.5 * smoothstep(0.10, 0.20, f.y) * (0.55 + 0.45 * mid); diffuseColor.rgb = mix(diffuseColor.rgb, min(diffuseColor.rgb * 1.25, vec3(1.0)), smoothstep(0.10, 0.20, f.y) * 0.5); }
+      else if (hm2 < 0.24) wEmis += lc * uNight * 0.95 * step(mod(cell.x, 4.0), 0.5) * (1.0 - smoothstep(0.0, 0.04 + aa.x, f.x)) * (1.0 - 0.5 * far);
+      else if (hm2 > 0.86 && glassy) { float wv = smoothstep(0.50, 0.95, sin(vWPos.y * 0.085 - uTimeW * 0.55 + seed) * 0.5 + 0.5); vec3 mc = 0.55 + 0.45 * cos(6.2831 * (uTimeW * 0.012 + seed * 0.13 + vec3(0.0, 0.33, 0.67))); wEmis += mc * wv * uNight * 0.32 * (1.0 - 0.5 * spand); }
+    } else if (parapet && st > 1.5 && st < 2.5 && fract(seed * 0.289 + 0.4) > 0.66 && mod(cell.x + floor(seed * 0.1), 6.0) < 2.5) {   // ── 中層辦公樓女兒牆上的招牌字（一排亮的方塊字）
+      vec3 sc2 = wAccent(fract(seed * 0.37 + 0.2)); float sg = wBox(f, vec2(0.10, 0.22), vec2(0.90, 0.86), aa) * step(0.35, wHash(vec2(floor(f.x * 5.0), cell.x + seed))) * mid;
+      diffuseColor.rgb = mix(diffuseColor.rgb, sc2, sg * 0.9); wEmis += sc2 * sg * uNight * 1.4;
+    }
     if (uSunCol.r + uSunCol.g > 0.02) {                  // 玻璃上的太陽反光：鏡頭、太陽、玻璃的角度對上時那片窗會亮；每扇窗的角度差一點點，所以是零零星星地閃
       vec3 Vd = normalize(cameraPosition - vWPos), Nn = normalize(vWN + (vec3(h1, h2, h3) - 0.5) * 0.05);
       float sg = pow(max(dot(reflect(-Vd, Nn), uSunDir), 0.0), 70.0);
@@ -349,6 +363,14 @@ vec3 wEmis = vec3(0.0);
     diffuseColor.rgb = mix(diffuseColor.rgb * (0.84 + 0.28 * rp), uSkyCol, clamp(0.46 + 0.46 * fr2 + 0.12 * (rp - 0.5), 0.0, 0.94));
     vec3 Nr = normalize(vec3((rp - 0.5) * 0.35, 1.0, (wNoise(vWPos.zx * 0.7 + uTimeW * 0.3) - 0.5) * 0.35));
     wEmis += uSunCol * pow(max(dot(reflect(-Vw, Nr), uSunDir), 0.0), 90.0) * 1.6;
+    if (uNight > 0.01) {                                                                               // 入夜：順著視線往遠處取樣岸上的燈，在水面拉成一條一條晃動的倒影
+      vec2 vd = -normalize(Vw.xz + vec2(1e-4));
+      float lr = texture2D(uHeight, (vWPos.xz + vd * 14.0) / uHSize + 0.5).a + texture2D(uHeight, (vWPos.xz + vd * 34.0) / uHSize + 0.5).a * 0.7 + texture2D(uHeight, (vWPos.xz + vd * 64.0) / uHSize + 0.5).a * 0.45;
+      float gb = texture2D(uHeight, (vWPos.xz + vd * 40.0) / uHSize + 0.5).b;
+      vec2 sq = vec2(dot(vWPos.xz, vec2(-vd.y, vd.x)) * 0.85, dot(vWPos.xz, vd) * 0.10);                // 倒影的紋路：橫向細、順著視線拉長的雜訊（不是規則的條紋）
+      float stk = 0.40 + 0.60 * smoothstep(0.25, 0.8, wNoise(sq + vec2(uTimeW * 0.25, uTimeW * 0.6)) * 0.6 + wNoise(sq * vec2(2.3, 1.7) - vec2(0.0, uTimeW * 0.9)) * 0.4);
+      wEmis += uLampCol * uNight * (min(lr, 1.3) * 0.5 + smoothstep(0.05, 0.5, gb) * 0.2) * stk;
+    }
   }
   if (abs(upf) < 0.5 && st < 6.5) diffuseColor.rgb *= mix(0.88, 1.0, smoothstep(0.0, 7.0, vWPos.y));   // 牆腳比較暗，樓才像站在地上
   if (cls > 3.5 && cls < 4.5) {                          // 洗牆燈：從下往上打、偏一側，越高越暗，背光的那幾面也暗——夜裡才看得出樓的形體，不是一整塊發亮
@@ -373,6 +395,15 @@ vec3 wEmis = vec3(0.0);
   if (uNight > 0.01 && upf > 0.5 && (roadish || (st > 10.5 && st < 11.5))) {   // 入夜後街上的光：樓多的地方（窗、店面、路燈）把地面染暖，公園深處與水邊是暗的
     float gl2 = texture2D(uHeight, vWPos.xz / uHSize + 0.5).b;
     wEmis += uLampCol * diffuseColor.rgb * uNight * (0.04 + 0.5 * smoothstep(0.02, 0.4, gl2)) * inb * (1.0 - 0.9 * smoothstep(3.0, 14.0, vWPos.y));   // 山坡上沒有街燈，不跟著亮
+  }
+  if (uNight > 0.01 && vWPos.y < 12.0 && !(st > 13.5 && st < 14.5)) {   // 街燈、招牌、燈籠照出來的一圈一圈的光：地面最亮，牆腳往上淡掉；下過雨的路面還會映出帶顏色的光
+    float la = texture2D(uHeight, vWPos.xz / uHSize + 0.5).a * inb, lk = (upf > 0.5 ? 1.15 : 0.7) * (1.0 - smoothstep(1.5, 11.0, vWPos.y));
+    wEmis += uLampCol * diffuseColor.rgb * uNight * la * lk;
+    if (roadish) wEmis += mix(uLampCol, wAccent(wHash(floor(vWPos.xz / 26.0))), 0.45) * uWet * uNight * la * 0.9 * (0.5 + 0.5 * wNoise(vWPos.xz * vec2(0.9, 0.25)));
+  }
+  if (uCloudSh > 0.01) {   // 雲的影子：兩層很大的雜訊慢慢飄過整座城，晴時多雲的天一塊亮一塊暗
+    float cs = wNoise(vWPos.xz * 0.0035 + vec2(uTimeW * 0.010, uTimeW * 0.004)) * 0.65 + wNoise(vWPos.xz * 0.011 - vec2(uTimeW * 0.016, 0.0)) * 0.35;
+    diffuseColor.rgb *= 1.0 - uCloudSh * 0.36 * smoothstep(0.42, 0.68, cs);
   }
   if (uFwCol.r + uFwCol.g + uFwCol.b > 0.003) {   // 煙火炸開的那一下：朝著煙火的面被照亮，越遠越淡；湖面多一層碎碎的反光
     vec3 fd = uFwPos - vWPos; float fl = length(fd), ff = max(0.0, 1.0 - fl / 420.0), fn2 = clamp(dot(normalize(vWN), fd / max(fl, 1.0)) * 0.62 + 0.38, 0.0, 1.0);
@@ -402,10 +433,15 @@ function mount(el, city, opts) {
   // ---------- 共用 uniform ----------
   const hm = city.height, hn = hm.n, raw = new Float32Array(hn * hn); for (let i = 0; i < raw.length; i++) raw[i] = hm.data[i];
   const b1 = blur(blur(raw, hn, 2), hn, 2), b2 = blur(blur(raw, hn, 14), hn, 14), hdata = new Uint8Array(hn * hn * 4);
-  for (let i = 0; i < raw.length; i++) { hdata[i * 4] = raw[i]; hdata[i * 4 + 1] = Math.min(255, b1[i]); hdata[i * 4 + 2] = Math.min(255, b2[i] * 2.2); hdata[i * 4 + 3] = 255; }
+  /* alpha＝街燈光圖：每盞路燈、每個貼近地面的招牌／燈籠在圖上點一下，抹開成一圈一圈的光。入夜後地面、人行道、牆腳照這張圖變亮，水面也映這張圖 */
+  const lraw = new Float32Array(hn * hn), lpx = (x, z, v) => { const i = Math.floor((x / hm.size + 0.5) * hn), j = Math.floor((z / hm.size + 0.5) * hn); if (i >= 0 && j >= 0 && i < hn && j < hn) lraw[j * hn + i] += v; };
+  for (let i = 0; i < city.lamps.length; i += 4) lpx(city.lamps[i], city.lamps[i + 2], 255);
+  for (let i = 0; i < city.glows.length; i += 8) if (city.glows[i + 1] < 16) lpx(city.glows[i], city.glows[i + 2], 90 + Math.min(12, Math.abs(city.glows[i + 6])) * 14);
+  const lb = blur(blur(lraw, hn, 2), hn, 2);
+  for (let i = 0; i < raw.length; i++) { hdata[i * 4] = raw[i]; hdata[i * 4 + 1] = Math.min(255, b1[i]); hdata[i * 4 + 2] = Math.min(255, b2[i] * 2.2); hdata[i * 4 + 3] = Math.min(255, lb[i] * 11); }
   const htex = new T.DataTexture(hdata, hn, hn, T.RGBAFormat, T.UnsignedByteType); htex.magFilter = T.LinearFilter; htex.minFilter = T.LinearFilter; htex.wrapS = htex.wrapT = T.ClampToEdgeWrapping; htex.colorSpace = T.NoColorSpace; htex.needsUpdate = true;
   const UN = {
-    uTimeW: { value: 0 }, uWind: { value: 0.5 }, uHeight: { value: htex }, uHSize: { value: hm.size }, uNight: { value: 0 }, uWet: { value: 0 }, uSnow: { value: 0 }, uGlow: { value: 1 },
+    uTimeW: { value: 0 }, uWind: { value: 0.5 }, uHeight: { value: htex }, uHSize: { value: hm.size }, uNight: { value: 0 }, uWet: { value: 0 }, uSnow: { value: 0 }, uGlow: { value: 1 }, uCloudSh: { value: 0 },
     uLit: { value: new T.Vector4(0.3, 0.3, 0.8, 1) }, uRot: { value: new T.Vector2(Math.cos(def.warp.rot), Math.sin(def.warp.rot)) }, uLampCol: { value: hexc(PAL.lamp) }, uSkyCol: { value: new T.Color(0.6, 0.7, 0.8) }, uRoadCol: { value: hexc(PAL.road) },
     uFwPos: { value: new T.Vector3() }, uFwCol: { value: new T.Color(0, 0, 0) },   // 煙火炸開時照在城堡、湖面上的光（位置、顏色×亮度）
     uNearFade: { value: new T.Vector2(0.5, 1.5) }   // 貼近鏡頭的面在這段距離裡用抖動慢慢消掉（鏡頭掠過樹冠、牆角時不是被近平面一刀切開）
@@ -427,7 +463,7 @@ function mount(el, city, opts) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_HEAD + '#include <common>').replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = pow(vColor.rgb, vec3(2.2));').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_BODY);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', FRAG_HEAD + '#include <common>').replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOR).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += wEmis;');
   };
-  cmat.customProgramCacheKey = () => 'wander-city-10';
+  cmat.customProgramCacheKey = () => 'wander-city-11';
   const cityMesh = new T.Mesh(geo, cmat); cityMesh.castShadow = true; cityMesh.receiveShadow = true; cityMesh.frustumCulled = false; cityMesh.matrixAutoUpdate = false; scene.add(cityMesh);
 
   // ---------- 光 ----------
@@ -461,6 +497,7 @@ function mount(el, city, opts) {
         col = mix(col, cc, c * (0.5 + 0.45 * uCloud));
         vec2 sp = d.xz / (d.y + 0.35) * 190.0; float s = step(0.9965, h21(floor(sp))) * (0.55 + 0.45 * h21(floor(sp) + 3.7));
         col += vec3(s) * uStars * smoothstep(0.04, 0.45, d.y) * (1.0 - c);
+        col += vec3(0.40, 0.25, 0.13) * uStars * (pow(1.0 - h, 9.0) * 0.4 + c * 0.08 * (1.0 - h));   // 入夜：城市的光把地平線和雲底染成暖色
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -487,6 +524,9 @@ function mount(el, city, opts) {
         float streak = smoothstep(0.03, 0.5, glowf) * (0.35 + 0.65 * pow(0.5 + 0.5 * sin(p.x * 0.55 + sin(p.y * 0.045 + t * 0.6) * 2.4 + n2), 2.0));
         col *= 1.0 - 0.2 * streak * (1.0 - uNight);                                      // 白天：岸邊的樓倒映在水裡，靠岸的水比較深
         col += uLampCol * streak * uNight * 0.55;
+        vec2 vd = -normalize(V.xz + vec2(1e-4));
+        float la = texture2D(uHeight, (p + vd * 14.0) / uHSize + 0.5).a + texture2D(uHeight, (p + vd * 36.0) / uHSize + 0.5).a * 0.7 + texture2D(uHeight, (p + vd * 70.0) / uHSize + 0.5).a * 0.45;
+        col += uLampCol * min(la, 1.3) * uNight * 0.6 * (0.35 + 0.65 * pow(0.5 + 0.5 * sin(dot(p, vec2(-vd.y, vd.x)) * 0.7 + sin(dot(p, vd) * 0.21 + t * 0.9) * 1.1 + n2 * 1.6 + n3), 2.0)) * (0.7 + 0.3 * n1);   // 岸邊路燈的倒影：順著視線拉長
         float fg = 1.0 - exp(-uFogD * uFogD * dist * dist); col = mix(col, uFogCol, fg * uFogOn);
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -502,12 +542,12 @@ function mount(el, city, opts) {
   for (let i = 0; i < nG; i++) { const o = nL + i, g = city.glows, c = lin([g[i * 8 + 3] / 255, g[i * 8 + 4] / 255, g[i * 8 + 5] / 255]); gp[o * 3] = g[i * 8]; gp[o * 3 + 1] = g[i * 8 + 1]; gp[o * 3 + 2] = g[i * 8 + 2]; gc[o * 3] = c.r; gc[o * 3 + 1] = c.g; gc[o * 3 + 2] = c.b; gs[o] = g[i * 8 + 6]; gr[o] = 0.15 + (i % 10) / 10 * 0.5; }
   const glowGeo = new T.BufferGeometry(); glowGeo.setAttribute('position', new T.BufferAttribute(gp, 3)); glowGeo.setAttribute('aCol', new T.BufferAttribute(gc, 3)); glowGeo.setAttribute('aSize', new T.BufferAttribute(gs, 1)); glowGeo.setAttribute('aRand', new T.BufferAttribute(gr, 1));
   glowGeo.boundingSphere = new T.Sphere(new T.Vector3(), 6000);
-  const glowU = { uNightG: { value: 0 }, uPx: { value: 800 }, uFogD: watU.uFogD, uFogOn: fogSelf };
+  const glowU = { uTimeG: { value: 0 }, uNightG: { value: 0 }, uPx: { value: 800 }, uFogD: watU.uFogD, uFogOn: fogSelf };
   const glow = new T.Points(glowGeo, new T.ShaderMaterial({
     uniforms: glowU, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false,
-    vertexShader: `attribute vec3 aCol; attribute float aSize, aRand; uniform float uNightG, uPx, uFogD, uFogOn; varying vec3 vC; varying float vA;
+    vertexShader: `attribute vec3 aCol; attribute float aSize, aRand; uniform float uNightG, uPx, uFogD, uFogOn, uTimeG; varying vec3 vC; varying float vA;
       void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); float d = max(1.0, -mv.z); gl_Position = projectionMatrix * mv;
-        float on = smoothstep(aRand * 0.6, aRand * 0.6 + 0.14, uNightG), px = aSize * uPx / d;
+        float on = smoothstep(aRand * 0.6, aRand * 0.6 + 0.14, uNightG) * mix(1.0, step(0.45, fract(uTimeG * 0.5 + aRand * 7.0)), step(aSize, -0.001)), px = abs(aSize) * uPx / d;   // aSize < 0＝一明一滅
         gl_PointSize = clamp(px, 1.8, 90.0) * step(0.001, on); vC = aCol; vA = on * exp(-uFogD * uFogD * d * d * 0.5 * uFogOn) * clamp(px / 1.8, 0.3, 1.0); }`,
     fragmentShader: `uniform float uFogOn; varying vec3 vC; varying float vA; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - r), 2.4) + pow(max(0.0, 1.0 - r * 3.2), 2.0) * 0.8; gl_FragColor = vec4(vC * a * vA * mix(1.4, 1.0, uFogOn), 1.0);
       #include <tonemapping_fragment>
@@ -756,7 +796,7 @@ function mount(el, city, opts) {
     UN.uNearFade.value.set(camera.near * 1.04, camera.near * 1.04 + clamp(camera.near * 0.9, 0.9, 12));
     sky.position.copy(camera.position);
     // 城市材質
-    const lit = litAt(E.hour); UN.uLit.value.set(lit[0], lit[1], lit[2], lit[3]); UN.uGlow.value = lit[3]; UN.uNight.value = night; UN.uWet.value = cur.wet; UN.uSnow.value = SNOWBASE > 0 ? Math.max(SNOWBASE, cur.snowCover) : cur.snowCover; UN.uWind.value = 0.25 + cur.wind * 0.9;
+    const lit = litAt(E.hour); UN.uLit.value.set(lit[0], lit[1], lit[2], lit[3]); UN.uGlow.value = lit[3]; UN.uNight.value = night; UN.uWet.value = cur.wet; UN.uSnow.value = SNOWBASE > 0 ? Math.max(SNOWBASE, cur.snowCover) : cur.snowCover; UN.uWind.value = 0.25 + cur.wind * 0.9; UN.uCloudSh.value = sstep(0.1, 0.45, cur.cloud) * (1 - sstep(0.62, 0.95, cur.cloud)) * (1 - night) * (1 - cur.rain); glowU.uTimeG.value += dt;
     UN.uTimeW.value += dt * (0.6 + 0.4 * Math.min(3, E.pace)); UN.uSkyCol.value.copy(cHor).lerp(cTop, 0.4);
     watU.uRough.value = 0.8 + cur.wind * 0.7 + cur.rain * 0.6;
     trailDim.value = 1 - 0.5 * night;
@@ -942,7 +982,7 @@ function mount(el, city, opts) {
       // 合成到螢幕
       uC.tScene.value = P.scene.texture; uC.tDepth.value = P.depth; uC.tAO.value = P.ao0.texture; uC.tHalf.value = P.half.texture; uC.tQuarter.value = P.quarter.texture; uC.tB1.value = P.b1.texture; uC.tB2.value = P.b2.texture; uC.tB3.value = P.b3.texture;
       uC.uTexel.value.set(1 / w, 1 / h); uC.uPA.value = pe[10]; uC.uPB.value = pe[14]; uC.uFocus.value = Math.max(2, S.focus); uC.uDof.value = S.dof; uC.uFogD.value = kf ? kf.density : 0; if (kf) kf.color.getRGB(uC.uFogCol.value, T.SRGBColorSpace);
-      uC.uBT.value = thr; uC.uBloom.value = lerp(0.5, 0.58, S.night); uC.uAO.value = lerp(0.86, 0.55, S.night); uC.uEdge.value = lerp(0.34, 0.12, S.night); uC.uWarm.value = 1 - 0.5 * S.night; uC.uSeed.value = (uC.uSeed.value + 17.13) % 251;
+      uC.uBT.value = thr; uC.uBloom.value = lerp(0.5, 0.72, S.night); uC.uSat.value = lerp(1.15, 1.08, S.night); uC.uCon.value = lerp(0.23, 0.18, S.night); uC.uAO.value = lerp(0.86, 0.55, S.night); uC.uEdge.value = lerp(0.34, 0.12, S.night); uC.uWarm.value = 1 - 0.5 * S.night; uC.uSeed.value = (uC.uSeed.value + 17.13) % 251;
       draw(lite ? mComp : mCompFull, null);
     }
     /* 畫出來的是不是全黑（有些裝置說支援 HDR 畫布，實際上畫不出來）：讀螢幕上五個點 */

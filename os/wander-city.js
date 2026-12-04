@@ -397,6 +397,7 @@
       if (g) { gz -= k * gx; var gl = Math.sqrt(gx * gx + gz * gz) || 1; gx /= gl; gz /= gl; g[0] = gx * ca - gz * sa; g[1] = gx * sa + gz * ca; }
       return d;
     }
+    function topAt(x, z) { var L = boxesAt(x, z), t = 0, i; for (i = 0; i < L.length; i++) if (boxSD(L[i], x, z, null) < 0 && boxes[L[i] + 6] > t) t = boxes[L[i] + 6]; return t; }   // 這一點上房子的頂（沒有房子是 0）
     function wallDist(x, z, minTop, g, ground) { var L = boxesAt(x, z), best = 99, i, gx = 0, gz = 0; for (i = 0; i < L.length; i++) { if (boxes[L[i] + 6] < minTop || (ground && boxes[L[i] + 7] > 2.6)) continue; var d = boxSD(L[i], x, z, _g); if (d < best) { best = d; gx = _g[0]; gz = _g[1]; } } if (g) { g[0] = gx; g[1] = gz; } return best; }
     function rectHit(ax, az, aca, asa, ahl, ahw, bx, bz, bca, bsa, bhl, bhw) {   // 兩個旋轉矩形有沒有重疊（分離軸）
       var dx = bx - ax, dz = bz - az, c = Math.abs(aca * bca + asa * bsa), s = Math.abs(aca * bsa - asa * bca);
@@ -745,7 +746,8 @@
       else if (shape === 3) { var g = tw * 0.14; pbox(cx - tw / 2, cz - td / 2, cx - g, cz + td / 2, y0, y0 + H, o); pbox(cx + g, cz - td / 2, cx + tw / 2, cz + td / 2, y0, y0 + H * (0.86 + r() * 0.1), o); pbox(cx - g, cz - td * 0.3, cx + g, cz + td * 0.3, y0, y0 + H * 0.8, { st: ST.curtain, cl: CL.office, c: C.glass2, seed: seed }); }
       else if (shape === 4) { pfrust(cx, cz, tw / 2, td / 2, y0, tw * 0.36, td * 0.36, y0 + H, { st: st, cl: CL.office, c: c, seed: seed }); }
       else { var R = tw / 2; plathe(cx, cz, [[R, y0], [R, y0 + H * 0.92], [R * 0.72, y0 + H], [0.05, y0 + H]], 16, { st: st, cl: CL.office, c: c, seed: seed, map: 1 }); }
-      if (r() < 0.5) { W(cx, cz, _w); beam(_w[0], y0 + H, _w[1], _w[0], y0 + H + 8 + r() * 16, _w[1], 0.7, [150, 156, 160]); if (H > 120) pglow(cx, cz, y0 + H + 14, [232, 120, 110], 9, 5); }
+      if (r() < 0.5) { W(cx, cz, _w); beam(_w[0], y0 + H, _w[1], _w[0], y0 + H + 8 + r() * 16, _w[1], 0.7, [150, 156, 160]); if (H > 120) pglow(cx, cz, y0 + H + 14, [255, 90, 80], -9, 5); }
+      else if (H > 70) pglow(cx, cz, y0 + H + 2.2, [255, 80, 70], -6, 5);   // 樓頂的紅色航空燈（負的大小＝一明一滅）
       if (big) for (var t = 0; t < 6; t++) { var tx = B.x0 + 2 + r() * (w - 4), tz = r() < 0.5 ? B.z0 + 2.5 : B.z1 - 2.5; ptree(tx, tz, 6 + r() * 2, 2.2); }
     };
     G.green = function (B, d, r) { for (var i = 0; i < (B.x1 - B.x0) * (B.z1 - B.z0) / 160; i++) ptree(B.x0 + 3 + r() * (B.x1 - B.x0 - 6), B.z0 + 3 + r() * (B.z1 - B.z0 - 6), 6 + r() * 5, 2.4 + r() * 1.6); };
@@ -2746,6 +2748,12 @@
         if (hit < 0 || rr() < 0.2) return;
         var off = hit - 0.85, h = 2.6 + rr() * (nn.big ? 7 : 4.5), y = 4.3 + rr() * 2.4, c = NC[Math.floor(rr() * NC.length)];
         psign(nn.axis === 'z' ? tt : nn.at + sd * off, nn.axis === 'z' ? nn.at + sd * off : tt, y, 1.2, h, 0.26, c, nn.axis !== 'z');
+        if (nn.big && rr() < 0.4) {   // 屋頂上的大看板：兩根腳架撐著一塊會亮的板子
+          var wi = nn.axis === 'z' ? wp(tt, nn.at + sd * (hit + 2.4)) : wp(nn.at + sd * (hit + 2.4), tt), tp = topAt(wi[0], wi[1]);
+          if (tp > 12 && tp < 80) { var bw = 7 + rr() * 5, bh = 3 + rr() * 1.6, bx = nn.axis === 'z' ? tt : nn.at + sd * (hit + 1.3), bz = nn.axis === 'z' ? nn.at + sd * (hit + 1.3) : tt;
+            psign(bx, bz, tp + 2.2, bw, bh, 0.3, NC[Math.floor(rr() * NC.length)], nn.axis === 'z');
+            [-0.36, 0.36].forEach(function (q) { var wq = nn.axis === 'z' ? wp(bx + bw * q, bz) : wp(bx, bz + bw * q); pole(wq[0], wq[1], tp, tp + 2.2, 0.12, [120, 124, 128]); }); }
+        }
         if (nn.big && rr() < 0.3) { var w2 = 5 + rr() * 5, y2 = 9 + rr() * 6; psign(nn.axis === 'z' ? tt + 5 : nn.at + sd * (hit - 0.2), nn.axis === 'z' ? nn.at + sd * (hit - 0.2) : tt + 5, y2, w2, 2.4 + rr() * 1.6, 0.3, NC[Math.floor(rr() * NC.length)], nn.axis === 'z'); }   // 貼在牆上的橫幅大招牌
       });
     });
