@@ -191,6 +191,22 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
 .wlg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .wlt{aspect-ratio:108/234;border-radius:12px;background:#1a2040 url("assets/091567c1466a5ee1e974.jpg") 0 0/1000% 900% no-repeat;transition:box-shadow .25s,transform .2s}
 :where(html:not(.wos-press)) .wlt:active{transform:scale(.96)}
+/* 好感度等級（橫的）：「心情與好感」最上面那張，和主畫面的「好感度等級」小組件同一個樣子（Home.dc.html 的 .afc）；數字就是下面圓環那組 af */
+.afc{display:flex;flex-direction:column}
+.afh{display:flex;align-items:center;gap:12px}
+.afa{width:44px;height:44px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font:600 18px/1 var(--wk-serif, 'Noto Serif TC', serif)}
+.aft{flex:1;min-width:0;display:flex;flex-direction:column}
+.afk{font-size:11px;letter-spacing:.14em;color:var(--c-ink-3, #8C9BC2)}
+.afn{font:600 17px/1.35 var(--wk-serif, 'Noto Serif TC', serif);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.afl{flex:none;display:flex;flex-direction:column;align-items:flex-end}
+.afl b{font:500 13px/1 var(--wk-serif, 'Noto Serif TC', serif);letter-spacing:.04em}
+.afl em{font:500 30px/1 var(--wk-serif, 'Noto Serif TC', serif);font-style:normal;margin-left:2px;font-variant-numeric:tabular-nums}
+.afl span{font:500 12.5px/1.5 var(--wk-serif, 'Noto Serif TC', serif);letter-spacing:.12em;color:var(--c-ink-2, #AEBCDC)}
+.afb{position:relative;display:block;height:6px;border-radius:3px;margin-top:14px;background:var(--c-fill, rgba(255,255,255,.08))}
+.afb i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,var(--c-love, #FF9FBA),#9D8CFF);transition:width .6s cubic-bezier(.2,.9,.2,1)}
+.afm{display:flex;justify-content:space-between;gap:10px;margin-top:8px;font-size:12px;line-height:16px;color:var(--c-ink-2, #AEBCDC);white-space:nowrap}
+.afm span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.afv{flex:none;font-variant-numeric:tabular-nums}
 </style>
 </helmet>
 <div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; color: var(--c-ink, #EAF1FF); background: radial-gradient(80% 45% at 15% 0%, rgba(74,112,255,.3), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(64,196,255,.14), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(126,96,255,.22), transparent 70%), linear-gradient(180deg, #0A1330 0%, #070D1F 55%, #050916 100%)">
@@ -427,6 +443,11 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
         <button aria-label="回到聊天" sc-camel-on-click="{{closeSide}}" class="gls mn-bk" style="width: 42px; height: 42px; flex: none; border-radius: 21px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></button>
         <span style="flex: 1; min-width: 0"><span class="kick mn-sm" style="display: block; font-size: 10px">心情與好感</span><span class="gt" style="display: block; font-size: 22px; line-height: 28px">{{npc.name}}</span></span>
         <span class="sf mn-av" style="width: 42px; height: 42px; flex: none; border-radius: 21px; background: {{npc.bg}}; color: {{npc.ink}}; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 700; box-shadow: 0 0 0 2px #0B1434, 0 0 0 4px rgba(255,159,186,.45)">{{npc.mark}}</span>
+      </div>
+      <div class="gc afc" role="group" aria-label="{{npc.name}}，{{af.word}} {{af.val}}，Lv.{{af.lv}} {{af.name}}，{{af.next}}" style="margin-top: 16px; padding: 16px 18px 15px; border-radius: 26px">
+        <div class="afh"><span class="afa" aria-hidden="true" style="background: {{npc.bg}}; color: {{npc.ink}}">{{npc.mark}}</span><span class="aft"><span class="afk">{{af.word}}</span><b class="afn">{{npc.name}}</b></span><span class="afl"><b>Lv.<em>{{af.lv}}</em></b><span>{{af.name}}</span></span></div>
+        <span class="afb" aria-hidden="true"><i style="width: {{af.val}}%"></i></span>
+        <div class="afm" aria-hidden="true"><span>{{af.next}}</span><span class="afv">{{af.val}} / 100</span></div>
       </div>
       <div class="gc" style="margin-top: 16px; padding: 16px; border-radius: 26px; display: flex; align-items: center; gap: 16px">
         <span style="position: relative; width: 128px; height: 128px; flex: none">

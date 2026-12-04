@@ -81,3 +81,20 @@ html.wk.wk-lite [data-sc-name="Letters"] .lsnow { display: none; }
 @media (prefers-reduced-motion: reduce) { html.wk [data-sc-name="Letters"] .lsnow { display: none; } }
 /* 夜：右上角一點冷白的窗光（靜態） */
 html.wk.wk-night [data-sc-name="Letters"] .lsnow::before { content: ''; position: absolute; inset: 0; background: radial-gradient(90% 40% at 96% -4%, rgba(232, 238, 246, .1), rgba(232, 238, 246, 0) 70%); }
+
+/* ── 灰（graphite）：頁面本身走 kit.css 的灰；預設信箋「霧白」的霧藍在灰裡換成中性的灰白紙＋石墨火漆（只換顏色，花樣、紋理不動）。
+   別的信箋（星夜、鼠尾草、莓果、牛皮紙）是使用者自己挑的顏色，不改。SVG 的 fill 是模板原樣的字串；style 裡的顏色瀏覽器會寫成 rgb()。 ── */
+html.wk[data-wos-tone="graphite"] [data-sc-name="Letters"] rect[fill="rgba(214,222,236,.72)"] { fill: rgba(222, 222, 224, .74); }
+html.wk[data-wos-tone="graphite"] [data-sc-name="Letters"] path[fill="rgba(241,244,251,.66)"] { fill: rgba(243, 243, 244, .68); stroke: rgba(243, 243, 244, .68); }
+html.wk[data-wos-tone="graphite"] [data-sc-name="Letters"] path[fill="rgba(236,241,250,.74)"] { fill: rgba(238, 238, 239, .76); stroke: rgba(238, 238, 239, .76); }
+html.wk[data-wos-tone="graphite"] [data-sc-name="Letters"] path[fill="rgba(244,247,253,.8)"] { fill: rgba(247, 247, 248, .82); stroke: rgba(247, 247, 248, .82); }
+html.wk[data-wos-tone="graphite"] [data-sc-name="Letters"] [style*="background: rgb(231, 236, 244)"] { background: #EAEAEB !important; }
+html.wk[data-wos-tone="graphite"] [data-sc-name="Letters"] [style*="background: rgb(230, 238, 249)"] { background: #ECECED !important; }
+html.wk[data-wos-tone="graphite"] [data-sc-name="Letters"] [style*="color: rgb(46, 58, 85)"] { color: #2E2F32 !important; }
+html.wk[data-wos-tone="graphite"] [data-sc-name="Letters"] [style*="background: rgb(46, 58, 85)"] { background: #2E2F32 !important; }
+html.wk[data-wos-tone="graphite"] [data-sc-name="Letters"] [style*="box-shadow: rgb(46, 58, 85)"] { box-shadow: inset 0 0 0 .8px #2E2F32 !important; }
+html.wk[data-wos-tone="graphite"] [data-sc-name="Letters"] #wxBlue stop:nth-child(1) { stop-color: #D6D7DA; }
+html.wk[data-wos-tone="graphite"] [data-sc-name="Letters"] #wxBlue stop:nth-child(2) { stop-color: #8B8D92; }
+html.wk[data-wos-tone="graphite"] [data-sc-name="Letters"] #wxBlue stop:nth-child(3) { stop-color: #4A4B50; }
+html.wk[data-wos-tone="graphite"] [data-sc-name="Letters"] :is([fill="#26405F"], [stroke="#26405F"]) { fill: #2E2F32; stroke: #2E2F32; }
+html.wk[data-wos-tone="graphite"] [data-sc-name="Letters"] .lsnow::before { background: radial-gradient(90% 40% at 96% -4%, rgba(236, 236, 238, .09), rgba(236, 236, 238, 0) 70%); }

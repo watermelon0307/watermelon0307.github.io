@@ -316,13 +316,13 @@
         W.api('/api/bootstrap').catch(function () { return null; })
       ]).then(function (r) {
         var chars = (Array.isArray(r[0]) ? r[0] : []).filter(function (c) { return c && c.kind !== 'npc'; });
-        if (!chars.length) { inst.wosDuo = null; W.refresh(); return; }
+        if (!chars.length) { inst.wosDuo = null; inst.wosAff = null; W.refresh(); return; }
         var byId = {}; chars.forEach(function (c) { byId[c.id] = c; });
-        var best = null, bt = -1;
+        var best = null, bt = -1, bestConv = '';
         (Array.isArray(r[1]) ? r[1] : []).forEach(function (c) {
           if (!c || c.type !== 'direct' || !c.members || c.members.length !== 1 || !byId[c.members[0]]) return;
           var t = Number(c.lastMessageAt) || 0;
-          if (t > bt) { bt = t; best = byId[c.members[0]]; }
+          if (t > bt) { bt = t; best = byId[c.members[0]]; bestConv = c.id; }
         });
         var ch = best || chars[0], u = (r[2] && r[2].user) || {}, d = ch.data || {};
         var sig = String(d.signature || d.tagline || '').replace(/\s+/g, ' ').trim(), bt2 = bondTitle(ch), since = Number(ch.createdAt) || Date.now(), sd = new Date(since);
@@ -332,11 +332,24 @@
           ch: { name: String(ch.name || 'TA').slice(0, 10), pic: pic(ch.avatar), since: since },
           line: line
         };
+        // 「好感度等級」小組件：同一位角色（要有一對一的聊天，點了才打得開「心情與好感」）＋這台裝置記下的好感度
+        affCh = best ? { id: best.id, name: String(best.name || 'TA').slice(0, 10), pic: pic(best.avatar), kin: !!(best.data && best.data.familyLock), conv: String(bestConv) } : null;
+        setAff();
         W.refresh();
       }).catch(function (e) { console.warn('[WOS] home duo', e); });
     }, 300);
+    // 好感度是聊天頁（adapters.js 的 Main）存在 localStorage「warmth.aff.<角色 id>」的；沒有紀錄就是 0（跟聊天頁一樣），不放假分數
+    var affCh = null;
+    function setAff() {
+      if (!affCh) { inst.wosAff = null; return; }
+      var rec = null;
+      try { rec = JSON.parse(localStorage.getItem('warmth.aff.' + affCh.id) || 'null'); } catch (e) { rec = null; }
+      inst.wosAff = Object.assign({}, affCh, { p: rec && isFinite(rec.p) ? Math.max(0, Math.round(rec.p)) : 0, has: !!(rec && isFinite(rec.p)) });
+    }
     refresh();
     W.on(function (ev) { if (ev && ev.type === 'refresh') refresh(); });
+    // 聊天頁在別的畫面加了好感：同一個網域的 localStorage 會通知這一頁
+    window.addEventListener('storage', function (e) { if (affCh && e.key === 'warmth.aff.' + affCh.id) { setAff(); W.refresh(); } });
   });
 
   // ============================================================
@@ -1677,9 +1690,34 @@
         patch.alog = add(patch.alog, k, []);
         patch.listens = add(patch.listens, k, 0);
         patch.today = add(patch.today, k, 0);
+        // 好感度：設計稿給「沈硯／江逾白／顧聞舟」的假分數（376…）和假紀錄不能拿來用——換成這台裝置真的記下的（沒有就是 0）
+        var rec = readAff(k);
+        if (rec || !affSeeded[k]) {
+          patch.aff = Object.assign({}, patch.aff); patch.aff[k] = rec ? rec.p : 0;
+          patch.alog = Object.assign({}, patch.alog); patch.alog[k] = rec && Array.isArray(rec.log) ? rec.log : (affSeeded[k] ? patch.alog[k] : []);
+        }
+        if (!affSeeded[k]) { patch.listens = Object.assign({}, patch.listens); patch.listens[k] = 0; }
+        affSeeded[k] = true;
       });
       return patch;
     }
+
+    // 好感度存在這台裝置：localStorage「warmth.aff.<角色 id>」＝{ p: 分數, at: 最後變動的時間, kin: 是不是親情線, log: 最近 6 筆 }。
+    // 後端沒有這個欄位（後端的是 bond.js 的親密度，另一套）；主畫面的「好感度等級」小組件讀同一筆，兩邊的數字才會一樣。
+    var affSeeded = {};
+    function affKey(k) { var ch = charOf[k]; return ch && ch.id ? 'warmth.aff.' + ch.id : ''; }
+    function readAff(k) {
+      var key = affKey(k); if (!key) return null;
+      try { var r = JSON.parse(localStorage.getItem(key) || 'null'); return r && isFinite(r.p) ? { p: Math.max(0, Math.round(r.p)), log: r.log } : null; } catch (e) { return null; }
+    }
+    var origBump = inst.bump;
+    if (typeof origBump === 'function') inst.bump = function (who, n, why) {
+      var s = inst.state, key = affKey(who), p = Math.max(0, (Number(s.aff && s.aff[who]) || 0) + (Number(n) || 0));
+      var log = [{ n: n, why: why, at: inst.now() }].concat((s.alog && s.alog[who]) || []).slice(0, 6), ch = charOf[who];
+      var r = origBump.apply(inst, arguments);
+      if (key) { try { localStorage.setItem(key, JSON.stringify({ p: p, at: Date.now(), kin: !!(ch && ch.data && ch.data.familyLock), log: log })); } catch (e) { /* 存不了就只在這次有效 */ } }
+      return r;
+    };
 
     function orderKeys() {
       var ks = Object.keys(convOf);
@@ -1966,6 +2004,12 @@
       var id = null;
       try { id = sessionStorage.getItem('wos.openConv'); sessionStorage.removeItem('wos.openConv'); } catch (e) { id = null; }
       if (id) inst.__openConv(id);
+      // 主畫面的「好感度等級」小組件：網址帶 #aff=<聊天 id>，打開那段聊天，再打開「心情與好感」
+      var m = /[#&]aff=([\w-]+)/.exec(location.hash || '');
+      if (m) {
+        try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* 留著也只會再開一次 */ }
+        if (inst.__openConv(m[1])) inst.setState({ side: true, hint: false, calSel: null, prof: false });
+      }
     }
 
     load().then(openPending).catch(function (e) { console.warn('[WOS] chat live data', e); W.toast('聊天資料載入失敗：' + (e && e.message ? e.message : '')); });

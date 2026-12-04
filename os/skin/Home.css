@@ -88,3 +88,19 @@ html.wk .hroot.wdef:not(.lt) .wml svg path:nth-of-type(-n+2) { fill: #DEDAD2; }
 html.wk .hroot.wdef:not(.lt) .wml svg path:nth-of-type(3) { fill: #E9E6DF; }
 html.wk .hroot.wdef:not(.lt) .wml svg path:nth-of-type(4) { fill: #F4F2ED; }
 html.wk .hroot.wdef:not(.lt) .wml svg circle { fill: #4A4F57; }
+
+/* ── 灰（graphite）：石墨灰的夜。桌布、窗光、小組件玻璃、Dock 都換成中性灰，不帶夜的那一點藍（kit.css 的灰：bg #161719／#1F2022／#2A2B2E、ink #E3E3E5） ── */
+html.wk.wk-night[data-wos-tone="graphite"] { --nw-0: #232426; --nw-1: #1B1C1E; --nw-2: #141516; --nw-o1: rgba(220, 221, 225, .15); --nw-o2: rgba(150, 151, 156, .12); --nw-o3: rgba(200, 201, 205, .07); }
+html.wk[data-wos-tone="graphite"] .hroot:not(.lt) {
+  --hw-rgb: 36, 37, 40; --hglass: rgba(36, 37, 40, .5); --htile: rgba(36, 37, 40, .55);
+  --hw-ink: #E3E3E5; --hw-sub: #AAABAF; --hw-acc: #CDD0D5; --hw-line: rgba(228, 229, 233, .12);
+  --hw-edge: inset 0 0 0 1px rgba(228, 229, 233, .1), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+html.wk[data-wos-tone="graphite"] .hroot.wdef:not(.lt) .hatmo::before {
+  background:
+    radial-gradient(90% 46% at 92% -6%, rgba(236, 236, 238, .12), rgba(236, 236, 238, 0) 68%),
+    radial-gradient(70% 34% at -6% 96%, rgba(214, 214, 218, .07), rgba(214, 214, 218, 0) 70%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0) 58%, rgba(8, 8, 9, .3));
+}
+html.wk[data-wos-tone="graphite"] .hroot:not(.lt) .gw[aria-hidden="true"] { box-shadow: inset 0 0 0 1px rgba(228, 229, 233, .1), inset 0 1px 0 rgba(255, 255, 255, .08), 0 18px 40px -20px rgba(0, 0, 0, .7); }
+html.wk[data-wos-tone="graphite"] .hroot.wdef:not(.lt) .wml svg circle { fill: #46474B; }
