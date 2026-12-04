@@ -17,7 +17,8 @@
 //   WARMTH_FIRST_DOUBLE  選填：首充雙倍——tier（預設：每個充值檔位第一次）｜once（帳號第一次充值）｜off
 //   WARMTH_TIP_CODES     選填：off＝不用程式裡的微信個人收款碼（TIP_WECHAT_CODE，付款人自己輸入金額、人工確認）
 //   WARMTH_TIP_WECHAT_CODE 選填：換一個微信收款碼內容（掃收款碼得到的網址）；營運後台上傳的收款碼圖片優先
-//   WARMTH_ADMIN_TOKEN   選填：管理員代碼（24 字以上）。有設定才開放 /admin/*（手動開通會員、完成訂單）
+//   WARMTH_ADMIN_TOKEN   選填：管理員代碼（24 字以上）。有設定才開放 /admin/*（手動開通會員、完成訂單）；
+//                        收款碼要營運方人工確認，所以也要有設定才會出現在商城（免得有人付了錢卻沒有人能確認）
 //   WARMTH_PAY_NOTE      選填：付款方式說明（付款管道接上之前，顯示在訂單畫面，例如「加客服微信 xxx，備註訂單代碼」）
 //   WARMTH_PER_MIN       選填：每個帳號每分鐘最多幾次請求（預設 20，防止程式迴圈把額度一次打光）
 //   STRIPE_SECRET_KEY    選填：Stripe 的 Secret key（sk_live_…）。有設定就用 Stripe Checkout 線上付款（卡、支付寶、微信支付），付完自動開通
@@ -563,10 +564,13 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   // 會員卡上的編號：從帳號算出來的 8 位數，同一個人永遠一樣
   function memberNo(uid: string) { let h = 2166136261; for (const c of uid) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return String(h % 100000000).padStart(8, "0"); }
   const CHANNELS = ["alipay", "wechat", "stripe", "tip_alipay", "tip_wechat", "manual"] as const;
-  const tipWxCode = () => get("WARMTH_TIP_CODES").toLowerCase() === "off" ? "" : (get("WARMTH_TIP_WECHAT_CODE") || TIP_WECHAT_CODE);
+  // 收款碼（打賞、微信經營收款碼）付完都要營運方在後台人工確認：沒設管理員代碼＝沒有人能確認，收款碼就整個不出現
+  const opsReady = () => get("WARMTH_ADMIN_TOKEN").length >= 24;
+  const tipWxCode = () => !opsReady() || get("WARMTH_TIP_CODES").toLowerCase() === "off" ? "" : (get("WARMTH_TIP_WECHAT_CODE") || TIP_WECHAT_CODE);
   const tipCodesOn = () => !!tipWxCode();
+  const tipConfOn = () => opsReady() ? tipConf().catch(() => null) : Promise.resolve(null);
   async function payInfo() {
-    const t = await tipConf().catch(() => null);
+    const t = await tipConfOn();
     return { alipay: aliOn(), alipayQR: aliOn() && (get("ALIPAY_MODE") || "auto").toLowerCase() !== "page", wechat: wxOn(), wechatH5: wxOn() && get("WECHAT_H5") === "1", stripe: stripeOn(), tipAlipay: !!(t && t.alipay), tipWechat: !!(t && t.wechat) || tipCodesOn(), tipWechatImg: !!(t && t.wechat), tipName: (t && t.name) || "", note: get("WARMTH_PAY_NOTE") || "" };
   }
   function clientIp(req: Request) { return (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || ""; }
@@ -1191,7 +1195,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (req.method === "POST" && path === "/pay/alipay/notify") return await alipayNotify(req);
       if (req.method === "POST" && path === "/pay/wechat/notify") return await wechatNotify(req);
       if (req.method === "GET" && path === "/notices") return json(req, 200, { list: await noticesPublic().catch(() => []) }, { "Cache-Control": "public, max-age=60" });
-      if (req.method === "GET" && path === "/pay/tip") { const t = await tipConf().catch(() => null); return json(req, 200, { alipay: t && t.alipay || null, wechat: t && t.wechat || null, name: t && t.name || "", wechatCode: t && t.wechat ? null : tipWxCode() || null }, { "Cache-Control": "public, max-age=300" }); }
+      if (req.method === "GET" && path === "/pay/tip") { const t = await tipConfOn(); return json(req, 200, { alipay: t && t.alipay || null, wechat: t && t.wechat || null, name: t && t.name || "", wechatCode: t && t.wechat ? null : tipWxCode() || null }, { "Cache-Control": "public, max-age=300" }); }
       if (path.startsWith("/admin/")) {
         if (!admin(req)) return json(req, 403, { error: "管理員代碼不對" });
         return await adminRoute(req, path);
