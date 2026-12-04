@@ -211,12 +211,13 @@
           });
           return true;
         }
+        if (R.hasAttribute('data-embed')) { leave(); return true; }   // 在俱樂部裡打開的：回到俱樂部的「工坊」分頁
         return false;
       },
       onPark: function () { flush(); var t = W.tabs[app.tab]; if (t && t.park) t.park(); },
       onUnpark: function () { var t = W.tabs[app.tab]; if (t && t.unpark) t.unpark(); }
     });
-    function leave(force) { if (force && app.H) app.H.markSaved(); if (root.WOS && typeof root.WOS.back === 'function') root.WOS.back(); else if (root.history.length > 1) root.history.back(); }
+    function leave(force) { if (force && app.H) app.H.markSaved(); if (R.hasAttribute('data-embed')) { R.dispatchEvent(new CustomEvent('bgw:exit')); return; } if (root.WOS && typeof root.WOS.back === 'function') root.WOS.back(); else if (root.history.length > 1) root.history.back(); }
     app.page = pg;
 
     // —— 讀資料 —— //

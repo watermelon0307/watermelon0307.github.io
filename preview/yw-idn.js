@@ -6,7 +6,7 @@
  *
  * 這支檔案必須是每一頁「第一個」執行的腳本。它做兩件事：
  * 1. 隔離：主身分沿用原本沒有前綴的鍵（舊資料原地不動）；其他身分的 localStorage 鍵自動變成 `idn:<id>:<原鍵>`，
- *    IndexedDB 的資料庫名稱變成 `<原名>~<id>`。聊天、AI 記憶、角色、桌面、日記、寵物、存檔……全部各自一份。
+ *    IndexedDB 的資料庫名稱變成 `<原名>~<id>`。「原本的資料」屬於帳號的第一個身分（伺服器的 is_origin，轉移主身分也不會變），所以轉移主身分不會讓資料對調。聊天、AI 記憶、角色、桌面、日記、寵物、存檔……全部各自一份。
  *    帳號層級的鍵（登入、語言、虹幣快取、裝置設定、身分清單本身）所有身分共用，見 SHARED。
  * 2. 用戶端：`YWIdn.rpc()` 呼叫伺服器的 warmth_idn_* 函式（伺服器驗證帳號與 identity_id，前端只是顯示）。
  *
@@ -43,12 +43,12 @@
   var ST = readState();
   var SCOPE = '';
   (function () {
-    if (!ST || !ST.active || !ST.primary) return;
+    if (!ST || !ST.active || !ST.origin) return;
     var u = sessUser();
     if (!u || ST.acct !== u) return;
     var a = findIn(ST, ST.active);
     if (!a || !LIVE[a.status]) return;
-    if (ST.active !== ST.primary) SCOPE = ST.active;
+    if (ST.active !== ST.origin) SCOPE = ST.active;
   })();
   var PFX = SCOPE ? 'idn:' + SCOPE + ':' : '';
 
@@ -158,19 +158,20 @@
   function nickNow() { try { var s = JSON.parse(rGet('yowen_session') || 'null'); return (s && s.nick) || null; } catch (e) { return null; } }
   function refresh() {
     return rpc('list', { p_nick: nickNow() }).then(function (r) {
-      var L = (r && r.identities) || [], prim = null;
-      L.forEach(function (d) { if (d.is_primary) prim = d.identity_id; });
+      var L = (r && r.identities) || [], prim = null, orig = null;
+      L.forEach(function (d) { if (d.is_primary) prim = d.identity_id; if (d.is_origin) orig = d.identity_id; });
+      orig = orig || prim;
       var prev = ST && ST.acct === sessUser() ? ST : null;
       var act = prev && prev.active;
       var a = act && L.filter(function (d) { return d.identity_id === act; })[0];
       // 目前身分在別的裝置被封存或刪除了 → 回到預設身分（沒有就主身分），重新載入
       var fallback = (r && r.default_identity && L.some(function (d) { return d.identity_id === r.default_identity && LIVE[d.status]; })) ? r.default_identity : prim;
       if (!a || !LIVE[a.status]) act = fallback;
-      var st = { acct: sessUser(), active: act, primary: prim, list: L, purged: (r && r.purged) || [], prefs: (r && r.prefs) || {}, default_identity: r && r.default_identity || null, previous_identity: r && r.previous_identity || null, max: (r && r.max) || 20, at: Date.now() };
+      var st = { acct: sessUser(), active: act, primary: prim, origin: orig, list: L, purged: (r && r.purged) || [], prefs: (r && r.prefs) || {}, default_identity: r && r.default_identity || null, previous_identity: r && r.previous_identity || null, max: (r && r.max) || 20, at: Date.now() };
       save(st);
       // 已永久刪除的身分：清掉這台裝置上它的資料
       (st.purged || []).forEach(function (id) { purgeLocal(id); });
-      var want = act === prim ? '' : act;
+      var want = act === orig ? '' : act;
       if (want !== SCOPE && W.top === W) {
         // 防止來回重新載入：10 秒內只自動重載一次
         var last = 0; try { last = +sessionStorage.getItem('yw.idn.rl') || 0; } catch (e) { last = 0; }
@@ -182,20 +183,20 @@
 
   // ---------------------------------------------------------------- 這台裝置上的身分資料
   function scopeKeys(id) {
-    var isPrim = ST && id === ST.primary, p = 'idn:' + id + ':';
+    var isPrim = ST && id === ST.origin, p = 'idn:' + id + ':';
     return rKeys().filter(function (k) { return isPrim ? (k.indexOf('idn:') !== 0 && !shared(k)) : k.indexOf(p) === 0; });
   }
   function bare(id, k) { var p = 'idn:' + id + ':'; return k.indexOf(p) === 0 ? k.slice(p.length) : k; }
-  function rawKey(id, k) { return ST && id === ST.primary ? k : 'idn:' + id + ':' + k; }
+  function rawKey(id, k) { return ST && id === ST.origin ? k : 'idn:' + id + ':' + k; }
   function localSize(id) { var n = 0; scopeKeys(id).forEach(function (k) { n += (k.length + (rGet(k) || '').length) * 2; }); return n; }
   function exportLocal(id) { var o = {}; scopeKeys(id).forEach(function (k) { o[bare(id, k)] = rGet(k); }); return o; }
   function idbNames(id) {
     var raw = W.__ywIdbRaw; if (!raw || !raw.dbs) return Promise.resolve([]);
-    var isPrim = ST && id === ST.primary;
+    var isPrim = ST && id === ST.origin;
     return raw.dbs.call(indexedDB).then(function (L) { return (L || []).map(function (d) { return d.name; }).filter(function (n) { return isPrim ? !/~[0-9a-f-]{36}$/.test(n) : n.slice(-(id.length + 1)) === '~' + id; }); }, function () { return []; });
   }
   function purgeLocal(id) {
-    if (!id || (ST && id === ST.primary)) return Promise.resolve(0);
+    if (!id || (ST && id === ST.origin)) return Promise.resolve(0);
     var ks = scopeKeys(id); ks.forEach(rRem);
     return idbNames(id).then(function (L) { L.forEach(function (n) { try { W.__ywIdbRaw.del.call(indexedDB, n); } catch (e) { /* 略過 */ } }); return ks.length + L.length; });
   }
@@ -271,7 +272,7 @@
       return d;
     }).catch(function (e) { switching = false; throw e; });
   }
-  function active() { return ST ? findIn(ST, SCOPE || ST.primary) : null; }
+  function active() { return ST ? findIn(ST, SCOPE || ST.origin || ST.primary) : null; }
 
   W.YWIdn = {
     scope: SCOPE,

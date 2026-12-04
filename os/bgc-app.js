@@ -335,10 +335,44 @@
       ['新增地塊、其他棋盤形狀、上傳卡圖', '目前只能編輯環形棋盤的既有地塊', U.tag('research')],
       ['雲端與分享', '目前企劃只存在這台裝置，可以匯出檔案備份', U.tag('planned')]
     ];
-    M.workshop.innerHTML = '<div class="bgc-page-head"><h1>桌遊工坊</h1><p>設計自己的棋盤、卡牌與規則。工坊是另一個頁面，從這裡進去。</p></div><div style="margin-top:18px">' + blueprint() + '</div>' +
+    M.workshop.innerHTML = '<div class="bgc-page-head"><h1>桌遊工坊</h1><p>設計自己的棋盤、卡牌與規則。工坊就在俱樂部裡打開，返回鍵回到這裡。</p></div><div style="margin-top:18px">' + blueprint() + '</div>' +
       '<div class="bg-sect"><h2 class="bg-h2">目前的進度</h2><span class="bg-small" id="bgc-prj"></span></div><ul class="bg-list bgc-ws-list">' +
       items.map(function (x) { return '<li><div class="bg-row-main"><b>' + esc(x[0]) + '</b><span>' + esc(x[1]) + '</span></div>' + x[2] + '</li>'; }).join('') + '</ul>';
     if (S()) S().projects.list().then(function (l) { var el = $('#bgc-prj'); if (el) el.textContent = '這台裝置上有 ' + (l || []).length + ' 份企劃'; });
+  }
+
+  // ═════════════ 工坊（併進俱樂部：在這一頁裡打開，不換頁）═════════════
+  // 畫面與腳本都從 BoardWorkshop.html 讀（同一份，不另外抄一份）；工坊的返回鍵送 bgw:exit 事件，關掉這一層回到「工坊」分頁。
+  var wsLayer = null, wsLoading = null;
+  function addCss(href) { if (document.querySelector('link[href="' + href + '"]')) return; var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); }
+  function addJs(src) { return new Promise(function (res, rej) { if (document.querySelector('script[src="' + src + '"]')) return res(); var s = document.createElement('script'); s.src = src; s.onload = function () { res(); }; s.onerror = function () { rej(new Error(src)); }; document.body.appendChild(s); }); }
+  function closeWorkshop() { if (!wsLayer) return; wsLayer.hidden = true; doc.documentElement.classList.remove('bgc-ws-open'); R.removeAttribute('aria-hidden'); if (current === 'workshop') renderWorkshop(); }
+  function openWorkshop() {
+    if (wsLayer) { wsLayer.hidden = false; doc.documentElement.classList.add('bgc-ws-open'); R.setAttribute('aria-hidden', 'true'); return Promise.resolve(); }
+    if (wsLoading) return wsLoading;
+    var host = R.parentNode || doc.body;
+    wsLoading = fetch('BoardWorkshop.html').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function (t) {
+      var doc = new DOMParser().parseFromString(t, 'text/html'), src = doc.getElementById('bgw');
+      if (!src) throw new Error('no #bgw');
+      addCss('bgw.css');
+      if (document.documentElement.classList.contains('wk')) addCss('skin/BoardWorkshop.css');
+      var el = document.createElement('div');
+      el.id = 'bgw'; el.className = src.className + ' bgc-ws-layer'; el.setAttribute('data-embed', '1');
+      el.innerHTML = src.innerHTML;
+      var back = el.querySelector('[data-a="exit"]'); if (back) back.setAttribute('aria-label', '回到桌遊俱樂部');
+      host.appendChild(el);
+      el.addEventListener('bgw:exit', closeWorkshop);
+      var list = [].slice.call(doc.querySelectorAll('script[src]')).map(function (s) { return s.getAttribute('src'); }).filter(function (s) { return /^bgw-/.test(s); });
+      return list.reduce(function (p, s) { return p.then(function () { return addJs(s); }); }, Promise.resolve()).then(function () {
+        root.BGWorkshop.boot(el);
+        wsLayer = el; doc.documentElement.classList.add('bgc-ws-open'); R.setAttribute('aria-hidden', 'true');
+      });
+    }).catch(function (e) {
+      wsLoading = null;
+      console.warn('[bgc] workshop', e);
+      U.toast(R, '工坊沒有在這裡打開，改用獨立頁面'); u.go('BoardWorkshop.html');
+    });
+    return wsLoading;
   }
 
   // ═════════════ 成就 ═════════════
@@ -389,8 +423,8 @@
     if (a === 'detail') return detail(b.getAttribute('data-id'));
     if (a === 'new-room') return room.open(b.getAttribute('data-id'), { invite: b.getAttribute('data-invite') || null });
     if (a === 'person') return person(b.getAttribute('data-id'));
-    if (a === 'ext') return u.go(b.getAttribute('data-href'), b);
-    if (a === 'workshop' || a === 'open-workshop') return u.go('BoardWorkshop.html', b);
+    if (a === 'ext') { if (/BoardWorkshop\.html/.test(b.getAttribute('data-href') || '')) return openWorkshop(); return u.go(b.getAttribute('data-href'), b); }
+    if (a === 'workshop' || a === 'open-workshop') return openWorkshop();
     if (a === 'ai-note') { aiNote(); return; }
     if (a === 'ai-setup') { if (!(A() && A().setup())) U.toast(R, '請從 WARMTH 裡打開這一頁，才能設定 AI。'); return; }
     if (a === 'tab') return page.tab(b.getAttribute('data-tab'));
@@ -438,6 +472,7 @@
   var page = U.page(R, {
     storeKey: 'warmth.boardgame.club.tab', initial: (location.hash || '').replace('#', '') || undefined,
     onTab: function (id) { if (booted) onTab(id); else current = id; },
+    onBack: function () { if (wsLayer && !wsLayer.hidden) { var bk = wsLayer.querySelector('[data-a="exit"]'); if (bk) bk.click(); else closeWorkshop(); return true; } return false; },
     onBack: function () { return room.back(); },
     onPark: function () { R.classList.add('is-parked'); room.park(); },
     onUnpark: function () {

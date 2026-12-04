@@ -157,7 +157,8 @@
   記憶多回傳 `supersededBy`。
 - **合併的 App**（主畫面只留一個入口，`adapters.js` 的 `HOME_MERGED` 把另一個從 `A`／`DEF` 拿掉，存過的排列重排一次）：
   餘溫大富翁 → 桌遊俱樂部「經營競爭」那一格（`bg-catalog.js`）；餘溫商城＋虹幣錢包 → 「錢包」（`Store.html`，會員／素材／錢包／我的四個分頁，主畫面圖示開 `#wallet`）；
-  心象美術館 → 記憶館第七座展廳（`memory.js` 的 `HALLS` 最後一個，走進 `Gallery.html`）；辯論社 → 圓桌會議第五個分頁（`roundtable.js`，返回鍵回圓桌）。
+  心象美術館 → 記憶館第七座展廳（`memory.js` 的 `HALLS`，走進 `Gallery.html`）；收藏夾 → 記憶館第八座展廳（走進 `Favorites.html`）；
+  桌遊工坊 → 桌遊俱樂部「工坊」分頁裡直接打開（`bgc-app.js` 的 `openWorkshop()` 讀 `BoardWorkshop.html` 的畫面與 `bgw-*.js`，蓋在俱樂部上面一層，返回鍵回到工坊分頁；`BoardWorkshop.html` 仍可單獨打開）；辯論社 → 圓桌會議第五個分頁（`roundtable.js`，返回鍵回圓桌）。
 - `Gallery.html`＋`gallery.js`（介面：展館、分類橫滑、數值抽屜與曲線、時間軸、心象日曆、收藏、匯出、設定）、`gallery-3d.js`（ES module：`window.IG3D.mount(el, hall, snap, opts, cb)`，
   `hall` 是 `midnight` 或 `sculpture`；`set('mode'|'auto'|'light'|'xray'|'material'|'day', v)`、`capture(w, h)` 回傳 PNG dataURL）、`gallery.css`。
   本機：`warmth.gallery`（展館、顯示方式、日夜、隱藏名字）、`warmth.gallery.intro`；收藏存 IndexedDB（縮圖 JPEG，最多 40 件，舊的 `warmth.gallery.coll` 會自動搬過去）。角色由 `sessionStorage['warmth.gallery.char']` 指定。

@@ -203,7 +203,9 @@
     { v: 'notes', n: '05', en: 'Observation Notes', zh: '觀察手記', g: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h5"/>' },
     { v: 'control', n: '06', en: 'Memory Control', zh: '記憶管理', g: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>' },
     // 心象美術館併進記憶館：第七座展廳，走進去是 Gallery.html（同一位角色）
-    { v: 'art', n: '07', en: 'Inner Gallery', zh: '心象美術館', g: '<path d="M12 3l1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6z"/><path d="M18.5 15.5l.7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7z"/>' }
+    { v: 'art', n: '07', en: 'Inner Gallery', zh: '心象美術館', g: '<path d="M12 3l1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6z"/><path d="M18.5 15.5l.7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7z"/>' },
+    // 收藏夾併進來：放在心象美術館旁邊，第八座展廳，走進去是 Favorites.html（你收藏的聊天片段）
+    { v: 'fav', n: '08', en: 'Keepsakes', zh: '收藏夾', g: '<path d="M6.5 3.5h11v17l-5.5-3.8-5.5 3.8z"/><path d="M9.5 8.5h5"/>' }
   ];
   function toGallery() { try { sessionStorage.setItem('warmth.gallery.char', S.cid); } catch (e) { /* 略過 */ } window.WOS.go('Gallery.html'); }
   function tabs() {
@@ -223,13 +225,13 @@
       '<p class="mm-hint" id="mhint">滑動旋轉 · 點展品展開 · 雙指進入星圖</p>' +
       '<div class="mm-coremeta"><p class="mm-kick">VOL. 01 — ' + esc(S.ch ? S.ch.name : '') + '</p><h1 class="mm-h1">Memory <i>Archive</i></h1>' +
       '<p class="mm-count"><b>' + n + '</b> 段記憶 · 相識 <b>' + days + '</b> 天' + (S.pending.length ? ' · <b>' + S.pending.length + '</b> 段等你同意' : '') + '</p></div></section>';
-    h += '<div class="mm-secthead"><h2>Seven Halls</h2><small>七座展廳</small></div><div class="mm-halls">';
+    h += '<div class="mm-secthead"><h2>Eight Halls</h2><small>八座展廳</small></div><div class="mm-halls">';
     var metas = {
       gallery: n + ' 件展品', eyes: '11 項觀察', stars: n + ' 顆星', time: timeCount() + ' 個切片',
-      notes: (S.unresolved.length + S.rules.length + whyCount()) + ' 則手記', control: '5 項權限', art: 'TA 此刻的心象，畫成一座展廳'
+      notes: (S.unresolved.length + S.rules.length + whyCount()) + ' 則手記', control: '5 項權限', art: 'TA 此刻的心象，畫成一座展廳', fav: '你收藏的聊天片段，之後慢慢回味'
     };
     HALLS.forEach(function (x, i) {
-      h += '<button class="mm-hall' + (x.v === 'art' ? ' wide' : '') + '" data-m="go" data-v="' + x.v + '"><svg class="g" viewBox="0 0 24 24">' + x.g + '</svg><span class="n">' + x.n + '</span><span class="en">' + esc(x.en) + '</span><span class="zh">' + esc(x.zh) + '</span><span class="meta">' + esc(metas[x.v]) + '</span></button>';
+      h += '<button class="mm-hall' + (x.v === 'art' || x.v === 'fav' ? ' wide' : '') + '" data-m="go" data-v="' + x.v + '"><svg class="g" viewBox="0 0 24 24">' + x.g + '</svg><span class="n">' + x.n + '</span><span class="en">' + esc(x.en) + '</span><span class="zh">' + esc(x.zh) + '</span><span class="meta">' + esc(metas[x.v]) + '</span></button>';
     });
     h += '</div>';
     if (S.pending.length) {
@@ -693,7 +695,7 @@
       case 'next': step(1); return;
       case 'who': pickChar(); return;
       case 'pick-char': closeSheet(); setChar(S.chars.filter(function (c) { return c.id === id; })[0]); return;
-      case 'go': if (v === 'art') { toGallery(); return; } if (S.view === 'core') S.back = ['core']; go(v, false); return;
+      case 'go': if (v === 'art') { toGallery(); return; } if (v === 'fav') { window.WOS.go('Favorites.html'); return; } if (S.view === 'core') S.back = ['core']; go(v, false); return;
       case 'go-control': closeSheet(); go('control'); return;
       case 'filter': S.filter = v; render(); return;
       case 'mat': S.mat = S.mat === v ? null : v; render(); return;
@@ -815,7 +817,8 @@
   }
   loadChars().then(function () {
     var c = pickInitial();
-    if (!c) { S.loading = false; view.innerHTML = '<div class="mm-empty" style="margin-top:180px"><b>No one yet</b>還沒有角色。先去建立或加入一位角色吧。</div>'; return; }
+    if (!c) { S.loading = false; view.innerHTML = '<div class="mm-empty" style="margin-top:180px"><b>No one yet</b>還沒有角色。先去建立或加入一位角色吧。</div>' +
+      '<div style="display:flex;justify-content:center;margin-top:18px"><button class="mm-hall wide" style="max-width:340px;width:calc(100% - 48px)" data-m="go" data-v="fav"><svg class="g" viewBox="0 0 24 24">' + HALLS[7].g + '</svg><span class="n">08</span><span class="zh">收藏夾</span><span class="meta">收藏的聊天片段</span></button></div>'; return; }
     return setChar(c).then(applyDefaultExpiry);
   });
   if (W.on) W.on(function (ev) {

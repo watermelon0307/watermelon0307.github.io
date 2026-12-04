@@ -349,3 +349,8 @@
 .bgc-ainote { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .bgc-sign { padding-bottom: 16px; }
 .bgc-det-facts { margin-top: 12px; font-size: 13px; letter-spacing: .06em; color: var(--bg-sub); }
+
+/* 桌遊工坊併進俱樂部：工坊是蓋在俱樂部上面的一層（不換頁），返回鍵回到「工坊」分頁 */
+.bgw-root.bgc-ws-layer { position: fixed; inset: 0; z-index: 40; }
+.bgw-root.bgc-ws-layer[hidden] { display: none; }
+html.bgc-ws-open #bgc { visibility: hidden; }
