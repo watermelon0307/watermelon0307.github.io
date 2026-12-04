@@ -2555,6 +2555,20 @@
           var hb = rp(0, 0, 0); pbox(hb[0] - 2.4, hb[2] - 2.4, hb[0] + 2.4, hb[2] + 2.4, hy - 2.4, hy + 2.4, { c: c, noMap: true });
           pbox(X - (ax ? 14 : 8), Z - (ax ? 8 : 14), X + (ax ? 14 : 8), Z + (ax ? 8 : 14), 0.15, 3.6, { st: ST.shop, cl: CL.shop, c: [228, 224, 216], seed: 4 });
           keepR.push([X - (ax ? R * 0.5 : 10), Z - (ax ? 10 : R * 0.5), X + (ax ? R * 0.5 : 10), Z + (ax ? 10 : R * 0.5)]); },
+        panda: function (it) {   // 熊貓（幾個簡單的黑白圓球）：n 隻散在半徑 r 裡，有的坐著有的趴著
+          for (var k = 0; k < (it.n || 3); k++) { var a = k * 2.4 + 0.5, d = (it.r || 5) * (0.25 + 0.75 * ((k * 37) % 10) / 10), x = it.at[0] + Math.cos(a) * d, zz = it.at[1] + Math.sin(a) * d, lie = k % 3 === 2, W0 = [240, 240, 234], K0 = [44, 44, 46];
+            plathe(x, zz, lie ? [[0.05, 0.2], [0.62, 0.3], [0.62, 0.62], [0.05, 0.78]] : [[0.05, 0.2], [0.52, 0.3], [0.56, 0.72], [0.34, 1.0], [0.05, 1.04]], 8, { c: W0, noMap: true });
+            var hx = x + (lie ? 0.62 : 0), hy = lie ? 0.42 : 0.98; plathe(hx, zz, [[0.05, hy], [0.32, hy + 0.12], [0.33, hy + 0.36], [0.05, hy + 0.5]], 8, { c: W0, noMap: true });
+            pbox(hx - 0.34, zz - 0.3, hx - 0.18, zz - 0.14, hy + 0.42, hy + 0.58, { c: K0, noMap: true }); pbox(hx - 0.34, zz + 0.14, hx - 0.18, zz + 0.3, hy + 0.42, hy + 0.58, { c: K0, noMap: true });
+            pbox(x - 0.2, zz - 0.66, x + 0.2, zz - 0.46, 0.2, lie ? 0.5 : 0.8, { c: K0, noMap: true }); pbox(x - 0.2, zz + 0.46, x + 0.2, zz + 0.66, 0.2, lie ? 0.5 : 0.8, { c: K0, noMap: true });
+            if (DET > 0.5) { pole(wp(x + 1.1, zz + 0.4)[0], wp(x + 1.1, zz + 0.4)[1], 0.15, 1.3, 0.03, [130, 170, 110]); pole(wp(x + 1.2, zz + 0.2)[0], wp(x + 1.2, zz + 0.2)[1], 0.15, 1.0, 0.03, [130, 170, 110]); } }
+          keepR.push([it.at[0] - (it.r || 5) - 1, it.at[1] - (it.r || 5) - 1, it.at[0] + (it.r || 5) + 1, it.at[1] + (it.r || 5) + 1]); },
+        tables: function (it) {   // 露天茶座：一格一格的小方桌、竹椅，隔幾桌一把傘
+          var q = it.q, k = 0; for (var x = q[0] + 1.5; x < q[2] - 1; x += (it.gap || 3.4)) for (var zz = q[1] + 1.5; zz < q[3] - 1; zz += (it.gap || 3.4), k++) {
+            pbox(x - 0.42, zz - 0.42, x + 0.42, zz + 0.42, 0.72, 0.8, { c: [150, 118, 88], noMap: true }); pbox(x - 0.06, zz - 0.06, x + 0.06, zz + 0.06, 0.15, 0.72, { c: [120, 96, 72], noMap: true });
+            if (DET > 0) [[-0.85, 0], [0.85, 0], [0, -0.85], [0, 0.85]].forEach(function (c2, ci) { if ((k + ci) % 4 === 3) return; pbox(x + c2[0] - 0.22, zz + c2[1] - 0.22, x + c2[0] + 0.22, zz + c2[1] + 0.22, 0.15, 0.56, { c: [204, 178, 118], noMap: true }); });
+            if (k % 3 === 0) { var w = wp(x + 0.6, zz + 0.6); pole(w[0], w[1], 0.15, 2.5, 0.04, [120, 110, 100]); plathe(x + 0.6, zz + 0.6, [[1.7, 2.2], [0.05, 2.7]], 8, { c: k % 2 ? [116, 160, 150] : [232, 222, 198], noMap: true }); }
+          } keepR.push(q); },
         lmglow: function (it) { for (var k = 0; k < (it.n || 6); k++) { var a = k / (it.n || 6) * TAU; pglow(it.at[0] + Math.cos(a) * it.r, it.at[1] + Math.sin(a) * it.r, it.y, it.c || [255, 214, 150], it.size || 3, 6); } }
       };
       (S.items || []).forEach(function (it) { if (IT[it.t]) IT[it.t](it); }); late.forEach(function (f) { f(); });
