@@ -201,12 +201,24 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
 .afl{flex:none;display:flex;flex-direction:column;align-items:flex-end}
 .afl b{font:500 13px/1 var(--wk-serif, 'Noto Serif TC', serif);letter-spacing:.04em}
 .afl em{font:500 30px/1 var(--wk-serif, 'Noto Serif TC', serif);font-style:normal;margin-left:2px;font-variant-numeric:tabular-nums}
-.afl span{font:500 12.5px/1.5 var(--wk-serif, 'Noto Serif TC', serif);letter-spacing:.12em;color:var(--c-ink-2, #AEBCDC)}
+.afl>span{font:500 12.5px/1.5 var(--wk-serif, 'Noto Serif TC', serif);letter-spacing:.12em;color:var(--c-ink-2, #AEBCDC)}
 .afb{position:relative;display:block;height:6px;border-radius:3px;margin-top:14px;background:var(--c-fill, rgba(255,255,255,.08))}
 .afb i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,var(--c-love, #FF9FBA),#9D8CFF);transition:width .6s cubic-bezier(.2,.9,.2,1)}
 .afm{display:flex;justify-content:space-between;gap:10px;margin-top:8px;font-size:12px;line-height:16px;color:var(--c-ink-2, #AEBCDC);white-space:nowrap}
-.afm span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.afm>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .afv{flex:none;font-variant-numeric:tabular-nums}
+/* 「我們」：你和 TA、在一起的第一天（點了選日期，os/together.js）。在會捲動的面板裡，所以是半透明的卡＋亮細邊，不做背景模糊 */
+.tgw{margin-top:16px}
+.tgk{display:block;padding:0 6px 6px;font-size:12px;letter-spacing:.14em;color:var(--c-ink-3, #8C9BC2)}
+.tgg{border-radius:22px;padding:0 16px}
+.tgr{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:8px 0;box-sizing:border-box;text-align:left}
+.tgr+.tgr{box-shadow:inset 0 1px 0 var(--c-line, rgba(190,215,255,.13))}
+.tga{width:32px;height:32px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font:600 13px/1 var(--wk-serif, 'Noto Serif TC', serif);background:var(--c-fill-2, rgba(255,255,255,.14))}
+.tga+.tga{margin-left:-18px;box-shadow:0 0 0 2px var(--c-bg, #0B1434)}
+.tgn{flex:1;min-width:0;font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tgl{flex:1;min-width:0;display:flex;flex-direction:column}.tgl b{font-size:14.5px;font-weight:600}.tgl small{font-size:11.5px;line-height:16px;color:var(--c-ink-3, #8C9BC2)}
+.tgv{flex:none;font-size:13.5px;color:var(--c-ink-2, #AEBCDC);font-variant-numeric:tabular-nums}
+.tgc{flex:none;color:var(--c-ink-3, #8C9BC2)}
 </style>
 </helmet>
 <div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; color: var(--c-ink, #EAF1FF); background: radial-gradient(80% 45% at 15% 0%, rgba(74,112,255,.3), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(64,196,255,.14), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(126,96,255,.22), transparent 70%), linear-gradient(180deg, #0A1330 0%, #070D1F 55%, #050916 100%)">
@@ -449,6 +461,13 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
         <span class="afb" aria-hidden="true"><i style="width: {{af.val}}%"></i></span>
         <div class="afm" aria-hidden="true"><span>{{af.next}}</span><span class="afv">{{af.val}} / 100</span></div>
       </div>
+      <sc-if value="{{af.tgOn}}" hint-placeholder-val="{{false}}"><div class="tgw">
+        <span class="tgk">我們</span>
+        <div class="gc tgg">
+          <div class="tgr"><span class="tga" aria-hidden="true">你</span><span class="tga" aria-hidden="true" style="background: {{npc.bg}}; color: {{npc.ink}}">{{npc.mark}}</span><span class="tgn">你 &amp; {{npc.name}}</span></div>
+          <button type="button" class="tgr" sc-camel-on-click="{{af.tgGo}}" aria-label="{{af.tgAria}}"><span class="tgl"><b>在一起的第一天</b><small>{{af.tgSub}}</small></span><span class="tgv">{{af.tgTxt}}</span><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tgc"><path d="M9 5l7 7-7 7"></path></svg></button>
+        </div>
+      </div></sc-if>
       <div class="gc" style="margin-top: 16px; padding: 16px; border-radius: 26px; display: flex; align-items: center; gap: 16px">
         <span style="position: relative; width: 128px; height: 128px; flex: none">
           <svg aria-hidden="true" sc-camel-view-box="0 0 140 140" width="128" height="128"><circle cx="70" cy="70" r="58" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="10"></circle><circle cx="70" cy="70" r="58" fill="none" stroke="url(#affG)" stroke-width="10" stroke-linecap="round" stroke-dasharray="364.4" stroke-dashoffset="{{af.off}}" transform="rotate(-90 70 70)" style="transition: stroke-dashoffset 1.3s cubic-bezier(.2,.9,.2,1) .15s"></circle></svg>
@@ -2244,6 +2263,8 @@ class Component extends DCLogic {
     const him = (typeof this.himOf === 'function' && this.himOf(who)) || '他', affW = (typeof this.affWordOf === 'function' && this.affWordOf(who)) || '好感度';
     const todayMood = this.MOODS[mi(today.getDate(), ki)];
     const pts = s.aff[who], lv = Math.min(5, Math.floor(pts / 100)), within = lv >= 5 ? 100 : pts % 100;
+    // 在一起的第一天（使用者自己選的紀念日，os/together.js）：只有登入後的真角色才有（adapters.js 給 togetherOf／openTogether），原型不顯示
+    const tgv = typeof this.togetherOf === 'function' ? this.togetherOf(who) : null;
     const mu = tg(s.mute), sp = tg(s.spk), vb = tg(s.vid), liveNow = !!c && c.phase === 'live', vidOn = s.vid && liveNow;
     const pc = s.pipD || { x: this.PIPC[s.pip][0], y: this.PIPC[s.pip][1] };
     const y = today.getFullYear(), mo = today.getMonth(), first = new Date(y, mo, 1).getDay(), nDays = new Date(y, mo + 1, 0).getDate(), td = today.getDate();
@@ -2301,7 +2322,9 @@ class Component extends DCLogic {
         next: lv >= 5 ? '已經是最高等級了' : '再 ' + (100 - within) + ' 點，升到「' + this.LV[lv + 1] + '」',
         off: s.side ? (364.4 * (1 - within / 100)).toFixed(1) : '364.4', days, msgs: s.today[who] || 0, listen: s.listens[who] || 0,
         log: (s.alog[who] || []).map((g) => ({ n: (g.n > 0 ? '+' : '') + g.n, c: g.n > 0 ? '#FF9FBA' : '#8C9BC2', why: g.why, when: this.ago(g.at) })),
-        popOn: !!s.pop && s.pop.who === who, pop: s.pop ? (s.pop.n > 0 ? '+' : '') + s.pop.n : ''
+        popOn: !!s.pop && s.pop.who === who, pop: s.pop ? (s.pop.n > 0 ? '+' : '') + s.pop.n : '',
+        tgOn: !!tgv && typeof this.openTogether === 'function', tgTxt: tgv && tgv.text ? tgv.text : '還沒設定', tgSub: tgv && tgv.days ? '今天是在一起第 ' + tgv.days + ' 天' : '主頁的天數會從這天算起',
+        tgAria: '在一起的第一天：' + (tgv && tgv.text ? tgv.text + '，點一下修改' : '還沒設定，點一下設定'), tgGo: () => { if (typeof this.openTogether === 'function') this.openTogether(who); }
       },
       md: { him, n: todayMood.n, c: todayMood.c, e: todayMood.e, m: todayMood.m, note: this.NOTES[who][mi(today.getDate(), ki)] },
       cal: { title: y + ' 年 ' + (mo + 1) + ' 月', cells, selC: selPast ? selMood.c : '#4E5F86', selTitle: (mo + 1) + ' 月 ' + sel + ' 日' + (selPast ? ' · ' + him + '「' + selMood.n + '」' : ' · 還沒到'), selNote: selPast ? this.NOTES[who][mi(sel, ki)] : '這一天還沒發生，先留給明天。' },

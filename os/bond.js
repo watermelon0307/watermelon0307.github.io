@@ -27,6 +27,15 @@
   function dayStart(t) { var d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
   function days(ch) { var t = Number(ch && ch.createdAt); if (!t) return 1; return Math.max(1, Math.round((dayStart(Date.now()) - dayStart(t)) / DAY) + 1); }
   function ymd(t) { var d = new Date(t); return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate(); }
+  // 在一起的第一天：使用者自己選的紀念日（os/together.js，localStorage warmth.together.<角色 id>＝'YYYY-MM-DD'）。
+  // 有選就顯示「在一起 N 天」、紀念日從那天算；沒選照舊用「認識 N 天」（角色加進來那天）。邀請的規則（認識不到 2 天不邀請）不受影響。
+  function tgAt(ch) {
+    var v = ''; try { v = ch && ch.id ? localStorage.getItem('warmth.together.' + ch.id) || '' : ''; } catch (e) { v = ''; }
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v); if (!m) return 0;
+    var t = new Date(+m[1], +m[2] - 1, +m[3]);
+    return t.getFullYear() === +m[1] && t.getMonth() === +m[2] - 1 && +m[1] >= 1950 && t.getTime() <= dayStart(Date.now()) ? t.getTime() : 0;
+  }
+  function tgDays(ch) { var t = tgAt(ch); return t ? Math.max(1, Math.round((dayStart(Date.now()) - t) / DAY) + 1) : 0; }
   function hm(t) { var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
   function lsGet(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
   function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 存不了就算了 */ } }
@@ -101,7 +110,7 @@
         try { if (W.refresh) W.refresh(); } catch (e) { /* 略過 */ }
       }, function () { /* 讀不到就只顯示天數 */ });
     }
-    return '認識 ' + days(ch) + ' 天' + (b ? ' · ' + b.t : c && c.stageName ? ' · ' + c.stageName : '');
+    return (tgDays(ch) ? '在一起 ' + tgDays(ch) + ' 天' : '認識 ' + days(ch) + ' 天') + (b ? ' · ' + b.t : c && c.stageName ? ' · ' + c.stageName : '');
   }
 
   // ---------- 徽章：金色細線圖示（兩個頭像中間那一枚） ----------
@@ -206,7 +215,8 @@
         '<div class="nm"><span>' + esc(me.name) + '</span><span>' + esc(ch.name) + '</span></div>' +
         '<p class="ttl' + (b ? '' : ' none') + '">' + (b ? esc(b.t) : '尚未綁定關係') + '</p>' +
         '<div class="bd"><button type="button" data-b="bind">' + (b ? '更換關係 ✎' : '＋ 綁定關係') + '</button></div></div>' +
-        '<div class="ds"><div><small>KNOWN FOR · 已經認識</small><b>' + days(ch) + '<em>天</em></b><span>從 ' + ymd(Number(ch.createdAt) || Date.now()) + ' 開始' + (ck.n ? ' · 連續打卡 ' + ck.n + ' 天' : '') + '</span></div>' +
+        (tgAt(ch) ? '<div class="ds"><div><small>TOGETHER · 在一起</small><b>' + tgDays(ch) + '<em>天</em></b><span>從 ' + ymd(tgAt(ch)) + '（你選的第一天）' + (ck.n ? ' · 連續打卡 ' + ck.n + ' 天' : '') + '</span></div>'
+          : '<div class="ds"><div><small>KNOWN FOR · 已經認識</small><b>' + days(ch) + '<em>天</em></b><span>從 ' + ymd(Number(ch.createdAt) || Date.now()) + ' 開始' + (ck.n ? ' · 連續打卡 ' + ck.n + ' 天' : '') + '</span></div>') +
         '<button type="button" class="ck" data-b="ck"' + (ck.done ? ' disabled' : '') + '>' + (ck.done ? '✓ 今日已打卡' : '♡ 打卡') + '</button></div>' +
         (rel ? '<div class="sec"><div class="h"><div><small>TOTAL · 總親密度</small><b>' + pts + '</b><em>目前階段「' + esc(names[si]) + '」 · 近 6 日新增 <i>+' + gain + '</i></em></div><button type="button" class="lk" data-b="log">查看記錄 ›</button></div>' +
           '<div class="trk"><div class="nd on"><i>' + floor + '</i>' + esc(names[si]) + '</div><div class="ln" style="left:56px;right:56px;width:auto"><i style="--p:' + pct.toFixed(1) + '%"></i>' + (next ? '<b>' + pts + '</b>' : '') + '</div><div class="nd"><i>' + (next || '∞') + '</i>' + esc(next ? rel.nextStageName : '已是最高') + '</div></div>' +
@@ -245,9 +255,9 @@
       return head(true) + '<div class="sub"><h3>我的權益</h3><p class="n">隨著關係階段解鎖；階段到了就自動開放。</p>' + (ks.length ? ks.sort(function (a, b) { return (u[a].open ? 0 : 1) - (u[b].open ? 0 : 1) || u[a].stage - u[b].stage; }).map(function (k) { return '<div class="li' + (u[k].open ? '' : ' lk') + '"><span>' + esc(UNLOCK[k] || k) + '<small>' + (u[k].open ? '已解鎖' : '到「' + esc(u[k].stageName) + '」解鎖') + '</small></span><b>' + (u[k].open ? '✓' : '🔒') + '</b></div>'; }).join('') : '<p class="note">暫時讀不到。</p>') + '</div>';
     }
     function annView() {
-      var d = days(ch), nextM = MILE.filter(function (m) { return m > d; })[0];
-      return head(true) + '<div class="sub"><h3>紀念日</h3><p class="n">從 ' + ymd(Number(ch.createdAt) || Date.now()) + ' 認識，今天是第 ' + d + ' 天。' + (nextM ? '離第 ' + nextM + ' 天還有 ' + (nextM - d) + ' 天。' : '') + '</p>' +
-        MILE.map(function (m) { var at = (Number(ch.createdAt) || Date.now()) + (m - 1) * DAY; return '<div class="li' + (m > d ? ' lk' : '') + '"><span>認識第 ' + m + ' 天<small>' + ymd(at) + '</small></span><b>' + (m <= d ? '✓' : '還 ' + (m - d) + ' 天') + '</b></div>'; }).join('') + '</div>';
+      var t0 = tgAt(ch) || Number(ch.createdAt) || Date.now(), tw = tgAt(ch) ? '在一起' : '認識', d = tgAt(ch) ? tgDays(ch) : days(ch), nextM = MILE.filter(function (m) { return m > d; })[0];
+      return head(true) + '<div class="sub"><h3>紀念日</h3><p class="n">從 ' + ymd(t0) + ' ' + tw + (tgAt(ch) ? '（你選的第一天）' : '') + '，今天是第 ' + d + ' 天。' + (nextM ? '離第 ' + nextM + ' 天還有 ' + (nextM - d) + ' 天。' : '') + '</p>' +
+        MILE.map(function (m) { var at = t0 + (m - 1) * DAY; return '<div class="li' + (m > d ? ' lk' : '') + '"><span>' + tw + '第 ' + m + ' 天<small>' + ymd(at) + '</small></span><b>' + (m <= d ? '✓' : '還 ' + (m - d) + ' 天') + '</b></div>'; }).join('') + '</div>';
     }
     function logView() {
       var l = rel && rel.log || [];

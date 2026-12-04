@@ -183,6 +183,11 @@ html[data-wos-tone="mint"] .wml svg rect{fill:#9ED7C1}html[data-wos-tone="mint"]
 .dud{display:flex;align-items:baseline;gap:5px;margin-top:2px;font-size:12.5px;white-space:nowrap}.dud b{font:500 34px/1.1 var(--wk-serif);color:var(--wi);font-variant-numeric:tabular-nums}
 .dul{margin-top:6px;font:400 12.5px/1.55 var(--wk-serif);letter-spacing:.02em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .dut .dul:first-child{margin-top:0}
+/* 在一起的第一天：主卡上的日期（點了選日期）；按鈕看起來是一行小字，點的範圍往外撐到 44px 高 */
+.dtg{position:relative;align-self:flex-start;display:inline-flex;align-items:center;gap:5px;margin:4px 0 0;padding:0;border:0;background:none;color:var(--ws);font:500 12px/18px var(--wk-sans);letter-spacing:.06em;font-variant-numeric:tabular-nums;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.dtg::after{content:'';position:absolute;left:-10px;right:-10px;top:-13px;bottom:-13px}
+.dtg svg{flex:none}
+.dtg+.dul{margin-top:4px;-webkit-line-clamp:1}
 /* 好感度等級（橫的中型卡）：角色、Lv. 與等級名稱、一條進度。分數是聊天頁存在這台裝置的（adapters.js 的 wosAff，等級算法和 Main.dc.html 的 af 一樣）；沒有角色時是空狀態，不放假分數。
    聊天頁「心情與好感」裡有同一張卡（Main.dc.html 的 .afc） */
 .afc{justify-content:center;padding:16px 20px 15px}
@@ -999,7 +1004,7 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
                 <b class="hw mlt">{{x.ml.t}}</b><span class="wsub">{{x.ml.s}}</span>
               </div></sc-if>
               <sc-if value="{{x.isDuo}}" hint-placeholder-val="{{false}}"><div class="wbody wduo">
-                <sc-if value="{{x.du.has}}" hint-placeholder-val="{{false}}"><div class="duav" aria-hidden="true"><span class="dua" style="background-image: {{x.du.b1}}">{{x.du.m1}}</span><span class="dua" style="background-image: {{x.du.b2}}">{{x.du.m2}}</span></div><div class="dut"><b class="dun">{{x.du.names}}</b><span class="wsub dud">認識第<b>{{x.du.days}}</b>天</span><sc-if value="{{x.du.hasLine}}" hint-placeholder-val="{{false}}"><span class="wsub dul">{{x.du.line}}</span></sc-if></div></sc-if>
+                <sc-if value="{{x.du.has}}" hint-placeholder-val="{{false}}"><div class="duav" aria-hidden="true"><span class="dua" style="background-image: {{x.du.b1}}">{{x.du.m1}}</span><span class="dua" style="background-image: {{x.du.b2}}">{{x.du.m2}}</span></div><div class="dut"><b class="dun">{{x.du.names}}</b><span class="wsub dud">{{x.du.lead}}<b>{{x.du.days}}</b>天</span><sc-if value="{{x.du.tgOn}}" hint-placeholder-val="{{false}}"><button data-nog="1" type="button" class="dtg" aria-label="{{x.du.tgAria}}" sc-camel-on-click="{{x.du.tgGo}}" style="pointer-events: {{x.pe}}"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v12A1.5 1.5 0 0 1 19 20.5H5A1.5 1.5 0 0 1 3.5 19V7A1.5 1.5 0 0 1 5 5.5zM3.5 10h17M8 3.5v4M16 3.5v4"></path></svg><span>{{x.du.tgTxt}}</span></button></sc-if><sc-if value="{{x.du.hasLine}}" hint-placeholder-val="{{false}}"><span class="wsub dul">{{x.du.line}}</span></sc-if></div></sc-if>
                 <sc-if value="{{x.du.empty}}" hint-placeholder-val="{{true}}"><div class="duav" aria-hidden="true"><span class="dua due">+</span></div><div class="dut"><b class="dun">還沒有 TA</b><span class="wsub dul">建立一位角色，這裡會記下你們認識的每一天。</span></div></sc-if>
               </div></sc-if>
               <sc-if value="{{x.isAff}}" hint-placeholder-val="{{false}}"><div class="wbody afc">
@@ -1755,10 +1760,11 @@ class Component extends DCLogic {
     }
     else if (st.sk === 'night') { bg = 'linear-gradient(160deg, rgba(34,38,60,' + (0.94 * k).toFixed(3) + '), rgba(10,12,26,' + (0.96 * k).toFixed(3) + '))'; sh = '0 16px 34px -16px rgba(0,0,0,.75), inset 0 0 0 1px rgba(255,255,255,.08)'; }
     // 預設玻璃：跟著桌布深淺（淺桌布＝磨砂白玻璃＋白細邊＋灰藍墨字，深桌布＝深色玻璃＋霧白字；變數在 .hroot）
-    else { gl = true; bg = 'rgba(var(--hw-rgb), ' + (0.74 * k).toFixed(3) + ')'; sh = 'var(--hw-edge), var(--hw-shadow)'; dark = !this.wallLight(); }
+    // 透光：桌布是照片時 Home.css 把 --hw-ga 調淡、--hw-blur 開成磨砂（只有預設玻璃；編輯、簡化特效、降低透明度時關掉）
+    else { gl = true; bg = 'rgba(var(--hw-rgb), calc(var(--hw-ga, .74) * ' + k.toFixed(3) + '))'; sh = 'var(--hw-edge), var(--hw-shadow)'; dark = !this.wallLight(); }
     bl = 'none'; // 小工具會重複、跟著翻頁，不做背景模糊（iPhone 每層都要重算，會滑不動）
     if (st.ink === 'light') dark = true; else if (st.ink === 'dark') dark = false;
-    if (gl && st.ink !== 'light' && st.ink !== 'dark') return { dark, box: '--wr: ' + st.r + 'px; --wi: var(--hw-ink); --ws: var(--hw-sub); --wa: ' + (st.c ? c : 'var(--hw-acc)') + '; --wl: var(--hw-line); --wf: ' + f + '; --wts: none; background: ' + bg + '; box-shadow: ' + sh + '; backdrop-filter: ' + bl + '; -webkit-backdrop-filter: ' + bl + '; outline: none; outline-offset: -7px' };
+    if (gl && st.ink !== 'light' && st.ink !== 'dark') return { dark, box: '--wr: ' + st.r + 'px; --wi: var(--hw-ink); --ws: var(--hw-sub); --wa: ' + (st.c ? c : 'var(--hw-acc)') + '; --wl: var(--hw-line); --wf: ' + f + '; --wts: none; background: ' + bg + '; box-shadow: ' + sh + '; backdrop-filter: var(--hw-blur, none); -webkit-backdrop-filter: var(--hw-blur, none); outline: none; outline-offset: -7px' };
     const ink = dark ? '#F4F7FF' : (st.sk === 'paper' ? '#4A3A33' : '#272233'), sub = dark ? 'rgba(234,241,255,.68)' : (st.sk === 'paper' ? '#8A7468' : 'rgba(39,34,51,.62)');
     const acc = dark ? (this.lum(c) < 0.25 ? '#AFC6FF' : c) : (this.lum(c) > 0.75 ? '#8A6A5A' : c);
     const line = dark ? 'rgba(255,255,255,.14)' : 'rgba(60,40,40,.14)';
@@ -1823,7 +1829,7 @@ class Component extends DCLogic {
       md: { who: '', mark: '', color: '', ink: '', mood: '', mc: '', e: '', m: '', note: '' },
       ls: { who: '', head: '', t: '', on: false, c: '#9D8CFF', mark: '', ink: '' },
       qt: { text: '' },
-      isDuo: x.k === 'duo', du: { has: false, empty: true, names: '', days: '', line: '', hasLine: false, b1: 'none', b2: 'none', m1: '', m2: '' },
+      isDuo: x.k === 'duo', du: { has: false, empty: true, names: '', days: '', lead: '認識第', line: '', hasLine: false, b1: 'none', b2: 'none', m1: '', m2: '', tgOn: false, tgTxt: '', tgAria: '', tgGo: () => {} },
       isAff: x.k === 'aff', af: { has: false, ac: 'afe', bg: 'none', mark: '+', kick: '好感度等級', name: '', lv: 0, lvn: '', pct: 0, val: 0, next: '' }
     };
     const p = pos || { c: 0, r: 0 };
@@ -1877,10 +1883,13 @@ class Component extends DCLogic {
       // 真的資料由 adapters.js 放進 this.wosDuo（登入後才有）：{ me: { name, pic }, ch: { name, pic, since }, line }；沒有就顯示空狀態
       const D = this.wosDuo, bg = (u) => (u ? 'url("' + String(u).replace(/["\\\n\r]/g, '') + '")' : 'none'), mk = (n) => { const a = Array.from(String(n || '')); return a.length ? a[a.length - 1] : '？'; };
       if (D && D.ch) {
-        const t0 = new Date(+D.ch.since || now), n = Math.max(1, Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(t0.getFullYear(), t0.getMonth(), t0.getDate())) / 86400000) + 1);
-        const me = D.me || {}, line = String(D.line || '');
-        Object.assign(base.du, { has: true, empty: false, names: (me.name || '你') + ' & ' + D.ch.name, days: String(n), line, hasLine: !!line, b1: bg(me.pic), b2: bg(D.ch.pic), m1: me.pic ? '' : mk(me.name || '你'), m2: D.ch.pic ? '' : mk(D.ch.name) });
-        base.aria = '你和' + D.ch.name + '，認識第 ' + n + ' 天' + (s.edit ? '，點一下編輯' : '，打開聊天');
+        const t0 = new Date(+D.ch.since || now), n0 = Math.max(1, Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(t0.getFullYear(), t0.getMonth(), t0.getDate())) / 86400000) + 1);
+        // 「在一起的第一天」是使用者自己選的（os/together.js，存在 warmth.together.<角色 id>）；有選就從那天算，沒選維持「認識第 N 天」
+        const TG = window.WarmthTogether, tg = TG && D.ch.id ? TG.get(D.ch.id) : '', n = tg ? TG.daysFrom(tg) : n0, lead = tg ? '在一起第' : '認識第';
+        const me = D.me || {}, line = String(D.line || ''), canTg = !!(TG && D.ch.id && typeof this.openTogether === 'function');
+        Object.assign(base.du, { has: true, empty: false, names: (me.name || '你') + ' & ' + D.ch.name, days: String(n), lead, line, hasLine: !!line, b1: bg(me.pic), b2: bg(D.ch.pic), m1: me.pic ? '' : mk(me.name || '你'), m2: D.ch.pic ? '' : mk(D.ch.name),
+          tgOn: canTg, tgTxt: tg ? TG.dot(tg) : '設定在一起的第一天', tgAria: tg ? '在一起的第一天：' + TG.text(tg) + '，點一下修改' : '設定在一起的第一天', tgGo: () => { if (!this.state.edit && canTg) this.openTogether(D.ch.id, D.ch.name); } });
+        base.aria = '你和' + D.ch.name + '，' + lead + ' ' + n + ' 天' + (s.edit ? '，點一下編輯' : '，打開聊天');
       } else { base.href = 'Create.html'; base.aria = '還沒有角色，點一下建立' + (s.edit ? '，點一下編輯' : ''); }
     }
     else if (x.k === 'aff') {
@@ -1992,7 +2001,7 @@ class Component extends DCLogic {
     const s = this.state, w = s.wall, pre = this.wallPresets().find((x) => x.id === w.id), base = pre || this.WPS[0], img = !pre;
     return {
       base: img ? '#05070F' : base.bg, img: img ? w.bg : 'none', imgOp: img ? 1 : 0, blur: w.blur || 0, dim: ((w.dim || 0) / 100).toFixed(2), orbOp: img ? (w.orb ? 0.8 : 0) : (w.orb ? 1 : 0),
-      o1: (pre || this.WPS[0]).o1, o2: (pre || this.WPS[0]).o2, o3: (pre || this.WPS[0]).o3, starOp: w.light ? 0 : img ? 0.5 : 1, cls: 'hroot' + (w.light && (w.dim || 0) < 25 ? ' lt' : '') + (pre && pre.tex ? ' ' + pre.tex : '') + (pre && (pre.id === 'mist' || pre.id === 'wp0') ? ' wdef' : '')
+      o1: (pre || this.WPS[0]).o1, o2: (pre || this.WPS[0]).o2, o3: (pre || this.WPS[0]).o3, starOp: w.light ? 0 : img ? 0.5 : 1, cls: 'hroot' + (w.light && (w.dim || 0) < 25 ? ' lt' : '') + (pre && pre.tex ? ' ' + pre.tex : '') + (pre && (pre.id === 'mist' || pre.id === 'wp0') ? ' wdef' : '') + (img ? ' wimg' : '') + (s.edit ? ' hwed' : '')
     };
   }
   wpLibCats() { const s = this.state, cat = s.wplCat || 'all'; return s.wpOn ? [['all', '全部']].concat(this.WPLCAT).map((c) => ({ n: c[1], on: String(cat === c[0]), go: () => this.setState({ wplCat: c[0] }) })) : []; }

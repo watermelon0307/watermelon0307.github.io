@@ -329,7 +329,7 @@
         var line = sig ? sig.slice(0, 40) : bt2 ? '你們是「' + bt2 + '」' : '從 ' + sd.getFullYear() + ' 年 ' + (sd.getMonth() + 1) + ' 月 ' + sd.getDate() + ' 日開始。';
         inst.wosDuo = {
           me: { name: String(u.nickname || u.name || '你').slice(0, 10), pic: pic(u.avatar) },
-          ch: { name: String(ch.name || 'TA').slice(0, 10), pic: pic(ch.avatar), since: since },
+          ch: { id: ch.id, name: String(ch.name || 'TA').slice(0, 10), pic: pic(ch.avatar), since: since },
           line: line
         };
         // 「好感度等級」小組件：同一位角色（要有一對一的聊天，點了才打得開「心情與好感」）＋這台裝置記下的好感度
@@ -346,10 +346,19 @@
       try { rec = JSON.parse(localStorage.getItem('warmth.aff.' + affCh.id) || 'null'); } catch (e) { rec = null; }
       inst.wosAff = Object.assign({}, affCh, { p: rec && isFinite(rec.p) ? Math.max(0, Math.round(rec.p)) : 0, has: !!(rec && isFinite(rec.p)) });
     }
-    refresh();
+    // 「在一起的第一天」（os/together.js）：主卡上點日期就打開選日期的面板；選好或清除後主卡馬上換天數
+    inst.openTogether = function (id, name) {
+      loadScript('together.js').then(function () {
+        if (window.WarmthTogether) window.WarmthTogether.open({ id: id, name: name, done: function () { W.refresh(); } });
+      });
+    };
+    loadScript('together.js').then(function () { refresh(); });
     W.on(function (ev) { if (ev && ev.type === 'refresh') refresh(); });
-    // 聊天頁在別的畫面加了好感：同一個網域的 localStorage 會通知這一頁
-    window.addEventListener('storage', function (e) { if (affCh && e.key === 'warmth.aff.' + affCh.id) { setAff(); W.refresh(); } });
+    // 聊天頁在別的畫面改了好感、在一起的日期：同一個網域的 localStorage 會通知這一頁
+    window.addEventListener('storage', function (e) {
+      if (affCh && e.key === 'warmth.aff.' + affCh.id) { setAff(); W.refresh(); }
+      else if (e.key && e.key.indexOf('warmth.together.') === 0) W.refresh();
+    });
   });
 
   // ============================================================
@@ -1261,9 +1270,9 @@
         var f = "'WarmthSans', -apple-system, 'PingFang TC', 'Noto Sans TC', sans-serif";
         var lt = typeof inst.wallLight === 'function' ? inst.wallLight() : false, k = (+st.op || 100) / 100;
         return { dark: !lt, box: '--wr: ' + Math.min(+st.r || 24, 24) + 'px; --wi: var(--hw-ink); --ws: var(--hw-sub); --wa: var(--hw-acc); --wl: var(--hw-line); --wf: ' + f + '; --wts: none' +
-          '; background: rgba(var(--hw-rgb), ' + (0.74 * k).toFixed(3) + ')' +
+          '; background: rgba(var(--hw-rgb), calc(var(--hw-ga, .74) * ' + k.toFixed(3) + '))' +
           '; box-shadow: var(--hw-edge), var(--hw-shadow)' +
-          '; backdrop-filter: none; -webkit-backdrop-filter: none; outline: none; outline-offset: -7px' };  // 小組件會重複、跟著翻頁：不做背景模糊（iPhone 滑動會卡）
+          '; backdrop-filter: var(--hw-blur, none); -webkit-backdrop-filter: var(--hw-blur, none); outline: none; outline-offset: -7px' };  // 平常不做背景模糊（小組件會跟著翻頁，iPhone 滑動會卡）；只有桌布是照片時 os/skin/Home.css 的 .wimg 開透光玻璃（--hw-ga／--hw-blur），編輯、簡化特效時關掉
       };
     }
     window.addEventListener('storage', function (e) { if (e.key === 'warmth.intro.settings' || e.key === 'warmth.dream.ui' || e.key === 'warmth.ui.tone') { if (W.refresh) W.refresh(); } });
@@ -1958,6 +1967,15 @@
     // 心情與好感面板的稱呼：女生「她」、男生「他」、沒填「TA」；親情線的角色把「好感度」叫「親近度」（Main.dc.html 的 himOf／affWordOf）
     inst.himOf = function (k) { var ch = charOf[k]; if (!ch) return ''; var g = String(ch.data && ch.data.gender || ''); return /女/.test(g) ? '她' : /男/.test(g) ? '他' : 'TA'; };
     inst.affWordOf = function (k) { var ch = charOf[k]; return ch && ch.data && ch.data.familyLock ? '親近度' : ''; };
+    // 「心情與好感」裡「我們」那一列：在一起的第一天（os/together.js，使用者自己選的日期，存在 warmth.together.<角色 id>；主畫面「你和 TA」讀同一筆）
+    loadScript('together.js').then(function () {
+      var T = window.WarmthTogether;
+      if (!T) return;
+      inst.togetherOf = function (k) { var ch = charOf[k]; if (!ch || !ch.id) return null; var v = T.get(ch.id); return { text: v ? T.text(v) : '', days: v ? T.daysFrom(v) : 0 }; };
+      inst.openTogether = function (k) { var ch = charOf[k]; if (ch && ch.id) T.open({ id: ch.id, name: ch.name, done: function () { W.refresh(); } }); };
+      W.refresh();
+    });
+    window.addEventListener('storage', function (e) { if (e.key && e.key.indexOf('warmth.together.') === 0) W.refresh(); });
     // 「認識了幾天」：設計稿給每位角色的假天數（31 天、「那天也在下雨」）換成真的——從加入那天算起
     function realDays(v) {
       var who = inst.state.who, ch = charOf[who], t0 = ch && Number(ch.createdAt);
