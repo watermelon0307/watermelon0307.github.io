@@ -1038,6 +1038,7 @@ html.wk-lite .rsig-run{animation:none}
           </button>
           <div style="display: grid; grid-template-rows: {{g.rows}}; transition: grid-template-rows .4s cubic-bezier(.2,.9,.2,1)"><div style="overflow: hidden; min-height: 0"><div style="display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 14px 66px"><sc-for list="{{g.tracks}}" as="t" hint-placeholder-count="3"><span style="height: 26px; padding: 0 10px; border-radius: 13px; background: var(--rq); font-size: 12px; line-height: 26px">{{t.n}}</span></sc-for></div></div></div>
         </div></sc-for>
+        <sc-if value="{{rm.logNone}}" hint-placeholder-val="{{false}}"><div class="gc" style="border-radius: 20px; padding: 22px 16px; text-align: center; font-size: 13.5px; line-height: 21px; opacity: .78">還沒有一起聽的紀錄。<br>邀 TA 一起聽一首，聽完就會記在這裡。</div></sc-if>
       </div></sc-if>
     </div>
 
@@ -1701,7 +1702,9 @@ class Component extends DCLogic {
     if (fxs && typeof fxs === 'object') { if (fxs.fx) patch.fx = Object.assign({}, this.state.fx, fxs.fx); if (fxs.eq && Array.isArray(fxs.eq.b) && fxs.eq.b.length === 5) patch.eq = Object.assign({}, this.state.eq, fxs.eq); }
     const DAY = 86400000, now = Date.now();
     const log = this.lsJson('warmth.listenlog', null);
-    patch.log = Array.isArray(log) ? log.slice(0, 20) : [{ at: now - 3 * DAY - 5 * 3600000, who: 'yan', tracks: [1, 7, 2, 11], dur: 18 * 60 }, { at: now - 6 * DAY - 2 * 3600000, who: 'bai', tracks: [5, 3, 8], dur: 11 * 60 }];
+    // 只放真的一起聽過的紀錄。以前第一次打開會塞兩筆示意紀錄（沈硯 18 分、江逾白 11 分），之後存檔時會跟著存進去：這裡把那兩筆濾掉。
+    const demo = (g) => g && ((g.who === 'yan' && g.dur === 18 * 60 && String(g.tracks) === '1,7,2,11') || (g.who === 'bai' && g.dur === 11 * 60 && String(g.tracks) === '5,3,8'));
+    patch.log = Array.isArray(log) ? log.filter((g) => g && !demo(g)).slice(0, 20) : [];
     const pls = this.lsJson('warmth.playlists', []);
     patch.playlists = Array.isArray(pls) ? pls.filter((p) => p && Array.isArray(p.ids)).slice(0, 12) : [];
     const sr = this.lsJson('warmth.msearch', []);
@@ -1880,6 +1883,7 @@ class Component extends DCLogic {
       pend = true;
       ramp(0, 160, () => { if (pend) { pend = false; rawPause(); } });
     };
+    window.addEventListener('pagehide', () => { pend = false; stop(); try { rawPause(); } catch (e) { /* 略過 */ } });   // 離開頁面：不等淡出，直接停
     au.addEventListener('loadstart', () => { pend = false; stop(); vol(0); });   // 新的一首：從無聲開始，真的出聲時再淡入
     au.addEventListener('play', () => { pend = false; });
     au.addEventListener('playing', () => { pend = false; ramp(1, 260); });
@@ -2500,7 +2504,7 @@ class Component extends DCLogic {
       hid: String(!R.open), t: R.open ? 'none' : 'translateY(102%)', vis: R.open ? 'visible' : 'hidden', members: tw ? 2 : 1, dur,
       cover: this.cover(so), tt: so ? so.t : '還沒播放', by: so ? reqBy(so.id)[0] : '點一首開始',
       tx: ti * 100, tabs: TABS.map((t) => ({ go: () => this.setRoom({ tab: t[0], unread: t[0] === 'chat' ? false : this.state.room.unread }), on: String(R.tab === t[0]), n: t[1], c: R.tab === t[0] ? 'var(--rk)' : 'var(--rs)', dot: t[0] === 'chat' && R.unread && R.tab !== 'chat' })),
-      cb: R.tab === 'chat' ? 192 : 92, tq: R.tab === 'queue', tv: R.tab === 'vote', tc: R.tab === 'chat', ta: R.tab === 'assist', tr: R.tab === 'log',
+      cb: R.tab === 'chat' ? 192 : 92, tq: R.tab === 'queue', tv: R.tab === 'vote', tc: R.tab === 'chat', ta: R.tab === 'assist', tr: R.tab === 'log', logNone: !logs.length,
       perms: [['skip', '允許 ' + (tw ? tw.name : 'TA') + ' 切歌', '可以跳到下一首'], ['pause', '允許 ' + (tw ? tw.name : 'TA') + ' 暫停', '可以暫停和繼續播放']].map((p) => Object.assign({ n: p[1], d: p[2] }, this.sw(R.perm[p[0]], () => { const on = !this.state.room.perm[p[0]]; this.setRoom({ perm: Object.assign({}, this.state.room.perm, { [p[0]]: on }) }); this.addMsg({ k: 'sys', t: (on ? '你開放了' : '你收回了') + (p[0] === 'skip' ? '切歌' : '暫停') + '權限' }); }))),
       qn: s.queue.length,
       queue: s.queue.map((id, i) => { const x = this.song(id); if (!x) return null; const cur = id === s.cur, by = reqBy(id); return { i: cur ? '▶' : String(i + 1), nc: cur ? 'var(--ra)' : 'var(--rm)', play: () => this.play(id), cover: this.cover(x), tc: cur ? 'var(--ra)' : 'var(--rk)', t: x.t, a: x.a.join(' / '), by: by[0], byBg: RSV.dark ? by[1] : 'var(--rq)', byC: RSV.dark ? by[2] : 'var(--rk)', can: s.req[id] === 'me' && !cur, op: x.nc ? 0.5 : 1, del: () => { const req = Object.assign({}, this.state.req); delete req[id]; this.setState({ queue: this.state.queue.filter((y) => y !== id), req }); } }; }).filter(Boolean),
