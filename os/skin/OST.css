@@ -82,3 +82,46 @@ html.wk #ostroot .vol input::-moz-range-thumb { background: var(--wk-cap); box-s
 html.wk #ostroot .pp { box-shadow: var(--wk-btn-shadow); }
 html.wk #ostroot .btn { border-radius: var(--wk-btn-r); }
 html.wk #ostroot .btn.p { box-shadow: var(--wk-btn-shadow); }
+
+/* v2.2 逐頁細修（規格見 DESIGN.md「v2.2 細修」）
+   ── 選歌抽屜：原本用半透明的 --wk-surface 而且沒有模糊，後面的清單整片透上來，字疊在字上；改成實色＋抽屜的圓角與曲線 ── */
+html.wk #ostroot .sheet { transition: opacity var(--wk-t-base) var(--wk-ease); }
+html.wk #ostroot .sheet .card { background: var(--wk-surface-solid); box-shadow: var(--wk-edge), var(--wk-float-shadow); border-radius: var(--wk-r) var(--wk-r) 0 0; padding: 20px 16px calc(env(safe-area-inset-bottom, 0px) + 16px); transition: transform var(--wk-t-sheet) var(--wk-ease-sheet); }
+html.wk #ostroot .sheet .hd { margin: 0 4px 12px; }
+html.wk #ostroot .sheet h3 { font-family: var(--wk-serif); letter-spacing: .02em; line-height: 1.3; }
+html.wk #ostroot .sheet h3 small { margin-top: 2px; font-family: var(--wk-sans); font-size: 13px; font-weight: 400; letter-spacing: 0; color: var(--wk-ink-2); }
+html.wk #ostroot .sheet .opts { -webkit-overflow-scrolling: touch; }
+html.wk #ostroot .opt { border-radius: var(--wk-r-sm); }
+html.wk #ostroot .opt[aria-checked="true"] { background: var(--wk-acc-soft); }
+html.wk #ostroot .radio { box-shadow: inset 0 0 0 1.5px var(--wk-line-2); }
+html.wk #ostroot .opt[aria-checked="true"] .radio { box-shadow: inset 0 0 0 2px var(--wk-acc-fill); }
+html.wk #ostroot .opt[aria-checked="true"] .radio::after { background: var(--wk-acc-fill); }
+html.wk #ostroot .toast { border-radius: var(--wk-r-sm); background: var(--wk-surface-solid); -webkit-backdrop-filter: none; backdrop-filter: none; font-weight: 500; }
+/* ── 封面是內容，顏色留著；它們的彩色光暈拿掉（唱片、封面方塊、App 列右邊的小色點），換成一層中性的落影或不要 ── */
+html.wk #ostroot .disc { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22), inset 0 2px 0 rgba(255, 255, 255, .35), var(--wk-shadow); }
+html.wk #ostroot .art { border-radius: calc(var(--wk-r-sm) - 4px); box-shadow: inset 0 0 0 1px var(--wk-line); }
+html.wk #ostroot .arow .dot { box-shadow: none; }
+html.wk #ostroot .arow .dot.none { background: var(--wk-line-2); }
+/* ── 字：要讀了才能操作的說明用次要字色（≥ 4.5 : 1），最淡的只留給時間與中文別名；標籤 11px ── */
+html.wk #ostroot .rowc .t b, html.wk #ostroot .trow .t b, html.wk #ostroot .arow .t b, html.wk #ostroot .opt .t b { font-weight: 600; }
+html.wk #ostroot .rowc .t span { margin-top: 2px; font-size: 13px; color: var(--wk-ink-2); }
+html.wk #ostroot .trow .t > span, html.wk #ostroot .arow .t > span, html.wk #ostroot .opt .t > span { margin-top: 2px; font-size: 13px; color: var(--wk-ink-2); }
+html.wk #ostroot .arow .t > span i { color: var(--wk-ink-3); }
+html.wk #ostroot .du { font-size: 13px; color: var(--wk-ink-3); }
+html.wk #ostroot .note { line-height: 1.6; color: var(--wk-ink-2); }
+html.wk #ostroot .note b { color: var(--wk-ink); }
+html.wk #ostroot .grp { color: var(--wk-ink-2); }
+html.wk #ostroot .loading, html.wk #ostroot .empty { font-size: 14px; color: var(--wk-ink-2); }
+html.wk #ostroot .prog .tm, html.wk #ostroot .vol output { font-weight: 500; color: var(--wk-ink-2); }
+html.wk #ostroot .hero small, html.wk #ostroot .hero .sb, html.wk #ostroot .hero .st { font-size: 13px; }
+html.wk #ostroot .hero .for { margin-top: 12px; padding: 4px 12px 4px 4px; font-weight: 500; }
+html.wk #ostroot .seg button, html.wk #ostroot .btn { font-weight: 600; }
+/* ── 觸控：返回鈕看起來 36、摸得到 44；音量滑桿整條 44 高（外距收回去，版面不變）；清單的試聽鈕 44 ── */
+html.wk #ostroot .pill.back { position: relative; }
+html.wk #ostroot .pill.back::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; }
+html.wk #ostroot .vol input { height: 44px; margin: -7px 0; }
+html.wk #ostroot .pv { width: 44px; height: 44px; }
+html.wk #ostroot .seg button { min-height: 40px; }
+/* 按下的回饋由 bridge.js 做；這兩個原本的 transform 轉場會和它疊在一起，拿掉 */
+html.wk #ostroot .pp, html.wk #ostroot .btn { transition: none; }
+html.wk #ostroot .pp[disabled] { opacity: .5; box-shadow: none; }

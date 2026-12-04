@@ -60,7 +60,7 @@
       '<div class="gc lib" id="lib">' + O.tracks.map(function (t) {
         var n = usedBy(t.id).length, on = st.id === t.id && st.playing, pv = st.preview === t.id;
         return '<div class="trow" data-act="pv" data-id="' + t.id + '">' + art(t, on) +
-          '<span class="t"><b>' + (on ? EQ : '') + esc(t.name) + '</b><span>' + esc(t.sub) + ' · ' + mmss(t.dur) + (n ? ' · 用在 ' + n + ' 個 App' : ' · 還沒用到') + '</span></span>' +
+          '<span class="t"><b>' + (on ? EQ : '') + esc(t.name) + '</b><span>' + esc(t.sub) + (n ? '，用在 ' + n + ' 個 App' : '，還沒用到') + '</span></span><span class="du">' + mmss(t.dur) + '</span>' +
           '<button type="button" class="pv' + (pv ? ' on' : '') + '" data-act="pv" data-id="' + t.id + '" aria-label="' + (pv ? '停止試聽 ' : '試聽 ') + esc(t.name) + '">' + (pv ? SVG.pause : SVG.play) + '</button></div>';
       }).join('') + '</div>';
   }
@@ -72,7 +72,7 @@
       h += '<div class="grp">' + esc(g[1]) + '</div><div class="gc list">' + list.map(function (a) {
         var id = O.trackFor(a.page), t = O.track(id), def = O.isDefault(a.page);
         return '<button type="button" class="arow" data-act="pick" data-page="' + a.page + '">' + tile(a) +
-          '<span class="t"><b>' + esc(a.name) + (def ? '' : '<span class="tag">自訂</span>') + '</b><span>' + esc(t ? t.name + ' · ' + t.sub : '無音樂') + '</span></span>' +
+          '<span class="t"><b>' + esc(a.name) + (def ? '' : '<span class="tag">自訂</span>') + '</b><span>' + (t ? esc(t.name) + '<i>' + esc(t.sub) + '</i>' : '無音樂') + '</span></span>' +
           '<span class="dot' + (t ? '' : ' none') + '" style="' + (t ? '--a:' + t.a + ';--b:' + t.b : '') + '" aria-hidden="true"></span>' + SVG.chev + '</button>';
       }).join('') + '</div>';
     });
@@ -110,7 +110,7 @@
     var label = st.preview ? '試聽中' : st.playing ? '正在播放' : '配樂';
     $('#hLabel').innerHTML = esc(label) + (st.playing ? EQ : '');
     $('#hName').textContent = st.track ? st.track.name : st.on ? (st.finished ? O.track(st.finished).name : '這裡沒有配樂') : '配樂已關閉';
-    $('#hSub').textContent = st.track ? st.track.sub + ' · ' + mmss(st.track.dur) : st.on ? '' : '打開下面的「App 配樂」就會播';
+    $('#hSub').textContent = st.track ? st.track.sub : st.on ? '' : '打開下面的「App 配樂」就會播';   // 曲長在進度條右邊已經有了
     var fr = $('#hFor');
     if (st.track && !st.preview) {
       var who = st.page === 'OST' ? null : app;
@@ -125,7 +125,7 @@
     if (!st.on && !st.preview) msg = 'App 配樂已關閉';
     else if (st.block && STATUS[st.block]) msg = STATUS[st.block];
     else if (st.waiting) msg = '碰一下畫面就會開始播（瀏覽器規定）';
-    else if (st.preview) msg = '試聽「' + (O.track(st.preview) || {}).name + '」· 離開這頁就停';
+    else if (st.preview) msg = '試聽「' + (O.track(st.preview) || {}).name + '」，離開這頁就停';
     else if (st.finished && !st.track) msg = '播完一次了，換個 App 再回來會重播';
     else if (st.soft) msg = '有語音在播，配樂先壓低';
     else if (st.track) msg = '設定好的歌會在打開那個 App 時換上';
@@ -172,7 +172,7 @@
     box.innerHTML = O.tracks.map(function (t) {
       var on = st.id === t.id && st.playing;
       return '<button type="button" class="opt" role="radio" aria-checked="' + (cur === t.id) + '" data-act="choose" data-id="' + t.id + '">' + art(t, on) +
-        '<span class="t"><b>' + (on ? EQ : '') + esc(t.name) + (a.def === t.id ? '<span class="tag def">預設</span>' : '') + '</b><span>' + esc(t.sub) + ' · ' + mmss(t.dur) + '</span></span><span class="radio" aria-hidden="true"></span></button>';
+        '<span class="t"><b>' + (on ? EQ : '') + esc(t.name) + (a.def === t.id ? '<span class="tag def">預設</span>' : '') + '</b><span>' + esc(t.sub) + '</span></span><span class="du">' + mmss(t.dur) + '</span><span class="radio" aria-hidden="true"></span></button>';
     }).join('') +
       '<button type="button" class="opt" role="radio" aria-checked="' + (cur === 'none') + '" data-act="choose" data-id="none"><span class="mute" aria-hidden="true">' + SVG.mute + '</span>' +
       '<span class="t"><b>無音樂' + (a.def === 'none' ? '<span class="tag def">預設</span>' : '') + '</b><span>打開這個 App 時安靜</span></span><span class="radio" aria-hidden="true"></span></button>';
