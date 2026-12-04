@@ -1,0 +1,34 @@
+/* 設定（Settings）的統一介面：深夜藍玻璃（os/skin/kit.css）
+   第一頁的分類首頁（settings-hub.js 的 .sh-*：介面工作室、搜尋、七個分類、系統配色卡）是已完成的新設計，這裡不碰。
+   這裡只把其他頁對齊：底色、頂部返回鈕、卡片、主要按鈕、輸入、底部面板。各列前面的彩色圖示磚（.tile）是內容，不改。
+   DC 模板的版面寫在 inline style 上，所以尺寸要用 !important 才蓋得過。 */
+html.wk #stroot { background: var(--wk-bg) !important; color: var(--wk-ink) !important; font-family: var(--wk-sans) !important; }
+/* 子頁（從右邊推進來的那一層）：同一個夜藍底 */
+html.wk #stroot > div:has(> #stpage) { background: var(--wk-bg) !important; }
+html.wk #stroot > div:has(> #stpage) > div:first-child { background: linear-gradient(180deg, rgba(11, 17, 49, .96) 62%, rgba(11, 17, 49, 0)) !important; }
+/* 頂部返回鈕：36px 玻璃圓鈕（子頁的「‹ 設定」膠囊也收成圓鈕，文字留給讀屏的 aria-label） */
+html.wk #stroot :is(a, button).gls[style*="height: 42px"] {
+  width: 36px !important; height: 36px !important; padding: 0 !important; gap: 0 !important; justify-content: center !important; border-radius: 18px !important; font-size: 0 !important;
+  color: var(--wk-ink); background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04)); box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 8px 18px -10px rgba(0, 0, 0, .6);
+}
+html.wk #stroot > div:has(> #stpage) > div:first-child > span { margin-right: 36px !important; font-size: 17px !important; font-weight: 800 !important; }
+html.wk #stroot .kick { font-size: 10.5px !important; font-weight: 600; letter-spacing: .3em; color: var(--wk-ink-3); }
+/* 卡片（系統配色卡屬於分類首頁，不動） */
+html.wk #stroot .gc:not(.sh-tonecard) { background: var(--wk-card); box-shadow: var(--wk-edge), var(--wk-shadow); }
+html.wk #stroot .rs { color: var(--wk-ink-2); }
+html.wk #stroot .dv { background: var(--wk-line); }
+html.wk #stroot .sec { color: var(--wk-ink-2); }
+html.wk #stroot .sec em { color: var(--wk-ink-3); }
+html.wk #stroot .sec i { background: var(--wk-acc); box-shadow: 0 0 10px rgba(169, 196, 255, .8); }
+/* 按鈕：主要＝冰藍→薰紫；次要＝淡玻璃 */
+html.wk #stroot .pbtn { color: var(--wk-acc-ink); background: var(--wk-acc-grad); box-shadow: 0 10px 24px -12px rgba(150, 170, 255, .8); }
+html.wk #stroot .gbtn { color: var(--wk-ink); background: rgba(255, 255, 255, .08); box-shadow: var(--wk-edge); }
+/* 輸入、滑桿（驗證時的紅／綠框是 inline 的 box-shadow，保留） */
+html.wk #stroot .fld { color: var(--wk-ink); background: rgba(255, 255, 255, .07); }
+html.wk #stroot .fld:not([style*="box-shadow: rgba"]):not([style*="box-shadow: inset"]) { box-shadow: inset 0 0 0 1px var(--wk-line); }
+html.wk #stroot .fld:focus { box-shadow: inset 0 0 0 1.5px rgba(169, 196, 255, .6), 0 0 0 4px rgba(169, 196, 255, .12); }
+html.wk #stroot .flab { color: var(--wk-ink-2); }
+html.wk #stroot .rng::-webkit-slider-runnable-track { background: var(--wk-acc-grad); }
+html.wk #stroot .rng::-moz-range-track { background: var(--wk-acc-grad); }
+/* 底部面板與遮罩 */
+html.wk #stroot [role="dialog"].gls { background: #0E1434; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 0 1px var(--wk-line), 0 -20px 50px -20px rgba(0, 0, 0, .8); }

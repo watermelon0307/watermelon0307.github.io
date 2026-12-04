@@ -1,0 +1,54 @@
+/* 一起看（Watch）的統一介面：深夜藍玻璃（os/skin/kit.css）
+   原本是「炭黑底、琥珀色的燈」的放映廳；外框（底色、頂部、輸入、按鈕、選項、聊天輸入列、抽屜）換成夜藍玻璃，
+   琥珀重點色換成冰藍→薰紫。影片畫面、彈幕、角色頭像是內容，不改。 */
+html.wk #wtroot {
+  --ink: #EAF1FF; --sub: #AFC0E8; --dim: #7F8FB8; --amb: #A9C4FF; --amb2: #C9B2FF;
+  --line: rgba(200, 215, 255, .13); --card: rgba(30, 42, 86, .42);
+  color: var(--ink); background: var(--wk-bg);
+}
+html.wk #wtroot .wt-glow { background: radial-gradient(50% 50% at 50% 50%, rgba(120, 150, 255, .16), transparent 70%); }
+/* 頂部：36px 玻璃圓鈕；英文小字 */
+html.wk #wtroot .wt-top { grid-template-columns: 36px 1fr 36px; }
+html.wk #wtroot .wt-ic {
+  width: 36px; height: 36px; border-radius: 18px; color: var(--wk-ink);
+  background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04));
+  box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 8px 18px -10px rgba(0, 0, 0, .6);
+  -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur);
+}
+html.wk #wtroot .wt-ic svg { width: 18px; height: 18px; }
+html.wk #wtroot .wt-av img { width: 32px; height: 32px; border-radius: 16px; }
+html.wk #wtroot:not(.room) .wt-tt small { font: 600 10.5px/1.2 var(--wk-sans); letter-spacing: .3em; color: var(--wk-ink-3); }
+html.wk #wtroot .wt-tt b { font-family: var(--wk-sans); font-weight: 800; font-size: 17px; letter-spacing: .04em; }
+html.wk #wtroot .wt-field > label { font-family: var(--wk-sans); font-size: 10.5px; font-weight: 600; letter-spacing: .3em; color: var(--wk-ink-3); }
+/* 卡片、輸入 */
+html.wk #wtroot :is(.wt-hi, .wt-seg, .wt-mode) { background: var(--wk-card); box-shadow: var(--wk-edge), var(--wk-shadow); }
+html.wk #wtroot .wt-field :is(input, textarea), html.wk #wtroot .wt-input input { background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); }
+html.wk #wtroot .wt-field :is(input, textarea):focus { box-shadow: inset 0 0 0 1.5px rgba(169, 196, 255, .6); }
+html.wk #wtroot .wt-file { border-color: var(--wk-line-2); }
+html.wk #wtroot .wt-file.on { border-color: rgba(169, 196, 255, .5); background: rgba(169, 196, 255, .08); }
+html.wk #wtroot .wt-hi .th { background-color: #141B3E; }
+/* 主要按鈕：冰藍→薰紫；次要按鈕：淡玻璃 */
+html.wk #wtroot :is(.wt-go, .wt-open) { color: var(--wk-acc-ink); background: var(--wk-acc-grad); box-shadow: 0 10px 24px -12px rgba(150, 170, 255, .8); }
+html.wk #wtroot :is(.wt-send, .wt-new, .wt-btn.p) { color: var(--wk-acc-ink); background: var(--wk-acc-grad); }
+html.wk #wtroot .wt-btn:not(.p) { background: rgba(255, 255, 255, .08); box-shadow: var(--wk-edge); }
+html.wk #wtroot .wt-man { box-shadow: inset 0 0 0 1.2px rgba(169, 196, 255, .55); }
+/* 選項：分段、開關、選取 */
+html.wk #wtroot .wt-seg .th, html.wk #wtroot .wt-mode .th { background: var(--wk-acc-grad); box-shadow: none; }
+html.wk #wtroot :is(.wt-seg, .wt-mode) button[aria-checked="true"] { color: var(--wk-acc-ink); }
+html.wk #wtroot .wt-sw[aria-checked="true"], html.wk #wtroot [aria-checked="true"] > .wt-sw { background: var(--wk-acc-grad); }
+html.wk #wtroot .wt-pick.on { background: rgba(169, 196, 255, .12); }
+/* 聊天：我說的話＝冰藍→薰紫；TA 正在唸＝淡藍光圈 */
+html.wk #wtroot .wt-m .b { background: rgba(255, 255, 255, .08); }
+html.wk #wtroot .wt-m.me .b { background: var(--wk-acc-grad); color: var(--wk-acc-ink); }
+html.wk #wtroot .wt-m.say .b { background: rgba(169, 196, 255, .12); box-shadow: inset 0 0 0 1px rgba(169, 196, 255, .34); }
+html.wk #wtroot .wt-input { background: rgba(10, 15, 40, .9); }
+/* 放映廳：螢幕下方的光、陪看卡片、退路列 */
+html.wk #wtroot .wt-screen { box-shadow: 0 20px 50px -20px rgba(120, 150, 255, .35); }
+html.wk #wtroot :is(.wt-ph, .wt-comp) { background: radial-gradient(120% 160% at 0% 0%, rgba(169, 196, 255, .1), transparent 62%); }
+html.wk #wtroot .wt-fail > div { background: rgba(169, 196, 255, .06); }
+html.wk #wtroot .wt-sys button { text-decoration-color: rgba(169, 196, 255, .4); }
+/* 抽屜、提示 */
+html.wk #wtroot .wt-sheet { background: linear-gradient(rgba(255, 255, 255, .06), rgba(255, 255, 255, 0) 90px), #0E1434; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 0 1px var(--wk-line); }
+html.wk #wtroot .wt-sheet h3 { font-family: var(--wk-sans); font-weight: 800; letter-spacing: .04em; }
+html.wk #wtroot .wt-dim { background: rgba(3, 5, 16, .55); }
+html.wk #wtroot .wt-toast { background: rgba(20, 28, 66, .94); box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 12px 26px -14px rgba(0, 0, 0, .7); }

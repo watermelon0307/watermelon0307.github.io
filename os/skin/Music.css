@@ -1,0 +1,40 @@
+/* 音樂（Music）的統一介面：深夜藍玻璃（os/skin/kit.css）
+   只對齊「音樂首頁」（#mmain：頂部、搜尋、卡片、標題列、熱門搜尋籤）、迷你播放列、下方面板的外框。
+   不碰：全螢幕播放器（唱片、封面、播放樣式 os/music-styles.js、背景桌布、播放器面板配色）、
+   一起聽房間（.rmx：使用者選的房間樣式，星夜玻璃／薄荷霧／午夜唱盤／玫瑰心跳／票根手帳／方格便條／灰調耳機…都保留）、
+   專輯封面、Music Deck 立體 CD。頁面是 React 的 inline style，要蓋 inline 的地方才用 !important。 */
+html.wk #mroot { background: var(--wk-bg) !important; font-family: var(--wk-sans) !important; }
+/* 首頁左上那顆玫瑰色光暈：換成淡淡的冰藍 */
+html.wk #mroot > div[aria-hidden="true"][style*="196, 92, 128"] { background: radial-gradient(closest-side, rgba(110, 140, 255, .28), rgba(110, 140, 255, 0)) !important; }
+
+/* 頂部：36px 玻璃圓鈕、英文小字 */
+html.wk #mroot #mmain a.gls.tap[href^="Home"] {
+  width: 36px !important; height: 36px !important; border-radius: 18px !important;
+  background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04));
+  box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 8px 18px -10px rgba(0, 0, 0, .6);
+}
+html.wk #mroot #mmain .kick:not([style*="color"]) { font-weight: 600; color: var(--wk-ink-3); }
+/* 卡片、按鈕 */
+html.wk #mroot #mmain .gc { background: var(--wk-card); box-shadow: var(--wk-edge), var(--wk-shadow); }
+html.wk #mroot #mmain .gbtn { background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); color: var(--wk-ink); }
+html.wk #mroot #mmain .gls:not(.tap) { background: linear-gradient(rgba(255, 255, 255, .09), rgba(255, 255, 255, .02) 60px), var(--wk-surface); }
+/* 首頁、迷你播放列、下方面板的珍珠鈕：粉色珍珠換成冰藍珍珠（全螢幕播放器裡的不動） */
+html.wk #mroot #mmain .pearl, html.wk #mroot > div > .gls[style*="height: 64px"] .pearl, html.wk #mroot > div[role="dialog"] .pearl { background: radial-gradient(120% 120% at 30% 18%, #FFFFFF 0%, #D6E6FF 46%, #B9AEF5 100%); color: #0B1430; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .85), inset 0 -3px 7px rgba(80, 90, 170, .3), 0 10px 24px rgba(0, 0, 0, .45); }
+/* 網易雲卡片（adapters.js 插進來的）：按鈕對齊共用的主要／次要按鈕 */
+html.wk #mroot #mmain .wos-ncm { border-radius: 20px; }
+html.wk #mroot #mmain .wos-ncm button.p, html.wk #mroot #mmain .wos-ncm .ntab button.on { background: var(--wk-acc-grad); color: var(--wk-acc-ink); }
+html.wk #mroot #mmain .wos-ncm .ns2 input { background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); }
+/* 區塊標題：小圓點用冰藍 */
+html.wk #mroot #mmain .sec { font-size: 16px; }
+html.wk #mroot #mmain .sec i { background: var(--wk-acc); box-shadow: 0 0 8px rgba(169, 196, 255, .8); }
+html.wk #mroot #mmain .sec em { font-weight: 600; letter-spacing: .3em; color: var(--wk-ink-3); }
+
+/* 迷你播放列：浮起的玻璃膠囊 */
+html.wk #mroot > div > .gls[style*="height: 64px"] {
+  background: linear-gradient(rgba(255, 255, 255, .1), rgba(255, 255, 255, .03)), rgba(16, 22, 54, .82);
+  box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 14px 30px -14px rgba(0, 0, 0, .8);
+}
+
+/* 下方面板、遮罩、提示 */
+html.wk #mroot > div[role="dialog"].gls { background: #0E1434 !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 0 1px var(--wk-line), 0 -18px 40px rgba(0, 0, 0, .5); }
+html.wk #mroot > button[aria-label="關閉面板"] { background: rgba(3, 5, 16, .55) !important; }

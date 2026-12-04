@@ -225,9 +225,12 @@
     var a = AL.active(S.look);
     curTheme = a.t; curId = a.id;
     AL.apply(R, a.t, S.look);
+    // 沒有自己挑過主題（還是預設的薄荷花園）→ 標記起來，讓統一介面（skin/Anima.css）換成餘溫夜藍
+    var wkdef = a.id === 'forest-02' && S.look.recent.indexOf('forest-02') < 0 ? '1' : '0';
+    R.setAttribute('data-wkdef', wkdef);
     if (window.AnimaStudio && AnimaStudio.isOpen()) AL.pauseApp(true);
     try {
-      localStorage.setItem('anima.lookc', JSON.stringify({ id: a.id, p: a.t.paper, v: AT.vars(a.t), a: { mat: a.t.mat, nav: a.t.nav, btn: a.t.btn, frame: a.t.frame, music: a.t.music, deco: a.t.motifs.length ? 'on' : 'none', dark: a.t.dark ? '1' : '0' } }));
+      localStorage.setItem('anima.lookc', JSON.stringify({ id: a.id, p: a.t.paper, v: AT.vars(a.t), a: { mat: a.t.mat, nav: a.t.nav, btn: a.t.btn, frame: a.t.frame, music: a.t.music, deco: a.t.motifs.length ? 'on' : 'none', dark: a.t.dark ? '1' : '0', wkdef: wkdef } }));
     } catch (e) {}
   }
   // 自動切換：每分鐘看一次現在該用哪一款

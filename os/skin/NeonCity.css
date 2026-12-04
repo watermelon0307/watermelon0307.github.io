@@ -1,0 +1,30 @@
+/* 新霓市（NeonCity）的統一介面：深夜藍玻璃（os/skin/kit.css）
+   這是 DC 模板（React 管 DOM），只用 CSS。開場的霓虹城市、「新霓市」字樣、角色、雷達圖、城市地圖與場景都是內容，不改。
+   外框：紫色玻璃面板（.gls／.gc）換成深夜藍玻璃，主要按鈕（.neonbtn）換成冰藍→薰紫，次要按鈕、選項換成同一套；
+   城市裡的「hb」畫面本來就是深夜藍玻璃，只把按鈕對齊。
+   選中狀態是 React 寫在 style 屬性上的，所以只有那幾條用 !important（蓋 inline style）。 */
+html.wk #nroot .gls {
+  background: linear-gradient(rgba(255, 255, 255, .1), rgba(255, 255, 255, .02) 60px), rgba(14, 20, 52, .78);
+  box-shadow: inset 0 0 0 1px var(--wk-line-2), inset 0 1px 0 rgba(255, 255, 255, .08), 0 14px 30px -16px rgba(0, 0, 0, .8);
+}
+html.wk #nroot .gc { background: var(--wk-card); box-shadow: var(--wk-edge); }
+/* 左上返回鈕：36px 玻璃圓鈕 */
+html.wk #nroot .gls[style*="width: 42px"] { width: 36px !important; height: 36px !important; border-radius: 18px !important; color: var(--wk-ink); background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04)), rgba(14, 20, 52, .5); }
+/* 主要按鈕 */
+html.wk #nroot .neonbtn { background: var(--wk-acc-grad); color: var(--wk-acc-ink); text-shadow: none; box-shadow: 0 12px 28px -12px rgba(150, 170, 255, .85), inset 0 0 0 1px rgba(255, 255, 255, .35); }
+html.wk #nroot .hbbtn { background: var(--wk-acc-grad); color: var(--wk-acc-ink); }
+/* 次要按鈕 */
+html.wk #nroot :is(.ghost, .sbtn, .hbg) { color: var(--wk-ink); background: rgba(255, 255, 255, .08); box-shadow: var(--wk-edge); }
+html.wk #nroot .hbic { width: 36px; height: 36px; border-radius: 18px; color: var(--wk-ink); background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04)); box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 8px 18px -10px rgba(0, 0, 0, .6); }
+html.wk #nroot :is(.hbchip, .hbsub) { background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); }
+html.wk #nroot .hbcard { background: var(--wk-card); box-shadow: var(--wk-edge), var(--wk-shadow); }
+html.wk #nroot .hbinput { background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); }
+html.wk #nroot .hbh small { font-family: var(--wk-sans); font-size: 10.5px; color: var(--wk-ink-3); }
+html.wk #nroot .hbscrim { background: rgba(3, 5, 16, .55); }
+html.wk #nroot .hbsheet { background: #0E1434; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 0 1px var(--wk-line); }
+/* 選項：未選淡玻璃，選中冰藍→薰紫（React 的 inline style） */
+html.wk #nroot button.chip[style*="linear-gradient"] { background: var(--wk-acc-grad) !important; color: var(--wk-acc-ink) !important; box-shadow: none !important; }
+html.wk #nroot button[style*="rgba(255, 79, 216, 0.12)"] { background: rgba(169, 196, 255, .16) !important; box-shadow: inset 0 0 0 1.5px var(--wk-acc), 0 0 18px -4px rgba(169, 196, 255, .5) !important; }
+/* 建立角色的步驟膠囊 */
+html.wk #nroot button[style*="rgba(10, 7, 30, 0.94)"] { background: rgba(14, 20, 52, .92) !important; box-shadow: inset 0 0 0 1px var(--wk-line-2) !important; }
+html.wk #nroot .trk i { background: var(--wk-acc-grad); }

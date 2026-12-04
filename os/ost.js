@@ -124,7 +124,6 @@
     ['Library', '角色庫', 'chat', I.me, '#DCE6FF', '#9FB4F0', 'pastel-whimsy'],
     ['Watch', '一起看', 'play', I.camera, '#F2C47E', '#E59B5B', 'none'],
     ['Tycoon', '餘溫大富翁', 'play', I.gacha, '#FFE7A8', '#F2A65A', 'none'],
-    ['Embroidery', '刺繡物語', 'play', I.gacha, '#FFD3E2', '#C98FB8', 'none'],
     ['GameCreator', '遊戲工坊', 'play', I.gacha, '#D9CCFF', '#8F7BFF', 'none'],
     ['Paint', '畫室', 'make', 'M19.5 4.5c-2.6.4-6.3 3.4-9 7.2l2.3 2.3c3.8-2.7 6.8-6.4 6.7-9.5zM10.2 12.3c-1.8 0-3.3 1.4-3.4 3.2-.1 1.6-1 2.6-2.3 3 2.4 1.4 5.7 1 6.9-1.3.6-1.2.4-2.6-.3-3.6z', '#FFD9C2', '#3A2A55', 'none'],
     ['Store', '餘溫商城', 'life', 'M5.5 8.5h13l-1 11.5h-11zM9 8.5V7a3 3 0 0 1 6 0v1.5M12 12.2l.8 1.7 1.8.3-1.3 1.2.3 1.8-1.6-.9-1.6.9.3-1.8-1.3-1.2 1.8-.3z', '#F3E5C3', '#2A2440', 'none'],

@@ -1,0 +1,48 @@
+/* 備忘錄（Notes）的統一介面：深夜藍玻璃（os/skin/kit.css）
+   這頁本來就是夜藍玻璃，這裡把頂部圓鈕、標題、卡片、按鈕、選項、抽屜對齊同一套數值。
+   筆記內文、手帳紙張、紙膠帶、印章、貼紙、照片是內容，不改。DC 模板：inline style 用 !important 蓋。 */
+html.wk .sc-host[data-sc-name="Notes"] > .wos-fit { background: var(--wk-bg) !important; color: var(--wk-ink) !important; }
+html.wk .sc-host[data-sc-name="Notes"] .layer[style*="rgb(10, 19, 48)"] { background: var(--wk-bg) !important; }
+/* 頂部：36px 玻璃圓鈕（返回、搜尋、排序…）與 36px 主要圓鈕（新增） */
+html.wk .sc-host[data-sc-name="Notes"] :is(a, button).gls:is([style*="border-radius: 21px"], [style*="border-radius: 20px"]),
+html.wk .sc-host[data-sc-name="Notes"] button.pbtn[style*="width: 42px"] {
+  width: 36px !important; height: 36px !important; border-radius: 18px !important;
+}
+html.wk .sc-host[data-sc-name="Notes"] :is(a, button).gls {
+  color: var(--wk-ink);
+  background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04));
+  box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 8px 18px -10px rgba(0, 0, 0, .6);
+  -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur);
+}
+html.wk .sc-host[data-sc-name="Notes"] :is(a, button).gls svg, html.wk .sc-host[data-sc-name="Notes"] button.pbtn[style*="width: 42px"] svg { width: 18px; height: 18px; }
+html.wk .sc-host[data-sc-name="Notes"] .gt { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--wk-ink); font-weight: 800; }
+html.wk .sc-host[data-sc-name="Notes"] .kick { font-weight: 600; letter-spacing: .3em; color: var(--wk-ink-3); }
+/* 卡片、群組 */
+html.wk .sc-host[data-sc-name="Notes"] .gc { background: var(--wk-card); box-shadow: var(--wk-edge), var(--wk-shadow); }
+html.wk .sc-host[data-sc-name="Notes"] .gc[style*="color: rgb(220, 230, 255)"] { color: var(--wk-ink) !important; }
+/* 按鈕 */
+html.wk .sc-host[data-sc-name="Notes"] .gbtn { background: rgba(255, 255, 255, .08); box-shadow: var(--wk-edge); color: var(--wk-ink); }
+html.wk .sc-host[data-sc-name="Notes"] .pbtn { background: var(--wk-acc-grad); color: var(--wk-acc-ink); box-shadow: 0 10px 24px -12px rgba(150, 170, 255, .8); }
+html.wk .sc-host[data-sc-name="Notes"] .pbtn svg[stroke="#06102A"] { stroke: var(--wk-acc-ink); }
+/* 選項：未選＝淡玻璃細邊；選中＝冰藍→薰紫 */
+html.wk .sc-host[data-sc-name="Notes"] .chip[style*="background: rgba(255, 255, 255, 0.06)"],
+html.wk .sc-host[data-sc-name="Notes"] .chip[style*="background: rgba(255, 255, 255, 0.07)"] {
+  background: rgba(255, 255, 255, .07) !important; box-shadow: inset 0 0 0 1px var(--wk-line) !important;
+}
+html.wk .sc-host[data-sc-name="Notes"] [style*="rgb(111, 180, 255), rgb(157, 140, 255)"]:not(.pbtn),
+html.wk .sc-host[data-sc-name="Notes"] .chip[aria-pressed="true"][style*="linear-gradient"] {
+  background: var(--wk-acc-grad) !important; color: var(--wk-acc-ink) !important; box-shadow: none !important;
+}
+/* 底部工具列、浮動面板、抽屜、遮罩、提示 */
+html.wk .sc-host[data-sc-name="Notes"] .gls.glsd {
+  background: linear-gradient(rgba(255, 255, 255, .1), rgba(255, 255, 255, .03)), rgba(16, 22, 54, .9);
+  box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 14px 30px -14px rgba(0, 0, 0, .8);
+}
+html.wk .sc-host[data-sc-name="Notes"] .gls.glsd[style*="bottom: 16px"] { left: 12px !important; right: 12px !important; bottom: 10px !important; height: 60px !important; border-radius: 30px !important; }
+html.wk .sc-host[data-sc-name="Notes"] .gls.glsd[style*="bottom: 0px"] { background: #0E1434; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 0 1px var(--wk-line); }
+html.wk .sc-host[data-sc-name="Notes"] [role="dialog"][aria-modal="true"] {
+  background: linear-gradient(rgba(255, 255, 255, .06), rgba(255, 255, 255, 0) 90px), #0E1434 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 0 1px var(--wk-line), 0 -18px 50px -20px rgba(0, 0, 0, .8) !important;
+}
+html.wk .sc-host[data-sc-name="Notes"] [style*="background: rgba(2, 5, 16, 0.56)"] { background: rgba(3, 5, 16, .55) !important; }
+html.wk .sc-host[data-sc-name="Notes"] .gls[role="status"] { background: rgba(20, 28, 66, .94); box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 12px 26px -14px rgba(0, 0, 0, .7); }

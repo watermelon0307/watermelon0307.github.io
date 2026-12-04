@@ -23,7 +23,7 @@
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
-  const PLAIN = new Set(["IconStudio", "Anima", "AI", "Abyss", "Frames", "Pet", "NeonEntry", "Gashapon", "Eats", "OST", "Create", "Camera", "Favorites", "Read", "Memory", "Group", "Voice", "Gallery", "Debate", "Library", "Tycoon", "Embroidery", "GameCreator", "Watch", "RoundTable", "Werewolf", "Ledger", "PhoneAgent", "Space", "BoardClub", "BoardWorkshop", "Buddy", "CharPhone", "Store", "Paint", "Feedback", "Connect"]);   // 不是 .dc.html 的畫面
+  const PLAIN = new Set(["IconStudio", "Anima", "AI", "Abyss", "Frames", "Pet", "NeonEntry", "Gashapon", "Eats", "OST", "Create", "Camera", "Favorites", "Read", "Memory", "Group", "Voice", "Gallery", "Debate", "Library", "Tycoon", "GameCreator", "Watch", "RoundTable", "Werewolf", "Ledger", "PhoneAgent", "Space", "BoardClub", "BoardWorkshop", "Buddy", "CharPhone", "Store", "Paint", "Feedback", "Connect"]);   // 不是 .dc.html 的畫面
   // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html，五個主題，設定存在 warmth.intro.settings）在主畫面上面一層播，
   // 播完淡出、露出手機；平板上它留在手機後面當背景，手機上它留在主畫面後面當動態桌布（可以在設定關掉）。
   // 手機的桌布與圖示跟著開場主題（在桌布或 Icon 工坊另外選了就以使用者的為準）
@@ -40,7 +40,7 @@
     Home: "主畫面", Main: "聊天", Messages: "短信", Moments: "朋友圈", Forum: "ANGEL TALK", Closet: "衣櫃", Mood: "心情日曆",
     Me: "我的", Photos: "相簿", Music: "音樂", Cycle: "月汐", NeonCity: "新霓市", Notes: "備忘錄", Wallet: "錢包",
     Clock: "時鐘", Settings: "設定", Favorites: "收藏夾", Read: "一起看書", Diary: "手帳", Keyboard: "鍵盤", Components: "組件", Studio: "介面工作室",
-    StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 服務", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市入境", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建", Memory: "記憶館", Group: "群聊", Voice: "語音", Gallery: "心象美術館", Debate: "辯論社", Library: "角色庫", Tycoon: "餘溫大富翁", Embroidery: "刺繡物語", GameCreator: "遊戲工坊", Watch: "一起看", Buddy: "遊戲搭子", CharPhone: "角色手機", Store: "錢包", Paint: "畫室", Feedback: "錯誤回報與建議", RoundTable: "圓桌會議", Werewolf: "狼人殺", Ledger: "歲序簿", PhoneAgent: "TA 與手機", Space: "3D 房間", BoardClub: "桌遊俱樂部", BoardWorkshop: "桌遊工坊", Connect: "萬物互聯",
+    StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 服務", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市入境", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建", Memory: "記憶館", Group: "群聊", Voice: "語音", Gallery: "心象美術館", Debate: "辯論社", Library: "角色庫", Tycoon: "餘溫大富翁", GameCreator: "遊戲工坊", Watch: "一起看", Buddy: "遊戲搭子", CharPhone: "角色手機", Store: "錢包", Paint: "畫室", Feedback: "錯誤回報與建議", RoundTable: "圓桌會議", Werewolf: "狼人殺", Ledger: "歲序簿", PhoneAgent: "TA 與手機", Space: "3D 房間", BoardClub: "桌遊俱樂部", BoardWorkshop: "桌遊工坊", Connect: "萬物互聯",
     Abyss: "開場",
   };
   PLAIN.add("Device").add("Shortcuts"); NAMES.Device = "這台手機"; NAMES.Shortcuts = "捷徑與收件匣";   // App 線：設定裡的「這台手機」（os/Device.html）與「捷徑與收件匣」（os/Shortcuts.html）
@@ -782,7 +782,6 @@
     Gallery: { a: "#E8D1A4", b: "#192D4E", d: "M12 3l1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6z" },
     Debate: { a: "#D9C7A6", b: "#2C3542", d: "M12 3.5v17M5 7.5h14M7 7.5l-3 6.5a3 3 0 0 0 6 0zM17 7.5l-3 6.5a3 3 0 0 0 6 0zM8.5 20.5h7" },
     Tycoon: { a: "#FFE7A8", b: "#F2A65A", d: "M4 4h16v16H4zM4 9h16M9 4v16M15 9v11M12.5 13.5a1.5 1.5 0 1 0 0 .01" },
-    Embroidery: { a: "#FFD3E2", b: "#C98FB8", d: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 7.5v9M7.5 12h9M8.8 8.8l6.4 6.4M15.2 8.8l-6.4 6.4M19 3.5l1.5 1.5-5 5" },
     GameCreator: { a: "#D9CCFF", b: "#8F7BFF", d: "M6.5 8h11a3.5 3.5 0 0 1 3.4 4.3l-1 4.2a2 2 0 0 1-3.4.9L14.6 15H9.4l-1.9 2.4a2 2 0 0 1-3.4-.9l-1-4.2A3.5 3.5 0 0 1 6.5 8zM8 10.5v3M6.5 12h3M15.5 11.5h.01M17.5 13h.01" },
     RoundTable: { a: "#CBD6E4", b: "#1C2635", d: "M12 8.5c4.7 0 8.5 1.6 8.5 3.5s-3.8 3.5-8.5 3.5S3.5 13.9 3.5 12s3.8-3.5 8.5-3.5zM12 3.5v2" },
     Werewolf: { a: "#D5BD94", b: "#211B29", d: "M12 3.5a6 6 0 1 0 6 8.2 5 5 0 0 1-6-8.2zM6 18l2.5-2.5M18 18l-2.5-2.5M9 21h6" },

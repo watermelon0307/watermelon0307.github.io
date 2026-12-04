@@ -1,0 +1,95 @@
+/* 狼人殺（Werewolf）的統一介面：深夜藍玻璃（os/skin/kit.css）
+   原本是棕紫色酒館＋古董金。外框（底、頂部、按鈕、卡片、選項、抽屜、提示）換成深夜藍與冰藍；
+   身份塔羅牌、發牌／翻牌、狼人與好人的陣營色是遊戲內容，維持原樣（在牌裡把金色變數還原）。 */
+html.wk #ww {
+  --bg: #0A0F28; --card: #151C40; --float: #1D2650; --gold: #A9C4FF; --gold-hi: #DCE7FF; --gold-lo: #7F8FB8;
+  --ink: #EAF1FF; --sub: #AFC0E8; --dim: #8A9AC4; --mute: #6A799F;
+  --line: rgba(200, 215, 255, .13); --line2: rgba(200, 215, 255, .22); --line3: rgba(200, 215, 255, .36);
+  --glass: rgba(30, 42, 86, .42); --glass2: rgba(44, 58, 112, .5);
+  color: var(--wk-ink); background: #0A0F28;
+}
+/* 遊戲內容：塔羅身份牌、發牌、翻牌保留原本的古董金與酒館色 */
+html.wk #ww :is(.ww-tarot, .ww-deal, .ww-flip) {
+  --bg: #141119; --card: #211B29; --float: #352731; --gold: #D5BD94; --gold-hi: #F0DDB6; --gold-lo: #9C8158;
+  --ink: #DCD2C3; --sub: #918795; --dim: #857B8C; --mute: #6A6170;
+  --line: rgba(213, 189, 148, .2); --line2: rgba(213, 189, 148, .38); --line3: rgba(213, 189, 148, .62);
+}
+/* 底：深夜藍漸層（白天／夜晚只換微光） */
+html.wk #ww .ww-bg, html.wk #ww[data-scene] .ww-bg { background: var(--wk-bg); }
+html.wk #ww[data-scene="night"] .ww-bg { background: radial-gradient(110% 55% at 50% -10%, #141C4C 0%, #0A0F2A 50%, #04060F 100%); }
+html.wk #ww[data-scene="day"] .ww-bg { background: radial-gradient(120% 60% at 50% -10%, #26337A 0%, #10184A 48%, #070B1C 100%); }
+html.wk #ww .ww-glow.a { opacity: .35; filter: hue-rotate(190deg); }
+html.wk #ww .ww-vig { background: radial-gradient(130% 90% at 50% 45%, transparent 60%, rgba(3, 5, 16, .55) 100%); }
+
+/* 頂部：玻璃圓鈕＋粗黑體標題 */
+html.wk #ww .ww-top { background: linear-gradient(180deg, rgba(10, 15, 40, .92) 0%, rgba(10, 15, 40, .8) 80%, rgba(10, 15, 40, 0)); grid-template-columns: 36px 1fr 36px; }
+html.wk #ww .ww-game .ww-top { grid-template-columns: 36px 1fr 36px 36px; background: linear-gradient(180deg, rgba(8, 12, 34, .9), rgba(8, 12, 34, 0)); }
+html.wk #ww .ww-lobby .ww-top { background: none; }
+html.wk #ww .ww-top.scrolled, html.wk #ww .ww-lobby .ww-top.scrolled { background: rgba(10, 15, 40, .78); box-shadow: 0 .5px 0 var(--wk-line-2), 0 10px 24px -16px rgba(0, 0, 0, .9); }
+html.wk #ww .ww-top .ww-ttl small { font: 600 10.5px/1 var(--wk-sans); letter-spacing: .3em; color: var(--wk-ink-3); }
+html.wk #ww .ww-top .ww-ttl b { font: 800 17px/1.2 var(--wk-sans); letter-spacing: .04em; color: var(--wk-ink); }
+html.wk #ww .ww-ic {
+  width: 36px; height: 36px; border-radius: 18px; color: var(--wk-ink);
+  background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04));
+  box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 8px 18px -10px rgba(0, 0, 0, .6);
+}
+html.wk #ww .ww-ic svg { width: 18px; height: 18px; }
+html.wk #ww .ww-ic .dot { top: 5px; right: 5px; }
+html.wk #ww .ww-ic.on { color: var(--wk-acc-ink); background: var(--wk-acc-grad); }
+
+/* 大廳標題：冰藍字 */
+html.wk #ww .ww-title { background: linear-gradient(180deg, #FFFFFF 0%, #C9D8FF 55%, #A9B6FF 100%); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 6px 22px rgba(150, 170, 255, .28)); }
+html.wk #ww .ww-hero::after { background: linear-gradient(180deg, rgba(10, 15, 40, 0), rgba(10, 15, 40, .6)); }
+html.wk #ww :is(.ww-club, .ww-h2 small, .ww-field > label small, .ww-field > .lb small, .ww-shead small) { font-family: var(--wk-sans); font-weight: 600; letter-spacing: .3em; color: var(--wk-ink-3); }
+html.wk #ww .ww-h2 b { font: 800 16px/1.2 var(--wk-sans); letter-spacing: .04em; }
+
+/* 卡片：玻璃＋細亮邊（四角的菱形裝飾收掉） */
+html.wk #ww .ww-frame { --sub: var(--wk-ink-2); border-radius: 20px; background: var(--wk-card); box-shadow: var(--wk-edge), var(--wk-shadow); }
+html.wk #ww .ww-frame::before { border-color: rgba(200, 215, 255, .06); border-radius: 16px; }
+html.wk #ww .ww-corner { display: none; }
+html.wk #ww .ww-quick { background: linear-gradient(120deg, rgba(169, 196, 255, .2), rgba(201, 178, 255, .14) 70%, rgba(30, 42, 86, .5)); }
+html.wk #ww .ww-quick .sig { background: radial-gradient(circle at 50% 40%, rgba(169, 196, 255, .3), rgba(10, 15, 40, .8) 70%); box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 0 26px -6px rgba(169, 196, 255, .5); }
+html.wk #ww .ww-quick b { font: 800 19px/1.2 var(--wk-sans); letter-spacing: .12em; color: var(--wk-ink); }
+html.wk #ww :is(.ww-quick small, .ww-tile small) { font-family: var(--wk-sans); font-weight: 600; color: var(--wk-ink-3); }
+html.wk #ww .ww-tile b { font: 700 15px/1.2 var(--wk-sans); letter-spacing: .08em; }
+html.wk #ww .ww-board.on { box-shadow: inset 0 0 0 1.4px var(--wk-acc), 0 0 0 3px rgba(169, 196, 255, .14), 0 18px 36px -20px rgba(150, 170, 255, .5); }
+html.wk #ww :is(.ww-row, .ww-list button, .ww-ruleset li) { border-bottom-color: var(--wk-line); }
+
+/* 按鈕 */
+html.wk #ww .ww-btn {
+  border-radius: 24px; font: 700 15px/1 var(--wk-sans); letter-spacing: .1em; color: var(--wk-acc-ink);
+  background: var(--wk-acc-grad); box-shadow: 0 10px 24px -12px rgba(150, 170, 255, .8);
+}
+html.wk #ww .ww-btn.sm { border-radius: 22px; }
+html.wk #ww .ww-btn.ghost { color: var(--wk-ink); background: rgba(255, 255, 255, .08); box-shadow: var(--wk-edge); }
+/* 陣營按鈕（狼人／好人）保留陣營色 */
+html.wk #ww .ww-btn.wolf { color: #F7E8EC; background: linear-gradient(180deg, #B7647C, #8E4459); box-shadow: inset 0 1px 0 rgba(255, 220, 230, .35), 0 10px 26px -12px rgba(157, 82, 104, .7); }
+html.wk #ww .ww-btn.good { color: #13201B; background: linear-gradient(180deg, #B9D5C8, #8EAD9F); box-shadow: none; }
+
+/* 選項：chip／segmented／開關 */
+html.wk #ww .ww-chip { color: var(--wk-ink-2); background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); }
+html.wk #ww .ww-chip.on { color: var(--wk-acc-ink); background: var(--wk-acc-grad); box-shadow: none; }
+html.wk #ww .ww-seg { border-radius: 16px; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); }
+html.wk #ww .ww-seg button { border-radius: 13px; color: var(--wk-ink-2); }
+html.wk #ww .ww-seg button.on { color: var(--wk-acc-ink); background: var(--wk-acc-grad); box-shadow: 0 4px 12px -6px rgba(150, 170, 255, .6); }
+html.wk #ww .ww-tg { background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1px var(--wk-line-2); }
+html.wk #ww .ww-tg::after { background: #6E7BA6; }
+html.wk #ww .ww-tg.on { background: rgba(169, 196, 255, .4); }
+html.wk #ww .ww-tg.on::after { background: #fff; box-shadow: 0 0 10px rgba(169, 196, 255, .6); }
+html.wk #ww .ww-list button.on .ck { background: var(--wk-acc-grad); color: var(--wk-acc-ink); }
+
+/* 輸入 */
+html.wk #ww :is(.ww-search, .ww-notes, .ww-compose textarea) { background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); color: var(--wk-ink); border-radius: 14px; }
+html.wk #ww .ww-search { border-radius: 21px; }
+
+/* 底部操作列 */
+html.wk #ww .ww-dock { background: linear-gradient(180deg, rgba(10, 15, 40, 0), rgba(10, 15, 40, .92) 34%); }
+
+/* 抽屜、全螢幕浮層、提示 */
+html.wk #ww .ww-dim { background: rgba(3, 5, 16, .55); }
+html.wk #ww .ww-sheet { --sub: var(--wk-ink-2); background: #0E1434; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 0 1px var(--wk-line), 0 -20px 50px rgba(0, 0, 0, .6); }
+html.wk #ww .ww-shead b { font: 800 17px/1.2 var(--wk-sans); letter-spacing: .04em; }
+html.wk #ww .ww-grab::before { background: rgba(200, 215, 255, .3); }
+html.wk #ww .ww-over { background: rgba(4, 7, 22, .86); }
+html.wk #ww .ww-over.deal.clear { background: rgba(4, 7, 22, .26); }
+html.wk #ww .ww-toast { background: rgba(20, 28, 66, .94); color: var(--wk-ink); box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 12px 26px -14px rgba(0, 0, 0, .7); }

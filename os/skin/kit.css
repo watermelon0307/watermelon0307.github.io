@@ -1,0 +1,46 @@
+/* WARMTH OS · 統一介面（os/skin/kit.css）
+   每個 App 都由 bridge.js 載入這一份，再載入自己的 os/skin/<頁名>.css（只有 bridge.js 裡 SKINS 列出的頁）。
+   ── 同一種風格：深夜藍玻璃 ──
+   底色：深夜藍漸層；卡片：半透明玻璃＋細亮邊；字：冰白／霧藍；重點：冰藍→薰紫漸層；圓角 22／16／膠囊
+   頂部：左上 36px 玻璃圓鈕（返回）＋標題（17px 粗）或大標題（28px）＋上方英文小字（字距 .3em）
+   底部分頁：浮起的玻璃膠囊；選中的那一格是淡藍玻璃
+   顏色（七種系統配色）由外殼對整個畫面加濾鏡，這裡只寫深夜藍一套。
+   寫法：每個 App 的 skin 選擇器都以 html.wk 開頭（比頁面原本的樣式多一層，頁面之後才插入的 <style> 也蓋得過）。 */
+html.wk {
+  --wk-bg0: #060915;
+  --wk-bg1: #0B1130;
+  --wk-bg2: #18205A;
+  --wk-bg: radial-gradient(120% 60% at 50% -10%, #1B2560 0%, #0C1233 45%, #060915 100%);
+  --wk-surface: rgba(30, 42, 86, .42);
+  --wk-surface-2: rgba(44, 58, 112, .5);
+  --wk-surface-solid: #141B3E;
+  --wk-surface-solid-2: #1B2450;
+  --wk-sheen: linear-gradient(180deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .02) 90px);
+  --wk-card: var(--wk-sheen), var(--wk-surface);
+  --wk-line: rgba(200, 215, 255, .13);
+  --wk-line-2: rgba(200, 215, 255, .22);
+  --wk-edge: inset 0 0 0 1px var(--wk-line), inset 0 1px 0 rgba(255, 255, 255, .08);
+  --wk-shadow: 0 14px 30px -18px rgba(0, 0, 0, .75);
+  --wk-blur: blur(22px) saturate(1.5);
+  --wk-ink: #EAF1FF;
+  --wk-ink-2: #AFC0E8;
+  --wk-ink-3: #7F8FB8;
+  --wk-acc: #A9C4FF;
+  --wk-acc-2: #C9B2FF;
+  --wk-acc-grad: linear-gradient(135deg, #A9C4FF 0%, #C9B2FF 100%);
+  --wk-acc-ink: #0B1130;
+  --wk-ok: #7EE0B8;
+  --wk-warn: #FFC98A;
+  --wk-bad: #FF8FA3;
+  --wk-r: 22px;
+  --wk-r-sm: 16px;
+  --wk-r-xs: 12px;
+  --wk-sans: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  --wk-latin: 'WarmthLatin', 'Cormorant Garamond', Georgia, 'Songti TC', serif;
+}
+/* 共用元件（App 的 skin 可以直接 @extend 式地照抄這些值；也給新寫的畫面直接用） */
+html.wk .wk-card { background: var(--wk-card); border-radius: var(--wk-r); box-shadow: var(--wk-edge), var(--wk-shadow); }
+html.wk .wk-kicker { font: 600 10.5px/1 var(--wk-sans); letter-spacing: .3em; text-transform: uppercase; color: var(--wk-ink-3); }
+html.wk .wk-btn { height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: var(--wk-acc-grad); color: var(--wk-acc-ink); font: 700 14.5px/1 var(--wk-sans); box-shadow: 0 10px 24px -12px rgba(150, 170, 255, .8); }
+html.wk .wk-btn-ghost { height: 40px; padding: 0 16px; border: 0; border-radius: 20px; background: rgba(255, 255, 255, .08); color: var(--wk-ink); box-shadow: var(--wk-edge); }
+html.wk .wk-round { width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; color: var(--wk-ink); background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04)); box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 8px 18px -10px rgba(0, 0, 0, .6); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }

@@ -1,0 +1,10 @@
+/* 餘溫大富翁（Tycoon，妳的原始檔）的統一介面：深夜藍玻璃。
+   骰子（紅）、三個世界的棋盤、立牌是內容，不改；只換底色、頂部切換、圓鈕、擲骰鈕與計數器。 */
+html.wk { --bg: #070B1E; --band: #0A1030; --ink: #EAF1FF; --sub: #9AABD3; --dim: #6F7FA8; --line: rgba(200, 215, 255, .14); --card: #121A3E; --chip: rgba(255, 255, 255, .07); }
+html.wk body { background: var(--wk-bg); }
+html.wk .modes { background: rgba(255, 255, 255, .07); border-color: var(--wk-line); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
+html.wk .modes button[aria-selected=true] { background: var(--wk-acc-grad); color: var(--wk-acc-ink); }
+html.wk .ib { background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04)); border-color: var(--wk-line-2); box-shadow: 0 8px 18px -10px rgba(0, 0, 0, .6); }
+html.wk .roll { background: var(--wk-acc-grad); color: var(--wk-acc-ink); border-color: transparent; font-weight: 700; border-radius: 25px; box-shadow: 0 12px 26px -14px rgba(150, 170, 255, .85); }
+html.wk .cnt { background: rgba(255, 255, 255, .07); border-color: var(--wk-line); }
+html.wk .sep { background: repeating-linear-gradient(to bottom, rgba(234, 241, 255, .55) 0 calc(var(--fs) * .085), transparent 0 calc(var(--fs) * .15)); }

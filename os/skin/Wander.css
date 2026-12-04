@@ -1,0 +1,62 @@
+/* 平行漫遊（Wander）的統一介面：深夜藍玻璃（os/skin/kit.css）
+   原本白天是霧白玻璃配墨色字、入夜才換深夜藍；這裡讓外框（頂部、右側鏡頭切換、底部敘事卡＋時間軸＋分頁、彈窗、提示）
+   不分晝夜都用深夜藍玻璃。3D 城市（含日夜光線）、角色頭像與頭像色、地圖標記、照片都是內容，不改。 */
+html.wk #wd, html.wk #wd[data-phase] {
+  --ink: #EAF1FF; --ink2: #AFC0E8; --ink3: #8E9DC6;
+  --glass: rgba(14, 20, 52, .8); --glass2: rgba(169, 196, 255, .16); --solid: #0B1130;
+  --line: rgba(200, 215, 255, .13); --edge: rgba(200, 215, 255, .24);
+  --halo: 0 0 16px rgba(6, 9, 21, .85), 0 1px 3px rgba(6, 9, 21, .9);
+  --gold: #C9B2FF; --blue: #A9C4FF; --shadow: 0 -12px 44px -18px rgba(0, 0, 0, .8);
+  --chip: rgba(255, 255, 255, .08); --bubble: #141B3E; --bubble-ink: #EAF1FF;
+  color: var(--wk-ink);
+}
+html.wk #wd .wd-glass { background: linear-gradient(rgba(255, 255, 255, .09), rgba(255, 255, 255, .02)), var(--glass); box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 14px 30px -16px rgba(0, 0, 0, .7); }
+
+/* 頂部：圓鈕 36px 玻璃；城市名改黑體粗字 */
+html.wk #wd .wd-rb {
+  width: 36px; height: 36px; color: var(--wk-ink); text-shadow: none;
+  background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04)), rgba(14, 20, 52, .5);
+  box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 8px 18px -10px rgba(0, 0, 0, .6);
+  -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur);
+}
+html.wk #wd #wd-cityname b { font: 800 24px/1.15 var(--wk-sans); letter-spacing: .06em; margin-right: 0; }
+html.wk #wd #wd-cityname span { font-family: var(--wk-sans); font-weight: 600; letter-spacing: .3em; margin-right: -.3em; }
+html.wk #wd #wd-replay button { color: var(--wk-acc-ink); background: var(--wk-acc-grad); }
+
+/* 右側鏡頭切換：選中淡藍玻璃 */
+html.wk #wd #wd-cams button.on { color: var(--wk-ink); background: rgba(169, 196, 255, .16); box-shadow: inset 0 0 0 1px rgba(169, 196, 255, .22); }
+
+/* 底部敘事卡（抽屜）：深夜藍＋細亮邊 */
+html.wk #wd #wd-sheet { background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, 0) 90px), rgba(14, 20, 52, .92); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 0 1px var(--wk-line), 0 -18px 40px -20px rgba(0, 0, 0, .8); }
+html.wk #wd .wd-who b { font: 800 17px/1.25 var(--wk-sans); letter-spacing: .02em; }
+html.wk #wd #wd-speed { border-radius: 17px; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); }
+html.wk #wd #wd-speed button { border-radius: 14px; }
+html.wk #wd :is(#wd-speed button.on, .wd-seg button.on) { color: var(--wk-acc-ink); background: var(--wk-acc-grad); }
+html.wk #wd #wd-play { border-radius: 17px; background: rgba(255, 255, 255, .08); box-shadow: var(--wk-edge); }
+html.wk #wd #wd-knob { background: #fff; box-shadow: 0 0 0 3px rgba(169, 196, 255, .35), 0 3px 8px rgba(0, 0, 0, .45); }
+html.wk #wd #wd-knob.rp { background: var(--wk-acc-2); }
+/* 分頁：一排玻璃格，選中淡藍玻璃 */
+html.wk #wd #wd-tabs { gap: 4px; margin: 10px -4px 0; padding: 4px; border-top: 0; border-radius: 22px; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--wk-line); }
+html.wk #wd #wd-tabs button { height: 36px; border-radius: 18px; color: var(--wk-ink-3); letter-spacing: .08em; }
+html.wk #wd #wd-tabs button.on { color: var(--wk-ink); font-weight: 700; background: rgba(169, 196, 255, .16); box-shadow: inset 0 0 0 1px rgba(169, 196, 255, .22); }
+html.wk #wd #wd-tabs button.on::after { display: none; }
+
+/* 按鈕、選項 */
+html.wk #wd .wd-btn { border-radius: 22px; color: var(--wk-ink); background: rgba(255, 255, 255, .08); box-shadow: var(--wk-edge); }
+html.wk #wd .wd-btn.pri { color: var(--wk-acc-ink); font-weight: 700; background: var(--wk-acc-grad); box-shadow: 0 10px 24px -12px rgba(150, 170, 255, .8); }
+
+/* 彈窗、拍照面板、提示、載入畫面 */
+html.wk #wd #wd-pop { background: rgba(3, 5, 16, .55); }
+html.wk #wd #wd-cam .pan { background: #0E1434; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 0 1px var(--wk-line); }
+html.wk #wd #wd-cam .fl button { color: var(--wk-ink-2); background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); border-radius: 16px; }
+html.wk #wd #wd-cam .fl button.on { color: var(--wk-acc-ink); background: var(--wk-acc-grad); box-shadow: none; }
+html.wk #wd #wd-toast { color: var(--wk-ink); background: rgba(20, 28, 66, .94); box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 12px 26px -14px rgba(0, 0, 0, .7); }
+html.wk #wd #wd-load { background: var(--wk-bg); color: var(--wk-ink-2); }
+html.wk #wd #wd-load b { color: var(--wk-ink); }
+html.wk #wd #wd-load i { color: var(--wk-ink-3); }
+html.wk #wd .wd-popc { background: #0E1434; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 0 1px var(--wk-line), var(--shadow); }
+html.wk #wd .wd-popc h2 { font: 800 19px/1.3 var(--wk-sans); letter-spacing: .02em; }
+html.wk #wd .wd-popc h2 small { font-family: var(--wk-sans); font-weight: 600; letter-spacing: .3em; }
+html.wk #wd .wd-pick button { color: var(--wk-ink-2); background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); }
+html.wk #wd .wd-pick button.on { color: var(--wk-acc-ink); background: var(--wk-acc-grad); box-shadow: none; }
+html.wk #wd .wd-opt.on .sw { background: var(--wk-acc-grad); }

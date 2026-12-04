@@ -1,0 +1,4 @@
+/* Abyss 的統一介面（深夜藍玻璃）：見 os/skin/kit.css
+   注意：Abyss.html 沒有載入 bridge.js（它用自己的 abyss-bridge.js），所以 <html> 不會有 .wk，這個檔案也不會被載入。
+   Abyss 是使用者提供的 WARMTH 開場／動態桌布（three.js），預設主題「深藍夢境」本來就是深夜藍，另外四個主題是使用者自己選的，
+   依規則保留原樣；它的 App 桌面在 WARMTH OS 裡不顯示。因此這裡刻意不寫規則。 */

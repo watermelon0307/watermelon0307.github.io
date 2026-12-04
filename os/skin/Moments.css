@@ -1,0 +1,57 @@
+/* 朋友圈（Moments）的統一介面：深夜藍玻璃（os/skin/kit.css）
+   預設的兩套換成餘溫夜藍：朋友圈自己的「Midnight City」（重點色 #DDA1B7），以及跟著聊天主題預設走到的「月光湖」（#9CCBFF）。
+   使用者在「主題與樣式」選了 Pink Dream／Black Cathedral／Cyber Neon／Frozen／Astral、其他聊天主題、或用介面工作室改過重點色，就維持原樣。
+   主題變數是 DC 模板寫在 #mroot 的 style 上，所以蓋變數要用 !important。
+   封面照、頭像、貼文裡的照片、城市剪影與月亮是內容／插畫，不動。 */
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) {
+  --acc: #A9C4FF !important; --acc2: #C9B2FF !important;
+  --ink: var(--wk-ink) !important; --sub: var(--wk-ink-2) !important;
+  --gl: var(--wk-card) !important; --edge: var(--wk-line) !important;
+  --base: #0A0F28 !important; --sky: var(--wk-bg) !important;
+}
+/* 頂部：玻璃圓鈕、大標題、英文小字 */
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .ib.gl {
+  width: 36px; height: 36px; border: 0; border-radius: 18px; color: var(--wk-ink);
+  background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04));
+  box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 8px 18px -10px rgba(0, 0, 0, .6);
+}
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .ib.gl::before { display: none; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .h1 { font-family: var(--wk-sans); font-size: 28px; font-weight: 800; letter-spacing: .04em; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) :is(.eyb, .lab) { font-size: 10.5px; font-weight: 600; letter-spacing: .3em; color: var(--wk-ink-3); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .os { background: rgba(255, 255, 255, .08); box-shadow: var(--wk-edge); color: var(--wk-ink-2); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .tb b { font-size: 17px; font-weight: 800; }
+/* 卡片：玻璃＋細亮邊 */
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .gl { border-color: transparent; box-shadow: var(--wk-edge), var(--wk-shadow); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .gl::before { background: none; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) :is(.pc, .card) { border-radius: 22px; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .stats { border-top-color: var(--wk-line); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .stats b { font-family: var(--wk-sans); font-weight: 800; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .qa4 button { border: 0; background: rgba(255, 255, 255, .07); box-shadow: var(--wk-edge); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .gbar.st { background: rgba(10, 15, 40, .82); box-shadow: inset 0 0 0 1px var(--wk-line), 0 12px 26px -16px rgba(0, 0, 0, .7); }
+/* 選項、徽章 */
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .chip { border: 0; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); color: var(--wk-ink-2); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .chip[aria-pressed="true"] { background: var(--wk-acc-grad); color: var(--wk-acc-ink); box-shadow: 0 8px 18px -10px rgba(150, 170, 255, .8); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .chip[aria-pressed="true"] .nw { background: var(--wk-acc-ink); color: var(--wk-ink); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) :is(.bdg, .chip .nw) { color: var(--wk-acc-ink); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .bdg { background: var(--wk-bad); box-shadow: 0 0 0 2px #0A0F28; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .seg { background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px var(--wk-line); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .seg button[aria-pressed="true"] { background: var(--wk-acc-grad); color: var(--wk-acc-ink); box-shadow: none; }
+/* 按鈕 */
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .btn { border: 0; background: rgba(255, 255, 255, .08); box-shadow: var(--wk-edge); color: var(--wk-ink); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .btn.pri { background: var(--wk-acc-grad); color: var(--wk-acc-ink); box-shadow: 0 10px 22px -12px rgba(150, 170, 255, .8); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .btn.dan { background: rgba(255, 143, 163, .14); box-shadow: none; color: var(--wk-bad); }
+/* 底部分頁：浮起的玻璃膠囊（中間的「＋」是主要按鈕） */
+@keyframes wkMoDock { from { transform: translateY(30px); opacity: 0; } }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .dock {
+  left: 12px; right: 12px; bottom: 10px; height: 60px; padding: 6px; border-radius: 30px; justify-content: space-between;
+  transform: none; animation-name: wkMoDock;
+  background: linear-gradient(rgba(255, 255, 255, .1), rgba(255, 255, 255, .03)), rgba(16, 22, 54, .78);
+  box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 14px 30px -14px rgba(0, 0, 0, .8);
+}
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .dock button:not(.pub) { flex: 1; height: 48px; border-radius: 24px; color: var(--wk-ink-3); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .dock button[aria-pressed="true"] { color: var(--wk-ink); background: rgba(169, 196, 255, .16); box-shadow: inset 0 0 0 1px rgba(169, 196, 255, .22); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .dock .pub { width: 48px; height: 48px; border-radius: 24px; color: var(--wk-acc-ink); background: var(--wk-acc-grad); box-shadow: 0 8px 20px -10px rgba(150, 170, 255, .9), inset 0 1px 0 rgba(255, 255, 255, .5); }
+/* 抽屜、提示 */
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .sheet { background: #0E1434; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 0 1px var(--wk-line), 0 -10px 40px -10px rgba(0, 0, 0, .6); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .toast { background: rgba(20, 28, 66, .94); border-color: var(--wk-line-2); color: var(--wk-ink); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .shbk { background: rgba(3, 5, 16, .55); }
