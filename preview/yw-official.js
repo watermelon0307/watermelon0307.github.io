@@ -87,8 +87,24 @@
   function api(path, opt) {
     if (!BASE) return Promise.reject(new Error('沒有設定後端'));
     opt = opt || {};
-    return window.fetch(BASE + path, { method: opt.body ? 'POST' : 'GET', headers: { 'content-type': 'application/json' }, body: opt.body ? JSON.stringify(opt.body) : undefined })
+    return window.fetch(BASE + path, { method: opt.body ? 'POST' : 'GET', headers: Object.assign({ 'content-type': 'application/json' }, opt.headers || {}), body: opt.body ? JSON.stringify(opt.body) : undefined })
       .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { if (!r.ok) { var e = new Error((j && (j.error && j.error.message || j.error)) || ('後端回應錯誤（' + r.status + '）')); e.status = r.status; throw e; } return j; }); });
+  }
+  // 這台裝置的代碼（和雲端存檔共用 warmth.cloud.dev，所有身分、所有帳號共用）：新人禮、每日任務領取時帶上，
+  // 後端用它（只存雜湊）限制同一台裝置開小帳號一直領。隨機產生，不含任何個人資料。
+  function devHeader() {
+    try {
+      var d = null; try { d = JSON.parse(localStorage.getItem('warmth.cloud.dev') || 'null'); } catch (e) {}
+      if (!d || !d.id) {
+        var u = navigator.userAgent, ipad = /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1);
+        var os = /iPhone/.test(u) ? 'iPhone' : ipad ? 'iPad' : /Android/.test(u) ? 'Android' : /Macintosh/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : /Linux/.test(u) ? 'Linux' : 'Web';
+        var br = /Edg\//.test(u) ? 'Edge' : /CriOS|Chrome\//.test(u) ? 'Chrome' : /FxiOS|Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : '';
+        var a = new Uint8Array(8); crypto.getRandomValues(a);
+        d = { id: Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''), name: br ? os + ' · ' + br : os };
+        localStorage.setItem('warmth.cloud.dev', JSON.stringify(d));
+      }
+      return /^[0-9a-f]{12,64}$/.test(String(d.id)) ? { 'x-warmth-device': String(d.id) } : {};
+    } catch (e) { return {}; }
   }
   function status() {
     if (!BASE) return Promise.resolve({ ready: false, missing: true });
@@ -161,9 +177,9 @@
     spend: function (kind, sku) { return api('/spend', { body: { kind: kind, sku: sku } }).then(function (r) { state.quotaAt = 0; return r; }); },
     wallet: function (n) { return api('/wallet' + (n ? '?limit=' + n : '')); },
     limits: function (b) { return b ? api('/limits', { body: b }) : api('/limits'); },
-    welcome: function () { return api('/welcome', { body: {} }); },
+    welcome: function () { return api('/welcome', { body: {}, headers: devHeader() }); },
     tasks: function () { return api('/tasks'); },                                              // 每日任務：{ day, left, tasks: [{ id, title, reward, progress, goal, state }] }
-    claimTask: function (id) { return api('/tasks/claim', { body: { id: id } }); },            // 領任務獎勵（贈送虹幣）：{ ok, reward, coins, paid, bonus, day, left, tasks }
+    claimTask: function (id) { return api('/tasks/claim', { body: { id: id }, headers: devHeader() }); },            // 領任務獎勵（贈送虹幣）：{ ok, reward, coins, paid, bonus, day, left, tasks }
     redeem: function (sku) { return api('/redeem', { body: { sku: sku } }).then(function (r) { state.quotaAt = 0; return r; }); },
     orders: function () { return api('/orders'); },
     addProvider: addProvider,

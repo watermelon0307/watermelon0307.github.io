@@ -214,7 +214,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   const allowed = (o: string) => !!o && (origins().includes(o) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o));
   function cors(req: Request) {
     const o = req.headers.get("origin") || "";
-    const h: Record<string, string> = { "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-admin-token", "Access-Control-Expose-Headers": "x-warmth-used, x-warmth-limit, x-warmth-cat, x-warmth-cost, x-warmth-len, x-warmth-rc, x-warmth-coins", "Access-Control-Max-Age": "86400" };
+    const h: Record<string, string> = { "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-admin-token, x-warmth-device", "Access-Control-Expose-Headers": "x-warmth-used, x-warmth-limit, x-warmth-cat, x-warmth-cost, x-warmth-len, x-warmth-rc, x-warmth-coins", "Access-Control-Max-Age": "86400" };
     if (allowed(o)) h["Access-Control-Allow-Origin"] = o;
     return h;
   }
@@ -329,6 +329,10 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   async function claimWelcome(req: Request, who: { uid: string }) {
     const n = welcomeAmount();
     if (!n) return json(req, 404, { error: "現在沒有新人禮" });
+    const had = await db("warmth_coin_tx?user_id=eq." + who.uid + "&kind=eq.welcome&select=id&limit=1");
+    if (had && had.length) return json(req, 409, { error: "新人禮已經領過了" });
+    const why = await claimGuard("welcome", who.uid, req, "welcome");
+    if (why) return json(req, 429, { error: why === "device" ? "這台裝置已經有別的帳號領過新人禮了" : "這個網路今天已經有好幾個帳號領過新人禮了，明天再試試", code: "claim_limit", why });
     const r = await rpc("warmth_welcome", { p_user: who.uid, p_amount: n });
     if (!r || !r.ok) return json(req, 409, { error: "新人禮已經領過了" });
     return json(req, 200, { ok: true, amount: n, ...(await balanceOf(who.uid)) });
@@ -342,7 +346,17 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const mine = (rows || []).find((x: any) => x.code === code);
     if (!mine) return false;
     const key = (x: any) => new Date(x.paid_at || 0).toISOString() + "|" + String(x.created_at || "") + "|" + x.code;   // 付款時間 → 建立時間 → 代碼
-    return !(rows || []).some((x: any) => x.code !== code && key(x) < key(mine));
+    if ((rows || []).some((x: any) => x.code !== code && key(x) < key(mine))) return false;
+    // 同一個付款身分（支付寶、微信的付款人）在別的帳號拿過首充：這個帳號就不再雙倍（沒有付款身分的訂單不受影響）
+    try {
+      const pk = await db("warmth_orders?code=eq." + encodeURIComponent(code) + "&select=payer_key");
+      const k = pk && pk[0] && pk[0].payer_key;
+      if (k) {
+        const other = await db("warmth_orders?payer_key=eq." + encodeURIComponent(k) + "&user_id=neq." + uid + "&kind=eq.coins&status=eq.paid" + (mode === "once" ? "" : "&sku=eq." + encodeURIComponent(sku)) + "&select=id&limit=1");
+        if (other && other.length) return false;
+      }
+    } catch (e: any) { if (!(e && e.http === 400)) throw e; }          // 還沒有 payer_key 欄位（遷移還沒套用）：照舊
+    return true;
   }
   // 還能首充雙倍的檔位
   async function firstsOf(uid: string) {
@@ -574,6 +588,46 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     return { alipay: aliOn(), alipayQR: aliOn() && (get("ALIPAY_MODE") || "auto").toLowerCase() !== "page", wechat: wxOn(), wechatH5: wxOn() && get("WECHAT_H5") === "1", stripe: stripeOn(), tipAlipay: !!(t && t.alipay), tipWechat: !!(t && t.wechat) || tipCodesOn(), tipWechatImg: !!(t && t.wechat), tipName: (t && t.name) || "", note: get("WARMTH_PAY_NOTE") || "" };
   }
   function clientIp(req: Request) { return (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || ""; }
+  // ---------- 同一台裝置、同一個網路：新人禮與每日任務不能靠開小帳號一直領（20261210_warmth_claim_limits.sql） ----------
+  // 裝置＝App 在這台裝置上隨機產生的代碼（請求標頭 x-warmth-device）；網路＝連線的 IP（IPv6 看前 64 位元）。只存 HMAC 雜湊，不存原本的值。
+  const CLAIM_DEFAULT = { welcome: { device: 1, network: 3, network_hours: 24 }, task: { device: 2, network: 6 } };
+  let claimCache: { at: number; v: any } | null = null;
+  async function claimLimits() {
+    if (claimCache && Date.now() - claimCache.at < 60_000) return claimCache.v;
+    const rows = await db("warmth_config?key=eq.claim_limits&select=value").catch(() => null);
+    const v = rows && rows[0] && rows[0].value && typeof rows[0].value === "object" ? rows[0].value : {};
+    claimCache = { at: Date.now(), v: { welcome: { ...CLAIM_DEFAULT.welcome, ...(v.welcome || {}) }, task: { ...CLAIM_DEFAULT.task, ...(v.task || {}) } } };
+    return claimCache.v;
+  }
+  async function mac(msg: string) {
+    const k = await crypto.subtle.importKey("raw", new TextEncoder().encode("warmth-claim|" + service()), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const sig = new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(msg)));
+    return Array.from(sig.subarray(0, 16), (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  function ipKey(ip: string) {
+    if (!ip.includes(":")) return ip;
+    const [h, t = ""] = ip.split("::"), a = h ? h.split(":") : [], b = t ? t.split(":") : [];
+    const g = ip.includes("::") ? [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill("0"), ...b] : a;
+    return g.slice(0, 4).map((x) => (x || "0").toLowerCase().replace(/^0+(?=.)/, "")).join(":") + "::/64";
+  }
+  async function claimMarks(req: Request) {
+    const out: string[] = [];
+    const dev = String(req.headers.get("x-warmth-device") || "").trim().toLowerCase();
+    if (/^[0-9a-f]{12,64}$/.test(dev)) out.push("d:" + await mac("dev:" + dev));
+    const ip = clientIp(req);
+    if (ip) out.push("n:" + await mac("ip:" + ipKey(ip)));
+    return out;
+  }
+  // 回傳 "" 代表可以領；"device"／"network" 代表被擋。資料庫還沒有這層（遷移沒套用）就照舊放行。
+  async function claimGuard(kind: string, uid: string, req: Request, which: "welcome" | "task") {
+    const marks = await claimMarks(req);
+    if (!marks.length) return "";
+    const lim = (await claimLimits())[which];
+    try {
+      const r = await rpc("warmth_claim_guard", { p_kind: kind, p_user: uid, p_marks: marks, p_limits: lim });
+      return r && r.ok === false && (r.why === "device" || r.why === "network") ? r.why : "";
+    } catch (e: any) { if (e && e.http === 404) return ""; throw e; }
+  }
   async function order(req: Request, who: { uid: string }) {
     const b = await req.json().catch(() => ({}));
     const kind = String(b.kind || ""), sku = String(b.sku || ""), mobile = b.mobile === true;
@@ -629,13 +683,13 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const o = rows && rows[0];
     if (!o) return json(req, 404, { error: "找不到這筆訂單" });
     if (o.status === "paid") return json(req, 200, { status: "paid" });
-    let q: { paid: boolean; amount?: number; ref?: string; currency?: string; scanned?: boolean } = { paid: false };
+    let q: { paid: boolean; amount?: number; ref?: string; currency?: string; scanned?: boolean; payer?: string } = { paid: false };
     try {
       if (o.channel === "alipay" && aliOn()) q = await alipayQuery(o.code);
       else if (o.channel === "wechat" && wxOn()) q = await wechatQuery(o.code);
     } catch (e: any) { console.error("[llm] 查詢付款：", e && e.message); }
     if (q.paid) {
-      const r = await gatewayPaid(o.code, Number(q.amount), (o.channel === "wechat" ? "wechat " : "alipay ") + (q.ref || "query"), q.currency);
+      const r = await gatewayPaid(o.code, Number(q.amount), (o.channel === "wechat" ? "wechat " : "alipay ") + (q.ref || "query"), q.currency, q.payer);
       if (r === "ok" || r === "already") return json(req, 200, { status: "paid" });
     }
     return json(req, 200, { status: o.status, scanned: !!q.scanned });   // scanned：已經掃了碼、正在手機上付款
@@ -734,6 +788,10 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     if (!t) return json(req, 404, { error: "沒有這個任務" });
     if (t.state === "todo") return json(req, 409, { error: "這個任務還沒完成", ...now });
     // 進度是上面從資料庫算的；資料庫裡同一天同一個任務只收一筆，領過（或同時送了兩次）就什麼都不給
+    if (t.state === "ready") {
+      const why = await claimGuard("task:" + now.day + ":" + id, who.uid, req, "task");
+      if (why) return json(req, 429, { error: why === "device" ? "這台裝置今天已經有別的帳號領過這個任務了" : "這個網路今天已經有很多帳號領過這個任務了", code: "claim_limit", why, ...now });
+    }
     const r = t.state === "ready" ? await rpc("warmth_task_claim", { p_user: who.uid, p_day: now.day, p_task: id, p_reward: t.reward, p_note: t.title }) : null;
     if (!r || !r.ok) return json(req, 409, { error: "這個任務今天已經領過了", ...(r ? await taskState(who.uid) : now) });
     return json(req, 200, { ok: true, reward: t.reward, ...(await balanceOf(who.uid)), ...(await taskState(who.uid)) });
@@ -785,7 +843,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
 
   // ---------- 開通（管理員確認收款、Stripe 付款成功都走這裡） ----------
   // 先把訂單從 pending 改成 paid（只有一個請求改得成功），再開通；開通失敗就改回 pending
-  async function fulfillOrder(code: string, note: string, force = false) {
+  async function fulfillOrder(code: string, note: string, force = false, payer?: string) {
     // force：付款平台（支付寶、微信、Stripe）確認收到錢了：訂單就算被取消，也要開通
     const rows = await db("warmth_orders?code=eq." + encodeURIComponent(code) + (force ? "&status=neq.paid" : "&status=in.(pending,review)"), { method: "PATCH", body: JSON.stringify({ status: "paid", paid_at: new Date().toISOString(), note: note ? note.slice(0, 200) : null }) });
     const o = rows && rows[0];
@@ -793,6 +851,8 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       const ex = await db("warmth_orders?code=eq." + encodeURIComponent(code) + "&select=status");
       return { ok: false, already: !!(ex && ex[0] && ex[0].status === "paid"), missing: !(ex && ex[0]) };
     }
+    // 付款平台給的付款人（雜湊過才存）：首充雙倍看這個（firstOf）
+    if (payer && /:.+/.test(payer)) await db("warmth_orders?id=eq." + o.id, { method: "PATCH", body: JSON.stringify({ payer_key: await mac("payer:" + payer) }) }).catch((e: any) => console.error("[llm] 付款身分沒記上：", e && e.message));
     try { await grant(o.user_id, o.kind, o.sku, undefined, o.code); }
     catch (e) { await db("warmth_orders?id=eq." + o.id, { method: "PATCH", body: JSON.stringify({ status: o.status === "review" ? "review" : "pending", paid_at: null }) }).catch(() => null); throw e; }
     return { ok: true, order: o };
@@ -881,14 +941,14 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     new URLSearchParams(raw).forEach((v, k) => { p[k] = v; });
     if (!p.sign || !(await rsaVerify(get("ALIPAY_PUBLIC_KEY"), aliContent(p, true), p.sign))) { console.error("[llm] 支付寶通知：簽章不對"); return text(400, "fail"); }
     if (p.app_id !== get("ALIPAY_APP_ID")) { console.error("[llm] 支付寶通知：app_id 不對"); return text(400, "fail"); }
-    if (p.trade_status === "TRADE_SUCCESS" || p.trade_status === "TRADE_FINISHED") await gatewayPaid(p.out_trade_no, Number(p.total_amount), "alipay " + (p.trade_no || ""));
+    if (p.trade_status === "TRADE_SUCCESS" || p.trade_status === "TRADE_FINISHED") await gatewayPaid(p.out_trade_no, Number(p.total_amount), "alipay " + (p.trade_no || ""), undefined, "alipay:" + (p.buyer_id || p.buyer_open_id || ""));
     return text(200, "success");                                               // 回 success，支付寶才不會一直重送
   }
   async function alipayQuery(code: string) {
     const n = await aliCall("alipay.trade.query", { out_trade_no: code });
     if (!n) return { paid: false };
     // 當面付：使用者掃了碼、還沒按付款時是 WAIT_BUYER_PAY
-    return { paid: n.code === "10000" && (n.trade_status === "TRADE_SUCCESS" || n.trade_status === "TRADE_FINISHED"), scanned: n.code === "10000" && n.trade_status === "WAIT_BUYER_PAY", amount: Number(n.total_amount), ref: String(n.trade_no || "") };
+    return { paid: n.code === "10000" && (n.trade_status === "TRADE_SUCCESS" || n.trade_status === "TRADE_FINISHED"), scanned: n.code === "10000" && n.trade_status === "WAIT_BUYER_PAY", amount: Number(n.total_amount), ref: String(n.trade_no || ""), payer: "alipay:" + String(n.buyer_user_id || n.buyer_open_id || "") };
   }
 
   // ---------- 微信支付 APIv3（Native 掃碼、H5） ----------
@@ -934,22 +994,22 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     if (ev.event_type !== "TRANSACTION.SUCCESS" || !ev.resource) return new Response(null, { status: 204 });
     let tx: any; try { tx = await wxDecrypt(ev.resource); } catch { console.error("[llm] 微信通知：解密失敗"); return json(req, 400, { code: "FAIL", message: "解密失敗" }); }
     if (tx.mchid !== get("WECHAT_MCH_ID") || tx.trade_state !== "SUCCESS") return new Response(null, { status: 204 });
-    await gatewayPaid(String(tx.out_trade_no), Number(tx.amount && tx.amount.total || 0) / 100, "wechat " + String(tx.transaction_id || ""), tx.amount && tx.amount.currency);
+    await gatewayPaid(String(tx.out_trade_no), Number(tx.amount && tx.amount.total || 0) / 100, "wechat " + String(tx.transaction_id || ""), tx.amount && tx.amount.currency, "wechat:" + String(tx.payer && tx.payer.openid || ""));
     return new Response(null, { status: 204 });
   }
   async function wechatQuery(code: string) {
     const r = await wxFetch("GET", "/v3/pay/transactions/out-trade-no/" + encodeURIComponent(code) + "?mchid=" + encodeURIComponent(get("WECHAT_MCH_ID")));
     if (r.status !== 200 || !r.j || !r.okSig) return { paid: false };
     // USERPAYING 只有付款碼支付才會回；Native 掃碼通常直接從 NOTPAY 變成 SUCCESS，所以「已掃碼」主要是支付寶在用
-    return { paid: r.j.trade_state === "SUCCESS", scanned: r.j.trade_state === "USERPAYING", amount: Number(r.j.amount && r.j.amount.total || 0) / 100, ref: String(r.j.transaction_id || ""), currency: r.j.amount && r.j.amount.currency };
+    return { paid: r.j.trade_state === "SUCCESS", scanned: r.j.trade_state === "USERPAYING", amount: Number(r.j.amount && r.j.amount.total || 0) / 100, ref: String(r.j.transaction_id || ""), currency: r.j.amount && r.j.amount.currency, payer: "wechat:" + String(r.j.payer && r.j.payer.openid || "") };
   }
   // 付款平台說收到錢了：金額、幣別都對得上才開通
-  async function gatewayPaid(code: string, paidCny: number, note: string, currency?: string) {
+  async function gatewayPaid(code: string, paidCny: number, note: string, currency?: string, payer?: string) {
     const rows = await db("warmth_orders?code=eq." + encodeURIComponent(code) + "&select=amount_cny,status");
     const o = rows && rows[0];
     if (!o) { console.error("[llm] 付款通知：找不到訂單", code); return "missing"; }
     if ((currency && String(currency).toUpperCase() !== "CNY") || !(Math.abs(Number(o.amount_cny) - paidCny) < 0.005)) { console.error("[llm] 付款通知：金額對不上", code, paidCny, o.amount_cny, currency); return "mismatch"; }
-    const r = await fulfillOrder(code, note, true);
+    const r = await fulfillOrder(code, note, true, payer);
     return r.ok ? "ok" : r.already ? "already" : "missing";
   }
 
