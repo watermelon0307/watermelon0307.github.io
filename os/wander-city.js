@@ -2593,7 +2593,7 @@
           plathe(it.at[0], it.at[1], pr, it.seg || 14, optOf(it.o)); keepR.push([it.at[0] - R - 2, it.at[1] - R - 2, it.at[0] + R + 2, it.at[1] + R + 2]); },
         lmglow: function (it) { for (var k = 0; k < (it.n || 6); k++) { var a = k / (it.n || 6) * TAU; pglow(it.at[0] + Math.cos(a) * it.r, it.at[1] + Math.sin(a) * it.r, it.y, it.c || [255, 214, 150], it.size || 3, 6); } }
       };
-      (S.items || []).forEach(function (it) { if (IT[it.t]) IT[it.t](it); }); late.forEach(function (f) { f(); });
+      (S.items || []).forEach(function (it) { if ((it.winter && !ICE) || (it.summer && ICE)) return; if (IT[it.t]) IT[it.t](it); }); late.forEach(function (f) { f(); });   // winter／summer：只在結冰的冬天／不結冰的季節才有
       if (S.pw !== 0) pathStrips(paths.filter(function (q) { return !q[4]; }).filter(function (q) { return gy(q[0], q[1]) < 0.3 && gy(q[2], q[3]) < 0.3; }), S.pw || 3, S.pc ? colOf(S.pc) : null);
       var TR = S.trees; if (TR && TR.n) treesAvoid(inset(P, 3.6), Math.round(TR.n * (DET > 0.5 ? 1 : DET > 0 ? 0.6 : 0.35)), r, function (x, zz) { return blocked(x, zz, 4) || gy(x, zz) > 0.3; }, TR.kinds ? function (rr) { return TR.kinds[Math.floor(rr() * TR.kinds.length)]; } : null, TR.hmin || 6.5, TR.hmax || 10);
       (S.lamps || []).forEach(function (q) { plamp(q[0], q[1], 4.4, 1); });
@@ -2928,7 +2928,7 @@
     var sig = 'g' + nodes.length + '-' + sigH.toString(36);
     return {
       def: def, season: opts.season || 'winter', mesh: M, nodes: nodes, edges: edges, sig: sig, pois: pois, poi: poiById, zones: zones,
-      lamps: new Float32Array(lamps), glows: new Float32Array(glows), clocks: clocks, ferris: ferris, show: show, piers: piers, labels: labels, river: river, metro: metroLines,
+      ice: ICE, lamps: new Float32Array(lamps), glows: new Float32Array(glows), clocks: clocks, ferris: ferris, show: show, piers: piers, labels: labels, river: river, metro: metroLines,
       dbg: DBG ? (DBG.boxes = boxes, DBG) : null,
       height: { data: hmap, n: HN, size: HS }, heightAt: heightAt, solid: solid, groundY: groundY, warp: wp, toPlan: toPlan, districtAt: districtAt, nearestPoi: nearestPoi,
       nearestNode: function (x, z, f) { return nearestNode(x, z, false, f); }, route: route, legs: legs, speed: SPEED,

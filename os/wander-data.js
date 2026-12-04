@@ -1762,6 +1762,150 @@
     { id: 'm_taidong', n: '臺東站', k: 'metro', lp: [420, -280] }, { id: 'm_fuzhoulu', n: '浮山所站', k: 'metro', lp: [980, 300] }, { id: 'm_yanerdao', n: '燕兒島路站', k: 'metro', lp: [1260, 300] }
   ]);
 
+  /* ───────── 哈爾濱：松花江（冬天結冰）、太陽島、冰雪大世界、防洪紀念塔與斯大林公園、中央大街、聖索菲亞教堂、老道外、火車站、龍塔 ───────── */
+  var hrbSleds = [], hrbBoats = [];
+  (function () { var k; for (k = 0; k < 16; k++) { var x = -620 + k * 80 + (k % 3) * 9, z = -660 + (k * 37) % 60; hrbSleds.push({ t: 'box', q: [x - 0.5, z - 0.9, x + 0.5, z + 0.9], y1: 0.7, winter: 1, o: { c: [[196, 92, 84], [92, 128, 176], [222, 190, 96], [112, 160, 128]][k % 4], noMap: true }, keep: false }); if (k % 3 === 0) hrbBoats.push({ t: 'boat', at: [x, z], ax: 'x', big: k % 2 === 0, summer: 1, c: [236, 236, 232] }); } })();
+  var harbin = {
+    id: 'harbin', name: '哈爾濱', snowGround: 0.8, en: 'HARBIN', country: '中國', lat: 45.80, lng: 126.53, tz: 8, freeze: true, flora: [null, 'pine', null, 'pine'], neon: [{ axis: 'x', at: -280, from: -420, to: 0, minTop: 8 }, { axis: 'z', at: 0, from: -420, to: 420, big: 1 }],
+    admin: [['道里區', '中央大街、索菲亞教堂、防洪紀念塔', 140, ['中央大街', '聖索菲亞教堂', '防洪紀念塔', '斯大林公園']], ['南崗區', '火車站、龍塔、果戈里大街', 100, ['火車站', '龍塔']], ['道外區', '老道外', 70, ['老道外']], ['松北區', '太陽島、冰雪大世界、大劇院', 110, ['太陽島', '冰雪大世界']],
+      ['香坊區', '', 40, []], ['平房區', '', 20, []], ['呼蘭區', '', 20, []], ['阿城區', '', 20, []], ['雙城區', '', 20, []]],
+    note: '這一版是壓縮還原：松花江橫在中間，南岸是老城，北岸是太陽島和冰雪大世界；過江走東西兩座橋。冬天江面結冰、冰雪大世界才開；其他季節那裡是一片草地和花壇。亞布力、雪鄉都在很遠的城外，沒有建。',
+    meet: '黃昏在防洪紀念塔底下會合', currency: '¥', seed: 20261213, hScale: 0.72, evergreen: false, fallbackDistrict: 'nangang',
+    bounds: { x0: -1400, x1: 1400, z0: -1100, z1: 1000 }, outer: 2400,
+    warp: { rot: -0.2, a1: 8, l1: 1100, p1: 0.3, a2: 4, l2: 480, m2: 900, p2: 0.9, b1: 0, n1: 860, q1: 0, b2: 0, n2: 370, o2: 720, q2: 0 },
+    roadW: { ave: 26, st: 15, lane: 8.5, ped: 15 },
+    water: [], riverPath: [],
+    regions: [{ id: 'city',
+      xs: [L(-1400, 'st'), L(-1260, 'lane'), L(-1120, 'st', '群力大道'), L(-980, 'lane'), L(-840, 'lane'), L(-700, 'ave', '公路大橋'), L(-560, 'lane', '通江街'), L(-420, 'st', '尚志大街'), L(-280, 'lane', '中央大街'), L(-140, 'st', '兆麟街'), L(0, 'lane'), L(140, 'st', '地段街'), L(280, 'lane', '景陽街'), L(420, 'st', '靖宇街口'), L(560, 'lane'), L(700, 'ave', '濱洲橋'), L(840, 'lane'), L(980, 'st'), L(1120, 'lane'), L(1260, 'st'), L(1400, 'st')],
+      zs: [L(-1100, 'st'), L(-960, 'lane'), L(-820, 'lane'), L(-700, 'st', '太陽島街'), L(-560, 'st', '友誼路'), L(-420, 'lane', '森林街'), L(-280, 'st', '西十二道街'), L(-140, 'lane', '透籠街'), L(0, 'ave', '經緯街'), L(140, 'lane'), L(280, 'st', '鐵路街'), L(420, 'ave', '西大直街'), L(560, 'lane'), L(700, 'st', '果戈里大街'), L(840, 'lane'), L(1000, 'st')] }],
+    over: [{ axis: 'x', at: -280, from: -420, to: 0, cls: 'ped', name: '中央大街' }],
+    commercial: [{ axis: 'x', at: -280, from: -560, to: 140 }, { axis: 'z', at: 0, from: -700, to: 700 }, { axis: 'z', at: -280, from: -560, to: 140 }, { axis: 'x', at: -140, from: -420, to: 140 }, { axis: 'z', at: 420, from: -420, to: 700 }, { axis: 'z', at: -140, from: 140, to: 700 }, { axis: 'z', at: 700, from: -140, to: 420 }],
+    leafy: [{ axis: 'z', at: -560, from: -700, to: 700 }, { axis: 'z', at: 420, from: -700, to: 700 }, { axis: 'x', at: -700, from: -560, to: 1000 }, { axis: 'x', at: 700, from: -560, to: 1000 }],
+    links: [],
+    plan: { views: ['flood', 'sophia', 'iceworld', 'taiyang', 'longta'], rainViews: ['cafe_old', 'tea'], firstView: 'flood', night: ['central', 'sophia', 'dessert'], lunch: 'noodle', dinner: 'snack', skyline: 'longta' },
+    climate: { temp: { winter: [-24, -12], spring: [2, 14], summer: [18, 28], autumn: [3, 14] }, wx: { winter: [['clear', 40], ['partly', 18], ['cloudy', 10], ['snow', 32]], spring: [['clear', 38], ['partly', 28], ['cloudy', 18], ['drizzle', 8], ['rain', 4], ['snow', 4]], summer: [['clear', 30], ['partly', 28], ['cloudy', 14], ['drizzle', 8], ['rain', 12], ['storm', 8]], autumn: [['clear', 44], ['partly', 28], ['cloudy', 16], ['drizzle', 6], ['rain', 3], ['snow', 3]] } },
+    home: { look: [0, 0, -300], pos: [-500, 1700, 2100], fov: 30 },
+    metro: [{ id: 'L2', name: '2 號線', color: '#8FBF9A', stops: ['m_iceworld', 'm_taiyang', 'm_central', 'm_shangzhi', 'm_station', 'm_museum'] }, { id: 'L1', name: '1 號線', color: '#D98A8A', stops: ['m_qunli', 'm_station', 'm_longta'] }],
+    zones: [
+      { id: 'river_w', type: 'scene', rect: [-1400, -700, -700, -560], scene: { ground: 'walk', items: [{ t: 'water', q: [-1386, -690, -716, -584], ax: 'x', rim: false }, { t: 'row', a: [-1380, -574], b: [-720, -574], kind: 'willow', gap: 16 }], paths: [[-1380, -570, -1050, -570], [-1050, -570, -720, -570]], pw: 3, hub: [-1050, -570], pos: [-1050, -640], top: 2, spots: [[-1050, -570], [-1380, -570], [-720, -570]], gates: [['S', -1050, -1050, -570]] } },
+      { id: 'river_e', type: 'scene', rect: [700, -700, 1400, -560], scene: { ground: 'walk', items: [{ t: 'water', q: [716, -690, 1386, -584], ax: 'x', rim: false }, { t: 'row', a: [720, -574], b: [1380, -574], kind: 'willow', gap: 16 }], paths: [[720, -570, 1050, -570], [1050, -570, 1380, -570]], pw: 3, hub: [1050, -570], pos: [1050, -640], top: 2, spots: [[1050, -570], [720, -570], [1380, -570]], gates: [['S', 1050, 1050, -570]] } },
+      { id: 'river', type: 'scene', rect: [-700, -700, 700, -560], scene: { ground: 'walk',
+        items: [{ t: 'water', q: [-684, -690, 684, -596], ax: 'x', rim: false },
+          { t: 'ramp', q: [-80, -690, -68, -600], ya: 0.3, yb: 9, c: [206, 232, 246], winter: 1 }, { t: 'box', q: [-84, -600, -64, -592], y1: 9, winter: 1, o: { c: [196, 228, 246], st: 'curtain', cl: 'flood', noMap: true }, keep: false }, { t: 'lmglow', at: [-74, -640], r: 10, y: 3, n: 6, size: 5, c: [140, 210, 255], winter: 1 },
+          { t: 'row', a: [-660, -584], b: [-320, -584], kind: 'willow', gap: 14 }, { t: 'row', a: [-240, -584], b: [660, -584], kind: 'willow', gap: 14 }, { t: 'row', a: [-650, -580], b: [650, -580], bench: 1, gap: 30 }, { t: 'row', a: [-660, -576], b: [660, -576], lamp: 1, gap: 40 }
+        ].concat(hrbSleds).concat(hrbBoats),
+        paths: [[-680, -570, -280, -570], [-280, -570, 0, -570], [0, -570, 680, -570], [0, -570, 0, -620], [0, -620, -200, -640], [0, -620, 200, -640]],
+        pw: 3.2, hub: [-280, -570], pos: [0, -640], top: 4, spots: [[-280, -570], [0, -570], [0, -620], [-200, -640], [200, -640], [-680, -570], [680, -570]], gates: [['S', -280, -280, -570], ['S', 0, 0, -570]] } },
+      { id: 'taiyang', type: 'scene', rect: [-700, -1100, 0, -700], scene: {
+        items: [
+          { t: 'lake', e: [-420, -900, 110, 70, 0.2], boats: 8, gap: 0.14, kinds: ['willow', 'pine'], lamps: 0.25 }, { t: 'bridge', at: [-300, -900], len: 16, w: 3.4, ax: 'x', arc: 1.4 },
+          { t: 'lathe', at: [-120, -1000], prof: [[40, 0.15], [44, 6], [40, 14], [26, 22], [0.05, 26]], seg: 22, o: { c: [240, 240, 238], st: 'curtain', cl: 'flood', seed: 3, map: true } }, { t: 'lathe', at: [-170, -960], prof: [[22, 0.15], [24, 4], [18, 10], [0.05, 13]], seg: 18, o: { c: [240, 240, 238], st: 'curtain', cl: 'flood', seed: 5, map: true } },
+          { t: 'box', q: [-600, -780, -560, -756], y1: 7, o: { c: [228, 204, 140], st: 'hist', roof: 'gable', rc: [120, 150, 130], rise: 4 } }, { t: 'frust', at: [-580, -768], a: [4, 4], b: [0.3, 0.3], y0: 11, y1: 19, o: { c: [120, 150, 130], st: 'tile' } },
+          { t: 'lathe', at: [-520, -770], prof: [[0.05, 0.15], [1.5, 0.9], [1.5, 2.1], [0.6, 2.8], [1, 3.4], [1, 4.3], [0.05, 4.9]], seg: 10, winter: 1, o: { c: [246, 248, 250] }, keep: false }, { t: 'lathe', at: [-500, -790], prof: [[0.05, 0.15], [1.5, 0.9], [1.5, 2.1], [0.6, 2.8], [1, 3.4], [1, 4.3], [0.05, 4.9]], seg: 10, winter: 1, o: { c: [246, 248, 250] }, keep: false }, { t: 'lathe', at: [-250, -780], prof: [[0.05, 0.15], [1.5, 0.9], [1.5, 2.1], [0.6, 2.8], [1, 3.4], [1, 4.3], [0.05, 4.9]], seg: 10, winter: 1, o: { c: [246, 248, 250] }, keep: false }, { t: 'rock', at: [-640, -960], r: 5, h: 5, n: 4 }, { t: 'pav', at: [-560, -1000], r: 3.4, n: 6 }, { t: 'pav', at: [-300, -820], r: 3.2, n: 8 }
+        ],
+        paths: [[-350, -716, -350, -770], [-350, -770, -420, -810], [-420, -810, -560, -870], [-560, -870, -560, -960], [-560, -960, -420, -990], [-420, -990, -280, -940], [-280, -940, -280, -860], [-280, -860, -350, -770], [-280, -940, -200, -920]],
+        pw: 3, hub: [-350, -770], pos: [-420, -900], top: 26, spots: [[-350, -770], [-560, -870], [-420, -990], [-280, -940], [-200, -920], [-560, -960]], gates: [['S', -350, -350, -716]], trees: { n: 420, kinds: ['pine', null, 'pine', 'willow', 'maple'] } } },
+      { id: 'iceworld', type: 'scene', rect: [0, -1100, 700, -700], scene: {
+        items: [
+          { t: 'box', q: [326.6, -975.6, 373.4, -944.4], y1: 18.2, winter: 1, o: { c: [196, 228, 246], st: 'curtain', cl: 'flood', seed: 1 } }, { t: 'lathe', at: [326.6, -960], prof: [[7.8, 0.15], [7.8, 28.6], [9.1, 29.9], [0.05, 44.2]], seg: 10, winter: 1, o: { c: [196, 228, 246], st: 'curtain', cl: 'flood', seed: 2 } }, { t: 'lathe', at: [373.4, -960], prof: [[7.8, 0.15], [7.8, 28.6], [9.1, 29.9], [0.05, 44.2]], seg: 10, winter: 1, o: { c: [196, 228, 246], st: 'curtain', cl: 'flood', seed: 2 } }, { t: 'dome', at: [350, -960], y: 18.2, r: 9.1, drum: 6.5, sq: 1.5, winter: 1, o: { c: [196, 228, 246], st: 'curtain', cl: 'flood', seed: 3 } }, { t: 'lmglow', at: [350, -960], r: 28.6, y: 10.4, n: 10, size: 8, winter: 1, c: [120, 200, 255] }, { t: 'lmglow', at: [350, -960], r: 20.8, y: 31.2, n: 8, size: 8, winter: 1, c: [160, 255, 190] }, { t: 'box', q: [165.6, -889.6, 194.4, -870.4], y1: 11.2, winter: 1, o: { c: [196, 228, 246], st: 'curtain', cl: 'flood', seed: 2 } }, { t: 'lathe', at: [165.6, -880], prof: [[4.8, 0.15], [4.8, 17.6], [5.6, 18.4], [0.05, 27.2]], seg: 10, winter: 1, o: { c: [196, 228, 246], st: 'curtain', cl: 'flood', seed: 3 } }, { t: 'lathe', at: [194.4, -880], prof: [[4.8, 0.15], [4.8, 17.6], [5.6, 18.4], [0.05, 27.2]], seg: 10, winter: 1, o: { c: [196, 228, 246], st: 'curtain', cl: 'flood', seed: 3 } }, { t: 'dome', at: [180, -880], y: 11.2, r: 5.6, drum: 4.0, sq: 1.5, winter: 1, o: { c: [196, 228, 246], st: 'curtain', cl: 'flood', seed: 4 } }, { t: 'lmglow', at: [180, -880], r: 17.6, y: 6.4, n: 10, size: 8, winter: 1, c: [160, 255, 190] }, { t: 'lmglow', at: [180, -880], r: 12.8, y: 19.2, n: 8, size: 8, winter: 1, c: [255, 210, 120] }, { t: 'box', q: [505.6, -889.6, 534.4, -870.4], y1: 11.2, winter: 1, o: { c: [196, 228, 246], st: 'curtain', cl: 'flood', seed: 3 } }, { t: 'lathe', at: [505.6, -880], prof: [[4.8, 0.15], [4.8, 17.6], [5.6, 18.4], [0.05, 27.2]], seg: 10, winter: 1, o: { c: [196, 228, 246], st: 'curtain', cl: 'flood', seed: 4 } }, { t: 'lathe', at: [534.4, -880], prof: [[4.8, 0.15], [4.8, 17.6], [5.6, 18.4], [0.05, 27.2]], seg: 10, winter: 1, o: { c: [196, 228, 246], st: 'curtain', cl: 'flood', seed: 4 } }, { t: 'dome', at: [520, -880], y: 11.2, r: 5.6, drum: 4.0, sq: 1.5, winter: 1, o: { c: [196, 228, 246], st: 'curtain', cl: 'flood', seed: 5 } }, { t: 'lmglow', at: [520, -880], r: 17.6, y: 6.4, n: 10, size: 8, winter: 1, c: [255, 210, 120] }, { t: 'lmglow', at: [520, -880], r: 12.8, y: 19.2, n: 8, size: 8, winter: 1, c: [255, 120, 170] },
+          { t: 'box', q: [300, -1004, 400, -990], y1: 20, winter: 1, o: { c: [196, 228, 246], st: 'curtain', cl: 'flood', seed: 11 } }, { t: 'lathe', at: [300, -997], prof: [[10, 0.15], [10, 34], [11.4, 35], [0.05, 52]], seg: 10, winter: 1, o: { c: [196, 228, 246], st: 'curtain', cl: 'flood', seed: 12 } }, { t: 'lathe', at: [400, -997], prof: [[10, 0.15], [10, 34], [11.4, 35], [0.05, 52]], seg: 10, winter: 1, o: { c: [196, 228, 246], st: 'curtain', cl: 'flood', seed: 13 } },
+          { t: 'dome', at: [350, -1010], y: 0.15, r: 16, drum: 30, sq: 1.6, winter: 1, o: { c: [196, 228, 246], st: 'curtain', cl: 'flood', seed: 14 } }, { t: 'lmglow', at: [350, -1000], r: 40, y: 14, n: 14, size: 10, winter: 1, c: [255, 120, 170] }, { t: 'lmglow', at: [350, -1000], r: 30, y: 36, n: 10, size: 10, winter: 1, c: [120, 200, 255] }, { t: 'lmglow', at: [350, -1010], r: 12, y: 56, n: 6, size: 10, winter: 1, c: [160, 255, 190] },
+          { t: 'box', q: [60, -1084, 640, -1078], y1: 6, winter: 1, o: { c: [196, 228, 246], st: 'curtain', cl: 'flood', seed: 15, noMap: true }, keep: false }, { t: 'lathe', at: [60, -1081], prof: [[5, 0.15], [5, 12], [0.05, 20]], seg: 8, winter: 1, o: { c: [196, 228, 246], st: 'curtain', cl: 'flood' }, keep: false }, { t: 'lathe', at: [640, -1081], prof: [[5, 0.15], [5, 12], [0.05, 20]], seg: 8, winter: 1, o: { c: [196, 228, 246], st: 'curtain', cl: 'flood' }, keep: false },
+          { t: 'lathe', at: [440, -790], prof: [[0.05, 0.15], [2.6, 1.4], [2.6, 3.6], [1, 4.8], [1.8, 5.8], [1.8, 7.4], [0.05, 8.4]], seg: 10, winter: 1, o: { c: [246, 248, 250] }, keep: false }, { t: 'lathe', at: [260, -820], prof: [[0.05, 0.15], [2.6, 1.4], [2.6, 3.6], [1, 4.8], [1.8, 5.8], [1.8, 7.4], [0.05, 8.4]], seg: 10, winter: 1, o: { c: [246, 248, 250] }, keep: false }, { t: 'lathe', at: [420, -850], prof: [[0.05, 0.15], [2.6, 1.4], [2.6, 3.6], [1, 4.8], [1.8, 5.8], [1.8, 7.4], [0.05, 8.4]], seg: 10, winter: 1, o: { c: [246, 248, 250] }, keep: false }, { t: 'lathe', at: [560, -780], prof: [[0.05, 0.15], [2.6, 1.4], [2.6, 3.6], [1, 4.8], [1.8, 5.8], [1.8, 7.4], [0.05, 8.4]], seg: 10, winter: 1, o: { c: [246, 248, 250] }, keep: false },
+          { t: 'wheel', at: [600, -1010], r: 40, ax: 'x', winter: 1 }, { t: 'ramp', q: [90, -1060, 104, -940], ya: 16, yb: 0.3, c: [206, 232, 246], winter: 1 }, { t: 'box', q: [84, -1076, 110, -1060], y1: 16, winter: 1, o: { c: [196, 228, 246], st: 'curtain', cl: 'flood', seed: 9 } },
+          { t: 'lathe', at: [240, -760], prof: [[0.05, 0.15], [1.5, 0.9], [1.5, 2.1], [0.6, 2.8], [1, 3.4], [1, 4.3], [0.05, 4.9]], seg: 10, winter: 1, o: { c: [246, 248, 250] }, keep: false }, { t: 'lathe', at: [264, -770], prof: [[0.05, 0.15], [1.5, 0.9], [1.5, 2.1], [0.6, 2.8], [1, 3.4], [1, 4.3], [0.05, 4.9]], seg: 10, winter: 1, o: { c: [246, 248, 250] }, keep: false }, { t: 'lathe', at: [470, -760], prof: [[0.05, 0.15], [1.5, 0.9], [1.5, 2.1], [0.6, 2.8], [1, 3.4], [1, 4.3], [0.05, 4.9]], seg: 10, winter: 1, o: { c: [246, 248, 250] }, keep: false }, { t: 'lathe', at: [130, -820], prof: [[0.05, 0.15], [1.5, 0.9], [1.5, 2.1], [0.6, 2.8], [1, 3.4], [1, 4.3], [0.05, 4.9]], seg: 10, winter: 1, o: { c: [246, 248, 250] }, keep: false },
+          { t: 'box', q: [330, -742, 370, -734], y0: 5, y1: 9, winter: 1, o: { c: [196, 228, 246], st: 'curtain', cl: 'flood', noMap: true }, keep: false }, { t: 'box', q: [330, -742, 336, -734], y1: 5, winter: 1, o: { c: [196, 228, 246], st: 'curtain', cl: 'flood', noMap: true }, keep: false }, { t: 'box', q: [364, -742, 370, -734], y1: 5, winter: 1, o: { c: [196, 228, 246], st: 'curtain', cl: 'flood', noMap: true }, keep: false },
+          { t: 'lake', e: [350, -900, 60, 40, 0.1], boats: 6, willow: false, summer: 1 }, { t: 'row', a: [60, -720], b: [640, -720], planter: 1, gap: 26, fc: [214, 112, 120], summer: 1 }, { t: 'row', a: [330, -770], b: [330, -850], lantern: 1, gap: 16 }, { t: 'row', a: [370, -770], b: [370, -850], lantern: 1, gap: 16 }
+        ],
+        paths: [[350, -716, 350, -760], [350, -760, 350, -860], [350, -760, 200, -800], [200, -800, 150, -900], [350, -760, 500, -800], [500, -800, 560, -920], [150, -900, 200, -1000], [560, -920, 480, -1010], [200, -1000, 340, -1050], [340, -1050, 480, -1010]],
+        pw: 3.4, hub: [350, -760], pos: [350, -900], top: 40, spots: [[350, -760], [200, -800], [500, -800], [150, -900], [560, -920], [340, -1050], [350, -860]], gates: [['S', 350, 350, -716]], trees: { n: 120, kinds: ['pine', 'pine', null] } } },
+      { id: 'stalin', type: 'scene', rect: [-420, -560, -140, -420], scene: {
+        items: [{ t: 'lathe', at: [-254.8, -503.0], prof: [[0.9, 0.15], [0.7, 0.6], [0.7, 8.4], [1, 8.8], [1, 9.4]], seg: 8, o: { c: [226, 220, 206] }, keep: false }, { t: 'lathe', at: [-257.4, -507.9], prof: [[0.9, 0.15], [0.7, 0.6], [0.7, 8.4], [1, 8.8], [1, 9.4]], seg: 8, o: { c: [226, 220, 206] }, keep: false }, { t: 'lathe', at: [-261.5, -512.1], prof: [[0.9, 0.15], [0.7, 0.6], [0.7, 8.4], [1, 8.8], [1, 9.4]], seg: 8, o: { c: [226, 220, 206] }, keep: false }, { t: 'lathe', at: [-266.9, -515.3], prof: [[0.9, 0.15], [0.7, 0.6], [0.7, 8.4], [1, 8.8], [1, 9.4]], seg: 8, o: { c: [226, 220, 206] }, keep: false }, { t: 'lathe', at: [-273.2, -517.3], prof: [[0.9, 0.15], [0.7, 0.6], [0.7, 8.4], [1, 8.8], [1, 9.4]], seg: 8, o: { c: [226, 220, 206] }, keep: false }, { t: 'lathe', at: [-280.0, -518.0], prof: [[0.9, 0.15], [0.7, 0.6], [0.7, 8.4], [1, 8.8], [1, 9.4]], seg: 8, o: { c: [226, 220, 206] }, keep: false }, { t: 'lathe', at: [-286.8, -517.3], prof: [[0.9, 0.15], [0.7, 0.6], [0.7, 8.4], [1, 8.8], [1, 9.4]], seg: 8, o: { c: [226, 220, 206] }, keep: false }, { t: 'lathe', at: [-293.1, -515.3], prof: [[0.9, 0.15], [0.7, 0.6], [0.7, 8.4], [1, 8.8], [1, 9.4]], seg: 8, o: { c: [226, 220, 206] }, keep: false }, { t: 'lathe', at: [-298.5, -512.1], prof: [[0.9, 0.15], [0.7, 0.6], [0.7, 8.4], [1, 8.8], [1, 9.4]], seg: 8, o: { c: [226, 220, 206] }, keep: false }, { t: 'lathe', at: [-302.6, -507.9], prof: [[0.9, 0.15], [0.7, 0.6], [0.7, 8.4], [1, 8.8], [1, 9.4]], seg: 8, o: { c: [226, 220, 206] }, keep: false }, { t: 'lathe', at: [-305.2, -503.0], prof: [[0.9, 0.15], [0.7, 0.6], [0.7, 8.4], [1, 8.8], [1, 9.4]], seg: 8, o: { c: [226, 220, 206] }, keep: false }, { t: 'beam', a: [-254.8, 9.9, -503.0], b: [-257.4, 9.9, -507.9], w: 1.4, c: [226, 220, 206] }, { t: 'beam', a: [-257.4, 9.9, -507.9], b: [-261.5, 9.9, -512.1], w: 1.4, c: [226, 220, 206] }, { t: 'beam', a: [-261.5, 9.9, -512.1], b: [-266.9, 9.9, -515.3], w: 1.4, c: [226, 220, 206] }, { t: 'beam', a: [-266.9, 9.9, -515.3], b: [-273.2, 9.9, -517.3], w: 1.4, c: [226, 220, 206] }, { t: 'beam', a: [-273.2, 9.9, -517.3], b: [-280.0, 9.9, -518.0], w: 1.4, c: [226, 220, 206] }, { t: 'beam', a: [-280.0, 9.9, -518.0], b: [-286.8, 9.9, -517.3], w: 1.4, c: [226, 220, 206] }, { t: 'beam', a: [-286.8, 9.9, -517.3], b: [-293.1, 9.9, -515.3], w: 1.4, c: [226, 220, 206] }, { t: 'beam', a: [-293.1, 9.9, -515.3], b: [-298.5, 9.9, -512.1], w: 1.4, c: [226, 220, 206] }, { t: 'beam', a: [-298.5, 9.9, -512.1], b: [-302.6, 9.9, -507.9], w: 1.4, c: [226, 220, 206] }, { t: 'beam', a: [-302.6, 9.9, -507.9], b: [-305.2, 9.9, -503.0], w: 1.4, c: [226, 220, 206] }, { t: 'disc', at: [-280, -470], r: 20, c: 'cream', pave: 1 }, { t: 'lathe', at: [-280, -500], prof: [[8, 0.15], [8, 1.6], [3.4, 2.2], [2.6, 20], [3.6, 21], [3.6, 23], [0.05, 23]], seg: 12, o: { c: [226, 220, 206], cl: 'flood', map: true } }, { t: 'lathe', at: [-280, -500], prof: [[1.6, 23], [1.2, 26.4], [0.05, 28]], seg: 8, o: { c: [150, 140, 120] }, keep: false }, { t: 'lmglow', at: [-280, -500], r: 10, y: 6, n: 8, size: 6, c: [255, 210, 150] }, { t: 'row', a: [-400, -536], b: [-320, -536], kind: 'pine', gap: 11 }, { t: 'row', a: [-240, -536], b: [-160, -536], kind: 'pine', gap: 11 }, { t: 'row', a: [-320, -444], b: [-240, -444], lantern: 1, gap: 16 }, { t: 'lathe', at: [-360, -470], prof: [[0.05, 0.15], [1.5, 0.9], [1.5, 2.1], [0.6, 2.8], [1, 3.4], [1, 4.3], [0.05, 4.9]], seg: 10, winter: 1, o: { c: [246, 248, 250] }, keep: false }, { t: 'lathe', at: [-200, -470], prof: [[0.05, 0.15], [1.5, 0.9], [1.5, 2.1], [0.6, 2.8], [1, 3.4], [1, 4.3], [0.05, 4.9]], seg: 10, winter: 1, o: { c: [246, 248, 250] }, keep: false }],
+        paths: [[-280, -434, -280, -470], [-280, -470, -316, -484], [-316, -484, -316, -544], [-316, -544, -280, -544], [-280, -470, -390, -470], [-280, -470, -170, -470]], pw: 3, hub: [-280, -470], pos: [-280, -498], top: 12, spots: [[-280, -470], [-390, -470], [-170, -470], [-280, -544]], gates: [['S', -280, -280, -434], ['N', -280, -280, -544]], trees: { n: 40, kinds: ['pine', null, 'willow'] } } },
+      { id: 'sophia', type: 'scene', rect: [-140, -280, 140, -140], scene: { ground: 'plaza',
+        items: [
+          { t: 'box', q: [-14, -238, 14, -182], y1: 17, o: { c: [150, 84, 70], st: 'lilong', seed: 2 } }, { t: 'box', q: [-28, -224, 28, -196], y1: 17, o: { c: [150, 84, 70], st: 'lilong', seed: 3 } },
+          { t: 'lathe', at: [0, -210], prof: [[9.4, 17], [9.4, 26], [10, 26.4]], seg: 12, o: { c: [150, 84, 70], st: 'lilong' }, keep: false }, { t: 'lathe', at: [0, -210], prof: [[9.6, 26.4], [11.6, 30], [11.2, 34], [7.4, 38.4], [2.6, 41.6], [0.8, 43], [0.4, 47]], seg: 14, o: { c: [86, 118, 96], cl: 'flood' }, keep: false },
+          { t: 'beam', a: [0, 47, -210], b: [0, 51, -210], w: 0.3, c: 'gold' }, { t: 'beam', a: [-1.2, 49.6, -210], b: [1.2, 49.6, -210], w: 0.3, c: 'gold' },
+          { t: 'frust', at: [-22, -210], a: [5.4, 5.4], b: [0.3, 0.3], y0: 17, y1: 30, o: { c: [86, 118, 96], st: 'tile' } }, { t: 'frust', at: [22, -210], a: [5.4, 5.4], b: [0.3, 0.3], y0: 17, y1: 30, o: { c: [86, 118, 96], st: 'tile' } }, { t: 'frust', at: [0, -232], a: [5.4, 5.4], b: [0.3, 0.3], y0: 17, y1: 30, o: { c: [86, 118, 96], st: 'tile' } },
+          { t: 'box', q: [-6, -182, 6, -172], y1: 24, o: { c: [150, 84, 70], st: 'lilong', seed: 5 } }, { t: 'frust', at: [0, -177], a: [6, 5], b: [0.3, 0.3], y0: 24, y1: 36, o: { c: [86, 118, 96], st: 'tile' } },
+          { t: 'lmglow', at: [0, -210], r: 34, y: 8, n: 12, size: 7, c: [255, 200, 130] }, { t: 'lmglow', at: [0, -210], r: 12, y: 32, n: 8, size: 6, c: [255, 220, 170] },
+          { t: 'row', a: [-120, -156], b: [-30, -156], lantern: 1, gap: 18 }, { t: 'row', a: [30, -156], b: [120, -156], lantern: 1, gap: 18 }, { t: 'row', a: [-124, -264], b: [-124, -160], kind: 'pine', gap: 14 }, { t: 'row', a: [124, -264], b: [124, -160], kind: 'pine', gap: 14 }, { t: 'row', a: [-90, -164], b: [-40, -164], bench: 1, gap: 16 }, { t: 'row', a: [40, -164], b: [90, -164], bench: 1, gap: 16 }
+        ],
+        paths: [[0, -150, 0, -164], [0, -164, -60, -164], [-60, -164, -60, -256], [-60, -256, 60, -256], [60, -256, 60, -164], [60, -164, 0, -164], [-126, -164, -60, -164], [60, -164, 126, -164]],
+        pw: 0, hub: [0, -164], pos: [0, -210], top: 50, spots: [[0, -164], [-60, -164], [60, -164], [-60, -256], [60, -256]], gates: [['S', 0, 0, -150], ['W', -164, -126, -164], ['E', -164, 126, -164]] } },
+      { id: 'station', type: 'scene', rect: [140, 140, 420, 280], scene: { ground: 'plaza',
+        items: [{ t: 'box', q: [190, 160, 370, 204], y1: 15, o: { c: [222, 206, 150], st: 'hist', seed: 4 } }, { t: 'box', q: [256, 154, 304, 210], y1: 20, o: { c: [222, 206, 150], st: 'hist', seed: 6 } }, { t: 'dome', at: [280, 182], y: 20, r: 11, drum: 4, sq: 1.2, o: { c: [120, 150, 130], cl: 'flood' } },
+          { t: 'frust', at: [200, 182], a: [9, 9], b: [0.3, 0.3], y0: 15, y1: 26, o: { c: [120, 150, 130], st: 'tile' } }, { t: 'frust', at: [360, 182], a: [9, 9], b: [0.3, 0.3], y0: 15, y1: 26, o: { c: [120, 150, 130], st: 'tile' } },
+          { t: 'row', a: [170, 250], b: [390, 250], lantern: 1, gap: 22 }, { t: 'row', a: [164, 262], b: [396, 262], kind: 'pine', gap: 16 }, { t: 'lmglow', at: [280, 196], r: 50, y: 6, n: 12, size: 6, c: [255, 210, 150] }],
+        paths: [[280, 268, 280, 232], [280, 232, 180, 232], [280, 232, 380, 232]], pw: 0, hub: [280, 232], pos: [280, 190], top: 34, spots: [[280, 232], [180, 232], [380, 232]], gates: [['S', 280, 280, 268]] } },
+      { id: 'longta', type: 'scene', rect: [560, 420, 700, 560], scene: { ground: 'plaza',
+        items: [{ t: 'lathe', at: [630, 490], prof: [[20, 0.15], [11, 34], [6, 90], [4.4, 170], [5, 176], [13, 186], [14, 196], [9, 204], [3.4, 210], [2, 240], [0.3, 300]], seg: 8, o: { c: [214, 204, 180], map: true } },
+          { t: 'lathe', at: [630, 490], prof: [[14.2, 187], [14.4, 195]], seg: 12, o: { st: 'curtain', cl: 'office', c: [120, 150, 180] }, keep: false }, { t: 'lmglow', at: [630, 490], r: 14, y: 191, n: 10, size: 7, c: [255, 190, 120] }, { t: 'lmglow', at: [630, 490], r: 8, y: 80, n: 6, size: 7, c: [255, 170, 110] }, { t: 'lmglow', at: [630, 490], r: 3, y: 260, n: 3, size: 7, c: [255, 120, 100] }],
+        paths: [[630, 546, 630, 524], [630, 524, 590, 524], [630, 524, 670, 524]], pw: 0, hub: [630, 524], pos: [630, 490], top: 300, spots: [[630, 524], [590, 524], [670, 524]], gates: [['S', 630, 630, 546]] } }
+    ],
+    districts: {
+      daoli: { name: '道里', typo: [['bund', 0.4], ['perim', 0.6]], floors: [4, 6], tower: [10, 14] },
+      daowai: { name: '道外', typo: [['perim', 0.55], ['rows', 0.25], ['mid', 0.2]], floors: [2, 4], tower: [8, 12] },
+      nangang: { name: '南崗', typo: [['perim', 0.4], ['mid', 0.35], ['tower', 0.25]], floors: [5, 9], tower: [18, 30] },
+      qunli: { name: '群力', typo: [['tower', 0.55], ['slabs', 0.45]], floors: [6, 10], tower: [22, 40] },
+      songbei: { name: '松北', typo: [['slabs', 0.5], ['villas', 0.3], ['green', 0.2]], floors: [4, 8], tower: [14, 22] },
+      south: { name: '香坊', typo: [['slabs', 0.5], ['mid', 0.5]], floors: [5, 8], tower: [14, 24] }
+    },
+    district: function (x, z) {
+      if (z < -700) return 'songbei';
+      if (x < -700) return 'qunli';
+      if (z < 140 && x < 140) return 'daoli';
+      if (z < 140) return 'daowai';
+      if (z < 700) return 'nangang';
+      return 'south';
+    },
+    pois: []
+  };
+  harbin.pois = shops(harbin, [
+    { id: 'inn', n: '中央大街・老俄客棧', short: '老俄客棧', k: 'stay', near: [-140, -210], desc: '老洋樓改的旅舍，暖氣很足，窗戶是雙層的。' },
+    { id: 'baozi', n: '巷口大包子', k: 'breakfast', near: [-420, -210], h: [6, 13], c: 12, seats: 14, tags: ['salty', 'local', 'cheap'], desc: '拳頭大的排骨包子，配一碗大碴粥。' },
+    { id: 'lieba', n: '老鼎豐・麵包房', short: '麵包房', k: 'breakfast', near: [-280, -350], h: [7, 20], c: 18, seats: 12, tags: ['sweet', 'local'], desc: '大列巴、紅腸、一杯格瓦斯。' },
+    { id: 'russian', n: '塔道斯・俄式西餐', short: '俄式西餐', k: 'restaurant', near: [-280, -140], h: [11, 21.5], c: 128, seats: 50, tags: ['western', 'rich', 'local'], desc: '紅菜湯、罐燜牛肉、奶汁烤魚，地下室裡點著蠟燭。' },
+    { id: 'guobaorou', n: '老廚家・鍋包肉', short: '鍋包肉', k: 'restaurant', near: [280, -140], h: [10.5, 21], c: 78, seats: 50, tags: ['local', 'sweet', 'rich'], desc: '剛出鍋的鍋包肉，酸甜的味道嗆得人咳嗽。' },
+    { id: 'tieguo', n: '鐵鍋燉', k: 'restaurant', near: [140, 350], h: [11, 22], c: 88, seats: 44, tags: ['local', 'rich', 'salty'], desc: '一口大鐵鍋燉大鵝，鍋邊貼一圈玉米餅子。' },
+    { id: 'noodle', n: '冷麵與烤冷麵', k: 'noodle', near: [-140, 70], h: [8, 22], c: 18, seats: 18, tags: ['salty', 'cold', 'local', 'cheap'], desc: '酸甜的冷麵，門口現做烤冷麵。' },
+    { id: 'cafe_old', n: '露西亞咖啡', k: 'cafe', near: [-420, -350], h: [9, 22], c: 46, seats: 20, tags: ['coffee', 'quiet', 'history'], desc: '滿屋子老照片和老鋼琴的小咖啡館。' },
+    { id: 'cafe_cat', n: '果戈里書店咖啡', short: '書店咖啡', k: 'cafe', near: [0, 700], h: [9.5, 22], c: 42, seats: 22, tags: ['coffee', 'quiet', 'cat'], desc: '像老圖書館一樣的書店，店貓叫列巴。' },
+    { id: 'cafe_river', n: '江畔咖啡', k: 'cafe', near: [-560, -490], h: [8.5, 21.5], c: 46, seats: 22, tags: ['coffee', 'view'], desc: '窗外是結冰的江面。' },
+    { id: 'cafe_cbd', n: '西大直街咖啡', k: 'cafe', near: [350, 420], h: [7.5, 21], c: 44, seats: 22, tags: ['coffee', 'sweet'], desc: '學校旁邊的小咖啡館。' },
+    { id: 'dessert', n: '馬迭爾冰棍', k: 'dessert', near: [-280, -280], h: [8, 23], c: 8, seats: 6, tags: ['sweet', 'cold', 'local'], desc: '零下二十度站在街上吃冰棍；還有糖葫蘆和凍梨。' },
+    { id: 'tea', n: '暖爐茶館', k: 'tea', near: [-140, -350], h: [9.5, 22], c: 48, seats: 26, tags: ['tea', 'quiet'], desc: '進門先把眼鏡上的霧擦掉，要一壺熱紅茶。' },
+    { id: 'snack', n: '中央大街小吃', k: 'snack', near: [-280, -210], street: [[-280, -410], [-280, -10]], h: [10, 23], c: 28, seats: 60, tags: ['salty', 'sweet', 'local', 'cheap'], desc: '紅腸、烤冷麵、糖葫蘆、冰棍、烤地瓜，一路吃過去。' },
+    { id: 'bistro', n: '格瓦斯小酒館', k: 'bistro', near: [-420, -70], h: [11.5, 24], c: 108, seats: 28, tags: ['wine', 'western', 'rich'], desc: '啤酒用大玻璃杯裝，配一盤紅腸和酸黃瓜。' },
+    { id: 'conv1', n: '日月便利・中央大街店', short: '日月便利', k: 'conv', near: [-280, -70], c: 15, desc: '24 小時。' }, { id: 'conv2', n: '日月便利・索菲亞店', short: '日月便利', k: 'conv', near: [140, -210], c: 15, desc: '24 小時。' },
+    { id: 'conv3', n: '日月便利・火車站店', short: '日月便利', k: 'conv', near: [140, 210], c: 15, desc: '24 小時。' }, { id: 'conv4', n: '日月便利・龍塔店', short: '日月便利', k: 'conv', near: [560, 420], c: 15, desc: '24 小時。' },
+    { id: 'book', n: '果戈里書店', k: 'book', near: [140, 700], h: [9.5, 22], c: 58, tags: ['quiet', 'art'], desc: '歐式的老書店，樓梯是旋轉的。' },
+    { id: 'record', n: '老城唱片行', k: 'record', near: [-140, -70], h: [10.5, 21], c: 90, tags: ['music', 'art'], desc: '俄羅斯民歌、手風琴和老唱片。' },
+    { id: 'fashion', n: '皮草與圍巾', k: 'fashion', near: [-210, 0], h: [10, 21.5], c: 260, tags: ['style', 'local'], desc: '毛帽子、厚圍巾和雪地靴。' },
+    { id: 'stationery', n: '套娃與明信片', k: 'stationery', near: [-280, -420], h: [9.5, 21], c: 50, tags: ['art', 'cute', 'local'], desc: '手繪老建築明信片和冰雪郵戳。' },
+    { id: 'scent', n: '松針與雪', k: 'scent', near: [-420, -280], h: [10.5, 21], c: 150, tags: ['style', 'quiet'], desc: '松針和冷空氣調的香。' },
+    { id: 'toy', n: '俄羅斯套娃店', k: 'toy', near: [-350, 0], h: [9.5, 21.5], c: 95, tags: ['cute', 'local'], desc: '套娃、望遠鏡和錫製小兵。' },
+    { id: 'flower', n: '轉角花店', k: 'flower', near: [0, -70], h: [9, 20], c: 48, tags: ['cute', 'quiet'], desc: '丁香花和乾燥花束。' },
+    { id: 'souvenir', n: '秋林手信', k: 'souvenir', near: [70, 0], h: [9, 21.5], c: 45, tags: ['local'], desc: '紅腸、大列巴、格瓦斯、酒心糖。' },
+    { id: 'antique', n: '老道外舊物', k: 'antique', near: [420, -140], h: [9.5, 19], c: 120, tags: ['art', 'quiet'], desc: '老懷錶、銅茶炊和舊手風琴。' },
+    { id: 'dept', n: '秋林百貨', k: 'dept', near: [280, 420], h: [9.5, 21.5], c: 240, tags: ['style'], desc: '百年的老百貨，一樓賣紅腸。' },
+    { id: 'mall', n: '中央商城', k: 'mall', near: [-140, 0], h: [10, 22], c: 220, tags: ['style'], desc: '步行街口的大商場。' },
+    { id: 'post', n: '道里郵局', k: 'post', near: [-420, -140], h: [8.5, 17.5], desc: '可以蓋冰雪的風景郵戳。' }
+  ]).concat([
+    { id: 'flood', n: '防洪紀念塔・斯大林公園', short: '防洪紀念塔', k: 'view', zone: 'stalin', h: [0, 24], look: 'longta', tags: ['view', 'walk', 'history'], desc: '中央大街走到底的江邊，一座高高的塔和半圈柱廊，前面就是松花江。' },
+    { id: 'songhua', n: '松花江', k: 'park', zone: 'river', h: [0, 24], tags: ['walk', 'view'], desc: '冬天整條江凍成冰面，有冰滑梯和冰爬犁；夏天是遊船。' },
+    { id: 'central', n: '中央大街', k: 'street', lp: [-280, -210], street: [[-280, -410], [-280, -10]], tags: ['walk', 'shop', 'local', 'history'], desc: '鋪著麵包石的步行街，兩邊是一棟一棟的老洋樓。' },
+    { id: 'sophia', n: '聖索菲亞教堂', k: 'landmark', zone: 'sophia', h: [0, 24], look: 'sophia', tags: ['history', 'view', 'art'], desc: '紅磚的教堂頂著綠色的大洋蔥頂，廣場上有一群鴿子。' },
+    { id: 'taiyang', n: '太陽島', k: 'park', zone: 'taiyang', h: [7, 20], tags: ['walk', 'quiet', 'view'], desc: '江北的大公園，一個湖、一片松林，旁邊是白色的大劇院。' },
+    { id: 'iceworld', n: '冰雪大世界', k: 'themepark', zone: 'iceworld', h: [11, 21.5], c: 298, look: 'iceworld', tags: ['view', 'walk', 'cute'], desc: '冬天才有：冰塊砌的城堡裡面亮著彩色的燈，還有冰滑梯和摩天輪。其他季節是草地和花壇。' },
+    { id: 'station', n: '哈爾濱站', k: 'landmark', zone: 'station', tags: ['history', 'view'], desc: '米黃色的新藝術風格車站，中間一個綠色的圓頂。' },
+    { id: 'longta', n: '龍塔', k: 'deck', zone: 'longta', h: [9, 21.5], c: 150, look: 'longta', tags: ['view'], desc: '很高的鐵塔，上面有觀景台。' },
+    { id: 'laodaowai', n: '老道外', k: 'view', lp: [420, -140], spots: [[420, -210], [420, -140], [420, -70], [490, -140]], tags: ['walk', 'local', 'history'], desc: '中華巴洛克的老街，院子套院子，門臉上全是花飾。' },
+    { id: 'm_iceworld', n: '冰雪大世界站', k: 'metro', lp: [420, -700] }, { id: 'm_taiyang', n: '太陽島站', k: 'metro', lp: [-420, -700] }, { id: 'm_central', n: '中央大街站', k: 'metro', lp: [-420, -280] }, { id: 'm_shangzhi', n: '尚志大街站', k: 'metro', lp: [-420, 0] }, { id: 'm_station', n: '哈爾濱站', k: 'metro', lp: [140, 280] }, { id: 'm_museum', n: '博物館站', k: 'metro', lp: [140, 420] },
+    { id: 'm_qunli', n: '群力站', k: 'metro', lp: [-1120, 280] }, { id: 'm_longta', n: '龍塔站', k: 'metro', lp: [700, 420] }
+  ]);
+
   var WORLD = [
     { id: 'china', name: '中國', en: 'CHINA',
       /* ll＝經緯度（區域地圖上的落點）、lb＝名字放在點的哪一邊（r 右、l 左、t 上、b 下）、tag＝企劃裡寫的場景特色。ready＝城市已經建好（cities 裡要有同名的定義） */
@@ -1777,7 +1921,7 @@
         { id: 'xian', name: '西安', ready: true, ll: [108.94, 34.34], lb: 't', tag: '古城牆、鐘鼓樓、唐風街道' },
         { id: 'nanjing', name: '南京', ready: true, ll: [118.80, 32.06], lb: 'l', tag: '梧桐大道、古城門、秦淮河' },
         { id: 'qingdao', name: '青島', ready: true, ll: [120.38, 36.07], lb: 'r', tag: '紅瓦屋頂、海岸坡道、歐式建築' },
-        { name: '哈爾濱', ll: [126.53, 45.80], lb: 'l', tag: '俄式建築、冰雕廣場、雪地街道' }
+        { id: 'harbin', name: '哈爾濱', ready: true, ll: [126.53, 45.80], lb: 'l', tag: '俄式建築、冰雕廣場、雪地街道' }
       ],
       /* 區域地圖的底圖：只有海岸線（陸地輪廓）和幾條大河，手描的簡化折線，不畫任何界線。view＝[西, 東, 南, 北] */
       map: { view: [100, 130, 17.5, 48.5],
@@ -1820,7 +1964,7 @@
   function dayOfYear(d) { var s = new Date(d.getFullYear(), 0, 0); return Math.floor((d - s) / 864e5); }
   function seasonOf(month, lat) { var m = lat < 0 ? (month + 6) % 12 : month; return m <= 1 || m === 11 ? 'winter' : m <= 4 ? 'spring' : m <= 7 ? 'summer' : 'autumn'; }
 
-  var api = { PALETTE: PALETTE, SEASONS: SEASONS, cities: { shanghai: shanghai, beijing: beijing, guangzhou: guangzhou, shenzhen: shenzhen, hangzhou: hangzhou, suzhou: suzhou, nanjing: nanjing, xian: xian, chengdu: chengdu, qingdao: qingdao }, WORLD: WORLD, sun: sun, dayOfYear: dayOfYear, seasonOf: seasonOf };
+  var api = { PALETTE: PALETTE, SEASONS: SEASONS, cities: { shanghai: shanghai, beijing: beijing, guangzhou: guangzhou, shenzhen: shenzhen, hangzhou: hangzhou, suzhou: suzhou, nanjing: nanjing, xian: xian, chengdu: chengdu, qingdao: qingdao, harbin: harbin }, WORLD: WORLD, sun: sun, dayOfYear: dayOfYear, seasonOf: seasonOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.WanderData = api;
 })(typeof window !== 'undefined' ? window : globalThis);

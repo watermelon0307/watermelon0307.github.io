@@ -391,7 +391,7 @@ function blur(src, n, r) { // 方框模糊（分離式、前綴和）
 
 function mount(el, city, opts) {
   opts = opts || {};
-  const Q = W3D.Q, def = city.def, PAL = D.PALETTE;
+  const Q = W3D.Q, def = city.def, PAL = D.PALETTE, SNOWBASE = city.ice && def.snowGround ? def.snowGround : 0;   // 會結冰的城市（哈爾濱）冬天地上一直有積雪
   const stage = W3D.stage(el, { fov: 36, near: 2, far: 9500, shadows: true, exposure: 1,
     controls: { minDist: 45, maxDist: 5200, minPolar: 0.08, maxPolar: 1.47, pan: true, damping: 8, zoomSpeed: 1.2, rotateSpeed: 0.75 } });
   const scene = stage.scene, camera = stage.camera, renderer = stage.renderer, rig = stage.rig;
@@ -756,7 +756,7 @@ function mount(el, city, opts) {
     UN.uNearFade.value.set(camera.near * 1.04, camera.near * 1.04 + clamp(camera.near * 0.9, 0.9, 12));
     sky.position.copy(camera.position);
     // 城市材質
-    const lit = litAt(E.hour); UN.uLit.value.set(lit[0], lit[1], lit[2], lit[3]); UN.uGlow.value = lit[3]; UN.uNight.value = night; UN.uWet.value = cur.wet; UN.uSnow.value = cur.snowCover; UN.uWind.value = 0.25 + cur.wind * 0.9;
+    const lit = litAt(E.hour); UN.uLit.value.set(lit[0], lit[1], lit[2], lit[3]); UN.uGlow.value = lit[3]; UN.uNight.value = night; UN.uWet.value = cur.wet; UN.uSnow.value = SNOWBASE > 0 ? Math.max(SNOWBASE, cur.snowCover) : cur.snowCover; UN.uWind.value = 0.25 + cur.wind * 0.9;
     UN.uTimeW.value += dt * (0.6 + 0.4 * Math.min(3, E.pace)); UN.uSkyCol.value.copy(cHor).lerp(cTop, 0.4);
     watU.uRough.value = 0.8 + cur.wind * 0.7 + cur.rain * 0.6;
     trailDim.value = 1 - 0.5 * night;
