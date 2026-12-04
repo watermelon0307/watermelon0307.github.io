@@ -32,7 +32,7 @@
   // 值存在 warmth.ui.tone（霧＝不存）；外殼 warmth-os.js 與 bridge.js 照這個換（色票的值在 tools/skin/tones.mjs，這裡的色塊只是預覽）。
   // [值, 名字的 i18n 鍵, 中文名, 色塊 [底, 主色], 種類 base｜theme｜tint, 主題的預覽 {a 上, b 下, btn 按鈕, deep 按鈕暗部, fill 開關, line 細邊, pat 底紋}]
   var TONES = [
-    ['mist', 'tone.mist', '霧', ['#F4F7FA', '#557DA6'], 'base'], ['night', 'tone.night', '夜', ['#151B26', '#8FB2D6'], 'base'], ['auto', 'tone.auto', '跟隨系統', ['#F4F7FA', '#151B26'], 'base'],
+    ['mist', 'tone.mist', '霧', ['#F4F7FA', '#557DA6'], 'base'], ['night', 'tone.night', '夜', ['#252C38', '#A3C0DE'], 'base'], ['auto', 'tone.auto', '跟隨系統', ['#F4F7FA', '#252C38'], 'base'],
     ['sakura', 'tone.sakura', '粉', ['#FFE4EC', '#E85F92'], 'theme', { sub: ['tone.sakura.sub', '草莓牛奶'], a: '#FFF6F9', b: '#FFE4EC', btn: '#FF9DBE', deep: '226,84,138', fill: '#E85F92', line: '194,51,107', pat: 'star', patC: '#FFB7CF' }],
     ['mint', 'tone.mint', '薄荷', ['#DDF3EA', '#2EA685'], 'theme', { sub: ['tone.mint.sub', '薄荷牛奶'], a: '#F4FBF8', b: '#DDF3EA', btn: '#8FDCC0', deep: '38,150,118', fill: '#2EA685', line: '26,122,99', pat: 'spark', patC: '#A9E3CC' }],
     ['violet', 'tone.violet', '紫藤', ['#ECE8F5', '#7468A8'], 'tint'], ['amber', 'tone.amber', '琥珀', ['#F2EADF', '#9A7448'], 'tint'], ['ocean', 'tone.ocean', '海藍', ['#E2EEF2', '#3D7A90'], 'tint']

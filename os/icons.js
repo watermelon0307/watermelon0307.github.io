@@ -233,9 +233,9 @@
     dream: function (app, P, H, shape) {
       var sd = shape || shapeD('squircle', 12), night = nightTone(), ti = night ? null : toneInk();
       var defs = '<filter id="ds" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="' + (night ? 4 : 5) + '" stdDeviation="' + (night ? 5 : 7) + '" flood-color="' + (night ? '#000' : ti ? ti[1] : '#3C546E') + '" flood-opacity="' + (night ? 0.2 + 0.25 * P.shadow : 0.08 + 0.14 * P.shadow).toFixed(3) + '"/></filter>';
-      var body = '<path d="' + sd + '" fill="' + (night ? 'rgba(22,29,41,.66)' : 'rgba(255,255,255,.8)') + '" filter="url(#ds)"/>' +
+      var body = '<path d="' + sd + '" fill="' + (night ? 'rgba(46,55,70,.7)' : 'rgba(255,255,255,.8)') + '" filter="url(#ds)"/>' +
         '<path d="' + sd + '" fill="none" stroke="' + (night ? 'rgba(200,216,236,.14)' : 'rgba(255,255,255,.95)') + '" stroke-width="' + (night ? 1.4 : 2) + '"/>' +
-        glyph(app, P.scale * 0.84, 'fill="none" stroke="' + (night ? '#E6EBF2' : ti ? ti[0] : '#4F6680') + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"');
+        glyph(app, P.scale * 0.84, 'fill="none" stroke="' + (night ? '#DDE3EB' : ti ? ti[0] : '#4F6680') + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"');
       return { defs: defs, body: body };
     },
     clay: function (app, P, H, shape) {

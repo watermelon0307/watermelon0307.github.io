@@ -12,11 +12,14 @@ import { dirname, join } from 'node:path';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 // 在霧上只換幾個變數的淡色調
-const tint = (bg0, bg1, wash, acc, rgb) => ({
+// 主要按鈕也跟著色調走：淺色果凍（btn）配同色系的深色字（btnInk，對比 ≥ 7 : 1）。霧自己的按鈕是霧藍，寫在 kit.css。
+const tint = (bg0, bg1, wash, acc, rgb, btn, btnInk) => ({
   '--wk-bg0': bg0, '--wk-bg1': bg1,
   '--wk-bg': `radial-gradient(90% 46% at 82% 0%, rgba(${wash}, .4), transparent 72%), linear-gradient(180deg, ${bg1} 0%, ${bg0} 100%)`,
   '--wk-acc': acc, '--wk-acc-2': acc, '--wk-acc-fill': acc, '--wk-acc-soft': `rgba(${rgb}, .12)`,
   '--wk-surface-2': `rgba(${rgb}, .08)`, '--wk-well': `rgba(${rgb}, .1)`, '--wk-line': `rgba(${rgb}, .12)`, '--wk-line-2': `rgba(${rgb}, .2)`,
+  '--wk-btn': btn, '--wk-btn-ink': btnInk, '--wk-acc-grad': `linear-gradient(${btn}, ${btn})`, '--wk-acc-ink': btnInk,
+  '--wk-btn-shadow': `inset 0 -4px 8px rgba(${rgb}, .36), inset 0 1.5px 0 rgba(255, 255, 255, .78), 0 8px 16px -10px rgba(${rgb}, .5)`,
 });
 
 // 底紋：很淡、靜態的 SVG（有固定寬高，所以放進 background／background-image 都會自己平鋪）
@@ -65,7 +68,7 @@ const candy = (o) => ({
 });
 
 const TONES = {
-  violet: tint('#ECE8F5', '#F6F4FA', '176, 160, 222', '#7468A8', '116, 104, 168'),
+  violet: tint('#ECE8F5', '#F6F4FA', '176, 160, 222', '#7468A8', '116, 104, 168', '#C9C1E8', '#352C60'),
   // 櫻粉＝草莓牛奶：奶白到淡粉、淡淡的星星、莓紅主色
   sakura: candy({
     bg0: '#FFE4EC', bg1: '#FFF6F9', wash: '255, 176, 203', pattern: STARS, solid2: '#FFEEF3', glass: 'rgba(255, 246, 249, .8)',
@@ -74,7 +77,7 @@ const TONES = {
     shadeRgb: '214, 90, 140', deepRgb: '190, 60, 110', btnDeepRgb: '226, 84, 138',
     bad: '#B4472B', badSoft: 'rgba(180, 71, 43, .1)', scrim: 'rgba(110, 48, 74, .3)',
   }),
-  amber: tint('#F2EADF', '#FAF6F0', '224, 196, 156', '#9A7448', '154, 116, 72'),
+  amber: tint('#F2EADF', '#FAF6F0', '224, 196, 156', '#9A7448', '154, 116, 72', '#E3C89F', '#4A3112'),
   // 薄荷＝薄荷牛奶：奶白到淡綠、淡淡的閃光、薄荷綠主色
   mint: candy({
     bg0: '#DDF3EA', bg1: '#F4FBF8', wash: '150, 222, 196', pattern: SPARKS, solid2: '#ECF8F3', glass: 'rgba(244, 251, 248, .8)',
@@ -83,7 +86,7 @@ const TONES = {
     shadeRgb: '40, 140, 112', deepRgb: '24, 112, 90', btnDeepRgb: '38, 150, 118',
     bad: '#B84A44', badSoft: 'rgba(184, 74, 68, .1)', scrim: 'rgba(30, 70, 58, .3)',
   }),
-  ocean: tint('#E2EEF2', '#F1F7F9', '150, 200, 220', '#3D7A90', '61, 122, 144'),
+  ocean: tint('#E2EEF2', '#F1F7F9', '150, 200, 220', '#3D7A90', '61, 122, 144', '#A9D2DE', '#143F4D'),
 };
 
 const block = (prefix) => Object.entries(TONES).map(([k, v]) =>

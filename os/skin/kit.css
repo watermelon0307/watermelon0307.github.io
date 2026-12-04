@@ -31,10 +31,10 @@ html.wk {
   --wk-acc: #557DA6;
   --wk-acc-2: #557DA6;
   --wk-acc-soft: rgba(85, 125, 166, .12);
-  --wk-acc-grad: linear-gradient(#27313D, #27313D);
-  --wk-acc-ink: #FFFFFF;
-  --wk-btn: #27313D;
-  --wk-btn-ink: #FFFFFF;
+  --wk-acc-grad: linear-gradient(#AFC6DD, #AFC6DD);
+  --wk-acc-ink: #1F3650;
+  --wk-btn: #AFC6DD;   /* 主要按鈕：淺霧藍果凍＋深藍字（7 : 1）。不要在 --wk-btn 上寫死白字，一律用 --wk-btn-ink */
+  --wk-btn-ink: #1F3650;
   --wk-ok: #4E9B7C;
   --wk-warn: #94682A;
   --wk-bad: #B84A44;
@@ -53,7 +53,7 @@ html.wk {
   --wk-inset: inset 0 1.5px 3px rgba(52, 74, 100, .15), inset 0 -1px 0 rgba(255, 255, 255, .85);
   --wk-inset-deep: inset 0 3px 7px rgba(52, 74, 100, .22), inset 0 -1.5px 0 rgba(255, 255, 255, .9);
   --wk-puff: inset 0 -2px 4px rgba(52, 74, 100, .1), inset 0 1.5px 0 #FFFFFF, 0 3px 8px -3px rgba(52, 74, 100, .32);
-  --wk-btn-shadow: inset 0 -4px 8px rgba(0, 0, 0, .3), inset 0 1.5px 0 rgba(255, 255, 255, .16), 0 8px 16px -10px rgba(39, 49, 61, .6);
+  --wk-btn-shadow: inset 0 -4px 8px rgba(70, 105, 145, .36), inset 0 1.5px 0 rgba(255, 255, 255, .78), 0 8px 16px -10px rgba(60, 84, 110, .5);
   --wk-spring: cubic-bezier(.34, 1.56, .5, 1);
   --wk-ease: cubic-bezier(.2, .8, .2, 1);
   --wk-sans: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'PingFang SC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
@@ -63,42 +63,44 @@ html.wk {
 /* 夜（深色，可選）：同一組變數。外殼／bridge.js 在使用者選了「夜」時加上 wk-night。 */
 html.wk.wk-night {
   --wk-acc-fill: #8FB2D6;
-  --wk-well: rgba(0, 0, 0, .28);
-  --wk-cap: #2B364A;
-  --wk-inset: inset 0 2px 4px rgba(0, 0, 0, .5), inset 0 -1px 0 rgba(200, 216, 236, .07);
-  --wk-inset-deep: inset 0 3px 8px rgba(0, 0, 0, .62), inset 0 -1px 0 rgba(200, 216, 236, .09);
-  --wk-puff: inset 0 -2px 4px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .16), 0 3px 8px -3px rgba(0, 0, 0, .6);
-  --wk-btn-shadow: inset 0 -4px 8px rgba(18, 24, 35, .22), inset 0 1.5px 0 rgba(255, 255, 255, .7), 0 8px 16px -10px rgba(0, 0, 0, .7);
+  --wk-well: rgba(0, 0, 0, .2);
+  --wk-cap: #3D4859;
+  --wk-inset: inset 0 2px 4px rgba(0, 0, 0, .34), inset 0 -1px 0 rgba(200, 216, 236, .08);
+  --wk-inset-deep: inset 0 3px 8px rgba(0, 0, 0, .44), inset 0 -1px 0 rgba(200, 216, 236, .1);
+  --wk-puff: inset 0 -2px 4px rgba(0, 0, 0, .24), inset 0 1px 0 rgba(255, 255, 255, .16), 0 3px 8px -3px rgba(0, 0, 0, .42);
+  --wk-btn-shadow: inset 0 -4px 8px rgba(40, 66, 96, .34), inset 0 1.5px 0 rgba(255, 255, 255, .5), 0 8px 16px -10px rgba(0, 0, 0, .5);
   color-scheme: dark;
-  --wk-bg0: #0D1118;
-  --wk-bg1: #121823;
-  --wk-bg2: #171E2B;
-  --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(70, 96, 130, .22), transparent 72%), linear-gradient(180deg, #121823 0%, #0D1118 100%);
-  --wk-surface: rgba(28, 36, 50, .72);
-  --wk-surface-2: rgba(190, 210, 235, .07);
-  --wk-surface-solid: #171E2B;
-  --wk-surface-solid-2: #1E2635;
-  --wk-line: rgba(200, 216, 236, .09);
-  --wk-line-2: rgba(200, 216, 236, .15);
-  --wk-edge: inset 0 0 0 1px rgba(200, 216, 236, .08);
-  --wk-shadow: 0 10px 30px -20px rgba(0, 0, 0, .6);
-  --wk-float-shadow: 0 14px 36px -18px rgba(0, 0, 0, .7);
-  --wk-glass: rgba(22, 29, 41, .74);
-  --wk-ink: #E6EBF2;
-  --wk-ink-2: #A3AFBE;
-  --wk-ink-3: #6E7B8C;
-  --wk-acc: #8FB2D6;
-  --wk-acc-2: #8FB2D6;
-  --wk-acc-soft: rgba(143, 178, 214, .14);
-  --wk-acc-grad: linear-gradient(#E6EBF2, #E6EBF2);
-  --wk-acc-ink: #121823;
-  --wk-btn: #E6EBF2;
-  --wk-btn-ink: #121823;
-  --wk-ok: #7CC3A4;
-  --wk-warn: #D9AE6A;
-  --wk-bad: #E08A84;
-  --wk-bad-soft: rgba(224, 138, 132, .12);
-  --wk-scrim: rgba(4, 7, 12, .5);
+  /* 夜是「柔和的深灰藍」，不是黑：底 #252C38 → #1E242E，字是灰白 #DDE3EB（對底 10.9 : 1，不用純白），
+     主要按鈕是霧藍不是整塊白——長時間看不刺眼。 */
+  --wk-bg0: #1E242E;
+  --wk-bg1: #252C38;
+  --wk-bg2: #2C3442;
+  --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(96, 124, 160, .2), transparent 72%), linear-gradient(180deg, #252C38 0%, #1E242E 100%);
+  --wk-surface: rgba(54, 64, 80, .72);
+  --wk-surface-2: rgba(190, 210, 235, .08);
+  --wk-surface-solid: #2C3442;
+  --wk-surface-solid-2: #343D4C;
+  --wk-line: rgba(200, 216, 236, .1);
+  --wk-line-2: rgba(200, 216, 236, .17);
+  --wk-edge: inset 0 0 0 1px rgba(200, 216, 236, .09);
+  --wk-shadow: 0 10px 30px -20px rgba(0, 0, 0, .45);
+  --wk-float-shadow: 0 14px 36px -18px rgba(0, 0, 0, .55);
+  --wk-glass: rgba(40, 48, 61, .8);
+  --wk-ink: #DDE3EB;
+  --wk-ink-2: #A9B4C2;
+  --wk-ink-3: #8592A2;
+  --wk-acc: #A3C0DE;
+  --wk-acc-2: #A3C0DE;
+  --wk-acc-soft: rgba(163, 192, 222, .16);
+  --wk-acc-grad: linear-gradient(#A9C1DA, #A9C1DA);
+  --wk-acc-ink: #1B2633;
+  --wk-btn: #A9C1DA;
+  --wk-btn-ink: #1B2633;
+  --wk-ok: #86C7AA;
+  --wk-warn: #D9B274;
+  --wk-bad: #E29990;
+  --wk-bad-soft: rgba(226, 153, 144, .14);
+  --wk-scrim: rgba(10, 14, 20, .46);
 }
 /* 共用元件（新畫面直接用；App 的 skin 照這些值） */
 html.wk .wk-card { background: var(--wk-surface); border-radius: var(--wk-r); box-shadow: var(--wk-edge), var(--wk-shadow); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
