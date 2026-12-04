@@ -202,7 +202,7 @@
     font-size: 14.5px; color: var(--sub); transition: background .18s, color .18s;
   }
   .cn-ni > span { flex: 1; min-width: 0; }
-  .cn-ni:hover { background: rgba(255, 255, 255, .055); color: var(--ink); }
+  @media (hover: hover) { .cn-ni:hover { background: rgba(255, 255, 255, .055); color: var(--ink); } }
   .cn-ni.on { color: #1A1409; font-weight: 700; background: linear-gradient(135deg, #EAD6A8, var(--amb)); box-shadow: 0 10px 26px -14px rgba(201, 168, 106, .8); }
   .cn-ni.on .cn-badge { color: rgba(26, 20, 9, .78); background: rgba(26, 20, 9, .13); }
   .cn-sfoot { margin: auto 12px 0; padding-top: 18px; font-size: 11px; line-height: 1.7; color: var(--dim); }
@@ -219,13 +219,13 @@
   .cn-list { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); }
   .cn-item { background: rgba(23, 27, 34, .92); }
   .cn-item + .cn-item { box-shadow: none; }
-  .cn-item:hover { background: rgba(255, 255, 255, .06); }
+  @media (hover: hover) { .cn-item:hover { background: rgba(255, 255, 255, .06); } }
 
   .cn-cat { margin-top: 32px; }
   .cn-cat > .cn-srv { max-width: none; }
   .cn-cat { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; align-items: stretch; }
   .cn-cat > h3, .cn-cat > .cn-cd { grid-column: 1 / -1; }
-  .cn-srv:hover, .cn-row:hover, .cn-mcp:hover { background: rgba(255, 255, 255, .06); }
+  @media (hover: hover) { .cn-srv:hover, .cn-row:hover, .cn-mcp:hover { background: rgba(255, 255, 255, .06); } }
   .cn-row { max-width: 620px; }
   .cn-tool { max-width: 620px; }
   .cn-task, .cn-log { max-width: 760px; }

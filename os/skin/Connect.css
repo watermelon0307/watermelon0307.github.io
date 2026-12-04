@@ -22,7 +22,7 @@ html.wk #cnroot :is(.cn-log, .cn-empty) { background: var(--wk-surface); box-sha
 html.wk #cnroot :is(.cn-cat h3, .cn-seg h3) { font-family: var(--wk-serif); font-weight: 600; letter-spacing: .02em; }
 html.wk #cnroot .cn-field label { font-family: var(--wk-sans); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--wk-ink-2); }
 html.wk #cnroot .cn-count b { font: 600 30px var(--wk-sans); font-style: normal; }
-html.wk #cnroot code { color: var(--wk-acc); }
+html.wk #cnroot code { color: var(--wk-sel-ink); }
 /* 標籤：14% 底＋該色字 */
 html.wk #cnroot .cn-badge { color: var(--wk-ink-2); background: var(--wk-surface-2); }
 html.wk #cnroot .cn-badge.hot { color: var(--wk-warn); background: color-mix(in srgb, var(--wk-warn) 14%, transparent); }
@@ -48,7 +48,7 @@ html.wk #cnroot .cn-dim { background: var(--wk-scrim); }
 html.wk #cnroot .cn-sheet { background: var(--wk-glass); box-shadow: inset 0 1px 0 var(--wk-line), var(--wk-float-shadow); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); }
 html.wk #cnroot .cn-shead h3 { font: 600 18px var(--wk-sans); letter-spacing: 0; }
 html.wk #cnroot .cn-toast { color: var(--wk-ink); background: var(--wk-surface-solid); box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }
-html.wk #cnroot .cn-steps li::marker { color: var(--wk-acc); font-family: var(--wk-sans); }
+html.wk #cnroot .cn-steps li::marker { color: var(--wk-sel-ink); font-family: var(--wk-sans); }
 /* 平板：左側欄實色，選中＝白字＋第二層表面 */
 @media (min-width: 760px) {
   html.wk #cnroot .cn-side { background: var(--wk-bg0); box-shadow: inset -1px 0 0 var(--wk-line); }
@@ -69,3 +69,17 @@ html.wk #cnroot .cn-sw::after { background: var(--wk-cap); box-shadow: var(--wk-
 html.wk #cnroot .cn-field input { background: var(--wk-well); box-shadow: var(--wk-inset); }
 /* 主要按鈕：果凍質感 */
 html.wk #cnroot :is(.cn-add, .cn-go) { border-radius: var(--wk-btn-r); background: var(--wk-btn); color: var(--wk-btn-ink); box-shadow: var(--wk-btn-shadow); }
+
+/* ---------- 逐頁細修（2026-12） ---------- */
+/* 可點範圍：返回圓鈕 36 → 44、小按鈕（重試、測試、移除…）36 高 → 44（外觀不變，::after 往外借） */
+html.wk #cnroot :is(.cn-ic:not(.cn-ghost), .cn-mini) { position: relative; }
+html.wk #cnroot .cn-ic:not(.cn-ghost)::after { content: ""; position: absolute; inset: -4px; }
+html.wk #cnroot .cn-mini::after { content: ""; position: absolute; inset: -4px 0; }
+/* 圓鈕已經是實色表面，底下的 14px 模糊沒有作用卻要算；面板遮罩也不必再模糊整個畫面；提示條是實色 */
+html.wk #cnroot .cn-ic, html.wk #cnroot .cn-dim, html.wk #cnroot .cn-toast { -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* 輸入 16px（iOS 聚焦不放大）＋看得見的鍵盤焦點（原本 outline: 0 沒有替代） */
+html.wk #cnroot .cn-field input { font-size: 16px; }
+html.wk #cnroot .cn-field input:focus-visible { outline: 2px solid var(--wk-acc); outline-offset: 1px; }
+/* 小字下限 11px；9px 等寬英文小標的寬字距收回來，顏色改用小字主色 */
+html.wk #cnroot :is(.cn-mcp .ago, .cn-log small) { font-size: 11px; }
+html.wk #cnroot :is(.cn-tt small, .cn-cat h3 small, .cn-brand small) { font-size: 11px; letter-spacing: .08em; color: var(--wk-sel-ink); }

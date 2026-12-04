@@ -29,7 +29,7 @@ html.wk #airoot .hero small { color: var(--wk-ink-3); font-weight: 500; letter-s
 html.wk #airoot .hero .who b, html.wk #airoot .pcard b { font-weight: 600; }
 html.wk #airoot .hero .who b { font: 700 22px/1.25 var(--wk-serif); letter-spacing: .02em; }
 html.wk #airoot .note b, html.wk #airoot .grp h4 { color: var(--wk-ink-2); }
-html.wk #airoot .lnk { color: var(--wk-acc); }
+html.wk #airoot .lnk { color: var(--wk-sel-ink); }
 /* 按鈕：主要＝實心墨色；次要＝第二層表面 */
 html.wk #airoot .btn { color: var(--wk-ink); background: var(--wk-surface-2); box-shadow: none; border-radius: 14px; }
 html.wk #airoot .btn.p { color: var(--wk-acc-ink); background: var(--wk-acc-grad); box-shadow: none; }
@@ -37,8 +37,8 @@ html.wk #airoot .btn.bad { color: var(--wk-bad); background: var(--wk-bad-soft);
 html.wk #airoot .btn.ghost { color: var(--wk-ink-2); background: transparent; box-shadow: inset 0 0 0 1px var(--wk-line); }
 /* 選項 */
 html.wk #airoot .chip { color: var(--wk-ink-2); background: var(--wk-surface-2); box-shadow: none; }
-html.wk #airoot :is(.chip[aria-pressed="true"], .chip.on) { color: var(--wk-acc); background: var(--wk-acc-soft); box-shadow: none; }
-html.wk #airoot :is(.chip[aria-pressed="true"], .chip.on) i { color: var(--wk-acc); background: var(--wk-acc-soft); }
+html.wk #airoot :is(.chip[aria-pressed="true"], .chip.on) { color: var(--wk-sel-ink); background: var(--wk-acc-soft); box-shadow: none; }
+html.wk #airoot :is(.chip[aria-pressed="true"], .chip.on) i { color: var(--wk-sel-ink); background: var(--wk-acc-soft); }
 html.wk #airoot .seg { background: var(--wk-surface-2); box-shadow: none; }
 html.wk #airoot .seg button { color: var(--wk-ink-2); }
 html.wk #airoot .seg button[aria-pressed="true"] { color: var(--wk-ink); }
@@ -46,7 +46,7 @@ html.wk #airoot .seg .thumb { background: var(--wk-surface-solid); box-shadow: 0
 html.wk #airoot .sw { background: var(--wk-surface-2); }
 html.wk #airoot .sw:checked { background: var(--wk-acc); }
 html.wk #airoot .pick { background: var(--wk-surface-2); box-shadow: none; }
-html.wk #airoot .pick .mono { color: var(--wk-acc); }
+html.wk #airoot .pick .mono { color: var(--wk-sel-ink); }
 /* 輸入 */
 html.wk #airoot .inp input, html.wk #airoot .vta, html.wk #airoot .vsearch input { color: var(--wk-ink); background: var(--wk-surface-2); box-shadow: none; }
 html.wk #airoot .inp input:focus { box-shadow: inset 0 0 0 1.5px var(--wk-acc); }
@@ -85,3 +85,11 @@ html.wk #airoot .inp input, html.wk #airoot .vta, html.wk #airoot .vsearch input
 html.wk #airoot .inp input:focus { box-shadow: var(--wk-inset), inset 0 0 0 1.5px var(--wk-acc); }
 /* 主要按鈕：果凍質感 */
 html.wk #airoot .btn.p { border-radius: var(--wk-btn-r); background: var(--wk-btn); color: var(--wk-btn-ink); box-shadow: var(--wk-btn-shadow); }
+
+/* ---------- 逐頁細修（2026-12） ---------- */
+/* 輸入一律 16px（iOS 聚焦不放大；os/ai.css 是 14.5px，那個檔還有別頁在用，所以寫在這裡） */
+html.wk #airoot :is(.inp input, .vta, .vsearch input, textarea, select) { font-size: 16px; }
+/* 「顯示金鑰」36 → 44（它本來就是絕對定位，::after 往外借 4px，還在 46 高的輸入框裡） */
+html.wk #airoot .inp .eye::after { content: ""; position: absolute; inset: -4px; }
+/* 小字下限 11px */
+html.wk #airoot :is(.sec em, .grp h4 .via, .chip i) { font-size: 11px; }

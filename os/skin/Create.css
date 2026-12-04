@@ -47,12 +47,12 @@ html.wk #crroot .cr-radio[aria-checked="true"] { background: var(--wk-surface-2)
 html.wk #crroot :is(.cr-btn, .cr-pill) { background: var(--wk-surface-2); color: var(--wk-ink); box-shadow: none; }
 html.wk #crroot .cr-btn { border-radius: 12px; }
 html.wk #crroot :is(.cr-btn, .cr-pill).p { background: var(--wk-acc-grad); color: var(--wk-acc-ink); box-shadow: none; }
-html.wk #crroot .cr-btn.ai { background: var(--wk-surface-2); color: var(--wk-acc); }
+html.wk #crroot .cr-btn.ai { background: var(--wk-surface-2); color: var(--wk-sel-ink); }
 html.wk #crroot .cr-pill.saved { background: none; box-shadow: none; color: var(--wk-ok); }
 html.wk #crroot .cr-foot { background: linear-gradient(0deg, var(--wk-bg1) 64%, transparent); }
 /* 選項 */
 html.wk #crroot :is(.cr-chip, .cr-nav button, .cr-links button, .cr-ex button) { background: var(--wk-surface-2); color: var(--wk-ink); box-shadow: inset 0 0 0 1px var(--wk-line); }
-html.wk #crroot :is(.cr-chip[aria-pressed="true"], .cr-chip[aria-checked="true"], .cr-nav button[aria-current="true"]) { background: var(--wk-acc-soft); color: var(--wk-acc); box-shadow: none; }
+html.wk #crroot :is(.cr-chip[aria-pressed="true"], .cr-chip[aria-checked="true"], .cr-nav button[aria-current="true"]) { background: var(--wk-acc-soft); color: var(--wk-sel-ink); box-shadow: none; }
 html.wk #crroot .cr-ex button[aria-pressed="true"].ok { background: color-mix(in srgb, var(--wk-ok) 14%, transparent); color: var(--wk-ok); }
 html.wk #crroot .cr-ex button[aria-pressed="true"].bad { background: var(--wk-bad-soft); color: var(--wk-bad); }
 html.wk #crroot .cr-sw[aria-checked="true"] i { background: var(--wk-acc); }
@@ -83,3 +83,44 @@ html.wk #crroot .cr-sw i::after { background: var(--wk-cap); box-shadow: var(--w
 html.wk #crroot .cr-in, html.wk #crroot .cr-times input { background: var(--wk-well); box-shadow: var(--wk-inset); }
 /* 主要按鈕：果凍質感 */
 html.wk #crroot :is(.cr-btn, .cr-pill).p { border-radius: var(--wk-btn-r); background: var(--wk-btn); color: var(--wk-btn-ink); box-shadow: var(--wk-btn-shadow); }
+
+/* ---------- 逐頁細修（2026-12） ---------- */
+/* 背景三顆漂浮光球已隱藏，但動畫還掛著 → 一併停掉 */
+html.wk #crroot .cr-sky i { animation: none; filter: none; }
+/* 可點範圍（外觀不變，::after 往外借；借的量都不超過相鄰間距的一半）：
+   返回圓鈕 36、頂部膠囊 38 高、選項膠囊 36 高（間距 7）、分頁列 34 高（橫向捲動列的內距 4／10 之內）、入口三顆連結 34 高、列表右側圓鈕 34 */
+html.wk #crroot :is(.cr-ib, .cr-pill, .cr-chip, .cr-nav button, .cr-links button, .cr-row .go) { position: relative; }
+html.wk #crroot .cr-ib::after { content: ""; position: absolute; inset: -4px; }
+html.wk #crroot .cr-pill::after { content: ""; position: absolute; inset: -3px 0; }
+html.wk #crroot .cr-chip::after { content: ""; position: absolute; inset: -3.5px 0; }
+html.wk #crroot .cr-nav button::after { content: ""; position: absolute; inset: -4px 0 -6px; }
+html.wk #crroot .cr-links button::after { content: ""; position: absolute; inset: -5px 0; }
+html.wk #crroot .cr-row .go::after { content: ""; position: absolute; inset: -5px; }
+/* 輸入一律 16px（iOS 聚焦不放大） */
+html.wk #crroot :is(.cr-in, .cr-times input, textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"])) { font-size: 16px; }
+/* 小字下限 11px */
+html.wk #crroot :is(.cr-kick, .cr-way em, .cr-way .time, .cr-sec em) { font-size: 11px; }
+/* 寫給深色底的淡色字 → 走變數 */
+html.wk #crroot .cr-tags span { color: var(--wk-ink-2); background: var(--wk-surface-2); }
+html.wk #crroot .cr-row .go { color: var(--wk-ink-2); background: var(--wk-surface-2); }
+html.wk #crroot .cr-row .go.del { color: var(--wk-bad); }
+/* 底部第二排的小按鈕（38 高，兩排間距 8）：上下各借 3px */
+html.wk #crroot .cr-btn.sm { position: relative; }
+html.wk #crroot .cr-btn.sm::after { content: ""; position: absolute; inset: -3px 0; }
+/* 表單欄位名、頭像占位圖示、「新增一筆」、AI 建議的內文：原本是寫給深色底的淡藍字，淺色色調下讀不到 */
+html.wk #crroot .cr-f > span { color: var(--wk-ink-2); }
+html.wk #crroot .cr-av button { color: var(--wk-ink-3); }
+html.wk #crroot .cr-add { color: var(--wk-ink-2); box-shadow: inset 0 0 0 1px var(--wk-line-2); }
+html.wk #crroot .cr-li .del { color: var(--wk-bad); background: var(--wk-bad-soft); }
+html.wk #crroot .cr-sug { background: var(--wk-surface-2); box-shadow: none; }
+html.wk #crroot .cr-sug p { color: var(--wk-ink); }
+html.wk #crroot .cr-sug b { color: var(--wk-sel-ink); }
+html.wk #crroot .cr-sug i { box-shadow: inset 0 0 0 2px var(--wk-line-2); }
+html.wk #crroot .cr-sug[aria-checked="true"] i { background: var(--wk-btn); color: var(--wk-btn-ink); box-shadow: none; }
+/* 詳細創建的分頁列：底色原本是寫死的深藍漸層（淺色下變成一條黑帶）→ 跟頁面底色 */
+html.wk #crroot .cr-nav { background: linear-gradient(180deg, var(--wk-bg1) 70%, transparent); }
+/* 底部第二排的次要鈕原本是半透明，會透出後面捲動的內容 → 實色表面 */
+html.wk #crroot .cr-foot .cr-btn:not(.p) { background: var(--wk-surface-solid); box-shadow: var(--wk-edge); }
+/* 步驟條：還沒到的格子原本是白色 10%（淺色下看不到，不知道總共幾步）；目前這格的外發光拿掉 */
+html.wk #crroot .cr-prog i:not(.on) { background: var(--wk-line-2); }
+html.wk #crroot .cr-prog i.on { box-shadow: none; }

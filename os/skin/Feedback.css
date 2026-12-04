@@ -30,7 +30,7 @@ html.wk #fbroot .fb-pick { border-radius: 10px; color: var(--wk-ink-2); border-c
 html.wk #fbroot :is(.fb-diag, .fb-item) { border-radius: var(--wk-r); background: var(--wk-card); box-shadow: var(--wk-edge); }
 html.wk #fbroot .fb-sw { background: var(--wk-surface-2); }
 html.wk #fbroot [aria-checked="true"] > .fb-sw { background: var(--wk-acc); }
-html.wk #fbroot .fb-diag summary { color: var(--wk-acc); }
+html.wk #fbroot .fb-diag summary { color: var(--wk-sel-ink); }
 html.wk #fbroot .fb-diag pre { color: var(--wk-ink-2); background: var(--wk-scrim); }
 /* 主要／次要按鈕 */
 html.wk #fbroot .fb-go { height: 48px; border-radius: 12px; letter-spacing: 0; color: var(--wk-acc-ink); background: var(--wk-acc-grad); box-shadow: none; }
@@ -64,7 +64,7 @@ html.wk #fbroot .fb-tabs { background: var(--wk-well); box-shadow: var(--wk-inse
 html.wk #fbroot .fb-tabs.wk-capbox .fb-ink { display: none; }
 /* 類型：單選，選中＝淡淡凹下去的主色膠囊＋主色字（拿掉原本的描邊） */
 html.wk #fbroot .fb-kinds.wk-capbox .fb-kind { background: var(--wk-surface-2); }
-html.wk #fbroot .fb-kinds.wk-capbox .fb-kind[aria-pressed="true"] { color: var(--wk-acc); background: transparent; box-shadow: none; }
+html.wk #fbroot .fb-kinds.wk-capbox .fb-kind[aria-pressed="true"] { color: var(--wk-sel-ink); background: transparent; box-shadow: none; }
 /* 輸入框：凹槽 */
 html.wk #fbroot :is(.fb-in, .fb-ta) { background: var(--wk-well); box-shadow: var(--wk-inset); }
 html.wk #fbroot :is(.fb-in, .fb-ta):focus { box-shadow: var(--wk-inset), 0 0 0 2px var(--wk-acc-soft); }
@@ -74,3 +74,11 @@ html.wk #fbroot [aria-checked="true"] > .fb-sw { background: var(--wk-acc-fill);
 html.wk #fbroot .fb-sw::after { background: var(--wk-cap); box-shadow: var(--wk-puff); transition: transform .44s var(--wk-spring); }
 /* 送出：主要按鈕（果凍） */
 html.wk #fbroot .fb-go { border-radius: var(--wk-btn-r); color: var(--wk-btn-ink); background: var(--wk-btn); box-shadow: var(--wk-btn-shadow); }
+
+/* ---------- 逐頁細修（2026-12） ---------- */
+/* 返回圓鈕 36 → 44（外觀不變，::after 往外借 4px） */
+html.wk #fbroot .fb-ic { position: relative; }
+html.wk #fbroot .fb-ic::after { content: ""; position: absolute; inset: -4px; }
+/* 小字下限 11px：字數、處理狀態、回覆的小標；數字等寬 */
+html.wk #fbroot :is(.fb-count, .fb-st, .fb-reply small, .fb-tt small) { font-size: 11px; }
+html.wk #fbroot .fb-count { font-variant-numeric: tabular-nums; }
