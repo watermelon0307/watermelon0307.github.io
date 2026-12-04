@@ -34,13 +34,15 @@ const OUT = arg('out', path.join(ROOT, MODEL, 'poster.webp'));
     const p = await ctx.newPage();
     p.on('pageerror', e => console.error('PAGEERR', e.message));
     await p.goto(SITE + '/__poster.html');
-    await p.evaluate(({ dir, file, box }) => {
+    // 配件（眼鏡）照預設的樣子戴著畫：不受這台電腦的時段、存過的偏好影響
+    const props = {}; Object.keys(profile.props || {}).forEach((k) => { props[k] = 'on'; });
+    await p.evaluate(({ dir, file, box, props }) => {
       YWLive2D.consent.grant();
       window.H = YWLive2D.mount(document.getElementById('st'), {
         stage: { type: 'live2d', model: dir + '/' + file, profile: dir + '/profile.json', poster: dir + '/poster.webp' },
-        framing: box, quality: 'hi', idle: false, interactive: false, bubbles: false, ui: false, preserveDrawingBuffer: true, maxDpr: 1, releaseAfterMs: 0
+        framing: box, props: props, quality: 'hi', idle: false, interactive: false, bubbles: false, ui: false, preserveDrawingBuffer: true, maxDpr: 1, releaseAfterMs: 0
       });
-    }, { dir: MODEL, file: profile.model, box });
+    }, { dir: MODEL, file: profile.model, box, props });
     await p.waitForFunction(() => window.H && (window.H.state === 'ready' || window.H.state === 'error'), null, { timeout: 120000 });
     const st = await p.evaluate(() => ({ state: H.state, reason: H.reason, message: H.message }));
     if (st.state !== 'ready') throw new Error('模型沒有載入成功：' + st.reason + ' ' + st.message);

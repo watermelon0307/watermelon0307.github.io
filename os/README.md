@@ -172,15 +172,16 @@
   `use('downloads').save()` 改成瀏覽器下載。各自的存檔鍵：`tycoon-save`／`dice-prefs`、`embroidery-atelier-profile-v1`＋IndexedDB `embroidery-atelier`、`wgc_*`。
   Mochi Lab 的 `index.html` 需要同資料夾的 `app.js`（壓縮檔裡沒有），所以還沒接上。
 - **形象（Live2D）**：只在**視覺小說模式**（和通話畫面）裡出現，形象頁（`Stage.html`、`L2D.html`）都已拿掉。
-  官方的大肥魚和齋田綠都是用 `../tools/live2d/pack.py` 打包過的模型（`profile.json` 有 `schema`），走 `l2d.js`（`YWLive2D`，呈現方式 `l2d`）：
+  官方的大肥魚、齋田綠和宋知遠都是用 `../tools/live2d/pack.py` 打包過的模型（`profile.json` 有 `schema`），走 `l2d.js`（`YWLive2D`，呈現方式 `l2d`）：
   嘴型跟著語音動、台詞決定表情、摸頭／戳臉有反應、通話畫面也會出現；鏡頭（全身／半身／特寫）用 `profile.json` 的 `framing` 方框，遠近高低大小疊在上面。
   齋田綠的打包設定在 `../tools/live2d/midori.profile.src.json`（原始檔在 `assets/live2d/midori/`，輸出到 `assets/live2d/saitamidori/`）：
   他的模型有 98 組遮罩，超過 pixi-live2d-display 原本的上限 64，所以 `vendor/pixi-live2d-display/cubism4.patched.min.js` 多補了一刀（見那裡的 `NOTICE.md`），
   `profile.json` 的 `maskBuffer: 2048` 讓遮罩貼圖大一點不會糊。重打包：`python3 -I tools/live2d/pack.py assets/live2d/midori assets/live2d/saitamidori --profile tools/live2d/midori.profile.src.json`。
   舊的 `live2d.js`（`window.WL2D`，vendor/live2d/，呈現方式 `wl2d`，關在 iframe 裡）現在沒有官方角色在用，只在 `stage.engine==='wl2d'` 時才會走到。
   沒有 WebGL 或載入失敗就改放 `poster`（定裝照）。
+  宋知遠的打包設定在 `../tools/live2d/songzhiyuan.profile.src.json`（輸出到 `assets/live2d/songzhiyuan/`，說明在那裡的 `README.md`）；他的眼鏡是 `profile.json` 的 `props.glasses`，見下面「配件與傾身」。
 - **視覺小說的角色鏡頭**：每位角色在「角色形象」面板可選呈現方式（Live2D／立繪／頭像半身／肖像窗）、鏡頭（全身／半身／特寫；頭像半身只有半身和特寫）、
-  遠近、高低、大小，存在一對一聊天設定的 `vnArt.pos = { m, v, z, y, s }`（群聊共用）。沒選過時：上傳的立繪 → Live2D → 官方角色的真頭像（例如大肥魚）裁成半身像 → 肖像窗。
+  遠近、高低、大小，存在一對一聊天設定的 `vnArt.pos = { m, v, z, y, s, g, l }`（群聊共用；`g`＝眼鏡 auto／on／off，模型有 `props.glasses` 才出現；`l: 0`＝不傾身）。沒選過時：上傳的立繪 → Live2D → 官方角色的真頭像（例如大肥魚）裁成半身像 → 肖像窗。
   模型資料夾（`assets/live2d/<角色>/`）：`*.model3.json`、`*.moc3`、`*.physics3.json`、`*.cdi3.json`、`tex/`（2048² WebP）、
   `exp/`、`motion/`、`poster.webp`（沒有 WebGL 時顯示的定裝照）、`profile.json`（中文表情分組、換衣、鏡頭、幾句台詞——這個檔是餘溫自己的格式，不是 Live2D 規格）。
 - `Watch.html`＋`watch.js`／`watch.css`：一起看。YouTube（嵌入播放器，用 postMessage 讀播放時間）、bilibili（嵌入，手動「播放中」計時）、直接的影片網址與手機裡的影片（`<video>`，可截圖給 TA 看）；
@@ -284,6 +285,9 @@ YWLive2D.consent.given() / .ask(el, { name, bytes }) / .grant() / .revoke();
 YWLive2D.preload(stage, { quality, onProgress });  YWLive2D.cache.usage(stage) / .has(stage) / .clear(stage);
 YWLive2D.emotionFromText(text);                         // { emotion, intensity, cues }；沒有線索 emotion 是 null
 YWLive2D.takeTouchContext(characterId);                 // 「（使用者剛剛摸了摸你的頭）」：三分鐘內的才回、取走就清；{ peek:true } 只看
+h.setProp('glasses', 'auto'|'on'|'off', { save });  h.props();  h.nudgeProp('glasses');   // 配件（profile.props）；save:false 不記
+h.setLean(bool, { save });  h.leanOn();  h.lean(0~1, ms);  h.leanAmount();          // 傾身（profile.lean）
+YWLive2D.look(characterId, { props: { glasses: 'off' }, lean: false });              // 這台裝置記住的眼鏡／傾身（warmth.l2d.look），mount 時讀；opts.props／opts.lean 優先
 ```
 
 **幾個實作上的決定**
@@ -298,6 +302,9 @@ YWLive2D.takeTouchContext(characterId);                 // 「（使用者剛剛
   `play()` 被 iPad 擋住時，最上層的 `YWVoiceOut` 會接手代播，`currentTime` 照樣讀得到。說完一定閉嘴（300 ms 後再保險寫一次 0）。
 - 觸碰：模型沒有 HitAreas。看得到的網格由前到後做三角形測試，再用貼圖的透明度確認（點到網格裡透明的地方不算），沿父部件對到 `profile.hit` 的觸碰區。
   只有 `profile.touch` 列的區域有專屬反應，其他一律是一般的「欸？」（有冷卻）。
+  很多網格沒有放進部件的模型（宋知遠）可以在區域裡直接列網格 id（`regions.X.drawables`）；`when` 讓區域只在某參數打開時才算（眼鏡沒戴就算頭），`box` 讓很細的區域用外框放寬。
+- **配件與傾身（12/06）**：`profile.props.<名稱>`（目前只有宋知遠的眼鏡）跟情緒分開，每幀照狀態寫參數，換表情不會被洗掉。狀態的優先順序：使用者設「不戴」＞台詞動作提示（`cues`，如「摘下眼鏡」，維持 `ms`）＞情緒的 `props`＞時段（`hours`，只在自動模式）＞`default`；設「戴著」時只在 `worn` 列的狀態裡選。情緒或觸碰的 `nudge` 是疊在上面的一下小動作（推鏡框）。`profile.textCues` 只看台詞的（動作描寫），比通用的情緒判讀先。
+  `profile.lean`：情緒（`emotions`）、被碰到（`touch`、`touchMs`）、摸頭、特寫或放大（`near`）、手動 `lean()` 取最大值當目標，用臨界阻尼彈簧（`inMs`／`outMs`）把頭與身體的角度（`head`、`body`，加在 `rig.head`／`rig.body` 上）和一點點放大（`scale`，以下巴為支點）推過去；系統「減少動態效果」時減半。三位官方 Live2D 角色都有。
 - 載入：`profile.json` 有每個檔的大小 → 進度條的分母，也拿來核對：下載到的大小對不上（Wi-Fi 登入頁、錯誤頁也會回 200）就不存、當成失敗；快取裡大小不對的丟掉重抓；模型解不開時把那一級的快取丟掉。
   檔案存 Cache Storage（`warmth-l2d-v1`；沒有就 IndexedDB `warmth-l2d`；都沒有就每次下載），網址帶 `?v=<模型版本>`，模型更新自動換新。`poster.webp` 也存（`?p=<sha>`），離線重新整理時用快取那一張。
   localStorage 寫不進去時，用量與「清除已下載的模型」直接看 Cache Storage。

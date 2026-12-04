@@ -89,6 +89,9 @@ SOFTWARE.
 - **大肥魚的 Live2D 模型**（`assets/live2d/dafeiyu/`）：由網站擁有者提供，她於 2026-12-02 確認模型作者允許商用與轉載／二次配布；作者名待補。
   這裡放的是網頁最佳化版（縮小的貼圖、gzip 預壓的 moc3），拿掉了服裝／體型類的開關；細節在該資料夾的 `README.md`。
   角色是 DeepSeek 藍鯨標誌的民間二創擬人，不是 DeepSeek 官方角色，沒有使用 DeepSeek 的商標圖。作者若不同意在這裡使用，刪掉那個資料夾即可。
+- **宋知遠的 Live2D 模型**（`assets/live2d/songzhiyuan/`）：由網站擁有者提供（原始資料夾裡的模型名稱是「金 九轴」）；作者不詳，待補。
+  這裡放的是網頁最佳化版（8192² 貼圖縮成 2048²～4096² WebP、gzip 預壓的 moc3），拿掉了胸部物理與沒有作用的表情檔；細節在該資料夾的 `README.md`。
+  **模型本身的著作權屬於原作者，不在本專案的授權範圍內**；上架或公開發布前請先確認使用授權。作者若不同意在這裡使用，刪掉那個資料夾即可。
 
 ## kazuhikoarase/qrcode-generator（vendor/qrcode-generator/qrcode.js）
 

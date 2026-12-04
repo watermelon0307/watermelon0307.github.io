@@ -61,6 +61,8 @@
       let st = d.data && d.data.stage;
       // 舊存檔裡的齋田綠還指著沒打包的 assets/live2d/midori/：換成打包好的那一份
       if (st && /assets\/live2d\/midori\//.test(String(st.model || ""))) st = { type: "live2d", model: "assets/live2d/saitamidori/saitamidori.model3.json", profile: "assets/live2d/saitamidori/profile.json", poster: "assets/live2d/saitamidori/poster.webp" };
+      // 改過設定（所以沒被自動換成新版）的宋知遠也有形象可以用
+      if (!st && id === "official_songzhiyuan") st = { type: "live2d", model: "assets/live2d/songzhiyuan/songzhiyuan.model3.json", profile: "assets/live2d/songzhiyuan/profile.json", poster: "assets/live2d/songzhiyuan/poster.webp" };
       return (STAGES[id] = st && typeof st === "object" && st.type === "live2d" && st.model ? { stage: st, name: String(d.name || "") } : null);
     }, () => null);
   }
@@ -197,7 +199,7 @@
     clearTimeout(S.idleT);
     try {
       if (p === "think") h.setEmotion("think", { hold: 0 });
-      else if (p === "sing") h.setEmotion("happy", { hold: 0 });
+      else if (p === "sing") h.setEmotion(h.profile && h.profile.emotions && h.profile.emotions.sing ? "sing" : "happy", { hold: 0 });   // 有「唱歌」表情的（宋知遠會拿起麥克風）就用它
       else if (p === "speak") { if (prev === "think") h.setEmotion("neutral", { hold: 0 }); }
       else if (p === "idle") S.idleT = setTimeout(() => { if (S.h === h && S.phase === "idle") { try { h.setEmotion("neutral", { hold: 0 }); } catch { /* 略過 */ } } }, prev === "speak" || prev === "sing" ? 2600 : 400);
     } catch { /* 略過 */ }

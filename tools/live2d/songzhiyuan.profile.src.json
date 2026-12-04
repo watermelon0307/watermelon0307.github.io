@@ -1,0 +1,887 @@
+{
+ "schema": 1,
+ "id": "songzhiyuan",
+ "name": "宋知遠",
+ "about": "這份設定檔是餘溫自己寫的（不是模型作者的檔案）：告訴引擎哪些參數可以動、情緒怎麼對應、眼鏡怎麼戴、哪裡可以摸、摸了說什麼。pack.py 會把檔案清單補進去。",
+ "credit": {
+  "source": "使用者提供",
+  "author": "",
+  "note": "作者不詳（待補）"
+ },
+ "poster": "poster.webp",
+ "canvas": {
+  "w": 3300,
+  "h": 10400
+ },
+ "fixed": {},
+ "fixedNote": "沒有服裝開關：模型只有一套西裝。原始資料夾裡的「外套」「yan」兩個表情檔動的參數（Param38、Param50）這個 moc 裡沒有，沒有作用，所以沒放。",
+ "blocked": [
+  "Param51",
+  "Param52"
+ ],
+ "blockedNote": "胸部晃動（Param51、Param52，物理組「胸」一起拿掉）：引擎不寫，動作檔、表情檔也不能動。",
+ "rig": {
+  "head": [
+   "ParamAngleX",
+   "ParamAngleY",
+   "ParamAngleZ"
+  ],
+  "body": [
+   "ParamAngleX2",
+   "ParamAngleY2"
+  ],
+  "breath": "Param16",
+  "eyeOpen": [
+   "ParamEyeLOpen",
+   "ParamEyeROpen"
+  ],
+  "eyeBall": [
+   "ParamEyeBallX",
+   "ParamEyeBallY"
+  ],
+  "eyeBallSign": [
+   1,
+   1
+  ],
+  "headSign": [
+   1,
+   1
+  ],
+  "mouthOpen": "ParamMouthOpenY",
+  "mouthForm": "ParamMouthForm",
+  "signNote": "身體只有 X、Y（ParamAngleX2／Y2）；ParamAngleZ2 是物理的輸出，不寫。模型沒有呼吸參數：breath 借給 Param16（生氣符號的物理），生氣時💢會一跳一跳，跟原本 VTube Studio 的設定一樣。"
+ },
+ "pre": [
+  "ParamAngleX",
+  "ParamAngleY",
+  "ParamAngleZ",
+  "ParamAngleX2",
+  "ParamAngleY2",
+  "ParamEyeBallX",
+  "ParamEyeBallY",
+  "ParamEyeLSmile",
+  "ParamEyeRSmile",
+  "ParamBrowLY",
+  "ParamBrowRY",
+  "ParamBrowLForm",
+  "ParamBrowRForm",
+  "ParamMouthForm",
+  "Param17",
+  "Param24",
+  "Param11",
+  "Param34",
+  "Param16",
+  "Param18",
+  "Param14",
+  "Param15",
+  "Param12",
+  "Param13",
+  "Param19",
+  "Param23",
+  "Param28",
+  "Param31",
+  "Param53"
+ ],
+ "preNote": "物理之前寫的參數白名單（引擎每幀都寫，沒有驅動時寫 0）。Param17 歪嘴、Param24 虎牙、Param11 鼓腮、Param34 輕蔑嘴；開關：Param18 生氣符號、Param14 眼鏡、Param15 眼鏡高度（+1 推到頭上、−1 滑到鼻尖）、Param12 黑眼、Param13 愛心眼、Param19 黑臉、Param23 淚花、Param28 眼淚、Param31 流淚動畫、Param53 拿麥克風。",
+ "idle": {
+  "motion": "Idle",
+  "note": "Idle 是流淚動畫的時鐘（Param29、Param30），要一直循環；沒開眼淚時看不出來。"
+ },
+ "hands": {},
+ "props": {
+  "glasses": {
+   "label": "眼鏡",
+   "states": {
+    "on": {
+     "Param14": 1,
+     "Param15": 0
+    },
+    "off": {
+     "Param14": 0,
+     "Param15": 0
+    },
+    "push": {
+     "Param14": 1,
+     "Param15": 1
+    },
+    "low": {
+     "Param14": 1,
+     "Param15": -0.5
+    }
+   },
+   "default": "on",
+   "worn": [
+    "on",
+    "low"
+   ],
+   "nudge": {
+    "add": {
+     "Param15": 0.14
+    },
+    "ms": 560
+   },
+   "hours": [
+    {
+     "from": 23,
+     "to": 7,
+     "state": "off"
+    }
+   ],
+   "cues": [
+    {
+     "re": "把眼鏡推到頭|眼鏡推到頭|眼鏡架在頭|眼鏡推上額|把眼镜推到头|眼镜推到头|眼镜架在头",
+     "state": "push",
+     "ms": 120000
+    },
+    {
+     "re": "摘下眼鏡|摘掉眼鏡|拿下眼鏡|取下眼鏡|摘了眼鏡|拿掉眼鏡|摘下眼镜|摘掉眼镜|拿下眼镜|取下眼镜|摘了眼镜|拿掉眼镜",
+     "state": "off",
+     "ms": 300000
+    },
+    {
+     "re": "戴上眼鏡|戴好眼鏡|戴回眼鏡|重新戴上眼鏡|戴上眼镜|戴好眼镜|戴回眼镜",
+     "state": "on",
+     "ms": 300000
+    },
+    {
+     "re": "從眼鏡上方|越過鏡片|眼鏡滑到鼻|从眼镜上方|越过镜片|眼镜滑到鼻",
+     "state": "low",
+     "ms": 20000
+    },
+    {
+     "re": "推了推眼鏡|推眼鏡|扶了扶眼鏡|扶眼鏡|調整眼鏡|推了推眼镜|推眼镜|扶了扶眼镜|扶眼镜|调整眼镜",
+     "nudge": true
+    }
+   ],
+   "note": "人設是無框眼鏡，平常戴著（模型預設沒戴，Param14=1 才出現；模型畫的是細黑框）。使用者在視覺小說的「角色形象」可以選 自動／一直戴著／不戴。自動時：累了、想睡、認真起來會摘下；哭的時候推到頭上；逗人、得意時滑到鼻尖從鏡片上方看人；思考時推一下；23 點到 7 點在家沒戴；台詞裡寫「摘下眼鏡」「戴上眼鏡」「推了推眼鏡」照做。"
+  }
+ },
+ "lean": {
+  "head": {
+   "x": 2,
+   "y": -9,
+   "z": -5
+  },
+  "body": {
+   "x": 3,
+   "y": -18
+  },
+  "scale": 0.04,
+  "inMs": 750,
+  "outMs": 1050,
+  "emotions": {
+   "tease": 1,
+   "love": 0.9,
+   "smug": 0.7,
+   "confused": 0.55,
+   "shy": 0.45
+  },
+  "touch": 0.7,
+  "touchMs": 2600,
+  "near": 0.35,
+  "note": "傾身：身體往前（ParamAngleY2 往下）、頭微低側一點，順便放大 4%（以下巴為支點）。逗人、心動、得意、好奇、害羞時靠過來；被碰到、特寫或站近時也會。"
+ },
+ "framing": {
+  "full": [
+   450,
+   180,
+   2850,
+   9500
+  ],
+  "half": [
+   430,
+   200,
+   2870,
+   4350
+  ],
+  "face": [
+   1000,
+   280,
+   2300,
+   2050
+  ]
+ },
+ "framingNote": "畫布像素（左、上、右、下）。畫布 3300×10400；全身 547–2759 × 331–9367；頭髮 1052–2238 × 331–1544；臉 1325–1971 × 657–1517；皮帶約 3650。half 取到大腿上段，face 取到領口為止。",
+ "textures": {
+  "quality": 90,
+  "default": "std",
+  "detailTextures": [
+   0
+  ],
+  "tiers": {
+   "lite": {
+    "label": "輕量",
+    "scale": [
+     0.25
+    ]
+   },
+   "std": {
+    "label": "標準",
+    "scale": [
+     0.375
+    ]
+   },
+   "hi": {
+    "label": "高畫質",
+    "scale": [
+     0.5
+    ]
+   }
+  }
+ },
+ "emotions": {
+  "neutral": {
+   "label": "平常",
+   "blend": 0.6,
+   "pre": {
+    "ParamMouthForm": 0.25
+   },
+   "eyeOpen": 0.95
+  },
+  "happy": {
+   "label": "開心",
+   "blend": 0.4,
+   "pre": {
+    "ParamEyeLSmile": 1,
+    "ParamEyeRSmile": 1,
+    "ParamMouthForm": 1,
+    "ParamBrowLY": 0.3,
+    "ParamBrowRY": 0.3,
+    "ParamAngleZ": -4
+   },
+   "eyeOpen": 0.62
+  },
+  "smug": {
+   "label": "得意",
+   "blend": 0.4,
+   "pre": {
+    "ParamEyeLSmile": 0.6,
+    "ParamEyeRSmile": 0.6,
+    "ParamMouthForm": 0.8,
+    "Param17": 0.45,
+    "ParamAngleY": 5,
+    "ParamAngleZ": 5,
+    "ParamBrowLY": 0.2,
+    "ParamBrowRY": -0.1
+   },
+   "eyeOpen": 0.72,
+   "props": {
+    "glasses": "low"
+   }
+  },
+  "tease": {
+   "label": "調侃",
+   "blend": 0.35,
+   "pre": {
+    "ParamEyeLSmile": 0.7,
+    "ParamEyeRSmile": 0.35,
+    "ParamMouthForm": 0.7,
+    "Param17": 0.6,
+    "Param24": 0.6,
+    "ParamAngleZ": -7,
+    "ParamBrowLY": 0.3,
+    "ParamBrowRY": -0.2
+   },
+   "eyeOpen": 0.75,
+   "props": {
+    "glasses": "low"
+   }
+  },
+  "shy": {
+   "label": "害羞",
+   "blend": 0.45,
+   "pre": {
+    "ParamEyeBallX": 0.7,
+    "ParamEyeBallY": -0.5,
+    "ParamAngleX": -9,
+    "ParamAngleY": -8,
+    "ParamAngleZ": 5,
+    "ParamMouthForm": 0.35,
+    "ParamBrowLY": -0.2,
+    "ParamBrowRY": -0.2
+   },
+   "gaze": false,
+   "eyeOpen": 0.8,
+   "nudge": [
+    "glasses"
+   ]
+  },
+  "sad": {
+   "label": "難過",
+   "blend": 0.6,
+   "pre": {
+    "Param23": 1,
+    "ParamMouthForm": -0.6,
+    "ParamBrowLY": -0.6,
+    "ParamBrowRY": -0.6,
+    "ParamBrowLForm": -0.5,
+    "ParamBrowRForm": -0.5,
+    "ParamAngleY": -8,
+    "ParamEyeBallY": -0.4
+   },
+   "strong": {
+    "Param28": 1,
+    "Param31": 1
+   },
+   "gaze": false,
+   "eyeOpen": 0.72
+  },
+  "cry": {
+   "label": "流淚",
+   "blend": 0.6,
+   "pre": {
+    "Param23": 1,
+    "Param28": 1,
+    "Param31": 1,
+    "ParamMouthForm": -0.8,
+    "ParamBrowLY": -0.8,
+    "ParamBrowRY": -0.8,
+    "ParamBrowLForm": -0.6,
+    "ParamBrowRForm": -0.6,
+    "ParamAngleY": -10,
+    "ParamEyeBallY": -0.5
+   },
+   "gaze": false,
+   "eyeOpen": 0.62,
+   "props": {
+    "glasses": "push"
+   }
+  },
+  "angry": {
+   "label": "生氣",
+   "blend": 0.3,
+   "pre": {
+    "Param18": 1,
+    "ParamEyeLSmile": 0.5,
+    "ParamEyeRSmile": 0.5,
+    "ParamMouthForm": 0.35,
+    "ParamBrowLY": -1,
+    "ParamBrowRY": -1,
+    "ParamBrowLForm": -1,
+    "ParamBrowRForm": -1,
+    "ParamAngleY": -4
+   },
+   "eyeOpen": 0.8
+  },
+  "serious": {
+   "label": "認真",
+   "blend": 0.5,
+   "pre": {
+    "ParamMouthForm": -0.1,
+    "ParamBrowLY": -0.4,
+    "ParamBrowRY": -0.4,
+    "ParamBrowLForm": -0.4,
+    "ParamBrowRForm": -0.4,
+    "ParamAngleY": -3
+   },
+   "eyeOpen": 0.9,
+   "props": {
+    "glasses": "off"
+   }
+  },
+  "surprised": {
+   "label": "驚訝",
+   "blend": 0.25,
+   "pre": {
+    "ParamBrowLY": 1,
+    "ParamBrowRY": 1,
+    "ParamBrowLForm": 1,
+    "ParamBrowRForm": 1,
+    "ParamMouthForm": -0.2,
+    "ParamAngleY": 5
+   },
+   "eyeOpen": 1,
+   "mouthOpen": 0.35,
+   "mark": "！"
+  },
+  "confused": {
+   "label": "疑惑",
+   "blend": 0.4,
+   "pre": {
+    "ParamAngleZ": 11,
+    "ParamAngleX": -6,
+    "ParamBrowLY": 0.6,
+    "ParamBrowRY": -0.3,
+    "ParamMouthForm": 0.1,
+    "Param17": 0.4
+   },
+   "eyeOpen": 1,
+   "mark": "？"
+  },
+  "think": {
+   "label": "思考",
+   "blend": 0.5,
+   "pre": {
+    "ParamEyeBallX": -0.6,
+    "ParamEyeBallY": 0.6,
+    "ParamAngleZ": -7,
+    "ParamAngleY": 5,
+    "ParamBrowLY": -0.2,
+    "ParamBrowRY": 0.3,
+    "Param17": -0.4,
+    "ParamMouthForm": 0
+   },
+   "gaze": false,
+   "eyeOpen": 0.85,
+   "nudge": [
+    "glasses"
+   ]
+  },
+  "love": {
+   "label": "心動",
+   "blend": 0.4,
+   "pre": {
+    "Param13": 1,
+    "ParamMouthForm": 0.9,
+    "ParamEyeLSmile": 0.4,
+    "ParamEyeRSmile": 0.4,
+    "ParamAngleZ": -4
+   },
+   "eyeOpen": 0.9
+  },
+  "cold": {
+   "label": "冷下臉",
+   "blend": 0.5,
+   "pre": {
+    "Param12": 1,
+    "ParamMouthForm": 0.15,
+    "ParamBrowLY": -0.3,
+    "ParamBrowRY": -0.3
+   },
+   "eyeOpen": 0.82,
+   "nudge": [
+    "glasses"
+   ]
+  },
+  "dark": {
+   "label": "腹黑",
+   "blend": 0.6,
+   "hidden": true,
+   "pre": {
+    "Param19": 1,
+    "Param12": 1,
+    "ParamMouthForm": 0.7,
+    "ParamEyeLSmile": 0.4,
+    "ParamEyeRSmile": 0.4,
+    "ParamAngleY": -8
+   },
+   "eyeOpen": 0.75,
+   "nudge": [
+    "glasses"
+   ]
+  },
+  "sleepy": {
+   "label": "疲倦",
+   "blend": 0.8,
+   "pre": {
+    "ParamAngleY": -10,
+    "ParamAngleZ": 6,
+    "ParamBrowLY": -0.2,
+    "ParamBrowRY": -0.2,
+    "ParamMouthForm": 0
+   },
+   "gaze": false,
+   "eyeOpen": 0.3,
+   "nod": {
+    "hz": 0.18,
+    "amp": 3
+   },
+   "props": {
+    "glasses": "off"
+   }
+  },
+  "sing": {
+   "label": "唱歌",
+   "blend": 0.4,
+   "hidden": true,
+   "pre": {
+    "Param53": 1,
+    "ParamEyeLSmile": 0.6,
+    "ParamEyeRSmile": 0.6,
+    "ParamMouthForm": 0.7
+   },
+   "eyeOpen": 0.7
+  }
+ },
+ "emotionNote": "pre＝物理之前寫的參數；eyeOpen＝眼睛張開的底值；mouthOpen＝沒在說話時的嘴；strong＝強度 ≥ 0.8 才加（難過到掉淚）；props＝這個表情時眼鏡的狀態（off 摘下、push 推到頭上、low 滑到鼻尖）；nudge＝換到這個表情時推一下眼鏡；mark＝頭頂的小符號。他「越生氣越客氣」：生氣是帶笑的臉＋💢。腹黑（黑臉＋黑眼）只給明講的情況用，台詞判斷不會自己跑出來。麥克風只在通話唱歌時拿。",
+ "aliases": {
+  "normal": "neutral",
+  "calm": "neutral",
+  "平常": "neutral",
+  "平靜": "neutral",
+  "開心": "happy",
+  "高興": "happy",
+  "joy": "happy",
+  "smile": "happy",
+  "微笑": "happy",
+  "得意": "smug",
+  "proud": "smug",
+  "調侃": "tease",
+  "調皮": "tease",
+  "playful": "tease",
+  "逗": "tease",
+  "害羞": "shy",
+  "blush": "shy",
+  "awkward": "shy",
+  "難過": "sad",
+  "傷心": "sad",
+  "teary": "sad",
+  "泛淚": "sad",
+  "流淚": "cry",
+  "哭": "cry",
+  "tears": "cry",
+  "生氣": "angry",
+  "anger": "angry",
+  "pout": "angry",
+  "guard": "angry",
+  "認真": "serious",
+  "嚴肅": "serious",
+  "驚訝": "surprised",
+  "surprise": "surprised",
+  "bug": "surprised",
+  "疑惑": "confused",
+  "困惑": "confused",
+  "question": "confused",
+  "curious": "confused",
+  "好奇": "confused",
+  "思考": "think",
+  "thinking": "think",
+  "slack": "think",
+  "心動": "love",
+  "喜歡": "love",
+  "冷淡": "cold",
+  "冷下臉": "cold",
+  "腹黑": "dark",
+  "黑化": "dark",
+  "陰沉": "dark",
+  "gloomy": "dark",
+  "疲倦": "sleepy",
+  "想睡": "sleepy",
+  "睏倦": "sleepy",
+  "tired": "sleepy",
+  "累": "sleepy",
+  "唱歌": "sing",
+  "singing": "sing",
+  "done": "happy",
+  "完成": "happy",
+  "eat": "happy",
+  "feed": "happy",
+  "overload": "confused",
+  "dizzy": "confused"
+ },
+ "textCues": [
+  {
+   "re": "笑意不達眼底|笑意不达眼底|黑化|腹黑地|笑容裡帶著寒意|笑容里带着寒意",
+   "emotion": "dark",
+   "hold": 5000
+  },
+  {
+   "re": "眼神一冷|眼神變冷|眼神变冷|目光一冷|冷冷地|冷笑|眼神暗了|眼神一凛|眼神一凜",
+   "emotion": "cold"
+  },
+  {
+   "re": "收起笑|斂起笑|敛起笑|正色|神情嚴肅|神情严肃|沉下聲|沉下声|認真起來|认真起来|神色一正",
+   "emotion": "serious"
+  },
+  {
+   "re": "湊近|凑近|俯身|傾身|倾身|靠近你|往前靠|壞笑|坏笑|挑眉|瞇起眼|眯起眼",
+   "emotion": "tease"
+  },
+  {
+   "re": "轉筆|转笔|托腮|沉吟|若有所思",
+   "emotion": "think"
+  },
+  {
+   "re": "揉了揉眉心|揉眉心|打了個哈欠|打了个哈欠|打哈欠|疲憊|疲惫|眼皮打架",
+   "emotion": "sleepy"
+  },
+  {
+   "re": "眼眶泛紅|眼眶泛红|眼眶紅了|眼眶红了|落淚|落泪|流淚|流泪|淚水|泪水|哭了",
+   "emotion": "cry"
+  },
+  {
+   "re": "心跳漏了|耳尖發燙|耳尖发烫|移開視線|移开视线|別過臉|别过脸",
+   "emotion": "shy"
+  }
+ ],
+ "textCuesNote": "括號裡的動作描寫對到表情（通用的情緒判斷只認得十幾種，認真、冷下臉、腹黑、湊近這些要靠這裡）。由上往下，第一個對到的算。",
+ "hit": {
+  "order": [
+   "glasses",
+   "face",
+   "head",
+   "hand"
+  ],
+  "regions": {
+   "glasses": {
+    "drawables": [
+     "ArtMesh28",
+     "ArtMesh31"
+    ],
+    "when": {
+     "param": "Param14",
+     "min": 0.5
+    },
+    "box": {
+     "from": [
+      "face",
+      "head"
+     ],
+     "margin": 12
+    }
+   },
+   "face": {
+    "parts": [
+     "Part2",
+     "Part3",
+     "Part6",
+     "Part7"
+    ],
+    "drawables": [
+     "ArtMesh255",
+     "ArtMesh49",
+     "ArtMesh54",
+     "ArtMesh60",
+     "ArtMesh181",
+     "ArtMesh266",
+     "ArtMesh267",
+     "ArtMesh155",
+     "ArtMesh98",
+     "ArtMesh38",
+     "ArtMesh39",
+     "ArtMesh50",
+     "ArtMesh74",
+     "ArtMesh100",
+     "ArtMesh101",
+     "ArtMesh102",
+     "ArtMesh103",
+     "ArtMesh104",
+     "ArtMesh400",
+     "ArtMesh401",
+     "ArtMesh402",
+     "ArtMesh403",
+     "ArtMesh466",
+     "ArtMesh467",
+     "ArtMesh468"
+    ]
+   },
+   "head": {
+    "parts": [
+     "Part",
+     "Part9",
+     "Part10"
+    ],
+    "drawables": [
+     "ArtMesh51",
+     "ArtMesh52",
+     "ArtMesh53",
+     "ArtMesh62",
+     "ArtMesh63",
+     "ArtMesh196",
+     "ArtMesh197",
+     "ArtMesh194",
+     "ArtMesh29",
+     "ArtMesh30"
+    ]
+   },
+   "hand": {
+    "drawables": [
+     "ArtMesh4"
+    ]
+   }
+  },
+  "note": "沒有 HitAreas，而且大部分網格沒有放進部件：區域直接列網格 id，再用看得到的網格由前到後做三角形測試。眼鏡只有戴著時才摸得到；鏡框很細又被瀏海蓋住，點在鏡框外框裡（臉或頭髮）就算摸到眼鏡。這裡沒列的地方（西裝、褲子、鞋、插在口袋的那隻手）一律是一般反應。"
+ },
+ "touch": {
+  "head": {
+   "label": "頭",
+   "pet": "head",
+   "tap": {
+    "emotion": "confused",
+    "hold": 1800,
+    "lines": [
+     "嗯？原來是這樣啊——想摸頭直說就好。",
+     "哎呀，被發現了？我還以為你只是路過。",
+     "髮型很難整理的，下次記得先預約。",
+     "真有意思。你對每個人都這麼大膽嗎？"
+    ]
+   },
+   "context": {
+    "tap": "（使用者剛剛輕輕拍了拍你的頭）",
+    "pet": "（使用者剛剛摸了摸你的頭）"
+   }
+  },
+  "face": {
+   "label": "臉頰",
+   "tap": {
+    "emotion": "tease",
+    "hold": 2400,
+    "lines": [
+     "……這可不在我的預料之中。",
+     "戳臉？你的膽子比我想的大。",
+     "再戳下去，我可要收利息了。",
+     "哎呀，你的手好冰。"
+    ]
+   },
+   "context": {
+    "tap": "（使用者剛剛戳了戳你的臉頰）"
+   }
+  },
+  "glasses": {
+   "label": "眼鏡",
+   "tap": {
+    "emotion": "smug",
+    "hold": 2000,
+    "nudge": [
+     "glasses"
+    ],
+    "lines": [
+     "別碰，鏡片會留指紋的。",
+     "……我看得見你在做什麼。",
+     "想看我不戴眼鏡的樣子？那得拿點東西來換。"
+    ]
+   },
+   "context": {
+    "tap": "（使用者剛剛碰了碰你的眼鏡，你推了推鏡框）"
+   }
+  },
+  "hand": {
+   "label": "手",
+   "tap": {
+    "emotion": "shy",
+    "hold": 2400,
+    "lines": [
+     "要牽手的話，至少先說一聲。",
+     "手？……好吧，借你一下。",
+     "嗯，掌心很暖。今天過得還好嗎？"
+    ]
+   },
+   "context": {
+    "tap": "（使用者剛剛碰了碰你的手）"
+   }
+  },
+  "generic": {
+   "emotion": "confused",
+   "hold": 1200,
+   "cooldown": 2500,
+   "lines": [
+    "嗯？",
+    "怎麼了？",
+    "有事找我？"
+   ]
+  },
+  "pet": {
+   "head": {
+    "startMs": 350,
+    "enjoyMs": 1300,
+    "longMs": 9000,
+    "sayEveryMs": 4000,
+    "start": [
+     "嗯？",
+     "……要摸就摸吧。",
+     "哎呀。"
+    ],
+    "enjoy": [
+     "……還不錯。別告訴別人。",
+     "這樣倒是挺放鬆的。",
+     "董事長要是看到，大概會吃醋。"
+    ],
+    "long": [
+     "好了，再摸下去我要睡著了。",
+     "頭髮亂了的話，你負責。"
+    ],
+    "end": [
+     "謝謝。……今天就不跟你算了。",
+     "嗯，充電完畢。偶爾輸一局，也沒什麼不好。"
+    ],
+    "pre": {
+     "ParamEyeLSmile": 1,
+     "ParamEyeRSmile": 1,
+     "ParamMouthForm": 0.8,
+     "ParamBrowLY": 0.2,
+     "ParamBrowRY": 0.2
+    },
+    "eyeOpen": 0.2,
+    "lean": 6
+   }
+  }
+ },
+ "actions": [],
+ "lines": {
+  "greet": [
+   "嗯？你來了。",
+   "不急，慢慢說。",
+   "今天就不談工作了，蛋糕快烤好了。"
+  ],
+  "samples": [
+   "嗯？原來是這樣啊。",
+   "哎呀，被發現了。",
+   "不急，事情總有解決的方法。",
+   "偶爾輸一局，也沒什麼不好。",
+   "我也不是什麼事情都能處理得很好。"
+  ]
+ },
+ "pack": {
+  "lipSync": [
+   "ParamMouthOpenY"
+  ],
+  "stripPhysics": [
+   "胸"
+  ],
+  "motions": [
+   {
+    "group": "Idle",
+    "file": "idle",
+    "src": "Scene1.motion3.json",
+    "loop": true,
+    "fadeIn": 0,
+    "fadeOut": 0
+   }
+  ],
+  "expressions": [
+   {
+    "name": "glasses",
+    "src": "眼镜.exp3.json"
+   },
+   {
+    "name": "angry",
+    "src": "生气.exp3.json"
+   },
+   {
+    "name": "hearteyes",
+    "src": "爱心.exp3.json"
+   },
+   {
+    "name": "darkeyes",
+    "src": "黑眼.exp3.json"
+   },
+   {
+    "name": "darkface",
+    "src": "黑脸.exp3.json"
+   },
+   {
+    "name": "teary",
+    "src": "泪花.exp3.json"
+   },
+   {
+    "name": "tears",
+    "src": "眼泪.exp3.json"
+   },
+   {
+    "name": "tearflow",
+    "src": "眼泪动画.exp3.json"
+   },
+   {
+    "name": "cry",
+    "src": "眼泪全打开.exp3.json"
+   },
+   {
+    "name": "mic",
+    "src": "麦克风.exp3.json"
+   }
+  ],
+  "excludedNames": [],
+  "excludedNote": "不放的表情檔：外套、yan（動的 Param38、Param50 這個 moc 沒有，沒有作用）。不放的檔：VTube Studio 的設定檔（vtube.json、items_pinned_to_model.json）、cdi3.json、texture_01／texture_02（model3.json 沒有參照、moc 也只用第 0 張，是舊版留下的）、8192 原始貼圖。"
+ },
+ "maskBuffer": 2048
+}

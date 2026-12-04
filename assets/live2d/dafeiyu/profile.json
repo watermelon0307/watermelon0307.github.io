@@ -186,6 +186,32 @@
   ]
  },
  "framingNote": "畫布像素（左、上、右、下）。face 取到領口為止。",
+ "lean": {
+  "head": {
+   "x": 2,
+   "y": -8,
+   "z": -6
+  },
+  "body": {
+   "x": 3,
+   "y": -16,
+   "z": -5
+  },
+  "scale": 0.04,
+  "inMs": 650,
+  "outMs": 950,
+  "emotions": {
+   "shy": 0.6,
+   "smug": 0.6,
+   "confused": 0.5,
+   "happy": 0.25,
+   "eat": 0.3
+  },
+  "touch": 0.7,
+  "touchMs": 2400,
+  "near": 0.3,
+  "note": "傾身：PositionY 往下＝上身往前彎，PositionZ 帶一點側傾，頭微低側一點，順便放大 4%。害羞、得意、好奇時靠過來；被碰到、特寫或站近時也會。"
+ },
  "textures": {
   "quality": 90,
   "default": "std",

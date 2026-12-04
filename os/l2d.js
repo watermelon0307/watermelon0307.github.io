@@ -39,7 +39,7 @@
   var SELF = (document.currentScript && document.currentScript.src) || new URL('os/l2d.js', document.baseURI).href;
   var OS = SELF.replace(/[^/]*$/, '');
   var SITE = new URL('../', OS).href;
-  var CONSENT_KEY = 'warmth.l2d.core', TOUCH_KEY = 'warmth.l2d.touch', INDEX_KEY = 'warmth.l2d.cache', CACHE_NAME = 'warmth-l2d-v1';
+  var CONSENT_KEY = 'warmth.l2d.core', TOUCH_KEY = 'warmth.l2d.touch', LOOK_KEY = 'warmth.l2d.look', INDEX_KEY = 'warmth.l2d.cache', CACHE_NAME = 'warmth-l2d-v1';
   var MAX_PIXELS = 2400000;     // 畫布總像素上限（約 1050×2280）
   var instances = [];
   var REDUCED = false;      // 系統設了「減少動態效果」：不跳、待機晃動減半以下（說話、表情、眨眼照常）
@@ -473,6 +473,22 @@
     this.last = this.left.pop(); return this.last;
   };
 
+  // ───────── 配件與傾身的偏好（這台裝置，每位角色一份）─────────
+  var PROP_MODES = { auto: 1, on: 1, off: 1 };
+  function saveLook(characterId, patch) {
+    if (!characterId) return;
+    var all = lsJSON(LOOK_KEY) || {}, cur = all[characterId] || {};
+    if (patch.props) cur.props = Object.assign({}, cur.props || {}, patch.props);
+    if (patch.lean != null) cur.lean = !!patch.lean;
+    all[characterId] = cur; ls(LOOK_KEY, JSON.stringify(all));
+  }
+  function inHours(list) {
+    if (!list || !list.length) return null;
+    var H = new Date().getHours();
+    for (var i = 0; i < list.length; i++) { var r = list[i], a = +r.from, b = +r.to; if (a <= b ? (H >= a && H < b) : (H >= a || H < b)) return r.state; }
+    return null;
+  }
+
   // ════════════════════════ 把手 ════════════════════════
   function Handle(hostEl, opts) {
     var h = this;
@@ -486,6 +502,11 @@
     h._view = { framing: opts.framing || 'full', x: 0, y: 0, zoom: 1 };
     if (opts.view) { h._view.x = +opts.view.x || 0; h._view.y = +opts.view.y || 0; h._view.zoom = clamp(+opts.view.zoom || 1, 0.5, 3); }
     h._interactive = opts.interactive !== false; h._bubbles = opts.bubbles !== false; h._idle = opts.idle !== false;
+    // 配件（眼鏡）與傾身：這台裝置上次選的（每位角色一份）；opts.props／opts.lean 優先
+    var look = (h.characterId && (lsJSON(LOOK_KEY) || {})[h.characterId]) || {};
+    h._propMode = {}; var pm = Object.assign({}, look.props || {}, opts.props || {});
+    for (var pk in pm) if (own(pm, pk) && PROP_MODES[pm[pk]]) h._propMode[pk] = pm[pk];
+    h._leanOn = opts.lean != null ? opts.lean !== false : look.lean !== false;
     h._maxFps = opts.maxFps || 60; h._idleFps = opts.idleFps || 30;
     h._visible = true; h._paused = false; h._active = true;
     h._buildDOM();
@@ -739,6 +760,15 @@
     h._emo.base = resolveEmotion(h, h._emo.base); if (h._emo.name) h._emo.name = resolveEmotion(h, h._emo.name);
     h._emoAt = -1e9; h._lastAct = now();
     h._pet = { on: false, ms: 0, comfort: 0, stage: '', lastSay: 0, lean: 0, cfg: null, said: {} };
+    // 配件（眼鏡）：profile.props；台詞裡的動作（摘下眼鏡、推了推眼鏡）先編好
+    h._propCue = {}; h._nudge = {}; h._propId = {}; h._cueRe = {};
+    var PRS = prof.props || {};
+    Object.keys(PRS).forEach(function (pn) {
+      var P = PRS[pn] || {};
+      Object.keys(P.states || {}).forEach(function (st) { for (var pid in P.states[st]) if (own(P.states[st], pid)) h._propId[pid] = 1; });
+      h._cueRe[pn] = (P.cues || []).map(function (c) { try { return { re: new RegExp(c.re), c: c }; } catch (e) { return null; } }).filter(Boolean);
+    });
+    h._lean = { x: 0, v: 0, touchUntil: 0, hold: 0, holdUntil: 0 }; h._leanS = 1;
     h._ptr = null; h._look = null;
     h._speech = h._speech || null;
     h._hand = { cur: null, want: null, busy: false, t: 0, hold: null, holdUntil: 0 };
@@ -820,6 +850,8 @@
     var h = this, a = now();
     h._t += dt / 1000;
     h._drive(dt);
+    var lsc = h.profile.lean && h.profile.lean.scale ? 1 + h.profile.lean.scale * (h._lean ? h._lean.x : 0) : 1;
+    if (Math.abs(lsc - (h._leanS || 1)) > 2e-5) { h._leanS = lsc; h._place(); }
     h._model.update(dt);
     h._renderer.render(h._root);
     var work = now() - a, p = h._perf;
@@ -859,6 +891,14 @@
       for (id in h._switch) if (T[id] && id !== 'key10') T[id] *= (1 - c);
       for (id in pc.pre) if (h._preSet[id]) T[id] = lerp(T[id] || 0, pc.pre[id], c);
     }
+    // 配件（眼鏡）：跟表情分開算，換表情不會把眼鏡洗掉；使用者的選擇＞台詞裡的動作＞表情＞時段＞預設
+    var PRS = prof.props;
+    if (PRS) for (var pn in PRS) if (own(PRS, pn)) {
+      var pst = h._propState(pn, E, tm), pvals = ((PRS[pn].states || {})[pst]) || {};
+      for (id in pvals) if (own(pvals, id) && h._preSet[id]) T[id] = pvals[id];
+      var nd = h._nudge[pn];
+      if (nd) { var nt = (tm - nd.t0) / nd.ms; if (nt >= 1 || nt < 0) h._nudge[pn] = null; else if (pst !== 'off') for (id in nd.add) if (own(nd.add, id) && h._preSet[id]) T[id] = (T[id] || 0) + nd.add[id] * Math.sin(Math.PI * nt); }
+    }
     var S0 = sec(h);
     for (id in h._over) if (S0.pre[id] && !S0.blocked[id]) T[id] = h._over[id];
     // 待機微動、呼吸、視線
@@ -886,6 +926,13 @@
       T[body[2]] = (T[body[2]] || 0) + sw.rot * 1.6 * calm;
       var hop = h._kicks.hop;
       if (hop) { var ht = (tm - hop.t0) / 1000, hd = 0.36, n = Math.floor(ht / hd); if (n >= hop.n) h._kicks.hop = null; else { var hp = (ht - n * hd) / hd; T[body[1]] = (T[body[1]] || 0) + (hp < 0.22 ? -7 * Math.sin(Math.PI * hp / 0.22) : 15 * Math.sin(Math.PI * (hp - 0.22) / 0.78)) * (hop.k || 1); } }
+    }
+    // —— 傾身（profile.lean）：表情、被碰到、特寫／站近時往前靠；彈簧帶著走，進出都是緩的，不會一下子跳過去 ——
+    var LN = prof.lean, lv = LN ? h._leanStep(dt, E, name, k, c, tm) : 0;
+    if (lv > 0.0005) {
+      var lh = LN.head || {}, lb = LN.body || {};
+      if (head[0] && h._preSet[head[0]]) { T[head[0]] = (T[head[0]] || 0) + (lh.x || 0) * lv; if (head[1]) T[head[1]] = (T[head[1]] || 0) + (lh.y || 0) * lv; if (head[2]) T[head[2]] = (T[head[2]] || 0) + (lh.z || 0) * lv; }
+      if (body[0] && h._preSet[body[0]]) { T[body[0]] = (T[body[0]] || 0) + (lb.x || 0) * lv; if (body[1]) T[body[1]] = (T[body[1]] || 0) + (lb.y || 0) * lv; if (body[2]) T[body[2]] = (T[body[2]] || 0) + (lb.z || 0) * lv; }
     }
     if (rig.breath && h._preSet[rig.breath]) T[rig.breath] = h._idle ? h._breath(t).value * 2 : 0;
     // —— 說話：嘴的開合＋母音帶一點嘴形 ——
@@ -916,7 +963,8 @@
     if (rig.mouthWiden && h._preSet[rig.mouthWiden]) T[rig.mouthWiden] = (T[rig.mouthWiden] || 0) + h._vow.w;
     if (rig.mouthFunnel && h._preSet[rig.mouthFunnel]) T[rig.mouthFunnel] = clamp((T[rig.mouthFunnel] || 0) + h._vow.f, 0, 1);
     // —— 平滑到目前值 ——
-    for (i = 0; i < h._pre.length; i++) { id = h._pre[i]; h._cur[id] += (T[id] - h._cur[id]) * (h._switch[id] ? aFast : (id === rig.breath ? 1 : aB)); }
+    var aP = 1 - Math.exp(-dt / 1000 / 0.09);            // 眼鏡戴上、推上去：約 0.3 秒，跟表情的淡入分開
+    for (i = 0; i < h._pre.length; i++) { id = h._pre[i]; h._cur[id] += (T[id] - h._cur[id]) * (h._switch[id] ? aFast : h._propId[id] ? aP : (id === rig.breath ? 1 : aB)); }
     // —— 物理之後的通道 ——
     var eyeT = E.eyeOpen != null ? (E.eyeOpen < 0.15 ? E.eyeOpen : lerp(1, E.eyeOpen, kf)) : 1;   // 笑到閉眼的不留一條縫
     if (c > 0 && pc && pc.eyeOpen != null) eyeT = lerp(eyeT, pc.eyeOpen, c);
@@ -996,6 +1044,7 @@
     if (E.hop && !REDUCED) h._kicks.hop = { t0: tm, n: E.hop, k: 1 };
     if (E.tailKick) h._kicks.tail = { t0: tm, v: E.tailKick };
     if (E.mark) h._showMark(E.mark);
+    (E.nudge || []).forEach(function (pn) { h.nudgeProp(pn); });
   };
   /** 換表情。name 吃 profile 的情緒名、別名、中文；hold＝毫秒，到了回底色（0＝一直維持到下一次）。 */
   HP.setEmotion = function (name, o) {
@@ -1017,6 +1066,10 @@
   /** 讀一句話決定表情（＝ setEmotion(emotionFromText(text))）。回傳用了哪個情緒，沒有線索回 null。 */
   HP.react = function (text, o) {
     var h = this, EM = root.YWL2DEmotion; o = o || {};
+    h._scanCues(text);
+    // 角色自己的動作線索（profile.textCues，只看括號裡的動作）：認真起來、眼神一冷、湊近……通用的情緒判斷認不得的表情
+    var tc = h._textCue(text);
+    if (tc) { h.setEmotion(tc.emotion, { intensity: 1, hold: o.hold == null ? (tc.hold || 6000) : o.hold, source: 'text' }); return { emotion: tc.emotion, intensity: 1, cue: true }; }
     if (!EM) return null;
     var r = EM.emotionFromText(text, { available: h.profile ? Object.keys(h.profile.emotions || {}) : null });
     if (!r.emotion) return null;
@@ -1039,6 +1092,7 @@
     if (h._speech) h._endSpeech('stopped');
     sp.t0 = now(); h._speech = sp; h._lastAct = now();
     if (h._mouth) h._mouth.reset();
+    if (sp.text) h._scanCues(sp.text);
     if (sp.text && root.YWL2DEmotion) {
       var segs = root.YWL2DEmotion.emotionSegments(sp.text, { available: h.profile ? Object.keys(h.profile.emotions || {}) : null });
       if (segs.some(function (s) { return s.emotion; })) { sp.segs = segs; sp.chars = segs[segs.length - 1].end || 1; sp.segI = -1; }
@@ -1136,6 +1190,115 @@
   };
   HP.isSpeaking = function () { return !!this._speech; };
 
+  // ───────── 配件（眼鏡）：profile.props ─────────
+  // 每個配件有幾種狀態（states：on／off／push／low…，各是一組參數值）。使用者三選一：auto＝跟著情境（預設戴著，
+  // 表情、台詞裡的動作、時段可以換）、on＝一直戴著（只會推一推、滑低，不會拿掉）、off＝不戴。
+  HP._propState = function (pn, E, tm) {
+    var h = this, P = (h.profile.props || {})[pn] || {}, mode = h._propMode[pn] || 'auto', def = P.default || 'on', st;
+    if (mode === 'off') return P.offState || 'off';
+    var cue = h._propCue[pn]; if (cue && tm > cue.until) cue = h._propCue[pn] = null;
+    var em = E.props && own(E.props, pn) ? E.props[pn] : null;
+    st = cue ? cue.state : em || (mode === 'auto' ? inHours(P.hours) : null) || def;
+    if (!own(P.states || {}, st)) st = def;
+    if (mode === 'on' && P.worn && P.worn.indexOf(st) < 0) st = def;
+    return st;
+  };
+  // 一句話裡的動作描寫（（）、()、**）；整句都沒有括號就看整句（視覺小說的旁白行）
+  function actionText(text) {
+    var t = String(text || ''), m = t.match(/（[^（）\n]{1,120}）|\([^()\n]{1,120}\)|\*[^*\n]{1,120}\*|【[^【】\n]{1,60}】/g);
+    return m ? m.join(' ') : t;
+  }
+  HP._textCue = function (text) {
+    var h = this, list = h._tcRe, emos = (h.profile && h.profile.emotions) || {};
+    if (!h.profile) return null;
+    if (!list) {
+      list = h._tcRe = ((h.profile && h.profile.textCues) || []).map(function (c) { try { return own(emos, c.emotion) ? { re: new RegExp(c.re), c: c } : null; } catch (e) { return null; } }).filter(Boolean);
+    }
+    if (!list.length) return null;
+    var t = actionText(text);
+    for (var i = 0; i < list.length; i++) if (list[i].re.test(t)) return list[i].c;
+    return null;
+  };
+  HP._scanCues = function (text) {
+    var h = this, t = actionText(text), tm = now();
+    if (!t || !h._cueRe) return;
+    for (var pn in h._cueRe) {
+      var list = h._cueRe[pn];
+      for (var i = 0; i < list.length; i++) {
+        if (!list[i].re.test(t)) continue;
+        var c = list[i].c;
+        if (c.nudge) h.nudgeProp(pn);
+        if (c.state) h._propCue[pn] = { state: c.state, until: tm + (c.ms || 180000) };
+        break;
+      }
+    }
+  };
+  /** 配件的偏好：setProp('glasses', 'auto'|'on'|'off')；記在這台裝置（o.save === false 不記）。回傳實際用的值。 */
+  HP.setProp = function (name, mode, o) {
+    var h = this;
+    if (!PROP_MODES[mode]) mode = 'auto';
+    h._propMode[name] = mode;
+    if (mode !== 'auto' && h._propCue) h._propCue[name] = null;
+    if (!o || o.save !== false) { var pp = {}; pp[name] = mode; saveLook(h.characterId, { props: pp }); }
+    h._lastAct = now(); h._loop();
+    return mode;
+  };
+  /** 這個模型有哪些配件：[{ name, label, mode, state }]（還沒載好時 state 是空字串）。 */
+  HP.props = function () {
+    var h = this, P = (h.profile && h.profile.props) || {}, emos = (h.profile && h.profile.emotions) || {}, e = h._emo || {}, E = emos[e.name || e.base] || {};
+    return Object.keys(P).map(function (pn) { return { name: pn, label: P[pn].label || pn, mode: h._propMode[pn] || 'auto', state: h._model ? h._propState(pn, E, now()) : '' }; });
+  };
+  /** 推一下眼鏡（profile.props[name].nudge 的參數加一個來回）。 */
+  HP.nudgeProp = function (name) {
+    var h = this, P = h.profile && h.profile.props && h.profile.props[name];
+    if (!P || !P.nudge || !h._nudge) return false;
+    h._nudge[name] = { t0: now(), ms: P.nudge.ms || 520, add: P.nudge.add || {} };
+    h._lastAct = now(); h._loop();
+    return true;
+  };
+
+  // ───────── 傾身：profile.lean ─────────
+  // lean.head／lean.body＝傾到底時加在頭、身體控制器上的角度；scale＝順便放大一點（靠近鏡頭）；
+  // emotions＝哪些表情會靠過來、靠多少（0～1）；touch＝被碰到時；near＝特寫或站近時。inMs／outMs＝靠過去、退回來大約多久。
+  HP._leanNear = function () {
+    var v = this._view, fr = (this.profile && this.profile.framing) || {}, f = v.framing;
+    var face = f === 'face' || (Array.isArray(f) && fr.face && f.join(',') === fr.face.join(','));
+    return Math.max(face ? 1 : 0, clamp((v.zoom - 1.15) / 0.45, 0, 1));
+  };
+  HP._leanStep = function (dt, E, name, k, c, tm) {
+    var h = this, LN = h.profile.lean, L = h._lean;
+    if (!LN || !L) return 0;
+    var tgt = 0, touch = LN.touch != null ? +LN.touch : 0.7;
+    if (h._leanOn) {
+      var em = E.lean != null ? +E.lean : (LN.emotions && own(LN.emotions, name) ? +LN.emotions[name] : 0);
+      tgt = em * (h._emo && h._emo.name ? lerp(0.7, 1, k) : 1);
+      if (tm < L.touchUntil) tgt = Math.max(tgt, touch);
+      if (c > 0) tgt = Math.max(tgt, touch * c);
+      tgt = Math.max(tgt, h._leanNear() * (+LN.near || 0));
+      if (L.holdUntil && tm < L.holdUntil) tgt = Math.max(tgt, L.hold);
+    }
+    if (REDUCED) tgt *= 0.5;
+    tgt = clamp(tgt, 0, 1.2);
+    var ms = tgt > L.x ? (LN.inMs || 700) : (LN.outMs || 950), w = 6 / Math.max(0.15, ms / 1000), left = Math.min(dt, 120) / 1000;
+    while (left > 1e-6) { var s = Math.min(0.016, left); left -= s; L.v += (w * w * (tgt - L.x) - 2 * w * L.v) * s; L.x += L.v * s; }   // 臨界阻尼彈簧
+    if (L.x < 0) { L.x = 0; if (L.v < 0) L.v = 0; }
+    if (Math.abs(tgt - L.x) > 0.003 || Math.abs(L.v) > 0.003) h._lastAct = Math.max(h._lastAct, tm - 2000);    // 傾身途中維持流暢的幀率（停住之後照常降到待機幀率）
+    return L.x;
+  };
+  /** 傾身開關（記在這台裝置；o.save === false 不記）。 */
+  HP.setLean = function (on, o) { var h = this; h._leanOn = !!on; if (!o || o.save !== false) saveLook(h.characterId, { lean: !!on }); h._lastAct = now(); h._loop(); return h._leanOn; };
+  HP.leanOn = function () { return !!this._leanOn; };
+  /** 手動靠過來：amount 0～1，ms 毫秒後放開（0＝一直到 lean(0)）。傾身關著時不動。 */
+  HP.lean = function (amount, ms) { var h = this, L = h._lean; if (!L) return; L.hold = clamp(+amount || 0, 0, 1.2); L.holdUntil = L.hold > 0 ? (ms > 0 ? now() + ms : 1e15) : 0; h._lastAct = now(); h._loop(); };
+  HP.leanAmount = function () { return this._lean ? this._lean.x : 0; };
+  /** 把模型擺到 _layout 算好的位置；傾身時以下巴為支點放大一點點（靠近鏡頭），臉不會跑出取景框。 */
+  HP._place = function () {
+    var h = this, m = h._model, lay = h._lay || (h._lay = h._layout()), S = h._leanS || 1;
+    if (!m) return;
+    var fb = (h.profile.framing && h.profile.framing.face) || null, px = fb ? (fb[0] + fb[2]) / 2 : 0, py = fb ? fb[3] : 0;
+    m.scale.set(lay.scale * S); m.position.set(lay.x + px * lay.scale * (1 - S), lay.y + py * lay.scale * (1 - S));
+  };
+
   // ───────── 氣泡與小符號 ─────────
   HP.say = function (text, o) {
     var h = this; o = o || {};
@@ -1198,11 +1361,13 @@
     var h = this, raw = h._raw, hit = h.profile.hit || {}, regs = hit.regions || {};
     h._reg = null;
     if (!raw || !raw.drawables || !raw.parts) return;
-    var D = raw.drawables, P = raw.parts, ids = Array.prototype.slice.call(P.ids), byPart = {}, order = hit.order || Object.keys(regs);
+    var D = raw.drawables, P = raw.parts, ids = Array.prototype.slice.call(P.ids), byPart = {}, byDraw = {}, order = hit.order || Object.keys(regs);
+    // 有的模型很多網格沒有放進部件（父部件是 -1）：區域也可以直接列網格 id（drawables）
+    order.forEach(function (name) { ((regs[name] || {}).drawables || []).forEach(function (did) { if (!byDraw[did]) byDraw[did] = name; }); });
     order.forEach(function (name) { ((regs[name] || {}).parts || []).forEach(function (pid) { if (!byPart[pid]) byPart[pid] = name; }); });
     var reg = new Array(D.count);
     for (var i = 0; i < D.count; i++) {
-      var p = D.parentPartIndices[i], name = 'body', guard = 0;
+      var p = byDraw[D.ids[i]] ? -1 : D.parentPartIndices[i], name = byDraw[D.ids[i]] || 'body', guard = 0;
       while (p >= 0 && guard++ < 64) { var n = byPart[ids[p]]; if (n) { name = n; break; } p = P.parentIndices[p]; }
       reg[i] = name;
     }
@@ -1243,6 +1408,7 @@
           for (var bn in regs) {
             var bx = regs[bn].box;
             if (!bx || bn === name || (bx.from || []).indexOf(name) < 0) continue;
+            if (regs[bn].when && !(h._cur[regs[bn].when.param] >= (regs[bn].when.min || 0.5))) continue;     // 沒戴著的眼鏡不放寬
             var x0 = 1e9, y0 = 1e9, x1b = -1e9, y1b = -1e9, mg = (bx.margin || 0) / ci.PixelsPerUnit;
             for (var di = 0; di < n; di++) { if (h._reg[di] !== bn || !(D.dynamicFlags[di] & 1)) continue; var vv = D.vertexPositions[di]; for (var vi = 0; vi < vv.length; vi += 2) { if (vv[vi] < x0) x0 = vv[vi]; if (vv[vi] > x1b) x1b = vv[vi]; if (vv[vi + 1] < y0) y0 = vv[vi + 1]; if (vv[vi + 1] > y1b) y1b = vv[vi + 1]; } }
             if (bx.top) y0 = y1b - (y1b - y0) * bx.top;      // 只取外框上面那一段（呆毛有一撮垂到瀏海）
@@ -1320,6 +1486,8 @@
     if (tap.ahogeKick) h._kicks.ahoge = { t0: tm, v: tap.ahogeKick };
     if (tap.ears != null) h._earHold = { v: tap.ears, until: tm + (tap.hold || 1500) };
     if (tap.hand) { h._hand.hold = tap.hand; h._hand.holdUntil = tm + (tap.hold || 1700) + 400; }
+    (tap.nudge || []).forEach(function (pn) { h.nudgeProp(pn); });
+    if (!generic && h.profile.lean && tap.lean !== false && h._lean) h._lean.touchUntil = tm + (h.profile.lean.touchMs || 2400);
     var line = '';
     if (!quick && tap.lines && tap.lines.length) { line = h._bag('tap:' + (generic ? 'generic' : region), tap.lines).next(); h.say(line); }
     if (!generic && cfg.context && cfg.context.tap) pushTouchContext(h.characterId, cfg.context.tap);
@@ -1379,8 +1547,7 @@
     if (!h._model || !h._renderer) return;
     var s = h._size;
     if (h._renderer.width !== s.w || h._renderer.height !== s.h) h._renderer.resize(s.w, s.h);
-    var lay = h._layout();
-    h._model.scale.set(lay.scale); h._model.position.set(lay.x, lay.y);
+    h._lay = h._layout(); h._place();
     h._lastAct = now(); h._loop();
   };
   /** 取景：'full'｜'half'｜'face'，或 [左,上,右,下]（畫布像素）；第二個參數可以帶位移與縮放 { x, y, zoom }（x、y 是畫面寬高的比例）。 */
@@ -1551,6 +1718,8 @@
     decodeEnvelope: decodeEnvelope,
     /** 取走「使用者剛剛摸了她哪裡」的那一句（給聊天／視覺小說送訊息前接上）；{ peek:true } 只看不取 */
     takeTouchContext: takeTouchContext,
+    /** 這台裝置記的「怎麼呈現這位角色」：look(characterId) 讀；look(characterId, { props:{ glasses:'off' }, lean:false }) 寫（下次掛上去就照這個） */
+    look: function (characterId, patch) { if (patch) saveLook(characterId, patch); return clone((lsJSON(LOOK_KEY) || {})[characterId] || {}); },
     instances: function () { return instances.slice(); },
     /** 先把不需要同意的腳本載好（PixiJS、驅動、情緒函式），第一次掛上去會快一點 */
     warm: loadDeps,

@@ -85,11 +85,14 @@
   // ---------- Live2D：角色有 data.stage（type:'live2d'）而且「會動的形象」開著，一對一舞台上就用會動的她（引擎 os/l2d.js，第一次用到才載） ----------
   var STAGE = {}, l2dP = null;
   var MIDORI = { type: 'live2d', model: 'assets/live2d/saitamidori/saitamidori.model3.json', profile: 'assets/live2d/saitamidori/profile.json', poster: 'assets/live2d/saitamidori/poster.webp' };
+  var OFFICIAL_L2D = { official_songzhiyuan: { type: 'live2d', model: 'assets/live2d/songzhiyuan/songzhiyuan.model3.json', profile: 'assets/live2d/songzhiyuan/profile.json', poster: 'assets/live2d/songzhiyuan/poster.webp' } };
   function l2dStageOf(ch) {
     var st = ch && ch.data && ch.data.stage;
     if (!st && ch && STAGE[ch.id]) st = STAGE[ch.id];
     // 舊存檔裡的齋田綠還指著沒打包的 assets/live2d/midori/：換成打包好的那一份（走 l2d.js）
     if (st && !st.engine && /assets\/live2d\/midori\//.test(String(st.model || ''))) st = MIDORI;
+    // 改過設定（所以沒被自動換成新版）的宋知遠也有形象可以用
+    if (!st && ch && OFFICIAL_L2D[ch.id]) st = OFFICIAL_L2D[ch.id];
     return st && typeof st === 'object' && st.type === 'live2d' && st.model ? st : null;
   }
   // 聊天頁手上的角色資料可能是舊的（還沒有 stage）：跟後端拿一次
@@ -145,11 +148,12 @@
   function hasArt(id) { var a = artOf(id); return EMO_ZH.some(function (e) { return !!a[e[0]]; }); }
   /* 每位角色的鏡頭（存在 vnArt.pos，一對一和群聊共用）：
      y 高低（正數往下，舊資料沿用）、s 大小、z 遠近（負數＝站遠一點：變小、退到地平線、淡一點）、
-     v 鏡頭（full 全身／half 半身／head 特寫，空字串＝這種呈現的預設）、m 呈現方式（auto／l2d／art／bust／win） */
-  var VIEW_OK = { full: 1, half: 1, head: 1 }, MODE_OK = { auto: 1, l2d: 1, art: 1, bust: 1, win: 1 };
+     v 鏡頭（full 全身／half 半身／head 特寫，空字串＝這種呈現的預設）、m 呈現方式（auto／l2d／art／bust／win）、
+     g 眼鏡（auto 跟著情境／on 一直戴著／off 不戴；只有模型有眼鏡的角色用得到）、l 傾身（0＝關；沒存＝開） */
+  var VIEW_OK = { full: 1, half: 1, head: 1 }, MODE_OK = { auto: 1, l2d: 1, art: 1, bust: 1, win: 1 }, PROP_OK = { auto: 1, on: 1, off: 1 };
   function artPos(id) {
     var p = artOf(id).pos || {};
-    return { y: clamp(+p.y || 0, -30, 30), s: clamp(+p.s || 1, 0.6, 1.6), z: clamp(+p.z || 0, -50, 50), v: VIEW_OK[p.v] ? p.v : '', m: MODE_OK[p.m] ? p.m : 'auto' };
+    return { y: clamp(+p.y || 0, -30, 30), s: clamp(+p.s || 1, 0.6, 1.6), z: clamp(+p.z || 0, -50, 50), v: VIEW_OK[p.v] ? p.v : '', m: MODE_OK[p.m] ? p.m : 'auto', g: PROP_OK[p.g] ? p.g : 'auto', l: p.l !== 0 };
   }
 
   // ---------- Live2D 形象：兩套引擎 ----------
@@ -1478,7 +1482,8 @@
     s.l2d = L.mount(s.l2dHost, {
       characterId: ch.id, stage: st, name: s.l2dName, ui: false, interactive: true, bubbles: true, quality: 'auto',
       framing: 'full', inset: { top: 0.08, bottom: 0.3 },
-      onState: function (d) { if (V !== v) return; l2dChip(s, d); if (d.state === 'ready') { s.l2d.setBaseEmotion(L2D_EMO[v.base] || 'neutral'); var cur = v.lines[v.idx]; if (cur) l2dLine(cur, true); } },
+      props: { glasses: artPos(ch.id).g }, lean: artPos(ch.id).l,
+      onState: function (d) { if (V !== v) return; l2dChip(s, d); if (d.state === 'ready') { l2dLook(s, true); s.l2d.setBaseEmotion(L2D_EMO[v.base] || 'neutral'); var cur = v.lines[v.idx]; if (cur) l2dLine(cur, true); } },
       onProgress: function (p) { if (V !== v) return; l2dChip(s, { state: 'loading', progress: p }); }
     });
     l2dFrame(s);
@@ -1488,6 +1493,13 @@
     try { s.l2d.destroy(); } catch (e) { /* 略過 */ }
     s.l2d = null; s.l2dHost = null;
     var v = V; if (v) l2dChip(null, { state: 'destroyed' });
+  }
+  // 眼鏡、傾身：照「角色形象」裡存的（存在聊天資料，一對一和群聊共用）；模型沒有眼鏡就略過。第一次載好時角色形象面板開著的話，補上眼鏡那一列
+  function l2dLook(s, fresh) {
+    var v = V, h = s && s.l2d; if (!v || !h || !h.profile) return;
+    var ps = artPos(s.id);
+    try { if (h.profile.props && h.profile.props.glasses) h.setProp('glasses', ps.g, { save: false }); h.setLean(ps.l, { save: false }); } catch (e) { /* 略過 */ }
+    if (fresh && h.profile.props && v.panel && v.panel.getAttribute('aria-label') === '角色形象') openCast();
   }
   // 取景：她站在對話框後面，頭頂留一點空，腰以下沉到框裡（框是半透明的）；一對一時跟立繪一樣靠右三分之一
   function l2dFrame(s) {
@@ -2082,6 +2094,11 @@
     if (ms.length > 1) h += fseg('m', ms, modeKey(k), '呈現');
     var vs = k === 'l2d' || k === 'wl2d' || k === 'art' ? [['full', '全身'], ['half', '半身'], ['head', '特寫']] : k === 'bust' ? [['half', '半身'], ['head', '特寫']] : null;
     if (vs) h += fseg('v', vs, viewOf(ch.id, k), '鏡頭');
+    if (k === 'l2d') {
+      var sp = V && V.sprites[ch.id], pf = sp && sp.l2d && sp.l2d.profile;
+      if (pf && pf.props && pf.props.glasses) h += fseg('g', [['auto', '自動'], ['on', '戴著'], ['off', '不戴']], ps.g, esc(pf.props.glasses.label || '眼鏡'));
+      if (!pf || pf.lean) h += fseg('l', [['on', '開'], ['off', '關']], ps.l ? 'on' : 'off', '傾身');
+    }
     if (vs) {
       var rg = function (key, label, min, max, val, aria) { return '<label><span>' + label + '</span><input type="range" min="' + min + '" max="' + max + '" step="1" value="' + val + '" data-pos="' + key + '" data-c="' + id + '" aria-label="' + nm + ' ' + aria + '"></label>'; };
       h += '<div class="vn-sliders">' + rg('z', '遠近', -50, 50, ps.z, '站的遠近，往右走近') + rg('y', '高低', -30, 30, -ps.y, '站的高低，往右升高') + rg('s', '大小', 60, 160, Math.round(ps.s * 100), '大小') + '</div>' +
@@ -2109,6 +2126,15 @@
       if (k === 'fseg') {
         var f = b.getAttribute('data-f'), val = b.getAttribute('data-v');
         if (f === 'm') { setFrame(ch, { m: val, v: null }); if (v.sprites[ch.id]) { makeSprite(ch.id); place(); } openCast(); return; }
+        if (f === 'g' || f === 'l') {
+          // 眼鏡：自動＝跟著表情與台詞（累了、認真起來會摘下）；傾身：表情、被碰到、特寫時往前靠
+          setFrame(ch, f === 'g' ? { g: val === 'auto' ? null : val } : { l: val === 'on' ? null : 0 });
+          try { if (window.YWLive2D && YWLive2D.look) YWLive2D.look(ch.id, f === 'g' ? { props: { glasses: val } } : { lean: val === 'on' }); } catch (e) { /* 略過 */ }   // 通話畫面也照這個
+          Array.prototype.forEach.call(b.parentNode.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+          var sl = v.sprites[ch.id];
+          if (sl && sl.l2d) { l2dLook(sl); if (f === 'l' && val === 'on') sl.l2d.lean(0.8, 1400); }
+          return;
+        }
         setFrame(ch, { v: val });
         peek(1600);
         Array.prototype.forEach.call(b.parentNode.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); });
