@@ -860,6 +860,7 @@
           if (inst.state.cur === so.id) inst.setState({ playing: false });
           return;
         }
+        so.trial = !!d.freeTrial;   // 只有試聽片段（沒登入網易雲或需要 VIP）：播完停下來，不自動換歌
         auFor = so.ncm; urlAt = Date.now(); seekTo = at || 0; expPos = at || 0; AU.src = d.url;
         if (!seekTo) { try { AU.currentTime = 0; } catch (e) { /* 略過 */ } }
         if (inst.state.cur === so.id && inst.state.playing) tryPlay();
@@ -893,7 +894,12 @@
       var so = inst && inst.song(-auFor);
       if (so && isFinite(AU.duration) && AU.duration > 1) { so.d = Math.round(AU.duration); }
     });
-    AU.addEventListener('ended', function () { var so = inst && inst.song(inst.state.cur); if (so && so.ncm === auFor) inst.onEnd(); });
+    AU.addEventListener('ended', function () {
+      var so = inst && inst.song(inst.state.cur);
+      if (!so || so.ncm !== auFor) return;
+      if (so.trial) { inst.setState({ playing: false, pos: 0 }); W.toast('試聽片段結束：這首要網易雲 VIP 才能聽完整版（按下一首換歌）'); return; }
+      inst.onEnd();
+    });
     if (inst && typeof inst.step === 'function') {
       var oc = inst.cover.bind(inst);
       inst.cover = function (so) { var b2 = oc(so); return so && so.pic ? 'center / cover no-repeat url("' + String(so.pic).replace(/["\\()]/g, '') + '?param=300y300"), ' + b2 : b2; };
@@ -922,6 +928,8 @@
         }
         stallSince = 0;
         var cur = AU.currentTime;
+        // 換歌只看聲音真的播完（ended）：iPhone 對串流音檔估的長度常常不準，照估的長度數秒會提早切歌
+        if (so.d && cur + 0.5 >= so.d && !AU.ended) so.d = Math.ceil(cur + 2);
         st.pos = Math.max(0, cur - 0.25);   // 讓原本的 step 把進度設成真的播放位置（一起聽房間的計時、TA 說話照原本的邏輯）
         origStep();
         expPos = cur;
