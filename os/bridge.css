@@ -27,6 +27,8 @@ html.wos-press .tap:active, html.wos-press label.tap:active { transform: none; }
 @font-face { font-family: 'WarmthSans'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/jost-500.woff2) format('woff2'); }
 @font-face { font-family: 'WarmthLatin'; font-style: normal; font-weight: 300; font-display: swap; src: url(fonts/cormorant-garamond-300.woff2) format('woff2'); }
 @font-face { font-family: 'WarmthLatin'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/cormorant-garamond-400.woff2) format('woff2'); }
+/* 主畫面時鐘的「粗襯線」（手繪灰套裝預設）：Playfair Display Black，SIL OFL 1.1（fonts/OFL-PlayfairDisplay.txt）。只有用到時才下載 */
+@font-face { font-family: 'WarmthDidone'; font-style: normal; font-weight: 900; font-display: swap; src: url(fonts/playfair-display-900.woff2) format('woff2'); }
 html.wos-dskin {
   --d-sans: 'WarmthSans', -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
   --d-latin: 'WarmthLatin', 'Cormorant Garamond', Georgia, 'Songti TC', serif;
