@@ -2070,6 +2070,34 @@
     { id: 'm_chaotianmen', n: '朝天門站', k: 'metro', lp: [840, 0] }, { id: 'm_xiaoshizi', n: '小什字站', k: 'metro', lp: [560, 0] }, { id: 'm_lianglukou', n: '兩路口站', k: 'metro', lp: [-280, 0] }, { id: 'm_ciqikou', n: '磁器口站', k: 'metro', lp: [-980, -280] }, { id: 'm_jiangbeicheng', n: '江北城站', k: 'metro', lp: [560, -700] }, { id: 'm_nanping', n: '南坪站', k: 'metro', lp: [560, 700] }
   ]);
 
+  /* ── 深圳補三個景區（用資料拼）：世界之窗、歡樂港灣摩天輪、深圳灣體育中心 ── */
+  shenzhen.zones.push(
+    { id: 'window', type: 'scene', rect: [-660, 60, -380, 320], scene: {
+      items: [
+        { t: 'frust', at: [-520, 170], a: [16, 16], b: [7, 7], y0: 0.15, y1: 28, o: { c: [150, 132, 110], st: 'stone' } }, { t: 'box', q: [-530, 160, -510, 180], y0: 28, y1: 31, o: { c: [150, 132, 110], noMap: true }, keep: false }, { t: 'frust', at: [-520, 170], a: [6.4, 6.4], b: [2.4, 2.4], y0: 31, y1: 62, o: { c: [150, 132, 110], st: 'stone', noMap: true } }, { t: 'box', q: [-524, 166, -516, 174], y0: 62, y1: 64.4, o: { c: [150, 132, 110], noMap: true }, keep: false }, { t: 'frust', at: [-520, 170], a: [2.2, 2.2], b: [0.3, 0.3], y0: 64.4, y1: 108, o: { c: [150, 132, 110], noMap: true } },
+        { t: 'lmglow', at: [-520, 170], r: 14, y: 14, n: 8, size: 7, c: [255, 200, 120] }, { t: 'lmglow', at: [-520, 170], r: 6, y: 46, n: 6, size: 7, c: [255, 200, 120] }, { t: 'lmglow', at: [-520, 170], r: 2, y: 86, n: 4, size: 7, c: [255, 220, 170] },
+        { t: 'frust', at: [-520, 290], a: [16, 16], b: [0.3, 0.3], y0: 0.15, y1: 15, o: { st: 'curtain', cl: 'flood', c: [176, 206, 226] }, rot: 0.785 }, { t: 'lake', e: [-600, 230, 40, 30, 0.2], boats: 3, gap: 0.3, kinds: ['palm', 'banyan'] },
+        { t: 'hall', q: [-450, 100, -410, 116], o: { h: 6, dbl: true, c: [226, 220, 208], rc: [72, 74, 80], noPlq: true } }, { t: 'lathe', at: [-430, 220], prof: [[10, 0.15], [9, 8], [6, 12], [0.05, 18]], seg: 4, o: { c: [214, 190, 140], st: 'stone' } }, { t: 'pav', at: [-600, 110], r: 3.4, n: 8, tiers: 2 },
+        { t: 'row', a: [-520, 200], b: [-520, 262], lantern: 1, gap: 12 }, { t: 'row', a: [-560, 300], b: [-480, 300], kind: 'palm', gap: 10 }
+      ],
+      paths: [[-520, 306, -548, 290], [-548, 290, -548, 200], [-548, 200, -492, 200], [-492, 200, -492, 290], [-492, 290, -520, 306], [-548, 200, -548, 136], [-548, 136, -470, 136], [-470, 136, -470, 200], [-470, 200, -492, 200]],
+      pw: 3, hub: [-520, 306], pos: [-520, 170], top: 108, spots: [[-520, 306], [-548, 200], [-492, 200], [-548, 136], [-470, 136]], gates: [['S', -520, -520, 306]], trees: { n: 90, kinds: ['palm', 'banyan', null, 'banyan'] } } },
+    { id: 'harbour', type: 'scene', rect: [-1500, 60, -1220, 320], scene: {
+      items: [{ t: 'wheel', at: [-1360, 150], r: 46, ax: 'x' }, { t: 'lake', e: [-1360, 250, 90, 40, 0], boats: 6, gap: 0.2, kinds: ['palm', 'banyan'], lamps: 0.3 }, { t: 'bridge', at: [-1360, 250], len: 84, w: 4, ax: 'z', arc: 1.6 },
+        { t: 'lathe', at: [-1260, 100], prof: [[12, 0.15], [14, 5], [10, 9], [0.05, 11]], seg: 16, o: { st: 'curtain', cl: 'flood', c: [226, 230, 232], seed: 3, map: true } }, { t: 'row', a: [-1470, 200], b: [-1250, 200], kind: 'palm', gap: 14 }, { t: 'row', a: [-1460, 196], b: [-1260, 196], bench: 1, gap: 24 }],
+      paths: [[-1360, 306, -1360, 296], [-1360, 296, -1460, 296], [-1360, 296, -1260, 296], [-1360, 204, -1460, 204], [-1360, 204, -1260, 204], [-1460, 296, -1460, 204], [-1260, 296, -1260, 204]],
+      pw: 3, hub: [-1360, 296], pos: [-1360, 150], top: 100, spots: [[-1360, 296], [-1360, 204], [-1460, 204], [-1260, 204]], gates: [['S', -1360, -1360, 306]], trees: { n: 60, kinds: ['palm', 'banyan', null] } } },
+    { id: 'cocoon', type: 'scene', rect: [-940, 320, -660, 450], scene: { ground: 'plaza',
+      items: [{ t: 'dome', at: [-800, 384], r: 44, drum: 6, sq: 0.5, seg: 22, o: { st: 'curtain', cl: 'flood', c: [236, 238, 240], seed: 8, map: true } }, { t: 'dome', at: [-716, 392], r: 20, drum: 4, sq: 0.6, seg: 16, o: { st: 'curtain', cl: 'flood', c: [236, 238, 240], seed: 9, map: true } }, { t: 'lmglow', at: [-800, 384], r: 46, y: 6, n: 14, size: 7, c: [170, 220, 255] },
+        { t: 'row', a: [-920, 438], b: [-680, 438], kind: 'palm', gap: 13 }, { t: 'row', a: [-900, 434], b: [-700, 434], lantern: 1, gap: 22 }],
+      paths: [[-870, 436, -870, 442], [-930, 442, -870, 442], [-870, 442, -690, 442]], pw: 0, hub: [-870, 442], pos: [-800, 384], top: 32, spots: [[-870, 442], [-930, 442], [-690, 442]], gates: [['S', -870, -870, 442]] } }
+  );
+  shenzhen.pois.push(
+    { id: 'window', n: '世界之窗', k: 'themepark', zone: 'window', h: [9, 22], c: 220, tags: ['view', 'walk', 'cute'], desc: '縮小版的世界景點擠在一個園子裡，中間一座鐵塔，入口是一座玻璃金字塔。' },
+    { id: 'harbour', n: '歡樂港灣', k: 'park', zone: 'harbour', h: [0, 24], tags: ['view', 'walk'], desc: '海邊的公園，一座很大的摩天輪，晚上整圈亮著。' },
+    { id: 'cocoon', n: '深圳灣體育中心', short: '春繭', k: 'landmark', zone: 'cocoon', tags: ['view', 'art'], desc: '一整片白色網格罩住的體育場，像一顆很大的繭。' }
+  );
+
   var WORLD = [
     { id: 'china', name: '中國', en: 'CHINA',
       /* ll＝經緯度（區域地圖上的落點）、lb＝名字放在點的哪一邊（r 右、l 左、t 上、b 下）、tag＝企劃裡寫的場景特色。ready＝城市已經建好（cities 裡要有同名的定義） */
