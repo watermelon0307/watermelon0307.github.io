@@ -24,7 +24,7 @@ html.wk #lbroot .lb-card .cat { font: 600 10.5px/20px var(--wk-sans); letter-spa
 html.wk #lbroot .lb-search { height: 42px; border-radius: 21px; background: var(--wk-surface-2); box-shadow: none; color: var(--wk-ink-3); }
 html.wk #lbroot .lb-search input::placeholder { color: var(--wk-ink-3); }
 html.wk #lbroot .lb-chip { background: var(--wk-surface-2); box-shadow: none; color: var(--wk-ink-2); }
-html.wk #lbroot .lb-chip.on { background: var(--wk-acc-soft); color: var(--wk-acc); box-shadow: none; font-weight: 700; }
+html.wk #lbroot .lb-chip.on { background: var(--wk-acc-soft); color: var(--wk-sel-ink); box-shadow: none; font-weight: 600; }
 /* 卡片：玻璃＋細亮邊 */
 html.wk #lbroot :is(.lb-card, .lb-make) { background: var(--wk-card); box-shadow: var(--wk-edge), var(--wk-shadow); border-radius: 22px; }
 html.wk #lbroot .lb-spot { border-radius: 22px; box-shadow: var(--wk-edge), inset 0 0 0 1px color-mix(in srgb, var(--c) 30%, transparent), var(--wk-shadow); }
@@ -56,3 +56,80 @@ html.wk #lbroot .lb-bars i { height: 6px; border-radius: 3px; background: var(--
 html.wk #lbroot .lb-bars i::after { border-radius: 3px; }
 /* 主要按鈕：果凍質感 */
 html.wk #lbroot .lb-btn.pri { border-radius: var(--wk-btn-r); box-shadow: var(--wk-btn-shadow); }
+
+/* v2.2 逐頁細修（規格見 DESIGN.md「v2.2 細修」）
+   ── 角色檔案：正文、引言、封面上的小字原本寫死成淺色（給深色底用的 #D7DDEA／#E4E8F2），在霧、粉、薄荷的白色抽屜上幾乎看不見；全部接回變數 ── */
+html.wk #lbroot .lb-blk p { font-size: 15px; line-height: 1.75; color: var(--wk-ink); text-autospace: normal; }
+html.wk #lbroot .lb-blk p.lb-kin { font-size: 13px; line-height: 1.6; color: var(--wk-ink-2); }
+html.wk #lbroot .lb-blk { margin: 24px 20px 0; }
+html.wk #lbroot .lb-name { padding: 56px 20px 0; }
+html.wk #lbroot .lb-name h2 { font: 700 28px/1.25 var(--wk-serif); letter-spacing: .02em; }
+html.wk #lbroot .lb-name .m { margin-top: 8px; font-size: 13px; line-height: 1.6; letter-spacing: 0; color: var(--wk-ink-2); }
+html.wk #lbroot .lb-name q { margin-top: 16px; padding-left: 12px; border-left-color: var(--wk-line-2); font: 400 16px/1.7 var(--wk-serif); font-style: normal; color: var(--wk-ink); }   /* 中文不用斜體（瀏覽器是硬把字推斜） */
+html.wk #lbroot .lb-cover { height: 168px; }
+html.wk #lbroot .lb-cover .w { right: 20px; font: 400 12px/1.5 var(--wk-sans); letter-spacing: 0; color: var(--wk-ink-2); }
+html.wk #lbroot .lb-cover img { left: 20px; border-radius: var(--wk-r); box-shadow: 0 0 0 4px var(--wk-surface-solid), var(--wk-shadow); }
+html.wk #lbroot .lb-lex div { padding: 8px 12px; border-radius: calc(var(--wk-r-sm) - 4px); box-shadow: none; }
+html.wk #lbroot .lb-lex dt { font-size: 14px; color: var(--wk-ink); }
+html.wk #lbroot .lb-lex dd { font-size: 12px; color: var(--wk-ink-2); }
+html.wk #lbroot .lb-pills span { height: 28px; padding: 0 12px; border-radius: 14px; font-size: 13px; line-height: 28px; }
+html.wk #lbroot .lb-pills.no span { color: var(--wk-bad); background: var(--wk-bad-soft); }
+html.wk #lbroot .lb-bub { font-size: 15px; line-height: 1.6; color: var(--wk-ink); border-radius: var(--wk-r-sm) var(--wk-r-sm) var(--wk-r-sm) 6px; }
+html.wk #lbroot .lb-bars { gap: 8px 12px; font-size: 13px; color: var(--wk-ink-2); }
+/* 身邊的人：原本一人一張卡，改成一個圓角群組＋細線 */
+html.wk #lbroot .lb-circle { gap: 0; border-radius: var(--wk-r-sm); background: var(--wk-surface-2); overflow: hidden; }
+html.wk #lbroot .lb-circle .lb-person { min-height: 56px; padding: 10px 12px; gap: 12px; border-radius: 0; background: none; box-shadow: none; }
+html.wk #lbroot .lb-circle .lb-person + .lb-person { border-top: 1px solid var(--wk-line); }
+html.wk #lbroot .lb-person:disabled { cursor: default; }
+html.wk #lbroot .lb-person b { font-size: 14px; font-weight: 600; }
+html.wk #lbroot .lb-person small { font-size: 12px; color: var(--wk-ink-2); }
+html.wk #lbroot .lb-person .ph { background: var(--wk-surface-solid); color: var(--wk-ink-2); }
+html.wk #lbroot .lb-person .go { font-size: 12px; color: var(--wk-sel-ink); }
+/* 抽屜：圓角走變數、進出場用抽屜的時間與曲線（離場是進場的六七成） */
+html.wk #lbroot .lb-sheet { border-radius: var(--wk-r) var(--wk-r) 0 0; box-shadow: var(--wk-float-shadow); animation-duration: var(--wk-t-sheet); animation-timing-function: var(--wk-ease-sheet); }
+html.wk #lbroot .lb-sheetwrap.out .lb-sheet { animation-duration: 240ms; animation-timing-function: var(--wk-ease-inout); }
+html.wk #lbroot .lb-dim { animation-duration: var(--wk-t-base); }
+html.wk #lbroot .lb-sbody, html.wk #lbroot .lb-view { -webkit-overflow-scrolling: touch; }
+html.wk #lbroot .lb-foot { padding: 16px 20px calc(16px + env(safe-area-inset-bottom, 0px)); gap: 12px; }
+html.wk #lbroot .lb-btn { letter-spacing: 0; font-size: 15px; }
+/* ── 首頁 ── */
+/* 今日推薦：原本同一張卡有漸層底＋彩色內框＋細邊＋落影，收成一張普通的白卡；小標不用等寬字加寬字距 */
+html.wk #lbroot .lb-spot { padding: 16px; border-radius: var(--wk-r); background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); }
+html.wk #lbroot .lb-spot img { width: 88px; height: 88px; border-radius: calc(var(--wk-r) - 8px); box-shadow: none; outline: 1px solid rgba(0, 0, 0, .1); outline-offset: -1px; }
+html.wk.wk-night #lbroot .lb-spot img, html.wk.wk-night #lbroot .lb-cover img { outline-color: rgba(255, 255, 255, .1); }
+html.wk #lbroot .lb-spot .k { font: 500 12px/1.4 var(--wk-sans); letter-spacing: 0; color: var(--wk-ink-2); }
+html.wk #lbroot .lb-spot .k i { color: var(--wk-ink-3); }
+html.wk #lbroot .lb-spot b { margin-top: 4px; font: 700 20px/1.3 var(--wk-serif); letter-spacing: .02em; }
+html.wk #lbroot .lb-spot q { margin-top: 4px; font: 400 14px/1.6 var(--wk-sans); font-style: normal; color: var(--wk-ink-2); }
+html.wk #lbroot .lb-hero { padding: 8px 20px 4px; }
+html.wk #lbroot .lb-hero p { margin-top: 8px; font-size: 14px; line-height: 1.6; color: var(--wk-ink-2); }
+html.wk #lbroot .lb-sec { margin: 24px 20px 12px; }
+html.wk #lbroot :is(.lb-card, .lb-make) { border-radius: var(--wk-r); transition: none; }   /* 按下的縮放由 bridge.js 做 */
+html.wk #lbroot .lb-card .tx { padding: 12px 12px 16px; }
+html.wk #lbroot .lb-card b { font-size: 16px; line-height: 1.3; }
+html.wk #lbroot .lb-card .oc { font-size: 12px; color: var(--wk-ink-2); }
+html.wk #lbroot .lb-card .tg span { height: 22px; padding: 0 8px; border-radius: 11px; font-size: 11px; line-height: 22px; }
+html.wk #lbroot .lb-card .cat { height: 22px; padding: 0 8px; border-radius: 11px; font: 600 11px/22px var(--wk-sans); }
+/* 「已認識」：原本是深色半透明底＋墨色字（霧色下深字疊深底，看不見），改成實色小籤 */
+html.wk #lbroot .lb-card .met { height: 22px; padding: 0 8px; border-radius: 11px; font-size: 11px; line-height: 22px; color: var(--wk-ink); background: var(--wk-surface-solid); }
+html.wk #lbroot .lb-empty { margin: 40px 32px; font-size: 14px; line-height: 1.6; color: var(--wk-ink-2); }
+html.wk #lbroot .lb-make { margin-top: 24px; }
+html.wk #lbroot .lb-make b { font-size: 16px; }
+html.wk #lbroot .lb-make small { margin-top: 2px; font-size: 13px; line-height: 1.5; }
+/* 分類：數字用等寬數字的小字（不用等寬字型）；摸得到的高度補到 44 */
+html.wk #lbroot .lb-chip { position: relative; height: 36px; padding: 0 16px; font-size: 13px; letter-spacing: 0; }
+html.wk #lbroot .lb-chip::after { content: ""; position: absolute; inset: -4px 0; }
+html.wk #lbroot .lb-chip b { margin-left: 6px; font: 400 11px/1 var(--wk-sans); font-variant-numeric: tabular-nums; opacity: .8; }
+html.wk #lbroot .lb-cats { gap: 8px; padding: 16px 20px 4px; }
+/* 搜尋：字 16px（小於 16 iPhone 會自動放大頁面）；焦點框畫在整條凹槽上 */
+html.wk #lbroot .lb-search { height: 46px; gap: 8px; padding: 0 16px; border-radius: 23px; }
+html.wk #lbroot .lb-search input { font-size: 16px; color: var(--wk-ink); }
+html.wk #lbroot .lb-search input:focus-visible { outline: 0; }
+html.wk #lbroot .lb-search:focus-within { outline: 2px solid var(--wk-acc); outline-offset: 1px; }
+html.wk #lbroot button:focus-visible { outline: 2px solid var(--wk-acc); outline-offset: 2px; }
+/* 返回、關閉：看起來 36、摸得到 44；標題右邊的佔位跟著 36，標題才會在正中間 */
+html.wk #lbroot .lb-top .lb-ic { position: relative; }   /* 檔案封面上的關閉鈕本來就是 absolute，不要動它的定位 */
+html.wk #lbroot .lb-ic::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; }
+html.wk #lbroot .lb-top > span:last-child { width: 36px !important; }
+html.wk #lbroot .lb-cover .lb-ic { background: var(--wk-surface-solid); }
+html.wk #lbroot .lb-toast { border-radius: var(--wk-r-sm); font-size: 14px; color: var(--wk-ink); box-shadow: var(--wk-edge), var(--wk-float-shadow); transition: opacity var(--wk-t-base) var(--wk-ease), transform var(--wk-t-base) var(--wk-ease); }

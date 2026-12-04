@@ -68,7 +68,7 @@
     h += '<nav class="lb-cats wk-cap-soft" aria-label="分類" data-wk-capsule="lb-cats">' + CATS.map(function (c) { return '<button class="lb-chip' + (S.cat === c.k ? ' on' : '') + '" style="--c:' + c.c + '" data-a="cat" data-v="' + c.k + '">' + c.zh + '<b>' + count(c.k) + '</b></button>'; }).join('') + '</nav>';
     if (S.loading) return view.innerHTML = h + '<p class="lb-empty">讀取中…</p>';
     var sp = S.cat === 'all' && !S.q ? spotlight() : null;
-    if (sp) h += '<button class="lb-spot" style="--c:' + catOf(sp).c + '" data-a="open" data-id="' + esc(sp.id) + '"><img src="' + esc(av(sp)) + '" alt=""><span><span class="k">今日推薦 · ' + esc(catOf(sp).zh) + '</span><b>' + esc(sp.name) + '</b><q>' + esc(sp.tagline || sp.relation) + '</q></span></button>';
+    if (sp) h += '<button class="lb-spot" style="--c:' + catOf(sp).c + '" data-a="open" data-id="' + esc(sp.id) + '"><img src="' + esc(av(sp)) + '" alt=""><span><span class="k">今日推薦<i>' + esc(catOf(sp).zh) + '</i></span><b>' + esc(sp.name) + '</b><q>' + esc(sp.tagline || sp.relation) + '</q></span></button>';
     var list = filtered();
     h += '<div class="lb-sec"><h2>' + (S.cat === 'all' ? '全部角色' : esc(CBY[S.cat].zh)) + '</h2><small>' + list.length + ' 位</small></div>';
     if (!list.length) h += '<p class="lb-empty">' + (S.cat === 'fav' ? '還沒有收藏。打開角色檔案按 ☆ 收藏。' : S.cat === 'met' ? '還沒有認識任何角色。' : '沒有符合的角色。') + '</p>';
@@ -90,7 +90,7 @@
     cur = c;
     var k = catOf(c), fv = favs().indexOf(c.id) >= 0;
     var bd = /^(\d{2})-(\d{2})$/.exec(c.birthday || '');
-    var meta = [c.age ? c.age + (/[歲岁]/.test(c.age) ? '' : ' 歲') : '', c.gender, bd ? (+bd[1]) + ' 月 ' + (+bd[2]) + ' 日生' : '', c.zodiac, c.nation].filter(Boolean).join(' · ');
+    var meta = [c.age ? c.age + (/[歲岁]/.test(c.age) ? '' : ' 歲') : '', c.gender, bd ? (+bd[1]) + ' 月 ' + (+bd[2]) + ' 日生' : '', c.zodiac, c.nation].filter(Boolean).join('　');
     var h = '<div class="lb-cover" style="--c:' + k.c + '"><button class="lb-ic x" data-a="close" aria-label="關閉">' + ic('close') + '</button><img src="' + esc(av(c)) + '" alt=""><span class="w">' + esc(k.zh || '') + '<br>' + esc(c.district || '') + '</span></div>';
     h += '<div class="lb-name" style="--c:' + k.c + '"><h2>' + esc(c.name) + '</h2><div class="m">' + esc(c.occupation || '') + (meta ? '<br>' + esc(meta) : '') + '</div>' + (c.tagline ? '<q>' + esc(c.tagline) + '</q>' : '') + '</div>';
     if (c.relation) h += blk('YOU & ' + (c.gender === '女' ? 'HER' : 'THEM'), '你們的關係', '<p>' + esc(c.relation) + '</p>' + (c.family ? '<p class="lb-kin">親情線：' + (c.gender === '女' ? '她' : 'TA') + '永遠是家人，不會發展成戀愛關係，這一點沒辦法更改。</p>' : ''));

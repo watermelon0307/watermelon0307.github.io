@@ -4,7 +4,7 @@
    使用者在「我的 → 外觀」選的：草莓奶油（預設）、黑莓深色、抹茶拿鐵（維持原本那套）。
    活動橫幅、店家頁頂部的品牌色、料理 3D 圖是內容，不改。 */
 html.wk #eats.th-paper {
-  --bg: #FFF9F4; --paper: #FFFFFF; --ink: #3B2630; --sub: #8D7380; --line: #F1E0E6; --soft: #F5DCE4;
+  --bg: #FFF9F4; --paper: #FFFFFF; --ink: #3B2630; --sub: #816774; --line: #F1E0E6; --soft: #F5DCE4;
   --acc: #E2668F; --acc-ink: #FFFFFF; --ok: #3E9A74; --kraft: #D9BF94; --mint: #C5E4D5; --mint-ink: #245C45;
   --r: 20px;
 }
@@ -23,10 +23,11 @@ html.wk #eats:is(.th-paper, .th-night) :is(.rc, .list, .cour, .food) { border-ra
 html.wk #eats:is(.th-paper, .th-night) .cat span { border-radius: 16px; background: var(--paper); color: var(--acc); box-shadow: 0 0 0 1px var(--line); }
 html.wk #eats:is(.th-paper, .th-night) .cat:nth-child(4n+2) span { color: #4E9C7E; }
 html.wk #eats:is(.th-paper, .th-night) .search { box-shadow: 0 0 0 1px var(--line); }
+html.wk #eats:is(.th-paper, .th-night) label.search:focus-within { box-shadow: 0 0 0 2px var(--acc-t); }
 html.wk #eats:is(.th-paper, .th-night) .hero2 { background: var(--soft); box-shadow: none; }
 /* 選中、點綴：薄荷綠 */
 html.wk #eats:is(.th-paper, .th-night) .stamp.ok { background: var(--mint); color: var(--mint-ink); }
-html.wk #eats:is(.th-paper, .th-night) .modeseg button[aria-pressed="true"] b { color: var(--acc); }
+html.wk #eats:is(.th-paper, .th-night) .modeseg button[aria-pressed="true"] b { color: var(--acc-t); }
 html.wk #eats.th-night .stamp.go { background: rgba(233, 182, 92, .16); color: #E9B65C; }
 html.wk #eats.th-night .stamp.x { background: rgba(229, 103, 95, .16); color: #FF9AAE; }
 html.wk #eats.th-night .warn, html.wk #eats.th-night .alg .tag.bad { background: rgba(229, 103, 95, .14); color: #FF9AAE; }
@@ -40,11 +41,12 @@ html.wk #eats:is(.th-paper, .th-night) .tabs {
   -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
 }
 html.wk #eats:is(.th-paper, .th-night) .tabs button { border-radius: 16px; justify-content: center; }
-html.wk #eats:is(.th-paper, .th-night) .tabs button[aria-current="page"] { background: var(--soft); color: var(--acc); }
+html.wk #eats:is(.th-paper, .th-night) .tabs button[aria-current="page"] { background: var(--soft); color: var(--acc-t); }
 html.wk #eats:is(.th-paper, .th-night) .cartbar { left: 12px; right: 12px; border-radius: 28px; }
 /* 抽屜：圓角 24、柔和遮罩 */
 html.wk #eats:is(.th-paper, .th-night) .scrim { background: rgba(40, 18, 28, .34); }
 html.wk #eats:is(.th-paper, .th-night) .sheet { border-radius: 24px 24px 0 0; }
-html.wk #eats:is(.th-paper, .th-night) :is(.chip, .seg button)[aria-pressed="true"] { background: var(--acc); color: var(--acc-ink); box-shadow: none; }
+/* 選中的膠囊：淡粉底＋一圈主色＋深一點的字。實心主色只留給這一頁的主要按鈕（結帳頁原本有五六顆實心粉色） */
+html.wk #eats:is(.th-paper, .th-night) :is(.chip, .seg button)[aria-pressed="true"] { background: var(--soft); color: var(--acc-t); box-shadow: inset 0 0 0 1.5px var(--acc); }
 /* 不要按鈕發光：主要按鈕實心草莓色、無彩色陰影 */
 html.wk #eats:is(.th-paper, .th-night) .btn.primary { box-shadow: none; }

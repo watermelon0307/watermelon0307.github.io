@@ -101,13 +101,15 @@ html.wk #ostroot .toast { border-radius: var(--wk-r-sm); background: var(--wk-su
 html.wk #ostroot .disc { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22), inset 0 2px 0 rgba(255, 255, 255, .35), var(--wk-shadow); }
 html.wk #ostroot .art { border-radius: calc(var(--wk-r-sm) - 4px); box-shadow: inset 0 0 0 1px var(--wk-line); }
 html.wk #ostroot .arow .dot { box-shadow: none; }
-html.wk #ostroot .arow .dot.none { background: var(--wk-line-2); }
+html.wk #ostroot .arow .dot.none { background: transparent; }   /* 沒有配樂就沒有色點（位置留著，箭頭才對得齊） */
 /* ── 字：要讀了才能操作的說明用次要字色（≥ 4.5 : 1），最淡的只留給時間與中文別名；標籤 11px ── */
 html.wk #ostroot .rowc .t b, html.wk #ostroot .trow .t b, html.wk #ostroot .arow .t b, html.wk #ostroot .opt .t b { font-weight: 600; }
 html.wk #ostroot .rowc .t span { margin-top: 2px; font-size: 13px; color: var(--wk-ink-2); }
 html.wk #ostroot .trow .t > span, html.wk #ostroot .arow .t > span, html.wk #ostroot .opt .t > span { margin-top: 2px; font-size: 13px; color: var(--wk-ink-2); }
-html.wk #ostroot .arow .t > span i { color: var(--wk-ink-3); }
-html.wk #ostroot .du { font-size: 13px; color: var(--wk-ink-3); }
+html.wk #ostroot .trow .t > span { font-size: 12px; }   /* 這一行有三段（中文名、曲長、用在幾個 App），12px 才放得下最長的那一首 */
+html.wk #ostroot .trow .t > span i, html.wk #ostroot .arow .t > span i { color: var(--wk-ink-3); }
+html.wk #ostroot .du { font-size: inherit; color: var(--wk-ink-3); }
+html.wk #ostroot .opt .du { font-size: 13px; }
 html.wk #ostroot .note { line-height: 1.6; color: var(--wk-ink-2); }
 html.wk #ostroot .note b { color: var(--wk-ink); }
 html.wk #ostroot .grp { color: var(--wk-ink-2); }
@@ -120,7 +122,8 @@ html.wk #ostroot .seg button, html.wk #ostroot .btn { font-weight: 600; }
 html.wk #ostroot .pill.back { position: relative; }
 html.wk #ostroot .pill.back::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; }
 html.wk #ostroot .vol input { height: 44px; margin: -7px 0; }
-html.wk #ostroot .pv { width: 44px; height: 44px; }
+html.wk #ostroot .pv { position: relative; }
+html.wk #ostroot .pv::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; }
 html.wk #ostroot .seg button { min-height: 40px; }
 /* 按下的回饋由 bridge.js 做；這兩個原本的 transform 轉場會和它疊在一起，拿掉 */
 html.wk #ostroot .pp, html.wk #ostroot .btn { transition: none; }

@@ -134,7 +134,7 @@ body{margin:0}
 .MM,.MM *{box-sizing:border-box}
 .MM{position:relative;width:390px;height:844px;overflow:hidden;color:var(--ink);background:var(--base);font-family:var(--ff,'Noto Sans TC'),'Noto Sans TC',sans-serif;font-size:calc(14px * var(--fs));-webkit-font-smoothing:antialiased;transition:background .6s}
 :where(.MM) button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .25s cubic-bezier(.3,1.5,.5,1),background .3s,opacity .25s,box-shadow .3s}
-:where(.MM) button:active{transform:scale(.95)}
+:where(html:not(.wos-press) .MM) button:active{transform:scale(.95)}
 .MM input,.MM textarea{font:inherit;color:inherit;border:0;outline:0;background:none;min-width:0}
 .MM input::placeholder,.MM textarea::placeholder{color:var(--sub);opacity:.8}
 .MM a{color:inherit;text-decoration:none}
@@ -507,7 +507,7 @@ body{margin:0}
 .vtrack{position:absolute;top:0;bottom:0;left:0;display:flex;touch-action:pan-y}
 .vimg{width:390px;height:844px;flex:none;background-repeat:no-repeat}
 .cfb{position:absolute;left:24px;right:24px;top:300px;z-index:90;padding:20px;border-radius:24px;background:linear-gradient(160deg,color-mix(in srgb,var(--base) 60%,#4A5478),color-mix(in srgb,var(--base) 90%,#1A2038));animation:pop .3s cubic-bezier(.2,1.3,.4,1) both}
-.toast{position:absolute;left:50%;top:72px;z-index:99;max-width:330px;padding:10px 18px;border-radius:20px;font-size:12.5px;font-weight:700;text-align:center;white-space:nowrap;transform:translateX(-50%);transition:all .4s cubic-bezier(.2,1.3,.4,1);pointer-events:none;background:color-mix(in srgb,var(--base) 80%,#2A3048);border:1px solid var(--edge)}
+.toast{position:absolute;left:50%;top:72px;z-index:99;max-width:330px;padding:10px 18px;border-radius:20px;font-size:12.5px;font-weight:700;text-align:center;white-space:nowrap;transform:translateX(-50%);transition:transform .4s cubic-bezier(.2,1.3,.4,1),opacity .4s cubic-bezier(.2,1.3,.4,1);pointer-events:none;background:color-mix(in srgb,var(--base) 80%,#2A3048);border:1px solid var(--edge)}
 @keyframes shUp{from{transform:translateY(40px);opacity:0}}
 @keyframes fade{from{opacity:0}}
 @keyframes pop{from{transform:scale(.9);opacity:0}}
@@ -688,7 +688,7 @@ body{margin:0}
 
     <!-- group browsing mode: list at the top -->
     <sc-if value="{{isGroup}}" hint-placeholder-val="{{false}}">
-      <div class="lab" style="display: flex; align-items: center">好友分組 · 點擊展開，長按編輯，左滑管理<span style="flex: 1"></span><button class="yw-hit" sc-camel-on-click="{{gMan}}" style="font-size: 11px; letter-spacing: .04em; color: var(--acc)">排序</button></div>
+      <div class="lab" style="display: flex; align-items: center">好友分組：點擊展開、長按編輯、左滑管理<span style="flex: 1"></span><button class="yw-hit" sc-camel-on-click="{{gMan}}" style="font-size: 11px; letter-spacing: .04em; color: var(--acc)">排序</button></div>
       <sc-for list="{{glist}}" as="g" hint-placeholder-count="4">
         <div class="gbox gl" style="{{g.tint}}">
           <sc-if value="{{g.sw}}" hint-placeholder-val="{{false}}"><div class="gacts"><button sc-camel-on-click="{{g.aMute}}">{{g.muteT}}</button><button sc-camel-on-click="{{g.aHide}}">隱藏</button><button class="d" sc-camel-on-click="{{g.aMan}}">管理</button></div></sc-if>
@@ -788,7 +788,7 @@ body{margin:0}
 
 
     <sc-if value="{{isAlbum}}" hint-placeholder-val="{{false}}">
-      <div class="lab">相冊瀑布流 · 照片、影片與音樂</div>
+      <div class="lab">相冊瀑布流：照片、影片與音樂</div>
       <div class="mas"><sc-for list="{{tiles}}" as="x" hint-placeholder-count="4"><button class="tile" sc-camel-on-click="{{x.go}}" style="height: {{x.h}}px; background: {{x.bg}}; filter: {{x.f}}"><sc-if value="{{x.vid}}" hint-placeholder-val="{{false}}"><span class="pl"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M8 5l11 7-11 7z"></path></svg></span></sc-if><sc-if value="{{x.mus}}" hint-placeholder-val="{{false}}"><span class="pl"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 18V6l11-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"></path></svg></span></sc-if><sc-if value="{{x.hasCap}}" hint-placeholder-val="{{true}}"><span class="cap"><small>{{x.who}}</small>{{x.cap}}</span></sc-if></button></sc-for></div>
       <sc-if value="{{noTiles}}" hint-placeholder-val="{{false}}"><div class="gl" style="margin-top: 14px; padding: 30px 16px; text-align: center; font-size: 13px; color: var(--sub); border-radius: 22px">這個分組還沒有照片或影片。</div></sc-if>
     </sc-if>

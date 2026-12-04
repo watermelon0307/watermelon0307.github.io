@@ -1,7 +1,7 @@
 /* 一起看書（Read）的統一介面：霧 Mist（規格見 os/skin/DESIGN.md）
    整頁底色、頂部、陪讀列、書架彈窗換成霧白底；陪讀列浮在書頁上，用中性玻璃。
    書頁本身是內容：預設（白天）保留米色紙張，變成浮在霧白底上的一張紙；使用者在書裡切到「夜間」時，書頁換成原本的夜間紙色（深墨藍、米白字）。 */
-html.wk, html.wk body, html.wk body.night { background: var(--wk-bg0); background-image: var(--wk-bg); background-attachment: fixed; color: var(--wk-ink); }
+html.wk, html.wk body, html.wk body.night { background: var(--wk-bg0); background-image: var(--wk-bg); color: var(--wk-ink); }   /* 這一頁的 body 不捲動，不需要 background-attachment: fixed（iPhone 上它會讓每次重畫變貴） */
 html.wk #rd { color: var(--wk-ink); }
 html.wk #rd .rd-prog i { background: var(--wk-ink-2); }
 
@@ -30,7 +30,7 @@ html.wk #rd-sheet { background: var(--wk-scrim); }
 html.wk #rd-sheet .rd-card { background: var(--wk-surface-solid); color: var(--wk-ink); border-radius: var(--wk-r); box-shadow: var(--wk-edge), var(--wk-float-shadow); }
 html.wk #rd-sheet .rd-card h4 { font: 600 17px/1.4 var(--wk-serif); letter-spacing: .02em; }
 html.wk #rd-sheet .rd-card .bk { border-top: 1px solid var(--wk-line); }
-html.wk #rd-sheet .rd-card .bk.on { color: var(--wk-acc); font-weight: 600; background: none; box-shadow: none; }
+html.wk #rd-sheet .rd-card .bk.on { color: var(--wk-sel-ink); font-weight: 600; background: none; box-shadow: none; }
 html.wk #rd-sheet .rd-card :is(textarea, .row input) { background: var(--wk-surface-2); box-shadow: none; color: var(--wk-ink); border-radius: var(--wk-r-sm); }
 html.wk #rd-sheet .rd-card :is(textarea, .row input)::placeholder { color: var(--wk-ink-3); }
 html.wk #rd-sheet .rd-card .row button { border-radius: 16px; background: var(--wk-btn); color: var(--wk-btn-ink); font-weight: 600; }
@@ -41,3 +41,32 @@ html.wk #rd .rd-ask { border-radius: var(--wk-btn-r); box-shadow: var(--wk-btn-s
 html.wk #rd-sheet .rd-card .row button { border-radius: var(--wk-btn-r); box-shadow: var(--wk-btn-shadow); }
 html.wk #rd-sheet .rd-card :is(textarea, .row input) { font-size: 16px; background: var(--wk-well); box-shadow: var(--wk-inset); }
 html.wk #rd-sheet .rd-card :is(textarea, .row input):focus-visible { outline: 2px solid var(--wk-acc); outline-offset: 1px; }
+
+/* v2.2 逐頁細修（規格見 DESIGN.md「v2.2 細修」）
+   ── 書頁是長文：行高從 2.05 收到 1.85（一頁多兩三行、行與行還是鬆的）、中英之間自動留一點空、段落最後一行不落單 ── */
+html.wk #rd .rd-title { margin: 16px 0 4px; font-weight: 700; line-height: 1.3; text-wrap-style: balance; }
+html.wk #rd .rd-by, html.wk body.night #rd .rd-by { margin-bottom: 24px; color: inherit; opacity: .7; }   /* 原本的紙色淡字對米色紙只有 3.5 : 1；改成正文墨色的七成（約 5.5 : 1），夜間紙同理 */
+html.wk #rd .rd-text { line-height: 1.85; letter-spacing: 0; text-autospace: normal; }
+html.wk #rd .rd-text p { margin: 0 0 .85em; text-wrap-style: pretty; }
+html.wk #rd .rd-body { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+/* ── 頂部三顆圓鈕：看起來 38、摸得到 44（彼此間距 8，往外各 3 不會重疊） ── */
+html.wk #rd .rd-ib { position: relative; }
+html.wk #rd .rd-ib::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; }
+/* ── 陪讀列：說明用次要字色；「聊這段」40 高、摸得到 44 ── */
+html.wk #rd .rd-strip, html.wk body.night #rd .rd-strip { gap: 12px; padding: 12px; border-radius: var(--wk-r-sm); }
+html.wk #rd .rd-strip .t b { font-size: 14px; font-weight: 600; line-height: 1.35; }
+html.wk #rd .rd-strip .t small, html.wk body.night #rd .rd-strip .t small { font-size: 12px; color: var(--wk-ink-2); }
+html.wk #rd .rd-av { font-size: 13px; font-weight: 600; color: var(--wk-ink-2); }
+html.wk #rd .rd-ask { position: relative; height: 40px; font-size: 14px; }
+html.wk #rd .rd-ask::after { content: ""; position: absolute; inset: -2px 0; }
+/* ── 書架：書多了以前會超出畫面又捲不動（卡片 overflow: hidden、沒有高度上限）；現在最高八成、裡面自己捲 ── */
+html.wk #rd-sheet .rd-card { max-height: 80%; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+html.wk #rd-sheet .rd-card h4 { padding: 20px 20px 12px; }
+html.wk #rd-sheet .rd-card .bk { align-items: center; gap: 12px; min-height: 52px; padding: 12px 20px; font-size: 16px; line-height: 1.4; font-family: inherit; }
+html.wk #rd-sheet .rd-card .bk span:first-child { min-width: 0; overflow-wrap: anywhere; }
+html.wk #rd-sheet .rd-card textarea { width: calc(100% - 32px); margin: 8px 16px; padding: 12px 16px; line-height: 1.6; }
+html.wk #rd-sheet .rd-card .row { padding: 4px 16px 16px; }
+html.wk #rd-sheet .rd-card .row:first-of-type { padding-bottom: 4px; }
+html.wk #rd-sheet .rd-card .row input { height: 46px; padding: 0 16px; }
+html.wk #rd-sheet .rd-card .row button { min-height: 46px; padding: 0 22px; font-size: 15px; }
+html.wk #rd-sheet .rd-card .row button { flex: 1; }   /* 抽屜底部只有一顆主要按鈕：整排寬，拇指好按 */

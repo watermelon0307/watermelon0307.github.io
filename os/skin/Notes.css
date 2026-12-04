@@ -33,3 +33,28 @@ html.wk .sc-host[data-sc-name="Notes"] textarea#txdin:focus-visible { outline: 2
 html.wk .sc-host[data-sc-name="Notes"] input[type="range"] { accent-color: var(--wk-acc-fill) !important; }
 html.wk .sc-host[data-sc-name="Notes"] .pbtn[style*="font-weight"]:not([style*="height: 62px"]) { border-radius: var(--wk-btn-r) !important; box-shadow: var(--wk-btn-shadow); }
 html.wk .sc-host[data-sc-name="Notes"] .pbtn[style*="width: 58px"] { box-shadow: var(--wk-btn-shadow); }
+
+/* ── v2.2 逐頁細修（顏色走變數；紙張、膠帶、貼紙等內容不動） ── */
+/* 觸控範圍：頂部圓鈕看起來 38，摸得到 44（彼此間距 6–10px，不重疊） */
+html.wk .sc-host[data-sc-name="Notes"] :is(a, button).gls:is([style*="border-radius: 21px"], [style*="border-radius: 20px"]),
+html.wk .sc-host[data-sc-name="Notes"] button.pbtn[style*="width: 42px"],
+html.wk .sc-host[data-sc-name="Notes"] button:is([style*="width: 38px; height: 38px; flex: none; border-radius: 19px"], [style*="width: 32px; height: 38px; flex: none"]) { position: relative; }
+html.wk .sc-host[data-sc-name="Notes"] :is(a, button).gls:is([style*="border-radius: 21px"], [style*="border-radius: 20px"])::after,
+html.wk .sc-host[data-sc-name="Notes"] button.pbtn[style*="width: 42px"]::after,
+html.wk .sc-host[data-sc-name="Notes"] button:is([style*="width: 38px; height: 38px; flex: none; border-radius: 19px"], [style*="width: 32px; height: 38px; flex: none"])::after { content: ""; position: absolute; inset: -3px; }
+/* 小字：介面文字不小於 11px */
+html.wk .sc-host[data-sc-name="Notes"] .tag { font-size: 11px; font-weight: 600; }
+html.wk .sc-host[data-sc-name="Notes"] :is([style*="font-size: 10.5px"], [style*="font-size: 10px"]) { font-size: 11px !important; }
+/* 首頁的標籤：標籤色是給深色底配的粉彩，放在淺色表面上看不清楚——保留色相，往墨色靠（夜色下往亮的墨色靠） */
+@supports (color: color-mix(in srgb, red, blue)) {
+  html.wk .sc-host[data-sc-name="Notes"] .chip[style*="background: var(--wk-surface-2)"][style*="inset 0 0 0 1px var(--wk-line)"] { -webkit-text-fill-color: color-mix(in srgb, currentColor 42%, var(--wk-ink)); }
+}
+html.wk .sc-host[data-sc-name="Notes"] .chip { font-weight: 600; font-size: 13px; }
+/* 筆記紙上的輸入框：16px 起（iPhone 點了才不會自動放大）。使用者自己選的「小」字級（14px）不動 */
+html.wk .sc-host[data-sc-name="Notes"] input:is([style*="font-size: 12px"], [style*="font-size: 12.5px"], [style*="font-size: 13.5px"]) { font-size: 16px !important; }
+/* 期限的日期與圖說是紙上的小字：字級給 16px（防放大），再整顆縮回原本看起來的大小（只縮這兩個小輸入框，不是容器） */
+html.wk .sc-host[data-sc-name="Notes"] input[type="date"][style*="height: 26px"] { height: 32px !important; margin: -3px 0; transform: scale(.8125); transform-origin: 0 50%; }
+html.wk .sc-host[data-sc-name="Notes"] input[style*="font-size: 12.5px"][style*="text-align: center"] { transform: scale(.8125); transform-origin: 50% 0; }
+html.wk .sc-host[data-sc-name="Notes"] .cell { font-size: 16px; line-height: 20px; }
+/* 內文：中英文之間留一點空（只給筆記的文字與卡片摘要，不是全頁）。行高由筆記自己算（字級 × 1.6），這裡不改，免得和它估的列數對不上 */
+html.wk .sc-host[data-sc-name="Notes"] :is(.ta, .clamp3) { text-autospace: normal; }

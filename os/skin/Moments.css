@@ -93,7 +93,7 @@ html.wk:is([data-chat-style="sky"], [data-chat-style="night"]) #mroot .h1 { font
 
 /* 效能（iPhone 滑動）：上下緣的漸進模糊原本是十層 backdrop-filter，滑動時還會對每張卡片套 filter: blur。
    這裡只留一層漸層淡出，卡片不再模糊（位移與縮放照舊）。 */
-html.wk #mroot .fx-edge i { display: none; }
+html.wk #mroot .fx-edge i { display: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 html.wk #mroot #mfeed :is(article, .gbox) { filter: none !important; }
 /* 讚與留言區：填色跟著排版走 */
 html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .soc { background: var(--c-fill); border-radius: 12px; }
@@ -106,3 +106,38 @@ html.wk:not(.wk-night) #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA
 html.wk:not(.wk-night) #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .cov .ci:is([style*="rgb(13, 16, 48)"], [style*="#0D1030"]) { background: radial-gradient(50% 45% at 30% 30%, rgba(190, 176, 255, .5), rgba(190, 176, 255, 0) 70%), radial-gradient(60% 50% at 80% 75%, rgba(255, 186, 214, .45), rgba(255, 186, 214, 0) 70%), linear-gradient(170deg, #ECE9FA, #F6EEF4) !important; }
 html.wk:not(.wk-night) #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .cov .ci:is([style*="rgb(8, 20, 41)"], [style*="#081429"]) { background: repeating-linear-gradient(100deg, rgba(255, 255, 255, 0) 0 18px, rgba(255, 255, 255, .55) 18px 19px), linear-gradient(170deg, #D6E6F3, #EEF3F8) !important; }
 html.wk:not(.wk-night) #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .cov .ci:is([style*="rgb(14, 22, 48)"], [style*="#0E1630"]) { background: linear-gradient(180deg, #DCE3F2 0%, #F3DCCB 60%, #E6EBF3 61%, #F4F6FA 100%) !important; }
+
+/* ---------- v2.2 逐頁細修（2026-12）：只補手感與可讀性，版面、主題與功能不動 ---------- */
+/* 預設「餘溫」排版：小字用的主色換成對比夠的 --wk-sel-ink；數字徽章用按鈕那一組（每個色調 ≥ 5 : 1） */
+html.wk:is(:not([data-chat-style]), [data-chat-style="warmth"]) #mroot { --c-acc-ink: var(--wk-sel-ink); --c-badge: var(--wk-btn); --c-badge-ink: var(--wk-btn-ink); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) :is(.more, .go, .qi .wait) { color: var(--c-acc-ink); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) [style*="color: var(--acc)"] { color: var(--c-acc-ink) !important; }   /* 寫在 style 上的主色小字（管理、排序、展開、看全部…） */
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .dock button[aria-pressed="true"] { color: var(--c-acc-ink); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .sact.dan { color: var(--c-bad); }
+/* 沉浸瀏覽：字與圓鈕疊在照片上——說明文字維持白色（原本被上面的 .tx 改成墨色，暗底上看不見），圓鈕的圖示跟著玻璃底用墨色 */
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .scap .tx { color: inherit; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .srail button.gl { color: var(--c-ink); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .srail button.gl[aria-pressed="true"] { color: var(--c-acc-ink); }
+/* 效能：霧與各排版接手時，背景只留一層底色——整片的雨絲／雪／花瓣粒子層收起來
+   （原本是一張 510×964、0.55 秒循環的動畫鋪在整個時間軸底下，底部分頁列的模糊每一格都要重算） */
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .bgx .fxl { display: none; animation: none; }
+/* 觸控範圍 ≥ 44（外觀不變或只差 2px）。.gch 是橫向捲動列，延伸不能超出它的內距（否則列內會多出上下捲動） */
+html.wk #mroot button.chip { height: 36px; }
+html.wk #mroot .gch { gap: 8px; }
+html.wk #mroot .gch > button.chip::after { content: ""; position: absolute; inset: -4px 0; }
+html.wk #mroot .ib::after { content: ""; position: absolute; inset: -3px; }
+html.wk #mroot .pnm { padding-block: 9px; margin-block: -9px; }   /* 有 overflow: hidden（名字過長時省略），用內距加大而不是 ::after */
+html.wk #mroot button.sig { position: relative; }
+html.wk #mroot button.sig::after { content: ""; position: absolute; inset: -12px 0; }
+html.wk #mroot :is(.act, .seg button, .ptabs button)::after { content: ""; position: absolute; inset: -5px 0; }
+html.wk #mroot :is(.act, .seg button, .ptabs button) { position: relative; }
+/* 介面文字不小於 11px；真的輸入框 16px（iPhone 才不會自動放大） */
+html.wk #mroot :is(.os, .bdg, .chip .nw, .tag, .pin, .eyb, .stats span, .stb, .tm, .qi small, .tile .cap small, .srail button, .dock button, .addb, .gtile span, .trow small, .note .th, .thm small) { font-size: 11px; }
+html.wk #mroot [style*="font-size: 10.5px"] { font-size: 11px !important; }
+html.wk #mroot :is(.bdg, .chip .nw, .tm) { font-variant-numeric: tabular-nums; }
+html.wk #mroot .stats b { font-variant-numeric: lining-nums tabular-nums; }   /* Cormorant 預設是舊式數字（1 像 I、7 往下掉），計數用等高的 */
+html.wk #mroot :is(input:not([type="range"]):not([type="file"]):not([type="checkbox"]):not([type="radio"]), textarea) { font-size: 16px; }
+/* 心情卡的天氣（雨絲、雪、星）：霧與各排版接手時是靜止的紋理，不在捲動的時間軸裡一直跑 */
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .moodc::after { animation: none; }
+/* 個人卡的三個數字：模板把數字包了一層 span，被 .stats span（說明小字）一起縮成 11px 灰字——還給它原本的大小與墨色 */
+html.wk #mroot .stats b > span.sc-interp:not(#_) { font-size: inherit; color: inherit; }

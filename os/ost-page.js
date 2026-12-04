@@ -60,7 +60,7 @@
       '<div class="gc lib" id="lib">' + O.tracks.map(function (t) {
         var n = usedBy(t.id).length, on = st.id === t.id && st.playing, pv = st.preview === t.id;
         return '<div class="trow" data-act="pv" data-id="' + t.id + '">' + art(t, on) +
-          '<span class="t"><b>' + (on ? EQ : '') + esc(t.name) + '</b><span>' + esc(t.sub) + (n ? '，用在 ' + n + ' 個 App' : '，還沒用到') + '</span></span><span class="du">' + mmss(t.dur) + '</span>' +
+          '<span class="t"><b>' + (on ? EQ : '') + esc(t.name) + '</b><span>' + esc(t.sub) + '<i class="du">' + mmss(t.dur) + '</i><i>' + (n ? '用在 ' + n + ' 個 App' : '還沒用到') + '</i></span></span>' +
           '<button type="button" class="pv' + (pv ? ' on' : '') + '" data-act="pv" data-id="' + t.id + '" aria-label="' + (pv ? '停止試聽 ' : '試聽 ') + esc(t.name) + '">' + (pv ? SVG.pause : SVG.play) + '</button></div>';
       }).join('') + '</div>';
   }
