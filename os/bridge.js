@@ -31,6 +31,28 @@
       'a.os[aria-label]::after,a[aria-label="回到主畫面"]:not(.gls)::after,.yw-hit::after{content:"";position:absolute;inset:-12px -8px}';
     (document.head || document.documentElement).appendChild(hit);
   } catch (e) { /* 略過 */ }
+  // 系統配色（設定 → 外觀與主題 → 系統配色，localStorage warmth.ui.tone）：外殼把整個 App 視窗套上色彩濾鏡（warmth-os.js 的 TONES，兩邊要一致），
+  // 這裡把照片、影片、畫布、3D、封面圖反向套回去，人像與專輯封面維持原色，只有介面的顏色換掉。
+  // 單獨打開這一頁（沒有外殼）時外層不會加濾鏡，這裡也就不反向。
+  var TONES = { night: '', violet: 'hue-rotate(38deg)', sakura: 'hue-rotate(98deg)', amber: 'hue-rotate(172deg) saturate(.92)', mint: 'hue-rotate(-72deg)', ocean: 'hue-rotate(-42deg) saturate(1.1)', pearl: 'invert(1) hue-rotate(180deg)' };
+  var TONE_UNDO = { night: '', violet: 'hue-rotate(-38deg)', sakura: 'hue-rotate(-98deg)', amber: 'saturate(1.087) hue-rotate(-172deg)', mint: 'hue-rotate(72deg)', ocean: 'saturate(.909) hue-rotate(42deg)', pearl: 'invert(1) hue-rotate(180deg)' };
+  (function () {
+    var inShell = false; try { inShell = window.top !== window && !!window.top.WarmthOS; } catch (e) { inShell = false; }
+    if (!inShell) return;
+    var st = null;
+    function apply() {
+      var k = ''; try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; }
+      var undo = TONE_UNDO[k] || '';
+      document.documentElement.setAttribute('data-wos-tone', TONES[k] ? k : 'night');
+      if (!undo) { if (st) st.textContent = ''; return; }
+      if (!st) { st = document.createElement('style'); st.id = 'wos-tone'; (document.head || document.documentElement).appendChild(st); }
+      // 巢狀的照片（照片裡又有照片）不要反向兩次
+      st.textContent = 'img,video,canvas,picture,svg image,iframe,[data-keep-color],[style*="url("]:not([style*="url(#"]){filter:' + undo + '}' +
+        '[data-keep-color] img,[data-keep-color] video,[data-keep-color] canvas,[style*="url("] img,[style*="url("] canvas,[style*="url("] [style*="url("],picture img{filter:none}';
+    }
+    apply();
+    window.addEventListener('storage', function (e) { if (e.key === 'warmth.ui.tone') apply(); });
+  })();
   // 錯誤回報的診斷資訊：這一頁的程式錯誤也記到外殼（yw-diag.js），使用者回報時才會附上
   (function () {
     function diag() { try { return window.top !== window && window.top.YWDiag ? window.top.YWDiag : null; } catch (e) { return null; } }

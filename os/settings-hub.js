@@ -1,0 +1,213 @@
+/* WARMTH OS 設定：分類總覽（os/settings-hub.js，在 adapters.js 之後載入）
+   原本設定是一長串三十多列。現在第一頁只有：介面工作室、搜尋、七個分類；點分類才看到那一類的項目，搜尋可以直接找到任何一列。
+     外觀與主題｜通知與聲音｜陪伴與聊天｜帳號與錢包｜連線與服務｜這台裝置與資料｜幫助與關於
+   做法：不搬動原本的列（那些列有的屬於 React），只依分類把不屬於這一類的藏起來，分隔線重新排。
+   也在「外觀與主題」放「系統配色」：七種顏色，整個 App 一起換（warmth-os.js／bridge.js 的 TONES）。 */
+(function () {
+  'use strict';
+  var W = window.WOS;
+  if (!W || typeof W.adapt !== 'function') return;
+
+  var CATS = [
+    { k: 'look', n: '外觀與主題', s: '系統配色、介面工作室、桌布、頭像框、動效', c: ['#C9A7FF', '#7B6BFF'], d: 'M12 3.5a8.5 8.5 0 0 0 0 17c1.4 0 2-1 1.5-2-.6-1.2.2-2.5 1.6-2.5H17a3.5 3.5 0 0 0 3.5-3.5c0-5-3.8-9-8.5-9zM7.5 11h.01M10 7.5h.01M14.5 7.5h.01' },
+    { k: 'notify', n: '通知與聲音', s: '主動訊息、來電鈴聲、勿擾、配樂', c: ['#FFC15E', '#FF7A59'], d: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4' },
+    { k: 'companion', n: '陪伴與聊天', s: '回覆長度、用語、18+、收藏、桌寵', c: ['#FF9EC0', '#E0609A'], d: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z' },
+    { k: 'account', n: '帳號與錢包', s: '會員與充值、語言、登出', c: ['#F6EBD0', '#B8955A'], d: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0' },
+    { k: 'service', n: '連線與服務', s: 'AI 服務、外部服務、網易雲、診斷', c: ['#8FD3FF', '#4F7BFF'], d: 'M9 3v4M15 3v4M7 7h10v4a5 5 0 0 1-10 0zM12 16v5' },
+    { k: 'device', n: '這台裝置與資料', s: '加入主畫面、流暢優先、備份與還原', c: ['#A8E6D8', '#3F9C8C'], d: 'M8 3.5h8a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 19V5A1.5 1.5 0 0 1 8 3.5zM11 17.5h2' },
+    { k: 'help', n: '幫助與關於', s: '問題回報、公告與更新、關於與安全', c: ['#C9F2E6', '#4FA88C'], d: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM9.6 9.4a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.1-2.4 3.6M12 17h.01' }
+  ];
+  var BY_ID = { studio: 'look', frames: 'look', trans: 'look', fx: 'look', tonecard: 'look',
+    length: 'companion', tone: 'companion', agechk: 'companion', phone: 'companion', fav: 'companion', read: 'companion', pet: 'companion',
+    store: 'account', lang: 'account', logout: 'account', music: 'service', install: 'device', device: 'device', feedback: 'help', notice: 'help' };
+  var BY_TEXT = [
+    [/裝扮空間|聊天室風格|玻璃實驗室|装扮空间|聊天室风格|玻璃实验室/, 'look'],
+    [/主動訊息|主动消息|主动讯息|聲音與通話|声音与通话|App 配樂|App 配乐/, 'notify'],
+    [/私下聊天|用語風格|用语风格|待辦|待办|桌面小組件|桌面小组件/, 'companion'],
+    [/AI 服務|AI 服务|外部服務|外部服务|連線診斷|连线诊断|連接診斷/, 'service'],
+    [/流暢優先|流畅优先|備份到檔案|备份到档案|备份到文件|從備份還原|从备份还原/, 'device'],
+    [/關於與安全|关于与安全/, 'help']
+  ];
+  var TONES = [
+    ['night', '夜藍', ['#1A2156', '#5B7BFF']], ['violet', '紫藤', ['#3A1A56', '#A77BFF']], ['sakura', '櫻粉', ['#561A3E', '#FF7BC0']],
+    ['amber', '琥珀', ['#4A2A12', '#FFB45B']], ['mint', '薄荷', ['#123A33', '#5FE0B0']], ['ocean', '海藍', ['#0E3446', '#4FD0FF']], ['pearl', '珍珠白', ['#F2F3F8', '#B9C2FF']]
+  ];
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function icon(d) { return '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"></path></svg>'; }
+  function curTone() { try { return localStorage.getItem('warmth.ui.tone') || 'night'; } catch (e) { return 'night'; } }
+
+  W.adapt('Settings', function () {
+    var root = W.root(), sc = root && root.querySelector('#stmain');
+    if (!sc || sc.__hub) return;
+    sc.__hub = true;
+    css();
+    var mode = 'hub', cat = '', q = '';
+    var hero = sc.querySelector('a[href="Studio.dc.html"].tap');
+
+    // 系統配色卡（屬於外觀）
+    var toneCard = document.createElement('div');
+    toneCard.className = 'gc sh-tonecard';
+    toneCard.setAttribute('data-sh', 'look');
+    function toneHtml() {
+      var t = curTone();
+      return '<div class="row sh-on" data-wos="tonecard" style="cursor:default"><span class="tile" style="background:linear-gradient(135deg,#C9A7FF,#7B6BFF)">' + icon(CATS[0].d) + '</span>' +
+        '<span style="flex:1;min-width:0"><span class="rt">系統配色</span><span class="rs">整個 App 的介面一起換顏色；照片、頭像、封面維持原色</span></span></div>' +
+        '<div class="sh-tones">' + TONES.map(function (x) {
+          return '<button type="button" data-tone="' + x[0] + '" aria-pressed="' + (x[0] === t) + '"><i style="background:linear-gradient(135deg,' + x[2][0] + ' 0 48%,' + x[2][1] + ' 52%)"></i><b>' + x[1] + '</b></button>';
+        }).join('') + '</div>';
+    }
+    toneCard.innerHTML = toneHtml();
+    toneCard.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-tone]'); if (!b) return;
+      var k = b.getAttribute('data-tone');
+      try { if (k === 'night') localStorage.removeItem('warmth.ui.tone'); else localStorage.setItem('warmth.ui.tone', k); } catch (er) { /* 存不了 */ }
+      try { window.dispatchEvent(new StorageEvent('storage', { key: 'warmth.ui.tone' })); } catch (er) { /* 舊瀏覽器 */ }
+      toneCard.innerHTML = toneHtml();
+      if (W.toast) W.toast('已換成「' + b.textContent + '」配色');
+    });
+
+    // 總覽：搜尋＋分類
+    var hub = document.createElement('div');
+    hub.className = 'sh-hub';
+    hub.innerHTML = '<label class="sh-search"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
+      '<input type="search" placeholder="搜尋設定，例如：鈴聲、備份、語言" enterkeyhint="search" autocomplete="off"><button type="button" class="sh-x" aria-label="清除搜尋">✕</button></label>' +
+      '<div class="sh-grid">' + CATS.map(function (c) {
+        return '<button type="button" class="sh-cat" data-cat="' + c.k + '"><span class="tile" style="background:linear-gradient(135deg,' + c.c[0] + ',' + c.c[1] + ')">' + icon(c.d) + '</span>' +
+          '<b>' + c.n + '</b><small>' + c.s + '</small><em></em></button>';
+      }).join('') + '</div>';
+    var bar = document.createElement('div');
+    bar.className = 'sh-bar';
+    bar.innerHTML = '<button type="button" class="sh-back"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>全部設定</button><b></b>';
+    var none = document.createElement('p');
+    none.className = 'sh-none';
+    none.textContent = '找不到符合的設定，換個說法試試看';
+
+    var anchor = hero ? hero.nextSibling : sc.children[3] || null;
+    sc.insertBefore(hub, anchor);
+    sc.insertBefore(bar, hub.nextSibling);
+    sc.insertBefore(toneCard, bar.nextSibling);
+    var secs = Array.prototype.filter.call(sc.children, function (e) { return e.classList.contains('sec'); });
+    var dangerSec = secs.filter(function (e) { return /危險區|危险区/.test(e.textContent); })[0];
+    var danger = dangerSec ? dangerSec.nextElementSibling : null;
+    if (danger) danger.setAttribute('data-sh', 'device');
+    var footer = sc.lastElementChild;
+    sc.insertBefore(none, footer);
+
+    function catOf(row) {
+      var id = row.getAttribute('data-wos');
+      if (id && BY_ID[id]) return BY_ID[id];
+      var t = row.textContent || '';
+      for (var i = 0; i < BY_TEXT.length; i++) if (BY_TEXT[i][0].test(t)) return BY_TEXT[i][1];
+      return 'device';
+    }
+    function rowText(el) {   // 這一列加上它下面的展開區（例如「來電鈴聲」「勿擾時段」）
+      var t = el.textContent || '', n = el.nextElementSibling;
+      while (n && !n.classList.contains('row')) { if (!n.classList.contains('dv')) t += ' ' + (n.textContent || ''); n = n.nextElementSibling; }
+      return t;
+    }
+    function apply() {
+      var filt = mode !== 'hub', ql = q.trim().toLowerCase(), counts = {}, shown = 0;
+      sc.classList.toggle('sh-mode-hub', !filt);
+      sc.classList.toggle('sh-mode-f', filt);
+      sc.classList.toggle('sh-mode-look', mode === 'cat' && cat === 'look');
+      Array.prototype.forEach.call(sc.querySelectorAll(':scope > .gc'), function (card) {
+        var any = false, last = null;
+        Array.prototype.forEach.call(card.children, function (el) {
+          if (el.classList.contains('dv')) { el.classList.remove('sh-on'); return; }
+          var isRow = el.classList.contains('row');
+          var owner = isRow ? el : last;              // 跟在某一列下面的展開區（例如勿擾、鈴聲）跟著那一列
+          if (isRow) {
+            var c = card.getAttribute('data-sh') || catOf(el);
+            counts[c] = (counts[c] || 0) + 1;
+            var on = mode === 'cat' ? c === cat : mode === 'q' ? rowText(el).toLowerCase().indexOf(ql) >= 0 : true;
+            el.classList.toggle('sh-on', on);
+            if (on) { if (any) { var p = el.previousElementSibling; while (p && !p.classList.contains('dv')) p = p.previousElementSibling; if (p) p.classList.add('sh-on'); } any = true; shown++; }
+            last = el;
+          } else if (owner) el.classList.toggle('sh-on', owner.classList.contains('sh-on'));
+          else el.classList.add('sh-on');
+        });
+        if (card === toneCard) { var tOn = mode === 'cat' ? cat === 'look' : mode === 'q' ? /配色|顏色|颜色|主題|主题|色/.test(ql) || '系統配色'.indexOf(ql) >= 0 : false; any = tOn; if (tOn) shown++; }
+        card.classList.toggle('sh-empty', !any);
+      });
+      if (danger) {
+        var dOn = mode === 'cat' ? cat === 'device' : mode === 'q' ? /清除|刪除|删除|危險|危险|重置/.test(ql) : false;
+        danger.classList.toggle('sh-on', dOn); counts.device = (counts.device || 0) + 1;
+        if (dOn) shown++;
+      }
+      Array.prototype.forEach.call(hub.querySelectorAll('.sh-cat'), function (b) { var n = counts[b.getAttribute('data-cat')] || 0; b.querySelector('em').textContent = n ? n + ' 項' : ''; });
+      var c0 = CATS.filter(function (x) { return x.k === cat; })[0];
+      bar.querySelector('b').textContent = mode === 'cat' && c0 ? c0.n : mode === 'q' ? '搜尋「' + q.trim() + '」' : '';
+      none.classList.toggle('on', filt && shown === 0);
+    }
+    function setMode(m, c) {
+      mode = m; cat = c || '';
+      if (m !== 'q') { q = ''; hub.querySelector('input').value = ''; }
+      apply();
+      if (m !== 'q') sc.scrollTop = 0;
+    }
+    hub.addEventListener('click', function (e) {
+      var b = e.target.closest('.sh-cat');
+      if (b) { setMode('cat', b.getAttribute('data-cat')); return; }
+      if (e.target.closest('.sh-x')) setMode('hub');
+    });
+    hub.querySelector('input').addEventListener('input', function (e) { q = e.target.value; if (q.trim()) { mode = 'q'; apply(); } else setMode('hub'); });
+    bar.querySelector('.sh-back').addEventListener('click', function () { setMode('hub'); });
+    // 有些列晚一點才加進來（例如「年齡需要重新確認」）：重新分類
+    var busy = false;
+    new MutationObserver(function () { if (busy) return; busy = true; setTimeout(function () { busy = false; apply(); }, 60); }).observe(sc, { childList: true });
+    Array.prototype.forEach.call(sc.querySelectorAll(':scope > .gc'), function (g) { new MutationObserver(function () { if (busy) return; busy = true; setTimeout(function () { busy = false; apply(); }, 60); }).observe(g, { childList: true }); });
+    apply();
+  });
+
+  function css() {
+    if (document.getElementById('sh-css')) return;
+    var s = document.createElement('style');
+    s.id = 'sh-css';
+    s.textContent = [
+      '#stmain.sh-mode-hub > .sec, #stmain.sh-mode-hub > .gc, #stmain.sh-mode-hub > [data-sh="device"]:not(.gc) { display: none !important; }',
+      '#stmain.sh-mode-f > .sec, #stmain.sh-mode-f > .sh-hub .sh-grid { display: none !important; }',
+      '#stmain.sh-mode-f > a[href="Studio.dc.html"].tap { display: none !important; }',
+      '#stmain.sh-mode-f.sh-mode-look > a[href="Studio.dc.html"].tap { display: block !important; margin-top: 12px; }',
+      '#stmain.sh-mode-f > .gc { margin-top: 12px; }',
+      '#stmain.sh-mode-f > .gc.sh-empty { display: none !important; }',
+      '#stmain.sh-mode-f > .gc > :not(.sh-on) { display: none !important; }',
+      '#stmain.sh-mode-f > [data-sh="device"]:not(.gc):not(.sh-on) { display: none !important; }',
+      '#stmain.sh-mode-f > [data-sh="device"]:not(.gc) { margin-top: 16px; }',
+      '#stmain .sh-bar { display: none; }',
+      '#stmain.sh-mode-f .sh-bar { display: flex; align-items: center; gap: 10px; margin: 14px 2px 2px; }',
+      '.sh-bar b { font-size: 17px; font-weight: 800; letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
+      '.sh-back { flex: none; display: flex; align-items: center; gap: 2px; height: 32px; padding: 0 12px 0 8px; border: 0; border-radius: 16px; font: 700 12.5px/1 inherit; color: #CFE0FF; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(190,215,255,.16); cursor: pointer; }',
+      '.sh-hub { margin-top: 14px; }',
+      '.sh-search { position: relative; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px 0 14px; border-radius: 22px; color: #9FB0D6;',
+      '  background: linear-gradient(rgba(255,255,255,.07), rgba(255,255,255,.02)), rgba(22,34,72,.5); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); box-shadow: inset 0 0 0 1px rgba(190,215,255,.14), inset 0 1px 0 rgba(255,255,255,.1); }',
+      '.sh-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: #EAF1FF; font: 500 15px/1 inherit; -webkit-appearance: none; appearance: none; }',
+      '.sh-search input::placeholder { color: #7486AE; }',
+      '.sh-search input::-webkit-search-cancel-button { display: none; }',
+      '.sh-x { display: none; width: 24px; height: 24px; border: 0; border-radius: 12px; background: rgba(255,255,255,.12); color: #CFE0FF; font-size: 11px; cursor: pointer; }',
+      '#stmain.sh-mode-f .sh-x { display: block; }',
+      '.sh-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }',
+      '.sh-cat { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 118px; padding: 14px 14px 12px; border: 0; border-radius: 22px; text-align: left; color: #EAF1FF; cursor: pointer; overflow: hidden;',
+      '  background: linear-gradient(rgba(255,255,255,.08), rgba(255,255,255,0) 70px), rgba(22,34,72,.55); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);',
+      '  box-shadow: 0 14px 30px -16px rgba(0,0,0,.6), inset 0 0 0 1px rgba(190,215,255,.12), inset 0 1px 0 rgba(255,255,255,.1); transition: transform .18s; }',
+      '.sh-cat:active { transform: scale(.97); }',
+      '.sh-cat .tile { margin-bottom: 6px; }',
+      '.sh-cat b { font-size: 15px; font-weight: 800; letter-spacing: .03em; }',
+      '.sh-cat small { font-size: 11px; line-height: 1.45; color: #8C9DC4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }',
+      '.sh-cat em { position: absolute; right: 12px; top: 14px; font-style: normal; font-size: 10.5px; font-weight: 700; color: #7486AE; }',
+      '.sh-cat:last-child:nth-child(odd) { grid-column: 1 / -1; min-height: 0; }',
+      '.sh-none { display: none; margin: 40px 0 10px; text-align: center; font-size: 13px; color: #8C9DC4; }',
+      '.sh-none.on { display: block; }',
+      '.sh-tonecard { border-radius: 24px; overflow: hidden; }',
+      '.sh-tonecard .rt { display: block; font-size: 15.5px; font-weight: 700; }',
+      '.sh-tonecard .rs { display: block; margin-top: 2px; font-size: 12px; line-height: 1.45; color: #8C9DC4; }',
+      '.sh-tones { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 0 12px 14px; }',
+      '.sh-tones button { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 6px 0; border: 0; border-radius: 14px; background: none; color: #B9C6E6; cursor: pointer; }',
+      '.sh-tones i { display: block; width: 34px; height: 34px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25), 0 6px 12px -6px rgba(0,0,0,.6); }',
+      '.sh-tones b { font-size: 10.5px; font-weight: 700; white-space: nowrap; }',
+      '.sh-tones button[aria-pressed="true"] { background: rgba(255,255,255,.08); color: #fff; }',
+      '.sh-tones button[aria-pressed="true"] i { box-shadow: 0 0 0 2px #0d1430, 0 0 0 4px #fff; }',
+      '#stmain.sh-mode-hub > .sh-tonecard { display: none !important; }'
+    ].join('\n');
+    document.head.appendChild(s);
+  }
+})();

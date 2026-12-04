@@ -728,6 +728,16 @@
     Object.keys(C).forEach((k) => html.style.setProperty("--d-" + k, C[k]));
   }
   rootSkin();
+  // 系統配色：整個 App 視窗套上色彩濾鏡（照片、封面、3D 由各畫面的 bridge.js 反向套回原色；兩邊的 TONES 要一致）
+  const TONES = { night: "", violet: "hue-rotate(38deg)", sakura: "hue-rotate(98deg)", amber: "hue-rotate(172deg) saturate(.92)", mint: "hue-rotate(-72deg)", ocean: "hue-rotate(-42deg) saturate(1.1)", pearl: "invert(1) hue-rotate(180deg)" };
+  function applyTone() {
+    let k = "";
+    try { k = localStorage.getItem("warmth.ui.tone") || ""; } catch { k = ""; }
+    html.style.setProperty("--wos-tone", TONES[k] || "none");
+    html.setAttribute("data-wos-tone", TONES[k] ? k : "night");
+  }
+  applyTone();
+  window.addEventListener("storage", (e) => { if (e.key === "warmth.ui.tone") applyTone(); });
   window.addEventListener("storage", (e) => {
     // 主畫面換了桌布、動態桌布或省電模式開關：手機的動態桌布跟著開或關
     if (e.key === "warmth.wallpaper" || e.key === LIVE_KEY || e.key === "warmth.lowpower") { if (booted) syncDream(); return; }

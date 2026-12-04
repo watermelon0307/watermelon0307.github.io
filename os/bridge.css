@@ -50,3 +50,10 @@ html.wos-flex .wos-fit {
   height: var(--wos-h, 100%) !important;
   max-width: none !important;
 }
+
+/* ---------- 每個 App 共用的細節（2026-12 統一風格）：字邊更銳利、不出現捲軸、輸入框與按鈕用同一種字 ---------- */
+.wos-fit { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+.wos-fit, .wos-fit * { scrollbar-width: none; }
+.wos-fit ::-webkit-scrollbar { width: 0; height: 0; background: transparent; }
+.wos-fit input, .wos-fit textarea, .wos-fit select, .wos-fit button { font-family: inherit; }
+.wos-fit :focus-visible { outline: 2px solid rgba(160, 190, 255, .7); outline-offset: 2px; }

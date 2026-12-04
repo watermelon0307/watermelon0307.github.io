@@ -34,6 +34,7 @@ html.wos-on, html.wos-on body { overflow: hidden !important; overscroll-behavior
   transition: opacity .26s ease, transform .44s cubic-bezier(.22, 1, .32, 1);
 }
 .wos-win.ready .wos-frame { opacity: 1; transform: none; }
+.wos-frame { filter: var(--wos-tone, none); }   /* 系統配色（warmth-os.js 的 applyTone） */
 /* 開啟畫面：內容載好前只有底色（App 的顏色壓暗），載得慢才出現細載入線；載好就淡掉 */
 .wos-launch { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; pointer-events: none; transition: opacity .32s ease .04s, visibility 0s .4s;
   background: radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--b, #343E7A) 55%, #0b0d18), #0b0d18 75%); }
