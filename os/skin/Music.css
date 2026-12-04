@@ -11,7 +11,7 @@ html.wk #mroot > div[aria-hidden="true"][style*="196,92,128"], html.wk #mroot > 
 /* adapters.js 的「上下緣漸進模糊」是 10 層 backdrop-filter 疊在會捲動的清單上：iPhone 滑不動的主因之一，關掉 */
 html.wk #mroot > .fx-edge { display: none !important; }
 /* 封面牆旁邊幾張原本用 filter: brightness() 壓暗：在捲動區裡每一格都要重算，改成不用 filter */
-html.wk #mroot .fx-cf-item { -webkit-filter: none !important; filter: none !important; }
+html.wk #mroot .fx-cf-item { -webkit-filter: none !important; filter: none !important; will-change: auto; }   /* 3D 變形本來就會自己升圖層；藏起來的那幾張不必一直佔著 */
 html.wk #mroot .fx-drop { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 /* adapters.js 的「專輯取色背景」：留著，但只是淡淡一層，底色還是系統配色（粉色系不會突然冒出一角綠） */
 html.wk #mroot > .fx-tintbg { opacity: .22; }
@@ -20,7 +20,7 @@ html.wk.wk-night #mroot > .fx-tintbg { opacity: .34; }
 /* ── 變數：接到系統配色 ── */
 html.wk #mroot .mk {
   --mk-ink: var(--wk-ink); --mk-ink2: var(--wk-ink-2); --mk-ink3: var(--wk-ink-3);
-  --mk-acc: var(--wk-acc); --mk-accf: var(--wk-acc-fill); --mk-acc-soft: var(--wk-acc-soft);
+  --mk-acc: var(--wk-acc); --mk-sel: var(--wk-sel-ink); --mk-accf: var(--wk-acc-fill); --mk-acc-soft: var(--wk-acc-soft);
   --mk-on: var(--wk-acc-fill); --mk-on-ink: #FFFFFF;
   --mk-fill: var(--wk-surface-2); --mk-fill2: var(--wk-surface-2); --mk-line: var(--wk-line); --mk-line2: var(--wk-line-2);
   --mk-shc: rgba(40, 54, 72, .38); --mk-ring: var(--wk-surface-solid);
@@ -69,6 +69,12 @@ html.wk #mroot #mmain .in > button:first-child { border-radius: var(--wk-r) !imp
 html.wk #mroot #mmain .in > button:first-child .pearl { background: rgba(255, 255, 255, .94); color: #1F2733; box-shadow: inset 0 -3px 6px rgba(20, 30, 45, .12), 0 6px 14px -8px rgba(0, 0, 0, .5); }
 /* 推薦清單的列：分隔線取代一格一格的底 */
 html.wk #mroot #mmain .in > div[style*="flex-direction: column"] > button { border-radius: 14px !important; }
+/* 歌曲列與封面（Music.dc.html 的 .mrow／.mth／.mtc）：圓角用系統的級距，小封面 8、方塊 16 */
+html.wk #mroot .mk .mth { border-radius: var(--wk-r-xs); box-shadow: 0 4px 10px -7px var(--mk-shc); }
+html.wk #mroot .mk .mtc { border-radius: var(--wk-r-sm); }
+html.wk #mroot .mk .mrow { border-radius: var(--wk-r-sm) !important; }
+html.wk #mroot .mk .mrt { font-weight: 600 !important; }
+html.wk #mroot .mk .mempty > button { color: var(--wk-ink); }
 
 /* ── 網易雲那一塊（adapters.js 插進來的，原本整塊是深色＋淺字）：整塊換成系統配色 ──
    白卡；主要按鈕＝主色實心；分頁（發現／每日推薦／我的歌單…）＝凹槽＋流體膠囊；清單用分隔線；不再有流光、心跳、小籤模糊 */
@@ -118,13 +124,21 @@ html.wk #mroot #mmain .wos-ncm .nwho { color: var(--wk-ink-3); }
 html.wk #mroot #mmain .wos-ncm .nwho img, html.wk #mroot #mmain .wos-ncm .nwho i { box-shadow: 0 0 0 1.5px var(--wk-surface-solid); }
 /* 清單：歌、歌單、排行榜 */
 html.wk #mroot #mmain .wos-ncm .nl { gap: 0; }
-html.wk #mroot #mmain .wos-ncm .ni { color: var(--wk-ink); background: transparent; box-shadow: none; font-weight: 400; border-radius: 0; border-bottom: 1px solid var(--wk-line); }
+html.wk #mroot #mmain .wos-ncm .ni { min-height: 56px; padding: 9px 12px; color: var(--wk-ink); background: transparent; box-shadow: none; font-weight: 400; border-radius: 0; border-bottom: 1px solid var(--wk-line); }
 html.wk #mroot #mmain .wos-ncm .nl > .ni:last-of-type { border-bottom: 0; }
-html.wk #mroot #mmain .wos-ncm .ni b { font-size: 14.5px; font-weight: 500; color: var(--wk-ink); }
-html.wk #mroot #mmain .wos-ncm .ni small { font-size: 12px; color: var(--wk-ink-2); }
-html.wk #mroot #mmain .wos-ncm .ni.on { border-radius: 12px; border-bottom-color: transparent; background: var(--wk-acc-soft); box-shadow: none; }
-html.wk #mroot #mmain .wos-ncm .ni.on b { color: var(--wk-acc); font-weight: 600; }
-html.wk #mroot #mmain .wos-ncm .npl > img, html.wk #mroot #mmain .wos-ncm .npl > .nc0 { border-radius: 12px; background: var(--wk-surface-2); box-shadow: 0 6px 14px -10px var(--mk-shc); }
+/* 歌名一行、歌手／專輯一行（長的用 … 收掉，不換行把列撐高） */
+html.wk #mroot #mmain .wos-ncm .ni b { font-size: 15px; line-height: 20px; font-weight: 500; color: var(--wk-ink); }
+html.wk #mroot #mmain .wos-ncm .ni small { font-size: 12.5px; line-height: 17px; color: var(--wk-ink-2); }
+html.wk #mroot #mmain .wos-ncm .ni:not(.npl) > b, html.wk #mroot #mmain .wos-ncm .ni:not(.npl) > small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 正在播的那首：淡主色底＋歌名前的等化器圖示（不是只換字色）；小字的主色用 --wk-sel-ink */
+html.wk #mroot #mmain .wos-ncm .ni.on { border-radius: var(--wk-r-sm); border-bottom-color: transparent; background: var(--wk-acc-soft); box-shadow: none; }
+html.wk #mroot #mmain .wos-ncm .ni.on b { color: var(--wk-sel-ink); font-weight: 600; }
+html.wk #mroot #mmain .wos-ncm .ni.on:not(.npl) > b::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -1px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 19v-5M12 19V6M18 19v-9' stroke='%23000' stroke-width='3.2' stroke-linecap='round' fill='none'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 19v-5M12 19V6M18 19v-9' stroke='%23000' stroke-width='3.2' stroke-linecap='round' fill='none'/%3E%3C/svg%3E") center / contain no-repeat; }
+/* 歌單封面：系統圓角＋一圈細線（圖片蓋得住內框，所以畫在外面） */
+html.wk #mroot #mmain .wos-ncm .npl > img, html.wk #mroot #mmain .wos-ncm .npl > .nc0 { border-radius: var(--wk-r-xs); background: var(--wk-surface-2); box-shadow: 0 0 0 1px var(--wk-line), 0 6px 14px -10px var(--mk-shc); }
+html.wk #mroot #mmain .wos-ncm .npl small { font-variant-numeric: tabular-nums; }
 html.wk #mroot #mmain .wos-ncm .npl > .rk { font-style: normal; font-weight: 600; color: var(--wk-ink-3); }
 html.wk #mroot #mmain .wos-ncm .npl > .rk.t { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--wk-acc); }
 html.wk #mroot #mmain .wos-ncm .nl2 .ntop { margin-bottom: 8px; padding: 10px; border-radius: var(--wk-r-sm); border-bottom: 0; background: var(--wk-surface-2); box-shadow: inset 0 0 0 1px var(--wk-line); }

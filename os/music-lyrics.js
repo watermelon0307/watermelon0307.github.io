@@ -217,12 +217,12 @@
       '.ywl::-webkit-scrollbar{display:none}',
       '.ywl-trk{position:relative;margin:0 var(--ywl-pr,26px) 0 var(--ywl-pl,26px)}',
       '.ywl-ln{position:absolute;left:0;right:0;top:0;box-sizing:border-box;padding:.3em 0;font-size:var(--ywl-fs,28px);line-height:1.34;font-weight:var(--ywl-fw,700);letter-spacing:.01em;color:rgb(' + INK + ');transform-origin:0 50%;opacity:.3;visibility:hidden;contain:layout style}',
-      '.ywl-ln.lv{visibility:visible;will-change:transform,opacity;transition:opacity .45s ease var(--dl,0ms)}',
+      '.ywl-ln.lv{visibility:visible;transition:opacity .45s ease var(--dl,0ms)}',   // 不加 will-change：每一行本來就是 translate3d＋Web Animations，動的時候自己會升圖層
       '.ywl.brw .ywl-ln.lv,.ywl.nt .ywl-ln.lv{transition:none}',
       '.ywl-ln:focus-visible{outline:2px solid rgba(' + INK + ',.7);outline-offset:4px;border-radius:8px}',
       '.ywl-hit{display:inline-block;max-width:100%;vertical-align:top;cursor:pointer}',
       '.ywl-m,.ywl-t,.ywl-r{margin:0;overflow-wrap:anywhere;word-break:normal;line-break:strict;text-wrap:balance}',
-      '.ywl-r{margin-top:.14em;font-size:.46em;line-height:1.42;font-weight:500;letter-spacing:.02em;opacity:.58}',
+      '.ywl-r{margin-top:.14em;font-size:max(11px,.46em);line-height:1.42;font-weight:500;letter-spacing:.02em;opacity:.58}',
       '.ywl-t{margin-top:.28em;font-size:.56em;line-height:1.44;font-weight:500;letter-spacing:.01em;opacity:.7}',
       '.ywl.notr .ywl-t,.ywl.noroma .ywl-r{display:none}',
       // 正在唱的那一行：每一格自己一條漸層，填色只改 background-position
@@ -236,7 +236,7 @@
       '.ywl-dots i{display:block;width:.34em;height:.34em;border-radius:50%;background:rgb(' + INK + ');opacity:.22}',
       '@keyframes ywlBr{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}',
       '.ywl.calm .ywl-dots{animation:none!important}',
-      '.ywl-ln.cred{padding-top:1.4em;font-size:calc(var(--ywl-fs,28px)*.46);line-height:1.75;font-weight:500;letter-spacing:.02em;white-space:pre-line}',
+      '.ywl-ln.cred{padding-top:1.4em;font-size:max(11px,calc(var(--ywl-fs,28px)*.46));line-height:1.75;font-weight:500;letter-spacing:.02em;white-space:pre-line}',
       '.ywl-ln.cred .ywl-hit{cursor:default}',
       '@media (prefers-reduced-motion:reduce){.ywl-dots{animation:none!important}}'
     ].join('\n');
@@ -643,7 +643,7 @@
       '.ywim-probe{position:absolute;visibility:hidden;pointer-events:none;padding:var(--st) var(--sr) var(--sb) var(--sl)}',
       // 背景：一張小 canvas 放大，只有一個很慢的 transform
       '.ywim-bg{position:absolute;inset:0;overflow:hidden;pointer-events:none}',
-      '.ywim-bg canvas{position:absolute;left:50%;top:50%;width:172vmax;height:172vmax;margin:-86vmax 0 0 -86vmax;opacity:0;transition:opacity 1.3s ease;will-change:transform,opacity}',
+      '.ywim-bg canvas{position:absolute;left:50%;top:50%;width:172vmax;height:172vmax;margin:-86vmax 0 0 -86vmax;opacity:0;transition:opacity 1.3s ease}',
       '.ywim-bg canvas.on{opacity:var(--bgo,1)}',
       '.ywim-bg canvas.mv{animation:ywimDrift 150s linear infinite}',
       '@keyframes ywimDrift{0%{transform:rotate(0deg) scale(1)}50%{transform:rotate(180deg) scale(1.14)}100%{transform:rotate(360deg) scale(1)}}',
@@ -700,7 +700,7 @@
       '.ywim-pr{position:relative;height:28px;cursor:pointer;touch-action:pan-y;outline:none}',
       '.ywim-pb{position:absolute;left:0;right:0;top:12px;height:4px;border-radius:2px;background:rgba(var(--ink),.2);overflow:hidden;transition:transform .2s ease;transform-origin:50% 50%}',
       '.ywim-pr.drag .ywim-pb,.ywim-pr:focus-visible .ywim-pb{transform:scaleY(1.8)}',
-      '.ywim-pf,.ywim-hl i{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:2px;background:rgba(var(--ink),.92);transform:translate3d(-100%,0,0);will-change:transform}',
+      '.ywim-pf,.ywim-hl i{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:2px;background:rgba(var(--ink),.92);transform:translate3d(-100%,0,0)}',
       '.ywim-tm{display:flex;justify-content:space-between;margin-top:-1px;font-size:11.5px;line-height:16px;font-variant-numeric:tabular-nums;letter-spacing:.02em;color:rgba(var(--ink),.58)}',
       '.ywim-tr{display:flex;align-items:center;justify-content:center;gap:var(--tg,36px);margin-top:4px}',
       '.ywim-tr button{width:52px;height:52px;border-radius:26px;display:flex;align-items:center;justify-content:center;color:rgb(var(--ink))!important}',
