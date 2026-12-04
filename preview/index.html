@@ -29725,6 +29725,13 @@ async function ZSA(e, A, t) {
   if (!i) return;
   let n = "", s = "";
   const a = { type: t.type };
+  if (t.type === "phone_result") {
+    // WARMTH Remote（yw-phone-tools.js）：手機工具真的做完之後，把真實結果當成導演提示交給角色（不存成訊息、不當成使用者說的話），角色再決定下一步或告訴對方結果
+    const pC = i.type === "direct" ? zA(e.db, i.members[0]) : null, pT = String(t.text ?? "").replace(/\s+/g, " ").trim().slice(0, 1400);
+    if (!pC || !pT) return;
+    Ul(e, { conv: i, character: pC, directorNote: `（導演提示）${pT}` });
+    return;
+  }
   if (t.type === "checkin") {
     const cC2 = i.type === "direct" ? zA(e.db, i.members[0]) : null;
     if (!cC2) return;
@@ -65436,6 +65443,7 @@ const $XA = Object.freeze(Object.defineProperty({ __proto__: null, ShareWeb: XXA
       <script src="./yw-device-iphone.js" defer></script>
       <script src="./yw-device-android.js" defer></script>
       <script src="./yw-device-ios.js" defer></script>
+      <script src="./yw-phone-tools.js" defer></script>
       <script type="module" src="./theme-studio/bootstrap.mjs"></script>
     <link rel="stylesheet" href="./warmth-os.css" />
     <script src="./warmth-os.js" defer></script>

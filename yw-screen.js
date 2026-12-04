@@ -30,7 +30,8 @@
      YWScreen.release(畫面)                   用完釋放記憶體
      YWScreen.send({ conversationId, shot, caption, text, removeAfter, glance, confirmRisk })  傳給 TA（圖片訊息）
      YWScreen.on('state'|'glance'|'error'|'stopped', fn) → 取消函式；另外會發 window 事件 'yw:screen'
-     YWScreen.openShare({ characterId, conversationId, name })   聊天「給 TA 看畫面」的面板
+     YWScreen.openShare({ characterId, conversationId, name, mode, lang })   聊天「給 TA 看畫面」的面板
+       （mode：預先選好想請 TA 做什麼——翻譯、解釋、下一步、整理、錯誤、解題、比較、字幕；她在面板上可以改。都是同一張畫面、同一套辨識與塗黑）
        （別的 App 分享進來、捷徑截圖送進來的圖也走這裡：加 shot: { blob | image: dataURL }、caption、head、onClose({ sent })，
         一樣先在裝置上辨識、塗黑、給她看預覽，她按傳送才送）
      「這台手機」的「全部暫停」（window.YWDevice.privacy.paused）開著時：不能開始、面板只說怎麼恢復（暫停那一刻正在看的也會停）。
@@ -498,6 +499,25 @@
     return { text: text.slice(0, 4000), engine: "tesseract", lines };
   }
 
+  /* ---------------- 想請 TA 做什麼（同一張畫面、同一套辨識與塗黑，只是開頭那句請求不同） ---------------- */
+  const MODES = [["", "聊聊"], ["翻譯", "翻譯"], ["解釋", "解釋這個畫面"], ["下一步", "下一步點哪裡"], ["整理", "整理這篇文章"], ["錯誤", "看懂錯誤訊息"], ["解題", "解題"], ["比較", "比較商品"], ["字幕", "字幕"]];
+  const MODE_LANGS = ["繁體中文", "日文", "英文", "韓文"];
+  const modeLang = (l) => (MODE_LANGS.indexOf(l) >= 0 ? l : "繁體中文");
+  function modeHead(mode, lang) {
+    const L = modeLang(lang);
+    switch (mode) {
+      case "翻譯": return "（給你看我的畫面：幫我把上面的字翻成" + L + "。照畫面的順序一段一段翻；看不清楚的地方直接說看不清楚，不要自己補。）";
+      case "解釋": return "（給你看我的畫面：跟我說這個畫面是什麼、現在是什麼狀況、哪些地方重要。只說畫面上看得到的。）";
+      case "下一步": return "（給你看我的畫面：告訴我下一步該點哪裡——說出按鈕上的字和它在畫面的哪個位置，一次只說一步；如果那一步是付款、輸入密碼或驗證碼，提醒我自己來。）";
+      case "整理": return "（給你看我的畫面：幫我把這篇的重點整理成幾句話，照原文的意思，不要加原文沒有的東西。）";
+      case "錯誤": return "（給你看我的畫面：上面有錯誤訊息。用白話告訴我它在說什麼、可能的原因、我可以先試什麼；不確定就說不確定。）";
+      case "解題": return "（給你看我的畫面：這是一道題目。帶我一步一步想，先講思路再講答案；題目看不清楚就先問我。）";
+      case "比較": return "（給你看我的畫面：幫我比較上面的商品——價格、規格、差在哪裡，只用畫面上看得到的資訊，最後說你會怎麼選、為什麼；不要替我下單。）";
+      case "字幕": return "（給你看我的畫面：把畫面上的字幕翻成" + L + "，只翻字幕那幾行，照順序。）";
+      default: return "";
+    }
+  }
+
   /* ---------------- 傳到聊天（走餘溫原本的圖片訊息＋文字辨識流程） ---------------- */
   async function api(path, init) {
     const r = await window.fetch(path, init);
@@ -530,7 +550,7 @@
     const text = String(o.text != null ? o.text : shot.text || "").trim().slice(0, 3900);
     const head = o.glance
       ? "（我沒說話，只是讓你看一眼我現在的畫面。像陪在旁邊那樣輕輕說一兩句就好，不要追問我在做什麼。）"
-      : shot.head ? String(shot.head).slice(0, 80) : `（給你看我現在的${shot.picked ? "截圖" : "畫面"}）`;
+      : modeHead(o.mode, o.lang) || (shot.head ? String(shot.head).slice(0, 80) : `（給你看我現在的${shot.picked ? "截圖" : "畫面"}）`);
     const ocr = [at ? "〔正在用：" + at + "〕" : "", text].filter(Boolean).join("\n").slice(0, 4000);
     const image = await upload(shot.blob);
     const body = { image, text: head + (caption ? "\n" + caption : "") };
@@ -839,6 +859,7 @@
     if (!given && !paused()) { try { await ensureConsent(); } catch { return null; } }   // 第一次先講清楚；不同意就什麼都不開
     const caps = await can();
     let shot = null, busy = "", note = "", noteAct = "", removeAfter = C.removeAfter, editText = null, okRisk = false, sent = false;
+    let mode = MODES.some((x) => x[0] === ctx.mode) ? String(ctx.mode) : "", lang = modeLang(ctx.lang);
     const setShot = (s) => { release(shot); shot = s; editText = null; okRisk = false; };
     if (given) {
       const m = /^data:([\w/+.-]+);base64,(.*)$/.exec(String(given.image || ""));
@@ -867,7 +888,9 @@
         if (shot.risk) h += '<label class="yw-scr-sw warn"><input type="checkbox" data-t="okRisk"' + (okRisk ? " checked" : "") + "><span>" + (shot.risk === "unchecked"
           ? "沒辦法辨識這張畫面，也就沒辦法自動遮卡號、驗證碼。我看過預覽，還是要傳。"
           : "畫面上可能有卡號或驗證碼，但認不出位置、沒辦法塗黑。我看過預覽，還是要傳。") + "</span></label>";
-        h += '<label class="yw-scr-field"><span class="sr">想說的話</span><input data-t="cap" maxlength="300" autocomplete="off" placeholder="想說的話（可以不填，例如：你覺得這件好看嗎）"></label>';
+        h += '<div class="yw-scr-modes" role="group" aria-label="想請 ' + esc(nm) + ' 做什麼">' + MODES.map((x) => '<button type="button" data-m="' + esc(x[0]) + '" aria-pressed="' + (x[0] === mode) + '">' + esc(x[1]) + "</button>").join("") + "</div>";
+        if (mode === "翻譯" || mode === "字幕") h += '<div class="yw-scr-modes lang" role="group" aria-label="翻成哪一種語言">' + MODE_LANGS.map((x) => '<button type="button" data-l="' + esc(x) + '" aria-pressed="' + (x === lang) + '">' + esc(x) + "</button>").join("") + "</div>";
+        h += '<label class="yw-scr-field"><span class="sr">想說的話</span><input data-t="cap" maxlength="300" autocomplete="off" placeholder="' + (mode === "下一步" ? "我想做的事（例如：我想改通知設定）" : mode ? "想補充的話（可以不填）" : "想說的話（可以不填，例如：你覺得這件好看嗎）") + '"></label>';
         h += '<label class="yw-scr-sw"><input type="checkbox" data-t="rm"' + (removeAfter ? " checked" : "") + "><span>" + esc(nm) + " 回完就從聊天拿掉這一則</span></label>";
         const block = busy || (shot.risk && !okRisk);
         h += '<div class="yw-scr-row"><button type="button" class="yw-scr-b2" data-s="again">' + (live ? "重新取一張" : "換一張") + '</button><button type="button" class="yw-scr-b1" data-s="send" data-focus' + (block ? " disabled" : "") + ">" + (busy === "send" ? "傳送中…" : busy === "ocr" ? "正在檢查畫面…" : "傳給 " + esc(nm)) + "</button></div>";
@@ -921,6 +944,8 @@
       else if (t === "okRisk") { okRisk = !!e.target.checked; refresh(); }
     });
     el.addEventListener("click", async (e) => {
+      const mb = e.target.closest("[data-m],[data-l]");
+      if (mb) { if (mb.hasAttribute("data-m")) mode = mb.getAttribute("data-m"); else lang = modeLang(mb.getAttribute("data-l")); refresh(); return; }
       const b = e.target.closest("[data-s]"); if (!b || b.disabled) return;
       const s = b.dataset.s;
       note = ""; noteAct = "";
@@ -938,7 +963,7 @@
         else if (s === "appinfo") { const n = native(); if (n) await n.openAppSettings(); }
         else if (s === "send" && shot && !shot.excluded) {
           busy = "send"; refresh();
-          await send({ conversationId: ctx.conversationId, shot, caption: ctx.__cap || "", text: editText != null ? editText : shot.text, removeAfter, confirmRisk: okRisk });
+          await send({ conversationId: ctx.conversationId, shot, caption: ctx.__cap || "", text: editText != null ? editText : shot.text, removeAfter, confirmRisk: okRisk, mode, lang });
           sent = true;
           closeSheet();
           if (typeof ctx.onSent === "function") try { ctx.onSent(); } catch { /* 略過 */ }

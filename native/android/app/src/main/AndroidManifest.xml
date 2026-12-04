@@ -131,6 +131,10 @@
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- WARMTH Remote（device/PhoneControl.java）：震動一下；請系統的「時鐘」設鬧鐘、計時（一般權限，安裝時就有，不會跳視窗）。
+         手電筒用 CameraManager.setTorchMode，不需要相機權限；媒體音量、媒體按鍵、行事曆新增畫面、地圖、訊息草稿都不需要權限。 -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- 本機通知外掛（@capacitor/local-notifications）會合併進「精確鬧鐘」權限：我們不需要（晚幾分鐘可以接受；
          yw-device-android.js 排通知時也標了 isExactNotification:false），拿掉 -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />

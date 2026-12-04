@@ -57,6 +57,8 @@ const MUST_HAVE = [
   'os/bridge.js', 'os/adapters.js', 'os/Main.dc.html', 'os/screen-chat.js', 'icons/icon-512.png',
   // 「這台手機」（YWDevice）：核心＋各平台轉接檔；App 版的分享進來、收件匣在 yw-device-iphone.js
   'yw-device.js', 'yw-device-android.js', 'yw-device-ios.js', 'yw-device-iphone.js', 'yw-device-web.js', 'os/Device.html', 'os/device-page.js',
+  // WARMTH Remote：工具登記表＋閘門＋執行迴圈（原生做法在 WarmthDevice 外掛的 controlStatus／controlRun）
+  'yw-phone-tools.js', 'os/phone-agent.js', 'os/PhoneAgent.html', 'os/phone-agent-page.js', 'os/remote-page.js',
 ];
 
 function keep(rel) {

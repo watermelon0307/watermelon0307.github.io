@@ -273,6 +273,26 @@ public class WarmthDevicePlugin extends Plugin {
     }
 
     /* =========================================================
+       WARMTH Remote（yw-phone-tools.js）：工具能不能用、真的去做。做法都在 PhoneControl.java
+       ========================================================= */
+
+    @PluginMethod
+    public void controlStatus(PluginCall call) {
+        call.resolve(PhoneControl.status(getContext()));
+    }
+
+    @PluginMethod
+    public void controlRun(PluginCall call) {
+        try {
+            call.resolve(PhoneControl.run(getContext(), getActivity(), call.getString("tool", ""), call.getObject("params", new JSObject())));
+        } catch (PhoneControl.Fail e) {
+            call.reject(e.getMessage(), e.code);
+        } catch (RuntimeException e) {
+            call.reject("出了點問題，沒有做成", "ERROR");
+        }
+    }
+
+    /* =========================================================
        開 App
        ========================================================= */
 

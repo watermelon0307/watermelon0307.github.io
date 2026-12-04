@@ -81,7 +81,9 @@
     if (S.log.length > 120) S.log.length = 120;
     persist();
   }
-  const perm = (id) => Object.assign({ operate: false, lock: false }, S.chars[id] || {});
+  const perm = (id) => Object.assign({ operate: false, lock: false, device: false }, S.chars[id] || {});
+  /* 她真的這台裝置（WARMTH Remote）：工具登記表、權限閘門、一步一步的執行迴圈都在 yw-phone-tools.js；這裡只負責標記、小卡與每位角色的授權 */
+  const tools = () => window.YWPhoneTools || null;
 
   /* ---------- 角色（名字、頭像、對話） ---------- */
   const chars = new Map();
@@ -153,7 +155,7 @@
     String(text || "").replace(MARK_RE, (raw, body) => {
       const kv = [];
       // 只有「已知的鍵」才當作分隔點，其他的「=」都屬於值（例如留言裡寫了 a=b）
-      const keys = ["備註", "標籤", "條件", "留言"];
+      const keys = ["備註", "標籤", "條件", "留言"].concat(tools() ? tools().markKeys : []);
       const first = body.match(/^\s*([^\s=]+)\s*=\s*/);
       if (first) {
         const rest = body.slice(first[0].length);
@@ -173,7 +175,12 @@
     const first = m.kv[0] || ["", ""], rest = Object.fromEntries(m.kv.slice(1));
     let a = BY_KEY.get(first[0]);
     if (a && a.id === "openApp" && !APPS[first[1]] && realApp(first[1])) a = BY_ID.get("openRealApp");
-    if (!a) return { raw: m.raw, action: null, key: first[0], params: {} };
+    if (!a) {
+      // 不是虛擬手機的動作：看是不是真裝置的工具（[[手機 手電筒=開]]、[[手機 電量]]…）
+      const tc = tools() ? tools().fromMark(first[0], first[1], rest) : null;
+      if (tc) return { raw: m.raw, action: null, key: first[0], params: tc.params, tool: tc.tool, toolError: tc.error || "" };
+      return { raw: m.raw, action: null, key: first[0], params: {} };
+    }
     const v = first[1], p = {};
     if (a.id === "openApp" || a.id === "openRealApp") p.app = v;
     else if (a.id === "addNote") p.text = v;
@@ -311,6 +318,10 @@
     if (a.cat !== "lock" && !S.cats[a.cat]) return { ok: false, text: "「" + (CATS.find((c) => c[0] === a.cat) || [0, a.name])[1] + "」這類動作已關閉" };
     const v = validate(a, call.params);
     if (v.error) return { ok: false, text: v.error };
+    if (a.id === "openRealApp" && tools()) {
+      if (tools().stopped) return { ok: false, text: "已經按了「停止所有操作」，到 WARMTH Remote 按「恢復」才可以" };
+      if (!tools().apps.allowed(v.params.app)) return { ok: false, text: "這個 App 沒有在「可以打開的 App」裡打勾" };
+    }
     if (a.id === "lockPhone") {
       if (S.lock) return { ok: false, text: "手機已經鎖著了" };
       if (S.lockCount.day === dayKey() && S.lockCount.n >= S.lockPerDay) return { ok: false, text: "今天的鎖機次數（" + S.lockPerDay + " 次）已經用完" };
@@ -397,7 +408,12 @@
 
   /* ---------- 「TA 想幫你……」小卡（一次一張，排隊） ---------- */
   const cardQ = [];
-  let cardEl = null;
+  let cardEl = null, cardCur = null;
+  /** 「停止所有操作」：還在問她的小卡收起來、排隊中的也不問了 */
+  function dropAskCards() {
+    for (let i = cardQ.length - 1; i >= 0; i--) if (cardQ[i].ask && cardQ[i].remote) cardQ.splice(i, 1);
+    if (cardCur && cardCur.ask && cardCur.remote && !cardCur.result && cardCur.close) cardCur.close();
+  }
   function showCard(o) {   // { by, title, line, ask:bool, onYes, onNo, result:{ok,text,tap}, kind }
     cardQ.push(o);
     if (!cardEl) nextCard();
@@ -410,7 +426,7 @@
   function paintCard(o) {
     const c = who(o.by);
     const el = layer("ywp-card" + (o.kind === "deny" ? " deny" : ""));
-    cardEl = el;
+    cardEl = el; cardCur = o;
     el.setAttribute("role", o.ask ? "alertdialog" : "status");
     el.setAttribute("aria-label", c.name + (o.ask ? " 想幫你" : ""));
     const body = () => {
@@ -460,11 +476,13 @@
     if (!m || !m.sender || m.sender === "user" || m.sender === "system") return false;
     if (!/^(text|voice)$/.test(String(m.kind || "text"))) return false;
     const txt = String((m.meta && m.meta.transcript) || "") + " " + String(m.content || "");
-    if (txt.indexOf("手機") < 0) return false;
-    const calls = parseMarks(txt);
-    if (!calls.length) return false;
-    if (m.id) { if (seen.has(m.id)) return false; seen.add(m.id); }
+    const calls = txt.indexOf("手機") < 0 ? [] : parseMarks(txt);
+    if (m.id) { if (seen.has(m.id)) return false; if (seen.size > 400) seen.clear(); seen.add(m.id); }
     const by = m.sender;
+    // 這位角色說話了、沒有帶真裝置的動作：進行中的那件事算做完
+    try { if (tools() && !opts.sim) tools().spoke(by, calls.some((c) => c.tool)); } catch { /* 略過 */ }
+    if (!calls.length) return false;
+    if (calls[0].tool !== undefined) { loadChars().then(() => handleTool(calls[0], by, m)); return true; }
     loadChars().then(() => calls.slice(0, 1).forEach((call) => {   // 一則回覆最多一個動作
       const g = gate(call, by);
       if (!g.ok) {
@@ -484,6 +502,26 @@
       }
     }));
     return true;
+  }
+
+  /* ---------- 真裝置的工具：過閘門 → 問她 → 真的做 → 把真的結果交回 TA（yw-phone-tools.js 的 propose） ---------- */
+  function handleTool(call, by, m) {
+    const T = tools(), nm = who(by).name;
+    if (!T) return;
+    if (!call.tool) { log("deny", by, "想「" + (call.key || "？") + "」，已擋下：" + (call.toolError || "看不懂"), false); showCard({ by, kind: "deny", result: { ok: false, title: "擋下了 " + nm + " 的一個動作", text: call.toolError || "看不懂這個動作" } }); return; }
+    const goRemote = () => { const O = OS(); if (O) O.nav(pageURL("PhoneAgent") + "#remote", {}); };
+    const ui = {
+      confirm: (o) => new Promise((resolve) => showCard({ by, ask: true, remote: true, line: o.line, title: nm + " 想在妳這台裝置上",
+        sub: o.status && o.status.reason ? o.status.reason : "", yesText: o.tool.gesture ? "好，打開" : "好，做吧", noText: "不用了",
+        onYes: () => { resolve(true); }, onNo: () => resolve(false) })),
+      result: (res) => showCard({ by, result: { ok: !!res.ok, title: res.ok ? (res.verified === false ? "交給系統了" : nm + " 做好了") : "沒有做成", text: res.text, tap: goRemote } }),
+      deny: (res) => showCard({ by, kind: "deny", result: { ok: false, title: "擋下了 " + nm + " 的一個動作", text: res.text, tap: goRemote } }),
+      handover: (res) => showCard({ by, kind: "deny", result: { ok: false, title: "交給妳來", text: res.text, tap: goRemote } }),
+    };
+    const conv = m && (m.conversationId || m.conversation_id);
+    Promise.resolve(conv || convOf(by).then((c) => (c ? c.id : ""))).then((cid) =>
+      T.propose({ tool: call.tool, params: call.params, by, byName: nm, conv: cid || "", authorized: perm(by).device, ui })
+    ).catch((e) => console.warn("[phone-tools]", e));
   }
 
   /* ---------- 給 AI 的動作清單（只有授權了才加進系統提示） ---------- */
@@ -506,6 +544,16 @@
       }
       if (pm.lock) L.push("把手機鎖起來（分鐘，最多 " + S.lockMax + "）：[[手機 鎖機=15 條件=跟我說晚安 留言=去睡覺，明天見]]——只在對方說好要休息卻還在滑、或真的需要停下來時用；語氣要溫柔，不能威脅、不能羞辱，也不能因為對方沒回訊息或不在線就鎖");
       if (L.length) t = " 【手機】對方允許你操作他在餘溫裡的手機（WARMTH OS 虛擬手機，不是他真實的手機）。需要時可以在回覆最後加一個手機標記，一則回覆最多一個，系統會照設定先問過他再做：" + L.join("；") + "。只在真的有幫助、符合情境時才用，不要每次都用，也不要解釋標記本身。";
+    }
+    // 她真的這台裝置：另外授權（WARMTH Remote 的「真機」），只列這台現在真的做得到的工具
+    if (pm.device && tools()) {
+      let D = [];
+      try { D = tools().noteLines(); } catch { D = []; }
+      if (D.length) {
+        const where = String(D.shift()).replace(/^__/, "");
+        t += " 【真的手機】對方另外允許你用工具操作他真的這台裝置（現在是" + where + "）。做法跟上面一樣：回覆最後加一個手機標記，一則最多一個；系統會先問過他、真的去做，再把真實結果告訴你，你再決定下一步或告訴他結果。可以用的只有：" + D.join("；") +
+          "。規則：只在他要你幫忙、或真的有幫助時才用；沒有拿到真實結果之前不能說已經做好；結果寫「看不到」的就照實說看不到；付款、驗證碼、密碼、登入、年齡確認、系統安全設定一律請他自己來，不要嘗試；清單以外的事（在別的 App 裡點按、打字、傳訊息、刪東西）你做不到，照實說。";
+      }
     }
     lastNote = { id: id || "", text: t };
     return t;
@@ -786,11 +834,11 @@
     setTimeout(() => el.remove(), reduced() ? 0 : 300);
   }
   function setPerm(id, k, on) {
-    if (!id || (k !== "operate" && k !== "lock")) return;
-    const o = Object.assign({ operate: false, lock: false }, S.chars[id] || {});
+    if (!id || (k !== "operate" && k !== "lock" && k !== "device")) return;
+    const o = Object.assign({ operate: false, lock: false, device: false }, S.chars[id] || {});
     o[k] = !!on;
-    if (!o.operate && !o.lock) delete S.chars[id]; else S.chars[id] = o;
-    log("perm", "", (on ? "允許 " : "關閉了 ") + who(id).name + (k === "lock" ? " 鎖手機" : " 操作手機"), true);
+    if (!o.operate && !o.lock && !o.device) delete S.chars[id]; else S.chars[id] = o;
+    log("perm", "", (on ? "允許 " : "關閉了 ") + who(id).name + (k === "lock" ? " 鎖手機" : k === "device" ? " 操作這台真的裝置" : " 操作手機"), true);
   }
 
   /* ---------- 示範：不需要 AI 金鑰，模擬 TA 傳來一個動作 ---------- */
@@ -822,6 +870,7 @@
       handleMessage(m);
     });
     loadChars();
+    try { if (tools()) tools().on((type) => { if (type === "stop") dropAskCards(); }); } catch { /* 略過 */ }
     if (S.lock) { if (S.lock.until > Date.now()) paintLock(); else { S.lock = null; persist(); } }
     setInterval(() => { try { alarmTick(); curfewTick(); } catch (e) { console.warn("[phone]", e); } }, 15000);
     setTimeout(() => { try { alarmTick(); curfewTick(); } catch { /* 略過 */ } }, 3000);

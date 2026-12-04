@@ -196,7 +196,7 @@ async function asset(event, req, url) {
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  if (req.method !== "GET" || req.headers.has("range")) return;   // 音樂、影片的分段下載不經過這裡
+  if (req.method !== "GET" || (req.headers && req.headers.has("range"))) return;   // 音樂、影片的分段下載不經過這裡
   let url;
   try { url = new URL(req.url); } catch { return; }
   if (url.origin !== self.location.origin || !req.url.startsWith(SCOPE)) return;   // 外部的 API、字型、登入：不碰

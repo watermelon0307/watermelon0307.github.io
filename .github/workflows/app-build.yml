@@ -28,6 +28,7 @@ on:
       - "yw-screen.css"
       - "os/screen-chat.js"
       - "yw-device*.js"
+      - "yw-phone-tools.js"
       - "os/Device.html"
       - "os/device-page.js"
       - "tools/device-test/**"

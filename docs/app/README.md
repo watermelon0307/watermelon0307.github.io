@@ -18,6 +18,8 @@
 
 | 文件 | 內容 |
 |---|---|
+| [remote.md](remote.md) | WARMTH Remote：TA 真的操作這台裝置（工具清單、每個平台做得到什麼、iPhone 用捷徑做） |
+| [gui-agent-phase2.md](gui-agent-phase2.md) | 還沒做的第二階段（只有 Android 才有意義）：替她在別的 App 裡點按 |
 | [build.md](build.md) | 在電腦上編譯、GitHub Actions 怎麼跑、固定簽章 |
 | [android.md](android.md) | 從 GitHub Actions 下載 APK、裝到 Android 手機、更新 |
 | [ios.md](ios.md) | iPad／iPhone 怎麼裝：要什麼帳號、多少錢、有沒有 Mac 的做法 |

@@ -278,6 +278,8 @@
       h += sec('能做的事') + capsHTML(list, info);
       h += sec('安裝成 App', 'install') + installHTML(info);
       if (shortcutsOK) h += sec(info.os === 'ios' ? '捷徑與收件匣' : '收件匣') + '<div class="gc"><button type="button" class="dv-link" data-act="shortcuts"><span class="t"><b>' + (info.os === 'ios' ? '捷徑與收件匣' : '收件匣') + '</b><small>' + (info.os === 'ios' ? (info.native ? '提醒放下手機、從別的 App 把東西丟給 TA' : '從別的 App 把截圖、連結丟給 TA；背面輕點截圖') : '從別的裝置把東西丟給 TA') + '</small></span>' + ICON.chev + '</button></div>';
+      // WARMTH Remote：TA 真的操作這台裝置（工具清單、快速控制、停止所有操作）在「TA 與手機」頁
+      h += sec('WARMTH Remote') + '<div class="gc"><button type="button" class="dv-link" data-act="remote"><span class="t"><b>WARMTH Remote</b><small>TA 可以在這台裝置上真的做哪些事、每一步怎麼問妳、操作紀錄、停止所有操作</small></span>' + ICON.chev + '</button></div>';
       var log = dev.privacy.entries();
       h += sec('TA 讀過什麼') + '<div class="gc">';
       if (!log.length) h += '<p class="dv-empty">近 7 天沒有。TA 看了通知、截圖、收件匣或使用時間，都會記在這裡（只存在這台裝置）。</p>';
@@ -471,6 +473,7 @@
     if (act === 'jump') { jump(t.getAttribute('data-to')); return; }
     if (act === 'install') { dev.permission.request('install').then(function (r) { if (r && r.ok === false && r.text) toast(r.text); }); return; }
     if (act === 'shortcuts') { W.go('Shortcuts.html', t); return; }
+    if (act === 'remote') { W.go('PhoneAgent.html#remote', t); return; }
     if (act === 'copy') { copyURL(); return; }
     if (act === 'clear') { dev.privacy.clear(); toast('紀錄清掉了'); render(); return; }
     if (act === 'recheck') { render().then(function () { toast('重新檢查過了'); }); return; }

@@ -30,16 +30,30 @@
   function when(ts) { var d = new Date(ts), now = new Date(); var same = d.toDateString() === now.toDateString(); return (same ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
   var CK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>', XX = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg>';
 
-  var state = { chars: [], loading: true, demoBy: '' };
+  // 兩個分頁：WARMTH Remote（她真的這台裝置，os/remote-page.js）｜餘溫裡的手機（虛擬手機：授權、鎖機、門禁）
+  var state = { chars: [], loading: true, demoBy: '', tab: /#(curfew|virtual)/.test(location.hash) ? 'virtual' : 'remote' };
+  function tabs() {
+    return '<div class="vseg ptabs" role="group" aria-label="要看哪一支手機" data-ptab data-wk-capsule="ptab">' +
+      [['remote', 'WARMTH Remote', '妳真的這台裝置'], ['virtual', '餘溫裡的手機', '虛擬手機、鎖機、門禁']].map(function (it) { return '<button type="button" data-v="' + it[0] + '" aria-pressed="' + (it[0] === state.tab) + '">' + it[1] + '<small>' + it[2] + '</small></button>'; }).join('') + '</div>';
+  }
   function nameOf(id) { var c = state.chars.filter(function (x) { return x.id === id; })[0]; return c ? c.name : (id ? 'TA' : '你'); }
 
   function render() {
     var ag = A(), m = $('#main');
-    if (!ag) { m.innerHTML = '<div class="gc empty" style="margin-top:90px">請從 WARMTH OS 的設定打開這一頁。</div>'; return; }
+    if (state.tab === 'remote') {
+      var R = window.YWRemotePage;
+      if ($('#rm') && R) { R.render(); return; }
+      m.innerHTML = tabs() + '<div id="rm"></div>';
+      if (R) R.mount($('#rm'), { agent: A, chars: function () { return state.chars; }, toast: toast });
+      return;
+    }
+    if (window.YWRemotePage) window.YWRemotePage.unmount();
+    if (!ag) { m.innerHTML = tabs() +  '<div class="gc empty" style="margin-top:90px">請從 WARMTH OS 的設定打開這一頁。</div>'; return; }
     var S = ag.settings, h = '';
     var allowed = state.chars.filter(function (c) { var p = S.chars[c.id]; return p && (p.operate || p.lock); }).length;
     var today = S.lockCount && S.lockCount.day === new Date().getFullYear() + '-' + p2(new Date().getMonth() + 1) + '-' + p2(new Date().getDate()) ? S.lockCount.n : 0;
     var names = state.chars.filter(function (c) { var p = S.chars[c.id]; return p && (p.operate || p.lock); }).map(function (c) { return c.name; });
+    h += tabs();
     h += '<section class="phero">' +
       '<h2>讓 TA 幫你照顧手機</h2>' +
       '<p>這裡控制的是<b>餘溫裡的手機</b>，不會碰到你真的手機。唯一的例外是「打開手機上的 App」：要你在「設定 › 這台手機」打開才會出現，而且每次都要你按「打開」。全部預設關閉，每位角色分開授權，隨時可以關掉。</p>' +
@@ -119,10 +133,11 @@
   }
 
   document.addEventListener('click', function (e) {
-    var t = e.target.closest && e.target.closest('[data-act],[data-pa],[data-demo],[data-pseg] button');
+    var t = e.target.closest && e.target.closest('[data-act],[data-pa],[data-demo],[data-pseg] button,[data-ptab] button');
     if (!t) return;
     var ag = A();
     if (t.getAttribute('data-act') === 'back') { W.back(); return; }
+    if (t.closest('[data-ptab]')) { var tv = t.getAttribute('data-v'); if (tv && tv !== state.tab) { state.tab = tv; $('#main').scrollTop = 0; render(); } return; }
     if (!ag) return;
     var sg = t.closest('[data-pseg]');
     if (sg) {
@@ -155,6 +170,7 @@
   });
   try { var off = A() && A().on(function () { if (!state.loading) render(); }); window.addEventListener('pagehide', function () { if (off) off(); }); } catch (e) { /* 略過 */ }
 
-  if (!W || !W.api) { $('#main').innerHTML = '<p class="loading">請從 WARMTH OS 的設定打開這一頁</p>'; return; }
-  load().catch(function () { $('#main').innerHTML = '<div class="gc empty" style="margin-top:90px">讀不到角色資料。請從 WARMTH OS 的設定打開這一頁。</div>'; });
+  // 不在外殼裡（單獨打開）：WARMTH Remote 還是可以照實顯示這個瀏覽器做得到什麼；虛擬手機那一頁要從外殼打開
+  if (!W || !W.api) { state.loading = false; render(); return; }
+  load().catch(function () { state.loading = false; render(); });
 })();

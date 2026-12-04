@@ -115,3 +115,11 @@
   .yw-scr-pill, .yw-scr-panel, .yw-scr-scrim { transition: none; }
   .yw-scr-dot, .yw-scr-state .yw-scr-dot.live { animation: none; }
 }
+
+/* 想請 TA 做什麼（翻譯、解釋、下一步…）：會換行的小膠囊，不做橫向捲動 */
+.yw-scr-modes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.yw-scr-modes button { min-height: 38px; padding: 0 13px; border: 0; border-radius: 19px; font: inherit; font-size: 13px; font-weight: 700; color: var(--scr-mute); background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--scr-line); cursor: pointer; }
+.yw-scr-modes button[aria-pressed="true"] { color: #07231A; background: var(--scr-mint); box-shadow: none; }
+.yw-scr-modes.lang { margin-top: 8px; }
+.yw-scr-modes.lang button[aria-pressed="true"] { color: #071A33; background: var(--scr-sky); }
+.yw-scr-modes button:focus-visible { outline: 2px solid var(--scr-sky); outline-offset: 2px; }

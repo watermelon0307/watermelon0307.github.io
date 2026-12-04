@@ -63,6 +63,10 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCalendarsUsageDescription</key>
+	<string>TA 幫妳把約好的事加進行事曆（每次都先問過妳）</string>
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+	<string>TA 幫妳把約好的事加進行事曆（每次都先問過妳；餘溫只寫入，不讀妳的行事曆）</string>
 	<key>NSCameraUsageDescription</key>
 	<string>拍照傳給 TA、在新霓市拍照時要用相機。</string>
 	<key>NSLocalNetworkUsageDescription</key>

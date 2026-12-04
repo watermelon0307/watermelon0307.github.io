@@ -638,7 +638,7 @@
         return screenTarget(args.characterId).then(function (t) {
           if (!t) return fail("need-setup", "還沒有角色，先去角色庫認識一位吧");
           return screenSense.load().then(function (S) {
-            S.openShare({ characterId: t.ch.id, conversationId: t.conv.id, name: t.ch.name || "TA" });
+            S.openShare({ characterId: t.ch.id, conversationId: t.conv.id, name: t.ch.name || "TA", mode: args.mode || "", lang: args.lang || "" });
             return { ok: true, panel: true, characterId: t.ch.id, conversationId: t.conv.id, text: "打開了「給 TA 看畫面」" };
           });
         }).catch(function (e) { return fail("error", String((e && e.message) || e).slice(0, 160)); });
