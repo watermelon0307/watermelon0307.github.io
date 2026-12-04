@@ -2,6 +2,7 @@
    餐點實例（溫度、冰塊、吃到哪裡）、FOOD ARCHIVE、收藏、地址、包裝設計、角色喜好與贈送。
    全部是虛擬商品與虛擬配送；資料存在這台裝置的 localStorage（warmth.eats.*），照片存在 IndexedDB。 */
 import { R, REST, ITEMS, ITEM, DIST, COURIERS, CAST, priceOf, selText, defaults, isOpen, available } from './eats-data.js';
+import { t } from './eats-i18n.js';
 
 const LS = (() => { try { return window.localStorage; } catch (e) { return null; } })();
 const rd = (k, d) => { try { const v = JSON.parse((LS && LS.getItem(k)) || 'null'); return v == null ? d : v; } catch (e) { return d; } };
@@ -37,11 +38,11 @@ export function spentToday() { const t = today(); let s = 0; Object.values(rd(K.
 export function pay(key, amt, n) {
   const P = rd(K.pay, {});
   if (P[key]) return P[key];
-  if (!(amt > 0)) return { ok: false, err: '金額不正確' };
-  if (amt > coins()) return { ok: false, err: '虹幣不足，還差 ' + (amt - coins()) + ' 虹幣' };
-  const lim = settings().limit; if (lim > 0 && spentToday() + amt > lim) return { ok: false, err: '超過今天的消費上限 ' + lim + ' 虹幣（今天已用 ' + spentToday() + '），可以在「我的」調整' };
+  if (!(amt > 0)) return { ok: false, err: t('err.amt') };
+  if (amt > coins()) return { ok: false, err: t('err.coins', { n: amt - coins() }) };
+  const lim = settings().limit; if (lim > 0 && spentToday() + amt > lim) return { ok: false, err: t('err.limit', { n: lim, m: spentToday() }) };
   const logId = addTx({ kind: 'eats', n, amt: -amt });
-  if (!logId) return { ok: false, err: '虹幣錢包寫不進去（儲存空間已滿？）' };
+  if (!logId) return { ok: false, err: t('err.wallet') };
   const rec = { ok: true, amt, at: Date.now(), day: today(), logId, n }; P[key] = rec; wr(K.pay, prune(P)); return rec;
 }
 function rollback(key) { const P = rd(K.pay, {}), p = P[key]; if (!p || !p.ok || p.rb) return; addTx({ kind: 'refund', n: '付款退回 · ' + p.n, amt: p.amt }); p.rb = Date.now(); wr(K.pay, P); }
@@ -50,8 +51,8 @@ function refund(key, amt, n) { const F = rd(K.ref, {}); if (F[key]) return F[key
 // ---------------------------------------------------------------- 購物車（一次只能點一家）
 export function cart() { const c = rd(K.cart, null); return c && Array.isArray(c.lines) ? c : { r: '', lines: [] }; }
 export function addToCart(id, sel, qty = 1, force) {
-  const it = ITEM[id]; if (!it) return { ok: false, err: '找不到這道料理' };
-  if (!available(it)) return { ok: false, err: '季節限定，活動期間才開賣' };
+  const it = ITEM[id]; if (!it) return { ok: false, err: t('err.noitem') };
+  if (!available(it)) return { ok: false, err: t('err.season') };
   const c = cart();
   if (c.lines.length && c.r !== it.r && !force) return { ok: false, conflict: c.r };
   if (c.r !== it.r) { c.r = it.r; c.lines = []; }
@@ -74,11 +75,13 @@ export function curAddr() { const a = addrs(), id = settings().addr; return a.fi
 export function addrPos(ad) { const d = DIST[ad.d] || DIST.center, h = hashStr(ad.id + ad.line); return [d.x + ((h % 9) - 4) * 1.2, d.y + (((h >> 4) % 9) - 4) * 1.2]; }
 export function distOf(r, ad = curAddr()) { const p = addrPos(ad), rest = REST[r] || r; return Math.hypot(rest.at[0] - p[0], rest.at[1] - p[1]); }
 export function travelSec(r, ad) { return Math.round(18 + distOf(r, ad) * 0.85); }
-export function etaText(sec) { if (sec < 60) return '不到 1 分鐘'; const m = Math.round(sec / 60); return '約 ' + m + ' 分鐘'; }
+export function etaText(sec) { if (sec < 60) return t('eta.lt1'); const m = Math.round(sec / 60); return t('eta.min', { n: m }); }
 
 // ---------------------------------------------------------------- 訂單狀態機
 export const FLOW = ['pending', 'confirmed', 'accepted', 'preparing', 'ready', 'picked_up', 'delivering', 'delivered', 'completed'];
-export const LABEL = { pending: '付款中', confirmed: '已付款，等店家確認', accepted: '店家已接單', preparing: '製作中', ready: '餐點完成，等外送員', picked_up: '外送員已取餐', delivering: '外送中', delivered: '已送達門口', completed: '已收餐', cancelled: '已取消', failed: '付款失敗', refund_pending: '已取消 · 退款處理中', refunded: '已取消 · 已退款' };
+// 狀態名稱跟著語言（eats-i18n 的 st.*）；讀的時候才翻，切換語言不用重新載入
+export const LABEL = {};
+['pending', 'confirmed', 'accepted', 'preparing', 'ready', 'picked_up', 'delivering', 'delivered', 'completed', 'cancelled', 'failed', 'refund_pending', 'refunded'].forEach((k) => Object.defineProperty(LABEL, k, { get: () => t('st.' + k), enumerable: true }));
 function plan(t0, mode, prep, travel, at) {
   if (mode === 'now') { const s = [0, 400, 900, 1400, 1900, 2300, 2700, 4200]; return Object.fromEntries(FLOW.slice(0, 8).map((k, i) => [k, t0 + s[i]])); }
   const tl = { pending: t0, confirmed: t0 + 1500 };
@@ -87,7 +90,7 @@ function plan(t0, mode, prep, travel, at) {
 }
 export function orders() { const o = rd(K.orders, []); return Array.isArray(o) ? o : []; }
 export function order(id) { return orders().find((o) => o.id === id) || null; }
-function putOrder(o) { const L = orders(), i = L.findIndex((x) => x.id === o.id); if (i >= 0) L[i] = o; else L.unshift(o); if (!wr(K.orders, L.slice(0, 120))) throw new Error('存檔空間已滿'); emit('orders'); return o; }
+function putOrder(o) { const L = orders(), i = L.findIndex((x) => x.id === o.id); if (i >= 0) L[i] = o; else L.unshift(o); if (!wr(K.orders, L.slice(0, 120))) throw new Error(t('err.full')); emit('orders'); return o; }
 export function status(o, now = Date.now()) {
   if (!o) return 'failed';
   if (o.failed) return 'failed';
@@ -97,16 +100,16 @@ export function status(o, now = Date.now()) {
 }
 export function progress(o, now = Date.now()) { const s = status(o, now), i = FLOW.indexOf(s); if (i < 0) return 0; if (s === 'delivering') { const a = o.tl.delivering, b = o.tl.delivered; return Math.max(0, Math.min(1, (now - a) / Math.max(1, b - a))); } return i >= 7 ? 1 : 0; }
 export function canCancel(o, now = Date.now()) { const s = status(o, now); return ['pending', 'confirmed', 'accepted', 'preparing'].includes(s); }
-export function cancelTerms(o, now = Date.now()) { const s = status(o, now); if (s === 'pending' || s === 'confirmed') return { ratio: 1, txt: '店家還沒接單，全額退回' }; if (s === 'accepted' || s === 'preparing') return { ratio: 0.7, txt: '店家已經開始準備，退回 70%' }; return { ratio: 0, txt: '外送員已取餐，無法取消' }; }
+export function cancelTerms(o, now = Date.now()) { const s = status(o, now); if (s === 'pending' || s === 'confirmed') return { ratio: 1, txt: t('cxl.full') }; if (s === 'accepted' || s === 'preparing') return { ratio: 0.7, txt: t('cxl.part') }; return { ratio: 0, txt: t('cxl.none') }; }
 export function placeOrder(o) {
   const ex = order(o.id); if (ex) return { ok: true, order: ex };   // 重複送出：回傳同一張訂單
-  const c = cart(); if (!c.lines.length) return { ok: false, err: '購物車是空的' };
-  const r = REST[c.r]; if (!r) return { ok: false, err: '找不到餐廳' };
-  if (o.mode !== 'sched' && !isOpen(r)) return { ok: false, err: r.s + '現在沒有營業，可以改成預約送達' };
-  if (o.mode === 'sched' && !(o.at > Date.now() + 5 * 60000)) return { ok: false, err: '預約時間至少要在 5 分鐘後' };
-  for (const l of c.lines) { const it = ITEM[l.id]; if (!it || !available(it)) return { ok: false, err: (it ? it.n : '有一道料理') + '目前不能點' }; }
+  const c = cart(); if (!c.lines.length) return { ok: false, err: t('cart.empty') };
+  const r = REST[c.r]; if (!r) return { ok: false, err: t('err.norest') };
+  if (o.mode !== 'sched' && !isOpen(r)) return { ok: false, err: t('err.closed', { r: r.s }) };
+  if (o.mode === 'sched' && !(o.at > Date.now() + 5 * 60000)) return { ok: false, err: t('err.sched5') };
+  for (const l of c.lines) { const it = ITEM[l.id]; if (!it || !available(it)) return { ok: false, err: t('err.unavail', { n: it ? it.n : t('err.oneitem') }) }; }
   const sub = cartTotal(c), ad = o.addr || curAddr(), cp = o.coupon ? couponOf(o.coupon, sub) : null;
-  if (o.coupon && !cp) return { ok: false, err: '這張優惠券不能用了' };
+  if (o.coupon && !cp) return { ok: false, err: t('err.coupon') };
   const total = sub - (cp ? cp.off : 0);
   const p = pay('order:' + o.id, total, r.s + ' 外賣' + (cp ? '（' + cp.n + '）' : ''));
   if (!p.ok) return { ok: false, err: p.err };
@@ -116,7 +119,7 @@ export function placeOrder(o) {
     const ord = { id: o.id, r: c.r, lines: c.lines.map((l) => ({ id: l.id, sel: l.sel, qty: l.qty, price: priceOf(ITEM[l.id], l.sel), name: ITEM[l.id].n, st: selText(ITEM[l.id], l.sel) })), total, sub, coupon: cp ? { id: cp.id, n: cp.n, off: cp.off } : null, addr: ad, mode: o.mode || 'std', at: o.at || 0, pack: o.pack || '', note: String(o.note || '').slice(0, 80), utensils: !!o.utensils, t0, tl: plan(t0, o.mode || 'std', prep, travel, o.at), courier: cour.id, travel, pay: p.logId };
     putOrder(ord); clearCart(); remember(ord.lines.map((l) => l.id)); if (cp) useCoupon(cp.id, o.id);
     return { ok: true, order: ord };
-  } catch (e) { rollback('order:' + o.id); return { ok: false, err: '訂單沒有建立成功，虹幣已經退回（' + e.message + '）' }; }
+  } catch (e) { rollback('order:' + o.id); return { ok: false, err: t('err.order', { e: e.message }) }; }
 }
 // ---------------------------------------------------------------- 優惠券（虛擬外賣，虹幣折抵）
 // 目前只有一種：新霓市首單 8 折、最多折 100。每個帳號在這台裝置用一次；取消訂單不會退回券（照實寫在結帳頁）。
@@ -125,10 +128,10 @@ export function coupons() { const used = rd(KC, {}); const L = []; if (!used.fir
 export function couponOf(id, sub) { const c = coupons().find((x) => x.id === id); if (!c) return null; return Object.assign({}, c, { off: Math.min(c.max, Math.round(sub * c.rate)) }); }
 function useCoupon(id, oid) { const U = rd(KC, {}); U[id] = { at: Date.now(), order: oid }; wr(KC, U); }
 export function cancelOrder(id) {
-  const o = order(id); if (!o) return { ok: false, err: '找不到訂單' };
+  const o = order(id); if (!o) return { ok: false, err: t('trk.nf') };
   if (o.cancel) return { ok: true, order: o };
-  const t = cancelTerms(o); if (!canCancel(o)) return { ok: false, err: t.txt };
-  const amt = Math.round(o.total * t.ratio); o.cancel = { at: Date.now(), ratio: t.ratio, amt };
+  const ct = cancelTerms(o); if (!canCancel(o)) return { ok: false, err: ct.txt };
+  const amt = Math.round(o.total * ct.ratio); o.cancel = { at: Date.now(), ratio: ct.ratio, amt };
   putOrder(o); if (amt > 0) refund('cancel:' + id, amt, '外賣退款 · ' + (REST[o.r] ? REST[o.r].s : ''));
   return { ok: true, order: o };
 }
@@ -157,7 +160,7 @@ export function dropInst(iid) { wr(K.inv, inv().filter((x) => x.iid !== iid)); e
 // 溫度：熱的慢慢變涼、冰的慢慢回溫；冰箱裡往 4°C
 export function tempNow(x, now = Date.now()) { const target = x.place === 'fridge' ? 4 : 24, tau = x.place === 'fridge' ? 12 * 60000 : 18 * 60000, dt = Math.max(0, now - (x.tt || now)); return target + (x.temp - target) * Math.exp(-dt / tau); }
 export function moveInst(iid, place) { const x = inst(iid); if (!x) return null; const t = tempNow(x); return saveInst(iid, { place, temp: t, tt: Date.now() }); }
-export function tempLabel(t) { return t >= 55 ? '熱騰騰' : t >= 38 ? '溫溫的' : t > 12 ? '室溫' : '冰涼'; }
+export function tempLabel(c) { return t(c >= 55 ? 'temp.hot' : c >= 38 ? 'temp.warm' : c > 12 ? 'temp.room' : 'temp.cold'); }
 export function iceLeft(x, n0, now = Date.now()) { if (!n0) return 0; const warm = tempNow(x, now); if (x.place === 'fridge' || warm < 9) return n0; return Math.max(0, n0 - Math.floor((now - x.at) / (7 * 60000))); }
 
 // ---------------------------------------------------------------- FOOD ARCHIVE
@@ -202,12 +205,12 @@ export function setPrefs(cid, p) { const P = rd(K.prefs, {}); P[cid] = Object.as
 export function recFor(c, n = 6) { const like = prefs(c).like; if (!like.length) return []; return ITEMS.filter((it) => available(it) && !(it.s || []).includes('xmas')).map((it) => ({ it, k: (it.tg || []).filter((t) => like.includes(t)).length + (it.sig ? 0.3 : 0) })).filter((x) => x.k >= 1).sort((a, b) => b.k - a.k || hashStr(a.it.id + c.id) % 7 - hashStr(b.it.id + c.id) % 7).slice(0, n).map((x) => x.it); }
 export function birthdays(list, d = new Date()) { const md = String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); return list.filter((c) => prefs(c).bday === md); }
 async function sendTo(c, text) {
-  const W = window.WOS; if (!c.live || !c.conv || !W || !W.live) throw new Error('聊天服務沒有連線');
+  const W = window.WOS; if (!c.live || !c.conv || !W || !W.live) throw new Error(t('err.offline'));
   await W.api('/api/conversations/' + encodeURIComponent(c.conv) + '/messages', { method: 'POST', body: { text } });
 }
 export async function say(c, text) { await sendTo(c, text); return true; }
 export async function share(c, x) {
-  const it = itemOf(x); if (!it) throw new Error('找不到料理');
+  const it = itemOf(x); if (!it) throw new Error(t('item.nf'));
   const st = x.sel && !it.custom ? selText(it, x.sel) : '';
   await sendTo(c, (it.custom ? '［調飲分享］我自己調了一杯「' + it.n + '」' : '［外賣分享］我點了 ' + REST[it.r].s + ' 的「' + it.n + '」') + (st ? '（' + st + '）' : '') + '。' + (x.msg ? x.msg : ''));
   return true;
@@ -215,7 +218,7 @@ export async function share(c, x) {
 // 贈送是資產交付：訊息送出後才把這份餐點移出你的餐桌；同一份不會因為重試而送兩次
 export async function gift(c, iid, msg) {
   const G = rd(K.gifts, []); const done = G.find((g) => g.iid === iid); if (done) return done;
-  const x = inst(iid); if (!x) throw new Error('這份餐點已經不在餐桌上了');
+  const x = inst(iid); if (!x) throw new Error(t('err.gone'));
   const it = itemOf(x);
   await sendTo(c, '［禮物］送你' + (it.custom ? '一杯我自己調的「' + it.n + '」' : '一份 ' + REST[it.r].s + ' 的「' + it.n + '」') + (msg ? '：' + String(msg).slice(0, 60) : '。'));
   const rec = { gid: uid('G'), iid, id: x.id, sel: x.sel, to: c.id, toN: c.n, at: Date.now(), msg: String(msg || '').slice(0, 60) };

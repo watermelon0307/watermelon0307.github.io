@@ -124,23 +124,23 @@ export function parse(text) {
 export function answer(text) {
   const q = parse(text), dd = diet(), like = q.like.concat(dd.like);
   const excl = q.avoid.map(algName).concat(q.words), extra = [];
-  if (excl.length) extra.push(t('ai.excluded', { x: excl.join('、') }));
+  if (excl.length) extra.push(t('ai.excluded', { x: excl.join(t('sep')) }));
   if (q.budget) extra.push(t('ai.budget', { n: q.budget }));
   if (q.intent === 'real') return { say: t('ai.real'), act: [{ a: 'real', label: t('real.title') }] };
   if (q.intent === 'remind') {
-    if (!q.at) return { say: '要幾點提醒你？例如「晚上六點提醒我吃飯」。' };
-    const d = new Date(q.at), hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'), day = d.getDate() === new Date().getDate() ? '今天 ' : '明天 ';
-    addReminder(q.at, '該吃飯囉。打開暖食看看今天想吃什麼？');
+    if (!q.at) return { say: t('ai.remind.ask') };
+    const d = new Date(q.at), hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'), day = (d.getDate() === new Date().getDate() ? t('day.today') : t('day.tomorrow')) + ' ';
+    addReminder(q.at, t('ai.remind.txt'));
     return { say: t('ai.remind.ok', { t: day + hm }), fine: t('ai.remind.fine') };
   }
   if (q.intent === 'reorder') {
     const o = S.orders()[0]; if (!o) return { say: t('ai.noorder') };
     return { say: t('ai.reorder'), items: o.lines.map((l) => D.ITEM[l.id]).filter(Boolean), act: [{ a: 'reorder', id: o.id, label: t('ai.addall') }] };
   }
-  if (q.intent === 'eat') return { say: '好呀。餐桌上有送到的餐點就可以一起吃；還沒有的話，先挑一份吧。', act: [{ a: 'table', label: t('ai.eat') }], items: recommend(q, like, 3) };
+  if (q.intent === 'eat') return { say: t('ai.eat.say'), act: [{ a: 'table', label: t('ai.eat') }], items: recommend(q, like, 3) };
   if (q.intent === 'combo') {
     const set = combo(q, like); if (!set) return { say: t('ai.none'), fine: extra.join(' · ') };
-    return { say: t('ai.combo') + '（' + D.REST[set[0].r].s + '）', set, act: [{ a: 'addset', ids: set.map((x) => x.id), label: t('ai.addall') }], fine: [t('ai.order.note')].concat(extra).join(' · ') };
+    return { say: t('ai.combo') + t('paren', { x: D.REST[set[0].r].s }), set, act: [{ a: 'addset', ids: set.map((x) => x.id), label: t('ai.addall') }], fine: [t('ai.order.note')].concat(extra).join(' · ') };
   }
   if (q.intent === 'cheap') {
     const L = (pool(q).length ? pool(q) : pool(q, true)).filter((it) => !like.length || score(it, like, '') >= 1).sort((a, b) => priceNow(a) - priceNow(b)).slice(0, 5);
