@@ -506,9 +506,9 @@
       cur.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: 420, easing: 'cubic-bezier(.2,.9,.2,1)' });
       Array.prototype.forEach.call(cur.children, function (c, i) { c.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 360, delay: 40 + i * 40, easing: 'cubic-bezier(.2,.9,.2,1)', fill: 'backwards' }); });
     }
-    // 開場：跟外殼打開時的畫面同一個圖示，打字的三個點跳一下，接著往前穿過去，列表依序浮現
+    // 開場圖示拿掉了（2026-12：打開 App 直接是畫面）：列表直接依序浮現
     var intro = null;
-    if (MOVE) {
+    if (false) {
       intro = document.createElement('div');
       intro.className = 'wx-intro';
       intro.setAttribute('aria-hidden', 'true');

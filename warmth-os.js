@@ -789,7 +789,7 @@
   };
   const CHAT_LOGO = '<svg viewBox="0 0 96 96" aria-hidden="true"><path class="b1" d="M14 22h40a12 12 0 0 1 12 12v16a12 12 0 0 1-12 12H36l-13 10v-10.6A12 12 0 0 1 14 50V34a12 12 0 0 1 12-12z"/><path class="b2" d="M46 42h30a10 10 0 0 1 10 10v13a10 10 0 0 1-10 10h-1v9l-11-9H46a10 10 0 0 1-10-10V52a10 10 0 0 1 10-10z"/><circle class="d" cx="50.5" cy="58.5" r="3.2"/><circle class="d" cx="61" cy="58.5" r="3.2"/><circle class="d" cx="71.5" cy="58.5" r="3.2"/></svg>';
   function launchEl(page) {
-    const L = LAUNCH[page] || {}, name = NAMES[page] || page, d = document.createElement("div");
+    const L = LAUNCH[page] || {}, d = document.createElement("div");
     let fx = {};
     try { fx = JSON.parse(localStorage.getItem("warmth.fx") || "{}") || {}; } catch { fx = {}; }
     d.className = "wos-launch";
@@ -797,13 +797,13 @@
     if (L.g === "chat") {
       // 聊天：微信風格開著時，跟聊天自己的開場用同一個圖示與底色，接得起來
       if (fx.wxui !== false) { d.classList.add("wx"); try { if (localStorage.getItem("warmth.wx.tone") === "lt") d.classList.add("lt"); } catch { /* 略過 */ } }
-      d.innerHTML = `<div class="lt"><div class="lg">${CHAT_LOGO}</div><b>聊天</b><small>WARMTH CHAT</small></div>`;
+      d.innerHTML = '<i class="bar"></i>';
       return d;
     }
-    const ch = Array.from(name)[0] || "·";
+    // 不再顯示圖示與名字：打開時直接是畫面；真的載得慢，才在底色上出現一條細細的載入線
     d.style.setProperty("--a", L.a || "#7E8BD0");
     d.style.setProperty("--b", L.b || "#343E7A");
-    d.innerHTML = `<div class="lt"><span class="tile">${L.d ? `<svg viewBox="0 0 24 24"><path d="${L.d}"/></svg>` : `<b>${ch.replace(/[<>&"]/g, "")}</b>`}</span><span class="nm">${name.replace(/[<>&"]/g, "")}</span></div>`;
+    d.innerHTML = '<i class="bar"></i>';
     return d;
   }
 
@@ -1115,7 +1115,7 @@
     try {
       if (transOff()) showWin(w);
       else if (slashOn() && !reduced()) await openSlash(w);
-      else if (rect && from === wins[0]) await openZoom(w, rect);
+      else if (rect && from === wins[0]) { await waitReady(w, 700); await openZoom(w, rect); }   // 先等畫面好（最多 0.7 秒），放大出來的就是畫面本身
       else { await waitReady(w, 420); await openSlide(w, from); }
       resetWin(from); hideWin(from);
     } finally { end(); }

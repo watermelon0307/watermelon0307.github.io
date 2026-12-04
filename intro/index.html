@@ -1070,6 +1070,34 @@ html.official.handing #welcome { visibility: hidden !important; }
   });
 })();
 </script>
+<style id="yw-auth-compact">
+/* 登入卡縮小：不擋開場畫面（2026-12） */
+#auth .card { width: min(340px, calc(100vw - 32px)); padding: 14px 16px 12px; border-radius: 22px; }
+#auth.stage { align-items: end; padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+#auth .card-head { min-height: 28px; }
+#auth .mark { width: 20px; height: 20px; }
+#auth .kicker { display: none; }
+#authCard > .yw-lang { position: absolute; top: 12px; right: 14px; margin: 0; transform: scale(.88); transform-origin: 100% 0; }
+#auth .verse { display: none; }
+#auth .verse-cn { font-size: 15px; letter-spacing: .1em; }
+#auth .verse-en { display: none; }
+#auth .seg { margin-top: 8px; padding: 3px; }
+#auth .seg button { min-height: 30px; font-size: 12px; letter-spacing: .06em; }
+#auth .field { margin-top: 10px; }
+#auth .field-label { font-size: 11px; }
+#auth .field input { margin-top: 2px; padding: 6px 2px 8px; font-size: 15px; }
+#auth .cta { min-height: 42px; margin-top: 10px; font-size: 14px; }
+#auth .auth-hint { margin-top: 6px; font-size: 10.5px; }
+#auth .error:empty { display: none; }
+#auth .suggest:empty { display: none; }
+#auth .qr { width: 136px; height: 136px; padding: 8px; border-radius: 18px; margin: 10px auto 0; }
+#auth .qr-title { margin-top: 8px; font-size: 13px; }
+#auth .soon-note { font-size: 10.5px; }
+#auth .otp-cells i { height: 44px; font-size: 22px; border-radius: 12px; }
+#auth .sent-to { font-size: 12px; }
+#auth .agree { margin-top: 8px; gap: 8px; font-size: 10.5px; line-height: 1.5; }
+#auth .agree .box { width: 15px; height: 15px; border-radius: 5px; }
+</style>
 </head>
 <body>
 <div id="app" data-state="boot">
