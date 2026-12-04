@@ -1009,7 +1009,17 @@
     var abox = document.createElement('div');
     abox.className = 'gc';
     abox.style.cssText = 'border-radius:24px;overflow:hidden';
+    // 帳號與身分（多重身分）：顯示目前的身分（暱稱＋@專屬 ID），點了打開身分中心的管理頁
+    function idnApi() { try { if (window.top.YWIdn) return window.top.YWIdn; } catch (er) { /* 用自己的 */ } return window.YWIdn || null; }
+    function idnSub() {
+      var Y = idnApi(), a = null, on = false;
+      try { on = !!(Y && Y.online && Y.online()); a = Y && Y.active ? Y.active() : null; } catch (er) { a = null; }
+      if (!on) return T('set.identity.off', '登入雲端帳號後可以建立小號');
+      if (!a) return T('set.identity.sub', '切換、建立與管理你的身分（小號）');
+      return (a.nickname || '') + (a.handle ? ' · @' + a.handle : '');
+    }
     abox.innerHTML =
+      row('identity', T('set.identity', '帳號與身分'), '', ['#C9B8FF', '#7B8BFF'], 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.3M18.5 14.2a6.5 6.5 0 0 1 3 5.8') + '<div class="dv"></div>' +
       row('phone', T('set.phone', 'TA 與手機'), T('set.phone.sub', '讓 TA 幫你操作或鎖住餘溫裡的手機、夜間門禁（預設關閉）'), ['#A8E6D8', '#4C9BD8'], 'M7.5 3.5h9v17h-9zM11 17.5h2M10 7.5h4') + '<div class="dv"></div>' +
       row('lang', T('lang.name', '語言'), (I18 ? I18.labelOf(I18.lang()) + ' · ' : '') + T('lang.sub', '介面語言（接進多語的畫面會跟著切換）'), ['#8FD3FF', '#6F8BFF'], 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.5 12h17M12 3.5c2.5 2.3 3.8 5.3 3.8 8.5S14.5 18.2 12 20.5M12 3.5C9.5 5.8 8.2 8.8 8.2 12s1.3 6.2 3.8 8.5') + '<div class="dv"></div>' +
       row('store', T('set.store', '會員與充值'), T('set.store.sub', '錢包：今天的對話額度、會員卡、虹幣、素材'), ['#F6EBD0', '#B8955A'], 'M5.5 8.5h13l-1 11.5h-11zM9 8.5V7a3 3 0 0 1 6 0v1.5') + '<div class="dv"></div>' +
@@ -1020,6 +1030,11 @@
       row('logout', T('settings.logout', '退出登入'), T('settings.logout.sub', '登出這個帳號，回到登入畫面'), ['#C0C7D6', '#7E8AA6'], 'M15 4.5H6.5v15H15M10 12h9M16 8.5 19.5 12 16 15.5');
     sc.insertBefore(ahead, before);
     sc.insertBefore(abox, before);
+    function paintIdn() { var el = abox.querySelector('[data-wos="identity"] .rs'); if (el) el.textContent = idnSub(); }
+    paintIdn();
+    try { var Yw = idnApi(); if (Yw && Yw.on) Yw.on(paintIdn); } catch (er) { /* 略過 */ }
+    window.addEventListener('storage', function (e) { if (e.key === 'yw.idn') paintIdn(); });
+    document.addEventListener('wos:shown', paintIdn);
     // 自稱未成年 → 戀愛線與 18+ 暫停；已滿 18 的人可以在這裡自己重新確認（不用證明、不問原因）
     function ageChk() {
       if (!W.live) return;
@@ -1066,6 +1081,7 @@
         }, function () { W.toast('沒有改成功，等一下再試一次'); });
         return;
       }
+      if (id === 'identity') { W.go('Identity.html#manage', b); return; }
       if (id === 'store') { W.go('Store.html', b); return; }
       if (id === 'feedback') { W.go('Feedback.html', b); return; }
       if (id === 'tone') { try { var Tn = window.top.YWTone; if (Tn && Tn.sheet) { Tn.sheet(); return; } } catch (er2) { /* 略過 */ } if (W.toast) W.toast('18+ 模式暫時打不開'); return; }
@@ -1547,6 +1563,20 @@
         panes.me.firstChild.innerHTML = meHtml(u);
       }, function () {});
     }
+    // 長按自己的頭像：打開外殼的快速切換身分（多重身分）；長按過就不再打開個人資料
+    (function () {
+      var lp = 0, fired = false, xy = null;
+      function shell() { try { return window.parent && window.parent !== window ? window.parent.WarmthOS : null; } catch (er) { return null; } }
+      panes.me.addEventListener('pointerdown', function (e) {
+        var av = e.target.closest && e.target.closest('.wos-mecard .av'); if (!av) return;
+        fired = false; xy = [e.clientX, e.clientY]; clearTimeout(lp);
+        lp = setTimeout(function () { var O = shell(); if (O && O.identitySheet) { fired = true; O.identitySheet(); } }, 520);
+      });
+      panes.me.addEventListener('pointermove', function (e) { if (xy && Math.abs(e.clientX - xy[0]) + Math.abs(e.clientY - xy[1]) > 14) clearTimeout(lp); });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (t) { panes.me.addEventListener(t, function () { clearTimeout(lp); }); });
+      panes.me.addEventListener('contextmenu', function (e) { if (e.target.closest && e.target.closest('.wos-mecard .av')) e.preventDefault(); });
+      panes.me.addEventListener('click', function (e) { if (fired && e.target.closest && e.target.closest('.wos-mecard')) { e.preventDefault(); e.stopPropagation(); fired = false; } }, true);
+    })();
     var cur = 'inbox';
     function setTab(k) {
       cur = k;

@@ -47,6 +47,7 @@
   // 試唱實驗（唱歌第三階段 Phase 0）：不放主畫面，從網址 ?singlab 或語音設定進來
   NAMES.SingLab = "試唱實驗"; PLAIN.add("SingLab");
   NAMES.Wander = "平行漫遊"; PLAIN.add("Wander");   // 平行漫遊 WANDER（os/Wander.html）：3D 微縮城市＋角色自主旅行
+  NAMES.Identity = "身分中心"; PLAIN.add("Identity");   // 身分中心（os/Identity.html）：小號的切換、建立、管理；外殼另有快速切換的底板（identitySheet）
   const IOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>';
   const CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
@@ -1490,6 +1491,7 @@
     if (!appReady()) { setTimeout(boot, 250); return; }
     booted = true;
     build();
+    IDN.boot();   // 多重身分：對一次身分清單；新身分第一次打開時把身分資料帶進「關於你」
     if (!(await onboarded())) {
       // 舊介面的開場教學不再出現：按它自己的「跳過教學」（同時更新舊 App 的狀態），找不到才直接寫入
       const skip = [...document.querySelectorAll("#root .welcome .acts button")].find((b) => /跳過/.test(b.textContent || ""));
@@ -1759,6 +1761,337 @@
     };
   })();
 
+  // ---------- 多重身分（小號）：快速切換的玻璃底板、開機同步、新身分第一次打開時把身分資料帶進「關於你」 ----------
+  // 資料隔離與切換本身在 yw-idn.js（window.YWIdn）；這裡只是外殼的入口。畫面用 window.parent.WarmthOS.identitySheet() 叫出底板，
+  // identityPrev() 切回上一個身分（雙擊自己的頭像），switchIdentity(id) 切到某個身分（有 PIN 就在底板裡問）。
+  const IDN = (() => {
+    const Y = () => window.YWIdn || null;
+    const LIVE = { active: 1, suspended: 1 };
+    // 五種語言（繁中、簡中、日、韓、英）；簡中另外有 yw-hans.js 自動轉
+    const S = {
+      title: ["切換身分", "切换身分", "IDを切り替え", "프로필 전환", "Switch identity"],
+      sub: ["每個身分的聊天、記憶、桌面都各自分開", "每个身分的聊天、记忆、桌面都各自分开", "IDごとにチャット・記憶・ホーム画面は別々です", "프로필마다 채팅·기억·홈 화면이 따로 저장돼요", "Each identity keeps its own chats, memories and home screen"],
+      inuse: ["使用中", "使用中", "使用中", "사용 중", "In use"],
+      paused: ["已暫停", "已暂停", "一時停止中", "일시 중지됨", "Paused"],
+      locked: ["需要 PIN", "需要 PIN", "PINが必要", "PIN 필요", "PIN required"],
+      create: ["建立新身分", "建立新身分", "新しいIDを作成", "새 프로필 만들기", "Create new identity"],
+      manage: ["管理所有身分", "管理所有身分", "すべてのIDを管理", "모든 프로필 관리", "Manage all identities"],
+      offline: ["登入雲端帳號後可以建立小號", "登录云端账号后可以建立小号", "クラウドアカウントにログインするとサブIDを作れます", "클라우드 계정에 로그인하면 부캐 프로필을 만들 수 있어요", "Sign in to your cloud account to create alt identities"],
+      mainAcct: ["主帳號", "主账号", "メインアカウント", "메인 계정", "Main account"],
+      me: ["我", "我", "わたし", "나", "Me"],
+      pinTitle: ["輸入「{0}」的 PIN", "输入“{0}”的 PIN", "「{0}」のPINを入力", "'{0}'의 PIN 입력", "Enter the PIN for “{0}”"],
+      pinGo: ["切換", "切换", "切り替え", "전환", "Switch"],
+      cancel: ["取消", "取消", "キャンセル", "취소", "Cancel"],
+      close: ["關閉", "关闭", "閉じる", "닫기", "Close"],
+      errPin: ["PIN 不對，再試一次", "PIN 不对，再试一次", "PINが違います。もう一度お試しください", "PIN이 맞지 않아요. 다시 시도해 주세요", "Wrong PIN. Try again"],
+      errPinFmt: ["PIN 是 4 到 8 位數字", "PIN 是 4 到 8 位数字", "PINは4〜8桁の数字です", "PIN은 4~8자리 숫자예요", "The PIN is 4 to 8 digits"],
+      errLocked: ["錯太多次了，15 分鐘後再試", "错太多次了，15 分钟后再试", "間違いが多すぎます。15分後にお試しください", "너무 많이 틀렸어요. 15분 후에 다시 시도해 주세요", "Too many tries. Try again in 15 minutes"],
+      errNet: ["連不上伺服器，請檢查網路後再試", "连不上服务器，请检查网络后再试", "サーバーに接続できません。ネットワークを確認してください", "서버에 연결할 수 없어요. 네트워크를 확인해 주세요", "Can't reach the server. Check your connection"],
+      errMissing: ["身分功能還沒準備好，請稍後再試", "身分功能还没准备好，请稍后再试", "ID機能はまだ準備中です。しばらくしてからお試しください", "프로필 기능이 아직 준비 중이에요. 잠시 후 다시 시도해 주세요", "Identities aren't ready yet. Try again later"],
+      errStatus: ["這個身分現在不能切換", "这个身分现在不能切换", "このIDには今は切り替えられません", "지금은 이 프로필로 전환할 수 없어요", "This identity can't be switched to right now"],
+      errAuth: ["登入過期了，請重新登入雲端帳號", "登录过期了，请重新登录云端账号", "ログインの有効期限が切れました。もう一度ログインしてください", "로그인이 만료됐어요. 다시 로그인해 주세요", "Your sign-in expired. Please sign in again"],
+      errOther: ["沒有切換成功：{0}", "没有切换成功：{0}", "切り替えできませんでした：{0}", "전환하지 못했어요: {0}", "Couldn't switch: {0}"],
+      noPrev: ["沒有上一個身分可以切回去", "没有上一个身分可以切回去", "戻れる前のIDがありません", "돌아갈 이전 프로필이 없어요", "No previous identity to switch back to"],
+      busy: ["正在切換…", "正在切换…", "切り替え中…", "전환 중…", "Switching…"],
+      t_main: ["主身分", "主身分", "メイン", "메인", "Main"],
+      t_daily: ["日常", "日常", "日常", "일상", "Everyday"],
+      t_oc: ["OC", "OC", "OC", "OC", "OC"],
+      t_dream: ["夢向", "梦向", "夢", "드림", "Dream"],
+      t_creator: ["創作", "创作", "クリエイター", "크리에이터", "Creator"],
+      t_anon: ["匿名", "匿名", "匿名", "익명", "Anonymous"],
+      t_story: ["劇情", "剧情", "ストーリー", "스토리", "Story"],
+      t_standalone: ["獨立", "独立", "独立", "독립", "Standalone"],
+    };
+    const LANGS = ["zh-Hant", "zh-Hans", "ja", "ko", "en"];
+    // 跟 os/i18n.js 同一套：存過的語言 → 瀏覽器的語言 → 繁中
+    const norm = (c) => { c = String(c || "").trim(); if (LANGS.includes(c)) return c; const l = c.toLowerCase(); return /^zh[-_]?(hans|cn|sg)/.test(l) || l === "zh" ? "zh-Hans" : /^zh[-_]?(hant|tw|hk|mo)/.test(l) ? "zh-Hant" : /^ja/.test(l) ? "ja" : /^ko/.test(l) ? "ko" : /^en/.test(l) ? "en" : ""; };
+    const li = () => {
+      let l = ""; try { l = norm(localStorage.getItem("warmth.lang")); } catch { l = ""; }
+      if (!l) { try { for (const c of navigator.languages || [navigator.language || ""]) { l = norm(c); if (l) break; } } catch { l = ""; } }
+      const i = LANGS.indexOf(l); return i < 0 ? 0 : i;
+    };
+    const t = (k, a) => { const e = S[k]; const s = e ? (e[li()] || e[0]) : k; return a == null ? s : s.replace("{0}", a); };
+    const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const st = () => { try { return Y() && Y().state ? Y().state() : null; } catch { return null; } };
+    const cur = () => { try { return Y() && Y().active ? Y().active() : null; } catch { return null; } };
+    const online = () => { try { return !!(Y() && Y().online && Y().online()); } catch { return false; } };
+    const typeLabel = (d) => (d && d.is_primary ? t("t_main") : S["t_" + (d && d.identity_type)] ? t("t_" + d.identity_type) : "");
+    const isLocked = (d) => !!d && (d.privacy && typeof d.privacy.lock === "boolean" ? d.privacy.lock : !!(d.has_pin || d.locked));   // 私人鎖開著才要 PIN
+    // 可以切換的：有效或暫停中；隱藏的身分不放進快速切換（到身分中心找），目前這個例外
+    function switchable() {
+      const s = st(), a = cur();
+      if (!s || !Array.isArray(s.list)) return [];
+      const L = s.list.filter((d) => d && LIVE[d.status] && (!(d.privacy && d.privacy.mode === "hidden") || (a && d.identity_id === a.identity_id)));
+      L.sort((x, y) => (a && x.identity_id === a.identity_id ? -1 : a && y.identity_id === a.identity_id ? 1 : 0) || ((y.pinned ? 1 : 0) - (x.pinned ? 1 : 0)) || ((+x.sort || 0) - (+y.sort || 0)));
+      return L;
+    }
+    function sessNick() { try { const s = JSON.parse(localStorage.getItem("yowen_session") || "null"); return (s && s.nick) || ""; } catch { return ""; } }
+    // 頭像：圖片用 <img>（data:image／https），沒有圖就用暱稱第一個字
+    function avatar(d, size) {
+      const u = d && typeof d.avatar === "string" ? d.avatar.trim() : "";
+      const ok = /^(https:\/\/|data:image\/(png|jpe?g|webp|gif|avif);)/i.test(u);
+      const box = `width:calc(var(--u,1)*${size}px);height:calc(var(--u,1)*${size}px);border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.4),0 8px 18px -10px rgba(0,0,0,.7);`;
+      if (ok) return `<span style="${box}background:#1A2250"><img src="${esc(u)}" alt="" draggable="false" style="width:100%;height:100%;object-fit:cover;display:block"></span>`;
+      return `<span style="${box}background:linear-gradient(135deg,#A9C4FF,#C9B2FF);color:#0B1130;font:800 calc(var(--u,1)*${Math.round(size * .4)}px)/1 system-ui">${esc(Array.from(String((d && d.nickname) || "?"))[0] || "?")}</span>`;
+    }
+    function errText(e) {
+      const c = e && e.code;
+      return c === "IDN_PIN" ? t("errPin") : c === "IDN_PIN_LOCKED" ? t("errLocked") : c === "IDN_NET" ? t("errNet") : c === "IDN_MISSING" ? t("errMissing")
+        : c === "IDN_STATUS" || c === "IDN_NOT_FOUND" ? t("errStatus") : c === "IDN_AUTH" ? t("errAuth") : c === "IDN_BUSY" ? t("busy") : t("errOther", (e && e.message) || "");
+    }
+    function css() {
+      if (document.getElementById("wos-idn-css")) return;
+      const s = document.createElement("style");
+      s.id = "wos-idn-css";
+      s.textContent = [
+        ".wos-idn .wos-inst-sheet{background:radial-gradient(80% 40% at 90% 0%,rgba(255,140,210,.16),transparent 70%),radial-gradient(70% 40% at 0% 10%,rgba(111,170,255,.18),transparent 70%),linear-gradient(rgba(255,255,255,.1),rgba(255,255,255,.02) 160px),rgba(16,22,52,.66);-webkit-backdrop-filter:blur(30px) saturate(1.7);backdrop-filter:blur(30px) saturate(1.7)}",
+        ".wos-idn .wos-inst-scrim{background:rgba(3,5,14,.38)}",
+        ".wos-idn-list{display:grid;gap:calc(var(--u)*8px);margin:0;padding:0;list-style:none}",
+        ".wos-idn-row{width:100%;display:flex;align-items:center;gap:calc(var(--u)*12px);padding:calc(var(--u)*10px) calc(var(--u)*12px);border:0;border-radius:calc(var(--u)*20px);font:inherit;color:inherit;text-align:left;cursor:pointer;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(196,214,255,.12),inset 0 1px 0 rgba(255,255,255,.08);transition:transform .16s,background .2s}",
+        ".wos-idn-row:active{transform:scale(.98)}",
+        ".wos-idn-row.cur{background:linear-gradient(115deg,rgba(143,184,255,.2),rgba(201,184,255,.14) 50%,rgba(255,159,207,.12));box-shadow:inset 0 0 0 1.5px rgba(201,184,255,.55),0 10px 24px -14px rgba(201,184,255,.8);cursor:default}",
+        ".wos-idn-row.focus{box-shadow:inset 0 0 0 2px #FFD58A}",
+        ".wos-idn-row[aria-disabled=true]{opacity:.55}",
+        ".wos-idn-av{flex:none;display:flex}",
+        ".wos-idn-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}",
+        ".wos-idn-tx b{font-size:calc(var(--u)*15.5px);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+        ".wos-idn-tx small{font-size:calc(var(--u)*12px);color:#A9B5D8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+        ".wos-idn-tag{flex:none;display:inline-flex;align-items:center;gap:4px;height:calc(var(--u)*24px);padding:0 calc(var(--u)*10px);border-radius:calc(var(--u)*12px);font-size:calc(var(--u)*11.5px);font-weight:800;color:#10122A;background:linear-gradient(115deg,#8FB8FF,#C9B8FF 50%,#FF9FCF)}",
+        ".wos-idn-tag.dim{color:#C9D3F0;background:rgba(255,255,255,.1)}",
+        ".wos-idn-tag svg{width:calc(var(--u)*12px);height:calc(var(--u)*12px)}",
+        ".wos-idn-acts{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--u)*8px);margin-top:calc(var(--u)*14px)}",
+        ".wos-idn-acts button{height:calc(var(--u)*46px);border:0;border-radius:calc(var(--u)*23px);font:inherit;font-size:calc(var(--u)*14px);font-weight:800;color:#EEF2FF;cursor:pointer;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(196,214,255,.16);display:flex;align-items:center;justify-content:center;gap:6px}",
+        ".wos-idn-acts button.p{color:#10122A;background:linear-gradient(115deg,#8FB8FF 0%,#C9B8FF 34%,#FF9FCF 66%,#7FE3D6 100%);box-shadow:0 10px 24px -12px rgba(201,184,255,.9)}",
+        ".wos-idn-acts button svg{width:calc(var(--u)*16px);height:calc(var(--u)*16px)}",
+        ".wos-idn-note{margin:calc(var(--u)*12px) 0 0;padding:calc(var(--u)*11px) calc(var(--u)*14px);border-radius:calc(var(--u)*16px);font-size:calc(var(--u)*13px);line-height:1.55;color:#C9D3F0;background:rgba(201,184,255,.08);box-shadow:inset 0 0 0 1px rgba(201,184,255,.18)}",
+        ".wos-idn-pin{margin-top:calc(var(--u)*12px);padding:calc(var(--u)*14px);border-radius:calc(var(--u)*20px);background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(196,214,255,.16)}",
+        ".wos-idn-pin b{display:block;font-size:calc(var(--u)*14px);font-weight:800;margin-bottom:calc(var(--u)*10px)}",
+        ".wos-idn-pin input{width:100%;height:calc(var(--u)*48px);padding:0 calc(var(--u)*14px);border:0;border-radius:calc(var(--u)*16px);font:800 calc(var(--u)*22px)/1 ui-monospace,Menlo,monospace;letter-spacing:.4em;text-align:center;color:#fff;background:rgba(6,9,24,.55);box-shadow:inset 0 0 0 1px rgba(196,214,255,.22);outline:0}",
+        ".wos-idn-pin input:focus{box-shadow:inset 0 0 0 2px #C9B8FF}",
+        ".wos-idn-pin p{min-height:1.4em;margin:calc(var(--u)*8px) 0 0;font-size:calc(var(--u)*12.5px);color:#FFB3C1}",
+        ".wos-idn-pin .wos-idn-acts{margin-top:calc(var(--u)*8px)}",
+        ".wos-idn-err{margin:calc(var(--u)*10px) 0 0;font-size:calc(var(--u)*12.5px);color:#FFB3C1;min-height:1.2em}",
+      ].join("\n");
+      document.head.append(s);
+    }
+    const LOCK_I = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3M5.5 11h13v9h-13z"/></svg>';
+    const PLUS_I = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+    const GEAR_I = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M14 4.5v5M8 14.5v5"/></svg>';
+    let wrap = null, focusId = "", pinFor = "", busyNow = false;
+
+    function openPage(hash) {
+      const url = OS_BASE + "Identity.html" + (hash || "");
+      close(true);
+      try {
+        if (topW() && topW().page === "Identity") { const w = topWin(); if (w) { w.location.hash = hash || ""; return; } }
+      } catch { /* 用 nav */ }
+      if (!nav(url)) { try { location.href = url; } catch { /* 略過 */ } }
+    }
+    function rowHTML(d, isCur) {
+      const lock = !isCur && isLocked(d), paused = d.status === "suspended";
+      const meta = ["@" + (d.handle || ""), typeLabel(d)].filter((x) => x && x !== "@").join(" · ");
+      const tag = isCur ? `<span class="wos-idn-tag">${esc(t("inuse"))}</span>` : lock ? `<span class="wos-idn-tag dim">${LOCK_I}${esc(t("locked"))}</span>` : paused ? `<span class="wos-idn-tag dim">${esc(t("paused"))}</span>` : "";
+      return `<li><button type="button" class="wos-idn-row${isCur ? " cur" : ""}${focusId === d.identity_id && !isCur ? " focus" : ""}" data-idn="${esc(d.identity_id)}"${isCur ? ' aria-current="true"' : ""}>` +
+        `<span class="wos-idn-av">${avatar(d, 44)}</span><span class="wos-idn-tx"><b>${esc(d.nickname || "")}</b><small>${esc(meta)}</small></span>${tag}</button></li>`;
+    }
+    function bodyHTML(note) {
+      const on = online(), a = cur(), L = on ? switchable() : [];
+      let list = "";
+      if (on && L.length) list = L.map((d) => rowHTML(d, !!(a && d.identity_id === a.identity_id))).join("");
+      else {
+        // 還沒登入（或身分清單還沒讀到）：只有主帳號
+        const me = { nickname: sessNick() || t("me"), avatar: null };
+        list = `<li><div class="wos-idn-row cur" aria-current="true"><span class="wos-idn-av">${avatar(me, 44)}</span><span class="wos-idn-tx"><b>${esc(me.nickname)}</b><small>${esc(t("mainAcct"))}</small></span><span class="wos-idn-tag">${esc(t("inuse"))}</span></div></li>`;
+      }
+      let pin = "";
+      if (pinFor) {
+        const d = (st() && st().list || []).find((x) => x.identity_id === pinFor);
+        pin = `<form class="wos-idn-pin" data-pin="${esc(pinFor)}"><b>${esc(t("pinTitle", (d && d.nickname) || ""))}</b>` +
+          `<input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" aria-label="PIN"><p role="alert"></p>` +
+          `<div class="wos-idn-acts"><button type="button" data-x="pincancel">${esc(t("cancel"))}</button><button type="submit" class="p">${esc(t("pinGo"))}</button></div></form>`;
+      }
+      const acts = on
+        ? `<div class="wos-idn-acts"><button type="button" class="p" data-x="create">${PLUS_I}${esc(t("create"))}</button><button type="button" data-x="manage">${GEAR_I}${esc(t("manage"))}</button></div>`
+        : `<p class="wos-idn-note">${esc(t("offline"))}</p>`;
+      return `<ul class="wos-idn-list">${list}</ul>${pin}<p class="wos-idn-err" role="status">${esc(note || "")}</p>${acts}`;
+    }
+    function render(note) {
+      if (!wrap) return;
+      const box = wrap.querySelector(".wos-idn-body");
+      if (box) box.innerHTML = bodyHTML(note);
+      if (pinFor) setTimeout(() => { try { wrap.querySelector(".wos-idn-pin input").focus(); } catch { /* 略過 */ } }, 60);
+    }
+    function say(msg) { const p = wrap && wrap.querySelector(pinFor ? ".wos-idn-pin p" : ".wos-idn-err"); if (p) p.textContent = msg || ""; else toast(msg); }
+    function go(id, pin) {
+      const Yi = Y();
+      if (!Yi || !Yi.switchTo || busyNow) return;
+      const d = (st() && st().list || []).find((x) => x.identity_id === id);
+      if (!d) return;
+      if (!pin && isLocked(d)) { pinFor = id; render(); return; }
+      busyNow = true;
+      say(t("busy"));
+      Yi.switchTo(id, pin ? { pin } : {}).then(() => { /* yw-idn.js 會播轉場、整個 App 重新載入 */ }, (e) => {
+        busyNow = false;
+        if (e && e.code === "IDN_PIN" && !pinFor) { pinFor = id; render(); return; }   // 伺服器說要 PIN（清單裡沒標鎖）
+        if (pinFor) { const inp = wrap && wrap.querySelector(".wos-idn-pin input"); if (inp) { inp.value = ""; inp.focus(); } }
+        say(errText(e));
+      });
+    }
+    function onClick(e) {
+      const x = e.target.closest("[data-x]");
+      if (x) {
+        const k = x.getAttribute("data-x");
+        if (k === "close") close();
+        else if (k === "create") openPage("#create");
+        else if (k === "manage") openPage("#manage");
+        else if (k === "pincancel") { pinFor = ""; render(); }
+        return;
+      }
+      const r = e.target.closest("button[data-idn]");
+      if (!r || r.classList.contains("cur")) return;
+      pinFor = "";
+      go(r.getAttribute("data-idn"));
+    }
+    function onSubmit(e) {
+      const f = e.target.closest("form[data-pin]");
+      if (!f) return;
+      e.preventDefault();
+      const v = (f.querySelector("input").value || "").trim();
+      if (!/^\d{4,8}$/.test(v)) { say(t("errPinFmt")); return; }
+      go(f.getAttribute("data-pin"), v);
+    }
+    function close(now) {
+      const el = wrap;
+      wrap = null; pinFor = ""; focusId = "";
+      if (!el) return;
+      if (now) { el.remove(); return; }
+      el.classList.remove("on"); el.classList.add("off");
+      setTimeout(() => el.remove(), 380);
+    }
+    /** 打開快速切換。opt.focus＝要標出來的身分（例如點了別的身分的通知）；opt.pin＝直接問這個身分的 PIN */
+    function sheet(opt) {
+      opt = opt || {};
+      css();
+      close(true);
+      focusId = String(opt.focus || opt.pin || "");
+      pinFor = opt.pin ? String(opt.pin) : "";
+      const el = document.createElement("div");
+      el.className = "wos-inst-wrap wos-idn";
+      el.innerHTML = `<button type="button" class="wos-inst-scrim" data-x="close" aria-label="${esc(t("close"))}"></button>` +
+        `<section class="wos-inst-sheet" role="dialog" aria-modal="true" aria-labelledby="wos-idn-h"><i class="wos-inst-grab" aria-hidden="true"></i>` +
+        `<header><div><h2 id="wos-idn-h">${esc(t("title"))}</h2><p>${esc(t("sub"))}</p></div>` +
+        `<button type="button" class="wos-inst-x" data-x="close" aria-label="${esc(t("close"))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>` +
+        `<div class="wos-idn-body"></div></section>`;
+      el.addEventListener("click", onClick);
+      el.addEventListener("submit", onSubmit);
+      el.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+      (layer && visible ? layer : document.body).append(el);
+      if (!(layer && visible)) el.style.cssText = "position:fixed;inset:0;width:auto;height:auto;z-index:2147483000";
+      wrap = el;
+      render();
+      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
+      setTimeout(() => { try { const sh = el.querySelector(".wos-inst-sheet"); sh.setAttribute("tabindex", "-1"); if (!pinFor) sh.focus({ preventScroll: true }); } catch { /* 略過 */ } }, 380);
+      // 底板開著時順便跟伺服器對一次清單（別的裝置剛建立或刪掉的身分）
+      if (online() && Y().refresh && (!st() || Date.now() - (+st().at || 0) > 30000)) {
+        Y().refresh().then(() => { if (wrap === el) render(); }, (e) => { if (wrap === el && !st()) render(e && e.code === "IDN_MISSING" ? t("errMissing") : ""); });
+      }
+      return true;
+    }
+    /** 雙擊自己的頭像：切回上一個身分（還能切換才切） */
+    function prev() {
+      const s = st(), a = cur(), id = s && s.previous_identity;
+      const d = id && (s.list || []).find((x) => x.identity_id === id);
+      if (!online() || !d || !LIVE[d.status] || (a && a.identity_id === id)) { toast(t("noPrev")); return false; }
+      if (isLocked(d)) return sheet({ pin: id });
+      Y().switchTo(id).catch((e) => { if (e && e.code === "IDN_PIN") sheet({ pin: id }); else toast(errText(e)); });
+      return true;
+    }
+    /** 切到某個身分（畫面裡點了某個身分）：有 PIN 就打開底板問 */
+    function switchId(id) {
+      const s = st(), a = cur();
+      const d = id && s && (s.list || []).find((x) => x.identity_id === id);
+      if (!d || (a && a.identity_id === id)) return false;
+      if (!LIVE[d.status]) { toast(t("errStatus")); return false; }
+      if (isLocked(d)) return sheet({ pin: id });
+      Y().switchTo(id).catch((e) => { if (e && e.code === "IDN_PIN") sheet({ pin: id }); else toast(errText(e)); });
+      return true;
+    }
+
+    // 新身分第一次打開：把身分資料帶進「關於你」（AI 怎麼稱呼你、你的設定）。只填空著的欄位，不蓋掉自己改過的；
+    // 之後在身分中心改了暱稱，而「TA 們怎麼叫你」還是當初帶進去的那個，就跟著換（自己改過就不動）。主身分不動。
+    const SEED_KEY = "warmth.idn.seed";   // yw-idn.js 會把這個鍵放進每個身分自己的空間
+    function pick(o, keys) { for (const k of keys) { const v = o && o[k]; if (typeof v === "string" && v.trim()) return v.trim(); if (Array.isArray(v) && v.length) return v.filter((x) => typeof x === "string" && x.trim()).join("、"); } return ""; }
+    async function seed() {
+      const Yi = Y();
+      if (!Yi || !Yi.scope) return;
+      const a = cur();
+      if (!a || !a.nickname) return;
+      let mark = null;
+      try { mark = JSON.parse(localStorage.getItem(SEED_KEY) || "null"); } catch { mark = null; }
+      if (mark && mark.id === a.identity_id && mark.nick === a.nickname) return;   // 已經帶過、暱稱也沒改
+      let user = null;
+      try { const r = await window.fetch("/api/bootstrap", { cache: "no-store" }); if (r.ok) user = ((await r.json()) || {}).user || null; } catch { user = null; }
+      if (!user) return;
+      const p = (a.profile && typeof a.profile === "object") ? a.profile : {}, set = (a.settings && typeof a.settings === "object") ? a.settings : {};
+      const call = pick(set, ["ai_call", "aiCall", "call_me", "callMe", "ai_name", "nickname_for_ai"]) || a.nickname;
+      const patch = {};
+      if (!mark) {
+        if (!String(user.name || "").trim()) patch.name = a.nickname;
+        if (!String(user.nickname || "").trim()) patch.nickname = call;
+        const pron = pick(p, ["pronouns", "pronoun"]);
+        if (pron && !String(user.gender || "").trim()) patch.gender = pron;
+        const bd = pick(p, ["birthday", "fictional_birthday", "birth"]);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(bd) && !String(user.birthday || "").trim()) patch.birthday = bd;
+        const pers = [pick(p, ["personality", "character"]), pick(p, ["mbti"])].filter(Boolean).join("；");
+        if (pers && !String(user.personality || "").trim()) patch.personality = pers.slice(0, 200);
+        const job = pick(p, ["occupation", "job"]);
+        if (job && !String(user.occupation || "").trim()) patch.occupation = job.slice(0, 60);
+        if (!String(user.about || "").trim()) {
+          const parts = [
+            a.bio ? String(a.bio).trim() : "",
+            pick(p, ["speaking", "speech", "speaking_style", "speakingStyle", "speech_style"]) && "說話方式：" + pick(p, ["speaking", "speech", "speaking_style", "speakingStyle", "speech_style"]),
+            bd && !/^\d{4}-\d{2}-\d{2}$/.test(bd) && "人設生日：" + bd,
+            pick(p, ["worldview", "world"]) && "世界觀：" + pick(p, ["worldview", "world"]),
+            pick(p, ["background", "backstory"]) && "背景：" + pick(p, ["background", "backstory"]),
+            pick(p, ["interests", "hobbies", "likes"]) && "興趣：" + pick(p, ["interests", "hobbies", "likes"]),
+            pick(p, ["appearance", "looks"]) && "外觀：" + pick(p, ["appearance", "looks"]),
+            pick(p, ["motto"]) && "座右銘：" + pick(p, ["motto"]),
+            pick(p, ["tags"]) && "標籤：" + pick(p, ["tags"]),
+          ].filter(Boolean);
+          if (parts.length) patch.about = parts.join("\n").slice(0, 400);
+        }
+      } else if (mark.id === a.identity_id && mark.call && user.nickname === mark.call && call !== mark.call) {
+        patch.nickname = call;
+        if (mark.name && user.name === mark.name) patch.name = a.nickname;
+      }
+      if (Object.keys(patch).length) {
+        try {
+          const r = await window.fetch("/api/user", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
+          if (!r.ok) return;
+        } catch { return; }
+      }
+      try { localStorage.setItem(SEED_KEY, JSON.stringify({ id: a.identity_id, nick: a.nickname, call: patch.nickname || (mark && mark.call) || user.nickname || "", name: patch.name || (mark && mark.name) || user.name || "", at: Date.now() })); } catch { /* 下次再試 */ }
+    }
+    /** 開機：登入了就跟伺服器對一次身分清單（第一次用會自動建立主身分；目前身分在別處被刪了會重新載入）。後端還沒部署（IDN_MISSING）就安靜跳過 */
+    let booted1 = false;
+    function boot() {
+      if (booted1) return;
+      booted1 = true;
+      const Yi = Y();
+      if (!Yi) return;
+      const after = () => { seed().catch(() => { /* 下次再試 */ }); };
+      if (!online() || !Yi.refresh) { after(); return; }
+      try {
+        Yi.refresh().then(after, (e) => {
+          const c = e && e.code;
+          if (c !== "IDN_MISSING" && c !== "IDN_NET" && c !== "IDN_AUTH") { try { console.info("[idn] 身分清單沒有更新：", c || "", (e && e.message) || ""); } catch { /* 略過 */ } }
+          after();
+        });
+      } catch { /* 開機不受影響 */ }
+    }
+    return { sheet, prev, switchId, boot, close };
+  })();
+
   window.WarmthOS = Object.freeze({
     version: "1.1.0",
     rev: 2,   // 外殼的世代：os/bridge.js 看到比這個舊的外殼，會整頁重新整理一次（留著的舊分頁自己換新版）
@@ -1876,6 +2209,10 @@
     /** 「加入主畫面」說明（設定裡的按鈕呼叫）；installed＝現在是不是從主畫面打開的 */
     installGuide() { installGuide(); },
     get installed() { return installEnv().standalone; },
+    /** 多重身分：快速切換底板（opt.focus＝標出某個身分、opt.pin＝直接問某個身分的 PIN）、切回上一個身分、切到某個身分 */
+    identitySheet(opt) { return IDN.sheet(opt); },
+    identityPrev() { return IDN.prev(); },
+    switchIdentity(id) { return IDN.switchId(id); },
   });
 
   // ---------- 網站更新了、這一頁還是舊的：換成新版 ----------

@@ -118,6 +118,8 @@
     var t = parseTarget(url);
     if (!t || typeof setTimeout !== "function") return;
     whenOS(function () {
+      // 多重身分：別的身分排的通知（網址帶 idn=）不在目前這個身分裡開聊天（yw-device-web.js 的 YWPushSched.foreign 會打開快速切換）
+      try { if (t.conv && W.YWPushSched && typeof W.YWPushSched.foreign === "function" && W.YWPushSched.foreign(url)) return; } catch (e) { /* 照原本的開 */ }
       if (t.screen) { if (W.YWDevice) W.YWDevice.screenSense.openPanel({ characterId: t.character }); return; }
       if (t.conv) { openConv(t.conv); return; }
       if (t.character) { convOf(t.character).then(function (cid) { if (cid) openConv(cid); else openPage("Main"); }); return; }

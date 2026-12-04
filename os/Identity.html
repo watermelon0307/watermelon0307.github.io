@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>身分中心</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Identity" data-fit="flex"></script>
+<link rel="stylesheet" href="identity.css?v=20261204a">
+</head>
+<body>
+<div id="idn" data-wos-root>
+  <div class="idn-aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+  <header class="idn-top">
+    <button type="button" class="idn-round" data-a="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="idn-tt"><small id="idnkick">WARMTH ID</small><b id="idnttl">身分中心</b></div>
+    <span id="idnright" class="idn-right"></span>
+  </header>
+  <main id="idnview" class="idn-view" tabindex="-1"></main>
+  <div id="idnfoot" class="idn-foot" hidden></div>
+  <div id="idnsheet" class="idn-sheetwrap" hidden></div>
+  <div id="idntoast" class="idn-toast" role="status" aria-live="polite"></div>
+</div>
+<noscript>身分中心需要 JavaScript。</noscript>
+<script>/* 簡體中文時載入 yw-hans.js */ try { if (localStorage.getItem('warmth.lang') === 'zh-Hans' && !window.YWHans) { var _h = document.createElement('script'); _h.src = '../yw-hans.js'; document.head.appendChild(_h); } } catch (e) {}</script>
+<script src="identity.js?v=20261204a"></script>
+</body>
+</html>

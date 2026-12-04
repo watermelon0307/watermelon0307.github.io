@@ -292,7 +292,55 @@
     if (x.kind === "call") body = n + "打電話來叫妳";
     else if (x.kind === "reminder") body = preview && x.label ? (n + "提醒妳：" + x.label).slice(0, 120) : n + "有件事要提醒妳";
     else body = n + "傳了一則訊息";
-    return { id: String(x.id), at: Number(x.at), kind: x.kind || "message", characterId: x.characterId || "", title: "餘溫", body: body, url: String(x.url || "/"), tag: String(x.tag || "") };
+    return { id: String(x.id), at: Number(x.at), kind: x.kind || "message", characterId: x.characterId || "", title: "餘溫", body: body, url: idnTag(String(x.url || "/")), tag: String(x.tag || "") };
+  }
+  /* --- 多重身分（yw-idn.js）：每個身分的聊天在自己的資料裡，通知要記得是哪個身分排的 ---
+     · 通知的網址帶上 idn=<身分 id>；點開時目前不是那個身分，就不在這個身分裡開聊天，改打開快速切換（標出那個身分），
+       網址先記在那個身分自己的空間，切過去之後再打開。
+     · 每個身分有自己的裝置代號（yw.device.id 在各自的空間），伺服器上的排程以裝置代號分開；
+       換到別的身分時，把其他身分在伺服器上還沒送的排程清掉，只留目前這個身分的（切回去時它會自己重排）。 */
+  function idnApi() { return W.YWIdn && typeof W.YWIdn.active === "function" ? W.YWIdn : null; }
+  function idnNow() { try { var Y = idnApi(), a = Y && Y.online && Y.online() ? Y.active() : null; return (a && a.identity_id) || ""; } catch (e) { return ""; } }
+  function idnTag(url) {
+    var id = idnNow();
+    if (!id || !/^\/chat\//.test(url) || /[?&]idn=/.test(url)) return url;
+    return url + (url.indexOf("?") >= 0 ? "&" : "?") + "idn=" + encodeURIComponent(id);
+  }
+  function idnOf(url) { var m = /[?&]idn=([0-9a-f-]{36})/i.exec(String(url || "")); return m ? m[1].toLowerCase() : ""; }
+  function idnElsewhere(url) {
+    var want = idnOf(url), Y = idnApi();
+    if (!want || !Y) return false;
+    var now = idnNow();
+    if (!now || now === want) return false;
+    var st = null; try { st = Y.state(); } catch (e) { st = null; }
+    var d = st && (st.list || []).filter(function (x) { return x.identity_id === want; })[0];
+    if (!d || (d.status !== "active" && d.status !== "suspended")) return true;   // 那個身分已經不在了：不在這個身分裡打開
+    try { if (Y.raw && Y.raw.set && Y.raw.key) Y.raw.set(Y.raw.key(want, "warmth.push.open"), JSON.stringify({ url: String(url), at: Date.now() })); } catch (e) { /* 略過 */ }
+    try { if (W.WarmthOS && W.WarmthOS.identitySheet) W.WarmthOS.identitySheet({ focus: want }); } catch (e) { /* 略過 */ }
+    return true;
+  }
+  function idnPendingOpen() {
+    var v = null;
+    try { v = JSON.parse(localStorage.getItem("warmth.push.open") || "null"); localStorage.removeItem("warmth.push.open"); } catch (e) { v = null; }
+    if (v && v.url && Date.now() - (+v.at || 0) < 30 * 60000) whenOS(function () { openTarget(v.url); });
+  }
+  function idnClearOthers() {
+    var Y = idnApi(), me = idnNow();
+    if (!Y || !me || !Y.raw || !Y.raw.get || !Y.raw.key) return Promise.resolve(0);
+    var st = null; try { st = Y.state(); } catch (e) { st = null; }
+    var mine = deviceId(), jobs = [];
+    ((st && st.list) || []).forEach(function (d) {
+      var id = d && d.identity_id;
+      if (!id || id === me) return;
+      var dv = null, ps = null;
+      try { dv = Y.raw.get(Y.raw.key(id, LS_DEV)); ps = JSON.parse(Y.raw.get(Y.raw.key(id, LS_PUSH)) || "null"); } catch (e) { dv = null; }
+      if (!dv || dv === mine || !/^[\w-]{6,64}$/.test(dv) || !ps || !(Number(ps.scheduled) > 0 || ps.dirty)) return;
+      jobs.push(call("PUT", "/schedule", { deviceId: dv, items: [] }, { keepalive: isHidden() }).then(function (r) {
+        if (r && r.ok !== false) { ps.scheduled = 0; ps.items = []; ps.next = null; ps.dirty = false; try { Y.raw.set(Y.raw.key(id, LS_PUSH), JSON.stringify(ps)); } catch (e) { /* 略過 */ } }
+        return r;
+      }));
+    });
+    return Promise.all(jobs).then(function () { return jobs.length; }, function () { return 0; });
   }
   /** 告訴頁內後端哪些主動訊息真的排上推播了（空物件＝清掉） */
   function promise(P, keep) {
@@ -313,6 +361,7 @@
         return D.notify.sync([]).then(function (r) { Sched.last = r; return r; });
       }
       Sched.running = true;
+      idnClearOthers();
       var hidden = isHidden() || why === "hidden";
       return fetch("/api/push/prepare", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ hours: 24, max: 3, minLeadSec: hidden ? 60 : 600 }) })
         .then(function (r) { return r.json(); })
@@ -343,7 +392,12 @@
     start: function () {
       if (Sched.started) return;
       Sched.started = true;
-      setTimeout(function () { Sched.run("boot"); }, 15000);
+      // 剛換過身分（伺服器上可能還有上一個身分的排程）：早一點同步
+      var idnLast = "", idnCur = idnNow();
+      try { idnLast = (W.YWIdn && W.YWIdn.raw ? W.YWIdn.raw.get("yw.idn.pushfor") : "") || ""; } catch (e) { idnLast = ""; }
+      setTimeout(function () { Sched.run("boot"); }, idnCur && idnLast && idnLast !== idnCur ? 2500 : 15000);
+      try { if (idnCur && W.YWIdn && W.YWIdn.raw) W.YWIdn.raw.set("yw.idn.pushfor", idnCur); } catch (e) { /* 略過 */ }
+      idnPendingOpen();
       setInterval(function () { if (!isHidden()) Sched.run("tick"); }, 10 * 60000);
       document.addEventListener("visibilitychange", function () { if (isHidden()) Sched.run("hidden"); else Sched.soon("visible", 2500); });
       W.addEventListener("pagehide", function () { Sched.run("hidden"); });
@@ -371,7 +425,7 @@
       });
     },
   };
-  W.YWPushSched = { open: function (url) { whenOS(function () { openTarget(url); }); return true; }, unsubscribe: unsubscribe, run: function () { return Sched.run("manual"); }, get last() { return Sched.last; }, compose: compose, setPreview: function (on) { setState({ preview: !!on }); Sched.lastKey = ""; return Sched.run("manual"); }, get preview() { return !!state().preview; }, test: function () { return call("POST", "/test", { deviceId: deviceId() }); }, server: server, deviceId: deviceId };
+  W.YWPushSched = { open: function (url) { whenOS(function () { openTarget(url); }); return true; }, foreign: function (url) { return idnElsewhere(url); }, unsubscribe: unsubscribe, run: function () { return Sched.run("manual"); }, get last() { return Sched.last; }, compose: compose, setPreview: function (on) { setState({ preview: !!on }); Sched.lastKey = ""; return Sched.run("manual"); }, get preview() { return !!state().preview; }, test: function () { return call("POST", "/test", { deviceId: deviceId() }); }, server: server, deviceId: deviceId };
 
   /* --- 開機時：訂閱還在不在（推播服務會換網址；sw.js 的 pushsubscriptionchange 只能在本機重新訂閱） --- */
   function recheck() {
@@ -393,6 +447,7 @@
     var O = W.WarmthOS;
     if (!O || typeof O.nav !== "function") return false;
     var u = String(url || "");
+    if (idnElsewhere(u)) return true;   // 別的身分排的通知：不在這個身分裡開聊天（見上面的多重身分）
     var m = /^\/chat\/([\w-]+)/.exec(u);
     var page = m ? "Main" : u === "chat" ? "Main" : u === "watch" ? "Watch" : u === "device" ? "Device" : "";
     if (!page) return true;

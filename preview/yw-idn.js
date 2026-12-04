@@ -167,7 +167,7 @@
       // 目前身分在別的裝置被封存或刪除了 → 回到預設身分（沒有就主身分），重新載入
       var fallback = (r && r.default_identity && L.some(function (d) { return d.identity_id === r.default_identity && LIVE[d.status]; })) ? r.default_identity : prim;
       if (!a || !LIVE[a.status]) act = fallback;
-      var st = { acct: sessUser(), active: act, primary: prim, origin: orig, list: L, purged: (r && r.purged) || [], prefs: (r && r.prefs) || {}, default_identity: r && r.default_identity || null, previous_identity: r && r.previous_identity || null, max: (r && r.max) || 20, at: Date.now() };
+      var st = { acct: sessUser(), active: act, primary: prim, origin: orig, list: L, purged: (r && r.purged) || [], prefs: (r && r.prefs) || {}, default_identity: r && r.default_identity || null, previous_identity: r && r.previous_identity || null, max: (r && r.max) || 20, restore_days: (r && r.restore_days) || 30, active_identity: r && r.active_identity || null, at: Date.now() };
       save(st);
       // 已永久刪除的身分：清掉這台裝置上它的資料
       (st.purged || []).forEach(function (id) { purgeLocal(id); });
@@ -229,7 +229,7 @@
   }
   function avatarHTML(d, size) {
     var s = size || 84, name = (d && d.nickname) || '?';
-    var bg = d && d.avatar ? 'url(' + JSON.stringify(String(d.avatar)) + ') center/cover' : 'linear-gradient(135deg,#A9C4FF,#C9B2FF)';
+    var bg = d && d.avatar ? "url('" + String(d.avatar).replace(/['"\\()<>\s]/g, function (c) { return '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'); }) + "') center/cover" : 'linear-gradient(135deg,#A9C4FF,#C9B2FF)';
     return '<span style="width:' + s + 'px;height:' + s + 'px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:' + bg + ';color:#0B1130;font:800 ' + Math.round(s * .4) + 'px/1 system-ui;box-shadow:0 0 0 1px rgba(255,255,255,.5),0 18px 40px -12px rgba(0,0,0,.6)">' + (d && d.avatar ? '' : String(name).slice(0, 1).replace(/[&<>"]/g, '')) + '</span>';
   }
   function transition(from, to) {

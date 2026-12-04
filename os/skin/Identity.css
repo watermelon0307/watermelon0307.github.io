@@ -1,0 +1,3 @@
+/* 身分中心（Identity）的統一介面
+   os/identity.css 本來就直接用 kit.css 的 --wk-* 變數（深夜藍液態玻璃），這裡不需要再覆蓋。
+   註：bridge.js 只會載入 SKINS 清單裡列出的頁面的 skin；Identity 不在清單裡也沒關係。 */
