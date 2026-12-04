@@ -60,6 +60,7 @@
     'tone.sub':           { 'zh-Hant': '整個 App 一起換；照片、頭像、封面維持原色', 'zh-Hans': '整个 App 一起换；照片、头像、封面保持原色', ja: 'アプリ全体の配色が変わります。写真・アイコン・カバーはそのまま', ko: '앱 전체 색상이 바뀝니다. 사진·프로필·커버는 그대로', en: 'Changes the whole app; photos, avatars and covers keep their colors' },
     'tone.mist':          { 'zh-Hant': '霧', 'zh-Hans': '雾', ja: '霧', ko: '안개', en: 'Mist' },
     'tone.night':         { 'zh-Hant': '夜', 'zh-Hans': '夜', ja: '夜', ko: '밤', en: 'Night' },
+    'tone.deep':          { 'zh-Hant': '深夜', 'zh-Hans': '深夜', ja: '深夜', ko: '깊은 밤', en: 'Deep night' },
     'tone.auto':          { 'zh-Hant': '跟隨系統', 'zh-Hans': '跟随系统', ja: '端末に合わせる', ko: '시스템 설정', en: 'Match device' },
     'tone.violet':        { 'zh-Hant': '紫藤', 'zh-Hans': '紫藤', ja: '藤', ko: '등나무', en: 'Wisteria' },
     'tone.sakura':        { 'zh-Hant': '粉', 'zh-Hans': '粉', ja: 'ピンク', ko: '핑크', en: 'Pink' },

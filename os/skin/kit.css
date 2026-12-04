@@ -102,6 +102,47 @@ html.wk.wk-night {
   --wk-bad-soft: rgba(226, 153, 144, .14);
   --wk-scrim: rgba(10, 14, 20, .46);
 }
+/* 深夜（可選）：原本那一版比較黑的夜——墨藍黑底、霧白字、白色主要按鈕。系統配色選「深夜」時 <html> 是 wk-night＋data-wos-tone="deep"，
+   所以各畫面寫給 .wk-night 的規則照樣生效，這裡只把變數換回深的那一組。 */
+html.wk.wk-night[data-wos-tone="deep"] {
+  --wk-acc-fill: #8FB2D6;
+  --wk-well: rgba(0, 0, 0, .28);
+  --wk-cap: #2B364A;
+  --wk-inset: inset 0 2px 4px rgba(0, 0, 0, .5), inset 0 -1px 0 rgba(200, 216, 236, .07);
+  --wk-inset-deep: inset 0 3px 8px rgba(0, 0, 0, .62), inset 0 -1px 0 rgba(200, 216, 236, .09);
+  --wk-puff: inset 0 -2px 4px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .16), 0 3px 8px -3px rgba(0, 0, 0, .6);
+  --wk-btn-shadow: inset 0 -4px 8px rgba(18, 24, 35, .22), inset 0 1.5px 0 rgba(255, 255, 255, .7), 0 8px 16px -10px rgba(0, 0, 0, .7);
+  color-scheme: dark;
+  --wk-bg0: #0D1118;
+  --wk-bg1: #121823;
+  --wk-bg2: #171E2B;
+  --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(70, 96, 130, .22), transparent 72%), linear-gradient(180deg, #121823 0%, #0D1118 100%);
+  --wk-surface: rgba(28, 36, 50, .72);
+  --wk-surface-2: rgba(190, 210, 235, .07);
+  --wk-surface-solid: #171E2B;
+  --wk-surface-solid-2: #1E2635;
+  --wk-line: rgba(200, 216, 236, .09);
+  --wk-line-2: rgba(200, 216, 236, .15);
+  --wk-edge: inset 0 0 0 1px rgba(200, 216, 236, .08);
+  --wk-shadow: 0 10px 30px -20px rgba(0, 0, 0, .6);
+  --wk-float-shadow: 0 14px 36px -18px rgba(0, 0, 0, .7);
+  --wk-glass: rgba(22, 29, 41, .74);
+  --wk-ink: #E6EBF2;
+  --wk-ink-2: #A3AFBE;
+  --wk-ink-3: #6E7B8C;
+  --wk-acc: #8FB2D6;
+  --wk-acc-2: #8FB2D6;
+  --wk-acc-soft: rgba(143, 178, 214, .14);
+  --wk-acc-grad: linear-gradient(#E6EBF2, #E6EBF2);
+  --wk-acc-ink: #121823;
+  --wk-btn: #E6EBF2;
+  --wk-btn-ink: #121823;
+  --wk-ok: #7CC3A4;
+  --wk-warn: #D9AE6A;
+  --wk-bad: #E08A84;
+  --wk-bad-soft: rgba(224, 138, 132, .12);
+  --wk-scrim: rgba(4, 7, 12, .5);
+}
 /* 共用元件（新畫面直接用；App 的 skin 照這些值） */
 html.wk .wk-card { background: var(--wk-surface); border-radius: var(--wk-r); box-shadow: var(--wk-edge), var(--wk-shadow); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
 html.wk .wk-glass { background: var(--wk-glass); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); box-shadow: var(--wk-edge), var(--wk-float-shadow); }

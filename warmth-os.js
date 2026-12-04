@@ -706,7 +706,7 @@
   function applySkin() {
     if (!dreamOn()) return;
     try {
-      const th = dreamTheme(), first = !localStorage.getItem("warmth.dream.skin"), night = toneKey() === "night";
+      const th = dreamTheme(), first = !localStorage.getItem("warmth.dream.skin"), night = toneKey() === "night" || toneKey() === "deep";
       let w = null; try { w = JSON.parse(localStorage.getItem("warmth.wallpaper") || "null"); } catch { w = null; }
       const mine = w && typeof w.id === "string" && w.id.indexOf("dream:") === 0;
       if (night && (first || mine || !w) && !(w && w.id === "dream:" + th)) {
@@ -741,13 +741,13 @@
     let k = "";
     try { k = localStorage.getItem("warmth.ui.tone") || ""; } catch { k = ""; }
     if (k === "auto") return darkMQ && darkMQ.matches ? "night" : "mist";
-    return k === "night" || Object.hasOwn(TONES, k) ? k : "mist";
+    return k === "night" || k === "deep" || Object.hasOwn(TONES, k) ? k : "mist";   // deep＝深夜：原本比較黑的那一版夜
   }
   function applyTone() {
     const k = toneKey();
     html.style.removeProperty("--wos-tone");
     html.setAttribute("data-wos-tone", k);
-    html.classList.toggle("wk-night", k === "night");
+    html.classList.toggle("wk-night", k === "night" || k === "deep");
   }
   applyTone();
   const toneChanged = () => { applyTone(); applySkin(); if (booted) syncDream(); };

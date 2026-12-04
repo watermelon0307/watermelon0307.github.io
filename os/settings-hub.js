@@ -28,11 +28,11 @@
     [/流暢優先|流畅优先|備份到檔案|备份到档案|备份到文件|從備份還原|从备份还原/, 'device'],
     [/關於與安全|关于与安全/, 'help']
   ];
-  // 系統配色：霧（預設，淺色）、夜（深色）、跟隨系統；兩個完整主題「粉 · 草莓牛奶」「薄荷 · 薄荷牛奶」；以及只在霧上換底色與主色的三種淡色。
+  // 系統配色：霧（預設，淺色）、夜（柔和的深灰藍）、深夜（原本比較黑的夜）、跟隨系統；兩個完整主題「粉 · 草莓牛奶」「薄荷 · 薄荷牛奶」；以及只在霧上換底色與主色的三種淡色。
   // 值存在 warmth.ui.tone（霧＝不存）；外殼 warmth-os.js 與 bridge.js 照這個換（色票的值在 tools/skin/tones.mjs，這裡的色塊只是預覽）。
   // [值, 名字的 i18n 鍵, 中文名, 色塊 [底, 主色], 種類 base｜theme｜tint, 主題的預覽 {a 上, b 下, btn 按鈕, deep 按鈕暗部, fill 開關, line 細邊, pat 底紋}]
   var TONES = [
-    ['mist', 'tone.mist', '霧', ['#F4F7FA', '#557DA6'], 'base'], ['night', 'tone.night', '夜', ['#252C38', '#A3C0DE'], 'base'], ['auto', 'tone.auto', '跟隨系統', ['#F4F7FA', '#252C38'], 'base'],
+    ['mist', 'tone.mist', '霧', ['#F4F7FA', '#557DA6'], 'base'], ['night', 'tone.night', '夜', ['#252C38', '#A3C0DE'], 'base'], ['deep', 'tone.deep', '深夜', ['#121823', '#8FB2D6'], 'base'], ['auto', 'tone.auto', '跟隨系統', ['#F4F7FA', '#252C38'], 'base'],
     ['sakura', 'tone.sakura', '粉', ['#FFE4EC', '#E85F92'], 'theme', { sub: ['tone.sakura.sub', '草莓牛奶'], a: '#FFF6F9', b: '#FFE4EC', btn: '#FF9DBE', deep: '226,84,138', fill: '#E85F92', line: '194,51,107', pat: 'star', patC: '#FFB7CF' }],
     ['mint', 'tone.mint', '薄荷', ['#DDF3EA', '#2EA685'], 'theme', { sub: ['tone.mint.sub', '薄荷牛奶'], a: '#F4FBF8', b: '#DDF3EA', btn: '#8FDCC0', deep: '38,150,118', fill: '#2EA685', line: '26,122,99', pat: 'spark', patC: '#A9E3CC' }],
     ['violet', 'tone.violet', '紫藤', ['#ECE8F5', '#7468A8'], 'tint'], ['amber', 'tone.amber', '琥珀', ['#F2EADF', '#9A7448'], 'tint'], ['ocean', 'tone.ocean', '海藍', ['#E2EEF2', '#3D7A90'], 'tint']
@@ -226,9 +226,11 @@
       '.sh-tonecard { border-radius: 24px; overflow: hidden; }',
       '.sh-tonecard .rt { display: block; font-size: 16px; font-weight: 400; }',
       '.sh-tonecard .rs { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--wk-ink-2); }',
-      '.sh-tones { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px 4px; padding: 4px 12px 16px; }',
-      '.sh-tones button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-height: 68px; padding: 8px 0 7px; border: 0; border-radius: 16px; background: none; color: var(--wk-ink-2); cursor: pointer; grid-column: span 2; }',
-      '.sh-tones button.sh-th { grid-column: span 3; gap: 4px; padding: 6px 6px 9px; border-radius: 20px; }',
+      '.sh-tones { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px 4px; padding: 4px 12px 16px; }',   // 12 欄：基本四個一排（各 3 欄）、主題兩個一排（各 6 欄）、淡色三個一排（各 4 欄）
+      '.sh-tones button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-height: 68px; padding: 8px 0 7px; border: 0; border-radius: 16px; background: none; color: var(--wk-ink-2); cursor: pointer; grid-column: span 4; }',
+      '.sh-tones button.sh-base { grid-column: span 3; }',
+      '.sh-tones .sh-base b { white-space: normal; text-align: center; line-height: 1.25; }',
+      '.sh-tones button.sh-th { grid-column: span 6; gap: 4px; padding: 6px 6px 9px; border-radius: 20px; }',
       '.sh-tones i { display: block; width: 32px; height: 32px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--wk-line-2); }',
       '.sh-tones b { font-size: 12.5px; font-weight: 500; white-space: nowrap; }',
       '.sh-tones small { font-size: 11px; font-weight: 400; color: var(--wk-ink-2); }',
